@@ -108,13 +108,25 @@ the `[S43]` per-source temporal cut, and the frozen eval populations forced test
 
 ## v5b — the wide release
 
-**Geometry: `lt = 1024`, `ly = 2048`, `lp = 160`, `k_max = 128`**, chosen from the table above
-rather than from round numbers. At that point FLT's `P2M/Sol` — the population that binds, 67% of
-the corpus — keeps 98.6% on the target budget and 98.7% on the proof budget, and the next rung buys
-tenths of a point. `k_max = 128` is the widest the label alphabet allows (`d_max = 208` bounds it)
-and covers a K=128 arm; `lp = 160` puts the slot budget above the p99 of the untruncated
-distribution, so a narrowing is a real choice rather than a recovery from a truncation already
-taken.
+**Geometry: `lt = 8192`, `ly = 16384`, `lp = 256`, `k_max = 208`** — as wide as the format allows,
+so that the geometry stops being a decision this build takes on a later arm's behalf.
+
+**This supersedes the `1024 x 2048 x 160 x 128` this section specified until 2026-09-20, and the
+sentence that justified it was wrong on its own terms**: it read *"`k_max = 128` is the widest the
+label alphabet allows (`d_max = 208` bounds it)"*, which states the bound and then does not take
+it. `D_MAX` is 208, `ShardGeometry.check` refuses only `out_dim(vocab, k_max) >= 65536`, and
+`16384 + 208` clears it — so 208 was always available and 128 was leaving an arm unreachable for no
+reason. The shard on disk and `doc/corpus-v5-handout-2026-09-20.md` both carried the wider figure
+while this file carried the narrower one; the artifact is the authority and the doc is corrected to
+it.
+
+The narrower rung is still the right READING of the fit table — FLT's `P2M/Sol` keeps 98.6% of
+targets at `lt = 1024` and the next rung buys tenths of a point — but that argument prices which
+geometry to TRAIN at, and v5b is not trained on. It is the superset every narrower corpus is
+selected from, so its only job is to leave nothing out: `lt`/`ly` sit above even the `Theorems`
+shims' tail, `lp = 256` is above the p99 of the untruncated slot distribution, and `k_max` is at
+the ceiling. A narrowing from here is a real choice rather than a recovery from a truncation
+already taken.
 
 Same inputs and same code as v5a: the v9 extraction, the bank, the per-source temporal cut, the
 frozen eval populations forced test-side. `corpus_id` moves by construction, because `build_config`

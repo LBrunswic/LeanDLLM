@@ -87,5 +87,14 @@ find /data/scmd/lean/library-v4.31.0/.lake/packages/mathlib/Mathlib -name '*.lea
 
 ## Gap ledger
 
-No P16 gap is open. **GAP-M1-007** (the char-literal desync behind S21's guillemet lexer hang) is
+**GAP-M1-017 is open** (`reports/gaps/S41.json`, minor, blocks nothing): the FLT build peaked at
+**76.0 GB** of `free` used against `[S41].build_peak_mem_gb_max = 70.0`, so S41 is committed RED on
+that one row while its other eight pass. The bound was written when the two subset phases had each
+measured 41 GB; the Theorems-and-P2M pass on `nproc = 32` is what exceeded it. The build itself
+completed — 60,475/60,475 modules, 0 errors — so what the row records is the bound being wrong about
+the whole build, not the build failing. It stays as pre-registered until someone moves it in a
+commit that says why. This paragraph replaces *"No P16 gap is open"*, which was written before the
+S41 measurement and was still standing after it.
+
+**GAP-M1-007** (the char-literal desync behind S21's guillemet lexer hang) is
 inherited and is expected to matter more here, not less — caveats §6.

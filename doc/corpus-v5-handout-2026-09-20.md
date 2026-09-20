@@ -216,3 +216,70 @@ check a launch by reading its log rather than by counting processes.
 Everything else is committed and pushed on `corpus/v5-build`. The GCP box `v5x` is TERMINATED; its
 200 GB disk still bills and holds the FLT payload, both REPL binaries and the last run's records —
 delete it only if the extraction will not be repeated.
+
+## 11 · The row database (2026-09-20, late)
+
+**The geometry stopped being a decision the build takes.** v5b is rebuilt at `8192 × 16384 × 256 ×
+208` — `k_max` **is** `D_MAX`, so this is as wide as the label alphabet allows — and every narrower
+corpus is a row filter over it. What makes that usable is a per-row table beside the shard.
+
+**The join is exact, and it carries its own witness.** A shard row now stores `prov`: the
+declaration's index among all declarations of `records.jsonl`. That is necessary rather than tidy —
+`decls.txt` carries **995 duplicated names over 3,100 rows on v5b, every one of them declared in
+more than one module** (139 in more than one library, 0 intra-module), so a name is not a key and a
+name→rows map cannot say which declaration a row is. Two checks make the pairing verifiable: the
+atlas's `records.sha256` must equal the shard's `records_sha` (the existing `v5_all_raw` atlas was
+written over `e6972741` against every v5 shard's `c9e9691d`, so it could never have joined and
+nothing said so), and every joined row is compared to `decls.txt` by name — total, free, and a
+single mismatch aborts. Verified over the full extraction: **849,937 rows, ordinals 0…849,936,
+strictly increasing, 0 pointing at a different declaration.**
+
+| artifact | what |
+|---|---|
+| `metrics.u16` + `metrics.json` | the six frozen geometry columns **in their original positions**, plus three free pointer columns |
+| `atlas.npz` + `atlas.json` | the row database — 102 columns on the reference shard, 24.8 MB |
+| `atlas.sqlite` / `atlas.csv.gz` | `--export`, for ad-hoc queries |
+
+**The columns the maintainer asked for.** *Origin*: `library`, `source`, `module`, `file`,
+`keyword`, `is_private`. *Theory*: `theory`, `topic`, **`subject`**, `subject_kind`, and
+**`solution_key`**. *Standalone*: `role` + `is_standalone`. *Sizes*: `type_chars`, `proof_chars`,
+and **`proof_chars_skeleton`** — the proof with every premise citation excised, so a length does not
+charge for how long the cited names happen to be. *Premises*: the whole dep block plus
+`n_prem_uses` (**with repetition**), `n_prem_uses_distinct` and `n_gold_unpointed`. *Tokens*: the
+six offset columns. *Complexity*: the raw components — term depth/nodes/DAG-nodes, the binder
+telescope, tactic counts and depth, the eight tactic families, and the sufficiency charge block.
+
+**`theory_of` could not describe this corpus and `subject` is the repair.** The first module segment
+below the root puts **29,304 of 29,305** `P2M.*` modules under the single label `Sol` — ~60% of the
+corpus in one bucket. Reading the *solution file's* name instead recovers **370 subjects**
+(ModularCurve 7,686 · AlgebraicGeometry 3,321 · CerednikDrinfeld 2,373 · AutomorphicForm 2,301)
+with exactly one module unmatched, `P2M.Util`. `subject_kind` ships beside it because a `Def_`
+subject is an *object's* name and a mathlib subject is a *namespace*: grouping them is a category
+error, and the column makes it visible.
+
+**`solution_key` is the unit a per-file split does not have.** All 29,304 `P2M.Sol.S_` stems are
+also `Theorems.Thm_` stems — **0 solution-only, 207 shim-only** — so the column joins a solution,
+the shim stating it and every local helper in that file under one id. A shim's statement *is* the
+theorem its sibling proves, and they live in different files, so a per-file shuffle can put them on
+opposite sides of the wall. That is the mechanism behind `near_dup` 0.269 and it is why §6's
+"family split" repair is now implementable; **it is not taken here**, and the rule must be
+pre-registered before the figure is read.
+
+**Two things are deliberately absent, and `atlas.json` says so in the file.** There is **no
+complexity index** — no such metric exists in this project and a weighting invented now would be a
+threshold fitted to the corpus it then describes, so the components ship and whoever needs an index
+states which combination they chose. And there is no `n_base_assembled`: distractors are drawn per
+**epoch** and never stored, so the assembled `BASE` is `k_max` slots, a property of the run.
+
+Measured, report-only: `role` gives solution **29,059** · local helper **518,867** · shim 29,554 ·
+definition 26,485 · library 245,961 · unknown 11 over 849,937 declarations; **327,144 (38.5%) are
+standalone**; premise citations are **21.8%** of proof characters (409.3 → 319.9 skeleton), and the
+occurrence block is measurable on 849,937 of 849,937 rows. On the 558,478-row reference shard the
+composition reproduces `v5_provenance.json` exactly — 5,633 / 338,707 / 7,808 / 16,002 / 190,328 —
+which is the ad-hoc name-join tally confirmed by a positional rule that shares none of its method.
+
+Two defects fixed on the way. `array_sha` was a glob over the shard directory and
+`shard_metrics.py` writes its sidecar *into* that directory, so a rebuild in place would have hashed
+the sidecar into the shard's own attestation — unfired, but `corpus_v5_probe` and `geomtest_wide`
+both carry one. And the atlas driver used `imap_unordered`, so its rows were concatenated in
+completion order and two runs over one input produced different bytes.

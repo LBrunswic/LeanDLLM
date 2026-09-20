@@ -102,6 +102,27 @@ asks for it, not as a side effect of the corpus growing."*
 verified there, so `[S21].eval_source_pin` cannot hold. This is a deliberate taking of the deferred
 work, not an oversight in P10 — and it is the single largest piece of new machinery in the phase.
 
+## State
+
+Read `reports/SCOREBOARD.md` first; this table is the phase's own summary of it and exists so the
+guard that checks a phase names its own red has something to read.
+
+| stage | tier | state |
+|---|---|---|
+| S40 | unit,cpu | green — 8/8 rows, evidence `6f1a748755cbbb02` |
+| S41 | unit,cpu,measure | **RED** on `flt.build_peak_rss_gb` — 76.0 GB measured against a pre-registered 70.0, GAP-M1-017, minor, blocks nothing. The other eight rows pass and the build completed 60,475/60,475 with 0 errors |
+| S42 | unit,cpu,measure | green — every required row from an artifact, evidence `181e2b512102a27c` |
+| S43 | unit,cpu,measure | not frozen — two undefaulted specifications (`ambient_version`, and the near-dup/cross-library rules) plus the six open decisions in `doc/corpus-v5-handout-2026-09-20.md` |
+
+**The release is a SERIES, not a single freeze** (maintainer, 2026-09-20 — `doc/corpus-v5-releases.md`).
+`objective.md` below still describes S43's deliverable as one `corpus_v5` shard because that is what
+the phase was planned against; what is actually built is **v5a** at the frozen constants
+(`128 x 384 x 80 x 64`), so a v2/v3/v5a comparison varies the data and nothing else, and **v5b** at
+`8192 x 16384 x 256 x 208`, the superset every narrower corpus is a row filter over rather than a
+rebuild. Nothing in the rolling release supersedes `[S43]`: the freeze block still decides
+`ambient_version`, the temporal cut and the eval pin, and a release is a release only once
+`scoreboard verify` can re-derive the report that names it.
+
 ## Deliverables
 
 | stage | deliverable |
