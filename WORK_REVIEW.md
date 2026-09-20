@@ -7,8 +7,9 @@ re-run the seventeenth edition's `Verify` commands** — its 42 open findings st
 are not re-verified here; the P16 lineage touched none of their subjects. It audits the corpus_v5 work
 only: the four gate blocks, the FLT build, the P2M extraction and its provenance.
 
-**Standing: 129 findings · 85 closed · 44 open · 0 in flight** (as published; WR-126 and WR-127 closed
-the same night, in the commit that emitted S40). Nothing is filed BLOCKER. **Four
+**Standing: 130 findings · 86 closed · 44 open · 0 in flight** (as published; WR-126 and WR-127 closed
+the same night, in the commit that emitted S40; WR-130 was found and closed by the working thread
+on 2026-09-20 while wiring WR-129's gold control). Nothing is filed BLOCKER. **Four
 new findings** ([WR-126](#wr-126)–[WR-129](#wr-129)): two are the record lagging the work (an S40
 that is measured green and never emitted; a plan cell that still says the gate blocks do not exist),
 two are the work itself — the extraction artifact carries **no provenance a freeze can key on**
@@ -1172,8 +1173,9 @@ Status values: `OPEN` · `IN FLIGHT` (someone is demonstrably working it) · `CL
 | [WR-125](#wr-125) | MAJOR | S30/S28 | `[S30].do_not_proceed_if` said the `[S28]` launch **"DOES NOT START until the HANDOFF.md hardware prescription … is on record"**. `s28-pilot40m-repro` started **10:29:05Z** from `43a53b2` — that clause, no Memtest86+ pass — and the *"or its DATED WAIVER"* limb plus the emitter branch that makes a waiver pass landed at **10:32:43Z**, 3m38s later | **OPEN** — the maintainer's decision is not in question and the record file predates the launch by 2 minutes; the CLAUSE and the EMITTER do not, and pre-registration row 30's "waiver predates the S28 launch" is true only of the record file |
 | [WR-126](#wr-126) | MINOR | S40 | `[S40]` is measured GREEN on every row (`/data/scmd/data/s40_v1/`, 2026-09-11) and **no report is emitted, no SCOREBOARD row exists** — eight days of a passing stage held in a `$data_root` directory | **CLOSED** (2026-09-19 — `reports/S40-M6-dashboard.md` emitted GREEN from node1, in the commit carrying this line) |
 | [WR-127](#wr-127) | MINOR | P16 | `plan/plan.md`'s P16 cell still reads *"No gate block exists yet and no report is emitted"* and *"`P2M` waits on the two-point fit"* — false since `a57b88e` (13:12Z the same day) and `6ac0e8c` (Theorems IS the P2M build) | **CLOSED** (2026-09-19 — the cell rewritten to the state the commits and artifacts record, same commit as WR-126) |
-| [WR-128](#wr-128) | MAJOR | S42 | `records.jsonl` is an append log — **32,039 lines, 23,944 modules, 8,095 superseded** — with **no run, binary, options or host marker on any record**; runs v2–v5 elaborated on the stock REPL (`559dfbb1…`), v6 on the skeleton (`c0e00824…`); the **13 record-only modules are all 217–261 KB and include `S_FLT_fermatLastTheorem`**; `config/hosts/node1-v5.toml` pins the STOCK digest with no `repl_skeleton`, so a node1 continuation would run the other binary; and the skeleton digest appears in no host file, gate row or ledger | **OPEN, narrowed** — `record_provenance` (`scmd/lean/corpus.py`) now puts `{repl_binary_sha256, repl_skeleton, lean_options, repl_commit, code_sha}` on every record and deps row a v5 host writes (omitted for pre-v5 worlds, so legacy bytes are unchanged); the 32,039-line artifact written before it still carries none, and `corpus_id` still does not fold the digest |
+| [WR-128](#wr-128) | MAJOR | S42 | `records.jsonl` is an append log — **32,039 lines, 23,944 modules, 8,095 superseded** — with **no run, binary, options or host marker on any record**; runs v2–v5 elaborated on the stock REPL (`559dfbb1…`), v6 on the skeleton (`c0e00824…`); the **13 record-only modules are all 217–261 KB and include `S_FLT_fermatLastTheorem`**; `config/hosts/node1-v5.toml` pins the STOCK digest with no `repl_skeleton`, so a node1 continuation would run the other binary; and the skeleton digest appears in no host file, gate row or ledger | **OPEN, narrowed** — `record_provenance` (`scmd/lean/corpus.py`) now puts `{repl_binary_sha256, repl_skeleton, lean_options, repl_commit, code_sha}` on every record and deps row a v5 host writes; `corpus_id` folds a host's pinned `repl_binary_sha256` (2026-09-20, legacy ids unmoved by test); `tools/corpus/v5_canonical_records.py` writes the last-line-per-module file a freeze may read and refuses a line without provenance under `--require-provenance`. Still open: the 32,039-line artifact's own lines carry no provenance, and `node1-v5.toml` still pins the stock binary |
 | [WR-129](#wr-129) | MAJOR | S42 | The four eval entry points call `prepare_targets(rows, mathlib_root)` with no `sources`, so an FLT row is a **loud refusal** — no gold control and no verified pass@k can run on corpus_v5 | **OPEN, narrowed** — the four entry points now take `sources=` and `scmd/eval/cli.py` passes `cfg.lean.sources` at all eight call sites (2026-09-19); the gold control over FLT rows has still not run |
+| [WR-130](#wr-130) | MINOR | S42 | `scmd/eval/cli.py`'s `_lean_bits` read the ambient table from `<data_root>/lean/env_names_v1.tsv` unconditionally — on `node1-v5` that is the **v4.31 mathlib table**, so a v5/FLT gold control would have scored admissibility against the wrong `A` with nothing raised | **CLOSED** (2026-09-20 — `oracle --names` and `_lean_bits(cfg, names)`; the default is unchanged for every pre-v5 caller) |
 
 ---
 
@@ -9845,6 +9847,25 @@ at all, and the heavy tail's records — the hardest targets — are the least l
 
 **Verify:** `grep -rn 'prepare_targets(' scmd/eval/ scmd/lean/cli.py` — four call sites, none with `sources`.
 **Close by:** the CLI plumbing that passes the host's sources, and a gold control over an FLT sample with its rate committed as an `[S42]` row.
+
+### WR-130
+**The oracle's ambient table was chosen by `data_root`, not by the host's Lean world.** · MINOR · S42 · CLOSED (2026-09-20)
+
+> `[S21]`'s `_env_names_path` docstring: *"`A` is per-source and cannot be merged … AT A DIFFERENT
+> TOOLCHAIN IT IS A DIFFERENT SET … A row extracted at one pin and scored against another's `A` can
+> be unprovable from its own `BASE` while `sufficiency_frac` still reads 1.0."*
+
+Observed while wiring WR-129's gold control: `scmd/eval/cli.py:_lean_bits` built `NameUniverse` from
+`<data_root>/lean/env_names_v1.tsv` with no host or source in the path. `node1.toml` and
+`node1-v5.toml` share `data_root = /data/scmd`, so `--host node1-v5` would have verified FLT
+targets in the v4.33.1 environment and judged admissibility against the v4.31 `import Mathlib`
+table (38,657,548 B, 2026-07-30) — the S16 `getattr` shape: a default that succeeds instead of
+refusing. Found before any v5 row was scored; the oracle now takes `--names`, refuses a path that
+does not exist, and keeps the old default for every pre-v5 caller. The FLT gold control in flight
+passes `env_names_v1.flt_p2m.tsv`, the table the fused extraction resolved against.
+
+**Verify:** `grep -n 'def _lean_bits' -A3 scmd/eval/cli.py | grep -c names   # reads 2`
+**Close by:** closed in the commit carrying this section.
 
 ## Checked and found sound — do not re-litigate
 

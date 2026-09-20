@@ -2203,6 +2203,7 @@ def cmd_build(args: argparse.Namespace) -> int:
     src_pairs = [(s.name, s.rev) for s in cfg.lean.sources] or None
     man = build_manifest(tokenizer_id=tokenizer_id(args.which), mathlib_rev=cfg.lean.mathlib_rev,
                          repl_commit=cfg.lean.repl_commit, geom=geom, split="all", seed=args.seed,
+                         repl_binary_sha256=getattr(cfg.lean, "repl_binary_sha256", None),
                          build_config=cfgd, sources=src_pairs,
                          ambient_version=ambient_version_of(cfg.lean.premise_prefixes))
 

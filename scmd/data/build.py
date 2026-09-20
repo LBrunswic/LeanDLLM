@@ -654,7 +654,8 @@ def sufficiency_violations(reader: Any, deps_by_name: Mapping[str, Sequence[str]
 def build_manifest(*, tokenizer_id: str, mathlib_rev: str, repl_commit: str, geom: ShardGeometry,
                    split: str, seed: int, build_config: Mapping[str, Any],
                    sources: Sequence[tuple[str, str]] | None = None,
-                   ambient_version: int = AMBIENT_VERSION) -> Manifest:
+                   ambient_version: int = AMBIENT_VERSION,
+                   repl_binary_sha256: str | None = None) -> Manifest:
     """The shard's identity. `sources` is the ordered `(name, revision)` list it was built from.
 
     OMITTING IT, OR PASSING EXACTLY `[("mathlib", mathlib_rev)]`, HASHES WHAT THE SINGLE-LIBRARY
@@ -676,10 +677,14 @@ def build_manifest(*, tokenizer_id: str, mathlib_rev: str, repl_commit: str, geo
 
     cid = _corpus_id(mathlib_rev=mathlib_rev, repl_commit=repl_commit,
                      ambient_version=ambient_version, tokenizer_id_=tokenizer_id,
-                     build_config=dict(build_config), sources=sources)
+                     build_config=dict(build_config), sources=sources,
+                     repl_binary_sha256=repl_binary_sha256)
     extra = dict(build_config)
     if sources is not None and list(sources) != [("mathlib", mathlib_rev)]:
         extra["sources"] = [[str(n), str(r)] for n, r in sources]
+    if repl_binary_sha256:
+        # states its own provenance, like `sources`; absent on every pre-v5 shard (WR-128)
+        extra["repl_binary_sha256"] = str(repl_binary_sha256).lower()
     return Manifest(schema=SHARD_SCHEMA, corpus_id=cid, tokenizer_id=tokenizer_id, geometry=geom,
                     n_examples=0, split=split, seed=seed, extra=extra)
 

@@ -221,15 +221,25 @@ def _gold_rows(path: str) -> list[dict[str, Any]]:
     return [json.loads(ln) for ln in p.read_text(encoding="utf-8").splitlines() if ln.strip()]
 
 
-def _lean_bits(cfg: Any) -> tuple[Any, Any, Any]:
-    """`(LeanPaths, mathlib_root, NameUniverse)` — everything the Lean rows need, resolved once."""
+def _lean_bits(cfg: Any, names: str = "") -> tuple[Any, Any, Any]:
+    """`(LeanPaths, mathlib_root, NameUniverse)` — everything the Lean rows need, resolved once.
+
+    `names` is the ambient name table `A` the verifier's admissibility reads. Its default,
+    `<data_root>/lean/env_names_v1.tsv`, is the `import Mathlib` table of THIS host's mathlib — and
+    on `node1-v5` that path is the v4.31 table (`node1.toml` and `node1-v5.toml` share a
+    `data_root`), which is the wrong `A` for a v4.33.1 target by 24 mathlib months. So a caller
+    scoring a v5 or FLT row passes the table it means (`--names`), and the gate's rows say which
+    (WR-129, 2026-09-20). The default is unchanged for every pre-v5 caller.
+    """
     from pathlib import Path as _P
 
     from scmd.lean.ambient import NameUniverse, dump_env_names
     from scmd.lean.repl import LeanPaths, ReplSession
 
     paths = LeanPaths.from_host(cfg)
-    table = _P(cfg.data_root) / "lean" / "env_names_v1.tsv"
+    table = _P(names) if names else _P(cfg.data_root) / "lean" / "env_names_v1.tsv"
+    if names and not table.is_file():
+        raise SystemExit(f"--names {names}: no such name table")
     if not table.is_file():
         # One `import Mathlib` and 6.7 s, exactly as the `lean` tier's own fixture does it. The
         # oracle must not depend on a corpus pass having been run on this host, or the stage's
@@ -265,7 +275,7 @@ def cmd_s15_gate(args: argparse.Namespace) -> int:
         # The two required rows. Reached only by an explicit flag, because a pass that spawns a
         # REPL by default is one that cannot be run on a laptop while node1 is busy — and because
         # `--with-lean` in the shell history is the record of what produced the number.
-        paths, mathlib_root, universe = _lean_bits(cfg)
+        paths, mathlib_root, universe = _lean_bits(cfg, getattr(args, "names", "") or "")
         kw = dict(paths=paths, mathlib_root=mathlib_root, universe=universe, tokenizer=tok,
                   vocab_size=g.TOKENIZER_V, rss_gb=args.rss_gb, sources=cfg.lean.sources)
         detail["oracle"] = g.run_oracle(rows[:args.n], **kw)
@@ -318,7 +328,7 @@ def cmd_s23_gate(args: argparse.Namespace) -> int:
         from scmd.eval.agreement import reward_agreement
 
         rows = _gold_rows(args.gold)[:args.n]
-        paths, mathlib_root, universe = _lean_bits(cfg)
+        paths, mathlib_root, universe = _lean_bits(cfg, getattr(args, "names", "") or "")
         detail["agreement"] = reward_agreement(
             rows, paths=paths, mathlib_root=mathlib_root, universe=universe,
             tokenizer=g.load_tokenizer(), vocab_size=g.TOKENIZER_V, workers=args.workers,
@@ -400,7 +410,7 @@ def cmd_oracle(args: argparse.Namespace) -> int:
 
     cfg = load_host_config(args.host or None)
     rows = _gold_rows(args.gold)[:args.n]
-    paths, mathlib_root, universe = _lean_bits(cfg)
+    paths, mathlib_root, universe = _lean_bits(cfg, getattr(args, "names", "") or "")
     res = g.run_oracle(rows, paths=paths, mathlib_root=mathlib_root, universe=universe,
                        tokenizer=g.load_tokenizer(), vocab_size=g.TOKENIZER_V, rss_gb=args.rss_gb,
                        corrupt=args.corrupt, sources=cfg.lean.sources)
@@ -542,7 +552,7 @@ def cmd_s16_pass1(args: argparse.Namespace) -> int:
     names = [reader.decls[i] for i in rows]
     print(f"probing {len(rows)} `{split}`-{side} targets at n={n_draws}", file=sys.stderr)
 
-    paths, mathlib_root, universe = _lean_bits(cfg)
+    paths, mathlib_root, universe = _lean_bits(cfg, getattr(args, "names", "") or "")
     _c, records, _d = _corpus_inputs(argparse.Namespace(host=cfg.name, records="", deps=""))
     contexts = contexts_for(names, records=records, mathlib_root=mathlib_root, sources=cfg.lean.sources)
     missing = [n for n in names if n not in contexts]
@@ -798,7 +808,7 @@ def cmd_s17_pass1(args: argparse.Namespace) -> int:
     names = [reader.decls[i] for i in rows]
     print(f"scoring {len(rows)} `{args.split}`-test targets at n={n_draws}", file=sys.stderr)
 
-    paths, mathlib_root, universe = _lean_bits(cfg)
+    paths, mathlib_root, universe = _lean_bits(cfg, getattr(args, "names", "") or "")
     _c, records, _d = _corpus_inputs(argparse.Namespace(host=cfg.name, records="", deps=""))
     contexts = contexts_for(names, records=records, mathlib_root=mathlib_root, sources=cfg.lean.sources)
     missing = [n for n in names if n not in contexts]
@@ -1307,7 +1317,7 @@ def cmd_denoise_trace(args: argparse.Namespace) -> int:
     contexts: dict[str, Any] = {}
     paths = universe = None
     if not args.no_lean:
-        paths, mathlib_root, universe = _lean_bits(cfg)
+        paths, mathlib_root, universe = _lean_bits(cfg, getattr(args, "names", "") or "")
         _c, records, _d = _corpus_inputs(argparse.Namespace(host=cfg.name, records="", deps=""))
         contexts = contexts_for(names, records=records, mathlib_root=mathlib_root, sources=cfg.lean.sources)
         missing = [n for n in names if n not in contexts]
@@ -1511,6 +1521,10 @@ def build_parser() -> argparse.ArgumentParser:
     orc = sub.add_parser("oracle", help="[S15]'s do_not_proceed_if: the gold-proof oracle. Needs Lean")
     orc.add_argument("--n", type=int, default=200)
     orc.add_argument("--gold", default="", help=f"path to {GOLD_FIXTURE}")
+    orc.add_argument("--names", default="",
+                     help="the ambient name table `A` for admissibility (default: this host's "
+                          "<data_root>/lean/env_names_v1.tsv — the v4.31 mathlib table, WRONG for "
+                          "a v5/FLT row; pass the table you mean)")
     orc.add_argument("--rss-gb", type=float, default=6.0)
     orc.add_argument("--corrupt", action="store_true",
                      help="the negative half: the same proofs made wrong, which must score 0.000")
