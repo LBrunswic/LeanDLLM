@@ -70,16 +70,13 @@ KNOWN_UNSATISFIABLE: frozenset[tuple[str, str]] = frozenset({
     #         are two of the four the phase's own gates.md names as "instruments that do not exist
     #         yet", which is why the blocks were landed before them rather than after. OWNER: the
     #         S41 emitter, due with the FLT build's report.
-    #   [S42] THREE (was FIVE; the two resolver rows gained `tools/measure/v5_resolver_control.py`
-    #         on 2026-09-20) — extraction over the v5 population. Note that `extract.near_dup`
+    #   [S42] — every row gained a producer on 2026-09-20 (`scmd/report/s42.py` + the two
+    #         tools/measure/v5_*.py instruments). Was: FIVE — extraction over the v5 population. Note that `extract.near_dup`
     #         and `extract.leakage` are ABSENT from this list: they clear on S21's existing
     #         producers, which is the scanner working as designed and is the reason the five below
     #         are worth naming. The two resolver rows are the caveats §3 control, split in two
     #         because 76.4% of Sol files `import Mathlib` and cannot disagree with a resolver.
     #         OWNER: the S42 extraction pass.
-    ("S42", "extract.cross_revision_dup_frac"),
-    ("S42", "extract.k64_coverage"),
-    ("S42", "extract.sufficiency"),
     #   [S43] — its two specification rows gained producers on 2026-09-20 (`_freeze_spec_rows`,
     #         emitted only by a build run with `--temporal-rule per_source`). Was: TWO — `shard.n_examples`,
     #         `shard.corpus_id`, `shard.ambient_version` and `shard.source_count` all clear on

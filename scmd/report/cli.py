@@ -542,6 +542,48 @@ def _ladder_run_detail(view: Any, rid: str, win: int) -> dict[str, Any]:
     return arm
 
 
+
+def cmd_s42_gate(args: argparse.Namespace) -> int:
+    """`[S42]`'s rows, assembled from the producers' artifacts — see `scmd/report/s42.py`."""
+    from scmd.lean.corpus import summarise_deps
+    from scmd.report.s42 import S42_DIR, _by_key, s42_measurements
+
+    cfg = load_host_config(args.host or None)
+    gate = thresholds(load_gates(), "S42")
+    t0 = time.time()
+    detail: dict[str, Any] = {"host": cfg.name, "source": f"s42-gate [m] {cfg.name}",
+                              "arm_k": int(args.arm_k)}
+    if args.resolver:
+        detail["resolver"] = _by_key(args.resolver)
+        detail["resolver_path"] = args.resolver
+    if args.cross_revision:
+        detail["cross_revision"] = _by_key(args.cross_revision)
+        detail["cross_revision_path"] = args.cross_revision
+    if args.shard_measurements:
+        detail["shard"] = _by_key(args.shard_measurements)
+        detail["shard_path"] = args.shard_measurements
+    if args.deps:
+        summary = summarise_deps(args.deps)
+        detail["k_coverage"] = {str(k): float(v) for k, v in summary.k_coverage.items()}
+        detail["deps_path"] = args.deps
+        detail["deps_n_declarations"] = int(getattr(summary, "n_declarations", 0) or 0)
+    detail["wall_s"] = round(time.time() - t0, 1)
+    rows = s42_measurements(detail, gate)
+    for m in rows:
+        val = m["measured"]
+        shown = f"{val:.6g}" if isinstance(val, float) else json.dumps(val)[:40]
+        print(f"  {m['verdict'].upper():4s} {m['key']:46s} {shown:>40s}")
+    out_dir = Path(args.out) if args.out else Path(cfg.data_root) / "data" / S42_DIR
+    out_dir.mkdir(parents=True, exist_ok=True)
+    (out_dir / "measurements.json").write_text(json.dumps(rows, indent=2, sort_keys=True) + "\n",
+                                               encoding="utf-8")
+    (out_dir / "SUMMARY.json").write_text(json.dumps({"stage": "S42", "detail": detail,
+                                                      "measurements": rows}, indent=2,
+                                                     sort_keys=True, default=str) + "\n",
+                                          encoding="utf-8")
+    print(f"wrote {out_dir / 'measurements.json'}")
+    return 1 if any(m["verdict"] == "fail" for m in rows) else 0
+
 def cmd_s40_gate(args: argparse.Namespace) -> int:
     """`[S40]`'s rows — the v4.33.1 world exists, and the v4.31 world did not move.
 
@@ -1467,6 +1509,16 @@ def build_parser() -> argparse.ArgumentParser:
                      help="exit code of `tools/scoreboard.py verify`")
     s40.add_argument("--out", default="")
     s40.set_defaults(func=cmd_s40_gate)
+
+    s42 = sub.add_parser("s42-gate", help="[S42]: corpus_v5 extraction rows from the producers' artifacts")
+    s42.add_argument("--host", default="")
+    s42.add_argument("--deps", default="", help="canonical deps.jsonl (K coverage via summarise_deps)")
+    s42.add_argument("--resolver", default="", help="tools/measure/v5_resolver_control.py output")
+    s42.add_argument("--cross-revision", default="", help="tools/measure/v5_cross_revision.py output")
+    s42.add_argument("--shard-measurements", default="", help="the v5 shard build's measurements.json")
+    s42.add_argument("--arm-k", type=int, default=64, help="the arm's K_MAX (k_coverage_min_at_arm_k)")
+    s42.add_argument("--out", default="")
+    s42.set_defaults(func=cmd_s42_gate)
 
     s27 = sub.add_parser("s27-gate",
                          help="[S27]: the GAP-RUNS-016 correction ladder's smoke pair — pointer "

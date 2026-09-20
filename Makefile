@@ -28,7 +28,8 @@ export PYTHONNOUSERSITE = 1
         s14-gate report-S14 s15-measure s15-lean s15-oracle report-S15 \
         s23-measure s23-lean report-S23 s21-measure report-S21 s22-preflight \
         sync-node1 bootstrap-node1 fleet fleet-check fleet-probe \
-        cloud-doctor cloud-profiles cloud-ls cloud-reap cloud-push cloud-push-lean
+        cloud-doctor cloud-profiles cloud-ls cloud-reap cloud-push cloud-push-lean \
+        s41-measure report-S41 s42-measure report-S42
 
 help:  ## show this help
 	@grep -hE '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) \
@@ -96,6 +97,32 @@ s40-measure: ## S40's measurement pass: the REPL probe, then the rows. READ ITS 
 report-S40: ## S40's report. Run `make s40-measure` FIRST — this only emits, so a RED can be reported
 	$(MAKE) report STAGE=S40 MODULE=M6 TIERS=unit,cpu \
 	  MEASUREMENTS=/data/scmd/data/s40_v1/measurements.json
+
+# ── S41 / S42: corpus_v5's audit and extraction rows, each from artifacts, no Lean ──────────────
+V5_FLT   ?= /data/scmd/lean/library-v4.33.1/flt
+V5_CANON ?= /data/scmd/corpus/v5_p2m_gcp/canon
+s41-measure: ## S41's rows from the build's and the extraction's artifacts (node1). READ ITS EXIT CODE.
+	$(PY) tools/measure/v5_flt_audit.py --package-root $(V5_FLT) \
+	  --records $(V5_CANON)/records.jsonl --deps $(V5_CANON)/deps.jsonl \
+	  --out /data/scmd/data/s41_v1/measurements.json
+
+report-S41: ## S41's report. Run `make s41-measure` FIRST — this only emits
+	$(MAKE) report STAGE=S41 MODULE=M1 TIERS=unit,cpu,measure \
+	  MEASUREMENTS=/data/scmd/data/s41_v1/measurements.json
+
+s42-measure: ## S42's three producers, then the rows. V5_OLD names mathlib@fabf563a's records for the cross-revision axis.
+	$(PY) tools/measure/v5_resolver_control.py --deps $(V5_CANON)/deps.jsonl --package-root $(V5_FLT) \
+	  --names /data/scmd/lean/env_names_v1.flt_p2m.tsv --out /data/scmd/data/s42_v1/resolver_control.json
+	$(PY) tools/measure/v5_cross_revision.py --new $(V5_CANON)/records.jsonl \
+	  --old $(or $(V5_OLD),/data/scmd/corpus/extract_v3/records.jsonl) --out /data/scmd/data/s42_v1/cross_revision.json
+	$(PY) -m scmd.report.cli s42-gate --host node1-v5 --deps $(V5_CANON)/deps.jsonl \
+	  --resolver /data/scmd/data/s42_v1/resolver_control.json \
+	  --cross-revision /data/scmd/data/s42_v1/cross_revision.json \
+	  $(if $(V5_SHARD),--shard-measurements $(V5_SHARD)/measurements.json) --arm-k $(or $(ARM_K),64)
+
+report-S42: ## S42's report. Run `make s42-measure` FIRST — this only emits
+	$(MAKE) report STAGE=S42 MODULE=M2 TIERS=unit,cpu,measure \
+	  MEASUREMENTS=/data/scmd/data/s42_v1/measurements.json
 
 report-S2: ## the full S2 evidence chain: corpus measurement, then the suite, then the report
 	$(MAKE) corpus
