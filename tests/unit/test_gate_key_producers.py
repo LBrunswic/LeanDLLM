@@ -63,19 +63,13 @@ KNOWN_UNSATISFIABLE: frozenset[tuple[str, str]] = frozenset({
     #         stage that has not run yet; a measured stage with no emitter, the narrower and more
     #         embarrassing half of WR-79". `scmd/report/s40.py` + `scmd.report.cli s40-gate` is
     #         the producer, and the two keys are satisfiable by it.
-    #   [S41] SEVEN — the FLT build, content audit and subtractive-ambient instrument. The build is
+    #   [S41] — its seven rows gained `tools/measure/v5_flt_audit.py` on 2026-09-20. Was: SEVEN —
+    #         the FLT build, content audit and subtractive-ambient instrument. The build is
     #         IN FLIGHT as this lands (`Theorems` started 2026-09-11T11:34:34Z) and the audit
     #         instruments do not exist; `flt.subtractive_modules` and `flt.p2m_prefix_parse_frac`
     #         are two of the four the phase's own gates.md names as "instruments that do not exist
     #         yet", which is why the blocks were landed before them rather than after. OWNER: the
     #         S41 emitter, due with the FLT build's report.
-    ("S41", "flt.build_peak_rss_gb"),
-    ("S41", "flt.emitted_sorry_count"),
-    ("S41", "flt.local_lemma_count"),
-    ("S41", "flt.modules_built"),
-    ("S41", "flt.p2m_prefix_parse_frac"),
-    ("S41", "flt.sol_targets"),
-    ("S41", "flt.subtractive_modules"),
     #   [S42] THREE (was FIVE; the two resolver rows gained `tools/measure/v5_resolver_control.py`
     #         on 2026-09-20) — extraction over the v5 population. Note that `extract.near_dup`
     #         and `extract.leakage` are ABSENT from this list: they clear on S21's existing
