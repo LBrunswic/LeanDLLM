@@ -29,9 +29,30 @@ timeouts), 72 workers, `--heavy-slots 72 --timeout-scale 2 --tolerate-timeouts -
 `S_WeierstrassCurve_eq_of_veluQuotient2_j_eq_of_not_isIntegral_j`, a second 886 s timeout — a
 genuinely slow file, not a budget artifact).
 
-_Result: filled in below when the box powers itself off._
+**Result.** `RUN ENDED 2026-09-20T02:12:18Z`, 2 h 41 m wall: 5,357 of 5,375 files extracted, 18
+without a record — 8 REPL timeouts (886–1,884 s at `--timeout-scale 2`) and 10 `ScannerStalled`
+crashes in `lean_atoms` (the Python lexer, GAP-M1-007's class, on 200 KB+ files). Rate fell from
+0.95 to 0.61 files/s as the tail got heavier. Pulled to node1 02:14Z: 37,396 record lines / 29,288
+modules, deps 29,288.
 
-## v8 — Definitions, Theorems, mathlib at `db584cd6` (prepared, not yet run)
+## v8 — ran 02:16Z–05:14Z, four sources, rc=0 each
+
+Started by the post-v7 sequence the moment v7's box powered off. P2M resume 02:17–02:35 (the 18
+v7 failures re-attempted under the new code: all 18 now carry a record with `provenance`),
+`flt_definitions` 02:35–02:52, `flt_theorems` 02:52–04:41, `mathlib` at `db584cd6` 04:41–05:14.
+`RUN ENDED 2026-09-20T05:14:38Z`; the box powered itself off. Bucket: records 9,121,313,231 B,
+deps 575,276,300 B. (node1's hourly pull hung from 03:37 on a `gcloud storage cp` of the growing
+9 GB file and held the lock until 07:18; killed and re-pulled.)
+
+**Canonical v8 artifact** (`tools/corpus/v5_canonical_records.py`, `canon_v8/`): 76,686 record lines
+/ 68,578 modules (8,108 superseded), 68,578 deps rows, 0 sha mismatches, 140 `ok=false` (all mathlib
+— the non-elaborating class S2 met at v4.31, 177 there), **68,438 modules kept**: flt_p2m **29,306 /
+29,306 admitted**, flt_definitions 1,450, flt_theorems 29,511, mathlib 8,171 / 8,311. Every
+Definitions, Theorems and mathlib record carries `provenance`; of P2M's 29,306 only the 18 written
+by v8 do. 679,312 parsed pairs, 711,200 deps rows, mean |deps| 4.91 — bands 0 / 1–2 / 3–8 / >8 =
+18.6 / 34.9 / 30.7 / 15.9%.
+
+## v8 as prepared (2026-09-19 23:59Z)
 
 Installed as the instance's startup script (marker `v8`) while v7 ran; takes effect at the next
 boot. Chains four `extract-corpus --fused-deps` runs into the same out dir — a P2M resume (skips
@@ -65,12 +86,12 @@ fraction 0.7802**, inside the band and on the prediction. Light-biased until v7 
 | `flt.build_peak_rss_gb` | **76.0** (`free` used, Theorems/P2M pass) | <= 70.0 | **FAIL** |
 | `flt.sol_targets` | 29,511 | 29,511 | PASS |
 | `flt.subtractive_modules` | Sol 14,293/29,511 = 0.4843 · Theorems 16,090/29,511 = 0.5452 · Definitions 0 | report-only | — |
-| `flt.p2m_prefix_parse_frac` | flt_p2m 23,931/29,306 = 0.8166 (partial); Definitions, Theorems 0 (not yet extracted) | >= 0.95 per lean_lib | FAIL until v7/v8 |
+| `flt.p2m_prefix_parse_frac` | flt_p2m 29,306/29,306 · flt_theorems 29,511/29,511 · flt_definitions 1,450/1,450 = 1.0 (full; was 0.8166 partial) | >= 0.95 per lean_lib | PASS |
 | `flt.local_lemma_count` | 650,612 | 650,612 | PASS |
-| `flt.emitted_sorry_count` | 0 | <= 0 | PASS |
-| `flt.local_helpers_admitted_frac` | 0.7805 | [0.60, 0.95] | PASS |
+| `flt.emitted_sorry_count` | 0 over FLT (`classify_sorry`; 16 mathlib declarations carry the word in strings/docstrings/ITauto's constructor, reported beside it) | <= 0 | PASS |
+| `flt.local_helpers_admitted_frac` | 0.7781 (full; 0.7805 partial) | [0.60, 0.95] | PASS |
 
-The 76 GB is the number: the bound was written when the two subset phases had measured 41, and the
+**S41 is EMITTED RED** (`reports/S41-M1-lean.md`, 3,917 tests passed, one failing row, GAP-M1-017). The 76 GB is the number: the bound was written when the two subset phases had measured 41, and the
 full pass on 32 threads peaked at 76 of 93. The row stays as pre-registered and the stage carries
 it RED unless the maintainer moves it in a commit that says why. (`doc/corpus-v5-buildcost-2026-09-11.md`
 totals 51,934 s; the three artifacts this tool reads sum to 51,112 — the 822 s difference is not
@@ -78,10 +99,13 @@ in any artifact and is reported as the doc's, not the tool's.)
 
 ## S42's rows so far (`scmd/report/s42.py`, `229aff9`)
 
-On the partial canonical P2M deps (23,931 modules): resolver strong 0.998706, weak 0.999938;
-**K-coverage 8 0.7808 · 16 0.9080 · 32 0.9731 · 64 0.99601 · 128 0.99990.** K=64 clears 0.996 by
-1e-5 with the heavy tail 1,000 files short of complete, and **the K=32 arm fails
-`k_coverage_min_at_arm_k`** (0.9731): 2.7% of P2M rows have more than 32 gold premises, and at
+On the FULL canonical artifact (68,438 modules): resolver strong **0.998483** over 9,887 targets, weak
+**0.999952** over 20,865, per-dep 0.99996, 0 unresolved names; cross-revision mathlib `fabf563a` →
+`db584cd6`: **identical 233,911 / 245,946 = 0.951**, restated 5,176, renamed 189, new 6,670, gone
+2,075; **K-coverage 8 0.8414 · 16 0.9384 · 32 0.9830 · 64 0.99728 · 128 0.99988.** (Partial P2M-only
+figures, for the record: strong 0.998706, weak 0.999938; K 8 0.7808 · 16 0.9080 · 32 0.9731 · 64
+0.99601 · 128 0.99990.) K=64 clears 0.996 (0.99728 on the full population; it had cleared by 1e-5 on the P2M-only partial), and **the K=32 arm fails
+`k_coverage_min_at_arm_k`** (0.9830 full, 0.9731 P2M-only): 2.7% of P2M rows have more than 32 gold premises, and at
 K=32 those rows cannot carry the sufficiency guarantee — they are dropped, not truncated, so the
 guarantee holds on what is emitted and the yield pays. This is the failure the row was added for
 (`6ac0e8c`). `sufficiency`, `leakage`, `near_dup` need the v5 shard build, which needs v8's mathlib
