@@ -746,3 +746,57 @@ def test_the_anchor_the_code_uses_is_the_anchor_gates_toml_pins():
     assert pinned == TEMPORAL_ANCHOR, (
         f"gates.toml pins temporal_anchor={pinned!r} and splits.py uses {TEMPORAL_ANCHOR!r}; the "
         "temporal split would be cut at a calendar the pre-registration does not name")
+
+
+# ══ [S43]'s per-source temporal rule ════════════════════════════════════════════════════════════
+def test_the_per_source_rule_declares_a_single_date_source_unavailable(tmp_path, monkeypatch):
+    """corpus_v5's shape: FLT is one commit, so every file carries one date. Under the anchor rule
+    all of it postdates mathlib's cut and is held out (degenerate); under `[S43]`'s rule it is
+    declared UNAVAILABLE and every FLT file stays train-side, while mathlib keeps its own cut."""
+    from scmd.data.splits import temporal_split_multi, temporal_split_per_source
+
+    mathlib, flt = _src(tmp_path, "mathlib", "Mathlib"), _src(tmp_path, "flt", "P2M")
+    _dated(monkeypatch, {
+        "mathlib": {f"Mathlib/M{i:02d}.lean": f"2026-01-{i + 1:02d}T00:00:00Z" for i in range(20)},
+        "flt": {f"P2M/F{i:02d}.lean": "2026-09-03T19:12:20Z" for i in range(20)}})
+    decls = _decl_files(*[(mathlib, f"Mathlib/M{i:02d}.lean", 1) for i in range(20)],
+                        *[(flt, f"P2M/F{i:02d}.lean", 1) for i in range(20)])
+
+    degenerate = temporal_split_multi(decls, [mathlib, flt], divisor=20)
+    assert len({d for d in degenerate.test if d.startswith("flt.")}) == 20, "the anchor rule's shape"
+
+    sp, info = temporal_split_per_source(decls, [mathlib, flt], divisor=20)
+    assert info["per_source"]["flt"]["status"] == "unavailable"
+    assert "one date" in info["per_source"]["flt"]["reason"]
+    assert not {d for d in sp.test if d.startswith("flt.")}, "unavailable means train-side, not held"
+    assert {d for d in sp.test if d.startswith("mathlib.")} == {d for d in degenerate.test
+                                                                if d.startswith("mathlib.")}, \
+        "the anchor's own selection is the positional slice, byte-identical to the anchor rule"
+    assert info["per_source"]["mathlib"]["status"] == "cut"
+
+
+def test_the_per_source_rule_cuts_a_dated_source_on_its_own_calendar_inside_the_band(tmp_path, monkeypatch):
+    """A second library with a real history is cut at ITS newest 1/divisor, not at mathlib's date —
+    and a cut whose ties push the held fraction out of the band is refused, not widened."""
+    from scmd.data.splits import temporal_split_per_source
+
+    mathlib, lib = _src(tmp_path, "mathlib", "Mathlib"), _src(tmp_path, "lib", "Lib")
+    _dated(monkeypatch, {
+        "mathlib": {f"Mathlib/M{i:02d}.lean": f"2026-01-{i + 1:02d}T00:00:00Z" for i in range(20)},
+        "lib": {f"Lib/L{i:02d}.lean": f"2020-01-{i + 1:02d}T00:00:00Z" for i in range(20)}})
+    decls = _decl_files(*[(mathlib, f"Mathlib/M{i:02d}.lean", 1) for i in range(20)],
+                        *[(lib, f"Lib/L{i:02d}.lean", 1) for i in range(20)])
+    sp, info = temporal_split_per_source(decls, [mathlib, lib], divisor=20)
+    assert info["per_source"]["lib"]["status"] == "cut"
+    assert "lib.Lib.L19.d0" in sp.test, "a 2020 library is cut on its OWN newest file"
+    assert info["per_source"]["lib"]["held_frac"] == 0.05
+
+    # ties at the cut stamp: 10 of 20 files share the newest date -> 0.5, outside [0.03, 0.12]
+    _dated(monkeypatch, {
+        "mathlib": {f"Mathlib/M{i:02d}.lean": f"2026-01-{i + 1:02d}T00:00:00Z" for i in range(20)},
+        "lib": {f"Lib/L{i:02d}.lean": ("2020-02-01T00:00:00Z" if i >= 10 else f"2020-01-{i + 1:02d}T00:00:00Z")
+                for i in range(20)}})
+    sp2, info2 = temporal_split_per_source(decls, [mathlib, lib], divisor=20)
+    assert info2["per_source"]["lib"]["status"] == "unavailable"
+    assert "outside" in info2["per_source"]["lib"]["reason"]
+    assert not {d for d in sp2.test if d.startswith("lib.")}

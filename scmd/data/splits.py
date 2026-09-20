@@ -385,6 +385,87 @@ def temporal_split_multi(decl_files: Mapping[str, str], sources: Sequence[Corpus
                        f"files per source: {per_src}; {n_undated} undated and treated as oldest")
 
 
+
+def temporal_split_per_source(decl_files: Mapping[str, str], sources: Sequence[CorpusSource], *,
+                              divisor: int = HOLDOUT_DIVISOR, timeout_s: int = 900,
+                              anchor: str = TEMPORAL_ANCHOR,
+                              band: tuple[float, float] = (0.03, 0.12)) -> tuple[Split, dict[str, Any]]:
+    """`[S43.thresholds].temporal_cut_rule = "per_source"` — each source is cut on ITS OWN calendar,
+    and a source whose cut cannot land inside `band` is declared UNAVAILABLE rather than widened.
+
+    corpus_v5 is why the anchor-date rule (`temporal_split_multi`) cannot serve: FLT's checkout is
+    one commit (`aa2d8b34`, 2026-09-03) and its 60,475 files are all dated after mathlib
+    `db584cd6`'s cut, so the anchor rule holds out 100% of FLT — a degenerate split, not an
+    informative one. The pre-registered rule: cut per source, and require each source's held-out
+    FILE fraction to land in `band` (the [0.03, 0.12] that corpus_v2's `file` split and v3's
+    temporal bracket). A source that cannot — no dated file, one date for every file, or a cut
+    whose ties push the fraction out of the band — contributes NOTHING to the temporal holdout and
+    is reported as `unavailable` with its reason. Declared-unavailable is an honest measurement; a
+    degenerate holdout is not, and a silent widening to the global date is what this refuses.
+
+    The anchor's own selection is the positional slice `temporal_split_multi` takes, so mathlib's
+    held-out set under this rule is byte-identical to the anchor rule's for the same files. Every
+    other source is cut at ITS newest `1/divisor` file's stamp, holding every file at or after it.
+
+    Returns the split and a per-source record the freeze emits as `shard.temporal_cut`.
+    """
+    lo, hi = float(band[0]), float(band[1])
+    info: dict[str, Any] = {"rule": "per_source", "band": [lo, hi], "divisor": divisor,
+                            "per_source": {}}
+    held: set[str] = set()
+    n_files_total = 0
+    for s in sources:
+        dated = file_creation_dates(s.package_root, subdir=s.subdir, timeout_s=timeout_s)
+        keyed: list[tuple[str, str, str]] = []
+        for f in sorted({str(p) for p in decl_files.values()}):
+            if owning_source(f, sources).name != s.name:
+                continue
+            rel = str(Path(f).resolve().relative_to(Path(s.package_root).resolve()))
+            keyed.append((dated.get(rel, ""), rel, f))
+        keyed.sort()
+        n = len(keyed)
+        n_files_total += n
+        rec: dict[str, Any] = {"n_files": n, "n_dated": sum(1 for st, _, _ in keyed if st),
+                               "n_distinct_dates": len({st for st, _, _ in keyed if st})}
+        if n == 0:
+            rec.update(status="absent", held_files=0, held_frac=None, cut_stamp="")
+            info["per_source"][s.name] = rec
+            continue
+        cut = n - n // divisor
+        cut_stamp = keyed[cut][0] if cut < n else ""
+        if s.name == anchor:
+            chosen = {f for _, _, f in keyed[cut:]}          # positional: the anchor rule's slice
+        else:
+            chosen = {f for st, _, f in keyed if st and cut_stamp and st >= cut_stamp}
+        frac = len(chosen) / n
+        rec.update(cut_stamp=cut_stamp, held_files=len(chosen), held_frac=round(frac, 6))
+        if not cut_stamp:
+            rec.update(status="unavailable", reason="no dated file at the cut position")
+        elif rec["n_distinct_dates"] < 2:
+            rec.update(status="unavailable",
+                       reason=f"every dated file carries one date ({cut_stamp}); a cut holds out "
+                              "everything or nothing")
+        elif not (lo <= frac <= hi):
+            rec.update(status="unavailable",
+                       reason=f"held-out file fraction {frac:.4f} outside [{lo}, {hi}]")
+        else:
+            rec.update(status="cut")
+            held |= chosen
+        info["per_source"][s.name] = rec
+    train, test = set(), set()
+    for decl, path in decl_files.items():
+        (test if str(path) in held else train).add(decl)
+    per = ", ".join(f"{k}={v['status']}" + (f"@{v['cut_stamp']}({v['held_files']}/{v['n_files']})"
+                                           if v["status"] == "cut" else "")
+                    for k, v in info["per_source"].items())
+    info["n_files"] = n_files_total
+    info["held_files"] = len(held)
+    return (Split(name="temporal", train=frozenset(train), test=frozenset(test),
+                  basis=f"per-source cut ([S43] rule), band [{lo}, {hi}] of files, newest "
+                        f"1/{divisor} by `git log --diff-filter=A` creation date: {per}; "
+                        f"{len(held)} of {n_files_total} files held"),
+            info)
+
 # ══ novel premises ═══════════════════════════════════════════════════════════════════════════════
 def novel_premises_split(deps_by_decl: Mapping[str, Sequence[str]], *,
                          divisor: int = HOLDOUT_DIVISOR,

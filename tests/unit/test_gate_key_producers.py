@@ -76,7 +76,8 @@ KNOWN_UNSATISFIABLE: frozenset[tuple[str, str]] = frozenset({
     ("S41", "flt.p2m_prefix_parse_frac"),
     ("S41", "flt.sol_targets"),
     ("S41", "flt.subtractive_modules"),
-    #   [S42] FIVE — extraction over the v5 population. Nothing has run. Note that `extract.near_dup`
+    #   [S42] THREE (was FIVE; the two resolver rows gained `tools/measure/v5_resolver_control.py`
+    #         on 2026-09-20) — extraction over the v5 population. Note that `extract.near_dup`
     #         and `extract.leakage` are ABSENT from this list: they clear on S21's existing
     #         producers, which is the scanner working as designed and is the reason the five below
     #         are worth naming. The two resolver rows are the caveats §3 control, split in two
@@ -84,17 +85,14 @@ KNOWN_UNSATISFIABLE: frozenset[tuple[str, str]] = frozenset({
     #         OWNER: the S42 extraction pass.
     ("S42", "extract.cross_revision_dup_frac"),
     ("S42", "extract.k64_coverage"),
-    ("S42", "extract.resolver_vs_flt_imports_subset_frac"),
-    ("S42", "extract.resolver_vs_imports_agree_frac"),
     ("S42", "extract.sufficiency"),
-    #   [S43] TWO — the freeze's two specifications with no default. `shard.n_examples`,
+    #   [S43] — its two specification rows gained producers on 2026-09-20 (`_freeze_spec_rows`,
+    #         emitted only by a build run with `--temporal-rule per_source`). Was: TWO — `shard.n_examples`,
     #         `shard.corpus_id`, `shard.ambient_version` and `shard.source_count` all clear on
     #         S21's producers; these two do not exist because no corpus has ever had a per-source
     #         temporal cut or a per-source eval pin. That is the deferred work P10 named and P16
     #         takes, so the absence here is the phase's largest piece of new machinery showing up
     #         in the one place that counts it. OWNER: the S43 freeze.
-    ("S43", "shard.eval_source_pin"),
-    ("S43", "shard.temporal_cut"),
 })
 
 
