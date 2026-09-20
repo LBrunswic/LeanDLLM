@@ -196,5 +196,12 @@ finds **224 candidates, 191 as committed** (the v4.31 cohort of 249 admitted 78 
 usable proof declarations); (b) `openai/NavierStokesAndEuler` (v4.34.0-rc2, deferred at the pin
 decision, 0.34x mathlib's bytes); (c) the 92k P2M `def`/`abbrev`/`instance` blocks and 58k mathlib
 ones that the `source_keyword` population excludes — legitimate selection examples only if the
-maintainer widens what a TARGET is. (a)+(b) plausibly +150k (4.4x); 5x needs (c) or a larger
-acquisition. `n_no_deps` 113,216 is exactly (c)'s population plus genuinely empty rows.
+maintainer widens what a TARGET is. Sizing (a) from S19's own audit: **52 of the 78 repos admitted at v4.31 are v4.33 candidates**,
+284,710 proof declarations of which 185,378 are mathlib itself — **~99k non-mathlib proof
+declarations** (linglib 32,510 · Physlib 8,938 · Foundation 7,452 · QuantumAlg 4,573 · VCVio
+4,441 · CompPoly 3,371 · Arklib 2,610 · carleson 2,583 · compfiles 2,465 …), i.e. ~+75k examples
+after budgets; 26 admitted repos are not at v4.33 (PrimeNumberTheoremAnd 7,091 the largest); 172
+of the 224 candidates were never audited (`formal_conjectures`, `cslib`, `leancopilot`,
+`physlib`…) and need the S19 sweep at the new pin. (a)+(b) plausibly +130–200k (4.2–4.5x); **5x
+needs (c) or the unaudited 172 to carry ~100k more.** `n_no_deps` 113,216 is exactly (c)'s
+population plus genuinely empty rows.
