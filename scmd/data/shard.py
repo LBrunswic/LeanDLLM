@@ -30,7 +30,7 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Final, Iterator, Sequence
+from typing import Any, Final, Iterator, Sequence, Mapping
 
 from scmd.common.ids import sha256_file
 from scmd.common.schemas import (D_MAX, K_MAX, LP, LT, LY, NAME_LP, SHARD_SCHEMA,
@@ -290,6 +290,49 @@ def write_shard(out_dir: str | Path, examples: Iterator[Example], *, manifest: M
     (out / MANIFEST).write_text(json.dumps(manifest.as_dict(), indent=2, sort_keys=True) + "\n",
                                 encoding="utf-8")
     return manifest
+
+
+#: The geometry fields a SELECTION may narrow, and what narrowing each one does. `lt`, `ly` and
+#: `k_max` are DROPS — `build_examples` skips a block whose target, proof or dep set exceeds them —
+#: while `lp` only truncates a slot's REST by prefix. That asymmetry is the whole basis of the v5b
+#: release: a shard built wide contains every row a narrower build would emit, so the narrow corpus
+#: is a row selection plus a prefix truncation rather than a six-hour rebuild.
+GEOMETRY_DROPS: Final[tuple[str, ...]] = ("lt", "ly", "k_max")
+GEOMETRY_TRUNCATES: Final[tuple[str, ...]] = ("lp",)
+
+
+def geometry_selection(cols: Mapping[str, Sequence[int]], geom_from: Mapping[str, int],
+                       geom_to: Mapping[str, int]) -> tuple[list[int], dict[str, int], int]:
+    """`(kept row indices, drops by reason, rows a narrower lp would truncate)`.
+
+    `cols` is `tools/corpus/shard_metrics.py`'s sidecar — `target_len`, `proof_len`, `n_premises`,
+    `max_premise_len` — in `decls.txt` order. ONE definition, called by the tool and asserted by
+    `tests/unit/test_data_geometry_filter.py`, because two copies of a rule are two rules.
+
+    Raises on an attempt to WIDEN: a selection can only remove rows, and a shard built at `lt = 128`
+    has no record of the blocks that `lt` already dropped, so "select at 384" over it would silently
+    return the 128-row set under a 384 label — a number that is wrong in the flattering direction.
+    """
+    for k in GEOMETRY_DROPS + GEOMETRY_TRUNCATES:
+        if int(geom_to[k]) > int(geom_from[k]):
+            raise ValueError(
+                f"geometry_selection: {k} {geom_to[k]} is wider than the shard's {geom_from[k]}. A "
+                "selection can only narrow; build at the wider geometry and select from it.")
+    n = len(cols["target_len"])
+    keep = [True] * n
+    drops: dict[str, int] = {}
+    for reason, key, bound in (("over_lt", "target_len", int(geom_to["lt"])),
+                               ("over_ly", "proof_len", int(geom_to["ly"])),
+                               ("over_kmax", "n_premises", int(geom_to["k_max"]))):
+        col, hit = cols[key], 0
+        for i in range(n):
+            if keep[i] and int(col[i]) > bound:
+                keep[i] = False
+                hit += 1
+        drops[reason] = hit
+    budget = int(geom_to["lp"]) - int(geom_to["name_lp"])
+    trunc = sum(1 for i in range(n) if keep[i] and int(cols["max_premise_len"][i]) > budget)
+    return [i for i in range(n) if keep[i]], drops, trunc
 
 
 class ShardReader:

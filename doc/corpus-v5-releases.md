@@ -1,0 +1,125 @@
+# corpus_v5 — the rolling release
+
+**Decided 2026-09-20 (maintainer).** corpus_v5 ships as a series rather than a single freeze. Each
+release is a shard directory under `$data_root/shards/`, a `corpus_id` that folds every input, and a
+row in the table below. Nothing here supersedes `[S43]`: the freeze block still decides
+`ambient_version`, the temporal cut and the eval pin, and a release is only a release once
+`scoreboard verify` can re-derive the report that names it.
+
+| release | geometry (`lt` x `ly` x `lp` x `K`) | what it is for | state |
+|---|---|---|---|
+| **v5a** | 128 x 384 x 80 x 64 — the frozen constants | the corpus the pilot trains on, at the geometry every earlier corpus was built at, so a v2/v3/v5a comparison varies the DATA and nothing else | built 2026-09-20 |
+| **v5b** | wide (below) | the corpus experiments select from: geometry and `K` questions become a row filter instead of a six-hour rebuild | spec below |
+
+## Why two, and what a "selection" is allowed to mean
+
+`build_examples` has exactly three drops that read the geometry — `len(target) > lt`,
+`len(proof) > ly`, `|deps| > k_max` — and one field that does not drop at all: `lp` truncates a
+slot's REST by PREFIX (`toks[:lp - name_lp]`). Every other drop reads the records, the deps or the
+tokenizer: `n_no_deps`, `n_unrenderable_premise`, `n_self_cite`, `n_below_target`, the sorry screen,
+the `<unk>` refusal, the cross-source loser. So:
+
+> **A shard built at a wide geometry contains every row a narrower build would emit, and the
+> narrower corpus is that row set plus a prefix truncation.**
+
+That is a claim, so it is tested rather than asserted. `scmd.data.shard.geometry_selection` is the
+one definition of the rule (`tests/unit/test_data_geometry_filter.py` pins the asymmetry, the
+boundary — a row exactly at a budget is KEPT, because the build's test is `>` — and the refusal to
+widen). `tools/corpus/v5_filter.py --verify-against <narrow shard>` checks the selection against a
+build actually run at the target geometry, over the same blocks, and compares as a MULTISET because
+`decls.txt` carries duplicate names by construction.
+
+**What a selection cannot do.** A different tokenizer is different token ids, and no shard makes
+that a filter. `tools/corpus/v5_budget_fit.py` answers the question a tokenizer change actually
+asks — "how much would I keep" — in one pass over `records.jsonl` with no build, so the rebuild is
+a decision taken on a number. A different premise style, ambient version or source list is likewise
+a rebuild, and each of them already moves `corpus_id` by construction.
+
+| change | selection over v5b | rebuild |
+|---|---|---|
+| `lt`, `ly`, `k_max` narrower | yes — rows drop | — |
+| `lp` narrower | yes — slots truncate by prefix | — |
+| `lt`/`ly`/`lp`/`k_max` WIDER than v5b | refused, loudly | yes |
+| filter by `|BASE|`, slot length, span count | yes — the metrics sidecar | — |
+| different tokenizer | no | yes (~6 h; price it with `v5_budget_fit.py` first) |
+| different premise style / ambient / sources | no | yes |
+
+## The metrics sidecar
+
+`tools/corpus/shard_metrics.py --shard <dir>` writes `metrics.u16` + `metrics.json`: six `uint16`
+columns per row in `decls.txt` order — `target_len`, `proof_len`, `n_premises`,
+`max_premise_len`, `sum_premise_len`, `n_spans` — derived from the ragged offsets alone. 4.7 MB and
+0.4 s for 392,087 rows, so any predicate over the corpus is a numpy expression rather than a pass
+over 300 MB of token arrays. Selections bind to `corpus_id` AND to `decls.txt`'s sha256, and are
+POSITIONAL: a `{name: index}` map is wrong on this corpus and the project has paid for that lesson
+twice.
+
+### The control, run 2026-09-20
+
+Two builds over the SAME 3,000 modules — stratified across all four sources, because `--limit`
+takes a PREFIX and a prefix of this corpus is P2M only, which makes the per-source temporal split
+refuse with an empty test side — then the wide one filtered to the narrow geometry:
+
+| | rows |
+|---|---:|
+| narrow build (128 x 384 x 80 x 64), `corpus_id a05e1a50e2a5ef0a` | 26,795 |
+| wide build (1024 x 2048 x 160 x 128), `corpus_id 3b30ce48d4c62f79` | 27,673 |
+| **selection of the wide shard at the narrow geometry** | **26,795** |
+| multiset equality of the two name lists | **True** |
+
+Drops charged by the selection: `over_lt` 852, `over_ly` 26, `over_kmax` 0 — and **1,552 of the
+kept rows carry a slot the narrow `lp` truncates**, which the wide shard holds in full. So v5b is
+not only more rows, it is more of each row.
+
+Reproduce: `bash /tmp/geom_equiv.sh` (the two builds and the check), or directly —
+
+```
+python tools/corpus/shard_metrics.py --shard <wide>
+python tools/corpus/v5_filter.py --shard <wide> --lt 128 --ly 384 --lp 80 --k-max 64   --verify-against <narrow>
+```
+
+`shard_metrics.py` opens the shard with `check_geometry=False`, and that is deliberate: every slice
+it takes is offset-driven, so it never reads the checkout's constants. The guard it opts out of
+exists for a consumer that ASSEMBLES at those constants (S6 moved `Lp` 32 -> 64 and a reader took
+32 tokens of a 64-token slot); the training path builds its own reader and still gets the refusal.
+A wide shard has to be measurable by the checkout that built it, or v5b cannot exist.
+
+## The fit curve that chose v5b's geometry
+
+`tools/corpus/v5_budget_fit.py`, ms16k, all 679,312 theorem/lemma blocks of the v9 extraction,
+152 s **[m]** node1 2026-09-20 (`/data/scmd/data/s43_v1/budget_fit_ms16k.json`):
+
+| source | n | LT<=128 | LT<=384 | LT<=768 | LT<=1024 | LY<=384 | LY<=1024 | LY<=2048 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| flt_p2m | 453,829 | 0.776 | 0.954 | 0.980 | **0.986** | 0.892 | 0.966 | **0.987** |
+| mathlib | 180,289 | 0.991 | 0.999 | 1.000 | **1.000** | 0.993 | 0.999 | **1.000** |
+| flt_theorems | 29,512 | 0.267 | 0.650 | 0.816 | **0.864** | 1.000 | 1.000 | **1.000** |
+| flt_definitions | 15,682 | 0.958 | 0.996 | 0.999 | **1.000** | 0.973 | 0.996 | **0.999** |
+
+Joint over all sources: 128x384 **0.790**, 256x512 0.896, 384x1024 0.942, 512x1536 0.960. The
+`Theorems` shims are the outlier in `LT` because a shim's statement IS the theorem its solution
+proves, and they are the population `LT` costs the most to keep.
+
+## v5a — the current release
+
+Built 2026-09-20 on node1 from the canonical v9 extraction (68,440 modules over four sources at
+`leanprover/lean4:v4.33.1`), with S7b's hypothesis bank extended to corpus_v5's untyped premises,
+the `[S43]` per-source temporal cut, and the frozen eval populations forced test-side.
+
+## v5b — the wide release
+
+**Geometry: `lt = 1024`, `ly = 2048`, `lp = 160`, `k_max = 128`**, chosen from the table above
+rather than from round numbers. At that point FLT's `P2M/Sol` — the population that binds, 67% of
+the corpus — keeps 98.6% on the target budget and 98.7% on the proof budget, and the next rung buys
+tenths of a point. `k_max = 128` is the widest the label alphabet allows (`d_max = 208` bounds it)
+and covers a K=128 arm; `lp = 160` puts the slot budget above the p99 of the untruncated
+distribution, so a narrowing is a real choice rather than a recovery from a truncation already
+taken.
+
+Same inputs and same code as v5a: the v9 extraction, the bank, the per-source temporal cut, the
+frozen eval populations forced test-side. `corpus_id` moves by construction, because `build_config`
+folds the geometry.
+
+```
+python -m scmd.data.cli --host node1-v5 build   --records .../canon_v9/records.jsonl --deps .../canon_v9/deps.jsonl   --names-dir <names> --hypo-bank /data/scmd/corpus/v5_bank/hypo.jsonl --stage S21   --temporal-rule per_source --hold-out-names tests/fixtures/eval_populations.json   --lt 1024 --ly 2048 --lp 160 --k-max 128 --out $data_root/shards/corpus_v5b
+```

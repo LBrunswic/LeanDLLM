@@ -2169,7 +2169,19 @@ def cmd_build(args: argparse.Namespace) -> int:
     else:
         from scmd.tok.hf import LeanTokenizer
         tok = LeanTokenizer.from_artifact(args.which)
-    geom = ShardGeometry(vocab_size=ARTIFACTS[args.which].vocab_size)
+    # THE GEOMETRY IS A BUILD PARAMETER (2026-09-20, the v5a/v5b rolling release). Every flag
+    # defaults to the frozen constant, so a build that passes none produces the geometry every
+    # earlier corpus was built at and `corpus_id` does not move — `build_config` already folds the
+    # geometry, so a WIDE build gets its own id by construction rather than by remembering to.
+    # The point of a wide build is that the narrow one is recoverable from it: the drops that
+    # depend on geometry are exactly `lt` / `ly` / `k_max`, and `lp` truncates a premise's REST by
+    # PREFIX (`build.py`'s `toks[:lp - name_lp]`), so filtering a wide shard to a narrower geometry
+    # reproduces the narrow shard's rows exactly. `tools/corpus/v5_filter.py` does it and
+    # `tests/unit/test_data_geometry_filter.py` asserts the equality against a real narrow build.
+    geom = ShardGeometry(vocab_size=ARTIFACTS[args.which].vocab_size,
+                         **{k: v for k, v in (("lt", args.lt), ("ly", args.ly), ("lp", args.lp),
+                                              ("k_max", args.k_max), ("name_lp", args.name_lp))
+                            if v})
     # The corpus's INPUTS enter its identity. `bank_sha` is recomputed here through the shared
     # helper rather than reusing the one hashed above, so the manifest records the same three
     # digests `shard_identity` will re-hash at run start from the one definition.
@@ -2971,6 +2983,13 @@ def build_parser() -> argparse.ArgumentParser:
     bd.add_argument("--seed", type=int, default=0)
     bd.add_argument("--limit", type=int, default=0, help="stop after N parsed blocks")
     bd.add_argument("--near-dup-threshold", type=float, default=0.9)
+    # 0 means "the frozen constant" for each of these, so the flag's absence and its default are
+    # the same build — a geometry passed explicitly at its constant value is also byte-identical.
+    bd.add_argument("--lt", type=int, default=0, help="target budget (default: the frozen LT)")
+    bd.add_argument("--ly", type=int, default=0, help="proof budget (default: the frozen LY)")
+    bd.add_argument("--lp", type=int, default=0, help="per-premise slot width (default: LP)")
+    bd.add_argument("--k-max", type=int, default=0, help="max |deps| (default: K_MAX)")
+    bd.add_argument("--name-lp", type=int, default=0, help="slot name reserve (default: NAME_LP)")
     bd.add_argument("--temporal-rule", choices=("anchor_date", "per_source"), default="anchor_date",
                     help="[S43]: `per_source` cuts every source on its own calendar and declares a "
                          "source whose cut cannot land in --temporal-band UNAVAILABLE (corpus_v5); "
