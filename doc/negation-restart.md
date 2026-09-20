@@ -11,6 +11,21 @@ an `[m]` figure, or touches `config/gates.toml`.
 > four-arm AR experiment described in §5 is **NEG-2**: built, queued, and deferred. Read
 > `plan/EXPERIMENTS.md` before acting on §5.
 
+> **REVISED 2026-09-20 after a review of this design.** The instruments came through the review
+> intact — every stage-0 cell re-derives, the three predicted no-ops measure exactly zero, and the
+> bitwise fork gate stands. What did not was the *experiment*. Four things changed and each is
+> marked in place below: §2's `AR ep100` column is **unsourced** and now says so; §3 gains the
+> learning-rate finding's **withdrawal**, because NEG-1's schedule choice was argued from it and
+> this file is where that evidence is surveyed; §4 gains *What is not in one sign frame*, which
+> states the EMA/`exp_avg` asymmetry this tool has always had and never disclosed; and NEG-1's
+> read moved off a raw argmin onto instruments the repo already owns — that part lives in
+> `plan/EXPERIMENTS.md`, not here.
+> Two maintainer decisions set the frame: **two seeds per arm** (≈11.2 GPU-days), and **no extra
+> screening** — stage 1 is not a prerequisite. **§5 is deliberately NOT rewritten**: it is NEG-2's
+> live pre-registration, cited twice by `plan/queue/2026-09-18-node1-negation-regulariser.toml`,
+> and amending a pre-registration after the fact is the move WR-20 refuses. It gains a disclosure
+> note and nothing else.
+
 The source is *NoT: Federated Unlearning via Weight Negation* (CVPR 2025) — Khalil, Brunswic,
 Lamghari, Li, Beitollahi, Chen. Every quote is from the maintainer's own LaTeX at
 `~/Dropbox/Applications/Overleaf/CVPR2025 - NoT/sec/{4_unlearning_framework,5_not,6_experiments,X_suppl}.tex`.
@@ -119,6 +134,25 @@ reported apart from the vocab block.
 | `enc0-att-q` | effective | no | yes | 0.56% | 0.021 | 1.038 | 0.791 |
 | `enc0-att-full` / `-qk` / `-vo` | identity | **yes** | — | 1.11–2.22% | **0.000** | **0.000** | **0.000** |
 
+**PROVENANCE OF THIS TABLE, added 2026-09-20 — the two right-hand columns are not alike.** The
+`init` and `SCMD ep100` columns were **re-derived** from the committed artifacts
+(`$data_root/data/negation/screen-random-init-pilot.json` and
+`screen-checkpoint-s17-pilot40m-scmd.json`, node1, torch 2.10.0+cu128): all twelve cells match the
+printed digits, including the three exact zeros. **The `AR ep100` column has no artifact.** A sweep
+of `/home/maxbrain` and `/data` found no `screen-checkpoint-s17-pilot40m-ar.json` and no file of any
+name carrying those figures. The numbers are kept because they were presumably measured by the
+command in the block above, but they are **UNSOURCED** and must be read that way — and findings 3
+and 4 below rest entirely on them, finding 4 being the sentence that selects the primary arm. The
+re-run is 25 seconds and needs no card. Per the maintainer's decision of 2026-09-20 it is **not** a
+prerequisite for NEG-1; it is simply owed.
+
+**One corroboration the table contains and the text missed.** At random init `enc0-att-o` also reads
+**1.689**, indistinguishable from `enc0-att-kv`/`-qv` — yet those are different perturbations,
+`(F, T)` against `(T, T)`. They coincide at init for the reason finding 2 gives: near-uniform
+attention logits, so flipping the logits does nothing and only the value path is left. On trained
+weights they separate (1.595 against 2.276). The two-bit theorem predicts both the coincidence and
+the separation, which is stronger evidence for it than the no-ops alone.
+
 **Four things this stage settled.**
 
 1. **The three predicted no-ops measure exactly `0.000000`** on both arms' trained weights as well as
@@ -128,8 +162,19 @@ reported apart from the vocab block.
    1.038 trained — a factor of 50 — because at init the attention logits are near-uniform.
 3. **Depth dominance is SCMD-specific.** `dec0-ff-f1` moves the SCMD arm's logits **23.8×** their own
    norm and the AR arm's only **1.29×**. Whatever that is, it is not a property of negation.
+   *(Rests on the unsourced column.)*
 4. `enc0-ff-f1` is **1.246** on the AR arm — a healthy perturbation at the site Thm 3 actually
-   covers. It is the primary arm for the experiment below.
+   covers. It is the primary arm for the experiment below. *(Rests on the unsourced column, and it
+   is the arm-selection sentence. The SCMD column alone would not have chosen it: there
+   `enc0-ff-f1` at 1.364 ranks **sixth of the eight distinct non-identity arms** — below
+   `dec0-ff-f1` 23.789, `emb-tied` 6.382, `pos-dec` 3.051, `enc0-att-kv` 2.276 and `enc0-att-o`
+   1.595, and above only `enc-all-ff-f1` 1.278 and `enc0-att-q` 1.038. Two of the five above it
+   are declared weak or negative controls, so among the arms actually in contention it is fourth
+   of six; neither reading makes it the leader. The site was chosen on the algebra — single site,
+   no maximal element, and
+   `gelu(−z) = gelu(z) − z` makes its effect writable down — with the AR magnitude as
+   corroboration. Stage 1 (`c1`), which would rank the arms on held-out loss jump rather than on
+   logit displacement, has never been run.)*
 
 ---
 
@@ -166,6 +211,25 @@ and the cheap one.
    survives multi-epoch degradation, and that introducing it *after a few epochs* is
    comparable-or-better; `[S37]` tested **constant** dropout only, at 8 epochs, and its own note
    calls that "a lead against dropout, not a verdict".
+
+**A fourth finding, added 2026-09-20, and it is IN-REPO evidence rather than library evidence.**
+NEG-1's schedule argument was built on `doc/p17-lr-schedule.md`'s *"holding η at 0.3× buys
++0.013426 nats at epoch 49 (58.4 SE)"*, and therefore on the claim that the shipped cosine is
+already too long. **That finding has been withdrawn.** The page does not exist on this branch at
+all, and on `p16/pad-lr` — the branch this one was cut from — commit `615f398` replaced it with
+*"# The learning-rate finding is WITHDRAWN … an artifact of scoring **raw weights**. It does not
+appear on the object a run actually deploys."* Re-run with `--score-ema` over 16 branches at one
+design, the gain of `m = 0.3` over `m = 1` is **−0.000783 (SE 1.30e-4, 6.0 SE)** — negative — and
+the **EMA minimum sits at the shipped learning rate** while only the raw minimum sits at 0.3×. The
+withdrawal commit is **not an ancestor of `neg/regulariser`**, which is why the stale quote
+survived here.
+
+Two consequences, and the second is the one to carry. First, no schedule option can now be
+recommended on the ground that the shipped one "sweeps past a measured optimum", because under EMA
+scoring it does not; the choice in NEG-1 is open on other grounds. Second — and this is a warning
+about NEG-1's own design, not about the LR work — **the finding died by being scored on raw weights
+instead of the EMA**. NEG-1 evaluates the EMA. Every read it pre-registers must say which object it
+is scored on, and the answer must be the same object for both arms at every point on the curve.
 
 **Exposure to state plainly: this can hurt C2.** C2 is "masked diffusion tolerates ~100 epochs of
 repeated data where AR saturates far sooner", and `doc/heldout-curves.md` is its only direct
@@ -208,6 +272,35 @@ so that would not degrade the measurement, it would delete it. (Honest about wha
 GELU is not odd, the flipped shadow is the exact *algebraic* continuation of the average, not the
 average of any trajectory the model physically traversed.)
 
+### What is *not* in one sign frame — added 2026-09-20
+
+The paragraph above flips the EMA shadow so the running average stays one average in one sign
+frame. **Adam's moments are carried across the same flip unchanged, and branch mode makes that
+mandatory.** `--preserve-step` *forces* `--keep-optimizer` and refuses without it. Yet the same
+tool's decision 2, in its own module docstring, gives the reason restart mode drops the optimizer
+by default: Adam's *"first moment is a direction that, after a sign flip, points into the
+perturbation rather than out of it."* Both statements live in `negate_ckpt.py` and they were never
+read against each other. The
+forcing was argued from a different consideration — dropping moments at 98.8% of peak LR is a
+second intervention that would confound the arm — and that argument is sound; it simply does not
+address the first one.
+
+**What is and is not symmetric.** `exp_avg_sq` is a running mean of *squared* gradients, invariant
+under a sign flip, and carrying it is unambiguously right. `exp_avg` is a running mean of gradients
+and is not. But **negating it is not the fix either**, and for exactly the reason this file already
+concedes for the EMA: the mirror argument needs `∇L(−w) = −∇L(w)`, which holds only if the loss is
+odd in those coordinates, and GELU is not odd. Neither frame is principled. The honest description
+is that the first `≈ 1/(1−β₁)` updates after every fire are dominated by a momentum direction
+accumulated at a point the perturbation was chosen to be maximally far from — a transient of known
+shape, unknown size, present in the arm and absent from the control.
+
+**It is measurable and the instrument already exists.** `cb681e1` added the per-step update-norm
+column for a different question. A fire is a step like any other, so the arm's update norm across a
+firing step, read against the control's at the same step, prices this transient directly. Until
+that is done it is a **disclosed limitation of every negation arm**, and `negate_ckpt.py` now says
+so in its own record under `decisions.optimizer_frame`, beside `decisions.ema_shadow`, rather than
+leaving it to this page.
+
 **Run on node1 and nowhere else.** `plan/queue/2026-09-07-ws4090-corpus-contrast.toml` records why a
 control may not be quoted across boxes: *"two arms trained on different cards differ by arm AND by
 card"*. The source checkpoint was written on node1 under torch 2.10.0+cu128 and node1 is still an
@@ -216,6 +309,23 @@ RTX 4090 on torch 2.10.0+cu128 — checked, not assumed.
 ---
 
 ## 5 · NEG-2 — the AR branch experiment: four arms, ~11 GPU-hours (DEFERRED 2026-09-19)
+
+> **DISCLOSURE, 2026-09-20 — this section is NOT revised, deliberately.** It is NEG-2's live
+> pre-registration and `plan/queue/2026-09-18-node1-negation-regulariser.toml` cites it twice as
+> such (*"THE READS ARE PRE-REGISTERED, in `doc/negation-restart.md` s5, before any number
+> exists"*). Amending a pre-registration after the fact is the move WR-20 refuses, so the reads
+> table, the arm table and the commands below stand exactly as written. Three things must be read
+> beside them:
+>
+> 1. **The reads use a bare argmin against a fixed constant** (`loss_arm(e) < 0.202621`). NEG-1 has
+>    since abandoned that shape — see `plan/EXPERIMENTS.md` — because the repo already
+>    pre-registers a refusal of best-epoch selection and because the resolution is not there. The
+>    critique applies here too. It is recorded, not applied.
+> 2. **The optimizer-frame limitation above applies to all four arms**, and the negation arm fires
+>    four times, so it carries four such transients and the three comparators carry none.
+> 3. **The arms are one seed each.** NEG-1 went to two seeds per arm so that `[S30]`'s
+>    sign-agreement rule is available; NEG-2, if it is ever undeferred, cannot invoke that rule as
+>    written.
 
 All four fork `s17-pilot40m-ar` step 21,104 (epoch 8, the measured held-out minimum) and run to
 epoch 16, where the control has given back **8.8%** of its minimum. `configs/ar40m-neg-branch.toml`

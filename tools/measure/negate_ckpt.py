@@ -55,6 +55,31 @@ points into the perturbation rather than out of it. Keeping them is a third arm,
 `--keep-optimizer` runs it, and the reason to want it is that `khalil2025not` fine-tunes rather
 than restarts, so the paper's own recovery is closer to the kept-state branch than to this one.
 
+  **BRANCH MODE OVERRIDES THIS DEFAULT, AND THE TWO REASONS WERE NEVER READ AGAINST EACH OTHER.**
+  `--preserve-step` *forces* `--keep-optimizer` (see the refusal below), argued from a different
+  consideration: dropping Adam's moments mid-run at ~99% of peak LR is a second intervention that
+  would confound the arm. That argument is sound and it does not answer this one. So a branch
+  carries, across a sign flip, exactly the first moment this paragraph calls wrong-facing.
+
+  What is and is not symmetric, since the fix is not obvious. `exp_avg_sq` is a running mean of
+  SQUARED gradients, invariant under a sign flip, and carrying it is unambiguously right.
+  `exp_avg` is a running mean of gradients and is not — but **negating it is not the fix either**,
+  for the same reason stated for the EMA shadow below: the mirror argument needs
+  `grad(-w) = -grad(w)`, which holds only if the loss is odd in those coordinates, and GELU is not
+  odd. Neither frame is principled. The honest description is a transient of known shape and
+  unknown size — the first ~1/(1-beta1) updates after the flip are dominated by a direction
+  accumulated at a point the perturbation was chosen to be maximally far from — present in the arm
+  and absent from its control.
+
+  It is measurable rather than merely admitted: read the arm's per-step update norm across the
+  flip against the control's at the same step. And nothing in this repo WRITES a moment tensor
+  today; the granularity available here is whole-state carry-or-drop. The one existing reader is
+  `scmd.eval.graddiag.adam_state_from_checkpoint`, which loads `opt/<idx>/exp_avg` and
+  `opt/<idx>/exp_avg_sq` and maps them onto parameters through `loop.param_groups`' ordering — any
+  future selective writer must reuse that mapping rather than re-derive it, because the groups are
+  built by module type and tensor rank and an empty group is dropped, so an index is not a name.
+  The record below carries this as `optimizer_frame` so an artifact discloses it without this page.
+
 **3. The LR schedule restarts from step 0**, warmup included, because the schedule is a closed form
 of the step counter (`loop.py`) and step 0 is what a seed checkpoint means. The recovery therefore
 gets the full peak LR rather than the floor the source run ended at. That is the intended
@@ -276,6 +301,23 @@ def main(argv: list[str] | None = None) -> int:             # noqa: PLR0915 — 
         "decisions": {
             "seeded_from": args.source_weights,
             "optimizer_state": "carried" if args.keep_optimizer else "dropped",
+            # The sibling of `ema_shadow` below, and it exists because the two halves of a flip are
+            # NOT treated alike: the EMA slices are negated so the average stays in one sign frame,
+            # and Adam's moments are not. `exp_avg_sq` is sign-invariant, so carrying it is right;
+            # `exp_avg` is not, and negating it is not the fix either (the mirror argument needs an
+            # odd loss and GELU is not odd). A reader of this artifact should not have to find that
+            # out from a design document. See decision 2 above.
+            "optimizer_frame": (
+                "moments carried UNFLIPPED across the sign flip; `exp_avg_sq` is sign-invariant so "
+                "this is exact for it, while `exp_avg` is a gradient mean accumulated at the "
+                "pre-flip point and is a disclosed, unmeasured transient of ~1/(1-beta1) steps. "
+                "Negating it is not a fix: the mirror argument needs a loss odd in those "
+                "coordinates and GELU is not odd. Price it with the per-step update norm against "
+                "the matched control."
+            ) if args.keep_optimizer else (
+                "moments dropped, so no sign-frame question arises; the LR schedule and Adam's "
+                "per-coordinate scale both restart."
+            ),
             "lr_schedule": ("continued — the schedule is a closed form of the step counter and "
                             f"lr({step}) matches the source's recorded value exactly"
                             if branch else "restarted at step 0, warmup included"),

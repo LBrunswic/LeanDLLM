@@ -22,14 +22,16 @@ consciously not running; the row says who deferred it and when.
 | id | experiment | status | cost | host | blocked on |
 |---|---|---|---|---|---|
 | [NEG-0](#neg-0) | in-loop `[perturb]` table + `_maybe_perturb` | SPECIFIED | ~1 day of work | any | — |
-| [NEG-1](#neg-1) | **SCMD 200-epoch periodic negation vs control** | SPECIFIED | **~5.6 GPU-days** | node1 | NEG-0 |
+| [NEG-1](#neg-1) | **SCMD 200-epoch periodic negation vs control, 2 seeds/arm** | SPECIFIED | **~11.2 GPU-days** | node1 | NEG-0 |
 | [NEG-2](#neg-2) | AR branch, 4 arms at epoch 8 | **BUILT · QUEUED · DEFERRED** | ~11 GPU-h | node1 only | maintainer, 2026-09-19 |
 | [NEG-3](#neg-3) | regularisation comparators (wd 0.8, late dropout) | SPECIFIED | 2 × horizon | node1 | NEG-1's horizon choice |
 
 **Programme priority, set by the maintainer 2026-09-19: SCMD quality is the target.** The
 autoregressive comparison is deferred. Weight negation is to be tested thoroughly *as a
 regularisation method*, and the headline is a long run — 200 epochs with several perturbations
-along the way.
+along the way. **Two seeds per arm, decided 2026-09-20**: four runs rather than two, because
+`[S30]`'s promotion rule — the sign agreeing across every seed — is the only screen selection rule
+this project has ever used, and it is unavailable at one seed.
 
 ---
 
@@ -84,6 +86,12 @@ finetune is a REGULARISER for data-scarce repeated-data training.** SCMD's regim
 | `emb-tied` | no | **no** | 1.994 | 6.382 | 2.905 |
 | `enc0-att-full` / `-qk` / `-vo` | **yes** | — | **0.000** | **0.000** | **0.000** |
 
+**PROVENANCE, 2026-09-20.** The `random init` and `SCMD @ep100` columns re-derive from the two
+committed artifacts, all twelve cells to the printed digit. **The `AR @ep100` column has no
+artifact** — a sweep of `/home/maxbrain` and `/data` found none — so it is UNSOURCED, and findings
+(3) and (4) rest on it. Re-running it is 25 s and needs no card; per the maintainer it is owed, not
+required. `doc/negation-restart.md` §2 carries the detail and the arm-selection consequence.
+
 Four things it settled. **(1)** In a bias-free transformer a negation of one attention module is
 **two bits** — `flip_logits = (q∈S) XOR (k∈S)`, `flip_values = (v∈S) XOR (o∈S)` — so sixteen subsets
 give **four** perturbations, and `{q,k}`, `{v,o}`, `{q,k,v,o}` are **exact no-ops**. "Negate the
@@ -104,7 +112,17 @@ the EMA recursion is affine and negation on a coordinate subset is linear, so `E
 exactly there. Flip both and the average stays one average in one sign frame. Flip only the
 parameters and the shadow's block becomes `d^n·(+w_old) + (1−d^n)·(−w_new)`, which at decay 0.999
 passes through approximately zero around step 693 — and §8.1 evaluates the EMA, so that would not
-degrade the measurement, it would delete it for ~1,000 steps either side of every fire.
+degrade the measurement, it would delete it. The crossing is **693 steps after** a fire, not either
+side of one: at the fire itself the shadow still has full magnitude, and it is the approach to
+`d^n = 0.5` that destroys it.
+
+**What is NOT in one sign frame, and this file understated it until 2026-09-20.** Adam's moments
+are carried across the same flip *unchanged*, and branch mode forces that. `exp_avg_sq` is
+sign-invariant and carrying it is right; `exp_avg` is not, and negating it is not the fix either,
+because the mirror argument needs the loss to be odd in those coordinates and GELU is not. The
+result is a transient of known shape and unknown size after every fire, present in the arm and
+absent from the control. `doc/negation-restart.md` §4 carries the full statement and names the
+per-step update-norm column as the instrument that prices it.
 
 ### Built and available
 
@@ -133,10 +151,14 @@ puts nine chances to mistype a step number in the path of a 2.8-day run.
 `_maybe_eval()`. Keys: `enabled`, `spec`, `every_steps`, `start_step`, `stop_step`, `at_step_zero`,
 `ema`, `reset_optimizer`, `on_error`.
 
-**Four decisions, each with a reason and none of them free.**
+**Six decisions, each with a reason and none of them free.**
 
 1. **`due()` is `(step - start_step) % every_steps`**, not `step % every_steps`, so a branch from an
-   arbitrary step cannot land off-phase.
+   arbitrary step cannot land off-phase. **And it must say what it does at `step == 0`**, because
+   `EvalSpec.due` (`scmd/train/evalspec.py:83-88`) special-cases that step *before* the modulus and
+   returns `at_step_zero`. A `start_step` variant inherits an ordering question the sibling does not
+   have: with `start_step = 0` the two rules agree, with any other value they do not. Decide it in
+   the spec, not in the reader's head.
 2. **`at_step_zero` defaults FALSE**, the opposite of `EvalSpec`. Negating a random initialisation is
    a reseed, not a perturbation — stage 0 measures `enc0-att-q` at 0.021 there against 1.038 trained.
 3. **`[perturb]` must enter `TrainConfig.resolved()`, and must be omitted at its default.**
@@ -148,6 +170,24 @@ puts nine chances to mistype a step number in the path of a 2.8-day run.
 4. **A failed perturbation kills the run by default** (`on_error = "refuse"`). `_maybe_eval` drops a
    failed evaluator and carries on, because losing a diagnostic costs a curve; losing the
    *intervention* produces a control wearing the arm's name, which is unrecoverable after the fact.
+5. **`[perturb]` is EXCLUDED from `MATCHED_FIELDS` and recorded instead.** The contrast is with
+   `ptr_aux_weight`, which S30 *added* to that tuple precisely so an objective knob could not differ
+   silently between two arms of a pair. A perturbation spec is the opposite case: it is the
+   manipulated variable, so requiring it to match would refuse the experiment. But the consequence
+   must be stated, because it is a real blind spot — `MATCHED_FIELDS` (`scmd/train/run.py:216`)
+   would certify NEG-1's two arms as matched with an empty diff while one of them is being
+   perturbed. It also contains **no schedule keys**, so a run whose arms disagreed on
+   `schedule_shape` or `schedule_total_steps` would pass the same check. Whatever NEG-1 chooses,
+   the queue note asserts the schedule for both arms and the fire log carries the spec.
+6. **`reset_optimizer` has stated semantics, not implied ones.** It is the key that decides what a
+   fire *is*, and the repo has no precedent to copy: `negate_ckpt.py` offers only whole-state
+   carry-or-drop, and nothing anywhere WRITES a moment tensor. The reader that already exists is
+   `scmd/eval/graddiag.py`'s `adam_state_from_checkpoint()`, which loads `opt/<idx>/exp_avg` and
+   `opt/<idx>/exp_avg_sq` and maps them onto parameters through `loop.param_groups`' ordering —
+   any writer must reuse that mapping rather than re-deriving it, because the groups are built by
+   module type and tensor rank and an empty group is dropped, so an index is not a name. The spec
+   must say, per allowed value, what happens to each of the two moment tensors on the negated
+   slices and on every other slice.
 
 **Three hazards, one of which is resolved and two of which are the work.**
 
@@ -210,25 +250,73 @@ the converged regime. The terminal checkpoint is worse than epoch 67 on *both* m
 overfitting turn appears in each independently. Before this, ranking a regulariser on loss was a
 pragmatic choice; it is now a supported one.
 
-**Arms.** Two, matched in every field but one:
+**Arms.** Two conditions × **two seeds** = four runs, matched in every field but one:
 
-| arm | `[perturb]` | everything else |
-|---|---|---|
-| `neg1-ctl` | `enabled = false` | identical |
-| `neg1-negX` | `enabled = true`, `spec = "enc0-ff-f1"`, cadence below | identical |
+| run | seed | `[perturb]` | everything else |
+|---|---|---|---|
+| `neg1-ctl-s1` | a | `enabled = false` | identical |
+| `neg1-ctl-s2` | b | `enabled = false` | identical |
+| `neg1-negX-s1` | a | `enabled = true`, `spec = "enc0-ff-f1"`, cadence below | identical |
+| `neg1-negX-s2` | b | `enabled = true`, `spec = "enc0-ff-f1"`, cadence below | identical |
+
+A seed pairs a control with an arm: the two members of a pair share data order and corruption
+draws, so `paired()`'s common-random-numbers design applies within a pair and the realised
+`pairing_gain` on comparable work is ≈9.8×. **Do not pair across seeds.** If the four runs are
+split across hosts, seed is confounded with card and that must be disclosed in the record, as
+`[S37]` does (`screen_one_seed_per_card`) and as P17 Phase 1's honest-bounds list does in those
+words. Four sequential runs on node1 avoid the confound entirely and are the default.
 
 **Cadence — pre-register before launching.** Proposed: `every_steps = 52760` (20 epochs),
 `start_step = 52760`, giving **9 fires** at epochs 20, 40, … 180. `enc0-ff-f1` is the primary site
 (single site, no maximal element, so Thm 3's hypothesis holds up to the ReLU-like conjecture; and
 `gelu(−z) = gelu(z) − z` makes its effect exactly `ffn(x) − f2(f1 x)`).
 
-**THE LR SCHEDULE IS A FIRST-ORDER CONFOUND AND MUST BE CHOSEN DELIBERATELY.** P17 measured
-(`doc/p17-lr-schedule.md`) that the shipped 100-epoch cosine passes through the measured LR optimum
-at **epoch ~83** and ends at 0.180× it, and that holding η at 0.3× buys **+0.013426 nats** at epoch
-49 (58.4 SE) — half of `[S37]`'s best arm of twelve. Two options and neither is a default:
+**HOW THE SITE WAS CHOSEN, disclosed rather than implied.** `enc0-ff-f1` was selected on the
+**algebra** — the closed form above, single site, Thm 3's hypothesis intact — with stage 0's logit
+displacement as corroboration. Stage 0 measures relative L2 of the logits at fixed weights, which
+is condition C1 at a point, not the quantity this experiment is about. **Stage 1 (`c1`, ~1 GPU-hour)
+ranks the arms on the held-out loss jump each causes, and it has never been run**; per the
+maintainer's decision of 2026-09-20 it is explicitly *not* a prerequisite. On the SCMD column alone
+`enc0-ff-f1` ranks **sixth of the eight** distinct non-identity arms (fourth of six once the two
+declared weak/negative controls are set aside), so the record should not later claim the site was
+chosen by measurement. `doc/negation-restart.md` §2 carries the ordering.
 
-- **A 200-epoch cosine** keeps η high for twice as long. P17's finding is that the schedule is
-  already too long, so this spends the whole run on the wrong side of a measured optimum.
+**The two knobs that decide what a fire IS, pinned here because they were previously unstated.**
+
+| key | value | why |
+|---|---|---|
+| `ema` | flip the shadow on the negated slices | `EMA(−w) = −EMA(w)` on a coordinate subset, so the average stays one average in one sign frame. Leaving it unflipped drives the shadow through ~zero 693 steps later, and the evaluation reads the EMA — that deletes the measurement rather than degrading it |
+| `reset_optimizer` | `false` — carry both moments | Resetting at a fire is a *second* intervention, and a different one at every fire since the LR differs; it would also destroy the property that makes the control a control. Carried is the `khalil2025not` recipe (it fine-tunes) and the branch gate's measured behaviour |
+
+**And `reset_optimizer = false` is a disclosed limitation, not a clean choice.** Carrying `exp_avg`
+across a sign flip leaves a momentum direction accumulated at a point the perturbation was chosen
+to be far from, so the first `≈1/(1−β₁)` updates after each fire are dominated by it. Negating it
+instead is not the fix — the mirror argument needs the loss to be odd in those coordinates and GELU
+is not. Nine fires, nine transients in the arm and none in the control. Read the arm's update-norm
+column across a firing step against the control's at the same step; that prices it, and it is
+report-only.
+
+**THE LR SCHEDULE IS A FIRST-ORDER CONFOUND AND MUST BE CHOSEN DELIBERATELY — AND THE FINDING
+THIS ROW USED TO ARGUE FROM HAS BEEN WITHDRAWN.** Until 2026-09-20 this paragraph cited
+`doc/p17-lr-schedule.md` for *"the shipped 100-epoch cosine passes through the measured LR optimum
+at epoch ~83"* and *"holding η at 0.3× buys +0.013426 nats at epoch 49 (58.4 SE)"*. **Neither
+statement is available.** That page does not exist on this branch, and on `p16/pad-lr` — the branch
+this one was cut from — commit `615f398` replaced it with *"The learning-rate finding is
+WITHDRAWN … an artifact of scoring raw weights."* Re-scored with the EMA, the gain of `m = 0.3`
+over `m = 1` is **−0.000783 (SE 1.30e-4)** — negative — and the **EMA minimum sits at the shipped
+learning rate**, with only the *raw* minimum at 0.3×. The withdrawal commit is not an ancestor of
+this branch, which is how the stale quote survived. The mechanism is worth more than the number:
+**the finding died by being scored on raw weights rather than on the EMA**, and NEG-1 evaluates the
+EMA.
+
+So the schedule is still a first-order confound and still must be chosen deliberately — but no
+option may now be argued for on the ground that the shipped schedule overshoots a measured optimum,
+because under the scoring this experiment uses it does not. Three options, and none is a default:
+
+- **A 200-epoch cosine** keeps η high for twice as long. The old objection to it — that this spends
+  the whole run on the wrong side of a measured optimum — **is withdrawn with the finding**. What
+  remains against it is only that it changes two things at once relative to every previous SCMD
+  run, the horizon and the shape.
 - **A 100-epoch-shaped cosine run for 200 epochs** (`optim.schedule_total_steps = 263800`,
   `run.epochs = 200`) puts epochs 100–200 at the 3e-5 floor. A negation at epoch 120 would then have
   to recover at 0.18× the optimal rate, and a perturbation that cannot recover is not a regulariser.
@@ -236,11 +324,14 @@ at **epoch ~83** and ends at 0.180× it, and that holding η at 0.3× buys **+0.
   `scmd/train/loop.py:217`). This is the literature's choice for exactly this regime —
   `chen2026augmentation` runs 150M × 75M tokens × 100 epochs under WSD and gives the reason
   (a stable-phase checkpoint reusable across decay restarts) — and it is the only one of the three
-  that keeps η at a *chosen* constant through the perturbed stretch instead of sweeping it past the
-  measured optimum in one direction or parking it below. **Recommended, and it is a choice, not a
-  default.**
+  that keeps η at a *chosen* constant through the perturbed stretch instead of sweeping it in one
+  direction or parking it below. **It was "recommended" here on the strength of the withdrawn
+  finding; that word is now removed.** What survives is a real argument from the nearest comparator
+  in the library and from the shape of the intervention — a perturbation that must recover wants a
+  stationary η, not one that differs at every fire — and the maintainer chooses.
 
-Mechanism check, because P17's page reads as if it were missing: `schedule_total_steps` **is** wired
+Mechanism check, kept because it is independently true and does not depend on the withdrawn page:
+`schedule_total_steps` **is** wired
 — `scmd/train/loop.py:434`, `schedule_steps = schedule_total_steps or total_steps` — and is omitted
 from `resolved()` at its default so every existing checkpoint still resumes. What is true is that
 **no shipped config sets it non-zero**, and that like `dropout_dec` it must be *declared* in the
@@ -252,28 +343,99 @@ at their defaults.
 **Whichever is chosen, both arms use it, and the choice goes in the queue file's note before
 launch.** There is also a hypothesis-level tension worth stating: a periodic perturbation
 re-injects effective learning, which is the opposite direction from P17's result that lowering η
-helps. If negation works, the first alternative explanation to exclude is that it is a clumsy LR
-schedule.
+helps — though that P17 result is now withdrawn, so the tension is weaker than it reads. It does
+not vanish: re-injecting effective learning is still a mechanism that an LR change could imitate.
+If negation works, the first alternative explanation to exclude is that it is a clumsy LR
+schedule, and the cheapest way to exclude it is that **both arms share one schedule and one seed
+pairing**, so any LR effect is common and cancels in the paired delta.
 
-**Cost.** 527,600 steps per arm. The S17 SCMD arm realised 33.67 h of compute for 263,800 steps
-[m], so **≈ 67 h ≈ 2.8 days per arm, ≈ 5.6 GPU-days for the pair** — and its wall clock was 37.55 h
-for those same 100 epochs because of the Xid 79 fault, so budget ~3.2 days wall per arm. At one
-checkpoint per two epochs that is 100 × 940 MB = **94 GB per arm** against 47 TB free on node1.
-The two arms cannot co-reside on the card and run sequentially.
+**Cost.** 527,600 steps per run. The S17 SCMD arm realised 33.67 h of compute for 263,800 steps
+[m], so **≈ 67 h ≈ 2.8 days per run**, and at four runs **≈ 11.2 GPU-days** — its wall clock was
+37.55 h for those same 100 epochs because of the Xid 79 fault, so budget ~3.2 days wall per run and
+~13 days for the set. At one checkpoint per two epochs that is 100 × 940 MB = **94 GB per run**,
+**376 GB for the four**, against 47 TB free on node1. The runs cannot co-reside on the card and go
+sequentially. **Two seeds is the minimum, not the ambition:** `config/gates.toml` leaves
+`n_seeds_min` unpinned on purpose, with two pre-registration documents disagreeing (2 per arm
+against ≥3) and the file's own comment that pinning it there *"would settle a maintainer's budget
+question by typing"*. This row takes `[S30]`'s two-seed minimum. A third seed stays the maintainer's
+call — and it is **not** a call to be made after seeing the first result, which is WR-20's move.
 
-**Measurement.** `[eval]` on at one scoring per epoch gives 200 in-loop points per arm (design
-pinned at `epoch = 0`, `limit = 2048` — internally comparable across arms, and **not** joinable to
+**Checkpoint policy, named because forgetting it is what destroyed the last curve.** `ckpt` takes
+`every_steps = 5276` (two epochs), `retain = 100`, `pin_first = 100` — the four-fold extension of
+`configs/pilot40m-round.toml`'s policy and its reasoning verbatim: `retain` is a sliding window, so
+the shipped `retain = 16` keeps the first and last sixteen epochs and deletes everything between,
+which is exactly what left the S17 SCMD held-out curve with a 69-epoch hole and made its minimum
+unobservable. NEG-1's read is a statistic over epochs; it cannot be computed on checkpoints that
+were deleted.
+
+**Measurement.** `[eval]` on at one scoring per epoch gives 200 in-loop points per run (design
+pinned at `epoch = 0`, `limit = 2048` — internally comparable across runs, and **not** joinable to
 any offline curve). Offline `heldout_loss.py` over the retained checkpoints gives the
-full-population design for the headline numbers.
+full-population design for every key above. Three requirements that are not optional:
 
-**Pre-registered reads.**
+- **Every key is scored on the EMA**, and the record says so per point. The P17 learning-rate
+  finding was withdrawn for being a raw-weights artifact; a design that does not state its scoring
+  object is one commit from repeating that.
+- **One `design_sha` across all four runs**, asserted before a number is read. The in-loop and the
+  offline curves are different designs and must never share an axis.
+- **The offline pass covers every retained checkpoint of every run**, not a sample — key 1 is a
+  slope and key 4 is admissible only if the curve exists for every arm.
+
+**Config.** Include `configs/pilot40m-round.toml` rather than `pilot40m.toml`: it already carries
+the two-epoch checkpoint cadence and the in-loop `[eval]` block, and `pilot40m.toml`'s own
+`config_hash` is the finished R4 arms' provenance and must not move. Declare
+`schedule_total_steps`, `schedule_shape`, `decay_frac`, `decay_shape` and the whole `[perturb]`
+table **even where they stay at their defaults** — `apply_overrides(strict=True)` refuses to create
+a key that the TOML has not got, so an undeclared key cannot be reached by `--set` and the failure
+lands at launch rather than at review. `run.epochs = 200`.
+
+**PRE-REGISTERED READ — rewritten 2026-09-20, and the old one is stated so the change is visible.**
+This row previously read *"`min_e loss(neg1-negX) < min_e loss(neg1-ctl)` → the result"*. That
+statistic is withdrawn for three reasons, each of which is already settled elsewhere in this repo.
+
+1. **The project has pre-registered a refusal of best-epoch selection.** `[S34.promotion]`:
+   *"EVERY ARM DRAWS AT ITS FINAL CHECKPOINT … **Not the held-out-loss-best epoch** … a per-arm
+   best-epoch rule picks the metric first and the winner second, which is the move WR-20 refuses."*
+   It also names the only admissible companion form, which this row now uses.
+2. **The resolution is not there.** `doc/heldout-curves.md` says of the very minimum this row was
+   built on: *"the honest statement is not 'the minimum is at epoch 88'; it is the minimum lies
+   somewhere in the 69-epoch hole."* The gap between that best and its neighbour is 5.4e-05,
+   against a measured three-seed control spread of ~2.5e-03 and a single pass's unpaired standard
+   error of ~1.3e-02 — the argmin is being read one to two orders of magnitude below the
+   instrument.
+3. **An argmin is biased toward whichever arm is noisier.** The minimum of ~100 near-tied noisy
+   points sits below the true level by an amount that grows with the arm's variance, and the
+   negation arm carries nine injected recovery transients the control does not. That bias points
+   at "the result" for free.
+
+**The decision key.** Δ is the arm-minus-control paired difference within a seed, on held-out loss,
+**scored on the EMA** — the object the run deploys and the object whose absence retired the P17 LR
+finding. Both members of a pair are scored under one `design_sha`, offline, full population.
+
+| # | quantity | role |
+|---|---|---|
+| 1 | the **late-window slope** of each run's held-out curve, and the arm/control **slope ratio** | **primary.** `trend()` already computes it with `se`/`t`/`r2`, and a slope over 16 evenly spaced epochs divides the noise by 18.4, so it resolves where no single pair does. `obs_c2_ratio` already reduces C2 to exactly this ratio of two late-window slopes — which is this experiment's own question, so the instrument is reused rather than invented |
+| 2 | Δ at the **final** checkpoint | **fixed-step key**, honouring `[S34.promotion]`'s draw-at-final rule. One pre-registered step, chosen before any number exists |
+| 3 | the paired per-epoch Δ curve with `se_delta` and `pairing_gain` | report-only. `paired()`'s common random numbers are what make a small Δ readable at all |
+| 4 | raw `min_e` for every run, and the epoch it falls at | report-only companion, admissible **only** in the form `[S34.promotion]` permits: computed for every arm under one `design_sha`, reported *beside* key 2 and never replacing it |
+| 5 | the between-seed spread of each condition | report-only, and it is the floor the others are read against |
+
+**The promotion rule is `[S30]`'s, reused unchanged: the sign of Δ must agree across BOTH seeds.**
+Not "beats by X" — sign agreement is the only screen selection rule this project has used, and a
+margin chosen now on quantities nobody has measured at 200 epochs would be a number typed rather
+than measured. The one bound that does apply is `plan/P14-tuning/objective.md`'s: **a Δ smaller than
+the measured seed-noise floor is not a ranking — it is reported as "unresolved at this budget"**,
+and key 5 is what measures that floor. There is no three-seed control at 200 epochs anywhere in the
+repo, so the floor is measured *by this experiment*, from its own two control runs, and read before
+the arms are.
 
 | observation | reading |
 |---|---|
-| `min_e loss(neg1-negX) < min_e loss(neg1-ctl)` | **the result** — negation improves the best the model reaches, not just where it ends |
-| control turns and the arm does not, same minimum | negation extends the useful-epoch count. The `chen2026augmentation` result, in parameter space |
-| arm is flatter but its floor is worse | the measured trade that paper reports; report the exchange rate, do not call it a win |
-| no separation | negation is not a regulariser at this cadence. Record the cadence and the site, because a null at one is not a null at all |
+| slope ratio < 1 and Δ sign agrees on both seeds | **the result** — negation flattens the late-window degradation. The `chen2026augmentation` result, in parameter space |
+| Δ at the final checkpoint negative, sign agreeing, slopes unseparated | negation helps at the end without changing the trajectory's shape. Report both; the second is the weaker claim |
+| arm is flatter but its final level is worse | the measured trade that paper reports; report the exchange rate, do not call it a win |
+| signs disagree across seeds | **no promotion**, by `[S30]`'s rule, whatever either seed shows alone |
+| Δ below the measured seed-noise floor | **unresolved at this budget** — not a null. Record the floor, the cadence and the site |
 
 **What this experiment cannot answer.** Whether negation beats a *tuned* regulariser — that is
 NEG-3 — and whether the loss gain converts to proofs. The `−1.730 pass@32 per nat` slope makes the
@@ -344,3 +506,15 @@ config for NEG-3 must too. Found by dry-running the arm, which is the only reaso
 reproduces, on this corpus, the exact confound `xu2026dataconstrained` was written to expose. If
 either comparator matches or beats negation, the programme is answered cheaply and the right next
 move is a weight-decay sweep, not more perturbation work.
+
+**DISCLOSED LIMITATION OF THE PROGRAMME'S ORDERING, recorded 2026-09-20.** The sentence above says
+this row can answer the programme cheaply — and this row runs **last**, after ≈11.2 GPU-days have
+been spent on NEG-1. That is an inversion and it is not defended here; it is the consequence of the
+maintainer's 2026-09-19 priority (SCMD quality first) plus the 2026-09-20 decision to leave the
+ordering as it stands. What it costs, stated so nobody has to reconstruct it later: if NEG-1
+separates, it will have been measured against a `wd = 0.1` control that the literature says is
+under-regularised, so "negation is a regulariser" and "negation beats the regularisers we should
+have been using" will not be distinguishable from NEG-1 alone — which is already this row's stated
+purpose, now with a price attached. The two comparators are one `--set` each and could have been
+arms 3 and 4 of NEG-1 against its shared controls; that option was considered and declined. It
+remains available to anyone re-planning this programme before NEG-1 launches.
