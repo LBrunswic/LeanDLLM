@@ -42,3 +42,4 @@ A number in `dev` counts the `DEVIATION` blocks `config/gates.toml` discloses fo
 | S38 | runs runs | green | — | 3805p 5x 150nr | `unit,cpu,measure` | node1 | `7afe72f080f1fe93` | [S38-runs-runs.md](S38-runs-runs.md) |
 | S40 | M6 dashboard | green | — | 3875p 5x 182nr | `unit,cpu` | node1 | `6f1a748755cbbb02` | [S40-M6-dashboard.md](S40-M6-dashboard.md) |
 | S41 | M1 lean | RED | — | 3917p 5x 150nr | `unit,cpu,measure` | node1 | `23ffadf95cd77476` | [S41-M1-lean.md](S41-M1-lean.md) |
+| S42 | M2 dataset | green | — | 3917p 5x 150nr | `unit,cpu,measure` | node1 | `181e2b512102a27c` | [S42-M2-dataset.md](S42-M2-dataset.md) |
