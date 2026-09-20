@@ -7,7 +7,7 @@ re-run the seventeenth edition's `Verify` commands** — its 42 open findings st
 are not re-verified here; the P16 lineage touched none of their subjects. It audits the corpus_v5 work
 only: the four gate blocks, the FLT build, the P2M extraction and its provenance.
 
-**Standing: 132 findings · 87 closed · 45 open · 0 in flight** (as published; WR-126, WR-127, WR-129 and
+**Standing: 133 findings · 87 closed · 46 open · 0 in flight** (as published; WR-126, WR-127, WR-129 and
 WR-130 closed by the working thread on 2026-09-20; WR-131 and WR-132 were filed by it from the first
 full corpus_v5 build, 2026-09-20 13:20Z — see their sections). Nothing is filed BLOCKER. **Four
 new findings** ([WR-126](#wr-126)–[WR-129](#wr-129)): two are the record lagging the work (an S40
@@ -1178,6 +1178,7 @@ Status values: `OPEN` · `IN FLIGHT` (someone is demonstrably working it) · `CL
 | [WR-130](#wr-130) | MINOR | S42 | `scmd/eval/cli.py`'s `_lean_bits` read the ambient table from `<data_root>/lean/env_names_v1.tsv` unconditionally — on `node1-v5` that is the **v4.31 mathlib table**, so a v5/FLT gold control would have scored admissibility against the wrong `A` with nothing raised | **CLOSED** (2026-09-20 — `oracle --names` and `_lean_bits(cfg, names)`; the default is unchanged for every pre-v5 caller) |
 | [WR-131](#wr-131) | MAJOR | S43 | The frozen eval populations are TRAINABLE on corpus_v5: **186 of `heldout600` and 142 of `pinned200`** are train-side in all three of the probe build's splits, and **179 + 36 are absent** (renamed, removed or dropped at `db584cd6`) — `[S43].frozen_eval_population_leak_max = 0` would fire on the freeze | **OPEN** — the instrument (`tools/measure/eval_population_leak.py`) and the repair (`build --hold-out-names`, `force_holdout`) exist as of 2026-09-20; the freeze build has not been run with it |
 | [WR-132](#wr-132) | MINOR | S42/S43 | `shard.near_dup_frac` reads **0.237869** on corpus_v5 (v2 0.002648, v3 0.002657) and it is not the two-revision axis (v5 carries mathlib once): P2M's helper population is near-duplicated at the statement level (pp_type 0.3199). `[S42]` pre-registered `near_dup` report-only on first sight, so S42 is green; the build's `[S21]`-keyed row fails at the same number and the FREEZE has no rule for it | **OPEN** — a decision the freeze commit must carry: a bound written against this distribution, or a dedup rule for generated helpers |
+| [WR-133](#wr-133) | MAJOR | S19/S43 | The admission rubric's generated-content test reads `.gitattributes` and nothing else, so **`jcreedcmu/Noperthedron` is ADMITTED at the v4.33.1 pin on 101,064 proof declarations — 100,254 of them `private theorem r_<n> : RangeOk … := by decide +kernel`, written by `scripts/gen_kernel_chunks.py`**, 43% of the whole cohort's yield. Every one is private (never a premise), cites nothing, and is dropped by the degenerate screen — so admitting it costs kernel-reduction REPL hours and yields ZERO rows, the exact failure `source_audit.py`'s docstring says it exists to prevent | **OPEN** — the number is corrected in `doc/corpus-v5-releases.md` (27 repos, 131,553); changing the RUBRIC moves an S19 admission gate and is the maintainer's |
 
 ---
 
@@ -9907,6 +9908,40 @@ disclosed; what is missing is the rule.
 
 **Verify:** `python3 -c "import json; print([(m['key'],m['measured'],m['verdict']) for m in json.load(open('/data/scmd/shards/corpus_v5_probe/measurements.json')) if 'near_dup' in m['key']])"`
 **Close by:** a `[S43]` row — a bound written against the measured distribution, or a dedup rule for generated helpers — in a commit that says which and why.
+
+### WR-133
+**The admission rubric trusts a repository's own `.gitattributes` to declare generated content, and a 100,254-theorem generator does not declare it.** · MAJOR · S19/S43 · OPEN
+
+> `tools/corpus/source_audit.py`, its own docstring: *"Most of that cohort is tooling: `aesop` is
+> 137 files and **5** theorem-shaped declarations … Extracting them would cost REPL-hours and yield
+> nothing."* `linguist_generated_globs` reads `.gitattributes` for `linguist-generated` markers and
+> is the only generated-content test in the pass.
+
+Observed, running the S19 rubric at the corpus_v5 pin on 2026-09-20: of 118 Reservoir candidates at
+exactly `leanprover/lean4:v4.33.1`, 91 as-committed, 91 audited, **28 admitted carrying 232,617
+usable proof declarations — and 101,064 of them (43.4%) are one repository**,
+`jcreedcmu/Noperthedron`, 307 files. Its `decls` census reads `theorem: 100,254` against `lemma:
+810`. Its files are `KernelCaseAnalysis/Gen/Validate0048.lean` and each opens
+
+```
+/-! GENERATED (scripts/gen_kernel_chunks.py): kernel validation of rows [872814, 876238). -/
+private theorem r_872814 : RangeOk getRow 975329 872814 872878 := by decide +kernel
+```
+
+Its `.gitattributes` carries one line, an LFS filter, and no `linguist-generated` marker — so the
+detector reported `generated_files: 0` correctly by its own definition and wrongly about the
+repository. Three independent properties say what it is and the rubric reads none of them: the
+proof is `by decide +kernel` (already in the degenerate screen's closer set, which counted 49 of
+them in FLT), the declarations are `private` (S2's standing rule: never a premise), and the
+dependency set is empty (`n_no_deps`). So the repository would be cloned, built, elaborated at
+kernel-reduction cost, and contribute **zero** training rows.
+
+Why it matters beyond the arithmetic: the maintainer's 5x target is being sized from this number.
+Uncorrected it reads 4.7x from sources already on the shelf; corrected it reads 4.3x, and the
+difference is the decision about whether to acquire at all.
+
+**Verify:** `python3 -c "import json; d=json.load(open('config/sources/v4.33.1-audit.json')); r=[x for x in d['sources'] if 'Noperthedron' in x['full_name']][0]; print(r['proof_decls'], r['decls']['theorem'], r['generated_files'], r['sorry_frac'])"` — reads `101064 100254 0 0.0`.
+**Close by:** a content-side generated-content test in the rubric (proof-shape concentration, or a `GENERATED` docstring scan) pre-registered as an S19 threshold change, or an explicit exclusion list carrying this repository and its reason.
 
 ## Checked and found sound — do not re-litigate
 

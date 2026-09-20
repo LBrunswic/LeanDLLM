@@ -123,3 +123,45 @@ folds the geometry.
 ```
 python -m scmd.data.cli --host node1-v5 build   --records .../canon_v9/records.jsonl --deps .../canon_v9/deps.jsonl   --names-dir <names> --hypo-bank /data/scmd/corpus/v5_bank/hypo.jsonl --stage S21   --temporal-rule per_source --hold-out-names tests/fixtures/eval_populations.json   --lt 1024 --ly 2048 --lp 160 --k-max 128 --out $data_root/shards/corpus_v5b
 ```
+
+## v5c and beyond — the sources the 5x target needs
+
+**The maintainer's target (2026-09-20) is 5x corpus_v2 = 964,180 examples.** v5b's wide geometry is
+the last lever the sources on hand can pull; the rest is acquisition, and it was sized on
+2026-09-20 rather than estimated.
+
+`reservoir_cohort.py --toolchain-prefix leanprover/lean4:v4.33` over the Reservoir index: 227
+packages known to build at some v4.33, **118 at exactly `v4.33.1`** — corpus_v5's own toolchain, so
+one REPL binary serves all of them — of which 91 build AS COMMITTED. `source_audit.py` cloned and
+counted all 91 (0 failed); `source_admit.py` applied S19's rubric: **28 admitted, 63 rejected**,
+232,617 usable proof declarations, none of them mathlib (mathlib's own Reservoir entry is built at
+v4.33.0-rc2 and is not in this cohort — which crashed the admission pass on a division by
+mathlib's count until it was guarded).
+
+**One repository is 43% of that yield and is worth nothing — see WR-133.**
+`jcreedcmu/Noperthedron` contributes 101,064 proof declarations, 100,254 of them generated
+one-liners (`private theorem r_872814 : RangeOk getRow 975329 872814 872878 := by decide +kernel`,
+307 files under `KernelCaseAnalysis/Gen/`), private, premise-free and dropped by the degenerate
+screen. The corrected figure is **27 repositories, 131,553 usable proof declarations**, the largest
+being linglib 29,772, QuantumAlg 26,897, kolmogorov_complexity 13,137, VCVio 7,360, ix 6,866,
+formal_conjectures 5,997, Foundation 5,526, GameTheory 5,292, CompPoly 5,142, Arklib 5,060.
+
+| lever | examples | running total | x v2 |
+|---|---:|---:|---:|
+| v5a (built) | 558,478 | 558,478 | 2.90 |
+| v5b, wide geometry | *measuring* | ~690,000 | ~3.6 |
+| + 27 v4.33.1 sources | ~125,000 | ~815,000 | ~4.2 |
+| + the 4 negative controls S19 found are corpora (con-nf, equational_theories, analysis, formal-conjectures) | ~14,000 | ~829,000 | ~4.3 |
+| **remaining to 5x** | **~135,000** | 964,180 | 5.00 |
+
+The last ~135,000 has three candidates and each is a decision, not a task: **(a)** re-extract with a
+wider TARGET population — `def`/`abbrev`/`instance` blocks have NO deps rows today because the
+extraction ran `--population source_keyword`, so this is a REPL pass, not a filter, and it changes
+what a training example IS; **(b)** `openai/NavierStokesAndEuler` at v4.34.0-rc2, deferred at the
+pin decision, which needs a port or a third toolchain; **(c)** the 27 candidates at v4.33.0 /
+v4.33.0-rc1 / v4.33.0-rc2, which are a toolchain minor away and would need their own REPL.
+
+**The acquisition cost is the mathlib builds, not the clones.** Each source is its own workspace at
+its own manifest revision, and mathlib from source at v4.33.1 measured 1,847 s once. 27 sources
+sharing few revisions is the cheap case and 27 distinct revisions is ~14 CPU-hours before a single
+theorem is extracted — which is what `acquire.py --skip-build` exists to price.
