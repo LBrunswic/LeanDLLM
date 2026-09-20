@@ -41,8 +41,10 @@ from scmd.common.schemas import (D_MAX, K_MAX, LP, LT, LY, NAME_LP, SHARD_SCHEMA
 #: never written and never read (a leftover from a design where the relabel lived on disk); it is
 #: corrected in the commit that makes the tuple load-bearing, because `spans` is OPTIONAL — a
 #: pre-S25 shard has five arrays, a spans-bearing one has six, and `ShardReader` treats the
-#: difference as a capability (`has_spans`), never an error.
-ARRAYS: Final[tuple[str, ...]] = ("target", "proof", "premise", "premise_len", "spans")
+#: difference as a capability (`has_spans`), never an error. `prov` is the seventh and follows the
+#: same rule with one difference stated in `write_shard`: a PARTIAL `prov` array is refused, because
+#: a join that silently covers some rows is worse than no join at all.
+ARRAYS: Final[tuple[str, ...]] = ("target", "proof", "premise", "premise_len", "spans", "prov")
 #: The arrays every shard has, whatever its vintage — what `write_shard` streams unconditionally.
 CORE_ARRAYS: Final[tuple[str, ...]] = ("target", "proof", "premise", "premise_len")
 MANIFEST: Final[str] = "manifest.json"
@@ -198,6 +200,12 @@ class Example:
     #: is what `noise.corrupt` masks (S25 / GAP-M5-007). Defaulted so every pre-S25 constructor
     #: stays valid; `()` is also the honest value for a term-mode proof, which has no tactics.
     spans: Sequence[tuple[int, int]] = ()
+    #: The example's `_decl_ord` — its index among ALL declarations of `records.jsonl` — as a
+    #: `(hi, lo)` uint16 pair, because the whole layout is uint16 and 891,497 does not fit in one.
+    #: `()` means the build did not carry provenance, which `write_shard` accepts only if NO row
+    #: carries it. This is what lets a consumer join a shard row back to the record it came from
+    #: EXACTLY: `decls.txt` is not unique, so a name is not a key on this corpus.
+    prov: Sequence[int] = ()
 
     def check(self, geom: ShardGeometry) -> None:
         if len(self.target) > geom.lt:
@@ -212,6 +220,12 @@ class Example:
             if s < prev:
                 raise ShardError(f"{self.decl}: spans are not sorted by start ({s} after {prev})")
             prev = s
+        if len(self.prov) not in (0, 2):
+            raise ShardError(f"{self.decl}: prov is {len(self.prov)} values, expected 0 or a "
+                             "(hi, lo) pair")
+        for v in self.prov:
+            if not (0 <= int(v) < 65536):
+                raise ShardError(f"{self.decl}: prov value {v} is not a uint16")
         if len(self.premises) > geom.k_max:
             raise ShardError(f"{self.decl}: {len(self.premises)} premises, K_MAX is {geom.k_max}")
         if len(self.premises) != len(self.deps):
@@ -246,6 +260,12 @@ def write_shard(out_dir: str | Path, examples: Iterator[Example], *, manifest: M
     summarised in `manifest.extra["tactic_spans"]` — the documented additive escape hatch.
     `SHARD_SCHEMA` stays 2: the five existing arrays mean exactly what they meant, and a
     spans-less reading of a spans-bearing shard is complete for every consumer at `p_tac = 0`.
+
+    `prov` is the seventh array and takes the same additive escape hatch, with ONE difference: a
+    partial `prov` is REFUSED here rather than treated as a capability. `spans` is legitimately
+    absent per row (a term proof has no tactics), but a declaration ordinal is present for every
+    row or for none — a half-populated join would attribute some rows and silently skip others,
+    which is the failure mode the array exists to prevent.
     """
     import numpy as np
 
@@ -258,6 +278,7 @@ def write_shard(out_dir: str | Path, examples: Iterator[Example], *, manifest: M
     n = 0
     n_with_spans = 0
     n_spans = 0
+    n_with_prov = 0
     for ex in examples:
         ex.check(geom)
         decls.append(ex.decl)
@@ -268,11 +289,16 @@ def write_shard(out_dir: str | Path, examples: Iterator[Example], *, manifest: M
             buf["premise_len"].append(len(p))
         for s, e in ex.spans:
             buf["spans"].extend((s, e))
+        buf["prov"].extend(int(v) for v in ex.prov)
         n_with_spans += bool(ex.spans)
         n_spans += len(ex.spans)
+        n_with_prov += bool(ex.prov)
         for k in ARRAYS:
             off[k].append(len(buf[k]))
         n += 1
+    if n_with_prov and n_with_prov != n:
+        raise ShardError(f"{n_with_prov} of {n} examples carry a declaration ordinal. A partial "
+                         "provenance array is a defect, not a capability — every row or none.")
     for k, arr in buf.items():
         np.asarray(arr, dtype=np.uint16).tofile(out / f"{k}.u16")
         np.asarray(off[k], dtype=np.int64).tofile(out / f"{k}.off")
@@ -285,8 +311,18 @@ def write_shard(out_dir: str | Path, examples: Iterator[Example], *, manifest: M
     # `spans.u16` included) is what discriminates span vintages where provenance matters.
     manifest.extra["tactic_spans"] = {"format": "token_pairs_v1", "n_with_spans": n_with_spans,
                                       "n_spans": n_spans}
-    manifest.array_sha = {p.name: sha256_file(p) for p in sorted(out.glob("*.u16"))}
-    manifest.array_sha.update({p.name: sha256_file(p) for p in sorted(out.glob("*.off"))})
+    if n_with_prov:
+        manifest.extra["provenance"] = {"format": "decl_ord_u16_pair_v1", "n_with_prov": n_with_prov,
+                                        "source": "records.jsonl declaration ordinal"}
+    # ATTESTED OVER `ARRAYS`, NOT OVER A GLOB. The glob this replaces read every `*.u16` in the
+    # output directory, and `tools/corpus/shard_metrics.py` writes its sidecar (`metrics.u16`)
+    # into that same directory — so a rebuild in place of a shard that already carried a sidecar
+    # would have hashed the sidecar into the shard's own attestation, making `verify_arrays`
+    # depend on a file no build produces. Unfired, but armed: `corpus_v5_probe` and `geomtest_wide`
+    # both carry one today.
+    names = [f"{k}.{ext}" for k in ARRAYS for ext in ("u16", "off")]
+    manifest.array_sha = {nm: sha256_file(out / nm) for nm in sorted(names)
+                          if (out / nm).is_file()}
     (out / MANIFEST).write_text(json.dumps(manifest.as_dict(), indent=2, sort_keys=True) + "\n",
                                 encoding="utf-8")
     return manifest
@@ -369,6 +405,16 @@ class ShardReader:
                                 if (self.dir / "spans.u16").stat().st_size
                                 else np.empty(0, dtype=np.uint16))
             self._o["spans"] = np.fromfile(self.dir / "spans.off", dtype=np.int64)
+        # The same capability shape for `prov`. `write_shard` refuses a PARTIAL provenance array,
+        # so `has_prov` is a statement about the whole shard: either every row joins or the shard
+        # predates the array and a consumer must fall back to a name join and say that it did.
+        self.has_prov = ((self.dir / "prov.u16").is_file()
+                         and (self.dir / "prov.off").is_file())
+        if self.has_prov:
+            self._a["prov"] = (np.memmap(self.dir / "prov.u16", dtype=np.uint16, mode="r")
+                               if (self.dir / "prov.u16").stat().st_size
+                               else np.empty(0, dtype=np.uint16))
+            self._o["prov"] = np.fromfile(self.dir / "prov.off", dtype=np.int64)
         self.decls = (self.dir / "decls.txt").read_text(encoding="utf-8").split("\n")[:-1]
         if len(self.decls) != self.manifest.n_examples:
             raise ShardError(f"{len(self.decls)} decl ids against a manifest claiming "
@@ -393,8 +439,30 @@ class ShardReader:
                                                    for j in range(0, len(flat), 2)]
         else:
             spans = None
+        if self.has_prov:
+            pr = self._slice("prov", i)
+            decl_ord: int | None = (int(pr[0]) << 16) | int(pr[1]) if len(pr) == 2 else None
+        else:
+            decl_ord = None
         return {"decl": self.decls[i], "target": self._slice("target", i),
-                "proof": self._slice("proof", i), "premises": out, "spans": spans}
+                "proof": self._slice("proof", i), "premises": out, "spans": spans,
+                "decl_ord": decl_ord}
+
+    def decl_ords(self):
+        """Every row's `records.jsonl` declaration ordinal, vectorised — the join key.
+
+        Returns an `int64` array of `len(self)`, or `None` when the shard predates `prov`. Reading
+        it row by row through `example()` would be 698,736 Python calls for one numpy gather, which
+        is the whole reason the column exists.
+        """
+        import numpy as np
+
+        if not self.has_prov:
+            return None
+        flat = np.asarray(self._a["prov"], dtype=np.int64)
+        if flat.size != 2 * len(self):
+            raise ShardError(f"prov holds {flat.size} values for {len(self)} rows")
+        return (flat[0::2] << 16) | flat[1::2]
 
     def verify_arrays(self) -> list[str]:
         """Re-hash every array against the manifest. The determinism claim, checkable on disk."""

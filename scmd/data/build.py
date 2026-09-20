@@ -626,8 +626,14 @@ def build_examples(blocks: Iterator[Mapping[str, Any]], *, deps_by_name: Mapping
         stats.n_unk_in_target += n_t
         stats.n_unk_in_premise += n_m
         stats.n_unk_rows += bool(n_p or n_t or n_m)
+        # `_decl_ord` is stamped by `iter_blocks(..., with_ord=True)` and is the block's index
+        # among ALL declarations of `records.jsonl`. Read off the block rather than taken as a
+        # parameter, so this function's signature does not move and every synthetic caller that
+        # hands it a list of dicts keeps working and simply emits no provenance.
+        _ord = decl.get("_decl_ord")
+        prov = () if _ord is None else (int(_ord) >> 16, int(_ord) & 0xFFFF)
         yield Example(decl=name, target=target, proof=ids, premises=premises, deps=deps,
-                      spans=lspans.pairs)
+                      spans=lspans.pairs, prov=prov)
 
 
 def _note(stats: BuildStats, name: str, why: str) -> None:

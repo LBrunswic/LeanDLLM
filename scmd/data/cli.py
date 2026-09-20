@@ -2285,7 +2285,10 @@ def cmd_build(args: argparse.Namespace) -> int:
         print(f"gold-oracle screen: {len(drop_names)} names on the drop list ({dp})",
               file=sys.stderr, flush=True)
 
-    blocks = iter_blocks(records)
+    # `with_ord=True`: every emitted row carries the declaration ordinal it was built from, so a
+    # sidecar can join the shard back to `records.jsonl` EXACTLY rather than by name. `islice`
+    # takes a prefix, and a prefix of an ordinal-stamped stream is still correctly stamped.
+    blocks = iter_blocks(records, with_ord=True)
     if args.limit:
         import itertools
         blocks = itertools.islice(blocks, args.limit)
