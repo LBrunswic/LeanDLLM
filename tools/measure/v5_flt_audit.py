@@ -31,7 +31,8 @@ import time
 from pathlib import Path
 from typing import Any
 
-SORRY = re.compile(r"(?<![\w.])sorry(?![\w])")
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))   # the repo root, for `scmd`
+
 
 
 def olean_partition(root: Path) -> dict[str, int]:
@@ -119,21 +120,32 @@ def main() -> int:
         for p in (root / tree).rglob("*.lean"):
             mod = ".".join(p.relative_to(root).with_suffix("").parts)
             sizes[mod] = p.stat().st_size
+    from scmd.data.splits import classify_sorry   # THE BUILD'S OWN PREDICATE (atom | literal)
     ok_mod: dict[str, set[str]] = {"flt_p2m": set(), "flt_theorems": set(), "flt_definitions": set()}
-    sorry_decls = 0
+    sorry_by_lib: dict[str, dict[str, int]] = {}
     degenerate_dropped = 0
     n_sol_decls = 0
     with open(args.records, encoding="utf-8") as f:
         for line in f:
             r = json.loads(line)
-            lib = r.get("library")
+            lib = r.get("library") or "mathlib"
             if lib in ok_mod and r.get("ok"):
                 ok_mod[lib].add(r["module"])
-            for d in r.get("decls", ()):
-                if d.get("proof_source") and SORRY.search(d["proof_source"]):
-                    sorry_decls += 1
+            if "sorry" in line:
+                for d in r.get("decls", ()):
+                    v = classify_sorry(d.get("proof_source") or "")
+                    if v.bearing:
+                        c = sorry_by_lib.setdefault(lib, {"bearing": 0, "atom": 0, "literal_only": 0})
+                        c["bearing"] += 1
+                        c["atom"] += bool(v.atom)
+                        c["literal_only"] += bool(v.literal and not v.atom)
             if lib == "flt_p2m":
                 degenerate_dropped += int(r.get("n_degenerate_dropped", 0))
+    # THE GATED COUNT IS FLT'S. [S41] inherits [S21]'s bound for the library this stage builds; the
+    # mathlib half is reported beside it because at db584cd6 sixteen mathlib declarations carry the
+    # word inside strings, docstrings and an inductive constructor named `sorry` (ITauto), which the
+    # build's sorry screen drops before emission and which is not FLT's row to fail on.
+    sorry_decls = sum(c["bearing"] for lib, c in sorry_by_lib.items() if lib.startswith("flt_"))
     prefix_of = {"flt_p2m": "P2M.", "flt_theorems": "Theorems.", "flt_definitions": "Definitions."}
     parse_frac: dict[str, Any] = {}
     for lib, pre in prefix_of.items():
@@ -186,8 +198,8 @@ def main() -> int:
             None, f".ilean census {census}"),
         row("flt.emitted_sorry_count", sorry_decls, f"<= {gate['emitted_sorry_count_max']}", "count",
             sorry_decls <= int(gate["emitted_sorry_count_max"]),
-            "a `sorry` token in an extracted proof_source; the verifier's sorryAx check is the "
-            "elaborated form and runs at verification"),
+            f"`classify_sorry` (the build's atom|literal union) over FLT's extracted proofs; per "
+            f"library {sorry_by_lib}; the verifier's sorryAx check is the elaborated form"),
         row("flt.local_helpers_admitted_frac", admitted_frac,
             f"[{gate['local_helpers_admitted_frac_lo']}, {gate['local_helpers_admitted_frac_hi']}]", "frac",
             admitted_frac is not None and float(gate["local_helpers_admitted_frac_lo"]) <= admitted_frac
@@ -200,7 +212,10 @@ def main() -> int:
            "helpers": {"rows": helpers, "nonempty": nonempty, "degenerate_dropped": degenerate_dropped,
                        "solutions_in_deps": n_sol_decls},
            "elapsed_s": round(time.time() - t0, 1)}
-    Path(args.out).write_text(json.dumps(out, indent=1) + "\n", encoding="utf-8")
+    # `scoreboard.py emit --measurements` reads a bare LIST of rows; the detail goes beside it.
+    Path(args.out).write_text(json.dumps(ms, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    Path(args.out).with_name("SUMMARY.json").write_text(
+        json.dumps({"stage": "S41", **out}, indent=1) + "\n", encoding="utf-8")
     for m in ms:
         v = m["measured"] if not isinstance(m["measured"], dict) else json.dumps(m["measured"])[:90]
         print(f"  {m['verdict'].upper():4} {m['key']:36} {v}")

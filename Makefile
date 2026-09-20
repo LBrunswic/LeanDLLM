@@ -108,7 +108,7 @@ s41-measure: ## S41's rows from the build's and the extraction's artifacts (node
 
 report-S41: ## S41's report. Run `make s41-measure` FIRST — this only emits
 	$(MAKE) report STAGE=S41 MODULE=M1 TIERS=unit,cpu,measure \
-	  MEASUREMENTS=/data/scmd/data/s41_v1/measurements.json
+	  MEASUREMENTS=/data/scmd/data/s41_v1/measurements.json GAPS=reports/gaps/S41.json
 
 s42-measure: ## S42's three producers, then the rows. V5_OLD names mathlib@fabf563a's records for the cross-revision axis.
 	$(PY) tools/measure/v5_resolver_control.py --deps $(V5_CANON)/deps.jsonl --package-root $(V5_FLT) \
