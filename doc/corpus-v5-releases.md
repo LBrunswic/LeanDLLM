@@ -118,11 +118,37 @@ taken.
 
 Same inputs and same code as v5a: the v9 extraction, the bank, the per-source temporal cut, the
 frozen eval populations forced test-side. `corpus_id` moves by construction, because `build_config`
-folds the geometry.
+folds the geometry. The invocation is `/tmp/build_v5.sh v5b` — arguments literal or from a bash
+array, never an unquoted variable: both relaunches on 2026-09-20 died in the first second on an
+unquoted `$COMMON` in **zsh**, which does not word-split a parameter expansion, so argparse got the
+whole string as one argument. It went unnoticed for two hours because the launcher counted matching
+processes instead of reading the log. Check a launch by reading its log.
 
-```
-python -m scmd.data.cli --host node1-v5 build   --records .../canon_v9/records.jsonl --deps .../canon_v9/deps.jsonl   --names-dir <names> --hypo-bank /data/scmd/corpus/v5_bank/hypo.jsonl --stage S21   --temporal-rule per_source --hold-out-names tests/fixtures/eval_populations.json   --lt 1024 --ly 2048 --lp 160 --k-max 128 --out $data_root/shards/corpus_v5b
-```
+## What corpus_v5a is made of
+
+Every emitted row attributed to its source and subject (`$data_root/data/s43_v1/v5_provenance.json`,
+558,478 rows, 0 unattributed) **[m]** node1 2026-09-20:
+
+| source | rows | share |
+|---|---:|---:|
+| FLT local helpers (inside `P2M/Sol` files) | 338,707 | 60.6% |
+| mathlib `db584cd6` | 190,328 | 34.1% |
+| FLT `Definitions` | 16,002 | 2.9% |
+| FLT `Theorems` shims | 7,808 | 1.4% |
+| FLT `theorem solution` | 5,633 | 1.0% |
+
+FLT's rows carry 351 distinct subject areas, taken from the solution file each row lives in:
+ModularCurve 97,158 · AutomorphicForm 43,216 · LanglandsTunnell 34,806 · CerednikDrinfeld 21,045 ·
+AlgebraicGeometry 20,657 · AlgebraicCurve 17,041 · CuspForm 9,573 · WeierstrassCurve 8,953 ·
+NumberField 8,165 · QuaternionAlgebra 4,589. mathlib's own: Algebra 30,673 · Analysis 20,764 ·
+Data 19,200 · Topology 17,957 · CategoryTheory 15,847 · RingTheory 14,163.
+
+**A local helper is mathematical development, not scaffolding**, and an earlier draft of this
+document called it "auxiliary steps", which the measurements do not support: 89.71% have a distinct
+proof body, 84.78% cite at least one premise at a median of 4, and their tactic profile is `rw`-led
+where the solutions are `classical`-led (`[S41.thresholds]`). What IS true of them is narrower and
+still worth knowing: 65,041 are `private`, so they can never be premises elsewhere, and their
+subject label is their file's rather than their own.
 
 ## v5c and beyond — the sources the 5x target needs
 
