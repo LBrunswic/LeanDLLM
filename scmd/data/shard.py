@@ -408,8 +408,14 @@ class ShardReader:
         # The same capability shape for `prov`. `write_shard` refuses a PARTIAL provenance array,
         # so `has_prov` is a statement about the whole shard: either every row joins or the shard
         # predates the array and a consumer must fall back to a name join and say that it did.
+        # NON-EMPTY, not merely present. `write_shard` streams every array in `ARRAYS`, so a build
+        # that carried no ordinals still writes a zero-length `prov.u16` — and a capability that
+        # reads True on an empty file would hand every consumer an ordinal-less shard it believed
+        # was joinable. The refusal of a PARTIAL array upstream is what makes "non-empty" mean
+        # "every row", so the two checks are one rule seen from both ends.
         self.has_prov = ((self.dir / "prov.u16").is_file()
-                         and (self.dir / "prov.off").is_file())
+                         and (self.dir / "prov.off").is_file()
+                         and (self.dir / "prov.u16").stat().st_size > 0)
         if self.has_prov:
             self._a["prov"] = (np.memmap(self.dir / "prov.u16", dtype=np.uint16, mode="r")
                                if (self.dir / "prov.u16").stat().st_size

@@ -859,6 +859,29 @@ CHARGE_BASIS: Final[dict[int, str]] = {
 COLUMN_INDEX: Final[dict[str, int]] = {name: i for i, (name, _) in enumerate(COLUMNS)}
 
 
+#: The `metrics.u16` sidecar's columns, in ORDER — the ONE definition. `tools/corpus/shard_metrics.py`
+#: writes them and `tools/corpus/v5_filter.py` and `scmd.data.shard.geometry_selection` read them,
+#: and until this constant existed the six-name tuple was written out as a literal in all three
+#: places. Two copies of a rule are two rules.
+#:
+#: THE FIRST SIX ARE POSITIONAL AND FROZEN. `geometry_selection` selects rows by these names, and a
+#: shard built before a widening must stay readable, so new columns APPEND and never reorder.
+METRICS_U16_COLUMNS: Final[tuple[str, ...]] = (
+    # ── frozen: the geometry budgets, all from the ragged offsets alone ──
+    "target_len", "proof_len", "n_premises", "max_premise_len", "sum_premise_len", "n_spans",
+    # ── appended: the pointer scan, equally free (one pass over `proof.u16`) ──
+    #: Premise uses WITH REPETITION — every position where the proof cites a premise. A label
+    #: `>= vocab_size` is a pointer (`manifest.extra.labels = "dep_indexed_v1"`).
+    "n_prem_uses",
+    #: How many DISTINCT premises the proof actually points at. A repeated pointer to one dep does
+    #: not supervise a second slot, so the two counts answer different questions.
+    "n_prem_uses_distinct",
+    #: Gold slots the proof never points at — `n_premises - n_prem_uses_distinct`. GAP-M4-002's
+    #: corpus-wide count, per row.
+    "n_gold_unpointed",
+)
+
+
 def row_for(decl, dep, *, library_id: int, module_id: int, keyword_id: int, file_ok: bool,
             n_file_problems: int = 0,
             shape: TermShape, proof: ProofShape, prem: PremiseStats | None,

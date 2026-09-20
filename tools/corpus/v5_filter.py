@@ -32,7 +32,10 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-COLUMNS = ("target_len", "proof_len", "n_premises", "max_premise_len", "sum_premise_len", "n_spans")
+# The ONE definition lives in `scmd.data.atlas`; this was a second literal copy of the same six
+# names, which is two rules the moment the sidecar widens. `load_metrics` reshapes by
+# `meta["columns"]` and selects by NAME, so a widened sidecar stays readable here.
+from scmd.data.atlas import METRICS_U16_COLUMNS as COLUMNS  # noqa: E402
 
 
 def load_metrics(shard: Path):
