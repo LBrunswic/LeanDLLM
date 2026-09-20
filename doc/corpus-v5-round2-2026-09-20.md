@@ -56,6 +56,47 @@ deps rows, 192,803 with a non-empty resolved dep set, 15,304 helpers dropped by 
 screen at extraction (`:= rfl` 14,835, `by decide` 420, `by decide +kernel` 49) — **admitted
 fraction 0.7802**, inside the band and on the prediction. Light-biased until v7 lands.
 
+## S41's rows, from artifacts (`tools/measure/v5_flt_audit.py`, `5dc531d`)
+
+| row | measured [m] node1 | bound | verdict |
+|---|---:|---|---|
+| `flt.modules_built` | 60,475 (29,513 + 29,511 + 1,450 + 1) | >= 60,475 | PASS |
+| `flt.build_wall_s` | subset 1,691 · mathlib 1,847 · Theorems-and-P2M 47,574 (sum 51,112) | subset + full present | PASS |
+| `flt.build_peak_rss_gb` | **76.0** (`free` used, Theorems/P2M pass) | <= 70.0 | **FAIL** |
+| `flt.sol_targets` | 29,511 | 29,511 | PASS |
+| `flt.subtractive_modules` | Sol 14,293/29,511 = 0.4843 · Theorems 16,090/29,511 = 0.5452 · Definitions 0 | report-only | — |
+| `flt.p2m_prefix_parse_frac` | flt_p2m 23,931/29,306 = 0.8166 (partial); Definitions, Theorems 0 (not yet extracted) | >= 0.95 per lean_lib | FAIL until v7/v8 |
+| `flt.local_lemma_count` | 650,612 | 650,612 | PASS |
+| `flt.emitted_sorry_count` | 0 | <= 0 | PASS |
+| `flt.local_helpers_admitted_frac` | 0.7805 | [0.60, 0.95] | PASS |
+
+The 76 GB is the number: the bound was written when the two subset phases had measured 41, and the
+full pass on 32 threads peaked at 76 of 93. The row stays as pre-registered and the stage carries
+it RED unless the maintainer moves it in a commit that says why. (`doc/corpus-v5-buildcost-2026-09-11.md`
+totals 51,934 s; the three artifacts this tool reads sum to 51,112 — the 822 s difference is not
+in any artifact and is reported as the doc's, not the tool's.)
+
+## S42's rows so far (`scmd/report/s42.py`, `229aff9`)
+
+On the partial canonical P2M deps (23,931 modules): resolver strong 0.998706, weak 0.999938;
+**K-coverage 8 0.7808 · 16 0.9080 · 32 0.9731 · 64 0.99601 · 128 0.99990.** K=64 clears 0.996 by
+1e-5 with the heavy tail 1,000 files short of complete, and **the K=32 arm fails
+`k_coverage_min_at_arm_k`** (0.9731): 2.7% of P2M rows have more than 32 gold premises, and at
+K=32 those rows cannot carry the sufficiency guarantee — they are dropped, not truncated, so the
+guarantee holds on what is emitted and the yield pays. This is the failure the row was added for
+(`6ac0e8c`). `sufficiency`, `leakage`, `near_dup` need the v5 shard build, which needs v8's mathlib
+rows (a P2M-only build reaches the splits and stops there: the temporal split's test side is empty
+when FLT is declared unavailable and no mathlib row is present).
+
+## S43's temporal cut: FLT is one commit, so its temporal split is UNAVAILABLE (`da27a34`)
+
+The FLT workspace's `git log` holds exactly one commit (`aa2d8b34`, 2026-09-03 19:12:20Z). Under
+the anchor-date rule every FLT file postdates mathlib's cut and is held out — the degenerate split
+`[S43]` named. `temporal_split_per_source` implements the pre-registered rule: each source cut on its
+own calendar inside [0.03, 0.12], a source that cannot be cut declared `unavailable` and kept
+train-side, mathlib's own selection byte-identical to the anchor rule's. The build records the
+per-source statuses as `shard.temporal_cut` and the per-source pins as `shard.eval_source_pin`.
+
 ## The FLT gold control
 
 _In flight on node1: 200 light (< 20 KB) Sol targets, seed 0, re-extracted by `gold-fixtures
