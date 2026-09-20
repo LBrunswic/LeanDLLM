@@ -129,8 +129,9 @@ silently resolved.
 
 **`WORK_REVIEW.md` audits the built work against that plan.** **Eighteenth edition, 2026-09-19 23:20
 UTC**, at `e05f9b7` on `corpus/v5-build` — **scoped to P16 / corpus_v5 (S40–S42)** and re-running
-none of the seventeenth edition's findings. Standing **130 findings · 86 closed · 44 open** (WR-126/127 closed the same night; WR-130, the
-oracle's ambient table chosen by `data_root`, found and closed 2026-09-20), nothing
+none of the seventeenth edition's findings. Standing **132 findings · 87 closed · 45 open** (WR-126/127/129/130 closed 2026-09-20; **WR-131**
+MAJOR filed from the first full corpus_v5 build — 328 frozen eval names trainable, 215 absent — with
+its repair `build --hold-out-names` unapplied; WR-132 MINOR, near_dup 0.238 with no freeze rule), nothing
 BLOCKER. Four new: **WR-126** (S40 measured green on 2026-09-11, never emitted), **WR-127** (the P16
 plan cell still says no gate block exists), **WR-128** (MAJOR — `records.jsonl` is an append log with
 8,095 superseded lines, two REPL binaries and no provenance marker; `node1-v5.toml` pins the stock

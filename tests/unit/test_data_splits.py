@@ -800,3 +800,21 @@ def test_the_per_source_rule_cuts_a_dated_source_on_its_own_calendar_inside_the_
     assert info2["per_source"]["lib"]["status"] == "unavailable"
     assert "outside" in info2["per_source"]["lib"]["reason"]
     assert not {d for d in sp2.test if d.startswith("lib.")}
+
+
+def test_force_holdout_moves_every_present_name_test_side_in_every_split_and_counts_the_absent():
+    """[S43]: the frozen eval populations cannot be trainable on a corpus that did not construct
+    them. corpus_v5's probe build had 186 of heldout600 trainable before this existed."""
+    from scmd.data.splits import Split, force_holdout, assert_no_leakage
+
+    a = Split(name="file", train=frozenset({"x", "y", "z"}), test=frozenset({"w"}), basis="b")
+    b = Split(name="temporal", train=frozenset({"x", "w", "z"}), test=frozenset({"y"}), basis="b")
+    c = Split(name="novel_premises", train=frozenset({"y", "w", "z"}), test=frozenset({"x"}), basis="b")
+    out, info = force_holdout([a, b, c], ["x", "y", "ghost"])
+    assert_no_leakage(out)
+    for sp in out:
+        assert {"x", "y"} <= sp.test and not ({"x", "y"} & sp.train)
+        assert "z" in sp.train, "an unrelated name does not move"
+    assert info["n_present"] == 2 and info["n_absent"] == 1 and info["absent_names"] == ["ghost"]
+    assert info["moved_per_split"] == {"file": 2, "temporal": 1, "novel_premises": 1}
+    assert "forced test-side" in out[0].basis and "forced" not in out[2].basis.split(";")[0]

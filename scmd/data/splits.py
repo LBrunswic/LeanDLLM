@@ -466,6 +466,36 @@ def temporal_split_per_source(decl_files: Mapping[str, str], sources: Sequence[C
                         f"{len(held)} of {n_files_total} files held"),
             info)
 
+
+def force_holdout(splits: Sequence[Split], names: Iterable[str]) -> tuple[list[Split], dict[str, Any]]:
+    """`[S43.thresholds].frozen_eval_population_leak_max = 0`, enforced at the split rather than
+    discovered after an arm has trained on its own eval targets.
+
+    Every name in `names` that the corpus carries is moved TEST-side in EVERY split it is train-side
+    in, so the three-way train-side intersection — the trainable set — cannot contain it. Names the
+    corpus does not carry are counted and reported (a renamed or removed declaration at a new
+    mathlib revision is not a leak, but it is a target no arm on this corpus can be scored on).
+    Measured on corpus_v5's probe build before this existed: 186 of `heldout600` and 142 of
+    `pinned200` were trainable, 215 absent — `tools/measure/eval_population_leak.py`.
+    """
+    want = set(names)
+    out: list[Split] = []
+    moved: dict[str, int] = {}
+    present: set[str] = set()
+    for sp in splits:
+        carried = want & (sp.train | sp.test)
+        present |= carried
+        to_move = want & sp.train
+        moved[sp.name] = len(to_move)
+        out.append(Split(name=sp.name, train=frozenset(sp.train - to_move),
+                         test=frozenset(sp.test | to_move),
+                         basis=sp.basis + (f"; {len(to_move)} frozen eval-population name(s) forced "
+                                           "test-side ([S43] frozen_eval_population_leak_max = 0)"
+                                           if to_move else "")))
+    info = {"n_requested": len(want), "n_present": len(present), "n_absent": len(want - present),
+            "moved_per_split": moved, "absent_names": sorted(want - present)[:100]}
+    return out, info
+
 # ══ novel premises ═══════════════════════════════════════════════════════════════════════════════
 def novel_premises_split(deps_by_decl: Mapping[str, Sequence[str]], *,
                          divisor: int = HOLDOUT_DIVISOR,

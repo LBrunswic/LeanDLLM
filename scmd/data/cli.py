@@ -2103,7 +2103,7 @@ def cmd_build(args: argparse.Namespace) -> int:
                                   cross_source_duplicates, examples_per_source, file_split_multi,
                                   near_duplicate_pairs, novel_premise_violations,
                                   novel_premises_split, temporal_split_multi,
-                              temporal_split_per_source)
+                              temporal_split_per_source, force_holdout)
     from scmd.lean.corpus import ARTIFACT_DIRS
     from scmd.tok.artifacts import ARTIFACTS, tokenizer_id
     from scmd.tok.corpus import (declaration_positions, deps_carry_uncertainty, iter_blocks,
@@ -2375,6 +2375,18 @@ def cmd_build(args: argparse.Namespace) -> int:
         temporal = temporal_split_multi(decl_files, srcs)
     splits = [file_split_multi(decl_files, srcs), temporal,
               novel_premises_split({d: deps_by_name.get(d, ()) for d in emitted})]
+    forced_holdout: dict[str, Any] | None = None
+    if getattr(args, "hold_out_names", ""):
+        # [S43]: the frozen eval populations are test-side in every split, by construction of THIS
+        # corpus rather than inherited from corpus_v2's — the construction that did not carry.
+        fx = json.loads(Path(args.hold_out_names).read_text(encoding="utf-8"))
+        pops = fx.get("populations", fx)
+        names = [n for k, v in pops.items() if k != "train400"
+                 for n in (v.get("names") if isinstance(v, dict) else v)]
+        splits, forced_holdout = force_holdout(splits, names)
+        print(f"forced hold-out: {forced_holdout['n_present']} of {forced_holdout['n_requested']} "
+              f"frozen eval names present, moved per split {forced_holdout['moved_per_split']}, "
+              f"{forced_holdout['n_absent']} absent from this corpus")
     assert_no_leakage(splits)
     doc = write_splits(out_dir, splits)
     nd = near_duplicate_pairs(splits[0], statements, threshold=args.near_dup_threshold)
@@ -2449,6 +2461,7 @@ def cmd_build(args: argparse.Namespace) -> int:
         # [S43]'s two specifications, recorded by the build that applied them (absent on every
         # pre-v5 build, so their emitters render nothing rather than a default).
         **({"temporal_cut": temporal_cut} if temporal_cut else {}),
+        **({"forced_holdout": forced_holdout} if forced_holdout else {}),
         **({"eval_source_pin": {"rule": "per_source",
                                 "pins": {s.name: s.rev for s in srcs}}}
            if temporal_cut else {}),
@@ -2684,6 +2697,14 @@ def _freeze_spec_rows(detail: dict[str, Any], gate: dict[str, Any],
                                  + (f" at {v['cut_stamp']} ({v['held_files']}/{v['n_files']} files)"
                                     if v["status"] == "cut" else f" — {v.get('reason', '')}")
                                  for k, v in tc["per_source"].items()) + on, ok))
+    fh = detail.get("forced_holdout")
+    if fh:
+        out.append(row("shard.forced_holdout", {k: fh[k] for k in ("n_requested", "n_present",
+                                                                  "n_absent", "moved_per_split")},
+                       "every present frozen eval name test-side in every split", "exact",
+                       "[S43] frozen_eval_population_leak_max = 0, enforced at the split; the absent "
+                       "names are targets this corpus cannot score" + on,
+                       fh["n_present"] + fh["n_absent"] == fh["n_requested"]))
     ep = detail.get("eval_source_pin")
     if ep:
         want_rule = gate.get("eval_source_pin_rule", "per_source")
@@ -2956,6 +2977,9 @@ def build_parser() -> argparse.ArgumentParser:
                          "`anchor_date` is the mathlib-calendar rule every earlier corpus used")
     bd.add_argument("--temporal-band", type=float, nargs=2, default=(0.03, 0.12),
                     metavar=("LO", "HI"))
+    bd.add_argument("--hold-out-names", default="",
+                    help="[S43]: a populations fixture (tests/fixtures/eval_populations.json); every "
+                         "name in it except train400's is forced test-side in every split")
     bd.add_argument("--out", default="")
     bd.add_argument("--hypo-bank", default="",
                     help="S7b's hypo.jsonl (GAP-M2-001's join); default: the standard location "

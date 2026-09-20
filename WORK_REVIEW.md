@@ -7,9 +7,9 @@ re-run the seventeenth edition's `Verify` commands** — its 42 open findings st
 are not re-verified here; the P16 lineage touched none of their subjects. It audits the corpus_v5 work
 only: the four gate blocks, the FLT build, the P2M extraction and its provenance.
 
-**Standing: 130 findings · 86 closed · 44 open · 0 in flight** (as published; WR-126 and WR-127 closed
-the same night, in the commit that emitted S40; WR-130 was found and closed by the working thread
-on 2026-09-20 while wiring WR-129's gold control). Nothing is filed BLOCKER. **Four
+**Standing: 132 findings · 87 closed · 45 open · 0 in flight** (as published; WR-126, WR-127, WR-129 and
+WR-130 closed by the working thread on 2026-09-20; WR-131 and WR-132 were filed by it from the first
+full corpus_v5 build, 2026-09-20 13:20Z — see their sections). Nothing is filed BLOCKER. **Four
 new findings** ([WR-126](#wr-126)–[WR-129](#wr-129)): two are the record lagging the work (an S40
 that is measured green and never emitted; a plan cell that still says the gate blocks do not exist),
 two are the work itself — the extraction artifact carries **no provenance a freeze can key on**
@@ -1174,8 +1174,10 @@ Status values: `OPEN` · `IN FLIGHT` (someone is demonstrably working it) · `CL
 | [WR-126](#wr-126) | MINOR | S40 | `[S40]` is measured GREEN on every row (`/data/scmd/data/s40_v1/`, 2026-09-11) and **no report is emitted, no SCOREBOARD row exists** — eight days of a passing stage held in a `$data_root` directory | **CLOSED** (2026-09-19 — `reports/S40-M6-dashboard.md` emitted GREEN from node1, in the commit carrying this line) |
 | [WR-127](#wr-127) | MINOR | P16 | `plan/plan.md`'s P16 cell still reads *"No gate block exists yet and no report is emitted"* and *"`P2M` waits on the two-point fit"* — false since `a57b88e` (13:12Z the same day) and `6ac0e8c` (Theorems IS the P2M build) | **CLOSED** (2026-09-19 — the cell rewritten to the state the commits and artifacts record, same commit as WR-126) |
 | [WR-128](#wr-128) | MAJOR | S42 | `records.jsonl` is an append log — **32,039 lines, 23,944 modules, 8,095 superseded** — with **no run, binary, options or host marker on any record**; runs v2–v5 elaborated on the stock REPL (`559dfbb1…`), v6 on the skeleton (`c0e00824…`); the **13 record-only modules are all 217–261 KB and include `S_FLT_fermatLastTheorem`**; `config/hosts/node1-v5.toml` pins the STOCK digest with no `repl_skeleton`, so a node1 continuation would run the other binary; and the skeleton digest appears in no host file, gate row or ledger | **OPEN, narrowed** — `record_provenance` (`scmd/lean/corpus.py`) now puts `{repl_binary_sha256, repl_skeleton, lean_options, repl_commit, code_sha}` on every record and deps row a v5 host writes; `corpus_id` folds a host's pinned `repl_binary_sha256` (2026-09-20, legacy ids unmoved by test); `tools/corpus/v5_canonical_records.py` writes the last-line-per-module file a freeze may read and refuses a line without provenance under `--require-provenance`. Still open: the 32,039-line artifact's own lines carry no provenance, and `node1-v5.toml` still pins the stock binary |
-| [WR-129](#wr-129) | MAJOR | S42 | The four eval entry points call `prepare_targets(rows, mathlib_root)` with no `sources`, so an FLT row is a **loud refusal** — no gold control and no verified pass@k can run on corpus_v5 | **OPEN, narrowed** — the four entry points now take `sources=` and `scmd/eval/cli.py` passes `cfg.lean.sources` at all eight call sites (2026-09-19); the gold control over FLT rows has still not run |
+| [WR-129](#wr-129) | MAJOR | S42 | The four eval entry points call `prepare_targets(rows, mathlib_root)` with no `sources`, so an FLT row is a **loud refusal** — no gold control and no verified pass@k can run on corpus_v5 | **CLOSED** (2026-09-20 — the FLT gold control RAN: `gold_oracle = 0.9770` over 174 targets re-extracted on the stock v4.33.1 REPL, render-exact 1.0, scored against `env_names_v1.flt_p2m.tsv`; the 4 failures are GAP-M4-001's class — `Invalid alternative name` on a case label expanded to its full name, three times, and one field projection — a harness artifact already characterised on mathlib, not FLT; `/data/scmd/data/s42_v1/flt_gold_oracle.log`) |
 | [WR-130](#wr-130) | MINOR | S42 | `scmd/eval/cli.py`'s `_lean_bits` read the ambient table from `<data_root>/lean/env_names_v1.tsv` unconditionally — on `node1-v5` that is the **v4.31 mathlib table**, so a v5/FLT gold control would have scored admissibility against the wrong `A` with nothing raised | **CLOSED** (2026-09-20 — `oracle --names` and `_lean_bits(cfg, names)`; the default is unchanged for every pre-v5 caller) |
+| [WR-131](#wr-131) | MAJOR | S43 | The frozen eval populations are TRAINABLE on corpus_v5: **186 of `heldout600` and 142 of `pinned200`** are train-side in all three of the probe build's splits, and **179 + 36 are absent** (renamed, removed or dropped at `db584cd6`) — `[S43].frozen_eval_population_leak_max = 0` would fire on the freeze | **OPEN** — the instrument (`tools/measure/eval_population_leak.py`) and the repair (`build --hold-out-names`, `force_holdout`) exist as of 2026-09-20; the freeze build has not been run with it |
+| [WR-132](#wr-132) | MINOR | S42/S43 | `shard.near_dup_frac` reads **0.237869** on corpus_v5 (v2 0.002648, v3 0.002657) and it is not the two-revision axis (v5 carries mathlib once): P2M's helper population is near-duplicated at the statement level (pp_type 0.3199). `[S42]` pre-registered `near_dup` report-only on first sight, so S42 is green; the build's `[S21]`-keyed row fails at the same number and the FREEZE has no rule for it | **OPEN** — a decision the freeze commit must carry: a bound written against this distribution, or a dedup rule for generated helpers |
 
 ---
 
@@ -9827,7 +9829,7 @@ Filed MAJOR by remedy: closing it changes the artifact and the freeze, not a sen
 **Close by:** a per-record provenance field (run id, binary sha256, options applied) or a purge of every superseded line before the freeze reads it; `corpus_id` folding `repl_binary_sha256` and the patch digest; `node1-v5.toml` pinning the binary that wrote the records it will extend; and an `[S43]` row that refuses a records file with duplicate modules.
 
 ### WR-129
-**No eval entry point can verify an FLT target, so the extraction's gold control cannot run.** · MAJOR · S42 · OPEN (narrowed 2026-09-19: the plumbing landed; the control has not run)
+**No eval entry point can verify an FLT target, so the extraction's gold control cannot run.** · MAJOR · S42 · CLOSED (2026-09-20: gold_oracle 0.9770 over 174 FLT targets; the 4 failures are GAP-M4-001's class)
 
 > `doc/corpus-v5-gcp-run-2026-09-13.md` §"Per-target contexts": *"**Still owed before any v5 gold
 > control or verified pass@k**: the eval entry points (`scmd/eval/{gate,smoke,agreement}.py`) call
@@ -9866,6 +9868,45 @@ passes `env_names_v1.flt_p2m.tsv`, the table the fused extraction resolved again
 
 **Verify:** `grep -n 'def _lean_bits' -A3 scmd/eval/cli.py | grep -c names   # reads 2`
 **Close by:** closed in the commit carrying this section.
+
+### WR-131
+**The frozen eval populations are trainable on corpus_v5 — 328 names in all three splits' train side, 215 absent.** · MAJOR · S43 · OPEN
+
+> `config/gates.toml` `[S43.thresholds]`: *"`heldout600` is disjoint from corpus_v2's TRAINED rows by
+> construction … That construction does not carry to a new corpus. Measured on corpus_v3: 17 of the
+> 600 are train-side in all three of v3's own splits … The check is two minutes and it runs BEFORE
+> the freeze, never after."* `frozen_eval_population_leak_max = 0`.
+
+Observed on the first full corpus_v5 build (`/data/scmd/shards/corpus_v5_probe`, 392,087 examples,
+2026-09-20): `heldout600` — 186 trainable, 179 absent, 235 held out in some split; `pinned200` —
+142 trainable, 36 absent, 22 held. The 215 absentees are mathlib declarations renamed, removed or
+dropped between `fabf563a` and `db584cd6` (the cross-revision row counts 2,075 gone and 189
+renamed), and a target the corpus does not carry cannot be scored on it. Both the measurement and
+the mechanism exist: `tools/measure/eval_population_leak.py` (validated at corpus_v3's own 17) and
+`scmd.data.splits.force_holdout` behind `build --hold-out-names`, which moves every present name
+test-side in every split. Neither has been applied to a v5 build yet; the probe was built without.
+
+**Verify:** `PYTHONNOUSERSITE=1 ~/miniconda3/envs/scmd/bin/python tools/measure/eval_population_leak.py --shard /data/scmd/shards/corpus_v5_probe --out /tmp/leak_v5.json; echo EXIT=$?` — reads `328 / 186 / 179 / 142 / 36`, EXIT=1.
+**Close by:** the freeze build run with `--hold-out-names tests/fixtures/eval_populations.json`, the checker reading 0 on its splits, and the 215 absentees named in the freeze's report.
+
+### WR-132
+**corpus_v5's near-duplicate fraction is 0.238, ninety times corpus_v3's, and the freeze has no rule for it.** · MINOR · S42/S43 · OPEN
+
+> `[S42.thresholds]`: *"`near_dup`'s v2/v3 figures (0.002648 / 0.002657) were measured across
+> DIFFERENT libraries and are PROVENANCE, NOT A BOUND here … The row is report-only on its first
+> sight for exactly that reason."*
+
+Observed: `shard.near_dup_frac` 0.237869 over the file split, 0.31988 on `pp_type`, 0.0959 on the
+novel-premises split, 0.0028 on the temporal split. The block expected the two-revision axis to
+inflate it; that axis is between v5 and v2/v3, not inside v5, which carries mathlib once. The
+mass is P2M's: 650,612 generated helpers with 16% in a duplicate class by proof body ([S41]'s
+pre-measurement) and more by statement. S42 is green because the row was pre-registered
+report-only; the build's own `[S21]`-keyed `shard.near_dup_frac` fails at the same number, so a
+freeze judged by `[S21]`'s emitter is RED on it. Filed MINOR by remedy: the number is measured and
+disclosed; what is missing is the rule.
+
+**Verify:** `python3 -c "import json; print([(m['key'],m['measured'],m['verdict']) for m in json.load(open('/data/scmd/shards/corpus_v5_probe/measurements.json')) if 'near_dup' in m['key']])"`
+**Close by:** a `[S43]` row — a bound written against the measured distribution, or a dedup rule for generated helpers — in a commit that says which and why.
 
 ## Checked and found sound — do not re-litigate
 

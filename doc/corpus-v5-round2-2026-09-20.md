@@ -123,6 +123,36 @@ per-source statuses as `shard.temporal_cut` and the per-source pins as `shard.ev
 
 ## The FLT gold control
 
-_In flight on node1: 200 light (< 20 KB) Sol targets, seed 0, re-extracted by `gold-fixtures
---source flt_p2m --names-from` on the STOCK v4.33.1 REPL (node1-v5's pin), then scored by
-`eval.cli oracle --names env_names_v1.flt_p2m.tsv`._
+200 light (< 20 KB) Sol targets drawn at seed 0 from the extracted records; `gold-fixtures --source
+flt_p2m --names-from` re-extracted them on the STOCK v4.33.1 REPL (node1-v5's pin — an independent
+binary from the skeleton that wrote the corpus) and produced **174 triples** (26 targets' `solution`
+did not re-extract under the fixed draw's population rule: 136 tactic, 38 term, mean |deps| 8.82,
+56 zero-dep). `eval.cli --host node1-v5 oracle --names env_names_v1.flt_p2m.tsv` (WR-130: the
+table the fused extraction resolved against, not the host's default v4.31 table):
+
+**`gold_oracle = 0.9770` over 174 targets, render-exact 1.0000**, 2,828 s, 161 session recycles.
+The four failures are one class, GAP-M4-001's: `Invalid alternative name \`Finsupp.single\``,
+`\`TensorProduct.lift.tmul\``, `\`WeierstrassCurve.Affine.Point.zero\`` — a case-alternative label
+expanded to its full name — and one `Invalid field \`Matrix\`` projection. The harness artifact
+already characterised on mathlib (197/200), now at the same rate on FLT; nothing in it is FLT's.
+WR-129 closes on this. Artifacts: `/data/scmd/data/s42_v1/flt_gold_oracle.{log,fixture.jsonl}`.
+
+## The first full corpus_v5 build (probe, not the freeze)
+
+`scmd.data.cli --host node1-v5 build … --temporal-rule per_source --no-hypo-bank --stage S21` over
+the canonical v8 artifact, 5 h 43 m on node1: **392,087 examples** (2.033x corpus_v2), corpus_id
+`dcdd7ee4f6789b0d`, per source flt_p2m 219,472 · mathlib 154,724 · flt_definitions 10,167 ·
+flt_theorems 7,724; **sufficiency 1.0, leakage 0**, `<unk>` rows 796, spans 756,111 exact of
+757,506, position-impossible 2,299 deps dropped, 210 cross-source rows dropped, cross-library dup
+5,387 names (0.023, FAIL on [S21]'s bound), `own_name_coverage_min` 0.9929, sorry 0. Temporal cut
+per source: mathlib cut, 358 of 35,662 files held; the three FLT sources `unavailable` (one
+commit); `temporal_test_frac` 0.0109. `shard.eval_source_pin` per source.
+
+Two numbers the freeze must rule on, filed as findings: **`near_dup_frac` 0.238** (WR-132 — the
+P2M helper population, not the two-revision axis) and **the frozen eval populations leak** (WR-131 —
+186 of heldout600 and 142 of pinned200 trainable, 215 absent; `build --hold-out-names` now
+enforces the rule at the split and the freeze build has to be run with it).
+
+**S42 is EMITTED GREEN** (`reports/S42-M2-dataset.md`, 3,917 tests, every required row from an
+artifact). **S41 is EMITTED RED** on `build_peak_rss_gb` (GAP-M1-017). The per-arm BM25
+hard-negative cache (`hard_negatives_build.py --shard corpus_v5_probe`) is building.
