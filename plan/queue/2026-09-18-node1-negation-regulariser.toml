@@ -1,0 +1,353 @@
+schema = 1
+name = "2026-09-18-node1-negation-regulariser"
+created_at = "2026-09-18T12:00:00.000Z"
+until = "2026-09-30T00:00:00.000Z"
+# THIS QUEUE IS node1-ONLY AND THAT IS A CORRECTNESS CONSTRAINT, NOT A PREFERENCE. Every job below
+# forks `s17-pilot40m-ar` mid-trajectory so the source's own remaining epochs are a PAIRED control.
+# `plan/queue/2026-09-07-ws4090-corpus-contrast.toml` records why that pairing does not survive a
+# move: "two arms trained on different cards differ by arm AND by card", bf16 accumulation order and
+# per-device kernel selection both moving numbers. The source checkpoint was written on node1 under
+# torch 2.10.0+cu128 and node1 is still an RTX 4090 on torch 2.10.0+cu128 -- checked 2026-09-18, not
+# assumed. Run this anywhere else and the control is no longer a control.
+host_id = "node1"
+cuda_visible_devices = "0"
+
+note = """
+DEFERRED 2026-09-19 BY THE MAINTAINER -- DO NOT DRAIN THIS QUEUE WITHOUT RE-CONFIRMING.
+The programme priority moved to SCMD quality; the autoregressive comparison is deferred.
+`plan/EXPERIMENTS.md` is the authority: this file is NEG-2, and NEG-1 (a 200-epoch pilot-40M
+run with several perturbations, against a matched control) comes first. Everything below is
+still correct and still validates -- it is parked, not withdrawn, and it is the cheapest place
+the phenomenon is large.
+
+IS PERTURB-THEN-FINETUNE A REGULARISER? -- four arms, ~11 GPU-hours, one shared control.
+
+`khalil2025not` (NoT, CVPR 2025) negates one early layer of a converged model and fine-tunes, for
+federated UNLEARNING. Its tables all report a gap to Retrain MINIMISED: "recovers to the same
+optimum, cheaper". The untested application is regularisation in a data-scarce regime, which is
+this project's regime (100 epochs over 168,807 examples). `doc/negation-restart.md` is the design.
+
+WHY THE AR ARM AND NOT THE SCMD ONE. `doc/heldout-curves.md`: the SCMD arm ends 0.71% above its own
+best with a train/held-out ratio of 2.05x; the AR arm turns at EPOCH 8 and ends 108.5% above its
+minimum at 317x. A regulariser can only be measured where there is something to mitigate.
+
+WHY IT BRANCHES RATHER THAN RETRAINS, and why that makes it cheap. `s17-pilot40m-ar` kept a
+checkpoint at EVERY epoch 1-72, and epochs 1-16 are already scored under design sha 1a178540...
+`negate_ckpt.py --preserve-step` forks step 21,104 carrying the source's optimizer moments, EMA
+shadow, RNG and data cursor, so the LR schedule continues (the cosine is still at 98.8% of peak
+there) and the data order is the control's. GATE MEASURED 2026-09-18: a `--no-negate` fork is
+660 of 660 tensors bitwise identical to its source -- 132 model, 132 EMA, 396 optimizer -- with
+step, epoch, lr, ema_n_updates, data_position and rng all equal. With `--spec enc0-ff-f1` exactly
+TWO tensors move: the parameter and its EMA shadow, which are flipped together so the running
+average stays in one sign frame.
+
+THE TWO COMPARATOR ARMS ARE NOT COURTESIES; WITHOUT THEM THE RESULT IS UNREADABLE.
+`xu2026dataconstrained` reports that tuned weight decay takes AR loss 3.88 -> 3.42 and that "the
+previously reported AR-dLLM gap is largely explained by insufficient AR regularization" --- so a
+negation result read against SCMD's shipped `wd = 0.1` would reproduce, on this corpus, the exact
+confound that paper was written to expose. `kim2026infinitecompute` tunes optimal wd to 0.8 at
+150M, 30x the shipped value and the one hyperparameter `[S37]`'s twelve-arm screen never swept.
+`xue2023repeat` (T5 encoder-decoder, masked LM, repeated data -- this project's own cell) finds
+dropout is the ONE regulariser that survives multi-epoch degradation and that introducing it AFTER
+a few epochs is comparable or better; branching at epoch 8 IS that schedule, and `[S37]` tested
+constant dropout only, at 8 epochs, which its own note calls "a lead against dropout, not a
+verdict".
+
+WHAT IS AT STAKE BESIDES THE HYPOTHESIS. If a cheap regulariser extends the AR arm's useful epochs,
+C2's measured margin (useful epochs >=85 vs 8, degradation rates 14.7x apart) is partly an artifact
+of the AR arm being unregularised. That is the honest reading and it is why the comparator arms run
+whatever the negation arm does.
+
+THE READS ARE PRE-REGISTERED, in `doc/negation-restart.md` s5, before any number exists. The
+control gives back 8.8% of its minimum by epoch 16, so the effect to beat is large and visible in
+eight epochs. `loss_arm(e) < 0.202621` at any e in [9,16] is the result; anything else is not.
+
+SCORING TRAP, and it is the one way to get a plausible wrong answer: every offline scoring job
+below passes `--config configs/ar40m.toml --epoch 99 --limit 0`. `--epoch` defaults to -1 = "the
+run's last epoch", which for a 16-epoch branch is a DIFFERENT design_sha and a curve that looks
+joinable and is not. Assert
+design_sha == 1a17854012e3cffbf8bba0813811e1d07ca2d070a0fe15debe1875036fbacdf2 before reading a
+number. The `[eval]` block on the branch config produces a SECOND, in-loop curve at epoch 0 /
+limit 2048; it is internally comparable across arms and must never share an axis with the offline
+one.
+
+NOTE ON needs_gpu: `false` on every `scmd.train.run` job is correct and reads like a bug. It means
+"the supervisor holds the lease FOR this job", and the trainer takes its own `GpuLease` -- setting
+it true is a guaranteed deadlock (see 049764e and `scmd/pm/queue.py`'s SELF_LEASING_ARGV).
+"""
+
+# ══ 0 · the control's unmeasured epochs 17-24. No training: the checkpoints are on disk ═══════════
+# 72.6 s per checkpoint (the measured `wall_s` in the existing artifact), so ~10 minutes. This
+# extends the already-measured control curve past the branch's end, which is what lets the arms be
+# read against a control at every epoch they reach rather than only up to 16.
+[[job]]
+id = "score-control-e17-24"
+title = "s17-pilot40m-ar epochs 17-24 held-out, joining design 1a178540"
+needs_gpu = true
+timeout_s = 3600
+on_fail = "stop"
+argv = ["/home/maxbrain/miniconda3/envs/scmd/bin/python", "tools/measure/heldout_loss.py",
+        "--run", "s17-pilot40m-ar", "--config", "configs/ar40m.toml",
+        "--draws", "2", "--micro-batch", "32", "--epoch", "99", "--limit", "0",
+        "--steps", "44846,47484,50122,52760,55398,58036,60674,63312",
+        "--out", "/data/scmd/data/heldout_loss/s17-pilot40m-ar-e17-24.json"]
+
+# ══ 1 · the control branch — the control-of-the-control ═══════════════════════════════════════════
+# Its first epoch must reproduce the source's epoch 9 (0.203074). If it does not, --preserve-step
+# lost something and every arm below is a comparison between two different data orders.
+[[job]]
+id = "seed-ctl"
+title = "fork s17-pilot40m-ar@21104 with NO arm applied"
+needs_gpu = false
+timeout_s = 1800
+on_fail = "stop"
+argv = ["/home/maxbrain/miniconda3/envs/scmd/bin/python", "tools/measure/negate_ckpt.py",
+        "--from-run", "s17-pilot40m-ar", "--from-step", "21104",
+        "--preserve-step", "--no-negate", "--from", "raw", "--keep-optimizer",
+        "--config", "configs/ar40m-neg-branch.toml", "--run-id", "ar-e8-ctl"]
+
+[[job]]
+id = "train-ctl"
+title = "ar-e8-ctl: epochs 9-16, unperturbed"
+needs_gpu = false
+after = ["seed-ctl"]
+timeout_s = 21600
+on_fail = "stop"
+argv = ["/home/maxbrain/miniconda3/envs/scmd/bin/python", "-m", "scmd.train.run",
+        "--config", "configs/ar40m-neg-branch.toml", "--run-id", "ar-e8-ctl",
+        "--steps", "21104", "--resume"]
+
+[[job]]
+id = "score-ctl"
+title = "ar-e8-ctl offline held-out, joining design 1a178540"
+needs_gpu = true
+after = ["train-ctl"]
+timeout_s = 3600
+on_fail = "continue"
+argv = ["/home/maxbrain/miniconda3/envs/scmd/bin/python", "tools/measure/heldout_loss.py",
+        "--run", "ar-e8-ctl", "--config", "configs/ar40m.toml",
+        "--draws", "2", "--micro-batch", "32", "--epoch", "99", "--limit", "0", "--steps", "all",
+        "--out", "/data/scmd/data/heldout_loss/ar-e8-ctl.json"]
+
+# ══ 2 · weight decay 0.8 — the arm most likely to explain the effect away ═════════════════════════
+[[job]]
+id = "seed-wd08"
+title = "fork s17-pilot40m-ar@21104 for the weight-decay arm"
+needs_gpu = false
+after = ["seed-ctl"]
+timeout_s = 1800
+on_fail = "continue"
+argv = ["/home/maxbrain/miniconda3/envs/scmd/bin/python", "tools/measure/negate_ckpt.py",
+        "--from-run", "s17-pilot40m-ar", "--from-step", "21104",
+        "--preserve-step", "--no-negate", "--from", "raw", "--keep-optimizer",
+        "--config", "configs/ar40m-neg-branch.toml", "--set", "optim.weight_decay=0.8",
+        "--run-id", "ar-e8-wd08"]
+
+[[job]]
+id = "train-wd08"
+title = "ar-e8-wd08: epochs 9-16 at wd 0.8 (kim2026infinitecompute's tuned optimum at 150M)"
+needs_gpu = false
+after = ["seed-wd08", "train-ctl"]
+timeout_s = 21600
+on_fail = "continue"
+argv = ["/home/maxbrain/miniconda3/envs/scmd/bin/python", "-m", "scmd.train.run",
+        "--config", "configs/ar40m-neg-branch.toml", "--set", "optim.weight_decay=0.8",
+        "--run-id", "ar-e8-wd08", "--steps", "21104", "--resume"]
+
+[[job]]
+id = "score-wd08"
+title = "ar-e8-wd08 offline held-out"
+needs_gpu = true
+after = ["train-wd08"]
+timeout_s = 3600
+on_fail = "continue"
+argv = ["/home/maxbrain/miniconda3/envs/scmd/bin/python", "tools/measure/heldout_loss.py",
+        "--run", "ar-e8-wd08", "--config", "configs/ar40m.toml",
+        "--draws", "2", "--micro-batch", "32", "--epoch", "99", "--limit", "0", "--steps", "all",
+        "--out", "/data/scmd/data/heldout_loss/ar-e8-wd08.json"]
+
+# ══ 3 · dropout, introduced late — xue2023repeat's own schedule ═══════════════════════════════════
+[[job]]
+id = "seed-drop01"
+title = "fork s17-pilot40m-ar@21104 for the late-dropout arm"
+needs_gpu = false
+after = ["seed-ctl"]
+timeout_s = 1800
+on_fail = "continue"
+argv = ["/home/maxbrain/miniconda3/envs/scmd/bin/python", "tools/measure/negate_ckpt.py",
+        "--from-run", "s17-pilot40m-ar", "--from-step", "21104",
+        "--preserve-step", "--no-negate", "--from", "raw", "--keep-optimizer",
+        "--config", "configs/ar40m-neg-branch.toml", "--set", "optim.dropout_dec=0.1",
+        "--run-id", "ar-e8-drop01"]
+
+[[job]]
+id = "train-drop01"
+title = "ar-e8-drop01: epochs 9-16 with decoder dropout 0.1 introduced AT the branch"
+needs_gpu = false
+after = ["seed-drop01", "train-wd08"]
+timeout_s = 21600
+on_fail = "continue"
+argv = ["/home/maxbrain/miniconda3/envs/scmd/bin/python", "-m", "scmd.train.run",
+        "--config", "configs/ar40m-neg-branch.toml", "--set", "optim.dropout_dec=0.1",
+        "--run-id", "ar-e8-drop01", "--steps", "21104", "--resume"]
+
+[[job]]
+id = "score-drop01"
+title = "ar-e8-drop01 offline held-out"
+needs_gpu = true
+after = ["train-drop01"]
+timeout_s = 3600
+on_fail = "continue"
+argv = ["/home/maxbrain/miniconda3/envs/scmd/bin/python", "tools/measure/heldout_loss.py",
+        "--run", "ar-e8-drop01", "--config", "configs/ar40m.toml",
+        "--draws", "2", "--micro-batch", "32", "--epoch", "99", "--limit", "0", "--steps", "all",
+        "--out", "/data/scmd/data/heldout_loss/ar-e8-drop01.json"]
+
+# ══ 4 · the hypothesis: negate enc0-ff-f1 every two epochs ════════════════════════════════════════
+# FOUR SEGMENTS, because the perturbation is applied OFFLINE between them rather than by a hook in
+# the training loop. That choice buys three things: no `torch.compile` question, no `[S11]`
+# bitwise-resume risk across a firing step, and no exposure to the involution trap -- a double fire
+# at one step is an EXACT IDENTITY, so an arm that fires twice silently becomes its own control
+# while its event log says otherwise. Each segment seeds from the previous segment's terminal
+# checkpoint, so the fires land at steps 21104, 26380, 31656 and 36932 (epochs 8, 10, 12, 14).
+[[job]]
+id = "seed-neg-s1"
+title = "negation segment 1: fork s17-pilot40m-ar@21104, negate enc0-ff-f1"
+needs_gpu = false
+after = ["seed-ctl"]
+timeout_s = 1800
+on_fail = "continue"
+argv = ["/home/maxbrain/miniconda3/envs/scmd/bin/python", "tools/measure/negate_ckpt.py",
+        "--from-run", "s17-pilot40m-ar", "--from-step", "21104",
+        "--preserve-step", "--spec", "enc0-ff-f1", "--from", "raw", "--keep-optimizer",
+        "--config", "configs/ar40m-neg-branch.toml", "--run-id", "ar-e8-neg-s1"]
+
+[[job]]
+id = "train-neg-s1"
+title = "ar-e8-neg-s1: epochs 9-10"
+needs_gpu = false
+after = ["seed-neg-s1", "train-drop01"]
+timeout_s = 10800
+on_fail = "stop"
+argv = ["/home/maxbrain/miniconda3/envs/scmd/bin/python", "-m", "scmd.train.run",
+        "--config", "configs/ar40m-neg-branch.toml", "--run-id", "ar-e8-neg-s1",
+        "--steps", "5276", "--resume"]
+
+[[job]]
+id = "seed-neg-s2"
+title = "negation segment 2: fork ar-e8-neg-s1@26380, negate enc0-ff-f1"
+needs_gpu = false
+after = ["train-neg-s1"]
+timeout_s = 1800
+on_fail = "stop"
+argv = ["/home/maxbrain/miniconda3/envs/scmd/bin/python", "tools/measure/negate_ckpt.py",
+        "--from-run", "ar-e8-neg-s1", "--from-step", "26380",
+        "--preserve-step", "--spec", "enc0-ff-f1", "--from", "raw", "--keep-optimizer",
+        "--config", "configs/ar40m-neg-branch.toml", "--run-id", "ar-e8-neg-s2"]
+
+[[job]]
+id = "train-neg-s2"
+title = "ar-e8-neg-s2: epochs 11-12"
+needs_gpu = false
+after = ["seed-neg-s2"]
+timeout_s = 10800
+on_fail = "stop"
+argv = ["/home/maxbrain/miniconda3/envs/scmd/bin/python", "-m", "scmd.train.run",
+        "--config", "configs/ar40m-neg-branch.toml", "--run-id", "ar-e8-neg-s2",
+        "--steps", "5276", "--resume"]
+
+[[job]]
+id = "seed-neg-s3"
+title = "negation segment 3: fork ar-e8-neg-s2@31656, negate enc0-ff-f1"
+needs_gpu = false
+after = ["train-neg-s2"]
+timeout_s = 1800
+on_fail = "stop"
+argv = ["/home/maxbrain/miniconda3/envs/scmd/bin/python", "tools/measure/negate_ckpt.py",
+        "--from-run", "ar-e8-neg-s2", "--from-step", "31656",
+        "--preserve-step", "--spec", "enc0-ff-f1", "--from", "raw", "--keep-optimizer",
+        "--config", "configs/ar40m-neg-branch.toml", "--run-id", "ar-e8-neg-s3"]
+
+[[job]]
+id = "train-neg-s3"
+title = "ar-e8-neg-s3: epochs 13-14"
+needs_gpu = false
+after = ["seed-neg-s3"]
+timeout_s = 10800
+on_fail = "stop"
+argv = ["/home/maxbrain/miniconda3/envs/scmd/bin/python", "-m", "scmd.train.run",
+        "--config", "configs/ar40m-neg-branch.toml", "--run-id", "ar-e8-neg-s3",
+        "--steps", "5276", "--resume"]
+
+[[job]]
+id = "seed-neg-s4"
+title = "negation segment 4: fork ar-e8-neg-s3@36932, negate enc0-ff-f1"
+needs_gpu = false
+after = ["train-neg-s3"]
+timeout_s = 1800
+on_fail = "stop"
+argv = ["/home/maxbrain/miniconda3/envs/scmd/bin/python", "tools/measure/negate_ckpt.py",
+        "--from-run", "ar-e8-neg-s3", "--from-step", "36932",
+        "--preserve-step", "--spec", "enc0-ff-f1", "--from", "raw", "--keep-optimizer",
+        "--config", "configs/ar40m-neg-branch.toml", "--run-id", "ar-e8-neg-s4"]
+
+[[job]]
+id = "train-neg-s4"
+title = "ar-e8-neg-s4: epochs 15-16"
+needs_gpu = false
+after = ["seed-neg-s4"]
+timeout_s = 10800
+on_fail = "stop"
+argv = ["/home/maxbrain/miniconda3/envs/scmd/bin/python", "-m", "scmd.train.run",
+        "--config", "configs/ar40m-neg-branch.toml", "--run-id", "ar-e8-neg-s4",
+        "--steps", "5276", "--resume"]
+
+# The negation arm's curve is stitched across four artifacts — the cost of keeping the training
+# loop untouched, and the reason the segment run ids are numbered rather than reused.
+[[job]]
+id = "score-neg-s1"
+title = "ar-e8-neg-s1 offline held-out"
+needs_gpu = true
+after = ["train-neg-s4"]
+timeout_s = 3600
+on_fail = "continue"
+argv = ["/home/maxbrain/miniconda3/envs/scmd/bin/python", "tools/measure/heldout_loss.py",
+        "--run", "ar-e8-neg-s1", "--config", "configs/ar40m.toml",
+        "--draws", "2", "--micro-batch", "32", "--epoch", "99", "--limit", "0", "--steps", "all",
+        "--out", "/data/scmd/data/heldout_loss/ar-e8-neg-s1.json"]
+
+[[job]]
+id = "score-neg-s2"
+title = "ar-e8-neg-s2 offline held-out"
+needs_gpu = true
+after = ["score-neg-s1"]
+timeout_s = 3600
+on_fail = "continue"
+argv = ["/home/maxbrain/miniconda3/envs/scmd/bin/python", "tools/measure/heldout_loss.py",
+        "--run", "ar-e8-neg-s2", "--config", "configs/ar40m.toml",
+        "--draws", "2", "--micro-batch", "32", "--epoch", "99", "--limit", "0", "--steps", "all",
+        "--out", "/data/scmd/data/heldout_loss/ar-e8-neg-s2.json"]
+
+[[job]]
+id = "score-neg-s3"
+title = "ar-e8-neg-s3 offline held-out"
+needs_gpu = true
+after = ["score-neg-s2"]
+timeout_s = 3600
+on_fail = "continue"
+argv = ["/home/maxbrain/miniconda3/envs/scmd/bin/python", "tools/measure/heldout_loss.py",
+        "--run", "ar-e8-neg-s3", "--config", "configs/ar40m.toml",
+        "--draws", "2", "--micro-batch", "32", "--epoch", "99", "--limit", "0", "--steps", "all",
+        "--out", "/data/scmd/data/heldout_loss/ar-e8-neg-s3.json"]
+
+[[job]]
+id = "score-neg-s4"
+title = "ar-e8-neg-s4 offline held-out"
+needs_gpu = true
+after = ["score-neg-s3"]
+timeout_s = 3600
+on_fail = "continue"
+argv = ["/home/maxbrain/miniconda3/envs/scmd/bin/python", "tools/measure/heldout_loss.py",
+        "--run", "ar-e8-neg-s4", "--config", "configs/ar40m.toml",
+        "--draws", "2", "--micro-batch", "32", "--epoch", "99", "--limit", "0", "--steps", "all",
+        "--out", "/data/scmd/data/heldout_loss/ar-e8-neg-s4.json"]

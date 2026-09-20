@@ -781,3 +781,36 @@ report-S38: ## S38's evidence chain. No gpu24: every draw is node1's but no thro
 report-S31: ## S31's evidence chain: the suite and the report. The queue's s31-emit job runs first
 	$(MAKE) report STAGE=S31 MODULE=runs TIERS=unit,cpu,lean,gpu,gpu24,measure \
 	  MEASUREMENTS=$$($(PY) -m scmd.report.cli data-path --stage S31 --file measurements.json)
+
+# ══ NEGATION AS A REGULARISER — priced before it is launched ══════════════════════════════════════
+# `khalil2025not`'s perturbation, applied to the question the paper did NOT ask: does perturb-then-
+# finetune MITIGATE OVERFITTING in a data-scarce regime? Three rungs, cheapest first, and the order
+# is the point: `neg-screen` is 25 s and rules out the arms that are exact no-ops in a bias-free
+# transformer; `neg-c1` ranks what is left by how far it moves held-out loss; `neg-branch` forks a
+# real trajectory. NONE is a gate — no `config/gates.toml` threshold is read or written.
+# See `doc/negation-restart.md`.
+neg-screen: ## negation stage 0: exact identities + logit movement. RUN=<id> for trained weights
+	$(PY) tools/measure/negation_probe.py screen \
+	  $(if $(RUN),--run $(RUN) --config $(or $(CONFIG),configs/pilot40m.toml) --device cpu,\
+	  --tier $(or $(TIER),pilot))
+
+neg-c1: ## negation stage 1: the held-out loss jump per arm. RUN=<id> [LIMIT=2000] [DRAWS=4]. gpu
+	@test -n "$(RUN)" || (echo "usage: make neg-c1 RUN=s17-pilot40m-ar CONFIG=configs/ar40m.toml"; exit 2)
+	$(PY) tools/measure/negation_probe.py c1 --run $(RUN) \
+	  --config $(or $(CONFIG),configs/pilot40m.toml) \
+	  --limit $(or $(LIMIT),2000) --draws $(or $(DRAWS),4)
+
+neg-seed: ## write a negated seed ckpt at step 0. FROM=<run> ARM=<arm> RUN=<new id> [DRY=1]
+	@test -n "$(FROM)$(ARM)$(RUN)" || (echo "usage: make neg-seed FROM=<run> ARM=<arm> RUN=<new>"; exit 2)
+	$(PY) tools/measure/negate_ckpt.py --from-run $(FROM) --spec $(ARM) \
+	  --config $(or $(CONFIG),configs/pilot40m.toml) --run-id $(RUN) $(if $(DRY),--dry-run)
+
+neg-branch: ## fork a trajectory mid-run. FROM=<run> AT=<step> RUN=<new> [ARM=<arm>|NULL=1] [DRY=1]
+	@test -n "$(FROM)" || (echo "usage: make neg-branch FROM=s17-pilot40m-ar AT=21104 RUN=<new> [ARM=enc0-ff-f1|NULL=1]"; exit 2)
+	@test -n "$(AT)"   || (echo "usage: make neg-branch FROM=s17-pilot40m-ar AT=21104 RUN=<new> [ARM=enc0-ff-f1|NULL=1]"; exit 2)
+	@test -n "$(RUN)"  || (echo "usage: make neg-branch FROM=s17-pilot40m-ar AT=21104 RUN=<new> [ARM=enc0-ff-f1|NULL=1]"; exit 2)
+	$(PY) tools/measure/negate_ckpt.py --from-run $(FROM) --from-step $(AT) \
+	  --preserve-step --keep-optimizer --from raw \
+	  $(if $(NULL),--no-negate,--spec $(or $(ARM),enc0-ff-f1)) \
+	  --config $(or $(CONFIG),configs/ar40m-neg-branch.toml) --run-id $(RUN) \
+	  $(foreach s,$(SET),--set $(s)) $(if $(DRY),--dry-run)
