@@ -1,0 +1,381 @@
+# Validate:  python -m scmd.pm.supervisor check --queue plan/queue/2026-08-16-node1-main150m-eval.toml
+# Arm:       python -m scmd.pm.supervisor check --queue plan/queue/2026-08-16-node1-main150m-eval.toml --live
+# Run:       python -m scmd.pm.supervisor run   --queue plan/queue/2026-08-16-node1-main150m-eval.toml
+#
+# WHAT THIS IS. The evaluation campaign for main-150M (`s18-main150m`, finished 2026-08-16 12:59:47Z,
+# terminal checkpoint step 263,800), run under the SAME protocol as the pilot's pass@256 saturation
+# run (`2026-08-09-node1-p256.toml`) so that every prefix of the curve is paired with a committed
+# pilot number: 200 pinned file-split targets x {baseline, C1_quota_over_eligible} x 256 draws,
+# T = 0.7, 32 steps, per-draw seeding, pooled 8-worker verification, `score_passk`. Beside it: the
+# gold-control instrument check, the held-out loss curve (the pilot's estimator, `doc/heldout-curves.md`),
+# and the novel_premises / temporal splits at 8 draws for BOTH models — [S18]'s
+# `eval.pass1_novel_premises` has never had a pilot number to stand beside.
+#
+# THE PROTOCOL AND THE READINGS ARE PRE-REGISTERED at tests/fixtures/main150m_eval_prereg.json,
+# committed BEFORE this queue was armed. Nothing here can satisfy a `required_measurement`; every job
+# goes through `tools/measure/` (or `s16-pass1 --gold-control`, whose payload is stamped as a control),
+# and `config/gates.toml` takes no diff from this campaign.
+#
+# ORDERING, AND WHY. GPU-bound jobs are serialised by the supervisor. pass@64 lands first (~2.4 h at
+# 0.34 s/draw, chunk 4 — chunk 16 OOMs this tier, chunk 8 sits at 20.0 of 23.5 GB), so a first paired
+# reading exists this evening; the held-out subset (20 checkpoints) follows so a curve exists tonight;
+# the two cheap splits next; then the 256-draw extension and the full 80-checkpoint held-out pass
+# overnight. Sampling is sliced into resumable ~1-2 h jobs for the reason the p256 queue states: this
+# box took `Xid 79` through a 32.6 h run, and `--per-draw-seed --resume` makes a killed slice cost
+# only the draw in flight.
+#
+# NO `after` CHAINS EXCEPT WHERE THE RESULT REALLY IS THE INPUT (verify -> score). Catch-up jobs are
+# deliberately NOT `after`-chained: an upstream FAIL is exactly when they must still run.
+#
+# FRESH DIRECTORIES, DELIBERATELY. `verify_pool._key` is (variant, decl, draw) with no run in it, so
+# main-150M's verdicts live under s18_v1/p256/, and each (model, split) pair of the cheap-split jobs
+# gets its own verdict file — pointing two models' draws at one file would silently skip the second
+# model's candidates as "already verified".
+#
+# DO NOT START THIS WHILE ANOTHER needs_gpu QUEUE IS DRAINING. The flock at /data/scmd/locks/gpu0.lock
+# refuses immediately rather than waiting, and the loser FAILs.
+
+schema = 1
+name = "2026-08-16-node1-main150m-eval"
+created_at = "2026-08-16T13:55:00.000Z"
+until = "2026-08-18T12:00:00.000Z"
+note = "main-150M evaluation: gold control, pass@64 then pass@256 on the pilot's 200 targets, held-out loss curve, novel_premises/temporal at 8 draws on both models. ~24 h."
+
+# ── 0. the instrument control ─────────────────────────────────────────────────────────────────
+[[job]]
+id = "gold-control"
+title = "gold-control: the gold proof through the main-150M eval path must verify at 1.000000"
+argv = ["python", "-m", "scmd.eval.cli", "s16-pass1",
+        "--run", "s18-main150m", "--config", "configs/main150m.toml",
+        "--names-from", "/data/scmd/data/s17_v1/stageA-names.jsonl",
+        "--gold-control", "--device", "cuda",
+        "--out", "/data/scmd/data/s18_v1/gold-control/pass1-gold-control.json"]
+needs_gpu = true
+timeout_s = 3600
+on_fail = "continue"
+note = "The control the pilot's zero needed (S16). Stamped `control = gold`; can never be a gated row."
+
+# ── 1. held-out loss on a 20-checkpoint subset FIRST (~2 h): the terminal-checkpoint timing probe read
+#       union 0.2572 against the pilot's 0.2251 at the same step, so the curve is the reading the
+#       pre-registration's P1 tie-break needs, and it decides whether a stamped best-held-out-epoch arm
+#       is added while the card still has the night ────────────────────────────────────────────────
+[[job]]
+id = "heldout-subset"
+title = "held-out loss, 20 checkpoints (epochs 1,2,4,8,12,16,37,40,45,...,100), draws 2, micro 16"
+argv = ["python", "tools/measure/heldout_loss.py",
+        "--run", "s18-main150m", "--config", "configs/main150m.toml",
+        "--draws", "2", "--micro-batch", "16",
+        "--steps", "2638,5276,10552,21104,31656,42208,97606,105520,118710,131900,145090,158280,171470,184660,197850,211040,224230,237420,250610,263800",
+        "--out", "/data/scmd/data/s18_v1/heldout/s18-main150m-subset.json"]
+needs_gpu = true
+timeout_s = 21600
+on_fail = "continue"
+note = "The retained set has a 20-epoch hole at 17-36 (retain = 64 + pin_first = 16); the subset samples both blocks."
+
+# ── 2. pass@64 on the pilot's 200 file-split targets, two resumable slices + catch-up ─────────
+[[job]]
+id = "p64-a"
+title = "pass@256 campaign, slice 1: baseline + C1 to 32 draws"
+argv = ["python", "tools/measure/sampler_screen.py",
+        "--run", "s18-main150m", "--config", "configs/main150m.toml", "--arm", "scmd",
+        "--variants", "baseline,C1_quota_over_eligible",
+        "--names-from", "/data/scmd/data/s17_v1/stageA-names.jsonl",
+        "--draws", "32", "--chunk", "4", "--per-draw-seed", "--resume",
+        "--device", "cuda", "--measured-at", "2026-08-16T13:55:00Z",
+        "--out-dir", "/data/scmd/data/s18_v1/p256"]
+needs_gpu = true
+timeout_s = 7200
+on_fail = "continue"
+
+[[job]]
+id = "p64-b"
+title = "pass@256 campaign, slice 2: to 64 draws"
+argv = ["python", "tools/measure/sampler_screen.py",
+        "--run", "s18-main150m", "--config", "configs/main150m.toml", "--arm", "scmd",
+        "--variants", "baseline,C1_quota_over_eligible",
+        "--names-from", "/data/scmd/data/s17_v1/stageA-names.jsonl",
+        "--draws", "64", "--chunk", "4", "--per-draw-seed", "--resume",
+        "--device", "cuda", "--measured-at", "2026-08-16T13:55:00Z",
+        "--out-dir", "/data/scmd/data/s18_v1/p256"]
+needs_gpu = true
+timeout_s = 7200
+on_fail = "continue"
+
+[[job]]
+id = "p64-catch"
+title = "pass@64 catch-up: a no-op if slice 2 finished, the recovery if a slice was killed"
+argv = ["python", "tools/measure/sampler_screen.py",
+        "--run", "s18-main150m", "--config", "configs/main150m.toml", "--arm", "scmd",
+        "--variants", "baseline,C1_quota_over_eligible",
+        "--names-from", "/data/scmd/data/s17_v1/stageA-names.jsonl",
+        "--draws", "64", "--chunk", "4", "--per-draw-seed", "--resume",
+        "--device", "cuda", "--measured-at", "2026-08-16T13:55:00Z",
+        "--out-dir", "/data/scmd/data/s18_v1/p256"]
+needs_gpu = true
+timeout_s = 7200
+on_fail = "continue"
+
+[[job]]
+id = "verify-64"
+title = "verify the first 64 draws (25,600 candidates), pooled, 8 workers"
+argv = ["python", "tools/measure/verify_pool.py",
+        "--candidates", "/data/scmd/data/s18_v1/p256/screen-scmd-baseline.jsonl",
+        "/data/scmd/data/s18_v1/p256/screen-scmd-C1_quota_over_eligible.jsonl",
+        "--out", "/data/scmd/data/s18_v1/p256/verdicts-node1.jsonl",
+        "--workers", "8"]
+timeout_s = 7200
+on_fail = "continue"
+note = "Resumable: reads --out and skips keys already there. 8 workers, never 16 (the S15 cliff)."
+
+[[job]]
+id = "score-64"
+title = "pass@k up to 64 from the verdict file -> passk64.json"
+argv = ["python", "tools/measure/score_passk.py",
+        "--verdicts", "/data/scmd/data/s18_v1/p256/verdicts-node1.jsonl",
+        "--ks", "1,2,4,8,16,32,64",
+        "--measured-at", "2026-08-16T13:55:00Z", "--host", "node1",
+        "--out", "/data/scmd/data/s18_v1/p256/passk64.json"]
+after = ["verify-64"]
+timeout_s = 900
+on_fail = "continue"
+
+# ── 3. novel_premises and temporal at 8 draws, both models, paired ────────────────────────────
+[[job]]
+id = "np-main"
+title = "novel_premises, the first 200 of R4's pinned 1,000 (targets-novel_premises-200.jsonl), 8 draws, main-150M"
+argv = ["python", "tools/measure/sampler_screen.py",
+        "--run", "s18-main150m", "--config", "configs/main150m.toml", "--arm", "scmd",
+        "--variants", "baseline,C1_quota_over_eligible", "--split", "novel_premises",
+        "--names-from", "/data/scmd/data/s18_v1/targets-novel_premises-200.jsonl", "--n", "200",
+        "--draws", "8", "--chunk", "4", "--per-draw-seed", "--resume",
+        "--device", "cuda", "--measured-at", "2026-08-16T13:55:00Z",
+        "--out-dir", "/data/scmd/data/s18_v1/np-main"]
+needs_gpu = true
+timeout_s = 5400
+on_fail = "continue"
+
+[[job]]
+id = "np-pilot"
+title = "novel_premises, the same 200, 8 draws, the pilot's terminal checkpoint — the paired number"
+argv = ["python", "tools/measure/sampler_screen.py",
+        "--run", "s17-pilot40m-scmd", "--config", "configs/pilot40m.toml", "--arm", "scmd",
+        "--variants", "baseline,C1_quota_over_eligible", "--split", "novel_premises",
+        "--names-from", "/data/scmd/data/s18_v1/targets-novel_premises-200.jsonl", "--n", "200",
+        "--draws", "8", "--per-draw-seed", "--resume",
+        "--device", "cuda", "--measured-at", "2026-08-16T13:55:00Z",
+        "--out-dir", "/data/scmd/data/s18_v1/np-pilot"]
+needs_gpu = true
+timeout_s = 3600
+on_fail = "continue"
+
+[[job]]
+id = "tp-main"
+title = "temporal, first 200 of R4's pinned 1,000, 8 draws, main-150M"
+argv = ["python", "tools/measure/sampler_screen.py",
+        "--run", "s18-main150m", "--config", "configs/main150m.toml", "--arm", "scmd",
+        "--variants", "baseline,C1_quota_over_eligible", "--split", "temporal",
+        "--names-from", "/data/scmd/data/s18_v1/targets-temporal-200.jsonl", "--n", "200",
+        "--draws", "8", "--chunk", "4", "--per-draw-seed", "--resume",
+        "--device", "cuda", "--measured-at", "2026-08-16T13:55:00Z",
+        "--out-dir", "/data/scmd/data/s18_v1/tp-main"]
+needs_gpu = true
+timeout_s = 5400
+on_fail = "continue"
+
+[[job]]
+id = "tp-pilot"
+title = "temporal, the same 200, 8 draws, the pilot's terminal checkpoint"
+argv = ["python", "tools/measure/sampler_screen.py",
+        "--run", "s17-pilot40m-scmd", "--config", "configs/pilot40m.toml", "--arm", "scmd",
+        "--variants", "baseline,C1_quota_over_eligible", "--split", "temporal",
+        "--names-from", "/data/scmd/data/s18_v1/targets-temporal-200.jsonl", "--n", "200",
+        "--draws", "8", "--per-draw-seed", "--resume",
+        "--device", "cuda", "--measured-at", "2026-08-16T13:55:00Z",
+        "--out-dir", "/data/scmd/data/s18_v1/tp-pilot"]
+needs_gpu = true
+timeout_s = 3600
+on_fail = "continue"
+
+[[job]]
+id = "verify-np-main"
+title = "verify np-main (3,200 candidates)"
+argv = ["python", "tools/measure/verify_pool.py",
+        "--candidates", "/data/scmd/data/s18_v1/np-main/screen-scmd-baseline.jsonl",
+        "/data/scmd/data/s18_v1/np-main/screen-scmd-C1_quota_over_eligible.jsonl",
+        "--out", "/data/scmd/data/s18_v1/np-main/verdicts-node1.jsonl", "--workers", "8"]
+timeout_s = 3600
+on_fail = "continue"
+
+[[job]]
+id = "verify-np-pilot"
+title = "verify np-pilot"
+argv = ["python", "tools/measure/verify_pool.py",
+        "--candidates", "/data/scmd/data/s18_v1/np-pilot/screen-scmd-baseline.jsonl",
+        "/data/scmd/data/s18_v1/np-pilot/screen-scmd-C1_quota_over_eligible.jsonl",
+        "--out", "/data/scmd/data/s18_v1/np-pilot/verdicts-node1.jsonl", "--workers", "8"]
+timeout_s = 3600
+on_fail = "continue"
+
+[[job]]
+id = "verify-tp-main"
+title = "verify tp-main"
+argv = ["python", "tools/measure/verify_pool.py",
+        "--candidates", "/data/scmd/data/s18_v1/tp-main/screen-scmd-baseline.jsonl",
+        "/data/scmd/data/s18_v1/tp-main/screen-scmd-C1_quota_over_eligible.jsonl",
+        "--out", "/data/scmd/data/s18_v1/tp-main/verdicts-node1.jsonl", "--workers", "8"]
+timeout_s = 3600
+on_fail = "continue"
+
+[[job]]
+id = "verify-tp-pilot"
+title = "verify tp-pilot"
+argv = ["python", "tools/measure/verify_pool.py",
+        "--candidates", "/data/scmd/data/s18_v1/tp-pilot/screen-scmd-baseline.jsonl",
+        "/data/scmd/data/s18_v1/tp-pilot/screen-scmd-C1_quota_over_eligible.jsonl",
+        "--out", "/data/scmd/data/s18_v1/tp-pilot/verdicts-node1.jsonl", "--workers", "8"]
+timeout_s = 3600
+on_fail = "continue"
+
+[[job]]
+id = "score-np-main"
+title = "pass@k np-main"
+argv = ["python", "tools/measure/score_passk.py",
+        "--verdicts", "/data/scmd/data/s18_v1/np-main/verdicts-node1.jsonl", "--ks", "1,2,4,8",
+        "--measured-at", "2026-08-16T13:55:00Z", "--host", "node1",
+        "--out", "/data/scmd/data/s18_v1/np-main/passk8.json"]
+after = ["verify-np-main"]
+timeout_s = 600
+on_fail = "continue"
+
+[[job]]
+id = "score-np-pilot"
+title = "pass@k np-pilot"
+argv = ["python", "tools/measure/score_passk.py",
+        "--verdicts", "/data/scmd/data/s18_v1/np-pilot/verdicts-node1.jsonl", "--ks", "1,2,4,8",
+        "--measured-at", "2026-08-16T13:55:00Z", "--host", "node1",
+        "--out", "/data/scmd/data/s18_v1/np-pilot/passk8.json"]
+after = ["verify-np-pilot"]
+timeout_s = 600
+on_fail = "continue"
+
+[[job]]
+id = "score-tp-main"
+title = "pass@k tp-main"
+argv = ["python", "tools/measure/score_passk.py",
+        "--verdicts", "/data/scmd/data/s18_v1/tp-main/verdicts-node1.jsonl", "--ks", "1,2,4,8",
+        "--measured-at", "2026-08-16T13:55:00Z", "--host", "node1",
+        "--out", "/data/scmd/data/s18_v1/tp-main/passk8.json"]
+after = ["verify-tp-main"]
+timeout_s = 600
+on_fail = "continue"
+
+[[job]]
+id = "score-tp-pilot"
+title = "pass@k tp-pilot"
+argv = ["python", "tools/measure/score_passk.py",
+        "--verdicts", "/data/scmd/data/s18_v1/tp-pilot/verdicts-node1.jsonl", "--ks", "1,2,4,8",
+        "--measured-at", "2026-08-16T13:55:00Z", "--host", "node1",
+        "--out", "/data/scmd/data/s18_v1/tp-pilot/passk8.json"]
+after = ["verify-tp-pilot"]
+timeout_s = 600
+on_fail = "continue"
+
+# ── 4. the 256-draw extension: three slices + catch-up, then verify + score ──────────────────
+[[job]]
+id = "p256-c"
+title = "pass@256 campaign, slice 3: to 128 draws"
+argv = ["python", "tools/measure/sampler_screen.py",
+        "--run", "s18-main150m", "--config", "configs/main150m.toml", "--arm", "scmd",
+        "--variants", "baseline,C1_quota_over_eligible",
+        "--names-from", "/data/scmd/data/s17_v1/stageA-names.jsonl",
+        "--draws", "128", "--chunk", "4", "--per-draw-seed", "--resume",
+        "--device", "cuda", "--measured-at", "2026-08-16T13:55:00Z",
+        "--out-dir", "/data/scmd/data/s18_v1/p256"]
+needs_gpu = true
+timeout_s = 12600
+on_fail = "continue"
+
+[[job]]
+id = "p256-d"
+title = "pass@256 campaign, slice 4: to 192 draws"
+argv = ["python", "tools/measure/sampler_screen.py",
+        "--run", "s18-main150m", "--config", "configs/main150m.toml", "--arm", "scmd",
+        "--variants", "baseline,C1_quota_over_eligible",
+        "--names-from", "/data/scmd/data/s17_v1/stageA-names.jsonl",
+        "--draws", "192", "--chunk", "4", "--per-draw-seed", "--resume",
+        "--device", "cuda", "--measured-at", "2026-08-16T13:55:00Z",
+        "--out-dir", "/data/scmd/data/s18_v1/p256"]
+needs_gpu = true
+timeout_s = 12600
+on_fail = "continue"
+
+[[job]]
+id = "p256-e"
+title = "pass@256 campaign, slice 5: to 256 draws"
+argv = ["python", "tools/measure/sampler_screen.py",
+        "--run", "s18-main150m", "--config", "configs/main150m.toml", "--arm", "scmd",
+        "--variants", "baseline,C1_quota_over_eligible",
+        "--names-from", "/data/scmd/data/s17_v1/stageA-names.jsonl",
+        "--draws", "256", "--chunk", "4", "--per-draw-seed", "--resume",
+        "--device", "cuda", "--measured-at", "2026-08-16T13:55:00Z",
+        "--out-dir", "/data/scmd/data/s18_v1/p256"]
+needs_gpu = true
+timeout_s = 12600
+on_fail = "continue"
+
+[[job]]
+id = "p256-catch"
+title = "pass@256 catch-up: a no-op if slice 5 finished, the recovery if any slice was killed"
+argv = ["python", "tools/measure/sampler_screen.py",
+        "--run", "s18-main150m", "--config", "configs/main150m.toml", "--arm", "scmd",
+        "--variants", "baseline,C1_quota_over_eligible",
+        "--names-from", "/data/scmd/data/s17_v1/stageA-names.jsonl",
+        "--draws", "256", "--chunk", "4", "--per-draw-seed", "--resume",
+        "--device", "cuda", "--measured-at", "2026-08-16T13:55:00Z",
+        "--out-dir", "/data/scmd/data/s18_v1/p256"]
+needs_gpu = true
+timeout_s = 12600
+on_fail = "continue"
+
+[[job]]
+id = "verify-256"
+title = "verify the remaining candidates (to 102,400), pooled, 8 workers — resumes the 64-draw file"
+argv = ["python", "tools/measure/verify_pool.py",
+        "--candidates", "/data/scmd/data/s18_v1/p256/screen-scmd-baseline.jsonl",
+        "/data/scmd/data/s18_v1/p256/screen-scmd-C1_quota_over_eligible.jsonl",
+        "--out", "/data/scmd/data/s18_v1/p256/verdicts-node1.jsonl",
+        "--workers", "8"]
+timeout_s = 10800
+on_fail = "continue"
+
+[[job]]
+id = "score-256"
+title = "pass@k up to 128 from the full verdict file -> passk256.json"
+argv = ["python", "tools/measure/score_passk.py",
+        "--verdicts", "/data/scmd/data/s18_v1/p256/verdicts-node1.jsonl",
+        "--ks", "1,2,4,8,16,32,64,128",
+        "--measured-at", "2026-08-16T13:55:00Z", "--host", "node1",
+        "--out", "/data/scmd/data/s18_v1/p256/passk256.json"]
+after = ["verify-256"]
+timeout_s = 900
+on_fail = "continue"
+
+# ── 5. the full held-out curve, all 80 retained checkpoints ──────────────────────────────────
+[[job]]
+id = "heldout-all"
+title = "held-out loss, all 80 retained checkpoints, draws 2, micro 16"
+argv = ["python", "tools/measure/heldout_loss.py",
+        "--run", "s18-main150m", "--config", "configs/main150m.toml",
+        "--draws", "2", "--micro-batch", "16", "--steps", "all",
+        "--out", "/data/scmd/data/s18_v1/heldout/s18-main150m.json"]
+needs_gpu = true
+timeout_s = 50400
+on_fail = "continue"
+
+[[job]]
+id = "board"
+title = "Job-board snapshot"
+argv = ["python", "-m", "scmd.pm.cli", "jobs", "--markdown",
+        "--out", "/data/scmd/data/s18_v1/board-eval.md"]
+timeout_s = 300
+on_fail = "continue"

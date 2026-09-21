@@ -560,6 +560,110 @@ def cmd_data_path(args: argparse.Namespace) -> int:
     return 0
 
 
+class PreflightError(RuntimeError):
+    """A stage's corpus precondition is not met. Raised rather than printed so the Makefile target
+    and the test see the same failure."""
+
+
+def check_ambient_version(cfg: Any, shard: str, *, stage: str) -> dict[str, Any]:
+    """`[<stage>.thresholds].ambient_version_required` against the shard on disk. GAP-RUNS-018.
+
+    THE ROW EXISTED AND NOTHING READ IT. `[S22]` has pre-registered `ambient_version_required = 2`
+    since the freeze was planned and `grep` found zero readers across `scmd/`, `tools/` and
+    `tests/` -- WR-103's shape one stage later, on the one row whose whole job is to stop a
+    multi-day GPU run from training on the wrong corpus. `[S22].do_not_proceed_if` states the
+    consequence directly: a corpus_v2 run here "would silently duplicate the S17 arm instead of
+    measuring the corpus".
+
+    READ, NEVER TYPED. The number comes from `config/gates.toml` through `_gate_thresholds`, the
+    same route `[S17]`'s rule takes ("The rule is READ from `[S17.thresholds]` and never typed
+    here"), so a stage that moves its requirement does not need this function edited.
+
+    THE ANSWER COMES FROM THE REGISTRY, NOT THE MANIFEST, and `ambient_version_of_corpus`'s
+    docstring says why: `ambient_version` cannot be added to a shard manifest without moving every
+    published id. An UNREGISTERED id is refused here rather than defaulted -- a scratch shard is
+    exactly what must not carry a gated stage, and the id is what a reader would check the claim
+    against later.
+
+    NOT wired into `shard_identity`. That runs for every run including S29's live main-150M resume,
+    it has no notion of which stage it serves, and giving it one means a key in `_SCHEMA`, which
+    `_require_exact` would then demand of `configs/base.toml` -- moving `config_hash` for every
+    config that includes it and refusing an in-flight resume. A stage precondition belongs in the
+    stage's preflight, which is where `s11-gate` and `s12-gate` already put theirs.
+    """
+    from scmd.data.build import ambient_version_of_corpus
+
+    want = _gate_thresholds(stage).get("ambient_version_required")
+    if want is None:
+        raise PreflightError(
+            f"[{stage}.thresholds] declares no `ambient_version_required`, so there is nothing to "
+            f"check. Naming a stage that does not pin one is a typo, not a pass.")
+
+    manifest = Path(cfg.shard_root) / shard / "manifest.json"
+    if not manifest.is_file():
+        raise PreflightError(f"no shard manifest at {manifest}. `{stage}` cannot start against a "
+                             f"shard that does not exist.")
+    cid = str(json.loads(manifest.read_text(encoding="utf-8"))["corpus_id"])[:16]
+    got = ambient_version_of_corpus(cid)
+
+    if got is None:
+        raise PreflightError(
+            f"{manifest} carries corpus_id {cid}, which is not in `scmd.data.build.LEGACY_CORPORA`. "
+            f"[{stage}] requires ambient version {want} and an unregistered shard cannot show what "
+            f"ambient theory it was built against -- the version is an input to `corpus_id` and is "
+            f"recorded nowhere else. Add the frozen input vector to `LEGACY_CORPORA` (which makes "
+            f"the id re-derivable by test), or run this stage against a published corpus.")
+    if int(got) != int(want):
+        raise PreflightError(
+            f"{manifest} carries corpus_id {cid}, built at ambient version {got}, and [{stage}] "
+            f"requires {want}. A row scored against an ambient theory that is not its own is the "
+            f"one [S21] calls uncatchable later: a lemma that was ambient becomes a required "
+            f"premise, so `sufficiency_frac` can read 1.0 for a corpus whose BASE sets no longer "
+            f"mean what the gate assumed.")
+
+    return {"stage": stage, "shard": shard, "corpus_id": cid, "ambient_version": int(got),
+            "ambient_version_required": int(want)}
+
+
+def cmd_corpus_preflight(args: argparse.Namespace) -> int:
+    """Refuse a stage whose corpus is not the one it pre-registered. The Makefile runs this before
+    the training command, so the refusal costs a second rather than a day.
+
+    TWO CHECKS, AND THE SECOND IS ACTION A2. `ambient_version` says the shard is the right TASK;
+    it says nothing about whether the artifacts this host holds are the ones the shard was built
+    from. Those are read live at every epoch (`premise_universe`, `load_deps`), so a mismatch
+    changes the slots and gold sets while `corpus_id`, `shard_manifest_sha` and `config_hash` all
+    describe the corpus the shard was built from. `_corpus_input_check` refuses at run start; the
+    point of doing it here is that the preflight then checks the refusal that will actually fire,
+    rather than a different one — `doc/corpus-review-2026-08-19.md`'s A2.
+    """
+    from scmd.data.inputs import InputResolutionError, check_shard_inputs
+
+    cfg = load_host_config(args.host or None)
+    try:
+        row = check_ambient_version(cfg, args.shard, stage=args.stage)
+    except PreflightError as exc:
+        print(f"REFUSED: {exc}", file=sys.stderr)
+        return 1
+    try:
+        got = check_shard_inputs(cfg.corpus_root, cfg.shard_root / args.shard)
+    except InputResolutionError as exc:
+        print(f"REFUSED: {args.stage} preflight cannot resolve {args.shard}'s corpus inputs on "
+              f"this host.\n{exc}", file=sys.stderr)
+        return 1
+    print(f"{row['stage']} preflight PASS: shard {row['shard']} corpus_id {row['corpus_id']} "
+          f"ambient version {row['ambient_version']} == required {row['ambient_version_required']}")
+    for kind, why in sorted(got["provenance"].items()):
+        print(f"  {kind:<9} {why}")
+    if not got["verified"]:
+        # NOT a refusal. corpus_v1/v2 predate the manifest fields and train fine; saying so is what
+        # keeps "this shard cannot state its inputs" distinguishable from "it stated them and they
+        # match", which is the distinction the run's own `corpus_inputs` row reports.
+        print("  NOTE: at least one input was taken by versioned default because this shard "
+              "records no sha for it. Pre-contract shards (corpus_v1, corpus_v2) read this way.")
+    return 0
+
+
 #: The S17 run ids the R4 rule is declared against. FIXED, and that is the point: `run_id` is minted
 #: as `<tier>-<arm>-<stamp>-<git8>-<cfg8>`, so S17's ids cannot be predicted at S16 — and
 #: `declare_comparison` refuses a rule declared against a run that has already FINISHED. Naming them
@@ -676,6 +780,13 @@ def build_parser() -> argparse.ArgumentParser:
     g12.add_argument("--mfu-steps", type=int, default=12)
     g12.add_argument("--out", default="")
     g12.set_defaults(func=cmd_s12_gate)
+
+    pf = sub.add_parser("corpus-preflight",
+                        help="refuse a stage whose shard is not at its pre-registered ambient "
+                             "version (GAP-RUNS-018)")
+    pf.add_argument("--stage", default="S22")
+    pf.add_argument("--shard", default="corpus_v3")
+    pf.set_defaults(func=cmd_corpus_preflight)
 
     dp = sub.add_parser("data-path", help="resolve the pass directory (the Makefile uses this)")
     dp.add_argument("--file", default="")

@@ -192,6 +192,20 @@ class GuardContext:
         return cls(now=now, run_states=states, run_detail=detail)
 
 
+#: argv fragments naming a program that takes its OWN `GpuLease`. `needs_gpu = true` on one of
+#: these is a GUARANTEED deadlock, not a risk: the supervisor acquires the lease for the job, the
+#: child then asks for the same lock, and `GpuLease` is a REFUSAL rather than a wait — so the child
+#: dies in about a second with the supervisor's own `tier=pm-queue` holder named in its error.
+#:
+#: THIS HAS HAPPENED. `049764e` (S32, 2026-08-25) is one queue file's `needs_gpu = true` on a
+#: `scmd.train.run` job, and the fix was that one word. The semantics are the trap: `needs_gpu`
+#: does NOT mean "this job uses the card", it means "THE SUPERVISOR MUST HOLD THE LEASE FOR IT" —
+#: so the correct value for a trainer is `false`, which reads like a bug in every review. The
+#: field is NOT renamed, because forty committed queue files use it and they are the record of what
+#: was run. What changes is that the combination is refused at parse instead of at 03:00.
+SELF_LEASING_ARGV: Final[tuple[str, ...]] = ("scmd.train.run", "tools/sweep.py")
+
+
 # ══ the job ══════════════════════════════════════════════════════════════════════════════════════
 @dataclass(frozen=True)
 class Job:
@@ -221,6 +235,14 @@ class WorkQueue:
     jobs: tuple[Job, ...]
     note: str = ""
     source: str = ""
+    #: The `SCMD_HOST` this queue is FOR, or "" for any host. Optional so the forty committed
+    #: queue files still parse, and checked by `scmd.pm.supervisor` when it is set — see
+    #: `_TOP_KEYS` below for why it exists at all.
+    host_id: str = ""
+    #: The `CUDA_VISIBLE_DEVICES` this queue must be launched with, as a string, or "" for
+    #: unchecked. "0" and "" are DIFFERENT: the second means "do not check", the first means
+    #: "the mask must be exactly 0".
+    cuda_visible_devices: str = ""
 
     @property
     def until_epoch(self) -> float:
@@ -232,7 +254,17 @@ class WorkQueue:
 
 _JOB_KEYS: Final[frozenset[str]] = frozenset(
     {"id", "title", "argv", "guard", "after", "needs_gpu", "timeout_s", "on_fail", "cwd", "note"})
-_TOP_KEYS: Final[frozenset[str]] = frozenset({"schema", "name", "created_at", "until", "note", "job"})
+#: WHY `host_id` AND `cuda_visible_devices` ARE HERE. A card is selected by two environment
+#: variables and nothing checked either of them. Queue files are NAMED for their card
+#: (`2026-08-31-ws5080-gpu1-telebag.toml`) and the launch line is a comment in the header that a
+#: human retypes — so a queue for card 1 launched without `CUDA_VISIBLE_DEVICES=1` runs on card 0,
+#: takes card 0's lease, and records `ws-rtx5080-gpu1` as its host. Every artifact then names a
+#: card the work did not run on, and GAP-M7-008 means that misattribution is not cosmetic: a
+#: contrast whose arms were supposed to share a card silently did not.
+#:
+#: Seven cards is seven chances to mistype this, and the failure is silent in both directions.
+_TOP_KEYS: Final[frozenset[str]] = frozenset(
+    {"schema", "name", "created_at", "until", "note", "job", "host_id", "cuda_visible_devices"})
 
 
 def parse_queue(text: str, *, source: str = "") -> WorkQueue:
@@ -284,6 +316,17 @@ def parse_queue(text: str, *, source: str = "") -> WorkQueue:
                              "and not a string because no shell is spawned; see the module "
                              "docstring.")
         needs_gpu = bool(jr.get("needs_gpu", False))
+        if needs_gpu:
+            joined = " ".join(argv)
+            for frag in SELF_LEASING_ARGV:
+                if frag in joined:
+                    raise QueueError(
+                        f"{where}: needs_gpu = true on a job running {frag!r}, which takes its "
+                        "own GpuLease. The supervisor would hold the lock the child then asks "
+                        "for, and GpuLease refuses rather than waits — so the child dies in about "
+                        "a second. Set needs_gpu = false: it means 'the supervisor holds the "
+                        "lease FOR this job', not 'this job uses the card'. See 049764e."
+                    )
         on_fail = str(jr.get("on_fail", "stop" if needs_gpu else "continue"))
         if on_fail not in (OnFail.STOP.value, OnFail.CONTINUE.value):
             raise QueueError(f"{where}: on_fail must be 'stop' or 'continue', got {on_fail!r}")
@@ -308,7 +351,9 @@ def parse_queue(text: str, *, source: str = "") -> WorkQueue:
     _refuse_cycles(jobs)
     return WorkQueue(schema=schema, name=str(raw["name"]),
                      created_at=str(raw.get("created_at", "")), until=until,
-                     jobs=tuple(jobs), note=str(raw.get("note", "")), source=source)
+                     jobs=tuple(jobs), note=str(raw.get("note", "")), source=source,
+                     host_id=str(raw.get("host_id", "")),
+                     cuda_visible_devices=str(raw.get("cuda_visible_devices", "")))
 
 
 def _refuse_cycles(jobs: Sequence[Job]) -> None:

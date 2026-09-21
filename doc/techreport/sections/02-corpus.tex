@@ -19,9 +19,10 @@ zero-dependency bucket from 0.2918 to \meas{0.0480} on the attempted population 
 behind those zero-dep proofs being one \code{simp} token away from 97{,}393 default-simp-set
 lemmas is measured, not assumed.
 
-\subsection{Tokenizer}
+\subsection{Tokenizer}\label{sec:corpus-tok}
 
-Two byte-pair vocabularies are committed, \code{ms32k} and \code{ms16k} (main and pilot tiers),
+Two byte-pair vocabularies are committed, \code{ms32k} and \code{ms16k} (main and pilot tiers ---
+and \code{corpus\_v2} itself is ms16k-encoded, a fact that matters in \cref{sec:corpus-shipped}),
 with a layout codec that makes whitespace lossless: a newline-plus-indent token family and
 Metaspace for interior spaces, both occurring zero times in mathlib itself. Round-trip is exact:
 \meas{408/408} holdout files and \meas{\num{393857}/\num{393857}} corpus texts recovered,
@@ -32,7 +33,35 @@ files, a defect kept pinned by a negative test. Tactic-boundary alignment (neede
 the token budget isolating pre-token-final \code{)}, \code{;}, \code{⟩}; pointer labels are built
 by cutting the codec string at the premise occurrence and encoding the pieces, which makes the
 gold-label render exact by construction (\meas{1.0} over the \num{135672} blocks that carry a
-premise).
+premise) --- exact where a label exists; \meas{4.60\%} of gold slots carry none
+(\gapid{GAP-M4-002}, \code{open-measured-at-S17}, \cref{sec:conv-r9}).
+
+\paragraph{P13, opened 2026-08-11: the spans reach the objective, and the tactics become single
+tokens --- as new artifacts.} The 3.40\% above bought a boundary exactness
+that, until P13, nothing consumed: \cref{sec:objective}'s tactic-granular masking needs per-example
+spans in the batch, the shard stored none, so \code{p\_tac > 0} raised and every run trained
+token-wise (\gapid{GAP-M5-007}, filed at S12, now \code{fix-implemented-at-S25}). \gategate{S25}
+carries S5's aligned spans through the shard boundary as a sixth array and \gategate{S26} makes
+every frozen base tactic one token --- and both are built \emph{beside} the shipped artifacts, not
+in them. \gategate{S26} is \textcolor{rmdone}{green} from \code{node1} (\meas{cc5e56161cbd0517}):
+\code{tactic\_single\_frac} \meas{83}/83 on both twins \code{ms16kt}/\code{ms32kt} through the pure
+path, corpus round-trip \meas{1.0}, the two \gategate{S5}-hazard rows re-measured \emph{above} their
+own bars (alignment \meas{0.99723}, separability \meas{1.000000}), chars per token \meas{3.8204} so
+the splice is close to free, and \textbf{\code{ms16k}/\code{ms32k} byte-frozen} --- the row that
+keeps every figure in this section, \code{corpus\_v1}/\code{v2}, the S21c pilot and the s17
+checkpoints re-deriving. \gategate{S25} is built and audited on \code{node1} against a
+span-carrying rebuild of the v2 inputs (\code{spans\_exact} \meas{0.996833} over \num{303422}, zero
+boundary-in-occurrence, zero map errors, seeded re-derivation \meas{1.0}, \gategate{S10}'s atomicity
+bound \meas{1.0} over the real collate path) with \textbf{one row red as registered},
+\code{v2\_array\_identity} --- and its cause is input evolution, not the refactor
+(\gapid{GAP-M2-017}; the \code{make shards} box in \cref{sec:corpus-shipped} is the same finding
+read from the other side). S26's report is committed (\code{reports/S26-M4-tokenizer.json},
+\code{node1}, 2026-08-11) and is what turns its stanza's session figures into evidence;
+\textbf{S25 has none} --- its ten rows exist only in \code{s25\_v1/measurements.json} on
+\code{node1} (\wrfind{WR-98}) --- and the value \code{p\_tac} adopts is still a \emph{measured}
+decision the freeze commit owes \gategate{S22} (\code{p\_tac\_repin\_with\_adopted}), not an
+inherited default; \code{configs/base.toml} still ships 0.0. The S25 commits merged into the main
+line at the 2026-08-16 reconciliation, so \code{corpus\_v3} can ship spans natively.
 
 \subsection{The training instance}\label{sec:corpus-instance}
 
@@ -112,7 +141,9 @@ risk R2. The re-decision that gap defers --- $k_1$/$b$ against \emph{verified} p
 not happen}: \code{bm25}, \code{k1}, \code{retrieval} and \code{rocketqa} occur zero times in the
 committed S16 report. \code{plan/P8-gate/objective.md} wrote an escalation clause for exactly this
 case --- \emph{``the decision escalates to S17's full campaign, and the report says so''} --- and it
-had not been exercised (\wrfind{WR-70}, open). This sentence exercises it.
+had not been exercised until \gapid{GAP-M2-002} was re-filed on S17's ledger as
+\code{open-escalated-to-S17}, invoking the clause by name (\wrfind{WR-70}, closed at the fourteenth
+edition; \wrfind{WR-96} records why the closure took two editions to be seen).
 
 A fourth ``tier'' is a transformation, not a distractor: \code{paraphrase} presents the gold
 premise restated in a \emph{provably-equivalent} form, in place of the original --- one slot, one
@@ -138,13 +169,26 @@ repetition.
 \subsection{The shipped corpus}\label{sec:corpus-shipped}
 
 \code{corpus\_v2}: \meas{\num{192836}} examples (\code{corpus\_id 9831f3a0501bc66a}), sufficiency
-1.0, zero premise leakage on all three splits, near-duplicate rate \meas{0.002648},
+1.0, zero premise leakage on all three splits, near-duplicate rate \meas{0.002648} (the \code{file}
+split against its own train side; all three held-out sets against the training intersection read
+\meas{0.3704\%}, \gapid{GAP-M2-014}, \cref{sec:training-holdout}),
 \code{novel\_premises} fraction \meas{0.049998}. It contains \num{32182} more examples than
 \code{corpus\_v1} because the \gapid{GAP-M2-001} join landed: \num{9263} of the \num{9328} cited
 premises that source extraction could never see (auto-generated projections, recursors,
 \code{to\_additive} derivations) were rendered by the S7b bank with defeq-verified types
 (\meas{0.9930}), recovering \num{34836} of the \num{34978} dropped blocks; 65 cited premises
-still have no usable rendering in either source and their blocks stay dropped. A
+still have no usable rendering in either source and their blocks stay dropped. \code{corpus\_v2} is
+encoded at \code{ms16k} (manifest \code{vocab\_size} 16384; pointer labels are $16384 +
+\text{slot}$), and until 2026-08-16 nothing compared a run's tokenizer or model vocabulary to the
+shard's --- \code{configs/main150m.toml}'s \code{ms32k} pairing read every pointer label as a
+vocabulary token for \num{263800} steps (\gapid{GAP-RUNS-016}, \cref{sec:after-s18}). Two things
+followed: \code{check\_shard\_vocab\_contract} now refuses such a run before the GPU lease, and the
+main tier trains on a \emph{sibling} shard, \code{corpus\_v2\_ms32k} (\code{corpus\_id
+37a4dffa1fb8eb4e}, built 2026-08-16, S6 suite green) --- the same corpus re-encoded,
+\meas{\num{193249}} examples against \num{192836}, because $L_y$, $L_t$ and $L_p$ are \emph{token}
+budgets and a more compact vocabulary drops fewer rows; \gategate{S29} gates its text identity
+against a same-code control (\meas{0} mismatched of \meas{\num{815404}} decoded fields over
+\meas{\num{192829}} common declarations, \code{node1} 2026-08-17). A
 position-impossible dependency filter removes \num{1095} examples whose ``dependencies'' are
 self-citations or below-target citations. Splits are threefold and all reported: file/namespace
 (whole files, 5\% $=$ 408 files, byte-identical to the tokenizer split by construction), temporal
@@ -155,6 +199,43 @@ mode is exactly memorised premise$\leftrightarrow$goal associations. Because \ga
 --- file \num{183019}, temporal \num{187197}, \code{novel\_premises} \num{183195}, intersecting at
 \meas{\num{168807}} train-side rows, i.e.\ \meas{12.46\%} held out rather than the $\sim$5\% one
 split suggests (\cref{sec:training-holdout}).
+
+\begin{wrbox}{``Re-derivable with \code{make shards}'' is untested, and the one artifact pair that speaks to it disagrees (\gapid{GAP-M2-015}, \wrfind{WR-88})}
+Every \meas{} figure in this section is keyed to \code{corpus\_id 9831f3a0501bc66a}, and
+\gategate{S20}'s own refusal states the stake: a refactor that moves it \emph{``has silently
+invalidated every report in \code{reports/} and every figure keyed to those ids, R4's two completed
+arms included''}. \textbf{Two rebuilds on 2026-08-11 emitted \meas{\num{192846}} --- ten more.} They
+agree with each other and disagree with the frozen shard, on inputs whose files predate it; the
+extra ten are exactly ten proofs the frozen build discarded for exceeding $L_y = 384$
+(\code{n\_over\_ly} \meas{1171} $\to$ \meas{1161}).
+
+\textbf{The gap ledger and the audit first read the same disagreement in opposite directions, and
+the audit had the control.} \gapid{GAP-M2-015} (\code{open-measured-at-S25}) attributes it to the
+span-emitting pass --- \emph{``supposed to be inert and it is not''} --- but a build at that pass's
+own \emph{parent}, before any span code, already emits \meas{\num{192846}}, and every counter the
+ledger names moves between the frozen shard and the parent and \textbf{none} moves between parent
+and span build. So the span pass is inert and \textbf{the divergence predates it} (\wrfind{WR-88}).
+The ledger has since caught up without editing the first entry: \gapid{GAP-M2-017}
+(\code{open-measured-at-S25}) records the same-inputs control at the refactor's parent reproducing
+the rebuild byte-for-byte (\code{v2\_array\_identity\_ctrl} true, 8/8 files) and states that
+\gapid{GAP-M2-015}'s diagnosis is refuted by its own companion \emph{while the registered row keeps
+its definition, bound and verdict} --- \gategate{S16}'s keep-the-gated-row rule. This report follows
+the audit and the second entry, and states the limit the audit states: it does \emph{not} show that \code{make shards} at
+HEAD emits \num{192846}, because the builder that produced both new shards is committed on no
+branch (\wrfind{WR-98}), so the drift sits between the frozen shard and an uncommitted tree and
+cannot be bisected. What it does show is that \textbf{nobody has rebuilt \code{corpus\_v2} from
+committed code and got \num{192836} back}. The operative rule until it is settled: \code{corpus\_v2s}
+must not be substituted for \code{corpus\_v2} in any comparison keyed to
+\code{9831f3a0501bc66a}. And \gategate{S20}'s passing \code{legacy\_corpus\_v2\_id} row is not
+evidence against this --- it re-hashes the frozen \emph{input vector}, never a rebuild, so its
+instrument cannot see the hazard its own clause names. \emph{Since 2026-08-17 the drift has a
+partial characterisation}: a 2{,}000-declaration probe reads \meas{179} pointer-label-position
+differences between the committed shard and a same-code rebuild --- the S15-and-later resolver
+evolution --- which is why \gategate{S29}'s sibling-identity row is taken against
+\code{corpus\_v2ref} rather than \code{corpus\_v2}, and why a run on \code{corpus\_v2} and a run on
+the sibling differ by that evolution as well as by vocabulary. It still shows no rebuild returning
+\num{192836}.
+\end{wrbox}
 
 \subsection{Two properties of the gold side, measured only once a model existed}\label{sec:corpus-gold}
 
@@ -170,9 +251,14 @@ constant it cites lies in $\textsc{base} \cup A$ --- $A$ being the frozen ambien
 proof that reaches for a mathlib lemma nobody presented is rejected however well it typechecks.
 Admissibility is decided in \textbf{two stages}: stage~1 is a cheap syntactic pass over the emitted
 source that never invokes Lean and is allowed to be wrong \emph{only by being too permissive} ---
-it defers whatever it cannot justify, so it is a lower bound on offences and never rejects a correct
-proof; stage~2 is real elaboration in the target's true prefix environment, where \code{usedConstants}
-and \code{\#print axioms} settle it. Every ``lower bound'' qualification below is stage~1 deferring.
+it defers whatever it cannot justify, so it is \emph{meant} to be a lower bound on offences and
+never to reject a correct proof; stage~2 is real elaboration in the target's true prefix
+environment, where \code{usedConstants} and \code{\#print axioms} settle it. \emph{Meant to}: twice
+the record shows stage~1 rejecting gold proofs against their own \textsc{base} --- three tactic-head
+atoms at S15, repaired by the deferral \code{\_challengeable} now applies, and a \code{where}-clause
+field head found by \gapid{GAP-RUNS-009}'s pre-flight, whose repair is written and switched
+\emph{off} so the two R4 arms stayed under one verifier (\gapid{GAP-M1-006},
+\code{fix-written-inert-at-S17}). Every ``lower bound'' qualification below is stage~1 deferring.
 
 \paragraph{A third of the corpus has nothing to select (\gapid{GAP-RUNS-006}).}
 \meas{\num{60746}} of \code{corpus\_v2}'s \num{192836} rows --- \meas{31.50\%} --- carry
@@ -233,7 +319,7 @@ consequences, all measured:
   (\meas{76.5\%}) and \meas{\num{22746}} of the \num{28367} citations (\meas{80.2\%}). Over the
   population S3 actually extracted, the missing-gold rate is \meas{1.67\%}, not 6.60\%.
 \item \textbf{The builder has been counting it since S8b} --- \code{SUMMARY.json}'s
-  \code{detail.build.n\_no\_deps} $=$ \num{60746}, written at build time and read by no report. The
+  \code{detail.\allowbreak build.\allowbreak n\_no\_deps} $=$ \num{60746}, written at build time and read by no report. The
   number was on disk for the whole interval in which the discrepancy looked like a mystery.
 \end{itemize}
 
@@ -249,9 +335,12 @@ the affected rows while \textbf{breaking R1's own floor} --- \meas{7123} \code{d
 rows flip inadmissible\,$\to$\,admissible and the floor falls \meas{0.9076 $\to$ 0.8551}, pushing
 \gategate{S17}'s condition~1 toward failing while lifting the headline. \emph{Nothing cheap lifts
 the pass@1 ceiling before S17 reads it}, and the honest instruments are the ones already
-pre-registered: the harness-ceiling disclosure and \code{pass1\_stratify\_by\_gold\_count}, which
-\gapid{GAP-RUNS-009} proposes extending with a \code{no\_deps\_record} sub-stratum
-(\hyperref[find:f16]{F-16}). The remaining mechanisms are unchanged and all post-R4: the category
+pre-registered: the harness-ceiling disclosure and \code{pass1\_stratify\_by\_gold\_count},
+extended on 2026-08-07 by the \code{no\_deps\_record} sub-stratum \gapid{GAP-RUNS-009} asked for
+(\hyperref[find:f16]{F-16}, \cref{sec:eval-gate}). The remaining mechanisms are unchanged; they
+were deferred behind the R4 pair while it ran and, with R4 retired, wait on the corpus\_v3 freeze
+--- \gapid{GAP-RUNS-009}'s Phase~2 stays refused by its own pre-flight rule until
+\gapid{GAP-M1-006} is decided: the category
 axioms are R7 and need \code{usedConstants} re-extraction, which changes \code{corpus\_id}; the
 tactic-head and bare-root classes are small lexer rules in \code{verify.py}.
 
@@ -268,6 +357,17 @@ fraction of $K$ --- a specification question, not a fact about mathlib; measured
 ceilings sit at 0.20--0.23 against a 0.25 endpoint. The pre-registered options (gate the drawn
 distribution and report the realised one; derive the bound from the measured raise rate; re-weight
 the mixture \emph{pre-registered in advance}) are on file in \code{plan/P4-model/objective.md}.
+\emph{What landed (2026-08-02, \code{6665a2d}, before P4's pass ran).} The first option was taken
+and nothing was widened: \gategate{S8b} gained \code{k\_drawn\_maxdev} $= 0.0041$ on what
+\code{choose\_k} \emph{drew} --- \meas{0.000545}, 0.55$\sigma$, so the sampler is exonerated and
+the realised deviation is \S3's sufficiency raise alone --- and
+\code{mixture\_vs\_achievable\_maxdev} $= 0.0041$ on the sampler against what its pools
+\emph{offered} --- \meas{0.0} over \num{5392230} slots. Beyond the ask, \gapid{GAP-M2-012}'s module
+lookup was repaired (\code{PremisePools.build} separates drawable from look-up names; examples with
+no eligible sibling \meas{\num{16784}} $\to$ \meas{\num{2885}}, realised sibling miss
+\meas{0.0562} $\to$ \meas{0.0390}). Both original rows keep their bound and their
+\textcolor{red}{RED} (\code{open-red-at-S8b}); \gapid{GAP-M2-011} was later
+\code{open-narrowed-at-S17} by the \code{over\_k\_max} $= 0$ measurement below.
 
 \paragraph{One of the two has since been narrowed, and the narrowing changes which repair applies.}
 \code{tools/measure/premise\_frequency.py} (2026-08-08) measured what \gapid{GAP-M2-011} had never
@@ -293,6 +393,11 @@ times \emph{is} the data constraint, so extending the corpus is the only lever t
 \textbf{C2} rather than assuming it. Two stages are \textcolor{rmdone}{green} and one is pending;
 this report has not audited them, and states their shape because a single row of
 \gategate{S21} bears directly on every figure it does carry.
+\textbf{P10 has since become priority~1's dependency}: the 2026-08-11 executive decision made a
+pilot trained on the frozen \code{corpus\_v3} the first run under the post-R4 evaluation standard,
+\gategate{S22} refuses to start until the freeze exists, and \cref{sec:after-v3} carries what has
+been built since --- the two-source pilot shard, the frozen \meas{79}-source list, the state of the
+extraction sweep, and the two findings a reader should carry with those figures.
 
 \gategate{S19} (\meas{38e3e64cbac6eec5}, \code{hyperlolipop}) is the acquisition list.
 \textbf{The port becomes a checkout}: Reservoir publishes \code{(package, toolchain, revision)}
@@ -302,6 +407,16 @@ rejected, carrying \meas{127{,}798} usable proof declarations $=$ \derived{68.9\
 \meas{185{,}370}. \gategate{S20} (\meas{0e1b328e26e84589}, \code{node1}) is the plumbing, and it
 landed \textbf{inert} in the discipline \cref{sec:arch-throughput} paid for: both legacy
 \code{corpus\_id}s unmoved, the ambient digest unmoved, enumeration byte-identical.
+\textbf{The discovery boundary has since stopped being Reservoir's.} A mechanical GitHub sweep
+(2026-08-11) retrieved 6{,}215 Lean repositories completely, disclosed its code-search channel as
+truncated at 1{,}000 of 14{,}016 rather than reporting the truncated number as a total, and found
+5{,}985 candidates outside the index; 4{,}036 were audited by the \gategate{S19} rubric
+\emph{unchanged} and 2{,}131 admitted, with 34 mathlib-shadow copies and their 4.54\,M declarations
+excluded by a new instrument rather than left to inflate a headline. The recall control passed with
+zero misses --- every famous project was already Reservoir-registered and merely pin-blocked --- so
+what the sweep buys is the long tail. Quote its \emph{median} 382 usable declarations per source and
+not its sum: the head of that distribution is restructured copies and generated dumps that only
+content-level dedup can settle. These figures are report-only and appear in no gate.
 
 \begin{wrbox}{The row this report must carry: \code{ambient\_version} $1 \to 2$}
 \code{scmd/lean/ambient.py} decides premise-versus-ambient for all \meas{488{,}820} names with a
@@ -320,6 +435,42 @@ included} (\cref{sec:eval-armpair}, \cref{sec:conv-curves}). Evaluation is pinne
 row keep the environment they were measured in. A reader who quotes a v2 pass@1 beside a v3 one is
 contradicting a gate, not missing a paragraph.
 \end{wrbox}
+
+\paragraph{The first two-source build is SMALLER than the one-source corpus, and that is the number
+to carry forward.} \gategate{S21}c ran mathlib $+$ batteries end to end on \code{node1} and emitted
+\textbf{192{,}272} examples against \code{corpus\_v2}'s \meas{192{,}836} --- \textbf{564 fewer}
+(\gapid{GAP-M2-018}, \code{open-measured-at-S21c}). The mechanism is not a bug: admitting a library
+as a \emph{premise} source widens the premise boundary, so a mathlib block citing a Batteries name
+now needs a Batteries type it does not have, and \code{n\_unrenderable\_premise} moves
+\meas{139} $\to$ \meas{2{,}142}. Until \gapid{GAP-M2-001}'s bank join runs inside the sweep pass,
+\textbf{every source admitted costs mathlib rows}. The corollary bears on how anyone reads
+\gategate{S19}'s $+$\derived{68.9\%} declaration floor: it is a count of declarations, not of
+examples, and sizing \code{corpus\_v3} from it without pricing this term is the arithmetic
+\gapid{GAP-M2-018} exists to prevent. The pilot's $-564$ is a worst case rather than a rate --- only
+2 of the 77 admitted sources are mathlib \emph{dependencies} (\code{batteries} and \code{aesop},
+by \code{config/sources/v4.31-admitted.json}; of the frozen 79 of \cref{sec:after-v3},
+\code{batteries} alone), and a downstream library cannot take mathlib rows away.
+
+\textbf{Three cautions on the figures in this subsection, and the first is about their standing.}
+\gategate{S21}c's numbers above are \textbf{prose, not evidence}: there is no
+\code{reports/S21-*.json}, no \code{SCOREBOARD.md} row, and \code{scoreboard.py verify} therefore
+re-derives none of them. Read them as a build log until the S21e freeze emits the report from
+\code{node1} --- this report's own marking convention has no symbol for ``measured but uncommitted'',
+and rather than mint one it says so here. Second, the yield rule that decides whether P11 may start
+at all --- a ladder refusing any shard below \derived{1.25}$\times$ \code{corpus\_v2}
+($=$ \num{241045} examples), with \code{shard.n\_examples} left unpinned and the \emph{response}
+bound --- was written on 2026-08-11 in a tree that committed nothing, and for five days a rule
+described as pre-registered was anchored to a file modification time (\wrfind{WR-111}, filed as
+edition 13b's WR-91); it \textbf{landed as pre-registration row 22 on 2026-08-16}, still before
+any \code{corpus\_v3} shard exists, which is the only test that matters, and the finding closed
+against that commit. It is quoted here because it bounds P11. Third, \gapid{GAP-M2-019}
+(\code{open-undiagnosed-at-S21c}) is the most consequential thing the stage found and the working
+thread filed it \emph{against itself}: \textbf{the corpus does not rebuild identically across Python
+versions, and \code{corpus\_id} cannot see it} --- the golden-batch test passes on \code{node1}'s
+3.13.14 and fails elsewhere, so the id that exists to make two runs comparable is blind to an axis
+along which they differ. (Both ids were filed as \code{GAP-M2-015}/\code{GAP-M2-016} on the
+laptop's lineage and renumbered at the 2026-08-16 reconciliation; the ledger entries say so in
+their first sentence.)
 
 \noindent
 One methodological result from S19 is worth carrying because it is the pattern this report keeps

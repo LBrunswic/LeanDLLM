@@ -33,7 +33,25 @@ evidence (AR 0.18125 vs SCMD 0.10750 at 200×4, p = 0.0347) reads against SCMD o
 metric. Read it and `plan/plan.md`'s 2026-08-11 decision section before touching anything
 R4-adjacent. (Kept history: R4 needed ~4.8 days of continuous uptime on node1, and the
 2026-08-03 crash was the maintainer's own tinkering, not an unexplained fault — stated
-2026-08-03.) **Two operational facts from the S15 close that cost real time and must not be rediscovered.**
+2026-08-03.) **2026-08-16: main-150M (priority 3) RAN — 2026-08-12 17:00 → 2026-08-16 12:59:47 UTC,
+100 epochs, `s18-main150m` — AND IT IS POINTER-BLIND (GAP-RUNS-016, `reports/gaps/S18.json`).**
+`configs/main150m.toml` says `tokenizer = "ms32k"` (§8.1's pairing; the MAIN tier's model is vocab
+32,768) but corpus_v2, the only shard it could read, is ms16k-encoded (`geometry.vocab_size 16384`) and
+its pointer labels are `16384 + slot`; nothing compared the two, so the run read every pointer label as
+an ordinary token for 263,800 steps — the store said `ptr_frac_gold = 0.0` from step 1 and nothing
+read it. Found by the pre-registered evaluation campaign's own gold-control (0.30 through the eval
+path under `main150m.toml`; ~0.91, the harness's known S16 ceiling, once decoded under the shard's
+convention — `configs/main150m-eval-shardvocab.toml`, `tokenizer` the only changed field, ms32k ⊃
+ms16k id-for-id). The slot order is reshuffled every epoch, so a vocabulary row for "slot k" is
+unlearnable: the 3.96-day spend trained a model that cannot select premises, and its held-out NELBO
+is WORSE than the pilot's (0.2572 vs 0.2251 at the terminal checkpoint). **The guard now exists**
+(`check_shard_vocab_contract`, before the lease; `main150m.toml` as shipped is refused against
+corpus_v2), the S18 emitter exists (`make s18-measure` / `report-S18`; the VRAM row ships RED by
+GAP-RUNS-015 and the ptr rows say 0.0), and the reduced, corrected evaluation is queue B
+(`plan/queue/2026-08-16-node1-main150m-eval-b.toml`, pre-registered and amended in
+`tests/fixtures/main150m_eval_prereg.json`). **The retrain decision is the maintainer's**: MAIN tier at
+the shard's vocab (16,384) or an ms32k re-encoding of corpus_v2 — either is another ~4 days on the
+card. Do not quote any main-150M pass@k as a scale result. **Two operational facts from the S15 close that cost real time and must not be rediscovered.**
 **(1) A verification REPL worker is not a corpus REPL worker, and 16 of them OOM node1.**
 `recommend_workers` measures the CORPUS pool at 13.98 GB total for 16, because mathlib's ~5.8 GB of
 oleans are mmapped and SHARED (marginal Pss 0.87 GB). A verification worker instead RETAINS every
@@ -94,7 +112,7 @@ over the regenerated fixture beside `tok.repl_clean_canonical_frac`, `eval.verif
 measured against a real 16-worker pool, and WR-58 is CLOSED (standing 59 · 54 closed · 5
 open). **P8 may start** — read `plan/P8-gate/`'s four documents first.
 
-**The staged plan lives at `plan/plan.md`** — ten phases along the module dependency DAG, each with
+**The staged plan lives at `plan/plan.md`** — eleven phases (P0…P9 build, **P10 tunes**), each with
 an objective, its order, its dependencies, and four support documents (`objective.md`,
 `caveats.md`, `gates.md`, `grounding.md`) so that whoever executes a stage does not rediscover what
 an earlier one paid for. **If you are executing a stage, read `plan/plan.md`'s row for your phase,
@@ -109,7 +127,163 @@ first six editions of `WORK_REVIEW.md` audited against, so rewriting it would in
 findings; where the two disagree, **`plan/` is current** and the divergence is recorded rather than
 silently resolved.
 
-**`WORK_REVIEW.md` audits the built work against that plan.** **Thirteenth edition, 2026-08-09
+**`WORK_REVIEW.md` audits the built work against that plan.** **Seventeenth edition, 2026-08-22 11:05
+UTC**, at `3ac2bd3` — the 45 commits since the sixteenth edition's audit point: the **corpus_v3
+FREEZE** (257,349 examples at ×1.3345, all 13 required rows pass), the S27/S29/S18 emission batch,
+the S26 signature instruments, the **WL-channel campaign** pre-registered as `[S30]`/`[S31]`, and the
+merge that reunited the laptop's S9b/S17/G.7 lineage with node1's. Standing: **125 findings · 83
+closed · 42 open · 0 in flight**, and **nothing is filed BLOCKER**. **Four close** — WR-86
+(`references/train/` arrived with the merge), WR-91 (`s18-gate --stage S22` binds `[S22]`'s four
+keys), WR-98 (`v2_array_identity` now has 10 commits and a committed emitter) and **WR-115** (S27 is
+a committed green row, emitted BEFORE the S29 report). **Five are new, and two are older findings'
+own predictions coming true.** **WR-121** (MAJOR): `[S31]`, pre-registered to authorise three
+100-epoch arms, declares 30 `required_measurements` of which **six have no producer** — and the six
+are exactly the families its own clause calls THE decision rule (`eval.pointer_mrr_delta_*`) and THE
+adoption headline (`eval.pass32_ambient_complement_*`); both strings occur **0 times under `scmd/`**,
+and the generic guard WR-79's *Close by* asked for exists **by name**
+(`test_every_gate_with_required_measurements_is_satisfiable`) while asserting only that keys contain
+a dot. **WR-122** (MAJOR): corpus_v3's `shard.n_examples` says *"Dropped 21489"* and itemises
+**19,452**; the missing **2,037** is exactly `n_sorry_bearing` 597 + `n_unbuilt_module` 1,351 +
+`n_cross_source_loser` 89, and **597 `sorry`-bearing blocks were screened out of the frozen corpus
+with the number appearing 0 times in the committed report** beside a zero-tolerance
+`emitted_sorry_count = 0` the screen is what satisfies — WR-48 recurring, and the guard written *for*
+WR-48 passes because it hand-writes `n_dropped` in a synthetic fixture. **WR-123** (MAJOR): a
+committed run-stage report records **nothing** about whether the RUN it scores came from a clean
+tree; `[S27]` — green, and the entry ticket four stanzas cite — scores two runs that both read
+`git_dirty = 1`, and `git_diff_sha` has zero callers. **WR-125** (MAJOR, found by the freshness
+pass): `[S30].do_not_proceed_if` said the `[S28]` launch *"DOES NOT START until the HANDOFF.md
+hardware prescription … is on record"*; `s28-pilot40m-repro` started **10:29:05Z** from `43a53b2`
+under that clause with no Memtest86+ pass, and the *"or its DATED WAIVER"* limb plus the emitter
+branch that makes a waiver pass were committed at **10:32:43Z** — 3m38s later. The maintainer's
+decision is quoted, dated and priced (pre-registration row 30); what moved after the fact is the
+rule, and row 30's *"waiver predates the S28 launch"* is true only of the `$data_root` record file.
+**WR-124** (MINOR, closed in the same edition) repaired the review itself: 7 of 42 open findings'
+`Verify` blocks were wrapped in `ssh node1`, which fails **from** node1. **What came through clean is
+the larger part**: **zero threshold VALUE moved in 45 commits** and the one *removal* —
+`cross_library_dup_count_max`, the first this project has deleted — carries 40 lines of disclosure,
+moved before any corpus_v3 count existed, and replaces an unsatisfiable bound with `near_dup_frac`'s
+0.005 taken rather than fitted; **the corpus grew where it was supposed to** (mathlib 192,853 against
+corpus_v2's 192,836, so all 64,496 of the growth is the 66 new libraries, and GAP-M2-018's
+two-source regression is repaired rather than diluted); `n_examples` **re-derives from the artifact's
+bytes**; and the merge's integrity claims all verify, with `MIN_KEYS`/`NO_PDF` **recomputed** from the
+merged tree rather than taken from either side. **The sixteenth edition's paragraph follows, kept
+because its reasoning still reads.** **Sixteenth edition, 2026-08-18 10:48
+UTC**, at `bf555dd` — the 43 commits since the fifteenth edition's audit point (the reconciliation
+merge, S21's corpus_v3 repairs, S18's pointer-blind finding, the S27 rung, S28's deferral, S29's live
+main run) plus the uncommitted tree. Standing: **117 findings · 78 closed · 39 open · 0 in flight**
+as reconciled at `973d93c` on 2026-08-19 (the edition as authored at `bf555dd` read 74 · 42 · 1), and
+**nothing is filed BLOCKER**. **WR-102 CLOSES** by `27e5efb` — three days *before* it was
+published, on a lineage the fifteenth edition's checkout did not carry. **Four new findings, and two
+bind on the live spend.** **WR-114 is CLOSED within four hours** (`79b356d` + `e4c8b90`) and is recorded because
+its mechanism recurs: `ae8a29c` had written the bold span *"[S27] EMITTED GREEN"*
+into `plan/plan.md`, turning `test_plan_tree.py::test_no_phase_keyed_row_calls_a_stage_done_that_the_scoreboard_does_not_carry`
+— committed one commit earlier — RED, because `SCOREBOARD.md` has no S27 row; its `Tests:` trailer
+cites a real 97-passed session that ran **70 seconds before the span existed**, `bf555dd` shipped on
+top undisclosed, HEAD was red on three guards (the other two are `test_gap_ledgers`) for that whole
+window, and **`s29-main150m` — still running — records that HEAD with `git_dirty = 0`**. The durable half is
+unaddressed: nothing checks that a `Tests:` trailer's cited session postdates the diff it ships. **WR-115** (MAJOR):
+`[S29].do_not_proceed_if` — the stanza authorising the ~3.9-day spend after DEFERRING its
+reproduction control — rests on *"[S27] emitted GREEN on all 26 rows"*, and that green exists in no
+committed report and no `SCOREBOARD.md` row, so `tools/scoreboard.py`'s own INCOMPLETE refusal never
+ran against it; the 26 rows do all read `pass` in `$data_root`, so the number is right and only the
+word is unearned. **WR-116** (MINOR): every library count `CLAUDE.md` states is stale (260/254,
+`43 of 45` since `737ce03`, 256, "six in 248") against 340/329/11 — while every count a *test* reads
+was updated correctly by the same pass, which makes the missing guard the defect. **WR-117** (MINOR): `source_accounting` was committed while
+`config/sources/v3-exclusions.json`, which sets its strictness, was not — **CLOSED** by `cdca732`, which
+committed all 12 entries; the only existing v3 shard is the two-source pre-freeze pilot, which the
+identity cannot judge. **What came through clean is the larger part**: **zero numeric threshold moved in 43 commits**
+(established by parsing the TOML at both ends — 97 keys added, 0 removed, 2 changed and both
+additive, the one stop-clause edit a *new refusal*); the WR-79/WR-91/WR-98 "declared row with no
+producer" shape **does not reproduce** on `[S27]`/`[S28]`/`[S29]` (the keys are f-string families, and
+a literal grep is wrong about all of them); and **the GAP-RUNS-016 correction works** — `s29-main150m`
+reads `ptr_frac_gold` mean **0.005481** over 62,215 steps against s18's **0.0 over all 263,800**, with
+all three live gated rows inside bands pre-registered before the run began and both derived pins
+re-deriving exactly. **The fifteenth edition's paragraph follows, kept because its reasoning still
+reads.** **Fifteenth edition, 2026-08-14 08:20
+UTC**, at `bc1f02a` — a trust pass over the fourteenth edition plus the first audit of `9bcd8b6`,
+which landed three minutes before that edition and outside its range. Standing: **107 findings · 71
+closed · 36 open · 0 in flight** as authored — **113 · 71 · 42 after the 2026-08-16 reconciliation** merged
+the laptop's independent 2026-08-11 audit as edition 13b (WR-108…WR-113, all open; see below) — and
+**nothing is filed BLOCKER**. **WR-100 CLOSES on both limbs** —
+`bc1f02a` corrected GAP-M2-016's 3,551 to **3,511** in place with the correction disclosed in the
+entry, and restated all four surviving `37.2%` loci against the measured 0.295–0.364 range (the
+derived *"20,477 of 32,599"* removed rather than reworded). All thirty open findings re-verified; 29
+reproduce. **Seven new, and five come from two records this project had never audited — the corpus_v3
+sweep's `sweep.json` and node1's systemd journal.** Three bind on the priority-1 corpus: **WR-101**
+(`9bcd8b6`'s *"cohort 14 of 79, filesystem-verifiable without Lean"* is a snapshot of mutable
+filesystem state — 10 at 08:07, **8** at 08:20 — and the class it names is **27 of 75** swept sources,
+of which the filesystem half sees 10; the `lake build` its error prescribes was tried on 7 and left
+**5** roots still missing), **WR-102** (for **11** of the 17 empty-environment sources the workspace
+has **no mathlib at all**, so what failed to resolve is `Mathlib`, refuting `scmd/lean/cli.py:652`'s
+*"every acquired source builds against mathlib at our pin"*), **WR-103** (the 79-source freeze was
+verified by `Path(module_root).is_dir()`, and `[S21]` pins no relation between that 79 and
+`shard.source_count`, so a v3 corpus built from the 48 sources that currently work goes green). And
+**WR-105**: the two `gpu24` commands WR-64/WR-65 call *"one command from discharged"* **were run on
+2026-08-12 06:08/06:10 UTC and both failed**, on `~/miniconda/bin/python`, whose torch resolves from
+the orphaned `~/.local/lib/python3.13` user-site tree this file warns about — recorded nowhere in the
+repo. `scoreboard.py verify` EXIT=0, warnings unchanged; `gates.toml` diff empty over the commit.
+**The fourteenth edition's paragraph follows, kept because its reasoning still reads.** **Fourteenth
+edition, 2026-08-14**, at
+`9bcd8b6` — the first to audit the S18 launch, the S24 gate campaign, the 2026-08-13 Track B
+closures and the five S21e round-3 integrations. Standing: **100 findings · 70 closed · 30 open ·
+0 in flight**, and **NOTHING IS FILED BLOCKER**: WR-79 is re-scoped **BLOCKER → MAJOR**, because the
+six `gate.*` rows now have producers (`scmd/eval/verdict.py:52-54` plus the `s17-*`/`r4-decide` CLI)
+and the obligation to measure them is void under the 2026-08-11 retirement, whose own block says
+nothing is owed. Three of the six findings the session assessed closeable did close (WR-83 on the
+maintainer's recorded risk-acceptance, WR-84, WR-70); WR-85 narrowed, WR-86 and WR-87 reproduce
+verbatim. **Thirteen new findings, most of them against the week this file describes** — read
+`WORK_REVIEW.md` for all of them, but four bind on work in flight: **WR-88** (corpus_v2 does not
+rebuild to 192,836 — the control at the span refactor's *parent* already emits 192,846, which
+refutes GAP-M2-015's attribution by the row it cites), **WR-91** (`[S22]`, priority 1, declares
+`eval.pass1_file`/`eval.pass32_file` with **zero** producers — WR-79's durable half, recurred),
+**WR-92** (corpus_v3's content screens were fitted over the 57 acquired checkouts, delete rows from
+a gated count, and appear 0 times in `gates.toml` — filed three commits after the same round refused
+a gate row on WR-20 grounds), and **WR-98** (`git log --all -S'v2_array_identity'` returns exactly
+one commit, the ledger's: no committed code emits the ten S25 rows, including the failing one that
+buys the `measure` tier its green). One figure did not re-derive: GAP-M2-016's 3,551 reads **3,511**
+under two independent lexers, while its `table_N_rowN_kN_margin = 1,425` is exact and
+lexer-invariant. `scoreboard.py verify` EXIT=0; zero numeric thresholds moved in 630 lines of
+`gates.toml` diff. **Edition 13b's paragraph follows — the laptop's independent 2026-08-11 audit of the same range,
+which this edition did not see; its six findings are additive and now numbered WR-108…WR-113.** **Edition 13b — the 2026-08-11 12:30 UTC audit, published as "fourteenth" at `df22847` from the
+laptop and RENUMBERED 13b at the 2026-08-16 reconciliation**, because node1's lineage — which had not
+fetched it — published its own fourteenth edition on 2026-08-14 and that lineage's WR numbering is
+canonical (its six findings, filed as WR-88…WR-93, are now **WR-108…WR-113**; the three gap ids it
+names were renumbered the same way). At `3616c91` — the 34 commits since the thirteenth edition: the six `gate.*` producers,
+**R4's retirement**, P10's S19/S20/S21c, the P11/P12 blocks, and **S23 green**. Standing:
+**93 findings · 70 closed · 23 open · 0 in flight**, and **THE BLOCKER IS CLOSED** — WR-79 is
+discharged on both halves (producers at `de5ec9e`/`068f46b`, each of the six keys now 5–9 hits under
+`scmd/` where there were 0; and `916399a` retires the gate, so nothing is owed). **WR-83 closes**
+against the dated skip-decision beside `[S18.thresholds]` — risk accepted, the diagnosis still
+unrun and the hardware risk unchanged — and **WR-84 closes** on both halves; **WR-85 narrows** to
+`doc/heldout-curves.md:44` alone. **Pass 5 is clean to a degree worth stating: `git diff
+ff4008b..HEAD -- config/gates.toml` removes or changes ZERO threshold lines in 34 commits** — the
+diff is purely additive, and the retirement is recorded to the file's own standard (what is NOT
+claimed, plus the falsifiability answer, in pre-registration row 16). **Six new findings, five of
+them one shape: a decision that moved the project and did not move the documents that carry it.**
+**WR-108** (filed as WR-88) (MAJOR): the retirement did not reach `doc/techreport/` — the LaTeX and the shipped
+2026-08-10 PDF (Dropbox copy included) still present R4 as the live kill gate, and **F-20, the
+report's own rank-1 recommendation, still says the six `gate.*` rows are computed nowhere, against
+a paragraph eleven lines earlier in the same document** that says they gained a producer; nothing
+records the report as owed. **WR-109** (filed as WR-89) (MAJOR): `plan/P9-main/`'s objective, caveats and gates still
+gate the 3.96-day main run on the REPLACED "P8 passed — no exceptions" limb while `plan/plan.md`'s
+P9 row was updated in the same commit — and `gates.md`'s "verbatim" quote was already stale by one
+re-pin (6.2-day vs a committed 4.52-day). **WR-110** (filed as WR-90) (MINOR): `plan/P12-rl/objective.md` reads
+"State: not started" against a green S23 and WR-77's guard is blind to it, because the stage id and
+`**State:**` fall on different lines after a wrap. **WR-111** (filed as WR-91) (MINOR): `[S21]`'s whole yield rule —
+`yield_ladder`, `yield_refuse_below`, `shard.yield_vs_v2` and pre-registration row 17 (row 22 once
+committed — node1's lineage took 17–19) — is in **no commit on any branch**, so a rule described as
+pre-registered is anchored to an mtime; narrowed three ways, and the row is unusually candid about
+its own evidence. **WR-112** (filed as WR-92) (MINOR): M9's contract
+says "nothing imports M9" and M7 imports it at two sites, one of which produces S23's own gated row.
+**WR-113** (filed as WR-93) (MINOR): `6a19946`'s trailer claims "unit green through this branch's commits" against two
+live `test_gap_ledgers` failures; the six commits after it each disclosed the red and it did not.
+**What came through clean**: S23's session record matches its trailer to the digit (in the second
+checkout `~/LeanDLLM-s23`), M9 never imports `scmd.lean` under an AST check that reads function
+bodies, the DDPD fixed-planner quote reproduces from the archived PDF, and the working thread filed
+**three gap entries against itself** — GAP-M1-011, GAP-M2-018 and **GAP-M2-019, the corpus not being
+reproducible across Python versions** (filed as GAP-M1-008/M2-015/M2-016 in the laptop's uncommitted `S21.json` and renumbered at the reconciliation, node1's lineage having taken those ids), the most consequential thing in these 34 commits and found by
+the project rather than by the audit. **The thirteenth edition's paragraph follows, kept because its reasoning still
+reads.** **Thirteenth edition, 2026-08-09
 21:45 UTC**, at `ff4008b` — a trust pass over the twelfth edition (found complete but **unpublished**
 in the working tree and committed byte-identical at `0daa5c9` before anything else) plus the five
 commits after its audit point. Standing: **87 findings · 67 closed · 20 open · 0 in flight**, and
@@ -375,7 +549,25 @@ remaining 1.4 h is one risk and committing the matched-AR arm's 1.5 days is anot
 75.6 h from a machine that failed at 33 and cannot detect a memory error, so DIAGNOSE FIRST** —
 overnight Memtest86+, then DRAM down a notch to 5200/4800, then the 12VHPWR/PSU cabling and the PSU.
 Record: `references/gpu/notes/sustained.md` §5 / finding 24, open questions at
-`references/gpu/OPEN.md` G-11, post-it at `plan/TO-PLAN.md` §5. **All computation runs on node1** — the laptop
+`references/gpu/OPEN.md` G-11, post-it at `plan/TO-PLAN.md` §5.
+**ANSWERED 2026-08-24 AND THE CARD IS BACK — the DIAGNOSE-FIRST list above is NARROWED, not
+retired (2026-09-06).** The cause was the **12VHPWR connector**: physical inspection found four
+burnt male pins with melted plastic on **both** halves of the joint, which explains every GPU
+episode (a browning-out card emits truncated TLPs and stops returning credits — the `MalfTLP`+
+`RxOF` pair) and explains the escalation from 16 days to under 3 hours arithmetically (four
+compromised pins put ~18 A through two rated ~9.2 A, and contact resistance runs away). The card
+was repaired, returned with a **higher-quality connector**, and now reads **160.7 TFLOPS** warm on
+a 48.6 s bf16 8192³ GEMM against node1's pinned 161, 449.27 W of 450, 73 °C, with **zero AER and
+zero `Xid` since the 2026-09-05 boot** and `make doctor` clean. **node1 is a full training host
+again.** Two limbs survive and must not be closed by association: the **Q-Code 52 POST
+memory-init failures** and the **AC-cut requirement** are NOT explained by the connector, so
+Memtest86+ and the DRAM notch are still owed — but they were never GPU hypotheses and are not a
+reason to withhold GPU work. And the reasoning error is worth keeping: **a resistive joint fails
+on current slew, not mean watts**, so an episode at an idle→load transition is the signature and
+not an alibi for the power path. Full record: `sustained.md` §7 / **finding 25**,
+`doc/node1-hardware-ops.md` §3a. (Separately, benign: the link negotiates Gen4 **x8** of a max x16
+because the PEG is bifurcated x8/x8 by a Crucial T710 NVMe on `00:01.1` — checked, because x8
+after a reinstall is the classic partial-seat symptom, and it is not that.) **All computation runs on node1** — the laptop
 reboots thermally under a sustained suite and loses the run silently. **Track B**, concurrent
 with the GPU runs (CPU/REPL — S12's core split was designed for the coexistence): the maintainer's
 **scope** decision, then the substrate fork, then `paraphrase.py`/the finetuning corpus and P7's
@@ -754,9 +946,24 @@ published tables and no `[m]` figure is ever edited — `schemas.MEASURED` now c
 
 ### Where you are, and where node1 is
 
-**You are almost certainly NOT on node1.** Development happens on the laptop `hyperlolipop`
-(RTX 4090 *Laptop*, 16 GB VRAM, 45 GB RAM, no `/data`); node1 is remote and reachable as
-`ssh node1`. Consequences worth internalising before running anything:
+**CHECK `hostname`. DO NOT ASSUME.** As of **2026-08-15 this reversed**: sessions now run **mostly
+ON node1**, because the workload is continuous and a session that owns the run should sit beside it.
+The laptop `hyperlolipop` (RTX 4090 *Laptop*, 16 GB VRAM, 45 GB RAM, no `/data`) is now the **remote
+and local-testing** host, not the development default. The paragraph this replaces said *"you are
+almost certainly NOT on node1"*, which was true when it was written and is now the wrong prior.
+
+Two consequences of getting it backwards, both of which have cost time: **`ssh node1` from node1
+fails on publickey and reads exactly like a network fault**, and `$data_root` (`/data/scmd`) is
+*present* rather than absent — so a pass you expected to refuse for want of artifacts will instead
+run. Resolve the host, never guess it:
+
+```bash
+hostname
+PYTHONNOUSERSITE=1 python -c "from scmd.common.paths import load_host_config as l; c=l(); print(c.name, c.data_root)"
+```
+
+The rest of this section is unchanged and still binds — which host may carry which claim is a
+property of the tier, not of where you happen to be sitting:
 
 - The laptop **can** run the Lean tier — the pinned REPL is built at `0cc6026` and mathlib v4.31.0
   has all 8,176 oleans. It **cannot** carry a throughput, MFU or peak-VRAM claim: different GPU
@@ -930,7 +1137,7 @@ seen 100 times. `MetricStore.log_eval` exists and is tested and has never been c
 ## GPU knowledge base
 
 **`references/gpu/` is the place to look before spending a day making the run faster.** Twelve
-notes, **23 findings**, three archived primary sources, all measured on node1's card and pinned to
+notes, **25 findings**, three archived primary sources, all measured on node1's card and pinned to
 it (AD102 · cc 8.9 · driver 610.43.02 · torch 2.10.0+cu128). Read `references/gpu/INDEX.md` first,
 and `notes/optimizations.md` — **the register** — before touching any of it: every proposed speedup
 is scored there on four axes, of which *three are not speed* (does it change the computed values,
@@ -1017,7 +1224,7 @@ learned Lean the hard way — S2's `infotree` flag, S3's dotted-namespace rule, 
 `unknown tactic` — and all of it was one REPL command away. Read `references/lean/INDEX.md` first.
 
 A claim there is pinned, not asserted: behavioural claims are **probes** (`scmd/lean/probes.py`,
-22 of them) whose replies are recorded in `tests/fixtures/lean_probes/replies.json` and re-run live
+52 of them) whose replies are recorded in `tests/fixtures/lean_probes/replies.json` and re-run live
 in the `lean` tier, one test per claim; structural claims quote the pinned toolchain source at
 `file:line`; anything measurable over mathlib gets a script under `tools/measure/`. Re-derive with
 `make lean-probes` (~8 s, one session). **A failing probe is a fact about Lean having changed, not a
@@ -1046,7 +1253,7 @@ criterion), and whether the 9,328 typeless premises are even present in a fresh 
 
 ## Reference library
 
-`references/` is the archived evidence for every external claim in the whitepaper — **260 entries, 254
+`references/` is the archived evidence for every external claim in the whitepaper — **372 entries, 360
 archived PDFs**. Read `references/INDEX.md` first — it has the full table, a coverage-by-claim
 matrix, and provenance.
 
@@ -1054,7 +1261,7 @@ matrix, and provenance.
 |---|---|
 | Full index + coverage matrix | `references/INDEX.md` |
 | Per-paper notes (verbatim quotes, caveats) | `references/notes/<key>.md` |
-| Archived PDFs | `references/pdf/<arxiv-id>.pdf` — 43 of 45 |
+| Archived PDFs | `references/pdf/<arxiv-id>.pdf` — 341 of 353 |
 | BibTeX | `references/scmd.bib` |
 | **Citation audit** | `references/DISCREPANCIES.md` |
 | **Open problems → does anything solve them?** | `references/SOLUTIONS.md` |
@@ -1115,7 +1322,7 @@ Keyed as in `scmd.bib`. "Substantiates" points at the whitepaper section that ne
 
 
 **Everything below Tier B is a POINTER, not a table.** `references/INDEX.md` is the complete index —
-all 256 keys with their tiers, the coverage-by-claim matrix and provenance — and it is one read away.
+all 353 keys with their tiers, the coverage-by-claim matrix and provenance — and it is one read away.
 The tables used to be duplicated here so a bib key could be resolved without opening a file; that
 convenience cost ~17k tokens of every session's context, which is a bad trade against a grep. What
 stays here is the spine above (the entries that substantiate C1/C2/C3 and the §9 machinery) and the
@@ -1133,9 +1340,76 @@ PROSE findings, which are the part a later stage would otherwise re-derive.
 | **G.5** | 16 | 2026-08-03 | scaling and the matched AR-vs-diffusion comparison — R4's methodology |
 | **G.6** | 8 | 2026-08-07 | **architecture evolution — the macro-design axis**: residual-stream topology (HC → mHC → shipped at 32T tokens) and the small-model recipe two years on |
 | **H** | 4 | 2026-08-11 | **the P12 RL/GFN sampler-policy surface** — the maintainer's four citations from the executive decision: the MDP/GRPO unmasking-policy precedent, the NP-hardness + attention-rule control arm, sampler-aware training at 7B, and a cs.CV CNN-probe mechanism precedent |
+| **I** | 46 | 2026-08-17 | **graph tokenization and lossy graph embedding — the depth-`k` signature surface.** Five lanes: I.1 ATP/ITP term features and term indexing (10), I.2 neural formula-graph representations in ITP (9), I.3 graph tokenization for language models (10), I.4 lossy graph embedding and what depth-`k` cannot see (10), I.5 structure into a transformer and α-equivalence (7). Read `doc/signature-tokenization-literature.md`, not this row. **Nothing is adopted** and no number from it appears in `whitepaper.md` or `config/gates.toml` |
+
+| **J** | 34 | 2026-08-17 | **the solution hunt — what could be BUILT, where Tier I asked what the literature IS.** Three lanes: J.1 Lean interaction and verification throughput (7) — Pantograph, proof-state snapshotting, miniCTX/NTP-TOOLKIT, LeanExplore, lean-smt, DSLean; J.2 constrained decoding for **masked diffusion** (11) — the 2025–26 CFG/automaton line plus its two adversarial entries; J.3 representation and the combinatorics (16) — structure-not-nominal dependent types, mathlib as a graph, e-graphs with binders, grammar-as-action-space, type-directed synthesis. Read `doc/integration-candidates.md`, not this row. **Nothing adopted**; ranked on technical merit, integration facts recorded but non-vetoing |
+| **G.7** | 13 | 2026-08-09 | **hyperparameter search METHODOLOGY** — how to spend a fixed budget deciding among arms. The library had **zero** notes on random/Bayesian/multi-fidelity search, Hyperband/ASHA, PBT or budget allocation; this is what `plan/P14-tuning/` is grounded in |
 
 Tiers are provenance-of-addition, not citation status: a Tier B entry the whitepaper later cites
-stays where it is. **Read `references/INDEX.md` before searching for a paper, and
+stays where it is.
+
+**Tier I's four findings that bind on work already in the tree** — the full reading is
+`doc/signature-tokenization-literature.md`, and these are the ones that change what a later session
+should do rather than merely what it should cite.
+
+- **The depth-k encoding SCMD ships is not the one the literature means.** `signature_keys.py`
+  linearises Lean's `DiscrTree` conclusion key path and truncates it at depth *k*. The ATP line's
+  depth-k object is a **multiset of length-3 term walks** (`jakubuv2017enigma`), the graph-learning
+  line's is a **height-k subtree pattern per node** (`shervashidze2011wl`) — and
+  `narayanan2017graph2vec` is explicit that a *d*-hop neighbourhood is not a *d*-prefix of a
+  linearisation. A path prefix follows one branch; the others are a fan-out. Everything measured so
+  far is about the prefix.
+- **`star` is 65.305% of the key path and it is a *choice*, not a necessity.** Lean collapses every
+  variable and ignored subterm to one symbol; `kaliszyk2012flyspeck` ran the four-arm experiment over
+  a typed library and states what the coarsest arm loses — "the information that the variables in a
+  particular subterm were (not) equal". `ivanov2018anonymouswalk` shows the cheap repair: record the
+  *pattern of first occurrences* instead of deleting identity, and a bounded-radius subgraph is
+  reconstructible exactly. Renumbering stars by first occurrence is a rendering change.
+- **Anonymisation has a measured price and it is not small, but SCMD has already paid it.**
+  `paliwal2019graphrepr` is the tier's one controlled ablation: variable blinding costs **12.6
+  points** of proofs closed (49.95% → 37.36% at 12 hops), and it concludes human-chosen names should
+  not be discarded. Four other entries recommend name-invariance. They are not in conflict — see
+  `references/DISCREPANCIES.md` **I-1** — and the consequence for SCMD is that, slot names being
+  randomised since 2026-08-01, *anything* recovering name-like signal is worth more here than in a
+  named setting. The telescope is the untapped source: `signature_keys.json` counts 766,826 binders
+  (263,696 of them `instImplicit`) and encodes none of them.
+- **A channel the model routes around is a channel that costs tokens and buys nothing.**
+  `zhang2026graphtokeneval` measures six graph-token LLMs whose graph tokens are present, attended
+  to across layers, and *not used*. That is GAP-RUNS-016 in a different literature — 263,800 steps
+  with `ptr_frac_gold = 0.0` in the store and nobody reading it. Any signature channel needs its own
+  gold-control from step 1, pre-registered before the spend.
+
+**Four of Tier I's candidates now have a MEASURED number, from outside this repo — read
+`doc/graph-tokenizer-wl.md`, not this paragraph.** The `GraphTokennizer` spin-off
+(`node1:/data/git/GraphTokennizer.git`, cloned at `~/GraphTokennizer`; its own 36-page report is
+`doc/techreport/build/gtok-techreport.pdf` in that tree) ran the controlled ablation this tier could
+not afford: 17 tokenizations of mathlib statements at the corpus_v2 pin, on **premise pointing at
+K=16 with names stripped** — SCMD's pointer head in miniature — at 1.39M parameters, V=4096 rows for
+every arm, equal steps, 3 seeds, paired evaluation on frozen slates, everything pre-registered
+before the runs. **Nothing is adopted, no gate moves, and no number below is an `[m]` for SCMD**: the
+task, the objective, the scale and the metric are all different from this project's. What it decides
+is which candidate deserves GPU-days here.
+- **C4, the telescope, is the largest positive effect measured** (+0.0414 MRR against conclusion-only
+  keys on the in-distribution fold, z = +13.8, same sign 3/3; +0.0454 out of distribution). The
+  tier's own reading — *"the cheapest unexploited signal SCMD has measured"* — is confirmed, and
+  `signature_match.py`'s probe understated it.
+- **C0 is a CHANNEL, not a representation.** Text plus the depth-8 key prefix beats text alone
+  (+0.0105, z = +3.7, Holm-significant over three pre-registered contrasts); the keys *instead of*
+  the text lose −0.0413. Keep the signature beside the slot, never in place of it.
+- **C1, arity anonymisation, is refuted at that scale and should not be built here**: −0.0374
+  in-distribution and −0.1093 on unseen premises (z = −31). This is `DISCREPANCIES.md` **I-1**
+  resolved in `paliwal2019graphrepr`'s favour — with I-1's own distinction intact, since the arm
+  abstracts CONSTANTS, not the randomised binder names S7b ships.
+- **Every structural factor is a null at that scale** — token order, variable discipline (nominal vs
+  de Bruijn vs first-occurrence), subterm sharing — while the NAME SCHEME is worth ≈+0.02 MRR on
+  unseen premises across four independent structure-matched pairs. The signal is which constants a
+  statement is about, not how the term is arranged.
+- **The 1-WL question this file lists as nobody's published result is answered**: 1-WL colour
+  multisets separate 99.10% of mathlib statements at height 0 — a bag of labels with no structure at
+  all — rising only to 99.84% by height 3. The blind spots are cyclic and term DAGs are not. The
+  same pass measures the pretty-printer as **non-injective**: 147 rendered strings carry more than
+  one α-class (329 statements), all coercion cases.
+ **Read `references/INDEX.md` before searching for a paper, and
 `references/SOLUTIONS.md` before searching for a library** — four of this project's open problems
 have no external solution because the work is already in-repo, and that file names the `file:line`.
 
@@ -1149,7 +1423,8 @@ on. The first pass was 81 entries (822 fragments, 0 unreproducible after seven w
 `DISCREPANCIES.md`); the second added **64** against the questions the first left open, with **0
 withdrawals**; the third added **54** (16 architecture, 13 context, 13 diffusion, 12 pretraining;
 583 fragments, 0 unreproducible, 0 withdrawals) against the questions the second left numbered.
-Per lane the tier is now G.1 47, G.2 47, G.3 43, G.4 45, G.5 16, **G.6 8**, and the library is **256**.
+Per lane the tier is now G.1 47, G.2 47, G.3 43, G.4 45, G.5 16, **G.6 8**, **G.7 13**, and the
+library is **269**.
 **Every note records the scale a recipe was validated at**; most of this literature is decoder-only
 AR at ≥1B on single-pass data, and SCMD is none of those.
 
@@ -1157,7 +1432,7 @@ AR at ≥1B on single-pass data, and SCMD is none of those.
 `wang2021posbert` (ICLR 2021; every OpenReview endpoint now answers HTTP 403, and the note carries
 the Wayback Machine command that recovers the PDF). A `NO_PDF` entry is outside
 `test_refs_quotes.py`'s reach, so its quotes are checked once by hand and never again — the standing
-cost of the row, and the reason there are only six in 248.
+cost of the row, and the reason there are only twelve in 353.
 
 **Four things the second pass settled that P4 must not re-derive.** (1) **SCMD is too shallow, and
 it is not a decoder-only artifact** — `raffel2020t5` Table 2 is +1.93 GLUE for depth at equal
@@ -1242,13 +1517,28 @@ for a parameterisation cost menu, flagged in their own notes and in G-11.
 checked against the expected title. **Tier D repos are pinned by commit and are not dependencies** —
 read them at the stage `INDEX.md` names; never import or vendor them.
 Nothing in the whitepaper's bibliography is fabricated, and every load-bearing number
-(43.0%, R_D\* 513/32, 6M/303M/13B, `C_crit ≈ 192·U^2.174`) is confirmed verbatim against the archived
-PDF.
+(43.0%, R_D\* 513/32, 6M/303M/13B, `C_crit ≈ 192·U^2.174`) was checked against the archived PDF **by
+a human reading it**. **"Confirmed verbatim" was too strong and is corrected here (2026-08-09):** of
+those four, only **43.0%** sits inside a fragment `test_refs_quotes.py` mechanically checks. `2.174`
+and `1.956` are in the note and in no checked fragment, and `R_D* 513` is a *derivation*
+(`prabhudesai2025diffusion.md:14` shows the arithmetic). The cause is structural and is not a
+defect: `NON_PROSE` splits a quote on `^ × · − ∝`, and `MIN_FRAGMENT = 24` drops the pieces, so **a
+formula is never checked** — 0 of 2,191 checked fragments carry superscript structure. That means no
+false verifications, which is the property that matters; it also means the guarantee covers prose,
+not maths. `references/OPEN.md` **R-9**.
 
-**Prefer `references/pdf/` over re-searching.** The audit found that a web-retrieved summary misreported
+**Prefer `references/pdf/` over re-searching — but `pdftotext` cannot read the maths, and 44 of the
+250 archived PDFs prove it.** The audit found that a web-retrieved summary misreported
 `prabhudesai2025diffusion`'s critical-compute fit as `2.12×10^15 · U^2.174` (actual:
-`2.12×10^1.956 · U^2.174`), which made a correct constant look 13 orders of magnitude wrong. Quotes in
-`notes/` are reproducible with `pdftotext -q references/pdf/<id>.pdf - | grep -n '<phrase>'`.
+`2.12×10^1.956 · U^2.174`), which made a correct constant look 13 orders of magnitude wrong. **The
+same ambiguity is in our own text layer**: `pdftotext` renders that line `2.12 × 101.956 · U 2.174`,
+superscript flattened and digits concatenated. Measured 2026-08-09, **44 of 250 PDFs recover ZERO
+Greek characters** despite 23k–191k characters of text (54 more recover under ten); `pdffonts` shows
+the affected files embed a maths font with a **Builtin** encoding. Quotes in `notes/` are reproducible
+with `pdftotext -q references/pdf/<id>.pdf - | grep -n '<phrase>'` **for prose**; for a formula, use
+the pixel path in `references/SOLUTIONS.md` — `~/LeanAI/math-landscape/pdf_latex.py`, whose own
+measurement is 12/12 formulas against `pdftotext`'s 1/12, and note that **`marker` without
+`--force_ocr` reproduces the damage verbatim** because it too trusts the text layer.
 
 **When editing `whitepaper.md`:**
 - Never alter a figure marked **[m]** — those are this repo's own measurements of mathlib/`node1` and

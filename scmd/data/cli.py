@@ -19,9 +19,9 @@ import math
 import sys
 import time
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable, Final, Mapping, Sequence
 
-from scmd.common.paths import load_host_config, repo_root
+from scmd.common.paths import load_host_config, repo_root, source_exclusions
 from scmd.common.schemas import CURRICULUM_END, K_MAX, LP
 
 #: Where M2's measurement passes write, under `$data_root/`. One definition — the WR-21 lesson.
@@ -34,18 +34,76 @@ NEARMISS_DIR = "nearmiss_v1"
 ASSEMBLE_DIR = "assemble_v1"
 HYP_DIR = "hyp_v1"
 GOLDHYP_DIR = "goldhyp_v1"
+S25_DIR = "s25_v1"
+#: The v2-input rebuild with the sixth array ([S25]) — a SIBLING of corpus_v2, which is never
+#: written to (its manifest sha is attested in S8b's report and pinned by checkpoints).
+V2S_DIR = "corpus_v2s"
+#: GAP-RUNS-016's per-tier re-encode: the MAIN tier's ms32k sibling of corpus_v2, also never
+#: written in place. First built 2026-08-16: 193,249 examples, corpus_id 37a4dffa1fb8eb4e.
+V2_MS32K_DIR = "corpus_v2_ms32k"
+#: S30's signature-channel siblings of corpus_v2 — same examples, ms16ks vocabulary, the sig
+#: suffix rendered into every gold slot (`--sig tele` / `--sig d8`). Never written in place.
+V2_MS16KS_TELE_DIR = "corpus_v2_ms16ks_tele"
+V2_MS16KS_D8_DIR = "corpus_v2_ms16ks_d8"
+#: [S33]'s content-depth siblings. Two RENDERINGS of one walk plus the matched broken control:
+#: `cdepth` spells every constant it reaches, `cdepthground` writes `*` for anything outside the
+#: frozen top-256 splice, and `cdepthrand` redraws the constants from the declaration's own pool.
+#: The screen chooses between the first two before either takes a 100-epoch slot.
+V2_MS16KS_CDEPTH_DIR = "corpus_v2_ms16ks_cdepth"
+V2_MS16KS_CDEPTHGROUND_DIR = "corpus_v2_ms16ks_cdepthground"
+V2_MS16KS_CDEPTHRAND_DIR = "corpus_v2_ms16ks_cdepthrand"
+#: shard keys `data-path` answers, beyond the `MEASURE_DIRS` passes
+SHARD_KEYS = ("shards", "shards_v2s", "shards_v2_ms32k", "shards_v2_ms16ks_tele",
+              "shards_v2_ms16ks_d8", "shards_v2_ms16ks_cdepth",
+              "shards_v2_ms16ks_cdepthground", "shards_v2_ms16ks_cdepthrand")
 MEASURE_DIRS = {"f2": F2_DIR, "bm25": BM25_DIR, "nearmiss": NEARMISS_DIR,
-                "assemble": ASSEMBLE_DIR, "hyp": HYP_DIR, "goldhyp": GOLDHYP_DIR}
+                "assemble": ASSEMBLE_DIR, "hyp": HYP_DIR, "goldhyp": GOLDHYP_DIR,
+                "s25": S25_DIR}
 
 
 def measure_dir(key: str, data_root: str | Path) -> Path:
     if key == "shards":
         from scmd.data.build import BUILD_DIR, SHARD_SUBDIR
         return Path(data_root) / SHARD_SUBDIR / BUILD_DIR
+    if key == "shards_v2s":
+        from scmd.data.build import SHARD_SUBDIR
+        return Path(data_root) / SHARD_SUBDIR / V2S_DIR
+    if key == "shards_v2_ms32k":
+        from scmd.data.build import SHARD_SUBDIR
+        return Path(data_root) / SHARD_SUBDIR / V2_MS32K_DIR
+    if key == "shards_v2_ms16ks_tele":
+        from scmd.data.build import SHARD_SUBDIR
+        return Path(data_root) / SHARD_SUBDIR / V2_MS16KS_TELE_DIR
+    if key == "shards_v2_ms16ks_d8":
+        from scmd.data.build import SHARD_SUBDIR
+        return Path(data_root) / SHARD_SUBDIR / V2_MS16KS_D8_DIR
+    if key == "shards_v2_ms16ks_cdepth":
+        from scmd.data.build import SHARD_SUBDIR
+        return Path(data_root) / SHARD_SUBDIR / V2_MS16KS_CDEPTH_DIR
+    if key == "shards_v2_ms16ks_cdepthground":
+        from scmd.data.build import SHARD_SUBDIR
+        return Path(data_root) / SHARD_SUBDIR / V2_MS16KS_CDEPTHGROUND_DIR
+    if key == "shards_v2_ms16ks_cdepthrand":
+        from scmd.data.build import SHARD_SUBDIR
+        return Path(data_root) / SHARD_SUBDIR / V2_MS16KS_CDEPTHRAND_DIR
     try:
         return Path(data_root) / DATA_SUBDIR / MEASURE_DIRS[key]
     except KeyError:
-        raise KeyError(f"unknown pass {key!r}; known: {sorted(MEASURE_DIRS) + ['shards']}") from None
+        raise KeyError(f"unknown pass {key!r}; known: "
+                       f"{sorted(MEASURE_DIRS) + list(SHARD_KEYS)}") from None
+
+
+def sigkeys_path_for(corpus_root: Any, family: str = "") -> Path:
+    """The sigkeys artifact's one path, resolved through the registry (WR-21). M5 calls this
+    rather than spelling the directory, because `scmd.train` must not import `scmd.lean`.
+
+    `family` selects WHICH bank, because the content-depth channel is a sibling artifact rather
+    than a field added to `sigkeys_v1`. The default is the DiscrTree bank, so every existing
+    caller — and every d8/tele shard already built against its sha — resolves exactly as before.
+    """
+    from scmd.lean.corpus import ARTIFACT_DIRS
+    key = "sigkeys-cdepth" if family.startswith("cdepth") else "sigkeys"
+    return Path(corpus_root) / ARTIFACT_DIRS[key] / "sigkeys.jsonl"
 
 
 def cmd_data_path(args: argparse.Namespace) -> int:
@@ -60,6 +118,42 @@ def _gate_thresholds(stage: str = "S6") -> dict[str, Any]:
     import tomllib
     with (repo_root() / "config" / "gates.toml").open("rb") as fh:
         return (tomllib.load(fh).get(stage) or {}).get("thresholds", {})
+
+
+#: The rows that describe the SPLIT GEOMETRY rather than a corpus, and which every corpus build's
+#: report states whichever stage is judging it. `[S6]` and `[S8b]` each declare all three with the
+#: same values (0.05 / 0.005 / 408); `[S21]` deliberately declares none of them, because its block
+#: restates only what corpus_v3 changed and the geometry is not it — §7.3's ≈5% and the tokenizer's
+#: 408-file holdout are properties of the partition, unaffected by which libraries it partitions.
+_SPLIT_GEOMETRY_KEYS: Final[tuple[str, ...]] = (
+    "novel_premises_test_frac", "novel_premises_test_frac_tol", "holdout_file_count")
+
+
+def _build_gate(stage: str) -> dict[str, Any]:
+    """`[stage].thresholds`, completed with the split geometry when the block does not restate it.
+
+    MERGED HERE AND NOT IN `gates.toml`. Adding the three rows to `[S21]` would be a fourth copy of
+    a number nothing re-derives, and `build_measurements` hard-indexes all three — so a corpus_v3
+    build against `[S21]` alone dies with a `KeyError` after the whole corpus has been written,
+    which is where this function came from.
+
+    The two donors must AGREE, and the disagreement is a hard error rather than a merge order: if a
+    later stage moves `novel_premises_test_frac` in one block and not the other, silently taking
+    `[S6]`'s would judge a corpus against a bound whose owner had changed it.
+    `test_the_two_donor_blocks_agree_on_every_geometry_row` fails the same way one layer earlier.
+    """
+    gate = _gate_thresholds(stage)
+    if all(k in gate for k in _SPLIT_GEOMETRY_KEYS):
+        return dict(gate)
+    s6, s8b = _gate_thresholds("S6"), _gate_thresholds("S8b")
+    disagree = [k for k in _SPLIT_GEOMETRY_KEYS if s6.get(k) != s8b.get(k)]
+    if disagree:
+        raise SystemExit(
+            f"[S6] and [S8b] disagree on {disagree} — the split-geometry rows [{stage}] inherits. "
+            "One of them was moved for one stage's reasons; decide which value [" + stage +
+            "] is judged against and say so in that block rather than letting merge order pick.")
+    missing = {k: s6[k] for k in _SPLIT_GEOMETRY_KEYS if k in s6}
+    return {**missing, **gate}
 
 
 def premise_universe(records_path: Path,
@@ -91,7 +185,20 @@ def cmd_f2_gate(args: argparse.Namespace) -> int:
     """`premise.under_lp_frac` — GAP-F2-001's gate, over the real premise universe."""
     from scmd.data.premise import FLAT, RAW, SOURCE, measure_lp, render_premise
     from scmd.lean.corpus import ARTIFACT_DIRS
-    from scmd.tok.artifacts import TRAINABLE
+    from scmd.tok.artifacts import ARTIFACTS, TRAINABLE
+
+    # WHICH TOKENIZER `Lp` IS MEASURED AGAINST, AND IT IS NOT A DETAIL. `premise.under_lp_frac` is
+    # a count of TOKENS, so it is a statement about one artifact — and this pass iterated
+    # `TRAINABLE` = (ms32k, ms16k) with no way to say otherwise. corpus_v4 is built with `ms16kv4`,
+    # whose alphabet is 647 codepoints against ms16k's 458, so measuring its `Lp` coverage under
+    # ms16k would report a budget for a tokenizer the corpus is not built with. `TRAINABLE` itself
+    # must NOT grow: eight sites read it, including `[S4]`'s and `[S5]`'s measurement loops and
+    # `tok-train`'s default, and every one of them would silently gain an artifact.
+    keys = [k.strip() for k in (getattr(args, "which", "") or "").split(",") if k.strip()]
+    for k in keys:
+        if k not in ARTIFACTS:
+            raise SystemExit(f"unknown tokenizer {k!r}; known: {sorted(ARTIFACTS)}")
+    keys = keys or list(TRAINABLE)
 
     cfg = load_host_config(args.host or None)
     corpus = Path(cfg.corpus_root)
@@ -117,9 +224,9 @@ def cmd_f2_gate(args: argparse.Namespace) -> int:
 
     pairs = sorted(types.items())
     detail: dict[str, Any] = {"host": cfg.name, "n_cited": len(cited), "n_typed": len(types),
-                              "n_untyped": len(missing), "lp": args.lp,
+                              "n_untyped": len(missing), "lp": args.lp, "tokenizers": keys,
                               "untyped_examples": sorted(missing)[:10]}
-    for key in TRAINABLE:
+    for key in keys:
         tok = open_tok(key)
         for style in (SOURCE, FLAT, RAW):
             st = measure_lp(pairs, tok, lp=args.lp, style=style)
@@ -171,7 +278,20 @@ def cmd_f2_gate(args: argparse.Namespace) -> int:
         from scmd.tok.align import encode_continuation
 
         bank = {n: r.hyp_type for n, r in load_bank(Path(args.bank) / "hypo.jsonl").items()}
-        tok = open_tok("ms16k")
+        # THIS IS THE GATED ROW'S TOKENIZER AND IT WAS HARDCODED. Everything above curves `Lp`
+        # against several artifacts for comparison; THIS block produces `premise.under_lp_frac`,
+        # the row `[S8b]`'s `lp_ladder` arbitrated `Lp = 80` on and the one `[S21]` gates. It is
+        # the shard's own arithmetic — `name_lp` plus the continuation-encoded rest, exactly what
+        # `build.py` does per premise — so it must use the artifact THE SHARD IS BUILT WITH.
+        #
+        # corpus_v4 is built with `ms16kv4`, whose alphabet is 647 codepoints against ms16k's 458.
+        # Measuring its gated `Lp` coverage under ms16k would report a budget for a tokenizer the
+        # corpus does not use, and the ladder would arbitrate on it. The rule is deliberately
+        # narrow: ONE key in `--which` selects it, anything else keeps ms16k, so every existing
+        # invocation — which passes no `--which` at all — is byte-identical.
+        mixed_key = keys[0] if len(keys) == 1 else "ms16k"
+        detail["mixed_tokenizer"] = mixed_key
+        tok = open_tok(mixed_key)
         name_lp = int(args.name_lp)
         lens: dict[str, int] = {}
         n_source = n_bank = n_absent = 0
@@ -512,18 +632,33 @@ def f2_measurements(detail: dict[str, Any], gate: dict[str, Any]) -> list[dict[s
 
 # ══ S7 — the two distractor tiers ════════════════════════════════════════════════════════════════
 def _corpus_inputs(args: argparse.Namespace) -> tuple[Any, Path, Path]:
-    """`(host config, records.jsonl, deps.jsonl)`, or a `SystemExit` naming what is missing."""
-    from scmd.lean.corpus import ARTIFACT_DIRS
+    """`(host config, records.jsonl, deps.jsonl)`, or a `SystemExit` naming what is missing.
+
+    SHARD-AWARE SINCE A1, AND INERT WITHOUT A SHARD. If `args` carries a `shard` (any caller that
+    knows which corpus it means), the inputs are resolved by sha256 against that shard's manifest —
+    `scmd.data.inputs`, which is where the reasoning lives. Otherwise the versioned-directory
+    default applies exactly as before, so the ten existing empty-string callers are unchanged.
+
+    The defect this closes is not hypothetical: `_corpus_inputs(Namespace(host='node1',
+    records='', deps=''))` returns corpus_v2's two artifacts, and `scmd/train/run.py` feeds them to
+    `premise_universe` -> `premise_rest` -> `PremisePools.build`, so a corpus_v3 run would have
+    built its entire premise universe and distractor pool from corpus_v2 with exit 0
+    (`doc/corpus-review-2026-08-19.md` §6, measured live).
+    """
+    from scmd.data.inputs import resolve_corpus_inputs
 
     cfg = load_host_config(args.host or None)
-    corpus = Path(cfg.corpus_root)
-    records = Path(args.records) if args.records else \
-        corpus / ARTIFACT_DIRS["extract"] / "records.jsonl"
-    deps = Path(args.deps) if args.deps else corpus / ARTIFACT_DIRS["deps"] / "deps.jsonl"
-    for p in (records, deps):
-        if not p.is_file():
-            raise SystemExit(f"missing input: {p}")
-    return cfg, records, deps
+    shard = getattr(args, "shard", "") or ""
+    shard_dir = Path(cfg.shard_root) / shard if shard else None
+    if shard_dir is not None and not shard_dir.is_dir():
+        raise SystemExit(f"no such shard: {shard_dir}")
+    # `missing_sha="versioned"` because this is the RUN/CLI path: corpus_v2 records no
+    # records/deps digest, and refusing there would turn a corpus that trains today into a crash.
+    # An INSTRUMENT wanting the strict answer calls `resolve_corpus_inputs` directly.
+    got = resolve_corpus_inputs(Path(cfg.corpus_root), shard_dir=shard_dir,
+                                records=args.records or "", deps=args.deps or "",
+                                missing_sha="versioned")
+    return cfg, got.records, got.deps
 
 
 def hypo_bank_path(cfg: Any) -> Path:
@@ -717,7 +852,8 @@ def cmd_nearmiss(args: argparse.Namespace) -> int:
     print(f"targets: {n} premise(s) over {len(targets)} module(s); "
           f"membership coverage {coverage['membership_coverage']}", file=sys.stderr, flush=True)
     stats_run = build_bank(LeanPaths.from_host(cfg), out_dir, universe, targets=targets,
-                           mathlib_root=cfg.lean.mathlib_root, workers=args.workers,
+                           mathlib_root=cfg.lean.mathlib_root, sources=cfg.lean.sources,
+                           workers=args.workers,
                            limit=args.limit, resume=not args.no_resume,
                            max_per_op=args.max_per_op, chunk=args.chunk or BANK_CHUNK,
                            on_progress=lambda m: print(m, file=sys.stderr, flush=True))
@@ -936,7 +1072,8 @@ def cmd_goldhyp(args: argparse.Namespace) -> int:
         print(f"targets: {n} over {len(targets)} module(s); coverage {coverage}\n"
               f"out: {out_dir}", flush=True)
         stats_run = build_goldhyp(paths, out_dir, bank, targets=targets,
-                                  mathlib_root=cfg.lean.mathlib_root, workers=args.workers,
+                                  mathlib_root=cfg.lean.mathlib_root, sources=cfg.lean.sources,
+                                  workers=args.workers,
                                   limit=args.limit, resume=not args.no_resume, control=control,
                                   chunk=args.chunk or GOLDHYP_CHUNK,
                                   record_code=bool(args.sample),
@@ -1563,6 +1700,397 @@ def _emit(ms: list[dict[str, Any]], detail: dict[str, Any], out_dir: str | Path)
     return 1 if any(m["verdict"] == "fail" for m in ms) else 0
 
 
+def cmd_spans_audit(args: argparse.Namespace) -> int:
+    """`[S25]`'s audit: the sixth array from bytes, the v2 identity, the re-derivation, the mask.
+
+    Four groups, and each has its own honesty rule:
+
+      * FROM BYTES (always): well-formedness is recomputed from the arrays, never trusted from a
+        manifest; the build's own counters (`spans_exact_frac`, the two zero-tolerance counts) are
+        read from `manifest.extra["tactic_spans"]`, where the build attested them.
+      * `--against`: the five legacy arrays sha-equal to corpus_v2's committed manifest,
+        name-for-name, and `n_examples` matches — simultaneously the compatibility story and the
+        corpus-scale proof that the `gold_labels` refactor changed no byte of any label.
+      * `--records`/`--deps`: a seeded sample re-run through `build_examples` with the SAME inputs
+        the build used; ids AND span pairs byte-compared against the shard, plus the per-span text
+        roundtrip on pointer-free spans — `spans_rederive_frac`'s pre-registered definition
+        includes both, so one mismatch of either kind fails the row.
+      * The mask rows: `[S10]`'s bound over REAL corpus spans through the REAL path —
+        `ScmdDataset -> collate -> batch_spans -> corrupt(p_tac = 1.0)` — 100 seeded batches on
+        CPU (the S16 seam lesson: where a module has a synthetic and a real source, one check must
+        cross the seam with the real one).
+
+    Rows the pass cannot take (no `--against`, no inputs) are SKIPPED with a loud NOT MEASURED —
+    the report stays INCOMPLETE, the honest state.
+    """
+    import hashlib as _hashlib
+    import random
+
+    from scmd.data.build import build_examples, BuildStats
+    from scmd.data.shard import CORE_ARRAYS, ShardReader
+    from scmd.lean.corpus import ARTIFACT_DIRS
+    from scmd.tok.align import _map_boundary, _occurrence_cuts, dep_occurrences
+    from scmd.tok.corpus import (antichain, deps_carry_uncertainty, iter_blocks, load_deps,
+                                 load_uncertain, proof_offset)
+
+    cfg = load_host_config(args.host or None)
+    g = _gate_thresholds("S25")
+    reader = ShardReader(args.shard)
+    if not reader.has_spans:
+        raise SystemExit(f"{args.shard} carries no spans arrays — nothing for [S25] to audit; "
+                         "rebuild with the S25 builder first")
+    ms: list[dict[str, Any]] = []
+    detail: dict[str, Any] = {"shard": str(args.shard), "host": cfg.name,
+                              "n_examples": len(reader)}
+
+    def row(key, measured, target, tol, source, ok=None):
+        ms.append({"key": key, "measured": measured, "target": target, "tol": tol,
+                   "source": source, "verdict": "pass" if (ok is None or ok) else "fail"})
+
+    # ── from bytes: well-formedness + presence ───────────────────────────────────────────────────
+    t0 = time.time()
+    n_with = 0
+    n_pairs = 0
+    bad_pairs = 0
+    for i in range(len(reader)):
+        ex = reader.example(i)
+        spans = ex["spans"] or []
+        n_with += bool(spans)
+        n_pairs += len(spans)
+        prev = -1
+        for s, e in spans:
+            if not (0 <= s < e <= len(ex["proof"])) or s < prev:
+                bad_pairs += 1
+            prev = s
+    detail["wellformed_wall_s"] = round(time.time() - t0, 1)
+    detail["n_with_spans_from_bytes"] = n_with
+    detail["n_pairs_from_bytes"] = n_pairs
+    if bad_pairs:
+        row("shard.spans_wellformed", False, True, "==",
+            f"{bad_pairs} malformed pairs recomputed from the arrays [{cfg.name}]", False)
+    extra = dict(reader.manifest.extra.get("tactic_spans") or {})
+    if extra.get("n_with_spans") != n_with or extra.get("n_spans") != n_pairs:
+        row("shard.spans_wellformed", False, True, "==",
+            f"manifest extra {extra.get('n_with_spans')}/{extra.get('n_spans')} against bytes "
+            f"{n_with}/{n_pairs}", False)
+    present = round(n_with / len(reader), 6) if len(reader) else 0.0
+    row("shard.spans_present_frac", present, None, "report-only",
+        f"{n_with}/{len(reader)} emitted examples carry >= 1 span; recomputed from bytes "
+        f"[{cfg.name}]")
+    n_exact = int(extra.get("n_spans_exact", -1))
+    exact_frac = round(n_exact / n_pairs, 6) if n_pairs and n_exact >= 0 else 1.0
+    want = float(g["spans_exact_frac_min"])
+    row("shard.spans_exact_frac", exact_frac, want, ">=",
+        f"{n_exact}/{n_pairs} spans boundary-exact (build stats, manifest.extra) [{cfg.name}]",
+        exact_frac >= want)
+    bio = int(extra.get("n_span_boundary_in_occurrence", -1))
+    row("shard.span_boundary_in_occurrence_count", bio,
+        float(g["span_boundary_in_occurrence_count_max"]), "<=",
+        "build stats, manifest.extra — a non-zero count is a defect to diagnose",
+        0 <= bio <= float(g["span_boundary_in_occurrence_count_max"]))
+    nerr = int(extra.get("n_span_map_error", -1))
+    row("shard.span_map_error_count", nerr, float(g["span_map_error_count_max"]), "<=",
+        "build stats, manifest.extra", 0 <= nerr <= float(g["span_map_error_count_max"]))
+    row("shard.spans_present_by_source", json.dumps(extra.get("spans_by_source") or {}),
+        None, "report-only", "per-library [with-spans, emitted] from the build stats")
+
+    # ── the five-array identity against corpus_v2 ────────────────────────────────────────────────
+    if args.against:
+        want_man = json.loads(Path(args.against).read_text(encoding="utf-8"))
+        names = sorted(f"{k}.{ext}" for k in CORE_ARRAYS for ext in ("u16", "off"))
+        mism = []
+        for name in names:
+            theirs = (want_man.get("array_sha") or {}).get(name)
+            ours = reader.manifest.array_sha.get(name)
+            if not theirs or theirs != ours:
+                mism.append(name)
+        same_n = int(want_man.get("n_examples", -1)) == len(reader)
+        ok = not mism and same_n
+        row("shard.v2_array_identity", ok, bool(g["v2_array_identity"]), "==",
+            f"eight files vs {args.against}: mismatches {mism or 'none'}, n_examples "
+            f"{'match' if same_n else 'DIFFER'}", ok == bool(g["v2_array_identity"]))
+    else:
+        print("NOT MEASURED: shard.v2_array_identity needs --against <corpus_v2 manifest>")
+
+    # ── the same-inputs control (the S15 gold-oracle methodology) ────────────────────────────────
+    # `v2_array_identity` above compares against corpus_v2's COMMITTED manifest, as [S25]
+    # pre-registered — but corpus_v2's inputs may have evolved on disk since its build
+    # (`corpus_id` does not fold them for the frozen vector), and then the row conflates two
+    # causes. The control separates them: a build at the REFACTOR'S PARENT on the same current
+    # inputs. A delta the control REPRODUCES is latent input evolution; a delta it does not is
+    # the refactor — exactly how the S15 gold-oracle draw drift was attributed.
+    if args.control:
+        ctrl = json.loads(Path(args.control).read_text(encoding="utf-8"))
+        names = sorted(f"{k}.{ext}" for k in CORE_ARRAYS for ext in ("u16", "off"))
+        mism = [n for n in names
+                if (ctrl.get("array_sha") or {}).get(n) != reader.manifest.array_sha.get(n)]
+        same_n = int(ctrl.get("n_examples", -1)) == len(reader)
+        ok = not mism and same_n
+        row("shard.v2_array_identity_ctrl", ok, True, "==",
+            f"five arrays vs the same-inputs control at the refactor's parent "
+            f"({Path(args.control).parent.name}): mismatches {mism or 'none'}, n_examples "
+            f"{'match' if same_n else 'DIFFER'}", ok)
+
+    # ── the seeded re-derivation + the mask rows (both need the build inputs) ────────────────────
+    records = Path(args.records) if args.records else \
+        Path(cfg.corpus_root) / ARTIFACT_DIRS["extract"] / "records.jsonl"
+    deps_path = Path(args.deps) if args.deps else \
+        Path(cfg.corpus_root) / ARTIFACT_DIRS["deps"] / "deps.jsonl"
+    if not (records.is_file() and deps_path.is_file()):
+        print(f"NOT MEASURED: shard.spans_rederive_frac, noise.tactic_atomic_frac_corpus, "
+              f"obj.span_covered_frac_mean need {records} and {deps_path}")
+        return _emit(ms, detail, Path(args.out) if args.out
+                     else Path(cfg.data_root) / "data" / "s25_v1")
+
+    t0 = time.time()
+    deps_by_name = load_deps(deps_path)
+    types, _cited = premise_universe(records, deps_path)
+    uncertain = load_uncertain(deps_path) if deps_carry_uncertainty(deps_path) else {}
+    bank: dict[str, str] = {}
+    bank_path = Path(args.hypo_bank) if args.hypo_bank else \
+        Path(cfg.corpus_root) / ARTIFACT_DIRS["hypo"] / "hypo.jsonl"
+    if bank_path.is_file():
+        from scmd.lean.hypo import load_bank
+        bank = {n: r.hyp_type for n, r in load_bank(bank_path).items()}
+    if args.pure:
+        from scmd.tok.pure import PureTokenizer
+        tok = PureTokenizer.from_artifact(args.which)
+    else:
+        from scmd.tok.hf import LeanTokenizer
+        tok = LeanTokenizer.from_artifact(args.which)
+    geom = reader.manifest.geometry
+    print(f"inputs loaded in {time.time() - t0:.0f}s", file=sys.stderr, flush=True)
+
+    rng = random.Random(args.seed)
+    idx = {d: i for i, d in enumerate(reader.decls)}
+    sample = set(rng.sample(sorted(reader.decls), min(args.sample, len(reader))))
+    blocks = [d for d in iter_blocks(records) if d["full_name"] in sample]
+    st = BuildStats()
+    st.deps_carry_uncertain = bool(uncertain)
+    n_cmp = n_ok = n_text_ok = n_text = 0
+    mism_examples: list[str] = []
+    from scmd.tok.pure import PureTokenizer as _PT
+    pure_dec = _PT.from_artifact(args.which)
+    for ex in build_examples(iter(blocks), deps_by_name=deps_by_name, types=types, tokenizer=tok,
+                             geom=geom, stats=st, hyp_types=bank or None, pos_of=None,
+                             uncertain_by_name=uncertain or None):
+        got = reader.example(idx[ex.decl])
+        n_cmp += 1
+        same = (list(got["proof"]) == [int(t) for t in ex.proof]
+                and (got["spans"] or []) == [(int(a), int(b)) for a, b in ex.spans])
+        if same:
+            # The text roundtrip, on pointer-free spans: the decoded token slice must be the very
+            # characters the span covers in the canonical codec string (one leading Metaspace
+            # space allowed — `_content_start`'s documented absorption).
+            decl_rec = next(d for d in blocks if d["full_name"] == ex.decl)
+            proof = decl_rec["proof_source"]
+            spans_raw = decl_rec.get("spans") or ()
+            base = proof_offset(decl_rec)
+            used = ({c for sp in spans_raw for c in (sp.get("used_constants") or ())}
+                    if spans_raw else None)
+            occ = dep_occurrences(proof, list(ex.deps), used_constants=used,
+                                  stmt_source=decl_rec.get("stmt_source") or "",
+                                  uncertain=(uncertain or {}).get(ex.decl)).occurrences
+            slots = {d_: i_ for i_, d_ in enumerate(ex.deps)}
+            _canon, enc, pm, _cuts, applied = _occurrence_cuts(proof, occ, slots, list(ex.deps))
+            chain = sorted((dict(sp, char_start=int(sp["char_start"]) - base,
+                                 char_end=int(sp["char_end"]) - base)
+                            for sp in antichain(list(spans_raw))),
+                           key=lambda c: c["char_start"])
+            V = geom.vocab_size
+            for sp, (a, b) in zip(chain, sorted(ex.spans)):
+                if any(int(t) >= V for t in ex.proof[a:b]):
+                    continue
+                cs_c, bio_s = _map_boundary(int(sp["char_start"]), applied, list(ex.deps), "start")
+                ce_c, bio_e = _map_boundary(int(sp["char_end"]), applied, list(ex.deps), "end")
+                if bio_s or bio_e:
+                    continue
+                n_text += 1
+                got_text = pure_dec.decode_codec([int(t) for t in ex.proof[a:b]])
+                want_text = enc[pm.to_codec(cs_c):pm.to_codec(ce_c)]
+                if got_text in (want_text, " " + want_text) or want_text in got_text:
+                    n_text_ok += 1
+        else:
+            if len(mism_examples) < 10:
+                mism_examples.append(ex.decl)
+        n_ok += same
+    rederive = round(min(n_ok / n_cmp if n_cmp else 0.0,
+                         n_text_ok / n_text if n_text else 1.0), 6)
+    detail["rederive"] = {"n_compared": n_cmp, "n_identical": n_ok, "n_text_checked": n_text,
+                          "n_text_ok": n_text_ok, "mismatches": mism_examples,
+                          "sample": args.sample, "seed": args.seed,
+                          "wall_s": round(time.time() - t0, 1)}
+    want_rd = float(g["spans_rederive_frac"])
+    row("shard.spans_rederive_frac", rederive, want_rd, "==",
+        f"{n_ok}/{n_cmp} sampled rows byte-identical (ids AND pairs) + {n_text_ok}/{n_text} "
+        f"pointer-free spans text-roundtripped, seed {args.seed} [{cfg.name}]",
+        rederive == want_rd)
+
+    # ── the mask rows: the REAL path, 100 seeded batches, CPU ────────────────────────────────────
+    from scmd.data.dataset import EpochSpec, ScmdDataset, build_slot_tokens, collate
+    from scmd.data.distractors import PremisePools
+    from scmd.data.premise import SOURCE, premise_rest
+    from scmd.model.noise import corrupt, tactic_atomic_frac
+    from scmd.model.objective import batch_spans
+    import numpy as np
+    import torch
+
+    t0 = time.time()
+    premise_rests = {n: premise_rest(n, pp, style=SOURCE, stmt_source=src)
+                     for n, (pp, src) in types.items()}
+    module_of = _modules_of(records, set(premise_rests) | set(reader.decls))
+    pools = PremisePools.build(module_of, drawable=set(premise_rests))
+    slot_tokens = build_slot_tokens(premise_rests, tok)
+    name_pool, _table = _name_pool(cfg, tok, seed=args.seed)
+    ds = ScmdDataset(reader, pools=pools, slot_tokens=slot_tokens, deps_by_decl=deps_by_name,
+                     names=name_pool, spec=EpochSpec(args.seed, 0))
+    rng2 = random.Random(args.seed)
+    worst = 1.0
+    covered: list[float] = []
+    n_batches = 0
+    for _ in range(args.mask_batches):
+        rows_ = [ds[i] for i in rng2.sample(range(len(ds)), 16)]
+        batch = collate(rows_, pad_id=0)
+        if "spans" not in batch:
+            row("noise.tactic_atomic_frac_corpus", 0.0, float(g["tactic_atomic_frac_corpus"]),
+                ">=", "collate shipped no spans key — the capability chain is broken", False)
+            break
+        spans_t = batch_spans(batch["spans"])
+        y0 = torch.from_numpy(np.ascontiguousarray(batch["proof"])).long()
+        real = torch.from_numpy(batch["proof_mask"])
+        t = torch.full((y0.shape[0],), 0.5)
+        gen = torch.Generator().manual_seed(args.seed + n_batches)
+        out = corrupt(y0, t=t, spans=spans_t, p_tac=1.0, generator=gen)
+        frac = tactic_atomic_frac(out.masked, spans_t)
+        worst = min(worst, float(frac))
+        # Covered = masked REAL positions inside a tactic span / all masked real positions —
+        # `corrupt` has no pad concept (the objective's loss mask does), so the pad columns are
+        # excluded here rather than diluting a report row.
+        masked_real = (out.masked & real)
+        n_masked = int(masked_real.sum().item())
+        in_span = 0
+        for b, sl in enumerate(spans_t):
+            for s in sl:
+                in_span += int(masked_real[b, s.start:s.end].sum().item())
+        covered.append(in_span / n_masked if n_masked else 0.0)
+        n_batches += 1
+    else:
+        want_at = float(g["tactic_atomic_frac_corpus"])
+        row("noise.tactic_atomic_frac_corpus", worst, want_at, ">=",
+            f"WORST over {n_batches} seeded 16-row batches through ScmdDataset -> collate -> "
+            f"batch_spans -> corrupt(p_tac=1.0), CPU [{cfg.name}]", worst >= want_at)
+        row("obj.span_covered_frac_mean", round(sum(covered) / len(covered), 6) if covered
+            else 0.0, None, "report-only",
+            "masked positions inside a tactic span / all masked, mean over the same batches")
+    detail["mask_wall_s"] = round(time.time() - t0, 1)
+
+    return _emit(ms, detail, Path(args.out) if args.out
+                 else Path(cfg.data_root) / "data" / "s25_v1")
+
+
+def _unbuilt_modules(mod_file: Mapping[str, str], sources: Sequence[Any]) -> frozenset[str]:
+    """Modules with no compiled `.olean` in their own source's workspace — GAP-M2-023 option (a).
+
+    THE SAME ONE-LINE RULE `scmd.lean.cli.unbuilt_modules` APPLIES, restated here rather than
+    imported: that module is a CLI whose import pulls argparse and the whole Lean surface into a
+    build that may be running `--pure`, and the rule is a path join. Duplicated deliberately, and
+    pinned against the original by `test_the_two_olean_rules_agree`.
+
+    Filesystem only, one stat per module — 13,588 of them on corpus_v3, which is nothing beside the
+    three streaming passes over a 1.4 GB `records.jsonl` that surround it.
+    """
+    from pathlib import Path as _P
+
+    from scmd.data.splits import owning_source
+    lib_of = {s.name: _P(s.package_root) / ".lake" / "build" / "lib" / "lean" for s in sources}
+    # A SOURCE WITH NO BUILD TREE AT ALL IS NOT JUDGED, and the distinction is the whole soundness
+    # of the screen. This asks "which modules of a built workspace were left out of the build" —
+    # a question about a partial build. A workspace with no `.lake/build/lib/lean` is not evidence
+    # that its modules are unbuilt; it is evidence that this instrument cannot see, and answering
+    # "all of them" would delete the source silently, which is the failure mode the whole phase is
+    # organised against. A source that genuinely has no build IS a real condition and it is already
+    # named, by `config/sources/v3-exclusions.json`'s `unbuildable_library` — with a reason, in a
+    # committed file, where a reader meets it.
+    judged = {n: lib for n, lib in lib_of.items() if lib.is_dir() and any(lib.rglob("*.olean"))}
+    out: set[str] = set()
+    for module, file in mod_file.items():
+        if not module:
+            continue
+        try:
+            src = owning_source(file, sources).name
+        except Exception:                       # noqa: BLE001 — an unattributable file is not ours
+            continue
+        lib = judged.get(src)
+        if lib is not None and not (lib / (module.replace(".", "/") + ".olean")).is_file():
+            out.add(module)
+    return frozenset(out)
+
+
+def _source_resolver(sources: Sequence[Any]) -> "Callable[[str], str]":
+    """`file path -> owning source name`, memoised by path.
+
+    Every per-source row the BUILD emits needs this and none of them had it: a block carries no
+    `library` key (that is a record-level field, and `iter_blocks` yields the declarations inside a
+    record), so `decl.get("library") or "mathlib"` answered `"mathlib"` for every block of every
+    corpus. `owning_source` is the one definition of which source a file belongs to, and the
+    memo makes it one dict lookup per block -- 13,588 distinct files behind 278,622 blocks.
+    """
+    from scmd.data.splits import owning_source
+    memo: dict[str, str] = {}
+
+    def of(file: str) -> str:
+        hit = memo.get(file)
+        if hit is None:
+            try:
+                hit = owning_source(file, sources).name
+            except Exception:            # noqa: BLE001 — an unattributable file is not a source
+                hit = "?"
+            memo[file] = hit
+        return hit
+    return of
+
+
+def _own_name_tables(names_dir: str, sources: Sequence[Any]) -> dict[str, frozenset[str]]:
+    """`source -> the names its own `env-names` dump carries` — GAP-M2-023's disclosure row.
+
+    ABSENT RATHER THAN DEFAULTED when no directory is given, and the build does NOT refuse. The
+    row this feeds is in `[S21].required_measurements`, so a freeze that omits it cannot go green —
+    `test_a_declared_measurement_that_was_never_taken_blocks_green` holds the STAGE incomplete, and
+    that is where this project already puts the enforcement. Putting a second copy of it in the
+    build would only mean a multi-source corpus could not be built at all without the tables, which
+    every seam test and every throwaway probe would then have to manufacture. What is refused is a
+    directory NAMED and missing, on the `--hypo-bank` rule: an explicit path that does not exist is
+    a typo, not a choice.
+
+    Sources with no table are SKIPPED rather than counted at zero: an excluded source has no table
+    by design, and treating its absence as total loss would put the minimum at 0.0 for a source
+    that emits nothing anyway.
+    """
+    from pathlib import Path as _P
+    if not names_dir:
+        print("no --names-dir: building WITHOUT shard.own_name_coverage_min, which "
+              "[S21].required_measurements declares — this build cannot emit a green [S21]",
+              file=sys.stderr, flush=True)
+        return {}
+    root = _P(names_dir)
+    if not root.is_dir():
+        raise SystemExit(f"missing input: {root} (--names-dir named it)")
+    tables: dict[str, frozenset[str]] = {}
+    for s in sources:
+        f = root / f"env_names_v1.{s.name}.tsv"
+        if not f.is_file():
+            continue
+        with open(f, encoding="utf-8", errors="replace") as fh:
+            tables[s.name] = frozenset(
+                n for n in (line.split("\t", 1)[0].strip() for line in fh) if n)
+    if not tables:
+        raise SystemExit(f"{root} holds no env_names_v1.<source>.tsv for any configured source")
+
+    print(f"own-name tables: {len(tables)} source(s), "
+          f"{sum(len(v) for v in tables.values())} names", file=sys.stderr, flush=True)
+    return tables
+
+
 def cmd_build(args: argparse.Namespace) -> int:
     """The once-only corpus build. Shards, splits, and every S6 gate that reads them."""
     from scmd.data.ablate import ABLATIONS
@@ -1570,9 +2098,11 @@ def cmd_build(args: argparse.Namespace) -> int:
                                  build_examples, build_manifest, corpus_input_shas,
                                  sufficiency_violations, target_text, write_splits)
     from scmd.data.shard import ShardGeometry, ShardReader, write_shard
-    from scmd.data.splits import (assert_no_leakage, file_split_multi, near_duplicate_pairs,
-                                  novel_premise_violations, novel_premises_split,
-                                  temporal_split_multi)
+    from scmd.data.splits import (assert_no_leakage, attribute_sources, classify_sorry,
+                                 owning_source, sorry_bearing_proof,
+                                  cross_source_duplicates, examples_per_source, file_split_multi,
+                                  near_duplicate_pairs, novel_premise_violations,
+                                  novel_premises_split, temporal_split_multi)
     from scmd.lean.corpus import ARTIFACT_DIRS
     from scmd.tok.artifacts import ARTIFACTS, tokenizer_id
     from scmd.tok.corpus import (declaration_positions, deps_carry_uncertainty, iter_blocks,
@@ -1647,8 +2177,22 @@ def cmd_build(args: argparse.Namespace) -> int:
     print(f"corpus inputs: records {shas['records_sha'][:16]} deps {shas['deps_sha'][:16]}"
           + (f" bank {shas['hyp_bank_sha'][:16]}" if "hyp_bank_sha" in shas else " (no bank)"),
           file=sys.stderr, flush=True)
+    sig_suffix_of = None
+    sig_channel = None
+    if args.sig:
+        import hashlib as _hashlib
+        from scmd.data.premise import load_sig_suffixes
+        sig_path = Path(args.sigkeys) if args.sigkeys else sigkeys_path_for(corpus, args.sig)
+        if not sig_path.is_file():
+            raise SystemExit(f"--sig {args.sig} needs {sig_path}; run `make sigkeys-export` first")
+        sig_suffix_of = load_sig_suffixes(sig_path, family=args.sig)
+        sig_channel = {"format": "sig_suffix_v1", "family": args.sig,
+                       "sigkeys_sha": _hashlib.sha256(sig_path.read_bytes()).hexdigest()}
+        print(f"sig channel: family {args.sig}, {len(sig_suffix_of)} suffixes from {sig_path} "
+              f"(sha256 {sig_channel['sigkeys_sha'][:16]})", file=sys.stderr, flush=True)
     cfgd = build_config_of(geom, hyp_bank_sha=shas.get("hyp_bank_sha", ""),
-                           deps_sha=shas["deps_sha"], records_sha=shas["records_sha"])
+                           deps_sha=shas["deps_sha"], records_sha=shas["records_sha"],
+                           sig_channel=sig_channel)
     # The ordered `(name, revision)` list this corpus is drawn from. With one mathlib source this
     # encodes exactly as the single-library form did, so `9831f3a0501bc66a` does not move — asserted
     # by `[S20].legacy_corpus_v2_id` rather than argued. The ambient version is COMPUTED from the
@@ -1670,6 +2214,63 @@ def cmd_build(args: argparse.Namespace) -> int:
     pos_of = declaration_positions(records)
     print(f"positions: {len(pos_of)} declarations", file=sys.stderr, flush=True)
 
+    # `[S21].emitted_sorry_count_max = 0`, applied by the BUILDER for the first time at S21e. The
+    # bound is pre-registered and its rationale is a training claim, not a hygiene one — a `sorry`
+    # proof teaches the token — but no drop path ever enforced it, and the corpus_v3 probe emitted
+    # 450 `sorry`-bearing declarations while the row that judges them sat in `required_measurements`.
+    #
+    # OUTSIDE the multi-source branch below, deliberately: this is a correctness rule about a proof
+    # and has nothing to do with how many libraries the corpus draws from. Measured no-op on
+    # corpus_v2 (mathlib and batteries contribute zero `sorry`-bearing blocks), and `corpus_id`
+    # cannot move on a drop screen in any case — it hashes the INPUT digests, not the arrays.
+    #
+    # By NAME, because `emitted_sorry` below OR-s over every block of an emitted name.
+    sorry_names = frozenset(d["full_name"] for d in iter_blocks(records)
+                            if sorry_bearing_proof(d.get("proof_source") or ""))
+    print(f"sorry screen: {len(sorry_names)} declaration(s) whose proof is `sorry`; their blocks "
+          f"are dropped ([S21].emitted_sorry_count_max = 0)", file=sys.stderr, flush=True)
+
+    # `[S21].dup_resolution = "mathlib_wins"`, resolved BEFORE the build because the losing block
+    # must never be emitted. One more streaming pass, in `declaration_positions`' shape — and the
+    # map it produces holds only the names MORE THAN ONE SOURCE declares (39 over the 34 sources
+    # extracted by 2026-08-15), not all 295k, so the build's hot path looks nothing up.
+    keep_files: dict[str, frozenset[str]] = {}
+    unbuilt: frozenset[str] = frozenset()
+    own_names: dict[str, frozenset[str]] | None = None
+    if len(cfg.lean.sources) > 1:
+        files_all: dict[str, set[str]] = {}
+        # GAP-M2-023 option (a)'s input, gathered in the pass that was already streaming records:
+        # one FILE per module is enough to attribute it, and the olean test is a stat.
+        mod_file: dict[str, str] = {}
+        for d in iter_blocks(records):
+            files_all.setdefault(d["full_name"], set()).add(d["file"])
+            mod_file.setdefault(str(d.get("module") or ""), d["file"])
+        unbuilt = _unbuilt_modules(mod_file, cfg.lean.sources)
+        print(f"unbuilt modules: {len(unbuilt)} of {len(mod_file)} carry no .olean in their own "
+              f"source's workspace; their blocks are dropped (GAP-M2-023 option (a))",
+              file=sys.stderr, flush=True)
+        own_names = _own_name_tables(args.names_dir, cfg.lean.sources) or None
+        owner_all, multi_all = attribute_sources(files_all, cfg.lean.sources)
+        for n in multi_all:
+            keep_files[n] = frozenset(f for f in files_all[n]
+                                      if owning_source(f, cfg.lean.sources).name == owner_all[n])
+        print(f"dup resolution: {len(keep_files)} name(s) declared by more than one source; "
+              f"mathlib_wins keeps {sum(len(v) for v in keep_files.values())} block(s)",
+              file=sys.stderr, flush=True)
+
+    # The gold-oracle screen's drop list (GAP-RUNS-009 option (e)). An INPUT, produced by a REPL
+    # pass; this builder verifies nothing, which is what keeps M2 free of M1. Absence is fine and
+    # means the screen was not run — `[S32]` is where NOT running it becomes a refusal.
+    drop_names: frozenset[str] = frozenset()
+    if getattr(args, "drop_list", ""):
+        dp = Path(args.drop_list)
+        if not dp.is_file():
+            raise SystemExit(f"missing --drop-list {dp}")
+        doc = json.loads(dp.read_text(encoding="utf-8"))
+        drop_names = frozenset(doc["drop"] if isinstance(doc, dict) else doc)
+        print(f"gold-oracle screen: {len(drop_names)} names on the drop list ({dp})",
+              file=sys.stderr, flush=True)
+
     blocks = iter_blocks(records)
     if args.limit:
         import itertools
@@ -1678,13 +2279,42 @@ def cmd_build(args: argparse.Namespace) -> int:
     man = write_shard(out_dir, build_examples(
         blocks, deps_by_name=deps_by_name, types=types, tokenizer=tok, geom=geom, stats=st,
         hyp_types=bank or None, pos_of=pos_of, uncertain_by_name=uncertain_by_name or None,
+        keep_files=keep_files or None, unbuilt=unbuilt or None,
+        sorry_names=sorry_names or None, own_names=own_names,
+        source_of=_source_resolver(cfg.lean.sources),
+        sig_suffix_of=sig_suffix_of,
+        # corpus_v4's two screens, INERT unless asked for. `[S32]` is what turns them on; every
+        # build before it is byte-identical, which is why they are flags and not behaviour.
+        refuse_unk=args.refuse_unk, drop_names=drop_names or None,
         on_progress=lambda m: print(m, file=sys.stderr, flush=True)), manifest=man, geom=geom)
     print(f"position-impossible: {st.n_self_cite} self-citing + {st.n_below_target} below-target "
           f"blocks dropped, {st.n_position_impossible_deps} deps", file=sys.stderr, flush=True)
     print(f"uncertain resolutions: {st.n_uncertain_left_as_written} occurrences left as written "
           f"over {st.n_uncertain_decls} declarations "
           f"(artifact carries the field: {st.deps_carry_uncertain})", file=sys.stderr, flush=True)
+    if args.sig and st.n_sig_slots:
+        cov = 1.0 - st.n_sig_missing / st.n_sig_slots
+        kept = (st.n_sig_tokens_kept / st.n_sig_tokens_total) if st.n_sig_tokens_total else 0.0
+        print(f"sig channel: coverage {cov:.4f} over {st.n_sig_slots} rendered slots, "
+              f"kept {st.n_sig_tokens_kept}/{st.n_sig_tokens_total} sig tokens "
+              f"({kept:.4f}) after pad-fill truncation", file=sys.stderr, flush=True)
     print(f"\nshard: {man.n_examples} examples, corpus_id {man.corpus_id[:16]}", flush=True)
+
+    # S25: the build's own span accounting rides the manifest's additive `extra`, beside the two
+    # counters `write_shard` streamed, so `spans-audit` reads attested bytes rather than a log
+    # line. Rewriting the manifest here cannot move an id — `corpus_id` was computed before the
+    # arrays existed — and `array_sha` is carried over unchanged.
+    man.extra["tactic_spans"].update({
+        "n_spans_exact": st.n_spans_exact,
+        "n_span_boundary_in_occurrence": st.n_span_boundary_in_occurrence,
+        "n_span_map_error": st.n_span_map_error,
+        "spans_by_source": st.spans_by_source})
+    (out_dir / "manifest.json").write_text(
+        json.dumps(man.as_dict(), indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    print(f"spans: {st.n_with_spans}/{st.n_emitted} examples carry >= 1 "
+          f"({st.n_spans_total} spans, {st.n_spans_exact} exact, "
+          f"{st.n_span_boundary_in_occurrence} boundary-in-occurrence, "
+          f"{st.n_span_map_error} map errors)", flush=True)
 
     reader = ShardReader(out_dir)
     suff = sufficiency_violations(reader, deps_by_name)
@@ -1695,14 +2325,35 @@ def cmd_build(args: argparse.Namespace) -> int:
     decl_files: dict[str, str] = {}
     statements: dict[str, str] = {}
     pp_statements: dict[str, str] = {}
+    # EVERY file a name was parsed from, not the first. `decl_files` is first-wins because the
+    # splits need one path per declaration; attribution needs the SET, because collapsing it is
+    # exactly how a mathlib/Carleson collision becomes invisible and gets credited to one library.
+    files_of_decl: dict[str, set[str]] = {}
+    # Over every emitted block rather than the first per name, and OR-ed across them: the direction
+    # of safety on `[S21].emitted_sorry_count_max = 0` is to over-report.
+    sorry_of_decl: dict[str, dict[str, bool]] = {}
     for d in iter_blocks(records):
-        if d["full_name"] in emitted and d["full_name"] not in decl_files:
-            decl_files[d["full_name"]] = d["file"]
+        name = d["full_name"]
+        if name not in emitted:
+            continue
+        # The SAME predicate the build applied. Without it a resolved collision still charges
+        # its pair: this loop filters on `name in emitted`, and the loser's NAME is emitted
+        # (from the winner's block), so the loser's FILE would rejoin the set here.
+        if name in keep_files and d["file"] not in keep_files[name]:
+            continue
+        files_of_decl.setdefault(name, set()).add(d["file"])
+        v = classify_sorry(d.get("proof_source") or "")
+        if v.bearing:
+            prev = sorry_of_decl.get(name, {"atom": False, "literal": False})
+            sorry_of_decl[name] = {"atom": prev["atom"] or v.atom,
+                                   "literal": prev["literal"] or v.literal}
+        if name not in decl_files:
+            decl_files[name] = d["file"]
             # The SOURCE signature, not `pp_type`: the elaborator's form opens every statement
             # with the same instance-binder preamble, which for a long CategoryTheory signature is
             # most of the tokens and makes unrelated theorems look alike. Measured both ways.
-            statements[d["full_name"]] = target_text(d)
-            pp_statements[d["full_name"]] = (d.get("pp_type") or "")
+            statements[name] = target_text(d)
+            pp_statements[name] = (d.get("pp_type") or "")
     # PER-SOURCE, not one shuffle over the concatenation. `file_split_multi` runs `seed0_split`
     # inside each source and unions the holdouts, so mathlib's 408 files are chosen from mathlib's
     # own 8,169 whatever else is present — a global shuffle would renumber them and `[S20]`'s
@@ -1724,7 +2375,54 @@ def cmd_build(args: argparse.Namespace) -> int:
     # that preamble is most of the tokens. The source rendering is also the text the shard actually
     # carries, so it is what a model could memorise.
     nd_pp = near_duplicate_pairs(splits[0], pp_statements, threshold=args.near_dup_threshold)
+    # A10: THE OTHER TWO SPLITS, report-only. `near_dup_frac` reads `splits[0]` — the FILE split —
+    # and `[S21]` gates that one, so what it measures is deliberately not changed here: moving a
+    # gated row's population is a threshold decision, not a repair. What was missing is that the
+    # other two holdouts were never checked at all, and on corpus_v3 they are 79.08% of the
+    # held-out population (`doc/corpus-review-2026-08-19.md` §4.5). A `temporal` twin is the
+    # likelier one, too: a lemma restated after the cut is exactly what that split is for.
+    nd_by_split = {name: near_duplicate_pairs(sp, statements,
+                                              threshold=args.near_dup_threshold).as_dict()
+                   for name, sp in (("temporal", splits[1]), ("novel_premises", splits[2]))}
     nv = novel_premise_violations(splits[2], deps_by_name)
+
+    # `[S21]`'s four cross-source rows. Attribution first, because both counts read it: the owner
+    # map resolves a multi-library name by the block's own pre-registered `dup_resolution`, and the
+    # collision map it returns beside it is the numerator of the gate that certifies the map exact.
+    owner, multi_source = attribute_sources(files_of_decl, srcs)
+    per_source = examples_per_source(reader.decls, owner)
+    xdup = cross_source_duplicates(reader.decls, owner, multi_source, statements,
+                                   threshold=args.near_dup_threshold)
+    print(f"cross-source: {xdup.count} duplicate pairs over {xdup.n_sources} sources "
+          f"({xdup.n_name_collision_pairs} by name + {xdup.n_statement_pairs} by statement; "
+          f"statement half ran: {xdup.statement_half_ran}, {xdup.n_statements_read} statements, "
+          f"{xdup.wall_s:.1f}s)", file=sys.stderr, flush=True)
+    n_sorry_atom = sum(1 for v in sorry_of_decl.values() if v["atom"])
+    print(f"emitted sorry: {len(sorry_of_decl)} declarations ({n_sorry_atom} seen by the atom "
+          f"lexer, {len(sorry_of_decl) - n_sorry_atom} by the raw-word scan only)",
+          file=sys.stderr, flush=True)
+
+    # Which block judges this build — derived from the CORPUS, not defaulted. The measured
+    # `xdup.n_sources` (libraries contributing at least one emitted row) is the fact that decides:
+    # more than one and the two `[S21]` correctness rows have a pre-registered bound that must be
+    # evaluated, so the block is `[S21]`; exactly one and the build is the world `[S6]`/`[S8b]`
+    # were written for, and their rows stay byte-identical to what `make shards` produced before
+    # this flag existed. An EXPLICIT single-source stage on a multi-source corpus is refused
+    # outright: under `[S6]` the rows fall to report-only and a corpus with cross-library
+    # duplicates or a `sorry`-bearing proof renders GREEN with `cross_library_dup_count_max = 0`
+    # never evaluated. `[S21]` on a single-source corpus is allowed — its bounds still evaluate,
+    # over quantities that are trivially clean — so a dry run of the v3 block needs no second host.
+    stage = args.stage or ("S21" if xdup.n_sources > 1 else "S6")
+    if args.stage in ("S6", "S8b") and xdup.n_sources > 1:
+        raise SystemExit(
+            f"--stage {args.stage} refused: this corpus draws emitted rows from "
+            f"{xdup.n_sources} sources, and [{args.stage}] pre-registers no bound for "
+            f"shard.cross_library_dup_count or shard.emitted_sorry_count — judging a "
+            f"multi-source corpus by a single-source block turns both correctness rows "
+            f"report-only and a contaminated corpus renders GREEN. Use --stage S21 (or omit "
+            f"--stage; the block is derived from the build).")
+    print(f"stage: {stage}" + ("" if args.stage else
+          f" (derived: {xdup.n_sources} contributing source(s))"), file=sys.stderr, flush=True)
 
     detail: dict[str, Any] = {
         "host": cfg.name, "out": str(out_dir), "which": args.which,
@@ -1739,11 +2437,21 @@ def cmd_build(args: argparse.Namespace) -> int:
         "n_examples": man.n_examples, "build": st.as_dict(),
         "splits": doc["splits"], "sufficiency_violations": suff[:20],
         "n_sufficiency_violations": len(suff), "near_dup": nd.as_dict(),
-        "near_dup_pptype": nd_pp.as_dict(),
+        "near_dup_pptype": nd_pp.as_dict(), "near_dup_by_split": nd_by_split,
         "novel_premise_violations": nv[:20], "ablations": list(ABLATIONS),
+        "sources": [s.name for s in srcs],
+        # The right-hand side of `[S21]`'s accounting identity, carried in `detail` so the
+        # emitter reads a measured build rather than re-opening config at report time.
+        "source_exclusions": source_exclusions(),
+        "examples_per_source": per_source,
+        "cross_source": xdup.as_dict(),
+        "emitted_sorry": {
+            "count": len(sorry_of_decl), "atom_count": n_sorry_atom,
+            "decls": {k: sorry_of_decl[k] for k in sorted(sorry_of_decl)[:20]},
+        },
         "array_sha": man.array_sha, "wall_s": round(time.time() - t0, 1),
     }
-    ms = build_measurements(detail, _gate_thresholds())
+    ms = build_measurements(detail, _build_gate(stage))
     print(json.dumps({k: v for k, v in detail.items() if k != "array_sha"},
                      indent=2, sort_keys=True))
     for m in ms:
@@ -1765,6 +2473,7 @@ def _frac(n: int, d: int) -> str:
 
 def build_measurements(detail: dict[str, Any], gate: dict[str, Any]) -> list[dict[str, Any]]:
     from scmd.common.schemas import CURRICULUM_END, K_MAX, LP as geom_lp
+    from scmd.data.build import DROP_COUNTERS
 
     b = detail["build"]
     on = f" [{detail['host']}]" if detail.get("host") else ""
@@ -1777,22 +2486,32 @@ def build_measurements(detail: dict[str, Any], gate: dict[str, Any]) -> list[dic
 
     n_viol = int(detail["n_sufficiency_violations"])
     suff = 1.0 if detail["n_examples"] and not n_viol else 0.0
-    leak = sum(1 for s in detail["splits"].values() if False)     # assert_no_leakage already raised
+    # WAS `sum(1 for s in detail["splits"].values() if False)` — the literal 0 wearing a
+    # comprehension. `assert_no_leakage` does raise during the build, so the value was never wrong;
+    # it was unreachable, which is a different property and not the one a `do_not_proceed_if` row
+    # should have. Now read from `Split.as_dict`'s `n_overlap`, i.e. from the partition itself.
+    #
+    # BE PRECISE ABOUT WHAT THAT BUYS, because the first draft of this comment overstated it.
+    # `assert_no_leakage` still runs one line before `write_splits`, so on THIS code path the value
+    # is still always 0 — the row cannot yet fire. What changed is that it is now DERIVED from the
+    # split objects rather than asserted by a literal: a reordering, an early return, or a second
+    # caller that writes splits without the assert now produces a truthful row instead of a
+    # confident zero. That is a smaller claim than "the row can be non-zero", and it is the true one.
+    leak = sum(int(s.get("n_overlap", 0)) for s in detail["splits"].values())
     nd = detail["near_dup"]
     want_nd = float(gate["near_dup_frac_max"])
-    return [
+    rows = [
+        # THE BREAKDOWN IS GENERATED FROM `DROP_COUNTERS`, NOT HAND-WRITTEN, and that is WR-48 and
+        # WR-122 closed structurally rather than for a third time. Both were the same defect: a
+        # screen was added, its counter reached `n_dropped`, and nobody updated this string — so the
+        # itemisation summed to 2,998 of a stated 4,093 (WR-48) and then to 19,452 of a stated
+        # 21,489 (WR-122, corpus_v3, where the 597 `sorry`-bearing blocks a zero-tolerance gate is
+        # satisfied BY appeared zero times in the committed report). `n_dropped` sums over the same
+        # list, so the total and the breakdown cannot diverge, and a new screen that forgets to
+        # register here changes neither rather than only one.
         row("shard.n_examples", detail["n_examples"], "—", "report-only",
             f"emitted of {b['n_blocks']} parsed blocks{on}. Dropped {b['n_dropped']}: "
-            f"{b['n_over_kmax']} over K_MAX, {b['n_unrenderable_premise']} with a premise that has "
-            f"no type record, {b['n_over_ly']} over Ly, {b['n_over_lt']} over Lt, "
-            f"{b['n_uncodable']} uncodable, {b['n_label_error']} label errors, "
-            # WR-48: this clause was missing and the itemisation summed to 2,998 of a stated 4,093
-            # — the 1,095 absent from it being S8b's OWN new filter, i.e. the largest single new
-            # drop reason invisible in the breakdown that exists to explain drops. The counters
-            # were already in scope, eight lines down.
-            f"{b.get('n_self_cite', 0) + b.get('n_below_target', 0)} position-impossible "
-            f"({b.get('n_self_cite', 0)} self-citing + {b.get('n_below_target', 0)} citing an "
-            f"own-module premise at or below them)"),
+            + ", ".join(f"{b.get(field, 0)} {phrase}" for field, phrase in DROP_COUNTERS)),
         row("shard.position_impossible_dep_count", 0,
             int(gate.get("position_impossible_dep_count", 0)), "<= ",
             f"deps that cannot precede their target and SHIP as slots. Zero by construction: the "
@@ -1824,6 +2543,51 @@ def build_measurements(detail: dict[str, Any], gate: dict[str, Any]) -> list[dic
             "which for a long signature is most of the tokens — so unrelated theorems in one "
             "namespace score alike. The basis was changed after `pp_type` missed the gate, so both "
             "are reported; the source rendering is also the text the shard actually carries"),
+        *[row(f"shard.near_dup_frac_{k}", v["frac"], "—", "report-only",
+              f"the SAME check on the `{k}` holdout, which nothing checked before A10: "
+              f"{v['n_near_dup']} of {v['n_test']} test declarations have a training near-twin. "
+              f"`shard.near_dup_frac` above reads the FILE split only, and `[S21]` gates that one, "
+              f"so its population is unchanged here — but the two holdouts reported on this line "
+              f"are 79.08% of corpus_v3's held-out rows, and a `temporal` twin is the likelier "
+              f"kind: a lemma restated after the cut is what that split exists to catch")
+          for k, v in sorted(detail.get("near_dup_by_split", {}).items())],
+        # ── the two emission classes that shipped unmeasured, now build OUTPUTS (A4/A6) ──────────
+        # REPORT-ONLY here, deliberately. A bound on either is a proposal in
+        # `doc/corpus-quality-criteria.md` (P4 and P2) and pre-registration is a maintainer act;
+        # emitting the number is not. What this closes is that corpus_v3 shipped 14.2533% unpointed
+        # and 6,376 `<unk>` under a green build, because nothing counted either.
+        # ── [S32]'s two, and they replace a size gate rather than joining it ────────────────────
+        # `yield_vs_v2` asks "is this corpus bigger". corpus_v4 drops linglib by maintainer
+        # decision and is EXPECTED to be smaller than corpus_v3, so that question has no answer it
+        # can pass. What a size gate was a proxy for is how much USABLE corpus there is, and these
+        # two measure it directly. Report-only until `[S32]` is pre-registered.
+        row("shard.solvable_rows", b.get("n_solvable", 0), "—", "report-only",
+            f"emitted rows carrying at least one gold dependency{on} — the rows that test "
+            f"SELECTION at all, out of {b.get('n_emitted', 0)}. Their complement is `zero_gold`, "
+            "half of which is legitimate (a goal that needs no premise, which a prover must learn) "
+            "and half of which is GAP-RUNS-009's no-deps-record class: unsolvable by construction, "
+            "because the gold proof cites premises the extraction never recorded"),
+        row("shard.zero_gold_frac", b.get("zero_gold_frac", 0.0), "—", "report-only",
+            f"the complement as a rate{on}. corpus_v2 0.315014, corpus_v3 0.298699 — and neither "
+            "was gated, so the class grew and shrank unremarked. `[S32]` bounds it because the "
+            "deps_v4 repair is what moves it, and a repair nobody measures is a repair nobody can "
+            "show worked"),
+        row("shard.unpointed_gold_frac", b.get("unpointed_gold_frac", 0.0), "—", "report-only",
+            f"{b.get('n_unpointed_gold_slots', 0)} of {b.get('n_gold_slots', 0)} gold slots are "
+            f"pointed at by no `vocab_size + slot` label{on}, so the example PRESENTS the premise "
+            "and supervises nothing on it while still counting as `has_gold` in every eval "
+            "stratum. corpus_v2 shipped 0.045975 and corpus_v3 0.142533 — a 3.1x regression no "
+            "gate, counter or test saw (GAP-M4-002). Its largest single cause, `align.py`'s binder "
+            "demotion, was repaired at S32; this row is what makes the next one visible without an "
+            "audit"),
+        row("shard.unk_row_count", b.get("n_unk_rows", 0), "—", "report-only",
+            f"emitted rows carrying at least one `<unk>`{on}: {b.get('n_unk_in_proof', 0)} in a "
+            f"PROOF, {b.get('n_unk_in_target', 0)} in a target, {b.get('n_unk_in_premise', 0)} in "
+            "a premise slot. The proof count is the one that matters — a gold proof containing a "
+            "character the tokenizer cannot represent is not recoverable from its own encoding and "
+            "can never verify. corpus_v2 shipped 0 in 21,240,825 tokens; corpus_v3 shipped 6,376, "
+            "818 of them inside proofs, because `[S4].unk_rate_max = 0.0` is scoped to a mathlib "
+            "population by `scmd/tok/cli.py` and no gate read it for a 79-source corpus"),
         row("shard.novel_premise_violations", len(detail["novel_premise_violations"]), 0, "== 0",
             "test theorems in the novel_premises split whose premises are ALL seen in training — "
             "the split's own property, checked against the final partition",
@@ -1872,6 +2636,207 @@ def build_measurements(detail: dict[str, Any], gate: dict[str, Any]) -> list[dic
             "content-addressed identity: mathlib rev, REPL commit, ambient version, tokenizer_id "
             "and the build config. What makes '§9's two arms saw the same data' checkable"),
     ]
+    rows += _cross_source_rows(detail, gate, row, on)
+    return rows
+
+
+def _cross_source_rows(detail: dict[str, Any], gate: dict[str, Any],
+                       row: Any, on: str) -> list[dict[str, Any]]:
+    """`[S21]`'s four rows, emitted only by a build that measured them.
+
+    Absent rather than defaulted, exactly as `[S16]`'s emitter does it: a build whose `detail`
+    predates these quantities must render INCOMPLETE, never a green row over a zero nobody counted.
+    The two correctness rows are GATED whenever the judging block declares their bound and
+    report-only when it does not — `[S6]` and `[S8b]` pre-register neither, and inventing a bound
+    for them here would be this emitter deciding a threshold `gates.toml` is the authority on.
+    """
+    out: list[dict[str, Any]] = []
+    if "cross_source" in detail:
+        x = detail["cross_source"]
+        want = gate.get("cross_library_dup_frac_max")
+        partition = ("The two extra-row counts PARTITION the "
+                     f"{x['n_rows'] - x['n_names']} rows that repeat a name: "
+                     f"{x['n_cross_source_extra_rows']} of a name several libraries declare, "
+                     f"{x['n_intra_source_extra_rows']} of a name only one does — mathlib's own "
+                     "`decls.txt` carries 9 of the latter and gating them at 0 would fail on "
+                     "mathlib alone, which is why the unit is CROSS-source pairs")
+        halves = (f"{x['n_name_collision_pairs']} source-pairs over names two libraries both "
+                  f"declare + {x['n_statement_pairs']} cross-source statement near-duplicates "
+                  f"(Jaccard >= 0.9) under DIFFERENT names, which is what upstreaming renames "
+                  f"produce and no name check sees. Statement half ran: "
+                  f"{x['statement_half_ran']} over {x['n_statements_read']} statements in "
+                  f"{x['wall_s']}s ({x['n_dense_indexed']} indexed declarations too lexically "
+                  f"common to block on, compared exhaustively). Resolution "
+                  f"{x['dup_resolution']!r}{on}")
+        # The COUNT is report-only in every block since 2026-08-18, and the FRACTION is what `[S21]`
+        # gates. Both ship: a fraction alone can hide a large absolute number behind a large corpus,
+        # which is the failure `near_dup_frac` avoids only because `n_test` is small.
+        out.append(row("shard.cross_library_dup_count", x["count"], "—", "report-only",
+                       f"{halves}. REPORT-ONLY since S21e — the gated row is "
+                       f"`shard.cross_library_dup_frac`, and this is its absolute size. "
+                       f"{partition}"))
+        # ABSENT RATHER THAN DEFAULTED, and scoped to this ROW rather than to the block: a `detail`
+        # written before `n_dup_decls` existed must not produce a green 0.0 here, and must equally
+        # not cost the six rows below it, which it did measure.
+        frac_why = (f"{x.get('n_dup_decls')} of {x['n_names']} emitted declarations are in at least one "
+                    f"cross-source duplicate, by either half. A ROW fraction, mirroring "
+                    f"`near_dup_frac` = `n_near_dup / n_test`: pairs over rows would not be a "
+                    f"fraction of anything, since one name in six libraries is 15 pairs and 6 rows "
+                    f"and only the second is bounded by the corpus. The NAME half reads 0 by "
+                    f"construction here — `mathlib_wins` drops the loser's block in "
+                    f"`build_examples` before it can be emitted — so what this bounds in practice "
+                    f"is the STATEMENT half, for which there is no drop path in any module{on}")
+        if "n_dup_decls" not in x:
+            pass
+        elif want is None:
+            out.append(row("shard.cross_library_dup_frac", x["frac"], "—", "report-only",
+                           f"{frac_why}. REPORT-ONLY here: only `[S21]` pre-registers a bound."))
+        else:
+            out.append(row("shard.cross_library_dup_frac", x["frac"], float(want), "<=",
+                           frac_why, x["frac"] <= float(want)))
+        # `shard.yield_vs_v2` — `[S21]`'s yield rule, pre-registration table row 22 (written as row
+        # 17 on 2026-08-11, before any sweep; renumbered at the 2026-08-16 reconciliation). The
+        # baseline and the bar are both pinned in `[S21.thresholds]`; nothing here chooses either.
+        # GATED only when the judging block declares `yield_refuse_below` AND the build draws rows
+        # from more than one library: a single-source build is corpus_v2 or a re-derivation of it,
+        # and judging corpus_v2 against corpus_v2 would fail every legacy rebuild at 1.000000. A row
+        # count is a property of the artifact, not a model score, so measuring it against v2 is not
+        # the cross-`ambient_version` comparison `[S21]` forbids.
+        v2_base = int(gate.get("yield_baseline_examples", 192836))
+        yield_ratio = round(detail["n_examples"] / v2_base, 6) if v2_base else 0.0
+        yield_bar = gate.get("yield_refuse_below")
+        yield_applies = yield_bar is not None and int(x["n_sources"]) > 1
+        out.append(row(
+            "shard.yield_vs_v2", yield_ratio,
+            float(yield_bar) if yield_applies else "—", ">=" if yield_applies else "report-only",
+            f"{detail['n_examples']} emitted against corpus_v2's {v2_base} "
+            f"(`[S21.thresholds].yield_baseline_examples`){on}. "
+            + (f"GATED: `yield_refuse_below` = {float(yield_bar)} refuses the freeze below it, and "
+               f"the ladder's bands are {gate.get('yield_ladder')}. The rule was pre-registered "
+               f"before the sweep (table row 22), so this number selects a rung rather than a rung "
+               f"being chosen to fit it."
+               if yield_applies else
+               f"REPORT-ONLY: {'the judging block pins no `yield_refuse_below`' if yield_bar is None else 'this build draws rows from one library'}, so it is corpus_v2 or a "
+               f"re-derivation of it and the rule does not apply — judging corpus_v2 against itself "
+               f"would fail every legacy rebuild at 1.000000."),
+            (not yield_applies) or yield_ratio >= float(yield_bar)))
+        configured = list(detail.get("sources", ()))
+        # Only exclusions for sources THIS build configured. A two-source pilot does not owe an
+        # accounting for the 77 it never enumerated.
+        excl = {n: r for n, r in (detail.get("source_exclusions") or {}).items()
+                if n in set(configured)}
+        basis = (f"libraries contributing at least one emitted row, of {len(configured)} configured "
+                 f"({', '.join(configured) or 'none'}){on}")
+        if not gate.get("source_accounting"):
+            out.append(row("shard.source_count", x["n_sources"], "—", "report-only",
+                           f"{basis}. Report-only: only `[S21]` pre-registers the accounting "
+                           "identity, and inventing one here would be this emitter deciding a rule "
+                           "`gates.toml` is the authority on"))
+        else:
+            per_src = set(detail.get("examples_per_source", {}))
+            missing = sorted(set(configured) - set(excl) - per_src)
+            #: The libraries the rule actually requires to emit — every configured source that is
+            #: NOT excluded and DID emit. `x["n_sources"]` cannot serve here: it counts owners of
+            #: emitted rows, so an excluded source that emitted inflates it by exactly as much as a
+            #: required source that vanished deflates it.
+            required_emitters = (per_src & set(configured)) - set(excl)
+            emitting_excluded = sorted(per_src & set(excl))
+            out.append(row(
+                "shard.source_count", x["n_sources"], f"{len(configured)} - {len(excl)} excluded",
+                "==",
+                f"{basis}. THE ACCOUNTING IDENTITY, `[S21]`: every configured source either "
+                f"contributes >= 1 emitted example or is named in "
+                f"`config/sources/v3-exclusions.json` with a reason, and "
+                f"`shard.source_count + |exclusions|` equals the configured count. "
+                f"{x['n_sources']} + {len(excl)} vs {len(configured)}"
+                + (f". UNACCOUNTED: {', '.join(missing)}" if missing else "")
+                + (f". EXCLUDED YET EMITTING: {', '.join(emitting_excluded)}"
+                   if emitting_excluded else "")
+                + ". This bounds no SIZE and cannot be met by choosing which sources to keep — "
+                "both branches are green and a corpus may legitimately shrink. What it forbids is "
+                "a source vanishing silently, which `cmd_selfcheck`'s one `Path(...).is_dir()` "
+                "cannot see (WR-103). THE VERDICT IS BOTH CLAUSES, not the sum alone: `n_sources` "
+                "counts every library owning an emitted row INCLUDING an excluded one, so a source "
+                "that vanished and a source excluded-but-emitting CANCEL in the arithmetic. "
+                "Measured on the 2026-08-18 probe, exactly that: `game` emitted nothing and "
+                "`manual` — excluded `not_a_proof_corpus` — emitted one row, 67 + 12 = 79 balanced, "
+                "and the row would have read PASS while printing UNACCOUNTED: game in its own "
+                "reason. The identity now compares the REQUIRED emitters",
+                not missing and len(required_emitters) + len(excl) == len(configured)))
+        out.append(row("shard.cross_source_dropped_rows",
+                       int((detail.get("build") or {}).get("n_cross_source_loser", 0)),
+                       "—", "report-only",
+                       f"blocks NOT emitted because another library owns the name under "
+                       f"`dup_resolution = {x['dup_resolution']!r}`. This is the resolution "
+                       f"EXECUTED, and it is reported because a screen that deletes rows from a "
+                       f"gated count and reports nothing is the WR-92 shape — these rows come out "
+                       f"of `shard.n_examples`. It is also why "
+                       f"`shard.cross_library_dup_count`'s NAME half now reads 0 by construction: "
+                       f"the resolution removes the pair rather than the gate tolerating it. The "
+                       f"statement half (different names, Jaccard >= 0.9) has no name to resolve "
+                       f"by and can still fail{on}"))
+        out.append(row("sources.excluded_count", len(excl), "—", "report-only",
+                       f"configured sources expected to contribute nothing, with reasons: "
+                       f"{'; '.join(f'{n}={r}' for n, r in sorted(excl.items())) or 'none'}. "
+                       f"Report-only and listed in `required_measurements`, following `[S19]`'s "
+                       f"`sources.excluded_generated_bytes` doctrine: the exclusion is AUDITABLE "
+                       f"rather than a number that quietly shrank{on}"))
+    cov = (detail.get("build") or {}).get("own_name_by_source") or {}
+    if cov:
+        # GAP-M2-023's option (c). REPORT-ONLY and it is meant to be: option (a) removed the cause
+        # this measures the residue of, and no bound for the residue was pre-registered, so putting
+        # one here would be this emitter deciding a threshold `gates.toml` is the authority on.
+        rates = {s: (v[0] / v[1] if v[1] else 1.0) for s, v in cov.items()}
+        worst = min(rates, key=lambda s: rates[s])
+        drops = (detail.get("build") or {}).get("n_unbuilt_module", 0)
+        out.append(row(
+            "shard.own_name_coverage_min", round(rates[worst], 6), "—", "report-only",
+            f"the lowest per-source fraction of EMITTED declaration names that appear in that "
+            f"source's OWN `env-names` table, over {len(rates)} source(s): {worst} at "
+            f"{rates[worst]:.4f} ({cov[worst][0]} of {cov[worst][1]}). GAP-M2-023, DISCLOSED "
+            f"rather than gated. The dominant cause — a module with no `.olean`, whose names "
+            f"cannot be in the table at all — was removed from this build by option (a), which "
+            f"dropped {drops} block(s); what is left is the part that repair is blind to, and the "
+            f"entry names a source it cannot explain (`flt`: 0 unbuilt modules, 243 missing "
+            f"names). Where this is below 1.0 the shard carries rows whose gold premises were "
+            f"resolved against a table that did not hold them, and `sufficiency_frac` cannot see "
+            f"it, because it is checked against the same truncated `deps.jsonl`. Sources with no "
+            f"table are skipped, never counted at zero{on}"))
+    if "examples_per_source" in detail:
+        per = detail["examples_per_source"]
+        total = sum(per.values())
+        out.append(row("shard.examples_per_source", ";".join(f"{k}={per[k]}" for k in sorted(per)),
+                       "—", "report-only",
+                       f"emitted ROWS per library, counted positionally over `decls.txt` because "
+                       f"9 names repeat in mathlib alone and `{{name: index}}` is always wrong "
+                       f"here. Sums to {total} of {detail['n_examples']} — a COMPLETENESS check "
+                       f"(every row attributed), not evidence any row went to the right library: "
+                       f"the shard records no per-row provenance, so attribution is per NAME and "
+                       f"is exact exactly when `shard.cross_library_dup_count` is 0{on}"))
+    if "emitted_sorry" in detail:
+        s = detail["emitted_sorry"]
+        want_s = gate.get("emitted_sorry_count_max")
+        src = (f"emitted declarations whose proof source contains `sorry`. The count is the UNION "
+               f"of two detectors and {s['atom_count']} of them are seen by the atom lexer. The "
+               f"raw whole-word scan runs unconditionally beside the lexer as defence-in-depth: a "
+               f"lexer defect under-reports on a zero-tolerance correctness gate (GAP-M1-007's "
+               f"char-literal desync was exactly that class, on exactly the tactic and parser "
+               f"files corpus_v3 adds), while the raw scan cannot under-report whatever the "
+               f"lexer's state machine does. A gap between the two rows is comment and "
+               f"string-literal text — or the next lexer defect, made visible{on}")
+        if want_s is None:
+            out.append(row("shard.emitted_sorry_count", s["count"], "—", "report-only",
+                           f"{src}. REPORT-ONLY here: only `[S21]` pre-registers a bound"))
+        else:
+            out.append(row("shard.emitted_sorry_count", s["count"], int(want_s), "<=", src,
+                           s["count"] <= int(want_s)))
+        out.append(row("shard.emitted_sorry_atom_count", s["atom_count"], "—", "report-only",
+                       "the precise half of the row above — `sorry` as an identifier the atom "
+                       "lexer saw, strings and comments already excluded. Below the gated count by "
+                       "the number of proofs mentioning the word in prose only; any further "
+                       "divergence is the raw scan catching a lexer defect (GAP-M1-007's class), "
+                       "which is what keeps this row worth reporting beside the union"))
+    return out
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -1891,6 +2856,12 @@ def build_parser() -> argparse.ArgumentParser:
     f2.add_argument("--records", default="")
     f2.add_argument("--deps", default="")
     f2.add_argument("--lp", type=int, default=LP)
+    f2.add_argument("--which", default="",
+                    help="comma-separated tokenizer artifacts to curve Lp against; default is "
+                         "TRAINABLE (ms32k,ms16k). `premise.under_lp_frac` counts TOKENS, so it is "
+                         "a statement about ONE artifact — a corpus built with ms16kv4 must be "
+                         "measured with ms16kv4 or the row describes a budget the corpus does not "
+                         "have")
     f2.add_argument("--bank", default="",
                     help="S7b hypo bank dir — turns on [S8b]'s MIXED-population ladder")
     f2.add_argument("--name-lp", type=int, default=8,
@@ -1910,6 +2881,17 @@ def build_parser() -> argparse.ArgumentParser:
     bd.add_argument("--records", default="")
     bd.add_argument("--deps", default="")
     bd.add_argument("--which", default="ms16k", help="tokenizer artifact (the pilot's, §8.2)")
+    bd.add_argument("--refuse-unk", action="store_true",
+                    help="REFUSE any row whose emitted arrays carry an <unk> (proposal P2). Off by "
+                         "default: corpus_v1/v2/v3 were built without it and must stay rebuildable. "
+                         "A proof carrying a character the tokenizer cannot represent is not "
+                         "recoverable from its own encoding and can never verify, which is why this "
+                         "is the one criterion `doc/corpus-quality-criteria.md` makes a refusal "
+                         "rather than a cap")
+    bd.add_argument("--drop-list", default="",
+                    help="JSON drop list from the gold-oracle screen (GAP-RUNS-009 option (e)): "
+                         "declarations whose own gold proof the verifier could not justify against "
+                         "their own BASE. An INPUT — the build verifies nothing itself")
     bd.add_argument("--seed", type=int, default=0)
     bd.add_argument("--limit", type=int, default=0, help="stop after N parsed blocks")
     bd.add_argument("--near-dup-threshold", type=float, default=0.9)
@@ -1919,7 +2901,47 @@ def build_parser() -> argparse.ArgumentParser:
                          "under corpus_root, consulted when present")
     bd.add_argument("--no-hypo-bank", action="store_true",
                     help="build without the bank even where one exists (the pre-join S6 corpus)")
+    # Which block's thresholds judge this build, in `--stage`'s `assemble` sense. DERIVED, not
+    # defaulted: with the flag absent, `cmd_build` reads the measured `xdup.n_sources` — more than
+    # one library contributing an emitted row selects `[S21]`, else `[S6]`, so `make shards` and
+    # every S6/S8b re-derivation (single-source by construction) keep producing exactly the rows
+    # they produced before the flag existed. An EXPLICIT S6/S8b is refused on a multi-source build:
+    # under those blocks the two `[S21]` correctness rows fall to report-only, and a corpus with
+    # cross-library duplicates or a `sorry`-bearing proof would render GREEN with
+    # `cross_library_dup_count_max = 0` never evaluated — the silent-green hazard the derivation
+    # exists to remove.
+    bd.add_argument("--names-dir", default="",
+                    help="dir holding env_names_v1.<source>.tsv — GAP-M2-023's disclosure row. "
+                         "REQUIRED for a multi-source build; there is no default because the "
+                         "tables are not under corpus_root and every v3 pass passes them by path")
+    bd.add_argument("--stage", default=None, choices=("S6", "S8b", "S21"))
+    bd.add_argument("--sig", default="", choices=("", "d8", "tele", "cdepth", "cdepthground", "cdepthrand"),
+                    help="S30: append the signature-key channel to every premise slot's REST "
+                         "(family per scmd.data.premise.SIG_FAMILIES). Changes corpus_id. "
+                         "every `cdepth*` family reads the sibling bank sigkeys_cdepth_v1, not sigkeys_v1.")
+    bd.add_argument("--sigkeys", default="",
+                    help="sigkeys.jsonl path (default: the sigkeys corpus artifact). Its sha "
+                         "folds into corpus_id when --sig is set.")
     bd.set_defaults(func=cmd_build)
+
+    sa = sub.add_parser("spans-audit", help="[S25]: the sixth array audited — bytes, identity, "
+                                            "re-derivation, and the mask rows")
+    sa.add_argument("--shard", required=True, help="the spans-bearing shard dir (e.g. corpus_v2s)")
+    sa.add_argument("--against", default="",
+                    help="corpus_v2's manifest.json — turns on the five-array identity row")
+    sa.add_argument("--control", default="",
+                    help="manifest of a same-inputs build at the refactor's PARENT — separates "
+                         "input evolution from refactor drift (the S15 control methodology)")
+    sa.add_argument("--records", default="")
+    sa.add_argument("--deps", default="")
+    sa.add_argument("--hypo-bank", default="")
+    sa.add_argument("--which", default="ms16k", help="tokenizer artifact the shard was built with")
+    sa.add_argument("--sample", type=int, default=2000, help="re-derivation sample size")
+    sa.add_argument("--seed", type=int, default=0)
+    sa.add_argument("--mask-batches", type=int, default=100,
+                    help="seeded 16-row batches for the corrupt(p_tac=1.0) rows")
+    sa.add_argument("--out", default="", help="output dir (default $data_root/data/s25_v1)")
+    sa.set_defaults(func=cmd_spans_audit)
 
     bm = sub.add_parser("bm25", help="S7: the k1/b sweep, the gap, and the exclusion gate")
     bm.add_argument("--records", default="")
@@ -1994,7 +3016,7 @@ def build_parser() -> argparse.ArgumentParser:
     asm.set_defaults(func=cmd_assemble)
 
     dp = sub.add_parser("data-path", help="resolve a pass directory (the Makefile uses this)")
-    dp.add_argument("key", choices=sorted(MEASURE_DIRS) + ["shards"])
+    dp.add_argument("key", choices=sorted(MEASURE_DIRS) + list(SHARD_KEYS))
     dp.add_argument("--file", default="")
     dp.set_defaults(func=cmd_data_path)
 

@@ -14,7 +14,7 @@ deliberately gates nothing.
 \centering\footnotesize
 \begin{threeparttable}
 \caption{Training runs on \code{node1} as of \reportdate.}\label{tab:runs}
-\begin{tabular}{@{}llll>{\raggedright\arraybackslash}p{5.4cm}@{}}
+\begin{tabular}{@{}llll>{\raggedright\arraybackslash}p{5.0cm}@{}}
 \toprule
 run & arm & epochs & state & what it is for \\
 \midrule
@@ -23,28 +23,61 @@ run & arm & epochs & state & what it is for \\
 \code{s16-scmd-lr6e4} & diffusion & 20 & complete & the peak-LR arm (\wrfind{WR-60}) \\
 \code{s17-pilot40m-scmd} & diffusion & 100 & complete\tnote{b} & R4's diffusion arm \\
 \code{s17-pilot40m-ar} & matched AR & 100 & complete\tnote{c} & R4's baseline \\
+\code{s18-main150m} & diffusion & 100 & complete\tnote{d} & main-150M, \gategate{S18} --- \textbf{pointer-blind}, void as a scale result \\
+\code{s27-pilot40m-smoke} & diffusion & 1.2 & complete\tnote{e} & \gategate{S27} rung 1, the control half (\code{corpus\_v2}) \\
+\code{s27-main150m-smoke} & diffusion & 1.2 & complete\tnote{e} & \gategate{S27} rung 1, main on \code{corpus\_v2\_ms32k} \\
+\code{s29-main150m} & diffusion & 100 & \textbf{running}\tnote{e} & \gategate{S29} --- the corrected main-tier spend \\
 \bottomrule
 \end{tabular}
 \begin{tablenotes}\footnotesize
 \item[a] Read on \emph{both} arms deliberately: \code{plan/P8-gate/caveats.md} \S3 records that an
   ablation run only where it will pass ``looks like diligence''.
 \item[b] Started 2026-08-05T22:23Z, reached step \num{263800} at 2026-08-07T12:16Z, across the fault
-  of \cref{sec:conv-fault}: \textbf{33.76\,h} of training wall clock, i.e.\ \derived{1.41} days,
-  against the \derived{1.38} this report derives
-  from \gategate{S16}'s pinned rate (\wrfind{WR-72}).
+  of \cref{sec:conv-fault}: \textbf{33.76\,h} of training wall clock (wall to the last checkpoint
+  plus the resumed segment, \num{121519}\,s; \gategate{S16} records the same arm as \meas{33.67}\,h
+  $= 263{,}800 \times 459.5$\,ms, and 33.95\,h across both segments including the 11.4\,min re-done
+  --- three definitions, one arm), i.e.\ \derived{1.41} days, against the \derived{1.38} this report
+  derives from \gategate{S16}'s pinned rate (\wrfind{WR-72}).
 \item[c] Started 2026-08-07T12:37Z, 21 minutes after the diffusion arm finished, and reached step
   \num{263800} at 2026-08-08T23:13Z: \meas{34.60\,h}, \derived{1.442} days. Clean: one \code{start},
   no resume. \textbf{So the pair is a measurement and not a doubling} --- \meas{68.36}\,h $=$
   \derived{2.848} days, where the previous revision, with one arm still running, reported
   \derived{2.81} as $2 \times \derived{1.41}$.
-  \textbf{No stage report has been emitted
-  for either arm}, so every figure \gategate{S17} will carry is \pendat{S17} in this report. What is
+  \textbf{No stage report will be emitted
+  for either arm}: \gategate{S17} was retired unrun on 2026-08-11 and ``will not emit'', so every
+  figure it would have carried lives in the committed fixtures of \cref{app:experiments} and keys no
+  gate; the \pendat{S17} this report once wrote here is permanent. What is
   committed about the pair is now more than the incident record of \cref{sec:conv-fault}: the
   held-out curves of \cref{sec:conv-curves} and the pass@1 pair of \cref{sec:eval-armpair}, neither
   of which keys a gate. The \code{state} column
   is this report's reading and not the store's: \emph{both} rows still read
   \code{status = 'running'}, \code{finished\_at = NULL} there, \emph{including both complete ones},
   for the reason \cref{sec:training-guarantees} gives (\wrfind{WR-71}).
+\item[d] Started 2026-08-12T17:00Z under the amended \gategate{S18} refusal (\cref{sec:after-s18}),
+  at micro-batch 8, \meas{\num{145353217}} parameters, \code{corpus\_id} \code{9831f3a0...}, MFU
+  \meas{0.6466}; reached step \num{263800} at 2026-08-16T12:59:47Z --- \meas{26.09} epochs/day
+  against a pin of 25.28 (in band), peak \code{vram\_peak\_gb} \meas{14.206} against a pinned
+  13.870 (\meas{12.609} $\times 1.10$, a bench figure with no optimizer moments and no EMA shadow),
+  threshold not moved (\gapid{GAP-RUNS-015}). \textbf{And it never read a pointer
+  label}: \code{ptr\_frac\_gold} \meas{0.0} at every one of its \num{263800} steps, because its
+  config paired the 32k-vocabulary model with the 16k-encoded shard (\gapid{GAP-RUNS-016},
+  \cref{sec:after-s18}). Its held-out NELBO at the terminal checkpoint (a probe,
+  \code{s18\_v1/heldout/probe-263800.json}; its row count is not recorded in
+  \code{doc/main150m-eval.md}) is \meas{0.2572} against the pilot's full-pass \meas{0.2251} ---
+  worse, at three times the parameters --- which is what a model that cannot
+  select premises looks like on the loss. The store is closed; these numbers are read from it, not
+  from an emitted report, and no \code{reports/S18-*} exists at \code{\reportcommit}.
+\item[e] The correction ladder (\cref{sec:after-ladder}). The two \gategate{S27} smokes are 3{,}125
+  steps each --- 200{,}000 examples, $\sim$1.2 epochs of the training intersection --- on 2026-08-16,
+  and their gated rows are the instruments \gategate{S18} lacked: per-shard gold-pointer bands, the
+  gold-control, loss-fell; both arms landed inside them (pilot peak \meas{10.831}\,GB, main
+  \meas{14.135}\,GB, read from the S27 gap ledger and \gategate{S29}'s block --- \textbf{the S27
+  report itself is not in \code{reports/} at \reportcommit\ and \code{SCOREBOARD.md} carries no S27
+  row}, so ``green'' is the launch record's word, not the scoreboard's).
+  \code{s29-main150m} started 2026-08-17 on \code{corpus\_v2\_ms32k}
+  (\meas{\num{264400}} steps at \meas{2644} per epoch over a \num{169166}-row intersection) and had
+  reached step 587 when this revision was built, at a step time indistinguishable from
+  \code{s18-main150m}'s; its state is this report's reading of the job board, not the store's.
 \end{tablenotes}
 \end{threeparttable}
 \end{table}
@@ -55,7 +88,11 @@ that failed at 33 and cannot detect a memory error, so diagnose first''}). That 
 call and this report does not re-argue it; what the report owes the reader is the exposure it
 leaves standing, which is \cref{sec:conv-fault} in full --- non-ECC memory that has failed detection
 twice in five days corrupts silently, so the failure mode these runs were exposed to is not a crash
-but a result, and completing them does not retire it.
+but a result, and completing them does not retire it. The skip is now a recorded decision, not an
+omission: \wrfind{WR-83} was closed on 2026-08-11 against a dated risk-acceptance beside
+\gategate{S18.thresholds} (``non-ECC memory, two POST memory-detection failures in five days on
+record --- in favour of calendar time''), and \code{s18-main150m}'s 3.83 days and
+\code{s29-main150m} run under it.
 
 \subsection{The 20-epoch smoke, and its one red row}\label{sec:conv-smoke}
 
@@ -73,7 +110,7 @@ session \code{2026-08-05T214940Z}. Nineteen complete epochs per arm.}\label{tab:
 \toprule
 row & measured & bound & verdict \\
 \midrule
-\code{run.epochs\_per\_day}   & \meas{62.074}    & $63.57 \pm 15\%$ & pass \\
+\code{run.epochs\_per\_day}   & \meas{62.074}    & $63.57 \pm 15\%$\tnote{$\dagger$} & pass \\
 \code{run.peak\_vram\_gb}     & \meas{10.842}    & $\le 11.533$ & pass \\
 \code{run.grad\_norm\_settled}& \meas{189.499}   & $\le 5.0$ & \textcolor{red}{\textbf{fail}} \\
 \code{run.grad\_norm\_sustained\_report\_only}& \meas{3.554} & report-only & --- \\
@@ -87,6 +124,9 @@ row & measured & bound & verdict \\
   are checkable from a run's own record; \code{RunRow} stores a \code{config\_hash} rather than the
   config, so \code{autocast}, \code{compile\_model}, \code{flex\_cross\_attention},
   \code{model\_tier}, \code{shard}, \code{source} and \code{tokenizer} are not.
+\item[$\dagger$] The committed report was judged against 63.57; the pin was re-derived to 72.62 the
+  same day (\gategate{S16}, \gapid{GAP-RUNS-004}'s hold-out; \cref{sec:training-holdout}), and
+  62.074 sits inside both bands.
 \end{tablenotes}
 \end{threeparttable}
 \end{table}
@@ -130,12 +170,18 @@ failing gated row. The durable repair is a decision that belongs to whoever sets
 bar: amend the clause to say \textsc{peak} (and 5.0 is then far too tight --- the stable AR arm reads
 8.87), or re-instrument the gated row onto the sustained quantity (and 5.0 is then about right, with
 3.55 passing and 429.31 failing). \Cref{tab:r8} is the evidence that decision should be taken in
-front of.
+front of. \gategate{S17} was retired before it was taken, and no successor block ---
+\gategate{S18}, \gategate{S27}--\gategate{S29} --- carries an R8 row at all, so the decision is
+still owed to whoever next pre-registers one; \gapid{GAP-RUNS-007} stays
+\code{open-measured-at-S16}.
 
 \paragraph{The peak-LR arm is the same table read as an experiment.}
 \S8.2 specifies $6\mathrm{e}{-4}$ for the pilot and \code{configs/pilot40m.toml} ships
-$3\mathrm{e}{-4}$, an undisclosed halving that is open finding \wrfind{WR-60}. The smoke ran both:
-final loss \meas{0.1973} at $3\mathrm{e}{-4}$ against \meas{0.2158} at $6\mathrm{e}{-4}$, and
+$3\mathrm{e}{-4}$, a halving that was undisclosed until 2026-08-13 and is now a recorded decision
+in the config itself (\wrfind{WR-60}, narrowed to \wrfind{WR-95}; \cref{tab:recipe}). The smoke
+ran both: final loss \meas{0.1973} at $3\mathrm{e}{-4}$ against \meas{0.2158} at $6\mathrm{e}{-4}$
+(last-window means read from \code{node1}'s store; the 0.2158 is in no committed report,
+\wrfind{WR-95}), and
 \cref{tab:r8}'s third row shows the mechanism --- 19 of 547 buckets genuinely above baseline, a
 sustained ratio of 429 rather than 3.55. The config's value is corroborated by the run, which is a
 different and weaker thing than the value having been \emph{chosen} by it; the disclosure at the
@@ -165,7 +211,8 @@ argmax choose the same \emph{slot}) are a counting change over tensors
 and an arm that has them cannot be compared with one that does not.
 
 Third, and newly measured: \textbf{the gold rate this ratio is taken against is itself depressed by
-label construction} (\gapid{GAP-M4-002}). \meas{\num{19748}} of \code{corpus\_v2}'s
+label construction} (\gapid{GAP-M4-002}, \code{hyperlolipop} 2026-08-07,
+\code{tests/\allowbreak fixtures/\allowbreak missing\_gold.json}). \meas{\num{19748}} of \code{corpus\_v2}'s
 \meas{\num{429538}} gold slots --- \meas{4.60\%}, over \meas{4620} rows --- are pointed at by no
 pointer label at all, because the label builder makes three deliberate single-safe drops that no
 counter ever aggregated: \code{dep\_occurrences} demotes case-alternative labels and \code{name :=}
@@ -230,17 +277,32 @@ the checkpoint cadence already bounds it to minutes. It is a silently corrupted 
 \end{wrbox}
 
 \paragraph{A defect the incident exposed, and it is the dangerous one.}
-\code{resolve\_device} (\code{scmd/train/run.py:495}) ends
+\code{resolve\_device} (\code{scmd/train/run.py:509}) ends
 \code{return "cuda" if torch.cuda.is\_available() else "cpu"} --- a \emph{silent} fallback. With the
 card gone, a relaunch of the matched-AR arm resolved to \code{cpu}, and the only thing that stopped
 it from training \textbf{R4's baseline on CPU and reporting it as the baseline} was the unrelated
-\code{perf.flex\_cross\_attention} guard at \code{run.py:1134}, which refuses a non-CUDA device for a
+\code{perf.flex\_cross\_attention} guard at \code{run.py:1319}, which refuses a non-CUDA device for a
 \emph{performance} reason. With that flag off the arm runs --- slowly, and produces a garbage
-comparison nothing downstream would flag. R4 is the gate that kills the project, so a baseline that
-quietly trained on the wrong device is the worst available failure mode. A real device precondition
+comparison nothing downstream would flag. R4 was at the time the gate that would kill the project,
+so a baseline that quietly trained on the wrong device was the worst available failure mode.
+\textbf{This one landed} (2026-08-11, \code{1794876}), and it landed for the successor runs rather
+than for R4: the decision record named it the item that should land before any of the three
+priorities launches a multi-day run. A real device precondition
 belongs \emph{before} the fallback, not downstream of a perf flag; \code{check\_host\_allows} sits
 one function below and already exempts CPU runs deliberately, so the shape is a
 \code{require\_cuda}-style spec key rather than a new mechanism (\hyperref[find:f17]{F-17}).
+
+\emph{What landed (2026-08-11, \code{1794876}), in the shape proposed.} \code{run.require\_cuda} is
+a spec key checked \emph{where the fallback lives} --- \code{resolve\_device} now refuses any
+non-CUDA resolution before anything is allocated, including an explicit \code{device = "cpu"}, not
+merely the silent \code{"auto"} path. It is \code{true} in \code{pilot40m.toml} (which
+\code{ar40m.toml} includes, so both arms inherit the refusal) and in \code{main150m.toml}, and
+\code{false} in \code{base.toml} so the smoke and tiny configs stay run-anywhere. \textbf{One
+addition the finding did not ask for is the one that makes it a guarantee rather than a habit}: the
+key joins \code{MATCHED\_FIELDS}, which costs nothing because both arms already inherit it and
+converts \emph{``the two arms happen to agree on the device rule''} into \emph{``the two arms are
+checked to agree''}. That is the same move \cref{sec:eval-verdict} records for \code{--arm} --- a
+declaration checked against reality rather than a switch trusted to be set right.
 
 \paragraph{And a second operational defect, whose damage is already done.}
 \code{ckpt.retain} $= 16$ with \code{pin\_first} $= 16$ means the diffusion arm holds checkpoints for
@@ -284,7 +346,7 @@ late-window slope & \meas{$-6.02$e-04}/ep ($t = -11.55$) & \meas{$-3.85$e-04}/ep
 \code{grad\_norm\_preclip} into the tail & \textbf{rising} to \meas{0.581} & \textbf{falling} to \meas{0.147} \\
 steps clipped & \meas{1.776\%} & \meas{0.0996\%}\tnote{a} \\
 \code{ptr\_frac\_pred} / gold & \meas{0.8597} --- from \emph{below} & \meas{1.00068} --- from \emph{above} \\
-run health & crash $+$ resume at step \num{253249} & clean; no resume \\
+run health & crash $+$ resume from the epoch-96 checkpoint at step \num{253248} & clean; no resume \\
 \bottomrule
 \end{tabular}
 \begin{tablenotes}\footnotesize
@@ -332,7 +394,7 @@ decides whether there is room for longer training. That question was open when t
 written and \textbf{is now closed on both arms} --- over 32 checkpoints each rather than three
 points, on \meas{\num{24029}} rows rather than 512 --- which is \cref{sec:conv-curves}. The 512-row
 figure is superseded by the full pass rather than contradicted by it: \meas{0.2360} against
-\meas{0.225133} is \derived{4.7\%}, and the smaller probe was labelled a probe.
+\meas{0.225133} is \derived{4.6\%} of the probe's value, and the smaller probe was labelled a probe.
 
 One design detail is worth transcribing because the obvious implementation cannot work. The curve
 uses \textbf{common random numbers} --- the same rows, the same corruptions (drawn once and reused
@@ -449,6 +511,12 @@ now: it is in the resolved run config, so it moves \code{config\_hash}, which is
 touches those configs for an independent reason. The durable rule is narrower than ``retain more'':
 a run whose purpose is to be measured \emph{over its length} must retain enough checkpoints to
 locate an extremum, and 16-of-100 at the two ends cannot locate one in the middle.
+\emph{What landed (2026-08-10, \code{14be7ed}).} \code{configs/main150m.toml} raised \code{retain}
+$16 \to 64$ on the one occasion the rule allowed --- no main run existed to resume, so the hash
+moved at the only moment it was free --- and \code{s18-main150m} retained 80 of 100 epochs (1--16
+and 37--100; 17--36 still destroyed, named in the config rather than left to be rediscovered).
+\code{pilot40m.toml} stays at 16, deliberately: \gategate{S28} pins it unchanged as the reproduction
+control. The mirror-as-supervised-job and the ``every $N$th epoch'' shape are still undecided.
 
 \subsection{Sampling accuracy: the geometry decides it before the sampler does}\label{sec:conv-pad}
 
@@ -480,7 +548,10 @@ record of where it stopped. So \meas{98.77\%} of the diffusion objective's signa
 is \code{<pad>}'', the median gold proof is \meas{11} tokens in a 384-position block, and the tail is
 resolved by the sampler's \code{forced} fallback rather than by anything ranked. This also reframes
 R9: \code{ptr\_frac\_gold} $\approx 0.0062$ is a rate over positions that are 98.8\% pad, while among
-\emph{content} positions the gold pointer rate is \meas{8.51\%} --- 82$\times$ higher. \Cref{tab:s16}'s
+\emph{content} positions the gold pointer rate is \meas{8.51\%} --- \derived{13.7$\times$} the
+training loop's marginal, and \derived{82$\times$} the probe's own pad-diluted rate ($12/11{,}505$),
+which is just $1/(1-0.9877)$; the 64 probe rows average 5.25 content tokens against the corpus's
+25.59, so the probe's marginal is not the corpus's and the \emph{ratio} is the point. \Cref{tab:s16}'s
 $0.771\times$ is a ratio of two pad-dominated marginals and is weaker evidence than it looks.
 
 This is \hyperref[find:f13]{F-13} arriving as a measurement on SCMD's own artifacts rather than as a
@@ -507,8 +578,8 @@ premise rest (cap 72) & \meas{23.39} & \meas{19} & \meas{45} & \meas{72} & \meas
 
 \textbf{The decoder's sequence is \meas{93.3\%} pad and the median proof is eleven tokens.}
 \code{references/gpu/notes/optimizations.md} prices the \emph{premise} side of this waste at
-$\sim$35\,\% of training FLOPs and packing at $1.866\times$; the \emph{proof} side is four times
-emptier and appears in none of those estimates, so \cref{tab:flopsplit}'s accounting understates the
+$\sim$35\,\% of training FLOPs and packing at $1.866\times$; the \emph{proof} side is roughly five
+times emptier (\meas{6.7\%} live against \meas{32.5\%}) and appears in none of those estimates, so \cref{tab:flopsplit}'s accounting understates the
 available headroom rather than overstating it. The committed ladder makes the trade explicit:
 $L_y = 256$ truncates \meas{0.74\%} of proofs (\num{1428} rows) for \derived{two thirds} of the
 decoder sequence, and $L_y = 320$ truncates \meas{0.26\%} for \derived{five sixths}. This is a
@@ -524,7 +595,10 @@ the entire suite exercised (\code{SamplerConfig} defaults to 0.0 and \gategate{S
 runs there); above zero they diverge, and \S9 draws every candidate at 0.7 because
 \code{EvalProtocol.\_\_post\_init\_\_} refuses $n > 1$ at temperature 0 (\gapid{GAP-M3-004}).
 
-The mechanism is measured on the real checkpoint: the argmax is \code{<pad>} at \meas{1.0000} of
+The mechanism is measured on the real checkpoint (\code{s16-scmd-lr3e4}, the 20-epoch smoke of
+\cref{tab:s16} --- ``pilot'' in this subsection and the next names the \emph{tier}, not the
+100-epoch arm of \cref{sec:conv-curves}, which did not exist when these were taken): the argmax is
+\code{<pad>} at \meas{1.0000} of
 masked tail positions with p50 $P(\texttt{pad}) = \meas{0.9994}$, so a tail position becomes rankable
 exactly on the $\sim$1.5e-3 of draws that leak --- and because every \emph{non}-leaking tail position
 is held at $-\infty$, those leaks are the only rankable positions left and win the slots. Over
@@ -535,7 +609,7 @@ further tokens the model then genuinely wants given the corrupted context.
 \begin{table}[htbp]
 \centering\footnotesize
 \begin{threeparttable}
-\caption{Three sampler rules on the pilot checkpoint, $T = 0.7$, 16 targets, gold length
+\caption{Three sampler rules on the pilot-tier smoke checkpoint \code{s16-scmd-lr3e4}, $T = 0.7$, 16 targets, gold length
 \meas{10.6} (\code{tools/measure/demask\_recall\_probe.py} on \code{hyperlolipop} against the
 \code{node1} checkpoint --- these are counts over logits, not throughput, so the host does not
 enter; every variant a \emph{subclass}, because \code{sample.py} is on R4's critical
@@ -591,7 +665,15 @@ reading that made 57.3\% into a directional claim (``biases R4 toward SCMD''), o
 construct leaned the other way, and it still declined to conclude, because \textbf{no proxy replaces
 running both arms on identical targets and no AR checkpoint existed}. \code{gates.toml} records the
 direction as \emph{undecided} and pre-registers per-arm counters instead
-(\code{sampler\_pad\_commit\_both\_directions\_report\_only}); this report follows it.
+(\code{sampler\_pad\_commit\_both\_directions\_report\_only}); this report followed it.
+\textbf{Measured since (2026-08-09, \code{node1}, both arms on the same 200 targets;
+\gapid{GAP-M3-005}, \code{open-measured-at-S17}):} the direction is decided, and the ledger says of
+its own earlier reading that it ``had it backwards'' --- \code{live\_after\_first\_pad > 0} on
+\meas{194} of 800 SCMD draws (\meas{24.25\%}) and on \meas{0} of 800 AR draws, and none of the 194
+succeeds. The proxies were measuring the wrong thing; the realised asymmetry is one-sided and levied
+on the diffusion arm, and the same measurement then showed it is not recoverable mass
+(\cref{sec:sampler-passk}). The \code{gates.toml} comment that calls the direction unmeasurable is
+the frozen 2026-08-07 pre-registration, not the current state.
 
 \textbf{And the invariant that landed is one-sided, which the table above cannot show}
 (\gapid{GAP-M3-005}). \code{against\_argmax} counts \emph{content committed where the argmax is
@@ -632,7 +714,8 @@ second as approximate would report a run as inexact on the $\sim$300 positions w
 in fact deterministic. \code{\_quota} and \code{\_topk\_mask} are \emph{called}, never
 reimplemented: \code{argsort}'s tie-break is unspecified and fp32 confidence saturates at 1.0, so a
 second implementation of the selection would be biased in a way no test would catch. Shakedown over
-four real targets, on the same \code{node1} pilot checkpoint read from \code{hyperlolipop}:
+four real targets, on the same \code{node1} pilot-tier smoke checkpoint read from
+\code{hyperlolipop} (recorded only in the landing commit's message, \code{00ba916}; no fixture):
 \meas{113/128} steps exact, with all 13 inexact steps inside the one structurally
 unreachable target --- blocked at position 31 of a 36-token proof by an argmax of \code{<pad>}, which
 is \cref{sec:conv-pad}'s mechanism seen from the decoder side.
@@ -655,7 +738,12 @@ failure, and the committed 0.1075 stands as what that probe measured. What does 
 property the rest of this report relies on everywhere else: that a published number can be
 re-derived from the bytes on disk. \gategate{S17} now pre-registers all three repairs
 (\code{pass1\_payload\_records\_seed}, \code{pass1\_payload\_append\_once}, and per-target counts)
-before its own campaign draws anything.
+before its own campaign draws anything. \emph{What landed (2026-08-07, \code{d44f29c};
+\gapid{GAP-M7-005}, \code{fix-landed-at-S17}).} All of it, plus one thing the entry did not ask
+for: \code{run\_ablations} had threaded \emph{one} generator through five arms --- a generator
+advances, so five arms handed identical batches would have differed and read as an ablation effect
+--- and now re-seeds per arm. Every pass@1 payload from the pilot pair on carries \code{seed} and
+\code{draw\_device}, which is what let \cref{app:experiments}'s host-reproducibility row exist.
 
 \textbf{A gold control was pre-registered beside it, because a measured zero is not interpretable.}
 Substituting the gold proof block for the sampler makes 1.0 the only correct answer; it reads
@@ -727,7 +815,9 @@ runs, so the $n = 64$ campaign would publish a pass@$k$ curve rather than one po
 already paid to compute (\hyperref[find:f18]{F-18}). The S16 probe's own curve is gone for good;
 re-deriving it would cost the probe again.
 
-\textbf{That campaign has since run, and \cref{tab:sampler-passk} is the curve} --- \meas{51{,}200}
+\textbf{A campaign of that shape has since run --- not \gategate{S17}'s FULL protocol, which was
+retired unrun, but the screen's 200-target pass@$k$ --- and \cref{tab:sampler-passk} is the curve}
+--- \meas{51{,}200}
 Lean-verified candidates over 200 targets, four sampler variants, $k$ to 32. The diffusion baseline
 reads \meas{0.10211} at $k = 1$ and \meas{0.17963} at $k = 32$, ever-solving \meas{38} of 200 targets
 across sixty-four draws. This subsection's own \emph{``pass@$k$ is nearly flat''} above, read off
@@ -737,7 +827,7 @@ What it did not anticipate is that a \emph{schedule} change moves the whole curv
 (\cref{sec:sampler-c1}) while removing this subsection's own splice defect does not
 (\cref{sec:sampler-passk}).
 
-Three absences remain, and they differ in kind. Pointer precision and recall
+Two absences remain, and they differ in kind. Pointer precision and recall
 (\cref{sec:conv-r9}) are cheap but \emph{must not} be added mid-campaign, because they change the
 training step. \textbf{The repair-yield curve is worse than unexercised --- it has no producer.}
 \gapid{GAP-M7-004} finds three independent disablers on the path §9 would use: the CLI builds its
@@ -750,6 +840,13 @@ $T = 0$, so a wired campaign would draw candidates at 0.7 and re-denoise them gr
 which no \gategate{S17} \code{required\_measurement} would notice the absence of. That is the shape
 this report keeps finding: a defensive default that skips is indistinguishable from one that
 succeeded (\cref{sec:conv-fault}'s \code{resolve\_device} is the same sentence about a device).
+\emph{What landed (2026-08-09; \gapid{GAP-M7-004}, \code{fix-implemented-at-S17}).} Two of the
+three: \code{run} now \emph{raises} when \code{repair\_rounds > 0} and no repair loop is wired, and
+\code{\_set\_temperature} reaches the repair loop's own sampler. The third stands --- the CLI still
+passes no \code{repair=}/\code{localiser=} and \code{lean\_verifier} runs \code{localise=False} ---
+deliberately, with its price stated (one extra elaboration per failing candidate), and one trap was
+removed alongside: \code{scmd/eval/cli.py} had merged chunks discarding \code{repair\_reasons}, so a
+wired loop would have returned an empty C3 diagnostic. The curve still has no producer.
 
 \begin{litverdict}{convergence and sampling (\cref{sec:gaps-objective}, \cnum{C-14}, \cnum{C-18})}
 \textbf{Confirms:} pre-clip gradient logging is R8's detector by construction and is what makes

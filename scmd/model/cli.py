@@ -137,13 +137,32 @@ def synthetic_batch(cfg: Any, *, examples: int, ly: int | None = None, seed: int
         "premise_mask": lens > 0,
         "y_noisy": torch.full((b, ly), MASK_ID, dtype=torch.long),
     }
+    # S30's channels ride on capability, exactly as `collate` ships them: only for a config that
+    # declares the channel, pad slots all-False/all-pad, node 0 edgeless (the leakage rule holds
+    # even synthetically), no self-edges.
+    if getattr(cfg, "encoder_kind", "set") == "gnn_mp":
+        from scmd.model.premise_graph import R9_CAL_EDGE_DENSITY
+
+        adj = torch.rand(b, cfg.k_max + 1, cfg.k_max + 1, generator=g) < R9_CAL_EDGE_DENSITY
+        adj[:, 0, :] = False
+        adj[:, :, 0] = False
+        diag = torch.arange(cfg.k_max + 1)
+        adj[:, diag, diag] = False
+        real = torch.cat([torch.ones(b, 1, dtype=torch.bool), lens > 0], dim=1)
+        adj &= real.unsqueeze(1) & real.unsqueeze(2)
+        out["slot_adj"] = adj
+    if getattr(cfg, "sig_bag", False):
+        sig = torch.randint(1, cfg.sig_vocab, (b, cfg.k_max + 1, 6), generator=g, dtype=torch.long)
+        sig[:, 1:][~(lens > 0)] = 0
+        out["slot_sig"] = sig
     return {name: t.to(device) for name, t in out.items()}
 
 
 def _forward(model: Any, batch: dict[str, Any]):
     return model(batch["target"], batch["premise"], batch["y_noisy"],
                  target_mask=batch["target_mask"], premise_len=batch["premise_len"],
-                 premise_mask=batch["premise_mask"])
+                 premise_mask=batch["premise_mask"],
+                 slot_adj=batch.get("slot_adj"), slot_sig=batch.get("slot_sig"))
 
 
 # ══ permutation invariance (§5.1) ════════════════════════════════════════════════════════════════
@@ -222,6 +241,13 @@ def permutation_invariance(model: Any, *, perms: int, dtype: str, device: str, s
             batch["premise"][i] = base["premise"][0][p]
             batch["premise_len"][i] = base["premise_len"][0][p]
             batch["premise_mask"][i] = base["premise_mask"][0][p]
+            # The channels relabel WITH the slots — node 0 (the target) is fixed, nodes 1..K
+            # follow p. Equivariance is exactly "conjugate the adjacency, permute the bags".
+            node_p = torch.cat([torch.zeros(1, dtype=torch.long, device=device), 1 + p])
+            if "slot_adj" in batch:
+                batch["slot_adj"][i] = base["slot_adj"][0][node_p][:, node_p]
+            if "slot_sig" in batch:
+                batch["slot_sig"][i] = base["slot_sig"][0][node_p]
         with torch.no_grad(), ctx:
             out = _forward(model, batch).to(torch.float64)
         local = out[0]
@@ -274,6 +300,11 @@ def pad_slot_invariance(model: Any, *, k_eff: int, device: str, seed: int = 0) -
     tight["premise"] = padded["premise"][:, :k_eff]
     tight["premise_len"] = padded["premise_len"][:, :k_eff]
     tight["premise_mask"] = padded["premise_mask"][:, :k_eff]
+    # The channels tighten with the slots: node 0 plus the k_eff real nodes.
+    if "slot_adj" in padded:
+        tight["slot_adj"] = padded["slot_adj"][:, : 1 + k_eff, : 1 + k_eff]
+    if "slot_sig" in padded:
+        tight["slot_sig"] = padded["slot_sig"][:, : 1 + k_eff]
     with torch.no_grad():
         a = _forward(model, padded).to(torch.float64)
         b = _forward(model, tight).to(torch.float64)

@@ -37,6 +37,11 @@ REPORTS = REPO / "reports"
 SUPPORT = ("objective.md", "caveats.md", "gates.md", "grounding.md")
 
 #: `| **P3** | [dataset](P3-dataset/) | M2 `scmd.data` | S6, S7, S7b, S7c, **S8b**, S8 | …`
+#: `P\d+`, NOT `P\d`. The single-digit form silently stopped matching when P10 was added on
+#: 2026-08-09: the table gained a row, the parser returned the same ten, and both this module's
+#: four-document contract and its stage-ownership check went on describing a nine-phase plan while
+#: passing. A parser that narrows in silence is the failure every anti-vacuity floor here guards
+#: against, and it reached the parser itself.
 PHASE_ROW = re.compile(
     r"^\|\s*\*\*(P\d+)\*\*\s*\|\s*\[[^\]]+\]\((?P<dir>[^)]+?)/?\)\s*\|[^|]*\|(?P<stages>[^|]*)\|")
 LINK = re.compile(r"\[(?P<text>[^\]]*)\]\((?P<target>[^)]+)\)")
@@ -50,7 +55,7 @@ LINK = re.compile(r"\[(?P<text>[^\]]*)\]\((?P<target>[^)]+)\)")
 #: Longest branch FIRST — alternation is leftmost-first, so `[0-9]` leading makes `S10`
 #: match as `S1` and every two-digit stage read as unclaimed. The pre-P10 pattern had
 #: `1[0-8]` first for exactly this reason.
-_S: str = r"S(?:2[0-9]|1[0-9]|[0-9])[bc]?"
+_S: str = r"S(?:3[0-9]|2[0-9]|1[0-9]|[0-9])[bc]?"
 STAGE = re.compile(_S)
 
 
@@ -67,7 +72,11 @@ def _phase_rows() -> list[tuple[str, str, list[str]]]:
 
 def test_every_phase_in_the_table_has_its_four_support_documents():
     rows = _phase_rows()
-    assert len(rows) == 13, f"expected thirteen phases in plan/plan.md's table, parsed {len(rows)}"
+    assert len(rows) == 16, (
+        f"expected sixteen phases in plan/plan.md's table (P0-P13 build, P14 tunes, P15 is the "
+        f"2026-09 round), parsed {len(rows)}. If this drops, check PHASE_ROW before checking the "
+        f"table — the parser has narrowed silently once already."
+    )
     missing = [
         f"{phase}: {d}/{doc}"
         for phase, d, _ in rows
@@ -426,3 +435,58 @@ def test_a_gate_threshold_the_plan_restates_matches_config_gates_toml():
     assert checked >= 4, (
         f"only {checked} restated thresholds matched a pin — the floor is 4. If the tree "
         "deliberately stopped restating them, drop this floor in the same commit.")
+
+
+# ══ the green claim keyed by a PHASE, which STATE_ROW anchors past ═══════════════════════════════
+#: A bold span: `**S19 GREEN**`, `**S21c DONE (2026-08-11)**`. The tree writes its stage verdicts in
+#: bold by convention, which is what makes the claim locatable without parsing prose.
+BOLD_CLAIM = re.compile(r"\*\*([^*\n]{2,200}?)\*\*")
+#: Words that assert a stage finished well. `BUILT` is deliberately absent — S8b is BUILT and RED,
+#: and the tree is right to say so.
+DONE_WORD = re.compile(r"\b(GREEN|green|DONE)\b")
+
+
+def test_no_phase_keyed_row_calls_a_stage_done_that_the_scoreboard_does_not_carry():
+    """WR-50/WR-77's remaining gap, and the one the corpus_v3 review walked into.
+
+    `STATE_ROW` anchors on a STAGE id in column 1. `plan/plan.md`'s corpus row is keyed `**P10**`,
+    so its cell — which read *"**S21c DONE (2026-08-11)** … corpus_v3_pilot builds GREEN from two
+    sources"*, against a stage with NO `reports/S21-*.json` and no SCOREBOARD row at all — was
+    invisible to every guard in this file. `test_no_phase_reads_not_started_…` only checks the
+    opposite direction, and `test_no_plan_document_calls_a_stage_green_…` never matched the line.
+
+    THE CLAIM IS LOCATED BY THE TREE'S OWN CONVENTION: stage verdicts are written in bold, so a
+    bold span carrying both a stage id and a done-word is a verdict, wherever the row is keyed.
+    Prose outside bold is not policed — the cell may say "S21d next" and "S21e then" freely.
+
+    A stage the board does not carry at all fails the same way a RED one does, deliberately: the
+    project's authority table makes `SCOREBOARD.md` the authority for stage state, and `green` is
+    computed precisely so it cannot be asserted by writing it down. An absent row is the absence of
+    that computation, which is exactly what "no report was emitted" means.
+    """
+    board = _scoreboard()
+    checked, wrong = 0, []
+    for path in sorted(PLAN.glob("**/*.md")):
+        for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+            # Only rows the stage-keyed guard cannot already see.
+            if STATE_ROW.match(line):
+                continue
+            for span in BOLD_CLAIM.findall(line):
+                if not DONE_WORD.search(span):
+                    continue
+                for sid in set(STAGE.findall(span)):
+                    # `S21c` is a plan-level sub-step of gate `[S21]`; fall back to the base id
+                    # before concluding the board is silent about it.
+                    status = board.get(sid) or board.get(sid.rstrip("bc"))
+                    checked += 1
+                    if status == "green":
+                        continue
+                    wrong.append(
+                        f"{path.relative_to(REPO)}:{n}: '{span.strip()}' asserts {sid} is done, "
+                        f"and SCOREBOARD computes "
+                        f"{status or 'NO ROW AT ALL — no report has been emitted for it'}")
+    assert checked >= 3, (
+        f"only {checked} bold stage verdicts found outside stage-keyed rows — the floor is 3. If "
+        "the tree stopped writing verdicts in bold, this guard is blind and must be re-anchored.")
+    assert not wrong, ("a phase-keyed row claims a stage is done that the scoreboard does not "
+                       "carry:\n  " + "\n  ".join(wrong))

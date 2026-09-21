@@ -81,7 +81,7 @@ is always elaboration-safe: the unrewritten text is the text that already elabor
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Any, Iterable, Protocol, Sequence
+from typing import Any, Final, Iterable, Protocol, Sequence
 
 from scmd.tok.codec import CODEC, LEAD, LayoutCodec
 
@@ -338,11 +338,67 @@ def _is_binding_before_assign(text: str, start: int, end: int) -> bool:
     return text.startswith(":=", j)
 
 
+#: How the binder branch treats an atom whose text is in the locally-bound set.
+#:
+#:   * `"all"` demotes every one of them. What corpus_v1/v2/v3 were built with.
+#:   * `"dotted"` keeps the pointer when the occurrence is written with a DOT. This is not a
+#:     heuristic: a Lean local binder is a single identifier and can never be a dotted path, so a
+#:     dotted occurrence provably does not name a local and the demotion provably costs a label
+#:     and protects against nothing. `doc/corpus-review-2026-08-19.md` §5 measured 1,221 such slots
+#:     on corpus_v3 and called them "provably wrong"; this is the rule that stops making them.
+#:   * `"abbreviated"` keeps the pointer whenever the occurrence is spelled as the dep's own full
+#:     name — the test the `unsure` branch above applies. IT IS WIDER THAN `"dotted"` AND IT IS NOT
+#:     PROVABLY SAFE, which is the thing to read before choosing it. For a dep whose full name has
+#:     no dot at all, `a.text == hits[0]` is satisfied by a bare identifier, and a bare identifier
+#:     is exactly what a local binder looks like: `local_binders`' own docstring records that of
+#:     the common local names `sq` and `abs` DO resolve to a premise. So on undotted deps the rule
+#:     cannot distinguish a shadowing local from an over-collected premise, and it resolves the
+#:     ambiguity toward keeping the pointer. Priced by `tools/measure/binder_rule_price.py`:
+#:     on corpus_v2 it recovers 11,567 slots of which only 3,472 are dotted, so ~8,095 rest on an
+#:     assumption rather than on the argument above.
+#:
+#: See `BINDER_RULE` for which is live.
+BINDER_RULES: Final[tuple[str, ...]] = ("all", "dotted", "abbreviated")
+
+#: The live policy pair. Kept as module constants rather than call-site defaults so that flipping
+#: them is one commit touching one place, and so that a measurement pass can price the alternative
+#: without editing a branch — the "land it inert first" discipline `[S9.thresholds]` records. This
+#: pair landed INERT at `("all", False)` one commit before it moved here, and
+#: `tools/measure/binder_rule_price.py` reproduced corpus_v3's SHIPPED `unpointed_gold_frac`
+#: 0.142533 at 0.142588 under the inert setting, which is what makes the deltas below readable.
+#:
+#: WHY THIS PAIR AND NOT A WIDER ONE. Both members are provable rather than fitted. A dotted
+#: occurrence is not a local binder because a binder is one identifier; and stopping the step-2
+#: scan at a bare `:` stops `have key : Nat.succ_pos n := …` from collecting the TYPE's names as
+#: binders, which is a mis-scan and not a policy. `"abbreviated"` recovers more (corpus_v3:
+#: 27,202 vs 22,991) and is NOT adopted, because ~74% of what it adds rests on the assumption that
+#: an undotted occurrence equal to its dep's full name is never a shadowing local — which
+#: `local_binders`' own docstring contradicts by naming `sq` and `abs`.
+#:
+#: MEASURED, `tools/measure/binder_rule_price.py`, both shards' emitted rows [m] node1 2026-08-22:
+#:
+#:   corpus_v2  ("all", False) 44,661 = 0.103974  ->  ("dotted", True) 31,710 = 0.073823
+#:   corpus_v3  ("all", False) 87,991 = 0.142588  ->  ("dotted", True) 65,000 = 0.105332
+#:
+#: i.e. 22,991 gold citations on corpus_v3 that were presented and supervised by nothing.
+#:
+#: WHAT IT COSTS, stated rather than discovered later: a rebuild's label arrays MOVE, so a v2-input
+#: rebuild will not reproduce corpus_v2's `proof.u16`. That identity was ALREADY failing before
+#: this change (`doc/corpus-review-2026-08-19.md` §5's corollary; GAP-M2-017), so this makes an
+#: already-red row red for a second, disclosed reason rather than breaking a green one. No
+#: committed shard changes — corpus_v1/v2/v3 are frozen bytes on disk and nothing here rewrites
+#: them.
+BINDER_RULE: Final[str] = "dotted"
+BINDER_STOP_AT_COLON: Final[bool] = True
+
+
 def dep_occurrences(proof_source: str, deps: Iterable[str], *,
                     used_constants: Iterable[str] | None = None,
                     term_spans: Iterable[tuple[int, int]] | None = None,
                     stmt_source: str = "",
-                    uncertain: Iterable[str] | None = None) -> DepAlignment:
+                    uncertain: Iterable[str] | None = None,
+                    binder_rule: str | None = None,
+                    binder_stop_at_colon: bool | None = None) -> DepAlignment:
     """Where each dep is written AS A TERM. Textual, deliberately — see the module docstring.
 
     Uses M1's `lean_atoms`, so comments, string literals and dot-notation on a term are handled by
@@ -394,7 +450,13 @@ def dep_occurrences(proof_source: str, deps: Iterable[str], *,
 
     used = frozenset(used_constants) if used_constants is not None else None
     spans_ok = {(a, b) for a, b in term_spans} if term_spans is not None else None
-    binders = local_binders(stmt_source, proof_source) if stmt_source else frozenset()
+    rule = BINDER_RULE if binder_rule is None else binder_rule
+    if rule not in BINDER_RULES:
+        raise ValueError(f"binder_rule must be one of {BINDER_RULES}, got {rule!r}")
+    at_colon = BINDER_STOP_AT_COLON if binder_stop_at_colon is None \
+        else binder_stop_at_colon
+    binders = local_binders(stmt_source, proof_source, stop_at_colon=at_colon) \
+        if stmt_source else frozenset()
     unsure = frozenset(uncertain) if uncertain is not None else frozenset()
 
     occ: list[DepOccurrence] = []
@@ -426,10 +488,19 @@ def dep_occurrences(proof_source: str, deps: Iterable[str], *,
             non_term.append(DepOccurrence(dep=hits[0], written=a.text,
                                           char_start=a.char_start, char_end=a.char_end))
             continue
-        if a.text in binders:
+        if a.text in binders and not (
+                (rule == "dotted" and "." in a.text)
+                or (rule == "abbreviated" and a.text == hits[0])):
             # The atom names a LOCAL — the statement's or the proof's own binder — so it refers
             # to the binder wherever it stands, and rewriting it substitutes a constant for a
             # variable. Demoted before the ambiguity count for the same reason the keyword is.
+            #
+            # THE CARVE-OUTS live in the condition above and are documented at `BINDER_RULES`.
+            # The one-line version: over-collection is safe in `verify.py`, which has a stage 2
+            # that re-derives admissibility from the parser; there is NO stage 2 here, so an
+            # over-collected name costs a pointer label permanently, in a frozen array
+            # (GAP-M4-002). That is why this branch and `verify.py`'s want different rules, and
+            # why `local_binders(stop_at_colon=...)` is opt-in rather than a global fix.
             non_term.append(DepOccurrence(dep=sorted(set(hits))[0], written=a.text,
                                           char_start=a.char_start, char_end=a.char_end))
             continue
@@ -518,6 +589,82 @@ def encode_continuation(tokenizer: Any, text: str, *, codec: LayoutCodec = CODEC
     return list(tokenizer.encode_codec(encoded[len(LEAD):]))
 
 
+def _occurrence_cuts(text: str, occurrences: Sequence[DepOccurrence], slots: dict[str, int],
+                     base_names: Sequence[str], *, codec: LayoutCodec = CODEC):
+    """`(canon, enc, pm, cuts, applied)` — the ONE definition of the cut/shift arithmetic.
+
+    Factored from `gold_labels` verbatim (S25), because the spans mapping needs the same
+    relocation the label build performs: replacing an occurrence shifts every later offset, and a
+    second derivation of that shift would drift from this one under the next canonicalisation
+    change (WR-21's class — two readers of one artifact, versions apart).
+
+      cuts    : `[(codec_lo, codec_hi, slot)]` per APPLIED occurrence, canonical-codec coords.
+      applied : `[(char_start, char_end, shift_before, slot)]` per applied occurrence, in
+                ORIGINAL-text coordinates plus the cumulative shift of every earlier substitution
+                — what maps an original-text offset into canonical-text coordinates. Exactly the
+                occurrences that produce pointer tokens: the skip rule (`slot is None or
+                char_start < at`) is `canonical_text`'s own, applied here to the same sort.
+    """
+    canon = canonical_text(text, occurrences, base_names, slots)
+    enc, pm = codec.encode_with_map(canon)
+
+    cuts: list[tuple[int, int, int]] = []
+    applied: list[tuple[int, int, int, int]] = []
+    shift = 0
+    at = 0
+    for o in sorted(occurrences, key=lambda x: x.char_start):
+        slot = slots.get(o.dep)
+        if slot is None or o.char_start < at:
+            continue
+        start = o.char_start + shift
+        end = start + len(base_names[slot])
+        cuts.append((pm.to_codec(start), pm.to_codec(end), slot))
+        applied.append((o.char_start, o.char_end, shift, slot))
+        shift += len(base_names[slot]) - (o.char_end - o.char_start)
+        at = o.char_end
+    for (a, b, _), (c, _d, _) in zip(cuts, cuts[1:]):
+        if b > c:
+            raise AlignError(f"overlapping premise occurrences at codec [{a}, {b}) and [{c}, ...)")
+    return canon, enc, pm, cuts, applied
+
+
+def _emit_labels(enc: str, cuts: Sequence[tuple[int, int, int]], tokenizer: _Encoder,
+                 vocab_size: int, base_names: Sequence[str], *,
+                 with_offsets: bool) -> tuple[list[int], list[tuple[int, int]]]:
+    """The emission loop: segments encoded independently, `vocab_size + slot` in each gap.
+
+    One loop for both callers — `gold_labels` (ids only) and `gold_labels_with_spans` (ids plus
+    each token's codec range, a pointer token owning its occurrence's range). The offsets branch
+    is inside the loop rather than a second loop, so the two callers cannot emit different ids.
+    """
+    ids: list[int] = []
+    offs: list[tuple[int, int]] = []
+    pos = 0
+    for lo, hi, slot in cuts:
+        if lo > pos:
+            if with_offsets:
+                seg_ids, seg_offs = tokenizer.encode_codec_with_offsets(enc[pos:lo])
+                ids.extend(seg_ids)
+                offs.extend((pos + a, pos + b) for a, b in seg_offs)
+            else:
+                ids.extend(tokenizer.encode_codec(enc[pos:lo]))
+        if enc[lo:hi] != base_names[slot]:
+            raise AlignError(f"slot {slot} maps to codec {enc[lo:hi]!r}, expected "
+                             f"{base_names[slot]!r} — the offset shift is wrong")
+        ids.append(vocab_size + slot)
+        if with_offsets:
+            offs.append((lo, hi))
+        pos = hi
+    if pos < len(enc):
+        if with_offsets:
+            seg_ids, seg_offs = tokenizer.encode_codec_with_offsets(enc[pos:])
+            ids.extend(seg_ids)
+            offs.extend((pos + a, pos + b) for a, b in seg_offs)
+        else:
+            ids.extend(tokenizer.encode_codec(enc[pos:]))
+    return ids, offs
+
+
 def gold_labels(text: str, occurrences: Sequence[DepOccurrence], slots: dict[str, int],
                 tokenizer: _Encoder, vocab_size: int, *, base_names: Sequence[str],
                 codec: LayoutCodec = CODEC) -> list[int]:
@@ -529,37 +676,107 @@ def gold_labels(text: str, occurrences: Sequence[DepOccurrence], slots: dict[str
     bracket and its last with the closing one, so there is no token subsequence to replace — and it
     is also what makes the render exact by construction: every piece is a codec substring that
     `decode_codec` returns verbatim.
+
+    Since S25 this is a thin caller of `_occurrence_cuts` + `_emit_labels`; byte-identity of its
+    output across that refactor is guarded here by the suite and, at corpus scale, by
+    `[S25].v2_array_identity` — the v2-input rebuild re-deriving corpus_v2's five arrays sha-equal.
     """
-    canon = canonical_text(text, occurrences, base_names, slots)
-    enc, pm = codec.encode_with_map(canon)
-
-    # Re-locate the occurrences in the canonical text: replacing one shifts every later offset.
-    cuts: list[tuple[int, int, int]] = []
-    shift = 0
-    at = 0
-    for o in sorted(occurrences, key=lambda x: x.char_start):
-        slot = slots.get(o.dep)
-        if slot is None or o.char_start < at:
-            continue
-        start = o.char_start + shift
-        end = start + len(base_names[slot])
-        cuts.append((pm.to_codec(start), pm.to_codec(end), slot))
-        shift += len(base_names[slot]) - (o.char_end - o.char_start)
-        at = o.char_end
-    for (a, b, _), (c, _d, _) in zip(cuts, cuts[1:]):
-        if b > c:
-            raise AlignError(f"overlapping premise occurrences at codec [{a}, {b}) and [{c}, ...)")
-
-    ids: list[int] = []
-    pos = 0
-    for lo, hi, slot in cuts:
-        if lo > pos:
-            ids.extend(tokenizer.encode_codec(enc[pos:lo]))
-        if enc[lo:hi] != base_names[slot]:
-            raise AlignError(f"slot {slot} maps to codec {enc[lo:hi]!r}, expected "
-                             f"{base_names[slot]!r} — the offset shift is wrong")
-        ids.append(vocab_size + slot)
-        pos = hi
-    if pos < len(enc):
-        ids.extend(tokenizer.encode_codec(enc[pos:]))
+    _canon, enc, _pm, cuts, _applied = _occurrence_cuts(text, occurrences, slots, base_names,
+                                                        codec=codec)
+    ids, _offs = _emit_labels(enc, cuts, tokenizer, vocab_size, base_names, with_offsets=False)
     return ids
+
+
+@dataclass(frozen=True)
+class LabelSpans:
+    """Tactic spans over the FINAL label sequence, plus the counts `[S25]` gates.
+
+    `pairs` are `[tok_start, tok_end)` indices into the sequence `gold_labels_with_spans`
+    returned beside them — the sequence `corrupt` masks — sorted by `(start, end)`, overlaps
+    allowed (S5's separability question; `noise.atomic_units` merges and counts them at train
+    time, and `tactic_atomic_frac` is defined over ORIGINAL spans, so nothing merges here).
+    """
+
+    pairs: list[tuple[int, int]]
+    n: int                          #: spans offered for mapping
+    n_exact: int                    #: both ends on token boundaries (`align_spans`' rule)
+    n_boundary_in_occurrence: int   #: a tactic boundary strictly inside an applied occurrence —
+                                    #: counted and snapped outward, gated at 0 ([S25])
+    n_map_error: int                #: spans whose mapping raised; the example ships without them,
+                                    #: and the count is gated at 0 so a firing is loud
+
+
+def _map_boundary(p: int, applied: Sequence[tuple[int, int, int, int]],
+                  base_names: Sequence[str], side: str) -> tuple[int, bool]:
+    """An ORIGINAL-text offset into canonical-text coordinates, through the applied shifts.
+
+    A boundary strictly inside an applied occurrence "cannot happen" — a premise is named WITHIN
+    one tactic — so it is snapped OUTWARD (span start to the occurrence's canonical start, span
+    end to its canonical end: the whole pointer token stays inside the span) and reported, never
+    silent. `p == char_start` and `p == char_end` are ordinary boundaries, not degenerate.
+    """
+    shift = 0
+    for ocs, oce, _before, slot in applied:
+        if oce <= p:
+            shift += len(base_names[slot]) - (oce - ocs)
+        elif ocs < p < oce:
+            start_c = ocs + shift
+            return (start_c if side == "start" else start_c + len(base_names[slot])), True
+        else:
+            break
+    return p + shift, False
+
+
+def gold_labels_with_spans(text: str, occurrences: Sequence[DepOccurrence],
+                           slots: dict[str, int], tokenizer: _Encoder, vocab_size: int, *,
+                           base_names: Sequence[str], tactic_spans: Sequence[Any],
+                           codec: LayoutCodec = CODEC) -> tuple[list[int], LabelSpans]:
+    """`gold_labels` plus each tactic span's `[tok_start, tok_end)` over the FINAL sequence.
+
+    The coordinate problem this solves (GAP-M5-007's mapping half): `align_spans` places spans on
+    the PLAIN tokenization, but the shard's `proof` is this function's segment construction —
+    canonical text, cut at occurrences, pointer ids in the gaps — so plain indices do not index
+    it. The mapping reuses the SAME cut/shift arithmetic the labels are built from
+    (`_occurrence_cuts`), records per-token codec offsets during the SAME emission loop
+    (`_emit_labels`), and bisects each span boundary with `align_spans`' own rule, so the labels
+    and their spans cannot disagree about where a token came from.
+
+    `tactic_spans` must be the ANTICHAIN, already rebased to `text`'s coordinates (the caller
+    subtracts `proof_offset`; `scmd.tok.corpus` has both helpers). A span whose mapping raises is
+    dropped and counted — the example still ships, and `[S25]` gates the count at zero.
+    """
+    _canon, enc, pm, cuts, applied = _occurrence_cuts(text, occurrences, slots, base_names,
+                                                      codec=codec)
+    ids, tok_offs = _emit_labels(enc, cuts, tokenizer, vocab_size, base_names, with_offsets=True)
+    starts = [a for a, _ in tok_offs]
+    ends = [b for _, b in tok_offs]
+
+    pairs: list[tuple[int, int]] = []
+    n_exact = n_bio = n_err = 0
+    for s in tactic_spans:
+        try:
+            cs = int(_field(s, "char_start", 0))
+            ce = int(_field(s, "char_end", 0))
+            if not (0 <= cs <= ce <= len(text)):
+                raise AlignError(f"span [{cs}, {ce}) outside a {len(text)}-character text; a "
+                                 "wrong rebase places every span and reports none of them wrong")
+            cs_c, bio_s = _map_boundary(cs, applied, base_names, "start")
+            ce_c, bio_e = _map_boundary(ce, applied, base_names, "end")
+            n_bio += int(bio_s) + int(bio_e)
+            lo, hi = pm.to_codec(cs_c), pm.to_codec(ce_c)
+            first = _bisect_right(ends, lo)          # first token whose end is > lo
+            last = _bisect_left(starts, hi)          # one past the last token starting < hi
+            if last <= first:                        # zero-width, or inside a single token
+                last = min(first + 1, len(ids))
+            if last <= first:
+                raise AlignError("span mapped to an empty token range — past the sequence end")
+            exact = (first < len(tok_offs)
+                     and _content_start(enc, starts[first]) == lo
+                     and ends[last - 1] == hi)
+            pairs.append((first, last))
+            n_exact += int(exact)
+        except Exception:
+            n_err += 1
+    pairs.sort()
+    return ids, LabelSpans(pairs=pairs, n=len(tactic_spans), n_exact=n_exact,
+                           n_boundary_in_occurrence=n_bio, n_map_error=n_err)

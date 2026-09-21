@@ -1,0 +1,91 @@
+# [S34]'s PROMOTION arm — WRITTEN, NOT LAUNCHABLE. Read the next paragraph before running anything.
+#
+# THIS QUEUE CANNOT RUN AS IT STANDS AND THAT IS DELIBERATE. `pilot40m-sig-d8-dual` is in no host's
+# `tiers_allowed`, so `check_host_allows` refuses it — and a unit test asserts no host admits a
+# `-dual` tier. Adding it is the PROMOTION DECISION, which `[S34]`'s clause conditions on the screen:
+# a dual arm takes a 100-epoch slot only if it beat ITS OWN single-stream twin on
+# `eval.pointer_mrr_delta_*` with the sign agreeing across both seeds. The file exists now so the
+# calendar and the cost are visible before the decision rather than after it, which is the whole
+# reason the screen runs first.
+#
+# WHY THE d8 ARM AND NOT THE cdepth ONE. `s32-d8-screen` is a completed 100-epoch single-stream d8
+# run ON THIS CARD (2026-08-26, rc 0, 7h07m, terminal step 263,800, gold control 0.920 measured on
+# node1), so the pilot-scale readout contrast costs ONE arm. cdepth has no such twin anywhere: if
+# the screen promotes it instead, its `-tok` twin is a second 100-epoch arm and the pair is 2.8 days.
+#
+# WHAT THIS CARD MAY CARRY, unchanged from the screen's header: model-intrinsic quantities only —
+# NELBO, pointer MRR, pass@k drawn here and VERIFIED on node1. No `[m] node1` figure, no gpu24
+# attestation, no wall-clock/epochs_per_day/MFU/peak-VRAM claim. And no Lean job: this host sets
+# `[lean] enabled = false` and `ReplUnavailable` is a refusal, not a skip — `d8-gold` died of
+# exactly that on 2026-08-26 after its 7-hour train job had succeeded.
+#
+# BEFORE LAUNCH, in order: (1) read `reports/S34-*.json` — not the sweep artifact, the emitted
+# report, because `status` is COMPUTED; (2) add the tier to the host's `tiers_allowed` in a commit
+# that quotes the delta it is promoting on; (3) refresh `until` below; (4) `supervisor check`.
+#
+# Run (only after the above):  setsid nohup python -m scmd.pm.supervisor run \
+#           --queue plan/queue/2026-08-29-borrowed-gpu-s34-promotion.toml \
+#           --log /home/jiaming/scmd/pm/queue-log-s34promo.jsonl \
+#           >/home/jiaming/scmd/pm/supervisor-s34promo.log 2>&1 &
+
+schema = 1
+name = "2026-08-29-borrowed-gpu-s34-promotion"
+created_at = "2026-08-28T17:10:00.000Z"
+# A HORIZON IN THE PAST, ON PURPOSE. Every job would be SKIPPED with "horizon passed" if this were
+# launched today, which is a second refusal beside `tiers_allowed` and costs nothing to lift when
+# the decision is actually taken. A queue that cannot run by accident is cheaper than one that can.
+until = "2026-08-27T00:00:00.000Z"
+note = "[S34]'s promotion arm: pilot-40M + d8 read through the dual pointer key, 100 epochs (~1.4 d), against s32-d8-screen as its same-card single-stream twin. NOT launchable — see the header."
+
+[[job]]
+id = "s34promo-d8-dual-train"
+title = "pilot-40M, d8 channel, DUAL pointer key — 100 epochs / 263,800 steps (~1.4 d)"
+# `scmd.train.run` takes the GPU lease itself; a supervisor that also claimed it would hand the
+# trainer a lock it already holds and the trainer refuses rather than waits (measured 2026-08-26).
+needs_gpu = false
+timeout_s = 190000
+argv = ["python", "-m", "scmd.train.run", "--config", "configs/pilot40m-sig-d8-dual.toml",
+        "--run-id", "s34-pilot-d8-dual", "--resume"]
+
+[[job]]
+id = "s34promo-mrr"
+title = "held-out pointer MRR for the promoted arm — the screen's own currency at pilot scale"
+needs_gpu = true
+timeout_s = 10800
+on_fail = "continue"
+argv = ["python", "tools/measure/pointer_mrr.py", "--run", "s34-pilot-d8-dual",
+        "--config", "configs/pilot40m-sig-d8-dual.toml", "--limit", "0", "--device", "cuda"]
+after = ["s34promo-d8-dual-train"]
+
+# The twin's number at pilot scale, from a checkpoint that already exists — the arm this is read
+# against cost nothing to produce because it was trained here in August.
+[[job]]
+id = "s34promo-mrr-twin"
+title = "the same measurement on s32-d8-screen, the single-stream twin on this same card"
+needs_gpu = true
+timeout_s = 10800
+on_fail = "continue"
+argv = ["python", "tools/measure/pointer_mrr.py", "--run", "s32-d8-screen",
+        "--config", "configs/pilot40m-sig-d8.toml", "--limit", "0", "--device", "cuda"]
+after = ["s34promo-d8-dual-train"]
+
+[[job]]
+id = "s34promo-delta"
+title = "the readout delta at pilot scale: dual vs its own twin, paired bootstrap"
+needs_gpu = false
+timeout_s = 1800
+on_fail = "continue"
+argv = ["python", "tools/measure/pointer_mrr_delta.py",
+        "--arm", "s34-pilot-d8-dual", "--control", "s32-d8-screen"]
+after = ["s34promo-mrr", "s34promo-mrr-twin"]
+
+# PASS@K CANNOT BE DRAWN ON THIS HOST, AND IT IS NOT A FLAG PROBLEM. There is no `--no-verify`;
+# more to the point, `scmd/eval/cli.py:543` calls `_lean_bits(cfg)` BEFORE it draws anything — the
+# path needs a Lean context per target to build the prompt, not only to verify the answer — and this
+# host's `[lean] enabled = false` makes that a refusal rather than a skip. So a borrowed-card arm
+# can be TRAINED here and can never be EVALUATED here: its checkpoint comes back to node1
+# (`tools/ship-to-borrowed-host.sh pull`) and the draw happens there. That is what d8 had to do,
+# and the job that assumed otherwise is why `d8-gold` failed after a successful 7-hour train.
+# Budget it: the checkpoint is ~570 MB and node1 has no card right now either, so a pass@k campaign
+# for this arm waits on node1's repair or on a third borrowed box. Pointer MRR does NOT — it needs
+# no Lean, which is exactly why [S34] decides on it.

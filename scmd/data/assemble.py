@@ -114,6 +114,12 @@ class Assembled:
     #: tier -> the allocation the corpus ALLOWS once this example's own deficit is redistributed
     #: hardest-first. Per example, because `_redistribute` is per example — see `TierDraw.achievable`.
     tier_achievable: dict[str, int] = field(default_factory=dict)
+    #: Tactic spans over `proof`, PASSED THROUGH untouched (S25): the dep->slot relabel above
+    #: substitutes token VALUES positionwise, so build-time token indices stay valid through every
+    #: epoch. `None` means the shard had no capability (pre-S25) — `collate` then ships no key and
+    #: the objective's `p_tac > 0` refusal stays live; `[]` means a spans-bearing shard whose row
+    #: has no tactics (a term proof), which `corrupt` handles row-wise.
+    spans: Sequence[tuple[int, int]] | None = None
 
     @property
     def gold_slots(self) -> list[int]:
@@ -149,6 +155,14 @@ def assemble(example: Any, *, pools: PremisePools, slot_tokens: Mapping[str, Seq
     decl = getattr(example, "decl", None) or example["decl"]
     proof = list(getattr(example, "proof", None) or example["proof"])
     target = list(getattr(example, "target", None) or example["target"])
+    # Spans: verbatim from a dict source (`None` = no capability, the reader's contract), content
+    # from an `Example` (whose `spans` is never None). The `or []` on the dict branch is absent on
+    # purpose — None must SURVIVE, it is what keeps corpus_v2 batches key-less at collate.
+    if isinstance(example, dict):
+        raw = example.get("spans")
+        spans = [(int(a), int(b)) for a, b in raw] if raw is not None else None
+    else:
+        spans = [(int(a), int(b)) for a, b in getattr(example, "spans", ())]
 
     # THE LIVE ARTIFACT AND THE BAKED SHARD MUST AGREE, AND UNTIL NOW NOTHING CHECKED THAT THEY DID.
     #
@@ -247,7 +261,7 @@ def assemble(example: Any, *, pools: PremisePools, slot_tokens: Mapping[str, Seq
                      names=slotted_names, slot_names=slotted_slot_names, tiers=slotted_tiers,
                      slot_of=slot_of, k_drawn=drawn, tier_want=dict(d.want),
                      tier_ceiling={t: d.ceiling(t) for t in d.want},
-                     tier_achievable=d.achievable(len(d)))
+                     tier_achievable=d.achievable(len(d)), spans=spans)
 
 
 # ══ the diagnostics S8 gates on ══════════════════════════════════════════════════════════════════

@@ -1,0 +1,60 @@
+schema = 1
+name = "2026-09-16-ws5080t-gpu1-p17-phase0"
+created_at = "2026-09-16T12:30:00.000Z"
+until = "2026-09-21T00:00:00.000Z"
+host_id = "ws-rtx5080-top-gpu1"
+cuda_visible_devices = "1"
+
+note = """
+P17 Phase 0 (tests/fixtures/p17_prereg.json): gradient and curvature diagnostics on existing checkpoints, NO training. tools/measure/grad_diagnostics.py, branch p16/pad-lr. `needs_gpu = true`: the tool takes no lease of its own.
+S37 seed-4 screen terminals (local to this host): sharpness and noise scale along the LR and beta2 axes. 16 GB card: FD HVP (validated on node1) and CPU-side running sums.
+"""
+
+[[job]]
+id = "p17p0-s37s4-ctl"
+title = "S37 seed-4 screen terminal ctl @ 21104"
+needs_gpu = true
+timeout_s = 5400
+on_fail = "continue"
+argv = ["/home/ladmin/miniconda3/envs/scmd/bin/python", "tools/measure/grad_diagnostics.py", "--run", "sweep-s37_screen_s4-s37s4-ctl", "--config", "configs/pilot40m-screen.toml", "--steps", "21104", "--hvp", "fd", "--device", "cuda", "--store", "cpu", "--curv-micro", "2", "--set", "optim.schedule_total_steps=21104", "--set", "seed=4"]
+
+[[job]]
+id = "p17p0-s37s4-lr1e4"
+title = "S37 seed-4 screen terminal lr1e4 @ 21104"
+needs_gpu = true
+timeout_s = 5400
+on_fail = "continue"
+argv = ["/home/ladmin/miniconda3/envs/scmd/bin/python", "tools/measure/grad_diagnostics.py", "--run", "sweep-s37_screen_s4-s37s4-lr1e4", "--config", "configs/pilot40m-screen.toml", "--steps", "21104", "--hvp", "fd", "--device", "cuda", "--store", "cpu", "--curv-micro", "2", "--set", "optim.schedule_total_steps=21104", "--set", "seed=4", "--set", "optim.peak_lr=1e-4"]
+
+[[job]]
+id = "p17p0-s37s4-lr6e4"
+title = "S37 seed-4 screen terminal lr6e4 @ 21104"
+needs_gpu = true
+timeout_s = 5400
+on_fail = "continue"
+argv = ["/home/ladmin/miniconda3/envs/scmd/bin/python", "tools/measure/grad_diagnostics.py", "--run", "sweep-s37_screen_s4-s37s4-lr6e4", "--config", "configs/pilot40m-screen.toml", "--steps", "21104", "--hvp", "fd", "--device", "cuda", "--store", "cpu", "--curv-micro", "2", "--set", "optim.schedule_total_steps=21104", "--set", "seed=4", "--set", "optim.peak_lr=6e-4"]
+
+[[job]]
+id = "p17p0-s37s4-lr1e3"
+title = "S37 seed-4 screen terminal lr1e3 @ 21104"
+needs_gpu = true
+timeout_s = 5400
+on_fail = "continue"
+argv = ["/home/ladmin/miniconda3/envs/scmd/bin/python", "tools/measure/grad_diagnostics.py", "--run", "sweep-s37_screen_s4-s37s4-lr1e3", "--config", "configs/pilot40m-screen.toml", "--steps", "21104", "--hvp", "fd", "--device", "cuda", "--store", "cpu", "--curv-micro", "2", "--set", "optim.schedule_total_steps=21104", "--set", "seed=4", "--set", "optim.peak_lr=1e-3"]
+
+[[job]]
+id = "p17p0-s37s4-w2000b999"
+title = "S37 seed-4 screen terminal w2000b999 @ 21104"
+needs_gpu = true
+timeout_s = 5400
+on_fail = "continue"
+argv = ["/home/ladmin/miniconda3/envs/scmd/bin/python", "tools/measure/grad_diagnostics.py", "--run", "sweep-s37_screen_s4-s37s4-w2000b999", "--config", "configs/pilot40m-screen.toml", "--steps", "21104", "--hvp", "fd", "--device", "cuda", "--store", "cpu", "--curv-micro", "2", "--set", "optim.schedule_total_steps=21104", "--set", "seed=4", "--set", "optim.warmup_steps=2000", "--set", "optim.beta2=0.999"]
+
+[[job]]
+id = "p17p0-s37s4-w40b999"
+title = "S37 seed-4 screen terminal w40b999 @ 21104"
+needs_gpu = true
+timeout_s = 5400
+on_fail = "continue"
+argv = ["/home/ladmin/miniconda3/envs/scmd/bin/python", "tools/measure/grad_diagnostics.py", "--run", "sweep-s37_screen_s4-s37s4-w40b999", "--config", "configs/pilot40m-screen.toml", "--steps", "21104", "--hvp", "fd", "--device", "cuda", "--store", "cpu", "--curv-micro", "2", "--set", "optim.schedule_total_steps=21104", "--set", "seed=4", "--set", "optim.warmup_steps=40", "--set", "optim.beta2=0.999"]
+

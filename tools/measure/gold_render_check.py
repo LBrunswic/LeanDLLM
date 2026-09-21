@@ -93,7 +93,11 @@ def main() -> int:
     names = [reader.decls[i] for i in rows]
 
     mathlib_root = Path(LeanPaths.from_host(cfg).mathlib_root)
-    _c, records, _d = _corpus_inputs(argparse.Namespace(host=cfg.name, records="", deps=""))
+    # A11: the SHARD names its own inputs. Passing it is what stops this pass reading
+    # corpus_v2's extraction under another shard, exit 0, with the error invisible in the
+    # headline figures (`doc/corpus-review-2026-08-19.md` §8, five instruments).
+    _c, records, _d = _corpus_inputs(
+        argparse.Namespace(host=cfg.name, records="", deps="", shard=spec.shard))
     contexts = contexts_for(names, records=records, mathlib_root=mathlib_root)
     want = set(names)
     gold_src = {d["full_name"]: d.get("proof_source", "")

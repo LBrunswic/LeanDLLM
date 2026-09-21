@@ -117,6 +117,25 @@ def main(argv: list[str] | None = None) -> int:
         _line(OK if p.exists() else WARN, f"  {label}",
               f"{p}{'' if p.exists() else '  (not created yet)'}")
 
+    # ── the two checks a TRAINING host must pass, and they were a warning and an absence ────────
+    # A host whose `tiers_allowed` names a tier may run a training arm, and an arm on a host
+    # missing either of these dies in about fifteen SECONDS. Measured on `ws-rtx5080-top`,
+    # 2026-09-06: twelve arms lost to `tokenizers` (which `doctor` reported as `warn`) and twelve
+    # more to `env_names_v1.tsv` (which `doctor` did not look at), across two launch cycles.
+    # `doctor` exiting 0 was the reason both were read past.
+    trains = bool(cfg.gpu.tiers_allowed)
+    names_tsv = cfg.data_root / "lean" / "env_names_v1.tsv"
+    has_names = names_tsv.is_file()
+    # `lean/`-PREFIXED BUT NOT THE LEAN TOOLCHAIN: a 37 MB TSV of names, no oleans, no REPL. A
+    # Lean-DISABLED host still needs it, because `scmd.data.cli._name_pool` checks the randomised
+    # slot names against the whole public name table and a pool built against nothing would
+    # collide silently. `ws-rtx4090` has `lean.enabled = false` and this file, necessarily.
+    _line(OK if has_names else (BAD if trains else WARN), "  env_names_v1.tsv",
+          f"{names_tsv}" + ("" if has_names else
+                            "  (ABSENT — every training arm on this host dies at the name pool)"))
+    if trains and not has_names:
+        problems += 1
+
     print()
     ln = cfg.lean
     _line(OK if ln.enabled else WARN, "lean.enabled", ln.enabled)
@@ -162,7 +181,17 @@ def main(argv: list[str] | None = None) -> int:
             m = __import__(mod)
             _line(OK, mod, getattr(m, "__version__", "?"))
         except ImportError:
-            _line(WARN, mod, "not importable")
+            # `tokenizers` IS A HARD REQUIREMENT ON A TRAINING HOST, not a nice-to-have.
+            # `ShardSource.from_host` calls `LeanTokenizer.from_artifact` before the first step, so
+            # a host that declares a tier and cannot import it has arms that die at start-up. The
+            # other two stay warnings: `numpy` has a pure fallback path and `pytest` is not needed
+            # to run an arm at all.
+            fatal = trains and mod == "tokenizers"
+            _line(BAD if fatal else WARN, mod,
+                  "not importable" + ("  (REQUIRED: this host declares training tiers)"
+                                      if fatal else ""))
+            if fatal:
+                problems += 1
 
     print()
     g = cfg.gpu
@@ -182,6 +211,10 @@ def main(argv: list[str] | None = None) -> int:
     if problems:
         print(f"{problems} problem(s). A stage that needs one of these tiers will ERROR rather "
               "than skip — that is deliberate.")
+        if trains:
+            print("This host declares training tiers "
+                  f"({', '.join(cfg.gpu.tiers_allowed)}), so a problem above is not advisory: an "
+                  "arm launched here dies in seconds and takes its queue slot with it.")
     else:
         print("no problems.")
     return 1 if problems else 0

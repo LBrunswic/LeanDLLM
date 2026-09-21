@@ -1,0 +1,49 @@
+# pilot40m-v3-tuned — ARM C: DO THE TWO INDEPENDENT WINS COMPOSE?
+#
+# This round has two changes that each moved something, measured separately and for different
+# reasons, and nothing yet says whether taking both is worth more than taking one:
+#
+#   * the CORPUS — corpus_v3, 257,349 examples over 66 libraries against corpus_v2's 192,836 over
+#     mathlib alone, aimed at the 1.94x memorisation gap. `configs/pilot40m-v3-round.toml` is that
+#     arm and carries the reasoning, the re-derived 195,151-row intersection and the leak rule.
+#   * the OPTIMISER — `beta2 = 0.95 -> 0.999`, the only change `[S37]`'s twelve-arm screen promoted,
+#     and the resolution of a 50x `warmup`/`beta2` inconsistency this project has shipped since S9.
+#     `configs/pilot40m-tuned.toml` is that arm and carries the full screen table.
+#
+# THIS FILE IS EXACTLY THEIR UNION AND NOTHING ELSE. It adds no third change, which is the whole
+# point: with arm A (`pilot40m-tuned` on corpus_v2), arm B (`pilot40m-v3-round`, shipped optimiser)
+# and this arm all at 100 epochs, the 2x2 is complete but for the corner already measured — the
+# round's corpus_v2 control — so `(C - B) - (A - control)` is an interaction and not a guess.
+#
+# WHY IT IS WORTH A CARD RATHER THAN AN ASSUMPTION. The two changes act on different things. `beta2`
+# is a second-moment horizon and its effect is on the optimisation path; the corpus changes what is
+# being fit. There is no reason from either measurement to expect them to interact, and that is
+# precisely a claim worth one arm rather than one sentence — this round has already watched a screen
+# at micro tier fail to transfer to pilot with its ranking INVERTED, so "no reason to expect" has a
+# poor record here.
+#
+# ══ THE LEAK RULE IS INHERITED AND BINDS THIS ARM IDENTICALLY ════════════════════════════════════
+#
+# 17 of `heldout600`'s 600 names are train-side in all three of corpus_v3's splits. Every complement
+# figure from THIS arm is scored on the 583 held out under BOTH corpora, the 17 are named in the
+# report, and its corpus_v2 comparators are scored on the same 583. See `pilot40m-v3-round.toml`.
+#
+# ══ AND IT IS ON A BORROWED CARD ═════════════════════════════════════════════════════════════════
+#
+# ws-rtx5080-top GPU1: RTX 5080 sm_120, 16.61 GB, torch 2.11.0+cu128. No throughput, MFU or
+# peak-VRAM row from this arm is `[m] node1` or satisfies gpu24. What the card may carry is the
+# comparison, and only because arm A's matched seed runs on GPU0 of the same box — GAP-M7-008 voids
+# a cross-host contrast, and a measured 1.350x clock factor against node1's pilot row (this card
+# 156.306 ms at micro-16 against node1's pinned 115.806, peak VRAM matching to the digit at
+# 10.4860 / 10.485 GB) prices the calendar without licensing a claim.
+
+include = "pilot40m-v3-round.toml"
+
+[optim]
+# `pilot40m-tuned.toml`'s block, restated rather than referenced: `_OPTIONAL` keys are declared in
+# `configs/micro.toml` and nowhere else, and `apply_overrides` refuses to create a key the resolved
+# config does not already have — so an arm that only wants `beta2` must still declare all three, and
+# a reader gets the whole optimiser instead of a diff to reassemble.
+beta1 = 0.9
+beta2 = 0.999
+eps = 1e-8

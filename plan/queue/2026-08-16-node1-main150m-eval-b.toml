@@ -1,0 +1,149 @@
+# Validate:  python -m scmd.pm.supervisor check --queue plan/queue/2026-08-16-node1-main150m-eval-b.toml
+# Arm:       python -m scmd.pm.supervisor check --queue plan/queue/2026-08-16-node1-main150m-eval-b.toml --live
+# Run:       python -m scmd.pm.supervisor run   --queue plan/queue/2026-08-16-node1-main150m-eval-b.toml
+#
+# QUEUE B — THE REDUCED, CORRECTED CAMPAIGN AFTER QUEUE A'S GOLD-CONTROL FIRED.
+#
+# Queue A (`2026-08-16-node1-main150m-eval.toml`) was armed at 13:45:27Z and STOPPED at 14:02Z after
+# its first job: the gold-control under `configs/main150m.toml` read **0.30** (120/400; 76
+# inadmissible, 202 incorrect), against the harness's known ceiling of ~0.915 (S16). The
+# pre-registration's first falsification clause fired, and the explanation is GAP-RUNS-016
+# (reports/gaps/S18.json): `main150m.toml` says `tokenizer = "ms32k"` while corpus_v2 is encoded
+# with ms16k (`geometry.vocab_size 16384`), so the MAIN tier's model (vocab 32,768) read every
+# `16384 + slot` pointer label as an ordinary token for the whole run — `ptr_frac_gold = 0.0` over
+# 263,800 steps — and the eval path decodes them the same way. Decoded under the shard's convention
+# (`configs/main150m-eval-shardvocab.toml`, `tokenizer` the ONLY changed field; ms32k is a strict
+# superset of ms16k so every id reads identically) the gold proof verified at ~0.91 through 176/200
+# targets before the probe's timeout — the harness is sound, the RUN is pointer-blind.
+#
+# WHAT THIS QUEUE MEASURES, HONESTLY: the run as trained, decoded as its labels meant. It cannot
+# have learned premise selection — a slot index reshuffled every epoch is not learnable through a
+# vocabulary row — so the expectation is the ambient floor plus chance, and that expectation is
+# written into tests/fixtures/main150m_eval_prereg.json's AMENDMENT before this queue draws.
+# REDUCED SCOPE, deliberately: pass@64 on the 200 pinned file targets (both variants, for protocol
+# parity with the pilot), the held-out subset (loss needs no decoding and is read as the run's own
+# objective), the gold-control at full 200 under the corrected decode. The 256-draw extension and the
+# novel_premises/temporal splits are NOT drawn: 20 h of GPU on a run known to be pointer-blind is
+# the maintainer's call, not this queue's.
+#
+# NO `after` CHAINS EXCEPT verify -> score -> strata. Catch-up not chained (upstream FAIL is when it
+# must run). Fresh directory `s18_v1/p64-shardvocab/` — verify_pool's key carries no run or config.
+# DO NOT START WHILE ANOTHER needs_gpu QUEUE IS DRAINING (flock at /data/scmd/locks/gpu0.lock).
+
+schema = 1
+name = "2026-08-16-node1-main150m-eval-b"
+created_at = "2026-08-16T14:35:00.000Z"
+until = "2026-08-17T12:00:00.000Z"
+note = "main-150M evaluation, reduced and corrected after GAP-RUNS-016: gold-control under the shard's vocab, held-out subset, pass@64 on the pilot's 200 targets. ~5 h."
+
+# ── 0. the instrument control, corrected decode, full 200 ─────────────────────────────────────
+[[job]]
+id = "gold-control-shardvocab"
+title = "gold-control under configs/main150m-eval-shardvocab.toml — expected ~0.915, the harness ceiling"
+argv = ["python", "-m", "scmd.eval.cli", "s16-pass1",
+        "--run", "s18-main150m", "--config", "configs/main150m-eval-shardvocab.toml",
+        "--names-from", "/data/scmd/data/s17_v1/stageA-names.jsonl",
+        "--gold-control", "--device", "cuda",
+        "--out", "/data/scmd/data/s18_v1/gold-control-shardvocab/pass1-gold-control.json"]
+needs_gpu = true
+timeout_s = 3600
+on_fail = "continue"
+
+# ── 1. held-out loss, 20-checkpoint subset (no decoding involved; the run's own config) ───────
+[[job]]
+id = "heldout-subset"
+title = "held-out loss, 20 checkpoints (epochs 1,2,4,8,12,16,37,40,45,...,100), draws 2, micro 16"
+argv = ["python", "tools/measure/heldout_loss.py",
+        "--run", "s18-main150m", "--config", "configs/main150m.toml",
+        "--draws", "2", "--micro-batch", "16",
+        "--steps", "2638,5276,10552,21104,31656,42208,97606,105520,118710,131900,145090,158280,171470,184660,197850,211040,224230,237420,250610,263800",
+        "--out", "/data/scmd/data/s18_v1/heldout/s18-main150m-subset.json"]
+needs_gpu = true
+timeout_s = 21600
+on_fail = "continue"
+
+# ── 2. pass@64 on the pilot's 200 file-split targets, decoded under the shard's convention ────
+[[job]]
+id = "p64-a"
+title = "pass@64, slice 1: baseline + C1 to 32 draws (shard-vocab decode)"
+argv = ["python", "tools/measure/sampler_screen.py",
+        "--run", "s18-main150m", "--config", "configs/main150m-eval-shardvocab.toml", "--arm", "scmd",
+        "--variants", "baseline,C1_quota_over_eligible",
+        "--names-from", "/data/scmd/data/s17_v1/stageA-names.jsonl",
+        "--draws", "32", "--chunk", "4", "--per-draw-seed", "--resume",
+        "--device", "cuda", "--measured-at", "2026-08-16T14:35:00Z",
+        "--out-dir", "/data/scmd/data/s18_v1/p64-shardvocab"]
+needs_gpu = true
+timeout_s = 7200
+on_fail = "continue"
+
+[[job]]
+id = "p64-b"
+title = "pass@64, slice 2: to 64 draws"
+argv = ["python", "tools/measure/sampler_screen.py",
+        "--run", "s18-main150m", "--config", "configs/main150m-eval-shardvocab.toml", "--arm", "scmd",
+        "--variants", "baseline,C1_quota_over_eligible",
+        "--names-from", "/data/scmd/data/s17_v1/stageA-names.jsonl",
+        "--draws", "64", "--chunk", "4", "--per-draw-seed", "--resume",
+        "--device", "cuda", "--measured-at", "2026-08-16T14:35:00Z",
+        "--out-dir", "/data/scmd/data/s18_v1/p64-shardvocab"]
+needs_gpu = true
+timeout_s = 7200
+on_fail = "continue"
+
+[[job]]
+id = "p64-catch"
+title = "pass@64 catch-up: a no-op if slice 2 finished, the recovery if a slice was killed"
+argv = ["python", "tools/measure/sampler_screen.py",
+        "--run", "s18-main150m", "--config", "configs/main150m-eval-shardvocab.toml", "--arm", "scmd",
+        "--variants", "baseline,C1_quota_over_eligible",
+        "--names-from", "/data/scmd/data/s17_v1/stageA-names.jsonl",
+        "--draws", "64", "--chunk", "4", "--per-draw-seed", "--resume",
+        "--device", "cuda", "--measured-at", "2026-08-16T14:35:00Z",
+        "--out-dir", "/data/scmd/data/s18_v1/p64-shardvocab"]
+needs_gpu = true
+timeout_s = 7200
+on_fail = "continue"
+
+[[job]]
+id = "verify-64"
+title = "verify 25,600 candidates, pooled, 8 workers"
+argv = ["python", "tools/measure/verify_pool.py",
+        "--candidates", "/data/scmd/data/s18_v1/p64-shardvocab/screen-scmd-baseline.jsonl",
+        "/data/scmd/data/s18_v1/p64-shardvocab/screen-scmd-C1_quota_over_eligible.jsonl",
+        "--out", "/data/scmd/data/s18_v1/p64-shardvocab/verdicts-node1.jsonl",
+        "--workers", "8"]
+timeout_s = 7200
+on_fail = "continue"
+
+[[job]]
+id = "score-64"
+title = "pass@k up to 32 (n = 64) -> passk64.json"
+argv = ["python", "tools/measure/score_passk.py",
+        "--verdicts", "/data/scmd/data/s18_v1/p64-shardvocab/verdicts-node1.jsonl",
+        "--ks", "1,2,4,8,16,32",
+        "--measured-at", "2026-08-16T14:35:00Z", "--host", "node1",
+        "--out", "/data/scmd/data/s18_v1/p64-shardvocab/passk64.json"]
+after = ["verify-64"]
+timeout_s = 900
+on_fail = "continue"
+
+[[job]]
+id = "strata-64"
+title = "pass@k per ambient-floor stratum (the pre-registered primary key lives on the complement)"
+argv = ["python", "tools/measure/passk_strata.py",
+        "--verdicts", "/data/scmd/data/s18_v1/p64-shardvocab/verdicts-node1.jsonl",
+        "--ks", "1,8,32",
+        "--measured-at", "2026-08-16T14:35:00Z", "--host", "node1",
+        "--out", "/data/scmd/data/s18_v1/p64-shardvocab/strata64.json"]
+after = ["verify-64"]
+timeout_s = 900
+on_fail = "continue"
+
+[[job]]
+id = "board"
+title = "Job-board snapshot"
+argv = ["python", "-m", "scmd.pm.cli", "jobs", "--markdown",
+        "--out", "/data/scmd/data/s18_v1/board-eval-b.md"]
+timeout_s = 300
+on_fail = "continue"

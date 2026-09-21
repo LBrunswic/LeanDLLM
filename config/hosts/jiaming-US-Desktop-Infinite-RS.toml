@@ -1,0 +1,140 @@
+# jiaming-US-Desktop-Infinite-RS — a BORROWED GPU host, not a measurement host.
+#
+# WHY THIS FILE EXISTS. node1's RTX 4090 left the bus on 2026-08-24T07:36Z (PCIe AER, Uncorrectable
+# Fatal, root port 0000:00:01.0 — the CPU's PEG port) for the third time in eighteen days, and the
+# card went out for repair. `lspci` on node1 now shows only the integrated UHD 770. node1 keeps its
+# 24 cores, its 94 GB and all 47 TB of `/data`, so it remains the Lean and CPU host; it simply
+# cannot do GPU work. jiaming lent us this box for the interval.
+#
+# WHAT MAY AND MAY NOT BE CLAIMED FROM HERE — read this before quoting anything measured on it.
+# This is a DIFFERENT PHYSICAL CARD: a desktop RTX 4090 on driver 570.86.10, against node1's pinned
+# 610.43.02. Nothing produced here is an `[m] node1` figure, nothing here can satisfy a `gpu24`-tier
+# attestation, and no wall-clock, MFU or peak-VRAM number from this host may go anywhere near
+# whitepaper §5.4. What it CAN carry is model-intrinsic quantities — pass@k, logit error, entropy —
+# because those are properties of a checkpoint and a corpus rather than of a card. Every tool that
+# emits them already stamps `host`, so the disclosure is in the artifact rather than in someone's
+# memory of where the job ran.
+#
+# HOW THE GUARD IS KEPT RATHER THAN WAIVED. See `[gpu].tiers_allowed` below — the empty list is a
+# deliberate choice, not an oversight.
+
+[host]
+name = "jiaming-US-Desktop-Infinite-RS"
+role = "borrowed-gpu"
+# 24 logical CPUs. NOT split into P/E classes the way node1's are, so no `cpu_p_cores`/`cpu_e_cores`
+# here: inventing the keys would let a caller pin to a topology this box does not have.
+#
+# 31 GB, against node1's 94 — the one resource where this host is materially SMALLER, and the one
+# to watch. `ShardSource.from_host` builds `premise_universe` and the `rests` dict over a 675 MB
+# `records.jsonl` before any model is loaded. Measure before committing to a long queue.
+ram_gb = 31
+
+[paths]
+# jiaming's home, 1 TB free, confirmed writable by our key. Outside any repo tree, as `data_root`
+# must be. Named plainly and sited in one directory so that "give the box back" is one `rm -rf`.
+data_root = "/home/jiaming/scmd"
+
+[lean]
+# NO Lean toolchain here — no elan, no mathlib, no pinned REPL, and deliberately none coming. The
+# only Lean job in the owed queue (`verify_pool.py`) is `needs_gpu = false` and stays on node1,
+# where the 8,176 oleans and the REPL built at 0cc6026 already are. Porting ~6 GB of library and a
+# `lake` build to a machine we are giving back would buy nothing.
+#
+# `enabled = false` is a TIER-SELECTION fact consumed by `conftest.py`: the Lean tier deselects at
+# collection. It must never silently downgrade a Lean test to a pass — a skipped Lean test is
+# exactly the evidence a commit claims to carry.
+enabled = false
+
+[gpu]
+index = 0
+name = "NVIDIA GeForce RTX 4090"
+vram_gb = 24
+
+# EMPTY ON PURPOSE, AND IT COSTS THE BORROWED WORK NOTHING.
+#
+# `check_host_allows` (`scmd/train/run.py:630`) refuses a tier this host does not list — and its
+# docstring says why the list exists: "it is what stops a run here from producing a throughput or
+# peak-VRAM number that looks comparable with node1's." That is precisely the error this host is
+# positioned to make, so the list stays empty and the guard keeps its meaning.
+#
+# It does not block the jobs this box was borrowed for. `check_host_allows` is reached from ONE
+# call site (`run.py:1482` — the line moved by three and this comment said 1479 until 2026-08-28),
+# inside the training path. The three measure tools — `sampler_screen`,
+# `logit_error`, `entropy_probe` — reach the shard through `ShardSource.from_host`, which calls
+# `check_contract` and never `check_host_allows`. Inference-only work runs; training and any
+# throughput claim are refused structurally rather than by anyone remembering not to.
+#
+# So: to TRAIN here, someone must edit this line, and that edit is a diff a reviewer sees.
+#
+# THIS IS THAT DIFF (2026-08-25, maintainer decision). node1's card is out for repair and the
+# WL-channel work is otherwise stalled behind it, so ONE tier is admitted: `pilot40m-sig-d8`, the
+# depth-8 token-suffix arm (`configs/pilot40m-sig-d8.toml`, shard `corpus_v2_ms16ks_d8`,
+# corpus_id 6f051bb6e722f760). The list stays a list of ONE rather than becoming `["*"]`, because
+# the guard's value is that every further tier is another visible diff.
+#
+# WHAT THIS DOES NOT LICENSE, and the paragraph above still governs it: nothing from this run is an
+# `[m] node1` figure, it satisfies no `gpu24` attestation, and its wall-clock, `epochs_per_day`,
+# MFU and peak-VRAM are numbers about SOMEONE ELSE'S CARD on driver 570.86.10. What it may carry is
+# what this host was borrowed to carry — model-intrinsic quantities: NELBO, pass@k, pointer MRR.
+# The run record stamps `host`, so a later reader does not have to take this comment's word for it.
+#
+# AND IT IS NOT AN `[S31]` ARM. `[S31].do_not_proceed_if` requires `[S30]` green, `[S28]` green and
+# the amendment commit's pins; none of the three holds, and `SCOREBOARD.md` carries no S28/S30/S31
+# row at all. This run is the H1 dose-ordering SCREEN the d8 config's own header describes, it is
+# pre-registered by nothing, and no `[S31]` slot may be filled from it without that clause being
+# satisfied first.
+#
+# AND THE SECOND DIFF, 2026-08-28 (maintainer decision): `micro`, for `[S34]`'s six-arm readout
+# screen. It is a list of TWO now and still not `["*"]`, because the guard's whole value is that
+# every further tier is another visible diff. `micro` is the 11.1M screen tier — `tools/sweep.py`'s
+# own banner says a sweep ranks and measures nothing gated — and both its arms and the twins they
+# are paired against run HERE rather than being read across from `ws-rtx5080-bottom`'s half-run
+# `[S33]` screen, because GAP-M7-008 voids a cross-host comparison and `[S34]`'s clause repeats it.
+#
+# AND THE THIRD DIFF, 2026-08-30 (maintainer decision): the three promotion arms. `[S34]`'s rule is
+# satisfied on RE-SCORED evidence — each dual arm beats its own single-stream twin with the sign
+# agreeing across both seeds and every CI excluding zero — and `[S34.promotion]` carries the budget
+# pins, the shard corpus_ids, each shard's own pointer band and the stopping rule. The list is now
+# five and still not `["*"]`: every further tier remains a visible diff, which is the whole point.
+#
+# `pilot40m-sig-cdepth` is here because `pilot40m-sig-cdepth-dual` needs a twin ON THIS CARD —
+# GAP-M7-008 voids a cross-host comparison, and cdepth has no single-stream 100-epoch run anywhere.
+
+# AND THE FOURTH DIFF, 2026-09-06 (maintainer decision): the six-card week. This box takes
+# `pilot40m` and `pilot40m-v3` — corpus_v2 and corpus_v3 at the pilot tier — plus `pilot40m-screen`,
+# the short-cosine screen tier `configs/pilot40m-screen.toml` declares. The list is now eight and
+# still not `["*"]`.
+#
+# WHY THE ROUND NUMBER TIER IS ADMITTED HERE AT ALL, given that this file has so far only ever
+# admitted arms with a twin on this card. The week's contrasts are TRAINING arms, and a weight is a
+# weight wherever it was computed; what GAP-M7-008 voids is a SAMPLED comparison, and every draw of
+# this round's headline happens on node1 by construction, enforced in the queue files rather than
+# here. That is the distinction the earlier diffs did not need to make because their contrasts were
+# drawn as well as trained.
+#
+# THIS CARD IS THE FLEET'S FASTEST TIED WITH node1's AND ITS FIGURES ARE THE ROUND'S BUDGET BASIS:
+# three completed 100-epoch arms (`s34-pilot-{d8-dual,cdepth-tok,cdepth-dual}`) measured 263,800
+# steps at a mean 459.5 / 459.7 / 459.3 ms and a peak 10.87 GB, i.e. **1.41 GPU-days per arm** and
+# 115.1 ms per micro-16. Nothing about that is an `[m] node1` figure and none of it may reach
+# whitepaper §5.4; `[S34.promotion]` already carries the `_ws4090` suffix convention for rows that
+# must name their card.
+#
+# THE BINDING RESOURCE HERE IS RAM, NOT VRAM, AND IT IS 31 GB. `ShardSource.from_host` builds
+# `premise_universe` and the `rests` dict over a 675 MB `records.jsonl` before any model is loaded —
+# the `ws-rtx5080-bottom.toml` note says this box is where that binds. One job at a time.
+tiers_allowed = ["pilot40m-sig-d8", "pilot40m-sig-d8-dual",
+                 "pilot40m-sig-cdepth", "pilot40m-sig-cdepth-dual", "micro",
+                 # 2026-09-06, the six-card week
+                 "pilot40m", "pilot40m-v3", "pilot40m-screen"]
+
+# The lease excludes concurrent GPU work, which matters more here than on node1: this is a shared
+# machine with another human on it. `GpuLease.for_host` refuses outright when no path is declared
+# (`scmd/train/daemon.py:271-277`), because a lease at an invented path excludes nothing.
+lock_path = "/home/jiaming/scmd/locks/gpu0.lock"
+intruder_poll_s = 60
+
+[dashboard]
+# Loopback only. Someone else's machine on someone else's network — the dashboard binds where it
+# cannot be reached from off the box.
+bind = "127.0.0.1"
+port = 8787

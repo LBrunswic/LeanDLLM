@@ -1,0 +1,12 @@
+# pilot40m-sigbag — the bag-of-key-symbols form of S31's telescope-channel arm (H2's transfer:
+# the multiset injected at the pointer head, zero token budget consumed). Two keys overridden:
+# `pilot_sig` is `replace(PILOT, sig_bag=True, sig_vocab=1024)` (+524,288 params, +1.11%); the
+# atom bags resolve from sigkeys_v1 at run start (`ShardSource.from_host`), baseline shard
+# unchanged. Whether THIS form or the token-suffix form (`pilot40m-sig-tele.toml`) fills the
+# [S31] tele slot is the [S30] screen's promotion rule, not a choice made here.
+
+include = "pilot40m.toml"
+
+[run]
+tier = "pilot40m-sigbag"
+model_tier = "pilot_sig"

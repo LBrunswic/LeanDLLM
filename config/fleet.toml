@@ -1,0 +1,250 @@
+# config/fleet.toml — THE FLEET MANIFEST. What cards exist, on what machines, reachable how.
+#
+# WHY THIS FILE EXISTS, AND WHAT IT DELIBERATELY DOES NOT DO. `config/hosts/<host>.toml` is the
+# authority for how ONE card is configured, and it carries prose that is load-bearing — the
+# `[gpu] index = 0` "and that is not a typo" note on the masked second card, the glibc argument
+# that licensed Lean on a borrowed box, GAP-RUNS-014's pool sizing. This file does NOT generate
+# those. It declares the fleet-level FACTS that no single host file can own, and
+# `scmd.bench.fleet check` refuses a host file that disagrees with it.
+#
+# THE BUG THIS SHAPE MAKES UNEXPRESSIBLE. `ws-rtx5080-bottom.toml` declared `ram_gb = 125` and
+# `ws-rtx5080-gpu1.toml` declared `ram_gb = 62` for THE SAME PHYSICAL BOX (same `data_root`,
+# two cards). Measured 2026-09-06: 62. The 125 is `ws-rtx5080-top`'s figure, copied across.
+# Here RAM, disk and reachability are declared ONCE per `[[machine]]` and the cards hang under
+# it, so the two cards of one box cannot disagree about how much memory they are sharing.
+#
+# HOST-ID vs SSH-ALIAS vs HOSTNAME are three different strings and conflating them has already
+# cost time. `ws-rtx4090` is an ssh alias; the machine's `hostname` is
+# `jiaming-US-Desktop-Infinite-RS`; the host id (the `config/hosts/*.toml` stem, and what
+# `SCMD_HOST` selects) is the hostname. Queue filenames, the ship script default and every prose
+# reference say `ws-rtx4090`. All three are recorded here so nothing has to guess.
+#
+# ONE HOST ID PER CARD. Multi-GPU is modelled as multiple hosts, not as a plural `[gpu]` block —
+# `ws-rtx5080-gpu1.toml` proved that convention in production on 2026-08-30 with no code change.
+# A card is selected by `SCMD_HOST=<host_id> CUDA_VISIBLE_DEVICES=<cuda_visible_devices>`.
+
+schema = 1
+
+# ══ PERF CLASSES ════════════════════════════════════════════════════════════════════════════════
+# A comparison may never cross a perf class, and `fanout_ok` below is keyed by class. These are
+# NOT interchangeable: sm_89 (Ada) and sm_120 (Blackwell) select different kernels, and
+# GAP-M7-008 measured the same checkpoint at the same seed flipping 11 of 200 targets across
+# machines of the SAME class. The class is the coarse guard; R-4 (one card per contrast) is the
+# fine one.
+#
+#   ada-24g          RTX 4090 desktop, 450 W, sm_89
+#   ada-laptop-16g   RTX 4090 Laptop, 150 W, sm_89 — a different part, never a throughput claim
+#   blackwell-16g    RTX 5080, sm_120
+
+# ══ node1 — THE HUB ═════════════════════════════════════════════════════════════════════════════
+[[machine]]
+name = "node1"
+hub = true
+# Workers cannot resolve the name `node1`; they CAN reach this address (measured 2026-09-06, all
+# three workstations opened node1:22 by IP). Every pull-based sync uses the address, never the name.
+address = "10.224.72.162"
+ssh_alias = ""            # the hub does not ssh to itself; `ssh node1` from node1 fails on publickey
+hostname = "node1"
+user = "maxbrain"
+role = "train"
+ram_gb = 94
+disk_avail_tb = 48.0
+data_root = "/data/scmd"
+repo_dir = "/home/maxbrain/LeanDLLM"
+remote_python = "/home/maxbrain/miniconda3/envs/scmd/bin/python"
+git_origin = "/data/git/LeanDLLM.git"     # the bare origin. Local here, ssh://address elsewhere.
+lean = true
+provisioned = true
+
+  [[machine.card]]
+  host_id = "node1"
+  gpu_index = 0
+  cuda_visible_devices = ""               # unmasked: this box has one card
+  perf_class = "ada-24g"
+  gpu_name = "NVIDIA GeForce RTX 4090"
+  gpu_uuid = "GPU-6068c474-77b6-13b8-b876-b485cdab1092"
+  vram_gb = 24
+  lock_path = "/data/scmd/locks/gpu0.lock"
+  dashboard_port = 8787
+
+# ══ ws-rtx4090 — jiaming's desktop, borrowed ════════════════════════════════════════════════════
+[[machine]]
+name = "ws-rtx4090"
+address = "10.224.72.122"
+ssh_alias = "ws-rtx4090"
+# NOT the alias. `socket.gethostname()` returns this, so this is the `config/hosts/*.toml` stem
+# and what `SCMD_HOST` must name.
+hostname = "jiaming-US-Desktop-Infinite-RS"
+user = "jiaming"
+role = "borrowed-gpu"
+ram_gb = 31                # the tightest box in the fleet; a Lean pool would not fit beside a run
+disk_avail_tb = 0.753
+data_root = "/home/jiaming/scmd"
+repo_dir = "/home/jiaming/LeanDLLM"
+# ANACONDA3, not miniconda3 — the ship script's default named the miniconda path and failed with a
+# bare "No such file or directory" that gave no hint the env sat one directory over (dbc0f8a).
+remote_python = "/home/jiaming/anaconda3/envs/scmd/bin/python"
+git_origin = ""            # currently its OWN local bare repo; P1.3 repoints it at the hub
+# No mathlib and no REPL: only `lean/env_names_v1.tsv` is present. This card therefore CANNOT
+# verify, so it may take no pass@k campaign. `conftest.py` deselects the Lean tier here.
+lean = false
+provisioned = true
+
+  [[machine.card]]
+  host_id = "jiaming-US-Desktop-Infinite-RS"
+  gpu_index = 0
+  cuda_visible_devices = ""
+  perf_class = "ada-24g"
+  gpu_name = "NVIDIA GeForce RTX 4090"
+  gpu_uuid = "GPU-954ee34a-b6b9-9c5e-9cdb-a4d182a0c9ef"
+  vram_gb = 24
+  lock_path = "/home/jiaming/scmd/locks/gpu0.lock"
+  dashboard_port = 8787
+
+# ══ ws-rtx5080-bottom — 2 cards, borrowed, Lean-capable ═════════════════════════════════════════
+[[machine]]
+name = "ws-rtx5080-bottom"
+address = "10.224.72.57"
+ssh_alias = "ws-rtx5080-bottom"
+hostname = "ws-rtx5080-bottom"
+user = "jiaming"
+role = "borrowed-gpu"
+# 62, MEASURED 2026-09-06 (`free -g`). `config/hosts/ws-rtx5080-bottom.toml` said 125 while its own
+# [lean] prose said 62 and its sibling `ws-rtx5080-gpu1.toml` said 62. 125 is ws-rtx5080-top's.
+# The two cards below SHARE this 62 GB, which is why both files halve their REPL pools.
+ram_gb = 62
+disk_avail_tb = 5.5
+data_root = "/home/jiaming/scmd"
+repo_dir = "/home/jiaming/LeanDLLM"
+remote_python = "/home/jiaming/miniconda3/envs/scmd/bin/python"
+# A BUNDLE FILE, not a repo. `git remote -v` here reads `~/scmd-head.bundle`, which is why this box
+# sits 178 commits behind the tip. P1.3 repoints it at the hub.
+git_origin = ""
+# Frozen `cp -a` of node1's mathlib + REPL, toolchain rsync'd. Acceptance ladder R0-R6 green
+# 2026-08-28: env_names sha byte-identical, lean-probes 52/52, gold oracle 1.0.
+lean = true
+provisioned = true
+
+  [[machine.card]]
+  host_id = "ws-rtx5080-bottom"
+  gpu_index = 0
+  cuda_visible_devices = ""
+  perf_class = "blackwell-16g"
+  gpu_name = "NVIDIA GeForce RTX 5080"
+  gpu_uuid = "GPU-af7bc178-ca06-f8aa-e14e-843ac9a32cef"
+  vram_gb = 16
+  lock_path = "/home/jiaming/scmd/locks/gpu0.lock"
+  dashboard_port = 8788
+
+  [[machine.card]]
+  host_id = "ws-rtx5080-gpu1"
+  # THE PHYSICAL index. The host TOML says `index = 0` and that is correct there, because under
+  # `CUDA_VISIBLE_DEVICES=1` this is the only card the process can see. `check` asserts exactly
+  # that pairing, so writing `index = 1` in the host file — which looks right — is refused.
+  gpu_index = 1
+  cuda_visible_devices = "1"
+  perf_class = "blackwell-16g"
+  gpu_name = "NVIDIA GeForce RTX 5080"
+  gpu_uuid = "GPU-ec26d8c2-8774-2d7d-8d18-da41e6675400"
+  vram_gb = 16
+  lock_path = "/home/jiaming/scmd/locks/gpu1.lock"
+  dashboard_port = 8789
+
+# ══ ws-rtx5080-top — 2 cards, THE FREE CAPACITY, unprovisioned ══════════════════════════════════
+[[machine]]
+name = "ws-rtx5080-top"
+address = "10.224.72.2"
+ssh_alias = "ws-rtx5080-top"
+hostname = "ws-rtx5080-top"
+# `ladmin`, NOT `jiaming` — the only box in the fleet with a different account, and every path
+# below differs from its sibling's for that reason alone.
+user = "ladmin"
+role = "borrowed-gpu"
+ram_gb = 125               # the largest in the fleet; two Lean pools would fit here where they do
+disk_avail_tb = 3.8        # not on the bottom box
+data_root = "/home/ladmin/scmd"
+repo_dir = "/home/ladmin/LeanDLLM"
+remote_python = "/home/ladmin/miniconda3/envs/scmd/bin/python"
+git_origin = ""
+lean = false
+# PROVISIONED 2026-09-06, and this comment is what it replaced: "NOTHING IS INSTALLED. Measured
+# 2026-09-06: miniconda3 present with ZERO envs, no repo, no data_root, no Lean." That was P1.2's
+# starting state and it was accurate. What is here now, with the attestation this flip is paired
+# with: conda env `scmd` on python 3.12 with **torch 2.11.0+cu128**, sm_120 confirmed live
+# (`torch.cuda.get_device_capability(0)` returns `(12, 0)`); the repo at `/home/ladmin/LeanDLLM`;
+# `corpus_v2`, `corpus_v2s` and `corpus_v3` plus `extract_v2`, `deps_v3`, `assemble_v1`,
+# `ceiling_v1` and `s17_v1` under `/home/ladmin/scmd`; and `scmd doctor` reporting **no problems**
+# on both host ids. `lean` stays false — unlike the bottom box there was no byte-identical mathlib
+# already on disk to adopt, so this machine trains and draws within a card and verifies nothing.
+#
+# THE ENV WAS BUILT FROM conda-forge WITH `--override-channels`, not from `defaults`. conda 26.3.2
+# gates `repo.anaconda.com/pkgs/{main,r}` behind an interactive Terms-of-Service acceptance, and
+# accepting Anaconda's commercial terms on a machine we have merely borrowed is not ours to do.
+#
+# BOTH CARDS PROBED AT THE PILOT TIER before either was given work: card 0 158.355 ms / 10.486 GB,
+# card 1 156.244 ms / 10.486 GB, micro-16, compile+flex, `--advisory` so the figures land under
+# `model.advisory_*` where no gate can read them.
+provisioned = true
+
+  [[machine.card]]
+  host_id = "ws-rtx5080-top"
+  gpu_index = 0
+  cuda_visible_devices = ""
+  perf_class = "blackwell-16g"
+  gpu_name = "NVIDIA GeForce RTX 5080"
+  gpu_uuid = "GPU-2bdf9d96-44e9-a6ec-a9db-2e7ffd94a924"
+  vram_gb = 16
+  lock_path = "/home/ladmin/scmd/locks/gpu0.lock"
+  dashboard_port = 8788
+
+  [[machine.card]]
+  host_id = "ws-rtx5080-top-gpu1"
+  gpu_index = 1
+  cuda_visible_devices = "1"
+  perf_class = "blackwell-16g"
+  gpu_name = "NVIDIA GeForce RTX 5080"
+  gpu_uuid = "GPU-d5dbe575-2660-26bf-a7b2-4570d75e85cd"
+  vram_gb = 16
+  lock_path = "/home/ladmin/scmd/locks/gpu1.lock"
+  dashboard_port = 8789
+
+# ══ hyperlolipop — the laptop, dev only ═════════════════════════════════════════════════════════
+[[machine]]
+name = "hyperlolipop"
+address = ""               # roams; reached from node1 by alias when it is on the network
+ssh_alias = "hyperlolipop"
+hostname = "hyperlolipop"
+user = "maxbrain"
+role = "dev"
+ram_gb = 45
+disk_avail_tb = 1.8
+data_root = "/media/maxbrain/DATA/scmd"
+repo_dir = "/home/maxbrain/LeanDLLM"
+remote_python = "python"
+git_origin = ""
+lean = true
+provisioned = true
+
+  [[machine.card]]
+  host_id = "hyperlolipop"
+  gpu_index = 0
+  cuda_visible_devices = ""
+  # A DIFFERENT PART from the desktop 4090s: 150 W against 450 W, and a different torch build.
+  # Its own class, so no rule can accidentally pair it with `ada-24g`.
+  perf_class = "ada-laptop-16g"
+  gpu_name = "NVIDIA GeForce RTX 4090 Laptop GPU"
+  gpu_uuid = ""            # not probed; `probe` fills it and `check` does not require it
+  vram_gb = 16
+  lock_path = "/media/maxbrain/DATA/scmd/locks/gpu0.lock"
+  dashboard_port = 8787
+
+# ══ R-5 — WHICH METRICS MAY FAN OUT ACROSS CARDS ════════════════════════════════════════════════
+# EMPTY, AND THAT IS THE POINT. R-4 stands until a control earns an exception: every arm, twin and
+# control of one campaign draws on ONE card. An entry here says a named metric was MEASURED to
+# agree across two cards of one perf class within the campaign's own noise floor, by
+# `tools/measure/xcard_control.py`, and names the artifact that says so.
+#
+# Until this list has an entry the fleet buys 7 concurrent CAMPAIGNS, not one campaign 7× faster —
+# which is still the design's baseline and needs no permission from anyone.
+[fanout]
+ok = []

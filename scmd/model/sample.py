@@ -70,7 +70,7 @@ from typing import Any, Final, Protocol, runtime_checkable
 import torch
 from torch import Tensor
 
-from scmd.common.schemas import MASK_ID, PAD_ID, PROOF_ID
+from scmd.common.schemas import EOS_ID, MASK_ID, PAD_ID, PROOF_ID
 from scmd.model.heads import carry_over_unmask
 from scmd.model.noise import Span
 from scmd.model.objective import LossTerms, MdlmObjective, encode_batch, require_arm
@@ -141,6 +141,32 @@ class DenoisePolicy(Protocol):
     def rank(self, obs: PolicyObs) -> Tensor: ...
 
 
+#: P17's terminator modes; see `SamplerConfig.eos_mode`.
+EOS_MODES: Final[tuple[str, ...]] = ("off", "cut", "void")
+
+
+def _first_index(mask: Tensor) -> Tensor:
+    """Per row, the index of the first True, or `Ly` where there is none."""
+    ly = mask.shape[1]
+    pos = torch.arange(ly, device=mask.device).expand_as(mask)
+    return torch.where(mask, pos, torch.full_like(pos, ly)).min(dim=1).values
+
+
+def _eos_ban_pad(logits: Tensor, y: Tensor, masked: Tensor, cfg: SamplerConfig) -> Tensor:
+    """`<pad>` -> `-inf` at masked positions left of the terminator (see `SamplerConfig.eos_mode`)."""
+    committed = (~masked) & (y == cfg.eos_id)
+    if cfg.eos_mode == "cut":
+        committed = committed | (masked & (logits.argmax(dim=-1) == cfg.eos_id))
+    first = _first_index(committed)
+    left = torch.arange(y.shape[1], device=y.device).unsqueeze(0) < first.unsqueeze(1)
+    ban = masked & left
+    if not bool(ban.any()):
+        return logits
+    out = logits.clone()
+    out[..., cfg.pad_id] = out[..., cfg.pad_id].masked_fill(ban, float("-inf"))
+    return out
+
+
 @dataclass(frozen=True)
 class SamplerConfig:
     """Everything that makes one reverse trajectory different from another.
@@ -198,6 +224,25 @@ class SamplerConfig:
     #: than the row's best one, and never at `step == steps` where the budget is spent. `None`
     #: disables.
     conf_threshold: float | None = None
+    #: F2b — the maintainer's 2026-08-22 proposal, from the ceiling review: under the shipped
+    #: schedule a short proof is finalised in effectively one step (the quota never binds) and the
+    #: rest of the canvas is pad, so proof VARIATIONS are mangled at birth. This knob makes the
+    #: opening of the proof sequential: while an example's committed CONTENT count is below
+    #: `ceil(frac · (content_done + eligible_now))` — i.e. while the first ~frac of the proof's
+    #: estimated extent is being written — its quota is 1, one token per step in confidence order.
+    #: After the prefix the schedule reverts to the configured domain. Applies to RANKABLE rows
+    #: only (an all-pad tail gains nothing from being serialized), and the `step == steps`
+    #: take-everything override still terminates the loop, so a proof longer than the step budget
+    #: degrades to a parallel final commit rather than an infinite loop. 0.0 is off, bitwise.
+    seq_prefix_frac: float = 0.0
+    #: WHICH single token the prefix commits each step. `"confidence"` follows the shipped ranking.
+    #: `"position"` commits the LEFTMOST eligible position — the maintainer's superposition model
+    #: (2026-08-22) is the reason this exists: at a mode-mixture position the marginal is FLAT, so
+    #: confidence order commits the tokens the modes AGREE on first and defers the mode-DECIDING
+    #: tokens past the prefix; a Lean proof diverges at its head (`simp` vs `rw` vs `exact`), so
+    #: positional order spends the sequential budget exactly where the mode is chosen. Inert unless
+    #: `seq_prefix_frac > 0`.
+    seq_prefix_order: str = "confidence"
 
     # ── classifier-free-style guidance ───────────────────────────────────────────────────────────
     #: 1.0 is off, and off means the second encode and the second decode do not happen — not
@@ -205,6 +250,17 @@ class SamplerConfig:
     #: batch is the caller's (`scmd.data.ablate` through `scmd.eval.ablations`), never built here:
     #: `harness.py` states that rule one layer up and it applies one layer down.
     guidance_scale: float = 1.0
+
+    # ── G: the `<eos>` terminator (P17) ──────────────────────────────────────────────────────────
+    #: For a checkpoint trained with `objective.eos_terminator`, where `<eos>` marks the proof's end
+    #: and `<pad>` is filler only. `"off"` is today. `"cut"`: at masked positions LEFT of the
+    #: leftmost committed-or-predicted `<eos>` the `<pad>` logit is `-inf` (no interior pad, so no
+    #: splice), and once an `<eos>` is committed every masked position right of it is forced to
+    #: `<pad>`. `"void"` (VoidPadding 2606.17999's reading): `<pad>` is banned left of the leftmost
+    #: COMMITTED `<eos>` only, so before any `<eos>` exists the whole canvas is rankable content.
+    #: `render_proof` already cuts at the first `<eos>`.
+    eos_mode: str = "off"
+    eos_id: int = EOS_ID
 
     def __post_init__(self) -> None:
         if self.steps < 1:
@@ -225,8 +281,15 @@ class SamplerConfig:
             raise SampleError(f"max_take_per_step must be >= 0, got {self.max_take_per_step}")
         if self.conf_threshold is not None and not 0.0 <= self.conf_threshold <= 1.0:
             raise SampleError(f"conf_threshold must be in [0, 1], got {self.conf_threshold}")
+        if not 0.0 <= self.seq_prefix_frac < 1.0:
+            raise SampleError(f"seq_prefix_frac must be in [0, 1), got {self.seq_prefix_frac}")
+        if self.seq_prefix_order not in ("confidence", "position"):
+            raise SampleError(f"seq_prefix_order must be 'confidence' or 'position', "
+                              f"got {self.seq_prefix_order!r}")
         if self.guidance_scale <= 0.0:
             raise SampleError(f"guidance_scale must be > 0, got {self.guidance_scale}")
+        if self.eos_mode not in EOS_MODES:
+            raise SampleError(f"eos_mode must be one of {EOS_MODES}, got {self.eos_mode!r}")
 
     @property
     def is_shipped_default(self) -> bool:
@@ -239,7 +302,8 @@ class SamplerConfig:
         return (self.pad_draw_policy == "commit" and self.top_p is None and self.top_k == 0
                 and self.pad_logit_bias == 0.0 and self.schedule_domain == "block"
                 and self.max_take_per_step == 0 and self.conf_threshold is None
-                and self.guidance_scale == 1.0)
+                and self.seq_prefix_frac == 0.0 and self.guidance_scale == 1.0
+                and self.eos_mode == "off")
 
 
 @dataclass(frozen=True)
@@ -517,6 +581,8 @@ class ConfidenceSampler:
                     # because R10 keys on `greedy` and a bias that only moved the draw would leave
                     # every unreachable position exactly as unreachable as it was.
                     logits = _bias_pad(logits, masked, cfg.pad_logit_bias, pad_id=cfg.pad_id)
+                if cfg.eos_mode != "off":
+                    logits = _eos_ban_pad(logits, y, masked, cfg)
                 probs = torch.softmax(logits, dim=-1)
                 conf, pred = probs.max(dim=-1)
                 #: The ARGMAX, kept whatever the temperature does to `pred`. R10 is a statement
@@ -574,6 +640,28 @@ class ConfidenceSampler:
                 eligible = torch.isfinite(rank) & masked
                 n_elig = eligible.sum(dim=1)
                 quota = self._quota(remaining, n0, step, eligible=n_elig)
+                if cfg.seq_prefix_frac > 0.0:
+                    # F2b. `content_done` counts every committed non-pad token (the canvas starts
+                    # all-mask, so an unmasked position is a commit of this trajectory);
+                    # `content_done + n_elig` is the current estimate of the proof's content
+                    # extent — under R10's exclusion the eligible set is exactly the positions the
+                    # model currently wants content at. Rankable rows only: an unrankable row's
+                    # remainder IS the pad tail.
+                    content_done = ((y != cfg.mask_id) & (y != cfg.pad_id)).sum(dim=1)
+                    prefix_target = torch.ceil(
+                        cfg.seq_prefix_frac * (content_done + n_elig).double()).long()
+                    in_prefix = (content_done < prefix_target) & rankable
+                    quota = torch.where(in_prefix, torch.ones_like(quota), quota)
+                    if cfg.seq_prefix_order == "position":
+                        # Leftmost eligible first, on in-prefix rows only. Support is UNCHANGED —
+                        # the positional key is `-index` on the same eligible set, `-inf` off it —
+                        # so R10's exclusion, the unrankable fallback and `_topk_mask`'s isfinite
+                        # guard bind exactly as they do for the confidence key (the same argument
+                        # the policy seam makes above).
+                        pos_key = -torch.arange(y.shape[1], device=y.device,
+                                                dtype=torch.float32).expand_as(rank)
+                        pos_key = pos_key.masked_fill(~eligible, float("-inf"))
+                        rank = torch.where(in_prefix.unsqueeze(1), pos_key, rank)
                 if cfg.max_take_per_step:
                     quota = quota.clamp(max=cfg.max_take_per_step)
                 bound = quota < n_elig          # did the ordering have to choose? F2, per row.
@@ -629,6 +717,20 @@ class ConfidenceSampler:
                 resolved_at = torch.where(take, torch.full_like(resolved_at, step), resolved_at)
                 argmax_pad = torch.where(take, greedy == cfg.pad_id, argmax_pad)
                 masked = masked & ~take
+                if cfg.eos_mode != "off":
+                    # Everything masked right of the leftmost COMMITTED `<eos>` is filler: forced
+                    # to `<pad>` now, counted as forced, never ranked.
+                    first = _first_index((~masked) & (y == cfg.eos_id))
+                    right = (torch.arange(y.shape[1], device=y.device).unsqueeze(0)
+                             > first.unsqueeze(1))
+                    fill = masked & right
+                    if bool(fill.any()):
+                        y = torch.where(fill, torch.full_like(y, cfg.pad_id), y)
+                        resolved_at = torch.where(fill, torch.full_like(resolved_at, step),
+                                                  resolved_at)
+                        forced += int(fill.sum())
+                        pad_takes += int(fill.sum())
+                        masked = masked & ~fill
                 if conf_at is not None:
                     conf_at = torch.where(take, conf.float(), conf_at)
                     n_take = take.sum(dim=1)
@@ -668,6 +770,8 @@ class ConfidenceSampler:
                 logits = constrained.float()
                 if cfg.pad_logit_bias != 0.0:
                     logits = _bias_pad(logits, masked, cfg.pad_logit_bias, pad_id=cfg.pad_id)
+                if cfg.eos_mode != "off":
+                    logits = _eos_ban_pad(logits, y, masked, cfg)
                 pred = logits.argmax(dim=-1)
                 forced += int(masked.sum())
                 # This branch commits the argmax by construction, so BOTH `*_argmax` counters take

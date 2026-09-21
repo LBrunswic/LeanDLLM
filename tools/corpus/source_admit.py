@@ -77,6 +77,94 @@ def n_oversize(s: dict[str, Any]) -> int:
     return v if isinstance(v, int) else len(v)
 
 
+def web_main(args) -> int:
+    """S21d web discovery: the SAME rubric over the web-discovered pool, classified by pin.
+
+    Deliberately reuses `usable()`/`admit()` and the `[S19.thresholds]` values — discovery widened
+    the candidate pool and changed no decision, so a second rule here would be a second decision.
+    Emits no `[S19]` measurement rows and touches no control: those belong to the frozen S19
+    artifact set, and the discovery figures stay report-only until S21d's report cites them.
+    """
+    gate = tomllib.loads(args.gates.read_text(encoding="utf-8"))["S19"]["thresholds"]
+    cands = json.loads(args.web_candidates.read_text(encoding="utf-8"))
+    audit = json.loads(args.audit.read_text(encoding="utf-8"))
+
+    if cands.get("retrieved_at") != audit.get("web_retrieved_at"):
+        print(f"REFUSED: audit was drawn from a sweep at {audit.get('web_retrieved_at')} and the "
+              f"candidates file is at {cands.get('retrieved_at')}. Re-run source_audit.py "
+              "--candidates.", file=sys.stderr)
+        return 2
+
+    by_name = {c["full_name"]: c for c in cands["candidates"]}
+    admitted, rejected = [], []
+    for s in audit["sources"]:
+        ok, why = admit(s, gate)
+        c = by_name.get(s["full_name"], {})
+        vend = int(s.get("vendored_lib_files") or 0)
+        vend_frac = vend / s["counted_files"] if s["counted_files"] else 0.0
+        row = {"full_name": s["full_name"], "revision": s["revision"],
+               "repo_url": c.get("repo_url"),
+               # The checkout's own toolchain, not the raw-fetch guess: HEAD can move between the
+               # classify pass and the audit fetch, and the audit saw the tree it measured.
+               "toolchain": s.get("toolchain") or c.get("toolchain"),
+               "pin_class": c.get("pin_class"),
+               "manifest_mathlib_rev": s.get("manifest_mathlib_rev"),
+               "channel": c.get("channel"), "stars": c.get("stars"),
+               "archived": c.get("archived"),
+               # More than half the counted files under a top-level Mathlib/Batteries/Std dir is
+               # a copy or a vendored subtree, not new content. CLASSIFIED, not rejected: the
+               # admission rule is pre-registered and does not move; consumers (the S21d backlog,
+               # the cohort-B sizing) read `admitted` and skip shadows by this flag.
+               "vendored_lib_files": vend, "vendored_lib_frac": round(vend_frac, 6),
+               "mathlib_shadow": vend_frac > 0.5,
+               "usable_proof_decls": usable(s), "proof_decls": s["proof_decls"],
+               "sorry_proof_decls": s["sorry_proof_decls"], "sorry_frac": s["sorry_frac"],
+               "counted_bytes": s["counted_bytes"], "counted_files": s["counted_files"],
+               "staging_bytes": s["staging_bytes"], "generated_bytes": s["generated_bytes"],
+               "oversize_files": n_oversize(s), "oversize_bytes": s["oversize_bytes"]}
+        (admitted if ok else rejected).append(row if ok else row | {"reason": why})
+
+    admitted.sort(key=lambda r: (-r["usable_proof_decls"], r["full_name"]))
+    rejected.sort(key=lambda r: (-r["usable_proof_decls"], r["full_name"]))
+    per_class: dict[str, int] = {}
+    per_class_usable: dict[str, int] = {}
+    n_shadow = shadow_usable = 0
+    for r in admitted:
+        if r["mathlib_shadow"]:
+            n_shadow += 1
+            shadow_usable += r["usable_proof_decls"]
+            continue  # headline per-class counters are over CLEAN admissions only
+        k = r["pin_class"] or "unknown"
+        per_class[k] = per_class.get(k, 0) + 1
+        per_class_usable[k] = per_class_usable.get(k, 0) + r["usable_proof_decls"]
+
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    args.out.write_text(json.dumps({
+        "web_retrieved_at": cands.get("retrieved_at"),
+        "rule": "proof_decls - sorry_proof_decls >= source_usable_proof_decls_min",
+        "thresholds": {k: gate[k] for k in sorted(gate) if k.startswith("source_")},
+        "counters": {
+            "audited": audit["audited"],
+            "admitted": len(admitted), "rejected": len(rejected),
+            "admitted_mathlib_shadow": n_shadow,
+            "shadow_usable_proof_decls": shadow_usable,
+            "admitted_clean_usable_proof_decls":
+                sum(r["usable_proof_decls"] for r in admitted if not r["mathlib_shadow"]),
+            **{f"admitted.{k}": v for k, v in sorted(per_class.items())},
+            **{f"usable.{k}": v for k, v in sorted(per_class_usable.items())},
+        },
+        "admitted": admitted, "rejected": rejected,
+    }, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+
+    print(f"web audit {audit['audited']}  ADMITTED {len(admitted)}  rejected {len(rejected)}  "
+          f"(of admitted, {n_shadow} mathlib-shadow copies carrying {shadow_usable:,} decls "
+          "excluded from the per-class counters)")
+    for k in sorted(per_class):
+        print(f"   {k:20s} {per_class[k]:5d} sources  {per_class_usable[k]:8,} usable proof decls")
+    print(f"wrote {args.out}")
+    return 0
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -87,7 +175,14 @@ def main() -> int:
     ap.add_argument("--gates", type=Path, default=REPO / "config/gates.toml")
     ap.add_argument("--out", type=Path, default=REPO / "config/sources/v4.31-admitted.json")
     ap.add_argument("--measurements", type=Path, help="write the [S19] measurement rows here")
+    ap.add_argument("--web-candidates", type=Path,
+                    help="S21d web-discovery mode: candidates JSON from github_discovery.py; --audit must be the "
+                         "matching `source_audit.py --candidates` output and --out the web "
+                         "admitted file")
     args = ap.parse_args()
+
+    if args.web_candidates:
+        return web_main(args)
 
     gate = tomllib.loads(args.gates.read_text(encoding="utf-8"))["S19"]["thresholds"]
     cohort = json.loads(args.cohort.read_text(encoding="utf-8"))

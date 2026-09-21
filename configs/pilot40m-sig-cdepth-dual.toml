@@ -1,0 +1,21 @@
+# pilot40m-sig-cdepth-dual — [S34]'s promotion arm for the content-depth channel. The cdepth shard
+# read through the dual pointer key.
+#
+# THIS ONE'S TWIN DOES NOT EXIST YET. There is no 100-epoch single-stream cdepth run anywhere — the
+# borrowed card ran d8 — so promoting this arm without its twin would give a number readable only
+# against d8's, which is a channel comparison rather than a readout one. If the screen promotes
+# cdepth, its `-tok` twin is a second 100-epoch arm and the pair costs 2.8 days, not 1.4. Stated
+# here so the calendar is not discovered after the decision.
+#
+# Same refusal as its sibling: the tier is not in any host's `tiers_allowed`.
+
+include = "pilot40m.toml"
+
+[run]
+tier = "pilot40m-sig-cdepth-dual"
+model_tier = "pilot_dual"
+
+[data]
+shard = "corpus_v2_ms16ks_cdepth"
+tokenizer = "ms16ks"
+n_examples = 168797

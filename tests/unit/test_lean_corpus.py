@@ -21,8 +21,10 @@ from pathlib import Path
 
 import pytest
 
-from scmd.lean.corpus import (CORPUS_SUBDIR, RunStats, corpus_files, extract_corpus,
-                              iter_records, measurements, modules_already_done, summarise)
+from scmd.lean.corpus import (CORPUS_SUBDIR, RECOVERED_INIT, RunStats, corpus_files,
+                              extract_corpus, iter_records, measurements, modules_already_done,
+                              summarise)
+from scmd.lean.extract import module_name_of
 from scmd.lean.pool import Job, JobResult, PoolConfig
 from scmd.lean.repl import ReplOutcome, ReplResult
 
@@ -300,6 +302,81 @@ def test_a_job_that_returns_no_record_is_a_failure_not_an_empty_file(paths, tmp_
         pool_factory=lambda cfg: FakePool(cfg, lambda job: JobResult(
             job.key, True, ReplResult(True, outcome=ReplOutcome.CLEAN), "", 0, 1, 0.1, value=None)))
     assert stats.n_records == 0 and stats.n_failed == 1
+
+
+# ══ the `[init]` abort ═══════════════════════════════════════════════════════════════════════════
+class _FakeSession:
+    """Records the prelude it was asked to elaborate, so the test can assert WHICH import fired."""
+
+    def __init__(self, paths):
+        self.paths = paths
+        self.headers: list[str] = []
+        self.closed = False
+        self._poisoned = None
+
+    def header_env(self, header, **kw):
+        self.headers.append(header)
+        return ReplResult(True, outcome=ReplOutcome.CLEAN)
+
+    def close(self):
+        self.closed = True
+
+
+def _crash(job: Job, error: str) -> JobResult:
+    return JobResult(job.key, False, None, error, 0, 1, 0.1, crashed=True)
+
+
+def _init_abort_setup(paths, monkeypatch, sessions):
+    monkeypatch.setattr("scmd.lean.repl.ReplSession",
+                        lambda p, **kw: sessions.append(_FakeSession(p)) or sessions[-1])
+    monkeypatch.setattr("scmd.lean.corpus.extract_one",
+                        lambda s, p, root, **kw: (ReplResult(True, outcome=ReplOutcome.CLEAN),
+                                                  rec(module_name_of(p, Path(paths.mathlib_root)),
+                                                      n_decls=60, n_theorem_headers=46)))
+
+
+def test_a_file_that_aborted_the_repl_on_an_init_declaration_is_retried_after_importing_it(
+        paths, tmp_path, monkeypatch):
+    """The abort is not a property of the file — it is a property of what the WORKER LOADED FIRST.
+
+    `{"path": …, "infotree": "full"}` on a module declaring an `[init]` aborts the process outright
+    unless that module's compiled code is already loaded. corpus_v2 recorded
+    `Mathlib.Data.Prod.Basic` cleanly (`crashes: 0`) because its worker had loaded the module
+    transitively; every corpus_v3 RESUME, where it is the only pending file on a fresh worker,
+    aborts. Without the recovery the artifact is not a function of its inputs.
+    """
+    (Path(paths.mathlib_root) / CORPUS_SUBDIR / "A.lean").write_text("-- x\n", encoding="utf-8")
+    sessions: list[_FakeSession] = []
+    _init_abort_setup(paths, monkeypatch, sessions)
+    err = ("REPL returned nothing (stream closed): cannot evaluate `[init]` declaration "
+           "'Prod.PrettyPrinting.pp.numericProj.prod' in the same module")
+    stats = extract_corpus(paths, tmp_path / "out", workers=1, progress_every=0,
+                           pool_factory=lambda cfg: FakePool(cfg, lambda j: _crash(j, err)))
+    assert stats.n_failed == 0 and stats.n_records == 1, stats.failures
+    # The import is the MODULE'S OWN, not `import Mathlib`: 2.8 s against 153 s, same output.
+    assert sessions and sessions[0].headers == ["import Mathlib.A"]
+    assert sessions[0].closed
+    written = [json.loads(x) for x in
+               (tmp_path / "out" / "records.jsonl").read_text().splitlines() if x.strip()]
+    assert any(RECOVERED_INIT in p for p in written[0]["problems"]), written[0]["problems"]
+
+
+def test_a_crash_that_is_not_an_init_abort_does_not_take_the_recovery_path(
+        paths, tmp_path, monkeypatch):
+    """The trigger is the exception TEXT, not the crash — GAP-M1-010's discipline one module along.
+
+    A supervisor's kill, an OOM and a timeout all close the stream too, and paying an import for
+    each would mask a real resource problem as a recovered file.
+    """
+    (Path(paths.mathlib_root) / CORPUS_SUBDIR / "A.lean").write_text("-- x\n", encoding="utf-8")
+    sessions: list[_FakeSession] = []
+    _init_abort_setup(paths, monkeypatch, sessions)
+    stats = extract_corpus(
+        paths, tmp_path / "out", workers=1, progress_every=0,
+        pool_factory=lambda cfg: FakePool(
+            cfg, lambda j: _crash(j, "REPL returned nothing (stream closed)")))
+    assert stats.n_failed == 1 and stats.n_records == 0
+    assert sessions == [], "a plain crash opened a session it had no business opening"
 
 
 # ══ the aggregate ════════════════════════════════════════════════════════════════════════════════

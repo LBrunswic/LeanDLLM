@@ -15,11 +15,18 @@
 | `peak_vram_gb_max` | **13.870** — micro-8 measured 12.609 + 10%; was 14.863 (13.512 + 10%) unoptimised and 15.2 at `Lp = 32`. Measured at micro-batch **8** on both sides: main-150M does not fit at 16, and `configs/main150m.toml` moved to 8 × 8 on 2026-08-04 (WR-61). Timing at the ladder's free choice would have given micro-16 (23.104 GB, 91.4% of the card) and pinned a configuration nothing runs |
 | `leanhammer_calibration` | 0.43 — **a calibration line, not a threshold** |
 
-**`do_not_proceed_if`** — *"S17 did not pass — the four R4 conditions pinned by
-`test_the_r4_gate_encodes_all_four_conditions`. **No exceptions** — this is the 6.2-day spend."*
-*(2.4 days was the `Lp = 32` figure; re-pinned with the two rows above.)*
-
-The shortest and the most absolute clause in the file.
+**`do_not_proceed_if`** — as ORIGINALLY written: *"S17 did not pass — the four R4 conditions pinned
+by `test_the_r4_gate_encodes_all_four_conditions`. **No exceptions** — this is the 4.52-day spend."*
+(the calendar figure moved 2.4 → 6.19 → 4.52 → 3.96 days with the re-pins above; the quote here was
+stale by one re-pin — WR-109). **THAT LIMB IS REPLACED** in `config/gates.toml` by the 2026-08-11
+executive decision retiring R4 (pre-registration row 16), and the SEQUENCING limb the decision added
+("starts only after the corpus_v3 pilot completes on the card") was itself REVERSED on 2026-08-12
+(row 18). What still stops the run, verbatim from the block: *"`epochs_per_day` outside its ±10%
+band, `peak_vram_gb_max` exceeded, or loss not decreasing by epoch 5 (`[S16]`'s clause shape)."*
+The two pre-spend limbs were read before the launch and passed (25.18 epochs/day in [22.752, 27.808],
+12.611 GB against 13.870 [m] node1 2026-08-12); the run then reported 14.206 GB, so the VRAM limb
+fired at step 2 and the row **ships RED** (GAP-RUNS-015). `config/gates.toml` is authoritative; this
+file is a snapshot and was one decision behind it from 2026-08-11 to 2026-08-16.
 
 ---
 
@@ -57,3 +64,18 @@ python tools/scoreboard.py verify reports/      # every committed report, EXIT=0
 The run's own report, the frozen dashboard for the run, and every earlier report still re-deriving.
 `SCOREBOARD.md` is regenerated on every emit precisely so an earlier regression is visible while you
 work on a later stage.
+
+---
+
+## S30/S31 — the WL-channel campaign (added 2026-08-21)
+
+`config/gates.toml` `[S30]`/`[S31]` are authoritative for every threshold; this digest only says
+what the stages are for. **S30** builds and instruments the campaign's two channels — signature
+DiscrTree keys beside the premise text (the `doc/graph-tokenizer-wl.md` recommendation, realised
+as the `ms16ks` artifact + `corpus_v2_ms16ks` sibling) and the premise-slot dependency graph
+(`slot_adj`, premise↔premise edges only: the target's own dep row IS `gold_deps`, so drawing it
+would be leakage, and a unit test is the gate row) — then ranks 7 equal-step micro arms on
+held-out gold-premise pointer MRR. **S31** runs the three promoted 100-epoch pilot arms beside
+the resurrected [S28] control (pre-registration row 27). Transfer is decided on the MRR mechanism
+key; adoption additionally needs pass@32 non-inferiority; every pass@k row is required and
+unbarred ([S24]'s design). A firing of either stage's clause stops the campaign, not the record.

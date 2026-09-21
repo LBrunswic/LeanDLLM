@@ -80,6 +80,14 @@ _DECL_KEYWORD = re.compile(
 _DUMP_PREFIX = "SCMD_DECL "
 _DUMP_DONE = "SCMD_DONE "
 _DUMP_SRC = Path(__file__).resolve().parent / "lean_src" / "DumpModuleDecls.lean"
+#: The fallback dump, for a module whose OWN environment cannot run a metaprogram. See that file's
+#: header for the measurement; the short version is that a module not reaching `Lean` has no
+#: `Lean.CoreM` — and no `Lean.Environment.const2ModIdx` either, so no amount of qualifying helps.
+_DUMP_IMPORTED_SRC = Path(__file__).resolve().parent / "lean_src" / "DumpImportedModuleDecls.lean"
+#: Marks a problem line that records a RECOVERY rather than a failure. The line is kept — a summary
+#: showing only the recovery cannot tell a repaired module from one that never needed repairing —
+#: but `ok` must not read it as a defect, or 376 repaired modules report as 376 broken ones.
+DUMP_RECOVERED = "decl dump recovered via import path"
 
 
 @dataclass(frozen=True)
@@ -109,14 +117,60 @@ class ModuleDecl:
         return f"{self.full_name} : {self.pp_type}"
 
 
-def dump_module_decls(session: ReplSession, env: int, *,
+def dump_module_decls(session: ReplSession, env: int, *, module: str | None = None,
                       timeout_s: int = 600) -> tuple[list[ModuleDecl], list[str]]:
-    """Ask the elaborator for every declaration THIS MODULE added. Returns `(decls, problems)`."""
-    code = _DUMP_SRC.read_text(encoding="utf-8")
+    """Ask the elaborator for every declaration THIS MODULE added. Returns `(decls, problems)`.
+
+    Falls back to `DumpImportedModuleDecls.lean` when the module's own environment cannot run the
+    snippet at all. THE FALLBACK IS NOT A RETRY OF THE SAME THING: it builds a fresh
+    `import Lean` + `import <module>` environment and selects by module index, because the primary
+    path's failure is that the environment contains no `Lean.*` whatever — measured on node1
+    2026-08-15, `Lean.CoreM` and `Lean.Environment.const2ModIdx` are both "Unknown identifier" in the
+    environment of `Batteries.Control.AlternativeMonad`.
+
+    **The trigger is "produced nothing AND complained", never "produced nothing".** A module whose
+    body is `import`s and re-exports legitimately adds no declaration and must not pay for a second
+    environment; the same distinction `zero_yield` draws one layer up. So a clean empty module takes
+    the cheap path and a broken one takes the expensive one, which is the only ordering that does not
+    make the common case pay for the rare one.
+    """
+    out, problems, n_declared = _run_decl_dump(session, _DUMP_SRC.read_text(encoding="utf-8"),
+                                               env, timeout_s=timeout_s)
+    if not out and problems and module:
+        recovered, fb_problems = _dump_via_import(session, module, timeout_s=timeout_s)
+        if recovered:
+            # The original complaint is KEPT. It is the evidence that this module took the fallback,
+            # and a summary that shows only the recovery cannot tell a repaired module from one that
+            # never needed repairing.
+            return recovered, [f"{DUMP_RECOVERED} ({len(recovered)} decls) "
+                               f"after: {problems[0][:160]}"]
+        problems = problems + fb_problems
+    if n_declared is not None and n_declared != len(out):
+        # The snippet counts what it emitted; a mismatch means the message body was truncated, which
+        # would silently drop declarations from the corpus.
+        problems.append(f"decl dump emitted {n_declared} records but {len(out)} were parsed — "
+                        "the REPL message was probably truncated")
+    return out, problems
+
+
+def _dump_via_import(session: ReplSession, module: str, *,
+                     timeout_s: int) -> tuple[list[ModuleDecl], list[str]]:
+    """Re-ask for `module`'s declarations from an `import Lean` + `import <module>` environment."""
+    r = session.header_env(f"import Lean\nimport {module}", timeout_s=timeout_s)
+    if not r.ok or r.env is None:
+        return [], [f"decl dump fallback header failed: {r.error[:200]}"]
+    code = _DUMP_IMPORTED_SRC.read_text(encoding="utf-8").replace("{MODULE}", module)
+    out, problems, _ = _run_decl_dump(session, code, r.env, timeout_s=timeout_s)
+    return out, [f"decl dump fallback: {p}" for p in problems]
+
+
+def _run_decl_dump(session: ReplSession, code: str, env: int, *,
+                   timeout_s: int) -> tuple[list[ModuleDecl], list[str], int | None]:
+    """Send one dump snippet and parse its `SCMD_DECL` / `SCMD_DONE` lines."""
     r = session.run(code, env=env, timeout_s=timeout_s)
     problems: list[str] = []
     if not r.ok:
-        return [], [f"decl dump {r.outcome.value}: {r.error[:200]}"]
+        return [], [f"decl dump {r.outcome.value}: {r.error[:200]}"], None
     for m in r.errors:
         problems.append(f"decl dump error: {str(m.get('data'))[:200]}")
 
@@ -144,12 +198,7 @@ def dump_module_decls(session: ReplSession, env: int, *,
                 decl_start=Pos(int(d["decl_start_line"]), int(d["decl_start_col"])),
                 decl_end=Pos(int(d["decl_end_line"]), int(d["decl_end_col"])),
                 sel=Pos(int(d["sel_line"]), int(d["sel_col"]))))
-    if n_declared is not None and n_declared != len(out):
-        # The snippet counts what it emitted; a mismatch means the message body was truncated, which
-        # would silently drop declarations from the corpus.
-        problems.append(f"decl dump emitted {n_declared} records but {len(out)} were parsed — "
-                        "the REPL message was probably truncated")
-    return out, problems
+    return out, problems, n_declared
 
 
 @dataclass(frozen=True)
@@ -283,8 +332,26 @@ class FileExtract:
         The extra members are `instance` declarations of Prop-valued classes plus one empty-keyword
         block. `is_theorem`'s docstring explains why they are NOT `parsed_pairs`, and that reasoning
         is unchanged: this is a second, named population, not a redefinition of the first.
+
+        THE UNION IS LOAD-BEARING AND IT WAS `is_thm` ALONE UNTIL S32, WHICH MADE THIS DOCSTRING
+        FALSE. `parsed_pairs` selects on the SOURCE KEYWORD (`is_theorem`) and this selected on the
+        ELABORATOR (`ConstantInfo.isThm`) — and those disagree in BOTH directions, which this file
+        already knows: `isThm_disagrees` is `is_thm != (keyword in THEOREM_KEYWORDS)`. So a
+        declaration written `theorem` or `lemma` whose `isThm` is False was in `parsed_pairs` and
+        NOT here, and "widening" the population SILENTLY DROPPED it.
+
+        Measured by `tools/corpus/deps_population_control.py` over the whole corpus_v4 sweep
+        (2026-08-23): **8 declarations lost** out of 245,259 shared — 5 `Mertens.E*` in
+        `primenumbertheoremand`, 2 `SSet.Quasicategory₂.*` in `infinitycosmos`, and mathlib's
+        `expandLemma`; every one `keyword theorem|lemma, is_thm False, proof_source present`. A
+        re-run of one affected source reproduced the loss exactly, so it is systematic and not
+        GAP-M1-013's non-determinism.
+
+        The union restores the property the name and the docstring both promise, and the
+        pre-registered control assumes: **a widened population is purely additive**.
+        `test_elaborated_pairs_is_really_a_superset_of_parsed_pairs` is what holds it.
         """
-        return [d for d in self.decls if d.is_thm and d.proof_source]
+        return [d for d in self.decls if (d.is_thm or d.is_theorem) and d.proof_source]
 
 
 #: The two populations by name, so a caller states which one it means and a reader can find both.
@@ -666,7 +733,8 @@ def extract_file(path: str | Path, session: ReplSession, *, mathlib_root: Path |
         out = FileExtract(path=p, module=module, ok=False)
         out.problems.append(f"{reply.outcome.value}: {reply.error[:300]}")
         return out
-    mods, dump_problems = ([], []) if reply.env is None else dump_module_decls(session, reply.env)
+    mods, dump_problems = (([], []) if reply.env is None
+                           else dump_module_decls(session, reply.env, module=module))
     out = extract_from_reply(reply, source, p, module, module_decls=mods,
                              strict_spans=strict_spans)
     out.problems.extend(dump_problems)

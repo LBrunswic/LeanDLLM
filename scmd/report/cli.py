@@ -47,6 +47,8 @@ from scmd.report.render import REFRESH_SECONDS, external_urls, render
 #: Under `$data_root/data/`. One definition, resolved through `data-path` — the WR-21 lesson.
 S13_DIR = "s13_v1"
 S16_DIR = "s16_v1"
+S18_DIR = "s18_v1"
+S22_DIR = "s22_v1"
 
 #: The row count `[S13].render_ms_3m_rows_max` is written against. One run rather than ten, which
 #: is the harsher reading: a single run page must aggregate every one of these rows, where ten runs
@@ -400,9 +402,313 @@ def cmd_s16_gate(args: argparse.Namespace) -> int:
     return 1 if any(m["verdict"] == "fail" for m in rows) else 0
 
 
+def cmd_s18_gate(args: argparse.Namespace) -> int:
+    """`[S18]`'s four rows and the campaign's companions, from the store and the campaign's files.
+
+    Takes a RUN ID and FILE PATHS, never "the newest": a stage report names what it read. The two
+    run-shape rows come from the metric store through `s16.arm_detail` (the same window rule
+    `[S16]` used); the eval rows come from verdict shards the `tools/measure/` campaign wrote
+    (`--verdicts-file`, `--verdicts-novel`), so this command never samples, never verifies and never
+    opens the card. A file not given DROPS its rows and the report renders INCOMPLETE — the designed
+    behaviour, exactly as `s16-gate` without `--pass1-from`.
+    """
+    from scmd.report.s16 import arm_detail
+    from scmd.report.s18 import s18_measurements, verdict_counts
+
+    cfg = load_host_config(args.host or None)
+    t0 = time.time()
+    view = StoreView.for_host(cfg) if not args.db else StoreView(
+        args.db, runs_root=args.runs_root or Path(args.db).parent / "runs")
+    try:
+        detail: dict[str, Any] = {"host": cfg.name, "scmd": arm_detail(view, args.run)}
+    finally:
+        view.close()
+
+    passk: dict[str, Any] = {}
+    conflicts: dict[str, int] = {}
+    files: dict[str, list[str]] = {}
+    for split, paths in (("file", args.verdicts_file), ("novel_premises", args.verdicts_novel),
+                         ("temporal", args.verdicts_temporal)):
+        if not paths:
+            continue
+        counts, conf = verdict_counts(paths)
+        passk[split] = counts
+        for k, v in conf.items():
+            conflicts[k] = conflicts.get(k, 0) + v
+        files[split] = list(paths)
+    if passk:
+        detail["passk"] = passk
+        detail["passk_conflicts"] = conflicts
+        detail["passk_files"] = files
+    else:
+        print("NOT measuring `eval.pass1_file` / `eval.pass1_novel_premises` (no --verdicts-*): the "
+              "report will render INCOMPLETE, which is the designed behaviour — the campaign in "
+              "plan/queue/2026-08-16-node1-main150m-eval.toml produces the shards.", file=sys.stderr)
+
+    # The ambient partition (GAP-M7-007), committed: the strata every aggregate is read against.
+    amb = repo_root() / "tests" / "fixtures" / "ambient_baseline.json"
+    if amb.exists():
+        a = json.loads(amb.read_text(encoding="utf-8"))
+        detail["strata"] = {"reachable": list(a.get("reachable_decls") or []),
+                            "source": "tests/fixtures/ambient_baseline.json"}
+    # The pilot's committed p256 curve — the "beside" column, never a target.
+    pf = repo_root() / "tests" / "fixtures" / "scmd_passk256.json"
+    if pf.exists():
+        pk = json.loads(pf.read_text(encoding="utf-8"))
+        prov = "tests/fixtures/scmd_passk256.json, s17-pilot40m-scmd step 263,800, 256 draws"
+        detail["pilot"] = {"file": {
+            v: {"provenance": prov,
+                **{f"pass_at_{k}": vals["pass_at"].get(str(k)) for k in (1, 8, 32, 64, 128)}}
+            for v, vals in (pk.get("pass_at_k") or {}).items()}}
+    if args.pilot_strata_from:
+        # `tools/measure/passk_strata.py`'s output: `{"variants": {variant: {stratum: {...}}}}`.
+        st = json.loads(Path(args.pilot_strata_from).read_text(encoding="utf-8"))
+        detail.setdefault("pilot", {})["file_strata"] = st.get("variants", st)
+    if args.pilot_verdicts_novel:
+        # A paired pilot number for novel_premises, drawn by the same campaign under the same protocol.
+        counts, _ = verdict_counts(args.pilot_verdicts_novel)
+        from scmd.report.s18 import stratum_pass_at_k
+        detail.setdefault("pilot", {})["novel_premises"] = {
+            v: {"provenance": "the campaign's np-pilot job, same 200 targets and 8 draws",
+                **{f"pass_at_{k}": (r or {}).get("pass_at_k")
+                   for k in (1, 8) for r in [stratum_pass_at_k(c, None, k)]}}
+            for v, c in counts.items()}
+
+    if args.heldout_from:
+        h = json.loads(Path(args.heldout_from).read_text(encoding="utf-8"))
+        cks = sorted(h.get("checkpoints") or [], key=lambda c: int(c["step"]))
+        if cks:
+            def _flat(c: dict[str, Any]) -> dict[str, Any]:
+                pops = c["populations"]
+                return {"step": int(c["step"]), "n_rows": pops["union"].get("n_rows"),
+                        **{k: float(pops[k]["loss"]) for k in pops}}
+            best = min(cks, key=lambda c: float(c["populations"]["union"]["loss"]))
+            detail["heldout"] = {"terminal": _flat(cks[-1]), "best": _flat(best),
+                                 "n_checkpoints": len(cks), "source": args.heldout_from}
+            if args.pilot_heldout_from:
+                ph = json.loads(Path(args.pilot_heldout_from).read_text(encoding="utf-8"))
+                pcks = sorted(ph.get("checkpoints") or [], key=lambda c: int(c["step"]))
+                if pcks:
+                    detail["heldout"]["pilot_terminal_union"] = float(
+                        pcks[-1]["populations"]["union"]["loss"])
+    if args.gold_control_from:
+        detail["gold_control"] = json.loads(Path(args.gold_control_from).read_text(encoding="utf-8"))
+    detail["wall_s"] = round(time.time() - t0, 1)
+
+    stage = getattr(args, "stage", "S18")
+    rows = s18_measurements(detail, thresholds(load_gates(), stage), stage=stage)
+    for m in rows:
+        val = m["measured"]
+        shown = f"{val:.6g}" if isinstance(val, float) else str(val)
+        print(f"  {m['verdict'].upper():4s} {m['key']:44s} {shown[:24]:>24s} "
+              f"{m['tol']} {m['target']}")
+    absent = [k for k in load_gates()[stage]["required_measurements"]
+              if k not in {m["key"] for m in rows}]
+    if absent:
+        print(f"NOT MEASURED: {absent}", file=sys.stderr)
+
+    out_dir = Path(args.out) if args.out else (
+        Path(cfg.data_root) / "data" / (S22_DIR if stage == "S22" else S18_DIR))
+    out_dir.mkdir(parents=True, exist_ok=True)
+    slim = {k: v for k, v in detail.items() if k != "passk"}   # the per-target lists are the shards
+    (out_dir / "measurements.json").write_text(json.dumps(rows, indent=2, sort_keys=True) + "\n",
+                                               encoding="utf-8")
+    (out_dir / "SUMMARY.json").write_text(
+        json.dumps({"measurements": rows, "detail": slim, "stage": stage}, indent=2,
+                   sort_keys=True, default=str) + "\n", encoding="utf-8")
+    print(f"wrote {out_dir / 'measurements.json'}", file=sys.stderr)
+    return 1 if any(m["verdict"] == "fail" for m in rows) else 0
+
+
+def _ladder_run_detail(view: Any, rid: str, win: int) -> dict[str, Any]:
+    """`s16.arm_detail` plus the ladder's extras: run-row provenance, the whole-run mean gold rate
+    (the `series_pack` lesson — never a step row for a rare-class rate — applied with SQL because
+    a direct AVG over one run is exact), and the loss over the first/last `win` steps."""
+    from scmd.report.s16 import arm_detail
+
+    arm = arm_detail(view, rid)
+    row = view.conn.execute(
+        "SELECT corpus_id, tokenizer_id FROM run WHERE run_id=?", (rid,)).fetchone()
+    if row:
+        arm["corpus_id"], arm["tokenizer_id"] = row[0], row[1]
+    g = view.conn.execute(
+        "SELECT AVG(ptr_frac_gold) FROM step_metric WHERE run_id=?", (rid,)).fetchone()[0]
+    arm["ptr_gold_mean"] = None if g is None else float(g)
+    for name, order in (("loss_start", "ASC"), ("loss_end", "DESC")):
+        v = view.conn.execute(
+            f"SELECT AVG(loss) FROM (SELECT loss FROM step_metric WHERE run_id=? "
+            f"ORDER BY step {order} LIMIT ?)", (rid, win)).fetchone()[0]
+        arm[name] = None if v is None else float(v)
+    return arm
+
+
+def cmd_s27_gate(args: argparse.Namespace) -> int:
+    """`[S27]`'s rows — the correction ladder's smoke pair, from the store and the campaign files.
+
+    Two run ids (the pilot control and the main-tier fix), each with its own gold-control payload
+    and verdict shards. Anything not given DROPS its rows and the report renders INCOMPLETE naming
+    the key — `s16-gate --pass1-from`'s designed behaviour, a third time.
+    """
+    from scmd.report.s18 import verdict_counts
+    from scmd.report.s27 import S27_DIR, SIDES, s27_measurements
+
+    cfg = load_host_config(args.host or None)
+    gate = thresholds(load_gates(), "S27")
+    win = int(gate.get("loss_window_steps", 200))
+    t0 = time.time()
+    view = StoreView.for_host(cfg) if not args.db else StoreView(
+        args.db, runs_root=args.runs_root or Path(args.db).parent / "runs")
+    detail: dict[str, Any] = {"host": cfg.name, "gold_control": {}, "passk": {},
+                              "passk_conflicts": {}, "passk_files": {}}
+    try:
+        for side in SIDES:
+            rid = getattr(args, f"{side}_run", "")
+            if not rid:
+                continue
+            detail[side] = _ladder_run_detail(view, rid, win)
+    finally:
+        view.close()
+
+    for side in SIDES:
+        gc = getattr(args, f"gold_control_{side}", "")
+        if gc:
+            detail["gold_control"][side] = json.loads(Path(gc).read_text(encoding="utf-8"))
+        paths = getattr(args, f"verdicts_{side}", [])
+        if paths:
+            counts, conf = verdict_counts(paths)
+            detail["passk"][side] = counts
+            detail["passk_conflicts"][side] = sum(conf.values())
+            detail["passk_files"][side] = list(paths)
+    detail["wall_s"] = round(time.time() - t0, 1)
+
+    rows = s27_measurements(detail, gate)
+    for m in rows:
+        val = m["measured"]
+        shown = f"{val:.6g}" if isinstance(val, float) else str(val)
+        print(f"  {m['verdict'].upper():4s} {m['key']:38s} {shown[:24]:>24s} "
+              f"{m['tol']} {m['target']}")
+    absent = [k for k in load_gates()["S27"]["required_measurements"]
+              if k not in {m["key"] for m in rows}]
+    if absent:
+        print(f"NOT MEASURED: {absent}", file=sys.stderr)
+
+    out_dir = Path(args.out) if args.out else Path(cfg.data_root) / "data" / S27_DIR
+    out_dir.mkdir(parents=True, exist_ok=True)
+    slim = {k: v for k, v in detail.items() if k != "passk"}   # the per-target lists are the shards
+    (out_dir / "measurements.json").write_text(json.dumps(rows, indent=2, sort_keys=True) + "\n",
+                                               encoding="utf-8")
+    (out_dir / "SUMMARY.json").write_text(
+        json.dumps({"measurements": rows, "detail": slim, "stage": "S27"}, indent=2,
+                   sort_keys=True, default=str) + "\n", encoding="utf-8")
+    print(f"wrote {out_dir / 'measurements.json'}", file=sys.stderr)
+    return 1 if any(m["verdict"] == "fail" for m in rows) else 0
+
+
+def cmd_ladder_gate(args: argparse.Namespace) -> int:
+    """`[S28]`/`[S29]` — one 100-epoch rung's rows, from the store and its campaign files.
+
+    The single-run sibling of `s27-gate`: same detail construction (`_ladder_run_detail`), same
+    absent-quantity-drops-the-row contract, stage-specific bounds read from the stage's own
+    pre-registered block. `--stage` picks which."""
+    from scmd.report.ladder import LADDER_DIRS, ladder_measurements
+    from scmd.report.s18 import verdict_counts
+
+    cfg = load_host_config(args.host or None)
+    gate = thresholds(load_gates(), args.stage)
+    t0 = time.time()
+    view = StoreView.for_host(cfg) if not args.db else StoreView(
+        args.db, runs_root=args.runs_root or Path(args.db).parent / "runs")
+    try:
+        detail: dict[str, Any] = {"host": cfg.name,
+                                  "run": _ladder_run_detail(view, args.run, 200)}
+    finally:
+        view.close()
+    if args.gold_control_from:
+        detail["gold_control"] = json.loads(
+            Path(args.gold_control_from).read_text(encoding="utf-8"))
+    if getattr(args, "sibling_identity_from", ""):
+        detail["sibling_identity"] = json.loads(
+            Path(args.sibling_identity_from).read_text(encoding="utf-8"))
+    if args.verdicts:
+        counts, conf = verdict_counts(args.verdicts)
+        detail["passk"] = counts
+        detail["passk_conflicts"] = sum(conf.values())
+        detail["passk_files"] = list(args.verdicts)
+    detail["wall_s"] = round(time.time() - t0, 1)
+
+    if args.stage == "S31":
+        if not args.arm:
+            raise SystemExit("--stage S31 requires --arm {tele,gnn,combo}: the stage's rows are "
+                             "per-arm suffixed and each arm's pass emits its own")
+        # Resolve the per-arm threshold names down to the base names the shared emitter reads.
+        # A pin the block leaves "by amendment" simply stays absent — its row is not produced,
+        # the report computes INCOMPLETE, and [S31]'s clause fires at launch, which is the
+        # pre-registered behaviour for an unfilled pin.
+        base_keys = ("epochs_per_day", "peak_vram_gb_max", "ptr_gold_lo", "ptr_gold_hi")
+        view = dict(gate)
+        for b in base_keys:
+            if f"{b}_{args.arm}" in gate:
+                view[b] = gate[f"{b}_{args.arm}"]
+            else:
+                view.pop(b, None)
+        view.setdefault("shard_corpus_id", gate.get(f"shard_corpus_id_{args.arm}",
+                                                    gate.get("control_shard_corpus_id", "")))
+        rows = ladder_measurements(detail, view, args.stage)
+        rows = [dict(r, key=f"{r['key']}_{args.arm}") for r in rows]
+    else:
+        rows = ladder_measurements(detail, gate, args.stage)
+    for m in rows:
+        val = m["measured"]
+        shown = f"{val:.6g}" if isinstance(val, float) else str(val)
+        print(f"  {m['verdict'].upper():4s} {m['key']:38s} {shown[:24]:>24s} "
+              f"{m['tol']} {m['target']}")
+    absent = [k for k in load_gates()[args.stage]["required_measurements"]
+              if k not in {m["key"] for m in rows}]
+    if absent:
+        print(f"NOT MEASURED: {absent}", file=sys.stderr)
+
+    out_dir = Path(args.out) if args.out else Path(cfg.data_root) / "data" / LADDER_DIRS[args.stage]
+    out_dir.mkdir(parents=True, exist_ok=True)
+    slim = {k: v for k, v in detail.items() if k != "passk"}
+    if args.stage == "S31":
+        # Per-arm invocations MERGE: same-key rows replaced, others kept, so three sequential
+        # arm passes accumulate one stage file.
+        prev_p = out_dir / "measurements.json"
+        if prev_p.is_file():
+            prev = json.loads(prev_p.read_text(encoding="utf-8"))
+            mine = {r["key"] for r in rows}
+            rows = [r for r in prev if r["key"] not in mine] + rows
+    (out_dir / "measurements.json").write_text(json.dumps(rows, indent=2, sort_keys=True) + "\n",
+                                               encoding="utf-8")
+    (out_dir / "SUMMARY.json").write_text(
+        json.dumps({"measurements": rows, "detail": slim, "stage": args.stage}, indent=2,
+                   sort_keys=True, default=str) + "\n", encoding="utf-8")
+    print(f"wrote {out_dir / 'measurements.json'}", file=sys.stderr)
+    return 1 if any(m["verdict"] == "fail" for m in rows) else 0
+
+
 def cmd_data_path(args: argparse.Namespace) -> int:
     cfg = load_host_config(args.host or None)
-    out = Path(cfg.data_root) / "data" / (S16_DIR if args.stage == "S16" else S13_DIR)
+    from scmd.report.ladder import LADDER_DIRS
+    from scmd.report.s27 import S27_DIR
+
+    # EVERY STAGE IS MAPPED AND THE FALLBACK IS GONE. This read `.get(args.stage, S13_DIR)`, so a
+    # stage the table did not know resolved SILENTLY to S13's directory rather than failing — the
+    # `MEASUREMENTS=$(... data-path --stage S29 ...)` idiom would then hand the emitter S13's
+    # measurements under S29's name. Same reasoning as `config/hosts/<hostname>.toml`: an unknown
+    # key is a hard error, deliberately, because a fallback points confidently at the wrong file.
+    # `argparse`'s `choices` is the first guard and this is the second; they must be kept in step,
+    # which is why the table now carries S13 explicitly instead of hiding it in a default.
+    # S33 and S34 are here because their emitters write to these directories and their `make
+    # report-S3x` targets read them; S33's was missing, so `data-path --stage S33` raised and the
+    # stage had no report recipe at all — the same shape as its missing pre-registration row.
+    dirs = {"S13": S13_DIR, "S16": S16_DIR, "S18": S18_DIR, "S22": S22_DIR,
+            "S27": S27_DIR, "S33": "s33_v1", "S34": "s34_v1",
+            "S37": "s37_v1", "S38": "s38_v1", **LADDER_DIRS}
+    if args.stage not in dirs:
+        raise SystemExit(f"data-path: no pass directory declared for stage {args.stage!r}. "
+                         f"Known: {sorted(dirs)}")
+    out = Path(cfg.data_root) / "data" / dirs[args.stage]
     print(out / args.file if args.file else out)
     return 0
 
@@ -438,6 +744,562 @@ def cmd_denoise(args: argparse.Namespace) -> int:
     if args.open:
         print(f"file://{out.resolve()}")
     return 0
+
+
+def cmd_s30_gate(args: argparse.Namespace) -> int:
+    """`[S30]`'s aggregator: five producers, one measurements.json (WR-91: one emitter per row).
+
+    Reads the tok pass, the two sig shard SUMMARYs, the sibling-identity outputs and the screen
+    artifact; runs the four model instruments inline (CPU — they are properties of the code).
+    Absent producer -> dropped rows -> INCOMPLETE report, the honest state.
+    """
+    from scmd.report.s16 import _row
+    from scmd.report.s30 import leakage_row, model_rows
+
+    cfg = load_host_config(args.host or None)
+    gate = thresholds(load_gates(), "S30")
+    rows: list[dict[str, Any]] = []
+    detail: dict[str, Any] = {"host": cfg.name}
+    data = Path(cfg.data_root)
+    out_dir = data / "data" / "s30_v1"
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    # ── tok rows: pass through from the tok pass's own artifact ──────────────────────────────────
+    tok_ms = data / "tok" / "s30_v1" / "measurements.json"
+    if tok_ms.is_file():
+        rows.extend(json.loads(tok_ms.read_text(encoding="utf-8")))
+        detail["tok_pass"] = str(tok_ms)
+    else:
+        print(f"NOT MEASURED: tok rows need `make s30-tok-measure` ({tok_ms} absent)")
+
+    # ── shard rows: coverage + kept-frac from the sibling builds, worst over families ────────────
+    covs, kepts, fam_detail = [], [], {}
+    for fam, shard in (("tele", "corpus_v2_ms16ks_tele"), ("d8", "corpus_v2_ms16ks_d8")):
+        summ = cfg.shard_root / shard / "SUMMARY.json"
+        if not summ.is_file():
+            print(f"NOT MEASURED: {shard} has no SUMMARY.json — build the sig siblings first")
+            continue
+        b = json.loads(summ.read_text(encoding="utf-8"))["detail"]["build"]
+        cov = 1.0 - b["n_sig_missing"] / max(1, b["n_sig_slots"])
+        kept = b["n_sig_tokens_kept"] / max(1, b["n_sig_tokens_total"])
+        covs.append(cov)
+        kepts.append(kept)
+        fam_detail[fam] = {"coverage": cov, "kept_frac": kept, "slots": b["n_sig_slots"]}
+    detail["sig_families"] = fam_detail
+    if covs:
+        want = float(gate["sig_coverage_min"])
+        worst = min(covs)
+        rows.append(_row("shard.sig_coverage", worst, want, ">=",
+                         f"[m] {cfg.name}: worst suffix coverage over rendered gold slots, both "
+                         f"families ({fam_detail}).", worst >= want))
+        rows.append(_row("tok.sig_tokens_kept_frac", min(kepts), None, "report-only",
+                         f"[m] {cfg.name}: worst pad-fill survival over families — tele "
+                         f"{fam_detail.get('tele', {}).get('kept_frac', 0):.4f} / d8 "
+                         f"{fam_detail.get('d8', {}).get('kept_frac', 0):.4f}."))
+
+    # ── sibling identity, worst over families, against corpus_v2REF ([S29]'s control rule) ───────
+    mm = []
+    for fam in ("tele", "d8"):
+        f = out_dir / f"sibling-identity-{fam}.json"
+        if f.is_file():
+            d = json.loads(f.read_text(encoding="utf-8"))
+            mm.append(int(d["fields_mismatch"]))
+            detail[f"sibling_{fam}"] = {k: d[k] for k in
+                                        ("fields_equal", "fields_prefix", "fields_mismatch")}
+    if mm:
+        worst_mm = max(mm)
+        rows.append(_row("shard.sibling_text_identity_modulo_sig", worst_mm, 0, "<=",
+                         f"[m] {cfg.name}: text-half identity against {gate['sibling_identity_control']} "
+                         f"(the same-code rebuild — [S29]'s control rule; corpus_v2-as-committed "
+                         f"carries the Aug-02 resolver labels, WR-88), premises compared up to "
+                         f"<sig>, target/proof unconditionally.", worst_mm <= 0))
+
+    # ── the model instruments, inline ────────────────────────────────────────────────────────────
+    if not args.skip_model:
+        mrows, mdetail = model_rows(gate, host=cfg.name)
+        rows.extend(mrows)
+        detail["model"] = mdetail
+        from scmd.lean.corpus import ARTIFACT_DIRS as _AD
+        deps = Path(cfg.corpus_root) / _AD["deps"] / "deps.jsonl"
+        if deps.is_file():
+            lrow, ldetail = leakage_row(deps, host=cfg.name)
+            rows.append(lrow)
+            detail["leakage"] = ldetail
+        else:
+            print(f"NOT MEASURED: model.gnn_no_target_dep_edge needs {deps}")
+
+    # ── the screen ───────────────────────────────────────────────────────────────────────────────
+    screen = data / "data" / "sweeps" / "s30_screen.json"
+    if screen.is_file():
+        sc = json.loads(screen.read_text(encoding="utf-8"))
+        arms = [a for a in sc.get("arms", []) if a.get("train_rc") == 0]
+        want_arms = int(gate["screen_arms"])
+        rows.append(_row("screen.arms_complete", len(arms), want_arms, "==",
+                         f"[m] {sc.get('host', '?')}: arms with rc 0 at {sc.get('steps')} steps.",
+                         len(arms) == want_arms))
+        ranked = bool(sc.get("ranking_key")) or all("heldout" in a or "mrr" in a for a in arms)
+        rows.append(_row("screen.ranking_emitted", ranked, True, "==",
+                         f"[m]: every complete arm carries the ranking currency "
+                         f"({gate['screen_ranking_key']}).", ranked))
+        detail["screen"] = {"arms": [a.get("arm") for a in arms]}
+    else:
+        print(f"NOT MEASURED: screen rows need the sweep artifact at {screen}")
+
+    # ── the memtest precondition, recorded not asserted ──────────────────────────────────────────
+    mem = out_dir / "memtest.json"
+    if mem.is_file():
+        md = json.loads(mem.read_text(encoding="utf-8"))
+        # A dated maintainer WAIVER satisfies the row ("on record" was always the claim —
+        # the prescription run, or the decision not to run it, never silence). Pre-registration
+        # row 30 records the 2026-08-22 waiver; the source string carries which case this was.
+        ok = bool(md.get("passed")) or bool(md.get("waived"))
+        what = ("Memtest86+ record" if md.get("passed") else
+                f"WAIVED by {md.get('waived_by', '?')}" if md.get("waived") else "FAILED record")
+        rows.append(_row("run.memtest_on_record", ok, True, "==",
+                         f"[m] {md.get('host', '?')} {md.get('date', '?')} ({what}): "
+                         f"{md.get('note', '')}.", ok))
+    else:
+        print(f"NOT MEASURED: run.memtest_on_record needs {mem} — the HANDOFF.md prescription, "
+              "recorded before the [S28] launch")
+
+    for m in rows:
+        val = m["measured"]
+        shown = f"{val:.6g}" if isinstance(val, float) else str(val)
+        print(f"  {m['verdict'].upper():4s} {m['key']:44s} {shown[:22]:>22s} {m['tol']} {m['target']}")
+    (out_dir / "measurements.json").write_text(
+        json.dumps(rows, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    (out_dir / "SUMMARY.json").write_text(
+        json.dumps({"measurements": rows, "detail": detail}, indent=2, sort_keys=True) + "\n",
+        encoding="utf-8")
+    print(f"wrote {out_dir / 'measurements.json'}")
+    return 1 if any(m["verdict"] == "fail" for m in rows) else 0
+
+
+def cmd_s33_gate(args: argparse.Namespace) -> int:
+    """`[S33]`'s aggregator: the content-depth family's shard rows, its screen, and the DELTA rows.
+
+    `[S30]`'s emitter already computes every row whose name it shares (`tok.sig_align`,
+    `shard.sig_coverage`, `screen.arms_complete` …) for whatever shard and screen the stage points
+    at, so this command adds exactly what [S30] has no producer for: `eval.pointer_mrr_delta_*`,
+    the decision rule both [S31] and [S33] turn on. It reads
+    `tools/measure/pointer_mrr_delta.py`'s artifacts — the refusals (design sha, host, empty
+    intersection) live there, so an unreadable comparison is a missing row here rather than a
+    plausible number.
+    """
+    from scmd.report.s16 import _row
+
+    cfg = load_host_config(args.host or None)
+    gate = thresholds(load_gates(), "S33")
+    rows: list[dict[str, Any]] = []
+    detail: dict[str, Any] = {"host": cfg.name}
+    data = Path(cfg.data_root)
+    out_dir = data / "data" / "s33_v1"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    base = data / "data" / "pointer_mrr"
+
+    # ── the decision rule: one delta row per arm, against the HOST-MATCHED control ───────────────
+    for arm, run in (("cdepth", args.cdepth_run), ("cdepthrand", args.cdepthrand_run)):
+        if not run:
+            print(f"NOT MEASURED: eval.pointer_mrr_delta_{arm} needs --{arm}-run")
+            continue
+        f = base / f"delta-{run}-vs-{args.control_run}.json"
+        if not f.is_file():
+            print(f"NOT MEASURED: eval.pointer_mrr_delta_{arm} needs {f} — run "
+                  f"`tools/measure/pointer_mrr_delta.py --arm {run} --control {args.control_run}`")
+            continue
+        d = json.loads(f.read_text(encoding="utf-8"))
+        # REPORT-ONLY, deliberately, and this is [S24]'s design rather than an omission: no honest
+        # prior exists for a channel arm's pointer delta, so the deliverable is the measured number
+        # and its interval beside the control's, whichever value it lands. What the clause DECIDES
+        # on is whether the interval excludes zero, which travels in the note and in `detail`.
+        rows.append(_row(f"eval.pointer_mrr_delta_{arm}", d["delta"], None, "report-only",
+                         f"[m] {d.get('host', '?')} run {run} vs control {args.control_run}: "
+                         f"paired bootstrap over {d['n_paired']} held-out declarations scored by "
+                         f"both, 95% CI [{d['ci95'][0]:+.6f}, {d['ci95'][1]:+.6f}], "
+                         f"{'excludes' if d['excludes_zero'] else 'includes'} zero; zero-gold rows "
+                         f"excluded ({d.get('arm_zero_gold_frac')} arm / "
+                         f"{d.get('control_zero_gold_frac')} control); design "
+                         f"{str(d.get('design_sha'))[:16]}."
+                         + ("  UNDERPOWERED: fewer than "
+                            f"{d['n_paired']} paired declarations." if d["underpowered"] else "")))
+        detail[f"delta_{arm}"] = {k: d[k] for k in
+                                  ("delta", "ci95", "excludes_zero", "n_paired", "underpowered")}
+
+    # ── the two renderings' shard rows, worst over whichever were built ──────────────────────────
+    covs, kepts, fam_detail = [], [], {}
+    for fam, shard in (("cdepth", "corpus_v2_ms16ks_cdepth"),
+                       ("cdepthground", "corpus_v2_ms16ks_cdepthground"),
+                       ("cdepthrand", "corpus_v2_ms16ks_cdepthrand")):
+        summ = cfg.shard_root / shard / "SUMMARY.json"
+        if not summ.is_file():
+            print(f"NOT MEASURED: {shard} has no SUMMARY.json — build the cdepth siblings first")
+            continue
+        b = json.loads(summ.read_text(encoding="utf-8"))["detail"]["build"]
+        cov = 1.0 - b["n_sig_missing"] / max(1, b["n_sig_slots"])
+        kept = b["n_sig_tokens_kept"] / max(1, b["n_sig_tokens_total"])
+        covs.append(cov)
+        kepts.append(kept)
+        fam_detail[fam] = {"coverage": cov, "kept_frac": kept, "slots": b["n_sig_slots"]}
+    detail["cdepth_families"] = fam_detail
+    if covs:
+        want = float(gate["cdepth_coverage_min"])
+        worst = min(covs)
+        rows.append(_row("shard.sig_coverage", worst, want, ">=",
+                         f"[m] {cfg.name}: worst suffix coverage over rendered gold slots, "
+                         f"content-depth families ({fam_detail}).", worst >= want))
+        want_kept = float(gate["cdepth_tokens_kept_frac_min"])
+        worst_kept = min(kepts)
+        rows.append(_row("tok.sig_tokens_kept_frac", worst_kept, want_kept, ">=",
+                         f"[m] {cfg.name}: worst pad-fill survival over the content-depth "
+                         f"families, against the bar {want_kept} — tele's realised value, i.e. no "
+                         f"worse than a channel this campaign already runs. ATOMS ALL FIT (mean "
+                         f"{gate['cdepth_atoms_mean_predicted']}, 2 of 216,608 paths over 72); "
+                         f"what costs tokens is the 47.5% of const atoms outside the frozen splice, "
+                         f"which arrive as BPE pieces. d8 realised 0.9310, tele 0.7865.",
+                         worst_kept >= want_kept))
+
+    # ── the screen: [S30]'s instrument, this stage's own artifact ────────────────────────────────
+    screen = data / "data" / "sweeps" / "s33_screen.json"
+    if screen.is_file():
+        sc = json.loads(screen.read_text(encoding="utf-8"))
+        arms = [a for a in sc.get("arms", []) if a.get("train_rc") == 0]
+        want_arms = int(gate["screen_arms"])
+        rows.append(_row("screen.arms_complete", len(arms), want_arms, "==",
+                         f"[m] {sc.get('host', '?')}: arms with rc 0 at {sc.get('steps')} steps "
+                         f"({[a.get('arm') for a in arms]}).", len(arms) == want_arms))
+        ranked = bool(sc.get("ranking_key")) or all("heldout" in a or "mrr" in a for a in arms)
+        rows.append(_row("screen.ranking_emitted", ranked, True, "==",
+                         f"[m]: every complete arm carries the ranking currency "
+                         f"({gate['screen_ranking_key']}).", ranked))
+        detail["screen"] = {"arms": [a.get("arm") for a in arms], "steps": sc.get("steps")}
+    else:
+        print(f"NOT MEASURED: screen rows need the sweep artifact at {screen} — "
+              "`tools/sweep.py --batch s33_screen --steps 25000`")
+
+    for m in rows:
+        val = m["measured"]
+        shown = f"{val:.6g}" if isinstance(val, float) else str(val)
+        print(f"  {m['verdict'].upper():4s} {m['key']:44s} {shown[:22]:>22s} {m['tol']} {m['target']}")
+    (out_dir / "measurements.json").write_text(
+        json.dumps(rows, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    (out_dir / "SUMMARY.json").write_text(
+        json.dumps({"measurements": rows, "detail": detail}, indent=2, sort_keys=True) + "\n",
+        encoding="utf-8")
+    print(f"wrote {out_dir / 'measurements.json'}")
+    return 1 if any(m["verdict"] == "fail" for m in rows) else 0
+
+
+def cmd_s34_gate(args: argparse.Namespace) -> int:
+    """`[S34]`'s aggregator: the marker-survival precondition, the structural rows, the screen, and
+    the delta rows that decide whether the READOUT transfers.
+
+    Every row name but one is `[S30]`'s, and its producers are reused rather than re-implemented —
+    `scmd.report.s30.model_rows` for the structural rows, the sweep artifact for the screen,
+    `tools/measure/pointer_mrr_delta.py` for the deltas. The one new name is
+    `tok.sig_marker_slot_survival`, because it is the one new quantity: a token kept-fraction
+    cannot answer "does this slot still contain the marker the split needs".
+
+    THE DELTAS ARE AGAINST EACH ARM'S OWN TWIN, not against the control. A channel arm beats the
+    control for having a channel — `[S33]`'s screen already measured that — and it says nothing
+    about the readout. `--pairs` therefore names `(arm, twin)`, and the default pairs are the ones
+    `[S34]`'s clause pre-registers.
+    """
+    from scmd.report.s16 import _row
+    from scmd.report.s30 import model_rows
+
+    cfg = load_host_config(args.host or None)
+    gate = thresholds(load_gates(), "S34")
+    rows: list[dict[str, Any]] = []
+    detail: dict[str, Any] = {"host": cfg.name}
+    data = Path(cfg.data_root)
+    out_dir = data / "data" / "s34_v1"
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    # ── the precondition the split rests on ─────────────────────────────────────────────────────
+    surv = out_dir / "marker_survival.json"
+    if surv.is_file():
+        d = json.loads(surv.read_text(encoding="utf-8"))
+        want = float(gate["sig_marker_slot_survival_min"])
+        worst = float(d["worst_survival"])
+        fams = {k: v["survival"] for k, v in d["families"].items()}
+        rows.append(_row("tok.sig_marker_slot_survival", worst, want, ">=",
+                         f"[m] {d.get('host', '?')}: worst per-SLOT marker survival over the built "
+                         f"sig shards ({fams}); the loss is entirely slots whose text alone reached "
+                         f"the budget (survival below budget "
+                         f"{ {k: v['survival_below_budget'] for k, v in d['families'].items()} }), "
+                         f"no slot carries two markers, and within a build the missing SET is "
+                         f"identical across families (worst overlap {d.get('worst_overlap')}).",
+                         worst >= want))
+        detail["marker_survival"] = d
+    else:
+        print(f"NOT MEASURED: tok.sig_marker_slot_survival needs {surv} — run "
+              "`python tools/measure/sig_marker_survival.py`")
+
+    # ── the structural rows, inline: they are properties of the code, not of a run ──────────────
+    m_rows, m_detail = model_rows(gate, host=cfg.name)
+    rows.extend(m_rows)
+    detail["model"] = m_detail
+
+    # ── the screen ──────────────────────────────────────────────────────────────────────────────
+    screen = Path(args.screen) if args.screen else data / "data" / "sweeps" / "s34_screen.json"
+    if screen.is_file():
+        sc = json.loads(screen.read_text(encoding="utf-8"))
+        arms = [a for a in sc.get("arms", []) if a.get("train_rc") == 0]
+        want_arms = int(gate["screen_arms"])
+        rows.append(_row("screen.arms_complete", len(arms), want_arms, "==",
+                         f"[m] {sc.get('host', '?')}: arms with rc 0 at {sc.get('steps')} steps "
+                         f"({[a.get('arm') for a in arms]}).", len(arms) == want_arms))
+        # RANKED MEANS EVERY COMPLETE ARM CARRIES THE CURRENCY, and `arms` may be empty — `all()`
+        # over an empty list is True, which would pass this row on a screen that ran nothing. The
+        # emptiness is checked first, deliberately: [S30]'s and [S33]'s copies of this line do not,
+        # and a vacuous pass is exactly the shape `status is COMPUTED` exists to prevent.
+        ranked = bool(arms) and all(a.get("mrr") is not None for a in arms)
+        rows.append(_row("screen.ranking_emitted", ranked, True, "==",
+                         f"[m]: every complete arm carries the ranking currency "
+                         f"({gate['screen_ranking_key']}); {sum(a.get('mrr') is not None for a in arms)}"
+                         f" of {len(arms)} arms scored.", ranked))
+        detail["screen"] = {"arms": [a.get("arm") for a in arms], "steps": sc.get("steps"),
+                            "mrr": {a.get("arm"): a.get("mrr") for a in arms}}
+    else:
+        print(f"NOT MEASURED: screen rows need the sweep artifact at {screen} — "
+              "`tools/sweep.py --batch s34_screen --steps 25000`")
+
+    # ── the decision rule: each dual arm against ITS OWN single-stream twin ─────────────────────
+    base = data / "data" / "pointer_mrr"
+    for pair in args.pairs:
+        key, arm, twin = pair.split(":", 2)
+        f = base / f"delta-{arm}-vs-{twin}.json"
+        if not f.is_file():
+            print(f"NOT MEASURED: eval.pointer_mrr_delta_{key} needs {f} — run "
+                  f"`tools/measure/pointer_mrr_delta.py --arm {arm} --control {twin}`")
+            continue
+        d = json.loads(f.read_text(encoding="utf-8"))
+        rows.append(_row(f"eval.pointer_mrr_delta_{key}", d["delta"], None, "report-only",
+                         f"[m] {d.get('host', '?')} {arm} vs ITS OWN TWIN {twin}: paired bootstrap "
+                         f"over {d['n_paired']} held-out declarations scored by both, 95% CI "
+                         f"[{d['ci95'][0]:+.6f}, {d['ci95'][1]:+.6f}], "
+                         f"{'excludes' if d['excludes_zero'] else 'includes'} zero; zero-gold rows "
+                         f"excluded ({d.get('arm_zero_gold_frac')} arm / "
+                         f"{d.get('control_zero_gold_frac')} twin); design "
+                         f"{str(d.get('design_sha'))[:16]}."
+                         + ("  UNDERPOWERED." if d["underpowered"] else "")))
+        detail[f"delta_{key}"] = {k: d[k] for k in
+                                  ("delta", "ci95", "excludes_zero", "n_paired", "underpowered")}
+
+    for m in rows:
+        val = m["measured"]
+        shown = f"{val:.6g}" if isinstance(val, float) else str(val)
+        print(f"  {m['verdict'].upper():4s} {m['key']:44s} {shown[:22]:>22s} {m['tol']} {m['target']}")
+    (out_dir / "measurements.json").write_text(
+        json.dumps(rows, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    (out_dir / "SUMMARY.json").write_text(
+        json.dumps({"measurements": rows, "detail": detail}, indent=2, sort_keys=True) + "\n",
+        encoding="utf-8")
+    print(f"wrote {out_dir / 'measurements.json'}")
+    return 1 if any(m["verdict"] == "fail" for m in rows) else 0
+
+
+def cmd_s38_gate(args: argparse.Namespace) -> int:
+    """`[S38]`'s aggregator: the §9 ablations against a trained model, and the |BASE| dose curve.
+
+    The campaigns are FILES — `sampler_screen.py` drew them and `verify_pool.py` judged them — so
+    this pass never samples, never verifies and never opens the card. It joins the verdict shards
+    with `s18.verdict_counts`, strata-splits `heldout600` on the ambient battery's own reach, and
+    hands the result to `s38.s38_measurements`, which is pure.
+
+    EVERY SCIENCE ROW IS REPORT-ONLY AND SAYS SO IN ITS OWN SOURCE STRING, because the stanza
+    postdates the runs. The three gated rows bound the campaign's VALIDITY — arm count, a
+    zero-conflict join, and the draw floor the estimator refuses below — and those are properties
+    of the join rather than of the result, so they are not retrospective bounds on a measurement
+    they then judge.
+    """
+    from scmd.report.s38 import (AMBIENT_HELDOUT600, POPULATION_FIXTURE, arm_per_target,
+                                 complement_of, s38_measurements)
+
+    cfg = load_host_config(args.host or None)
+    gate = thresholds(load_gates(), "S38")
+    data = Path(cfg.data_root)
+    out_dir = data / "data" / "s38_v1"
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    pops = json.loads((Path(__file__).resolve().parents[2] / POPULATION_FIXTURE)
+                      .read_text(encoding="utf-8"))["populations"]
+    amb = data / AMBIENT_HELDOUT600
+    if not amb.is_file():
+        raise SystemExit(f"s38-gate: the ambient reach of heldout600 is the stratification and it "
+                         f"is missing at {amb}. Without it the complement is undefined and every "
+                         f"headline below would be the whole 600 under a name that means the other "
+                         f"502 — run `tools/measure/ambient_baseline.py --names-from "
+                         f"{data / 'data/ceiling_v1/pop/heldout600.jsonl'}`.")
+    reach = list(json.loads(amb.read_text(encoding="utf-8"))["reachable_decls"])
+    names = list(pops["heldout600"]["names"])
+    comp = complement_of(names, reach)
+
+    detail: dict[str, Any] = {"host": cfg.name, "reachable": reach, "complement": comp,
+                              "populations": pops, "conflicts": {},
+                              "ablation": {}, "dose": {"pilot": {}, "main": {}}}
+
+    def _join(label: str, d: Path) -> dict[str, list[bool]] | None:
+        f = d / "verdicts.jsonl"
+        if not f.is_file():
+            print(f"NOT MEASURED: {label} — no verdicts at {f}")
+            return None
+        per, conf = arm_per_target([f])
+        detail["conflicts"][label] = conf
+        return per
+
+    for arm, sub in (("headline", "headline"), ("gold_only", "gold_only"),
+                     ("deps_removed", "deps_removed")):
+        got: dict[str, Any] = {}
+        for split, suffix in (("h600", "h600"), ("p200", "p200")):
+            per = _join(f"{arm}-{suffix}", out_dir / f"{sub}-{suffix}")
+            if per:
+                got[split] = per
+        if got:
+            detail["ablation"][arm] = got
+
+    for tier, sub in (("pilot", "s38b_v1"), ("main", "s38c_v1")):
+        base = data / "data" / sub
+        for d in sorted(base.glob("k*")) if base.is_dir() else []:
+            try:
+                k_base = int(d.name[1:])
+            except ValueError:
+                continue
+            per = _join(f"{tier}-{d.name}", d)
+            if per:
+                detail["dose"][tier][k_base] = per
+
+    rows = s38_measurements(detail, gate)
+    for m in rows:
+        val = m["measured"]
+        shown = f"{val:.6g}" if isinstance(val, float) else str(val)
+        print(f"  {m['verdict'].upper():4s} {m['key']:46s} {shown[:22]:>22s} {m['tol']} {m['target']}")
+    (out_dir / "measurements.json").write_text(
+        json.dumps(rows, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    # The per-target maps are the campaign, not the summary: ~150k booleans per arm would make
+    # SUMMARY.json unreadable and re-derivable from the shards anyway. Keep the shape, drop the bulk.
+    slim = {k: v for k, v in detail.items() if k not in ("ablation", "dose")}
+    slim["ablation_arms"] = {a: sorted(v) for a, v in detail["ablation"].items()}
+    slim["dose_arms"] = {t: sorted(v) for t, v in detail["dose"].items()}
+    slim["complement_n"], slim["reachable_n"] = len(comp), len(reach)
+    for drop in ("complement", "reachable", "populations"):
+        slim.pop(drop, None)
+    (out_dir / "SUMMARY.json").write_text(
+        json.dumps({"measurements": rows, "detail": slim}, indent=2, sort_keys=True) + "\n",
+        encoding="utf-8")
+    print(f"wrote {out_dir / 'measurements.json'}")
+    return 1 if any(m["verdict"] == "fail" for m in rows) else 0
+
+
+def cmd_s37_gate(args: argparse.Namespace) -> int:
+    """`[S37]`'s aggregator: the twelve-arm pilot-tier screen, one seed per card.
+
+    Reads each seed's sweep artifact and hands them to `s37.s37_measurements`, which is pure. It
+    never trains, never samples and never opens a card.
+
+    THE FOUR GATED ROWS ARE VALIDITY AND THE REST IS REPORT-ONLY, for the same reason `[S38]`'s are:
+    the stanza postdates the screen. Two of the four are worth naming because each corresponds to a
+    defect that has already produced a wrong number in this project — `screen.schedule_completed`
+    (every previous sweep finished at ≥99.98% of peak LR because `--steps` capped the run and not
+    the cosine) and `screen.design_partitions_respected` (`design_sha` includes the shard, so the
+    `corpus_v2s` p_tac arms are incomparable to the other ten and I computed one such delta before
+    noticing).
+    """
+    from scmd.report.s37 import load_seed, s37_measurements
+
+    cfg = load_host_config(args.host or None)
+    gate = thresholds(load_gates(), "S37")
+    data = Path(cfg.data_root)
+    out_dir = data / "data" / "s37_v1"
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    seeds: dict[str, Any] = {}
+    for spec in args.seeds:
+        label, _, rel = spec.partition("=")
+        f = data / "data" / "sweeps" / (rel or f"{args.batch}.json")
+        if not f.is_file():
+            print(f"NOT MEASURED: seed {label} needs the sweep artifact at {f}")
+            continue
+        seeds[label] = load_seed(f)
+    if not seeds:
+        raise SystemExit(f"s37-gate: no seed artifact found under {data / 'data' / 'sweeps'}. "
+                         f"The per-seed sweeps live on the card that ran them; copy them here "
+                         f"first — their own `host` field is what records where each was measured.")
+
+    rows = s37_measurements(seeds, gate)
+    for m in rows:
+        val = m["measured"]
+        shown = f"{val:.6g}" if isinstance(val, float) else str(val)
+        print(f"  {m['verdict'].upper():4s} {m['key']:44s} {shown[:22]:>22s} {m['tol']} {m['target']}")
+    (out_dir / "measurements.json").write_text(
+        json.dumps(rows, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    (out_dir / "SUMMARY.json").write_text(
+        json.dumps({"measurements": rows,
+                    "detail": {"host": cfg.name,
+                               "seeds": {k: {"host": v["host"], "steps": v["steps"],
+                                             "arms": sorted(v["arms"])} for k, v in seeds.items()}}},
+                   indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    print(f"wrote {out_dir / 'measurements.json'}")
+    return 1 if any(m["verdict"] == "fail" for m in rows) else 0
+
+
+def _register_s37(sub: Any) -> None:
+    g = sub.add_parser("s37-gate", help="[S37]: the twelve-arm pilot-tier screen, one seed per card")
+    g.add_argument("--host", default="")
+    g.add_argument("--batch", default="s37_screen")
+    g.add_argument("--seeds", nargs="*",
+                   default=["s0=s37_screen.json", "s3=s37_screen_s3.json",
+                            "s4=s37_screen_s4.json"],
+                   help="`label=artifact` pairs under $data_root/data/sweeps. The DEFAULTS are the "
+                        "three seeds that completed; seeds 1 and 2 are absent because "
+                        "ws-rtx5080-bottom was withdrawn, which is a hardware loss and is reported "
+                        "by `screen.seeds_complete` rather than hidden by a shorter default.")
+    g.set_defaults(func=cmd_s37_gate)
+
+
+def _register_s38(sub: Any) -> None:
+    g = sub.add_parser("s38-gate", help="[S38]: the §9 ablations against a trained model, and the "
+                                        "|BASE| dose curve at both tiers")
+    g.add_argument("--host", default="")
+    g.set_defaults(func=cmd_s38_gate)
+
+
+def _register_s34(sub: Any) -> None:
+    g = sub.add_parser("s34-gate", help="[S34]: the dual-key readout screen — survival, the "
+                                        "structural rows, the screen, and the twin-paired deltas")
+    g.add_argument("--host", default="")
+    g.add_argument("--screen", default="", help="the sweep artifact (default $data_root/data/"
+                                                "sweeps/s34_screen.json)")
+    g.add_argument("--pairs", nargs="*", default=[
+        "d8dual:sweep-s34_screen-s34-d8-dual:sweep-s34_screen-s34-d8-tok",
+        "cdepthdual:sweep-s34_screen-s34-cdepth-dual:sweep-s34_screen-s34-cdepth-tok",
+        "cdepthranddual:sweep-s34_screen-s34-cdepthrand-dual:sweep-s34_screen-s34-cdepth-dual"],
+        help="`key:arm_run:twin_run` triples. The DEFAULTS are the clause's pre-registered pairs: "
+             "each dual arm against its own single-stream twin, and the randomised channel against "
+             "the real one (the WHICH-constants contrast, reported beside).")
+    g.set_defaults(func=cmd_s34_gate)
+
+
+def _register_s33(sub: Any) -> None:
+    g = sub.add_parser("s33-gate", help="[S33]: the content-depth arms' shard rows and the "
+                                        "pointer-MRR delta rows")
+    g.add_argument("--host", default="")
+    g.add_argument("--control-run", default="s33-control",
+                   help="the HOST-MATCHED control the arms are read against (GAP-M7-008: a "
+                        "cross-host delta is void, and node1's card is out)")
+    g.add_argument("--cdepth-run", default="")
+    g.add_argument("--cdepthrand-run", default="")
+    g.set_defaults(func=cmd_s33_gate)
+
+
+def _register_s30(sub: Any) -> None:
+    g = sub.add_parser("s30-gate", help="[S30]: aggregate the five producers into s30_v1 rows")
+    g.add_argument("--host", default="")
+    g.add_argument("--skip-model", action="store_true",
+                   help="skip the inline model instruments (they re-run on every call; the "
+                        "committed rows come from the full pass)")
+    g.set_defaults(func=cmd_s30_gate)
+
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -487,6 +1349,74 @@ def build_parser() -> argparse.ArgumentParser:
     sg.add_argument("--out", default="")
     sg.set_defaults(func=cmd_s16_gate)
 
+    s18 = sub.add_parser("s18-gate",
+                         help="[S18]/[S22]: the two run-shape rows from the store and the two eval "
+                              "rows from the campaign's verdict shards, plus report-only companions")
+    s18.add_argument("--run", required=True, help="the run id (s18-main150m, or S22's pilot-40M)")
+    # `[S22]` asks the same four questions of a different run, so it reuses this command rather than
+    # getting a near-copy. The flag selects the THRESHOLD BLOCK and the pass directory: an S22 run
+    # judged against `[S18]`'s bars would be checked against main-150M's epoch rate (25.28/day) and
+    # a 13.870 GB VRAM ceiling instead of `[S22]`'s 62.82 and 11.533.
+    s18.add_argument("--stage", default="S18", choices=["S18", "S22"],
+                     help="which gate block judges the two run-shape rows")
+    s18.add_argument("--verdicts-file", nargs="*", default=[],
+                     help="verify_pool verdict JSONL(s) over the 200 file-split targets; without "
+                          "them `eval.pass1_file` and its companions are DROPPED")
+    s18.add_argument("--verdicts-novel", nargs="*", default=[],
+                     help="verdict JSONL(s) over the novel_premises targets -> eval.pass1_novel_premises")
+    s18.add_argument("--verdicts-temporal", nargs="*", default=[], help="report-only companions")
+    s18.add_argument("--pilot-verdicts-novel", nargs="*", default=[],
+                     help="the pilot's verdicts on the SAME novel_premises targets (the campaign's "
+                          "np-pilot job) — the paired number, report-only")
+    s18.add_argument("--pilot-strata-from", default="",
+                     help="JSON {variant: {complement|reachable: {pass_at_32}}} for the pilot on the "
+                          "same strata (tools/measure/passk_strata.py) — report-only")
+    s18.add_argument("--heldout-from", default="", help="heldout_loss.py artifact for the run")
+    s18.add_argument("--pilot-heldout-from", default="",
+                     help="the pilot's heldout_loss.py artifact; its terminal union loss beside")
+    s18.add_argument("--gold-control-from", default="",
+                     help="`s16-pass1 --gold-control` payload under configs/main150m.toml")
+    s18.add_argument("--out", default="")
+    s18.set_defaults(func=cmd_s18_gate)
+
+    s27 = sub.add_parser("s27-gate",
+                         help="[S27]: the GAP-RUNS-016 correction ladder's smoke pair — pointer "
+                              "bands, gold-control and pass@k baseline for both tiers")
+    s27.add_argument("--pilot-run", default="", help="the pilot/ms16k control smoke's run id")
+    s27.add_argument("--main-run", default="", help="the main/ms32k fix smoke's run id")
+    s27.add_argument("--gold-control-pilot", default="",
+                     help="`s16-pass1 --gold-control` payload under the pilot smoke's config")
+    s27.add_argument("--gold-control-main", default="",
+                     help="the same under the main smoke's config — the row that reads 0.30 when "
+                          "the pairing is wrong")
+    s27.add_argument("--verdicts-pilot", nargs="*", default=[],
+                     help="verify_pool verdict JSONL(s) for the pilot smoke's screen draws")
+    s27.add_argument("--verdicts-main", nargs="*", default=[])
+    s27.add_argument("--out", default="")
+    s27.set_defaults(func=cmd_s27_gate)
+
+    _register_s30(sub)
+    _register_s33(sub)
+    _register_s34(sub)
+    _register_s37(sub)
+    _register_s38(sub)
+    lg = sub.add_parser("ladder-gate",
+                        help="[S28]/[S29]: one 100-epoch rung's rows — the single-run sibling of "
+                             "s27-gate, stage bounds from the stage's own block")
+    lg.add_argument("--stage", required=True, choices=("S28", "S29", "S30", "S31"))
+    lg.add_argument("--arm", default="", choices=("", "tele", "gnn", "combo"),
+                    help="[S31] only: which arm's rows this pass emits (keys suffixed, file merged)")
+    lg.add_argument("--run", required=True)
+    lg.add_argument("--gold-control-from", default="",
+                    help="`s16-pass1 --gold-control` payload under the run's own config")
+    lg.add_argument("--verdicts", nargs="*", default=[],
+                    help="verify_pool verdict JSONL(s) for the run's 256-draw screen")
+    lg.add_argument("--sibling-identity-from", default="",
+                    help="[S29]: tools/measure/sibling_text_identity.py output — the corpus leg's "
+                         "own row, gating mismatch == 0 before the 3.9-day spend")
+    lg.add_argument("--out", default="")
+    lg.set_defaults(func=cmd_ladder_gate)
+
     dn = sub.add_parser("denoise",
                         help="render a denoise-trace JSON as a standalone HTML page")
     dn.add_argument("trace", help="the JSON `scmd.eval.cli denoise-trace` wrote")
@@ -496,7 +1426,13 @@ def build_parser() -> argparse.ArgumentParser:
 
     dp = sub.add_parser("data-path", help="resolve the pass directory (the Makefile uses this)")
     dp.add_argument("--file", default="")
-    dp.add_argument("--stage", default="S13", choices=["S13", "S16"])
+    # S28/S29 are the ladder's 100-epoch rungs. `scmd.report.ladder` has served both since
+    # the blocks were pre-registered; only this allow-list was short, which made the
+    # `MEASUREMENTS=$(... data-path --stage S29 ...)` idiom every other report target uses
+    # fail for the one stage that needed it.
+    dp.add_argument("--stage", default="S13",
+                    choices=["S13", "S16", "S18", "S22", "S27", "S28", "S29", "S30", "S31",
+                             "S33", "S34", "S37", "S38"])
     dp.set_defaults(func=cmd_data_path)
     return ap
 

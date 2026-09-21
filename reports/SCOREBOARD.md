@@ -28,6 +28,15 @@ A number in `dev` counts the `DEVIATION` blocks `config/gates.toml` discloses fo
 | S14 | M7 eval | green | — | 1078p 138nr | `unit,cpu` | hyperlolipop | `e150563f23149c17` | [S14-M7-eval.md](S14-M7-eval.md) |
 | S15 | M7 eval | green | — | 2056p 2x 30nr | `unit,cpu,lean,gpu` | node1 | `15bd9989b0d809f8` | [S15-M7-eval.md](S15-M7-eval.md) |
 | S16 | runs runs | RED | 4 | 2372p 3x | `unit,cpu,lean,gpu,gpu24,measure` | node1 | `1c35bee7447daca2` | [S16-runs-runs.md](S16-runs-runs.md) |
+| S18 | runs runs | RED | 3 | 3498p 7x | `unit,cpu,lean,gpu,gpu24,measure` | node1 | `004e28971dfefb36` | [S18-runs-runs.md](S18-runs-runs.md) |
 | S19 | M2 dataset | green | — | 2670p 5x 169nr | `unit,cpu` | hyperlolipop | `38e3e64cbac6eec5` | [S19-M2-dataset.md](S19-M2-dataset.md) |
 | S20 | M2 dataset | green | — | 2693p 5x 144nr | `unit,cpu,measure` | node1 | `0e1b328e26e84589` | [S20-M2-dataset.md](S20-M2-dataset.md) |
+| S21 | M2 dataset | green | — | 3411p 6x 17nr | `unit,cpu,lean,measure` | node1 | `2c65cd5d3ee58611` | [S21-M2-dataset.md](S21-M2-dataset.md) |
 | S23 | M9 rl | green | — | 2726p 6x 169nr | `unit,cpu` | node1 | `7b73a47504148a72` | [S23-M9-rl.md](S23-M9-rl.md) |
+| S26 | M4 tokenizer | green | — | 2818p 6x 144nr | `unit,cpu,measure` | node1 | `cc5e56161cbd0517` | [S26-M4-tokenizer.md](S26-M4-tokenizer.md) |
+| S27 | runs runs | green | — | 3444p 7x | `unit,cpu,lean,gpu,gpu24,measure` | node1 | `3a9ebcfddf56d412` | [S27-runs-runs.md](S27-runs-runs.md) |
+| S29 | runs runs | green | — | 3498p 7x | `unit,cpu,lean,gpu,gpu24,measure` | node1 | `b1e3c0965a0d49c2` | [S29-runs-runs.md](S29-runs-runs.md) |
+| S30 | runs runs | INCOMPLETE | — | 3783p 6x 17nr | `unit,cpu,lean,measure` | node1 | `9d3765eb0ad9cd0a` | [S30-runs-runs.md](S30-runs-runs.md) |
+| S34 | runs runs | INCOMPLETE | — | 3651p 5x 150nr | `unit,cpu,measure` | node1 | `6245ccea5aaa44ef` | [S34-runs-runs.md](S34-runs-runs.md) |
+| S37 | runs runs | green | — | 3805p 5x 150nr | `unit,cpu,measure` | node1 | `366a1b4b2b685817` | [S37-runs-runs.md](S37-runs-runs.md) |
+| S38 | runs runs | green | — | 3805p 5x 150nr | `unit,cpu,measure` | node1 | `7afe72f080f1fe93` | [S38-runs-runs.md](S38-runs-runs.md) |

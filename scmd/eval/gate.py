@@ -583,9 +583,44 @@ def _header_groups(oracle_rows: Sequence[Any]) -> list[list[Any]]:
     return groups
 
 
+def _run_candidates(session: Any, todo: Sequence[tuple[Any, str]], vf: Any,
+                    worker_rss_gb: float | None) -> dict[str, Any]:
+    """The guarded candidate loop of one `verify_throughput` job — GAP-RUNS-014's in-job bound.
+
+    Module-level so the bound is testable against a mock session with no REPL, and delegated to
+    `scmd.lean.pool.guarded_candidates` so the semantics are the same object
+    `tools/measure/verify_pool.py` runs, not a copy of it. A candidate that trips the bound is
+    COUNTED and not verified — a verdict row for the rate, never a hole — the session is retired,
+    and the un-attempted `remaining` goes back to the caller for a fresh session.
+    """
+    from scmd.lean.pool import guarded_candidates
+
+    def check(it: tuple[Any, str]) -> bool:
+        row, cand = it
+        return bool(vf(cand, row.spec).verified)
+
+    def mark_unverified(it: tuple[Any, str], gb: float) -> bool:
+        # Same semantics as `verify_pool.py`'s `status: "memory-bound"` record: unverified.
+        del it, gb
+        return False
+
+    results, remaining, tripped_gb = guarded_candidates(session, todo, check, mark_unverified,
+                                                        limit_gb=worker_rss_gb)
+    if tripped_gb is None:
+        # Retire the session rather than hand it back: it now holds one environment per target
+        # in this group, all anonymous, and the pool's RSS guard is only consulted BETWEEN jobs.
+        # Retiring is what keeps N workers at N environments instead of N x jobs (the 2026-08-03
+        # OOM; see `verify_throughput`'s docstring). On the tripped path `guarded_candidates`
+        # already retired it.
+        session.retire()
+    return {"n": len(results), "n_verified": sum(bool(r) for r in results),
+            "n_memory_bound": int(tripped_gb is not None), "remaining": remaining}
+
+
 def verify_throughput(rows: Sequence[Mapping[str, Any]], *, paths: Any, mathlib_root: Any,
                       universe: Any, workers: int = 8, candidates_per_target: int = 32,
-                      job_timeout_s: int = 1800) -> dict[str, Any]:
+                      job_timeout_s: int = 1800, worker_rss_gb: float | None = None,
+                      pool_rss_gb: float | None = None) -> dict[str, Any]:
     """`eval.verify_per_s` — verifications per second at `workers` REPL sessions, via `ReplPool`.
 
     A RE-measurement, not a carry-forward: `plan/P7-eval/caveats.md` §4 — the 1-5 s/check estimate
@@ -616,6 +651,15 @@ def verify_throughput(rows: Sequence[Mapping[str, Any]], *, paths: Any, mathlib_
     accumulates a job's worth of environments and the `recycle_after_rss_gb` guard never gets a
     chance to fire inside it.
 
+    GAP-RUNS-014 then added the two bounds that stand INSIDE a job, in lockstep with
+    `tools/measure/verify_pool.py` (both consume `scmd.lean.pool.guarded_candidates` /
+    `map_rounds`, so the semantics cannot drift): `worker_rss_gb` is sampled between candidates —
+    past it the session is retired and the in-flight candidate COUNTS as an unverified verdict
+    (`n` up, `n_verified` not; a verdict row, never a hole), with the un-attempted remainder
+    re-run on a fresh session next round — and `pool_rss_gb` is the total past which the pool
+    refuses to admit new jobs. One malformed candidate reached 40 GB in a single worker in 45 s
+    against a 300 s timeout, so a timeout is no substitute.
+
     Measured against `scmd.lean.pool.ReplPool` and never approximated from one session — a
     per-session rate multiplied by 16 is not a pool measurement (GAP-M7-002). The shape mirrors the
     campaign the gate protects, in the direction that can only understate the rate:
@@ -638,52 +682,60 @@ def verify_throughput(rows: Sequence[Mapping[str, Any]], *, paths: Any, mathlib_
     from scmd.eval.harness import corrupt_proof
     from scmd.lean.corpus import prepare_targets
     from scmd.lean.env_cache import EnvCache
-    from scmd.lean.pool import Job, PoolConfig, ReplPool
+    from scmd.lean.pool import (DEFAULT_POOL_TOTAL_RSS_GB, DEFAULT_WORKER_RSS_GB, Job, PoolConfig,
+                                ReplPool, map_rounds)
     from scmd.lean.repl import ReplOutcome, ReplResult
+
+    if worker_rss_gb is None:
+        worker_rss_gb = DEFAULT_WORKER_RSS_GB
+    if pool_rss_gb is None:
+        pool_rss_gb = DEFAULT_POOL_TOTAL_RSS_GB
 
     prepared = prepare_targets(rows, mathlib_root)
     groups = _header_groups(_oracle_rows(prepared))
     m = max(1, int(candidates_per_target))
 
-    def make_job(gi: int, group: list[Any]) -> Job:
+    def make_job(round_no: int, gi: int, item: tuple[list[Any] | None, list[Any], int]) -> Job:
+        # First round: (group, [], len(group)). A resumed job: (None, leftover items, 0) —
+        # `n_targets` is 0 so a target split across rounds is counted exactly once.
+        group, resumed_items, n_targets_here = item
+
         def work(session: Any, timeout_s: int) -> tuple[ReplResult, Any]:
             del timeout_s
             from scmd.eval.harness import lean_verifier
 
             cache = EnvCache(session, max_envs=2)
             vf = lean_verifier(session=session, cache=cache, universe=universe)
-            n = n_verified = 0
-            for row in group:
-                cands = [row.proof_source] + [
-                    corrupt_proof(row.proof_source, has_tactic_proof=row.has_tactic_proof)
-                    for _ in range(m - 1)]
-                for c in cands:
-                    v = vf(c, row.spec)
-                    n += 1
-                    n_verified += bool(v.verified)
-            # Retire the session rather than hand it back: it now holds one environment per
-            # target in this group, all anonymous, and the pool's RSS guard is only consulted
-            # BETWEEN jobs. Retiring is what keeps N workers at N environments instead of N x jobs
-            # (the 2026-08-03 OOM; see the docstring).
-            session.retire()
+            todo = resumed_items
+            if group is not None:
+                todo = [(row, c) for row in group
+                        for c in [row.proof_source] + [
+                            corrupt_proof(row.proof_source, has_tactic_proof=row.has_tactic_proof)
+                            for _ in range(m - 1)]]
+
+            out = _run_candidates(session, todo, vf, worker_rss_gb)
             # The per-check outcomes are the value; the pool classifies infrastructure only, the
             # same convention as `hypo.py`'s chunk driver.
             return (ReplResult(ok=True, outcome=ReplOutcome.CLEAN, raw={"messages": []}),
-                    {"n": n, "n_verified": n_verified, "n_targets": len(group)})
+                    {"n": out["n"], "n_verified": out["n_verified"],
+                     "n_targets": n_targets_here, "n_memory_bound": out["n_memory_bound"],
+                     "resume": (None, out["remaining"], 0) if out["remaining"] else None})
 
-        return Job(key=f"vgroup-{gi:03d}", work=work, timeout_s=job_timeout_s)
+        return Job(key=f"vgroup-r{round_no}-{gi:03d}", work=work, timeout_s=job_timeout_s)
 
-    jobs = [make_job(i, g) for i, g in enumerate(groups)]
-    cfg = PoolConfig(n_workers=workers, warm="none")
-    n = n_verified = n_targets = n_failed_jobs = 0
+    items = [(g, [], len(g)) for g in groups]
+    cfg = PoolConfig(n_workers=workers, warm="none", recycle_after_rss_gb=worker_rss_gb or 8.0,
+                     max_total_rss_gb=pool_rss_gb or None)
+    n = n_verified = n_targets = n_failed_jobs = n_memory_bound = 0
     with ReplPool(cfg, paths) as pool:
         warm = pool.warmup()
         t0 = time.perf_counter()
-        for res in pool.map(jobs):
+        for res in map_rounds(pool, items, make_job):
             if res.ok and res.value:
                 n += res.value["n"]
                 n_verified += res.value["n_verified"]
                 n_targets += res.value["n_targets"]
+                n_memory_bound += res.value.get("n_memory_bound", 0)
             else:
                 n_failed_jobs += 1
         wall = time.perf_counter() - t0
@@ -692,7 +744,9 @@ def verify_throughput(rows: Sequence[Mapping[str, Any]], *, paths: Any, mathlib_
     return {"per_s": (n / wall) if wall > 0 else 0.0, "n": n, "wall_s": round(wall, 1),
             "workers": workers, "n_targets": n_targets, "n_groups": len(groups),
             "candidates_per_target": m, "n_verified": n_verified,
-            "n_failed_jobs": n_failed_jobs, "warmup": warm, "pool": stats}
+            "n_failed_jobs": n_failed_jobs, "n_memory_bound": n_memory_bound,
+            "worker_rss_gb": worker_rss_gb, "pool_rss_gb": pool_rss_gb,
+            "warmup": warm, "pool": stats}
 
 
 # ══ the rows ═════════════════════════════════════════════════════════════════════════════════════

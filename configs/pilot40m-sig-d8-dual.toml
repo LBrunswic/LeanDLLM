@@ -1,0 +1,18 @@
+# pilot40m-sig-d8-dual — [S34]'s promotion arm for the d8 channel: the SAME shard and the SAME
+# tokenizer as `pilot40m-sig-d8.toml`, read through the dual pointer key instead of one masked mean.
+# It is `pilot40m-sig-d8`'s twin in the exact sense the screen pairs them: one field moves,
+# `model_tier`, and the +1.11% it costs is the two key projections and the fallback vector.
+#
+# WHY THIS ARM'S CONTROL IS FREE. `s32-d8-screen` is a completed 100-epoch run of the single-stream
+# form on the same borrowed card (2026-08-26, rc 0, gold control 0.920 on node1), so the readout
+# contrast at pilot scale costs ONE arm rather than two.
+#
+# IT IS NOT LAUNCHABLE UNTIL THE SCREEN SAYS SO, and the mechanism is not a comment: this tier is
+# deliberately NOT in `config/hosts/jiaming-...toml`'s `tiers_allowed`, so `check_host_allows`
+# refuses it. Adding it is the promotion decision, and it is a visible diff by design.
+
+include = "pilot40m-sig-d8.toml"
+
+[run]
+tier = "pilot40m-sig-d8-dual"
+model_tier = "pilot_dual"

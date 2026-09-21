@@ -1,0 +1,30 @@
+% Shared macros — every section file uses these, never raw \textbf-styled ad-hoc names.
+% (natbib is loaded by neurips_2026.sty itself.)
+\usepackage{xspace}
+
+\newtheorem{theorem}{Theorem}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{remark}[theorem]{Remark}
+
+% The system name. One macro so a late rename costs one line.
+\newcommand{\scmd}{\textsc{Scmd}\xspace}
+
+% Math objects, fixed notation across sections:
+\newcommand{\datadist}{\mu}                       % clean conditional data distribution
+\newcommand{\cond}{\mathrm{cond}}                 % (TARGET, BASE)
+\newcommand{\modes}[1]{y^{#1}}                    % mode j
+\newcommand{\modew}[1]{w_{#1}}                    % mode weight
+\newcommand{\TC}{\mathrm{TC}}                     % total correlation
+\newcommand{\KL}[2]{D_{\mathrm{KL}}\!\left(#1 \,\|\, #2\right)}
+\newcommand{\ent}[1]{H\!\left(#1\right)}
+\newcommand{\ind}[1]{\mathbf{1}\!\left[#1\right]}
+\newcommand{\pad}{\texttt{<pad>}\xspace}
+\newcommand{\mask}{\texttt{<mask>}\xspace}
+\newcommand{\Ly}{L_y}
+\newcommand{\passk}[1]{\mathrm{pass@}#1}
+
+% Measured / derived provenance markers (the repo's [m]/[d] discipline, compressed for a paper):
+% figures measured in our environment are plain; derived quantities show their arithmetic inline.

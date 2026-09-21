@@ -34,7 +34,8 @@ from typing import Any, Final
 
 from scmd.model.sample import ArSampler, ConfidenceSampler, SamplerConfig
 
-__all__ = ["VARIANTS", "arm_variants", "resolve", "resolve_ar", "sampler_for"]
+__all__ = ["VARIANTS", "arm_variants", "requires_eos_checkpoint", "resolve", "resolve_ar",
+           "sampler_for"]
 
 
 class VariantError(ValueError):
@@ -85,6 +86,33 @@ VARIANTS: Final[Mapping[str, dict[str, Any]]] = {
     #: `ConfidenceSampler.sample` refuses.
     "D2_cfg_base_dropped": {"scmd": {"guidance_scale": 2.0}, "ar": None,
                             "needs_batch_uncond": True},
+
+    # ── E · the sequential-prefix schedule — the maintainer's 2026-08-22 proposal from the ceiling
+    # ── review. Both build on C1's eligible domain: while the first ~frac of the proof's estimated
+    # ── content is being finalised, one token per step in confidence order; multi-token after.
+    # ── No AR analogue exists for the same reason C has none: a left-to-right pass has no
+    # ── unmasking schedule to reshape. Pre-registered 2026-08-22, before any E draw exists.
+    "E1_seq_prefix_10": {"scmd": {"schedule_domain": "eligible", "seq_prefix_frac": 0.10},
+                         "ar": None},
+    "E2_seq_prefix_20": {"scmd": {"schedule_domain": "eligible", "seq_prefix_frac": 0.20},
+                         "ar": None},
+    # ── E3/E4 · the POSITIONAL prefix — added 2026-08-22 (same day, still before any E draw) from
+    # ── the maintainer's superposition analysis: at a mode-mixture position the marginal is flat,
+    # ── so a CONFIDENCE-ordered prefix commits the tokens the modes agree on and defers the
+    # ── mode-DECIDING tokens past the prefix; committing left-to-right spends the sequential
+    # ── budget at the proof's head, which is where Lean proof variants diverge. E1/E2 vs E3/E4
+    # ── separates "sequentialise early" from "sequentialise where the mode is chosen".
+    # ── G · the `<eos>` terminator (P17, 2026-09-16, before any G draw). Only meaningful on a
+    # ── checkpoint trained with `objective.eos_terminator`: `<eos>` marks the end, `<pad>` is filler,
+    # ── and banning `<pad>` left of the terminator removes the interior-pad splice at its source.
+    # ── Both build on C1's eligible domain, the campaign's shipped variant. No AR analogue in P17:
+    # ── the AR arm is not trained with a terminator.
+    "G1_eos_cut": {"scmd": {"schedule_domain": "eligible", "eos_mode": "cut"}, "ar": None},
+    "G2_eos_void": {"scmd": {"schedule_domain": "eligible", "eos_mode": "void"}, "ar": None},
+    "E3_seq_prefix_pos_10": {"scmd": {"schedule_domain": "eligible", "seq_prefix_frac": 0.10,
+                                      "seq_prefix_order": "position"}, "ar": None},
+    "E4_seq_prefix_pos_20": {"scmd": {"schedule_domain": "eligible", "seq_prefix_frac": 0.20,
+                                      "seq_prefix_order": "position"}, "ar": None},
 }
 
 #: `C2`'s cap is `⌈n0/steps⌉` and `n0` is not known until a batch exists, so it is derived at
@@ -153,11 +181,35 @@ def arm_variants(arm: str) -> tuple[str, ...]:
 
 
 def sampler_for(name: str, arm: str, *, steps: int, temperature: float,
-                ly: int | None = None) -> ConfidenceSampler | ArSampler:
-    """The built sampler, so a driver never assembles one from a config it half-understands."""
+                ly: int | None = None, policy: Any = None) -> ConfidenceSampler | ArSampler:
+    """The built sampler, so a driver never assembles one from a config it half-understands.
+
+    `policy` is P12's seam, passed THROUGH rather than resolved: a denoising policy is not a
+    variant knob — it changes no `SamplerConfig` field and nothing in `VARIANTS` describes it — so
+    it stays the caller's object and this function only wires it. That keeps the table's meaning
+    intact: a row here is a sampler configuration, and `(variant, policy)` is a pair a figure names
+    (`plan/P12-rl/caveats.md` §6).
+
+    An AR arm with a policy is REFUSED. `ArSampler` has no demasking order to re-rank — a
+    left-to-right pass resolves positions in one fixed sequence — so accepting the argument and
+    ignoring it would report a policy-conditioned AR number that no policy touched.
+    """
     if arm == "ar":
+        if policy is not None:
+            raise VariantError(
+                "the AR arm takes no denoising policy: `ArSampler` resolves positions "
+                "left-to-right, so there is no order for a policy to re-rank. Accepting this "
+                "silently would label an untouched arm as policy-conditioned.")
         return ArSampler(**resolve_ar(name, temperature=temperature))
-    return ConfidenceSampler(resolve(name, steps=steps, temperature=temperature, ly=ly))
+    cfg = resolve(name, steps=steps, temperature=temperature, ly=ly)
+    return ConfidenceSampler(cfg, policy=policy)
+
+
+def requires_eos_checkpoint(name: str) -> bool:
+    """Whether this variant's diffusion arm only means something on a checkpoint trained with
+    `objective.eos_terminator` (family G). On any other checkpoint `void` bans `<pad>` everywhere
+    and `cut` never fires, so a driver must REFUSE the pairing rather than report it."""
+    return (_spec(name).get("scmd") or {}).get("eos_mode", "off") != "off"
 
 
 def needs_batch_uncond(name: str) -> bool:

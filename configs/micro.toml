@@ -43,6 +43,9 @@ tokenizer = "ms16k"
 # `tools/measure/heldout_loss.py` scores the complement of exactly this.
 split = "file,temporal,novel_premises"
 n_examples = 168807
+# `_OPTIONAL`: the TRAINING arity distribution, a comma-separated subset of K_CHOICES; "" is §7.1's
+# U{8,16,32,64}. Declared here, as every optional key is, so a sweep can turn it with `--set`.
+k_choices = ""
 
 [optim]
 # 32 x 2 = 64, the pilot's effective batch, because the LR that a sweep is allowed to vary is
@@ -56,6 +59,75 @@ warmup_steps = 2000
 clip_norm = 1.0
 weight_decay = 0.1
 ema_decay = 0.999
+
+# ── `_OPTIONAL` KEYS, DECLARED HERE AND IN NO OTHER CONFIG. ───────────────────────────────────────
+# `config_hash` is sha256 of the RESOLVED config, so a key absent from a config leaves that config's
+# hash bit-identical. Declaring them here reaches four axes without touching `pilot40m`/`ar40m`,
+# whose hashes are the finished R4 arms' provenance (`tests/fixtures/r4_prereg.json`,
+# `IMMUTABLE_PROVENANCE`) and whose `--resume` would break if they moved. Verified: both arms still
+# hash to 2662ee94… and 68aa1658…, and `matched_pair_diff` is still {}.
+#
+# `beta1`/`beta2`/`eps` were literals in `scmd/train/loop.py:274-275` and absent from `_SCHEMA`, so
+# they were unreachable from TOML *and* from `--set`. That is why beta2 = 0.95 — the row
+# `A-provenance.tex` grades INCONSISTENT with `warmup_steps` by 50x, since `ma2021warmup`'s own
+# `2/(1-beta2)` returns 40 at 0.95 and 2,000 at 0.999 — was not merely unswept but UNSWEEPABLE.
+# The values below are the shipped ones; a sweep varies them with `--set`.
+beta1 = 0.9
+beta2 = 0.95
+eps = 1e-8
+
+# GAP-RUNS-019. 0 = anneal over `epochs x steps_per_epoch`, which is what every run so far did.
+# `tools/sweep.py` sets this to its `--steps`, so a capped arm ALSO anneals over that many steps and
+# is scored at its own floor. Left at 0 here because a config is not a sweep: the committed value
+# must describe a 100-epoch run, and the sweep opts in per-arm.
+#
+# WHY THIS EXISTS: `--steps` caps how many steps RUN and never touched the schedule, so all four
+# arms of the committed `lr` batch and all three of `warmup` finished at >= 99.98% of their peak LR
+# — they ranked an early transient, not a completed schedule. `make s16-smoke` has the same defect.
+# `doc/training-retrospective.md` section 5.
+schedule_total_steps = 0
+
+# Residual dropout in each DECODER layer. §8.1 specifies 0.0 encoder / 0.1 decoder and the decoder
+# half WAS NEVER IMPLEMENTED — `grep -rn "nn.Dropout" scmd/` returned nothing until 2026-08-09,
+# while `A-provenance.tex:40` recorded 0.1 as the shipped value. It ships 0.0 here so the tier's
+# baseline is today's model; a sweep varies it. This is the axis `xue2023repeat` measures at -0.9
+# with plentiful data and +1.2 UNDER REPETITION (optimum 0.2-0.3), i.e. SCMD's own regime — and
+# `plan/P14-tuning/objective.md` puts it in the late/repetition group, so a 4,000-step screen
+# CANNOT rank it. It needs the C2 miniature.
+dropout_dec = 0.0
+
+# ── P17 `_OPTIONAL` schedule / optimiser arm keys, at the shipped values. `schedule_shape = "wsd"`
+# with `decay_frac` holds peak LR then decays over the last fraction (`decay_shape` linear / sqrt /
+# cosine); `cooldown_beta2` switches AdamW's beta2 at the decay's start; `optimizer = "muon_hybrid"`
+# puts the layer-stack matrices on Muon (`match_rms_adamw`) and the rest on AdamW; `sam_rho` > 0 is
+# SAM (2x compute per step), `sam_adaptive` ASAM.
+schedule_shape = "cosine"
+decay_frac = 0.0
+decay_shape = "linear"
+cooldown_beta2 = 0.0
+optimizer = "adamw"
+muon_momentum = 0.95
+sam_rho = 0.0
+sam_adaptive = false
+lr_spread = "none"
+lr_spread_ratio = 1.0
+lr_spread_block = 0
+
+[objective]
+# ── `_OPTIONAL` P17 KEYS, declared here so a sweep can turn them with `--set`. Each value is the
+# shipped objective: `scmd.model.objective.MdlmObjective` at these defaults is bitwise today's loss.
+# `pad_weight` multiplies the `<pad>` tail (never 0: length lives there); `pad_norm = "base"` keeps
+# the denominator, so the knob moves the gradient's direction and not the step size; `eos_terminator`
+# writes `<eos>` at each proof's end; `t_weight` is `inv_t` (§6), `flat`, or `cart`
+# (`ye2025dream` Eq. 5, context-adaptive — it down-weights the far tail at high noise by itself),
+# with `cart_p` its geometric parameter (0 unless cart) and `cart_prefix` a virtual clean token at
+# position -1 standing in for the conditioning the decoder reads through cross-attention.
+pad_weight = 1.0
+pad_norm = "base"
+eos_terminator = false
+t_weight = "inv_t"
+cart_p = 0.0
+cart_prefix = true
 
 [precision]
 autocast = "bf16"

@@ -1,0 +1,95 @@
+# [S34]'s promotion batch: three 100-epoch pilot-40M arms on jiaming's ws-rtx4090. ~4.22 days.
+#
+# WHAT IS RUNNING AND WHY IT IS THREE ARMS AND NOT TWO. `[S34]`'s rule — a `-dual` arm beats ITS OWN
+# single-stream twin on paired held-out pointer MRR, sign agreeing across both seeds — passes for
+# both readout arms on RE-SCORED evidence:
+#     d8-dual - d8-tok          +0.077761 [+0.0701,+0.0854]  /  +0.086221 [+0.0780,+0.0948]
+#     cdepth-dual - cdepth-tok  +0.114515 [+0.1058,+0.1234]  /  +0.069501 [+0.0623,+0.0769]
+# d8's contrast costs ONE arm because `s32-d8-screen` already ran the single-stream form on this
+# card. cdepth's costs two, and `pilot40m-sig-cdepth` is the second — a twin on the SAME card,
+# because GAP-M7-008 voids a cross-host comparison and cdepth has no 100-epoch run anywhere.
+#
+# THE FIRST NUMBERS WERE VOID AND THAT IS WHY THIS QUEUE EXISTS AT ALL. `tools/sweep.py` scored every
+# screen arm through the batch config, so all twelve were measured on corpus_v2/ms16k whatever they
+# trained on — one design_sha over four shards, and the dual arms evaluated with their split
+# switched off. Repaired in dc08662, re-scored in 2eeaa4e, and the correction MOVED THE RANKING: d8's
+# seed-to-seed spread fell from 0.019 to 0.008 while cdepth's stayed 0.045.
+#
+# THE STOPPING RULE IS LIVE WHILE THIS RUNS. The attribution control (`null_channel`) runs in
+# PARALLEL on ws-rtx5080-bottom rather than in front — maintainer decision 2026-08-30 — so branch C
+# of `[S34.promotion]` KILLS this batch rather than preventing it. If it fires, stop the supervisor,
+# discard the checkpoints, and take the `-dual` tiers back out of `tiers_allowed`. The trade is ~7 h
+# of a 101 h batch against a 3 h delay, and it is recorded rather than hidden.
+#
+# CUT ORDER, FIXED BEFORE LAUNCH: the two cdepth arms are cut TOGETHER or not at all — cutting one
+# leaves the other unreadable — leaving `d8-dual` against `s32-d8-screen` as the minimum publishable
+# pair. Which is why d8 goes FIRST: it is the arm that is self-sufficient.
+#
+# NOTHING DECODE-DERIVED COMES OFF THIS BOX. It has no Lean, and `ReplUnavailable` is a refusal
+# rather than a skip — `d8-gold` died of exactly that on 2026-08-26 after a successful 7-hour train.
+# Evaluation goes to ws-rtx5080-bottom, whose Lean install reproduces node1's to the byte. And no
+# wall-clock, MFU, epochs_per_day or peak-VRAM figure here is an `[m] node1` number or satisfies a
+# gpu24 attestation; `[S34.promotion]`'s pins are `_ws4090`-suffixed for that reason.
+#
+# Run:  setsid nohup python -m scmd.pm.supervisor run \
+#           --queue plan/queue/2026-08-30-ws4090-s34-promotion-batch.toml \
+#           --log /home/jiaming/scmd/pm/queue-log-s34batch.jsonl \
+#           >/home/jiaming/scmd/pm/supervisor-s34batch.log 2>&1 &
+
+schema = 1
+name = "2026-08-30-ws4090-s34-promotion-batch"
+created_at = "2026-08-30T10:40:00.000Z"
+until = "2026-09-06T00:00:00.000Z"
+note = "[S34]'s three promotion arms, 263,800 steps each at a measured 460.3 ms/step: d8-dual (self-sufficient), then the cdepth twin and cdepth-dual. ~4.22 days. Eval is a separate campaign on ws-rtx5080-bottom."
+
+# ── arm 1: the self-sufficient one. Its control is already on this card. ─────────────────────────
+[[job]]
+id = "d8-dual-train"
+title = "pilot-40M, d8 channel, DUAL pointer key — 100 epochs / 263,800 steps (~33.7 h)"
+# FALSE, and it reads like a mistake every time: `scmd.train.run` takes the GPU lease ITSELF, so a
+# supervisor that also claimed it hands the trainer a lock it already holds and the trainer refuses
+# rather than waits. Measured on THIS card 2026-08-26, one second into `d8-train`.
+needs_gpu = false
+timeout_s = 190000
+on_fail = "continue"
+argv = ["python", "-m", "scmd.train.run", "--config", "configs/pilot40m-sig-d8-dual.toml",
+        "--run-id", "s34-pilot-d8-dual", "--resume"]
+
+# THE STEP-1 GUARD, and it is not decoration: GAP-RUNS-016 is s18-main150m training 263,800 steps
+# with `ptr_frac_gold = 0.0` in the store from step 1 while nobody read it — 3.96 days on a model
+# that could not select premises. This reads the store after arm 1 and refuses the rest of the batch
+# if the pointer channel is dead. d8's band is [0.001146, 0.028650], read from that shard's own
+# arrays ([S27]'s recipe, verified to reproduce two committed bands before being used for a third).
+[[job]]
+id = "d8-dual-ptr-check"
+title = "GAP-RUNS-016 guard: ptr_frac_gold inside d8's own band, or the batch stops here"
+needs_gpu = false
+timeout_s = 600
+on_fail = "stop"
+argv = ["python", "-m", "scmd.pm.cli", "ptr-band-check", "--run", "s34-pilot-d8-dual",
+        "--lo", "0.001146", "--hi", "0.028650"]
+
+# ── arms 2 and 3: the cdepth pair, cut together or not at all ────────────────────────────────────
+[[job]]
+id = "cdepth-tok-train"
+title = "pilot-40M, cdepth channel, single-stream — the twin cdepth has never had (~33.7 h)"
+needs_gpu = false
+timeout_s = 190000
+on_fail = "continue"
+argv = ["python", "-m", "scmd.train.run", "--config", "configs/pilot40m-sig-cdepth.toml",
+        "--run-id", "s34-pilot-cdepth-tok", "--resume"]
+
+[[job]]
+id = "cdepth-dual-train"
+title = "pilot-40M, cdepth channel, DUAL pointer key (~33.7 h)"
+needs_gpu = false
+timeout_s = 190000
+on_fail = "continue"
+argv = ["python", "-m", "scmd.train.run", "--config", "configs/pilot40m-sig-cdepth-dual.toml",
+        "--run-id", "s34-pilot-cdepth-dual", "--resume"]
+
+# NO `after` EDGES ANYWHERE IN THIS FILE. The supervisor runs jobs one at a time regardless —
+# `subprocess.run` blocks and the lease is taken per job — so edges buy ordering that already exists
+# and cost the whole batch when one job dies: on 2026-08-28 a single timeout cascade-skipped five
+# jobs through `failed_deps`. The ONE exception is the guard above, which uses `on_fail = "stop"`
+# rather than an edge, so a dead pointer channel halts the batch without the ordering machinery.

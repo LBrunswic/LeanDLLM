@@ -286,23 +286,36 @@ def _is_tactic_mode(proof: str) -> bool:
     return proof.lstrip().startswith("by")
 
 
-#: GAP-M1-006's repair, LANDED INERT. `True` defers a `where`-clause field head; `False` is the
-#: shipped behaviour and is what this checkout does.
+#: GAP-M1-006's repair. `True` defers a `where`-clause field head; **it is ON since S32**.
 #:
-#: OFF is not indecision — it is the matched-pair rule. `admissibility` decides `admissible`, so a
-#: change here changes what pass@1 counts, and `[S17]`'s two arms must be scored under ONE verifier
-#: or the comparison measures the rule as well as the model. The SCMD arm's pass@1 was already in
-#: flight when this landed (`scmd.eval.cli s16-pass1`, 2026-08-07), so flipping this now would
-#: unmatch the pair in exactly the way `plan/P8-gate/caveats.md` §20 forbids for samplers.
+#: WHY IT WAS OFF, kept because the reasoning was right and its premise is what expired. `admissibility`
+#: decides `admissible`, so a change here changes what pass@1 counts, and `[S17]`'s two arms had to
+#: be scored under ONE verifier or the comparison would measure the rule as well as the model. The
+#: SCMD arm's pass@1 was in flight when the repair landed (2026-08-07), so flipping then would have
+#: unmatched the pair in exactly the way `plan/P8-gate/caveats.md` §20 forbids for samplers.
 #:
-#: What flipping it costs is MEASURED, not estimated (`tools/measure/field_head_floor.py`, all
-#: 135,699 eligible rows of corpus_v2): `deps_removed_floor` 0.907582 -> 0.907479, 14 rows,
-#: Δ −0.000103. The variant keying only on the proof text costs 371 rows (Δ −0.002734) and fixes
-#: nothing extra. For scale, the non-theorem filter GAP-RUNS-008 refused moved 7,123 rows.
+#: WHY IT IS ON NOW. Three conditions, all met and each checkable:
+#:   1. **R4 IS RETIRED** (executive decision 2026-08-11, `config/gates.toml` pre-registration row
+#:      16). There is no matched pair left to unmatch: the campaign was cancelled mid-flight and the
+#:      gate claims nothing. That is the premise above expiring, and the ledger records it.
+#:   2. The successor condition — "a post-S21 commit" — is met: corpus_v3 froze at `fe2ef82`/`1113108`.
+#:   3. corpus_v4 IS THE FIRST CORPUS BUILT UNDER IT. Turning it on between two corpora is the only
+#:      moment at which it costs no comparison, and `deps_v4` needs it: GAP-RUNS-009's pre-flight
+#:      refuses at 0.9637 and 4 of its 7 failures are this mechanism.
 #:
-#: The flip is a one-line commit and it must carry: both arms re-scored under the same value, and
-#: GAP-M1-006 closed with GAP-RUNS-009's pre-flight re-run.
-FIELD_HEAD_RULE: bool = False
+#: WHAT IT COSTS, RE-MEASURED at S32 rather than quoted (`tools/measure/field_head_floor.py`, all
+#: 135,699 eligible rows of corpus_v2, 44 s): `deps_removed_floor` 0.907582 -> 0.907479, **14 rows,
+#: Δ −0.000103** — reproducing 2026-08-07's figure to the digit. The variant keying only on the
+#: proof text costs 371 rows (Δ −0.002734) and fixes nothing extra, which is why `_field_head_span`
+#: requires `where` in the STATEMENT. `deps_removed_floor` is not a `gates.toml` threshold; no such
+#: key exists. For scale, the non-theorem filter GAP-RUNS-008 refused moved 7,123 rows.
+#:
+#: AND IT DOES NOT REACH 1.000 ALONE, which the escalation document expected and the run refuted:
+#: the pre-flight goes 0.9637 -> **0.9845**, not to 1.0, because a third mechanism (leading-dot
+#: resolution against the expected type) accounts for 2 of the 7 and has no repair. That residue is
+#: handled by SCREENING the population rather than by another rule — `doc/deps-v4-escalation.md`
+#: §12.3 and the S32 gold-oracle screen.
+FIELD_HEAD_RULE: bool = True
 
 #: An identifier that OPENS the proof text and is followed, after optional parameters, by `:=` —
 #: the head of a `where`-clause FIELD DEFINITION, which is a binding occurrence and not a citation.

@@ -1,0 +1,174 @@
+schema = 1
+name = "2026-09-18-hyperlolipop-p17-phase0e"
+created_at = "2026-09-18T00:00:00.000Z"
+until = "2026-09-25T00:00:00.000Z"
+host_id = "hyperlolipop"
+cuda_visible_devices = "0"
+
+note = """
+P17 PHASE 0e — the catapult hypothesis (tests/fixtures/p17_prereg.json amendment 7; maintainer
+2026-09-18: "Hyperlolipop is idle, we have the time to run 10h worth of experiments ... better
+understanding of the loss profile, catapult phenomenon and stochastic-classic transition").
+
+HYPOTHESIS H-CAT: the collapse breakdown Phase 0c located between m=10 and m=30 IS the catapult
+phase of lewkowycz2020catapult, not a novel SCMD phenomenon. In that phase curvature is too high
+for the step to converge locally, so the loss GROWS, curvature DROPS, and once curvature falls
+under the stability bound the trajectory re-converges to a flatter region. Every Phase-0c
+observation at m=30 fits: loss jumps to 0.565 then falls (0.546, 0.533) rather than diverging; zero
+non-finite steps; and S/m reads 1800 against the 2950-3230 plateau, i.e. the replicas diffuse LESS
+than the continuous description predicts -- which is what settling after a curvature drop looks
+like. cohen2022adaptive is the bridge to AdamW: for adaptive methods instability resolves when
+sharpness and preconditioned sharpness drop, "similar to the catapult effect studied for
+non-adaptive optimizers".
+
+WHY THIS WAS INVISIBLE UNTIL NOW, and it is an instrument story rather than a model story. A
+catapult is a transient over tens of steps. lr_branches.py computed the per-step loss and then
+stored only `train_loss_mean_since_last` -- a mean over 100-1000 steps, which averages the spike
+away exactly. StepOutcome already carried loss, grad_norm_preclip and clipped on every step and all
+of it was thrown away. `--trace` now records the per-step series, so a catapult leaves evidence.
+Phase 0b and 0c could not have seen one even if every branch had catapulted.
+
+RUNS. A is the phase ladder (m 6..110, ~1.4x spacing, short horizon because catapults resolve
+fast). B re-runs the two multipliers Phase 0c already measured WITH traces, so the per-step shape
+explains those existing cells rather than telling a separate story. C brackets divergence from
+above. D repeats the ladder at the epoch-10 checkpoint, because the threshold is set by curvature
+and curvature moves over training -- if onset does NOT move between epoch 10 and epoch 49, that is
+evidence against the curvature account.
+
+WHAT IS NOT CLAIMED: the defining catapult claim is that curvature drops and the endpoint is
+flatter. That needs the Hessian at the branch endpoint, and this tool saves no endpoint weights.
+The traces are the catapult's SIGNATURE, not its mechanism. A sharpness pass is Phase 0f and is
+deliberately not bolted onto the end of a remote overnight run.
+
+HOST NOTES. Interpreter is the BASE conda python, not an `scmd` env. Code lives in
+~/LeanDLLM-p17cat, a separate bundle-created directory, so the maintainer's own ~/LeanDLLM working
+tree is untouched. lr_branches.py opens no run record and makes no throughput/MFU/VRAM claim, which
+is the ground its own docstring gives for running on this host despite tiers_allowed = tiny/micro;
+Phase 0b's whole @131900 grid ran here. The laptop is recorded in CLAUDE.md as prone to thermal
+reboots under sustained load, so every multiplier is its own job with on_fail = continue and
+skip-if-present: a night that ends early is partial data, not lost data.
+"""
+
+# ── A · the phase ladder at @131900, one job per multiplier so a thermal reboot costs one ────────
+[[job]]
+id = "p17p0e-A-131900-m6"
+title = "A: ladder m=6 @131900, 3 reps x 300 steps, per-step trace"
+needs_gpu = true
+guard = "file_exists:/media/maxbrain/DATA/scmd/runs/s37-v2-control/ckpt/step_00131900.pt"
+timeout_s = 10800
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-p17cat"
+argv = ["/home/maxbrain/miniconda3/bin/python", "tools/measure/lr_branches.py", "--run", "s37-v2-control", "--config", "configs/pilot40m-round.toml", "--step", "131900", "--lr-mults", "6", "--replicas", "3", "--at", "100,300", "--trace", "--micro-batch", "16", "--eval-limit", "1024", "--eval-draws", "2", "--device", "cuda", "--out-dir", "/media/maxbrain/DATA/scmd/data/lr_catapult/s37-v2-control@131900"]
+
+[[job]]
+id = "p17p0e-A-131900-m10"
+title = "A: ladder m=10 @131900 (Phase 0c says this one still collapses)"
+needs_gpu = true
+guard = "file_exists:/media/maxbrain/DATA/scmd/runs/s37-v2-control/ckpt/step_00131900.pt"
+timeout_s = 10800
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-p17cat"
+argv = ["/home/maxbrain/miniconda3/bin/python", "tools/measure/lr_branches.py", "--run", "s37-v2-control", "--config", "configs/pilot40m-round.toml", "--step", "131900", "--lr-mults", "10", "--replicas", "3", "--at", "100,300", "--trace", "--micro-batch", "16", "--eval-limit", "1024", "--eval-draws", "2", "--device", "cuda", "--out-dir", "/media/maxbrain/DATA/scmd/data/lr_catapult/s37-v2-control@131900"]
+
+[[job]]
+id = "p17p0e-A-131900-m14"
+title = "A: ladder m=14 @131900"
+needs_gpu = true
+guard = "file_exists:/media/maxbrain/DATA/scmd/runs/s37-v2-control/ckpt/step_00131900.pt"
+timeout_s = 10800
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-p17cat"
+argv = ["/home/maxbrain/miniconda3/bin/python", "tools/measure/lr_branches.py", "--run", "s37-v2-control", "--config", "configs/pilot40m-round.toml", "--step", "131900", "--lr-mults", "14", "--replicas", "3", "--at", "100,300", "--trace", "--micro-batch", "16", "--eval-limit", "1024", "--eval-draws", "2", "--device", "cuda", "--out-dir", "/media/maxbrain/DATA/scmd/data/lr_catapult/s37-v2-control@131900"]
+
+[[job]]
+id = "p17p0e-A-131900-m20"
+title = "A: ladder m=20 @131900 -- prime suspect for the onset"
+needs_gpu = true
+guard = "file_exists:/media/maxbrain/DATA/scmd/runs/s37-v2-control/ckpt/step_00131900.pt"
+timeout_s = 10800
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-p17cat"
+argv = ["/home/maxbrain/miniconda3/bin/python", "tools/measure/lr_branches.py", "--run", "s37-v2-control", "--config", "configs/pilot40m-round.toml", "--step", "131900", "--lr-mults", "20", "--replicas", "3", "--at", "100,300", "--trace", "--micro-batch", "16", "--eval-limit", "1024", "--eval-draws", "2", "--device", "cuda", "--out-dir", "/media/maxbrain/DATA/scmd/data/lr_catapult/s37-v2-control@131900"]
+
+[[job]]
+id = "p17p0e-A-131900-m28"
+title = "A: ladder m=28 @131900 -- just under the multiplier that broke the collapse"
+needs_gpu = true
+guard = "file_exists:/media/maxbrain/DATA/scmd/runs/s37-v2-control/ckpt/step_00131900.pt"
+timeout_s = 10800
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-p17cat"
+argv = ["/home/maxbrain/miniconda3/bin/python", "tools/measure/lr_branches.py", "--run", "s37-v2-control", "--config", "configs/pilot40m-round.toml", "--step", "131900", "--lr-mults", "28", "--replicas", "3", "--at", "100,300", "--trace", "--micro-batch", "16", "--eval-limit", "1024", "--eval-draws", "2", "--device", "cuda", "--out-dir", "/media/maxbrain/DATA/scmd/data/lr_catapult/s37-v2-control@131900"]
+
+[[job]]
+id = "p17p0e-A-131900-m40"
+title = "A: ladder m=40 @131900"
+needs_gpu = true
+guard = "file_exists:/media/maxbrain/DATA/scmd/runs/s37-v2-control/ckpt/step_00131900.pt"
+timeout_s = 10800
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-p17cat"
+argv = ["/home/maxbrain/miniconda3/bin/python", "tools/measure/lr_branches.py", "--run", "s37-v2-control", "--config", "configs/pilot40m-round.toml", "--step", "131900", "--lr-mults", "40", "--replicas", "3", "--at", "100,300", "--trace", "--micro-batch", "16", "--eval-limit", "1024", "--eval-draws", "2", "--device", "cuda", "--out-dir", "/media/maxbrain/DATA/scmd/data/lr_catapult/s37-v2-control@131900"]
+
+[[job]]
+id = "p17p0e-A-131900-m56"
+title = "A: ladder m=56 @131900"
+needs_gpu = true
+guard = "file_exists:/media/maxbrain/DATA/scmd/runs/s37-v2-control/ckpt/step_00131900.pt"
+timeout_s = 10800
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-p17cat"
+argv = ["/home/maxbrain/miniconda3/bin/python", "tools/measure/lr_branches.py", "--run", "s37-v2-control", "--config", "configs/pilot40m-round.toml", "--step", "131900", "--lr-mults", "56", "--replicas", "3", "--at", "100,300", "--trace", "--micro-batch", "16", "--eval-limit", "1024", "--eval-draws", "2", "--device", "cuda", "--out-dir", "/media/maxbrain/DATA/scmd/data/lr_catapult/s37-v2-control@131900"]
+
+[[job]]
+id = "p17p0e-A-131900-m80"
+title = "A: ladder m=80 @131900"
+needs_gpu = true
+guard = "file_exists:/media/maxbrain/DATA/scmd/runs/s37-v2-control/ckpt/step_00131900.pt"
+timeout_s = 10800
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-p17cat"
+argv = ["/home/maxbrain/miniconda3/bin/python", "tools/measure/lr_branches.py", "--run", "s37-v2-control", "--config", "configs/pilot40m-round.toml", "--step", "131900", "--lr-mults", "80", "--replicas", "3", "--at", "100,300", "--trace", "--micro-batch", "16", "--eval-limit", "1024", "--eval-draws", "2", "--device", "cuda", "--out-dir", "/media/maxbrain/DATA/scmd/data/lr_catapult/s37-v2-control@131900"]
+
+[[job]]
+id = "p17p0e-A-131900-m110"
+title = "A: ladder m=110 @131900"
+needs_gpu = true
+guard = "file_exists:/media/maxbrain/DATA/scmd/runs/s37-v2-control/ckpt/step_00131900.pt"
+timeout_s = 10800
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-p17cat"
+argv = ["/home/maxbrain/miniconda3/bin/python", "tools/measure/lr_branches.py", "--run", "s37-v2-control", "--config", "configs/pilot40m-round.toml", "--step", "131900", "--lr-mults", "110", "--replicas", "3", "--at", "100,300", "--trace", "--micro-batch", "16", "--eval-limit", "1024", "--eval-draws", "2", "--device", "cuda", "--out-dir", "/media/maxbrain/DATA/scmd/data/lr_catapult/s37-v2-control@131900"]
+
+# ── B · traces at the two multipliers Phase 0c already measured ──────────────────────────────────
+[[job]]
+id = "p17p0e-B-131900-m10-m30-traced"
+title = "B: m=10 and m=30 at the Phase-0c horizon, traced -- explains the existing cells"
+needs_gpu = true
+guard = "file_exists:/media/maxbrain/DATA/scmd/runs/s37-v2-control/ckpt/step_00131900.pt"
+timeout_s = 21600
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-p17cat"
+argv = ["/home/maxbrain/miniconda3/bin/python", "tools/measure/lr_branches.py", "--run", "s37-v2-control", "--config", "configs/pilot40m-round.toml", "--step", "131900", "--lr-mults", "10,30", "--replicas", "2", "--at", "100,300,1000", "--trace", "--micro-batch", "16", "--eval-limit", "1024", "--eval-draws", "2", "--device", "cuda", "--out-dir", "/media/maxbrain/DATA/scmd/data/lr_catapult/s37-v2-control@131900"]
+
+# ── C · the divergence bracket from above ────────────────────────────────────────────────────────
+[[job]]
+id = "p17p0e-C-131900-divergence"
+title = "C: m=160,240,360 -- find where the catapult stops recovering; diverged branches record and continue"
+needs_gpu = true
+guard = "file_exists:/media/maxbrain/DATA/scmd/runs/s37-v2-control/ckpt/step_00131900.pt"
+timeout_s = 10800
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-p17cat"
+argv = ["/home/maxbrain/miniconda3/bin/python", "tools/measure/lr_branches.py", "--run", "s37-v2-control", "--config", "configs/pilot40m-round.toml", "--step", "131900", "--lr-mults", "160,240,360", "--replicas", "2", "--at", "100,300", "--trace", "--micro-batch", "16", "--eval-limit", "1024", "--eval-draws", "2", "--device", "cuda", "--out-dir", "/media/maxbrain/DATA/scmd/data/lr_catapult/s37-v2-control@131900"]
+
+# ── D · does the onset move with training? the same ladder at epoch 10 ───────────────────────────
+[[job]]
+id = "p17p0e-D-26380-ladder"
+title = "D: ladder m=10,20,28,40,56 at @26380 (epoch 10) -- the onset should move if curvature sets it"
+needs_gpu = true
+guard = "file_exists:/media/maxbrain/DATA/scmd/runs/s37-v2-control/ckpt/step_00026380.pt"
+timeout_s = 21600
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-p17cat"
+argv = ["/home/maxbrain/miniconda3/bin/python", "tools/measure/lr_branches.py", "--run", "s37-v2-control", "--config", "configs/pilot40m-round.toml", "--step", "26380", "--lr-mults", "10,20,28,40,56", "--replicas", "2", "--at", "100,300", "--trace", "--micro-batch", "16", "--eval-limit", "1024", "--eval-draws", "2", "--device", "cuda", "--out-dir", "/media/maxbrain/DATA/scmd/data/lr_catapult/s37-v2-control@26380"]

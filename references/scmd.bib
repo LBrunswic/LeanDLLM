@@ -1,11 +1,17 @@
 % scmd.bib — references for the SCMD whitepaper
-% Every entry has a note file in references/notes/<key>.md and — except the six with no arXiv
+% Every entry has a note file in references/notes/<key>.md and — except the eleven with no arXiv
 % preprint (robertson2009bm25, meng2009relevance, clune2024duper, carneiro2019leantt,
-% huang2020tfixup, wang2021posbert) — an archived PDF in references/pdf/<arxiv-id>.pdf.
-% Those six are NO_PDF in tests/unit/test_refs_library.py, and each names its public copy.
+% huang2020tfixup, wang2021posbert, Tier I's four pre-arXiv or proceedings-only classics
+% schulz2012fingerprint, schulz2013fvindexing, shervashidze2011wl, shiv2019treepe, and Tier J's
+% schneider2025slottedegraphs, PLDI 2025) — an archived PDF in references/pdf/<arxiv-id>.pdf.
+% Those eleven are NO_PDF in tests/unit/test_refs_library.py, and each names its public copy.
 % All arXiv IDs verified to resolve to the stated paper: Tiers A/B on 2026-07-29,
-% Tiers C and E on 2026-08-01, Tier F on 2026-08-02, Tier G on 2026-08-03 (three passes).
-% 248 entries. tests/unit/test_refs_library.py asserts the invariants;
+% Tiers C and E on 2026-08-01, Tier F on 2026-08-02, Tier G on 2026-08-03 (three passes),
+% Tier H on 2026-08-11, Tier I on 2026-08-17 (42 fetched, each title page checked with
+% pdftotext -f 1 -l 1 against the expected title before its note was written), Tier J on
+% 2026-08-17 (33 fetched, same check; two candidates dropped rather than approximated), Tier K on
+% 2026-09-16 (19 fetched, abs-page title and pdftotext title page both checked).
+% 372 entries (the count here read 340 while the file held 353 before Tier K). tests/unit/test_refs_library.py asserts the invariants;
 % tests/unit/test_refs_quotes.py checks every block quote against its archived PDF.
 
 % ===========================================================================
@@ -855,7 +861,6 @@
   url          = {https://arxiv.org/abs/2501.00656}
 }
 
-
 % ── third pass (2026-08-03): depth vs width at fixed parameters, head/layer/embedding sharing, warmup removal, vocabulary and pointer heads ──
 
 @inproceedings{michel2019heads,
@@ -1359,7 +1364,6 @@
   url          = {https://arxiv.org/abs/2502.01951}
 }
 
-
 % ── third pass (2026-08-03): position embeddings in bidirectional encoders, attention sinks and registers, set encoders, un-padding ──
 
 @inproceedings{wang2021posbert,
@@ -1790,7 +1794,6 @@
   archivePrefix= {arXiv},
   url          = {https://arxiv.org/abs/2606.21802}
 }
-
 
 % ── third pass (2026-08-03): self-conditioning, remasking and planned decoding, discrete-diffusion code generation, induction ──
 
@@ -2256,7 +2259,6 @@
   url          = {https://arxiv.org/abs/1910.05446}
 }
 
-
 % ── third pass (2026-08-03): schedules without a step count, post-hoc EMA, gradient clipping and scaling exponents, dropout under repetition ──
 
 @article{naveriani2026asrdlm,
@@ -2540,7 +2542,6 @@
   url          = {https://arxiv.org/abs/2606.06888}
 }
 
-
 % ===========================================================================
 % Tier G.6 — Architecture evolution: residual-stream topology and the
 % small-model recipe two years on. Added 2026-08-07 (8 entries).
@@ -2667,4 +2668,1277 @@
   eprint       = {2602.23783},
   archivePrefix= {arXiv},
   url          = {https://arxiv.org/abs/2602.23783}
+
+@inproceedings{bergstra2012randomsearch,
+  title        = {Random Search for Hyper-Parameter Optimization},
+  author       = {James Bergstra and Yoshua Bengio},
+  booktitle    = {JMLR 13 (2012) 281--305},
+  year         = {2012},
+  url          = {https://jmlr.org/papers/v13/bergstra12a.html}
+}
+
+@inproceedings{li2018hyperband,
+  title        = {Hyperband: A Novel Bandit-Based Approach to Hyperparameter Optimization},
+  author       = {Lisha Li and Kevin Jamieson and Giulia DeSalvo and Afshin Rostamizadeh and Ameet Talwalkar},
+  booktitle    = {JMLR 18 (2018) · ICLR 2017},
+  year         = {2018},
+  eprint       = {1603.06560},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/1603.06560}
+}
+
+@inproceedings{jamieson2016successivehalving,
+  title        = {Non-stochastic Best Arm Identification and Hyperparameter Optimization},
+  author       = {Kevin Jamieson and Ameet Talwalkar},
+  booktitle    = {AISTATS 2016},
+  year         = {2016},
+  eprint       = {1502.07943},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/1502.07943}
+}
+
+@inproceedings{li2020asha,
+  title        = {A System for Massively Parallel Hyperparameter Tuning},
+  author       = {Liam Li and Kevin Jamieson and Afshin Rostamizadeh and Ekaterina Gonina and Moritz Hardt and Benjamin Recht and Ameet Talwalkar},
+  booktitle    = {MLSys 2020},
+  year         = {2020},
+  eprint       = {1810.05934},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/1810.05934}
+}
+
+@inproceedings{falkner2018bohb,
+  title        = {BOHB: Robust and Efficient Hyperparameter Optimization at Scale},
+  author       = {Stefan Falkner and Aaron Klein and Frank Hutter},
+  booktitle    = {ICML 2018},
+  year         = {2018},
+  eprint       = {1807.01774},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/1807.01774}
+}
+
+@inproceedings{snoek2012practicalbo,
+  title        = {Practical Bayesian Optimization of Machine Learning Algorithms},
+  author       = {Jasper Snoek and Hugo Larochelle and Ryan P. Adams},
+  booktitle    = {NeurIPS 2012},
+  year         = {2012},
+  eprint       = {1206.2944},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/1206.2944}
+}
+
+@inproceedings{turner2021bbo,
+  title        = {Bayesian Optimization is Superior to Random Search for Machine Learning Hyperparameter Tuning: Analysis of the Black-Box Optimization Challenge 2020},
+  author       = {Ryan Turner and David Eriksson and Michael McCourt and Juha Kiili and Eero Laaksonen and Zhen Xu and Isabelle Guyon},
+  booktitle    = {NeurIPS 2020 Competition Track (PMLR 133)},
+  year         = {2021},
+  eprint       = {2104.10201},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2104.10201}
+}
+
+@inproceedings{jaderberg2017pbt,
+  title        = {Population Based Training of Neural Networks},
+  author       = {Max Jaderberg and Valentin Dalibard and Simon Osindero and Wojciech M. Czarnecki and Jeff Donahue and Ali Razavi and Oriol Vinyals and Tim Green and Iain Dunning and Karen Simonyan and Chrisantha Fernando and Koray Kavukcuoglu},
+  booktitle    = {DeepMind technical report},
+  year         = {2017},
+  eprint       = {1711.09846},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/1711.09846}
+}
+
+@inproceedings{swersky2014freezethaw,
+  title        = {Freeze-Thaw Bayesian Optimization},
+  author       = {Kevin Swersky and Jasper Snoek and Ryan Prescott Adams},
+  booktitle    = {arXiv preprint},
+  year         = {2014},
+  eprint       = {1406.3896},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/1406.3896}
+}
+
+@inproceedings{dodge2019showyourwork,
+  title        = {Show Your Work: Improved Reporting of Experimental Results},
+  author       = {Jesse Dodge and Suchin Gururangan and Dallas Card and Roy Schwartz and Noah A. Smith},
+  booktitle    = {EMNLP-IJCNLP 2019},
+  year         = {2019},
+  eprint       = {1909.03004},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/1909.03004}
+}
+
+@inproceedings{bouthillier2021accounting,
+  title        = {Accounting for Variance in Machine Learning Benchmarks},
+  author       = {Xavier Bouthillier and Pierre Delaunay and Mirko Bronzi and Assya Trofimov and Brennan Nichyporuk and Justin Szeto and Naz Sepah and Edward Raff and Kanika Madan and Vikram Voleti and Samira Ebrahimi Kahou and Vincent Michalski and Dmitriy Serdyuk and Tal Arbel and Chris Pal and Gael Varoquaux and Pascal Vincent},
+  booktitle    = {MLSys 2021},
+  year         = {2021},
+  eprint       = {2103.03098},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2103.03098}
+}
+
+@inproceedings{smith2017lrrange,
+  title        = {Cyclical Learning Rates for Training Neural Networks},
+  author       = {Leslie N. Smith},
+  booktitle    = {WACV 2017},
+  year         = {2017},
+  eprint       = {1506.01186},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/1506.01186}
+}
+
+@inproceedings{akiba2019optuna,
+  title        = {Optuna: A Next-generation Hyperparameter Optimization Framework},
+  author       = {Takuya Akiba and Shotaro Sano and Toshihiko Yanase and Takeru Ohta and Masanori Koyama},
+  booktitle    = {KDD 2019},
+  year         = {2019},
+  eprint       = {1907.10902},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/1907.10902}
+}
+
+% ===========================================================================
+% Tier I — graph tokenization and lossy graph embedding: the depth-k signature
+% surface. Added 2026-08-17 (46 entries, five lanes).
+% The question doc/signature-tokenization.md asks empirically and cites nothing
+% for: a typed lambda-term is a labelled graph, and what is a depth-k encoding
+% of one that is less naive than tokenizing its source text? Lanes:
+%   I.1 ATP/ITP term features and term indexing
+%   I.2 neural formula-graph representations in ITP
+%   I.3 graph tokenization for language models
+%   I.4 lossy graph embedding and what depth-k cannot see
+%   I.5 structure into a transformer, and alpha-equivalence
+% ===========================================================================
+
+% ── Tier I.1 — ATP/ITP term features and term indexing ──────────────────────
+
+@inproceedings{jakubuv2017enigma,
+  title        = {{ENIGMA}: Efficient Learning-based Inference Guiding Machine},
+  author       = {Jakub{\r{u}}v, Jan and Urban, Josef},
+  booktitle    = {Intelligent Computer Mathematics (CICM 2017), LNCS 10383},
+  year         = {2017},
+  eprint       = {1701.06532},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/1701.06532}
+}
+
+@inproceedings{chvalovsky2019enigmang,
+  title        = {{ENIGMA-NG}: Efficient Neural and Gradient-Boosted Inference Guidance for {E}},
+  author       = {Chvalovsk{\'y}, Karel and Jakub{\r{u}}v, Jan and Suda, Martin and Urban, Josef},
+  booktitle    = {Automated Deduction (CADE-27), LNCS 11716},
+  year         = {2019},
+  eprint       = {1903.03182},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/1903.03182}
+}
+
+@inproceedings{jakubuv2020enigmaanon,
+  title        = {{ENIGMA} Anonymous: Symbol-Independent Inference Guiding Machine (system description)},
+  author       = {Jakub{\r{u}}v, Jan and Chvalovsk{\'y}, Karel and Ol{\v{s}}{\'a}k, Miroslav and Piotrowski, Bartosz and Suda, Martin and Urban, Josef},
+  booktitle    = {Automated Reasoning (IJCAR 2020), LNCS 12167},
+  year         = {2020},
+  eprint       = {2002.05406},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2002.05406}
+}
+
+@inproceedings{jakubuv2019mizar,
+  title        = {Hammering {Mizar} by Learning Clause Guidance},
+  author       = {Jakub{\r{u}}v, Jan and Urban, Josef},
+  booktitle    = {Certified Programs and Proofs (CPP 2019)},
+  year         = {2019},
+  eprint       = {1904.01677},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/1904.01677}
+}
+
+@inproceedings{goertzel2021parental,
+  title        = {Fast and Slow Enigmas and Parental Guidance},
+  author       = {Goertzel, Zarathustra A. and Chvalovsk{\'y}, Karel and Jakub{\r{u}}v, Jan and Ol{\v{s}}{\'a}k, Miroslav and Urban, Josef},
+  booktitle    = {Frontiers of Combining Systems (FroCoS 2021), LNCS 12941},
+  year         = {2021},
+  eprint       = {2107.06750},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2107.06750}
+}
+
+@inproceedings{nagashima2018pamper,
+  title        = {{PaMpeR}: Proof Method Recommendation System for {Isabelle/HOL}},
+  author       = {Nagashima, Yutaka and He, Yilun},
+  booktitle    = {33rd ACM/IEEE International Conference on Automated Software Engineering (ASE 2018)},
+  year         = {2018},
+  eprint       = {1806.07239},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/1806.07239}
+}
+
+@article{kaliszyk2012flyspeck,
+  title        = {Learning-Assisted Automated Reasoning with {Flyspeck}},
+  author       = {Kaliszyk, Cezary and Urban, Josef},
+  journal      = {Journal of Automated Reasoning},
+  volume       = {53},
+  number       = {2},
+  year         = {2014},
+  eprint       = {1211.7012},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/1211.7012}
+}
+
+@article{blaauwbroek2024lgarsurvey,
+  title        = {Learning Guided Automated Reasoning: A Brief Survey},
+  author       = {Blaauwbroek, Lasse and Cerna, David and Gauthier, Thibault and Jakub{\r{u}}v, Jan and Kaliszyk, Cezary and Suda, Martin and Urban, Josef},
+  journal      = {arXiv preprint arXiv:2403.04017},
+  year         = {2024},
+  eprint       = {2403.04017},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2403.04017}
+}
+
+@inproceedings{schulz2012fingerprint,
+  title        = {Fingerprint Indexing for Paramodulation and Rewriting},
+  author       = {Schulz, Stephan},
+  booktitle    = {Automated Reasoning (IJCAR 2012), LNCS 7364},
+  year         = {2012},
+  url          = {https://wwwlehre.dhbw-stuttgart.de/~sschulz/PAPERS/schulz_fp-index.pdf}
+}
+
+@incollection{schulz2013fvindexing,
+  title        = {Simple and Efficient Clause Subsumption with Feature Vector Indexing},
+  author       = {Schulz, Stephan},
+  booktitle    = {Automated Reasoning and Mathematics: Essays in Memory of William W. McCune, LNAI 7788},
+  year         = {2013},
+  url          = {https://wwwlehre.dhbw-stuttgart.de/~sschulz/PAPERS/Schulz2013-FVI.pdf}
+}
+
+% ── Tier I.2 — Neural formula-graph representations in ITP ──────────────────
+
+@inproceedings{wang2017deepgraph,
+  title        = {Premise Selection for Theorem Proving by Deep Graph Embedding},
+  author       = {Wang, Mingzhe and Tang, Yihe and Wang, Jian and Deng, Jia},
+  booktitle    = {Advances in Neural Information Processing Systems 30 (NeurIPS 2017)},
+  year         = {2017},
+  eprint       = {1709.09994},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/1709.09994}
+}
+
+@inproceedings{paliwal2019graphrepr,
+  title        = {Graph Representations for Higher-Order Logic and Theorem Proving},
+  author       = {Paliwal, Aditya and Loos, Sarah and Rabe, Markus and Bansal, Kshitij and Szegedy, Christian},
+  booktitle    = {Proceedings of the AAAI Conference on Artificial Intelligence (AAAI 2020)},
+  year         = {2020},
+  eprint       = {1905.10006},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/1905.10006}
+}
+
+@inproceedings{olsak2019property,
+  title        = {Property Invariant Embedding for Automated Reasoning},
+  author       = {Ol{\v{s}}{\'a}k, Miroslav and Kaliszyk, Cezary and Urban, Josef},
+  booktitle    = {24th European Conference on Artificial Intelligence (ECAI 2020)},
+  year         = {2020},
+  eprint       = {1911.12073},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/1911.12073}
+}
+
+@inproceedings{blaauwbroek2024graph2tac,
+  title        = {{Graph2Tac}: Online Representation Learning of Formal Math Concepts},
+  author       = {Blaauwbroek, Lasse and Ol{\v{s}}{\'a}k, Miroslav and Rute, Jason and Schaposnik Massolo, Fidel Ivan and Piepenbrock, Jelle and Pestun, Vasily},
+  booktitle    = {Proceedings of the 41st International Conference on Machine Learning (ICML 2024)},
+  year         = {2024},
+  eprint       = {2401.02949},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2401.02949}
+}
+
+@article{blaauwbroek2024tacticianweb,
+  title        = {The Tactician's Web of Large-Scale Formal Knowledge},
+  author       = {Blaauwbroek, Lasse},
+  journal      = {arXiv preprint arXiv:2401.02950},
+  year         = {2024},
+  eprint       = {2401.02950},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2401.02950}
+}
+
+@article{crouse2019subgraphpooling,
+  title        = {Improving Graph Neural Network Representations of Logical Formulae with Subgraph Pooling},
+  author       = {Crouse, Maxwell and Abdelaziz, Ibrahim and Cornelio, Cristina and Thost, Veronika and Wu, Lingfei and Forbus, Kenneth and Fokoue, Achille},
+  journal      = {arXiv preprint arXiv:1911.06904},
+  year         = {2019},
+  eprint       = {1911.06904},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/1911.06904}
+}
+
+@article{purgal2021study,
+  title        = {A Study of Continuous Vector Representations for Theorem Proving},
+  author       = {Purga{\l}, Stanis{\l}aw and Parsert, Julian and Kaliszyk, Cezary},
+  journal      = {Journal of Logic and Computation},
+  year         = {2021},
+  eprint       = {2101.09142},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2101.09142}
+}
+
+@inproceedings{fokoue2023ensemble,
+  title        = {An Ensemble Approach for Automated Theorem Proving Based on Efficient Name Invariant Graph Neural Representations},
+  author       = {Fokoue, Achille and Abdelaziz, Ibrahim and Crouse, Maxwell and Ikbal, Shajith and Kishimoto, Akihiro and Lima, Guilherme and Makondo, Ndivhuwo and Marinescu, Radu},
+  booktitle    = {Proceedings of the 32nd International Joint Conference on Artificial Intelligence (IJCAI 2023)},
+  year         = {2023},
+  eprint       = {2305.08676},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2305.08676}
+}
+
+@inproceedings{li2024dltpsurvey,
+  title        = {A Survey on Deep Learning for Theorem Proving},
+  author       = {Li, Zhaoyu and Sun, Jialiang and Murphy, Logan and Su, Qidong and Li, Zenan and Zhang, Xian and Yang, Kaiyu and Si, Xujie},
+  booktitle    = {First Conference on Language Modeling (COLM 2024)},
+  year         = {2024},
+  eprint       = {2404.09939},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2404.09939}
+}
+
+% ── Tier I.4 — Lossy graph embedding and what depth-k cannot see ────────────
+
+@article{shervashidze2011wl,
+  title        = {Weisfeiler-Lehman Graph Kernels},
+  author       = {Shervashidze, Nino and Schweitzer, Pascal and van Leeuwen, Erik Jan and Mehlhorn, Kurt and Borgwardt, Karsten M.},
+  journal      = {Journal of Machine Learning Research},
+  volume       = {12},
+  year         = {2011},
+  url          = {https://www.jmlr.org/papers/volume12/shervashidze11a/shervashidze11a.pdf}
+}
+
+@inproceedings{xu2018gin,
+  title        = {How Powerful are Graph Neural Networks?},
+  author       = {Xu, Keyulu and Hu, Weihua and Leskovec, Jure and Jegelka, Stefanie},
+  booktitle    = {International Conference on Learning Representations (ICLR 2019)},
+  year         = {2019},
+  eprint       = {1810.00826},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/1810.00826}
+}
+
+@inproceedings{morris2018wlneural,
+  title        = {Weisfeiler and Leman Go Neural: Higher-order Graph Neural Networks},
+  author       = {Morris, Christopher and Ritzert, Martin and Fey, Matthias and Hamilton, William L. and Lenssen, Jan Eric and Rattan, Gaurav and Grohe, Martin},
+  booktitle    = {Proceedings of the AAAI Conference on Artificial Intelligence (AAAI 2019)},
+  year         = {2019},
+  eprint       = {1810.02244},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/1810.02244}
+}
+
+@article{morris2021wlsurvey,
+  title        = {Weisfeiler and Leman go Machine Learning: The Story so far},
+  author       = {Morris, Christopher and Lipman, Yaron and Maron, Haggai and Rieck, Bastian and Kriege, Nils M. and Grohe, Martin and Fey, Matthias and Borgwardt, Karsten},
+  journal      = {Journal of Machine Learning Research},
+  volume       = {24},
+  year         = {2023},
+  eprint       = {2112.09992},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2112.09992}
+}
+
+@article{narayanan2017graph2vec,
+  title        = {graph2vec: Learning Distributed Representations of Graphs},
+  author       = {Narayanan, Annamalai and Chandramohan, Mahinthan and Venkatesan, Rajasekar and Chen, Lihui and Liu, Yang and Jaiswal, Shantanu},
+  journal      = {arXiv preprint arXiv:1707.05005},
+  year         = {2017},
+  eprint       = {1707.05005},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/1707.05005}
+}
+
+@article{narayanan2016subgraph2vec,
+  title        = {subgraph2vec: Learning Distributed Representations of Rooted Sub-graphs from Large Graphs},
+  author       = {Narayanan, Annamalai and Chandramohan, Mahinthan and Chen, Lihui and Liu, Yang and Saminathan, Santhoshkumar},
+  journal      = {arXiv preprint arXiv:1606.08928},
+  year         = {2016},
+  eprint       = {1606.08928},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/1606.08928}
+}
+
+@inproceedings{ivanov2018anonymouswalk,
+  title        = {Anonymous Walk Embeddings},
+  author       = {Ivanov, Sergey and Burnaev, Evgeny},
+  booktitle    = {Proceedings of the 35th International Conference on Machine Learning (ICML 2018)},
+  year         = {2018},
+  eprint       = {1805.11921},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/1805.11921}
+}
+
+@inproceedings{morris2016hashkernels,
+  title        = {Faster Kernels for Graphs with Continuous Attributes via Hashing},
+  author       = {Morris, Christopher and Kriege, Nils M. and Kersting, Kristian and Mutzel, Petra},
+  booktitle    = {IEEE 16th International Conference on Data Mining (ICDM 2016)},
+  year         = {2016},
+  eprint       = {1610.00064},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/1610.00064}
+}
+
+@inproceedings{alon2020bottleneck,
+  title        = {On the Bottleneck of Graph Neural Networks and its Practical Implications},
+  author       = {Alon, Uri and Yahav, Eran},
+  booktitle    = {International Conference on Learning Representations (ICLR 2021)},
+  year         = {2021},
+  eprint       = {2006.05205},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2006.05205}
+}
+
+@article{besta2018compression,
+  title        = {Survey and Taxonomy of Lossless Graph Compression and Space-Efficient Graph Representations},
+  author       = {Besta, Maciej and Hoefler, Torsten},
+  journal      = {ACM Computing Surveys},
+  year         = {2019},
+  eprint       = {1806.01799},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/1806.01799}
+}
+
+% ── Tier I.5 — Structure into a transformer, and alpha-equivalence ──────────
+
+@inproceedings{shiv2019treepe,
+  title        = {Novel positional encodings to enable tree-based transformers},
+  author       = {Shiv, Vighnesh Leonardo and Quirk, Chris},
+  booktitle    = {Advances in Neural Information Processing Systems 32 (NeurIPS 2019)},
+  year         = {2019},
+  url          = {https://proceedings.neurips.cc/paper/2019/file/6e0917469214d8fbd8c517dcdc6b8dcf-Paper.pdf}
+}
+
+@inproceedings{maziarz2021hashingalpha,
+  title        = {Hashing Modulo Alpha-Equivalence},
+  author       = {Maziarz, Krzysztof and Ellis, Tom and Lawrence, Alan and Fitzgibbon, Andrew and Peyton Jones, Simon},
+  booktitle    = {42nd ACM SIGPLAN International Conference on Programming Language Design and Implementation (PLDI 2021)},
+  year         = {2021},
+  eprint       = {2105.02856},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2105.02856}
+}
+
+@article{blaauwbroek2024hashingcontext,
+  title        = {Hashing Modulo Context-Sensitive {$\alpha$}-Equivalence},
+  author       = {Blaauwbroek, Lasse and Ol{\v{s}}{\'a}k, Miroslav and Geuvers, Herman},
+  journal      = {Proceedings of the ACM on Programming Languages (PLDI 2024)},
+  year         = {2024},
+  eprint       = {2401.02948},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2401.02948}
+}
+
+@inproceedings{gong2024astt5,
+  title        = {{AST-T5}: Structure-Aware Pretraining for Code Generation and Understanding},
+  author       = {Gong, Linyuan and Elhoushi, Mostafa and Cheung, Alvin},
+  booktitle    = {Proceedings of the 41st International Conference on Machine Learning (ICML 2024)},
+  year         = {2024},
+  eprint       = {2401.03003},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2401.03003}
+}
+
+@article{gong2025astfim,
+  title        = {Structure-Aware Fill-in-the-Middle Pretraining for Code},
+  author       = {Gong, Linyuan and Cheung, Alvin and Elhoushi, Mostafa and Wang, Sida},
+  journal      = {arXiv preprint arXiv:2506.00204},
+  year         = {2025},
+  eprint       = {2506.00204},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2506.00204}
+}
+
+@article{li2025tokdrift,
+  title        = {{TokDrift}: When {LLM} Speaks in Subwords but Code Speaks in Grammar},
+  author       = {Li, Yinxi and Deng, Yuntian and Nie, Pengyu},
+  journal      = {arXiv preprint arXiv:2510.14972},
+  year         = {2025},
+  eprint       = {2510.14972},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2510.14972}
+}
+
+@article{dufter2021positioninfo,
+  title        = {Position Information in Transformers: An Overview},
+  author       = {Dufter, Philipp and Schmitt, Martin and Sch{\"u}tze, Hinrich},
+  journal      = {Computational Linguistics},
+  volume       = {48},
+  number       = {3},
+  year         = {2022},
+  eprint       = {2102.11090},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2102.11090}
+}
+
+% ── Tier I.3 — Graph tokenization for language models ───────────────────────
+
+@article{li2025discretetokensurvey,
+  title        = {Discrete Tokenization for Multimodal {LLMs}: A Comprehensive Survey},
+  author       = {Li, Jindong and Fu, Yali and Liu, Jiahong and Cao, Linxiao and Ji, Wei and Yang, Menglin and King, Irwin and Yang, Ming-Hsuan},
+  journal      = {IEEE Transactions on Pattern Analysis and Machine Intelligence},
+  year         = {2026},
+  eprint       = {2507.22920},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2507.22920}
+}
+
+@article{perozzi2024graphtoken,
+  title        = {Let Your Graph Do the Talking: Encoding Structured Data for {LLMs}},
+  author       = {Perozzi, Bryan and Fatemi, Bahare and Zelle, Dustin and Tsitsulin, Anton and Kazemi, Mehran and Al-Rfou, Rami and Halcrow, Jonathan},
+  journal      = {arXiv preprint arXiv:2402.05862},
+  year         = {2024},
+  eprint       = {2402.05862},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2402.05862}
+}
+
+@inproceedings{fatemi2023talklikeagraph,
+  title        = {Talk like a Graph: Encoding Graphs for Large Language Models},
+  author       = {Fatemi, Bahare and Halcrow, Jonathan and Perozzi, Bryan},
+  booktitle    = {International Conference on Learning Representations (ICLR 2024)},
+  year         = {2024},
+  eprint       = {2310.04560},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2310.04560}
+}
+
+@article{yu2025graph2token,
+  title        = {Graph2text or Graph2token: A Perspective of Large Language Models for Graph Learning},
+  author       = {Yu, Shuo and Wang, Yingbo and Li, Ruolin and Liu, Guchun and Shen, Yanming and Ji, Shaoxiong and Li, Bowen and Han, Fengling and Zhang, Xiuzhen and Xia, Feng},
+  journal      = {arXiv preprint arXiv:2501.01124},
+  year         = {2025},
+  eprint       = {2501.01124},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2501.01124}
+}
+
+@article{zhang2026graphtokeneval,
+  title        = {Revisiting Graph-Tokenizing Large Language Models: A Systematic Evaluation of Graph Token Understanding},
+  author       = {Zhang, Zhongjian and Yu, Yue and Zhang, Mengmei and Du, Junping and Wang, Xiao and Shi, Chuan},
+  journal      = {arXiv preprint arXiv:2605.03514},
+  year         = {2026},
+  eprint       = {2605.03514},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2605.03514}
+}
+
+@inproceedings{rajput2023tiger,
+  title        = {Recommender Systems with Generative Retrieval},
+  author       = {Rajput, Shashank and Mehta, Nikhil and Singh, Anima and Keshavan, Raghunandan and Vu, Trung and Heldt, Lukasz and Hong, Lichan and Tay, Yi and Tran, Vinh Q. and Samost, Jonah and Kula, Maciej and Chi, Ed H. and Sathiamoorthy, Maheswaran},
+  booktitle    = {Advances in Neural Information Processing Systems 36 (NeurIPS 2023)},
+  year         = {2023},
+  eprint       = {2305.05065},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2305.05065}
+}
+
+@article{ju2025semanticidhandbook,
+  title        = {Generative Recommendation with Semantic {IDs}: A Practitioner's Handbook},
+  author       = {Ju, Clark Mingxuan and Collins, Liam and Neves, Leonardo and Kumar, Bhuvesh and Wang, Louis Yufeng and Zhao, Tong and Shah, Neil},
+  journal      = {arXiv preprint arXiv:2507.22224},
+  year         = {2025},
+  eprint       = {2507.22224},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2507.22224}
+}
+
+@inproceedings{yang2023vqgraph,
+  title        = {{VQGraph}: Rethinking Graph Representation Space for Bridging {GNNs} and {MLPs}},
+  author       = {Yang, Ling and Tian, Ye and Xu, Minkai and Liu, Zhongyi and Hong, Shenda and Zhang, Wentao and Cui, Bin and Zhang, Muhan and Leskovec, Jure},
+  booktitle    = {International Conference on Learning Representations (ICLR 2024)},
+  year         = {2024},
+  eprint       = {2308.02117},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2308.02117}
+}
+
+@inproceedings{wang2024gqt,
+  title        = {Learning Graph Quantized Tokenizers},
+  author       = {Wang, Limei and Hassani, Kaveh and Zhang, Si and Fu, Dongqi and Yuan, Baichuan and Cong, Weilin and Hua, Zhigang and Wu, Hao and Yao, Ning and Long, Bo},
+  booktitle    = {International Conference on Learning Representations (ICLR 2025)},
+  year         = {2025},
+  eprint       = {2410.13798},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2410.13798}
+}
+
+@article{luo2024nodeids,
+  title        = {Node Identifiers: Compact, Discrete Representations for Efficient Graph Learning},
+  author       = {Luo, Yuankai and Li, Hongkang and Liu, Qijiong and Shi, Lei and Wu, Xiao-Ming},
+  journal      = {arXiv preprint arXiv:2405.16435},
+  year         = {2024},
+  eprint       = {2405.16435},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2405.16435}
+}
+
+% ===========================================================================
+% Tier J — the solution hunt: technical mechanisms integrable into SCMD.
+% Added 2026-08-17 (35 entries, three lanes). Round 2 to Tier I's round 1:
+% Tier I asked what the literature on depth-k graph encodings IS; this asks
+% what could be BUILT. Ranked on technical merit; integration facts recorded
+% but non-vetoing, per the maintainer's scoping decision. Lanes:
+%   J.1 Lean interaction and verification throughput (M1)
+%   J.2 constrained decoding for masked diffusion
+%   J.3 premise/target representation and the combinatorics of tactics
+%       and premise combinations — the lambda-term graph AND the proof DAG
+% Nothing here is adopted; no number reaches whitepaper.md or gates.toml.
+% ===========================================================================
+
+% ── Tier J.3 — Representation and the combinatorics ─────────────────────────
+
+@inproceedings{kogkalidis2024quill,
+  title        = {Learning Structure-Aware Representations of Dependent Types},
+  author       = {Kogkalidis, Konstantinos and Melkonian, Orestis and Bernardy, Jean-Philippe},
+  booktitle    = {Advances in Neural Information Processing Systems 37 (NeurIPS 2024)},
+  year         = {2024},
+  eprint       = {2402.02104},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2402.02104}
+}
+
+@inproceedings{bauer2023mlfmf,
+  title        = {{MLFMF}: Data Sets for Machine Learning for Mathematical Formalization},
+  author       = {Bauer, Andrej and Petkovi{\'c}, Matej and Todorovski, Ljup{\v{c}}o},
+  booktitle    = {Advances in Neural Information Processing Systems 36 (NeurIPS 2023) Datasets and Benchmarks Track},
+  year         = {2023},
+  eprint       = {2310.16005},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2310.16005}
+}
+
+@article{willsey2020egg,
+  title        = {egg: Fast and Extensible Equality Saturation},
+  author       = {Willsey, Max and Nandi, Chandrakana and Wang, Yisu Remy and Flatt, Oliver and Tatlock, Zachary and Panchekha, Pavel},
+  journal      = {Proceedings of the ACM on Programming Languages (POPL 2021)},
+  year         = {2021},
+  eprint       = {2004.03082},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2004.03082}
+}
+
+@article{schneider2025slottedegraphs,
+  title        = {Slotted E-Graphs: First-Class Support for (Bound) Variables in E-Graphs},
+  author       = {Schneider, Rudi and Rossel, Marcus and Shaikhha, Amir and Goens, Andr{\'e}s and K{\oe}hler, Thomas and Steuwer, Michel},
+  journal      = {Proceedings of the ACM on Programming Languages (PLDI 2025)},
+  volume       = {9},
+  year         = {2025},
+  url          = {https://steuwer.info/files/publications/2025/PLDI-Slotted-E-Graphs.pdf}
+}
+
+@article{tiurin2025categoricalegraphs,
+  title        = {Categorical E-Graphs for Lambda Calculi},
+  author       = {Tiurin, Aleksei and Ghica, Dan R. and Hu, Nick},
+  journal      = {arXiv preprint arXiv:2505.00807},
+  year         = {2025},
+  eprint       = {2505.00807},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2505.00807}
+}
+
+@article{zucker2026liftingegraphs,
+  title        = {Lifting E-Graphs: A Function Isn't a Constant},
+  author       = {Zucker, Philip},
+  journal      = {arXiv preprint arXiv:2606.22734},
+  year         = {2026},
+  eprint       = {2606.22734},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2606.22734}
+}
+
+@inproceedings{rabinovich2017asn,
+  title        = {Abstract Syntax Networks for Code Generation and Semantic Parsing},
+  author       = {Rabinovich, Maxim and Stern, Mitchell and Klein, Dan},
+  booktitle    = {Proceedings of the 55th Annual Meeting of the Association for Computational Linguistics (ACL 2017)},
+  year         = {2017},
+  eprint       = {1704.07535},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/1704.07535}
+}
+
+@inproceedings{yin2017syntacticneural,
+  title        = {A Syntactic Neural Model for General-Purpose Code Generation},
+  author       = {Yin, Pengcheng and Neubig, Graham},
+  booktitle    = {Proceedings of the 55th Annual Meeting of the Association for Computational Linguistics (ACL 2017)},
+  year         = {2017},
+  eprint       = {1704.01696},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/1704.01696}
+}
+
+@inproceedings{yin2018tranx,
+  title        = {{TranX}: A Transition-based Neural Abstract Syntax Parser for Semantic Parsing and Code Generation},
+  author       = {Yin, Pengcheng and Neubig, Graham},
+  booktitle    = {Proceedings of the 2018 Conference on Empirical Methods in Natural Language Processing (EMNLP 2018): System Demonstrations},
+  year         = {2018},
+  eprint       = {1810.02720},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/1810.02720}
+}
+
+@article{guo2019hoogleplus,
+  title        = {Program Synthesis by Type-Guided Abstraction Refinement},
+  author       = {Guo, Zheng and James, Michael and Justo, David and Zhou, Jiaxiao and Wang, Ziteng and Jhala, Ranjit and Polikarpova, Nadia},
+  journal      = {Proceedings of the ACM on Programming Languages (POPL 2020)},
+  year         = {2020},
+  eprint       = {1911.04091},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/1911.04091}
+}
+
+@inproceedings{yang2019astactic,
+  title        = {Learning to Prove Theorems via Interacting with Proof Assistants},
+  author       = {Yang, Kaiyu and Deng, Jia},
+  booktitle    = {Proceedings of the 36th International Conference on Machine Learning (ICML 2019)},
+  year         = {2019},
+  eprint       = {1905.09381},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/1905.09381}
+}
+
+@inproceedings{bansal2019holist,
+  title        = {{HOList}: An Environment for Machine Learning of Higher-Order Theorem Proving},
+  author       = {Bansal, Kshitij and Loos, Sarah M. and Rabe, Markus N. and Szegedy, Christian and Wilcox, Stewart},
+  booktitle    = {Proceedings of the 36th International Conference on Machine Learning (ICML 2019)},
+  year         = {2019},
+  eprint       = {1904.03241},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/1904.03241}
+}
+
+@inproceedings{sanchezstern2019proverbot,
+  title        = {Generating Correctness Proofs with Neural Networks},
+  author       = {Sanchez-Stern, Alex and Alhessi, Yousef and Saul, Lawrence and Lerner, Sorin},
+  booktitle    = {Proceedings of the 4th ACM SIGPLAN International Workshop on Machine Learning and Programming Languages (MAPL 2020)},
+  year         = {2020},
+  eprint       = {1907.07794},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/1907.07794}
+}
+
+@inproceedings{wang2020generatetheorems,
+  title        = {Learning to Prove Theorems by Learning to Generate Theorems},
+  author       = {Wang, Mingzhe and Deng, Jia},
+  booktitle    = {Advances in Neural Information Processing Systems 33 (NeurIPS 2020)},
+  year         = {2020},
+  eprint       = {2002.07019},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2002.07019}
+}
+
+@inproceedings{wu2021tacticzero,
+  title        = {{TacticZero}: Learning to Prove Theorems from Scratch with Deep Reinforcement Learning},
+  author       = {Wu, Minchao and Norrish, Michael and Walder, Christian and Dezfouli, Amir},
+  booktitle    = {Advances in Neural Information Processing Systems 34 (NeurIPS 2021)},
+  year         = {2021},
+  eprint       = {2102.09756},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2102.09756}
+}
+
+@article{zhang2024tacticrules,
+  title        = {Learning Rules Explaining Interactive Theorem Proving Tactic Prediction},
+  author       = {Zhang, Liao and Cerna, David M. and Kaliszyk, Cezary},
+  journal      = {arXiv preprint arXiv:2411.01188},
+  year         = {2024},
+  eprint       = {2411.01188},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2411.01188}
+}
+
+% ── Tier J.2 — Constrained decoding for masked diffusion ────────────────────
+
+@article{muendler2025constraineddiffusion,
+  title        = {Constrained Decoding of Diffusion {LLMs} with Context-Free Grammars},
+  author       = {M{\"u}ndler, Niels and Dekoninck, Jasper and Vechev, Martin},
+  journal      = {arXiv preprint arXiv:2508.10111},
+  year         = {2025},
+  eprint       = {2508.10111},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2508.10111}
+}
+
+@article{dang2026automatadiffusion,
+  title        = {Constrained Decoding for Diffusion Language Models via Efficient Inference over Finite Automata},
+  author       = {Dang, Meihua and Ermon, Stefano},
+  journal      = {arXiv preprint arXiv:2607.07026},
+  year         = {2026},
+  eprint       = {2607.07026},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2607.07026}
+}
+
+@article{jin2026epic,
+  title        = {{EPIC}: Efficient and Parallel Inference under {CFG} Constraints for Diffusion Language Models},
+  author       = {Jin, Hyundong and Han, Yo-Sub},
+  journal      = {arXiv preprint arXiv:2606.00722},
+  year         = {2026},
+  eprint       = {2606.00722},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2606.00722}
+}
+
+@article{zhang2026lookahead,
+  title        = {Lookahead-then-Verify: Reliable Constrained Decoding for Diffusion {LLMs} under Context-Free Grammars},
+  author       = {Zhang, Yitong and Li, Yongmin and Liu, Yuetong and Li, Jia and Jia, Xiaoran and Li, Zherui and Li, Ge},
+  journal      = {arXiv preprint arXiv:2602.00612},
+  year         = {2026},
+  eprint       = {2602.00612},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2602.00612}
+}
+
+@article{li2025diffusioncode,
+  title        = {Beyond Autoregression: An Empirical Study of Diffusion Large Language Models for Code Generation},
+  author       = {Li, Chengze and Zhang, Yitong and Li, Jia and Li, Ge},
+  journal      = {arXiv preprint arXiv:2509.11252},
+  year         = {2025},
+  eprint       = {2509.11252},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2509.11252}
+}
+
+@article{biagiola2026alignment,
+  title        = {The Alignment Problem in Constrained Code Generation},
+  author       = {Biagiola, Matteo and Cesario, Jahrim Gabriele and Di Grazia, Luca},
+  journal      = {arXiv preprint arXiv:2606.21619},
+  year         = {2026},
+  eprint       = {2606.21619},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2606.21619}
+}
+
+@inproceedings{park2024grammaraligned,
+  title        = {Grammar-Aligned Decoding},
+  author       = {Park, Kanghee and Wang, Jiayu and Berg-Kirkpatrick, Taylor and Polikarpova, Nadia and D'Antoni, Loris},
+  booktitle    = {Advances in Neural Information Processing Systems 37 (NeurIPS 2024)},
+  year         = {2024},
+  eprint       = {2405.21047},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2405.21047}
+}
+
+@article{dong2024xgrammar,
+  title        = {{XGrammar}: Flexible and Efficient Structured Generation Engine for Large Language Models},
+  author       = {Dong, Yixin and Ruan, Charlie F. and Cai, Yaxing and Lai, Ruihang and Xu, Ziyi and Zhao, Yilong and Chen, Tianqi},
+  journal      = {arXiv preprint arXiv:2411.15100},
+  year         = {2025},
+  eprint       = {2411.15100},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2411.15100}
+}
+
+@article{ugare2024syncode,
+  title        = {{SynCode}: {LLM} Generation with Grammar Augmentation},
+  author       = {Ugare, Shubham and Suresh, Tarun and Kang, Hangoo and Misailovic, Sasa and Singh, Gagandeep},
+  journal      = {arXiv preprint arXiv:2403.01632},
+  year         = {2024},
+  eprint       = {2403.01632},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2403.01632}
+}
+
+@inproceedings{beurerkellner2024domino,
+  title        = {Guiding {LLMs} The Right Way: Fast, Non-Invasive Constrained Generation},
+  author       = {Beurer-Kellner, Luca and Fischer, Marc and Vechev, Martin},
+  booktitle    = {Proceedings of the 41st International Conference on Machine Learning (ICML 2024)},
+  year         = {2024},
+  eprint       = {2403.06988},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2403.06988}
+}
+
+@article{xu2025minimalistproof,
+  title        = {A Minimalist Proof Language for Neural Theorem Proving over {Isabelle/HOL}},
+  author       = {Xu, Qiyuan and Wang, Renxi and Wang, Peixin and Li, Haonan and Watt, Conrad},
+  journal      = {arXiv preprint arXiv:2507.18885},
+  year         = {2025},
+  eprint       = {2507.18885},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2507.18885}
+}
+
+% ── Tier J.1 — Lean interaction and verification throughput (M1) ────────────
+
+@inproceedings{aniva2024pantograph,
+  title        = {Pantograph: A Machine-to-Machine Interaction Interface for Advanced Theorem Proving, High Level Reasoning, and Data Extraction in {Lean 4}},
+  author       = {Aniva, Leni and Sun, Chuyue and Miranda, Brando and Barrett, Clark and Koyejo, Sanmi},
+  booktitle    = {Automated Reasoning (IJCAR 2025), LNCS},
+  year         = {2025},
+  eprint       = {2410.16429},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2410.16429}
+}
+
+@article{shen2026snapshotting,
+  title        = {Keep the Proof State Live: Snapshotting for Efficient Tactic Search in {Lean 4}},
+  author       = {Shen, Austin and Shi, Yunong},
+  journal      = {arXiv preprint arXiv:2605.25556},
+  year         = {2026},
+  eprint       = {2605.25556},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2605.25556}
+}
+
+@inproceedings{hu2024minictx,
+  title        = {{miniCTX}: Neural Theorem Proving with (Long-)Contexts},
+  author       = {Hu, Jiewen and Zhu, Thomas and Welleck, Sean},
+  booktitle    = {International Conference on Learning Representations (ICLR 2025)},
+  year         = {2025},
+  eprint       = {2408.03350},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2408.03350}
+}
+
+@article{asher2025leanexplore,
+  title        = {{LeanExplore}: A search engine for {Lean 4} declarations},
+  author       = {Asher, Justin},
+  journal      = {arXiv preprint arXiv:2506.11085},
+  year         = {2025},
+  eprint       = {2506.11085},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2506.11085}
+}
+
+@inproceedings{mohamed2025leansmt,
+  title        = {lean-smt: An {SMT} tactic for discharging proof goals in {Lean}},
+  author       = {Mohamed, Abdalrhman and Mascarenhas, Tomaz and Khan, Harun and Barbosa, Haniel and Reynolds, Andrew and Qian, Yicheng and Tinelli, Cesare and Barrett, Clark},
+  booktitle    = {Computer Aided Verification (CAV 2025), LNCS},
+  year         = {2025},
+  eprint       = {2505.15796},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2505.15796}
+}
+
+@inproceedings{rowney2026dslean,
+  title        = {{DSLean}: A Framework for Type-Correct Interoperability Between {Lean 4} and External {DSLs}},
+  author       = {Rowney, Tate and Ahuja, Riyaz and Avigad, Jeremy and Welleck, Sean},
+  booktitle    = {Formal Methods in Computer-Aided Design (FMCAD 2026)},
+  year         = {2026},
+  eprint       = {2602.18657},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2602.18657}
+}
+
+@article{tang2025leansurvey,
+  title        = {A Comprehensive Survey of the {Lean 4} Theorem Prover: Architecture, Applications, and Advances},
+  author       = {Tang, Xichen},
+  journal      = {arXiv preprint arXiv:2501.18639},
+  year         = {2025},
+  eprint       = {2501.18639},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2501.18639}
+}
+
+% ===========================================================================
+% Tier K — the P17 pad-overweight / measured-LR / optimiser surface (2026-09-16)
+% ===========================================================================
+
+@inproceedings{cohen2021eos,
+  title        = {Gradient Descent on Neural Networks Typically Occurs at the Edge of Stability},
+  author       = {Cohen, Jeremy M. and Kaur, Simran and Li, Yuanzhi and Kolter, J. Zico and Talwalkar, Ameet},
+  booktitle    = {International Conference on Learning Representations (ICLR)},
+  year         = {2021},
+  eprint       = {2103.00065},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2103.00065}
+}
+
+@article{cohen2022adaptive,
+  title        = {Adaptive Gradient Methods at the Edge of Stability},
+  author       = {Cohen, Jeremy M. and Ghorbani, Behrooz and Krishnan, Shankar and Agarwal, Naman and Medapati, Sourabh and Badura, Michal and Suo, Daniel and Cardoze, David and Nado, Zachary and Dahl, George E. and Gilmer, Justin},
+  journal      = {arXiv preprint arXiv:2207.14484},
+  year         = {2022},
+  eprint       = {2207.14484},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2207.14484}
+}
+
+@inproceedings{kunstner2024heavytail,
+  title        = {Heavy-Tailed Class Imbalance and Why {Adam} Outperforms Gradient Descent on Language Models},
+  author       = {Kunstner, Frederik and Yadav, Robin and Milligan, Alan and Schmidt, Mark and Bietti, Alberto},
+  booktitle    = {Advances in Neural Information Processing Systems (NeurIPS)},
+  year         = {2024},
+  eprint       = {2402.19449},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2402.19449}
+}
+
+@article{wang2025muontail,
+  title        = {Muon Outperforms {Adam} in Tail-End Associative Memory Learning},
+  author       = {Wang, Shuche and Zhang, Fengzhuo and Li, Jiaxiang and Du, Cunxiao and Du, Chao and Pang, Tianyu and Yang, Zhuoran and Hong, Mingyi and Tan, Vincent Y. F.},
+  journal      = {arXiv preprint arXiv:2509.26030},
+  year         = {2025},
+  eprint       = {2509.26030},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2509.26030}
+}
+
+@inproceedings{liu2020gsnr,
+  title        = {Understanding Why Neural Networks Generalize Well Through {GSNR} of Parameters},
+  author       = {Liu, Jinlong and Jiang, Guoqing and Bai, Yunzhi and Chen, Ting and Wang, Huayan},
+  booktitle    = {International Conference on Learning Representations (ICLR)},
+  year         = {2020},
+  eprint       = {2001.07384},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2001.07384}
+}
+
+@inproceedings{balles2018dissecting,
+  title        = {Dissecting {Adam}: The Sign, Magnitude and Variance of Stochastic Gradients},
+  author       = {Balles, Lukas and Hennig, Philipp},
+  booktitle    = {International Conference on Machine Learning (ICML)},
+  year         = {2018},
+  eprint       = {1705.07774},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/1705.07774}
+}
+
+@inproceedings{byrd2019importance,
+  title        = {What is the Effect of Importance Weighting in Deep Learning?},
+  author       = {Byrd, Jonathon and Lipton, Zachary C.},
+  booktitle    = {International Conference on Machine Learning (ICML), PMLR 97},
+  year         = {2019},
+  eprint       = {1812.03372},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/1812.03372}
+}
+
+@inproceedings{foret2021sam,
+  title        = {Sharpness-Aware Minimization for Efficiently Improving Generalization},
+  author       = {Foret, Pierre and Kleiner, Ariel and Mobahi, Hossein and Neyshabur, Behnam},
+  booktitle    = {International Conference on Learning Representations (ICLR)},
+  year         = {2021},
+  eprint       = {2010.01412},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2010.01412}
+}
+
+@inproceedings{kwon2021asam,
+  title        = {{ASAM}: Adaptive Sharpness-Aware Minimization for Scale-Invariant Learning of Deep Neural Networks},
+  author       = {Kwon, Jungmin and Kim, Jeongseop and Park, Hyunseo and Choi, In Kwon},
+  booktitle    = {International Conference on Machine Learning (ICML)},
+  year         = {2021},
+  eprint       = {2102.11600},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2102.11600}
+}
+
+@inproceedings{bahri2022samlm,
+  title        = {Sharpness-Aware Minimization Improves Language Model Generalization},
+  author       = {Bahri, Dara and Mobahi, Hossein and Tay, Yi},
+  booktitle    = {Proceedings of the Annual Meeting of the Association for Computational Linguistics (ACL)},
+  year         = {2022},
+  eprint       = {2110.08529},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2110.08529}
+}
+
+@inproceedings{li2024surge,
+  title        = {Surge Phenomenon in Optimal Learning Rate and Batch Size Scaling},
+  author       = {Li, Shuaipeng and Zhao, Penghao and Zhang, Hailin and Sun, Xingwu and Wu, Hao and Jiao, Dian and Wang, Weiyan and Liu, Chengjun and Fang, Zheng and Xue, Jinbao and Tao, Yangyu and Cui, Bin and Wang, Di},
+  booktitle    = {Advances in Neural Information Processing Systems (NeurIPS)},
+  year         = {2024},
+  eprint       = {2405.14578},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2405.14578}
+}
+
+@inproceedings{malladi2022adamsde,
+  title        = {On the {SDEs} and Scaling Rules for Adaptive Gradient Algorithms},
+  author       = {Malladi, Sadhika and Lyu, Kaifeng and Panigrahi, Abhishek and Arora, Sanjeev},
+  booktitle    = {Advances in Neural Information Processing Systems (NeurIPS)},
+  year         = {2022},
+  eprint       = {2205.10287},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2205.10287}
+}
+
+@article{wen2024rivervalley,
+  title        = {Understanding Warmup-Stable-Decay Learning Rates: A River Valley Loss Landscape Perspective},
+  author       = {Wen, Kaiyue and Li, Zhiyuan and Wang, Jason and Hall, David and Liang, Percy and Ma, Tengyu},
+  journal      = {arXiv preprint arXiv:2410.05192},
+  year         = {2024},
+  eprint       = {2410.05192},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2410.05192}
+}
+
+@article{dremov2025cooldown,
+  title        = {Training Dynamics of the Cooldown Stage in Warmup-Stable-Decay Learning Rate Scheduler},
+  author       = {Dremov, Aleksandr and H{\"a}gele, Alexander and Kosson, Atli and Jaggi, Martin},
+  journal      = {Transactions on Machine Learning Research (TMLR)},
+  year         = {2025},
+  eprint       = {2508.01483},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2508.01483}
+}
+
+@inproceedings{kalra2024warmup,
+  title        = {Why Warmup the Learning Rate? Underlying Mechanisms and Improvements},
+  author       = {Kalra, Dayal Singh and Barkeshli, Maissam},
+  booktitle    = {Advances in Neural Information Processing Systems (NeurIPS)},
+  year         = {2024},
+  eprint       = {2406.09405},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2406.09405}
+}
+
+@inproceedings{yao2020pyhessian,
+  title        = {{PyHessian}: Neural Networks Through the Lens of the {Hessian}},
+  author       = {Yao, Zhewei and Gholami, Amir and Keutzer, Kurt and Mahoney, Michael W.},
+  booktitle    = {IEEE International Conference on Big Data (BigData)},
+  year         = {2020},
+  eprint       = {1912.07145},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/1912.07145}
+}
+
+@article{xie2025dreamcoder,
+  title        = {Dream-Coder 7{B}: An Open Diffusion Language Model for Code},
+  author       = {Xie, Zhihui and Ye, Jiacheng and Zheng, Lin and Gao, Jiahui and Dong, Jingwei and Wu, Zirui and Zhao, Xueliang and Gong, Shansan and Jiang, Xin and Li, Zhenguo and Kong, Lingpeng},
+  journal      = {arXiv preprint arXiv:2509.01142},
+  year         = {2025},
+  eprint       = {2509.01142},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2509.01142}
+}
+
+@article{liu2026voidpadding,
+  title        = {{VoidPadding}: Let [{VOID}] Handle Padding in Masked Diffusion Language Models so that [{EOS}] Can Focus on Semantic Termination},
+  author       = {Liu, Chunyu and Fan, Zhengyang and Yang, Kaisen and Lamb, Alex},
+  journal      = {arXiv preprint arXiv:2606.17999},
+  year         = {2026},
+  eprint       = {2606.17999},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2606.17999}
+}
+
+@article{yeo2026dllmvsr,
+  title        = {Diffusion Large Language Models for Visual Speech Recognition},
+  author       = {Yeo, Jeong Hun and Kim, Chae Won and Rha, Hyeongseop and Ro, Yong Man},
+  journal      = {arXiv preprint arXiv:2605.28456},
+  note         = {Accepted to EMNLP 2026 (per arXiv comments)},
+  year         = {2026},
+  eprint       = {2605.28456},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2605.28456}
+}
+
+% Tier L — the stochastic-to-classical LR phase-transition surface (2026-09-17)
+% P17 Phase 0/0b/0c follow-up: Langevin/SDE models of SGD, discretization-stability /
+% edge-of-stability, and the noisy-quadratic-model precedent for the drift/diffusion split.
+% ===========================================================================
+
+@article{mandt2017sgdbayes,
+  title        = {Stochastic Gradient Descent as Approximate {B}ayesian Inference},
+  author       = {Mandt, Stephan and Hoffman, Matthew D. and Blei, David M.},
+  journal      = {Journal of Machine Learning Research},
+  volume       = {18},
+  pages        = {1--35},
+  year         = {2017},
+  eprint       = {1704.04289},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/1704.04289}
+}
+
+@article{li2021sdevalidity,
+  title        = {On the Validity of Modeling {SGD} with Stochastic Differential Equations ({SDEs})},
+  author       = {Li, Zhiyuan and Malladi, Sadhika and Arora, Sanjeev},
+  journal      = {arXiv preprint arXiv:2102.12470},
+  year         = {2021},
+  eprint       = {2102.12470},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2102.12470}
+}
+
+@article{jastrzebski2018three,
+  title        = {Three Factors Influencing Minima in {SGD}},
+  author       = {Jastrz{\k{e}}bski, Stanis{\l}aw and Kenton, Zachary and Arpit, Devansh and Ballas, Nicolas and Fischer, Asja and Bengio, Yoshua and Storkey, Amos},
+  journal      = {arXiv preprint arXiv:1711.04623},
+  year         = {2018},
+  eprint       = {1711.04623},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/1711.04623}
+}
+
+@inproceedings{zhang2019nqm,
+  title        = {Which Algorithmic Choices Matter at Which Batch Sizes? {I}nsights From a Noisy Quadratic Model},
+  author       = {Zhang, Guodong and Li, Lala and Nado, Zachary and Martens, James and Sachdeva, Sushant and Dahl, George E. and Shallue, Christopher J. and Grosse, Roger},
+  booktitle    = {Advances in Neural Information Processing Systems (NeurIPS)},
+  year         = {2019},
+  eprint       = {1907.04164},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/1907.04164}
+}
+
+@article{andreyev2024eoss,
+  title        = {Edge of Stochastic Stability: Revisiting the Edge of Stability for {SGD}},
+  author       = {Andreyev, Arseniy and Beneventano, Pierfrancesco},
+  journal      = {arXiv preprint arXiv:2412.20553},
+  year         = {2024},
+  eprint       = {2412.20553},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2412.20553}
+}
+
+@article{litman2026originofeos,
+  title        = {The Origin of Edge of Stability},
+  author       = {Litman, Elon},
+  journal      = {arXiv preprint arXiv:2604.20446},
+  year         = {2026},
+  eprint       = {2604.20446},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2604.20446}
+}
+
+@article{xu2026spectraledge,
+  title        = {Spectral Edge Dynamics: An Analytical-Empirical Study of Phase Transitions in Neural Network Training},
+  author       = {Xu, Yongzhong},
+  journal      = {arXiv preprint arXiv:2603.28964},
+  year         = {2026},
+  eprint       = {2603.28964},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2603.28964}
+}
+
+% Tier M — the catapult / large-learning-rate phase surface (2026-09-18)
+% P17 Phase 0e: whether the collapse breakdown Phase 0c located between m=10 and m=30 is the
+% catapult phase rather than a novel SCMD phenomenon.
+% ===========================================================================
+
+@article{lewkowycz2020catapult,
+  title        = {The Large Learning Rate Phase of Deep Learning: The Catapult Mechanism},
+  author       = {Lewkowycz, Aitor and Bahri, Yasaman and Dyer, Ethan and Sohl-Dickstein, Jascha and Gur-Ari, Guy},
+  journal      = {arXiv preprint arXiv:2003.02218},
+  year         = {2020},
+  eprint       = {2003.02218},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2003.02218}
+}
+
+@inproceedings{zhu2024catapultssgd,
+  title        = {Catapults in {SGD}: Spikes in the Training Loss and Their Impact on Generalization Through Feature Learning},
+  author       = {Zhu, Libin and Liu, Chaoyue and Radhakrishnan, Adityanarayanan and Belkin, Mikhail},
+  booktitle    = {International Conference on Machine Learning (ICML)},
+  year         = {2024},
+  eprint       = {2306.04815},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2306.04815}
+}
+
+@article{zhu2023quadraticcatapult,
+  title        = {Quadratic Models for Understanding Catapult Dynamics of Neural Networks},
+  author       = {Zhu, Libin and Liu, Chaoyue and Radhakrishnan, Adityanarayanan and Belkin, Mikhail},
+  journal      = {arXiv preprint arXiv:2205.11787},
+  year         = {2023},
+  eprint       = {2205.11787},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2205.11787}
 }

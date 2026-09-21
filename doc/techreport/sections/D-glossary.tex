@@ -131,7 +131,19 @@ The three frozen builds of the training set. \code{corpus\_v1} is the first math
 (\cref{sec:corpus-v3}). \code{corpus\_id} is a content hash folding in every input that can change a
 single example --- the mathlib revision, the REPL commit, the ambient version, the source list ---
 so two corpora with the same id are the same corpus and figures keyed to different ids are not
-comparable. \\
+comparable. Four named variants of \code{corpus\_v2} appear in this report: \code{corpus\_v2\_ms32k}
+(the \gref{sibling}{sibling} shard, the same corpus re-encoded per tier, \num{193249} examples),
+\code{corpus\_v2s} (the span-bearing rebuild of \gategate{S25}), \code{corpus\_v2ref} (a same-code
+rebuild used only as an identity control), and \code{corpus\_v3\_pilot} (the two-source pilot of
+\cref{sec:corpus-v3}). \\
+
+\gterm{ddpd}{DDPD fixed-planner identity} & literature &
+The observation that a masked-diffusion sampler factorises into a \emph{planner} (which position to
+act on next) and a \emph{denoiser} (what to put there), and that a hand-written schedule is the
+special case where the planner is fixed. It is what makes M9's environment checkable rather than
+merely plausible: if the env's fixed policy cannot reproduce the shipped \code{ConfidenceSampler}
+trajectory id-for-id, the env is a different process and every later figure is about the wrong
+sampler (\cref{sec:after-rl}). \\
 
 \gterm{deadfrac}{\code{dead\_frac}} & evaluation &
 The share of a sampler variant's drawn candidates that land in a failure bucket known to yield
@@ -147,6 +159,14 @@ with a $\times$ it is a \emph{ratio to that run's own baseline}
 Definitionally equal --- equal after Lean unfolds definitions, a stronger and more useful check than
 equality of printed text. A rendering verified \emph{defeq} is one Lean confirmed means the intended
 thing, not merely one that parses (\cref{sec:corpus-lp}). \\
+
+\gterm{denoisingpolicy}{denoising policy} & model &
+The rule that decides, at each denoising step, \emph{which} masked positions to finalise. In the
+shipped sampler it is a fixed confidence heuristic with no parameters. M9 makes it a trainable
+object with its own observation (per-position logits plus mask state), its own action space
+(demask/remask), and Lean's binary verdict as a reward --- trained by
+\gref{grpo}{GRPO} or \gref{gfn}{GFN} trajectory balance, over a frozen model
+(\cref{sec:after-rl}). \\
 
 \gterm{deps}{deps, dependency} & lean &
 The premises a gold proof actually cites, resolved through the real Lean environment rather than by
@@ -218,22 +238,49 @@ A gated feed-forward variant: the GELU-gated member of the GLU family, standard 
 transformer blocks. Named in Part~IV's architecture lane as a sublayer substitution candidate
 (\cref{sec:gen-g3}). \\
 
+\gterm{gfn}{GFN, trajectory balance} & literature &
+\emph{Generative Flow Network} --- a family that learns to sample objects with probability
+proportional to a reward rather than to maximise it, so that a high-reward object reachable by many
+distinct routes is not collapsed onto one. \emph{Trajectory balance} is its training objective,
+constraining forward and backward path probabilities to agree along whole trajectories. It is one
+of M9's two trainers (\cref{sec:after-rl}) and is the one chosen for \emph{diversity}: SCMD's
+successor evaluation standard is \gref{passk}{pass@$k$} at $k \ge 32$, where sampling many
+distinct valid proofs is worth more than sharpening one. \\
+
+\gterm{grpo}{GRPO} & literature &
+\emph{Group-relative policy gradient} --- a policy-gradient method that replaces a learned value
+baseline with the mean reward of a \emph{group} of samples drawn for the same prompt. It suits a
+binary verifiable reward, because within a group only the \emph{discordant} draws carry gradient
+--- which is McNemar's observation (\gref{mcnemar}{McNemar}) wearing a training loop. M9's other
+trainer (\cref{sec:after-rl}). \\
+
 \gterm{gqa}{GQA} & literature &
 Grouped-query attention --- several query heads sharing one key/value head, cutting the KV cache at
 inference. Named in Part~IV as a candidate delta (\cref{sec:gen-lit-attn}). \\
+
+\gterm{goldcontrol}{gold-control} & evaluation &
+The gold proof pushed through the \emph{identical eval path} of a run (\code{s16-pass1
+--gold-control}), read against the harness's known ceiling (0.915 at S16, \gapid{GAP-RUNS-005})
+rather than against 1.0; distinct from the \gref{oracle}{gold-proof oracle}, which scores the label
+round-trip in the true prefix environment. It is what caught \gapid{GAP-RUNS-016} --- 0.30 through
+\code{main150m.toml}'s eval path, 0.915 once decoded under the shard's convention
+(\cref{sec:after-s18}) --- and a gated row from \gategate{S27} on. \\
 
 \gterm{green}{\code{green}, \textcolor{rmgate}{RED}, \code{INCOMPLETE}} & process &
 A stage's status, and it is \textbf{computed, never asserted}. \code{green} requires that every test
 tier the stage's gate block declares actually executed, that there were zero failures and zero
 unexpected passes, and that every capability \gref{attestation}{attestation} validates.
 \code{INCOMPLETE} is what a stage gets when a required tier did not run --- it is not a milder
-green. A \textcolor{rmgate}{RED} stage has run its tiers and failed a pre-registered row; three
-stages in this project are RED \emph{on purpose}, each with its red rows named and routed
-(\cref{sec:intro-read}, \cref{tab:status}). \\
+green. A \textcolor{rmgate}{RED} stage has run its tiers and failed a pre-registered row; four
+stages in this project are RED \emph{on purpose} --- S7, S8b, S9 with their red rows named and
+routed, and S16, whose failed row was kept as pinned rather than re-instrumented
+(\cref{sec:intro-read}, \cref{tab:status}). Both words are \code{SCOREBOARD.md}'s; a stage with no
+committed report has neither. \\
 
 \gterm{hyperlolipop}{\code{hyperlolipop}} & process &
-The project's second host --- a laptop with a 16\,GB mobile RTX~4090, used for development and for
-work that is host-independent. It cannot carry a throughput, MFU or peak-VRAM claim: different part,
+The project's second host --- a laptop with a 16\,GB mobile RTX~4090, the development default until
+2026-08-15 and since then the remote and local-testing host (sessions now sit on \code{node1},
+beside the run), used for work that is host-independent and for building this report. It cannot carry a throughput, MFU or peak-VRAM claim: different part,
 different power cap, different torch build. Where a \meas{} figure names it, the figure is one whose
 value does not depend on the machine; everything else is measured on \code{node1}
 (\cref{app:experiments}). \\
@@ -262,6 +309,15 @@ budget a target is scored over. $K = 3$ is the sampler screen's shortlist cap
 (\cref{sec:sampler-prereg}). And $KV$ / $QO$ in \cref{tab:flopsplit} are attention key--value and
 query--output projections, nothing to do with slots. \\
 
+\gterm{ladder}{ladder, rung} & process &
+\textbf{Three senses.} A \emph{rule ladder} is a pre-registered ordered list of candidate values
+from which a rule picks the first that clears a bar (\code{lp\_ladder}, \code{yield\_ladder};
+\cref{sec:corpus-lp}). The \emph{EMA ladder} is \hyperref[find:f6]{F-6}'s proposed set of decays
+carried in one run. The \emph{correction ladder} is \gategate{S27}--\gategate{S29}
+(\cref{sec:after-ladder}): three stages pre-registered on 2026-08-16 after main-150M trained
+pointer-blind, each \emph{rung} a block that gates the next spend --- a real-shard smoke pair, a
+pilot reproduction control (deferred), and main-150M on the sibling shard. \\
+
 \gterm{lp}{$L_p$, $L_t$, $L_y$} & model &
 The three sequence-length budgets of one training example: $L_p = 80$ tokens per premise slot,
 $L_t = 128$ for the \gref{target}{\textsc{target}} statement, $L_y = 384$ for the generated proof.
@@ -285,18 +341,23 @@ than an arithmetic; nothing marked [p] may satisfy a gate, and it is used only i
 number for an unrun stage. A bare \textbf{[m]} with no figure in front of it stamps a whole block ---
 a table, a fixture, a host --- rather than a single number (\cref{sec:intro-read}). \\
 
-\gterm{m0}{M0 \dots M8} & identifier &
-The nine Python modules the plan is organised around, and the owner named in every stage heading.
+\gterm{m0}{M0 \dots M9} & identifier &
+The ten Python modules the plan is organised around, and the owner named in every stage heading.
 M0 \code{scmd.common} (paths, frozen schemas, ids); M1 \code{scmd.lean} --- \textbf{the only module
 that may talk to Lean}; M2 \code{scmd.data}; M3 \code{scmd.model}, which never imports
 \code{scmd.lean}; M4 \code{scmd.tok}; M5 \code{scmd.train}; M6 \code{scmd.report}; M7
-\code{scmd.eval}; M8 \code{scmd.pm}, which writes nothing any gate reads. The boundaries are
-enforced, not conventional (\code{plan/plan.md}). \\
+\code{scmd.eval}; M8 \code{scmd.pm}, which writes nothing any gate reads; and \textbf{M9
+\code{scmd.rl}} (added 2026-08-11, \gategate{S23}), the denoising-policy environment, policy and
+trainers, which reaches Lean only through an \emph{injected} verifier and spawns nothing itself.
+The boundaries are enforced, not conventional (\code{plan/plan.md}). \\
 
 \gterm{main150m}{\code{pilot-40M}, \code{main-150M}, \code{stretch-372M}, \code{MICRO}} & model &
-The model tiers. \code{pilot-40M} is what R4 trains and is the only tier with a completed run;
-\code{main-150M} is the tier the main run would use if the gate passes; \code{stretch-372M} has
-never been built and every row for it reads \pend{}; \code{MICRO} is a search tier added for
+The model tiers. \code{pilot-40M} is what R4 trained and the only tier with a completed run whose
+evidence stands; \code{main-150M} is the tier the main run uses --- \gategate{S18} trained it once
+on \code{corpus\_v2} and the run is void as a scale result because it never read a pointer label
+(\gapid{GAP-RUNS-016}), and \gategate{S29} is training it again on \code{corpus\_v2\_ms32k}, the
+same corpus re-encoded in the tier's own vocabulary (\cref{sec:after-ladder}); \code{stretch-372M}
+has never been built and every row for it reads \pend{}; \code{MICRO} is a search tier added for
 generation-2 sweeps. The numeral in each name is a rounded pinned target, not the measured parameter
 count --- \cref{tab:tiers} carries both (\cref{sec:arch-geom}). \\
 
@@ -364,12 +425,14 @@ why corpus workers scale cheaply and verification workers do not (\cref{sec:eval
 The control that measures the \emph{harness} rather than the model: take mathlib's own proofs, run
 them through the identical scoring path, and require that they verify. A score below 1.000 means the
 pipeline is rejecting correct proofs, so every model number taken through it is an underestimate of
-unknown size. It is the precondition on scoring any checkpoint (\cref{sec:eval-gate}). \\
+unknown size. It is the precondition on scoring any checkpoint (\cref{sec:eval-gate}). Distinct from
+the \gref{goldcontrol}{gold-control}, which pushes the same gold proofs through a \emph{run's} eval
+path and reads them against the harness's known ceiling. \\
 
-\gterm{p0}{P0 \dots P10 \quad P0 \dots P8} & identifier &
-\textbf{Two registers share the letter, and they overlap numerically.} \textbf{P0\dots P10} are the
-eleven \emph{phases} of the plan, groups of stages along the module dependency graph, and appear in
-the front matter and in \code{plan/plan.md}. \textbf{P0\dots P8} in \cref{tab:sampler-taxonomy} are
+\gterm{p0}{P0 \dots P13 \quad P0 \dots P8} & identifier &
+\textbf{Two registers share the letter, and they overlap numerically.} \textbf{P0\dots P13} are the
+fourteen \emph{phases} of the plan, groups of stages along the module dependency graph, and appear in
+the front matter, in \cref{sec:after} (P9--P13 throughout) and in \code{plan/plan.md}. \textbf{P0\dots P8} in \cref{tab:sampler-taxonomy} are
 the nine pre-registered sampler \emph{failure buckets}, ordered and mutually exclusive, and occur
 only there and in \cref{sec:sampler-campaign}. They disagree: bucket \code{P1} is the splice, phase
 \code{P1} is Lean; bucket \code{P3} is unbalanced delimiters, phase \code{P3} is the dataset. \\
@@ -383,12 +446,26 @@ is the one the model was shown (\cref{sec:corpus-distractors}). \\
 \gterm{passk}{pass@$k$, pass@1} & evaluation &
 The probability that at least one of $k$ sampled proofs verifies, estimated unbiasedly from $n > k$
 draws by Codex's estimator \parencite{chen2021codex}. \textbf{Verified} is the operative word: a
-proof counts only if Lean accepts it \emph{and} it is \gref{admissible}{admissible}. pass@1 is the
-headline the R4 gate reads (\cref{sec:eval}). \\
+proof counts only if Lean accepts it \emph{and} it is \gref{admissible}{admissible}. pass@1 was the
+headline the R4 gate read (\cref{sec:eval}); since that gate was retired on 2026-08-11 the
+project's ranking key is verified \textbf{pass@32}, on the reading that a single-success indicator
+mismeasures a method whose value is diversity (\cref{sec:after-retirement}). \textbf{Neither
+\gategate{S22} nor \gategate{S24} attaches a \emph{bar} to it}, and the correction ladder's
+\gategate{S27} and \gategate{S29} declare it \code{report\_only}; the one exception is
+\gategate{S28}, whose pass@128 carries a \emph{reproduction} band on either side of the committed
+pilot curve --- a control on the code, not a success bar on the method (\cref{sec:after-ladder}). So
+it is a headline everywhere except where it is a control, and nowhere yet a gate on the method. \\
 
 \gterm{periln}{Peri-LN} & literature &
 A normalisation placement --- layer norm around the sublayer rather than strictly before or after
 it. A Part~IV sublayer candidate (\cref{sec:gen-g3}). \\
+
+\gterm{pointerblind}{pointer-blind} & model &
+A run whose pointer labels ($V + \text{slot}$) fall \emph{inside} the model's vocabulary because
+model and shard disagree on $V$, so every label is trained as an ordinary token and
+\code{ptr\_frac\_gold} reads 0 from step~1; the slot order is reshuffled every epoch, so such a
+vocabulary row is unlearnable. \code{s18-main150m} is the case (\gapid{GAP-RUNS-016},
+\cref{sec:after-s18}); \code{check\_shard\_vocab\_contract} refuses one before the GPU lease. \\
 
 \gterm{pointerhead}{pointer head} & model &
 The output head that emits a \emph{reference to a presented premise} rather than a token from the
@@ -414,11 +491,13 @@ project is \code{PROBE}; \code{FULL} has no producer output yet (\cref{sec:sampl
 Normalising queries and keys before the attention dot product, a stability measure against
 attention-logit blowup. A Part~IV candidate and an R8 instrument (\cref{sec:gen-g3}). \\
 
-\gterm{r1}{R1 \dots R14} & identifier &
+\gterm{r1}{R1 \dots R15} & identifier &
 The pre-registered \emph{risks} from the whitepaper's \S10 --- ways the design could be wrong, each
-named before any measurement. \textbf{R4 is the kill gate} and is cited more than all the others
-together: if the pilot does not beat a matched autoregressive arm on verified pass@1, the project
-stops. \Cref{sec:intro-read} tabulates the eleven of fifteen this report cites. \\
+named before any measurement. \textbf{R4 was the kill gate} and is cited more than all the others
+together --- the pilot must beat a matched autoregressive arm on verified pass@1 or the project
+stops --- until it was retired as mis-specified on 2026-08-11 (\cref{sec:after-retirement}); the
+risk stands, the gate that read it does not, and verified pass@32 is the successor reading.
+\Cref{sec:intro-read} tabulates the eleven of fifteen this report cites. \\
 
 \gterm{repl}{REPL} & lean &
 Lean~4's read-eval-print server, driven programmatically: the project's only channel to Lean. It is
@@ -432,13 +511,23 @@ be watched before anyone knows enough to bound it, without a threshold being inv
 collecting it. Turning a report-only row into a gated one is a pre-registration change and is
 recorded as such (\cref{sec:conv-smoke}). \\
 
-\gterm{s0}{\gategate{S0} \dots \gategate{S21} \quad stage~1, stage~2 \quad Stage~0, 1, 2} & identifier &
+\gterm{s0}{\gategate{S0} \dots \gategate{S29} \quad stage~1, stage~2 \quad Stage~0, 1, 2} & identifier &
 \textbf{Three registers, and the typography separates them.} \textbf{\gategate{S\emph{n}}}, always
 bracketed and typewriter, is a plan \emph{stage} and its pre-registered gate block in
-\code{config/gates.toml}. \textbf{stage~1} and \textbf{stage~2}, lower case, are the verifier's two
+\code{config/gates.toml}; a letter suffix (\gategate{S0b}, \gategate{S7b}, \gategate{S8b}) is a stage
+inserted beside its neighbour, and \gategate{S21}a--e are the sub-stages of one block.
+\textbf{stage~1} and \textbf{stage~2}, lower case, are the verifier's two
 \gref{admissible}{admissibility} passes (\cref{sec:corpus-gold}). \textbf{Stage~0, 1, 2}, capitalised,
 are the sampler campaign's three phases --- taxonomy, screen, Lean run
 (\cref{sec:sampler-prereg}). \\
+
+\gterm{sibling}{sibling} & corpus &
+\textbf{Two senses.} The \emph{sibling distractor tier} draws non-gold slots from the target's own
+file or namespace (\cref{sec:corpus-distractors}; sense (ii) of \gref{tier}{tier}). The
+\emph{sibling shard}, \code{corpus\_v2\_ms32k}, is \code{corpus\_v2} re-encoded in ms32k for the
+main tier --- pinned by \code{corpus\_id}, and checked field for field against a same-code control
+by \gategate{S29}'s \code{shard.sibling\_text\_identity} (\cref{sec:corpus-shipped},
+\cref{sec:after-ladder}). \\
 
 \gterm{slot}{slot} & corpus &
 One of the $K = 64$ positions in \textsc{base}, each holding one premise statement rendered into at
@@ -543,8 +632,10 @@ clean, error-free and \code{sorry}-free, and only the axiom check sees it
 \gterm{wr}{\wrfind{WR-\emph{n}}} & identifier &
 A standing finding of \code{WORK\_REVIEW.md}, the audit of the built work against the plan.
 \wrfind{WR-20} is cited most and is the framing rule on what a recommendation may propose;
-\wrfind{WR-79} is the only finding filed BLOCKER in this report's window. A finding is closed in the
-commit that carries its evidence, not when it is agreed with (\cref{sec:intro-read}). \\
+\wrfind{WR-79} was the only finding filed BLOCKER in this report's window, re-scoped to MAJOR at
+the fourteenth edition once its producers landed and the gate was retired; nothing is filed BLOCKER
+now. A finding is closed in the commit that carries its evidence, not when it is agreed with
+(\cref{sec:intro-read}). \\
 
 \gterm{xfail}{\code{xfail(strict)}} & process &
 A test asserted to fail, tied to a \gref{gap}{\gapid{GAP}} id. It is the only sanctioned way to

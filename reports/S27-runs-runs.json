@@ -1,0 +1,454 @@
+{
+  "evidence_id": "3a9ebcfddf56d412",
+  "gaps": [
+    {
+      "blocks": [],
+      "fix": "LANDED in the same commit that filed this entry (`ac08c4d`), and it is GAP-RUNS-014's doctrine applied one level up: that entry converted the RSS class to verdicts ('a verdict, not a hole') and the timeout/crash class had no such conversion. `_VerifyRaised` holds a verifier exception AS A VALUE, so a candidate that raises gets a `status: \"verify-error\"` VERDICT carrying the exception text instead of killing its job; the result is memoised per source, so a dead session fails fast into the same branch rather than paying the timeout once per draw; and the failed-job branch now prints its error, where it had said only \"1 failed job(s)\" with no reason. With it, `[S27]` emits GREEN on all 26 rows.\n\nWHAT IS NOT FIXED, and is why this entry is `fix-implemented` rather than closed: the two wedge candidates are kept at `$data_root/data/s27_v1/retry-restricted.jsonl` (C1 variant, draws 21 and 30), and two questions they raise are open -- WHY a 1.2-epoch model's emission diverges the elaborator, and whether `lean_verifier`'s 300 s timeout leaves the session recoverable. The fix converts the symptom into a recorded verdict; it does not explain the hang.\n\nFIELD ADDED 2026-08-17 by a later session: the repair was described inside `summary` from the start and the entry simply had no `fix` key, which made `test_every_ledger_is_a_list_of_entries_with_the_five_keys_and_a_repair_field` RED at HEAD. Nothing here is new information -- it is the commit message and the summary's own FIX sentence moved into the field the convention expects.",
+      "id": "GAP-RUNS-017",
+      "severity": "major",
+      "state": "fix-implemented-at-S27",
+      "summary": "A CANDIDATE WHOSE ELABORATION HANGS COSTS ITS WHOLE JOB'S VERDICTS, AND THE LOG SAYS ONLY '1 failed job(s)'. Found by [S27]'s own `eval.screen_protocol_pilot` row (199x256 against the pinned 200x256): the pilot smoke's target `RestrictedProduct.isUnit_of_eventually_isUnit` produced ZERO of its 512 verdicts because two model-emitted candidates (C1 variant, draws 21 and 30, each reproducibly hanging Lean solo; every other candidate verifies in seconds on a fresh session) raised through `verify_group`'s `check` and killed the job in `map_rounds` \u2014 verdicts are flushed per JOB, so 510 good verdicts died with the 2 bad candidates, twice (the campaign job at 2,145 s and a clean-room retry at 646 s \u2248 2 x the 300 s timeout). GAP-RUNS-014's RSS bound converts ITS class to verdicts ('a verdict, not a hole'); the timeout/crash class had no such conversion, and the failed-job branch printed no reason. FIX (same commit): `_VerifyRaised` \u2014 a verifier exception becomes a `status: 'verify-error'` VERDICT carrying the exception text, memoised per source so a dead session fails fast into the same branch; and the failed-job branch prints its error. The two wedge candidates are at `$data_root/data/s27_v1/retry-restricted.jsonl` (C1 draws 21/30); WHY a 1.2-epoch model's emission diverges the elaborator, and whether `lean_verifier`'s 300 s timeout leaves the session recoverable, are open questions under this id. The [S27] emit that caught this is the protocol row added by the 2026-08-17 gate review \u2014 without it the rung would have read green over 199 targets."
+    }
+  ],
+  "gate": {
+    "do_not_proceed_if": "Any gated row above is red \u2014 this rung exists to be failable cheaply, and a red row here is the\ndefect the ladder was built to catch, caught at ~1 GPU-hour instead of 3.96 days. Specifically:\n`ptr_gold_lo_main`/`ptr_gold_hi_main` violated means the main tier is STILL not reading pointer\nlabels after the re-encode; `gold_control_min` violated means the eval's decode does not read the\ncheckpoint's ids as the training data meant them; `loss_end_over_start_max` violated means the\nsmoke never trained. Or the protocol is not the pre-registered one \u2014 `smoke_steps` = 3,125 (the\nmaintainer's 200k-examples rung size) and a run capped elsewhere, or a main smoke whose\n`run.corpus_is_pinned_main` row shows corpus_v2's id (9831f3a0...), is the defect re-run, not the\nrung. The rungs above this one (pilot-40M and main-150M at 100 epochs, then the corpus_v3 pair)\nDO NOT START until this stage is green \u2014 the maintainer's 2026-08-16 go/no-go ladder decision \u2014\nand each gets its own pre-registered block before its spend, this stage's shape again.\n`test_every_required_s27_measurement_has_the_emitter` is the producer guard (WR-91's lesson:\ndeclare a producer or do not declare the row \u2014 `scmd.report.cli s27-gate` is the producer).",
+    "required_measurements": [
+      "run.smoke_steps_pilot",
+      "run.smoke_steps_main",
+      "run.corpus_is_pinned_pilot",
+      "run.corpus_is_pinned_main",
+      "run.ptr_frac_gold_pilot",
+      "run.ptr_frac_gold_main",
+      "run.ptr_frac_pred_pilot",
+      "run.ptr_frac_pred_main",
+      "run.smoke_loss_ratio_pilot",
+      "run.smoke_loss_ratio_main",
+      "eval.gold_control_pilot",
+      "eval.gold_control_main",
+      "eval.screen_protocol_pilot",
+      "eval.screen_protocol_main",
+      "eval.pass32_file_pilot",
+      "eval.pass32_file_main"
+    ],
+    "required_tiers": [
+      "all"
+    ],
+    "thresholds": {
+      "draws": 256,
+      "gold_control_min": 0.9,
+      "loss_end_over_start_max": 0.9,
+      "loss_window_steps": 200,
+      "main_shard_corpus_id": "37a4dffa1fb8eb4e",
+      "passk_report_only": true,
+      "pilot_shard_corpus_id": "9831f3a0501bc66a",
+      "ptr_gold_hi_main": 0.028845,
+      "ptr_gold_hi_pilot": 0.031151,
+      "ptr_gold_lo_main": 0.001154,
+      "ptr_gold_lo_pilot": 0.001246,
+      "r9_init_ptr_argmax_hi": 0.3,
+      "r9_init_ptr_argmax_lo": 0.0002,
+      "smoke_steps": 3125,
+      "smoke_targets": 200,
+      "verify_workers": 8
+    }
+  },
+  "measurements": [
+    {
+      "key": "run.smoke_steps_pilot",
+      "measured": 3125,
+      "source": "[m] node1 run s27-pilot40m-smoke: logged optimizer steps. 3,125 x 64 = 200,000 examples seen \u2014 the maintainer's 2026-08-16 rung size. More steps is a different rung; fewer is an incomplete one.",
+      "target": 3125,
+      "tol": "==",
+      "verdict": "pass"
+    },
+    {
+      "key": "run.corpus_is_pinned_pilot",
+      "measured": "9831f3a0501bc66a",
+      "source": "[m] node1 run s27-pilot40m-smoke: the store's `corpus_id` against the pre-registered shard for this side (corpus_v2, the healthy control pairing).",
+      "target": "9831f3a0501bc66a",
+      "tol": "==",
+      "verdict": "pass"
+    },
+    {
+      "key": "run.ptr_frac_gold_pilot",
+      "measured": 0.005907313223146723,
+      "source": "[m] node1 run s27-pilot40m-smoke: mean fraction of scored positions whose GOLD label is a pointer, as `_pointer_counts` charged them against the MODEL's vocab \u2014 the number that read 0.0 on every one of s18-main150m's 263,800 steps. Band is x[0.2, 5] of the shard's own predicted rate (pointer ids / n_examples x Ly, measured from the arrays before any run).",
+      "target": "[0.001246, 0.031151]",
+      "tol": "in",
+      "verdict": "pass"
+    },
+    {
+      "key": "run.ptr_frac_pred_pilot",
+      "measured": 0.0036068268604521323,
+      "source": "[m] node1 run s27-pilot40m-smoke: mean fraction of scored positions whose argmax is a pointer (R9). Band: x[0.2, 5] of the run's own gold rate ([S16]'s band). s18-main150m read 2e-5 \u2014 below every band it could have been given.",
+      "target": "[0.00118146, 0.0295366]",
+      "tol": "in",
+      "verdict": "pass"
+    },
+    {
+      "key": "run.smoke_loss_ratio_pilot",
+      "measured": 0.18157,
+      "source": "[m] node1 run s27-pilot40m-smoke: mean loss over the last 200 logged steps (0.31213) over the first window (1.71907) \u2014 [S16]'s loss-decreasing clause at smoke scale. A coherent model of the WRONG task also passes this (s18's loss fell to 0.08 while pointer-blind), which is why this row never stands alone.",
+      "target": 0.9,
+      "tol": "<=",
+      "verdict": "pass"
+    },
+    {
+      "key": "eval.gold_control_pilot",
+      "measured": 0.915,
+      "source": "[m] node1: `s16-pass1 --gold-control` under this side's own config \u2014 the gold proofs decoded through the run's tokenizer and verified in Lean (366/400). The harness ceiling is 0.915 (S16); s18's mis-paired decode read 0.30, twelve minutes into its first eval. Below the bar, the checkpoint's ids do not mean what the eval thinks.",
+      "target": 0.9,
+      "tol": ">=",
+      "verdict": "pass"
+    },
+    {
+      "key": "eval.screen_protocol_pilot",
+      "measured": "200x256",
+      "source": "[m] node1 run s27-pilot40m-smoke: targets x min-draws in the gated variant's verdict shards, against the pre-registered protocol. A smaller screen is an incomplete rung, not a smaller measurement.",
+      "target": "200x256",
+      "tol": "==",
+      "verdict": "pass"
+    },
+    {
+      "key": "eval.pass1_file_pilot_c1",
+      "measured": 0.073457,
+      "source": "[m] node1 run s27-pilot40m-smoke: unbiased pass@1 over 200 pinned file-split targets, variant `C1_quota_over_eligible`, 256+ per-draw-seeded draws; ever-solved 40. Verdict conflicts (side): 0. REPORT-ONLY: the rung's baseline record after ~1.2 epochs \u2014 the go/no-go reads the pointer and gold-control rows, not this one.",
+      "target": "\u2014",
+      "tol": "report-only",
+      "verdict": "pass"
+    },
+    {
+      "key": "eval.pass32_file_pilot_c1",
+      "measured": 0.155939,
+      "source": "[m] node1 run s27-pilot40m-smoke: unbiased pass@32 over 200 pinned file-split targets, variant `C1_quota_over_eligible`, 256+ per-draw-seeded draws; ever-solved 40. Verdict conflicts (side): 0. REPORT-ONLY: the rung's baseline record after ~1.2 epochs \u2014 the go/no-go reads the pointer and gold-control rows, not this one.",
+      "target": "\u2014",
+      "tol": "report-only",
+      "verdict": "pass"
+    },
+    {
+      "key": "eval.pass128_file_pilot_c1",
+      "measured": 0.182264,
+      "source": "[m] node1 run s27-pilot40m-smoke: unbiased pass@128 over 200 pinned file-split targets, variant `C1_quota_over_eligible`, 256+ per-draw-seeded draws; ever-solved 40. Verdict conflicts (side): 0. REPORT-ONLY: the rung's baseline record after ~1.2 epochs \u2014 the go/no-go reads the pointer and gold-control rows, not this one.",
+      "target": "\u2014",
+      "tol": "report-only",
+      "verdict": "pass"
+    },
+    {
+      "key": "eval.pass1_file_pilot",
+      "measured": 0.074199,
+      "source": "[m] node1 run s27-pilot40m-smoke: unbiased pass@1 over 200 pinned file-split targets, variant `baseline`, 256+ per-draw-seeded draws; ever-solved 37. Verdict conflicts (side): 0. REPORT-ONLY: the rung's baseline record after ~1.2 epochs \u2014 the go/no-go reads the pointer and gold-control rows, not this one.",
+      "target": "\u2014",
+      "tol": "report-only",
+      "verdict": "pass"
+    },
+    {
+      "key": "eval.pass32_file_pilot",
+      "measured": 0.152248,
+      "source": "[m] node1 run s27-pilot40m-smoke: unbiased pass@32 over 200 pinned file-split targets, variant `baseline`, 256+ per-draw-seeded draws; ever-solved 37. Verdict conflicts (side): 0. REPORT-ONLY: the rung's baseline record after ~1.2 epochs \u2014 the go/no-go reads the pointer and gold-control rows, not this one.",
+      "target": "\u2014",
+      "tol": "report-only",
+      "verdict": "pass"
+    },
+    {
+      "key": "eval.pass128_file_pilot",
+      "measured": 0.174862,
+      "source": "[m] node1 run s27-pilot40m-smoke: unbiased pass@128 over 200 pinned file-split targets, variant `baseline`, 256+ per-draw-seeded draws; ever-solved 37. Verdict conflicts (side): 0. REPORT-ONLY: the rung's baseline record after ~1.2 epochs \u2014 the go/no-go reads the pointer and gold-control rows, not this one.",
+      "target": "\u2014",
+      "tol": "report-only",
+      "verdict": "pass"
+    },
+    {
+      "key": "run.smoke_steps_main",
+      "measured": 3125,
+      "source": "[m] node1 run s27-main150m-smoke: logged optimizer steps. 3,125 x 64 = 200,000 examples seen \u2014 the maintainer's 2026-08-16 rung size. More steps is a different rung; fewer is an incomplete one.",
+      "target": 3125,
+      "tol": "==",
+      "verdict": "pass"
+    },
+    {
+      "key": "run.corpus_is_pinned_main",
+      "measured": "37a4dffa1fb8eb4e",
+      "source": "[m] node1 run s27-main150m-smoke: the store's `corpus_id` against the pre-registered shard for this side (corpus_v2_ms32k \u2014 a main run whose corpus_id is 9831f3a0... is the defect re-run).",
+      "target": "37a4dffa1fb8eb4e",
+      "tol": "==",
+      "verdict": "pass"
+    },
+    {
+      "key": "run.ptr_frac_gold_main",
+      "measured": 0.00550147259774869,
+      "source": "[m] node1 run s27-main150m-smoke: mean fraction of scored positions whose GOLD label is a pointer, as `_pointer_counts` charged them against the MODEL's vocab \u2014 the number that read 0.0 on every one of s18-main150m's 263,800 steps. Band is x[0.2, 5] of the shard's own predicted rate (pointer ids / n_examples x Ly, measured from the arrays before any run).",
+      "target": "[0.001154, 0.028845]",
+      "tol": "in",
+      "verdict": "pass"
+    },
+    {
+      "key": "run.ptr_frac_pred_main",
+      "measured": 0.005359637632149279,
+      "source": "[m] node1 run s27-main150m-smoke: mean fraction of scored positions whose argmax is a pointer (R9). Band: x[0.2, 5] of the run's own gold rate ([S16]'s band). s18-main150m read 2e-5 \u2014 below every band it could have been given.",
+      "target": "[0.00110029, 0.0275074]",
+      "tol": "in",
+      "verdict": "pass"
+    },
+    {
+      "key": "run.smoke_loss_ratio_main",
+      "measured": 0.212616,
+      "source": "[m] node1 run s27-main150m-smoke: mean loss over the last 200 logged steps (0.31607) over the first window (1.48657) \u2014 [S16]'s loss-decreasing clause at smoke scale. A coherent model of the WRONG task also passes this (s18's loss fell to 0.08 while pointer-blind), which is why this row never stands alone.",
+      "target": 0.9,
+      "tol": "<=",
+      "verdict": "pass"
+    },
+    {
+      "key": "eval.gold_control_main",
+      "measured": 0.92,
+      "source": "[m] node1: `s16-pass1 --gold-control` under this side's own config \u2014 the gold proofs decoded through the run's tokenizer and verified in Lean (368/400). The harness ceiling is 0.915 (S16); s18's mis-paired decode read 0.30, twelve minutes into its first eval. Below the bar, the checkpoint's ids do not mean what the eval thinks.",
+      "target": 0.9,
+      "tol": ">=",
+      "verdict": "pass"
+    },
+    {
+      "key": "eval.screen_protocol_main",
+      "measured": "200x256",
+      "source": "[m] node1 run s27-main150m-smoke: targets x min-draws in the gated variant's verdict shards, against the pre-registered protocol. A smaller screen is an incomplete rung, not a smaller measurement.",
+      "target": "200x256",
+      "tol": "==",
+      "verdict": "pass"
+    },
+    {
+      "key": "eval.pass1_file_main_c1",
+      "measured": 0.034824,
+      "source": "[m] node1 run s27-main150m-smoke: unbiased pass@1 over 200 pinned file-split targets, variant `C1_quota_over_eligible`, 256+ per-draw-seeded draws; ever-solved 41. Verdict conflicts (side): 0. REPORT-ONLY: the rung's baseline record after ~1.2 epochs \u2014 the go/no-go reads the pointer and gold-control rows, not this one.",
+      "target": "\u2014",
+      "tol": "report-only",
+      "verdict": "pass"
+    },
+    {
+      "key": "eval.pass32_file_main_c1",
+      "measured": 0.145516,
+      "source": "[m] node1 run s27-main150m-smoke: unbiased pass@32 over 200 pinned file-split targets, variant `C1_quota_over_eligible`, 256+ per-draw-seeded draws; ever-solved 41. Verdict conflicts (side): 0. REPORT-ONLY: the rung's baseline record after ~1.2 epochs \u2014 the go/no-go reads the pointer and gold-control rows, not this one.",
+      "target": "\u2014",
+      "tol": "report-only",
+      "verdict": "pass"
+    },
+    {
+      "key": "eval.pass128_file_main_c1",
+      "measured": 0.181525,
+      "source": "[m] node1 run s27-main150m-smoke: unbiased pass@128 over 200 pinned file-split targets, variant `C1_quota_over_eligible`, 256+ per-draw-seeded draws; ever-solved 41. Verdict conflicts (side): 0. REPORT-ONLY: the rung's baseline record after ~1.2 epochs \u2014 the go/no-go reads the pointer and gold-control rows, not this one.",
+      "target": "\u2014",
+      "tol": "report-only",
+      "verdict": "pass"
+    },
+    {
+      "key": "eval.pass1_file_main",
+      "measured": 0.035469,
+      "source": "[m] node1 run s27-main150m-smoke: unbiased pass@1 over 200 pinned file-split targets, variant `baseline`, 256+ per-draw-seeded draws; ever-solved 39. Verdict conflicts (side): 0. REPORT-ONLY: the rung's baseline record after ~1.2 epochs \u2014 the go/no-go reads the pointer and gold-control rows, not this one.",
+      "target": "\u2014",
+      "tol": "report-only",
+      "verdict": "pass"
+    },
+    {
+      "key": "eval.pass32_file_main",
+      "measured": 0.149085,
+      "source": "[m] node1 run s27-main150m-smoke: unbiased pass@32 over 200 pinned file-split targets, variant `baseline`, 256+ per-draw-seeded draws; ever-solved 39. Verdict conflicts (side): 0. REPORT-ONLY: the rung's baseline record after ~1.2 epochs \u2014 the go/no-go reads the pointer and gold-control rows, not this one.",
+      "target": "\u2014",
+      "tol": "report-only",
+      "verdict": "pass"
+    },
+    {
+      "key": "eval.pass128_file_main",
+      "measured": 0.18045,
+      "source": "[m] node1 run s27-main150m-smoke: unbiased pass@128 over 200 pinned file-split targets, variant `baseline`, 256+ per-draw-seeded draws; ever-solved 39. Verdict conflicts (side): 0. REPORT-ONLY: the rung's baseline record after ~1.2 epochs \u2014 the go/no-go reads the pointer and gold-control rows, not this one.",
+      "target": "\u2014",
+      "tol": "report-only",
+      "verdict": "pass"
+    }
+  ],
+  "module": "runs",
+  "module_name": "runs",
+  "plan_item": "GAP-RUNS-016 correction ladder, rung 1 \u2014 the real-shard smoke pair (200k examples/tier)",
+  "provenance": {
+    "generated_at": "2026-08-21T22:47:48Z",
+    "git_dirty": true,
+    "git_head": "4ac538c43bfafacb72d2d79bb59cd7b43479821f",
+    "runs": [
+      {
+        "attestation": {
+          "cpu": {
+            "fixture_sha256": {
+              "tests/fixtures/batch_golden.npz": "dc3d84b47adb7182d0423fb9ff0740f93800f363cf133b52e2052efd07e06b54",
+              "tests/fixtures/corpus_mini/MANIFEST.json": "74104b78454039f18163e22ba1ceb4a67255ef90132d9f5e62fcd70ede3bfe57",
+              "tests/fixtures/corpus_mini/decls.jsonl": "e30d73479145a7648fec6a82b3bd5928783435f22190a69dbeeff5571cde205d",
+              "tests/fixtures/corpus_mini/sources/Archive.Imo.Imo1977Q6.lean": "c5d3aa7eef4af12b92a90e8fc02d6a6f013a384679e8dd37e7bbbfd971c28639",
+              "tests/fixtures/corpus_mini/sources/Mathlib.Analysis.Calculus.DifferentialForm.Basic.lean": "132161cc84bacbcda47a12190eedff378f86d21e71f9173d82985741c1b0c60d",
+              "tests/fixtures/corpus_mini/sources/Mathlib.Data.Finset.Interval.lean": "727441ff1f0d303cb0601b47bb094229751d06f9b0731dae44aa307fabaa95a3",
+              "tests/fixtures/corpus_mini/sources/Mathlib.Data.Real.Embedding.lean": "49e67d60216724739bef9502b429681d81f9a23d9bf9adae262abec427c8f260",
+              "tests/fixtures/corpus_mini/sources/Mathlib.Probability.Kernel.RadonNikodym.lean": "eec375a129fab2238b4041096b7d5a7f40784a93f4f40a14580b4dfa9204caac",
+              "tests/fixtures/corpus_mini/sources/Mathlib.Probability.Moments.Tilted.lean": "e3b7e74d9e558da680222fbb296fa82918f82c5399fc968502bb7e05775ca6c3",
+              "tests/fixtures/corpus_mini/sources/Mathlib.RingTheory.TwoSidedIdeal.Operations.lean": "b6c77ea970ad4ed942dc8323f8173f988bb2226b82959931f0784b1a279f7abd",
+              "tests/fixtures/gold_oracle.jsonl": "c5984a6e3ca19872047c784470747a32d5e72e7fcda84f678d3087871834f22c",
+              "tests/fixtures/hypo_sample.jsonl": "362806c23b4c61117723c49ae14730dde522a066d7ed19b2389ccabc2dafec0e",
+              "tests/fixtures/oracle_regressions.jsonl": "51af4c18e6d2e32288e1c7afb45cf336b448b2a97592915dafaa98e72f7f9698",
+              "tests/fixtures/schemas_golden.json": "ff91e815a2cffd01b93dc3c5d47a3a6fa97d2e8613486c56c63ad6f11bdf317b"
+            }
+          },
+          "gpu": {
+            "capability": "8.9",
+            "device_name": "NVIDIA GeForce RTX 4090",
+            "foreign_compute_apps": [],
+            "matmul_tflops_4096_bf16": 151.0,
+            "torch": "2.10.0+cu128",
+            "torch_cuda": "12.8",
+            "vram_gb": 25.28
+          },
+          "host": {
+            "hostname": "node1",
+            "platform": "Linux-7.0.0-29-generic-x86_64-with-glibc2.43",
+            "python": "3.13.14",
+            "tiers_declared": [
+              "unit",
+              "cpu",
+              "lean",
+              "gpu",
+              "gpu24",
+              "measure"
+            ]
+          },
+          "lean": {
+            "canary_goal": "x : \u211d\n\u22a2 0 \u2264 |x|",
+            "import_wall_s": 2.7,
+            "mathlib_rev": "fabf563a7c95a166b8d7b6efca11c8b4dc9d911f",
+            "repl_commit_expected": "0cc6026",
+            "repl_rev": "0cc6026"
+          },
+          "measure": {
+            "artifact_sha256": {
+              "/data/scmd/corpus/deps_v3/deps.jsonl": "f6902cf131d296c2a3dbba10660ccdf1d85e95e267419a5f0ee44b4bfa2d6325",
+              "/data/scmd/corpus/extract_v2/records.jsonl": "eeabdb5eb38a9fb4c011c01a03fdd4cc5736d1e008272738d487737cc3abab2c",
+              "/data/scmd/shards/corpus_v2/manifest.json": "097cc57878f72668bb960094f396cddb80c8beff085b774abcd76966ffeeebda",
+              "/data/scmd/tok/roundtrip_v1/SUMMARY.json": "7a6ee91392b36eb27537c7ad0dbf3e50c8c7902d4535daadec4e202d4448f0e3",
+              "/data/scmd/tok/roundtrip_v1/measurements.json": "866d9bccc13b642cdaa392a461eb324ee2c4347db2f488b07d0189ff7a281bc3"
+            },
+            "host": "node1"
+          }
+        },
+        "duration_s": 1419.55,
+        "host": "node1",
+        "platform": "Linux-7.0.0-29-generic-x86_64-with-glibc2.43",
+        "pytest_argv": [
+          "-q"
+        ],
+        "python": "3.13.14",
+        "started_at": "2026-08-21T22:24:04Z",
+        "tiers_declared": [
+          "unit",
+          "cpu",
+          "lean",
+          "gpu",
+          "gpu24",
+          "measure"
+        ],
+        "tiers_executed": [
+          "unit",
+          "cpu",
+          "lean",
+          "gpu",
+          "gpu24",
+          "measure"
+        ]
+      }
+    ]
+  },
+  "report_schema": 2,
+  "stage": "S27",
+  "status": "green",
+  "status_reasons": [],
+  "tests": {
+    "budget_violations": [
+      "lean: 895.1s > 720s budget"
+    ],
+    "by_tier": {
+      "cpu": {
+        "duration_s": 39.848,
+        "failed": 0,
+        "passed": 236,
+        "xfailed": 0,
+        "xpassed": 0
+      },
+      "gpu": {
+        "duration_s": 73.067,
+        "failed": 0,
+        "passed": 10,
+        "xfailed": 1,
+        "xpassed": 0
+      },
+      "gpu24": {
+        "duration_s": 246.158,
+        "failed": 0,
+        "passed": 6,
+        "xfailed": 0,
+        "xpassed": 0
+      },
+      "lean": {
+        "duration_s": 895.09,
+        "failed": 0,
+        "passed": 129,
+        "xfailed": 1,
+        "xpassed": 0
+      },
+      "measure": {
+        "duration_s": 11.644,
+        "failed": 0,
+        "passed": 25,
+        "xfailed": 0,
+        "xpassed": 0
+      },
+      "unit": {
+        "duration_s": 84.88,
+        "failed": 0,
+        "passed": 3038,
+        "xfailed": 5,
+        "xpassed": 0
+      }
+    },
+    "failures": [],
+    "not_run": [],
+    "totals": {
+      "errors": 0,
+      "failed": 0,
+      "not_run": 0,
+      "passed": 3444,
+      "xfailed": 7,
+      "xpassed": 0
+    },
+    "xfails": [
+      {
+        "gap_id": "GAP-M7-003",
+        "nodeid": "tests/integration/test_int_eval_oracle.py::test_a_localising_verifier_reports_a_position_inside_the_candidate"
+      },
+      {
+        "gap_id": "GAP-M2-013",
+        "nodeid": "tests/unit/test_data_splits.py::test_a_duplicate_names_twin_in_a_held_out_file_must_not_train"
+      },
+      {
+        "gap_id": "GAP-M1-005",
+        "nodeid": "tests/unit/test_lean_corpus.py::test_a_record_whose_stmt_source_does_not_match_the_local_bytes_is_refused"
+      },
+      {
+        "gap_id": "GAP-M1-006",
+        "nodeid": "tests/unit/test_lean_verify.py::test_a_where_clause_field_head_is_not_a_term_reference"
+      },
+      {
+        "gap_id": "GAP-M3-005",
+        "nodeid": "tests/unit/test_model_sample_temperature.py::test_no_drawn_pad_is_committed_where_the_diffusion_models_own_argmax_is_content"
+      },
+      {
+        "gap_id": "GAP-M3-005",
+        "nodeid": "tests/unit/test_model_sample_temperature.py::test_no_drawn_pad_is_committed_where_the_ar_models_own_argmax_is_content"
+      },
+      {
+        "gap_id": "GAP-M3-003",
+        "nodeid": "tests/unit/test_model_scmd.py::test_bf16_joint_argmax_agreement_at_the_shipped_tier[main]"
+      }
+    ]
+  },
+  "title": "GAP-RUNS-016 correction ladder, rung 1 \u2014 the real-shard smoke pair (200k examples/tier)"
+}

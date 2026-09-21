@@ -35,10 +35,32 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, Final, Mapping, Sequence
 
-from scmd.common.schemas import K_MAX, LP, LT, LY, NAME_LP
-from scmd.data.assemble import Assembled, assemble
+from scmd.common.schemas import K_CHOICES, K_MAX, LP, LT, LY, NAME_LP
+from scmd.data.assemble import Assembled, assemble, choose_k
 from scmd.data.distractors import PremisePools, epoch_progress
 from scmd.data.names import NamePool
+
+
+class DatasetError(ValueError):
+    """The dataset was built in a way that would produce a misleading example."""
+
+
+def _needs_tokenizer(ablation: Any) -> bool:
+    """Does this ablation rewrite premise TEXT? `OpaqueNames` and `DepsRemoved` do.
+
+    Read off the signature rather than hard-coded against two class names, so a fifth ablation that
+    takes a tokenizer is covered without anyone remembering to come back here. Unknown callables are
+    treated as needing one: the failure this guards is an arm that silently becomes its control, and
+    refusing a working arm is the cheaper mistake.
+    """
+    import inspect
+
+    try:
+        return "tokenizer" in inspect.signature(ablation.apply).parameters
+    except (AttributeError, TypeError, ValueError):
+        # `AttributeError` is the object with no `apply` at all — not an ablation, and it will fail
+        # a line later anyway; the others are callables with no introspectable signature.
+        return True
 
 
 @dataclass
@@ -72,7 +94,8 @@ class ScmdDataset:
                  names: NamePool,
                  hard_by_decl: Mapping[str, Sequence[str]] | None = None,
                  spec: EpochSpec | None = None, ablation: Any = None,
-                 lp: int = LP, vocab_size: int | None = None):
+                 lp: int = LP, vocab_size: int | None = None, tokenizer: Any = None,
+                 k_choices: Sequence[int] | None = None):
         self.reader = reader
         self.pools = pools
         self.slot_tokens = slot_tokens
@@ -81,6 +104,26 @@ class ScmdDataset:
         self.hard_by_decl = hard_by_decl or {}
         self.spec = spec or EpochSpec()
         self.ablation = ablation
+        #: ONLY THE ABLATIONS NEED IT, AND TWO OF THE FOUR CANNOT WORK WITHOUT IT. `OpaqueNames`
+        #: decodes each premise to rewrite its NAME and `DepsRemoved` re-encodes premise text back
+        #: into the proof; both take `tokenizer` and this class passed a hard-coded `None`. Assembly
+        #: itself is tokenizer-free — it moves ids, never text — so this is not a new dependency of
+        #: the dataset, it is the argument the ablation seam always required and never received.
+        self.tokenizer = tokenizer
+        #: THE K DISTRIBUTION A TRAINING ARM DRAWS FROM, or None for §7.1's `U{8,16,32,64}`.
+        #: A subset of `K_CHOICES`, drawn through `choose_k`'s own stream, so an arm restricted to
+        #: `(8, 16)` sees the same per-example stream shape as its control and differs only in the
+        #: arity. The sufficiency raise in `assemble` still reaches 32/64 for a target with more gold
+        #: premises than the draw allows — the task's one promise is not a knob. Only TRAINING sets
+        #: it (`scmd.train.run` passes `spec.k_choices` at the training call site alone), so every
+        #: evaluation of such an arm still assembles at the headline distribution unless it asks.
+        if k_choices is not None:
+            bad = sorted(set(int(c) for c in k_choices) - set(K_CHOICES))
+            if bad or not k_choices:
+                raise DatasetError(f"k_choices {list(k_choices)} must be a non-empty subset of "
+                                   f"K_CHOICES {list(K_CHOICES)}; {bad} is not")
+            k_choices = tuple(sorted(set(int(c) for c in k_choices)))
+        self.k_choices = k_choices
         self.lp = lp
         self.vocab_size = vocab_size if vocab_size is not None else reader.manifest.geometry.vocab_size
 
@@ -97,24 +140,60 @@ class ScmdDataset:
                            deps_by_decl=self.deps_by_decl, names=self.names,
                            hard_by_decl=self.hard_by_decl,
                            spec=EpochSpec(self.spec.run_seed, n, self.spec.n_epochs),
-                           ablation=self.ablation, lp=self.lp, vocab_size=self.vocab_size)
+                           ablation=self.ablation, lp=self.lp, vocab_size=self.vocab_size,
+                           tokenizer=self.tokenizer, k_choices=self.k_choices)
+
+    def without_k_choices(self) -> ScmdDataset:
+        """The same corpus and epoch at the headline `U{8,16,32,64}`. What a held-out view reads."""
+        if self.k_choices is None:
+            return self
+        return ScmdDataset(self.reader, pools=self.pools, slot_tokens=self.slot_tokens,
+                           deps_by_decl=self.deps_by_decl, names=self.names,
+                           hard_by_decl=self.hard_by_decl, spec=self.spec,
+                           ablation=self.ablation, lp=self.lp, vocab_size=self.vocab_size,
+                           tokenizer=self.tokenizer, k_choices=None)
 
     def __getitem__(self, i: int) -> Assembled:
         ex = self.reader.example(i)
         decl = ex["decl"]
         ex["deps"] = list(self.deps_by_decl.get(decl, ()))
+        k: int | None = None
         if self.ablation is not None:
             from scmd.data.shard import Example
+            # The reader's CAPABILITY (spans is None vs a list) must survive the round trip
+            # through `Example`, whose `spans` field cannot hold None — so it is remembered here
+            # and re-applied after. `DepsRemoved` returns `spans=()` (the rewrite shifts every
+            # position), which correctly reads back as "capability, zero spans".
+            had_spans = ex["spans"] is not None
             e = Example(decl=decl, target=ex["target"], proof=ex["proof"],
-                        premises=ex["premises"], deps=ex["deps"])
-            e = self.ablation.apply(e, tokenizer=None, vocab_size=self.vocab_size)
+                        premises=ex["premises"], deps=ex["deps"], spans=ex["spans"] or ())
+            if self.tokenizer is None and _needs_tokenizer(self.ablation):
+                raise DatasetError(
+                    f"{type(self.ablation).__name__} rewrites premise TEXT and this dataset was "
+                    "built with tokenizer=None. Pass `tokenizer=` — `ShardSource.from_host` has "
+                    "one already. Running it without would silently produce the UNABLATED arm, "
+                    "which is the defect `gold_only` shipped with for the life of the project.")
+            e = self.ablation.apply(e, tokenizer=self.tokenizer, vocab_size=self.vocab_size)
             ex = {"decl": e.decl, "target": e.target, "proof": e.proof,
-                  "premises": e.premises, "deps": list(e.deps)}
+                  "premises": e.premises, "deps": list(e.deps),
+                  "spans": list(e.spans) if had_spans else None}
+            # THE ARITY THE ABLATION ASKS FOR, IF IT ASKS — and it is asked of the POST-`apply`
+            # example, which is what `assemble` will see. `assemble`'s `k` "overrides the draw, for
+            # the ablations that hold arity fixed", and nothing here passed it: `gold_only`, whose
+            # whole definition is "no distractors", drew the same K ~ U{8,16,32,64} slate as its
+            # control and was indistinguishable from it in every run this project has ever made.
+            # `getattr` rather than a method on the protocol, because three of the four ablations
+            # have no arity to state and should not have to say so.
+            over = getattr(self.ablation, "k_override", None)
+            if over is not None:
+                k = over(e)
+        if k is None and self.k_choices is not None:
+            k = choose_k(self.spec.run_seed, self.spec.epoch, i, self.k_choices)
         return assemble(ex, pools=self.pools, slot_tokens=self.slot_tokens,
                         vocab_size=self.vocab_size, names=self.names,
                         hard=self.hard_by_decl.get(decl, ()),
                         progress=self.spec.progress, seed=self.spec.run_seed,
-                        epoch=self.spec.epoch, example_id=i, lp=self.lp)
+                        epoch=self.spec.epoch, example_id=i, k=k, lp=self.lp)
 
     def torch_dataset(self) -> Any:
         """A `torch.utils.data.Dataset` view, for hosts that have torch."""
@@ -156,7 +235,8 @@ def build_slot_tokens(premise_rests: Mapping[str, str], tokenizer: Any, *,
 
 
 def collate(batch: Sequence[Assembled], *, pad_id: int, k_max: int = K_MAX, lp: int = LP,
-            lt: int = LT, ly: int = LY) -> dict[str, Any]:
+            lt: int = LT, ly: int = LY, dep_index: Mapping[str, Any] | None = None,
+            sig_index: Mapping[str, Any] | None = None) -> dict[str, Any]:
     """Pad a batch to the fixed geometry and mark what is real.
 
     Five arrays and two masks. `premise_mask` is the one GAP-M3-001 is about: slots past this
@@ -188,9 +268,35 @@ def collate(batch: Sequence[Assembled], *, pad_id: int, k_max: int = K_MAX, lp: 
             prem[b, s, :len(toks)] = toks
             prem_len[b, s] = len(toks)
             prem_mask[b, s] = True
-    return {"target": target, "target_mask": tgt_mask, "proof": proof, "proof_mask": proof_mask,
-            "premise": prem, "premise_len": prem_len, "premise_mask": prem_mask, "k": ks,
-            "decls": [a.decl for a in batch]}
+    out = {"target": target, "target_mask": tgt_mask, "proof": proof, "proof_mask": proof_mask,
+           "premise": prem, "premise_len": prem_len, "premise_mask": prem_mask, "k": ks,
+           "decls": [a.decl for a in batch]}
+    # S25: the `spans` key is shipped on CAPABILITY, not content — every row of a spans-bearing
+    # shard carries a list (possibly empty), every row of a pre-S25 shard carries None, and a
+    # batch mixes the two only if someone concatenates readers, which nothing does. A key-less
+    # batch is what keeps `MdlmObjective`'s `p_tac > 0` refusal live for corpus_v2; an all-empty
+    # batch (`[[], …]`) is a term-proof batch `corrupt` handles row-wise. The value is plain
+    # lists of pairs — exactly what `scmd.model.objective.batch_spans` consumes — and it must
+    # NEVER reach torch's `default_collate`, which would zip it (the GAP-M5-011 prefetcher note
+    # in `torch_collate`).
+    if all(a.spans is not None for a in batch):
+        out["spans"] = [[(int(s), int(e)) for s, e in a.spans] for a in batch]
+    # S30: the two run-time channels, shipped on CAPABILITY exactly like `spans` — no index, no
+    # key, so every pre-S30 golden stays byte-stable and a `set`-encoder run never carries a
+    # channel it would be an error to receive (`Scmd.encode` refuses both ways). Computed here and
+    # not in the shard because the slate is re-drawn per epoch; keyed by the REAL names, which the
+    # model never sees — `slot_adj` is library structure, `slot_sig` is the statements' own
+    # signatures. Node 0 is the target: edgeless in `slot_adj` (the leakage rule — see
+    # `scmd.data.depgraph`), its own atoms in `slot_sig`.
+    if dep_index is not None:
+        from scmd.data.depgraph import slot_adjacency
+        out["slot_adj"] = np.stack([
+            slot_adjacency(a.decl, a.names, dep_index, k_max=k_max) for a in batch])
+    if sig_index is not None:
+        from scmd.data.depgraph import slot_sig_ids
+        out["slot_sig"] = np.stack([
+            slot_sig_ids(a.decl, a.names, sig_index, k_max=k_max) for a in batch])
+    return out
 
 
 #: The golden batch's coordinates. Fixed here rather than passed in, because the artifact's whole
@@ -227,8 +333,24 @@ def write_golden(path: Any, batch: Mapping[str, Any]) -> Any:
 
     p = Path(path)
     p.parent.mkdir(parents=True, exist_ok=True)
+    out = dict(batch)
+    # S25: a ragged `spans` key cannot go through a bare `np.asarray` (it would build an object
+    # array on some shapes and crash on others). The golden reader is corpus_v2, so today the key
+    # never appears and `batch_golden.npz` is byte-stable across S25; the flat-pairs + offsets
+    # encoding below is for the day a spans-bearing golden is pinned, so that day is a decision
+    # and not a crash.
+    spans = out.pop("spans", None)
+    if spans is not None:
+        flat: list[int] = []
+        offs: list[int] = [0]
+        for row in spans:
+            for s, e in row:
+                flat.extend((int(s), int(e)))
+            offs.append(len(flat))
+        out["spans_flat"] = np.asarray(flat, dtype=np.int32)
+        out["spans_off"] = np.asarray(offs, dtype=np.int64)
     np.savez_compressed(p, **{k: (np.asarray(v) if k != "decls" else np.asarray(v, dtype=object))
-                              for k, v in batch.items()})
+                              for k, v in out.items()})
     return p
 
 
@@ -248,6 +370,11 @@ def torch_collate(batch: Sequence[Assembled], **kw: Any) -> dict[str, Any]:
 
     Masks stay `bool`. Only the integer arrays move, and `int64` is what every torch op that INDEXES
     with them requires.
+
+    The `spans` key (S25) is a plain list of pair-lists and passes through UNTOUCHED — lists lack
+    `.dtype`. A future `DataLoader` prefetcher (GAP-M5-011's deferred fix) must keep it away from
+    torch's `default_collate`, which would zip the rows into tensors of the wrong shape;
+    `batch_spans` at the objective is the one consumer and it wants the lists.
     """
     import torch
 

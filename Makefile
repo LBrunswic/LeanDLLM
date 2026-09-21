@@ -19,13 +19,15 @@ PYTEST  ?= $(PY) -m pytest
 export PYTHONNOUSERSITE = 1
 
 .DEFAULT_GOAL := help
-.PHONY: help test test-fast test-lean test-gpu test-all lint fmt doctor \
+.PHONY: signature-keys signature-tokens signature-ranking signature-modelview \
+        signature-match slot-buckets \
+        help test test-fast test-lean test-gpu test-all lint fmt doctor s26-measure report-S26 \
         report report-S0b report-S2 report-S3 corpus deps canon index verify hooks clean \
         fixtures-review s8b-measure report-S8b s9-measure report-S9 s10-measure report-S10 \
         s11-measure report-S11 s12-measure report-S12 s13-measure report-S13 serve freeze \
         s14-gate report-S14 s15-measure s15-lean s15-oracle report-S15 \
-        s23-measure s23-lean report-S23 \
-        sync-node1 bootstrap-node1
+        s23-measure s23-lean report-S23 s21-measure report-S21 s22-preflight \
+        sync-node1 bootstrap-node1 fleet fleet-check fleet-probe
 
 help:  ## show this help
 	@grep -hE '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) \
@@ -143,11 +145,35 @@ lean-probes: ## references/lean/: re-run every probe and record the replies
 lean-probes-force: ## as above, accepting a changed reply (the toolchain or a probe moved)
 	$(PY) -m scmd.lean.cli probes --write --force
 
+# Needs NOTHING — no GPU, no Lean, no `$data_root`. `references/train/`'s probes are LAYER 1: they
+# recompute a statistic from a frozen, sha256-digested input, so they run in seconds on any host.
+# That is the whole reason the fourth KB is affordable at all; the expensive evidence was already
+# paid for by the runs, and these only re-derive from it. A DIFF here is a fact about an ARTIFACT
+# having been re-measured, which is why `--force` is required to record one.
+train-probes: ## references/train/: recompute every derived probe and record it
+	$(PY) tools/measure/train_probes.py --write
+
+train-probes-force: ## as above, accepting a changed observation (an input artifact moved)
+	$(PY) tools/measure/train_probes.py --write --force
+
 index: ## regenerate reports/SCOREBOARD.md
 	$(PY) tools/scoreboard.py index
 
 verify: ## re-derive every report and fail on drift (also runs in pre-commit)
 	$(PY) tools/scoreboard.py verify reports
+
+# ── the fleet ────────────────────────────────────────────────────────────────────────────────────
+# `doc/fleet.md` is the inventory. `config/fleet.toml` is what the code reads.
+fleet: ## the fleet as the dispatcher sees it — one line per card, with its exact launch prefix
+	$(PY) -m scmd.bench.fleet show
+
+fleet-check: ## config/hosts/*.toml against config/fleet.toml. Non-zero on any disagreement
+	$(PY) -m scmd.bench.fleet check
+
+# NOT in `test`, and not a gate: it needs the network and other people's machines. Run it when
+# `fleet-check` is green and a placement still behaves as though it landed somewhere else.
+fleet-probe: ## ssh each machine and compare declared hardware against measured. Allocates no GPU
+	$(PY) -m scmd.bench.fleet probe
 
 # ── environment ──────────────────────────────────────────────────────────────────────────────────
 doctor: ## resolved host config, env lock, tier matrix — the first thing a bug report includes
@@ -183,7 +209,155 @@ f2-gate: ## S6: premise.under_lp_frac — GAP-F2-001's gate over the real premis
 	$(PY) -m scmd.data.cli --pure f2-gate
 
 shards: ## S6's once-only build: records + deps -> shards, splits, and every S6 gate
-	$(PY) -m scmd.data.cli --pure build
+	$(PY) -m scmd.data.cli --pure build $(if $(OUT),--out $(OUT))
+
+# ── GAP-RUNS-016: the per-tier re-encode ───────────────────────────────────────
+# The MAIN tier pairs with ms32k (§8.1) and no ms32k shard ever existed — `--which` defaults to
+# the pilot's ms16k and `make shards` without OUT= writes corpus_v2 IN PLACE. This target is the
+# maintainer's 2026-08-16 decision executed: an explicit sibling, corpus_v2 never written to
+# (its manifest sha is pinned by S8b's report and every v2 checkpoint). First built 2026-08-16:
+# 193,249 examples, corpus_id 37a4dffa1fb8eb4e, S6-suite green.
+shards-v2-ms32k: ## GAP-RUNS-016: the main tier's ms32k sibling of corpus_v2. node1, ~10 min
+	$(PY) -m scmd.data.cli --pure build --which ms32k \
+	  --out $$($(PY) -m scmd.data.cli data-path shards_v2_ms32k)
+
+shards-v2-ms16ks: ## S30: the two signature-channel siblings of corpus_v2 (tele + d8). node1, ~20 min
+	$(PY) -m scmd.data.cli --pure build --which ms16ks --sig tele \
+	  --out $$($(PY) -m scmd.data.cli data-path shards_v2_ms16ks_tele)
+	$(PY) -m scmd.data.cli --pure build --which ms16ks --sig d8 \
+	  --out $$($(PY) -m scmd.data.cli data-path shards_v2_ms16ks_d8)
+
+# ── S21 / P10: the corpus_v3 freeze ────────────────────────────────────────────
+# WHY THESE PATHS ARE VARIABLES AND NOT `data-path` LOOKUPS. corpus_v3's inputs live in a tree the
+# path registry does not know: `corpus-path extract` still answers `extract_v2` and `data-path
+# shards` still answers `corpus_v2`, because those keys name the corpus that is FROZEN and moving
+# them would re-point every committed S6/S8b figure at a different artifact. The v3 sweep was run
+# with explicit `--out`s for that reason. So the paths are named once, here, overridable, which is
+# the same bargain the rest of this file makes: the point is that the command that produced a
+# committed figure is recoverable, not that no path is ever written down.
+V3_CORPUS ?= /data/scmd/corpus/v3d
+V3_SHARD  ?= /data/scmd/shards/corpus_v3
+V3_HOST   ?= node1
+
+# `--out` IS MANDATORY AND ITS OMISSION IS DESTRUCTIVE: without it `build` resolves to
+# `$$data_root/shards/corpus_v2` and every write is an unconditional `write_text`. There is no
+# overwrite guard.
+s21-measure: ## S21's two measurement passes: the corpus_v3 freeze build, then f2. node1, ~2.5 h
+	$(PY) -m scmd.data.cli --host $(V3_HOST) build \
+	  --records   $(V3_CORPUS)/extract/records.jsonl \
+	  --deps      $(V3_CORPUS)/deps/deps.jsonl \
+	  --hypo-bank $(V3_CORPUS)/hypo/hypo.jsonl \
+	  --names-dir $(V3_CORPUS)/names \
+	  --out       $(V3_SHARD)
+	$(PY) -m scmd.data.cli --host $(V3_HOST) f2-gate \
+	  --records $(V3_CORPUS)/extract/records.jsonl \
+	  --deps    $(V3_CORPUS)/deps/deps.jsonl \
+	  --bank    $(V3_CORPUS)/hypo \
+	  --out     $(V3_CORPUS)/f2
+
+# 12 of `[S21]`'s 13 required rows come from the build and the 13th — `premise.under_lp_frac` —
+# from f2, and `--measurements` takes ONE file, which is why the merge is not optional.
+report-S21: ## S21's evidence chain: the suite and the report. Run `make s21-measure` first (node1)
+	$(PY) -m scmd.lean.cli merge-measurements \
+	  $(V3_CORPUS)/f2/measurements.json \
+	  $(V3_SHARD)/measurements.json --out /tmp/s21_all.json
+	$(MAKE) report STAGE=S21 MODULE=M2 TIERS=unit,cpu,lean,measure \
+	  MEASUREMENTS=/tmp/s21_all.json GAPS=reports/gaps/S21.json
+
+# ── S22 ────────────────────────────────────────────────────────────────────────
+# THE PREFLIGHT IS NOT OPTIONAL AND COSTS A SECOND. `[S22].ambient_version_required = 2` was
+# pre-registered and read by no code until S21f (GAP-RUNS-018) — the row whose whole job is to stop
+# a multi-day GPU run from training on the wrong corpus. It refuses corpus_v2 (ambient version 1)
+# and refuses an UNREGISTERED shard, which is not hypothetical: `corpus_v3_probe_v2bank` sits beside
+# the frozen shard, same builder and same boundary, superseded.
+s22-preflight: ## [S22]: refuse the pilot unless shards/corpus_v3 is the frozen, ambient-2 corpus
+	$(PY) -m scmd.train.cli --host $(V3_HOST) corpus-preflight --stage S22 --shard corpus_v3
+
+# ── S32 · corpus_v4 ────────────────────────────────────────────────────────────
+# THE SAME BARGAIN THE V3_* BLOCK MAKES: the paths are named once, here, overridable, because the
+# point is that the command which produced a committed figure is recoverable — not that no path is
+# ever written down. corpus_v4 re-runs the `deps` phase ONLY; `v3d/extract` and `v3d/names` are its
+# inputs unchanged, which is why `V4_EXTRACT` points into the v3 tree and is not a typo.
+V4_DEPS    ?= /data/scmd/corpus/deps_v4
+V4_EXTRACT ?= /data/scmd/corpus/v3d/extract
+V4_SHARD   ?= /data/scmd/shards/corpus_v4
+V4_TOK     ?= ms16kv4
+V4_HOST    ?= node1
+#: The 14 sources `config/sources/v4-exclusions.json` names. Spelled here because `--skip` takes
+#: names, and derived from the ledger by `make v4-skip` so the two cannot drift silently.
+V4_SKIP    ?= $(shell $(PY) -c "from scmd.common.paths import source_exclusions; print(' '.join(sorted(source_exclusions(corpus='v4'))))")
+
+v4-skip: ## print the sources the v4 ledger excludes, as `--skip` takes them
+	@echo $(V4_SKIP)
+
+# ~13-17 h at 8 workers. EIGHT, not 16: a REPL worker that RETAINS every environment it elaborates
+# is not the corpus pool `recommend_workers` measures, and 16 of them killed a worker at 8.3 GB.
+v4-deps: ## S32 step 1: deps_v4 — resolve-deps over the elaborator population. node1, ~13-17 h
+	$(PY) tools/corpus/sweep_sources.py --out $(V4_DEPS) --host $(V4_HOST) \
+	  --phase deps --population elaborator -w 8 --skip $(V4_SKIP)
+
+# The control decides whether the pass above is interpretable at all, so it runs BEFORE the screen
+# and before the build — not as a post-hoc reassurance.
+v4-control: ## S32 step 2: the narrow pass ⊆ the widened one, identity on the intersection
+	$(PY) tools/corpus/deps_population_control.py \
+	  --old /data/scmd/corpus/v3d/deps/deps.jsonl --new $(V4_DEPS)/deps/deps.jsonl \
+	  --records $(V4_EXTRACT)/records.jsonl --out $(V4_DEPS)/control.json
+
+v4-screen: ## S32 step 3: the gold oracle over the REPAIRED rows; emits the drop list. ~1.5 h at 8
+	$(PY) tools/corpus/gold_screen.py --old /data/scmd/corpus/v3d/deps/deps.jsonl \
+	  --new $(V4_DEPS)/deps/deps.jsonl --records $(V4_EXTRACT)/records.jsonl \
+	  --shards 8 --host $(V4_HOST) --names-dir /data/scmd/corpus/v3d/names \
+	  --out $(V4_DEPS)/screen
+
+# `--out` IS MANDATORY AND ITS OMISSION IS DESTRUCTIVE: without it `build` resolves to
+# `$$data_root/shards/corpus_v2` and every write is an unconditional `write_text`. There is no
+# overwrite guard. The same warning the V3 block carries, for the same reason.
+#
+# `--which $(V4_TOK)` and `--which` on f2 are not optional either: `premise.under_lp_frac` counts
+# TOKENS, so measuring it under ms16k while the shard is built with ms16kv4 arbitrates `[S8b]`'s
+# ladder on a budget the corpus does not have.
+v4-build: ## S32 step 6: build shards/corpus_v4 under the screens, then f2. node1, ~1 h
+	$(PY) -m scmd.data.cli --host $(V4_HOST) build \
+	  --records   $(V4_EXTRACT)/records.jsonl \
+	  --deps      $(V4_DEPS)/deps/deps.jsonl \
+	  --names-dir /data/scmd/corpus/v3d/names \
+	  --which     $(V4_TOK) --refuse-unk \
+	  --drop-list $(V4_DEPS)/screen/drop_list.json \
+	  --out       $(V4_SHARD)
+	$(PY) -m scmd.data.cli --host $(V4_HOST) f2-gate \
+	  --records $(V4_EXTRACT)/records.jsonl --deps $(V4_DEPS)/deps/deps.jsonl \
+	  --which $(V4_TOK) --out $(V4_DEPS)/f2
+
+# NO `GAPS=` YET, AND THAT IS DELIBERATE RATHER THAN AN OMISSION. `cmd_emit` defaults `gaps` to
+# `[]` and only refuses when a COMMITTED ledger differs from what was passed — so with no
+# `reports/gaps/S32.json` this target works, and passing the flag would make it crash on a missing
+# file. Creating an empty ledger instead would make S32 a fourth ORPHAN_LEDGER and turn a pinned
+# test red for a stage that has filed no gaps: "a new one means a stage started filing gaps", and
+# S32 has not. When it files its first, the ledger and this flag land in the SAME commit, which is
+# the ledger-first discipline `test_the_committed_report_carries_the_gap_ledger_it_was_emitted_from`
+# enforces anyway.
+report-S32: ## S32's evidence chain: merge the two measurement files, run the suite, render
+	$(PY) -m scmd.lean.cli merge-measurements \
+	  $(V4_DEPS)/f2/measurements.json $(V4_SHARD)/measurements.json --out /tmp/s32_all.json
+	$(MAKE) report STAGE=S32 MODULE=M2 TIERS=unit,cpu,lean,measure \
+	  MEASUREMENTS=/tmp/s32_all.json
+
+# ── S25 ────────────────────────────────────────────────────────────────────────
+# corpus_v2s: the v2 inputs through the S25 builder — five legacy arrays byte-identical
+# ([S25].v2_array_identity is the gate), the sixth carrying tactic spans. node1, ~25 min.
+# corpus_v2 itself is NEVER written to; the paths come from `data-path`, never spelled (WR-21).
+corpus-v2s: ## [S25]: rebuild the v2 inputs with spans into $data_root/shards/corpus_v2s
+	$(PY) -m scmd.data.cli --pure build --out $$($(PY) -m scmd.data.cli data-path shards_v2s)
+
+spans-audit: ## [S25]: bytes, the v2 identity, the seeded re-derivation, and the mask rows
+	$(PY) -m scmd.data.cli --pure spans-audit \
+	  --shard $$($(PY) -m scmd.data.cli data-path shards_v2s) \
+	  --against $$($(PY) -m scmd.data.cli data-path shards --file manifest.json)
+
+report-S25: ## S25's evidence chain: the audit rows (+ the smoke rows when taken), suite, report
+	$(MAKE) report STAGE=S25 MODULE=M2 TIERS=unit,cpu,measure,gpu24 \
+	  MEASUREMENTS=$(or $(MEASUREMENTS),$$($(PY) -m scmd.data.cli data-path s25 --file measurements.json)) \
+	  GAPS=reports/gaps/S25.json
 
 report-S6: ## S6's evidence chain: both passes' measurements, the suite, the report
 	$(PY) -m scmd.lean.cli merge-measurements \
@@ -316,6 +490,18 @@ report-S23: ## S23's evidence chain: the suite and the report. Run `make s23-lea
 	$(MAKE) report STAGE=S23 MODULE=M9 TIERS=unit,cpu \
 	  MEASUREMENTS=$$($(PY) -m scmd.eval.cli data-path --stage S23 --file measurements.json)
 
+# ── S26 ────────────────────────────────────────────────────────────────────────
+# The CPU rows (tactic completeness, frozen bytes, CARD figures) always run; the corpus rows —
+# round-trip and the two [S5]-hazard span rows on the completed twins — need S2's records.jsonl
+# and S3's deps.jsonl and are skipped with a loud NOT MEASURED where absent, leaving the report
+# INCOMPLETE. Both hosts carry the inputs; the pass attests host + what it read (WR-30).
+s26-measure: ## [S26]: completeness, frozen bytes, and the twins' corpus rows
+	$(PY) -m scmd.tok.cli s26-measure
+
+report-S26: ## S26's evidence chain: the s26 pass output, suite, report
+	$(MAKE) report STAGE=S26 MODULE=M4 TIERS=unit,cpu,measure \
+	  MEASUREMENTS=$$($(PY) -m scmd.tok.cli tok-path s26 --file measurements.json)
+
 # ── S16 ────────────────────────────────────────────────────────────────────────
 # THE ONLY TARGET HERE THAT TAKES HOURS IS `s16-smoke`, AND IT IS NOT IN THE REPORT CHAIN — three
 # 20-epoch arms, ~7.6 h each, sequential because the two R4 arms cannot co-reside on one card.
@@ -350,6 +536,31 @@ report-S16: ## S16's evidence chain: the suite and the report. Run `make s16-mea
 	$(MAKE) report STAGE=S16 MODULE=runs TIERS=unit,cpu,lean,gpu,gpu24,measure \
 	  MEASUREMENTS=$$($(PY) -m scmd.report.cli data-path --stage S16 --file measurements.json) \
 	  GAPS=reports/gaps/S16.json
+
+# ── S18 ────────────────────────────────────────────────────────────────────────
+# THE RUN IS THE 3.96-DAY SPEND AND IT IS NOT IN THIS CHAIN (`plan/queue/2026-08-10-node1-main150m.toml`,
+# finished 2026-08-16 12:59:47Z). Neither is the evaluation campaign that produces the eval rows'
+# inputs — `plan/queue/2026-08-16-node1-main150m-eval.toml`, ~24 h of sampling, pooled verification and
+# held-out loss through `tools/measure/`, pre-registered at tests/fixtures/main150m_eval_prereg.json.
+# `s18-measure` READS what both wrote; it is seconds, opens no card and runs no Lean.
+#
+# `run.peak_vram_gb` SHIPS RED BY DECISION (GAP-RUNS-015, reports/gaps/S18.json): the pin derives a
+# training peak from a bench that never allocates optimizer state, the run exceeded it at step 2, and
+# the bar is not moved after the measurement it governs. Expect `s18-measure` to exit 1 for it.
+s18-measure: ## [S18]: the four rows + companions from the store and the campaign's verdict shards
+	$(PY) -m scmd.report.cli s18-gate --run $(or $(RUN),s18-main150m) \
+	  $(if $(VERDICTS_FILE),--verdicts-file $(VERDICTS_FILE)) \
+	  $(if $(VERDICTS_NOVEL),--verdicts-novel $(VERDICTS_NOVEL)) \
+	  $(if $(VERDICTS_TEMPORAL),--verdicts-temporal $(VERDICTS_TEMPORAL)) \
+	  $(if $(PILOT_VERDICTS_NOVEL),--pilot-verdicts-novel $(PILOT_VERDICTS_NOVEL)) \
+	  $(if $(PILOT_STRATA),--pilot-strata-from $(PILOT_STRATA)) \
+	  $(if $(HELDOUT),--heldout-from $(HELDOUT)) $(if $(PILOT_HELDOUT),--pilot-heldout-from $(PILOT_HELDOUT)) \
+	  $(if $(GOLD_CONTROL),--gold-control-from $(GOLD_CONTROL))
+
+report-S18: ## S18's evidence chain: the suite (all tiers, node1) and the report. Run `make s18-measure` first
+	$(MAKE) report STAGE=S18 MODULE=runs TIERS=unit,cpu,lean,gpu,gpu24,measure \
+	  MEASUREMENTS=$$($(PY) -m scmd.report.cli data-path --stage S18 --file measurements.json) \
+	  GAPS=reports/gaps/S18.json
 
 # ── S13 ──────────────────────────────────────────────────────────────────────────────────────────
 # The only stage whose gate needs neither a GPU, a corpus, nor Lean: `[S13]` requires `unit, cpu`
@@ -403,7 +614,7 @@ s12-measure: ## S12: store write overhead and query latency (add --mfu-from on n
 report-S12: ## S12's evidence chain: the suite and the report. Run `make s12-measure` first
 	$(MAKE) report STAGE=S12 MODULE=M5 TIERS=unit,cpu,gpu24 \
 	  MEASUREMENTS=$$($(PY) -m scmd.train.cli data-path --stage S12 --file measurements.json) \
-	  GAPS=reports/gaps/S12.json
+	  GAPS=reports/gaps/S25.json
 
 s8b-measure: ## S8b's measurement passes: f2 + assemble. Non-zero on a failing row, by design
 	$(PY) -m scmd.data.cli f2-gate --bank $$($(PY) -m scmd.lean.cli corpus-path hypo)
@@ -431,6 +642,51 @@ report-S8: ## S8's evidence chain: the assembler pass, the suite, the report
 # 20 workers on node1. Nothing downstream may freeze `Lp` until `hyp-gate` reports.
 hypo-bank: ## S7b: every cited premise as a VERIFIED binder type. WORKERS=20, resumable, ~50 min
 	$(PY) -m scmd.lean.cli hypo-bank -w $(or $(WORKERS),20)
+
+# ── the signature-tokenization investigation (report-only; moves no gate) ──────────────────────
+# Lean already tokenises a type — `DiscrTree` — and `doc/signature-tokenization.md` is the reading.
+# `signature-keys` needs Lean and is the only slow-ish rung at 85.7 s for all 110,181 premises,
+# because `#discr_tree_key`'s `getType` is a `getConstInfo` lookup and never elaborates. The other
+# three are CPU-only and read committed artifacts. Fixtures land in `tests/fixtures/` by hand and
+# are pinned by `tests/unit/test_measure_signature_{keys,ranking}.py`.
+signature-keys: ## DiscrTree key path per cited premise. Lean, one session, ~90 s
+	$(PY) tools/measure/signature_keys.py
+
+sigkeys-export: ## S30's signature-key bank (cli corpus-path sigkeys): conclusion d8 + telescope d4 paths, cited universe UNION the corpus_v2 targets. Lean, one session
+	$(PY) tools/measure/signature_keys.py --export --keep 8 --tele-keep 4 \
+	  --names-file $$($(PY) -c "from scmd.common.paths import load_host_config; print(load_host_config().data_root + '/shards/corpus_v2/decls.txt')")
+
+shards-v2-ms16ks-cdepth: ## S33: the content-depth siblings of corpus_v2 — both renderings plus the matched control. node1, ~30 min
+	$(PY) -m scmd.data.cli --pure build --which ms16ks --sig cdepth \
+	  --out $$($(PY) -m scmd.data.cli data-path shards_v2_ms16ks_cdepth)
+	$(PY) -m scmd.data.cli --pure build --which ms16ks --sig cdepthground \
+	  --out $$($(PY) -m scmd.data.cli data-path shards_v2_ms16ks_cdepthground)
+	$(PY) -m scmd.data.cli --pure build --which ms16ks --sig cdepthrand \
+	  --out $$($(PY) -m scmd.data.cli data-path shards_v2_ms16ks_cdepthrand)
+
+sigkeys-cdepth-export: ## S33's CONTENT-DEPTH bank (cli corpus-path sigkeys-cdepth): same population, same alphabet as sigkeys-export, budget spent on application arguments. Lean, one session, ~1.5 h
+	$(PY) tools/measure/signature_keys.py --export --content-depth --cdepth-budget 3 \
+	  --names-file $$($(PY) -c "from scmd.common.paths import load_host_config; print(load_host_config().data_root + '/shards/corpus_v2/decls.txt')")
+
+signature-tokens: ## what each encoding costs against the pad already in a slot. CPU, ~80 s
+	$(PY) tools/measure/signature_tokens.py
+
+signature-ranking: ## typed vs lexical vs hybrid premise ranking. CPU, ~12 min. THREE STEPS:
+	$(PY) tools/measure/signature_ranking.py --emit-query-names /tmp/scmd_qnames.txt
+	$(PY) tools/measure/signature_keys.py --names-file /tmp/scmd_qnames.txt --query-targets
+	$(PY) tools/measure/signature_ranking.py
+
+signature-modelview: ## the same arms in the information state the MODEL is in. CPU, ~13 min
+	$(PY) tools/measure/signature_ranking.py --modelview
+
+signature-match: ## a real DiscrTree + getMatch, the exact? query. Lean, ~30 s
+	$(PY) tools/measure/signature_match.py
+
+# WITHDRAWN 2026-08-17 (maintainer): heterogeneous slot widths buy a constant factor and need a
+# capacity rule they do not have. Kept runnable because its leakage measurement is evidence anyone
+# revisiting packing will want, but nothing is built on it.
+slot-buckets: ## [withdrawn] were heterogeneous slot widths worth building? CPU, ~15 s
+	$(PY) tools/measure/slot_buckets.py
 
 hypo-joint: ## S7b: do K premises from K different files elaborate in ONE scope? Lean, ~2 min
 	$(PY) -m scmd.lean.cli hypo-joint -k $(or $(K),64) --groups $(or $(GROUPS),50) \
@@ -462,3 +718,66 @@ report-S7b: ## S7b's evidence chain: the hypothesis gate, the suite, the report
 	$(MAKE) report STAGE=S7b MODULE=M2 TIERS=unit,cpu,lean,measure \
 	  MEASUREMENTS=$$($(PY) -m scmd.data.cli data-path hyp --file measurements.json) \
 	  GAPS=reports/gaps/S7b.json
+
+# `gpu24` IS IN THIS LIST BECAUSE `[S27].required_tiers = ["all"]`, which `tools/scoreboard.py`
+# expands to {unit, cpu, lean, gpu, gpu24, measure}. It shipped without it, so this target emitted
+# INCOMPLETE BY CONSTRUCTION -- the stage could never gain a row however well its 26 measurements
+# read. Same shape as WR-115 one layer down: the machinery that turns a pass into a row could not.
+report-S27: ## S27's evidence chain: the suite and the report. The queue's s27-emit job runs first
+	$(MAKE) report STAGE=S27 MODULE=runs TIERS=unit,cpu,lean,gpu,gpu24,measure \
+	  MEASUREMENTS=$$($(PY) -m scmd.report.cli data-path --stage S27 --file measurements.json) \
+	  GAPS=reports/gaps/S27.json
+
+# No `GAPS=`: `reports/gaps/S29.json` does not exist, and `cmd_emit`'s ledger refusal fires only
+# when one does. If S29 ever gains a ledger, this target gains the flag in the same commit --
+# passing nothing against an existing ledger is what that refusal is there to catch.
+report-S29: ## S29's evidence chain: the suite and the report. The queue's s29-emit job runs first
+	$(MAKE) report STAGE=S29 MODULE=runs TIERS=unit,cpu,lean,gpu,gpu24,measure \
+	  MEASUREMENTS=$$($(PY) -m scmd.report.cli data-path --stage S29 --file measurements.json)
+
+# S30/S31 — the WL-channel campaign. Same rule as S29: no `GAPS=` until a ledger exists, and the
+# recipe may only merge measurements and emit (WR-45); every producer runs in the stage's queue.
+s30-tok-measure: ## [S30]: the sig artifact's roundtrip/alignment/balance rows. CPU, ~10 min
+	$(PY) -m scmd.tok.cli s30-measure --pure
+
+s30-measure: ## [S30]: aggregate all five producers into the stage's rows (runs the model instruments inline)
+	$(PY) -m scmd.report.cli s30-gate
+
+report-S30: ## S30's evidence chain: the suite and the report. The queue's s30-emit job runs first
+	$(MAKE) report STAGE=S30 MODULE=runs TIERS=unit,cpu,lean,gpu,gpu24,measure \
+	  MEASUREMENTS=$$($(PY) -m scmd.report.cli data-path --stage S30 --file measurements.json)
+
+s33-measure: ## [S33]: the content-depth family's rows (shard rows, screen, twin deltas)
+	$(PY) -m scmd.report.cli s33-gate
+
+report-S33: ## S33's evidence chain. No gpu/gpu24: node1 has no card and the arms draw on a borrowed one
+	$(MAKE) report STAGE=S33 MODULE=runs TIERS=unit,cpu,lean,measure \
+	  MEASUREMENTS=$$($(PY) -m scmd.report.cli data-path --stage S33 --file measurements.json)
+
+s34-measure: ## [S34]: the dual-key readout rows (marker survival, structural, screen, twin deltas)
+	$(PY) -m scmd.report.cli s34-gate
+
+s34-survival: ## [S34]'s precondition: per-SLOT <sig> marker survival over every built sig shard
+	$(PY) tools/measure/sig_marker_survival.py
+
+report-S34: ## S34's evidence chain. Same tier list as S33, and for the same reason
+	$(MAKE) report STAGE=S34 MODULE=runs TIERS=unit,cpu,measure \
+	  MEASUREMENTS=$$($(PY) -m scmd.report.cli data-path --stage S34 --file measurements.json)
+
+s37-measure: ## [S37]: the twelve-arm pilot screen's rows (validity + the per-arm deltas)
+	$(PY) -m scmd.report.cli s37-gate
+
+report-S37: ## S37's evidence chain. No gpu24: two of three seeds ran on borrowed 5080s
+	$(MAKE) report STAGE=S37 MODULE=runs TIERS=unit,cpu,measure \
+	  MEASUREMENTS=$$($(PY) -m scmd.report.cli data-path --stage S37 --file measurements.json)
+
+s38-measure: ## [S38]: the attribution campaign's rows (the §9 ablations, the |BASE| dose curve)
+	$(PY) -m scmd.report.cli s38-gate
+
+report-S38: ## S38's evidence chain. No gpu24: every draw is node1's but no throughput row is claimed
+	$(MAKE) report STAGE=S38 MODULE=runs TIERS=unit,cpu,measure \
+	  MEASUREMENTS=$$($(PY) -m scmd.report.cli data-path --stage S38 --file measurements.json)
+
+report-S31: ## S31's evidence chain: the suite and the report. The queue's s31-emit job runs first
+	$(MAKE) report STAGE=S31 MODULE=runs TIERS=unit,cpu,lean,gpu,gpu24,measure \
+	  MEASUREMENTS=$$($(PY) -m scmd.report.cli data-path --stage S31 --file measurements.json)

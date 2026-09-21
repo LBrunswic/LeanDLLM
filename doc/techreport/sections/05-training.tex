@@ -20,14 +20,14 @@ peak LR & $6 \times 10^{-4}$ spec / $\mathbf{3 \times 10^{-4}}$ shipped\tnote{e}
 schedule & \multicolumn{2}{l}{cosine to $3 \times 10^{-5}$ floor; step-indexed closed form, no stateful scheduler} \\
 warmup & \multicolumn{2}{l}{2{,}000 optimizer steps, linear $(s{+}1)/2000$} \\
 grad clip & \multicolumn{2}{l}{1.0, on unscaled grads after accumulation; \emph{logged} norm is pre-clip} \\
-micro-batch $\times$ accum & $16 \times 4$ as shipped & $8 \times 8$ as shipped\tnote{d} \\
+micro-batch $\times$ accum & $16 \times 4$ as shipped & $8 \times 8$ as shipped\tnote{d}\,\tnote{f} \\
 effective batch & \multicolumn{2}{l}{64 examples} \\
-dropout & \multicolumn{2}{l}{0.0 encoder / 0.1 decoder} \\
+dropout & \multicolumn{2}{l}{0.0 encoder / 0.1 decoder specified; \textbf{0.0 / 0.0 as built}\tnote{h}} \\
 EMA & \multicolumn{2}{l}{0.999, updated once per optimizer step; \emph{evaluate the EMA weights}} \\
 precision & \multicolumn{2}{l}{bf16 autocast, fp32 master weights; EMA shadow in float64\tnote{b}} \\
 epochs & \multicolumn{2}{l}{100 (the C2 repetition budget)} \\
 steps/epoch & \multicolumn{2}{l}{\derived{2638} $= \lceil \num{168807}/64 \rceil$ over the train-side intersection; $\times 100 = \num{263800}$\tnote{c}} \\
-diffusion & \multicolumn{2}{l}{$t \sim U(0.001, 0.999)$, linear schedule, $1/t$ weight, $p_{\mathrm{tac}} = 0.5$} \\
+diffusion & \multicolumn{2}{l}{$t \sim U(0.001, 0.999)$, linear schedule, $1/t$ weight, $p_{\mathrm{tac}} = 0.5$ (\textbf{0.0} shipped\tnote{g})} \\
 sampling & \multicolumn{2}{l}{32 steps (eval) / 64 (final), confidence-ordered; 4 repair rounds} \\
 \bottomrule
 \end{tabular}
@@ -36,21 +36,35 @@ sampling & \multicolumn{2}{l}{32 steps (eval) / 64 (final), confidence-ordered; 
   rank (never name matching) and records it as a deviation from the paper.
 \item[b] A measured decision: the fp32-vs-fp64 shadow error table lives in \code{ema.py}, at a
   cost of 16 $\to$ 20 bytes/param.
-\item[c] Three values in sequence, and the last is the live one. \gapid{GAP-M5-001} recorded that
-  \code{gates.toml} pinned $2848/\num{284800}$ from the v1 parse count where the shipped shard gives
-  $\lceil \num{192836}/64 \rceil = 3014$; the S16 smoke ran at 3{,}014. The hold-out of
-  \cref{sec:training-holdout} then made the epoch \emph{smaller}, and 2{,}638 is what the R4 arms
-  run at.
+\item[c] Four values in sequence, and the last is the live one. \gapid{GAP-M5-001} recorded that
+  \code{gates.toml} pins --- still, and read by nothing --- $2848/\num{284800}$ from the v1 parse
+  count where the shipped shard gives $\lceil \num{192836}/64 \rceil = 3014$; the S16 smoke ran at
+  3{,}014. The hold-out of \cref{sec:training-holdout} then made the epoch \emph{smaller}, and
+  2{,}638 is what the two R4 arms and \code{s18-main150m} ran at. The main config as now shipped
+  (\code{corpus\_v2\_ms32k}, \num{169166} trainable rows, \gategate{S29}) gives
+  $\lceil \num{169166}/64 \rceil = 2644$ and \num{264400}.
 \item[d] The S9 re-measure at $L_p = 80$ found main-150M no longer fits at micro-batch 16 --- it
   was measured at 8 (\cref{tab:repin}), so reaching the 64-example effective batch needs
   $8 \times 8$ there, and \code{configs/main150m.toml} was corrected from a split that cannot run
   (\wrfind{WR-61}). The pilot ships $16 \times 4$ rather than \S8.2's $32 \times 2$, which is
   \gapid{GAP-M5-006}'s halving, measured free at a cost of 2.6\% per example.
-\item[e] \code{configs/pilot40m.toml} runs at \emph{half} \S8.2's specified pilot peak LR. Open
-  finding \wrfind{WR-60}: disclosed at the config site, deliberately unchanged, and now
-  corroborated by a run rather than by an argument --- the $6\mathrm{e}{-4}$ smoke arm is the one
-  with 19 of 547 buckets genuinely above the R8 baseline (\cref{sec:conv-smoke}). Corroborated is
-  weaker than chosen, and \S8.2 is still owed the line.
+\item[e] \code{configs/pilot40m.toml} runs at \emph{half} \S8.2's specified pilot peak LR.
+  \wrfind{WR-60}: the config records the \emph{decision} since 2026-08-13 (\code{475f024}) --- keep
+  $3\mathrm{e}{-4}$, because the $6\mathrm{e}{-4}$ smoke arm lost on loss (last-window mean 0.1973
+  against 0.2158, re-derived from \code{node1}'s store and in no committed report) and on stability
+  (19 of 547 post-warm-up buckets above $5\times$ the R8 baseline against 0; \cref{sec:conv-smoke}),
+  with two caveats stated in place: the sweep was not pre-registered, and one 20-epoch point is not
+  a pilot-length claim. The finding stays open only on \wrfind{WR-95} (two of the comment's
+  citations do not carry the figures they are cited for), and \S8.2 is still owed the line.
+\item[f] \code{configs/main150m.toml} has pointed at the ms32k re-encoding \code{corpus\_v2\_ms32k}
+  since 2026-08-16 (\gapid{GAP-RUNS-016}, \cref{sec:after-s18}) and carries \code{ckpt.retain = 64}
+  since 2026-08-10 (\gapid{GAP-RUNS-012}); the pilot config keeps 16.
+\item[g] Every run to date trains token-wise: \code{configs/base.toml} sets \code{p\_tac = 0.0} and
+  no tier overrides it, because the shipped shard carries no tactic spans (\gapid{GAP-RUNS-003},
+  \code{open-inherited-at-S16}; \cref{sec:objective}); \gategate{S25} is the pre-registered rung
+  that flips it.
+\item[h] \code{scmd/model/} carries no dropout module on this branch, so every run to date trained
+  at 0.0/0.0 whatever \S8.1 specifies (\cref{sec:arch}).
 \end{tablenotes}
 \end{threeparttable}
 \end{table}
@@ -63,7 +77,16 @@ is a measured gate rather than a convention (\gategate{S11}, \gategate{S12}, all
 \begin{itemize}[leftmargin=1.6em]
 \item \textbf{Bitwise resume across a process boundary.} Train 40 steps; train 20, checkpoint,
   restart in a \emph{new process}, train 20 more: parameters must satisfy \code{torch.equal},
-  not \code{allclose}. Measured \meas{exact}. The checkpoint format is tensors-only
+  not \code{allclose}. Measured \meas{exact} --- on the bare model (CPU, and in the \code{gpu24}
+  arm CUDA at the pilot tier). The program every real run executes, \code{torch.compile} plus the
+  cross-attention \code{BlockMask}, is \gategate{S9}'s still-untaken
+  \code{impl\_must\_pass\_s11\_resume}: the compile half holds (0 of 287 tensors, CPU,
+  \wrfind{WR-65}), the flex half needs CUDA, and the one CUDA attempt (2026-08-12, a transient unit
+  on an interpreter whose torch came from the orphaned user-site tree \cref{sec:training-ops} warns
+  about) failed in seconds and is recorded only in \code{node1}'s journal (\wrfind{WR-105}). The loop
+  did resume once in anger under both switches --- across the Xid~79 fault of \cref{sec:conv-fault},
+  from step \num{253248}, MFU 0.5697 against a pre-fault 0.5694 --- which is evidence that the path
+  works, not that it is bitwise. The checkpoint format is tensors-only
   (\code{weights\_only=True}) plus a sidecar meta file carrying RNG state and a
   \code{sampler\_index\_sha256} --- ``the single most consequential field in the file'' --- with
   an atomic write sequence that fsyncs both the file and its directory.
@@ -74,8 +97,10 @@ is a measured gate rather than a convention (\gategate{S11}, \gategate{S12}, all
 \item \textbf{EMA against a closed form.} $d^n t_0 + (1 - d^n) t$ in float64, gate $10^{-6}$,
   measured \meas{$2.1 \times 10^{-15}$}; the trainer cross-checks update count against step.
 \item \textbf{Crash-safe metrics.} Append-only JSONL is the record; SQLite (WAL) is a rebuildable
-  index. Write overhead measured \meas{0.02\%} against a 0.5\% gate; queries \meas{0.012\,ms}
-  against 50\,ms over a 3M-row store. \code{loss\_by\_t} is stored in ten $t$-buckets --- R8's
+  index. Write overhead measured \meas{0.016\%} against a 0.5\% gate; queries \meas{0.0108\,ms}
+  (best of 5) against 50\,ms, on a \num{200000}-row store --- the bound is written for 3M rows and
+  the query is an index seek whose cost does not grow with the table, which is why the row count is
+  a parameter of the measurement rather than its subject. \code{loss\_by\_t} is stored in ten $t$-buckets --- R8's
   only early detector --- and the logged gradient norm is gated to be \emph{pre-clip}, because a
   post-clip norm is capped at 1.0 by construction and would make R8's kill criterion
   undetectable.
@@ -86,12 +111,16 @@ is a measured gate rather than a convention (\gategate{S11}, \gategate{S12}, all
   first-class verdict beside \code{a\_wins}/\code{b\_wins}. The already-finished refusal conditions
   on \code{run.finished\_at is not None}, and \code{finished\_at} is written only by a systemd
   \code{ExecStopPost} unit that \textbf{does not exist on \code{node1}} --- so every run reads
-  \code{NULL} and the guard is inert; the running gate arm is additionally recorded
-  \code{is\_gate = 0}, so \code{--gate}'s own three refusals never applied to it either
-  (\wrfind{WR-71}, open). The rules for R4's pass@1 comparison \emph{are} in fact pre-registered ---
-  declared 10\,s before the run row existed --- so nothing about this pair is compromised. What is
-  absent is the mechanism that would make that true of the \emph{next} one without a human
-  checking a timestamp, which is the property this bullet claims.
+  \code{NULL} and the guard is inert --- 12 of the store's 15 runs still do, both completed R4
+  arms among them; the two R4 arms ran \code{is\_gate = 0}, so \code{--gate}'s own three refusals
+  never applied to them either, and \code{s18-main150m} (2026-08-12) is the first run that carried
+  \code{is\_gate = 1} (\wrfind{WR-71}, open; its cheap alternative --- the three rules copied into
+  \code{tests/fixtures/r4\_prereg.json} and checkable from a clone --- was taken 2026-08-07). The
+  rules for R4's pass@1 comparison \emph{were} in fact pre-registered --- declared 10\,s before the
+  run row existed --- so nothing about that pair was compromised, and the gate they served is now
+  retired (\cref{sec:intro-gate}). What is absent is the mechanism that would make that true of the
+  \emph{next} comparison without a human checking a timestamp, which is the property this bullet
+  claims.
 \end{itemize}
 
 \subsection{The hold-out the loop did not have}\label{sec:training-holdout}
@@ -135,7 +164,7 @@ One residual is latent rather than fixed, and it is the kind a name-keyed split 
 every duplicate's two records live in \emph{different files} --- while \code{cmd\_build} assigns a
 name to its \emph{first} record's file and \code{load\_deps} is \emph{last}-wins on the dep list.
 So a twin whose own file is held out would train, invisibly to \code{assert\_no\_leakage}, which
-compares name \emph{sets}. Measured 2026-08-07: all 8 names are currently train-side in all three
+compares name \emph{sets}. Measured 2026-08-07 (\code{hyperlolipop}): all 8 names are currently train-side in all three
 splits, so nothing is leaking today and nothing was repaired mid-flight; the mechanism is pinned by
 one green test and one \code{xfail(strict)}, and it fires on any re-split.
 
@@ -149,7 +178,8 @@ training near-twin at all, and together they are \derived{63\%} of the populatio
 in this report is computed over; and the train side compared against was each split's own, which is
 strictly larger than the three-way intersection the arms actually saw. Re-measured 2026-08-08
 against the \num{168807}-row intersection (Jaccard $\ge 0.9$ on the build's own \code{target\_text}
-signature, \code{tools/measure/holdout\_contamination.py}):
+signature, \code{tools/measure/holdout\_contamination.py}; \code{hyperlolipop},
+\code{tests/fixtures/holdout\_contamination.json}):
 
 \begin{center}\small
 \begin{tabular}{@{}lrl@{}}
@@ -177,29 +207,54 @@ are the same un-edited ms/step over a smaller epoch --- \emph{no model got faste
 happened \emph{while the row still passed} (72.62 sits inside the old band by 0.67\%), which is the
 strongest available form of the test \gategate{S9}'s deviation block states: would the re-pin have
 happened if the row had passed? It did pass, and the pin moved anyway, because the denominator moved.
+Both re-derivations were then read against runs: the SCMD pilot arm cost \meas{33.67}\,h $= 1.403$
+days over its \num{263800} steps (mean 459.5\,ms; \code{node1}, 2026-08-07 --- the [d] 1.377 days
+was 1.9\% optimistic, inside the band), so the sequential pilot pair is a \emph{measured} 2.81 days
+rather than a derived 2.75; and \code{s18-main150m} realised \meas{26.09} epochs/day, 100 epochs in
+3.83 days against the 3.96 derived here (\code{node1}, 2026-08-12 $\to$ 16; \cref{sec:after-s18}).
 
-\subsection{Operations on \code{node1}}
+\subsection{Operations on \code{node1}}\label{sec:training-ops}
 
-The runs live on a single machine (i9-14900K, 94\,GB, one RTX~4090; 161.4\,TFLOPS bf16 at spec,
-\meas{159.5} measured on a 63\,s GEMM after the fault of \cref{sec:conv-fault}). The environment is
-a conda env pinned by the project (a venv does not own its Python; a
+The runs live on a single machine (i9-14900K, 94\,GB, one RTX~4090; \meas{161.4}\,TFLOPS bf16
+measured at $8192^2$ --- the MFU denominator, \code{[hardware].peak\_tflops}, not the datasheet
+number --- and \meas{159.5} on a 63\,s GEMM after the fault of \cref{sec:conv-fault}). The
+environment is a conda env pinned by the project (a venv does not own its Python; a
 2026-07-30 system update proved it), with \code{PYTHONNOUSERSITE=1} mandatory. Supervision is
-\code{systemd --user} with CPU pinning via \code{taskset}: trainer on cores 0--3, loader 4--11,
-index builder 12--15, and a REPL pool on 16--31 under \code{MemoryHigh=32G} --- the split that
-lets Track~B's Lean work coexist with a multi-day GPU run. A \code{flock}-based GPU lease with an
+\emph{designed} as \code{systemd --user} units with CPU pinning via \code{taskset}: trainer on
+cores 0--3, loader 4--11, index builder 12--15, and a REPL pool on 16--31 under
+\code{MemoryHigh=32G} --- the split that lets Track~B's Lean work coexist with a multi-day GPU
+run (\code{plan/P5-train/objective.md}). As run, the arms were transient \code{systemd-run} units,
+the trainer pin is what \code{run.py} records in the run's start event, and the loader half has no
+consumer --- batches are assembled synchronously, fact~(1) below --- so \code{loader\_cpus} and
+\code{loader\_workers} are declared and inert; two of those transient units also bypassed the
+\code{PYTHONNOUSERSITE=1} export (\wrfind{WR-105}). A \code{flock}-based GPU lease with an
 intruder watch keeps the card single-tenant. Every \code{measure}-tier run attests host and the
 sha256 of every artifact it read, and the commit hook refuses a \code{Host:} trailer that does not
-match the machine that ran the tests. Not yet exercised: \code{ShardSource.from\_host} --- the
-only path that feeds \code{corpus\_v2} to the trainer --- has never run end-to-end
-(\gapid{GAP-M5-009}), and S11's \code{gpu24} tier attestation is still outstanding
-(\gapid{GAP-M5-004}); both are P5-entry items. The micro-batch re-derivation that sat beside them
+match the machine that ran the tests. Two P5-entry items the previous editions carried as open
+are not: S11's \code{gpu24} tier \emph{was} executed on \code{node1} in the emit that made it green
+(2026-08-03, six tests passed, among them the pilot-tier CUDA bitwise-resume arm;
+\code{reports/S11-M5-training.json}), although \gapid{GAP-M5-004}'s ledger entry still reads
+\code{open-at-S11}; and \code{ShardSource.from\_host} --- the only path that feeds a real shard to
+the trainer --- has since run end-to-end for every real run in the project (S16's three arms, both
+R4 arms at \num{263800} steps, \code{s18-main150m}, the \gategate{S27} smoke pair), with
+\gapid{GAP-M5-009}'s predicted failure shape arriving exactly once, at S16's pre-flight, as an
+\code{int32} id array the synthetic source had never produced (\code{torch\_collate} now promotes);
+that entry too still reads \code{open-not-yet-under-test}. Both ledgers are coupled to
+\code{node1}-emitted reports and move when S11/S12 are re-emitted. The micro-batch re-derivation that sat beside them
 --- forced by what was then a \superseded{21.95\,GB}{20.289\,GB} pilot peak --- has since been
 \emph{answered}: the pilot at the micro-16 split \code{configs/pilot40m.toml} actually launches
 measures \meas{115.806}\,ms and \meas{10.485\,GB}, so \gapid{GAP-M5-006}'s own decision rule
 (\emph{``if it exceeds $\sim$180\,ms the halving is not free''}) resolves in favour of halving at a
 cost of 2.6\% per example, and \gategate{S16}'s VRAM bound was tightened to 11.533 accordingly. The
 gap's ledger entry still reads \code{open-not-yet-under-test} and needs a \code{gpu24} host to
-close (\wrfind{WR-66}).
+close (\wrfind{WR-66}). Two things the smoke then established about that bound. Its basis is a
+bench figure with no optimizer moments and no EMA shadow (\gapid{GAP-RUNS-001},
+\code{open-disclosed-at-S16} --- disclosed \emph{before} the run, predicting 10.86); the run
+measured \meas{10.842}\,GB (\code{node1}, 2026-08-05) and passed, and its \code{epochs\_per\_day}
+read \meas{62.07} on the full shard against the 63.57 pin. The same omission at the main tier is
+1.744\,GB, and \code{s18-main150m} peaked at \meas{14.206}\,GB against \gategate{S18}'s 13.870 ---
+RED at step~2, threshold deliberately not moved (\gapid{GAP-RUNS-015}); \gategate{S29}'s pin is the
+first derived from a training-loop peak rather than a bench, 14.50 (\cref{sec:after-ladder}).
 
 Three operational facts were established by running rather than by reasoning, and they are the
 reason \cref{sec:conv} exists as a separate section. \textbf{(1)~The batch source was not free.}
@@ -218,7 +273,11 @@ checkpoint per epoch retains epochs 85--100 --- while \cref{sec:eval-baseline} r
 \emph{best-epoch} checkpoint and \textcite{muennighoff2023scaling} puts AR saturation near epoch~4,
 eighty epochs before \code{prune} would have deleted it. \code{ckpt.pin\_first = 16} now exempts the
 earliest checkpoints by position; recovering a pruned best-epoch checkpoint would have cost a
-re-run of the arm. \textbf{(3)~A multi-day run can lose the card outright}, and neither the
+re-run of the arm. It did: the AR arm's held-out minimum fell at epoch~8, inside the pinned block.
+What \code{retain = 16} then cost is \cref{sec:conv-curves}'s hole --- epochs 17--84 gone on both
+arms, and with them the SCMD arm's minimum (\gapid{GAP-RUNS-012}, \code{open-disclosed-at-S17});
+\code{configs/main150m.toml} carries \code{retain = 64} since 2026-08-10, the pilot config still 16.
+\textbf{(3)~A multi-day run can lose the card outright}, and neither the
 supervisor nor the metrics stream can see it coming --- \cref{sec:conv-fault}, with the
 \code{resolve\_device} defect it exposed.
 

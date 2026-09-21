@@ -68,13 +68,64 @@ SHARED_IDS: dict[str, set[str]] = {
     "GAP-M7-005": {"S15", "S17"},
     "GAP-RUNS-006": {"S16", "S17"},
     "GAP-RUNS-004": {"S16", "S17"},
+    "GAP-M5-007": {"S12", "S25"},
 }
 
 #: Ledgers with no committed report. S17 is the R4 kill gate: its ledger carries the pre-registration
 #: and its report cannot be emitted until both arms have run (and since the 2026-08-11 retirement,
 #: never will be — the ledger stays as the record). S21 is mid-flight P10: GAP-M1-007 was filed at
 #: S21c and the S21 report lands with the S21e freeze. Allowed, and named so both stay visible.
-ORPHAN_LEDGERS = {"S17", "S21"}
+#:
+#: THREE JOINED ON 2026-08-12, and all three are the same shape: a stage whose MEASUREMENT exists
+#: and whose REPORT is blocked on something other than the measurement, which is exactly the window
+#: in which a failing row would otherwise be recorded nowhere.
+#:   · S18 — main-150M is RUNNING (started 17:00:02Z, ~3.96 days). GAP-RUNS-015 files the fired
+#:     `peak_vram_gb_max` limb NOW rather than at emit, because the derivation defect behind it is
+#:     clearest while the run is in front of us and because the emit is four days away.
+#:   · S24 — the measurement is complete; the report needs `required_tiers = ["all"]`, and `gpu`
+#:     and `gpu24` cannot execute while S18 holds `/data/scmd/locks/gpu0.lock`. GAP-RUNS-014.
+#:   · S25 — mid-flight P13. Two lineages filed the SAME failing identity row on 2026-08-11/12
+#:     without seeing each other: p13/masking's GAP-M2-017 (written as GAP-M2-016; renumbered at the
+#:     2026-08-16 reconciliation because node1's unfetched lineage had taken that id for the lexical
+#:     admission-bar gap) carries the control-comparison reading — input evolution, not the
+#:     refactor — and node1's GAP-M2-015 the earlier attribution to the span pass, which node1's own
+#:     WR-88 then refuted. Both stay, cross-referenced, and the S25 report lands with the p_tac
+#:     smoke. Note that at the time node1's entry was written its checkout had NO `[S25]` block —
+#:     the block was on the p13 branch — which is why that entry says the missing gate block is the
+#:     thing to settle.
+#:   * S27 JOINED 2026-08-17, and it joined RED: `ac08c4d` filed GAP-RUNS-017 and this constant did
+#:     not move, so `test_a_ledger_whose_stage_has_no_report_is_allowed_but_named` had been failing
+#:     at HEAD ever since — alongside the five-keys test, because that same entry described its
+#:     repair inside `summary` and carried no `fix` FIELD. Both were repaired by a later session
+#:     rather than by the one that filed the entry, which is the shape WR-113 filed: a commit
+#:     claiming green against live `test_gap_ledgers` failures. The stage is a genuine orphan —
+#:     `[S27]` emitted green on all 26 rows but no `reports/S27-*.json` is committed yet — so the
+#:     membership is correct and only its lateness is the defect.
+#:   * S27 LEFT 2026-08-21, and the sentence above is now history: `61beb5f` committed
+#:     `reports/S27-runs-runs.json` green on all six required tiers, which is WR-115's citation
+#:     becoming true. It left ONE COMMIT LATE and the reason is the mechanism S21's note below
+#:     describes, seen from the other side. S27's own emit did NOT go red here, because `cmd_emit`
+#:     runs the suite BEFORE it writes the report: during that run S27 was still an orphan and the
+#:     set still matched. The report then landed, and the RED surfaced on the NEXT stage's emit —
+#:     S29's, 24 minutes later, which is a 25-minute six-tier run wasted on a record this commit
+#:     could have carried. So S21's rule is right and needs one clause added: the constant must move
+#:     in the same commit as the report, and for a stage whose emit passes, that means moving it
+#:     BEFORE the emit rather than after seeing it fail.
+#:   * S18 LEFT 2026-08-22, in the SAME session that wrote the clause above and one commit after it.
+#:     `fcb871b` committed `reports/S18-runs-runs.json` — RED and INCOMPLETE, which still counts:
+#:     the test asks whether a report EXISTS, not whether it is green. The clause was written, and
+#:     then not applied to the next stage in the same batch, because at the time it was written S18
+#:     genuinely had no report. That is the failure mode worth recording: the rule is not "move the
+#:     constant once", it is "before EVERY emit, ask which stage is about to stop being an orphan".
+#:     Two lines above cost two 25-minute six-tier runs between them.
+#:   * S21 LEFT 2026-08-19, which is what leaving looks like: `reports/S21-M2-dataset.json` is the
+#:     corpus_v3 freeze report, so the stage that had been filing gaps since 2026-08-15 now has
+#:     somewhere to read them. This constant HAS to move in the same commit as the report, and the
+#:     ordering is unavoidable rather than awkward: `make report` runs the suite, and the suite sees
+#:     the report the same run just wrote. So the first emit of any stage's first report goes RED on
+#:     exactly this assertion, this line moves, and the emit is re-run. Recording the sequence
+#:     because the alternative reading — "the freeze broke the ledger test" — is wrong and expensive.
+ORPHAN_LEDGERS = {"S17", "S24", "S25"}
 
 #: The one entry that records no way out. `S4`'s GAP-F2-001 is `open-not-yet-under-test` with a
 #: `blocks: ["S6"]` and nothing saying what would close it — filed before the `fix:` field was a

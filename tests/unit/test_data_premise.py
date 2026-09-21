@@ -68,3 +68,128 @@ def test_the_other_styles_are_untouched_by_the_new_one():
     assert render_premise("A.b", "x\n  y", style=RAW) == "A.b : x\n  y"
     assert render_premise("A.b", "", style=SOURCE,
                           stmt_source="theorem c (n : ℕ) : n = n") == "A.b (n : ℕ) : n = n"
+
+
+# ══ the signature channel's three families ═══════════════════════════════════════════════════════
+# `premise_sig_suffix` had no unit test until S33 added the third family. These pin the two
+# existing families as much as the new one: `d8` and `tele` render shards that are already built,
+# so a change to either is a change to a corpus_id that exists on disk.
+
+def test_the_five_families_are_the_pre_registered_ones():
+    from scmd.data.premise import SIG_FAMILIES
+    assert SIG_FAMILIES == ("d8", "tele", "cdepth", "cdepthground", "cdepthrand")
+
+
+def test_d8_renders_the_conclusion_path_alone_and_tele_appends_the_binders():
+    from scmd.data.premise import premise_sig_suffix
+    row = {"conclusion_keys": ["Eq/3", "*", "Nat/0"],
+           "binder_keys": [["Nat/0"], ["LE.le/4", "*"]]}
+    assert premise_sig_suffix(row, family="d8") == " <sig> Eq/3 * Nat/0"
+    assert premise_sig_suffix(row, family="tele") == " <sig> Eq/3 * Nat/0 Nat/0 LE.le/4 *"
+
+
+def test_cdepth_reads_its_own_field_and_never_the_discrtree_one():
+    from scmd.data.premise import premise_sig_suffix
+    row = {"cdepth_keys": ["Eq/3", "Polynomial.degree/3", "*", "*"]}
+    assert premise_sig_suffix(row, family="cdepth") == " <sig> Eq/3 Polynomial.degree/3 * *"
+
+
+def test_a_cdepth_render_of_a_discrtree_row_raises_rather_than_silently_training_the_control():
+    """The failure mode this refuses is the expensive one.
+
+    A cdepth arm pointed at `sigkeys_v1` would find no `cdepth_keys`, render the empty string for
+    every slot, and train for 1.6 days as a bit-for-bit copy of the control — a null result that
+    looks like a measurement. GAP-RUNS-016 is the same shape and cost 3.96 days.
+    """
+    from scmd.data.premise import premise_sig_suffix
+    with pytest.raises(KeyError, match="cdepth_keys"):
+        premise_sig_suffix({"conclusion_keys": ["Eq/3"]}, family="cdepth")
+
+
+def test_an_absent_row_is_empty_for_every_family_and_an_unknown_family_raises():
+    from scmd.data.premise import SIG_FAMILIES, premise_sig_suffix
+    for fam in SIG_FAMILIES:
+        assert premise_sig_suffix(None, family=fam) == ""
+        assert premise_sig_suffix({}, family=fam) == ""
+    with pytest.raises(ValueError, match="unknown sig family"):
+        premise_sig_suffix({"conclusion_keys": ["Eq/3"]}, family="khop")
+
+
+def test_the_cdepth_bank_is_a_sibling_artifact_not_a_field_of_the_frozen_one():
+    """`sigatoms.py` cites sigkeys_v1's sha and every d8/tele shard manifest names those bytes."""
+    from scmd.data.cli import sigkeys_path_for
+    assert sigkeys_path_for("/root").name == "sigkeys.jsonl"
+    assert sigkeys_path_for("/root").parent.name == "sigkeys_v1"
+    assert sigkeys_path_for("/root", "d8").parent.name == "sigkeys_v1"
+    assert sigkeys_path_for("/root", "tele").parent.name == "sigkeys_v1"
+    assert sigkeys_path_for("/root", "cdepth").parent.name == "sigkeys_cdepth_v1"
+    assert sigkeys_path_for("/root", "cdepthrand").parent.name == "sigkeys_cdepth_v1"
+
+
+# ── the matched broken control ───────────────────────────────────────────────────────────────────
+
+ROW = {"name": "Polynomial.degree_mul",
+       "cdepth_keys": ["Eq/3", "Polynomial.degree/3", "HMul.hMul/6", "*", "*",
+                       "HAdd.hAdd/6", "Polynomial.degree/3", "*", "Polynomial.degree/3", "*"],
+       "const_pool": ["Eq/3", "Polynomial.degree/3", "HMul.hMul/6", "HAdd.hAdd/6",
+                      "Polynomial/2", "WithBot/1", "Nat/0", "CommSemiring/1"]}
+
+
+def test_the_control_preserves_the_skeleton_and_the_atom_count_exactly():
+    """Structure, length and star positions are the matched part; only the constants move."""
+    from scmd.data.premise import premise_sig_suffix
+    real = premise_sig_suffix(ROW, family="cdepth").split()
+    ctrl = premise_sig_suffix(ROW, family="cdepthrand").split()
+    assert len(real) == len(ctrl)
+    assert [a for a in real if a in {"*", "?", ">", "#", "v", "j"}] == \
+           [a for a in ctrl if a in {"*", "?", ">", "#", "v", "j"}]
+    assert [i for i, a in enumerate(real) if a == "*"] == [i for i, a in enumerate(ctrl) if a == "*"]
+
+
+def test_the_control_draws_only_from_the_declarations_own_constants():
+    from scmd.data.premise import premise_sig_suffix
+    ctrl = premise_sig_suffix(ROW, family="cdepthrand").split()[1:]   # drop <sig>
+    for atom in ctrl:
+        assert atom in {"*", "?", ">", "#", "v", "j"} or atom in ROW["const_pool"]
+
+
+def test_the_control_is_a_pure_function_of_the_artifact():
+    """Seeded by the declaration name: same bytes, same corpus, on any host in any year."""
+    from scmd.data.premise import premise_sig_suffix
+    assert premise_sig_suffix(ROW, family="cdepthrand") == premise_sig_suffix(ROW, family="cdepthrand")
+    other = dict(ROW, name="Polynomial.degree_add")
+    assert premise_sig_suffix(other, family="cdepthrand") != premise_sig_suffix(ROW, family="cdepthrand")
+
+
+def test_the_control_actually_moves_the_constants():
+    """A control identical to its arm measures nothing. Over the row's own atoms it must differ."""
+    from scmd.data.premise import premise_sig_suffix
+    assert premise_sig_suffix(ROW, family="cdepthrand") != premise_sig_suffix(ROW, family="cdepth")
+
+
+def test_a_control_row_without_a_name_raises_rather_than_drawing_unreproducibly():
+    from scmd.data.premise import premise_sig_suffix
+    with pytest.raises(KeyError, match="name"):
+        premise_sig_suffix({k: v for k, v in ROW.items() if k != "name"}, family="cdepthrand")
+
+
+def test_the_ground_rendering_stars_exactly_the_atoms_outside_the_frozen_splice():
+    """`cdepthground` names only the frozen ground vocabulary; the tail becomes `*`.
+
+    The two renderings are screened against each other ([S33]'s promotion rule), so what is pinned
+    here is that they differ in exactly this way and in no other: same length, same structural
+    positions, and every surviving const atom is one `sigatoms` actually carries.
+    """
+    from scmd.data.premise import premise_sig_suffix
+    from scmd.tok.sigatoms import SIG_HEAD_ATOMS
+
+    ground = frozenset(SIG_HEAD_ATOMS)
+    row = {"name": "Polynomial.degree_mul",
+           "cdepth_keys": ["Eq/3", "Polynomial.degree/3", "*", "HMul.hMul/6", "*"]}
+    plain = premise_sig_suffix(row, family="cdepth").split()[1:]
+    starred = premise_sig_suffix(row, family="cdepthground").split()[1:]
+    assert len(plain) == len(starred)
+    assert "Eq/3" in ground and "Polynomial.degree/3" not in ground   # the case the row exercises
+    assert starred == ["Eq/3", "*", "*", "HMul.hMul/6", "*"]
+    for atom in starred:
+        assert atom in ground or atom in {"*", "?", ">", "#", "v", "j"}

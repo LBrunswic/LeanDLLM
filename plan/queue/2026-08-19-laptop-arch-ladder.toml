@@ -1,0 +1,104 @@
+# Validate with:  python -m scmd.pm.supervisor check --queue plan/queue/2026-08-19-laptop-arch-ladder.toml --live
+# Run with:       python -m scmd.pm.supervisor run   --queue plan/queue/2026-08-19-laptop-arch-ladder.toml
+#
+# THE LAPTOP'S DEPTH LADDER — night A of two. node1 is busy until ~2026-08-22 with S29's corrected
+# main-150M run, and `micro` is not in `config/hosts/node1.toml`'s `tiers_allowed` at all, so this is
+# the one piece of GPU work that is genuinely parallel rather than competing for the card.
+#
+# WHAT IT RUNS. Six arms, pre-registered in `tests/fixtures/arch_ladder_prereg.json` before any of
+# them drew: four architectures at depth 5/7/14/20 matched on BODY parameters (6.740M-6.940M, a 3.0%
+# spread) with the encoder:decoder ratio held, plus the control at three seeds so the batch measures
+# its own noise floor. `plan/P14-tuning/objective.md` selection rule 2 refuses to read a delta below
+# that floor, and this project has never measured it.
+#
+# NEITHER NIGHT CAN PRODUCE A GATED ROW, AND THAT IS MECHANICAL. Every arm is `--tier micro`, which
+# `gpu24` refuses on a 16 GB card twice over (`conftest.py` at collection, `tools/scoreboard.py` at
+# status). Output goes through `tools/sweep.py` and `tools/measure/`, never `scmd.eval.cli`.
+# `config/gates.toml` takes no diff from this track.
+#
+# WINDOW: 22:00 -> 08:00 local = 21:00Z -> 07:00Z (BST is UTC+1).
+#
+# **`timeout_s` IS THE THERMAL BOUND, NOT `until`** — `until` blocks new STARTS and never kills a
+# running job (`scmd/pm/queue.py` `next_runnable`), so a job that begins at 06:59Z with a generous
+# ceiling runs deep into the heat. 36,000 s from a 21:00Z start ends at 07:00Z.
+#
+# WHY TWO NIGHTS. Costed from the pre-flight (the table in `tools/sweep.py`'s `arch` batch): l5 1.63 h,
+# three control seeds 0.86 h each, l14 3.75 h, l20 5.32 h, plus ~10 min held-out scoring per arm =
+# 14.3 h. Night A is expected to finish through `l14` (~8.8 h) and leave `l20`. `tools/sweep.py`
+# writes its artifact after EVERY arm and `--resume` skips what is already in it, so a timeout costs
+# the arm in flight and nothing else. Night B is a NEW dated file, because `CANCELLED` and `FAILED`
+# are terminal and replayed from `queue-log.jsonl` — re-running this one would SKIP, not retry.
+#
+# NEEDS_GPU IS FALSE AND THAT IS NOT AN OVERSIGHT. `tools/sweep.py` shells `scmd.train.run`, which
+# takes the `gpu0.lock` flock itself; a supervisor lease on top is a measured self-deadlock
+# (`plan/queue/2026-08-16-node1-s27-smoke.toml`: exit 2 at 19:16:58Z). The card is still protected —
+# by the trainer, one arm at a time.
+#
+# THERMAL. `thermal-guard.service` is active and is the authority on when to stop work; it fired 128
+# times in the seven days to 2026-08-19. Its FREEZE stage SIGSTOPs every GPU compute process and the
+# script has NO SIGCONT, which is CLAUDE.md's "reboots thermally and loses the run silently" seen from
+# the inside. `thermal-cooperative-resume.service` (user unit, installed 2026-08-19) supplies the
+# missing half and must be active before this queue starts — the check job below asserts it rather
+# than trusting it. Capping the card below its 150 W default keeps the ladder off the guard entirely;
+# that needs one interactive sudo and is deliberately NOT in this file.
+
+schema = 1
+name = "2026-08-19-laptop-arch-ladder"
+created_at = "2026-08-19T12:45:00.000Z"
+
+# No NEW job starts after 07:00Z. A job already running is not killed by this.
+until = "2026-08-20T23:00:00.000Z"
+
+note = """
+One measurement, one guard, one snapshot.
+
+The batch is the first time this corpus has been asked which ARCHITECTURE it wants. `references/`
+Tier G has ~206 entries on how to choose one and not one of them was tested here; the two axes this
+project has swept before were both retired by GAP-RUNS-019, because `--steps` capped the run and
+never touched the cosine, so every arm ranked an early transient. `optim.schedule_total_steps` is
+set to the step budget on every arm here, so each anneals over its own budget and is scored at its
+own floor.
+
+It ranks on held-out loss, which MAY ONLY SHORTLIST. `tay2022scale`'s inversion — a 143M
+encoder-scaled model beating a 223M one downstream on the WORSE pre-training loss — is why, and
+`plan/P14-tuning/objective.md` makes it rule 1. Verified pass@32 confirmation belongs to a promoted
+candidate at pilot tier: at 11M the ambient zero-parameter floor is 0.2650 and the 47.2M pilot
+scores 0.10750, so an 11M model's pass@k measures `by aesop`.
+"""
+
+# ── 0. the thermal companion must be up before anything allocates ────────────────────────────────
+# A guard that can SIGSTOP the trainer with nothing to SIGCONT it is worse than no guard: the run
+# does not fail, it stops, and is found stopped in the morning with a clean log. Asserted, not hoped.
+[[job]]
+id = "thermal-check"
+title = "Refuse the night unless thermal-guard and its cooperative-resume companion are both active"
+argv = ["bash", "-c", "systemctl is-active --quiet thermal-guard && systemctl --user is-active --quiet thermal-cooperative-resume && nvidia-smi --query-gpu=enforced.power.limit,temperature.gpu,clocks.gr --format=csv"]
+timeout_s = 60
+on_fail = "stop"
+note = "on_fail=stop: if the companion is down, the ladder does not start. Prints the power limit so the morning can see whether the cap was applied."
+
+# ── 1. the ladder ────────────────────────────────────────────────────────────────────────────────
+[[job]]
+id = "sweep-arch"
+title = "Depth ladder at iso-body-params: 6 arms x 5,276 steps (2 epochs) at the micro tier, ranked on held-out loss"
+argv = ["python", "tools/sweep.py",
+        "--batch", "arch", "--steps", "5276",
+        "--config", "configs/micro.toml",
+        "--draws", "2", "--limit", "4096", "--resume"]
+after = ["thermal-check"]
+guard = "always"   # was after_utc 21:00Z — maintainer said go now (2026-08-19 12:25Z)
+needs_gpu = false
+timeout_s = 36000
+on_fail = "continue"
+note = "14.3 h if every arm runs; 36,000 s ends at 07:00Z from a 21:00Z start. Whatever finishes is in the artifact — sweep.py writes after every arm and --resume skips them. l20 is expected to fall to night B."
+
+# ── 2. what the morning reads ────────────────────────────────────────────────────────────────────
+[[job]]
+id = "board"
+title = "Job-board snapshot for the morning"
+argv = ["python", "-m", "scmd.pm.cli", "jobs", "--markdown",
+        "--out", "/media/maxbrain/DATA/scmd/pm/board-2026-08-20-laptop.md"]
+after = ["sweep-arch"]
+timeout_s = 300
+on_fail = "continue"
+note = "No GPU. Runs whatever happened above, including after a failure — a board that only appears on a good night is a board nobody can trust."

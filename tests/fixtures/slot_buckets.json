@@ -1,0 +1,328 @@
+{
+  "corpus_id": "9831f3a0501bc66a7d2887f8bb2fd9f2de46ed1c8395bd29d9aa3d64be3bae4a",
+  "cost_model": {
+    "caveat": "a bucketed geometry is priced at its MEAN ALLOCATED width. That treats cost as linear in Lp, which the three measured points support over [35, 80] but which cannot hold for the attention term alone; the residuals above are how much slack that leaves.",
+    "fit": {
+      "intercept_ms": 39.0545,
+      "slope_ms_per_lp": 2.3821
+    },
+    "measured_points_lp_ms": [
+      [
+        80,
+        229.95
+      ],
+      [
+        48,
+        152.27
+      ],
+      [
+        35,
+        123.23
+      ]
+    ],
+    "residuals_lp_measured_fitminus": [
+      [
+        80,
+        229.95,
+        -0.325
+      ],
+      [
+        48,
+        152.27,
+        1.127
+      ],
+      [
+        35,
+        123.23,
+        -0.801
+      ]
+    ],
+    "shipped_step_ms_from_fit": 229.625,
+    "source": "references/gpu/notes/packing.md, batch6_pack, compile+flex on node1"
+  },
+  "geometry": {
+    "k_max": 64,
+    "lp": 80,
+    "name_lp": 8,
+    "rest_cap": 72
+  },
+  "host": "node1",
+  "ladders": {
+    "24/40/56/80": {
+      "mean_allocated_width": 32.9506,
+      "occupancy": {
+        "24": 0.652908,
+        "40": 0.220721,
+        "56": 0.06907,
+        "80": 0.057301
+      },
+      "pool_overflow_frac_by_capacity_margin": {
+        "margin_0.00": 0.9975,
+        "margin_0.02": 0.82,
+        "margin_0.05": 0.525,
+        "margin_0.10": 0.2225
+      },
+      "projected_step_ms": 117.547,
+      "speedup_vs_shipped": 1.9535,
+      "truncated_frac": 0.0
+    },
+    "24/48/80": {
+      "mean_allocated_width": 35.0567,
+      "occupancy": {
+        "24": 0.652908,
+        "48": 0.261888,
+        "80": 0.085203
+      },
+      "pool_overflow_frac_by_capacity_margin": {
+        "margin_0.00": 1.0,
+        "margin_0.02": 0.67,
+        "margin_0.05": 0.3025,
+        "margin_0.10": 0.0775
+      },
+      "projected_step_ms": 122.564,
+      "speedup_vs_shipped": 1.8735,
+      "truncated_frac": 0.0
+    },
+    "32/48/64/80": {
+      "mean_allocated_width": 37.2197,
+      "occupancy": {
+        "32": 0.800248,
+        "48": 0.114549,
+        "64": 0.043926,
+        "80": 0.041277
+      },
+      "pool_overflow_frac_by_capacity_margin": {
+        "margin_0.00": 1.0,
+        "margin_0.02": 0.805,
+        "margin_0.05": 0.6075,
+        "margin_0.10": 0.3325
+      },
+      "projected_step_ms": 127.717,
+      "speedup_vs_shipped": 1.7979,
+      "truncated_frac": 0.0
+    },
+    "32/56/80": {
+      "mean_allocated_width": 38.1693,
+      "occupancy": {
+        "32": 0.800248,
+        "56": 0.142451,
+        "80": 0.057301
+      },
+      "pool_overflow_frac_by_capacity_margin": {
+        "margin_0.00": 0.995,
+        "margin_0.02": 0.605,
+        "margin_0.05": 0.3625,
+        "margin_0.10": 0.155
+      },
+      "projected_step_ms": 129.979,
+      "speedup_vs_shipped": 1.7666,
+      "truncated_frac": 0.0
+    },
+    "40/80": {
+      "mean_allocated_width": 45.0548,
+      "occupancy": {
+        "40": 0.873629,
+        "80": 0.126371
+      },
+      "pool_overflow_frac_by_capacity_margin": {
+        "margin_0.00": 0.965,
+        "margin_0.02": 0.38,
+        "margin_0.05": 0.2025,
+        "margin_0.10": 0.05
+      },
+      "projected_step_ms": 146.381,
+      "speedup_vs_shipped": 1.5687,
+      "truncated_frac": 0.0
+    },
+    "80": {
+      "mean_allocated_width": 80.0,
+      "occupancy": {
+        "80": 1.0
+      },
+      "pool_overflow_frac_by_capacity_margin": {
+        "margin_0.00": 0.0,
+        "margin_0.02": 0.0,
+        "margin_0.05": 0.0,
+        "margin_0.10": 0.0
+      },
+      "projected_step_ms": 229.625,
+      "speedup_vs_shipped": 1.0,
+      "truncated_frac": 0.0
+    }
+  },
+  "leakage": {
+    "cohens_d_gold_vs_distractor": -0.2185,
+    "control_weighted_universe_mean_vs_gold_mean": {
+      "citation_weighted_universe_mean": 21.4083,
+      "gold_array_mean": 23.3881,
+      "note": "these two measure the same quantity two ways \u2014 if they disagree, the universe is not a sound proxy for what fills a slot and nothing below holds"
+    },
+    "distractor_universe_rest_tokens": {
+      "max": 72.0,
+      "mean": 26.9057,
+      "n": 100853,
+      "p50": 23.0,
+      "p90": 51.0,
+      "p99": 72.0,
+      "std": 16.4902
+    },
+    "gold_slot_rest_tokens": {
+      "max": 72.0,
+      "mean": 23.3881,
+      "n": 429538,
+      "p50": 19.0,
+      "p90": 45.0,
+      "p99": 72.0,
+      "std": 15.6914
+    },
+    "per_bucket_gold_share": {
+      "24/40/56/80": [
+        {
+          "bucket": 24,
+          "distractor_frac": 0.543613,
+          "enrichment": 1.1969,
+          "gold_frac": 0.650643
+        },
+        {
+          "bucket": 40,
+          "distractor_frac": 0.280289,
+          "enrichment": 0.7875,
+          "gold_frac": 0.220721
+        },
+        {
+          "bucket": 56,
+          "distractor_frac": 0.09736,
+          "enrichment": 0.7094,
+          "gold_frac": 0.06907
+        },
+        {
+          "bucket": 80,
+          "distractor_frac": 0.076656,
+          "enrichment": 0.7475,
+          "gold_frac": 0.057301
+        }
+      ],
+      "24/48/80": [
+        {
+          "bucket": 24,
+          "distractor_frac": 0.543613,
+          "enrichment": 1.1969,
+          "gold_frac": 0.650643
+        },
+        {
+          "bucket": 48,
+          "distractor_frac": 0.341428,
+          "enrichment": 0.767,
+          "gold_frac": 0.261888
+        },
+        {
+          "bucket": 80,
+          "distractor_frac": 0.112877,
+          "enrichment": 0.7548,
+          "gold_frac": 0.085203
+        }
+      ],
+      "32/48/64/80": [
+        {
+          "bucket": 32,
+          "distractor_frac": 0.719334,
+          "enrichment": 1.1093,
+          "gold_frac": 0.797983
+        },
+        {
+          "bucket": 48,
+          "distractor_frac": 0.165707,
+          "enrichment": 0.6913,
+          "gold_frac": 0.114549
+        },
+        {
+          "bucket": 64,
+          "distractor_frac": 0.058501,
+          "enrichment": 0.7509,
+          "gold_frac": 0.043926
+        },
+        {
+          "bucket": 80,
+          "distractor_frac": 0.054376,
+          "enrichment": 0.7591,
+          "gold_frac": 0.041277
+        }
+      ],
+      "32/56/80": [
+        {
+          "bucket": 32,
+          "distractor_frac": 0.719334,
+          "enrichment": 1.1093,
+          "gold_frac": 0.797983
+        },
+        {
+          "bucket": 56,
+          "distractor_frac": 0.201928,
+          "enrichment": 0.7055,
+          "gold_frac": 0.142451
+        },
+        {
+          "bucket": 80,
+          "distractor_frac": 0.076656,
+          "enrichment": 0.7475,
+          "gold_frac": 0.057301
+        }
+      ],
+      "40/80": [
+        {
+          "bucket": 40,
+          "distractor_frac": 0.823902,
+          "enrichment": 1.0576,
+          "gold_frac": 0.871364
+        },
+        {
+          "bucket": 80,
+          "distractor_frac": 0.174016,
+          "enrichment": 0.7262,
+          "gold_frac": 0.126371
+        }
+      ]
+    }
+  },
+  "pool_slots": 2048,
+  "rule": "`enrichment` > 1 means gold premises are over-represented in a bucket relative to the distractor universe. Any ladder whose enrichment departs materially from 1.0 makes bucket membership a partial classifier for the gold slot and is refused on \u00a77.1's uniform-permutation requirement, whatever it saves.",
+  "shard": "corpus_v2",
+  "signature_interaction": {
+    "signature_0_tokens": {
+      "ladder": "24/40/56/80",
+      "mean_allocated_width": 32.9506,
+      "projected_step_ms": 117.547,
+      "slots_no_longer_fitting_top_rung": 0.0,
+      "speedup_vs_shipped": 1.9535
+    },
+    "signature_15_tokens": {
+      "ladder": "24/40/56/80",
+      "mean_allocated_width": 45.9049,
+      "projected_step_ms": 148.406,
+      "slots_no_longer_fitting_top_rung": 0.039885,
+      "speedup_vs_shipped": 1.5473
+    },
+    "signature_22_tokens": {
+      "ladder": "24/40/56/80",
+      "mean_allocated_width": 52.6335,
+      "projected_step_ms": 164.434,
+      "slots_no_longer_fitting_top_rung": 0.052405,
+      "speedup_vs_shipped": 1.3965
+    },
+    "signature_35_tokens": {
+      "ladder": "24/40/56/80",
+      "mean_allocated_width": 65.806,
+      "projected_step_ms": 195.813,
+      "slots_no_longer_fitting_top_rung": 0.097712,
+      "speedup_vs_shipped": 1.1727
+    },
+    "signature_9_tokens": {
+      "ladder": "24/40/56/80",
+      "mean_allocated_width": 39.6042,
+      "projected_step_ms": 133.397,
+      "slots_no_longer_fitting_top_rung": 0.03213,
+      "speedup_vs_shipped": 1.7214
+    }
+  },
+  "wall_s": 6.1
+}

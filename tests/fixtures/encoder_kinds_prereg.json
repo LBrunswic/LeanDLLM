@@ -1,0 +1,12 @@
+{
+  "kinds": [
+    "gnn_mp",
+    "set"
+  ],
+  "note": "Pre-registered encoder kinds for the S30/S31 WL-channel campaign. An arm not named here is not an arm; adding one is a dated commit against [S30]/[S31], the eval/variants.py discipline. `dual_key_tiers` is the same discipline for S34's readout arms: they add no ENCODERS key \u2014 the split is inside SetEncoder, not a refiner in the seam \u2014 so the registry above cannot name them and this list does. `micro_null` is the ATTRIBUTION CONTROL and carries dual_key by construction \u2014 it is the dual arm with its split disabled \u2014 so it appears here; it is screened, never promoted, and has no pilot-scale twin on purpose.",
+  "dual_key_tiers": [
+    "micro_dual",
+    "micro_null",
+    "pilot_dual"
+  ]
+}

@@ -41,14 +41,31 @@ RECALL_ROW = re.compile(r"recall@10 ([0-9]*\.?[0-9]+)")
 
 
 def _stage_gaps() -> list[tuple[str, dict, list[dict]]]:
-    """(name-for-diagnostics, report, gap list) — the report's embedded gaps, then its ledger."""
+    """(name-for-diagnostics, report, gap list) — the report's embedded gaps, then its ledger.
+
+    LEDGERS ARE ENUMERATED IN THEIR OWN RIGHT, not derived from the reports. The first version
+    globbed `reports/S*.json` and built the ledger path from each hit, so a ledger belonging to a
+    stage with NO committed report was never opened — which is exactly the state a stage is in
+    while it is being built, i.e. exactly when its gaps are being written. `reports/gaps/S21.json`
+    sat unread for that reason (WR-74's shape on a new stage). A stage with a report is still
+    checked against that report; a stage without one is checked for everything that does not need
+    it, which is most of this file.
+    """
     out = []
+    seen: set[str] = set()
     for jp in sorted(REPORTS.glob("S*.json")):
         rep = json.loads(jp.read_text(encoding="utf-8"))
         out.append((jp.name, rep, rep.get("gaps", [])))
-        ledger = REPORTS / "gaps" / f"{jp.name.split('-')[0]}.json"
+        stage = jp.name.split("-")[0]
+        ledger = REPORTS / "gaps" / f"{stage}.json"
         if ledger.exists():
+            seen.add(ledger.name)
             out.append((f"gaps/{ledger.name}", rep, json.loads(ledger.read_text(encoding="utf-8"))))
+    for lp in sorted((REPORTS / "gaps").glob("S*.json")):
+        if lp.name not in seen:
+            # No report to check the prose against, so the report side is an empty dict: every
+            # check keyed to a measurement short-circuits, every check on the gap's own shape runs.
+            out.append((f"gaps/{lp.name}", {}, json.loads(lp.read_text(encoding="utf-8"))))
     return out
 
 

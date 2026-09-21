@@ -28,6 +28,29 @@ arms. The curves below are epochs 1–16 and 85–100, and the 69-epoch hole is 
 arm. It is not permanent for the AR arm's conclusion, because the AR arm's minimum falls inside the
 surviving early block.
 
+> **CORRECTION, 2026-08-28 — the sentence above is TRUE OF THE SCMD ARM AND FALSE OF THE AR ARM, and
+> the difference is 56 checkpoints that are on disk right now.** `s17-pilot40m-scmd/ckpt/` holds 32
+> checkpoints (epochs 1–16, 85–100), exactly as described. `s17-pilot40m-ar/ckpt/` holds **88** —
+> epochs **1–72** and 85–100, contiguous, with mtimes of 2026-08-07, i.e. original writes that were
+> never pruned. Why retention behaved differently on the two arms is not established here; what is
+> established is the file count, and it is checkable in one command:
+>
+> ```
+> ls $data_root/runs/s17-pilot40m-ar/ckpt/*.pt | wc -l          # 88, not 32
+> ```
+>
+> **So the AR curve below is a 32-point THINNING of an 88-point population, not the whole of what
+> survives**, and the 69-epoch hole it shares with the SCMD arm is an artifact of what was scored
+> rather than of what exists. Completing it is ~1.1 h of GPU at the measured 72 s/checkpoint and
+> needs no Lean; `heldout_loss.py` resumes into the existing artifact when the `design_sha` and the
+> autocast match. It is deliberately NOT run in the pass that found this (the maintainer scoped that
+> pass to two models with no curve at all), so this note is the record that the work is available
+> and cheap, not a claim that it was done.
+>
+> Nothing downstream of this document changes: every figure below was computed on the points it
+> names, the SCMD arm's hole is real, and the AR arm's minimum at epoch 8 sits inside the block both
+> readings share.
+
 ---
 
 ## 1 · The two curves

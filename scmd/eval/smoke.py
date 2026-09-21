@@ -29,6 +29,8 @@ node1 at `anon-rss 8.3 GB`.
 
 from __future__ import annotations
 
+import sys
+
 import json
 from pathlib import Path
 from typing import Any, Mapping, Sequence
@@ -73,6 +75,103 @@ def probe_targets(decls: Sequence[str], assignment: Mapping[str, Mapping[str, st
     return sorted(rng.sample(pool, n))
 
 
+#: Tiers that are geometrically INDISTINGUISHABLE from another tier by construction, and therefore
+#: must be DECLARED rather than inferred. `micro_null` is `micro_dual` with its split disabled —
+#: `null_channel` is a config flag, not a tensor, so its state_dict is shape-for-shape identical and
+#: no key read off the bytes can ever separate the two. `tier_of_checkpoint` returning `None` here
+#: is the designed answer rather than a failure: `load_eval_model` then keeps the caller's
+#: declaration, and the run's own `config_resolved` in its checkpoint meta is what says which it is.
+#: A tier belongs on this list only if the ambiguity is a property of the WEIGHTS; anything that
+#: could be told apart and is not is the 2026-08-22 collision returning.
+#: BOTH NAMES, and the second is the honest cost of having the control at all. Excluding only
+#: `micro_null` from the lookup would leave its key matching `micro_dual` uniquely, so a NULL
+#: checkpoint would be recovered as a DUAL one — shapes identical, model builds, arm silently scored
+#: as the thing it is the control for. That is precisely the confound this control exists to remove,
+#: arriving through the back door. So the pair is ambiguous TOGETHER: `tier_of_checkpoint` answers
+#: `None` for both and the caller's declaration stands, which is what the run's own
+#: `config_resolved` records anyway.
+UNDECIDABLE_FROM_WEIGHTS: frozenset[str] = frozenset({"micro_dual", "micro_null"})
+
+
+def tier_key(cfg: Any) -> tuple:
+    """The config side of `tier_of_checkpoint`'s geometry key — ONE definition, used by both.
+
+    It used to be written twice, once here and once in the test that asserts the key is unique
+    across the registry, and the second copy is the one a new field is forgotten in: the test would
+    then keep passing on a key that no longer matches the one inference uses, which is precisely the
+    state the 2026-08-22 collision was found in. The test now imports this.
+    """
+    return (cfg.vocab_size, cfg.d, cfg.n_enc, cfg.n_dec, max(cfg.lt, cfg.lp), cfg.ly,
+            cfg.encoder_kind != "set", cfg.sig_vocab if cfg.sig_bag else 0,
+            2 * cfg.d if cfg.dual_key else cfg.d)
+
+
+def tier_of_checkpoint(tensors: Any) -> str | None:
+    """The `TIERS` key whose geometry matches these weights, or `None` if nothing does.
+
+    WHY THIS EXISTS. A checkpoint does not record its own architecture. `ckpt.meta.config_resolved`
+    carries `arm`, `tier` (the RUN tier) and every `[optim]` value, and **not `model_tier`** — so a
+    caller that knows the run id still cannot tell what SHAPE the weights are, and every eval path
+    took the shape from a config file instead. That is fine while `model_tier` is a property of the
+    config, and wrong the moment a sweep varies it per arm with `--set`: `tools/sweep.py`'s `arch`
+    batch trained `micro_l5` (d = 304) and `tools/measure/heldout_loss.py` then built `micro`
+    (d = 256) from the same `configs/micro.toml` and died in `load_state_dict`. Found 2026-08-19,
+    one arm in. GAP-RUNS-021.
+
+    THE KEY IS EIGHT-DIMENSIONAL AND THE FIRST FOUR ARE NOT ENOUGH. `(vocab_size, d, n_enc, n_dec)`
+    is the obvious key and it COLLIDES: `SMALL` and `PERM` are both `(2048, 48, 2, 2)` and differ
+    only in their sequence lengths, so a `PERM` checkpoint would have read as `SMALL`. Adding the two
+    positional tables — `encoder.pos_enc` has `max(lt, lp)` rows and `pos_dec` has `ly` — separated
+    all eight tiers that existed when this was written.
+
+    THEN THE 2026-08-22 MERGE MADE SIX A COLLISION AGAIN, AND NOT BY ACCIDENT. S30's channel arms are
+    `replace(PILOT|MICRO|SMALL|PERM, encoder_kind="gnn_mp", sig_bag=True, …)` — IDENTICAL geometry to
+    their base, deliberately, because that is what makes them a controlled comparison. So the six-key
+    became 8-way ambiguous across the merged 16-tier registry and `hits[0] if len(hits) == 1` started
+    returning `None` for `pilot`, `micro`, `small` and `perm` themselves. Neither branch was broken
+    alone; the merge broke them, and NOTHING WARNED — both files auto-merged without a marker.
+
+    THE FIX IS THIS DOCSTRING'S OWN RULE APPLIED ONCE MORE: read the channels off the weights. A
+    `gnn_mp` checkpoint carries `model/refiner.*`; a `sig_bag` one carries `model/sigbag.emb.weight`
+    whose row count IS `sig_vocab`. Those are structural facts about the state dict, not declarations,
+    so the key stays a property of the bytes. `test_the_geometry_key_really_is_unique_across_the_registry`
+    asserts the uniqueness precondition rather than assuming it, and is what caught both collisions.
+
+    An unrecognised geometry returns `None`, never a nearest match: `load_eval_model` keeps the
+    caller's declaration when this is silent, so a guess here would replace a loud shape error with a
+    quiet wrong model. The shape is READ rather than declared, which is the same rule this module
+    already applies to `arm` two lines below its own load.
+    """
+    import re
+
+    from scmd.model.scmd import TIERS
+
+    keys = [k[len("model/"):] for k in tensors if k.startswith("model/")]
+    emb = tensors.get("model/encoder.emb.weight")
+    if emb is None or not keys:
+        return None
+    pos_e, pos_d = tensors.get("model/encoder.pos_enc.weight"), tensors.get("model/pos_dec.weight")
+    if pos_e is None or pos_d is None:
+        return None
+    sig = tensors.get("model/sigbag.emb.weight")
+    # THE NINTH COMPONENT, AND IT IS THE SAME LESSON A THIRD TIME. A `dual_key` arm is identical to
+    # its base in all eight fields above — same vocabulary, same width, same layer counts, same
+    # positional tables, no refiner, no sig bag — because the readout is the only thing that moved.
+    # Without this the arm and its base collide and `hits[0] if len(hits) == 1` starts returning
+    # `None` for `pilot` ITSELF. What discriminates them on the bytes is the pointer key's width,
+    # which is also the exact thing a wrong-width `load_state_dict` trips on.
+    ptr_k = tensors.get("model/ptr.ptr_k.weight")
+    seen = (int(emb.shape[0]), int(emb.shape[1]),
+            len({int(m.group(1)) for k in keys if (m := re.match(r"encoder\.layers\.(\d+)\.", k))}),
+            len({int(m.group(1)) for k in keys if (m := re.match(r"dec\.(\d+)\.", k))}),
+            int(pos_e.shape[0]), int(pos_d.shape[0]),
+            any(k.startswith("refiner.") for k in keys),
+            0 if sig is None else int(sig.shape[0]),
+            int(ptr_k.shape[1]) if ptr_k is not None else int(emb.shape[1]))
+    hits = [n for n, c in TIERS.items() if tier_key(c) == seen]
+    return hits[0] if len(hits) == 1 else None
+
+
 def load_eval_model(cfg: Any, run_id: str, *, model_tier: str, device: str = "cuda",
                     step: int | None = None) -> Any:
     """`(model, ema, meta)` from a run's checkpoint, ready to sample under EMA weights.
@@ -112,6 +211,16 @@ def load_eval_model(cfg: Any, run_id: str, *, model_tier: str, device: str = "cu
             "is DROPPED rather than defaulted, which renders the stage INCOMPLETE.")
     loaded = ckpt_mod.load(stem, map_location=device)
     arm = str(loaded.meta.config_resolved.get("arm", "scmd"))
+    # The SHAPE comes from the checkpoint too, for the same reason `arm` does. `model_tier` stays the
+    # caller's declaration and is honoured whenever the weights agree with it or cannot be read; it
+    # is overridden only when the weights say something else, and then loudly. See
+    # `tier_of_checkpoint` for what this repairs.
+    seen = tier_of_checkpoint(loaded.tensors)
+    if seen is not None and seen != model_tier:
+        print(f"load_eval_model: run {run_id!r} declares model_tier {model_tier!r} but its weights "
+              f"are {seen!r} — using the checkpoint. A config cannot know the shape of a run whose "
+              f"tier was overridden per-arm (GAP-RUNS-021).", file=sys.stderr)
+        model_tier = seen
     model = build_model(model_tier, causal=(arm == "ar")).to(device)
     ema = Ema(model, decay=float(loaded.meta.ema_decay))
     ckpt_mod.restore(loaded, model=model, ema=ema, optimizer=None, rng=False)
@@ -204,8 +313,18 @@ def contexts_for(decls: Sequence[str], *, records: Path, mathlib_root: Path,
 
 
 def pass1_payload(result: Any, *, n_targets: int, split: str, n_draws: int, repl_rev: str,
-                  names: Sequence[str], held_out: bool, run_id: str) -> dict[str, Any]:
-    """The JSON `scmd.report.s16` reads through `--pass1-from`. Seven keys, plus provenance."""
+                  names: Sequence[str], held_out: bool, run_id: str,
+                  mathlib_rev: str = "") -> dict[str, Any]:
+    """The JSON `scmd.report.s16` reads through `--pass1-from`. Seven keys, plus provenance.
+
+    `mathlib_rev` ADDED 2026-08-22. The payload recorded `repl_rev` and nothing about the
+    LIBRARY, while `tests/fixtures/ambient_baseline.json` records `mathlib_rev` and no
+    `repl_rev` — so two measurements over the SAME 200 pinned targets could not be asked
+    whether a name resolves to the same declaration in both. Set identity by NAME held and
+    was all either side needed; identity by REFERENT was unanswerable from the artifacts.
+    Defaulted rather than required so every existing caller keeps working and an unset value
+    is visibly empty rather than silently wrong.
+    """
     cands = [c for t in result.targets for c in t.candidates]
     n_ver = sum(1 for c in cands if c.verified)
     # WHY A ZERO IS OTHERWISE UN-ACTIONABLE. `pass1_min = 1e-7` asks one bit, and at 20 epochs the
@@ -226,6 +345,7 @@ def pass1_payload(result: Any, *, n_targets: int, split: str, n_draws: int, repl
         "split": split,
         "n_draws": int(n_draws),
         "repl_rev": repl_rev,
+        "mathlib_rev": mathlib_rev,
         "run_id": run_id,
         # The caveat rides WITH the number, not beside it. GAP-RUNS-004.
         "held_out": bool(held_out),
@@ -381,6 +501,16 @@ def structural_row(ids: Sequence[int], *, vocab_size: int,
     #: `live_after_first_pad` is the same fact from the other side; this counts them.
     interior = [i for i in pads if 0 <= i < last_live]
     row["n_pad_interior"] = len(interior)
+    #: P17: present ONLY when the block holds an `<eos>`, so every artifact written before the
+    #: terminator existed stays byte-identical. `content_after_eos` counts live tokens past the first
+    #: `<eos>` — what `render_proof` cuts, and the termination guard's quantity.
+    from scmd.common.schemas import EOS_ID
+
+    if EOS_ID in ids:
+        first_eos = ids.index(EOS_ID)
+        row["first_eos"] = first_eos
+        row["n_eos"] = sum(1 for x in ids if x == EOS_ID)
+        row["content_after_eos"] = sum(1 for i in live if i > first_eos and ids[i] != EOS_ID)
     if argmax_was_pad is not None:
         was = [bool(x) for x in argmax_was_pad]
         row["pad_interior_against_argmax"] = sum(1 for i in interior if i < len(was) and not was[i])

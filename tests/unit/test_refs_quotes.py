@@ -74,9 +74,16 @@ MIN_FRAGMENT = 24
 #: (a note format change, a regex typo) every test above would pass on zero fragments. These are
 #: the counts on 2026-08-07 rounded down, after Tier G.6's macro-design pass took the library to
 #: 256 entries and 250 archived PDFs: 241 of those notes quote, and they yield 2,187 fragments.
-#: Raise them with the library, never lower them — they went 30/100 -> 230/2100 -> 240/2180 here.
-MIN_CHECKED_FRAGMENTS = 2180
-MIN_QUOTING_NOTES = 240
+#: Re-counted on 2026-08-17 after Tier I's 46 entries took the library to 306 entries and 296
+#: archived PDFs: **287 PDF-backed notes quote and they yield 2,485 fragments** (296 notes quote in
+#: total; the other nine are NO_PDF and outside this test by construction). Both floors below count
+#: the PDF-backed set only, which is what `PDF_BACKED` parametrizes.
+#: Re-counted again on 2026-08-17 after Tier J's 34 entries took the library to 340 entries and 329
+#: archived PDFs: **320 PDF-backed notes quote and they yield 2,673 fragments**.
+#: Raise them with the library, never lower them — they went 30/100 -> 230/2100 -> 240/2180 ->
+#: 280/2400 -> 310/2600 here.
+MIN_CHECKED_FRAGMENTS = 2600
+MIN_QUOTING_NOTES = 310
 
 #: pdftotext folds these inconsistently across versions; NFKC catches most ligatures but not the
 #: dash/quote variants. Applied before the alphanumeric strip, so only the ligatures truly matter —

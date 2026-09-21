@@ -1,0 +1,165 @@
+\section{A theory of multi-step demasking under mode superposition}
+\label{sec:theory}
+
+Verified proving exposes a failure of masked-diffusion decoding that perplexity never shows.
+This section derives it from first principles, locates the regime where parallel unmasking is
+provably safe, prices the regime where it is not, and derives the schedule interventions that
+\S\ref{sec:experiments} tests. Throughout, $\datadist = \datadist(\cdot \mid \cond)$ is the clean
+conditional distribution over proof canvases $y \in V^{\Ly}$ given the target and its premise
+set, with finite support $\{\modes{1},\dots,\modes{m}\}$ and weights $\modew{1},\dots,\modew{m}$
+--- the \emph{modes}. For proving, modes are \emph{verifier-equivalent}: any single mode is a
+passing proof, so multi-modality can only hurt through decoding.
+
+\subsection{The superposition lemma}
+
+\begin{lemma}[The Bayes-optimal denoiser is the conditional marginal]
+\label{lem:superposition}
+For any partially unmasked canvas $s$ with observed set $S$, the masked cross-entropy objective
+is minimized uniquely by $p^*(x \text{ at } p \mid s) = \datadist(y_p = x \mid y_S = s_S)
+= \sum_j \modew{j|s}\,\ind{\modes{j}_p = x}$, where $\modew{j|s} \propto \modew{j}\,
+\ind{\modes{j}_S = s_S}$ is the mode posterior.
+\end{lemma}
+
+\begin{proof}
+Gibbs' inequality, per position. The $\nicefrac{1}{t}$ NELBO weight of the absorbing-state
+objective~\citep{sahoo2024mdlm} reweights contexts positively and leaves the per-context minimizer
+unchanged.
+\end{proof}
+
+A perfectly trained denoiser's logits are therefore a \emph{superposition of modes}. Call a
+position an \emph{agreement position} (given $s$) if all surviving modes share its token
+(confidence $1$ under perfect training) and a \emph{discriminating position} otherwise
+(confidence $\le 1 - \min_j \modew{j|s}$; exactly $\nicefrac{1}{m}$ for $m$ equiprobable modes
+pairwise distinct there). Flat marginals at discriminating positions are not model failure ---
+\emph{they are the mode structure showing through}. Everything below elaborates this one premise.
+
+\subsection{One step: the safe regime and the priced regime}
+
+At one reverse step the sampler commits a set $T$ of positions, each token drawn independently
+from its own marginal --- the product law $q(x_T \mid s) = \prod_{p \in T} p^*(x_p \mid s)$.
+Call the commit \emph{coherent} if $\datadist(y_T = x_T \mid s) > 0$; an incoherent commit
+splices tokens from incompatible modes (the classical multi-modality failure of parallel
+decoding, \citealp{ghazvininejad2019maskpredict}).
+
+\begin{theorem}[Union bound; safe parallelism]
+\label{thm:union}
+If the committed token at each $p \in T$ carries marginal mass $\ge 1 - \epsilon_p$, then
+$\datadist(y_T = x_T \mid s) \ge 1 - \sum_{p \in T} \epsilon_p$; the commit is coherent whenever
+$\sum_p \epsilon_p < 1$.
+\end{theorem}
+
+Two positions at $90\%/90\%$ give joint error at most $20\%$: committing both at once is safe.
+Fast-dLLM's Theorem~1~\citep{wu2025fastdllm} sharpens this to an argmax equivalence with a tight
+constant --- greedy parallel equals greedy sequential \emph{if} $(n{+}1)\epsilon \le 1$, with
+$D_{\mathrm{TV}} < \tfrac{3n-1}{2}\epsilon$ --- and its confidence-threshold decoding rule is the
+operational form.
+
+\begin{proposition}[Mixture lower bound; the priced regime]
+\label{prop:mixture}
+Let $T$ contain $k_d$ positions at which the $m$ surviving modes are pairwise distinct, the rest
+agreement positions. Independent sampling of $T$ at temperature $1$ is coherent with probability
+$\sum_j (\modew{j|s})^{k_d}$ --- for near-equiprobable modes, $\approx m^{\,1 - k_d}$.
+\end{proposition}
+
+Two modes and a six-token discriminating glob: $\nicefrac{1}{32}$ per draw. Four modes:
+$\approx 10^{-3}$ per glob, compounding across steps --- $\passk{128}$ does not reach it. We are
+not aware of a prior statement of this bound; \citet{wu2025fastdllm} is its dual (a sufficient
+marginal-confidence condition) and \citet{feng2025theoreticalmdm} its asymptotic worst case
+(sequence-level error persists unless steps scale with length, by exactly this mechanism, and
+remasking does not remove it).
+
+\textbf{The bridge.} Theorem~\ref{thm:union}'s $\epsilon$ is a \emph{marginal} confidence. Under
+superposition the marginals are \emph{correct} and flat at discriminating positions: two
+equiprobable modes give $\epsilon \approx 0.5$ there, so $(n{+}1)\epsilon \le 1$ admits only
+$n = 1$ --- the confidence theorem is vacuous exactly where the mode is decided. The two results
+partition the canvas: \emph{agreement positions glob nearly for free; discriminating positions
+cost one step each.}
+
+\begin{proposition}[Greedy is worse than sampling in the mixture regime]
+\label{prop:greedy}
+The per-position plurality tuple can carry zero mass. With modes $(a,b_1)$, $(a,b_2)$, $(c,b_3)$
+at weights $0.26, 0.26, 0.48$: the argmaxes are $a$ (mass $0.52$) and $b_3$ (mass $0.48$), and
+the greedy commit $(a,b_3)$ has $\datadist = 0$ --- deterministically, so it fails at
+\emph{every} draw and $\passk{k} = 0$ for all $k$, while sampling the same glob is coherent with
+probability $\approx 0.50$.
+\end{proposition}
+
+Separately, an additive logit error $\|\eta\|_\infty \le \nicefrac{\delta}{2}$ degrades
+Theorem~\ref{thm:union} only to $\sum_p (\epsilon_p + \delta) < 1$ (one factor of $e^{-\delta}$
+survives even an argmax flip, since both tokens share the clean normalizer). Model error and mode
+ambiguity thus \emph{separate}, and are separately measurable: in our system the numerical
+component of $\delta$ is negligible (fp32 slot-permutation argmax agreement $1.0$ on the trained
+model), while the per-target success profile is bimodal $0$--$1$
+(\S\ref{sec:experiments}) --- the signature of ambiguity dominating, since a $\delta$-driven
+error model predicts smooth per-target rates, not a step function.
+
+\subsection{Multiple steps: schedules as sums of total correlations}
+
+\begin{proposition}[Sequential exactness]
+\label{prop:sequential}
+One-position-per-step decoding, sampled at temperature $1$ from exact conditionals, reproduces
+$\datadist$ exactly under \emph{any} state-dependent position order. All decoding error is
+therefore attributable to within-step factorization, temperature tilts, or model error.
+\end{proposition}
+
+\begin{theorem}[Schedule error decomposition]
+\label{thm:tc}
+For a (possibly adaptive) schedule committing globs $T_1, T_2, \dots$ by product sampling at
+temperature $1$ under a perfect model, the decoded law $q$ satisfies
+\[
+\KL{\datadist}{q} \;=\; \sum_t \mathbb{E}_{s_t \sim \datadist}\!\left[\,
+\TC\!\left(y_{T_t} \mid s_t\right)\right],
+\qquad
+\TC(y_T \mid s) = \sum_{p \in T} \ent{y_p \mid s} - \ent{y_T \mid s},
+\]
+the conditional total correlation of each glob. A schedule is exact iff every glob it commits is
+conditionally independent given its context.
+\end{theorem}
+
+This single object unifies the mitigation family: shrinking globs (eligible-domain quotas, our
+C1 variant), confidence thresholds~\citep{wu2025fastdllm}, and entropy-budgeted
+commits~\citep{benhamu2025ebsampler} all bound the per-step term, via
+$\TC(y_T \mid s) \le \sum_{p\in T} \ent{y_p \mid s} - \max_p \ent{y_p \mid s}$.
+
+Committing a token is Bayesian filtering over modes: $\modew{j|s} \mapsto \modew{j|s}\,
+\ind{\modes{j}_p = x}/Z$. Agreement tokens change nothing; discriminating tokens prune modes and
+sharpen every downstream marginal at once --- confidence propagates. The propagation is
+sign-agnostic: a \emph{wrong} commitment also conditions the model, off the data manifold
+(measured at scale as the backward end-of-sequence cascade of \citealp{kim2025rainbowpadding}).
+
+\begin{theorem}[Entropy is mode information; the ordering rule]
+\label{thm:order}
+For deterministic-mode mixtures, $I(M ; y_p \mid s) = \ent{y_p \mid s}$: a position's marginal
+entropy \emph{equals} its information about the mode. Max-entropy-first single commits maximize
+expected one-step mode-posterior collapse; confidence order is approximately its minimizer.
+\end{theorem}
+
+This is the design theorem behind our schedule family. A \emph{confidence-ordered} sequential
+prefix spends its serial budget on agreement tokens, which carry zero mode information; a
+\emph{positional} (left-to-right) prefix spends it at the proof's head, where Lean proofs diverge
+(\texttt{simp} vs.\ \texttt{rw} vs.\ \texttt{exact}) --- a cheap proxy for max-entropy-first. It
+also reconciles two opposite-signed entropy prescriptions in the literature: glob the low-entropy
+set (safety, \citealp{benhamu2025ebsampler}); \emph{branch} at high-entropy positions early, by
+sampling while the mode posterior is still wide --- deferring them until context hardens is what
+collapses sample diversity~\citep{olausson2026twotemperatures}. Temperature trades the two
+regimes off globally: $T < 1$ shrinks every $\epsilon_p$ but suppresses minority modes, and at
+$T = 0$ Proposition~\ref{prop:greedy}'s failure is permanent.
+
+\subsection{The entropy marker}
+
+Under temperature-1 sequential coherent decoding the mode-posterior entropy $\ent{M \mid s_t}$ is a
+supermartingale, and so is its observable shadow, the masked-marginal entropy \emph{sum}
+$S_t = \sum_{p \,\mathrm{masked}} \ent{y_p \mid s_t}$ (the \emph{mean} is the wrong observable:
+confidence-ordered removal of low-entropy positions raises it mechanically on healthy draws).
+For product-sampled globs the property can fail even conditioned on coherence
+(Appendix~\ref{app:proofs}), so for the shipped sampler it is an empirical prediction: an
+incoherent commit conditions the model outside $\mathrm{supp}(\datadist)$, where
+Lemma~\ref{lem:superposition} constrains nothing, and surviving positions' marginals are
+predicted to flatten or lurch --- \emph{a positive increment of $S_t$ marks a decoding error at
+or just before that step}. We instrument this with an inert ranking-policy probe
+(\S\ref{sec:experiments}) and pre-registered the prediction before the deciding artifacts
+existed.
+
+% bib keys used: sahoo2024mdlm, wu2025fastdllm, feng2025theoreticalmdm,
+% ghazvininejad2019maskpredict, benhamu2025ebsampler, olausson2026twotemperatures,
+% kim2025rainbowpadding

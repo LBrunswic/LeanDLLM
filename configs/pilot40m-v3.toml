@@ -1,0 +1,53 @@
+# pilot40m-v3 — [S22]: pilot-40M on corpus_v3. THE SAME MODEL, one corpus different.
+#
+# THIS FILE OVERRIDES EXACTLY THREE KEYS, and that is the claim it makes. `[S22]` exists to measure
+# the CORPUS, so every architectural and optimisation field is inherited from `pilot40m.toml`
+# unchanged: same 47.0M parameters, same Lp/Lt/Ly/k_max geometry, same micro-batch 16 x 4, same
+# schedule, same seed, same 100 epochs. A run that also moved the model would measure a confound,
+# which is `ar40m.toml`'s argument applied to the other axis.
+#
+# WHY A NEW FILE RATHER THAN AN EDIT. `pilot40m.toml` is what `[S17]`'s completed arm ran under and
+# what `ar40m.toml` includes; re-pointing it at corpus_v3 would do to S17 exactly what the freeze
+# commit correctly refused to do to `[S16]`/`[S18]` — repoint a finished run's config at a corpus it
+# never trained on. The v2 file stays byte-identical and its figures keep meaning what they meant.
+#
+# EVERY FIGURE FROM THIS RUN IS INCOMPARABLE TO EVERY corpus_v2-KEYED FIGURE. `[S21]`'s ambient block
+# states it as a gate, not a caveat: `A` is a different set at a different premise boundary, so a
+# lemma that was ambient here is a required premise there and the tasks are not the same task.
+# Quoting a v2 pass@k beside a v3 one contradicts that gate. Eval itself is unaffected and stays on
+# mathlib `fabf563a` (`[S21].eval_source_pin`) — `scmd/eval` reads the frozen `AMBIENT_V1` constant
+# and never `cfg.lean.premise_prefixes`.
+#
+# PREFLIGHT, BECAUSE THE GATE ROW USED TO BE UNENFORCED. `[S22].ambient_version_required = 2` was
+# pre-registered and read by no code (GAP-RUNS-018) — the row whose whole job is to stop this
+# multi-day run from training on the wrong corpus. Before launching:
+#
+#     python -m scmd.train.cli --host node1 corpus-preflight --stage S22 --shard corpus_v3
+#
+# It refuses corpus_v2 (ambient version 1), and refuses an UNREGISTERED shard — which is not
+# hypothetical: `corpus_v3_probe_v2bank` sits beside the frozen shard, same builder and same
+# boundary, superseded, at `corpus_id ca4de482f8021bc3`.
+include = "pilot40m.toml"
+
+[run]
+# Names the run directory and the systemd instance; nothing about the model or the data reads it.
+# `config/hosts/node1.toml`'s `tiers_allowed` carries it so the run is self-identifying rather than
+# sharing S17's `pilot40m` directory with a different corpus inside it.
+tier = "pilot40m-v3"
+
+[data]
+shard = "corpus_v3"
+# THE THREE-WAY TRAIN-SIDE INTERSECTION (GAP-RUNS-004), not the shard. `[S17]` scores one checkpoint
+# on `file`, `temporal` AND `novel_premises`, so a row trains only if it is train-side in all three.
+# 195,151 of the shard's 257,349 rows — 24.17% held out, against corpus_v2's 12.46%. The jump is
+# entirely `temporal`: mathlib holds 5.06% at its cut and the 65 downstream libraries are young, so
+# the temporal split alone takes 16.06% (41,325 rows). `file` 13,009 (5.06%) and `novel_premises`
+# 12,863 (5.00%) are where corpus_v2 left them.
+#
+# `run.py` re-derives this from `decls.txt` and `splits.json` and REFUSES a mismatch, so a
+# re-partition cannot silently change the schedule underneath a run in progress.
+# ceil(195,151 / 64) = 3,050 steps/epoch; x 100 = 305,000.
+#
+# The epoch is 15.6% bigger than corpus_v2's, which is the whole of `[S22].epochs_per_day` = 62.82
+# against `[S16]`'s 72.62 — the model is not slower.
+n_examples = 195151

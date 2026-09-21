@@ -7,7 +7,7 @@
 # One glob per line, matched against the repo-relative path.
 
 # ── the archived evidence library (whitepaper Appendix C) ────────────────────────────────────────
-# 254 PDFs, ~690 MB total, largest ~31.6 MB (2204.14198). These are the primary sources behind every
+# 370 PDFs, ~924 MB total, largest ~31.6 MB (2204.14198). These are the primary sources behind every
 # external claim, and CLAUDE.md's citation-hygiene rule is explicitly "prefer references/pdf/ over
 # re-searching" — a web-retrieved summary once misreported prabhudesai2025diffusion's
 # critical-compute fit by 13 orders of magnitude. The archive is what makes the bibliography
@@ -18,9 +18,16 @@
 # 38 -> 43 when Tier E did, 46 -> 126 when Tier G landed 81 references for P4/P5 (2026-08-03),
 # 126 -> 190 later the same day when Tier G was deepened by 64 across its architecture, context,
 # diffusion-hyperparameter and pretraining lanes, 190 -> 242 on the third pass through the same
-# four lanes (54 entries, 52 of them archivable), and 250 -> 254 when Tier H landed the four
-# RL/GFN sampler-policy citations from the 2026-08-11 executive decision; six entries have no
-# preprint to archive, and they are `NO_PDF` in tests/unit/test_refs_library.py.
+# four lanes (54 entries, 52 of them archivable), 250 -> 254 when Tier H landed the four
+# RL/GFN sampler-policy citations from the 2026-08-11 executive decision, and 242 -> 262 on the
+# Tier G.7 pass (13 entries, 12 of them archivable). The laptop then landed two tiers node1 could
+# not see: 254 -> 296 for Tier I, the graph-tokenization and lossy-graph-embedding surface
+# (2026-08-17: 46 entries, 42 of them archivable), and 296 -> 329 for Tier J, the solution hunt the
+# same day (34 entries across Lean infrastructure, constrained decoding for diffusion, and
+# representation for the combinatorics; 33 of them archivable). The two lineages were rejoined by
+# the 2026-08-22 merge, which is why the arithmetic above reads as branches rather than one chain;
+# G.7's 12 and I/J's 75 are disjoint, so the merged tree is 341. TWELVE entries have no preprint to
+# archive, and they are `NO_PDF` in tests/unit/test_refs_library.py.
 references/pdf/*.pdf
 
 # ── the GPU knowledge base's primary sources (3 files, ~5.6 MB) ─────────────────────────────────
@@ -65,3 +72,15 @@ tests/fixtures/distributions/*.json
 # Frozen mini-shard and golden batch. Small by policy: anything over 256 KB ships as a generator
 # script plus an expected sha256 instead of as bytes (see tests/fixtures/README.md).
 tests/fixtures/**/*.npz
+
+# ── the web-discovery sweep's provenance artifacts (S21d pre-step, 2026-08-11) ──────────────────
+# Three JSONs, ~9.5 MB total. They are the S21d-discovery equivalents of v4.31-{cohort,audit,
+# admitted}.json and cross the 2 MB line only because the pool did: 5,985 candidates beyond
+# Reservoir (candidates), 4,036 audited rows with the same per-source fields the S19 audit emits
+# (audit), 2,131 admitted/1,905 rejected with the mathlib-shadow classification (admitted). The
+# candidates file is the only record of what the sweep could and could not see — every query,
+# per-query count, and named truncation — and the audit is the only measurement most of these
+# repos have anywhere. Re-derivation from audit to admitted is pinned by
+# tests/unit/test_corpus_sources.py (the web re-derives test); a hand edit to any of the three is
+# a red test, which is what makes committing the bytes safe.
+config/sources/web-*.json

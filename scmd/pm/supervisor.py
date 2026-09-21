@@ -35,10 +35,10 @@ import os
 import subprocess
 import sys
 import time
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Final
+from typing import Any, Final
 
 from scmd.common.paths import HostConfig, load_host_config
 from scmd.pm import jobs as jobs_mod
@@ -120,9 +120,20 @@ def _run_one(job: Job, *, repo_root: Path, log_dir: Path, cfg: HostConfig,
         try:
             lease.acquire()
         except GpuBusy as exc:
-            return JobResult(job.id, JobStatus.FAILED, None, utc_stamp(started), utc_stamp(),
+            # A HELD LEASE IS "NOT YET", NEVER "FAILED". Returned as BLOCKED — not terminal — so
+            # `drain` leaves the job pending and retries it next poll. The lease itself still
+            # REFUSES rather than waits (LOCK_NB); the waiting stays in the scheduler loop, which is
+            # the layer this module's docstring says it belongs in.
+            #
+            # THIS WAS FAILED UNTIL 2026-09-13 AND IT COST NODE1 SIX HOURS. A `run_complete` guard
+            # clears the moment the store logs the final step, but the trainer is still alive for
+            # a few seconds writing its terminal checkpoint and holding the card. Eleven queued
+            # eval jobs each tried the lease inside that window, each was refused, each was
+            # recorded FAILED in ~0.3 s, and the supervisor exited with the card free and nothing
+            # left to run. The trainer's own supervisor logged `ok` eight seconds later.
+            return JobResult(job.id, JobStatus.BLOCKED, None, utc_stamp(started), utc_stamp(),
                              time.time() - started, str(log_path),
-                             detail=f"GPU lease refused: {exc}")
+                             detail=f"GPU lease held: {exc}")
     try:
         with open(log_path, "a", encoding="utf-8") as fh:
             fh.write(f"\n===== {job.id} @ {utc_stamp(started)} =====\n{job.shell_preview}\n\n")
@@ -163,10 +174,73 @@ def _log_decisions(log_file: Path, queue: WorkQueue, decisions: Sequence[Decisio
                               "reason": d.reason})
 
 
+class PlacementError(RuntimeError):
+    """A queue was launched on a card it does not name. Raised before any job starts."""
+
+
+def check_placement(queue: Any, cfg: Any, env: Mapping[str, str] | None = None) -> None:
+    """Refuse a queue launched on the wrong card. Raises `PlacementError`; silent when undeclared.
+
+    A card is selected by TWO environment variables and until now nothing checked either. Queue
+    files are named for their card — `2026-08-31-ws5080-gpu1-telebag.toml` — and the launch line
+    is a comment in the header that a human retypes:
+
+        SCMD_HOST=ws-rtx5080-gpu1 CUDA_VISIBLE_DEVICES=1 python -m scmd.pm.supervisor run --queue ...
+
+    Drop the second variable and every job in that file runs on card 0, takes card 0's lease, and
+    records `ws-rtx5080-gpu1` as its host. The run does not fail; it succeeds against the wrong
+    silicon and every artifact names a card the work did not touch. GAP-M7-008 is what makes that
+    more than a labelling error — a contrast whose arms were supposed to share a card silently did
+    not, and its delta is void without anything saying so.
+
+    Seven cards is seven chances to mistype it, and it is silent in both directions.
+
+    OPTIONAL, so the forty committed queue files are unaffected: a queue that declares neither
+    field is not checked, exactly as before.
+    """
+    host_id = getattr(queue, "host_id", "")
+    if host_id and host_id != cfg.name:
+        raise PlacementError(
+            f"{queue.source or queue.name}: declares host_id = {host_id!r} but this supervisor "
+            f"resolved SCMD_HOST to {cfg.name!r}. Relaunch with SCMD_HOST={host_id}, or delete the "
+            "declaration if this queue really is host-agnostic. Refusing rather than running: the "
+            "jobs would succeed on the wrong card and every artifact would name this one.")
+    want = getattr(queue, "cuda_visible_devices", "")
+    if want:
+        env = os.environ if env is None else env
+        got = env.get("CUDA_VISIBLE_DEVICES")
+        if got != want:
+            raise PlacementError(
+                f"{queue.source or queue.name}: declares cuda_visible_devices = {want!r} but the "
+                f"environment has {got!r}. Relaunch with CUDA_VISIBLE_DEVICES={want}. Without the "
+                "mask torch numbers the FIRST visible card 0, so this queue would run on a "
+                "different GPU than the one it names while recording the one it names.")
+
+
+def _lease_holder(cfg: HostConfig, job_id: str) -> str | None:
+    """`None` when the card's lease is free, else the refusal text naming who holds it.
+
+    A PROBE, not a wait: acquire under LOCK_NB and release at once. It exists so `drain` can tell
+    "the card is still held" apart from "the job failed" before it logs anything — see `_run_one`'s
+    BLOCKED branch for the six hours the conflation cost.
+    """
+    from scmd.train.daemon import GpuBusy, GpuLease
+    probe = GpuLease.for_host(cfg, run_id=f"{job_id}-probe", tier="pm-queue-probe")
+    try:
+        probe.acquire()
+    except GpuBusy as exc:
+        return f"GPU lease held: {exc}"
+    probe.release()
+    return None
+
+
 def drain(queue: WorkQueue, *, cfg: HostConfig, repo_root: Path, log_file: Path, log_dir: Path,
           poll_s: float = POLL_S, dry_run: bool = False,
           once: bool = False) -> dict[str, JobStatus]:
     """The loop. Returns the final `{job_id: status}` map."""
+    # BEFORE the log line, before the lease, before anything is attempted: a queue on the wrong
+    # card must not even record that it started there.
+    check_placement(queue, cfg)
     results = results_from_log(log_file, queue_name=queue.name)
     if results:
         print(f"resuming: {len(results)} job(s) already terminal in the log", file=sys.stderr)
@@ -193,11 +267,39 @@ def drain(queue: WorkQueue, *, cfg: HostConfig, repo_root: Path, log_file: Path,
             time.sleep(poll_s)
             continue
 
+        held = None if (dry_run or not job.needs_gpu) else _lease_holder(cfg, job.id)
+        if held is not None:
+            # Probed BEFORE the `running` line, so a card held for hours does not write a `running`
+            # event every poll. `_run_one` keeps its own BLOCKED return as the backstop for the
+            # few-millisecond window between this probe and its acquire.
+            if seen_reasons.get(job.id) != held:
+                seen_reasons[job.id] = held
+                append_log(log_file, {"queue": queue.name, "job": job.id,
+                                      "status": JobStatus.BLOCKED.value, "reason": held})
+                print(f"[{utc_stamp()}] {job.id}: waiting — {held}", file=sys.stderr)
+            if once:
+                break
+            time.sleep(poll_s)
+            continue
+
         print(f"[{utc_stamp()}] {job.id}: {job.title}", file=sys.stderr)
         append_log(log_file, {"queue": queue.name, "job": job.id, "status": "running",
                               "title": job.title, "argv": list(job.argv),
                               "needs_gpu": job.needs_gpu})
         res = _run_one(job, repo_root=repo_root, log_dir=log_dir, cfg=cfg, dry_run=dry_run)
+        if res.status is JobStatus.BLOCKED:
+            # Not recorded in `results`: the job stays pending and `next_runnable` offers it again.
+            # Logged on CHANGE only, like every other blocked reason, so a card held for twelve
+            # hours is one log line and not 720.
+            if seen_reasons.get(job.id) != res.detail:
+                seen_reasons[job.id] = res.detail
+                append_log(log_file, {"queue": queue.name, "job": job.id,
+                                      "status": JobStatus.BLOCKED.value, "reason": res.detail})
+                print(f"[{utc_stamp()}] {job.id}: waiting — {res.detail}", file=sys.stderr)
+            if once:
+                break
+            time.sleep(poll_s)
+            continue
         results[job.id] = res.status
         seen_reasons.pop(job.id, None)
         append_log(log_file, {"queue": queue.name, "job": job.id, "status": res.status.value,
@@ -245,8 +347,15 @@ def cmd_check(args: argparse.Namespace) -> int:
     print(f"{queue.source}: schema {queue.schema}, {len(queue.jobs)} job(s), "
           f"horizon {queue.until}")
     ctx = GuardContext(now=time.time())
+    if queue.host_id or queue.cuda_visible_devices:
+        print(f"  placement: host_id={queue.host_id or '(any)'} "
+              f"cuda_visible_devices={queue.cuda_visible_devices or '(unchecked)'}")
     if args.live:
         cfg = load_host_config(args.host or None)
+        # THE 22:00 CHECK IS WHERE A PLACEMENT MISTAKE IS CHEAP. Refusing here costs ten seconds;
+        # the same refusal at `run` costs whatever the queue was going to do overnight, and NOT
+        # refusing at all costs the attribution of every artifact it writes.
+        check_placement(queue, cfg)
         with jobs_mod.store(cfg.metrics_db) as conn:
             ctx = GuardContext.from_jobs(time.time(),
                                          jobs_mod.job_views(conn, same_host=True, host=cfg.name))

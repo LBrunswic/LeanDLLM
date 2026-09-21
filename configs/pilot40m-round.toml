@@ -1,0 +1,55 @@
+# pilot40m-round — THE 100-EPOCH ARM OF THE 2026-09-07 ROUND, corpus_v2.
+#
+# It is `pilot40m.toml` with two things it cannot have: an in-loop held-out curve, and a checkpoint
+# policy that keeps the middle of the run. Both are additions this round requires and neither may be
+# made to `pilot40m.toml` itself, whose `config_hash` is the finished R4 arms' provenance
+# (`IMMUTABLE_PROVENANCE`, `tests/fixtures/r4_prereg.json`) and whose `--resume` checks it.
+#
+# WHY THE CHECKPOINT POLICY MOVES, and it is not a preference. `pilot40m.toml` ships `every_steps =
+# 0` (one per epoch), `retain = 16`, `pin_first = 16`: a sliding window of 16 over the newest, plus
+# the first 16 pinned. On a 100-epoch run that keeps epochs 0-15 and 85-100 and DELETES EVERYTHING
+# BETWEEN. That is why `doc/ceiling-review-2026-09.md` §2.3's checkpoint sweep could read epochs
+# 1/4/16/40/67/70/100 and no others — the sweep points are not a sampling choice, they are what
+# happened to survive. A held-out curve cannot be measured on checkpoints that no longer exist, and
+# "score at the held-out best rather than the terminal" cannot be honoured if the best was deleted.
+#
+# So: one checkpoint every TWO epochs, all fifty retained and pinned. 50 x 940 MB = 47 GB per arm,
+# against 47 TB free on node1, 5.5 TB on ws-rtx5080-bottom, 3.8 TB on ws-rtx5080-top and 753 GB on
+# ws-rtx4090 — the last is the one to watch, and it is why no more than two arms of this round run
+# there. `every_steps` is 5,276 = 2 x 2,638 for corpus_v2; a corpus_v3 arm overrides it, because
+# corpus_v3's three-way train intersection is 195,151 rows and 3,050 steps per epoch.
+#
+# THE `[eval]` BLOCK IS THE OTHER HALF, AND IT IS THE THING THIS ROUND WAS ASKED FOR. Until
+# `scmd/eval/inloop.py` landed on 2026-09-06, `eval_metric` had ZERO ROWS ACROSS ALL 19 RUNS this
+# project has made: every loss figure in the repo is TRAINING loss on rows the model has seen 100
+# times, and a monotone train-loss decline over 100 repeats cannot distinguish continued
+# generalisation from memorisation. The pilot's memorisation gap is 1.94x, so the distinction is the
+# whole question. The cadence is one scoring per epoch, which for a 1.4-day arm is negligible
+# against the checkpoint write that happens on the same schedule.
+
+include = "pilot40m.toml"
+
+[run]
+tier = "pilot40m"
+
+[eval]
+enabled = true
+# 2,638 = one per epoch, aligned with `ckpt.every_steps`'s two-epoch cadence so half the eval points
+# have a checkpoint beside them and can be re-scored offline against the same design.
+every_steps = 2638
+# 2,048 held-out rows of the 24,029 available. The drawn set folds into `design_sha`, so a
+# subsampled point can never be mistaken for a full one — and an offline `heldout_loss.py` pass that
+# wants to JOIN this curve must pass the same `--limit`, `--draws`, `--micro-batch` and `--epoch 0`.
+# The in-loop design pins `epoch = 0` for the whole run deliberately: the design's epoch selects
+# which distractor draw the held-out rows get, and letting it track the training epoch would price
+# the corpus's per-epoch reshuffle as if it were the model.
+limit = 2048
+limit_seed = 0
+draws = 2
+micro_batch = 32
+at_step_zero = true
+
+[ckpt]
+every_steps = 5276
+retain = 50
+pin_first = 50

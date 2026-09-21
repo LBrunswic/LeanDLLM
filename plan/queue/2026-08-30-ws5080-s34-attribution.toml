@@ -1,0 +1,59 @@
+# [S34]'s ATTRIBUTION CONTROL, on ws-rtx5080-bottom, in parallel with the promotion batch.
+#
+# WHAT IT ANSWERS. The screen showed each `-dual` arm beating its `-tok` twin by +0.07 to +0.11 MRR.
+# It did NOT show why. `cdepthrand-dual` — the randomised-CHANNEL control — scored as well as the
+# real one, which kills "the channel carries WHICH constants" but leaves the bigger question open:
+# is the gain about structure at all, or about the extra capacity of a wider pointer key?
+#
+# `micro_null` is `micro_dual` with the split disabled. Stream A becomes exactly the `-tok` arm's
+# flat masked mean; stream B is the learned `no_sig` constant on every slot. Same shard, same
+# tokens, same steps, same parameter count, and an init differing from the dual arm's in exactly two
+# R9-solved scalars (asserted by `test_the_null_arm_differs_from_the_dual_arm_in_exactly_two_solved_scalars`).
+#
+# READ THE CONTRASTS CORRECTLY, because the obvious reading is wrong. A CONSTANT second half CANCELS
+# in a slot ranking — `ptr_k([text ; c])` adds the same term to every slot — so `null - tok` cannot
+# move an MRR and is a PLACEBO, expectation ~0 under both hypotheses, NOT a capacity measurement.
+# The decision contrast is `dual - null`.
+#
+# ALL THREE ARMS TRAIN HERE, including the two the 4090 already has. A null arm trained on this box
+# against twins trained on that one would price the host as well as the switch.
+#
+# IT IS A STOPPING RULE, NOT A PRECONDITION — maintainer decision 2026-08-30. The promotion batch is
+# ALREADY RUNNING on ws-rtx4090. If `[S34.promotion]`'s branch C fires (delta_null >= 0.75 x
+# delta_dual on both seeds, or delta_split failing the test delta_dual passed), the batch is KILLED,
+# its checkpoints discarded and the `-dual` tiers taken back out of `tiers_allowed`. That trade —
+# ~7 h of a 101 h batch against a 3 h delay — is recorded in the stanza rather than hidden here.
+#
+# Run:  setsid nohup python -m scmd.pm.supervisor run \
+#           --queue plan/queue/2026-08-30-ws5080-s34-attribution.toml \
+#           --log /home/jiaming/scmd/pm/queue-log-s34null.jsonl \
+#           >/home/jiaming/scmd/pm/supervisor-s34null.log 2>&1 &
+
+schema = 1
+name = "2026-08-30-ws5080-s34-attribution"
+created_at = "2026-08-30T11:00:00.000Z"
+until = "2026-09-06T00:00:00.000Z"
+note = "the null-channel triple at micro, two seeds, ~6.8 h: tok / dual / null on one card. Decides whether the readout gain is structure or capacity, while the promotion batch runs on the other box."
+
+[[job]]
+id = "s34-null-s0"
+title = "attribution triple, seed 0: tok / dual / null x 25,000 steps (~3.4 h)"
+# `scmd.train.run` takes its own GPU lease; a supervisor that also claimed it would deadlock the
+# trainer against a lock held on its behalf (measured 2026-08-26 on the other borrowed card).
+needs_gpu = false
+timeout_s = 43200
+on_fail = "continue"
+argv = ["python", "tools/sweep.py", "--batch", "s34_null", "--steps", "25000", "--resume",
+        "--out", "/home/jiaming/scmd/data/s34_v1/null/s34_null.json"]
+
+[[job]]
+id = "s34-null-s1"
+title = "attribution triple, seed 1 — declared now, not after the first ranks"
+needs_gpu = false
+timeout_s = 43200
+on_fail = "continue"
+argv = ["python", "tools/sweep.py", "--batch", "s34_null_s1", "--steps", "25000", "--resume",
+        "--out", "/home/jiaming/scmd/data/s34_v1/null/s34_null_s1.json"]
+
+# No `after` edges: the supervisor is sequential by construction, and on 2026-08-28 one timeout
+# cascade-skipped five jobs through `failed_deps`.

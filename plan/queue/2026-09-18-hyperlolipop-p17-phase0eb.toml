@@ -1,0 +1,61 @@
+schema = 1
+name = "2026-09-18-hyperlolipop-p17-phase0eb"
+created_at = "2026-09-18T08:00:00.000Z"
+until = "2026-09-25T00:00:00.000Z"
+host_id = "hyperlolipop"
+cuda_visible_devices = "0"
+
+note = """
+P17 PHASE 0e-b — the matched-eta @26380 ladder (tests/fixtures/p17_prereg.json amendment 9).
+
+WHY. Phase 0e's prediction (5) -- that the catapult onset moves between checkpoints -- is NOT
+SUPPORTED by Phase 0e's own grid, and the reason is a design flaw rather than a null result.
+@26380's multipliers were chosen on the same lattice as @131900's, but the two checkpoints have
+DIFFERENT eta0 (2.9426e-4 against 1.6662e-4, a factor of 1.766), so matched multipliers are not
+matched learning rates. Interleaved by ABSOLUTE eta, @26380 sits above its @131900 neighbours at
+the lowest matched point and below them at all four higher ones -- no consistent ordering. And
+@26380's onset bracket converted into @131900 multiplier units is (17.7, 35.3], which contains
+@131900's (20, 28] entirely: the apparent shift is exactly the size the cosine schedule's own decay
+implies.
+
+WHAT THIS RUN DOES. Puts @26380 on multipliers that land on @131900's ABSOLUTE eta values, so the
+two checkpoints can be compared at the same learning rate rather than the same multiplier:
+
+    m = 7.9   -> eta 2.33e-3   (matches @131900 m=14)
+    m = 11.3  -> eta 3.33e-3   (matches @131900 m=20, the transitional point)
+    m = 15.9  -> eta 4.67e-3   (matches @131900 m=28, the onset)
+    m = 17.0  -> eta 5.00e-3   (matches @131900 m=30)
+    m = 22.6  -> eta 6.67e-3   (matches @131900 m=40)
+
+Three replicas each rather than Phase 0e's two at this checkpoint, because @26380's bracket was
+twice as wide as @131900's by construction and that is half the reason the comparison could not
+resolve anything.
+
+THE PREDICTION, stated before the run. If the onset is set by curvature and curvature falls over
+training, @26380 should catapult HARDER than @131900 at every matched absolute eta, and its onset
+in eta should sit BELOW @131900's 4.67e-3. If instead the two ladders agree within scatter at
+matched eta, the onset is a function of eta alone over this interval and the checkpoint axis is
+flat across epochs 10-49 -- which would be a real result, since no published study measures the
+catapult from a mid-training checkpoint at all.
+
+~1.8 h at hyperlolipop's measured 24.5 min per 1000-step replica. Runs AFTER Phase 0d, which holds
+the card until it finishes -- this supervisor may be launched immediately and will simply block on
+the GPU lease until then.
+
+WHY cwd IS A SECOND WORKTREE. Phase 0d is running out of ~/LeanDLLM-p17cat at 3db1b53, and the
+update-norm trace column (862559a) landed after it started. Checking that worktree out from under
+a live job to pick the column up would be reckless for no gain, so ~/LeanDLLM-p17cat2 is a separate
+clone at 862559a sharing the same object store. Phase 0d finishes on the code it started with;
+0e-b gets the fifth trace column. Records from the two therefore differ in width, which is exactly
+why `trace_cols` is IN the record rather than implied -- read it, never assume a width.
+"""
+
+[[job]]
+id = "p17p0eb-26380-matched-eta"
+title = "matched-eta ladder at @26380: m = 7.9/11.3/15.9/17/22.6, 3 reps, traced"
+needs_gpu = true
+guard = "file_exists:/media/maxbrain/DATA/scmd/runs/s37-v2-control/ckpt/step_00026380.pt"
+timeout_s = 21600
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-p17cat2"
+argv = ["/home/maxbrain/miniconda3/bin/python", "tools/measure/lr_branches.py", "--run", "s37-v2-control", "--config", "configs/pilot40m-round.toml", "--step", "26380", "--lr-mults", "7.9,11.3,15.9,17,22.6", "--replicas", "3", "--at", "100,300", "--trace", "--micro-batch", "16", "--eval-limit", "1024", "--eval-draws", "2", "--device", "cuda", "--out-dir", "/media/maxbrain/DATA/scmd/data/lr_catapult/s37-v2-control@26380"]

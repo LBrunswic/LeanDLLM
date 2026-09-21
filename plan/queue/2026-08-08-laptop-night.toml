@@ -88,7 +88,19 @@ argv = ["python", "tools/sweep.py",
         "--config", "configs/micro.toml",
         "--draws", "2", "--limit", "4096", "--resume"]
 after = ["heldout-scmd"]
-needs_gpu = true
+# CORRECTED 2026-09-06 FROM `true`, and the correction is the same one `049764e` (S32) made to
+# `2026-08-25-borrowed-gpu-d8-screen.toml` seventeen days later. `needs_gpu` does not mean "this
+# job uses the card"; it means "THE SUPERVISOR MUST HOLD THE LEASE FOR IT". `tools/sweep.py`
+# spawns `scmd.train.run`, which takes its OWN `GpuLease` — and flock is per open-file-description,
+# so the child's `LOCK_EX|LOCK_NB` on a lock the supervisor already holds is refused rather than
+# waited on, and every arm dies about a second in. The combination is now refused at parse
+# (`scmd.pm.queue.SELF_LEASING_ARGV`), which is why this line had to move: the file was committed
+# evidence that could no longer be read.
+#
+# THE INSTRUCTION IS CORRECTED, NOT THE RECORD. What this queue DID on the night of 2026-08-08 is
+# in `queue-log.jsonl` on the laptop and is untouched by this edit; node1's store holds no
+# `sweep-%` run row, so nothing here re-attributes a measurement.
+needs_gpu = false
 timeout_s = 10800
 on_fail = "continue"
 note = "S16 measured lr3e4 beating lr6e4 by 8.96% at 20 epochs from two points, with lr6e4 blowing up in epoch 1 (44.5% of steps clipped) and never catching up. This is the same axis at four points, at a tier that can afford it, scored on held-out loss."

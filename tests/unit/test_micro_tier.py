@@ -143,7 +143,104 @@ def test_the_sweep_plans_equal_compute_per_arm_and_refuses_an_unknown_batch():
         mod._plan("nope", 10, "configs/micro.toml")
     # The batches are code, not shell arguments: an arm list that can be typed is one nobody can
     # reproduce from the repo.
-    assert set(mod.BATCHES) == {"lr", "warmup", "wd"}
+    assert set(mod.BATCHES) == {"lr", "warmup", "wd", "arch", "s30_screen", "s33_screen",
+                                "s33_screen_s1", "s34_screen", "s34_screen_s1",
+                                "s34_null", "s34_null_s1", "s30_screen_s1",
+                                "s30_telebag_s2", "s30_telebag_s3",
+                                # [S37], 2026-09-07: the six-card round's config screen. The
+                                # FIRST batches in this dict that are not micro-tier — `--config
+                                # configs/pilot40m-screen.toml`, 21,104 steps = 8 pilot epochs —
+                                # because the micro screen's rankings do not transfer
+                                # (`doc/ceiling-review-2026-09.md` §3.3: gains shrink ~3.5x and the
+                                # order inverts between micro and pilot). FIVE seeds because there
+                                # are five cards to run them on and one seed per card is what keeps
+                                # every arm-vs-control contrast within a card — see `_S37_ARMS`.
+                                # They are EXPANDED from one arm list rather than typed out five
+                                # times, which is why this pin matters more than usual: it is the
+                                # only place the expansion's result is asserted.
+                                "s37_screen", "s37_screen_s1", "s37_screen_s2",
+                                "s37_screen_s3", "s37_screen_s4",
+                                # [S38]/P17, 2026-09-18: the pad/eos/CART screen. These four exist
+                                # only once `phase1_realised` is in tests/fixtures/p17_prereg.json
+                                # — `_p17_batches` returns {} without it, which is the rule that an
+                                # arm cannot launch on a value nobody measured. So this pin is
+                                # load-bearing in BOTH directions: it catches the block landing
+                                # without this test moving (how it was caught), and it catches the
+                                # block being deleted out from under four registered batches.
+                                "p17_screen", "p17_screen_s1",
+                                "p17_screen_s2a", "p17_screen_s2b"}
+
+    # The tele-bag follow-up is TWO arms, not seven: the contrast is a model change on the control's
+    # own shard, so `ctl` is the only companion it needs, and the other five would cost 8 h to
+    # answer nothing. Both extra seeds must match the screen's arms exactly but for the seed.
+    for b, sd in (("s30_telebag_s2", "2"), ("s30_telebag_s3", "3")):
+        arms = dict(mod.BATCHES[b])
+        assert len(arms) == 2, b
+        assert all(o.get("seed") == sd for o in arms.values()), b
+        assert {k: v for k, v in arms[f"s30s{sd}-tele-bag"].items() if k != "seed"} == {
+            "run.model_tier": "micro_sig"}, b
+        assert {k: v for k, v in arms[f"s30s{sd}-ctl"].items() if k != "seed"} == {}, b
+
+    # [S30]'s second seed had to exist before its FIRST seed ran: the stanza has required
+    # `screen_seed_confirm = 2` since 2026-08-21 while no such batch existed, so the arms that get
+    # confirmation would otherwise have been picked after seeing the first ranking. Both seeds carry
+    # all seven arms and differ in nothing but the seed.
+    s30, s30s1 = dict(mod.BATCHES["s30_screen"]), dict(mod.BATCHES["s30_screen_s1"])
+    assert len(s30) == len(s30s1) == 7
+    for arm, over in s30.items():
+        twin = s30s1["s30s1-" + arm[len("s30-"):]]
+        assert twin.get("seed") == "1", arm
+        assert {k: v for k, v in twin.items() if k != "seed"} == over, arm
+
+    # [S34]'s attribution triple: the two screen arms re-trained beside the control ON ONE CARD, so
+    # the comparison prices the switch rather than the host. All three share the d8 shard and differ
+    # only in `run.model_tier` — micro / micro_dual / micro_null.
+    n34 = dict(mod.BATCHES["s34_null"])
+    assert len(n34) == 3
+    assert {a: o.get("run.model_tier", "micro") for a, o in n34.items()} == {
+        "s34n-d8-tok": "micro", "s34n-d8-dual": "micro_dual", "s34n-d8-null": "micro_null"}
+    shards = {o["data.shard"] for o in n34.values()}
+    assert shards == {"corpus_v2_ms16ks_d8"}, shards
+
+    # [S34]'s screen is six arms and the ONLY axis it varies is the readout: every `*-dual` arm has
+    # a `*-tok` twin on the same shard at the same steps, so the pair differs in how a slot is
+    # pooled into its pointer key and in nothing else. A screen without the twins could only compare
+    # a channel against no channel, which [S33]'s screen already did and which says nothing about
+    # the readout.
+    s34 = dict(mod.BATCHES["s34_screen"])
+    assert len(s34) == 6
+    for arm, over in s34.items():
+        assert over.get("run.model_tier", "micro") == ("micro_dual" if arm.endswith("-dual")
+                                                       else "micro"), arm
+    for stem in ("d8", "cdepth"):
+        tok, dual = s34[f"s34-{stem}-tok"], s34[f"s34-{stem}-dual"]
+        assert {k: v for k, v in dual.items() if k != "run.model_tier"} == tok, stem
+
+    # [S33]'s screen is five arms and a PURE DATA contrast: the control, the d8 incumbent re-run on
+    # the same card (a cross-host number would be void — GAP-M7-008), and the three content-depth
+    # renderings. No arm may vary the architecture, or the dose ordering would be confounded with
+    # a capacity change, which is [S30]'s own H1/H2 distinction.
+    s33 = dict(mod.BATCHES["s33_screen"])
+    assert len(s33) == 5 and s33["s33-ctl"] == {}
+    # The second seed covers EVERY arm, not the winners: a batch defined after the first ranking
+    # would be choosing which arms deserve confirmation once it knew which ones won.
+    s33s1 = dict(mod.BATCHES["s33_screen_s1"])
+    assert len(s33s1) == 5
+    assert all(v.get("seed") == "1" for v in s33s1.values())
+    assert {a.replace("s33s1-", "") for a in s33s1} == {a.replace("s33-", "") for a in s33}
+    for arm, sets in s33.items():
+        if arm == "s33-ctl":
+            continue
+        assert set(sets) == {"data.shard", "data.tokenizer", "data.n_examples"}, arm
+        assert sets["data.tokenizer"] == "ms16ks", arm
+    # `arch` joined on 2026-08-19: the depth ladder, whose arms are `run.model_tier` names
+    # rather than `[optim]` values. It reaches the architecture axes this driver's own
+    # docstring said were out of reach, and it needed no mechanism here — `run.model_tier` was
+    # always a config key, so a NAMED tier beside `MICRO` is reachable by `--set`.
+    # `s30_screen` joined on 2026-08-21 by the same route: the WL-channel arms are `encoder_kind`
+    # and `sig_bag` variants, again named tiers rather than `[optim]` values. The two batches were
+    # added on separate branches and are complementary — depth/width against channels — so this pin
+    # is their union rather than either side's.
 
 
 def test_the_sweep_ranks_on_held_out_loss_and_says_so_in_its_own_artifact():

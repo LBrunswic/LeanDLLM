@@ -692,16 +692,127 @@ def test_a_lone_guillemet_cannot_hang_the_lexer():
         signal.signal(signal.SIGALRM, old)
 
 
-@pytest.mark.xfail(strict=True, reason="GAP-M1-007: no char-literal handling, so a quote inside "
-                   "one desyncs the string skipper and atoms silently vanish until re-sync; not "
-                   "fixed at S21c because deps_v3b's 8,344 files share the current lexer and a "
-                   "mid-artifact semantics change would make it internally inconsistent")
 def test_a_quote_char_literal_desyncs_the_lexer():
-    """After `'\"'` the skipper treats real code as string: `foo` and `bar` both vanish."""
+    """INVERTED at the fix — GAP-M1-007 is closed and this is now its regression pin.
+
+    The name is the DEFECT's name and is kept on purpose: `reports/gaps/S21.json` and the S23
+    report's xfail row both point at this nodeid, and renaming it would break the only trail from
+    the ledger to the property. It used to be `xfail(strict=True)`, asserting the desync.
+
+    The mechanism: `'\"'` was three ordinary characters to the old lexer, so its `\"` OPENED the
+    string branch and everything to the next real `\"` — here, the end of input — was eaten. Both
+    `foo` and `bar` vanished, and in a real file the desync persisted until the quote count
+    re-synced, so the atoms it lost were nowhere near the literal.
+    """
     from scmd.lean.deps import lean_atoms
 
     got = [a.text for a in lean_atoms("""'"' foo « bar""")]
     assert "foo" in got and "bar" in got
+
+    # The consequence that made this a correctness question rather than a tidiness one: a `sorry`
+    # after a char literal was INVISIBLE to every consumer of this lexer, and `[S21]`'s
+    # `emitted_sorry_count_max = 0` is a correctness gate. corpus_v3's new sources are the
+    # parser/tactic-heavy libraries where char literals live.
+    proof = """by\n  have h : c = '"' := rfl\n  sorry"""
+    assert "sorry" in [a.text for a in lean_atoms(proof)]
+
+
+def test_the_char_literal_scanner_takes_every_escape_form_and_leaks_no_phantom_atom():
+    """`charLitFnAux` + `quotedCharCoreFn` (`Lean/Parser/Basic.lean:657-716`), transcribed.
+
+    The old lexer stepped over the opening `'` and then read the literal's CONTENT as the start of
+    an identifier, which the closing `'` extended: `'a'` emitted the atom `a'` and `'\\n'` emitted
+    `n'`. That is the second half of GAP-M1-007 and the one that reaches mathlib — 15 of the 16
+    affected mathlib files are phantom atoms of exactly this shape (`n'`, `_'`, `u0009'`), with no
+    quote in sight.
+    """
+    from scmd.lean.deps import lean_atoms
+
+    for lit in ("'a'", "' '", "'-'", r"'\n'", r"'\t'", r"'\\'", r"'\''", r"'\"'",
+                r"'\x41'", r"'A'"):
+        assert [a.text for a in lean_atoms(f"foo {lit} bar")] == ["foo", "bar"], lit
+
+    # NOT a literal, so the scanner must fall through rather than swallow: two content characters,
+    # and an escape `isQuotableCharDefault` rejects. Falling through is what the lexer did before
+    # the fix, which is why these keep their (wrong, pre-existing) phantom atoms rather than
+    # gaining new behaviour — the fix is scoped to literals Lean would actually accept. Asserted
+    # as EXACT lists: `"bar" in got` passes even when the scanner eats `'ab` and calls it a
+    # literal, which is the mutation that closing-quote requirement exists to stop.
+    assert [a.text for a in lean_atoms("foo 'ab' bar")] == ["foo", "ab'", "bar"]
+    assert [a.text for a in lean_atoms(r"foo '\q' bar")] == ["foo", "q'", "bar"]
+
+
+def test_a_prime_belongs_to_the_name_and_the_image_notation_survives():
+    """The ambiguity the fix had to get right, and the one that would have been worse than the bug.
+
+    An apostrophe in Lean is far more often a name's tail (`foo'`, `Set.union_subset''`) than a
+    literal's head, and Lean settles it by POSITION: `tokenFnAux` only reaches its char-literal
+    branch at a token start, and inside an identifier `takeWhileFn isIdRest` has already eaten the
+    prime. Two notations ride on the same character and are pinned beside the names: `f '' s` is
+    `Set.image` and `f ⁻¹' s` is `Set.preimage`, both written constantly in mathlib.
+    """
+    from scmd.lean.deps import lean_atoms
+
+    assert [a.text for a in lean_atoms("foo' bar'' baz'.mp")] == ["foo'", "bar''", "baz'.mp"]
+    assert [a.text for a in lean_atoms("Set.union_subset'' h")] == ["Set.union_subset''", "h"]
+    assert [a.text for a in lean_atoms("f '' s")] == ["f", "s"]          # Set.image
+    assert [a.text for a in lean_atoms("f ⁻¹' s")] == ["f", "s"]         # Set.preimage
+    assert [a.text for a in lean_atoms("Quotient.mk' '' L")] == ["Quotient.mk'", "L"]
+
+    # The `is_id_rest` guard is asserted on the scanner directly, because the only input that
+    # distinguishes it is one the outer loop reaches by stepping over a digit — a prime after a
+    # digit run, the one place this lexer knowingly diverges from `tokenFnAux` (which WOULD open a
+    # literal at `2'a'`). Measured 2026-08-12 by deleting the guard and diffing both lexers over
+    # all 19,787 mathlib + batteries + acquired-source files: 0 files change either way, so the
+    # guard is defence for the property, not a behaviour anything depends on.
+    from scmd.lean.deps import _char_literal_end
+
+    assert _char_literal_end("h.2'a'", 3) == -1
+    assert _char_literal_end("c = 'a'", 4) == 7
+
+    # `''` is pinned on `'''`, the one input where it CHANGES the answer: requiring a closing quote
+    # already rejects `f '' s` on its own (the character after the pair is a space, not a quote),
+    # so the exception is carried for fidelity to `tokenFnAux`'s written condition rather than
+    # because the common shape needs it. Lean reads `'''` as the `''` token followed by a prime.
+    assert _char_literal_end("'''", 0) == -1
+
+
+def test_field_notation_on_a_char_literal_is_dot_on_term_like_on_a_string():
+    """The dot rule's char-literal half — the false-premise class the literal skip alone opened.
+
+    `dot_on_term` is positional: `prev = src[start-1]`, `before = src[start-2]`. After a STRING
+    literal `before` is `\"`, which is not `is_id_rest`, so `\"abc\".length` reads as field notation
+    for free. After a CHAR literal `before` is its closing `'`, which IS `is_id_rest` — so once the
+    skip landed, `'a'.toNat` read as name-joining and emitted `toNat` as a WRITTEN premise
+    reference, which resolves to the real root name `Char.toNat`'s bare form and lands in the
+    citation set. Measured before this half landed: 18 regressed sites in 3 acquired sources
+    (VCVio 8, Regex 7, verso-manual 3), 8 of them `toNat`. The repair: the literal skip records
+    its end, and a dot sitting exactly there is field notation on the literal — routed to
+    `dot_on_local`, never resolved, identical to the string case.
+    """
+    from scmd.lean.deps import lean_atoms
+
+    # The named repro: the field atom must carry dot_on_term=True, never a citation.
+    assert [(a.text, a.dot_on_term) for a in lean_atoms("'a'.toNat")] == [("toNat", True)]
+
+    # A dot-CHAIN rides the same flag: the name-joining loop consumes `toNat.succ` as one atom
+    # whose dot_on_term is decided once, at the literal boundary.
+    assert [(a.text, a.dot_on_term) for a in lean_atoms("'a'.toNat.succ")] == [
+        ("toNat.succ", True)]
+
+    # An ESCAPED literal ends on the same closing quote — same routing.
+    assert [(a.text, a.dot_on_term) for a in lean_atoms(r"'\n'.toNat")] == [("toNat", True)]
+
+    # The asymmetry is gone: string and char literals now route their field atoms identically.
+    assert [(a.text, a.dot_on_term) for a in lean_atoms('"abc".length')] == [("length", True)]
+
+    # And the guard is POSITIONAL, not "any dot after any quote": a primed NAME's field access
+    # keeps its established reading (the name-joining loop consumes it whole, no dot_on_term),
+    # and the numeric-projection rule underneath is untouched.
+    assert [(a.text, a.dot_on_term) for a in lean_atoms("foo'.mp x")] == [
+        ("foo'.mp", False), ("x", False)]
+    assert [(a.text, a.dot_on_term) for a in lean_atoms("hx.2.trans")] == [
+        ("hx", False), ("trans", True)]
 
 
 # ══ the temporal parser: one repo is one timezone policy, and the parser knew only one ═══════════
@@ -728,3 +839,438 @@ def test_the_date_parser_accepts_every_iso_offset_and_normalises_to_utc():
     a = _utc("2026-06-15T01:00:00+10:00")
     b = _utc("2026-06-14T23:00:00-04:00")
     assert a < b, "the string cut must order by INSTANT, not by local wall clock"
+
+
+# ══ GAP-M1-008: an injected snippet runs in the extracted file's environment, not in mathlib's ═══
+def test_injected_lean_snippets_assume_only_core():
+    """`ci.isThm` is a MATHLIB helper (`Mathlib/Lean/Expr/Basic.lean`) and it sat in two snippets
+    this harness injects into whatever environment the file being extracted happens to have.
+
+    All 175 batteries files failed their decl dump at once, and the run's aggregate rows all read
+    PASS — 8,344 files extracted, headers above bar, spans 0. One source contributing zero usable
+    blocks, inside a corpus-shaped total. `DumpEnvNames.lean` carried the same helper latently,
+    because it runs after `import Mathlib` where the helper happens to be reachable.
+
+    This is the FIXABLE half of caveat 15. The other half — 74 batteries files whose import closure
+    carries no Lean metaprogramming API at all, so no snippet can elaborate — is GAP-M1-008's
+    bound and no test can lift it.
+
+    Checked lexically rather than by elaboration on purpose: an elaboration check needs a
+    core-only Lean workspace, which is precisely the environment we do not have on hand, and the
+    defect this guards is a NAME reaching into mathlib. Extend `MATHLIB_ONLY` when the next one is
+    found; the point is that finding it costs a grep and not an extraction run.
+
+    COMMENTS ARE STRIPPED FIRST, and the first draft of this test did not strip them — it failed on
+    both snippets, whose comments *name* `ci.isThm` precisely to explain why it is gone. A guard
+    that cannot tell a fixed defect from its own changelog is a guard nobody can leave switched on.
+    """
+    from scmd.common.paths import repo_root
+
+    #: Helpers that exist in mathlib and NOT in core Lean. `isThm` is the one that bit; the rest
+    #: are the same shape and are listed so a copy-paste of a mathlib idiom is caught at the grep.
+    MATHLIB_ONLY = ("isThm", "isDefn", "getUsedConstants'", "isBlackListed", "getEqnsFor?")
+
+    src_dir = repo_root() / "scmd" / "lean" / "lean_src"
+    snippets = sorted(src_dir.glob("*.lean"))
+    assert snippets, f"no injected snippets under {src_dir} — this guard would pass vacuously"
+    for p in snippets:
+        text = sa.strip_comments(p.read_text(encoding="utf-8"))
+        for helper in MATHLIB_ONLY:
+            assert f".{helper}" not in text and f" {helper}" not in text, (
+                f"{p.name} reaches for `{helper}`, which core Lean does not define. An injected "
+                f"snippet elaborates in the EXTRACTED FILE's environment, so a mathlib-only helper "
+                f"makes every non-mathlib file fail its dump at once — and the aggregate summary "
+                f"stays green while it happens. Inline the definition, as `ci.isThm` was "
+                f"(`match ci with | .thmInfo _ => true`).")
+
+
+# ══ GAP-M2-016: `measure` is not host-independent, so a green from the wrong host is not one ═════
+def test_no_measure_tier_stage_is_green_from_an_unverified_host():
+    """The holding guard for GAP-M2-016, until the 3.12/3.13 distractor divergence is diagnosed.
+
+    `test_the_committed_golden_batch_rebuilds_from_the_shard` passes on node1 (3.13.14) and fails
+    on hyperlolipop (3.12) against the identical shard — same `corpus_id`, same `array_sha`, one
+    differing distractor slot. So "the `measure` tier has run green on both hosts" is a claim with
+    a known exception rather than a property, and a `measure`-requiring stage emitted from a host
+    where the tier is not known-good would be a green that means something weaker than green.
+
+    `status` is computed and refuses a stage whose required tier FAILED. It has no opinion about a
+    stage whose required tier passed on a host where it is known to diverge — which is the hole
+    this closes, from the scoreboard side, cheaply, while the mechanism is unknown.
+
+    THE FOUR LEGACY ROWS ARE NAMED RATHER THAN CONDEMNED, and writing this test is what found the
+    distinction. S4, S6 and S7b were emitted against an EARLIER `batch_golden.npz` — the current
+    fixture landed at `cadb1d6` (2026-08-02) and all three predate it, so their measure greens are
+    against a fixture that no longer exists and there is nothing to re-check. **S5 is different and
+    is the one genuine exception**: `reports/S5-M4-tokenizer.json`'s provenance carries two runs,
+    `hyperlolipop` and `node1`, BOTH with `measure` in `tiers_selected`, generated 2026-08-03 —
+    after the current fixture. That hyperlolipop run fails today (verified: golden 1468, rebuilt
+    7048, this laptop, Python 3.12.13). Either the laptop ran 3.13 then and has since moved, or the
+    green was never reproducible; the ledger records the tension rather than resolving it, because
+    resolving it needs a history of the laptop's interpreter that nothing wrote down.
+    """
+    import re
+    import tomllib
+
+    from scmd.common.paths import repo_root
+
+    #: Hosts on which the `measure` tier is known to reproduce the committed fixtures. node1 only,
+    #: and that is the finding, not an oversight. Remove this list when GAP-M2-016 closes.
+    VERIFIED = {"node1"}
+    #: Greens that predate the current golden fixture (`cadb1d6`, 2026-08-02) or whose exception is
+    #: recorded in GAP-M2-016. Dated, reasoned, and finite — a new stage may not join it.
+    LEGACY = {
+        "S4": "emitted 2026-08-01, before the current batch_golden.npz (cadb1d6, 2026-08-02)",
+        "S6": "emitted 2026-08-01, before the current batch_golden.npz",
+        "S7b": "emitted 2026-08-02, before the current batch_golden.npz",
+        "S5": "emitted 2026-08-03 with measure on BOTH hosts; the hyperlolipop half fails today. "
+              "The one genuine exception, recorded in GAP-M2-016 rather than quietly excused.",
+    }
+
+    root = repo_root()
+    with (root / "config" / "gates.toml").open("rb") as fh:
+        gates = tomllib.load(fh)
+    board = (root / "reports" / "SCOREBOARD.md").read_text(encoding="utf-8")
+
+    offenders = []
+    for line in board.splitlines():
+        cells = [c.strip() for c in line.split("|")]
+        if len(cells) < 9 or not re.fullmatch(r"S\d+[a-z]?", cells[1]):
+            continue
+        stage, status, host = cells[1], cells[3], cells[7]
+        if status != "green":
+            continue
+        if "measure" not in (gates.get(stage) or {}).get("required_tiers", []):
+            continue
+        if stage in LEGACY:
+            continue
+        if not set(host.split(",")) & VERIFIED:
+            offenders.append(f"{stage} green from {host}")
+    assert not offenders, (
+        f"GAP-M2-016: {offenders} — a stage requiring the `measure` tier is recorded green from a "
+        f"host where that tier is not known to reproduce (verified: {sorted(VERIFIED)}). Emit it "
+        f"from node1, or close the gap. The LEGACY set is dated and closed: a new stage does not "
+        f"join it.")
+    assert set(LEGACY) <= {c.strip() for line in board.splitlines()
+                           for c in [line.split("|")[1] if line.count("|") > 8 else ""]}, (
+        "a stage named in LEGACY has left SCOREBOARD.md — drop it from the list rather than "
+        "carrying an exemption for a row that no longer exists")
+
+
+def test_the_s21_block_restates_s6_rows_without_drift():
+    """`[S21.thresholds]` restates S6's three rows rather than referencing them, on the stated rule
+    that *a gate resolving through another stage's block depends on edits made for another stage's
+    reasons*. Good rule, one failure mode: the copies drift.
+
+    `_build_gate("S21")` (the build's real gate resolver) takes `[S21]`'s own copy whenever the
+    block declares a key, so a drift would silently judge a v3 build against a bound moved for
+    S21's reasons while `make shards` on corpus_v2 keeps S6's. Checked here rather than trusted.
+    """
+    from scmd.data.cli import _build_gate, _gate_thresholds
+
+    s6, s21 = _gate_thresholds("S6"), _gate_thresholds("S21")
+    shared = set(s6) & set(s21)
+    assert shared >= {"sufficiency_frac", "leakage_count_max", "near_dup_frac_max"}
+    assert all(s6[k] == s21[k] for k in shared), \
+        f"S6/S21 restatement drift: {{k: (s6[k], s21[k]) for k in shared if s6[k] != s21[k]}}"
+
+    merged = _build_gate("S21")
+    # `cross_library_dup_count_max` was 0 here until 2026-08-18, when it became
+    # `cross_library_dup_frac_max = 0.005` — a ROW fraction mirroring `near_dup_frac_max`, moved
+    # BEFORE any corpus_v3 example count existed and argued in `[S21.thresholds]`'s own block.
+    # Pinned to `near_dup_frac_max` rather than to a literal, because "the same bound as its
+    # neighbour" is the whole justification: if one of the two ever moves alone, this fails.
+    assert merged["cross_library_dup_frac_max"] == merged["near_dup_frac_max"] == 0.005
+    assert "cross_library_dup_count_max" not in merged, \
+        "the superseded count bound is gone from the block; a dead threshold left in place is one " \
+        "a later reader can mistake for a live one"
+    assert merged["emitted_sorry_count_max"] == 0
+    for k in shared:
+        assert merged[k] == s6[k]
+    # And the yield rule rides the same block, so a v3 build sees it and a v2 rebuild does not.
+    assert "yield_refuse_below" in merged and "yield_refuse_below" not in _build_gate("S6")
+
+
+# ══ the yield rule: a RULE, and it must stay one ═════════════════════════════════════════════════
+def test_the_yield_rule_is_a_rule_and_not_a_size_target():
+    """`[S21.thresholds]`'s yield ladder, and the property that distinguishes it from the thing the
+    block right below it refuses.
+
+    `[S8b]` established the shape: commit the RULE while the outcome is unknown, then let the
+    measurement select a rung. `Lp` went to 80 that way — "the smallest rung clearing 0.90" was
+    committed before the number existed, so taking the next rung was not a judgement call. The
+    ladder here is the same move for corpus_v3's size, added after the two-source pilot landed 564
+    examples SMALLER than corpus_v2 with no gate in the file that would have noticed.
+
+    What this test defends is the boundary between the two. A rule bounds the RESPONSE to a
+    measurement; a target bounds the measurement. If a future edit adds `shard_n_examples_min` — or
+    anything else that bounds the count directly — the ladder has become the thing
+    `[S21.thresholds]`'s closing block refuses, and the closing block will still be sitting there
+    claiming otherwise. That is the failure this catches, because prose cannot.
+    """
+    import tomllib
+
+    from scmd.common.paths import repo_root
+
+    with (repo_root() / "config" / "gates.toml").open("rb") as fh:
+        t = tomllib.load(fh)["S21"]["thresholds"]
+
+    ladder = t["yield_ladder"]
+    assert ladder == sorted(ladder) and len(set(ladder)) == len(ladder), \
+        f"the ladder must be strictly ascending to name bands: {ladder}"
+    assert all(r > 1.0 for r in ladder), \
+        f"a rung at or below 1.0 would let a corpus that did not grow clear it: {ladder}"
+    assert t["yield_refuse_below"] == ladder[0], (
+        "the refusal must sit on the ladder's first rung. A refusal below the bottom rung leaves a "
+        "band with no declared consequence, which is where a shortfall gets waved through.")
+
+    # THE RULE MUST NOT HAVE BECOME A TARGET. No key may bound the example count itself.
+    forbidden = sorted(k for k in t if "n_examples" in k or "examples_min" in k
+                       or "examples_max" in k)
+    assert not forbidden, (
+        f"{forbidden} bounds `shard.n_examples` directly. `[S21.thresholds]`'s closing block "
+        "refuses exactly that — 'a target row would invite choosing the corpus to fit the number' "
+        "— and it is still in the file saying so. Either the bound goes, or the block does and the "
+        "reversal gets its own pre-registration row.")
+
+
+def test_the_yield_rule_has_a_pre_registration_row():
+    """Every gate that moves gets a row in the PRE-REGISTRATION CHANGES table (WR-12, WR-19), and
+    ADDING a refusal is squarely the class that table's own header calls the one that matters:
+    a change that moves no number and is invisible to a reader of SCOREBOARD.md.
+
+    The sibling guard `test_every_stage_with_a_deviation_block_appears_in_the_pre_registration_table`
+    keys on DEVIATION blocks, and row 17 accompanies none — nothing was re-pinned — so it would not
+    have required this row. Hence a direct check.
+    """
+    import re
+
+    from scmd.common.paths import repo_root
+
+    text = (repo_root() / "config" / "gates.toml").read_text(encoding="utf-8")
+    # Sliced exactly as `test_every_stage_with_a_deviation_block_appears_in_the_pre_registration_table`
+    # does it: split on the heading FIRST, then on `[S0]`. Indexing from the start of the file finds
+    # an `[S0]` that precedes the table and yields an empty slice — which reads as "no stage has a
+    # row", i.e. a guard that passes nothing and fails everything.
+    table = text.split("PRE-REGISTRATION CHANGES", 1)[1].split("[S0]", 1)[0]
+    stages = set(re.findall(r"^# \|[^|]*\| *(S\w+) *\|", table, re.M))
+    assert "S21" in stages, (
+        "`[S21.thresholds]` gained `yield_ladder`/`yield_refuse_below` and the PRE-REGISTRATION "
+        "CHANGES table has no S21 row. A refusal that makes a stage harder to reach is exactly "
+        "what the table exists to surface.")
+    assert "yield_ladder" in table and "yield_refuse_below" in table, \
+        "the S21 row must name the keys it added, so the table is greppable by key"
+
+
+# ═══════════════════════ S21d discovery — beyond Reservoir (the web sweep) ═══════════════════════
+#
+# The committed artifacts are `config/sources/web-<date>-{candidates,audit,admitted}.json`, found
+# by glob so the date is data rather than a constant these tests would silently pin.
+
+import github_discovery as gd  # noqa: E402
+
+_SOURCES_DIR = Path(__file__).resolve().parents[2] / "config" / "sources"
+
+
+def _one(pattern: str) -> Path:
+    hits = sorted(_SOURCES_DIR.glob(pattern))
+    assert hits, f"no committed {pattern} — the S21d web-discovery artifact set is incomplete"
+    return hits[-1]
+
+
+@pytest.mark.parametrize(
+    ("toolchain", "cls"),
+    [
+        ("leanprover/lean4:v4.31.0", "pin_v431"),
+        ("leanprover/lean4:v4.31.0-rc2", "pin_v431"),
+        ("leanprover/lean4:v4.3.0", "other_pin"),  # v4.3 must NOT prefix-match v4.31
+        ("leanprover/lean4:v4.33.0", "other_pin"),
+        ("leanprover/lean4:nightly-2026-07-01", "other_pin"),
+        ("leanprover-community/lean:3.51.1", "lean3_or_none"),
+        ("", "lean3_or_none"),
+        (None, "lean3_or_none"),
+    ],
+)
+def test_pin_classification_is_prefix_exact(toolchain, cls):
+    assert gd.classify_toolchain(toolchain) == cls
+
+
+def test_v4_3_cannot_prefix_match_v4_31_by_construction():
+    """`v4.31` as a bare prefix would match `v4.310` if such a tag ever existed; the classifier
+    matches `leanprover/lean4:v4.31` which `v4.3.0` does not start with. This is the test that
+    documents WHY the classifier compares against the full `org/repo:tag` prefix rather than a
+    version substring."""
+    assert gd.classify_toolchain("leanprover/lean4:v4.3.0") == "other_pin"
+
+
+def test_the_committed_web_candidates_exclude_everything_reservoir_already_owns():
+    """Dedup is the artifact's defining property: a web candidate that is already a Reservoir
+    package would re-enter the S19 pipeline through a second door with a second revision."""
+    cands = json.loads(_one("web-*-candidates.json").read_text())
+    cohort = json.loads((_SOURCES_DIR / "v4.31-cohort.json").read_text())
+    controls = json.loads((_SOURCES_DIR / "negative-controls.json").read_text())
+    known = {c["full_name"].lower() for c in cohort["candidates"]}
+    known |= {s["full_name"].lower() for s in controls["sources"]}
+    web = {c["full_name"].lower() for c in cands["candidates"]}
+    assert not (web & known), sorted(web & known)[:10]
+
+
+def test_the_web_candidates_name_their_own_caps():
+    """No silent caps: every search shard records total vs retrieved, and the code-search channel
+    (hard-capped at 1,000 by the API) must carry an explicit `truncated` flag."""
+    cands = json.loads(_one("web-*-candidates.json").read_text())
+    for q, meta in cands["queries"].items():
+        assert meta["retrieved"] <= 1000, q
+        assert "total_count" in meta, q
+        if meta["total_count"] > 1000:
+            assert meta.get("truncated") is True, q
+    cs = cands["code_search"]
+    if not cs.get("skipped"):
+        assert isinstance(cs.get("truncated"), bool)
+    assert cands["counters"]["candidates"] == len(cands["candidates"])
+
+
+def test_a_paper_pointer_is_recorded_but_never_fed_to_git():
+    """The `paper_pointer` class exists so an academic lead whose repo URL lives only inside a PDF
+    is kept with its evidence instead of becoming a git-fetch failure row. The audit must draw
+    only from classes that name something cloneable."""
+    cands = json.loads(_one("web-*-candidates.json").read_text())
+    by_name = {c["full_name"]: c for c in cands["candidates"]}
+    for c in cands["candidates"]:
+        if c.get("pin_class") == "paper_pointer":
+            assert c["host"] != "github", c["full_name"]
+    audit = json.loads(_one("web-*-audit.json").read_text())
+    for s in audit["sources"]:
+        cls = by_name.get(s["full_name"], {}).get("pin_class")
+        assert cls in {"pin_v431", "other_pin", "unclassified_host"}, (s["full_name"], cls)
+
+
+def test_the_sweep_found_its_own_recall_anchors():
+    """The run-time recall control, pinned: two famous formalization artifacts that
+    `language:Lean` structurally cannot see (GitHub labels one HTML, one is Lean inside a
+    Rust-project monorepo) and that are NOT Reservoir members. A sweep that misses these is a
+    sweep whose non-primary-language channel silently broke."""
+    cands = json.loads(_one("web-*-candidates.json").read_text())
+    web = {c["full_name"].lower() for c in cands["candidates"]}
+    for anchor in ("cedar-policy/cedar-spec", "hrmacbeth/math2001"):
+        assert anchor in web, f"recall anchor {anchor} missing from the committed candidates"
+
+
+def test_audit_tree_reads_the_checkout_toolchain_and_manifest(tmp_path: Path):
+    (tmp_path / "lean-toolchain").write_text("leanprover/lean4:v4.31.0\n")
+    (tmp_path / "lake-manifest.json").write_text(json.dumps(
+        {"packages": [{"name": "batteries", "rev": "b" * 40},
+                      {"name": "mathlib", "rev": "a" * 40}]}))
+    (tmp_path / "A.lean").write_text("theorem t : True := trivial\n")
+    (tmp_path / "Mathlib").mkdir()
+    (tmp_path / "Mathlib" / "Copy.lean").write_text("theorem c : True := trivial\n")
+    a = sa.audit_tree(tmp_path, "x/y", "0" * 40, 262_144)
+    assert a.toolchain == "leanprover/lean4:v4.31.0"
+    assert a.manifest_mathlib_rev == "a" * 40
+    # The mathlib-shadow instrument: a counted file under a top-level Mathlib/ is vendored
+    # library content, not new work — the S21d web-discovery pricing checkpoint's top rows were mathlib4
+    # copies reading ~188k "usable" declarations each.
+    assert a.vendored_lib_files == 1 and a.counted_files == 2
+    bare = tmp_path / "bare"
+    bare.mkdir()
+    b = sa.audit_tree(bare, "x/z", "0" * 40, 262_144)
+    assert b.toolchain is None and b.manifest_mathlib_rev is None
+    assert b.vendored_lib_files == 0
+
+
+def test_the_committed_web_admitted_re_derives_from_its_audit():
+    """Same discipline as `test_the_committed_admitted_list_re_derives_from_the_committed_audit`:
+    a hand edit to the admitted file is a red test, and the pairing key proves the audit and the
+    candidates file belong to one sweep."""
+    gate = _s19_thresholds()
+    cands = json.loads(_one("web-*-candidates.json").read_text())
+    audit = json.loads(_one("web-*-audit.json").read_text())
+    admitted = json.loads(_one("web-*-admitted.json").read_text())
+    assert cands["retrieved_at"] == audit["web_retrieved_at"] == admitted["web_retrieved_at"]
+    want = {s["full_name"] for s in audit["sources"] if sad.admit(s, gate)[0]}
+    got = {r["full_name"] for r in admitted["admitted"]}
+    assert got == want
+    order = [r["usable_proof_decls"] for r in admitted["admitted"]]
+    assert order == sorted(order, reverse=True)
+    assert admitted["counters"]["admitted"] == len(admitted["admitted"])
+
+
+def test_a_mismatched_candidates_audit_pair_is_refused(tmp_path: Path):
+    """The web analogue of the cohort/audit head check: an audit drawn from one sweep may not be
+    admitted against another sweep's candidates."""
+    import argparse
+
+    c = tmp_path / "c.json"
+    a = tmp_path / "a.json"
+    c.write_text(json.dumps({"retrieved_at": "2026-08-11T00:00:00Z", "candidates": []}))
+    a.write_text(json.dumps({"web_retrieved_at": "2026-08-10T00:00:00Z", "audited": 0,
+                             "sources": []}))
+    args = argparse.Namespace(
+        gates=Path(__file__).resolve().parents[2] / "config" / "gates.toml",
+        web_candidates=c, audit=a, out=tmp_path / "o.json")
+    assert sad.web_main(args) == 2
+    assert not (tmp_path / "o.json").exists()
+
+
+# ══ S21d: acquisition, and per-source extraction ═════════════════════════════════════════════════
+def _source_at(tmp: Path, name: str, subdir: str) -> CorpusSource:
+    return CorpusSource(name=name, library_root=tmp, package_root=tmp, subdir=subdir,
+                        rev="0" * 40, toolchain="leanprover/lean4:v4.31.0")
+
+
+def test_the_root_module_is_added_to_the_leaves_and_never_substituted_for_them(tmp_path):
+    """`_lib_modules` decides what `env-names --source` imports, and every module must be nameable.
+
+    THIS TEST ASSERTED THE DEFECT UNTIL 2026-08-14 — `== ["Foo"]` once `Foo.lean` existed, on lake's
+    convention that the root file imports the whole library. Most root files do not, so the dumped
+    name table held one file's transitive closure: 12,985 of 55,431 declarations (23.4%) over the 46
+    tables the corpus_v3 sweep had written belonged to modules absent from their own source's table,
+    and a name absent from the table resolves to `None`, i.e. is a LOST dependency rather than an
+    ambient one. The root stays in the list — it may import packages the tree does not contain — but
+    beside the leaves, never instead of them. An intermediate DIRECTORY is still not importable
+    without its own `Foo/Bar.lean`, which is why the walk enumerates `.lean` files.
+    """
+    from scmd.lean.cli import _lib_modules
+
+    (tmp_path / "Foo").mkdir()
+    (tmp_path / "Foo" / "Bar").mkdir()
+    (tmp_path / "Foo" / "A.lean").write_text("", encoding="utf-8")
+    (tmp_path / "Foo" / "Bar" / "B.lean").write_text("", encoding="utf-8")
+    assert _lib_modules(_source_at(tmp_path, "foo", "Foo")) == ["Foo.A", "Foo.Bar.B"]
+
+    (tmp_path / "Foo.lean").write_text("import Foo.A\n", encoding="utf-8")
+    assert _lib_modules(_source_at(tmp_path, "foo", "Foo")) == ["Foo", "Foo.A", "Foo.Bar.B"]
+
+    assert _lib_modules(_source_at(tmp_path, "gone", "Gone")) == []
+
+
+def test_selecting_a_source_narrows_the_workspace_and_an_unknown_name_is_refused(tmp_path):
+    """`--source` is how `[S21]`'s one-workspace-at-a-time clause is obeyed: the pass gets THAT
+    source's workspace, its pin, and its files — never two olean sets in one process."""
+    import argparse
+
+    from scmd.common.paths import GpuConfig, HostConfig
+    from scmd.lean.cli import _select_source
+    from scmd.lean.repl import LeanPaths
+
+    a = _source_at(tmp_path / "a", "alpha", "Alpha")
+    b = CorpusSource(name="beta", library_root=tmp_path / "b", package_root=tmp_path / "b",
+                     subdir="Beta", rev="1" * 40, toolchain="leanprover/lean4:v4.31.0")
+    cfg = HostConfig(name="h", role="dev", source=tmp_path / "h.toml", data_root=tmp_path,
+                     lean=LeanConfig(enabled=True, toolchain_bin=None, library_root=tmp_path / "a",
+                                     mathlib_root=tmp_path / "a", mathlib_rev="0" * 40,
+                                     toolchain="leanprover/lean4:v4.31.0",
+                                     repl_dir=tmp_path / "repl", repl_commit="0cc6026",
+                                     sources=(a, b)),
+                     gpu=GpuConfig())
+    host_paths = LeanPaths.from_host(cfg)
+
+    paths, sources = _select_source(argparse.Namespace(source=""), cfg, host_paths)
+    assert paths is host_paths and [s.name for s in sources] == ["alpha", "beta"]
+
+    paths, sources = _select_source(argparse.Namespace(source="beta"), cfg, host_paths)
+    assert [s.name for s in sources] == ["beta"]
+    assert paths.library == tmp_path / "b" and paths.expect_rev == "1" * 40
+
+    with pytest.raises(SystemExit, match="not configured"):
+        _select_source(argparse.Namespace(source="gamma"), cfg, host_paths)

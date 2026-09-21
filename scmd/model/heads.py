@@ -129,22 +129,30 @@ NEG_INF: float = float("-inf")
 class PointerHead(nn.Module):
     """§5.3's bilinear pointer, plus the input embedding §5.3 never states (fix 4).
 
-    Three `d x d` matrices and no bias: a query projection off the decoder's final hidden state, a
-    key projection off the pooled premise, and the input projection that turns a RESOLVED pointer
-    back into something the decoder can read. None of them has a `K`-sized axis, which is what makes
-    the head work unchanged at `K ∈ {8, 16, 32, 64}` and is asserted reflectively rather than
-    reasoned about (`Scmd.k_axis_offenders`).
+    Three matrices and no bias: a query projection off the decoder's final hidden state, a key
+    projection off the pooled premise, and the input projection that turns a RESOLVED pointer back
+    into something the decoder can read. None of them has a `K`-sized axis, which is what makes the
+    head work unchanged at `K ∈ {8, 16, 32, 64}` and is asserted reflectively rather than reasoned
+    about (`Scmd.k_axis_offenders`).
+
+    `key_dim` is the width of the POOLED key and defaults to `d`. `ScmdConfig.dual_key` doubles it:
+    the two projections that read `pooled` become `key_dim x d` while `ptr_q` and the bilinear
+    contraction stay in `d`, so the `1/sqrt(d)` scaling below still means what R9 calibrated it to
+    mean and a dual arm needs no second calibration band.
     """
 
-    def __init__(self, d: int) -> None:
+    def __init__(self, d: int, *, key_dim: int | None = None) -> None:
         super().__init__()
         self.d = d
+        #: What `logits` and `input_embedding` expect `pooled`'s last axis to be. `d` unless the
+        #: readout is dual, in which case the key is `[text ; signature]`.
+        self.key_dim = d if key_dim is None else key_dim
         self.ptr_q = nn.Linear(d, d, bias=False)
-        self.ptr_k = nn.Linear(d, d, bias=False)
+        self.ptr_k = nn.Linear(self.key_dim, d, bias=False)
         #: Fix 4. Used only on the INPUT side, so it is untouched by the R9 output calibration —
         #: scaling it would change what a resolved pointer means to the decoder, not how often the
         #: head chooses one.
-        self.ptr_in = nn.Linear(d, d, bias=False)
+        self.ptr_in = nn.Linear(self.key_dim, d, bias=False)
         #: R9's balance term: ONE scalar added to every pointer logit. Slot-independent, so it
         #: cannot break permutation invariance, and `K`-free, so it cannot break fix 5. Set at init
         #: by the calibration and trained thereafter — see the module docstring for why a scale
@@ -152,7 +160,7 @@ class PointerHead(nn.Module):
         self.balance = nn.Parameter(torch.zeros(()))
 
     def logits(self, x: Tensor, pooled: Tensor, slot_mask: Tensor) -> Tensor:
-        """`(B, T, d)`, `(B, K, d)`, `(B, K)` -> `(B, T, K)` with absent slots at `-inf`.
+        """`(B, T, d)`, `(B, K, key_dim)`, `(B, K)` -> `(B, T, K)` with absent slots at `-inf`.
 
         `1/sqrt(d)` scaling for the same reason attention has it: without it the logit variance
         grows with `d` and the two model tiers would need different R9 calibrations to mean the same
@@ -163,7 +171,7 @@ class PointerHead(nn.Module):
         return ptr.masked_fill(~slot_mask[:, None, :], NEG_INF)
 
     def input_embedding(self, pooled: Tensor, slot: Tensor) -> Tensor:
-        """`(B, K, d)` and `(B, T)` slot indices -> `(B, T, d)`, the `ptr_in(pooled[k])` term.
+        """`(B, K, key_dim)` and `(B, T)` slot indices -> `(B, T, d)`, the `ptr_in(pooled[k])` term.
 
         A gather, which is what makes it permutation-safe: permute the slots and the same physical
         premise is gathered, at a different index. The caller adds `emb(PREMISE_ID)`.

@@ -1,0 +1,1674 @@
+{
+  "chars_per_token": 3.806752286584723,
+  "codec": {
+    "metaspace": "\u2581",
+    "newline_mark": "\u21b5",
+    "trailing_delims": ";)\u27e9"
+  },
+  "extra": {
+    "base_vocab_size": 15834,
+    "completed_tactics": [
+      "any_goals",
+      "constructorm",
+      "focus",
+      "interval_cases",
+      "nlinarith",
+      "nth_rewrite",
+      "polyrith",
+      "refine'",
+      "rfl'",
+      "skip",
+      "<sig>",
+      "Eq/3",
+      "Nat/0",
+      "Real/0",
+      "Set/1",
+      "Quiver.Hom/4",
+      "CategoryTheory.Category/1",
+      "TopologicalSpace/1",
+      "Module/4",
+      "Iff/2",
+      "CategoryTheory.Functor/4",
+      "LE.le/4",
+      "CommRing/1",
+      "NormedAddCommGroup/1",
+      "Int/0",
+      "Subtype/2",
+      "NormedSpace/4",
+      "Algebra/4",
+      "MeasurableSpace/1",
+      "Finset/1",
+      "Membership.mem/5",
+      "DFunLike.coe/6",
+      "Semiring/1",
+      "AddCommGroup/1",
+      "Submodule/5",
+      "Not/1",
+      "AddCommMonoid/1",
+      "Prod/2",
+      "Fin/1",
+      "Complex/0",
+      "MeasureTheory.Measure/2",
+      "CommSemiring/1",
+      "ENNReal/0",
+      "LT.lt/4",
+      "Membership.mem/4",
+      "Opposite/1",
+      "LinearMap/11",
+      "Field/1",
+      "Polynomial/2",
+      "Filter/1",
+      "AlgebraicGeometry.Scheme/0",
+      "LinearOrder/1",
+      "NontriviallyNormedField/1",
+      "Preorder/1",
+      "Fintype/1",
+      "Ring/1",
+      "RingHom/4",
+      "List/1",
+      "Group/1",
+      "PartialOrder/1",
+      "NNReal/0",
+      "Exists/2",
+      "Matrix/3",
+      "HMul.hMul/6",
+      "Equiv/2",
+      "DFunLike.coe/5",
+      "Finsupp/3",
+      "IsScalarTower/6",
+      "Ordinal/0",
+      "ENat/0",
+      "HasSubset.Subset/4",
+      "HAdd.hAdd/6",
+      "HomologicalComplex/5",
+      "ContinuousLinearMap/13",
+      "Subgroup/2",
+      "SimplexCategory/0",
+      "Cardinal/0",
+      "RingHom.id/2",
+      "Monoid/1",
+      "InnerProductSpace/4",
+      "Multiset/1",
+      "SimpleGraph/1",
+      "WithTop/1",
+      "ChartedSpace/4",
+      "CategoryTheory.Discrete/1",
+      "SeminormedAddCommGroup/1",
+      "MonoidHom/4",
+      "ModelWithCorners/7",
+      "CategoryTheory.ObjectProperty.FullSubcategory/3",
+      "Function.Injective/3",
+      "Submonoid/2",
+      "Filter.Tendsto/5",
+      "Units/2",
+      "Module.Finite/5",
+      "TopologicalSpace.Opens/2",
+      "AddMonoidAlgebra/3",
+      "CategoryTheory.Limits.WalkingPair/0",
+      "HPow.hPow/6",
+      "CategoryTheory.Preadditive/2",
+      "CategoryTheory.Limits.HasZeroMorphisms/2",
+      "CategoryTheory.Iso/4",
+      "Zero/1",
+      "Nonempty/1",
+      "Mul/1",
+      "Fact/1",
+      "Finite/1",
+      "SMul/2",
+      "CompleteSpace/2",
+      "CategoryTheory.MorphismProperty/2",
+      "RCLike/1",
+      "SMulCommClass/5",
+      "UniformSpace/1",
+      "HSMul.hSMul/6",
+      "AlgHom/8",
+      "Rat/0",
+      "IsStrictOrderedRing/3",
+      "CommMonoid/1",
+      "IsDomain/2",
+      "Continuous/5",
+      "EReal/0",
+      "StarRing/2",
+      "Opposite.op/2",
+      "HSub.hSub/6",
+      "Sum/2",
+      "HasQuotient.Quotient/4",
+      "ComplexShape/1",
+      "CategoryTheory.ShortComplex/3",
+      "MvPowerSeries/2",
+      "Nontrivial/1",
+      "CommRingCat/0",
+      "Filter.Eventually/3",
+      "CategoryTheory.MonoidalCategory/2",
+      "Norm.norm/3",
+      "LinearEquiv/14",
+      "ProbabilityTheory.Kernel/4",
+      "WithBot/1",
+      "AddTorsor/3",
+      "ContinuousMap/4",
+      "CovariantClass/4",
+      "SetLike.coe/4",
+      "IsLocalization'/6",
+      "HDiv.hDiv/6",
+      "LieRing/1",
+      "LE.le/2",
+      "nhds/3",
+      "MetricSpace/1",
+      "ModuleCat/2",
+      "Nat.Prime/1",
+      "Function.Surjective/3",
+      "MeasureTheory.ae/5",
+      "TopCat/0",
+      "PUnit/0",
+      "PseudoEMetricSpace/1",
+      "TensorProduct/8",
+      "Dvd.dvd/4",
+      "BorelSpace/3",
+      "Sigma/2",
+      "PseudoMetricSpace/1",
+      "Module.Basis/6",
+      "MeasurableSet/3",
+      "NatCast.natCast/3",
+      "CategoryTheory.Abelian/2",
+      "Subalgebra/5",
+      "Set.image/4",
+      "DFunLike/3",
+      "LieAlgebra/4",
+      "IntermediateField/5",
+      "CategoryTheory.GrothendieckTopology/2",
+      "Filter.EventuallyEq/5",
+      "Measurable/5",
+      "CategoryTheory.IsIso/5",
+      "MeasureTheory.Integrable/7",
+      "NormedAddTorsor/4",
+      "Matroid/1",
+      "Option/1",
+      "ZMod/1",
+      "AddMonoid/1",
+      "CategoryTheory.Limits.WalkingParallelPair/0",
+      "CategoryTheory.Limits.HasLimit/5",
+      "CategoryTheory.Limits.WidePullbackShape/1",
+      "NormedField/1",
+      "Finset.sum/5",
+      "IsOrderedAddMonoid/3",
+      "OrderTopology/3",
+      "CategoryTheory.MonoidalCategoryStruct.tensorObj/5",
+      "CategoryTheory.HasShift/4",
+      "MulOneClass/1",
+      "Neg.neg/3",
+      "NonUnitalNonAssocSemiring/1",
+      "Set.Nonempty/2",
+      "CategoryTheory.Limits.HasZeroObject/2",
+      "Or/2",
+      "MulAction/3",
+      "LE/1",
+      "nonZeroDivisors/2",
+      "T2Space/2",
+      "AddGroup/1",
+      "MulOpposite/1",
+      "ContinuousOn/6",
+      "NeZero/3",
+      "AddMonoidHom/4",
+      "CategoryTheory.Limits.HasColimit/5",
+      "Function.comp/5",
+      "setOf/2",
+      "AffineSubspace/7",
+      "Bool/0",
+      "AlgEquiv/8",
+      "AddSubgroup/2",
+      "One/1",
+      "FirstOrder.Language/0",
+      "Rep/4",
+      "Add/1",
+      "Bundle.TotalSpace/3",
+      "DivisionRing/1",
+      "Inv.inv/3",
+      "OreLocalization/6",
+      "WeierstrassCurve/1",
+      "Monotone/5",
+      "And/2",
+      "IsTopologicalAddGroup/3",
+      "MeasureTheory.IsFiniteMeasure/3",
+      "Disjoint/5",
+      "IsUnit/3",
+      "LieSubmodule/8",
+      "FirstOrder.Language.Structure/2",
+      "RingHomInvPair/6",
+      "Subsingleton/1",
+      "IsOpen/3",
+      "Set.Finite/2",
+      "Quotient/2",
+      "IsClosed/3",
+      "Filter.atTop/2",
+      "SetLike/2",
+      "NormedAlgebra/4",
+      "RelIso/4",
+      "NonAssocSemiring/1",
+      "CategoryTheory.Over/3",
+      "Module.finrank/5",
+      "MeasureTheory.AEEqFun/5",
+      "CategoryTheory.Limits.HasLimitsOfShape/4",
+      "CommGroup/1",
+      "Set.range/3",
+      "CharZero/2",
+      "ContinuousSMul/5",
+      "Top.top/2",
+      "Multiplicative/1",
+      "UpperHalfPlane/0",
+      "CompleteLattice/1",
+      "ContinuousConstSMul/4",
+      "CommMonoidWithZero/1",
+      "PNat/0",
+      "OrderDual/1",
+      "CompHausLike/1",
+      "SimpleGraph.Walk/4",
+      "Set.preimage/4",
+      "NumberField.InfinitePlace/2",
+      "CategoryTheory.Limits.Cocone/5",
+      "IsWellFounded/2",
+      "CategoryTheory.Mono/5",
+      "Min.min/4",
+      "nhdsWithin/4",
+      "LieRingModule/4",
+      "iSup/4",
+      "Finset.card/2",
+      "Valuation/4",
+      "Real.Angle/0",
+      "DFinsupp/3"
+    ],
+    "n_spliced": 550,
+    "splices": {
+      "<sig>": [
+        "\u2581<",
+        "sig",
+        ">"
+      ],
+      "Add/1": [
+        "\u2581Add",
+        "/1"
+      ],
+      "AddCommGroup/1": [
+        "\u2581AddCommGroup",
+        "/1"
+      ],
+      "AddCommMonoid/1": [
+        "\u2581AddCommMonoid",
+        "/1"
+      ],
+      "AddGroup/1": [
+        "\u2581AddGroup",
+        "/1"
+      ],
+      "AddMonoid/1": [
+        "\u2581AddMonoid",
+        "/1"
+      ],
+      "AddMonoidAlgebra/3": [
+        "\u2581AddMonoidAlgebra",
+        "/",
+        "3"
+      ],
+      "AddMonoidHom/4": [
+        "\u2581AddMonoidHom",
+        "/",
+        "4"
+      ],
+      "AddSubgroup/2": [
+        "\u2581AddSubgroup",
+        "/2"
+      ],
+      "AddTorsor/3": [
+        "\u2581Add",
+        "Torsor",
+        "/",
+        "3"
+      ],
+      "AffineSubspace/7": [
+        "\u2581AffineSubspace",
+        "/",
+        "7"
+      ],
+      "AlgEquiv/8": [
+        "\u2581AlgEquiv",
+        "/",
+        "8"
+      ],
+      "AlgHom/8": [
+        "\u2581AlgHom",
+        "/",
+        "8"
+      ],
+      "Algebra/4": [
+        "\u2581Algebra",
+        "/",
+        "4"
+      ],
+      "AlgebraicGeometry.Scheme/0": [
+        "\u2581AlgebraicGeometry",
+        ".S",
+        "cheme",
+        "/",
+        "0"
+      ],
+      "And/2": [
+        "\u2581And",
+        "/2"
+      ],
+      "Bool/0": [
+        "\u2581Bool",
+        "/",
+        "0"
+      ],
+      "BorelSpace/3": [
+        "\u2581B",
+        "orelSpace",
+        "/",
+        "3"
+      ],
+      "Bundle.TotalSpace/3": [
+        "\u2581B",
+        "undle",
+        ".T",
+        "otalSpace",
+        "/",
+        "3"
+      ],
+      "Cardinal/0": [
+        "\u2581Cardinal",
+        "/",
+        "0"
+      ],
+      "CategoryTheory.Abelian/2": [
+        "\u2581CategoryTheory.",
+        "Abelian",
+        "/2"
+      ],
+      "CategoryTheory.Category/1": [
+        "\u2581CategoryTheory.",
+        "Category",
+        "/1"
+      ],
+      "CategoryTheory.Discrete/1": [
+        "\u2581CategoryTheory.",
+        "Discrete",
+        "/1"
+      ],
+      "CategoryTheory.Functor/4": [
+        "\u2581CategoryTheory.",
+        "Functor",
+        "/",
+        "4"
+      ],
+      "CategoryTheory.GrothendieckTopology/2": [
+        "\u2581CategoryTheory.",
+        "Grothendieck",
+        "Topology",
+        "/2"
+      ],
+      "CategoryTheory.HasShift/4": [
+        "\u2581CategoryTheory.",
+        "Has",
+        "Shift",
+        "/",
+        "4"
+      ],
+      "CategoryTheory.IsIso/5": [
+        "\u2581CategoryTheory",
+        ".Is",
+        "Iso",
+        "/",
+        "5"
+      ],
+      "CategoryTheory.Iso/4": [
+        "\u2581CategoryTheory.",
+        "Iso",
+        "/",
+        "4"
+      ],
+      "CategoryTheory.Limits.Cocone/5": [
+        "\u2581CategoryTheory.",
+        "Limits.",
+        "Cocone",
+        "/",
+        "5"
+      ],
+      "CategoryTheory.Limits.HasColimit/5": [
+        "\u2581CategoryTheory.",
+        "Limits.",
+        "Has",
+        "Colimit",
+        "/",
+        "5"
+      ],
+      "CategoryTheory.Limits.HasLimit/5": [
+        "\u2581CategoryTheory.",
+        "Limits.",
+        "Has",
+        "Limit",
+        "/",
+        "5"
+      ],
+      "CategoryTheory.Limits.HasLimitsOfShape/4": [
+        "\u2581CategoryTheory.",
+        "Limits.",
+        "Has",
+        "LimitsOfShape",
+        "/",
+        "4"
+      ],
+      "CategoryTheory.Limits.HasZeroMorphisms/2": [
+        "\u2581CategoryTheory.",
+        "Limits.",
+        "Has",
+        "ZeroMorphisms",
+        "/2"
+      ],
+      "CategoryTheory.Limits.HasZeroObject/2": [
+        "\u2581CategoryTheory.",
+        "Limits.",
+        "Has",
+        "ZeroObject",
+        "/2"
+      ],
+      "CategoryTheory.Limits.WalkingPair/0": [
+        "\u2581CategoryTheory.",
+        "Limits.",
+        "W",
+        "alking",
+        "Pair",
+        "/",
+        "0"
+      ],
+      "CategoryTheory.Limits.WalkingParallelPair/0": [
+        "\u2581CategoryTheory.",
+        "Limits.",
+        "W",
+        "alking",
+        "ParallelPair",
+        "/",
+        "0"
+      ],
+      "CategoryTheory.Limits.WidePullbackShape/1": [
+        "\u2581CategoryTheory.",
+        "Limits.",
+        "W",
+        "idePullback",
+        "Shape",
+        "/1"
+      ],
+      "CategoryTheory.Mono/5": [
+        "\u2581CategoryTheory.",
+        "Mono",
+        "/",
+        "5"
+      ],
+      "CategoryTheory.MonoidalCategory/2": [
+        "\u2581CategoryTheory.",
+        "MonoidalCategory",
+        "/2"
+      ],
+      "CategoryTheory.MonoidalCategoryStruct.tensorObj/5": [
+        "\u2581CategoryTheory.",
+        "MonoidalCategory",
+        "Struct",
+        ".tensor",
+        "Obj",
+        "/",
+        "5"
+      ],
+      "CategoryTheory.MorphismProperty/2": [
+        "\u2581CategoryTheory.",
+        "MorphismProperty",
+        "/2"
+      ],
+      "CategoryTheory.ObjectProperty.FullSubcategory/3": [
+        "\u2581CategoryTheory.",
+        "ObjectProperty",
+        ".FullSubcategory",
+        "/",
+        "3"
+      ],
+      "CategoryTheory.Over/3": [
+        "\u2581CategoryTheory.",
+        "Over",
+        "/",
+        "3"
+      ],
+      "CategoryTheory.Preadditive/2": [
+        "\u2581CategoryTheory.",
+        "Preadditive",
+        "/2"
+      ],
+      "CategoryTheory.ShortComplex/3": [
+        "\u2581CategoryTheory.",
+        "ShortComplex",
+        "/",
+        "3"
+      ],
+      "CharZero/2": [
+        "\u2581Char",
+        "Zero",
+        "/2"
+      ],
+      "ChartedSpace/4": [
+        "\u2581Ch",
+        "art",
+        "edSpace",
+        "/",
+        "4"
+      ],
+      "CommGroup/1": [
+        "\u2581CommGroup",
+        "/1"
+      ],
+      "CommMonoid/1": [
+        "\u2581CommMonoid",
+        "/1"
+      ],
+      "CommMonoidWithZero/1": [
+        "\u2581Comm",
+        "MonoidWithZero",
+        "/1"
+      ],
+      "CommRing/1": [
+        "\u2581CommRing",
+        "/1"
+      ],
+      "CommRingCat/0": [
+        "\u2581CommRingCat",
+        "/",
+        "0"
+      ],
+      "CommSemiring/1": [
+        "\u2581CommSemiring",
+        "/1"
+      ],
+      "CompHausLike/1": [
+        "\u2581CompHausLike",
+        "/1"
+      ],
+      "CompleteLattice/1": [
+        "\u2581CompleteLattice",
+        "/1"
+      ],
+      "CompleteSpace/2": [
+        "\u2581CompleteSpace",
+        "/2"
+      ],
+      "Complex/0": [
+        "\u2581Complex",
+        "/",
+        "0"
+      ],
+      "ComplexShape/1": [
+        "\u2581ComplexShape",
+        "/1"
+      ],
+      "Continuous/5": [
+        "\u2581Continuous",
+        "/",
+        "5"
+      ],
+      "ContinuousConstSMul/4": [
+        "\u2581Continuous",
+        "ConstSMul",
+        "/",
+        "4"
+      ],
+      "ContinuousLinearMap/13": [
+        "\u2581ContinuousLinearMap",
+        "/1",
+        "3"
+      ],
+      "ContinuousMap/4": [
+        "\u2581ContinuousMap",
+        "/",
+        "4"
+      ],
+      "ContinuousOn/6": [
+        "\u2581ContinuousOn",
+        "/",
+        "6"
+      ],
+      "ContinuousSMul/5": [
+        "\u2581Continuous",
+        "SMul",
+        "/",
+        "5"
+      ],
+      "CovariantClass/4": [
+        "\u2581Co",
+        "variant",
+        "Class",
+        "/",
+        "4"
+      ],
+      "DFinsupp/3": [
+        "\u2581DFinsupp",
+        "/",
+        "3"
+      ],
+      "DFunLike.coe/5": [
+        "\u2581DFunLike.coe",
+        "/",
+        "5"
+      ],
+      "DFunLike.coe/6": [
+        "\u2581DFunLike.coe",
+        "/",
+        "6"
+      ],
+      "DFunLike/3": [
+        "\u2581DFunLike",
+        "/",
+        "3"
+      ],
+      "Disjoint/5": [
+        "\u2581Disjoint",
+        "/",
+        "5"
+      ],
+      "DivisionRing/1": [
+        "\u2581Division",
+        "Ring",
+        "/1"
+      ],
+      "Dvd.dvd/4": [
+        "\u2581D",
+        "vd",
+        ".dvd",
+        "/",
+        "4"
+      ],
+      "ENNReal/0": [
+        "\u2581ENNReal",
+        "/",
+        "0"
+      ],
+      "ENat/0": [
+        "\u2581ENat",
+        "/",
+        "0"
+      ],
+      "EReal/0": [
+        "\u2581EReal",
+        "/",
+        "0"
+      ],
+      "Eq/3": [
+        "\u2581Eq",
+        "/",
+        "3"
+      ],
+      "Equiv/2": [
+        "\u2581Equiv",
+        "/2"
+      ],
+      "Exists/2": [
+        "\u2581Ex",
+        "ists",
+        "/2"
+      ],
+      "Fact/1": [
+        "\u2581Fact",
+        "/1"
+      ],
+      "Field/1": [
+        "\u2581Field",
+        "/1"
+      ],
+      "Filter.Eventually/3": [
+        "\u2581Filter.E",
+        "ventually",
+        "/",
+        "3"
+      ],
+      "Filter.EventuallyEq/5": [
+        "\u2581Filter.E",
+        "ventuallyEq",
+        "/",
+        "5"
+      ],
+      "Filter.Tendsto/5": [
+        "\u2581Filter.Tendsto",
+        "/",
+        "5"
+      ],
+      "Filter.atTop/2": [
+        "\u2581Filter",
+        ".atTop",
+        "/2"
+      ],
+      "Filter/1": [
+        "\u2581Filter",
+        "/1"
+      ],
+      "Fin/1": [
+        "\u2581Fin",
+        "/1"
+      ],
+      "Finite/1": [
+        "\u2581Finite",
+        "/1"
+      ],
+      "Finset.card/2": [
+        "\u2581Finset.card",
+        "/2"
+      ],
+      "Finset.sum/5": [
+        "\u2581Finset.sum",
+        "/",
+        "5"
+      ],
+      "Finset/1": [
+        "\u2581Finset",
+        "/1"
+      ],
+      "Finsupp/3": [
+        "\u2581Finsupp",
+        "/",
+        "3"
+      ],
+      "Fintype/1": [
+        "\u2581Fintype",
+        "/1"
+      ],
+      "FirstOrder.Language.Structure/2": [
+        "\u2581First",
+        "Order.",
+        "Language",
+        ".",
+        "Structure",
+        "/2"
+      ],
+      "FirstOrder.Language/0": [
+        "\u2581First",
+        "Order.",
+        "Language",
+        "/",
+        "0"
+      ],
+      "Function.Injective/3": [
+        "\u2581Function.Injective",
+        "/",
+        "3"
+      ],
+      "Function.Surjective/3": [
+        "\u2581Function.Surjective",
+        "/",
+        "3"
+      ],
+      "Function.comp/5": [
+        "\u2581Function.comp",
+        "/",
+        "5"
+      ],
+      "Group/1": [
+        "\u2581Group",
+        "/1"
+      ],
+      "HAdd.hAdd/6": [
+        "\u2581H",
+        "Add",
+        ".h",
+        "Add",
+        "/",
+        "6"
+      ],
+      "HDiv.hDiv/6": [
+        "\u2581H",
+        "Div",
+        ".h",
+        "Div",
+        "/",
+        "6"
+      ],
+      "HMul.hMul/6": [
+        "\u2581H",
+        "Mul",
+        ".h",
+        "Mul",
+        "/",
+        "6"
+      ],
+      "HPow.hPow/6": [
+        "\u2581H",
+        "Pow",
+        ".h",
+        "Pow",
+        "/",
+        "6"
+      ],
+      "HSMul.hSMul/6": [
+        "\u2581H",
+        "SMul",
+        ".h",
+        "SMul",
+        "/",
+        "6"
+      ],
+      "HSub.hSub/6": [
+        "\u2581H",
+        "Sub",
+        ".h",
+        "Sub",
+        "/",
+        "6"
+      ],
+      "HasQuotient.Quotient/4": [
+        "\u2581Has",
+        "Quotient",
+        ".Quotient",
+        "/",
+        "4"
+      ],
+      "HasSubset.Subset/4": [
+        "\u2581Has",
+        "Subset",
+        ".",
+        "Subset",
+        "/",
+        "4"
+      ],
+      "HomologicalComplex/5": [
+        "\u2581HomologicalComplex",
+        "/",
+        "5"
+      ],
+      "Iff/2": [
+        "\u2581Iff",
+        "/2"
+      ],
+      "InnerProductSpace/4": [
+        "\u2581InnerProductSpace",
+        "/",
+        "4"
+      ],
+      "Int/0": [
+        "\u2581Int",
+        "/",
+        "0"
+      ],
+      "IntermediateField/5": [
+        "\u2581IntermediateField",
+        "/",
+        "5"
+      ],
+      "Inv.inv/3": [
+        "\u2581Inv",
+        ".inv",
+        "/",
+        "3"
+      ],
+      "IsClosed/3": [
+        "\u2581IsClosed",
+        "/",
+        "3"
+      ],
+      "IsDomain/2": [
+        "\u2581IsDomain",
+        "/2"
+      ],
+      "IsLocalization'/6": [
+        "\u2581IsLocalization",
+        "'",
+        "/",
+        "6"
+      ],
+      "IsOpen/3": [
+        "\u2581IsOpen",
+        "/",
+        "3"
+      ],
+      "IsOrderedAddMonoid/3": [
+        "\u2581IsOrdered",
+        "AddMonoid",
+        "/",
+        "3"
+      ],
+      "IsScalarTower/6": [
+        "\u2581IsScalarTower",
+        "/",
+        "6"
+      ],
+      "IsStrictOrderedRing/3": [
+        "\u2581Is",
+        "StrictOrderedRing",
+        "/",
+        "3"
+      ],
+      "IsTopologicalAddGroup/3": [
+        "\u2581IsTopological",
+        "AddGroup",
+        "/",
+        "3"
+      ],
+      "IsUnit/3": [
+        "\u2581IsUnit",
+        "/",
+        "3"
+      ],
+      "IsWellFounded/2": [
+        "\u2581Is",
+        "WellFounded",
+        "/2"
+      ],
+      "LE.le/2": [
+        "\u2581LE",
+        ".le",
+        "/2"
+      ],
+      "LE.le/4": [
+        "\u2581LE",
+        ".le",
+        "/",
+        "4"
+      ],
+      "LE/1": [
+        "\u2581LE",
+        "/1"
+      ],
+      "LT.lt/4": [
+        "\u2581LT",
+        ".lt",
+        "/",
+        "4"
+      ],
+      "LieAlgebra/4": [
+        "\u2581Lie",
+        "Algebra/",
+        "4"
+      ],
+      "LieRing/1": [
+        "\u2581Lie",
+        "Ring",
+        "/1"
+      ],
+      "LieRingModule/4": [
+        "\u2581Lie",
+        "Ring",
+        "Module",
+        "/",
+        "4"
+      ],
+      "LieSubmodule/8": [
+        "\u2581LieSubmodule",
+        "/",
+        "8"
+      ],
+      "LinearEquiv/14": [
+        "\u2581LinearEquiv",
+        "/1",
+        "4"
+      ],
+      "LinearMap/11": [
+        "\u2581LinearMap",
+        "/1",
+        "1"
+      ],
+      "LinearOrder/1": [
+        "\u2581LinearOrder",
+        "/1"
+      ],
+      "List/1": [
+        "\u2581List",
+        "/1"
+      ],
+      "Matrix/3": [
+        "\u2581Matrix",
+        "/",
+        "3"
+      ],
+      "Matroid/1": [
+        "\u2581Matroid",
+        "/1"
+      ],
+      "Measurable/5": [
+        "\u2581Measurable",
+        "/",
+        "5"
+      ],
+      "MeasurableSet/3": [
+        "\u2581MeasurableSet",
+        "/",
+        "3"
+      ],
+      "MeasurableSpace/1": [
+        "\u2581MeasurableSpace",
+        "/1"
+      ],
+      "MeasureTheory.AEEqFun/5": [
+        "\u2581MeasureTheory.",
+        "AE",
+        "Eq",
+        "Fun",
+        "/",
+        "5"
+      ],
+      "MeasureTheory.Integrable/7": [
+        "\u2581MeasureTheory.",
+        "Integrable",
+        "/",
+        "7"
+      ],
+      "MeasureTheory.IsFiniteMeasure/3": [
+        "\u2581MeasureTheory",
+        ".Is",
+        "FiniteMeasure",
+        "/",
+        "3"
+      ],
+      "MeasureTheory.Measure/2": [
+        "\u2581MeasureTheory.Measure",
+        "/2"
+      ],
+      "MeasureTheory.ae/5": [
+        "\u2581MeasureTheory.",
+        "ae",
+        "/",
+        "5"
+      ],
+      "Membership.mem/4": [
+        "\u2581Mem",
+        "ber",
+        "ship",
+        ".mem",
+        "/",
+        "4"
+      ],
+      "Membership.mem/5": [
+        "\u2581Mem",
+        "ber",
+        "ship",
+        ".mem",
+        "/",
+        "5"
+      ],
+      "MetricSpace/1": [
+        "\u2581Metric",
+        "Space",
+        "/1"
+      ],
+      "Min.min/4": [
+        "\u2581Min",
+        ".min",
+        "/",
+        "4"
+      ],
+      "ModelWithCorners/7": [
+        "\u2581ModelWithCorners",
+        "/",
+        "7"
+      ],
+      "Module.Basis/6": [
+        "\u2581Module.Basis",
+        "/",
+        "6"
+      ],
+      "Module.Finite/5": [
+        "\u2581Module.Finite",
+        "/",
+        "5"
+      ],
+      "Module.finrank/5": [
+        "\u2581Module.finrank",
+        "/",
+        "5"
+      ],
+      "Module/4": [
+        "\u2581Module",
+        "/",
+        "4"
+      ],
+      "ModuleCat/2": [
+        "\u2581ModuleCat",
+        "/2"
+      ],
+      "Monoid/1": [
+        "\u2581Monoid",
+        "/1"
+      ],
+      "MonoidHom/4": [
+        "\u2581MonoidHom",
+        "/",
+        "4"
+      ],
+      "Monotone/5": [
+        "\u2581Monotone",
+        "/",
+        "5"
+      ],
+      "Mul/1": [
+        "\u2581Mul",
+        "/1"
+      ],
+      "MulAction/3": [
+        "\u2581MulAction",
+        "/",
+        "3"
+      ],
+      "MulOneClass/1": [
+        "\u2581Mul",
+        "OneClass",
+        "/1"
+      ],
+      "MulOpposite/1": [
+        "\u2581MulOpposite",
+        "/1"
+      ],
+      "Multiplicative/1": [
+        "\u2581Multiplicative",
+        "/1"
+      ],
+      "Multiset/1": [
+        "\u2581Multiset",
+        "/1"
+      ],
+      "MvPowerSeries/2": [
+        "\u2581MvPowerSeries",
+        "/2"
+      ],
+      "NNReal/0": [
+        "\u2581NNReal",
+        "/",
+        "0"
+      ],
+      "Nat.Prime/1": [
+        "\u2581Nat",
+        ".Prime",
+        "/1"
+      ],
+      "Nat/0": [
+        "\u2581Nat",
+        "/",
+        "0"
+      ],
+      "NatCast.natCast/3": [
+        "\u2581Nat",
+        "Cast",
+        ".natCast",
+        "/",
+        "3"
+      ],
+      "NeZero/3": [
+        "\u2581NeZero",
+        "/",
+        "3"
+      ],
+      "Neg.neg/3": [
+        "\u2581Neg",
+        ".neg",
+        "/",
+        "3"
+      ],
+      "NonAssocSemiring/1": [
+        "\u2581NonAssoc",
+        "Semiring",
+        "/1"
+      ],
+      "NonUnitalNonAssocSemiring/1": [
+        "\u2581NonUnital",
+        "NonAssocSemiring",
+        "/1"
+      ],
+      "Nonempty/1": [
+        "\u2581Nonempty",
+        "/1"
+      ],
+      "Nontrivial/1": [
+        "\u2581Nontrivial",
+        "/1"
+      ],
+      "NontriviallyNormedField/1": [
+        "\u2581Nontrivial",
+        "lyNormedField",
+        "/1"
+      ],
+      "Norm.norm/3": [
+        "\u2581Norm",
+        ".norm",
+        "/",
+        "3"
+      ],
+      "NormedAddCommGroup/1": [
+        "\u2581NormedAddCommGroup",
+        "/1"
+      ],
+      "NormedAddTorsor/4": [
+        "\u2581Normed",
+        "AddTorsor",
+        "/",
+        "4"
+      ],
+      "NormedAlgebra/4": [
+        "\u2581Normed",
+        "Algebra/",
+        "4"
+      ],
+      "NormedField/1": [
+        "\u2581Normed",
+        "Field",
+        "/1"
+      ],
+      "NormedSpace/4": [
+        "\u2581NormedSpace",
+        "/",
+        "4"
+      ],
+      "Not/1": [
+        "\u2581Not",
+        "/1"
+      ],
+      "NumberField.InfinitePlace/2": [
+        "\u2581NumberField",
+        ".",
+        "Infinite",
+        "Place",
+        "/2"
+      ],
+      "One/1": [
+        "\u2581One",
+        "/1"
+      ],
+      "Opposite.op/2": [
+        "\u2581",
+        "Opposite.op",
+        "/2"
+      ],
+      "Opposite/1": [
+        "\u2581Opposite",
+        "/1"
+      ],
+      "Option/1": [
+        "\u2581Option",
+        "/1"
+      ],
+      "Or/2": [
+        "\u2581Or",
+        "/2"
+      ],
+      "OrderDual/1": [
+        "\u2581OrderDual",
+        "/1"
+      ],
+      "OrderTopology/3": [
+        "\u2581Order",
+        "Topology",
+        "/",
+        "3"
+      ],
+      "Ordinal/0": [
+        "\u2581Ordinal",
+        "/",
+        "0"
+      ],
+      "OreLocalization/6": [
+        "\u2581O",
+        "reLocalization",
+        "/",
+        "6"
+      ],
+      "PNat/0": [
+        "\u2581P",
+        "Nat",
+        "/",
+        "0"
+      ],
+      "PUnit/0": [
+        "\u2581PUnit",
+        "/",
+        "0"
+      ],
+      "PartialOrder/1": [
+        "\u2581PartialOrder",
+        "/1"
+      ],
+      "Polynomial/2": [
+        "\u2581Polynomial",
+        "/2"
+      ],
+      "Preorder/1": [
+        "\u2581Preorder",
+        "/1"
+      ],
+      "ProbabilityTheory.Kernel/4": [
+        "\u2581Probability",
+        "Theory.",
+        "Kernel",
+        "/",
+        "4"
+      ],
+      "Prod/2": [
+        "\u2581Prod",
+        "/2"
+      ],
+      "PseudoEMetricSpace/1": [
+        "\u2581Pseudo",
+        "EMetricSpace",
+        "/1"
+      ],
+      "PseudoMetricSpace/1": [
+        "\u2581PseudoMetricSpace",
+        "/1"
+      ],
+      "Quiver.Hom/4": [
+        "\u2581Quiver.Hom",
+        "/",
+        "4"
+      ],
+      "Quotient/2": [
+        "\u2581Quotient",
+        "/2"
+      ],
+      "RCLike/1": [
+        "\u2581RCLike",
+        "/1"
+      ],
+      "Rat/0": [
+        "\u2581Rat",
+        "/",
+        "0"
+      ],
+      "Real.Angle/0": [
+        "\u2581Real.Angle",
+        "/",
+        "0"
+      ],
+      "Real/0": [
+        "\u2581Real",
+        "/",
+        "0"
+      ],
+      "RelIso/4": [
+        "\u2581Rel",
+        "Iso",
+        "/",
+        "4"
+      ],
+      "Rep/4": [
+        "\u2581Rep",
+        "/",
+        "4"
+      ],
+      "Ring/1": [
+        "\u2581Ring",
+        "/1"
+      ],
+      "RingHom.id/2": [
+        "\u2581RingHom.id",
+        "/2"
+      ],
+      "RingHom/4": [
+        "\u2581RingHom",
+        "/",
+        "4"
+      ],
+      "RingHomInvPair/6": [
+        "\u2581RingHom",
+        "InvPair",
+        "/",
+        "6"
+      ],
+      "SMul/2": [
+        "\u2581SMul",
+        "/2"
+      ],
+      "SMulCommClass/5": [
+        "\u2581SMulCommClass",
+        "/",
+        "5"
+      ],
+      "SeminormedAddCommGroup/1": [
+        "\u2581SeminormedAddCommGroup",
+        "/1"
+      ],
+      "Semiring/1": [
+        "\u2581Semiring",
+        "/1"
+      ],
+      "Set.Finite/2": [
+        "\u2581Set.Finite",
+        "/2"
+      ],
+      "Set.Nonempty/2": [
+        "\u2581Set.",
+        "Nonempty",
+        "/2"
+      ],
+      "Set.image/4": [
+        "\u2581Set.image",
+        "/",
+        "4"
+      ],
+      "Set.preimage/4": [
+        "\u2581Set.preimage",
+        "/",
+        "4"
+      ],
+      "Set.range/3": [
+        "\u2581Set.range",
+        "/",
+        "3"
+      ],
+      "Set/1": [
+        "\u2581Set",
+        "/1"
+      ],
+      "SetLike.coe/4": [
+        "\u2581SetLike.coe",
+        "/",
+        "4"
+      ],
+      "SetLike/2": [
+        "\u2581SetLike",
+        "/2"
+      ],
+      "Sigma/2": [
+        "\u2581Sigma",
+        "/2"
+      ],
+      "SimpleGraph.Walk/4": [
+        "\u2581SimpleGraph",
+        ".",
+        "Walk",
+        "/",
+        "4"
+      ],
+      "SimpleGraph/1": [
+        "\u2581SimpleGraph",
+        "/1"
+      ],
+      "SimplexCategory/0": [
+        "\u2581SimplexCategory",
+        "/",
+        "0"
+      ],
+      "StarRing/2": [
+        "\u2581Star",
+        "Ring",
+        "/2"
+      ],
+      "Subalgebra/5": [
+        "\u2581Subalgebra",
+        "/",
+        "5"
+      ],
+      "Subgroup/2": [
+        "\u2581Subgroup",
+        "/2"
+      ],
+      "Submodule/5": [
+        "\u2581Submodule",
+        "/",
+        "5"
+      ],
+      "Submonoid/2": [
+        "\u2581Submonoid",
+        "/2"
+      ],
+      "Subsingleton/1": [
+        "\u2581Subsingleton",
+        "/1"
+      ],
+      "Subtype/2": [
+        "\u2581Subtype",
+        "/2"
+      ],
+      "Sum/2": [
+        "\u2581Sum",
+        "/2"
+      ],
+      "T2Space/2": [
+        "\u2581T",
+        "2Space",
+        "/2"
+      ],
+      "TensorProduct/8": [
+        "\u2581TensorProduct",
+        "/",
+        "8"
+      ],
+      "Top.top/2": [
+        "\u2581Top",
+        ".top",
+        "/2"
+      ],
+      "TopCat/0": [
+        "\u2581TopCat",
+        "/",
+        "0"
+      ],
+      "TopologicalSpace.Opens/2": [
+        "\u2581TopologicalSpace",
+        ".",
+        "Opens",
+        "/2"
+      ],
+      "TopologicalSpace/1": [
+        "\u2581TopologicalSpace",
+        "/1"
+      ],
+      "UniformSpace/1": [
+        "\u2581UniformSpace",
+        "/1"
+      ],
+      "Units/2": [
+        "\u2581Units",
+        "/2"
+      ],
+      "UpperHalfPlane/0": [
+        "\u2581Upper",
+        "HalfPlane",
+        "/",
+        "0"
+      ],
+      "Valuation/4": [
+        "\u2581Valuation",
+        "/",
+        "4"
+      ],
+      "WeierstrassCurve/1": [
+        "\u2581Weierstrass",
+        "Curve",
+        "/1"
+      ],
+      "WithBot/1": [
+        "\u2581WithBot",
+        "/1"
+      ],
+      "WithTop/1": [
+        "\u2581WithTop",
+        "/1"
+      ],
+      "ZMod/1": [
+        "\u2581ZMod",
+        "/1"
+      ],
+      "Zero/1": [
+        "\u2581Zero",
+        "/1"
+      ],
+      "any_goals": [
+        "\u2581any",
+        "_goals"
+      ],
+      "constructorm": [
+        "\u2581construct",
+        "orm"
+      ],
+      "focus": [
+        "\u2581f",
+        "oc",
+        "us"
+      ],
+      "iSup/4": [
+        "\u2581iSup",
+        "/",
+        "4"
+      ],
+      "interval_cases": [
+        "\u2581interval",
+        "_cases"
+      ],
+      "nhds/3": [
+        "\u2581nhds",
+        "/",
+        "3"
+      ],
+      "nhdsWithin/4": [
+        "\u2581nhdsWithin",
+        "/",
+        "4"
+      ],
+      "nlinarith": [
+        "\u2581n",
+        "linarith"
+      ],
+      "nonZeroDivisors/2": [
+        "\u2581nonZeroDivisors",
+        "/2"
+      ],
+      "nth_rewrite": [
+        "\u2581nth",
+        "_re",
+        "write"
+      ],
+      "polyrith": [
+        "\u2581poly",
+        "r",
+        "ith"
+      ],
+      "refine'": [
+        "\u2581refine",
+        "'"
+      ],
+      "rfl'": [
+        "\u2581rfl",
+        "'"
+      ],
+      "setOf/2": [
+        "\u2581setOf",
+        "/2"
+      ],
+      "skip": [
+        "\u2581s",
+        "kip"
+      ]
+    }
+  },
+  "holdout_chars": 4514576,
+  "holdout_tokens": 1185939,
+  "host": "node1",
+  "initial_alphabet": 458,
+  "key": "ms16ks",
+  "mathlib_rev": "fabf563a7c95a166b8d7b6efca11c8b4dc9d911f",
+  "n_holdout_files": 408,
+  "n_merges": 14917,
+  "n_train_files": 7761,
+  "roundtrip_files": 408,
+  "split_sha256": "76acfc79bb438b1a6dc94dd9c51caef2dff32ffa351fdcf96f9a98d3b455fc1a",
+  "tokenizer_id": "81315f777eb38b8e217d6813500f6e6f79277c81c89176028d7756f5053f0ddf",
+  "train_wall_s": 35.0,
+  "unk_tokens": 0,
+  "vocab_size": 16384
+}

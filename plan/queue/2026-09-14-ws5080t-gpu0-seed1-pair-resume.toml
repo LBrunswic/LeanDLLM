@@ -1,0 +1,43 @@
+schema = 1
+name = "2026-09-14-ws5080t-gpu0-seed1-pair-resume"
+created_at = "2026-09-14T07:55:00.000Z"
+until = "2026-09-21T00:00:00.000Z"
+host_id = "ws-rtx5080-top"
+cuda_visible_devices = "0"
+
+note = """
+RESUMES `2026-09-11-ws5080t-gpu0-tuned-seed1-pair`, WHOSE TIMEOUTS WERE PRICED ON THE WRONG CLOCK.
+
+That queue set `timeout_s = 230000` (63.9 h) for a 263,800-step arm from a 156.5 ms micro-16
+figure. The trainer's own store measures ~895 ms per optimiser step on this card, so the arm needs
+~65.6 h: `tuned-seed1` was killed at 2026-09-14T06:40:13Z with its last checkpoint at step 253,248,
+10,552 steps short, and `control-seed1` would have met the same wall at ~250k steps on ~Sep 17.
+
+Nothing about the contrast changes: same card, same configs, same run ids, `--resume` from the
+newest checkpoint. The tuned arm finishes first (~2.7 h), then its control. The limits below are
+the measured step time x remaining steps x ~1.3.
+"""
+
+[[job]]
+id = "tuned-seed1-finish"
+title = "pilot-40M beta2=0.999, seed 1 — resume from step 253,248 to 263,800"
+needs_gpu = false
+timeout_s = 36000
+on_fail = "continue"
+argv = ["/home/ladmin/miniconda3/envs/scmd/bin/python", "-m", "scmd.train.run",
+        "--config", "configs/pilot40m-tuned.toml",
+        "--run-id", "s37-tuned-pilot-s1",
+        "--set", "seed=1",
+        "--resume"]
+
+[[job]]
+id = "control-seed1"
+title = "pilot-40M control (beta2=0.95 as shipped), seed 1, 100 epochs — resume"
+needs_gpu = false
+timeout_s = 320000
+on_fail = "continue"
+argv = ["/home/ladmin/miniconda3/envs/scmd/bin/python", "-m", "scmd.train.run",
+        "--config", "configs/pilot40m-round.toml",
+        "--run-id", "s37-v2-control-s1",
+        "--set", "seed=1",
+        "--resume"]

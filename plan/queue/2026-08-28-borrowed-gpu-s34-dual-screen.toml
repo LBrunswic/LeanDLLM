@@ -1,0 +1,141 @@
+# [S34]'s readout screen on jiaming's ws-rtx4090. Six arms, two seeds, then the twin-paired deltas.
+#
+# WHAT THIS IS. `dual_key` gives a slot's structural suffix its own pooled vector instead of
+# averaging it into the text, and this screen asks whether that transfers to SCMD before any
+# 100-epoch slot is spent on it. GraphTokennizer's v5 campaign measured the effect on the proxy
+# task — appended-and-pooled LOSES (-0.0085 MRR), the same symbols as their own vector WIN
+# (+0.0280/+0.0333 against a NULL-CHANNEL arm, architecture control +0.0286/+0.0302, three seeds,
+# both folds, Holm-rejected). SCMD's sig arms are the appended form at 28.9% (d8) to 47.0% (tele)
+# of a slot's tokens.
+#
+# THE PAIRING IS THE DESIGN AND IT IS WHY THERE ARE SIX ARMS AND NOT THREE. Every `*-dual` arm has
+# a `*-tok` twin on the same shard, at the same steps, on this same card. A dual arm beating the
+# CONTROL would only say it has a channel — [S33]'s screen already measured that on another box
+# (`s33-ctl` 0.1378 vs `s33-d8` 0.1751 at 25k steps) — and says nothing about the readout. The
+# contrast [S34]'s clause decides on is `-dual` minus `-tok`, and the twins cannot be read across
+# from ws-rtx5080-bottom because GAP-M7-008 voids a cross-host comparison.
+#
+# WHAT IT MAY AND MAY NOT CARRY. Nothing here is an `[m] node1` figure: different physical card,
+# driver 570.86.10 against node1's 610.43.02, so no gpu24 attestation, and its wall-clock,
+# epochs_per_day, MFU and peak-VRAM are numbers about someone else's card. `[S34]` declares no gpu
+# or gpu24 tier at all for that reason. What this box was borrowed to carry is model-intrinsic:
+# pointer MRR, held-out loss, NELBO.
+#
+# NO LEAN JOB RUNS HERE, and that is not a preference. `config/hosts/jiaming-...toml` sets
+# `[lean] enabled = false`, and `ReplUnavailable` is a REFUSAL rather than a skip — which is exactly
+# how `d8-gold` failed on 2026-08-26 after `d8-train` had run 7h07m successfully. Any gold control
+# or verified pass@k belongs on node1, against pulled-back candidates.
+#
+# INPUTS THAT MUST BE ON THE BOX FIRST (`tools/ship-to-borrowed-host.sh push` with SCMD_SHIP_SET=s33):
+#   shards/corpus_v2 (present), corpus_v2_ms16ks_d8 (present),
+#   shards/corpus_v2_ms16ks_cdepth and _cdepthrand  <- NOT PRESENT as of 2026-08-28
+#   corpus/sigkeys_cdepth_v1                        <- NOT PRESENT; without it the cdepth arms die
+#                                                      minutes in on the distractor-suffix sha guard
+#   corpus/hypo_v1, data/assemble_v1, lean/env_names_v1.tsv (all present)
+# `tools/sweep.py --batch s34_screen --dry-run` on the box is the cheap check that they resolve.
+#
+# Run:  setsid nohup python -m scmd.pm.supervisor run \
+#           --queue plan/queue/2026-08-28-borrowed-gpu-s34-dual-screen.toml \
+#           --log /home/jiaming/scmd/pm/queue-log-s34.jsonl \
+#           >/home/jiaming/scmd/pm/supervisor-s34.log 2>&1 &
+
+schema = 1
+name = "2026-08-28-borrowed-gpu-s34-dual-screen"
+created_at = "2026-08-28T16:30:00.000Z"
+until = "2026-09-02T00:00:00.000Z"
+note = "[S34]'s six-arm readout screen at two seeds (~20 h), then the twin-paired pointer-MRR deltas. CPU-only after the arms."
+
+# ── seed 0 ───────────────────────────────────────────────────────────────────────────────────────
+[[job]]
+id = "s34-screen-s0"
+title = "[S34] readout screen, seed 0: 6 arms x 25,000 steps on the micro tier (~10 h)"
+# FALSE, and it is the same reason [S31]'s and the d8 queue's train jobs carry it: `scmd.train.run`
+# takes the GPU lease ITSELF, so a supervisor that also claimed it hands the trainer a lock it is
+# already holding and the trainer REFUSES rather than waits (`GpuBusy ... tier=pm-queue`, measured
+# 2026-08-26, one second in). `tools/sweep.py` shells one `run.py` per arm, so the same holds here.
+needs_gpu = false
+timeout_s = 72000
+argv = ["python", "tools/sweep.py", "--batch", "s34_screen", "--steps", "25000", "--resume",
+        "--out", "/home/jiaming/scmd/data/sweeps/s34_screen.json"]
+
+# ── seed 1: the confirmation, declared NOW rather than after the first ranks ─────────────────────
+[[job]]
+id = "s34-screen-s1"
+title = "[S34] readout screen, seed 1: the same 6 arms, so the sign can be required to agree"
+# ALL SIX, not the winners. A repo that only ever defined seed 0 would be choosing WHICH arms
+# deserve confirmation after seeing which ones won; `tools/sweep.py`'s `s34_screen_s1` batch exists
+# in the same commit as `s34_screen` for exactly that reason.
+needs_gpu = false
+timeout_s = 72000
+argv = ["python", "tools/sweep.py", "--batch", "s34_screen_s1", "--steps", "25000", "--resume",
+        "--out", "/home/jiaming/scmd/data/sweeps/s34_screen_s1.json"]
+after = ["s34-screen-s0"]
+
+# ── the deltas: each dual arm against ITS OWN twin, both seeds. CPU, no lease. ───────────────────
+[[job]]
+id = "s34-delta-d8-s0"
+title = "pointer-MRR delta: d8-dual vs d8-tok, seed 0 (paired bootstrap over the shared decls)"
+needs_gpu = false
+timeout_s = 1800
+on_fail = "continue"
+argv = ["python", "tools/measure/pointer_mrr_delta.py",
+        "--arm", "sweep-s34_screen-s34-d8-dual",
+        "--control", "sweep-s34_screen-s34-d8-tok"]
+after = ["s34-screen-s0"]
+
+[[job]]
+id = "s34-delta-cdepth-s0"
+title = "pointer-MRR delta: cdepth-dual vs cdepth-tok, seed 0"
+needs_gpu = false
+timeout_s = 1800
+on_fail = "continue"
+argv = ["python", "tools/measure/pointer_mrr_delta.py",
+        "--arm", "sweep-s34_screen-s34-cdepth-dual",
+        "--control", "sweep-s34_screen-s34-cdepth-tok"]
+after = ["s34-screen-s0"]
+
+# The WHICH-constants contrast, reported beside the readout rows rather than deciding anything:
+# does the second stream carry which constants a statement names, or only how many atoms it has?
+[[job]]
+id = "s34-delta-rand-s0"
+title = "pointer-MRR delta: cdepthrand-dual vs cdepth-dual, seed 0 (the channel contrast)"
+needs_gpu = false
+timeout_s = 1800
+on_fail = "continue"
+argv = ["python", "tools/measure/pointer_mrr_delta.py",
+        "--arm", "sweep-s34_screen-s34-cdepthrand-dual",
+        "--control", "sweep-s34_screen-s34-cdepth-dual"]
+after = ["s34-screen-s0"]
+
+[[job]]
+id = "s34-delta-d8-s1"
+title = "pointer-MRR delta: d8-dual vs d8-tok, seed 1 — the sign must agree with s0"
+needs_gpu = false
+timeout_s = 1800
+on_fail = "continue"
+argv = ["python", "tools/measure/pointer_mrr_delta.py",
+        "--arm", "sweep-s34_screen_s1-s34s1-d8-dual",
+        "--control", "sweep-s34_screen_s1-s34s1-d8-tok"]
+after = ["s34-screen-s1"]
+
+[[job]]
+id = "s34-delta-cdepth-s1"
+title = "pointer-MRR delta: cdepth-dual vs cdepth-tok, seed 1"
+needs_gpu = false
+timeout_s = 1800
+on_fail = "continue"
+argv = ["python", "tools/measure/pointer_mrr_delta.py",
+        "--arm", "sweep-s34_screen_s1-s34s1-cdepth-dual",
+        "--control", "sweep-s34_screen_s1-s34s1-cdepth-tok"]
+after = ["s34-screen-s1"]
+
+# ── the rows. NOT a verdict: `make report-S34` on node1 is what computes a status. ──────────────
+[[job]]
+id = "s34-emit"
+title = "[S34]'s measurement rows from whatever landed (survival, structural, screen, deltas)"
+needs_gpu = false
+timeout_s = 3600
+on_fail = "continue"
+argv = ["python", "-m", "scmd.report.cli", "s34-gate",
+        "--screen", "/home/jiaming/scmd/data/sweeps/s34_screen.json"]
+after = ["s34-delta-d8-s1", "s34-delta-cdepth-s1"]

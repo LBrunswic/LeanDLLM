@@ -1,0 +1,72 @@
+# Ceiling Phase 1c — trajectory-entropy telemetry, the superposition theory's measurement arm.
+#
+# Pre-registered companion of doc/theory-superposition-demasking.md §4–§5: the theory's estimators
+# read the glob-size distribution (the `k` in `m^(1−k)` — `scmd.eval.diagnostics.glob_sizes`) and
+# the per-step predictive entropy at the moment of each commit, which exists only inside the
+# sampler loop and is captured here through an INERT DenoisePolicy
+# (tools/measure/entropy_probe.py; the identity-policy contract at sample.py:134-136, inertness
+# measured by the tool's own --control and attested in each output's header line). Registered
+# before any entropy draw ran.
+#
+# ARM AFTER PHASE-1B. This queue does not watch anything: arming is manual, or chained by the
+# session that owns the card, when plan/queue/2026-08-22-node1-ceiling-phase1b.toml's supervisor
+# exits. Same card, same targets (the pinned stageA-names 200), same per-draw seeding
+# (PER_DRAW_SEED_STRIDE), so draw d here is trajectory-identical to draw d of the per-draw-seeded
+# C1 campaigns wherever the variant matches.
+#
+# On ent-s29-dense's --n 40: probe_targets ignores `n` under names_from (it pins all 200), but
+# entropy_probe truncates the pinned list to its FIRST n entries itself — deterministic, since the
+# names file is a committed fixture, so "first 40" names the same targets forever. The dense job
+# is therefore kept rather than dropped (the check the pre-registration asked for was made:
+# afp_probe does NOT truncate; entropy_probe documents that it does).
+#
+#   python -m scmd.pm.supervisor check --queue plan/queue/2026-08-22-node1-ceiling-phase1c.toml
+#   python -m scmd.pm.supervisor run   --queue plan/queue/2026-08-22-node1-ceiling-phase1c.toml \
+#       --log /data/scmd/pm/queue-log-ceiling1c.jsonl
+
+schema = 1
+name = "2026-08-22-node1-ceiling-phase1c"
+created_at = "2026-08-22T21:30:00.000Z"
+until = "2026-08-28T00:00:00.000Z"
+note = "Entropy telemetry: s29 (4 variants incl. E4, chunk 4 = campaign geometry) + s17 (baseline/C1 at chunk 16 = p256 geometry) + dense arm. ids_sha joins need matching chunks. Arm after phase-1b."
+
+[[job]]
+id = "ent-s29"
+title = "s29 terminal, entropy telemetry, 4 variants x 8 draws x 200 targets"
+needs_gpu = true
+timeout_s = 21600
+argv = ["python", "tools/measure/entropy_probe.py", "--run", "s29-main150m",
+        "--config", "configs/main150m.toml",
+        "--variants", "baseline,C1_quota_over_eligible,E2_seq_prefix_20,E4_seq_prefix_pos_20",
+        "--names-from", "/data/scmd/data/s17_v1/stageA-names.jsonl",
+        "--n", "200", "--draws", "8", "--temperature", "0.7", "--steps", "32",
+        "--chunk", "4", "--device", "cuda",
+        "--out", "/data/scmd/data/ceiling_v1/entropy-s29.jsonl"]
+
+[[job]]
+id = "ent-s17"
+title = "s17 pilot terminal, entropy telemetry, same design"
+needs_gpu = true
+timeout_s = 21600
+argv = ["python", "tools/measure/entropy_probe.py", "--run", "s17-pilot40m-scmd",
+        "--config", "configs/pilot40m.toml",
+        "--variants", "baseline,C1_quota_over_eligible",
+        "--names-from", "/data/scmd/data/s17_v1/stageA-names.jsonl",
+        "--n", "200", "--draws", "8", "--temperature", "0.7", "--steps", "32",
+        "--chunk", "16", "--device", "cuda",
+        "--out", "/data/scmd/data/ceiling_v1/entropy-s17.jsonl"]
+after = ["ent-s29"]
+
+[[job]]
+id = "ent-s29-dense"
+title = "s29 terminal, dense draws: first 40 pinned targets x 32 draws"
+needs_gpu = true
+timeout_s = 21600
+argv = ["python", "tools/measure/entropy_probe.py", "--run", "s29-main150m",
+        "--config", "configs/main150m.toml",
+        "--variants", "baseline,C1_quota_over_eligible,E2_seq_prefix_20,E4_seq_prefix_pos_20",
+        "--names-from", "/data/scmd/data/s17_v1/stageA-names.jsonl",
+        "--n", "40", "--draws", "32", "--temperature", "0.7", "--steps", "32",
+        "--chunk", "4", "--device", "cuda",
+        "--out", "/data/scmd/data/ceiling_v1/entropy-s29-dense.jsonl"]
+after = ["ent-s17"]

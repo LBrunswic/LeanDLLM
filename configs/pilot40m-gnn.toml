@@ -1,0 +1,16 @@
+# pilot40m-gnn — S31's library-graph arm. THE SAME PILOT, one architecture channel added.
+#
+# Overrides exactly two keys, the `ar40m.toml` discipline: `run.tier` names the run directory and
+# `run.model_tier` selects `pilot_gnn` — `replace(PILOT, encoder_kind="gnn_mp", mp_rounds=2)`,
+# +790,016 parameters (+1.67%), a 2-round symmetric message pass over the premise slots along
+# `deps.jsonl` edges (premise↔premise ONLY; the target's own dep row is the label and is never
+# drawn — `[S30].thresholds.gnn_no_target_dep_edge`). Data, seed, schedule, batch, tokenizer and
+# shard are all the control's; `tests/unit/test_s30_arm_diffs.py` asserts the diff set
+# mechanically. Throughput/VRAM pins for this arm land by the pre-registered amendment after
+# [S30]'s gpu24 smoke ([S31]'s clause).
+
+include = "pilot40m.toml"
+
+[run]
+tier = "pilot40m-gnn"
+model_tier = "pilot_gnn"

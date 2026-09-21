@@ -1,0 +1,62 @@
+schema = 1
+name = "2026-09-18-hyperlolipop-p17-phase0g"
+created_at = "2026-09-18T16:30:00.000Z"
+until = "2026-09-25T00:00:00.000Z"
+host_id = "hyperlolipop"
+cuda_visible_devices = "0"
+
+note = """
+P17 PHASE 0g -- the update-norm ladder, which is row 3 and was NOT delivered by Phase 0e-b.
+
+WHY THIS RUN EXISTS, stated plainly because it is a repair of my own defect. Commit 4667608 created
+~/LeanDLLM-p17cat2 precisely so Phase 0e-b would inherit the update-norm trace column (cb681e1,
+862559a) without checking out a worktree under a live job. The worktree was created at 862559a and
+the cwd fix landed one commit LATER, in 4667608, which never reached it. So the copy of
+2026-09-18-hyperlolipop-p17-phase0eb.toml that actually ran still read
+cwd = "/home/maxbrain/LeanDLLM-p17cat" -- the old worktree -- and produced trace_cols of width 4.
+Phase 0e-b's matched-eta ladder (row 5) is therefore VALID and complete; row 3 is simply absent.
+The mechanism is worth naming: a fix whose target is a working copy is not delivered by committing
+it, and `trace_cols` being IN the record is what let this be detected in one command rather than
+inferred from a plot.
+
+WHAT IT MEASURES. doc/p17-catapult.md:174-180 carries an UNTESTED explanation for Phase 0e's
+biggest surprise -- that nothing diverged anywhere, even at m=360 where the loss peaks at 15,411
+and still recovers. The proposed reason is that AdamW's per-coordinate normalisation bounds the
+parameter update to ~eta whatever the gradient does, so the divergent phase of
+zhu2023quadraticcatapult's eta_crit < eta < eta_max structure is unreachable by construction rather
+than merely unreached. That file says in as many words that nothing here measures the update norm.
+This does.
+
+THE PREDICTION, STATED BEFORE THE RUN, in the form that can fail. Over m in {10, 28, 56, 160, 360}
+-- eta 1.67e-3 to 6.00e-2, a span of 36x, across which the measured loss peak spans 0.55 to 15,411,
+a span of 28,000x -- the per-step update norm divided by eta should be nearly FLAT, varying by less
+than 3x end to end. If instead ||dtheta||/eta grows with m in anything like proportion to the loss,
+the normalisation account is wrong and the absence of a divergent phase needs a different
+explanation. Either outcome is informative; the first makes "SCMD cannot reach the divergent phase"
+a structural statement about the optimiser rather than a lucky property of our constants.
+
+SECONDARY, free with the same records: the update norm's behaviour DURING a catapult. Every
+catapult in the campaign fires within the first ~26 steps (measured: m=20 r3 at step 9, m=28 r1 at
+step 6, @26380 m=15.9 at step 13, m=17 at 18, m=10 at 26), so the ladder's 300-step horizon covers
+the event with 10x margin and the per-step column resolves whether the update norm spikes with the
+loss or stays pinned while the loss alone moves. The second would be the sharpest possible form of
+the normalisation claim.
+
+GRID AND COST. m in {10,28,56,160,360} x 2 replicas, --at 100,300, --trace, @131900. Ten branches
+at hyperlolipop's measured ~7.4 min per 300-step replica: ~75 min. Fresh out-dir with the -unorm
+suffix so no existing 4-column record is skipped-if-present or overwritten; the two grids are then
+directly comparable at m = 10, 28, 56, 160 and 360, which is its own consistency check.
+
+cwd IS ~/LeanDLLM-p17cat2 AND THAT IS THE POINT. Verify before launch:
+    grep -c step_update_norm ~/LeanDLLM-p17cat2/tools/measure/lr_branches.py   # must be >= 1
+"""
+
+[[job]]
+id = "p17p0g-131900-update-norm"
+title = "update-norm ladder @131900: m = 10/28/56/160/360, 2 reps, traced"
+needs_gpu = true
+guard = "file_exists:/media/maxbrain/DATA/scmd/runs/s37-v2-control/ckpt/step_00131900.pt"
+timeout_s = 21600
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-p17cat2"
+argv = ["/home/maxbrain/miniconda3/bin/python", "tools/measure/lr_branches.py", "--run", "s37-v2-control", "--config", "configs/pilot40m-round.toml", "--step", "131900", "--lr-mults", "10,28,56,160,360", "--replicas", "2", "--at", "100,300", "--trace", "--micro-batch", "16", "--eval-limit", "1024", "--eval-draws", "2", "--device", "cuda", "--out-dir", "/media/maxbrain/DATA/scmd/data/lr_catapult/s37-v2-control@131900-unorm"]

@@ -1,0 +1,138 @@
+{
+  "encodings": {
+    "depth16": {
+      "fits_in_existing_pad_frac": 0.870692,
+      "fits_in_existing_pad_frac_citation_weighted": 0.933487,
+      "mean_overflow_tokens": 1.924,
+      "tokens": {
+        "max": 132,
+        "mean": 22.2,
+        "n": 100852,
+        "p50": 23,
+        "p75": 29,
+        "p90": 35,
+        "p95": 40,
+        "p99": 48,
+        "weighted_mean": 19.628
+      }
+    },
+    "depth24": {
+      "fits_in_existing_pad_frac": 0.787738,
+      "fits_in_existing_pad_frac_citation_weighted": 0.884849,
+      "mean_overflow_tokens": 3.71,
+      "tokens": {
+        "max": 206,
+        "mean": 27.322,
+        "n": 100852,
+        "p50": 27,
+        "p75": 38,
+        "p90": 46,
+        "p95": 53,
+        "p99": 67,
+        "weighted_mean": 23.313
+      }
+    },
+    "depth32": {
+      "fits_in_existing_pad_frac": 0.718816,
+      "fits_in_existing_pad_frac_citation_weighted": 0.841411,
+      "mean_overflow_tokens": 5.818,
+      "tokens": {
+        "max": 260,
+        "mean": 30.794,
+        "n": 100852,
+        "p50": 29,
+        "p75": 44,
+        "p90": 56,
+        "p95": 64,
+        "p99": 85,
+        "weighted_mean": 25.505
+      }
+    },
+    "depth8": {
+      "fits_in_existing_pad_frac": 0.92607,
+      "fits_in_existing_pad_frac_citation_weighted": 0.964583,
+      "mean_overflow_tokens": 0.841,
+      "tokens": {
+        "max": 68,
+        "mean": 14.501,
+        "n": 100852,
+        "p50": 15,
+        "p75": 18,
+        "p90": 21,
+        "p95": 24,
+        "p99": 28,
+        "weighted_mean": 13.24
+      }
+    },
+    "full": {
+      "fits_in_existing_pad_frac": 0.666422,
+      "fits_in_existing_pad_frac_citation_weighted": 0.804042,
+      "mean_overflow_tokens": 9.605,
+      "tokens": {
+        "max": 376,
+        "mean": 35.183,
+        "n": 100852,
+        "p50": 29,
+        "p75": 51,
+        "p90": 71,
+        "p95": 83,
+        "p99": 111,
+        "weighted_mean": 27.974
+      }
+    },
+    "head_sockets": {
+      "fits_in_existing_pad_frac": 0.935985,
+      "fits_in_existing_pad_frac_citation_weighted": 0.968876,
+      "mean_overflow_tokens": 0.651,
+      "tokens": {
+        "max": 69,
+        "mean": 8.926,
+        "n": 100852,
+        "p50": 8,
+        "p75": 11,
+        "p90": 14,
+        "p95": 16,
+        "p99": 21,
+        "weighted_mean": 8.103
+      }
+    }
+  },
+  "free_positions_per_slot": {
+    "max": 72,
+    "mean": 45.094,
+    "n": 100852,
+    "p50": 49,
+    "p75": 57,
+    "p90": 62,
+    "p95": 64,
+    "p99": 68,
+    "weighted_mean": 50.592
+  },
+  "geometry": {
+    "lp": 80,
+    "name_lp": 8,
+    "rest_cap": 72,
+    "style": "source",
+    "tokenizer": "ms16k"
+  },
+  "host": "node1",
+  "population": {
+    "joined": 100852,
+    "note": "the join is signature-keys INTERSECT typed-premise-universe. The cited universe is larger than the typed one (110,181 vs 100,853, GAP-M2-001): 9,328 cited names are environment constants S2 never produced a record for, so they have a key path here and no SOURCE rendering to price it against.",
+    "signatures": 110180,
+    "typed_premises": 100853
+  },
+  "premise_rest_tokens": {
+    "max": 2046,
+    "mean": 29.325,
+    "n": 100852,
+    "p50": 23,
+    "p75": 34,
+    "p90": 51,
+    "p95": 66,
+    "p99": 129,
+    "weighted_mean": 22.51
+  },
+  "rule": "`fits_in_existing_pad_frac` is the fraction of premises whose signature is no longer than 72 minus its own rendered rest \u2014 i.e. the fraction for which adding the signature changes no shape and therefore costs no FLOPs, because the cross-attention mask is measured dense (sparsity 0.0000) and the (B*K, Lp) reshape computes every position regardless of premise_len.",
+  "wall_s": 72.4
+}

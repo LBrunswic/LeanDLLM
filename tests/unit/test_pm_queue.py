@@ -278,3 +278,155 @@ def test_a_bare_python_in_argv_becomes_this_interpreter():
     assert resolve_argv(["/usr/bin/python3", "-c", "pass"])[0] == "/usr/bin/python3"
     assert resolve_argv(["rsync", "-a", "python"]) == ["rsync", "-a", "python"]
     assert resolve_argv([]) == []
+
+
+# ══ the lease deadlock, and the guard that was missing ══════════════════════════════════════════
+# `needs_gpu` is the one field in this schema whose CORRECT value reads like a mistake. It does not
+# mean "this job uses the card"; it means "the supervisor must hold the lease FOR it". A trainer
+# takes its own lease, so the right answer for a trainer is `false`, and every reviewer wants to
+# change it. `049764e` (S32) is one queue file where it was `true` and the arm died in a second.
+
+
+def _queue_with(argv: list[str], *, needs_gpu: bool) -> str:
+    import json
+    return (
+        'schema = 1\nname = "q"\nuntil = "2030-01-01T00:00:00.000Z"\n\n'
+        f'[[job]]\nid = "j"\ntitle = "t"\nargv = {json.dumps(argv)}\n'
+        f"needs_gpu = {str(needs_gpu).lower()}\n"
+    )
+
+
+def test_needs_gpu_on_a_trainer_is_refused_because_it_deadlocks_against_its_own_lease():
+    """The supervisor takes the lease, the child asks for the same lock, and `GpuLease` REFUSES
+    rather than waits — flock is per open-file-description, so the child's own fd loses. Measured
+    once already: the arm died in about a second naming the supervisor's `tier=pm-queue` holder."""
+    argv = ["python", "-m", "scmd.train.run", "--config", "configs/micro.toml"]
+    with pytest.raises(QueueError, match="takes its own GpuLease"):
+        parse_queue(_queue_with(argv, needs_gpu=True))
+
+
+def test_needs_gpu_on_a_sweep_is_refused_too_because_the_deadlock_is_transitive():
+    """`tools/sweep.py` never leases anything itself — it spawns `scmd.train.run`, which does. The
+    first version of this check only knew about the trainer and would have missed
+    `2026-08-08-laptop-night.toml`."""
+    argv = ["python", "tools/sweep.py", "--batch", "lr", "--steps", "4000"]
+    with pytest.raises(QueueError, match="takes its own GpuLease"):
+        parse_queue(_queue_with(argv, needs_gpu=True))
+
+
+def test_a_trainer_with_needs_gpu_false_is_accepted_because_that_is_the_correct_value():
+    """The half that matters: the guard must not push anyone toward the value that deadlocks."""
+    argv = ["python", "-m", "scmd.train.run", "--config", "configs/micro.toml"]
+    q = parse_queue(_queue_with(argv, needs_gpu=False))
+    assert q.jobs[0].needs_gpu is False
+    # ... and `on_fail` then defaults to `continue`, which is the documented pairing.
+    assert q.jobs[0].on_fail is OnFail.CONTINUE
+
+
+def test_needs_gpu_is_still_accepted_on_a_job_that_takes_no_lease_of_its_own():
+    """`sampler_screen.py` and friends genuinely need the supervisor to hold the lease. The guard
+    is about ONE combination, not about the field."""
+    argv = ["python", "tools/measure/sampler_screen.py", "--variants", "all"]
+    q = parse_queue(_queue_with(argv, needs_gpu=True))
+    assert q.jobs[0].needs_gpu is True
+    assert q.jobs[0].on_fail is OnFail.STOP
+
+
+def test_every_committed_queue_file_still_parses():
+    """The guard that did not exist. `plan/queue/*.toml` are committed evidence AND executable
+    instructions, and nothing checked they could still be read — so a tightened parser could
+    silently strand forty of them. Adding the deadlock refusal above turned exactly one red
+    (`2026-08-08-laptop-night.toml`, a `tools/sweep.py` job at `needs_gpu = true`), which is the
+    latent bug it was written to find; that file is corrected in the same commit."""
+    from pathlib import Path
+
+    from scmd.common.paths import repo_root
+
+    files = sorted((repo_root() / "plan" / "queue").glob("*.toml"))
+    assert len(files) >= 40, "queue files vanished; this test guards a directory that must grow"
+    refused: list[str] = []
+    for f in files:
+        try:
+            parse_queue(f.read_text(encoding="utf-8"), source=str(f))
+        except QueueError as exc:  # pragma: no cover - the assertion below is the report
+            refused.append(f"{Path(f).name}: {exc}")
+    assert not refused, "committed queue files no longer parse:\n  " + "\n  ".join(refused)
+
+
+# ══ placement — which card a queue is FOR ════════════════════════════════════════════════════════
+# A card is selected by TWO environment variables and nothing checked either. Queue files are NAMED
+# for their card (`2026-08-31-ws5080-gpu1-telebag.toml`) and the launch line is a header comment a
+# human retypes. Drop `CUDA_VISIBLE_DEVICES=1` and the whole file runs on card 0, takes card 0's
+# lease, and records `ws-rtx5080-gpu1` as its host — succeeding against the wrong silicon while
+# every artifact names the right one. GAP-M7-008 makes that more than a labelling error: a contrast
+# whose arms were meant to share a card silently did not.
+
+
+def _placed(host_id: str = "", cvd: str = "") -> str:
+    extra = "".join(f'{k} = "{v}"\n' for k, v in
+                    (("host_id", host_id), ("cuda_visible_devices", cvd)) if v)
+    return (
+        'schema = 1\nname = "q"\nuntil = "2030-01-01T00:00:00.000Z"\n' + extra +
+        '\n[[job]]\nid = "j"\ntitle = "t"\nargv = ["echo", "hi"]\n'
+    )
+
+
+class _Cfg:
+    def __init__(self, name: str) -> None:
+        self.name = name
+
+
+def test_a_queue_may_declare_the_card_it_is_for():
+    q = parse_queue(_placed("ws-rtx5080-gpu1", "1"), source="x.toml")
+    assert q.host_id == "ws-rtx5080-gpu1"
+    assert q.cuda_visible_devices == "1"
+
+
+def test_a_queue_launched_under_the_wrong_scmd_host_is_refused_before_anything_starts():
+    from scmd.pm.supervisor import PlacementError, check_placement
+
+    q = parse_queue(_placed("ws-rtx5080-gpu1", "1"), source="x.toml")
+    with pytest.raises(PlacementError, match="resolved SCMD_HOST"):
+        check_placement(q, _Cfg("ws-rtx5080-bottom"), {})
+
+
+def test_the_right_host_with_the_mask_missing_is_still_refused():
+    """THE FAILURE THAT WOULD OTHERWISE BE SILENT. `SCMD_HOST` alone picks the right TOML — the
+    right lock path, the right dashboard port, the right recorded host — while torch, with no mask,
+    numbers the FIRST visible card 0. Everything about the run looks correct except which GPU it
+    used, and nothing else in the system can tell."""
+    from scmd.pm.supervisor import PlacementError, check_placement
+
+    q = parse_queue(_placed("ws-rtx5080-gpu1", "1"), source="x.toml")
+    with pytest.raises(PlacementError, match="cuda_visible_devices"):
+        check_placement(q, _Cfg("ws-rtx5080-gpu1"), {})
+    with pytest.raises(PlacementError, match="cuda_visible_devices"):
+        check_placement(q, _Cfg("ws-rtx5080-gpu1"), {"CUDA_VISIBLE_DEVICES": "0"})
+
+
+def test_the_correct_placement_is_accepted():
+    from scmd.pm.supervisor import check_placement
+
+    q = parse_queue(_placed("ws-rtx5080-gpu1", "1"), source="x.toml")
+    check_placement(q, _Cfg("ws-rtx5080-gpu1"), {"CUDA_VISIBLE_DEVICES": "1"})
+
+
+def test_an_undeclared_queue_is_unchecked_so_the_committed_forty_are_unaffected():
+    """Optional on purpose: forty committed queue files predate this field and are the record of
+    what was run. A queue that declares neither is checked exactly as much as it was before."""
+    from scmd.pm.supervisor import check_placement
+
+    check_placement(parse_queue(_placed()), _Cfg("anything"), {})
+    check_placement(parse_queue(_placed()), _Cfg("anything"), {"CUDA_VISIBLE_DEVICES": "7"})
+
+
+def test_an_empty_mask_declaration_means_unchecked_and_zero_means_zero():
+    '''`""` and `"0"` are different: the first is "do not check", the second is "must be exactly 0".
+    Conflating them would make `cuda_visible_devices = "0"` — the correct declaration for every
+    single-card host — silently unenforced.'''
+    from scmd.pm.supervisor import PlacementError, check_placement
+
+    check_placement(parse_queue(_placed("h", "")), _Cfg("h"), {})
+    with pytest.raises(PlacementError):
+        check_placement(parse_queue(_placed("h", "0")), _Cfg("h"), {})
+    check_placement(parse_queue(_placed("h", "0")), _Cfg("h"), {"CUDA_VISIBLE_DEVICES": "0"})

@@ -344,8 +344,11 @@ Read these **for their data pipelines**, not their results:
 - **Polu & Sutskever, "Generative Language Modeling for Automated Theorem Proving"** (arXiv
   `2009.03393`) and **Lample et al., "HyperTree Proof Search"** (NeurIPS 2022, arXiv `2205.11491`)
   — the two prior generations, for how the state/tactic serialisation evolved.
-- **Azerbayev et al., "Llemma"** (ICLR 2024, arXiv `2310.10631`) — a math-specific vocabulary at
-  scale, and what it did about Unicode and LaTeX.
+- **Azerbayev et al., "Llemma"** (ICLR 2024, arXiv `2310.10631`) — math-specific continued
+  pretraining at scale. *Corrected 2026-09-13:* this line called it "a math-specific vocabulary",
+  and it is not one — Llemma-7b's `tokenizer.json` is byte-identical in vocabulary and merges to
+  CodeLlama-7b's (fingerprinted in `doc/lean-tokenizers-survey-2026-09-13.md`), which is what the
+  paper's "initialized from Code Llama" implies. Read it for the data, not the tokenizer.
 
 ### 4.4 This repo's own results, which are the state of the art here
 

@@ -18,8 +18,16 @@ name table, and the 200-file pricing sample refuted that: 12 mathlib-declared ad
 code drifts. So the drift is REPORTED with its top modules rather than silently absorbed, and the
 verdict bounds it instead of denying it.
 
-Exit 0: superset holds everywhere and drift is under `--drift-max` (default 1% of compared decls).
-Anything else is exit 1 with the violations printed.
+Exit 0: no declaration is LOST, superset holds everywhere, and drift is under `--drift-max`
+(default 1% of compared decls). Anything else is exit 1 with the violations printed.
+
+THE COVERAGE TERM WAS ADDED AT S32 AND ITS ABSENCE WAS THIS TOOL'S OWN DEFECT: `set(old) - set(new)`
+was never computed, so a pass that dropped declarations printed `CONTROL: PASS`.
+
+FOR A *POPULATION* WIDENING, USE `deps_population_control.py` INSTEAD. It asserts something stronger
+than the superset above — identical dep sets on the intersection — because which blocks are TARGETs
+has no bearing on what a block's deps are. Passing a population widening through this tool would
+accept a pass that changed existing rows.
 """
 
 from __future__ import annotations
@@ -61,6 +69,11 @@ def main() -> int:
     old, new = load(args.old), load(args.new)
     both = set(old) & set(new)
     only_new = set(new) - set(old)
+    # COVERAGE, and its absence was this tool's own defect until S32. `set(old) - set(new)` was
+    # never computed, so a pass that silently DROPPED declarations printed `CONTROL: PASS` — not
+    # hypothetical, since `deps_v3n_ctrl` is a self-declared INCOMPLETE run with a crashed module.
+    # A refusal that cannot fire reads exactly like one that passed (`EvalHarness._draw`).
+    lost = sorted(set(old) - set(new))
 
     shrunk = sorted(n for n in both if not new[n] >= old[n])
     grew = [n for n in both if new[n] > old[n]]
@@ -80,6 +93,7 @@ def main() -> int:
 
     drift_frac = len(drift_decls) / len(both) if both else 0.0
     print(f"decls compared          {len(both):,}  (new-only: {len(only_new):,})")
+    print(f"decls LOST              {len(lost)}   (must be 0 — a widening is additive)")
     print(f"superset violations     {len(shrunk)}")
     print(f"decls gaining boundary deps  {len(boundary_decls):,}  "
           f"({n_boundary_deps:,} {args.boundary_prefix}* deps added)")
@@ -89,8 +103,10 @@ def main() -> int:
         print(f"    drift module: {c:5d}  {m}")
     for n in shrunk[:10]:
         print(f"    SHRUNK: {n}: lost {sorted(old[n] - new[n])[:4]}")
+    for n in lost[:10]:
+        print(f"    LOST: {n} is in --old and absent from --new")
 
-    ok = not shrunk and drift_frac <= args.drift_max
+    ok = not shrunk and not lost and drift_frac <= args.drift_max
     print("CONTROL:", "PASS" if ok else "FAIL")
     return 0 if ok else 1
 

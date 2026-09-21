@@ -4,16 +4,20 @@
 Every figure below sits under a floor with no model in it. A zero-parameter policy --- emit one
 tactic word --- closes \meas{53} of these same 200 targets (\cref{sec:eval-ambient},
 \gapid{GAP-M7-007}), and \code{by aesop} alone closes \meas{45}. The best sampler variant in this
-section ever-solves \meas{50} across \emph{sixty-four} draws. \textbf{Nothing here is a capability
-claim; it is decoder hygiene}, and the arm gap it was launched to close is not closed --- the matched
-AR arm's \meas{0.18125} still leads the best diffusion figure in this section by \derived{4.0}\,pp,
-and leads by more at its own best epoch.
+section ever-solves \meas{50} across \emph{sixty-four} draws (and \meas{64} across 256,
+\cref{sec:sampler-saturation}). \textbf{Nothing here is a capability claim; it is decoder
+hygiene}, and the arm gap it was launched to close is not closed --- the matched AR arm's
+\meas{0.18125} still leads the best diffusion figure in this section by \derived{4.0}\,pp; at its
+own held-out best (epoch~8) its \emph{rate} is \meas{0.15375}, \derived{1.25}\,pp above C1, while
+the paired discordance against the SCMD \emph{baseline} is more decisive there ($p = 0.0002$,
+\cref{sec:eval-armpair}).
 \end{wrbox}
 
 \subsection{Stage 0 --- the 308 unexplained failures, classified}\label{sec:sampler-stage0}
 
-\cref{sec:eval-armpair} decomposes the SCMD arm's 452 parse failures into \meas{194} splices and
-\meas{308} with no filed cause. Stage~0 classifies all 1{,}600 committed candidates --- both arms,
+\cref{sec:eval-armpair} counts the SCMD arm's \meas{452} parse failures and its \meas{194} spliced
+draws; \meas{144} of the 452 are spliced and \meas{308} are not, and it is those 308 that had no
+filed cause. Stage~0 classifies all 1{,}600 committed candidates --- both arms,
 pure Python, no GPU --- into the nine pre-registered buckets.
 
 \begin{table}[htbp]
@@ -277,7 +281,7 @@ baseline (control) & \meas{0.101387} & \meas{0.198327} & \meas{0.215044} & \text
 \noindent
 \textbf{Both landed above their intervals}, and the prediction was genuinely prior:
 \code{scmd\_passk\_}\allowbreak\code{saturation\_}\allowbreak\code{prereg.json} was committed at
-\code{10194eb} at 18:35Z, before the
+\code{10194eb} (declared 18:35Z, committed 18:49Z), before the
 queue that produced these was armed at 19:15Z. Baseline was in the run as an \emph{instrument
 control} rather than as a second result --- Chao1 said it was already saturated at $n = 64$, so it
 had a known answer --- and its falsification clause was pre-registered verbatim: a miss there
@@ -375,7 +379,7 @@ question is answered, and there it is answered against SCMD.
 \subsection{What is still owed}\label{sec:sampler-owed}
 
 \begin{itemize}\itemsep2pt
-\item \textbf{The saturation point --- \emph{answered, and the answer is a miss on both arms}}
+\item \textbf{The saturation point --- \emph{answered, and the answer is a miss on both sampler variants}}
   (\cref{sec:sampler-saturation}). The 256-draw run completed on \code{node1} on 2026-08-10.
   Baseline ever-solves \meas{45} of 200 against its pre-registered $[38, 40]$ and C1 \meas{64}
   against $[52, 59]$: both landed \emph{above}. Baseline was the instrument \emph{control}, so its
@@ -383,10 +387,24 @@ question is answered, and there it is answered against SCMD.
 \item \textbf{The rest of the shortlist.} C2 and C3a have never met Lean.
 \item \textbf{F3.} \code{gold\_path.py} still has no fixture and
   \code{pass1\_r10\_reachability\_report\_only} is still \pend.
-\item \textbf{Family E.} Guidance is implemented and has never been screened: it needs a
-  caller-built unconditional batch, and the driver refuses rather than running it unguided.
-\item \textbf{Nothing here has been adopted.} \code{SamplerConfig}'s defaults are unchanged, both
-  \gapid{GAP-M3-005} \code{xfail(strict)} tests still xfail, and the R4 arms have not been re-scored.
+\item \textbf{Family D's second member, \code{D2\_cfg}.} Guidance is implemented and has never
+  been screened: it needs a caller-built unconditional batch, and the driver refuses rather than
+  running it unguided. \textbf{Family E} (rejection-and-redraw at fixed budget) was pre-registered
+  and never built.
+\item \textbf{The matched-AR pass@$k$ arm.} Pre-registered 2026-08-10
+  (\code{tests/\allowbreak fixtures/\allowbreak ar\_passk\_\allowbreak prereg.json}: $n = 16$, ever-solved predicted in $[44, 50]$, and
+  a slope test --- AR pass@8/pass@1 $> 1.4597$); its 3{,}200 candidates were sampled and never
+  verified, and no \code{ar\_passk16.json} exists on any branch. So no committed AR figure exists at
+  any $k > 4$, which is the number the 2026-08-11 retirement's ``saturates more slowly than the
+  matched AR arm's'' would need in order to be a measurement rather than a reading of one curve.
+\item \textbf{Nothing here has been adopted as a default} --- \code{SamplerConfig}'s defaults are
+  unchanged and both \gapid{GAP-M3-005} \code{xfail(strict)} tests still xfail --- \textbf{but C1
+  has been adopted as an instrument}: \gategate{S27}--\gategate{S29} score baseline and C1 side by
+  side (\code{eval.pass32\_file\_c1}, \code{eval.pass128\_file\_c1}, with a reproduction band on
+  the latter), and the S18 evaluation pre-registration made C1's pass@32 on the 147-target ambient
+  complement its primary key (\cref{sec:after-s18}). The R4 arms were never re-scored under a
+  repaired sampler; \gategate{S24} re-scored the SCMD arm at pass@32 under the shipped one
+  (\cref{sec:after}).
 \end{itemize}
 
 \begin{litverdict}{the sampler campaign (\cref{sec:sampler}, \cref{sec:sampler-campaign})}
@@ -395,6 +413,7 @@ every variant that helped changes \emph{what a step may finalise}, not what it m
 \textbf{Challenges:} the project's own decomposition of the R4 arm gap. \cref{sec:eval-armpair}
 attributes a large identified share to the splice; removing the splice moves verified pass@1 by
 $\derived{-0.2}$\,pp. The gap is not where the audit put it.
-\textbf{Unresolved:} whether a diffusion-only schedule fix may be adopted at all under R4's
-matched-pair rule --- a \S7.1 protocol question, not a fact about the sampler.
+\textbf{Unresolved:} whether a diffusion-only schedule fix may be adopted at all under a
+matched-pair rule --- R4's is retired; the ladder's (\gategate{S27}--\gategate{S29}) scores both
+variants and no AR arm --- a \S7.1 protocol question, not a fact about the sampler.
 \end{litverdict}

@@ -1,0 +1,69 @@
+# pilot40m-tuned — THE SCREEN'S WINNER, AND IT IS ONE KNOB.
+#
+# `[S37]`'s twelve-arm screen ran at pilot tier with a completed cosine (the first valid sweep this
+# project has made) over three seeds, one seed per card. Ranked on held-out NELBO against each
+# seed's OWN control, with the rule fixed before the runs: an arm is promoted only if the sign
+# agrees across every seed. Exactly two arms cleared it, and both are the same change:
+#
+#     arm            ΔNELBO s0    ΔNELBO s3    ΔNELBO s4    sign
+#     w2000b999      -0.030469    -0.027243    -0.024089    ALL−   mean -0.027267   <- taken
+#     w40b999        -0.024591    -0.021851    -0.017147    ALL−   mean -0.021196
+#     w40b95         -0.004564    +0.000506    +0.000906   mixed
+#     drop01         -0.003216    +0.002044    +0.003202   mixed
+#     ptac0          -0.002521    +0.002041    +0.000167   mixed
+#     drop02         +0.000395    +0.004689    +0.007453    ALL+
+#     lr6e4          +0.004002    +0.011722    +0.015825    ALL+
+#     lr1e4          +0.007858    +0.011902    +0.012587    ALL+
+#     lr1e3          +0.012514    +0.025654    +0.022222    ALL+
+#     ptac50         +0.027916    +0.030587    +0.030541    ALL+   <- the worst arm measured
+#
+# SO THE ONLY CHANGE IS `beta2 = 0.95 -> 0.999`, AND IT RESOLVES A 50x INCONSISTENCY THE PROJECT
+# HAS SHIPPED SINCE S9. `ma2021warmup`'s own rule `2/(1 - beta2)` returns 40 at 0.95 and 2,000 at
+# 0.999; `configs/base.toml` ships `warmup_steps = 2000` WITH `beta2 = 0.95`, which is neither
+# corner. The screen ran the full 2x2 and both consistent corners beat the shipped pair on every
+# seed, with `w2000b999` — keeping the shipped warmup and moving beta2 to match it — the better of
+# the two. `[S9.thresholds]` recorded the inconsistency as unresolved because the keys were
+# literals in `scmd/train/loop.py:274-275`, absent from `_SCHEMA`, and therefore unreachable from
+# TOML *and* from `--set`: not merely unswept but UNSWEEPABLE. This is the first arm to take it.
+#
+# THREE THINGS THE SCREEN ALSO SETTLED, recorded here because the next arm should not re-ask them:
+#   * `peak_lr = 3e-4` STANDS. All three alternatives (1e-4, 6e-4, 1e-3) are worse on every seed.
+#     S16's earlier 3e-4-vs-6e-4 comparison agreed, but ran under the capped-cosine defect and
+#     could not have known; this one anneals.
+#   * `dropout_dec` does not help at this horizon — 0.1 mixed, 0.2 worse on all three. The honest
+#     caveat from `configs/pilot40m-screen.toml` stands: 8 epochs is a real repetition regime and
+#     still short of the 100 the axis is about, so this is a lead against dropout, not a verdict.
+#   * `p_tac = 0.5` — §8.1's own specification — is the WORST arm measured, +0.0303 mean against
+#     its own control on the same spans-bearing shard. GAP-M5-007 called it unreachable; it is
+#     reachable, it was run, and it costs.
+#
+# `ptr_aux_weight` CLEARS THE RULE ON BOTH KEYS AND IS STILL NOT TAKEN HERE. Correcting this file's
+# first draft, which said it was unconfirmed: its arm had failed transiently on seeds 3 and 4
+# (`ModuleNotFoundError: No module named 'tokenizers'` on a box with eleven users), it was re-run on
+# 2026-09-11, and it clears three seeds on BOTH ranking keys —
+#
+#     ΔNELBO vs ctl   -0.005912  -0.002925  -0.000553   ALL−  mean -0.003130
+#     ΔMRR   vs ctl   +0.133502  +0.211703  +0.174103   ALL+  (+61% to +149% relative)
+#
+# It is not in this arm for two reasons, and neither is doubt about the measurement. **One knob at a
+# time** — this arm exists to price `beta2`, and an arm changing two things measures neither; its
+# NELBO gain is an order of magnitude smaller than `beta2`'s, so a combined arm would be reported as
+# `beta2`'s result whatever `ptr_aux` did. And **its profile is the suspicious one**: a large pointer
+# MRR gain with a negligible loss gain is exactly what `doc/ceiling-review-2026-09.md` §3.4 records
+# costing proofs three times over — +83.6% MRR buying 3.18x FEWER proofs on the informative
+# complement. The screen ranks on NELBO and MRR, and neither of those is proving.
+#
+# So it gets the cheap decisive test instead of a 1.9-day arm: its 8-epoch checkpoints already
+# exist, so verified pass@32 on the held-out complement can be measured directly against its own
+# control on the same card. `[S37c]` does that.
+
+include = "pilot40m-round.toml"
+
+[optim]
+# Declared here because `_OPTIONAL` keys live in `configs/micro.toml` and nowhere else, and
+# `apply_overrides` refuses to create a key the resolved config does not already have. The other
+# two Adam parameters are restated at their shipped values so this file's `[optim]` block is the
+# whole optimiser rather than a diff a reader has to reassemble.
+beta1 = 0.9
+beta2 = 0.999
+eps = 1e-8

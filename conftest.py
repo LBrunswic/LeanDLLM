@@ -148,6 +148,53 @@ _S: Final[_Session] = _Session()
 
 
 # ══ dependency probes — a SELECTED tier must be genuinely available ══════════════════════════════
+def _gpu24_idle_guard(tiers: tuple[str, ...]) -> list[list[str]] | None:
+    """WR-62: a selected `gpu24` tier must OWN the card — a card someone else is using is a
+    missing dependency, and a missing dependency in a selected tier is a session ERROR.
+
+    Observed, not reasoned: `make report-S9` emitted RED with 3 spurious failures while an
+    `s9-gate` pass shared the card, and the identical suite on a verified-idle card was clean
+    (evidence `b14d2d537e3fab72`). The silent half is worse — `model.pilot_step_ms` carries a
+    ±25% tolerance, so a 20% contention penalty lands inside it and is committed as an `[m]`
+    row with nothing to distinguish it. So this is not a skip and not a warning: it refuses,
+    naming the foreign processes, exactly as `_probe_gpu` refuses a missing CUDA.
+
+    The check is `gpu_probes.foreign_compute_apps()` — the same guard the probe suite already
+    has — and it runs BEFORE `_probe_gpu`, so the attestation matmul never lands on a card a
+    multi-day run owns. `SCMD_ALLOW_SHARED_GPU=1` is the deliberate override (the shape of
+    `gpu_probes.py --allow-shared`): the session proceeds and the foreign list is recorded in
+    the attestation, so a shared-card run is *marked* rather than indistinguishable —
+    `test_gpu_kb.py`'s rule that a draw with no `foreign_compute_apps` key is un-attested by
+    construction, applied to the tier that emits committed evidence.
+
+    Returns the rows to record beside the GPU attestation, or None when `gpu24` is not
+    selected — in that case nothing is imported and nothing is probed, so a laptop or
+    CPU-only unit run never pays for (or crashes on) `nvidia-smi`.
+    """
+    if "gpu24" not in tiers:
+        return None
+    from tools.measure.gpu_probes import foreign_compute_apps
+    try:
+        foreign = foreign_compute_apps()
+    except (OSError, subprocess.SubprocessError) as exc:
+        raise pytest.UsageError(
+            f"tier 'gpu24' is selected but the idle check itself failed ({exc}). A gpu24 "
+            "report must attest that nothing else held the card; a check that cannot run is a "
+            "missing dependency, not a pass."
+        ) from exc
+    if foreign and os.environ.get("SCMD_ALLOW_SHARED_GPU") != "1":
+        apps = "; ".join(f"pid {pid} {name} ({mem} MiB)" for pid, mem, name in foreign)
+        raise pytest.UsageError(
+            f"tier 'gpu24' is selected but the card is not idle: {apps}. A report emitted now "
+            "would carry contaminated throughput/VRAM rows (WR-62 — observed: 3 spurious "
+            "failures on a contended card, 0 idle, same code, and a contention penalty inside a "
+            "row's tolerance commits silently). Wait for the card, or set "
+            "SCMD_ALLOW_SHARED_GPU=1 to proceed with the foreign list recorded in the "
+            "attestation."
+        )
+    return [list(t) for t in foreign]
+
+
 def _probe_gpu(min_vram_gb: float) -> dict[str, Any]:
     try:
         import torch
@@ -254,7 +301,12 @@ def pytest_sessionstart(session: pytest.Session) -> None:
     # Probe every selected tier UP FRONT, so a missing dependency fails in the first second rather
     # than after twenty minutes of unit tests.
     if "gpu" in _S.tiers or "gpu24" in _S.tiers:
+        # WR-62: idle first, matmul second — the attestation's warm-up must not perturb a card
+        # another run owns, and a busy card must refuse before anything touches CUDA.
+        foreign = _gpu24_idle_guard(_S.tiers)
         _S.attestation["gpu"] = _probe_gpu(24.0 if "gpu24" in _S.tiers else 8.0)
+        if foreign is not None:
+            _S.attestation["gpu"]["foreign_compute_apps"] = foreign
     if "lean" in _S.tiers:
         _S.attestation["lean"] = _probe_lean()
 

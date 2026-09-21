@@ -219,3 +219,137 @@ def measure_lp(premises: Iterable[tuple[str, tuple[str, str]]], tokenizer: Any, 
     for k, v in _percentiles(lengths).items():
         setattr(st, k, v)
     return st
+
+
+# ══ the S30 signature channel — `doc/graph-tokenizer-wl.md` §5's recommendation, as rendering ════
+#: The two pre-registered key families. `d8` renders the conclusion path alone (C0's confirmed
+#: channel); `tele` renders the conclusion THEN every binder's path in order (C4, the largest
+#: measured effect). The caps are the export's own (`--keep 8 --tele-keep 4`), restated here only
+#: as a ceiling — the artifact rows are already capped.
+#: `cdepth` is the third family and the only one whose budget is aimed at CONTENT: the same
+#: conclusion, the same alphabet, but a step costs only when it descends into an application
+#: argument (`tools/measure/signature_keys.py::CDEPTH_TEMPLATE`). It reads `cdepth_keys` from the
+#: SIBLING artifact `sigkeys_cdepth_v1`, never from `sigkeys_v1` — a row without that field is a
+#: caller pointing at the wrong artifact and raises rather than rendering an empty channel.
+#:
+#: TWO MEASURED PROPERTIES A READER NEEDS, over 3,000 sampled declarations at b = 3 (node1,
+#: 2026-08-25, `--content-depth`):
+#:   * LENGTH is not the constraint it is for the other two. 8.82 atoms mean, p99 23, max 51 —
+#:     100% inside the `lp - name_lp = 72` rest, against d8's measured kept-frac 0.9310 and tele's
+#:     0.7865. This family loses no depth to truncation at this budget.
+#:   * ALPHABET RECURRENCE is worse, and that is the honest cost. 53.0% of its const atoms are in
+#:     `sigatoms.SIG_HEAD_ATOMS`'s frozen top-256, against d8's 69.9% on the same sample: it
+#:     reaches deeper, so it names more distinct constants (2,709 in 3,000 declarations). The
+#:     other 47% fall back to BPE pieces of their own name — still their name, never an alias.
+#:     `frozen_artifacts_unchanged` therefore stays green, and `[S30]`'s `sig_tokens_kept_frac`
+#:     row measures what the fallback costs in tokens rather than assuming it is free.
+#: `cdepthrand` is `cdepth`'s MATCHED BROKEN CONTROL, and the reason the batch can say anything
+#: about mechanism. It keeps the channel's structure, its atom count and its length, and redraws
+#: every const atom from the declaration's OWN constants (`const_pool`, exported under the same
+#: sha), seeded by the declaration name. It is therefore MORE separating than the real channel —
+#: on the GraphTokennizer proxy, 0.1767 code-collisions against 0.3059 — and carries nothing about
+#: WHICH constant belongs where. If separation were what a channel is for, this arm wins; the v1
+#: matrix says it should not, and `[S33]`'s decision rule turns on exactly that.
+#: `cdepthground` is the SECOND RENDERING of the same walk, and the two are screened against each
+#: other rather than chosen by argument (maintainer decision, 2026-08-25). `cdepth` spells every
+#: constant it reaches and lets the 47% outside the frozen top-256 fall back to BPE pieces of their
+#: own name; `cdepthground` writes `*` for exactly those, so the channel names only the frozen
+#: ground vocabulary and its alphabet recurs everywhere. The trade is stated rather than assumed:
+#: `cdepth` carries more information per atom, `cdepthground` carries a more recurring alphabet,
+#: and the v1 matrix says recurrence is what a channel pays for (its two most SEPARATING channels
+#: were among its worst). `[S33]`'s screen decides, and the promotion rule was written before
+#: either shard was built.
+SIG_FAMILIES: Final[tuple[str, ...]] = ("d8", "tele", "cdepth", "cdepthground", "cdepthrand")
+
+#: The six non-const atom kinds. A control redraws CONSTANTS and leaves the skeleton alone: the
+#: contrast is about which constants are named, not about how the path is shaped.
+_SIG_STRUCTURAL: Final[frozenset[str]] = frozenset({"*", "?", ">", "#", "v", "j"})
+
+
+def _redraw_consts(atoms: list[str], sig_row: Mapping[str, Any]) -> list[str]:
+    """`cdepthrand`'s draw: every const atom replaced from the declaration's own pool.
+
+    Seeded by the declaration NAME, so the control is a pure function of the artifact — rebuild it
+    on another host, in another year, and it is the same corpus. The pool is `const_pool`, the
+    whole type's distinct const atoms, exported beside the channel under one sha; if it is missing
+    (a declaration whose type names no constant, or a pool cap that bit) the fallback is the row's
+    own const atoms, and if there are none either the path is structural and there is nothing to
+    redraw.
+    """
+    from scmd.common.rng import derive, python_random
+
+    name = sig_row.get("name")
+    if not name:
+        raise KeyError("cdepthrand needs the row's `name` to seed its draw; a row without one "
+                       "would randomise differently on every build and the arm would not be "
+                       "reproducible from its inputs")
+    pool = [a for a in (sig_row.get("const_pool") or ()) if a and a not in _SIG_STRUCTURAL]
+    if not pool:
+        pool = [a for a in atoms if a not in _SIG_STRUCTURAL]
+    if not pool:
+        return atoms
+    rnd = python_random(derive("cdepth-rand", name))
+    return [a if a in _SIG_STRUCTURAL else rnd.choice(pool) for a in atoms]
+
+
+def premise_sig_suffix(sig_row: Mapping[str, Any] | None, *, family: str) -> str:
+    """`" <sig> atom atom …"` — what the build appends to a slot's REST before truncation.
+
+    Space-joined atoms after the one `<sig>` separator, so under Metaspace every atom is its own
+    pre-token and a spliced head atom is ONE token. Appended AFTER the rest and truncated from the
+    END by the existing `lp - name_lp` budget, so a long premise loses key DEPTH, never text —
+    pad-fill semantics, `[S30].thresholds.sig_tokens_kept_frac` measures the yield. An absent row
+    renders the empty string; the caller counts it against `shard.sig_coverage`.
+    """
+    from scmd.tok.sigatoms import SIG_TOKEN
+
+    if family not in SIG_FAMILIES:
+        raise ValueError(f"unknown sig family {family!r}; pre-registered: {SIG_FAMILIES}")
+    if not sig_row:
+        return ""
+    if family in ("cdepth", "cdepthground", "cdepthrand"):
+        if "cdepth_keys" not in sig_row:
+            raise KeyError(
+                f"a {family} row must carry `cdepth_keys`; this row has "
+                f"{sorted(sig_row)} — the caller is reading sigkeys_v1 (the DiscrTree family) "
+                "where it means to read sigkeys_cdepth_v1, and rendering an empty channel from "
+                "the wrong artifact would train an arm that is silently the control")
+        atoms = [a for a in (sig_row.get("cdepth_keys") or ()) if a]
+        if family == "cdepthground":
+            from scmd.tok.sigatoms import SIG_HEAD_ATOMS
+            ground = frozenset(SIG_HEAD_ATOMS)
+            atoms = [a if a in _SIG_STRUCTURAL or a in ground else "*" for a in atoms]
+        elif family == "cdepthrand":
+            atoms = _redraw_consts(atoms, sig_row)
+    else:
+        atoms = [a for a in (sig_row.get("conclusion_keys") or ()) if a]
+        if family == "tele":
+            for b in sig_row.get("binder_keys") or ():
+                atoms.extend(a for a in b if a)
+    if not atoms:
+        return ""
+    return " " + SIG_TOKEN + " " + " ".join(atoms)
+
+
+def load_sig_suffixes(sigkeys_path: Any, *, family: str) -> dict[str, str]:
+    """`name -> rendered suffix` over the whole sigkeys_v1 artifact. One load per build or run.
+
+    Both the SHARD BUILD (gold slots) and the RUN (distractor slots, `run.py`'s rests) resolve
+    through this, from the same artifact bytes — a sig-bearing shard whose distractors were
+    rendered without the suffix would hand the model a gold/distractor separator worth more than
+    the channel, which is exactly the leak `[S30].thresholds.sig_separability` watches for.
+    """
+    import json as _json
+    from pathlib import Path as _Path
+
+    out: dict[str, str] = {}
+    with _Path(sigkeys_path).open("r", encoding="utf-8") as fh:
+        for line in fh:
+            line = line.strip()
+            if not line:
+                continue
+            row = _json.loads(line)
+            sfx = premise_sig_suffix(row, family=family)
+            if sfx:
+                out[row["name"]] = sfx
+    return out

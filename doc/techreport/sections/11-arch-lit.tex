@@ -21,10 +21,10 @@ finding (\cref{sec:gen-null}).}\label{tab:transfer}
 source & scale & architecture & objective & seeds & matches SCMD on \\
 \midrule
 \cite{narang2021modifications} & 223\,M & enc-dec & span corruption & \textbf{5} & \textbf{scale, architecture, objective} \\
-\cite{tay2022scale} & 80\,M--11\,B & enc-dec & span corruption & & architecture, objective \\
+\cite{tay2022scale} & 50\,M--11\,B & enc-dec & span corruption & & architecture, objective \\
 \cite{raffel2020t5} & 220\,M$+$ & enc-dec & span corruption & & architecture, objective \\
 \cite{shazeer2020glu} & 220\,M & enc-dec & span corruption & & architecture, objective \\
-\cite{takase2021sharing} & 61/149/210\,M & enc-dec & MT & 3 & \textbf{scale}, architecture \\
+\cite{takase2021sharing} & 61/149/\allowbreak 210\,M & enc-dec & MT & 3 & \textbf{scale}, architecture \\
 \cite{wang2019deeptransformer} & 144/257\,M & enc-dec & MT & & scale, architecture \\
 \cite{xu2021tradinglayers} & --- & enc-dec & MT & & architecture \\
 \cite{yang2020sublayer} & --- & enc-dec & MT & & architecture \\
@@ -51,7 +51,7 @@ source & scale & architecture & objective & seeds & matches SCMD on \\
 \cite{izacard2021fid} & 220/770\,M & enc-dec FiD & QA & & the $K$-item encoder shape \\
 \cite{lee2019settransformer} & small & set encoder & --- & & \textbf{the invariance construction} \\
 \midrule
-\cite{zhu2025hyperconnections} & 0.15--7\,B & decoder-only & AR & & the residual topology \\
+\cite{zhu2025hyperconnections} & 1--7\,B & decoder-only & AR & & the residual topology \\
 \cite{xie2025mhc} & 3--27\,B \textbf{MoE} & decoder-only & AR & & \emph{nothing measured} --- no dense arm, no small arm \\
 \cite{xiao2025muddformer} & 405\,M--2.8\,B & decoder-only & AR & & the residual topology, nearest scale \\
 \cite{pagliardini2024denseformer} & depth-scaled & decoder-only & AR & & \textbf{data efficiency on a fixed corpus} \\
@@ -83,6 +83,7 @@ sweep at \emph{exactly} the two sizes SCMD straddles:
 \midrule
 shallow-wide & 4\,/\,1280 & 43.3 & 5\,/\,2048 & 47.1 \\
 \emph{nearest to SCMD} & \textbf{12\,/\,768} & \textbf{43.9} & 15\,/\,1280 & 48.7 \\
+\emph{nearest to \code{stretch-372M}} & & & 24\,/\,1024 & 49.4 \\
 optimum & 24--30\,/\,576--512 & \textbf{44.8} & 32\,/\,896 & \textbf{49.8} \\
 past the optimum & 62\,/\,384 & 44.7 & 66\,/\,640 & 49.5 \\
 \bottomrule
@@ -90,16 +91,19 @@ past the optimum & 62\,/\,384 & 44.7 & 66\,/\,640 & 49.5 \\
 \end{center}
 
 \code{main-150M} is $d = 768$ with $6 + 8 = 14$ layers; the nearest row is 12\,/\,768 at 43.9, which
-is \textbf{0.9 points below} the optimum at the same parameter count, and the curve is
-monotone-improving to 24--30 layers and then flat. The gap is \emph{larger} at 380\,M (1.1 points
-from the nearest row), so on this evidence the depth dividend grows with scale across SCMD's range.
+is \textbf{0.9 points below} the optimum at the same parameter count, and the curve improves from
+12 to 24--30 layers and then flattens (the shallow end, 4 $\to$ 6 $\to$ 8 layers, is not monotone).
+At 380\,M the row nearest to \code{stretch-372M} ($d = 1024$, 22 layers) is 24\,/\,1024 at 49.4,
+0.4 below the optimum, so on this evidence the depth deficit is largest at \code{main-150M} and
+mostly gone at the top of SCMD's range --- which is what \cref{sec:gen-g5} concludes.
 The paper's own summary --- \emph{``the optimal depth is found to be near 30 layers for sub-billion
 scale models''} --- is stated for decoder-only AR models. \textcite{levine2020depthwidth} fits 23
 layers at 125\,M independently and is the only source reporting the \emph{too-deep} failure at small
 width. \textcite{warner2024modernbert} spends 149\,M at $d = 768$ on \textbf{22 layers} with a
 $1.5{\times}d$ GeGLU FFN, in a bidirectional encoder, with ablations run at 8--20\,B tokens ---
-within a factor of $\sim$6 of SCMD's $3.16$\,B total token presentations rather than the 1\,T most
-of this literature assumes. \textcite{turc2019wellread} reproduces the ordering in bidirectional
+within a factor of $\sim$4--9 of SCMD's $2.1$--$3.2$\,B total token presentations (the shard's
+measured \meas{\num{21240825}} tokens, or the whitepaper's 31.6\,M, seen 100 times;
+\cref{sec:gaps-data}) rather than the 1\,T most of this literature assumes. \textcite{turc2019wellread} reproduces the ordering in bidirectional
 masked LMs from 4.4\,M to 110\,M, which is the only source that reaches \code{pilot-40M}'s size in
 SCMD's own family.
 
@@ -109,8 +113,11 @@ parameter scale, two years later --- ships \textbf{15} layers at 140\,M where th
 and calls $\sim$30 optimal. The confound is the tokenizer and it is large enough to account for the
 whole change: the successor adopts LLaMA-3.2's \textbf{128k} vocabulary against 32k, which puts
 \derived{52.6\%} of the model in the tied embedding and halves the body left to be deep with at a
-comparable budget. SCMD's ms16k/ms32k put \derived{17.8\%} (pilot) and \derived{8.7\%} (main) there,
-so \emph{the 2024 depth evidence applies to SCMD more directly than to its own successor}, not less.
+comparable budget. SCMD's ms16k/ms32k put \derived{17.8\%} (pilot, $16{,}384 \times 512$ of
+\meas{47.216\,M}) and \derived{17.3\%} (main, $32{,}768 \times 768$ of \meas{145.353\,M}) there
+--- a third of MobileLLM-R1's share at both tiers (the 8.7\% an earlier edition and the library
+note carried for main is what ms16k \emph{would} give a tier whose model is vocab 32,768) --- so
+\emph{the 2024 depth evidence applies to SCMD more directly than to its own successor}, not less.
 \textcite{tao2024scalingvocab} points the same way from the other side: in its data-constrained arm
 the empirical vocabulary optimum moves \textbf{16K $\to$ 10K}, which is SCMD's regime and the
 opposite of the ``bigger models deserve bigger vocabularies'' headline.
@@ -165,9 +172,10 @@ layer unshared recovers all of it --- so the sandwich, not the loop, is the safe
 nothing, sharing FFN parameters does not.
 
 Two masked-diffusion papers then ask the question inside SCMD's own objective, which nothing above
-does. \textcite{carballo2026recursivemdm} states SCMD's own open question in its introduction ---
+does. \textcite{lee2026loopmdm} states SCMD's own open question in its introduction ---
 \emph{``It is unclear whether looping should help in this setting since MDMs already perform
-iterative computation across denoising steps''} --- and answers it: a 6-layer model looped 5 times
+iterative computation across denoising steps''} --- and \textcite{carballo2026recursivemdm} answers
+it on structured tasks: a 6-layer model looped 5 times
 (10.6\,M) matches a 30-layer single-pass model (53.1\,M) on Sudoku at the same step count and beats
 it in low-step regimes, and \emph{recursion partially substitutes for denoising steps} (95\% valid
 puzzles in 15 forward passes against 40 for the single-pass comparator, 2.7$\times$).
@@ -240,8 +248,8 @@ the finding that matters most here: in its \emph{data-constrained} arm the empir
 optimum moves \textbf{16K $\to$ 10K}, as a mechanism to prevent over-fitting --- which is SCMD's
 regime, and which points the opposite way from the usual ``larger models deserve larger
 vocabularies'' headline. On positions, the learned absolute table is the worst of six encodings on a
-permutation-invariant task \parencite{ruoss2023randomized} and the worst-converging option at 125\,M
-\parencite{haviv2022nopos}, with TUPE reporting a 3.3$\times$ pretraining-step reduction at BERT
+permutation-invariant task \parencite{ruoss2023randomized} and the worst encoding that still
+converges at 125\,M \parencite{haviv2022nopos}, with TUPE reporting a 3.3$\times$ pretraining-step reduction at BERT
 scale \parencite{ke2021tupe}; the counterweights are recorded at \cnum{C-13} and the proposal stays
 optional-tier as \hyperref[find:f12]{F-12}.
 

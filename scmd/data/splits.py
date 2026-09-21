@@ -34,6 +34,7 @@ from __future__ import annotations
 import os
 import re
 import subprocess
+import time
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
@@ -83,7 +84,14 @@ class Split:
         return self.train & self.test
 
     def as_dict(self) -> dict[str, Any]:
+        # `n_overlap` is 0 for any split that survives `assert_no_leakage`, and it is written down
+        # anyway. `shard.leakage_count` used to be a literal 0 wearing a comprehension
+        # (`sum(1 for s in ... if False)`) on the argument that the assertion had already raised —
+        # true, but it made a `do_not_proceed_if` row unreachable rather than merely satisfied, and
+        # an unreachable row cannot distinguish "checked and clean" from "not checked". This is the
+        # quantity that row now reads.
         return {"name": self.name, "n_train": len(self.train), "n_test": len(self.test),
+                "n_overlap": len(self.overlap()),
                 "test_frac": self.test_frac, "basis": self.basis}
 
 
@@ -127,6 +135,19 @@ def owning_source(path: str | Path, sources: Sequence[CorpusSource]) -> CorpusSo
     another's workspace — `<ws>/.lake/packages/mathlib` is under `<ws>`, which is exactly the layout
     a first-party library plus its dependencies produces.
 
+    `package_root + subdir` FIRST, AND A ROOT ALONE CANNOT SEPARATE SIBLINGS. A `[[lean.sources]]`
+    entry is a LIBRARY and a repository holds several: corpus_v3's 79 sources come out of 59 package
+    roots, and 31 of them share one with at least one sibling — `Verified-zkEVM__VCVio` alone holds
+    eight (`ffi`, `hashsig`, `interop`, `latticecrypto`, `latticecryptotest`, `tomathlib`,
+    `vcviotest`, `vcviowidgets`), `leanprover-community__Physlib` holds `physlib`, `physlibalpha`
+    and `quantuminfo`. Matching on the root alone gave every one of those libraries' files to
+    whichever sibling this loop reached first, so `examples_per_source` read ZERO for twelve sources
+    that had emitted thousands of rows between them, and `[S21]`'s accounting identity would have
+    named all twelve UNACCOUNTED and refused a corpus that was fine. Measured on the 2026-08-18
+    probe: 57 attributed sources where 67 emitted. The discriminating prefix is `<root>/<subdir>`,
+    which is what a lib IS; the root-only match stays as a FALLBACK for a file that sits above every
+    subdir (a package's own root module), where it is the only answer available.
+
     RAISES on no match, and that is the whole point of the function. The single-library code did the
     equivalent by string prefix and fell through silently: `temporal_split` computed
     `rel = f.relative_to(root) if f.startswith(root) else f`, so a file outside the one root kept its
@@ -134,12 +155,21 @@ def owning_source(path: str | Path, sources: Sequence[CorpusSource]) -> CorpusSo
     TRAIN. No error, no log line — a held-out-by-date file quietly training.
     """
     best: CorpusSource | None = None
+    best_len = -1
+    fallback: CorpusSource | None = None
+    fb_len = -1
     p = str(Path(path).resolve())
     for s in sources:
         root = str(Path(s.package_root).resolve())
-        if p == root or p.startswith(root + os.sep):
-            if best is None or len(str(best.package_root)) < len(root):
-                best = s
+        if not (p == root or p.startswith(root + os.sep)):
+            continue
+        if len(root) > fb_len:
+            fallback, fb_len = s, len(root)
+        lib = str(Path(s.package_root, s.subdir).resolve()) if s.subdir else root
+        if (p == lib or p.startswith(lib + os.sep)) and len(lib) > best_len:
+            best, best_len = s, len(lib)
+    if best is None:
+        best = fallback
     if best is None:
         raise SplitError(
             f"{path} belongs to no configured corpus source "
@@ -263,18 +293,49 @@ def temporal_split(decl_files: Mapping[str, str], mathlib_root: str | Path, *,
                        f"{n_undated} file(s) undated and treated as oldest")
 
 
+#: The source whose calendar defines "later" for the `temporal` split. See `temporal_split_multi`.
+TEMPORAL_ANCHOR = "mathlib"
+
+
 def temporal_split_multi(decl_files: Mapping[str, str], sources: Sequence[CorpusSource], *,
-                         divisor: int = HOLDOUT_DIVISOR, timeout_s: int = 900) -> Split:
-    """Newest ≈5% of files by creation date, dated PER SOURCE and cut GLOBALLY.
+                         divisor: int = HOLDOUT_DIVISOR, timeout_s: int = 900,
+                         anchor: str = TEMPORAL_ANCHOR) -> Split:
+    """Newest ≈5% of files by creation date, dated PER SOURCE and cut at the ANCHOR's calendar.
 
     Two decisions, and each is the opposite of `file_split_multi`'s:
 
     * **Dating is per source**, because `git log` only knows about its own repository. One pass per
       source, keyed `(source, relative path)` so two libraries with a `Basic.lean` cannot collide.
-    * **The cut is global**, because §7.3's question is "was this theorem written recently", and
-      recency is comparable across repositories in a way that file COUNT is not. Cutting per source
-      would hold out each library's newest 5% even where a whole library is older than mathlib's
-      oldest file, which is a different question.
+    * **The cut is one global DATE**, because §7.3's question is "was this theorem written
+      recently", and recency is comparable across repositories in a way that file COUNT is not.
+      Cutting per source would hold out each library's newest 5% even where a whole library is
+      older than mathlib's oldest file, which is a different question.
+
+    THE DATE IS THE ANCHOR'S, AND A GLOBAL RANK IS WHAT BROKE. Until 2026-08-15 the cut was the
+    newest `1/divisor` of the POOLED file list, which is the same thing as an anchor date only while
+    the sources' histories overlap. At 79 sources they do not: mathlib's pin has newest file
+    `2026-06-13T14:25:04Z` and **2,109 non-mathlib files are newer**, against a holdout of 1,672 —
+    so mathlib held out **ZERO of its 9,719 dated files** and `linglib` alone took 684 of the 1,672
+    (41%). The split would have stopped measuring *"can it prove things written later"* and started
+    measuring *"can it prove things written elsewhere, in another library's notation"* — and since
+    `[S21].eval_source_pin` scores on mathlib `fabf563a`, a temporal holdout with no mathlib file in
+    it has no scorable target at all.
+
+    Nothing could have caught it: `assert_no_leakage` passes, the holdout is still ~5% of files, the
+    `basis` string is free text nothing parses, `shard.temporal_test_frac` is report-only by
+    pre-registration, and this function had no test. Measured and decided 2026-08-15;
+    `doc/corpus-review-2026-08-15.md` §7.1 is the measurement.
+
+    So: the anchor's own newest `1/divisor` fixes a DATE, and every file of every source at or after
+    that date is held out. The anchor keeps exactly its ~5%; other libraries contribute in
+    proportion to how much of their work postdates it, which is the quantity the split is about.
+
+    **This is byte-identical for a single-source corpus**, which is why corpus_v1 and corpus_v2 do
+    not move: with one source the anchor list IS the pooled list and the selection is still the same
+    positional slice. The stamp comparison only ever adds NON-anchor files.
+
+    A missing or undated anchor RAISES. Falling back to the pooled rank would silently restore the
+    defect this refusal exists to prevent.
 
     Undated files are counted and REPORTED in the basis rather than silently sorted oldest. They
     still sort oldest — that is the inherited behaviour and changing it would move corpus_v2 — but
@@ -290,21 +351,38 @@ def temporal_split_multi(decl_files: Mapping[str, str], sources: Sequence[Corpus
     for f in sorted({str(p) for p in decl_files.values()}):
         src = owning_source(f, sources)
         rel = str(Path(f).resolve().relative_to(Path(src.package_root).resolve()))
-        keyed.append((dated.get((src.name, rel), ""), f"{src.name}/{rel}", f))
+        keyed.append((dated.get((src.name, rel), ""), f"{src.name}/{rel}", f, src.name))
     keyed.sort(key=lambda t: (t[0], t[1]))            # oldest first; undated sort first
-    cut = len(keyed) - len(keyed) // divisor
-    held = {f for _, _, f in keyed[cut:]}
+
+    anchored = [t for t in keyed if t[3] == anchor]
+    if not anchored:
+        raise SplitError(
+            f"temporal split: anchor source {anchor!r} contributes no file, so there is no calendar "
+            f"to cut on. Sources present: {sorted({t[3] for t in keyed})}. Cutting on the pooled "
+            "rank instead is the defect this refusal exists to prevent — it held mathlib out of its "
+            "own temporal split at 79 sources.")
+    cut = len(anchored) - len(anchored) // divisor
+    held = {f for _, _, f, _ in anchored[cut:]}
+    cut_stamp = anchored[cut][0] if cut < len(anchored) else ""
+    if not cut_stamp:
+        raise SplitError(
+            f"temporal split: anchor source {anchor!r} has no dated file at its own cut position "
+            f"({cut} of {len(anchored)}), so the cut date would be the empty string and every dated "
+            "file in every source would be held out.")
+    held |= {f for st, _, f, name in keyed if name != anchor and st >= cut_stamp}
+
     train, test = set(), set()
     for decl, path in decl_files.items():
         (test if str(path) in held else train).add(decl)
-    n_undated = sum(1 for d, _, _ in keyed if not d)
-    per_src = ", ".join(f"{s.name}={sum(1 for _, k, _ in keyed if k.startswith(s.name + '/'))}"
+    n_undated = sum(1 for d, _, _, _ in keyed if not d)
+    per_src = ", ".join(f"{s.name}={sum(1 for _, _, _, n in keyed if n == s.name)}"
                         for s in sources)
+    n_anchor_held = sum(1 for _, _, f, n in keyed if n == anchor and f in held)
     return Split(name="temporal", train=frozenset(train), test=frozenset(test),
                  basis=f"newest {len(held)} of {len(keyed)} files by per-source "
-                       f"`git log --diff-filter=A` creation date, cut GLOBALLY at "
-                       f"{keyed[cut][0] if cut < len(keyed) else '?'}; files per source: {per_src}; "
-                       f"{n_undated} undated and treated as oldest")
+                       f"`git log --diff-filter=A` creation date, cut at the {anchor!r} calendar's "
+                       f"{cut_stamp} ({n_anchor_held} of {len(anchored)} {anchor} files held); "
+                       f"files per source: {per_src}; {n_undated} undated and treated as oldest")
 
 
 # ══ novel premises ═══════════════════════════════════════════════════════════════════════════════
@@ -470,6 +548,371 @@ def near_duplicate_pairs(split: Split, statements: Mapping[str, str], *, thresho
     return res
 
 
+# ══ cross-source hygiene: the [S21] rows the multi-library merge made necessary ══════════════════
+# `shard.cross_library_dup_count`, `shard.source_count`, `shard.examples_per_source` and
+# `shard.emitted_sorry_count`, all emitted by `scmd.data.cli.build_measurements`. They live beside
+# `near_duplicate_pairs` rather than in `build.py` for the reason it does: they are checks that make
+# a PARTITION mean something, the duplicate half reuses `shingles`/`jaccard` unchanged, and one more
+# module reading corpus text for hygiene is one more place the definitions can drift apart.
+
+#: The source a name is credited to when several libraries declare it. `[S21].dup_resolution`
+#: pre-registers the string `"mathlib_wins"`, and this is that string turned into code — NOT
+#: `sorted(sources)[0]`, which credits a mathlib/Carleson collision entirely to Carleson because
+#: `'c' < 'm'` and is a silent contradiction of the gate sitting three lines below it in the block.
+PRIMARY_SOURCE: Final[str] = "mathlib"
+#: Kept as a literal so a test can assert `[S21].dup_resolution` still names the rule implemented
+#: here. If the maintainer re-decides the resolution, this string and `_owner_rank` move together.
+DUP_RESOLUTION: Final[str] = "mathlib_wins"
+
+
+def _owner_rank(order: Sequence[str]) -> Callable[[str], tuple[int, int, str]]:
+    """Sort key implementing `mathlib_wins`, with a deterministic answer for every other tie.
+
+    mathlib first BY NAME, not by position: `[S21]`'s rule is about the library whose extraction is
+    already gated at S2/S3/S6/S8b, and reading it as "whatever `[[lean.sources]]` lists first" would
+    make the resolution depend on a host TOML's ordering. The configured order is the tiebreak for a
+    collision between two NON-mathlib sources, which `[S21]` does not legislate and which still has
+    to be answered the same way twice.
+    """
+    pos = {name: i for i, name in enumerate(order)}
+
+    def key(name: str) -> tuple[int, int, str]:
+        return (0 if name == PRIMARY_SOURCE else 1, pos.get(name, len(pos)), name)
+
+    return key
+
+
+def attribute_sources(files_of_decl: Mapping[str, Iterable[str]],
+                      sources: Sequence[CorpusSource],
+                      ) -> tuple[dict[str, str], dict[str, tuple[str, ...]]]:
+    """`decl -> owning source name`, and separately every decl more than one source declares.
+
+    `files_of_decl` must carry EVERY file a declaration was parsed from, not the first one seen.
+    First-wins is how the mis-attribution this function exists to prevent gets in: the collision is
+    invisible once the set has been collapsed, and every downstream count then agrees with itself.
+
+    THE SHARD RECORDS NO PER-ROW PROVENANCE, so attribution is per NAME and cannot be otherwise:
+    `decls.txt` is a list of ids in emission order and `build_examples` keeps no file column. Under
+    a GREEN `[S21].cross_library_dup_count_max = 0` that costs nothing — every name has exactly one
+    source, so per-name and per-row attribution coincide — and when the gate is RED the returned
+    collision map names the rows the attribution had to guess at. That is the honest reading of
+    `examples_per_source` and the reason the two are computed together.
+    """
+    rank = _owner_rank([s.name for s in sources])
+    owner: dict[str, str] = {}
+    multi: dict[str, tuple[str, ...]] = {}
+    # Memoised per PATH: `owning_source` calls `Path.resolve()` once per configured source, and the
+    # corpus has ~192k declarations over ~8.3k files, so the same path is resolved ~23 times on
+    # average. Measured on corpus_v3_pilot (192,272 rows, 2 sources), node1 2026-08-13: 21.8 s ->
+    # 1.2 s on a loaded box and 0.3 s on an idle one, with the same per-source counts either way.
+    src_of_path: dict[str, str] = {}
+    for decl, paths in files_of_decl.items():
+        names: set[str] = set()
+        for p in paths:
+            got = src_of_path.get(p)
+            if got is None:
+                got = src_of_path[p] = owning_source(p, sources).name
+            names.add(got)
+        if not names:
+            raise SplitError(f"{decl!r} was given no file to attribute it by. A declaration with no "
+                             "source cannot be credited to one, and guessing would put rows in a "
+                             "library that never contained them.")
+        ranked = tuple(sorted(names, key=rank))
+        owner[decl] = ranked[0]
+        if len(ranked) > 1:
+            multi[decl] = ranked
+    return owner, multi
+
+
+def examples_per_source(decls: Sequence[str], owner: Mapping[str, str]) -> dict[str, int]:
+    """Emitted ROWS per source, counted positionally over `decls`.
+
+    Positionally, because a name can own more than one ROW and `{name: index}` is therefore always
+    wrong here — the same reason `split_indices` scans rather than dict-lookups. Re-derived
+    2026-08-22 (A14): corpus_v2 has **8 duplicated NAMES over 17 rows**, i.e. 9 EXCESS rows, and
+    corpus_v3 has **68 names over 148 rows**, i.e. 80 excess. The oft-quoted "9" is the excess-row
+    count, not a number of names, and on corpus_v3 — which this code now runs on — it is 80. `sum(...) == len(decls)` holds whenever every row is attributed, which makes
+    it a COMPLETENESS check and not evidence that any row went to the right library; the check for
+    that is `cross_library_dup_count == 0`.
+    """
+    per: dict[str, int] = {}
+    for d in decls:
+        try:
+            src = owner[d]
+        except KeyError:
+            raise SplitError(f"emitted row {d!r} has no owning source. Every row must be "
+                             "attributable, or `examples_per_source` sums to less than the "
+                             "corpus and says so nowhere.") from None
+        per[src] = per.get(src, 0) + 1
+    return per
+
+
+@dataclass
+class CrossSourceDupResult:
+    """`shard.cross_library_dup_count` and the accounting that makes the number readable."""
+
+    n_rows: int = 0
+    n_names: int = 0
+    n_sources: int = 0
+    #: Unordered (source, source) pairs over names declared by more than one library. `[S21]`'s
+    #: unit is CROSS-source pairs, so a name in three libraries contributes 3, not 1 and not 2.
+    n_name_collision_pairs: int = 0
+    #: Cross-source declaration pairs whose normalised statements are near-identical under DIFFERENT
+    #: names — the `ForMathlib/` vector after an upstreaming rename, which no name check can see.
+    n_statement_pairs: int = 0
+    #: A PARTITION of `n_rows - n_names`, which the two fields are computed to be: extra rows of a
+    #: name several libraries declare, and extra rows of a name only one does (mathlib's own 9).
+    n_cross_source_extra_rows: int = 0
+    n_intra_source_extra_rows: int = 0
+    n_statements_read: int = 0
+    #: DISTINCT EMITTED DECLARATIONS involved in at least one cross-source duplicate, by either
+    #: half. This is the numerator of `frac`, and it is a ROW count rather than a PAIR count on
+    #: purpose: `near_dup_frac` is `n_near_dup / n_test`, declarations over declarations, and a
+    #: fraction meant to mirror it has to be the same quantity. Pairs over rows is not a fraction
+    #: of anything -- one declaration duplicated in six libraries is 15 pairs and 6 rows, and only
+    #: the second number is bounded by the corpus.
+    n_dup_decls: int = 0
+    #: Whether the statement half RAN. A single-source corpus has no cross-source pair to find, so
+    #: the pass returns early — and a report that cannot tell "0 found" from "not looked for" is how
+    #: a correctness gate reads green on a check that never executed.
+    statement_half_ran: bool = False
+    #: Indexed declarations too lexically common to block on, compared against everything instead.
+    #: See `cross_source_duplicates` for why the blocking is complete rather than merely cheap.
+    n_dense_indexed: int = 0
+    collisions: list[dict[str, Any]] = field(default_factory=list)
+    near_dups: list[dict[str, Any]] = field(default_factory=list)
+    wall_s: float = 0.0
+
+    @property
+    def count(self) -> int:
+        """Every cross-source duplicate PAIR, by name or by statement. Report-only since S21e."""
+        return self.n_name_collision_pairs + self.n_statement_pairs
+
+    @property
+    def frac(self) -> float:
+        """The gated figure since S21e: duplicated declarations over emitted declarations.
+
+        `[S21.thresholds]` bounded `count` at ZERO until 2026-08-18. That bound was written for the
+        `ForMathlib/` vector -- a lemma staged downstream and already upstreamed -- and the NAME
+        half of it is satisfied by construction, because `mathlib_wins` drops the loser's block
+        before it can be emitted (`scmd/data/build.py`, `keep_files`). What the zero actually bound
+        was the STATEMENT half, for which there is no drop path in this file or any other, so it
+        was a gate the build could not satisfy even in principle.
+
+        It is a fraction now, and 0.005, for the reasons `[S21.thresholds]` records: the
+        train/test LEAKAGE this was feared for is separately and directly gated by
+        `near_dup_frac_max` ACROSS SPLITS, so what is left here is within-corpus redundancy, which
+        at 79 independently maintained libraries is substantially a property of the ecosystem
+        rather than a defect in the merge. A COUNT would also have to be re-cut every time a source
+        joined; a fraction does not, which is why `near_dup` is one.
+        """
+        return round(self.n_dup_decls / self.n_names, 6) if self.n_names else 0.0
+
+    def as_dict(self) -> dict[str, Any]:
+        return {"count": self.count, "frac": self.frac, "n_dup_decls": self.n_dup_decls,
+                "n_rows": self.n_rows, "n_names": self.n_names,
+                "n_sources": self.n_sources,
+                "n_name_collision_pairs": self.n_name_collision_pairs,
+                "n_statement_pairs": self.n_statement_pairs,
+                "n_cross_source_extra_rows": self.n_cross_source_extra_rows,
+                "n_intra_source_extra_rows": self.n_intra_source_extra_rows,
+                "n_statements_read": self.n_statements_read,
+                "statement_half_ran": self.statement_half_ran,
+                "n_dense_indexed": self.n_dense_indexed,
+                "dup_resolution": DUP_RESOLUTION,
+                "collisions": self.collisions[:20], "near_dups": self.near_dups[:20],
+                "wall_s": round(self.wall_s, 1)}
+
+
+def cross_source_duplicates(decls: Sequence[str],
+                            owner: Mapping[str, str],
+                            multi_source: Mapping[str, Sequence[str]],
+                            statements: Mapping[str, str],
+                            *, threshold: float = 0.9,
+                            max_offenders: int = 200) -> CrossSourceDupResult:
+    """`[S21].cross_library_dup_count`: the same lemma reaching the corpus from two libraries.
+
+    TWO HALVES, BECAUSE UPSTREAMING RENAMES. A lemma staged in Carleson's `ForMathlib/` and already
+    merged into mathlib is two examples with one name — caught by `multi_source`, which
+    `attribute_sources` produced from the file sets. But mathlib's review process renames, so the
+    same statement also arrives under two DIFFERENT names, and only the statement half sees that.
+    Both are counted in `count` and reported separately.
+
+    WHY THE BLOCKING IS COMPLETE, NOT JUST CHEAP. `near_duplicate_pairs` blocks by shared rare
+    shingle and argues a pair sharing none cannot reach 0.9; here the same argument is made exactly,
+    because a zero-valued correctness gate cannot rest on "unlikely". The inverted index is built
+    over the NON-largest sources only — every cross-source pair has at least one endpoint outside
+    the largest source, so indexing the small side loses nothing and costs `O(non-primary)` memory
+    instead of `O(corpus)`. For an indexed `b` and any partner `a`,
+    `jaccard(a,b) >= t` forces `|a & b| >= t*|a | b| >= t*|b|`, so `a` may miss at most `(1-t)*|b|`
+    of `b`'s shingles: if MORE than that many of `b`'s shingles are rare, `a` must contain one of
+    them and the index finds it. The remainder — `b`s whose shingles are almost all corpus-common —
+    are compared against every declaration exhaustively and counted in `n_dense_indexed`. There is
+    no third case, so the search is exact.
+
+    RAISES rather than reporting zero when a multi-source corpus supplies no statement at all: the
+    statement half would then be a check that cannot fail, reported beside a check that can.
+    """
+    t0 = time.time()
+    res = CrossSourceDupResult(n_rows=len(decls))
+    #: `frac`'s numerator, accumulated by BOTH halves so the one gated row cannot be satisfied by a
+    #: half that did not run. The name half adds the duplicated name itself; the statement half adds
+    #: both members of every pair it records.
+    dup_decls: set[str] = set()
+    rows_per_name: dict[str, int] = {}
+    for d in decls:
+        rows_per_name[d] = rows_per_name.get(d, 0) + 1
+    res.n_names = len(rows_per_name)
+
+    for decl, srcs in sorted(multi_source.items()):
+        if decl not in rows_per_name:
+            continue                      # declared twice, emitted never — not a corpus duplicate
+        k = len(srcs)
+        res.n_name_collision_pairs += k * (k - 1) // 2
+        res.n_cross_source_extra_rows += rows_per_name[decl] - 1
+        dup_decls.add(decl)
+        if len(res.collisions) < max_offenders:
+            res.collisions.append({"decl": decl, "sources": list(srcs),
+                                   "credited_to": owner.get(decl, ""),
+                                   "rows": rows_per_name[decl]})
+    res.n_intra_source_extra_rows = ((res.n_rows - res.n_names)
+                                     - res.n_cross_source_extra_rows)
+
+    names = sorted(rows_per_name)
+    by_owner: dict[str, list[str]] = {}
+    for d in names:
+        try:
+            by_owner.setdefault(owner[d], []).append(d)
+        except KeyError:
+            raise SplitError(f"emitted row {d!r} has no owning source; "
+                             "cross-source duplication is undefined without one.") from None
+    res.n_sources = len(by_owner)
+    if res.n_sources < 2:
+        res.n_dup_decls = len(dup_decls)
+        res.wall_s = time.time() - t0
+        return res
+
+    if not any(statements.get(d) for d in names):
+        raise SplitError(
+            f"{res.n_sources} sources and not one of {len(names)} emitted declarations has a "
+            "statement to compare. The statement half of the duplicate check would report 0 "
+            "cross-source near-duplicates because it looked at nothing, which is indistinguishable "
+            "in the report from having looked and found none.")
+
+    bulk = max(sorted(by_owner), key=lambda s: len(by_owner[s]))
+    indexed = {d: shingles(statements[d])
+               for s, ds in by_owner.items() if s != bulk for d in ds if statements.get(d)}
+    by_token: dict[str, list[str]] = {}
+    for d, sh in indexed.items():
+        for tok in sh:
+            by_token.setdefault(tok, []).append(d)
+    # "Rare" is relative to the INDEX, which is the only side a posting list can be long in. The cap
+    # bounds the candidate work; completeness is restored by the dense pass below, not assumed.
+    rare_cap = max(1, len(indexed) // 10)
+    rare = {tok for tok, ds in by_token.items() if len(ds) <= rare_cap}
+    miss_budget = 1.0 - threshold
+    dense = [d for d, sh in indexed.items()
+             if sum(1 for tok in sh if tok in rare) <= miss_budget * len(sh)]
+    res.n_dense_indexed = len(dense)
+
+    seen: set[tuple[str, str]] = set()
+
+    def record(a: str, b: str, j: float) -> None:
+        key = (a, b) if a < b else (b, a)
+        if key in seen:
+            return
+        seen.add(key)
+        res.n_statement_pairs += 1
+        dup_decls.update(key)
+        if len(res.near_dups) < max_offenders:
+            res.near_dups.append({"a": key[0], "a_source": owner[key[0]],
+                                  "b": key[1], "b_source": owner[key[1]],
+                                  "jaccard": round(j, 4)})
+
+    for d in names:
+        text = statements.get(d)
+        if not text:
+            continue
+        res.n_statements_read += 1
+        sh = shingles(text)
+        cands: set[str] = set()
+        for tok in sh:
+            if tok in rare:
+                cands.update(by_token.get(tok, ()))
+        cands.update(dense)
+        for c in cands:
+            if c == d or owner[c] == owner[d]:
+                continue
+            j = jaccard(sh, indexed[c])
+            if j >= threshold:
+                record(d, c, j)
+    res.statement_half_ran = True
+    res.n_dup_decls = len(dup_decls)
+    res.wall_s = time.time() - t0
+    return res
+
+
+# ══ `sorry`: the one row whose direction of safety is to over-report ══════════════════════════════
+#: `sorry` written as a whole word. `\w` is Python's unicode class, which covers Lean's subscript
+#: and letter-like identifier continuations, so `sorry₁` and `sorryFoo` do not match while `.sorry`
+#: and `(sorry)` do. Deliberately NOT anchored to term position: see `classify_sorry`.
+_SORRY_WORD: Final[re.Pattern[str]] = re.compile(r"(?<![\w'!?])sorry(?![\w'!?])")
+
+
+@dataclass(frozen=True)
+class SorryVerdict:
+    """Why a proof counts as `sorry`-bearing. Two detectors, OR-ed, never AND-ed."""
+
+    #: The atom lexer saw `sorry` as an identifier — strings and comments already excluded.
+    atom: bool
+    #: The raw text contains the bare word anywhere at all, comments and string literals included.
+    literal: bool
+
+    @property
+    def bearing(self) -> bool:
+        return self.atom or self.literal
+
+
+def classify_sorry(proof_source: str) -> SorryVerdict:
+    """Does this proof contain `sorry`? Answered twice, and the gate reads the union.
+
+    `[S21].emitted_sorry_count_max = 0` is a CORRECTNESS row — a `sorry`-bearing proof is the
+    absence of a proof and training on it teaches the token — so the two error directions are not
+    symmetric. Over-reporting costs a red gate and a named declaration to look at; under-reporting
+    ships the token into 100 epochs of training and is invisible.
+
+    WHY THE ATOM LEXER ALONE IS NOT ENOUGH. `scmd.lean.deps.lean_atoms` is the precise detector: it
+    skips string literals and (nesting) comments, so it answers the question the gate is really
+    asking. But any lexer defect is a FALSE NEGATIVE on a zero-tolerance correctness gate — the
+    invisible error direction — and the class is not hypothetical: GAP-M1-007
+    (`reports/gaps/S21.json`) was exactly that, a `'"'` char literal desynchronising the string
+    skipper so every later atom silently vanished, on precisely the tactic and parser files
+    corpus_v3's downstream libraries add. The raw-word scan is defence-in-depth against that whole
+    class: it cannot under-report whatever the lexer's state machine does, it runs unconditionally,
+    and the two verdicts are OR-ed. This detector must not be weakened when a lexer fix lands —
+    the union is what makes the NEXT lexer defect a divergence between two reported rows instead
+    of a silent shipment.
+
+    The raw-word scan cannot under-report, because a `sorry` the elaborator sees is a `sorry` the
+    text contains as a whole word. It CAN over-report on `-- sorry, this is ugly` or on a string
+    literal, which is why the two verdicts are kept apart: `shard.emitted_sorry_count` is the union
+    and `shard.emitted_sorry_atom_count` is the lexer's precise view, so a divergence between them
+    names its own cause instead of being a mystery red.
+    """
+    if "sorry" not in proof_source:
+        return SorryVerdict(atom=False, literal=False)   # exact: no substring, no token
+    from scmd.lean.deps import lean_atoms
+
+    literal = _SORRY_WORD.search(proof_source) is not None
+    atom = any(a.text == "sorry" or a.text.endswith(".sorry") for a in lean_atoms(proof_source))
+    return SorryVerdict(atom=atom, literal=literal)
+
+
+def sorry_bearing_proof(proof_source: str) -> bool:
+    """`classify_sorry(...).bearing` — the union, which is what the gate counts."""
+    return classify_sorry(proof_source).bearing
+
+
 # ══ reading the splits back ══════════════════════════════════════════════════════════════════════
 # `write_splits` (`scmd.data.build`) has had no reader since it was written. These are it, and they
 # live here rather than in M5 or M7 because BOTH need them — the trainer to hold the test side out,
@@ -495,11 +938,17 @@ def split_indices(decls: Sequence[str], assignment: Mapping[str, Mapping[str, st
     """Shard ROW indices whose declaration is on `side` of EVERY split in `splits`.
 
     **Positional over `decls`, never through a `{name: index}` dict, and that is not a style
-    preference.** `decls.txt` carries 9 duplicate declaration names over corpus_v2's 192,836 rows —
+    preference.** `decls.txt` carries **8 duplicated NAMES over 17 rows** on corpus_v2's 192,836 —
     `aux` three times, `SimpleGraph.aux`, `inv_eq_of_mul`, `Fin.instNeZeroHAddNatOfNat`, two
     `CategoryTheory.Abelian.instIsStableUnder*`, `instCommutativeMax`, `instAssociativeMax` — and
     `write_splits` partitions `set(reader.decls)`, so the map from name to row is one-to-many. A
-    dict keyed by name silently drops nine rows and attributes them to the wrong side.
+    dict keyed by name silently drops **9 EXCESS rows** and attributes them to the wrong side.
+
+    The two numbers are different quantities and this docstring conflated them until A14: the
+    itemisation above lists EIGHT names, and 9 is `17 - 8`. It matters now because the figure moved
+    with the corpus — **corpus_v3 has 68 duplicated names over 148 rows, 80 excess**, re-derived
+    2026-08-22 over both `decls.txt` files — so a reader carrying "9" forward to the corpus this
+    code actually runs on is wrong by an order of magnitude.
 
     **`side="train"` means train on ALL of them, and that is what R4 needs.** `[S17]` scores one
     checkpoint on `file`, `temporal` and `novel_premises`, so a row is trainable only if it is

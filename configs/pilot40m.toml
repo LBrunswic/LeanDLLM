@@ -71,7 +71,8 @@ split = "file,temporal,novel_premises"
 [optim]
 micro_batch = 16
 accum_steps = 4
-# DISCLOSED DEVIATION FROM §8.2, FOUND 2026-08-04 — WR-60.
+# DISCLOSED DEVIATION FROM §8.2, FOUND 2026-08-04 — WR-60. DECIDED 2026-08-13: keep 3e-4, on the
+# measured S16 smoke-tier comparison recorded at the end of this block.
 #
 # whitepaper.md:1506 (§8.2) specifies the pilot tier as "Identical except: … peak LR 6e-4". This
 # file has always read 3e-4, which is §8.1's MAIN-tier value inherited from `base.toml` and never
@@ -88,10 +89,24 @@ accum_steps = 4
 # rows move perplexity by 0.02 across a 5x peak-LR change, which is the reason not to assume it
 # matters much either.
 #
-# What was wrong was the silence, and the silence is what this comment fixes. The choice — restore
-# 6e-4, keep 3e-4 as a recorded decision, or tune it at `[S16]`'s smoke tier where a peak-LR sweep
-# is affordable — is the maintainer's, and it belongs in the same commit as the `β2`/`warmup`
-# question `base.toml` now records.
+# What was wrong was the silence, and the silence is what this comment fixes. Of the three options
+# the finding named — restore 6e-4, keep 3e-4 as a recorded decision, or tune it at `[S16]`'s smoke
+# tier — option (c) WAS EXECUTED and this paragraph records its answer (WR-60, closed).
+#
+# DECIDED: KEEP 3e-4. S16 ran a third smoke arm at 6e-4 (`s16-scmd-lr6e4`, 20 epochs, same seed and
+# same everything else) and 3e-4 wins on every window tried AND on stability:
+#   - final loss 0.1973 at 3e-4 against 0.2158 at 6e-4 — the four `run.lr6e4_*` rows in
+#     `reports/S16-runs-runs.md` (labelled "(WR-60)") are the committed evidence, and
+#     `doc/techreport/sections/06-convergence.tex` §"The peak-LR arm" carries the paired reading;
+#   - sustained R8: 3.55 with 0 of 547 buckets over 5x baseline at 3e-4, against 429.31 with
+#     19 of 547 at 6e-4 — the 6e-4 arm is genuinely unstable, not merely slower
+#     (`reports/S16-runs-runs.md`, GAP-RUNS-007 block).
+# Two honest caveats travel with the decision: the sweep was NOT pre-registered in
+# `[S16.thresholds]` (no LR key exists there), so it is a comparison run read after the fact —
+# keeping the incumbent is the mildest version of that, since no threshold moves and the
+# measurement agrees with the value already shipped; and one point at 20 epochs is not a
+# pilot-length claim. §8.2's 6e-4 is now the measured LOSER of the pair, not merely a spec this
+# file silently halved.
 peak_lr = 3e-4
 floor_lr = 3e-5
 warmup_steps = 2000

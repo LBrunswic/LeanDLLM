@@ -1,0 +1,131 @@
+# FROZEN 2026-08-16 — the config `s18-main150m` RAN UNDER, byte-for-byte from commit 48922ec
+# (config_hash feee17f4967eb716). It exists because `configs/main150m.toml` was repointed at
+# `corpus_v2_ms32k` by the GAP-RUNS-016 correction ladder (pre-registration row 23) and the
+# evaluation pre-registration's one-field claim (`main150m-eval-shardvocab.toml` differs from the
+# run's config in the tokenizer ONLY) must stay checkable against the config that no longer exists
+# at HEAD. NEVER LAUNCH THIS: `check_shard_vocab_contract` refuses it against corpus_v2, which is
+# the point — it is a record, not a runnable.
+#
+# main-150M — the 2.4-day run. 144.8M params, ms32k, 100 epochs.
+#
+# **DO NOT START THIS RUN UNTIL R4 HAS PASSED.** `pilot40m` must beat `ar40m` on verified pass@1
+# first; everything else is downstream of that gate, and this config exists so the gate has
+# something concrete to unlock rather than so it can be run early.
+#
+# EVERY THROUGHPUT FIGURE FOR THIS TIER IS PENDING. §5.4's main-150M row — 181.1 ms per micro-batch,
+# 41.9 epochs/day, 13.8 GB peak, 2.39 days — was measured at `Lp = 32`, an encoder of 2,176 tokens
+# per example. The shipped geometry is `Lt + K x Lp = 128 + 64 x 80 = 5,248`, and the pilot's
+# re-measurement at that geometry came back 2.52x the published ms/step (341.9 against 135.7) and
+# 1.88x the published peak VRAM (21.95 against 11.7) at micro 32. Applying either ratio to this tier
+# would be a derived figure dressed as a measured one, so this file carries the plan's split and
+# refuses to predict: P4 must re-measure at `main` before the numbers below mean anything.
+#
+# THE MICRO-BATCH IS 8, NOT §8.1's 16, AND AS WRITTEN THIS FILE WOULD HAVE OOMed AT LAUNCH.
+#
+# P4 measured this tier on node1 at the shipped `Lp = 80` geometry and could not run it at 16 at
+# all. The measurement that exists is **micro-batch 8: 221.848 ms, 13.512 GB peak**, and every
+# figure downstream is pinned to it — `[S9.thresholds].main_step_ms = 221.936`,
+# `main_peak_vram_gb_max = 14.860` (13.509 + 10%), and `[S18].epochs_per_day = 16.2`, whose
+# derivation `86,400 x 8 / (0.22184751 x 192,836) = 16.16` uses the **8** literally.
+# `config/gates.toml:1929-1935` states the conclusion outright — "main-150M no longer fits at 16 …
+# §8.1's effective batch of 64 now needs 8x accumulation on this tier rather than 4x" — and so does
+# whitepaper §8.1's companion table and CLAUDE.md. This file was the one place it never landed, so
+# it sat at 16 x 4 while three other documents said 8 x 8: a config that contradicts its own gate.
+#
+# The effective batch does not move, so NOTHING downstream of it moves: 8 x 8 = 64, `steps_per_epoch`
+# stays 3,014 and `total_steps` 301,400, both functions of the effective batch alone.
+#
+# WHY NOT 16 NOW THAT `torch.compile` RESCUES IT. The GPU knowledge base measures this tier at
+# micro-16 under the adopted stack at **311.4 ms / 23.10 GB / MFU 0.634** — 6.1% faster per example
+# than micro-8, because examples/s rises monotonically with the micro-batch and the 72 MiB L2 cliff
+# does not surface in a training step (`references/gpu/notes/memory.md`, finding 21). It is left at
+# 8 anyway, for two reasons that are not about speed. 23.10 of node1's 25.281 GB is **91.4%**, and
+# this project's own +10% VRAM pin rule would put the bound at 25.41 GB — past the card, so the
+# figure could not be pinned by the rule every other VRAM row uses. And a 4.6-day run with 2.2 GB of
+# headroom is the configuration `pilot40m.toml` already argues against: `ollama` takes several GB the
+# instant anyone sends it a request, `flock` cannot prevent it, and the intruder poll can only record
+# it afterwards. 6.1% of 4.6 days is 6.7 hours; the run is worth more. Revisit with the maintainer.
+
+include = "base.toml"
+
+[run]
+arm = "scmd"
+tier = "main150m"
+model_tier = "main"
+device = "auto"
+# F-17: the 3.96-day spend must never silently resolve to CPU (the post-Xid-79 relaunch shape).
+require_cuda = true
+epochs = 100
+
+[data]
+source = "shards"
+shard = "corpus_v2"
+# §8.1 pairs the main run with ms32k. `V + K_MAX = 32,832` still fits uint16, which
+# `ShardGeometry.check` asserts — the shard's own arrays depend on it.
+tokenizer = "ms32k"
+n_examples = 168807
+# As pilot40m: the three-way train-side intersection. The main run must be held out from the same
+# rows the pilot pair was, or R4's result would not be about the model the main run trains.
+split = "file,temporal,novel_premises"
+
+[optim]
+micro_batch = 8
+accum_steps = 8
+warmup_steps = 2000
+
+[precision]
+autocast = "bf16"
+
+[perf]
+# THE ADOPTED STACK, ON — see `base.toml` for what these are and `pilot40m.toml` for the tier that
+# gates on them first. Measured at THIS tier's own micro-batch of 8, node1 2026-08-04 [m]:
+# 221.956 -> 161.995 ms (**1.370x**) and 13.512 -> 12.609 GB. 100 epochs goes **6.19 -> 4.52 days**.
+#
+# The 0.90 GB this returns is not the reason the micro-batch above stays at 8, and the two questions
+# should not be confused. With compile on, micro-16 does fit — 309.337 ms at **23.104 GB**, 6.1%
+# faster per example — but 23.104 of 25.281 GB is 91.4% of the card, and the +10% rule every VRAM pin
+# in this project uses would put the bound past the card itself. See the header.
+compile_model = true
+flex_cross_attention = true
+
+[hardware]
+gpu_name = "NVIDIA GeForce RTX 4090"
+peak_tflops = 161.4
+
+[ckpt]
+# 2,896 MB each at 20 B/param.
+every_steps = 0
+# RAISED 16 -> 64 ON 2026-08-09, AND THE REASON IS A MEASURED LOSS RATHER THAN A PREFERENCE.
+# GAP-RUNS-012: `retain = 16` with `pin_first = 16` kept epochs 1-16 and 85-100 on BOTH R4 arms and
+# PERMANENTLY DESTROYED 17-84. For the AR arm that cost nothing — its held-out minimum is at epoch 8,
+# inside the surviving early block. For the SCMD arm it cost the whole question: the curve is still
+# falling hard at epoch 16 (slope -1.0019e-02, t = -4.92) and already flat-to-rising at 85
+# (+1.2447e-04, t = +12.86), so the turn is somewhere in the 69-epoch hole and 14.2% of the total
+# descent happened with no witness. That entry's own rule is the one applied here: A RUN WHOSE
+# PURPOSE IS TO BE MEASURED OVER ITS LENGTH MUST RETAIN ENOUGH CHECKPOINTS TO LOCATE AN EXTREMUM,
+# and 16-of-100 at the two ends cannot locate one in the middle.
+#
+# THE LEDGER SAID *WHEN*, NOT ONLY WHAT. `ckpt.retain` is in the resolved run config, so it moves
+# `config_hash`, which is in `IMMUTABLE_PROVENANCE` and would break a `--resume` — so GAP-RUNS-012
+# deliberately declined to raise it on a live pair and deferred it to "whichever commit next touches
+# these configs for an independent reason". Starting main-150M is that occasion: no main run exists
+# to resume, so the hash moves at the only moment it is free.
+#
+# DISK IS NOT THE CONSTRAINT AND WAS CHECKED RATHER THAN ASSUMED. 64 x 2,896 MB = 185 GB against
+# node1's 48 TB free on /data [m] 2026-08-09. The pilot's 16 x 940 MB = 15.0 GB was sized when the
+# array was the reason; it is not the reason now.
+retain = 64
+# WITH pin_first = 16 THIS KEEPS 1-16 AND 37-100 — 80 of 100, and epochs 17-36 are STILL DESTROYED.
+# That residue is deliberate and small (the pilot's turn was late, not early), but it is the same
+# defect one order down, so it is named rather than left to be rediscovered: `retain = 100` costs
+# 105 GB more on a 48 TB volume and closes it outright. GAP-RUNS-012's open question — whether
+# "keep every Nth epoch" is the shape that preserves a CURVE rather than two windows preserving its
+# ENDS — is not answered here either.
+pin_first = 16
+
+[supervise]
+heartbeat_s = 60
+intruder_poll_s = 60
+trainer_cpus = "0-3"
+loader_cpus = "4-11"
+loader_workers = 6

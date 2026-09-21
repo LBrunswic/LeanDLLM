@@ -221,6 +221,27 @@ the contamination `notes/sustained.md` §2 records. **None of the three is a gat
 
 ## 4. An industrial-scale benchmarking suite — 4 models/week, structure chosen by profiling
 
+> **PLANNED 2026-08-09 → `plan/P14-tuning/`.** Per this file's own convention, an item that becomes a
+> phase is replaced by a pointer. P10 takes the search programme: the axis grouping (which axes a
+> short screen can rank and which need a faithful C2 miniature), the selection rule, and the
+> architecture stage. Read `plan/P14-tuning/objective.md` before this row.
+>
+> **Two things P10 does NOT take, and they stay here.** (1) The supervisor/eviction question — a
+> benchmark that a training relaunch must be able to evict is `daemon.py`'s intruder machinery
+> pointed the other way, and it belongs with item 5's build half. (2) The `micro`-on-node1 decision:
+> P10 runs laptop-only *by construction* (`config/hosts/node1.toml:51` does not list the tier), which
+> is exactly what makes it ungateable, so the idle-time programme below needs a deliberate commit
+> that restates that argument before it can use node1.
+>
+> **And the compile-warm-up hypothesis below is now half-measured**: 23.48 s cold against 2.78 s warm
+> at micro on the laptop, from `step_metric` rows the committed sweeps already wrote. Cold compile at
+> *pilot* geometry on node1 — the figure this item actually needs — is still unmeasured, and it is a
+> ~3-minute run.
+>
+> **A prerequisite this item did not know it had**: GAP-RUNS-019. Both committed sweep batches ranked
+> an early transient, because `--steps` caps how many steps run and not what the cosine is scheduled
+> over. Any benchmark that caps steps inherits it.
+
 **The target.** Four models trained per week, each ~1.5 days, structure selected by a
 profiling/expressivity benchmark rather than by judgement. A benchmark run needs only a few hundred
 steps to be statistically meaningful, so node1's idle time absorbs it: 4 × 1.5 d = 6 d of training
@@ -504,7 +525,88 @@ That second one is **R6/R8** arriving as a measurement rather than a risk-regist
 
 ---
 
+## 9. The techreport is owed a sync, and two drafts of it exist — added 2026-08-16 by the reconciliation
+
+**What is owed.** `doc/techreport/` (LaTeX, built PDF, Dropbox copy) still presents R4 as the live
+kill gate and F-20 as computed-nowhere — WORK_REVIEW **WR-108** (edition 13b, filed as WR-88; the
+techreport half of the same shape node1's WR-88/WR-93 file for other documents). The `techreport-sync`
+skill is the procedure: reconcile against `gates.toml`/SCOREBOARD/ledgers/WORK_REVIEW, re-stamp to
+the commit carrying the corrections, rebuild, refresh Dropbox.
+
+**What exists, and must not be duplicated a third time.** Two `techreport-sync` passes ran on
+2026-08-14 without seeing each other, on the two lineages of `corpus/v3-multilibrary` that only met
+at the 2026-08-16 merge (`76bc9af`):
+
+- **Draft A** — node1, 08:20 UTC, stamped `bc1f02a`: nine modified `sections/*.tex` plus a NEW
+  `sections/21-after-gate.tex` (`\input` after the sampler campaign, before the appendices; the retirement, the three
+  priorities, corpus_v3, S18, the RL module), `\wrfind{}` in node1's numbering. **UNCOMMITTED, in the
+  working tree of both hosts** as of the reconciliation.
+- **Draft B** — laptop, 14:35 UTC, stamped `db3d915`: eleven files, the retirement told inside
+  `07-evaluation.tex` (`sec:eval-retired`), the freeze-window rule restated in `10-roadmap-arch`
+  and `12-g1`, `\wrfind{WR-88}`/`WR-91` meaning edition 13b's WR-108/WR-111. Kept as
+  `doc/techreport/DRAFT-B-laptop-2026-08-14.patch` (untracked, both hosts; header explains how to
+  apply it) — not hand-spliced into draft A, because two competing designs of the same sections
+  cannot be merged honestly without building the PDF and reading it.
+
+~~Neither draft was built.~~ **Corrected 2026-08-17: draft B WAS built and shipped** — the 128-page
+`scmd-techreport-2026-08-14.pdf` in the maintainer's Dropbox is draft B's build (stamped `db3d915`,
+byte-identical to the laptop's `build/`); draft A was never built. Whichever merge ships, its stamp
+moves to the commit that carries it (the two-commit design `8481707`/`829832d` established), and
+WR-108 closes in that commit.
+
+**DONE 2026-08-17 — `0d2238e` (the merge + the catch-up to `bf555dd`: main-150M finished and is
+pointer-blind, GAP-RUNS-016; the S27–S29 correction ladder; P13/S25/S26; the reconciliation's WR/gap
+renumbering) and `14d7ab2` (the re-stamp), built on the laptop, 140 pp, published as
+`scmd-techreport-2026-08-17.pdf`.** The two drafts were merged mechanically (3-way per file against
+HEAD, 17 conflict hunks in five files, resolved by hand); draft A's appended `sec:after` is the
+narrative home and draft B's four pure-gain hunks (§10.2 rule-2 expiry, G1's freeze card, the
+glossary registers, F-17/`require_cuda` landed) plus its `tab:p256` came across verbatim, with its
+edition-13b numbers renumbered (WR-88→WR-108, WR-91→WR-111, GAP-M2-015/016→018/019). Both drafts
+remain recoverable: draft A in node1 `stash@{0}` (and as the working-tree copies node1's checkout
+still carries — discard them with `git checkout -- doc/techreport && rm
+doc/techreport/DRAFT-B-*.patch doc/techreport/sections/21-after-gate.tex` before pulling), draft B in
+laptop `stash@{0}` and the shipped 08-14 PDF.
+## 10. The training round is reviewed, and the tuning half is a phase now — added 2026-08-09
+
+**`doc/training-retrospective.md`** answers the three questions the first round posed, each as a
+pointer rather than a restatement: C2 measured for the first time (14.7× degradation ratio, ≥10×
+useful epochs); *"did we train long enough"* **closed for both arms in opposite directions** — SCMD
++0.71% past its own best, AR **+108.49%** past its epoch-8 best; and 14 of `A-provenance`'s 42
+hyperparameter rows are contradicted, inconsistent or untested.
+
+**The new finding is GAP-RUNS-019 and it retires two rankings and qualifies a third.**
+`total_steps = steps_per_epoch × epochs` is a config property (`run.py:415`) that `--steps` never
+touches (`run.py:1330`), so both committed sweep batches and S16's 3e-4-vs-6e-4 smoke ended at
+**≥ 99.98% of peak LR** — every LR and warmup comparison this project owns measured an early
+transient. The two LR comparisons **disagree in direction**. Not a bug in `--steps` (decoupling is
+correct for `--resume`); the fix is an `optim.schedule_total_steps` key, and it is the cheapest
+unblocking change in the training half.
+
+**Two structural facts behind the provenance table, both Stage-0 work for P10.** `betas`/`eps` are
+hardcoded at `loop.py:274-275` and absent from `_SCHEMA`, so β₂ = 0.95 — the row that is
+*inconsistent by 50×* with `warmup = 2000` — is not merely unswept but **unsweepable**. And decoder
+dropout is specified at 0.1, has **no `nn.Dropout` anywhere in `scmd/`**, and `A-provenance.tex:40`
+records 0.1 as its shipped value — against `xue2023repeat` measuring dropout at **+1.2 under
+repetition**, SCMD's exact regime.
+
+**The KB half**: `references/STATUS.md` grades what each claim rests on, and the shape is the
+argument — the card and the toolchain are **P**inned, C1 is **L**iterature-only, C3 is unpinned, and
+everything about the training runs is grade **A**: six fixtures read by recomputing tests and written
+by **nothing**. `references/OPEN.md` gives the paper library the ledger both measured KBs always had.
+The remaining KB work is `references/train/` — the measured training KB — whose evidence base is
+those six orphan fixtures.
+
+---
+
 ## Ordering, if it helps tomorrow
+
+**P10 does not contend with node1, and that resolves the conflict this section used to imply.** Its
+stages 0–4 run at the `micro` tier, which `config/hosts/hyperlolipop.toml:61` allows and
+`config/hosts/node1.toml:51` does not — so the tuning programme can proceed in full while the
+diagnosis below is pending. What it contends with is **maintainer attention**, against item 7; the
+file sets are disjoint (`tools/sweep.py`, `run.py`'s schema, `layers.py`, `micro.toml` against
+`scmd/eval/`, `metrics.py`'s `decide_comparison`, the Makefile), so the two can be worked
+concurrently without a merge hazard.
 
 **Item 5's diagnosis half is now ahead of all of these and ahead of R4 itself.** It is the only one
 whose cost is paid in calendar days rather than in work, the only one that is a hardware question

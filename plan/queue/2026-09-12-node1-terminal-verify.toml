@@ -1,0 +1,86 @@
+schema = 1
+name = "2026-09-12-node1-terminal-verify"
+created_at = "2026-09-12T20:30:00.000Z"
+until = "2026-09-18T00:00:00.000Z"
+host_id = "node1"
+cuda_visible_devices = "0"
+
+note = """
+CPU-only companion to `2026-09-12-node1-terminal-eval.toml`: Lean verification of the six SCMD
+terminal draws, each job guarded on ITS OWN draw's `screen-scmd-summary.json`, which
+`sampler_screen.py` writes once at the end. Split out so verification runs while the card draws the
+AR arm instead of waiting ~15 h behind it. No job here takes the GPU lease, so the two supervisors
+cannot contend for the card. 8 workers: 16 OOM node1 and are 2x slower (S15).
+"""
+
+[[job]]
+id = "verify-s37-tuned-pilot-h600"
+title = "verify s37-tuned-pilot-h600 — node1, 8 workers"
+guard = "file_exists:/data/scmd/data/s37_terminal_v1/s37-tuned-pilot-h600/screen-scmd-summary.json"
+needs_gpu = false
+timeout_s = 14400
+on_fail = "continue"
+argv = ["/home/maxbrain/miniconda3/envs/scmd/bin/python", "tools/measure/verify_pool.py",
+        "--candidates", "/data/scmd/data/s37_terminal_v1/s37-tuned-pilot-h600/screen-scmd-C1_quota_over_eligible.jsonl",
+        "--out", "/data/scmd/data/s37_terminal_v1/s37-tuned-pilot-h600/verdicts.jsonl",
+        "--workers", "8"]
+
+[[job]]
+id = "verify-s37-tuned-pilot-train400"
+title = "verify s37-tuned-pilot-train400 — node1, 8 workers"
+guard = "file_exists:/data/scmd/data/s37_terminal_v1/s37-tuned-pilot-train400/screen-scmd-summary.json"
+needs_gpu = false
+timeout_s = 14400
+on_fail = "continue"
+argv = ["/home/maxbrain/miniconda3/envs/scmd/bin/python", "tools/measure/verify_pool.py",
+        "--candidates", "/data/scmd/data/s37_terminal_v1/s37-tuned-pilot-train400/screen-scmd-C1_quota_over_eligible.jsonl",
+        "--out", "/data/scmd/data/s37_terminal_v1/s37-tuned-pilot-train400/verdicts.jsonl",
+        "--workers", "8"]
+
+[[job]]
+id = "verify-s37-v2-control-h600"
+title = "verify s37-v2-control-h600 — node1, 8 workers"
+guard = "file_exists:/data/scmd/data/s37_terminal_v1/s37-v2-control-h600/screen-scmd-summary.json"
+needs_gpu = false
+timeout_s = 14400
+on_fail = "continue"
+argv = ["/home/maxbrain/miniconda3/envs/scmd/bin/python", "tools/measure/verify_pool.py",
+        "--candidates", "/data/scmd/data/s37_terminal_v1/s37-v2-control-h600/screen-scmd-C1_quota_over_eligible.jsonl",
+        "--out", "/data/scmd/data/s37_terminal_v1/s37-v2-control-h600/verdicts.jsonl",
+        "--workers", "8"]
+
+[[job]]
+id = "verify-s37-v2-control-train400"
+title = "verify s37-v2-control-train400 — node1, 8 workers"
+guard = "file_exists:/data/scmd/data/s37_terminal_v1/s37-v2-control-train400/screen-scmd-summary.json"
+needs_gpu = false
+timeout_s = 14400
+on_fail = "continue"
+argv = ["/home/maxbrain/miniconda3/envs/scmd/bin/python", "tools/measure/verify_pool.py",
+        "--candidates", "/data/scmd/data/s37_terminal_v1/s37-v2-control-train400/screen-scmd-C1_quota_over_eligible.jsonl",
+        "--out", "/data/scmd/data/s37_terminal_v1/s37-v2-control-train400/verdicts.jsonl",
+        "--workers", "8"]
+
+[[job]]
+id = "verify-s37-v3-pilot-h600"
+title = "verify s37-v3-pilot-h600 — node1, 8 workers"
+guard = "file_exists:/data/scmd/data/s37_terminal_v1/s37-v3-pilot-h600/screen-scmd-summary.json"
+needs_gpu = false
+timeout_s = 14400
+on_fail = "continue"
+argv = ["/home/maxbrain/miniconda3/envs/scmd/bin/python", "tools/measure/verify_pool.py",
+        "--candidates", "/data/scmd/data/s37_terminal_v1/s37-v3-pilot-h600/screen-scmd-C1_quota_over_eligible.jsonl",
+        "--out", "/data/scmd/data/s37_terminal_v1/s37-v3-pilot-h600/verdicts.jsonl",
+        "--workers", "8"]
+
+[[job]]
+id = "verify-s37-v3-pilot-train400"
+title = "verify s37-v3-pilot-train400 — node1, 8 workers"
+guard = "file_exists:/data/scmd/data/s37_terminal_v1/s37-v3-pilot-train400/screen-scmd-summary.json"
+needs_gpu = false
+timeout_s = 14400
+on_fail = "continue"
+argv = ["/home/maxbrain/miniconda3/envs/scmd/bin/python", "tools/measure/verify_pool.py",
+        "--candidates", "/data/scmd/data/s37_terminal_v1/s37-v3-pilot-train400/screen-scmd-C1_quota_over_eligible.jsonl",
+        "--out", "/data/scmd/data/s37_terminal_v1/s37-v3-pilot-train400/verdicts.jsonl",
+        "--workers", "8"]

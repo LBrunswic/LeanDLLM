@@ -98,6 +98,8 @@ from scmd.train import daemon as daemon_mod
 from scmd.train import metrics as metrics_mod
 
 #: The arms §9 compares. Anything else is a typo, and a typo here reaches the `comparison` table.
+from scmd.train.evalspec import EVAL_KEYS, EvalSpec
+
 ARMS: Final[tuple[str, ...]] = ("scmd", "ar")
 
 #: Every table a config may declare, and every key inside it. `RunSpec.from_resolved` refuses a key
@@ -108,7 +110,7 @@ _SCHEMA: Final[dict[str, tuple[str, ...]]] = {
     "data": ("source", "shard", "tokenizer", "n_examples", "split"),
     "optim": ("micro_batch", "accum_steps", "peak_lr", "floor_lr", "warmup_steps", "clip_norm",
               "weight_decay", "ema_decay"),
-    "objective": ("p_tac",),
+    "objective": ("p_tac", "ptr_aux_weight"),
     "precision": ("autocast",),
     "perf": ("compile_model", "flex_cross_attention"),
     "hardware": ("gpu_name", "peak_tflops"),
@@ -116,10 +118,85 @@ _SCHEMA: Final[dict[str, tuple[str, ...]]] = {
     "supervise": ("heartbeat_s", "intruder_poll_s", "trainer_cpus", "loader_cpus",
                   "loader_workers"),
 }
+#: Keys a config MAY declare and usually does not. They exist so a search tier can reach a knob the
+#: two run configs must not move, and the mechanism is the whole point:
+#:
+#:   `config_hash` is `sha256_obj` of the RESOLVED config, so a key ABSENT from a config leaves that
+#:   config's hash bit-identical. Declaring these in `configs/micro.toml` alone therefore reaches
+#:   five axes without touching `pilot40m`/`ar40m`/`main150m`/`base`/`smoke` — whose hashes are the
+#:   finished R4 arms' provenance, are recorded in `tests/fixtures/r4_prereg.json`, are in
+#:   `IMMUTABLE_PROVENANCE`, and would break `--resume` on those runs if they moved.
+#:
+#: The loosening is ONE-DIRECTIONAL. An unknown key is still refused, for the reason `_require_exact`
+#: gives; only a MISSING optional key is tolerated, and its default is today's shipped behaviour, so
+#: a config that declares none of them resolves exactly as before. Every default here is inert by
+#: construction and `tests/unit/test_train_optional_schema.py` is what says so.
+_OPTIONAL: Final[dict[str, tuple[str, ...]]] = {
+    "optim": ("beta1", "beta2", "eps", "schedule_total_steps", "dropout_dec",
+              # P17's schedule and optimiser arms (see `scmd.train.loop.TrainConfig`).
+              "schedule_shape", "decay_frac", "decay_shape", "cooldown_beta2", "optimizer",
+              "muon_momentum", "sam_rho", "sam_adaptive", "lr_spread", "lr_spread_ratio",
+              "lr_spread_block"),
+    "data": ("k_choices",),
+    # P17: the pad / terminator / context-adaptive weighting knobs. Every default is the shipped
+    # `MdlmObjective` bit for bit (`tests/unit/test_objective_pad_eos.py`).
+    "objective": ("pad_weight", "pad_norm", "eos_terminator", "t_weight", "cart_p", "cart_prefix"),
+}
+
+#: Defaults for `_OPTIONAL`, and each one is the value the code already hardcoded.
+#: `beta1`/`beta2`/`eps` were literals in `scmd/train/loop.py:274-275`, absent from `_SCHEMA`, and so
+#: unreachable from TOML *and* from `--set` — which is why beta2 = 0.95, the row
+#: `A-provenance.tex` grades INCONSISTENT (it implies warmup ~40 under `ma2021warmup`'s own
+#: `2/(1-beta2)`, against a shipped 2,000), was not merely unswept but unsweepable.
+#: `schedule_total_steps = 0` means "use `spec.total_steps`", i.e. the full `epochs x steps_per_epoch`
+#: schedule. That is GAP-RUNS-019's repair: `--steps` caps how many steps RUN and must keep doing
+#: exactly that, because `make s16-smoke` passes `--steps 60280` and redefining the flag would
+#: silently redefine S16.
+_OPTIONAL_DEFAULTS: Final[dict[str, Any]] = {
+    "beta1": 0.9, "beta2": 0.95, "eps": 1e-8, "schedule_total_steps": 0,
+    "dropout_dec": 0.0, "k_choices": "",
+    "pad_weight": 1.0, "pad_norm": "base", "eos_terminator": False, "t_weight": "inv_t",
+    "cart_p": 0.0, "cart_prefix": True,
+    "schedule_shape": "cosine", "decay_frac": 0.0, "decay_shape": "linear", "cooldown_beta2": 0.0,
+    "optimizer": "adamw", "muon_momentum": 0.95, "sam_rho": 0.0, "sam_adaptive": False,
+    "lr_spread": "none", "lr_spread_ratio": 1.0, "lr_spread_block": 0,
+}
+
+#: P17's `[optim]` arm keys, in the order `RunSpec` and `TrainConfig` carry them.
+OPTIM_ARM_KNOBS: Final[tuple[str, ...]] = ("schedule_shape", "decay_frac", "decay_shape",
+                                           "cooldown_beta2", "optimizer", "muon_momentum",
+                                           "sam_rho", "sam_adaptive", "lr_spread",
+                                           "lr_spread_ratio", "lr_spread_block")
+
+#: The P17 objective knobs, in the order `RunSpec`, `MATCHED_FIELDS` and `TrainConfig` read them.
+OBJECTIVE_KNOBS: Final[tuple[str, ...]] = _OPTIONAL["objective"]
+
+#: Tables a config may declare and `base.toml` deliberately does NOT.
+#:
+#: WHY A WHOLE OPTIONAL TABLE AND NOT A ROW IN `_SCHEMA`. `config_hash` is `sha256_obj` of the
+#: RESOLVED config, so adding `[eval]` to `configs/base.toml` would move EVERY config's hash —
+#: including `pilot40m`/`ar40m`, whose hashes are the finished R4 arms' provenance, sit in
+#: `IMMUTABLE_PROVENANCE`, and are recorded in `tests/fixtures/r4_prereg.json`. That has already
+#: happened once: `run.require_cuda`, added to `base.toml` by F-17, moved every hash and is why
+#: `test_the_finished_arms_hash_exactly_as_their_pre_registration_records` is an xfail today
+#: (GAP-RUNS-020). An ABSENT table leaves the resolved config byte-identical, so a run that does not
+#: ask for an in-loop eval hashes exactly as it did before this mechanism existed.
+#:
+#: The loosening is one-directional, as `_OPTIONAL`'s is: an unknown table is still refused, and an
+#: unknown KEY inside a declared optional table is still refused. Only absence is tolerated, and
+#: absence means the documented default — which for `[eval]` is `enabled = false`.
+_OPTIONAL_TABLES: Final[dict[str, tuple[str, ...]]] = {"eval": EVAL_KEYS}
+
 _TOP_LEVEL: Final[tuple[str, ...]] = ("schema_version", "seed")
 
 SOURCES: Final[tuple[str, ...]] = ("synthetic", "shards")
 AUTOCASTS: Final[tuple[str, ...]] = ("bf16", "fp32")
+
+#: GAP-RUNS-016's in-loop guard: how many logged real-shard steps must ALL read
+#: `ptr_frac_gold == 0` before `Runner._ptr_guard` refuses. 50 steps is 3,200 examples at either
+#: tier's effective batch of 64 — the pilot logged zero such steps in 265,297, so a false stop is
+#: not a realistic event, and a true stop costs ~1 minute of GPU instead of 3.96 days.
+PTR_GUARD_STEPS: Final[int] = 50
 
 #: The fields that must be EQUAL between §9's two arms. `run.arm` and `run.tier` are the permitted
 #: difference; everything else being equal is what "matched" means, and `xue2025anyorder` is the
@@ -141,6 +218,11 @@ MATCHED_FIELDS: Final[tuple[str, ...]] = (
     "micro_batch",
     "accum_steps", "peak_lr", "floor_lr", "warmup_steps", "clip_norm", "weight_decay", "ema_decay",
     "autocast", "compile_model", "flex_cross_attention", "require_cuda",
+    # S30: an objective knob is exactly the thing a matched pair must not differ in silently —
+    # the ptraux probe is a different OBJECTIVE wearing the same architecture.
+    "ptr_aux_weight",
+    # P17: the same reasoning, and equal at their defaults, so every existing pair still diffs {}.
+    "pad_weight", "pad_norm", "eos_terminator", "t_weight", "cart_p", "cart_prefix",
 )
 
 
@@ -221,7 +303,16 @@ def flops_per_example(cfg: Any, *, backward_multiple: float = 2.0) -> FlopCount:
 
 
 # ══ the resolved run ═════════════════════════════════════════════════════════════════════════════
-def _require_exact(where: str, got: Mapping[str, Any], allowed: Sequence[str]) -> None:
+def _require_exact(where: str, got: Mapping[str, Any], allowed: Sequence[str], *,
+                   required: Sequence[str] | None = None) -> None:
+    """Refuse an unknown key always; refuse a missing key unless it is optional.
+
+    `required` defaults to `allowed`, which is the original behaviour — exact equality. Passing a
+    narrower `required` admits `_OPTIONAL`'s keys without admitting typos: the `unknown` check still
+    reads `allowed`, so the only thing that changed is that a config may omit an optional key and
+    take its documented default.
+    """
+    req = allowed if required is None else required
     unknown = sorted(set(got) - set(allowed))
     if unknown:
         raise RunError(
@@ -229,7 +320,7 @@ def _require_exact(where: str, got: Mapping[str, Any], allowed: Sequence[str]) -
             f"{sorted(allowed)}). Refusing rather than ignoring: an override typo is caught by "
             "`apply_overrides`, but a key misspelled in the TOML itself has no override to catch "
             "and would silently do nothing for the whole run.")
-    missing = sorted(set(allowed) - set(got))
+    missing = sorted(set(req) - set(got))
     if missing:
         raise RunError(f"config table [{where}] is missing {missing}; `configs/base.toml` declares "
                        "every field and a tier file overrides — it does not subset.")
@@ -278,6 +369,7 @@ class RunSpec:
     weight_decay: float
     ema_decay: float
     p_tac: float
+    ptr_aux_weight: float
     autocast: str
     compile_model: bool
     flex_cross_attention: bool
@@ -298,19 +390,82 @@ class RunSpec:
     trainer_cpus: str
     loader_cpus: str
     loader_workers: int
+    # ── `_OPTIONAL` — defaulted, so they sit after every required field ──────────────────────────
+    #: Each default is the literal the code already carried, so a config declaring none of them
+    #: resolves and hashes exactly as before. `beta1`/`beta2`/`eps` were hardcoded at
+    #: `scmd/train/loop.py:274-275` and absent from `_SCHEMA`, which is why `beta2 = 0.95` — the row
+    #: `A-provenance.tex` grades INCONSISTENT with `warmup_steps` by 50x — was unsweepable.
+    beta1: float = 0.9
+    beta2: float = 0.95
+    eps: float = 1e-8
+    #: GAP-RUNS-019's repair. 0 means "anneal over `total_steps`", the full `epochs x
+    #: steps_per_epoch` schedule — today's behaviour, and why every existing config is inert. A
+    #: positive value is what a SWEEP sets, so an arm capped at N optimizer steps also ANNEALS over
+    #: N and is scored at its own floor instead of at 99.98% of its peak. Deliberately NOT wired to
+    #: `--steps`: that flag caps how many steps RUN, `make s16-smoke` passes `--steps 60280`, and
+    #: joining the two would silently redefine S16.
+    schedule_total_steps: int = 0
+    #: `_OPTIONAL`, in `[optim]` beside `weight_decay` because it is regularisation and there is
+    #: no `[model]` table in `_SCHEMA`. Residual dropout in each DECODER layer. Specified at 0.1 by
+    #: §8.1 and never implemented — there was no `nn.Dropout` anywhere in `scmd/` until 2026-08-09,
+    #: while `A-provenance.tex` recorded 0.1 as shipped. 0.0 keeps every committed figure exact.
+    dropout_dec: float = 0.0
+    #: `_OPTIONAL`, in `[data]`. The TRAINING arity distribution as a comma-separated subset of
+    #: `K_CHOICES` ("8,16"), or "" for §7.1's `U{8,16,32,64}` — today's behaviour, so every config in
+    #: the tree resolves and hashes as before. Applied to the training source ONLY: the in-loop
+    #: held-out view and every evaluation tool keep the headline distribution, so an arm trained on
+    #: few slots is scored on the same slates as its control unless an eval asks for fixed K.
+    k_choices: str = ""
+    #: `_OPTIONAL`, in `[objective]` — P17. See `scmd.model.objective.T_WEIGHTS` / `PAD_NORMS`.
+    #: `pad_weight` multiplies the `<pad>` tail's loss; `pad_norm` says whether the denominator
+    #: follows it; `eos_terminator` writes `<eos>` at each proof's end; `t_weight` is `inv_t`
+    #: (§6), `flat`, or `cart` (`ye2025dream` Eq. 5, with `cart_p` and a virtual clean prefix).
+    pad_weight: float = 1.0
+    pad_norm: str = "base"
+    eos_terminator: bool = False
+    t_weight: str = "inv_t"
+    cart_p: float = 0.0
+    cart_prefix: bool = True
+    #: `_OPTIONAL`, in `[optim]` — P17's schedule / optimiser arms. Inert at their defaults.
+    schedule_shape: str = "cosine"
+    decay_frac: float = 0.0
+    decay_shape: str = "linear"
+    cooldown_beta2: float = 0.0
+    optimizer: str = "adamw"
+    muon_momentum: float = 0.95
+    sam_rho: float = 0.0
+    sam_adaptive: bool = False
+    lr_spread: str = "none"
+    lr_spread_ratio: float = 1.0
+    lr_spread_block: int = 0
+
+    #: `_OPTIONAL_TABLES`. The in-loop held-out schedule. Absent `[eval]` -> `EvalSpec()` ->
+    #: `enabled = False`, which is every config in the tree today and is why this lands inert.
+    #:
+    #: NOT a `MATCHED_FIELDS` entry, deliberately. §9's matched pair requires the two arms to be
+    #: equal in everything that touches the MODEL, and an eval changes no weight: it runs under
+    #: `no_grad`, draws its corruptions once at construction, and consumes no RNG during training —
+    #: so `train.resume_bitwise` ([S11]) is identical with it on or off. What DOES have to match
+    #: between two curves is the design, and `design_sha` is what says so, in the row itself.
+    eval_spec: EvalSpec = field(default_factory=EvalSpec)
+
     resolved: Mapping[str, Any] = field(default_factory=dict, repr=False)
 
     # ── parsing ──────────────────────────────────────────────────────────────────────────────────
     @staticmethod
     def from_resolved(cfg: Mapping[str, Any]) -> RunSpec:
-        unknown_top = sorted(set(cfg) - set(_TOP_LEVEL) - set(_SCHEMA))
+        unknown_top = sorted(set(cfg) - set(_TOP_LEVEL) - set(_SCHEMA) - set(_OPTIONAL_TABLES))
         if unknown_top:
             raise RunError(f"config has top-level key(s) {unknown_top} that nothing reads "
-                           f"(known: {sorted((*_TOP_LEVEL, *_SCHEMA))})")
+                           f"(known: {sorted((*_TOP_LEVEL, *_SCHEMA, *_OPTIONAL_TABLES))})")
         for table, keys in _SCHEMA.items():
             if table not in cfg:
                 raise RunError(f"config has no [{table}] table; `configs/base.toml` declares it")
-            _require_exact(table, cfg[table], keys)
+            _require_exact(table, cfg[table], (*keys, *_OPTIONAL.get(table, ())), required=keys)
+        # An optional table may be absent entirely; if present, every key in it must be known.
+        for table, keys in _OPTIONAL_TABLES.items():
+            if table in cfg:
+                _require_exact(table, cfg[table], keys, required=())
         r, dat, opt = cfg["run"], cfg["data"], cfg["optim"]
         spec = RunSpec(
             seed=int(cfg["seed"]), arm=str(r["arm"]), tier=str(r["tier"]),
@@ -323,7 +478,27 @@ class RunSpec:
             peak_lr=float(opt["peak_lr"]), floor_lr=float(opt["floor_lr"]),
             warmup_steps=int(opt["warmup_steps"]), clip_norm=float(opt["clip_norm"]),
             weight_decay=float(opt["weight_decay"]), ema_decay=float(opt["ema_decay"]),
-            p_tac=float(cfg["objective"]["p_tac"]), autocast=str(cfg["precision"]["autocast"]),
+            beta1=float(opt.get("beta1", _OPTIONAL_DEFAULTS["beta1"])),
+            beta2=float(opt.get("beta2", _OPTIONAL_DEFAULTS["beta2"])),
+            eps=float(opt.get("eps", _OPTIONAL_DEFAULTS["eps"])),
+            schedule_total_steps=int(
+                opt.get("schedule_total_steps", _OPTIONAL_DEFAULTS["schedule_total_steps"])),
+            dropout_dec=float(opt.get("dropout_dec", _OPTIONAL_DEFAULTS["dropout_dec"])),
+            **{k: type(_OPTIONAL_DEFAULTS[k])(opt.get(k, _OPTIONAL_DEFAULTS[k]))
+               for k in OPTIM_ARM_KNOBS},
+            k_choices=str(dat.get("k_choices", _OPTIONAL_DEFAULTS["k_choices"])),
+            eval_spec=EvalSpec.from_mapping(cfg.get("eval")),
+            p_tac=float(cfg["objective"]["p_tac"]),
+            ptr_aux_weight=float(cfg["objective"]["ptr_aux_weight"]),
+            pad_weight=float(cfg["objective"].get("pad_weight", _OPTIONAL_DEFAULTS["pad_weight"])),
+            pad_norm=str(cfg["objective"].get("pad_norm", _OPTIONAL_DEFAULTS["pad_norm"])),
+            eos_terminator=bool(cfg["objective"].get("eos_terminator",
+                                                     _OPTIONAL_DEFAULTS["eos_terminator"])),
+            t_weight=str(cfg["objective"].get("t_weight", _OPTIONAL_DEFAULTS["t_weight"])),
+            cart_p=float(cfg["objective"].get("cart_p", _OPTIONAL_DEFAULTS["cart_p"])),
+            cart_prefix=bool(cfg["objective"].get("cart_prefix",
+                                                  _OPTIONAL_DEFAULTS["cart_prefix"])),
+            autocast=str(cfg["precision"]["autocast"]),
             compile_model=bool(cfg["perf"]["compile_model"]),
             flex_cross_attention=bool(cfg["perf"]["flex_cross_attention"]),
             gpu_name=str(cfg["hardware"]["gpu_name"]),
@@ -370,6 +545,10 @@ class RunSpec:
                 "nothing while reporting a valid-looking config. Refused at parse time instead.")
         if not 0.0 <= self.p_tac <= 1.0:
             raise RunError(f"objective.p_tac must be in [0, 1], got {self.p_tac}")
+        if self.ptr_aux_weight < 0.0:
+            raise RunError(f"objective.ptr_aux_weight must be >= 0, got {self.ptr_aux_weight}")
+        self.check_objective_knobs()
+        self.check_optim_arm_knobs()
         if self.flex_cross_attention and not self.compile_model:
             raise RunError(
                 "perf.flex_cross_attention = true needs perf.compile_model = true. FlexAttention "
@@ -386,6 +565,55 @@ class RunSpec:
                 f"({self.total_steps} steps), so the cosine never runs and the floor is never "
                 "reached")
         self.check_gate(self.gate)
+
+    def objective_knobs(self) -> dict[str, Any]:
+        """The P17 knobs that are OFF their default — `{}` for every config shipped before P17."""
+        return {k: getattr(self, k) for k in OBJECTIVE_KNOBS
+                if getattr(self, k) != _OPTIONAL_DEFAULTS[k]}
+
+    def check_objective_knobs(self) -> None:
+        from scmd.model.objective import PAD_NORMS, T_WEIGHTS
+
+        if not self.pad_weight > 0.0:
+            raise RunError(f"objective.pad_weight must be > 0, got {self.pad_weight}: length is "
+                           "expressed only by the <pad> tail, and zero pad loss cannot place it")
+        if self.pad_norm not in PAD_NORMS:
+            raise RunError(f"objective.pad_norm {self.pad_norm!r} must be one of {PAD_NORMS}")
+        if self.t_weight not in T_WEIGHTS:
+            raise RunError(f"objective.t_weight {self.t_weight!r} must be one of {T_WEIGHTS}")
+        if (self.t_weight == "cart") != (0.0 < self.cart_p < 1.0):
+            raise RunError(f"objective.cart_p = {self.cart_p} with t_weight = {self.t_weight!r}: "
+                           "cart needs cart_p in (0, 1), and any other weighting needs 0")
+        knobs = self.objective_knobs()
+        if self.arm == "ar" and knobs:
+            raise RunError(f"objective knobs {sorted(knobs)} are set on the AR arm, which has no "
+                           "analogue for them (ArObjective scores every position at weight 1); a "
+                           "matched pair must change the diffusion arm's objective and say so")
+
+    def check_optim_arm_knobs(self) -> None:
+        from scmd.train.optim import OPTIMIZERS
+
+        if self.schedule_shape not in ("cosine", "wsd"):
+            raise RunError(f"optim.schedule_shape {self.schedule_shape!r} must be cosine or wsd")
+        if self.decay_shape not in ("linear", "sqrt", "cosine"):
+            raise RunError(f"optim.decay_shape {self.decay_shape!r} must be linear/sqrt/cosine")
+        if (self.schedule_shape == "wsd") != (0.0 < self.decay_frac <= 1.0):
+            raise RunError(f"optim.decay_frac = {self.decay_frac} with schedule_shape = "
+                           f"{self.schedule_shape!r}: wsd needs (0, 1], cosine needs 0")
+        if self.cooldown_beta2 and not (self.schedule_shape == "wsd" and 0.0 < self.cooldown_beta2 < 1.0):
+            raise RunError("optim.cooldown_beta2 needs schedule_shape = wsd and a value in (0, 1)")
+        if self.optimizer not in OPTIMIZERS:
+            raise RunError(f"optim.optimizer {self.optimizer!r} must be one of {OPTIMIZERS}")
+        if not 0.0 <= self.sam_rho < 1.0:
+            raise RunError(f"optim.sam_rho must be in [0, 1), got {self.sam_rho}")
+        if self.sam_adaptive and self.sam_rho == 0.0:
+            raise RunError("optim.sam_adaptive is set but sam_rho is 0: a knob that does nothing")
+        if self.lr_spread not in ("none", "loguniform", "cycle"):
+            raise RunError(f"optim.lr_spread {self.lr_spread!r} must be none/loguniform/cycle")
+        if self.lr_spread != "none" and not 0.0 < self.lr_spread_ratio < 1.0:
+            raise RunError("optim.lr_spread needs lr_spread_ratio in (0, 1)")
+        if (self.lr_spread == "cycle") != (self.lr_spread_block > 0):
+            raise RunError("optim.lr_spread_block must be > 0 exactly when lr_spread = cycle")
 
     def check_gate(self, gate: bool) -> None:
         """The R4-grade refusals, as a function of the EFFECTIVE gate flag.
@@ -424,6 +652,22 @@ class RunSpec:
         return self.steps_per_epoch * self.epochs
 
     @property
+    def schedule_steps(self) -> int:
+        """What the LR cosine anneals over — `schedule_total_steps` when set, else `total_steps`.
+
+        GAP-RUNS-019 IN ONE PROPERTY. `--steps` caps how many optimizer steps RUN and never touched
+        this, so a 4,000-step sweep arm of a 100-epoch config annealed over 263,800 and finished at
+        >= 99.98% of its peak LR: both committed sweep batches, and S16's 3e-4-vs-6e-4 smoke, ranked
+        an early transient rather than a completed schedule. `doc/training-retrospective.md` section
+        5 is the reading.
+
+        Kept SEPARATE from `--steps` on purpose. That flag's meaning is load-bearing elsewhere —
+        `make s16-smoke` passes `--steps 60280`, and `--resume` runs a slice of a longer schedule,
+        where annealing over the slice would be wrong. A sweep opts in; nothing else changes.
+        """
+        return self.schedule_total_steps or self.total_steps
+
+    @property
     def ckpt_interval(self) -> int:
         """`ckpt.every_steps`, with 0 meaning "once per epoch" resolved against the REALISED count.
 
@@ -431,6 +675,13 @@ class RunSpec:
         in a config would still be there after `corpus_v2` moved the epoch to 3,014.
         """
         return self.ckpt_every_steps if self.ckpt_every_steps > 0 else self.steps_per_epoch
+
+    @property
+    def train_k_choices(self) -> tuple[int, ...] | None:
+        """`k_choices` parsed, or None for the headline distribution."""
+        if not self.k_choices.strip():
+            return None
+        return tuple(int(x) for x in self.k_choices.split(",") if x.strip())
 
     @property
     def peak_flops(self) -> float:
@@ -455,8 +706,11 @@ class RunSpec:
             accum_steps=self.accum_steps, epochs=self.epochs, seed=self.seed,
             peak_lr=self.peak_lr, floor_lr=self.floor_lr, warmup_steps=self.warmup_steps,
             clip_norm=self.clip_norm, weight_decay=self.weight_decay, ema_decay=self.ema_decay,
+            betas=(self.beta1, self.beta2), eps=self.eps,
+            schedule_total_steps=self.schedule_total_steps,
             tokens_per_example=tokens_per_example, corpus_id=corpus_id, arm=self.arm,
-            tier=self.tier)
+            tier=self.tier, objective=tuple(sorted(self.objective_knobs().items())),
+            **{k: getattr(self, k) for k in OPTIM_ARM_KNOBS})
 
     def as_dict(self) -> dict[str, Any]:
         d = {k: v for k, v in dataclasses.asdict(self).items() if k != "resolved"}
@@ -657,11 +911,18 @@ class ShardSource:
     """
 
     def __init__(self, dataset: Any, *, pad_id: int = 0, device: str = "cpu",
-                 universe: Sequence[int] | None = None) -> None:
+                 universe: Sequence[int] | None = None,
+                 dep_index: Any = None, sig_index: Any = None) -> None:
         self.base = dataset
         self.ds = dataset
         self.pad_id = int(pad_id)
         self.device = device
+        #: S30's run-time channels, or None. Loaded by `from_host` exactly when the MODEL tier
+        #: declares the channel (`TIERS[spec.model_tier]`), so a batch can never carry a channel
+        #: its model refuses, and a channel model can never silently train without one —
+        #: `Scmd.encode`'s two-way refusal is the backstop, this derivation is the policy.
+        self.dep_index = dep_index
+        self.sig_index = sig_index
         #: The shard rows this run may draw from — `data.split`'s three-way intersection — or
         #: `None` for the whole shard. `__call__` still takes SHARD ROWS and indexes `self.ds`
         #: directly: the subset is applied once, where the permutation is built, so `example_id`
@@ -669,27 +930,112 @@ class ShardSource:
         #: was trained under. Mapping positions to rows in `__call__` instead would make
         #: `example_id` depend on the split and silently re-roll every example's distractors.
         self.universe = None if universe is None else tuple(int(i) for i in universe)
+        #: `drop_undrawable_hard`'s counts, or empty for a source built without a cache.
+        self.hard_drop: dict[str, Any] = {}
         self.n_examples = len(dataset) if self.universe is None else len(self.universe)
 
     def set_epoch(self, epoch: int) -> None:
         self.ds = self.base.epoch(int(epoch))
 
+    def set_heldout_epoch(self, epoch: int) -> None:
+        """`set_epoch` at the headline K distribution, whatever the TRAINING arity. The in-loop eval's view."""
+        ds = self.base.epoch(int(epoch))
+        self.ds = ds.without_k_choices() if hasattr(ds, "without_k_choices") else ds
+
     def __call__(self, indices: Sequence[int]) -> dict[str, Any]:
         from scmd.data.dataset import torch_collate
 
-        batch = torch_collate([self.ds[int(i)] for i in indices], pad_id=self.pad_id)
+        batch = torch_collate([self.ds[int(i)] for i in indices], pad_id=self.pad_id,
+                              dep_index=self.dep_index, sig_index=self.sig_index)
         keep = ("target", "target_mask", "proof", "proof_mask", "premise", "premise_len",
                 "premise_mask")
-        return {k: batch[k].to(self.device) for k in keep}
+        out = {k: batch[k].to(self.device) for k in keep}
+        for ch in ("slot_adj", "slot_sig"):
+            if ch in batch:
+                out[ch] = batch[ch].to(self.device)
+        # S25: the spans key rides when the collate shipped it — plain pair-lists with no device
+        # move (`batch_spans` rebuilds `Span`s at the objective; `corrupt` slices tensors with
+        # Python ints). This explicit `keep` list was the THIRD place the spans path was silently
+        # severed — collate's key existed, the objective's adapter existed, and the loop dropped
+        # the key between them; the smoke's own refusal at step 0 is what found it, which is the
+        # S16 run-a-short-real-run lesson collecting for the third time in one stage.
+        if "spans" in batch:
+            out["spans"] = batch["spans"]
+        return out
 
     @classmethod
-    def from_host(cls, cfg: HostConfig, spec: RunSpec, *, device: str = "cuda") -> ShardSource:
+    def check_contract(cls, cfg: HostConfig, spec: RunSpec, *,
+                       decode_contract: str = "") -> dict[str, Any]:
+        """GAP-RUNS-016 at the choke point every consumer passes through, eval tools included.
+
+        `check_shard_vocab_contract` refuses a TRAINING run before the lease; this covers everyone
+        else — `sampler_screen`, `heldout_loss`, `scmd.eval.cli`, the probe tools — because they
+        all reach the shard through `from_host` and none of them read `manifest.tokenizer_id`
+        (which is how the s18 gold-control decoded gold proofs to 0.30 before anyone noticed).
+
+        `decode_contract` is the EXPLICIT forensic acknowledgement, threaded from a CLI flag so it
+        lands in the invoking queue's argv rather than defaulting anywhere:
+
+          ""            — full enforcement. Both mismatches refuse.
+          "shard-vocab" — the model's vocab may differ from the shard's (decode a mis-trained
+                          checkpoint under the shard's own convention: the
+                          `main150m-eval-shardvocab.toml` campaign). Tokenizer must still match —
+                          there is no honest decode of shard ids with a different tokenizer.
+          "run-config"  — both halves relaxed to a loud note: reproduce a broken run's own view of
+                          the data (the s18 held-out-loss forensic). Never valid for training;
+                          `check_shard_vocab_contract` does not read this and refuses regardless.
+        """
+        if spec.source == "synthetic":
+            return {"checked": False, "reason": "synthetic source"}
+        if decode_contract not in ("", "shard-vocab", "run-config"):
+            raise RunError(f"unknown decode_contract {decode_contract!r} "
+                           "(one of '', 'shard-vocab', 'run-config')")
+        from scmd.data.shard import ShardError, vocab_contract
+        from scmd.model.scmd import TIERS
+
+        if spec.model_tier not in TIERS:
+            raise RunError(f"unknown model tier {spec.model_tier!r}; known: {sorted(TIERS)}")
+        try:
+            info, problems = vocab_contract(Path(cfg.shard_root) / spec.shard,
+                                            tokenizer_key=spec.tokenizer,
+                                            model_vocab_size=int(TIERS[spec.model_tier].vocab_size),
+                                            tier_label=spec.model_tier)
+        except ShardError as exc:
+            raise RunError(f"data.shard {spec.shard!r}: {exc}") from exc
+        acknowledged: list[str] = []
+        if problems and decode_contract:
+            keep: list[str] = []
+            for p in problems:
+                tokenizer_half = p.startswith("data.tokenizer")
+                if decode_contract == "run-config" or not tokenizer_half:
+                    acknowledged.append(p)
+                else:
+                    keep.append(p)
+            problems = keep
+        if problems:
+            raise RunError(
+                "REFUSED — the shard and this invocation disagree about the vocabulary "
+                "(GAP-RUNS-016, reports/gaps/S18.json): " + " · ".join(problems) +
+                ". If this is a deliberate forensic decode of a mis-paired checkpoint, say so with "
+                "--decode-contract shard-vocab (model half) or run-config (both halves); training "
+                "has no such override.")
+        for p in acknowledged:
+            print(f"DECODE CONTRACT {decode_contract!r} acknowledges: {p}", file=sys.stderr)
+        info["checked"] = True
+        info["decode_contract"] = decode_contract
+        return info
+
+    @classmethod
+    def from_host(cls, cfg: HostConfig, spec: RunSpec, *, device: str = "cuda",
+                  decode_contract: str = "", ablation: Any = None,
+                  k_choices: Sequence[int] | None = None) -> ShardSource:
         """Build the pipeline exactly as `scmd.data.cli.cmd_assemble` does. Minutes, and node1-only.
 
         Kept as one call sequence rather than reimplemented: `premise_universe`, `_modules_of` and
         `_name_pool` are the pass that S8b's figures were measured through, and a second copy of any
         of them is a second thing that can disagree with the corpus.
         """
+        cls.check_contract(cfg, spec, decode_contract=decode_contract)
         from scmd.data.cli import (_corpus_inputs, _modules_of, _name_pool,  # noqa: PLC2701
                                    premise_universe)
         from scmd.data.dataset import EpochSpec, ScmdDataset, build_slot_tokens
@@ -704,20 +1050,137 @@ class ShardSource:
         # copy WR-21 was about — and **`scmd.train` must not import `scmd.lean`**, because M5 -> M1
         # inverts the module DAG. `scmd.data.cli._corpus_inputs` already reads both from the one
         # definition and raises naming whichever file is missing.
+        # A1: the SHARD names its own inputs. Without it `_corpus_inputs` answers with the one
+        # versioned `extract`/`deps` pair `ARTIFACT_DIRS` carries — corpus_v2's — and every
+        # corpus_v3 run would build its premise universe and distractor pool from corpus_v2's
+        # artifacts (`doc/corpus-review-2026-08-19.md` §6, measured live). `_corpus_input_check`
+        # below catches the resulting sha drift and refuses, which is the guard working; passing
+        # the shard is what stops it firing on a corpus that is in fact present and correct.
         _cfg, records, deps_path = _corpus_inputs(
-            argparse.Namespace(host=cfg.name, records="", deps=""))
+            argparse.Namespace(host=cfg.name, records="", deps="", shard=spec.shard))
         types, _cited = premise_universe(records, deps_path)
         rests = {n: premise_rest(n, pp, style=SOURCE, stmt_source=src)
                  for n, (pp, src) in types.items()}
+        # S30: a sig-bearing shard's DISTRACTOR slots must carry the same suffix its gold slots
+        # were baked with, from the same bytes — rendered gold-with-sig against distractors-without
+        # would hand the model a gold/distractor separator worth more than the channel. The
+        # manifest names the artifact by sha; a mismatch on disk is refused, not warned.
+        sig_channel = (reader.manifest.extra or {}).get("sig_channel")
+        # THE DUAL READOUT'S BOTH-WAYS REFUSAL, and it belongs HERE rather than in the model because
+        # the split reads its marker out of `premise`, which every batch already carries — there is
+        # no `slot_sig`-shaped tensor whose absence the model could notice. A dual-key model on a
+        # marker-free shard trains perfectly happily: every slot takes the `no_sig` fallback, the
+        # second half is one constant everywhere, and the arm reports a readout it never had.
+        from scmd.model.scmd import TIERS as _TIERS
+        if _TIERS[spec.model_tier].dual_key and not sig_channel:
+            raise RunError(
+                f"model_tier {spec.model_tier!r} splits the pointer key at a <sig> marker but shard "
+                f"{spec.shard} carries no sig channel — every slot would take the fallback and the "
+                "arm would be its own control wearing a wider key")
+        if sig_channel:
+            import hashlib
+
+            from scmd.data.cli import sigkeys_path_for
+            from scmd.data.premise import load_sig_suffixes
+            # The family decides the BANK, not only the rendering: `cdepth` lives in a sibling
+            # artifact. Resolving v1 for a cdepth shard would trip the sha guard below anyway, but
+            # the right path is a better failure than a correct-looking one.
+            sig_path = sigkeys_path_for(_cfg.corpus_root, sig_channel.get("family", ""))
+            if not sig_path.is_file():
+                raise RunError(f"shard {spec.shard} carries a sig channel but {sig_path} is "
+                               "missing — the suffix source must be the artifact the build used")
+            got_sha = hashlib.sha256(sig_path.read_bytes()).hexdigest()
+            if got_sha != sig_channel["sigkeys_sha"]:
+                raise RunError(
+                    f"sigkeys artifact drift: shard {spec.shard} was built from sigkeys sha "
+                    f"{sig_channel['sigkeys_sha'][:16]} but {sig_path} hashes {got_sha[:16]} — "
+                    "distractor suffixes from different bytes than the gold slots is the "
+                    "separability leak [S30] watches for")
+            suffixes = load_sig_suffixes(sig_path, family=sig_channel["family"])
+            rests = {n: r + suffixes.get(n, "") for n, r in rests.items()}
         pools = PremisePools.build(_modules_of(records, set(rests) | set(reader.decls)),
                                    drawable=set(rests))
         from scmd.tok.hf import LeanTokenizer
         tok = LeanTokenizer.from_artifact(spec.tokenizer)
+        if _TIERS[spec.model_tier].dual_key:
+            # THE ID IS TOKENIZER-SPECIFIC AND THE MODEL CANNOT CHECK IT — M3 does not import M4,
+            # so `sig_split_id` reaches the config as a bare integer and nothing downstream of the
+            # dataclass knows which artifact it was read from. 15848 is `▁<sig>` in ms16ks and an
+            # ordinary token in ms16k/ms32k, so a mismatched pair splits every slot at an arbitrary
+            # word and calls the result a channel. This is GAP-RUNS-016's shape: a run whose model
+            # and shard disagree about what an id MEANS, caught at the one seam that sees both.
+            want = int(_TIERS[spec.model_tier].sig_split_id)
+            from scmd.tok.sigatoms import SIG_TOKEN
+            # THE SPELLING IS THE METASPACE ONE, and looking up the bare form is a real trap rather
+            # than a hypothetical: `premise_sig_suffix` writes " <sig> " with a LEADING SPACE (that
+            # is what keeps it one token), so the vocabulary holds `▁<sig>` and `token_to_id("<sig>")`
+            # returns None — which would make this guard refuse every correct pairing. Both spellings
+            # are tried so the check survives an artifact built without Metaspace.
+            got = tok.token_to_id("\u2581" + SIG_TOKEN)
+            if got is None:
+                got = tok.token_to_id(SIG_TOKEN)
+            if got != want:
+                raise RunError(
+                    f"model_tier {spec.model_tier!r} splits at id {want} but tokenizer "
+                    f"{spec.tokenizer!r} puts {SIG_TOKEN} at {got} — the split would land on some "
+                    "other token and the second half would be text the model reports as structure")
         names, _collisions = _name_pool(cfg, tok, seed=spec.seed)
+        # THE BM25 HARD NEGATIVES, AND THEIR ABSENCE FROM THIS CALL WAS A DEFECT. Until S32 this
+        # constructor omitted `hard_by_decl`, so `ScmdDataset` defaulted it to `{}`, every example
+        # drew `hard=()`, and `draw` redistributed the `retrieval_hard` tier's pre-registered 65%
+        # share over `sibling` and `random` — working as designed and saying nothing. Measured over
+        # 3,000 corpus_v2 targets at the curriculum endpoint: the assembler realises
+        # `retrieval_hard` 0.6566 and the training loop realised 0.0000, with `sibling` 0.2431 ->
+        # 0.7900. `[S8b]`'s tier-mix rows passed throughout because `cmd_assemble` computes them
+        # and `cmd_assemble` passes the cache: the gate measured a path the run did not take.
+        #
+        # Absence stays TOLERATED — only corpus_v2's cache exists, so refusing here would block the
+        # corpus_v3/v4 runs this repair exists to serve — but it is no longer silent: the
+        # provenance travels into the run identity through `_corpus_input_check`.
+        from scmd.data.inputs import load_hard_negatives
+        hard_by_decl, _hard_why = load_hard_negatives(_cfg.data_root, shard=spec.shard)
+        hard_by_decl, hard_drop = drop_undrawable_hard(hard_by_decl, set(rests), shard=spec.shard)
+        # `ablation` DEFAULTS TO None AND THAT IS THE UNABLATED ARM — `scmd.eval.ablations.arm`
+        # returns None for `headline` and `ScmdDataset` already reads None as "apply nothing".
+        #
+        # IT WAS NOT A PARAMETER AT ALL UNTIL 2026-09-08, WHICH IS WHY §9 HAS NEVER RUN. This is the
+        # only production builder of a dataset over a real shard, so with no way to pass an arm, the
+        # four wrappers in `scmd.data.ablate` and the whole of `scmd.eval.ablations` were reachable
+        # from tests and from `scmd/eval/gate.py`'s random-init probe and from nowhere else. The
+        # committed row says as much: `eval.ablation_arms_complete = 5` in `reports/S15-M7-eval.json`
+        # is sourced "at protocol 'probe' with n=4 … from a MINTED tiny checkpoint". So no §9 arm —
+        # including `deps_removed`, R1's control, the arm that decides whether the headline number
+        # means anything — has ever been drawn against a trained model on the real corpus.
+        #
+        # `tokenizer=tok` is the other half. `ScmdDataset` passed a hard-coded `tokenizer=None` into
+        # `apply`, and `OpaqueNames` and `DepsRemoved` both rewrite premise TEXT and need one; the
+        # dataset now refuses those two rather than producing the unablated arm in their name.
         ds = ScmdDataset(reader, pools=pools, slot_tokens=build_slot_tokens(rests, tok),
                          deps_by_decl=load_deps(deps_path), names=names,
-                         spec=EpochSpec(spec.seed, 0, spec.epochs))
-        return cls(ds, device=device, universe=cls.universe_for(cfg, spec, reader))
+                         hard_by_decl=hard_by_decl, ablation=ablation, tokenizer=tok,
+                         spec=EpochSpec(spec.seed, 0, spec.epochs), k_choices=k_choices)
+        # The model tier decides the channels (see __init__). Derived, never a second config key.
+        from scmd.model.scmd import TIERS
+        mcfg = TIERS[spec.model_tier]
+        dep_index = None
+        sig_index = None
+        if getattr(mcfg, "encoder_kind", "set") == "gnn_mp":
+            from scmd.data.depgraph import load_dep_index
+            dep_index = load_dep_index(deps_path)
+        if getattr(mcfg, "sig_bag", False):
+            from scmd.data.cli import sigkeys_path_for
+            from scmd.data.depgraph import load_sig_index
+            sig_path = sigkeys_path_for(_cfg.corpus_root)
+            if not sig_path.is_file():
+                raise RunError(f"model_tier {spec.model_tier} declares the sig-bag channel but "
+                               f"{sig_path} is missing — run `make sigkeys-export` first")
+            _vocab, sig_index = load_sig_index(sig_path, vocab_size=mcfg.sig_vocab)
+        src = cls(ds, device=device, universe=cls.universe_for(cfg, spec, reader),
+                  dep_index=dep_index, sig_index=sig_index)
+        #: On the record rather than in a log line: a run whose `retrieval_hard` tier was thinned,
+        #: even by 0.02%, should be able to say so from its own `start` event.
+        src.hard_drop = hard_drop
+        return src
 
     @staticmethod
     def universe_for(cfg: HostConfig, spec: RunSpec, reader: Any) -> tuple[int, ...] | None:
@@ -747,6 +1210,64 @@ class ShardSource:
 
 
 # ══ provenance ═══════════════════════════════════════════════════════════════════════════════════
+#: A hard-negative cache is refused outright above this fraction of undrawable entries. The RULE is
+#: pre-registered here rather than the value being fitted: below the bound is boundary drift, which
+#: is expected and is dropped with a count; above it the cache is for a different corpus entirely
+#: and silently thinning 1-in-100 of the `retrieval_hard` tier would be a mixture change nobody
+#: declared. Measured when this was written: corpus_v2 0.0000%, corpus_v3 0.0236% — 42x headroom.
+HARD_UNDRAWABLE_MAX: Final[float] = 0.01
+
+
+def drop_undrawable_hard(hard_by_decl: Mapping[str, Sequence[str]], drawable: set[str], *,
+                         shard: str = "") -> tuple[dict[str, list[str]], dict[str, Any]]:
+    """Remove BM25 hard negatives that are not in this shard's premise universe. Counts the loss.
+
+    WHY THIS IS NEEDED AT ALL, and it is not a defect in the cache. Only corpus_v2's
+    `hard_negatives.json` exists, and `from_host` deliberately tolerates its absence-of-a-successor
+    so corpus_v3/v4 runs are not blocked. But a hard negative is a SLOT, and a slot must be
+    renderable: `sample_distractors` returns names from this map unfiltered, and `assemble` then
+    raises `DistractorError` on the first one with no token sequence.
+
+    THE CAUSE IS THE AMBIENT BOUNDARY, WHICH IS THE POINT OF `ambient_version`. corpus_v3 widened
+    it — `Batteries.*` and 65 further libraries moved from ambient `A` into the premise universe —
+    and a widening MOVES NAMES BOTH WAYS: v3's universe is larger (158,326 against 100,853) and yet
+    2,911 corpus_v2 hard-negative entries are no longer premises in it. A premise that becomes
+    ambient is free, never occupies a `BASE` slot, and therefore has no rendering. So the cache is
+    correct for the corpus it was built against and simply names things that are not premises here.
+
+    MEASURED, over the whole 12,340,928-entry cache: corpus_v2 drops **0** — this is inert for
+    every run made so far — and corpus_v3 drops **2,911 (0.0236%)** across 2,268 decls (1.18%).
+    Left in place, that killed a corpus_v3 run at roughly one micro-batch in 30.
+
+    IT IS A DROP AND NOT A REFUSAL, up to `HARD_UNDRAWABLE_MAX`. The alternative — refuse — blocks
+    exactly the runs the tolerated-absence comment above exists to serve, and 0.02% of one tier's
+    candidates is far below anything `[S8b]`'s realised mixture could see. Past the bound the
+    reading flips: that is not boundary drift but the wrong artifact, and thinning `retrieval_hard`
+    by 1-in-100 without saying so is the kind of silent mixture change GAP-M5-013 is about.
+    """
+    total = sum(len(v) for v in hard_by_decl.values())
+    out: dict[str, list[str]] = {}
+    dropped = 0
+    decls_hit = 0
+    for decl, names in hard_by_decl.items():
+        keep = [n for n in names if n in drawable]
+        if len(keep) != len(names):
+            dropped += len(names) - len(keep)
+            decls_hit += 1
+        out[decl] = keep
+    frac = (dropped / total) if total else 0.0
+    if frac > HARD_UNDRAWABLE_MAX:
+        raise RunError(
+            f"{dropped} of {total} BM25 hard negatives ({frac:.4%}) are not in the premise universe of "
+            f"shard {shard!r}, above the {HARD_UNDRAWABLE_MAX:.0%} bound. A few tenths of a "
+            "percent is ambient-boundary drift and is dropped; this much means the cache was built "
+            "against a different corpus, and silently thinning the `retrieval_hard` tier by that "
+            "much is a mixture change nobody declared. Rebuild `hard_negatives.json` against this "
+            "shard's premise universe.")
+    return out, {"total": total, "dropped": dropped, "decls_affected": decls_hit,
+                 "fraction": round(frac, 8), "bound": HARD_UNDRAWABLE_MAX}
+
+
 def shard_identity(cfg: HostConfig, spec: RunSpec, *, gate: bool = False) -> dict[str, Any]:
     """`corpus_id` and `shard_manifest_sha` — and the `n_examples` and corpus-input cross-checks.
 
@@ -857,6 +1378,25 @@ def shard_identity(cfg: HostConfig, spec: RunSpec, *, gate: bool = False) -> dic
     return ident
 
 
+def _bank_for(cfg: HostConfig, manifest: Path) -> Path | None:
+    """The hypothesis bank THIS shard was built from, by sha, falling back to the versioned one.
+
+    `hypo_bank_path` spells one versioned directory, and corpus_v3's bank is not in it — the sweep
+    writes `v3d/hypo/hypo.jsonl` and `corpus/hypo_v1/hypo.jsonl` is corpus_v2's, dated 2026-08-01.
+    So the drift check would compare corpus_v3's recorded `hyp_bank_sha` against corpus_v2's bytes
+    and refuse. Same defect as the other two inputs, third artifact.
+    """
+    from scmd.data.cli import hypo_bank_path  # noqa: PLC2701
+    from scmd.data.inputs import InputResolutionError, resolve_corpus_inputs
+
+    try:
+        got = resolve_corpus_inputs(Path(cfg.corpus_root), shard_dir=manifest.parent,
+                                    want_hyp_bank=True, missing_sha="versioned")
+    except InputResolutionError:
+        return hypo_bank_path(cfg)
+    return got.hyp_bank
+
+
 def _corpus_input_check(cfg: HostConfig, meta: Mapping[str, Any], manifest: Path, *,
                         gate: bool) -> dict[str, Any]:
     """Re-hash the artifacts this host now holds and compare against what the shard recorded.
@@ -885,15 +1425,19 @@ def _corpus_input_check(cfg: HostConfig, meta: Mapping[str, Any], manifest: Path
     import argparse as _argparse
 
     from scmd.data.build import corpus_input_shas
-    from scmd.data.cli import _corpus_inputs, hypo_bank_path  # noqa: PLC2701
+    from scmd.data.cli import _corpus_inputs  # noqa: PLC2701
 
+    # A1: resolved AGAINST THIS SHARD, whose directory is the manifest's parent. Before that the
+    # comparison was structurally unable to pass for any corpus but the one `ARTIFACT_DIRS` names:
+    # it hashed corpus_v2's artifacts and compared them to corpus_v3's recorded digests, so the
+    # refusal below fired on a correct host. The check is unchanged; only what it hashes moved.
     try:
         _c, records, deps_path = _corpus_inputs(
-            _argparse.Namespace(host=cfg.name, records="", deps=""))
+            _argparse.Namespace(host=cfg.name, records="", deps="", shard=manifest.parent.name))
     except SystemExit as exc:
         raise RunError(f"cannot resolve the corpus inputs this shard names: {exc}") from exc
 
-    bank = hypo_bank_path(cfg) if "hyp_bank_sha" in want else None
+    bank = _bank_for(cfg, manifest) if "hyp_bank_sha" in want else None
     live = corpus_input_shas(records=records, deps=deps_path, hyp_bank=bank)
 
     drift = {k: (want[k], live.get(k, "<absent>")) for k in want if want[k] != live.get(k)}
@@ -906,7 +1450,17 @@ def _corpus_input_check(cfg: HostConfig, meta: Mapping[str, Any], manifest: Path
             f"run's slots and gold sets would come from the files on disk while `corpus_id`, "
             f"`shard_manifest_sha` and `config_hash` all describe the corpus the shard was built "
             f"from. Rebuild the shard (`make shards`), or restore the artifacts the manifest names.")
-    return {"corpus_inputs": "verified", **want}
+    # S32: what the run will actually draw distractors FROM, recorded beside what it reads them
+    # from. Not a refusal — see `load_hard_negatives` — but a fact the record now carries, because
+    # a run trained with `retrieval_hard` at 0.0000 and one trained at 0.6566 are different
+    # experiments and nothing distinguished them.
+    from scmd.data.inputs import load_hard_negatives
+
+    # The shard NAME is the manifest's parent directory — the same derivation `_corpus_inputs`
+    # is given above, and the only one available here: this function takes a manifest, not a
+    # `RunSpec`.
+    _hard, hard_why = load_hard_negatives(cfg.data_root, shard=manifest.parent.name)
+    return {"corpus_inputs": "verified", "hard_negatives": hard_why, **want}
 
 
 def tokenizer_identity(spec: RunSpec) -> str:
@@ -921,6 +1475,47 @@ def tokenizer_identity(spec: RunSpec) -> str:
     if not art.is_file():
         raise RunError(f"no tokenizer artifact at {art}; data.tokenizer must name a committed one")
     return f"{spec.tokenizer}:{tokenizer_id_of(art)[:16]}"
+
+
+def check_shard_vocab_contract(spec: RunSpec, cfg: HostConfig, model_cfg: Any) -> dict[str, Any]:
+    """Refuse a run whose tokenizer or model vocabulary is not the shard's. GAP-RUNS-016.
+
+    `scmd.common.ids.tokenizer_id`'s docstring promised this from the start — *"loading a shard
+    whose `tokenizer_id` differs from the live tokenizer is a hard error"* — and nothing enforced it:
+    `ShardGeometry.assert_current` compares every geometry field EXCEPT `vocab_size` (it builds the
+    expected geometry from the shard's own), and `ShardSource.from_host` never read
+    `manifest.tokenizer_id`. So `configs/main150m.toml` (`tokenizer = "ms32k"`, MAIN vocab 32,768)
+    trained for 263,800 steps on ms16k-encoded corpus_v2 (vocab 16,384), whose pointer labels are
+    `16384 + slot`, and read every one of them as an ordinary token — `ptr_frac_gold = 0.0` for the
+    whole run. Two facts, both checked here, before the lease and before the store row exists:
+
+      · the shard's `tokenizer_id` is the run tokenizer's (name AND bytes — a re-trained artifact
+        under the same key would slip a name check);
+      · the shard's `geometry.vocab_size` is the MODEL's `vocab_size`, which is where the pointer
+        offset `V + slot` is read from at input (`split_ptr_in_ids`) and output (the joint head).
+
+    Synthetic sources build their own ids from `model_cfg` and have no manifest; they are skipped.
+    Returns what it checked so provenance can carry it.
+    """
+    if spec.source == "synthetic":
+        return {"checked": False, "reason": "synthetic source"}
+    from scmd.data.shard import ShardError, vocab_contract
+
+    try:
+        info, problems = vocab_contract(Path(cfg.shard_root) / spec.shard,
+                                        tokenizer_key=spec.tokenizer,
+                                        model_vocab_size=int(model_cfg.vocab_size),
+                                        tier_label=spec.model_tier)
+    except ShardError as exc:
+        raise RunError(f"data.shard {spec.shard!r}: {exc}") from exc
+    if problems:
+        raise RunError(
+            "REFUSED — the run and its shard disagree about the vocabulary (GAP-RUNS-016, "
+            "reports/gaps/S18.json): " + " · ".join(problems) + ". Either re-encode the shard with "
+            "the run's tokenizer (`make shards`, a new corpus_id) or point the run at a tier and "
+            "tokenizer that match the shard. `s18-main150m` trained 3.96 days this way and never saw "
+            "a pointer label; this check exists so no run does it again.")
+    return {"checked": True, **info}
 
 
 def build_provenance(spec: RunSpec, cfg: HostConfig, *, run_id: str = "",
@@ -977,6 +1572,20 @@ class Runner:
     t0: float = field(default_factory=time.time)
     n_logged: int = 0
     n_skipped: int = 0
+    #: GAP-RUNS-016's in-loop half. The pre-lease contract catches a vocabulary MISMATCH; this
+    #: catches the same blindness arriving any other way — a shard whose labels are broken, an
+    #: objective that stops counting, a future geometry drift — by refusing when the first
+    #: `PTR_GUARD_STEPS` logged steps of a real-shard run carry ZERO gold pointer labels. The
+    #: pilot's measured rate is 0.0059 with all 265,297 steps nonzero, so 50 consecutive zeros is
+    #: not a tail event; `s18-main150m` read 0.0 at step 1 and nothing was watching.
+    ptr_gold_seen: int = 0
+    ptr_gold_max: float = 0.0
+    ptr_guard_done: bool = False
+    #: `scmd.eval.inloop.InLoopEval`, or None when `[eval]` is absent/disabled or the source is
+    #: synthetic. Built once in `build_runner`, so a broken design fails before the lease is worth
+    #: holding rather than at the first cadence hit hours in.
+    evaluator: Any = None
+    n_evals: int = 0
 
     @property
     def run_id(self) -> str:
@@ -1043,9 +1652,107 @@ class Runner:
                 continue
             self.handle.log_step(self.step_row(out))
             self.n_logged += 1
+            self._ptr_guard(out)
+            self._maybe_eval()
             if self.trainer.step % self.spec.ckpt_interval == 0:
                 self.checkpoint()
         return self.trainer.step
+
+    def refuse_stale_index(self) -> None:
+        """A FRESH run whose id already has step rows cannot run, and must say so now.
+
+        THE TWO CORRECT RULES THAT COMBINE INTO A DEAD ARM. The store is append-only, so a re-logged
+        step is refused — a resume that forgot to roll back would otherwise put two values on one
+        point of a curve. And `Runner.resume` rolls the index to 0 when there is no checkpoint,
+        which is the whole reason a crash-before-first-checkpoint restart works. Neither is wrong.
+
+        But a caller that decides whether to pass `--resume` by looking at the CHECKPOINT reaches
+        the gap between them. `tools/sweep.py:487` reads `done = _steps_done(run_id)` from the
+        checkpoint directory and passes `--resume` only `if done` — correctly, because `--resume`
+        alone would hand a resumed arm 1.76x the compute of its peers (GAP-RUNS-022). So when a box
+        reboots and takes the checkpoints with it while the STORE survives, `done == 0`, no
+        `--resume` is passed, nothing rolls the index back, and the arm dies on its first
+        `log_step` with `AppendOnly: step 1 was already logged (last = 5884)`.
+
+        MEASURED 2026-09-07: `ws-rtx5080-bottom` rebooted mid-screen and both its arms entered
+        exactly this state. Every relaunch died at step 1; `tools/sweep.py` recorded
+        `train_rc != 0` and moved on, which is right, so the arms were simply ABSENT from the
+        ranking — and both were the `ctl` arm, so it was not one arm of twelve but the
+        interpretability of two of five seeds.
+
+        The failure was recoverable in one command and the message did not say so. This is that
+        message, raised before the lease is worth holding rather than after the first step.
+        """
+        row = self.store.last_step(self.run_id)
+        if row is None:
+            return
+        raise RunError(
+            f"run {self.run_id!r} already has step rows in the index (last = {row.step:,}) and "
+            "--resume was not given, so nothing has rolled the index back. The store is "
+            "append-only, so the first `log_step` would die with `AppendOnly: step 1 was already "
+            "logged` — after the lease, the model and the source have all been paid for.\n"
+            "This is the state a reboot leaves when it takes the checkpoints and spares the "
+            f"store. Either resume (if a checkpoint survived), or roll the index back:\n"
+            f"    python tools/rollback_run.py --run {self.run_id} --to-step 0\n"
+            "The rollback goes through `MetricStore.resume`, so the deletion appends a record and "
+            "stays part of the replay rather than being a DELETE behind the store's back.")
+
+    def _maybe_eval(self) -> None:
+        """Score the held-out complement when the cadence says so, and write `eval_metric` rows.
+
+        AFTER `log_step`, so the step that triggered the eval is already on the record — a run that
+        dies inside the eval then shows the step it reached and an `eval_failed` event, rather than
+        a gap that reads as the trainer stalling.
+
+        A FAILING EVAL DOES NOT KILL THE RUN. It is a diagnostic; losing it costs a curve, and
+        killing a 1.4-day arm over a diagnostic costs the arm. The failure is recorded as an event
+        and the evaluator is dropped so the run does not spend the cadence failing repeatedly.
+        """
+        if self.evaluator is None or not self.spec.eval_spec.due(self.trainer.step):
+            return
+        try:
+            scored = self.evaluator.score(self.trainer.model, step=self.trainer.step,
+                                          ema=getattr(self.trainer, "ema", None))
+            for name, value, n in self.evaluator.rows(scored):
+                self.handle.log_eval(name, value, step=self.trainer.step, n=n,
+                                     estimator=scored["estimator"],
+                                     extra={"design_sha": scored["design_sha"],
+                                            "in_loop": True})
+            self.n_evals += 1
+            self.handle.event("heldout_eval", {"step": self.trainer.step,
+                                               "wall_s": scored["wall_s"],
+                                               "design_sha": scored["design_sha"],
+                                               "union": scored["populations"]["union"].get("loss")})
+        except Exception as exc:  # noqa: BLE001 - a diagnostic may not take the run down
+            self.handle.event("eval_failed", {"step": self.trainer.step,
+                                              "error": f"{type(exc).__name__}: {exc}"[:500]})
+            self.evaluator = None
+
+    def _ptr_guard(self, out: Any) -> None:
+        """Refuse a real-shard run whose first `PTR_GUARD_STEPS` steps saw no gold pointer label."""
+        if self.ptr_guard_done or self.spec.source != "shards":
+            return
+        g = getattr(out, "ptr_frac_gold", None)
+        if g is None:
+            return
+        self.ptr_gold_seen += 1
+        self.ptr_gold_max = max(self.ptr_gold_max, float(g))
+        if self.ptr_gold_seen < PTR_GUARD_STEPS:
+            return
+        self.ptr_guard_done = True
+        if self.ptr_gold_max == 0.0:
+            self.handle.event("ptr_guard_refused", {"step": self.trainer.step,
+                                                    "steps_observed": self.ptr_gold_seen})
+            raise RunError(
+                f"REFUSED at step {self.trainer.step} — {self.ptr_gold_seen} consecutive real-shard "
+                "steps carried ZERO gold pointer labels (GAP-RUNS-016, reports/gaps/S18.json). The "
+                "corpus-side rate is ~0.6% of scored positions and the pilot never logged a single "
+                "zero step, so this run is not being supervised on premise selection: check the "
+                "shard's labels, the objective's `_pointer_counts`, and the vocabulary pairing. "
+                "`s18-main150m` trained 263,800 steps like this; this guard is why no run will "
+                "again. (A deliberately deps-removed ablation corpus would trip it — no training "
+                "config does that today, and when one does, the acknowledgement belongs here, in "
+                "code, not in a silent pass.)")
 
     def checkpoint(self) -> Path:
         from scmd.train import ckpt as ckpt_mod
@@ -1132,6 +1839,9 @@ def build_runner(spec: RunSpec, cfg: HostConfig, *, store: metrics_mod.MetricSto
         raise RunError(f"run.model_tier {spec.model_tier!r} is not one of {sorted(TIERS)}")
     model_cfg = TIERS[spec.model_tier]
     flops = flops_per_example(model_cfg.matched_ar() if spec.arm == "ar" else model_cfg)
+    # GAP-RUNS-016, before the lease and before any store row: a run whose tokenizer or model vocab
+    # is not the shard's does not start.
+    check_shard_vocab_contract(spec, cfg, model_cfg)
 
     lease = None
     if take_lease and device == "cuda":
@@ -1139,7 +1849,8 @@ def build_runner(spec: RunSpec, cfg: HostConfig, *, store: metrics_mod.MetricSto
                                              store=store)
         lease.acquire()
     try:
-        model = build_model(spec.model_tier, causal=(spec.arm == "ar")).to(device)
+        model = build_model(spec.model_tier, causal=(spec.arm == "ar"),
+                            dropout_dec=spec.dropout_dec).to(device)
         n_params = sum(p.numel() for p in model.parameters())
         # `[perf]`, in this order and after `.to(device)`. The `BlockMask` is built on the device the
         # memory mask lives on, and `torch.compile` should see the parameters where they will be
@@ -1181,7 +1892,8 @@ def build_runner(spec: RunSpec, cfg: HostConfig, *, store: metrics_mod.MetricSto
         source = (SyntheticSource(model_cfg, n_examples=spec.n_examples, seed=spec.seed,
                                   device=device)
                   if spec.source == "synthetic"
-                  else ShardSource.from_host(cfg, spec, device=device))
+                  else ShardSource.from_host(cfg, spec, device=device,
+                                             k_choices=spec.train_k_choices))
         loss_fn = _objective_for(spec)
         tcfg = spec.train_config(tokens_per_example=model_cfg.mem_len + model_cfg.ly,
                                  corpus_id=prov.corpus_id)
@@ -1206,8 +1918,12 @@ def build_runner(spec: RunSpec, cfg: HostConfig, *, store: metrics_mod.MetricSto
 
         runner = Runner(spec=spec, host=cfg, store=store, handle=handle, trainer=trainer,
                         source=source, paths=paths, flops=flops, device=device, lease=lease)
+        runner.evaluator = _build_evaluator(spec, cfg, source, device)
         handle.event("start", {
             "spec": spec.as_dict(), "device": device, "card": card, "n_params": n_params,
+            "eval": (runner.evaluator.as_dict() if runner.evaluator is not None
+                     else {"enabled": False}),
+            "hard_negatives_dropped": getattr(source, "hard_drop", {}),
             "flops_per_example": flops.as_dict(),
             "cpu_affinity": list(daemon_mod.pin_cpus(spec.trainer_cpus)),
             "cpu_affinity_requested": spec.trainer_cpus,
@@ -1224,12 +1940,46 @@ def build_runner(spec: RunSpec, cfg: HostConfig, *, store: metrics_mod.MetricSto
         raise
 
 
+def _build_evaluator(spec: RunSpec, cfg: HostConfig, source: Any, device: str) -> Any:
+    """`[eval]` -> an `InLoopEval`, or None. Raises only when the eval was ASKED for and cannot run.
+
+    REFUSING RATHER THAN SKIPPING is the point. `eval_metric` was empty across eight runs because
+    nothing ever called `log_eval` and nothing complained; a config that asks for a held-out curve
+    and silently does not get one is that failure with an extra step. So a synthetic source with
+    `[eval].enabled` is an error, not a shrug — the held-out population is the complement of a real
+    shard's three-way train intersection and a synthetic source has no such thing.
+    """
+    es = spec.eval_spec
+    if not es.enabled:
+        return None
+    if spec.source != "shards":
+        raise RunError(
+            f"[eval].enabled is true but data.source is {spec.source!r}. The held-out population is "
+            "the complement of the real shard's three-way train intersection (GAP-RUNS-004); a "
+            "synthetic source has no splits.json and no complement to hold out.")
+
+    from scmd.data.shard import ShardReader
+    from scmd.data.splits import load_assignment
+    from scmd.eval.inloop import InLoopEval
+
+    shard_dir = cfg.shard_root / spec.shard
+    reader = ShardReader(shard_dir)
+    return InLoopEval.build(
+        eval_spec=es, run_spec=spec, source=source, decls=reader.decls,
+        assignment=load_assignment(shard_dir), device=device,
+        shard=spec.shard, corpus_id=str(reader.manifest.corpus_id))
+
+
 def _objective_for(spec: RunSpec) -> Any:
     from scmd.model.objective import ArObjective, MdlmObjective
 
     if spec.arm == "ar":
         return ArObjective()
-    return MdlmObjective(p_tac=spec.p_tac, seed=spec.seed)
+    return MdlmObjective(p_tac=spec.p_tac, seed=spec.seed,
+                         ptr_aux_weight=spec.ptr_aux_weight, pad_weight=spec.pad_weight,
+                         pad_norm=spec.pad_norm, eos_terminator=spec.eos_terminator,
+                         t_weight=spec.t_weight, cart_p=spec.cart_p,
+                         cart_prefix=spec.cart_prefix)
 
 
 # ══ `[S12]`'s three declared measurements ════════════════════════════════════════════════════════
@@ -1331,8 +2081,23 @@ def cmd_run(args: argparse.Namespace) -> int:
             shard: dict[str, Any] = shard_identity(cfg, spec)
         except RunError as exc:
             shard = {"unavailable": str(exc)}
+        # AND THE DEVICE IS REPORTED HERE TOO, for the reason the shard is, three lines up. F-17's
+        # refusal lives in `resolve_device`, and on a host whose card is gone it fires — which made
+        # `--dry-run` the one command that could not run on the one host that emits reports. node1's
+        # card left the bus on 2026-08-24 and this test has been red ever since, dragging every
+        # report emitted from node1 to RED with it for a reason having nothing to do with the stage.
+        #
+        # THE REFUSAL IS NOT WEAKENED. It still fires in `build_runner` (`resolve_device` at :1514),
+        # which is the path that allocates, trains and would have produced the multi-day CPU
+        # baseline F-17 exists to prevent. What changes is that "resolve and print" prints the
+        # refusal instead of raising it — the same treatment `shard_identity` already gets, and the
+        # `--dry-run` docstring's own stated purpose.
+        try:
+            device: str = resolve_device(spec)
+        except RunError as exc:
+            device = f"REFUSED: {exc}"
         print(json.dumps({"spec": spec.as_dict(), "host": cfg.name,
-                          "device": resolve_device(spec), "shard": shard,
+                          "device": device, "shard": shard,
                           "flops_per_example": flops_per_example(
                               TIERS[spec.model_tier]).as_dict()},
                          indent=2, sort_keys=True, default=str))
@@ -1353,6 +2118,8 @@ def cmd_run(args: argparse.Namespace) -> int:
             at = runner.resume_latest()
             print(f"resumed at step {at}" if at is not None else "no checkpoint to resume from",
                   file=sys.stderr, flush=True)
+        else:
+            runner.refuse_stale_index()
         want = int(args.steps) if args.steps else (spec.total_steps - runner.trainer.step)
         with runner.handle:
             runner.fit(want)

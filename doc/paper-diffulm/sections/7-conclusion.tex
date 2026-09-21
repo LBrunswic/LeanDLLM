@@ -1,0 +1,21 @@
+\section{Limitations and conclusion}
+\label{sec:conclusion}
+
+\textbf{Limitations.} Our models are small (47M/145M) and single-domain; the mode count $m$ is
+estimated, not measured (a corpus-level conditional-entropy instrument is specified but unbuilt);
+the entropy marker is a theorem only for sequential decoding; and the schedule-family results
+marked pending were pre-registered but land after this draft's freeze; and we do not evaluate
+repair (C3) --- the harness currently lacks the kernel-error-to-canvas position mapping, so C3
+remains an architectural claim, not a measured one. Verified pass rates remain
+far below practical proving utility --- the contribution is mechanism, not capability.
+
+\textbf{Conclusion.} Treating a perfectly trained masked-diffusion LM as a superposition of
+verifier-equivalent proof modes turns decoding failures from anecdotes into arithmetic: parallel
+commits pay $m^{1-k_d}$ per glob, schedule error is a sum of conditional total correlations, and
+a position's entropy is exactly its information about which proof is being written. For Lean this
+yields concrete practice: a byte-exact layout-preserving tokenizer to make verified evaluation
+well-defined, set-conditioned premises with a pointer head to make selection expressible,
+floor/ceiling-partitioned evaluation to make small effects readable, and sequential-prefix
+schedules --- serialize where modes diverge, glob where they agree --- as the theory-derived
+intervention. Scale, on this corpus and objective, bought nothing the schedule could not; we
+offer that as a caution and the theory as the reason.

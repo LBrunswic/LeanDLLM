@@ -51,6 +51,17 @@ from scmd.lean.repl import (DEFAULT_CMD_TIMEOUT_S, DEFAULT_IMPORT_TIMEOUT_S, Lea
 
 log = get("scmd.lean.pool")
 
+#: GAP-RUNS-014 — the two memory bounds every VERIFICATION caller shares, defined ONCE so
+#: `tools/measure/verify_pool.py` and `scmd.eval.gate.verify_throughput` move in lockstep rather
+#: than each carrying its own copy of a number the other can drift from. The per-worker figure is
+#: `PoolConfig.recycle_after_rss_gb`'s default read as an IN-JOB bound: the healthy 8-worker
+#: verification peak is 6 GB total (10 GB at S15), so 8 GB in ONE worker is already pathological.
+#: The pool total is the maintainer-approved 32 GB: the runaway that motivated it reached 89.2 GB
+#: across 8 workers on a 93 GB box and OOM-killed node1 twice, and a bound near RAM does not
+#: protect the host.
+DEFAULT_WORKER_RSS_GB: float = 8.0
+DEFAULT_POOL_TOTAL_RSS_GB: float = 32.0
+
 
 @dataclass(frozen=True)
 class PoolConfig:
@@ -70,6 +81,13 @@ class PoolConfig:
     #: `ReplPool._DELIBERATE` for the measurement that forced the distinction.
     max_restarts_per_worker: int = 10
     retries_per_job: int = 1
+    #: GAP-RUNS-014: total RSS across every LIVE session above which the pool STOPS ADMITTING new
+    #: jobs — a refused job is an infrastructure failure (`crashed=True`, never a verdict), the
+    #: same honesty rule as a timeout. `None` disables the bound, and `None` is the default HERE
+    #: because this class also serves the corpus pools, whose measured envelope (~36 GB for the S2
+    #: extraction at 16 workers) sits above the verification recommendation; the verification
+    #: callers pass `DEFAULT_POOL_TOTAL_RSS_GB` explicitly.
+    max_total_rss_gb: float | None = None
 
 
 @dataclass(frozen=True)
@@ -129,6 +147,8 @@ class PoolStats:
     restarts: int = 0
     retries: int = 0
     recycles: int = 0
+    #: jobs refused at admission because the pool's total RSS exceeded `max_total_rss_gb`
+    refusals: int = 0
     rss_peak_gb: float = 0.0
     worker_busy_s: dict[int, float] = field(default_factory=dict)
     wall_s: float = 0.0
@@ -140,6 +160,7 @@ class PoolStats:
     def as_dict(self) -> dict[str, Any]:
         return {"jobs": self.jobs, "timeouts": self.timeouts, "crashes": self.crashes,
                 "restarts": self.restarts, "retries": self.retries, "recycles": self.recycles,
+                "refusals": self.refusals,
                 "rss_peak_gb": round(self.rss_peak_gb, 2), "wall_s": round(self.wall_s, 2),
                 "jobs_per_s": round(self.throughput, 2)}
 
@@ -260,6 +281,24 @@ class ReplPool:
         """Kept as the readable predicate. `_acquire` needs the reason, not the bool."""
         return self._replace_reason(s) is None
 
+    def total_rss_gb(self) -> float:
+        """Total RSS across every live session, in GB — what `max_total_rss_gb` is compared to.
+
+        Sampled at JOB ADMISSION (`_run_one`), which is the only point the pool controls: inside a
+        job the session belongs to the job's `work` body, and the in-job defence lives there
+        (`guarded_candidates`). A dead session's read failing must not fail the sample — the
+        refusal exists to protect the host, not to be precise.
+        """
+        with self._lock:
+            sessions = list(self._sessions.values())
+        total = 0
+        for s in sessions:
+            try:
+                total += getattr(s, "rss_bytes", lambda: 0)() or 0
+            except Exception:  # noqa: BLE001 — a dying session must not break admission control
+                continue
+        return total / 1e9
+
     def _retire(self, wid: int, s: Any, reason: str = "failure") -> None:
         """Close a session and REMEMBER why, so `_acquire` can tell a recycle from a failure."""
         if s is not None:
@@ -275,6 +314,20 @@ class ReplPool:
     # ── the work loop ────────────────────────────────────────────────────────────────────────────
     def _run_one(self, wid: int, job: Job) -> JobResult:
         t0 = time.perf_counter()
+        # GAP-RUNS-014: the pool-level bound. Checked at ADMISSION, before this worker acquires a
+        # session, because admission is the only moment the pool sees between one job and the
+        # next. A refusal is an infrastructure failure and never a verdict — the same rule as a
+        # timeout — and it is NOT retried: memory does not free because we asked twice.
+        if self.cfg.max_total_rss_gb is not None:
+            total = self.total_rss_gb()
+            if total > self.cfg.max_total_rss_gb:
+                self.stats.refusals += 1
+                return JobResult(
+                    job.key, False, None,
+                    f"job refused at admission: pool RSS {total:.2f} GB exceeds "
+                    f"max_total_rss_gb={self.cfg.max_total_rss_gb} (GAP-RUNS-014). Protecting the "
+                    "host, not judging the Lean source.",
+                    wid, 0, time.perf_counter() - t0, crashed=True)
         timeout = job.timeout_s if job.timeout_s is not None else self.cfg.cmd_timeout_s
         attempts = 0
         last_err = ""
@@ -543,3 +596,84 @@ def recommend_workers(marginal_pss_gb: float, ram_gb: float, *, first_worker_gb:
         return 1
     budget = max(0.0, ram_gb - first_worker_gb - reserve_gb)
     return max(1, min(hard_cap, 1 + int(budget // marginal_pss_gb)))
+
+
+# ══ GAP-RUNS-014 — the in-job memory bound ═══════════════════════════════════════════════════════
+def guarded_candidates(session: Any, items: Iterable[Any], check: Callable[[Any], Any],
+                       mark_unverified: Callable[[Any, float], Any], *,
+                       limit_gb: float | None = DEFAULT_WORKER_RSS_GB
+                       ) -> tuple[list[Any], list[Any], float | None]:
+    """Run `check(item)` per candidate with an RSS sample BETWEEN candidates. GAP-RUNS-014's fix.
+
+    WHY THIS EXISTS
+    ───────────────
+    `ReplPool`'s `recycle_after_rss_gb` guard runs only in `_acquire`, i.e. once per JOB — and one
+    verification job is a whole target group of 64 candidates, so a runaway elaboration inside a
+    job was invisible to it. Measured: one malformed `rw` chain drove a single worker 4.5 → 40 GB
+    in 45 seconds, and at 8 workers the same target peaked at 89.2 GB on a 93 GB box and OOM-killed
+    node1 twice. A `--timeout-s` cannot substitute (45 s against a 300 s default), so the sample
+    has to live INSIDE the job.
+
+    THE SAMPLING POINT, AND ITS HONEST LIMIT
+    ────────────────────────────────────────
+    After each candidate's `check` returns — the finest granularity the session API affords from
+    the job's own thread, because `ReplSession` is strictly one-request-one-reply and the thread is
+    blocked inside `send` while Lean elaborates. `rss_bytes()` is one `/proc` read (~µs against a
+    ~1 s Lean check), so per-candidate sampling costs nothing. The residual window is a SINGLE
+    candidate's elaboration, bounded by that candidate's timeout; the pool-level
+    `max_total_rss_gb` and the 8-worker envelope are what stand in that window.
+
+    THE SEMANTICS, WHICH BOTH CALLERS MUST SHARE
+    ────────────────────────────────────────────
+    On the first sample past `limit_gb`, the IN-FLIGHT candidate's result is REPLACED by
+    `mark_unverified(item, gb)` — a VERDICT (unverified), not a crash and not a hole, because the
+    pass@k estimator wants a verdict row — the session is retired (deliberate, so it never spends
+    the worker's failure budget), and the un-attempted remainder is returned for the caller to
+    re-enqueue on a fresh session (`map_rounds`). The in-flight result is replaced rather than
+    kept because a verdict computed by a worker past its memory bound is exactly what the ledger
+    refuses to trust — and the candidate that drove the worker there is unverified by decision.
+
+    Returns `(results, remaining, tripped_gb)`; `remaining` is empty and `tripped_gb` is `None`
+    when nothing tripped. STRICT PROGRESS: `remaining` is always at least one item shorter than
+    `items`, which is what makes `map_rounds` terminate.
+    """
+    todo = list(items)
+    results: list[Any] = []
+    for i, item in enumerate(todo):
+        results.append(check(item))
+        rss = getattr(session, "rss_bytes", lambda: 0)()
+        gb = rss / 1e9 if rss else 0.0
+        if limit_gb is not None and gb > limit_gb:
+            results[-1] = mark_unverified(item, gb)
+            retire = getattr(session, "retire", None)
+            if retire is not None:
+                retire()
+            else:  # a session without `retire` still must not be handed back holding the memory
+                session.close()
+            return results, todo[i + 1:], gb
+    return results, [], None
+
+
+def map_rounds(pool: ReplPool, items: Sequence[Any],
+               make_job: Callable[[int, int, Any], Job]) -> Iterator[JobResult]:
+    """`pool.map` in ROUNDS: a result whose `value["resume"]` is not `None` re-enqueues that item.
+
+    The companion to `guarded_candidates`: a job that tripped the in-job RSS bound returns its
+    un-attempted remainder as `resume`, and the next round runs it on a FRESH session — which is
+    how "the job's other candidates still verify" is true even though a `work` body holds exactly
+    one session. Terminates because `guarded_candidates` consumes at least one candidate per trip,
+    so every resumed item is strictly smaller than its parent. Yields every `JobResult` (a resumed
+    job yields once per round); a failed job (timeout, crash, admission refusal) is yielded and
+    NOT resumed — the pool already classified it as infrastructure.
+    """
+    pending = list(items)
+    round_no = 0
+    while pending:
+        jobs = [make_job(round_no, i, it) for i, it in enumerate(pending)]
+        nxt: list[Any] = []
+        for res in pool.map(jobs):
+            if res.ok and isinstance(res.value, dict) and res.value.get("resume") is not None:
+                nxt.append(res.value["resume"])
+            yield res
+        pending = nxt
+        round_no += 1

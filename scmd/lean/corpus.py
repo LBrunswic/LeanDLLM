@@ -44,15 +44,17 @@ import os
 import re
 import threading
 import time
+import tomllib
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, Final
 
 from scmd.common import ids
 from scmd.common.log import get
-from scmd.common.paths import CorpusSource
-from scmd.lean.extract import (DEFAULT_TARGET_POPULATION, FileExtract, dump_module_decls,
+from scmd.common.paths import CorpusSource, repo_root
+from scmd.lean.extract import (DEFAULT_TARGET_POPULATION, DUMP_RECOVERED, FileExtract,
+                               dump_module_decls,
                                extract_from_reply, module_name_of, target_blocks)
 from scmd.lean.pool import Job, JobResult, PoolConfig, ReplPool
 from scmd.lean.repl import LeanPaths, ReplOutcome, ReplResult
@@ -66,6 +68,11 @@ log = get("scmd.lean.corpus")
 #: the population §3.2's counts are about, and including them would silently inflate every figure
 #: this run is compared against.
 CORPUS_SUBDIR = "Mathlib"
+
+#: The `source` stamped on a skip record when the pass ran off the `mathlib_root` SCALAR rather than
+#: a source list. It is the same string `_parse_sources` synthesizes for that case, so a skip record
+#: reads the same whether the host TOML predates `[[lean.sources]]` or declares mathlib explicitly.
+LEGACY_SOURCE_NAME = "mathlib"
 
 #: Where each corpus pass writes, under `$data_root/corpus/`. Resolved HERE and nowhere else — the
 #: CLI defaults, the `Makefile` recipes and the docs all read these, because when they were three
@@ -83,6 +90,17 @@ DEPS_DIR = "deps_v3"
 CANON_DIR = "canon_v1"
 #: S7b's hypothesis bank — `scmd.lean.hypo`'s per-premise binder type, verified by elaboration.
 HYPO_DIR = "hypo_v1"
+#: S30's signature-key bank — `tools/measure/signature_keys.py --export`: per-declaration DiscrTree
+#: key paths (conclusion, depth-capped) and per-binder telescope key paths, the WL-channel
+#: campaign's rendering source. Versioned like `hypo_v1`; the shard build pins its sha.
+SIGKEYS_DIR = "sigkeys_v1"
+#: The CONTENT-DEPTH bank — `tools/measure/signature_keys.py --export --content-depth`. Same
+#: conclusion, same alphabet, but the budget is spent on descent into an application argument
+#: rather than on DiscrTree's uniform flattening. A SIBLING of `sigkeys_v1`, never an edit of it:
+#: `scmd.tok.sigatoms` cites v1's sha for its splice provenance and every d8/tele shard manifest
+#: names those same bytes, so extending v1's rows in place would make `run.py`'s drift guard refuse
+#: shards that are already built.
+SIGKEYS_CDEPTH_DIR = "sigkeys_cdepth_v1"
 
 #: The superseded dependency pass. Named so that `--out $(corpus-path deps-superseded)` is how you
 #: ask for it, rather than a bare string that reads like the current one.
@@ -95,6 +113,8 @@ ARTIFACT_DIRS = {
     "deps-superseded": SUPERSEDED_DEPS_DIR,
     "canon": CANON_DIR,
     "hypo": HYPO_DIR,
+    "sigkeys": SIGKEYS_DIR,
+    "sigkeys-cdepth": SIGKEYS_CDEPTH_DIR,
 }
 
 #: The §3.2 BASELINE, reproduced in SHAPE. A `theorem`/`lemma` keyword at the start of a line, after
@@ -301,20 +321,395 @@ def schedule_files(files: Sequence[Path], *, heavy_bytes: int = HEAVY_SOURCE_BYT
     return out
 
 
+# ══ the enumeration-time screens ═════════════════════════════════════════════════════════════════
+#: Where the per-file byte cap came from, recorded verbatim beside the number in `SUMMARY.json`.
+#:
+#: THERE IS NO FOURTH VALUE AND NO ABSENT ONE, and that is the whole reason this string exists. The
+#: first attempt at this screen reported the cap as a bare integer, where `0` read identically for
+#: "the operator disabled it" and "the caller never handed the accumulator down" — a silent third
+#: state in the one field whose job is to say whether the screen ran. `Enumeration` is RETURNED
+#: rather than accumulated into an out-parameter, so a caller cannot fail to receive it, and this
+#: field says which of the two zeroes a zero is.
+CAP_FROM_GATES: Final[str] = "gates"          # [S19.thresholds].source_file_bytes_max
+CAP_FROM_ARGUMENT: Final[str] = "argument"    # an explicit `file_bytes_max=` from the caller
+CAP_FROM_DISABLED: Final[str] = "disabled"    # an explicit 0 — deliberately off, and it says so
+
+#: One trivial closer, and nothing else, is a degenerate proof — and the DEFAULT set holds only the
+#: members the linglib measurement actually covered. Roughly a THIRD of hawkrobe/linglib's lexical
+#: theorem/lemma declarations are one-token proofs, spread over thousands of DISTINCT statements —
+#: so this is not a near-duplicate problem and near-dup filtering cannot reach it. THE RATE IS
+#: CHUNKER-SENSITIVE, so it is a range and not a figure: 0.2950 (8,955/30,361) end-anchored, 0.3642
+#: (11,050/30,344) keyword-bounded, both 2026-08-13, methods in GAP-M2-016. A 2026-08-12 draft's
+#: 37.2% (6,463 + ~5,579 over 32,599) re-derived under no documented chunker and is WITHDRAWN.
+#: Same-line lower bounds over the pinned checkout, 2026-08-13, which is the figure that survived
+#: independent re-derivation: linglib `by decide` 4,584, `by native_decide` 944, term `:= rfl`
+#: 5,790.
+#:
+#: NARROWED FROM EIGHT MEMBERS TO THIS ON 2026-08-13, because the wide set was defaulted on for
+#: every acquired source on the strength of that single-repo table-dump measurement. Same-line
+#: counts across all 68 pinned checkouts at `/data/scmd/lean/sources-v4.31` [m] 2026-08-13:
+#: `by omega` 1,911 (linglib 114), `by simp` 1,202 (38), `by norm_num` 880 (20), `by trivial`
+#: 8 (1), `by rfl` 1,021 — roughly 3,800 declarations in the OTHER 67 checkouts that would have
+#: been deleted on linglib's authority, and in an ordinary mathematics library `by omega` or
+#: `by simp` is an ordinary lemma. Those closers now live in `DEGENERATE_CLOSERS_OPT_IN` behind a
+#: per-source `degenerate_closers = [...]` key. This implements the maintainer's "filter now, new
+#: sources only" decision at the scope the measurement supports, and no wider.
+#:
+#: THE BOUNDARY IS "NO ARGUMENTS", and it is chosen rather than inherited. `by decide` is
+#: degenerate; `by simp [foo]` never is, because naming `foo` is exactly the selection over `BASE`
+#: the corpus is built to teach. `decide +kernel` is one closer written in two tokens, so it is
+#: spelled out here rather than reached by a prefix match, which would also swallow `decide`
+#: configured with a real `maxSteps`.
+DEGENERATE_TACTIC_PROOFS: Final[frozenset[str]] = frozenset({
+    "decide", "decide +kernel", "native_decide",
+})
+#: Term-mode bodies in the DEFAULT: `:= rfl` only, and only because its linglib tail was
+#: RE-MEASURED from the pinned checkout on 2026-08-13 (5,790 same-line `:= rfl`, against the
+#: original ~5,579 claim) — a term-mode `rfl` is a definitional unfolding citing nothing. Every
+#: other term-mode proof naming any constant is a citation and stays; `:= trivial` (8 same-line
+#: across all 68 checkouts) is opt-in.
+DEGENERATE_TERM_PROOFS: Final[frozenset[str]] = frozenset({"rfl"})
+#: The closers a source may ADD via `degenerate_closers = [...]` on its `[[lean.sources]]` entry.
+#: Each entry matches both as a bare tactic (`by X`) and as a term-mode body (`:= X`). Anything
+#: outside this menu is refused loudly — a typo that silently screens nothing is the S16 getattr
+#: lesson one config key along. Future widening of the DEFAULT must cite the per-source, per-closer
+#: drop counts `RunStats.filters` now reports.
+DEGENERATE_CLOSERS_OPT_IN: Final[frozenset[str]] = frozenset({
+    "rfl", "simp", "norm_num", "omega", "trivial",
+})
+
+#: Keyed by `(path, mtime_ns)`, not by path: `gates.toml` is ~2,900 lines and `corpus_files` may be
+#: called once per source, but a cache that cannot see an edit would answer with a threshold the
+#: file no longer carries — which is the one thing a pre-registered bound must never do.
+_GATES_CACHE: dict[tuple[Path, int], dict[str, Any]] = {}
+
+
+def _s19_thresholds(gates_path: Path | None = None) -> dict[str, Any]:
+    """The `[S19.thresholds]` table, cached on `(path, mtime_ns)`. One read serves every row."""
+    p = Path(gates_path) if gates_path is not None else (repo_root() / "config" / "gates.toml")
+    key = (p, p.stat().st_mtime_ns)
+    if key not in _GATES_CACHE:
+        with p.open("rb") as fh:
+            _GATES_CACHE[key] = (tomllib.load(fh).get("S19") or {}).get("thresholds", {})
+    return _GATES_CACHE[key]
+
+
+def gates_file_bytes_max(gates_path: Path | None = None) -> int:
+    """`[S19.thresholds].source_file_bytes_max`, READ from `config/gates.toml`, never a literal.
+
+    The bound is taken from mathlib rather than invented — `[S19]`'s own block records p50 7,565 B,
+    p99 56,030 B and a largest file of 75,441 B over all 8,169 files, and 262,144 is 3.5x that
+    maximum. What it catches is the data dump: `CBirkbeck/LeanBridge` ships a single **56,421,608**
+    byte LMFDB table, and `file_timeout_for` would hand that file `300 + 12 * 56421608/1024` seconds
+    — a **7.6-day** REPL budget — long after the worker had exhausted memory holding it.
+
+    `gates_path` is injectable because a test that reads `gates.toml` and compares it against a
+    function that reads `gates.toml` is a tautology: it passes when the body is replaced by
+    `return 262_144`. Pointing this at a temp file with a different number is what makes the read
+    observable.
+    """
+    # KeyError rather than a default: a missing pin means the screen has no bound, and silently
+    # choosing one here would be a threshold this module invented.
+    return int(_s19_thresholds(gates_path)["source_file_bytes_max"])
+
+
+def gates_exclude_linguist_generated(gates_path: Path | None = None) -> bool:
+    """`[S19.thresholds].exclude_linguist_generated`, READ from `config/gates.toml`.
+
+    The row's semantics, verbatim from its comment: `.gitattributes`-marked generated trees are
+    excluded WHATEVER THEIR SIZE, and the excluded total is reported. The byte cap cannot subsume
+    it — `equational_theories` documents 7.29 MB of linguist-generated content spread over files
+    that individually clear any sane cap. Same KeyError-not-default rule as the cap: a missing row
+    means the screen has no pre-registration, not that this module gets to pick.
+    """
+    return bool(_s19_thresholds(gates_path)["exclude_linguist_generated"])
+
+
+#: Lazy singleton for `tools/corpus/source_audit.py`, loaded by file path because `tools/` is not a
+#: package on `sys.path`. Loaded rather than reimplemented: `linguist_generated_globs` is the ONE
+#: definition of how a `.gitattributes` line becomes an exclusion pattern, and a second copy here
+#: would drift from the audit's exactly where the two must agree — the audit's
+#: `excluded_generated_bytes` figure and this enumeration's skips describe the same files.
+_SOURCE_AUDIT_MOD: list[Any] = []
+
+
+def _linguist_generated_globs(root: Path) -> list[Any]:
+    """`tools/corpus/source_audit.py:linguist_generated_globs(root)` — reused, not reimplemented."""
+    if not _SOURCE_AUDIT_MOD:
+        import importlib.util
+        import sys
+
+        p = repo_root() / "tools" / "corpus" / "source_audit.py"
+        spec = importlib.util.spec_from_file_location("_scmd_source_audit", p)
+        mod = importlib.util.module_from_spec(spec)
+        # Registered BEFORE exec: the tool defines dataclasses, and `@dataclass` resolves its
+        # class's `__module__` through `sys.modules` — an unregistered module fails there.
+        sys.modules[spec.name] = mod
+        spec.loader.exec_module(mod)
+        _SOURCE_AUDIT_MOD.append(mod)
+    return _SOURCE_AUDIT_MOD[0].linguist_generated_globs(root)
+
+
+def resolve_file_bytes_max(file_bytes_max: int | None) -> tuple[int, str]:
+    """`(cap, where it came from)`. `None` means the `[S19]` pin; `0` means deliberately off.
+
+    The pair is the point. A cap reported as a bare number cannot distinguish a screen that was
+    turned off from a screen that was never wired, and those two need different responses from
+    whoever reads the report.
+    """
+    if file_bytes_max is None:
+        return gates_file_bytes_max(), CAP_FROM_GATES
+    if int(file_bytes_max) <= 0:
+        return 0, CAP_FROM_DISABLED
+    return int(file_bytes_max), CAP_FROM_ARGUMENT
+
+
+def degenerate_closer(proof_source: str | None, extra_closers: Iterable[str] = ()) -> str | None:
+    """The closer that makes this whole proof degenerate, or `None`. The key feeds the drop counts.
+
+    `None` input — no value node at all, i.e. a `structure`, `class` or `axiom` — is NOT degenerate.
+    It is not a proof, and calling it one would drop declarations the screen was never aimed at.
+
+    Comments are stripped before the comparison because `by decide -- slow` is the same proof as
+    `by decide`, and whitespace is collapsed because `by\\n  decide` is too.
+
+    The returned key spells the mode out — `"by decide"` for a tactic closer, `":= rfl"` for a
+    term-mode body — because the per-closer report is the evidence any future default-widening must
+    cite, and a bare `"rfl"` would merge two populations the narrowing deliberately split.
+
+    `extra_closers` is the source's `degenerate_closers` opt-in; each entry matches in BOTH modes
+    (`:= simp` occurs in no real Lean, so the term side is free). An entry outside
+    `DEGENERATE_CLOSERS_OPT_IN` raises: a typo that silently screens nothing is indistinguishable
+    from the screen working.
+    """
+    extra = frozenset(extra_closers)
+    if unknown := extra - DEGENERATE_CLOSERS_OPT_IN:
+        raise ValueError(
+            f"unknown degenerate_closers {sorted(unknown)}: the opt-in menu is "
+            f"{sorted(DEGENERATE_CLOSERS_OPT_IN)} (the default set "
+            f"{sorted(DEGENERATE_TACTIC_PROOFS)} needs no opting into)"
+        )
+    if proof_source is None:
+        return None
+    body = " ".join(strip_lean_comments(proof_source).split())
+    if body == "by" or not body:
+        return None
+    if body.startswith("by ") or body.startswith("by\t"):
+        tac = body[3:].strip()
+        if tac in DEGENERATE_TACTIC_PROOFS or tac in extra:
+            return f"by {tac}"
+        return None
+    if body in DEGENERATE_TERM_PROOFS or body in extra:
+        return f":= {body}"
+    return None
+
+
+def is_degenerate_proof(proof_source: str | None, extra_closers: Iterable[str] = ()) -> bool:
+    """Is this whole proof one trivial closer? See `DEGENERATE_TACTIC_PROOFS` for the default."""
+    return degenerate_closer(proof_source, extra_closers) is not None
+
+
+def apply_degenerate_screen(ex: Any, src: Any) -> dict[str, int]:
+    """Drop `ex.decls` whose whole proof is one trivial closer. Returns per-closer drop counts.
+
+    PER-SOURCE OPT-IN, and a no-op for `src is None`. That is the corpus_v2 path, and
+    `drop_degenerate_proofs` defaults False on every source besides — `_parse_sources` refuses the
+    flag on the mathlib source outright rather than relying on that default, because screening
+    mathlib would move `corpus_id 9831f3a0501bc66a`.
+
+    The return value is a `{closer: count}` dict, not a bare total, because the 2026-08-13
+    narrowing was forced by exactly the absence of that breakdown: a total cannot say whether a
+    source lost table-dump `decide` rows or ordinary `by omega` lemmas, and any future widening of
+    the default must argue from these counts.
+
+    Filtering `ex.decls` BEFORE `file_record` keeps every count in the row self-consistent:
+    `n_decls`, `n_theorems` and `n_parsed_pairs` all derive from the list. The header counts
+    (`n_theorem_headers`, `n_header_regex`) are untouched, so the row still says how much was SEEN
+    as well as how much was kept — a screened file whose seen-count and kept-count agree would be
+    indistinguishable from an unscreened one.
+
+    Lives here rather than inline in `extract_one` so it is reachable without a REPL: `extract_one`
+    needs a live session, and a screen only exercised through a mock pool that returns canned
+    records is a screen no test ever runs.
+    """
+    if src is None:
+        return {}
+    # Attribute access, NOT `getattr(src, ..., False)`: the S16 pre-flight's lesson is that a
+    # defensive guard which SKIPS is indistinguishable from one that succeeded, so a source object
+    # missing the field must raise here rather than become a silently unscreened library.
+    if not src.drop_degenerate_proofs:
+        if src.degenerate_closers:
+            raise ValueError(
+                f"source {src.name!r} configures degenerate_closers "
+                f"{list(src.degenerate_closers)} with drop_degenerate_proofs off — closers that "
+                "screen nothing are a screen that silently did not run; set the flag or delete "
+                "the list"
+            )
+        return {}
+    extra = src.degenerate_closers
+    dropped: dict[str, int] = {}
+    kept = []
+    for d in ex.decls:
+        closer = degenerate_closer(d.proof_source, extra)
+        if closer is None:
+            kept.append(d)
+        else:
+            dropped[closer] = dropped.get(closer, 0) + 1
+    ex.decls = kept
+    return dropped
+
+
+@dataclass(frozen=True)
+class SkippedFile:
+    """One file the enumeration refused, and WHICH LIBRARY it belonged to.
+
+    `source` is not decoration and dropping it was a real defect in the first attempt: `path` was
+    taken relative to `package_root/subdir`, which cuts the module-tree prefix off, so
+    `Data/Table.lean` in two different libraries produced two indistinguishable skip records. Here
+    `path` is relative to `package_root` — it keeps the `LeanBridge/` — *and* `source` names the
+    library outright, because a source can be re-pinned to a different `subdir` and the report has
+    to stay readable across that.
+    """
+
+    source: str
+    path: str
+    reason: str          # "oversize" | "excluded_path" | "linguist_generated"
+    size_bytes: int
+
+    def as_dict(self) -> dict[str, Any]:
+        return {"source": self.source, "path": self.path, "reason": self.reason,
+                "size_bytes": self.size_bytes}
+
+
+@dataclass(frozen=True)
+class Enumeration:
+    """What the enumeration admitted, what it refused, and under which cap.
+
+    RETURNED, never accumulated into a caller-supplied list. That is the structural fix for the
+    silent third state: there is no code path on which the skip record exists but the caller did not
+    receive it, so `as_dict()`'s counts are either the run's or nothing was enumerated at all.
+    """
+
+    pairs: list[tuple[CorpusSource, Path]]
+    skipped: list[SkippedFile]
+    file_bytes_max: int
+    file_bytes_max_from: str
+    #: Whether `[S19.thresholds].exclude_linguist_generated` was in force for this enumeration.
+    #: Defaulted False only so the dataclass stays constructible in report-shape tests; every real
+    #: enumeration stamps it from the gates read or an explicit argument.
+    exclude_linguist_generated: bool = False
+
+    def as_dict(self, *, sample: int = 20) -> dict[str, Any]:
+        """The `SUMMARY.json` block. A SILENT FILTER IS THE DEFECT IT PROTECTS AGAINST.
+
+        Per-source counts because "142 files skipped" over 57 libraries locates nothing, and a
+        bounded sample of paths because the whole list can be 420 files (`[S19]`'s audit measured
+        that many oversize in one repo) and a summary that grows with the corpus stops being read.
+
+        `linguist_generated_bytes` is broken out per source beside the combined `bytes` because
+        `[S19.thresholds].exclude_linguist_generated`'s own comment promises "the excluded total is
+        reported" — the number that makes the exclusion auditable rather than one that quietly
+        shrank.
+        """
+        by_source: dict[str, dict[str, int]] = {}
+        for s in self.skipped:
+            row = by_source.setdefault(s.source, {
+                "oversize": 0, "excluded_path": 0, "linguist_generated": 0,
+                "bytes": 0, "linguist_generated_bytes": 0})
+            row[s.reason] = row.get(s.reason, 0) + 1
+            row["bytes"] += s.size_bytes
+            if s.reason == "linguist_generated":
+                row["linguist_generated_bytes"] += s.size_bytes
+        return {
+            "file_bytes_max": self.file_bytes_max,
+            "file_bytes_max_from": self.file_bytes_max_from,
+            "exclude_linguist_generated": self.exclude_linguist_generated,
+            "n_files_admitted": len(self.pairs),
+            "n_files_skipped": len(self.skipped),
+            "skipped_by_source": {k: by_source[k] for k in sorted(by_source)},
+            "skipped_sample": [s.as_dict() for s in self.skipped[:sample]],
+            "skipped_sample_truncated": len(self.skipped) > sample,
+        }
+
+
+def _excluded_by(rel: str, exclude: Sequence[str]) -> str | None:
+    """The configured entry that excludes `rel`, or `None`. `rel` is POSIX, relative to package_root.
+
+    A trailing `/` is a subtree and anything else is one file. Prefix matching WITHOUT the trailing
+    slash would make `IEANTN/BKLNW` also exclude a sibling `IEANTN/BKLNWExtra.lean`, which is the
+    class of over-match that is invisible until someone counts the corpus.
+    """
+    for e in exclude:
+        entry = str(e).replace("\\", "/").lstrip("/")
+        if not entry:
+            continue
+        if entry.endswith("/"):
+            if rel.startswith(entry):
+                return entry
+        elif rel == entry:
+            return entry
+    return None
+
+
 # ══ the population ═══════════════════════════════════════════════════════════════════════════════
-def corpus_files(mathlib_root: str | Path, *, subdir: str = CORPUS_SUBDIR) -> list[Path]:
-    """The corpus, in a deterministic order. Sorted, so two hosts enumerate the same list."""
+def corpus_files(mathlib_root: str | Path, *, subdir: str = CORPUS_SUBDIR,
+                 file_bytes_max: int | None = None, exclude: Sequence[str] = (),
+                 linguist_globs: Sequence[Any] = (),
+                 source_name: str = "", skipped: list[SkippedFile] | None = None) -> list[Path]:
+    """The corpus, in a deterministic order. Sorted, so two hosts enumerate the same list.
+
+    SCREENED, and the screen is why this is no longer a one-line `rglob`. `file_bytes_max` defaults
+    to `[S19.thresholds].source_file_bytes_max` and `exclude` to nothing, which together leave
+    mathlib's enumeration bit-for-bit what it was: its largest file is 75,441 B against a 262,144 B
+    cap and it configures no exclusions, so corpus_v2's 8,169 paths and `[S20]`'s
+    `holdout_file_count = 408` are untouched by construction rather than by assertion.
+
+    `linguist_globs` are the compiled `.gitattributes` patterns from
+    `tools/corpus/source_audit.py:linguist_generated_globs`, matched against the same
+    package-root-relative POSIX path. A match is excluded WHATEVER ITS SIZE — checked before the
+    cap, and before the hand-curated `exclude` list, because upstream's own marking is the primary
+    authority and the curated list exists to catch what upstream did not mark.
+
+    `skipped` is an optional sink for callers that already own an accumulator — `enumerate_sources`
+    does. Callers that do not pass one simply get the admitted list; they are not the ones writing
+    the report, and `Enumeration` is what a report is built from.
+    """
     root = Path(mathlib_root) / subdir
     if not root.is_dir():
         raise FileNotFoundError(
             f"{root} is not a directory. `mathlib_root` must be the mathlib PACKAGE root (the "
             f"directory containing {subdir}/), not the {subdir}/ subtree itself."
         )
-    return sorted(root.rglob("*.lean"))
+    cap = gates_file_bytes_max() if file_bytes_max is None else int(file_bytes_max)
+    base = Path(mathlib_root)
+    out: list[Path] = []
+    for p in sorted(root.rglob("*.lean")):
+        rel = p.relative_to(base).as_posix()
+        if any(rx.match(rel) for rx in linguist_globs):
+            if skipped is not None:
+                skipped.append(SkippedFile(source=source_name, path=rel,
+                                           reason="linguist_generated",
+                                           size_bytes=p.stat().st_size))
+            continue
+        if _excluded_by(rel, exclude) is not None:
+            if skipped is not None:
+                skipped.append(SkippedFile(source=source_name, path=rel,
+                                           reason="excluded_path", size_bytes=p.stat().st_size))
+            continue
+        size = p.stat().st_size
+        if cap and size > cap:
+            if skipped is not None:
+                skipped.append(SkippedFile(source=source_name, path=rel,
+                                           reason="oversize", size_bytes=size))
+            continue
+        out.append(p)
+    return out
 
 
-def corpus_files_by_source(sources: Sequence[CorpusSource]) -> list[tuple[CorpusSource, Path]]:
-    """Every source's population, tagged with the source that owns it, sources in declared order.
+def enumerate_sources(sources: Sequence[CorpusSource], *,
+                      file_bytes_max: int | None = None,
+                      exclude_linguist_generated: bool | None = None) -> Enumeration:
+    """Every source's screened population, tagged with its owner, sources in declared order.
 
     Deliberately a CONCATENATION of per-source `corpus_files` calls rather than one walk over a set
     of roots: each source keeps its own deterministic `sorted(rglob)` ordering, so the mathlib
@@ -326,15 +721,32 @@ def corpus_files_by_source(sources: Sequence[CorpusSource]) -> list[tuple[Corpus
     absolute path and REFUSING anything without one, and `scmd/data/nearmiss.py:module_path` inverts
     a module name against `mathlib_root` unconditionally. Both work only while there is one library.
     """
-    out: list[tuple[CorpusSource, Path]] = []
+    cap, whence = resolve_file_bytes_max(file_bytes_max)
+    # `None` means "what `[S19.thresholds]` pre-registered", read from the file like the cap —
+    # never a default this module chose. An explicit bool is for tests that must see both branches.
+    lg = (gates_exclude_linguist_generated() if exclude_linguist_generated is None
+          else bool(exclude_linguist_generated))
+    pairs: list[tuple[CorpusSource, Path]] = []
+    skipped: list[SkippedFile] = []
     for s in sources:
-        out.extend((s, p) for p in corpus_files(s.package_root, subdir=s.subdir))
-    return out
+        globs = _linguist_generated_globs(Path(s.package_root)) if lg else ()
+        pairs.extend((s, p) for p in corpus_files(
+            s.package_root, subdir=s.subdir, file_bytes_max=cap, exclude=s.exclude_paths,
+            linguist_globs=globs, source_name=s.name, skipped=skipped))
+    return Enumeration(pairs=pairs, skipped=skipped, file_bytes_max=cap,
+                       file_bytes_max_from=whence, exclude_linguist_generated=lg)
+
+
+def corpus_files_by_source(sources: Sequence[CorpusSource], *,
+                           file_bytes_max: int | None = None) -> list[tuple[CorpusSource, Path]]:
+    """`enumerate_sources(...).pairs` — the admitted list alone, for callers that want no report."""
+    return enumerate_sources(sources, file_bytes_max=file_bytes_max).pairs
 
 
 # ══ one file ═════════════════════════════════════════════════════════════════════════════════════
 def file_record(ex: FileExtract, *, source: str, rel_path: str, elapsed_s: float,
-                keep_decls: bool = True, library: str = "", pin: str = "") -> dict[str, Any]:
+                keep_decls: bool = True, library: str = "", pin: str = "",
+                degenerate_dropped: Mapping[str, int] | None = None) -> dict[str, Any]:
     """One JSONL line: the counts S2 measures, plus the declarations S3/S4/S6 consume.
 
     Spans are stored as OFFSETS, not as text. `TacticSpan.src_slice` and `.tactic_src` together are
@@ -348,12 +760,23 @@ def file_record(ex: FileExtract, *, source: str, rel_path: str, elapsed_s: float
     at which revision, so a shard can be partitioned by source without re-deriving it from paths
     that may since have moved — and so the per-source ambient theory a row was scored against is
     recoverable from the row rather than from a config.
+
+    `n_degenerate_dropped` and its per-closer breakdown are OMITTED WHEN ZERO for the same
+    byte-identity reason: mathlib never opts into the screen, so no mathlib line grows a key. Where
+    the screen did run, the counts sit on the row they screened, which is what makes the aggregate
+    re-derivable from `records.jsonl` alone rather than only from the run that produced it — and
+    the BREAKDOWN is there because the 2026-08-13 default-narrowing had to be argued from grep
+    lower bounds for want of exactly this field.
     """
+    deg = dict(degenerate_dropped or {})
+    n_deg = sum(deg.values())
     rec: dict[str, Any] = {
         "module": ex.module,
         "file": rel_path,
         **({"library": library} if library else {}),
         **({"pin": pin} if pin else {}),
+        **({"n_degenerate_dropped": n_deg,
+            "degenerate_dropped_closers": {k: deg[k] for k in sorted(deg)}} if n_deg else {}),
         "source_bytes": len(source.encode("utf-8")),
         "source_sha256": ids.sha256_str(source),
         "ok": ex.ok,
@@ -453,7 +876,8 @@ def extract_one(session: Any, path: Path, mathlib_root: Path, *,
                                   library=(src.name if src else ""),
                                   pin=(src.rev if src else ""))
 
-    mods, dump_problems = dump_module_decls(session, reply.env, timeout_s=dump_timeout_s)
+    mods, dump_problems = dump_module_decls(session, reply.env, module=module,
+                                            timeout_s=dump_timeout_s)
     ex = extract_from_reply(reply, source, path, module, module_decls=mods, strict_spans=False)
     # PREPENDED, not appended. A failing decl dump makes every root unjoined, so it also generates up
     # to 40 "no elaborator record" lines — and `file_record` keeps only the first 20 problems, which
@@ -464,10 +888,17 @@ def extract_one(session: Any, path: Path, mathlib_root: Path, *,
     # `ok=False` is what makes it countable instead of merely logged.
     for m in reply.errors[:5]:
         ex.problems.append(f"lean error at {m.get('pos')}: {str(m.get('data'))[:200]}")
-    ex.ok = not reply.errors and not dump_problems
+    # A RECOVERED dump is not a failed one. The note stays in `problems` as the evidence that
+    # this module took the fallback, but counting it in `ok` would report every repair as a
+    # defect and sink `n_files_ok` by the exact number of files the repair fixed.
+    fatal = [p for p in dump_problems if not p.startswith(DUMP_RECOVERED)]
+    ex.ok = not reply.errors and not fatal
+
+    degenerate = apply_degenerate_screen(ex, src)
     return reply, file_record(ex, source=source, rel_path=rel,
                               elapsed_s=time.perf_counter() - t0, keep_decls=keep_decls,
-                              library=(src.name if src else ""), pin=(src.rev if src else ""))
+                              library=(src.name if src else ""), pin=(src.rev if src else ""),
+                              degenerate_dropped=degenerate)
 
 
 # ══ the run ══════════════════════════════════════════════════════════════════════════════════════
@@ -485,13 +916,17 @@ class RunStats:
     pool: dict[str, Any] = field(default_factory=dict)
     warmup: dict[str, float] = field(default_factory=dict)
     heavy_gate: dict[str, Any] = field(default_factory=dict)
+    #: The enumeration screen's own record — `Enumeration.as_dict()` plus the degenerate-proof
+    #: counts this run accumulated. ALWAYS POPULATED by `extract_corpus`, never by a caller, because
+    #: a filter nobody can see is the same class of defect as the dump it exists to keep out.
+    filters: dict[str, Any] = field(default_factory=dict)
 
     def as_dict(self) -> dict[str, Any]:
         return {"n_requested": self.n_requested, "n_skipped_resume": self.n_skipped_resume,
                 "n_attempted": self.n_attempted, "n_records": self.n_records,
                 "n_failed": self.n_failed, "failures": self.failures[:40],
                 "wall_s": round(self.wall_s, 1), "pool": self.pool, "warmup": self.warmup,
-                "heavy_gate": self.heavy_gate,
+                "heavy_gate": self.heavy_gate, "filters": self.filters,
                 "files_per_s": round(self.n_records / self.wall_s, 3) if self.wall_s else 0.0}
 
 
@@ -593,6 +1028,7 @@ def extract_corpus(paths: LeanPaths, out_dir: str | Path, *,
                    pool_factory: Callable[[PoolConfig], Any] | None = None,
                    progress_every: int = 50,
                    sources: Sequence[Any] = (),
+                   file_bytes_max: int | None = None,
                    on_progress: Callable[[str], None] | None = None) -> RunStats:
     """Run the whole corpus through a `ReplPool`, appending one JSONL record per file.
 
@@ -604,6 +1040,10 @@ def extract_corpus(paths: LeanPaths, out_dir: str | Path, *,
     globally unique across a workspace by construction — two packages cannot both provide
     `Foo.Bar` — so the only way they collided before was `module_name_of` returning a BARE FILENAME
     for a package it had no anchor for, which is the defect this replaces rather than works around.
+
+    THE SCREEN IS APPLIED HERE, NOT BY THE CALLER, and `stats.filters` is what it wrote down.
+    `file_bytes_max=None` takes `[S19.thresholds].source_file_bytes_max`; `0` disables it, and the
+    report says which of the two a zero is.
     """
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
@@ -615,14 +1055,72 @@ def extract_corpus(paths: LeanPaths, out_dir: str | Path, *,
     # per-source banner and passes the result down). The first wiring built it only on the
     # `files is None` branch, so every record from a CLI-driven multi-source run carried
     # `library=None`: the provenance the whole exercise exists to record, silently absent.
-    owner: dict[Path, Any] = {p: s for s, p in corpus_files_by_source(sources)} if sources else {}
-    if files is not None:
-        all_files = list(files)
+    #
+    # AND THE SCREEN IS RE-DERIVED HERE RATHER THAN TRUSTED FROM THE CALLER. `enumerate_sources` is
+    # cheap (an `rglob` plus a `stat` per file) and re-running it is what makes it impossible for a
+    # caller to hand down an unscreened `files` list: whatever arrives, only paths this enumeration
+    # admitted are extracted, and `stats.filters` records the screen that decided. A production path
+    # whose filtering depends on the caller remembering to filter is the production path the first
+    # attempt shipped untested.
+    cap, cap_from = resolve_file_bytes_max(file_bytes_max)
+    if sources:
+        found = enumerate_sources(sources, file_bytes_max=cap)
+        # Re-stamped with THIS call's provenance: `enumerate_sources` saw an already-resolved
+        # integer and would report every cap as "argument", which is the field that must not lie.
+        enum = Enumeration(pairs=found.pairs, skipped=found.skipped,
+                           file_bytes_max=cap, file_bytes_max_from=cap_from,
+                           exclude_linguist_generated=found.exclude_linguist_generated)
+        owner: dict[Path, Any] = {p: s for s, p in enum.pairs}
+    else:
+        # The legacy single-source shape: the same cap, the same skip accounting, under the name the
+        # scalar has always had. Mathlib's largest file is 75,441 B against a 262,144 B pin and it
+        # configures no exclusions, so this enumerates the 8,169 paths it always did.
+        legacy_skips: list[SkippedFile] = []
+        enum = Enumeration(
+            pairs=[], skipped=legacy_skips, file_bytes_max=cap, file_bytes_max_from=cap_from)
+        owner = {}
+    if files is not None and sources:
+        # An explicit list is INTERSECTED with what the enumeration admitted, not trusted. The CLI
+        # already hands down a screened list, so this is the identity there; what it buys is that no
+        # caller can route an excluded subtree or a 56 MB dump past the screen by assembling a list
+        # itself.
+        all_files = [p for p in files if p in owner]
+    elif files is not None:
+        # The legacy shape with an explicit list — the branch round 2 shipped UNSCREENED. It read
+        # `if not owner or p in owner`, and with `sources=()` the owner map is empty, `not owner` is
+        # True, and every path passed while `stats.filters` still reported the cap as in force with
+        # `n_files_skipped: 0` — a report claiming a screen the code did not hold. The cap is
+        # applied HERE, to the caller's own list, with the same skip accounting; there are no
+        # configured exclusions on this branch because exclusions live on `CorpusSource` entries.
+        all_files = []
+        for p in files:
+            size = p.stat().st_size
+            if cap and size > cap:
+                try:
+                    rel = p.relative_to(mathlib_root).as_posix()
+                except ValueError:
+                    rel = str(p)
+                legacy_skips.append(SkippedFile(source=LEGACY_SOURCE_NAME, path=rel,
+                                                reason="oversize", size_bytes=size))
+            else:
+                all_files.append(p)
     elif sources:
         all_files = [p for p in owner]
     else:
-        all_files = corpus_files(mathlib_root)
+        all_files = corpus_files(mathlib_root, file_bytes_max=cap,
+                                 source_name=LEGACY_SOURCE_NAME, skipped=legacy_skips)
     stats = RunStats(n_requested=len(all_files))
+    # `degenerate_screen_sources` is listed even when it is empty, and the two counters start at
+    # zero rather than appearing on first use: "no source opted in" and "every opted-in source
+    # happened to have nothing trivial" are different facts, and a key that is absent in one case
+    # and zero in the other is the silent third state one field along.
+    stats.filters = {
+        **enum.as_dict(),
+        "n_files_admitted": len(all_files),
+        "degenerate_screen_sources": sorted(s.name for s in sources if s.drop_degenerate_proofs),
+        "n_degenerate_dropped": 0,
+        "degenerate_dropped_by_source": {},
+    }
 
     done = modules_already_done(records_path) if resume else set()
     todo = [p for p in all_files
@@ -693,6 +1191,8 @@ def extract_corpus(paths: LeanPaths, out_dir: str | Path, *,
             # A leaked `repl` holds ~1.5 GB of Pss. Reported rather than tolerated: 8,169 files is
             # exactly the scale at which a per-file leak exhausts the host.
             stats.failures.append({"module": "-", "error": f"orphan repl pids after close: {orphans}"})
+        _recover_init_crashes(stats, {j.key: p for j, p in zip(jobs, todo)}, owner,
+                              paths, mathlib_root, writer, emit, keep_decls=keep_decls)
     finally:
         writer.close()
     stats.wall_s = time.perf_counter() - t0
@@ -701,9 +1201,111 @@ def extract_corpus(paths: LeanPaths, out_dir: str | Path, *,
     return stats
 
 
+#: The Lean abort a module declaring an `[init]` produces when its compiled code is not already
+#: loaded in the process. Matched on the exception text rather than on the exit code, because a
+#: worker dying is not by itself this defect and must not take the recovery path.
+INIT_ABORT: Final[str] = "cannot evaluate `[init]` declaration"
+
+#: Stamped on a record this pass rescued, the way `DUMP_RECOVERED` marks GAP-M1-010's fallback. The
+#: record is otherwise ordinary, so without the note nothing distinguishes a file that needed the
+#: repair from one that never did — and the whole point of the entry is that the difference is
+#: invisible in every aggregate.
+RECOVERED_INIT: Final[str] = "record recovered after an `[init]` abort"
+
+
+def _recover_init_crashes(stats: RunStats, paths_by_key: Mapping[str, Path],
+                          owner: Mapping[Path, Any], paths: LeanPaths, mathlib_root: Path,
+                          writer: _RecordWriter, emit: Callable[[str], None], *,
+                          keep_decls: bool = True) -> None:
+    """Re-run crashed files in a session that has ALREADY IMPORTED THE MODULE ITSELF.
+
+    THE DEFECT THIS EXISTS FOR IS NOT A PROPERTY OF THE FILE, AND THAT IS WHAT MAKES IT DANGEROUS.
+    `{"path": …, "infotree": "full"}` on a module declaring an `[init]` — a `register_option`, say —
+    ABORTS the REPL process outright (SIGABRT, `libc++abi: terminating due to uncaught exception of
+    type lean::exception: cannot evaluate [init] declaration '…' in the same module`) whenever that
+    module's COMPILED code is not already loaded in the process. `allTactics` alone does not do it
+    and a bare `path` does not do it; `infotree: "full"` does, and `infotree: "full"` is mandatory —
+    `"original"` returns zero declarations, which is why S2 has no cheaper rung.
+
+    So whether a file extracts depends on WHAT ITS WORKER LOADED BEFORE IT. corpus_v2's 8,169-file
+    run recorded `Mathlib.Data.Prod.Basic` cleanly (`crashes: 0`) because by the time it came up its
+    worker had loaded the module transitively through another file's imports; every corpus_v3 RESUME
+    since, where it is the only pending file and lands on a fresh worker, aborts on it. Same bytes
+    (sha256 85d2f879…), same mathlib rev, same repl commit, `rss_peak_gb 0.0` at `-w 1` — not
+    memory, not concurrency, not the file. Without this pass the artifact is not a function of its
+    inputs, and a re-run can lose a module a previous run kept.
+
+    The repair is one import of the module's OWN olean, which puts the compiled `[init]` in the
+    process: measured 2.8 s and byte-identical output to `import Mathlib`'s 153 s (4,107,014 B, 49
+    tactics, matching corpus_v2's `n_tactics` for that module exactly).
+
+    THE TRIGGER IS THE EXCEPTION TEXT, NOT THE CRASH, which is GAP-M1-010's discipline one module
+    along: a worker killed by the supervisor, an OOM, or a timeout must not be retried through a
+    path that costs an import and would mask a real resource problem as a recovered file.
+    """
+    from scmd.lean.repl import ReplSession
+
+    hits = [f for f in stats.failures
+            if f.get("outcome") == "crash" and INIT_ABORT in str(f.get("error") or "")]
+    if not hits:
+        return
+    emit(f"{len(hits)} file(s) aborted the REPL on an `[init]` declaration; retrying each in a "
+         "session that imports its own module first")
+    session: Any = None
+    try:
+        for f in list(hits):
+            p = paths_by_key.get(str(f.get("module")))
+            if p is None:
+                continue
+            module = str(f["module"])
+            try:
+                if session is None:
+                    session = ReplSession(paths)
+                # A poisoned or spent session cannot serve the next module; take a fresh one rather
+                # than reporting its refusal as the file's own failure.
+                if getattr(session, "_poisoned", None):
+                    session.close()
+                    session = ReplSession(paths)
+                pre = session.header_env(f"import {module}")
+                if not pre.ok:
+                    emit(f"  {module}: `import {module}` did not elaborate; leaving it failed")
+                    continue
+                _, record = extract_one(session, p, mathlib_root, keep_decls=keep_decls,
+                                        src=owner.get(p))
+            except Exception as exc:                     # noqa: BLE001 — reported, never raised
+                emit(f"  {module}: recovery failed ({type(exc).__name__}: {str(exc)[:120]})")
+                continue
+            if record is None:
+                emit(f"  {module}: still no record after the pre-import")
+                continue
+            record["problems"] = [*(record.get("problems") or []),
+                                  f"{RECOVERED_INIT}: re-run after `import {module}`"]
+            writer.write(record)
+            stats.failures.remove(f)
+            stats.n_failed -= 1
+            emit(f"  {module}: RECOVERED ({record.get('n_decls', 0)} decls)")
+    finally:
+        if session is not None:
+            session.close()
+
+
 def _absorb(res: JobResult, stats: RunStats, writer: _RecordWriter,
             emit: Callable[[str], None], progress_every: int, t0: float, n_jobs: int) -> None:
     if res.ok and isinstance(res.value, dict):
+        # The degenerate screen runs inside the worker, so the run-level count can only be assembled
+        # here. Keyed by library AND by closer, because "12,122 declarations dropped" over 57
+        # sources says nothing about which library is 37% trivial and which is 0% — and a total
+        # without the closer breakdown cannot distinguish a table dump's `decide` rows from
+        # ordinary `by omega` lemmas, which is the ambiguity that forced the 2026-08-13 narrowing.
+        if (n_deg := int(res.value.get("n_degenerate_dropped") or 0)):
+            by_lib = stats.filters.setdefault("degenerate_dropped_by_source", {})
+            lib = str(res.value.get("library") or LEGACY_SOURCE_NAME)
+            row = by_lib.setdefault(lib, {})
+            closers = res.value.get("degenerate_dropped_closers") or {"unattributed": n_deg}
+            for closer, n in closers.items():
+                row[closer] = row.get(closer, 0) + int(n)
+            stats.filters["n_degenerate_dropped"] = (
+                int(stats.filters.get("n_degenerate_dropped") or 0) + n_deg)
         writer.write(res.value)
     else:
         stats.n_failed += 1
@@ -1007,10 +1609,12 @@ def deps_one(session: Any, path: Path, mathlib_root: Path, universe: Any, *,
         rec["elapsed_s"] = round(time.perf_counter() - t0, 3)
         return reply, rec
 
-    mods, dump_problems = dump_module_decls(session, reply.env, timeout_s=dump_timeout_s)
+    mods, dump_problems = dump_module_decls(session, reply.env, module=module,
+                                            timeout_s=dump_timeout_s)
     ex = extract_from_reply(reply, source, path, module, module_decls=mods, strict_spans=False)
     rec["problems"] = (dump_problems + ex.problems)[:20]
-    rec["ok"] = not reply.errors and not dump_problems
+    rec["ok"] = not reply.errors and not [p for p in dump_problems
+                                          if not p.startswith(DUMP_RECOVERED)]
 
     idx = LineIndex(source)
     # ONE walk of the infotree for the whole file, then a binary search per declaration. The first

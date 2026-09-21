@@ -1,0 +1,65 @@
+schema = 1
+name = "2026-09-18-hyperlolipop-p17-phase0d"
+created_at = "2026-09-18T06:00:00.000Z"
+until = "2026-09-25T00:00:00.000Z"
+host_id = "hyperlolipop"
+cuda_visible_devices = "0"
+
+note = """
+P17 PHASE 0d, MOVED FROM node1 (tests/fixtures/p17_prereg.json amendment 8; the node1 queue
+plan/queue/2026-09-18-node1-p17-phase0d.toml is superseded by this file and its supervisor should
+be stopped so the two do not duplicate GPU work).
+
+WHY THE MOVE. node1's lease is held by the kcap queue, which did not end with fixed_k_4 as
+predicted -- at 03:20Z it passed to fixed_k_16, and that queue holds 27 jobs. Phase 0d is now the
+critical path for P17's central prediction and it had not started a single job in ten hours.
+hyperlolipop is free, holds the same checkpoint and corpus, and its tooling is at the same commit.
+
+THE CROSS-HOST COMPARISON IS MEASURED, NOT ASSUMED. m=1 was run on BOTH hosts at 4 replicas each
+(r0-r3 on hyperlolipop in Phase 0b, r4-r7 on node1 in Phase 0c's n=3000 job). Mean dtheta_sq agrees
+to 1.3% or better at every n: 95.07/93.81 at n=100, 313.17/313.39 at n=300, 1323.05/1307.81 at
+n=1000 -- across different GPUs and different torch/CUDA builds, and far inside the collapse's own
+4-12% scatter. That control was not designed; it exists because --replicas 8 happened to split one
+multiplier across two hosts.
+
+WHY --trace IS ADDED. Purely additive: it changes what is recorded, not what is computed, so no
+measured quantity moves. The gain is that the SAME branches now yield both S/m and the per-step
+loss trace -- so the central prediction, that the catapult onset and the collapse breakdown are the
+same threshold, is tested on IDENTICAL trajectories instead of by comparing these branches against
+Phase 0e's separate ladder.
+
+WHAT PHASE 0e ALREADY SHOWED, so these two jobs are read against it: the catapult onset at @131900
+is a sharp 9x jump in peak/loss0 between m=20 (6.3) and m=28 (58.1). m=15 and m=20 sit inside that
+bracket and inside Phase 0c's collapse-breakdown bracket (10 < m* <= 30). If they collapse AND do
+not catapult, both thresholds land together in 20 < m* <= 28.
+
+THE --at VALUES ARE STILL CHOSEN TO LAND ON EXISTING SDE-TIMES: m=15 x {200,600,2000} and m=20 x
+{150,450,1500} both give t = 3000, 9000, 30000, which already have members. Same checkpoint, same
+multipliers, same replica count, same predictions as amendment 6 -- only the host and the trace
+flag differ.
+
+COST: ~5.8 h at hyperlolipop's measured 24.5 min per 1000-step replica (from Phase 0e's own job
+timings: 22 min for 3 replicas x 300 steps). The laptop is recorded in CLAUDE.md as prone to
+thermal reboots; each multiplier is its own job with on_fail = continue and skip-if-present, and
+Phase 0e ran 12 jobs overnight without one.
+"""
+
+[[job]]
+id = "p17p0d-B-131900-m15"
+title = "B: m=15, 4 reps, at 200/600/2000 -> t = 3000/9000/30000, traced"
+needs_gpu = true
+guard = "file_exists:/media/maxbrain/DATA/scmd/runs/s37-v2-control/ckpt/step_00131900.pt"
+timeout_s = 21600
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-p17cat"
+argv = ["/home/maxbrain/miniconda3/bin/python", "tools/measure/lr_branches.py", "--run", "s37-v2-control", "--config", "configs/pilot40m-round.toml", "--step", "131900", "--lr-mults", "15", "--replicas", "4", "--at", "200,600,2000", "--trace", "--micro-batch", "16", "--eval-limit", "1024", "--eval-draws", "2", "--device", "cuda", "--out-dir", "/media/maxbrain/DATA/scmd/data/lr_branches/s37-v2-control@131900"]
+
+[[job]]
+id = "p17p0d-B-131900-m20"
+title = "B: m=20, 4 reps, at 150/450/1500 -> t = 3000/9000/30000, traced"
+needs_gpu = true
+guard = "file_exists:/media/maxbrain/DATA/scmd/runs/s37-v2-control/ckpt/step_00131900.pt"
+timeout_s = 21600
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-p17cat"
+argv = ["/home/maxbrain/miniconda3/bin/python", "tools/measure/lr_branches.py", "--run", "s37-v2-control", "--config", "configs/pilot40m-round.toml", "--step", "131900", "--lr-mults", "20", "--replicas", "4", "--at", "150,450,1500", "--trace", "--micro-batch", "16", "--eval-limit", "1024", "--eval-draws", "2", "--device", "cuda", "--out-dir", "/media/maxbrain/DATA/scmd/data/lr_branches/s37-v2-control@131900"]

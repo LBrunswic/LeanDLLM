@@ -1,0 +1,170 @@
+{
+  "_doc": "PRE-REGISTRATION of the `arch` batch \u2014 the depth ladder at equal body capacity, run at the `micro` tier on hyperlolipop. Declared BEFORE any arm draws. This batch RANKS and cannot measure: every arm is --tier micro, which config/hosts/node1.toml does not allow and config/hosts/hyperlolipop.toml allows only because gpu24 refuses this card. No figure here can satisfy a required_measurement and config/gates.toml takes no diff from this track (plan/laptop-architecture-track.md:157).",
+  "arms": [
+    {
+      "accum_steps": 4,
+      "arm": "l5",
+      "d": 304,
+      "depth": 5,
+      "embedding_share": 0.425,
+      "micro_batch": 16,
+      "model_tier": "micro_l5",
+      "ms_per_optimizer_step": 1115,
+      "n_dec": 3,
+      "n_enc": 2,
+      "params_body_m": 6.94,
+      "params_total_m": 12.077,
+      "peak_vram_gb": 10.429,
+      "seed": 0
+    },
+    {
+      "accum_steps": 2,
+      "arm": "l7s0",
+      "d": 256,
+      "depth": 7,
+      "embedding_share": 0.39,
+      "micro_batch": 32,
+      "model_tier": "micro",
+      "ms_per_optimizer_step": 587,
+      "n_dec": 4,
+      "n_enc": 3,
+      "params_body_m": 6.76,
+      "params_total_m": 11.086,
+      "peak_vram_gb": 9.785,
+      "role": "control, and one of the three seed-floor arms",
+      "seed": 0
+    },
+    {
+      "accum_steps": 2,
+      "arm": "l7s1",
+      "d": 256,
+      "depth": 7,
+      "embedding_share": 0.39,
+      "micro_batch": 32,
+      "model_tier": "micro",
+      "ms_per_optimizer_step": 587,
+      "n_dec": 4,
+      "n_enc": 3,
+      "params_body_m": 6.76,
+      "params_total_m": 11.086,
+      "peak_vram_gb": 9.785,
+      "role": "seed floor",
+      "seed": 1
+    },
+    {
+      "accum_steps": 2,
+      "arm": "l7s2",
+      "d": 256,
+      "depth": 7,
+      "embedding_share": 0.39,
+      "micro_batch": 32,
+      "model_tier": "micro",
+      "ms_per_optimizer_step": 587,
+      "n_dec": 4,
+      "n_enc": 3,
+      "params_body_m": 6.76,
+      "params_total_m": 11.086,
+      "peak_vram_gb": 9.785,
+      "role": "seed floor",
+      "seed": 2
+    },
+    {
+      "accum_steps": 8,
+      "arm": "l14",
+      "d": 184,
+      "depth": 14,
+      "embedding_share": 0.311,
+      "micro_batch": 8,
+      "model_tier": "micro_l14",
+      "ms_per_optimizer_step": 2562,
+      "n_dec": 8,
+      "n_enc": 6,
+      "params_body_m": 6.887,
+      "params_total_m": 9.996,
+      "peak_vram_gb": 9.537,
+      "seed": 0
+    },
+    {
+      "accum_steps": 8,
+      "arm": "l20",
+      "d": 152,
+      "depth": 20,
+      "embedding_share": 0.276,
+      "micro_batch": 8,
+      "model_tier": "micro_l20",
+      "ms_per_optimizer_step": 3627,
+      "n_dec": 12,
+      "n_enc": 8,
+      "params_body_m": 6.74,
+      "params_total_m": 9.308,
+      "peak_vram_gb": 12.236,
+      "seed": 0
+    }
+  ],
+  "batch": {
+    "config": "configs/micro.toml",
+    "driver": "tools/sweep.py --batch arch",
+    "effective_batch": 64,
+    "name": "arch",
+    "steps_per_arm": 5276,
+    "why_5276": "2 epochs at steps_per_epoch = ceil(168807/64) = 2638. EQUAL optimizer steps per arm, and optim.schedule_total_steps is set to the same number so each arm anneals over its OWN budget and is scored at its own floor \u2014 GAP-RUNS-019, without which every arm would finish at >= 99.98% of peak LR and the batch would rank an early transient, which is what retired the 2026-08-09 lr and warmup rankings.",
+    "why_per_arm_micro_batch": "64 = micro x accum on every arm, which is the quantity that must be held. The split differs because a 16 GB card forces it: l14 and l20 refuse to allocate at micro 16. Measured, not assumed."
+  },
+  "declared_at": "2026-08-19T12:30:00Z",
+  "declared_at_commit": "76d9883dc2257b1dd5d3df5a8d7e8de7d5406b20",
+  "declared_from": "hyperlolipop, after the pre-flight probes below and before any arm ran its second step",
+  "falsification": {
+    "a_null_is_a_result": "narang2021modifications is the closest setting in the lane \u2014 223M encoder-decoder, span-corruption denoising, iso-parameter, five seeds \u2014 and finds depth 6->24L spanning 0.026 nats, NON-MONOTONE. That is the null hypothesis this batch is run against, not a footnote to it.",
+    "instrument_failed_if": [
+      "the three control seeds do not share a design_sha \u2014 then the arms were scored under different held-out designs and tools/sweep.py's own warning fires; the ranking is void, not close",
+      "the seed floor exceeds the full spread of the four architectures \u2014 then this budget cannot resolve depth at all and the answer is 'unresolved', not a winner",
+      "any arm's realised steps_per_epoch is not 2638 \u2014 then the effective batch was not held",
+      "any arm reports ptr_frac_gold = 0 \u2014 the GAP-RUNS-016 guard; the arm read pointer labels as ordinary tokens and its loss is not comparable"
+    ]
+  },
+  "matched_on": {
+    "body_params": "total - embedding, spanning 6.740M-6.940M = 3.0%. Matching on TOTAL would hand the deep narrow arm a larger body, because the fixed 16,384 vocabulary is a flat tax that shrinks only linearly in d while the body shrinks quadratically.",
+    "data_contract": "lt, ly, lp, k_max, vocab_size are PILOT's on every rung",
+    "enc_dec_ratio": "held in [0.67, 0.75]; the control is 3:4 and l14 is exactly 6:8",
+    "everything_else": "configs/micro.toml as committed \u2014 lr 3e-4, warmup 2000, wd 0.1, ema 0.999, bf16, compile + flex on, dropout_dec 0.0, betas (0.9, 0.95)",
+    "heads": "h = 8 on every rung; head_dim 38/32/23/19"
+  },
+  "not_matched_and_why": {
+    "embedding_share": "0.276 -> 0.425 across the ladder. It CANNOT be held while the body is: both are functions of d and the vocabulary is fixed by the data contract. This is zhao2026mobilellmr1's confound inside this project's own design (configs/micro.toml header; plan/laptop-architecture-track.md section 1), and it is the standing reason a depth ranking from this tier is read with the share beside it, never alone.",
+    "wall_clock": "l20 costs 6.2x the control per optimizer step at near-iso-FLOPs (depth x d^2 is 462k vs 459k). That is occupancy at d = 152, not arithmetic. It is a fact about a 4090 Laptop and is NOT a throughput claim: this host cannot make one."
+  },
+  "preflight": {
+    "ran": "2026-08-19 on hyperlolipop, before this file was written",
+    "run_ids": [
+      "arch-probe-l20b",
+      "arch-probe-l5b",
+      "arch-probe-l14b"
+    ],
+    "what": "every rung built (scmd.model.scmd.build) and then trained 6 real optimizer steps on corpus_v2 at its own micro_batch/accum, reporting 2638 steps/epoch",
+    "what_it_caught": "micro_l20 at the config's shipped micro_batch 32 hits an allocator OOM; l14 and l20 refuse to allocate at 16. Without the probe two of six arms would have died hours into a night."
+  },
+  "prohibitions": [
+    "config/gates.toml takes no diff from this track",
+    "no throughput, MFU, ms/step or peak-VRAM figure from this host is a result",
+    "no arm here is compared to any node1 number (GAP-M7-008: 11 of 200 targets flip across hosts)",
+    "output goes through tools/measure/ and tools/sweep.py, never scmd.eval.cli"
+  ],
+  "ranking_key": {
+    "may_only_shortlist": "plan/P14-tuning/objective.md selection rule 1: held-out NELBO may SHORTLIST and may never CHOOSE. tay2022scale's inversion \u2014 a 143M encoder-scaled model beating a 223M one downstream ON THE WORSE pre-training loss \u2014 is why.",
+    "noise_floor": "the spread of l7s0/l7s1/l7s2, measured in this same batch. Selection rule 2: a delta smaller than that floor is reported as 'unresolved at this budget' and is NOT a ranking. This project has never measured the floor before.",
+    "not_used": "verified pass@k. plan/P14-tuning/objective.md: the ambient zero-parameter floor is 0.2650 and the 47.2M pilot scores 0.10750, so an 11M model's pass@k measures `by aesop`. Confirmation at ambient-complement pass@32 belongs to a promoted candidate at pilot tier, not to this screen.",
+    "primary": "held-out union loss over the complement of the three-way train intersection, tools/measure/heldout_loss.py, --draws 2 --limit 4096",
+    "reported_beside": [
+      "paired z vs the best arm and pairing_gain (tools/sweep.py)",
+      "per-split held-out loss: file, temporal, novel_premises",
+      "each arm's embedding share",
+      "wall clock per arm"
+    ]
+  },
+  "selection_rule_sha": {
+    "plan/P14-tuning/caveats.md": "13f4dfe621fa9776159b086a56c6d7712f26d28740a4eac1bf565155ad81cb6b",
+    "plan/P14-tuning/gates.md": "c984543a8555d8801a9c84ee476774fe63b004c42f1400fcecde95c864c0d9cf",
+    "plan/P14-tuning/grounding.md": "e3e93a6e6c59551c1c71727e204c44a1cdea3c56803c71a8f03e37ca4606dc09",
+    "plan/P14-tuning/objective.md": "82e0ce09e1d9b676c06b93d85bd29a81c7e1ce219430e73e4aff060b3883486e"
+  }
+}

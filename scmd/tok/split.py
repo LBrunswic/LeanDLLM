@@ -33,7 +33,7 @@ import hashlib
 import os
 import random
 from pathlib import Path
-from typing import Final, NamedTuple
+from typing import Any, Container, Final, NamedTuple, Sequence
 
 #: `len(files) // 20`. Not "5%" — the floor matters: 8169 // 20 = 408, and `round(8169 * 0.05)` is
 #: 408 too, but only by luck of this corpus size.
@@ -74,7 +74,13 @@ def corpus_files_glob_order(mathlib_root: str | Path, *, subdir: str = CORPUS_SU
         raise FileNotFoundError(
             f"{root} is not a directory. `mathlib_root` must be the mathlib PACKAGE root (the "
             f"directory containing {subdir}/), not the {subdir}/ subtree itself.")
-    return sorted(glob.glob(os.path.join(str(root), "**", "*.lean"), recursive=True))
+    # `isfile` BECAUSE A DIRECTORY CAN BE NAMED `*.lean` AND ONE IS. `glob` matches directories,
+    # and `CBirkbeck/LeanBridge` ships `LeanBridge/Mathlib/Units.lean/` as a DIRECTORY — which
+    # `read_text` then raises `IsADirectoryError` on. Never reachable from mathlib, so mathlib's
+    # 8,169 files, its glob ORDER and the 76acfc79 split sha are all unmoved by this filter; it
+    # only became reachable when a non-mathlib source root was enumerated for corpus_v4.
+    return sorted(f for f in glob.glob(os.path.join(str(root), "**", "*.lean"), recursive=True)
+                  if os.path.isfile(f))
 
 
 def seed0_split(mathlib_root: str | Path, *, subdir: str = CORPUS_SUBDIR) -> Split:
@@ -84,5 +90,45 @@ def seed0_split(mathlib_root: str | Path, *, subdir: str = CORPUS_SUBDIR) -> Spl
     rng.shuffle(files)
     cut = len(files) // HOLDOUT_DIVISOR
     split = Split(tuple(Path(f) for f in files[cut:]), tuple(Path(f) for f in files[:cut]))
+    split.assert_disjoint()
+    return split
+
+
+def seed0_split_multi(sources: Sequence[Any], *, exclude: Container[str] = ()) -> Split:
+    """The union of each source's OWN seed-0 split. corpus_v4's tokenizer trains on this.
+
+    PER SOURCE, NEVER ONE SHUFFLE OVER THE CONCATENATION, and the reason is `[S20]`'s and is the
+    same one `file_split_multi` gives for the corpus splits: a global shuffle renumbers mathlib's
+    draw, so mathlib's 408 holdout files stop being the 408 that `[S4]`'s chars/token and `[S20]`'s
+    `holdout_file_count = 408` are measured on. Splitting inside each source and unioning keeps
+    every source's own partition intact, so mathlib's half of this split is BYTE-IDENTICAL to
+    `seed0_split(mathlib_root)` — asserted by test, not argued.
+
+    `exclude` names sources to leave out entirely. corpus_v4 passes `{"linglib"}`: the maintainer's
+    2026-08-22 decision, and it is 564 of the 667 codepoints ms16k cannot represent, so a v4
+    tokenizer trained WITH it would spend its alphabet on CJK, Hiragana and Cyrillic that the corpus
+    then does not contain (`config/sources/v4-exclusions.json`).
+
+    Each source contributes through its own `package_root`/`subdir`, so a package whose directory
+    differs in case from its lake name is handled by the same rule `module_name_of` uses.
+    """
+    train: list[Path] = []
+    holdout: list[Path] = []
+    for src in sources:
+        name = getattr(src, "name", "")
+        if name in exclude:
+            continue
+        root = Path(getattr(src, "package_root", ""))
+        sub = getattr(src, "subdir", "") or CORPUS_SUBDIR
+        if not (root / sub).is_dir():
+            # A configured source whose tree is absent is SKIPPED here rather than raised on: the
+            # tokenizer is trained from whatever the host holds, and the corpus build is where a
+            # missing source becomes an accounting failure (`source_exclusions`). Raising here
+            # would make the tokenizer refuse for a reason that belongs to a different pass.
+            continue
+        one = seed0_split(root, subdir=sub)
+        train.extend(one.train)
+        holdout.extend(one.holdout)
+    split = Split(tuple(train), tuple(holdout))
     split.assert_disjoint()
     return split

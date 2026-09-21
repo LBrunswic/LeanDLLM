@@ -74,7 +74,14 @@ def scan_one(row: dict[str, Any], deps: list[str], universe: Any) -> dict[str, A
             "missing": list(outside)[:16], "n_missing": len(outside)}
 
 
-def _rows(cfg: Any, *, limit: int, seed: int, names: set[str] | None):
+#: The shard this pass is about. Named once here rather than spelled at three call sites, so
+#: `_corpus_inputs` and `ShardReader` cannot drift onto different corpora — which is exactly
+#: the shape A11 is about.
+SHARD: str = "corpus_v2"
+
+
+def _rows(cfg: Any, *, limit: int, seed: int, names: set[str] | None,
+          shard: str = "corpus_v2"):
     """`(record, deps)` pairs. Streams `records.jsonl` once and joins `deps.jsonl` in memory."""
     import argparse as _ap
 
@@ -82,7 +89,11 @@ def _rows(cfg: Any, *, limit: int, seed: int, names: set[str] | None):
     from scmd.data.cli import _corpus_inputs  # noqa: PLC2701
     from scmd.tok.corpus import iter_blocks, load_deps
 
-    _c, records, deps_path = _corpus_inputs(_ap.Namespace(host=cfg.name, records="", deps=""))
+    # A11: the SHARD names its own inputs. Passing it is what stops this pass reading
+    # corpus_v2's artifacts under another shard, exit 0, with the error invisible in the
+    # headline figures (`doc/corpus-review-2026-08-19.md` §8, five instruments).
+    _c, records, deps_path = _corpus_inputs(
+        _ap.Namespace(host=cfg.name, records="", deps="", shard=shard))
     by_decl = load_deps(deps_path)
     out = []
     for d in iter_blocks(records):
@@ -124,15 +135,15 @@ def main() -> int:
         from scmd.data.shard import ShardReader
 
         gate = _gate_thresholds("S16")
-        reader = ShardReader(cfg.shard_root / "corpus_v2")
-        rows = probe_targets(reader.decls, load_assignment(cfg.shard_root / "corpus_v2"),
+        reader = ShardReader(cfg.shard_root / SHARD)
+        rows = probe_targets(reader.decls, load_assignment(cfg.shard_root / SHARD),
                              split=str(gate["pass1_probe_split"]),
                              n=int(gate["pass1_probe_targets"]), seed=0, side="test")
         names = {reader.decls[i] for i in rows}
         print(f"eval draw: {len(names)} distinct target names", file=sys.stderr)
 
     t0 = time.time()
-    pairs = _rows(cfg, limit=0 if (args.all or args.eval_draw) else args.n,
+    pairs = _rows(cfg, shard=SHARD, limit=0 if (args.all or args.eval_draw) else args.n,
                   seed=args.seed, names=names)
     print(f"{len(pairs)} rows to scan ({time.time() - t0:.1f}s to load)", file=sys.stderr)
 

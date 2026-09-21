@@ -1,0 +1,59 @@
+\section{Deferred proofs and counterexamples}
+\label{app:proofs}
+
+\paragraph{Proof of Theorem~\ref{thm:union}.}
+$\datadist(y_T = x_T \mid s) = 1 - \datadist\big(\bigcup_{p} \{y_p \neq x_p\} \mid s\big)
+\ge 1 - \sum_p \datadist(y_p \neq x_p \mid s) \ge 1 - \sum_p \epsilon_p$ (Bonferroni).
+\qed
+
+\paragraph{Proof of Proposition~\ref{prop:mixture}.}
+Coherence requires every discriminating draw to land in the same mode. At a position where the
+surviving modes are pairwise distinct, the marginal mass of mode $j$'s token is exactly
+$\modew{j|s}$, and draws are independent across positions, so the probability that all $k_d$
+discriminating draws select mode $j$ is $(\modew{j|s})^{k_d}$; agreement positions never
+disagree. Summing over $j$ gives the claim. When some positions are only partially
+discriminating, group modes into classes with identical $T$-restriction: the same argument gives
+$P(\text{coherent}) \ge \sum_g W_g^{\,k_d}$ over class weights $W_g$, with equality under
+pairwise distinctness. \qed
+
+\paragraph{Proposition~\ref{prop:greedy}, details.}
+Marginals: at $p$, $a$ carries $0.52$; at $q$, $b_3$ carries $0.48$ against $0.26$ each for
+$b_1, b_2$. The greedy pair $(a, b_3)$ appears in no mode. The sampled coherence is the product
+mass of the three coherent pairs, $0.52{\cdot}0.26 + 0.52{\cdot}0.26 + 0.48^2 = 0.5008$. (Note
+$\sum_j \modew{j}^2 = 0.3656$ is only Proposition~\ref{prop:mixture}'s lower bound here: its
+pairwise-distinctness hypothesis fails at the shared token $a$.) With two positions, at least
+three modes are required: for two modes with $\modew{1} \neq \nicefrac12$ the heavier mode's
+token is the argmax at every position and the plurality pair is that mode. \qed
+
+\paragraph{Proof sketch of Theorem~\ref{thm:tc}.}
+By the chain rule over globs, $\log \datadist(y) - \log q(y) = \sum_t \big[\log
+\datadist(y_{T_t} \mid s_t) - \sum_{p \in T_t} \log \datadist(y_p \mid s_t)\big]$; taking
+$\mathbb{E}_{y \sim \datadist}$ and conditioning on $s_t$ makes each term a conditional total
+correlation. Adaptivity is benign because $T_t$ is a function of $s_t$. \qed
+
+\paragraph{Proof of Theorem~\ref{thm:order}.}
+$I(M; y_p \mid s) = \ent{y_p \mid s} - \ent{y_p \mid M, s}$ and $y_p$ is a deterministic function
+of $M$, so the second term vanishes. The expected posterior-entropy drop from observing $y_p$ is
+exactly this mutual information; maximizing it per step is greedy information gain. \qed
+
+\paragraph{Failure of the entropy supermartingale under product-sampled globs.}
+Take three mode groups with weights $(0.45,\; 0.10 \text{ spread over } 64 \text{ modes},\;
+0.45)$ and $T$-restrictions $(a,c), (a,d), (b,d)$ respectively. The prior mode-posterior entropy
+is $1.365$ nats. Conditioned on a \emph{coherent} product-sampled commit of both positions, the
+posterior lands on the diffuse middle group with probability $0.379$, giving expected posterior
+entropy $0.379 \cdot \ln 64 = 1.578 > 1.365$: the product law tilts toward the group whose
+tokens are marginally popular, not probable. Under true-joint sampling the expected posterior
+entropy is $0.416$, decreasing as the theorem for sequential decoding requires. This is why
+\S\ref{sec:theory}'s marker is a theorem only for the sequential prefix and an empirical,
+pre-registered prediction for globbed steps. \qed
+
+\section{Reproducibility}
+\label{app:repro}
+
+All verified pass@$k$ figures use the unbiased estimator of \citet{chen2021codex}; per-draw
+seeding makes every campaign's draw $d$ a function of $(\text{seed}, d)$ alone, so arms share
+exact common-random-number controls. Code, corpus-construction pipeline, pre-registration
+files (thresholds and predictions committed before the measurements they gate), and all
+evaluation artifacts will be released upon de-anonymization.
+
+% bib keys used: chen2021codex

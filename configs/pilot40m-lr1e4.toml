@@ -1,0 +1,41 @@
+# pilot40m-lr1e4 — ARM 2 OF THE SCHEDULE ROUND. THE PEAK LEARNING RATE, AT RUN LENGTH.
+#
+# THIS ARM EXISTS BECAUSE TWO INSTRUMENTS DISAGREE AND NEITHER IS VALID FOR A 100-EPOCH RUN.
+#
+#   * `[S37]`'s screen ranks 1e-4 WORSE than 3e-4 by +0.0379 / +0.0388 / +0.0363 nats on three
+#     seeds — a large, sign-consistent, replicated result. It was measured over 21,104 steps: a
+#     COMPLETED cosine, which is what makes it the first valid sweep this project has run, but a
+#     completed cosine over EIGHT epochs. A learning rate one third of the incumbent's, given one
+#     twelfth of the incumbent's steps, is under-trained by construction, and "under-trained at 8
+#     epochs" is the expected reading of that row rather than a surprise.
+#   * P17's Phase 0 branch ladder reads the other way. At step 131,900 of `s37-v2-control`, a
+#     constant-eta branch at m = 0.3 (that is, 0.9e-4) beat m = 1 by 0.013426 nats on RAW weights,
+#     replicated on two checkpoints. That headline is WITHDRAWN — `doc/p17-lr-schedule.md`, under
+#     amendment 25's pre-registered rule — because it does not survive EMA scoring, which is the
+#     object a run deploys. What the withdrawal does NOT establish is that 3e-4 is right: every
+#     point in that campaign is a branch of at most 3,000 steps from a frozen checkpoint, and the
+#     page's own last line says the schedule question "needs a run, not a branch".
+#
+# SO THE TWO READINGS ARE BOTH ABOUT SOMETHING OTHER THAN THIS ARM, and the disagreement cannot be
+# resolved by re-reading either. One 100-epoch run at 1e-4 settles it, and it settles it in the
+# direction the project needs either way: if 1e-4 wins, the incumbent has been 3x too fast for the
+# budget since S9; if 3e-4 wins, the screen transfers across a 12.5x budget change, which is itself
+# the most useful thing this project could learn about its own cheapest instrument.
+#
+# THE FLOOR MOVES WITH THE PEAK, AND THAT IS NOT A SECOND KNOB. `floor_lr` is the cosine's endpoint
+# and the incumbent's ratio is exactly 10:1 (3e-4 -> 3e-5). Holding the floor at 3e-5 against a
+# 1e-4 peak would make this arm a 3.33:1 schedule and confound "lower peak" with "shallower decay".
+# 1e-5 preserves the shape and changes only the scale, which is what the arm is named for.
+#
+# EVERYTHING ELSE IS THE INCUMBENT. `include` is `pilot40m-tuned.toml`: beta2 0.999, warmup 2000,
+# 100 epochs, cosine, corpus_v2, seed 0 — so the control is the completed `s37-tuned-pilot`.
+#
+# WARMUP IS NOT RESCALED, deliberately. `ma2021warmup`'s rule sizes warmup from `beta2` and not
+# from the peak, and `beta2` does not move here. Rescaling it would put a second change in the arm.
+
+include = "pilot40m-tuned.toml"
+
+[optim]
+peak_lr = 1e-4
+floor_lr = 1e-5
+warmup_steps = 2000

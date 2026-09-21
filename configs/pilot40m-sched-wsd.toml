@@ -1,0 +1,50 @@
+# pilot40m-sched-wsd — ARM 1 OF THE SCHEDULE ROUND. THE SHAPE, AND NOTHING ELSE.
+#
+# WHY THIS ARM EXISTS. `optim.schedule_shape = "wsd"` landed inert in `c379769` and has never been
+# run at any budget on any host. Every schedule comparison this project owns is cosine-vs-cosine:
+# `[S37]`'s twelve-arm screen moved `peak_lr`, `warmup_steps`, `beta2`, `dropout_dec` and `p_tac`
+# and left the SHAPE fixed; P17's Phase 0 ladder multiplied a constant eta on 100-to-3000-step
+# branches from a frozen checkpoint, which is a local response and not a schedule at all; and the
+# 2026-08-09 `lr`/`warmup` batches were void under GAP-RUNS-019. So the shape is the one axis in
+# `[optim]` with no measurement of any kind behind it, at either horizon.
+#
+# AND THERE IS A MECHANISM, NOT JUST AN ABSENCE. A 100-epoch cosine spends its last third at a
+# learning rate below 1e-4 on a corpus it has already seen ~70 times. That is the regime where
+# `muennighoff2023scaling`'s repetition penalty and small-step memorisation compound: the model is
+# no longer being pushed out of the minima it has already found, and the only thing left to fit is
+# the corpus itself. WSD holds `peak_lr` for the first 80% and then decays over the last 20%, so
+# the same total budget spends 6.3x less of itself in the low-eta tail — and its intermediate
+# checkpoints are taken at PEAK rather than part-way down a cosine, which is the other half of the
+# case (`hagele2024cooldown`: a stable phase can be branched and annealed from at any point).
+#
+# THE FRACTION IS MEASURED FROM THE TWO SCHEDULES, not asserted. The incumbent cosine spends
+# **34.0%** of its 263,800 steps below 1e-4 and first crosses it at epoch 66.2; this arm spends
+# **5.4%** below 1e-4 and first crosses it at epoch 94.8. That is a **6.3x** reduction in the
+# low-eta tail at an identical budget, identical peak and identical floor, and it is the whole
+# difference between the two arms.
+#
+# WHAT IS HELD FIXED. Everything. `include` is `pilot40m-tuned.toml`, which is `s37-tuned-pilot`'s
+# own config byte for byte apart from the two keys below, so this arm's control is a completed
+# 100-epoch run that already exists and does not need to be re-spent. `peak_lr` stays 3e-4,
+# `floor_lr` 3e-5, `warmup_steps` 2000, `beta2` 0.999, `epochs` 100, corpus_v2, seed 0.
+#
+# DECAY_FRAC = 0.2 IS `hu2024minicpm`'s AND `hagele2024cooldown`'s OWN RANGE, not a choice made
+# here: both report the cooldown fraction mattering little across roughly 10-20% and both use the
+# upper end when the run is long. `decay_shape = "linear"` is the default and the simplest of the
+# three the code offers; picking `sqrt` after seeing a linear result would be the move WR-20
+# refuses, so the shape of the decay is fixed here with the fraction.
+#
+# WHAT WOULD MAKE THIS ARM UNREADABLE. `cooldown_beta2` is deliberately NOT set. It is a second
+# knob and it would land inside the only window this arm is about.
+
+include = "pilot40m-tuned.toml"
+
+[optim]
+# Restated at their shipped values so this block is the whole schedule rather than a diff.
+peak_lr = 3e-4
+floor_lr = 3e-5
+warmup_steps = 2000
+schedule_shape = "wsd"
+decay_frac = 0.2
+decay_shape = "linear"
+cooldown_beta2 = 0.0

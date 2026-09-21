@@ -1,0 +1,12 @@
+# pilot40m-combo — S31's "furthest extent" arm: library-graph message passing AND the sig-bag
+# channel in one model (`pilot_gnnsig`, +2.78% params — over the single-channel ~2%, disclosed at
+# the TIERS block). First to cut under hardware trouble ([S31]'s pre-registered cut order). If the
+# screen promotes the token-suffix tele form instead of the bag, the combo becomes
+# `pilot40m-gnn.toml` + the sig shard (a two-key `--set` recorded in the queue toml), and this
+# file stays as the bag-form combo it names.
+
+include = "pilot40m.toml"
+
+[run]
+tier = "pilot40m-combo"
+model_tier = "pilot_gnnsig"

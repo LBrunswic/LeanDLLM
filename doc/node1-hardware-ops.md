@@ -103,6 +103,13 @@ node1's real LAN address is **192.168.1.200** (`eno2`). `ssh maxbrain@192.168.1.
 
 ## 3 · The 2026-08-07 fault, and how to read it
 
+> **RESOLVED 2026-08-24, AND THE CARD IS BACK — read §3a before acting on anything below.** The
+> GPU half of this section was the **12VHPWR connector**, found by physical inspection, and the
+> card has since been repaired and reinstalled. The ranked causes below are kept unedited because
+> they were the right list — §3a explains why the *first draft's timing argument* was wrong even
+> though the ranking was right — but **do not open the box on the strength of item 1**. The memory
+> half (Q-Code 52, the AC cut) is genuinely still open and §3a says so.
+
 Two deaths in five days. **The first, 2026-08-03, was the maintainer tinkering with the machine**
 and is not a fault. **The second was real and is still unexplained.**
 
@@ -138,6 +145,65 @@ at the top. There is no misconfiguration to blame.
 dual-rank 48 GB is the demanding end for a Raptor Lake IMC, which is where a degraded one fails
 first); reseat/replace the 12VHPWR and PSU cabling, then the PSU itself. **Read §1 first** — those
 last two mean opening the box, and the first two mean entering the BIOS.
+
+## 3a · What it actually was, and the state the card came back in (2026-08-24 → 2026-09-06)
+
+**The cause is the 12VHPWR connector.** After a third episode on 2026-08-24 (three faults inside
+one calendar day — the longest clean GPU window that day was 1 h 48 m) the maintainer opened the
+connector and found **four burnt male pins on the cable plug with the surrounding plastic melted**,
+copper visually intact, and **melted plastic inside the female receptacle on the card**. That is
+the documented RTX 4090 failure mode and it is the proximate cause of every GPU episode in §3 and
+in the escalation table.
+
+- **It explains the AER signatures.** A card browning out mid-transaction emits truncated TLPs and
+  stops returning flow-control credits — exactly the `MalfTLP` + `RxOF` pair the logs storm with.
+  The link errors are a *consequence* of the power fault, not an independent PCIe problem.
+- **It explains the escalation arithmetically.** Six 12V pins rated ~9.2 A each carry 37.5 A at
+  450 W. With four compromised the remaining two see ~18 A, about double rating; contact resistance
+  rises, which raises heat, which raises resistance. That runaway is why the interval collapsed
+  from 16 days to under three hours.
+- **"Copper looks fine" is not reassurance.** Housings are PBT/nylon melting at ~220–260 °C and
+  copper shows no visible change until far higher. **The plastic is the thermometer.**
+- **The one reasoning error worth carrying forward:** a degrading resistive joint fails on
+  **current slew**, not on mean watts. An episode arriving at an idle→load transition rather than
+  at a power peak looks exculpatory for the power path and is in fact the signature — `dI/dt` is
+  maximal at clock ramp. Read a connector fault by the transition, never by the power column.
+
+**The card was repaired and returned with a higher-quality connector, and the return state is
+measured** (node1, 2026-09-06, `references/gpu/notes/sustained.md` §7 / finding 25):
+
+| what | reading |
+|---|---|
+| sustained bf16 8192³ GEMM, **warm** | **160.7 TFLOPS** over 48.6 s against node1's pinned **161** |
+| at load | 449.27 W of 450 W · SM 2,490 MHz · 73 °C |
+| AER errors / `Xid` since the 2026-09-05 boot | **0 / 0** |
+| driver · VBIOS | 610.43.02 (the pin, unchanged) · 95.02.18.80.94 |
+| `make doctor` | clean — all twelve tiers, Lean green at 8,176 oleans, 51.3 TB free |
+
+**Warm the card before believing a throughput number.** A cold pass reads ~52 TFLOPS; that is
+clock ramp, not damage.
+
+**The link is Gen4 x8 of a max x16, and it is not a seating fault.** x8 after a card is removed,
+repaired and reinstalled is the classic partial-seat symptom, so it was checked: the Raptor Lake
+CPU PEG is **bifurcated x8/x8** because the CPU-attached M.2 slot holds a Crucial T710 NVMe
+(`00:01.1` → `02:00.0`). Nothing is loose. It costs this workload approximately nothing — the
+160.7 TFLOPS is the evidence, and training is compute-bound at MFU 0.57 with weights resident.
+
+**What is NOT closed, and must not be closed by association.** The **Q-Code 52 POST
+memory-initialisation failures** and the **AC-cut requirement** that cleared them are not explained
+by the connector. The CPU/IMC hypothesis survives for those alone, and the Memtest86+ /
+DRAM-downclock discriminators in §3's list are **still owed**. They were never GPU hypotheses, so
+they are not a reason to withhold GPU work — but if a POST memory failure recurs, it is not the
+connector and §3's item 2 is where to start.
+
+**One operational rule from the incident, and it cost two jobs.** `results_from_log` treats
+`failed` as terminal, so a queue left running against a dead card marks every remaining GPU job
+`failed` at ~17 s each and then **skips** them on resume. Stop the supervisor the moment the card
+is gone, and recover with a fresh follow-up queue carrying only the owed jobs — never a re-run
+against the poisoned log. And run `nvidia-bug-report.sh` **as root before the NVIDIA module is
+unloaded**; four of five episodes lost their crash dump to the reboot.
+
+---
 
 ### Four things this taught that generalise
 

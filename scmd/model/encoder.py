@@ -69,6 +69,8 @@ class Encoded:
     #: `(B, Lt + K·Lp)` bool, `True == real key`.
     mem_mask: Tensor
     #: `(B, K, d)` — the masked-mean pointer key per slot. Exactly zero for a padded slot.
+    #: `(B, K, 2d)` under `ScmdConfig.dual_key`, the two halves being `[text ; signature]`; a padded
+    #: slot is exactly zero in BOTH halves, which is what keeps "zero pooled means absent" true.
     pooled: Tensor
     #: `(B, K)` bool — which slots exist for this example. The pointer head turns `False` into `-inf`.
     slot_mask: Tensor
@@ -107,9 +109,16 @@ class SetEncoder(nn.Module):
     """
 
     def __init__(self, *, vocab_size: int, d: int, h: int, n_layers: int, lt: int, lp: int,
-                 final_norm: bool = True) -> None:
+                 final_norm: bool = True, sig_split_id: int | None = None,
+                 null_channel: bool = False) -> None:
         super().__init__()
         self.d, self.lt, self.lp = d, lt, lp
+        #: `None` is the shipped model, bit for bit — no extra parameter, no extra tensor op, and
+        #: `pooled` stays `(B, K, d)`. An id splits every slot there and pools the halves apart.
+        self.sig_split_id = sig_split_id
+        #: The attribution control: split at a marker that is treated as never present, so stream A
+        #: is the flat masked mean and stream B is `no_sig` everywhere. See `ScmdConfig`.
+        self.null_channel = bool(null_channel)
         self.emb = nn.Embedding(vocab_size, d)
         self.pos_enc = nn.Embedding(max(lt, lp), d)
         self.seg = nn.Embedding(2, d)          # 0 = TARGET, 1 = BASE premise
@@ -119,6 +128,21 @@ class SetEncoder(nn.Module):
         # is the pointer head's key and its scale would otherwise be a function of `n_layers`. That
         # would make fix 6's init band a property of encoder depth rather than of the head.
         self.final_norm = nn.LayerNorm(d) if final_norm else nn.Identity()
+        if sig_split_id is not None:
+            #: THE SECOND HALF OF A SLOT WHOSE SUFFIX WAS TRUNCATED AWAY. Measured over every
+            #: shipped sig shard: 0.9694 of slots carry the marker, and the 3.06% that do not are
+            #: EXACTLY the slots whose text alone reached the 72-token budget — survival is 1.0000
+            #: below it, and the missing set is identical across the d8/tele/cdepth families, so it
+            #: cannot confound one channel against another.
+            #:
+            #: WHY A LEARNED CONSTANT AND NOT ZERO. `masked_mean` returns exactly zero for an empty
+            #: group, and zero is what a PADDED slot pools to — the fix-2 ambiguity, one layer down
+            #: and in half the vector. Worse, `ptr_k` SUMS the two halves, so "no suffix" and "no
+            #: slot" would arrive at the head as the same input, and the model would learn
+            #: `B == 0 => the text was long`: a LENGTH signal delivered through the channel that is
+            #: supposed to carry STRUCTURE, which is the confound the null-channel arm exists to
+            #: catch. One `d`-vector costs 512 parameters at pilot width and is nameable in a report.
+            self.no_sig = nn.Parameter(torch.zeros(d))
 
     def forward(self, target: Tensor, target_mask: Tensor, premise: Tensor,
                 premise_len: Tensor, premise_mask: Tensor) -> Encoded:
@@ -139,7 +163,29 @@ class SetEncoder(nn.Module):
         if lp != self.lp:
             raise ValueError(f"premise slot width {lp} != Lp {self.lp}")
         tok_mask = lengths_to_mask(premise_len, lp) & premise_mask.unsqueeze(-1)
-        if bool(((premise_len > 0) != premise_mask).any()):
+        sep_at: Tensor | None = None
+        bad = (premise_len > 0) != premise_mask
+        if self.sig_split_id is not None:
+            # THE FIRST-OCCURRENCE INDEX, WITHOUT A LOOP AND WITHOUT A BRANCH. `cumsum == 0` is True
+            # exactly on the tokens BEFORE the first marker, so its row-sum IS that index — and it
+            # is `lp` when there is no marker at all, which makes the truncated-suffix fallback
+            # arrive for free (`pos < lp` is every real token, `pos > lp` is none) instead of as a
+            # second `where`. Every shape here is static, so dynamo traces the whole block and the
+            # only graph break in this method stays the deliberate one below.
+            if self.null_channel:
+                # THE CONTROL: the marker is not looked for. `sep_at = lp` is the same value the
+                # first-occurrence index takes when no marker exists, so this reuses the fallback
+                # path exactly rather than adding a second one — every slot's stream A is the whole
+                # slot and every stream B is `no_sig`.
+                sep_at = torch.full((b, k), lp, dtype=torch.long, device=premise.device)
+            else:
+                is_sep = (premise == self.sig_split_id) & tok_mask
+                sep_at = (is_sep.to(torch.int32).cumsum(dim=2) == 0).sum(dim=2)
+            # A slot whose marker is its FIRST token has an empty TEXT half, which pools to exactly
+            # zero — the padding signature again. Folded into the SAME reduction as the fix-2 check
+            # so the sync count does not change.
+            bad = bad | ((sep_at == 0) & premise_mask)
+        if bool(bad.any()):
             # THIS LINE IS A GRAPH BREAK UNDER `torch.compile`, AND IT IS LEFT IN. `bool(...)` on a
             # device tensor is a data-dependent Python branch: dynamo cannot trace it, so it splits
             # `Scmd.encode`'s graph here and the call syncs the stream. It was already a sync in the
@@ -153,9 +199,17 @@ class SetEncoder(nn.Module):
             # head is asked to select between a premise and an absence. `scmd.data.assemble` raises
             # on a distractor with no tokens for the same reason; this is the same invariant checked
             # where the tensors are, because a hand-built batch never goes through `assemble`.
+            if bool(((premise_len > 0) != premise_mask).any()):
+                raise ValueError(
+                    "premise_mask disagrees with premise_len > 0. A real slot with no tokens is "
+                    "indistinguishable from padding once pooled; fix the batch, not the mask."
+                )
+            # We are already on the raising path, so the extra sync costs nothing.
             raise ValueError(
-                "premise_mask disagrees with premise_len > 0. A real slot with no tokens is "
-                "indistinguishable from padding once pooled; fix the batch, not the mask."
+                f"a real slot begins with the split token (id {self.sig_split_id}), so its TEXT "
+                "half is empty and pools to exactly zero — the same vector a padded slot pools to. "
+                "A sig suffix is appended after the rest and can never be first; a batch where it "
+                "is names the wrong `sig_split_id` or the wrong tokenizer."
             )
 
         if target.shape[1] > self.pos_enc.num_embeddings:
@@ -179,7 +233,23 @@ class SetEncoder(nn.Module):
         xt = self.final_norm(xt)
         xp = self.final_norm(xp)
 
-        pooled = masked_mean(xp, flat_tok_mask, dim=1).view(b, k, self.d)
+        if sep_at is None:
+            pooled = masked_mean(xp, flat_tok_mask, dim=1).view(b, k, self.d)
+        else:
+            flat_sep = sep_at.reshape(b * k, 1)
+            at = torch.arange(lp, device=premise.device).unsqueeze(0)
+            # The marker itself is in NEITHER half. Averaging it into one side would make that
+            # side's mean a function of the other side's existence, which is the dilution this
+            # readout exists to remove, reintroduced at one token.
+            text = masked_mean(xp, flat_tok_mask & (at < flat_sep), dim=1)
+            sig_mask = flat_tok_mask & (at > flat_sep)
+            sig = masked_mean(xp, sig_mask, dim=1)
+            sig = torch.where(sig_mask.any(dim=1, keepdim=True), sig, self.no_sig.to(sig.dtype))
+            # THE PAD CONTRACT, RESTATED OVER THE CONCATENATED VECTOR. `text` is already exactly
+            # zero for a padded slot because `masked_mean` says so; `no_sig` would not be, so it is
+            # masked back. `SlotGraphRefiner` re-multiplies by `keep` for the same reason.
+            live = flat_tok_mask.any(dim=1, keepdim=True).to(sig.dtype)
+            pooled = torch.cat([text, sig * live], dim=-1).view(b, k, 2 * self.d)
         mem = torch.cat([xt, xp.view(b, k * lp, self.d)], dim=1)
         mem_mask = torch.cat([target_mask, flat_tok_mask.view(b, k * lp)], dim=1)
         return Encoded(mem=mem, mem_mask=mem_mask, pooled=pooled, slot_mask=premise_mask)

@@ -1,0 +1,158 @@
+# ws-rtx5080-bottom, CARD 0. The attribution control's second seed, then the ceiling sweep's three
+# missing points. ~15 h.
+#
+# CARD 0 SPECIFICALLY, and the ordering is the reason. `s34-null-s0` ran here; its seed-1 twin must
+# run here too. `[S34.promotion]`'s rule is "the sign agrees across both seeds", and putting the two
+# seeds on two cards would price the CARD as well as the seed — the same mistake the attribution
+# queue refuses in writing ("a null arm trained here against twins trained there would price the
+# host as well as the switch"). Card 1 is open now and takes the single-arm work instead.
+#
+# JOB 1 IS A STOPPING RULE ON A LIVE 101 h BATCH. `s34-null-s1` completes the attribution triple. If
+# `[S34.promotion]` branch C fires (`delta_null >= 0.75 x delta_dual` on both seeds, or `delta_split`
+# failing the test `delta_dual` passed), the three-arm pilot batch on ws-rtx4090 is KILLED, its
+# checkpoints discarded, and the `-dual` tiers come back out of `tiers_allowed`. That is why it runs
+# before anything else here.
+#
+# JOBS 2-7 COMPLETE A CURVE THAT WAS ABANDONED MID-FLIGHT. `plan/queue/2026-08-22-node1-ceiling-
+# phase1.toml`'s row 3 — pass@32 by checkpoint, "when was pass@k learned" — is 2 of 5 points built:
+# `sweep-ep016` and `sweep-ep040` exist, and `ep1`/`ep4`/`ep70` were among 23 jobs a cascade
+# cancelled when `ceil-afp-32` failed. The recovery queue re-ran 26 jobs and missed these seven.
+#
+# THE VRAM IS UNPROVEN AT MAIN TIER ON A 16 GB CARD AND THE FIRST JOB SAYS SO. node1 drew these at
+# `--chunk 4` on 24 GB; the PILOT tier already OOM'd here at `--chunk 8`. Main-150M is 3x the
+# parameters and 2x the vocabulary, so the ladder starts at 2 and the probe is a real job rather
+# than an assumption. `--per-draw-seed` is in every argv, which is what makes the chunk size safe
+# for the RESULT: draw d is a function of (seed, d), not of position in the stream.
+#
+# VERIFICATION RUNS HERE TOO, because this box has Lean now (ladder green 2026-08-28, and 12,800
+# candidates cross-verified against node1 at 1.000000 on the verified flag). `repl_pool_solo` is 4
+# on this host and the pool caps are passed explicitly: 62 GB of RAM is shared with card 1's jobs
+# and with the owner's desktop.
+#
+# Run:  setsid nohup python -m scmd.pm.supervisor run \
+#           --queue plan/queue/2026-08-30-ws5080-gpu0-attribution-and-ceiling.toml \
+#           --log /home/jiaming/scmd/pm/queue-log-gpu0.jsonl \
+#           >/home/jiaming/scmd/pm/supervisor-gpu0.log 2>&1 &
+
+schema = 1
+name = "2026-08-30-ws5080-gpu0-attribution-and-ceiling"
+created_at = "2026-08-30T14:30:00.000Z"
+until = "2026-09-02T00:00:00.000Z"
+note = "card 0: the attribution triple's seed 1 (a stopping rule on the 4090's 101 h batch), then the three missing pass@32 sweep points at main tier with a VRAM ladder."
+
+# `s34-null-s1` IS NOT A JOB HERE, AND THAT IS A CORRECTION MADE BEFORE LAUNCH RATHER THAN AFTER.
+# I wrote it as job 1 and then read the box: `plan/queue/2026-08-30-ws5080-s34-attribution.toml`
+# ALREADY carries both seeds, its supervisor is still alive, seed 0 finished at 14:59Z and it
+# started seed 1 by itself. Two supervisors owning one job would not have merely duplicated work —
+# `needs_gpu = false` means neither takes the lease, so both would have spawned a trainer and the
+# second would have died on `GpuBusy` against a lock held on the first's behalf. The older queue
+# owns it; this one starts when that one drains.
+#
+# SEED 0 HAS ALREADY ANSWERED, and it answers BRANCH A — STRUCTURE. Paired bootstrap over the 3,080
+# held-out declarations all three arms share, on the d8 shard, design_sha f4bd63a87fc0:
+#     null - tok   +0.001493  CI [-0.004595, +0.007504]   <- INCLUDES ZERO. The placebo is a placebo.
+#     dual - null  +0.105119  CI [+0.095682, +0.114905]   <- the split
+#     dual - tok   +0.106611  CI [+0.098548, +0.114918]
+# |delta_null| is 1.4% of delta_dual against a 25% bar, and inside the 0.0074 floor. The wider
+# pointer key buys nothing, exactly as a constant second half must when it cancels in a slot
+# ranking. Seed 1 supplies the sign-agreement half; until it lands the batch on ws-rtx4090 runs
+# under a stopping rule that has so far pointed the other way.
+
+# THE PROBE, and it costs four minutes to save two hours. `--limit-targets 2` draws two targets at
+# main tier; if `--chunk 2` OOMs here, every job below would have died the same way an hour in.
+[[job]]
+id = "ceil-vram-probe"
+title = "does main-150M sampling fit on a 16 GB card at chunk 2? two targets, then we know"
+needs_gpu = true
+timeout_s = 3600
+on_fail = "stop"
+argv = ["python", "tools/measure/sampler_screen.py", "--run", "s29-main150m",
+        "--config", "configs/main150m.toml", "--arm", "scmd",
+        "--variants", "C1_quota_over_eligible", "--at-step", "2644",
+        "--names-from", "/home/jiaming/scmd/data/s17_v1/stageA-names.jsonl",
+        "--draws", "4", "--chunk", "2", "--n", "2", "--per-draw-seed",
+        "--force-local-gpu", "--device", "cuda",
+        "--out-dir", "/home/jiaming/scmd/data/ceiling_v1/vram-probe"]
+
+[[job]]
+id = "ceil-sweep-ep1"
+title = "pass@32 sweep point: epoch 1 (step 2,644), C1, 64 draws"
+needs_gpu = true
+timeout_s = 28800
+on_fail = "continue"
+argv = ["python", "tools/measure/sampler_screen.py", "--run", "s29-main150m",
+        "--config", "configs/main150m.toml", "--arm", "scmd",
+        "--variants", "C1_quota_over_eligible", "--at-step", "2644",
+        "--names-from", "/home/jiaming/scmd/data/s17_v1/stageA-names.jsonl",
+        "--draws", "64", "--chunk", "2", "--per-draw-seed", "--resume",
+        "--force-local-gpu", "--device", "cuda",
+        "--measured-at", "2026-08-30T15:00:00Z",
+        "--out-dir", "/home/jiaming/scmd/data/ceiling_v1/sweep-ep001"]
+
+[[job]]
+id = "ceil-sweep-ep4"
+title = "sweep point: epoch 4 (step 10,576)"
+needs_gpu = true
+timeout_s = 28800
+on_fail = "continue"
+argv = ["python", "tools/measure/sampler_screen.py", "--run", "s29-main150m",
+        "--config", "configs/main150m.toml", "--arm", "scmd",
+        "--variants", "C1_quota_over_eligible", "--at-step", "10576",
+        "--names-from", "/home/jiaming/scmd/data/s17_v1/stageA-names.jsonl",
+        "--draws", "64", "--chunk", "2", "--per-draw-seed", "--resume",
+        "--force-local-gpu", "--device", "cuda",
+        "--measured-at", "2026-08-30T15:00:00Z",
+        "--out-dir", "/home/jiaming/scmd/data/ceiling_v1/sweep-ep004"]
+
+[[job]]
+id = "ceil-sweep-ep70"
+title = "sweep point: epoch 70 (step 185,080) — the held-out minimum"
+needs_gpu = true
+timeout_s = 28800
+on_fail = "continue"
+argv = ["python", "tools/measure/sampler_screen.py", "--run", "s29-main150m",
+        "--config", "configs/main150m.toml", "--arm", "scmd",
+        "--variants", "C1_quota_over_eligible", "--at-step", "185080",
+        "--names-from", "/home/jiaming/scmd/data/s17_v1/stageA-names.jsonl",
+        "--draws", "64", "--chunk", "2", "--per-draw-seed", "--resume",
+        "--force-local-gpu", "--device", "cuda",
+        "--measured-at", "2026-08-30T15:00:00Z",
+        "--out-dir", "/home/jiaming/scmd/data/ceiling_v1/sweep-ep070"]
+
+# ── the Lean half. No GPU; `repl_pool_solo` is 4 here and the RSS caps are explicit. ─────────────
+[[job]]
+id = "ceil-verify-ep1"
+title = "verify sweep-ep001 candidates"
+needs_gpu = false
+timeout_s = 10800
+on_fail = "continue"
+argv = ["python", "tools/measure/verify_pool.py", "--candidates",
+        "/home/jiaming/scmd/data/ceiling_v1/sweep-ep001/screen-scmd-C1_quota_over_eligible.jsonl",
+        "--workers", "4", "--pool-rss-gb", "16", "--worker-rss-gb", "6",
+        "--out", "/home/jiaming/scmd/data/ceiling_v1/sweep-ep001/verdicts.jsonl"]
+
+[[job]]
+id = "ceil-verify-ep4"
+title = "verify sweep-ep004 candidates"
+needs_gpu = false
+timeout_s = 10800
+on_fail = "continue"
+argv = ["python", "tools/measure/verify_pool.py", "--candidates",
+        "/home/jiaming/scmd/data/ceiling_v1/sweep-ep004/screen-scmd-C1_quota_over_eligible.jsonl",
+        "--workers", "4", "--pool-rss-gb", "16", "--worker-rss-gb", "6",
+        "--out", "/home/jiaming/scmd/data/ceiling_v1/sweep-ep004/verdicts.jsonl"]
+
+[[job]]
+id = "ceil-verify-ep70"
+title = "verify sweep-ep070 candidates"
+needs_gpu = false
+timeout_s = 10800
+on_fail = "continue"
+argv = ["python", "tools/measure/verify_pool.py", "--candidates",
+        "/home/jiaming/scmd/data/ceiling_v1/sweep-ep070/screen-scmd-C1_quota_over_eligible.jsonl",
+        "--workers", "4", "--pool-rss-gb", "16", "--worker-rss-gb", "6",
+        "--out", "/home/jiaming/scmd/data/ceiling_v1/sweep-ep070/verdicts.jsonl"]
+
+# No `after` edges: the supervisor is sequential and edges cascade-skipped five jobs on 2026-08-28.
+# The ONE exception is `ceil-vram-probe`, which uses `on_fail = "stop"` — if main tier will not fit
+# on this card there is no point drawing three points that cannot be drawn.

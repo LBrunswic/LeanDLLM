@@ -234,3 +234,132 @@ reading of "the card ran at a 600 W limit" would otherwise look like an explanat
   **12VHPWR and PSU cabling**, then the PSU itself. **Resuming the 1.4 h that remains of the SCMD arm
   is a different risk from committing 1.5 days to the AR arm, and only the second one needs the
   diagnosis first.**
+
+## 6. Five episodes, three in one day — §5's "n = 1, not an MTBF" no longer holds
+
+**Measured 2026-08-24. §5 closed by distinguishing "resuming the 1.4 h that remains" from
+"committing 1.5 days"; that distinction is now refuted by a 45-minute job dying.** The episode
+ledger, all on node1, all naming root port `0000:00:01.0` (the CPU's PEG port) **[m]**:
+
+| # | when | signature | ran before failing |
+|---|---|---|---|
+| 1 | 2026-08-07 06:58 | `Xid 79` → `Xid 154` (0x2 OS Reboot) | 32.58 h |
+| 2 | 2026-08-23 22:03 | reboot; killed `fu-best-full` at 2,261 of 51,200 rows | — |
+| 3 | 2026-08-24 07:36 | AER Uncorrectable (Fatal), `MalfTLP`+`RxOF`, `device recovery failed` | ~10 h idle→load |
+| 4 | 2026-08-24 17:56 | `DMAR [DMA Read NO_PASID] addr 0x0`, AER Fatal, nvidia oops, `Xid 154` (0x1 PF FLR) | 57 min |
+| 5 | 2026-08-24 20:28 | AER Correctable `RxErr` → **`Xid 79` + `Xid 154` (0x2 OS Reboot)** | **1 h 48 m** |
+
+Episode 5 is byte-for-byte episode 1's fingerprint. **Three faults inside one calendar day**, and
+the longest clean GPU window of that day was 1 h 48 m.
+
+**What this changes for planning.** §5's ranked causes and its cheapest-discriminator list stand
+unaltered — nothing here disturbs them. What does **not** stand is its closing risk split. (An
+earlier draft of this paragraph also read the escalation as strengthening §5's dual-rank-IMC
+reasoning for the DRAM notch; the connector finding below removes that support, and the DRAM notch
+now rests only on the POST-memory symptom it was originally written for.)
+A 45-minute `logit_error` arm and a 57-minute
+`sampler_screen` both died this day. **There is no longer a short-job regime that is safe while the
+multi-day regime is not**, so "diagnose before committing a multi-day arm" has to become "diagnose
+before committing the card", which is the decision the maintainer took on 2026-08-24.
+
+**THE CAUSE IS THE 12VHPWR CONNECTOR, FOUND BY PHYSICAL INSPECTION THE SAME EVENING. §5's ranking
+was RIGHT and this row's first draft was WRONG.** The maintainer opened the connector on 2026-08-24
+and found **4 male pins burnt on the cable plug with the surrounding plastic melted** (copper
+visually intact), and **melted plastic inside the female receptacle on the card**. That is the
+documented RTX 4090 failure mode, and it is the proximate cause of every GPU episode in the table
+above.
+
+- **It explains the AER signatures.** A card browning out mid-transaction emits truncated or
+  corrupted TLPs and stops returning flow-control credits, which the root port reports as exactly
+  the `MalfTLP` + `RxOF` pair the logs storm with. The link errors are a *consequence* of the power
+  fault, not an independent PCIe problem.
+- **It explains the escalation, arithmetically.** Six 12V pins rated ~9.2 A each carry 37.5 A at
+  450 W — ~6.3 A per pin nominal. With four compromised the remaining two see ~18 A, about double
+  rating. Contact resistance rises, which raises heat, which raises resistance. A runaway is why the
+  interval collapsed from 16 days to under 3 hours.
+- **"Copper is normal" is not reassurance.** Housings are PBT/nylon melting at ~220–260 °C; copper
+  shows no visible change until far higher. **The plastic is the thermometer**, and on this card it
+  reads on both halves of the joint.
+
+**The superseded reasoning is kept here because the error is instructive.** This row first argued
+that a *shrinking interval* discriminates IMC degradation from a power fault, and that episode 5
+arriving at an idle→load transition rather than at a power peak "argues against the PSU" — moving
+CPU/IMC degradation above §5's power-path ranking. **Both halves are wrong in the same way: they
+treated average power as the stressor.** A degrading resistive joint fails on *current slew*, and
+dI/dt is maximal exactly at clock ramp — the job-transition moment. The timing evidence that looked
+exculpatory was the signature. Read a connector fault by dI/dt, not by mean watts.
+
+**What survives is the boundary, not the ranking.** §5's list already put 12VHPWR and PSU cabling
+first among the cheap discriminators; nothing needed reordering. The two symptoms the connector does
+**not** explain stay open and must not be closed by association — the **POST memory-initialisation
+failures** (Q-Code 52) and the **AC-cut requirement** that cleared them. The CPU/IMC hypothesis
+survives for those alone, and the Memtest86+ / DRAM-notch discriminators are still owed.
+
+**The crash dump was captured for the first time** — `nvidia-bug-report.sh` run as root while the
+module was still loaded, at `$data_root/nvidia-bug-report-20260824T2028Z-xid79.log.gz` (721 KB).
+Four earlier episodes lost theirs to the reboot. `NVRM: A GPU crash dump has been created … please
+run nvidia-bug-report.sh as root **before the NVIDIA kernel module is unloaded**` is in the log
+every time; it is the first thing to do after an Xid and it had never been done.
+
+**One operational note that cost jobs.** `results_from_log` treats `failed` as terminal, so a queue
+left running against a dead card marks every remaining GPU job `failed` at ~17 s each and those jobs
+are then **skipped** on resume. Stop the supervisor as soon as the card is gone. On this day two
+jobs (`le-pilot-best`, `le-basin-66`) were lost that way before it was stopped; the remedy is a
+fresh follow-up queue carrying only the owed jobs, never a re-run against the poisoned log.
+
+---
+
+## 7. The card came back — the return state, measured (2026-09-06; finding 25)
+
+**The connector was repaired and the card is in the box again.** The maintainer sent it out after
+the physical inspection above and it returned with a **higher-quality 12VHPWR connector**. This is
+the proximate cause of every GPU episode in finding 24's table being physically remediated — it is
+NOT a measurement, and finding 24's boundary still binds: **the POST memory-initialisation failures
+(Q-Code 52) and the AC-cut requirement that cleared them are not explained by the connector**, the
+CPU/IMC hypothesis survives for those alone, and the Memtest86+ / DRAM-notch discriminators are
+still owed. A repaired power path does not retire a memory question.
+
+**The return state, measured on node1 2026-09-06 21:5x UTC [m]:**
+
+| what | reading |
+|---|---|
+| sustained bf16 8192³ GEMM, warm | **160.7 TFLOPS** over 48.6 s (7,100 iters) against node1's pinned **161** |
+| power / clock / temp at load | 449.27 W of a 450 W limit · SM 2,490 MHz · 73 °C |
+| AER errors since boot (2026-09-05 12:28:36) | **0** — the six `AER` matches in `journalctl -k` are the boot-time *enable* lines |
+| `Xid` since boot | **0** |
+| driver | 610.43.02, unchanged and still node1's pin |
+| VBIOS | 95.02.18.80.94 |
+| GPU UUID | `GPU-6068c474-77b6-13b8-b876-b485cdab1092` |
+
+**Warm up before believing a throughput number** — the restart queue's own warning, and it holds:
+a cold pass reads ~52 TFLOPS, which is clock ramp and not damage. The 160.7 above is after five
+warm-up iterations and 45 s of sustained load.
+
+### The PCIe link is Gen4 **x8**, and that is EXPLAINED rather than a seating fault
+
+`nvidia-smi` reports `pcie.link.width.current = 8` against `pcie.link.width.max = 16`, under load
+as well as at idle (`gen.current` does downtrain to 1 at idle and returns to 4 under load — that
+part is ordinary). **After a card is removed, repaired and reinstalled, x8 is the classic
+partial-seat symptom, so it was checked rather than assumed.** It is not that:
+
+```
++-01.0-[01]--+-00.0     NVIDIA AD102 [GeForce RTX 4090]
+|            \-00.1     NVIDIA AD102 HD Audio
++-01.1-[02]----00.0     Micron/Crucial T710 NVMe PCIe SSD
+```
+
+The Raptor Lake CPU PEG is **bifurcated x8/x8** because the CPU-attached M.2 slot is populated by
+the Crucial T710. The GPU gets 8 Gen4 lanes — ~16 GB/s — and shares the root complex with an NVMe
+that is on its own port. Nothing is loose and nothing needs reseating.
+
+**It costs this workload approximately nothing**, and the GEMM is the evidence: 160.7 TFLOPS is the
+pinned figure, and SCMD training is compute-bound at MFU 0.57 with weights resident, so host↔device
+traffic is a per-step batch and not a bandwidth wall. **What it does mean is that node1's `[m]`
+throughput figures were and are measured at x8**, so the pin is self-consistent — but anyone
+re-measuring on a box whose M.2 population differs will see a different link width, and should
+record it rather than attribute the difference to the card.
+
+**Consequence for planning.** node1 is a full training host again: `make doctor` clean, all twelve
+tiers allowed, Lean tier green at 8,176 oleans, 51.3 TB free. The one standing caveat is the
+memory-side question finding 24 left open, and it is not a reason to withhold GPU work — it was
+never a GPU hypothesis.

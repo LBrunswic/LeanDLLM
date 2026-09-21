@@ -1,0 +1,174 @@
+# THE LOGIT ERROR MODEL — main-150M against pilot-40M.
+#
+# Theory, decomposition and the pre-registered predictions L-1…L-7: `doc/theory-logit-error-model.md`,
+# written and committed BEFORE this queue produced a number. Instrument: `tools/measure/logit_error.py`.
+#
+# THE ONE FACT IT ALL RESTS ON: `SCMD.decode(enc, y_noisy)` takes no noise level (scmd/model/scmd.py:657
+# — no `t`, no timestep embedding). The model IS a family of conditionals indexed by the revealed set
+# alone, that family is over-determined, and a contradiction inside it needs no labels to detect:
+#
+#     A_ij(R) = JS( p̂(i|R)·p̂(j|R,i) ‖ p̂(j|R)·p̂(i|R,j) )  >  0   CERTIFIES estimation error,
+#
+# because aleatoric ambiguity — however many proof modes `m` there are — enters both conditioning
+# orders identically and cancels. This is the one estimator in the project that separates "the model
+# is uncertain" from "the model is incoherent", which every entropy marker necessarily conflates.
+#
+# WHY IT IS THE CEILING QUESTION. The family-E verdicts (2026-08-23) read FLAT on main — complement
+# pass@32 C1 0.096842 / E1 0.096745 / E2 0.096745 / E3 0.096700 / E4 0.096701, with E1 ≡ E2 in
+# outcome — and NOT flat on pilot, where the positional prefix beats the confidence prefix by 1.1 pp
+# (E4 0.110833 vs E1=E2 0.099597, C1 0.105123). Serialisation can only help a model whose conditionals
+# cohere: conditioning on your own commit is worth doing when `p̂(·|R ∪ commit)` is the better
+# estimate. L-2 predicts A is LARGER on main, and L-7 is the null that closes the line.
+#
+# SMOKE (CPU, 3 targets, kappa 6 — plumbing only, not a measurement): at the top-entropy positions
+# the pilot reads A 0.0915 nats at step 8 and 0.0526 at step 24 with A/(A+I) 0.21–0.37, while a
+# UNIFORMLY drawn masked pair reads 2e-5 — the block is mostly near-deterministic pad, which is why
+# the tool ships three selection arms and stratifies on a 0.05-nat liveness floor.
+#
+#   setsid nohup python -m scmd.pm.supervisor run \
+#       --queue plan/queue/2026-08-24-node1-logit-error.toml \
+#       --log /data/scmd/pm/queue-log-logit.jsonl >/data/scmd/pm/supervisor-logit.log 2>&1 &
+
+schema = 1
+name = "2026-08-24-node1-logit-error"
+created_at = "2026-08-24T00:05:00.000Z"
+until = "2026-08-26T12:00:00.000Z"
+note = "A / I / calibration on both tiers at terminal AND at each tier's held-out best, plus the basin arm for D_epi. Forward-only; ~2.5 h GPU."
+
+# ── the four principal arms: two tiers x {terminal, held-out best} ──────────────────────────────
+
+[[job]]
+id = "le-main-term"
+title = "main-150M @ terminal (264400) — A, I, calibration"
+needs_gpu = true
+timeout_s = 14400
+argv = ["python", "tools/measure/logit_error.py", "--run", "s29-main150m",
+        "--config", "configs/main150m.toml", "--n", "200", "--draws", "2",
+        "--snapshots", "2,8,16,24", "--pairs", "4", "--kappa", "8", "--chunk", "4",
+        "--device", "cuda", "--measured-at", "2026-08-24T00:05:00Z",
+        "--dump-contexts", "/data/scmd/data/ceiling_v1/logit/ctx-s29-term.jsonl",
+        "--out", "/data/scmd/data/ceiling_v1/logit/logit-error-s29-term.json"]
+
+[[job]]
+id = "le-main-best"
+title = "main-150M @ ep67 (177148) — the checkpoint the broad study scores"
+needs_gpu = true
+timeout_s = 14400
+argv = ["python", "tools/measure/logit_error.py", "--run", "s29-main150m",
+        "--config", "configs/main150m.toml", "--at-step", "177148", "--n", "200", "--draws", "2",
+        "--snapshots", "2,8,16,24", "--pairs", "4", "--kappa", "8", "--chunk", "4",
+        "--device", "cuda", "--measured-at", "2026-08-24T00:05:00Z",
+        "--dump-contexts", "/data/scmd/data/ceiling_v1/logit/ctx-s29-ep67.jsonl",
+        "--out", "/data/scmd/data/ceiling_v1/logit/logit-error-s29-ep67.json"]
+after = ["le-main-term"]
+
+[[job]]
+id = "le-pilot-term"
+title = "pilot-40M @ terminal — L-2's other arm"
+needs_gpu = true
+timeout_s = 14400
+argv = ["python", "tools/measure/logit_error.py", "--run", "s17-pilot40m-scmd",
+        "--config", "configs/pilot40m.toml", "--n", "200", "--draws", "2",
+        "--snapshots", "2,8,16,24", "--pairs", "4", "--kappa", "8", "--chunk", "8",
+        "--device", "cuda", "--measured-at", "2026-08-24T00:05:00Z",
+        "--dump-contexts", "/data/scmd/data/ceiling_v1/logit/ctx-s17-term.jsonl",
+        "--out", "/data/scmd/data/ceiling_v1/logit/logit-error-s17-term.json"]
+after = ["le-main-best"]
+
+[[job]]
+id = "le-pilot-best"
+title = "pilot-40M @ ep88 (232144)"
+needs_gpu = true
+timeout_s = 14400
+argv = ["python", "tools/measure/logit_error.py", "--run", "s17-pilot40m-scmd",
+        "--config", "configs/pilot40m.toml", "--at-step", "232144", "--n", "200", "--draws", "2",
+        "--snapshots", "2,8,16,24", "--pairs", "4", "--kappa", "8", "--chunk", "8",
+        "--device", "cuda", "--measured-at", "2026-08-24T00:05:00Z",
+        "--out", "/data/scmd/data/ceiling_v1/logit/logit-error-s17-ep88.json"]
+after = ["le-pilot-term"]
+
+# ── the basin arm (§3.3 / L-6): main's ep 66-71 read the SAME contexts ──────────────────────────
+# Union NELBO over 66-71 is 0.260448 / 0.260371 / 0.260458 / 0.260359 / 0.260328 / 0.260372 — a
+# spread of 1.3e-4 against a per-chunk SE of 5.7e-3. Six checkpoints the objective cannot tell
+# apart, already on disk, never spent. `--contexts-from` replays ep67's contexts, so the
+# `cocommit` and `uniform` pairs are identical across checkpoints and `p_i`/`p_j` join on
+# (decl, draw, step, i). EMA makes this a LOWER bound on parameter noise and the doc says so.
+
+[[job]]
+id = "le-basin-66"
+title = "basin: main @ ep66 (174504) on ep67's contexts"
+needs_gpu = true
+timeout_s = 10800
+argv = ["python", "tools/measure/logit_error.py", "--run", "s29-main150m",
+        "--config", "configs/main150m.toml", "--at-step", "174504",
+        "--contexts-from", "/data/scmd/data/ceiling_v1/logit/ctx-s29-ep67.jsonl",
+        "--pairs", "4", "--kappa", "8", "--chunk", "4", "--no-calibration", "--device", "cuda",
+        "--measured-at", "2026-08-24T00:05:00Z",
+        "--out", "/data/scmd/data/ceiling_v1/logit/logit-error-s29-ep66.json"]
+after = ["le-pilot-best"]
+
+[[job]]
+id = "le-basin-69"
+title = "basin: main @ ep69 (182436) on ep67's contexts"
+needs_gpu = true
+timeout_s = 10800
+argv = ["python", "tools/measure/logit_error.py", "--run", "s29-main150m",
+        "--config", "configs/main150m.toml", "--at-step", "182436",
+        "--contexts-from", "/data/scmd/data/ceiling_v1/logit/ctx-s29-ep67.jsonl",
+        "--pairs", "4", "--kappa", "8", "--chunk", "4", "--no-calibration", "--device", "cuda",
+        "--measured-at", "2026-08-24T00:05:00Z",
+        "--out", "/data/scmd/data/ceiling_v1/logit/logit-error-s29-ep69.json"]
+after = ["le-basin-66"]
+
+[[job]]
+id = "le-basin-70"
+title = "basin: main @ ep70 (185080) — the union argmin itself"
+needs_gpu = true
+timeout_s = 10800
+argv = ["python", "tools/measure/logit_error.py", "--run", "s29-main150m",
+        "--config", "configs/main150m.toml", "--at-step", "185080",
+        "--contexts-from", "/data/scmd/data/ceiling_v1/logit/ctx-s29-ep67.jsonl",
+        "--pairs", "4", "--kappa", "8", "--chunk", "4", "--no-calibration", "--device", "cuda",
+        "--measured-at", "2026-08-24T00:05:00Z",
+        "--out", "/data/scmd/data/ceiling_v1/logit/logit-error-s29-ep70.json"]
+after = ["le-basin-69"]
+
+# ── the terminal contrast: is the +4.38% overshoot visible in A? ────────────────────────────────
+
+[[job]]
+id = "le-term-on-best-ctx"
+title = "main @ terminal on ep67's contexts — A at fixed contexts, best vs terminal"
+needs_gpu = true
+timeout_s = 10800
+argv = ["python", "tools/measure/logit_error.py", "--run", "s29-main150m",
+        "--config", "configs/main150m.toml",
+        "--contexts-from", "/data/scmd/data/ceiling_v1/logit/ctx-s29-ep67.jsonl",
+        "--pairs", "4", "--kappa", "8", "--chunk", "4", "--no-calibration", "--device", "cuda",
+        "--measured-at", "2026-08-24T00:05:00Z",
+        "--out", "/data/scmd/data/ceiling_v1/logit/logit-error-s29-term-on-ep67ctx.json"]
+after = ["le-basin-70"]
+
+# ── NOT IN THIS QUEUE, AND THE REASON IS MEASURED ───────────────────────────────────────────────
+# The corpus_v3 OUT-OF-MATHLIB arm (`ceiling_v1/pop/v3only400.jsonl`, 400 of the 64,445 declarations
+# in corpus_v3 and not in corpus_v2_ms32k) was probed end-to-end on 2026-08-23 23:49Z, CPU, 8
+# targets x 2 draws under `configs/pilot40m-v3.toml` + the s17 pilot weights. The GENERATION half
+# works and looks healthy — dead 0.1875, splice 0.0625, distinct 0.9375, len_ratio 0.956, 0 render
+# errors. The VERIFICATION half does not exist:
+#
+#     8 target(s) have no Lean context, e.g. ['Adamson2024.anim_categorizer_has_gender',
+#     "AddCircle.eLpNorm_liftIco_of_periodic'", 'AhnKocabDavidson2026.all_types_can_incorporate']
+#
+# `verify_pool.py` wrote no verdict file at all. S3's `declaration_context` chain covers mathlib and
+# nothing else, so a v3-only target has no prefix environment to elaborate in — WR-101/WR-102's
+# finding (many acquired v3 sources do not build, 11 of 17 empty-environment sources have no mathlib
+# in their workspace at all) arriving as a hard stop on the evaluation path rather than on the build.
+#
+# A verified pass@32 on out-of-mathlib targets is therefore NOT one GPU job away; it is behind
+# building those libraries. Two substitutes are available and neither needs Lean:
+#   (a) held-out NELBO on the v3-only rows — OOD generalisation in the objective's own currency,
+#       `tools/measure/heldout_loss.py` under `configs/pilot40m-v3.toml`, restricted to the rows
+#       corpus_v2 does not contain;
+#   (b) the Lean-free structural screen at scale (dead/splice/distinct/render), which is what the
+#       8-target probe above already reports and which transfers without a verdict.
+# Both are queued only once someone has decided they answer the maintainer's question; putting a
+# substitute in silently is how a campaign ends up measuring something nobody asked for.

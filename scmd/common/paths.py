@@ -125,6 +125,52 @@ class CorpusSource:
     #: `subdir`", which is the right answer for every library that names its module tree after
     #: itself — i.e. all of them, by lake convention.
     premise_prefixes: tuple[str, ...] = ()
+    #: Subtrees and files of THIS source that never enter the corpus, as paths relative to
+    #: `package_root` — i.e. carrying the module-tree prefix, `LeanBridge/ForMathlib/...` and not
+    #: `ForMathlib/...`. A trailing `/` means "this directory and everything under it"; anything
+    #: else is one file.
+    #:
+    #: WHY THIS IS CONFIG AND NOT A TABLE IN `scmd/lean/corpus.py`. The generated-content screen of
+    #: 2026-08-12 read all 57 acquired sources and found four exclusion entries — two
+    #: machine-generated subtrees and two single-file tables — across three repos
+    #: (`config/sources/generated-subtrees.json`). A hardcoded table would make "which subtrees are
+    #: excluded" a property of the extractor rather than of the acquisition, so a corpus built from
+    #: a different source list could not state its own exclusions — the same provenance argument
+    #: that put `library` and `pin` on every record.
+    exclude_paths: tuple[str, ...] = ()
+    #: Opt-in to the degenerate-proof screen: reject a declaration whose whole proof is one trivial
+    #: closer (`scmd.lean.corpus.is_degenerate_proof`). DEFAULTS OFF, AND THE DEFAULT IS THE POINT.
+    #:
+    #: corpus_v2 was extracted with no such screen, and `[S20]`'s stop clause gates on
+    #: `9831f3a0501bc66a` still re-deriving; turning this on for mathlib would delete rows from that
+    #: corpus and move the id. The boundary widening is deliberately the ONE variable of the
+    #: corpus_v3 freeze, so a new source opts in and mathlib cannot — `_parse_sources` REFUSES the
+    #: flag on the source that carries the mathlib scalars rather than trusting the default.
+    #:
+    #: Measured motivation, hawkrobe/linglib: roughly a THIRD of its lexical theorem/lemma
+    #: declarations are proved by a single token, across thousands of DISTINCT statements, so
+    #: near-duplicate filtering cannot reach them — each is a (statement, no premises, trivial
+    #: proof) triple, which teaches selection over `BASE` nothing. THE RATE IS CHUNKER-SENSITIVE
+    #: and is stated as a range on purpose: 0.2950 (8,955/30,361) end-anchored, 0.3642
+    #: (11,050/30,344) keyword-bounded, both 2026-08-13; see GAP-M2-016 in `reports/gaps/S21.json`
+    #: for the two methods. A 2026-08-12 draft's 37.2% (6,463 + ~5,579 over 32,599) re-derived
+    #: under no documented chunker and is WITHDRAWN — do not restate it. The operational number is
+    #: neither: `RunStats.filters` reports the per-closer drops the screen actually made.
+    #:
+    #: WHAT THE FLAG NOW MEANS (narrowed 2026-08-13): the DEFAULT screen removes only the closers
+    #: that linglib measurement covered — `by decide`, `by decide +kernel`, `by native_decide`, and
+    #: term-mode `:= rfl` (re-measured from the pinned checkout: 5,790 same-line). The wide set
+    #: (`simp`, `norm_num`, `omega`, `trivial`, tactic `rfl`) is `degenerate_closers` below.
+    drop_degenerate_proofs: bool = False
+    #: EXPLICIT per-source widening of the degenerate screen, from
+    #: `scmd.lean.corpus.DEGENERATE_CLOSERS_OPT_IN` (`rfl`, `simp`, `norm_num`, `omega`,
+    #: `trivial`). Requires `drop_degenerate_proofs = true` — closers on a source whose screen is
+    #: off are refused at load, because a configured screen that silently does not run is the S16
+    #: getattr lesson as a config key. Same-line counts across all 68 pinned checkouts
+    #: [m] 2026-08-13: `by omega` 1,911, `by simp` 1,202, `by norm_num` 880, `by trivial` 8 — of
+    #: which linglib holds only 173 — so these closers delete ORDINARY LEMMAS in an ordinary
+    #: mathematics library and are per-source evidence-based decisions, never a cohort default.
+    degenerate_closers: tuple[str, ...] = ()
 
     @property
     def prefixes(self) -> tuple[str, ...]:
@@ -366,6 +412,9 @@ def _parse_sources(
             rev=str(s["rev"]),
             toolchain=str(s["toolchain"]),
             premise_prefixes=tuple(s.get("premise_prefixes", ())),
+            exclude_paths=tuple(str(x) for x in s.get("exclude_paths", ())),
+            drop_degenerate_proofs=bool(s.get("drop_degenerate_proofs", False)),
+            degenerate_closers=tuple(str(x) for x in s.get("degenerate_closers", ())),
         ))
 
     names = [s.name for s in out]
@@ -388,6 +437,32 @@ def _parse_sources(
             f"{path}: [lean].mathlib_rev is {ln['mathlib_rev']!r} but [[lean.sources]][0] pins "
             f"{first.rev!r}. Same reason."
         )
+    if first.drop_degenerate_proofs:
+        # THE ASYMMETRY IS ENFORCED, NOT DEFAULTED. The degenerate-proof screen is a corpus_v3
+        # decision (2026-08-12) taken for the acquired sources, whose one-token-proof tail teaches
+        # selection over `BASE` nothing. Applying it to mathlib would delete rows from corpus_v2 and
+        # move `corpus_id` off `9831f3a0501bc66a`, which is exactly the artifact `[S20]`'s
+        # `legacy_corpus_v2_id` row exists to hold still — and the freeze is deliberately
+        # one-variable (the ambient boundary widening), so a second variable arriving through a
+        # config key nobody re-read is the failure to prevent. A default of False would only make it
+        # unlikely; this makes it a load error, and the escape is a commit that deletes this check
+        # and says which corpus id it is prepared to move.
+        raise ValueError(
+            f"{path}: [[lean.sources]][0] ({first.name!r}) sets drop_degenerate_proofs — but source "
+            "0 IS the mathlib scalar, and screening its declarations moves corpus_v2's "
+            "corpus_id 9831f3a0501bc66a, which [S20].legacy_corpus_v2_id pins. The screen is for "
+            "the acquired sources; declare it on those."
+        )
+    for s in out:
+        if s.degenerate_closers and not s.drop_degenerate_proofs:
+            # A LOAD error, not an extraction-time one: closers on a source whose screen is off
+            # would sit in the config screening nothing, and a screen that silently does not run is
+            # indistinguishable from one that found nothing — the S16 getattr lesson as config.
+            raise ValueError(
+                f"{path}: source {s.name!r} sets degenerate_closers "
+                f"{list(s.degenerate_closers)} without drop_degenerate_proofs = true. Closers "
+                "widen a screen that must be ON; set the flag or delete the list."
+            )
     return tuple(out)
 
 
@@ -537,3 +612,129 @@ def ensure_data_layout(cfg: HostConfig) -> list[Path]:
             p.mkdir(parents=True, exist_ok=True)
             made.append(p)
     return made
+
+
+# ══ the corpus_v3 source ledger ══════════════════════════════════════════════════════════════════
+
+#: `config/sources/v3-exclusions.json`'s fixed reason vocabulary. FIXED rather than free text so the
+#: ledger cannot become a dumping ground: a new kind of exclusion needs a new term, which is a diff
+#: someone reads. Kept here rather than read from the file so that the file cannot widen its own
+#: vocabulary — the check would otherwise pass by construction.
+EXCLUSION_REASONS: Final[frozenset[str]] = frozenset({
+    "deferred_toolchain",     # never built at our pin, so the emitter never produced it
+    "rootless_test_lib",      # a test-tree lib with no module root
+    "subtree_screened",       # kept, but with a subtree removed (see generated-subtrees.json)
+    "no_declarations",        # the lib contains no theorem or lemma at all
+    "not_a_proof_corpus",     # a maintainer scope decision about content
+    "unbuildable_library",    # the workspace exists but its library does not build at our pin
+    # ADDED AT S32 for corpus_v4, and it is a genuinely different KIND from the six above. Those
+    # all state a CAPABILITY: the lib does not build, has no declarations, is not a proof corpus.
+    # This one states a JUDGEMENT about a source that builds, has declarations, is a proof corpus,
+    # and was ADMITTED to corpus_v3 by a pre-registered pre-flight — it is dropped anyway, on
+    # measured quality grounds, by the maintainer. It gets its own term rather than borrowing
+    # `not_a_proof_corpus` precisely so the two cannot be confused later: one is a fact about the
+    # source, the other is a decision about the corpus, and only the second needs re-arguing if
+    # the corpus's objective changes.
+    "maintainer_quality_decision",
+})
+
+#: The v3 ledger. Named separately from v4's because corpus_v3 is FROZEN and its
+#: `source_accounting` identity is `shard.source_count + |exclusions| == 79` over THIS file — v3
+#: shipped with linglib contributing 17,547 rows, so adding linglib here would make the frozen
+#: corpus's own identity claim something false.
+SOURCE_EXCLUSIONS_PATH: Final[str] = "config/sources/v3-exclusions.json"
+
+#: corpus_v4's ledger. A separate file for the reason above, and `source_exclusions(corpus=...)`
+#: selects; the default stays v3 so every existing caller is unchanged.
+SOURCE_EXCLUSIONS_PATHS: Final[dict[str, str]] = {
+    "v3": SOURCE_EXCLUSIONS_PATH,
+    "v4": "config/sources/v4-exclusions.json",
+}
+
+
+def source_exclusions(root: Path | None = None, *, corpus: str = "v3") -> dict[str, str]:
+    """`{source name: reason}` for every source expected to contribute NO emitted row.
+
+    This is the right-hand side of `[S21]`'s source-accounting identity: a configured source either
+    contributes at least one example or appears here with a reason, and
+    `shard.source_count + |exclusions|` equals the configured count. The identity bounds no size —
+    both branches are green and a corpus may legitimately shrink. What it forbids is a source
+    VANISHING SILENTLY, which is the failure `cmd_selfcheck`'s one `Path(...).is_dir()` cannot see
+    and which WR-103 filed: with no bound at all, a corpus built from 48 of 79 frozen sources is
+    exactly as green as one built from all 79.
+
+    An unknown reason RAISES rather than being accepted as free text. The vocabulary is the whole
+    anti-dumping-ground device, and a file that could introduce its own terms would satisfy any
+    check written against it.
+
+    `corpus` SELECTS THE LEDGER and defaults to v3, so every existing caller is unchanged. There are
+    two files because corpus_v3 is FROZEN: its identity is `shard.source_count + |exclusions| == 79`
+    over the v3 ledger, and v3 shipped WITH linglib contributing 17,547 rows. Adding linglib to that
+    file to express a v4 decision would make a frozen corpus's own identity claim something false.
+    """
+    try:
+        rel = SOURCE_EXCLUSIONS_PATHS[corpus]
+    except KeyError:
+        raise ValueError(f"unknown corpus {corpus!r}; known: "
+                         f"{sorted(SOURCE_EXCLUSIONS_PATHS)}") from None
+    p = (root or repo_root()) / rel
+    doc = json.loads(p.read_text(encoding="utf-8"))
+    out: dict[str, str] = {}
+    for name, entry in (doc.get("exclusions") or {}).items():
+        if name.startswith("_"):
+            continue                                  # `_what`, and other prose keys
+        reason = str((entry or {}).get("reason", ""))
+        if reason not in EXCLUSION_REASONS:
+            raise ValueError(
+                f"{p}: source {name!r} claims reason {reason!r}, which is not in the fixed "
+                f"vocabulary {sorted(EXCLUSION_REASONS)}. A new kind of exclusion needs a new term "
+                "in scmd.common.paths.EXCLUSION_REASONS, which is a diff someone reads.")
+        out[name] = reason
+    return out
+
+
+MODULE_DROPS_PATH: Final[str] = "config/sources/v3-module-drops.json"
+
+
+def source_module_drops(root: Path | None = None) -> dict[str, tuple[str, ...]]:
+    """`{source name: modules}` removed from that source's `env-names` IMPORT HEADER only.
+
+    ONE MODULE LEAN REFUSES TAKES THE WHOLE HEADER DOWN. `cmd_env_names` imports `import Lean` plus
+    every built module of a source in one header; if any of them errors, Lean falls back to an empty
+    environment, the dump succeeds against nothing, and `own_modules_in_table` then refuses the
+    table — so a source loses 100% of its names to one bad module. linglib was in exactly that state
+    from 2026-08-14: 20,431 parsed pairs, 26% of corpus_v3's new material, and no table at all.
+
+    THIS DOES NOT NARROW THE CORPUS. `enumerate_sources` does not read this file, so a dropped
+    module's declarations are still extracted and can still be TARGETs; what is lost is any NAME the
+    kept modules do not also declare, which then resolves to `None` and becomes a dropped dependency.
+    That cost is real, is the very failure the table check exists to prevent, and is why each entry
+    states it as a measurement (linglib: 244 names, 0.431%) rather than as a judgement.
+
+    IT IS CONFIG RATHER THAN A RUNTIME BISECT ON PURPOSE, and the reason is memory, not taste. The
+    REPL retains every environment an import creates, so bisecting a header inside one session holds
+    one mathlib-sized environment per attempt — measured 2026-08-17 at 76 GB RSS over ~20 attempts,
+    with a 3.96-day training run on the same box. The drop set is computed offline from
+    `records.jsonl`, verified by a single import, and committed where it is a diff someone reads.
+
+    An entry naming a module the source does not have RAISES at the call site rather than here, where
+    the source's module list is known — the same shape as an unclaimed `exclude_paths` entry.
+    """
+    p = (root or repo_root()) / MODULE_DROPS_PATH
+    if not p.is_file():
+        return {}
+    doc = json.loads(p.read_text(encoding="utf-8"))
+    out: dict[str, tuple[str, ...]] = {}
+    for name, entry in (doc.get("drops") or {}).items():
+        if name.startswith("_"):
+            continue
+        mods = tuple((entry or {}).get("modules") or ())
+        if not mods:
+            raise ValueError(f"{p}: source {name!r} has an empty `modules` list. An entry that drops "
+                             "nothing is a claim with no content; remove it instead.")
+        if not str((entry or {}).get("_why", "")).strip():
+            raise ValueError(f"{p}: source {name!r} drops {len(mods)} module(s) with no `_why`. A "
+                             "module removed from the header without its measurement is exactly the "
+                             "silent narrowing this file exists to make visible.")
+        out[name] = mods
+    return out

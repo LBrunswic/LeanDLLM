@@ -3,9 +3,20 @@
 > **Objective.** Train and evaluate main-150M, and report pass@1 against the 43.0% LeanHammer
 > calibration line **with both of §9's qualifications attached**.
 >
-> **Stage:** S18 · **Depends on:** P8 **passed** — no exceptions · **State:** not started
+> **Stage:** S18 · **Depends on:** ~~P8 **passed** — no exceptions~~ **REPLACED**: the 2026-08-11
+> executive decision retiring R4 (`config/gates.toml` pre-registration row 16) and the 2026-08-12
+> sequencing reversal (row 18) authorised the run · **State:** the RUN IS COMPLETE — `s18-main150m`,
+> 2026-08-12 17:00 → 2026-08-16 12:59:47 UTC on node1, 100 epochs / 263,800 steps, terminal
+> checkpoint step 263,800; its **evaluation campaign is in flight** (pre-registered at
+> `tests/fixtures/main150m_eval_prereg.json`, queue `plan/queue/2026-08-16-node1-main150m-eval.toml`)
+> and **the S18 report is owed** — no `reports/S18-*.json` yet, so nothing here is a computed verdict
 
-This is the 2.4-day spend. It exists only if R4 passed.
+This was the 3.96-day spend (2.4 days was its `Lp = 32` figure). It was written to exist only if R4
+passed; R4 was retired instead, and the run went first on the card while P10's corpus_v3 freeze
+stayed CPU/REPL work (row 18). Two of the three measurement limbs were read before the spend and
+passed; the third — `peak_vram_gb_max` — **fired at step 2 and the row ships RED by decision**
+(GAP-RUNS-015, `reports/gaps/S18.json`): the pin derived a training peak from a bench that never
+allocates optimizer state, and the bar is not moved after the run it governs.
 
 ---
 
@@ -83,3 +94,16 @@ line, `vram_peak_gb`, `grad_norm` past warm-up, `loss_by_t[0]`, and `ptr_frac_pr
 
 > A run whose MFU sits below the `[m]` reference line is an **environment** problem, and finding that
 > in hour 1 rather than hour 21 is the entire point of drawing the line.
+
+---
+
+## S30/S31 addendum (2026-08-21): what the campaign must leave behind
+
+Whichever way the measurements land, the campaign's deliverable is four paired measurements on one
+host against one same-code control: control vs telescope-channel arm vs library-graph arm vs the
+combination, each with held-out pointer MRR (the mechanism key, powered) and verified pass@k (the
+adoption key, its MDE stated in `[S31]`'s clause rather than implied). A refuted transfer — every
+channel arm's MRR delta ≤ 0 at the screen — is a valid terminal state: [S31] does not start and
+the negative is the report. What this phase must NOT do: move any frozen artifact, draw a
+target-row dependency edge, or compare an arm drawn off-node1 against one drawn on it
+(GAP-M7-008).

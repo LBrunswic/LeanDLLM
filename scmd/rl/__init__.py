@@ -42,11 +42,16 @@ from scmd.rl.policy import (
     plackett_luce_logprob,
 )
 from scmd.rl.reward import VerifyReward, binary_reward, oracle_agreement
+from scmd.rl.train import Group, PolicyTrainer, StepStats, TrainConfig
 
 __all__ = [
     "CnnPolicy",
     "ConfidencePolicy",
     "DenoiseEnv",
+    "Group",
+    "PolicyTrainer",
+    "StepStats",
+    "TrainConfig",
     "RecordingPolicy",
     "Rollout",
     "RolloutBuffer",

@@ -1,560 +1,620 @@
 {
-  "_amendment_2026_08_09": {
-    "changes": [
-      "No family may claim P8. P8 is 'none of the above' and names no mechanism, so claiming it makes a family's ratio a function of the residual's composition. This held B: its map included P8, the AR arm carries 537 against SCMD's 276, so B read 0.86 on a bucket no top-p setting bears on. Without P8, B is 251/74 = 3.39.",
-      "The statistic is per-bucket rather than over the union. Averaging a bucket where SCMD is worse with one where it is better hides addressable mass in the mean. This held C: P3 is 221/97 = 2.28 over 221 draws, clearing both original thresholds untouched, while P5 is 40/90 and runs the other way, dragging the union to 1.40."
-    ],
-    "check_that_it_is_a_rule_and_not_a_formality": "family D is still held (P4 has 9 draws, below the 40 floor; P5 is 0.54).",
-    "objection": "A rule amended after its own data exists can be suspected of having been amended BECAUSE of that data, and this one was: the trigger was noticing that the largest identified decoder-side cause (P3, unbalanced delimiters, 221 vs 97) sat behind a family the rule held. That objection is real and not fully answerable. Against it: both changes are structural defects in the MAP and the STATISTIC describable without reference to which family they free; no threshold moved; the amendment precedes any variant's number; and the original verdict is reported beside the amended one in every artifact. It cannot be claimed that the defects would have been noticed had the rule returned a convenient answer.",
-    "original_rule": "ratio over the UNION of a family's mapped buckets >= 2.0, with >= 40 SCMD draws",
-    "original_verdict": {
-      "held": [
-        "B",
-        "C",
-        "D",
-        "E"
-      ],
-      "promoted": [
-        "A",
-        "F"
-      ]
-    },
-    "thresholds_moved": "none. 40 draws and 2.0 are as pre-registered before any count existed, and P3 clears both unchanged under either statistic.",
-    "when": "after Stage 0's counts existed, BEFORE any variant was screened"
-  },
-  "_amendment_2026_08_09_stage1": {
-    "check_that_it_is_a_rule_and_not_a_formality": "at 0.70, `B_anchor_topk1` (0.143x at n=8) still fails by 4.9x, and B2_topp95 - which clears the floor comfortably at 0.972x - is still not shortlisted, because it fails `dead_frac` at 0.981x against a 0.5 bar.",
-    "consequence_re_derived_from_the_committed_screen": {
-      "_doc": "Computed from tests/fixtures/scmd_sampler_screen.json (n=8) under the amended floor. CORRECTS the claim made when the amendment landed, that it 'frees one variant, not the table'. It frees ALL FOUR of family C.",
-      "consequence_for_the_campaign": "Stage 2 runs the SHORTLIST, so C2 and C3a are no longer an optional sweep \u2014 the protocol instructs them. Adopting C1 because it is the family member that happened to be measured first is a choice the amended rule does not license.",
-      "cut_by_the_cap": [
-        "C3b_conf_thresh_90"
-      ],
-      "n_clearing_both_criteria": 4,
-      "per_variant": [
-        {
-          "clears_dead": false,
-          "clears_distinct_amended": true,
-          "clears_distinct_original": true,
-          "dead_ratio": 0.919109,
-          "distinct_ratio": 0.997853,
-          "shortlist_eligible": true,
-          "variant": "A1_greedy_on_pad_draw"
-        },
-        {
-          "clears_dead": false,
-          "clears_distinct_amended": true,
-          "clears_distinct_original": true,
-          "dead_ratio": 0.899179,
-          "distinct_ratio": 1.002863,
-          "shortlist_eligible": true,
-          "variant": "A2_remask_on_pad_draw"
-        },
-        {
-          "clears_dead": false,
-          "clears_distinct_amended": true,
-          "clears_distinct_original": true,
-          "dead_ratio": 0.992966,
-          "distinct_ratio": 0.999284,
-          "shortlist_eligible": true,
-          "variant": "B1_topk50"
-        },
-        {
-          "clears_dead": false,
-          "clears_distinct_amended": true,
-          "clears_distinct_original": true,
-          "dead_ratio": 0.98007,
-          "distinct_ratio": 0.987115,
-          "shortlist_eligible": true,
-          "variant": "B2_topp95"
-        },
-        {
-          "clears_dead": false,
-          "clears_distinct_amended": true,
-          "clears_distinct_original": true,
-          "dead_ratio": 0.966002,
-          "distinct_ratio": 0.974946,
-          "shortlist_eligible": true,
-          "variant": "B3_topp90"
-        },
-        {
-          "clears_dead": false,
-          "clears_distinct_amended": false,
-          "clears_distinct_original": false,
-          "dead_ratio": 0.694021,
-          "distinct_ratio": 0.143164,
-          "shortlist_eligible": false,
-          "variant": "B_anchor_topk1"
-        },
-        {
-          "clears_dead": true,
-          "clears_distinct_amended": true,
-          "clears_distinct_original": false,
-          "dead_ratio": 0.329426,
-          "distinct_ratio": 0.838225,
-          "shortlist_eligible": true,
-          "variant": "C1_quota_over_eligible"
-        },
-        {
-          "clears_dead": true,
-          "clears_distinct_amended": true,
-          "clears_distinct_original": false,
-          "dead_ratio": 0.335287,
-          "distinct_ratio": 0.823193,
-          "shortlist_eligible": true,
-          "variant": "C2_cap_per_step"
-        },
-        {
-          "clears_dead": true,
-          "clears_distinct_amended": true,
-          "clears_distinct_original": false,
-          "dead_ratio": 0.354045,
-          "distinct_ratio": 0.849678,
-          "shortlist_eligible": true,
-          "variant": "C3a_conf_thresh_50"
-        },
-        {
-          "clears_dead": true,
-          "clears_distinct_amended": true,
-          "clears_distinct_original": false,
-          "dead_ratio": 0.355217,
-          "distinct_ratio": 0.841088,
-          "shortlist_eligible": true,
-          "variant": "C3b_conf_thresh_90"
-        },
-        {
-          "clears_dead": false,
-          "clears_distinct_amended": true,
-          "clears_distinct_original": true,
-          "dead_ratio": 1.171161,
-          "distinct_ratio": 1.026485,
-          "shortlist_eligible": true,
-          "variant": "D1a_pad_bias_1"
-        },
-        {
-          "clears_dead": false,
-          "clears_distinct_amended": true,
-          "clears_distinct_original": true,
-          "dead_ratio": 1.332943,
-          "distinct_ratio": 1.054402,
-          "shortlist_eligible": true,
-          "variant": "D1b_pad_bias_2"
-        }
-      ],
-      "shortlist": [
-        "C1_quota_over_eligible",
-        "C2_cap_per_step",
-        "C3a_conf_thresh_50"
-      ],
-      "shortlist_cap_k": 3,
-      "under_the_original_floor": {
-        "n_clearing_both": 0,
-        "shortlist": []
-      },
-      "why_it_is_still_a_rule_and_not_a_formality": "It promotes exactly one FAMILY and no member of A, B or D \u2014 every one of those fails `dead_frac`, at 0.899x to 1.333x against a 0.5 bar, so the diversity floor was never what held them. `B_anchor_topk1` fails BOTH criteria (dead 0.694x, distinct 0.143x), so the degenerate case is rejected twice over and would be rejected by `dead_frac` alone."
-    },
-    "durable_half": "The floor becomes SELF-CHECKING. `distinct_frac_anchor_must_fail` names `B_anchor_topk1`, which must be re-measured at the campaign's own draw count and must FAIL the amended floor. A floor that stops rejecting a degenerate greedy sampler is a broken floor; this turns that from a paragraph into a test.",
-    "original_verdict_preserved": {
-      "C1_quota_over_eligible": {
-        "clears_dead": true,
-        "clears_distinct": false,
-        "distinct_frac_ratio_at_n64": 0.717857,
-        "distinct_frac_ratio_at_n8": 0.838225,
-        "shortlisted": false
-      },
-      "note": "tests/fixtures/scmd_sampler_screen.json is NOT rewritten by this amendment. Its `shortlisted: false` rows stand as measured under the original rule, and a test asserts they are unchanged.",
-      "shortlist": "EMPTY"
-    },
-    "rationale": [
-      "(i) NOT post-hoc. 0.90 was chosen against a DEGENERATE anchor - `B_anchor_topk1` measured 0.143x - with no measurement of where a non-degenerate variant sits. The observed separation between C1 and that anchor is 5.9x, so the floor was placed by intuition in a region no measurement had occupied.",
-      "(ii) NOT post-hoc. `distinct_frac` is not scale-invariant: distinct renders per target over n declines mechanically as the render space saturates, so the RATIO moves too - C1 reads 0.838x at n=8 and 0.718x at n=64. A ratio floor is only meaningful at a stated draw count, and the original rule stated none. NOTE THIS CLAUSE DOES NOT RESCUE C1: it fails 0.90 at both n.",
-      "(iii) POST-HOC, AND THIS IS THE CLAUSE DOING THE WORK. `distinct_frac` is a Lean-free PROXY for 'does this variant still benefit from more draws'. For C1 that question now has a direct Lean-verified answer pointing the other way: its pass@k lead over baseline WIDENS with k (+3.9pp at k=1, +5.2pp at k=32), which is the opposite of what insufficient diversity predicts."
-    ],
-    "what_cannot_be_claimed": "that clauses (i) and (ii) would have been written down had the rule returned a convenient answer. They were not noticed until it did not.",
-    "what_moved": "stage1_promotion.distinct_frac_min_ratio_to_baseline, 0.90 -> 0.70. This amendment MOVES A THRESHOLD, which the Stage 0 amendment of the same day did not. It is therefore the weaker of the two and is recorded as such.",
-    "when": "AFTER the pass@64 campaign scored 51,200 Lean-verified candidates. This is post-hoc with respect to a variant's number, which is the strongest form of the objection WR-20 exists to raise. It is not answerable by anything below; the clauses are mitigation, not defence."
-  },
-  "_arms_correction": "Made 2026-08-09, BEFORE the campaign's first job and recorded rather than silently applied. The first draft named A2_remask_on_pad_draw on the AR side (which the remask rule forbids) and omitted the three B* variants (which apply to both arms identically). `pad_logit_bias` was implemented on ArSampler in the same commit so D1a could keep the AR half this fixture had already promised it: the code was moved to honour the protocol wherever it could be, and the protocol corrected only where it could not.",
-  "_doc": "The sampler-mitigation screen's pre-registration, as data. The prose is plan/P8-gate/sampler-screen.md and the two are checked against each other by tests/unit/test_sampler_screen_preregistration.py. Nothing here is a measurement; every number is a rule or a bound fixed before the campaign's first job ran.",
-  "bucket_crosstabs": [
-    "ar_arm_rate",
-    "has_gold_vs_zero_gold",
-    "gold_length_quintile",
-    "first_pad",
-    "n_live"
+ "_amendment_2026_08_09": {
+  "changes": [
+   "No family may claim P8. P8 is 'none of the above' and names no mechanism, so claiming it makes a family's ratio a function of the residual's composition. This held B: its map included P8, the AR arm carries 537 against SCMD's 276, so B read 0.86 on a bucket no top-p setting bears on. Without P8, B is 251/74 = 3.39.",
+   "The statistic is per-bucket rather than over the union. Averaging a bucket where SCMD is worse with one where it is better hides addressable mass in the mean. This held C: P3 is 221/97 = 2.28 over 221 draws, clearing both original thresholds untouched, while P5 is 40/90 and runs the other way, dragging the union to 1.40."
   ],
-  "bucket_params": {
-    "P5_length_ratio_over_gold": 3.0,
-    "P5_ngram_n_min": 4,
-    "P5_ngram_repeats_min": 3
+  "check_that_it_is_a_rule_and_not_a_formality": "family D is still held (P4 has 9 draws, below the 40 floor; P5 is 0.54).",
+  "objection": "A rule amended after its own data exists can be suspected of having been amended BECAUSE of that data, and this one was: the trigger was noticing that the largest identified decoder-side cause (P3, unbalanced delimiters, 221 vs 97) sat behind a family the rule held. That objection is real and not fully answerable. Against it: both changes are structural defects in the MAP and the STATISTIC describable without reference to which family they free; no threshold moved; the amendment precedes any variant's number; and the original verdict is reported beside the amended one in every artifact. It cannot be claimed that the defects would have been noticed had the rule returned a convenient answer.",
+  "original_rule": "ratio over the UNION of a family's mapped buckets >= 2.0, with >= 40 SCMD draws",
+  "original_verdict": {
+   "held": [
+    "B",
+    "C",
+    "D",
+    "E"
+   ],
+   "promoted": [
+    "A",
+    "F"
+   ]
   },
-  "buckets": [
+  "thresholds_moved": "none. 40 draws and 2.0 are as pre-registered before any count existed, and P3 clears both unchanged under either statistic.",
+  "when": "after Stage 0's counts existed, BEFORE any variant was screened"
+ },
+ "_amendment_2026_08_09_stage1": {
+  "check_that_it_is_a_rule_and_not_a_formality": "at 0.70, `B_anchor_topk1` (0.143x at n=8) still fails by 4.9x, and B2_topp95 - which clears the floor comfortably at 0.972x - is still not shortlisted, because it fails `dead_frac` at 0.981x against a 0.5 bar.",
+  "consequence_re_derived_from_the_committed_screen": {
+   "_doc": "Computed from tests/fixtures/scmd_sampler_screen.json (n=8) under the amended floor. CORRECTS the claim made when the amendment landed, that it 'frees one variant, not the table'. It frees ALL FOUR of family C.",
+   "consequence_for_the_campaign": "Stage 2 runs the SHORTLIST, so C2 and C3a are no longer an optional sweep \u2014 the protocol instructs them. Adopting C1 because it is the family member that happened to be measured first is a choice the amended rule does not license.",
+   "cut_by_the_cap": [
+    "C3b_conf_thresh_90"
+   ],
+   "n_clearing_both_criteria": 4,
+   "per_variant": [
     {
-      "id": "P0",
-      "name": "render-error"
+     "clears_dead": false,
+     "clears_distinct_amended": true,
+     "clears_distinct_original": true,
+     "dead_ratio": 0.919109,
+     "distinct_ratio": 0.997853,
+     "shortlist_eligible": true,
+     "variant": "A1_greedy_on_pad_draw"
     },
     {
-      "id": "P1",
-      "name": "splice"
+     "clears_dead": false,
+     "clears_distinct_amended": true,
+     "clears_distinct_original": true,
+     "dead_ratio": 0.899179,
+     "distinct_ratio": 1.002863,
+     "shortlist_eligible": true,
+     "variant": "A2_remask_on_pad_draw"
     },
     {
-      "id": "P2",
-      "name": "empty-or-degenerate"
+     "clears_dead": false,
+     "clears_distinct_amended": true,
+     "clears_distinct_original": true,
+     "dead_ratio": 0.992966,
+     "distinct_ratio": 0.999284,
+     "shortlist_eligible": true,
+     "variant": "B1_topk50"
     },
     {
-      "id": "P3",
-      "name": "unbalanced-delimiters"
+     "clears_dead": false,
+     "clears_distinct_amended": true,
+     "clears_distinct_original": true,
+     "dead_ratio": 0.98007,
+     "distinct_ratio": 0.987115,
+     "shortlist_eligible": true,
+     "variant": "B2_topp95"
     },
     {
-      "id": "P4",
-      "name": "truncation-shaped"
+     "clears_dead": false,
+     "clears_distinct_amended": true,
+     "clears_distinct_original": true,
+     "dead_ratio": 0.966002,
+     "distinct_ratio": 0.974946,
+     "shortlist_eligible": true,
+     "variant": "B3_topp90"
     },
     {
-      "id": "P5",
-      "name": "run-on-or-repetition"
+     "clears_dead": false,
+     "clears_distinct_amended": false,
+     "clears_distinct_original": false,
+     "dead_ratio": 0.694021,
+     "distinct_ratio": 0.143164,
+     "shortlist_eligible": false,
+     "variant": "B_anchor_topk1"
     },
     {
-      "id": "P6",
-      "name": "token-boundary-garbage"
+     "clears_dead": true,
+     "clears_distinct_amended": true,
+     "clears_distinct_original": false,
+     "dead_ratio": 0.329426,
+     "distinct_ratio": 0.838225,
+     "shortlist_eligible": true,
+     "variant": "C1_quota_over_eligible"
     },
     {
-      "id": "P7",
-      "name": "malformed-pointer-render"
+     "clears_dead": true,
+     "clears_distinct_amended": true,
+     "clears_distinct_original": false,
+     "dead_ratio": 0.335287,
+     "distinct_ratio": 0.823193,
+     "shortlist_eligible": true,
+     "variant": "C2_cap_per_step"
     },
     {
-      "id": "P8",
-      "name": "residual"
+     "clears_dead": true,
+     "clears_distinct_amended": true,
+     "clears_distinct_original": false,
+     "dead_ratio": 0.354045,
+     "distinct_ratio": 0.849678,
+     "shortlist_eligible": true,
+     "variant": "C3a_conf_thresh_50"
+    },
+    {
+     "clears_dead": true,
+     "clears_distinct_amended": true,
+     "clears_distinct_original": false,
+     "dead_ratio": 0.355217,
+     "distinct_ratio": 0.841088,
+     "shortlist_eligible": true,
+     "variant": "C3b_conf_thresh_90"
+    },
+    {
+     "clears_dead": false,
+     "clears_distinct_amended": true,
+     "clears_distinct_original": true,
+     "dead_ratio": 1.171161,
+     "distinct_ratio": 1.026485,
+     "shortlist_eligible": true,
+     "variant": "D1a_pad_bias_1"
+    },
+    {
+     "clears_dead": false,
+     "clears_distinct_amended": true,
+     "clears_distinct_original": true,
+     "dead_ratio": 1.332943,
+     "distinct_ratio": 1.054402,
+     "shortlist_eligible": true,
+     "variant": "D1b_pad_bias_2"
     }
+   ],
+   "shortlist": [
+    "C1_quota_over_eligible",
+    "C2_cap_per_step",
+    "C3a_conf_thresh_50"
+   ],
+   "shortlist_cap_k": 3,
+   "under_the_original_floor": {
+    "n_clearing_both": 0,
+    "shortlist": []
+   },
+   "why_it_is_still_a_rule_and_not_a_formality": "It promotes exactly one FAMILY and no member of A, B or D \u2014 every one of those fails `dead_frac`, at 0.899x to 1.333x against a 0.5 bar, so the diversity floor was never what held them. `B_anchor_topk1` fails BOTH criteria (dead 0.694x, distinct 0.143x), so the degenerate case is rejected twice over and would be rejected by `dead_frac` alone."
+  },
+  "durable_half": "The floor becomes SELF-CHECKING. `distinct_frac_anchor_must_fail` names `B_anchor_topk1`, which must be re-measured at the campaign's own draw count and must FAIL the amended floor. A floor that stops rejecting a degenerate greedy sampler is a broken floor; this turns that from a paragraph into a test.",
+  "original_verdict_preserved": {
+   "C1_quota_over_eligible": {
+    "clears_dead": true,
+    "clears_distinct": false,
+    "distinct_frac_ratio_at_n64": 0.717857,
+    "distinct_frac_ratio_at_n8": 0.838225,
+    "shortlisted": false
+   },
+   "note": "tests/fixtures/scmd_sampler_screen.json is NOT rewritten by this amendment. Its `shortlisted: false` rows stand as measured under the original rule, and a test asserts they are unchanged.",
+   "shortlist": "EMPTY"
+  },
+  "rationale": [
+   "(i) NOT post-hoc. 0.90 was chosen against a DEGENERATE anchor - `B_anchor_topk1` measured 0.143x - with no measurement of where a non-degenerate variant sits. The observed separation between C1 and that anchor is 5.9x, so the floor was placed by intuition in a region no measurement had occupied.",
+   "(ii) NOT post-hoc. `distinct_frac` is not scale-invariant: distinct renders per target over n declines mechanically as the render space saturates, so the RATIO moves too - C1 reads 0.838x at n=8 and 0.718x at n=64. A ratio floor is only meaningful at a stated draw count, and the original rule stated none. NOTE THIS CLAUSE DOES NOT RESCUE C1: it fails 0.90 at both n.",
+   "(iii) POST-HOC, AND THIS IS THE CLAUSE DOING THE WORK. `distinct_frac` is a Lean-free PROXY for 'does this variant still benefit from more draws'. For C1 that question now has a direct Lean-verified answer pointing the other way: its pass@k lead over baseline WIDENS with k (+3.9pp at k=1, +5.2pp at k=32), which is the opposite of what insufficient diversity predicts."
   ],
-  "buckets_are_ordered_and_mutually_exclusive": true,
-  "cannot_resolve": [
-    "any effect smaller than a few targets; the cross-host floor moved more targets than most of what is on the table",
-    "the arm gap, which no outcome here closes",
-    "anything about capability",
-    "family E's pass@1 effect: a redraw at fixed verified-candidate budget changes pass@1's denominator, so E is a report-only yield curve and promoting it needs its own pre-registration commit",
-    "the residual, if Stage 0 puts most of the parse failures in P8"
-  ],
-  "controls": [
-    {
-      "id": "null_variant",
-      "known_answer": "reproduces the committed SCMD and AR pass@1 payloads exactly, including per-target counts and ids_sha256",
-      "when": "once per campaign, both arms, first"
-    },
-    {
-      "id": "seed_replication",
-      "known_answer": null,
-      "note": "it MEASURES M",
-      "when": "once, before any variant is scored"
-    },
-    {
-      "id": "coupling_check",
-      "known_answer": "the two counts are equal",
-      "when": "every Stage-1 run"
-    },
-    {
-      "id": "ambient_battery_on_node1",
-      "known_answer": "reproduces tests/fixtures/ambient_baseline.json exactly",
-      "note": "the battery contains no GPU, so this is a pure cross-host Lean-determinism control",
-      "when": "once"
-    },
-    {
-      "id": "gold_control",
-      "known_answer": "the committed harness-ceiling figure",
-      "when": "only when the render path changes (family F)"
-    },
-    {
-      "id": "t0_inertness",
-      "known_answer": "bitwise identity",
-      "when": "every variant, as a unit test"
-    }
-  ],
-  "coupling_check": {
-    "on_failure": "the coupled paired test is NOT used; only non-inferiority is read, and the report says so",
-    "rule": "count(candidates bitwise identical to baseline) == count(candidates with zero trigger events for this variant's rule)"
+  "what_cannot_be_claimed": "that clauses (i) and (ii) would have been written down had the rule returned a convenient answer. They were not noticed until it did not.",
+  "what_moved": "stage1_promotion.distinct_frac_min_ratio_to_baseline, 0.90 -> 0.70. This amendment MOVES A THRESHOLD, which the Stage 0 amendment of the same day did not. It is therefore the weaker of the two and is recorded as such.",
+  "when": "AFTER the pass@64 campaign scored 51,200 Lean-verified candidates. This is post-hoc with respect to a variant's number, which is the strongest form of the objection WR-20 exists to raise. It is not answerable by anything below; the clauses are mitigation, not defence."
+ },
+ "_arms_correction": "Made 2026-08-09, BEFORE the campaign's first job and recorded rather than silently applied. The first draft named A2_remask_on_pad_draw on the AR side (which the remask rule forbids) and omitted the three B* variants (which apply to both arms identically). `pad_logit_bias` was implemented on ArSampler in the same commit so D1a could keep the AR half this fixture had already promised it: the code was moved to honour the protocol wherever it could be, and the protocol corrected only where it could not.",
+ "_doc": "The sampler-mitigation screen's pre-registration, as data. The prose is plan/P8-gate/sampler-screen.md and the two are checked against each other by tests/unit/test_sampler_screen_preregistration.py. Nothing here is a measurement; every number is a rule or a bound fixed before the campaign's first job ran.",
+ "bucket_crosstabs": [
+  "ar_arm_rate",
+  "has_gold_vs_zero_gold",
+  "gold_length_quintile",
+  "first_pad",
+  "n_live"
+ ],
+ "bucket_params": {
+  "P5_length_ratio_over_gold": 3.0,
+  "P5_ngram_n_min": 4,
+  "P5_ngram_repeats_min": 3
+ },
+ "buckets": [
+  {
+   "id": "P0",
+   "name": "render-error"
   },
-  "decision_rule": {
-    "adopt_requires": [
-      "stage1_promotion",
-      "non_inferiority",
-      "bitwise_inert_at_t0"
-    ],
-    "non_inferiority_margin_rule": "M = the largest absolute per-target-coverage difference observed among the three baseline seed replicates, computed and frozen BEFORE any variant payload is scored",
-    "non_inferiority_margin_value": null,
-    "superiority_requires": {
-      "b_disclosed_as_prominently_as_p": true,
-      "b_plus_c_below_seed_replicate_b_plus_c": true,
-      "coupling_check_passed": true,
-      "mcnemar_exact_p_max": 0.05
-    }
+  {
+   "id": "P1",
+   "name": "splice"
   },
-  "declared_at": "2026-08-09T09:55:21Z",
-  "declared_git_sha": "bd7ba432799c46fa225f5bd35d2f14884c634cbf",
-  "doc": "plan/P8-gate/sampler-screen.md",
-  "failure_modes": {
-    "F1": {
-      "name": "splice",
-      "note": "`live_after_first_pad` has TWO producers and the shipped dump cannot separate them; the second is temperature-free (the unrankable fallback and the post-loop fill pad positions before content committed earlier).",
-      "site": "scmd/model/sample.py:307",
-      "status": "confirmed"
-    },
-    "F2": {
-      "name": "schedule-never-binds",
-      "note": "`_quota` starts at n0/steps, so it DOES bind wherever more positions are eligible than that. Measured, not assumed.",
-      "site": "scmd/model/sample.py:206",
-      "status": "hypothesis"
-    },
-    "F3": {
-      "name": "reachability-ceiling",
-      "note": "pre-registered as [S17.thresholds].pass1_r10_reachability_report_only on 2026-08-07; tools/measure/gold_path.py is its only producer and has no fixture.",
-      "site": "scmd/model/sample.py:325",
-      "status": "never-computed"
-    }
+  {
+   "id": "P2",
+   "name": "empty-or-degenerate"
   },
-  "families": {
-    "A": {
-      "buckets": [
-        "P1"
-      ],
-      "name": "pad-draw"
-    },
-    "B": {
-      "buckets": [
-        "P1",
-        "P6",
-        "P7"
-      ],
-      "name": "draw-truncation"
-    },
-    "C": {
-      "buckets": [
-        "P3",
-        "P5"
-      ],
-      "name": "schedule"
-    },
-    "D": {
-      "buckets": [
-        "P4",
-        "P5"
-      ],
-      "name": "guidance"
-    },
-    "E": {
-      "buckets": [
-        "P0",
-        "P1",
-        "P2",
-        "P3",
-        "P4",
-        "P5",
-        "P6",
-        "P7"
-      ],
-      "name": "redraw"
-    },
-    "F": {
-      "buckets": [
-        "P1"
-      ],
-      "name": "render"
-    }
+  {
+   "id": "P3",
+   "name": "unbalanced-delimiters"
   },
-  "gates_toml_diff_expected": "empty",
-  "gold_path_standing": {
-    "promotion_authority": "none",
-    "reasons": [
-      "it measures P(gold) where R4 gates on P(verified), and a variant could raise pass@1 while lowering P(gold)",
-      "it never looks at what the model would actually emit, so it says nothing about P3-P8",
-      "its exactness degrades under family C; any C curve is read with its own frac_exact beside it or discarded",
-      "it cannot price families E or F"
-    ],
-    "report_only": true
+  {
+   "id": "P4",
+   "name": "truncation-shaped"
   },
-  "mandatory_disclosures": [
-    "both arms sit below the ambient floor, in the first paragraph",
-    "the harness ceiling, applied to every number and never divided out",
-    "the seed floor as the denominator; a gain inside it is reported as 'the structural defect was removed and the pass@1 consequence is not resolvable at this geometry', as THE result",
-    "the full screen table including every dropped variant and the B_anchor_topk1 anchor",
-    "the pre-registered point prediction beside the measurement",
-    "the coupling check's outcome, including a failure",
-    "family C's tuning asymmetry, if C is adopted",
-    "that the arm gap is not closed"
-  ],
-  "matched_pair": {
-    "ar_cost_lever": "the AR arm is re-scored UNLESS its Stage-1 dump is bitwise identical to the AR baseline dump, in which case the committed AR payload IS the re-scored payload and the report says so",
-    "ar_zero_splices_is_empirical_not_structural": "sample.py:414 forces <pad> only where the ARGMAX is <pad>; a DRAWN <pad> at a content-argmax position is committed on the AR arm exactly as on the diffusion arm, and `done` never absorbs because eos_id is None at every call site. The AR arm's 0/800 is an empirical count at n=4, not a mechanism. Already proved by the xfail(strict) test test_no_drawn_pad_is_committed_where_the_ar_models_own_argmax_is_content. doc/r4-pilot-comparison.md sec 2 and plan/TO-PLAN.md sec 8 both assert the mechanism and are wrong.",
-    "family_c_exception": "family C has no AR analogue (`_quota` is diffusion-only). If C is adopted the report must name the TUNING ASYMMETRY in its headline and record the counter-measure (giving the AR arm its own top-p pass) as taken or declined. Where B and C are close, B is preferred.",
-    "rule": "a sampler rule change lands on both arms or neither, and both are re-scored under it",
-    "source": "plan/P8-gate/caveats.md sec 20; reports/gaps/S17.json GAP-M3-005"
+  {
+   "id": "P5",
+   "name": "run-on-or-repetition"
   },
-  "screen_statistics": [
-    "splice_frac",
-    "dead_frac",
-    "distinct_frac",
-    "len_ratio",
-    "against_argmax",
-    "pad_against_argmax",
-    "quota_bound_steps",
-    "n_eligible",
-    "afp_live",
-    "tau_b_live",
-    "coupling_check"
-  ],
-  "stage0_promotion": {
-    "min_scmd_draws": 40,
-    "min_scmd_to_ar_ratio": 2.0,
-    "no_family_may_claim_p8": true,
-    "report_every_family_regardless": true,
-    "statistic": "per_bucket_max",
-    "statistic_doc": "A family promotes iff AT LEAST ONE bucket it addresses clears BOTH thresholds. The ratio over the UNION of its buckets is reported beside it, always, so neither reading can be quoted without the other."
+  {
+   "id": "P6",
+   "name": "token-boundary-garbage"
   },
-  "stage1_promotion": {
-    "against_argmax_max": 0,
-    "dead_frac_max_ratio_to_baseline": 0.5,
-    "distinct_frac_amended_at": "2026-08-09T18:20:00Z",
-    "distinct_frac_amendment_is_post_hoc": true,
-    "distinct_frac_anchor_must_fail": "B_anchor_topk1",
-    "distinct_frac_min_ratio_original": 0.9,
-    "distinct_frac_min_ratio_to_baseline": 0.7,
-    "distinct_frac_thresholds_apply_at_draws": 8,
-    "rank_by": [
-      "dead_frac asc",
-      "distinct_frac desc"
-    ],
-    "requires_bitwise_inert_at_t0": true,
-    "requires_both_arms_or_ar_inert_by_mechanism": true,
-    "shortlist_cap_k": 3
+  {
+   "id": "P7",
+   "name": "malformed-pointer-render"
   },
-  "stop_rules": [
-    {
-      "action": "halt; the discrepancy is the finding",
-      "id": 1,
-      "trigger": "the null run does not reproduce the committed payload with an identical ids_sha256"
-    },
-    {
-      "action": "halt; cross-host Lean non-determinism outranks this campaign",
-      "id": 2,
-      "trigger": "the node1 ambient battery does not reproduce the laptop's committed fixture"
-    },
-    {
-      "action": "drop families C, D and E; report that the taxonomy failed",
-      "id": 3,
-      "trigger": "Stage 0 puts more than half the SCMD arm's parse failures in P8"
-    }
-  ],
-  "variants": {
-    "A1_greedy_on_pad_draw": {
-      "arms": [
-        "scmd",
-        "ar"
-      ],
-      "family": "A",
-      "shortlist_eligible": true
-    },
-    "A2_remask_on_pad_draw": {
-      "arms": [
-        "scmd"
-      ],
-      "family": "A",
-      "no_ar_analogue": "deferring a position needs a later step; a left-to-right pass has none. ArSampler REFUSES the value rather than treating it as A1.",
-      "shortlist_eligible": true
-    },
-    "B1_topk50": {
-      "arms": [
-        "scmd",
-        "ar"
-      ],
-      "family": "B",
-      "shortlist_eligible": true
-    },
-    "B2_topp95": {
-      "arms": [
-        "scmd",
-        "ar"
-      ],
-      "family": "B",
-      "shortlist_eligible": true
-    },
-    "B3_topp90": {
-      "arms": [
-        "scmd",
-        "ar"
-      ],
-      "family": "B",
-      "shortlist_eligible": true
-    },
-    "B_anchor_topk1": {
-      "arms": [
-        "scmd",
-        "ar"
-      ],
-      "family": "B",
-      "note": "a labelled ANCHOR, not a candidate: top_k=1 is greedy, scores perfectly on the splice and is worthless. It is why distinct_frac is a promotion criterion.",
-      "shortlist_eligible": false
-    },
-    "C1_quota_over_eligible": {
-      "arms": [
-        "scmd"
-      ],
-      "family": "C",
-      "no_ar_analogue": "`_quota` is the diffusion reverse process; a left-to-right pass has no schedule to change.",
-      "shortlist_eligible": true
-    },
-    "C2_cap_per_step": {
-      "arms": [
-        "scmd"
-      ],
-      "family": "C",
-      "no_ar_analogue": "same as C1.",
-      "shortlist_eligible": true
-    },
-    "C3a_conf_thresh_50": {
-      "arms": [
-        "scmd"
-      ],
-      "family": "C",
-      "no_ar_analogue": "same as C1.",
-      "shortlist_eligible": true
-    },
-    "C3b_conf_thresh_90": {
-      "arms": [
-        "scmd"
-      ],
-      "family": "C",
-      "no_ar_analogue": "same as C1.",
-      "shortlist_eligible": true
-    },
-    "D1a_pad_bias_1": {
-      "arms": [
-        "scmd",
-        "ar"
-      ],
-      "family": "D",
-      "shortlist_eligible": true
-    },
-    "D1b_pad_bias_2": {
-      "arms": [
-        "scmd"
-      ],
-      "family": "D",
-      "no_ar_analogue": "BUDGET, NOT MECHANISM, and it is the one row here where that is true: `pad_logit_bias` exists on ArSampler and D1b could be run there. D1a is family D's AR representative because an AR screen job costs ~38 min against the diffusion arm's ~10, and a second bias level buys a curve rather than a comparison. If D1b were ever shortlisted, its AR half must be run before adoption \u2014 the matched-pair rule is not waived by this line.",
-      "shortlist_eligible": true
-    },
-    "D2_cfg_base_dropped": {
-      "arms": [
-        "scmd"
-      ],
-      "family": "D",
-      "no_ar_analogue": "guidance contrasts two encoder conditionings; the AR arm shares the encoder but the campaign does not price a second AR pass.",
-      "shortlist_eligible": true
-    },
-    "baseline": {
-      "arms": [
-        "scmd",
-        "ar"
-      ],
-      "family": null,
-      "shortlist_eligible": true
-    }
+  {
+   "id": "P8",
+   "name": "residual"
   }
+ ],
+ "buckets_are_ordered_and_mutually_exclusive": true,
+ "cannot_resolve": [
+  "any effect smaller than a few targets; the cross-host floor moved more targets than most of what is on the table",
+  "the arm gap, which no outcome here closes",
+  "anything about capability",
+  "family E's pass@1 effect: a redraw at fixed verified-candidate budget changes pass@1's denominator, so E is a report-only yield curve and promoting it needs its own pre-registration commit",
+  "the residual, if Stage 0 puts most of the parse failures in P8"
+ ],
+ "controls": [
+  {
+   "id": "null_variant",
+   "known_answer": "reproduces the committed SCMD and AR pass@1 payloads exactly, including per-target counts and ids_sha256",
+   "when": "once per campaign, both arms, first"
+  },
+  {
+   "id": "seed_replication",
+   "known_answer": null,
+   "note": "it MEASURES M",
+   "when": "once, before any variant is scored"
+  },
+  {
+   "id": "coupling_check",
+   "known_answer": "the two counts are equal",
+   "when": "every Stage-1 run"
+  },
+  {
+   "id": "ambient_battery_on_node1",
+   "known_answer": "reproduces tests/fixtures/ambient_baseline.json exactly",
+   "note": "the battery contains no GPU, so this is a pure cross-host Lean-determinism control",
+   "when": "once"
+  },
+  {
+   "id": "gold_control",
+   "known_answer": "the committed harness-ceiling figure",
+   "when": "only when the render path changes (family F)"
+  },
+  {
+   "id": "t0_inertness",
+   "known_answer": "bitwise identity",
+   "when": "every variant, as a unit test"
+  }
+ ],
+ "coupling_check": {
+  "on_failure": "the coupled paired test is NOT used; only non-inferiority is read, and the report says so",
+  "rule": "count(candidates bitwise identical to baseline) == count(candidates with zero trigger events for this variant's rule)"
+ },
+ "decision_rule": {
+  "adopt_requires": [
+   "stage1_promotion",
+   "non_inferiority",
+   "bitwise_inert_at_t0"
+  ],
+  "non_inferiority_margin_rule": "M = the largest absolute per-target-coverage difference observed among the three baseline seed replicates, computed and frozen BEFORE any variant payload is scored",
+  "non_inferiority_margin_value": null,
+  "superiority_requires": {
+   "b_disclosed_as_prominently_as_p": true,
+   "b_plus_c_below_seed_replicate_b_plus_c": true,
+   "coupling_check_passed": true,
+   "mcnemar_exact_p_max": 0.05
+  }
+ },
+ "declared_at": "2026-08-09T09:55:21Z",
+ "declared_git_sha": "bd7ba432799c46fa225f5bd35d2f14884c634cbf",
+ "doc": "plan/P8-gate/sampler-screen.md",
+ "failure_modes": {
+  "F1": {
+   "name": "splice",
+   "note": "`live_after_first_pad` has TWO producers and the shipped dump cannot separate them; the second is temperature-free (the unrankable fallback and the post-loop fill pad positions before content committed earlier).",
+   "site": "scmd/model/sample.py:307",
+   "status": "confirmed"
+  },
+  "F2": {
+   "name": "schedule-never-binds",
+   "note": "`_quota` starts at n0/steps, so it DOES bind wherever more positions are eligible than that. Measured, not assumed.",
+   "site": "scmd/model/sample.py:206",
+   "status": "hypothesis"
+  },
+  "F3": {
+   "name": "reachability-ceiling",
+   "note": "pre-registered as [S17.thresholds].pass1_r10_reachability_report_only on 2026-08-07; tools/measure/gold_path.py is its only producer and has no fixture.",
+   "site": "scmd/model/sample.py:325",
+   "status": "never-computed"
+  }
+ },
+ "families": {
+  "A": {
+   "buckets": [
+    "P1"
+   ],
+   "name": "pad-draw"
+  },
+  "B": {
+   "buckets": [
+    "P1",
+    "P6",
+    "P7"
+   ],
+   "name": "draw-truncation"
+  },
+  "C": {
+   "buckets": [
+    "P3",
+    "P5"
+   ],
+   "name": "schedule"
+  },
+  "D": {
+   "buckets": [
+    "P4",
+    "P5"
+   ],
+   "name": "guidance"
+  },
+  "E": {
+   "buckets": [
+    "P0",
+    "P1",
+    "P2",
+    "P3",
+    "P4",
+    "P5",
+    "P6",
+    "P7"
+   ],
+   "name": "redraw"
+  },
+  "F": {
+   "buckets": [
+    "P1"
+   ],
+   "name": "render"
+  },
+  "G": {
+   "buckets": [
+    "P1"
+   ],
+   "name": "eos-terminator"
+  }
+ },
+ "gates_toml_diff_expected": "empty",
+ "gold_path_standing": {
+  "promotion_authority": "none",
+  "reasons": [
+   "it measures P(gold) where R4 gates on P(verified), and a variant could raise pass@1 while lowering P(gold)",
+   "it never looks at what the model would actually emit, so it says nothing about P3-P8",
+   "its exactness degrades under family C; any C curve is read with its own frac_exact beside it or discarded",
+   "it cannot price families E or F"
+  ],
+  "report_only": true
+ },
+ "mandatory_disclosures": [
+  "both arms sit below the ambient floor, in the first paragraph",
+  "the harness ceiling, applied to every number and never divided out",
+  "the seed floor as the denominator; a gain inside it is reported as 'the structural defect was removed and the pass@1 consequence is not resolvable at this geometry', as THE result",
+  "the full screen table including every dropped variant and the B_anchor_topk1 anchor",
+  "the pre-registered point prediction beside the measurement",
+  "the coupling check's outcome, including a failure",
+  "family C's tuning asymmetry, if C is adopted",
+  "that the arm gap is not closed"
+ ],
+ "matched_pair": {
+  "ar_cost_lever": "the AR arm is re-scored UNLESS its Stage-1 dump is bitwise identical to the AR baseline dump, in which case the committed AR payload IS the re-scored payload and the report says so",
+  "ar_zero_splices_is_empirical_not_structural": "sample.py:414 forces <pad> only where the ARGMAX is <pad>; a DRAWN <pad> at a content-argmax position is committed on the AR arm exactly as on the diffusion arm, and `done` never absorbs because eos_id is None at every call site. The AR arm's 0/800 is an empirical count at n=4, not a mechanism. Already proved by the xfail(strict) test test_no_drawn_pad_is_committed_where_the_ar_models_own_argmax_is_content. doc/r4-pilot-comparison.md sec 2 and plan/TO-PLAN.md sec 8 both assert the mechanism and are wrong.",
+  "family_c_exception": "family C has no AR analogue (`_quota` is diffusion-only). If C is adopted the report must name the TUNING ASYMMETRY in its headline and record the counter-measure (giving the AR arm its own top-p pass) as taken or declined. Where B and C are close, B is preferred.",
+  "rule": "a sampler rule change lands on both arms or neither, and both are re-scored under it",
+  "source": "plan/P8-gate/caveats.md sec 20; reports/gaps/S17.json GAP-M3-005"
+ },
+ "screen_statistics": [
+  "splice_frac",
+  "dead_frac",
+  "distinct_frac",
+  "len_ratio",
+  "against_argmax",
+  "pad_against_argmax",
+  "quota_bound_steps",
+  "n_eligible",
+  "afp_live",
+  "tau_b_live",
+  "coupling_check"
+ ],
+ "stage0_promotion": {
+  "min_scmd_draws": 40,
+  "min_scmd_to_ar_ratio": 2.0,
+  "no_family_may_claim_p8": true,
+  "report_every_family_regardless": true,
+  "statistic": "per_bucket_max",
+  "statistic_doc": "A family promotes iff AT LEAST ONE bucket it addresses clears BOTH thresholds. The ratio over the UNION of its buckets is reported beside it, always, so neither reading can be quoted without the other."
+ },
+ "stage1_promotion": {
+  "against_argmax_max": 0,
+  "dead_frac_max_ratio_to_baseline": 0.5,
+  "distinct_frac_amended_at": "2026-08-09T18:20:00Z",
+  "distinct_frac_amendment_is_post_hoc": true,
+  "distinct_frac_anchor_must_fail": "B_anchor_topk1",
+  "distinct_frac_min_ratio_original": 0.9,
+  "distinct_frac_min_ratio_to_baseline": 0.7,
+  "distinct_frac_thresholds_apply_at_draws": 8,
+  "rank_by": [
+   "dead_frac asc",
+   "distinct_frac desc"
+  ],
+  "requires_bitwise_inert_at_t0": true,
+  "requires_both_arms_or_ar_inert_by_mechanism": true,
+  "shortlist_cap_k": 3
+ },
+ "stop_rules": [
+  {
+   "action": "halt; the discrepancy is the finding",
+   "id": 1,
+   "trigger": "the null run does not reproduce the committed payload with an identical ids_sha256"
+  },
+  {
+   "action": "halt; cross-host Lean non-determinism outranks this campaign",
+   "id": 2,
+   "trigger": "the node1 ambient battery does not reproduce the laptop's committed fixture"
+  },
+  {
+   "action": "drop families C, D and E; report that the taxonomy failed",
+   "id": 3,
+   "trigger": "Stage 0 puts more than half the SCMD arm's parse failures in P8"
+  }
+ ],
+ "variants": {
+  "A1_greedy_on_pad_draw": {
+   "arms": [
+    "scmd",
+    "ar"
+   ],
+   "family": "A",
+   "shortlist_eligible": true
+  },
+  "A2_remask_on_pad_draw": {
+   "arms": [
+    "scmd"
+   ],
+   "family": "A",
+   "no_ar_analogue": "deferring a position needs a later step; a left-to-right pass has none. ArSampler REFUSES the value rather than treating it as A1.",
+   "shortlist_eligible": true
+  },
+  "B1_topk50": {
+   "arms": [
+    "scmd",
+    "ar"
+   ],
+   "family": "B",
+   "shortlist_eligible": true
+  },
+  "B2_topp95": {
+   "arms": [
+    "scmd",
+    "ar"
+   ],
+   "family": "B",
+   "shortlist_eligible": true
+  },
+  "B3_topp90": {
+   "arms": [
+    "scmd",
+    "ar"
+   ],
+   "family": "B",
+   "shortlist_eligible": true
+  },
+  "B_anchor_topk1": {
+   "arms": [
+    "scmd",
+    "ar"
+   ],
+   "family": "B",
+   "note": "a labelled ANCHOR, not a candidate: top_k=1 is greedy, scores perfectly on the splice and is worthless. It is why distinct_frac is a promotion criterion.",
+   "shortlist_eligible": false
+  },
+  "C1_quota_over_eligible": {
+   "arms": [
+    "scmd"
+   ],
+   "family": "C",
+   "no_ar_analogue": "`_quota` is the diffusion reverse process; a left-to-right pass has no schedule to change.",
+   "shortlist_eligible": true
+  },
+  "C2_cap_per_step": {
+   "arms": [
+    "scmd"
+   ],
+   "family": "C",
+   "no_ar_analogue": "same as C1.",
+   "shortlist_eligible": true
+  },
+  "C3a_conf_thresh_50": {
+   "arms": [
+    "scmd"
+   ],
+   "family": "C",
+   "no_ar_analogue": "same as C1.",
+   "shortlist_eligible": true
+  },
+  "C3b_conf_thresh_90": {
+   "arms": [
+    "scmd"
+   ],
+   "family": "C",
+   "no_ar_analogue": "same as C1.",
+   "shortlist_eligible": true
+  },
+  "D1a_pad_bias_1": {
+   "arms": [
+    "scmd",
+    "ar"
+   ],
+   "family": "D",
+   "shortlist_eligible": true
+  },
+  "D1b_pad_bias_2": {
+   "arms": [
+    "scmd"
+   ],
+   "family": "D",
+   "no_ar_analogue": "BUDGET, NOT MECHANISM, and it is the one row here where that is true: `pad_logit_bias` exists on ArSampler and D1b could be run there. D1a is family D's AR representative because an AR screen job costs ~38 min against the diffusion arm's ~10, and a second bias level buys a curve rather than a comparison. If D1b were ever shortlisted, its AR half must be run before adoption \u2014 the matched-pair rule is not waived by this line.",
+   "shortlist_eligible": true
+  },
+  "D2_cfg_base_dropped": {
+   "arms": [
+    "scmd"
+   ],
+   "family": "D",
+   "no_ar_analogue": "guidance contrasts two encoder conditionings; the AR arm shares the encoder but the campaign does not price a second AR pass.",
+   "shortlist_eligible": true
+  },
+  "E1_seq_prefix_10": {
+   "added": "2026-08-22, maintainer directive from the ceiling review (doc/ceiling-review-2026-08.md): under the shipped schedule a short proof is finalised in effectively one step and proof variations are mangled at birth; sequential commits over the first 10% of the proof's estimated content, then the eligible-domain quota. Committed BEFORE any E draw exists.",
+   "arms": [
+    "scmd"
+   ],
+   "family": "E",
+   "no_ar_analogue": "reshaping the unmasking schedule needs an unmasking schedule; a left-to-right pass resolves positions in one fixed order. ArSampler REFUSES the value, as for family C.",
+   "shortlist_eligible": true
+  },
+  "E2_seq_prefix_20": {
+   "added": "2026-08-22, maintainer directive from the ceiling review (doc/ceiling-review-2026-08.md): under the shipped schedule a short proof is finalised in effectively one step and proof variations are mangled at birth; sequential commits over the first 20% of the proof's estimated content, then the eligible-domain quota. Committed BEFORE any E draw exists.",
+   "arms": [
+    "scmd"
+   ],
+   "family": "E",
+   "no_ar_analogue": "reshaping the unmasking schedule needs an unmasking schedule; a left-to-right pass resolves positions in one fixed order. ArSampler REFUSES the value, as for family C.",
+   "shortlist_eligible": true
+  },
+  "E3_seq_prefix_pos_10": {
+   "added": "2026-08-22 (same day as E1/E2, still before any E draw): the maintainer's superposition model \u2014 P(t_p = x | cond) = E_{y~mu} 1(x = y_p) \u2014 implies the mode-deciding positions are exactly the FLAT-marginal ones a confidence-ordered prefix defers; this arm commits the prefix LEFT-TO-RIGHT (leftmost eligible position, one per step, first 10% of estimated content) so the sequential budget is spent where proof variants diverge.",
+   "arms": [
+    "scmd"
+   ],
+   "family": "E",
+   "no_ar_analogue": "reshaping the unmasking schedule needs an unmasking schedule; a left-to-right pass resolves positions in one fixed order. ArSampler REFUSES the value, as for family C.",
+   "shortlist_eligible": true
+  },
+  "E4_seq_prefix_pos_20": {
+   "added": "2026-08-22 (same day as E1/E2, still before any E draw): the maintainer's superposition model \u2014 P(t_p = x | cond) = E_{y~mu} 1(x = y_p) \u2014 implies the mode-deciding positions are exactly the FLAT-marginal ones a confidence-ordered prefix defers; this arm commits the prefix LEFT-TO-RIGHT (leftmost eligible position, one per step, first 20% of estimated content) so the sequential budget is spent where proof variants diverge.",
+   "arms": [
+    "scmd"
+   ],
+   "family": "E",
+   "no_ar_analogue": "reshaping the unmasking schedule needs an unmasking schedule; a left-to-right pass resolves positions in one fixed order. ArSampler REFUSES the value, as for family C.",
+   "shortlist_eligible": true
+  },
+  "baseline": {
+   "arms": [
+    "scmd",
+    "ar"
+   ],
+   "family": null,
+   "shortlist_eligible": true
+  },
+  "G1_eos_cut": {
+   "added": "2026-09-16, P17 (tests/fixtures/p17_prereg.json), before any G draw exists: for checkpoints trained with objective.eos_terminator, <eos> marks the proof's end and <pad> is filler; <pad> is banned left of the leftmost committed OR predicted <eos>, and the masked tail right of a committed <eos> is forced to <pad>.",
+   "arms": [
+    "scmd"
+   ],
+   "family": "G",
+   "no_ar_analogue": "P17's AR arm is not trained with an <eos> terminator, so the mode has nothing to act on there; ArSampler has no eos_mode.",
+   "shortlist_eligible": true
+  },
+  "G2_eos_void": {
+   "added": "2026-09-16, P17 (tests/fixtures/p17_prereg.json), before any G draw exists: for checkpoints trained with objective.eos_terminator, <eos> marks the proof's end and <pad> is filler; VoidPadding 2606.17999's reading \u2014 <pad> banned left of the leftmost COMMITTED <eos> only, tail forced after it.",
+   "arms": [
+    "scmd"
+   ],
+   "family": "G",
+   "no_ar_analogue": "P17's AR arm is not trained with an <eos> terminator, so the mode has nothing to act on there; ArSampler has no eos_mode.",
+   "shortlist_eligible": true
+  }
+ }
 }

@@ -1025,6 +1025,7 @@ def nearmiss_one(session: Any, path: Any, rows: Sequence[dict[str, Any]], univer
 
 def build_bank(paths: Any, out_dir: Any, universe: Any, *,
                targets: Mapping[str, list[dict[str, Any]]], mathlib_root: Any,
+               sources: Sequence[Any] = (),
                workers: int = 8, limit: int = 0, resume: bool = True,
                recycle_after_jobs: int = 6, max_per_op: int = 2,
                heartbeats: int = HEARTBEATS, chunk: int = BANK_CHUNK,
@@ -1074,7 +1075,12 @@ def build_bank(paths: Any, out_dir: Any, universe: Any, *,
     writer = _RecordWriter(records_path)
 
     def make_job(key: str, module: str, rows: list[dict[str, Any]]) -> Job:
-        p = module_path(module, mathlib_root)
+        # `sources=` is what keeps a non-mathlib module off `mathlib_root`. `module_path` grew the
+        # parameter for exactly this call site and this call site did not pass it, so a
+        # `Batteries.*` module resolved to `<mathlib_root>/Batteries/…` — a path that does not
+        # exist, read as a missing file rather than as a configuration error. GAP-M2-001's bank
+        # join (P10 caveat 17's repair for the widened boundary) runs through here.
+        p = module_path(module, mathlib_root, sources=sources)
 
         def work(session: Any, timeout_s: int) -> tuple[Any, Any]:
             del timeout_s

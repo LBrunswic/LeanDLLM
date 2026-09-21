@@ -1,24 +1,49 @@
 # SCMD reference library — index
 
-256 references supporting `../whitepaper.md`. Every arXiv ID was verified to resolve to the stated
-paper — Tiers A and B on 2026-07-29, Tiers C and E on 2026-08-01, Tier F on 2026-08-02, Tier G on
-2026-08-03 across three passes — and every number the whitepaper reuses was checked against the
-archived PDF (not against an abstract or a search snippet).
+**382 references** supporting `../whitepaper.md`. Every arXiv ID was verified to resolve to the
+stated paper — Tiers A and B on 2026-07-29, Tiers C and E on 2026-08-01, Tier F on 2026-08-02, Tier
+G on 2026-08-03 across three passes, Tier G.6 on 2026-08-07, Tier H on 2026-08-11, **Tiers I and
+J on 2026-08-17**, **Tier K on 2026-09-16** **Tier L on 2026-09-17** and **Tier M on 2026-09-18** — and every number the whitepaper reuses was checked against the archived PDF (not
+against an abstract or a search snippet).
 
-**206 of the 256 are Tier G**, the P4/P5 build surface: 198 added in three passes on 2026-08-03
-(81, then 64, then 54), and **Tier G.6's 8 added on 2026-08-07** for the macro-design axis those
-three passes did not cover. Tiers A–F are the 50 that preceded them.
+**219 of the 382 are Tier G**, the P4/P5 build surface: 198 added in three passes on 2026-08-03
+(81, then 64, then 54), **Tier G.6's 8 added on 2026-08-07** for the macro-design axis those three
+passes did not cover, and **Tier G.7's 13 added on 2026-08-09** for hyperparameter search
+METHODOLOGY, on which the library previously had nothing at all. Tiers A–F are the 50 that preceded
+them, Tier H is 4, **Tier I is 46** (the graph-tokenization and lossy-graph-embedding surface) and
+**Tier J is 34** (the solution hunt), both added 2026-08-17 — Tier I asking what the literature *is*,
+Tier J what could be *built*. **Tier K is 19** (P17: `<pad>` overweight, measured LR, optimiser),
+added 2026-09-16. **Tier L is 7** (P17 Phase 0c follow-up: the stochastic-to-classical LR
+phase-transition literature — Langevin/SDE models, edge-of-stability, the noisy quadratic model),
+added 2026-09-17. **Tier M is 3** (the catapult / large-LR phase surface), added
+2026-09-18. 50 + 219 + 4 + 46 + 34 + 19 + 7 + 3 = 382.
+
+*This preamble's counts have been stale twice and are recomputed here rather than carried forward.*
+They once read 256/250 against an actual 260/254, because Tier H's four were never folded in. Then
+G.7 and I/J were written on branches that could not see each other, so each said 269 and 340 — both
+right about the library it knew and both wrong about the merged one. The two key sets are disjoint,
+so the 2026-08-22 merge is a plain union. These numbers are prose and no test asserts them; the
+figures below are the directory's, and `MIN_KEYS` in `tests/unit/test_refs_library.py` is the one
+that is checked.
 
 - **Notes** — `notes/<key>.md`: what it substantiates, verbatim quotes for cited numbers, caveats.
-- **PDFs** — `pdf/<arxiv-id>.pdf`. **250 of 256.** The six with no archived PDF have no arXiv
+- **PDFs** — `pdf/<arxiv-id>.pdf`. **370 of 382.** The twelve with no archived PDF have no arXiv
   preprint to archive, and each names and quotes its public copy in its own note:
   `robertson2009bm25` (paywalled Now Publishers monograph), `meng2009relevance` (Journal of Applied
   Logic 7(1)), `clune2024duper` (LIPIcs open access), `carneiro2019leantt` (CMU thesis, GitHub
-  release), `huang2020tfixup` (PMLR v119) and `wang2021posbert` (ICLR 2021 — every OpenReview
-  endpoint now answers HTTP 403; the note carries the Wayback Machine command that recovers it).
+  release), `huang2020tfixup` (PMLR v119), `wang2021posbert` (ICLR 2021 — every OpenReview
+  endpoint now answers HTTP 403; the note carries the Wayback Machine command that recovers it),
+  Tier G.7's `bergstra2012randomsearch` (JMLR 13 — searched, zero arXiv hits on the exact title),
+  and Tier I's four pre-arXiv or proceedings-only classics: `shervashidze2011wl` (JMLR 12, open
+  access), `shiv2019treepe` (NeurIPS 2019 proceedings), `schulz2012fingerprint` (IJCAR 2012, LNCS
+  7364) and `schulz2013fvindexing` (LNAI 7788) — the last two from the author's own paper index at
+  eprover.org — and Tier J's `schneider2025slottedegraphs` (PLDI 2025 / PACMPL 9). Each of the five
+  carries a `curl` line that recovers the exact bytes.
   This list is `NO_PDF` in `tests/unit/test_refs_library.py`; the two must agree. **A NO_PDF entry
   is outside `test_refs_quotes.py`'s reach** — its quotes were checked by hand against the copy its
-  note names, and nothing re-checks them on later runs. That is the standing cost of the row.
+  note names, and nothing re-checks them on later runs. That is the standing cost of the row, and
+  Tier I doubled the number of rows paying it, deliberately: a review of depth-*k* graph encodings
+  that cannot cite the Weisfeiler-Lehman subtree kernel is not a review.
 - **Quotes** — every block quote in a `notes/<key>.md` that has an archived PDF is checked against
   that PDF's `pdftotext` output by `tests/unit/test_refs_quotes.py`. A quote nobody can reproduce
   is a red test, not a paragraph a later reader has to catch.
@@ -452,6 +477,339 @@ diffusion; nothing here is a number for a 47M encoder-decoder prover.
 | `ye2025dream` | Dream 7B: Diffusion Large Language Models | arXiv preprint · 2508.15487 | P12 — **sampler-aware training** at 7B: context-adaptive token-level noise rescheduling credited as load-bearing, plus arbitrary-order generation as a measured strength. Its other credited technique (AR init) is unavailable to a from-scratch design and adjacent to R11. First author = `ye2025beyond`'s; distinct paper, do not conflate | [pdf](pdf/2508.15487.pdf) |
 | `cui2026diffusionprobe` | Diffusion Probe: Generated Image Result Prediction Using CNN Probes | arXiv preprint (**cs.CV**) · 2602.23783 | P12 — cross-domain precedent for the baseline policy's shape: a lightweight CNN probe on early diffusion state predicts final quality and steers sampling off low-potential paths before they are paid for. Vision-domain; mechanism only, never a number | [pdf](pdf/2602.23783.pdf) |
 
+### Tier G.7 — Hyperparameter search METHODOLOGY: how to spend a fixed budget deciding among arms
+
+**Added 2026-08-09 (13 entries), because the library had nothing at all.** Grepped across all 256
+prior notes for random search, Bayesian optimisation, Hyperband, successive halving, BOHB, Optuna,
+ASHA, population-based training, grid search, multi-fidelity, LR range test and tuning budget:
+**zero hits**. What existed instead were the two adjacent surfaces — *transfer instead of search*
+(`yang2022mutransfer`, `li2025steplaw`, `everett2024exponents`, `hu2024minicpm`) and
+*tuning-protocol validity* (`choi2019comparisons`, `wen2025optimizers`).
+
+**Why a separate tier rather than more of G.4.** G.4 is the CONTENT axis — which optimiser, which
+schedule, which decay. G.7 is the PROTOCOL axis — how to allocate a fixed GPU budget across arms and
+how to report the result. `tools/sweep.py`'s own docstring states the consequence of having had
+neither: *"'which architecture' has been answered from the literature (Tier G, 206 entries) and never
+from this corpus."* This tier is what `plan/P14-tuning/` is grounded in.
+
+**The tier deliberately holds a contradiction and does not resolve it.**
+`bergstra2012randomsearch` is the founding argument for random over grid; `turner2021bbo` is a
+competition analysis whose title asserts the opposite about random vs model-based. Both are here,
+and `plan/P14-tuning/gates.md` declares no threshold, so nothing in this tier can settle a bound.
+
+**One `NO_PDF`, and the cost is stated rather than absorbed.** `bergstra2012randomsearch` is
+JMLR-only — searched 2026-08-09, zero arXiv hits on the exact title — so it lands outside
+`test_refs_quotes.py`'s reach, taking the count 6 → 7. Its quotes were read from the public JMLR PDF
+on 2026-08-09 rather than from memory, and `references/OPEN.md` **R-6** carries the standing cost.
+The judgement: a tier on search methodology that omitted the paper which founded the field would be
+a conspicuous hole, and the contradiction above needs both sides.
+
+**Read `references/OPEN.md` R-9 before quoting a formula from any of these.** Several are
+maths-heavy, and `pdftotext` cannot read the maths in 44 of this repo's 250 archived PDFs. Every
+quote below is PROSE, which is what `test_refs_quotes.py` can actually certify.
+
+| key | paper | venue | substantiates | pdf |
+|---|---|---|---|---|
+| `bergstra2012randomsearch` | Random Search for Hyper-Parameter Optimization | JMLR 13 (2012) · **NO_PDF** | **The indictment of `tools/sweep.py`'s shape.** Every batch this project defines is a *coordinate* sweep — one axis varied, the rest pinned. Random search dominates grid exactly when few axes matter and you do not know which, because functions of interest have a **low effective dimensionality**. Contested head-on by `turner2021bbo`; the two disagree about *random vs model-based*, not about grids | *no pdf* |
+| `li2018hyperband` | Hyperband: A Novel Bandit-Based Approach to Hyperparameter Optimization | JMLR 18 · ICLR 2017 · 1603.06560 | How to spend a fixed budget across arms when a **cheap early signal** exists — which SCMD acquired only on 2026-08-08, when `scmd/eval/heldout.py` made a partially-trained checkpoint scoreable. Before that no multi-fidelity method was implementable here at all | [pdf](pdf/1603.06560.pdf) |
+| `jamieson2016successivehalving` | Non-stochastic Best Arm Identification and Hyperparameter Optimization | AISTATS 2016 · 1502.07943 | The halving primitive under Hyperband, and the `n`-vs-`B/n` trade Hyperband hedges over. **Non-stochastic** is the right framing here: a loss curve is a converging sequence, not i.i.d. noise around a mean | [pdf](pdf/1502.07943.pdf) |
+| `li2020asha` | A System for Massively Parallel Hyperparameter Tuning | MLSys 2020 · 1810.05934 | Asynchronous halving — held for **what the single-GPU sequential case LOSES**. `plan/P14-tuning/` runs one laptop GPU with arms in sequence, where ASHA degrades to successive halving and its entire contribution is unavailable | [pdf](pdf/1810.05934.pdf) |
+| `falkner2018bohb` | BOHB: Robust and Efficient Hyperparameter Optimization at Scale | ICML 2018 · 1807.01774 | The budget threshold at which model-based search starts to pay. Its framing of the practitioner budget — *"not much larger than that of fully training a handful of models"* — is SCMD's situation exactly, and it records that Hyperband stops beating random search at LARGE budgets | [pdf](pdf/1807.01774.pdf) |
+| `snoek2012practicalbo` | Practical Bayesian Optimization of Machine Learning Algorithms | NeurIPS 2012 · 1206.2944 | The GP-BO baseline, and the cost model when one evaluation is hours. Its *"black art"* framing is this project's own situation stated by someone else — 14 of `A-provenance`'s 42 rows are inherited rather than searched. Predates multi-fidelity: assumes every evaluation runs to completion | [pdf](pdf/1206.2944.pdf) |
+| `turner2021bbo` | Bayesian Optimization is Superior to Random Search for ML Hyperparameter Tuning: Analysis of the Black-Box Optimization Challenge 2020 | NeurIPS 2020 Competition Track · 2104.10201 | **The counter-evidence row** — belongs in the coverage matrix's *bounds or complicates it* column against `bergstra2012randomsearch`. The transferable finding is smaller and sharper than the title: **the warping (log vs linear scale) does much of the work**, and SCMD's `lr` batch is four raw values rather than a log-uniform range — a search-space decision nobody recorded | [pdf](pdf/2104.10201.pdf) |
+| `jaderberg2017pbt` | Population Based Training of Neural Networks | DeepMind tech report · 1711.09846 | Schedule-as-search. Binds because SCMD's cosine is a **decided object**: `bergsma2025d2z` ranks its rung dominated and `A-provenance` grades the schedule row CONTRADICTED. Not affordable here — PBT trains a population concurrently and SCMD has one GPU | [pdf](pdf/1711.09846.pdf) |
+| `swersky2014freezethaw` | Freeze-Thaw Bayesian Optimization | arXiv preprint · 1406.3896 | Learning-curve extrapolation — what to do with the 32 checkpoints per arm already on disk. **Weakest transfer in the tier and flagged as such**: its GP prior assumes exponentially-decaying curves, and SCMD's held-out curves are non-monotone on both arms | [pdf](pdf/1406.3896.pdf) |
+| `dodge2019showyourwork` | Show Your Work: Improved Reporting of Experimental Results | EMNLP-IJCNLP 2019 · 1909.03004 | **Directly binds R4.** Expected validation performance as a function of BUDGET is the honest way to report a one-seed-per-arm comparison, which is exactly what S17 is. Asks for more reporting, not more compute — the cost is a column in an artifact | [pdf](pdf/1909.03004.pdf) |
+| `bouthillier2021accounting` | Accounting for Variance in Machine Learning Benchmarks | MLSys 2021 · 2103.03098 | How many seeds, and which variance sources — the evidence behind `plan/P14-tuning/objective.md` clause 2. Its counter-intuitive result is the useful one: **adding more sources of variation approaches the ideal estimator at a 51× compute reduction**, so the noise floor should not be bought with seeds alone | [pdf](pdf/2103.03098.pdf) |
+| `smith2017lrrange` | Cyclical Learning Rates for Training Neural Networks | WACV 2017 · 1506.01186 | **The one search SCMD could run tonight** — the LR range test is minutes and one arm, and it bears on the discrepancy the matrix already records (`li2025steplaw` puts the pilot optimum 2–10× above the shipped 3e-4). Held for the RANGE TEST, never for the cyclical schedule, which `bergsma2025d2z` does not rank | [pdf](pdf/1506.01186.pdf) |
+| `akiba2019optuna` | Optuna: A Next-generation Hyperparameter Optimization Framework | KDD 2019 · 1907.10902 | Not for adoption — for the **pruning-API semantics**. `tools/sweep.py` would need a report-and-maybe-stop interface to run any multi-fidelity method, and this is the reference design for it | [pdf](pdf/1907.10902.pdf) |
+
+---
+
+## Tier I — graph tokenization and lossy graph embedding (2026-08-17)
+
+**Added 2026-08-17 (46 entries, five lanes) for the depth-`k` signature surface.**
+`doc/signature-tokenization.md` measures a depth-`k` encoding of a Lean premise — the `DiscrTree`
+conclusion key path, truncated at 8/16/24/32 — and cites **nothing**. The library had essentially
+nothing to cite: a grep of `scmd.bib` for graph, GNN, Weisfeiler-Lehman or AST returned
+`sun2023difusco`, `kapur2024syntaxtrees` and `carneiro2019leantt`, none of them about representing a
+term. This tier is that gap, organised around the question a typed lambda-term poses: it *is* a
+labelled graph (`blaauwbroek2024hashingcontext` proves the equality on it is bisimulation), so what
+is a depth-`k` encoding of one that is less naive than tokenizing its source text?
+
+**Two literatures that barely cite each other.** Lanes I.1/I.2 are the ATP/ITP line, which has been
+engineering term features since 2017 and feeds them to gradient-boosted trees and GNNs; lane I.3 is
+the LLM graph-tokenizer line, which quantises structure into codes for a frozen language model.
+Neither cites the other, and SCMD needs both: the first knows what a term's features are, the second
+knows how to fit them in a token budget. Lane I.4 is the theory that bounds both, and lane I.5 is
+how a structural code enters a transformer at all.
+
+**The review is `../doc/signature-tokenization-literature.md`** — it maps each lane onto the
+measurements already in the tree and ranks nine candidate encodings on five axes. Nothing in this
+tier is adopted; no number from it appears in `whitepaper.md` or `config/gates.toml`.
+
+**Scale caveat, as everywhere in this library.** Lanes I.1/I.2 are first-order or simply-typed
+higher-order logic inside saturation provers and Coq; lane I.3 is frozen billion-parameter LLMs on
+graph-QA and industrial recommenders; lane I.4 is molecule and social-network classification. SCMD
+is a 47M/145M encoder-decoder masked-diffusion prover over dependent type theory. Nothing here is a
+number for it, and every note says so in its own caveats.
+
+### Tier I.1 — ATP/ITP term features and term indexing
+
+| key | paper | venue | substantiates | pdf |
+|---|---|---|---|---|
+| `jakubuv2017enigma` | ENIGMA: Efficient Learning-based Inference Guiding Machine | CICM 2017 · 1701.06532 | The origin of depth-`k` term features: **term walks of length 3**, counted as a multiset over the term tree, with variables and Skolem symbols collapsed to one special symbol. SCMD's key path is a *linearisation*, not a walk multiset — the review's candidate **C2** is this paper, and the difference is what C0 drops | [pdf](pdf/1701.06532.pdf) |
+| `chvalovsky2019enigmang` | ENIGMA-NG: Efficient Neural and Gradient-Boosted Inference Guidance for E | CADE-27 2019 · 1903.03182 | Names the feature families: **vertical** (top-down walks of length 3) and **horizontal** (a cut across one node's children). SCMD's key path has no horizontal signal beyond the arity suffix. Also the honest counterweight — its learned arm is "promising and not yet practical" inside a prover loop | [pdf](pdf/1903.03182.pdf) |
+| `jakubuv2020enigmaanon` | ENIGMA Anonymous: Symbol-Independent Inference Guiding Machine | IJCAR 2020 · 2002.05406 | The answer to SCMD's **randomised slot names**: substitute each symbol by its arity, and two clauses differing by a consistent renaming get identical vectors *by construction*. Candidate **C1**. It also prices the trade in the same breath — features merge, and the paper compensates with statistics | [pdf](pdf/2002.05406.pdf) |
+| `jakubuv2019mizar` | Hammering Mizar by Learning Clause Guidance | CPP 2019 · 1904.01677 | The large-ITP-library scaling limb: hundreds of thousands of hand-crafted features make guidance impractically slow, and **feature hashing** recovers the performance at a fraction of the width. The evidence that a *short* signature is not obviously a worse one | [pdf](pdf/1904.01677.pdf) |
+| `goertzel2021parental` | Fast and Slow Enigmas and Parental Guidance | FroCoS 2021 · 2107.06750 | The cheap-code/expensive-code **cascade**: a fast engineered representation pre-filters for a slow learned one, beating both. Reframes C0/C1/C7 and C6 as complementary rather than competing. Also states why "slower but better" is not automatically better | [pdf](pdf/2107.06750.pdf) |
+| `nagashima2018pamper` | PaMpeR: Proof Method Recommendation System for Isabelle/HOL | ASE 2018 · 1806.07239 | The floor of the design space: **108 hand-written assertions** as the whole representation, deliberately independent of user-defined constants. The precedent for candidate **C4** — SCMD already emits `n_binders`, `binder_kinds` and `head` and encodes none of them | [pdf](pdf/1806.07239.pdf) |
+| `kaliszyk2012flyspeck` | Learning-Assisted Automated Reasoning with Flyspeck | JAR 53(2) 2014 · 1211.7012 | **The `star` question, asked and answered over a typed library.** Four variable-normalisation arms; the coarsest — all variables to one name, which is what Lean's `DiscrTree` does for 0.65305 of SCMD's key path — is named "the most liberal" and its cost is stated: it "removes also the information that the variables in a particular subterm were (not) equal" | [pdf](pdf/1211.7012.pdf) |
+| `blaauwbroek2024lgarsurvey` | Learning Guided Automated Reasoning: A Brief Survey | arXiv preprint · 2403.04017 | The lane's own map, by the people who built it: symbol overlap → normalised subterms → term walks → semantic features → term graphs, with TF-IDF weighting as what made the string-feature era work. The bridge to `scmd/data/bm25.py` | [pdf](pdf/2403.04017.pdf) |
+| `schulz2012fingerprint` | Fingerprint Indexing for Paramodulation and Rewriting | IJCAR 2012 · LNCS 7364 | Candidate **C7**: a **short, constant length vector of samples of term positions**. A *fixed* width is what `ShardGeometry.lp`'s scalar shape wants and what a depth-truncated path cannot give. Also the correct historical framing of `DiscrTree` — a member of Graf's term-indexing family, not a new idea | [notes](notes/schulz2012fingerprint.md) · *no pdf (IJCAR/Springer; author copy URL in note)* |
+| `schulz2013fvindexing` | Simple and Efficient Clause Subsumption with Feature Vector Indexing | LNAI 7788, 2013 | The other half of C7: cheap order-free numeric summaries, with the feature list itself as the tuning surface — fewer features, coarser index, less work. That knob is what a depth ladder lacks, because truncating a path amputates structure while truncating a feature list drops chosen features | [notes](notes/schulz2013fvindexing.md) · *no pdf (Springer LNAI; author copy URL in note)* |
+
+### Tier I.2 — Neural formula-graph representations in ITP
+
+| key | paper | venue | substantiates | pdf |
+|---|---|---|---|---|
+| `wang2017deepgraph` | Premise Selection for Theorem Proving by Deep Graph Embedding | NeurIPS 2017 · 1709.09994 | **Name-invariance without deletion**: a variable's identity becomes an edge to its binder, so renaming invariance costs nothing and co-reference survives — where `star` destroys it. Its *treelet* (head, left child, right child) is the learned cousin of ENIGMA's horizontal features, and FormulaNet-vs-basic is its own ablation on whether edge order matters | [pdf](pdf/1709.09994.pdf) |
+| `paliwal2019graphrepr` | Graph Representations for Higher-Order Logic and Theorem Proving | AAAI 2020 · 1905.10006 | **The only controlled representation ablation in the tier, and it cuts both ways.** Subexpression sharing is the best representation at every hop count ≥ 4 (49.95% proofs closed at 12 hops vs AST 45.67%); **variable blinding costs 12.6 points** (49.95% → 37.36%) and the paper concludes human-chosen variable names should not be discarded. Leaf sharing compresses 40% and lands *below* the 0-hop baseline. See `DISCREPANCIES.md` **I-1** | [pdf](pdf/1905.10006.pdf) |
+| `olsak2019property` | Property Invariant Embedding for Automated Reasoning | ECAI 2020 · 1911.12073 | The ceiling of name-free structure: symbols are unlabelled nodes and meaning is recovered from incidences — invariant under variable renaming, symbol renaming, negation **and clause reordering** (`[S9]`'s permutation invariance, from the representation side). Recovers **65% of symbol names** from structure alone | [pdf](pdf/1911.12073.pdf) |
+| `blaauwbroek2024graph2tac` | Graph2Tac: Online Representation Learning of Formal Math Concepts | ICML 2024 · 2401.02949 | The nearest system to SCMD on the representation axis — dependent type theory, faithful term graph, premises the model has never seen. **Hierarchical definition embeddings are worth 1.5×** (17.4% → 26.1% theorems solved), which is the strongest evidence that SCMD's per-slot-independent encoding leaves something on the table | [pdf](pdf/2401.02949.pdf) |
+| `blaauwbroek2024tacticianweb` | The Tactician's Web of Large-Scale Formal Knowledge | arXiv preprint · 2401.02950 | Why a graph beats a string for a bound-variable language, in one move: replace a name with an edge to its binder and name resolution disappears, **and two terms are equal iff their graph encodings are bisimilar**. Also the tier's model of even-handedness — it weighs text vs AST vs graph rather than asserting | [pdf](pdf/2401.02950.pdf) |
+| `crouse2019subgraphpooling` | Improving Graph Neural Network Representations of Logical Formulae with Subgraph Pooling | arXiv preprint · 1911.06904 | Names the failure mode of every purely local depth-`k` encoding: a formula summarised by pooling embeddings that each see only their own neighbourhood. Exploits the **DAG** structure rather than the tree, and wired into E as premise selection finds 61.6% more proofs | [pdf](pdf/1911.06904.pdf) |
+| `purgal2021study` | A Study of Continuous Vector Representations for Theorem Proving | JLC 2021 · 2101.09142 | The one paper that asks SCMD's actual question — *how much of the term survives?* — by training **decoders** off the embedding to recover the top symbol and subtree embeddings. The instrument the review recommends for open question 1, and the tier's only transformer-encoder arm | [pdf](pdf/2101.09142.pdf) |
+| `fokoue2023ensemble` | An Ensemble Approach for ATP Based on Efficient Name Invariant Graph Neural Representations | IJCAI 2023 · 2305.08676 | States name-invariance and cost as a **trade** rather than a free consequence of the right graph, and anonymises variables explicitly. Fourth independent vote for invariance in a lane whose one controlled ablation votes the other way | [pdf](pdf/2305.08676.pdf) |
+| `li2024dltpsurvey` | A Survey on Deep Learning for Theorem Proving | COLM 2024 · 2404.09939 | The outside map, from a different community, converging on the same three structural anchors (FormulaNet, Olšák, Paliwal). Its premise-selection definition is the one SCMD's `BASE` construction *inverts*, which is claim **C1** — and it contains nothing on tokenization, which is itself the finding | [pdf](pdf/2404.09939.pdf) |
+
+### Tier I.3 — Graph tokenization for language models
+
+| key | paper | venue | substantiates | pdf |
+|---|---|---|---|---|
+| `li2025discretetokensurvey` | Discrete Tokenization for Multimodal LLMs: A Comprehensive Survey | TPAMI 2026 · 2507.22920 | The lane's map and the definition of candidate **C6**: turn a continuous representation into a short discrete code an LM consumes. Names the three failure modes that decide viability — **codebook collapse**, unstable gradient estimation, modality-specific constraints — and contains no formal-maths entry at all | [pdf](pdf/2507.22920.pdf) |
+| `perozzi2024graphtoken` | Let Your Graph Do the Talking: Encoding Structured Data for LLMs | arXiv preprint · 2402.05862 | A *learned* structural prefix beats a *written-out* one by up to 73 points on GraphQA. The direct analogue of SCMD's choice inside a slot — and the boundary: soft tokens are available to the encoder and unavailable to a decoder that emits discrete tokens and points at slots | [pdf](pdf/2402.05862.pdf) |
+| `fatemi2023talklikeagraph` | Talk like a Graph: Encoding Graphs for Large Language Models | ICLR 2024 · 2310.04560 | The measurement that *how you write the structure down* changes performance — and that it depends on the encoder, the task, **and the graph's own structure**. The third factor is the argument against one depth for all premises, which `slot_buckets.py` independently reinvented | [pdf](pdf/2310.04560.pdf) |
+| `yu2025graph2token` | Graph2text or Graph2token: A Perspective of LLMs for Graph Learning | arXiv preprint · 2501.01124 | The top-level split the review's menu is built on: render structure as text the tokenizer eats (**SCMD's shipped signature encoding**) or emit tokens/embeddings directly (**C6**). Organised around the transformation rather than the model, which is the right axis for a from-scratch project | [pdf](pdf/2501.01124.pdf) |
+| `zhang2026graphtokeneval` | Revisiting Graph-Tokenizing LLMs: A Systematic Evaluation of Graph Token Understanding | arXiv preprint · 2605.03514 | **The adversarial entry.** Six graph-token LLMs do not fully understand their graph tokens: over- or under-sensitive to instruction changes and relying heavily on text. Presence, attention and *use* are three different things — the GAP-RUNS-016 lesson arriving from outside, and the reason any signature channel needs a gold-control from step 1 | [pdf](pdf/2605.03514.pdf) |
+| `rajput2023tiger` | Recommender Systems with Generative Retrieval | NeurIPS 2023 · 2305.05065 | The concrete C6 construction, and the output shape matches SCMD's budget: a **tuple of codewords** from a residual-quantizing autoencoder. Its cold-start result — better retrieval for items with no prior interaction — is the mechanism SCMD's `novel_premises` split would test. Note R9: it *generates* identifiers where SCMD *points* | [pdf](pdf/2305.05065.pdf) |
+| `ju2025semanticidhandbook` | Generative Recommendation with Semantic IDs: A Practitioner's Handbook | arXiv preprint · 2507.22224 | The ablation companion to TIGER, and the warning: the field needed a handbook because re-implementation is complicated and open-source implementations scarce. C6 is a research project, not an adopted recipe, and the menu prices it that way | [pdf](pdf/2507.22224.pdf) |
+| `yang2023vqgraph` | VQGraph: Rethinking Graph Representation Space for Bridging GNNs and MLPs | ICLR 2024 · 2308.02117 | The missing middle: a VQ tokenizer whose codes are explicitly **structural** — each node's local substructure as one discrete code, the codebook a space of local structures. A *learned* `shervashidze2011wl`, which makes C3 and C6 one design space with the vocabulary trade resolved in opposite directions | [pdf](pdf/2308.02117.pdf) |
+| `wang2024gqt` | Learning Graph Quantized Tokenizers | ICLR 2025 · 2410.13798 | The most complete C6 instance for structured input, and the one whose decisions fit SCMD: **tokenizer training decoupled** from model training (so it freezes into the shard like `ms16k` does) and **residual** quantization giving hierarchical codes that degrade gracefully under truncation, where a key path amputates a subtree. States the lane's premise: graph tokenizers lag other modalities | [pdf](pdf/2410.13798.pdf) |
+| `luo2024nodeids` | Node Identifiers: Compact, Discrete Representations for Efficient Graph Learning | arXiv preprint · 2405.16435 | How small a structural code can be: **6–15 dimensions of int4**, quantized per GNN layer so each code is one neighbourhood radius. A second answer to the depth question that sidesteps `alon2020bottleneck` — nothing is summed across depths. Codes are joint-trained with the model, which is the wrong side of SCMD's reproducibility trade | [pdf](pdf/2405.16435.pdf) |
+
+### Tier I.4 — Lossy graph embedding, and what depth-`k` cannot see
+
+| key | paper | venue | substantiates | pdf |
+|---|---|---|---|---|
+| `shervashidze2011wl` | Weisfeiler-Lehman Graph Kernels | JMLR 12, 2011 | **The formal parent of "depth-`k` tokenization".** After `i` refinement rounds a node's compressed label *is* a canonical name for the subtree pattern of height `i` rooted at it, and a graph is the histogram of those labels — a token multiset. `O(hm)`, so the refinement is never the expensive part; getting the DAG is | [notes](notes/shervashidze2011wl.md) · *no pdf (JMLR open access; URL in note)* |
+| `xu2018gin` | How Powerful are Graph Neural Networks? | ICLR 2019 · 1810.00826 | The ceiling for C0/C2/C3/C8: neighbourhood aggregation is **at most as powerful as 1-WL**, and reaching that ceiling requires an **injective** multiset aggregation. SCMD's BM25 bag is a sum and drops `star` as a stopword — two non-injective steps, so the current encoding sits *below* the bound rather than at it | [pdf](pdf/1810.00826.pdf) |
+| `morris2018wlneural` | Weisfeiler and Leman Go Neural: Higher-order Graph Neural Networks | AAAI 2019 · 1810.02244 | The same bound, independently, in the form the review needs — *"both algorithms also have the same shortcomings"* — plus the priced escape: lift refinement from nodes to `k`-tuples. A second knob beside depth, and SCMD has only ever turned the first | [pdf](pdf/1810.02244.pdf) |
+| `morris2021wlsurvey` | Weisfeiler and Leman go Machine Learning: The Story so far | JMLR 24, 2023 · 2112.09992 | Supplies the vocabulary (colour refinement, subtree pattern, feature vector of colour counts) and **the criticism that binds**: these representations enumerate subgraph classes and compare by *exact match*, so near-misses get no credit. That is why signature-alone ranks 3.2× worse than lexical while the hybrid improves monotonically | [pdf](pdf/2112.09992.pdf) |
+| `narayanan2017graph2vec` | graph2vec: Learning Distributed Representations of Graphs | arXiv preprint · 1707.05005 | The graph→token move, named: a graph is a *document* and its rooted subgraphs are the *words*. Predates the LLM graph-tokenizer lane by six years. Also fixes the definition SCMD's ladder blurs — a `d`-hop neighbourhood is not a `d`-prefix of a linearisation | [pdf](pdf/1707.05005.pdf) |
+| `narayanan2016subgraph2vec` | subgraph2vec: Learning Distributed Representations of Rooted Sub-graphs from Large Graphs | arXiv preprint · 1606.08928 | **Diagonal dominance** — the WL feature space grows with the number of substructures and few are shared, so every graph is similar to itself and nothing else. The one arithmetic obstacle in front of C3, given that `ms16k` is 16,384 tokens total. Its remedy (contexts, learned embeddings) is the argument for a model consumer over BM25 | [pdf](pdf/1606.08928.pdf) |
+| `ivanov2018anonymouswalk` | Anonymous Walk Embeddings | ICML 2018 · 1805.11921 | The positive result: record a walk's **pattern of first occurrences** instead of node identities and the distribution reconstructs the subgraph within a fixed radius exactly. Name-free, depth-bounded, and lossless up to that radius — so `star` is a lossy shortcut, not the only way to be renaming-invariant | [pdf](pdf/1805.11921.pdf) |
+| `morris2016hashkernels` | Faster Kernels for Graphs with Continuous Attributes via Hashing | ICDM 2016 · 1610.00064 | The licence for hashing a WL label into a bounded alphabet, with an approximation analysis — the graph-side statement of what `jakubuv2019mizar` reports works in a prover. Also the distinction that prunes this literature: only kernels with **explicit feature maps** can become tokens at all | [pdf](pdf/1610.00064.pdf) |
+| `alon2020bottleneck` | On the Bottleneck of Graph Neural Networks and its Practical Implications | ICLR 2021 · 2006.05205 | **Over-squashing**: information reachable within `k` hops grows exponentially and is compressed into a fixed-size vector, so deeper is not simply better. The reason not to read `signature_ranking.json`'s monotone depth improvement as a general law — it was measured through BM25, where nothing is being squashed | [pdf](pdf/2006.05205.pdf) |
+| `besta2018compression` | Survey and Taxonomy of Lossless Graph Compression and Space-Efficient Graph Representations | ACM CSUR 2019 · 1806.01799 | The lossless/lossy vocabulary, and the entry that marks the gap: this literature is exhaustive on the *lossless* half and there is no comparable taxonomy for the lossy half. Recorded in `SOLUTIONS.md` rather than papered over | [pdf](pdf/1806.01799.pdf) |
+
+### Tier I.5 — Structure into a transformer, and α-equivalence
+
+| key | paper | venue | substantiates | pdf |
+|---|---|---|---|---|
+| `maziarz2021hashingalpha` | Hashing Modulo Alpha-Equivalence | PLDI 2021 · 2105.02856 | **The correction a Lean reader needs first: de Bruijn indexing does not solve subterm α-equivalence**, and the false positives it creates cannot be removed by unique naming because with de Bruijn there are no binders. Lean's `Expr` uses de Bruijn indices, so α-invariance of a depth-`k` code sliced out of a premise's type must be checked, not assumed | [pdf](pdf/2105.02856.pdf) |
+| `blaauwbroek2024hashingcontext` | Hashing Modulo Context-Sensitive α-Equivalence | PLDI 2024 · 2401.02948 | **The theorem that makes this whole tier apply to Lean**: context-sensitive α-equivalence of λ-terms coincides exactly with **bisimulation** when the terms are read as graphs. Plus the `O(n log n)` canonical hash — same hash iff equivalent — that built the Coq mono-graph. The sharing primitive candidate **C5** needs | [pdf](pdf/2401.02948.pdf) |
+| `shiv2019treepe` | Novel positional encodings to enable tree-based transformers | NeurIPS 2019 | Candidate **C8**'s design question answered from the geometry rather than the vocabulary: put the tree position in the *positional encoding* — a sequence of transforms indexed by branch choices — instead of prefixing each atom with its depth. Costs no tokens; costs `scmd/model/encoder.py` and therefore `[S9]`'s invariance suite. Incompatible as stated with subexpression sharing | [notes](notes/shiv2019treepe.md) · *no pdf (NeurIPS proceedings; URL in note)* |
+| `dufter2021positioninfo` | Position Information in Transformers: An Overview | Computational Linguistics 2022 · 2102.11090 | The systematisation of *where* a structural signal can enter: position embeddings, attention-matrix manipulation, or input preprocessing. Every menu candidate lands in exactly one, and they cost very different amounts. Also states the baseline the exercise escapes — a sequence without position information is a multiset | [pdf](pdf/2102.11090.pdf) |
+| `gong2024astt5` | AST-T5: Structure-Aware Pretraining for Code Generation and Understanding | ICML 2024 · 2401.03003 | Structure entering a **denoising objective** with no architecture change: span corruption whose spans align with AST subtrees, in an encoder-decoder. The outside citation P13's `p_tac` decision currently lacks. Its free assumption — that each subtree is a consecutive span of subword tokens — is what S5 had to *engineer* for Lean at a 3.40% token cost | [pdf](pdf/2401.03003.pdf) |
+| `gong2025astfim` | Structure-Aware Fill-in-the-Middle Pretraining for Code | arXiv preprint · 2506.00204 | The scaled successor with an effect size: masking **complete subtrees** beats random-character FIM by up to 5 pts at 1B and 8B. Its distributional argument is SCMD's own — real edits are complete syntactic units, and a repair is a re-mask of one tactic span (claim **C3**) | [pdf](pdf/2506.00204.pdf) |
+| `li2025tokdrift` | TokDrift: When LLM Speaks in Subwords but Code Speaks in Grammar | arXiv preprint · 2510.14972 | The measured case that subword tokenization of code is grammar-blind: semantics-preserving rewrites change behaviour across nine models including >30B, and the damage **originates in the early embeddings** where subword segmentation misses grammar boundaries. The outside evidence that S5's 3.40% bought something | [pdf](pdf/2510.14972.pdf) |
+
+---
+
+## Tier J — the solution hunt: mechanisms integrable into SCMD (2026-08-17)
+
+**Added 2026-08-17 (34 entries, three lanes) — round 2 to Tier I's round 1.** Tier I asked what the
+literature on depth-`k` graph encodings **is**; this asks what could be **built**. Ranked on
+technical merit per the maintainer's scoping decision: M1's stdlib-only-against-REPL-`0cc6026`
+contract, Tier D's read-not-import rule and artifact stability are recorded as *information*, not as
+filters. **Nothing here is adopted** and no number from it reaches `whitepaper.md` or
+`config/gates.toml`.
+
+**The reading is `../doc/integration-candidates.md`**, which is organised by SCMD *problem* rather
+than by paper: where each problem lives at `file:line`, which candidates address it, what each would
+change, and what would have to be re-measured.
+
+**Scale caveat.** Lane J.1 is Lean tooling at miniF2F/CoqGym scale; J.2 is off-the-shelf diffusion
+LLMs on JSON/C++/TypeScript benchmarks; J.3 spans Agda premise selection, PL equality saturation and
+2017-era semantic parsing. SCMD is a 47M/145M encoder-decoder masked-diffusion prover over
+dependent type theory. Nothing here is a number for it, and every note says so.
+
+### Tier J.1 — Lean interaction and verification throughput (M1)
+
+| key | paper | venue | substantiates | pdf |
+|---|---|---|---|---|
+| `aniva2024pantograph` | Pantograph: A Machine-to-Machine Interaction Interface for Advanced Theorem Proving, High Level Reasoning, and Data Extraction in Lean 4 | IJCAR 2025 · 2410.16429 | The direct alternative to the substrate every M1 figure rests on — an API and REPL for Lean 4 built as a *machine* interface because the LSP is a human one. Supports proof sketching, MCTS-style search, and **before/after goal states per tactic execution, "usually not" available** — which is GAP-M7-003's missing payload, the hole that blocks §6's repair loop and therefore claim **C3**. Adopting it re-measures every M1 number, which is the dossier's largest single bill | [pdf](pdf/2410.16429.pdf) |
+| `shen2026snapshotting` | Keep the Proof State Live: Snapshotting for Efficient Tactic Search in Lean 4 | arXiv preprint · 2605.25556 | **Decomposes SCMD's verification cost and names the half it has not solved.** Import loading ≈60 s per branch (SCMD already amortises this — 13.78 s cold / 2.47 s warm, and S15's 0.48 → 31.055 checks/s is the same 64× discovery) **and theorem-body elaboration 18–735 s, which SCMD pays every time**. Together >99% of per-branch wall time. Snapshot once at the `sorry` boundary and fork: **9.7×**, and the speedup *grows with branch count* — SCMD's exact regime at pass@32/128/256. Explicitly orthogonal to import caching | [pdf](pdf/2605.25556.pdf) |
+| `hu2024minictx` | miniCTX: Neural Theorem Proving with (Long-)Contexts | ICLR 2025 · 2408.03350 | Proving theorems that depend on **context not seen during training** — the `novel_premises` split as a benchmark. Its finding is a lane-C argument: context-conditioning substantially beats state-only methods, and **miniF2F cannot see the difference**, which is a benchmark-design failure of the same family as SCMD's own measured 0.2650 ambient floor. Ships NTP-TOOLKIT, the Tier D repo this project pins and has never used | [pdf](pdf/2408.03350.pdf) |
+| `asher2025leanexplore` | LeanExplore: A search engine for Lean 4 declarations | arXiv preprint · 2506.11085 | A shipped hybrid retriever over Lean 4 declarations: semantic embedding + **BM25+** + a **PageRank score over the reference graph**. The third term is the proof/dependency DAG used as a *prior*, which SCMD has the raw material for (`deps.jsonl`, 8,169 modules) and does not use. Two of its four embedding sources — docstrings, informal translations — are exactly the evidence GAP-M2-020 says the model is denied | [pdf](pdf/2506.11085.pdf) |
+| `mohamed2025leansmt` | lean-smt: An SMT tactic for discharging proof goals in Lean | CAV 2025 · 2505.15796 | **The ambient-reach hazard, industrialised.** A tactic that translates a goal to SMT and *reconstructs the solver's proof into native Lean* — every such tactic raises the zero-parameter floor GAP-M7-007 measures at 0.2650. Its trusted-base discipline mirrors `AMBIENT_V1`'s frozen digest, and its reconstruction direction is the inverse of what C3's repair loop needs | [pdf](pdf/2505.15796.pdf) |
+| `rowney2026dslean` | DSLean: A Framework for Type-Correct Interoperability Between Lean 4 and External DSLs | FMCAD 2026 · 2602.18657 | Specification-driven **bidirectional** `Expr` ↔ external-syntax translation — the principled version of `hypo.py`'s five-rung pretty-printer ladder (0.992639 over 110,181, each rung defeq-verified) and of the Layer 3→4 seam where `ppExpr` prints for a reader, not a parser. If lane J.2 ever needs a Lean tactic grammar, this is where the specification would live | [pdf](pdf/2602.18657.pdf) |
+| `tang2025leansurvey` | A Comprehensive Survey of the Lean 4 Theorem Prover: Architecture, Applications, and Advances | arXiv preprint (single author) · 2501.18639 | The outside map of what `references/lean/` maps from the inside — architecture, type system, **metaprogramming and elaboration** as the two innovations, which are the layers every J.1 candidate operates at. Not version-pinned; where it and `references/lean/` disagree, the pinned notes win | [pdf](pdf/2501.18639.pdf) |
+
+### Tier J.2 — Constrained decoding for masked diffusion
+
+| key | paper | venue | substantiates | pdf |
+|---|---|---|---|---|
+| `muendler2025constraineddiffusion` | Constrained Decoding of Diffusion LLMs with Context-Free Grammars | arXiv preprint (ETH SRI) · 2508.10111 | **The most directly integrable mechanism in this tier**, aimed at SCMD's largest measured defect (parse failure at **3.15–3.86×** the matched AR arm's rate, the largest identified cause of the pass@1 deficit). First CFG-constrained decoding for *diffusion*, by reduction to **additive infilling** — can a partial output with holes be completed? — which is the question a denoiser faces and no prefix-based AR constrainer can answer. Public implementation | [pdf](pdf/2508.10111.pdf) |
+| `dang2026automatadiffusion` | Constrained Decoding for Diffusion Language Models via Efficient Inference over Finite Automata | arXiv preprint · 2607.07026 | **The theoretical core: *masking tokens independently at each position is not enough*** — a dLLM samples from a fully-factorized mean-field distribution while constraints act globally, so locally valid tokens combine into invalid sequences. Any naive per-position rule bolted onto `sample.py` is that unsound construction. Gives the exact constrained mean-field posterior for **finite automata** — and GAP-M3-005 (no content after the first `<pad>`; 194/800 draws, **none succeeds**) is a two-state automaton | [pdf](pdf/2607.07026.pdf) |
+| `jin2026epic` | EPIC: Efficient and Parallel Inference under CFG Constraints for Diffusion Language Models | arXiv preprint · 2606.00722 | **The cost line, measured**: existing CFG methods are up to **4× slower** and "substantially diminish one of the key advantages of diffusion models, namely parallel decoding" — which is SCMD's whole architectural bet. Three named recoveries: lexing memoization, Earley-style parsing over deterministic automata, and **relaxed compatible-subset selection for parallel commit**, the one that preserves a multi-position schedule | [pdf](pdf/2606.00722.pdf) |
+| `zhang2026lookahead` | Lookahead-then-Verify: Reliable Constrained Decoding for Diffusion LLMs under Context-Free Grammars | arXiv preprint · 2602.00612 | States **why AR grammar machinery does not port**: existing parsers process *complete prefixes* — prefixes with no ungenerated token — which aligns with left-to-right generation and not with a partially-filled array. Its own device is lookahead verification preserving *extendability* rather than local legality, which is the right invariant for a denoiser. Fourth distinct mechanism in two years: the lane is unsettled | [pdf](pdf/2602.00612.pdf) |
+| `li2025diffusioncode` | Beyond Autoregression: An Empirical Study of Diffusion Large Language Models for Code Generation | arXiv preprint · 2509.11252 | The largest external evidence on SCMD's paradigm bet for a code-shaped task, and it reads **for** it: 9 diffusion LLMs, 4 benchmarks, best diffusion pass@1 **89.6% / 79.4%** on HumanEval/MBPP against **84.8% / 70.8%** AR — where SCMD's own paired evidence read against it (0.10750 vs 0.18125, p = 0.0347). Also: stronger length extrapolation, which bears on R6 and `Ly = 384`. Not a matched-pair control | [pdf](pdf/2509.11252.pdf) |
+| `biagiola2026alignment` | The Alignment Problem in Constrained Code Generation | arXiv preprint · 2606.21619 | **The finding that could kill this lane, and it must be read first.** When the constrainer is **incomplete**, unconstrained decoding *significantly outperforms* constrained decoding on functional correctness — incompleteness pushes the model into low-probability regions. A Lean sublanguage grammar is incomplete by construction. Second number: only **~6% of TypeScript compilation errors are purely syntactic**, so the addressable share may be small. None of the diffusion entries above has been audited this way | [pdf](pdf/2606.21619.pdf) |
+| `park2024grammaraligned` | Grammar-Aligned Decoding | NeurIPS 2024 · 2405.21047 | Constrained decoding **distorts the model's distribution** — grammatical outputs at likelihoods not proportional to the model's, hence low-quality. SCMD's ranking key since 2026-08-09 is verified **pass@32+**, and R4's retirement rested on reading SCMD as a *diversity* method; narrowing the sampled distribution attacks that property directly. ASAp is the repair, and it is **prefix-based, so AR-only** | [pdf](pdf/2405.21047.pdf) |
+| `ugare2024syncode` | SynCode: LLM Generation with Grammar Augmentation | arXiv preprint · 2403.01632 | The **soundness-and-completeness** yardstick the diffusion entries each trade against, via an offline DFA mask store; **96.07%** of syntax errors eliminated in Python and Go. Its failure mode for Lean is quiet: an *incomplete* sublanguage grammar silently forbids valid proofs, showing up as a pass@k regression no syntax metric explains | [pdf](pdf/2403.01632.pdf) |
+| `dong2024xgrammar` | XGrammar: Flexible and Efficient Structured Generation Engine for Large Language Models | arXiv preprint · 2411.15100 | The production engineering: split the vocabulary into **context-independent** tokens prechecked offline and context-dependent ones interpreted at runtime, up to **100× over prior solutions** and near-zero end-to-end overhead when co-designed with the inference engine. The precheckable fraction for a Lean tactic grammar over `ms16k` is measurable without a model, and it decides whether this lane costs 4× or ~0 | [pdf](pdf/2411.15100.pdf) |
+| `beurerkellner2024domino` | Guiding LLMs The Right Way: Fast, Non-Invasive Constrained Generation | ICML 2024 · 2403.06988 | **Token misalignment named**: subword tokens do not align with syntactic constraints, and methods that get it wrong *significantly impair task accuracy*. SCMD paid the Lean version at S5 — BPE merged a tactic's last character with the following delimiter, and isolating a pre-token-final `)` cost **3.40% of the token budget** to move alignment 0.9609 → 0.9967. `ms16kt`/`ms32kt`'s 83/83 single-token base tactics are the asset a subword-aligned Lean constraint would start from | [pdf](pdf/2403.06988.pdf) |
+| `xu2025minimalistproof` | A Minimalist Proof Language for Neural Theorem Proving over Isabelle/HOL | arXiv preprint · 2507.18885 | **The alternative to constraining the output: shrink it.** Minilang is **10 proof operations**, with a rule-based Isar translator converting **~340K proofs at ~85%** and a controlled finetuned comparison against Isar. The honest fallback if the Lean-grammar feasibility question comes back negative — and the ~15% loss is the shape of what SCMD would pay, a corpus-schema change on the scale of S8b's `Lp` move | [pdf](pdf/2507.18885.pdf) |
+
+### Tier J.3 — Representation and the combinatorics: the lambda-term graph and the proof DAG
+
+| key | paper | venue | substantiates | pdf |
+|---|---|---|---|---|
+| `kogkalidis2024quill` | Learning Structure-Aware Representations of Dependent Types | NeurIPS 2024 · 2402.02104 | **The closest published system to what SCMD's premise slots should be, and it names the property in the maintainer's own words: *structural rather than nominal*.** Dependent type theory, premise selection, a **Transformer** rather than a GNN. Gives the de Bruijn critique (an index is "not much good in itself" — enumerably infinite, meaning only by ancestry) and the fix: *resolve* the index into a pointer to the binder node. Its "Reference Representations" section is the dependency DAG encoded — lemmas form a poset, partitioned into levels, encoded level-by-level into a dynamic embedding table: **adaptive-depth encoding by a fixed-depth network**. The plain Transformer baseline *"collapses, utterly and completely"* | [pdf](pdf/2402.02104.pdf) |
+| `bauer2023mlfmf` | MLFMF: Data Sets for Machine Learning for Mathematical Formalization | NeurIPS 2023 D&B · 2310.16005 | **mathlib itself, published as a graph** — every library represented two ways at once: a heterogeneous network carrying modular structure and references between entries, *and* s-expressions giving every entry's syntax tree. Term structure and dependency DAG side by side, for Lean 4 Mathlib among others, >250,000 entries. SCMD's corpus is a list of examples and carries neither | [pdf](pdf/2310.16005.pdf) |
+| `willsey2020egg` | egg: Fast and Extensible Equality Saturation | POPL 2021 · 2004.03082 | **The canonical structure for "the combinatorics of rewriting a term with a set of lemmas"** — an exponential set of equivalent terms in space that grows with the *sharing*. Originally developed for automated theorem provers and repurposed for compilers, which closes the same loop Tier I found for term indexing. `rebuilding` and **e-class analyses** (a domain-specific analysis riding inside the e-graph) are the two contributions; the second is where a Lean typecheck or an admissibility screen would live | [pdf](pdf/2004.03082.pdf) |
+| `schneider2025slottedegraphs` | Slotted E-Graphs: First-Class Support for (Bound) Variables in E-Graphs | PLDI 2025 · PACMPL 9 | Makes bound variables a **first-class feature of the data structure**: e-classes parameterised by *slots* abstracting over free variables, so terms differing only by variable names are represented **uniquely**. Name-invariance as an invariant of the structure rather than a preprocessing step. Its evaluation includes a theorem-proving case study and reports problems solvable with slots and **not** with de Bruijn indices — a direct statement about the representation Lean's `Expr` uses | [notes](notes/schneider2025slottedegraphs.md) · *no pdf (PLDI/ACM; authors' copy URL in note)* |
+| `tiurin2025categoricalegraphs` | Categorical E-Graphs for Lambda Calculi | arXiv preprint · 2505.00807 | The **second independent 2025 attack** on the same open problem — e-graphs "lacked native support for variable binding" — via string diagrams in monoidal closed categories, realised as **hierarchical hypergraphs** with DPO rewriting. The hypergraph realisation is the natural common object between the search structure and Tier I lane I.2's learned hypergraph representations, a bridge nobody has built | [pdf](pdf/2505.00807.pdf) |
+| `zucker2026liftingegraphs` | Lifting E-Graphs: A Function Isn't a Constant | arXiv preprint (**unrefereed**, single author) · 2606.22734 | The **third** distinct approach in two years — α-canonical variables via thinning bitvectors and a thinning-aware union-find. Held for the mechanism and for what three approaches in two years means: the capability is new, so this is a build and not an adoption. Its opening line is the lane's warning, and this project has the receipts: *"Variables are quite subtle and easy to get wrong"* | [pdf](pdf/2606.22734.pdf) |
+| `yang2019astactic` | Learning to Prove Theorems via Interacting with Proof Assistants | ICML 2019 · 1905.09381 | **The ITP precedent for a grammar action space**: ASTactic *generates tactics as programs in the form of ASTs*, under a CFG fixed at train and test time, so a syntactically impossible tactic is unreachable rather than unlikely. The bridge between lane J.2 (legality at sampling time) and J.3 (change what is emitted). CoqGym's environment — an agent starting from *a set of premises and a goal* — is SCMD's framing from the interactive side | [pdf](pdf/1905.09381.pdf) |
+| `bansal2019holist` | HOList: An Environment for Machine Learning of Higher-Order Theorem Proving | ICML 2019 · 1904.03241 | Fixes the ITP action space as **(tactic, arguments)** — the decomposition SCMD realises as a vocabulary head plus a pointer head, and whose tension is R9. Also the environment Tier I's `paliwal2019graphrepr` runs in, which supplies the missing context for that ablation's 49.95% / 45.67% / 37.36% proofs-closed figures | [pdf](pdf/1904.03241.pdf) |
+| `sanchezstern2019proverbot` | Generating Correctness Proofs with Neural Networks | MAPL 2020 · 1907.07794 | The cheap end of the action-space family — separate tactic and argument heads, small networks — producing proofs for **28%** of CompCert's obligations *when combined with* other machinery. The right control arm: some of what a structured decoder buys is available from a very small model with the right action space | [pdf](pdf/1907.07794.pdf) |
+| `wu2021tacticzero` | TacticZero: Learning to Prove Theorems from Scratch with Deep Reinforcement Learning | NeurIPS 2021 · 2102.09756 | Search strategy *and* tactic-and-argument prediction learned end-to-end, with ITP as an MDP whose **state is a set of potential derivation paths** — the combinatorial object neither SCMD's encoder nor its decoder represents. Same reward source as P12, different action space: P12 makes the *denoising policy* learnable, this makes the *proof search* learnable | [pdf](pdf/2102.09756.pdf) |
+| `wang2020generatetheorems` | Learning to Prove Theorems by Learning to Generate Theorems | NeurIPS 2020 · 2002.07019 | Makes the derivation DAG a **generative** object: the generator walks it forward by repeatedly applying inference rules, so the walk *is* the proof. The second member of the family `wu2025alchemy` anchors, and the one whose objects are proofs rather than mutated statements. Metamath's one-substitution step has no Lean analogue, which is exactly the transfer cost | [pdf](pdf/2002.07019.pdf) |
+| `rabinovich2017asn` | Abstract Syntax Networks for Code Generation and Semantic Parsing | ACL 2017 · 1704.07535 | The origin of the modular grammar decoder, and the source of the constraint ladder the dossier reuses: **well-formedness, well-typedness, executability** — which is `verified = admissible ∧ closed ∧ axioms_ok` under other names, and SCMD's decoder addresses none of the three. Also names the shape of the problem: *structured but not synchronous* | [pdf](pdf/1704.07535.pdf) |
+| `yin2017syntacticneural` | A Syntactic Neural Model for General-Purpose Code Generation | ACL 2017 · 1704.01696 | The grammar as **prior knowledge**, and ASTs as free supervision — "deterministically generated for all well-formed programs using standard parsers". SCMD has that asset and discards it: S5 aligned tactic spans to token boundaries at 0.9967 (S26: 0.99723) at a deliberate 3.40% budget cost, and nothing at generation time uses them. The "standard parsers" clause is exactly where Lean differs | [pdf](pdf/1704.01696.pdf) |
+| `yin2018tranx` | TranX: A Transition-based Neural Abstract Syntax Parser for Semantic Parsing and Code Generation | EMNLP 2018 · 1810.02720 | The general statement of grammar-as-action-space: the target syntax **constrains the output space** and the grammar is supplied as external knowledge, so a new language costs a new abstract syntax description. Separates the *representation* (a linearised transition sequence, adoptable into SCMD's flat `Ly` budget) from the *decoder* that walks it — the cheap version of this candidate | [pdf](pdf/1810.02720.pdf) |
+| `guo2019hoogleplus` | Program Synthesis by Type-Guided Abstraction Refinement | POPL 2020 · 1911.04091 | **Type-directed component-based synthesis** — typed components plus a query type, which is `BASE` plus `TARGET` minus the learning. Names why the naive version fails at library scale and why it is SCMD's failure too: **polymorphic components "infinitely explode" the search graph**, which is GAP-M2-008 from the substrate side. TYGAR's answer — a graph over *abstract* types, refined where wrong — is a **self-repairing lossy index**, a point Tier I's static depth-`k` codes do not occupy | [pdf](pdf/1911.04091.pdf) |
+| `zhang2024tacticrules` | Learning Rules Explaining Interactive Theorem Proving Tactic Prediction | arXiv preprint · 2411.01188 | Prices the structural-feature half honestly from inside the ITP community — AST path features, and *"for complex and precise features, pre-computation is prohibitively expensive"*. Its use of the learned rules is the pattern to note: **filter an existing selector's output**, not replace it, which is Tier I's `goertzel2021parental` cascade in a second setting and the shape SCMD's structural signal most plausibly pays off in | [pdf](pdf/2411.01188.pdf) |
+
+---
+
+## Tier K — the P17 pad-overweight / measured-LR / optimiser surface (2026-09-16)
+
+**Added 2026-09-16 (19 entries) — the library half of P17's step 1** (`../doc/p16-literature.md`,
+which cites these by arXiv id and says they are "added to the library separately"; that document
+calls the tier "Tier I", a letter already taken by the 2026-08-17 graph-tokenization tier, so it
+lands here as **K**). The maintainer's brief: a `<pad>`-weight sweep, a learning-rate schedule
+chosen from the known overfitting profile, hyperparameters chosen from gradient-noise and curvature
+**measurement** rather than blind screens, and Muon or a sharpness-aware method as candidates. Four
+lanes: `<pad>`/`<eos>` in diffusion LMs (`xie2025dreamcoder`, `liu2026voidpadding`,
+`yeo2026dllmvsr`), schedules (`wen2024rivervalley`, `dremov2025cooldown`, `kalra2024warmup`),
+measurement (`cohen2021eos`, `cohen2022adaptive`, `yao2020pyhessian`, `liu2020gsnr`,
+`balles2018dissecting`, `li2024surge`, `malladi2022adamsde`, `byrd2019importance`,
+`kunstner2024heavytail`) and optimisers (`wang2025muontail`, `foret2021sam`, `kwon2021asam`,
+`bahri2022samlm`). **Nothing here is adopted and no number from it reaches `whitepaper.md` or
+`config/gates.toml`**; the arms these motivate are inert behind `_OPTIONAL` config keys until
+P17's Phase 0 measurements admit them.
+
+**One correction found while writing the notes.** `doc/p16-literature.md` §1 reads VoidPadding's
+Table 5 as *"the EOS cut alone is worth +9.64"*. The table says the `[EOS]Termination` rule is worth
++9.64 **only on the VoidPadding-trained model**, −0.13 on original LLaDA and −0.01 on RainbowPadding
+— the cut is not separable from the single-terminator target. `notes/liu2026voidpadding.md` carries
+the detail; the P17 document was not edited from here. Its other *(summary)* figures for VoidPadding
+(43.28 / 46.75 / 50.34 and 42.37 / 53.26 / 60.21) and DLLM-VSR (17.8% / 275% / 20.5%) re-derive
+exactly from the archived PDFs.
+
+**Scale caveat, as everywhere in this library.** The curvature and edge-of-stability evidence is
+CIFAR/ImageNet/WMT-scale and mostly full-batch; the schedule evidence is 124M–1.2B single-pass AR
+pretraining; the padding evidence is 7–8B instruction tuning or LoRA fine-tuning; the Muon tail
+result is a 160M NanoGPT on synthetic biographies. None of it is a number for a 47M encoder-decoder
+trained ~100 epochs at batch 64 on a canvas that is 91.3% `<pad>`.
+
+| key | paper | venue | substantiates | pdf |
+|---|---|---|---|---|
+| `cohen2021eos` | Gradient Descent on Neural Networks Typically Occurs at the Edge of Stability | ICLR 2021 · 2103.00065 | P17 D4 — full-batch GD drives the top Hessian eigenvalue up (*progressive sharpening*) until it hovers at `2/η`. The vocabulary and the phenomenon; its own §2 says SGD's sharpness does **not** flatline, which is the caveat at batch 64 | [pdf](pdf/2103.00065.pdf) |
+| `cohen2022adaptive` | Adaptive Gradient Methods at the Edge of Stability | arXiv preprint (Google) · 2207.14484 | P17 D4's threshold — full-batch Adam's **preconditioned** sharpness equilibrates at `38/η` at `β1 = 0.9`; minibatch sits below it, further below at smaller batch; warmup pushes it down on a WMT Transformer | [pdf](pdf/2207.14484.pdf) |
+| `kunstner2024heavytail` | Heavy-Tailed Class Imbalance and Why Adam Outperforms Gradient Descent on Language Models | NeurIPS 2024 · 2402.19449 | P17's rare-class reading — under GD the loss on infrequent classes falls far more slowly; Adam and sign descent are less sensitive; reproduced with deterministic training, so the cause is the class distribution, not noise | [pdf](pdf/2402.19449.pdf) |
+| `wang2025muontail` | Muon Outperforms Adam in Tail-End Associative Memory Learning | arXiv preprint · 2509.26030 | P17 `muon_hybrid` admission — Muon learns **tail classes** better than Adam (group-15 FTA 0.976 vs 0.264 at 10k steps, 160M NanoGPT), with the gain localised to V/O attention and FFN matrices — the layer-stack weights the hybrid selects | [pdf](pdf/2509.26030.pdf) |
+| `liu2020gsnr` | Understanding Why Neural Networks Generalize Well Through GSNR of Parameters | ICLR 2020 · 2001.07384 | P17 D3 — the definition: a parameter's gradient signal-to-noise ratio is its gradient's squared mean over its variance across the data; larger GSNR tracks a smaller generalization gap (under stated approximations) | [pdf](pdf/2001.07384.pdf) |
+| `balles2018dissecting` | Dissecting Adam: The Sign, Magnitude and Variance of Stochastic Gradients | ICML 2018 · 1705.07774 | P17 D3 and the AdamW channel analysis — Adam = per-coordinate **sign** × a **variance adaptation factor** `sqrt(1/(1 + relative variance))`, i.e. `sqrt(GSNR/(1+GSNR))` **[d]**: low-GSNR groups get shorter steps | [pdf](pdf/1705.07774.pdf) |
+| `byrd2019importance` | What is the Effect of Importance Weighting in Deep Learning? | ICML 2019 · 1812.03372 | **The prior against the pad-weight sweep** — on a net that separates its training data, importance weighting's effect fades over epochs; L2 and BatchNorm (not dropout) restore some of it, via "the wrong abstraction". SGD classification, so a prior, not a prediction for AdamW | [pdf](pdf/1812.03372.pdf) |
+| `foret2021sam` | Sharpness-Aware Minimization for Efficiently Improving Generalization | ICLR 2021 · 2010.01412 | P17 `sam_rho` — minimise loss and sharpness together; one hyperparameter `ρ`; two backprops per update. Vision only | [pdf](pdf/2010.01412.pdf) |
+| `kwon2021asam` | ASAM: Adaptive Sharpness-Aware Minimization for Scale-Invariant Learning of Deep Neural Networks | ICML 2021 · 2102.11600 | P17 `sam_adaptive` — a scale-invariant sharpness that fixed-radius SAM lacks; its `ρ` lives on a different scale (0.5–1.0 vs 0.05), so a SAM grid does not carry over. One IWSLT Transformer arm | [pdf](pdf/2102.11600.pdf) |
+| `bahri2022samlm` | Sharpness-Aware Minimization Improves Language Model Generalization | ACL 2022 · 2110.08529 | P17's case for SAM under limited data — gains on T5/mT5 fine-tuning grow as the training split shrinks; ~25% overhead with a sub-batch approximation; `ρ` 0.05 (Small) / 0.15 (Base+). Fine-tuning, not repeated pretraining | [pdf](pdf/2110.08529.pdf) |
+| `li2024surge` | Surge Phenomenon in Optimal Learning Rate and Batch Size Scaling | NeurIPS 2024 · 2405.14578 | P17 D2's LR cap — for Adam-style (sign) optimisers the optimal LR is non-monotone in batch, peaks at `B = B_noise`, and scales as `√B` for `B ≪ B_noise`; the peak moves to larger batch as training progresses | [pdf](pdf/2405.14578.pdf) |
+| `malladi2022adamsde` | On the SDEs and Scaling Rules for Adaptive Gradient Algorithms | NeurIPS 2022 · 2205.10287 | P17 κ-batch arm — Adam's square-root scaling rule from an SDE: `η√κ`, `1−β1` and `1−β2` scaled by `κ`, `ε/√κ`. At `β2 = 0.95`, κ = 4 gives `β2 = 0.80` **[d]** | [pdf](pdf/2205.10287.pdf) |
+| `wen2024rivervalley` | Understanding Warmup-Stable-Decay Learning Rates: A River Valley Loss Landscape Perspective | arXiv preprint (Stanford) · 2410.05192 | P17 WSD arm — the stable phase progresses along a "river" while oscillating across hills, the decay removes the oscillation; decay fraction insensitive near 10%. 0.1B–1.2B single-pass | [pdf](pdf/2410.05192.pdf) |
+| `dremov2025cooldown` | Training Dynamics of the Cooldown Stage in Warmup-Stable-Decay Learning Rate Scheduler | TMLR 2025 · 2508.01483 | P17 `cooldown_beta2` — consistent gains from **higher `β2` during the cooldown**, comparable in size to choosing the cooldown shape; shape is a bias-variance trade-off. 210M single-pass | [pdf](pdf/2508.01483.pdf) |
+| `kalra2024warmup` | Why Warmup the Learning Rate? Underlying Mechanisms and Improvements | NeurIPS 2024 · 2406.09405 | Reading P17's early checkpoints — warmup's benefit is tolerating a larger target LR by moving to better-conditioned regions; for Adam the controlling quantity is the preconditioned sharpness, which starts high, and instabilities are retained in Adam's memory | [pdf](pdf/2406.09405.pdf) |
+| `yao2020pyhessian` | PyHessian: Neural Networks Through the Lens of the Hessian | IEEE BigData 2020 · 1912.07145 | P17 D4's implementation pattern — top eigenvalues by power iteration on Hessian-vector products (one backprop each), trace by Hutchinson, density by stochastic Lanczos quadrature; warns the top eigenvalue alone may not be representative | [pdf](pdf/1912.07145.pdf) |
+| `xie2025dreamcoder` | Dream-Coder 7B: An Open Diffusion Language Model for Code | arXiv preprint (HKU · Huawei) · 2509.01142 | P17 pad-overweight precedent — SFT showed "excessive loss from padding tokens"; fixed by **random truncation** of responses in a batch and a **decaying `[PAD]` logit penalty** at inference. No isolating ablation. Distinct from `xie2025mhc` | [pdf](pdf/2509.01142.pdf) |
+| `liu2026voidpadding` | VoidPadding: Let [VOID] Handle Padding in Masked Diffusion Language Models so that [EOS] Can Focus on Semantic Termination | arXiv preprint (Tsinghua) · 2606.17999 | P17 `eos_terminator` + `G1_eos_cut`/`G2_eos_void` — train on one `[EOS]` then `[VOID]*`, ban `[VOID]` at sampling, stop at the leftmost `[EOS]`. Four-task means LLaDA 43.28/46.75/50.34, Dream 42.37/53.26/60.21 (orig/Rainbow/Void). The EOS cut is worth +9.64 **only** with the `[VOID]` target (−0.13 on original LLaDA) | [pdf](pdf/2606.17999.pdf) |
+| `yeo2026dllmvsr` | Diffusion Large Language Models for Visual Speech Recognition | EMNLP 2026 (accepted) · 2605.28456 | P17's **`pad_weight > 0`** rule — a DLLM trained with padding excluded from the loss (EOS still supervised) reaches WER 17.8% at oracle length and **275.0%** when it chooses the length; adding full-canvas PAD training restores 20.5%. Lip reading, Dream-7B + LoRA, single runs | [pdf](pdf/2605.28456.pdf) |
+
+---
+
+## Tier L — the stochastic-to-classical LR phase-transition surface (2026-09-17)
+
+**Added 2026-09-17 — the P17 Phase 0c follow-up.** Phase 0b's branch-replica measurement
+(`tools/measure/lr_branches.py`, `plan/queue/2026-09-17-node1-p17-phase0c.toml`) found the
+current peak LR indistinguishable from a pure-diffusion signature (raw-distance exponent ≈ 1/2,
+drift²/D signal fraction ≈ 0.5) and Phase 0c was pre-registered to separate the LR axis from the
+elapsed-steps axis in that reading. This tier is the literature review requested alongside it:
+Langevin/SDE models of SGD (the "stochastic" half), discretization-stability / edge-of-stability
+(the "classical" half, extending `cohen2021eos` and `cohen2022adaptive` — already Tier K — to the
+mini-batch setting), and the noisy-quadratic-model precedent for the drift-plus-diffusion split
+`doc/p17-langevin-eos-literature.md` uses to read Phase 0b/0c's numbers. **Nothing here is adopted
+and no number from it reaches `whitepaper.md` or `config/gates.toml`** — Phase 0c's own measured
+`gammaD(m, n)` grid is the evidence; this tier is the theoretical vocabulary for reading it.
+
+**Scale and provenance caveat.** Four entries (`mandt2017sgdbayes`, `li2021sdevalidity`,
+`jastrzebski2018three`, `zhang2019nqm`) are refereed or long-standing widely-cited preprints on
+convex/simple or vision-scale settings; `andreyev2024eoss` is a December-2024 preprint extending
+`cohen2021eos` to mini-batch SGD, not yet at a refereed venue as of this note. **Two are
+single-author 2026 preprints held for mechanism/pattern only, flagged in their own notes exactly
+as Tier G.6 flags its two unrefereed entries**: `litman2026originofeos` and `xu2026spectraledge`
+(the latter's "phase transition" is grokking over training time, a different phenomenon from
+Phase 0c's transition over the learning-rate axis — see its note's caveat before citing it as
+support for anything about SCMD).
+
+| key | paper | venue | substantiates | pdf |
+|---|---|---|---|---|
+| `mandt2017sgdbayes` | Stochastic Gradient Descent as Approximate Bayesian Inference | JMLR 18 (2017) · 1704.04289 | The Langevin/stationary-distribution picture of constant-LR SGD — the mechanism behind Phase 0b's held-out-loss ordering (lower constant multiplier → smaller noise floor, not just a slower walk to the same one) | [pdf](pdf/1704.04289.pdf) |
+| `li2021sdevalidity` | On the Validity of Modeling SGD with Stochastic Differential Equations (SDEs) | arXiv preprint (Princeton/IAS) · 2102.12470 | States that the SDE/diffusion approximation is formally justified only for "tiny LR" and that direct experimental verification is computationally infeasible — the gap Phase 0c's empirical `gammaD(m, n)` grid fills for SCMD's own trajectory rather than assuming it | [pdf](pdf/2102.12470.pdf) |
+| `jastrzebski2018three` | Three Factors Influencing Minima in SGD | arXiv preprint · 1711.04623 | LR/batch ratio as the single "temperature" governing the SDE regime — the quantity Phase 0b/0c's multiplier `m` rescales at fixed batch, and the precedent for reading a `spread`/`cycle` LR arm as equivalent in kind to a batch-size intervention | [pdf](pdf/1711.04623.pdf) |
+| `zhang2019nqm` | Which Algorithmic Choices Matter at Which Batch Sizes? Insights From a Noisy Quadratic Model | NeurIPS 2019 · 1907.04164 | The exactly-solvable analytic model of the SAME drift-plus-diffusion decomposition Phase 0c's `drift² = D − S/2` estimates empirically, and the "critical batch size" precedent for asking where `gammaD(m, n)` would plateau rather than keep climbing | [pdf](pdf/1907.04164.pdf) |
+| `andreyev2024eoss` | Edge of Stochastic Stability: Revisiting the Edge of Stability for SGD | arXiv preprint · 2412.20553 | Extends `cohen2021eos`'s full-batch `2/η` result to mini-batch SGD: what stabilizes is **Batch Sharpness**, not the full Hessian's λmax, which is "generally smaller" — the literature-level account of why Phase 0b's SLQ `mass_above_adam_cutoff` can be tiny while the raw λmax/threshold ratio is not | [pdf](pdf/2412.20553.pdf) |
+| `litman2026originofeos` | The Origin of Edge of Stability | arXiv preprint (Stanford) · 2604.20446 | A forcing derivation for WHY curvature is driven toward `2/η` from arbitrary initialization, rather than only self-regulating once near it — grounds reading a small measured `mass_above_adam_cutoff` as informative about the dynamical regime, not estimator noise. Single-author, 2026-04, unrefereed | [pdf](pdf/2604.20446.pdf) |
+| `xu2026spectraledge` | Spectral Edge Dynamics: An Analytical-Empirical Study of Phase Transitions in Neural Network Training | arXiv preprint · 2603.28964 | An explicit dimensionless "adiabatic parameter" pattern (`A = ‖K̇‖/(ηg²)`, `A ≪ 1` stable / `A ~ 1` transitional) — structurally the same kind of object as `gammaD(m, n)`, though its own "phase transition" (grokking over training time) is a different phenomenon from Phase 0c's (over the LR axis). Single-author, 2026-03/05, unrefereed | [pdf](pdf/2603.28964.pdf) |
+
+---
+
+## Tier M — the catapult / large-learning-rate phase surface (2026-09-18)
+
+**Added 2026-09-18 for P17 Phase 0e.** Phase 0c found the SDE collapse breaking between m=10 and
+m=30 with **zero** non-finite steps, a loss that jumps and then falls, and replica spread *below*
+what the continuous description predicts. That is `lewkowycz2020catapult`'s catapult phase clause by
+clause, and not its divergent phase at all — so the tier exists to test whether SCMD found something
+new or re-found a named phenomenon. `cohen2022adaptive` (Tier K) is the bridge to AdamW; the Tier L
+entries are the collapse description whose breakdown is at issue. **Nothing here is adopted and no
+number from it reaches `whitepaper.md` or `config/gates.toml`** — Phase 0e's own traces are the
+evidence.
+
+**Scale caveat.** Every threshold in this tier is derived for squared loss under plain GD at
+initialisation, on wide or quadratic models, with vision-scale empirics. SCMD is a 47M
+encoder-decoder under masked-diffusion cross-entropy with AdamW, branching from mid-training
+checkpoints at batch 64. What transfers is the **ordered phase structure**, which is what makes the
+hypothesis falsifiable; the constants do not.
+
+| key | paper | venue | substantiates | pdf |
+|---|---|---|---|---|
+| `lewkowycz2020catapult` | The Large Learning Rate Phase of Deep Learning: The Catapult Mechanism | arXiv preprint (Google) · 2003.02218 | The mechanism and the three phases — "the loss initially grows, while the weight norm and curvature decrease. Once the curvature is low enough, optimization converges", against a divergent phase where loss *and* parameters diverge. Phase 0c's m=30 matches the first and not the second | [pdf](pdf/2003.02218.pdf) |
+| `zhu2023quadraticcatapult` | Quadratic Models for Understanding Catapult Dynamics of Neural Networks | arXiv preprint · 2205.11787 | The phases as NAMED thresholds (`ηcrit < η < ηmax`), which turns "is this a catapult" into a prediction about order — and the point that a *linear* model has no catapult at all, so the effect belongs exactly where a locally-linear description breaks | [pdf](pdf/2205.11787.pdf) |
+| `zhu2024catapultssgd` | Catapults in SGD: Spikes in the Training Loss and Their Impact on Generalization Through Feature Learning | ICML 2024 · 2306.04815 | The bridge to mini-batch: SGD's loss spikes ARE catapults. Also that they live in a low-dimensional top-eigenvector subspace (why a mass-weighted SLQ statistic misses them) and that smaller batches give MORE of them — SCMD's batch 64 is small for this literature | [pdf](pdf/2306.04815.pdf) |
+
 ---
 
 ## Tier D — reference implementations
@@ -474,6 +832,11 @@ reference implementation is not a reference. Pins resolved 2026-08-01 with `git 
 | `lean-dojo/LeanDojo` | `7a9f600b250a` | the `novel_premises` split construction §7.3 cites | S6 (built) |
 | `wclsn/Alchemy` | `f4ab11ba45cb` | mathlib symbolic mutation at 6M scale (`wu2025alchemy`) — the P5 alternative to INT, and the machinery `near-miss` inverts | S7 (read) / P5 |
 | `hanwenzhu/premise-selection` | `d25e7b41f0af` | the Lean-side client of `zhu2025premise`'s LeanPremise selector — the entry point to the dense tier if S7's `discriminability_gap` says the lexical one is too easy. Note the split: this is the tactic, the retriever is served (`hanwenzhu/lean-premise-server`) and its weights are a HuggingFace checkpoint, so adopting it means standing up a service, not reading a file | S7 (contingency) |
+| `leanprover/Pantograph` | `d704b851542b` | `aniva2024pantograph`'s implementation — the machine-facing alternative to the pinned REPL, and the only tool that offers before/after goal states per tactic, which is GAP-M7-003's missing payload. **Read, not adopted**: swapping the substrate re-measures every M1 figure | J.1 (read) |
+| `augustepoiroux/LeanInteract` | `976edd7d38a9` | a Python interface to the Lean 4 REPL with incremental and parallel elaboration (`Elab.async`) — the closest thing to a drop-in comparison for `scmd/lean/repl.py` + `pool.py`. No paper; pinned so the claim can be checked rather than repeated | J.1 (read) |
+| `eth-sri/constrained-diffusion` | `268235989f7b` | `muendler2025constraineddiffusion`'s implementation — CFG-constrained decoding for diffusion LLMs by reduction to additive infilling. The reference for whether the additive-infilling test is affordable at SCMD's step budget | J.2 (read) |
+| `egraphs-good/egg` | `2f31b28e3f9d` | `willsey2020egg`'s library. Rust, so adopting it is a dependency decision rather than an import; pinned to make the e-class-analysis API checkable when candidate C4 is priced | J.3 (read) |
+| `omelkonian/agda2train` | `8deda12752cb` | the extractor behind `kogkalidis2024quill`'s dataset — Agda-side, so the value is the *schema* it emits (what a structure-first, name-free export of a dependently-typed library contains), not the code | J.3 (read) |
 
 ---
 
@@ -522,6 +885,18 @@ reference implementation is not a reference. Pins resolved 2026-08-01 with `git 
 | **§10 R8 stability instruments** | `wortsman2023proxies` — max attention logit ≥1e4 preceded divergence in every case, measured 2.4M–300M; `takase2025spike` — scale the embedding by √d_model | SCMD's spec has no embedding scale at all, which is condition (2) of takase's two stability conditions |
 | **§10 loss → downstream** | — | `lourie2025unreliable` — predictable scaling in only 39% of 46 tasks; `zhao2026stilltransfer` — two variants sat within 2–3% of baseline loss while dropping 6–16 downstream points; `feng2025theoreticalmdm` — sequence-level correctness needs steps *linear* in length, and SCMD runs 32–64 at `Ly = 384` |
 
+**The P17 surface (Tier K, 2026-09-16)** — rows are P17 levers (`../doc/p16-literature.md` §5), not whitepaper sections.
+
+| P17 lever / measurement | primary support | bounds or complicates it |
+|---|---|---|
+| `pad_weight` sweep (never 0) | `yeo2026dllmvsr` — pad excluded from the loss: WER 17.8% at oracle length, 275.0% at model-chosen length; `xie2025dreamcoder` — pad loss too heavy in SFT | `byrd2019importance` — a class weight's effect fades once the data are separated, and SCMD fits `<pad>` by epoch 1; `balles2018dissecting` — AdamW's per-coordinate normalisation absorbs part of any class rescale |
+| `eos_terminator` + `G1_eos_cut` / `G2_eos_void` | `liu2026voidpadding` — one `[EOS]` then `[VOID]*`, cut at the leftmost `[EOS]`; `kim2025rainbowpadding` | `liu2026voidpadding` Table 5 — the cut alone is −0.13 on a model not trained with a single terminator |
+| D4 — is the step pinned at stability? | `cohen2022adaptive` (`38/η`), `cohen2021eos`, `yao2020pyhessian` (power iteration) | `cohen2022adaptive` Fig. 6 and `cohen2021eos` §2 — at small batch the sharpness sits below the threshold for noise reasons; `kalra2024warmup` — read it after warmup |
+| D2/D3 — noise scale, GSNR, LR headroom | `li2024surge`, `malladi2022adamsde`, `liu2020gsnr`, `balles2018dissecting`, `mccandlish2018noisescale` | `li2024surge` treats Adam as sign descent; `B_noise` grows through training, so one checkpoint prices one phase |
+| WSD + `cooldown_beta2` | `wen2024rivervalley`, `dremov2025cooldown`, `hu2024minicpm`, `hagele2024cooldown` | all single-pass; under ~100 epochs a decay can cash in memorisation as readily as progress |
+| `muon_hybrid` | `wang2025muontail` (tail classes, V/O + FFN), `kunstner2024heavytail`, `liu2025muon` | `marek2025smallbatch` — optimisers converge at small batch; no Muon study under repetition found |
+| `sam_rho` / `sam_adaptive` | `foret2021sam`, `kwon2021asam`, `bahri2022samlm` (gains grow as data shrink) | `bahri2022samlm`'s "limited data" is fine-tuning, not repeated pretraining; 2× step cost at SCMD's implementation |
+
 ## Provenance
 
 - Tiers A and B fetched 2026-07-29 from `arxiv.org/pdf/<id>`; all 28 returned HTTP 200 with MIME
@@ -568,3 +943,43 @@ reference implementation is not a reference. Pins resolved 2026-08-01 with `git 
   `2606.16700` listed an author the PDF's title page does not carry. The archived title page won.
 - Tier D pins were resolved on 2026-08-01 with `git ls-remote https://github.com/<repo> HEAD`.
   They are pins, not vendored code — nothing under `references/` is installed or imported.
+- **Tier I, 2026-08-17.** 46 entries in five lanes. All 42 arXiv IDs were fetched from
+  `arxiv.org/pdf/<id>` and returned HTTP 200 with MIME `application/pdf`; each title page was read
+  with `pdftotext -q -f 1 -l 1` and checked against the expected title **before** its note was
+  written, which is the step that catches a misattributed id. One candidate id (`2503.16469`, a
+  guess at a "quantized graph representation learning" survey) returned HTTP 404 and was dropped
+  rather than approximated — `wang2024gqt` and `luo2024nodeids` cover that lane instead. The four
+  NO_PDF entries were fetched from the public copies their notes name (JMLR, NeurIPS proceedings,
+  and Schulz's own paper index at eprover.org, where the fingerprint-indexing file is
+  `schulz_fp-index.pdf` and not the `Schulz2012-*` pattern its sibling follows) and hand-checked
+  once with the same fragment extractor the test uses. Two author-order notes: the NeurIPS
+  proceedings copy of `shiv2019treepe` prints Quirk's column first while the paper's author order is
+  Shiv then Quirk, and `crouse2019subgraphpooling`/`besta2018compression`/`alon2020bottleneck` are
+  keyed to their arXiv submission year rather than their publication year, per the file's convention.
+- **Tier J, 2026-08-17.** 34 entries in three lanes, added the same day as Tier I and by the same
+  procedure: fetch from `arxiv.org/pdf/<id>`, require HTTP 200 and `application/pdf`, then read the
+  title page with `pdftotext -q -f 1 -l 1` and check it against the expected title **before** the
+  note is written. **Two candidates were dropped rather than approximated** — `2511.20782`
+  (*Optimism in Equality Saturation*) verified fine but is about SSA and cyclic program analysis,
+  too thin a relevance to keep; and a NO_PDF row for GHC's typed-hole-fits paper was cut because
+  `guo2019hoogleplus` already establishes the type-directed lane with an archived PDF. The single
+  NO_PDF entry, `schneider2025slottedegraphs`, was fetched from the authors' copy at `steuwer.info`
+  and hand-checked with the same fragment extractor the test uses. Two author-order notes: the
+  Pantograph title page prints Chuyue Sun's column first while the paper's first author is **Leni
+  Aniva** (the `{aniva,…}` email block is the tell), and the *Minimalist Proof Language* first author
+  is **Qiyuan Xu**. Keys follow the file's arXiv-submission-year convention, so
+  `sanchezstern2019proverbot` (MAPL 2020), `guo2019hoogleplus` (POPL 2020) and
+  `wang2020generatetheorems` (2002.07019 → 2020) are keyed to the submission, not the venue.
+- **Tier K, 2026-09-16.** 19 entries for P17. All 19 are arXiv and were fetched from
+  `arxiv.org/pdf/<id>` (HTTP 200, `application/pdf`); each title was checked twice — against the
+  `citation_title` meta tag of `arxiv.org/abs/<id>` and against the PDF's own title page via
+  `pdftotext` — before its note was written, and author lists were taken from the abs page's
+  `citation_author` tags. Every block quote was checked with the same normaliser
+  `tests/unit/test_refs_quotes.py` uses before the test was run. Two keys were chosen from the first
+  author because the P17 brief named them by paper: `liu2026voidpadding` (Chunyu Liu) and
+  `yeo2026dllmvsr` (Jeong Hun Yeo). The other seventeen keep the keys the P17 brief assigned, which
+  follow the **venue** year where one exists (`balles2018dissecting`, `byrd2019importance`,
+  `foret2021sam`, `bahri2022samlm`, `yao2020pyhessian`) rather than the arXiv-submission year
+  Tier J used — the file has never had a single convention. The *(summary)* figures
+  `doc/p16-literature.md` carries for VoidPadding and DLLM-VSR were re-derived from the archived PDFs
+  and hold, with the one Table 5 reading corrected in the Tier K preamble.

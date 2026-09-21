@@ -20,7 +20,24 @@ Read in this order. The first three are short.
 
 ## 1 · The hardware, and why it decides where you work
 
-Two machines, and they are not interchangeable.
+**SEVEN GPUs ON FIVE MACHINES, and `doc/fleet.md` is the inventory — read it before placing any
+work.** This section describes the two machines the project had when it was written and they are
+still the two that matter for what may be CLAIMED; it is no longer the list of where work RUNS.
+The other three are borrowed workstations (`ws-rtx4090`, `ws-rtx5080-bottom` ×2 cards,
+`ws-rtx5080-top` ×2 cards), and three things about them bind immediately:
+
+- **`python -m scmd.bench.fleet status`** answers "is each card ready to take work" in one
+  read-only line — checkout, torch, shard count, Lean, and whether a card is busy. The three
+  training hosts have run on three different commits and two different torch builds at once.
+- **`ws-rtx4090` has no mathlib**, so it cannot verify and no pass@k campaign may be placed there.
+  `scmd.bench.fleet show` prints which cards can.
+- **A campaign is placed WHOLE onto one card.** Every arm, twin and control of one contrast draws
+  on the same GPU or the delta is void — GAP-M7-008 and `doc/xhost-control.md`. `config/fleet.toml`
+  is the manifest, `make fleet-check` refuses a host file that disagrees with it, and a queue file
+  may declare `host_id` / `cuda_visible_devices` so the supervisor refuses to run it on the wrong
+  card.
+
+The two original machines, which are not interchangeable:
 
 | | `node1` | `hyperlolipop` (laptop) |
 |---|---|---|
@@ -79,6 +96,28 @@ means the driver declares in-process recovery impossible.
 
 The git origin is a **bare repo on node1** at `/data/git/LeanDLLM.git`. From node1 that path is
 local, so a multi-day run records its own results with no network.
+
+**THE BORROWED HOSTS DO NOT PUSH HERE, AND THEY CANNOT — node1 PULLS FROM THEM.** `ws-rtx4090` and
+`ws-rtx5080-bottom` each carry their own clone with its own local origin (a bare repo and a
+*bundle* on jiaming's disks), and neither can resolve the hostname `node1` at all
+(`Temporary failure in name resolution`, tested 2026-09-06). The consequence is not theoretical: on
+2026-09-06 node1 was **23 commits behind** work done on those two boxes — the whole S34/S35/S30
+campaign, including the `configs/pilot40m-sig-cdepth*.toml` that three finished 100-epoch arms were
+trained under — and nothing on node1 could see it. The lineage turned out to be **linear** (node1 →
+`p9g` +16 → `p9j` +7, a pure fast-forward), so nothing was lost, but only because nobody had
+committed on node1 in the meantime.
+
+Two named remotes now exist in node1's clone so the URLs are not rediscovered:
+
+```bash
+git fetch host-4090     # ssh://ws-rtx4090/home/jiaming/LeanDLLM
+git fetch host-5080b    # ssh://ws-rtx5080-bottom/home/jiaming/LeanDLLM
+git log --oneline HEAD..host-5080b/p9j        # what the borrowed boxes have that we do not
+```
+
+**Fetch both before starting any session that will commit**, and before believing that a
+checkpoint's `git_sha` is a commit you can check out — `s34-pilot-cdepth-dual`'s meta names
+`8be6e675`, which lived only on `ws-rtx4090` for a week.
 
 ```bash
 git clone /data/git/LeanDLLM.git ~/LeanDLLM-<yourname>   # on node1

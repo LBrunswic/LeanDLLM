@@ -1416,3 +1416,270 @@ def test_the_shard_the_runner_reads_is_the_train_side_of_a_split():
     plain = IndexStream(len(universe), run_seed=spec.seed, epoch=0)
     assert plain.index_sha256 == IndexStream(len(universe), run_seed=spec.seed,
                                              epoch=0, universe=range(len(universe))).index_sha256
+
+
+# ── GAP-RUNS-016: a run and its shard must agree about the vocabulary ────────────────────────────
+def _shard_dir(tmp_path, *, tokenizer_key: str, vocab_size: int):
+    """A manifest-only shard directory: enough for the contract check, which reads nothing else."""
+    from scmd.common.ids import tokenizer_id
+    from scmd.data.shard import MANIFEST, SHARD_SCHEMA, ShardGeometry
+    from scmd.tok.artifacts import artifact_path
+
+    d = tmp_path / "corpus_x"
+    d.mkdir()
+    (d / MANIFEST).write_text(json.dumps({
+        "schema": SHARD_SCHEMA, "corpus_id": "0" * 64, "n_examples": 3, "split": "all", "seed": 0,
+        "tokenizer_id": tokenizer_id(artifact_path(tokenizer_key)),
+        "geometry": ShardGeometry(vocab_size=vocab_size).as_dict(),
+        "array_sha": {}, "extra": {}}), encoding="utf-8")
+    return d
+
+
+def _host(tmp_path):
+    import types
+    return types.SimpleNamespace(shard_root=tmp_path)
+
+
+def _spec_on(config_name: str, shard: str = "corpus_x") -> R.RunSpec:
+    cfg = config_mod.resolve(CONFIGS / config_name)
+    cfg["data"]["shard"] = shard
+    return R.RunSpec.from_resolved(cfg)
+
+
+def test_a_run_whose_tokenizer_and_vocab_are_the_shards_starts(tmp_path):
+    from scmd.model.scmd import TIERS
+
+    _shard_dir(tmp_path, tokenizer_key="ms16k", vocab_size=16384)
+    spec = _spec_on("pilot40m.toml")
+    got = R.check_shard_vocab_contract(spec, _host(tmp_path), TIERS["pilot"])
+    assert got["checked"] and got["shard_vocab_size"] == got["model_vocab_size"] == 16384
+
+
+def test_main150m_as_shipped_is_refused_against_the_shard_it_trained_on(tmp_path):
+    """THE ONE THAT WOULD HAVE STOPPED THE 3.96-DAY SPEND. `configs/main150m.toml` asks for ms32k
+    and the MAIN tier's 32,768-vocab model; corpus_v2 is ms16k / 16,384. Both facts must be named."""
+    from scmd.model.scmd import TIERS
+
+    _shard_dir(tmp_path, tokenizer_key="ms16k", vocab_size=16384)
+    spec = _spec_on("main150m.toml")
+    with pytest.raises(R.RunError, match="GAP-RUNS-016") as ei:
+        R.check_shard_vocab_contract(spec, _host(tmp_path), TIERS["main"])
+    msg = str(ei.value)
+    assert "ms32k" in msg and "16384" in msg and "32768" in msg and "pointer" in msg
+
+
+def test_the_eval_only_config_may_decode_but_never_train(tmp_path):
+    """`main150m-eval-shardvocab.toml` matches the shard's tokenizer and is REFUSED anyway on the
+    model half — its tier is still 32,768-vocab MAIN, so a training run under it would repeat the
+    defect with a correct-looking tokenizer field."""
+    from scmd.model.scmd import TIERS
+
+    _shard_dir(tmp_path, tokenizer_key="ms16k", vocab_size=16384)
+    spec = _spec_on("main150m-eval-shardvocab.toml")
+    with pytest.raises(R.RunError, match="vocab_size 32768"):
+        R.check_shard_vocab_contract(spec, _host(tmp_path), TIERS["main"])
+
+
+def test_a_synthetic_source_has_no_shard_and_is_not_checked(tmp_path):
+    from scmd.model.scmd import TIERS
+
+    spec = _spec_on("smoke.toml")
+    assert spec.source == "synthetic"
+    assert R.check_shard_vocab_contract(spec, _host(tmp_path), TIERS["pilot"]) == \
+        {"checked": False, "reason": "synthetic source"}
+
+
+# ── GAP-RUNS-016, the eval half: every consumer reaches the shard through `from_host` ────────────
+def test_the_eval_choke_point_refuses_a_mispaired_invocation_by_default(tmp_path):
+    """`ShardSource.check_contract` is called by `from_host`, which is how `sampler_screen`,
+    `heldout_loss` and every `scmd.eval.cli` path open a shard — the surface `046a38b` left
+    explicitly uncovered, and the one the s18 gold-control read 0.30 through."""
+    _shard_dir(tmp_path, tokenizer_key="ms16k", vocab_size=16384)
+    spec = _spec_on("main150m-eval-shardvocab.toml")     # tokenizer matches; model tier does not
+    with pytest.raises(R.RunError, match="GAP-RUNS-016"):
+        R.ShardSource.check_contract(_host(tmp_path), spec)
+
+
+def test_shard_vocab_mode_acknowledges_the_model_half_and_only_that(tmp_path):
+    """`--decode-contract shard-vocab` is the forensic decode of a mis-trained checkpoint under
+    the shard's own convention. It relaxes the MODEL half only: shard ids decoded with a different
+    tokenizer are never an honest reading, so that half has no override short of `run-config`."""
+    _shard_dir(tmp_path, tokenizer_key="ms16k", vocab_size=16384)
+    spec = _spec_on("main150m-eval-shardvocab.toml")
+    got = R.ShardSource.check_contract(_host(tmp_path), spec, decode_contract="shard-vocab")
+    assert got["checked"] and got["decode_contract"] == "shard-vocab"
+    assert got["shard_vocab_size"] == 16384 and got["model_vocab_size"] == 32768
+
+    # tokenizer half: shard says ms32k, config says ms16k — still refused under shard-vocab
+    (tmp_path / "t2").mkdir()
+    _shard_dir(tmp_path / "t2", tokenizer_key="ms32k", vocab_size=16384)
+    spec2 = _spec_on("pilot40m.toml", shard="t2/corpus_x")
+    with pytest.raises(R.RunError, match="data.tokenizer"):
+        R.ShardSource.check_contract(_host(tmp_path), spec2, decode_contract="shard-vocab")
+
+
+def test_run_config_mode_relaxes_both_halves_loudly(tmp_path, capsys):
+    """The s18 held-out forensic reads a pointer-blind run under its own broken config on purpose;
+    `run-config` is that acknowledgement, and it prints what it waved through."""
+    _shard_dir(tmp_path, tokenizer_key="ms16k", vocab_size=16384)
+    spec = _spec_on("main150m.toml")                     # both halves mismatched
+    got = R.ShardSource.check_contract(_host(tmp_path), spec, decode_contract="run-config")
+    assert got["checked"] and got["decode_contract"] == "run-config"
+    err = capsys.readouterr().err
+    assert "DECODE CONTRACT" in err and "data.tokenizer" in err
+
+
+def test_an_unknown_decode_contract_is_refused_and_synthetic_is_skipped(tmp_path):
+    spec = _spec_on("smoke.toml")
+    assert R.ShardSource.check_contract(_host(tmp_path), spec) == \
+        {"checked": False, "reason": "synthetic source"}
+    _shard_dir(tmp_path, tokenizer_key="ms16k", vocab_size=16384)
+    with pytest.raises(R.RunError, match="decode_contract"):
+        R.ShardSource.check_contract(_host(tmp_path), _spec_on("pilot40m.toml"),
+                                     decode_contract="yes-please")
+
+
+def test_training_never_reads_the_decode_contract(tmp_path):
+    """`check_shard_vocab_contract` — the pre-lease training refusal — has no relaxation parameter
+    at all: a forensic decode mode must not be spellable into a training launch."""
+    import inspect
+
+    assert "decode_contract" not in inspect.signature(R.check_shard_vocab_contract).parameters
+
+
+def _guard_runner(events, source="shards", step=0):
+    import types
+    return types.SimpleNamespace(
+        ptr_guard_done=False, ptr_gold_seen=0, ptr_gold_max=0.0,
+        spec=types.SimpleNamespace(source=source),
+        trainer=types.SimpleNamespace(step=step),
+        handle=types.SimpleNamespace(event=lambda kind, payload: events.append((kind, payload))))
+
+
+def test_fifty_zero_pointer_steps_on_a_real_shard_refuse_the_run():
+    """The in-loop half of GAP-RUNS-016: `s18-main150m` logged `ptr_frac_gold = 0.0` from step 1
+    and trained 263,800 more. Fifty consecutive zeros now cost a `RunError` instead of 3.96 days."""
+    import types
+
+    events: list = []
+    r = _guard_runner(events)
+    out = types.SimpleNamespace(ptr_frac_gold=0.0)
+    with pytest.raises(R.RunError, match="GAP-RUNS-016"):
+        for _ in range(R.PTR_GUARD_STEPS):
+            R.Runner._ptr_guard(r, out)
+    assert events and events[0][0] == "ptr_guard_refused"
+    assert r.ptr_gold_seen == R.PTR_GUARD_STEPS and r.ptr_guard_done
+
+
+def test_one_nonzero_step_in_the_window_clears_the_guard_for_the_run():
+    import types
+
+    r = _guard_runner([])
+    for i in range(R.PTR_GUARD_STEPS):
+        g = 0.0059 if i == 3 else 0.0     # the pilot's measured rate, once
+        R.Runner._ptr_guard(r, types.SimpleNamespace(ptr_frac_gold=g))
+    assert r.ptr_guard_done and r.ptr_gold_max == pytest.approx(0.0059)
+    # and it never looks again
+    R.Runner._ptr_guard(r, types.SimpleNamespace(ptr_frac_gold=0.0))
+    assert r.ptr_gold_seen == R.PTR_GUARD_STEPS
+
+
+def test_the_pointer_guard_ignores_synthetic_runs_and_uncounted_steps():
+    import types
+
+    r = _guard_runner([], source="synthetic")
+    for _ in range(R.PTR_GUARD_STEPS + 1):
+        R.Runner._ptr_guard(r, types.SimpleNamespace(ptr_frac_gold=0.0))
+    assert r.ptr_gold_seen == 0 and not r.ptr_guard_done
+    # a micro-batch whose objective did not count pointer labels is not evidence either way
+    r2 = _guard_runner([])
+    R.Runner._ptr_guard(r2, types.SimpleNamespace(ptr_frac_gold=None))
+    assert r2.ptr_gold_seen == 0
+
+
+def test_dry_run_reports_the_cuda_refusal_but_the_training_path_still_raises_it(host, capsys):
+    """F-17 must stay a refusal where it matters, and stop being one where it does not.
+
+    `resolve_device` refuses a CPU resolution under `run.require_cuda` because a matched-AR arm once
+    resolved `"auto"` to `"cpu"` after the card fell off the bus and trained for days on the wrong
+    device. That refusal belongs on the path that ALLOCATES. It does not belong on `--dry-run`,
+    whose whole job is to resolve and print — and while it was there, node1 (the only host that
+    emits reports, and cardless since 2026-08-24) could not run the command, which dragged every
+    report emitted there to RED for a reason having nothing to do with the stage.
+
+    So this asserts both halves: the dry run prints the refusal as data, and `resolve_device` — the
+    function `build_runner` calls before it allocates anything — still raises.
+    """
+    import json as _json
+    import pytest as _pytest
+    from scmd.train.run import RunError, RunSpec, resolve_device
+
+    spec = RunSpec.load(CONFIGS / "pilot40m.toml")
+    assert spec.require_cuda, "the fixture depends on this config demanding the card"
+
+    # the training path, unchanged: still a hard refusal wherever the card is absent
+    import torch
+    if not torch.cuda.is_available():
+        with _pytest.raises(RunError, match="require_cuda"):
+            resolve_device(spec)
+
+        # the dry run, on the same host and the same config: prints it instead
+        assert R.main(["--config", str(CONFIGS / "pilot40m.toml"), "--dry-run"]) == 0
+        out = capsys.readouterr().out
+        payload = _json.loads(out[out.index("{"):])
+        assert str(payload["device"]).startswith("REFUSED:"), payload["device"]
+        assert "require_cuda" in payload["device"]
+
+
+def test_a_fresh_run_over_a_used_run_id_is_refused_before_the_first_step(tmp_path, monkeypatch):
+    """THE GAP BETWEEN TWO CORRECT RULES, measured 2026-09-07.
+
+    The store is append-only, so a re-logged step is refused. `Runner.resume` rolls the index to 0
+    when there is no checkpoint, which is why a crash-before-first-checkpoint restart works.
+    Neither is wrong. But a caller that decides whether to pass `--resume` by looking at the
+    CHECKPOINT reaches between them: `tools/sweep.py:487` reads `done = _steps_done(run_id)` and
+    passes `--resume` only `if done`, correctly, because `--resume` alone would hand a resumed arm
+    1.76x the compute of its peers (GAP-RUNS-022).
+
+    So when a box reboots and takes the checkpoints while the STORE survives, `done == 0`, no
+    `--resume` is passed, nothing rolls back, and the arm dies on its first `log_step` with
+    `AppendOnly: step 1 was already logged` — after the lease, the model and the source have all
+    been paid for. It happened to two arms, and both were the control.
+
+    The refusal names the one command that fixes it, which the `AppendOnly` message could not.
+    """
+    from scmd.train import metrics as metrics_mod
+    from scmd.train.run import RunError
+
+    store = metrics_mod.MetricStore(tmp_path / "m.sqlite3", runs_root=tmp_path / "runs")
+    handle = metrics_mod.synthetic_run(store, run_id="arm-ctl", n_steps=8, eval_every=0)
+    run_id = handle.run_id
+
+    class _R:
+        def __init__(self) -> None:
+            self.store = store
+            self.run_id = run_id
+
+    from scmd.train.run import Runner
+
+    with pytest.raises(RunError) as ei:
+        Runner.refuse_stale_index(_R())
+    msg = str(ei.value)
+    assert "already has step rows" in msg
+    assert "tools/rollback_run.py" in msg
+    assert "--resume was not given" in msg
+
+
+def test_a_run_id_with_no_rows_is_not_refused(tmp_path):
+    """The common case must stay silent: a genuinely fresh id has nothing to roll back."""
+    from scmd.train import metrics as metrics_mod
+    from scmd.train.run import Runner
+
+    store = metrics_mod.MetricStore(tmp_path / "m.sqlite3", runs_root=tmp_path / "runs")
+
+    class _R:
+        def __init__(self) -> None:
+            self.store = store
+            self.run_id = "never-seen"
+
+    Runner.refuse_stale_index(_R())

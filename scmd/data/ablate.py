@@ -25,6 +25,13 @@ from scmd.data.shard import Example
 #: §9's four, in the order the report tables them.
 ABLATIONS: Final[tuple[str, ...]] = ("deps_removed", "base_shuffled", "opaque_names", "gold_only")
 
+#: AN ABLATION MAY ALSO NEED AN ARITY, AND `apply` CANNOT EXPRESS ONE. `apply` rewrites an example;
+#: the number of BASE slots is decided later, by `assemble`'s `K ~ U{8,16,32,64}` draw. An arm whose
+#: definition is "no distractors" is therefore not expressible as a wrapper at all — which is how
+#: `gold_only` shipped as an identity and stayed one. An ablation that needs a fixed arity defines
+#: `k_override(ex) -> int | None`; `ScmdDataset.__getitem__` passes the result through to
+#: `assemble(k=...)`, and `None` means "draw as usual", which is what the other three want.
+
 
 class AblationError(ValueError):
     """An ablation was asked for in a way that would produce a misleading example."""
@@ -39,6 +46,12 @@ class DepsRemoved:
     into the proof: the model is asked to emit the name it can no longer point at. That keeps the
     two arms comparable — same target, same proof — with the only difference being whether BASE
     carries the premises.
+
+    AND THE REWRITE COSTS THE SPANS (S25): expanding a pointer into premise-text tokens shifts
+    every later position, so the shard's tactic spans no longer index this proof and are dropped
+    (`spans=()`), never remapped — an R1 arm trains token-wise whatever `p_tac` says. A §9
+    comparability fact the maintainer ratifies at the S25 report, recorded here because the
+    docstring is where the arm's definition lives.
     """
 
     #: Not a default. Constructing this type is the explicit act `gates.toml` requires.
@@ -65,7 +78,7 @@ class DepsRemoved:
                 run = []
             out.extend(tokenizer.encode_codec(ex.deps[i - vocab_size]))
         out.extend(run)
-        return replace(ex, proof=out, premises=[], deps=[])
+        return replace(ex, proof=out, premises=[], deps=[], spans=())
 
 
 @dataclass(frozen=True)
@@ -120,13 +133,76 @@ class OpaqueNames:
 class GoldOnly:
     """The ceiling: BASE is exactly the gold dependency set, no distractors.
 
-    At S6 this is what the builder already emits — distractors arrive at S8 — so it is the identity
-    here and it exists anyway, because S15 runs the five arms through one code path and an arm that
-    is "just don't do the other thing" is an arm nobody can point at in a manifest.
+    ITS `apply` IS THE IDENTITY AND THAT IS CORRECT; IT IS NOT THE WHOLE ARM. An ablation is a
+    wrapper around an EXAMPLE, and at that layer this arm really is "change nothing" — the shard
+    example already carries exactly the gold premises. Distractors arrive later, at ASSEMBLY, where
+    `assemble` draws `K ~ U{8,16,32,64}` and fills `K - |deps|` slots from the pools. So the wrapper
+    alone leaves the arm indistinguishable from the control, and `scmd/eval/gate.py` says so in
+    prose: "`gold_only` is the identity at this layer by construction … four is the expected count
+    and five would mean something else moved."
+
+    WHAT WAS MISSING IS `k`, AND WITHOUT IT §9's CEILING ARM HAS NEVER BEEN DRAWN. `assemble`
+    already takes one — "`k` overrides the draw, for the ablations that hold arity fixed" — and
+    `ScmdDataset.__getitem__` did not pass it, so every `gold_only` run this project has made drew
+    the same distractor slate as its control and measured nothing. `k_override` is how an ablation
+    asks for the arity it needs, and `k = |deps|` is what makes BASE exactly the gold set.
+
+    A ZERO-GOLD ROW WOULD ASK FOR `k = 0`, which `assemble` cannot build — there is no such thing as
+    a BASE with no slots, and 31.50% of corpus_v2's rows have no gold deps at all. Those rows return
+    `None`, i.e. "draw as usual": a row with nothing to select among is not a selection ceiling, and
+    silently giving it an empty BASE would make this arm a `deps_removed` arm on a third of the
+    corpus. The count is reported by the caller rather than hidden here.
     """
 
     def apply(self, ex: Example, **_: Any) -> Example:
         return ex
+
+    def k_override(self, ex: Example) -> int | None:
+        """`|deps|`, or `None` for a row with no gold — see the class docstring."""
+        n = len(ex.deps)
+        return n or None
+
+
+@dataclass(frozen=True)
+class FixedK:
+    """BASE pinned to exactly `k` slots. NOT A §9 ARM, and deliberately outside `ABLATIONS`.
+
+    §9 has five arms and `scmd.common.schemas.ABLATIONS` is what `metrics.EvalKey` validates
+    against, so a sixth name here would be a sixth scoreboard column. This is a DIAGNOSTIC: it
+    exists to turn `gold_only` from a single point into a dose-response curve.
+
+    WHY THAT CURVE IS THE NEXT QUESTION. [S38] measured `gold_only` at nearly double the headline
+    arm's proving rate on the held-out complement (0.139515 against 0.070459 on the paired 446,
+    McNemar p = 2.1e-07) — so removing distractors helps, a lot. But the WL-channel campaign
+    measured the opposite sign for a different selection intervention: arms with up to +83.6%
+    held-out pointer MRR proved FEWER theorems, `cdepth-dual` at 0.017006 against the control's
+    0.054000. Both are "selection" and they disagree.
+
+    The reconciliation this class tests is that they are not the same intervention. `gold_only`
+    DELETES the distractors; a better-ranking channel leaves them in the slate and asks the model to
+    rank them. If proving degrades with the NUMBER of distractors rather than with the difficulty of
+    ranking them, better ranking cannot reach the bottleneck and the marker arm is answered before
+    it is built. Sweeping `k` over `K_CHOICES` is what distinguishes the two, and it costs sampling
+    rather than training.
+
+    `k` IS A FLOOR AND NOT A CEILING, because `assemble` refuses to truncate a gold set: a target
+    with more gold premises than `k` allows has `k` raised to the smallest `K_CHOICES` member that
+    fits, since §3's sufficiency guarantee is the one promise the task makes. So the realised arity
+    is `max(k, smallest choice >= |deps|)` and the campaign reports it rather than assuming `k`.
+    """
+
+    k: int
+
+    def __post_init__(self) -> None:
+        if self.k < 1:
+            raise AblationError(f"FixedK(k={self.k}): k must be >= 1; an empty BASE is "
+                                "`deps_removed`, which is a §9 arm and needs its acknowledgement.")
+
+    def apply(self, ex: Example, **_: Any) -> Example:
+        return ex
+
+    def k_override(self, ex: Example) -> int | None:
+        return int(self.k)
 
 
 def make(name: str, *, seed: int = 0, acknowledged: bool = False) -> Any:

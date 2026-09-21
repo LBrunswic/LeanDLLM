@@ -1,0 +1,21 @@
+# pilot40m-sig-cdepth — the content-depth channel in its TOKEN-SUFFIX form, and it exists for one
+# reason: `pilot40m-sig-cdepth-dual` has no twin. d8's readout contrast costs a single arm because
+# `s32-d8-screen` already ran the single-stream form on this card; cdepth's costs two, and this is
+# the second. A readout contrast without a twin is a channel contrast wearing the wrong name.
+#
+# It is `pilot40m-sig-d8.toml`'s shape on the other shard: a PURE DATA change from the control,
+# three keys plus the tier name, `model_tier` left at `pilot`. `test_s30_arm_diffs` pins that.
+#
+# Shard `corpus_v2_ms16ks_cdepth`, corpus_id 759c40ca117f5dcc, 168,797 trainable rows -> the same
+# 263,800 steps as every other pilot arm. Pointer band [0.001199, 0.029980], [S33]'s value,
+# re-derived from the shard's own arrays before this file was written.
+
+include = "pilot40m.toml"
+
+[run]
+tier = "pilot40m-sig-cdepth"
+
+[data]
+shard = "corpus_v2_ms16ks_cdepth"
+tokenizer = "ms16ks"
+n_examples = 168797

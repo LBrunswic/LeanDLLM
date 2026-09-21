@@ -1,0 +1,57 @@
+schema = 1
+name = "2026-09-18-node1-p17-phase0d"
+created_at = "2026-09-18T00:00:00.000Z"
+until = "2026-09-25T00:00:00.000Z"
+host_id = "node1"
+cuda_visible_devices = "0"
+
+note = """
+P17 Phase 0d (tests/fixtures/p17_prereg.json amendment 6, the commit carrying this file): narrow
+the boundary Phase 0c located. Same checkpoint throughout, s37-v2-control@131900.
+
+WHAT PHASE 0c FOUND. S = m*g(t) holds for m <= 10 -- S/m at matched SDE-time agrees to <= 1.125x
+across multipliers spanning 100x -- and BREAKS at m=30. The t=3000 group (m = 1,3,10,30) reads
+1.793x, and leave-one-out is unambiguous: drop m=30 and it falls to 1.094x, drop anything else and
+it stays at ~1.78x. So the boundary is 10 < m_star <= 30. This queue closes that 3x-wide bracket.
+
+WHY THESE `--at` VALUES AND NOT THE USUAL GRID. m=15 and m=20 are OFF the sqrt(10) lattice the rest
+of the design sits on, so at the usual n = 100,300,1000 they would produce NO matched-t group with
+any existing cell -- and a collapse test with nothing to compare against measures nothing. The step
+counts are therefore chosen per multiplier so that m*n lands exactly on t values that already have
+members: 15 x {200,600,2000} and 20 x {150,450,1500} both give t = 3000, 9000, 30000. That turns
+t=3000 into a six-member ladder (m = 1,3,10,15,20,30) spanning 30x, which is what resolves where
+S/m departs from the ~3100 plateau toward m=30's 1800. t=9000 and t=30000 currently have one member
+each (both m=30) and gain two more.
+
+PRE-REGISTERED READING (amendment 6, before these jobs ran). S/m at t=3000 should sit on the
+2950-3230 plateau for any multiplier still inside the regime and below it for any outside. Both on
+the plateau puts the boundary at 20 < m_star <= 30; both below puts it at 10 < m_star <= 15; a split
+puts it between them. beta_S for in-regime multipliers should stay in 0.85-1.04 with no trend in t,
+because Phase 0c found none anywhere out to t = 1e4.
+
+~1.9 GPU-hours total, from Phase 0c's own measured rate of 8.1 min per 1000-step replica.
+
+DIVERGENCE REMAINS A RESULT, NOT A FAILURE, and note Phase 0c never triggered it: m=30 ran to
+completion with ZERO non-finite steps. The breakdown there is not an instability -- it is the
+trajectory leaving the region where any continuous description applies. m=15/20 are below m=30 and
+are not expected to diverge either; if one does, the record carries a `diverged` block and the job
+continues.
+"""
+
+[[job]]
+id = "p17p0d-B-131900-m15"
+title = "B: 4 replicas x 2,000 steps at 15 x eta -- t = 3000, 9000, 30000 (matched to existing groups)"
+needs_gpu = true
+guard = "file_exists:/data/scmd/runs/s37-v2-control/ckpt/step_00131900.pt"
+timeout_s = 14400
+on_fail = "continue"
+argv = ["/home/maxbrain/miniconda3/envs/scmd/bin/python", "tools/measure/lr_branches.py", "--run", "s37-v2-control", "--config", "configs/pilot40m-round.toml", "--step", "131900", "--lr-mults", "15", "--replicas", "4", "--at", "200,600,2000", "--micro-batch", "16", "--eval-limit", "1024", "--eval-draws", "2", "--device", "cuda"]
+
+[[job]]
+id = "p17p0d-B-131900-m20"
+title = "B: 4 replicas x 1,500 steps at 20 x eta -- t = 3000, 9000, 30000 (matched to existing groups)"
+needs_gpu = true
+guard = "file_exists:/data/scmd/runs/s37-v2-control/ckpt/step_00131900.pt"
+timeout_s = 14400
+on_fail = "continue"
+argv = ["/home/maxbrain/miniconda3/envs/scmd/bin/python", "tools/measure/lr_branches.py", "--run", "s37-v2-control", "--config", "configs/pilot40m-round.toml", "--step", "131900", "--lr-mults", "20", "--replicas", "4", "--at", "150,450,1500", "--micro-batch", "16", "--eval-limit", "1024", "--eval-draws", "2", "--device", "cuda"]

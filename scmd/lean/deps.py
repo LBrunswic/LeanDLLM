@@ -76,6 +76,7 @@ from __future__ import annotations
 
 from bisect import bisect_right as _bisect_right
 from dataclasses import dataclass
+from time import monotonic
 from typing import Any, Final, Iterable, Iterator, Sequence
 
 from scmd.lean.ambient import NON_IDENTIFIER_TOKENS, NameUniverse
@@ -128,6 +129,62 @@ def is_id_rest(ch: str) -> bool:
             or is_subscript_alnum(ch) or is_letter_like(ch))
 
 
+#: What `quotedCharCoreFn` accepts after a backslash, and how many characters each form spends
+#: BEYOND the backslash. Transcribed from `Lean/Parser/Basic.lean:657-674` at v4.31.0:
+#: `isQuotableCharDefault` is `\\ \" \' r n t` (1 char), `x` takes two hex digits and `u` four. The
+#: string-only newline gap is absent because `charLitFnAux` calls `quotedCharFn`, which passes
+#: `inString := false`.
+_CHAR_ESCAPES: Final[dict[str, int]] = {
+    "\\": 1, '"': 1, "'": 1, "r": 1, "n": 1, "t": 1, "x": 3, "u": 5,
+}
+
+
+def _char_literal_end(src: str, i: int) -> int:
+    """Index just past the Lean char literal opening at `src[i] == "'"`, or -1 if none opens there.
+
+    THE AMBIGUITY, AND WHY IT IS NOT ONE AT A TOKEN START
+    ────────────────────────────────────────────────────
+    `'` is `isIdRest`, so an apostrophe in Lean is far more often the tail of a NAME (`foo'`,
+    `Set.union_subset''`) than the head of a literal. Lean resolves it by POSITION, not by
+    lookahead: `tokenFnAux` (`Lean/Parser/Basic.lean:1027-1035`) only reaches its char-literal
+    branch at a token start, and inside `identFnAux` the same character is swallowed by
+    `takeWhileFn isIdRest`. This lexer has the same structure — its identifier branch consumes
+    trailing primes — so every `'` that reaches the outer loop is already at a token start, and the
+    `is_id_rest` guard below is belt-and-braces for the one shape that structure does not cover: a
+    prime after a digit run, which our loop steps over character by character. That is ONE
+    DELIBERATE DIVERGENCE from `tokenFnAux`, which would open a literal at `2'a'` — and it is
+    inert: deleting the guard and diffing both lexers over all 19,787 mathlib + batteries +
+    acquired-source `.lean` files changes **0 files** (`[m]` node1 2026-08-12).
+
+    `''` is Lean's own exception, written into the same branch as `curr == '\\'' && c.getNext i !=
+    '\\''`, and it is carried for fidelity rather than because the common shape needs it: `f '' s`
+    is `Set.image`, which mathlib writes constantly, but requiring a closing quote already rejects
+    it (the character after the pair is a space). The input where the exception changes the answer
+    is `'''`, which Lean reads as the `''` token followed by a prime.
+
+    The body is `charLitFnAux` (`:704-716`) exactly: one character, or a backslash escape, then a
+    closing `'` is REQUIRED. Requiring the closer is what makes a false positive cheap — an
+    apostrophe that opens nothing (`⁻¹'`, prose in a `--` line the comment branch already ate)
+    returns -1 and the caller falls through to its one-character step.
+    """
+    n = len(src)
+    if i and is_id_rest(src[i - 1]):
+        return -1
+    if src[i + 1:i + 2] == "'":
+        return -1
+    j = i + 1
+    if j >= n:
+        return -1
+    if src[j] == "\\":
+        width = _CHAR_ESCAPES.get(src[j + 1:j + 2], 0)
+        if not width:
+            return -1
+        j += 1 + width
+    else:
+        j += 1
+    return j + 1 if src[j:j + 1] == "'" else -1
+
+
 @dataclass(frozen=True)
 class Atom:
     """One identifier written in the source, with its offset into that source."""
@@ -147,8 +204,57 @@ class Atom:
         return self.char_start + len(self.text)
 
 
-def lean_atoms(src: str) -> list[Atom]:
-    """Every identifier token in `src`, in order. String literals and COMMENTS are skipped.
+class ScannerStalled(RuntimeError):
+    """`lean_atoms` failed to advance, or outran its budget. A defect here, not in the input.
+
+    Raised rather than returned because there is no partial answer worth having: a dep set built
+    from a truncated atom list is silently short, and silently short is what the corpus cannot
+    tolerate. The message carries the offset and a window, which is what turns a 13-CPU-hour hang
+    into a two-character reproduction.
+    """
+
+
+#: Outer-loop iterations between wall-clock checks.
+#:
+#: A stride is only safe if a runaway necessarily racks up iterations, and here it does: this loop
+#: advances at least one character per iteration, so an input of length L yields at most L
+#: iterations, while the most expensive branch (`src.find("»", i)` over the remainder) is itself
+#: O(L). Total work is therefore bounded by L², and any L large enough for the quadratic term to
+#: hurt is an L large enough to cross this stride many times. There is no "few iterations, each
+#: enormous" shape to miss.
+#:
+#: 4096 rather than 65536 so the argument above does not have to hold for every branch a future
+#: edit adds. Measured cost of `monotonic()` is 56 ns, so this is ~14 ps per character — against a
+#: `deps_v3b` pass that takes 99 minutes.
+_BUDGET_STRIDE = 1 << 12
+
+#: Seconds one call to `lean_atoms` may take. The whole 8,344-file `deps_v3b` pass lexes in minutes,
+#: and the largest single file in mathlib is 75 KB — so a scan that has spent this long on ONE
+#: declaration is not slow, it is wrong. Generous by three orders of magnitude on purpose: this is a
+#: backstop for the class, not a performance bound anyone should tune against.
+LEAN_ATOMS_BUDGET_S = 30.0
+
+
+def lean_atoms(src: str, *, budget_s: float = LEAN_ATOMS_BUDGET_S) -> list[Atom]:
+    """Every identifier token in `src`, in order. String and CHAR literals and COMMENTS are skipped.
+
+    TWO WATCHDOGS, AND THE CHEAP ONE IS THE IMPORTANT ONE
+    ────────────────────────────────────────────────────
+    `ce20015` cost 13 CPU-hours on a single 29.6 KB file because one branch of this scanner could
+    take a decision without advancing `i`, and the outer loop re-read the same character forever.
+    That bug is fixed at its site. What is added here is the invariant the bug violated, checked
+    rather than argued: **every outer iteration must strictly advance `i`.** It is one integer
+    comparison, it catches the entire class rather than the one instance, and unlike a timer it is
+    deterministic — the same input fails the same way on every host.
+
+    The budget is the second line, for inputs that advance but do so quadratically: `«` scans ahead
+    to the next `»`, so a run of unmatched openers before one distant closer is O(n²) while
+    advancing one character at a time. The progress invariant cannot see that; a clock can. It is
+    checked every `_BUDGET_STRIDE` iterations so the clock costs nothing.
+
+    Neither fires on any input in the corpus. They exist because the 77-source sweep will lex Lean
+    that mathlib's 8,169 files never contained, and the failure mode this replaces is a job that
+    never finishes and never says why.
 
     Comments are skipped in place rather than by pre-stripping, so the returned offsets still refer
     to the string the caller passed.
@@ -161,10 +267,47 @@ def lean_atoms(src: str) -> list[Atom]:
     premise that exists only in a comment — the last of the six defects the gold-proof oracle found.
 
     Lean's block comments NEST, which a depth counter handles and a `find("-/")` does not.
+
+    CHAR LITERALS ARE SKIPPED BECAUSE ONE OF THEM CAN DESYNCHRONISE THE STRING SKIPPER
+    ─────────────────────────────────────────────────────────────────────────────────
+    A `'"'` used to be read as three ordinary characters, so its quote OPENED the string branch:
+    everything up to the next real `"` was eaten as a string, and every real string after it was
+    read as code, until the count re-synced. `lean_atoms('''\\'"\\' foo « bar''')` returned ZERO
+    atoms — GAP-M1-007, filed at S21c and fixed here. It is a CORRECTNESS defect, not a tidiness
+    one: a `sorry` after such a literal is invisible to every consumer of this lexer, and
+    `[S21].emitted_sorry_count_max = 0` is a hard gate.
+
+    The affected set was measured before the fix landed, as this gap's entry demanded
+    (`tools/measure/char_literal_audit.py`, `[m]` node1 2026-08-12, baseline `b147973`). deps_v3b's
+    own population — 8,169 mathlib + 175 batteries files — moves 18 files and **0 of its 184,187
+    declarations**: every changed file is a tactic/linter/meta module contributing no declaration,
+    except `Mathlib.Tactic.Sat.FromLRAT`, whose one changed block is `def parseLRAT` and not one of
+    its 14. So the artifact stays internally consistent and needs no re-resolve. mathlib is not
+    literally free of the shape — 4 files carry 6 quote-bearing literals — it is free of it
+    ANYWHERE THE CORPUS READS. The acquired corpus_v3 sources are parser- and tactic-heavy and are
+    where it bites: 47 files and 155 declaration blocks over 11,443 files, concentrated in
+    verso-manual (81), Regex (28) and Curve25519Dalek (17).
+
+    The second, quieter half is every ORDINARY literal: the old lexer stepped over the opening
+    quote and read the content as an identifier the closing quote extended, so `'\\n'` emitted the
+    phantom atom `n'`. That is 15 of mathlib's 16 changed files.
     """
     out: list[Atom] = []
     i, n = 0, len(src)
+    lit_end = -1  # index just past the LAST skipped char literal — read by the dot rule below
+    last, spin, t0 = -1, 0, monotonic()
     while i < n:
+        if i <= last:
+            raise ScannerStalled(
+                f"lean_atoms made no progress at offset {i} (char {src[i]!r}) — every branch of a "
+                f"scanner must advance. Window: {src[max(0, i - 40):i + 40]!r}")
+        last = i
+        spin += 1
+        if not spin % _BUDGET_STRIDE and monotonic() - t0 > budget_s:
+            raise ScannerStalled(
+                f"lean_atoms exceeded {budget_s}s at offset {i} of {n} after {spin} iterations — "
+                f"advancing, but not in any useful time. Window: "
+                f"{src[max(0, i - 40):i + 40]!r}")
         c = src[i]
         if c == '"':
             i += 1
@@ -172,6 +315,13 @@ def lean_atoms(src: str) -> list[Atom]:
                 i += 2 if src[i] == "\\" else 1
             i += 1
             continue
+        if c == "'":
+            end = _char_literal_end(src, i)
+            if end > 0:
+                i = lit_end = end
+                continue
+            # Not a literal — an apostrophe standing on its own (`f ⁻¹' s`, the second `'` of an
+            # unclosed pair). Fall through to the one-character step, which is what it did before.
         if src.startswith("--", i):
             j = src.find("\n", i)
             i = n if j < 0 else j + 1
@@ -232,17 +382,27 @@ def lean_atoms(src: str) -> list[Atom]:
                 # root-premise citation `trans`, and `differentiableAt` after `.1.` rewritten into
                 # an invalid field. A digit RUN whose left end is a `.` (or the string start) is a
                 # projection; a run attached to an identifier (`bar2.`) still joins.
+                # THE CHAR-LITERAL HALF OF THE SAME RULE. After a STRING literal `before` is `"`,
+                # which is not `is_id_rest`, so `"abc".length` reads as a dot-on-term for free.
+                # After a CHAR literal `before` is its closing `'`, which IS `is_id_rest` — the
+                # positional test alone reads `'a'.toNat` as name-joining and emits `toNat` as a
+                # written premise citation (a real root name). The literal's recorded end breaks
+                # the tie: a dot sitting exactly where a skipped literal ended is field notation
+                # on that literal, same routing as the string case.
                 prev = src[start - 1] if start else ""
                 dot = False
                 if prev == ".":
-                    j = start - 2
-                    while j >= 0 and src[j].isascii() and src[j].isdigit():
-                        j -= 1
-                    if j == start - 2:                       # no digit run: the original rule
-                        before = src[j] if j >= 0 else ""
-                        dot = not (is_id_rest(before) or before == "»")
-                    else:                                    # digit run: projection iff `.`-led
-                        dot = j < 0 or src[j] == "."
+                    if start - 1 == lit_end:                 # `.` immediately after a char literal
+                        dot = True
+                    else:
+                        j = start - 2
+                        while j >= 0 and src[j].isascii() and src[j].isdigit():
+                            j -= 1
+                        if j == start - 2:                   # no digit run: the original rule
+                            before = src[j] if j >= 0 else ""
+                            dot = not (is_id_rest(before) or before == "»")
+                        else:                                # digit run: projection iff `.`-led
+                            dot = j < 0 or src[j] == "."
                 out.append(Atom(src[start:i], start, dot_on_term=dot))
             continue
         i += 1
@@ -479,7 +639,8 @@ _BINDING_HEADS: Final[frozenset[str]] = frozenset({
 _BINDER_STOP: Final[frozenset[str]] = frozenset({",", "=", ":", "⟩", ")", "}", "]", "|"})
 
 
-def local_binders(stmt_source: str, proof_source: str | None) -> frozenset[str]:
+def local_binders(stmt_source: str, proof_source: str | None, *,
+                  stop_at_colon: bool = False) -> frozenset[str]:
     """Names bound locally, by a deliberately over-collecting scan. NEVER load-bearing.
 
     The corpus pass takes binders from the infotree's `isBinder`, which is the elaborator's answer.
@@ -490,6 +651,22 @@ def local_binders(stmt_source: str, proof_source: str | None) -> frozenset[str]:
     Sized by measurement rather than by ambition: the environment declares **no single-letter
     root-level Mathlib name at all**, and of the common local names only `sq` and `abs` resolve to a
     premise. So the cases this must catch are few, and the ones it misses are visible.
+
+    `stop_at_colon` NARROWS the step-2 scan, and the default is False for a reason that is
+    a property of `verify.py` rather than a preference. Stage 1 there *may fail to reject,
+    never wrongly reject* (`scmd/lean/verify.py:34`), and over-collection is one of the
+    three things that buy it that asymmetry: a library name mistaken for a local is simply
+    not challenged. Narrowing the set moves in the FORBIDDEN direction there — a local no
+    longer recognised becomes a challenged atom and a wrong rejection stage 2 never
+    revisits. So the narrow scan is opt-in and only `scmd.tok.align` opts in, where the
+    trade runs the other way: align has no stage 2, and an over-collected name costs a
+    pointer label permanently, in a frozen array (GAP-M4-002).
+
+    What it changes: step 2 stops at a bare `:` as well as at `:=`. `have key :
+    Nat.succ_pos n := Nat.succ_pos n` otherwise swallows the TYPE and collects
+    `Nat.succ_pos` as a binder. `:=` behaves identically under both settings — it stops at
+    the same index either way — so the only occurrences affected are bare-colon ones.
+    `_BINDER_STOP` already contained `:` and had no reader; this is the rule it described.
     """
     names: set[str] = set()
 
@@ -513,6 +690,7 @@ def local_binders(stmt_source: str, proof_source: str | None) -> frozenset[str]:
             for k in range(a.char_end, len(text)):
                 if (text.startswith("=>", k) or text.startswith("↦", k)
                         or text.startswith(":=", k) or text[k] in ";\n"
+                        or (stop_at_colon and text[k] == ":")
                         or (stops_at_comma and text[k] == ",")):
                     stop = k
                     break

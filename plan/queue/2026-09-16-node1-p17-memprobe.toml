@@ -1,0 +1,23 @@
+schema = 1
+name = "2026-09-16-node1-p17-memprobe"
+created_at = "2026-09-16T11:30:00.000Z"
+until = "2026-09-21T00:00:00.000Z"
+host_id = "node1"
+cuda_visible_devices = "0"
+
+note = """
+P17 Phase 0 memory probe after the 10:4xZ OOM on both 4090s (p17p0-s17-peak, p17p0-s37-v2-control).
+Cause: the tool materialised a big batch's 8 small batches of 16 scheme gradients before accumulating
+(~24 GB). Fixed: smalls are streamed, sums live on the CPU (--store cpu). This job runs the SAME
+per-checkpoint work at n_big 2 and 3 power iterations and records cuda_peak_allocated_gb (grad stats
+and whole pass) in its JSON, so the full jobs are relaunched on a measured number. Writes to a
+separate root; not a rule input.
+"""
+
+[[job]]
+id = "p17p0-memprobe"
+title = "memory probe: s17-pilot40m-scmd @ 21104, n_big 2, autograd HVP micro 4, --store cpu"
+needs_gpu = true
+timeout_s = 3600
+on_fail = "continue"
+argv = ["/home/maxbrain/miniconda3/envs/scmd/bin/python", "tools/measure/grad_diagnostics.py", "--run", "s17-pilot40m-scmd", "--config", "configs/pilot40m.toml", "--steps", "21104", "--hvp", "autograd", "--device", "cuda", "--store", "cpu", "--curv-micro", "2", "--n-big", "2", "--power-iters", "3", "--out-dir", "/data/scmd/data/grad_diag_probe/s17-pilot40m-scmd"]

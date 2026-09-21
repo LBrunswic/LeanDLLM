@@ -1,0 +1,79 @@
+\section{Introduction}
+\label{sec:intro}
+
+Neural provers for Lean are dominated by autoregressive models whose central
+difficulty is retrieval: which of $\sim$200k library lemmas are relevant
+\citep{yang2023leandojo,xin2025realprover}. We invert the framing. \scmd receives
+a \textsc{target} statement together with \textsc{base}, a list of $K$ premise
+statements carrying a \emph{sufficiency guarantee}: a proof of \textsc{target}
+exists using only \textsc{base} plus a frozen ambient theory $\mathcal{A}$.
+Sufficiency does not trivialise the problem --- a Lean hammer \emph{given the
+ground-truth premises} proves only 43.0\% of its theorems
+\citep{zhu2025premise} --- but it changes its type. Three claims motivate
+building a masked diffusion model from scratch for this regime rather than
+fine-tuning an existing prover.
+
+\textbf{C1 (combinatorial regime).} With \textsc{base} given and sufficient,
+proving stops being open-world recall and becomes \emph{selection and
+arrangement over a finite presented set}. This is where discrete diffusion has
+beaten autoregression decisively: a 6M-parameter diffusion model outperforms a
+303M from-scratch GPT-2 and a pretrained 13B LLaMA on Countdown and Sudoku
+\citep{ye2025beyond}. \scmd makes the claim mechanical: its output space
+literally contains the premise slots (\S\ref{sec:scmd}).
+
+\textbf{C2 (data-constrained regime).} The training corpus is small
+($\sim$21M tokens) and fixed. Masked diffusion tolerates $\sim$100 epochs of
+repetition as near-fresh data (fitted $R_D^*\!\approx\!513$
+\citep{prabhudesai2025diffusion}), where autoregression saturates after a few
+epochs ($R_D^*\!\approx\!15$--$32$ \citep{muennighoff2023scaling,
+prabhudesai2025diffusion}), so the same corpus supports a larger diffusion
+model.
+
+\textbf{C3 (native localised repair).} The Lean kernel returns errors \emph{with
+positions}. A masked-diffusion decoder can re-mask exactly the failing span and
+re-denoise it with bidirectional context --- the same network, no second model.
+Autoregressive and adapted-diffusion pipelines achieve repair only with a
+separately trained corrector \citep{first2023baldur,wang2026diffusionproof}.
+
+Two 2026 systems put diffusion LLMs on Lean by adapting pretrained AR backbones
+\citep{wang2026diffusionproof,leang2026pythagoras}; neither trains from scratch
+and neither conditions on a premise set. \scmd occupies the intersection:
+from-scratch, set-conditioned, non-autoregressive.
+
+We do not oversell the outcome. Verified pass rates are modest, and the paper's
+value is mechanism and methodology: \emph{why} parallel unmasking fails on
+proofs with multiple acceptable completions, and \emph{how} to evaluate a prover
+honestly when ambient automation solves a quarter of the benchmark for free.
+Our contributions:
+\begin{enumerate}
+  \item \textbf{A theory of multi-step demasking under mode superposition}
+  (\S\ref{sec:theory}). A well-trained masked LM's per-position outputs are the
+  \emph{marginals} of the mixture over acceptable proofs; tokens committed in
+  the same step are drawn independently, so a $k$-token parallel commit over $m$
+  near-equiprobable proof modes decodes coherently with probability
+  $\approx m^{1-k}$. The theory predicts when parallel unmasking fails and
+  derives a schedule family that sequentialises mode-deciding positions.
+  \item \textbf{\scmd} (\S\ref{sec:scmd}): a set-conditioned masked diffusion
+  architecture for Lean with a permutation-invariant premise encoder and a
+  pointer head over premise slots, trained under the MDLM objective
+  \citep{sahoo2024mdlm}; premise names are randomised so selection cannot be
+  memorised.
+  \item \textbf{A byte-exact, indentation-preserving Lean tokenizer}
+  (\S\ref{sec:tokenizer}). Lean is indentation-sensitive; a standard
+  whitespace-splitting BPE recovers 0 of 408 held-out files byte-exactly, ours
+  408 of 408 --- the difference between verified evaluation being possible and
+  not.
+  \item \textbf{An honest evaluation methodology and a negative scale result}
+  (\S\ref{sec:experiments}). An ambient-tactic floor (a zero-parameter policy ---
+  the best of 15 constant one-word tactics --- solves 53 of 200 benchmark targets) and a gold-control ceiling (0.92)
+  partition the benchmark into trivial\,/\,unwinnable\,/\,informative strata.
+  On the 147-target ambient complement, $3.1\times$ the parameters and
+  $2.8\times$ the wall-clock move the pre-registered primary metric by
+  $+0.1$\,pp and read \emph{worse} at higher $k$; a schedule intervention
+  consistent with the theory moves the primary metric by $+5$--$6$\,pp at both
+  scales, and the theory's own pre-registered schedule family is under test.
+\end{enumerate}
+%
+% Bib keys cited in this file: yang2023leandojo, xin2025realprover, zhu2025premise,
+% ye2025beyond, prabhudesai2025diffusion, muennighoff2023scaling, first2023baldur,
+% wang2026diffusionproof, leang2026pythagoras, sahoo2024mdlm

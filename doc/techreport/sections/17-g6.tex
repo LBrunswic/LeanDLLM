@@ -48,9 +48,10 @@ a 61\,M encoder-decoder cycling six layers over eighteen beats a genuinely-18-de
 a 210\,M wide one, at comparable throughput --- at exactly the two budgets SCMD is choosing between,
 over three seeds.
 
-\textcite{carballo2026recursivemdm} asks it inside a masked diffusion model and opens by stating
-SCMD's own doubt: \emph{``It is unclear whether looping should help in this setting since MDMs
-already perform iterative computation across denoising steps.''} It does: 6 layers looped 5 times
+\textcite{lee2026loopmdm} asks it inside a masked diffusion model and opens by stating SCMD's own
+doubt: \emph{``It is unclear whether looping should help in this setting since MDMs already perform
+iterative computation across denoising steps.''} \textcite{carballo2026recursivemdm} answers it on
+structured tasks: 6 layers looped 5 times
 (10.6\,M) matches a 30-layer single-pass model (53.1\,M), and --- the finding with no analogue
 anywhere else in this part --- \textbf{recursion partially substitutes for denoising steps},
 reaching 95\% valid puzzles in 15 forward passes against 40 for the comparator.
@@ -76,9 +77,10 @@ supporting evidence in that regime to make a number look fair. \textbf{Either ch
 measure something other than diffusion-versus-AR.} This is axis A at its sharpest, and it is why G6
 sits sixth on a ladder ordered by risk despite ranking first on expected value.
 
-Where it \emph{is} admissible is P9. \code{main-150M} has no matched arm --- it is evaluated against
-LeanHammer's 43.0\% external line (\cref{sec:eval}) --- so the objection above does not apply there
-at all.
+Where it \emph{is} admissible is the main tier. \code{main-150M} has no matched arm ---
+LeanHammer's 43.0\% is a calibration row for it, never a pass/fail (\gategate{S18},
+\cref{sec:eval}) --- so the objection above does not apply there at all; \gategate{S18} has run
+once at G1 and the retrain \cref{sec:after-ladder} sequences is the next occasion.
 
 \begin{gencard}{G6}{recursion --- a shared block applied $L_s$ times}
 \cardrow{Changes} $m$ early-middle layers become one shared block applied $L_s$ times, with the
@@ -111,7 +113,7 @@ block sees $L_s$ times the gradient signal per step, which is the direction that
 \cardrow{Cost to measure} one smoke arm, plus the loop-position sweep
 \cite{lee2026loopmdm} says is mandatory ($m$ and the position are not free parameters --- the wrong
 choice underperforms the baseline).
-\cardrow{Promotion criterion} P9 only, after \gategate{S17}, and against \emph{wall-clock-matched}
+\cardrow{Promotion criterion} the \code{main-150M} retrain only (\cref{sec:after-ladder}), and against \emph{wall-clock-matched}
 rather than parameter-matched baselines --- the honest comparison for a change that trades
 parameters for time.
 \end{gencard}
@@ -120,9 +122,11 @@ parameters for time.
 
 C1 says proving becomes \emph{selection and arrangement over a finite presented set}, and
 \textcite{carballo2026recursivemdm}'s task family --- globally coupled constraint satisfaction --- is
-the closest published proxy for that regime the library holds. If \gategate{S17} returns a fail,
-the first question is whether the pilot lacked capacity or whether C1 is false at this scale, and
+the closest published proxy for that regime the library holds. Had \gategate{S17} returned a fail
+(it returned nothing --- \cref{sec:after-retirement}), the first question would have been whether
+the pilot lacked capacity or whether C1 is false at this scale, and it is the question the
+successor evaluations inherit; and
 G6 is the cheapest instrument that separates them: it raises effective depth at constant parameters,
 on the one axis a masked diffusion model has and an autoregressive one does not. That would make it
 the first generation to try rather than the sixth --- which is why \cref{sec:gen-g1}'s card names it
-in its own ``what would end the freeze'' row.
+in its own ``what ended the freeze'' row.

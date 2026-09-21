@@ -86,7 +86,7 @@ def screen_one(model: Any, src: Any, ds: Any, rows: list[int], *, variant: str, 
                steps: int, temperature: float, draws: int, chunk: int, seed: int, device: str,
                vocab_size: int, tokenizer: Any, universe: Any = None,
                per_draw_seed: bool = False, skip: frozenset[tuple[str, int]] = frozenset(),
-               sink: Any = None) -> dict[str, Any]:
+               sink: Any = None, policy: Any = None) -> dict[str, Any]:
     """One variant, every target, `draws` trajectories each. Returns per-candidate rows.
 
     `per_draw_seed` RESEEDS THE GENERATOR AT EVERY DRAW instead of once per variant, and it is off by
@@ -121,7 +121,7 @@ def screen_one(model: Any, src: Any, ds: Any, rows: list[int], *, variant: str, 
         return [int(t) for t in (x.tolist() if hasattr(x, "tolist") else x)]
 
     sampler = sampler_for(variant, arm, steps=steps, temperature=temperature,
-                          ly=len(_as_ids(ds[rows[0]].proof)))
+                          ly=len(_as_ids(ds[rows[0]].proof)), policy=policy)
     gen = torch.Generator(device=torch.device(device))
     gen.manual_seed(int(seed))
 
@@ -209,6 +209,11 @@ def summarise(rows: list[dict[str, Any]], *, dead_buckets: set[str],
         "n_candidates": n,
         "buckets": buckets,
         "splice_frac": round(splice / n, 6) if n else None,
+        # P17 family G: present only when some candidate carries an `<eos>` (see structural_row).
+        **({"eos_frac": round(sum(1 for r in rows if "first_eos" in r) / n, 6),
+            "content_after_eos_frac": round(
+                sum(1 for r in rows if r.get("content_after_eos", 0) > 0) / n, 6)}
+           if n and any("first_eos" in r for r in rows) else {}),
         "dead_frac": round(dead / n, 6) if n else None,
         "dead_buckets": sorted(dead_buckets),
         "distinct_frac": distinct,
@@ -391,6 +396,48 @@ def main() -> int:
     ap.add_argument("--resume", action="store_true",
                     help="skip (decl, draw) pairs already in the per-variant JSONL and APPEND. "
                          "Refused without --per-draw-seed.")
+    ap.add_argument("--policy", default="",
+                    help="a trained M9 denoising policy (`rl_finetune.py`'s policy-<trainer>-"
+                         "last.pt). The sampler is the SAME object either way — the policy enters "
+                         "through the seam at sample.py:582 and re-orders within the shipped "
+                         "ranking's support — so a before/after pair differs in exactly one "
+                         "declared way. Evaluation draws are GREEDY in the policy (no Gumbel "
+                         "noise): the token draws stay stochastic at --temperature, which is where "
+                         "pass@k's diversity comes from, while the ORDER is the policy's decision "
+                         "rather than a sample of it")
+    # ══ §9's ARMS, REACHABLE FROM A REAL CORPUS FOR THE FIRST TIME (2026-09-08) ═════════════════
+    # `scmd.data.ablate` has had four wrappers and `scmd.eval.ablations` a five-arm runner since
+    # S15, and no driver could give either one a real shard: `ShardSource.from_host` took no
+    # `ablation`. The committed evidence says so — `eval.ablation_arms_complete = 5` in
+    # `reports/S15-M7-eval.json` is sourced "at protocol 'probe' with n=4 … from a MINTED tiny
+    # checkpoint". `headline` is the unablated arm and is the default.
+    # THE FOURTH ARM IS `names_opaque` HERE AND `opaque_names` IN M2, AND THAT IS THE DOCUMENTED
+    # JOIN, not a typo to tidy: `scmd.common.schemas.ABLATIONS` (which `metrics.EvalKey` validates
+    # against) spells it `names_opaque`, `scmd.data.ablate` spells the wrapper `OpaqueNames`, and
+    # `scmd.eval.ablations.WRAPPER_OF` is where the two meet. This flag takes the STORE's spelling,
+    # because an arm name that cannot be written as a row is not an arm. The first draft of this
+    # help string said `opaque_names` and would have sent a caller to an error.
+    ap.add_argument("--ablation", default="headline",
+                    help="§9 arm: headline | gold_only | deps_removed | base_shuffled | "
+                         "names_opaque. `headline` is the corpus as shipped.")
+    # NOT A CONVENIENCE FLAG. `DepsRemoved` empties BASE, and `gates.toml`'s S6 `do_not_proceed_if`
+    # names "the deps-removed builder is reachable by default" as a stop condition. M2 refuses to
+    # construct it without an acknowledgement and this driver refuses to ask for one on its own.
+    # NOT A §9 ARM — a dose-response diagnostic. See `scmd.data.ablate.FixedK`.
+    ap.add_argument("--fixed-k", type=int, default=0,
+                    help="pin BASE to exactly this many slots (a FLOOR: a target with more gold "
+                         "than k has k raised to the smallest K_CHOICES member that fits, because "
+                         "sufficiency is never truncated). 0 = the config's own K draw.")
+    ap.add_argument("--acknowledge-deps-removed", action="store_true",
+                    help="required by --ablation deps_removed; it is R1's control, not a knob")
+    ap.add_argument("--decode-contract", default="", choices=("", "shard-vocab", "run-config"),
+                    help="GAP-RUNS-016: acknowledge a deliberate vocabulary mismatch between the "
+                         "config's model tier and the shard ('shard-vocab': decode a mis-trained "
+                         "checkpoint under the shard's own convention; 'run-config': reproduce the "
+                         "run's own broken view). Without it, `ShardSource.check_contract` refuses "
+                         "a mis-paired invocation — the s18 gold-control read 0.30 through exactly "
+                         "this hole. The value lands in the invoking queue's argv, which is the "
+                         "point: the acknowledgement is on the record, never a default.")
     ap.add_argument("--summarise-only", action="store_true",
                     help="re-read the per-variant JSONLs already in --out-dir and re-emit the "
                          "summary. No model, no GPU, no draws. Exists because a refusal on the last "
@@ -434,7 +481,26 @@ def main() -> int:
 
     spec = RunSpec.load(Path(args.config))
     seed = spec.seed if args.seed < 0 else args.seed
-    src = ShardSource.from_host(cfg, spec, device=args.device)
+    from scmd.eval.ablations import ARMS as _S9_ARMS, arm as _s9_arm
+
+    if args.ablation not in _S9_ARMS:
+        raise SystemExit(f"--ablation {args.ablation!r} is not a §9 arm; known: {list(_S9_ARMS)}. "
+                         "An arm outside the five is a sixth scoreboard column.")
+    wrapper = _s9_arm(args.ablation, seed=seed, acknowledged=args.acknowledge_deps_removed)
+    if args.fixed_k:
+        # REFUSED WITH A REAL ARM, because the two would confound. `gold_only` IS an arity
+        # intervention (`k = |deps|`) and pinning k on top of it would silently override the arm;
+        # `deps_removed` has no BASE to pin. The diagnostic composes with `headline` and nothing
+        # else, which keeps "how many distractors" a single varying factor.
+        if args.ablation != "headline":
+            raise SystemExit(
+                f"--fixed-k composes only with --ablation headline, not with {args.ablation!r}. "
+                "Pinning the arity on top of an arm that already sets it would measure two changes "
+                "at once and report them as one.")
+        from scmd.data.ablate import FixedK
+        wrapper = FixedK(k=args.fixed_k)
+    src = ShardSource.from_host(cfg, spec, device=args.device,
+                                decode_contract=args.decode_contract, ablation=wrapper)
     ds, reader = src.base.epoch(0), src.base.reader
     assignment = load_assignment(cfg.shard_root / spec.shard)
     tok = LeanTokenizer.from_artifact(spec.tokenizer)
@@ -445,6 +511,52 @@ def main() -> int:
         names = ([json.loads(ln)["decl"] for ln in raw.splitlines() if ln.strip()]
                  if args.names_from.endswith(".jsonl") else
                  (lambda p: list(p["targets"]) if isinstance(p, dict) else list(p))(json.loads(raw)))
+    # ══ THE WIRING ATTESTATION — A REFUSAL, BECAUSE THE FAILURE IS SILENCE ══════════════════════
+    # An ablation that does nothing produces a full campaign, a clean table and its control's
+    # numbers under another arm's name. That is not hypothetical: it is what `gold_only` did for the
+    # life of this project, and neither the two tests asserting its identity at the `apply` layer
+    # nor the committed prose in `scmd/eval/gate.py` was wrong about anything.
+    #
+    # SO THE CHECK IS "DOES THE ASSEMBLED EXAMPLE DIFFER", NOT "DOES K DIFFER", and the first
+    # version of this guard got that wrong in a way its own preflight caught. Comparing realised `K`
+    # against the unablated draw works for `gold_only`, whose whole effect IS the arity — measured
+    # 57.00% of 400 rows, mean K 28.74 -> 13.22. It reads 0.00% for `deps_removed`, which is
+    # CORRECTLY WIRED: emptying BASE leaves `K - 0 = K` slots, so every slot becomes a distractor,
+    # the arity is untouched and the arm is invisible to an arity check. A guard that refused R1 for
+    # being R1 would have blocked the arm this campaign exists to run.
+    #
+    # Comparing the assembled example against its headline twin covers all four arms by
+    # construction, including two that change no count at all: `base_shuffled` reorders slots and
+    # `opaque_names` rewrites premise text. The twin is built from the SAME pools, slot tokens, name
+    # pool and epoch spec — only `ablation` differs — so it costs no second walk of `records.jsonl`.
+    if args.ablation != "headline" or args.fixed_k:
+        from scmd.data.dataset import ScmdDataset
+
+        base = src.base
+        twin = ScmdDataset(base.reader, pools=base.pools, slot_tokens=base.slot_tokens,
+                           deps_by_decl=base.deps_by_decl, names=base.names,
+                           hard_by_decl=base.hard_by_decl, spec=base.spec, ablation=None,
+                           lp=base.lp, vocab_size=base.vocab_size, tokenizer=base.tokenizer)
+        ds0, ds1 = src.base.epoch(0), twin.epoch(0)
+        probe_n = min(400, len(base.reader))
+
+        def _sig(a):
+            # Everything the model reads: which premises, in which order, rendered how, and the
+            # proof's own tokens — `deps_removed` changes only the last two.
+            return (tuple(a.names), tuple(tuple(t) for t in a.premises), tuple(a.proof))
+
+        differ = sum(1 for i in range(probe_n) if _sig(ds1[i]) != _sig(ds0[i]))
+        frac = differ / probe_n
+        _what = f"--fixed-k {args.fixed_k}" if args.fixed_k else f"--ablation {args.ablation}"
+        print(f"wiring: {_what} changes the assembled example on "
+              f"{differ}/{probe_n} = {frac:.4%} of sampled rows", file=sys.stderr, flush=True)
+        if frac < 0.01:
+            raise SystemExit(
+                f"REFUSED: {_what} left the assembled example IDENTICAL to the "
+                f"headline arm on {1 - frac:.2%} of {probe_n} sampled rows, so this campaign would "
+                "draw the unablated arm and report it under another name. That is the defect "
+                "`gold_only` shipped with for the life of the project — see `k_override` in "
+                "`scmd/data/ablate.py`. Fix the wiring; do not lower this bound.")
     rows = probe_targets(reader.decls, assignment, split=args.split, n=args.n, seed=spec.seed,
                          side="test", names_from=names)
     # `--names-from` pins the whole committed set, so `--n` cannot shrink it there. Truncating is
@@ -465,6 +577,37 @@ def main() -> int:
 
     model, ema, meta = load_eval_model(cfg, args.run, model_tier=spec.model_tier,
                                        step=(int(args.at_step) or None), device=args.device)
+    # P17 family G needs a checkpoint trained with an `<eos>` terminator (TrainConfig records it
+    # under `objective`). Named explicitly on any other checkpoint: refused. Reached through `all`:
+    # dropped, and said so.
+    from scmd.eval.variants import requires_eos_checkpoint
+
+    trained_eos = bool((meta.config_resolved.get("objective") or {}).get("eos_terminator", False))
+    eos_only = [v for v in wanted if requires_eos_checkpoint(v)]
+    if eos_only and not trained_eos:
+        if args.variants != "all":
+            raise SystemExit(f"variants {eos_only} need a checkpoint trained with "
+                             f"objective.eos_terminator; {args.run} @ {meta.step} was not")
+        wanted = [v for v in wanted if v not in eos_only]
+        print(f"dropping {eos_only}: {args.run} was not trained with an <eos> terminator",
+              file=sys.stderr)
+
+    policy = None
+    if args.policy:
+        import torch
+
+        from scmd.rl.policy import CnnPolicy
+
+        sd = torch.load(args.policy, map_location=args.device, weights_only=False)
+        policy = CnnPolicy().to(args.device)
+        # The trainer's state dict nests the policy under "policy"; a bare policy state dict is
+        # also accepted, because `--policy` should take whatever a run wrote without the caller
+        # having to know which of the two it is.
+        policy.load_state_dict(sd["policy"] if "policy" in sd else sd)
+        policy.eval()
+        print(f"policy: {args.policy} ({policy.param_count} parameters, greedy at evaluation)",
+              file=sys.stderr)
+
     out_dir = Path(args.out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
 
@@ -478,6 +621,9 @@ def main() -> int:
         "dead_buckets": sorted(dead_buckets),
         "taxonomy_fixture_measured_at": tax_fix.get("measured_at"),
         "subset_run": subset,
+        # NAMED ON THE ARTIFACT, always — a figure whose sampler differs from the anchor names the
+        # difference (`plan/P12-rl/caveats.md` §6). `null` is the shipped fixed planner.
+        "policy": args.policy or None,
         "variants": {},
     }
     with ema.average_parameters(model):
@@ -525,7 +671,8 @@ def main() -> int:
                                  steps=args.steps, temperature=args.temperature, draws=args.draws,
                                  chunk=args.chunk, seed=seed, device=args.device,
                                  vocab_size=tok.vocab_size, tokenizer=tok,
-                                 per_draw_seed=args.per_draw_seed, skip=skip, sink=_sink)
+                                 per_draw_seed=args.per_draw_seed, skip=skip, sink=_sink,
+                                 policy=policy)
                 got["rows"] = prior + got["rows"]
             except SystemExit as exc:
                 # A VARIANT THAT REFUSES MUST NOT COST THE OTHER TWELVE THEIR SUMMARY. `D2` refuses

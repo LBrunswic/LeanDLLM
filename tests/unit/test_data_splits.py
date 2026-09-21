@@ -332,3 +332,417 @@ def test_a_duplicate_names_twin_in_a_held_out_file_must_not_train():
     assert not offending, (
         f"rows {offending} train although their own files are held out — the duplicate name's "
         "assignment was decided by its twin's file")
+
+
+# ── [S21]: the cross-source hygiene rows ─────────────────────────────────────────────────────────
+# Every test below fails on a specific defect an adversarial review reproduced in the first attempt
+# at these four measurements. They are written to be able to fail: each names, in its own docstring,
+# the mutation that was applied to the code it guards and the row that went red.
+
+def _src(tmp_path: Path, name: str, subdir: str = "Lib"):
+    from scmd.common.paths import CorpusSource
+
+    root = tmp_path / name
+    (root / subdir).mkdir(parents=True, exist_ok=True)
+    return CorpusSource(name=name, library_root=root, package_root=root, subdir=subdir,
+                        rev="0" * 40, toolchain="leanprover/lean4:v4.31.0")
+
+
+def test_a_name_two_libraries_declare_is_credited_to_mathlib_not_to_the_alphabet(tmp_path):
+    """`[S21].dup_resolution = "mathlib_wins"`, implemented rather than merely adjacent.
+
+    The defect this pins: `{n: sorted(s)[0] for n, s in sources_of_name.items()}` credits a name in
+    mathlib AND carleson entirely to carleson, because `'c' < 'm'` — and the row's advertised
+    self-check `sum(per_source.values()) == n_examples` still holds, because the collapse conserves
+    rows while moving them to the wrong library.
+
+    The configured order is carleson-first ON PURPOSE, so this also fails a resolution that reads
+    `[[lean.sources]][0]` instead of the library by name. Mutated `_owner_rank`'s key to `(name,)`
+    (alphabetical) and to `(pos[name],)` (configured order): both go red at 'carleson'.
+    """
+    from scmd.data.splits import attribute_sources
+
+    carleson, mathlib = _src(tmp_path, "carleson"), _src(tmp_path, "mathlib", "Mathlib")
+    shared = [str(carleson.package_root / "Lib" / "ForMathlib.lean"),
+              str(mathlib.package_root / "Mathlib" / "Order.lean")]
+    owner, multi = attribute_sources(
+        {"Both.lemma": shared, "Carleson.only": [shared[0]], "Mathlib.only": [shared[1]]},
+        [carleson, mathlib])
+    assert owner["Both.lemma"] == "mathlib"
+    assert owner["Carleson.only"] == "carleson" and owner["Mathlib.only"] == "mathlib"
+    assert multi == {"Both.lemma": ("mathlib", "carleson")}, \
+        "the collision must survive attribution — it is the numerator of the gate"
+
+
+def test_attribution_needs_the_whole_file_set_and_says_so_when_given_none(tmp_path):
+    """A declaration with no file is refused, not silently credited to the first source."""
+    from scmd.data.splits import attribute_sources
+
+    with pytest.raises(SplitError, match="no file to attribute"):
+        attribute_sources({"Ghost.thm": []}, [_src(tmp_path, "mathlib", "Mathlib")])
+
+
+def test_examples_per_source_counts_rows_positionally_not_names():
+    """`decls.txt` repeats 9 names in mathlib alone, so `{name: index}` is always wrong here.
+
+    Mutated `examples_per_source` to iterate `set(decls)`: mathlib reads 2 instead of 3 and the
+    row's own completeness identity `sum == len(decls)` goes red with it.
+    """
+    from scmd.data.splits import examples_per_source
+
+    decls = ["m.a", "m.b", "m.a", "b.c"]
+    owner = {"m.a": "mathlib", "m.b": "mathlib", "b.c": "batteries"}
+    per = examples_per_source(decls, owner)
+    assert per == {"mathlib": 3, "batteries": 1}
+    assert sum(per.values()) == len(decls)
+
+
+def test_an_emitted_row_with_no_owner_is_refused_rather_than_dropped():
+    from scmd.data.splits import examples_per_source
+
+    with pytest.raises(SplitError, match="no owning source"):
+        examples_per_source(["m.a", "orphan"], {"m.a": "mathlib"})
+
+
+def _xstmt(i: int) -> str:
+    """A statement whose shingles are unique to `i` — `shingles` drops single-letter binders."""
+    return f"(hab{i} : Nat{i}) (hcd{i} : Nat{i}) : hab{i} + hcd{i} = hcd{i} + hab{i}"
+
+
+def test_the_statement_half_catches_the_upstreaming_rename_a_name_check_cannot():
+    """The `ForMathlib/` vector after mathlib review renamed the lemma.
+
+    Two libraries, two DIFFERENT names, one statement: `multi_source` is empty, so a name-only
+    detector reports 0. Mutated `cross_source_duplicates` to return before the statement half:
+    `count` drops to 0 AND `statement_half_ran` goes False, which is asserted separately so a
+    skipped check cannot pass for a clean one.
+    """
+    from scmd.data.splits import cross_source_duplicates
+
+    decls = ["Mathlib.add_comm'", "Carleson.ForMathlib.plus_comm"] + [f"m.f{i}" for i in range(30)]
+    owner = {"Mathlib.add_comm'": "mathlib", "Carleson.ForMathlib.plus_comm": "carleson",
+             **{f"m.f{i}": "mathlib" for i in range(30)}}
+    statements = {"Mathlib.add_comm'": _xstmt(0), "Carleson.ForMathlib.plus_comm": _xstmt(0),
+                  **{f"m.f{i}": _xstmt(i + 1) for i in range(30)}}
+    res = cross_source_duplicates(decls, owner, {}, statements)
+    assert res.statement_half_ran is True
+    assert res.n_statement_pairs == 1 and res.count == 1
+    assert res.near_dups[0]["a_source"] != res.near_dups[0]["b_source"]
+    assert res.n_statements_read == len(decls)
+
+
+def test_the_gated_fraction_counts_ROWS_and_both_halves_feed_it():
+    """`shard.cross_library_dup_frac`, the row `[S21]` gates since 2026-08-18.
+
+    TWO PROPERTIES, and the first is why the unit changed with the form. `count` is PAIRS and this
+    is ROWS: one statement shared by THREE libraries is 3 pairs and 3 declarations, and only the
+    second is bounded by the corpus, so only the second can be a fraction of it. `near_dup_frac` is
+    `n_near_dup / n_test` — declarations over declarations — and a row meant to mirror it has to be
+    the same quantity or the mirror is decorative.
+
+    The second is that BOTH halves feed the numerator. The name half reads 0 by construction on a
+    real build (`mathlib_wins` drops the loser before it is emitted), so a numerator fed only by the
+    statement half would look identical on this corpus — and would silently stop counting the day
+    the resolution changed. Mutated to `dup_decls.update` in `record` only: red on the name-half
+    assertion below.
+    """
+    from scmd.data.splits import cross_source_duplicates
+
+    # three libraries, ONE shared statement under three different names: 3 pairs, 3 rows.
+    shared = ["m.up", "c.staged", "p.mine"]
+    decls = shared + [f"m.f{i}" for i in range(30)]
+    owner = {"m.up": "mathlib", "c.staged": "carleson", "p.mine": "pfr",
+             **{f"m.f{i}": "mathlib" for i in range(30)}}
+    statements = {**{d: _xstmt(0) for d in shared},
+                  **{f"m.f{i}": _xstmt(i + 1) for i in range(30)}}
+    res = cross_source_duplicates(decls, owner, {}, statements)
+    assert res.n_statement_pairs == 3, "three unordered pairs over three declarations"
+    assert res.n_dup_decls == 3, "and three ROWS — the two are not the same number"
+    assert res.frac == round(3 / res.n_names, 6)
+
+    # the NAME half alone also moves the numerator, on a corpus where nothing was resolved away.
+    named = cross_source_duplicates(
+        ["shared.thm", "m.other"], {"shared.thm": "mathlib", "m.other": "mathlib"},
+        {"shared.thm": ["mathlib", "carleson"]},
+        {"shared.thm": _xstmt(1), "m.other": _xstmt(2)})
+    assert named.n_name_collision_pairs == 1 and named.n_statement_pairs == 0
+    assert named.n_dup_decls == 1, "the name half must reach `frac` too"
+    assert named.frac == round(1 / 2, 6)
+
+
+def test_a_multi_source_corpus_with_no_statements_raises_instead_of_reporting_zero():
+    """The first attempt raised `IndexError` here — a pivot indexing an empty list — on the path a
+    report reads as 'no duplicates'. It must be the documented `SplitError`, and it must say why."""
+    from scmd.data.splits import cross_source_duplicates
+
+    with pytest.raises(SplitError, match="looked at nothing"):
+        cross_source_duplicates(["m.a", "b.c"], {"m.a": "mathlib", "b.c": "batteries"}, {}, {})
+
+
+def test_the_two_extra_row_counts_partition_the_repeated_rows():
+    """A name that is BOTH cross-source and duplicated in the shard is counted once, and the two
+    counts add up to the repeated rows.
+
+    The defect: an `if len(sources) > 1: ... elif n_rows > 1: ...` chain makes the second branch
+    unreachable for any cross-source name, so its extra rows are counted NOWHERE while the emitted
+    prose calls the two numbers a partition. Mutated the intra count into that unreachable-elif
+    form: the identity below goes red (1 + 0 != 2).
+    """
+    from scmd.data.splits import cross_source_duplicates
+
+    decls = ["Both.lemma", "Both.lemma", "m.solo", "m.solo", "b.only"]
+    owner = {"Both.lemma": "mathlib", "m.solo": "mathlib", "b.only": "batteries"}
+    res = cross_source_duplicates(decls, owner, {"Both.lemma": ("mathlib", "batteries")},
+                                  {d: _xstmt(i) for i, d in enumerate(sorted(set(decls)))})
+    assert res.n_cross_source_extra_rows == 1
+    assert res.n_intra_source_extra_rows == 1
+    assert (res.n_cross_source_extra_rows + res.n_intra_source_extra_rows
+            == res.n_rows - res.n_names)
+    assert res.n_name_collision_pairs == 1, "one name in two libraries is one cross-source pair"
+
+
+def test_a_name_in_three_libraries_counts_three_pairs():
+    """`[S21]`'s unit is CROSS-source PAIRS, so a three-way collision is C(3,2), not 1."""
+    from scmd.data.splits import cross_source_duplicates
+
+    res = cross_source_duplicates(["Three.way", "m.other"],
+                                  {"Three.way": "mathlib", "m.other": "mathlib"},
+                                  {"Three.way": ("mathlib", "a", "b")},
+                                  {"Three.way": _xstmt(1), "m.other": _xstmt(2)})
+    assert res.n_name_collision_pairs == 3
+
+
+def test_the_blocking_still_finds_a_twin_whose_every_shingle_is_common():
+    """The completeness half of the search, which a zero-valued gate cannot take on faith.
+
+    The index is built over the NON-largest sources, so mathlib is the bulk here and the thirty
+    batteries declarations are what gets indexed. They share one statement, so every shingle of it
+    has a posting list far above the rare cap, rare-token blocking yields NO candidate for the
+    mathlib twin, and only the dense pass finds it. Mutated `cands.update(dense)` out of the loop:
+    `n_statement_pairs` drops from 30 to 0 while `n_dense_indexed` still reads 30 — the shape of a
+    search reporting a completeness it does not have.
+    """
+    from scmd.data.splits import cross_source_duplicates
+
+    twins = [f"b.t{i}" for i in range(30)]
+    filler = [f"m.f{i}" for i in range(40)]           # mathlib must be the BULK, hence not indexed
+    decls = ["Mathlib.twin", *filler, *twins]
+    owner = {"Mathlib.twin": "mathlib", **{f: "mathlib" for f in filler},
+             **{t: "batteries" for t in twins}}
+    statements = {"Mathlib.twin": _xstmt(0), **{t: _xstmt(0) for t in twins},
+                  **{f: _xstmt(i + 1) for i, f in enumerate(filler)}}
+    res = cross_source_duplicates(decls, owner, {}, statements)
+    assert res.n_dense_indexed == 30, "every indexed statement is built from common shingles only"
+    assert res.n_statement_pairs == 30, "the mathlib twin pairs with each of them"
+
+
+def test_a_single_source_corpus_records_that_the_statement_half_did_not_run():
+    """`0 found` and `not looked for` must not render identically. The first attempt's smoke had one
+    source, returned early, and reported a zero the report presented as a passed check."""
+    from scmd.data.splits import cross_source_duplicates
+
+    res = cross_source_duplicates(["m.a", "m.b"], {"m.a": "mathlib", "m.b": "mathlib"}, {},
+                                  {"m.a": _xstmt(1), "m.b": _xstmt(2)})
+    assert res.count == 0 and res.n_sources == 1
+    assert res.statement_half_ran is False
+    assert res.as_dict()["statement_half_ran"] is False
+
+
+# ── [S21]: `sorry`, and the lexer it must not depend on ──────────────────────────────────────────
+
+def test_a_sorry_after_a_char_literal_is_counted_whatever_the_atom_lexer_sees():
+    """The union's defence-in-depth property, pinned on GAP-M1-007's minimal case.
+
+    `'"'` is the char literal that historically desynchronised `lean_atoms`' string skipper
+    (GAP-M1-007) and silently dropped every later atom — a false negative on a zero-tolerance
+    correctness row, which is why the raw whole-word scan runs unconditionally beside the lexer.
+    The property that must hold on BOTH sides of that lexer's fix is the union's: the gate counts
+    this proof because the raw scan sees the trailing `sorry` whatever the lexer's state machine
+    does. Deliberately NOT asserting the atom half either way — its value is the lexer's business
+    and flips when the fix lands; the gate's verdict must not move with it. Mutated
+    `sorry_bearing_proof` to return `classify_sorry(...).atom` (red on the first assertion while
+    the lexer is blind here — the exact silent shipment the union prevents) and `_SORRY_WORD` to
+    the bare pattern `sorry` (caught by the whole-word test below).
+    """
+    from scmd.data.splits import classify_sorry, sorry_bearing_proof
+
+    proof = "by\n  have hq := ('\"' : Char)\n  sorry"
+    assert sorry_bearing_proof(proof) is True
+    assert classify_sorry(proof).literal is True, \
+        "the raw scan must see the whole-word sorry regardless of the char literal before it"
+
+
+def test_a_sorry_only_inside_a_string_literal_is_counted_by_the_gate_and_not_by_the_lexer():
+    """The over-report the union buys, made visible rather than argued away.
+
+    The proof below CONTAINS the substring — a case that does not is short-circuited by the first
+    line of `classify_sorry` and pins nothing, which is what the first attempt's version of this
+    test did. The two rows differ here by construction, which is what makes
+    `shard.emitted_sorry_atom_count` worth reporting beside the gated count.
+    """
+    from scmd.data.splits import classify_sorry
+
+    proof = 'by\n  exact absurd h (msg "sorry, not today")'
+    assert "sorry" in proof, "a case with no substring exercises only the early return"
+    v = classify_sorry(proof)
+    assert v.literal is True and v.atom is False and v.bearing is True
+
+
+def test_an_identifier_that_merely_contains_sorry_is_not_a_sorry():
+    """The whole-word boundary. Mutated `_SORRY_WORD` to the bare pattern `sorry`: red on both."""
+    from scmd.data.splits import classify_sorry, sorry_bearing_proof
+
+    assert sorry_bearing_proof("by exact sorry_free_lemma") is False
+    assert sorry_bearing_proof("by exact Foo.notSorryAtAll") is False
+    assert classify_sorry("by simp").bearing is False
+    assert classify_sorry("by\n  sorry").atom is True
+
+
+# ══ the temporal split's anchor ══════════════════════════════════════════════════════════════════
+# `temporal_split_multi` had NO test until 2026-08-15, which is how a global pooled rank survived
+# into a 79-source freeze while holding mathlib out of its own temporal split. See
+# `doc/corpus-review-2026-08-15.md` §7.1 and the function's own docstring.
+
+def _dated(monkeypatch, table):
+    """Stub `file_creation_dates` — `{source_name: {rel: stamp}}`. The real one shells out to git."""
+    import scmd.data.splits as sp
+
+    def fake(package_root, *, subdir="", timeout_s=900):
+        for name, rels in table.items():
+            if Path(package_root).name == name:
+                return dict(rels)
+        return {}
+    monkeypatch.setattr(sp, "file_creation_dates", fake)
+
+
+def _decl_files(*pairs):
+    """`{decl_name: path}` from `(source, rel, n_decls)` triples."""
+    out = {}
+    for src, rel, n in pairs:
+        for i in range(n):
+            out[f"{src.name}.{rel.replace('/', '.').replace('.lean', '')}.d{i}"] = \
+                str(Path(src.package_root) / rel)
+    return out
+
+
+def test_the_temporal_cut_is_the_anchors_calendar_not_the_pooled_rank(tmp_path, monkeypatch):
+    """THE DEFECT, at the shape that produced it: a newer library must not evict the anchor.
+
+    20 mathlib files dated 2026-01-01..20 and 20 linglib files ALL dated 2026-06-26 — the measured
+    shape, where every non-anchor file postdates every anchor file. Under the old pooled rank the
+    newest 40//20 = 2 files are both linglib and mathlib holds out ZERO.
+    """
+    from scmd.data.splits import temporal_split_multi
+
+    mathlib, linglib = _src(tmp_path, "mathlib", "Mathlib"), _src(tmp_path, "linglib", "Lib")
+    _dated(monkeypatch, {
+        "mathlib": {f"Mathlib/M{i:02d}.lean": f"2026-01-{i + 1:02d}T00:00:00Z" for i in range(20)},
+        "linglib": {f"Lib/L{i:02d}.lean": "2026-06-26T00:00:00Z" for i in range(20)}})
+    decls = _decl_files(*[(mathlib, f"Mathlib/M{i:02d}.lean", 1) for i in range(20)],
+                        *[(linglib, f"Lib/L{i:02d}.lean", 1) for i in range(20)])
+
+    sp = temporal_split_multi(decls, [mathlib, linglib], divisor=20)
+
+    held_ml = {d for d in sp.test if d.startswith("mathlib.")}
+    assert len(held_ml) == 1, "the anchor must hold out its own newest 1/divisor, not zero"
+    assert "mathlib.Mathlib.M19.d0" in held_ml, "and it must be the anchor's NEWEST file"
+    # Every linglib file postdates the cut, so all 20 are held too — that is the split's question
+    # ("written at or after this date"), not a bug.
+    assert len({d for d in sp.test if d.startswith("linglib.")}) == 20
+
+
+def test_a_non_anchor_file_older_than_the_cut_is_not_held_out(tmp_path, monkeypatch):
+    """The anchor's date is a real threshold, not a label meaning "every other library"."""
+    from scmd.data.splits import temporal_split_multi
+
+    mathlib, old = _src(tmp_path, "mathlib", "Mathlib"), _src(tmp_path, "old", "Lib")
+    _dated(monkeypatch, {
+        "mathlib": {f"Mathlib/M{i:02d}.lean": f"2026-01-{i + 1:02d}T00:00:00Z" for i in range(20)},
+        "old": {"Lib/A.lean": "2020-01-01T00:00:00Z", "Lib/B.lean": "2026-12-01T00:00:00Z"}})
+    decls = _decl_files(*[(mathlib, f"Mathlib/M{i:02d}.lean", 1) for i in range(20)],
+                        (old, "Lib/A.lean", 1), (old, "Lib/B.lean", 1))
+
+    sp = temporal_split_multi(decls, [mathlib, old], divisor=20)
+
+    assert "old.Lib.A.d0" in sp.train, "a 2020 file is not 'written later' whatever library it is in"
+    assert "old.Lib.B.d0" in sp.test
+
+
+def test_a_single_source_corpus_is_unchanged_by_the_anchor_rule(tmp_path, monkeypatch):
+    """THE corpus_v2 INVARIANT. `[S20]` gates `legacy_corpus_v2_id`, so this selection must stay the
+    positional slice it has always been — the stamp comparison may only ever ADD non-anchor files.
+
+    Ties at the cut stamp are the case that would betray it: a stamp-based rule holds out all four
+    files dated 2026-01-05, a positional one holds out exactly one.
+    """
+    from scmd.data.splits import temporal_split_multi
+
+    mathlib = _src(tmp_path, "mathlib", "Mathlib")
+    stamps = {f"Mathlib/M{i:02d}.lean": "2026-01-05T00:00:00Z" for i in range(20)}
+    _dated(monkeypatch, {"mathlib": stamps})
+    decls = _decl_files(*[(mathlib, f"Mathlib/M{i:02d}.lean", 1) for i in range(20)])
+
+    sp = temporal_split_multi(decls, [mathlib], divisor=20)
+
+    assert len(sp.test) == 1, "an all-ties single source must still hold out exactly n//divisor"
+    assert len(sp.train) == 19
+
+
+def test_an_absent_anchor_raises_rather_than_falling_back_to_the_pooled_rank(tmp_path, monkeypatch):
+    """The fallback IS the defect, so it must not exist."""
+    from scmd.data.splits import SplitError, temporal_split_multi
+
+    a = _src(tmp_path, "carleson", "Lib")
+    _dated(monkeypatch, {"carleson": {"Lib/A.lean": "2026-01-01T00:00:00Z"}})
+
+    with pytest.raises(SplitError, match="anchor source 'mathlib' contributes no file"):
+        temporal_split_multi(_decl_files((a, "Lib/A.lean", 1)), [a], divisor=20)
+
+
+def test_an_undated_anchor_cut_raises_rather_than_holding_out_everything(tmp_path, monkeypatch):
+    """An empty cut stamp compares <= every real date, so every dated file everywhere would be held."""
+    from scmd.data.splits import SplitError, temporal_split_multi
+
+    mathlib = _src(tmp_path, "mathlib", "Mathlib")
+    _dated(monkeypatch, {"mathlib": {}})            # nothing dated: every stamp is ""
+    decls = _decl_files(*[(mathlib, f"Mathlib/M{i:02d}.lean", 1) for i in range(20)])
+
+    with pytest.raises(SplitError, match="no dated file at its own cut position"):
+        temporal_split_multi(decls, [mathlib], divisor=20)
+
+
+def test_the_basis_records_how_much_of_the_anchor_was_actually_held(tmp_path, monkeypatch):
+    """`basis` is free text nothing parses, which is half of why this went unseen. It must at least
+    carry the number a reader would have needed."""
+    from scmd.data.splits import temporal_split_multi
+
+    mathlib, linglib = _src(tmp_path, "mathlib", "Mathlib"), _src(tmp_path, "linglib", "Lib")
+    _dated(monkeypatch, {
+        "mathlib": {f"Mathlib/M{i:02d}.lean": f"2026-01-{i + 1:02d}T00:00:00Z" for i in range(20)},
+        "linglib": {"Lib/L.lean": "2026-06-26T00:00:00Z"}})
+    decls = _decl_files(*[(mathlib, f"Mathlib/M{i:02d}.lean", 1) for i in range(20)],
+                        (linglib, "Lib/L.lean", 1))
+
+    sp = temporal_split_multi(decls, [mathlib, linglib], divisor=20)
+
+    assert "1 of 20 mathlib files held" in sp.basis
+    assert "2026-01-20T00:00:00Z" in sp.basis
+
+
+def test_the_anchor_the_code_uses_is_the_anchor_gates_toml_pins():
+    """A pinned value nothing reads is WR-79's shape, and this one decides a split.
+
+    `[S21.thresholds].temporal_anchor` and `scmd.data.splits.TEMPORAL_ANCHOR` must be one value, or
+    the pre-registration documents a rule the build does not run.
+    """
+    import sys
+
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
+    from scoreboard import load_gates                                    # noqa: PLC0415
+
+    from scmd.data.splits import TEMPORAL_ANCHOR
+
+    pinned = load_gates()["S21"]["thresholds"]["temporal_anchor"]
+    assert pinned == TEMPORAL_ANCHOR, (
+        f"gates.toml pins temporal_anchor={pinned!r} and splits.py uses {TEMPORAL_ANCHOR!r}; the "
+        "temporal split would be cut at a calendar the pre-registration does not name")

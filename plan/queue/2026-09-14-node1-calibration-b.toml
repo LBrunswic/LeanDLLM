@@ -1,0 +1,69 @@
+schema = 1
+name = "2026-09-14-node1-calibration-b"
+created_at = "2026-09-14T15:40:00.000Z"
+until = "2026-09-24T00:00:00.000Z"
+host_id = "node1"
+cuda_visible_devices = "0"
+
+note = """
+<pad>-programme calibration measurement, the remaining seven (checkpoint, K) jobs. Released after the s17 k8
+cross-check passed: slice A tail+boundary CE, unweighted over t, 0.003166 against be84cbc's 0.003177 (the tool
+splits the first <pad> into its own `boundary` class; tail alone reads 0.001955), content_vocab 2.741659 against
+2.742020. Run from ~/LeanDLLM-calib @ b0f78e8. NOT A GATED MEASUREMENT.
+"""
+
+[[job]]
+id = "calib-s17-pilot40m-scmd-k64"
+title = "calibration by t: s17-pilot40m-scmd @ 263800, fixed K 64"
+needs_gpu = true
+timeout_s = 3600
+on_fail = "continue"
+argv = ["/home/maxbrain/miniconda3/envs/scmd/bin/python", "tools/measure/calibration_by_t.py", "--run", "s17-pilot40m-scmd", "--config", "configs/pilot40m.toml", "--at-step", "263800", "--fixed-k", "64", "--device", "cuda", "--limit", "2000", "--t-points", "8", "--micro-batch", "32", "--n", "200", "--draws", "4", "--chunk", "4", "--measured-at", "2026-09-14T15:40:00Z"]
+
+[[job]]
+id = "calib-s37-v2-control-k8"
+title = "calibration by t: s37-v2-control @ 263800, fixed K 8"
+needs_gpu = true
+timeout_s = 3600
+on_fail = "continue"
+argv = ["/home/maxbrain/miniconda3/envs/scmd/bin/python", "tools/measure/calibration_by_t.py", "--run", "s37-v2-control", "--config", "configs/pilot40m-round.toml", "--at-step", "263800", "--fixed-k", "8", "--device", "cuda", "--limit", "2000", "--t-points", "8", "--micro-batch", "32", "--n", "200", "--draws", "4", "--chunk", "4", "--measured-at", "2026-09-14T15:40:00Z"]
+
+[[job]]
+id = "calib-s37-v2-control-k64"
+title = "calibration by t: s37-v2-control @ 263800, fixed K 64"
+needs_gpu = true
+timeout_s = 3600
+on_fail = "continue"
+argv = ["/home/maxbrain/miniconda3/envs/scmd/bin/python", "tools/measure/calibration_by_t.py", "--run", "s37-v2-control", "--config", "configs/pilot40m-round.toml", "--at-step", "263800", "--fixed-k", "64", "--device", "cuda", "--limit", "2000", "--t-points", "8", "--micro-batch", "32", "--n", "200", "--draws", "4", "--chunk", "4", "--measured-at", "2026-09-14T15:40:00Z"]
+
+[[job]]
+id = "calib-s37-tuned-pilot-k8"
+title = "calibration by t: s37-tuned-pilot @ 263800, fixed K 8"
+needs_gpu = true
+timeout_s = 3600
+on_fail = "continue"
+argv = ["/home/maxbrain/miniconda3/envs/scmd/bin/python", "tools/measure/calibration_by_t.py", "--run", "s37-tuned-pilot", "--config", "configs/pilot40m-tuned.toml", "--at-step", "263800", "--fixed-k", "8", "--device", "cuda", "--limit", "2000", "--t-points", "8", "--micro-batch", "32", "--n", "200", "--draws", "4", "--chunk", "4", "--measured-at", "2026-09-14T15:40:00Z"]
+
+[[job]]
+id = "calib-s37-tuned-pilot-k64"
+title = "calibration by t: s37-tuned-pilot @ 263800, fixed K 64"
+needs_gpu = true
+timeout_s = 3600
+on_fail = "continue"
+argv = ["/home/maxbrain/miniconda3/envs/scmd/bin/python", "tools/measure/calibration_by_t.py", "--run", "s37-tuned-pilot", "--config", "configs/pilot40m-tuned.toml", "--at-step", "263800", "--fixed-k", "64", "--device", "cuda", "--limit", "2000", "--t-points", "8", "--micro-batch", "32", "--n", "200", "--draws", "4", "--chunk", "4", "--measured-at", "2026-09-14T15:40:00Z"]
+
+[[job]]
+id = "calib-s29-main150m-k8"
+title = "calibration by t: s29-main150m @ 177148, fixed K 8"
+needs_gpu = true
+timeout_s = 5400
+on_fail = "continue"
+argv = ["/home/maxbrain/miniconda3/envs/scmd/bin/python", "tools/measure/calibration_by_t.py", "--run", "s29-main150m", "--config", "configs/main150m.toml", "--at-step", "177148", "--fixed-k", "8", "--device", "cuda", "--limit", "2000", "--t-points", "8", "--micro-batch", "32", "--n", "200", "--draws", "4", "--chunk", "4", "--measured-at", "2026-09-14T15:40:00Z"]
+
+[[job]]
+id = "calib-s29-main150m-k64"
+title = "calibration by t: s29-main150m @ 177148, fixed K 64"
+needs_gpu = true
+timeout_s = 5400
+on_fail = "continue"
+argv = ["/home/maxbrain/miniconda3/envs/scmd/bin/python", "tools/measure/calibration_by_t.py", "--run", "s29-main150m", "--config", "configs/main150m.toml", "--at-step", "177148", "--fixed-k", "64", "--device", "cuda", "--limit", "2000", "--t-points", "8", "--micro-batch", "32", "--n", "200", "--draws", "4", "--chunk", "4", "--measured-at", "2026-09-14T15:40:00Z"]

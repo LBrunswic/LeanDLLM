@@ -1,0 +1,109 @@
+# main-150M, EVALUATION-ONLY: decode `s18-main150m`'s samples under the SHARD's vocabulary convention.
+#
+# THIS FILE TRAINS NOTHING. It exists because of GAP-RUNS-016 (reports/gaps/S18.json), found on
+# 2026-08-16 by the evaluation campaign's gold-control: `configs/main150m.toml` says
+# `tokenizer = "ms32k"` (§8.1's pairing) but corpus_v2 — the only shard the run could read — is
+# encoded with ms16k (`manifest.tokenizer_id 20a1bae6…`, `geometry.vocab_size 16384`), and nothing
+# compared the two. Every pointer label in the shard is `16384 + slot`; the MAIN tier's model
+# (`ScmdConfig.vocab_size = 32768`) read those ids as ordinary vocabulary tokens for all 263,800
+# steps (`ptr_frac_gold = 0.0` in the store, against the pilot's 0.0059) — and the eval path under
+# `main150m.toml` decodes them the same way, which is why the gold proof itself verified at 0.30
+# through it (76 inadmissible, 202 incorrect of 400) and at ~0.91 — the harness's known ceiling,
+# S16's 0.915 — once decoded under the shard's convention (this file, 2026-08-16 14:20Z, 176/200
+# targets before the probe's timeout).
+#
+# WHAT CHANGES: `tokenizer` only. ms32k is a strict superset of ms16k — all 16,384 ids decode to the
+# same strings under both — so decoding the model's ids with ms16k reads the tokens exactly as the
+# training data meant them and reads `16384 + slot` as BASE slot `slot`, which is what the labels
+# were. The model is loaded from its checkpoint (vocab 32,768, 145.353M params) untouched. What
+# this does NOT repair: the run learned no pointer targets, so its premise selection is what a
+# vocab head could learn about a slot index that was reshuffled every epoch — the campaign measures
+# that honestly rather than pretending the run was something else. A verdict on the RUN belongs to
+# the maintainer (retrain with the tier's vocab matched to the shard, or re-encode the shard); this
+# config only makes its evaluation readable.
+#
+# Every artifact drawn under this file is stamped with its path by `sampler_screen` / `s16-pass1`.
+
+include = "base.toml"
+
+[run]
+arm = "scmd"
+tier = "main150m"
+model_tier = "main"
+device = "auto"
+# F-17: the 3.96-day spend must never silently resolve to CPU (the post-Xid-79 relaunch shape).
+require_cuda = true
+epochs = 100
+
+[data]
+source = "shards"
+shard = "corpus_v2"
+# THE ONE DIFFERENCE from main150m.toml: the shard's tokenizer (corpus_v2 is ms16k-encoded), not
+# §8.1's intended ms32k. See the header and GAP-RUNS-016. Everything else is main150m.toml verbatim.
+tokenizer = "ms16k"
+n_examples = 168807
+# As pilot40m: the three-way train-side intersection. The main run must be held out from the same
+# rows the pilot pair was, or R4's result would not be about the model the main run trains.
+split = "file,temporal,novel_premises"
+
+[optim]
+micro_batch = 8
+accum_steps = 8
+warmup_steps = 2000
+
+[precision]
+autocast = "bf16"
+
+[perf]
+# THE ADOPTED STACK, ON — see `base.toml` for what these are and `pilot40m.toml` for the tier that
+# gates on them first. Measured at THIS tier's own micro-batch of 8, node1 2026-08-04 [m]:
+# 221.956 -> 161.995 ms (**1.370x**) and 13.512 -> 12.609 GB. 100 epochs goes **6.19 -> 4.52 days**.
+#
+# The 0.90 GB this returns is not the reason the micro-batch above stays at 8, and the two questions
+# should not be confused. With compile on, micro-16 does fit — 309.337 ms at **23.104 GB**, 6.1%
+# faster per example — but 23.104 of 25.281 GB is 91.4% of the card, and the +10% rule every VRAM pin
+# in this project uses would put the bound past the card itself. See the header.
+compile_model = true
+flex_cross_attention = true
+
+[hardware]
+gpu_name = "NVIDIA GeForce RTX 4090"
+peak_tflops = 161.4
+
+[ckpt]
+# 2,896 MB each at 20 B/param.
+every_steps = 0
+# RAISED 16 -> 64 ON 2026-08-09, AND THE REASON IS A MEASURED LOSS RATHER THAN A PREFERENCE.
+# GAP-RUNS-012: `retain = 16` with `pin_first = 16` kept epochs 1-16 and 85-100 on BOTH R4 arms and
+# PERMANENTLY DESTROYED 17-84. For the AR arm that cost nothing — its held-out minimum is at epoch 8,
+# inside the surviving early block. For the SCMD arm it cost the whole question: the curve is still
+# falling hard at epoch 16 (slope -1.0019e-02, t = -4.92) and already flat-to-rising at 85
+# (+1.2447e-04, t = +12.86), so the turn is somewhere in the 69-epoch hole and 14.2% of the total
+# descent happened with no witness. That entry's own rule is the one applied here: A RUN WHOSE
+# PURPOSE IS TO BE MEASURED OVER ITS LENGTH MUST RETAIN ENOUGH CHECKPOINTS TO LOCATE AN EXTREMUM,
+# and 16-of-100 at the two ends cannot locate one in the middle.
+#
+# THE LEDGER SAID *WHEN*, NOT ONLY WHAT. `ckpt.retain` is in the resolved run config, so it moves
+# `config_hash`, which is in `IMMUTABLE_PROVENANCE` and would break a `--resume` — so GAP-RUNS-012
+# deliberately declined to raise it on a live pair and deferred it to "whichever commit next touches
+# these configs for an independent reason". Starting main-150M is that occasion: no main run exists
+# to resume, so the hash moves at the only moment it is free.
+#
+# DISK IS NOT THE CONSTRAINT AND WAS CHECKED RATHER THAN ASSUMED. 64 x 2,896 MB = 185 GB against
+# node1's 48 TB free on /data [m] 2026-08-09. The pilot's 16 x 940 MB = 15.0 GB was sized when the
+# array was the reason; it is not the reason now.
+retain = 64
+# WITH pin_first = 16 THIS KEEPS 1-16 AND 37-100 — 80 of 100, and epochs 17-36 are STILL DESTROYED.
+# That residue is deliberate and small (the pilot's turn was late, not early), but it is the same
+# defect one order down, so it is named rather than left to be rediscovered: `retain = 100` costs
+# 105 GB more on a 48 TB volume and closes it outright. GAP-RUNS-012's open question — whether
+# "keep every Nth epoch" is the shape that preserves a CURVE rather than two windows preserving its
+# ENDS — is not answered here either.
+pin_first = 16
+
+[supervise]
+heartbeat_s = 60
+intruder_poll_s = 60
+trainer_cpus = "0-3"
+loader_cpus = "4-11"
+loader_workers = 6
