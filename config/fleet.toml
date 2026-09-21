@@ -215,16 +215,20 @@ provisioned = true
   lock_path = "/home/ladmin/scmd/locks/gpu1.lock"
   dashboard_port = 8789
 
-# ══ ws-rtx5080-third — 2 cards, borrowed, NOT YET PROVISIONED ═══════════════════════════════════
+# ══ ws-rtx5080-third — 2 cards, borrowed, provisioned 2026-09-21 ════════════════════════════════
 # Made available by the maintainer on 2026-09-21 as bottom's replacement. MEASURED by the orchestrator
 # that day, before anything was installed: 2x RTX 5080 16 GB, both EMPTY (no foreign tenant), driver
 # 580.126.09, 125 GB RAM, 24 CPUs, 6.2 TB free, Ubuntu 24.04, 31 days up; no conda, no repo, no
-# data_root. `provisioned = false` until `tools/setup_ws5080_third.sh` has run clean on the box —
-# the same convention `ws-rtx5080-top` followed, so the dispatcher reports it as capacity we are not
-# yet using rather than omitting it.
+# data_root.
 #
-# Its two host TOMLs live in `tools/provision/ws-rtx5080-third/hosts/` (selected by SCMD_CONFIG_DIR)
-# until then, because `test_bench_fleet` requires `config/hosts/` to be exactly the provisioned cards.
+# PROVISIONED 2026-09-21 ~21:40Z by `tools/stage_ws5080_third.sh` (node1) then
+# `tools/setup_ws5080_third.sh` (on the box), every step green — log on the box at
+# `~/scmd/logs/setup-20260921T214031Z.log`: python 3.12.14 (conda-forge), torch 2.11.0+cu128, triton
+# 3.6.0; `get_device_capability == (12, 0)` AND a finite bf16 4096² matmul on EACH card under its own
+# mask; 159 staged files verify against node1's sha256 manifest; metrics.sqlite3 bootstrapped by the
+# 5-step smoke run; `make doctor` "no problems" for both host ids. The setup ran against host TOMLs
+# selected through SCMD_CONFIG_DIR; this flip moves them into `config/hosts/`, after which the box
+# needs SCMD_HOST alone. `lean` stays false: it may train and score, and may not verify.
 #
 # ITS HOSTNAME IS `ladmin-System-Product-Name`, a vendor default that names neither box nor card, and
 # there is deliberately no host TOML under it. Every command sets SCMD_HOST.
@@ -244,7 +248,7 @@ remote_python = "/home/jiaming/miniconda3/envs/scmd/bin/python"
 # `tools/stage_ws5080_third.sh` and the checkout's remote is `node1-bundle`.
 git_origin = ""
 lean = false
-provisioned = false
+provisioned = true
 
   [[machine.card]]
   host_id = "ws-rtx5080-third"

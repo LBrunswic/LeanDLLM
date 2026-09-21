@@ -79,19 +79,18 @@ def test_every_card_in_the_manifest_is_provisioned(fleet: Fleet):
     the same service the old test gave, without pinning the answer to one afternoon's inventory.
     """
     unprov = [c.host_id for c in fleet.cards if c not in fleet.provisioned_cards()]
-    # UPDATED 2026-09-21, deliberately, in the commit that introduced both states — which is what
-    # the message below asks for. Two machines, for two different reasons:
+    # UPDATED 2026-09-21, deliberately, in the commits that introduced these states — which is what
+    # the message below asks for.
     #   ws-rtx5080-bottom — RETIRED by the maintainer ("Bottom should not be used anymore, jiaming
     #     takes over on it") after seven reboots that day and two foreign GPU tenants (X-042).
-    #   ws-rtx5080-third  — its replacement, surveyed and NOT YET provisioned: its host TOMLs ship in
-    #     tools/provision/ws-rtx5080-third/hosts/ until tools/setup_ws5080_third.sh runs clean. The
-    #     commit that flips it must drop its two ids from this list and move the count to 7.
-    assert unprov == ["ws-rtx5080-bottom", "ws-rtx5080-gpu1",
-                      "ws-rtx5080-third", "ws-rtx5080-third-gpu1"], (
+    #     Declared, never again scheduled.
+    #   ws-rtx5080-third  — its replacement. Unprovisioned for one commit (66b3966), then flipped
+    #     once tools/setup_ws5080_third.sh ran green on the box: 5 provisioned cards became 7.
+    assert unprov == ["ws-rtx5080-bottom", "ws-rtx5080-gpu1"], (
         f"{unprov} are declared in the manifest but not provisioned. That is a legitimate state — "
         "it is how idle capacity gets reported instead of forgotten — but it must be a deliberate "
         "one, so update this test in the commit that introduces it.")
-    assert len(fleet.provisioned_cards()) == 5
+    assert len(fleet.provisioned_cards()) == 7
 
 
 def test_only_lean_capable_cards_are_offered_for_verification(fleet: Fleet):
