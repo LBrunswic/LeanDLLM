@@ -24,6 +24,8 @@ an `[m]` figure, or touches `config/gates.toml`.
 > states the EMA/`exp_avg` asymmetry this tool has always had and never disclosed; and NEG-1's
 > read moved off a raw argmin onto instruments the repo already owns — that part is Part II's
 > NEG-1.
+> **VALIDATED 2026-09-21:** every NEG-1 hyperparameter is now pinned in
+> `tests/fixtures/neg1_prereg.json` and re-derived by its test — Part II, NEG-1, opening block.
 > Two maintainer decisions set the frame: **two seeds per arm**, and **no extra screening** — stage
 > 1 is not a prerequisite. (Priced at ≈11.2 GPU-days when decided; **re-priced to ≈12.9 on
 > 2026-09-21** from a measured wall clock that includes the in-loop eval — Part II, NEG-1, Cost.) **§5 is deliberately NOT rewritten**: it is NEG-2's
@@ -331,6 +333,9 @@ RTX 4090 on torch 2.10.0+cu128 — checked, not assumed.
 > 3. **The arms are one seed each.** NEG-1 went to two seeds per arm so that `[S30]`'s
 >    sign-agreement rule is available; NEG-2, if it is ever undeferred, cannot invoke that rule as
 >    written.
+>
+> And one stale fact inside the section, left as written: the paragraph below says NEG-1 is "nine
+> fires". Validation on 2026-09-21 made it **seven** (Part II, NEG-1).
 
 All four fork `s17-pilot40m-ar` step 21,104 (epoch 8, the measured held-out minimum) and run to
 epoch 16, where the control has given back **8.8%** of its minimum. `configs/ar40m-neg-branch.toml`
@@ -442,9 +447,9 @@ register's X-031 and X-047, one of which turned out to cover it only partly.
 **Register: X-033, `CODE NONE`.** Designed against `p16/pad-lr`; nothing built.
 
 NEG-2 avoids a training-loop change by relaunching between perturbations. That is right for four
-fires and wrong for nine: NEG-1 is a single 200-epoch run, and stitching it out of ten run ids with
+fires and wrong for seven: NEG-1 is a single 200-epoch run, and stitching it out of eight run ids with
 a manual seed between each is fragile, splits the in-loop held-out curve across ten artifacts, and
-puts nine chances to mistype a step number in the path of a 2.8-day run.
+puts seven chances to mistype a step number in the path of a 3.2-day run.
 
 **Shape.** `scmd/train/perturbspec.py`, an exact sibling of `scmd/train/evalspec.py`: a frozen
 `PerturbSpec`, a `PERTURB_KEYS` tuple so `RunSpec`'s exact-schema check cannot drift from it, a
@@ -489,6 +494,19 @@ puts nine chances to mistype a step number in the path of a 2.8-day run.
    module type and tensor rank and an empty group is dropped, so an index is not a name. The spec
    must say, per allowed value, what happens to each of the two moment tensors on the negated
    slices and on every other slice.
+7. **The fire's position inside a step is pinned — validated 2026-09-21 against `Runner.fit`.** The
+   loop body is `run_step` → *non-finite `continue`* → log → `_maybe_eval` → checkpoint. The fire goes
+   **after `_maybe_eval` and before the checkpoint**, at the end of a *completed* step, and that one
+   position settles two hazards at once. It is after the `continue`, so a non-finite retry of step
+   *s* never reaches it and the step cannot fire twice — **the involution trap is prevented by
+   placement**, and the last-fired memo becomes a defence rather than the fix. And it is before the
+   checkpoint, so the checkpoint at a fire step holds the *post*-fire state: resume never re-runs a
+   step's hooks, so it neither re-fires nor — which is the hazard nobody had written down — **loses**
+   the fire. Firing *after* the checkpoint would lose the fire silently on any crash before the next
+   checkpoint, because the resumed state would be pre-fire and nothing would fire it again. Two
+   consequences to carry: the in-loop point at a fire step is **pre**-fire, and the offline score of
+   that step's checkpoint is **post**-fire, which measures C1's jump in the training regime at every
+   fire for free.
 
 **Three hazards, one of which is resolved and two of which are the work.**
 
@@ -522,6 +540,36 @@ A perturbation invisible to the record is indistinguishable from one that did no
 ## NEG-1 · X-034 · SCMD, 200 epochs, periodic negation vs a matched control
 
 **Register: X-034, `CODE NONE` — blocked on X-033.** The maintainer's priority, set 2026-09-19.
+
+> **VALIDATED AND PRE-REGISTERED 2026-09-21 — `tests/fixtures/neg1_prereg.json` binds, and it
+> supersedes every "open choice" further down this section.** Requested by the maintainer:
+> *"Validate the HP choices, register experiments."* Each value below was checked against a
+> measurement already in the repo, and `tests/unit/test_neg1_prereg.py` re-derives each one from
+> the real config and the real `LrSchedule`, so the pre-registration cannot drift from the run.
+>
+> | HP | pinned | validated by |
+> |---|---|---|
+> | base | `configs/pilot40m-tuned.toml` (β₂ 0.999), control `configs/pilot40m-neg1-ctl.toml` | the only base measured to overfit — `doc/lr-review-2026-09-20.md` §6: epoch 50 beats epoch 100 at z = 34.2, where the β₂ 0.95 control improves (z = −18.9) |
+> | schedule | WSD, `decay_frac` 0.2, linear | printed from `LrSchedule` over 527,600 steps: cosine-200 puts the fires at 0.98× … 0.12× peak, cosine-100-then-floor parks five at 0.10×, WSD puts every fire at exactly peak |
+> | fires | 7, at epochs 20, 40, … 140 | WSD's cooldown begins at step 422,081 = epoch 160.000; a fire at 160 gets zero recovery epochs at peak and one at 180 lands at 0.55× |
+> | `reset_optimizer` | `false` | pre-clip gradient norm on the tuned run is 0.135 → 0.25 against a clip of 1.0, so a clip-bound post-fire gradient gives at most ~7.4× → 4.0× the usual step, decaying over the ~1,000-step β₂ horizon — inside P17's no-catapult regime (m ≤ 10) measured on this same run. A reset would give *every* parameter a ~sign(g) step instead |
+> | `ema` | flip | EMA horizon 1,000 steps, fire spacing 52,760 |
+> | position | after `_maybe_eval`, before the checkpoint | NEG-0 decision 7 — exactly-once under both resume and non-finite retry |
+> | seeds | 0 and 1 (`--set seed=1`) | maintainer, 2026-09-20 |
+> | scoring | offline under the **control** config at seed 0: design `6400b145b6c84fa5` | `heldout_design` takes `run_seed` from the config, so forwarding the seed would give each seed its own design; this design is the one that measured the base's turn, so every NEG-1 point joins that curve |
+>
+> **The decision key changed, before any run, and this is why.** It was the late-window slope. Under
+> WSD the last 40 epochs are the cooldown, where held-out loss falls from annealing in both arms,
+> so a slope there measures the cooldown and not overfitting — a rule reading a quantity that is
+> not valid under the configuration it was written for (`experiment-spec` rule 2). The key is now
+> the paired Δ at the **final** checkpoint, after an unperturbed 40-epoch cooldown identical in both
+> arms, promoted only if negative on both seeds; the recovered pre-fire points carry the
+> stable-phase trend as a companion. **And the read is refused** if the control fails to turn — its
+> in-loop slope over epochs 144–160 must be positive at t ≥ 3 on both seeds — because then there is
+> nothing to regularise.
+>
+> **Cost, re-derived:** 4 × 77.2 h training ≈ 12.9 GPU-days, plus 15 offline checkpoints × 4 runs ×
+> ~9.3 min ≈ 9.3 GPU-hours, **≈ 13.3 GPU-days**; `timeout_s` 417,000 per training job.
 
 **The question.** C2 says masked diffusion tolerates ~100 epochs of repeated data. Does periodic
 weight negation keep epochs useful *past* that — and does it improve the best held-out loss the
@@ -567,7 +615,8 @@ split across hosts, seed is confounded with card and that must be disclosed in t
 `[S37]` does (`screen_one_seed_per_card`) and as P17 Phase 1's honest-bounds list does in those
 words. Four sequential runs on node1 avoid the confound entirely and are the default.
 
-**Cadence — pre-register before launching.** Proposed: `every_steps = 52760` (20 epochs),
+**Cadence — pre-register before launching.** *(Superseded 2026-09-21: `stop_step = 369320`, seven
+fires at epochs 20 … 140 — see the validated block above.)* Proposed: `every_steps = 52760` (20 epochs),
 `start_step = 52760`, giving **9 fires** at epochs 20, 40, … 180. `enc0-ff-f1` is the primary site
 (single site, no maximal element, so Thm 3's hypothesis holds up to the ReLU-like conjecture; and
 `gelu(−z) = gelu(z) − z` makes its effect exactly `ffn(x) − f2(f1 x)`).
@@ -593,7 +642,7 @@ chosen by measurement. `doc/negation-restart.md` §2 carries the ordering.
 across a sign flip leaves a momentum direction accumulated at a point the perturbation was chosen
 to be far from, so the first `≈1/(1−β₁)` updates after each fire are dominated by it. Negating it
 instead is not the fix — the mirror argument needs the loss to be odd in those coordinates and GELU
-is not. Nine fires, nine transients in the arm and none in the control. Read the arm's update-norm
+is not. Seven fires, seven transients in the arm and none in the control. Read the arm's update-norm
 column across a firing step against the control's at the same step; that prices it, and it is
 report-only.
 
@@ -612,7 +661,8 @@ EMA.
 
 So the schedule is still a first-order confound and still must be chosen deliberately — but no
 option may now be argued for on the ground that the shipped schedule overshoots a measured optimum,
-because under the scoring this experiment uses it does not. Three options, and none is a default:
+because under the scoring this experiment uses it does not. Three options, and none is a default —
+*(decided 2026-09-21: WSD, by validation — see the block at the head of this section)*:
 
 - **A 200-epoch cosine** keeps η high for twice as long. The old objection to it — that this spends
   the whole run on the wrong side of a measured optimum — **is withdrawn with the finding**. What
@@ -683,10 +733,15 @@ full-population design for every key above. Three requirements that are not opti
   object is one commit from repeating that.
 - **One `design_sha` across all four runs**, asserted before a number is read. The in-loop and the
   offline curves are different designs and must never share an axis.
-- **The offline pass covers every retained checkpoint of every run**, not a sample — key 1 is a
+- *(Superseded 2026-09-21: the offline pass is 15 pinned checkpoints per run — seven recovered
+  pre-fire, seven post-fire, one final — ≈ 9.3 GPU-hours at ~9.3 min each, where every retained
+  checkpoint would have been ~62. The in-loop curve carries the full shape.)* **The offline pass
+  covers every retained checkpoint of every run**, not a sample — key 1 is a
   slope and key 4 is admissible only if the curve exists for every arm.
 
-**THE BASE CONFIG IS AN OPEN PRE-LAUNCH DECISION — added 2026-09-21, and it is first-order.** This
+**THE BASE CONFIG WAS AN OPEN PRE-LAUNCH DECISION — added 2026-09-21, and DECIDED the same day by
+validation: the tuned base (see the block at the head of this section). Kept because the reasoning
+is the evidence.** This
 section was written on `configs/pilot40m-round.toml` (`config_hash` `5b1b6b1b79ec881f`), which
 inherits β₂ = 0.95. `doc/lr-review-2026-09-20.md` §6 has since measured, on one paired EMA design
 (`6400b145b6c84fa5`, 24,029 rows), that the β₂ = 0.95 control **improves** across its second half —
@@ -733,10 +788,13 @@ statistic is withdrawn for three reasons, each of which is already settled elsew
    instrument.
 3. **An argmin is biased toward whichever arm is noisier.** The minimum of ~100 near-tied noisy
    points sits below the true level by an amount that grows with the arm's variance, and the
-   negation arm carries nine injected recovery transients the control does not. That bias points
+   negation arm carries seven injected recovery transients the control does not. That bias points
    at "the result" for free.
 
-**The decision key.** Δ is the arm-minus-control paired difference within a seed, on held-out loss,
+**The decision key.** *(Superseded 2026-09-21 by the validated block at the head of this
+section: under WSD the final-checkpoint Δ is the decision key and the late-window slope is dropped,
+because the last 40 epochs are the cooldown. The table below is kept as the design at the time.)*
+Δ is the arm-minus-control paired difference within a seed, on held-out loss,
 **scored on the EMA** — the object the run deploys and the object whose absence retired the P17 LR
 finding. Both members of a pair are scored under one `design_sha`, offline, full population.
 

@@ -1,0 +1,169 @@
+{
+  "_doc": "PRE-REGISTRATION for X-034 (NEG-1): does periodic weight negation act as a REGULARISER on pilot-40M under ~200x repetition? Written 2026-09-21, before any run of this campaign exists, from a validation of every hyperparameter against measurements already in the repo. The design and its reasoning are `doc/negation-restart.md` Part II, NEG-1; this file is the part that binds. It may be amended only by appending to `amendments` BEFORE the first run launches; once a run of this campaign exists it is frozen, and a fired rule stays fired.",
+  "declared_at": "2026-09-21T00:00:00Z",
+  "register_id": "X-034",
+  "requested_by": "maintainer, 2026-09-21: 'Validate the HP choices, register experiments'. Two seeds per arm decided 2026-09-20; SCMD quality set as the priority 2026-09-19.",
+  "status": "DESIGNED, NOT LAUNCHABLE. The arm needs the `[perturb]` table, which is X-033 and does not exist. The control is launchable today; it is deliberately NOT queued ahead of the arm, so that all four runs train on one commit.",
+  "hypothesis": "Negating `enc0-ff-f1` (encoder layer 0, FFN input weight) every 20 epochs, with the EMA shadow flipped and Adam's moments carried, lowers the final post-cooldown held-out loss of a pilot-40M run that otherwise overfits. Mechanism, stated so a null can teach something: each fire moves the model off the minimum it has fitted to the repeated corpus (C1 of `khalil2025not`), and recovery at peak LR re-descends from a displaced point, which a regulariser in parameter space would turn into a better basin rather than the same one.",
+  "evidence_before_this_campaign": {
+    "_doc": "Every figure here is quoted from a committed document or re-read from node1's store on 2026-09-21. None is a result of this campaign.",
+    "base_turns": "doc/lr-review-2026-09-20.md s6, design 6400b145b6c84fa5, EMA, paired: s37-tuned-pilot (beta2 0.999) epoch 50 is 0.024992 better than its epoch 100 (z = 34.2); s37-v2-control (beta2 0.95) epoch 50 is 0.006681 WORSE than its epoch 100 (z = -18.9). Only the tuned base overfits inside 100 epochs.",
+    "grad_norm_preclip_mean_s37_tuned_pilot": {
+      "ep18_22": 0.1349,
+      "ep38_42": 0.1464,
+      "ep58_62": 0.1715,
+      "ep96_100": 0.2475
+    },
+    "clip_norm": 1.0,
+    "catapult_boundary": "doc/p17-catapult.md: on s37-tuned-pilot, the SDE collapse holds to LR multiplier m = 10 and breaks at m = 30; no catapult at m <= 10.",
+    "stage0_screen": "doc/negation-restart.md s2: `enc0-ff-f1` moves the SCMD ep100 logits by relative L2 1.364 (sixth of eight non-identity arms). The site was chosen on the algebra; stage 1 (`c1`) has never run and is not a prerequisite (maintainer, 2026-09-20)."
+  },
+  "protocol": {
+    "base_config": "configs/pilot40m-tuned.toml",
+    "base_config_hash": "a14b2ca0cb05cf39",
+    "control_config": "configs/pilot40m-neg1-ctl.toml",
+    "control_config_hash": "7ab7a21441295d88",
+    "arm_config": "the control config plus a `[perturb]` table exactly as in `perturb` below; its file is an X-033 deliverable and must resolve to a hash that differs from the control's ONLY by that table",
+    "steps_per_epoch": 2638,
+    "epochs": 200,
+    "total_steps": 527600,
+    "schedule": {
+      "shape": "wsd",
+      "decay_frac": 0.2,
+      "decay_shape": "linear",
+      "cooldown_start_step": 422081,
+      "why": "the only schedule under which every fire sits at the same LR; printed from LrSchedule, not trusted from the keys"
+    },
+    "perturb": {
+      "spec": "enc0-ff-f1",
+      "start_step": 52760,
+      "every_steps": 52760,
+      "stop_step": 369320,
+      "fire_steps": [
+        52760,
+        105520,
+        158280,
+        211040,
+        263800,
+        316560,
+        369320
+      ],
+      "n_fires": 7,
+      "min_peak_epochs_after_each_fire": 20,
+      "ema": "flip",
+      "reset_optimizer": false,
+      "at_step_zero": false,
+      "on_error": "refuse",
+      "position_in_step": "at the end of a COMPLETED optimizer step, after `_maybe_eval` and BEFORE the checkpoint. After the non-finite `continue`, so a retried step cannot fire twice (the involution trap). Before the checkpoint, so the checkpoint at a fire step holds the POST-fire state and a resume never re-fires and never loses a fire. The in-loop point at a fire step is therefore PRE-fire and the offline score of its checkpoint is POST-fire.",
+      "why_not_nine_fires": "a fire at epoch 160 is the last peak step before the cooldown (zero recovery epochs at peak) and one at 180 lands mid-cooldown at 0.55x peak"
+    },
+    "seeds": [
+      0,
+      1
+    ],
+    "seed_mechanism": "`--set seed=1` at launch for the seed-1 runs; seed 0 is the config's own",
+    "ckpt": {
+      "every_steps": 5276,
+      "retain": 100,
+      "pin_first": 100
+    },
+    "inloop_eval": {
+      "every_steps": 2638,
+      "limit": 2048,
+      "limit_seed": 0,
+      "draws": 2,
+      "micro_batch": 32,
+      "at_step_zero": true,
+      "design_note": "the in-loop design takes run_seed from the run's own seed, so the two members of a seed pair share one in-loop design and the two pairs do not; every comparison below is within a pair"
+    },
+    "offline_scoring": {
+      "command": "python tools/measure/heldout_loss.py --run <run_id> --config configs/pilot40m-neg1-ctl.toml --draws 8 --micro-batch 32 --epoch 99 --limit 0 --steps <steps>",
+      "forward_seed": false,
+      "expected_design_sha": "6400b145b6c84fa5",
+      "design_note": "scored under the CONTROL config at seed 0 for all four runs, never with the run's own seed (`heldout_design` takes run_seed from the config; tools/sweep.py:564). That reproduces the design that measured the base's turn, so every NEG-1 point joins that curve. Assert the design sha before reading a number.",
+      "scored_on": "EMA",
+      "steps": {
+        "recovered_pre_fire": [
+          100244,
+          153004,
+          205764,
+          258524,
+          311284,
+          364044,
+          416804
+        ],
+        "post_fire": [
+          52760,
+          105520,
+          158280,
+          211040,
+          263800,
+          316560,
+          369320
+        ],
+        "final": [
+          527600
+        ]
+      }
+    }
+  },
+  "runs": [
+    {
+      "run": "neg1-ctl-s0",
+      "seed": 0,
+      "role": "control"
+    },
+    {
+      "run": "neg1-neg-s0",
+      "seed": 0,
+      "role": "arm"
+    },
+    {
+      "run": "neg1-ctl-s1",
+      "seed": 1,
+      "role": "control"
+    },
+    {
+      "run": "neg1-neg-s1",
+      "seed": 1,
+      "role": "arm"
+    }
+  ],
+  "reading_rule": {
+    "_doc": "Fixed before any run. Delta = L(arm) - L(control) of ONE seed pair at ONE step, paired by common random numbers under the offline design; negative favours negation.",
+    "decision_key": "Delta at the FINAL checkpoint (step 527600), after a 40-epoch cooldown that is unperturbed and identical in both arms. This is the object a run ships, and it honours [S34.promotion]'s draw-at-final rule.",
+    "promotion": "Negation is read as a regulariser AT THIS CONFIGURATION iff the final Delta is < 0 on BOTH seeds ([S30]'s rule, the sign agreeing across every seed). Not 'beats by X': no margin is typed here.",
+    "noise_floor": "plan/P14-tuning/objective.md's rule applies: if |final Delta| on either seed is smaller than |L(neg1-ctl-s0) - L(neg1-ctl-s1)| at the final step, that seed's Delta is 'unresolved at this budget', not a sign, and promotion is not available. Two control seeds make this a crude floor, and it is disclosed as one.",
+    "why_not_the_late_window_slope": "The previous primary key was the late-window slope. Under WSD the last 40 epochs are the cooldown, where held-out loss falls from annealing in both arms, so a slope there measures the cooldown and not overfitting. Replaced before any run, on 2026-09-21, when WSD was chosen.",
+    "companions_report_only": [
+      "Delta at the seven recovered pre-fire points (epochs 38, 58, ..., 158) and its trend across the stable phase: whether a regularising effect accumulates",
+      "the post-fire jump at each of the seven fire steps: C1 measured in the training regime, for free",
+      "raw min over epochs for every run from the in-loop curve, reported beside the decision key and never replacing it",
+      "held-out-complement pass@32 on every run's final checkpoint with the ambient floor beside it: loss is the key here, not the headline",
+      "the per-step update norm across each firing step against the control's at the same step: the price of carrying Adam's moments",
+      "the maximum |in-loop Delta| before the first fire, where arm and control are the same computation: the run-to-run nondeterminism floor"
+    ],
+    "unreadable_if": [
+      "NO TURN IN THE CONTROL: the question is void unless the control overfits. The control 'turns' iff the OLS slope of its in-loop curve over epochs 144-160 (the last 16 stable epochs) is > 0 at t >= 3, on BOTH control seeds. Otherwise the result is 'no overfitting to regularise at this horizon', and neither sign is read.",
+      "A MISSING OR EXTRA FIRE: the arm's `weight_negation` event log must list exactly `fire_steps`, once each. Otherwise that run is void.",
+      "A DESIGN MISMATCH: any offline point whose design sha is not `expected_design_sha`."
+    ]
+  },
+  "cost": {
+    "training": "4 runs x 77.2 h = 308.8 h ~ 12.9 GPU-days, priced from s37-tuned-pilot's measured 38.60 h per 100 epochs WITH the per-epoch in-loop eval (experiment-spec rule 6), before any fault margin",
+    "offline_scoring": "15 checkpoints x 4 runs x ~9.3 min ~ 9.3 GPU-hours (doc/lr-review-2026-09-20.md s6 measured ~9.3 min per checkpoint at this design)",
+    "total_gpu_days": 13.3,
+    "timeout_s_per_training_job": 417000,
+    "storage": "100 checkpoints x 940 MB = 94 GB per run, 376 GB for four"
+  },
+  "honest_bounds": [
+    "Two seeds is [S30]'s minimum, below the >= 3 that plan/P8-gate/caveats.md asks for; config/gates.toml leaves n_seeds_min unpinned on purpose.",
+    "The optimizer pulse after a fire is a DERIVED bound, not a measurement: with the post-fire gradient clip-bound at 1.0 against a pre-fire mean norm of 0.135-0.25, the first updates are at most ~4.0-7.4x their usual size, decaying over the ~1,000-step beta2 horizon. That is inside P17's no-catapult regime (m <= 10) on this very run, but the pulse is itself an LR-like perturbation, so the arm is 'negation plus a transient step-size pulse' and cannot be separated from it by this design.",
+    "The site was chosen on the algebra; the ranking stage (`c1`) never ran.",
+    "Weight decay is the shipped 0.1, which X-047 says is under-regularised; this campaign cannot say whether negation beats a TUNED regulariser.",
+    "The WSD-200 control is itself new: it is not X-029's run (WSD over 100 epochs) and does not share its trajectory.",
+    "The answer is scoped to this base, this horizon, this cadence and this site; a null at one of them is not a null at all.",
+    "If the four runs are split across hosts, seed is confounded with card and the record must say so; the default is four sequential runs on node1."
+  ],
+  "amendments": []
+}
