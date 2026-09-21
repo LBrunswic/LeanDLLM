@@ -158,6 +158,14 @@ def main() -> int:
                          "of steps and falls back — and `train_loss_mean_since_last` averages "
                          "exactly that away, so a branch could catapult and leave no trace in the "
                          "record. Costs one float pair per step")
+    ap.add_argument("--score-ema", action="store_true",
+                    help="restore the checkpoint's EMA state, keep updating it through the branch, "
+                         "and SCORE THE EMA rather than the raw weights. Off by default because "
+                         "every record before Phase 0k was raw-scored and must stay reproducible. "
+                         "A real run's deployable artifact is the EMA, and `heldout_loss.py` scores "
+                         "it, so raw-scored branch numbers are NOT comparable to checkpoint numbers "
+                         "-- the gap is 0.0163 nats at @131900. With this flag a branch is a "
+                         "faithful continuation of the run and the two become comparable.")
     ap.add_argument("--set", dest="sets", action="append", default=[], metavar="KEY=VALUE")
     args = ap.parse_args()
 
@@ -200,9 +208,19 @@ def main() -> int:
     accum = max(1, spec.effective_batch // args.micro_batch)
     tc = dataclasses.replace(tc, micro_batch=args.micro_batch, accum_steps=accum)
     opt = build_optimizer(model, tc)
-    ckpt_mod.restore(loaded, model=model, optimizer=opt, ema=None, rng=False)
+    from scmd.train.ema import Ema as _Ema
+    ema0 = _Ema(model, decay=tc.ema_decay) if args.score_ema else None
+    ckpt_mod.restore(loaded, model=model, optimizer=opt, ema=ema0, rng=False)
     theta0 = {k: v.detach().clone() for k, v in model.state_dict().items()}
     opt0 = copy.deepcopy(opt.state_dict())
+    #: every replica must start from the SAME EMA state, exactly as it starts from the same theta0
+    #: and opt0 — otherwise replica r inherits replica r-1's averaging and the branches are not
+    #: independent draws from the checkpoint.
+    ema_tensors0 = ({k: v.detach().clone() for k, v in ema0.tensors().items()}
+                    if ema0 is not None else None)
+    #: the checkpoint's own update count, kept for the setup line only — see the reset below for
+    #: why it is NOT what a branch's EMA is restarted at.
+    ema_n0 = int(ema0.n_updates) if ema0 is not None else 0
     del loaded
     if spec.flex_cross_attention and not args.no_compile and dev.type == "cuda":
         model.use_flex_cross_attention(True)
@@ -234,7 +252,9 @@ def main() -> int:
         return sq, sk.cpu()
 
     print(f"setup {time.time() - t0:.0f}s · eta(θ0) {eta0:.3e} · epoch {epoch} · "
-          f"{len(todo)} branches to run", file=sys.stderr)
+          f"{len(todo)} branches to run"
+          + (f" · scoring the EMA (shadow restored at {ema_n0} updates)" if ema0 is not None
+             else " · scoring RAW weights"), file=sys.stderr)
     for m, r in todo:
         tb = time.time()
         with torch.no_grad():
@@ -245,8 +265,21 @@ def main() -> int:
                              universe=universe)
         stream.on_epoch_start.append(src.set_epoch)
         src.set_epoch(epoch)
+        if ema0 is not None:                      # same start for every replica, as theta0/opt0 are
+            ema0.load_tensors(ema_tensors0)
+            #: ZERO, and not the checkpoint's `ema_n0`. `loop.py` asserts `ema.n_updates ==
+            #: trainer.step` after EVERY optimizer step — the guard that catches an EMA advanced
+            #: once per micro-batch — and a branch builds a FRESH `Trainer`, whose `step` starts at
+            #: 0. The real run keeps that invariant because `Trainer.resume` restores the shadow
+            #: and `self.step` together; this pass calls `ckpt.restore` directly and never sets
+            #: `step`, so a shadow restored at 131,900 makes the assertion fire on the first step
+            #: of the first branch and takes the whole job down. The counter is a consistency
+            #: check, not a term in the average: `Ema.update` reads only `decay`, so the shadow's
+            #: 131,900 steps of history live in `ema_tensors0` and are untouched by this.
+            ema0.n_updates = 0
         trainer = Trainer(model=model, cfg=tc, loss_fn=obj, make_batch=src, optimizer=opt,
-                          ema=Ema(model, decay=tc.ema_decay), stream=stream,
+                          ema=ema0 if ema0 is not None else Ema(model, decay=tc.ema_decay),
+                          stream=stream,
                           schedule=ConstantLr(m * eta0), autocast_dtype=ac, device=dev)
         rec: dict[str, Any] = {"run": args.run, "step": args.step, "epoch": epoch, "eta0": eta0,
                                "mult": m, "lr": m * eta0, "replica": r, "micro_batch":
@@ -272,10 +305,13 @@ def main() -> int:
                                       float(out.grad_norm_preclip), float(bool(out.clipped)),
                                       step_update_norm(named, prev_p)])
                     done += 1
-                scored = evaluator.score(model, step=n, ema=None)
+                scored = evaluator.score(model, step=n, ema=ema0)
                 sq, sk = snapshot()
                 sketches[n] = sk
                 rec["points"][str(n)] = {
+                    #: WHICH WEIGHTS this loss is a property of. Raw and EMA differ by 0.0163 nats
+                    #: at @131900, so a record without this field cannot be compared to a checkpoint.
+                    "scored": "ema" if ema0 is not None else "raw",
                     "heldout_loss": scored["populations"]["union"].get("loss"),
                     "classes": scored.get("classes"),
                     "dtheta_sq_by_group": sq, "dtheta_sq": sum(sq.values()),

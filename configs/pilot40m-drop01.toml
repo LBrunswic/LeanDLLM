@@ -1,0 +1,49 @@
+# pilot40m-drop01 — ARM 3 OF THE SCHEDULE ROUND. REGULARISATION, IN THE REGIME THE AXIS IS ABOUT.
+#
+# THE SCREEN ALREADY TOLD US THIS ARM IS OWED, IN WRITING. `configs/pilot40m-tuned.toml` records
+# `dropout_dec = 0.1` as MIXED across the three screen seeds (-0.003216 / +0.002044 / +0.003202)
+# and files its own caveat beside it: "8 epochs is a real repetition regime and still short of the
+# 100 the axis is about, so this is a lead against dropout, not a verdict." This arm is that
+# verdict, and it is the only knob in `[optim]` whose LITERATURE predicts the sign to flip between
+# the screen's horizon and the run's.
+#
+# THE PREDICTION IS SPECIFIC AND IT IS NOT OURS. `xue2023repeat` measures dropout on a T5
+# encoder-decoder under a denoising objective at 2^8 epochs — SCMD's architecture, objective and
+# repetition regime almost exactly — at **-0.9 with plentiful data and +1.2 under repetition**.
+# The screen saw 8 epochs of repetition; the run sees 100. A knob whose measured effect inverts
+# between those two points is a knob the screen is structurally unable to rank, and the screen's
+# MIXED verdict is what an inverting effect looks like when it is sampled near its crossing.
+#
+# AND §8.1 SPECIFIED THIS VALUE. The whitepaper's own recipe is 0.0 encoder / 0.1 decoder. As of
+# the morning of 2026-08-09 no dropout module existed anywhere in `scmd/` while
+# `A-provenance.tex:40` listed the row as shipped at 0.1; `DecoderLayer` gained an `nn.Dropout` on
+# all three residual branches that day and it has defaulted to 0.0 in every run since. So the
+# specified value has never been trained at pilot length, and the row that graded it "contested"
+# was grading a feature that was absent.
+#
+# WHAT IT IS AIMED AT. `s37-tuned-pilot`'s in-loop held-out curve — the first this project has ever
+# had — turns at epoch 49 and rises monotonically to epoch 100. Whatever the schedule arm does to
+# the low-eta tail, the second half of a 100-epoch run on a corpus of 168,807 trainable rows is a
+# memorisation regime, and dropout is the one instrument in the config aimed directly at it. If the
+# curve's turn is capacity meeting a finite corpus rather than a schedule artefact, ARM 1 will not
+# move it and this arm should.
+#
+# 0.1 AND NOT 0.2. `drop02` is ALL+ across the screen's three seeds (+0.000395 / +0.004689 /
+# +0.007453) — the only dropout value the screen resolves rather than leaves mixed, and it resolves
+# against. The specified value is 0.1, the screen cannot separate 0.1 from the control, and 0.2 is
+# measured worse at the one horizon we have. Running 0.1 tests the specification; running 0.2 would
+# test a value two instruments already dislike.
+#
+# THE ENCODER GETS NOTHING, per §8.1 and per the code: `optim.dropout_dec` reaches `DecoderLayer`
+# only. At p = 0 that module is bitwise identity and draws nothing from the generator, which is
+# what `tests/unit/test_model_dropout.py` pins — so this arm is the first run in which it is not.
+# THE BITWISE-RESUME GUARANTEE IS EXERCISED FOR THE FIRST TIME HERE, and the round's stanza should
+# say so rather than assume it. Dropout draws from the torch generator, so this arm's resume is
+# bitwise only if that state restores with the weights. It does — `scmd.train.ckpt.RngSnapshot`
+# captures and restores the CPU and all CUDA generators (`ckpt.py:169,187`) — but every run that
+# ever demonstrated `[S11]`'s bitwise resume did it with a module that draws nothing.
+
+include = "pilot40m-tuned.toml"
+
+[optim]
+dropout_dec = 0.1

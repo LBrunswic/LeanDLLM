@@ -15,7 +15,8 @@ cuda_visible_devices = "0"
 note = """
 DEFERRED 2026-09-19 BY THE MAINTAINER -- DO NOT DRAIN THIS QUEUE WITHOUT RE-CONFIRMING.
 The programme priority moved to SCMD quality; the autoregressive comparison is deferred.
-`plan/EXPERIMENTS.md` is the authority: this file is NEG-2, and NEG-1 (a 200-epoch pilot-40M
+`plan/EXPERIMENTS.md` registers this file as X-035 and `doc/negation-restart.md` Part II is the
+design authority: this file is NEG-2, and NEG-1 (X-034, a 200-epoch pilot-40M
 run with several perturbations, against a matched control) comes first. Everything below is
 still correct and still validates -- it is parked, not withdrawn, and it is the cheapest place
 the phenomenon is large.
