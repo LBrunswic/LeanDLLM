@@ -38,6 +38,7 @@ session log, so you cannot hand-write an attestation and have it accepted.
 from __future__ import annotations
 
 import json
+import functools
 import os
 import platform
 import socket
@@ -64,6 +65,11 @@ MARKER_TIER: Final[dict[str, str]] = {
     "measure": "measure",
 }
 ALL_TIERS: Final[tuple[str, ...]] = ("unit", "cpu", "lean", "gpu", "gpu24", "measure")
+#: Free VRAM below which a `needs_accelerator` test is skipped rather than left to OOM inside
+#: Inductor. Only consulted when `nvidia-smi` is unavailable — the primary instrument is the
+#: foreign-process list, which needs no CUDA context. Deliberately generous: the failure this
+#: guards is a card that is FULL (24,058 of 24,564 MiB), not one that is merely busy.
+_MIN_FREE_BYTES: Final[int] = 1_500_000_000
 DEFAULT_TIERS: Final[tuple[str, ...]] = ("unit", "cpu")
 
 #: Budgets are contracts, not aspirations: a `unit` test that takes 3 s is a bug in the test. The
@@ -195,6 +201,88 @@ def _gpu24_idle_guard(tiers: tuple[str, ...]) -> list[list[str]] | None:
     return [list(t) for t in foreign]
 
 
+@functools.cache
+def accelerator_contention() -> str:
+    """`""` when a test may touch the accelerator, else WHY it may not. WR-62, one tier down.
+
+    `_gpu24_idle_guard` above already decided this question for `gpu24`: a card someone else is
+    using is a missing dependency, and it refuses rather than skipping because a contention penalty
+    inside a row's tolerance commits silently. But it returns early unless `gpu24` is selected, and
+    the same contention lands on the UNIT tier through a different door — `torch.compile` and
+    `flex_attention` initialise the accelerator even for CPU tensors, so when the card is full the
+    compile raises `AcceleratorError: CUDA error: out of memory` and nine unit tests FAIL.
+
+    Observed 2026-09-21: `sched-ep50` (a queued 50-epoch arm) held 24,058 of 24,564 MiB and those
+    nine failed on node1 while all 76 tests in the same files passed on an idle card. That is the
+    same defect WR-62 names — `make report-S9` emitting RED with 3 spurious failures on a shared
+    card — arriving in a tier whose contract does NOT include owning the GPU.
+
+    So the unit tier SKIPS rather than refusing, and that difference is the point. `gpu24` exists
+    to attest throughput on a card it owns, so a shared card invalidates its reason to run.
+    `unit` asserts value equality between two kernels, which is true whoever else is on the card;
+    what it cannot do is run at all. A skip is counted and printed by pytest and lands in the
+    report's `not_run` column, so this is marked rather than silent — the property
+    `SCMD_ALLOW_SHARED_GPU` exists to preserve, honoured here exactly as `_gpu24_idle_guard`
+    honours it.
+
+    THE SIGNAL IS FREE MEMORY, NOT THE MERE EXISTENCE OF A FOREIGN PROCESS, and the first draft of
+    this function had it the other way round. `_gpu24_idle_guard` refuses on ANY foreign process,
+    which is right for a tier that must OWN the card to make a throughput claim. Applied to the
+    unit tier it over-skips: run on the laptop's idle card (531 MiB of 16,376 used) it skipped all
+    eight collected tests because `xdg-desktop-portal-gnome` held 8 MiB. Any machine with a desktop
+    session has compositor helpers on the GPU, so "is anyone else here" is the wrong question and
+    "can I allocate" is the right one. Caught by running the control on idle hardware rather than
+    reasoning about it.
+
+    Cheap and non-perturbing, in `_gpu24_idle_guard`'s own order: `nvidia-smi` first, so probing
+    never itself allocates on a card another run owns, and only if that instrument is unavailable
+    does it ask torch (which must create a context to answer). The foreign-process list is consulted
+    ONLY to explain a refusal already decided on memory — naming `pid 4168754 (24,058 MiB)` is what
+    turns a skip into a diagnosis. Cached, so a run pays once and a CPU-only box pays nothing.
+    """
+    if os.environ.get("SCMD_ALLOW_SHARED_GPU") == "1":
+        return ""
+    try:
+        import torch
+    except ImportError:
+        return ""
+    if not torch.cuda.is_available():
+        # No accelerator at all is a DIFFERENT condition, and not this guard's business: these
+        # tests already guard on `flex_attention_available()` and run their CPU path. Changing
+        # that here would silently stop exercising the CPU kernel on every CPU-only box.
+        return ""
+    free = _free_vram_bytes()
+    if free is None or free >= _MIN_FREE_BYTES:
+        return ""
+    who = ""
+    try:
+        from tools.measure.gpu_probes import foreign_compute_apps
+        foreign = foreign_compute_apps()
+        if foreign:
+            who = " — " + "; ".join(f"pid {pid} {name} ({mem} MiB)" for pid, mem, name in foreign)
+    except (ImportError, OSError, subprocess.SubprocessError):
+        pass
+    return f"only {free / 1e9:.2f} GB of VRAM free, under the {_MIN_FREE_BYTES / 1e9:.2f} GB a compile needs{who}"
+
+
+def _free_vram_bytes() -> int | None:
+    """Free VRAM, by `nvidia-smi` if it answers and by torch otherwise. `None` when neither can."""
+    try:
+        out = subprocess.run(
+            ["nvidia-smi", "--query-gpu=memory.used,memory.total",
+             "--format=csv,noheader,nounits"], capture_output=True, text=True, timeout=20)
+        first = out.stdout.strip().splitlines()[0]
+        used_mib, total_mib = (int(x.strip()) for x in first.split(","))
+        return (total_mib - used_mib) * 1024 * 1024
+    except (OSError, subprocess.SubprocessError, ValueError, IndexError):
+        pass
+    try:
+        import torch
+        return int(torch.cuda.mem_get_info()[0])
+    except Exception:                                        # noqa: BLE001 - unknown is not zero
+        return None
+
+
 def _probe_gpu(min_vram_gb: float) -> dict[str, Any]:
     try:
         import torch
@@ -288,6 +376,22 @@ def pytest_configure(config: pytest.Config) -> None:
             f"{marker}: tier '{tier}' — see conftest.py for what this tier requires",
         )
     config.addinivalue_line("markers", "gap(id): links an xfail to a GAP id from the plan")
+    config.addinivalue_line(
+        "markers",
+        "needs_accelerator: touches the accelerator (torch.compile / flex_attention initialise "
+        "CUDA even for CPU tensors), so it is SKIPPED when another process holds the card — "
+        "see conftest.accelerator_contention")
+
+
+def pytest_runtest_setup(item: pytest.Item) -> None:
+    """Skip a `needs_accelerator` test when the card is not ours, and record that it happened."""
+    if not any(item.iter_markers("needs_accelerator")):
+        return
+    why = accelerator_contention()
+    if why:
+        _S.attestation.setdefault("accelerator_contention", {"reason": why, "skipped": []})
+        _S.attestation["accelerator_contention"]["skipped"].append(item.nodeid)
+        pytest.skip(f"accelerator contended — {why}. Set SCMD_ALLOW_SHARED_GPU=1 to run anyway.")
 
 
 def pytest_sessionstart(session: pytest.Session) -> None:
