@@ -283,3 +283,54 @@ Two defects fixed on the way. `array_sha` was a glob over the shard directory an
 the sidecar into the shard's own attestation — unfired, but `corpus_v5_probe` and `geomtest_wide`
 both carry one. And the atlas driver used `imap_unordered`, so its rows were concatenated in
 completion order and two runs over one input produced different bytes.
+
+## 12 · Toward the S43 release (2026-09-21)
+
+**The superset invariant holds at full scale.** It had only ever been checked on a 3,000-module
+control. Selecting corpus_v5b's 698,736 rows at corpus_v5a's geometry (`128 × 384 × 80 × 64`) gives
+exactly **558,478 rows, multiset-equal to v5a's own `decls.txt`**: drops charged `over_lt` 124,174,
+`over_ly` 16,084, `over_kmax` 0, and `698,736 − 124,174 − 16,084 = 558,478`. 69,294 kept rows carry
+a slot the narrow `lp` truncates and v5b holds whole.
+
+**`[S43]` has an emitter (`scmd/report/s43.py`), and evaluating its specifications answered both.**
+It re-keys the build's rows rather than passing them through, because the build judges v5 under
+`[S21]` and `compute_status` reds a stage on *any* failing row — so the two `[S21]` reds travel as
+report-only companions carrying their owning gate's verdict, and the log marks them `RPT*`.
+
+| row | reads | against | finding |
+|---|---|---|---|
+| `shard.ambient_version` | **2** | 3 (PROVISIONAL) | `ambient_version_of` returns 1 or 2 by construction; the decision is still `open-2026-09-12`. GAP-M2-030 |
+| `shard.eval_source_pin` | mathlib `db584cd6`, FLT `aa2d8b34` | mathlib `fabf563a`, FLT `db584cd6` | **first code ever to evaluate the rule, and every limb disagrees.** GAP-M2-031 |
+| near-dup / cross-library | 0.269 / 0.026 | 0.005 | carried report-only; GAP-M2-029 |
+
+The eval-pin row is the new finding and it is a **specification** question, not a corpus defect.
+The evidence favours the rule being wrong: corpus_v5 *extracts* mathlib at `db584cd6`, so pinning its
+mathlib targets to `fabf563a` would verify them in an environment that need not contain them — the
+failure the block's own next sentence refuses in the other direction. And `eval_source_pin_flt` is a
+*mathlib* revision while the build reports FLT's own repo commit, so the key carries two meanings.
+
+`shard.ambient_version` had **no producer anywhere** before this — the string occurred in
+`config/gates.toml` and nowhere else. `test_gate_key_producers.py`'s own comment said the opposite for
+nine days, because the key cleared on that scanner's loose suffix rule: WR-79's shape surviving the
+guard written for WR-79.
+
+**Two harness defects, both repaired, both found by running on the second host.**
+
+- *GPU contention failed the unit tier.* `torch.compile`/`flex_attention` initialise the accelerator
+  even for CPU tensors, so a full card made nine unit tests FAIL — and `compute_status` would have
+  made any report emitted during a training run RED on them. WR-62 had already decided this for
+  `gpu24`; the guard now reaches `unit`, which **skips** where `gpu24` refuses, because unit asserts
+  value equality (true whoever holds the card) where gpu24 attests throughput (which needs the card).
+  The first draft over-skipped on the laptop's idle card because `xdg-desktop-portal-gnome` held 8 MiB;
+  the signal is now free VRAM. Controls: node1 full → 9 skipped naming the holder; laptop idle → 0.
+- *One file broke the declared Python floor.* `pyproject.toml` says `>=3.11`; `scmd/report/s27.py`
+  used PEP 701 f-string syntax (3.12+), which on the laptop's 3.11 crashed the suite **at collection**
+  — 0 tests run. Repaired, and guarded by `tests/unit/test_python_floor.py`, which reads the token
+  stream because `ast.parse(feature_version=…)` does not see tokenizer changes and would have passed.
+
+**hyperlolipop as a second host.** It had no `scmd` conda env despite `CLAUDE.md` saying both hosts
+do. After the floor repair the full unit suite runs there — **3,729 passed** — through the existing
+`llada-noising` env (torch 2.9.1+cu128) with pytest in `~/.scmd-testdeps`, unmutated. The one failure
+is `test_the_legacy_artifact_is_read_only_on_disk`: that tripwire asserts `chmod 444`, which **git
+cannot carry**, so it fails on every fresh checkout until someone sets the bit by hand. It cannot emit
+S43 regardless: `[S43]` needs the `measure` tier and the laptop has no `/data`.
