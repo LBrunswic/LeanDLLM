@@ -84,6 +84,21 @@ KNOWN_UNSATISFIABLE: frozenset[tuple[str, str]] = frozenset({
     #         temporal cut or a per-source eval pin. That is the deferred work P10 named and P16
     #         takes, so the absence here is the phase's largest piece of new machinery showing up
     #         in the one place that counts it. OWNER: the S43 freeze.
+    #         CORRECTED 2026-09-21: "`shard.ambient_version` ... clear[s] on S21's producers" WAS
+    #         FALSE, and this list said so for nine days while the scanner agreed with it. Before
+    #         `scmd/report/s43.py` existed the string `shard.ambient_version` occurred in
+    #         `config/gates.toml` and nowhere else in the tree — no producer, no test, no emitter.
+    #         It cleared on RULE 2, the loose suffix match, because the bare token `ambient_version`
+    #         appears in `scmd/common/ids.py`, `scmd/data/build.py` and `scmd/train/cli.py`, none of
+    #         which emits a measurement row. `gate_key_producers.py` names that looseness itself
+    #         ("a suffix that happens to be a literal somewhere unrelated clears the key"), so this
+    #         is WR-79's shape surviving the guard written for WR-79 — and the guard that would have
+    #         caught it is the PER-STAGE one, `test_report_s43.py::
+    #         test_every_required_measurement_key_can_be_emitted`, which reads the real gates.toml
+    #         and asserts this module emits every key the stage declares. The key now has a real
+    #         producer (`cmd_s43_gate`, computed at the call site), so the entry is true as of the
+    #         commit that writes this; it is corrected rather than deleted because the MECHANISM —
+    #         a required row clearing on an unrelated literal — is live for every other key here.
 })
 
 

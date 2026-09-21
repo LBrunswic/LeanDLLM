@@ -125,7 +125,11 @@ SHARED_IDS: dict[str, set[str]] = {
 #:     the report the same run just wrote. So the first emit of any stage's first report goes RED on
 #:     exactly this assertion, this line moves, and the emit is re-run. Recording the sequence
 #:     because the alternative reading — "the freeze broke the ledger test" — is wrong and expensive.
-ORPHAN_LEDGERS = {"S17", "S24", "S25"}
+#:   * S43 JOINED 2026-09-21, one commit before its own report, which is the sequence the
+#:     paragraph above prescribes rather than the one it warns about: the ledger lands with
+#:     S43 named here, the emit then runs against a green suite, and this line loses S43 in
+#:     the commit that carries `reports/S43-M2-dataset.json`.
+ORPHAN_LEDGERS = {"S17", "S24", "S25", "S43"}
 
 #: The one entry that records no way out. `S4`'s GAP-F2-001 is `open-not-yet-under-test` with a
 #: `blocks: ["S6"]` and nothing saying what would close it — filed before the `fix:` field was a

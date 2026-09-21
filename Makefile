@@ -29,7 +29,8 @@ export PYTHONNOUSERSITE = 1
         s23-measure s23-lean report-S23 s21-measure report-S21 s22-preflight \
         sync-node1 bootstrap-node1 fleet fleet-check fleet-probe \
         cloud-doctor cloud-profiles cloud-ls cloud-reap cloud-push cloud-push-lean \
-        s41-measure report-S41 s42-measure report-S42
+        s41-measure report-S41 s42-measure report-S42 \
+        s43-measure report-S43
 
 help:  ## show this help
 	@grep -hE '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) \
@@ -123,6 +124,15 @@ s42-measure: ## S42's three producers, then the rows. V5_OLD names mathlib@fabf5
 report-S42: ## S42's report. Run `make s42-measure` FIRST — this only emits
 	$(MAKE) report STAGE=S42 MODULE=M2 TIERS=unit,cpu,measure \
 	  MEASUREMENTS=/data/scmd/data/s42_v1/measurements.json
+
+s43-measure: ## S43's rows from the freeze shard's own measurements (node1). READ ITS EXIT CODE.
+	@test -n "$(V5_SHARD)" || { echo "set V5_SHARD=/data/scmd/shards/corpus_v5b"; exit 2; }
+	$(PY) -m scmd.report.cli s43-gate --host node1-v5 \
+	  --shard-measurements $(V5_SHARD)/measurements.json
+
+report-S43: ## S43's report. Run `make s43-measure` FIRST — this only emits
+	$(MAKE) report STAGE=S43 MODULE=M2 TIERS=unit,cpu,measure \
+	  MEASUREMENTS=/data/scmd/data/s43_v1/measurements.json GAPS=reports/gaps/S43.json
 
 report-S2: ## the full S2 evidence chain: corpus measurement, then the suite, then the report
 	$(MAKE) corpus

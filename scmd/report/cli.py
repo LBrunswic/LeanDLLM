@@ -584,6 +584,67 @@ def cmd_s42_gate(args: argparse.Namespace) -> int:
     print(f"wrote {out_dir / 'measurements.json'}")
     return 1 if any(m["verdict"] == "fail" for m in rows) else 0
 
+def cmd_s43_gate(args: argparse.Namespace) -> int:
+    """`[S43]`'s rows — the corpus_v5 freeze; see `scmd/report/s43.py`.
+
+    THE AMBIENT VERSION IS COMPUTED HERE, AT THE CALL SITE, AND NEVER READ FROM A FILE. `[S43]`'s
+    stop clause refuses a value "obtained by editing the AMBIENT_V1 constant rather than computed
+    at the call site", so this calls `ambient_version_of(cfg.lean.premise_prefixes)` — the same
+    expression `cmd_build` folds into `corpus_id` — and the row is whatever that returns. It
+    returns 1 or 2 by construction and cannot return the pre-registered 3, which is
+    `ambient_version_required_decision`'s open question rather than a defect in this pass.
+    """
+    from scmd.lean.ambient import ambient_version_of
+    from scmd.report.s43 import S43_DIR, _by_key, s43_measurements
+
+    cfg = load_host_config(args.host or None)
+    gate = thresholds(load_gates(), "S43")
+    t0 = time.time()
+    detail: dict[str, Any] = {"host": cfg.name, "source": f"s43-gate [m] {cfg.name}"}
+    if args.shard_measurements:
+        detail["shard"] = _by_key(args.shard_measurements)
+        detail["shard_path"] = args.shard_measurements
+    if not args.no_ambient:
+        pp = tuple(cfg.lean.premise_prefixes)
+        detail["ambient_version"] = ambient_version_of(pp)
+        detail["premise_prefixes"] = list(pp)
+    detail["wall_s"] = round(time.time() - t0, 1)
+    rows = s43_measurements(detail, gate)
+    for m in rows:
+        val = m["measured"]
+        shown = f"{val:.6g}" if isinstance(val, float) else json.dumps(val)[:40]
+        # A report-only row stores `verdict == "pass"` by the project's row convention, and
+        # printing that word beside `near_dup_frac 0.269114` would read as a green on a number
+        # another gate FAILS. The stored row is unchanged; the LOG distinguishes the three states,
+        # and marks with `*` a companion whose owning gate judged it fail.
+        tgt = str(m.get("target", ""))
+        if "report-only" in tgt:
+            label = "RPT*" if "judged it fail" in tgt else "RPT "
+        else:
+            label = m["verdict"].upper()
+        print(f"  {label:4s} {m['key']:46s} {shown:>40s}")
+    foreign = [m["key"] for m in rows if "judged it fail" in str(m.get("target", ""))]
+    if foreign:
+        print(f"  report-only companions their own gate FAILS: {foreign}", file=sys.stderr,
+              flush=True)
+    required = set(load_gates().get("S43", {}).get("required_measurements", []))
+    missing = sorted(required - {m["key"] for m in rows})
+    if missing:
+        # Named rather than silently absent: an absent required key renders the stage INCOMPLETE,
+        # and a reader of the log should learn which one from the pass that could have emitted it.
+        print(f"  required but NOT emitted: {missing}", file=sys.stderr, flush=True)
+    out_dir = Path(args.out) if args.out else Path(cfg.data_root) / "data" / S43_DIR
+    out_dir.mkdir(parents=True, exist_ok=True)
+    (out_dir / "measurements.json").write_text(json.dumps(rows, indent=2, sort_keys=True) + "\n",
+                                               encoding="utf-8")
+    (out_dir / "SUMMARY.json").write_text(json.dumps({"stage": "S43", "detail": detail,
+                                                      "measurements": rows}, indent=2,
+                                                     sort_keys=True, default=str) + "\n",
+                                          encoding="utf-8")
+    print(f"wrote {out_dir / 'measurements.json'}")
+    return 1 if any(m["verdict"] == "fail" for m in rows) else 0
+
+
 def cmd_s40_gate(args: argparse.Namespace) -> int:
     """`[S40]`'s rows — the v4.33.1 world exists, and the v4.31 world did not move.
 
@@ -1509,6 +1570,16 @@ def build_parser() -> argparse.ArgumentParser:
                      help="exit code of `tools/scoreboard.py verify`")
     s40.add_argument("--out", default="")
     s40.set_defaults(func=cmd_s40_gate)
+
+    s43 = sub.add_parser("s43-gate", help="[S43]: the corpus_v5 freeze rows")
+    s43.add_argument("--host", default="")
+    s43.add_argument("--shard-measurements", default="",
+                     help="the v5 shard build's measurements.json (the five re-keyed rows)")
+    s43.add_argument("--no-ambient", action="store_true",
+                     help="skip the ambient-version row (it DROPS rather than defaulting, so the "
+                          "stage renders INCOMPLETE naming the key)")
+    s43.add_argument("--out", default="")
+    s43.set_defaults(func=cmd_s43_gate)
 
     s42 = sub.add_parser("s42-gate", help="[S42]: corpus_v5 extraction rows from the producers' artifacts")
     s42.add_argument("--host", default="")
