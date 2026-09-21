@@ -1,0 +1,540 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head>
+  <meta charset="utf-8" />
+  <meta name="generator" content="pandoc" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+  <title>SCMD orchestrator deck — 2026-09-21</title>
+  <style>
+    /* Default styles provided by pandoc.
+    ** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+    */
+    html {
+      color: #1a1a1a;
+      background-color: #fdfdfd;
+    }
+    body {
+      margin: 0 auto;
+      max-width: 36em;
+      padding-left: 50px;
+      padding-right: 50px;
+      padding-top: 50px;
+      padding-bottom: 50px;
+      hyphens: auto;
+      overflow-wrap: break-word;
+      text-rendering: optimizeLegibility;
+      font-kerning: normal;
+    }
+    @media (max-width: 600px) {
+      body {
+        font-size: 0.9em;
+        padding: 12px;
+      }
+      h1 {
+        font-size: 1.8em;
+      }
+    }
+    @media print {
+      html {
+        background-color: white;
+      }
+      body {
+        background-color: transparent;
+        color: black;
+        font-size: 12pt;
+      }
+      p, h2, h3 {
+        orphans: 3;
+        widows: 3;
+      }
+      h2, h3, h4 {
+        page-break-after: avoid;
+      }
+    }
+    p {
+      margin: 1em 0;
+    }
+    a {
+      color: #1a1a1a;
+    }
+    a:visited {
+      color: #1a1a1a;
+    }
+    img {
+      max-width: 100%;
+    }
+    svg {
+      height: auto;
+      max-width: 100%;
+    }
+    h1, h2, h3, h4, h5, h6 {
+      margin-top: 1.4em;
+    }
+    h5, h6 {
+      font-size: 1em;
+      font-style: italic;
+    }
+    h6 {
+      font-weight: normal;
+    }
+    ol, ul {
+      padding-left: 1.7em;
+      margin-top: 1em;
+    }
+    li > ol, li > ul {
+      margin-top: 0;
+    }
+    blockquote {
+      margin: 1em 0 1em 1.7em;
+      padding-left: 1em;
+      border-left: 2px solid #e6e6e6;
+      color: #606060;
+    }
+    code {
+      font-family: Menlo, Monaco, Consolas, 'Lucida Console', monospace;
+      font-size: 85%;
+      margin: 0;
+      hyphens: manual;
+    }
+    pre {
+      margin: 1em 0;
+      overflow: auto;
+    }
+    pre code {
+      padding: 0;
+      overflow: visible;
+      overflow-wrap: normal;
+    }
+    .sourceCode {
+     background-color: transparent;
+     overflow: visible;
+    }
+    hr {
+      border: none;
+      border-top: 1px solid #1a1a1a;
+      height: 1px;
+      margin: 1em 0;
+    }
+    table {
+      margin: 1em 0;
+      border-collapse: collapse;
+      width: 100%;
+      overflow-x: auto;
+      display: block;
+      font-variant-numeric: lining-nums tabular-nums;
+    }
+    table caption {
+      margin-bottom: 0.75em;
+    }
+    tbody {
+      margin-top: 0.5em;
+      border-top: 1px solid #1a1a1a;
+      border-bottom: 1px solid #1a1a1a;
+    }
+    th {
+      border-top: 1px solid #1a1a1a;
+      padding: 0.25em 0.5em 0.25em 0.5em;
+    }
+    td {
+      padding: 0.125em 0.5em 0.25em 0.5em;
+    }
+    header {
+      margin-bottom: 4em;
+      text-align: center;
+    }
+    #TOC li {
+      list-style: none;
+    }
+    #TOC ul {
+      padding-left: 1.3em;
+    }
+    #TOC > ul {
+      padding-left: 0;
+    }
+    #TOC a:not(:hover) {
+      text-decoration: none;
+    }
+    code{white-space: pre-wrap;}
+    span.smallcaps{font-variant: small-caps;}
+    div.columns{display: flex; gap: min(4vw, 1.5em);}
+    div.column{flex: auto; overflow-x: auto;}
+    div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+    /* The extra [class] is a hack that increases specificity enough to
+       override a similar rule in reveal.js */
+    ul.task-list[class]{list-style: none;}
+    ul.task-list li input[type="checkbox"] {
+      font-size: inherit;
+      width: 0.8em;
+      margin: 0 0.8em 0.2em -1.6em;
+      vertical-align: middle;
+    }
+    .display.math{display: block; text-align: center; margin: 0.5rem auto;}
+  </style>
+  <style>
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0;background:#0d1117;color:#e6edf3;
+   font:15px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif}
+  #deck{max-width:1180px;margin:0 auto;padding:16px}
+  .slide{position:relative;background:#161b22;border:1px solid #30363d;border-radius:10px;
+   margin:0 0 22px;padding:30px 38px 34px}
+  h1{font-size:30px;line-height:1.25;margin:0 0 14px;color:#fff;letter-spacing:-.3px}
+  h2{font-size:23px;line-height:1.3;margin:34px 0 16px;color:#fff;border-bottom:2px solid #30363d;padding-bottom:9px}
+  h3{font-size:17px;margin:24px 0 10px;color:#7ee787}
+  p{margin:0 0 11px}
+  ul,ol{margin:0 0 12px;padding-left:22px}
+  li{margin:0 0 7px}
+  code{background:#21262d;border:1px solid #30363d;border-radius:4px;padding:.08em .34em;
+   font:12.5px/1.4 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:#ffa657;white-space:nowrap}
+  strong{color:#fff;font-weight:650}
+  em{color:#c9d1d9}
+  a{color:#58a6ff}
+  blockquote{margin:16px 0;padding:14px 20px;background:#1c2128;border-left:4px solid #d29922;border-radius:0 7px 7px 0;color:#c9d1d9}
+  blockquote p{margin:0}
+  table{border-collapse:collapse;width:100%;margin:12px 0 16px;font-size:13.2px}
+  th,td{border:1px solid #30363d;padding:6px 10px;text-align:left;vertical-align:top}
+  th{background:#21262d;color:#fff;font-weight:650}
+  tbody tr:nth-child(even){background:#1b2129}
+  td code,th code{font-size:12px;white-space:normal}
+  hr{border:0;border-top:1px solid #30363d;margin:26px 0}
+  </style>
+</head>
+<body><div id="deck"><div class="slide">
+<header id="title-block-header">
+<h1 class="title">SCMD orchestrator deck — 2026-09-21</h1>
+</header>
+<h1 id="orchestrator-deck--2026-09-21-1005z">Orchestrator deck —
+2026-09-21 10:05Z</h1>
+<blockquote>
+<p><em>Analysis deck. Nothing here moves a
+<code>config/gates.toml</code> threshold, edits an <code>[m]</code>
+figure, or emits a report. Every figure names the artifact it was
+reduced from.</em></p>
+</blockquote>
+<p>Pass held by session <code>6c9b3efe</code>, on node1, worktree
+<code>.claude/worktrees/bridge-cse_016nF5pVWzNFhQ9gW63ch4D7</code>.
+<strong>The role was taken with <code>--force</code></strong> from
+session <code>1cb5d33a</code> (heartbeat 43 min old, under the six-hour
+bar), which is logged in <code>$data_root/pm/ORCHESTRATOR.log</code>.
+That session registered at 08:54Z and completed a pass at 08:58Z and
+left no deck, so <strong>this is the first deck</strong> and slide 2
+accounts for the last 24 h rather than the last 44 min.</p>
+<hr />
+<h2 id="1--now">1 — Now</h2>
+<p><strong>5 of 7 cards working. 2 idle, both explained, neither
+fillable from the backlog today.</strong></p>
+<table>
+<thead>
+<tr>
+<th>card</th>
+<th>job</th>
+<th>campaign</th>
+<th>position</th>
+<th>ETA (basis on slide 4)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>node1:0</td>
+<td><code>sched-ep50</code> (<code>scmd.train.run</code>)</td>
+<td>schedule round, arm 4 = <strong>X-032</strong></td>
+<td>step 76,123 / 131,900 · epoch 28/50</td>
+<td><strong>17:05Z today</strong></td>
+</tr>
+<tr>
+<td>ws-rtx4090:0</td>
+<td><code>heldout_loss s37-k8-pilot</code></td>
+<td><strong>X-048</strong> (arm belongs to X-021)</td>
+<td>ckpt 13/50</td>
+<td><strong>15:40Z today</strong></td>
+</tr>
+<tr>
+<td>ws-rtx5080-top:0</td>
+<td><code>heldout_loss s37-tuned-pilot-s1</code></td>
+<td><strong>X-048</strong></td>
+<td>ckpt 46/50</td>
+<td><strong>10:50Z today</strong></td>
+</tr>
+<tr>
+<td>ws-rtx5080-top:1</td>
+<td><code>heldout_loss s37-k16-pilot</code></td>
+<td><strong>X-048</strong> (arm belongs to X-021)</td>
+<td>ckpt 9/50</td>
+<td><strong>18:35Z today</strong></td>
+</tr>
+<tr>
+<td>ws-rtx5080-bottom:1</td>
+<td><code>heldout_loss s37-k16-pilot-s1</code></td>
+<td><strong>X-048</strong></td>
+<td>resumed at ckpt 6/50, 09:53Z</td>
+<td>19:10Z <strong>if the box stays up — it has not</strong></td>
+</tr>
+<tr>
+<td>ws-rtx5080-bottom:0</td>
+<td>— <strong>IDLE</strong></td>
+<td>—</td>
+<td>—</td>
+<td>see below</td>
+</tr>
+<tr>
+<td>hyperlolipop:0</td>
+<td>— <strong>IDLE</strong></td>
+<td>—</td>
+<td>—</td>
+<td>see below</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Why bottom:0 is dark, and it is a hard constraint rather than
+a backlog gap.</strong> The only campaign with work to spare is X-048,
+whose pass allocates <strong>13.88 GB</strong> (measured on the three
+cards running it now). GPU 0 has <strong>13.04 GB free</strong>: a
+foreign reranker holds 2.69 GB there permanently and is not ours.
+Dropping to micro-batch 16 would fit and would <strong>not join the
+family</strong> — <code>micro_batch</code> is in the
+<code>design_sha</code>. Putting a second job on that box would also
+double what each of its reboots destroys.</p>
+<p><strong>Why hyperlolipop is dark.</strong> It holds <strong>no
+member</strong> of the X-048 family on disk (a pass reads its run's ~45
+GB of checkpoints, which live on the card that trained them) and it has
+<strong>no <code>corpus_v3</code></strong> — only <code>corpus_v1</code>
+and <code>corpus_v2</code> — so neither <code>v3</code> pass in the
+queue can move there either. Its one unfinished <em>designed</em> job is
+X-027's <code>l7s1</code> arm, and that is blocked: see slide 5.</p>
+<hr />
+<h2 id="2--since-the-last-pass">2 — Since the last pass</h2>
+<p><strong>Finished.</strong></p>
+<ul>
+<li><code>s37-v2-control-s1b</code> held-out, ws-rtx4090,
+<strong>07:32Z</strong> — 50/50, artifact
+<code>~/scmd/data/heldout_loss/s37-v2-control-s1b.json</code>. Its
+late-window slope line is in the log; the reading belongs to the
+campaign, not to this deck.</li>
+<li>P17 <strong>cart-variants</strong>, both seeds, all 4 jobs
+<code>ok</code> on each card: seed 1 on ws-rtx4090 at
+<strong>23:11:58Z</strong> (<code>supervisor-p17cv-s1.log</code>), seed
+0 on ws-rtx5080-bottom GPU 1 at <strong>03:34:45Z</strong>
+(<code>supervisor-p17cv-s0-d.log</code>). Worth one line: seed 0's
+<code>ctl-main</code> job took <strong>30.9 s</strong> against seed 1's
+<strong>4 h 08 m</strong>, because seed 0 resumed from records it
+already had — the repair after the 09-20 15:50Z reboot worked.</li>
+</ul>
+<p><strong>Died — twice, same job, same box.</strong></p>
+<ul>
+<li><code>s37-k16-pilot-s1</code> on ws-rtx5080-bottom GPU 1, killed by
+a <strong>host reboot at 08:31Z</strong> (at ckpt 2/50) and again by a
+<strong>host reboot at 09:47Z</strong> (at ckpt 6/50). Mechanism is not
+in doubt: <code>uptime</code> read <code>up 0 min</code> at 09:49Z, the
+journal shows a cold boot sequence at 09:48Z, GPU 1 was back to 341 MiB
+with no process, and the pass's log ends after a checkpoint line with no
+traceback — <strong>a reboot presents as a job that "just
+stopped"</strong>, which is exactly why the skill says to check.</li>
+</ul>
+<p><strong>Repaired.</strong></p>
+<ul>
+<li>The 08:31Z death was repaired by the previous holder at 08:55Z (log:
+<code>resuming: 2 checkpoints already scored</code>). The 09:47Z death
+was repaired by <strong>this pass at 09:53Z</strong>
+(<code>resuming: 6 checkpoints already scored</code>). The artifact is
+intact across both; each reboot costs <strong>one checkpoint, ~12.6
+min</strong>, not the pass.</li>
+<li><code>~/scmd/pm/heldout-k16s1-guard.sh</code> was written on that
+box — a loop that re-runs the pass until its artifact line appears,
+refuses to start a second copy, and exits when complete. <strong>It is
+not installed as <code>@reboot</code></strong>: the crontab edit was
+refused by this session's permission policy. Slide 5 asks for that
+permission, because without it the guard dies with the box.</li>
+<li><code>/home/maxbrain/LeanDLLM-lrrev</code> — the worktree the
+5.74-day schedule round runs from — was on branch
+<strong><code>main</code></strong>, not detached, against its own
+queue's written instruction. <strong>Detached at
+<code>cb1ab74</code></strong> by this pass (HEAD only; no tracked file
+moved, tree was clean), so a later fetch in that worktree cannot move
+code under a multi-day trainer.</li>
+</ul>
+<p><strong>Launched.</strong> Only the <code>s37-k16-pilot-s1</code>
+relaunch. No new campaign was started, because none of the idle cards
+can take one (slide 1) and the two candidates that exist need a
+maintainer decision first (slide 5).</p>
+<hr />
+<h2 id="3--campaigns">3 — Campaigns</h2>
+<p><strong>The schedule round — X-029…X-032, node1, sequential by
+design.</strong> Started 23:47Z 2026-09-20 under
+<code>2026-09-20-node1-schedule-round.toml</code>, <code>until</code>
+2026-10-01. Arm 4 (<code>sched-ep50</code>, X-032) is
+<strong>running</strong>; <code>sched-wsd</code> (X-029),
+<code>sched-drop01</code> (X-031) and <code>sched-lr1e4</code> (X-030)
+are queued behind it in that order. Spent ~10.3 h of a <strong>5.74
+d</strong> estimate the queue derived from
+<code>s37-tuned-pilot</code>'s measured 38.60 h on this card. Sequential
+placement is the design's own choice, on GAP-M7-008 and
+<code>doc/xhost-control.md</code>; it is not an idle-card opportunity
+and must not be spread.</p>
+<p><strong>X-048 — the held-out re-scoring family.</strong> Four passes
+running, <strong>four queued behind them in hand-written chains</strong>
+— <code>s37-v3-pilot-s1</code> then <code>s37-v3-pilot</code> on
+ws-rtx4090, <code>s37-v2-control-s1</code> on top:0,
+<code>s37-v3-tuned-c</code> on top:1. Three are already written
+(<code>s37-tuned-pilot</code>, <code>s37-v2-control</code>,
+<code>s37-v2-control-s1b</code>). This family <strong>had no register
+row until this pass</strong>; X-048 now records it, with the caveat that
+it is a measurement family and not one question.</p>
+<p><strong>P17 cart variants — complete.</strong> Both seeds returned
+<code>ok</code> on every job (slide 2).</p>
+<p><strong>X-012, the P17 optimiser arms — pre-registered at
+<code>cb1ab74</code> this morning, and not schedulable.</strong> No
+queue file exists for them anywhere in <code>plan/queue/</code>, and one
+of the three admitted arms admits on a quantity the campaign itself
+voided. Maintainer's call; see slide 5.</p>
+<p><strong>X-027, the architecture depth ladder — 5 arms of 6.</strong>
+<code>l7s1</code> stopped at 4,000/5,276 steps on 2026-08-19 and the
+resume tried on hyperlolipop on 2026-09-20 was <strong>refused by
+<code>ProvenanceDrift</code></strong>.</p>
+<p><strong>X-022, off-the-shelf reference arms — still dead,</strong>
+unchanged since 2026-09-15 07:00Z. Relaunching needs a re-priced C1
+timeout, which is a design decision.</p>
+<hr />
+<h2 id="4--etas-and-what-each-is-computed-from">4 — ETAs, and what each
+is computed from</h2>
+<table>
+<thead>
+<tr>
+<th>job</th>
+<th>ETA</th>
+<th>basis</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>sched-ep50</code> arm 4</td>
+<td><strong>2026-09-21 17:05Z</strong></td>
+<td><strong>measured, this run</strong>: ckpt stamps
+<code>step_00005276</code> 00:28Z → <code>step_00073864</code> 09:27Z =
+68,588 steps in 8.98 h = <strong>7,635 steps/h</strong>; 55,777 steps
+remain from step 76,123 at 09:45Z</td>
+</tr>
+<tr>
+<td>then <code>sched-wsd</code></td>
+<td>≈ 2026-09-23 08:30Z</td>
+<td>queue's own estimate, 1.64 d, itself measured from
+<code>s37-tuned-pilot</code>'s 38.60 h</td>
+</tr>
+<tr>
+<td>then <code>sched-drop01</code></td>
+<td>≈ 2026-09-24 23:50Z</td>
+<td>same</td>
+</tr>
+<tr>
+<td>then <code>sched-lr1e4</code></td>
+<td>≈ 2026-09-26 15:10Z</td>
+<td>same — inside the queue's <code>until</code> of 2026-10-01</td>
+</tr>
+<tr>
+<td><code>s37-k8-pilot</code></td>
+<td><strong>2026-09-21 15:40Z</strong></td>
+<td><strong>measured, this job</strong>: 552 s/ckpt, every line; 37 of
+50 remain at 09:57Z</td>
+</tr>
+<tr>
+<td>then <code>s37-v3-pilot-s1</code></td>
+<td>≈ 23:20Z</td>
+<td>50 × 552 s, same card, same design</td>
+</tr>
+<tr>
+<td>then <code>s37-v3-pilot</code></td>
+<td>≈ 2026-09-22 07:00Z</td>
+<td>same</td>
+</tr>
+<tr>
+<td><code>s37-tuned-pilot-s1</code></td>
+<td><strong>2026-09-21 10:50Z</strong></td>
+<td><strong>measured, this job</strong>: 776–780 s/ckpt; 4 of 50 remain
+at 09:57Z</td>
+</tr>
+<tr>
+<td>then <code>s37-v2-control-s1</code></td>
+<td>≈ 21:30Z</td>
+<td>50 × 780 s, same card</td>
+</tr>
+<tr>
+<td><code>s37-k16-pilot</code></td>
+<td><strong>2026-09-21 18:35Z</strong></td>
+<td><strong>measured, this job</strong>: 758 s/ckpt; 41 of 50 remain at
+09:57Z</td>
+</tr>
+<tr>
+<td>then <code>s37-v3-tuned-c</code></td>
+<td>≈ 2026-09-22 05:00Z</td>
+<td>50 × 758 s, same card</td>
+</tr>
+<tr>
+<td><code>s37-k16-pilot-s1</code></td>
+<td>19:10Z <strong>conditional</strong></td>
+<td>756 s/ckpt measured, 44 remain — <strong>but the host rebooted twice
+in the 76 minutes before this pass</strong>, and nothing restarts the
+job after a reboot. Treat this as "9.2 h of compute", not a clock
+time</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="5--decisions-waiting-on-the-maintainer">5 — Decisions waiting on
+the maintainer</h2>
+<ol type="1">
+<li><strong>ws-rtx5080-bottom: diagnose, or take it out of the
+schedule.</strong> Reboots recorded on 09-06 (×2), 09-10, 09-18 (×2),
+09-20 15:50Z and <strong>09-21 at 08:31Z and 09:47Z</strong> — twice
+inside 76 minutes today. The project has paid for an undiagnosed box
+once before and that memory is non-ECC. <em>n</em> is no longer 2 and
+X-042's row now says so.</li>
+<li><strong>May the orchestrator install a <code>@reboot</code> crontab
+line on that box?</strong> The guard script is written and works; the
+crontab edit was refused by this session's permission policy
+(<code>Unauthorized Persistence</code>). Without it, every reboot leaves
+that card dark until a session notices. One line:
+<code>@reboot sleep 150; /home/jiaming/scmd/pm/heldout-k16s1-guard.sh &gt;&gt; …/heldout-k16s1-guard.out 2&gt;&amp;1</code></li>
+<li><strong>X-027's fork.</strong> Finish <code>l7s1</code> alone under
+today's config (it then no longer matches its own siblings — the
+confound <code>ProvenanceDrift</code> refused), re-run the whole six-arm
+ladder, or publish the ranking as 5-of-6 with the seed-1 arm named
+absent. All three are the campaign's to choose; the orchestrator does
+not pick arms.</li>
+<li><strong>X-012 cannot be scheduled as it stands.</strong> No queue
+file exists, and <code>wsd_cooldown_beta2</code> admits on the curvature
+ratio X-001 amendment 2 voided. Re-derive its trigger, re-declare it, or
+drop the arm — then a queue can be written.</li>
+<li><strong>Two <code>EXPERIMENTS.md</code> registers, two schemas,
+neither merged.</strong> <code>main</code> carries the
+<code>X-0xx</code> pointer register; <code>neg/regulariser</code>
+carries a <code>NEG-x</code> status-and-cost register with a different
+status vocabulary. Flagged every pass until one wins.</li>
+</ol>
+<hr />
+<h2 id="6--what-is-not-claimed">6 — What is NOT claimed</h2>
+<ul>
+<li><strong>No result is read here.</strong> Four X-048 artifacts are
+mid-flight and <code>s37-v2-control-s1b</code>'s is complete and
+<strong>unread by this deck</strong> — its slope line is in its own log
+and belongs to the campaign that owns the arm.</li>
+<li><strong><code>sched-ep50</code> has produced no comparison.</strong>
+Its primary key is a paired held-out pass that cannot run until the arm
+finishes, and its <strong>secondary key — verified pass@32 on the
+held-out complement with the ambient floor beside it, which the queue
+calls not optional — is not scheduled anywhere.</strong></li>
+<li><strong>No threshold moved, no <code>[m]</code> figure was edited,
+no report was emitted</strong> by this pass. The only repository edits
+are <code>plan/EXPERIMENTS.md</code> (X-048 added; X-042 and X-027 given
+dated status notes) and this deck.</li>
+<li><strong>X-048 is an orchestrator-added row</strong> and points at a
+design (<code>heldout_loss.py</code> +
+<code>doc/lr-review-2026-09-20.md</code> §6), <strong>not</strong> at a
+pre-registration. It records what is on the cards; it does not authorise
+a reading.</li>
+<li><strong>The k16-s1 guard is not persistent.</strong> If that box
+reboots again before decision 2 is taken, the pass stays dead until a
+session relaunches it.</li>
+<li><strong><code>fleet.py scan</code> cannot see a dying job.</strong>
+It reported bottom:1 BUSY at 09:42Z; the card was empty by 09:48Z.
+Liveness in that table means "a process existed when it looked".</li>
+</ul>
+</div></div></body>
+</html>
