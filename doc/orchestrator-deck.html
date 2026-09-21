@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="generator" content="pandoc" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
-  <title>SCMD orchestrator deck — 2026-09-21 17:20Z</title>
+  <title>SCMD orchestrator deck — 2026-09-21 18:35Z</title>
   <style>
     /* Default styles provided by pandoc.
     ** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
@@ -200,25 +200,22 @@
 </head>
 <body><div id="deck"><div class="slide">
 <header id="title-block-header">
-<h1 class="title">SCMD orchestrator deck — 2026-09-21 17:20Z</h1>
+<h1 class="title">SCMD orchestrator deck — 2026-09-21 18:35Z</h1>
 </header>
-<h1 id="orchestrator-deck--2026-09-21-1720z">Orchestrator deck —
-2026-09-21 17:20Z</h1>
+<h1 id="orchestrator-deck--2026-09-21-1835z">Orchestrator deck —
+2026-09-21 18:35Z</h1>
 <blockquote>
 <p><em>Analysis deck. Nothing here moves a
 <code>config/gates.toml</code> threshold, edits an <code>[m]</code>
 figure, or emits a report. Every figure names the artifact it was
 reduced from.</em></p>
 </blockquote>
-<p>Third full pass of the day, same holder (<code>6c9b3efe</code>,
-node1). The heartbeat was 317 minutes old at the start of this pass; one
-out-of-band check at 16:00Z relaunched a job and did not refresh the
-deck, so this pass also accounts for that window.</p>
-<p><strong>If you read one thing: <code>sched-ep50</code> —
-schedule-round arm 4 — COMPLETED at 17:03:49Z, and its scoring pass is
-scheduled nowhere, while the card its queue named for that scoring is
-now occupied for ~1.5 days by the next arm.</strong> Slide 5, item
-1.</p>
+<p>Fourth pass of the day, same holder (<code>6c9b3efe</code>, node1),
+68 minutes after the 17:20Z pass.</p>
+<p><strong>If you read one thing: <code>ws-rtx5080-bottom</code>
+rebooted a FIFTH time today, at 17:56Z — and <code>sched-ep50</code> is
+still scored nowhere.</strong> The one risk the last pass flagged
+(top:1's v3 hand-off) did not happen.</p>
 <hr />
 <h2 id="1--now">1 — Now</h2>
 <p><strong>5 of 7 cards working.</strong></p>
@@ -228,7 +225,7 @@ now occupied for ~1.5 days by the next arm.</strong> Slide 5, item
 <th>card</th>
 <th>job</th>
 <th>campaign</th>
-<th>position at ~17:16Z</th>
+<th>position at ~18:30Z</th>
 <th>ETA (basis on slide 4)</th>
 </tr>
 </thead>
@@ -237,143 +234,112 @@ now occupied for ~1.5 days by the next arm.</strong> Slide 5, item
 <td>node1:0</td>
 <td><code>sched-wsd</code> (train)</td>
 <td>schedule round arm 1 = <strong>X-029</strong></td>
-<td>step 1,548 / 263,800 · started 17:03:49Z</td>
-<td><strong>~03:40Z 23 Sep</strong></td>
+<td>step 10,719 / 263,800</td>
+<td><strong>~03:35Z 23 Sep</strong></td>
 </tr>
 <tr>
 <td>ws-rtx4090:0</td>
 <td><code>heldout_loss s37-v3-pilot-s1</code></td>
 <td><strong>X-048</strong>, <code>v3</code> design</td>
-<td>ckpt 4/50 · 1,424 s/ckpt</td>
+<td>ckpt 7/50</td>
 <td><strong>~11:25Z 22 Sep</strong></td>
 </tr>
 <tr>
 <td>ws-rtx5080-top:0</td>
 <td><code>heldout_loss s37-v2-control-s1</code></td>
-<td><strong>X-048</strong></td>
-<td>ckpt 30/50</td>
-<td><strong>~21:35Z today</strong></td>
+<td><strong>X-048</strong>, <code>v2</code> design</td>
+<td>ckpt 36/50</td>
+<td><strong>~21:25Z today</strong></td>
 </tr>
 <tr>
 <td>ws-rtx5080-top:1</td>
-<td><code>heldout_loss s37-k16-pilot</code></td>
-<td><strong>X-048</strong> (arm is X-021's)</td>
-<td>ckpt 44/50</td>
-<td><strong>~18:32Z today</strong></td>
+<td><code>heldout_loss s37-v3-tuned-c</code></td>
+<td><strong>X-048</strong>, <code>v3</code> design</td>
+<td>started ~18:29Z · assembled, first ckpt pending</td>
+<td>~21:40Z 22 Sep <strong>derived</strong></td>
 </tr>
 <tr>
 <td>ws-rtx5080-bottom:1</td>
 <td><code>heldout_loss s37-k16-pilot-s1</code></td>
 <td><strong>X-048</strong></td>
-<td>ckpt 33/50 · guard attempt 1 since 15:59:59Z</td>
-<td>~20:50Z <strong>conditional</strong></td>
+<td>resumed at 36/50, 18:26:40Z</td>
+<td>~21:25Z <strong>conditional</strong></td>
 </tr>
 <tr>
 <td>ws-rtx5080-bottom:0</td>
 <td>— <strong>IDLE</strong></td>
 <td>—</td>
 <td>—</td>
-<td>13.51 GB free against 13.92 GB allocated — cannot join the
-family</td>
+<td>reranker at 3,262 MiB leaves 13.04 GB; the pass allocates 13.88
+GB</td>
 </tr>
 <tr>
 <td>hyperlolipop:0</td>
 <td>— <strong>IDLE</strong></td>
 <td>—</td>
 <td>—</td>
-<td>its only designed candidate (X-027 <code>l7s1</code>) is blocked on
-a fork</td>
+<td>only designed candidate (X-027 <code>l7s1</code>) blocked on a
+fork</td>
 </tr>
 </tbody>
 </table>
-<p>The two dark cards are dark for the same reasons as at 12:00Z,
-re-checked: bottom:0's reranker still holds 2,790 MiB, and no decision
-has arrived on X-027.</p>
 <hr />
-<h2 id="2--since-the-1200z-pass">2 — Since the 12:00Z pass</h2>
+<h2 id="2--since-the-1720z-pass">2 — Since the 17:20Z pass</h2>
 <p><strong>Completed.</strong></p>
 <ul>
-<li><strong><code>sched-ep50</code> (X-032) — 17:03:49Z,
-<code>returncode 0</code></strong>, terminal checkpoint
-<code>step_00131900</code> written, 62,200.8 s wall (17.28 h) per
-<code>supervisor-schedule-round.log</code>. The 10:05Z deck predicted
-17:05Z from the run's own step rate. The supervisor advanced to
-<code>sched-wsd</code> in the same second.</li>
-<li><strong><code>s37-k8-pilot</code> held-out — ~15:33Z</strong>,
-50/50, artifact <code>~/scmd/data/heldout_loss/s37-k8-pilot.json</code>
-on ws-rtx4090, completion line present; the chain advanced to
-<code>s37-v3-pilot-s1</code>.</li>
+<li><strong><code>s37-k16-pilot</code> held-out — ~18:29Z</strong>,
+50/50, artifact <code>~/scmd/data/heldout_loss/s37-k16-pilot.json</code>
+on ws-rtx5080-top, completion line present. The 17:20Z deck's measured
+ETA was ~18:32Z.</li>
 </ul>
-<p><strong>Died — the fourth time today, same box, same
-job.</strong></p>
+<p><strong>The risk the last pass raised — did not materialise, so
+far.</strong> top:1's chain started <code>s37-v3-tuned-c</code> at
+~18:29Z. It assembled 1,947 chunks in 27 s, prints design
+<strong><code>310bafee303fa203</code></strong> — the same
+<code>v3</code> design as <code>s37-v3-pilot-s1</code>, so it joins that
+half of the family — and has held <strong>8.9–15.0 GB</strong> of the
+card's 16.3 GB at 99% utilisation over its first three minutes. The
+16,592 MiB seen on ws-rtx4090 was that card's allocator reserving
+headroom it had, not a requirement. <strong>Its first checkpoint has not
+yet been written</strong>, so "fits" means "has not failed yet".</p>
+<p><strong>Died — fifth time today, same box, same job.</strong></p>
 <ul>
-<li><code>ws-rtx5080-bottom</code> <strong>rebooted at 15:42Z</strong>
-(<code>last reboot</code>: <em>Mon Sep 21 11:42</em> local = 15:42Z),
-killing <code>s37-k16-pilot-s1</code> and its guard at checkpoint
-<strong>27/50</strong>. Before that the box had given the job its
-longest life of the day, ~5 h, and the pass went from 9 to 27. Reboots
-today: <strong>08:31Z, 09:47Z, 10:39Z, 15:42Z.</strong> The card was
-dark 17 minutes before the 16:00Z check found it.</li>
+<li><code>ws-rtx5080-bottom</code> <strong>rebooted at 17:56Z</strong>
+(<code>last reboot</code>: 13:56 local), killing
+<code>s37-k16-pilot-s1</code> at checkpoint <strong>36/50</strong>. Card
+dark <strong>30 minutes</strong> until this pass. Reboots today:
+<strong>08:31Z, 09:47Z, 10:39Z, 15:42Z, 17:56Z</strong> — intervals of
+76, 52, ~303 and 134 minutes.</li>
 </ul>
 <p><strong>Repaired.</strong> Guard relaunched
-<strong>15:59:59Z</strong>; it is still on <code>attempt 1</code> and
-the pass has since gone 27 → 33. The box has now been up 1 h 33 m.</p>
-<p><strong>Found, not repaired.</strong></p>
-<ul>
-<li><strong>The <code>v3</code> held-out passes are a different design
-and 2.6× slower than this deck assumed.</strong>
-<code>s37-v3-pilot-s1</code> prints design
-<strong><code>310bafee303fa203</code></strong> over a
-<strong>62,198-row</strong> <code>corpus_v3</code> complement, at
-<strong>1,424 s per checkpoint</strong> — against
-<code>6400b145b6c84fa5</code>, 24,029 rows and 552 s for the
-<code>v2</code> passes on the same card. The 12:00Z deck projected the
-ws-rtx4090 chain from 552 s; those ETAs were wrong by ~12 h and ~24 h
-and are corrected on slide 4. X-048's row now records the design split:
-a <code>v3</code> delta pairs only with another <code>v3</code>
-pass.</li>
-<li><strong>The next job on top:1 may not fit its card.</strong>
-<code>s37-v3-tuned-c</code> starts automatically when
-<code>s37-k16-pilot</code> finishes (~18:32Z). The one <code>v3</code>
-pass running anywhere holds <strong>16,592 MiB</strong> on ws-rtx4090 —
-and top:1 is a 16,303 MiB card. That figure is the allocator's
-reservation, not a measured requirement, so this is a <strong>risk, not
-a finding</strong>; but if it OOMs, the chain script simply ends and
-top:1 goes dark with no one watching. The rule is "run a short real job
-before a long one" and there is no free card to run it on before
-18:32Z.</li>
-</ul>
-<p><strong>Launched.</strong> Nothing new this pass.</p>
+<strong>18:26:40Z</strong>; the pass printed
+<code>resuming: 36 checkpoints already scored</code>. Fifth death, fifth
+intact resume. 14 checkpoints remain.</p>
+<p><strong>Launched.</strong> Nothing new.</p>
 <hr />
 <h2 id="3--campaigns">3 — Campaigns</h2>
-<p><strong>The schedule round — X-029…X-032, node1, sequential by
-design.</strong> <strong>Arm 4 done</strong> (17.28 h — half the queue's
-per-arm figure, as a 50-epoch arm should be). Arm 1
-<code>sched-wsd</code> running; <code>sched-drop01</code> and
-<code>sched-lr1e4</code> queued. <strong>But the round's primary key is
-a paired held-out pass that its queue says runs "on THIS card", and no
-queue, chain or supervisor holds that pass for
-<code>sched-ep50</code>.</strong> node1's card now carries
-<code>sched-wsd</code> at 19 GB of 24.6 — 5.5 GB free, a held-out pass
-needs ~13.9 — so it cannot co-reside. The secondary key, verified
-pass@32 with the ambient floor, is likewise scheduled nowhere.</p>
-<p><strong>X-048 — the held-out re-scoring family, now two
-designs.</strong> Done on <code>6400b145b6c84fa5</code>:
-<code>s37-tuned-pilot</code>, <code>s37-v2-control</code>,
-<code>s37-v2-control-s1b</code>, <code>s37-tuned-pilot-s1</code>,
-<strong><code>s37-k8-pilot</code></strong>. Running:
-<code>s37-v2-control-s1</code>, <code>s37-k16-pilot</code>,
-<code>s37-k16-pilot-s1</code>. On <code>310bafee303fa203</code>:
-<code>s37-v3-pilot-s1</code> running, <code>s37-v3-pilot</code> and
-<code>s37-v3-tuned-c</code> queued. The <code>v3</code> half is now the
-long pole of the family by ~a day.</p>
-<p><strong>X-042 — ws-rtx5080-bottom.</strong> Four reboots today; the
-X-042 note now lists all four. Its one job has survived every death
-because <code>heldout_loss.py</code> keeps its artifact, not because the
-box is fit.</p>
-<p><strong>Unchanged:</strong> X-012 (no queue file; one arm admits on a
-voided quantity), X-027 (5 of 6 arms, <code>ProvenanceDrift</code>),
-X-022 (dead since 2026-09-15).</p>
+<p><strong>The schedule round — X-029…X-032, node1.</strong> Arm 4 done
+17:03:49Z; arm 1 <code>sched-wsd</code> running at ~7,800 steps/h over
+its first 1.37 h (warm-up included); <code>sched-drop01</code>,
+<code>sched-lr1e4</code> queued. <strong>Arm 4's primary key — the
+paired held-out pass the queue places on node1 — is still scheduled
+nowhere</strong>, and neither is its pass@32 secondary. Unchanged since
+17:20Z; still decision 1.</p>
+<p><strong>X-048 — the held-out family.</strong> <code>v2</code> design
+(<code>6400b145b6c84fa5</code>) done: <code>s37-tuned-pilot</code>,
+<code>s37-v2-control</code>, <code>s37-v2-control-s1b</code>,
+<code>s37-tuned-pilot-s1</code>, <code>s37-k8-pilot</code>,
+<strong><code>s37-k16-pilot</code></strong>. Running:
+<code>s37-v2-control-s1</code> (36/50), <code>s37-k16-pilot-s1</code>
+(36/50). <code>v3</code> design (<code>310bafee303fa203</code>):
+<code>s37-v3-pilot-s1</code> and
+<strong><code>s37-v3-tuned-c</code></strong> running,
+<code>s37-v3-pilot</code> queued. The <code>v2</code> half should be
+complete tonight; the <code>v3</code> half is the long pole to ~23
+Sep.</p>
+<p><strong>X-042.</strong> Five reboots today. X-042's note now lists
+all five.</p>
+<p><strong>Unchanged:</strong> X-012, X-027, X-022.</p>
 <hr />
 <h2 id="4--etas-and-what-each-is-computed-from">4 — ETAs, and what each
 is computed from</h2>
@@ -387,58 +353,47 @@ is computed from</h2>
 </thead>
 <tbody>
 <tr>
-<td><code>sched-wsd</code> (X-029)</td>
-<td><strong>~03:40Z 23 Sep</strong></td>
-<td><strong>completed sibling, same card, same config but one
-key</strong>: <code>sched-ep50</code> ran 131,900 steps in 62,200.8 s =
-7,634 steps/h including in-loop eval; 263,800 steps → 34.6 h. The
-queue's own figure (1.64 d, from <code>s37-tuned-pilot</code>'s 38.60 h)
-would give ~08:25Z 23 Sep — <strong>both are quoted because they
-disagree by ~5 h</strong> and one arm is not enough to say which
-holds</td>
+<td><code>sched-wsd</code></td>
+<td><strong>~03:35Z 23 Sep</strong></td>
+<td><strong>completed sibling, same card</strong>:
+<code>sched-ep50</code> at 7,634 steps/h incl. eval; 253,081 steps
+remain at 18:26Z. The queue's own 1.64 d would say ~08:25Z 23 Sep — both
+quoted, still not chosen between</td>
 </tr>
 <tr>
 <td>then <code>sched-drop01</code> → <code>sched-lr1e4</code></td>
 <td>≈ 14:15Z 24 Sep → ≈ 00:50Z 26 Sep</td>
-<td>same sibling basis, chained; +~5 h each on the queue's basis. Inside
-the queue's <code>until</code> of 2026-10-01 on either</td>
+<td>sibling basis, chained</td>
 </tr>
 <tr>
 <td><code>s37-v3-pilot-s1</code></td>
 <td><strong>~11:25Z 22 Sep</strong></td>
-<td><strong>measured, this job</strong>: 1,424 s/ckpt; 46 of 50 remain
-at 17:16Z. <em>Replaces the 12:00Z deck's ~23:15Z, which used the
-<code>v2</code> rate</em></td>
+<td><strong>measured, this job</strong>: 1,424 s/ckpt; 43 of 50 remain
+at 18:26Z</td>
 </tr>
 <tr>
 <td>then <code>s37-v3-pilot</code></td>
 <td>~07:10Z 23 Sep</td>
-<td>50 × 1,424 s, same card, same <code>v3</code> design</td>
+<td>50 × 1,424 s, same card</td>
 </tr>
 <tr>
 <td><code>s37-v2-control-s1</code></td>
-<td><strong>~21:35Z today</strong></td>
-<td><strong>measured, this job</strong>: 771–783 s/ckpt; 20 of 50
+<td><strong>~21:25Z today</strong></td>
+<td><strong>measured, this job</strong>: 771 s/ckpt; 14 of 50
 remain</td>
 </tr>
 <tr>
-<td><code>s37-k16-pilot</code></td>
-<td><strong>~18:32Z today</strong></td>
-<td><strong>measured, this job</strong>: 758 s/ckpt; 6 of 50 remain</td>
-</tr>
-<tr>
-<td>then <code>s37-v3-tuned-c</code></td>
-<td>~21:45Z 22 Sep <strong>if it fits the card</strong></td>
+<td><code>s37-v3-tuned-c</code></td>
+<td>~21:40Z 22 Sep</td>
 <td><strong>derived, not measured</strong>: 1,424 s × the 5080/4090
-ratio on the <code>v2</code> family (758 / 552 = 1.37) ≈ 1,955 s/ckpt ×
-50. <em>Replaces the 12:00Z deck's ~05:15Z.</em> See the VRAM risk on
-slide 2</td>
+ratio on the <code>v2</code> family (1.37) ≈ 1,955 s/ckpt × 50. Replace
+with its own rate once a checkpoint line exists</td>
 </tr>
 <tr>
 <td><code>s37-k16-pilot-s1</code></td>
-<td>~20:50Z <strong>conditional</strong></td>
-<td>756 s/ckpt measured; 17 of 50 remain = 3.6 h of compute, on a host
-that rebooted four times today</td>
+<td>~21:25Z <strong>conditional</strong></td>
+<td>756 s/ckpt measured; 14 remain = 2.9 h of compute on a host that has
+rebooted five times today</td>
 </tr>
 </tbody>
 </table>
@@ -447,50 +402,39 @@ that rebooted four times today</td>
 the maintainer</h2>
 <ol type="1">
 <li><strong>Where, and whether, <code>sched-ep50</code> gets
-scored.</strong> Its queue fixes the primary key as a paired held-out
-pass on node1 against <code>s37-tuned-pilot</code>, and node1 is now
-busy until ~23 Sep. The choices are the round's, not mine: (a) wait for
-node1 to free up between arms — a ~9-hour hole in the sequential round
-each time; (b) score it elsewhere — held-out loss is a property of
-weights and data, but its checkpoints (~24 GB) live on node1 and would
-have to move, and the design line must be checked to match
-<code>s37-tuned-pilot</code>'s before it runs; (c) pause the round after
-<code>sched-wsd</code>. I have not done any of them because the queue's
-own note names the card.</li>
+scored.</strong> Its queue fixes a paired held-out pass on node1; node1
+is busy until ~23 Sep. Wait for a gap between arms, move ~24 GB of
+checkpoints and score it elsewhere (checking the design line matches
+<code>s37-tuned-pilot</code>'s), or pause the round. The queue names the
+card, so this is the round's call.</li>
 <li><strong>ws-rtx5080-bottom: diagnose, or take it out of the
-schedule.</strong> Four reboots today, eight before that since 09-06.
-Non-ECC memory, rewriting an artifact every 12.5 minutes.</li>
+schedule.</strong> Five reboots today.</li>
 <li><strong>May the orchestrator install the <code>@reboot</code>
 crontab line there?</strong> Still refused by this session's permission
-policy. The line is in the job's calendar entry.</li>
-<li><strong>X-027's fork</strong> — finish <code>l7s1</code> alone,
-re-run six arms, or publish 5-of-6. Until then hyperlolipop has nothing
-designed to run.</li>
-<li><strong>X-012</strong> — no queue file, and
-<code>wsd_cooldown_beta2</code> admits on a voided quantity.</li>
+policy; the card has now spent 74 + 17 + 30 minutes dark waiting for a
+session to notice.</li>
+<li><strong>X-027's fork</strong> — until it is answered hyperlolipop
+has nothing designed to run.</li>
+<li><strong>X-012</strong> — no queue file; one arm admits on a voided
+quantity.</li>
 <li><strong>Two <code>EXPERIMENTS.md</code> registers</strong>
 (<code>main</code>'s <code>X-0xx</code>; <code>neg/regulariser</code>'s
-<code>NEG-x</code>), neither merged.</li>
+<code>NEG-x</code>), unmerged.</li>
 </ol>
 <hr />
 <h2 id="6--what-is-not-claimed">6 — What is NOT claimed</h2>
 <ul>
-<li><strong>No result is read.</strong> <code>sched-ep50</code>'s
-terminal checkpoint exists and nothing has scored it; the
-<code>s37-k8-pilot</code> artifact is complete and unread here, as is
-<code>s37-tuned-pilot-s1</code>'s.</li>
-<li><strong>The top:1 VRAM risk is not a measurement.</strong> 16,592
-MiB is what the 4090's allocator reserved for a <code>v3</code> pass;
-the requirement could be lower, and the 18:32Z hand-off will say
-which.</li>
-<li><strong>The <code>sched-wsd</code> ETA spans two bases 5 h
-apart</strong>, and this deck does not choose between them.</li>
-<li><strong>The <code>s37-k16-pilot-s1</code> ETA is compute, not a
-clock time.</strong></li>
+<li><strong>No result is read.</strong> <code>s37-k16-pilot</code>'s
+artifact completed this pass and joins <code>sched-ep50</code>,
+<code>s37-k8-pilot</code> and <code>s37-tuned-pilot-s1</code> as
+finished and unread here.</li>
+<li><strong><code>s37-v3-tuned-c</code> fitting is provisional</strong>
+— three minutes of residency, no checkpoint yet.</li>
+<li><strong>Its ETA is derived from another card's rate</strong>, not
+measured on its own.</li>
 <li><strong>No threshold moved, no <code>[m]</code> figure was edited,
-no report was emitted.</strong> The repository edits this pass are this
-deck, its HTML, and two dated notes in <code>plan/EXPERIMENTS.md</code>
-(X-042's fourth reboot; X-048's design split).</li>
+no report was emitted.</strong> Repository edits: this deck, its HTML,
+and X-042's dated note (fifth reboot).</li>
 </ul>
 </div></div></body>
 </html>
