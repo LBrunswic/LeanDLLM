@@ -147,10 +147,12 @@ say "5. data_root layout and the staged data"
 mkdir -p "$DATA"/{locks,logs,pm/queues,runs,data,quarantine}
 ( cd "$DATA" && sha256sum --quiet -c STAGED.sha256 ) || die "staged data fails its checksums — re-run the stage step on node1"
 ok "$(wc -l < "$DATA/STAGED.sha256") staged files verify against node1's manifest"
-for need in shards/corpus_v2 shards/corpus_v2s shards/corpus_v3 lean/env_names_v1.tsv; do
+for need in shards/corpus_v2 shards/corpus_v2s shards/corpus_v3 lean/env_names_v1.tsv \
+            corpus/extract_v2/records.jsonl corpus/deps_v3/deps.jsonl corpus/hypo_v1/hypo.jsonl \
+            corpus/v3d/extract/records.jsonl corpus/v3d/deps/deps.jsonl corpus/v3d/hypo/hypo.jsonl; do
   [ -e "$DATA/$need" ] || die "missing $DATA/$need"
 done
-ok "shards corpus_v2 / corpus_v2s / corpus_v3 and lean/env_names_v1.tsv present"
+ok "shards, env_names_v1.tsv, and the corpus inputs every shard names (records, deps, hypo bank) present"
 
 # ─────────────────────────────────────────────────────────────────────────────────────────────────
 say "6. repo: hooks, and a bare-interpreter import"

@@ -13,8 +13,14 @@
 #   shards/corpus_v2 (78 MB), shards/corpus_v2s (81 MB), shards/corpus_v3 (116 MB)
 #   tok/ (48 KB), lean/env_names_v1.tsv (37 MB — a Lean-DISABLED host still needs it, doc/fleet.md §7b)
 #   data/ceiling_v1 (1.1 GB — the heldout600 populations every sampler screen draws from)
-# NOT staged: corpus/ (5.2 GB on top) and any checkpoint. A run's checkpoints move only as complete
-# `.pt` + `.meta.json` + `.done` triples, and only when a design says which run goes where.
+#   corpus/{extract_v2,deps_v3,hypo_v1,v3d} (5.2 GB) — REQUIRED, and the first version of this script
+#     said otherwise. A training run AND a held-out pass both resolve the shard's corpus inputs
+#     (`records.jsonl`, `deps.jsonl`, the hypothesis bank) and refuse unless their sha256 matches
+#     what the shard recorded: both first launches here died in seconds on
+#     `cannot resolve the corpus inputs this shard names` (2026-09-21 23:05Z). ws-rtx5080-top carries
+#     exactly these four directories.
+# NOT staged: any checkpoint. A run's checkpoints move only as complete `.pt` + `.meta.json` +
+# `.done` triples (the `.done` holds the `.pt`'s sha256), and only when a design says which run goes where.
 #
 # Idempotent: rsync skips what is already there, and the bundle is re-fetched rather than re-cloned.
 set -euo pipefail
@@ -23,7 +29,8 @@ HOST=ws-rtx5080-third
 SRC=/data/scmd
 REMOTE_REPO=/home/jiaming/LeanDLLM
 REMOTE_DATA=/home/jiaming/scmd
-ITEMS=(shards/corpus_v2 shards/corpus_v2s shards/corpus_v3 tok lean/env_names_v1.tsv data/ceiling_v1)
+ITEMS=(shards/corpus_v2 shards/corpus_v2s shards/corpus_v3 tok lean/env_names_v1.tsv data/ceiling_v1
+       corpus/extract_v2 corpus/deps_v3 corpus/hypo_v1 corpus/v3d)
 
 REPO=$(git -C "$(dirname "$0")" rev-parse --show-toplevel)
 BRANCH=$(git -C "$REPO" symbolic-ref --short HEAD)
