@@ -35,10 +35,12 @@ def fleet() -> Fleet:
 
 
 def test_the_committed_manifest_parses_and_declares_the_hardware_that_exists(fleet: Fleet):
-    """7 GPUs on 5 machines, surveyed 2026-09-06. A card added without a survey is a card the
-    dispatcher will place work on and the network will not find."""
-    assert len(fleet.machines) == 5
-    assert len(fleet.cards) == 7
+    """9 GPUs on 6 machines: the 7 surveyed 2026-09-06, plus `ws-rtx5080-third`'s two, surveyed by
+    the orchestrator on 2026-09-21 (both empty RTX 5080s, driver 580.126.09). `ws-rtx5080-bottom`
+    stays in the count although it is retired — it is declared, not scheduled. A card added without
+    a survey is a card the dispatcher will place work on and the network will not find."""
+    assert len(fleet.machines) == 6
+    assert len(fleet.cards) == 9
     assert {c.perf_class for c in fleet.cards} <= PERF_CLASSES
 
 
@@ -77,11 +79,19 @@ def test_every_card_in_the_manifest_is_provisioned(fleet: Fleet):
     the same service the old test gave, without pinning the answer to one afternoon's inventory.
     """
     unprov = [c.host_id for c in fleet.cards if c not in fleet.provisioned_cards()]
-    assert unprov == [], (
+    # UPDATED 2026-09-21, deliberately, in the commit that introduced both states — which is what
+    # the message below asks for. Two machines, for two different reasons:
+    #   ws-rtx5080-bottom — RETIRED by the maintainer ("Bottom should not be used anymore, jiaming
+    #     takes over on it") after seven reboots that day and two foreign GPU tenants (X-042).
+    #   ws-rtx5080-third  — its replacement, surveyed and NOT YET provisioned: its host TOMLs ship in
+    #     tools/provision/ws-rtx5080-third/hosts/ until tools/setup_ws5080_third.sh runs clean. The
+    #     commit that flips it must drop its two ids from this list and move the count to 7.
+    assert unprov == ["ws-rtx5080-bottom", "ws-rtx5080-gpu1",
+                      "ws-rtx5080-third", "ws-rtx5080-third-gpu1"], (
         f"{unprov} are declared in the manifest but not provisioned. That is a legitimate state — "
         "it is how idle capacity gets reported instead of forgotten — but it must be a deliberate "
         "one, so update this test in the commit that introduces it.")
-    assert len(fleet.provisioned_cards()) == 7
+    assert len(fleet.provisioned_cards()) == 5
 
 
 def test_only_lean_capable_cards_are_offered_for_verification(fleet: Fleet):
@@ -89,7 +99,11 @@ def test_only_lean_capable_cards_are_offered_for_verification(fleet: Fleet):
     campaign placed there fails hours in, after the sampling has already been paid for."""
     lean = {c.host_id for c in fleet.lean_cards()}
     assert "jiaming-US-Desktop-Infinite-RS" not in lean
-    assert {"node1", "ws-rtx5080-bottom", "ws-rtx5080-gpu1"} <= lean
+    assert "node1" in lean
+    # bottom carried a full Lean install (acceptance ladder R0-R6 green 2026-08-28) and is RETIRED,
+    # so it may no longer be offered for verification however capable it is. Retirement removes
+    # capacity: after 2026-09-21 only node1 and hyperlolipop can verify.
+    assert not ({"ws-rtx5080-bottom", "ws-rtx5080-gpu1"} & lean)
 
 
 def test_a_masked_card_selects_itself_with_both_variables(fleet: Fleet):

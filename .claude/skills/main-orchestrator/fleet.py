@@ -72,17 +72,22 @@ HOSTS: dict[str, dict[str, object]] = {
                  1: {"scmd_host": "ws-rtx5080-top-gpu1"}},
         "note": "two cards, 16 GB each. user is `ladmin`, not `jiaming`.",
     },
-    "ws-rtx5080-bottom": {
-        "ssh": "ws-rtx5080-bottom",
-        "hostname": "ws-rtx5080-bottom",
+    # `ws-rtx5080-bottom` is RETIRED (maintainer, 2026-09-21: "Bottom should not be used anymore,
+    # jiaming takes over on it") after seven reboots that day and two foreign GPU tenants — X-042.
+    # It is deliberately ABSENT from this table: a scan that listed it would report two idle cards
+    # the orchestrator must never fill. `config/fleet.toml` keeps it at `provisioned = false`.
+    "ws-rtx5080-third": {
+        "ssh": "ws-rtx5080-third",
+        "hostname": "ladmin-System-Product-Name",
         "python": "/home/jiaming/miniconda3/envs/scmd/bin/python",
         "repo": "/home/jiaming/LeanDLLM",
         "data_root": "/home/jiaming/scmd",
-        "gpus": {0: {"scmd_host": "ws-rtx5080-bottom"},
-                 1: {"scmd_host": "ws-rtx5080-gpu1"}},
-        "note": "GPU 0 permanently hosts a FOREIGN reranker (~2.8 GB, 0% util) — not ours, "
-                "leave it. GPU 1's scmd_host is `ws-rtx5080-gpu1`, which names neither the box "
-                "nor the card. X-042: this box rebooted twice in nine hours on 2026-09-18.",
+        "gpus": {0: {"scmd_host": "ws-rtx5080-third"},
+                 1: {"scmd_host": "ws-rtx5080-third-gpu1"}},
+        "note": "bottom's replacement, 2026-09-21. Hostname is a vendor default naming neither box "
+                "nor card — ALWAYS set SCMD_HOST. Provisioned by tools/stage_ws5080_third.sh (node1) "
+                "then tools/setup_ws5080_third.sh (on the box); until that runs clean there is no "
+                "python at the path above, and the scan says so.",
     },
     "hyperlolipop": {
         "ssh": "hyperlolipop",

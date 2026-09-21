@@ -1,0 +1,46 @@
+# ws-rtx5080-third-gpu1 — GPU 1 of the THIRD borrowed RTX 5080 box (ZeroTier 10.224.72.215, user `jiaming`).
+#
+# WHY THIS FILE EXISTS. The maintainer made this box available on 2026-09-21, the same day
+# `ws-rtx5080-bottom` was retired from the SCMD schedule and handed to jiaming (seven reboots that
+# day, and two foreign GPU tenants). This box is its replacement, not an addition to it.
+#
+# ITS HOSTNAME IS `ladmin-System-Product-Name`, WHICH NAMES NEITHER THE BOX NOR THE CARD. There is
+# deliberately no TOML under that name: it is a motherboard vendor's default and a second box of the
+# same make would resolve to it silently. **Always set `SCMD_HOST=ws-rtx5080-third-gpu1`** — the same convention every
+# GPU-1 card in the fleet already follows, applied here to GPU 0 as well.
+#
+# ONE HOST ID PER CARD (`doc/fleet.md` §2). Under `CUDA_VISIBLE_DEVICES=1` the second card is the only device the process
+# can see, so torch numbers it 0 — `index = 0` below is correct and looks wrong.
+#
+# WHAT MAY AND MAY NOT BE CLAIMED FROM HERE — as for the other 5080s: RTX 5080, sm_120 (Blackwell),
+# 16 GB, driver 580.126.09 at provisioning. Nothing produced here is an `[m] node1` figure, nothing
+# satisfies a `gpu24` attestation, and no wall-clock, MFU or peak-VRAM number from this host may go
+# near whitepaper §5.4. It may carry model-intrinsic quantities: held-out loss, MRR, NELBO, curves.
+# TORCH MUST BE cu128 OR NEWER — sm_120 fails at kernel launch, not at import, on an older wheel.
+#
+# `lean` is FALSE, as on `ws-rtx5080-top`: this host may train and score and may not verify.
+# It still needs `$data_root/lean/env_names_v1.tsv` (`doc/fleet.md` §7b), which the setup stages.
+
+[host]
+name = "ws-rtx5080-third-gpu1"
+role = "borrowed-gpu"
+# 125 GB measured by `free -g` at provisioning, 24 logical CPUs. Two cards share it.
+ram_gb = 125
+
+[paths]
+data_root = "/home/jiaming/scmd"
+
+[lean]
+enabled = false
+
+[gpu]
+index = 0
+name = "NVIDIA GeForce RTX 5080"
+vram_gb = 16
+tiers_allowed = ["micro", "pilot40m", "pilot40m-v3", "pilot40m-screen"]
+lock_path = "/home/jiaming/scmd/locks/gpu1.lock"
+intruder_poll_s = 60
+
+[dashboard]
+bind = "127.0.0.1"
+port = 8789
