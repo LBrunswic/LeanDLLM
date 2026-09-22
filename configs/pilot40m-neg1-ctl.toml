@@ -1,0 +1,50 @@
+# pilot40m-neg1-ctl — THE CONTROL OF X-034 (NEG-1), the weight-negation regulariser run.
+#
+# THE ARM IS THIS FILE PLUS A `[perturb]` TABLE, AND NOTHING ELSE. That table does not exist until
+# X-033 lands, which is why this config carries the control only and X-034 is `CODE NONE`. X-033
+# must add `[perturb]` OMITTED AT ITS DEFAULT, so this file's `config_hash` is unchanged by the
+# landing; `tests/unit/test_neg1_prereg.py` pins the hash so the landing is checked, not assumed.
+#
+# EVERY VALUE BELOW WAS VALIDATED 2026-09-21 AND IS PINNED IN `tests/fixtures/neg1_prereg.json`.
+# The reasoning is `doc/negation-restart.md` Part II, NEG-1. In one line each:
+#
+#   BASE = `pilot40m-tuned.toml` (beta2 0.999). The base must OVERFIT for a regulariser to have
+#     anything to act on, and this is the one measured to: `doc/lr-review-2026-09-20.md` s6 has it
+#     turning at epoch 49 while the beta2 0.95 control improves across its second half (z = -18.9).
+#     P17's catapult boundary was also measured on this run, which is what validates the fire's
+#     optimizer pulse below.
+#   SHAPE = WSD, decay_frac 0.2, linear — the schedule round's X-029 shape. It is the only schedule
+#     under which the fires are exchangeable: printed from `LrSchedule`, the fires at epochs 20..140
+#     all sit at exactly peak LR, where a 200-epoch cosine puts nine fires at nine different rates
+#     (0.98x down to 0.12x) and a 100-epoch cosine parks five of them at the floor.
+#   EPOCHS = 200. The cooldown then begins at step 422,081 = epoch 160.000, which is why the fires
+#     stop at 140: every fire gets >= 20 epochs at peak to recover, and the 40-epoch cooldown is
+#     unperturbed and identical in both arms.
+#   CHECKPOINTS every 2 epochs, ALL 100 retained and pinned. `retain` is a sliding window, and the
+#     shipped 16 is what left the S17 held-out curve with a 69-epoch hole. Every fire step is a
+#     multiple of this interval, so each fire has a checkpoint at its own step. 100 x 940 MB = 94 GB.
+#
+# SEEDS: 0 and 1, the second by `--set seed=1` at launch. NEVER forward the seed to the offline
+# scorer: `heldout_design` takes `run_seed` from the config, so all four runs are scored under THIS
+# file at seed 0 — which reproduces design `6400b145b6c84fa5`, the one that measured the base's
+# turn, so NEG-1's curves join it directly.
+
+include = "pilot40m-tuned.toml"
+
+[run]
+epochs = 200
+
+[optim]
+schedule_shape = "wsd"
+decay_frac = 0.2
+decay_shape = "linear"
+cooldown_beta2 = 0.0
+# Declared at their defaults so `--set` can reach them (`apply_overrides(strict=True)` refuses to
+# create a key) — `schedule_total_steps = 0` means the full 200 x 2,638 = 527,600 steps.
+schedule_total_steps = 0
+dropout_dec = 0.0
+
+[ckpt]
+every_steps = 5276
+retain = 100
+pin_first = 100
