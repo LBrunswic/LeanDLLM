@@ -1,70 +1,83 @@
-# Orchestrator deck — 2026-09-21 20:40Z
+# Orchestrator deck — 2026-09-22 07:35Z
 
 > *Analysis deck. Nothing here moves a `config/gates.toml` threshold, edits an `[m]` figure, or
 > emits a report. Every figure names the artifact it was reduced from.*
 
-Fifth pass of the day, same holder (`6c9b3efe`, node1), 120 minutes after the 18:35Z pass.
+Same holder (`6c9b3efe`, node1), re-registered at the start of this pass — its heartbeat had gone
+stale overnight (647 min) with no other claimant. **Fleet changes since the 20:40Z deck:**
+`ws-rtx5080-bottom` is **retired** (maintainer, 2026-09-21: *"jiaming takes over on it"*) and
+**`ws-rtx5080-third` is provisioned** in its place — `66b3966`, `68e2f6f`, `edbd0f6`, `957a263`.
 
-**If you read one thing: the box that keeps rebooting is `ws-rtx5080-bottom` — six times today —
-and it now also carries a second foreign GPU tenant.** `sched-ep50` is still scored nowhere.
+**If you read one thing: 3 cards are dark, and the one campaign with CODE READY arms that fit them —
+the noise-curriculum screen, X-049…X-051 — lives on an unmerged branch.** It needs one word from you
+(slide 5, item 1).
 
 ---
 
 ## 1 — Now
 
-**5 of 7 cards working.**
+**4 of 7 cards working.** (Seven now: bottom's two left the fleet, third's two joined.)
 
-| card | job | campaign | position at ~20:35Z | ETA (basis on slide 4) |
+| card | job | campaign | position at ~07:28Z | ETA (basis on slide 4) |
 |---|---|---|---|---|
-| node1:0 | `sched-wsd` (train) | schedule round arm 1 = **X-029** | step 26,966 / 263,800 | **~03:35Z 23 Sep** |
-| ws-rtx4090:0 | `heldout_loss s37-v3-pilot-s1` | **X-048**, `v3` | ckpt 12/50 | **~11:35Z 22 Sep** |
-| ws-rtx5080-top:0 | `heldout_loss s37-v2-control-s1` | **X-048**, `v2` | ckpt 46/50 | **~21:25Z today** |
-| ws-rtx5080-top:1 | `heldout_loss s37-v3-tuned-c` | **X-048**, `v3` | ckpt 3/50 | **~22:05Z 22 Sep** |
-| ws-rtx5080-bottom:1 | `heldout_loss s37-k16-pilot-s1` | **X-048**, `v2` | resumed at 37/50, 20:36:18Z | ~23:20Z **conditional** |
-| ws-rtx5080-bottom:0 | — **IDLE** | — | — | foreign reranker at 3,842 MiB leaves 12.46 GB; the pass allocates 13.88 GB |
-| hyperlolipop:0 | — **IDLE** | — | — | only designed candidate (X-027 `l7s1`) blocked on a fork |
+| node1:0 | `sched-wsd` (train) | schedule round arm 1 = **X-029** | step 110,056 / 263,800 | **~03:35Z 23 Sep** |
+| ws-rtx4090:0 | `heldout_loss s37-v3-pilot-s1` | **X-054**, `v3` | ckpt 40/50 | **~11:20Z today** — then **idle**, nothing queued behind it |
+| ws-rtx5080-top:0 | — **IDLE** since `s37-v2-control-s1` completed (~21:25Z) | — | — | nothing designed and unblocked placed; slide 5 |
+| ws-rtx5080-top:1 | `heldout_loss s37-v3-tuned-c` | **X-054**, `v3` | ckpt 23/50 | **~22:05Z today** |
+| ws-rtx5080-third:0 | — **IDLE** since `s37-k16-pilot-s1` completed 02:45Z | — | — | same |
+| ws-rtx5080-third:1 | `heldout_loss s37-v3-pilot` | **X-054**, `v3` | ckpt 15/50 | **~02:20Z 23 Sep** |
+| hyperlolipop:0 | — **IDLE** | — | — | X-027's `l7s1` still blocked on its fork; cannot join a pilot family |
 
 ---
 
-## 2 — Since the 18:35Z pass
+## 2 — Since the 20:40Z pass
 
-**Died — sixth time today.** `ws-rtx5080-bottom` **rebooted at 18:50Z** (`last reboot`: 14:50
-local), 24 minutes after the previous relaunch, killing `s37-k16-pilot-s1` at **37/50** — it had
-banked one checkpoint. The card then sat dark **1 h 46 m** until this pass. Reboots today: **08:31Z,
-09:47Z, 10:39Z, 15:42Z, 17:56Z, 18:50Z.**
+**Completed.**
+- **`s37-k16-pilot-s1` — 02:45Z, on third:0**, 50/50, artifact `~/scmd/data/heldout_loss/s37-k16-pilot-s1.json`
+  on ws-rtx5080-third. Its first 37 checkpoints were scored on bottom and the last 13 on third under
+  one design (`6400b145b6c84fa5`); every moved `.pt` matched its `.done` sha256. **With it the `v2`
+  half of the held-out family is complete across all eight arms.** 40 minutes past its ETA: third ran
+  **1,015 s/ckpt** against the 756 s bottom and top ran — both third cards were busy, and the next
+  ETA on that box uses its own rate.
+- **`s37-v2-control-s1` — ~21:25Z, on top:0**, artifact on ws-rtx5080-top. Its chain had nothing after
+  it, so top:0 has been dark since.
 
-**Something new on that box.** At 20:26:47Z a **foreign `ollama` `llama-server`** (uid 166535,
-models under `/home/viking/.ollama`) loaded **4,470 MiB onto GPU 1** — our card. That left 11.2 GB
-free against the pass's 13.88 GB. It unloaded within ~10 minutes. It is somebody else's service and
-was not touched; but a pass started into it would OOM, and a guard that retries on failure would burn
-its attempts doing so.
+**Moved / launched (21–22:05Z, on the maintainer's "Launch jobs on 5080-third").** `s37-k16-pilot-s1`
+off the retired box, and `s37-v3-pilot` off ws-rtx4090's chain (its wrapper stopped, the running pass
+untouched). First launch refused in seconds on unstaged corpus inputs — fixed in `68e2f6f`, 280 files
+re-verified. Nothing ran on bad data.
 
-**Repaired.** The guard script was **amended** — before each attempt it now waits until GPU 1 has
-≥ 14.5 GB free, logging once when it starts waiting. The previous version is preserved at
-`~/scmd/quarantine/heldout-k16s1-guard.sh.v1-no-vram-wait`. Relaunched 20:34:18Z; it logged
-`waiting: GPU1 free 11233 MiB`, the runner unloaded, and **attempt 1 began at 20:36:18Z** (12.4 GB,
-99%). Six deaths, and the artifact has resumed intact after every one.
+**Died.** Nothing. No reboot on any host (uptimes 26–42 days; third 31).
 
-**Measured rather than derived.** `s37-v3-tuned-c` has written three checkpoints at **1,954–1,955 s
-each** — the 18:35Z deck's derived 1,955 s was right, and its ETA is now measured.
-
-**Completed / launched.** Nothing completed; nothing new launched.
+**Repaired in the register.** `main` merged the negation programme (`60dd41d`), **which resolves the
+two-register collision** flagged every pass until now: `NEG-0/1/2` are X-033/X-034/X-035 in the one
+register. Merging it here surfaced an **id collision**: this branch had drafted the held-out family as
+X-048, `main` had meanwhile given X-048 to a different row, and X-049…X-053 are taken on an unmerged
+branch — so the family enters the shared register as **X-054**, with a note. Every earlier deck and
+calendar entry that says "X-048" for the held-out family means X-054.
 
 ---
 
 ## 3 — Campaigns
 
-**The schedule round — node1.** Arm 4 done; arm 1 `sched-wsd` at step 26,966, running ~7,700
-steps/h. **Arm 4's scoring is still scheduled nowhere** — decision 1.
+**Schedule round — node1.** `sched-wsd` at 7,637 steps/h, exactly its sibling's rate. `sched-ep50`'s
+scoring is **still scheduled nowhere** (slide 5, item 2).
 
-**X-048.** `v2` design: six done, two running (`s37-v2-control-s1` 46/50, `s37-k16-pilot-s1` 37/50) —
-the `v2` half closes tonight if bottom holds. `v3` design: `s37-v3-pilot-s1` 12/50 and
-`s37-v3-tuned-c` 3/50 running, `s37-v3-pilot` queued. The `v3` half runs to ~23 Sep.
+**X-054 — held-out family.** `v2` design: **8 of 8 done.** `v3` design (`310bafee303fa203`): three
+passes running — `s37-v3-pilot-s1` 40/50, `s37-v3-tuned-c` 23/50, `s37-v3-pilot` 15/50 — nothing
+queued behind them. The family ends ~02:20Z 23 Sep.
 
-**X-042 — ws-rtx5080-bottom.** Six reboots and now two foreign tenants (a reranker on GPU 0, an
-on-demand `ollama` runner on GPU 1). X-042's note records both.
+**Negation programme — X-033…X-035, now on `main`.** X-033 (the `[perturb]` instrument) **CODE NONE**;
+X-034 (the 200-epoch arms) blocked on it; X-035 **CODE READY but deferred by you on 2026-09-19** and
+node1-only by design (the source checkpoint's card is part of the pairing). None is placeable.
 
-**Unchanged:** X-012, X-027, X-022.
+**Noise curriculum — X-049…X-053, on `worktree-bridge-cse_0137nd…`, unmerged.** Pre-registered before
+any run (`97a8df9`, `tests/fixtures/tcurr_prereg.json`); every screen arm CODE READY. The screen is
+**three batches — `tcurr_screen`, `_s1`, `_s2` — one seed per card, 10 arms × 21,104 steps each.** No
+`tcurr` run exists on any card. The same branch filed **GAP-M5-014: a real `MdlmObjective` run does
+not resume bitwise** — which matters for any multi-hour batch on a borrowed box.
+
+**Unchanged:** X-012 / X-048 (`wsd_cooldown_beta2`'s voided trigger), X-027, X-022.
 
 ---
 
@@ -72,37 +85,39 @@ on-demand `ollama` runner on GPU 1). X-042's note records both.
 
 | job | ETA | basis |
 |---|---|---|
-| `sched-wsd` | **~03:35Z 23 Sep** | **completed sibling, same card** (`sched-ep50`, 7,634 steps/h incl. eval); 236,834 steps remain. The queue's own 1.64 d says ~08:25Z 23 Sep — both quoted |
+| `sched-wsd` | **~03:35Z 23 Sep** | **measured, this run**: 110,056 steps in 14.41 h = 7,637 steps/h — the same as its completed sibling `sched-ep50` (7,634). The queue's 1.64 d would say ~08:25Z; the run itself now says 03:35Z |
 | then `sched-drop01` → `sched-lr1e4` | ≈ 14:15Z 24 Sep → ≈ 00:50Z 26 Sep | sibling basis, chained |
-| `s37-v3-pilot-s1` | **~11:35Z 22 Sep** | **measured**: 1,424 s/ckpt; 38 remain |
-| then `s37-v3-pilot` | ~07:20Z 23 Sep | 50 × 1,424 s |
-| `s37-v2-control-s1` | **~21:25Z today** | **measured**: 770 s/ckpt; 4 remain |
-| `s37-v3-tuned-c` | **~22:05Z 22 Sep** | **measured, this job, now**: 1,954–1,955 s/ckpt; 47 remain |
-| `s37-k16-pilot-s1` | ~23:20Z **conditional** | 756 s/ckpt measured; 13 remain = 2.7 h of compute, on a box that rebooted six times today |
+| `s37-v3-pilot-s1` | **~11:20Z today** | **measured**: 1,423 s/ckpt; 10 remain |
+| `s37-v3-tuned-c` | **~22:05Z today** | **measured**: 1,957 s/ckpt; 27 remain |
+| `s37-v3-pilot` | **~02:20Z 23 Sep** | **measured on this card**: 1,946 s/ckpt; 35 remain |
 
 ---
 
 ## 5 — Decisions waiting on the maintainer
 
-1. **Where, and whether, `sched-ep50` gets scored.** The queue places it on node1, busy until ~23
-   Sep. Wait for a gap, move ~24 GB of checkpoints elsewhere, or pause the round.
-2. **ws-rtx5080-bottom: diagnose, or take it out of the schedule.** Six reboots today; non-ECC; and
-   now shared on both cards with services we do not own.
-3. **May the orchestrator install the `@reboot` crontab line?** Refused by this session's permission
-   policy. Dark time today waiting for a session to notice: **74 + 17 + 30 + 106 minutes.**
-4. **X-027's fork** — until answered, hyperlolipop has nothing designed to run.
-5. **X-012** — no queue file; one arm admits on a voided quantity.
-6. **Two `EXPERIMENTS.md` registers**, unmerged.
+1. **Launch the noise-curriculum screen (X-049…X-051) on the free cards?** It is the only CODE READY,
+   pre-registered, unblocked work that fits them, and its own rule — one seed per card, a whole batch on
+   one card — maps onto them exactly: `tcurr_screen` → **third:0**, `_s1` → **top:0**, `_s2` →
+   **ws-rtx4090 at ~11:20Z**. Not done unilaterally, for three reasons: its design exists **only on an
+   unmerged branch**, whose session may be about to launch it itself (a double launch is the one thing
+   this role exists to prevent); the same branch just filed **GAP-M5-014** (no bitwise resume); and it
+   is ~40 GPU-hours per card of someone else's campaign. One word and it goes on.
+2. **`sched-ep50`'s scoring** — still nowhere. Its queue names node1 (busy to ~23 Sep); held-out loss is
+   card-independent, so third:0 or top:0 could take it today if you allow it.
+3. **X-027's fork** — hyperlolipop still has nothing designed to run.
+4. **X-048 (`wsd_cooldown_beta2`)** — its trigger reads a voided instrument; unchanged.
+5. **X-035** — deferred by you on 2026-09-19; it will not be drained without you re-confirming.
+
+**Resolved since the last deck:** the two-register collision (by `main`'s merge of the negation
+programme), ws-rtx5080-bottom's fate (retired), and the `@reboot` question (moot with the box gone).
 
 ---
 
 ## 6 — What is NOT claimed
 
-- **No result is read.** Finished and unread: `sched-ep50`, `s37-k8-pilot`, `s37-tuned-pilot-s1`,
-  `s37-k16-pilot`.
-- **The ollama runner's schedule is unknown.** It loaded and unloaded once; this deck does not know
-  when it will next load, and the guard only protects the *start* of an attempt, not a pass already
-  running when it loads.
-- **The `s37-k16-pilot-s1` ETA is compute, not a clock time.**
-- **No threshold moved, no `[m]` figure was edited, no report was emitted.** Repository edits: this
-  deck, its HTML, X-042's dated note. The guard amendment is on the host, outside the repository.
+- **No result is read.** Completed and unread: `sched-ep50`, `s37-k8-pilot`, `s37-tuned-pilot-s1`,
+  `s37-k16-pilot`, `s37-v2-control-s1`, `s37-k16-pilot-s1`.
+- **X-054's row is this role's**, not a pre-registration; it records what ran, not what it means.
+- **The noise-curriculum per-card cost (~40 h) is derived, not measured**: 10 arms × 21,104 steps at
+  the 5080 pilot rate implied by `sched-ep50`'s 7,634 steps/h on node1 scaled by the 5080's ~1.4×.
+- **No threshold moved, no `[m]` figure was edited, no report was emitted.**
