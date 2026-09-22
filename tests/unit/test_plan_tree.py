@@ -55,7 +55,14 @@ LINK = re.compile(r"\[(?P<text>[^\]]*)\]\((?P<target>[^)]+)\)")
 #: Longest branch FIRST — alternation is leftmost-first, so `[0-9]` leading makes `S10`
 #: match as `S1` and every two-digit stage read as unclaimed. The pre-P10 pattern had
 #: `1[0-8]` first for exactly this reason.
-_S: str = r"S(?:3[0-9]|2[0-9]|1[0-9]|[0-9])[bc]?"
+#:
+#: 2026-09-11: THE SAME CAP, A THIRD TIME. The hand-extended alternation stopped at 39 by
+#: construction, and P16 schedules S40-S43 — which would have matched as `S4`, a stage P2 already
+#: claims, so `test_every_pre_registered_stage_is_claimed_by_exactly_one_phase` would have failed
+#: on a DOUBLE CLAIM and sent the next reader looking at the table instead of at this line. The
+#: bound is now two digits rather than a list that needs editing again at S50, which is also what
+#: `.githooks/commit-msg` was widened to in the same phase.
+_S: str = r"S(?:[1-9][0-9]|[0-9])[bc]?"
 STAGE = re.compile(_S)
 
 
@@ -72,10 +79,10 @@ def _phase_rows() -> list[tuple[str, str, list[str]]]:
 
 def test_every_phase_in_the_table_has_its_four_support_documents():
     rows = _phase_rows()
-    assert len(rows) == 16, (
-        f"expected sixteen phases in plan/plan.md's table (P0-P13 build, P14 tunes, P15 is the "
-        f"2026-09 round), parsed {len(rows)}. If this drops, check PHASE_ROW before checking the "
-        f"table — the parser has narrowed silently once already."
+    assert len(rows) == 17, (
+        f"expected seventeen phases in plan/plan.md's table (P0-P13 build, P14 tunes, P15 is the "
+        f"2026-09 round, P16 is corpus_v5), parsed {len(rows)}. If this drops, check PHASE_ROW "
+        f"before checking the table — the parser has narrowed silently once already."
     )
     missing = [
         f"{phase}: {d}/{doc}"

@@ -1,0 +1,205 @@
+# corpus_v5 — the rolling release
+
+**Decided 2026-09-20 (maintainer).** corpus_v5 ships as a series rather than a single freeze. Each
+release is a shard directory under `$data_root/shards/`, a `corpus_id` that folds every input, and a
+row in the table below. Nothing here supersedes `[S43]`: the freeze block still decides
+`ambient_version`, the temporal cut and the eval pin, and a release is only a release once
+`scoreboard verify` can re-derive the report that names it.
+
+| release | geometry (`lt` x `ly` x `lp` x `K`) | what it is for | state |
+|---|---|---|---|
+| **v5a** | 128 x 384 x 80 x 64 — the frozen constants | the corpus the pilot trains on, at the geometry every earlier corpus was built at, so a v2/v3/v5a comparison varies the DATA and nothing else | built 2026-09-20 |
+| **v5b** | wide (below) | the corpus experiments select from: geometry and `K` questions become a row filter instead of a six-hour rebuild | spec below |
+
+## Why two, and what a "selection" is allowed to mean
+
+`build_examples` has exactly three drops that read the geometry — `len(target) > lt`,
+`len(proof) > ly`, `|deps| > k_max` — and one field that does not drop at all: `lp` truncates a
+slot's REST by PREFIX (`toks[:lp - name_lp]`). Every other drop reads the records, the deps or the
+tokenizer: `n_no_deps`, `n_unrenderable_premise`, `n_self_cite`, `n_below_target`, the sorry screen,
+the `<unk>` refusal, the cross-source loser. So:
+
+> **A shard built at a wide geometry contains every row a narrower build would emit, and the
+> narrower corpus is that row set plus a prefix truncation.**
+
+That is a claim, so it is tested rather than asserted. `scmd.data.shard.geometry_selection` is the
+one definition of the rule (`tests/unit/test_data_geometry_filter.py` pins the asymmetry, the
+boundary — a row exactly at a budget is KEPT, because the build's test is `>` — and the refusal to
+widen). `tools/corpus/v5_filter.py --verify-against <narrow shard>` checks the selection against a
+build actually run at the target geometry, over the same blocks, and compares as a MULTISET because
+`decls.txt` carries duplicate names by construction.
+
+**What a selection cannot do.** A different tokenizer is different token ids, and no shard makes
+that a filter. `tools/corpus/v5_budget_fit.py` answers the question a tokenizer change actually
+asks — "how much would I keep" — in one pass over `records.jsonl` with no build, so the rebuild is
+a decision taken on a number. A different premise style, ambient version or source list is likewise
+a rebuild, and each of them already moves `corpus_id` by construction.
+
+| change | selection over v5b | rebuild |
+|---|---|---|
+| `lt`, `ly`, `k_max` narrower | yes — rows drop | — |
+| `lp` narrower | yes — slots truncate by prefix | — |
+| `lt`/`ly`/`lp`/`k_max` WIDER than v5b | refused, loudly | yes |
+| filter by `|BASE|`, slot length, span count | yes — the metrics sidecar | — |
+| different tokenizer | no | yes (~6 h; price it with `v5_budget_fit.py` first) |
+| different premise style / ambient / sources | no | yes |
+
+## The metrics sidecar
+
+`tools/corpus/shard_metrics.py --shard <dir>` writes `metrics.u16` + `metrics.json`: six `uint16`
+columns per row in `decls.txt` order — `target_len`, `proof_len`, `n_premises`,
+`max_premise_len`, `sum_premise_len`, `n_spans` — derived from the ragged offsets alone. 4.7 MB and
+0.4 s for 392,087 rows, so any predicate over the corpus is a numpy expression rather than a pass
+over 300 MB of token arrays. Selections bind to `corpus_id` AND to `decls.txt`'s sha256, and are
+POSITIONAL: a `{name: index}` map is wrong on this corpus and the project has paid for that lesson
+twice.
+
+### The control, run 2026-09-20
+
+Two builds over the SAME 3,000 modules — stratified across all four sources, because `--limit`
+takes a PREFIX and a prefix of this corpus is P2M only, which makes the per-source temporal split
+refuse with an empty test side — then the wide one filtered to the narrow geometry:
+
+| | rows |
+|---|---:|
+| narrow build (128 x 384 x 80 x 64), `corpus_id a05e1a50e2a5ef0a` | 26,795 |
+| wide build (1024 x 2048 x 160 x 128), `corpus_id 3b30ce48d4c62f79` | 27,673 |
+| **selection of the wide shard at the narrow geometry** | **26,795** |
+| multiset equality of the two name lists | **True** |
+
+Drops charged by the selection: `over_lt` 852, `over_ly` 26, `over_kmax` 0 — and **1,552 of the
+kept rows carry a slot the narrow `lp` truncates**, which the wide shard holds in full. So v5b is
+not only more rows, it is more of each row.
+
+Reproduce: `bash /tmp/geom_equiv.sh` (the two builds and the check), or directly —
+
+```
+python tools/corpus/shard_metrics.py --shard <wide>
+python tools/corpus/v5_filter.py --shard <wide> --lt 128 --ly 384 --lp 80 --k-max 64   --verify-against <narrow>
+```
+
+`shard_metrics.py` opens the shard with `check_geometry=False`, and that is deliberate: every slice
+it takes is offset-driven, so it never reads the checkout's constants. The guard it opts out of
+exists for a consumer that ASSEMBLES at those constants (S6 moved `Lp` 32 -> 64 and a reader took
+32 tokens of a 64-token slot); the training path builds its own reader and still gets the refusal.
+A wide shard has to be measurable by the checkout that built it, or v5b cannot exist.
+
+## The fit curve that chose v5b's geometry
+
+`tools/corpus/v5_budget_fit.py`, ms16k, all 679,312 theorem/lemma blocks of the v9 extraction,
+152 s **[m]** node1 2026-09-20 (`/data/scmd/data/s43_v1/budget_fit_ms16k.json`):
+
+| source | n | LT<=128 | LT<=384 | LT<=768 | LT<=1024 | LY<=384 | LY<=1024 | LY<=2048 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| flt_p2m | 453,829 | 0.776 | 0.954 | 0.980 | **0.986** | 0.892 | 0.966 | **0.987** |
+| mathlib | 180,289 | 0.991 | 0.999 | 1.000 | **1.000** | 0.993 | 0.999 | **1.000** |
+| flt_theorems | 29,512 | 0.267 | 0.650 | 0.816 | **0.864** | 1.000 | 1.000 | **1.000** |
+| flt_definitions | 15,682 | 0.958 | 0.996 | 0.999 | **1.000** | 0.973 | 0.996 | **0.999** |
+
+Joint over all sources: 128x384 **0.790**, 256x512 0.896, 384x1024 0.942, 512x1536 0.960. The
+`Theorems` shims are the outlier in `LT` because a shim's statement IS the theorem its solution
+proves, and they are the population `LT` costs the most to keep.
+
+## v5a — the current release
+
+Built 2026-09-20 on node1 from the canonical v9 extraction (68,440 modules over four sources at
+`leanprover/lean4:v4.33.1`), with S7b's hypothesis bank extended to corpus_v5's untyped premises,
+the `[S43]` per-source temporal cut, and the frozen eval populations forced test-side.
+
+## v5b — the wide release
+
+**Geometry: `lt = 8192`, `ly = 16384`, `lp = 256`, `k_max = 208`** — as wide as the format allows,
+so that the geometry stops being a decision this build takes on a later arm's behalf.
+
+**This supersedes the `1024 x 2048 x 160 x 128` this section specified until 2026-09-20, and the
+sentence that justified it was wrong on its own terms**: it read *"`k_max = 128` is the widest the
+label alphabet allows (`d_max = 208` bounds it)"*, which states the bound and then does not take
+it. `D_MAX` is 208, `ShardGeometry.check` refuses only `out_dim(vocab, k_max) >= 65536`, and
+`16384 + 208` clears it — so 208 was always available and 128 was leaving an arm unreachable for no
+reason. The shard on disk and `doc/corpus-v5-handout-2026-09-20.md` both carried the wider figure
+while this file carried the narrower one; the artifact is the authority and the doc is corrected to
+it.
+
+The narrower rung is still the right READING of the fit table — FLT's `P2M/Sol` keeps 98.6% of
+targets at `lt = 1024` and the next rung buys tenths of a point — but that argument prices which
+geometry to TRAIN at, and v5b is not trained on. It is the superset every narrower corpus is
+selected from, so its only job is to leave nothing out: `lt`/`ly` sit above even the `Theorems`
+shims' tail, `lp = 256` is above the p99 of the untruncated slot distribution, and `k_max` is at
+the ceiling. A narrowing from here is a real choice rather than a recovery from a truncation
+already taken.
+
+Same inputs and same code as v5a: the v9 extraction, the bank, the per-source temporal cut, the
+frozen eval populations forced test-side. `corpus_id` moves by construction, because `build_config`
+folds the geometry. The invocation is `/tmp/build_v5.sh v5b` — arguments literal or from a bash
+array, never an unquoted variable: both relaunches on 2026-09-20 died in the first second on an
+unquoted `$COMMON` in **zsh**, which does not word-split a parameter expansion, so argparse got the
+whole string as one argument. It went unnoticed for two hours because the launcher counted matching
+processes instead of reading the log. Check a launch by reading its log.
+
+## What corpus_v5a is made of
+
+Every emitted row attributed to its source and subject (`$data_root/data/s43_v1/v5_provenance.json`,
+558,478 rows, 0 unattributed) **[m]** node1 2026-09-20:
+
+| source | rows | share |
+|---|---:|---:|
+| FLT local helpers (inside `P2M/Sol` files) | 338,707 | 60.6% |
+| mathlib `db584cd6` | 190,328 | 34.1% |
+| FLT `Definitions` | 16,002 | 2.9% |
+| FLT `Theorems` shims | 7,808 | 1.4% |
+| FLT `theorem solution` | 5,633 | 1.0% |
+
+FLT's rows carry 351 distinct subject areas, taken from the solution file each row lives in:
+ModularCurve 97,158 · AutomorphicForm 43,216 · LanglandsTunnell 34,806 · CerednikDrinfeld 21,045 ·
+AlgebraicGeometry 20,657 · AlgebraicCurve 17,041 · CuspForm 9,573 · WeierstrassCurve 8,953 ·
+NumberField 8,165 · QuaternionAlgebra 4,589. mathlib's own: Algebra 30,673 · Analysis 20,764 ·
+Data 19,200 · Topology 17,957 · CategoryTheory 15,847 · RingTheory 14,163.
+
+**A local helper is mathematical development, not scaffolding**, and an earlier draft of this
+document called it "auxiliary steps", which the measurements do not support: 89.71% have a distinct
+proof body, 84.78% cite at least one premise at a median of 4, and their tactic profile is `rw`-led
+where the solutions are `classical`-led (`[S41.thresholds]`). What IS true of them is narrower and
+still worth knowing: 65,041 are `private`, so they can never be premises elsewhere, and their
+subject label is their file's rather than their own.
+
+## v5c and beyond — the sources the 5x target needs
+
+**The maintainer's target (2026-09-20) is 5x corpus_v2 = 964,180 examples.** v5b's wide geometry is
+the last lever the sources on hand can pull; the rest is acquisition, and it was sized on
+2026-09-20 rather than estimated.
+
+`reservoir_cohort.py --toolchain-prefix leanprover/lean4:v4.33` over the Reservoir index: 227
+packages known to build at some v4.33, **118 at exactly `v4.33.1`** — corpus_v5's own toolchain, so
+one REPL binary serves all of them — of which 91 build AS COMMITTED. `source_audit.py` cloned and
+counted all 91 (0 failed); `source_admit.py` applied S19's rubric: **28 admitted, 63 rejected**,
+232,617 usable proof declarations, none of them mathlib (mathlib's own Reservoir entry is built at
+v4.33.0-rc2 and is not in this cohort — which crashed the admission pass on a division by
+mathlib's count until it was guarded).
+
+**One repository is 43% of that yield and is worth nothing — see WR-133.**
+`jcreedcmu/Noperthedron` contributes 101,064 proof declarations, 100,254 of them generated
+one-liners (`private theorem r_872814 : RangeOk getRow 975329 872814 872878 := by decide +kernel`,
+307 files under `KernelCaseAnalysis/Gen/`), private, premise-free and dropped by the degenerate
+screen. The corrected figure is **27 repositories, 131,553 usable proof declarations**, the largest
+being linglib 29,772, QuantumAlg 26,897, kolmogorov_complexity 13,137, VCVio 7,360, ix 6,866,
+formal_conjectures 5,997, Foundation 5,526, GameTheory 5,292, CompPoly 5,142, Arklib 5,060.
+
+| lever | examples | running total | x v2 |
+|---|---:|---:|---:|
+| v5a (built) | 558,478 | 558,478 | 2.90 |
+| v5b, wide geometry | *measuring* | ~690,000 | ~3.6 |
+| + 27 v4.33.1 sources | ~125,000 | ~815,000 | ~4.2 |
+| + the 4 negative controls S19 found are corpora (con-nf, equational_theories, analysis, formal-conjectures) | ~14,000 | ~829,000 | ~4.3 |
+| **remaining to 5x** | **~135,000** | 964,180 | 5.00 |
+
+The last ~135,000 has three candidates and each is a decision, not a task: **(a)** re-extract with a
+wider TARGET population — `def`/`abbrev`/`instance` blocks have NO deps rows today because the
+extraction ran `--population source_keyword`, so this is a REPL pass, not a filter, and it changes
+what a training example IS; **(b)** `openai/NavierStokesAndEuler` at v4.34.0-rc2, deferred at the
+pin decision, which needs a port or a third toolchain; **(c)** the 27 candidates at v4.33.0 /
+v4.33.0-rc1 / v4.33.0-rc2, which are a toolchain minor away and would need their own REPL.
+
+**The acquisition cost is the mathlib builds, not the clones.** Each source is its own workspace at
+its own manifest revision, and mathlib from source at v4.33.1 measured 1,847 s once. 27 sources
+sharing few revisions is the cheap case and 27 distinct revisions is ~14 CPU-hours before a single
+theorem is extracted — which is what `acquire.py --skip-build` exists to price.

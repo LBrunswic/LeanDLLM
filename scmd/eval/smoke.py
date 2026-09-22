@@ -229,7 +229,7 @@ def load_eval_model(cfg: Any, run_id: str, *, model_tier: str, device: str = "cu
 
 
 def contexts_for(decls: Sequence[str], *, records: Path, mathlib_root: Path,
-                 subdirs: Sequence[str] = ("Mathlib",)) -> dict[str, Any]:
+                 subdirs: Sequence[str] = ("Mathlib",), sources: Sequence[Any] = ()) -> dict[str, Any]:
     """`full_name -> the Lean context `lean_verifier` needs`, for an arbitrary set of declarations.
 
     Seven of the eight keys are in S2's `records.jsonl`; `header` is not, and is built by
@@ -288,7 +288,7 @@ def contexts_for(decls: Sequence[str], *, records: Path, mathlib_root: Path,
                     "wins the join and reads that host's tree.") from None
             rel = Path(*parts[len(parts) - 1 - parts[::-1].index(hit):])
         rows.append({**d, "file": str(rel)})
-    prepared = prepare_targets(rows, mathlib_root)
+    prepared = prepare_targets(rows, mathlib_root, sources=sources)
     keys = ("full_name", "source_name", "module", "stmt_source", "header", "prefix_source",
             "opens", "value_sep")
     # **A KEY PRESENT WITH VALUE `None` DEFEATS EVERY `.get(key, default)` DOWNSTREAM**, and

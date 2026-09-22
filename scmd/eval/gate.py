@@ -520,7 +520,7 @@ def _oracle_rows(prepared: Sequence[Mapping[str, Any]]) -> list[Any]:
 
 def run_oracle(rows: Sequence[Mapping[str, Any]], *, paths: Any, mathlib_root: Any, universe: Any,
                tokenizer: Any, vocab_size: int, rss_gb: float = 6.0,
-               corrupt: bool = False) -> dict[str, Any]:
+               corrupt: bool = False, sources: Sequence[Any] = ()) -> dict[str, Any]:
     """`eval.gold_oracle_pass1` — the 200 committed triples through render -> verify.
 
     Two things this does NOT do, both deliberate:
@@ -541,7 +541,7 @@ def run_oracle(rows: Sequence[Mapping[str, Any]], *, paths: Any, mathlib_root: A
     from scmd.eval.harness import gold_oracle, lean_verifier
     from scmd.lean.corpus import SessionCycler, prepare_targets
 
-    prepared = prepare_targets(rows, mathlib_root)
+    prepared = prepare_targets(rows, mathlib_root, sources=sources)
     oracle_rows = _oracle_rows(prepared)
 
     with SessionCycler(paths, rss_gb=rss_gb) as cyc:
@@ -620,7 +620,8 @@ def _run_candidates(session: Any, todo: Sequence[tuple[Any, str]], vf: Any,
 def verify_throughput(rows: Sequence[Mapping[str, Any]], *, paths: Any, mathlib_root: Any,
                       universe: Any, workers: int = 8, candidates_per_target: int = 32,
                       job_timeout_s: int = 1800, worker_rss_gb: float | None = None,
-                      pool_rss_gb: float | None = None) -> dict[str, Any]:
+                      pool_rss_gb: float | None = None,
+                      sources: Sequence[Any] = ()) -> dict[str, Any]:
     """`eval.verify_per_s` — verifications per second at `workers` REPL sessions, via `ReplPool`.
 
     A RE-measurement, not a carry-forward: `plan/P7-eval/caveats.md` §4 — the 1-5 s/check estimate
@@ -691,7 +692,7 @@ def verify_throughput(rows: Sequence[Mapping[str, Any]], *, paths: Any, mathlib_
     if pool_rss_gb is None:
         pool_rss_gb = DEFAULT_POOL_TOTAL_RSS_GB
 
-    prepared = prepare_targets(rows, mathlib_root)
+    prepared = prepare_targets(rows, mathlib_root, sources=sources)
     groups = _header_groups(_oracle_rows(prepared))
     m = max(1, int(candidates_per_target))
 

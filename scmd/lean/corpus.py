@@ -42,6 +42,7 @@ import bisect
 import json
 import os
 import re
+import tempfile
 import threading
 import time
 import tomllib
@@ -281,7 +282,8 @@ def heavy_slots_for(workers: int) -> int:
     return max(2, workers // 2)
 
 
-def schedule_files(files: Sequence[Path], *, heavy_bytes: int = HEAVY_SOURCE_BYTES) -> list[Path]:
+def schedule_files(files: Sequence[Path], *, heavy_bytes: int = HEAVY_SOURCE_BYTES,
+                   smallest_first: bool = False) -> list[Path]:
     """Order the work: heavy files INTERLEAVED through the light bulk, largest first within each.
 
     WHY NOT SIMPLY DESCENDING BY SIZE
@@ -301,6 +303,13 @@ def schedule_files(files: Sequence[Path], *, heavy_bytes: int = HEAVY_SOURCE_BYT
     reproducible schedule makes a partial run's contents reproducible too.
     """
     sized = [(p.stat().st_size, str(p), p) for p in files]
+    if smallest_first:
+        # MOST FILES PER HOUR, for a run that may be cut short (a wall-clock cap on rented compute):
+        # ascending by (size, path). The docstring's objection to a pure size order was the gate
+        # starving a queue of heavy files at the FRONT; ascending puts them at the END, where the
+        # cost is idle workers during the last phase rather than a stalled start. On FLT P2M this
+        # reaches ~80% of files in a third of the projected wall time (2026-09-13, GCP v5x).
+        return [t[2] for t in sorted(sized, key=lambda t: (t[0], t[1]))]
     heavy = [t[2] for t in sorted((t for t in sized if t[0] >= heavy_bytes),
                                   key=lambda t: (-t[0], t[1]))]
     light = [t[2] for t in sorted((t for t in sized if t[0] < heavy_bytes),
@@ -744,9 +753,49 @@ def corpus_files_by_source(sources: Sequence[CorpusSource], *,
 
 
 # ══ one file ═════════════════════════════════════════════════════════════════════════════════════
+
+def record_provenance(session: Any, src: Any) -> dict[str, Any] | None:
+    """What wrote this record, ON the record (WORK_REVIEW WR-128, 2026-09-19).
+
+    corpus_v5's P2M artifact was written by two REPL binaries (stock `559dfbb1…` for runs v2-v5, the
+    skeleton `c0e00824…` from v6) under one options fix, and no record said which — so a freeze
+    could not key on it and a node1 continuation under a host file pinning the OTHER binary would
+    have been indistinguishable in the file. The fix is a `provenance` object on every record and
+    deps row: the binary digest the host pins (which `available()` verified before the session
+    started), whether the skeleton serialisation was requested, the `lean_options` the source
+    appended, and the code revision when the tree carries one.
+
+    Returns None — and so the caller adds NO key — when the host pins no REPL binary, which is
+    every pre-v5 world: `deps_v3`/`extract_v3` lines, and the two legacy `corpus_id`s that depend
+    on them, stay byte-identical. That is the same omit-when-empty convention as `library`/`pin`.
+    """
+    paths = getattr(session, "paths", None)
+    sha = getattr(paths, "expect_repl_sha256", None) if paths is not None else None
+    if not sha:
+        return None
+    out: dict[str, Any] = {
+        "repl_binary_sha256": str(sha),
+        "repl_skeleton": bool(getattr(paths, "skeleton", False)),
+        "lean_options": [str(o) for o in (getattr(src, "lean_options", None) or ())],
+    }
+    commit = getattr(paths, "expect_repl_commit", None)
+    if commit:
+        out["repl_commit"] = str(commit)
+    code = os.environ.get("SCMD_CODE_SHA", "").strip()
+    if not code:
+        try:
+            code = ids.git_sha(repo_root())
+        except Exception:  # an exported tree (`git archive`) has no .git: the launcher that
+            code = ""      # exported it says which commit in $SCMD_CODE_SHA, or the key is absent
+    if code:
+        out["code_sha"] = code
+    return out
+
+
 def file_record(ex: FileExtract, *, source: str, rel_path: str, elapsed_s: float,
                 keep_decls: bool = True, library: str = "", pin: str = "",
-                degenerate_dropped: Mapping[str, int] | None = None) -> dict[str, Any]:
+                degenerate_dropped: Mapping[str, int] | None = None,
+                provenance: Mapping[str, Any] | None = None) -> dict[str, Any]:
     """One JSONL line: the counts S2 measures, plus the declarations S3/S4/S6 consume.
 
     Spans are stored as OFFSETS, not as text. `TacticSpan.src_slice` and `.tactic_src` together are
@@ -775,6 +824,7 @@ def file_record(ex: FileExtract, *, source: str, rel_path: str, elapsed_s: float
         "file": rel_path,
         **({"library": library} if library else {}),
         **({"pin": pin} if pin else {}),
+        **({"provenance": dict(provenance)} if provenance else {}),
         **({"n_degenerate_dropped": n_deg,
             "degenerate_dropped_closers": {k: deg[k] for k in sorted(deg)}} if n_deg else {}),
         "source_bytes": len(source.encode("utf-8")),
@@ -823,13 +873,82 @@ def _decl_record(d: Any) -> dict[str, Any]:
     return rec
 
 
+#: A header line: optional module-system modifiers, then `import`. Same modifier set as
+#: `env_cache._COMMAND_MODIFIERS` needs for mathlib's `public import` / `public meta import`.
+_IMPORT_LINE: Final = re.compile(r"^\s*(?:(?:public|meta|private)\s+)*import\s")
+
+
+class _ElaborationPath:
+    """Context manager behind `elaboration_path`; a class rather than `@contextmanager` so the
+    temporary copy's lifetime is explicit and the module's globals stay statically resolvable."""
+
+    def __init__(self, path: Path, src: Any) -> None:
+        self.path = path
+        self.opts = tuple(getattr(src, "lean_options", ()) or ())
+        self.tmp: str | None = None
+
+    def __enter__(self) -> Path:
+        if not self.opts:
+            return self.path
+        lines = self.path.read_text(encoding="utf-8").split("\n")
+        idx = [i for i, ln in enumerate(lines) if _IMPORT_LINE.match(ln)]
+        if not idx:
+            raise ValueError(f"{self.path}: lean_options set but the file has no import line to carry them")
+        last = idx[-1]
+        if "--" in lines[last] or "/-" in lines[last]:
+            raise ValueError(f"{self.path}: last import line carries a comment; lean_options would be swallowed")
+        lines[last] += "".join(f" set_option {o}" for o in self.opts)
+        fd, self.tmp = tempfile.mkstemp(prefix="scmd-opts-", suffix=".lean")
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            fh.write("\n".join(lines))
+        return Path(self.tmp)
+
+    def __exit__(self, *exc: object) -> None:
+        if self.tmp is not None:
+            try:
+                os.unlink(self.tmp)
+            except OSError:
+                pass
+            self.tmp = None
+
+
+def elaboration_path(path: Path, src: Any = None) -> _ElaborationPath:
+    """The path the REPL should elaborate: `path` itself, or a copy carrying `src.lean_options`.
+
+    WHY A COPY, AND WHY ON THE LAST IMPORT LINE. The REPL reads a file, not a lake target, so a
+    package's lakefile `leanOptions` never reach it (`CorpusSource.lean_options` has the measured
+    cost). The options cannot precede the imports, and a new line after them would shift every
+    REPL position below it — and positions are joined to the ORIGINAL source's line index for spans,
+    tactics and ident atoms. Lean's header ends at the first non-`import` token, so the options go
+    at the end of the last import line: no line number moves, only columns past the end of a line
+    that carries no declaration. The caller keeps reading the original text, so `source_sha256`,
+    `source_bytes` and every span are the file's own.
+
+    Refuses rather than guesses when the options cannot be placed safely: a file with no import
+    line, or whose last import line carries a comment that would swallow them.
+    """
+    return _ElaborationPath(path, src)
+
+
+#: Where a fused `extract_one` puts the deps record inside its return value. Private (leading
+#: underscore) and popped by `_absorb` before `records.jsonl` is written, so no record carries it.
+FUSED_DEPS_KEY: Final[str] = "_fused_deps"
+
+
 def extract_one(session: Any, path: Path, mathlib_root: Path, *,
                 file_timeout_s: int | None = None,
                 dump_timeout_s: int = DEFAULT_DUMP_TIMEOUT_S,
                 keep_decls: bool = True,
                 gate: HeavyGate | None = None,
-                src: Any = None) -> tuple[ReplResult, dict[str, Any] | None]:
+                src: Any = None,
+                deps_universe: Any = None,
+                deps_population: str = DEFAULT_TARGET_POPULATION) -> tuple[ReplResult, dict[str, Any] | None]:
     """Elaborate one file and reduce its reply to a record. Runs INSIDE a pool worker.
+
+    FUSED DEPS. With `deps_universe` set, the SAME reply also yields `deps_one`'s record, returned
+    under the private key `FUSED_DEPS_KEY` for the run loop to route to `deps.jsonl`. `resolve-deps`
+    re-elaborates every file with the identical `run_file` call only to read the infotree S2 already
+    had in hand; on corpus_v5's P2M that second pass is the same ~3,000 worker-hours again.
 
     Returns `(reply, record)`. The reply is handed back so `ReplPool` can classify a timeout or a
     crash as infrastructure rather than as a fact about mathlib; `record` is `None` exactly when
@@ -860,7 +979,8 @@ def extract_one(session: Any, path: Path, mathlib_root: Path, *,
     # cost milliseconds, and holding a slot across them would throttle the tail for no memory saving.
     held = gate.acquire(n_bytes) if gate is not None else False
     try:
-        reply = session.run_file(path, all_tactics=True, infotree="full", timeout_s=timeout)
+        with elaboration_path(path, src) as elab:
+            reply = session.run_file(elab, all_tactics=True, infotree="full", timeout_s=timeout)
     finally:
         if gate is not None:
             gate.release(held)
@@ -871,14 +991,30 @@ def extract_one(session: Any, path: Path, mathlib_root: Path, *,
         # establishes nothing. Not an error, and not a declaration either.
         ex = FileExtract(path=path, module=module)
         ex.problems.append("reply carried no env id; no commands in this file")
-        return reply, file_record(ex, source=source, rel_path=rel,
-                                  elapsed_s=time.perf_counter() - t0, keep_decls=keep_decls,
-                                  library=(src.name if src else ""),
-                                  pin=(src.rev if src else ""))
+        out = file_record(ex, source=source, rel_path=rel,
+                          elapsed_s=time.perf_counter() - t0, keep_decls=keep_decls,
+                          library=(src.name if src else ""),
+                          pin=(src.rev if src else ""),
+                          provenance=record_provenance(session, src))
+        if deps_universe is not None:
+            drec = _deps_header(module, rel, source, src, provenance=record_provenance(session, src))
+            drec["ok"] = False
+            drec["problems"].append("reply carried no env id; no commands in this file")
+            drec["elapsed_s"] = round(time.perf_counter() - t0, 3)
+            out[FUSED_DEPS_KEY] = drec
+        return reply, out
 
     mods, dump_problems = dump_module_decls(session, reply.env, module=module,
                                             timeout_s=dump_timeout_s)
     ex = extract_from_reply(reply, source, path, module, module_decls=mods, strict_spans=False)
+    drec = None
+    if deps_universe is not None:
+        # HERE, before anything below touches `ex`: the prepend of `dump_problems`, the Lean-error
+        # lines and the degenerate screen all mutate it, and standalone `deps_one` saw none of them.
+        drec = _deps_header(module, rel, source, src, provenance=record_provenance(session, src))
+        _resolve_into(drec, reply, ex, list(dump_problems), source, module, deps_universe,
+                      deps_population)
+        drec["elapsed_s"] = round(time.perf_counter() - t0, 3)
     # PREPENDED, not appended. A failing decl dump makes every root unjoined, so it also generates up
     # to 40 "no elaborator record" lines — and `file_record` keeps only the first 20 problems, which
     # meant the one line explaining the whole file was the one that got truncated away. That is how a
@@ -895,10 +1031,13 @@ def extract_one(session: Any, path: Path, mathlib_root: Path, *,
     ex.ok = not reply.errors and not fatal
 
     degenerate = apply_degenerate_screen(ex, src)
-    return reply, file_record(ex, source=source, rel_path=rel,
-                              elapsed_s=time.perf_counter() - t0, keep_decls=keep_decls,
-                              library=(src.name if src else ""), pin=(src.rev if src else ""),
-                              degenerate_dropped=degenerate)
+    out = file_record(ex, source=source, rel_path=rel,
+                      elapsed_s=time.perf_counter() - t0, keep_decls=keep_decls,
+                      library=(src.name if src else ""), pin=(src.rev if src else ""),
+                      degenerate_dropped=degenerate, provenance=record_provenance(session, src))
+    if drec is not None:
+        out[FUSED_DEPS_KEY] = drec
+    return reply, out
 
 
 # ══ the run ══════════════════════════════════════════════════════════════════════════════════════
@@ -1029,7 +1168,12 @@ def extract_corpus(paths: LeanPaths, out_dir: str | Path, *,
                    progress_every: int = 50,
                    sources: Sequence[Any] = (),
                    file_bytes_max: int | None = None,
-                   on_progress: Callable[[str], None] | None = None) -> RunStats:
+                   on_progress: Callable[[str], None] | None = None,
+                   smallest_first: bool = False,
+                   deps_universe: Any = None,
+                   deps_population: str = DEFAULT_TARGET_POPULATION,
+                   timeout_scale: float = 1.0,
+                   tolerate_timeouts: bool = False) -> RunStats:
     """Run the whole corpus through a `ReplPool`, appending one JSONL record per file.
 
     `pool_factory` is injected so the ordering, resume and accounting logic can be tested against a
@@ -1123,6 +1267,12 @@ def extract_corpus(paths: LeanPaths, out_dir: str | Path, *,
     }
 
     done = modules_already_done(records_path) if resume else set()
+    deps_path = out / "deps.jsonl"
+    if deps_universe is not None and resume:
+        # FUSED: a module is done only when BOTH files carry it. A module with a record and no deps
+        # row (a pre-fusion run, or an `[init]` recovery, which is extraction-only) is re-extracted;
+        # `summarise` keeps the last record per module, so the duplicate line is harmless.
+        done &= modules_already_done(deps_path)
     todo = [p for p in all_files
             if module_name_of(p, mathlib_root, sources=_owner_of(p, owner, sources)) not in done]
     stats.n_skipped_resume = len(all_files) - len(todo)
@@ -1133,32 +1283,42 @@ def extract_corpus(paths: LeanPaths, out_dir: str | Path, *,
         log.info("nothing to do: %d file(s) already recorded", stats.n_skipped_resume)
         return stats
 
-    todo = schedule_files(todo, heavy_bytes=heavy_bytes)
+    todo = schedule_files(todo, heavy_bytes=heavy_bytes, smallest_first=smallest_first)
 
     gate = HeavyGate(heavy_slots or heavy_slots_for(workers), heavy_bytes)
     cfg = PoolConfig(n_workers=workers, warm="none",
-                     cmd_timeout_s=file_timeout_for(heavy_bytes),
+                     cmd_timeout_s=int(file_timeout_for(heavy_bytes) * timeout_scale),
                      recycle_after_jobs=recycle_after_files,
+                     # `tolerate_timeouts`: a size-scaled budget that expires is a fact about that
+                     # file on this CPU, not a broken environment — report it once, do not re-run it
+                     # at the same budget, and do not let it cap the worker (PoolConfig's note).
+                     retry_timeouts=not tolerate_timeouts,
+                     timeouts_count_as_failures=not tolerate_timeouts,
                      # A session KEEPS every environment it elaborates, so memory grows with files
                      # served, not with the current file. 3 GB of private state is ~3 light files or
                      # one heavy one; recycling is nearly free here because `warm="none"` means a
                      # fresh worker costs a process start rather than an `import Mathlib`.
                      recycle_after_rss_gb=3.0)
     writer = _RecordWriter(records_path)
+    deps_writer = _RecordWriter(deps_path) if deps_universe is not None else None
     emit = on_progress or (lambda msg: log.info("%s", msg))
 
     def make_job(p: Path) -> Job:
         # The per-job timeout is derived from THIS file's size, not from the pool default: the cost is
         # superlinear in source size and one budget cannot fit both ends of the distribution.
         size = p.stat().st_size
-        budget = file_timeout_for(size)
+        # `timeout_scale`: `file_timeout_for` was sized on node1's i9-14900K. On a slower CPU the same
+        # file takes proportionally longer (v5x, Xeon @ 2.80GHz: 2.76x), so an unscaled budget cuts a
+        # real tail — on v5x the surviving p99 sat at 430 s against a 441 s budget.
+        budget = int(file_timeout_for(size) * timeout_scale)
         heavy = gate.is_heavy(size)
 
         src = owner.get(p)
 
         def work(session: Any, timeout_s: int) -> tuple[ReplResult, Any]:
             out = extract_one(session, p, mathlib_root, file_timeout_s=timeout_s,
-                              keep_decls=keep_decls, gate=gate, src=src)
+                              keep_decls=keep_decls, gate=gate, src=src,
+                              deps_universe=deps_universe, deps_population=deps_population)
             if heavy:
                 # RETIRE the session after a heavy file. It now holds a 2-3 GB environment it will
                 # never use again, and the pool's Pss check only runs when the worker takes its NEXT
@@ -1184,7 +1344,8 @@ def extract_corpus(paths: LeanPaths, out_dir: str | Path, *,
             if hasattr(pool, "warmup"):
                 stats.warmup = pool.warmup()
             for res in pool.map(jobs):
-                _absorb(res, stats, writer, emit, progress_every, t0, len(jobs))
+                _absorb(res, stats, writer, emit, progress_every, t0, len(jobs),
+                        deps_writer=deps_writer)
             stats.pool = pool.stats.as_dict() if hasattr(pool, "stats") else {}
         orphans = pool.orphan_pids() if hasattr(pool, "orphan_pids") else []
         if orphans:
@@ -1195,6 +1356,8 @@ def extract_corpus(paths: LeanPaths, out_dir: str | Path, *,
                               paths, mathlib_root, writer, emit, keep_decls=keep_decls)
     finally:
         writer.close()
+        if deps_writer is not None:
+            deps_writer.close()
     stats.wall_s = time.perf_counter() - t0
     stats.n_records = writer.n_written
     stats.heavy_gate = gate.as_dict()
@@ -1290,8 +1453,10 @@ def _recover_init_crashes(stats: RunStats, paths_by_key: Mapping[str, Path],
 
 
 def _absorb(res: JobResult, stats: RunStats, writer: _RecordWriter,
-            emit: Callable[[str], None], progress_every: int, t0: float, n_jobs: int) -> None:
+            emit: Callable[[str], None], progress_every: int, t0: float, n_jobs: int,
+            deps_writer: _RecordWriter | None = None) -> None:
     if res.ok and isinstance(res.value, dict):
+        drec = res.value.pop(FUSED_DEPS_KEY, None)
         # The degenerate screen runs inside the worker, so the run-level count can only be assembled
         # here. Keyed by library AND by closer, because "12,122 declarations dropped" over 57
         # sources says nothing about which library is 37% trivial and which is 0% — and a total
@@ -1306,6 +1471,10 @@ def _absorb(res: JobResult, stats: RunStats, writer: _RecordWriter,
                 row[closer] = row.get(closer, 0) + int(n)
             stats.filters["n_degenerate_dropped"] = (
                 int(stats.filters.get("n_degenerate_dropped") or 0) + n_deg)
+        # DEPS FIRST. Resume counts a module done only when both files carry it, so a kill between
+        # the two writes leaves it re-extracted rather than recorded without its deps row.
+        if drec is not None and deps_writer is not None:
+            deps_writer.write(drec)
         writer.write(res.value)
     else:
         stats.n_failed += 1
@@ -1550,68 +1719,30 @@ def measurements(summary: CorpusSummary, thresholds: dict[str, Any] | None = Non
 # measurement S2 never claimed.
 
 
-def deps_one(session: Any, path: Path, mathlib_root: Path, universe: Any, *,
-             file_timeout_s: int | None = None,
-             dump_timeout_s: int = DEFAULT_DUMP_TIMEOUT_S,
-             population: str = DEFAULT_TARGET_POPULATION,
-             gate: HeavyGate | None = None,
-             src: Any = None) -> tuple[ReplResult, dict[str, Any] | None]:
-    """Elaborate one file and resolve every theorem's source-level dependencies. Inside a worker.
+def _deps_header(module: str, rel: str, source: str, src: Any,
+                 provenance: Mapping[str, Any] | None = None) -> dict[str, Any]:
+    """The deps record before resolution — shared by `deps_one` and fused extraction."""
+    return {"module": module, "file": rel,
+            # Same convention as `file_record`: omitted when empty, so deps_v3's
+            # single-source rows are byte-identical to what they always were.
+            **({"library": src.name} if src is not None and src.name else {}),
+            **({"pin": src.rev} if src is not None and src.rev else {}),
+            **({"provenance": dict(provenance)} if provenance else {}),
+            "source_sha256": ids.sha256_str(source),
+            "ok": True, "problems": [], "decls": []}
 
-    Structurally `extract_one` plus a resolution step, and it repeats the elaboration rather than
-    reading S2's records because the thing it needs — the `TermInfo` `ident` nodes with `isBinder` —
-    is exactly what S2 dropped. Retaining infotrees corpus-wide was measured at 10.5 MB of JSON for a
-    55 KB source; keeping them was never an option, so paying for a second pass is.
 
-    `population` NAMES WHICH BLOCKS ARE TARGETS, and the default is what `deps_v3` was written with.
-    `"elaborator"` widens it to `scmd.tok.corpus.iter_blocks`' own predicate — GAP-RUNS-009's repair:
-    the corpus build has always iterated that population, so every block outside `parsed_pairs`
-    reached the builder with no record here and shipped with `BASE = ∅`. Widening writes a DIFFERENT
-    artifact (`deps_v4`); it never edits `deps_v3`, whose bytes S3's committed report re-derives from.
+def _resolve_into(rec: dict[str, Any], reply: ReplResult, ex: Any, dump_problems: list[str],
+                  source: str, module: str, universe: Any, population: str) -> None:
+    """Resolve every target block's deps from ONE elaborated reply, into `rec`.
+
+    Factored out of `deps_one` so fused extraction (`extract_one(deps_universe=...)`) runs the
+    identical code on the identical reply: the deps record a fused run writes is the one a separate
+    `resolve-deps` pass would have written, without elaborating the file a second time.
+    MUST see `ex` BEFORE `apply_degenerate_screen`, which mutates it; `deps_one` never screened.
     """
     from scmd.lean.deps import ident_atoms, resolve_deps  # local: keeps `deps` free of REPL imports
 
-    t0 = time.perf_counter()
-    source = path.read_text(encoding="utf-8")
-    # `src` is the owning `CorpusSource` when the caller enumerated by source. It decides three
-    # things at once and they must agree: the module NAME (relative to that package's root, not to
-    # mathlib's), the relative path stored in the record, and the `library`/`pin` provenance. With
-    # no source all three fall back to the mathlib scalars, which is byte-identical to before.
-    srcs = (src,) if src is not None else ()
-    root = Path(src.package_root) if src is not None else Path(mathlib_root)
-    module = module_name_of(path, mathlib_root, sources=srcs)
-    try:
-        rel = str(path.resolve().relative_to(root.resolve()))
-    except ValueError:
-        rel = str(path)
-    n_bytes = len(source.encode("utf-8"))
-    timeout = file_timeout_s if file_timeout_s is not None else file_timeout_for(n_bytes)
-
-    held = gate.acquire(n_bytes) if gate is not None else False
-    try:
-        reply = session.run_file(path, all_tactics=True, infotree="full", timeout_s=timeout)
-    finally:
-        if gate is not None:
-            gate.release(held)
-    if not reply.ok:
-        return reply, None
-
-    rec: dict[str, Any] = {"module": module, "file": rel,
-                           # Same convention as `file_record`: omitted when empty, so deps_v3's
-                           # single-source rows are byte-identical to what they always were.
-                           **({"library": src.name} if src is not None and src.name else {}),
-                           **({"pin": src.rev} if src is not None and src.rev else {}),
-                           "source_sha256": ids.sha256_str(source),
-                           "ok": True, "problems": [], "decls": []}
-    if reply.env is None:
-        rec["ok"] = False
-        rec["problems"].append("reply carried no env id; no commands in this file")
-        rec["elapsed_s"] = round(time.perf_counter() - t0, 3)
-        return reply, rec
-
-    mods, dump_problems = dump_module_decls(session, reply.env, module=module,
-                                            timeout_s=dump_timeout_s)
-    ex = extract_from_reply(reply, source, path, module, module_decls=mods, strict_spans=False)
     rec["problems"] = (dump_problems + ex.problems)[:20]
     rec["ok"] = not reply.errors and not [p for p in dump_problems
                                           if not p.startswith(DUMP_RECOVERED)]
@@ -1649,6 +1780,64 @@ def deps_one(session: Any, path: Path, mathlib_root: Path, universe: Any, *,
     rec["n_target_blocks"] = len(targets)
     rec["target_population"] = population
     rec["n_macro_dropped"] = n_macro_total
+
+
+def deps_one(session: Any, path: Path, mathlib_root: Path, universe: Any, *,
+             file_timeout_s: int | None = None,
+             dump_timeout_s: int = DEFAULT_DUMP_TIMEOUT_S,
+             population: str = DEFAULT_TARGET_POPULATION,
+             gate: HeavyGate | None = None,
+             src: Any = None) -> tuple[ReplResult, dict[str, Any] | None]:
+    """Elaborate one file and resolve every theorem's source-level dependencies. Inside a worker.
+
+    Structurally `extract_one` plus a resolution step, and it repeats the elaboration rather than
+    reading S2's records because the thing it needs — the `TermInfo` `ident` nodes with `isBinder` —
+    is exactly what S2 dropped. Retaining infotrees corpus-wide was measured at 10.5 MB of JSON for a
+    55 KB source; keeping them was never an option, so paying for a second pass is.
+
+    `population` NAMES WHICH BLOCKS ARE TARGETS, and the default is what `deps_v3` was written with.
+    `"elaborator"` widens it to `scmd.tok.corpus.iter_blocks`' own predicate — GAP-RUNS-009's repair:
+    the corpus build has always iterated that population, so every block outside `parsed_pairs`
+    reached the builder with no record here and shipped with `BASE = ∅`. Widening writes a DIFFERENT
+    artifact (`deps_v4`); it never edits `deps_v3`, whose bytes S3's committed report re-derives from.
+    """
+    t0 = time.perf_counter()
+    source = path.read_text(encoding="utf-8")
+    # `src` is the owning `CorpusSource` when the caller enumerated by source. It decides three
+    # things at once and they must agree: the module NAME (relative to that package's root, not to
+    # mathlib's), the relative path stored in the record, and the `library`/`pin` provenance. With
+    # no source all three fall back to the mathlib scalars, which is byte-identical to before.
+    srcs = (src,) if src is not None else ()
+    root = Path(src.package_root) if src is not None else Path(mathlib_root)
+    module = module_name_of(path, mathlib_root, sources=srcs)
+    try:
+        rel = str(path.resolve().relative_to(root.resolve()))
+    except ValueError:
+        rel = str(path)
+    n_bytes = len(source.encode("utf-8"))
+    timeout = file_timeout_s if file_timeout_s is not None else file_timeout_for(n_bytes)
+
+    held = gate.acquire(n_bytes) if gate is not None else False
+    try:
+        with elaboration_path(path, src) as elab:
+            reply = session.run_file(elab, all_tactics=True, infotree="full", timeout_s=timeout)
+    finally:
+        if gate is not None:
+            gate.release(held)
+    if not reply.ok:
+        return reply, None
+
+    rec = _deps_header(module, rel, source, src, provenance=record_provenance(session, src))
+    if reply.env is None:
+        rec["ok"] = False
+        rec["problems"].append("reply carried no env id; no commands in this file")
+        rec["elapsed_s"] = round(time.perf_counter() - t0, 3)
+        return reply, rec
+
+    mods, dump_problems = dump_module_decls(session, reply.env, module=module,
+                                            timeout_s=dump_timeout_s)
+    ex = extract_from_reply(reply, source, path, module, module_decls=mods, strict_spans=False)
+    _resolve_into(rec, reply, ex, dump_problems, source, module, universe, population)
     rec["elapsed_s"] = round(time.perf_counter() - t0, 3)
     return reply, rec
 
@@ -2053,7 +2242,8 @@ def read_fixture(path: Path) -> list[dict[str, Any]]:
     return [json.loads(ln) for ln in path.read_text(encoding="utf-8").splitlines() if ln.strip()]
 
 
-def prepare_targets(rows: Sequence[dict[str, Any]], mathlib_root: Path) -> list[dict[str, Any]]:
+def prepare_targets(rows: Sequence[dict[str, Any]], mathlib_root: Path,
+                    sources: Sequence[Any] = ()) -> list[dict[str, Any]]:
     """Attach each row's `header` — and its `value_sep` when the row predates the field.
 
     The fixtures store `file` and `char_start` and not the ~700 bytes of context they imply: the
@@ -2079,13 +2269,27 @@ def prepare_targets(rows: Sequence[dict[str, Any]], mathlib_root: Path) -> list[
     """
     from scmd.lean.env_cache import declaration_context
 
+    # A row's `library` names its source; mathlib rows omit the field. The source decides the file
+    # root AND the context's `set_option` block, so a non-mathlib row whose source was not passed is
+    # REFUSED: resolving it against `mathlib_root` with mathlib's options is exactly the silent
+    # wrong elaborator `lean_options_block` exists to end (FLT: 20x heartbeats, different defeq).
+    by_name = {s.name: s for s in sources}
     out = [dict(r) for r in rows]
-    sources: dict[str, str] = {}
+    texts: dict[tuple[str, str], str] = {}
     for r in out:
-        src = sources.get(r["file"])
+        lib = r.get("library") or ""
+        owner = by_name.get(lib) if lib else None
+        if lib and lib != LEGACY_SOURCE_NAME and owner is None:
+            raise ValueError(f"row {r.get('full_name', r['file'])!r} is from library {lib!r}, and no "
+                             f"such source was passed to prepare_targets (have {sorted(by_name)}); "
+                             "its context would be built with mathlib's root and options")
+        base = Path(owner.package_root) if owner is not None else Path(mathlib_root)
+        key = (lib, r["file"])
+        src = texts.get(key)
         if src is None:
-            src = sources[r["file"]] = (Path(mathlib_root) / r["file"]).read_text(encoding="utf-8")
-        r["header"] = declaration_context(src, r["char_start"], r.get("prefix_source", ""))
+            src = texts[key] = (base / r["file"]).read_text(encoding="utf-8")
+        r["header"] = declaration_context(src, r["char_start"], r.get("prefix_source", ""),
+                                          src=owner)
         if r.get("value_sep") is None and "char_end" in r and r.get("proof_source") is not None:
             i = int(r["char_start"]) + len(r["stmt_source"])
             width = (int(r["char_end"]) - int(r["char_start"])
@@ -2230,7 +2434,7 @@ def canon_targets(records_path: Path, deps_path: Path) -> dict[str, list[dict[st
 
 
 def canon_one(session: Any, path: Path, rows: Sequence[dict[str, Any]], universe: Any, *,
-              timeout_s: int = 600) -> dict[str, Any]:
+              timeout_s: int = 600, src: Any = None) -> dict[str, Any]:
     """Canonicalise every target in one chunk, in each target's own declaration context. In a worker.
 
     THE CONTEXTS ARE BUILT AS A CHAIN, AND THAT IS THE WHOLE DESIGN
@@ -2251,7 +2455,7 @@ def canon_one(session: Any, path: Path, rows: Sequence[dict[str, Any]], universe
     file, it precedes target i, and a proof may legitimately cite it.
     """
     from scmd.lean.canon import CanonStats, canonicalise
-    from scmd.lean.env_cache import MATHLIB_LEAN_OPTIONS, context_cut
+    from scmd.lean.env_cache import context_cut, insert_after_imports, lean_options_block
 
     class _FixedEnv:
         """What `canonicalise` and `verify` call `cache.env_for` on. One env, already built."""
@@ -2281,15 +2485,7 @@ def canon_one(session: Any, path: Path, rows: Sequence[dict[str, Any]], universe
         cut = context_cut(source, row["char_start"], row["prefix_source"])
 
         if n == 0:
-            delta = source[:cut]
-            lines = delta.splitlines(keepends=True)
-            last_import = 0
-            for j, ln in enumerate(lines):
-                from scmd.lean.env_cache import _command_keyword
-                if _command_keyword(ln.strip()) == "import":
-                    last_import = j + 1
-            lines[last_import:last_import] = [MATHLIB_LEAN_OPTIONS]
-            delta = "".join(lines)
+            delta = insert_after_imports(source[:cut], lean_options_block(src))
         else:
             delta = source[prev_start:cut]
         prev_start = row["char_start"]
@@ -2339,7 +2535,8 @@ def canonicalise_corpus(paths: LeanPaths, out_dir: str | Path, universe: Any, *,
                         recycle_after_files: int = 8,
                         pool_factory: Callable[[PoolConfig], Any] | None = None,
                         progress_every: int = 50,
-                        on_progress: Callable[[str], None] | None = None) -> RunStats:
+                        on_progress: Callable[[str], None] | None = None,
+                        source: Any = None) -> RunStats:
     """§3.1 mitigation 1 over the whole corpus. Same pool, resume and writer rules as the deps pass.
 
     Recycles every 8 files rather than 20, and at the same 3 GB Pss bound: a canonicalisation job
@@ -2350,12 +2547,16 @@ def canonicalise_corpus(paths: LeanPaths, out_dir: str | Path, universe: Any, *,
     out.mkdir(parents=True, exist_ok=True)
     records_path = out / "canon.jsonl"
     mathlib_root = Path(paths.mathlib_root) if paths.mathlib_root else Path(".")
+    # `source` (one `CorpusSource`) decides the file root, the module names and the context's
+    # `set_option` block. `None` is mathlib, byte-identical to before.
+    root = Path(source.package_root) if source is not None else mathlib_root
+    srcs = (source,) if source is not None else ()
 
     # One job per CHUNK, keyed `module#i` so resume is per chunk rather than per file.
     chunks: list[tuple[str, str, list[dict[str, Any]]]] = []
     for rel, rows in sorted(targets.items()):
         rows = sorted(rows, key=lambda r: r["char_start"])
-        mod = module_name_of(mathlib_root / rel, mathlib_root)
+        mod = module_name_of(root / rel, mathlib_root, sources=srcs)
         for i in range(0, len(rows), CANON_CHUNK):
             chunks.append((f"{mod}#{i // CANON_CHUNK}", rel, rows[i:i + CANON_CHUNK]))
 
@@ -2380,11 +2581,11 @@ def canonicalise_corpus(paths: LeanPaths, out_dir: str | Path, universe: Any, *,
     emit = on_progress or (lambda msg: log.info("%s", msg))
 
     def make_job(key: str, rel: str, rows: list[dict[str, Any]]) -> Job:
-        p = mathlib_root / rel
+        p = root / rel
 
         def work(session: Any, timeout_s: int) -> tuple[Any, Any]:
             del timeout_s
-            rec = canon_one(session, p, rows, universe)
+            rec = canon_one(session, p, rows, universe, src=source)
             rec["module"] = key
             rec["ok"] = True
             # RETIRE, always. The environments this job built are unreachable from the next one and

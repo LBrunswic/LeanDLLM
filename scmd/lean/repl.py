@@ -122,6 +122,24 @@ class LeanPaths:
     #: start for being what it is supposed to be.
     expect_toolchain: str | None = None
     expect_rev: str | None = None
+    #: Which REPL commit THIS host's binary is expected to be. `None` means the project pin, which
+    #: is every host that shipped before corpus_v5 — all of them declare `0cc6026`, so this lands
+    #: inert exactly as `expect_rev` did.
+    #:
+    #: WHY THE REPL NEEDED THE SAME TREATMENT AS THE LIBRARY, ONE WORLD LATER. `from_source`'s
+    #: docstring says "The REPL binary is SHARED: it is built once per toolchain and `repl_dir` is
+    #: host-level", and that was true while there was one toolchain. corpus_v5 is a second one:
+    #: `leanprover-community/repl` has NO v4.33.1 commit, so the v5 binary is `bbeedf3` with its
+    #: `lean-toolchain` bumped, living in its own `repl_dir` under its own host file. With the
+    #: expectation still global, `available()` refused that binary at session start — the exact
+    #: failure the `expect_*` fields were introduced to prevent, quoting their own docstring: "a
+    #: second workspace fails at session start for being what it is supposed to be."
+    expect_repl_commit: str | None = None
+    #: The binary's sha256 (`[lean].repl_binary_sha256`). A commit cannot tell a patched build from
+    #: a stock one, nor any binary from another when the checkout has no `.git`; a digest can.
+    expect_repl_sha256: str | None = None
+    #: Ask the REPL for skeleton output (`[lean].repl_skeleton`); see `ReplSession.run_file`.
+    skeleton: bool = False
 
     @property
     def repl_bin(self) -> Path:
@@ -138,7 +156,19 @@ class LeanPaths:
             )
         return cls(library=ln.library_root, repl_dir=ln.repl_dir,
                    toolchain_bin=ln.toolchain_bin, mathlib_root=ln.mathlib_root,
-                   mathlib_rev=ln.mathlib_rev)
+                   mathlib_rev=ln.mathlib_rev,
+                   # THE HOST'S OWN PINS ARE ITS EXPECTATIONS. `from_source` has set these since
+                   # corpus_v3 and `from_host` did not, which was invisible while every host was
+                   # the v4.31 world: `verify_pins` fell through to the module constants and got
+                   # the right answer by coincidence. `node1-v5.toml` is the first host config
+                   # whose declared toolchain and mathlib revision are NOT the project pins, and
+                   # under the old code its pool refused itself at session start. Inert for every
+                   # other host — all of them declare exactly the constants.
+                   expect_toolchain=getattr(ln, "toolchain", None) or None,
+                   expect_rev=ln.mathlib_rev or None,
+                   expect_repl_commit=getattr(ln, "repl_commit", None) or None,
+                   expect_repl_sha256=getattr(ln, "repl_binary_sha256", None) or None,
+                   skeleton=bool(getattr(ln, "repl_skeleton", False)))
 
     @classmethod
     def from_source(cls, cfg: Any, source: Any) -> LeanPaths:
@@ -156,7 +186,11 @@ class LeanPaths:
         return cls(library=source.library_root, repl_dir=base.repl_dir,
                    toolchain_bin=base.toolchain_bin, mathlib_root=source.package_root,
                    mathlib_rev=source.rev or None,
-                   expect_toolchain=source.toolchain or None, expect_rev=source.rev or None)
+                   expect_toolchain=source.toolchain or None, expect_rev=source.rev or None,
+                   # INHERITED from the host, not taken from the source: the binary is host-level
+                   # and a `CorpusSource` has no REPL of its own to name.
+                   expect_repl_commit=base.expect_repl_commit,
+                   expect_repl_sha256=base.expect_repl_sha256, skeleton=base.skeleton)
 
     def env(self) -> dict[str, str]:
         """A subprocess environment with elan on PATH.
@@ -265,20 +299,45 @@ def available(paths: LeanPaths) -> tuple[bool, str]:
     so if a differently-revisioned binary exists it was built against another toolchain and its
     behaviour is not the behaviour under test.
     """
+    want = paths.expect_repl_commit or PINNED_REPL_COMMIT
     if not paths.repl_bin.is_file():
         return False, (
             f"no REPL binary at {paths.repl_bin}. Build it:\n"
             f"    git clone https://github.com/leanprover-community/repl {paths.repl_dir}\n"
-            f"    cd {paths.repl_dir} && git checkout {PINNED_REPL_COMMIT} && lake build"
+            f"    cd {paths.repl_dir} && git checkout {want} && lake build"
         )
     rev = repl_revision(paths)
-    if rev != "?" and not (PINNED_REPL_COMMIT.startswith(rev) or rev.startswith(PINNED_REPL_COMMIT)):
+    if rev != "?" and not (want.startswith(rev) or rev.startswith(want)):
         return False, (
-            f"REPL at {rev}, not the pinned {PINNED_REPL_COMMIT}. `master` targets v4.33.0-rc1 and "
+            f"REPL at {rev}, not the pinned {want}. `master` targets v4.33.0-rc1 and "
             f"does NOT compile at {PINNED_LEAN_TOOLCHAIN}; if this built, it built against a "
             "different toolchain and is not the substrate under test."
         )
+    if paths.expect_repl_sha256:
+        got = _binary_sha256(paths.repl_bin)
+        if got != paths.expect_repl_sha256:
+            return False, (f"REPL binary {paths.repl_bin} has sha256 {got[:16]}…, not the pinned "
+                           f"{paths.expect_repl_sha256[:16]}…. Same commit, different binary: a "
+                           "patched or re-toolchained build is a different substrate.")
+        return True, f"repl @ {rev} sha256 {got[:12]}{' skeleton' if paths.skeleton else ''}"
     return True, f"repl @ {rev}"
+
+
+_sha_cache: dict[tuple[str, int, int], str] = {}
+
+
+def _binary_sha256(p: Path) -> str:
+    """sha256 of a file, cached by (path, size, mtime) — every pool session asks."""
+    import hashlib
+    st = p.stat()
+    key = (str(p), st.st_size, st.st_mtime_ns)
+    if (hit := _sha_cache.get(key)) is None:
+        h = hashlib.sha256()
+        with open(p, "rb") as fh:
+            for chunk in iter(lambda: fh.read(1 << 20), b""):
+                h.update(chunk)
+        hit = _sha_cache[key] = h.hexdigest()
+    return hit
 
 
 _lean_path_cache: dict[Path, str] = {}
@@ -690,6 +749,11 @@ class ReplSession:
             payload["allTactics"] = True
         if infotree is not None:
             payload["infotree"] = infotree
+            if self.paths.skeleton:
+                # Only fields the corpus reads: kind / stx.kind / range / isBinder on the infotree,
+                # pos / endPos / tactic / usedConstants on tactics. Bound to its binary by
+                # `repl_binary_sha256` at config load, so a stock REPL never sees this flag.
+                payload["skeleton"] = True
         return self.send(payload, timeout_s=timeout_s)
 
     def header_env(self, header: str, *, timeout_s: int = DEFAULT_IMPORT_TIMEOUT_S) -> ReplResult:

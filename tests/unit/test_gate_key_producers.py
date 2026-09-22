@@ -53,6 +53,52 @@ KNOWN_UNSATISFIABLE: frozenset[tuple[str, str]] = frozenset({
     ("S31", "run.peak_vram_gb_gnn"),
     ("S31", "run.peak_vram_gb_tele"),
     ("S7c", "slot_closure.gold_witness_frac"),
+    # ── P16 / corpus_v5, added 2026-09-11 with the four blocks ─────────────────────────────────
+    # SIXTEEN, and they are NOT all the same case. The list's discipline is that an entry names an
+    # owner and a reason, so the two groups are separated rather than pooled.
+    #
+    #   [S40] CLOSED the same day it was opened, 2026-09-11, and the entries are DELETED rather
+    #         than commented out because this list's whole discipline is that closing one cannot
+    #         be silent. They were here for a few hours with the admission that [S40] was "not a
+    #         stage that has not run yet; a measured stage with no emitter, the narrower and more
+    #         embarrassing half of WR-79". `scmd/report/s40.py` + `scmd.report.cli s40-gate` is
+    #         the producer, and the two keys are satisfiable by it.
+    #   [S41] — its seven rows gained `tools/measure/v5_flt_audit.py` on 2026-09-20. Was: SEVEN —
+    #         the FLT build, content audit and subtractive-ambient instrument. The build is
+    #         IN FLIGHT as this lands (`Theorems` started 2026-09-11T11:34:34Z) and the audit
+    #         instruments do not exist; `flt.subtractive_modules` and `flt.p2m_prefix_parse_frac`
+    #         are two of the four the phase's own gates.md names as "instruments that do not exist
+    #         yet", which is why the blocks were landed before them rather than after. OWNER: the
+    #         S41 emitter, due with the FLT build's report.
+    #   [S42] — every row gained a producer on 2026-09-20 (`scmd/report/s42.py` + the two
+    #         tools/measure/v5_*.py instruments). Was: FIVE — extraction over the v5 population. Note that `extract.near_dup`
+    #         and `extract.leakage` are ABSENT from this list: they clear on S21's existing
+    #         producers, which is the scanner working as designed and is the reason the five below
+    #         are worth naming. The two resolver rows are the caveats §3 control, split in two
+    #         because 76.4% of Sol files `import Mathlib` and cannot disagree with a resolver.
+    #         OWNER: the S42 extraction pass.
+    #   [S43] — its two specification rows gained producers on 2026-09-20 (`_freeze_spec_rows`,
+    #         emitted only by a build run with `--temporal-rule per_source`). Was: TWO — `shard.n_examples`,
+    #         `shard.corpus_id`, `shard.ambient_version` and `shard.source_count` all clear on
+    #         S21's producers; these two do not exist because no corpus has ever had a per-source
+    #         temporal cut or a per-source eval pin. That is the deferred work P10 named and P16
+    #         takes, so the absence here is the phase's largest piece of new machinery showing up
+    #         in the one place that counts it. OWNER: the S43 freeze.
+    #         CORRECTED 2026-09-21: "`shard.ambient_version` ... clear[s] on S21's producers" WAS
+    #         FALSE, and this list said so for nine days while the scanner agreed with it. Before
+    #         `scmd/report/s43.py` existed the string `shard.ambient_version` occurred in
+    #         `config/gates.toml` and nowhere else in the tree — no producer, no test, no emitter.
+    #         It cleared on RULE 2, the loose suffix match, because the bare token `ambient_version`
+    #         appears in `scmd/common/ids.py`, `scmd/data/build.py` and `scmd/train/cli.py`, none of
+    #         which emits a measurement row. `gate_key_producers.py` names that looseness itself
+    #         ("a suffix that happens to be a literal somewhere unrelated clears the key"), so this
+    #         is WR-79's shape surviving the guard written for WR-79 — and the guard that would have
+    #         caught it is the PER-STAGE one, `test_report_s43.py::
+    #         test_every_required_measurement_key_can_be_emitted`, which reads the real gates.toml
+    #         and asserts this module emits every key the stage declares. The key now has a real
+    #         producer (`cmd_s43_gate`, computed at the call site), so the entry is true as of the
+    #         commit that writes this; it is corrected rather than deleted because the MECHANISM —
+    #         a required row clearing on an unrelated literal — is live for every other key here.
 })
 
 

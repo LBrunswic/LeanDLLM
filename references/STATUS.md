@@ -73,7 +73,7 @@ Counts in this table are **derived by `tests/unit/test_kb_status.py`**, not reme
 
 | KB | pins | notes | probes | fixture | unit test | live test | Make target | `OPEN.md` |
 |---|---|---|---|---|---|---|---|---|
-| `references/` | the literature | 372 | — | — | `test_refs_library.py`, `test_refs_quotes.py` | — | — | yes |
+| `references/` | the literature | 382 | — | — | `test_refs_library.py`, `test_refs_quotes.py` | — | — | yes |
 | `references/lean/` | the toolchain | 17 | 52 | `lean_probes/replies.json` | `test_lean_kb.py` | yes | `make lean-probes` | yes |
 | `references/gpu/` | the card | 12 | 13 | `gpu_probes/replies.json` | `test_gpu_kb.py` | **no** | **no** | yes |
 | `references/train/` | the run | 8 | 6 | `train_probes/replies.json` | `test_train_kb.py` | `measure` tier | `make train-probes` | yes |

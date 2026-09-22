@@ -18,6 +18,8 @@ import pytest
 
 from scmd.bench.fleet import (
     FLEET_SCHEMA,
+    card_host_files,
+    declares_a_card,
     PERF_CLASSES,
     Fleet,
     FleetError,
@@ -58,8 +60,28 @@ def test_exactly_one_machine_is_the_hub(fleet: Fleet):
 
 
 def test_every_provisioned_card_has_a_host_file_and_every_host_file_has_a_card(fleet: Fleet):
-    stems = {p.stem for p in (repo_root() / "config" / "hosts").glob("*.toml")}
-    assert {c.host_id for c in fleet.provisioned_cards()} == stems
+    """The bijection is over host files that CLAIM A CARD, which is not every host file.
+
+    `config/hosts/node1-v5.toml` is node1's card pointed at the v4.33.1 Lean world for corpus_v5's
+    CPU/REPL extraction — a second toolchain, not a second GPU. It declares no `[gpu]` and nothing
+    can schedule onto it; `node1-v3.toml` had the same shape and retired before this manifest
+    existed. `declares_a_card` is the predicate and it is the absence of `[gpu]` rather than a
+    name, so a variant that grew a card would be held to the bijection again.
+    """
+    assert {c.host_id for c in fleet.provisioned_cards()} == set(card_host_files())
+
+
+def test_a_lean_world_variant_is_not_mistaken_for_a_card_and_a_card_is_not_mistaken_for_one():
+    """The predicate, asserted in both directions — a rule that only ever says yes is not a rule."""
+    hosts = repo_root() / "config" / "hosts"
+    assert not declares_a_card(hosts / "node1-v5.toml"), "node1-v5 declares no [gpu] and is not a card"
+    for cloud in ("gcp-cpu", "gcp-lean", "gcp-l4"):
+        assert not declares_a_card(hosts / f"{cloud}.toml"), (
+            f"{cloud} is `[host].ephemeral` — created by `scmd.cloud.cli up`, deleted by `down` — "
+            "and is not a fleet card whatever its [gpu] says")
+    assert declares_a_card(hosts / "node1.toml"), "node1 declares [gpu] and IS a card"
+    assert "node1-v5" not in card_host_files()
+    assert "node1" in card_host_files()
 
 
 def test_every_card_in_the_manifest_is_provisioned(fleet: Fleet):

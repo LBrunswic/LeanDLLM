@@ -59,7 +59,7 @@ def corrupt_ids(ids: Sequence[int], tokenizer: Any) -> list[int]:
 
 def reward_agreement(rows: Sequence[Mapping[str, Any]], *, paths: Any, mathlib_root: Any,
                      universe: Any, tokenizer: Any, vocab_size: int, workers: int = 8,
-                     job_timeout_s: int = 1800) -> dict[str, Any]:
+                     job_timeout_s: int = 1800, sources: Sequence[Any] = ()) -> dict[str, Any]:
     """The gated row's detail: adapter reward vs expected oracle verdict over gold + corrupted.
 
     One pool job per target (a header is the file cut at the declaration, so no grouping can
@@ -80,7 +80,7 @@ def reward_agreement(rows: Sequence[Mapping[str, Any]], *, paths: Any, mathlib_r
     from scmd.lean.repl import ReplOutcome, ReplResult
     from scmd.rl.reward import VerifyReward
 
-    prepared = prepare_targets(rows, mathlib_root)
+    prepared = prepare_targets(rows, mathlib_root, sources=sources)
     orows = _oracle_rows(prepared)
 
     # CPU pre-pass: build every case before any session exists. A row whose gold labels cannot

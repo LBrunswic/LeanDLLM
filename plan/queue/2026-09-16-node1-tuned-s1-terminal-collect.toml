@@ -1,0 +1,78 @@
+schema = 1
+name = "2026-09-16-node1-tuned-s1-terminal-collect"
+created_at = "2026-09-16T22:00:00.000Z"
+until = "2026-09-24T00:00:00.000Z"
+host_id = "node1"
+cuda_visible_devices = "0"
+
+note = """
+CPU companion: poll ws-rtx5080-top inside the job, pull, verify at 8 workers. No GPU lease.
+"""
+
+[[job]]
+id = "pull-s37-tuned-pilot-s1-h600"
+title = "wait for s37-tuned-pilot-s1-h600 on ws-rtx5080-top, then pull"
+needs_gpu = false
+timeout_s = 172800
+on_fail = "continue"
+argv = ["bash", "-c", "until ssh -o BatchMode=yes ws-rtx5080-top test -f /home/ladmin/scmd/data/s37_terminal_s1_v1/s37-tuned-pilot-s1-h600/screen-scmd-summary.json; do sleep 300; done; mkdir -p /data/scmd/data/s37_terminal_s1_v1/s37-tuned-pilot-s1-h600 && rsync -a ws-rtx5080-top:/home/ladmin/scmd/data/s37_terminal_s1_v1/s37-tuned-pilot-s1-h600/ /data/scmd/data/s37_terminal_s1_v1/s37-tuned-pilot-s1-h600/"]
+
+[[job]]
+id = "verify-s37-tuned-pilot-s1-h600"
+title = "verify s37-tuned-pilot-s1-h600 — node1, 8 workers"
+guard = "file_exists:/data/scmd/data/s37_terminal_s1_v1/s37-tuned-pilot-s1-h600/screen-scmd-summary.json"
+needs_gpu = false
+timeout_s = 14400
+on_fail = "continue"
+argv = ["/home/maxbrain/miniconda3/envs/scmd/bin/python", "tools/measure/verify_pool.py", "--candidates", "/data/scmd/data/s37_terminal_s1_v1/s37-tuned-pilot-s1-h600/screen-scmd-C1_quota_over_eligible.jsonl", "--out", "/data/scmd/data/s37_terminal_s1_v1/s37-tuned-pilot-s1-h600/verdicts.jsonl", "--workers", "8"]
+
+[[job]]
+id = "pull-s37-tuned-pilot-s1-train400"
+title = "wait for s37-tuned-pilot-s1-train400 on ws-rtx5080-top, then pull"
+needs_gpu = false
+timeout_s = 172800
+on_fail = "continue"
+argv = ["bash", "-c", "until ssh -o BatchMode=yes ws-rtx5080-top test -f /home/ladmin/scmd/data/s37_terminal_s1_v1/s37-tuned-pilot-s1-train400/screen-scmd-summary.json; do sleep 300; done; mkdir -p /data/scmd/data/s37_terminal_s1_v1/s37-tuned-pilot-s1-train400 && rsync -a ws-rtx5080-top:/home/ladmin/scmd/data/s37_terminal_s1_v1/s37-tuned-pilot-s1-train400/ /data/scmd/data/s37_terminal_s1_v1/s37-tuned-pilot-s1-train400/"]
+
+[[job]]
+id = "verify-s37-tuned-pilot-s1-train400"
+title = "verify s37-tuned-pilot-s1-train400 — node1, 8 workers"
+guard = "file_exists:/data/scmd/data/s37_terminal_s1_v1/s37-tuned-pilot-s1-train400/screen-scmd-summary.json"
+needs_gpu = false
+timeout_s = 14400
+on_fail = "continue"
+argv = ["/home/maxbrain/miniconda3/envs/scmd/bin/python", "tools/measure/verify_pool.py", "--candidates", "/data/scmd/data/s37_terminal_s1_v1/s37-tuned-pilot-s1-train400/screen-scmd-C1_quota_over_eligible.jsonl", "--out", "/data/scmd/data/s37_terminal_s1_v1/s37-tuned-pilot-s1-train400/verdicts.jsonl", "--workers", "8"]
+
+[[job]]
+id = "pull-s37-v2-control-s1-h600"
+title = "wait for s37-v2-control-s1-h600 on ws-rtx5080-top, then pull"
+needs_gpu = false
+timeout_s = 172800
+on_fail = "continue"
+argv = ["bash", "-c", "until ssh -o BatchMode=yes ws-rtx5080-top test -f /home/ladmin/scmd/data/s37_terminal_s1_v1/s37-v2-control-s1-h600/screen-scmd-summary.json; do sleep 300; done; mkdir -p /data/scmd/data/s37_terminal_s1_v1/s37-v2-control-s1-h600 && rsync -a ws-rtx5080-top:/home/ladmin/scmd/data/s37_terminal_s1_v1/s37-v2-control-s1-h600/ /data/scmd/data/s37_terminal_s1_v1/s37-v2-control-s1-h600/"]
+
+[[job]]
+id = "verify-s37-v2-control-s1-h600"
+title = "verify s37-v2-control-s1-h600 — node1, 8 workers"
+guard = "file_exists:/data/scmd/data/s37_terminal_s1_v1/s37-v2-control-s1-h600/screen-scmd-summary.json"
+needs_gpu = false
+timeout_s = 14400
+on_fail = "continue"
+argv = ["/home/maxbrain/miniconda3/envs/scmd/bin/python", "tools/measure/verify_pool.py", "--candidates", "/data/scmd/data/s37_terminal_s1_v1/s37-v2-control-s1-h600/screen-scmd-C1_quota_over_eligible.jsonl", "--out", "/data/scmd/data/s37_terminal_s1_v1/s37-v2-control-s1-h600/verdicts.jsonl", "--workers", "8"]
+
+[[job]]
+id = "pull-s37-v2-control-s1-train400"
+title = "wait for s37-v2-control-s1-train400 on ws-rtx5080-top, then pull"
+needs_gpu = false
+timeout_s = 172800
+on_fail = "continue"
+argv = ["bash", "-c", "until ssh -o BatchMode=yes ws-rtx5080-top test -f /home/ladmin/scmd/data/s37_terminal_s1_v1/s37-v2-control-s1-train400/screen-scmd-summary.json; do sleep 300; done; mkdir -p /data/scmd/data/s37_terminal_s1_v1/s37-v2-control-s1-train400 && rsync -a ws-rtx5080-top:/home/ladmin/scmd/data/s37_terminal_s1_v1/s37-v2-control-s1-train400/ /data/scmd/data/s37_terminal_s1_v1/s37-v2-control-s1-train400/"]
+
+[[job]]
+id = "verify-s37-v2-control-s1-train400"
+title = "verify s37-v2-control-s1-train400 — node1, 8 workers"
+guard = "file_exists:/data/scmd/data/s37_terminal_s1_v1/s37-v2-control-s1-train400/screen-scmd-summary.json"
+needs_gpu = false
+timeout_s = 14400
+on_fail = "continue"
+argv = ["/home/maxbrain/miniconda3/envs/scmd/bin/python", "tools/measure/verify_pool.py", "--candidates", "/data/scmd/data/s37_terminal_s1_v1/s37-v2-control-s1-train400/screen-scmd-C1_quota_over_eligible.jsonl", "--out", "/data/scmd/data/s37_terminal_s1_v1/s37-v2-control-s1-train400/verdicts.jsonl", "--workers", "8"]

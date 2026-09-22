@@ -958,7 +958,7 @@ def module_path(module: str, mathlib_root: Any, *, sources: Sequence[Any] = ()) 
 
 def nearmiss_one(session: Any, path: Any, rows: Sequence[dict[str, Any]], universe: Any, *,
                  timeout_s: int = 600, max_per_op: int = 2,
-                 heartbeats: int = HEARTBEATS) -> dict[str, Any]:
+                 heartbeats: int = HEARTBEATS, src: Any = None) -> dict[str, Any]:
     """Verify every mutant of every premise in one chunk, in each premise's own context. In a worker.
 
     The chain is `canon_one`'s, and its docstring is the reference for why it is a chain. What
@@ -966,7 +966,7 @@ def nearmiss_one(session: Any, path: Any, rows: Sequence[dict[str, Any]], univer
     declaration, so the premise is in scope when its mutants are judged.
     """
     from scmd.data.premise import SOURCE, render_premise
-    from scmd.lean.env_cache import MATHLIB_LEAN_OPTIONS, _command_keyword, context_cut
+    from scmd.lean.env_cache import context_cut, insert_after_imports, lean_options_block
 
     source = open(path, encoding="utf-8").read()
     rows = sorted(rows, key=lambda r: r["char_start"])
@@ -980,14 +980,7 @@ def nearmiss_one(session: Any, path: Any, rows: Sequence[dict[str, Any]], univer
         # dangling `set_option … in` above it would not elaborate on its own.
         cut = max(row["char_end"], context_cut(source, row["char_start"], row["prefix_source"]))
         if n == 0:
-            delta = source[:cut]
-            lines = delta.splitlines(keepends=True)
-            last_import = 0
-            for j, ln in enumerate(lines):
-                if _command_keyword(ln.strip()) == "import":
-                    last_import = j + 1
-            lines[last_import:last_import] = [MATHLIB_LEAN_OPTIONS]
-            delta = "".join(lines)
+            delta = insert_after_imports(source[:cut], lean_options_block(src))
         else:
             delta = source[prev_cut:cut]
         prev_cut = cut

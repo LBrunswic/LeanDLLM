@@ -112,12 +112,20 @@ def s27_measurements(detail: Mapping[str, Any], gate: Mapping[str, Any]) -> list
         cid = str(arm.get("corpus_id") or "")
         want_cid = str(gate[f"{side}_shard_corpus_id"])
         if cid:
+            # Hoisted out of the f-string, and that is not a style choice: a NEWLINE INSIDE a
+            # replacement field is PEP 701, i.e. Python 3.12+, while `pyproject.toml` declares
+            # `requires-python = ">=3.11"`. This was the only file in the tree that broke that
+            # contract — found 2026-09-21 when the laptop's 3.11 interpreter could not import the
+            # module at all, which took `tests/unit/test_report_s27.py` down at COLLECTION and so
+            # stopped the whole suite rather than failing one test. The string it builds is
+            # unchanged.
+            which = ("corpus_v2, the healthy control pairing" if side == "pilot"
+                     else "corpus_v2_ms32k — a main run whose corpus_id is "
+                          "9831f3a0... is the defect re-run")
             rows.append(_row(
                 f"run.corpus_is_pinned_{side}", cid[:16], want_cid, "==",
                 f"[m] {host} run {run_id}: the store's `corpus_id` against the pre-registered "
-                f"shard for this side ({'corpus_v2, the healthy control pairing' if side == 'pilot'
-                                        else 'corpus_v2_ms32k — a main run whose corpus_id is '
-                                             '9831f3a0... is the defect re-run'}).",
+                f"shard for this side ({which}).",
                 cid.startswith(want_cid)))
 
         # ── run.ptr_frac_gold_<side> — GATED x[0.2, 5] of the SHARD's own predicted rate ────────

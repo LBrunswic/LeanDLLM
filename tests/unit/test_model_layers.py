@@ -293,6 +293,7 @@ def test_flex_attention_is_either_available_or_says_so_by_name():
 
 
 @pytest.mark.skipif(not flex_attention_available(), reason="torch has no flex_attention")
+@pytest.mark.needs_accelerator
 def test_the_flex_path_and_the_dense_path_compute_the_same_cross_attention(gates):
     """The port's whole claim, in fp32 at `[S9]`'s own `perm_rel_err_fp32_max = 1e-5`.
 
@@ -311,6 +312,7 @@ def test_the_flex_path_and_the_dense_path_compute_the_same_cross_attention(gates
 
 
 @pytest.mark.skipif(not flex_attention_available(), reason="torch has no flex_attention")
+@pytest.mark.needs_accelerator
 def test_the_flex_path_zeroes_a_dead_row_exactly_as_the_dense_path_does(gates):
     """The module's fix 1, on the second kernel.
 
@@ -373,6 +375,7 @@ def test_a_non_bool_memory_mask_cannot_become_a_block_mask():
 
 
 @pytest.mark.skipif(not flex_attention_available(), reason="torch has no flex_attention")
+@pytest.mark.needs_accelerator
 def test_the_eager_cpu_flex_path_materialises_the_matrix_this_change_exists_to_avoid():
     """A FACT ABOUT TORCH, pinned so it is re-checked instead of remembered — and the pin had to be
     rewritten once already, which is the more useful half of the story.
