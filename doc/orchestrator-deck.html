@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="generator" content="pandoc" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
-  <title>SCMD orchestrator deck — 2026-09-22 07:35Z</title>
+  <title>SCMD orchestrator deck — 2026-09-22</title>
   <style>
     /* Default styles provided by pandoc.
     ** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
@@ -200,10 +200,12 @@
 </head>
 <body><div id="deck"><div class="slide">
 <header id="title-block-header">
-<h1 class="title">SCMD orchestrator deck — 2026-09-22 07:35Z</h1>
+<h1 class="title">SCMD orchestrator deck — 2026-09-22</h1>
 </header>
-<h1 id="orchestrator-deck--2026-09-22-0735z">Orchestrator deck —
-2026-09-22 07:35Z</h1>
+<h1
+id="orchestrator-deck--2026-09-22-0905z-0735z-pass-amended-after-the-maintainers-decision">Orchestrator
+deck — 2026-09-22 09:05Z (07:35Z pass, amended after the maintainer's
+decision)</h1>
 <blockquote>
 <p><em>Analysis deck. Nothing here moves a
 <code>config/gates.toml</code> threshold, edits an <code>[m]</code>
@@ -218,81 +220,91 @@ deck:</strong> <code>ws-rtx5080-bottom</code> is
 over on it"</em>) and <strong><code>ws-rtx5080-third</code> is
 provisioned</strong> in its place — <code>66b3966</code>,
 <code>68e2f6f</code>, <code>edbd0f6</code>, <code>957a263</code>.</p>
-<p><strong>If you read one thing: 3 cards are dark, and the one campaign
-with CODE READY arms that fit them — the noise-curriculum screen,
-X-049…X-051 — lives on an unmerged branch.</strong> It needs one word
-from you (slide 5, item 1).</p>
+<p><strong>If you read one thing: on the maintainer's go (09:00Z,
+"Both") the free cards are filled.</strong> <code>sched-ep50</code>'s
+paired scoring runs on top:0 — after a design-sha trap was caught at
+launch — and the noise-curriculum screen (X-049…X-051) is placed one
+seed per card: seed 0 running on third:0, seeds 1 and 2 queued behind
+the passes on top:0 and ws-rtx4090. <strong>6 of 7 cards working now; 7
+of 7 from ~11:20Z.</strong> hyperlolipop is the one dark card.</p>
 <hr />
 <h2 id="1--now">1 — Now</h2>
-<p><strong>4 of 7 cards working.</strong> (Seven now: bottom's two left
-the fleet, third's two joined.)</p>
+<p><strong>6 of 7 cards working</strong> (maintainer also confirmed at
+08:40Z that ws-rtx5080-top "can be used again"; nothing in the repo had
+recorded it as restricted, and top:1 had carried our pass
+throughout).</p>
 <table>
 <thead>
 <tr>
 <th>card</th>
 <th>job</th>
 <th>campaign</th>
-<th>position at ~07:28Z</th>
+<th>position ~09:00Z</th>
 <th>ETA (basis on slide 4)</th>
+<th>then</th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <td>node1:0</td>
 <td><code>sched-wsd</code> (train)</td>
-<td>schedule round arm 1 = <strong>X-029</strong></td>
-<td>step 110,056 / 263,800</td>
-<td><strong>~03:35Z 23 Sep</strong></td>
+<td>X-029</td>
+<td>step ~120k / 263,800</td>
+<td>~03:35Z 23 Sep</td>
+<td><code>sched-drop01</code></td>
 </tr>
 <tr>
 <td>ws-rtx4090:0</td>
 <td><code>heldout_loss s37-v3-pilot-s1</code></td>
-<td><strong>X-054</strong>, <code>v3</code></td>
-<td>ckpt 40/50</td>
-<td><strong>~11:20Z today</strong> — then <strong>idle</strong>, nothing
-queued behind it</td>
+<td>X-054 <code>v3</code></td>
+<td>ckpt 40+/50</td>
+<td>~11:20Z today</td>
+<td><strong><code>tcurr_screen_s2</code></strong> (one-shot launcher
+waiting)</td>
 </tr>
 <tr>
 <td>ws-rtx5080-top:0</td>
-<td>— <strong>IDLE</strong> since <code>s37-v2-control-s1</code>
-completed (~21:25Z)</td>
-<td>—</td>
-<td>—</td>
-<td>nothing designed and unblocked placed; slide 5</td>
+<td><code>heldout_loss sched-ep50 --epoch 99</code></td>
+<td><strong>X-032's primary key</strong></td>
+<td>started 08:58Z, 25 ckpts</td>
+<td>~14:25Z today</td>
+<td><strong><code>tcurr_screen_s1</code></strong> (one-shot launcher
+waiting)</td>
 </tr>
 <tr>
 <td>ws-rtx5080-top:1</td>
 <td><code>heldout_loss s37-v3-tuned-c</code></td>
-<td><strong>X-054</strong>, <code>v3</code></td>
-<td>ckpt 23/50</td>
-<td><strong>~22:05Z today</strong></td>
+<td>X-054 <code>v3</code></td>
+<td>ckpt 24/50</td>
+<td>~22:05Z today</td>
+<td>nothing</td>
 </tr>
 <tr>
 <td>ws-rtx5080-third:0</td>
-<td>— <strong>IDLE</strong> since <code>s37-k16-pilot-s1</code>
-completed 02:45Z</td>
-<td>—</td>
-<td>—</td>
-<td>same</td>
+<td><strong><code>sweep tcurr_screen</code></strong> (seed 0)</td>
+<td><strong>X-049…X-051</strong></td>
+<td>arm 1 of 10, started 07:41Z</td>
+<td>~23:15Z 23 Sep</td>
+<td>nothing</td>
 </tr>
 <tr>
 <td>ws-rtx5080-third:1</td>
 <td><code>heldout_loss s37-v3-pilot</code></td>
-<td><strong>X-054</strong>, <code>v3</code></td>
-<td>ckpt 15/50</td>
-<td><strong>~02:20Z 23 Sep</strong></td>
+<td>X-054 <code>v3</code></td>
+<td>ckpt 15+/50</td>
+<td>~02:20Z 23 Sep</td>
+<td>nothing</td>
 </tr>
 <tr>
 <td>hyperlolipop:0</td>
 <td>— <strong>IDLE</strong></td>
 <td>—</td>
 <td>—</td>
-<td>X-027's <code>l7s1</code> still blocked on its fork; cannot join a
-pilot family</td>
+<td>—</td>
+<td>X-027's fork still open; cannot join a pilot family</td>
 </tr>
 </tbody>
 </table>
-<hr />
 <h2 id="2--since-the-2040z-pass">2 — Since the 20:40Z pass</h2>
 <p><strong>Completed.</strong></p>
 <ul>
@@ -317,6 +329,32 @@ box, and <code>s37-v3-pilot</code> off ws-rtx4090's chain (its wrapper
 stopped, the running pass untouched). First launch refused in seconds on
 unstaged corpus inputs — fixed in <code>68e2f6f</code>, 280 files
 re-verified. Nothing ran on bad data.</p>
+<p><strong>Launched after the maintainer's decision
+(08:40–09:00Z).</strong></p>
+<ul>
+<li><strong><code>sched-ep50</code> scoring → top:0.</strong> 25
+checkpoint triples (22 GB) rsync'd from node1 in 1,372 s, 25/25
+<code>.pt</code> verified against <code>.done</code>. <strong>The first
+launch printed design <code>b1d257e4d3c08996</code> at epoch 49</strong>
+— <code>heldout_loss.py</code> defaults <code>--epoch</code> to the
+run's LAST epoch and <code>epoch</code> is in the
+<code>design_sha</code>, so a 50-epoch arm scored by default is not
+paired with its 100-epoch control. Stopped before it scored a row;
+relaunched with <code>--epoch 99</code>, which prints the pre-registered
+<code>6400b145b6c84fa5</code>. X-032's row now records the trap. The
+round's other arms are 100-epoch and do not face it.</li>
+<li><strong>Noise-curriculum screen, one seed per card as its
+pre-registration requires</strong>, from the unmerged commit
+<code>800988a</code> checked out detached at
+<code>~/LeanDLLM-tcurr</code> on each host (never inside a checkout with
+a running job): seed 0 <strong>running</strong> on third:0 (dry-run
+matched the fixture: 10 arms, 21,104 steps; <code>SCMD_CONFIG_DIR</code>
+supplies third's host TOML, which <code>800988a</code> predates); seeds
+1 and 2 behind one-shot launchers that start the sweep when the pass
+ahead of them exits. The <code>bool(bad.any())</code> dynamo graph-break
+warning in its log is benign — the P17 seed-2a sweep printed it 5 times
+and completed.</li>
+</ul>
 <p><strong>Died.</strong> Nothing. No reboot on any host (uptimes 26–42
 days; third 31).</p>
 <p><strong>Repaired in the register.</strong> <code>main</code> merged
@@ -405,22 +443,9 @@ the run itself now says 03:35Z</td>
 <h2 id="5--decisions-waiting-on-the-maintainer">5 — Decisions waiting on
 the maintainer</h2>
 <ol type="1">
-<li><strong>Launch the noise-curriculum screen (X-049…X-051) on the free
-cards?</strong> It is the only CODE READY, pre-registered, unblocked
-work that fits them, and its own rule — one seed per card, a whole batch
-on one card — maps onto them exactly: <code>tcurr_screen</code> →
-<strong>third:0</strong>, <code>_s1</code> → <strong>top:0</strong>,
-<code>_s2</code> → <strong>ws-rtx4090 at ~11:20Z</strong>. Not done
-unilaterally, for three reasons: its design exists <strong>only on an
-unmerged branch</strong>, whose session may be about to launch it itself
-(a double launch is the one thing this role exists to prevent); the same
-branch just filed <strong>GAP-M5-014</strong> (no bitwise resume); and
-it is ~40 GPU-hours per card of someone else's campaign. One word and it
-goes on.</li>
-<li><strong><code>sched-ep50</code>'s scoring</strong> — still nowhere.
-Its queue names node1 (busy to ~23 Sep); held-out loss is
-card-independent, so third:0 or top:0 could take it today if you allow
-it.</li>
+<li><del>Launch the noise-curriculum screen</del> and 2.
+<del><code>sched-ep50</code>'s scoring</del> — <strong>decided 09:00Z
+("Both") and done</strong>; see slide 2.</li>
 <li><strong>X-027's fork</strong> — hyperlolipop still has nothing
 designed to run.</li>
 <li><strong>X-048 (<code>wsd_cooldown_beta2</code>)</strong> — its
@@ -435,6 +460,15 @@ question (moot with the box gone).</p>
 <hr />
 <h2 id="6--what-is-not-claimed">6 — What is NOT claimed</h2>
 <ul>
+<li><strong>The noise-curriculum screen runs from an UNMERGED
+branch.</strong> If that branch's session also launches it, the run ids
+collide (<code>sweep-tcurr_screen*-…</code>) — the deck for this pass is
+the record that these three are this role's. Its rows (X-049…X-053) are
+not yet in the shared register; they arrive when that branch merges.
+<strong>GAP-M5-014</strong> (no bitwise resume) applies to every
+arm.</li>
+<li><strong>Seeds 1 and 2 are not running yet</strong>; their launchers
+are one-shot and not reboot-persistent.</li>
 <li><strong>No result is read.</strong> Completed and unread:
 <code>sched-ep50</code>, <code>s37-k8-pilot</code>,
 <code>s37-tuned-pilot-s1</code>, <code>s37-k16-pilot</code>,
