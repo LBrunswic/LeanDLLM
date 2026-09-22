@@ -101,7 +101,14 @@ provisioned = true
   lock_path = "/home/jiaming/scmd/locks/gpu0.lock"
   dashboard_port = 8787
 
-# ══ ws-rtx5080-bottom — 2 cards, borrowed, Lean-capable ═════════════════════════════════════════
+# ══ ws-rtx5080-bottom — RETIRED 2026-09-21, handed back to jiaming ══════════════════════════════
+# RETIRED FROM THE SCMD SCHEDULE by the maintainer on 2026-09-21: "Bottom should not be used
+# anymore, jiaming takes over on it." That day it rebooted SEVEN times (08:31, 09:47, 10:39, 15:42,
+# 17:56, 18:50, 20:45Z) and carried two foreign GPU tenants (a reranker on GPU 0, an on-demand
+# ollama runner on GPU 1) — X-042. Kept, not deleted: `provisioned = false` is what makes the
+# dispatcher stop offering its cards, and the entry is the record of why. Our last job there,
+# the `s37-k16-pilot-s1` held-out pass, was stopped at 37/50; its artifact and its 45 GB of
+# checkpoints are still on that box. Replaced by `ws-rtx5080-third` below.
 [[machine]]
 name = "ws-rtx5080-bottom"
 address = "10.224.72.57"
@@ -123,7 +130,7 @@ git_origin = ""
 # Frozen `cp -a` of node1's mathlib + REPL, toolchain rsync'd. Acceptance ladder R0-R6 green
 # 2026-08-28: env_names sha byte-identical, lean-probes 52/52, gold oracle 1.0.
 lean = true
-provisioned = true
+provisioned = false            # RETIRED 2026-09-21 — see the header above
 
   [[machine.card]]
   host_id = "ws-rtx5080-bottom"
@@ -206,6 +213,64 @@ provisioned = true
   gpu_uuid = "GPU-d5dbe575-2660-26bf-a7b2-4570d75e85cd"
   vram_gb = 16
   lock_path = "/home/ladmin/scmd/locks/gpu1.lock"
+  dashboard_port = 8789
+
+# ══ ws-rtx5080-third — 2 cards, borrowed, provisioned 2026-09-21 ════════════════════════════════
+# Made available by the maintainer on 2026-09-21 as bottom's replacement. MEASURED by the orchestrator
+# that day, before anything was installed: 2x RTX 5080 16 GB, both EMPTY (no foreign tenant), driver
+# 580.126.09, 125 GB RAM, 24 CPUs, 6.2 TB free, Ubuntu 24.04, 31 days up; no conda, no repo, no
+# data_root.
+#
+# PROVISIONED 2026-09-21 ~21:40Z by `tools/stage_ws5080_third.sh` (node1) then
+# `tools/setup_ws5080_third.sh` (on the box), every step green — log on the box at
+# `~/scmd/logs/setup-20260921T214031Z.log`: python 3.12.14 (conda-forge), torch 2.11.0+cu128, triton
+# 3.6.0; `get_device_capability == (12, 0)` AND a finite bf16 4096² matmul on EACH card under its own
+# mask; 159 staged files verify against node1's sha256 manifest; metrics.sqlite3 bootstrapped by the
+# 5-step smoke run; `make doctor` "no problems" for both host ids. The setup ran against host TOMLs
+# selected through SCMD_CONFIG_DIR; this flip moves them into `config/hosts/`, after which the box
+# needs SCMD_HOST alone. `lean` stays false: it may train and score, and may not verify.
+#
+# ITS HOSTNAME IS `ladmin-System-Product-Name`, a vendor default that names neither box nor card, and
+# there is deliberately no host TOML under it. Every command sets SCMD_HOST.
+[[machine]]
+name = "ws-rtx5080-third"
+address = "10.224.72.215"
+ssh_alias = "ws-rtx5080-third"
+hostname = "ladmin-System-Product-Name"
+user = "jiaming"
+role = "borrowed-gpu"
+ram_gb = 125
+disk_avail_tb = 6.2
+data_root = "/home/jiaming/scmd"
+repo_dir = "/home/jiaming/LeanDLLM"
+remote_python = "/home/jiaming/miniconda3/envs/scmd/bin/python"
+# A BUNDLE, as on bottom: the box holds no key node1 accepts, so node1 pushes with
+# `tools/stage_ws5080_third.sh` and the checkout's remote is `node1-bundle`.
+git_origin = ""
+lean = false
+provisioned = true
+
+  [[machine.card]]
+  host_id = "ws-rtx5080-third"
+  gpu_index = 0
+  cuda_visible_devices = ""
+  perf_class = "blackwell-16g"
+  gpu_name = "NVIDIA GeForce RTX 5080"
+  gpu_uuid = "GPU-e70a7170-5e00-f4af-de81-76297c1308bf"
+  vram_gb = 16
+  lock_path = "/home/jiaming/scmd/locks/gpu0.lock"
+  dashboard_port = 8788
+
+  [[machine.card]]
+  host_id = "ws-rtx5080-third-gpu1"
+  # THE PHYSICAL index; the host TOML says `index = 0`, correctly, under CUDA_VISIBLE_DEVICES=1.
+  gpu_index = 1
+  cuda_visible_devices = "1"
+  perf_class = "blackwell-16g"
+  gpu_name = "NVIDIA GeForce RTX 5080"
+  gpu_uuid = "GPU-95ab6593-a4e6-adf0-4a6b-4e56defd87c2"
+  vram_gb = 16
+  lock_path = "/home/jiaming/scmd/locks/gpu1.lock"
   dashboard_port = 8789
 
 # ══ hyperlolipop — the laptop, dev only ═════════════════════════════════════════════════════════

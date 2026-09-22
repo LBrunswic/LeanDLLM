@@ -1,0 +1,261 @@
+# THE FLEET SCHEDULE — one week ahead, every GPU. Owned by the orchestrator role; rendered by
+# `.claude/skills/main-orchestrator/gantt.py` into `doc/fleet-schedule.html`.
+#
+# WHY THIS FILE EXISTS (maintainer, 2026-09-22): "We can't keep scheduling experiment one after the
+# other. The point of scheduling is to have some visibility ahead." Every pass re-plans the next
+# SEVEN DAYS here, so a gap is visible days before a card goes dark rather than when it does.
+#
+# WHAT IT MAY NOT DO — `plan/plan.md`'s authority table binds it exactly as it binds EXPERIMENTS.md:
+# no threshold, no stage status, no `[m]` figure, no result. It POINTS at the design behind each
+# block (`exp`) and states the BASIS of every time it gives.
+#
+# STATES — the chart encodes them, so use exactly these:
+#   running   — a process is on the card now.
+#   committed — will start by itself (a queue, a supervisor, a one-shot launcher) with no decision.
+#   proposed  — designed work the orchestrator would place here, which NEEDS THE MAINTAINER'S OK
+#               (usually because it moves work off the card its design named). Never launched
+#               until the OK is recorded in `decided`.
+# Times are UTC ISO-8601. `basis` is mandatory: measured / sibling / design estimate / derived.
+
+[meta]
+generated_at = "2026-09-22T11:35:00Z"
+horizon_start = "2026-09-22T11:00:00Z"
+horizon_end   = "2026-09-29T12:00:00Z"
+now           = "2026-09-22T11:35:00Z"
+
+[[campaign]]
+key = "sched"
+name = "Schedule round — X-029…X-032"
+question = "Does changing ONE schedule/regularisation knob at 100 epochs beat s37-tuned-pilot on held-out loss?"
+[[campaign]]
+key = "heldout"
+name = "Held-out re-scoring — X-054"
+question = "Every completed pilot arm scored on one paired design, so arms from different campaigns compare."
+[[campaign]]
+key = "tcurr"
+name = "Noise curriculum — X-049…X-053"
+question = "Does the order in which noise levels are trained on change what the model learns?"
+
+[[lane]]
+id = "node1:0"
+label = "node1 · RTX 4090"
+note = "schedule round, sequential by design"
+[[lane]]
+id = "ws-rtx4090:0"
+label = "ws-rtx4090 · RTX 4090"
+note = "fastest held-out scorer, 552 s/ckpt"
+[[lane]]
+id = "ws-rtx5080-top:0"
+label = "top · 5080 GPU0"
+[[lane]]
+id = "ws-rtx5080-top:1"
+label = "top · 5080 GPU1"
+[[lane]]
+id = "ws-rtx5080-third:0"
+label = "third · 5080 GPU0"
+note = "new 21 Sep; replaces retired bottom"
+[[lane]]
+id = "ws-rtx5080-third:1"
+label = "third · 5080 GPU1"
+[[lane]]
+id = "hyperlolipop:0"
+label = "hyperlolipop · laptop 4090"
+note = "16 GB laptop; can verify in Lean"
+
+# ── node1 ─────────────────────────────────────────────────────────────────────────────────────
+[[block]]
+lane = "node1:0"
+campaign = "sched"
+job = "sched-wsd"
+exp = "X-029"
+what = "train arm 1: WSD schedule instead of cosine (100 epochs)"
+state = "running"
+start = "2026-09-21T17:04:00Z"
+end   = "2026-09-23T03:35:00Z"
+basis = "measured: ~7,640 steps/h on this run, step 141,270 of 263,800 at 11:33Z (= its completed sibling sched-ep50, 7,634)"
+[[block]]
+lane = "node1:0"
+campaign = "sched"
+job = "sched-drop01"
+exp = "X-031"
+what = "train arm 3: decoder dropout 0.1 (100 epochs)"
+state = "committed"
+start = "2026-09-23T03:35:00Z"
+end   = "2026-09-24T14:15:00Z"
+basis = "sibling: sched-ep50's 7,634 steps/h x 263,800 steps = 34.6 h; the queue's own 1.64 d would add ~5 h"
+[[block]]
+lane = "node1:0"
+campaign = "sched"
+job = "sched-lr1e4"
+exp = "X-030"
+what = "train arm 2: peak LR 1e-4 (100 epochs) — the round's last arm"
+state = "committed"
+start = "2026-09-24T14:15:00Z"
+end   = "2026-09-26T00:50:00Z"
+basis = "sibling, as above"
+[[block]]
+lane = "node1:0"
+campaign = "tcurr"
+job = "X-052 arm A"
+exp = "X-052"
+what = "noise curriculum at 100 epochs, the arm the screen's rule picks"
+state = "proposed"
+start = "2026-09-26T00:50:00Z"
+end   = "2026-09-27T11:25:00Z"
+basis = "sibling rate on this card (34.6 h per 100-epoch arm); needs the screen's verdict (~24 Sep) and your OK"
+[[block]]
+lane = "node1:0"
+campaign = "tcurr"
+job = "X-052 arm B"
+exp = "X-052"
+what = "its paired control"
+state = "proposed"
+start = "2026-09-27T11:25:00Z"
+end   = "2026-09-28T22:00:00Z"
+basis = "as above"
+
+# ── ws-rtx4090 ────────────────────────────────────────────────────────────────────────────────
+[[block]]
+lane = "ws-rtx4090:0"
+campaign = "tcurr"
+job = "tcurr_screen_s2"
+exp = "X-049…X-051"
+what = "screen, seed 2: 10 arms x 8 epochs"
+state = "running"
+start = "2026-09-22T11:23:00Z"
+end   = "2026-09-23T14:25:00Z"
+basis = "design estimate: the queue's own 2.7 h/arm on a 4090 (S37 measured 12 arms in 32.4 h); launched 11:23Z by its one-shot launcher when s37-v3-pilot-s1 completed; no arm finished yet to measure a rate"
+[[block]]
+lane = "ws-rtx4090:0"
+campaign = "sched"
+job = "score wsd"
+exp = "X-029"
+what = "arm 1's primary key: held-out loss, paired with s37-tuned-pilot"
+state = "proposed"
+start = "2026-09-23T14:25:00Z"
+end   = "2026-09-23T22:10:00Z"
+basis = "measured: 50 ckpts x 552 s on this card; + ~1 h to copy 47 GB from node1. Same basis as your 22 Sep OK for sched-ep50"
+[[block]]
+lane = "ws-rtx4090:0"
+campaign = "sched"
+job = "score drop01"
+exp = "X-031"
+what = "arm 3's primary key"
+state = "proposed"
+start = "2026-09-24T15:15:00Z"
+end   = "2026-09-24T23:00:00Z"
+basis = "as above, after the arm ends ~14:15Z"
+[[block]]
+lane = "ws-rtx4090:0"
+campaign = "sched"
+job = "score lr1e4"
+exp = "X-030"
+what = "arm 2's primary key — the round's last read"
+state = "proposed"
+start = "2026-09-26T01:50:00Z"
+end   = "2026-09-26T09:35:00Z"
+basis = "as above"
+
+# ── ws-rtx5080-top ────────────────────────────────────────────────────────────────────────────
+[[block]]
+lane = "ws-rtx5080-top:0"
+campaign = "sched"
+job = "score ep50"
+exp = "X-032"
+what = "arm 4's primary key, --epoch 99 so it pairs with s37-tuned-pilot"
+state = "running"
+start = "2026-09-22T08:58:00Z"
+end   = "2026-09-22T14:25:00Z"
+basis = "measured: ~772 s/ckpt on this card, 16/25 at 11:32Z"
+[[block]]
+lane = "ws-rtx5080-top:0"
+campaign = "tcurr"
+job = "tcurr_screen_s1"
+exp = "X-049…X-051"
+what = "screen, seed 1: 10 arms x 8 epochs"
+state = "committed"
+start = "2026-09-22T14:25:00Z"
+end   = "2026-09-24T06:25:00Z"
+basis = "sibling: 5,332 steps/h measured for the same screen on third:0 -> 39.6 h; one-shot launcher"
+[[block]]
+lane = "ws-rtx5080-top:1"
+campaign = "heldout"
+job = "s37-v3-tuned-c"
+exp = "X-054"
+what = "held-out scoring, corpus_v3 tuned arm"
+state = "running"
+start = "2026-09-21T18:29:00Z"
+end   = "2026-09-22T21:45:00Z"
+basis = "measured: 1,954 s/ckpt on this card, 31/50 at 11:32Z"
+[[block]]
+lane = "ws-rtx5080-top:1"
+campaign = "tcurr"
+job = "X-053 gate"
+exp = "X-053"
+what = "the gate that decides whether X-053's three 100-epoch arms run: s37-tuned-pilot held-out TEST and TRAIN side, epochs 50 and 100"
+state = "proposed"
+start = "2026-09-22T22:10:00Z"
+end   = "2026-09-23T06:10:00Z"
+basis = "design estimate: the queue's two 4 h timeouts, stated as wide margins; needs 2 checkpoints copied from node1 and your OK to run off node1"
+
+# ── ws-rtx5080-third ──────────────────────────────────────────────────────────────────────────
+[[block]]
+lane = "ws-rtx5080-third:0"
+campaign = "tcurr"
+job = "tcurr_screen (seed 0)"
+exp = "X-049…X-051"
+what = "screen, seed 0: 10 arms x 8 epochs"
+state = "running"
+start = "2026-09-22T07:41:00Z"
+end   = "2026-09-23T23:15:00Z"
+basis = "measured: 5,332 steps/h on its first arm -> ~4.0 h/arm"
+[[block]]
+lane = "ws-rtx5080-third:1"
+campaign = "heldout"
+job = "s37-v3-pilot"
+exp = "X-054"
+what = "held-out scoring, corpus_v3 arm, seed 0"
+state = "running"
+start = "2026-09-21T23:17:00Z"
+end   = "2026-09-23T02:25:00Z"
+basis = "measured: 1,950 s/ckpt on this card, 22/50 at 11:32Z"
+
+# ── gaps: stated, not left blank ─────────────────────────────────────────────────────────────
+[[gap]]
+lane = "ws-rtx5080-third:1"
+start = "2026-09-23T02:25:00Z"
+why = "nothing designed and unblocked is placed; candidates need a decision (see the deck)"
+[[gap]]
+lane = "ws-rtx5080-third:0"
+start = "2026-09-23T23:15:00Z"
+why = "as above"
+[[gap]]
+lane = "ws-rtx5080-top:0"
+start = "2026-09-24T06:25:00Z"
+why = "as above"
+[[gap]]
+lane = "ws-rtx5080-top:1"
+start = "2026-09-23T06:10:00Z"
+why = "as above (from 21:45Z today if the X-053 gate is not approved)"
+[[gap]]
+lane = "hyperlolipop:0"
+start = "2026-09-22T00:00:00Z"
+why = "X-027's l7s1 arm is blocked on its fork; nothing else fits a 16 GB laptop card"
+[[gap]]
+lane = "ws-rtx4090:0"
+start = "2026-09-23T22:10:00Z"
+end = "2026-09-24T15:15:00Z"
+why = "between two proposed scoring passes; nothing designed fits a 17 h hole without a decision"
+[[gap]]
+lane = "ws-rtx4090:0"
+start = "2026-09-24T23:00:00Z"
+end = "2026-09-26T01:50:00Z"
+why = "as above"
+[[gap]]
+lane = "ws-rtx4090:0"
+start = "2026-09-26T09:35:00Z"
+why = "after the round's last scoring pass"
+[[gap]]
+lane = "node1:0"
+start = "2026-09-28T22:00:00Z"
+why = "after the proposed X-052 pair"
