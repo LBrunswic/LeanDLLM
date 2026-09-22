@@ -289,6 +289,27 @@ def main() -> int:
             if k in keys:
                 con.execute(f'CREATE INDEX ix_{k} ON rows("{k}")')
         con.commit()
+        # The file documents itself: every column, code, dictionary and the provenance, as tables
+        # (`scmd.data.corpus_db`). A column the module does not document is refused there.
+        from scmd.data.corpus_db import write_doc_tables
+        import subprocess
+        here = Path(__file__).resolve().parent
+        head = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True,
+                              cwd=here).stdout.strip()
+        dirty = bool(subprocess.run(["git", "status", "--porcelain", "--untracked-files=no"],
+                                    capture_output=True, text=True, cwd=here).stdout.strip())
+        write_doc_tables(
+            con, columns=[(r_[1], r_[2]) for r_ in con.execute("PRAGMA table_info(rows)")],
+            tables={k: v for k, v in names_of.items() if v},
+            meta={"schema": ajson["schema"], "atlas_version": ajson["atlas_version"],
+                  "n_rows": n, "corpus_id": ajson["corpus_id"],
+                  "tokenizer_id": man.get("tokenizer_id"), "geometry": geom,
+                  "decls_sha256": decls_sha, "records_sha": want, "deps_sha": ajson["deps_sha"],
+                  "join": ajson["join"], "shard": str(shard), "atlas_dir": str(args.atlas),
+                  "splits": "splits.json" if (shard / "splits.json").is_file() else None,
+                  "complexity_index": None, "absent": ajson["absent"],
+                  "written_by": "tools/corpus/shard_metrics.py", "git_head": head or None, "git_dirty": dirty,
+                  "exported_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())})
         con.close()
         print(f"export: {dbp} ({dbp.stat().st_size / 1e6:.1f} MB)")
     elif args.export == "csv":
