@@ -47,6 +47,7 @@ as the binding constraint and which **no experiment on this list touches**.
 | A1 | R4 — SCMD vs matched AR (S17) | C1/C2, the project gate | **done · gate retired** | AR ahead on pass@1 (0.181 vs 0.108, p = 0.035) |
 | A2 | pass@256 saturation (X-025) | evaluation | done | baseline saturates at 45/200 — what `by aesop` alone closes |
 | A3 | sampler screen (X-024) | inference | done | nothing moves but checkpoint choice (+1.4 pp) |
+| A3b | accuracy by model × denoising steps | inference | table | 64 steps ≤ 32 steps on main-150M; nothing else was run at another count |
 | A4 | main-150M (X-023, S18/S29) | scale | done | first run invalid; corrected run ≈ pilot |
 | A5 | encoder kinds / signature channel (X-028, S30/S34) | architecture | done | micro gains shrink 3.5× at pilot; proving gets worse |
 | A6 | depth ladder (X-027) | architecture | 5 of 6 arms | shallower ranks best at micro; one arm blocked |
@@ -119,6 +120,36 @@ ceiling stands: the next round is corpus-side and config-side, not parameter sca
 *Source: `doc/ceiling-review-2026-09.md` §2.*
 **What it adds.** Closes the sampler as a lever and points the project at data and training recipe.
 **Status.** Done.
+
+---
+
+## A3b · Accuracy by model and denoising steps
+
+Verified pass@k, `C1_quota_over_eligible` sampler, T 0.7, terminal EMA checkpoints, the pinned 200
+`file`-split targets. Each cell is **pass@1 · pass@8 · pass@32**; the second line is the same on the
+147-target **ambient complement** (the targets a one-word tactic does not already close).
+
+| model | 32 steps | 64 steps |
+|---|---|---|
+| pilot-40M `s17-pilot40m-scmd` (47.2M) | **0.1403 · 0.2024 · 0.2452**<br>compl. 0.0365 · 0.0745 · 0.1027 | not measured |
+| main-150M `s29-main150m` (145.4M) | **0.1541 · 0.2245 · 0.2564**<br>compl. 0.0484 · 0.0828 · 0.1040 | **0.1473 · 0.2100 · 0.2380**<br>compl. 0.0480 · 0.0774 · 0.0935 |
+
+- **32 steps is the only step count any other model was ever sampled at.** 64 steps was run once, on
+  main-150M, as the H11 arm of the sampler branch (A3); no count below 32 or above 64 was ever run.
+- At 64 steps every cell is **at or below** its 32-step value, on the aggregate and on the complement.
+  That is A3's "H11 answered negatively".
+- **Why the two columns are not exactly comparable.** At Ly = 384, 64 steps halves the unmasking quota,
+  and the quota then *starts* to limit how many positions unmask per step. So 64 steps is a different
+  unmasking policy, not a finer version of the 32-step schedule, and 32-step and 64-step draws cannot
+  be paired (`doc/ceiling-review-2026-08.md` §2). The 32-step cells come from 256 draws per target;
+  the 64-step cells from 64 draws. The estimator is unbiased at both sizes, but the 64-step cells
+  are noisier.
+
+*Sources: 32 steps: `doc/ceiling-review-2026-08.md` §0 (`ceiling_v1/{s29,pilot}-file-strata.json`).
+64 steps, pass@32 aggregate 0.2380: `doc/ceiling-review-2026-09.md` §2. **The other five 64-step
+figures were scored for this slide on 2026-09-22** by `tools/measure/passk_strata.py` over the
+already-verified `ceiling_v1/steps64/verdicts.jsonl` (no new draws, no new Lean checks). They are
+written to `ceiling_v1/steps64-strata.json`, and the scoring reproduces 0.2380.*
 
 ---
 

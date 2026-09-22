@@ -28,7 +28,7 @@ p.part.status > span:last-child{color:#d2a8ff;font-weight:600}
 nav.toc{columns:3;font-size:13px;margin:8px 0 0} nav.toc a{color:#9ecbff;text-decoration:none}
 .gantt-wrap{margin:6px -10px 4px}
 </style></head><body><div id="deck"><section id="scmd--every-experiment-to-date-and-what-each-one-adds" class="level1">
-<h1>SCMD — every experiment to date, and what each one adds</h1><nav class="toc"><div><a href="#0--the-picture-in-one-slide">0 · The picture in one slide</a></div><div><a href="#index--all-experiments-by-the-question-they-serve">Index — all experiments, by the question they serve</a></div><div><a href="#a1--r4--pilot-scmd-against-a-matched-autoregressive-arm">A1 · R4 — pilot SCMD against a matched autoregressive arm</a></div><div><a href="#a2--pass256-saturation-x-025">A2 · pass@256 saturation (X-025)</a></div><div><a href="#a3--the-sampler-screen-x-024-and-the-sampler-branch">A3 · The sampler screen (X-024) and the sampler branch</a></div><div><a href="#a4--main-150m-x-023-s18-s29">A4 · main-150M (X-023; S18, S29)</a></div><div><a href="#a5--encoder-kinds--the-signature-channel-x-028-s30-s34">A5 · Encoder kinds — the signature channel (X-028; S30, S34)</a></div><div><a href="#a6--the-depth-ladder-x-027">A6 · The depth ladder (X-027)</a></div><div><a href="#a7--s37--the-twelve-arm-training-recipe-screen">A7 · S37 — the twelve-arm training-recipe screen</a></div><div><a href="#p1--p17-phase-0--diagnostics-x-001">P1 · P17 Phase 0 — diagnostics (X-001)</a></div><div><a href="#p2--p17-lr-branch-ladder--0b--0c--0d--0j-x-002-x-003-x-004-x-010">P2 · P17 LR branch ladder — 0b / 0c / 0d / 0j (X-002, X-003, X-004, X-010)</a></div><div><a href="#p3--p17-stability--the-catapult-and-the-repeats-x-005x-009">P3 · P17 stability — the catapult and the repeats (X-005…X-009)</a></div><div><a href="#p4--p17-phase-0k--does-the-lr-gain-survive-ema-x-014">P4 · P17 Phase 0k — does the LR gain survive EMA? (X-014)</a></div><div><a href="#p5--p17-phase-1--the-objective-screen-x-011">P5 · P17 Phase 1 — the objective screen (X-011)</a></div><div><a href="#p6--p17-phase-2--the-d2-gate-does-held-out-loss-select-the-proving-checkpoint">P6 · P17 Phase 2 — the D2 gate: does held-out loss select the proving checkpoint?</a></div><div><a href="#x-020--fixed-k-capacity-re-score">X-020 · Fixed-K capacity re-score</a></div><div><a href="#x-021--k-capacity-training-arms-k8-k16">X-021 · K-capacity training arms (K8, K16)</a></div><div><a href="#x-054--the-held-out-re-scoring-family">X-054 · The held-out re-scoring family</a></div><div><a href="#x-029x-032--the-schedule-round--four-arms-one-knob-each">X-029…X-032 · The schedule round — four arms, one knob each</a></div><div><a href="#x-049x-053--the-noise-curriculum-unmerged-branch">X-049…X-053 · The noise curriculum (unmerged branch)</a></div><div><a href="#designed-not-run--and-proposals">Designed, not run — and proposals</a></div></nav>
+<h1>SCMD — every experiment to date, and what each one adds</h1><nav class="toc"><div><a href="#0--the-picture-in-one-slide">0 · The picture in one slide</a></div><div><a href="#index--all-experiments-by-the-question-they-serve">Index — all experiments, by the question they serve</a></div><div><a href="#a1--r4--pilot-scmd-against-a-matched-autoregressive-arm">A1 · R4 — pilot SCMD against a matched autoregressive arm</a></div><div><a href="#a2--pass256-saturation-x-025">A2 · pass@256 saturation (X-025)</a></div><div><a href="#a3--the-sampler-screen-x-024-and-the-sampler-branch">A3 · The sampler screen (X-024) and the sampler branch</a></div><div><a href="#a3b--accuracy-by-model-and-denoising-steps">A3b · Accuracy by model and denoising steps</a></div><div><a href="#a4--main-150m-x-023-s18-s29">A4 · main-150M (X-023; S18, S29)</a></div><div><a href="#a5--encoder-kinds--the-signature-channel-x-028-s30-s34">A5 · Encoder kinds — the signature channel (X-028; S30, S34)</a></div><div><a href="#a6--the-depth-ladder-x-027">A6 · The depth ladder (X-027)</a></div><div><a href="#a7--s37--the-twelve-arm-training-recipe-screen">A7 · S37 — the twelve-arm training-recipe screen</a></div><div><a href="#p1--p17-phase-0--diagnostics-x-001">P1 · P17 Phase 0 — diagnostics (X-001)</a></div><div><a href="#p2--p17-lr-branch-ladder--0b--0c--0d--0j-x-002-x-003-x-004-x-010">P2 · P17 LR branch ladder — 0b / 0c / 0d / 0j (X-002, X-003, X-004, X-010)</a></div><div><a href="#p3--p17-stability--the-catapult-and-the-repeats-x-005x-009">P3 · P17 stability — the catapult and the repeats (X-005…X-009)</a></div><div><a href="#p4--p17-phase-0k--does-the-lr-gain-survive-ema-x-014">P4 · P17 Phase 0k — does the LR gain survive EMA? (X-014)</a></div><div><a href="#p5--p17-phase-1--the-objective-screen-x-011">P5 · P17 Phase 1 — the objective screen (X-011)</a></div><div><a href="#p6--p17-phase-2--the-d2-gate-does-held-out-loss-select-the-proving-checkpoint">P6 · P17 Phase 2 — the D2 gate: does held-out loss select the proving checkpoint?</a></div><div><a href="#x-020--fixed-k-capacity-re-score">X-020 · Fixed-K capacity re-score</a></div><div><a href="#x-021--k-capacity-training-arms-k8-k16">X-021 · K-capacity training arms (K8, K16)</a></div><div><a href="#x-054--the-held-out-re-scoring-family">X-054 · The held-out re-scoring family</a></div><div><a href="#x-029x-032--the-schedule-round--four-arms-one-knob-each">X-029…X-032 · The schedule round — four arms, one knob each</a></div><div><a href="#x-049x-053--the-noise-curriculum-unmerged-branch">X-049…X-053 · The noise curriculum (unmerged branch)</a></div><div><a href="#designed-not-run--and-proposals">Designed, not run — and proposals</a></div></nav>
 <blockquote>
 <p><em>Analysis deck. Nothing here moves a <code>config/gates.toml</code> threshold, edits an <code>[m]</code> figure, or emits a report. Every result is QUOTED from the campaign's own write-up, which is named on the slide; this deck re-derives nothing and reads no result its campaign has not read.</em></p>
 </blockquote>
@@ -120,6 +120,13 @@ nav.toc{columns:3;font-size:13px;margin:8px 0 0} nav.toc a{color:#9ecbff;text-de
 <td>inference</td>
 <td>done</td>
 <td>nothing moves but checkpoint choice (+1.4 pp)</td>
+</tr>
+<tr>
+<td>A3b</td>
+<td>accuracy by model × denoising steps</td>
+<td>inference</td>
+<td>table</td>
+<td>64 steps ≤ 32 steps on main-150M; nothing else was run at another count</td>
 </tr>
 <tr>
 <td>A4</td>
@@ -286,6 +293,38 @@ nav.toc{columns:3;font-size:13px;margin:8px 0 0} nav.toc a{color:#9ecbff;text-de
 <p class="part result"><span class="k">Result</span><span>Temperature and steps sit <strong>at or below</strong> the terminal baseline (0.2436, 0.2498, 0.2380 vs 0.2564). Only checkpoint choice moves anything: held-out-best epoch 67 reads <strong>0.2700</strong>, +1.4 pp. Epoch 16 already reaches 81% of that. The pre-registered third branch fires: <em>"the data/objective ceiling stands: the next round is corpus-side and config-side, not parameter scale."</em> <em>Source: <code>doc/ceiling-review-2026-09.md</code> §2.</em></span></p>
 <p class="part"><span class="k">What it adds</span><span>Closes the sampler as a lever and points the project at data and training recipe.</span></p>
 <p class="part status"><span class="k">Status</span><span>Done.</span></p>
+<hr />
+</section>
+<section id="a3b--accuracy-by-model-and-denoising-steps" class="level2">
+<h2>A3b · Accuracy by model and denoising steps</h2>
+<p>Verified pass@k, <code>C1_quota_over_eligible</code> sampler, T 0.7, terminal EMA checkpoints, the pinned 200 <code>file</code>-split targets. Each cell is <strong>pass@1 · pass@8 · pass@32</strong>; the second line is the same on the 147-target <strong>ambient complement</strong> (the targets a one-word tactic does not already close).</p>
+<table>
+<thead>
+<tr>
+<th>model</th>
+<th>32 steps</th>
+<th>64 steps</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>pilot-40M <code>s17-pilot40m-scmd</code> (47.2M)</td>
+<td><strong>0.1403 · 0.2024 · 0.2452</strong><br>compl. 0.0365 · 0.0745 · 0.1027</td>
+<td>not measured</td>
+</tr>
+<tr>
+<td>main-150M <code>s29-main150m</code> (145.4M)</td>
+<td><strong>0.1541 · 0.2245 · 0.2564</strong><br>compl. 0.0484 · 0.0828 · 0.1040</td>
+<td><strong>0.1473 · 0.2100 · 0.2380</strong><br>compl. 0.0480 · 0.0774 · 0.0935</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>32 steps is the only step count any other model was ever sampled at.</strong> 64 steps was run once, on main-150M, as the H11 arm of the sampler branch (A3); no count below 32 or above 64 was ever run.</li>
+<li>At 64 steps every cell is <strong>at or below</strong> its 32-step value, on the aggregate and on the complement. That is A3's "H11 answered negatively".</li>
+<li><strong>Why the two columns are not exactly comparable.</strong> At Ly = 384, 64 steps halves the unmasking quota, and the quota then <em>starts</em> to limit how many positions unmask per step. So 64 steps is a different unmasking policy, not a finer version of the 32-step schedule, and 32-step and 64-step draws cannot be paired (<code>doc/ceiling-review-2026-08.md</code> §2). The 32-step cells come from 256 draws per target; the 64-step cells from 64 draws. The estimator is unbiased at both sizes, but the 64-step cells are noisier.</li>
+</ul>
+<p><em>Sources: 32 steps: <code>doc/ceiling-review-2026-08.md</code> §0 (<code>ceiling_v1/{s29,pilot}-file-strata.json</code>). 64 steps, pass@32 aggregate 0.2380: <code>doc/ceiling-review-2026-09.md</code> §2. <strong>The other five 64-step figures were scored for this slide on 2026-09-22</strong> by <code>tools/measure/passk_strata.py</code> over the already-verified <code>ceiling_v1/steps64/verdicts.jsonl</code> (no new draws, no new Lean checks). They are written to <code>ceiling_v1/steps64-strata.json</code>, and the scoring reproduces 0.2380.</em></p>
 <hr />
 </section>
 <section id="a4--main-150m-x-023-s18-s29" class="level2">
