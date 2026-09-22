@@ -1,0 +1,134 @@
+{
+ "_doc": "THE DOOM PREDICATE, pre-registered. Written BEFORE `verify_partial` exists and before any partial state has been shown to Lean, so that what counts as evidence is fixed independently of what the evidence turns out to say.",
+ "code_state_when_written": {
+  "does_not_exist": [
+   "verify_partial",
+   "the structured-error half of scmd.lean.verify.Verdict",
+   "tools/measure/partial_verify.py",
+   "any partial-state label"
+  ],
+  "exists": [
+   "scmd.tok.render.render_partial",
+   "scmd.tok.codec.LayoutCodec.decode_with_map",
+   "tools/measure/partial_render_audit.py"
+  ]
+ },
+ "error_kind_is_structural_never_prose": {
+  "discriminator": "parse: n_sorries_reported == 0 despite n_holes >= 1, with a near-empty `tactics` array. elaboration: sorries and tactics both present.",
+  "rule": "`error_kind` is derived from position and the reply's SHAPE. Lean's message text changes between toolchains, so matching on it would silently re-classify every row the next time the pin moves."
+ },
+ "explicitly_not_claimed": {
+  "Verdict_status": "UNUSABLE as a partial-state label. `scmd/lean/verify.py`'s status ladder puts `n_sorries` above `correct`, so a partial state that BOTH errors and holds holes reports status='sorry' and hides the error.",
+  "a_clean_elaboration_is_not_an_ALIVE_label": "The tail is still masked and may resolve to content that breaks the proof. `doomed = false` on a clean partial check means 'not shown doomed', never 'will complete'.",
+  "any_error_at_or_right_of_the_first_hole": "Recorded with `feedback_valid = false`. The mechanism is worse than 'the goal state changes': in tactic mode a `sorry` CLOSES the current goal, so every tactic after it runs on the NEXT goal. A sorry-substituted block is not a weakened completion \u2014 it is a structurally different tactic script.",
+  "n_sorries_reported_lt_n_holes": "Either the block failed to parse, or a hole was a type-less term sorry that the REPL drops. Routed to the truncation fallback, not labelled."
+ },
+ "falsification": {
+  "n_min": 200,
+  "run_before": "any label is written to the database",
+  "stop_rule": "One verified completion from a doomed state STOPS the campaign. The predicate is a sufficient condition or it is nothing; a 'mostly sound' label pollutes every downstream number and cannot be subtracted back out afterwards.",
+  "the_control": "Draw N states labelled `doomed AND feedback_valid` and attempt completion from them. A single completion that VERIFIES refutes the family it came from."
+ },
+ "preconditions_measured_before_the_campaign": {
+  "artifact": "/data/scmd/data/ceiling_v1/partial-render-audit.json",
+  "measured": {
+   "C1_quota_over_eligible": {
+    "draws": 1600,
+    "frac_frames_with_a_layout_hole": 0.640881,
+    "frac_holes_containing_a_layout_token": 0.289142,
+    "frac_trailing_hole": 1.0,
+    "frames_per_draw": 14.325,
+    "holes_per_frame": 2.6223,
+    "mean_prefix_frac_of_source": 0.461008,
+    "refused_empty": 0,
+    "refused_pointer": 0,
+    "rendered": 22920
+   },
+   "E2_seq_prefix_20": {
+    "draws": 1600,
+    "frac_frames_with_a_layout_hole": 0.642387,
+    "frac_holes_containing_a_layout_token": 0.299705,
+    "frac_trailing_hole": 1.0,
+    "frames_per_draw": 14.3294,
+    "holes_per_frame": 2.4362,
+    "mean_prefix_frac_of_source": 0.498574,
+    "refused_empty": 0,
+    "refused_pointer": 0,
+    "rendered": 22927
+   },
+   "E4_seq_prefix_pos_20": {
+    "draws": 1600,
+    "frac_frames_with_a_layout_hole": 0.625266,
+    "frac_holes_containing_a_layout_token": 0.319328,
+    "frac_trailing_hole": 1.0,
+    "frames_per_draw": 13.5312,
+    "holes_per_frame": 2.1964,
+    "mean_prefix_frac_of_source": 0.547944,
+    "refused_empty": 0,
+    "refused_pointer": 0,
+    "rendered": 21650
+   },
+   "baseline": {
+    "draws": 1600,
+    "frac_frames_with_a_layout_hole": 0.670679,
+    "frac_holes_containing_a_layout_token": 0.254142,
+    "frac_trailing_hole": 1.0,
+    "frames_per_draw": 2.5962,
+    "holes_per_frame": 4.9398,
+    "mean_prefix_frac_of_source": 0.369372,
+    "refused_empty": 0,
+    "refused_pointer": 0,
+    "rendered": 4154
+   }
+  },
+  "note_on_the_run": "s29-main150m is POINTER-BLIND (GAP-RUNS-016) and that does not matter here: both quantities are properties of the RENDERER and the trajectory geometry, and neither reads a premise's spelling or a pointer's correctness.",
+  "readings": {
+   "frac_holes_containing_a_layout_token": "baseline 0.2541; C1 0.2891; E2 0.2997; E4 0.3193. One hole in four to one in three swallowed a newline marker, so its substitution JOINS TWO LINES and any indentation error that follows is the renderer's artifact. It cannot produce a false `doomed` \u2014 the predicate refuses everything at or right of the first hole \u2014 so what this bounds is how much of a frame is advisory rather than claimable.",
+   "frac_trailing_hole": "1.0 on every variant, and it is correct rather than suspicious: at any step before the last, the unresolved pad tail is genuinely undecided, so the frame ends in a hole. It means every partial render ends `sorry`, which in tactic mode reads as 'this goal is unproved' \u2014 exactly what a partial state is.",
+   "frames_per_draw": "baseline 2.5962; C1 14.325; E2 14.3294; E4 13.5312. Reproduced here through the renderer, independently of the analysis that first reported 2.60/14.32/14.33/13.53. CONSEQUENCE: a 1M-state budget under the SHIPPED sampler needs ~385,000 draws, so it must be bought with more TARGETS (~6,000) and not more steps.",
+   "mean_prefix_frac_of_source": "baseline 0.3694; C1 0.4610; E2 0.4986; E4 0.5479. The share of each rendered frame that can carry a sound label. This is the honest ceiling on the instrument."
+  },
+  "source": "tools/measure/partial_render_audit.py over /data/scmd/data/ceiling_v1/entropy-s29.jsonl",
+  "trajectories": "6400 draws, 200 targets, 4 sampler variants, s29-main150m @ step 264400"
+ },
+ "sound_families": {
+  "A_elab_error_left_of_the_first_hole": {
+   "argument": "Tactic elaboration is left-to-right. A tactic at a position before the first hole runs on a goal state determined entirely by the prefix, and no tactic inside a later hole can retroactively change it.",
+   "predicate": "first_error_char < prefix_end AND n_sorries_reported >= 1 AND the proof is in TACTIC mode",
+   "why_n_sorries_at_least_1": "It rules out the case where the block failed to PARSE and the reported elaboration error is a recovery artifact. A parse failure never reaches the holes, so it reports no sorries.",
+   "why_term_mode_is_excluded": "Term elaboration is bidirectional. `f x sorry` can report 'don't know how to synthesize implicit argument' AT `x`, because the hole's metavariable left the unifier under-determined \u2014 an error caused BY the hole and left of it. That would be a false doom. The exclusion is nearly free: holes sit in tactic blocks in the overwhelming majority of frames."
+  },
+  "B_parse_error_left_of_the_first_hole": {
+   "argument": "The parser is deterministic and consumed only the prefix, which is identical in every completion. It also cannot have been poisoned by the hole substitution, since it never reached the hole.",
+   "predicate": "first_error_char < prefix_end AND error_kind == 'parse'",
+   "sound_in_term_mode_too": true
+  },
+  "C_inadmissible_prefix": {
+   "argument": "A library name written in a resolved position is written in every completion, and `verified = admissible AND correct AND axioms_ok`. Running the check on `prefix` rather than on `source` closes both known leaks \u2014 a masked `--` or `/-` commenting the citation out, and `foo` becoming `x.foo` \u2014 because by construction no hole exists left of the prefix.",
+   "costs_no_repl": true,
+   "note": "Ship this one first: it is `scmd/lean/verify.py`'s existing stage-1 admissibility with one argument changed, it costs microseconds, and every row it decides is a free sound label.",
+   "predicate": "admissibility(prefix, target, base, universe).admissible is False"
+  }
+ },
+ "the_object": {
+  "decidable": false,
+  "doomed_means": "for all y' in C(frame): not verify(render_proof(y')).verified",
+  "what_is_claimed_instead": "A SUFFICIENT condition, deliberately conservative. `feedback_valid` marks the rows where a claim is made at all; `doomed` is only ever asserted on those. A row with `feedback_valid = false` is kept and is informative, but carries no claim.",
+  "why_soundness_is_possible_at_all": "The reverse process is ABSORBING: `take subset-of masked`, so a resolved position is never rewritten. Every completion of a frame therefore agrees with it on every resolved position, and the completion set is C(frame) = { y' : y'[i] = y[i] at every resolved i }. Without that property no statement about a partial state could bound its completions and this whole instrument would be a heuristic."
+ },
+ "the_prefix_lemma": {
+  "claim": "`render_partial(frame).prefix` is a prefix of `render_proof(y')` for every y' in C(frame).",
+  "correction_it_already_forced": "The first implementation returned `source[:first_hole_char]` and the test failed on its first run: a hole must be its own whitespace-delimited word, so the renderer INJECTS a separator space in front of it, and that space is in no completion. `by sorry` gave the prefix 'by ' where every completion reads 'by\\n  constructor'. `prefix_end` now stops before the injected character. This is recorded because it is the exact class of defect the lemma exists to catch, and it was caught by the lemma rather than by review.",
+  "status": "TESTED, not assumed",
+  "test": "tests/unit/test_tok_render_partial.py::test_the_prefix_survives_ARBITRARY_completions_not_just_the_gold_one \u2014 5 real proofs x 120 random masks, holes filled with random vocabulary ids, pointers, <pad> (a hole resolving to NOTHING) and <eos>.",
+  "why_it_is_load_bearing": "Every sound family below is an argument about the prefix. If the lemma is false, each one collapses to a statement about one rendering rather than about the completion set."
+ },
+ "what_would_make_this_unreadable": [
+  "The prefix lemma failing on real trajectories rather than the synthetic proofs it is tested on.",
+  "A verified completion from a doomed state (see `falsification`).",
+  "`verifier_sha` not recorded per row: a change to verify.py silently invalidates old labels.",
+  "Pooling labels rendered with a different hole text. `render_partial` refuses a second one."
+ ],
+ "written_at_commit": "6fa570ae4adf631326e056b250f9bbacc77d5cb9",
+ "written_on": "2026-09-22"
+}
