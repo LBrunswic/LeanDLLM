@@ -112,7 +112,7 @@ guard that checks a phase names its own red has something to read.
 | S40 | unit,cpu | green — 8/8 rows, evidence `6f1a748755cbbb02` |
 | S41 | unit,cpu,measure | **RED** on `flt.build_peak_rss_gb` — 76.0 GB measured against a pre-registered 70.0, GAP-M1-017, minor, blocks nothing. The other eight rows pass and the build completed 60,475/60,475 with 0 errors |
 | S42 | unit,cpu,measure | green — every required row from an artifact, evidence `181e2b512102a27c` |
-| S43 | unit,cpu,measure | not frozen — two undefaulted specifications (`ambient_version`, and the near-dup/cross-library rules) plus the six open decisions in `doc/corpus-v5-handout-2026-09-20.md` |
+| S43 | unit,cpu,measure | **RED**, shipped disclosed (2026-09-22, emitted from corpus_v5b — 698,736 rows, `corpus_id 51d33d31fb7f2b5e`) on two rows: `shard.ambient_version` 2 against 3 (GAP-M2-030 — the producer cannot return 3) and `shard.eval_source_pin` (GAP-M2-031 — the rule and the build disagree on every limb). `near_dup_frac` 0.345305 and `cross_library_dup_frac` 0.088686 travel report-only carrying `[S21]`'s FAIL (GAP-M2-029). Every other row passes: sufficiency 1.0, leakage 0, 0 sorry, 775 of 800 frozen eval names held out |
 
 **The release is a SERIES, not a single freeze** (maintainer, 2026-09-20 — `doc/corpus-v5-releases.md`).
 `objective.md` below still describes S43's deliverable as one `corpus_v5` shard because that is what
