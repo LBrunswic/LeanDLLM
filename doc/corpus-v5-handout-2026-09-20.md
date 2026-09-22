@@ -334,3 +334,41 @@ do. After the floor repair the full unit suite runs there — **3,729 passed** �
 is `test_the_legacy_artifact_is_read_only_on_disk`: that tripwire asserts `chmod 444`, which **git
 cannot carry**, so it fails on every fresh checkout until someone sets the bit by hand. It cannot emit
 S43 regardless: `[S43]` needs the `measure` tier and the laptop has no `/data`.
+
+## 13 · The safekeeping copy (2026-09-22)
+
+**`/data` on node1 is a three-disk RAID0** — `md126`, 54.6 TB striped over three 18.2 TB members,
+**no redundancy**. One disk lost is every byte of `/data` lost, which includes `$data_root`, every
+shard, the extraction, and `origin` itself at `/data/git/LeanDLLM.git`. The corpus is 33.3 h of build
+on top of a GCP extraction; the repository is everything. So both now have an off-machine copy:
+
+**`gs://scmd-v5-flt-2609/backup/corpus-v5-2026-09-22/`** — 1.71 GB, NEARLINE, 10 objects, each
+verified after upload by size **and** md5 against the local file.
+
+| object | restores to | bytes |
+|---|---|---:|
+| `records.jsonl.zst` | the canonicalised extraction, 8.74 GB | 460,055,287 |
+| `deps.jsonl.zst` | the resolved dependencies, 572 MB | 30,230,492 |
+| `CANON.json` | the canonicalisation record | 6,666 |
+| `corpus_v5b.tar.zst` | the released shard + `atlas.sqlite`/`atlas.npz`/`metrics.u16`/`splits.json` | 212,622,181 |
+| `corpus_v5a.tar.zst` | the narrow-geometry shard | 124,767,353 |
+| `atlas_v5_canon_v9.tar.zst` | the per-declaration atlas the shard database joins to | 42,216,106 |
+| `LeanDLLM-all.bundle` | every ref of the repository; `main` = the corpus/v5-build merge | 839,947,063 |
+| `MANIFEST.json`, `SHA256SUMS`, `sources.sha256` | what each file is, and its digest | — |
+
+**It was verified as a RESTORE, not as an upload.** `records.jsonl.zst` decompresses to sha256
+`c9e9691d…` and `deps.jsonl.zst` to `6dc97ccf…` — *the digests `corpus_v5b/manifest.json` names as
+`records_sha` and `deps_sha`*, so the archive is provably the input the corpus was built from. The
+three tarballs pass `zstd -t`; `git bundle verify` reports a complete history over 19 refs.
+
+```bash
+gcloud storage cp gs://scmd-v5-flt-2609/backup/corpus-v5-2026-09-22/corpus_v5b.tar.zst .
+zstd -dc corpus_v5b.tar.zst | tar -C /data/scmd/shards -xf -     # the shard
+zstd -d records.jsonl.zst                                         # the extraction
+git clone LeanDLLM-all.bundle LeanDLLM                            # the repository
+```
+
+A staging copy stays at `/data/scmd/backup/2026-09-22/` for a local restore, and it is on the same
+RAID0 — it is a convenience, not the backup. What is NOT copied: the built Lean libraries under
+`/data/scmd/lean/` (rebuildable, and `gs://scmd-v5-flt-2609/v5-payload.tar.zst` already holds the
+19 GB payload) and the training runs under `$data_root/runs/`.
