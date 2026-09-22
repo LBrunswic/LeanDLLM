@@ -1,0 +1,500 @@
+{
+ "build": {
+  "emit_frac": 0.992565,
+  "n_bank_premises": 30839,
+  "n_below_target": 638,
+  "n_blocks": 703970,
+  "n_cross_source_loser": 210,
+  "n_deps_total": 3492687,
+  "n_dropped": 5234,
+  "n_emitted": 698736,
+  "n_gold_slots": 3441104,
+  "n_no_deps": 125110,
+  "n_over_kmax": 4,
+  "n_over_lt": 562,
+  "n_over_ly": 28,
+  "n_premise_truncated": 33683,
+  "n_recovered_via_bank": 237002,
+  "n_self_cite": 1560,
+  "n_solvable": 573626,
+  "n_sorry_bearing": 0,
+  "n_uncertain_decls": 18559,
+  "n_unk_rows": 1907,
+  "n_unpointed_gold_slots": 267407,
+  "n_unrenderable_premise": 2232,
+  "n_with_spans": 534085,
+  "spans_exact_frac": 0.999103,
+  "spans_present_frac": 0.764359
+ },
+ "complexity": {
+  "dists": {
+   "max_premise_len": {
+    "mean": 51.34,
+    "n": 698736,
+    "p100": 248,
+    "p50": 34,
+    "p90": 122,
+    "p99": 248
+   },
+   "n_prem_uses": {
+    "mean": 7.02,
+    "n": 698736,
+    "p100": 1180,
+    "p50": 2,
+    "p90": 16,
+    "p99": 80
+   },
+   "n_premises": {
+    "mean": 4.92,
+    "n": 698736,
+    "p100": 207,
+    "p50": 2,
+    "p90": 12,
+    "p99": 41
+   },
+   "n_spans": {
+    "mean": 3.4,
+    "n": 698736,
+    "p100": 215,
+    "p50": 2,
+    "p90": 8,
+    "p99": 24
+   },
+   "n_tactics": {
+    "mean": 7.8,
+    "n": 698736,
+    "p100": 945,
+    "p50": 2,
+    "p90": 18,
+    "p99": 91
+   },
+   "proof_chars": {
+    "mean": 461.48,
+    "n": 698736,
+    "p100": 57102,
+    "p50": 127,
+    "p90": 978,
+    "p99": 5807
+   },
+   "proof_chars_skeleton": {
+    "mean": 354.97,
+    "n": 698736,
+    "p100": 50724,
+    "p50": 89,
+    "p90": 746,
+    "p99": 4764
+   },
+   "proof_len": {
+    "mean": 129.7,
+    "n": 698736,
+    "p100": 16357,
+    "p50": 31,
+    "p90": 269,
+    "p99": 1751
+   },
+   "sum_premise_len": {
+    "mean": 145.22,
+    "n": 698736,
+    "p100": 6844,
+    "p50": 67,
+    "p90": 348,
+    "p99": 1173
+   },
+   "tactic_max_depth": {
+    "mean": 0.49,
+    "n": 698736,
+    "p100": 303,
+    "p50": 0,
+    "p90": 2,
+    "p99": 4
+   },
+   "target_len": {
+    "mean": 127.79,
+    "n": 698736,
+    "p100": 8190,
+    "p50": 70,
+    "p90": 190,
+    "p99": 1311
+   },
+   "type_chars": {
+    "mean": 405.17,
+    "n": 698736,
+    "p100": 40493,
+    "p50": 214,
+    "p90": 673,
+    "p99": 4273
+   },
+   "type_depth": {
+    "mean": 2.14,
+    "n": 698736,
+    "p100": 15,
+    "p50": 2,
+    "p90": 4,
+    "p99": 6
+   },
+   "type_nodes": {
+    "mean": 19.24,
+    "n": 698736,
+    "p100": 625,
+    "p50": 13,
+    "p90": 34,
+    "p99": 142
+   }
+  },
+  "longest_proof_tokens": 16357,
+  "longest_target_tokens": 8190,
+  "median_by_library": [
+   [
+    "flt_p2m",
+    460397,
+    141.84556589204536,
+    179.73967032799953,
+    6.252041173161424,
+    9.419240351262063,
+    2.322638939871459
+   ],
+   [
+    "mathlib",
+    193131,
+    34.506205632446374,
+    29.827319280695487,
+    2.4145113938207743,
+    2.488761514205384,
+    1.4878553934893932
+   ],
+   [
+    "flt_theorems",
+    29078,
+    563.9475548524658,
+    37.250257926955086,
+    0.9999656097393218,
+    0.0,
+    3.679276428915331
+   ],
+   [
+    "flt_definitions",
+    16130,
+    57.392498450092994,
+    63.813143211407315,
+    4.171667699938004,
+    5.257904525728456,
+    1.9373837569745815
+   ]
+  ],
+  "most_premises": 207,
+  "n_charge_measurable": 534085,
+  "n_degenerate": 18834,
+  "n_term_mode": 179021,
+  "n_thm_outside_base_manual": 402315,
+  "n_truncated_type": 56,
+  "n_unpointed": 185599,
+  "n_zero_premises": 125110,
+  "sharing_mean": 0.0647,
+  "tactic_mix": {
+   "auto": 97850,
+   "case": 445379,
+   "close": 865400,
+   "have": 1509554,
+   "intro": 323558,
+   "other": 625575,
+   "rw": 1138990,
+   "simp": 443110
+  }
+ },
+ "database": {
+  "git_head": "03564ea",
+  "groups": [
+   [
+    "identity",
+    7
+   ],
+   [
+    "origin",
+    15
+   ],
+   [
+    "shard",
+    9
+   ],
+   [
+    "statement",
+    16
+   ],
+   [
+    "proof",
+    24
+   ],
+   [
+    "base",
+    22
+   ],
+   [
+    "sufficiency",
+    8
+   ],
+   [
+    "splits",
+    3
+   ],
+   [
+    "decoded",
+    7
+   ]
+  ],
+  "join": {
+   "mode": "exact",
+   "n_exact": 698736,
+   "n_name_ambiguous": 0,
+   "n_name_unique": 0,
+   "n_unjoined": 0,
+   "name_witness_mismatches": 0
+  },
+  "n_codes": 48,
+  "n_columns": 111,
+  "n_examples_q": 7,
+  "n_lookup": 190744,
+  "n_meta": 20,
+  "sizes_mb": {
+   "SUMMARY.json": 0.1,
+   "atlas.json": 17.5,
+   "atlas.npz": 35.9,
+   "atlas.sqlite": 454.5,
+   "decls.txt": 68.3,
+   "manifest.json": 0.0,
+   "measurements.json": 0.0,
+   "metrics.json": 0.0,
+   "metrics.u16": 12.6,
+   "premise.off": 5.6,
+   "premise.u16": 202.9,
+   "premise_len.off": 5.6,
+   "premise_len.u16": 6.9,
+   "proof.off": 5.6,
+   "proof.u16": 181.2,
+   "prov.off": 5.6,
+   "prov.u16": 2.8,
+   "spans.off": 5.6,
+   "spans.u16": 9.5,
+   "splits.json": 136.4,
+   "target.off": 5.6,
+   "target.u16": 178.6
+  }
+ },
+ "origin": {
+  "by_keyword": [
+   [
+    "theorem",
+    595565
+   ],
+   [
+    "lemma",
+    78512
+   ],
+   [
+    "instance",
+    24658
+   ],
+   [
+    "?",
+    1
+   ]
+  ],
+  "by_library": [
+   [
+    "flt_p2m",
+    460397
+   ],
+   [
+    "mathlib",
+    193131
+   ],
+   [
+    "flt_theorems",
+    29078
+   ],
+   [
+    "flt_definitions",
+    16130
+   ]
+  ],
+  "by_role": [
+   [
+    2,
+    "solution_helper \u2014 a local lemma inside a solution file",
+    431875
+   ],
+   [
+    5,
+    "library \u2014 mathlib, or anything with no solution-file structure",
+    193131
+   ],
+   [
+    3,
+    "theorem_shim \u2014 the statement a solution proves",
+    29078
+   ],
+   [
+    1,
+    "solution \u2014 the flagship target of a solution file",
+    28522
+   ],
+   [
+    4,
+    "definition_support \u2014 an object and its API",
+    16130
+   ]
+  ],
+  "n_dup_name_rows": 4095,
+  "n_dup_names": 995,
+  "n_modules": 66723,
+  "n_private": 91297,
+  "n_solution_keys": 29346,
+  "n_standalone": 264263,
+  "n_subjects": 456,
+  "n_theories": 30210,
+  "n_theories_mathlib": 30,
+  "n_with_deps": 674077,
+  "premise_locality": {
+   "n_prem_cross_library": 0.6638,
+   "n_prem_same_library": 0.3362,
+   "n_prem_same_module": 0.2375,
+   "n_prem_same_theory": 0.2744
+  },
+  "splits": {
+   "file": [
+    [
+     0,
+     663205
+    ],
+    [
+     1,
+     35531
+    ]
+   ],
+   "novel_premises": [
+    [
+     0,
+     663884
+    ],
+    [
+     1,
+     34852
+    ]
+   ],
+   "temporal": [
+    [
+     0,
+     693530
+    ],
+    [
+     1,
+     5206
+    ]
+   ]
+  },
+  "top_subjects": [
+   [
+    "ModularCurve",
+    138665
+   ],
+   [
+    "AutomorphicForm",
+    62616
+   ],
+   [
+    "LanglandsTunnell",
+    51606
+   ],
+   [
+    "CerednikDrinfeld",
+    35146
+   ],
+   [
+    "AlgebraicGeometry",
+    33252
+   ],
+   [
+    "AlgebraicCurve",
+    24222
+   ],
+   [
+    "WeierstrassCurve",
+    14290
+   ],
+   [
+    "CuspForm",
+    13626
+   ]
+  ],
+  "top_theories_mathlib": [
+   [
+    "Algebra",
+    30895
+   ],
+   [
+    "Analysis",
+    21277
+   ],
+   [
+    "Data",
+    19285
+   ],
+   [
+    "Topology",
+    18139
+   ],
+   [
+    "CategoryTheory",
+    16049
+   ],
+   [
+    "RingTheory",
+    14391
+   ],
+   [
+    "Order",
+    12042
+   ],
+   [
+    "MeasureTheory",
+    9706
+   ]
+  ]
+ },
+ "shard": {
+  "build_wall_h": 33.3,
+  "corpus_id": "51d33d31fb7f2b5e",
+  "cross_library": 0.088686,
+  "cross_library_count": 46483,
+  "deps_sha": "6dc97ccf",
+  "dropped_rows": 210,
+  "geometry": {
+   "d_max": 208,
+   "k_max": 208,
+   "lp": 256,
+   "lt": 8192,
+   "ly": 16384,
+   "name_lp": 8,
+   "vocab_size": 16384
+  },
+  "holdout_file_count": 35444,
+  "leakage": 0,
+  "n_examples": 698736,
+  "n_sources": 4,
+  "near_dup": 0.345305,
+  "near_dup_novel": 0.444467,
+  "near_dup_temporal": 0.002305,
+  "novel_premises_test_frac": 0.049999,
+  "premise_truncated": 33683,
+  "records_sha": "c9e9691d",
+  "solvable_rows": 573626,
+  "sorry": 0,
+  "sufficiency": 1.0,
+  "temporal_test_frac": 0.007484,
+  "tokenizer_id": "20a1bae6d3a3c819",
+  "unk_row_count": 1907,
+  "unpointed_gold_frac": 0.07771,
+  "xsrc_wall_h": 30.1,
+  "yield_vs_v2": 3.623473,
+  "zero_gold_frac": 0.179052
+ }
+}

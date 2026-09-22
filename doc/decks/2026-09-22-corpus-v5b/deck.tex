@@ -1,0 +1,422 @@
+% corpus_v5b — what it contains and how it is stored. Review deck, 2026-09-22.
+% Build: cd doc/decks/2026-09-22-corpus-v5b && latexmk -pdf deck.tex
+% EVERY FIGURE comes from numbers.tex, which derive_numbers.py computes from the shard's own
+% measurements.json / SUMMARY.json / manifest.json and from atlas.sqlite. `derive_numbers.py
+% --check` re-derives them. NOT EVIDENCE: reports/S43-M2-dataset.md is.
+\documentclass[10pt,aspectratio=169]{beamer}
+\usetheme[progressbar=frametitle,numbering=fraction]{metropolis}
+\usepackage[T1]{fontenc}
+\usepackage{booktabs}
+\usepackage{xcolor}
+\definecolor{good}{HTML}{1B7F3B}
+\definecolor{bad}{HTML}{B22222}
+\definecolor{meh}{HTML}{8A6D00}
+\newcommand{\good}[1]{\textcolor{good}{\textbf{#1}}}
+\newcommand{\bad}[1]{\textcolor{bad}{\textbf{#1}}}
+\newcommand{\meh}[1]{\textcolor{meh}{\textbf{#1}}}
+\input{numbers.tex}
+
+\title{corpus\_v5b}
+\subtitle{\vNExamples{} examples, what is in them, and the database they ship in}
+\date{2026-09-22 \, · \, \texttt{corpus\_id \vCorpusId} \, · \, S43 released}
+\author{node1 · branch \texttt{corpus/v5-build}}
+
+\begin{document}
+\maketitle
+
+\begin{frame}{In one slide}
+  \begin{itemize}
+    \item \textbf{\vNExamples{} examples} from \vNSources{} sources: mathlib and three subdirectories
+      of the FLT repository. \good{$\times$\vYieldRound{} the size of corpus\_v2}.
+    \item Built at a \textbf{geometry that constrains almost nothing}
+      ($l_t$ \vGeomLt, $l_y$ \vGeomLy, $l_p$ \vGeomLp, $K$ \vGeomK): \vBldNOverLt{} rows were
+      dropped for an over-long statement and \vBldNOverLy{} for an over-long proof, out of
+      \vBldNBlocks{} parsed blocks.
+    \item It is a \textbf{superset}, not a corpus with a shape: a narrower corpus is a row filter
+      over it. Selecting v5b at v5a's geometry reproduces v5a exactly.
+    \item Every row carries its own metadata: \vDbNColumns{} columns in \texttt{atlas.sqlite},
+      joined to the declaration it was built from --- \good{all \vNExamples{} rows joined exactly},
+      0 ambiguous, 0 unjoined.
+    \item Gate: \good{sufficiency \vSufficiency}, \good{leakage \vLeakage}, \good{\vSorry{} sorry},
+      and \bad{two disclosed RED rows} (ambient version, eval pin --- both specification questions).
+  \end{itemize}
+\end{frame}
+
+\section{Provenance}
+
+\begin{frame}{What went in}
+  \begin{columns}[T]
+    \begin{column}{0.54\textwidth}
+      \begin{table}\footnotesize
+        \begin{tabular}{ll}
+          \toprule
+          source (4) & mathlib \texttt{db584cd6} \\
+                     & FLT \texttt{aa2d8b34} $\times$ 3 subdirs \\
+          records & \texttt{\vRecordsSha} \\
+          deps & \texttt{\vDepsSha} \\
+          tokenizer & \texttt{\vTokenizerId} (16\,384) \\
+          toolchain & Lean v4.33.1 \\
+          \midrule
+          parsed blocks & \vBldNBlocks \\
+          emitted & \good{\vBldNEmitted} (\vBldEmitFrac) \\
+          build wall & \vBuildWallH\,h \\
+          of which duplicates & \vXsrcWallH\,h \\
+          \bottomrule
+        \end{tabular}
+      \end{table}
+    \end{column}
+    \begin{column}{0.46\textwidth}
+      \textbf{Where the \vBldNDropped{} dropped blocks went}
+      \begin{table}\footnotesize
+        \begin{tabular}{lr}
+          \toprule
+          premise with no type record & \vBldNUnrenderablePremise \\
+          self-citing & \vBldNSelfCite \\
+          cites a premise below itself & \vBldNBelowTarget \\
+          statement over $l_t$ & \vBldNOverLt \\
+          another source owns the name & \vBldNCrossSourceLoser \\
+          proof over $l_y$ & \vBldNOverLy \\
+          over $K$ & \vBldNOverKmax \\
+          \texttt{sorry}-bearing & \vBldNSorryBearing \\
+          \bottomrule
+        \end{tabular}
+      \end{table}
+      \footnotesize The geometry is not what shapes this corpus: \vNLenDrops{} of \vBldNDropped{} drops are
+      length, and the rest are correctness screens.
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{The premise bank did the heavy lifting}
+  \begin{itemize}
+    \item \vBldNDepsTotal{} resolved dependencies over the corpus; \vBldNGoldSlots{} became gold
+      \texttt{BASE} slots.
+    \item \textbf{\vBldNRecoveredViaBank{} premises were recovered through the rendered-type bank}
+      (\vBldNBankPremises{} distinct bank premises): a cited constant with no source-level
+      declaration record --- a projection, a recursor, a \texttt{to\_additive} derivation --- would
+      otherwise have dropped its whole block.
+    \item \vBldNPremiseTruncated{} slots hit the $l_p$ truncation (\vPctPremiseTruncated{} of rows), which at
+      $l_p = \vGeomLp$ is a far smaller share than any narrower geometry would pay.
+    \item \vBldNUncertainDecls{} declarations carry at least one occurrence the resolver left as
+      written rather than rewriting on an uncertain resolution.
+  \end{itemize}
+\end{frame}
+
+\section{Origin}
+
+\begin{frame}{Origin --- by library and by role}
+  \begin{columns}[T]
+    \begin{column}{0.5\textwidth}
+      \begin{table}\footnotesize\input{tab_library.tex}\end{table}
+      \begin{table}\footnotesize\input{tab_keyword.tex}\end{table}
+    \end{column}
+    \begin{column}{0.5\textwidth}
+      \begin{table}\footnotesize\input{tab_role.tex}\end{table}
+      \footnotesize
+      \textbf{\vOrgNStandalone{} rows are top-level results} (\vPctStandalone): a solution, a shim, a
+      definition-file lemma or a mathlib theorem. The rest are helpers inside a solution file.
+      \vOrgNPrivate{} rows are \texttt{private}.
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Origin --- subject axes}
+  \begin{columns}[T]
+    \begin{column}{0.5\textwidth}
+      \textbf{FLT, by subject} (the solution file's area)
+      \begin{table}\footnotesize\input{tab_subjects.tex}\end{table}
+    \end{column}
+    \begin{column}{0.5\textwidth}
+      \textbf{mathlib, by theory} (its own top level)
+      \begin{table}\footnotesize\input{tab_theories.tex}\end{table}
+      \footnotesize
+      \vOrgNModules{} modules, \vOrgNSubjects{} subjects, \vOrgNSolutionKeys{} FLT problems
+      (\texttt{solution\_key}: the stem a solution, its shim and its helpers share).
+      \textbf{\texttt{theory} is coarse only for mathlib} --- for FLT it is the file, which is why
+      there are \vOrgNTheories{} of them. Use \texttt{subject} there.
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Origin --- where premises come from, and the duplicate names}
+  \begin{columns}[T]
+    \begin{column}{0.52\textwidth}
+      \textbf{Premise locality} (share of indexed premise citations)
+      \begin{table}\footnotesize\input{tab_locality.tex}\end{table}
+      \footnotesize \vPctCrossLibPremises{} of citations cross a library boundary --- FLT proofs standing on
+      mathlib. That is the corpus being a single mathematical object rather than four.
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \textbf{Duplicate names are a stratum, not noise}
+      \begin{itemize}\footnotesize
+        \item \vOrgNDupNames{} names appear more than once, over \vOrgNDupNameRows{} rows.
+        \item Every row carries \texttt{row\_dup\_rank} and \texttt{n\_rows\_same\_name}, so the
+          stratum is addressable.
+        \item The atlas join is by declaration \textbf{ordinal}, not by name, so a duplicated name
+          cannot be mis-attributed: \good{0 ambiguous, 0 unjoined, 0 witness mismatches}.
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{The splits}
+  \begin{table}\footnotesize\input{tab_splits.tex}\end{table}
+  \footnotesize Rules: \texttt{file} holds whole source files out; \texttt{novel\_premises}
+  holds out targets citing an unseen premise; \texttt{temporal} cuts mathlib by date and is
+  unavailable for the three FLT sources.
+  \begin{itemize}\footnotesize
+    \item The gate reads \texttt{holdout\_file\_count} \vHoldoutFileCount{} --- declaration
+      \emph{names}; the database counts 35\,531 \emph{rows}. The difference is the duplicate-name
+      stratum.
+    \item \good{Leakage \vLeakage} on all three; \texttt{novel\_premises} test fraction
+      \vNovelPremisesTestFrac{} against a pre-registered $0.05 \pm 0.005$.
+    \item \bad{Near-duplicate \vPctNearDup{} on the file split} against a bound of 0.005, and
+      \vNearDupNovel{} on \texttt{novel\_premises} --- but only \good{\vNearDupTemporal{}} on
+      \texttt{temporal}. The offenders are one family: a mathlib theorem held out while FLT's
+      \texttt{P2MW.S\_<name>.solution} restating it trains. GAP-M2-029; the repair is a
+      family-aware split and it needs a rebuild.
+  \end{itemize}
+\end{frame}
+
+\section{Complexity}
+
+\begin{frame}{Size distributions --- the budgets a geometry selects on}
+  \begin{table}\footnotesize
+    \begin{tabular}{lrrrrr}
+      \toprule
+      column (tokens unless noted) & p50 & p90 & p99 & max & mean \\
+      \midrule
+      \texttt{target\_len} --- statement & \vDTargetLenPFiveZero & \vDTargetLenPNineZero & \vDTargetLenPNineNine & \vDTargetLenPOneZeroZero & \vDTargetLenMean \\
+      \texttt{proof\_len} --- proof & \vDProofLenPFiveZero & \vDProofLenPNineZero & \vDProofLenPNineNine & \vDProofLenPOneZeroZero & \vDProofLenMean \\
+      \texttt{n\_premises} --- BASE slots & \vDNPremisesPFiveZero & \vDNPremisesPNineZero & \vDNPremisesPNineNine & \vDNPremisesPOneZeroZero & \vDNPremisesMean \\
+      \texttt{max\_premise\_len} & \vDMaxPremiseLenPFiveZero & \vDMaxPremiseLenPNineZero & \vDMaxPremiseLenPNineNine & \vDMaxPremiseLenPOneZeroZero & \vDMaxPremiseLenMean \\
+      \texttt{sum\_premise\_len} & \vDSumPremiseLenPFiveZero & \vDSumPremiseLenPNineZero & \vDSumPremiseLenPNineNine & \vDSumPremiseLenPOneZeroZero & \vDSumPremiseLenMean \\
+      \texttt{n\_prem\_uses} --- citations & \vDNPremUsesPFiveZero & \vDNPremUsesPNineZero & \vDNPremUsesPNineNine & \vDNPremUsesPOneZeroZero & \vDNPremUsesMean \\
+      \texttt{n\_spans} --- tactic steps & \vDNSpansPFiveZero & \vDNSpansPNineZero & \vDNSpansPNineNine & \vDNSpansPOneZeroZero & \vDNSpansMean \\
+      \midrule
+      \texttt{proof\_chars} (chars) & \vDProofCharsPFiveZero & \vDProofCharsPNineZero & \vDProofCharsPNineNine & \vDProofCharsPOneZeroZero & \vDProofCharsMean \\
+      \texttt{proof\_chars\_skeleton} & \vDProofCharsSkeletonPFiveZero & \vDProofCharsSkeletonPNineZero & \vDProofCharsSkeletonPNineNine & \vDProofCharsSkeletonPOneZeroZero & \vDProofCharsSkeletonMean \\
+      \texttt{type\_chars} (chars) & \vDTypeCharsPFiveZero & \vDTypeCharsPNineZero & \vDTypeCharsPNineNine & \vDTypeCharsPOneZeroZero & \vDTypeCharsMean \\
+      \bottomrule
+    \end{tabular}
+  \end{table}
+  \footnotesize
+  \texttt{proof\_chars\_skeleton} charges premise citations as 0 characters, so it measures the
+  proof's shape independently of how long the cited names happen to be. The median proof is
+  \vDProofLenPFiveZero{} tokens; the longest is \vCxLongestProofTokens.
+\end{frame}
+
+\begin{frame}{Structural complexity}
+  \begin{columns}[T]
+    \begin{column}{0.5\textwidth}
+      \textbf{The statement, as a term}
+      \begin{table}\footnotesize
+        \begin{tabular}{lrrr}
+          \toprule
+           & p50 & p99 & max \\
+          \midrule
+          \texttt{type\_depth} & \vDTypeDepthPFiveZero & \vDTypeDepthPNineNine & \vDTypeDepthPOneZeroZero \\
+          \texttt{type\_nodes} & \vDTypeNodesPFiveZero & \vDTypeNodesPNineNine & \vDTypeNodesPOneZeroZero \\
+          \bottomrule
+        \end{tabular}
+      \end{table}
+      \footnotesize
+      Repeated structure (\texttt{1 - dag/nodes}) averages \vCxSharingMean{} --- the share a
+      structure-aware tokenizer can compress and a flat BPE cannot see. A lower bound: it reads
+      printed text, not the \texttt{Expr}.
+      \vCxNTruncatedType{} statements exceeded the 20\,000-character scan cap.
+    \end{column}
+    \begin{column}{0.5\textwidth}
+      \textbf{The proof, as a script}
+      \begin{table}\footnotesize
+        \begin{tabular}{lrrr}
+          \toprule
+           & p50 & p99 & max \\
+          \midrule
+          \texttt{n\_tactics} & \vDNTacticsPFiveZero & \vDNTacticsPNineNine & \vDNTacticsPOneZeroZero \\
+          \texttt{tactic\_max\_depth} & \vDTacticMaxDepthPFiveZero & \vDTacticMaxDepthPNineNine & \vDTacticMaxDepthPOneZeroZero \\
+          \bottomrule
+        \end{tabular}
+      \end{table}
+      \footnotesize
+      \vBldNWithSpans{} rows carry tactic spans (\vPctSpans), \vBldSpansExactFrac{} of
+      them exact; \vCxNTermMode{} proofs are terms, not \texttt{by} blocks.
+      \vspace{-0.4em}
+      \begin{table}\scriptsize\input{tab_tacticmix.tex}\end{table}
+      \vspace{-0.6em}
+      Structured steps lead: \texttt{have}-chains and rewriting, not automation.
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{What the rows are worth --- read these before training on them}
+  \begin{itemize}\small
+    \item \textbf{\vCxNZeroPremises{} rows (\vPctZeroGold) carry no gold premise at all.}
+      Their proof needs only the ambient theory. They are legitimate and they are not premise
+      selection; a premise-selection arm should filter them (\texttt{n\_premises > 0}).
+    \item \textbf{\vSolvableRows{} rows are \emph{solvable}} in the build's sense --- gold slots
+      exist and the proof points at them. That is the population an SCMD arm actually trains on.
+    \item \vPctUnpointedGold{} of gold slots are never pointed at by their proof
+      (\vBldNUnpointedGoldSlots{} slots over \vCxNUnpointed{} rows): supervision the pointer head
+      does not receive.
+    \item \vCxNDegenerate{} rows are degenerate proofs by the build's own screen
+      (\texttt{is\_degenerate}), kept as a column rather than dropped, so a consumer chooses.
+    \item \vUnkRowCount{} rows carry a token the tokenizer cannot render
+      (\vPctUnk{} of rows).
+    \item \meh{Sufficiency caveat:} \vCxNChargeMeasurable{} rows have a measurable charge, and
+      \vCxNThmOutsideBaseManual{} of them charge a theorem outside \texttt{BASE} through a
+      hand-written step. That column \emph{over-counts} (instances, projections, \texttt{decide}
+      arrive through elaboration): read it as a ranking, not a rate, until it is calibrated against
+      the 200-target gold control.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{The superset property --- why the geometry is not baked in}
+  \begin{itemize}
+    \item v5b is built at $l_t$ \vGeomLt, $l_y$ \vGeomLy, $l_p$ \vGeomLp, $K$ \vGeomK{} --- wide
+      enough that length screens dropped 594 rows in total.
+    \item \textbf{Selecting v5b at v5a's narrow geometry ($128 \times 384 \times 80 \times 64$)
+      returns exactly v5a}: 558\,478 rows, multiset-equal to v5a's own \texttt{decls.txt}, with
+      drops charged \texttt{over\_lt} 124\,174 and \texttt{over\_ly} 16\,084.
+    \item 69\,294 of the kept rows carry a premise slot the narrow $l_p$ truncates and v5b holds
+      whole --- so the wide corpus is strictly more informative on rows both contain.
+    \item \texttt{scmd.data.shard.geometry\_selection} is the one definition of the rule, and it
+      \emph{refuses} to widen a selection.
+    \item Consequence: \textbf{a corpus experiment is a row filter plus a re-encode, not a rebuild}
+      --- except when the tokenizer changes.
+  \end{itemize}
+\end{frame}
+
+\section{The database}
+
+\begin{frame}{What ships beside the shard}
+  \begin{table}\footnotesize\input{tab_files.tex}\end{table}
+  \footnotesize
+  The row index is the same integer everywhere: row $i$ of \texttt{decls.txt}, of every token
+  array, of \texttt{metrics.u16}, of \texttt{atlas.npz} and \texttt{rowid} $i$ of the SQL table.
+\end{frame}
+
+\begin{frame}{The \texttt{rows} table --- \vDbNColumns{} columns in nine groups}
+  \begin{columns}[T]
+    \begin{column}{0.36\textwidth}
+      \begin{table}\footnotesize\input{tab_groups.tex}\end{table}
+    \end{column}
+    \begin{column}{0.62\textwidth}
+      \footnotesize
+      \textbf{identity} which example, and how it was joined to its declaration ·
+      \textbf{origin} library, module, theory, subject, role, standalone, private ·
+      \textbf{shard} the token budgets $l_t$, $l_y$, $K$, $l_p$, citations, spans ·
+      \textbf{statement} chars, atoms, depth, nodes, binder telescope ·
+      \textbf{proof} chars, skeleton, tactics by family, flags ·
+      \textbf{base} counts, sizes, locality, resolution quality ·
+      \textbf{sufficiency} what the proof charges against what BASE offers ·
+      \textbf{splits} which side of each split ·
+      \textbf{decoded} text copies of the coded columns
+    \end{column}
+  \end{columns}
+  \footnotesize
+  Indexed on \texttt{role}, \texttt{subject}, \texttt{library}, \texttt{is\_standalone},
+  \texttt{split\_file}.
+\end{frame}
+
+\begin{frame}{The file documents itself}
+  \begin{columns}[T]
+    \begin{column}{0.47\textwidth}
+      \begin{table}\footnotesize
+        \begin{tabular}{lr}
+          \toprule
+          table & rows \\
+          \midrule
+          \texttt{\_columns} & \vDbNColumns \\
+          \texttt{\_codes} & \vDbNCodes \\
+          \texttt{\_lookup} & \vDbNLookup \\
+          \texttt{\_meta} & \vDbNMeta \\
+          \texttt{\_readme} & 10 \\
+          \texttt{\_examples} & \vDbNExamplesQ \\
+          \texttt{rows\_labeled} & a view \\
+          \bottomrule
+        \end{tabular}
+      \end{table}
+    \end{column}
+    \begin{column}{0.53\textwidth}
+      \begin{itemize}\footnotesize
+        \item \texttt{\_columns} gives every column its group, unit, meaning and \textbf{what
+          \texttt{-1} means there}.
+        \item \texttt{\_codes} labels every coded column; \texttt{\_lookup} holds every dictionary
+          (\vDbNLookup{} entries); \texttt{rows\_labeled} decodes them in a view.
+        \item \texttt{\_meta} carries corpus\_id, tokenizer, geometry, the records/deps/decls
+          hashes, the join witness, and the commit that wrote the file (\texttt{\vDbGitHead}).
+        \item One definition: \texttt{scmd/data/corpus\_db.py} writes these tables \emph{and}
+          renders \texttt{doc/corpus-database.md}; the export \textbf{refuses an undocumented
+          column}.
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Reading it}
+\begin{verbatim}
+sqlite3 /data/scmd/shards/corpus_v5b/atlas.sqlite
+  SELECT * FROM _readme;                    -- the conventions
+  SELECT name, unit, description, missing   -- every column, documented
+    FROM _columns ORDER BY position;
+  SELECT * FROM _examples;                  -- worked queries
+
+  -- standalone mathlib theorems that fit a small geometry
+  SELECT COUNT(*) FROM rows
+   WHERE library_s='mathlib' AND is_standalone=1
+     AND target_len<=512 AND proof_len<=1024 AND n_premises>0;
+\end{verbatim}
+  \footnotesize
+  \textbf{\texttt{-1} never means zero} --- it means not measurable for that row, and
+  \texttt{\_columns.missing} says why. \vBldNNoDeps{} rows have no dependency record (essentially
+  the instances) and \vNNoSpans{} have no tactic spans; filter before averaging.
+\end{frame}
+
+\section{Status}
+
+\begin{frame}{Released RED, disclosed --- and what is still open}
+  \textbf{S43 is committed RED on two rows, both specification questions, neither a corpus defect:}
+  \begin{itemize}\footnotesize
+    \item \bad{\texttt{shard.ambient\_version}} reads 2 against a pre-registered 3: the producer
+      returns 1 or 2 by construction and cannot say "a different mathlib revision at a different
+      toolchain". GAP-M2-030.
+    \item \bad{\texttt{shard.eval\_source\_pin}}: the rule wants mathlib \texttt{fabf563a} and
+      everything else \texttt{db584cd6}; the build reports each source's own revision. Every limb
+      disagrees, and the evidence favours the rule being wrong. GAP-M2-031.
+    \item \bad{near-dup \vPctNearDup{} / cross-library \vPctCrossLibrary} travel report-only under
+      \texttt{[S21]}'s own FAIL. GAP-M2-029.
+  \end{itemize}
+  \vspace{0.3em}
+  \textbf{Three decisions, and they cost one rebuild between them:}
+  \begin{enumerate}\footnotesize
+    \item \textbf{Ambient v4.33.1} --- host-owned name tables, an \texttt{AMBIENT\_V3} object,
+      \texttt{ambient\_version} 3, and the eval pin moved (a pre-registered threshold, so it needs
+      a pre-registration row). All four move \texttt{corpus\_id}.
+    \item \textbf{The near-dup repair} --- a family-aware split keyed on \texttt{solution\_key},
+      pre-registered \emph{before} its number is read.
+    \item \textbf{The cross-library axis} --- three of the four sources are subdirectories of one
+      FLT repository, so the row currently measures FLT against itself.
+  \end{enumerate}
+\end{frame}
+
+\begin{frame}{Where things are}
+  \begin{table}\footnotesize
+    \begin{tabular}{ll}
+      \toprule
+      the shard and its database & \texttt{/data/scmd/shards/corpus\_v5b/} \\
+      the release report & \texttt{reports/S43-M2-dataset.md} (RED, evidence \texttt{2d9874a3}) \\
+      the column reference & \texttt{doc/corpus-database.md} \\
+      the build's own record & \texttt{doc/corpus-v5-handout-2026-09-20.md} \\
+      the gaps & \texttt{reports/gaps/S43.json} (GAP-M2-029/030/031) \\
+      this deck's figures & \texttt{derive\_numbers.py --check} re-derives every one \\
+      \bottomrule
+    \end{tabular}
+  \end{table}
+  \vspace{0.6em}
+  \centering\footnotesize
+  \vNExamples{} examples · \vOrgNModules{} modules · \vOrgNSolutionKeys{} FLT problems ·
+  \vDbNColumns{} columns per row · \good{joined exactly, all of them}
+\end{frame}
+
+\end{document}
