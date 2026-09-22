@@ -1,486 +1,173 @@
-<!DOCTYPE html>
-<html xmlns="http://www.w3.org/1999/xhtml">
-<head>
-  <meta charset="utf-8" />
-  <meta name="generator" content="pandoc" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
-  <title>SCMD orchestrator deck — 2026-09-22</title>
-  <style>
-    /* Default styles provided by pandoc.
-    ** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
-    */
-    html {
-      color: #1a1a1a;
-      background-color: #fdfdfd;
-    }
-    body {
-      margin: 0 auto;
-      max-width: 36em;
-      padding-left: 50px;
-      padding-right: 50px;
-      padding-top: 50px;
-      padding-bottom: 50px;
-      hyphens: auto;
-      overflow-wrap: break-word;
-      text-rendering: optimizeLegibility;
-      font-kerning: normal;
-    }
-    @media (max-width: 600px) {
-      body {
-        font-size: 0.9em;
-        padding: 12px;
-      }
-      h1 {
-        font-size: 1.8em;
-      }
-    }
-    @media print {
-      html {
-        background-color: white;
-      }
-      body {
-        background-color: transparent;
-        color: black;
-        font-size: 12pt;
-      }
-      p, h2, h3 {
-        orphans: 3;
-        widows: 3;
-      }
-      h2, h3, h4 {
-        page-break-after: avoid;
-      }
-    }
-    p {
-      margin: 1em 0;
-    }
-    a {
-      color: #1a1a1a;
-    }
-    a:visited {
-      color: #1a1a1a;
-    }
-    img {
-      max-width: 100%;
-    }
-    svg {
-      height: auto;
-      max-width: 100%;
-    }
-    h1, h2, h3, h4, h5, h6 {
-      margin-top: 1.4em;
-    }
-    h5, h6 {
-      font-size: 1em;
-      font-style: italic;
-    }
-    h6 {
-      font-weight: normal;
-    }
-    ol, ul {
-      padding-left: 1.7em;
-      margin-top: 1em;
-    }
-    li > ol, li > ul {
-      margin-top: 0;
-    }
-    blockquote {
-      margin: 1em 0 1em 1.7em;
-      padding-left: 1em;
-      border-left: 2px solid #e6e6e6;
-      color: #606060;
-    }
-    code {
-      font-family: Menlo, Monaco, Consolas, 'Lucida Console', monospace;
-      font-size: 85%;
-      margin: 0;
-      hyphens: manual;
-    }
-    pre {
-      margin: 1em 0;
-      overflow: auto;
-    }
-    pre code {
-      padding: 0;
-      overflow: visible;
-      overflow-wrap: normal;
-    }
-    .sourceCode {
-     background-color: transparent;
-     overflow: visible;
-    }
-    hr {
-      border: none;
-      border-top: 1px solid #1a1a1a;
-      height: 1px;
-      margin: 1em 0;
-    }
-    table {
-      margin: 1em 0;
-      border-collapse: collapse;
-      width: 100%;
-      overflow-x: auto;
-      display: block;
-      font-variant-numeric: lining-nums tabular-nums;
-    }
-    table caption {
-      margin-bottom: 0.75em;
-    }
-    tbody {
-      margin-top: 0.5em;
-      border-top: 1px solid #1a1a1a;
-      border-bottom: 1px solid #1a1a1a;
-    }
-    th {
-      border-top: 1px solid #1a1a1a;
-      padding: 0.25em 0.5em 0.25em 0.5em;
-    }
-    td {
-      padding: 0.125em 0.5em 0.25em 0.5em;
-    }
-    header {
-      margin-bottom: 4em;
-      text-align: center;
-    }
-    #TOC li {
-      list-style: none;
-    }
-    #TOC ul {
-      padding-left: 1.3em;
-    }
-    #TOC > ul {
-      padding-left: 0;
-    }
-    #TOC a:not(:hover) {
-      text-decoration: none;
-    }
-    code{white-space: pre-wrap;}
-    span.smallcaps{font-variant: small-caps;}
-    div.columns{display: flex; gap: min(4vw, 1.5em);}
-    div.column{flex: auto; overflow-x: auto;}
-    div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
-    /* The extra [class] is a hack that increases specificity enough to
-       override a similar rule in reveal.js */
-    ul.task-list[class]{list-style: none;}
-    ul.task-list li input[type="checkbox"] {
-      font-size: inherit;
-      width: 0.8em;
-      margin: 0 0.8em 0.2em -1.6em;
-      vertical-align: middle;
-    }
-    .display.math{display: block; text-align: center; margin: 0.5rem auto;}
-  </style>
-  <style>
-  *{box-sizing:border-box}
-  html,body{margin:0;padding:0;background:#0d1117;color:#e6edf3;
-   font:15px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif}
-  #deck{max-width:1180px;margin:0 auto;padding:16px}
-  .slide{position:relative;background:#161b22;border:1px solid #30363d;border-radius:10px;
-   margin:0 0 22px;padding:30px 38px 34px}
-  h1{font-size:30px;line-height:1.25;margin:0 0 14px;color:#fff;letter-spacing:-.3px}
-  h2{font-size:23px;line-height:1.3;margin:34px 0 16px;color:#fff;border-bottom:2px solid #30363d;padding-bottom:9px}
-  h3{font-size:17px;margin:24px 0 10px;color:#7ee787}
-  p{margin:0 0 11px}
-  ul,ol{margin:0 0 12px;padding-left:22px}
-  li{margin:0 0 7px}
-  code{background:#21262d;border:1px solid #30363d;border-radius:4px;padding:.08em .34em;
-   font:12.5px/1.4 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:#ffa657;white-space:nowrap}
-  strong{color:#fff;font-weight:650}
-  em{color:#c9d1d9}
-  a{color:#58a6ff}
-  blockquote{margin:16px 0;padding:14px 20px;background:#1c2128;border-left:4px solid #d29922;border-radius:0 7px 7px 0;color:#c9d1d9}
-  blockquote p{margin:0}
-  table{border-collapse:collapse;width:100%;margin:12px 0 16px;font-size:13.2px}
-  th,td{border:1px solid #30363d;padding:6px 10px;text-align:left;vertical-align:top}
-  th{background:#21262d;color:#fff;font-weight:650}
-  tbody tr:nth-child(even){background:#1b2129}
-  td code,th code{font-size:12px;white-space:normal}
-  hr{border:0;border-top:1px solid #30363d;margin:26px 0}
-  </style>
-</head>
-<body><div id="deck"><div class="slide">
-<header id="title-block-header">
-<h1 class="title">SCMD orchestrator deck — 2026-09-22</h1>
-</header>
-<h1
-id="orchestrator-deck--2026-09-22-0905z-0735z-pass-amended-after-the-maintainers-decision">Orchestrator
-deck — 2026-09-22 09:05Z (07:35Z pass, amended after the maintainer's
-decision)</h1>
+<!doctype html><html lang="en" data-theme="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SCMD orchestrator deck</title><style>
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:#0d1117;color:#e6edf3;
+ font:15px/1.55 system-ui,-apple-system,"Segoe UI",Helvetica,Arial,sans-serif}
+#deck{max-width:1280px;margin:0 auto;padding:16px}
+header.top{padding:8px 4px 2px}
+h1{font-size:28px;line-height:1.25;margin:4px 0 10px;color:#fff;letter-spacing:-.3px}
+section.level2{background:#161b22;border:1px solid #30363d;border-radius:10px;margin:0 0 18px;padding:26px 34px 24px}
+h2{font-size:21px;line-height:1.3;margin:0 0 14px;color:#fff;border-bottom:2px solid #30363d;padding-bottom:8px}
+h3{font-size:16px;margin:18px 0 8px;color:#7ee787}
+p{margin:0 0 10px} ul,ol{margin:0 0 12px;padding-left:22px} li{margin:0 0 5px}
+code{background:#21262d;border:1px solid #30363d;border-radius:4px;padding:.05em .32em;
+ font:12.5px/1.4 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:#ffa657}
+strong{color:#fff;font-weight:650} em{color:#c9d1d9} a{color:#58a6ff}
+blockquote{margin:12px 0;padding:10px 16px;background:#1c2128;border-left:4px solid #d29922;border-radius:0 7px 7px 0;color:#c9d1d9}
+blockquote p{margin:0}
+table{border-collapse:collapse;width:100%;margin:10px 0 14px;font-size:13.2px}
+th,td{border:1px solid #30363d;padding:6px 10px;text-align:left;vertical-align:top}
+th{background:#21262d;color:#fff;font-weight:650} tbody tr:nth-child(even){background:#1b2129}
+td code{white-space:normal}
+hr{display:none}
+p.part{display:grid;grid-template-columns:190px 1fr;gap:14px;margin:0;padding:8px 0;border-top:1px solid #262c36}
+p.part:first-of-type{border-top:none}
+p.part > .k{color:#8b949e;font-size:12px;font-weight:650;text-transform:uppercase;letter-spacing:.06em;padding-top:2px}
+p.part.result{background:#0f2417;margin:4px -12px;padding:10px 12px;border-radius:7px;border-top:none}
+p.part.result > .k{color:#7ee787}
+p.part.status > span:last-child{color:#d2a8ff;font-weight:600}
+nav.toc{columns:3;font-size:13px;margin:8px 0 0} nav.toc a{color:#9ecbff;text-decoration:none}
+.gantt-wrap{margin:6px -10px 4px}
+</style></head><body><div id="deck"><section id="scmd-fleet--the-week-ahead--2026-09-22" class="level1">
+<h1>SCMD fleet — the week ahead · 2026-09-22</h1>
 <blockquote>
-<p><em>Analysis deck. Nothing here moves a
-<code>config/gates.toml</code> threshold, edits an <code>[m]</code>
-figure, or emits a report. Every figure names the artifact it was
-reduced from.</em></p>
+<p><em>Analysis deck. Nothing here moves a <code>config/gates.toml</code> threshold, edits an <code>[m]</code> figure, or emits a report. Every figure names the artifact it was reduced from.</em></p>
 </blockquote>
-<p>Same holder (<code>6c9b3efe</code>, node1), re-registered at the
-start of this pass — its heartbeat had gone stale overnight (647 min)
-with no other claimant. <strong>Fleet changes since the 20:40Z
-deck:</strong> <code>ws-rtx5080-bottom</code> is
-<strong>retired</strong> (maintainer, 2026-09-21: <em>"jiaming takes
-over on it"</em>) and <strong><code>ws-rtx5080-third</code> is
-provisioned</strong> in its place — <code>66b3966</code>,
-<code>68e2f6f</code>, <code>edbd0f6</code>, <code>957a263</code>.</p>
-<p><strong>If you read one thing: on the maintainer's go (09:00Z,
-"Both") the free cards are filled.</strong> <code>sched-ep50</code>'s
-paired scoring runs on top:0 — after a design-sha trap was caught at
-launch — and the noise-curriculum screen (X-049…X-051) is placed one
-seed per card: seed 0 running on third:0, seeds 1 and 2 queued behind
-the passes on top:0 and ws-rtx4090. <strong>6 of 7 cards working now; 7
-of 7 from ~11:20Z.</strong> hyperlolipop is the one dark card.</p>
+<p>Four sections, always in this order: <strong>the week ahead</strong> (what each GPU does for the next seven days) · <strong>decisions that fill the gaps</strong> · <strong>what changed</strong> · <strong>what is not claimed</strong>. What each experiment <em>is</em> and what it found is in the companion document, <strong><code>experiments-overview.html</code></strong> — one slide per experiment.</p>
 <hr />
-<h2 id="1--now">1 — Now</h2>
-<p><strong>6 of 7 cards working</strong> (maintainer also confirmed at
-08:40Z that ws-rtx5080-top "can be used again"; nothing in the repo had
-recorded it as restricted, and top:1 had carried our pass
-throughout).</p>
+<section id="1--the-week-ahead--every-gpu-seven-days" class="level2">
+<h2>1 · The week ahead — every GPU, seven days</h2>
+<div class="gantt-wrap"><style>
+.viz-root{color-scheme:light;--surface:#fcfcfb;--ink:#0b0b0b;--ink2:#52514e;--muted:#898781;--grid:#e1e0d9;
+ --axis:#c3c2b7;--gapfill:rgba(11,11,11,.04);--s0:#52514e;--s1:#2a78d6;--s2:#eb6834;--s3:#1baf7a}
+@media (prefers-color-scheme:dark){:root:where(:not([data-theme="light"])) .viz-root{color-scheme:dark;
+ --surface:#1a1a19;--ink:#fff;--ink2:#c3c2b7;--muted:#898781;--grid:#2c2c2a;--axis:#383835;
+ --gapfill:rgba(255,255,255,.04);--s0:#c3c2b7;--s1:#3987e5;--s2:#d95926;--s3:#199e70}}
+:root[data-theme="dark"] .viz-root{color-scheme:dark;--surface:#1a1a19;--ink:#fff;--ink2:#c3c2b7;--muted:#898781;
+ --grid:#2c2c2a;--axis:#383835;--gapfill:rgba(255,255,255,.04);--s0:#c3c2b7;--s1:#3987e5;--s2:#d95926;--s3:#199e70}
+.viz-root{background:var(--surface);color:var(--ink);font:13px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;
+ border-radius:10px;padding:14px 16px;position:relative}
+.gantt{width:100%;height:auto;display:block}
+.gantt .grid{stroke:var(--grid);stroke-width:1} .gantt .lane{stroke:var(--grid);stroke-width:1}
+.gantt .day{fill:var(--ink2);font-size:12px;text-anchor:middle}
+.gantt .lane-label{fill:var(--ink);font-size:12.5px;font-weight:600}
+.gantt .lane-note{fill:var(--muted);font-size:10.5px}
+.gantt .now{stroke:var(--ink);stroke-width:2} .gantt .now-label{fill:var(--ink);font-size:11px;font-weight:600}
+.gantt .bar .hit{fill:transparent} .gantt .bar text{font-size:11.5px;font-weight:600;pointer-events:none}
+.gantt .s1.running .mark{fill:var(--s1)} .gantt .s1.running text{fill:#fff}.gantt .s1.committed .mark{fill:var(--s1);fill-opacity:.38} .gantt .s1.committed text{fill:var(--ink)}.gantt .s1.proposed .mark{fill:var(--s1);fill-opacity:.08;stroke:var(--s1);stroke-width:1.5}.gantt .s1.proposed text{fill:var(--ink)}.gantt .s2.running .mark{fill:var(--s2)} .gantt .s2.running text{fill:#fff}.gantt .s2.committed .mark{fill:var(--s2);fill-opacity:.38} .gantt .s2.committed text{fill:var(--ink)}.gantt .s2.proposed .mark{fill:var(--s2);fill-opacity:.08;stroke:var(--s2);stroke-width:1.5}.gantt .s2.proposed text{fill:var(--ink)}.gantt .s3.running .mark{fill:var(--s3)} .gantt .s3.running text{fill:#fff}.gantt .s3.committed .mark{fill:var(--s3);fill-opacity:.38} .gantt .s3.committed text{fill:var(--ink)}.gantt .s3.proposed .mark{fill:var(--s3);fill-opacity:.08;stroke:var(--s3);stroke-width:1.5}.gantt .s3.proposed text{fill:var(--ink)}
+.gantt .bar:hover .mark,.gantt .bar:focus .mark{filter:brightness(1.12)}
+.gantt .gap rect{fill:var(--gapfill);stroke:var(--axis);stroke-width:1}
+.gantt .gap text{fill:var(--muted);font-size:11px;font-style:italic}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;margin:0 0 8px;color:var(--ink2);font-size:12px;align-items:center}
+.legend .sep{width:1px;height:14px;background:var(--axis)}
+.legend .sw{display:inline-block;width:18px;height:11px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.legend .sw.s0.running{background:var(--s0)}.legend .sw.s1.running{background:var(--s1)}.legend .sw.s2.running{background:var(--s2)}.legend .sw.s3.running{background:var(--s3)}
+.legend .sw.s0.committed{background:var(--s0);opacity:.38}
+.legend .sw.s0.proposed{border:1.5px solid var(--s0)} .legend .sw.gapsw{border:1px solid var(--axis);background:var(--gapfill)}
+.tip{position:fixed;pointer-events:none;max-width:420px;background:var(--surface);color:var(--ink);border:1px solid var(--axis);
+ border-radius:6px;padding:8px 10px;font-size:12px;line-height:1.4;box-shadow:0 4px 18px rgba(0,0,0,.25);display:none;z-index:9}
+.tableview{margin-top:10px;color:var(--ink2)} .tableview summary{cursor:pointer;font-size:12px}
+.tableview table{border-collapse:collapse;width:100%;font-size:11.5px;margin-top:6px;font-variant-numeric:tabular-nums}
+.tableview th,.tableview td{border-bottom:1px solid var(--grid);padding:4px 6px;text-align:left;vertical-align:top;color:var(--ink)}
+.tableview th{color:var(--ink2);font-weight:600}
+</style><div class="viz-root"><div class="gtitle"><b>Fleet schedule — Tue 22 06:00Z to Tue 29 12:00Z</b> <span style="color:var(--muted)">· planned Tue 22 09:30Z · source <code>plan/SCHEDULE.toml</code></span></div><div class="legend"><span><i class="sw s1 running"></i>Schedule round — X-029…X-032</span><span><i class="sw s2 running"></i>Held-out re-scoring — X-054</span><span><i class="sw s3 running"></i>Noise curriculum — X-049…X-053</span><span class="sep"></span><span><i class="sw s0 running"></i>running</span><span><i class="sw s0 committed"></i>committed — starts by itself</span><span><i class="sw s0 proposed"></i>proposed — needs your OK</span><span><i class="sw gapsw"></i>unfilled</span></div><svg class="gantt" viewBox="0 0 1240 388" role="img" aria-label="Fleet schedule, 7 GPUs, Tue 22 06:00Z to Tue 29 12:00Z"><line class="grid" x1="338.2" y1="44" x2="338.2" y2="374"/><text class="day" x="406.3" y="36">Wed 23 Sep</text><line class="grid" x1="474.5" y1="44" x2="474.5" y2="374"/><text class="day" x="542.6" y="36">Thu 24 Sep</text><line class="grid" x1="610.8" y1="44" x2="610.8" y2="374"/><text class="day" x="678.9" y="36">Fri 25 Sep</text><line class="grid" x1="747.0" y1="44" x2="747.0" y2="374"/><text class="day" x="815.2" y="36">Sat 26 Sep</text><line class="grid" x1="883.3" y1="44" x2="883.3" y2="374"/><text class="day" x="951.4" y="36">Sun 27 Sep</text><line class="grid" x1="1019.6" y1="44" x2="1019.6" y2="374"/><text class="day" x="1087.7" y="36">Mon 28 Sep</text><line class="grid" x1="1155.9" y1="44" x2="1155.9" y2="374"/><line class="lane" x1="0" y1="98.0" x2="1240" y2="98.0"/><text class="lane-label" x="8" y="73.0">node1 · RTX 4090</text><text class="lane-note" x="8" y="87.0">schedule round, sequential by design</text><line class="lane" x1="0" y1="144.0" x2="1240" y2="144.0"/><text class="lane-label" x="8" y="119.0">ws-rtx4090 · RTX 4090</text><text class="lane-note" x="8" y="133.0">fastest held-out scorer, 552 s/ckpt</text><line class="lane" x1="0" y1="190.0" x2="1240" y2="190.0"/><text class="lane-label" x="8" y="165.0">top · 5080 GPU0</text><line class="lane" x1="0" y1="236.0" x2="1240" y2="236.0"/><text class="lane-label" x="8" y="211.0">top · 5080 GPU1</text><line class="lane" x1="0" y1="282.0" x2="1240" y2="282.0"/><text class="lane-label" x="8" y="257.0">third · 5080 GPU0</text><text class="lane-note" x="8" y="271.0">new 21 Sep; replaces retired bottom</text><line class="lane" x1="0" y1="328.0" x2="1240" y2="328.0"/><text class="lane-label" x="8" y="303.0">third · 5080 GPU1</text><line class="lane" x1="0" y1="374.0" x2="1240" y2="374.0"/><text class="lane-label" x="8" y="349.0">hyperlolipop · laptop 4090</text><text class="lane-note" x="8" y="363.0">16 GB laptop; can verify in Lean</text><g class="gap" data-tip="UNFILLED Wed 23 02:20Z → end of horizon — nothing designed and unblocked is placed; candidates need a decision (see the deck)"><rect x="352.5" y="292.0" width="870.5" height="26" rx="4"/><text x="359.5" y="309.0">unfilled — needs a decision</text></g><g class="gap" data-tip="UNFILLED Wed 23 23:15Z → end of horizon — as above"><rect x="471.2" y="246.0" width="751.8" height="26" rx="4"/><text x="478.2" y="263.0">unfilled — needs a decision</text></g><g class="gap" data-tip="UNFILLED Thu 24 06:25Z → end of horizon — as above"><rect x="511.9" y="154.0" width="711.1" height="26" rx="4"/><text x="518.9" y="171.0">unfilled — needs a decision</text></g><g class="gap" data-tip="UNFILLED Wed 23 06:30Z → end of horizon — as above (from 22:05Z today if the X-053 gate is not approved)"><rect x="376.1" y="200.0" width="846.9" height="26" rx="4"/><text x="383.1" y="217.0">unfilled — needs a decision</text></g><g class="gap" data-tip="UNFILLED Tue 22 00:00Z → end of horizon — X-027&#x27;s l7s1 arm is blocked on its fork; nothing else fits a 16 GB laptop card"><rect x="237.0" y="338.0" width="986.0" height="26" rx="4"/><text x="244.0" y="355.0">unfilled — needs a decision</text></g><g class="gap" data-tip="UNFILLED Wed 23 22:05Z → Thu 24 15:15Z — between two proposed scoring passes; nothing designed fits a 17 h hole without a decision"><rect x="464.6" y="108.0" width="95.5" height="26" rx="4"/></g><g class="gap" data-tip="UNFILLED Thu 24 23:00Z → Sat 26 01:50Z — as above"><rect x="606.1" y="108.0" width="150.4" height="26" rx="4"/></g><g class="gap" data-tip="UNFILLED Sat 26 09:35Z → end of horizon — after the round&#x27;s last scoring pass"><rect x="802.5" y="108.0" width="420.5" height="26" rx="4"/><text x="809.5" y="125.0">unfilled — needs a decision</text></g><g class="gap" data-tip="UNFILLED Mon 28 22:00Z → end of horizon — after the proposed X-052 pair"><rect x="1145.5" y="62.0" width="77.5" height="26" rx="4"/></g><g class="bar s1 running" data-tip="sched-wsd (X-029) · Schedule round — X-029…X-032 · RUNNING · Mon 21 17:04Z → Wed 23 03:35Z (34.5 h) · train arm 1: WSD schedule instead of cosine (100 epochs) · basis: measured: 7,637 steps/h on this run (= its completed sibling sched-ep50, 7,634)" tabindex="0"><rect class="hit" x="236.0" y="56.0" width="122.6" height="38"/><rect class="mark" x="237.0" y="62.0" width="120.6" height="26" rx="4"/><text x="244.0" y="79.0">sched-wsd</text></g><g class="bar s1 committed" data-tip="sched-drop01 (X-031) · Schedule round — X-029…X-032 · COMMITTED · Wed 23 03:35Z → Thu 24 14:15Z (34.7 h) · train arm 3: decoder dropout 0.1 (100 epochs) · basis: sibling: sched-ep50&#x27;s 7,634 steps/h x 263,800 steps = 34.6 h; the queue&#x27;s own 1.64 d would add ~5 h" tabindex="0"><rect class="hit" x="358.6" y="56.0" width="196.8" height="38"/><rect class="mark" x="359.6" y="62.0" width="194.8" height="26" rx="4"/><text x="366.6" y="79.0">sched-drop01</text></g><g class="bar s1 committed" data-tip="sched-lr1e4 (X-030) · Schedule round — X-029…X-032 · COMMITTED · Thu 24 14:15Z → Sat 26 00:50Z (34.6 h) · train arm 2: peak LR 1e-4 (100 epochs) — the round&#x27;s last arm · basis: sibling, as above" tabindex="0"><rect class="hit" x="555.4" y="56.0" width="196.4" height="38"/><rect class="mark" x="556.4" y="62.0" width="194.4" height="26" rx="4"/><text x="563.4" y="79.0">sched-lr1e4</text></g><g class="bar s3 proposed" data-tip="X-052 arm A (X-052) · Noise curriculum — X-049…X-053 · PROPOSED · Sat 26 00:50Z → Sun 27 11:25Z (34.6 h) · noise curriculum at 100 epochs, the arm the screen&#x27;s rule picks · basis: sibling rate on this card (34.6 h per 100-epoch arm); needs the screen&#x27;s verdict (~24 Sep) and your OK" tabindex="0"><rect class="hit" x="751.8" y="56.0" width="196.4" height="38"/><rect class="mark" x="752.8" y="62.0" width="194.4" height="26" rx="4"/><text x="759.8" y="79.0">proposed: X-052 arm A</text></g><g class="bar s3 proposed" data-tip="X-052 arm B (X-052) · Noise curriculum — X-049…X-053 · PROPOSED · Sun 27 11:25Z → Mon 28 22:00Z (34.6 h) · its paired control · basis: as above" tabindex="0"><rect class="hit" x="948.1" y="56.0" width="196.4" height="38"/><rect class="mark" x="949.1" y="62.0" width="194.4" height="26" rx="4"/><text x="956.1" y="79.0">proposed: X-052 arm B</text></g><g class="bar s2 running" data-tip="s37-v3-pilot-s1 (X-054) · Held-out re-scoring — X-054 · RUNNING · Mon 21 15:33Z → Tue 22 11:20Z (19.8 h) · held-out scoring, corpus_v3 arm, seed 1 · basis: measured: 1,423 s/ckpt on this card" tabindex="0"><rect class="hit" x="236.0" y="102.0" width="30.3" height="38"/><rect class="mark" x="237.0" y="108.0" width="28.3" height="26" rx="4"/></g><g class="bar s3 committed" data-tip="tcurr_screen_s2 (X-049…X-051) · Noise curriculum — X-049…X-053 · COMMITTED · Tue 22 11:20Z → Wed 23 14:20Z (27.0 h) · screen, seed 2: 10 arms x 8 epochs · basis: design estimate: the queue&#x27;s own 2.7 h/arm on a 4090 (S37 measured 12 arms in 32.4 h); one-shot launcher waits for the pass ahead" tabindex="0"><rect class="hit" x="266.3" y="102.0" width="153.3" height="38"/><rect class="mark" x="267.3" y="108.0" width="151.3" height="26" rx="4"/><text x="274.3" y="125.0">tcurr_screen_s2</text></g><g class="bar s1 proposed" data-tip="score wsd (X-029) · Schedule round — X-029…X-032 · PROPOSED · Wed 23 14:20Z → Wed 23 22:05Z (7.8 h) · arm 1&#x27;s primary key: held-out loss, paired with s37-tuned-pilot · basis: measured: 50 ckpts x 552 s on this card; + ~1 h to copy 47 GB from node1. Same basis as your 22 Sep OK for sched-ep50" tabindex="0"><rect class="hit" x="419.6" y="102.0" width="44.0" height="38"/><rect class="mark" x="420.6" y="108.0" width="42.0" height="26" rx="4"/></g><g class="bar s1 proposed" data-tip="score drop01 (X-031) · Schedule round — X-029…X-032 · PROPOSED · Thu 24 15:15Z → Thu 24 23:00Z (7.8 h) · arm 3&#x27;s primary key · basis: as above, after the arm ends ~14:15Z" tabindex="0"><rect class="hit" x="561.1" y="102.0" width="44.0" height="38"/><rect class="mark" x="562.1" y="108.0" width="42.0" height="26" rx="4"/></g><g class="bar s1 proposed" data-tip="score lr1e4 (X-030) · Schedule round — X-029…X-032 · PROPOSED · Sat 26 01:50Z → Sat 26 09:35Z (7.8 h) · arm 2&#x27;s primary key — the round&#x27;s last read · basis: as above" tabindex="0"><rect class="hit" x="757.4" y="102.0" width="44.0" height="38"/><rect class="mark" x="758.4" y="108.0" width="42.0" height="26" rx="4"/></g><g class="bar s1 running" data-tip="score ep50 (X-032) · Schedule round — X-029…X-032 · RUNNING · Tue 22 08:58Z → Tue 22 14:25Z (5.5 h) · arm 4&#x27;s primary key, --epoch 99 so it pairs with s37-tuned-pilot · basis: measured: ~780 s/ckpt v2 held-out on this card x 25" tabindex="0"><rect class="hit" x="252.8" y="148.0" width="30.9" height="38"/><rect class="mark" x="253.8" y="154.0" width="28.9" height="26" rx="4"/></g><g class="bar s3 committed" data-tip="tcurr_screen_s1 (X-049…X-051) · Noise curriculum — X-049…X-053 · COMMITTED · Tue 22 14:25Z → Thu 24 06:25Z (40.0 h) · screen, seed 1: 10 arms x 8 epochs · basis: sibling: 5,332 steps/h measured for the same screen on third:0 -&gt; 39.6 h; one-shot launcher" tabindex="0"><rect class="hit" x="283.8" y="148.0" width="227.1" height="38"/><rect class="mark" x="284.8" y="154.0" width="225.1" height="26" rx="4"/><text x="291.8" y="171.0">tcurr_screen_s1</text></g><g class="bar s2 running" data-tip="s37-v3-tuned-c (X-054) · Held-out re-scoring — X-054 · RUNNING · Mon 21 18:29Z → Tue 22 22:05Z (27.6 h) · held-out scoring, corpus_v3 tuned arm · basis: measured: 1,957 s/ckpt on this card" tabindex="0"><rect class="hit" x="236.0" y="194.0" width="91.3" height="38"/><rect class="mark" x="237.0" y="200.0" width="89.3" height="26" rx="4"/><text x="244.0" y="217.0">s37-v3-tun…</text></g><g class="bar s3 proposed" data-tip="X-053 gate (X-053) · Noise curriculum — X-049…X-053 · PROPOSED · Tue 22 22:30Z → Wed 23 06:30Z (8.0 h) · the gate that decides whether X-053&#x27;s three 100-epoch arms run: s37-tuned-pilot held-out TEST and TRAIN side, epochs 50 and 100 · basis: design estimate: the queue&#x27;s two 4 h timeouts, stated as wide margins; needs 2 checkpoints copied from node1 and your OK to run off node1" tabindex="0"><rect class="hit" x="329.7" y="194.0" width="45.4" height="38"/><rect class="mark" x="330.7" y="200.0" width="43.4" height="26" rx="4"/></g><g class="bar s3 running" data-tip="tcurr_screen (seed 0) (X-049…X-051) · Noise curriculum — X-049…X-053 · RUNNING · Tue 22 07:41Z → Wed 23 23:15Z (39.6 h) · screen, seed 0: 10 arms x 8 epochs · basis: measured: 5,332 steps/h on its first arm -&gt; ~4.0 h/arm" tabindex="0"><rect class="hit" x="245.6" y="240.0" width="224.7" height="38"/><rect class="mark" x="246.6" y="246.0" width="222.7" height="26" rx="4"/><text x="253.6" y="263.0">tcurr_screen (seed 0)</text></g><g class="bar s2 running" data-tip="s37-v3-pilot (X-054) · Held-out re-scoring — X-054 · RUNNING · Mon 21 23:17Z → Wed 23 02:20Z (27.1 h) · held-out scoring, corpus_v3 arm, seed 0 · basis: measured: 1,946 s/ckpt on this card" tabindex="0"><rect class="hit" x="236.0" y="286.0" width="115.5" height="38"/><rect class="mark" x="237.0" y="292.0" width="113.5" height="26" rx="4"/><text x="244.0" y="309.0">s37-v3-pilot</text></g><line class="now" x1="255.9" y1="22" x2="255.9" y2="374"/><text class="now-label" x="259.9" y="22">now 09:30Z</text></svg><details class="tableview"><summary>Table view — every block, with the basis of its times</summary><table><thead><tr><th>card</th><th>job</th><th>experiment</th><th>state</th><th>start (UTC)</th><th>end (UTC)</th><th>length</th><th>basis</th></tr></thead><tbody><tr><td>node1 · RTX 4090</td><td>sched-wsd</td><td>X-029</td><td>running</td><td>Mon 21 17:04Z</td><td>Wed 23 03:35Z</td><td>34.5 h</td><td>measured: 7,637 steps/h on this run (= its completed sibling sched-ep50, 7,634)</td></tr><tr><td>node1 · RTX 4090</td><td>sched-drop01</td><td>X-031</td><td>committed</td><td>Wed 23 03:35Z</td><td>Thu 24 14:15Z</td><td>34.7 h</td><td>sibling: sched-ep50&#x27;s 7,634 steps/h x 263,800 steps = 34.6 h; the queue&#x27;s own 1.64 d would add ~5 h</td></tr><tr><td>node1 · RTX 4090</td><td>sched-lr1e4</td><td>X-030</td><td>committed</td><td>Thu 24 14:15Z</td><td>Sat 26 00:50Z</td><td>34.6 h</td><td>sibling, as above</td></tr><tr><td>node1 · RTX 4090</td><td>X-052 arm A</td><td>X-052</td><td>proposed</td><td>Sat 26 00:50Z</td><td>Sun 27 11:25Z</td><td>34.6 h</td><td>sibling rate on this card (34.6 h per 100-epoch arm); needs the screen&#x27;s verdict (~24 Sep) and your OK</td></tr><tr><td>node1 · RTX 4090</td><td>X-052 arm B</td><td>X-052</td><td>proposed</td><td>Sun 27 11:25Z</td><td>Mon 28 22:00Z</td><td>34.6 h</td><td>as above</td></tr><tr><td>ws-rtx4090 · RTX 4090</td><td>s37-v3-pilot-s1</td><td>X-054</td><td>running</td><td>Mon 21 15:33Z</td><td>Tue 22 11:20Z</td><td>19.8 h</td><td>measured: 1,423 s/ckpt on this card</td></tr><tr><td>ws-rtx4090 · RTX 4090</td><td>tcurr_screen_s2</td><td>X-049…X-051</td><td>committed</td><td>Tue 22 11:20Z</td><td>Wed 23 14:20Z</td><td>27.0 h</td><td>design estimate: the queue&#x27;s own 2.7 h/arm on a 4090 (S37 measured 12 arms in 32.4 h); one-shot launcher waits for the pass ahead</td></tr><tr><td>ws-rtx4090 · RTX 4090</td><td>score wsd</td><td>X-029</td><td>proposed</td><td>Wed 23 14:20Z</td><td>Wed 23 22:05Z</td><td>7.8 h</td><td>measured: 50 ckpts x 552 s on this card; + ~1 h to copy 47 GB from node1. Same basis as your 22 Sep OK for sched-ep50</td></tr><tr><td>ws-rtx4090 · RTX 4090</td><td>score drop01</td><td>X-031</td><td>proposed</td><td>Thu 24 15:15Z</td><td>Thu 24 23:00Z</td><td>7.8 h</td><td>as above, after the arm ends ~14:15Z</td></tr><tr><td>ws-rtx4090 · RTX 4090</td><td>score lr1e4</td><td>X-030</td><td>proposed</td><td>Sat 26 01:50Z</td><td>Sat 26 09:35Z</td><td>7.8 h</td><td>as above</td></tr><tr><td>top · 5080 GPU0</td><td>score ep50</td><td>X-032</td><td>running</td><td>Tue 22 08:58Z</td><td>Tue 22 14:25Z</td><td>5.5 h</td><td>measured: ~780 s/ckpt v2 held-out on this card x 25</td></tr><tr><td>top · 5080 GPU0</td><td>tcurr_screen_s1</td><td>X-049…X-051</td><td>committed</td><td>Tue 22 14:25Z</td><td>Thu 24 06:25Z</td><td>40.0 h</td><td>sibling: 5,332 steps/h measured for the same screen on third:0 -&gt; 39.6 h; one-shot launcher</td></tr><tr><td>top · 5080 GPU1</td><td>s37-v3-tuned-c</td><td>X-054</td><td>running</td><td>Mon 21 18:29Z</td><td>Tue 22 22:05Z</td><td>27.6 h</td><td>measured: 1,957 s/ckpt on this card</td></tr><tr><td>top · 5080 GPU1</td><td>X-053 gate</td><td>X-053</td><td>proposed</td><td>Tue 22 22:30Z</td><td>Wed 23 06:30Z</td><td>8.0 h</td><td>design estimate: the queue&#x27;s two 4 h timeouts, stated as wide margins; needs 2 checkpoints copied from node1 and your OK to run off node1</td></tr><tr><td>third · 5080 GPU0</td><td>tcurr_screen (seed 0)</td><td>X-049…X-051</td><td>running</td><td>Tue 22 07:41Z</td><td>Wed 23 23:15Z</td><td>39.6 h</td><td>measured: 5,332 steps/h on its first arm -&gt; ~4.0 h/arm</td></tr><tr><td>third · 5080 GPU1</td><td>s37-v3-pilot</td><td>X-054</td><td>running</td><td>Mon 21 23:17Z</td><td>Wed 23 02:20Z</td><td>27.1 h</td><td>measured: 1,946 s/ckpt on this card</td></tr><tr><td>third · 5080 GPU1</td><td colspan="3"><em>unfilled</em></td><td>Wed 23 02:20Z</td><td>horizon</td><td>—</td><td>nothing designed and unblocked is placed; candidates need a decision (see the deck)</td></tr><tr><td>third · 5080 GPU0</td><td colspan="3"><em>unfilled</em></td><td>Wed 23 23:15Z</td><td>horizon</td><td>—</td><td>as above</td></tr><tr><td>top · 5080 GPU0</td><td colspan="3"><em>unfilled</em></td><td>Thu 24 06:25Z</td><td>horizon</td><td>—</td><td>as above</td></tr><tr><td>top · 5080 GPU1</td><td colspan="3"><em>unfilled</em></td><td>Wed 23 06:30Z</td><td>horizon</td><td>—</td><td>as above (from 22:05Z today if the X-053 gate is not approved)</td></tr><tr><td>hyperlolipop · laptop 4090</td><td colspan="3"><em>unfilled</em></td><td>Tue 22 00:00Z</td><td>horizon</td><td>—</td><td>X-027&#x27;s l7s1 arm is blocked on its fork; nothing else fits a 16 GB laptop card</td></tr><tr><td>ws-rtx4090 · RTX 4090</td><td colspan="3"><em>unfilled</em></td><td>Wed 23 22:05Z</td><td>Thu 24 15:15Z</td><td>—</td><td>between two proposed scoring passes; nothing designed fits a 17 h hole without a decision</td></tr><tr><td>ws-rtx4090 · RTX 4090</td><td colspan="3"><em>unfilled</em></td><td>Thu 24 23:00Z</td><td>Sat 26 01:50Z</td><td>—</td><td>as above</td></tr><tr><td>ws-rtx4090 · RTX 4090</td><td colspan="3"><em>unfilled</em></td><td>Sat 26 09:35Z</td><td>horizon</td><td>—</td><td>after the round&#x27;s last scoring pass</td></tr><tr><td>node1 · RTX 4090</td><td colspan="3"><em>unfilled</em></td><td>Mon 28 22:00Z</td><td>horizon</td><td>—</td><td>after the proposed X-052 pair</td></tr></tbody></table></details><script>
+(()=>{const tip=document.createElement('div');tip.className='tip';document.currentScript.parentElement.appendChild(tip);
+document.querySelectorAll('.gantt [data-tip]').forEach(g=>{
+ const show=e=>{tip.innerHTML=g.dataset.tip.split(' · ').map((p,i)=>i==0?'<b>'+p+'</b>':p).join('<br>');tip.style.display='block';
+  const r=e.clientX!==undefined?{x:e.clientX,y:e.clientY}:g.getBoundingClientRect();
+  tip.style.left=Math.min((r.x||r.left)+14,innerWidth-440)+'px';tip.style.top=((r.y||r.top)+14)+'px'};
+ g.addEventListener('mousemove',show);g.addEventListener('focus',show);
+ ['mouseleave','blur'].forEach(ev=>g.addEventListener(ev,()=>tip.style.display='none'));});})();
+</script></div></div>
+
+<p><strong>How to read it.</strong> Colour is the campaign. <strong>Solid</strong> = running now. <strong>Tinted</strong> = will start by itself (queued, no decision needed). <strong>Outlined</strong> = proposed — designed work the orchestrator would place there, which needs your OK. <strong>Grey</strong> = unfilled, and the reason is on hover. Hover any block for its dates and the basis of its times; the table under the chart lists every block.</p>
+<p><strong>What the chart says.</strong></p>
+<ul>
+<li><strong>Through Wednesday the fleet is full.</strong> 6 of 7 cards are working; the 4090 picks up noise-curriculum seed 2 at ~11:20Z today.</li>
+<li><strong>From Wednesday 23 the fleet empties.</strong> third GPU1 frees ~02:20Z Wed, top GPU1 ~06:30Z Wed (if the X-053 gate runs there, otherwise 22:05Z tonight), third GPU0 ~23:15Z Wed, top GPU0 ~06:25Z Thu. <strong>By Thursday morning four 5080s have nothing designed and unblocked to run</strong> — section 2 is what would fill them.</li>
+<li><strong>node1 is booked to Friday night</strong> by the schedule round (sequential by design) and could take the noise curriculum's 100-epoch pair from Saturday.</li>
+<li><strong>hyperlolipop is dark all week.</strong></li>
+</ul>
+<hr />
+</section>
+<section id="2--decisions-that-fill-the-gaps" class="level2">
+<h2>2 · Decisions that fill the gaps</h2>
+<p>Ordered by how much card-time each one fills. Each is designed work; what it needs is a placement decision, because its design named a different card or needs a result first.</p>
 <table>
 <thead>
 <tr>
-<th>card</th>
-<th>job</th>
-<th>campaign</th>
-<th>position ~09:00Z</th>
-<th>ETA (basis on slide 4)</th>
-<th>then</th>
+<th>#</th>
+<th>decision</th>
+<th>fills</th>
+<th>cost</th>
+<th>why it is yours</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>node1:0</td>
-<td><code>sched-wsd</code> (train)</td>
-<td>X-029</td>
-<td>step ~120k / 263,800</td>
-<td>~03:35Z 23 Sep</td>
-<td><code>sched-drop01</code></td>
+<td>1</td>
+<td><strong>Score each schedule-round arm on the 4090 as it finishes</strong> (X-029 Wed, X-031 Thu, X-030 Sat)</td>
+<td>4090, ~8 h each</td>
+<td>a 47 GB copy + 7.7 h per arm</td>
+<td>same basis as your 22 Sep OK for <code>sched-ep50</code>; the queue names node1</td>
 </tr>
 <tr>
-<td>ws-rtx4090:0</td>
-<td><code>heldout_loss s37-v3-pilot-s1</code></td>
-<td>X-054 <code>v3</code></td>
-<td>ckpt 40+/50</td>
-<td>~11:20Z today</td>
-<td><strong><code>tcurr_screen_s2</code></strong> (one-shot launcher
-waiting)</td>
+<td>2</td>
+<td><strong>Run the X-053 gate on top GPU1 tonight</strong></td>
+<td>top:1, ≤ 8 h</td>
+<td>2 checkpoints copied from node1</td>
+<td>its queue names node1, busy to Fri; held-out loss is card-independent</td>
 </tr>
 <tr>
-<td>ws-rtx5080-top:0</td>
-<td><code>heldout_loss sched-ep50 --epoch 99</code></td>
-<td><strong>X-032's primary key</strong></td>
-<td>started 08:58Z, 25 ckpts</td>
-<td>~14:25Z today</td>
-<td><strong><code>tcurr_screen_s1</code></strong> (one-shot launcher
-waiting)</td>
+<td>3</td>
+<td><strong>Place X-052's 100-epoch pair</strong> once the screen reads (~Thu 06:25Z) — node1 from Sat, or two 5080s from Thu</td>
+<td>node1 Sat–Mon, or 2 × 5080</td>
+<td>~2 × 1.6 d</td>
+<td>which pair runs is the pre-registered rule's; where it runs is yours</td>
 </tr>
 <tr>
-<td>ws-rtx5080-top:1</td>
-<td><code>heldout_loss s37-v3-tuned-c</code></td>
-<td>X-054 <code>v3</code></td>
-<td>ckpt 24/50</td>
-<td>~22:05Z today</td>
-<td>nothing</td>
+<td>4</td>
+<td><strong>If the X-053 gate passes: its three 100-epoch arms</strong> on the three free 5080s from Thu</td>
+<td>third:0, third:1, top:0</td>
+<td>~2 d each</td>
+<td>the gate decides whether they run; the card choice is yours</td>
 </tr>
 <tr>
-<td>ws-rtx5080-third:0</td>
-<td><strong><code>sweep tcurr_screen</code></strong> (seed 0)</td>
-<td><strong>X-049…X-051</strong></td>
-<td>arm 1 of 10, started 07:41Z</td>
-<td>~23:15Z 23 Sep</td>
-<td>nothing</td>
+<td>5</td>
+<td><strong>The schedule round's secondary key</strong> (verified pass@32 on the complement)</td>
+<td>hyperlolipop (verification) + a GPU (draws)</td>
+<td>no queue exists</td>
+<td>the round calls it required; nobody has designed its draw</td>
 </tr>
 <tr>
-<td>ws-rtx5080-third:1</td>
-<td><code>heldout_loss s37-v3-pilot</code></td>
-<td>X-054 <code>v3</code></td>
-<td>ckpt 15+/50</td>
-<td>~02:20Z 23 Sep</td>
-<td>nothing</td>
-</tr>
-<tr>
-<td>hyperlolipop:0</td>
-<td>— <strong>IDLE</strong></td>
+<td>6</td>
+<td>X-027's fork, X-048's voided trigger, X-035's deferral</td>
+<td>hyperlolipop / none</td>
 <td>—</td>
-<td>—</td>
-<td>—</td>
-<td>X-027's fork still open; cannot join a pilot family</td>
+<td>unchanged from earlier decks</td>
 </tr>
 </tbody>
 </table>
-<h2 id="2--since-the-2040z-pass">2 — Since the 20:40Z pass</h2>
-<p><strong>Completed.</strong></p>
+<p><strong>Recommendation:</strong> 1 and 2 now (cheap, designed, the same kind of move you already approved), and decide 3 and 4 together on Thursday morning when the screen and the gate have both read.</p>
+<hr />
+</section>
+<section id="3--what-changed-since-the-last-deck" class="level2">
+<h2>3 · What changed since the last deck</h2>
 <ul>
-<li><strong><code>s37-k16-pilot-s1</code> — 02:45Z, on third:0</strong>,
-50/50, artifact
-<code>~/scmd/data/heldout_loss/s37-k16-pilot-s1.json</code> on
-ws-rtx5080-third. Its first 37 checkpoints were scored on bottom and the
-last 13 on third under one design (<code>6400b145b6c84fa5</code>); every
-moved <code>.pt</code> matched its <code>.done</code> sha256.
-<strong>With it the <code>v2</code> half of the held-out family is
-complete across all eight arms.</strong> 40 minutes past its ETA: third
-ran <strong>1,015 s/ckpt</strong> against the 756 s bottom and top ran —
-both third cards were busy, and the next ETA on that box uses its own
-rate.</li>
-<li><strong><code>s37-v2-control-s1</code> — ~21:25Z, on top:0</strong>,
-artifact on ws-rtx5080-top. Its chain had nothing after it, so top:0 has
-been dark since.</li>
+<li><strong>ws-rtx5080-bottom is retired</strong> (your decision, 21 Sep: "jiaming takes over on it"); <strong>ws-rtx5080-third is provisioned</strong> in its place (setup green on both cards, <code>edbd0f6</code>).</li>
+<li><strong>Completed:</strong> the v2 half of the held-out family, all 8 arms (<code>s37-k16-pilot-s1</code> finished 02:45Z on third after being moved off bottom).</li>
+<li><strong>Launched on your "Both" (09:00Z):</strong> <code>sched-ep50</code>'s scoring on top GPU0 — its first launch drew the wrong evaluation slate (<code>--epoch</code> defaults to the run's last epoch, and epoch is in the design); caught from the printed design line and relaunched with <code>--epoch 99</code>, now paired with its control. The noise-curriculum screen: seed 0 running on third GPU0, seeds 1 and 2 queued behind the passes on top GPU0 and the 4090.</li>
+<li><strong>The two-register collision is resolved</strong> (<code>main</code> merged the negation campaign); the held-out family is <strong>X-054</strong> in the shared register.</li>
 </ul>
-<p><strong>Moved / launched (21–22:05Z, on the maintainer's "Launch jobs
-on 5080-third").</strong> <code>s37-k16-pilot-s1</code> off the retired
-box, and <code>s37-v3-pilot</code> off ws-rtx4090's chain (its wrapper
-stopped, the running pass untouched). First launch refused in seconds on
-unstaged corpus inputs — fixed in <code>68e2f6f</code>, 280 files
-re-verified. Nothing ran on bad data.</p>
-<p><strong>Launched after the maintainer's decision
-(08:40–09:00Z).</strong></p>
+<hr />
+</section>
+<section id="4--what-is-not-claimed" class="level2">
+<h2>4 · What is not claimed</h2>
 <ul>
-<li><strong><code>sched-ep50</code> scoring → top:0.</strong> 25
-checkpoint triples (22 GB) rsync'd from node1 in 1,372 s, 25/25
-<code>.pt</code> verified against <code>.done</code>. <strong>The first
-launch printed design <code>b1d257e4d3c08996</code> at epoch 49</strong>
-— <code>heldout_loss.py</code> defaults <code>--epoch</code> to the
-run's LAST epoch and <code>epoch</code> is in the
-<code>design_sha</code>, so a 50-epoch arm scored by default is not
-paired with its 100-epoch control. Stopped before it scored a row;
-relaunched with <code>--epoch 99</code>, which prints the pre-registered
-<code>6400b145b6c84fa5</code>. X-032's row now records the trap. The
-round's other arms are 100-epoch and do not face it.</li>
-<li><strong>Noise-curriculum screen, one seed per card as its
-pre-registration requires</strong>, from the unmerged commit
-<code>800988a</code> checked out detached at
-<code>~/LeanDLLM-tcurr</code> on each host (never inside a checkout with
-a running job): seed 0 <strong>running</strong> on third:0 (dry-run
-matched the fixture: 10 arms, 21,104 steps; <code>SCMD_CONFIG_DIR</code>
-supplies third's host TOML, which <code>800988a</code> predates); seeds
-1 and 2 behind one-shot launchers that start the sweep when the pass
-ahead of them exits. The <code>bool(bad.any())</code> dynamo graph-break
-warning in its log is benign — the P17 seed-2a sweep printed it 5 times
-and completed.</li>
+<li><strong>No result is read here.</strong> Six completed artifacts wait for their campaigns: <code>sched-ep50</code> (being scored), <code>s37-k8-pilot</code>, <code>s37-tuned-pilot-s1</code>, <code>s37-k16-pilot</code>, <code>s37-v2-control-s1</code>, <code>s37-k16-pilot-s1</code>.</li>
+<li><strong>Every "proposed" block is a proposal.</strong> Nothing outlined in the chart runs until you say so.</li>
+<li><strong>Times more than a day out are derived.</strong> Each block's basis says whether it is measured on the card, taken from a sibling job, or the design's own estimate.</li>
+<li><strong>The noise-curriculum screen runs from an unmerged branch</strong> (<code>800988a</code>). Its own node1 queue for seed 0 must not also be drained, or seed 0 runs twice. GAP-M5-014 (no bitwise resume) applies.</li>
 </ul>
-<p><strong>Died.</strong> Nothing. No reboot on any host (uptimes 26–42
-days; third 31).</p>
-<p><strong>Repaired in the register.</strong> <code>main</code> merged
-the negation programme (<code>60dd41d</code>), <strong>which resolves
-the two-register collision</strong> flagged every pass until now:
-<code>NEG-0/1/2</code> are X-033/X-034/X-035 in the one register.
-Merging it here surfaced an <strong>id collision</strong>: this branch
-had drafted the held-out family as X-048, <code>main</code> had
-meanwhile given X-048 to a different row, and X-049…X-053 are taken on
-an unmerged branch — so the family enters the shared register as
-<strong>X-054</strong>, with a note. Every earlier deck and calendar
-entry that says "X-048" for the held-out family means X-054.</p>
-<hr />
-<h2 id="3--campaigns">3 — Campaigns</h2>
-<p><strong>Schedule round — node1.</strong> <code>sched-wsd</code> at
-7,637 steps/h, exactly its sibling's rate. <code>sched-ep50</code>'s
-scoring is <strong>still scheduled nowhere</strong> (slide 5, item
-2).</p>
-<p><strong>X-054 — held-out family.</strong> <code>v2</code> design:
-<strong>8 of 8 done.</strong> <code>v3</code> design
-(<code>310bafee303fa203</code>): three passes running —
-<code>s37-v3-pilot-s1</code> 40/50, <code>s37-v3-tuned-c</code> 23/50,
-<code>s37-v3-pilot</code> 15/50 — nothing queued behind them. The family
-ends ~02:20Z 23 Sep.</p>
-<p><strong>Negation programme — X-033…X-035, now on
-<code>main</code>.</strong> X-033 (the <code>[perturb]</code>
-instrument) <strong>CODE NONE</strong>; X-034 (the 200-epoch arms)
-blocked on it; X-035 <strong>CODE READY but deferred by you on
-2026-09-19</strong> and node1-only by design (the source checkpoint's
-card is part of the pairing). None is placeable.</p>
-<p><strong>Noise curriculum — X-049…X-053, on
-<code>worktree-bridge-cse_0137nd…</code>, unmerged.</strong>
-Pre-registered before any run (<code>97a8df9</code>,
-<code>tests/fixtures/tcurr_prereg.json</code>); every screen arm CODE
-READY. The screen is <strong>three batches — <code>tcurr_screen</code>,
-<code>_s1</code>, <code>_s2</code> — one seed per card, 10 arms × 21,104
-steps each.</strong> No <code>tcurr</code> run exists on any card. The
-same branch filed <strong>GAP-M5-014: a real <code>MdlmObjective</code>
-run does not resume bitwise</strong> — which matters for any multi-hour
-batch on a borrowed box.</p>
-<p><strong>Unchanged:</strong> X-012 / X-048
-(<code>wsd_cooldown_beta2</code>'s voided trigger), X-027, X-022.</p>
-<hr />
-<h2 id="4--etas-and-what-each-is-computed-from">4 — ETAs, and what each
-is computed from</h2>
-<table>
-<thead>
-<tr>
-<th>job</th>
-<th>ETA</th>
-<th>basis</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>sched-wsd</code></td>
-<td><strong>~03:35Z 23 Sep</strong></td>
-<td><strong>measured, this run</strong>: 110,056 steps in 14.41 h =
-7,637 steps/h — the same as its completed sibling
-<code>sched-ep50</code> (7,634). The queue's 1.64 d would say ~08:25Z;
-the run itself now says 03:35Z</td>
-</tr>
-<tr>
-<td>then <code>sched-drop01</code> → <code>sched-lr1e4</code></td>
-<td>≈ 14:15Z 24 Sep → ≈ 00:50Z 26 Sep</td>
-<td>sibling basis, chained</td>
-</tr>
-<tr>
-<td><code>s37-v3-pilot-s1</code></td>
-<td><strong>~11:20Z today</strong></td>
-<td><strong>measured</strong>: 1,423 s/ckpt; 10 remain</td>
-</tr>
-<tr>
-<td><code>s37-v3-tuned-c</code></td>
-<td><strong>~22:05Z today</strong></td>
-<td><strong>measured</strong>: 1,957 s/ckpt; 27 remain</td>
-</tr>
-<tr>
-<td><code>s37-v3-pilot</code></td>
-<td><strong>~02:20Z 23 Sep</strong></td>
-<td><strong>measured on this card</strong>: 1,946 s/ckpt; 35 remain</td>
-</tr>
-</tbody>
-</table>
-<hr />
-<h2 id="5--decisions-waiting-on-the-maintainer">5 — Decisions waiting on
-the maintainer</h2>
-<ol type="1">
-<li><del>Launch the noise-curriculum screen</del> and 2.
-<del><code>sched-ep50</code>'s scoring</del> — <strong>decided 09:00Z
-("Both") and done</strong>; see slide 2.</li>
-<li><strong>X-027's fork</strong> — hyperlolipop still has nothing
-designed to run.</li>
-<li><strong>X-048 (<code>wsd_cooldown_beta2</code>)</strong> — its
-trigger reads a voided instrument; unchanged.</li>
-<li><strong>X-035</strong> — deferred by you on 2026-09-19; it will not
-be drained without you re-confirming.</li>
-</ol>
-<p><strong>Resolved since the last deck:</strong> the two-register
-collision (by <code>main</code>'s merge of the negation programme),
-ws-rtx5080-bottom's fate (retired), and the <code>@reboot</code>
-question (moot with the box gone).</p>
-<hr />
-<h2 id="6--what-is-not-claimed">6 — What is NOT claimed</h2>
-<ul>
-<li><strong>The noise-curriculum screen runs from an UNMERGED
-branch.</strong> If that branch's session also launches it, the run ids
-collide (<code>sweep-tcurr_screen*-…</code>) — the deck for this pass is
-the record that these three are this role's. Its rows (X-049…X-053) are
-not yet in the shared register; they arrive when that branch merges.
-<strong>GAP-M5-014</strong> (no bitwise resume) applies to every
-arm.</li>
-<li><strong>Seeds 1 and 2 are not running yet</strong>; their launchers
-are one-shot and not reboot-persistent.</li>
-<li><strong>No result is read.</strong> Completed and unread:
-<code>sched-ep50</code>, <code>s37-k8-pilot</code>,
-<code>s37-tuned-pilot-s1</code>, <code>s37-k16-pilot</code>,
-<code>s37-v2-control-s1</code>, <code>s37-k16-pilot-s1</code>.</li>
-<li><strong>X-054's row is this role's</strong>, not a pre-registration;
-it records what ran, not what it means.</li>
-<li><strong>The noise-curriculum per-card cost (~40 h) is derived, not
-measured</strong>: 10 arms × 21,104 steps at the 5080 pilot rate implied
-by <code>sched-ep50</code>'s 7,634 steps/h on node1 scaled by the 5080's
-~1.4×.</li>
-<li><strong>No threshold moved, no <code>[m]</code> figure was edited,
-no report was emitted.</strong></li>
-</ul>
-</div></div></body>
-</html>
+</section>
+</section>
+</div></body></html>

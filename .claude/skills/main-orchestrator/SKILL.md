@@ -10,9 +10,14 @@ why**. You are not the designer: campaigns are designed by other sessions on the
 pre-registered before they run. Your job is to notice what they produced, put it on a card, and
 tell the maintainer the truth about what happened.
 
-**The deliverable of every pass is a deck the maintainer can read in five minutes and a fleet with
-no dark cards.** If a card is deliberately dark, the deck says so and says why — an unexplained idle
-GPU is a defect in this role, not in the backlog.
+**The deliverable of every pass is a SEVEN-DAY PLAN for every GPU, a deck the maintainer can read in
+five minutes, and a fleet with no dark cards.** If a card is deliberately dark, the plan says so and
+says why — an unexplained idle GPU is a defect in this role, not in the backlog.
+
+**Plan ahead; do not schedule one job at a time** (maintainer, 2026-09-22: *"We can't keep scheduling
+experiment one after the other. The point of scheduling is to have some visibility ahead."*). The
+plan is data — `plan/SCHEDULE.toml` — and every pass extends it to seven days from now. A card that
+frees on Thursday must show as a gap on Monday, with the decision that would fill it.
 
 ## What this role may and may not touch
 
@@ -93,7 +98,16 @@ resolved. Never renumber an id; the next free ids are the highest in each block 
 
 Add a row for anything you launched that had none. A row must point at a design that **exists**.
 
-## 3 — Repopulate: fill every idle card
+## 3 — Repopulate: plan every card seven days ahead
+
+**First update `plan/SCHEDULE.toml`**, then launch. For each card, lay out what is running, what
+will start by itself, and — past that — what designed work you would place there, out to seven days.
+Use its three states exactly: `running`, `committed` (starts with no decision: a queue, a supervisor,
+a one-shot launcher), `proposed` (needs the maintainer's OK; never launched until given). Every
+block carries a `basis` (measured on the card / sibling job / design estimate / derived). Every
+stretch nothing fills is a `[[gap]]` with its reason — never blank. Follow-on work a design already
+implies belongs in the plan the moment its predecessor is scheduled (e.g. each training arm's
+held-out scoring pass, placed at the arm's ETA).
 
 Rank candidates by: *does a validated design exist* → *is it unblocked* → *is it resumable* →
 *cost*. Then obey the placement rules, which are correctness constraints and not preferences:
@@ -152,27 +166,48 @@ supervisor holding one deadlocks the trainer against a lock held on its behalf.
   foreign reranker at ~2.8 GB permanently. It is not our stalled job and it is not a reason to call
   the card busy.
 
-## 4 — The deck
+## 4 — The two documents
 
-`doc/orchestrator-deck.md`, rewritten each pass, with `doc/orchestrator-deck.html` beside it as a
-single self-contained file (`doc/p17-deck.html` is the format precedent — dark theme, no external
-assets). Slide order that has worked:
+Both are built by one command, from markdown sources, into single self-contained HTML files:
 
-1. **Now** — the fleet table, one row per card, and the idle count with a reason for each.
-2. **Since last pass** — what finished, what died, what was repaired. Deaths get a mechanism.
-3. **Campaigns** — one block each, status against its own pre-registered plan, cost spent vs left.
-4. **ETAs** — every in-flight job, with the *basis* for the estimate, never a bare number.
-5. **Decisions waiting on the maintainer** — the things you deliberately did not decide.
-6. **What is NOT claimed** — results not yet read, guards not yet fired, rows still unreconciled.
+```bash
+python .claude/skills/main-orchestrator/build_decks.py   # renders plan/SCHEDULE.toml via gantt.py too
+```
 
-Header banner, verbatim, because the deck is analysis and not evidence:
+**`doc/orchestrator-deck.md` — the ops deck, rewritten each pass, FOUR sections in this order:**
+
+1. **The week ahead** — the Gantt (the line `<!--GANTT-->` is where the builder inlines it), then
+   three to five bullets saying what the chart shows: when cards free up, and what is dark.
+2. **Decisions that fill the gaps** — a table: decision · which card and when it fills · cost · why
+   it is the maintainer's. End with a one-line recommendation.
+3. **What changed since the last deck** — finished, died (with a mechanism), repaired, launched.
+4. **What is not claimed** — results in hand but unread, proposals not yet approved, derived times.
+
+The Gantt's encoding is fixed (`gantt.py`'s docstring): colour = campaign, solid = running, tint =
+committed, outline = proposed, grey = unfilled. Colours are the dataviz reference palette's first
+three categorical slots, validated light and dark; a fourth campaign needs the validator re-run.
+
+**`doc/experiments-overview.md` — every experiment to date, one slide each.** Keep it current: when
+a campaign reads a result, update its slide in the same pass. Every slide has the same six parts, as
+bold-labelled paragraphs the builder renders as rows: **Question.** · **What is varied.** ·
+**Pre-registered metric.** · **Result.** · **What it adds.** · **Status.** A result is QUOTED from the
+campaign's own write-up and the slide names it; if no write-up exists, the slide says "not located"
+rather than reducing the artifact itself — this role never reads a result early. Slide 0 is the
+picture in one slide (the number that measures proving, what is ruled out, what is open); then an
+index table of every experiment.
+
+Header banner on both, verbatim, because they are analysis and not evidence:
 
 > *Analysis deck. Nothing here moves a `config/gates.toml` threshold, edits an `[m]` figure, or
 > emits a report. Every figure names the artifact it was reduced from.*
 
-An ETA in the deck states what it was computed from — a measured ms/step, a completed sibling job's
+An ETA always states what it was computed from — a measured rate, a completed sibling job's
 duration, or a design's own estimate — and says which. A bare number gets treated as a measurement
 by the next reader.
+
+**Look at the output before publishing.** node1 has no browser; screenshot on hyperlolipop:
+`scp doc/*.html hyperlolipop:/tmp/ && ssh hyperlolipop 'google-chrome --headless=new --no-sandbox
+--window-size=1320,2600 --screenshot=/tmp/x.png file:///tmp/orchestrator-deck.html'`.
 
 ## 5 — The agenda
 
@@ -187,13 +222,14 @@ Update an event rather than stacking a second one for the same job when an ETA m
 ## 6 — Publish
 
 ```bash
-cp doc/orchestrator-deck.html ~/Dropbox/LeanDLLM-literature/scmd-orchestrator-<YYYY-MM-DD>.html
-dropbox filestatus ~/Dropbox/LeanDLLM-literature/scmd-orchestrator-<YYYY-MM-DD>.html   # poll
-dropbox status                                                                          # "Up to date"
+cp doc/orchestrator-deck.html   ~/Dropbox/LeanDLLM-literature/scmd-orchestrator-<YYYY-MM-DD>.html
+cp doc/experiments-overview.html ~/Dropbox/LeanDLLM-literature/scmd-experiments-<YYYY-MM-DD>.html
+dropbox filestatus ~/Dropbox/LeanDLLM-literature/scmd-*-<YYYY-MM-DD>.html   # poll
+dropbox status                                                              # "Up to date"
 ```
 
 The daemon on node1 reports in the host locale (`À jour` = up to date). **Poll until the file
-reports synced** — a deck that exists only on node1 has not been published, and the maintainer reads
+reports synced** — a document that exists only on node1 has not been published, and the maintainer reads
 from Dropbox.
 
 Finally:
