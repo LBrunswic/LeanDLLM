@@ -216,7 +216,7 @@ nav.toc{columns:3;font-size:13px;margin:8px 0 0} nav.toc a{color:#9ecbff;text-de
 <td>X-054</td>
 <td>held-out re-scoring family</td>
 <td>measurement</td>
-<td>v2 8/8 done, v3 3 running</td>
+<td>v2 8/8 done, v3 1/3 done, 2 running</td>
 <td>β₂ 0.999 wins at epoch 10 and 50, loses at 100</td>
 </tr>
 <tr>
@@ -415,7 +415,7 @@ nav.toc{columns:3;font-size:13px;margin:8px 0 0} nav.toc a{color:#9ecbff;text-de
 <p class="part"><span class="k">Pre-registered metric</span><span>EMA held-out loss, 8 draws, design <code>6400b145b6c84fa5</code> (v2 corpus) or <code>310bafee303fa203</code> (v3).</span></p>
 <p class="part result"><span class="k">Result</span><span>The one read so far (<code>doc/lr-review-2026-09-20.md</code> §6): <strong>β₂ = 0.999 wins at epochs 10 and 50 and loses at epoch 100</strong>, while the β₂ = 0.95 control does not turn — S37's 8-epoch ranking inverts at run length. The other six v2 curves are complete and <strong>unread</strong>.</span></p>
 <p class="part"><span class="k">What it adds</span><span>The reason the schedule round exists: the tuned recipe overfits after epoch ~49.</span></p>
-<p class="part status"><span class="k">Status</span><span>v2 8/8 done; v3 3 running.</span></p>
+<p class="part status"><span class="k">Status</span><span>v2 8/8 done; v3 1 of 3 done (<code>s37-v3-pilot-s1</code>, 22 Sep 11:22Z, unread), 2 running.</span></p>
 <hr />
 </section>
 <section id="x-029x-032--the-schedule-round--four-arms-one-knob-each" class="level2">
@@ -435,7 +435,7 @@ nav.toc{columns:3;font-size:13px;margin:8px 0 0} nav.toc a{color:#9ecbff;text-de
 <p class="part"><span class="k">Pre-registered metric</span><span>Screen: EMA held-out loss vs the same seed's control. An arm is <strong>eliminated</strong> if worse on all 3 seeds, or if its pointer top-1 is below control on all 3. <strong>The screen promotes nothing</strong> — X-052's 100-epoch pair decides (<code>tests/fixtures/tcurr_prereg.json</code>).</span></p>
 <p class="part result"><span class="k">Result</span><span>None yet.</span></p>
 <p class="part"><span class="k">What it adds</span><span>The only running experiment on the objective since P5 closed its line.</span></p>
-<p class="part status"><span class="k">Status</span><span>Screen running: seed 0 on third:0, seeds 1–2 starting today.</span></p>
+<p class="part status"><span class="k">Status</span><span>Screen running: seed 0 on third:0 (since 07:41Z), seed 2 on the 4090 (since 11:23Z); seed 1 starts on top:0 ~14:25Z today.</span></p>
 <hr />
 </section>
 <section id="designed-not-run--and-proposals" class="level2">

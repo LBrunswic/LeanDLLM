@@ -21,10 +21,10 @@ for its dates and the basis of its times; the table under the chart lists every 
 
 **What the chart says.**
 
-- **Through Wednesday the fleet is full.** 6 of 7 cards are working; the 4090 picks up noise-curriculum
-  seed 2 at ~11:20Z today.
-- **From Wednesday 23 the fleet empties.** third GPU1 frees ~02:20Z Wed, top GPU1 ~06:30Z Wed (if the
-  X-053 gate runs there, otherwise 22:05Z tonight), third GPU0 ~23:15Z Wed, top GPU0 ~06:25Z Thu.
+- **Through Wednesday the fleet is full.** 6 of 7 cards are working; the 4090 picked up noise-curriculum
+  seed 2 at 11:23Z today, by its launcher, the moment its held-out pass completed.
+- **From Wednesday 23 the fleet empties.** third GPU1 frees ~02:25Z Wed, top GPU1 ~06:10Z Wed (if the
+  X-053 gate runs there, otherwise ~21:45Z tonight), third GPU0 ~23:15Z Wed, top GPU0 ~06:25Z Thu.
   **By Thursday morning four 5080s have nothing designed and unblocked to run** — section 2 is what
   would fill them.
 - **node1 is booked to Friday night** by the schedule round (sequential by design) and could take
@@ -53,6 +53,18 @@ decide 3 and 4 together on Thursday morning when the screen and the gate have bo
 ---
 
 ## 3 · What changed since the last deck
+
+**11:35Z pass** (the 09:30Z plan held; every ETA moved by under 25 minutes):
+
+- **Completed:** `s37-v3-pilot-s1`'s held-out scoring on the 4090, 50/50 at 11:22Z (X-054). The box
+  has been up 26 days, so this is a completion, not a stop.
+- **Started by itself:** the noise-curriculum screen's seed 2 on the 4090 at 11:23Z. Its one-shot
+  launcher fired as designed. This block has gone from *tinted* to *solid*.
+- **No decision recorded yet** on section 2's items 1 and 2. They stay outlined.
+- **The orchestrator role was re-registered with `--force`** after a context clear. The worktree is
+  the same and the session id is new; the log records the handover.
+
+**09:30Z pass:**
 
 - **ws-rtx5080-bottom is retired** (your decision, 21 Sep: "jiaming takes over on it"); **ws-rtx5080-third
   is provisioned** in its place (setup green on both cards, `edbd0f6`).

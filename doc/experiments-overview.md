@@ -60,7 +60,7 @@ as the binding constraint and which **no experiment on this list touches**.
 | X-020 | fixed-K capacity re-score | evaluation | done (corpus_v3 pair) | corpus_v3: no effect within capacity, 2 seeds |
 | X-021 | K8 / K16 training arms | data (slot count) | trained; pass@k never measured | held-out scored 21–22 Sep, unread |
 | X-022 | off-the-shelf reference arms | external floor | **dead** | a 6 h timeout cascaded into 50 of 55 jobs skipped |
-| X-054 | held-out re-scoring family | measurement | v2 8/8 done, v3 3 running | β₂ 0.999 wins at epoch 10 and 50, loses at 100 |
+| X-054 | held-out re-scoring family | measurement | v2 8/8 done, v3 1/3 done, 2 running | β₂ 0.999 wins at epoch 10 and 50, loses at 100 |
 | X-029…X-032 | schedule round | training recipe | **running** (node1) | arm 4 trained; scoring now |
 | X-049…X-053 | noise curriculum *(unmerged)* | objective | **running** (screen) | — |
 | X-012, X-013, X-048 | P17 Phase 2 optimiser arms, Phase 3 | optimiser | designed, blocked | one admitted arm rests on a voided quantity |
@@ -331,7 +331,7 @@ different campaigns compare.
 and 50 and loses at epoch 100**, while the β₂ = 0.95 control does not turn — S37's 8-epoch ranking
 inverts at run length. The other six v2 curves are complete and **unread**.
 **What it adds.** The reason the schedule round exists: the tuned recipe overfits after epoch ~49.
-**Status.** v2 8/8 done; v3 3 running.
+**Status.** v2 8/8 done; v3 1 of 3 done (`s37-v3-pilot-s1`, 22 Sep 11:22Z, unread), 2 running.
 
 ---
 
@@ -364,7 +364,7 @@ conditioning is noised too.
 screen promotes nothing** — X-052's 100-epoch pair decides (`tests/fixtures/tcurr_prereg.json`).
 **Result.** None yet.
 **What it adds.** The only running experiment on the objective since P5 closed its line.
-**Status.** Screen running: seed 0 on third:0, seeds 1–2 starting today.
+**Status.** Screen running: seed 0 on third:0 (since 07:41Z), seed 2 on the 4090 (since 11:23Z); seed 1 starts on top:0 ~14:25Z today.
 
 ---
 
