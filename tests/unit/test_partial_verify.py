@@ -199,3 +199,13 @@ def test_the_summary_reads_fire_rates_per_family_and_the_header_misses(pv):
 def test_more_than_eight_workers_is_refused(pv, tmp_path):
     with pytest.raises(SystemExit, match="refused"):
         pv.main(["--dump", str(tmp_path / "x"), "--out", str(tmp_path / "o"), "--workers", "16"])
+
+
+def test_a_branch_row_checks_only_its_own_frames(pv, tok):
+    """Frames at or before the parent's step are the parent's; the ingest stores only the branch's,
+    so checking them again would produce rows that match no state and refuse the whole load."""
+    r = {**_row(tok), "parent_state_id": 5, "seed": 9, "parent_step": 2}
+    del r["variant"], r["draw"]
+    by, c = _items(pv, tok, [r])
+    assert by and all(it["step"] > 2 for it in by["T.a"])
+    assert all(it["key"]["parent_state_id"] == 5 and it["key"]["seed"] == 9 for it in by["T.a"])

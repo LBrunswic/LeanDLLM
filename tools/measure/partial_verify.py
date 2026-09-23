@@ -138,7 +138,12 @@ def build_items(rows: list[dict[str, Any]], *, run_uuids: dict[str, str] | None,
         key = _key(row, uuid)
         c["draws"] += 1
         live = int(row["n_live"]) if row.get("n_live") is not None else live_len(row["ids"])
+        parent_step = row.get("parent_step")
         for fr in frames_of(row["ids"], row["resolved_at"], live):
+            if parent_step is not None and fr.step <= int(parent_step):
+                # A branch's frames up to its parent's step ARE the parent's, already checked
+                # under the parent's key; the database stores only the branch's own.
+                continue
             c["frames"] += 1
             if resume_key({**key, "step": fr.step, "render_mode": "sorry"}) in done:
                 c["already_on_disk"] += 1
