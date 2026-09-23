@@ -14,10 +14,9 @@ otherwise shift every column after it by one and the load would still "succeed".
 
 from __future__ import annotations
 
-import contextlib
 import subprocess
 from pathlib import Path
-from typing import Any, Iterator, Sequence
+from typing import Any, Sequence
 
 _ESC = str.maketrans({"\\": "\\\\", "\t": "\\t", "\n": "\\n", "\r": "\\r"})
 
@@ -93,20 +92,36 @@ def exists(port: int, dbname: str) -> bool:
                          as_postgres=True, tuples=True).strip())
 
 
-@contextlib.contextmanager
-def scratch_db(port: int, name: str, *, owner: str, ddl: Sequence[str],
-               seed: Any = None) -> Iterator[str]:
+class scratch_db:  # noqa: N801 — used as a function: `with scratch_db(...) as name:`
     """A throwaway database carrying the real DDL, owned by `owner`, dropped on exit however the
     block exits. `seed(port, name)` fills the doc tables. What `--check` and every `--self-test`
-    run against, so a test of the SQL is a test of the SQL the real database runs."""
-    psql(["-c", f"DROP DATABASE IF EXISTS {name}"], port=port, as_postgres=True)
-    r = psql(["-c", f"CREATE DATABASE {name} OWNER {owner}"], port=port, as_postgres=True)
-    if r.returncode != 0:
-        raise PsqlError(f"could not create scratch database {name}:\n{r.stderr.strip()}")
-    try:
-        sql_text(port, name, ";\n".join(ddl) + ";")
-        if seed is not None:
-            seed(port, name)
-        yield name
-    finally:
-        psql(["-c", f"DROP DATABASE IF EXISTS {name}"], port=port, as_postgres=True)
+    run against, so a test of the SQL is a test of the SQL the real database runs.
+
+    A class rather than `@contextlib.contextmanager`: the decorator's wrapper carries contextlib's
+    code object under this module's name, which `test_cli_names_resolve` reads as an unresolvable
+    global — the reason `scmd.pm.jobs` and `scmd.lean.corpus` avoid it too."""
+
+    def __init__(self, port: int, name: str, *, owner: str, ddl: Sequence[str],
+                 seed: Any = None) -> None:
+        self.port, self.name, self.owner, self.ddl, self.seed = port, name, owner, ddl, seed
+
+    def __enter__(self) -> str:
+        psql(["-c", f"DROP DATABASE IF EXISTS {self.name}"], port=self.port, as_postgres=True)
+        r = psql(["-c", f"CREATE DATABASE {self.name} OWNER {self.owner}"], port=self.port,
+                 as_postgres=True)
+        if r.returncode != 0:
+            raise PsqlError(f"could not create scratch database {self.name}:\n{r.stderr.strip()}")
+        try:
+            sql_text(self.port, self.name, ";\n".join(self.ddl) + ";")
+            if self.seed is not None:
+                self.seed(self.port, self.name)
+        except BaseException:
+            self._drop()
+            raise
+        return self.name
+
+    def __exit__(self, *exc: Any) -> None:
+        self._drop()
+
+    def _drop(self) -> None:
+        psql(["-c", f"DROP DATABASE IF EXISTS {self.name}"], port=self.port, as_postgres=True)
