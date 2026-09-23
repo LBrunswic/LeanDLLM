@@ -1,7 +1,7 @@
 """`sampler_screen.py --record-trajectories` (X-055): the dump carries every frame, and OFF it is
 byte-identical to what every committed campaign wrote.
 
-A tiny real `Scmd` on the CPU, so the trajectory is a real one from `ConfidenceSampler`, not a stub's.
+A tiny real `Scmd` on the CPU, so the trajectory is a real `ConfidenceSampler` one, not a stub's.
 """
 
 from __future__ import annotations

@@ -559,3 +559,57 @@ def test_the_default_timeout_policy_is_unchanged():
         res = p.map_ordered(jobs(3))
     assert next(r for r in res if r.key == "j1").attempts == 2
     assert p.stats.retries == 1
+
+
+# ══ affinity (X-055): one target's chunks on the worker that holds its header ════════════════════
+def _affine(n_targets, chunks, prefix="a"):
+    return [Job(key=f"{prefix}{t}.{c}", payload={"key": f"{prefix}{t}.{c}"}, affinity=f"t{t}")
+            for c in range(chunks) for t in range(n_targets)]
+
+
+def test_jobs_sharing_an_affinity_run_on_one_worker_in_input_order():
+    """Chunks of one target interleaved in the INPUT still land together, in order — the input here
+    is deliberately round-robin across targets, which is the order that would evict headers."""
+    delays = itertools.cycle([0.003, 0.0, 0.001])
+
+    def factory():
+        return MockSession(delay=next(delays))
+
+    cfg = PoolConfig(n_workers=4, warm="none")
+    with ReplPool(cfg, session_factory=factory) as p:
+        res = p.map_ordered(_affine(6, 5))
+    assert all(r.ok for r in res)
+    by_target: dict[str, set[int]] = {}
+    for r in res:
+        by_target.setdefault(r.key.split(".")[0], set()).add(r.worker_id)
+    assert all(len(w) == 1 for w in by_target.values()), by_target
+    for s in MockSession.created:
+        for t in {k.split(".")[0] for k in s.seen}:
+            mine = [k for k in s.seen if k.split(".")[0] == t]
+            assert mine == sorted(mine, key=lambda k: int(k.split(".")[1])), mine
+
+
+def test_no_affinity_schedules_exactly_as_before():
+    """`affinity=None` is a bundle of one: every job is its own unit, as every existing caller
+    (corpus, gate, goldhyp, nearmiss, the v5 bank) was written against."""
+    cfg = PoolConfig(n_workers=3, warm="none")
+    with ReplPool(cfg, session_factory=lambda: MockSession(delay=0.005)) as p:
+        res = p.map_ordered(jobs(12))
+    assert [r.key for r in res] == [f"j{i}" for i in range(12)] and all(r.ok for r in res)
+    # With a job that takes real time, three single-job units spread over the workers; a bundle
+    # would have pinned them to one.
+    assert len({r.worker_id for r in res}) > 1
+
+
+def test_a_capped_worker_hands_back_the_REST_of_its_bundle():
+    """The hand-back must carry the remainder together, or the affinity silently breaks exactly
+    when a worker is lost."""
+    cfg = PoolConfig(n_workers=3, warm="none", max_restarts_per_worker=1)
+    with ReplPool(cfg, session_factory=MockSession) as p:
+        p._restarts[0] = 1          # worker 0 has spent its failure budget
+        res = p.map_ordered(_affine(4, 6))
+    assert all(r.ok for r in res), [r.error for r in res if not r.ok][:3]
+    by_target: dict[str, set[int]] = {}
+    for r in res:
+        by_target.setdefault(r.key.split(".")[0], set()).add(r.worker_id)
+    assert all(len(w) == 1 and 0 not in w for w in by_target.values()), by_target

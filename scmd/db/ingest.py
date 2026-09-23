@@ -144,11 +144,13 @@ DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM checkpoint WHERE {ck_where} AND arm = {q(ck['arm'])}
                  AND vocab_size = {int(ck['vocab_size'])}
                  AND objective_json = {q(json.dumps(ck['objective'], sort_keys=True))}::jsonb) THEN
-    RAISE EXCEPTION 'checkpoint ({ck['run']}, {int(ck['step'])}) is already recorded with a different arm, vocab or objective';
+    RAISE EXCEPTION 'checkpoint (%, %) is already recorded with another arm, vocab or objective',
+      {q(ck['run'])}, {int(ck['step'])};
   END IF; END $$;
 INSERT INTO denoise_run (run_uuid, checkpoint_id, corpus_id, geometry_json, sampler_json, variant,
                          host, git_head, git_dirty, finished_at)
-SELECT {q(v['run_uuid'])}, checkpoint_id, {cid}, {q(json.dumps(prov['geometry'], sort_keys=True))}::jsonb,
+SELECT {q(v['run_uuid'])}, checkpoint_id, {cid},
+       {q(json.dumps(prov['geometry'], sort_keys=True))}::jsonb,
        {q(json.dumps(sampler, sort_keys=True))}::jsonb, {q(variant)}, {q(prov['host'])},
        {q(prov['git_head'])}, {'true' if prov['git_dirty'] else 'false'}, now()
 FROM checkpoint WHERE {ck_where};
@@ -161,7 +163,8 @@ DO $$ DECLARE bad bigint; ex text; BEGIN
     FROM st_traj s LEFT JOIN corpus_row c ON c.corpus_id = {cid} AND c."row" = s.corpus_row
    WHERE c.decl IS DISTINCT FROM s.decl;
   IF bad > 0 THEN
-    RAISE EXCEPTION '% row(s) name a declaration the mirror does not have at that corpus_row, e.g. %', bad, ex;
+    RAISE EXCEPTION '% row(s) name a declaration the mirror does not have at that corpus_row, '
+                    'e.g. %', bad, ex;
   END IF; END $$;
 INSERT INTO denoise_example (run_uuid, corpus_row, draw, corpus_seed, seed, epoch,
                              assemble_example_id, k)
@@ -178,7 +181,8 @@ CREATE TEMP TABLE st_state (run_uuid uuid, corpus_row integer, draw integer, ste
 INSERT INTO denoise_state (traj_id, step, {", ".join(_STATE_DERIVED)})
 SELECT t.traj_id, s.step, {", ".join("s." + c for c in _STATE_DERIVED)}
 FROM st_state s
-JOIN denoise_example e ON e.run_uuid = s.run_uuid AND e.corpus_row = s.corpus_row AND e.draw = s.draw
+JOIN denoise_example e
+  ON e.run_uuid = s.run_uuid AND e.corpus_row = s.corpus_row AND e.draw = s.draw
 JOIN denoise_traj t ON t.example_id = e.example_id AND t.parent_state_id IS NULL;
 SELECT (SELECT count(*) FROM denoise_traj t JOIN denoise_example e USING (example_id)
          WHERE e.run_uuid = {q(v['run_uuid'])}) || '|' ||
@@ -193,7 +197,8 @@ def ingest_dump(prov: dict[str, Any], variant: str, rows: Iterable[dict[str, Any
     if not sql_text(port, dbname, f"SELECT 1 FROM corpus WHERE corpus_id = {q(cid)};",
                     tuples=True).strip():
         raise IngestRefused(
-            f"corpus {cid[:16]} ({prov['corpus'].get('shard')}) is not mirrored in {dbname}, so its "
+            f"corpus {cid[:16]} ({prov['corpus'].get('shard')}) is not mirrored in {dbname}, so "
+            "its "
             "states could not be joined to what their examples are. Mirror it first "
             "(tools/db/load_corpus_mirror.py) — or, if that corpus was deliberately left out, this "
             "dump is out of scope.")
@@ -267,9 +272,15 @@ def _check_value(col: str, v: Any) -> Any:
 
 def ingest_checks(rows: Iterable[dict[str, Any]], *, port: int, dbname: str,
                   workdir: Path) -> dict[str, Any]:
-    n = 0
+    """Rows whose `kind` is not `check` — `partial_verify.py`'s infrastructure rows (memory-bound,
+    verify-error) and its soundness-control `final` rows — are NOT labels of a state and are
+    counted, not loaded."""
+    n = skipped = 0
     with (workdir / "check.tsv").open("w", encoding="utf-8") as fh:
         for r in rows:
+            if r.get("kind", "check") != "check":
+                skipped += 1
+                continue
             if all(r.get(k) is not None for k in ROOT_KEY):
                 key = ("root", r["run_uuid"], r["corpus_row"], r["draw"], None, None, r["step"])
             elif all(r.get(k) is not None for k in BRANCH_KEY):
@@ -300,7 +311,8 @@ CREATE TEMP TABLE st_resolved AS
 DO $$ DECLARE got bigint; want bigint; BEGIN
   SELECT count(*) INTO got FROM st_resolved; SELECT count(*) INTO want FROM st_check;
   IF got <> want THEN
-    RAISE EXCEPTION '% of % check(s) match no state: the verifier and the ingest derived different frames', want - got, want;
+    RAISE EXCEPTION '% of % check(s) match no state: the verifier and the ingest derived '
+                    'different frames', want - got, want;
   END IF; END $$;
 WITH ins AS (
   INSERT INTO lean_check (state_id, {names}) SELECT state_id, {names} FROM st_resolved
@@ -308,7 +320,10 @@ WITH ins AS (
 SELECT count(*) FROM ins;
 """, encoding="utf-8")
     inserted = int(run_script(port, dbname, script).strip().splitlines()[-1])
-    return {"checks": n, "inserted": inserted, "already_present": n - inserted}
+    out = {"checks": n, "inserted": inserted, "already_present": n - inserted}
+    if skipped:
+        out["skipped_non_check_rows"] = skipped
+    return out
 
 
 # ── branches ─────────────────────────────────────────────────────────────────────────────────────
@@ -354,7 +369,8 @@ DO $$ DECLARE bad bigint; BEGIN
   SELECT count(*) INTO bad FROM st_branch b JOIN denoise_traj t
     ON t.parent_state_id = b.parent_state_id AND t.seed = b.seed;
   IF bad > 0 THEN
-    RAISE EXCEPTION '% branch(es) are already loaded: (parent_state_id, seed) names one trajectory', bad;
+    RAISE EXCEPTION '% branch(es) are already loaded: (parent_state_id, seed) names one '
+                    'trajectory', bad;
   END IF; END $$;
 INSERT INTO denoise_traj (example_id, parent_state_id, branch_round, depth, seed, y, resolved_at,
                           steps_taken)

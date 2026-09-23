@@ -86,7 +86,7 @@ def _synthetic(tok, names: list[str], cid: str) -> tuple[dict, list[dict]]:
             rng = python_random(corpus_row * 10 + draw)
             ids = body + [PAD_ID] * (ly - len(body))
             ra = [rng.randint(1, 4) for _ in body] + [4] * (ly - len(body))
-            ra[0] = 1                        # a frame with no resolved content is refused, not stored
+            ra[0] = 1               # a frame with no resolved content is refused, not stored
             rows.append({"variant": "baseline", "decl": names[corpus_row], "draw": draw,
                          "corpus_row": corpus_row, "ids": ids, "resolved_at": ra,
                          "draw_seed": draw, "steps_taken": 4, "k": 0, "n_live": len(body),
@@ -179,7 +179,8 @@ def self_test(port: int, owner: str) -> None:
         step = int(step)
         b_ra = [r if 0 < r <= step else step + 1 + (i % 2) for i, r in enumerate(ra)]
         branch = {"parent_state_id": int(sid), "parent_step": step, "seed": 424242, "ids": y,
-                  "resolved_at": b_ra, "steps_taken": 2, "n_live": prov["geometry"]["shard"]["ly"] - 4,
+                  "resolved_at": b_ra, "steps_taken": 2,
+                  "n_live": prov["geometry"]["shard"]["ly"] - 4,
                   "base_names": []}
         got = ingest_branches([branch], vocab_size=tok.vocab_size, tokenizer=tok, port=port,
                               dbname=db, workdir=work("b1"))
@@ -196,7 +197,8 @@ WITH RECURSIVE up(traj_id, parent_state_id, depth) AS (
   SELECT traj_id, parent_state_id, depth FROM denoise_traj WHERE parent_state_id = {sid}
   UNION ALL
   SELECT t.traj_id, t.parent_state_id, t.depth FROM up
-  JOIN denoise_state s ON s.state_id = up.parent_state_id JOIN denoise_traj t ON t.traj_id = s.traj_id)
+  JOIN denoise_state s ON s.state_id = up.parent_state_id
+  JOIN denoise_traj t ON t.traj_id = s.traj_id)
 SELECT count(*) FROM up;""", tuples=True).strip()
         assert walk == "2", f"root<-branch walk found {walk} trajectories"
         _expect_refusal(lambda: ingest_branches([branch], vocab_size=tok.vocab_size,
@@ -204,9 +206,9 @@ SELECT count(*) FROM up;""", tuples=True).strip()
                                                 workdir=work("b2")),
                         PsqlError, what="the same branch loaded twice")
         if got["states"]:
-            bstep = sql_text(port, db, "SELECT min(s.step) FROM denoise_state s JOIN denoise_traj t "
-                                       f"USING (traj_id) WHERE t.parent_state_id = {sid};",
-                             tuples=True).strip()
+            bstep = sql_text(port, db, "SELECT min(s.step) FROM denoise_state s "
+                                       "JOIN denoise_traj t USING (traj_id) "
+                                       f"WHERE t.parent_state_id = {sid};", tuples=True).strip()
             bc = {**fake, **{k: v for k, v in zip(BRANCH_KEY, (int(sid), 424242, int(bstep)))}}
             got2 = ingest_checks([bc], port=port, dbname=db, workdir=work("c4"))
             assert got2["inserted"] == 1, got2
