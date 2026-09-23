@@ -1,0 +1,158 @@
+# node1-v5 — node1 with corpus_v5's SECOND LEAN WORLD. SELECTED EXPLICITLY, NEVER BY HOSTNAME.
+#
+# WHY A SECOND FILE RATHER THAN AN EDIT TO node1.toml. Exactly `node1-v3.toml`'s argument, one
+# world further out. This file points every Lean path at **v4.33.1 / mathlib db584cd6** — a
+# different toolchain, a different mathlib revision, a different REPL binary — while node1 is a
+# shared box with other sessions' training and verification queues live on it. `node1.toml`
+# staying BYTE-IDENTICAL is what makes `[S40].node1_toml_unmoved` true and what guarantees that
+# every run which does not name this file sees exactly the v4.31 world it saw before: corpus_v1,
+# corpus_v2, corpus_v3, S15's gold oracle and both R4 arms. A v5 pass opts in with
+# `--host node1-v5` or `SCMD_HOST=node1-v5`.
+#
+# UNLIKE node1-v3.toml, THIS FILE DOES NOT RETIRE INTO node1.toml. The v3 file could merge back
+# because it differed only in the premise boundary inside one workspace. This one names a
+# different toolchain, so merging it would repoint corpus_v2's and corpus_v3's own re-derivation
+# at a Lean that cannot load their oleans. The two worlds coexist permanently or v5 replaces the
+# project; there is no third option and no merge commit to write later.
+#
+# Eval cannot be touched by this file even if misused: `scmd/eval` and `verify.py` read the frozen
+# `AMBIENT_V1` constant, whose digest `0d7206a64be4000c` is pinned by test.
+#
+# ══ STATUS: DRAFT, AND THE CORPUS IT DESCRIBES DOES NOT EXIST ══════════════════════════════════
+# Written 2026-09-12, the night the FLT build finished. It is the input `[S42]`'s extraction needs
+# and it is NOT frozen: `[[lean.sources]]` ORDER and content are hashed into `corpus_id`
+# (`scmd/common/ids.py` — `sources` is an ordered list), so the freeze commit is what makes this
+# authoritative. Two things below are decisions the phase has taken and one is a decision it has
+# not; all three are marked in place.
+
+[host]
+# "node1-v5", not "node1": `_parse` refuses a file whose declared name differs from its filename,
+# and the divergence is USEFUL — every run manifest written under this config names the config
+# that produced it, so a deps_v5 row is attributable to the v4.33.1 world by its own record.
+name = "node1-v5"
+role = "train"
+cpu_p_cores = "0-15"
+cpu_e_cores = "16-31"
+ram_gb = 94
+
+[paths]
+data_root = "/data/scmd"
+
+[lean]
+enabled = true
+toolchain_bin = "/home/maxbrain/.elan/bin"
+# THE WORKSPACE IS FLT ITSELF, not a LeanAILibrary-style host package. FLT is a first-party lake
+# package (`flt_e2e`) that requires mathlib, so its own root is the workspace and mathlib lives
+# under its `.lake/packages`. That is the shape `[S19.thresholds]`'s "THE PORT BECOMES A CHECKOUT"
+# rule produces when the repo being admitted is itself a workspace.
+library_root = "/data/scmd/lean/library-v4.33.1/flt"
+mathlib_root = "/data/scmd/lean/library-v4.33.1/flt/.lake/packages/mathlib"
+mathlib_rev = "db584cd6d46c92f209a44c0f1c829460d327499d"
+toolchain = "leanprover/lean4:v4.33.1"
+# THE REPL PIN IS A PAIR AND THE SECOND HALF IS NOT COSMETIC. leanprover-community/repl has NO
+# v4.33.1 commit — it goes v4.33.0 (`bbeedf3`) straight to v4.34.0-rc1 — so this binary is
+# `bbeedf3` with its `lean-toolchain` bumped one line. `repl_commit` alone names a tree that does
+# not reproduce it. `[S40.thresholds]` pins both halves and `s40-gate` checks them.
+repl_dir = "/data/scmd/tools/repl-v4.33.1"
+repl_commit = "bbeedf3"
+# sha256 of the stock v5 REPL binary (bbeedf3 + lean-toolchain v4.33.1). A skeleton build shares the
+# commit and differs here; the GCP copy has no .git and reports its revision as `?`.
+repl_binary_sha256 = "559dfbb13aca184527e4182c59d5d83719060001ba29555bff9c2192b95ea61a"
+repl_import_timeout_s = 900
+repl_cmd_timeout_s = 300
+repl_pool_train = 4
+# EIGHT, NOT SIXTEEN, AND THIS IS THE S15 RULE ARRIVING SOMEWHERE IT BITES HARDER. A verification
+# worker RETAINS every header environment it elaborates — anonymous memory, shared with nothing —
+# and 16 of them killed a worker at anon-rss 8.3 GB on MATHLIB headers. FLT headers carry an
+# `import Mathlib`-scale closure PLUS P2M, on a mathlib 1.7% larger than v4.31's. Corpus
+# extraction may use 16 (oleans are mmapped and shared, marginal Pss 0.87 GB); verification may
+# not, and 8 was also measured 2x FASTER past the cliff.
+repl_pool_solo = 8
+
+# ══ THE SOURCES ════════════════════════════════════════════════════════════════════════════════
+# ORDER IS HASHED INTO `corpus_id`: mathlib first because `_parse_sources` enforces
+# `package_root == mathlib_root` and `rev == mathlib_rev` on source 0, then FLT's three
+# `lean_lib` targets in lakefile order.
+#
+# WHY FLT IS THREE SOURCES AND NOT ONE. `CorpusSource.subdir` names ONE module tree, and FLT's
+# `lakefile.lean` declares three `lean_lib`s over three trees (`P2M`, `Definitions`, `Theorems`)
+# inside one package. Three entries is what the type can express, and it is also the more useful
+# shape: `library` lands on every record, so a v5 row is attributable to `flt_p2m` rather than to
+# `flt`, and the Sol targets stay separable from the Definitions and the shims after the fact —
+# which `caveats.md` §9 requires for the per-source pass@32 the monoculture question needs.
+#
+# `drop_degenerate_proofs` IS ON for all three FLT sources and refused on mathlib by `_parse_sources`
+# as a hard load error (screening mathlib would move corpus_v2's pinned `9831f3a0501bc66a`). It is
+# the screen `[S41].local_helpers_rule` names: measured over 17,096 helpers, the duplicate mass is
+# `rfl` x503, `Iff.rfl` x70, `by decide` x45, which is exactly the narrowed closer set's target.
+
+[[lean.sources]]
+name = "mathlib"
+package_root = "/data/scmd/lean/library-v4.33.1/flt/.lake/packages/mathlib"
+rev = "db584cd6d46c92f209a44c0f1c829460d327499d"
+toolchain = "leanprover/lean4:v4.33.1"
+subdir = "Mathlib"
+
+# 29,513 modules, 882 MB — 75.4% of FLT's bytes and where every `theorem solution` lives. The
+# ~622,000 local helper lemmas are here too, under generated namespaces inside the Sol files.
+# PREMISE, not ambient: measured 2026-09-11, a `theorem solution` cites 1.58 local helpers on
+# average and 30.50% cite at least one, so they ARE used as premises within a file and the
+# boundary describes the dependency structure rather than inventing one. Which helpers become
+# ROWS is `[S41]`'s admission rule (non-empty deps + not degenerate), applied per declaration at
+# build time — a different question from this prefix, and deliberately not decided here.
+[[lean.sources]]
+name = "flt_p2m"
+library_root = "/data/scmd/lean/library-v4.33.1/flt"
+package_root = "/data/scmd/lean/library-v4.33.1/flt"
+subdir = "P2M"
+rev = "aa2d8b34692b16c70f699536de0d8e75b9a3e9ef"
+toolchain = "leanprover/lean4:v4.33.1"
+premise_prefixes = ["P2M."]
+drop_degenerate_proofs = true
+# FLT's lakefile `leanOptions` (package flt_e2e), which the REPL never reads. Without them 19 of the
+# first 79 P2M files on the 2026-09-13 GCP run elaborated with errors `lake build` does not produce.
+lean_options = ["autoImplicit false", "maxHeartbeats 4000000", "synthInstance.maxHeartbeats 400000", "backward.isDefEq.respectTransparency.types false"]
+
+# 1,450 modules, 12.8 MB. Definitions the proofs are stated over; cited by name from Sol files
+# (`Def_FLTPrelim_Ramification` alone is imported by 1,804 of them).
+[[lean.sources]]
+name = "flt_definitions"
+library_root = "/data/scmd/lean/library-v4.33.1/flt"
+package_root = "/data/scmd/lean/library-v4.33.1/flt"
+subdir = "Definitions"
+rev = "aa2d8b34692b16c70f699536de0d8e75b9a3e9ef"
+toolchain = "leanprover/lean4:v4.33.1"
+premise_prefixes = ["Definitions."]
+drop_degenerate_proofs = true
+# FLT's lakefile `leanOptions` (package flt_e2e), which the REPL never reads. Without them 19 of the
+# first 79 P2M files on the 2026-09-13 GCP run elaborated with errors `lake build` does not produce.
+lean_options = ["autoImplicit false", "maxHeartbeats 4000000", "synthInstance.maxHeartbeats 400000", "backward.isDefEq.respectTransparency.types false"]
+
+# 29,511 modules, 276 MB — AND THEY ARE ADAPTER SHIMS, NOT PROOF CONTENT. Each one imports its
+# matching `P2M/Sol/S_*.lean` and discharges the theorem with a single `p2m_exact_reverting` call;
+# measured over an 800-file seed-1 draw, 100% are that shape with a mean proof body of 2.2 words.
+#
+# SO THIS SOURCE IS ADMITTED AS A PREMISE UNIVERSE AND MUST CONTRIBUTE ALMOST NO ROWS. The
+# declarations here are the real theorem NAMES (`AbsoluteValue.Completion.isUltrametricDist_...`),
+# which is how Sol files cite each other — `import Theorems.Thm_*` reaches another solution
+# THROUGH its shim — so the names must be premises or the inter-theorem dependency graph vanishes.
+# But their PROOFS are the degenerate class `drop_degenerate_proofs` exists to remove: 29,511 rows
+# of "cite the one thing" would be 13% of the corpus teaching that `BASE` selection is a
+# one-element lookup.
+#
+# `[S42]` SHOULD CHECK THAT AND NOT ASSUME IT: if `flt_theorems` emits a row count anywhere near
+# 29,511, the screen is not reaching `p2m_exact_reverting` — it is not in the narrowed closer set,
+# which was written for `decide`/`rfl`. That is a live risk, not a hypothetical, and the cheap
+# check is `RunStats.filters`' per-closer drops for this source.
+[[lean.sources]]
+name = "flt_theorems"
+library_root = "/data/scmd/lean/library-v4.33.1/flt"
+package_root = "/data/scmd/lean/library-v4.33.1/flt"
+subdir = "Theorems"
+rev = "aa2d8b34692b16c70f699536de0d8e75b9a3e9ef"
+toolchain = "leanprover/lean4:v4.33.1"
+premise_prefixes = ["Theorems."]
+drop_degenerate_proofs = true
+# FLT's lakefile `leanOptions` (package flt_e2e), which the REPL never reads. Without them 19 of the
+# first 79 P2M files on the 2026-09-13 GCP run elaborated with errors `lake build` does not produce.
+lean_options = ["autoImplicit false", "maxHeartbeats 4000000", "synthInstance.maxHeartbeats 400000", "backward.isDefEq.respectTransparency.types false"]

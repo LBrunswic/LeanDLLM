@@ -516,6 +516,24 @@ def cmd_extract_corpus(args: argparse.Namespace) -> int:
     assert paths.mathlib_root is not None
     out_dir = _corpus_dir(args, cfg)
     out_dir.mkdir(parents=True, exist_ok=True)
+    universe = None
+    if args.fused_deps:
+        # FUSED: deps.jsonl from the same reply as records.jsonl. The name table is the selected
+        # source's, for the reason `cmd_resolve_deps` gives, and a missing one is a refusal — a
+        # fused run that silently skipped deps would look complete and be half an artifact.
+        from scmd.lean.ambient import NameUniverse
+        if len(sources) != 1:
+            print("--fused-deps needs exactly one --source: the name table `A` is per-source",
+                  file=sys.stderr)
+            return 2
+        names = _env_names_path(args, cfg, sources[0].name)
+        if not names.is_file():
+            print(f"no name table at {names}. Run `env-names --source {sources[0].name}` first.",
+                  file=sys.stderr)
+            return 2
+        universe = NameUniverse.load(names, premise_prefixes=cfg.lean.premise_prefixes)
+        print(f"fused deps: names {names} · {universe.n_public} public · population "
+              f"{args.population}", flush=True)
     records = out_dir / "records.jsonl"
 
     # Enumerated PER SOURCE and SCREENED. With the single synthesized mathlib source this yields
@@ -546,7 +564,11 @@ def cmd_extract_corpus(args: argparse.Namespace) -> int:
                            heavy_slots=args.heavy_slots, heavy_bytes=args.heavy_bytes,
                            progress_every=args.progress_every,
                            file_bytes_max=args.file_bytes_max,
-                           on_progress=lambda m: print(m, flush=True))
+                           on_progress=lambda m: print(m, flush=True),
+                           smallest_first=args.smallest_first,
+                           deps_universe=universe, deps_population=args.population,
+                           timeout_scale=args.timeout_scale,
+                           tolerate_timeouts=args.tolerate_timeouts)
     print("\n" + json.dumps(stats.as_dict(), indent=2, sort_keys=True))
 
     summary = summarise(records)
@@ -1354,6 +1376,23 @@ def main(argv: list[str] | None = None) -> int:
     ec.add_argument("--recycle", type=int, default=DEFAULT_RECYCLE_AFTER_FILES,
                     help="replace a worker after this many files (each run_file leaves an env, so "
                          "memory grows with files served, not with the current file)")
+    ec.add_argument("--fused-deps", action="store_true",
+                    help="also write deps.jsonl (resolve-deps' record) from the SAME elaboration, "
+                         "instead of a second corpus-wide pass. Needs one --source and its name table")
+    ec.add_argument("--names", default="",
+                    help="name table for --fused-deps (default: <data_root>/lean/env_names_v1.<source>.tsv)")
+    ec.add_argument("--population", default=DEFAULT_TARGET_POPULATION,
+                    choices=sorted(TARGET_POPULATIONS),
+                    help="with --fused-deps: which blocks count as TARGETs (see resolve-deps)")
+    ec.add_argument("--timeout-scale", type=float, default=1.0,
+                    help="multiply every per-file REPL budget: file_timeout_for is node1-sized, and a "
+                         "slower CPU needs proportionally more (v5x measured 2.76x)")
+    ec.add_argument("--tolerate-timeouts", action="store_true",
+                    help="a timed-out file is reported once: not retried at the same budget, and not "
+                         "counted against the worker's failure-restart cap")
+    ec.add_argument("--smallest-first", action="store_true",
+                    help="schedule ascending by file size instead of interleaving heavy files: the "
+                         "most files per hour, for a run a wall-clock cap may cut short")
     ec.add_argument("--heavy-slots", type=int, default=0,
                     help="how many files >= --heavy-bytes may elaborate at once (default workers//3). "
                          "16 measured 71 GB in use and pushed every one past its timeout")

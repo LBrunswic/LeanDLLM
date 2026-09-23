@@ -94,6 +94,7 @@ def test_every_row_names_the_gate_key_it_is_judged_against():
 
 
 # ── the adopted stack reaches the resume probe (WORK_REVIEW WR-65) ────────────────────────────────
+@pytest.mark.needs_accelerator
 def test_the_resume_probe_can_be_taken_under_the_adopted_stack():
     """`[S9.thresholds].impl_must_pass_s11_resume`, which names its own reason: *"fusion changes
     reduction order, so bitwise resume is not implied by equivalence and must be re-demonstrated."*

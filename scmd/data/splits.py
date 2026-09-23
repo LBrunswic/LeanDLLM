@@ -385,6 +385,139 @@ def temporal_split_multi(decl_files: Mapping[str, str], sources: Sequence[Corpus
                        f"files per source: {per_src}; {n_undated} undated and treated as oldest")
 
 
+
+def temporal_split_per_source(decl_files: Mapping[str, str], sources: Sequence[CorpusSource], *,
+                              divisor: int = HOLDOUT_DIVISOR, timeout_s: int = 900,
+                              anchor: str = TEMPORAL_ANCHOR,
+                              band: tuple[float, float] = (0.03, 0.12)) -> tuple[Split, dict[str, Any]]:
+    """`[S43.thresholds].temporal_cut_rule = "per_source"` — each source is cut on ITS OWN calendar,
+    and a source whose cut cannot land inside `band` is declared UNAVAILABLE rather than widened.
+
+    corpus_v5 is why the anchor-date rule (`temporal_split_multi`) cannot serve: FLT's checkout is
+    one commit (`aa2d8b34`, 2026-09-03) and its 60,475 files are all dated after mathlib
+    `db584cd6`'s cut, so the anchor rule holds out 100% of FLT — a degenerate split, not an
+    informative one. The pre-registered rule: cut per source, and require each source's held-out
+    FILE fraction to land in `band` (the [0.03, 0.12] that corpus_v2's `file` split and v3's
+    temporal bracket). A source that cannot — no dated file, one date for every file, or a cut
+    whose ties push the fraction out of the band — contributes NOTHING to the temporal holdout and
+    is reported as `unavailable` with its reason. Declared-unavailable is an honest measurement; a
+    degenerate holdout is not, and a silent widening to the global date is what this refuses.
+
+    The anchor's own selection is the positional slice `temporal_split_multi` takes, so mathlib's
+    held-out set under this rule is byte-identical to the anchor rule's for the same files. Every
+    other source is cut at ITS newest `1/divisor` file's stamp, holding every file at or after it.
+
+    Returns the split and a per-source record the freeze emits as `shard.temporal_cut`.
+    """
+    lo, hi = float(band[0]), float(band[1])
+    info: dict[str, Any] = {"rule": "per_source", "band": [lo, hi], "divisor": divisor,
+                            "per_source": {}}
+    held: set[str] = set()
+    n_files_total = 0
+    for s in sources:
+        dated = file_creation_dates(s.package_root, subdir=s.subdir, timeout_s=timeout_s)
+        keyed: list[tuple[str, str, str]] = []
+        for f in sorted({str(p) for p in decl_files.values()}):
+            if owning_source(f, sources).name != s.name:
+                continue
+            rel = str(Path(f).resolve().relative_to(Path(s.package_root).resolve()))
+            keyed.append((dated.get(rel, ""), rel, f))
+        keyed.sort()
+        n = len(keyed)
+        n_files_total += n
+        rec: dict[str, Any] = {"n_files": n, "n_dated": sum(1 for st, _, _ in keyed if st),
+                               "n_distinct_dates": len({st for st, _, _ in keyed if st})}
+        if n == 0:
+            rec.update(status="absent", held_files=0, held_frac=None, cut_stamp="")
+            info["per_source"][s.name] = rec
+            continue
+        cut = n - n // divisor
+        cut_stamp = keyed[cut][0] if cut < n else ""
+        if s.name == anchor:
+            chosen = {f for _, _, f in keyed[cut:]}          # positional: the anchor rule's slice
+        else:
+            chosen = {f for st, _, f in keyed if st and cut_stamp and st >= cut_stamp}
+        frac = len(chosen) / n
+        rec.update(cut_stamp=cut_stamp, held_files=len(chosen), held_frac=round(frac, 6))
+        if not cut_stamp:
+            rec.update(status="unavailable", reason="no dated file at the cut position")
+        elif rec["n_distinct_dates"] < 2:
+            rec.update(status="unavailable",
+                       reason=f"every dated file carries one date ({cut_stamp}); a cut holds out "
+                              "everything or nothing")
+        elif not (lo <= frac <= hi):
+            rec.update(status="unavailable",
+                       reason=f"held-out file fraction {frac:.4f} outside [{lo}, {hi}]")
+        else:
+            rec.update(status="cut")
+            held |= chosen
+        info["per_source"][s.name] = rec
+    train, test = set(), set()
+    for decl, path in decl_files.items():
+        (test if str(path) in held else train).add(decl)
+    per = ", ".join(f"{k}={v['status']}" + (f"@{v['cut_stamp']}({v['held_files']}/{v['n_files']})"
+                                           if v["status"] == "cut" else "")
+                    for k, v in info["per_source"].items())
+    info["n_files"] = n_files_total
+    info["held_files"] = len(held)
+    return (Split(name="temporal", train=frozenset(train), test=frozenset(test),
+                  basis=f"per-source cut ([S43] rule), band [{lo}, {hi}] of files, newest "
+                        f"1/{divisor} by `git log --diff-filter=A` creation date: {per}; "
+                        f"{len(held)} of {n_files_total} files held"),
+            info)
+
+
+#: The split a forced hold-out may disturb. `file` is a SEEDED RANDOM PARTITION — `seed0_split` over
+#: a sorted file list — so which side a declaration lands on carries no mathematical claim, and
+#: moving one is bookkeeping. The other two are splits whose MEMBERSHIP IS A PROPERTY: `temporal`
+#: means "written at or after this date" and `novel_premises` means "cites a premise no training
+#: theorem cites". Forcing a name into either asserts something false about it.
+FORCE_HOLDOUT_SPLIT: Final[str] = "file"
+
+
+def force_holdout(splits: Sequence[Split], names: Iterable[str], *,
+                  into: str = FORCE_HOLDOUT_SPLIT) -> tuple[list[Split], dict[str, Any]]:
+    """`[S43.thresholds].frozen_eval_population_leak_max = 0`, enforced at the split rather than
+    discovered after an arm has trained on its own eval targets.
+
+    A name is TRAINABLE when it is train-side in ALL THREE splits, because a run trains on the
+    three-way intersection. So moving it test-side in ONE split is enough to exclude it, and this
+    moves it in exactly one: `into`, which defaults to `file`.
+
+    **THAT RESTRAINT IS THE WHOLE DESIGN AND IT WAS LEARNED THE EXPENSIVE WAY.** The first version
+    moved every name in every split it was train-side in, which on corpus_v5 meant 512 names forced
+    into `novel_premises` — a split whose test side is DEFINED by "cites a premise with a
+    corpus-wide citation count of one". 20 of the forced names cite nothing novel, so
+    `shard.novel_premise_violations` went 0 -> 20 and the build landed RED on the row that exists to
+    check that split's own property. The check was right and the forcing was wrong: membership in a
+    property-defined split is not a thing a caller may assert.
+
+    Names the corpus does not carry are counted and reported — a declaration renamed or removed at a
+    new mathlib revision is not a leak, but it is a target no arm on this corpus can be scored on.
+    Measured on corpus_v5's probe build before any of this existed: 186 of `heldout600` and 142 of
+    `pinned200` were trainable, 215 absent (`tools/measure/eval_population_leak.py`).
+    """
+    if not any(sp.name == into for sp in splits):
+        raise SplitError(f"force_holdout: no split named {into!r} to hold out into; "
+                         f"got {sorted(sp.name for sp in splits)}")
+    want = set(names)
+    out: list[Split] = []
+    moved: dict[str, int] = {}
+    present: set[str] = set()
+    for sp in splits:
+        present |= want & (sp.train | sp.test)
+        to_move = (want & sp.train) if sp.name == into else set()
+        moved[sp.name] = len(to_move)
+        out.append(Split(name=sp.name, train=frozenset(sp.train - to_move),
+                         test=frozenset(sp.test | to_move),
+                         basis=sp.basis + (f"; {len(to_move)} frozen eval-population name(s) forced "
+                                           "test-side ([S43] frozen_eval_population_leak_max = 0)"
+                                           if to_move else "")))
+    info = {"n_requested": len(want), "n_present": len(present), "n_absent": len(want - present),
+            "forced_into": into, "moved_per_split": moved,
+            "absent_names": sorted(want - present)[:100]}
+    return out, info
+
 # ══ novel premises ═══════════════════════════════════════════════════════════════════════════════
 def novel_premises_split(deps_by_decl: Mapping[str, Sequence[str]], *,
                          divisor: int = HOLDOUT_DIVISOR,

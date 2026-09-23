@@ -2102,7 +2102,8 @@ def cmd_build(args: argparse.Namespace) -> int:
                                  owning_source, sorry_bearing_proof,
                                   cross_source_duplicates, examples_per_source, file_split_multi,
                                   near_duplicate_pairs, novel_premise_violations,
-                                  novel_premises_split, temporal_split_multi)
+                                  novel_premises_split, temporal_split_multi,
+                              temporal_split_per_source, force_holdout)
     from scmd.lean.corpus import ARTIFACT_DIRS
     from scmd.tok.artifacts import ARTIFACTS, tokenizer_id
     from scmd.tok.corpus import (declaration_positions, deps_carry_uncertainty, iter_blocks,
@@ -2168,7 +2169,19 @@ def cmd_build(args: argparse.Namespace) -> int:
     else:
         from scmd.tok.hf import LeanTokenizer
         tok = LeanTokenizer.from_artifact(args.which)
-    geom = ShardGeometry(vocab_size=ARTIFACTS[args.which].vocab_size)
+    # THE GEOMETRY IS A BUILD PARAMETER (2026-09-20, the v5a/v5b rolling release). Every flag
+    # defaults to the frozen constant, so a build that passes none produces the geometry every
+    # earlier corpus was built at and `corpus_id` does not move — `build_config` already folds the
+    # geometry, so a WIDE build gets its own id by construction rather than by remembering to.
+    # The point of a wide build is that the narrow one is recoverable from it: the drops that
+    # depend on geometry are exactly `lt` / `ly` / `k_max`, and `lp` truncates a premise's REST by
+    # PREFIX (`build.py`'s `toks[:lp - name_lp]`), so filtering a wide shard to a narrower geometry
+    # reproduces the narrow shard's rows exactly. `tools/corpus/v5_filter.py` does it and
+    # `tests/unit/test_data_geometry_filter.py` asserts the equality against a real narrow build.
+    geom = ShardGeometry(vocab_size=ARTIFACTS[args.which].vocab_size,
+                         **{k: v for k, v in (("lt", args.lt), ("ly", args.ly), ("lp", args.lp),
+                                              ("k_max", args.k_max), ("name_lp", args.name_lp))
+                            if v})
     # The corpus's INPUTS enter its identity. `bank_sha` is recomputed here through the shared
     # helper rather than reusing the one hashed above, so the manifest records the same three
     # digests `shard_identity` will re-hash at run start from the one definition.
@@ -2203,6 +2216,7 @@ def cmd_build(args: argparse.Namespace) -> int:
     src_pairs = [(s.name, s.rev) for s in cfg.lean.sources] or None
     man = build_manifest(tokenizer_id=tokenizer_id(args.which), mathlib_rev=cfg.lean.mathlib_rev,
                          repl_commit=cfg.lean.repl_commit, geom=geom, split="all", seed=args.seed,
+                         repl_binary_sha256=getattr(cfg.lean, "repl_binary_sha256", None),
                          build_config=cfgd, sources=src_pairs,
                          ambient_version=ambient_version_of(cfg.lean.premise_prefixes))
 
@@ -2271,7 +2285,10 @@ def cmd_build(args: argparse.Namespace) -> int:
         print(f"gold-oracle screen: {len(drop_names)} names on the drop list ({dp})",
               file=sys.stderr, flush=True)
 
-    blocks = iter_blocks(records)
+    # `with_ord=True`: every emitted row carries the declaration ordinal it was built from, so a
+    # sidecar can join the shard back to `records.jsonl` EXACTLY rather than by name. `islice`
+    # takes a prefix, and a prefix of an ordinal-stamped stream is still correctly stamped.
+    blocks = iter_blocks(records, with_ord=True)
     if args.limit:
         import itertools
         blocks = itertools.islice(blocks, args.limit)
@@ -2316,7 +2333,17 @@ def cmd_build(args: argparse.Namespace) -> int:
           f"{st.n_span_boundary_in_occurrence} boundary-in-occurrence, "
           f"{st.n_span_map_error} map errors)", flush=True)
 
-    reader = ShardReader(out_dir)
+    # THE BUILD READS BACK THE SHARD IT JUST WROTE, so the geometry cannot be foreign: it is
+    # `geom`, three hundred lines up, and `assert_current` compares against the checkout's frozen
+    # CONSTANTS rather than against what this build was asked for. With the geometry a build
+    # parameter (the v5a/v5b rolling release) that guard refuses the build's own output — v5b at
+    # `lp = 256` died here after writing every array. The guard stays exactly as it is for every
+    # consumer that ASSEMBLES at the constants; this call site knows the geometry because it chose
+    # it, and asserts that rather than re-deriving it.
+    reader = ShardReader(out_dir, check_geometry=False)
+    if reader.manifest.geometry != geom:
+        raise SystemExit(f"read-back geometry {reader.manifest.geometry} is not the one this build "
+                         f"used ({geom}) — the shard on disk is not what was just written")
     suff = sufficiency_violations(reader, deps_by_name)
 
     # The splits, over the DECLARATIONS that were emitted. A split of ids that are not in the shard
@@ -2363,8 +2390,28 @@ def cmd_build(args: argparse.Namespace) -> int:
     # sorted oldest, and landed in TRAIN. `novel_premises_split` needs neither — it reads dep names
     # and no path at all, the only one of the three already library-agnostic.
     srcs = cfg.lean.sources
-    splits = [file_split_multi(decl_files, srcs), temporal_split_multi(decl_files, srcs),
+    temporal_cut: dict[str, Any] | None = None
+    if getattr(args, "temporal_rule", "anchor_date") == "per_source":
+        # `[S43.thresholds].temporal_cut_rule` — corpus_v5's rule; every pre-v5 build keeps the
+        # anchor date (the flag defaults to it, so corpus_v2/v3 rebuild byte-identically).
+        lo, hi = getattr(args, "temporal_band", (0.03, 0.12))
+        temporal, temporal_cut = temporal_split_per_source(decl_files, srcs, band=(lo, hi))
+    else:
+        temporal = temporal_split_multi(decl_files, srcs)
+    splits = [file_split_multi(decl_files, srcs), temporal,
               novel_premises_split({d: deps_by_name.get(d, ()) for d in emitted})]
+    forced_holdout: dict[str, Any] | None = None
+    if getattr(args, "hold_out_names", ""):
+        # [S43]: the frozen eval populations are test-side in every split, by construction of THIS
+        # corpus rather than inherited from corpus_v2's — the construction that did not carry.
+        fx = json.loads(Path(args.hold_out_names).read_text(encoding="utf-8"))
+        pops = fx.get("populations", fx)
+        names = [n for k, v in pops.items() if k != "train400"
+                 for n in (v.get("names") if isinstance(v, dict) else v)]
+        splits, forced_holdout = force_holdout(splits, names)
+        print(f"forced hold-out: {forced_holdout['n_present']} of {forced_holdout['n_requested']} "
+              f"frozen eval names present, moved per split {forced_holdout['moved_per_split']}, "
+              f"{forced_holdout['n_absent']} absent from this corpus")
     assert_no_leakage(splits)
     doc = write_splits(out_dir, splits)
     nd = near_duplicate_pairs(splits[0], statements, threshold=args.near_dup_threshold)
@@ -2436,6 +2483,13 @@ def cmd_build(args: argparse.Namespace) -> int:
         "corpus_input_shas": shas,
         "n_examples": man.n_examples, "build": st.as_dict(),
         "splits": doc["splits"], "sufficiency_violations": suff[:20],
+        # [S43]'s two specifications, recorded by the build that applied them (absent on every
+        # pre-v5 build, so their emitters render nothing rather than a default).
+        **({"temporal_cut": temporal_cut} if temporal_cut else {}),
+        **({"forced_holdout": forced_holdout} if forced_holdout else {}),
+        **({"eval_source_pin": {"rule": "per_source",
+                                "pins": {s.name: s.rev for s in srcs}}}
+           if temporal_cut else {}),
         "n_sufficiency_violations": len(suff), "near_dup": nd.as_dict(),
         "near_dup_pptype": nd_pp.as_dict(), "near_dup_by_split": nd_by_split,
         "novel_premise_violations": nv[:20], "ablations": list(ABLATIONS),
@@ -2637,7 +2691,54 @@ def build_measurements(detail: dict[str, Any], gate: dict[str, Any]) -> list[dic
             "and the build config. What makes '§9's two arms saw the same data' checkable"),
     ]
     rows += _cross_source_rows(detail, gate, row, on)
+    rows += _freeze_spec_rows(detail, gate, row, on)
     return rows
+
+
+def _freeze_spec_rows(detail: dict[str, Any], gate: dict[str, Any],
+                      row: Any, on: str) -> list[dict[str, Any]]:
+    """`[S43]`'s two specifications with no default — emitted only by a build that applied them.
+
+    `shard.temporal_cut` fails when a source is neither cut inside the band nor declared
+    unavailable (by construction that cannot happen, so the row's verdict is the rule's own
+    consistency check), and when the judging block names a rule this build did not apply.
+    `shard.eval_source_pin` fails when a source's pin is empty or the rule is not the block's.
+    """
+    out: list[dict[str, Any]] = []
+    tc = detail.get("temporal_cut")
+    if tc:
+        want_rule = gate.get("temporal_cut_rule", "per_source")
+        statuses = {k: v["status"] for k, v in tc["per_source"].items()}
+        ok = tc["rule"] == want_rule and all(v in ("cut", "unavailable", "absent")
+                                              for v in statuses.values())
+        lo, hi = gate.get("temporal_cut_holdout_frac_lo", tc["band"][0]), \
+            gate.get("temporal_cut_holdout_frac_hi", tc["band"][1])
+        ok = ok and [float(lo), float(hi)] == [float(x) for x in tc["band"]]
+        out.append(row("shard.temporal_cut",
+                       {"rule": tc["rule"], "band": tc["band"], "per_source": statuses,
+                        "held_files": tc["held_files"], "n_files": tc["n_files"]},
+                       f"rule {want_rule}, band [{lo}, {hi}]", "exact",
+                       "; ".join(f"{k}: {v['status']}"
+                                 + (f" at {v['cut_stamp']} ({v['held_files']}/{v['n_files']} files)"
+                                    if v["status"] == "cut" else f" — {v.get('reason', '')}")
+                                 for k, v in tc["per_source"].items()) + on, ok))
+    fh = detail.get("forced_holdout")
+    if fh:
+        out.append(row("shard.forced_holdout", {k: fh[k] for k in ("n_requested", "n_present",
+                                                                  "n_absent", "moved_per_split")},
+                       "every present frozen eval name test-side in every split", "exact",
+                       "[S43] frozen_eval_population_leak_max = 0, enforced at the split; the absent "
+                       "names are targets this corpus cannot score" + on,
+                       fh["n_present"] + fh["n_absent"] == fh["n_requested"]))
+    ep = detail.get("eval_source_pin")
+    if ep:
+        want_rule = gate.get("eval_source_pin_rule", "per_source")
+        ok = ep["rule"] == want_rule and all(bool(v) for v in ep["pins"].values())
+        out.append(row("shard.eval_source_pin", ep, f"rule {want_rule}, every source pinned", "exact",
+                       "verification is PER SOURCE, in the environment the target's own library "
+                       "pins ([S43] specification 2); a single pin for both directions is refused"
+                       + on, ok))
+    return out
 
 
 def _cross_source_rows(detail: dict[str, Any], gate: dict[str, Any],
@@ -2895,6 +2996,22 @@ def build_parser() -> argparse.ArgumentParser:
     bd.add_argument("--seed", type=int, default=0)
     bd.add_argument("--limit", type=int, default=0, help="stop after N parsed blocks")
     bd.add_argument("--near-dup-threshold", type=float, default=0.9)
+    # 0 means "the frozen constant" for each of these, so the flag's absence and its default are
+    # the same build — a geometry passed explicitly at its constant value is also byte-identical.
+    bd.add_argument("--lt", type=int, default=0, help="target budget (default: the frozen LT)")
+    bd.add_argument("--ly", type=int, default=0, help="proof budget (default: the frozen LY)")
+    bd.add_argument("--lp", type=int, default=0, help="per-premise slot width (default: LP)")
+    bd.add_argument("--k-max", type=int, default=0, help="max |deps| (default: K_MAX)")
+    bd.add_argument("--name-lp", type=int, default=0, help="slot name reserve (default: NAME_LP)")
+    bd.add_argument("--temporal-rule", choices=("anchor_date", "per_source"), default="anchor_date",
+                    help="[S43]: `per_source` cuts every source on its own calendar and declares a "
+                         "source whose cut cannot land in --temporal-band UNAVAILABLE (corpus_v5); "
+                         "`anchor_date` is the mathlib-calendar rule every earlier corpus used")
+    bd.add_argument("--temporal-band", type=float, nargs=2, default=(0.03, 0.12),
+                    metavar=("LO", "HI"))
+    bd.add_argument("--hold-out-names", default="",
+                    help="[S43]: a populations fixture (tests/fixtures/eval_populations.json); every "
+                         "name in it except train400's is forced test-side in every split")
     bd.add_argument("--out", default="")
     bd.add_argument("--hypo-bank", default="",
                     help="S7b's hypo.jsonl (GAP-M2-001's join); default: the standard location "

@@ -1,0 +1,30 @@
+schema = 1
+name = "2026-09-16-ws5080b-gpu1-k16-seed1"
+created_at = "2026-09-16T21:50:00.000Z"
+until = "2026-09-24T00:00:00.000Z"
+host_id = "ws-rtx5080-gpu1"
+cuda_visible_devices = "1"
+
+note = """
+WS-RTX5080-BOTTOM RETURNS TO THE POOL, WITH A RESUMABLE JOB. The box was withdrawn on 2026-09-08 after three
+unclean crashes; it has been up 6 d 8 h since its last reboot (2026-09-10) with no Xid/NVRM/OOM in the
+kernel log over two days, and the maintainer returned it ("You may use it", 2026-09-16 ~21:40Z).
+GPU1 only: GPU0 holds 4.5 GB for another user's reranker service.
+
+THE JOB: `s37-k16-pilot-s1`, the K16 training arm's seed-1 replication (`configs/pilot40m-k16.toml`,
+`--set seed=1`), so the training-arity reading does not rest on one seed. corpus_v2 manifest and the hard
+negative cache sha-match node1. Checkpoints every 5,276 steps (~80 min at the 5080 rate), so a crash costs
+at most that; `--resume` continues. ~2.8 d at ~0.9 s/step.
+"""
+
+[[job]]
+id = "k16-seed1"
+title = "pilot-40M trained at K ~ U{8,16}, corpus_v2, seed 1, 100 epochs"
+needs_gpu = false
+timeout_s = 320000
+on_fail = "continue"
+argv = ["/home/jiaming/miniconda3/envs/scmd/bin/python", "-m", "scmd.train.run",
+        "--config", "configs/pilot40m-k16.toml",
+        "--run-id", "s37-k16-pilot-s1",
+        "--set", "seed=1",
+        "--resume"]

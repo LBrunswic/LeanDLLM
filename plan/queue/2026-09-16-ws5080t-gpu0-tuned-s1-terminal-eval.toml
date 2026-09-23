@@ -1,0 +1,47 @@
+schema = 1
+name = "2026-09-16-ws5080t-gpu0-tuned-s1-terminal-eval"
+created_at = "2026-09-16T22:00:00.000Z"
+until = "2026-09-24T00:00:00.000Z"
+host_id = "ws-rtx5080-top"
+cuda_visible_devices = "0"
+
+note = """
+THE TUNED-OPTIMISER CONTRAST'S SEED-1 PAIR, BOTH ARMS DRAWN ON THE CARD THAT TRAINED THEM (GAP-M7-008).
+s37-tuned-pilot-s1 and s37-v2-control-s1 both trained on 5080-top GPU0; the seed-0 pair was drawn on node1
+(complement 0.068211 vs 0.069228, McNemar 17/17 p 1.0; memorisation gap 2.47x vs 2.14x). Protocol copied
+field for field from the seed-0 terminal draws (C1, 64 draws, chunk 8, per-draw seed). Read per seed, signs
+compared, never pooled across cards. Launched by a watcher once the control run's supervisor exits. node1
+pulls and verifies. Timeouts x~1.5 for the 5080 (0.735x a 4090) and this box's CPU contention.
+"""
+
+[[job]]
+id = "eval-s37-tuned-pilot-s1-h600"
+title = "s37-tuned-pilot-s1 (tuned beta2 0.999, seed 1) @ 263800 TERMINAL x heldout600, C1, 64 draws"
+needs_gpu = true
+timeout_s = 21600
+on_fail = "continue"
+argv = ["/home/ladmin/miniconda3/envs/scmd/bin/python", "tools/measure/sampler_screen.py", "--run", "s37-tuned-pilot-s1", "--config", "configs/pilot40m-tuned.toml", "--arm", "scmd", "--variants", "C1_quota_over_eligible", "--at-step", "263800", "--names-from", "/home/ladmin/scmd/data/ceiling_v1/pop/heldout600.jsonl", "--n", "600", "--draws", "64", "--chunk", "8", "--per-draw-seed", "--resume", "--force-local-gpu", "--device", "cuda", "--measured-at", "2026-09-16T22:00:00Z", "--out-dir", "/home/ladmin/scmd/data/s37_terminal_s1_v1/s37-tuned-pilot-s1-h600"]
+
+[[job]]
+id = "eval-s37-tuned-pilot-s1-train400"
+title = "s37-tuned-pilot-s1 (tuned beta2 0.999, seed 1) @ 263800 TERMINAL x train400, C1, 64 draws"
+needs_gpu = true
+timeout_s = 14400
+on_fail = "continue"
+argv = ["/home/ladmin/miniconda3/envs/scmd/bin/python", "tools/measure/sampler_screen.py", "--run", "s37-tuned-pilot-s1", "--config", "configs/pilot40m-tuned.toml", "--arm", "scmd", "--variants", "C1_quota_over_eligible", "--at-step", "263800", "--names-from", "/home/ladmin/scmd/data/ceiling_v1/pop/train400.jsonl", "--n", "400", "--draws", "64", "--chunk", "8", "--per-draw-seed", "--resume", "--force-local-gpu", "--device", "cuda", "--measured-at", "2026-09-16T22:00:00Z", "--out-dir", "/home/ladmin/scmd/data/s37_terminal_s1_v1/s37-tuned-pilot-s1-train400"]
+
+[[job]]
+id = "eval-s37-v2-control-s1-h600"
+title = "s37-v2-control-s1 (control, seed 1) @ 263800 TERMINAL x heldout600, C1, 64 draws"
+needs_gpu = true
+timeout_s = 21600
+on_fail = "continue"
+argv = ["/home/ladmin/miniconda3/envs/scmd/bin/python", "tools/measure/sampler_screen.py", "--run", "s37-v2-control-s1", "--config", "configs/pilot40m-round.toml", "--arm", "scmd", "--variants", "C1_quota_over_eligible", "--at-step", "263800", "--names-from", "/home/ladmin/scmd/data/ceiling_v1/pop/heldout600.jsonl", "--n", "600", "--draws", "64", "--chunk", "8", "--per-draw-seed", "--resume", "--force-local-gpu", "--device", "cuda", "--measured-at", "2026-09-16T22:00:00Z", "--out-dir", "/home/ladmin/scmd/data/s37_terminal_s1_v1/s37-v2-control-s1-h600"]
+
+[[job]]
+id = "eval-s37-v2-control-s1-train400"
+title = "s37-v2-control-s1 (control, seed 1) @ 263800 TERMINAL x train400, C1, 64 draws"
+needs_gpu = true
+timeout_s = 14400
+on_fail = "continue"
+argv = ["/home/ladmin/miniconda3/envs/scmd/bin/python", "tools/measure/sampler_screen.py", "--run", "s37-v2-control-s1", "--config", "configs/pilot40m-round.toml", "--arm", "scmd", "--variants", "C1_quota_over_eligible", "--at-step", "263800", "--names-from", "/home/ladmin/scmd/data/ceiling_v1/pop/train400.jsonl", "--n", "400", "--draws", "64", "--chunk", "8", "--per-draw-seed", "--resume", "--force-local-gpu", "--device", "cuda", "--measured-at", "2026-09-16T22:00:00Z", "--out-dir", "/home/ladmin/scmd/data/s37_terminal_s1_v1/s37-v2-control-s1-train400"]

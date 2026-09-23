@@ -1,0 +1,59 @@
+# gcp-cpu — an ephemeral GCP VM with NO Lean toolchain. Selected by $SCMD_HOST.
+#
+# The difference from `gcp-lean` is one line (`[lean] enabled = false`) and it is worth a separate
+# file rather than a flag: pulling the frozen mathlib is a 7.8 GB download and several minutes of
+# billed boot time, and a job that does not touch Lean should not pay for it. Everything that is
+# not Lean-shaped — BM25 sweeps, shard assembly, analysis passes — runs here.
+#
+# Same rule as `gcp-lean`: this host may not carry an `[m]` figure or emit a committed report.
+
+[host]
+name = "gcp-cpu"
+role = "dev"
+ephemeral = true       # created by `scmd.cloud.cli up`, deleted by `down` — not a fleet card
+cpu_p_cores = ""       # a GCE vCPU is a hyperthread on shared silicon; there is no P/E split to
+cpu_e_cores = ""       # pin against, so `taskset` pinning is deliberately not configured here.
+ram_gb = 32
+
+[paths]
+# Matches `tools/cloud/startup.sh`'s $DATA. Outside any repo checkout, as on both real hosts.
+data_root = "/opt/scmd/data"
+
+[lean]
+enabled = false
+toolchain_bin = "/opt/scmd/elan/bin"
+# Extracted from gs://<bucket>/lean/lean-bundle.tar.zst, which is a byte copy of node1's frozen
+# tree. Pins below are asserted by `scmd.lean` at pool start, so a bundle that drifted from node1
+# fails loudly here rather than producing a corpus that silently is not corpus_v2's.
+library_root = "/opt/scmd/data/lean/library-v4.31.0"
+mathlib_root = "/opt/scmd/data/lean/library-v4.31.0/.lake/packages/mathlib"
+mathlib_rev = "fabf563a7c95a166b8d7b6efca11c8b4dc9d911f"
+toolchain = "leanprover/lean4:v4.31.0"
+repl_dir = "/opt/scmd/data/tools/repl"
+repl_commit = "0cc6026"
+repl_import_timeout_s = 900
+repl_cmd_timeout_s = 300
+# 8 vCPU / 64 GB. S15's measurement is the binding one and it is about MEMORY, not cores: a
+# VERIFICATION worker retains every header environment it elaborates (anonymous, shared with
+# nothing) where a CORPUS worker shares mathlib's mmapped oleans. 16 verification workers killed
+# node1 at 8.3 GB anon-rss; 8 was both survivable AND 2x faster. There are only 8 vCPU here, so 8
+# is also the core ceiling, and the two limits agree for once.
+repl_pool_train = 4
+repl_pool_solo = 8
+
+[gpu]
+# No GPU. `tiers_allowed` empty means the model tiers refuse to run here, which is correct: this
+# shape exists for Lean work and a CPU training run would burn credit to produce nothing usable.
+index = 0
+name = ""
+vram_gb = 0
+tiers_allowed = []
+lock_path = "/opt/scmd/data/locks/gpu0.lock"
+intruder_poll_s = 60
+
+[dashboard]
+# Loopback only, as on node1. A GCE instance has a public IP and the default network's firewall is
+# the only thing between a bound port and the internet; binding 0.0.0.0 here would publish a
+# dashboard over an unauthenticated HTTP server.
+bind = "127.0.0.1"
+port = 8787

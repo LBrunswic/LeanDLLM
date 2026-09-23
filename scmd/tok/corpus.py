@@ -72,7 +72,8 @@ def _frac(num: int, den: int) -> float:
     return round(num / den, 6) if den else 1.0
 
 
-def iter_blocks(records_path: str | Path) -> Iterator[dict[str, Any]]:
+def iter_blocks(records_path: str | Path, *,
+                with_ord: bool = False) -> Iterator[dict[str, Any]]:
     """Every block with `is_thm` AND a proof — the ELABORATOR's predicate, NOT `parsed_pairs`.
 
     An earlier edition of this docstring claimed `parsed_pairs`. The two predicates differ by
@@ -96,12 +97,33 @@ def iter_blocks(records_path: str | Path) -> Iterator[dict[str, Any]]:
     IDENTITY rather than a difference — `test_the_two_consumers_agree_under_the_elaborator_population`
     asserts that this function and `target_blocks(..., "elaborator")` accept the same blocks. Change
     either side and that test goes red, which is what forces the gap to move with the code.
+
+    `with_ord=True` additionally stamps each yielded block with `_decl_ord`, its index among ALL
+    declarations in `records.jsonl`. It exists so a shard row can be joined back to the record it
+    was built from EXACTLY: `decls.txt` is not unique (corpus_v5b carries 995 names over 3,100 rows,
+    every one of them declared in more than one module), so a `{name: row}` map is wrong on this
+    corpus and a list-valued one cannot say WHICH declaration a row came from. The predicate is
+    untouched, so the two modes accept exactly the same blocks.
     """
     with Path(records_path).open("r", encoding="utf-8") as fh:
+        if not with_ord:
+            for line in fh:
+                for d in (json.loads(line).get("decls") or ()):
+                    if d.get("is_thm") and d.get("proof_source"):
+                        yield d
+            return
+        ordinal = 0
         for line in fh:
             for d in (json.loads(line).get("decls") or ()):
+                # The counter advances over EVERY declaration, not only the ones this predicate
+                # accepts: the ordinal must key on the BYTES of `records.jsonl` (already folded
+                # into `corpus_id` as `records_sha`) rather than on the predicate, which has moved
+                # once already (GAP-RUNS-009) and would silently renumber every row if it moved
+                # again. It is also the row index of `scmd.data.atlas`, which scans `decls`
+                # unconditionally — so the two indices are the same integer by construction.
                 if d.get("is_thm") and d.get("proof_source"):
-                    yield d
+                    yield dict(d, _decl_ord=ordinal)
+                ordinal += 1
 
 
 def declaration_positions(records_path: str | Path) -> dict[str, tuple[str, int]]:

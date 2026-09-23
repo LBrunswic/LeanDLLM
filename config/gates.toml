@@ -553,6 +553,32 @@ span_text_exact_frac = 1.0        # zero tolerance: the REPL is its own oracle h
 # |   |       |                        |                     |          | already produced a wrong  |
 # |   |       |                        |                     |          | number in this project    |
 #
+# | 35| S40   | [S40] [S41] [S42]      | (absent) -> four    | 1,847 s  | corpus_v5 / FLT. NOT ALL  |
+# |   | S41   | [S43] + their four     | full stanzas        | mathlib, | FOUR ARE PRE-REGISTRATION |
+# |   | S42   | .thresholds ADDED —    |                     | 1,691 s  | AND THE BLOCKS SAY WHICH: |
+# |   | S43   | the whole P16 phase    |                     | subset   | [S40]'s rows and [S41]'s  |
+# |   |       |                        |                     | (both    | subset rows were measured |
+# |   |       |                        |                     | POST-HOC)| on 2026-09-11 BEFORE the  |
+# |   |       |                        |                     |          | block existed and are     |
+# |   |       |                        |                     |          | marked POST-HOC in place; |
+# |   |       |                        |                     |          | [S42] and [S43] are       |
+# |   |       |                        |                     |          | genuine, nothing in them  |
+# |   |       |                        |                     |          | measured. The two         |
+# |   |       |                        |                     |          | specifications with no    |
+# |   |       |                        |                     |          | default — the premise     |
+# |   |       |                        |                     |          | universe over ~533k local |
+# |   |       |                        |                     |          | helpers, and the temporal |
+# |   |       |                        |                     |          | cut — are written as      |
+# |   |       |                        |                     |          | RULES WITH ARBITERS and   |
+# |   |       |                        |                     |          | no value chosen, because  |
+# |   |       |                        |                     |          | picking after seeing      |
+# |   |       |                        |                     |          | which branch is bigger is |
+# |   |       |                        |                     |          | the move WR-20 refuses.   |
+# |   |       |                        |                     |          | eval_source_pin MOVES,    |
+# |   |       |                        |                     |          | per-source — the one      |
+# |   |       |                        |                     |          | thing P10 deferred by     |
+# |   |       |                        |                     |          | name and P16 takes        |
+#
 # ROWS 27-29 RECORD THE 2026-08-21 DECISIONS taken after S29's terminal numbers were read beside
 # the pilot's (C1 pass@32 +0.011, pass@128 -0.015, ever-solved 58 vs 64 — measured, uncommitted at
 # decision time) and after `doc/graph-tokenizer-wl.md` landed from the GraphTokennizer campaign.
@@ -4536,6 +4562,407 @@ pilot_draw_at_step_is_final = true    # a rule, not a convenience: no arm may be
                                       # this row rather than replacing it.
 
 # ════════════════════════════════════════════════════════════════════════════════════════════════
+# P16 — corpus_v5 / FLT.  Four blocks, landed together on 2026-09-11.
+#
+# WHY THEY ARE LANDED AS A GROUP AND WHAT IS AND IS NOT PRE-REGISTERED HERE.
+# `plan/P16-corpus-v5/gates.md` says the phase's first action is to land these four blocks EMPTY
+# OF RESULTS, because four of the phase's measurements describe instruments that do not exist and
+# a `required_measurement` held up by prose with no producer is WR-79 exactly. That instruction
+# was written on 2026-09-09 and the blocks are landing on 2026-09-11, by which time [S40]'s build
+# half and [S41]'s §5 entry criterion had already RUN. So:
+#
+#   [S40] IS NOT A PRE-REGISTRATION AND THIS BLOCK SAYS SO. Its toolchain and inert rows were
+#         satisfied before it existed (doc/corpus-v5-buildcost-2026-09-11.md). It is written here
+#         so the stage has a gate to be judged against and a report to emit, and every row that
+#         was already measured is marked `# POST-HOC` in place. A reader who cannot tell which
+#         rows predate their measurement cannot tell what the gate is worth.
+#   [S41] IS HALF EACH. The §5 entry criterion ran (mathlib 1,847 s, `Definitions` 1,691 s); the
+#         full build, the content audit, the subtractive-ambient instrument and the premise-
+#         universe rule have not. Post-hoc rows are marked; the rest are genuine.
+#   [S42] AND [S43] ARE GENUINE PRE-REGISTRATIONS. Nothing they describe has been measured, and
+#         the two specifications that have no default (the premise universe; the temporal cut)
+#         are written as RULES WITH ARBITERS, with no value chosen — `[S8b]`'s `lp_ladder`
+#         discipline, and the move WR-20 refuses is choosing after seeing which branch is bigger.
+#
+# Stage numbers: the phase was drafted as P13 / S25-S28 against a tree at `3616c91` where those
+# were free. They are not. See `plan/P16-corpus-v5/gates.md` for the renumbering and for the two
+# regexes that capped at S39 by construction and were widened with it.
+# ════════════════════════════════════════════════════════════════════════════════════════════════
+
+[S40]
+module = "M1"
+title = "corpus_v5's second toolchain — v4.33.1 beside v4.31.0, and INERT"
+required_tiers = ["unit", "cpu"]
+required_measurements = ["toolchain.v5_mathlib_oleans", "toolchain.v5_repl_builds"]
+do_not_proceed_if = """
+Any of the four unmoved rows moves: `v2_corpus_id_unmoved`, `v3_corpus_id_unmoved`,
+`ambient_v1_digest`, `node1_toml_unmoved`. A second toolchain that perturbs the first is not a
+second toolchain, it is a re-pin — and a re-pin is a decision this phase did not take
+(`plan/P16-corpus-v5/objective.md`, fork 1). The v4.31 world has three completed corpora, both R4
+arms, S15's oracle and every `[S17]` row keyed to it; it is not a thing to move as a side effect
+of adding a directory.
+"""
+[S40.thresholds]
+# ── POST-HOC. Every row in this stanza was satisfied on 2026-09-11 BEFORE this block existed. ──
+# The measurements are in doc/corpus-v5-preflight-2026-09-11.md and
+# doc/corpus-v5-buildcost-2026-09-11.md. They are written as thresholds anyway so the stage can
+# emit a report and so a LATER perturbation of the v4.31 world turns this stage red rather than
+# going unnoticed — the rows are worth more as a standing guard than they were as a gate.
+v5_toolchain = "leanprover/lean4:v4.33.1"
+v5_mathlib_rev = "db584cd6d46c92f209a44c0f1c829460d327499d"
+v5_mathlib_oleans_min = 8300          # POST-HOC: measured 8,322 (the v4.31 analogue is 8,176)
+v5_repl_builds = true                 # POST-HOC: answers a command; imports Mathlib + P2M.Util
+# THE REPL PIN CARRIES A LOCAL MODIFICATION AND THE ROW RECORDS IT, because `repl_commit` alone
+# would name a tree that does not reproduce the binary. leanprover-community/repl has NO v4.33.1
+# commit — it goes v4.33.0 (`bbeedf3`) straight to v4.34.0-rc1 — so the v4.33.1 REPL is `bbeedf3`
+# with its `lean-toolchain` bumped one line. This is the second place FLT's pin has no ecosystem
+# behind it; the first is that its own mathlib is a v4.33.0 mathlib. Both are recorded rather than
+# smoothed, because together they are the argument a later re-pin to v4.33.0 would be made from.
+v5_repl_commit = "bbeedf3"
+v5_repl_local_patch = "lean-toolchain: v4.33.0 -> v4.33.1"
+# ── the inert half: the v4.31 world, unmoved ───────────────────────────────────────────────────
+v2_corpus_id_unmoved = "9831f3a0501bc66a"
+v3_corpus_id_unmoved = "4495a6dfe922184d"   # the FROZEN v3, not the S21c pilot's cf260241367513e2
+ambient_v1_digest = "0d7206a64be4000c"
+node1_toml_unmoved = true             # byte-identical; the v5 world is an opt-in host file
+# THE SHA IS PINNED SO THE ROW IS A COMPARISON AND NOT A BOOLEAN SOMEBODY WROTE. `node1_toml_unmoved`
+# on its own is satisfied by asserting it; this is the value it is asserted against, taken from the
+# file as it stands BEFORE P16 touches anything. `s40-gate` makes the row REPORT-ONLY when no pin is
+# supplied rather than passing on a comparison it did not make — the S16 getattr lesson, where a
+# guard that SKIPS is indistinguishable from one that succeeded.
+node1_toml_sha256_16 = "0856d641741d9099"
+verify_exit = 0
+
+[S41]
+module = "M1"
+title = "FLT built, audited, and its subtractive ambient measured"
+required_tiers = ["unit", "cpu", "measure"]
+required_measurements = ["flt.modules_built", "flt.build_wall_s", "flt.build_peak_rss_gb",
+                         "flt.sol_targets", "flt.subtractive_modules", "flt.p2m_prefix_parse_frac",
+                         "flt.local_lemma_count", "flt.emitted_sorry_count"]
+do_not_proceed_if = """
+`p2m_prefix_parse_frac` is high GLOBALLY while any single `lean_lib` target is at zero — the S21c
+batteries failure exactly, where all 175 dumps failed inside a green summary, which is why this
+row is per-source and not a mean. Or the §5 subset build was not run, i.e. `build_wall_s` carries
+only a full-build value with no subset value beside it, which means the phase entered a multi-day
+pass by estimate. Or `emitted_sorry_count` is above `emitted_sorry_count_max`. Or the premise
+universe was decided by counting rather than by `local_helpers_rule` below.
+"""
+[S41.thresholds]
+# ── POST-HOC (the §5 entry criterion; doc/corpus-v5-buildcost-2026-09-11.md) ────────────────────
+# The clause's second limb is DISCHARGED and is kept written, because a discharged rule that is
+# deleted cannot fire for the next target.
+subset_target = "Definitions"
+subset_wall_s = 1691                  # POST-HOC: 1,450 modules, 1,575 targets, 0 errors
+subset_mathlib_wall_s = 1847          # POST-HOC: mathlib db584cd6 from source at v4.33.1
+build_peak_mem_gb_max = 70.0          # against 93 on node1; measured 41 for both subset phases
+build_workers = 32                    # nproc. Lake 5 has NO -j/--jobs flag — both spellings fail
+                                      # with `unknown option` — so this is not a free parameter
+                                      # without a taskset wrapper, and the verification pool's
+                                      # 8-worker rule does not transfer here in either direction.
+# THE MEMORY INSTRUMENT IS NAMED BECAUSE THE OBVIOUS ONE IS WRONG BY 5x. Summing per-process RSS
+# over the `lean` fleet reported 215.0 GB on a 93 GB machine: mathlib's oleans are mmapped and
+# SHARED, so every worker's RSS counts the same physical pages. That is CLAUDE.md's S15 operational
+# fact ("marginal Pss 0.87 GB") in a new place. The row is the machine's used memory; a sum-of-RSS
+# figure is REFUSED, not converted.
+build_peak_mem_instrument = "free_used"
+# ── genuine: nothing below has been measured ───────────────────────────────────────────────────
+modules_built_min = 60475             # the announcement's claim, confirmed as a FILE partition
+                                      # (29,513 P2M + 29,511 Theorems + 1,450 Definitions +
+                                      # FinalCheck); the BUILD must reach it or say which failed
+sol_targets = 29511                   # measured from the checkout. Three planning documents said
+                                      # 29,513, which is P2M's file count including Util.lean and
+                                      # Derive/ — the row is the Sol count and they are not equal
+emitted_sorry_count_max = 0           # inherited from [S21], unchanged. Lexically 0 across all
+                                      # 60,473 files already; the row is the ELABORATED claim
+p2m_prefix_parse_frac_min = 0.95      # PER lean_lib, never global — see the clause
+subtractive_modules_report_only = true  # 48.4% of Sol and 54.5% of Theorems carry `attribute [-..]`
+                                        # lexically; gated once the ELABORATED distribution is
+                                        # known, because a lexical hit is not a narrowed `A`
+# ── THE PREMISE-UNIVERSE RULE, WRITTEN BEFORE COUNTING (caveats §4) ────────────────────────────
+# ~533,000 helper lemmas live inside the proof files under generated namespaces (`M3dS11`,
+# `P2MW.S_...`) and are often `private`. That population is 5.3x mathlib's whole premise universe
+# (100,853), so S2's standing rule — private declarations are legitimate TARGETs and never
+# premises — silently discards most of the repo's declarations, while NOT applying it inflates the
+# distractor universe with names no other file can cite.
+#
+# THE RULE WAS SCOPE AND IS NOW DIVERSITY (maintainer, 2026-09-11). The first draft admitted a
+# helper iff it was CITABLE FROM OUTSIDE ITS OWN MODULE — a scoping test, which says nothing about
+# whether the declaration teaches anything. The maintainer's correction: "the cut is not whether a
+# proven statement is called a Lemma or not, the question is whether they contribute to proof
+# diversity." That is a better criterion and it is measurable, so it was measured before the rule
+# was rewritten (800 Sol files, 17,096 helpers, seed 0, ms16k) [m] node1 2026-09-11:
+#
+#                                    theorem solution     local helpers
+#   distinct proof bodies                   800/800 1.000     0.8971
+#   rows in a duplicate class                 0.000%         16.045%
+#   proof tokens  mean / median            1019 / 324       158.8 / 50
+#   <= 3 words (degenerate-ish)               4.375%          7.698%
+#   cited premise-like names  mean/median    24.86 / 13       7.49 / 4
+#   ZERO cited premises                       1.75%          15.22%
+#   top proof shapes              classical, have, obtain   rw, have, obtain
+#
+# THE HELPERS ARE NOT FILLER AND THE MEASUREMENT SAYS SO. 89.71% have a distinct proof body, 84.78%
+# cite at least one premise-like name at a median of 4, and their tactic profile is DIFFERENT from
+# the solutions' — rw-led against classical-led — which is diversity in the sense that matters
+# rather than more of the same. The duplicate mass is concentrated and identifiable: `rfl` x503,
+# `Iff.rfl` x70, `by decide` x45 in an 800-file sample.
+#
+# AND AGAINST THE CORPUS THAT EXISTS THEY LOOK GOOD, not marginal. The 2026-09-07 round measured
+# corpus_v2's own `zero_gold u single_atom` class at 31.54% of rows; FLT's helpers are 15.22%
+# zero-cite. CAVEAT ON THAT COMPARISON, because it is the kind that gets quoted without its
+# instrument: theirs is the RESOLVED dep set, mine is a LEXICAL proxy over the proof text. Two
+# instruments, one direction. The real figure is `[S42]`'s, from `deps_v5`.
+#
+# THE RULE: a helper is admitted iff its resolved dep set is NON-EMPTY and its proof survives the
+# existing `drop_degenerate_proofs` screen (decide family + term-rfl closers, already built for
+# corpus_v3 and aimed at exactly the `rfl`/`Iff.rfl`/`decide` mass above). Selection is the task,
+# so a proof that selects nothing is not a training example for it whatever its label; and the
+# screen that removes the rest already exists rather than being invented here.
+#
+# THE ARBITER: the lexical pre-measurement predicts an admitted fraction near 0.78-0.85. If
+# `[S42]`'s resolved figure lands outside [0.60, 0.95] the phase STOPS and the gap between the two
+# instruments is the finding, because a large disagreement means the lexical proxy was measuring
+# something else and the rule was written against the wrong quantity.
+local_helpers_rule = "nonempty_deps_and_not_degenerate"
+local_helpers_admitted_frac_lo = 0.60
+local_helpers_admitted_frac_hi = 0.95
+local_helpers_zero_cite_frac_lexical = 0.1522   # [m] the pre-measurement this rule was written on
+# MEASURED EXACTLY 2026-09-12, from the `.ilean` files the build already wrote — no REPL, no
+# estimate. `P2M` carries 680,123 declarations over 29,513 modules; subtracting the 29,511
+# `theorem solution` leaves **650,612** local helpers. The announcement's "~533,000" UNDERSTATES
+# it by 22.1%, and this phase's own lexical extrapolation (622,166) was 4.6% low. Beside it:
+# `Theorems` 29,558 declarations over 29,511 modules at mean 1.00 (the shim finding, confirmed by
+# the compiler's own output rather than by a lexical draw), and `Definitions` 30,033 over 1,450 —
+# 20.71 per module, so anything sizing that source by its file count is wrong by 20x.
+local_lemma_count = 650612
+flt_declarations_total = 739714       # P2M + Theorems + Definitions; 7.33x mathlib's 100,853
+local_lemma_count_report_only = true  # the count is exact; whether it BINDS is [S42]'s question
+
+[S42]
+module = "M2"
+title = "corpus_v5 extraction — deps_v5, the premise universe, and the cross-revision merge"
+required_tiers = ["unit", "cpu", "measure"]
+required_measurements = ["extract.resolver_vs_imports_agree_frac",
+                         "extract.resolver_vs_flt_imports_subset_frac",
+                         "extract.cross_revision_dup_frac", "extract.near_dup",
+                         "extract.k64_coverage", "extract.sufficiency", "extract.leakage"]
+do_not_proceed_if = """
+Either control form — `resolver_vs_imports_agree_frac` (strong) or
+`resolver_vs_flt_imports_subset_frac` (FLT-internal) — is materially below S3's 84.4%
+elaborator-confirmation rate without a named mechanism: FLT's imports are a machine-checked ground
+truth, and a resolver that disagrees with them at scale is reporting a defect in itself, so the
+report must say which. Or only ONE of the two forms was measured, which is the shape of averaging
+a real control away. Or `sufficiency` is below 1.0, or `leakage` is above 0, on any split.
+"""
+[S42.thresholds]
+# ── THE CONTROL POPULATION IS NOT THE TARGET POPULATION, and the draft assumed it was ──────────
+# caveats §3 treated FLT as "C1's input format, produced by someone else, at 29,513 instances" — a
+# `BASE` delimited for free by the `import Theorems.Thm_*` lines. Measured over all 29,511
+# `P2M/Sol` files on 2026-09-11:
+#
+#                          has >=1 Thm_ import | no Thm_ import
+#     imports Mathlib                   15,790 |          6,750
+#     no Mathlib import                  5,491 |          1,480
+#
+# 22,540 (76.4%) open all of Mathlib and admit the whole ambient theory in one line, so their
+# import list bounds nothing and CANNOT disagree with a resolver about the mathlib half. A single
+# global agreement fraction over 29,511 would average a real control against 22,540 vacuous ones,
+# so the row splits and the clause refuses a run that measures only one.
+resolver_vs_imports_n = 5491          # the strong form: imports delimit the whole presented set
+resolver_vs_imports_agree_frac_min = 0.844      # S3's elaborator-confirmation rate
+resolver_vs_flt_imports_n = 21281     # the weak form: resolved FLT-internal deps subset of Thm_
+resolver_vs_flt_imports_subset_frac_min = 0.844
+# ── inherited from [S21], re-measured on the v5 population ─────────────────────────────────────
+sufficiency = 1.0                     # non-negotiable. A bigger corpus does not buy a softer
+leakage_max = 0                       # guarantee, and this is the row that says so.
+k64_coverage_min = 0.996
+# ── COVERAGE IS MEASURED AT WHATEVER K THE ARM USES, NOT ONLY AT 64 ────────────────────────────
+# Added 2026-09-11. `[S38b]`/`[S38c]` measured verified pass@32 falling MONOTONICALLY with the
+# number of BASE slots presented and saturating by ~32 — k=|deps| 0.1319, k=8 0.1113, k=16 0.0913,
+# k=32 0.0586, k=64 0.0629 (32->64 p = 1.0, 12 vs 13) — and the 3.08x larger main-150M saturates in
+# the same place, which points at the `K_MAX = 64 x Lp = 80` ENCODER GEOMETRY rather than at model
+# capacity. Those were EVAL-time draws against a model trained at K_MAX = 64; training-time K_MAX
+# is untested and is a corpus-assembly parameter, so it is this phase's business.
+#
+# If an arm moves K_MAX, coverage must be re-measured AT THAT K before it runs: `k64_coverage` says
+# nothing about whether a gold dep set fits in 32 slots. mathlib's mean |deps| is 2.5955 and K=64
+# coverage is 0.99985, so a high figure is expected — but expecting is not measuring, and the
+# failure mode is a silently unsatisfiable sufficiency guarantee, which is the one thing
+# `sufficiency = 1.0` above cannot be traded against.
+k_coverage_min_at_arm_k = 0.996
+# ── the NEW dedup axis: corpus_v5 contains mathlib TWICE, at two revisions (caveats §8) ────────
+# v5 extracts mathlib at `db584cd6`; v2/v3 extracted it at `fabf563a`. Most declarations are
+# identical, some renamed, some gone. `near_dup`'s v2/v3 figures (0.002648 / 0.002657) were
+# measured across DIFFERENT libraries and are PROVENANCE, NOT A BOUND here:
+# mathlib-against-mathlib-at-two-revisions is near-duplicate by construction, and a Jaccard
+# threshold tuned on the former will behave differently on the latter. The row is report-only on
+# its first sight for exactly that reason, and `cross_revision_dup_frac` is the quantity that
+# actually needs a bound once its distribution is known.
+near_dup_report_only = true
+cross_revision_dup_frac_report_only = true
+# THE 408-FILE HOLDOUT SHA WILL NOT REPRODUCE AND MUST NOT BE FORCED TO. `seed0_split` runs over a
+# sorted file enumeration, and a different mathlib revision is a different file list, so
+# MEMBERSHIP changes — S4's `glob` vs `rglob` finding, where 34 of 408 differed from a pure
+# ordering change. [S43] records a new sha with its provenance and keeps the old row.
+mathlib_holdout_sha_v431 = "76acfc79"   # kept as provenance; NOT asserted over the v5 enumeration
+
+[S43]
+module = "M2"
+title = "the corpus_v5 freeze — and the two specifications it must not default"
+required_tiers = ["unit", "cpu", "measure"]
+required_measurements = ["shard.n_examples", "shard.corpus_id", "shard.ambient_version",
+                         "shard.source_count", "shard.temporal_cut", "shard.eval_source_pin"]
+do_not_proceed_if = """
+`frozen_eval_population_leak_max` is exceeded — v5's splits put any member of the frozen eval
+populations train-side in all three splits. Or `hard_negative_coverage` is below its floor. Or
+`temporal_cut_rule` or `eval_source_pin` is absent from the freeze commit, or either was chosen
+after its measurement rather than by the rule written here. Or `ambient_version` is not 3, or it
+was obtained by editing the AMBIENT_V1 constant rather than computed at the call site — the
+constant's digest `ambient_v1_digest` is frozen by test and baked into S15's oracle and both R4
+arms. Or the `[S44]` throughput re-pin is not in this same commit: `epochs_per_day` moving in a
+later commit than the corpus it describes is WR-53 and WR-66's shape, twice observed.
+"""
+[S43.thresholds]
+# ── ITS NAMED PRODUCER CANNOT RETURN 3 TODAY, found 2026-09-12 by reading it ───────────────────
+# This row said "COMPUTED at the call site (`ambient_version_of`)". That function is
+# `scmd/lean/ambient.py:91` and its whole body is
+#     return 1 if tuple(premise_prefixes) == DEFAULT_PREMISE_PREFIXES else 2
+# so it returns 1 or 2 and cannot return 3. The row named a value its own stated mechanism cannot
+# emit, which is WR-79's shape in a block written to avoid WR-79's shape.
+#
+# AND THE DESIGN ARGUES FOR 2, NOT 3, WHICH IS THE HARDER HALF. The docstring is explicit: 1 is
+# "the corpus_v1/v2 boundary", 2 is "ANY widening", and the choice is deliberate — "NOT
+# one-version-per-prefix-set (a hash of the tuple, say): the tuple is already an input to
+# `corpus_id` via the `sources` list, so identity is covered; this integer exists for the
+# human-facing incomparability claim, and 1-vs-2 states it exactly." By that rule corpus_v5 is a
+# widening like any other and the answer is 2.
+#
+# WHAT THE RULE DOES NOT COVER IS WHY v5 MIGHT STILL BE 3. `ambient_version_of` takes ONLY the
+# premise prefixes, so it cannot see that v5's ambient theory is a different mathlib REVISION
+# (db584cd6 against fabf563a) at a different TOOLCHAIN. A lemma that was in `A` at v4.31 and is
+# renamed, added or removed at v4.33.1 changes `A` without changing any prefix — which is exactly
+# the "two runs under different `A` are not comparable" claim the integer exists to make, arriving
+# through an input the function does not have.
+#
+# SO THIS IS A DECISION AND NOT A TYPO, and it is recorded as open rather than resolved by writing
+# a bigger number. The three branches, none taken here:
+#   (a) extend `ambient_version_of` to take the source revisions and return 3 for the v5 world —
+#       the integer keeps meaning "different A", which is what every consumer reads it as;
+#   (b) keep 2 and let `corpus_id` carry the incomparability alone, on the docstring's own
+#       argument that identity is already covered — cheapest, and weakens a human-facing claim
+#       that [S22] and [S18] both read;
+#   (c) a third value with a stated meaning, which is (a) with more bookkeeping.
+# Whichever is taken, it lands in the freeze commit with its reason, and `ambient_v1_digest` below
+# does not move under any of them.
+ambient_version_required_decision = "open-2026-09-12"
+ambient_version = 3                   # PROVISIONAL — see the block above; the producer returns 1|2
+ambient_v1_digest = "0d7206a64be4000c"   # still frozen. Version 3 does not move it.
+# NOTHING PINS `shard.n_examples`, DELIBERATELY — P10's rule, unchanged. corpus_v5's size is the
+# measurement, not the target. There is also no `yield_vs_v2` analogue: the v3 freeze needed one
+# because a boundary widening can SHRINK a corpus, and adding a 12.36x source cannot.
+#
+# ── SPECIFICATION 1: THE TEMPORAL CUT. No default, and the rule is written before measuring. ───
+# corpus_v3's cut is GLOBAL at 2026-03-24 with anchor "mathlib". `anthropics/fermats-last-theorem`
+# was created 2026-09-04, so under the existing rule 100% of FLT is test-side and the `temporal`
+# split is degenerate rather than informative. A per-source cut measures "can it prove what came
+# after ITS OWN library moved"; a global cut measures "can it prove what came after mathlib
+# moved". They answer different questions once one source is 12.36x the other.
+#
+# THE RULE: the cut is PER-SOURCE, and the arbiter is that each source's own held-out fraction
+# must land within [0.03, 0.12] — the band corpus_v2's `file` split (0.0506) and v3's temporal
+# (0.1608) bracket. If FLT's per-source cut cannot be placed inside that band because its commit
+# history is 11 days long, the temporal split is declared UNAVAILABLE for FLT and reported as such
+# — it is NOT silently widened to a global cut that would make the split degenerate, and it is not
+# quietly dropped. A declared-unavailable split is an honest measurement; a degenerate one is not.
+temporal_cut_rule = "per_source"
+temporal_cut_holdout_frac_lo = 0.03
+temporal_cut_holdout_frac_hi = 0.12
+temporal_cut_unavailable_is_reportable = true
+# ── SPECIFICATION 2: THE EVAL PIN. [S21]'s value cannot hold. ──────────────────────────────────
+# `[S21].eval_source_pin` is mathlib `fabf563a`, and an FLT target DOES NOT EXIST there, so it
+# cannot be verified there. This is the one thing P10's module contract deferred by name —
+# "the eval environment ... Multi-environment verification is a scheduling problem and becomes one
+# when a stage asks for it" — and P16 is the stage that asks. The freeze commit carries the moved
+# pin or the phase has not finished.
+#
+# THE RULE: verification is PER-SOURCE, in the environment the target's own library pins. mathlib
+# targets keep `fabf563a` so every prior mathlib figure stays comparable; FLT targets verify at
+# v4.33.1 / `db584cd6`. A single pin for both is refused in both directions — moving mathlib's
+# would silently invalidate S15's oracle and both R4 arms, and keeping FLT's at fabf563a would
+# verify against an environment that does not contain the target.
+eval_source_pin_rule = "per_source"
+eval_source_pin_mathlib = "fabf563a7c95a166b8d7b6efca11c8b4dc9d911f"
+eval_source_pin_flt = "db584cd6d46c92f209a44c0f1c829460d327499d"
+# ── source accounting, [S21]'s row on the v5 population ────────────────────────────────────────
+source_accounting = true              # n_sources + |exclusions| == the declared source count, so
+                                      # a corpus built from the subset that happens to work cannot
+                                      # go green with nothing red (WR-103's shape)
+
+# ── THE FROZEN EVAL POPULATIONS ARE NOT DISJOINT FROM A NEW CORPUS BY CONSTRUCTION ─────────────
+# Added 2026-09-11 on the S37/S38 round's report (leandllm-40, cross-session). `heldout600` is
+# disjoint from corpus_v2's TRAINED rows by construction — a name is in it because it is test-side
+# in at least one split, and a run trains on the three-way intersection. **That construction does
+# not carry to a new corpus.** Measured on corpus_v3: **17 of the 600 are train-side in all three
+# of v3's own splits**, so the v3 arm trained on 17 of its own eval targets, and the contrast had
+# to be re-scored on the 583 held out under both corpora.
+#
+# P16 inherits these populations without having constructed them, which is the exact shape of the
+# error. The check is two minutes and it runs BEFORE the freeze, never after: a leak found after an
+# arm has run costs the arm. Zero tolerance rather than a fraction — a known-contaminated eval
+# target has no honest use, and the repair (score on the intersection, and say so) is cheap only
+# while nothing has been spent.
+# CORRECTED 2026-09-11, same source, before the row had ever run. Two things were wrong.
+#
+# (1) THE AUTHORITY IS THE COMMITTED FIXTURE, NOT `$data_root`. These populations lived ONLY under
+# `$data_root` — a path that cannot be committed at all — and `tools/measure/target_populations.py`
+# draws them with `sorted(random(seed).sample(pool_names, n))` over a pool filtered from the
+# shard's own `splits.json`. **A shard rebuild moves the draw**, which is the S15 gold-oracle
+# mechanism exactly, and `corpus_v2_ms32k` has been rebuilt before. `population_sha` appeared in no
+# test and no gate, so nothing would have noticed. The round committed
+# `tests/fixtures/eval_populations.json` (all 1,200 names, not merely their shas — a fixture
+# recording a sha would still be trusting a file nobody can review) plus
+# `tests/unit/test_eval_populations.py`. This row reads THAT, and the `$data_root` paths below are
+# the cross-check, not the source of truth. **The fixture arrives with the p15/round merge**; until
+# then this row cannot be evaluated, which is the correct state and not a reason to weaken it.
+#
+# (2) THE SOURCE SHARD IS `corpus_v2_ms32k`, NOT `corpus_v2`. heldout600 is not "the union of the
+# three per-split test sides" — that is the POOL. Verified here from
+# `ceiling_v1/pop/heldout600.meta.json`: shard `corpus_v2_ms32k`, pool 24,083, minus the pinned
+# 200, minus 96 dropped by `also_in corpus_v2`, leaving 23,787 eligible, then a seeded draw of
+# **600** at seed 20260823, `population_sha 324b6804645fed23`. The two shards have different decl
+# counts (193,249 against 192,836), so a check that compared v5's splits against the wrong one
+# would be comparing against a population that was never drawn from.
+# AND THE FIXTURE IS WHAT MAKES A CROSS-ARM KEY POSSIBLE AT ALL. `scmd/eval/heldout.py:194` hashes
+# `rows, chunks, t_grid, epoch, run_seed, arm, shard, corpus_id` into `design_sha`, so two corpora
+# produce two ESTIMANDS and an in-loop held-out loss cannot be read across them — the variant
+# ladder's loss column is per-arm checkpoint selection and nothing else. The only corpus-independent
+# ranking key is verified pass@k over a FIXED name set, which is safe exactly as long as the names
+# cannot move; until 2026-09-11 they could.
+frozen_eval_population_fixture = "tests/fixtures/eval_populations.json"
+frozen_eval_population_source_shard = "corpus_v2_ms32k"
+frozen_eval_populations = [
+  "ceiling_v1/pop/heldout600.jsonl",
+  "ceiling_v1/pop/train400.jsonl",
+  "s17_v1/stageA-names.jsonl",
+]
+frozen_eval_population_leak_max = 0
+
+# ── A NEW CORPUS NEEDS ITS OWN BM25 HARD-NEGATIVE CACHE, AND THE FAILURE IS SILENT ─────────────
+# Same source, same day. The committed cache is corpus_v2's and covers **74.92%** of corpus_v3's
+# targets; for the other 25% the `retrieval_hard` tier simply has nothing to draw and its **0.65
+# share redistributes** across the remaining tiers with no error anywhere. That is a §7.1 mixture
+# changing under the run's feet, and `[S8b]`'s tier-mix rows would report the realised mixture
+# without anyone reading it as a missing cache.
+#
+# corpus_v5 changes the premise universe TWICE over (a second library, and [S41]'s local-helper
+# rule), so the v2 cache is further from usable here than it was for v3. `tools/measure/
+# hard_negatives_build.py --shard <name>` rebuilt it for v3 in 33 minutes of one core and reached
+# 100.0000%; against a multi-day corpus build that is free, and there is no argument for shipping
+# a partial one.
+hard_negative_coverage_min = 1.0
+hard_negative_cache_is_v5_own = true
+
 [S38]
 module = "runs"
 title = "the attribution campaign — what the headline is made of, and what moving |BASE| does to it"

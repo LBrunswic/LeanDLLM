@@ -1,0 +1,29 @@
+schema = 1
+name = "2026-09-16-ws4090-k8-arm"
+created_at = "2026-09-16T14:45:00.000Z"
+until = "2026-09-24T00:00:00.000Z"
+host_id = "jiaming-US-Desktop-Infinite-RS"
+cuda_visible_devices = "0"
+
+note = """
+THE K8 TRAINING ARM, ON AN OTHERWISE IDLE CARD. `configs/pilot40m-k8.toml`: the round's control
+(`pilot40m-round.toml`) with `data.k_choices = "8"` — training at exactly 8 BASE slots, raised only where
+the gold set exceeds 8. The companion of `s37-k16-pilot` (U{8,16}, 5080-top GPU1): together they give the
+training-arity axis two points against the control. Idle-GPU use delegated by the maintainer (2026-09-14).
+
+PREEMPTIBLE BY DESIGN: this card is owed to the off-the-shelf campaign once its revision lands, and
+`scmd.train.run --resume` continues from the last checkpoint, so the arm yields the card without loss.
+Seed 0. 263,800 steps at ws-rtx4090's measured ~460 ms/step ≈ 33.7 h; timeout ×1.4. Its comparison draws,
+beside a copy of s37-v2-control on the same card, are written when it lands.
+"""
+
+[[job]]
+id = "k8-seed0"
+title = "pilot-40M trained at K = 8, corpus_v2, seed 0, 100 epochs (263,800 steps)"
+needs_gpu = false
+timeout_s = 170000
+on_fail = "continue"
+argv = ["/home/jiaming/anaconda3/envs/scmd/bin/python", "-m", "scmd.train.run",
+        "--config", "configs/pilot40m-k8.toml",
+        "--run-id", "s37-k8-pilot",
+        "--resume"]

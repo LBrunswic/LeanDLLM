@@ -92,7 +92,8 @@ def tokenizer_id(artifact: str | Path) -> str:
 
 def corpus_id(*, mathlib_rev: str, repl_commit: str, ambient_version: int,
               tokenizer_id_: str, build_config: Mapping[str, Any],
-              sources: Sequence[tuple[str, str]] | None = None) -> str:
+              sources: Sequence[tuple[str, str]] | None = None,
+              repl_binary_sha256: str | None = None) -> str:
     """Identity of an extracted+canonicalised+tokenised corpus.
 
     Every input that can change a single training example is folded in. `ambient_version` is
@@ -120,6 +121,15 @@ def corpus_id(*, mathlib_rev: str, repl_commit: str, ambient_version: int,
     }
     if sources is not None and list(sources) != [("mathlib", mathlib_rev)]:
         obj["sources"] = [[str(n), str(r)] for n, r in sources]
+    # THE REPL COMMIT DOES NOT NAME THE BINARY (WORK_REVIEW WR-128, 2026-09-19). corpus_v5's
+    # records were written by two binaries at ONE commit — stock `bbeedf3`+toolchain bump, and the
+    # same tree plus `tools/repl_patches/repl-bbeedf3-skeleton.patch` — proven record-identical on
+    # 39 files, and `repl_commit` alone could not tell a corpus built from one apart from the
+    # other. A host that pins `[lean].repl_binary_sha256` folds it here. Conditional for the same
+    # reason `sources` is: no pre-v5 host pins a digest, so `6776fcb5c8fd4521`, `9831f3a0501bc66a`
+    # and every corpus_v3 id hash exactly what they always hashed.
+    if repl_binary_sha256:
+        obj["repl_binary_sha256"] = str(repl_binary_sha256).lower()
     return sha256_obj(obj)
 
 

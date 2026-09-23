@@ -301,7 +301,7 @@ def test_contexts_omit_absent_keys_rather_than_writing_none():
     }]
 
     class _FakePrepare:
-        def __call__(self, rows, root):
+        def __call__(self, rows, root, sources=()):
             return prepared
 
     import scmd.eval.smoke as S

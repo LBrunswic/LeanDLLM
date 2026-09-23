@@ -369,6 +369,41 @@ def _same(a: Any, b: Any) -> bool:
     return str(a) == str(b)
 
 
+def declares_a_card(path: str | Path) -> bool:
+    """Does this host file describe a CARD, or only a Lean world?
+
+    THE FLEET'S MODEL WAS "one host file, one card", and corpus_v5 is the first thing to break it.
+    `config/hosts/node1-v5.toml` is node1 — the same machine, the same card — pointed at the
+    v4.33.1 Lean world (a second toolchain, a second mathlib revision, a second REPL binary) for
+    CPU/REPL extraction. It is selected with `--host node1-v5`, it declares no `[gpu]`, and no
+    dispatcher can place GPU work on it because there is no card there to place work on.
+    `node1-v3.toml` had the same shape and retired before this manifest existed.
+
+    The predicate is the ABSENCE OF `[gpu]` rather than a name pattern or an allow-list, because
+    that is the property that makes the file unschedulable and it is one a reader can check. A
+    Lean-world variant that grew a `[gpu]` section would be claiming a card and should be held to
+    the bijection again — which this gets right for free.
+    """
+    raw = tomllib.loads(Path(path).read_text(encoding="utf-8"))
+    # AN EPHEMERAL HOST IS NOT A CARD EITHER (2026-09-19). `config/hosts/gcp-*.toml` describe GCP
+    # shapes that `scmd.cloud.cli up` creates and `down` deletes; between those two commands the
+    # host does not exist, so nothing in the fleet can be scheduled onto it, and a manifest entry
+    # would describe hardware the project does not own. They say so in `[host].ephemeral`. The
+    # `[gpu]` section stays (a cloud L4 is still a card while it exists) — the property that
+    # removes it from the bijection is that it is rented, which is the property the reader checks.
+    if bool(raw.get("host", {}).get("ephemeral", False)):
+        return False
+    return "gpu" in raw
+
+
+def card_host_files(hosts_dir: str | Path | None = None) -> dict[str, Path]:
+    """`{stem: path}` for every host file that claims a card. ONE definition, used by
+    `check_hosts` and by the test that asserts the bijection — a second copy is a copy that can
+    fall behind, which this module's own manifest/host-file drift is the standing example of."""
+    d = Path(hosts_dir) if hosts_dir is not None else repo_root() / HOSTS_DIR
+    return {p.stem: p for p in sorted(d.glob("*.toml")) if declares_a_card(p)}
+
+
 def check_hosts(fleet: Fleet, hosts_dir: str | Path | None = None) -> list[str]:
     """Compare the manifest against every `config/hosts/*.toml`. Returns problems, never raises.
 
@@ -379,7 +414,9 @@ def check_hosts(fleet: Fleet, hosts_dir: str | Path | None = None) -> list[str]:
     d = Path(hosts_dir) if hosts_dir is not None else repo_root() / HOSTS_DIR
     problems: list[str] = []
 
-    on_disk = {p.stem: p for p in sorted(d.glob("*.toml"))}
+    # Lean-world variants are excluded: they declare no card, so the card<->host bijection below
+    # does not apply to them. See `declares_a_card`.
+    on_disk = card_host_files(d)
     expected = {c.host_id: c for c in fleet.provisioned_cards()}
 
     for host_id in sorted(set(expected) - set(on_disk)):

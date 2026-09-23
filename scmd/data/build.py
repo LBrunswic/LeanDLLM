@@ -626,8 +626,14 @@ def build_examples(blocks: Iterator[Mapping[str, Any]], *, deps_by_name: Mapping
         stats.n_unk_in_target += n_t
         stats.n_unk_in_premise += n_m
         stats.n_unk_rows += bool(n_p or n_t or n_m)
+        # `_decl_ord` is stamped by `iter_blocks(..., with_ord=True)` and is the block's index
+        # among ALL declarations of `records.jsonl`. Read off the block rather than taken as a
+        # parameter, so this function's signature does not move and every synthetic caller that
+        # hands it a list of dicts keeps working and simply emits no provenance.
+        _ord = decl.get("_decl_ord")
+        prov = () if _ord is None else (int(_ord) >> 16, int(_ord) & 0xFFFF)
         yield Example(decl=name, target=target, proof=ids, premises=premises, deps=deps,
-                      spans=lspans.pairs)
+                      spans=lspans.pairs, prov=prov)
 
 
 def _note(stats: BuildStats, name: str, why: str) -> None:
@@ -654,7 +660,8 @@ def sufficiency_violations(reader: Any, deps_by_name: Mapping[str, Sequence[str]
 def build_manifest(*, tokenizer_id: str, mathlib_rev: str, repl_commit: str, geom: ShardGeometry,
                    split: str, seed: int, build_config: Mapping[str, Any],
                    sources: Sequence[tuple[str, str]] | None = None,
-                   ambient_version: int = AMBIENT_VERSION) -> Manifest:
+                   ambient_version: int = AMBIENT_VERSION,
+                   repl_binary_sha256: str | None = None) -> Manifest:
     """The shard's identity. `sources` is the ordered `(name, revision)` list it was built from.
 
     OMITTING IT, OR PASSING EXACTLY `[("mathlib", mathlib_rev)]`, HASHES WHAT THE SINGLE-LIBRARY
@@ -676,10 +683,14 @@ def build_manifest(*, tokenizer_id: str, mathlib_rev: str, repl_commit: str, geo
 
     cid = _corpus_id(mathlib_rev=mathlib_rev, repl_commit=repl_commit,
                      ambient_version=ambient_version, tokenizer_id_=tokenizer_id,
-                     build_config=dict(build_config), sources=sources)
+                     build_config=dict(build_config), sources=sources,
+                     repl_binary_sha256=repl_binary_sha256)
     extra = dict(build_config)
     if sources is not None and list(sources) != [("mathlib", mathlib_rev)]:
         extra["sources"] = [[str(n), str(r)] for n, r in sources]
+    if repl_binary_sha256:
+        # states its own provenance, like `sources`; absent on every pre-v5 shard (WR-128)
+        extra["repl_binary_sha256"] = str(repl_binary_sha256).lower()
     return Manifest(schema=SHARD_SCHEMA, corpus_id=cid, tokenizer_id=tokenizer_id, geometry=geom,
                     n_examples=0, split=split, seed=seed, extra=extra)
 

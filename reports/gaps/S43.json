@@ -1,0 +1,45 @@
+[
+  {
+    "id": "GAP-M2-029",
+    "severity": "major",
+    "state": "open-measured-at-S43",
+    "blocks": [],
+    "summary": "THE FREEZE'S TWO DUPLICATION ROWS FAIL AND NEITHER HAS A RULE. Built under `[S21]` (a four-source corpus derives that block, and `--stage` accepts nothing else), corpus_v5a read `shard.near_dup_frac` 0.269114 against `near_dup_frac_max = 0.005` and `shard.cross_library_dup_frac` 0.02603 against `cross_library_dup_frac_max = 0.005`; corpus_v5b, the shard this report is emitted from, reads 0.345305 and 0.088686 — the same two failures, larger, because the wide geometry keeps the long FLT rows the narrow one dropped. Both are carried into `[S43]`'s report as REPORT-ONLY companions with `[S21]`'s verdict in their target string, because a freeze that omitted them would hide its own failing measurements and a freeze that inherited their verdicts would be RED on rows `[S43]` never pre-registered.",
+    "found_at": "S43",
+    "found_by": "the shard build's own `[S21]` judgement, re-keyed by `scmd/report/s43.py`",
+    "evidence": "[m] node1 2026-09-21, /data/scmd/shards/corpus_v5a/SUMMARY.json. near_dup: 7,624 of 28,330 `file`-split held-out declarations have a training near-twin at token-trigram Jaccard >= 0.9 over the SOURCE signature (corpus_v2 reads 0.002648, corpus_v3 0.003920 on the same instrument); by split it is 0.134 on novel_premises and 0.002346 on temporal, whose held-out side is almost all mathlib. cross_source: n_name_collision_pairs 0 (the name half is zero by construction, as `[S21]` predicted), n_statement_pairs 9,227, n_dup_decls 14,464, n_names 555,673, wall_s 20,045.7. corpus_v5b ([m] node1 2026-09-22, /data/scmd/shards/corpus_v5b/SUMMARY.json): near_dup 12,239 of 35,444 `file`-split held-out declarations (0.345305), the offender family unchanged — mathlib `X.y.z` held out against `P2MW.S_X_y_z.solution` in train; by split 0.444467 on novel_premises (15,459 of 34,781) and 0.002305 on temporal. cross_source: n_name_collision_pairs 0, n_statement_pairs 46,483, n_dup_decls 61,693, n_names 695,636, wall_s 108,319.8 (30.1 h of a 33.3 h build).",
+    "fix": "TWO DISTINCT REPAIRS, AND THEY ARE NOT INTERCHANGEABLE. (1) near_dup is a LEAKAGE defect wearing a duplication number's clothes: the offenders are a name-derivable family, mathlib `X.y.z` held out in `file` against `P2MW.S_X_y_z.solution` in train, and a `Theorems` shim's statement IS the theorem its `P2M/Sol` sibling proves while living in a different file, so a per-FILE shuffle routinely splits them. `scmd.data.atlas.solution_key_of` is the family key that would close it, and a `family_split_multi` that is the IDENTITY on mathlib preserves `[S20].holdout_file_count = 408` by construction. The rule and its arbiter band must be pre-registered BEFORE the family-split figure is read, or it is WR-20's move; that figure is deliberately NOT measured here. (2) cross_library CANNOT be moved by any split rule — `cross_source_duplicates` never takes a `Split` — and what it is currently measuring is FLT against ITSELF: `flt_p2m`, `flt_definitions` and `flt_theorems` are three `subdir`s of ONE repository at ONE revision (`aa2d8b34`), configured as three `[[lean.sources]]` entries so that per-source pass@32 stays separable. Whether that is a duplication finding or a mis-specified axis is the maintainer's call. `[S21]`'s own comment binds either way: a build reading above the bound 'is a finding about the corpus and not an invitation to re-cut this line.'",
+    "rows": [
+      "shard.near_dup_frac",
+      "shard.cross_library_dup_frac"
+    ]
+  },
+  {
+    "id": "GAP-M2-030",
+    "severity": "major",
+    "state": "open-measured-at-S43",
+    "blocks": [],
+    "summary": "`shard.ambient_version` READS 2 AGAINST A PRE-REGISTERED 3, BECAUSE ITS NAMED PRODUCER CANNOT RETURN 3. `[S43.thresholds]` sets `ambient_version = 3` marked PROVISIONAL beside `ambient_version_required_decision = \"open-2026-09-12\"`, and the stop clause requires the value be 'computed at the call site' rather than obtained by editing the AMBIENT_V1 constant. The call site is `ambient_version_of(cfg.lean.premise_prefixes)`, whose whole body returns 1 for the corpus_v1/v2 boundary and 2 for any widening. corpus_v5's boundary is widened, so it computes 2 and the row FAILS. This is the open decision arriving as a measurement, not a defect in the emitter.",
+    "found_at": "S43",
+    "found_by": "scmd/report/cli.py cmd_s43_gate, computing the row at the call site the gate names",
+    "evidence": "[m] node1 2026-09-21: `cfg.lean.premise_prefixes` for node1-v5 resolves to ('Mathlib.', 'P2M.', 'Definitions.', 'Theorems.') against DEFAULT_PREMISE_PREFIXES ('Mathlib.',), so `ambient_version_of` returns 2. Before this stage the string `shard.ambient_version` occurred in `config/gates.toml` and NOWHERE ELSE in the tree — it was a required measurement with no producer, and `tests/unit/test_gate_key_producers.py` did not catch it because the key cleared on that scanner's loose suffix rule (the bare token `ambient_version` appears in `scmd/common/ids.py`, `scmd/data/build.py` and `scmd/train/cli.py`, none of which emits a row).",
+    "fix": "The decision is the maintainer's and `[S43]` already writes out its three branches: (a) extend `ambient_version_of` to take the source revisions and return 3, keeping the integer's meaning 'a different A' — which is the case v5 actually makes, since its ambient theory is a different mathlib REVISION at a different TOOLCHAIN and the function cannot see either; (b) keep 2 and let `corpus_id` carry the incomparability alone, on the docstring's own argument that identity is already covered; (c) a third value with a stated meaning. Whichever is taken lands in the freeze commit with its reason, and `ambient_v1_digest` does not move under any of them. NOT taken here, and the bar is not moved to clear it: the row reads what the code computes.",
+    "rows": [
+      "shard.ambient_version"
+    ]
+  },
+  {
+    "id": "GAP-M2-031",
+    "severity": "major",
+    "state": "open-measured-at-S43",
+    "blocks": [],
+    "summary": "`[S43]`'s EVAL-PIN SPECIFICATION AND THE BUILD'S ROW DESCRIBE DIFFERENT THINGS, AND THE ROW FAILS THE RULE AS WRITTEN. The gate names two literal revisions — `eval_source_pin_mathlib = fabf563a` ('so every prior mathlib figure stays comparable') and `eval_source_pin_flt = db584cd6` ('FLT targets verify at v4.33.1'). The build emits each source's OWN `rev`: mathlib `db584cd6`, and all three FLT sources `aa2d8b34`. So under the rule as pre-registered every limb disagrees, and the row is emitted FAIL naming which.",
+    "found_at": "S43",
+    "found_by": "scmd/report/s43.py `_eval_pin_ok`, the first code ever to evaluate this specification",
+    "evidence": "[m] node1 2026-09-21, /data/scmd/shards/corpus_v5a/measurements.json: `shard.eval_source_pin` measured {rule: per_source, pins: {mathlib: db584cd6..., flt_p2m: aa2d8b34..., flt_definitions: aa2d8b34..., flt_theorems: aa2d8b34...}}, verdict `pass` against the BUILD's own weaker target 'rule per_source, every source pinned'. The gate's stricter target is 'mathlib fabf563a, every other source db584cd6'. corpus_v5b ([m] node1 2026-09-22, /data/scmd/shards/corpus_v5b/measurements.json) reports the identical pins — mathlib `db584cd6`, all three FLT sources `aa2d8b34` — so the S43 row is FAIL on the same limbs.",
+    "fix": "A SPECIFICATION QUESTION, NOT A CORPUS DEFECT, AND THIS MODULE DOES NOT DECIDE IT. Two readings, and the evidence favours the second. (i) The build is wrong and should emit the eval environment rather than source provenance. (ii) The RULE is wrong: corpus_v5 EXTRACTS mathlib at `db584cd6`, so pinning its mathlib targets to `fabf563a` would verify them against an environment that need not contain them — which is the exact failure the block's own next sentence refuses in the other direction ('keeping FLT's at fabf563a would verify against an environment that does not contain the target'). Separately, `eval_source_pin_flt = db584cd6` is a MATHLIB revision, while the build reports FLT's own repo commit `aa2d8b34`: the two are not the same kind of thing, which is the clearest sign the key carries two meanings. Resolve in the freeze commit, with whichever side moves saying why.",
+    "rows": [
+      "shard.eval_source_pin"
+    ]
+  }
+]
