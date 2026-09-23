@@ -15,7 +15,9 @@ from dataclasses import dataclass, field
 from typing import Final
 
 #: Bumped when a documented MEANING changes, not when a column is added. Written into `_meta`.
-DOC_VERSION: Final[int] = 1
+#: 2: `denoise_run.corpus_id` became a foreign key into the corpus mirror — "must be refused at
+#: load" stopped being a sentence and became a constraint.
+DOC_VERSION: Final[int] = 2
 
 #: Cap on a stored Lean goal or message body, in characters.
 #:
@@ -24,6 +26,10 @@ DOC_VERSION: Final[int] = 1
 #: whole — the message that actually carries information — and matches
 #: `scmd.lean.verify.MAX_MESSAGE_CHARS` so a row and its verdict cannot disagree about truncation.
 MAX_TEXT_CHARS: Final[int] = 2000
+
+
+class SchemaError(ValueError):
+    """A column with no documentation, or a DDL request for a table that does not exist."""
 
 
 @dataclass(frozen=True)
@@ -44,7 +50,115 @@ class Table:
     extra: tuple[str, ...] = ()      # table-level constraints
     indexes: tuple[str, ...] = ()    # (name, definition) rendered as CREATE INDEX
     after: tuple[str, ...] = field(default=())
+    #: Set on a table whose columns are GENERATED from another module's definitions. The markdown
+    #: then points at that module instead of restating ~110 rows it does not own.
+    mirror_of: str = ""
 
+
+# ── the corpus mirror ────────────────────────────────────────────────────────────────────────────
+#
+# A MIRROR of an atlas-bearing shard's `atlas.sqlite` `rows` table, so a state can be joined to what
+# its example IS — library, subject, role, proof length, |deps| — without leaving the database. The
+# shard stays the authority: `tools/db/load_corpus_mirror.py` refuses a load whose `corpus_id`,
+# `decls.txt` hash, row count or ANY row's declaration name disagrees with the shard's own bytes.
+# Keyed by `corpus_id` rather than assumed to be one corpus, because the arch-family plan rebuilds
+# corpus_v5b as `corpus_v5b_fam` and that is a different corpus with a different id.
+
+_CORPUS = Table(
+    doc=("One mirrored corpus. A `denoise_run` can only name a corpus that is here — the foreign "
+         "key is what refuses an unmirrored one, rather than a join that silently returns nothing."),
+    cols={
+        "corpus_id": Col("text PRIMARY KEY", "the shard manifest's `corpus_id`, in full"),
+        "shard_name": Col("text NOT NULL", "the shard directory's name, e.g. `corpus_v5b`"),
+        "n_rows": Col("integer NOT NULL", "`manifest.n_examples`; the load asserts the mirror "
+                                          "holds exactly this many rows", "rows"),
+        "decls_sha256": Col("text NOT NULL",
+                            "sha256 of `decls.txt`, COMPUTED at load — the manifest does not carry "
+                            "it — and compared with the atlas's own `_meta.decls_sha256`"),
+        "manifest_json": Col("jsonb NOT NULL", "the shard's `manifest.json`, verbatim"),
+        "atlas_meta": Col("jsonb NOT NULL",
+                          "`atlas.sqlite`'s `_meta`: the join witness, records/deps hashes, the "
+                          "commit that exported it"),
+        "loaded_by": Col("text NOT NULL", "commit of the loader that wrote this mirror"),
+        "loaded_at": Col("timestamptz NOT NULL DEFAULT now()", "", "utc"),
+    },
+)
+
+#: SQL type per atlas dtype. `i1`/`i2` fit `smallint` WITH the -1 sentinel; the `u16` metrics do
+#: not (65535 overflows it), which is why they are listed separately rather than mapped by width.
+_DTYPE_SQL: Final[dict[str, str]] = {"i1": "smallint", "i2": "smallint", "i4": "integer",
+                                     "i8": "bigint"}
+#: The columns `shard_metrics.py` adds beside the atlas's own, with the dtype it writes them in.
+_JOIN_SQL: Final[dict[str, str]] = {
+    "row": "integer NOT NULL", "decl": "text NOT NULL", "join_mode": "smallint",
+    "atlas_row": "bigint", "row_dup_rank": "integer", "n_rows_same_name": "integer",
+    "split_file": "smallint", "split_temporal": "smallint", "split_novel_premises": "smallint",
+}
+
+
+def _corpus_row_table() -> Table:
+    """`corpus_row`, GENERATED from `scmd.data.corpus_db` — the definitions that write
+    `atlas.sqlite` — so the mirror cannot drift from what it mirrors. A column the export writes
+    with no documentation or no SQL type is a `SchemaError` here, which carries `corpus_db`'s own
+    undocumented-column refusal over rather than restating it."""
+    from scmd.data import corpus_db
+    from scmd.data.atlas import COLUMNS, METRICS_U16_COLUMNS
+
+    dtype = dict(COLUMNS)
+    cols: dict[str, Col] = {"corpus_id": Col("text NOT NULL REFERENCES corpus",
+                                             "which mirrored corpus this row belongs to")}
+    for name in corpus_db.exported_columns():
+        doc = corpus_db.COLUMN_DOCS.get(name)
+        if doc is None:
+            raise SchemaError(f"corpus_row.{name}: exported by shard_metrics.py and documented "
+                              "nowhere in scmd.data.corpus_db.COLUMN_DOCS")
+        if name in _JOIN_SQL:
+            sql = _JOIN_SQL[name]
+        elif name in dtype:
+            sql = _DTYPE_SQL[dtype[name]]
+        elif name in METRICS_U16_COLUMNS:
+            sql = "integer"
+        elif name.endswith("_s") and doc.unit == "text":
+            sql = "text"
+        else:
+            raise SchemaError(f"corpus_row.{name}: no SQL type — add it to _JOIN_SQL")
+        text = doc.doc + (f" `-1`: {doc.missing}." if doc.missing else "")
+        cols[name] = Col(sql, text, doc.unit)
+    return Table(
+        doc=("One row of a mirrored corpus, in `decls.txt` order — a copy of `atlas.sqlite`'s "
+             "`rows`. `row` is the POSITIONAL key `denoise_example.corpus_row` joins on; quote it "
+             "(`\"row\"`), it is an SQL keyword."),
+        cols=cols,
+        extra=('PRIMARY KEY (corpus_id, "row")',),
+        indexes=("CREATE INDEX ix_corpus_row_decl ON corpus_row (corpus_id, decl)",),
+        mirror_of="scmd.data.corpus_db",
+    )
+
+
+_CORPUS_CODE = Table(
+    doc=("Every integer code in `corpus_row` that is not a dictionary index — role, subject_kind, "
+         "charge_basis, join_mode, the splits, every bool. Written from `scmd.data.corpus_db.CODES`, "
+         "which reads the codes from `scmd.data.atlas`, the module that computes them."),
+    cols={
+        "column_name": Col("text NOT NULL", "the `corpus_row` column"),
+        "code": Col("integer NOT NULL", "the stored value"),
+        "label": Col("text NOT NULL", "what it means"),
+    },
+    extra=("PRIMARY KEY (column_name, code)",),
+)
+
+_CORPUS_LOOKUP = Table(
+    doc=("Every dictionary-coded `corpus_row` column decoded: library, module, keyword, theory, "
+         "topic, subject, solution_key. PER CORPUS, because a dictionary index means nothing "
+         "outside the atlas that assigned it."),
+    cols={
+        "corpus_id": Col("text NOT NULL REFERENCES corpus", "which corpus's dictionary"),
+        "column_name": Col("text NOT NULL", "the `corpus_row` column"),
+        "code": Col("integer NOT NULL", "the stored index"),
+        "value": Col("text NOT NULL", "the string it stands for"),
+    },
+    extra=("PRIMARY KEY (corpus_id, column_name, code)",),
+)
 
 # ── the dimensions ───────────────────────────────────────────────────────────────────────────────
 
@@ -78,9 +192,10 @@ _DENOISE_RUN = Table(
         "run_uuid": Col("uuid PRIMARY KEY", "chosen by the producer, so a shipped JSONL names its "
                                             "own run before the database has seen it"),
         "checkpoint_id": Col("bigint NOT NULL REFERENCES checkpoint", "which model sampled"),
-        "corpus_id": Col("text NOT NULL",
-                         "the shard's own `corpus_id`. A run whose corpus_id is not in "
-                         "`corpus_row`'s `_meta` cannot be joined and must be refused at load."),
+        "corpus_id": Col("text NOT NULL REFERENCES corpus",
+                         "the shard's own `corpus_id`. A FOREIGN KEY into the mirror: a run over a "
+                         "corpus nobody mirrored cannot be joined to what its examples are, so the "
+                         "load refuses it instead of storing states that answer no question."),
         "geometry_json": Col("jsonb NOT NULL",
                              "the lt/ly/lp/k_max SELECTION this run sampled over. corpus_v5b is a "
                              "WIDE superset (ly=16384) and the checkpoints were trained at "
@@ -283,6 +398,10 @@ _LEAN_CHECK = Table(
 )
 
 TABLES: Final[dict[str, Table]] = {
+    "corpus": _CORPUS,
+    "corpus_row": _corpus_row_table(),
+    "corpus_code": _CORPUS_CODE,
+    "corpus_lookup": _CORPUS_LOOKUP,
     "checkpoint": _CHECKPOINT,
     "denoise_run": _DENOISE_RUN,
     "denoise_example": _DENOISE_EXAMPLE,
@@ -295,10 +414,6 @@ TABLES: Final[dict[str, Table]] = {
 COLUMN_DOCS: Final[dict[tuple[str, str], Col]] = {
     (t, c): col for t, tab in TABLES.items() for c, col in tab.cols.items()
 }
-
-
-class SchemaError(ValueError):
-    """A column with no documentation, or a DDL request for a table that does not exist."""
 
 
 def table_names() -> tuple[str, ...]:
@@ -369,9 +484,17 @@ def markdown() -> str:
     for tname, tab in TABLES.items():
         out += [f"## `{tname}`", "", tab.doc, "",
                 "| column | type | unit | derived from | meaning |", "|---|---|---|---|---|"]
-        for cname, col in tab.cols.items():
+        shown = tab.cols.items()
+        if tab.mirror_of:
+            # The generated columns are documented where they are defined, and in `_columns`.
+            shown = [(c, col) for c, col in tab.cols.items() if c in ("corpus_id", "row", "decl")]
+        for cname, col in shown:
             doc = col.doc.replace("\n", " ").replace("|", "\\|")
             out.append(f"| `{cname}` | `{col.sql}` | {col.unit or '—'} | "
                        f"{('`' + col.derived_from + '`') if col.derived_from else '—'} | {doc} |")
+        if tab.mirror_of:
+            out += ["", f"…plus {len(tab.cols) - 3} columns GENERATED from `{tab.mirror_of}` — "
+                    "documented in `doc/corpus-database.md` and, inside the database, in "
+                    f"`_columns WHERE table_name = '{tname}'`."]
         out.append("")
     return "\n".join(out)
