@@ -187,9 +187,9 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if not a.out:
         raise SystemExit("--out is required")
-    if a.device.startswith("cuda") and cfg.name != "node1" and not a.force_local_gpu:
-        raise SystemExit(f"refusing --device {a.device} on {cfg.name!r}: GPU work belongs on "
-                         "node1 (or pass --force-local-gpu)")
+    if a.device.startswith("cuda") and not cfg.is_gpu_host() and not a.force_local_gpu:
+        raise SystemExit(f"refusing --device {a.device} on {cfg.name!r}: role {cfg.role!r} is "
+                         "not a GPU host (or pass --force-local-gpu)")
 
     from scmd.eval.smoke import load_eval_model
     from scmd.eval.variants import sampler_for

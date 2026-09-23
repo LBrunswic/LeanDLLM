@@ -1,10 +1,11 @@
 """The cross-card control — what it must refuse, and the determinism arm it is read against.
 
-R-4 (a campaign is placed WHOLE onto one card) is `GAP-M7-008` read literally, and it is what makes
-seven GPUs buy seven concurrent campaigns rather than one campaign seven times faster. Lifting it
-for a metric needs a measurement, and these tests are about the ways that measurement could lie:
-two artifacts that are not of the same thing, a verdict invented by the tool rather than
-pre-registered, and an aggregate that agrees while the per-chunk parts do not.
+R-4 (a campaign is placed WHOLE onto one card) was `GAP-M7-008` read literally until 2026-09-23,
+when the maintainer scoped the gap to one model at one seed and ruled that evaluation may split
+across cards. The control now sizes the host term a cross-card delta carries rather than licensing
+anything, and these tests are about the ways that measurement could lie: two artifacts that are not
+of the same thing, a verdict invented by the tool rather than pre-registered, and an aggregate that
+agrees while the per-chunk parts do not.
 """
 
 from __future__ import annotations
@@ -101,11 +102,14 @@ def test_a_delta_inside_the_floor_is_evidence_for_fanout_and_not_the_decision():
     assert "it is not the entry" in res["verdict"]
 
 
-def test_a_delta_outside_the_floor_leaves_R4_standing():
+def test_a_delta_outside_the_floor_is_a_host_term_to_state_not_a_placement_rule():
+    """This said "R-4 stands" until the maintainer's 2026-09-23 decision withdrew R-4: two models
+    evaluated on two cards may be compared, so a large host term is disclosed, not enforced."""
     res = compare(_artifact(host="a", losses={"union": 9.30}),
                   _artifact(host="b", losses={"union": 9.35}), floor=0.0074)
     assert res["populations"]["union"]["within_floor"] is False
-    assert "R-4 stands" in res["verdict"]
+    assert "EXCEEDS FLOOR" in res["verdict"] and "state this artifact" in res["verdict"]
+    assert "R-4" not in res["verdict"]
 
 
 def test_the_per_chunk_max_catches_an_aggregate_that_agrees_while_its_parts_do_not():

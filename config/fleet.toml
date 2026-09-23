@@ -26,11 +26,13 @@
 schema = 1
 
 # ══ PERF CLASSES ════════════════════════════════════════════════════════════════════════════════
-# A comparison may never cross a perf class, and `fanout_ok` below is keyed by class. These are
-# NOT interchangeable: sm_89 (Ada) and sm_120 (Blackwell) select different kernels, and
-# GAP-M7-008 measured the same checkpoint at the same seed flipping 11 of 200 targets across
-# machines of the SAME class. The class is the coarse guard; R-4 (one card per contrast) is the
-# fine one.
+# A figure names its class. These are NOT interchangeable for a throughput claim: sm_89 (Ada) and
+# sm_120 (Blackwell) select different kernels. The same checkpoint at the same seed does not
+# reproduce its draws across machines — GAP-M7-008 (laptop vs node1, 11 of 200 targets flipped)
+# and `doc/xhost-control.md` (node1 vs the 4090, one class: 0.417 of draws identical). Until
+# 2026-09-23 that read as "no comparison crosses a class" and R-4, one card per contrast. The
+# maintainer then scoped it to what it measured — ONE model at ONE seed — and ruled that a model's
+# seeds may split across cards and that two models evaluated on two cards may be compared.
 #
 #   ada-24g          RTX 4090 desktop, 450 W, sm_89
 #   ada-laptop-16g   RTX 4090 Laptop, 150 W, sm_89 — a different part, never a throughput claim
@@ -86,7 +88,14 @@ repo_dir = "/home/jiaming/LeanDLLM"
 remote_python = "/home/jiaming/anaconda3/envs/scmd/bin/python"
 git_origin = ""            # currently its OWN local bare repo; P1.3 repoints it at the hub
 # No mathlib and no REPL: only `lean/env_names_v1.tsv` is present. This card therefore CANNOT
-# verify, so it may take no pass@k campaign. `conftest.py` deselects the Lean tier here.
+# verify. `conftest.py` deselects the Lean tier here.
+#
+# IT DRAWS, AND node1 VERIFIES — maintainer decision 2026-09-23, with node1's card booked a week by
+# the schedule round. This line used to end "so it may take no pass@k campaign", which was out of
+# date: verification is the deterministic half (12,800/12,800 verdicts identical across hosts), and
+# the corpus contrast had already run split — drawn here, verified on node1's CPU pool at 8 workers
+# beside a training arm (2026-09-11 queues). What is drawn here may be compared with what is drawn
+# on node1; what may not is the same model at the same seed expected to reproduce (GAP-M7-008).
 lean = false
 provisioned = true
 
@@ -303,13 +312,12 @@ provisioned = true
   lock_path = "/media/maxbrain/DATA/scmd/locks/gpu0.lock"
   dashboard_port = 8787
 
-# ══ R-5 — WHICH METRICS MAY FAN OUT ACROSS CARDS ════════════════════════════════════════════════
-# EMPTY, AND THAT IS THE POINT. R-4 stands until a control earns an exception: every arm, twin and
-# control of one campaign draws on ONE card. An entry here says a named metric was MEASURED to
-# agree across two cards of one perf class within the campaign's own noise floor, by
-# `tools/measure/xcard_control.py`, and names the artifact that says so.
-#
-# Until this list has an entry the fleet buys 7 concurrent CAMPAIGNS, not one campaign 7× faster —
-# which is still the design's baseline and needs no permission from anyone.
+# ══ MEASURED CROSS-CARD AGREEMENT — formerly R-5 ════════════════════════════════════════════════
+# This was R-5, the permission list R-4 made necessary: a campaign could split across cards only for
+# a metric a control had measured to agree. The maintainer withdrew R-4 on 2026-09-23 (GAP-M7-008
+# is about one model at one seed; seeds may split across cards, and two models evaluated on two
+# cards may be compared), so evaluation needs no entry here. An entry is now EVIDENCE: a named
+# metric measured by `tools/measure/xcard_control.py` to agree across two cards of one perf class,
+# naming the artifact — worth quoting beside a cross-card delta. None has been measured.
 [fanout]
 ok = []

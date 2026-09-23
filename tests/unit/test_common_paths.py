@@ -214,6 +214,39 @@ def test_only_node1_may_run_the_large_tiers(monkeypatch):
     assert node1.is_train_host() and not laptop.is_train_host()
 
 
+def test_a_gpu_host_is_node1_or_a_borrowed_card_never_a_dev_host(monkeypatch, repo):
+    """`is_gpu_host` is what the `tools/measure/` drivers ask before touching CUDA.
+
+    It replaced a `name == "node1"` check written when the laptop was the only other card, so the
+    borrowed cards — which have run 100-epoch arms and pass@k draws — stop needing
+    `--force-local-gpu`, while the laptop (thermal reboots) and a rented VM (no claim) still do.
+    Every committed host file must carry a role the predicate classifies: a typo'd role fails
+    closed, and a card that silently lost its GPU permission would surface at its first launch.
+    """
+    monkeypatch.delenv(paths.ENV_CONFIG_DIR, raising=False)
+    roles = {f.stem: paths.load_host_config(f.stem).role
+             for f in (repo / "config" / "hosts").glob("*.toml")}
+    unclassified = {h: r for h, r in roles.items() if r not in ("train", "borrowed-gpu", "dev")}
+    assert not unclassified, f"roles is_gpu_host() does not classify: {unclassified}"
+    assert paths.load_host_config("node1").is_gpu_host()
+    assert paths.load_host_config("jiaming-US-Desktop-Infinite-RS").is_gpu_host()
+    assert not paths.load_host_config("hyperlolipop").is_gpu_host()
+    assert not paths.load_host_config("gcp-l4").is_gpu_host()
+
+
+def test_no_driver_gates_cuda_on_the_host_name(repo):
+    """The node1-by-name refusal had been copied into eight drivers; a ninth copy would bring back
+    "GPU work belongs on node1" for every borrowed card — a statement with no justification behind
+    it, and one of the ways the fleet came to read evaluation as node1's."""
+    import re
+
+    name_check = re.compile(r"\.name\s*!=\s*[\"']node1[\"']")
+    hits = sorted(str(p.relative_to(repo)) for d in ("tools", "scmd")
+                  for p in (repo / d).rglob("*.py")
+                  if name_check.search(p.read_text(encoding="utf-8")))
+    assert not hits, f"use HostConfig.is_gpu_host(), not the host's name: {hits}"
+
+
 def test_node1_declares_the_elan_path_explicitly(monkeypatch):
     """elan/lake/lean are NOT on node1's non-interactive PATH, so it must be configured or every
     `ssh node1 <lean thing>` resolves nothing."""

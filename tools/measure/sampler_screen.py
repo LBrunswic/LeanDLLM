@@ -569,9 +569,12 @@ def main() -> int:
             "(seed, draw), which is the seed a trajectory row records.")
 
     cfg = load_host_config()
-    if args.device.startswith("cuda") and cfg.name != "node1" and not args.force_local_gpu:
+    # A dev host is refused, not a borrowed card (`HostConfig.is_gpu_host`). The summary records
+    # the host: a (model, seed) draw set reproduces only on the card that drew it (GAP-M7-008).
+    if args.device.startswith("cuda") and not cfg.is_gpu_host() and not args.force_local_gpu:
         raise SystemExit(
-            f"refusing --device {args.device} on host {cfg.name!r}: GPU work belongs on node1.\n"
+            f"refusing --device {args.device} on host {cfg.name!r}: role {cfg.role!r} is not a "
+            f"GPU host.\n"
             f"  --device cpu       runs here, slower, and cannot cook the machine\n"
             f"  --force-local-gpu  if you mean it")
 

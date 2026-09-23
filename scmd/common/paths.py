@@ -301,7 +301,7 @@ class HostConfig:
     """The resolved, validated view of one host. Frozen — nothing mutates it after load."""
 
     name: str
-    role: str                        # "train" | "dev"
+    role: str                        # "train" | "borrowed-gpu" | "dev"
     source: Path                     # which TOML this came from; goes into every report
     data_root: Path
     lean: LeanConfig
@@ -346,6 +346,24 @@ class HostConfig:
 
     def is_train_host(self) -> bool:
         return self.role == "train"
+
+    def is_gpu_host(self) -> bool:
+        """May a sustained CUDA job — a pass@k draw, a logit probe — run here without an override?
+
+        node1 and the borrowed desktop cards: yes. A `dev` host: no, and the tools that ask refuse
+        CUDA there unless `--force-local-gpu` is passed — the laptop's chassis reboots thermally
+        under sustained load and loses the run silently, and a cloud VM carries no claim. An
+        allowlist, so a role nobody has classified is refused rather than trusted.
+
+        This was `name == "node1"`, copied into eight tools from 2026-08-09, when the laptop was
+        the only other card. Every borrowed card has passed `--force-local-gpu` on every queue
+        since, so the refusal was guarding the wrong machines and teaching readers that sampling
+        is node1's (maintainer decision 2026-09-23: the 4090 takes evaluation work).
+
+        It decides where a job may RUN, not what its number may CLAIM: throughput, MFU and peak
+        VRAM stay `gpu24`, node1-only. Where a sampled number may be compared is `doc/fleet.md` §3.
+        """
+        return self.role in ("train", "borrowed-gpu")
 
 
 def _as_path(v: Any, base: Path) -> Path:

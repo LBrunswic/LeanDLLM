@@ -228,9 +228,10 @@ def main() -> int:
     from scmd.train.run import RunSpec, ShardSource
 
     cfg = load_host_config()
-    if args.device.startswith("cuda") and cfg.name != "node1" and not args.force_local_gpu:
-        raise SystemExit(f"refusing --device {args.device} on host {cfg.name!r}: GPU work belongs "
-                         "on node1. --device cpu runs here; --force-local-gpu if you mean it.")
+    if args.device.startswith("cuda") and not cfg.is_gpu_host() and not args.force_local_gpu:
+        raise SystemExit(f"refusing --device {args.device} on host {cfg.name!r}: role "
+                         f"{cfg.role!r} is not a GPU host. --device cpu runs here; "
+                         "--force-local-gpu if you mean it.")
     out_dir = Path(args.out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
 

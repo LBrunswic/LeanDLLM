@@ -88,14 +88,18 @@ check rather than a comment someone has to read.
 |---|---|---|
 | throughput / MFU / peak VRAM (`[m]`, `gpu24`) | **node1 only** | every §5.4 figure was measured there; a stage gate refuses an attestation from a card under 23.5 GB, and a borrowed card's row must carry a `_ws4090`-style suffix as its own disclosure |
 | a VERIFIED pass@k number | any Lean-capable card | verification is the deterministic half: 12,800 candidates cross-verified on two hosts, identical `verified` flag 12,800/12,800 |
-| a SAMPLED number compared against another | **one card only, per contrast** | GAP-M7-008: the same checkpoint at the same seed flips 11 of 200 targets across machines; `doc/xhost-control.md` reproduces it at 48× the scale (0.417 of `(decl, draw)` keys identical) |
-| any pass@k campaign at all | `node1`, `ws-rtx5080-bottom`, `ws-rtx5080-gpu1`, `hyperlolipop` | **`ws-rtx4090` has no mathlib** — only `lean/env_names_v1.tsv`. A pass@k job placed there samples for hours and then finds nothing to verify with |
+| one model at one seed, re-derived | **the card that drew it** | GAP-M7-008: the same checkpoint at the same seed flips 11 of 200 targets across machines; `doc/xhost-control.md` reproduces it at 48× the scale (0.417 of `(decl, draw)` keys identical). A re-draw elsewhere is a new sample, not a replication |
+| a SAMPLED number compared against another | **any cards** — maintainer decision 2026-09-23 | GAP-M7-008 is about one model at one seed, and says nothing against the two things a fleet needs: a model's seeds split across cards and pooled, and two models drawn on two cards at one seed and compared. Until that day this row read "one card only, per contrast" (R-4). The one measured host term — node1 vs the 4090 at pass@32, +0.0039, CI [−0.008, +0.016] — goes beside a cross-card delta |
+| the DRAW half of a pass@k campaign | any GPU host (`HostConfig.is_gpu_host`: `role` `train` or `borrowed-gpu`) | the sampling drivers refused CUDA off node1 **by name** until 2026-09-23 — a guard written for the laptop's thermal reboots, when it was the only other card. Maintainer decision 2026-09-23: `ws-rtx4090` takes evaluation work while node1 trains |
+| the VERIFY half | a Lean host — `node1` (CPU pool, 8 workers, `needs_gpu = false`, runs beside a training arm), `hyperlolipop` | **`ws-rtx4090` and the 5080 boxes have no mathlib**, so their candidates rsync to node1 — the split `2026-09-11-ws4090-corpus-eval.toml` → `2026-09-11-node1-corpus-verify.toml` ran. (`ws-rtx5080-bottom`, which had Lean, is retired since 2026-09-21) |
 | a `pilot40m`-tier arm | the 24 GB cards | pilot is 20.3 GB adopted-stack; it does not fit on a 16 GB 5080 |
 
-**The rule that binds hardest is the third**, and it is what decides the fleet's shape: a campaign
-is placed **whole** onto one card, because every arm, twin and control of one contrast must draw on
-the same GPU. Seven cards therefore buy **seven concurrent campaigns**, not one campaign seven times
-faster. Lifting that needs a measurement, not a decision — see §5.
+**Until 2026-09-23 the rule that bound hardest was R-4**: a campaign was placed **whole** onto one
+card, because every arm, twin and control of one contrast had to draw on the same GPU, so seven
+cards bought seven concurrent campaigns rather than one campaign seven times faster, and lifting it
+was said to need a measurement (§6). **The maintainer lifted it by reading the gap instead**:
+GAP-M7-008 measured one model at one seed failing to reproduce across cards, and the reasoning
+stops there. A campaign may now spread its seeds, and its arms, over as many cards as are free.
 
 ---
 
@@ -194,6 +198,12 @@ on this measurement; re-measure before any larger micro-batch.
 ---
 
 ## 6 · What would let a campaign use more than one card
+
+**Answered on 2026-09-23 by decision, not by the measurement this section asks for.** The maintainer
+read GAP-M7-008 as what it measured — one model at one seed — and ruled that splitting seeds across
+cards is fine and that two models evaluated on two cards at one seed may be compared. The fan-out
+arithmetic below is therefore available now. `xcard_control.py` remains the way to put a number on
+the host term a cross-card delta carries; it no longer gates anything. The section as written:
 
 R-4 (one card per contrast) is not a preference; it is GAP-M7-008 read literally. But it was
 measured on *sampled* numbers — pass@1 draws — and the screens this project actually ranks on are
@@ -318,28 +328,27 @@ cards has its results in six places joined by nothing.
 
 `$data_root/bench/ledger.jsonl` on the hub is one append-only row per
 `(campaign, arm, seed, metric)` — the headline a comparison reads, plus the attribution that says
-whether the comparison is legitimate. `host_id` is **required**: a row that cannot say which card
-made it cannot be used in a contrast, and GAP-M7-008 is why that is a property of the number rather
-than a label on it.
+which card made it. `host_id` is **required**: GAP-M7-008 means one model at one seed reproduces
+only on the card that drew it, so the card is part of the number's provenance rather than a label.
 
 ```bash
-python -m scmd.bench.ledger show --campaign s37 --metric heldout_loss   # rows + the R-4 verdict
+python -m scmd.bench.ledger show --campaign s37 --metric heldout_loss   # rows + card spread
 python -m scmd.bench.ledger merge --from /path/to/worker/scmd           # idempotent
 python -m scmd.bench.ledger reindex                                     # index from the record
 ```
 
-**R-4's unit is the SEED, not the arm, and the first version of the checker had this wrong.** R-4
-forbids a *contrast* crossing cards, and a contrast is arms compared at a fixed seed. So:
+**The card rules, as of the maintainer's 2026-09-23 decision.** The unit is still the seed, which the
+first version of the checker got wrong; what changed is the third row, which R-4 refused:
 
-| shape | legal? | why |
+| shape | acceptable? | why |
 |---|---|---|
-| all arms of one seed on one card | **yes — and this is the recommended design** | every arm-vs-arm contrast is within a card; card is confounded with *seed*, a nuisance factor the between-seed statistic (R-3) already integrates over |
-| one arm's seeds spread over several cards | **yes** | not a contrast; it is the unavoidable consequence of the row above |
-| one seed's arms spread over several cards | **no** | every arm is on one card and the contrast still crosses one — the case a per-arm check misses entirely |
+| all arms of one seed on one card | **yes** | card is confounded with *seed*, a nuisance factor the between-seed statistic (R-3) already integrates over — and §7c measured it losing whole seeds cleanly when a box rebooted |
+| one arm's seeds spread over several cards | **yes** | "splitting seeds accros remote is perfectly fine" (the maintainer, verbatim) |
+| one seed's arms spread over several cards | **yes, disclosed** | two different models at one seed on two cards may be compared; the delta carries a host term, so `ledger show` names the spread. Until 2026-09-23 this row was **no** and `show` exited 1 on it |
+| one arm at one seed scored on two cards | **not a replication** | the case GAP-M7-008 measured. `host_id` is not in the row identity, so the second row collides with the first in `append`/`merge` and is reported with both numbers |
 
-`one_card_per_contrast()` evaluates the third row and names which arms sit on which card, because
-the fix is to re-run the minority ones. `cards_used()` reports an arm's spread as information for a
-write-up, not as a violation.
+`cross_card_seeds()` (formerly `one_card_per_contrast()`) names the third row's spread for a
+write-up; `cards_used()` reports an arm's spread. Neither is a violation.
 
 **Merging is idempotent and loud.** `row_id` hashes a row's *identity* and not its value, precisely
 so that a re-scored arm collides — and the collision is reported with both numbers rather than

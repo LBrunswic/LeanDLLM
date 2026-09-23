@@ -1,5 +1,11 @@
 """Does the same model score the same held-out loss on two different cards?
 
+NO LONGER A PERMISSION, SINCE 2026-09-23. The maintainer scoped GAP-M7-008 to what it measured —
+one model at one seed does not reproduce on another card — and ruled that a model's seeds may be
+split across cards and that two models evaluated on two cards may be compared. R-4 below no longer
+binds, so this decides nothing about placement. What it still measures is the SIZE of the host term
+a cross-card delta carries, which is worth stating beside one. The rationale below is as written.
+
 WHY IT DECIDES THE SHAPE OF THE FLEET. R-4 — every arm, twin and control of one contrast draws on
 ONE card — is `GAP-M7-008` read literally, and it is what makes seven GPUs buy seven concurrent
 CAMPAIGNS rather than one campaign seven times faster. A 7-arm x 4-seed screen at 25,000 steps is
@@ -212,12 +218,13 @@ def compare(a: dict[str, Any], b: dict[str, Any], *, floor: float | None) -> dic
     elif union.get("within_floor"):
         out["verdict"] = (
             f"WITHIN FLOOR — |delta| {abs(union['delta']):.6g} < {floor:.6g} on the union. This is "
-            "evidence FOR a `[fanout] ok` entry for this metric and perf class; it is not the "
-            "entry, which is a committed decision naming this artifact.")
+            "evidence FOR a `[fanout] ok` entry (a record of measured agreement) for this metric "
+            "and perf class; it is not the entry, which a person commits naming this artifact.")
     else:
         out["verdict"] = (
-            f"EXCEEDS FLOOR — |delta| {abs(union['delta']):.6g} >= {floor:.6g}. R-4 stands for this "
-            "metric: a campaign is placed whole onto one card.")
+            f"EXCEEDS FLOOR — |delta| {abs(union['delta']):.6g} >= {floor:.6g}. A delta of this "
+            "metric across these cards carries a host term the size of the effects the floor was "
+            "set from: state this artifact beside any such delta.")
     return out
 
 

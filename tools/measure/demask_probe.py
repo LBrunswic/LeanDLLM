@@ -90,8 +90,9 @@ def main() -> int:
                          "so 64 targets OOMs a 16 GB card at 13.9 GB")
     ap.add_argument("--device", default="cuda")
     ap.add_argument("--force-local-gpu", action="store_true",
-                    help="override the refusal to run CUDA off node1. The refusal exists because "
-                         "the laptop reboots thermally under sustained load and loses the run")
+                    help="override the refusal to run CUDA on a dev host. The refusal exists "
+                         "because the laptop reboots thermally under sustained load and loses "
+                         "the run")
     ap.add_argument("--out", default="")
     args = ap.parse_args()
 
@@ -103,12 +104,14 @@ def main() -> int:
     # reached 13.9 GB before it OOMed. The card's own counters showed no thermal slowdown, which is
     # the trap — the failure mode the rule is about is the CHASSIS, and by the time it shows the run
     # is gone. `--force-local-gpu` exists so the refusal can be overridden deliberately and appears
-    # in the shell history when it is.
-    if args.device.startswith("cuda") and cfg.name != "node1" and not args.force_local_gpu:
+    # in the shell history when it is. The borrowed desktop cards are GPU hosts and pass
+    # (`HostConfig.is_gpu_host`); this was a node1-by-name check until 2026-09-23.
+    if args.device.startswith("cuda") and not cfg.is_gpu_host() and not args.force_local_gpu:
         raise SystemExit(
-            f"refusing --device {args.device} on host {cfg.name!r}: GPU work belongs on node1.\n"
+            f"refusing --device {args.device} on host {cfg.name!r}: role {cfg.role!r} is not a "
+            f"GPU host.\n"
             f"  --device cpu            runs here, slower, and cannot cook the machine\n"
-            f"  ssh node1 …             the right answer when the card there is free\n"
+            f"  a GPU host              `python -m scmd.bench.fleet show` lists them\n"
             f"  --force-local-gpu       if you mean it")
     spec = RunSpec.load(Path(args.config))
     src = ShardSource.from_host(cfg, spec, device=args.device)

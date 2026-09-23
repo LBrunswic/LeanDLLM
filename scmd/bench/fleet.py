@@ -47,10 +47,12 @@ from scmd.common.paths import repo_root
 #: `tests/fixtures/schemas_golden.json`, and a fleet manifest is not an artifact any gate reads.
 FLEET_SCHEMA: Final[int] = 1
 
-#: A comparison may never cross a perf class. sm_89 and sm_120 select different kernels; the
-#: laptop part is 150 W against the desktop's 450 W and is never interchangeable with it.
-#: This is the COARSE guard — R-4 (one card per contrast) is the fine one, and it stands
-#: regardless of class.
+#: A figure names its perf class. sm_89 and sm_120 select different kernels; the laptop part is
+#: 150 W against the desktop's 450 W and is never interchangeable with it for a throughput claim.
+#: Until 2026-09-23 no comparison could cross a class, and R-4 (one card per contrast) was the
+#: finer guard. The maintainer then scoped GAP-M7-008 to what it measured — one model at one seed
+#: does not reproduce on another card — and ruled that two models evaluated on two cards may be
+#: compared; the class is what a write-up states beside such a delta.
 PERF_CLASSES: Final[frozenset[str]] = frozenset({"ada-24g", "ada-laptop-16g", "blackwell-16g"})
 
 #: Host-file fields the manifest is authoritative for. Each is `(fleet attr, host TOML path)`.
@@ -74,8 +76,8 @@ HOSTS_DIR: Final[str] = "config/hosts"
 class FleetError(ValueError):
     """The manifest is malformed, or a host file contradicts it.
 
-    Raised rather than warned. A fleet whose manifest is wrong places work on the wrong card, and
-    a number drawn on the wrong card is void under R-4 without anything saying so.
+    Raised rather than warned. A fleet whose manifest is wrong places work on the wrong card and
+    attributes its numbers to a card that did not make them.
     """
 
 
@@ -142,8 +144,10 @@ class Machine:
 @dataclass(frozen=True)
 class Fleet:
     machines: tuple[Machine, ...]
-    #: R-5. Metric names cleared to fan out across cards, per perf class:
-    #: `[{"metric": ..., "perf_class": ..., "evidence": ...}, ...]`. Empty until earned.
+    #: MEASURED cross-card agreement, per metric and perf class, as a person chose to record it
+    #: from `tools/measure/xcard_control.py`: `[{"metric": ..., "perf_class": ..., "evidence": ...}]`.
+    #: This was R-5, the PERMISSION to split a campaign across cards, until the maintainer's
+    #: 2026-09-23 decision made evaluation need none. Evidence now, not permission.
     fanout_ok: tuple[Mapping[str, Any], ...] = ()
     source: Path | None = None
     raw: Mapping[str, Any] = field(default_factory=dict, repr=False)
@@ -182,19 +186,9 @@ class Fleet:
         return tuple(c for c in self.cards if c.perf_class == perf_class)
 
     def lean_cards(self) -> tuple[Card, ...]:
-        """Cards that can VERIFY. A pass@k campaign may be placed nowhere else."""
+        """Cards that can VERIFY. A pass@k campaign DRAWS on any GPU host and verifies on one of
+        these; until 2026-09-23 this said a pass@k campaign "may be placed nowhere else"."""
         return tuple(c for c in self.provisioned_cards() if self.machine(c.machine).lean)
-
-    def fanout_allowed(self, metric: str, perf_class: str) -> bool:
-        """R-5: may arms of one campaign be split across cards for this metric?
-
-        Default NO, and it stays no until `tools/measure/xcard_control.py` has measured that the
-        metric agrees across two cards of the class within the campaign's own noise floor. A
-        cheap default of `True` here would silently void every delta it touched.
-        """
-        return any(
-            e.get("metric") == metric and e.get("perf_class") == perf_class for e in self.fanout_ok
-        )
 
 
 # ── parsing ─────────────────────────────────────────────────────────────────────────────────────
@@ -634,11 +628,11 @@ def _cmd_show(fleet: Fleet) -> int:
     print(f"\n{len(fleet.cards)} card(s) on {len(fleet.machines)} machine(s); "
           f"{n_prov} provisioned, {len(fleet.cards) - n_prov} not.")
     print(f"lean-capable (may verify): {[c.host_id for c in fleet.lean_cards()]}")
-    if not fleet.fanout_ok:
-        print("fanout: NONE earned — R-4 stands, a campaign is placed whole onto one card.")
-    else:
-        for e in fleet.fanout_ok:
-            print(f"fanout: {e.get('metric')} on {e.get('perf_class')} ({e.get('evidence')})")
+    print("cross-card: evaluation may split across cards — seeds of one model, and two models at "
+          "one seed (maintainer, 2026-09-23). One model at one seed re-derives on its own card.")
+    for e in fleet.fanout_ok:
+        print(f"  measured agreement: {e.get('metric')} on {e.get('perf_class')} "
+              f"({e.get('evidence')})")
     return 0
 
 

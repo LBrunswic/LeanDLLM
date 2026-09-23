@@ -12,10 +12,11 @@ the attribution needed to know whether the comparison is legitimate. A ledger th
 the series would be a copy of the store that can disagree with it.
 
 THE ATTRIBUTION IS THE POINT, NOT THE VALUE. `host_id`, `gpu_uuid` and `perf_class` are on every
-row because GAP-M7-008 makes "which card" part of whether a delta means anything: two arms of one
-contrast drawn on different cards have a void difference, and `doc/xhost-control.md` reproduced
-that at 48x scale. A ledger that recorded the number and not the card would let exactly that
-comparison be made and look fine.
+row because GAP-M7-008 makes "which card" part of a number's provenance: one model at one seed does
+not reproduce its draws on another card (`doc/xhost-control.md`, 48x scale), so a row is re-derived
+on the card that made it. That is ALL it establishes (maintainer, 2026-09-23): a model's seeds may
+be split across cards, and two models drawn on different cards at one seed may be compared. Until
+that decision this ledger refused the second as a void contrast; it now discloses the spread.
 
 THE ORDERING INVARIANT IS `metrics.py`'s AND IS COPIED DELIBERATELY: append to the JSONL, THEN
 index into sqlite. The record may lead the index and must never lag it, so a crash between the two
@@ -107,8 +108,8 @@ class Row:
             if not str(getattr(self, f)):
                 raise LedgerError(
                     f"ledger row is missing {f!r}. Every field in the identity and the attribution "
-                    "is required — a row that cannot say WHICH CARD produced it cannot be used in "
-                    "a comparison, and a row nobody can use is worse than no row (GAP-M7-008).")
+                    "is required — a row that cannot say WHICH CARD produced it cannot be re-derived "
+                    "(GAP-M7-008: one model at one seed reproduces only on the card that drew it).")
 
     @property
     def row_id(self) -> str:
@@ -232,11 +233,10 @@ def campaign_rows(data_root: str | Path, campaign: str, metric: str = "") -> lis
 
 
 def cards_used(rows: Sequence[Row]) -> dict[str, set[str]]:
-    """`arm -> the set of host ids that produced its rows`. The R-4 check, as data.
+    """`arm -> the set of host ids that produced its rows`. Information for a write-up.
 
-    An arm whose set has more than one member was drawn on more than one card, and any contrast it
-    takes part in is void. Returning the sets rather than a boolean is deliberate: the useful
-    output is WHICH cards, because the fix is to re-run the minority one.
+    An arm whose set has more than one member had its seeds drawn on more than one card, which is
+    fine (maintainer, 2026-09-23). The sets rather than a boolean, because a write-up names cards.
     """
     out: dict[str, set[str]] = {}
     for r in rows:
@@ -244,37 +244,28 @@ def cards_used(rows: Sequence[Row]) -> dict[str, set[str]]:
     return out
 
 
-def one_card_per_contrast(rows: Sequence[Row]) -> list[str]:
-    """R-4, evaluated. Returns the problems; empty means the campaign's contrasts are comparable.
+def cross_card_seeds(rows: Sequence[Row]) -> list[str]:
+    """Seeds whose arms sit on more than one card — DISCLOSED, not refused. [] if none.
 
-    THE UNIT IS THE SEED, NOT THE ARM, and the first version of this function got that wrong — it
-    checked that each ARM always ran on one card, which rejects the very design it exists to
-    certify. R-4 says a CONTRAST may not cross cards, and a contrast is arms compared at a fixed
-    seed. So:
-
-      * all arms of one seed on one card  -> every arm-vs-arm contrast is within a card. LEGAL,
-        and it is the recommended shape: card is then confounded with SEED, a nuisance factor the
-        between-seed statistic already integrates over (R-3).
-      * one arm's seeds spread over several cards -> LEGAL, and unavoidable under the above.
-      * one seed's arms spread over several cards -> ILLEGAL. Every arm is on one card and the
-        per-arm check still passes, which is exactly why the per-arm check is not the check.
-
-    `cards_used` remains available as INFORMATION — an arm's card spread is worth reporting in a
-    write-up — but it is not a violation and this function no longer treats it as one.
+    This was `one_card_per_contrast`, "R-4, evaluated", and it called every such arm-vs-arm delta
+    void. The maintainer narrowed GAP-M7-008 on 2026-09-23 to what it measured — ONE model at ONE
+    seed does not reproduce its draws on another card — and ruled that two different models
+    evaluated at one seed on two cards may be compared. What that still costs is a host term in
+    the delta (node1 vs the 4090 at pass@32: +0.0039, CI [-0.008, +0.016], `doc/xhost-control.md`),
+    so the spread is stated rather than hidden. The case GAP-M7-008 does cover — one arm at one
+    seed scored on two cards — is caught upstream: host is not in `_IDENTITY`, so the second row
+    is a conflict in `append`/`merge`.
     """
     per_seed: dict[int, dict[str, str]] = {}
     for r in rows:
         per_seed.setdefault(r.seed, {})[r.arm] = r.host_id
-    problems = []
+    notes = []
     for seed, by_arm in sorted(per_seed.items()):
         hosts = set(by_arm.values())
         if len(hosts) > 1:
             spread = {h: sorted(a for a, hh in by_arm.items() if hh == h) for h in sorted(hosts)}
-            problems.append(
-                f"seed {seed} has arms on {len(hosts)} cards ({spread}); every arm-vs-arm contrast "
-                "at this seed crosses a card and its delta is void (GAP-M7-008). Re-run the "
-                "minority arms on the majority card, or treat the seed as lost.")
-    return problems
+            notes.append(f"seed {seed} has arms on {len(hosts)} cards: {spread}")
+    return notes
 
 
 def completeness(rows: Sequence[Row], *, control: str = "ctl",
@@ -386,7 +377,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--data-root", default="")
     sub = ap.add_subparsers(dest="cmd", required=True)
-    s = sub.add_parser("show", help="rows for one campaign, and the R-4 verdict over them")
+    s = sub.add_parser("show", help="rows for one campaign, their card spread and completeness")
     s.add_argument("--campaign", required=True)
     s.add_argument("--metric", default="")
     s.add_argument("--control", default="ctl", help="the arm every delta is measured against")
@@ -406,14 +397,14 @@ def main(argv: Sequence[str] | None = None) -> int:
     rows = campaign_rows(root, args.campaign, args.metric)
     print(_fmt(rows))
     rc = 0
-    problems = one_card_per_contrast(rows)
-    if problems:
-        print("\nR-4 PROBLEMS — these contrasts cross cards and their deltas are void:")
-        for p in problems:
+    spread = cross_card_seeds(rows)
+    if spread:
+        print("\nCARDS — deltas at these seeds cross cards; state it beside them (not a violation "
+              "since 2026-09-23, GAP-M7-008 being about one model at one seed):")
+        for p in spread:
             print(f"  - {p}")
-        rc = 1
     else:
-        print(f"\nR-4: OK — {len(rows)} row(s), every arm on one card.")
+        print(f"\nCARDS: {len(rows)} row(s), every seed's arms on one card.")
     gaps = completeness(rows, control=args.control, min_seeds=args.min_seeds)
     if gaps:
         print("\nCOMPLETENESS — the ranking is not readable as it stands:")

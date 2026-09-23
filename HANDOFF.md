@@ -29,10 +29,20 @@ The other three are borrowed workstations (`ws-rtx4090`, `ws-rtx5080-bottom` ×2
 - **`python -m scmd.bench.fleet status`** answers "is each card ready to take work" in one
   read-only line — checkout, torch, shard count, Lean, and whether a card is busy. The three
   training hosts have run on three different commits and two different torch builds at once.
-- **`ws-rtx4090` has no mathlib**, so it cannot verify and no pass@k campaign may be placed there.
-  `scmd.bench.fleet show` prints which cards can.
-- **A campaign is placed WHOLE onto one card.** Every arm, twin and control of one contrast draws
-  on the same GPU or the delta is void — GAP-M7-008 and `doc/xhost-control.md`. `config/fleet.toml`
+- **`ws-rtx4090` has no mathlib, so it cannot VERIFY — but it DRAWS** (maintainer decision
+  2026-09-23; until then this line read "no pass@k campaign may be placed there", which is what
+  made evaluation look node1's). Its candidates rsync to node1 and verify on the CPU pool
+  (`verify_pool.py --workers 8`, `needs_gpu = false`) beside whatever node1's card is training —
+  the split the corpus contrast ran on 2026-09-11 (`plan/queue/2026-09-11-ws4090-corpus-eval.toml`
+  → `2026-09-11-node1-corpus-verify.toml`). Verification is the deterministic half: 12,800 of
+  12,800 verdicts identical across two hosts. `scmd.bench.fleet show` prints which cards verify.
+- **One model at one seed does not reproduce on another card — and that is all GAP-M7-008 says**
+  (maintainer, 2026-09-23). A re-draw elsewhere is a new sample, not a replication. Splitting a
+  model's seeds across cards is fine, and two models evaluated on two cards at one seed may be
+  compared, with the host term beside the delta (`doc/xhost-control.md`: node1 vs the 4090 at
+  pass@32, +0.0039, CI [−0.008, +0.016]). Until that day this line said "a campaign is placed
+  WHOLE onto one card or the delta is void" (R-4), which is why evaluation queued behind node1
+  while other cards sat idle. `doc/fleet.md` §3 and §8 carry the rules. `config/fleet.toml`
   is the manifest, `make fleet-check` refuses a host file that disagrees with it, and a queue file
   may declare `host_id` / `cuda_visible_devices` so the supervisor refuses to run it on the wrong
   card.
