@@ -209,3 +209,31 @@ def test_a_branch_row_checks_only_its_own_frames(pv, tok):
     by, c = _items(pv, tok, [r])
     assert by and all(it["step"] > 2 for it in by["T.a"])
     assert all(it["key"]["parent_state_id"] == 5 and it["key"]["seed"] == 9 for it in by["T.a"])
+
+
+def test_a_broken_header_is_elaborated_once_not_once_per_frame(pv, tok):
+    """The s29 pilot: one target's header failed on every frame, 28 builds, five RSS trips."""
+    by, _ = _items(pv, tok, [_row(tok, decl="T.broken"), _row(tok, decl="T.broken", draw=1,
+                                                               text="by\n  constructor\n  rfl")])
+    calls = []
+
+    def verifier(r, b, m):
+        calls.append(r.source)
+        return _verdict("error", errors=("header env: header env reported errors",)), _label(1, 0)
+
+    pv._BROKEN_HEADERS.discard("T.broken")
+    got = pv.verify_chunk(MockSession(), "T.broken", by["T.broken"], None, universe=None,
+                          timeout_s=60, worker_rss_gb=None, last=True, tok=tok,
+                          vocab_size=tok.vocab_size, provenance=PROV, verifier=verifier)
+    assert len(calls) == 1 and len(by["T.broken"]) > 1
+    assert all(r["kind"] == "infra" for r in got["recs"])
+    pv._BROKEN_HEADERS.discard("T.broken")
+
+
+def test_the_fallback_can_be_switched_off(pv, tok):
+    by, _ = _items(pv, tok, [_row(tok)])
+    got = pv.verify_chunk(MockSession(), "T.a", by["T.a"], None, universe=None, timeout_s=60,
+                          worker_rss_gb=None, last=True, tok=tok, vocab_size=tok.vocab_size,
+                          provenance=PROV, verifier=lambda r, b, m: (_verdict(), _label(2, 0)),
+                          fallback=False)
+    assert {r["render_mode"] for r in got["recs"]} == {"sorry"}

@@ -164,6 +164,12 @@ def build_items(rows: list[dict[str, Any]], *, run_uuids: dict[str, str] | None,
 
 # ── the job body ─────────────────────────────────────────────────────────────────────────────────
 
+#: Targets whose HEADER failed to elaborate. Deterministic — the same file cut on the same toolchain
+#: fails the same way — so retrying it per frame re-elaborates a broken header once per frame. The
+#: s29 pilot measured exactly that: one target (`Finset.truncatedInf_union_left`, `Unknown ident` at
+#: header line 131) took 28 header builds and drove its worker past the RSS bound five times.
+_BROKEN_HEADERS: set[str] = set()
+
 #: One `EnvCache` per LIVE session, dying with it. Env ids are per REPL process, so a cache must
 #: never outlive the session it indexes; a weak key is exactly that lifetime.
 _CACHES: "weakref.WeakKeyDictionary[Any, Any]" = weakref.WeakKeyDictionary()
@@ -192,7 +198,8 @@ Verifier = Callable[[Any, list[str], bool], tuple[Any, Any]]
 def verify_chunk(session: Any, decl: str, items: list[dict[str, Any]], ctx: Any, *,
                  universe: Any, timeout_s: int, worker_rss_gb: float | None, last: bool,
                  tok: Any, vocab_size: int, provenance: dict[str, str],
-                 verifier: Callable[..., tuple[Any, Any]] | None = None) -> dict[str, Any]:
+                 verifier: Callable[..., tuple[Any, Any]] | None = None,
+                 fallback: bool = True) -> dict[str, Any]:
     """One pool job: one target's chunk of frames on one session, under GAP-RUNS-014's bound.
 
     `verifier(render, base, render_mode)` is injected for the fast tier; the default is M1's
@@ -219,6 +226,8 @@ def verify_chunk(session: Any, decl: str, items: list[dict[str, Any]], ctx: Any,
 
     def one(item: dict[str, Any], r: Any, mode: str) -> dict[str, Any]:
         nonlocal n_lean
+        if decl in _BROKEN_HEADERS and r.source not in memo:
+            memo[r.source] = "header env: failed earlier for this target; not retried"
         if r.source not in memo:
             try:
                 memo[r.source] = verifier(r, item["base"], mode)
@@ -239,13 +248,15 @@ def verify_chunk(session: Any, decl: str, items: list[dict[str, Any]], ctx: Any,
         rec["kind"] = "infra" if infra else "check"
         if infra:
             rec["infra_error"] = (list(verdict.errors) or [""])[0][:400]
+            if rec["infra_error"].startswith("header env"):
+                _BROKEN_HEADERS.add(decl)
         rec["needs_truncation_fallback"] = bool(label.needs_truncation_fallback)
         return rec
 
     def check(item: dict[str, Any]) -> list[dict[str, Any]]:
         first = one(item, item["render"], "sorry")
         out = [first]
-        if first["kind"] == "check" and first["needs_truncation_fallback"]:
+        if fallback and first["kind"] == "check" and first["needs_truncation_fallback"]:
             try:
                 tr = truncated(item["frame"])
                 rt = render_partial(list(tr.ids), item["base"], vocab_size,
@@ -286,7 +297,7 @@ def pool_config(workers: int, worker_rss_gb: float, pool_rss_gb: float) -> Any:
 def run_pool(pool: Any, by_decl: "OrderedDict[str, list[dict[str, Any]]]", ctxs: dict[str, Any],
              *, chunk: int, universe: Any, tok: Any, vocab_size: int, timeout_s: int,
              worker_rss_gb: float | None, provenance: dict[str, str],
-             sink: Any = None) -> dict[str, Any]:
+             sink: Any = None, fallback: bool = True) -> dict[str, Any]:
     """Chunk every target, run the chunks with `affinity = decl` through `map_rounds`, and collect.
     `sink` gets each row as it lands and is flushed per job, so a killed pass loses one job."""
     from scmd.lean.pool import Job
@@ -303,7 +314,8 @@ def run_pool(pool: Any, by_decl: "OrderedDict[str, list[dict[str, Any]]]", ctxs:
         def work(session: Any, _t: int) -> tuple[Any, Any]:
             value = verify_chunk(session, decl, part, ctxs[decl], universe=universe,
                                  timeout_s=timeout_s, worker_rss_gb=worker_rss_gb, last=last,
-                                 tok=tok, vocab_size=vocab_size, provenance=provenance)
+                                 tok=tok, vocab_size=vocab_size, provenance=provenance,
+                                 fallback=fallback)
             return ReplResult(ok=True, outcome=ReplOutcome.CLEAN, raw={"messages": []}), value
 
         return Job(key=f"pv-r{round_no}-{gi:06d}", work=work, affinity=decl)
@@ -464,6 +476,15 @@ def _parser() -> argparse.ArgumentParser:
     ap.add_argument("--shard", type=int, default=0)
     ap.add_argument("--of", type=int, default=1, help="shard TARGETS, never frames")
     ap.add_argument("--records", default="", help="override S2's records.jsonl")
+    ap.add_argument("--no-fallback", action="store_true",
+                    help="skip the truncation fallback. The pre-registered default is ON; the s29 "
+                         "pilot measured it firing on 97.7%% of model frames (an error aborts the "
+                         "block before the later holes) and changing 2 labels in 4,032 at ~2x the "
+                         "Lean cost — a cost decision, not a soundness one")
+    ap.add_argument("--control-all-draws", action="store_true",
+                    help="with --soundness-control: verify EVERY draw's final proof, so the control "
+                         "has a base rate — 0 verified among doomed draws means little if finals "
+                         "almost never verify anyway")
     ap.add_argument("--soundness-control", action="store_true",
                     help="verify the final proof of every draw with a doomed frame; exit 3 on any "
                          "verified one")
@@ -554,7 +575,8 @@ def main(argv: list[str] | None = None) -> int:
         fh.write(json.dumps(header, sort_keys=True) + "\n")
         run = run_pool(pool, by_decl, ctxs, chunk=args.chunk, universe=universe, tok=tok,
                        vocab_size=vocab_size, timeout_s=timeout_s,
-                       worker_rss_gb=args.worker_rss_gb or None, provenance=provenance, sink=fh)
+                       worker_rss_gb=args.worker_rss_gb or None, provenance=provenance, sink=fh,
+                       fallback=not args.no_fallback)
         recs, n_lean, n_failed, wall = run["recs"], run["n_lean"], run["failed"], run["wall_s"]
         env_by_decl = run["env_by_decl"]
 
@@ -565,12 +587,13 @@ def main(argv: list[str] | None = None) -> int:
             doomed_draws = {}
             for r in rows:
                 k = (str(r.get("variant")), r["decl"], r.get("draw"))
-                if k in hit:
+                if k in hit or args.control_all_draws:
                     base = list(r["base_names"]) if "base_names" in r else bases[r["decl"]]
                     doomed_draws[k] = {**r, "_base": base}
             finals = soundness_control(pool, doomed_draws, ctxs=ctxs, universe=universe, tok=tok,
                                        vocab_size=vocab_size, timeout_s=timeout_s)
             for rec in finals:
+                rec["had_doomed_frame"] = (rec["variant"], rec["decl"], rec["draw"]) in hit
                 fh.write(json.dumps(rec, sort_keys=True) + "\n")
 
     summary = summarise(recs, wall_s=wall, n_lean=n_lean, env_by_decl=env_by_decl,
@@ -580,11 +603,19 @@ def main(argv: list[str] | None = None) -> int:
                     "admission_refusals": pool.stats.refusals})
     stop = False
     if args.soundness_control:
-        n_ver = sum(1 for f in finals if f.get("verified"))
+        doomed_f = [f for f in finals if f["had_doomed_frame"]]
+        other_f = [f for f in finals if not f["had_doomed_frame"]]
+        n_ver = sum(1 for f in doomed_f if f.get("verified"))
         summary["soundness_control"] = {
-            "draws_with_a_doomed_frame": len(finals), "final_verified": n_ver,
-            "final_unverifiable": sum(1 for f in finals if f.get("verified") is None),
+            "draws_with_a_doomed_frame": len(doomed_f), "final_verified": n_ver,
+            "final_unverifiable": sum(1 for f in doomed_f if f.get("verified") is None),
             "refuted": n_ver > 0,
+            # The control's POWER: how often a final verifies where no frame was labelled doomed.
+            "base_rate": ({"draws": len(other_f),
+                           "final_verified": sum(1 for f in other_f if f.get("verified")),
+                           "frac": round(sum(1 for f in other_f if f.get("verified"))
+                                         / len(other_f), 6) if other_f else None}
+                          if args.control_all_draws else None),
         }
         stop = n_ver > 0
     out_summary = args.summary or args.out.with_suffix(".summary.json")
