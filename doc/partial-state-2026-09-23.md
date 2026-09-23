@@ -33,7 +33,7 @@ built and tested and **no GPU-hours and no 1M states were spent.**
 | the database | `scmd/db/`, `tools/db/init_denoise_db.py`, `doc/denoise-database.md` | live and **empty** |
 | preconditions | `tools/measure/partial_render_audit.py` | measured |
 | label yield / control | `tools/measure/partial_label_yield.py` | measured |
-| the register row | `plan/EXPERIMENTS.md` **X-049** | `CODE PARTIAL`, gaps named |
+| the register row | `plan/EXPERIMENTS.md` **X-055** | `CODE PARTIAL`, gaps named |
 
 Commits: `0acaa4d` (renderer) and `3bad8f2` (verifier, predicate, database).
 
@@ -106,7 +106,7 @@ undocumented column raises at DDL time — which caught seven on its first run.
 
 The table currently holds **0 rows**. The smoke data used to prove the tree was truncated.
 
-## 6 · What is NOT done — X-049's named gaps
+## 6 · What is NOT done — X-055's named gaps
 
 1. **`tools/measure/sampler_screen.py:161-179` stores `ids_sha` and drops `ids` and `resolved_at`.**
    One line. Until it lands, no existing dump can be replayed into frames. `entropy_probe.py` does
