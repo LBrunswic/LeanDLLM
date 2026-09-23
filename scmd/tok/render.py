@@ -143,6 +143,10 @@ class PartialRender:
     first_hole_char: int | None
     #: End of the completion-invariant prefix in `source`. `len(source)` when there is no hole.
     #:
+    #: TWO things back it off from `first_hole_char`, and both were measured rather than foreseen:
+    #: the injected separator space (below), and a trailing identifier FRAGMENT
+    #: (`completion_safe_end`).
+    #:
     #: NOT the same as `first_hole_char`, and the difference is load-bearing. A hole has to be its
     #: own whitespace-delimited word, so this function INJECTS a separator space in front of it —
     #: and that space is this renderer's, present in no completion. A masked run that swallowed a
@@ -168,6 +172,36 @@ class PartialRender:
         anything at or right of the first hole is not.
         """
         return self.source[:self.prefix_end]
+
+
+def completion_safe_end(source: str, at: int) -> int:
+    """Back `at` off to a boundary no completion can move. MEASURED TO BE NECESSARY.
+
+    A hole begins exactly where the model's committed text stops, and THAT IS NOT A TOKEN
+    BOUNDARY. The masked run can continue the identifier the prefix ends in, so the prefix's final
+    non-whitespace run is a FRAGMENT of a name rather than a name:
+
+        `by\n  rw [Finsupp`            completes to `Finsupp.single …`
+        `by\n  simp [mulᵣ, Matrix.trans`  completes to `Matrix.transpose …`
+        `…  exact eq`                  completes to `eq_of_… `
+
+    A fragment is a different identifier from the name it is a prefix of, and it can resolve to a
+    premise outside `BASE` while the complete name is inside it. Measured over 160 gold frames,
+    that alone produced a **2.5% false-positive rate** on the one family that needs no Lean at all
+    — each of the four being a truncated name.
+
+    So the rule: if `source[:at]` does not end in whitespace, drop its final non-whitespace run.
+    Conservative on purpose. It can only shorten the prefix, and a shorter prefix is still a prefix,
+    so nothing that was sound becomes unsound. Trailing whitespace means the last atom is already
+    closed by a separator the model committed, and nothing is dropped.
+    """
+    head = source[:at]
+    if not head or head[-1].isspace():
+        return at
+    i = len(head)
+    while i > 0 and not head[i - 1].isspace():
+        i -= 1
+    return i
 
 
 def _live_end(ids: Sequence[int], mask_at: Sequence[bool]) -> int:
@@ -305,8 +339,12 @@ def render_partial(ids: Sequence[int], base_names: Sequence[str], vocab_size: in
         # `max(0, …)`: a hole at position 0 puts `prefix_end_codec` inside `LayoutCodec.LEAD`, which
         # has no counterpart in the decoded text and maps to -1. There is simply nothing before that
         # hole, so the prefix is empty.
+        #
+        # `completion_safe_end` then backs off any trailing identifier FRAGMENT — see its docstring;
+        # it is applied here rather than at each consumer so that every reader of `prefix` inherits
+        # the guarantee the name promises.
         prefix_end=(len(source) if prefix_end_codec is None
-                    else max(0, pos.to_source(prefix_end_codec))),
+                    else completion_safe_end(source, max(0, pos.to_source(prefix_end_codec)))),
         trailing_hole=bool(hole_tokens) and hole_tokens[-1][1] == len(live),
         n_resolved_live=n_resolved_live,
     )

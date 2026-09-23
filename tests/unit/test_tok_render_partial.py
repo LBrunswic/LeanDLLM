@@ -264,3 +264,30 @@ def test_decode_with_map_agrees_with_decode(text):
     assert out == CODEC.decode(codec) == text
     for src_at, codec_at, length in pos.segments:
         assert out[src_at:src_at + length] == codec[codec_at:codec_at + length]
+
+
+# ── the completion-safe boundary (amendment 2) ───────────────────────────────────────────────────
+
+def test_the_prefix_never_ends_inside_an_identifier(tok):
+    """A hole starts where the model's text stops, and that is NOT a token boundary. `Finsupp` is a
+    prefix of `Finsupp.single` and a DIFFERENT identifier, which is how family C scored a 2.5%
+    false-positive rate on gold frames before this existed."""
+    from scmd.tok.render import completion_safe_end
+    assert completion_safe_end("by\n  rw [Finsupp", 16) == 8      # back to just after `rw `
+    assert completion_safe_end("by\n  exact ", 11) == 11          # already on whitespace
+    assert completion_safe_end("", 0) == 0
+    assert completion_safe_end("abc", 3) == 0                     # nothing safe at all
+
+
+@pytest.mark.parametrize("text", PROOFS)
+def test_the_safe_prefix_ends_on_whitespace_or_is_empty(tok, text):
+    ids = tok.encode(text)
+    rng = random.Random(3)
+    for _ in range(80):
+        masked = set(rng.sample(range(len(ids)), rng.randint(1, max(1, len(ids) - 1))))
+        frame, mask_at = _frame(ids, masked)
+        try:
+            r = render_partial(frame, NAMES, V, mask_at=mask_at, tokenizer=tok)
+        except EmptyFrame:
+            continue
+        assert not r.prefix or r.prefix[-1].isspace(), f"{r.prefix!r} ends mid-token"

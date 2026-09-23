@@ -81,13 +81,13 @@ from __future__ import annotations
 import re
 import time
 from dataclasses import dataclass
-from typing import Any, Iterable, Sequence
+from typing import Any, Final, Iterable, Sequence
 
 from scmd.lean.ambient import NameUniverse
 from scmd.lean.deps import (Atom, Scopes, ident_atoms, is_tactic_head, lean_atoms,
                             local_binders, namespace_of,
                             parse_opens)
-from scmd.lean.tactics import LineIndex
+from scmd.lean.tactics import LineIndex, Pos, SpanError, tactic_spans
 
 #: What a verdict can be, in the order a campaign cares about.
 OK = "ok"
@@ -219,6 +219,68 @@ class Target:
         return f"{prefix}{stmt}{self.value_sep}{proof}"
 
 
+#: How much of a Lean message body `diagnostics` keeps.
+#:
+#: `errors`'s own bound is 300 and it stays 300, because it is what every committed verdict JSONL
+#: was written with. But 300 truncates mid-sentence on exactly the messages that carry information:
+#: `unsolved goals` prints the goal state, which is routinely longer than that. A partial-state
+#: campaign reads those bodies, so the structured copy keeps more of them.
+MAX_MESSAGE_CHARS: Final[int] = 2000
+
+
+@dataclass(frozen=True)
+class LeanDiagnostic:
+    """One Lean message, with the position `errors` throws away. GAP-M7-003.
+
+    `char` is PROOF-relative — offsets into the candidate, not into the rendered declaration —
+    because every consumer compares it against something in the candidate's own coordinates (a
+    hole, a tactic span, a token). It is -1 when Lean reported a position the rendered source
+    cannot place, which happens and must not be confused with offset 0.
+    """
+
+    severity: str
+    line: int
+    column: int
+    #: -1 when Lean reported no `endPos`. `Message.endPos` is `Option Pos` in the pinned REPL.
+    end_line: int
+    end_column: int
+    char: int
+    data: str
+
+    def as_dict(self) -> dict[str, Any]:
+        return {"severity": self.severity, "line": self.line, "column": self.column,
+                "end_line": self.end_line, "end_column": self.end_column, "char": self.char,
+                "data": self.data}
+
+
+@dataclass(frozen=True)
+class LeanHole:
+    """A `sorry` the elaborator REACHED, and the goal state standing at it.
+
+    The richest thing a partial-state check returns, and it costs nothing: `verify()` already reads
+    `len(reply.sorries)` and discards the payload. `proof_state` is the REPL's own handle — a later
+    `ProofStep` can run a tactic at exactly this state, within the same session.
+
+    NOTE `len(holes)` IS A LOWER BOUND ON THE HOLES RENDERED. The pinned REPL drops a term-mode
+    `sorry` with no expected type, and `pos`/`endPos` are omitted from the JSON when the line is 0.
+    A caller that injected `n` holes and got back fewer has learned something (most often that the
+    block failed to parse), not suffered an error.
+    """
+
+    line: int
+    column: int
+    end_line: int
+    end_column: int
+    char: int
+    goal: str
+    proof_state: int | None
+
+    def as_dict(self) -> dict[str, Any]:
+        return {"line": self.line, "column": self.column, "end_line": self.end_line,
+                "end_column": self.end_column, "char": self.char, "goal": self.goal,
+                "proof_state": self.proof_state}
+
+
 @dataclass(frozen=True)
 class Verdict:
     """Both §3 claims, plus what it took to decide them."""
@@ -238,6 +300,14 @@ class Verdict:
     #: `stage1` when rejected without the REPL, `stage2` otherwise. Only a speed statistic.
     decided_at: str = "stage2"
     elapsed_s: float = 0.0
+    #: GAP-M7-003. Every message the REPL returned, positions kept. Empty on a stage-1 rejection
+    #: and on an infrastructure failure, because in neither case did Lean produce diagnostics.
+    diagnostics: tuple[LeanDiagnostic, ...] = ()
+    #: Every `sorry` the elaborator reached, with its goal state.
+    holes: tuple[LeanHole, ...] = ()
+    #: `(char_start, char_end)` per tactic, PROOF-relative. Free: `all_tactics=True` is already
+    #: requested, and `reply.tactics` is already consumed for `usedConstants`.
+    tactic_char_spans: tuple[tuple[int, int], ...] = ()
 
     @property
     def verified(self) -> bool:
@@ -249,6 +319,25 @@ class Verdict:
         `Lean.trustCompiler` instead of through the kernel. Only `#print axioms` sees that.
         """
         return self.admissible and self.correct and self.axioms_ok
+
+    @property
+    def n_errors(self) -> int:
+        """Error-severity diagnostics. NOT `len(errors)` — that tuple is also used for
+        infrastructure failures, which are ours rather than the candidate's."""
+        return sum(1 for d in self.diagnostics if d.severity == "error")
+
+    @property
+    def first_error_char(self) -> int | None:
+        """Proof-relative offset of the first placeable error, in Lean's own order.
+
+        `None` when there is no error or none could be placed. The doom predicate compares this
+        against a hole position, so an unplaceable error must read as "no evidence" rather than as
+        offset 0 — which is why -1 is filtered here instead of being passed on.
+        """
+        for d in self.diagnostics:
+            if d.severity == "error" and d.char >= 0:
+                return d.char
+        return None
 
     def as_dict(self) -> dict[str, Any]:
         return {"status": self.status, "admissible": self.admissible, "correct": self.correct,
@@ -476,6 +565,58 @@ def _rendered_name(target: Target) -> str:
     return f"{head}.scmd_target" if last and head else "scmd_target"
 
 
+def _char(idx: LineIndex, d: dict[str, Any], proof_start: int, key: str) -> int:
+    """A REPL `Pos` -> a PROOF-relative offset, or -1 if it cannot be placed.
+
+    -1 and not `None`, and not a raise: a message whose position the rendered source cannot resolve
+    is a fact about a candidate that broke the parser, which is the common case here and not an
+    error in us. `SpanError` is caught for the same reason `decode` does not raise on garbage.
+    """
+    pos = d.get(key)
+    if not isinstance(pos, dict) or "line" not in pos:
+        return -1
+    try:
+        return idx.offset(Pos.from_json(pos)) - proof_start
+    except (SpanError, ValueError, KeyError, TypeError):
+        return -1
+
+
+def _diagnostics(reply: Any, idx: LineIndex, proof_start: int) -> tuple[LeanDiagnostic, ...]:
+    """Every message, positions kept. GAP-M7-003's first half.
+
+    Over ALL messages rather than `reply.errors`, because a partial state's warnings are
+    informative — an unused-variable warning is how a hypothesis-style slot that the proof ignored
+    announces itself — and filtering here would make that unrecoverable downstream.
+    """
+    return tuple(
+        LeanDiagnostic(
+            severity=str(m.get("severity", "error")),
+            line=int((m.get("pos") or {}).get("line", -1)),
+            column=int((m.get("pos") or {}).get("column", -1)),
+            end_line=int((m.get("endPos") or {}).get("line", -1)),
+            end_column=int((m.get("endPos") or {}).get("column", -1)),
+            char=_char(idx, m, proof_start, "pos"),
+            data=str(m.get("data"))[:MAX_MESSAGE_CHARS],
+        )
+        for m in reply.messages)
+
+
+def _holes(reply: Any, idx: LineIndex, proof_start: int) -> tuple[LeanHole, ...]:
+    """Every reached `sorry` with its goal state. GAP-M7-003's second half, and the expensive
+    information this whole change exists to stop discarding."""
+    return tuple(
+        LeanHole(
+            line=int((s_.get("pos") or {}).get("line", -1)),
+            column=int((s_.get("pos") or {}).get("column", -1)),
+            end_line=int((s_.get("endPos") or {}).get("line", -1)),
+            end_column=int((s_.get("endPos") or {}).get("column", -1)),
+            char=_char(idx, s_, proof_start, "pos"),
+            goal=str(s_.get("goal", ""))[:MAX_MESSAGE_CHARS],
+            proof_state=(int(s_["proofState"]) if s_.get("proofState") is not None else None),
+        )
+        for s_ in reply.sorries)
+
+
 def verify(proof: str, target: Target, base: Sequence[str], *, session: Any, cache: Any,
            universe: NameUniverse, timeout_s: int = 300,
            skip_stage1: bool = False, check_axioms: bool = True) -> Verdict:
@@ -577,7 +718,20 @@ def verify(proof: str, target: Target, base: Sequence[str], *, session: Any, cac
         status = OK
     else:
         status = INCORRECT
+    # GAP-M7-003: `idx` and `proof_start` are already built above for the admissibility window, and
+    # `reply` already carries every position, goal and tactic span because `all_tactics=True` and
+    # `infotree="full"` were already requested. None of this costs a second REPL round trip — which
+    # is the whole finding: `scmd.eval.harness._localise` re-issues the IDENTICAL command to
+    # recover a subset of it.
+    try:
+        spans = tuple((t.char_start - proof_start, t.char_end - proof_start)
+                      for t in tactic_spans(reply.tactics, code, index=idx, strict=False))
+    except (SpanError, ValueError, KeyError, TypeError):
+        spans = ()
     return Verdict(status=status, admissible=admissible, correct=correct and not n_sorries,
                    axioms_ok=axioms_ok, extra_axioms=extra,
                    outside_base=outside, n_sorries=n_sorries, errors=errs,
+                   diagnostics=_diagnostics(reply, idx, proof_start),
+                   holes=_holes(reply, idx, proof_start),
+                   tactic_char_spans=spans,
                    elapsed_s=time.perf_counter() - t0)

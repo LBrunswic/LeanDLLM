@@ -248,6 +248,37 @@ class GpuConfig:
 
 
 @dataclass(frozen=True)
+class DbConfig:
+    """The denoising-state Postgres, if this host has one. M10.
+
+    `enabled` defaults False and there is NO default host, port or database name, deliberately:
+    the whole point of this file is that a host declares what it has, and a fallback DSN would let
+    a pass on the wrong machine write into the wrong database and say nothing. A host without a
+    `[db]` block has no database, and a selected `db` tier there is a session error rather than a
+    silent skip — the same rule the `lean` tier runs under.
+
+    The cluster is NOT on 5432 on node1. Postgres 18 sits on 5434 there (17 is down on 5436), and
+    probing the default port answers "no server" in a way that reads exactly like "not installed".
+    """
+
+    enabled: bool = False
+    host: str = ""
+    port: int = 0
+    dbname: str = ""
+    user: str = ""
+
+    @property
+    def dsn(self) -> str:
+        """A libpq connection string. No password: the cluster is local and peer/trust-scoped, and
+        a password in a repo-read config is a secret in the repo."""
+        if not self.enabled:
+            raise ValueError(
+                "this host declares no [db] block, so it has no denoising-state database. Add one "
+                "to config/hosts/<host>.toml, or run the pass on a host that has one.")
+        return f"host={self.host} port={self.port} dbname={self.dbname} user={self.user}"
+
+
+@dataclass(frozen=True)
 class HostConfig:
     """The resolved, validated view of one host. Frozen — nothing mutates it after load."""
 
@@ -257,6 +288,7 @@ class HostConfig:
     data_root: Path
     lean: LeanConfig
     gpu: GpuConfig
+    db: DbConfig = field(default_factory=DbConfig)
     cpu_p_cores: str = ""
     cpu_e_cores: str = ""
     ram_gb: float = 0.0
@@ -476,6 +508,7 @@ def _parse(path: Path, host: str) -> HostConfig:
     ln = raw.get("lean", {})
     gp = raw.get("gpu", {})
     dash = raw.get("dashboard", {})
+    dbc = raw.get("db", {})
 
     declared = h.get("name", host)
     if declared != host:
@@ -505,6 +538,13 @@ def _parse(path: Path, host: str) -> HostConfig:
         repl_pool_solo=int(ln.get("repl_pool_solo", 8)),
         sources=_parse_sources(path, ln, home, library_root, mathlib_root),
     )
+    db = DbConfig(
+        enabled=bool(dbc.get("enabled", False)),
+        host=str(dbc.get("host", "")),
+        port=int(dbc.get("port", 0)),
+        dbname=str(dbc.get("dbname", "")),
+        user=str(dbc.get("user", "")),
+    )
     gpu = GpuConfig(
         index=int(gp.get("index", 0)),
         name=str(gp.get("name", "")),
@@ -520,6 +560,7 @@ def _parse(path: Path, host: str) -> HostConfig:
         data_root=_as_path(paths["data_root"], home),
         lean=lean,
         gpu=gpu,
+        db=db,
         cpu_p_cores=str(h.get("cpu_p_cores", "")),
         cpu_e_cores=str(h.get("cpu_e_cores", "")),
         ram_gb=float(h.get("ram_gb", 0.0)),
