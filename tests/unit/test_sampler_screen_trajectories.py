@@ -120,12 +120,12 @@ def test_the_provenance_names_everything_the_ingest_needs(tmp_path):
                            policy="", ablation="headline", fixed_k=0, decode_contract="",
                            split="file")
     prov = mod.trajectory_provenance(
-        args, cfg=SimpleNamespace(name="node1"), spec=SimpleNamespace(seed=11),
+        args, cfg=SimpleNamespace(name="node1"), spec=SimpleNamespace(seed=11, tokenizer="ms16k"),
         meta=SimpleNamespace(step=100, config_resolved={"objective": {"pad_weight": 0.5}}),
         model=model, src=src, seed=5, n_targets=3)
     assert prov["checkpoint"] == {**prov["checkpoint"], "run": "r1", "step": 100, "arm": "scmd",
                                   "vocab_size": V, "objective": {"pad_weight": 0.5},
-                                  "config_path": "configs/tiny.toml"}
+                                  "config_path": "configs/tiny.toml", "tokenizer": "ms16k"}
     assert prov["corpus"]["corpus_id"] == "cid" and prov["corpus"]["seed"] == 3
     # The ASSEMBLY seed is the config's, not the sampling seed — the two differ under --seed.
     assert prov["assembly"] == {"seed": 11, "epoch": 0, "example_id": "corpus_row"}

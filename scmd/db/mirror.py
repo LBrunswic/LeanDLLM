@@ -22,12 +22,15 @@ from __future__ import annotations
 
 import json
 import sqlite3
+import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, TextIO
 
-from scmd.common.ids import sha256_file
-from scmd.db.psql import tsv_line
+from scmd.common.ids import git_sha, sha256_file
+from scmd.db.psql import q, run_script, sql_text, tsv_line
+
+_REPO = Path(__file__).resolve().parents[2]
 
 
 class MirrorRefused(ValueError):
@@ -134,6 +137,48 @@ def write_lookup_tsv(src: MirrorSource, out: TextIO) -> int:
     finally:
         con.close()
     return n
+
+
+def already_loaded(port: int, dbname: str, corpus_id: str) -> bool:
+    return bool(sql_text(port, dbname, f"SELECT 1 FROM corpus WHERE corpus_id = {q(corpus_id)};",
+                         tuples=True).strip())
+
+
+def load_mirror(src: MirrorSource, *, port: int, dbname: str, workdir: Path) -> dict:
+    """Write the COPY files, then run ONE transaction. Returns what was loaded."""
+    if already_loaded(port, dbname, src.corpus_id):
+        raise MirrorRefused(f"{src.shard_name} ({src.corpus_id[:16]}) is already mirrored in "
+                            f"{dbname}. Refusing to overwrite a mirror runs may point at.")
+    t0 = time.time()
+    rows_tsv, lookup_tsv = workdir / "corpus_row.tsv", workdir / "corpus_lookup.tsv"
+    with rows_tsv.open("w", encoding="utf-8") as fh:
+        n = write_rows_tsv(src, fh)
+    with lookup_tsv.open("w", encoding="utf-8") as fh:
+        n_lookup = write_lookup_tsv(src, fh)
+    t_tsv = time.time() - t0
+
+    cols = ", ".join(["corpus_id", *(f'"{c}"' for c in src.columns)])
+    cid = q(src.corpus_id)
+    script = workdir / "load.sql"
+    script.write_text(
+        "INSERT INTO corpus (corpus_id, shard_name, n_rows, decls_sha256, manifest_json, "
+        "atlas_meta, loaded_by) VALUES ("
+        f"{cid}, {q(src.shard_name)}, {src.n_rows}, {q(src.decls_sha256)}, "
+        f"{q(json.dumps(src.manifest, sort_keys=True))}::jsonb, "
+        f"{q(json.dumps(src.atlas_meta, sort_keys=True))}::jsonb, {q(git_sha(_REPO))});\n"
+        f"\\copy corpus_row ({cols}) FROM '{rows_tsv}'\n"
+        f"\\copy corpus_lookup (corpus_id, column_name, code, value) FROM '{lookup_tsv}'\n"
+        "DO $$ DECLARE got bigint; BEGIN\n"
+        f"  SELECT count(*) INTO got FROM corpus_row WHERE corpus_id = {cid};\n"
+        f"  IF got <> {src.n_rows} THEN\n"
+        f"    RAISE EXCEPTION 'mirror holds % rows, the manifest says {src.n_rows}', got;\n"
+        "  END IF; END $$;\n"
+        f"SELECT count(*) FROM corpus_row WHERE corpus_id = {cid};\n",
+        encoding="utf-8")
+    out = run_script(port, dbname, script)
+    return {"corpus_id": src.corpus_id, "shard": src.shard_name, "rows": n,
+            "rows_in_db": int(out.strip().splitlines()[-1]), "lookup_rows": n_lookup,
+            "tsv_s": round(t_tsv, 1), "total_s": round(time.time() - t0, 1)}
 
 
 def write_synthetic_shard(shard: Path, n: int, *, corpus_id: str = "synthetic-mirror") -> Path:

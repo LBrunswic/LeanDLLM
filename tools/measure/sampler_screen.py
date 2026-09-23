@@ -428,6 +428,10 @@ def trajectory_provenance(args: Any, *, cfg: Any, spec: Any, meta: Any, model: A
                        "arm": args.arm,
                        "objective": dict(meta.config_resolved.get("objective") or {}),
                        "vocab_size": int(model.cfg.vocab_size),
+                       # The MODEL's tokenizer: its vocab_size is where pointer ids begin, and for
+                       # s29 it is ms32k over an ms16k shard (GAP-RUNS-016). The ingest renders
+                       # frames with it.
+                       "tokenizer": str(spec.tokenizer),
                        "params": int(sum(p.numel() for p in model.parameters()))},
         "corpus": {"corpus_id": man.corpus_id, "shard": shard_dir.name,
                    "manifest_sha256": sha256_file(shard_dir / "manifest.json"),
