@@ -699,6 +699,14 @@ def _bincount_rows(np: Any, arr: Any, off: Any, rowmask: Any | None, minlength: 
     return h
 
 
+def slot_offsets(lens: Any) -> Any:
+    """`[0, l0, l0+l1, ...]` as int64. `np.cumsum` of the stored uint16 lengths is uint64, and
+    concatenating that with a Python `0` promotes to float64 — which `np.repeat` then refuses. The
+    first full run died on exactly this; the smoke run never reached the branch."""
+    np = _np()
+    return np.concatenate((np.zeros(1, np.int64), np.cumsum(lens, dtype=np.int64)))
+
+
 def cmd_usage(a: argparse.Namespace) -> int:
     np = _np()
     from tokenizers import Tokenizer
@@ -744,8 +752,8 @@ def cmd_usage(a: argparse.Namespace) -> int:
     isfirst[first] = True
     slot_lens = np.asarray(r._a["premise_len"])
     if len(slot_lens) == len(ph):
-        H["premise_distinct/all"] = _bincount_rows(
-            np, r._a["premise"], np.concatenate(([0], np.cumsum(slot_lens))), isfirst, 1 << 16)[:V]
+        H["premise_distinct/all"] = _bincount_rows(np, r._a["premise"], slot_offsets(slot_lens),
+                                                   isfirst, 1 << 16)[:V]
         res["premise_distinct_slots"] = int(isfirst.sum())
     # the randomised-name stream (every slot's NAME, never stored in the shard)
     from scmd.data.names import NamePool

@@ -107,6 +107,15 @@ def test_vectorised_keep_is_geometry_selection():
         assert np.flatnonzero(mask).tolist() == kept
 
 
+def test_slot_offsets_stay_integer_on_the_stored_uint16_lengths():
+    """The first full run's failure: uint16 cumsum -> uint64, + [0] -> float64, np.repeat refuses."""
+    np = pytest.importorskip("numpy")
+    lens = np.asarray([3, 0, 5, 248], np.uint16)
+    off = vs.slot_offsets(lens)
+    assert off.dtype == np.int64 and off.tolist() == [0, 3, 3, 8, 256]
+    assert np.repeat(np.asarray([True, False, True, True]), np.diff(off)).sum() == 256
+
+
 def test_pilot_g2_reproduces_the_s44_parameter_count():
     """`PILOT_G2` is not on this branch; the rebuild must be the same model at ms16k."""
     assert vs.pilot_g2(16384).expected_params() == 47_412_225
