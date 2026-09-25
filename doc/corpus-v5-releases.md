@@ -257,12 +257,30 @@ question — v5c's boundary comes from `--host node1-v5`, an unstamped deps file
 addition leaves its row emitted with the name spelled — to the maintainer. `build_v5c.sh v5c` is
 written and not launched.
 
-**A separate defect the audit exposed, already in v5b and out of v5c's scope:** `in_base_unpointed`
-reads 23% of rows — a BASE premise written out with no pointer. Two mechanisms, both in
+**A second defect the audit exposed, already in v5b — routed into v5c by the corpus-master session
+the same day.** `in_base_unpointed` read 23% of rows: a premise that IS in BASE written out with no
+pointer, which the model sees exactly as it sees a missing one. Two mechanisms, both in
 `scmd/tok/align.py:dep_occurrences`: every FLT theorem shim writes `@_root_.P2MW…solution` and the
-suffix map never strips `_root_.` (all 29,078 shims have their only premise spelled); and
+suffix map never strips `_root_.` (all 29,078 shims had their only premise spelled); and
 generalised field notation on a constant (`Subgroup.mem_comap.mp`, `mul_eq_zero.mp`) lexes as one
-dotted atom the suffix map cannot match.
+dotted atom the suffix map cannot match. `build --pointer-rules v2` (`scmd.tok.align.POINTER_RULES`)
+points both — `_root_.` and the projection stay as written text, the projection rule fires only when
+`used_constants` charges the prefix's dep and not the whole dotted name, never on a local — and
+folds `labels = dep_indexed_v2` into `corpus_id`. Re-measured on the same keep list (mini_B2,
+`corpus_id fedef0cf…`, 530 `_root_` + 1,178 projection occurrences recovered):
+
+| `in_base_unpointed` | A: original | B: patched | **B2: patched + v2** |
+|---|---:|---:|---:|
+| all rows | 23.1% | 23.9% | **3.8%** |
+| theorem shims | 100% | 100% | **0%** |
+| flagship solutions | 22.2% | 22.3% | 1.9% |
+| P2M helpers | 12.8% | 13.3% | 1.4% |
+| mathlib | 13.0% | 13.9% | 9.3% |
+
+`render_exact_frac` over the same keep list (S5's pass, `scmd/tok/corpus.py:run`, now run at the
+build's own `k_max` — it had rendered at the frozen 64 and counted every wider row an error):
+**0.998818 / 0.998849 / 0.998849**, zero render errors; the same 5 proofs mismatch in all three arms,
+the original deps included, so the residue is the v5 population's, not the patch's or v2's.
 
 ## Beyond v5c — the sources the 5x target needs
 
