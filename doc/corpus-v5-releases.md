@@ -326,6 +326,29 @@ it includes the patch's own refusals (13,187 `Definitions` unrenderable corpus-w
 lexer never resolved. A patch drawn from these references instead of lexer atoms is the natural
 successor to option 2, and goes to the maintainer with the v5c decision.
 
+### Render before declaring ambient — the refused environment-only names (2026-09-25)
+
+The maintainer's ruling (constitution amendment row 3 / Article 12): a corpus may DECLARE ambient
+constants, but only what cannot be rendered is declared. The patch's 20,429 unrenderable refusals were
+5,113 distinct constants with no `records.jsonl` row (1,356 public `Definitions`-class, 3,757 private
+helpers). `tools/corpus/v5_bank.py` (S7b's defeq-verified ladder, per-chunk module scope) now also
+opens EVERY private of a chunk's modules (`open private … from M`, measured to persist across REPL
+commands) and refuses a printed `✝` by name. node1, 8 workers, `nice -n 10`, 48 chunks, **24 min**,
+`/data/scmd/data/v5c/bank_v5c/` (with `REPORT.json`):
+
+| class | names | rendered | failed | refused citations recovered |
+|---|---:|---:|---:|---:|
+| public (`Definitions`) | 1,356 | **1,330 (98.1%)** | 26 | 13,045 / 13,187 (98.9%) |
+| private helpers | 3,757 | **3,618 (96.3%)** | 139 | 7,052 / 7,242 (97.4%) |
+
+Rungs: root 3,555 · fix 851 · explicit 228 · analyzeI 199 · analyze 115. The **165 failures are the
+declared-ambient candidates** (kinds: 79 other elaboration errors — mostly `invalid binder annotation`
+and universe metavariables —, 41 no `#check` reply, 25 an inaccessible `✝` left, 17 `failed to
+synthesize Fintype …`, 3 type mismatch); the largest by rows is
+`AutomorphicForm.CuspidalSpectrum.toCuspSubcarrier_apply_coe` at 34. **Depth-2 edges:** 2,441 of the
+3,618 rendered private slots name 3,745 OTHER privates of their module (2,943 distinct) — a view that
+presents such a slot must also carry the privates its text names, or declare them.
+
 ## Beyond v5c — the sources the 5x target needs
 
 *(This heading read "v5c and beyond" until 2026-09-25, when the maintainer gave the name v5c to the
