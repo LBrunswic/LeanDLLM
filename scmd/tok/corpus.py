@@ -335,7 +335,11 @@ def run(records_path: str | Path, deps_path: str | Path, tokenizers: dict[str, A
                 st.n_canonicalised += canon != proof
                 ids = gold_labels(proof, da.occurrences, slots, primary, primary.vocab_size,
                                   base_names=base_names)
-                if render_proof(ids, base_names, primary.vocab_size, tokenizer=primary) == canon:
+                # `k_max` passed through: `render_proof` defaults to the frozen K_MAX = 64 and refuses
+                # a pointer past it, so at a wide geometry (v5b's k_max = 208) every row with more
+                # than 64 premises read as a render ERROR — found 2026-09-25 measuring v5c.
+                if render_proof(ids, base_names, primary.vocab_size, tokenizer=primary,
+                                k_max=k_max) == canon:
                     st.n_render_exact += 1
                 elif len(st.examples) < 20:
                     st.examples.append({"name": decl["full_name"], "why": "render mismatch",
