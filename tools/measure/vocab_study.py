@@ -378,6 +378,7 @@ def _paths(out: Path) -> dict[str, Path]:
             "premise_trunc": ex / "premise.trunc.npy", "meta": ex / "extract.json",
             "fits": out / "fits", "usage": out / "usage.json", "alphabet": out / "alphabet.json",
             "sweep": out / "sweep.json", "finalists": out / "finalists.json",
+            "repair": out / "alphabet_repair.json",
             "report": out / "report.json"}
 
 
@@ -681,6 +682,47 @@ def cmd_alphabet(a: argparse.Namespace) -> int:
     return 0
 
 
+# ══ repair — what each candidate's alphabet is missing ═══════════════════════════════════════════
+def cmd_repair(a: argparse.Namespace) -> int:
+    """Characters of the decoded corpus each candidate cannot represent.
+
+    A fit keeps the characters its text holds at least `ALPHABET_MIN_COUNT` times (S4's rule), so a
+    rarer character becomes `<unk>`. Adding it back to the alphabet changes NO token count — no merge
+    was learned over a character the fit never kept, so it costs one token either way — and makes
+    the tokenizer as lossless on v5b as ms16k. The repair's price is therefore exactly one vocabulary
+    entry per missing character, and `select_points` charges it.
+    """
+    from scmd.tok.artifacts import artifact_path
+    out = Path(a.out)
+    P = _paths(out)
+    cnt: Counter = Counter()
+    for s in ("target", "premise", "proof"):
+        with P[s].open(encoding="utf-8") as fh:
+            for line in fh:
+                cnt.update(line[:-1].replace(UNK_TEXT, ""))
+    docs = {"ref": read_json(artifact_path(REF_KEY))}
+    for f in sorted(P["fits"].glob("*.json")):
+        if not f.name.endswith(".meta.json"):
+            docs[f.stem] = read_json(f)
+    per: dict[str, Any] = {}
+    for k, d in docs.items():
+        _, alpha = merge_table(d)
+        inv = {i: t for t, i in d["model"]["vocab"].items()}
+        chars = {inv[i].replace("\u2581", " ") for i in alpha}
+        missing = {c: n for c, n in cnt.items() if c not in chars}
+        per[k] = {"alphabet": len(alpha), "missing_chars": len(missing),
+                  "missing_occurrences": sum(missing.values()),
+                  "alphabet_unused_in_v5b": sum(1 for c in chars if cnt.get(c, 0) == 0),
+                  "missing_top": dict(sorted(missing.items(), key=lambda kv: -kv[1])[:20])}
+    res = {"_doc": "NOT A GATED MEASUREMENT — alphabet repair cost per candidate (vocab_study.py repair)",
+           "provenance": provenance(), "corpus_distinct_chars": len(cnt),
+           "corpus_chars": sum(cnt.values()), "per_curve": per}
+    write_json(P["repair"], res)
+    log(f"repair: {len(cnt)} distinct characters; " + ", ".join(
+        f"{k} +{v['missing_chars']}" for k, v in per.items()))
+    return 0
+
+
 # ══ usage — Part 1 ═══════════════════════════════════════════════════════════════════════════════
 def _bincount_rows(np: Any, arr: Any, off: Any, rowmask: Any | None, minlength: int) -> Any:
     """`bincount` over the ids of the rows `rowmask` selects, chunked so no int64 copy of a 90M-id
@@ -899,6 +941,20 @@ def _fit_mask(rows: Mapping[str, Any], pop: str, parity: str, math_id: int) -> A
         m &= rows["parity"] == int(parity)
     if pop == "math":
         m &= rows["lib"] == math_id
+    if pop == "bal":
+        # mathlib and FLT at equal character mass: every mathlib row, and FLT rows with exact-duplicate
+        # statements removed first (the same helper re-proved across problems), then subsampled
+        np = _np()
+        is_math = rows["lib"] == math_id
+        chars = rows["raw_t"] + rows["raw_p"] + rows["raw_y"]
+        mm, fm = m & is_math, m & ~is_math
+        idx = np.flatnonzero(fm)
+        _, first = np.unique(rows["rest_hash"][idx], return_index=True)
+        fm = np.zeros_like(fm)
+        fm[idx[first]] = True
+        keep_p = min(1.0, float(chars[mm].sum()) / max(1.0, float(chars[fm].sum())))
+        fm &= np.random.default_rng(ROW_SEED + 2).random(len(fm)) < keep_p
+        m = mm | fm
     return m
 
 
@@ -1220,6 +1276,12 @@ def cmd_sweep(a: argparse.Namespace) -> int:
     del cols
     log(f"reconciliation (stored ms16k lengths, all rows): {recon}")
     curves = [c for c in a.curves.split(",") if c]
+    prior = read_json(P["sweep"]) if a.append and P["sweep"].is_file() else None
+    if prior is not None:
+        have = {p["curve"] for p in prior["points"]}
+        curves = [c for c in curves if c not in have]
+        # the reference at 16,384 anchors iso-geometry and the K mix: re-measured, not re-recorded
+        curves = ["ref"] + curves
     docs = curve_docs(out, [c for c in curves if c != "ref-pruned"])
     if "ref-pruned" in curves:
         docs["ref-pruned"] = read_json(P["fits"] / "ref-pruned.json")
@@ -1234,6 +1296,8 @@ def cmd_sweep(a: argparse.Namespace) -> int:
         ladder = [full_v] if nm == "ref-pruned" else [v for v in LADDER if base < v <= full_v]
         if nm == "ref" and SHARD_V not in ladder:
             ladder.append(SHARD_V)
+        if nm == "ref" and prior is not None:
+            ladder = [SHARD_V]
         for v in sorted(set(ladder)):
             t1 = time.time()
             tok = Tokenizer.from_str(json.dumps(d if v == full_v else truncate_doc(d, v)))
@@ -1266,6 +1330,14 @@ def cmd_sweep(a: argparse.Namespace) -> int:
         if iso.get("feasible") and ref_iso.get("feasible"):
             iso["rel_cost_vs_ref_iso"] = iso["cost"] / ref_iso["cost"]
     g2 = pilot_g2(SHARD_V)
+    if prior is not None:
+        new = [p for p in points if p["curve"] != "ref"]
+        prior["points"].extend(new)
+        prior.setdefault("appended", []).append({"provenance": provenance(),
+                                                 "curves": sorted({p["curve"] for p in new})})
+        write_json(P["sweep"], prior)
+        log(f"appended {len(new)} points to {P['sweep']}")
+        return 0
     res = {"_doc": "NOT A GATED MEASUREMENT — Part 2, the V <-> chars/token frontier (vocab_study.py "
                    "sweep)", "provenance": provenance(), "reconciliation_all_rows": recon,
            "k_mix_G2_Y": {str(k): v for k, v in mix.items()},
@@ -1335,7 +1407,7 @@ def name_probe(doc: Mapping[str, Any], taken: set[str]) -> dict[str, Any]:
     return out
 
 
-def select_points(sweep: Mapping[str, Any]) -> dict[str, Any]:
+def select_points(sweep: Mapping[str, Any], repair: Mapping[str, Any] | None = None) -> dict[str, Any]:
     """The selection rules, pre-stated in the plan before any sweep number existed.
 
     A: the smallest V (per fit curve) whose chars/token on E_math ∪ E_flt pooled is no worse than
@@ -1345,6 +1417,11 @@ def select_points(sweep: Mapping[str, Any]) -> dict[str, Any]:
        Span alignment and the name pool are checked afterwards (`finalists`).
     B: V = 16,384 on every fit curve, for the yield and cost read-out.
     C: the knee — the first V on each curve where doubling V buys < 3% chars/token on Y.
+
+    DISCLOSED AFTER THE SWEEP: no fit meets A's `<unk>` condition as stated, because S4's alphabet
+    rule (>= 20 occurrences) leaves each fit 64-180 characters short of the corpus. The repair
+    (`cmd_repair`) adds them back and changes no token count, so `A` is read with the condition met
+    by repair, and `A_repaired_v` charges the added entries: it is the vocabulary size actually paid.
     """
     pts = sweep["points"]
     ref = next(p for p in pts if p["curve"] == "ref" and p["v"] == SHARD_V)
@@ -1352,16 +1429,20 @@ def select_points(sweep: Mapping[str, Any]) -> dict[str, Any]:
                                    "E_all": ref["E_all"]["cpt"]["all"], "unk": ref["unk"]}}
     for curve in sorted({p["curve"] for p in pts} - {"ref", "ref-pruned"}):
         cps = sorted((p for p in pts if p["curve"] == curve), key=lambda p: p["v"])
+        n_fix = int(((repair or {}).get("per_curve", {}).get(curve) or {}).get("missing_chars", 0))
+        unk_ok_raw = [p["v"] for p in cps if p["unk"] <= ref["unk"]]
         ok = [p["v"] for p in cps
               if p["E_all"]["cpt"]["all"] >= ref["E_all"]["cpt"]["all"]
               and p["E_math"]["cpt"]["all"] >= 0.98 * ref["E_math"]["cpt"]["all"]
-              and p["unk"] <= ref["unk"]]
+              and (p["unk"] <= ref["unk"] or repair is not None)]
         knee = None
         for p, q in zip(cps, cps[1:]):
             if q["v"] == 2 * p["v"] and q["Y"]["cpt"]["all"] < 1.03 * p["Y"]["cpt"]["all"]:
                 knee = p["v"]
                 break
-        out[curve] = {"A_candidates": ok, "A": ok[0] if ok else None, "B": SHARD_V, "C_knee": knee}
+        out[curve] = {"A_candidates": ok, "A": ok[0] if ok else None, "B": SHARD_V, "C_knee": knee,
+                      "unk_ok_without_repair": unk_ok_raw, "repair_entries": n_fix,
+                      "A_repaired_v": (ok[0] + n_fix) if ok else None}
     return out
 
 
@@ -1380,7 +1461,10 @@ def cmd_finalists(a: argparse.Namespace) -> int:
     P = _paths(out)
     t0 = time.time()
     sweep = read_json(P["sweep"])
-    sel = select_points(sweep)
+    repair = read_json(P["repair"]) if P["repair"].is_file() else None
+    sel = select_points(sweep, repair)
+    prior = read_json(P["finalists"]) if a.append and P["finalists"].is_file() else None
+    done = {(p["curve"], p["v"]) for p in (prior or {}).get("points", ())}
     cfg = load_host_config(None)
     taken = set(NameUniverse.load(Path(cfg.data_root) / "lean" / "env_names_v1.tsv").modules)
     split = seed0_split(Path(cfg.lean.mathlib_root))
@@ -1401,6 +1485,8 @@ def cmd_finalists(a: argparse.Namespace) -> int:
                            "provenance": provenance(), "selection": sel, "points": []}
     all_rows = np.arange(lim)
     for curve, v, full_yield in want:
+        if (curve, v) in done:
+            continue
         d = docs[curve]
         dv = d if v == len(d["model"]["vocab"]) else truncate_doc(d, v)
         t1 = time.time()
@@ -1422,7 +1508,9 @@ def cmd_finalists(a: argparse.Namespace) -> int:
             "names": names, "yields_all_rows": ya, "wall_s": round(time.time() - t1, 1)})
         log(f"finalist {curve}@{v}: span {bench['alignment']['exact_frac']}, names "
             f"{names['capped8']}" + (f", G2 {ya['G2']['kept']:,}" if ya else ""))
-    ref_span = res["points"][0]["bench"]["span_exact"]
+    if prior is not None:
+        res["points"] = prior["points"] + res["points"]
+    ref_span = next(p for p in res["points"] if p["curve"] == "ref")["bench"]["span_exact"]
     for p in res["points"]:
         p["passes"] = {"span_exact_vs_ref": p["bench"]["span_exact"] >= ref_span - SPAN_TOL,
                        "names_fit_8": bool(p["names"]["capped8"]["ok"])}
@@ -1494,10 +1582,11 @@ def cmd_report(a: argparse.Namespace) -> int:
     sweep = read_json(P["sweep"])
     fin = read_json(P["finalists"]) if P["finalists"].is_file() else None
     fits = {p.stem.removesuffix(".meta"): read_json(p) for p in sorted(P["fits"].glob("*.meta.json"))}
+    repair = read_json(P["repair"]) if P["repair"].is_file() else None
     rep = {"_doc": "NOT A GATED MEASUREMENT — the vocabulary-size study of corpus_v5b; "
                    "doc/vocab-size-study-*.md is the reading",
            "provenance": provenance(), "extract": ext, "fits": fits,
-           "selection": select_points(sweep)}
+           "selection": select_points(sweep, repair), "repair": repair}
     if usage:
         rep["usage"] = {k: v for k, v in usage.items() if k != "rank_frequency"}
     if alpha:
@@ -1537,7 +1626,7 @@ def cmd_report(a: argparse.Namespace) -> int:
               "reconciliation_all_rows": sweep["reconciliation_all_rows"],
               "k_mix_G2_Y": sweep["k_mix_G2_Y"],
               "pilot_g2_params_at_ms16k": sweep["pilot_g2_params_at_ms16k"],
-              "frontier": rep["frontier"], "selection": rep["selection"],
+              "frontier": rep["frontier"], "selection": rep["selection"], "repair": repair,
               "finalists": rep.get("finalists")}
         if fx.get("usage"):
             fx["usage"] = {k: v for k, v in fx["usage"].items()
@@ -1592,10 +1681,11 @@ def render_md(rep: Mapping[str, Any]) -> str:
 #: The dataviz reference palette's first four categorical slots, in its fixed order (validated
 #: 2026-09-24 with its `validate_palette.js`: adjacent CVD dE >= 9.1, normal-vision >= 22.9; slots 3
 #: and 4 sit below 3:1 on the surface, so every line carries a direct label and the doc a table).
-SERIES = ("#2a78d6", "#eb6834", "#1baf7a", "#eda100")
+SERIES = ("#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4")
 SURFACE, INK, INK2, GRID = "#fcfcfb", "#0b0b0b", "#52514e", "#e4e3df"
 CURVE_LABEL = {"ref": "ms16k / ms32k (as shipped)", "mix-p0": "fit: v5b as trained",
-               "math-pall": "fit: v5b mathlib rows", "slot-p0": "fit: what the encoder reads"}
+               "math-pall": "fit: v5b mathlib rows", "slot-p0": "fit: what the encoder reads",
+               "bal-pall": "fit: mathlib + FLT, equal mass"}
 
 
 def _style(plt: Any) -> None:
@@ -1651,7 +1741,8 @@ def cmd_plot(a: argparse.Namespace) -> int:
 
     # 2 · the frontier, two small multiples sharing the series colours
     pts = rep["frontier"]
-    curves = [c for c in ("ref", "mix-p0", "math-pall", "slot-p0") if any(p["curve"] == c for p in pts)]
+    curves = [c for c in ("ref", "mix-p0", "math-pall", "slot-p0", "bal-pall")
+              if any(p["curve"] == c for p in pts)]
     ref16 = next(p for p in pts if p["curve"] == "ref" and p["v"] == SHARD_V)
     fig, axes = plt.subplots(1, 2, figsize=(10.0, 4.2), dpi=160)
     for ax, (key, title) in zip(axes, (("E_math_cpt", "mathlib: S4-holdout rows"),
@@ -1698,24 +1789,30 @@ def main(argv: Sequence[str] | None = None) -> int:
     u.add_argument("--shard", default="/data/scmd/shards/corpus_v5b_fam")
     f = sub.add_parser("fit")
     f.add_argument("--out", required=True)
-    f.add_argument("--pop", choices=("mix", "math", "slot"), required=True)
+    f.add_argument("--pop", choices=("mix", "math", "slot", "bal"), required=True)
     f.add_argument("--parity", choices=("0", "1", "all"), default="0")
     f.add_argument("--name", default="")
     f.add_argument("--check-trunc", action="store_true")
     s = sub.add_parser("sweep")
     s.add_argument("--out", required=True)
-    s.add_argument("--curves", default="ref,ref-pruned,mix-p0,mix-p1,math-pall,slot-p0")
+    s.add_argument("--curves", default="ref,ref-pruned,mix-p0,mix-p1,math-pall,slot-p0,bal-pall")
+    s.add_argument("--append", action="store_true",
+                   help="measure only curves absent from sweep.json and add them")
     fi = sub.add_parser("finalists")
     fi.add_argument("--out", required=True)
     fi.add_argument("--skip", default="mix-p1", help="curves that are controls, not candidates")
+    fi.add_argument("--append", action="store_true", help="probe only points absent from finalists.json")
     r = sub.add_parser("report")
     r.add_argument("--out", required=True)
     r.add_argument("--fixture", default="")
+    rp = sub.add_parser("repair")
+    rp.add_argument("--out", required=True)
     p = sub.add_parser("plot")
     p.add_argument("--out", required=True)
     p.add_argument("--figdir", required=True)
     a = ap.parse_args(argv)
     return {"extract": cmd_extract, "alphabet": cmd_alphabet, "usage": cmd_usage, "fit": cmd_fit,
+            "repair": cmd_repair,
             "sweep": cmd_sweep, "finalists": cmd_finalists, "report": cmd_report,
             "plot": cmd_plot}[a.cmd](a)
 
