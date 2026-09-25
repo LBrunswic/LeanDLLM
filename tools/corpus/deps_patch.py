@@ -163,6 +163,13 @@ def main() -> int:
         decisions, ledger = decide_all(rows(), classes, typed=typed, bank=bank,
                                        positions=positions, k_max=a.k_max)
     n = rewrite(a.deps, a.out, decisions)
+    # The refusals, per declaration: a refused name stays SPELLED in a row that is still emitted,
+    # which is the residual the shard audit (`cited_outside_base.py --refused`) counts.
+    with Path(str(a.out) + ".refused.jsonl").open("w", encoding="utf-8") as fr:
+        for (mod, name), d in sorted(decisions.items()):
+            if d.refused:
+                fr.write(json.dumps({"n": name, "mod": mod, "refused": d.refused},
+                                    ensure_ascii=False) + "\n")
     import hashlib
     meta = {"by": PATCH_VERSION, "deps_in": str(a.deps),
             "deps_in_sha256": hashlib.sha256(a.deps.read_bytes()).hexdigest(),

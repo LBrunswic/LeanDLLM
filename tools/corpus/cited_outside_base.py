@@ -39,22 +39,41 @@ from scmd.lean.ambient import NameUniverse       # noqa: E402
 _G: dict = {}
 
 
-def load_context(shard: Path, atlas: Path | None, deps: Path | None, n: int) -> list[pa.RowContext]:
-    """One `RowContext` per shard row, positionally — `decls.txt` repeats names, so never by name."""
+def load_context(shard: Path, atlas: Path | None, deps: Path | None, n: int, *,
+                 by_name: bool = False) -> list[pa.RowContext]:
+    """One `RowContext` per shard row, positionally — `decls.txt` repeats names, so never by name.
+
+    `by_name` is the NAMED DEGRADATION for a shard with no atlas of its own (a mini build): the
+    context is borrowed from another shard's atlas by declaration name, first row wins. Wrong on a
+    duplicated name (0.5% of v5b's rows), which is why it is a flag and never a default."""
     mods = [""] * n
     groups = ["ALL"] * n
     splits = [-1] * n
+    names = (shard / "decls.txt").read_text(encoding="utf-8").split("\n")
     if atlas is not None and atlas.is_file():
         db = sqlite3.connect(f"file:{atlas}?mode=ro", uri=True)
-        for row, lib, role, mod, sf in db.execute(
-                "SELECT row, library_s, role, module_s, split_file FROM rows"):
-            if 0 <= row < n:
-                mods[row], groups[row], splits[row] = mod or "", f"{lib}/{role}", int(sf)
+        q = db.execute("SELECT row, decl, library_s, role, module_s, split_file FROM rows")
+        if by_name:
+            ctx: dict[str, tuple] = {}
+            for _row, decl, lib, role, mod, sf in q:
+                ctx.setdefault(decl, (mod or "", f"{lib}/{role}"))
+            for i in range(n):
+                if names[i] in ctx:
+                    mods[i], groups[i] = ctx[names[i]]
+            if (shard / "splits.json").is_file():
+                asg = (json.loads((shard / "splits.json").read_text(encoding="utf-8")) or {}
+                       ).get("assignment") or {}
+                for i in range(n):
+                    a = (asg.get(names[i]) or {}).get("file")
+                    splits[i] = -1 if a is None else (0 if a == "train" else 1)
+        else:
+            for row, _decl, lib, role, mod, sf in q:
+                if 0 <= row < n:
+                    mods[row], groups[row], splits[row] = mod or "", f"{lib}/{role}", int(sf)
     deps_of: dict[str, tuple[str, ...]] = {}
     if deps is not None:
         from scmd.tok.corpus import load_deps     # the build's own reader: name-keyed, last wins
         deps_of = load_deps(deps)
-    names = (shard / "decls.txt").read_text(encoding="utf-8").split("\n")
     return [pa.RowContext(module=mods[i], group=groups[i], split_file=splits[i],
                           deps=deps_of.get(names[i], ())) for i in range(n)]
 
@@ -76,6 +95,12 @@ def main() -> int:
                     help="the premise boundary to audit against; v5: Mathlib.,P2M.,Definitions.,Theorems.")
     ap.add_argument("--atlas", type=Path, help="default: <shard>/atlas.sqlite when present")
     ap.add_argument("--deps", type=Path, help="the deps.jsonl the shard was built from")
+    ap.add_argument("--atlas-by-name", action="store_true",
+                    help="borrow --atlas's context by declaration NAME (a mini build has no atlas "
+                         "of its own; wrong on duplicated names, so never the default)")
+    ap.add_argument("--refused", type=Path,
+                    help="deps_patch.py's `<out>.refused.jsonl`: count rows that still spell a "
+                         "constant the patch REFUSED (the residual a patch cannot remove)")
     ap.add_argument("--sample", type=int, default=0, help="audit a seeded draw of N rows (0 = all)")
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--workers", type=int, default=min(16, os.cpu_count() or 1))
@@ -91,12 +116,19 @@ def main() -> int:
               u=NameUniverse.load(a.names, premise_prefixes=prefixes))
     n = len(reader)
     atlas = a.atlas or (a.shard / "atlas.sqlite")
-    _G["ctx"] = load_context(a.shard, atlas, a.deps, n)
+    _G["ctx"] = load_context(a.shard, atlas, a.deps, n, by_name=a.atlas_by_name)
     rows = list(range(n))
     if a.sample and a.sample < n:
         rows = sorted(random.Random(a.seed).sample(rows, a.sample))
     chunks = [rows[j:j + 1000] for j in range(0, len(rows), 1000)]
     audit = pa.ShardAudit()
+    refused: dict[str, set[str]] = {}
+    if a.refused:
+        with a.refused.open(encoding="utf-8") as fh:
+            for line in fh:
+                r = json.loads(line)
+                refused.setdefault(r["n"], set()).update(r["refused"])
+    n_rows_refused = 0
     counts = None
     if a.row_counts:
         import numpy as np
@@ -105,12 +137,17 @@ def main() -> int:
         for res in pool.imap_unordered(_work, chunks):
             for i, n_ptr, f in res:
                 audit.add(_G["ctx"][i], n_ptr, f)
+                if refused:
+                    mine = refused.get(reader.decls[i], set())
+                    hit = {x.name for x in f if not x.in_base and x.name in mine}
+                    n_rows_refused += bool(hit)
                 if counts is not None:
                     counts[i] = min(65535, len({x.name for x in f if not x.in_base}))
     summ = {"shard": str(a.shard), "corpus_id": reader.manifest.corpus_id, "tokenizer": key,
             "prefixes": list(prefixes), "names": str(a.names), "deps": str(a.deps or ""),
             "atlas": str(atlas) if atlas.is_file() else "", "n_rows": n, "n_audited": len(rows),
             "sample_seed": a.seed if a.sample else None, **audit.summary(),
+            "rows_spelling_a_refused_constant": n_rows_refused if a.refused else None,
             "elapsed_s": round(time.time() - t0, 1)}
     if a.out:
         a.out.write_text(json.dumps(summ, indent=1, ensure_ascii=False))
@@ -123,6 +160,8 @@ def main() -> int:
               f"in_base_unpointed={c['frac_rows_in_base_unpointed']:.3f} "
               + " ".join(f"{k[5:]}={v:.3f}" for k, v in sorted(c.items()) if k.startswith("frac_rows:")))
     print("test exposure:", summ["test_exposure"])
+    if a.refused:
+        print("rows spelling a patch-refused constant:", n_rows_refused)
     return 0
 
 
