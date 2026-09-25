@@ -112,6 +112,8 @@ over the regenerated fixture beside `tok.repl_clean_canonical_frac`, `eval.verif
 measured against a real 16-worker pool, and WR-58 is CLOSED (standing 59 · 54 closed · 5
 open). **P8 may start** — read `plan/P8-gate/`'s four documents first.
 
+**How a corpus is built is settled by `doc/corpus-constitution.md` (version 1, 2026-09-25)** — read it before touching any builder, resolver or shard. Its rule in one line: **every constant a statement or proof uses is a reference (a BASE slot or a local index), never a spelled name; the ambient theory `A` is tactic syntax only, so no constant — not mathlib, not `Init` — is ambient.** It exists because corpus_v5b shipped 22.5% of rows whose gold proof names a constant with no slot (corpus_v2: 3.2%), and it records, per Article, the incident, the compliance test and the refusal reason. **No existing corpus is compliant**; its table says by how much.
+
 **The staged plan lives at `plan/plan.md`** — eleven phases (P0…P9 build, **P10 tunes**), each with
 an objective, its order, its dependencies, and four support documents (`objective.md`,
 `caveats.md`, `gates.md`, `grounding.md`) so that whoever executes a stage does not rediscover what

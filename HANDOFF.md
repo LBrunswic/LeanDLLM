@@ -249,6 +249,8 @@ for once.
 
 ## 5 · Where the project actually is
 
+**Before building or reading any corpus, read `doc/corpus-constitution.md`.** It is the authority on what a corpus row is: constants are references, never names; `A` is tactic syntax; BASE carries every constant the target's kernel term uses. No corpus built before 2026-09-25 complies with it, and it says which Articles each one breaks.
+
 Track A's build is complete — P0…P6 all have every stage on the board. Three stages are RED and
 **each is RED on purpose**, with its red rows named and routed: S7 gates a construction that has
 since been withdrawn by design, S8b has two rows whose rules `[S8b]` §1b pre-registered, and S9 has

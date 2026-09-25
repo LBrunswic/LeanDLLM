@@ -1,0 +1,325 @@
+# The SCMD corpus constitution
+
+**Version 1 — adopted 2026-09-25.** **Enforcement status at adoption: the compliance subset and
+`tests/compliance/` are being built — until they land, every Article below is a rule without a
+test, and says so here rather than in each Article.** This document says what a corpus row *is*. Every corpus this
+project builds — pretraining, finetuning, evaluation populations — is built under it, and a builder
+or a shard that disagrees with it is wrong, whatever else it passes.
+
+## Standing
+
+- **Authority.** For *how a corpus is constructed* this document is the authority, as
+  `config/gates.toml` is for thresholds and `SCOREBOARD.md` for stage status (`plan/plan.md`,
+  authority table). Where code, a host config, a plan document or a report disagrees with an
+  Article, the Article wins and the other is a defect to be filed.
+- **Enforcement.** Every Article names the compliance test that enforces it (`tests/compliance/`,
+  tier `compliance`, run on the frozen mathlib compliance subset — §"The compliance subset") and the
+  refusal reason under which a violating row is dropped. An Article with no live test is not
+  enforced, and `test_every_article_names_a_live_test` makes that a red suite rather than a
+  paragraph.
+- **Amendment.** An Article changes only by a dated entry in §"Amendments", in the same commit as the
+  test that enforces the new text. The entry states what changed, why, and which existing corpora it
+  makes non-compliant. Moving a rule after seeing which way a measurement falls is the move WR-20
+  refuses; this procedure exists so that a rule change is visible as one.
+- **Non-retroactivity, stated honestly.** Adoption does not make an existing corpus compliant, and it
+  does not delete one. §"Where the existing corpora stand" records, measured, which Articles each
+  one violates. A non-compliant corpus may still be trained on for a comparison it already anchors;
+  it may not be described as satisfying this document.
+
+## Why this document exists
+
+On 2026-09-25 the maintainer found that corpus_v5b's gold proofs **name** constants that are neither
+in `BASE` nor in the ambient theory. Measured the same day over the whole corpus (node1, all 698,736
+rows, re-resolving every declaration offline): **22.5% of rows** cite at least one premise with no
+slot — FLT flagship solutions **57.8%**, P2M helpers **28.9%**, mathlib rows **8.1%**; corpus_v2,
+built by the same machinery on mathlib alone, **3.2%**. Such a name reaches the model as vocabulary
+tokens: the row trains it to **spell a library name from memory** instead of selecting a presented
+premise, which is the opposite of claim C1, and — because 70% of the affected held-out rows had every
+missing name spelled out in some training row — held-out evaluation rewards the recall.
+
+The causes were several bugs, and each has a fix. But the maintainer's diagnosis goes under them:
+**the corpus handled constants by NAME.** A name was resolved against a prefix list, a prefix list
+lived in a host file, and every step at which a name could be misfiled produced a plausible number
+rather than an error. Read as lambda terms, a proof's constants are *references*; what they are
+called is inconsequential. The Articles below make that the rule, and make each way it failed a test.
+
+The causal chain, because an Article that does not name what it prevents gets weakened later:
+
+1. **The boundary was host configuration, not an input of the corpus.** corpus_v5b's P2M deps were
+   resolved on a GCP host whose config was never committed; the recorded deps agree with a
+   `(Mathlib., P2M.)` boundary on **0.89** of declarations and with the four-source union the build
+   declares on **0.625**. Every FLT `Theorems.*`/`Definitions.*` constant was therefore filed
+   *ambient*. `deps.jsonl` records no boundary, so the build — declaring the union — could not see the
+   disagreement. → Article 5.
+2. **`A` was defined as "every module outside `Mathlib.`"** (`scmd/lean/ambient.py`,
+   `DEFAULT_PREMISE_PREFIXES`), which makes ~130k Init/Std/Lean constants free. The intended `A` was
+   always the tactic language. → Article 2.
+3. **A missing record became an empty BASE.** `build_examples` reads `deps_by_name.get(name, ())`;
+   corpus_v5b ships 24,630 rows with no deps record, corpus_v2 13,926. **This was reported** —
+   `doc/corpus-review-2026-08-15.md` §5.4, 7.28% of corpus_v3 — and recurred. → Article 6.
+4. **Same-module private helpers were filed ambient** (`NameUniverse.is_premise` reads the public
+   table only), and FLT solution files are built from private helpers. → Article 3.
+5. **Nothing checked a gold proof against `BASE ∪ A`.** scmd-bench v1's grading rule 6 (*"every
+   theorem the proof names is in BASE or ambient"*) was applied to submissions and never to the
+   corpus's own gold; the atlas column `n_thm_outside_base_manual` (> 0 on 402k v5b rows) existed and
+   gated nothing. → Articles 1, 8.
+6. **The boundary guard mutated code, never configuration.** `doc/corpus-review-2026-08-19.md` FR-1
+   rated the boundary "the best-guarded thing" in the project — and its test proves that a *code*
+   change is caught. The failure arrived through a config file. → Article 10.
+7. **Findings that were filed did not land.** `doc/corpus-v4-audit-2026-08-22.md` §3: none of the
+   fifteen actions two reviews proposed had landed. A review whose actions are not tests is a
+   paragraph. → the enforcement clause of §"Standing".
+
+## Definitions
+
+- **Target.** A theorem whose statement and proof a row is built from.
+- **Constant.** A global declaration of the Lean environment — theorem, definition, structure,
+  class, instance, projection, recursor, auxiliary — from any package, `Init` included.
+- **Occurrence.** A position in a statement or proof, as *source* (the token stream the model reads
+  and writes) or as *term* (the kernel expression the elaborator produced), at which a constant is
+  used.
+- **Reference.** A token that denotes a constant or a local without spelling its name: a **slot
+  pointer** (`V + j`, `j` indexing the row's `BASE`) or a **local index** (a canonical binder name,
+  Article 4).
+- **Boundary of a target.** The set of constants its statement and gold proof reference (Article 3).
+- **BASE.** The row's presented premise set: the boundary, plus distractors.
+- **Ambient theory `A`.** What the model may emit without a reference (Article 2).
+- **Corpus spec.** The committed file that names every input deciding which rows exist and what they
+  contain (Article 5). A **row** is an example of a corpus built from one spec.
+
+## The Articles
+
+Each Article gives (a) the rule, (b) the incident it answers, (c) the test that enforces it, and (d)
+the reason a violating row is refused under. Test names are in `tests/compliance/`.
+
+### Article 1 — Constants are references, never names
+
+**(a)** Every occurrence of a constant in a target statement or a gold proof is a reference token. No
+token stream a corpus ships — `target`, `proof`, `premise` — spells the name of a constant. Slot names
+presented to the model are randomised (decided 2026-08-01); what a slot is *called* carries no
+information, and only tactic names may be memorised.
+
+**(b)** corpus_v5b, 22.5% of rows; corpus_v2, 3.2% (§"Why this document exists"). The target
+statement was never labelled at all — it ships as raw text, names included.
+
+**(c)** `test_article1_no_constant_is_spelled` — decode every row with pointers replaced by a
+sentinel; resolve each remaining identifier in the row's own scope; zero may denote a constant.
+Instrument: `scmd.data.premise_audit.literal_outside_base` (shard level) and `reresolve_decl`
+(record level).
+
+**(d)** `spelled_constant`.
+
+### Article 2 — The ambient theory is syntax
+
+**(a)** `A` is the frozen, digest-pinned set of **tactic names, keywords and notation tokens** — the
+Lean *language*, not its library. **No constant is ambient**: not mathlib, not `Init`, not `Std`, not
+`Batteries`. A constant a target uses is in its boundary (Article 3); a constant it does not use is
+unused for that target. Notation (`+`, `∘`, `⁻¹`) is syntax at the source level; the constants it
+elaborates to (`HAdd.hAdd`, …) are term-level occurrences governed by Article 3's surplus clause.
+
+**(b)** `DEFAULT_PREMISE_PREFIXES = ("Mathlib.",)` made every non-mathlib constant free; the v5 build
+widened the prefix list and a host file narrowed it again, and either way a constant's freedom
+depended on a string comparison against its module path.
+
+**(c)** `test_article2_ambient_contains_no_constant` — the set `A` a build declares is intersected
+with the environment's constant table; the intersection is empty. `test_article2_A_is_pinned` —
+`A`'s digest is the one the corpus spec names.
+
+**(d)** — (a build with a non-conforming `A` is refused whole; no row is built under it).
+
+### Article 3 — The boundary is what the target references, and BASE carries it
+
+**(a)** The **ground truth** for a target's references is its **kernel term**, read from the
+compiled environment (scmd-bench-v2 / `scmdb`: `const_id`s and de Bruijn indices, nothing parsed):
+every constant the statement's and the gold proof's term reference, with the theorem's own internal
+auxiliaries expanded, is in the boundary. Then:
+
+1. **BASE ⊇ boundary.** Sufficiency is checked by the **kernel**: the gold proof is accepted with
+   every theorem-premise replaced by an axiom of its type (`scmdb` premise rule v1). A definition the
+   proof must unfold (a `rfl` through a `def`) is recorded as a *transparent* slot, which carries its
+   body, not only its type.
+2. **Source ⊆ term.** Every constant the source statement or proof writes is in the term boundary. A
+   source reference outside it is a defect of the source pipeline, not a fact about the proof.
+3. **The surplus is disclosed, not hidden.** Constants the term references and no source token names
+   — the default simp set, instances, coercion lemmas, notation's constants — are reported per row
+   (`term_surplus`). Whether they must occupy slots is a K-budget decision the maintainer takes on a
+   measured table, and it is recorded here as an amendment when taken.
+4. **A private helper of the target's own module is boundary.** "Private is never a premise" is true
+   across modules and false inside one.
+
+**(b)** Items 1–5 of the causal chain; and `sufficiency_frac = 1.0` was vacuous wherever it compared a
+proof against the same defaulted set it was building (`doc/corpus-review-2026-08-15.md` §5.3–5.4).
+
+**(c)** `test_article3_base_covers_term_boundary` · `test_article3_source_refs_within_term_refs` ·
+`test_article3_kernel_accepts_axiomatised_premises` · `test_article3_surplus_is_reported` ·
+`test_article3_same_module_private_is_boundary`.
+
+**(d)** `boundary_not_in_base` · `source_ref_not_in_term`.
+
+### Article 4 — Locals are canonical
+
+**(a)** Binder and hypothesis names in statements and proofs are renamed in order of first binding
+(`x₀, x₁, …` for terms, `h₀, h₁, …` for hypotheses) — the name is a local index, not information. The
+renamed proof must still elaborate: a rename that breaks an `rcases` pattern, a named argument
+(`(x := …)`) or a `case` tag is a refused row, not a silent edit.
+
+**(b)** A local named like a constant is how a resolver manufactures a premise (Appendix A4's v1
+defect; the `sq`/`abs` collisions); binder demotion in the label builder cost 14.25% of gold pointer
+labels undetected for sixteen days (`doc/corpus-review-2026-08-19.md` FR-2). With canonical locals,
+"is this a local or a constant" is decided by the binder table, never by the spelling.
+
+**(c)** `test_article4_locals_are_canonical` · `test_article4_renamed_gold_elaborates` (a pinned
+sample through S3's verifier, gold-oracle standard 1.000).
+
+**(d)** `rename_breaks_elaboration`.
+
+### Article 5 — Every input that decides a row is an input of the corpus, and is recorded
+
+**(a)** The boundary rule, `A`, the source list and pins, the tokenizer, the geometry and the
+eval-population pins are named in the **corpus spec**, a committed file — never in a host config,
+never as a default at a call site. Each folds into `corpus_id`. Every intermediate artifact
+(`records.jsonl`, `deps.jsonl`, the bank, the shard) records the digests of the inputs it was produced
+under and the code revision that produced it; a consumer **refuses** an artifact whose recorded
+digest differs from the spec's.
+
+**(b)** Causal chain item 1 — the defect that produced most of corpus_v5b's 22.5%. Also
+`doc/corpus-review-2026-08-15.md` FR-3 ("the premise boundary is a parameter at one call site and a
+default at sixteen"), §5.2 (the evaluator ran at a different boundary from the corpus), FR-7 (no
+corpus artifact records the code revision).
+
+**(c)** `test_article5_deps_carry_boundary_digest` · `test_article5_build_refuses_foreign_boundary`
+· `test_article5_no_host_config_decides_a_row`.
+
+**(d)** — (a mismatched artifact refuses the whole build).
+
+### Article 6 — Refuse, never default
+
+**(a)** Information a row needs that is missing drops the row and is counted under a named reason. It
+is never replaced by a default: no deps record is not an empty BASE, an unresolvable identifier is
+not a local, an unknown token is not `<unk>`, an absent input path is not `""`.
+
+**(b)** Causal chain item 3; `doc/corpus-review-2026-08-15.md` §5.4 (7.28% of corpus_v3 with an
+empty BASE for want of a record) and FR-5 (`_corpus_inputs`' empty-string fallback in five tools);
+corpus_v3's 6,376 shipped `<unk>` (`doc/corpus-review-2026-08-19.md` §3.1).
+
+**(c)** `test_article6_no_row_without_a_deps_record` · `test_article6_no_unk` ·
+`test_article6_unresolved_identifier_refuses`.
+
+**(d)** `no_deps_record` · `unresolved_identifier` · `unk_token`.
+
+### Article 7 — Every row is accounted for
+
+**(a)** `n_examples` equals the rows emitted plus every refusal, itemised by the reasons of Articles
+1–6 and the geometry drops, exactly. A reason with a non-zero count appears in the committed report.
+
+**(b)** WR-122: corpus_v3 said *"Dropped 21489"* and itemised 19,452; 597 `sorry`-bearing blocks were
+screened out with the number appearing nowhere.
+
+**(c)** `test_article7_accounting_identity`.
+
+### Article 8 — One contract, on both sides of training
+
+**(a)** The admissibility rule a corpus's gold proofs satisfy is the same object the evaluator scores
+a model's proofs against — one boundary, one `A`, loaded from the same spec. The corpus's own gold
+passes the evaluator's admissibility check (scmd-bench rule 6) on every row.
+
+**(b)** Causal chain item 5; `doc/corpus-review-2026-08-15.md` §5.2 — 536 names were premises to the
+corpus and free to the evaluator, inflating `pass@k` against the corpus's own contract.
+
+**(c)** `test_article8_gold_passes_the_evaluator_contract` ·
+`test_article8_evaluator_loads_the_corpus_spec_boundary`.
+
+**(d)** `gold_inadmissible`.
+
+### Article 9 — Rows are keyed by position, never by name
+
+**(a)** A row is identified by its ordinal (and its `records.jsonl` declaration ordinal, `prov`), never
+by its declaration name. No component builds a `{name: row}` map.
+
+**(b)** `decls.txt` carries duplicate names by construction (9 on corpus_v2; S16 pre-flight); a
+name-keyed map silently pairs the wrong rows.
+
+**(c)** `test_article9_duplicate_names_keep_positional_identity`.
+
+### Article 10 — A guard is proven by making it fail
+
+**(a)** Every compliance test ships with a **negative control**: a mutated *input or configuration*
+— not only mutated code — under which the test must fail, and a test asserting that it does. A guard
+whose negative control passes is not a guard.
+
+**(b)** Causal chain item 6: the boundary's guard was proven against a code mutation and the failure
+arrived through configuration.
+
+**(c)** `test_article10_every_article_has_a_failing_control`, over the controls in §"Negative
+controls".
+
+### Article 11 — Every slot carries a true statement (ratified)
+
+**(a)** Every BASE slot — boundary or distractor — states something true in the environment the
+target is proved in. Distractors are drawn from real premises; a presented paraphrase is proved
+equivalent to what it replaces. (Decided 2026-08-01, when the false near-miss tier was withdrawn;
+ratified here unchanged.)
+
+**(b)** A false premise lets a proof derive `False` and score without selecting anything.
+
+**(c)** `test_article11_slots_are_environment_constants_or_proved_paraphrases`.
+
+## Negative controls
+
+Article 10's controls. Each is a build of the compliance subset under one mutation; the named tests
+must go red.
+
+| control | mutation | must turn red |
+|---|---|---|
+| NC-1 truncated boundary | the spec's boundary omits one source subtree the subset cites | Articles 1, 3 |
+| NC-2 host override | a host config supplies a boundary the spec does not | Article 5 |
+| NC-3 stripped digest | `deps.jsonl` without its boundary digest | Article 5 |
+| NC-4 defaulted BASE | a row with no deps record admitted with `()` | Articles 3, 6 |
+| NC-5 constants in `A` | `A` gains one library constant | Article 2 |
+| NC-6 unrenamed locals | Article 4's rename switched off | Article 4 |
+| NC-7 evaluator default | the evaluator loads its default boundary | Article 8 |
+| NC-8 old rules | the corpus_v5b rules (`A` = non-Mathlib, per-host prefixes) | Articles 1, 2, 3, 5 |
+
+NC-8 is the one that shows the subset is doing its job: under the rules that produced corpus_v5b,
+the subset must reproduce corpus_v5b's defect classes.
+
+## The compliance subset
+
+`tests/fixtures/compliance_subset.json`: a frozen set of mathlib declarations, **chosen, not drawn**,
+from the failure classes the corpus_v2 and corpus_v5b reviews measured. It is an input with a sha,
+regenerated only by an amendment — the lesson of S15's gold-oracle draw. Each class names its seed
+declarations and the outcome the Articles require; `tools/corpus/select_compliance_subset.py`
+documents how each class's members were found.
+
+| class | where it was met | required outcome |
+|---|---|---|
+| no deps record (instances) | v5b 24,630 rows · v2 13,926 · v3 7.28% | slots, or refused `no_deps_record` — never an empty BASE |
+| citation inside an automation argument (`aesop (add …)`, `grind […]`) | v5b resolver misses | a reference |
+| same-module private helper | v5b | a slot |
+| `Init`/core constant written in a proof | Article 2 | a slot, not ambient |
+| protected name reached through `open` | `ambient.py` (41,010 names) | the right constant, as a reference |
+| dotted declaration namespace; `open … in` / `set_option … in` wrappers | S2, S3 | a reference; the prefix is preserved |
+| case-alternative labels; tactic keyword suffix-matching a constant | GAP-M4-001 | not a reference; the gold still verifies |
+| field notation on a local (`h.symm`); binder shadowing a constant | FR-2; Appendix A4 | a local index, never a slot |
+| environment-only constants (projections, `to_additive`, recursors) | GAP-M2-001 | a slot with a verified type |
+| zero-written-premise `simp` proofs | R7; the Lean KB's 97,393-lemma simp set | source references `A` only; the term surplus is reported |
+| duplicate declaration names | S16 pre-flight | positional identity holds |
+
+## Where the existing corpora stand
+
+Measured 2026-09-25 against Articles 1, 2, 3 and 6 (the others have no instrument yet and are
+marked so). **None of the existing corpora is compliant.**
+
+| corpus | Art. 1 (rows spelling a constant) | Art. 2 (`A`) | Art. 3 (BASE ⊇ boundary) | Art. 6 (rows without a deps record) |
+|---|---|---|---|---|
+| corpus_v2 | 3.2% (lexical lower bound) | non-compliant: `A` = non-`Mathlib.` | not measured against a term boundary | 13,926 (7.2%) |
+| corpus_v5b | 22.5% (re-resolved) · 10.0% (lexical) | non-compliant: per-host prefixes | 16.6% of rows miss an FLT `Theorems`/`Definitions` premise | 24,630 (3.5%) |
+
+The target statement is unlabelled in every existing corpus, so Article 1 is violated on the target
+side by construction; the figures above are the proof side only.
+
+## Amendments
+
+| # | date | article | change | corpora made non-compliant |
+|---|---|---|---|---|
+| — | 2026-09-25 | all | adopted (version 1) | all existing corpora — see above |
