@@ -3,8 +3,8 @@
 **Version 1 — adopted 2026-09-25.** **Enforcement status: the compliance subset is frozen
 (`tests/fixtures/compliance_subset.json`, sha `bf448a55…`) and `tests/compliance/` enforces
 Articles 1, 3, 4, 5, 6 and 9 over it; Articles 2, 7, 8, 10 and 11 are enforced partly or not yet —
-§"Enforcement map" says which, test by test. Article 2 carries an OPEN QUESTION the maintainer has
-not closed; read it before building anything.** This document says what a corpus row *is*. Every corpus this
+§"Enforcement map" says which, test by test. Article 2's open question was closed the same day —
+tactic syntax only.** This document says what a corpus row *is*. Every corpus this
 project builds — pretraining, finetuning, evaluation populations — is built under it, and a builder
 or a shard that disagrees with it is wrong, whatever else it passes.
 
@@ -129,17 +129,12 @@ depended on a string comparison against its module path.
 with the environment's constant table; the intersection is empty. `test_article2_A_is_pinned` —
 `A`'s digest is the one the corpus spec names.
 
-**OPEN QUESTION (2026-09-25) — two readings, and the maintainer has given both.** In this document's
-session the maintainer answered: *"Ambient is supposed to contain only core Lean tactics such as
-`simp` or `have`. Everything else is considered as either boundary or unused for a given target."*
-In a concurrent session on the same defect the maintainer chose `A` = a **declared import root**
-(core Lean plus the tactic frameworks), every constant in it ambient and emitted with a digest. The
-two agree that no *library* constant is ambient — mathlib, FLT, every acquired source — and that is
-binding now. They disagree on whether `Init`/`Std`/`Lean` constants (`Nat.le_add_right`, `rfl` as a
-term, `Eq.symm`) and the default simp set are free, which moves `K`. Until the maintainer closes
-it, both are measured: `compliance_summary.py` reports proof-side violations split into **library**
-(binding under both readings) and **core** (binding only under the first), and the Amendments table
-records the closure when it is taken.
+**CLOSED 2026-09-25 — tactic syntax only.** The maintainer had given two readings in two
+concurrent sessions: `A` = tactic syntax only, or `A` = a declared import root (core Lean plus the
+tactic frameworks, their constants ambient). Asked to choose, the maintainer chose **tactic syntax
+only** (Amendments row 1). So `Nat.le_add_right`, `Eq.symm` and `rfl` used as a term are boundary
+constants and occupy slots like any mathlib lemma, and the default simp set is not free: what a
+`simp` call consumes is Article 3's term surplus, reported per row.
 
 **(d)** — (a build with a non-conforming `A` is refused whole; no row is built under it).
 
@@ -290,7 +285,7 @@ What enforces each Article today. `tests/compliance/` runs over a bundle of the 
 |---|---|---|
 | 1 proof | `test_article1_no_constant_is_spelled_in_a_proof` | live |
 | 1 target | `test_article1_no_constant_is_spelled_in_a_target`; the target's own name counted as `art1_rows_target_names_itself` | live |
-| 2 | `ambient_constants` + the library/core split | partial — the check exists; the test awaits the OPEN QUESTION |
+| 2 | `test_article2_no_core_constant_is_spelled` (the core half of Article 1's check, binding since the closure); `ambient_constants` | live over the subset; no build yet declares `A` as data |
 | 3 source half | `test_article3_base_carries_every_written_constant` | live |
 | 3 term half | scmd-bench-v2 kernel cross-check | not built |
 | 4 | `test_article4_locals_are_canonical` | live |
@@ -355,8 +350,8 @@ corpus-wide rates:
 | rows violating | corpus_v5b (129 rows) | corpus_v2 (118 rows; 11 members absent at its older pin) |
 |---|---|---|
 | Art. 1 — proof spells a constant | 90 | 75 |
-| … of which a library constant (binding under both Article 2 readings) | 74 | 56 |
-| … of which a core constant (binding under the first reading only) | 41 | 37 |
+| … of which a library constant | 74 | 56 |
+| … of which a core constant (`Init`/`Std`/`Lean`; binding since Article 2's closure) | 41 | 37 |
 | Art. 1 — target spells a constant (own name excluded) | 115 | 103 |
 | Art. 1 — target names itself | 129 (every row) | 118 (every row) |
 | Art. 3 — proof writes a constant BASE lacks | 72 | 69 |
@@ -386,3 +381,4 @@ side by construction; the figures above are the proof side only.
 | # | date | article | change | corpora made non-compliant |
 |---|---|---|---|---|
 | — | 2026-09-25 | all | adopted (version 1) | all existing corpora — see above |
+| 1 | 2026-09-25 | 2 | open question closed: `A` is tactic syntax only; no constant, core included, is ambient (the import-root reading is rejected) | all existing corpora (unchanged — they already failed on library constants) |

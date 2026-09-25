@@ -92,6 +92,20 @@ def test_article1_no_constant_is_spelled_in_a_target():
                      f"— {_offenders(bad)}")
 
 
+def test_article2_no_core_constant_is_spelled():
+    """Closed 2026-09-25: `A` is tactic syntax only, so an Init/Std/Lean constant is not free either."""
+    from scmd.data.compliance import CORE_MODULES
+    u = universe()
+
+    def core(c: str) -> bool:
+        return (u.module_of(c) or u.private_modules.get(c) or "").startswith(CORE_MODULES)
+
+    bad = [(v.name, [c for _, c in spelled_constants(v, u).proof if core(c)][:3]) for v in views()]
+    bad = [(n, s) for n, s in bad if s]
+    assert not bad, (f"Article 2: {len(bad)} of {len(views())} rows spell a CORE constant "
+                     f"(ambient under the old rules) — {_offenders(bad)}")
+
+
 def test_article3_base_carries_every_written_constant():
     bad = [(v.name, base_misses(v, universe())[:3]) for v in views()]
     bad = [(n, m) for n, m in bad if m]
