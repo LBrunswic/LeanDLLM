@@ -35,25 +35,32 @@ from scmd.data import premise_audit as pa        # noqa: E402
 PATCH_VERSION = "deps_patch_v1"
 
 
-def decide_all(delta_rows, classes, *, typed, bank, positions, k_max):
-    """`(module, full_name) -> PatchDecision` plus the ledger. Pure over its inputs (tested)."""
+def _decide_row(r, classes, *, typed, bank, positions, k_max):
+    """One delta row -> `(key, decision, cls_of, lib)`, or None when there is nothing to decide."""
+    if not r.get("has_rec") or not r.get("added"):
+        return None
+    adds = [n for cls in classes for n in r["added"].get(cls, ())]
+    if not adds:
+        return None
+    cls_of = {n: cls for cls in classes for n in r["added"].get(cls, ())}
+    d = pa.plan_patch(target=r["n"], module=r["mod"], char_start=r.get("char_start"),
+                      proof=r.get("proof", ""), stmt=r.get("stmt", ""),
+                      recorded=r.get("rec_deps", []), additions=adds,
+                      uncertain=r.get("uncertain", []), typed=typed, bank=bank,
+                      positions=positions, k_max=k_max)
+    return (r["mod"], r["n"]), d, cls_of, r["lib"]
+
+
+def _ledger(results):
     decisions = {}
     led: dict[str, Counter] = defaultdict(Counter)
     rows_touched = Counter()
-    for r in delta_rows:
-        if not r.get("has_rec") or not r.get("added"):
+    for res in results:
+        if res is None:
             continue
-        adds = [n for cls in classes for n in r["added"].get(cls, ())]
-        if not adds:
-            continue
-        cls_of = {n: cls for cls in classes for n in r["added"].get(cls, ())}
-        d = pa.plan_patch(target=r["n"], module=r["mod"], char_start=r.get("char_start"),
-                          proof=r.get("proof", ""), stmt=r.get("stmt", ""),
-                          recorded=r.get("rec_deps", []), additions=adds,
-                          uncertain=r.get("uncertain", []), typed=typed, bank=bank,
-                          positions=positions, k_max=k_max)
-        decisions[(r["mod"], r["n"])] = d
-        for n in adds:
+        key, d, cls_of, lib = res
+        decisions[key] = d
+        for n in cls_of:
             led[cls_of[n]]["proposed"] += 1
         for n in d.accepted:
             led[cls_of[n]]["accepted"] += 1
@@ -61,10 +68,41 @@ def decide_all(delta_rows, classes, *, typed, bank, positions, k_max):
             led[cls_of[n]]["accepted_unpointed"] += 1
         for n, why in d.refused.items():
             led[cls_of[n]][f"refused:{why}"] += 1
-        rows_touched[r["lib"]] += bool(d.accepted)
+        rows_touched[lib] += bool(d.accepted)
         rows_touched["ALL"] += bool(d.accepted)
     return decisions, {"by_class": {k: dict(v) for k, v in led.items()},
                        "rows_patched": dict(rows_touched)}
+
+
+def decide_all(delta_rows, classes, *, typed, bank, positions, k_max):
+    """`(module, full_name) -> PatchDecision` plus the ledger. Pure over its inputs (tested)."""
+    return _ledger(_decide_row(r, classes, typed=typed, bank=bank, positions=positions,
+                               k_max=k_max) for r in delta_rows)
+
+
+_G: dict = {}
+
+
+def _decide_chunk(rows):
+    return [_decide_row(r, _G["classes"], typed=_G["typed"], bank=_G["bank"],
+                        positions=_G["positions"], k_max=_G["k_max"]) for r in rows]
+
+
+def decide_parallel(delta_rows, classes, *, typed, bank, positions, k_max, workers):
+    """`decide_all` over a fork pool. Each row's decision depends on that row alone, so the result
+    is identical to the serial one (asserted by test on a small input)."""
+    import multiprocessing as mp
+    _G.update(classes=classes, typed=typed, bank=bank, positions=positions, k_max=k_max)
+    rows = [r for r in delta_rows if r.get("has_rec") and r.get("added")]
+    chunks = [rows[i:i + 500] for i in range(0, len(rows), 500)]
+    out = []
+    with mp.get_context("fork").Pool(workers) as pool:
+        for j, part in enumerate(pool.imap(_decide_chunk, chunks)):
+            out.extend(part)
+            if (j + 1) % 50 == 0:
+                print(f"decided {min(len(rows), (j + 1) * 500)}/{len(rows)}", file=sys.stderr,
+                      flush=True)
+    return _ledger(out)
 
 
 def rewrite(deps_in: Path, deps_out: Path, decisions) -> int:
@@ -101,6 +139,7 @@ def main() -> int:
     ap.add_argument("--classes", default="Theorems,Definitions,private")
     ap.add_argument("--k-max", type=int, required=True, help="the geometry the build will use")
     ap.add_argument("--out", type=Path, required=True)
+    ap.add_argument("--workers", type=int, default=1)
     a = ap.parse_args()
     t0 = time.time()
     classes = [c for c in a.classes.split(",") if c]
@@ -117,8 +156,12 @@ def main() -> int:
             for line in fh:
                 yield json.loads(line)
 
-    decisions, ledger = decide_all(rows(), classes, typed=typed, bank=bank,
-                                   positions=positions, k_max=a.k_max)
+    if a.workers > 1:
+        decisions, ledger = decide_parallel(rows(), classes, typed=typed, bank=bank,
+                                            positions=positions, k_max=a.k_max, workers=a.workers)
+    else:
+        decisions, ledger = decide_all(rows(), classes, typed=typed, bank=bank,
+                                       positions=positions, k_max=a.k_max)
     n = rewrite(a.deps, a.out, decisions)
     import hashlib
     meta = {"by": PATCH_VERSION, "deps_in": str(a.deps),

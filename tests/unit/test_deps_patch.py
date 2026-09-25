@@ -105,3 +105,13 @@ def test_rewrite_preserves_fields_stamps_provenance_and_is_idempotent(tmp_path):
     out2 = tmp_path / "deps3.jsonl"
     assert rewrite(out, out2, dec) == 0
     assert out2.read_text() == out.read_text()
+
+
+def test_the_parallel_decision_is_the_serial_one():
+    from tools.corpus.deps_patch import decide_parallel
+    rows = [_delta_row(n=f"P2MW.t{i}", added={"Theorems": ["Thm.shim"], "Definitions": ["Def.obj"]})
+            for i in range(7)] + [_delta_row(n="P2MW.x", has_rec=False)]
+    kw = dict(typed=TYPED, bank=frozenset(), positions=POS, k_max=208)
+    s_dec, s_led = decide_all(rows, ["Theorems", "Definitions"], **kw)
+    p_dec, p_led = decide_parallel(rows, ["Theorems", "Definitions"], workers=2, **kw)
+    assert p_dec == s_dec and p_led == s_led
