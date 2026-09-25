@@ -218,3 +218,14 @@ def test_a_mangled_private_constant_is_demangled_and_counted_as_a_premise(u4):
 def test_outside_counts_are_the_atlas_v3_columns(u2, u4):
     recorded = pa.reresolve_decl(_decl(PROOF), u2).deps          # canon_v9-shaped record
     assert pa.outside_counts(_decl(PROOF), recorded, u4) == (2, 2, 1)
+
+
+def test_a_private_helper_is_confirmed_by_its_mangled_charge(u4):
+    spans = [{"used_constants": ["_private.0.P2MW.S_X.ModularCurve.W1.Gen"]}]
+    rr = pa.reresolve_decl(_decl(PROOF, spans=spans), u4)
+    assert "P2MW.S_X.ModularCurve.W1.Gen" in rr.confirmed
+
+
+def test_the_type_of_a_have_is_not_collected_as_a_binder(u4):
+    rr = pa.reresolve_decl(_decl("by\n  have key : mul_comm = mul_comm := rfl\n  exact key"), u4)
+    assert "mul_comm" in rr.deps

@@ -163,8 +163,12 @@ class Reresolution:
 
 
 def used_constants_of(decl: Mapping[str, Any]) -> frozenset[str]:
-    """The elaborator's own charge for a record: the union of `spans[].used_constants`."""
-    return frozenset(c for sp in decl.get("spans") or () for c in sp.get("used_constants") or ())
+    """The elaborator's own charge for a record: the union of `spans[].used_constants`, with every
+    private constant DEMANGLED (`_private.0.X` -> `X`) so it compares against the name table's user
+    names. Without the demangling the private class confirmed at 0.0 on canon_v9 (2026-09-25) — a
+    comparison defect, not a finding."""
+    return frozenset(demangle_private(c) for sp in decl.get("spans") or ()
+                     for c in sp.get("used_constants") or ())
 
 
 def reresolve_decl(decl: Mapping[str, Any], universe: NameUniverse, *,
@@ -173,7 +177,10 @@ def reresolve_decl(decl: Mapping[str, Any], universe: NameUniverse, *,
 
     `resolve_deps` is M1's own resolver, called with the record's exact scopes; the only inputs this
     module supplies are the atoms (lexer, not infotree) and the binders (`local_binders` over the
-    statement and proof, passed as `extra_binders` — which can only REMOVE candidates). Private
+    statement and proof, passed as `extra_binders` — which can only REMOVE candidates). It runs with
+    `stop_at_colon=True`, the label builder's own setting: the default over-collects the TYPE of a
+    `have h : T := …` and with it every constant `T` names, which on canon_v9 dropped recorded deps
+    from 187,733 rows' re-resolution (2026-09-25). Private
     same-module hits come back in `ambient` from `resolve_deps` (see the module docstring) and are
     separated here into `private`. `confirmed` is the subset the elaborator's `used_constants`
     charges — the precision signal a patch ledger reports.
@@ -187,7 +194,7 @@ def reresolve_decl(decl: Mapping[str, Any], universe: NameUniverse, *,
                        atoms=_term_atoms(proof), universe=universe,
                        opens=tuple(decl.get("opens") or ()),
                        prefix_source=decl.get("prefix_source") or "", used_constants=used,
-                       extra_binders=local_binders(stmt, proof))
+                       extra_binders=local_binders(stmt, proof, stop_at_colon=True))
     private = tuple(a for a in res.ambient if premise_class(a, universe) == PRIVATE)
     cats = {n: premise_class(n, universe) or "?" for n in (*res.deps, *private)}
     confirmed = frozenset(n for n in cats if n in used)

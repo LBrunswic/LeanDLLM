@@ -139,7 +139,7 @@ def summarise(rows: list[dict]) -> dict:
             for cls, names in r["added"].items():
                 c[f"rows_added:{cls}"] += 1
                 c[f"names_added:{cls}"] += len(names)
-                if r["has_spans"]:
+                if r["has_spans"] and key == "ALL":
                     conf[cls]["spanned"] += len(names)
                     conf[cls]["confirmed"] += sum(n in set(r["confirmed"]) for n in names)
     return {"by_library": {k: dict(v) for k, v in by.items()},
