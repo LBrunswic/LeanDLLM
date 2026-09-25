@@ -174,10 +174,21 @@ row, so held-out pass@k on FLT rewards recall. v5b's sufficiency guarantee holds
 ambient theory silently contains ~30k FLT theorems and definitions.
 
 **Root cause, pinned.** `canon_v9/deps.jsonl` (v5b's deps) was resolved under
-`premise_prefixes = (Mathlib., P2M.)`: re-resolving 8,460 P2M declarations offline reproduces the
-recorded deps at **0.89** under that boundary against **0.625** under the four-prefix union the build
-declares (the instrument's own ceiling is ~0.9). So every `Theorems.*`/`Definitions.*` citation
-resolved as AMBIENT. Secondary: same-module `private` helpers always resolve ambient
+`premise_prefixes = (Mathlib., P2M.)` for P2M, and a boundary containing `Definitions.` for FLT's
+Definitions source — each source under its own prefix plus mathlib. The rate, from
+`deps_reresolve.py --arms` at `e250d58` over a 5% MODULE-hash draw (unit: declarations with a deps
+record, n = 34,280), is the fraction whose re-resolved deps equal the recorded ones:
+
+| source | n | `(Mathlib., P2M.)` | `+ Definitions.` | four-prefix union |
+|---|---:|---:|---:|---:|
+| flt_p2m | 23,095 | **0.766** | 0.625 | 0.594 |
+| flt_definitions | 768 | 0.289 | **0.777** | 0.777 |
+| mathlib | 8,956 | 0.908 | 0.908 | 0.908 |
+
+(mathlib's 0.908 is the instrument's own ceiling, lexer against infotree.) The first sighting —
+"8,460 declarations, 0.89 vs 0.625" — was a contiguous 600-line slice of `records.jsonl` under the
+pre-`e250d58` resolver: a mechanism check, not a rate. So every `Theorems.*`/`Definitions.*`
+citation from P2M resolved as AMBIENT. Secondary: same-module `private` helpers always resolve ambient
 (`NameUniverse.is_premise` reads only public names), and 24,630 rows with NO deps record (mostly
 `instance`s) are emitted with an empty BASE by `build.py`.
 
@@ -205,6 +216,53 @@ warns).
 stratified 5,000-name mini build pair, original vs patched + `--require-deps-record`, both audited —
 **stop** if the patched side's FLT-class residual exceeds 0.5% of rows or refusals exceed 5% of
 additions; (4) pre-register the v5c rows, build, atlas, audit, report.
+
+### Phase 2, measured (node1, 2026-09-25, `a00dc73`)
+
+**Re-resolution** (all 703,970 target declarations, 101 s). Additions by class, and the fraction the
+elaborator's own `used_constants` confirms (rows with spans only — independent of the hand-check):
+
+| class | rows gaining | names added | confirmed by `used_constants` |
+|---|---:|---:|---:|
+| `Theorems` | 40,955 | 86,683 | **0.994** |
+| `Definitions` | 90,149 | 237,804 | **0.951** |
+| same-module `private` | 53,710 | 135,963 | **0.963** |
+| `Mathlib` (NOT patched) | 9,642 | 13,590 | 0.621 |
+
+**Patch** (`deps_v5c.jsonl`, sha256 `a14416f9…`, byte-identical on re-run; 179 s at 16 workers):
+146,281 declarations patched; 439,357 of 460,450 proposed additions accepted. **Refused 21,093
+(4.58%)**: unrenderable 20,429 (13,187 `Definitions`, 7,242 `private` — no `pp_type` record and not
+in the bank), over `k_max` 338, position-impossible 214, suffix collision 112. 3,834 accepted names
+have no occurrence the label builder would point (a slot the proof does not write).
+
+**The mini pair** (`mini_keep.txt`: 5,000 names, seed 20260925, stratified 1,000 flagship / 1,500
+helpers / 1,500 mathlib / 500 definitions / 500 theorem shims; v5b's geometry; audited by
+`cited_outside_base.py`, a LOWER bound; context borrowed from v5b's atlas by name):
+
+| rows citing outside BASE | A: original deps (5,011 rows) | B: patched + `--require-deps-record` (4,859) |
+|---|---:|---:|
+| any class | 18.7% | **2.1%** |
+| FLT boundary (`Theorems`/`Definitions`) | 11.5% | **0.3%** — gate <= 0.5%: PASS |
+| same-module `private` | 5.3% | 0.7% |
+| `Mathlib` (unpatched by decision) | 3.1% | 1.0% |
+| flagship solutions, any class | 47.6% | 5.5% |
+
+Refusals 4.58% against the 5% gate: PASS. **Residual**: 48 of mini_B's rows (0.99%) still spell a
+patch-REFUSED constant (16 in the public classes); extrapolated by stratum to the full corpus, about
+2,000 rows (0.3%) in the public classes and ~6,000 (~0.9%) with privates, bounded above by the
+15,834 declarations carrying any refusal.
+
+**HELD** before the full build (2026-09-25): the corpus-master session is putting the constitution
+question — v5c's boundary comes from `--host node1-v5`, an unstamped deps file only warns, a refused
+addition leaves its row emitted with the name spelled — to the maintainer. `build_v5c.sh v5c` is
+written and not launched.
+
+**A separate defect the audit exposed, already in v5b and out of v5c's scope:** `in_base_unpointed`
+reads 23% of rows — a BASE premise written out with no pointer. Two mechanisms, both in
+`scmd/tok/align.py:dep_occurrences`: every FLT theorem shim writes `@_root_.P2MW…solution` and the
+suffix map never strips `_root_.` (all 29,078 shims have their only premise spelled); and
+generalised field notation on a constant (`Subgroup.mem_comap.mp`, `mul_eq_zero.mp`) lexes as one
+dotted atom the suffix map cannot match.
 
 ## Beyond v5c — the sources the 5x target needs
 
