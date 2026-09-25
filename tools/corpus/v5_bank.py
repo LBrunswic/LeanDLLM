@@ -26,9 +26,15 @@ from typing import Any
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 
-def chunks_for(by_module: dict[str, str], *, names_per_chunk: int, modules_per_chunk: int
+def chunks_for(by_module: dict[str, str], *, names_per_chunk: int, modules_per_chunk: int,
+               private: frozenset[str] = frozenset()
                ) -> list[tuple[str, list[str], list[str]]]:
-    """`(key, extra_imports, names)` — mathlib names in root chunks, FLT names by module groups."""
+    """`(key, extra_imports, names)` — mathlib names in root chunks, FLT names by module groups.
+
+    Ordered mathlib, then FLT PUBLIC names, then FLT PRIVATE names (corpus_v5c, 2026-09-25): the
+    private chunks are the new and slower kind, and a run cut short must still have rendered every
+    public name. Keys are stable per group so resume works across the reordering.
+    """
     groups: dict[str, list[str]] = defaultdict(list)
     for name, mod in by_module.items():
         groups[mod].append(name)
@@ -36,15 +42,57 @@ def chunks_for(by_module: dict[str, str], *, names_per_chunk: int, modules_per_c
     root = sorted(n for m, ns in groups.items() if m.startswith("Mathlib") for n in ns)
     for i in range(0, len(root), names_per_chunk):
         out.append((f"root{i // names_per_chunk:04d}", [], root[i:i + names_per_chunk]))
-    mods, names = [], []
-    k = 0
-    for mod in sorted(m for m in groups if not m.startswith("Mathlib")):
-        if mods and (len(mods) >= modules_per_chunk or len(names) + len(groups[mod]) > names_per_chunk):
-            out.append((f"flt{k:04d}", list(mods), list(names))); k += 1; mods, names = [], []
-        mods.append(mod); names.extend(sorted(groups[mod]))
-    if mods:
-        out.append((f"flt{k:04d}", list(mods), list(names)))
+    for tag, want_private in (("flt", False), ("fltp", True)):
+        mods, names = [], []
+        k = 0
+        for mod in sorted(m for m in groups if not m.startswith("Mathlib")):
+            mine = sorted(n for n in groups[mod] if (n in private) == want_private)
+            if not mine:
+                continue
+            if mods and (len(mods) >= modules_per_chunk or len(names) + len(mine) > names_per_chunk):
+                out.append((f"{tag}{k:04d}", list(mods), list(names))); k += 1; mods, names = [], []
+            mods.append(mod); names.extend(mine)
+        if mods:
+            out.append((f"{tag}{k:04d}", list(mods), list(names)))
     return out
+
+
+def open_private_commands(mods: list[str], names: list[str],
+                          privates_by_module: dict[str, list[str]]) -> list[str]:
+    """`open private … from M` for EVERY private of each module a chunk's private names live in.
+
+    Every private of the module, not only the chunk's: a private helper's type names its private
+    siblings, and a sibling left unopened prints as `x✝`, which never re-parses and is refused
+    (`scmd.lean.hypo.INACCESSIBLE`). Measured live on node1 (2026-09-25): issued as its own REPL
+    command the `open` persists into later commands' environments, and with all 50 privates of
+    `P2M.Sol.S_ModularCurve_dedekindPsi_mul_of_coprime` open the sibling prints by name.
+    """
+    wanted = set(names)
+    out = []
+    for m in mods:
+        ps = privates_by_module.get(m, [])
+        if any(p in wanted for p in ps):
+            out.append(f"open private {' '.join(ps)} from {m}")
+    return out
+
+
+def load_privates(names_tsv: Path) -> dict[str, list[str]]:
+    """`module -> [private user names]` from an env-names table (flags containing `p`)."""
+    out: dict[str, list[str]] = defaultdict(list)
+    with names_tsv.open(encoding="utf-8") as fh:
+        for line in fh:
+            p = line.rstrip("\n").split("\t")
+            if len(p) == 3 and "p" in p[2]:
+                out[p[1]].append(p[0])
+    return {k: sorted(set(v)) for k, v in out.items()}
+
+
+def demangle_key(name: str) -> str:
+    """Accept `_private.<Mod>.0.<name>` keys in `--missing` and render under the user name."""
+    if name.startswith("_private."):
+        head, sep, tail = name.partition(".0.")
+        return tail if sep else name
+    return name
 
 
 def main() -> int:
@@ -56,6 +104,8 @@ def main() -> int:
     ap.add_argument("--names-per-chunk", type=int, default=200)
     ap.add_argument("--modules-per-chunk", type=int, default=40)
     ap.add_argument("--limit", type=int, default=0)
+    ap.add_argument("--names", default="",
+                    help="env-names TSV; its private rows drive `open private` for private names")
     ap.add_argument("--no-resume", action="store_true")
     args = ap.parse_args()
 
@@ -67,11 +117,18 @@ def main() -> int:
 
     cfg = load_host_config(args.host)
     paths = LeanPaths.from_host(cfg)
-    by_module = json.loads(Path(args.missing).read_text(encoding="utf-8"))
+    raw = json.loads(Path(args.missing).read_text(encoding="utf-8"))
+    by_module = {demangle_key(k): v for k, v in raw.items()}
+    private = frozenset(demangle_key(k) for k in raw if k.startswith("_private."))
+    privates_by_module = load_privates(Path(args.names)) if args.names else {}
+    if private and not privates_by_module:
+        print("private names need --names (the env-names table) to open their modules' privates",
+              file=sys.stderr)
+        return 2
     out = Path(args.out); out.mkdir(parents=True, exist_ok=True)
     records_path = out / "hypo.jsonl"
     todo = chunks_for(by_module, names_per_chunk=args.names_per_chunk,
-                      modules_per_chunk=args.modules_per_chunk)
+                      modules_per_chunk=args.modules_per_chunk, private=private)
     done = set() if args.no_resume else modules_already_done(records_path)
     todo = [c for c in todo if c[0] not in done]
     if args.limit:
@@ -89,9 +146,18 @@ def main() -> int:
             extra = "\n".join(f"import {m}" for m in mods)
             rr = session.import_mathlib(extra=extra, timeout_s=900)
             envs: dict[str, int] = {}
-            if rr.env is not None:
+            base = rr.env
+            opened: list[str] = []
+            for cmd in open_private_commands(mods, names, privates_by_module):
+                if base is None:
+                    break
+                ro = session.run(cmd, env=base, timeout_s=600)
+                if ro.ok and not ro.errors and ro.env is not None:
+                    base = ro.env
+                    opened.append(cmd.rsplit(" from ", 1)[1])
+            if base is not None:
                 for rung, opts in LADDER:
-                    r = session.run(HYP_BASE_OPTIONS + opts, env=rr.env, timeout_s=600)
+                    r = session.run(HYP_BASE_OPTIONS + opts, env=base, timeout_s=600)
                     if r.ok and not r.errors and r.env is not None:
                         envs[rung] = r.env
             if envs:
@@ -101,6 +167,7 @@ def main() -> int:
                        "failed": [{"name": n, "error": "no environment: header import failed"} for n in names]}
             rec["module"] = key
             rec["imports"] = mods
+            rec["opened_private_from"] = opened
             rec["ok"] = True
             session.retire()
             return ReplResult(ok=True, outcome=ReplOutcome.CLEAN, raw={"messages": []}), rec

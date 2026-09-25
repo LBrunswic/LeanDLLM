@@ -393,6 +393,10 @@ def _first_type(result: Any, name: str) -> str:
     return ""
 
 
+#: The marker Lean prints for a name the current scope cannot write.
+INACCESSIBLE: Final[str] = "\u271d"
+
+
 def render_one(session: Any, envs: Mapping[str, int], name: str, *, compact: bool = True,
                timeout_s: int = 120) -> tuple[HypRendering | None, str]:
     """Walk the ladder for one premise. Returns `(rendering, last error)`.
@@ -414,6 +418,13 @@ def render_one(session: Any, envs: Mapping[str, int], name: str, *, compact: boo
         # not elaborate the printed form is used, so compaction can never cost coverage.
         cands = ([(drop_instance_names(ty), True)] if compact and _INST.search(ty) else [])
         cands.append((ty, False))
+        if INACCESSIBLE in ty:
+            # `✝` is an inaccessible name — a private sibling the scope did not open, or an
+            # auto-bound one. It never re-parses, so it is refused HERE, by name, rather than left to
+            # fail inside the probe with an error that looks like a type mismatch (corpus_v5c's
+            # private-helper pass, 2026-09-25: a type that names an unopened private prints `x✝`).
+            last = "inaccessible name (✝) in the printed type"
+            continue
         for cand, is_compact in cands:
             r2 = session.run(probe_command(cand, name), env=env, timeout_s=timeout_s)
             if r2.ok and not r2.errors:

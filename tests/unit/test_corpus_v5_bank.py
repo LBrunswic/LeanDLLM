@@ -1,0 +1,66 @@
+"""`tools/corpus/v5_bank.py` and `scmd.lean.hypo.render_one` — rendering private helpers.
+
+corpus_v5c, 2026-09-25: 3,757 of the 5,113 environment-only names the premise patch had to refuse
+are PRIVATE helpers, and a private cannot be `#check`ed from outside its module. `open private … from
+M` makes it checkable (measured live on node1); every private of the module must be opened together,
+or a sibling prints as `x✝` — which never re-parses and is refused by name.
+"""
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+from types import SimpleNamespace
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+
+from scmd.lean import hypo                                            # noqa: E402
+from tools.corpus.v5_bank import (chunks_for, demangle_key,           # noqa: E402
+                                  open_private_commands)
+
+
+def test_chunks_are_ordered_mathlib_then_public_then_private():
+    by_module = {"Mathlib.A.x": "Mathlib.A", "Def.y": "Definitions.D", "P.p1": "P2M.Sol.S",
+                 "P.pub": "P2M.Sol.S"}
+    out = chunks_for(by_module, names_per_chunk=10, modules_per_chunk=5,
+                     private=frozenset({"P.p1"}))
+    assert [k for k, _, _ in out] == ["root0000", "flt0000", "fltp0000"]
+    assert out[1][2] == ["Def.y", "P.pub"] and out[2][2] == ["P.p1"]
+    assert out[2][1] == ["P2M.Sol.S"]
+
+
+def test_every_private_of_the_module_is_opened_and_only_where_a_private_is_rendered():
+    privs = {"P2M.Sol.S": ["P.helper", "P.p1", "P.sibling"], "P2M.Sol.T": ["Q.q"]}
+    cmds = open_private_commands(["P2M.Sol.S", "P2M.Sol.T"], ["P.p1"], privs)
+    assert cmds == ["open private P.helper P.p1 P.sibling from P2M.Sol.S"]
+    assert open_private_commands(["P2M.Sol.S"], ["P.pub"], privs) == []   # quiet: no private asked
+
+
+def test_mangled_keys_render_under_the_user_name():
+    assert demangle_key("_private.P2M.Sol.S.0.P.p1") == "P.p1"
+    assert demangle_key("Def.y") == "Def.y"
+
+
+class _Session:
+    """`#check` answers with `printed`; the probe elaborates iff the type carries no `✝`."""
+
+    def __init__(self, printed: str):
+        self.printed = printed
+        self.probes = 0
+
+    def run(self, code, env=None, timeout_s=0):
+        if code.startswith("#check"):
+            return SimpleNamespace(ok=True, errors=[], messages=[{"data": self.printed}])
+        self.probes += 1
+        return SimpleNamespace(ok=True, errors=[], messages=[])
+
+
+def test_a_printed_type_carrying_an_inaccessible_name_is_refused_by_name():
+    s = _Session("@P.p1 : ∀ {n : ℕ}, P.sibling✝ n = 0")
+    r, err = hypo.render_one(s, {"root": 1}, "P.p1")
+    assert r is None and "inaccessible" in err and s.probes == 0
+
+
+def test_the_same_type_with_the_sibling_opened_renders():
+    s = _Session("@P.p1 : ∀ {n : ℕ}, P.sibling n = 0")
+    r, err = hypo.render_one(s, {"root": 1}, "P.p1")
+    assert r is not None and r.hyp_type == "∀ {n : ℕ}, P.sibling n = 0" and err == ""
