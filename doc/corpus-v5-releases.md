@@ -349,6 +349,55 @@ synthesize Fintype …`, 3 type mismatch); the largest by rows is
 3,618 rendered private slots name 3,745 OTHER privates of their module (2,943 distinct) — a view that
 presents such a slot must also carry the privates its text names, or declare them.
 
+### Design notes pending the maintainer (2026-09-25) — v5c is HELD on two rulings
+
+**Held on:** (1) the depth-1 definition (BASE = the target's source references, minus a declared
+ambient `A`; whether core Init/Std/Lean/Batteries stays ambient) and (2) pointers in the TARGET, which
+conflict with two pre-registered items (`depgraph`'s S30 no-target→dep-edge rule, `gnn_no_target_dep_edge`,
+and `objective._ptr_aux`'s "is this slot gold" auxiliary, which target pointers would leak). Ownership
+decided by corpus-master: the **declaration database** (Article 12, one row per constant in the pinned
+closure, type DAG and refs) is scmdb's (corpus-1); LeanDLLM builds the **views** — source text,
+renderings, `.ilean` occurrences, tokenization, labels in target and proof, BASE = depth-1 minus
+declared `A`, shards — joined by full name in the pinned environment with the base's `database_id`.
+
+**Union of keep-list rows citing a constant outside the patched BASE** (by `.ilean`, first pieces,
+mini_B3's 4,848 emitted rows): premise-class 1,145 (23.6%; flagship 50.1%, helpers 35.5%,
+definitions 9.9%, mathlib 5.4%); core Init/Std/Lean/Batteries 1,602 (33.0%; mathlib 27.2%) — 470
+distinct core constants, led by `rfl` 695 rows, `congrArg` 307, `Fin` 229, `Subtype.ext` 194,
+`inferInstance` 163. The second number is the price of a syntax-only ambient.
+
+**Depth-1 K** (distinct premise-class constants referenced in proof ∪ statement, minus the target;
+p50 / p90 / p99 / max): ALL 7 / 33 / 96 / 171 (with core 8 / 36 / 105 / 180) against today's patched
+BASE 2 / 17 / 68 / 136; flagship 25 / 73 / 141 / 171; theorem shims 14 / 35 / 75 / 102 (BASE 1
+today — the statement IS the theorem); mathlib 3 / 9 / 23 / 56. **No row exceeds k_max 208**; against
+64, 141 of 4,848 rows would (172 with core), nearly all flagship.
+
+**Target labelling** (statement references carried into `target_text` by
+`scmd.data.premise.from_source_with_map`): 19.0 references per row, 17.8 premise-class; 93.4% of rows
+name at least one premise-class constant in the statement; 6.2 per row are not already in the proof's
+references or deps (flagship 13.2, shims 16.9, mathlib 1.9). One token per reference SHORTENS `Lt`:
+p50 76 → 71, p90 473 → 390, p99 2,966 → 2,403. Full corpus: 10,122,348 target references, 1,871 in
+dropped parts (attributes, keyword, own name), 0 text mismatches.
+
+**The shard-schema change for pointers in TARGET** (design only; a new manifest `labels` tag). MUST
+change: `scmd/data/shard.py` `Example.check` (range-check target ids like the proof's);
+`scmd/data/build.py` (build the target from `target_refs` — a target-side canonical text + labels);
+**`scmd/data/assemble.py` (the per-epoch dep→slot remap `slot_of` is applied to the proof only — the
+target needs the same remap or its pointers name the wrong slot; the highest-risk silent bug)**;
+`scmd/data/ablate.py` `DepsRemoved` (expand target pointers) and `BaseShuffled` (remap them);
+`scmd/model/encoder.py` (the target goes through `nn.Embedding(vocab_size)` — out of range at the
+first batch; use `split_ptr_in_ids` plus the decoder's pointer input embedding over pooled slots,
+shared by the AR arm); `scmd/model/objective.py` `_ptr_aux` (leak); `scmd/data/depgraph.py` (the S30
+rule); `scmd/data/premise_audit.py` (decode with the sentinel); `tools/measure/pointer_mrr.py`,
+`arch_bench.py` (leak / remap); tests `test_data_ablate.py:169-173`, `test_data_shard.py:131`. No
+change: `write_shard`, `ShardReader`, collate, the eval verifier (builds the Lean statement from
+records, never from shard ids), `render_proof`, the train loop and samplers. Meaning shift only:
+`target_len` in shard_metrics / atlas / corpus_db / v5_filter. The assembly-time alternative (render
+target pointers as the slot's randomised name tokens — no model change) violates ruling (ii), one
+token per constant, and is recorded as the fallback only.
+
+**Resume.** node1 artifacts and the exact commands are in `/data/scmd/handoff/corpus-2-2026-09-25.md`.
+
 ## Beyond v5c — the sources the 5x target needs
 
 *(This heading read "v5c and beyond" until 2026-09-25, when the maintainer gave the name v5c to the
