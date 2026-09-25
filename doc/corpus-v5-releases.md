@@ -10,6 +10,7 @@ row in the table below. Nothing here supersedes `[S43]`: the freeze block still 
 |---|---|---|---|
 | **v5a** | 128 x 384 x 80 x 64 — the frozen constants | the corpus the pilot trains on, at the geometry every earlier corpus was built at, so a v2/v3/v5a comparison varies the DATA and nothing else | built 2026-09-20 |
 | **v5b** | wide (below) | the corpus experiments select from: geometry and `K` questions become a row filter instead of a six-hour rebuild | spec below |
+| **v5c** | v5b's | v5b with its **premise boundary repaired**: deps patched so a cited FLT `Theorems.*`/`Definitions.*` constant or same-module private helper occupies a slot, and rows with no deps record dropped | tooling built 2026-09-25; build pending (below) |
 
 ## Why two, and what a "selection" is allowed to mean
 
@@ -162,7 +163,53 @@ where the solutions are `classical`-led (`[S41.thresholds]`). What IS true of th
 still worth knowing: 65,041 are `private`, so they can never be premises elsewhere, and their
 subject label is their file's rather than their own.
 
-## v5c and beyond — the sources the 5x target needs
+## v5c — the premise-boundary repair (2026-09-25)
+
+**Why.** Measured over the whole of v5b on node1, 2026-09-25: **22.5% of rows have a gold proof that
+cites a premise-universe constant with no BASE slot** — FLT flagship solutions 57.8%, P2M helpers
+28.9%, FLT definitions 5.6%, mathlib 8.1%. Such a name reaches the model as spelled-out vocabulary,
+never as a pointer, so the row trains it to recall a library name rather than select from BASE; on
+the `file` split, 70% of affected held-out rows have every missing name spelled out in some train
+row, so held-out pass@k on FLT rewards recall. v5b's sufficiency guarantee holds only because the
+ambient theory silently contains ~30k FLT theorems and definitions.
+
+**Root cause, pinned.** `canon_v9/deps.jsonl` (v5b's deps) was resolved under
+`premise_prefixes = (Mathlib., P2M.)`: re-resolving 8,460 P2M declarations offline reproduces the
+recorded deps at **0.89** under that boundary against **0.625** under the four-prefix union the build
+declares (the instrument's own ceiling is ~0.9). So every `Theorems.*`/`Definitions.*` citation
+resolved as AMBIENT. Secondary: same-module `private` helpers always resolve ambient
+(`NameUniverse.is_premise` reads only public names), and 24,630 rows with NO deps record (mostly
+`instance`s) are emitted with an empty BASE by `build.py`.
+
+**The repair (maintainer, 2026-09-25: "option 2").** Patch `deps.jsonl` from an offline
+re-resolution rather than re-elaborate: add the `Theorems`, `Definitions` and same-module `private`
+classes (hand-checked real without exception); measure but do NOT patch the `Mathlib` class (about
+half lexer noise); drop rows with no deps record. Same records, bank, geometry, splits rule and hold-out
+as v5b; `corpus_id` moves through `deps_sha` and the `require_deps_record` fold.
+
+**The instruments** (`scmd/data/premise_audit.py`, no Lean; each CLI is a thin driver):
+
+| tool | question | cost |
+|---|---|---|
+| `tools/corpus/deps_reresolve.py` | what SHOULD each record's deps have been, by class — and (`--arms`) which boundary reproduces a recorded file | ~1 min over 9 GB, 16 workers |
+| `tools/corpus/deps_patch.py` | apply chosen classes, refusing any addition the builder would drop the whole row for (unrenderable, position-impossible, over `k_max`) or that would take pointers from an existing dep (suffix collision); ledger by reason | minutes |
+| `tools/corpus/cited_outside_base.py` | what the model is SHOWN: names still written in a shard's proofs, per library/role/class, test-split exposure; any shard (v2, v5b, v5c) | ~1 min at `--sample 20000` |
+| `build --only-names` / `--require-deps-record` | a stratified mini build (a `--limit` prefix is one source on v5); drop the rows whose BASE nobody computed | — |
+| atlas v3 columns | `n_resolved_outside_base`, `_flt`, `n_private_cited`, `has_patch` (+ joined `n_literal_outside_base`) in `atlas.sqlite` | part of the atlas pass |
+
+And the guard that would have caught it: fused deps records now stamp `premise_prefixes`, and
+`build` REFUSES a stamped deps file whose boundary differs from its own (an unstamped legacy file
+warns).
+
+**Sequence.** (1) full re-resolution + `--arms` re-confirmation; (2) patch + ledger; (3) a
+stratified 5,000-name mini build pair, original vs patched + `--require-deps-record`, both audited —
+**stop** if the patched side's FLT-class residual exceeds 0.5% of rows or refusals exceed 5% of
+additions; (4) pre-register the v5c rows, build, atlas, audit, report.
+
+## Beyond v5c — the sources the 5x target needs
+
+*(This heading read "v5c and beyond" until 2026-09-25, when the maintainer gave the name v5c to the
+premise-boundary repair above; the acquisition plan below is unchanged.)*
 
 **The maintainer's target (2026-09-20) is 5x corpus_v2 = 964,180 examples.** v5b's wide geometry is
 the last lever the sources on hand can pull; the rest is acquisition, and it was sized on

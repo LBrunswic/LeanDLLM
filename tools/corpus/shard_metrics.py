@@ -92,6 +92,9 @@ def main() -> int:
                     help="`exact` uses the shard's own `prov` ordinals and refuses without them; "
                          "`name` is the NAMED DEGRADATION for a pre-prov shard and is wrong on "
                          "every duplicated name (995 of them over 3,100 rows on corpus_v5b)")
+    ap.add_argument("--literal-counts", default="",
+                    help="`cited_outside_base.py --row-counts` output (.npy, one uint16 per shard "
+                         "row): joined as `n_literal_outside_base`. Without it the column is -1")
     ap.add_argument("--export", default="none", choices=("none", "sqlite", "csv"),
                     help="ad-hoc query surface beside the arrays")
     args = ap.parse_args()
@@ -208,6 +211,15 @@ def main() -> int:
         joined[name] = v
     joined["join_mode"] = join_mode
     joined["atlas_row"] = src
+    # corpus_v5c: the shard-level audit, computed by a tool that needs a name table and the
+    # tokenizer (which this one does not), so it arrives as an input. -1, never 0, when absent.
+    lit = np.full(n, -1, dtype=np.int64)
+    if args.literal_counts:
+        lc = np.load(args.literal_counts)
+        if lc.shape != (n,):
+            raise SystemExit(f"REFUSED: --literal-counts has shape {lc.shape}, the shard {n} rows")
+        lit[:] = lc.astype(np.int64)
+    joined["n_literal_outside_base"] = lit
     for c in COLUMNS:
         joined[c] = cols[c].astype(np.int64)
 

@@ -420,3 +420,71 @@ def test_without_the_map_nothing_is_dropped(tmp_path):
     got, stats = _emit([_block("A.b", f, "Mathlib.A"), _block("A.b", f, "Mathlib.A")], None)
 
     assert len(got) == 2 and stats.n_cross_source_loser == 0
+
+
+# ══ corpus_v5c's two build flags (2026-09-25) ════════════════════════════════════════════════════
+
+
+def _cid(out: Path) -> str:
+    return json.loads((out / "manifest.json").read_text(encoding="utf-8"))["corpus_id"]
+
+
+def test_require_deps_record_drops_exactly_the_rows_whose_base_nobody_computed(seam):
+    """A deps file recording `M.thm00`–`M.thm23` (the last sixteen with an EMPTY dep list, which is
+    a record) and nothing for the other sixteen mathlib theorems or batteries' two — v5b's
+    24,630-row shape. With the flag the unrecorded rows are dropped, counted under their own name,
+    and the corpus is a different corpus. (24 kept, not 8: the temporal split needs >= 20 anchor
+    files to have a cut position at all.)"""
+    deps = seam["tmp"] / "deps_24.jsonl"
+    deps.write_text(json.dumps({"decls": [
+        {"full_name": f"M.thm{i:02d}", "deps": [f"M.help{i:02d}"] if i < 8 else []}
+        for i in range(24)]}) + "\n", encoding="utf-8")
+    base, out = seam["tmp"] / "out_24", seam["tmp"] / "out_require"
+    _run_build(seam["cfg_dir"], "s21seam", seam["records"], deps, base)
+    _run_build(seam["cfg_dir"], "s21seam", seam["records"], deps, out, ("--require-deps-record",))
+    before = json.loads((base / "SUMMARY.json").read_text(encoding="utf-8"))["detail"]
+    detail = json.loads((out / "SUMMARY.json").read_text(encoding="utf-8"))["detail"]
+    assert before["build"]["n_no_deps_record"] == 0          # inert without the flag
+    assert detail["n_examples"] == 24
+    assert detail["build"]["n_no_deps_record"] == before["n_examples"] - 24
+    assert _cid(out) != _cid(base)
+
+
+def test_only_names_builds_the_keep_list_and_folds_it_into_the_id(seam):
+    base = seam["tmp"] / "out_derived"
+    keep_names = [f"M.thm{i:02d}" for i in range(22)] + ["B.thm_b1"]
+    keep = seam["tmp"] / "keep.txt"
+    keep.write_text("\n".join(keep_names) + "\n", encoding="utf-8")
+    out = seam["tmp"] / "out_keep"
+    _run_build(seam["cfg_dir"], "s21seam", seam["records"], seam["deps"], out,
+               ("--only-names", str(keep)))
+    detail = json.loads((out / "SUMMARY.json").read_text(encoding="utf-8"))["detail"]
+    names = (out / "decls.txt").read_text(encoding="utf-8").split()
+    assert sorted(names) == sorted(keep_names)
+    assert detail["build"]["n_not_selected"] > 0
+    assert _cid(out) != _cid(base)
+
+
+def test_both_flags_off_leave_the_id_where_it_was(seam):
+    """Default-off is the re-derivability contract: a build that passes neither flag must produce
+    the id every published corpus was built under."""
+    out = seam["tmp"] / "out_again"
+    _run_build(seam["cfg_dir"], "s21seam", seam["records"], seam["deps"], out)
+    assert _cid(out) == _cid(seam["tmp"] / "out_derived")
+
+
+def test_a_deps_file_stamped_with_a_narrower_boundary_is_refused(seam):
+    """The guard that would have caught canon_v9: its P2M deps were resolved under
+    `(Mathlib., P2M.)` while the build declared four prefixes. Here the host declares mathlib AND
+    batteries, and a file stamped `Mathlib.` alone must not build; the matching stamp must."""
+    rows = [json.loads(ln) for ln in seam["deps"].read_text(encoding="utf-8").splitlines()]
+    narrow = seam["tmp"] / "deps_narrow.jsonl"
+    narrow.write_text("".join(json.dumps({**r, "premise_prefixes": ["Mathlib."]}) + "\n"
+                              for r in rows), encoding="utf-8")
+    with pytest.raises(SystemExit, match="REFUSED"):
+        _run_build(seam["cfg_dir"], "s21seam", seam["records"], narrow, seam["tmp"] / "out_nar")
+    right = seam["tmp"] / "deps_right.jsonl"
+    right.write_text("".join(json.dumps({**r, "premise_prefixes": ["Mathlib.", "Batteries."]})
+                             + "\n" for r in rows), encoding="utf-8")
+    _run_build(seam["cfg_dir"], "s21seam", seam["records"], right, seam["tmp"] / "out_right")
+    assert (seam["tmp"] / "out_right" / "manifest.json").is_file()

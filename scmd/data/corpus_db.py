@@ -250,6 +250,27 @@ COLUMN_DOCS: Final[dict[str, Col]] = {
                                    "spans only (a `simp`/`aesop` step charges its whole default set, "
                                    "which is ambient). The sharpest rung: a theorem missing here is a "
                                    "defect of the extraction.", _NO_SPANS),
+    # ── sufficiency, v3 (2026-09-25): premises CITED but not in BASE, re-resolved offline ──
+    "n_resolved_outside_base": C("sufficiency", "count", "Premise-universe constants the proof "
+                                 "names (re-resolved offline under the name table's boundary, "
+                                 "`scmd.data.premise_audit`) that the recorded BASE does not carry — "
+                                 "each one reaches the model as spelled-out vocabulary, never a "
+                                 "pointer. Lexer-based: the FLT class is exact on hand-check, the "
+                                 "Mathlib class about half noise.", _NO_DEPS),
+    "n_resolved_outside_base_flt": C("sufficiency", "count", "The same, restricted to FLT "
+                                     "`Theorems.*`/`Definitions.*` constants — the class corpus_v5b's "
+                                     "deps resolution classified ambient (it ran under `(Mathlib., "
+                                     "P2M.)`).", _NO_DEPS),
+    "n_private_cited": C("sufficiency", "count", "Same-module private helpers the proof cites. M1's "
+                         "resolver sends them to ambient, so none is in BASE unless patched.",
+                         _NO_DEPS),
+    "has_patch": C("sufficiency", "bool", "The deps record was extended by "
+                   "`tools/corpus/deps_patch.py` (corpus_v5c's repair)."),
+    "n_literal_outside_base": C("sufficiency", "count", "Distinct premise-universe names still "
+                                "WRITTEN in the shard's proof — what the model is actually shown "
+                                "(`tools/corpus/cited_outside_base.py --row-counts`). A LOWER bound: "
+                                "a shard row carries no `open` list.",
+                                "the export was run without `--literal-counts`"),
     # ── splits ──
     "split_file": C("splits", "code", "The `file` split: 0 train, 1 held out; see `_codes`.",
                     "the name is absent from `splits.json`"),
@@ -308,6 +329,10 @@ README: Final[tuple[tuple[str, str], ...]] = (
 )
 
 EXAMPLES: Final[tuple[tuple[str, str], ...]] = (
+    ("Rows citing a premise outside BASE, by library (the corpus_v5b defect; skipping -1)",
+     "SELECT library_s, COUNT(*) AS n, SUM(n_resolved_outside_base > 0) AS outside, "
+     "SUM(n_resolved_outside_base_flt > 0) AS flt, SUM(n_private_cited > 0) AS private "
+     "FROM rows WHERE n_resolved_outside_base >= 0 GROUP BY 1"),
     ("Rows per library and role",
      "SELECT library_s, role, COUNT(*) AS n FROM rows GROUP BY 1, 2 ORDER BY 1, 2"),
     ("Standalone mathlib theorems that fit a 512-token statement and 1024-token proof",
@@ -342,7 +367,7 @@ def exported_columns() -> list[str]:
     atlas = [c for c, _ in COLUMNS if c != "decl_ord"]
     return ["row", "decl", *atlas, *METRICS_U16_COLUMNS, "join_mode", "atlas_row", "row_dup_rank",
             "n_rows_same_name", "split_file", "split_temporal", "split_novel_premises",
-            *(f"{k}_s" for k in DICT_COLUMNS)]
+            "n_literal_outside_base", *(f"{k}_s" for k in DICT_COLUMNS)]
 
 
 def write_doc_tables(con, *, columns: list[tuple[str, str]], tables: Mapping[str, list],

@@ -188,6 +188,27 @@ def load_uncertain(deps_path: str | Path) -> dict[str, tuple[str, ...]]:
     return out
 
 
+def deps_premise_prefixes(deps_path: str | Path, *, probe: int = 4096) -> set[tuple[str, ...]]:
+    """The premise boundaries a `deps.jsonl` says it was resolved under (its records' stamps).
+
+    Empty for an artifact that predates the stamp (every deps file before 2026-09-25), which is
+    NOT evidence of the right boundary — only a stamp is. More than one element means the file was
+    assembled from runs under different boundaries, which is the canon_v9 defect in its general
+    form. Reads the head only, like `deps_carry_uncertainty`: the stamp is a property of the run.
+    """
+    out: set[tuple[str, ...]] = set()
+    seen = 0
+    with Path(deps_path).open("r", encoding="utf-8") as fh:
+        for line in fh:
+            rec = json.loads(line)
+            if "premise_prefixes" in rec:
+                out.add(tuple(sorted(rec["premise_prefixes"])))
+            seen += 1
+            if seen >= probe:
+                break
+    return out
+
+
 def deps_carry_uncertainty(deps_path: str | Path, *, probe: int = 4096) -> bool:
     """Does this `deps.jsonl` emit the `ambiguous`/`unconfirmed` NAME lists at all?
 

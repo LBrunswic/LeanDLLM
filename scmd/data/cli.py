@@ -2131,6 +2131,22 @@ def cmd_build(args: argparse.Namespace) -> int:
     # corpus makes `eval.gold_oracle_pass1` an upper bound on the corpus's rate rather than a lower
     # one. Reported either way — an extraction that predates the field cannot express the rule, and
     # that is a fact about the artifact the build must state rather than absorb.
+    # The boundary guard (corpus_v5c, 2026-09-25). A deps file resolved under a NARROWER premise
+    # boundary than this build declares makes every citation of the missing libraries ambient —
+    # present in the proof, absent from BASE, learned as spelled-out vocabulary. That happened to
+    # canon_v9 and nothing could see it. A stamped file that disagrees is refused; an unstamped
+    # (legacy) one is built with a warning, because only a stamp is evidence.
+    from scmd.tok.corpus import deps_premise_prefixes
+    stamps = deps_premise_prefixes(deps_path)
+    want = tuple(sorted(cfg.lean.premise_prefixes))
+    if stamps and stamps != {want}:
+        raise SystemExit(f"REFUSED: {deps_path} was resolved under premise boundary "
+                         f"{sorted(stamps)}, and this build declares {list(want)}. Re-resolve "
+                         "(or patch with tools/corpus/deps_patch.py) under the build's boundary.")
+    if not stamps:
+        print(f"WARNING: {deps_path} carries no premise_prefixes stamp; its resolution boundary "
+              f"is unknown (this build declares {list(want)}). Audit it with "
+              "tools/corpus/deps_reresolve.py --arms.", file=sys.stderr, flush=True)
     carries = deps_carry_uncertainty(deps_path)
     uncertain_by_name = load_uncertain(deps_path) if carries else {}
     if carries:
@@ -2203,9 +2219,23 @@ def cmd_build(args: argparse.Namespace) -> int:
                        "sigkeys_sha": _hashlib.sha256(sig_path.read_bytes()).hexdigest()}
         print(f"sig channel: family {args.sig}, {len(sig_suffix_of)} suffixes from {sig_path} "
               f"(sha256 {sig_channel['sigkeys_sha'][:16]})", file=sys.stderr, flush=True)
+    # corpus_v5c's keep list: a stratified mini build, folded by the sha of its bytes.
+    keep_names: frozenset[str] | None = None
+    only_names_sha = ""
+    if getattr(args, "only_names", ""):
+        kp = Path(args.only_names)
+        if not kp.is_file():
+            raise SystemExit(f"missing --only-names {kp}")
+        import hashlib as _hl
+        only_names_sha = _hl.sha256(kp.read_bytes()).hexdigest()
+        keep_names = frozenset(x for x in kp.read_text(encoding="utf-8").split("\n") if x)
+        print(f"keep list: {len(keep_names)} names from {kp} (sha256 {only_names_sha[:16]})",
+              file=sys.stderr, flush=True)
+    require_deps_record = bool(getattr(args, "require_deps_record", False))
     cfgd = build_config_of(geom, hyp_bank_sha=shas.get("hyp_bank_sha", ""),
                            deps_sha=shas["deps_sha"], records_sha=shas["records_sha"],
-                           sig_channel=sig_channel)
+                           sig_channel=sig_channel, require_deps_record=require_deps_record,
+                           only_names_sha=only_names_sha)
     # The ordered `(name, revision)` list this corpus is drawn from. With one mathlib source this
     # encodes exactly as the single-library form did, so `9831f3a0501bc66a` does not move — asserted
     # by `[S20].legacy_corpus_v2_id` rather than argued. The ambient version is COMPUTED from the
@@ -2303,6 +2333,7 @@ def cmd_build(args: argparse.Namespace) -> int:
         # corpus_v4's two screens, INERT unless asked for. `[S32]` is what turns them on; every
         # build before it is byte-identical, which is why they are flags and not behaviour.
         refuse_unk=args.refuse_unk, drop_names=drop_names or None,
+        require_deps_record=require_deps_record, keep_names=keep_names,
         on_progress=lambda m: print(m, file=sys.stderr, flush=True)), manifest=man, geom=geom)
     print(f"position-impossible: {st.n_self_cite} self-citing + {st.n_below_target} below-target "
           f"blocks dropped, {st.n_position_impossible_deps} deps", file=sys.stderr, flush=True)
@@ -2993,6 +3024,14 @@ def build_parser() -> argparse.ArgumentParser:
                     help="JSON drop list from the gold-oracle screen (GAP-RUNS-009 option (e)): "
                          "declarations whose own gold proof the verifier could not justify against "
                          "their own BASE. An INPUT — the build verifies nothing itself")
+    bd.add_argument("--require-deps-record", action="store_true",
+                    help="DROP a block whose name has no deps.jsonl record instead of emitting it "
+                         "with an empty BASE (corpus_v5c). Off by default: every published corpus "
+                         "was built without it and must stay rebuildable")
+    bd.add_argument("--only-names", default="",
+                    help="newline-separated keep list: build only these declarations (a stratified "
+                         "mini build; `--limit` takes a one-source prefix on v5). Folded into "
+                         "corpus_id by sha256")
     bd.add_argument("--seed", type=int, default=0)
     bd.add_argument("--limit", type=int, default=0, help="stop after N parsed blocks")
     bd.add_argument("--near-dup-threshold", type=float, default=0.9)

@@ -107,6 +107,9 @@ DROP_COUNTERS: Final[tuple[tuple[str, str], ...]] = (
     # turning a screen on cannot be the commit that breaks the accounting identity.
     ("n_unk_refused", "carrying an <unk> the tokenizer cannot represent"),
     ("n_screen_unverifiable", "whose own gold proof the verifier could not justify"),
+    # corpus_v5c's two, INERT until their flags are passed (2026-09-25).
+    ("n_no_deps_record", "with no deps record at all"),
+    ("n_not_selected", "outside the --only-names keep list"),
 )
 
 
@@ -134,6 +137,14 @@ class BuildStats:
     n_over_lt: int = 0
     n_uncodable: int = 0
     n_no_deps: int = 0
+    #: `--require-deps-record` (corpus_v5c). A block whose name has NO `deps.jsonl` record is not a
+    #: block with an empty BASE — it is one whose BASE nobody computed: 24,630 of v5b's rows, mostly
+    #: `instance`s, shipped with zero slots while their proofs cite premises (2.8% of all rows,
+    #: 5.9% of mathlib's). `n_no_deps` cannot tell the two apart, which is why this is its own count.
+    n_no_deps_record: int = 0
+    #: `--only-names`: blocks outside a keep list. A SELECTION, not a judgement — it exists so a
+    #: mini build can be a stratified sample rather than `--limit`'s one-source prefix.
+    n_not_selected: int = 0
     n_label_error: int = 0
     n_premise_truncated: int = 0
     n_deps_total: int = 0
@@ -329,6 +340,8 @@ def build_examples(blocks: Iterator[Mapping[str, Any]], *, deps_by_name: Mapping
                    sig_suffix_of: Mapping[str, str] | None = None,
                    refuse_unk: bool = False,
                    drop_names: frozenset[str] | None = None,
+                   require_deps_record: bool = False,
+                   keep_names: frozenset[str] | None = None,
                    on_progress: Callable[[str], None] | None = None) -> Iterator[Example]:
     """One example per parsed block that can be presented in full. Streams; holds no corpus.
 
@@ -373,6 +386,9 @@ def build_examples(blocks: Iterator[Mapping[str, Any]], *, deps_by_name: Mapping
         if on_progress and stats.n_blocks % 20000 == 0:
             on_progress(f"{stats.n_blocks} blocks, {stats.n_emitted} emitted")
         name, proof = decl["full_name"], decl["proof_source"]
+        if keep_names is not None and name not in keep_names:
+            stats.n_not_selected += 1
+            continue
         # `[S21].dup_resolution = "mathlib_wins"`, EXECUTED rather than merely declared. A lemma
         # staged in a downstream `ForMathlib/` subtree and already upstreamed is two blocks with one
         # name; `attribute_sources` names the winner and this is where the loser's block is dropped.
@@ -425,6 +441,11 @@ def build_examples(blocks: Iterator[Mapping[str, Any]], *, deps_by_name: Mapping
                                "a proof is not an example ([S21].emitted_sorry_count_max = 0)")
             continue
 
+        if require_deps_record and name not in deps_by_name:
+            stats.n_no_deps_record += 1
+            _note(stats, name, "no deps record: its BASE was never computed, so an empty one would "
+                               "be a claim nobody measured (corpus_v5c, --require-deps-record)")
+            continue
         deps = list(deps_by_name.get(name, ()))
         stats.n_deps_total += len(deps)
 
@@ -723,7 +744,9 @@ def corpus_input_shas(*, records: str | Path, deps: str | Path,
 def build_config_of(geom: ShardGeometry, *, premise_style: str = SOURCE,
                     hyp_bank_sha: str = "", deps_sha: str = "",
                     records_sha: str = "",
-                    sig_channel: Mapping[str, Any] | None = None) -> dict[str, Any]:
+                    sig_channel: Mapping[str, Any] | None = None,
+                    require_deps_record: bool = False,
+                    only_names_sha: str = "") -> dict[str, Any]:
     """Everything that can change a single example, folded into `corpus_id`.
 
     `premise_style` is in here because S6 chose between three renderings and the choice changes
@@ -762,6 +785,12 @@ def build_config_of(geom: ShardGeometry, *, premise_style: str = SOURCE,
         # family, artifact sha and caps all fold. Absent -> byte-identical config, so every
         # published corpus_id stays re-derivable (the hyp_bank_sha rule, third use).
         cfg["sig_channel"] = dict(sig_channel)
+    # corpus_v5c (2026-09-25). Both decide which rows exist, so both are identity — and both are
+    # folded only when on, so every published id stays re-derivable (the hyp_bank_sha rule again).
+    if require_deps_record:
+        cfg["require_deps_record"] = True
+    if only_names_sha:
+        cfg["only_names_sha"] = only_names_sha
     return cfg
 
 

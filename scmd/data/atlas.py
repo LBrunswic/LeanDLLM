@@ -70,7 +70,7 @@ from dataclasses import dataclass
 from typing import Any, Final, Iterable, Mapping, Sequence
 
 #: Bumped whenever a column changes meaning. Written into `META.json`; a report refuses a mismatch.
-ATLAS_VERSION: Final[int] = 2
+ATLAS_VERSION: Final[int] = 3
 
 #: Analysis of a pretty-printed type stops here. Mathlib's longest `pp_type` is tens of kilobytes
 #: of elaborated instance arguments, the structural scan is O(chars), and a handful of rows would
@@ -846,6 +846,20 @@ COLUMNS: Final[tuple[tuple[str, str], ...]] = (
     #: names happen to be. `-1` across the three when the alignment refused the row.
     ("prem_occ_chars", "i4"), ("proof_chars_skeleton", "i4"),
     ("n_prem_occ_src", "i4"), ("n_prem_occ_non_term", "i4"),
+    # ── v3 (ATLAS_VERSION 3, 2026-09-25) — APPENDED. Premises the proof CITES that its recorded
+    # BASE does not carry, re-resolved offline under the table's own boundary
+    # (`scmd.data.premise_audit.reresolve_decl`). corpus_v5b's deps were resolved under
+    # `(Mathlib., P2M.)` while the build declares four prefixes; these columns are how that defect
+    # is read per row, and how its repair (corpus_v5c) is shown to have landed. `-1` when the row
+    # has no deps record or the pass had no name table.
+    ("n_resolved_outside_base", "i4"),
+    #: The FLT boundary class alone — `Theorems.*` and `Definitions.*` — the class the 2026-09-25
+    #: hand-check found real without exception.
+    ("n_resolved_outside_base_flt", "i4"),
+    #: Same-module private helpers the proof cites. Ambient under M1's resolver by construction.
+    ("n_private_cited", "i4"),
+    #: The deps record was extended by `tools/corpus/deps_patch.py` (its `patched` field).
+    ("has_patch", "i1"),
 )
 
 #: `charge_basis` values. A column, not a log line, because the answer to "what fraction of the
@@ -888,7 +902,8 @@ def row_for(decl, dep, *, library_id: int, module_id: int, keyword_id: int, file
             charged: ChargeCounts | None,
             theory_id: int = -1, topic_id: int = -1, subject_id: int = -1,
             solution_key_id: int = -1, decl_ord: int = -1, stmt_chars: int = -1,
-            occ: tuple[int, int, int] | None = None) -> tuple[int, ...]:
+            occ: tuple[int, int, int] | None = None,
+            outside: tuple[int, int, int] | None = None) -> tuple[int, ...]:
     """Assemble one row in `COLUMNS` order. Pure; the driver owns every id table.
 
     `None` for `dep`, `prem` or `charged` writes `-1` across that block rather than `0`, because a
@@ -956,6 +971,9 @@ def row_for(decl, dep, *, library_id: int, module_id: int, keyword_id: int, file
         int(decl.get("char_start") or 0), int(decl_ord),
         int(stmt_chars), occ_chars, skeleton, occ_n, occ_non_term,
     ]
+    # ── v3 ────────────────────────────────────────────────────────────────────────────────────
+    row += list(outside) if (outside is not None and dep is not None) else [miss, miss, miss]
+    row.append(int(bool(dep is not None and dep.get("patched"))))
     if len(row) != len(COLUMNS):
         raise AssertionError(f"row has {len(row)} fields, COLUMNS declares {len(COLUMNS)}")
     return tuple(row)

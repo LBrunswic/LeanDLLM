@@ -1743,6 +1743,11 @@ def _resolve_into(rec: dict[str, Any], reply: ReplResult, ex: Any, dump_problems
     """
     from scmd.lean.deps import ident_atoms, resolve_deps  # local: keeps `deps` free of REPL imports
 
+    # THE BOUNDARY THIS RECORD WAS RESOLVED UNDER, stamped into the bytes (2026-09-25). canon_v9's
+    # P2M deps were resolved under `(Mathlib., P2M.)` while every later consumer assumed four
+    # prefixes, and nothing in the artifact could say so: 22.5% of corpus_v5b's rows cite a premise
+    # with no slot. `cmd_build` refuses a stamp that disagrees with its own boundary.
+    rec["premise_prefixes"] = list(getattr(universe, "premise_prefixes", ()) or ())
     rec["problems"] = (dump_problems + ex.problems)[:20]
     rec["ok"] = not reply.errors and not [p for p in dump_problems
                                           if not p.startswith(DUMP_RECOVERED)]

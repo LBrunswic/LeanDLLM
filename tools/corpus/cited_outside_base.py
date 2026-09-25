@@ -1,0 +1,130 @@
+"""Audit a shard: premise-universe names its gold proofs still WRITE, rather than point at.
+
+    python tools/corpus/cited_outside_base.py --shard DIR --names T \
+        [--prefixes Mathlib.,P2M.,Definitions.,Theorems.] [--deps D] [--sample 20000] \
+        [--workers 16] [--out audit.json] [--row-counts counts.npy]
+
+What the model is actually shown: every pointer is replaced by a sentinel, the rest of the proof is
+decoded with the tokenizer the shard was built with, and each remaining identifier is resolved in
+the row's namespace (`scmd.data.premise_audit.literal_outside_base`). Any shard — v2, v5b, v5c — and
+no Lean. The row's library, role, module and `file`-split side come from the shard's own
+`atlas.sqlite` when it has one; without it the audit runs coarser (no private class, one group).
+
+`--deps` splits the findings into "no slot at all" and "a slot exists but this occurrence was left
+unpointed" (a label-builder matter, not BASE). `--row-counts` writes one uint16 per shard row — the
+number of distinct outside-BASE names — for the shard database's `n_literal_outside_base` column.
+
+2026-09-25, node1, whole v5b (prototype of this instrument): 10.0% of rows name a premise outside
+BASE by exact full name; the record-level re-resolution, which sees names written under namespaces
+and `open`s, puts it at 22.5%. This one is the LOWER bound, and every summary says so.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import multiprocessing as mp
+import os
+import random
+import sqlite3
+import sys
+import time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+
+from scmd.data import premise_audit as pa        # noqa: E402
+from scmd.data.shard import ShardReader          # noqa: E402
+from scmd.lean.ambient import NameUniverse       # noqa: E402
+
+_G: dict = {}
+
+
+def load_context(shard: Path, atlas: Path | None, deps: Path | None, n: int) -> list[pa.RowContext]:
+    """One `RowContext` per shard row, positionally — `decls.txt` repeats names, so never by name."""
+    mods = [""] * n
+    groups = ["ALL"] * n
+    splits = [-1] * n
+    if atlas is not None and atlas.is_file():
+        db = sqlite3.connect(f"file:{atlas}?mode=ro", uri=True)
+        for row, lib, role, mod, sf in db.execute(
+                "SELECT row, library_s, role, module_s, split_file FROM rows"):
+            if 0 <= row < n:
+                mods[row], groups[row], splits[row] = mod or "", f"{lib}/{role}", int(sf)
+    deps_of: dict[str, tuple[str, ...]] = {}
+    if deps is not None:
+        from scmd.tok.corpus import load_deps     # the build's own reader: name-keyed, last wins
+        deps_of = load_deps(deps)
+    names = (shard / "decls.txt").read_text(encoding="utf-8").split("\n")
+    return [pa.RowContext(module=mods[i], group=groups[i], split_file=splits[i],
+                          deps=deps_of.get(names[i], ())) for i in range(n)]
+
+
+def _work(rows: list[int]) -> list[tuple[int, int, list]]:
+    r, tok, u, ctx = _G["reader"], _G["tok"], _G["u"], _G["ctx"]
+    out = []
+    for i in rows:
+        n_ptr, f = pa.audit_row(r, i, tok, u, ctx[i])
+        out.append((i, n_ptr, f))
+    return out
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--shard", type=Path, required=True)
+    ap.add_argument("--names", type=Path, required=True, help="env-names TSV (name, module, flags)")
+    ap.add_argument("--prefixes", default="Mathlib.",
+                    help="the premise boundary to audit against; v5: Mathlib.,P2M.,Definitions.,Theorems.")
+    ap.add_argument("--atlas", type=Path, help="default: <shard>/atlas.sqlite when present")
+    ap.add_argument("--deps", type=Path, help="the deps.jsonl the shard was built from")
+    ap.add_argument("--sample", type=int, default=0, help="audit a seeded draw of N rows (0 = all)")
+    ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--workers", type=int, default=min(16, os.cpu_count() or 1))
+    ap.add_argument("--out", type=Path)
+    ap.add_argument("--row-counts", type=Path, help="write per-row distinct outside-BASE counts (.npy)")
+    a = ap.parse_args()
+    t0 = time.time()
+    prefixes = tuple(p if p.endswith(".") else p + "." for p in a.prefixes.split(",") if p)
+    reader = ShardReader(a.shard, check_geometry=False)
+    from scmd.tok.pure import PureTokenizer
+    key = pa.tokenizer_key_for(reader.manifest.tokenizer_id)
+    _G.update(reader=reader, tok=PureTokenizer.from_artifact(key),
+              u=NameUniverse.load(a.names, premise_prefixes=prefixes))
+    n = len(reader)
+    atlas = a.atlas or (a.shard / "atlas.sqlite")
+    _G["ctx"] = load_context(a.shard, atlas, a.deps, n)
+    rows = list(range(n))
+    if a.sample and a.sample < n:
+        rows = sorted(random.Random(a.seed).sample(rows, a.sample))
+    chunks = [rows[j:j + 1000] for j in range(0, len(rows), 1000)]
+    audit = pa.ShardAudit()
+    counts = None
+    if a.row_counts:
+        import numpy as np
+        counts = np.zeros(n, dtype=np.uint16)
+    with mp.get_context("fork").Pool(a.workers) as pool:
+        for res in pool.imap_unordered(_work, chunks):
+            for i, n_ptr, f in res:
+                audit.add(_G["ctx"][i], n_ptr, f)
+                if counts is not None:
+                    counts[i] = min(65535, len({x.name for x in f if not x.in_base}))
+    summ = {"shard": str(a.shard), "corpus_id": reader.manifest.corpus_id, "tokenizer": key,
+            "prefixes": list(prefixes), "names": str(a.names), "deps": str(a.deps or ""),
+            "atlas": str(atlas) if atlas.is_file() else "", "n_rows": n, "n_audited": len(rows),
+            "sample_seed": a.seed if a.sample else None, **audit.summary(),
+            "elapsed_s": round(time.time() - t0, 1)}
+    if a.out:
+        a.out.write_text(json.dumps(summ, indent=1, ensure_ascii=False))
+    if counts is not None:
+        import numpy as np
+        np.save(a.row_counts, counts)
+    for g, c in sorted(summ["groups"].items()):
+        print(f"{g:24s} rows={c['rows']:7d} outside={c['frac_rows_outside']:.3f} "
+              f"flt_boundary={c['frac_rows_flt_boundary']:.3f} "
+              f"in_base_unpointed={c['frac_rows_in_base_unpointed']:.3f} "
+              + " ".join(f"{k[5:]}={v:.3f}" for k, v in sorted(c.items()) if k.startswith("frac_rows:")))
+    print("test exposure:", summ["test_exposure"])
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -397,7 +397,25 @@ def test_the_v2_columns_are_appended_so_no_v1_position_moved():
     names = [n for n, _ in atlas.COLUMNS]
     assert names.index(v1_tail) == 72
     assert names[73] == "theory"
-    assert atlas.ATLAS_VERSION == 2
+    assert atlas.ATLAS_VERSION >= 2
+
+
+def test_the_v3_columns_are_appended_so_no_v2_position_moved():
+    """corpus_v5c's four columns (2026-09-25) sit after the v2 tail, and `-1` means unmeasured."""
+    names = [n for n, _ in atlas.COLUMNS]
+    assert names.index("n_prem_occ_non_term") == len(names) - 5
+    assert names[-4:] == ["n_resolved_outside_base", "n_resolved_outside_base_flt",
+                          "n_private_cited", "has_patch"]
+    assert atlas.ATLAS_VERSION == 3
+    kw = dict(library_id=0, module_id=0, keyword_id=0, file_ok=True,
+              shape=atlas.term_shape(None), proof=atlas.proof_shape("by simp"),
+              prem=None, charged=None)
+    decl = {"module": "P2M.Sol.S_X", "full_name": "a", "is_thm": True}
+    no_rec = atlas.row_for(decl, None, outside=(3, 2, 1), **kw)
+    assert no_rec[-4:] == (-1, -1, -1, 0), "no deps record: unmeasured, never zero"
+    rec = atlas.row_for(decl, {"deps": (), "patched": True}, outside=(3, 2, 1), **kw)
+    assert rec[-4:] == (3, 2, 1, 1)
+    assert atlas.row_for(decl, {"deps": ()}, **kw)[-4:] == (-1, -1, -1, 0)
 
 
 def test_no_column_is_a_fitted_index():
