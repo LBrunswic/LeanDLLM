@@ -80,6 +80,8 @@ is always elaboration-safe: the unrewritten text is the text that already elabor
 
 from __future__ import annotations
 
+import re
+
 from dataclasses import dataclass, field
 from typing import Any, Final, Iterable, Protocol, Sequence
 
@@ -271,10 +273,44 @@ class DepAlignment:
     #: wherever they land on the same dep. Reported by the corpus build as
     #: `n_uncertain_left_as_written`.
     n_uncertain: int = 0
+    #: `pointer_rules="v2"` (corpus_v5c, 2026-09-25): occurrences recovered from `@_root_.X` and
+    #: from generalised field notation on a constant (`Subgroup.mem_comap.mp`). Counted so the rule
+    #: can be seen to run; zero under `"v1"` by construction.
+    n_root_prefix: int = 0
+    n_projection_prefix: int = 0
 
     @property
     def n_full(self) -> int:
         return sum(1 for o in self.occurrences if o.is_full_name)
+
+
+#: The label rules `dep_occurrences` can run. `"v1"` is every corpus built before 2026-09-25 and stays
+#: the default, so a published corpus rebuilds label for label. `"v2"` adds two recoveries, both
+#: measured on corpus_v5b's mini audit, where 23% of rows wrote a BASE premise with no pointer:
+#:
+#:   * `@_root_.X` — the suffix map is keyed by names, and `_root_.X` is never a suffix of one. Every
+#:     FLT theorem shim writes `@_root_.P2MW….solution`, so all 29,078 shims had their ONLY premise
+#:     spelled out. The occurrence covers `X` alone; `_root_.` stays as written text, so the
+#:     canonical proof still says `_root_.` and means exactly what it meant.
+#:   * generalised field notation on a CONSTANT — `Subgroup.mem_comap.mp`, `mul_eq_zero.mp`,
+#:     `continuous_const.mul` lex as ONE dotted atom that matches no dep. The occurrence covers the
+#:     constant prefix; the projection stays text. It fires only when the elaborator's own
+#:     `used_constants` charges the prefix's dep and NOT the whole dotted name — the text alone
+#:     cannot tell `Subgroup.mem_comap.mp` (a projection) from `Finset.card_le_card` (a constant in
+#:     namespace `Finset`, which must never become a pointer to a dep called `Finset`) — and never
+#:     on a local's field (`h.symm`), whose head is a binder. No spans => no rule: the conservative
+#:     direction, the one v1 already takes everywhere.
+#:
+#: `build --pointer-rules v2` folds `labels = "dep_indexed_v2"` into `corpus_id`: the rule changes
+#: labels, so it is corpus identity.
+POINTER_RULES: Final[tuple[str, ...]] = ("v1", "v2")
+_ROOT: Final[str] = "_root_."
+_PRIVATE_MANGLED = re.compile(r"^_private\.(?:.*?\.)?0\.(.+)$")
+
+
+def _demangle(name: str) -> str:
+    m = _PRIVATE_MANGLED.match(name)
+    return m.group(1) if m else name
 
 
 #: How far past a candidate alternative label the pattern scan may look for `=>`. An alternative's
@@ -398,7 +434,8 @@ def dep_occurrences(proof_source: str, deps: Iterable[str], *,
                     stmt_source: str = "",
                     uncertain: Iterable[str] | None = None,
                     binder_rule: str | None = None,
-                    binder_stop_at_colon: bool | None = None) -> DepAlignment:
+                    binder_stop_at_colon: bool | None = None,
+                    pointer_rules: str = "v1") -> DepAlignment:
     """Where each dep is written AS A TERM. Textual, deliberately — see the module docstring.
 
     Uses M1's `lean_atoms`, so comments, string literals and dot-notation on a term are handled by
@@ -464,33 +501,65 @@ def dep_occurrences(proof_source: str, deps: Iterable[str], *,
     ambiguous: list[str] = []
     n_uncertain = 0
     seen: set[str] = set()
+    if pointer_rules not in POINTER_RULES:
+        raise ValueError(f"pointer_rules must be one of {POINTER_RULES}, got {pointer_rules!r}")
+    v2 = pointer_rules == "v2"
+    used_dm = frozenset(_demangle(c) for c in used) if (v2 and used is not None) else None
+    n_root = n_proj = 0
     for a in lean_atoms(proof_source):
         if a.dot_on_term:
             continue
-        hits = by_suffix.get(a.text)
+        # `txt` / `s0` / `e0` are the part of the atom an occurrence would cover. Under v1 they are
+        # the atom; v2 may narrow them (see `POINTER_RULES`) and every filter below reads them.
+        txt, s0, e0 = a.text, a.char_start, a.char_end
+        hits = by_suffix.get(txt)
+        rescued = ""
+        if not hits and v2 and txt.startswith(_ROOT) and len(txt) > len(_ROOT):
+            txt, s0 = txt[len(_ROOT):], s0 + len(_ROOT)
+            hits = by_suffix.get(txt)
+            rescued = "root" if hits else ""
+        if not hits and v2 and used_dm is not None and "." in txt \
+                and txt.split(".", 1)[0] not in binders:
+            parts = txt.split(".")
+            for k in range(len(parts) - 1, 0, -1):
+                pre = ".".join(parts[:k])
+                cand = by_suffix.get(pre)
+                if not cand:
+                    continue
+                d = cand[0]
+                whole = d + txt[len(pre):]
+                if (len(set(cand)) == 1 and d in used_dm and whole not in used_dm
+                        and txt not in used_dm):
+                    txt, e0, hits = pre, s0 + len(pre), cand
+                    rescued = "projection"
+                break
         if not hits:
             continue
-        if a.text in NON_IDENTIFIER_TOKENS and is_tactic_head(proof_source, a.char_start):
+        if rescued == "root":
+            n_root += 1
+        elif rescued == "projection":
+            n_proj += 1
+        if txt in NON_IDENTIFIER_TOKENS and is_tactic_head(proof_source, a.char_start):
             # A keyword-shaped atom HEADING a tactic is the tactic, however many deps its text
             # suffix-matches — rewriting it is an unknown-tactic PARSE error ([S15] failure 1).
             # Decided before the ambiguity count so it cannot pollute `ambiguous` either, and
             # never rewritten — the unrewritten text already elaborated. Position is required:
             # the same words in term position (`exact ext h`) are real references and keep
             # their pointers.
-            non_term.append(DepOccurrence(dep=sorted(set(hits))[0], written=a.text,
-                                          char_start=a.char_start, char_end=a.char_end))
+            non_term.append(DepOccurrence(dep=sorted(set(hits))[0], written=txt,
+                                          char_start=s0, char_end=e0))
             continue
-        if hits[0] in unsure and a.text != hits[0]:
+        if hits[0] in unsure and txt != hits[0]:
             n_uncertain += 1
             # An ambiguous, unconfirmed resolution. Only the ABBREVIATED occurrence is demoted:
             # a fully-written name is what it says regardless of what the token would resolve to,
             # so rewriting it is the identity and cannot change the proof's meaning.
-            non_term.append(DepOccurrence(dep=hits[0], written=a.text,
-                                          char_start=a.char_start, char_end=a.char_end))
+            non_term.append(DepOccurrence(dep=hits[0], written=txt,
+                                          char_start=s0, char_end=e0))
             continue
-        if a.text in binders and not (
-                (rule == "dotted" and "." in a.text)
-                or (rule == "abbreviated" and a.text == hits[0])):
+        if txt in binders and not (
+                (rule == "dotted" and "." in txt)
+                or (rule == "abbreviated" and txt == hits[0])):
             # The atom names a LOCAL — the statement's or the proof's own binder — so it refers
             # to the binder wherever it stands, and rewriting it substitutes a constant for a
             # variable. Demoted before the ambiguity count for the same reason the keyword is.
@@ -501,22 +570,22 @@ def dep_occurrences(proof_source: str, deps: Iterable[str], *,
             # over-collected name costs a pointer label permanently, in a frozen array
             # (GAP-M4-002). That is why this branch and `verify.py`'s want different rules, and
             # why `local_binders(stop_at_colon=...)` is opt-in rather than a global fix.
-            non_term.append(DepOccurrence(dep=sorted(set(hits))[0], written=a.text,
-                                          char_start=a.char_start, char_end=a.char_end))
+            non_term.append(DepOccurrence(dep=sorted(set(hits))[0], written=txt,
+                                          char_start=s0, char_end=e0))
             continue
         if len(set(hits)) > 1:
-            ambiguous.append(a.text)
+            ambiguous.append(txt)
             continue
-        o = DepOccurrence(dep=hits[0], written=a.text,
-                          char_start=a.char_start, char_end=a.char_end)
+        o = DepOccurrence(dep=hits[0], written=txt,
+                          char_start=s0, char_end=e0)
         if spans_ok is not None:
-            in_term = (a.char_start, a.char_end) in spans_ok
-        elif _is_alternative_label(proof_source, a.char_start, a.char_end):
+            in_term = (s0, e0) in spans_ok
+        elif _is_alternative_label(proof_source, s0, e0):
             # A case-alternative LABEL is never in `usedConstants`; a constructor written in a
             # match pattern always is, and expands legally. Without the signal, skip both — the
             # conservative direction.
             in_term = used is not None and o.dep in used
-        elif _is_binding_before_assign(proof_source, a.char_start, a.char_end):
+        elif _is_binding_before_assign(proof_source, s0, e0):
             # A named argument's or field's NAME half. `usedConstants` cannot rescue this shape:
             # the function or structure being applied puts its own constants there whether or not
             # this token refers to anything.
@@ -530,7 +599,8 @@ def dep_occurrences(proof_source: str, deps: Iterable[str], *,
             non_term.append(o)
     return DepAlignment(occurrences=occ, ambiguous=ambiguous,
                         unwritten=[d for d in deps if d not in seen], non_term=non_term,
-                        n_uncertain=n_uncertain)
+                        n_uncertain=n_uncertain, n_root_prefix=n_root,
+                        n_projection_prefix=n_proj)
 
 
 # ══ gold labels ══════════════════════════════════════════════════════════════════════════════════

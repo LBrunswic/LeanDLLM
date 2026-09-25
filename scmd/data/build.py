@@ -145,6 +145,10 @@ class BuildStats:
     #: `--only-names`: blocks outside a keep list. A SELECTION, not a judgement — it exists so a
     #: mini build can be a stratified sample rather than `--limit`'s one-source prefix.
     n_not_selected: int = 0
+    #: `--pointer-rules v2` (corpus_v5c): occurrences recovered from `@_root_.X` and from field
+    #: notation on a constant (`scmd.tok.align.POINTER_RULES`). Zero under v1 by construction.
+    n_root_prefix_pointed: int = 0
+    n_projection_prefix_pointed: int = 0
     n_label_error: int = 0
     n_premise_truncated: int = 0
     n_deps_total: int = 0
@@ -342,6 +346,7 @@ def build_examples(blocks: Iterator[Mapping[str, Any]], *, deps_by_name: Mapping
                    drop_names: frozenset[str] | None = None,
                    require_deps_record: bool = False,
                    keep_names: frozenset[str] | None = None,
+                   pointer_rules: str = "v1",
                    on_progress: Callable[[str], None] | None = None) -> Iterator[Example]:
     """One example per parsed block that can be presented in full. Streams; holds no corpus.
 
@@ -499,8 +504,11 @@ def build_examples(blocks: Iterator[Mapping[str, Any]], *, deps_by_name: Mapping
         # rule nobody notices is off.
         unsure = (uncertain_by_name or {}).get(name)
         al = dep_occurrences(proof, deps, used_constants=used,
-                             stmt_source=decl.get("stmt_source") or "", uncertain=unsure)
+                             stmt_source=decl.get("stmt_source") or "", uncertain=unsure,
+                             pointer_rules=pointer_rules)
         occ = al.occurrences
+        stats.n_root_prefix_pointed += al.n_root_prefix
+        stats.n_projection_prefix_pointed += al.n_projection_prefix
         if unsure:
             stats.n_uncertain_decls += 1
             stats.n_uncertain_left_as_written += al.n_uncertain
@@ -746,7 +754,8 @@ def build_config_of(geom: ShardGeometry, *, premise_style: str = SOURCE,
                     records_sha: str = "",
                     sig_channel: Mapping[str, Any] | None = None,
                     require_deps_record: bool = False,
-                    only_names_sha: str = "") -> dict[str, Any]:
+                    only_names_sha: str = "",
+                    pointer_rules: str = "v1") -> dict[str, Any]:
     """Everything that can change a single example, folded into `corpus_id`.
 
     `premise_style` is in here because S6 chose between three renderings and the choice changes
@@ -773,7 +782,11 @@ def build_config_of(geom: ShardGeometry, *, premise_style: str = SOURCE,
     future build is honest while both published ids stay re-derivable from their frozen configs.
     """
     cfg: dict[str, Any] = {"lp": geom.lp, "lt": geom.lt, "ly": geom.ly, "k_max": geom.k_max,
-                           "premise_style": premise_style, "labels": "dep_indexed_v1"}
+                           "premise_style": premise_style,
+                           # The label RULE is identity: v2 points occurrences v1 left spelled.
+                           # v1 keeps the literal every published config carries.
+                           "labels": "dep_indexed_v1" if pointer_rules == "v1"
+                           else f"dep_indexed_{pointer_rules}"}
     if hyp_bank_sha:
         cfg["hyp_bank_sha"] = hyp_bank_sha
     if deps_sha:

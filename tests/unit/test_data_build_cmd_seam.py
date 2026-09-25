@@ -488,3 +488,19 @@ def test_a_deps_file_stamped_with_a_narrower_boundary_is_refused(seam):
                              + "\n" for r in rows), encoding="utf-8")
     _run_build(seam["cfg_dir"], "s21seam", seam["records"], right, seam["tmp"] / "out_right")
     assert (seam["tmp"] / "out_right" / "manifest.json").is_file()
+
+
+def test_pointer_rules_v2_is_corpus_identity_and_v1_is_the_published_labels(seam):
+    """The label rule changes labels, so it must move the id — and the default must not."""
+    from scmd.data.build import build_config_of
+    from scmd.data.shard import ShardGeometry
+    g = ShardGeometry(vocab_size=16384)
+    assert build_config_of(g)["labels"] == "dep_indexed_v1"
+    assert build_config_of(g, pointer_rules="v2")["labels"] == "dep_indexed_v2"
+    out = seam["tmp"] / "out_v2"
+    _run_build(seam["cfg_dir"], "s21seam", seam["records"], seam["deps"], out,
+               ("--pointer-rules", "v2"))
+    base = seam["tmp"] / "out_derived"
+    assert _cid(out) != _cid(base)
+    detail = json.loads((out / "SUMMARY.json").read_text(encoding="utf-8"))["detail"]
+    assert detail["n_examples"] == seam["detail"]["n_examples"]     # labels move, rows do not

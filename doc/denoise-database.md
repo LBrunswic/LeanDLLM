@@ -29,7 +29,7 @@ One row of a mirrored corpus, in `decls.txt` order — a copy of `atlas.sqlite`'
 | `row` | `integer NOT NULL` | index | — | Shard row index, 0-based, in `decls.txt` order. PRIMARY KEY. The same integer indexes `metrics.u16`, `atlas.npz` and every shard array. |
 | `decl` | `text NOT NULL` | text | — | The declaration's full Lean name. NOT unique: a name declared in several places appears once per row (see `row_dup_rank`, `n_rows_same_name`). |
 
-…plus 109 columns GENERATED from `scmd.data.corpus_db` — documented in `doc/corpus-database.md` and, inside the database, in `_columns WHERE table_name = 'corpus_row'`.
+…plus 114 columns GENERATED from `scmd.data.corpus_db` — documented in `doc/corpus-database.md` and, inside the database, in `_columns WHERE table_name = 'corpus_row'`.
 
 ## `corpus_code`
 

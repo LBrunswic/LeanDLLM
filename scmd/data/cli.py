@@ -2235,7 +2235,8 @@ def cmd_build(args: argparse.Namespace) -> int:
     cfgd = build_config_of(geom, hyp_bank_sha=shas.get("hyp_bank_sha", ""),
                            deps_sha=shas["deps_sha"], records_sha=shas["records_sha"],
                            sig_channel=sig_channel, require_deps_record=require_deps_record,
-                           only_names_sha=only_names_sha)
+                           only_names_sha=only_names_sha,
+                           pointer_rules=getattr(args, "pointer_rules", "v1"))
     # The ordered `(name, revision)` list this corpus is drawn from. With one mathlib source this
     # encodes exactly as the single-library form did, so `9831f3a0501bc66a` does not move — asserted
     # by `[S20].legacy_corpus_v2_id` rather than argued. The ambient version is COMPUTED from the
@@ -2334,6 +2335,7 @@ def cmd_build(args: argparse.Namespace) -> int:
         # build before it is byte-identical, which is why they are flags and not behaviour.
         refuse_unk=args.refuse_unk, drop_names=drop_names or None,
         require_deps_record=require_deps_record, keep_names=keep_names,
+        pointer_rules=getattr(args, "pointer_rules", "v1"),
         on_progress=lambda m: print(m, file=sys.stderr, flush=True)), manifest=man, geom=geom)
     print(f"position-impossible: {st.n_self_cite} self-citing + {st.n_below_target} below-target "
           f"blocks dropped, {st.n_position_impossible_deps} deps", file=sys.stderr, flush=True)
@@ -3028,6 +3030,11 @@ def build_parser() -> argparse.ArgumentParser:
                     help="DROP a block whose name has no deps.jsonl record instead of emitting it "
                          "with an empty BASE (corpus_v5c). Off by default: every published corpus "
                          "was built without it and must stay rebuildable")
+    bd.add_argument("--pointer-rules", default="v1", choices=("v1", "v2"),
+                    help="label rules (scmd.tok.align.POINTER_RULES). v2 also points `@_root_.X` "
+                         "and field notation on a constant (`foo.mp`), which v1 leaves spelled out; "
+                         "folded into corpus_id as labels = dep_indexed_v2. Default v1: every "
+                         "published corpus rebuilds label for label")
     bd.add_argument("--only-names", default="",
                     help="newline-separated keep list: build only these declarations (a stratified "
                          "mini build; `--limit` takes a one-source prefix on v5). Folded into "
