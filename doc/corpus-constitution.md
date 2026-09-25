@@ -31,13 +31,17 @@ or a shard that disagrees with it is wrong, whatever else it passes.
 ## Why this document exists
 
 On 2026-09-25 the maintainer found that corpus_v5b's gold proofs **name** constants that are neither
-in `BASE` nor in the ambient theory. Measured the same day over the whole corpus (node1, all 698,736
-rows, re-resolving every declaration offline): **22.5% of rows** cite at least one premise with no
+in `BASE` nor in the ambient theory. Measured the same day over the whole corpus (node1, re-resolving every declaration offline and
+joining to the 695,636 rows whose name first occurs there — a name join, which Article 9 forbids;
+duplicate names are collapsed): **22.5% of rows** cite at least one premise with no
 slot — FLT flagship solutions **57.8%**, P2M helpers **28.9%**, mathlib rows **8.1%**; corpus_v2,
 built by the same machinery on mathlib alone, **3.2%**. Such a name reaches the model as vocabulary
 tokens: the row trains it to **spell a library name from memory** instead of selecting a presented
 premise, which is the opposite of claim C1, and — because 70% of the affected held-out rows had every
 missing name spelled out in some training row — held-out evaluation rewards the recall.
+Both figures are **lower bounds under this document**: they were taken with Init/Std/Lean constants
+ambient and with term-position words such as `rfl`, `absurd` and `.symm` excluded as noise, both of
+which Article 2 now counts.
 
 The causes were several bugs, and each has a fix. But the maintainer's diagnosis goes under them:
 **the corpus handled constants by NAME.** A name was resolved against a prefix list, a prefix list
@@ -50,7 +54,10 @@ The causal chain, because an Article that does not name what it prevents gets we
 1. **The boundary was host configuration, not an input of the corpus.** corpus_v5b's P2M deps were
    resolved on a GCP host whose config was never committed; the recorded deps agree with a
    `(Mathlib., P2M.)` boundary on **0.89** of declarations and with the four-source union the build
-   declares on **0.625**. Every FLT `Theorems.*`/`Definitions.*` constant was therefore filed
+   declares on **0.625** (8,460 P2M declarations from ONE contiguous 600-line slice of `records.jsonl`,
+exact deps-set equality, pre-`e250d58` resolver — clustered in a few modules, so a mechanism
+confirmation, not a rate; a module-level 5% draw with the repaired resolver reads 0.802 / 0.698 on
+P2M). Every FLT `Theorems.*`/`Definitions.*` constant was therefore filed
    *ambient*. `deps.jsonl` records no boundary, so the build — declaring the union — could not see the
    disagreement. → Article 5.
 2. **`A` was defined as "every module outside `Mathlib.`"** (`scmd/lean/ambient.py`,
@@ -92,7 +99,7 @@ The causal chain, because an Article that does not name what it prevents gets we
 ## The Articles
 
 Each Article gives (a) the rule, (b) the incident it answers, (c) the test that enforces it, and (d)
-the reason a violating row is refused under. Test names are in `tests/compliance/`.
+the reason a violating row is refused under. Test names are in `tests/compliance/`; a name written `planned` does not exist yet and enforces nothing until it does (`tests/unit/test_corpus_constitution.py` checks both directions).
 
 ### Article 1 — Constants are references, never names
 
@@ -125,8 +132,8 @@ elaborates to (`HAdd.hAdd`, …) are term-level occurrences governed by Article 
 widened the prefix list and a host file narrowed it again, and either way a constant's freedom
 depended on a string comparison against its module path.
 
-**(c)** `test_article2_ambient_contains_no_constant` — the set `A` a build declares is intersected
-with the environment's constant table; the intersection is empty. `test_article2_A_is_pinned` —
+**(c)** `test_article2_no_core_constant_is_spelled` — no core constant is shown by name (live); planned `test_article2_ambient_contains_no_constant` — the set `A` a build declares is intersected
+with the environment's constant table; the intersection is empty. planned `test_article2_A_is_pinned` —
 `A`'s digest is the one the corpus spec names.
 
 **CLOSED 2026-09-25 — tactic syntax only.** The maintainer had given two readings in two
@@ -161,9 +168,9 @@ auxiliaries expanded, is in the boundary. Then:
 **(b)** Items 1–5 of the causal chain; and `sufficiency_frac = 1.0` was vacuous wherever it compared a
 proof against the same defaulted set it was building (`doc/corpus-review-2026-08-15.md` §5.3–5.4).
 
-**(c)** `test_article3_base_covers_term_boundary` · `test_article3_source_refs_within_term_refs` ·
-`test_article3_kernel_accepts_axiomatised_premises` · `test_article3_surplus_is_reported` ·
-`test_article3_same_module_private_is_boundary`.
+**(c)** `test_article3_base_carries_every_written_constant` (live, source half) · planned `test_article3_base_covers_term_boundary` · planned `test_article3_source_refs_within_term_refs` ·
+planned `test_article3_kernel_accepts_axiomatised_premises` · planned `test_article3_surplus_is_reported` ·
+planned `test_article3_same_module_private_is_boundary`.
 
 **(d)** `boundary_not_in_base` · `source_ref_not_in_term`.
 
@@ -179,7 +186,7 @@ defect; the `sq`/`abs` collisions); binder demotion in the label builder cost 14
 labels undetected for sixteen days (`doc/corpus-review-2026-08-19.md` FR-2). With canonical locals,
 "is this a local or a constant" is decided by the binder table, never by the spelling.
 
-**(c)** `test_article4_locals_are_canonical` · `test_article4_renamed_gold_elaborates` (a pinned
+**(c)** `test_article4_locals_are_canonical` · planned `test_article4_renamed_gold_elaborates` (a pinned
 sample through S3's verifier, gold-oracle standard 1.000).
 
 **(d)** `rename_breaks_elaboration`.
@@ -198,8 +205,8 @@ digest differs from the spec's.
 default at sixteen"), §5.2 (the evaluator ran at a different boundary from the corpus), FR-7 (no
 corpus artifact records the code revision).
 
-**(c)** `test_article5_deps_carry_boundary_digest` · `test_article5_build_refuses_foreign_boundary`
-· `test_article5_no_host_config_decides_a_row`.
+**(c)** `test_article5_deps_carry_their_boundary_digest` · planned `test_article5_build_refuses_foreign_boundary`
+· planned `test_article5_no_host_config_decides_a_row`.
 
 **(d)** — (a mismatched artifact refuses the whole build).
 
@@ -213,8 +220,8 @@ not a local, an unknown token is not `<unk>`, an absent input path is not `""`.
 empty BASE for want of a record) and FR-5 (`_corpus_inputs`' empty-string fallback in five tools);
 corpus_v3's 6,376 shipped `<unk>` (`doc/corpus-review-2026-08-19.md` §3.1).
 
-**(c)** `test_article6_no_row_without_a_deps_record` · `test_article6_no_unk` ·
-`test_article6_unresolved_identifier_refuses`.
+**(c)** `test_article6_no_row_without_a_deps_record` · planned `test_article6_no_unk` ·
+planned `test_article6_unresolved_identifier_refuses`.
 
 **(d)** `no_deps_record` · `unresolved_identifier` · `unk_token`.
 
@@ -226,7 +233,7 @@ corpus_v3's 6,376 shipped `<unk>` (`doc/corpus-review-2026-08-19.md` §3.1).
 **(b)** WR-122: corpus_v3 said *"Dropped 21489"* and itemised 19,452; 597 `sorry`-bearing blocks were
 screened out with the number appearing nowhere.
 
-**(c)** `test_article7_accounting_identity`.
+**(c)** planned `test_article7_accounting_identity`.
 
 ### Article 8 — One contract, on both sides of training
 
@@ -237,8 +244,8 @@ passes the evaluator's admissibility check (scmd-bench rule 6) on every row.
 **(b)** Causal chain item 5; `doc/corpus-review-2026-08-15.md` §5.2 — 536 names were premises to the
 corpus and free to the evaluator, inflating `pass@k` against the corpus's own contract.
 
-**(c)** `test_article8_gold_passes_the_evaluator_contract` ·
-`test_article8_evaluator_loads_the_corpus_spec_boundary`.
+**(c)** planned `test_article8_gold_passes_the_evaluator_contract` ·
+planned `test_article8_evaluator_loads_the_corpus_spec_boundary`.
 
 **(d)** `gold_inadmissible`.
 
@@ -261,7 +268,7 @@ whose negative control passes is not a guard.
 **(b)** Causal chain item 6: the boundary's guard was proven against a code mutation and the failure
 arrived through configuration.
 
-**(c)** `test_article10_every_article_has_a_failing_control`, over the controls in §"Negative
+**(c)** planned `test_article10_every_article_has_a_failing_control`, over the controls in §"Negative
 controls".
 
 ### Article 11 — Every slot carries a true statement (ratified)
@@ -273,7 +280,7 @@ ratified here unchanged.)
 
 **(b)** A false premise lets a proof derive `False` and score without selecting anything.
 
-**(c)** `test_article11_slots_are_environment_constants_or_proved_paraphrases`.
+**(c)** planned `test_article11_slots_are_environment_constants_or_proved_paraphrases`.
 
 ## Enforcement map
 
