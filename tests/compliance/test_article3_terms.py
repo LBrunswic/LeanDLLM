@@ -90,35 +90,43 @@ def test_the_terms_report_is_for_the_frozen_subset_and_constitutional():
     assert _joined(), "no bundle row joins a terms record"
 
 
-#: Roles asserted by the source half. A `premise` (a theorem) is what a proof cites; the other
-#: non-label roles — class, definition, inductive, instance — are mostly the VOCABULARY statements are
-#: written in (`Algebra`, `CommSemiring`), and how a statement's constants are referenced is the open
-#: decision beside Article 1 (a slot each, or a per-row vocabulary table). They are reported until it
-#: is taken; asserting them now would fail every row on a question nobody has answered.
+#: A `premise` (a theorem) is what a proof cites. The other non-label roles are mostly the VOCABULARY
+#: statements are written in (`Algebra`, `CommSemiring`) — part of the depth-1 boundary since
+#: amendment row 3, so asserted too, in their own test so the two failures read apart.
 ASSERTED_ROLES = frozenset({"premise"})
+VOCABULARY_ROLES = frozenset({"class", "definition", "inductive", "instance", "axiom", "recursor",
+                              "quot"})
+
+
+@cache
+def declared_ambient() -> frozenset[str]:
+    if "declared_ambient" not in bundle():
+        pytest.fail("the bundle records no declared_ambient list; rebuild it with --ambient")
+    return frozenset(bundle()["declared_ambient"])
 
 
 def _named_missing(row: dict[str, Any], rec: dict[str, Any], roles) -> list[str]:
     have = set(row["deps"] or ())
     return sorted({_const(i)[0] for i in rec["source_named"] + rec["named_in_scope"]
                    if _const(i)[1] in roles and _const(i)[0] not in have
-                   and _const(i)[0] != row["name"]})
+                   and _const(i)[0] not in declared_ambient() and _const(i)[0] != row["name"]})
 
 
-def test_article3_named_vocabulary_is_reported(record_property):
-    """Statement vocabulary the row names and BASE lacks, by role — reported, not asserted."""
-    roles = frozenset({"class", "definition", "inductive", "instance", "axiom", "recursor", "quot"})
+def test_article3_named_vocabulary_is_in_base(record_property):
+    """Amendment row 3: the vocabulary a row's text names is depth 1 — in BASE or declared ambient."""
     per_role: Counter = Counter()
-    rows = 0
+    bad = []
     for row, rec in _joined():
-        miss = _named_missing(row, rec, roles)
-        rows += bool(miss)
+        miss = _named_missing(row, rec, VOCABULARY_ROLES)
+        if miss:
+            bad.append((row["name"], miss[:3]))
         for n in miss:
             per_role[next(r for i in rec["source_named"] + rec["named_in_scope"]
                           for nm, r, _ in [_const(i)] if nm == n)] += 1
-    out = {"rows": rows, "of": len(_joined()), "by_role": dict(per_role)}
-    record_property("art3_named_vocabulary_missing", json.dumps(out, sort_keys=True))
-    print("Article 3 named vocabulary not in BASE:", json.dumps(out, sort_keys=True))
+    record_property("art3_named_vocabulary_missing", json.dumps(dict(per_role), sort_keys=True))
+    assert not bad, (f"Article 3: {len(bad)} of {len(_joined())} rows name vocabulary in neither BASE "
+                     f"nor A, by role {dict(per_role)} — "
+                     + "; ".join(f"{n}: {m}" for n, m in bad[:SHOW]))
 
 
 def test_article3_every_named_premise_is_in_base():
@@ -156,7 +164,8 @@ def test_article3_source_only_references_are_labels_or_boundary():
     for row, rec in _joined():
         have = set(row["deps"] or ())
         miss = sorted({_const(i)[0] for i in rec["source_only"]
-                       if _const(i)[1] in ASSERTED_ROLES and _const(i)[0] not in have})
+                       if _const(i)[1] in ASSERTED_ROLES and _const(i)[0] not in have
+                       and _const(i)[0] not in declared_ambient()})
         if miss:
             bad.append((row["name"], miss[:3]))
     assert not bad, (f"Article 3: {len(bad)} rows name a constant their term does not use and BASE "

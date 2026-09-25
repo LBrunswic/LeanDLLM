@@ -53,6 +53,15 @@ def bundle() -> dict[str, Any]:
 
 
 @cache
+def declared_ambient() -> frozenset[str]:
+    """The corpus's declared ambient constants (Article 2(a)2). A bundle without the key predates
+    amendment row 3 and is refused — rebuild it; absence is not an empty declaration (Article 6)."""
+    if "declared_ambient" not in bundle():
+        pytest.fail("the bundle records no declared_ambient list; rebuild it with --ambient")
+    return frozenset(bundle()["declared_ambient"])
+
+
+@cache
 def universe() -> NameUniverse:
     return NameUniverse.load(_env("SCMD_COMPLIANCE_NAMES"))
 
@@ -79,35 +88,45 @@ def test_the_bundle_is_built_from_the_frozen_subset():
 
 
 def test_article1_no_constant_is_spelled_in_a_proof():
-    bad = [(v.name, spelled_constants(v, universe()).proof[:3]) for v in views()]
+    bad = [(v.name, spelled_constants(v, universe(), declared_ambient()).proof[:3]) for v in views()]
     bad = [(n, s) for n, s in bad if s]
     assert not bad, (f"Article 1: {len(bad)} of {len(views())} rows spell a constant in the proof "
                      f"— {_offenders(bad)}")
 
 
 def test_article1_no_constant_is_spelled_in_a_target():
-    bad = [(v.name, spelled_constants(v, universe()).target[:3]) for v in views()]
+    bad = [(v.name, spelled_constants(v, universe(), declared_ambient()).target[:3]) for v in views()]
     bad = [(n, s) for n, s in bad if s]
     assert not bad, (f"Article 1: {len(bad)} of {len(views())} rows spell a constant in the target "
                      f"— {_offenders(bad)}")
 
 
 def test_article2_no_core_constant_is_spelled():
-    """Closed 2026-09-25: `A` is tactic syntax only, so an Init/Std/Lean constant is not free either."""
+    """An Init/Std/Lean constant is not free unless the corpus DECLARES it ambient (row 3)."""
     from scmd.data.compliance import CORE_MODULES
     u = universe()
 
     def core(c: str) -> bool:
         return (u.module_of(c) or u.private_modules.get(c) or "").startswith(CORE_MODULES)
 
-    bad = [(v.name, [c for _, c in spelled_constants(v, u).proof if core(c)][:3]) for v in views()]
+    bad = [(v.name, [c for _, c in spelled_constants(v, u, declared_ambient()).proof if core(c)][:3])
+           for v in views()]
     bad = [(n, s) for n, s in bad if s]
     assert not bad, (f"Article 2: {len(bad)} of {len(views())} rows spell a CORE constant "
                      f"(ambient under the old rules) — {_offenders(bad)}")
 
 
+def test_article2_the_subject_declares_its_ambient_constants():
+    """Amendment row 3: a corpus's ambient constants are a DECLARED, exact-name list — an empty list
+    is a declaration; a missing one is a refusal."""
+    d = declared_ambient()
+    bad = sorted(n for n in d if universe().module_of(n) is None
+                 and n not in universe().private_modules)
+    assert not bad, f"declared ambient entries that name no constant (a prefix?): {bad[:SHOW]}"
+
+
 def test_article3_base_carries_every_written_constant():
-    bad = [(v.name, base_misses(v, universe())[:3]) for v in views()]
+    bad = [(v.name, base_misses(v, universe(), declared_ambient())[:3]) for v in views()]
     bad = [(n, m) for n, m in bad if m]
     assert not bad, (f"Article 3: {len(bad)} of {len(views())} rows write a constant BASE does "
                      f"not carry — {_offenders(bad)}")
@@ -138,9 +157,11 @@ def test_article9_duplicate_names_keep_positional_identity():
         rows_by_name.setdefault(v.name, []).append(v.row)
     dup = [r for r in bundle()["rows"] if "duplicate_name" in r["classes"]]
     assert dup, "the subject shows no duplicate_name member"
+    # Whether a name repeats is a fact about ONE corpus (`Real.b_pos` is two rows in v5b, one in v2);
+    # Article 9 asks only that every row of it keeps its own ordinal.
     for r in dup:
         rows = rows_by_name[r["name"]]
-        assert len(rows) >= 2 and len(set(rows)) == len(rows), (r["name"], rows)
+        assert len(set(rows)) == len(rows), (r["name"], rows)
 
 
 def test_every_subset_class_is_represented_or_refused():

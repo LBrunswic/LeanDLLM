@@ -90,9 +90,18 @@ P2M). Every FLT `Theorems.*`/`Definitions.*` constant was therefore filed
 - **Reference.** A token that denotes a constant or a local without spelling its name: a **slot
   pointer** (`V + j`, `j` indexing the row's `BASE`) or a **local index** (a canonical binder name,
   Article 4).
-- **Boundary of a target.** The set of constants its statement and gold proof reference (Article 3).
-- **BASE.** The row's presented premise set: the boundary, plus distractors.
-- **Ambient theory `A`.** What the model may emit without a reference (Article 2).
+- **Boundary of a target.** The set of constants its statement and gold proof reference — the target's
+  **depth-1** dependencies (Article 3). It includes the statement's *vocabulary* (`Finset.sum`,
+  `CommRing`): the model needs those constants to WRITE the target, exactly as it needs lemmas to
+  write the proof. Lemma or vocabulary, each is one constant and one reference.
+- **Dependency graph.** The graph whose nodes are declarations and whose edges run from a declaration
+  to the constants its own type (and, for a transparent definition, its body) and proof reference.
+  Depth 1 of a target is its boundary; depth 2 is the boundary of those constants' types; and so on
+  (Article 12).
+- **BASE.** The row's presented premise set: at least the boundary minus `A`, plus whatever deeper
+  ancestors and distractors the training view chooses (Article 12).
+- **Ambient theory `A`.** What the model may emit without a reference: Lean syntax, plus a corpus's
+  declared ambient constants (Article 2).
 - **Corpus spec.** The committed file that names every input deciding which rows exist and what they
   contain (Article 5). A **row** is an example of a corpus built from one spec.
 
@@ -103,10 +112,14 @@ the reason a violating row is refused under. Test names are in `tests/compliance
 
 ### Article 1 — Constants are references, never names
 
-**(a)** Every occurrence of a constant in a target statement or a gold proof is a reference token. No
-token stream a corpus ships — `target`, `proof`, `premise` — spells the name of a constant. Slot names
-presented to the model are randomised (decided 2026-08-01); what a slot is *called* carries no
-information, and only tactic names may be memorised.
+**(a)** **One token, one tactic, declaration, constant or term.** Every occurrence of a constant in a
+target statement, a gold proof or a slot's own type is ONE token: a reference to a BASE slot, or —
+only for a constant in the corpus's declared `A` (Article 2) — that constant's own vocabulary token.
+No token stream a corpus ships spells a constant's name as text or splits it across subword pieces.
+Slot names presented to the model are randomised (decided 2026-08-01); what a slot is *called* carries
+no information, and only tactic names and declared ambient constants may be memorised.
+
+**The violation** is an occurrence of a constant that is in **neither BASE nor `A`**.
 
 **(b)** corpus_v5b, 22.5% of rows; corpus_v2, 3.2% (§"Why this document exists"). The target
 statement was never labelled at all — it ships as raw text, names included.
@@ -120,23 +133,39 @@ counterparts are `scmd.data.premise_audit.literal_outside_base` (shard level) an
 
 **(d)** `spelled_constant`.
 
-### Article 2 — The ambient theory is syntax
+### Article 2 — The ambient theory is syntax, plus what a corpus declares
 
-**(a)** `A` is the frozen, digest-pinned set of **tactic names, keywords and notation tokens** — the
-Lean *language*, not its library. **No constant is ambient**: not mathlib, not `Init`, not `Std`, not
-`Batteries`. A constant a target uses is in its boundary (Article 3); a constant it does not use is
-unused for that target. Notation (`+`, `∘`, `⁻¹`) is syntax at the source level; the constants it
-elaborates to (`HAdd.hAdd`, …) are term-level occurrences governed by Article 3's surplus clause.
+**(a)** `A` is the frozen, digest-pinned union of two parts:
+
+1. **The Lean language** — tactic names, keywords and notation tokens. This part is the same for every
+   corpus. No library constant is in it: not mathlib, not `Init`, not `Std`, not `Batteries`.
+   Notation (`+`, `∘`, `⁻¹`) is syntax at the source level; the constants it elaborates to
+   (`HAdd.hAdd`, …) are term-level occurrences governed by Article 3's surplus clause.
+2. **Declared ambient constants** (amended, row 3) — a **corpus-version-specific** list of constants
+   (`rfl`, `congrArg`, a hard-to-render definition) that a build chooses to make ambient for
+   convenience, each becoming one vocabulary token of the tokenizer. The list lives in the corpus
+   spec (Article 5), names each constant exactly (never a prefix or a module), states per entry why it
+   is there, and folds into `corpus_id`. Declaring a constant ambient is a **build choice**, not a
+   violation: it trades a BASE slot for a vocabulary row, and the evaluator scores against the same
+   list (Article 8).
+
+A constant a target uses is in its boundary (Article 3) and, unless it is declared ambient, in its
+BASE; a constant it does not use is unused for that target. A constant is never ambient by default,
+by module path or by host configuration.
 
 **(b)** `DEFAULT_PREMISE_PREFIXES = ("Mathlib.",)` made every non-mathlib constant free; the v5 build
 widened the prefix list and a host file narrowed it again, and either way a constant's freedom
 depended on a string comparison against its module path.
 
-**(c)** `test_article2_no_core_constant_is_spelled` — no core constant is shown by name (live); planned `test_article2_ambient_contains_no_constant` — the set `A` a build declares is intersected
-with the environment's constant table; the intersection is empty. planned `test_article2_A_is_pinned` —
-`A`'s digest is the one the corpus spec names.
+**(c)** `test_article2_no_core_constant_is_spelled` — no core constant outside the declared list is
+shown by name (live) · `test_article2_the_subject_declares_its_ambient_constants` — the bundle carries
+the corpus's declared list, empty included (live) · planned `test_article2_declared_ambient_is_exact_names`
+— every declared entry is one environment constant, never a prefix · planned `test_article2_A_is_pinned`
+— `A`'s digest is the one the corpus spec names · planned `test_article2_declared_ambient_is_one_token`
+— each declared constant encodes to exactly one token of the corpus's tokenizer.
 
-**CLOSED 2026-09-25 — tactic syntax only.** The maintainer had given two readings in two
+**Closed 2026-09-25 — tactic syntax only (row 1), then amended the same day (row 3)** to allow
+declared ambient constants. The history, kept: The maintainer had given two readings in two
 concurrent sessions: `A` = tactic syntax only, or `A` = a declared import root (core Lean plus the
 tactic frameworks, their constants ambient). Asked to choose, the maintainer chose **tactic syntax
 only** (Amendments row 1). So `Nat.le_add_right`, `Eq.symm` and `rfl` used as a term are boundary
@@ -147,7 +176,12 @@ constants and occupy slots like any mathlib lemma, and the default simp set is n
 
 ### Article 3 — The boundary is what the target references, and BASE carries it
 
-**(a)** The **ground truth** for a target's references is its **kernel term**, read from the
+**(a)** A target's boundary is its **depth-1** dependencies: every constant its statement and gold
+proof reference — lemmas the proof cites and the vocabulary the statement is written in alike
+(amended, row 3). BASE carries the boundary minus `A`; a constant a row uses that is in neither is
+Article 1's violation.
+
+The **ground truth** for a target's references is its **kernel term**, read from the
 compiled environment (scmd-bench-v2 / `scmdb`: `const_id`s and de Bruijn indices, nothing parsed):
 every constant the statement's and the gold proof's term reference, with the theorem's own internal
 auxiliaries expanded, is in the boundary. Then:
@@ -176,7 +210,7 @@ proof against the same defaulted set it was building (`doc/corpus-review-2026-08
 **(c)** `test_article3_base_carries_every_written_constant` (live, source half, lexer lower bound) ·
 `test_article3_every_named_premise_is_in_base` (live, source half, elaborator-resolved) ·
 `test_article3_source_only_references_are_labels_or_boundary` (live) ·
-`test_article3_term_boundary_coverage_is_reported` · `test_article3_named_vocabulary_is_reported` (live, report-only) · planned `test_article3_base_covers_term_boundary` · planned `test_article3_source_refs_within_term_refs` ·
+`test_article3_named_vocabulary_is_in_base` (live, asserted since row 3) · `test_article3_term_boundary_coverage_is_reported` (live, report-only) · planned `test_article3_base_covers_term_boundary` · planned `test_article3_source_refs_within_term_refs` ·
 planned `test_article3_kernel_accepts_axiomatised_premises` · planned `test_article3_surplus_is_reported` ·
 planned `test_article3_same_module_private_is_boundary`.
 
@@ -290,6 +324,35 @@ ratified here unchanged.)
 
 **(c)** planned `test_article11_slots_are_environment_constants_or_proved_paraphrases`.
 
+### Article 12 — The corpus is a database of declarations; a training set is a view of it
+
+**(a)** A corpus is built as a **database of declarations**, not only a list of examples:
+
+1. **One row per declaration** — every target, and every constant any stored row references. A row
+   carries that declaration's OWN type (and, for a transparent definition, its body), written under
+   Articles 1 and 4, with each constant it mentions as a reference to that constant's row. A
+   declaration's type is stored at its row once, never copied into the rows that use it: for
+   `target : ∀ x, P x T`, the database holds the target row, a row for `T : Q`, a row for `Q`, …
+2. **The dependency graph is stored**, so the depth-*k* closure of any row is a database query —
+   cheap, and computed **without the Lean compiler**. Building a training set never re-elaborates.
+3. **A training set is a view.** Its BASE MUST contain the target's depth-1 dependencies minus `A` —
+   without them the target cannot be written nor the proof completed. Deeper ancestors, their types,
+   and distractors are the **view's choice**, recorded in the view's spec; so is the K budget. Every
+   constant still occupies one token (Article 1); how many slots a view spends is downstream of the
+   corpus, not a property of it.
+
+**(b)** Taken literally, "the model needs the vocabulary to write the target" puts the target's whole
+past cone into every row: each vocabulary item has a type, whose constants have types, and so on. The
+maintainer's resolution (2026-09-25): store the graph once, present depth 1, and leave the depth a
+training design explores to the view. The kernel-term report on the compliance subset measured the
+stakes: ~42 term constants per theorem row, 81% of them never written in the source.
+
+**(c)** planned `test_article12_every_referenced_constant_has_its_own_row` ·
+planned `test_article12_depth1_of_every_target_is_in_its_view_base` ·
+planned `test_article12_depth_k_closure_is_a_query_without_lean`.
+
+**(d)** `dependency_row_missing` (a view whose target references a constant with no row of its own).
+
 ## Enforcement map
 
 What enforces each Article today. `tests/compliance/` runs over a bundle of the frozen subset
@@ -300,9 +363,9 @@ What enforces each Article today. `tests/compliance/` runs over a bundle of the 
 |---|---|---|
 | 1 proof | `test_article1_no_constant_is_spelled_in_a_proof` | live |
 | 1 target | `test_article1_no_constant_is_spelled_in_a_target`; the target's own name counted as `art1_rows_target_names_itself` | live |
-| 2 | `test_article2_no_core_constant_is_spelled` (the core half of Article 1's check, binding since the closure); `ambient_constants` | live over the subset; no build yet declares `A` as data |
+| 2 | `test_article2_no_core_constant_is_spelled` (the core half of Article 1's check, declared constants exempt); `test_article2_the_subject_declares_its_ambient_constants`; `ambient_constants` | live over the subset; no build yet declares its ambient list as data, so every existing bundle declares the empty list |
 | 3 source half | `test_article3_base_carries_every_written_constant` | live |
-| 3 term half | `test_article3_every_named_premise_is_in_base`, `test_article3_source_only_references_are_labels_or_boundary` (asserted); `test_article3_term_boundary_coverage_is_reported`, `test_article3_named_vocabulary_is_reported` (report-only until the surplus and statement-vocabulary decisions) — over scmd-bench-v2's `mathlib-compliance.terms.json` (`b1648be` on scmd-bench `constitution/syntax-only-ambient`; kernel sufficiency 7,183/7,183 rows with every premise axiomatised) | live over the subset; the kernel-sufficiency half is scmdb's own validator |
+| 3 term half | `test_article3_every_named_premise_is_in_base`, `test_article3_source_only_references_are_labels_or_boundary` (asserted); `test_article3_named_vocabulary_is_in_base` (asserted); `test_article3_term_boundary_coverage_is_reported` (report-only until the surplus decision) — over scmd-bench-v2's `mathlib-compliance.terms.json` (`b1648be` on scmd-bench `constitution/syntax-only-ambient`; kernel sufficiency 7,183/7,183 rows with every premise axiomatised) | live over the subset; the kernel-sufficiency half is scmdb's own validator |
 | 4 | `test_article4_locals_are_canonical` | live |
 | 5 | `test_article5_deps_carry_their_boundary_digest`; build side `test_data_build_cmd_seam.py::test_a_deps_file_stamped_with_a_narrower_boundary_is_refused` | live; the build refuses only a STAMPED narrower file — an unstamped legacy file still builds with a warning, which Article 5 does not allow |
 | 6 | `test_article6_no_row_without_a_deps_record`; build side `--require-deps-record` (`test_data_build_cmd_seam.py::test_require_deps_record_drops_exactly_the_rows_whose_base_nobody_computed`, on `corpus/v5c-premise-boundary`) | live; the build refusal is OPT-IN, which Article 6 does not allow |
@@ -311,6 +374,7 @@ What enforces each Article today. `tests/compliance/` runs over a bundle of the 
 | 9 | `test_article9_duplicate_names_keep_positional_identity`; `test_data_splits.py::test_split_indices_is_positional_because_decl_names_repeat` | live; `deps_by_name` is still name-keyed |
 | 10 | `tests/unit/test_data_compliance.py` (every check shown firing and quiet); the v5b run below is NC-8 | partial — NC-1…NC-7 not built |
 | 11 | — | not built |
+| 12 | scmd-bench-v2 stores one row per source-declared constant with its references (`constants` table, role, side); rows for referenced constants OUTSIDE the built modules are not yet stored | not built as a LeanDLLM test; partly built in scmdb |
 
 ## Negative controls
 
@@ -371,7 +435,7 @@ corpus-wide rates:
 | Art. 1 — target names itself | 129 (every row) | 118 (every row) |
 | Art. 3 — proof writes a constant BASE lacks | 72 | 69 |
 | Art. 3 — a THEOREM the elaborator resolved in the row's text is not in BASE (`.ilean`; rows joining the terms report) | 80 of 114 | 70 of 101 |
-| … statement vocabulary (class/def/inductive) named and not in BASE — reported, awaits the vocabulary decision | 114 of 114 | 101 of 101 |
+| … statement vocabulary (class/def/inductive) named and not in BASE — a violation since row 3 | 114 of 114 | 101 of 101 |
 | … term references BASE carries, premise role (report-only) | 0.195 | 0.180 |
 | Art. 4 — non-canonical locals | 106 | 94 |
 | Art. 5 — deps carry no boundary digest | 129 | 118 |
@@ -401,3 +465,4 @@ side by construction; the figures above are the proof side only.
 | — | 2026-09-25 | all | adopted (version 1) | all existing corpora — see above |
 | 1 | 2026-09-25 | 2 | open question closed: `A` is tactic syntax only; no constant, core included, is ambient (the import-root reading is rejected) | all existing corpora (unchanged — they already failed on library constants) |
 | 2 | 2026-09-25 | 3(a)2 | "source ⊆ term" replaced by "boundary = term ∪ source names, labels exempt". The kernel-term report showed the old text fails BY CONSTRUCTION: 1,201 of 8,803 subset declarations name constants their term does not contain — 36.7% structure-instance field labels, 2.1% match-pattern constructors (labels, now exempt), 28.9% premises named but unused (unused `simp` arguments; now slots). Disclosed as a rule change after a measurement: the change adds slots and exempts only syntax positions, so it cannot make a violating row pass | none newly — the old text was unsatisfiable by every corpus |
+| 3 | 2026-09-25 | 1, 2, 3, 12 (new) | Maintainer, 2026-09-25: (i) a corpus may DECLARE ambient constants — a version-specific, exact-name list in its spec, each one vocabulary token; a build choice, not a violation. The violation is a constant in neither BASE nor `A`. (ii) One token, one tactic/declaration/constant/term. (iii) The target's vocabulary is part of its depth-1 boundary and so of BASE. (iv) The corpus stores the dependency graph, one row per declaration with its own type; a training view's BASE must hold depth 1, and deeper ancestors are the view's choice. Supersedes row 1's "no constant is ambient" | none newly: every existing corpus already fails Articles 1–3 with an empty declared list, and none declares one |

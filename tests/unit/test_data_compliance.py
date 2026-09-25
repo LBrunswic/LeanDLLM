@@ -43,6 +43,15 @@ def test_article2_an_init_constant_is_spelled_too():
     assert ("Nat.le_add_right", "Nat.le_add_right") in s.proof
 
 
+def test_article2_a_declared_ambient_constant_is_not_a_violation():
+    # Amendment row 3: a corpus may declare exact constants ambient; only those are exempt.
+    v = view("by exact Nat.le_add_right _ _ ▸ add_comm _ _")
+    s = spelled_constants(v, U, frozenset({"Nat.le_add_right"}))
+    assert ("Nat.le_add_right", "Nat.le_add_right") not in s.proof
+    assert any(c == "add_comm" for _, c in s.proof), "an undeclared constant is still a violation"
+    assert base_misses(v, U, frozenset({"Nat.le_add_right"})) == ["add_comm"]
+
+
 def test_article1_the_target_statement_is_checked():
     s = spelled_constants(view("by ⟪·⟫", target="∀ (x₀ : ℕ), Finset.sum_comm = x₀"), U)
     assert s.target and not s.proof

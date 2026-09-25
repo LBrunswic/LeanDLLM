@@ -122,7 +122,7 @@ def _scopes(v: RowView) -> Scopes:
 
 
 def _spelled_in(text: str, scopes: Scopes, universe: NameUniverse,
-                blocked: frozenset[str]) -> list[tuple[str, str]]:
+                blocked: frozenset[str], ambient: frozenset[str]) -> list[tuple[str, str]]:
     out: list[tuple[str, str]] = []
     for a in lean_atoms(text):
         tok = a.text
@@ -133,13 +133,18 @@ def _spelled_in(text: str, scopes: Scopes, universe: NameUniverse,
         if tok in TACTIC_WORDS and is_tactic_head(text, a.char_start, paren_heads=False):
             continue                                  # syntax (Article 2)
         r = resolve(tok, scopes, universe, blocked=blocked)
-        if r is not None:
+        if r is not None and r.name not in ambient:
             out.append((tok, r.name))
     return out
 
 
-def spelled_constants(v: RowView, universe: NameUniverse) -> Spelled:
-    """Article 1: every constant the row shows by NAME, in its target and in its proof."""
+def spelled_constants(v: RowView, universe: NameUniverse,
+                      ambient: frozenset[str] = frozenset()) -> Spelled:
+    """Article 1: every constant the row shows by NAME, in its target and in its proof.
+
+    `ambient` is the corpus's DECLARED ambient constants (Article 2(a)2, amendment row 3): exact
+    names the build made vocabulary tokens. Those are not violations; every other constant is.
+    """
     blocked = binder_names(v.target, v.proof)
     s = _scopes(v)
     target = v.target
@@ -147,8 +152,8 @@ def spelled_constants(v: RowView, universe: NameUniverse) -> Spelled:
     self_name = bool(v.name) and (head == v.name or head.startswith(v.name + " "))
     if self_name:
         target = head[len(v.name):]
-    return Spelled(proof=_spelled_in(v.proof, s, universe, blocked),
-                   target=_spelled_in(target, s, universe, blocked), self_name=self_name)
+    return Spelled(proof=_spelled_in(v.proof, s, universe, blocked, ambient),
+                   target=_spelled_in(target, s, universe, blocked, ambient), self_name=self_name)
 
 
 def noncanonical_locals(v: RowView) -> list[str]:
@@ -161,7 +166,8 @@ def missing_deps_record(v: RowView) -> bool:
     return v.deps is None
 
 
-def base_misses(v: RowView, universe: NameUniverse) -> list[str]:
+def base_misses(v: RowView, universe: NameUniverse,
+                ambient: frozenset[str] = frozenset()) -> list[str]:
     """Article 3 (source half): constants the proof writes that the recorded BASE does not carry.
 
     Under the constitution BASE must carry every written constant; a spelled constant that IS in
@@ -169,7 +175,7 @@ def base_misses(v: RowView, universe: NameUniverse) -> list[str]:
     apart. A row with no record misses everything it writes.
     """
     have = set(v.deps or ())
-    return sorted({c for _, c in spelled_constants(v, universe).proof if c not in have})
+    return sorted({c for _, c in spelled_constants(v, universe, ambient).proof if c not in have})
 
 
 def ambient_constants(universe: NameUniverse, premise_prefixes: Iterable[str]) -> int:

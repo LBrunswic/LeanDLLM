@@ -110,7 +110,16 @@ def main() -> int:
     for k in ("subset", "shard", "records", "deps", "out"):
         ap.add_argument(f"--{k}", required=True)
     ap.add_argument("--workers", type=int, default=12)
+    ap.add_argument("--ambient", default=None,
+                    help="the corpus's declared ambient constants (Article 2(a)2): a JSON list of "
+                         "exact names. REQUIRED: pass a file holding [] for a corpus that declares "
+                         "none — every corpus built before amendment row 3")
     a = ap.parse_args()
+    if a.ambient is None:
+        raise SystemExit("--ambient is required (Article 6: a missing declaration is not an empty one)")
+    declared = json.loads(Path(a.ambient).read_text(encoding="utf-8"))
+    if not (isinstance(declared, list) and all(isinstance(x, str) for x in declared)):
+        raise SystemExit("--ambient must hold a JSON list of exact constant names")
 
     subset = json.loads(Path(a.subset).read_text(encoding="utf-8"))
     member_class: dict[str, list[str]] = {}
@@ -158,6 +167,7 @@ def main() -> int:
         })
     body = {"subset_sha256": subset["sha256"], "corpus_id": manifest["corpus_id"],
             "shard": str(a.shard), "records": str(a.records), "deps": str(a.deps),
+            "declared_ambient": sorted(set(declared)), "declared_ambient_source": str(a.ambient),
             "rows": rows, "absent": sorted(want - found),
             "no_record_found": sorted(n for n in found if n not in records)}
     Path(a.out).parent.mkdir(parents=True, exist_ok=True)
