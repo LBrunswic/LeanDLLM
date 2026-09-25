@@ -378,7 +378,7 @@ def _paths(out: Path) -> dict[str, Path]:
             "premise_trunc": ex / "premise.trunc.npy", "meta": ex / "extract.json",
             "fits": out / "fits", "usage": out / "usage.json", "alphabet": out / "alphabet.json",
             "sweep": out / "sweep.json", "finalists": out / "finalists.json",
-            "repair": out / "alphabet_repair.json",
+            "repair": out / "alphabet_repair.json", "probe": out / "probe.json",
             "report": out / "report.json"}
 
 
@@ -1082,7 +1082,7 @@ class EvalText:
         P = _paths(out)
         lim = int(rows["limit"][0])
         n = len(rows["lib"])
-        self.rowmask = (rows["e_math"] | rows["e_flt"] | rows["ybucket"])
+        self.rowmask = (rows["e_math"] | rows["e_flt"] | rows["ybucket"] | rows["ftest"])
         self.rowmask[lim:] = False
         self.rows = np.flatnonzero(self.rowmask)
         pos = np.full(n, -1, np.int64)
@@ -1253,7 +1253,14 @@ def cmd_sweep(a: argparse.Namespace) -> int:
     rows = load_rows(out)
     meta = read_json(P["meta"])
     lim = int(rows["limit"][0])
-    sets = {"E_math": rows["e_math"], "E_flt": rows["e_flt"], "E_flt_uniq": rows["e_flt_uniq"],
+    # THE TARGET IS corpus_v5b (maintainer, 2026-09-25): its own family-split test side, by library
+    # and without verbatim train twins, and Y, a uniform sample of what training reads. The E_* sets
+    # (built around S4's holdout FILES) are kept only so the superseded rule A still re-derives.
+    is_math = rows["lib"] == int(meta["math_id"])
+    train_rest = np.unique(rows["rest_hash"][rows["train3"]])
+    sets = {"T": rows["ftest"], "T_math": rows["ftest"] & is_math, "T_flt": rows["ftest"] & ~is_math,
+            "T_uniq": rows["ftest"] & ~np.isin(rows["rest_hash"], train_rest),
+            "E_math": rows["e_math"], "E_flt": rows["e_flt"], "E_flt_uniq": rows["e_flt_uniq"],
             "E_all": rows["e_math"] | rows["e_flt"], "Y": rows["ybucket"]}
     for k in sets:
         sets[k] = sets[k].copy()
@@ -1338,8 +1345,15 @@ def cmd_sweep(a: argparse.Namespace) -> int:
         write_json(P["sweep"], prior)
         log(f"appended {len(new)} points to {P['sweep']}")
         return 0
+    # how many test statements reach the fits as a PREMISE of a train row (fits dropped only the
+    # E_*/Y statements): a BPE fit over 10^8 characters is not moved by a few thousand, but say so
+    phash = np.load(P["premise_hash"])
+    prow = np.load(P["premise_row"])
+    cited = np.unique(phash[rows["train3"][prow]])
+    t_cited = int((sets["T"] & np.isin(rows["rest_hash"], cited)).sum())
     res = {"_doc": "NOT A GATED MEASUREMENT — Part 2, the V <-> chars/token frontier (vocab_study.py "
                    "sweep)", "provenance": provenance(), "reconciliation_all_rows": recon,
+           "test_statements_cited_by_train_rows": t_cited,
            "k_mix_G2_Y": {str(k): v for k, v in mix.items()},
            "pilot_g2_params_at_ms16k": int(g2.expected_params()),
            "sets": {k: int(v.sum()) for k, v in sets.items()}, "points": points,
@@ -1562,6 +1576,180 @@ def full_lengths(out: Path, tok: Any, rowsel: Any, rows: Mapping[str, Any]) -> d
             "slot_len": np.concatenate(slot_len) if slot_len else np.zeros(0, np.int64)}
 
 
+# ══ probe — the checks that bind, measured on corpus_v5b's own proofs ═════════════════════════════
+IDENT_RE = r"(?<![\w.'])[A-Za-z_][\w']*(?:\.[A-Za-z_][\w']*)+"
+#: `[S5.thresholds].span_alignment_frac_min` — the corpus-wide bar, applied to the corpus it is about.
+SPAN_BAR_V5B = 0.995
+
+
+def ms16k_span_edges(ids: Sequence[int], tab: Any, pairs: Sequence[tuple[int, int]]
+                     ) -> tuple[str, list[tuple[int, int]]]:
+    """The proof's codec text (pointers as `PH`) and each stored span's character edges.
+
+    A stored span is `[tok_start, tok_end)` over ms16k's label sequence; its start edge is the
+    CONTENT start of its first token (the builder's `_content_start`: a leading space is not the
+    tactic) and its end edge the end of its last. For the 0.09% of spans ms16k itself splits, the
+    stored pair is the covering range, so the edge is ms16k's — a bias toward ms16k of at most that.
+    """
+    toks = [tab[int(i)] for i in ids]
+    starts, ends, pos = [], [], 0
+    for t in toks:
+        starts.append(pos + (1 if t.startswith(" ") else 0))
+        pos += len(t)
+        ends.append(pos)
+    return "".join(toks), [(starts[a], ends[b - 1]) for a, b in pairs]
+
+
+def split_pieces(text: str) -> tuple[list[str], list[int]]:
+    """`text` cut at every pointer placeholder, with each piece's offset in `text`."""
+    pieces, bases, pos = [], [], 0
+    for part in text.split(PH):
+        pieces.append(part)
+        bases.append(pos)
+        pos += len(part) + 1
+    return pieces, bases
+
+
+def candidate_edges(text: str, offsets: Sequence[Sequence[tuple[int, int]]], bases: Sequence[int]
+                    ) -> tuple[set[int], set[int]]:
+    """Content-start and end offsets of a candidate's tokens over `text`, pointers included."""
+    starts: set[int] = set()
+    ends: set[int] = set()
+    for base, offs in zip(bases, offsets):
+        for a, b in offs:
+            a, b = base + a, base + b
+            starts.add(a + 1 if text[a:a + 1] == " " and b > a + 1 else a)
+            ends.add(b)
+    for j, ch in enumerate(text):
+        if ch == PH:
+            starts.add(j)
+            ends.add(j + 1)
+    return starts, ends
+
+
+def cmd_probe(a: argparse.Namespace) -> int:
+    """Span alignment and identifier cleanliness on v5b's proofs, and the slot-name budget.
+
+    The population is Y's rows that carry tactic spans — a uniform sample of what training reads —
+    and the bar is `[S5]`'s own corpus-wide `span_alignment_frac_min` (0.995), applied to this corpus.
+    """
+    import re
+
+    np = _np()
+    from tokenizers import Tokenizer
+
+    from scmd.common.paths import load_host_config
+    from scmd.data.shard import ShardReader
+    from scmd.lean.ambient import NameUniverse
+    out = Path(a.out)
+    P = _paths(out)
+    t0 = time.time()
+    rows = load_rows(out)
+    lim = int(rows["limit"][0])
+    r = ShardReader(Path(a.shard), check_geometry=False)
+    doc, _ = _ref_doc()
+    tab = _token_strings(doc, SHARD_V)
+    ya, yo = r._a["proof"], r._o["proof"]
+    sa, so = r._a["spans"], r._o["spans"]
+    sel = rows["ybucket"].copy()
+    sel[lim:] = False
+    texts: list[str] = []
+    edges: list[list[tuple[int, int]]] = []
+    for i in np.flatnonzero(sel)[: a.limit_rows or None]:
+        flat = np.asarray(sa[so[i]:so[i + 1]]).tolist()
+        if not flat:
+            continue
+        pairs = list(zip(flat[0::2], flat[1::2]))
+        text, sp = ms16k_span_edges(np.asarray(ya[yo[i]:yo[i + 1]]).tolist(), tab, pairs)
+        texts.append(text)
+        edges.append(sp)
+    pieces: list[str] = []
+    owner: list[int] = []
+    bases: list[int] = []
+    for k, t in enumerate(texts):
+        ps, bs = split_pieces(t)
+        pieces.extend(ps)
+        bases.extend(bs)
+        owner.extend([k] * len(ps))
+    ident = re.compile(IDENT_RE)
+    n_spans = sum(len(e) for e in edges)
+    log(f"probe: {len(texts):,} Y proofs with {n_spans:,} tactic spans, {len(pieces):,} pieces")
+    cfg = load_host_config(None)
+    taken = set(NameUniverse.load(Path(cfg.data_root) / "lean" / "env_names_v1.tsv").modules)
+    curves = [c for c in a.curves.split(",") if c]
+    docs = curve_docs(out, curves)
+    prior = read_json(P["probe"]) if a.append and P["probe"].is_file() else {"points": []}
+    done = {(p["curve"], p["v"]) for p in prior["points"]}
+    points = list(prior["points"])
+    for nm in curves:
+        d = docs[nm]
+        _, alpha = merge_table(d)
+        base = len(alpha) + len(d.get("added_tokens", ()))
+        full_v = len(d["model"]["vocab"])
+        ladder = [SHARD_V] if nm == "ref" else [v for v in LADDER if max(base, a.min_v - 1) < v <= full_v]
+        for v in ladder:
+            if (nm, v) in done:
+                continue
+            t1 = time.time()
+            dv = d if v == full_v else truncate_doc(d, v)
+            tok = Tokenizer.from_str(json.dumps(dv))
+            offs: list[Any] = []
+            for b0 in range(0, len(pieces), 100_000):
+                offs.extend(e.offsets for e in tok.encode_batch(pieces[b0:b0 + 100_000],
+                                                                add_special_tokens=False))
+            n_exact = n_id = n_id_clean = 0
+            j = 0
+            for k, text in enumerate(texts):
+                j2 = j
+                while j2 < len(owner) and owner[j2] == k:
+                    j2 += 1
+                S, E = candidate_edges(text, offs[j:j2], bases[j:j2])
+                n_exact += sum(1 for lo, hi in edges[k] if lo in S and hi in E)
+                for m in ident.finditer(text):
+                    n_id += 1
+                    n_id_clean += m.start() in S and m.end() in E
+                j = j2
+            del offs
+            names = name_probe(dv, taken)
+            points.append({"curve": nm, "v": v, "span_exact": n_exact / max(1, n_spans),
+                           "n_spans": n_spans, "ident_clean": n_id_clean / max(1, n_id), "n_ident": n_id,
+                           "names": names, "wall_s": round(time.time() - t1, 1)})
+            log(f"probe {nm}@{v}: span {n_exact / max(1, n_spans):.5f}, ident "
+                f"{n_id_clean / max(1, n_id):.3f}, names {names['capped8'].get('ok')} ({time.time() - t1:.0f}s)")
+    res = {"_doc": "NOT A GATED MEASUREMENT — span alignment, identifiers and names on corpus_v5b's "
+                   "own proofs (vocab_study.py probe)", "provenance": provenance(),
+           "population": "Y rows carrying tactic spans", "n_proofs": len(texts), "n_spans": n_spans,
+           "span_bar": SPAN_BAR_V5B, "points": points, "wall_s": round(time.time() - t0, 1)}
+    write_json(P["probe"], res)
+    return 0
+
+
+def select_points_v5b(sweep: Mapping[str, Any], repair: Mapping[str, Any] | None,
+                      probe: Mapping[str, Any] | None) -> dict[str, Any]:
+    """THE OPERATIVE RULE, re-targeted on the maintainer's correction of 2026-09-25: the tokenizer is
+    trained on and judged by corpus_v5b, not mathlib's files. Per fit: the smallest V whose chars per
+    text token on v5b's test split (T) AND on the training mix (Y) are no worse than ms16k@16,384's,
+    lossless on v5b after the alphabet repair (charged in V), with span alignment on v5b's proofs at
+    `[S5]`'s 0.995 and the 65,536-name pool within `NAME_LP = 8`. Rule A (`select_points`) protected
+    mathlib compression on S4-holdout-FILE rows; it is kept, marked superseded."""
+    pts = sweep["points"]
+    ref = next(p for p in pts if p["curve"] == "ref" and p["v"] == SHARD_V)
+    prb = {(p["curve"], p["v"]): p for p in (probe or {}).get("points", ())}
+    out: dict[str, Any] = {"ref": {"T": ref["T"]["cpt"]["all"], "Y": ref["Y"]["cpt"]["all"],
+                                   "span": (prb.get(("ref", SHARD_V)) or {}).get("span_exact")}}
+    for curve in sorted({p["curve"] for p in pts} - {"ref", "ref-pruned"}):
+        cps = sorted((p for p in pts if p["curve"] == curve), key=lambda p: p["v"])
+        comp = [p["v"] for p in cps if p["T"]["cpt"]["all"] >= ref["T"]["cpt"]["all"]
+                and p["Y"]["cpt"]["all"] >= ref["Y"]["cpt"]["all"]]
+        ok = [v for v in comp if (curve, v) in prb and prb[(curve, v)]["span_exact"] >= SPAN_BAR_V5B
+              and prb[(curve, v)]["names"]["capped8"]["ok"]]
+        n_fix = int(((repair or {}).get("per_curve", {}).get(curve) or {}).get("missing_chars", 0))
+        out[curve] = {"compression_ok": comp, "all_ok": ok, "V": ok[0] if ok else None,
+                      "repair_entries": n_fix, "V_paid": (ok[0] + n_fix) if ok else None,
+                      "unprobed": [v for v in comp if (curve, v) not in prb]}
+    return out
+
+
 # ══ report ═══════════════════════════════════════════════════════════════════════════════════════
 def _fmt(x: Any, nd: int = 3) -> str:
     if x is None:
@@ -1583,10 +1771,12 @@ def cmd_report(a: argparse.Namespace) -> int:
     fin = read_json(P["finalists"]) if P["finalists"].is_file() else None
     fits = {p.stem.removesuffix(".meta"): read_json(p) for p in sorted(P["fits"].glob("*.meta.json"))}
     repair = read_json(P["repair"]) if P["repair"].is_file() else None
+    probe = read_json(P["probe"]) if P["probe"].is_file() else None
     rep = {"_doc": "NOT A GATED MEASUREMENT — the vocabulary-size study of corpus_v5b; "
                    "doc/vocab-size-study-*.md is the reading",
            "provenance": provenance(), "extract": ext, "fits": fits,
-           "selection": select_points(sweep, repair), "repair": repair}
+           "selection": select_points(sweep, repair), "repair": repair, "probe": probe,
+           "selection_v5b": select_points_v5b(sweep, repair, probe)}
     if usage:
         rep["usage"] = {k: v for k, v in usage.items() if k != "rank_frequency"}
     if alpha:
@@ -1599,7 +1789,9 @@ def cmd_report(a: argparse.Namespace) -> int:
     rep["sweep"] = {k: v for k, v in sweep.items() if k != "points"}
     rep["frontier"] = [{
         "curve": p["curve"], "v": p["v"], "base": p["base"],
-        **{f"{s}_cpt": p[s]["cpt"]["all"] for s in ("E_math", "E_flt", "E_flt_uniq", "Y")},
+        **{f"{s}_cpt": p[s]["cpt"]["all"] for s in ("T", "T_math", "T_flt", "T_uniq", "E_math", "E_flt",
+                                                    "E_flt_uniq", "E_all", "Y") if s in p},
+        **{f"T_cpt_{k}": p["T"]["cpt"][k] for k in ("target", "target_rest", "premise", "proof") if "T" in p},
         **{f"Y_cpt_{k}": p["Y"]["cpt"][k] for k in ("target", "target_rest", "premise", "proof")},
         "Y_len_q": p["Y"]["len_q"], "Y_slot_over_72": p["Y"]["slot_over"]["72"],
         "E_flt_uniq_rows": p["E_flt_uniq"]["rows"],
@@ -1627,6 +1819,9 @@ def cmd_report(a: argparse.Namespace) -> int:
               "k_mix_G2_Y": sweep["k_mix_G2_Y"],
               "pilot_g2_params_at_ms16k": sweep["pilot_g2_params_at_ms16k"],
               "frontier": rep["frontier"], "selection": rep["selection"], "repair": repair,
+              "probe": probe, "selection_v5b": rep["selection_v5b"],
+              "test_statements_cited_by_train_rows": sweep.get("test_statements_cited_by_train_rows"),
+              "sets": sweep.get("sets"),
               "finalists": rep.get("finalists")}
         if fx.get("usage"):
             fx["usage"] = {k: v for k, v in fx["usage"].items()
@@ -1744,9 +1939,10 @@ def cmd_plot(a: argparse.Namespace) -> int:
     curves = [c for c in ("ref", "mix-p0", "math-pall", "slot-p0", "bal-pall")
               if any(p["curve"] == c for p in pts)]
     ref16 = next(p for p in pts if p["curve"] == "ref" and p["v"] == SHARD_V)
-    fig, axes = plt.subplots(1, 2, figsize=(10.0, 4.2), dpi=160)
-    for ax, (key, title) in zip(axes, (("E_math_cpt", "mathlib: S4-holdout rows"),
-                                       ("E_flt_uniq_cpt", "FLT: family-test rows, no verbatim twin"))):
+    fig, axes = plt.subplots(1, 3, figsize=(13.2, 4.2), dpi=160)
+    for ax, (key, title) in zip(axes, (("T_cpt", "corpus_v5b test split — the target"),
+                                       ("T_math_cpt", "… its mathlib rows"),
+                                       ("T_flt_cpt", "… its FLT rows"))):
         ax.axhline(ref16[key], color=INK2, lw=0.8)
         ax.annotate(f"ms16k at 16,384: {ref16[key]:.2f}", (1100, ref16[key]), xytext=(0, 4),
                     textcoords="offset points", fontsize=8, color=INK2)
@@ -1762,7 +1958,7 @@ def cmd_plot(a: argparse.Namespace) -> int:
         ax.set_xlabel("vocabulary size V")
         ax.set_ylabel("raw characters per text token")
         ax.set_title(title, pad=8)
-    axes[1].legend(loc="lower right")
+    axes[0].legend(loc="lower right")
     fig.tight_layout()
     fig.savefig(figdir / "frontier.png")
     plt.close(fig)
@@ -1805,6 +2001,13 @@ def main(argv: Sequence[str] | None = None) -> int:
     r = sub.add_parser("report")
     r.add_argument("--out", required=True)
     r.add_argument("--fixture", default="")
+    pb = sub.add_parser("probe")
+    pb.add_argument("--out", required=True)
+    pb.add_argument("--shard", default="/data/scmd/shards/corpus_v5b_fam")
+    pb.add_argument("--curves", default="ref,mix-p0,slot-p0,bal-pall,math-pall")
+    pb.add_argument("--min-v", type=int, default=3072)
+    pb.add_argument("--limit-rows", type=int, default=0)
+    pb.add_argument("--append", action="store_true")
     rp = sub.add_parser("repair")
     rp.add_argument("--out", required=True)
     p = sub.add_parser("plot")
@@ -1812,7 +2015,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     p.add_argument("--figdir", required=True)
     a = ap.parse_args(argv)
     return {"extract": cmd_extract, "alphabet": cmd_alphabet, "usage": cmd_usage, "fit": cmd_fit,
-            "repair": cmd_repair,
+            "repair": cmd_repair, "probe": cmd_probe,
             "sweep": cmd_sweep, "finalists": cmd_finalists, "report": cmd_report,
             "plot": cmd_plot}[a.cmd](a)
 

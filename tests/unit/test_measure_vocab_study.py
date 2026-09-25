@@ -234,3 +234,55 @@ def test_decoding_stored_ids_and_re_encoding_the_pieces_is_the_identity():
     assert len(ts) - 1 == len(target)
     # decoding the pieces separately would get it wrong — the regression this rule exists for
     assert sum(len(CODEC.decode(s)) for s in pieces) != len(proof) - len("Finset.sum_nonneg")
+
+
+# ══ the v5b span probe (cpu tier) ════════════════════════════════════════════════════════════════
+def _ms16k_row():
+    """A proof built the way the shard builder builds one: cut at a premise occurrence, the pieces
+    encoded alone, a pointer label between them; spans as ms16k token ranges over that sequence."""
+    from tokenizers import Tokenizer
+
+    from scmd.tok.artifacts import artifact_path
+    from scmd.tok.codec import CODEC
+    raw = Tokenizer.from_file(str(artifact_path("ms16k")))
+    proof = "by\n  refine le_trans ?_ h\n  exact Finset.sum_nonneg fun i _ => (hf i)"
+    enc = CODEC.encode(proof)
+    cut = CODEC.encode_with_map(proof)[1].to_codec(proof.index("Finset.sum_nonneg"))
+    before, after = enc[:cut], enc[cut + len("Finset.sum_nonneg"):]
+    b_ids = raw.encode(before, add_special_tokens=False).ids
+    a_ids = raw.encode(after, add_special_tokens=False).ids
+    ids = b_ids + [vs.SHARD_V] + a_ids
+    return raw, ids
+
+
+@pytest.mark.cpu_int
+def test_ms16k_scores_exactly_one_against_its_own_stored_span_edges():
+    import json as _json
+
+    from tokenizers import Tokenizer
+
+    from scmd.tok.artifacts import artifact_path
+    raw, ids = _ms16k_row()
+    doc = _json.loads(artifact_path("ms16k").read_text(encoding="utf-8"))
+    tab = vs._token_strings(doc, vs.SHARD_V)
+    pairs = [(0, 2), (2, 7), (7, len(ids))]            # whole-token ranges, as the builder stores them
+    text, edges = vs.ms16k_span_edges(ids, tab, pairs)
+    assert vs.PH in text
+    pieces, bases = vs.split_pieces(text)
+    assert "".join(p + vs.PH for p in pieces)[:-1] == text
+    offs = [e.offsets for e in raw.encode_batch(pieces, add_special_tokens=False)]
+    S, E = vs.candidate_edges(text, offs, bases)
+    assert all(lo in S and hi in E for lo, hi in edges), "ms16k must be exact on its own edges"
+    # a tokenizer with no merges at all has a boundary at every character: exact by construction
+    chars = Tokenizer.from_str(_json.dumps(vs.truncate_doc(doc, 1467)))
+    offs = [e.offsets for e in chars.encode_batch(pieces, add_special_tokens=False)]
+    S, E = vs.candidate_edges(text, offs, bases)
+    assert all(lo in S and hi in E for lo, hi in edges)
+
+
+def test_a_boundary_inside_a_token_is_not_exact():
+    text = " exact foo_bar"
+    # one token covers " foo_bar"; a span ending after "foo" falls inside it
+    S, E = vs.candidate_edges(text, [[(0, 6), (6, 14)]], [0])
+    assert 1 in S and 14 in E and 7 in S        # content starts skip the leading space
+    assert 10 not in E
