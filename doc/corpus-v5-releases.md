@@ -282,6 +282,50 @@ build's own `k_max` — it had rendered at the frozen 64 and counted every wider
 **0.998818 / 0.998849 / 0.998849**, zero render errors; the same 5 proofs mismatch in all three arms,
 the original deps included, so the residue is the v5 population's, not the patch's or v2's.
 
+### Pointer rules v3 — the elaborator decides where it spoke (prototype, mini keep list only)
+
+Approved design (corpus-master, 2026-09-25): `scmd/lean/ilean.py` reads the `.ilean` files the FLT
+workspace's build wrote (`/data/scmd/lean/library-v4.33.1/flt` @ `aa2d8b34`, mathlib `db584cd6`;
+lines 0-based, columns UTF-16 code units, privates mangled) and `tools/corpus/ilean_occurrences.py`
+writes `occurrences.jsonl` — per `(module, declaration)`, each resolved reference inside the proof as
+proof-relative codepoint offsets. `build --pointer-rules v3 --resolved-refs` lets a reference that
+starts at an atom decide that atom; everywhere else the v2 text rules run.
+
+**The gate first.** canon_v9 was extracted on GCP, the `.ilean`s built on node1 at the same pins. A
+seeded 500-declaration sample across the four sources: **500/500 sources hash-identical** to the
+records' `source_sha256`, **476/476 declaration ranges equal** after the line and UTF-16 shifts; the
+24 names absent are 18 privates (stored mangled) and 6 generated declarations. Keep-list pass: 4,316
+modules, 0 refused, all 5,012 declarations located; 119,063 references kept, and the ~13% of ranges
+whose text is not a written form of their constant dropped — notation (`ℕ`→`Nat`, `.1`→`Prod.fst`,
+scoped `GL`), which is not an identifier.
+
+**Measured on the keep list** (`occurrences.jsonl` sha256 `e977b947…`, mini_B3 `corpus_id 00862f6a…`,
+same 4,859 rows as B2):
+
+| | B2 (v2) | B3 (v3) |
+|---|---:|---:|
+| `in_base_unpointed`, all rows | 3.7% | **0.3%** |
+| … mathlib | 9.0% | **0.4%** |
+| … flagship solutions | 1.9% | 0.7% |
+| pointer occurrences (S5 pass) | 60,036 | **64,662** |
+| `render_exact_frac` | 0.998849 | 0.998849 (0 errors; the same 5 `<unk>` rows) |
+| [S15] uncertain occurrences left written | 269 | **83** |
+
+Of v2's text-decided pointer occurrences, **98.9%** carry a reference at the same position and
+**99.86%** of those agree on the constant; the 81 that disagree are the text rules mis-resolving
+(`mul_smul` pointed at `Submodule.mul_smul` where Lean used `SemigroupAction.mul_smul`), which v3
+corrects rather than follows. The uncertain residue does not fall to zero because 83 of those atoms
+have no reference starting at them.
+
+**Report-only, not patched: what the elaborator says BASE still lacks.** Counting the constants a
+proof references — first pieces only, since a reference after a `.` is field notation §3.1(a)
+excludes by design — that are premise-class and absent from the PATCHED deps: rows affected on the
+keep list, `Mathlib` 896 / 5,012, `Definitions` 590, `Theorems` 123, private 93, `P2M` 43; mathlib
+rows alone 172 / 1,500 (11.5%). The lexer audit's 2.0% was a lower bound and this is the exact one;
+it includes the patch's own refusals (13,187 `Definitions` unrenderable corpus-wide) and names the
+lexer never resolved. A patch drawn from these references instead of lexer atoms is the natural
+successor to option 2, and goes to the maintainer with the v5c decision.
+
 ## Beyond v5c — the sources the 5x target needs
 
 *(This heading read "v5c and beyond" until 2026-09-25, when the maintainer gave the name v5c to the
