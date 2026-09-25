@@ -309,6 +309,49 @@ def plan_patch(*, target: str, module: str, char_start: Any, proof: str, stmt: s
 # ══ shard level ══════════════════════════════════════════════════════════════════════════════════
 
 
+def _in_case_header(text: str, start: int) -> bool:
+    """`case h2.cons => …`: everything between `case` and `=>` on that line is a goal TAG."""
+    ls = text.rfind("\n", 0, start) + 1
+    line_end = text.find("\n", start)
+    line = text[ls:line_end if line_end >= 0 else len(text)]
+    head = line.lstrip()
+    if not head.startswith("case "):
+        return False
+    arrow = line.find("=>")
+    return arrow >= 0 and start - ls < arrow
+
+
+def _heads_a_tactic_block(text: str, a: Atom) -> bool:
+    """The atom stands where a TACTIC begins AND the text around it is tactic syntax.
+
+    `is_tactic_head` alone calls position 0 a head, which is right for a `by` block and wrong for a
+    term-mode proof whose first token is the constant it applies (`lift_lt_aleph_natCast`). So a
+    head counts only inside a proof that opens with `by`, or right after a `by` word."""
+    if not is_tactic_head(text, a.char_start, paren_heads=False):
+        return False
+    if text.lstrip().startswith("by"):
+        return True
+    i = a.char_start - 1
+    while i >= 0 and text[i] in " \t":
+        i -= 1
+    return text[max(0, i - 1):i + 1] == "by" and (i < 2 or not text[i - 2].isalnum())
+
+
+def _not_a_term_reference(text: str, a: Atom) -> bool:
+    """Positions where a resolvable identifier is SYNTAX, not a citation (corpus-master's fix C,
+    2026-09-25; 3 of 30 hand-classified mathlib `in_base_unpointed` findings on mini_B2 were these):
+    a case-alternative label (`| zero =>`, the label builder's own `_is_alternative_label`), a
+    `case tag =>` header, and an undotted atom heading a tactic (`by cat_disch` — a tactic macro that
+    shares its name with a constant). The label builder already leaves all three unpointed; this
+    stops the AUDIT from counting them as premises it failed to point."""
+    from scmd.tok.align import _is_alternative_label
+    if _is_alternative_label(text, a.char_start, a.char_end):
+        return True
+    if _in_case_header(text, a.char_start):
+        return True
+    return "." not in a.text and _heads_a_tactic_block(text, a)
+
+
 def decode_with_sentinel(ids: Sequence[int], tok: Any, vocab_size: int) -> tuple[str, int]:
     """A shard proof as text, every pointer (`id >= vocab_size`) replaced by `SENTINEL`.
 
@@ -365,6 +408,8 @@ def literal_outside_base(proof_text: str, target_text: str, decl: str, universe:
     out: list[LiteralFinding] = []
     for a in _term_atoms(proof_text):
         if a.text in binders or a.text in in_target:
+            continue
+        if _not_a_term_reference(proof_text, a):
             continue
         head = a.text.split(".", 1)[0]
         if "." in a.text and head in binders:

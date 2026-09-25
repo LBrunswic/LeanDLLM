@@ -229,3 +229,31 @@ def test_a_private_helper_is_confirmed_by_its_mangled_charge(u4):
 def test_the_type_of_a_have_is_not_collected_as_a_binder(u4):
     rr = pa.reresolve_decl(_decl("by\n  have key : mul_comm = mul_comm := rfl\n  exact key"), u4)
     assert "mul_comm" in rr.deps
+
+
+# ══ fix C: syntax that resolves to a constant is not a citation ══════════════════════════════════
+
+ROWS_C = ROWS + [("Matrix.zero", "Mathlib.Data.Matrix.Basic", "t"),
+                 ("Stream'.WSeq.cons", "Mathlib.Data.WSeq", "."),
+                 ("CategoryTheory.cat_disch", "Mathlib.CategoryTheory.Tactic", "."),
+                 ("lift_lt_aleph_natCast", "Mathlib.SetTheory.Aleph", "t")]
+
+
+@pytest.fixture
+def uc() -> NameUniverse:
+    return NameUniverse.from_rows(ROWS_C, premise_prefixes=UNION)
+
+
+def test_alternative_labels_case_tags_and_tactic_macros_are_not_citations(uc):
+    proof = ("by\n  induction k with\n  | zero =>\n    simp\n  | succ k ih => exact ih\n"
+             "  case h2.cons => cat_disch")
+    assert pa.literal_outside_base(proof, "theorem t : x", "Matrix.t", uc) == []
+    assert pa.literal_outside_base("by cat_disch", "theorem t : x", "CategoryTheory.t", uc) == []
+
+
+def test_the_same_names_in_term_position_are_still_citations(uc):
+    got = pa.literal_outside_base("by\n  exact (Matrix.zero ▸ h)", "theorem t : x", "Matrix.t", uc)
+    assert [f.name for f in got] == ["Matrix.zero"]
+    # a TERM-mode proof whose first token is the constant it applies: position 0, not a tactic head
+    got = pa.literal_outside_base("lift_lt_aleph_natCast", "theorem t : x", "Cardinal.t", uc)
+    assert [f.name for f in got] == ["lift_lt_aleph_natCast"]
