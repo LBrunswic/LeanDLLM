@@ -193,3 +193,30 @@ def test_the_ground_rendering_stars_exactly_the_atoms_outside_the_frozen_splice(
     assert starred == ["Eq/3", "*", "*", "HMul.hMul/6", "*"]
     for atom in starred:
         assert atom in ground or atom in {"*", "?", ">", "#", "v", "j"}
+
+
+# ══ from_source_with_map (corpus_v5c: statement references carried into the TARGET) ══════════════
+
+
+@pytest.mark.parametrize("name, stmt", [
+    ("Foo.bar", "@[simp]\ntheorem bar (x : 𝔛)\n    (h : x = y) : f x = g y"),
+    ("P.q", "/-- doc with `f x` inside -/\nprivate theorem q : ∀ n, n = n"),
+    ("A.b", "lemma b"),
+    ("A.c", "theorem c {α : Type*} [Monoid α] : (1 : α) = 1"),
+])
+def test_the_map_reproduces_from_source_and_places_every_kept_character(name, stmt):
+    from scmd.data.premise import _from_source, from_source_with_map
+    text, m = from_source_with_map(name, stmt)
+    assert text == _from_source(name, stmt)
+    for i, j in enumerate(m[:-1]):
+        if j >= 0:
+            assert text[j] == stmt[i]
+
+
+def test_the_attribute_the_keyword_and_the_written_name_are_unmapped():
+    from scmd.data.premise import from_source_with_map
+    stmt = "@[to_additive foo]\ntheorem bar (x : 𝔛) : x = x"
+    _t, m = from_source_with_map("Baz.bar", stmt)
+    assert m[stmt.index("foo")] == -1 and m[stmt.index("theorem")] == -1
+    assert m[stmt.index("bar")] == -1
+    assert m[stmt.index("(x")] >= 0

@@ -175,6 +175,11 @@ class DeclRefs:
     full_name: str
     refs: list[tuple[int, int, str]]
     n_text_mismatch: int = 0        # a converted range whose text is not a form of its constant
+    #: References inside the STATEMENT (`stmt_source`), relative to `stmt_source`'s own start. Raw
+    #: source coordinates on purpose: the TARGET the shard encodes is a rendering of the statement
+    #: (`scmd.data.premise`, M2), and M1 does not import M2 — the caller maps these through
+    #: `from_source_with_map`. `None` when the statement could not be located in the file.
+    stmt_refs: list[tuple[int, int, str]] | None = None
 
 
 def module_decl_refs(rec: Mapping, text: str, usages: Sequence[Usage]) -> tuple[list[DeclRefs], dict]:
@@ -188,7 +193,8 @@ def module_decl_refs(rec: Mapping, text: str, usages: Sequence[Usage]) -> tuple[
     offs = usages_as_offsets(usages, text)
     out: list[DeclRefs] = []
     stats = {"decls": 0, "proof_located": 0, "proof_mislocated": 0, "refs": 0,
-             "text_mismatch": 0, "dup_key": 0}
+             "text_mismatch": 0, "dup_key": 0, "stmt_located": 0, "stmt_not_located": 0,
+             "stmt_refs": 0}
     seen: set[tuple[str, str]] = set()
     mod = rec.get("module", "")
     for d in rec.get("decls") or ():
@@ -215,5 +221,19 @@ def module_decl_refs(rec: Mapping, text: str, usages: Sequence[Usage]) -> tuple[
                 bad += 1
         stats["refs"] += len(refs)
         stats["text_mismatch"] += bad
-        out.append(DeclRefs(module=key[0], full_name=key[1], refs=refs, n_text_mismatch=bad))
+        stmt = d.get("stmt_source") or ""
+        so = text.rfind(stmt, 0, po + 1) if stmt else -1
+        srefs: list[tuple[int, int, str]] | None = None
+        if so >= 0:
+            srefs = []
+            for s0, e0, c in refs_in(offs, so, so + len(stmt), so):
+                c = demangle(c)
+                if c != d["full_name"] and written_matches(stmt[s0:e0], c):
+                    srefs.append((s0, e0, c))
+            stats["stmt_located"] += 1
+            stats["stmt_refs"] += len(srefs)
+        else:
+            stats["stmt_not_located"] += 1
+        out.append(DeclRefs(module=key[0], full_name=key[1], refs=refs, n_text_mismatch=bad,
+                            stmt_refs=srefs))
     return out, stats

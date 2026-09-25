@@ -5,8 +5,11 @@
 
 The M1 side of pointer rules v3 (`scmd.lean.ilean`). One line per proof-bearing declaration:
 `{"mod", "n", "refs": [[start, end, const], ...]}` in proof-relative CODEPOINT offsets, constants
-demangled. `DIR/occurrences.meta.json` records the workspace, its git pins, per-check counts and
-the artifact's own sha256 — the build folds that sha into `corpus_id` (`--resolved-refs`).
+demangled; plus `stmt_refs_raw` (statement-relative) and `target_refs` — the same references carried
+into the TARGET text the build encodes, through `scmd.data.premise.from_source_with_map` (attributes,
+keyword and the written name dropped, whitespace collapsed; the declaration's own name excluded).
+`DIR/occurrences.meta.json` records the workspace, its git pins, per-check counts and the
+artifact's own sha256 — the build folds that sha into `corpus_id` (`--resolved-refs`).
 
 THE GATE, checked per module and never papered over: the source file under WS must hash to the
 record's `source_sha256`. canon_v9 was extracted on GCP and the `.ilean`s were built on node1 at
@@ -81,9 +84,40 @@ def _work(rng: tuple[int, int]):
             sub = dict(rec, decls=decls)
             out, s = ilean.module_decl_refs(sub, text, usages)
             st.update(s)
+            by_name = {d["full_name"]: d for d in decls}
             for dr in out:
-                lines.append({"mod": dr.module, "n": dr.full_name, "refs": dr.refs})
+                row = {"mod": dr.module, "n": dr.full_name, "refs": dr.refs}
+                if dr.stmt_refs is not None:
+                    stmt = by_name[dr.full_name].get("stmt_source") or ""
+                    row["stmt_refs_raw"] = dr.stmt_refs
+                    row["target_refs"] = _to_target(dr.full_name, stmt, dr.stmt_refs, st)
+                lines.append(row)
     return lines, st
+
+
+def _to_target(name: str, stmt: str, refs, st: Counter) -> list:
+    """Statement references -> TARGET-relative ones, through the build's own rendering map
+    (`scmd.data.premise.from_source_with_map`, which refuses to differ from `_from_source`). A
+    reference in a dropped part (attributes, keyword, the written name) is not carried; a mapped
+    range whose target text is not the written text is dropped and counted."""
+    from scmd.data.premise import from_source_with_map
+    try:
+        tgt, m = from_source_with_map(name, stmt)
+    except ValueError:
+        st["target_map_refused"] += 1
+        return []
+    out = []
+    for s0, e0, c in refs:
+        a, b = m[s0], m[e0 - 1]
+        if a < 0 or b < 0:
+            st["target_ref_in_dropped_part"] += 1
+            continue
+        if tgt[a:b + 1] != stmt[s0:e0]:
+            st["target_ref_text_mismatch"] += 1
+            continue
+        out.append((a, b + 1, c))
+    st["target_refs"] += len(out)
+    return out
 
 
 def _git(ws: Path, *args: str) -> str:

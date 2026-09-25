@@ -71,3 +71,18 @@ def test_a_statement_line_with_non_bmp_letters_does_not_shift_the_proof(tmp_path
     out, _ = ilean.module_decl_refs(rec, text, us)
     s, e, k = out[0].refs[0]
     assert proof[s:e] == "bar" and k == "Q.bar"
+
+
+def test_statement_references_come_back_in_statement_coordinates(tmp_path):
+    stmt = "@[simp]\ntheorem t (x : 𝔸) : Foo.bar x = x"
+    proof = "by simp"
+    text = stmt + " := " + proof + "\n"
+    c16 = ilean.cp_to_utf16(text, text.index("Foo.bar"))
+    _d, us = ilean.read_ilean(_ilean(tmp_path, [((0, 0, 0, 0), "Nope"),
+                                                ((1, c16 - len("@[simp]\n"), 1,
+                                                  c16 - len("@[simp]\n") + 7), "Foo.bar")]))
+    rec = {"module": "M", "decls": [{"full_name": "t", "proof_source": proof, "stmt_source": stmt,
+                                     "char_end": text.index(proof) + len(proof)}]}
+    out, st = ilean.module_decl_refs(rec, text, us)
+    (s, e, k), = out[0].stmt_refs
+    assert stmt[s:e] == "Foo.bar" and k == "Foo.bar" and st["stmt_located"] == 1
