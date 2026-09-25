@@ -1,8 +1,10 @@
 # The SCMD corpus constitution
 
-**Version 1 — adopted 2026-09-25.** **Enforcement status at adoption: the compliance subset and
-`tests/compliance/` are being built — until they land, every Article below is a rule without a
-test, and says so here rather than in each Article.** This document says what a corpus row *is*. Every corpus this
+**Version 1 — adopted 2026-09-25.** **Enforcement status: the compliance subset is frozen
+(`tests/fixtures/compliance_subset.json`, sha `bf448a55…`) and `tests/compliance/` enforces
+Articles 1, 3, 4, 5, 6 and 9 over it; Articles 2, 7, 8, 10 and 11 are enforced partly or not yet —
+§"Enforcement map" says which, test by test. Article 2 carries an OPEN QUESTION the maintainer has
+not closed; read it before building anything.** This document says what a corpus row *is*. Every corpus this
 project builds — pretraining, finetuning, evaluation populations — is built under it, and a builder
 or a shard that disagrees with it is wrong, whatever else it passes.
 
@@ -13,10 +15,10 @@ or a shard that disagrees with it is wrong, whatever else it passes.
   authority table). Where code, a host config, a plan document or a report disagrees with an
   Article, the Article wins and the other is a defect to be filed.
 - **Enforcement.** Every Article names the compliance test that enforces it (`tests/compliance/`,
-  tier `compliance`, run on the frozen mathlib compliance subset — §"The compliance subset") and the
-  refusal reason under which a violating row is dropped. An Article with no live test is not
-  enforced, and `test_every_article_names_a_live_test` makes that a red suite rather than a
-  paragraph.
+  `measure` tier, run on a bundle of the frozen mathlib compliance subset — §"The compliance
+  subset") and the refusal reason under which a violating row is dropped. An Article with no live
+  test is not enforced, and §"Enforcement map" says so in its state column;
+  `tests/unit/test_corpus_constitution.py` fails if the map names a test that does not exist.
 - **Amendment.** An Article changes only by a dated entry in §"Amendments", in the same commit as the
   test that enforces the new text. The entry states what changed, why, and which existing corpora it
   makes non-compliant. Moving a rule after seeing which way a measurement falls is the move WR-20
@@ -102,10 +104,12 @@ information, and only tactic names may be memorised.
 **(b)** corpus_v5b, 22.5% of rows; corpus_v2, 3.2% (§"Why this document exists"). The target
 statement was never labelled at all — it ships as raw text, names included.
 
-**(c)** `test_article1_no_constant_is_spelled` — decode every row with pointers replaced by a
-sentinel; resolve each remaining identifier in the row's own scope; zero may denote a constant.
-Instrument: `scmd.data.premise_audit.literal_outside_base` (shard level) and `reresolve_decl`
-(record level).
+**(c)** `test_article1_no_constant_is_spelled_in_a_proof` and
+`test_article1_no_constant_is_spelled_in_a_target` — decode every row with pointers replaced by a
+sentinel; resolve each remaining identifier in the row's own scope against the whole environment;
+zero may denote a constant. Instrument: `scmd.data.compliance.spelled_constants`; the corpus-wide
+counterparts are `scmd.data.premise_audit.literal_outside_base` (shard level) and `reresolve_decl`
+(record level), on `corpus/v5c-premise-boundary`.
 
 **(d)** `spelled_constant`.
 
@@ -124,6 +128,18 @@ depended on a string comparison against its module path.
 **(c)** `test_article2_ambient_contains_no_constant` — the set `A` a build declares is intersected
 with the environment's constant table; the intersection is empty. `test_article2_A_is_pinned` —
 `A`'s digest is the one the corpus spec names.
+
+**OPEN QUESTION (2026-09-25) — two readings, and the maintainer has given both.** In this document's
+session the maintainer answered: *"Ambient is supposed to contain only core Lean tactics such as
+`simp` or `have`. Everything else is considered as either boundary or unused for a given target."*
+In a concurrent session on the same defect the maintainer chose `A` = a **declared import root**
+(core Lean plus the tactic frameworks), every constant in it ambient and emitted with a digest. The
+two agree that no *library* constant is ambient — mathlib, FLT, every acquired source — and that is
+binding now. They disagree on whether `Init`/`Std`/`Lean` constants (`Nat.le_add_right`, `rfl` as a
+term, `Eq.symm`) and the default simp set are free, which moves `K`. Until the maintainer closes
+it, both are measured: `compliance_summary.py` reports proof-side violations split into **library**
+(binding under both readings) and **core** (binding only under the first), and the Amendments table
+records the closure when it is taken.
 
 **(d)** — (a build with a non-conforming `A` is refused whole; no row is built under it).
 
@@ -264,6 +280,28 @@ ratified here unchanged.)
 
 **(c)** `test_article11_slots_are_environment_constants_or_proved_paraphrases`.
 
+## Enforcement map
+
+What enforces each Article today. `tests/compliance/` runs over a bundle of the frozen subset
+(`tools/corpus/compliance_bundle.py`); the build-side refusals landed on
+`corpus/v5c-premise-boundary` (`bd50ec2`) and are cited where they discharge part of an Article.
+
+| Article | enforced by | state |
+|---|---|---|
+| 1 proof | `test_article1_no_constant_is_spelled_in_a_proof` | live |
+| 1 target | `test_article1_no_constant_is_spelled_in_a_target`; the target's own name counted as `art1_rows_target_names_itself` | live |
+| 2 | `ambient_constants` + the library/core split | partial — the check exists; the test awaits the OPEN QUESTION |
+| 3 source half | `test_article3_base_carries_every_written_constant` | live |
+| 3 term half | scmd-bench-v2 kernel cross-check | not built |
+| 4 | `test_article4_locals_are_canonical` | live |
+| 5 | `test_article5_deps_carry_their_boundary_digest`; build side `test_data_build_cmd_seam.py::test_a_deps_file_stamped_with_a_narrower_boundary_is_refused` | live; the build refuses only a STAMPED narrower file — an unstamped legacy file still builds with a warning, which Article 5 does not allow |
+| 6 | `test_article6_no_row_without_a_deps_record`; build side `--require-deps-record` (`test_data_build_cmd_seam.py::test_require_deps_record_drops_exactly_the_rows_whose_base_nobody_computed`, on `corpus/v5c-premise-boundary`) | live; the build refusal is OPT-IN, which Article 6 does not allow |
+| 7 | `test_data_drop_accounting.py::test_n_dropped_is_the_sum_of_the_declared_counters_and_nothing_else` | live at build level; not yet over the subset |
+| 8 | — | not built |
+| 9 | `test_article9_duplicate_names_keep_positional_identity`; `test_data_splits.py::test_split_indices_is_positional_because_decl_names_repeat` | live; `deps_by_name` is still name-keyed |
+| 10 | `tests/unit/test_data_compliance.py` (every check shown firing and quiet); the v5b run below is NC-8 | partial — NC-1…NC-7 not built |
+| 11 | — | not built |
+
 ## Negative controls
 
 Article 10's controls. Each is a build of the compliance subset under one mutation; the named tests
@@ -307,8 +345,33 @@ documents how each class's members were found.
 
 ## Where the existing corpora stand
 
-Measured 2026-09-25 against Articles 1, 2, 3 and 6 (the others have no instrument yet and are
-marked so). **None of the existing corpora is compliant.**
+**None of the existing corpora is compliant.** Two measurements, which answer different questions.
+
+**On the compliance subset** — the enforceable Articles, rows of the frozen subset as each shard
+shows them (`tools/corpus/compliance_summary.py`, node1, 2026-09-25; bundles and summaries under
+`/data/scmd/compliance/<corpus_id>/`). The subset is chosen to be defect-rich, so these are not
+corpus-wide rates:
+
+| rows violating | corpus_v5b (129 rows) | corpus_v2 (118 rows; 11 members absent at its older pin) |
+|---|---|---|
+| Art. 1 — proof spells a constant | 90 | 75 |
+| … of which a library constant (binding under both Article 2 readings) | 74 | 56 |
+| … of which a core constant (binding under the first reading only) | 41 | 37 |
+| Art. 1 — target spells a constant (own name excluded) | 115 | 103 |
+| Art. 1 — target names itself | 129 (every row) | 118 (every row) |
+| Art. 3 — proof writes a constant BASE lacks | 72 | 69 |
+| Art. 4 — non-canonical locals | 106 | 94 |
+| Art. 5 — deps carry no boundary digest | 129 | 118 |
+| Art. 6 — emitted without a deps record | 23 | 23 |
+
+The suite is RED on all six on corpus_v5b, which is negative control NC-8 passing: the rules that
+produced v5b fail the constitution. Two construction defects the subset surfaced that no earlier
+review names: **every target begins with the declaration's own name** (`<name> <binders> : <type>`),
+so the statement tells the model which theorem it is; and **a `where`-structure instance puts
+field definitions in its TARGET** (`Subalgebra.instSubsemiringClass`'s target carries
+`add_mem {s} := add_mem …`), so part of the proof is shown as the statement.
+
+**Corpus-wide** — Articles 1, 2, 3 and 6 on whole corpora:
 
 | corpus | Art. 1 (rows spelling a constant) | Art. 2 (`A`) | Art. 3 (BASE ⊇ boundary) | Art. 6 (rows without a deps record) |
 |---|---|---|---|---|

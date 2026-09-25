@@ -1,0 +1,139 @@
+"""Is a corpus compliant with `doc/corpus-constitution.md`? — one test per enforceable Article.
+
+The SUBJECT is a bundle (`tools/corpus/compliance_bundle.py`): the frozen compliance subset's rows
+as some shard shows them. Point the suite at one with
+
+    SCMD_COMPLIANCE_BUNDLE=/data/scmd/compliance/<corpus_id>/bundle.json \
+    SCMD_COMPLIANCE_NAMES=/data/scmd/lean/env_names_v5_mathlib.tsv \
+    SCMD_TIERS=unit,measure python -m pytest -q tests/compliance
+
+`measure` tier, because a bundle and a name table are `$data_root` artifacts. A selected tier with
+neither variable set FAILS — a compliance run that silently had no subject is the failure Article 10
+exists to prevent.
+
+Run against corpus_v5b, this suite MUST be red (negative control NC-8: the rules that produced v5b
+must fail the constitution). Run against a corpus built under the constitution, it must be green.
+Every assertion message states the count and the first offenders, because "not compliant" without
+a number is a paragraph.
+"""
+from __future__ import annotations
+
+import json
+import os
+from functools import cache
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from scmd.data.compliance import (RowView, base_misses, missing_deps_record, noncanonical_locals,
+                                  spelled_constants)
+from scmd.lean.ambient import NameUniverse
+
+pytestmark = pytest.mark.measure
+
+SUBSET = Path(__file__).resolve().parents[1] / "fixtures" / "compliance_subset.json"
+SHOW = 5
+
+
+def _env(key: str) -> Path:
+    v = os.environ.get(key)
+    if not v:
+        pytest.fail(f"{key} is not set: the compliance suite has no subject. See this module's "
+                    "docstring. (A failure, not a skip — Article 10.)")
+    p = Path(v)
+    if not p.is_file():
+        pytest.fail(f"{key}={p} does not exist")
+    return p
+
+
+@cache
+def bundle() -> dict[str, Any]:
+    return json.loads(_env("SCMD_COMPLIANCE_BUNDLE").read_text(encoding="utf-8"))
+
+
+@cache
+def universe() -> NameUniverse:
+    return NameUniverse.load(_env("SCMD_COMPLIANCE_NAMES"))
+
+
+@cache
+def views() -> tuple[RowView, ...]:
+    return tuple(RowView(row=r["row"], name=r["name"], module=r["module"],
+                         source_name=r["source_name"], target=r["target"], proof=r["proof"],
+                         n_pointers=r["n_pointers"], opens=tuple(r["opens"]),
+                         prefix_source=r["prefix_source"],
+                         deps=None if r["deps"] is None else tuple(r["deps"]),
+                         deps_boundary_digest=r["deps_boundary_digest"])
+                 for r in bundle()["rows"])
+
+
+def _offenders(pairs: list[tuple[str, Any]]) -> str:
+    return "; ".join(f"{n}: {x}" for n, x in pairs[:SHOW])
+
+
+def test_the_bundle_is_built_from_the_frozen_subset():
+    subset = json.loads(SUBSET.read_text(encoding="utf-8"))
+    assert bundle()["subset_sha256"] == subset["sha256"], "bundle was built from another subset"
+    assert bundle()["rows"], "the bundle has no rows"
+
+
+def test_article1_no_constant_is_spelled_in_a_proof():
+    bad = [(v.name, spelled_constants(v, universe()).proof[:3]) for v in views()]
+    bad = [(n, s) for n, s in bad if s]
+    assert not bad, (f"Article 1: {len(bad)} of {len(views())} rows spell a constant in the proof "
+                     f"— {_offenders(bad)}")
+
+
+def test_article1_no_constant_is_spelled_in_a_target():
+    bad = [(v.name, spelled_constants(v, universe()).target[:3]) for v in views()]
+    bad = [(n, s) for n, s in bad if s]
+    assert not bad, (f"Article 1: {len(bad)} of {len(views())} rows spell a constant in the target "
+                     f"— {_offenders(bad)}")
+
+
+def test_article3_base_carries_every_written_constant():
+    bad = [(v.name, base_misses(v, universe())[:3]) for v in views()]
+    bad = [(n, m) for n, m in bad if m]
+    assert not bad, (f"Article 3: {len(bad)} of {len(views())} rows write a constant BASE does "
+                     f"not carry — {_offenders(bad)}")
+
+
+def test_article4_locals_are_canonical():
+    bad = [(v.name, noncanonical_locals(v)[:4]) for v in views()]
+    bad = [(n, m) for n, m in bad if m]
+    assert not bad, (f"Article 4: {len(bad)} of {len(views())} rows show non-canonical locals "
+                     f"— {_offenders(bad)}")
+
+
+def test_article5_deps_carry_their_boundary_digest():
+    bad = [(v.name, "no digest") for v in views()
+           if v.deps is not None and v.deps_boundary_digest is None]
+    assert not bad, (f"Article 5: {len(bad)} rows were built from deps that record no boundary "
+                     f"digest — {_offenders(bad)}")
+
+
+def test_article6_no_row_without_a_deps_record():
+    bad = [(v.name, "emitted without a deps record") for v in views() if missing_deps_record(v)]
+    assert not bad, f"Article 6: {len(bad)} rows emitted with no deps record — {_offenders(bad)}"
+
+
+def test_article9_duplicate_names_keep_positional_identity():
+    rows_by_name: dict[str, list[int]] = {}
+    for v in views():
+        rows_by_name.setdefault(v.name, []).append(v.row)
+    dup = [r for r in bundle()["rows"] if "duplicate_name" in r["classes"]]
+    assert dup, "the subject shows no duplicate_name member"
+    for r in dup:
+        rows = rows_by_name[r["name"]]
+        assert len(rows) >= 2 and len(set(rows)) == len(rows), (r["name"], rows)
+
+
+def test_every_subset_class_is_represented_or_refused():
+    """A member is either a row of the subject or listed absent — refused by the build is data."""
+    subset = json.loads(SUBSET.read_text(encoding="utf-8"))
+    present = {r["name"] for r in bundle()["rows"]}
+    absent = set(bundle()["absent"])
+    for cls, c in subset["classes"].items():
+        names = {m["full_name"] for m in c["members"]}
+        assert names <= present | absent, (cls, sorted(names - present - absent)[:SHOW])
