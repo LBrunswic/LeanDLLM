@@ -263,8 +263,14 @@ def antichain(spans: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 def run(records_path: str | Path, deps_path: str | Path, tokenizers: dict[str, Any], *,
         limit: int = 0, ly: int = LY, k_max: int = K_MAX,
-        on_progress: Callable[[str], None] | None = None) -> AlignStats:
-    """One pass. `tokenizers` maps artifact key -> tokenizer; the alignment uses the first."""
+        on_progress: Callable[[str], None] | None = None,
+        pointer_rules: str = "v1",
+        keep_names: frozenset[str] | None = None) -> AlignStats:
+    """One pass. `tokenizers` maps artifact key -> tokenizer; the alignment uses the first.
+
+    `pointer_rules` is `scmd.tok.align.POINTER_RULES`' choice, so `render_exact_frac` can be
+    re-measured under the rules a corpus is built with (v2 at corpus_v5c); `keep_names` restricts
+    the pass to a keep list, as `build --only-names` does. Both default to the S5 pass as it was."""
     deps_by_name = load_deps(deps_path)
     if on_progress:
         on_progress(f"deps table: {len(deps_by_name)} declarations")
@@ -275,6 +281,8 @@ def run(records_path: str | Path, deps_path: str | Path, tokenizers: dict[str, A
     st.n_tokens = {k: 0 for k in keys}
 
     for decl in iter_blocks(records_path):
+        if keep_names is not None and decl["full_name"] not in keep_names:
+            continue
         proof = decl["proof_source"]
         st.n_blocks += 1
         try:
@@ -313,7 +321,8 @@ def run(records_path: str | Path, deps_path: str | Path, tokenizers: dict[str, A
             used = ({c for sp in spans for c in (_field(sp, "used_constants", ()) or ())}
                     if spans else None)
             da = dep_occurrences(proof, deps, used_constants=used,
-                                 stmt_source=decl.get("stmt_source") or "")
+                                 stmt_source=decl.get("stmt_source") or "",
+                                 pointer_rules=pointer_rules)
             st.n_occurrences += len(da.occurrences)
             st.n_occurrences_full_name += da.n_full
             st.n_ambiguous_atoms += len(da.ambiguous)
