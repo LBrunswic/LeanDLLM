@@ -504,3 +504,19 @@ def test_pointer_rules_v2_is_corpus_identity_and_v1_is_the_published_labels(seam
     assert _cid(out) != _cid(base)
     detail = json.loads((out / "SUMMARY.json").read_text(encoding="utf-8"))["detail"]
     assert detail["n_examples"] == seam["detail"]["n_examples"]     # labels move, rows do not
+
+
+def test_pointer_rules_v3_and_its_references_travel_together_and_are_identity(seam):
+    occ = seam["tmp"] / "occurrences.jsonl"
+    occ.write_text(json.dumps({"mod": "Mathlib.F00", "n": "M.thm00", "refs": []}) + "\n",
+                   encoding="utf-8")
+    with pytest.raises(SystemExit, match="needs --resolved-refs"):
+        _run_build(seam["cfg_dir"], "s21seam", seam["records"], seam["deps"],
+                   seam["tmp"] / "out_v3a", ("--pointer-rules", "v3"))
+    with pytest.raises(SystemExit, match="read only by --pointer-rules v3"):
+        _run_build(seam["cfg_dir"], "s21seam", seam["records"], seam["deps"],
+                   seam["tmp"] / "out_v3b", ("--resolved-refs", str(occ)))
+    out = seam["tmp"] / "out_v3"
+    _run_build(seam["cfg_dir"], "s21seam", seam["records"], seam["deps"], out,
+               ("--pointer-rules", "v3", "--resolved-refs", str(occ)))
+    assert _cid(out) not in (_cid(seam["tmp"] / "out_derived"), _cid(seam["tmp"] / "out_v2"))

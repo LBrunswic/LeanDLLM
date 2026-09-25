@@ -2232,11 +2232,30 @@ def cmd_build(args: argparse.Namespace) -> int:
         print(f"keep list: {len(keep_names)} names from {kp} (sha256 {only_names_sha[:16]})",
               file=sys.stderr, flush=True)
     require_deps_record = bool(getattr(args, "require_deps_record", False))
+    # pointer rules v3: the elaborator's references (`tools/corpus/ilean_occurrences.py`). The rule
+    # and its input travel together — one without the other is refused, never defaulted.
+    pointer_rules = getattr(args, "pointer_rules", "v1")
+    resolved_refs = None
+    resolved_refs_sha = ""
+    if getattr(args, "resolved_refs", ""):
+        if pointer_rules != "v3":
+            raise SystemExit("--resolved-refs is read only by --pointer-rules v3")
+        rp = Path(args.resolved_refs)
+        if not rp.is_file():
+            raise SystemExit(f"missing --resolved-refs {rp}")
+        import hashlib as _hl
+        from scmd.tok.corpus import load_resolved_refs
+        resolved_refs_sha = _hl.sha256(rp.read_bytes()).hexdigest()
+        resolved_refs = load_resolved_refs(rp)
+        print(f"resolved references: {len(resolved_refs)} declarations from {rp} "
+              f"(sha256 {resolved_refs_sha[:16]})", file=sys.stderr, flush=True)
+    elif pointer_rules == "v3":
+        raise SystemExit("--pointer-rules v3 needs --resolved-refs (occurrences.jsonl)")
     cfgd = build_config_of(geom, hyp_bank_sha=shas.get("hyp_bank_sha", ""),
                            deps_sha=shas["deps_sha"], records_sha=shas["records_sha"],
                            sig_channel=sig_channel, require_deps_record=require_deps_record,
-                           only_names_sha=only_names_sha,
-                           pointer_rules=getattr(args, "pointer_rules", "v1"))
+                           only_names_sha=only_names_sha, pointer_rules=pointer_rules,
+                           resolved_refs_sha=resolved_refs_sha)
     # The ordered `(name, revision)` list this corpus is drawn from. With one mathlib source this
     # encodes exactly as the single-library form did, so `9831f3a0501bc66a` does not move — asserted
     # by `[S20].legacy_corpus_v2_id` rather than argued. The ambient version is COMPUTED from the
@@ -2335,7 +2354,7 @@ def cmd_build(args: argparse.Namespace) -> int:
         # build before it is byte-identical, which is why they are flags and not behaviour.
         refuse_unk=args.refuse_unk, drop_names=drop_names or None,
         require_deps_record=require_deps_record, keep_names=keep_names,
-        pointer_rules=getattr(args, "pointer_rules", "v1"),
+        pointer_rules=pointer_rules, resolved_refs=resolved_refs,
         on_progress=lambda m: print(m, file=sys.stderr, flush=True)), manifest=man, geom=geom)
     print(f"position-impossible: {st.n_self_cite} self-citing + {st.n_below_target} below-target "
           f"blocks dropped, {st.n_position_impossible_deps} deps", file=sys.stderr, flush=True)
@@ -3030,7 +3049,11 @@ def build_parser() -> argparse.ArgumentParser:
                     help="DROP a block whose name has no deps.jsonl record instead of emitting it "
                          "with an empty BASE (corpus_v5c). Off by default: every published corpus "
                          "was built without it and must stay rebuildable")
-    bd.add_argument("--pointer-rules", default="v1", choices=("v1", "v2"),
+    bd.add_argument("--resolved-refs", default="",
+                    help="occurrences.jsonl from tools/corpus/ilean_occurrences.py — the elaborator's "
+                         "per-occurrence resolution; read only by --pointer-rules v3, sha folded "
+                         "into corpus_id")
+    bd.add_argument("--pointer-rules", default="v1", choices=("v1", "v2", "v3"),
                     help="label rules (scmd.tok.align.POINTER_RULES). v2 also points `@_root_.X` "
                          "and field notation on a constant (`foo.mp`), which v1 leaves spelled out; "
                          "folded into corpus_id as labels = dep_indexed_v2. Default v1: every "

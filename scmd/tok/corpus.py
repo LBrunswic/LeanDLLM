@@ -23,7 +23,7 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Callable, Iterator
+from typing import Any, Callable, Iterator, Mapping
 
 from scmd.common.schemas import K_MAX, LY
 from scmd.tok.align import _field, align_spans, canonical_text, dep_occurrences, gold_labels
@@ -188,6 +188,19 @@ def load_uncertain(deps_path: str | Path) -> dict[str, tuple[str, ...]]:
     return out
 
 
+def load_resolved_refs(path: str | Path) -> dict[tuple[str, str], dict[tuple[int, int], str]]:
+    """`(module, full_name) -> {(start, end): const}` from `scmd.lean.ilean`'s `occurrences.jsonl`.
+
+    Keyed by MODULE too, and never joined across modules by name: a name is unique within one
+    module's environment and not across the corpus (995 v5b names are declared twice)."""
+    out: dict[tuple[str, str], dict[tuple[int, int], str]] = {}
+    with Path(path).open("r", encoding="utf-8") as fh:
+        for line in fh:
+            r = json.loads(line)
+            out[(r["mod"], r["n"])] = {(int(a), int(b)): c for a, b, c in r["refs"]}
+    return out
+
+
 def deps_premise_prefixes(deps_path: str | Path, *, probe: int = 4096) -> set[tuple[str, ...]]:
     """The premise boundaries a `deps.jsonl` says it was resolved under (its records' stamps).
 
@@ -265,7 +278,9 @@ def run(records_path: str | Path, deps_path: str | Path, tokenizers: dict[str, A
         limit: int = 0, ly: int = LY, k_max: int = K_MAX,
         on_progress: Callable[[str], None] | None = None,
         pointer_rules: str = "v1",
-        keep_names: frozenset[str] | None = None) -> AlignStats:
+        keep_names: frozenset[str] | None = None,
+        resolved_refs: Mapping[tuple[str, str], Mapping[tuple[int, int], str]] | None = None,
+        ) -> AlignStats:
     """One pass. `tokenizers` maps artifact key -> tokenizer; the alignment uses the first.
 
     `pointer_rules` is `scmd.tok.align.POINTER_RULES`' choice, so `render_exact_frac` can be
@@ -322,7 +337,10 @@ def run(records_path: str | Path, deps_path: str | Path, tokenizers: dict[str, A
                     if spans else None)
             da = dep_occurrences(proof, deps, used_constants=used,
                                  stmt_source=decl.get("stmt_source") or "",
-                                 pointer_rules=pointer_rules)
+                                 pointer_rules=pointer_rules,
+                                 resolved_refs=(resolved_refs.get(
+                                     (decl.get("module") or "", decl["full_name"]), {})
+                                     if resolved_refs is not None else None))
             st.n_occurrences += len(da.occurrences)
             st.n_occurrences_full_name += da.n_full
             st.n_ambiguous_atoms += len(da.ambiguous)

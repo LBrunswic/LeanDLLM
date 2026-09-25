@@ -586,3 +586,67 @@ def test_without_spans_field_notation_is_left_as_v1_leaves_it():
 def test_an_unknown_rule_set_is_refused():
     with pytest.raises(ValueError, match="pointer_rules"):
         dep_occurrences(PROJ, PROJ_DEP, pointer_rules="v3")
+
+
+# ══ pointer_rules = "v3": the elaborator's references decide ════════════════════════════════════
+
+
+def _refs(text, *pairs):
+    """`(written, const)` pairs -> `{(start, end): const}` at each written form's first match."""
+    out = {}
+    for w, c in pairs:
+        i = text.index(w)
+        out[(i, i + len(w))] = c
+    return out
+
+
+def test_v3_points_an_ambiguous_unconfirmed_name_the_uncertainty_rule_leaves_written(tok):
+    proof = "by\n  rw [sub_right_inj]"
+    deps = ["ENNReal.sub_right_inj", "sub_right_inj"]
+    # v1: the suffix matches two deps -> no pointer, counted ambiguous
+    assert dep_occurrences(proof, deps).occurrences == []
+    # v3: Lean resolved it to the ROOT constant, and that decides
+    al = dep_occurrences(proof, deps, pointer_rules="v3",
+                         resolved_refs=_refs(proof, ("sub_right_inj", "sub_right_inj")))
+    assert [(o.dep, o.written) for o in al.occurrences] == [("sub_right_inj", "sub_right_inj")]
+    assert al.n_resolved_pointed == 1
+
+
+def test_v3_points_the_first_piece_of_a_dotted_atom_and_never_a_later_one(tok):
+    proof = "by\n  exact Subtype.coe_inj.symm"
+    i = proof.index("Subtype.coe_inj")
+    refs = {(i, i + 15): "Subtype.coe_inj", (i + 16, i + 20): "Iff.symm"}
+    assert proof[i + 16:i + 20] == "symm"
+    al = dep_occurrences(proof, ["Subtype.coe_inj", "Iff.symm"], pointer_rules="v3",
+                         resolved_refs=refs)
+    assert [(o.dep, o.char_start, o.char_end) for o in al.occurrences] == [
+        ("Subtype.coe_inj", i, i + 15)]
+    ids = gold_labels(proof, al.occurrences, {"Subtype.coe_inj": 0, "Iff.symm": 1}, tok, V,
+                      base_names=["Subtype.coe_inj", "Iff.symm"])
+    assert render_proof(ids, ["Subtype.coe_inj", "Iff.symm"], V, tokenizer=tok) == proof
+
+
+def test_v3_gives_no_pointer_where_lean_resolved_a_non_dep(tok):
+    # the text suffix-matches the dep `Foo.bar`, but Lean resolved `bar` to `Other.bar`
+    proof = "by exact bar"
+    al = dep_occurrences(proof, ["Foo.bar"], pointer_rules="v3",
+                         resolved_refs=_refs(proof, ("bar", "Other.bar")))
+    assert al.occurrences == [] and al.n_resolved_not_in_deps == 1
+
+
+def test_v3_falls_back_to_the_text_rules_where_lean_recorded_nothing(tok):
+    proof = "by exact mul_comm"
+    al = dep_occurrences(proof, ["mul_comm"], pointer_rules="v3", resolved_refs={})
+    assert [o.dep for o in al.occurrences] == ["mul_comm"] and al.n_resolved_pointed == 0
+
+
+def test_v3_keeps_the_position_guard_on_a_case_label(tok):
+    proof = "by\n  induction n with\n  | zero => rfl\n  | succ n ih => exact ih"
+    al = dep_occurrences(proof, ["Nat.zero"], pointer_rules="v3",
+                         resolved_refs=_refs(proof, ("zero", "Nat.zero")))
+    assert al.occurrences == [] and [o.dep for o in al.non_term] == ["Nat.zero"]
+
+
+def test_v3_without_references_is_refused():
+    with pytest.raises(ValueError, match="resolved_refs"):
+        dep_occurrences("by rfl", [], pointer_rules="v3")

@@ -83,7 +83,7 @@ from __future__ import annotations
 import re
 
 from dataclasses import dataclass, field
-from typing import Any, Final, Iterable, Protocol, Sequence
+from typing import Any, Final, Iterable, Mapping, Protocol, Sequence
 
 from scmd.tok.codec import CODEC, LEAD, LayoutCodec
 
@@ -278,6 +278,12 @@ class DepAlignment:
     #: can be seen to run; zero under `"v1"` by construction.
     n_root_prefix: int = 0
     n_projection_prefix: int = 0
+    #: v3: occurrences decided by the elaborator's reference; references to a constant that is NOT
+    #: a dep (the exact outside-BASE residual, or ambient — measured with no lexer); and pointed
+    #: occurrences [S15]'s uncertainty rule would have left written.
+    n_resolved_pointed: int = 0
+    n_resolved_not_in_deps: int = 0
+    n_resolved_overrode_uncertain: int = 0
 
     @property
     def n_full(self) -> int:
@@ -303,7 +309,17 @@ class DepAlignment:
 #:
 #: `build --pointer-rules v2` folds `labels = "dep_indexed_v2"` into `corpus_id`: the rule changes
 #: labels, so it is corpus identity.
-POINTER_RULES: Final[tuple[str, ...]] = ("v1", "v2")
+POINTER_RULES: Final[tuple[str, ...]] = ("v1", "v2", "v3")
+#: `"v3"` (2026-09-25, corpus-master's approved design) = v2 plus the ELABORATOR's resolution where it
+#: exists: `resolved_refs` maps proof-relative codepoint `(start, end)` to the constant Lean resolved
+#: there (`scmd.lean.ilean`, from the build's `.ilean` files; M1 writes it, M4 only reads it). For an
+#: atom whose FIRST character starts a resolved reference, that reference decides — a dep gets its
+#: pointer whatever the suffix map or [S15]'s uncertainty rule would have said (the rule exists
+#: because the text cannot settle an ambiguous resolution; here Lean already did), a non-dep gets
+#: none. Only the position guards survive, because they are about REWRITING safety, not identity:
+#: a case label or a named argument's name half is never rewritten. Only the first piece of a dotted
+#: atom is pointable — `hab.le` resolving `le` to `LT.lt.le` is field notation on a local and a full
+#: name there would not parse. Where no reference starts at the atom, the v2 text rules decide.
 _ROOT: Final[str] = "_root_."
 _PRIVATE_MANGLED = re.compile(r"^_private\.(?:.*?\.)?0\.(.+)$")
 
@@ -435,7 +451,8 @@ def dep_occurrences(proof_source: str, deps: Iterable[str], *,
                     uncertain: Iterable[str] | None = None,
                     binder_rule: str | None = None,
                     binder_stop_at_colon: bool | None = None,
-                    pointer_rules: str = "v1") -> DepAlignment:
+                    pointer_rules: str = "v1",
+                    resolved_refs: Mapping[tuple[int, int], str] | None = None) -> DepAlignment:
     """Where each dep is written AS A TERM. Textual, deliberately — see the module docstring.
 
     Uses M1's `lean_atoms`, so comments, string literals and dot-notation on a term are handled by
@@ -503,11 +520,41 @@ def dep_occurrences(proof_source: str, deps: Iterable[str], *,
     seen: set[str] = set()
     if pointer_rules not in POINTER_RULES:
         raise ValueError(f"pointer_rules must be one of {POINTER_RULES}, got {pointer_rules!r}")
-    v2 = pointer_rules == "v2"
+    v2 = pointer_rules in ("v2", "v3")
+    v3 = pointer_rules == "v3"
+    if v3 and resolved_refs is None:
+        raise ValueError("pointer_rules='v3' needs resolved_refs (the elaborator's references)")
     used_dm = frozenset(_demangle(c) for c in used) if (v2 and used is not None) else None
     n_root = n_proj = 0
+    n_res_pointed = n_res_not_dep = n_res_overrode = 0
+    by_start: dict[int, tuple[int, str]] = {}
+    if v3:
+        for (rs, re_), c in resolved_refs.items():
+            by_start.setdefault(rs, (re_, c))
+    dep_set = frozenset(x for v in by_suffix.values() for x in v) if v3 else frozenset()
     for a in lean_atoms(proof_source):
         if a.dot_on_term:
+            continue
+        ref = by_start.get(a.char_start) if v3 else None
+        if ref is None and v3 and a.text.startswith("@"):
+            ref = by_start.get(a.char_start + 1)
+        if ref is not None:
+            re_, const = ref
+            rs = a.char_start
+            if proof_source.startswith("_root_.", rs):
+                rs += len("_root_.")
+            if const not in dep_set:
+                n_res_not_dep += 1
+                continue
+            n_res_pointed += 1
+            n_res_overrode += const in unsure
+            o = DepOccurrence(dep=const, written=proof_source[rs:re_], char_start=rs, char_end=re_)
+            if (_is_alternative_label(proof_source, rs, re_)
+                    or _is_binding_before_assign(proof_source, rs, re_)):
+                non_term.append(o)
+                continue
+            occ.append(o)
+            seen.add(const)
             continue
         # `txt` / `s0` / `e0` are the part of the atom an occurrence would cover. Under v1 they are
         # the atom; v2 may narrow them (see `POINTER_RULES`) and every filter below reads them.
@@ -600,7 +647,9 @@ def dep_occurrences(proof_source: str, deps: Iterable[str], *,
     return DepAlignment(occurrences=occ, ambiguous=ambiguous,
                         unwritten=[d for d in deps if d not in seen], non_term=non_term,
                         n_uncertain=n_uncertain, n_root_prefix=n_root,
-                        n_projection_prefix=n_proj)
+                        n_projection_prefix=n_proj, n_resolved_pointed=n_res_pointed,
+                        n_resolved_not_in_deps=n_res_not_dep,
+                        n_resolved_overrode_uncertain=n_res_overrode)
 
 
 # ══ gold labels ══════════════════════════════════════════════════════════════════════════════════
