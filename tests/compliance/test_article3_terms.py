@@ -1,0 +1,163 @@
+"""Article 3's TERM half — the kernel's references against what a corpus row presents.
+
+The subject is two artifacts: a compliance bundle (as in `test_constitution.py`) and the kernel-term
+report scmd-bench-v2 writes for the same frozen subset (`python -m scmdb terms`, format
+`scmdb-terms/1`):
+
+    SCMD_COMPLIANCE_BUNDLE=… SCMD_COMPLIANCE_TERMS=/data/scmd-bench/reports/mathlib-compliance.terms.json \
+    SCMD_TIERS=unit,measure python -m pytest -q tests/compliance/test_article3_terms.py
+
+The report's references are the elaborator's (`.ilean`, `source_named`) and the kernel's
+(`statement`/`proof`), so nothing here parses Lean. Rows are joined to report records by
+`(module, name)` — unique inside one module's environment, which the join asserts; never by name
+alone (Article 9).
+
+What is ASSERTED and what is only REPORTED follows the Articles' own state:
+- the source half, exact: every premise-role constant the elaborator saw the proof or statement name
+  is in the row's BASE (the lexer-based `base_misses` is its lower bound);
+- the term half is reported, not asserted: which term references beyond the named ones must occupy
+  slots is the K-budget decision Article 3(a)3 reserves to the maintainer.
+"""
+from __future__ import annotations
+
+import json
+import os
+from collections import Counter
+from functools import cache
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+pytestmark = pytest.mark.measure
+
+SUBSET = Path(__file__).resolve().parents[1] / "fixtures" / "compliance_subset.json"
+SHOW = 5
+#: Roles whose source-only occurrences are LABELS, not references: a structure-instance field label
+#: records a projection usage while the term uses the constructor; a match pattern records a
+#: constructor the term compiles to a recursor (scmd-bench-v2 terms report, 2026-09-25: 941 + 55 of
+#: 2,563 source-only occurrences on the subset).
+LABEL_ROLES = frozenset({"projection", "constructor"})
+
+
+def _env(key: str) -> Path:
+    v = os.environ.get(key)
+    if not v:
+        pytest.fail(f"{key} is not set: Article 3's term half has no subject (a failure, not a skip)")
+    p = Path(v)
+    if not p.is_file():
+        pytest.fail(f"{key}={p} does not exist")
+    return p
+
+
+@cache
+def terms() -> dict[str, Any]:
+    return json.loads(_env("SCMD_COMPLIANCE_TERMS").read_text(encoding="utf-8"))
+
+
+@cache
+def bundle() -> dict[str, Any]:
+    return json.loads(_env("SCMD_COMPLIANCE_BUNDLE").read_text(encoding="utf-8"))
+
+
+@cache
+def records() -> dict[tuple[str, str], dict[str, Any]]:
+    out: dict[tuple[str, str], dict[str, Any]] = {}
+    for d in terms()["decls"]:
+        k = (d["module"], d["name"])
+        assert k not in out, f"(module, name) is not unique in the terms report: {k}"
+        out[k] = d
+    return out
+
+
+def _const(i: int) -> tuple[str, str, str]:
+    name, role, module = terms()["constants"][str(i)]
+    return name, role, module
+
+
+def _joined() -> list[tuple[dict[str, Any], dict[str, Any]]]:
+    rec = records()
+    return [(r, rec[(r["module"], r["name"])]) for r in bundle()["rows"]
+            if (r["module"], r["name"]) in rec]
+
+
+def test_the_terms_report_is_for_the_frozen_subset_and_constitutional():
+    subset = json.loads(SUBSET.read_text(encoding="utf-8"))
+    meta = terms()["meta"]
+    assert meta["format"] == "scmdb-terms/1", meta["format"]
+    assert meta["subset_sha256"] == subset["sha256"], "terms report built from another subset"
+    assert meta["constitutional"] is True, "the term database declares ambient constants (Article 2)"
+    assert _joined(), "no bundle row joins a terms record"
+
+
+#: Roles asserted by the source half. A `premise` (a theorem) is what a proof cites; the other
+#: non-label roles — class, definition, inductive, instance — are mostly the VOCABULARY statements are
+#: written in (`Algebra`, `CommSemiring`), and how a statement's constants are referenced is the open
+#: decision beside Article 1 (a slot each, or a per-row vocabulary table). They are reported until it
+#: is taken; asserting them now would fail every row on a question nobody has answered.
+ASSERTED_ROLES = frozenset({"premise"})
+
+
+def _named_missing(row: dict[str, Any], rec: dict[str, Any], roles) -> list[str]:
+    have = set(row["deps"] or ())
+    return sorted({_const(i)[0] for i in rec["source_named"] + rec["named_in_scope"]
+                   if _const(i)[1] in roles and _const(i)[0] not in have
+                   and _const(i)[0] != row["name"]})
+
+
+def test_article3_named_vocabulary_is_reported(record_property):
+    """Statement vocabulary the row names and BASE lacks, by role — reported, not asserted."""
+    roles = frozenset({"class", "definition", "inductive", "instance", "axiom", "recursor", "quot"})
+    per_role: Counter = Counter()
+    rows = 0
+    for row, rec in _joined():
+        miss = _named_missing(row, rec, roles)
+        rows += bool(miss)
+        for n in miss:
+            per_role[next(r for i in rec["source_named"] + rec["named_in_scope"]
+                          for nm, r, _ in [_const(i)] if nm == n)] += 1
+    out = {"rows": rows, "of": len(_joined()), "by_role": dict(per_role)}
+    record_property("art3_named_vocabulary_missing", json.dumps(out, sort_keys=True))
+    print("Article 3 named vocabulary not in BASE:", json.dumps(out, sort_keys=True))
+
+
+def test_article3_every_named_premise_is_in_base():
+    """Source half, exact: every theorem the elaborator saw the row name is in BASE."""
+    bad = []
+    for row, rec in _joined():
+        miss = _named_missing(row, rec, ASSERTED_ROLES)
+        if miss:
+            bad.append((row["name"], miss[:3]))
+    assert not bad, (f"Article 3: {len(bad)} of {len(_joined())} rows name a constant BASE does not "
+                     f"carry (elaborator-resolved) — " + "; ".join(f"{n}: {m}" for n, m in bad[:SHOW]))
+
+
+def test_article3_term_boundary_coverage_is_reported(record_property):
+    """Term half, REPORTED: the share of term references BASE carries, by role. Not a gate until
+    Article 3(a)3's surplus decision is taken."""
+    have_by_role, all_by_role = Counter(), Counter()
+    for row, rec in _joined():
+        have = set(row["deps"] or ())
+        for i in set(rec["statement"]) | set(rec["proof"]):
+            name, role, _ = _const(i)
+            all_by_role[role] += 1
+            have_by_role[role] += name in have
+    cov = {r: round(have_by_role[r] / n, 4) for r, n in all_by_role.items()}
+    record_property("art3_term_coverage_by_role", json.dumps(cov, sort_keys=True))
+    print("Article 3 term coverage by role:", json.dumps(cov, sort_keys=True))
+    assert all_by_role, "no term references joined"
+
+
+def test_article3_source_only_references_are_labels_or_boundary():
+    """Article 3(a)2 as amended (row 2): a source reference absent from the term is either a LABEL
+    (projection or constructor role) or a boundary constant in its own right — never silently
+    dropped. Here: every source-only THEOREM must be in BASE (other roles: see ASSERTED_ROLES)."""
+    bad = []
+    for row, rec in _joined():
+        have = set(row["deps"] or ())
+        miss = sorted({_const(i)[0] for i in rec["source_only"]
+                       if _const(i)[1] in ASSERTED_ROLES and _const(i)[0] not in have})
+        if miss:
+            bad.append((row["name"], miss[:3]))
+    assert not bad, (f"Article 3: {len(bad)} rows name a constant their term does not use and BASE "
+                     f"does not carry — " + "; ".join(f"{n}: {m}" for n, m in bad[:SHOW]))

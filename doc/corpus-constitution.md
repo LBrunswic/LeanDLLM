@@ -156,8 +156,13 @@ auxiliaries expanded, is in the boundary. Then:
    every theorem-premise replaced by an axiom of its type (`scmdb` premise rule v1). A definition the
    proof must unfold (a `rfl` through a `def`) is recorded as a *transparent* slot, which carries its
    body, not only its type.
-2. **Source ⊆ term.** Every constant the source statement or proof writes is in the term boundary. A
-   source reference outside it is a defect of the source pipeline, not a fact about the proof.
+2. **Source references are boundary too, unless they are labels** (amended, row 2). The boundary is
+   the term's references **∪** the constants the source names, as the elaborator resolved them
+   (`.ilean`). A source name absent from the term — an unused `simp` argument, a lemma in a branch
+   closed by `rfl` — is still a name the model is shown, so it takes a slot. A **label** is exempt: a
+   structure-instance field label (Lean records a projection; the term uses the constructor) and a
+   match-pattern constructor (compiled to a recursor) are syntax positions, like a case-alternative
+   label, and are never rewritten.
 3. **The surplus is disclosed, not hidden.** Constants the term references and no source token names
    — the default simp set, instances, coercion lemmas, notation's constants — are reported per row
    (`term_surplus`). Whether they must occupy slots is a K-budget decision the maintainer takes on a
@@ -168,7 +173,10 @@ auxiliaries expanded, is in the boundary. Then:
 **(b)** Items 1–5 of the causal chain; and `sufficiency_frac = 1.0` was vacuous wherever it compared a
 proof against the same defaulted set it was building (`doc/corpus-review-2026-08-15.md` §5.3–5.4).
 
-**(c)** `test_article3_base_carries_every_written_constant` (live, source half) · planned `test_article3_base_covers_term_boundary` · planned `test_article3_source_refs_within_term_refs` ·
+**(c)** `test_article3_base_carries_every_written_constant` (live, source half, lexer lower bound) ·
+`test_article3_every_named_premise_is_in_base` (live, source half, elaborator-resolved) ·
+`test_article3_source_only_references_are_labels_or_boundary` (live) ·
+`test_article3_term_boundary_coverage_is_reported` · `test_article3_named_vocabulary_is_reported` (live, report-only) · planned `test_article3_base_covers_term_boundary` · planned `test_article3_source_refs_within_term_refs` ·
 planned `test_article3_kernel_accepts_axiomatised_premises` · planned `test_article3_surplus_is_reported` ·
 planned `test_article3_same_module_private_is_boundary`.
 
@@ -294,7 +302,7 @@ What enforces each Article today. `tests/compliance/` runs over a bundle of the 
 | 1 target | `test_article1_no_constant_is_spelled_in_a_target`; the target's own name counted as `art1_rows_target_names_itself` | live |
 | 2 | `test_article2_no_core_constant_is_spelled` (the core half of Article 1's check, binding since the closure); `ambient_constants` | live over the subset; no build yet declares `A` as data |
 | 3 source half | `test_article3_base_carries_every_written_constant` | live |
-| 3 term half | scmd-bench-v2 kernel cross-check | not built |
+| 3 term half | `test_article3_every_named_premise_is_in_base`, `test_article3_source_only_references_are_labels_or_boundary` (asserted); `test_article3_term_boundary_coverage_is_reported`, `test_article3_named_vocabulary_is_reported` (report-only until the surplus and statement-vocabulary decisions) — over scmd-bench-v2's `mathlib-compliance.terms.json` (`b1648be` on scmd-bench `constitution/syntax-only-ambient`; kernel sufficiency 7,183/7,183 rows with every premise axiomatised) | live over the subset; the kernel-sufficiency half is scmdb's own validator |
 | 4 | `test_article4_locals_are_canonical` | live |
 | 5 | `test_article5_deps_carry_their_boundary_digest`; build side `test_data_build_cmd_seam.py::test_a_deps_file_stamped_with_a_narrower_boundary_is_refused` | live; the build refuses only a STAMPED narrower file — an unstamped legacy file still builds with a warning, which Article 5 does not allow |
 | 6 | `test_article6_no_row_without_a_deps_record`; build side `--require-deps-record` (`test_data_build_cmd_seam.py::test_require_deps_record_drops_exactly_the_rows_whose_base_nobody_computed`, on `corpus/v5c-premise-boundary`) | live; the build refusal is OPT-IN, which Article 6 does not allow |
@@ -362,6 +370,9 @@ corpus-wide rates:
 | Art. 1 — target spells a constant (own name excluded) | 115 | 103 |
 | Art. 1 — target names itself | 129 (every row) | 118 (every row) |
 | Art. 3 — proof writes a constant BASE lacks | 72 | 69 |
+| Art. 3 — a THEOREM the elaborator resolved in the row's text is not in BASE (`.ilean`; rows joining the terms report) | 80 of 114 | 70 of 101 |
+| … statement vocabulary (class/def/inductive) named and not in BASE — reported, awaits the vocabulary decision | 114 of 114 | 101 of 101 |
+| … term references BASE carries, premise role (report-only) | 0.195 | 0.180 |
 | Art. 4 — non-canonical locals | 106 | 94 |
 | Art. 5 — deps carry no boundary digest | 129 | 118 |
 | Art. 6 — emitted without a deps record | 23 | 23 |
@@ -389,3 +400,4 @@ side by construction; the figures above are the proof side only.
 |---|---|---|---|---|
 | — | 2026-09-25 | all | adopted (version 1) | all existing corpora — see above |
 | 1 | 2026-09-25 | 2 | open question closed: `A` is tactic syntax only; no constant, core included, is ambient (the import-root reading is rejected) | all existing corpora (unchanged — they already failed on library constants) |
+| 2 | 2026-09-25 | 3(a)2 | "source ⊆ term" replaced by "boundary = term ∪ source names, labels exempt". The kernel-term report showed the old text fails BY CONSTRUCTION: 1,201 of 8,803 subset declarations name constants their term does not contain — 36.7% structure-instance field labels, 2.1% match-pattern constructors (labels, now exempt), 28.9% premises named but unused (unused `simp` arguments; now slots). Disclosed as a rule change after a measurement: the change adds slots and exempts only syntax positions, so it cannot make a violating row pass | none newly — the old text was unsatisfiable by every corpus |
