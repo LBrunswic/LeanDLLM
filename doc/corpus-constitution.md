@@ -90,10 +90,15 @@ P2M). Every FLT `Theorems.*`/`Definitions.*` constant was therefore filed
 - **Reference.** A token that denotes a constant or a local without spelling its name: a **slot
   pointer** (`V + j`, `j` indexing the row's `BASE`) or a **local index** (a canonical binder name,
   Article 4).
-- **Boundary of a target.** The set of constants its statement and gold proof reference — the target's
-  **depth-1** dependencies (Article 3). It includes the statement's *vocabulary* (`Finset.sum`,
-  `CommRing`): the model needs those constants to WRITE the target, exactly as it needs lemmas to
-  write the proof. Lemma or vocabulary, each is one constant and one reference.
+- **Boundary of a target.** The set of constants its statement and gold proof NAME, as the elaborator
+  resolved each written identifier (`.ilean` references; the first piece of a dotted atom; labels
+  exempt) — the target's **depth-1** dependencies (Article 3, amendment row 4). It includes the
+  statement's *vocabulary* (`Finset.sum`, `CommRing`): the model needs those constants to WRITE the
+  target, exactly as it needs lemmas to write the proof. Lemma or vocabulary, each is one constant and
+  one reference.
+- **Term references.** The constants the kernel term of the statement and gold proof contains. They
+  include the boundary and a **surplus** no source token names (instances, what `simp` or `omega`
+  picks, notation's constants). Recorded as ground truth (Article 12); not mandatory BASE (row 4).
 - **Dependency graph.** The graph whose nodes are declarations and whose edges run from a declaration
   to the constants its own type (and, for a transparent definition, its body) and proof reference.
   Depth 1 of a target is its boundary; depth 2 is the boundary of those constants' types; and so on
@@ -177,30 +182,32 @@ constants and occupy slots like any mathlib lemma, and the default simp set is n
 ### Article 3 — The boundary is what the target references, and BASE carries it
 
 **(a)** A target's boundary is its **depth-1** dependencies: every constant its statement and gold
-proof reference — lemmas the proof cites and the vocabulary the statement is written in alike
-(amended, row 3). BASE carries the boundary minus `A`; a constant a row uses that is in neither is
-Article 1's violation.
+proof **name**, as the elaborator resolved each written identifier (`.ilean`), lemmas the proof cites
+and the vocabulary the statement is written in alike (rows 3 and 4). BASE carries the boundary minus
+`A`; a constant a row writes that is in neither is Article 1's violation. Depth 1 is what the model
+must be able to WRITE — the maintainer's criterion (2026-09-26) — so it is read from the source as
+the elaborator resolved it, never guessed from text.
 
-The **ground truth** for a target's references is its **kernel term**, read from the
-compiled environment (scmd-bench-v2 / `scmdb`: `const_id`s and de Bruijn indices, nothing parsed):
-every constant the statement's and the gold proof's term reference, with the theorem's own internal
-auxiliaries expanded, is in the boundary. Then:
+Two ground truths are recorded, and they answer different questions. The **source references**
+(`.ilean`) define the boundary. The **kernel term**, read from the compiled environment
+(scmd-bench-v2 / `scmdb`: `const_id`s and de Bruijn indices, nothing parsed, internal auxiliaries
+expanded), records everything the proof actually uses; it is stored (Article 12) and checked. Then:
 
-1. **BASE ⊇ boundary.** Sufficiency is checked by the **kernel**: the gold proof is accepted with
-   every theorem-premise replaced by an axiom of its type (`scmdb` premise rule v1). A definition the
-   proof must unfold (a `rfl` through a `def`) is recorded as a *transparent* slot, which carries its
-   body, not only its type.
-2. **Source references are boundary too, unless they are labels** (amended, row 2). The boundary is
-   the term's references **∪** the constants the source names, as the elaborator resolved them
-   (`.ilean`). A source name absent from the term — an unused `simp` argument, a lemma in a branch
-   closed by `rfl` — is still a name the model is shown, so it takes a slot. A **label** is exempt: a
-   structure-instance field label (Lean records a projection; the term uses the constructor) and a
-   match-pattern constructor (compiled to a recursor) are syntax positions, like a case-alternative
-   label, and are never rewritten.
-3. **The surplus is disclosed, not hidden.** Constants the term references and no source token names
-   — the default simp set, instances, coercion lemmas, notation's constants — are reported per row
-   (`term_surplus`). Whether they must occupy slots is a K-budget decision the maintainer takes on a
-   measured table, and it is recorded here as an amendment when taken.
+1. **BASE ⊇ boundary.** Checked against the elaborator's references, per row. The kernel term is
+   re-accepted by the kernel with every theorem-premise replaced by an axiom of its type (`scmdb`
+   premise rule v1), which proves the recorded term is the proof; a definition the proof must unfold
+   (a `rfl` through a `def`) is recorded as a *transparent* slot, which carries its body.
+2. **Source references are boundary even when the term lacks them, unless they are labels** (row 2,
+   restated by row 4). A source name absent from the term — an unused `simp` argument, a lemma in a
+   branch closed by `rfl` — is still a name the model is shown, so it takes a slot. A **label** is
+   exempt: a structure-instance field label (Lean records a projection; the term uses the constructor)
+   and a match-pattern constructor (compiled to a recursor) are syntax positions, like a
+   case-alternative label, and are never rewritten.
+3. **The surplus is recorded, not mandatory** (decided, row 4). Constants the term references and no
+   source token names — the default simp set, instances, coercion lemmas, notation's constants — are
+   stored per row (`term_surplus`). They are not depth 1: a view MAY present them, and says so in its
+   spec; no corpus is non-compliant for omitting them. What reaches them is the tactic language,
+   which is `A`.
 4. **A private helper of the target's own module is boundary.** "Private is never a premise" is true
    across modules and false inside one.
 
@@ -210,11 +217,15 @@ proof against the same defaulted set it was building (`doc/corpus-review-2026-08
 **(c)** `test_article3_base_carries_every_written_constant` (live, source half, lexer lower bound) ·
 `test_article3_every_named_premise_is_in_base` (live, source half, elaborator-resolved) ·
 `test_article3_source_only_references_are_labels_or_boundary` (live) ·
-`test_article3_named_vocabulary_is_in_base` (live, asserted since row 3) · `test_article3_term_boundary_coverage_is_reported` (live, report-only) · planned `test_article3_base_covers_term_boundary` · planned `test_article3_source_refs_within_term_refs` ·
-planned `test_article3_kernel_accepts_axiomatised_premises` · planned `test_article3_surplus_is_reported` ·
-planned `test_article3_same_module_private_is_boundary`.
+`test_article3_named_vocabulary_is_in_base` (live, asserted since row 3) ·
+`test_article3_term_boundary_coverage_is_reported` (live, report-only — the surplus is recorded, not
+mandatory, row 4) · planned `test_article3_kernel_accepts_axiomatised_premises` (today scmdb's own
+`roundtrip` stage and scmd-bench `make e2e`) · planned `test_article3_same_module_private_is_boundary`.
+Row 4 withdrew two planned tests: withdrawn `test_article3_base_covers_term_boundary` asserted a
+surplus BASE the maintainer made optional, and withdrawn `test_article3_source_refs_within_term_refs`
+a subset relation row 2 had already found false by construction.
 
-**(d)** `boundary_not_in_base` · `source_ref_not_in_term`.
+**(d)** `boundary_not_in_base` (`source_ref_not_in_term` withdrawn with its test, row 4).
 
 ### Article 4 — Locals are canonical
 
@@ -340,6 +351,12 @@ ratified here unchanged.)
    and distractors are the **view's choice**, recorded in the view's spec; so is the K budget. Every
    constant still occupies one token (Article 1); how many slots a view spends is downstream of the
    corpus, not a property of it.
+4. **The database keeps every ground-truth edge it can** (amendment row 4; the maintainer: "the
+   database should contain as much ground truth information as possible"): statement→constant and
+   proof→constant source references with their positions, the kernel-term references of statement
+   and proof, and each constant's type references. A leakage rule — such as the GNN channel's "no
+   edge from the target to its premises" ([S30]) — is a property of a **view**, declared in that
+   view's spec; it is never a deletion from the database.
 
 **(b)** Taken literally, "the model needs the vocabulary to write the target" puts the target's whole
 past cone into every row: each vocabulary item has a type, whose constants have types, and so on. The
@@ -349,7 +366,10 @@ stakes: ~42 term constants per theorem row, 81% of them never written in the sou
 
 **(c)** planned `test_article12_every_referenced_constant_has_its_own_row` ·
 planned `test_article12_depth1_of_every_target_is_in_its_view_base` ·
-planned `test_article12_depth_k_closure_is_a_query_without_lean`.
+planned `test_article12_depth_k_closure_is_a_query_without_lean` ·
+planned `test_article12_ground_truth_edges_are_stored`. (scmd-bench's `make e2e` checks the first and
+third over its own database: `scmd-bench:tests/e2e::test_article12_every_referenced_constant_has_its_own_row_with_its_type` and
+`scmd-bench:tests/e2e::test_article12_depth_k_closure_is_a_query_without_lean`.)
 
 **(d)** `dependency_row_missing` (a view whose target references a constant with no row of its own).
 
@@ -366,7 +386,7 @@ What enforces each Article today. `tests/compliance/` runs over a bundle of the 
 | 2 | `test_article2_no_core_constant_is_spelled` (the core half of Article 1's check, declared constants exempt); `test_article2_the_subject_declares_its_ambient_constants`; `ambient_constants` | live over the subset; no build yet declares its ambient list as data, so every existing bundle declares the empty list |
 | 3 source half | `test_article3_base_carries_every_written_constant` | live |
 | 3 term half | `test_article3_every_named_premise_is_in_base`, `test_article3_source_only_references_are_labels_or_boundary` (asserted); `test_article3_named_vocabulary_is_in_base` (asserted); `test_article3_term_boundary_coverage_is_reported` (report-only until the surplus decision) — over scmd-bench-v2's `mathlib-compliance.terms.json` (`b1648be` on scmd-bench `constitution/syntax-only-ambient`; kernel sufficiency 7,183/7,183 rows with every premise axiomatised) | live over the subset; the kernel-sufficiency half is scmdb's own validator |
-| 4 | `test_article4_locals_are_canonical` | live |
+| 4 | `test_article4_locals_are_canonical` | live; **deferred to corpus_v5d** (row 4) — corpus_v5c is built without renaming and fails this Article, disclosed |
 | 5 | `test_article5_deps_carry_their_boundary_digest`; build side `test_data_build_cmd_seam.py::test_a_deps_file_stamped_with_a_narrower_boundary_is_refused` | live; the build refuses only a STAMPED narrower file — an unstamped legacy file still builds with a warning, which Article 5 does not allow |
 | 6 | `test_article6_no_row_without_a_deps_record`; build side `--require-deps-record` (`test_data_build_cmd_seam.py::test_require_deps_record_drops_exactly_the_rows_whose_base_nobody_computed`, on `corpus/v5c-premise-boundary`) | live; the build refusal is OPT-IN, which Article 6 does not allow |
 | 7 | `test_data_drop_accounting.py::test_n_dropped_is_the_sum_of_the_declared_counters_and_nothing_else` | live at build level; not yet over the subset |
@@ -466,3 +486,4 @@ side by construction; the figures above are the proof side only.
 | 1 | 2026-09-25 | 2 | open question closed: `A` is tactic syntax only; no constant, core included, is ambient (the import-root reading is rejected) | all existing corpora (unchanged — they already failed on library constants) |
 | 2 | 2026-09-25 | 3(a)2 | "source ⊆ term" replaced by "boundary = term ∪ source names, labels exempt". The kernel-term report showed the old text fails BY CONSTRUCTION: 1,201 of 8,803 subset declarations name constants their term does not contain — 36.7% structure-instance field labels, 2.1% match-pattern constructors (labels, now exempt), 28.9% premises named but unused (unused `simp` arguments; now slots). Disclosed as a rule change after a measurement: the change adds slots and exempts only syntax positions, so it cannot make a violating row pass | none newly — the old text was unsatisfiable by every corpus |
 | 3 | 2026-09-25 | 1, 2, 3, 12 (new) | Maintainer, 2026-09-25: (i) a corpus may DECLARE ambient constants — a version-specific, exact-name list in its spec, each one vocabulary token; a build choice, not a violation. The violation is a constant in neither BASE nor `A`. (ii) One token, one tactic/declaration/constant/term. (iii) The target's vocabulary is part of its depth-1 boundary and so of BASE. (iv) The corpus stores the dependency graph, one row per declaration with its own type; a training view's BASE must hold depth 1, and deeper ancestors are the view's choice. Supersedes row 1's "no constant is ambient" | none newly: every existing corpus already fails Articles 1–3 with an empty declared list, and none declares one |
+| 4 | 2026-09-26 | 1, 3, 12; 4 (deferral) | Maintainer, 2026-09-26: (i) depth 1 = what the source WRITES, elaborator-resolved (`.ilean`), statement and proof — measured on the compliance subset at 8.1 / 16 / 132 (mean / p90 / max) per row against 42.4 / 89 / 577 for every kernel-term constant; (ii) the target statement's constants are pointers; (iii) kernel-term surplus is recorded, not mandatory BASE; (iv) the database keeps every ground-truth edge, and leakage rules are view properties — the [S30] no-target-edge rule is re-scoped to the GNN view by a dated `gates.toml` row; (v) core constants the source writes are BASE slots, not declared ambient; (vi) Article 4 is deferred to corpus_v5d, and corpus_v5c discloses it as its one known violation. Restates row 2's "boundary = term ∪ source" as "boundary = source; term recorded" | none newly; corpus_v5c is built under this row |

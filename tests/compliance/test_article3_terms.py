@@ -15,8 +15,9 @@ alone (Article 9).
 What is ASSERTED and what is only REPORTED follows the Articles' own state:
 - the source half, exact: every premise-role constant the elaborator saw the proof or statement name
   is in the row's BASE (the lexer-based `base_misses` is its lower bound);
-- the term half is reported, not asserted: which term references beyond the named ones must occupy
-  slots is the K-budget decision Article 3(a)3 reserves to the maintainer.
+- the term half is reported, not asserted: the maintainer decided (amendment row 4, 2026-09-26) that
+  depth 1 is what the source WRITES, so term references beyond the named ones are recorded surplus a
+  view MAY present, never a compliance failure.
 """
 from __future__ import annotations
 
@@ -141,8 +142,8 @@ def test_article3_every_named_premise_is_in_base():
 
 
 def test_article3_term_boundary_coverage_is_reported(record_property):
-    """Term half, REPORTED: the share of term references BASE carries, by role. Not a gate until
-    Article 3(a)3's surplus decision is taken."""
+    """Term half, REPORTED: the share of term references BASE carries, by role. Never a gate: the
+    surplus is recorded, not mandatory (amendment row 4)."""
     have_by_role, all_by_role = Counter(), Counter()
     for row, rec in _joined():
         have = set(row["deps"] or ())

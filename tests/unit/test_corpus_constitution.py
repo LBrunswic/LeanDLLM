@@ -38,15 +38,20 @@ def test_every_article_has_a_map_row():
 
 
 def test_every_article_test_the_constitution_names_exists_or_is_marked_planned():
-    """An Article's (c) clause names its tests. A name that does not exist must say `planned`, and
-    a name marked `planned` that now exists must drop the word — either mismatch misstates what is
-    enforced."""
+    """An Article's (c) clause names its tests. A name that does not exist must say `planned` (or
+    `withdrawn`, for one an amendment removed), and a name marked `planned` that now exists must drop
+    the word — either mismatch misstates what is enforced. A test of another repository is written
+    `repo:path::name` and is not checked here."""
     text = DOC.read_text(encoding="utf-8")
     defined = set()
     for p in (REPO / "tests").rglob("test_*.py"):
         defined.update(re.findall(r"^def (test_\w+)", p.read_text(encoding="utf-8"), re.M))
     unmarked, stale = [], []
-    for m in re.finditer(r"(planned )?`(test_article\w+)`", text):
+    for m in re.finditer(r"(planned |withdrawn )?`(test_article\w+)`", text):
+        if m.group(1) == "withdrawn ":
+            if m.group(2) in defined:
+                stale.append(m.group(2))        # a withdrawn test must not linger in the suite
+            continue
         planned, name = bool(m.group(1)), m.group(2)
         if name not in defined and not planned:
             unmarked.append(name)
