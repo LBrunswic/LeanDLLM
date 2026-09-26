@@ -256,8 +256,14 @@ def assemble(example: Any, *, pools: PremisePools, slot_tokens: Mapping[str, Seq
     # dep index j occupied position j before the shuffle, so its slot is `perm[j]`.
     slot_of = [perm[j] for j in range(len(deps))]
     repointed = [(vocab_size + slot_of[i - vocab_size]) if i >= vocab_size else i for i in proof]
+    # THE TARGET GETS THE SAME REMAP (corpus_v5c, ruling 2, 2026-09-26). A target-pointer shard
+    # stores target pointers dep-indexed exactly like the proof's; passing them through unmapped
+    # would leave each pointing at whatever slot its DEP INDEX happens to name after the shuffle —
+    # a statement silently naming the wrong premises, with nothing raised. Inert on a target
+    # carrying no id >= V (every pre-v5c shard).
+    retargeted = [(vocab_size + slot_of[i - vocab_size]) if i >= vocab_size else i for i in target]
 
-    return Assembled(decl=decl, k=k, target=target, proof=repointed, premises=slotted_tokens,
+    return Assembled(decl=decl, k=k, target=retargeted, proof=repointed, premises=slotted_tokens,
                      names=slotted_names, slot_names=slotted_slot_names, tiers=slotted_tiers,
                      slot_of=slot_of, k_drawn=drawn, tier_want=dict(d.want),
                      tier_ceiling={t: d.ceiling(t) for t in d.want},

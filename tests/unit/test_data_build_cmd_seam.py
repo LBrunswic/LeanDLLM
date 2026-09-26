@@ -520,3 +520,48 @@ def test_pointer_rules_v3_and_its_references_travel_together_and_are_identity(se
     _run_build(seam["cfg_dir"], "s21seam", seam["records"], seam["deps"], out,
                ("--pointer-rules", "v3", "--resolved-refs", str(occ)))
     assert _cid(out) not in (_cid(seam["tmp"] / "out_derived"), _cid(seam["tmp"] / "out_v2"))
+
+
+def test_target_pointers_label_the_statement_and_refuse_a_row_with_no_source(seam):
+    """corpus_v5c ruling 2. `M.thm00` cites `M.help00`; an occurrences line says its STATEMENT
+    names `M.help00` at the `Nat100` span, so the built target must carry a pointer there. A second
+    line for `M.thm01` whose record has no stmt_source is refused, never mislabelled."""
+    import json as _json
+    from scmd.data.premise import _from_source
+    recs = [_json.loads(ln) for ln in seam["records"].read_text(encoding="utf-8").splitlines()]
+    # blank one statement so the no-source refusal has something to fire on
+    for ln in recs:
+        for d in ln["decls"]:
+            if d["full_name"] == "M.thm01":
+                d["stmt_source"] = ""
+    records = seam["tmp"] / "records_v3t.jsonl"
+    records.write_text("".join(_json.dumps(ln) + "\n" for ln in recs), encoding="utf-8")
+    t0 = _from_source("M.thm00", "theorem M.thm00 (hab100 : Nat100) (hcd100 : Nat100) : hab100 = hcd100")
+    s0 = t0.index("Nat100")
+    occ = seam["tmp"] / "occ_v3t.jsonl"
+    occ.write_text("".join(_json.dumps(r) + "\n" for r in [
+        {"mod": "Mathlib.F00", "n": "M.thm00", "refs": [],
+         "target_refs": [[s0, s0 + 6, "M.help00"]], "target_cont": []},
+        {"mod": "Mathlib.F01", "n": "M.thm01", "refs": [], "target_refs": [], "target_cont": []},
+    ]), encoding="utf-8")
+    out = seam["tmp"] / "out_v3t"
+    _run_build(seam["cfg_dir"], "s21seam", records, seam["deps"], out,
+               ("--pointer-rules", "v3", "--resolved-refs", str(occ), "--target-pointers"))
+    man = json.loads((out / "manifest.json").read_text(encoding="utf-8"))
+    assert man["extra"]["labels"] == "dep_indexed_v3t"
+    assert man["extra"]["target_pointers"]["n_pointers"] == 1
+    assert man["extra"]["target_pointers"]["n_refused_no_source"] >= 1
+    from scmd.data.shard import ShardReader
+    r = ShardReader(out, check_geometry=False)
+    i = list(r.decls).index("M.thm00")
+    V = r.manifest.geometry.vocab_size
+    assert [t for t in r.example(i)["target"] if t >= V] == [V + 0]
+    assert "M.thm01" not in r.decls
+
+
+def test_ambient_refuses_an_unstamped_deps_file(seam):
+    amb = seam["tmp"] / "amb.json"
+    amb.write_text(json.dumps({"constants": [{"name": "X.y", "reason": "r"}]}), encoding="utf-8")
+    with pytest.raises(SystemExit, match="REFUSED: .*no deps_stamp"):
+        _run_build(seam["cfg_dir"], "s21seam", seam["records"], seam["deps"],
+                   seam["tmp"] / "out_amb", ("--ambient", str(amb)))

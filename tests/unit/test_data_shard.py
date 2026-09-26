@@ -251,3 +251,25 @@ def test_overlapping_spans_are_legal_because_atomic_units_owns_the_merge(tmp_pat
                  spans=[(0, 3), (2, 4)])
     _write(tmp_path, [ex])
     assert ShardReader(tmp_path).example(0)["spans"] == [(0, 3), (2, 4)]
+
+
+# ── corpus_v5c: pointers in the TARGET (ruling 2, 2026-09-26) ────────────────────────────────────
+
+def test_a_target_pointer_indexes_the_dep_list_like_a_proof_pointer(tmp_path):
+    ex = _example(0, deps=("p", "q"))
+    ex = Example(decl=ex.decl, target=[10, V + 1, 12], proof=ex.proof, premises=ex.premises,
+                 deps=ex.deps)
+    _write(tmp_path, [ex])
+    assert list(ShardReader(tmp_path).example(0)["target"]) == [10, V + 1, 12]
+
+
+def test_a_target_pointer_past_the_deps_or_past_kmax_is_refused(tmp_path):
+    base = _example(0, deps=("p", "q"))
+    bad = Example(decl=base.decl, target=[10, V + 2], proof=base.proof, premises=base.premises,
+                  deps=base.deps)
+    with pytest.raises(ShardError, match="target points at dep 2"):
+        _write(tmp_path, [bad])
+    worse = Example(decl=base.decl, target=[V + K_MAX], proof=base.proof, premises=base.premises,
+                    deps=base.deps)
+    with pytest.raises(ShardError, match="target id"):
+        _write(tmp_path, [worse])

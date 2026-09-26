@@ -201,6 +201,21 @@ def load_resolved_refs(path: str | Path) -> dict[tuple[str, str], dict[tuple[int
     return out
 
 
+def load_target_refs(path: str | Path) -> dict[tuple[str, str], list[tuple[int, int, str]]]:
+    """`(module, full_name) -> [(start, end, const)]` in TARGET-text coordinates, from the same
+    `occurrences.jsonl` — the statement references `ilean_occurrences.py` carried through
+    `from_source_with_map`, MINUS the non-first pieces (`target_cont`: field notation after a `.`).
+    corpus_v5c's target pointers (ruling 2, 2026-09-26)."""
+    out: dict[tuple[str, str], list[tuple[int, int, str]]] = {}
+    with Path(path).open("r", encoding="utf-8") as fh:
+        for line in fh:
+            r = json.loads(line)
+            skip = set(r.get("target_cont") or ())
+            out[(r["mod"], r["n"])] = [(int(a), int(b), c) for i, (a, b, c)
+                                       in enumerate(r.get("target_refs") or ()) if i not in skip]
+    return out
+
+
 def deps_premise_prefixes(deps_path: str | Path, *, probe: int = 4096) -> set[tuple[str, ...]]:
     """The premise boundaries a `deps.jsonl` says it was resolved under (its records' stamps).
 

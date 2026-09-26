@@ -750,7 +750,11 @@ class Scmd(nn.Module):
                              "collated for a signature arm")
         if self.sigbag is not None and slot_sig is None:
             raise ValueError("sig_bag=True requires slot_sig; the bag channel has no default")
-        enc = self.encoder(target, target_mask, premise, premise_len, premise_mask)
+        # The pointer head's input embedding is handed to the encoder so a TARGET pointer
+        # (corpus_v5c, ruling 2) is embedded exactly as a proof pointer is; on a shard whose target
+        # carries no id >= V the encoder never calls it.
+        enc = self.encoder(target, target_mask, premise, premise_len, premise_mask,
+                           target_ptr_embed=self.ptr.input_embedding)
         if self.refiner is not None or self.sigbag is not None:
             pooled = enc.pooled
             # The target summary: masked mean over the target's own encoder states — arithmetic on

@@ -239,13 +239,16 @@ class Example:
                                  f"{geom.lp} minus the name budget {geom.name_lp} is "
                                  f"{geom.lp - geom.name_lp}")
         v = geom.vocab_size
-        for j in self.proof:
-            if j >= v + geom.k_max:
-                raise ShardError(f"{self.decl}: proof id {j} is past V + K_MAX")
-            if j >= v and (j - v) >= len(self.deps):
-                raise ShardError(
-                    f"{self.decl}: proof points at dep {j - v} of {len(self.deps)}. Labels are "
-                    "DEP-indexed, not slot-indexed — see the module docstring.")
+        # The TARGET may carry pointers too (corpus_v5c, ruling 2, 2026-09-26): the same convention
+        # and the same two checks. A pre-v5c target has no id >= V, so this is inert for it.
+        for part, ids in (("proof", self.proof), ("target", self.target)):
+            for j in ids:
+                if j >= v + geom.k_max:
+                    raise ShardError(f"{self.decl}: {part} id {j} is past V + K_MAX")
+                if j >= v and (j - v) >= len(self.deps):
+                    raise ShardError(
+                        f"{self.decl}: {part} points at dep {j - v} of {len(self.deps)}. Labels "
+                        "are DEP-indexed, not slot-indexed — see the module docstring.")
 
 
 def write_shard(out_dir: str | Path, examples: Iterator[Example], *, manifest: Manifest,

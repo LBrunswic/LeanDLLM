@@ -472,8 +472,25 @@ def audit_row(reader: Any, i: int, tok: Any, universe: NameUniverse,
     ex = reader.example(i)
     v = reader.manifest.geometry.vocab_size
     proof, n_ptr = decode_with_sentinel(ex["proof"], tok, v)
-    target = tok.decode([int(x) for x in ex["target"]])
+    # Sentinel-decoded, like the proof: a target-pointer shard (corpus_v5c) carries ids >= V in the
+    # target, and a plain decode silently writes `<unk>` for each of them.
+    target, _n = decode_with_sentinel(ex["target"], tok, v)
     return n_ptr, literal_outside_base(proof, target, ex["decl"], universe, module=ctx.module,
+                                       deps=ctx.deps)
+
+
+def audit_target(reader: Any, i: int, tok: Any, universe: NameUniverse,
+                 ctx: RowContext = RowContext()) -> tuple[int, list[LiteralFinding]]:
+    """`(n_target_pointers, findings)`: premise-universe names still WRITTEN in row `i`'s TARGET.
+
+    On a target-pointer shard (corpus_v5c, ruling 2) every constant the statement names should be a
+    pointer, so a finding here is either a constant with no slot (`in_base=False`) or one the target
+    labeller left spelled out (`in_base=True`). On a pre-v5c shard every name is text and this is a
+    census of the statement's vocabulary, not a defect."""
+    ex = reader.example(i)
+    v = reader.manifest.geometry.vocab_size
+    target, n_ptr = decode_with_sentinel(ex["target"], tok, v)
+    return n_ptr, literal_outside_base(target, "", ex["decl"], universe, module=ctx.module,
                                        deps=ctx.deps)
 
 
@@ -509,11 +526,24 @@ class ShardAudit:
         elif ctx.split_file == 1 and out:
             self.test_rows.append(tuple(out))
 
+    def add_target(self, ctx: RowContext, n_ptr: int, findings: Sequence[LiteralFinding]) -> None:
+        """The TARGET's side of the same census (`audit_target`)."""
+        out = {f.name for f in findings if not f.in_base}
+        unp = {f.name for f in findings if f.in_base}
+        for g in dict.fromkeys(("ALL", ctx.group)):
+            c = self.by_group.setdefault(g, Counter())
+            c["target_pointers"] += n_ptr
+            c["rows_target_outside"] += bool(out)
+            c["rows_target_in_base_unpointed"] += bool(unp)
+
     def summary(self) -> dict[str, Any]:
         groups = {}
         for g, c in self.by_group.items():
             r = c["rows"] or 1
             groups[g] = {**dict(c), "frac_rows_outside": c["rows_outside"] / r,
+                         "frac_rows_target_outside": c["rows_target_outside"] / r,
+                         "frac_rows_target_in_base_unpointed":
+                             c["rows_target_in_base_unpointed"] / r,
                          "frac_rows_flt_boundary": c["rows_flt_boundary"] / r,
                          "frac_rows_in_base_unpointed": c["rows_in_base_unpointed"] / r,
                          **{f"frac_{k}": c[k] / r for k in c if k.startswith("rows:")}}

@@ -28,6 +28,8 @@ Written by `tools/corpus/shard_metrics.py --shard <shard> --atlas <atlas> --join
 | `_lookup` | every dictionary: `(column_name, code, value)` |
 | `_groups`, `_readme`, `_examples` | groups, conventions, worked queries |
 | `_meta` | this database's provenance: corpus_id, hashes, geometry, join witness |
+| `ref` | (corpus_v5c on) one row per resolved reference in a statement or gold proof — below |
+| `_ref_columns` | the `ref` table's column documentation |
 
 ## `identity` — Which example this is, and how it was joined to its declaration.
 
@@ -189,6 +191,20 @@ Written by `tools/corpus/shard_metrics.py --shard <shard> --atlas <atlas> --join
 | `topic_s` | text | `topic` decoded to its string. | — |
 | `subject_s` | text | `subject` decoded to its string. | — |
 | `solution_key_s` | text | `solution_key` decoded to its string. | — |
+
+## `ref` — every resolved reference (corpus_v5c, Article 12)
+
+Written by `shard_metrics.py --export sqlite --refs <occurrences.jsonl>`. One row per identifier Lean's elaborator resolved in a statement or gold proof; keyed by `decl_ord`, never by name.
+
+| column | type | meaning |
+|---|---|---|
+| `decl_ord` | INTEGER | The citing declaration: its index among all declarations of records.jsonl (join to `rows.decl_ord`, or to the atlas). |
+| `const` | TEXT | The constant referenced, demangled (a private helper under its user name). |
+| `where` | TEXT | `statement` or `proof`. |
+| `char_start` | INTEGER | Codepoint offset of the reference: into `proof_source` for a proof reference, into `stmt_source` for a statement reference. |
+| `char_end` | INTEGER | End offset, exclusive, in the same coordinates. |
+| `first_piece` | INTEGER | 1 if the reference is a WRITTEN name's first piece — what depth-1 BASE is built from; 0 for field notation after a `.` or a case-alternative label. |
+| `source` | TEXT | `ilean` (the elaborator's resolution of the source); `kernel` is reserved for the declaration base's kernel-term surplus. |
 
 ## Codes
 

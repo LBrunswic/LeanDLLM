@@ -83,7 +83,8 @@ def _work(rows: list[int]) -> list[tuple[int, int, list]]:
     out = []
     for i in rows:
         n_ptr, f = pa.audit_row(r, i, tok, u, ctx[i])
-        out.append((i, n_ptr, f))
+        t_ptr, tf = pa.audit_target(r, i, tok, u, ctx[i])
+        out.append((i, n_ptr, f, t_ptr, tf))
     return out
 
 
@@ -135,8 +136,9 @@ def main() -> int:
         counts = np.zeros(n, dtype=np.uint16)
     with mp.get_context("fork").Pool(a.workers) as pool:
         for res in pool.imap_unordered(_work, chunks):
-            for i, n_ptr, f in res:
+            for i, n_ptr, f, t_ptr, tf in res:
                 audit.add(_G["ctx"][i], n_ptr, f)
+                audit.add_target(_G["ctx"][i], t_ptr, tf)
                 if refused:
                     mine = refused.get(reader.decls[i], set())
                     hit = {x.name for x in f if not x.in_base and x.name in mine}
@@ -158,6 +160,8 @@ def main() -> int:
         print(f"{g:24s} rows={c['rows']:7d} outside={c['frac_rows_outside']:.3f} "
               f"flt_boundary={c['frac_rows_flt_boundary']:.3f} "
               f"in_base_unpointed={c['frac_rows_in_base_unpointed']:.3f} "
+              f"target_outside={c['frac_rows_target_outside']:.3f} "
+              f"target_unpointed={c['frac_rows_target_in_base_unpointed']:.3f} "
               + " ".join(f"{k[5:]}={v:.3f}" for k, v in sorted(c.items()) if k.startswith("frac_rows:")))
     print("test exposure:", summ["test_exposure"])
     if a.refused:

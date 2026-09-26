@@ -8,6 +8,8 @@ The M1 side of pointer rules v3 (`scmd.lean.ilean`). One line per proof-bearing 
 demangled; plus `stmt_refs_raw` (statement-relative) and `target_refs` — the same references carried
 into the TARGET text the build encodes, through `scmd.data.premise.from_source_with_map` (attributes,
 keyword and the written name dropped, whitespace collapsed; the declaration's own name excluded).
+`proof_cont` / `proof_label` / `stmt_cont` / `target_cont` index the references that are not a written name's
+first piece (field notation after a `.`, case-alternative labels) — what the deps rule excludes.
 `DIR/occurrences.meta.json` records the workspace, its git pins, per-check counts and the
 artifact's own sha256 — the build folds that sha into `corpus_id` (`--resolved-refs`).
 
@@ -86,16 +88,39 @@ def _work(rng: tuple[int, int]):
             st.update(s)
             by_name = {d["full_name"]: d for d in decls}
             for dr in out:
-                row = {"mod": dr.module, "n": dr.full_name, "refs": dr.refs}
+                proof = by_name[dr.full_name]["proof_source"]
+                row = {"mod": dr.module, "n": dr.full_name, "refs": dr.refs,
+                       **_flags("proof", proof, dr.refs, labels=True)}
                 if dr.stmt_refs is not None:
                     stmt = by_name[dr.full_name].get("stmt_source") or ""
                     row["stmt_refs_raw"] = dr.stmt_refs
-                    row["target_refs"] = _to_target(dr.full_name, stmt, dr.stmt_refs, st)
+                    row.update(_flags("stmt", stmt, dr.stmt_refs, labels=False))
+                    tgt, trefs = _to_target(dr.full_name, stmt, dr.stmt_refs, st)
+                    row["target_refs"] = trefs
+                    row.update(_flags("target", tgt, trefs, labels=False))
                 lines.append(row)
     return lines, st
 
 
-def _to_target(name: str, stmt: str, refs, st: Counter) -> list:
+def _flags(where: str, text: str, refs, *, labels: bool) -> dict:
+    """Indices of references that are not a WRITTEN name's first piece, for the deps rule (C1).
+
+    `<where>_cont`: the reference follows a `.` — the second piece of a dotted atom
+    (`Subtype.coe_inj.symm`'s `symm` -> `Iff.symm`), i.e. field notation, which names the constant
+    through a term's type rather than writing it. `proof_label`: a case-alternative label
+    (`| zero =>`), the constitution's row-2 exemption — a label, not a citation. Recorded as index
+    lists beside `refs` so the `refs` triples keep the shape `load_resolved_refs` reads.
+    """
+    from scmd.tok.align import _is_alternative_label
+    cont = [i for i, (s0, _e, _c) in enumerate(refs) if s0 > 0 and text[s0 - 1] == "."]
+    out = {f"{where}_cont": cont}
+    if labels:
+        out[f"{where}_label"] = [i for i, (s0, e0, _c) in enumerate(refs)
+                                 if _is_alternative_label(text, s0, e0)]
+    return out
+
+
+def _to_target(name: str, stmt: str, refs, st: Counter) -> tuple[str, list]:
     """Statement references -> TARGET-relative ones, through the build's own rendering map
     (`scmd.data.premise.from_source_with_map`, which refuses to differ from `_from_source`). A
     reference in a dropped part (attributes, keyword, the written name) is not carried; a mapped
@@ -105,7 +130,7 @@ def _to_target(name: str, stmt: str, refs, st: Counter) -> list:
         tgt, m = from_source_with_map(name, stmt)
     except ValueError:
         st["target_map_refused"] += 1
-        return []
+        return "", []
     out = []
     for s0, e0, c in refs:
         a, b = m[s0], m[e0 - 1]
@@ -117,7 +142,7 @@ def _to_target(name: str, stmt: str, refs, st: Counter) -> list:
             continue
         out.append((a, b + 1, c))
     st["target_refs"] += len(out)
-    return out
+    return tgt, out
 
 
 def _git(ws: Path, *args: str) -> str:

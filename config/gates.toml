@@ -579,6 +579,34 @@ span_text_exact_frac = 1.0        # zero tolerance: the REPL is its own oracle h
 # |   |       |                        |                     |          | thing P10 deferred by     |
 # |   |       |                        |                     |          | name and P16 takes        |
 #
+# | 37| S30   | gnn_no_target_dep_edge | a property of THE    | —        | AMENDED BY THE MAINTAINER |
+# |   |       | — clause text re-worded| CORPUS -> a property | (nothing | 2026-09-26 (ruling 4 of   |
+# |   |       |                        | of the GNN VIEW'S    | numeric  | the corpus_v5c decision): |
+# |   |       |                        | slot_adj; the value  | moves)   | "the database should      |
+# |   |       |                        | `true` is unchanged  |          | contain as much ground    |
+# |   |       |                        | and still binds that |          | truth information as      |
+# |   |       |                        | view                 |          | possible". corpus_v5c     |
+# |   |       |                        |                      |          | carries target->slot      |
+# |   |       |                        |                      |          | edges (target POINTERS,   |
+# |   |       |                        |                      |          | ruling 2) and proof->     |
+# |   |       |                        |                      |          | premise edges as ground   |
+# |   |       |                        |                      |          | truth; the leakage rule   |
+# |   |       |                        |                      |          | is re-scoped to what a    |
+# |   |       |                        |                      |          | TRAINING VIEW may present |
+# |   |       |                        |                      |          | to a graph arm, and       |
+# |   |       |                        |                      |          | depgraph.slot_adj still   |
+# |   |       |                        |                      |          | draws no target->dep edge.|
+# |   |       |                        |                      |          | The committed S30 result  |
+# |   |       |                        |                      |          | (reports/S30-runs-runs.md)|
+# |   |       |                        |                      |          | is NOT reinterpreted: it  |
+# |   |       |                        |                      |          | was measured on a text-   |
+# |   |       |                        |                      |          | target corpus under the   |
+# |   |       |                        |                      |          | rule as then written.     |
+# |   |       |                        |                      |          | Makes nothing easier: no  |
+# |   |       |                        |                      |          | row's value or verdict    |
+# |   |       |                        |                      |          | moves (WR-20's question   |
+# |   |       |                        |                      |          | answered by construction) |
+#
 # ROWS 27-29 RECORD THE 2026-08-21 DECISIONS taken after S29's terminal numbers were read beside
 # the pilot's (C1 pass@32 +0.011, pass@128 -0.015, ever-solved 58 vs 64 — measured, uncommitted at
 # decision time) and after `doc/graph-tokenizer-wl.md` landed from the GraphTokennizer campaign.
@@ -4053,7 +4081,10 @@ inherited); `frozen_artifacts_unchanged` violated means a shipped artifact mutat
 every corpus_id and checkpoint downstream of it; `model.gnn_no_target_dep_edge` violated means
 the premise graph carries an edge drawn from the target's own dependency row — those edges ARE
 the gold labels (`gold_deps`), so such an arm is measuring leakage, not architecture, and every
-graph-arm number is void. Or the screen is not the pre-registered one: 7 arms at equal
+graph-arm number is void. (AMENDED 2026-09-26, pre-registration row 37, maintainer ruling 4: this is
+a property of the GNN VIEW's `slot_adj`, not of the corpus — corpus_v5c stores target->slot and
+proof->premise edges as ground truth; the rule binds what a graph arm is SHOWN, and it still holds
+for that view. The committed S30 result is not reinterpreted.) Or the screen is not the pre-registered one: 7 arms at equal
 `screen_steps`, ranked on `screen_ranking_key` (held-out gold-premise pointer MRR — the mechanism
 key; pass@32 at 11M params and 25k steps is floor noise and is REPORTED BESIDE, never ranked on),
 with the top-3 non-control arms confirmed at a second seed. The promotion rule is fixed here,
@@ -4116,7 +4147,9 @@ expected_params_match = true      # the closed formula extended to every variant
 gnn_no_target_dep_edge = true     # THE LEAKAGE RULE: slot_adj carries premise<->premise edges
                                   # only; no edge is ever drawn from the target's own deps.jsonl
                                   # row, because that row IS gold_deps — asserted by unit test
-                                  # over real assembled batches
+                                  # over real assembled batches. A property of the GNN VIEW, not
+                                  # of the corpus (row 37, 2026-09-26): the corpus may carry
+                                  # target->slot edges as ground truth; slot_adj still may not
 # tok.sig_tokens_kept_frac (per key family, the pad-fill truncation yield) and
 # tok.sig_separability (gold vs distractor separability BY the sig channel alone) are REQUIRED,
 # measured, REPORT-ONLY: no honest prior exists for either number and no external bar is citable —

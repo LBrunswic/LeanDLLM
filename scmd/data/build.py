@@ -51,7 +51,8 @@ from scmd.common.ids import corpus_id as _corpus_id
 from scmd.common.schemas import AMBIENT_VERSION, K_MAX, LP, LT, LY, UNK_ID
 from scmd.data.premise import HYP, SOURCE, premise_rest, render_premise
 from scmd.data.shard import Example, Manifest, ShardGeometry
-from scmd.tok.align import dep_occurrences, encode_continuation, gold_labels_with_spans
+from scmd.tok.align import (DepOccurrence, dep_occurrences, encode_continuation, gold_labels,
+                            gold_labels_with_spans)
 from scmd.tok.codec import CODEC
 from scmd.tok.corpus import antichain, proof_offset
 
@@ -110,6 +111,9 @@ DROP_COUNTERS: Final[tuple[tuple[str, str], ...]] = (
     # corpus_v5c's two, INERT until their flags are passed (2026-09-25).
     ("n_no_deps_record", "with no deps record at all"),
     ("n_not_selected", "outside the --only-names keep list"),
+    # corpus_v5c's target pointers (ruling 2, 2026-09-26), INERT unless target refs are supplied.
+    ("n_target_no_source", "with no source statement to carry target pointers"),
+    ("n_target_label_error", "whose target could not be labelled"),
 )
 
 
@@ -149,6 +153,14 @@ class BuildStats:
     #: notation on a constant (`scmd.tok.align.POINTER_RULES`). Zero under v1 by construction.
     n_root_prefix_pointed: int = 0
     n_projection_prefix_pointed: int = 0
+    #: corpus_v5c target pointers: rows refused because the target had no source statement (a
+    #: `pp_type` fallback the statement references do not index), rows whose target labelling
+    #: raised, pointer tokens emitted into targets, and statement references to a constant with no
+    #: slot (a declared-ambient member, or the declaration's own auxiliary).
+    n_target_no_source: int = 0
+    n_target_label_error: int = 0
+    n_target_pointers: int = 0
+    n_target_ref_unslotted: int = 0
     #: `--pointer-rules v3`: occurrences the elaborator's `.ilean` reference decided; references to
     #: a constant that is NOT a dep (the outside-BASE residual measured with no lexer — ambient
     #: constants included, which the audit separates); and occurrences [S15]'s rule would have
@@ -355,6 +367,7 @@ def build_examples(blocks: Iterator[Mapping[str, Any]], *, deps_by_name: Mapping
                    keep_names: frozenset[str] | None = None,
                    pointer_rules: str = "v1",
                    resolved_refs: Mapping[tuple[str, str], Mapping[tuple[int, int], str]] | None = None,
+                   target_refs: Mapping[tuple[str, str], Sequence[tuple[int, int, str]]] | None = None,
                    on_progress: Callable[[str], None] | None = None) -> Iterator[Example]:
     """One example per parsed block that can be presented in full. Streams; holds no corpus.
 
@@ -492,12 +505,39 @@ def build_examples(blocks: Iterator[Mapping[str, Any]], *, deps_by_name: Mapping
             _note(stats, name, f"codec: {exc}")
             continue
 
-        target = tokenizer.encode(tgt_text)
+        slots = {d: i for i, d in enumerate(deps)}
+        if target_refs is not None:
+            # corpus_v5c ruling 2: every constant the statement names is a pointer to its slot. The
+            # references index `target_text`'s own coordinates (`scmd.data.premise.
+            # from_source_with_map`), which is only true of a SOURCE-rendered statement — a
+            # `pp_type` fallback is another text, so its row is refused rather than mislabelled.
+            if not (decl.get("stmt_source") or "").strip():
+                stats.n_target_no_source += 1
+                _note(stats, name, "no source statement: target references do not index a "
+                                   "pp_type rendering (corpus_v5c, target pointers)")
+                continue
+            tocc = []
+            for s0, e0, c in target_refs.get((decl.get("module") or "", name), ()):
+                if c not in slots:
+                    stats.n_target_ref_unslotted += 1
+                    continue
+                if tgt_text.startswith("_root_.", s0):
+                    s0 += len("_root_.")
+                tocc.append(DepOccurrence(dep=c, written=tgt_text[s0:e0], char_start=s0,
+                                          char_end=e0))
+            try:
+                target = gold_labels(tgt_text, tocc, slots, tokenizer, geom.vocab_size,
+                                     base_names=deps)
+            except Exception as exc:
+                stats.n_target_label_error += 1
+                _note(stats, name, f"target label: {exc}")
+                continue
+            stats.n_target_pointers += sum(1 for t in target if t >= geom.vocab_size)
+        else:
+            target = tokenizer.encode(tgt_text)
         if len(target) > geom.lt:
             stats.n_over_lt += 1
             continue
-
-        slots = {d: i for i, d in enumerate(deps)}
         # GAP-M4-001: an identifier is a premise reference only in TERM position. The lexical
         # filter inside `dep_occurrences` excludes case-alternative labels and named-argument /
         # field names; the declaration's own `usedConstants` (S2 stores it per tactic span) is the
@@ -770,7 +810,9 @@ def build_config_of(geom: ShardGeometry, *, premise_style: str = SOURCE,
                     require_deps_record: bool = False,
                     only_names_sha: str = "",
                     pointer_rules: str = "v1",
-                    resolved_refs_sha: str = "") -> dict[str, Any]:
+                    resolved_refs_sha: str = "",
+                    ambient_sha: str = "",
+                    target_pointers: bool = False) -> dict[str, Any]:
     """Everything that can change a single example, folded into `corpus_id`.
 
     `premise_style` is in here because S6 chose between three renderings and the choice changes
@@ -822,6 +864,12 @@ def build_config_of(geom: ShardGeometry, *, premise_style: str = SOURCE,
     if resolved_refs_sha:
         # v3's labels are a function of the elaborator's references, so their bytes are identity.
         cfg["resolved_refs_sha"] = resolved_refs_sha
+    if ambient_sha:
+        # corpus_v5c: the declared ambient list decides which constants are BASE slots at all.
+        cfg["ambient_sha"] = ambient_sha
+    if target_pointers:
+        # corpus_v5c ruling 2: the TARGET carries pointers too — a different label scheme.
+        cfg["labels"] = cfg["labels"] + "t"
     return cfg
 
 

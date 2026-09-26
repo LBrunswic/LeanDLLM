@@ -16,7 +16,9 @@ accident — a model trained with no premises learns to ignore the encoder — s
 
 from __future__ import annotations
 
-from dataclasses import dataclass, replace
+from collections import Counter
+
+from dataclasses import dataclass, field, replace
 from typing import Any, Final, Sequence
 
 from scmd.common.rng import derive
@@ -56,6 +58,12 @@ class DepsRemoved:
 
     #: Not a default. Constructing this type is the explicit act `gates.toml` requires.
     acknowledged: bool = False
+    #: The TARGET budget. A target-pointer shard (corpus_v5c) expands each target pointer back into
+    #: its name's tokens, which can take a target past `Lt` — and `collate` truncates a row to the
+    #: budget WITHOUT a word (`scmd.data.dataset.collate`). So an over-budget target is COUNTED here
+    #: (`truncations["target_over_lt"]`), never passed on in silence. 0 = unchecked (no budget given).
+    lt: int = 0
+    truncations: Counter = field(default_factory=Counter, compare=False)
 
     def __post_init__(self) -> None:
         if not self.acknowledged:
@@ -67,18 +75,21 @@ class DepsRemoved:
     def apply(self, ex: Example, *, tokenizer: Any, vocab_size: int) -> Example:
         if not ex.deps:
             return ex
-        out: list[int] = []
-        run: list[int] = []
-        for i in ex.proof:
-            if i < vocab_size:
-                run.append(i)
-                continue
-            if run:
-                out.extend(run)
-                run = []
-            out.extend(tokenizer.encode_codec(ex.deps[i - vocab_size]))
-        out.extend(run)
-        return replace(ex, proof=out, premises=[], deps=[], spans=())
+
+        def expand(ids: Any) -> list[int]:
+            out: list[int] = []
+            for i in ids:
+                if i < vocab_size:
+                    out.append(i)
+                else:
+                    out.extend(tokenizer.encode_codec(ex.deps[i - vocab_size]))
+            return out
+
+        # The target is expanded too: with BASE emptied, a target pointer would point into nothing.
+        target = expand(ex.target)
+        if self.lt and len(target) > self.lt:
+            self.truncations["target_over_lt"] += 1
+        return replace(ex, proof=expand(ex.proof), target=target, premises=[], deps=[], spans=())
 
 
 @dataclass(frozen=True)
@@ -101,8 +112,13 @@ class BaseShuffled:
         perm = list(rng.permutation(len(ex.deps)))
         where = {int(old): new for new, old in enumerate(perm)}
         proof = [(vocab_size + where[i - vocab_size]) if i >= vocab_size else i for i in ex.proof]
+        # A target-pointer shard's target is relabelled by the SAME permutation (corpus_v5c):
+        # otherwise the statement and BASE would disagree and "byte-identical output" would be a
+        # test of nothing. Inert on a target with no id >= V.
+        target = [(vocab_size + where[i - vocab_size]) if i >= vocab_size else i
+                  for i in ex.target]
         return replace(ex, deps=[ex.deps[i] for i in perm],
-                       premises=[ex.premises[i] for i in perm], proof=proof)
+                       premises=[ex.premises[i] for i in perm], proof=proof, target=target)
 
 
 @dataclass(frozen=True)

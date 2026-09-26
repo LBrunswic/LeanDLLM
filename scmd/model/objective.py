@@ -563,6 +563,12 @@ class MdlmObjective:
         The gold mask is DERIVED FROM THE PROOF LABELS (`V + slot` ids), never from a new collate
         key — the labels the main loss already trains on, aggregated to slot level, so no channel
         the model could read at inference enters the batch.
+
+        ON A TARGET-POINTER SHARD (corpus_v5c) the statement's own slots are visible to the query
+        through the target's pointers, so part of "is this slot gold" is answerable from the
+        statement. That is BY DESIGN and this loss is kept unchanged: the maintainer ruled the
+        target's vocabulary legitimate information (2026-09-26, ruling 3) — at inference the
+        statement is given, so a model that reads it is not cheating.
         """
         v = int(model.cfg.vocab_size)
         proof = batch["proof"]

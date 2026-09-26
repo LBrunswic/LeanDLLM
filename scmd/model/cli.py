@@ -105,7 +105,8 @@ def _gpu_info(device: str) -> dict[str, Any]:
 
 # ══ synthetic batches ════════════════════════════════════════════════════════════════════════════
 def synthetic_batch(cfg: Any, *, examples: int, ly: int | None = None, seed: int = 0,
-                    device: str = "cpu", k: int | None = None) -> dict[str, Any]:
+                    device: str = "cpu", k: int | None = None,
+                    target_pointers: int = 0) -> dict[str, Any]:
     """A batch at the shipped geometry with `k` real slots per example (default: all of them).
 
     Synthetic rather than the golden batch because these measurements are about the ARCHITECTURE:
@@ -129,8 +130,14 @@ def synthetic_batch(cfg: Any, *, examples: int, ly: int | None = None, seed: int
     lens[:, :kk] = torch.randint(max(1, cfg.lp // 2), cfg.lp + 1, (b, kk), generator=g)
     prem = torch.zeros(b, cfg.k_max, cfg.lp, dtype=torch.long)
     prem[:, :kk] = ids(b, kk, cfg.lp)
+    target = ids(b, cfg.lt)
+    if target_pointers:
+        # corpus_v5c's target pointers (ruling 2): the first `target_pointers` positions name random
+        # REAL slots, so the permutation check exercises the target-pointer embedding path.
+        target[:, :target_pointers] = cfg.vocab_size + torch.randint(
+            0, kk, (b, target_pointers), generator=g)
     out = {
-        "target": ids(b, cfg.lt),
+        "target": target,
         "target_mask": torch.ones(b, cfg.lt, dtype=torch.bool),
         "premise": prem,
         "premise_len": lens,
@@ -167,7 +174,8 @@ def _forward(model: Any, batch: dict[str, Any]):
 
 # ══ permutation invariance (§5.1) ════════════════════════════════════════════════════════════════
 def permutation_invariance(model: Any, *, perms: int, dtype: str, device: str, seed: int = 0,
-                           chunk: int = 8, examples: int = 1) -> dict[str, Any]:
+                           chunk: int = 8, examples: int = 1,
+                           target_pointers: int = 0) -> dict[str, Any]:
     """§5.1's structural claim, measured over `perms` seeded slot permutations.
 
     Returns the relative error (max absolute deviation over max absolute reference, both restricted
@@ -203,7 +211,8 @@ def permutation_invariance(model: Any, *, perms: int, dtype: str, device: str, s
     model = model.to(device=device, dtype=torch.float32 if autocast else _torch_dtype(dtype)).eval()
     ctx: Any = (torch.autocast(device.split(":")[0], dtype=torch.bfloat16) if autocast
                 else contextlib.nullcontext())
-    base = synthetic_batch(cfg, examples=examples, seed=seed, device=device)
+    base = synthetic_batch(cfg, examples=examples, seed=seed, device=device,
+                           target_pointers=target_pointers)
     g = torch.Generator(device="cpu").manual_seed(seed + 1)
     perm_list = [torch.randperm(cfg.k_max, generator=g).to(device) for _ in range(perms)]
 
@@ -241,6 +250,15 @@ def permutation_invariance(model: Any, *, perms: int, dtype: str, device: str, s
             batch["premise"][i] = base["premise"][0][p]
             batch["premise_len"][i] = base["premise_len"][0][p]
             batch["premise_mask"][i] = base["premise_mask"][0][p]
+            # A target POINTER follows its slot (corpus_v5c): new slot j holds old slot p[j], so
+            # old slot s is now at inv[s]. Without this the permuted run's target would name other
+            # premises and an exactly-invariant model would read as broken.
+            inv = torch.empty_like(p)
+            inv[p] = torch.arange(p.numel(), device=p.device)
+            t0 = base["target"][0]
+            batch["target"][i] = torch.where(t0 >= cfg.vocab_size,
+                                             cfg.vocab_size + inv[(t0 - cfg.vocab_size).clamp(min=0)],
+                                             t0)
             # The channels relabel WITH the slots — node 0 (the target) is fixed, nodes 1..K
             # follow p. Equivariance is exactly "conjugate the adjacency, permute the bags".
             node_p = torch.cat([torch.zeros(1, dtype=torch.long, device=device), 1 + p])

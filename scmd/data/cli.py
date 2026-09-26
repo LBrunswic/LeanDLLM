@@ -2143,7 +2143,7 @@ def cmd_build(args: argparse.Namespace) -> int:
         raise SystemExit(f"REFUSED: {deps_path} was resolved under premise boundary "
                          f"{sorted(stamps)}, and this build declares {list(want)}. Re-resolve "
                          "(or patch with tools/corpus/deps_patch.py) under the build's boundary.")
-    if not stamps:
+    if not stamps and not getattr(args, "ambient", ""):
         print(f"WARNING: {deps_path} carries no premise_prefixes stamp; its resolution boundary "
               f"is unknown (this build declares {list(want)}). Audit it with "
               "tools/corpus/deps_reresolve.py --arms.", file=sys.stderr, flush=True)
@@ -2251,11 +2251,38 @@ def cmd_build(args: argparse.Namespace) -> int:
               f"(sha256 {resolved_refs_sha[:16]})", file=sys.stderr, flush=True)
     elif pointer_rules == "v3":
         raise SystemExit("--pointer-rules v3 needs --resolved-refs (occurrences.jsonl)")
+    # corpus_v5c ruling 2: pointers in the TARGET, from the same references' statement half.
+    target_refs = None
+    target_pointers = bool(getattr(args, "target_pointers", False))
+    if target_pointers:
+        if resolved_refs is None:
+            raise SystemExit("--target-pointers reads the statement references in --resolved-refs")
+        from scmd.tok.corpus import load_target_refs
+        target_refs = load_target_refs(Path(args.resolved_refs))
+    # corpus_v5c's declared ambient list (maintainer ruling 5, 2026-09-26): the boundary is `** minus
+    # A`, so the deps file must say it was built against THIS A and THESE references — an unstamped
+    # or mismatched deps file is REFUSED here, never warned (Article 5; scmd.data.ilean_deps).
+    ambient_sha = ""
+    if getattr(args, "ambient", ""):
+        from scmd.data import ilean_deps
+        ap_ = Path(args.ambient)
+        if not ap_.is_file():
+            raise SystemExit(f"missing --ambient {ap_}")
+        _amb, ambient_sha = ilean_deps.load_ambient(ap_)
+        try:
+            st_ = ilean_deps.check_stamp(deps_path, ambient_sha=ambient_sha,
+                                         occurrences_sha=resolved_refs_sha or None)
+        except ValueError as exc:
+            raise SystemExit(f"REFUSED: {exc}") from None
+        print(f"declared ambient: {len(_amb)} constants (sha256 {ambient_sha[:16]}); deps stamp "
+              f"{st_['rule']} / {st_['boundary']} @ {st_['code_rev'][:12]}", file=sys.stderr,
+              flush=True)
     cfgd = build_config_of(geom, hyp_bank_sha=shas.get("hyp_bank_sha", ""),
                            deps_sha=shas["deps_sha"], records_sha=shas["records_sha"],
                            sig_channel=sig_channel, require_deps_record=require_deps_record,
                            only_names_sha=only_names_sha, pointer_rules=pointer_rules,
-                           resolved_refs_sha=resolved_refs_sha)
+                           resolved_refs_sha=resolved_refs_sha, ambient_sha=ambient_sha,
+                           target_pointers=target_pointers)
     # The ordered `(name, revision)` list this corpus is drawn from. With one mathlib source this
     # encodes exactly as the single-library form did, so `9831f3a0501bc66a` does not move — asserted
     # by `[S20].legacy_corpus_v2_id` rather than argued. The ambient version is COMPUTED from the
@@ -2354,7 +2381,7 @@ def cmd_build(args: argparse.Namespace) -> int:
         # build before it is byte-identical, which is why they are flags and not behaviour.
         refuse_unk=args.refuse_unk, drop_names=drop_names or None,
         require_deps_record=require_deps_record, keep_names=keep_names,
-        pointer_rules=pointer_rules, resolved_refs=resolved_refs,
+        pointer_rules=pointer_rules, resolved_refs=resolved_refs, target_refs=target_refs,
         on_progress=lambda m: print(m, file=sys.stderr, flush=True)), manifest=man, geom=geom)
     print(f"position-impossible: {st.n_self_cite} self-citing + {st.n_below_target} below-target "
           f"blocks dropped, {st.n_position_impossible_deps} deps", file=sys.stderr, flush=True)
@@ -2373,6 +2400,13 @@ def cmd_build(args: argparse.Namespace) -> int:
     # counters `write_shard` streamed, so `spans-audit` reads attested bytes rather than a log
     # line. Rewriting the manifest here cannot move an id — `corpus_id` was computed before the
     # arrays existed — and `array_sha` is carried over unchanged.
+    if target_pointers:
+        # Readers need no flag to handle them (every consumer treats an id >= V the same wherever it
+        # sits), but a person reading the manifest should not have to infer it from `labels`.
+        man.extra["target_pointers"] = {"n_pointers": st.n_target_pointers,
+                                        "n_refused_no_source": st.n_target_no_source,
+                                        "n_label_error": st.n_target_label_error,
+                                        "n_ref_unslotted": st.n_target_ref_unslotted}
     man.extra["tactic_spans"].update({
         "n_spans_exact": st.n_spans_exact,
         "n_span_boundary_in_occurrence": st.n_span_boundary_in_occurrence,
@@ -3049,6 +3083,14 @@ def build_parser() -> argparse.ArgumentParser:
                     help="DROP a block whose name has no deps.jsonl record instead of emitting it "
                          "with an empty BASE (corpus_v5c). Off by default: every published corpus "
                          "was built without it and must stay rebuildable")
+    bd.add_argument("--target-pointers", action="store_true",
+                    help="label the TARGET too: every constant the statement names becomes a pointer "
+                         "to its slot (corpus_v5c ruling 2); needs --resolved-refs; folds "
+                         "labels = dep_indexed_<rules>t into corpus_id")
+    bd.add_argument("--ambient", default="",
+                    help="declared ambient list A (exact-name JSON, e.g. config/sources/v5c-ambient"
+                         ".json): the deps file must carry a matching deps_stamp or the build is "
+                         "REFUSED; A's sha folds into corpus_id")
     bd.add_argument("--resolved-refs", default="",
                     help="occurrences.jsonl from tools/corpus/ilean_occurrences.py — the elaborator's "
                          "per-occurrence resolution; read only by --pointer-rules v3, sha folded "

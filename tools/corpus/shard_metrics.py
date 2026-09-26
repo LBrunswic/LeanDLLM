@@ -79,6 +79,38 @@ def _load_atlas(d, np, json, Path):
     return cols, names, tabs, meta
 
 
+def _write_refs(con, occ_path, acols, anames, atabs) -> tuple[int, int]:
+    """The `ref` table: `(module, full_name)` -> `decl_ord` through the atlas's own columns (unique
+    within a module's environment), then every proof and statement reference of that declaration.
+    A line whose declaration the atlas does not hold is counted, not guessed at."""
+    from scmd.data.corpus_db import write_ref_table
+    modtab = atabs.get("module") or []
+    key = {}
+    for i, nm in enumerate(anames):
+        mi = int(acols["module"][i])
+        key[(modtab[mi] if 0 <= mi < len(modtab) else "", nm)] = int(acols["decl_ord"][i])
+    miss = [0]
+
+    def rows():
+        with occ_path.open(encoding="utf-8") as fh:
+            for line in fh:
+                r = json.loads(line)
+                d = key.get((r["mod"], r["n"]))
+                if d is None:
+                    miss[0] += 1
+                    continue
+                skip = set(r.get("proof_cont") or ()) | set(r.get("proof_label") or ())
+                for i, (a, b, c) in enumerate(r.get("refs") or ()):
+                    yield (d, c, "proof", int(a), int(b), int(i not in skip), "ilean")
+                s_skip = set(r.get("stmt_cont") or ())
+                # statement refs in RAW stmt_source coordinates, with their own first-piece flags
+                for i, (a, b, c) in enumerate(r.get("stmt_refs_raw") or ()):
+                    yield (d, c, "statement", int(a), int(b), int(i not in s_skip), "ilean")
+
+    n = write_ref_table(con, rows())
+    return n, miss[0]
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -95,6 +127,10 @@ def main() -> int:
     ap.add_argument("--literal-counts", default="",
                     help="`cited_outside_base.py --row-counts` output (.npy, one uint16 per shard "
                          "row): joined as `n_literal_outside_base`. Without it the column is -1")
+    ap.add_argument("--refs", default="",
+                    help="occurrences.jsonl (tools/corpus/ilean_occurrences.py): with --export "
+                         "sqlite, write the documented `ref` table — every resolved reference, keyed "
+                         "by decl_ord (corpus_v5c, Article 12)")
     ap.add_argument("--export", default="none", choices=("none", "sqlite", "csv"),
                     help="ad-hoc query surface beside the arrays")
     args = ap.parse_args()
@@ -322,6 +358,10 @@ def main() -> int:
                   "complexity_index": None, "absent": ajson["absent"],
                   "written_by": "tools/corpus/shard_metrics.py", "git_head": head or None, "git_dirty": dirty,
                   "exported_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())})
+        if args.refs:
+            n_ref, n_miss = _write_refs(con, Path(args.refs), acols, anames, atabs)
+            print(f"ref: {n_ref} references; {n_miss} occurrences lines with no atlas row",
+                  flush=True)
         con.close()
         print(f"export: {dbp} ({dbp.stat().st_size / 1e6:.1f} MB)")
     elif args.export == "csv":

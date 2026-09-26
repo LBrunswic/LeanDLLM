@@ -257,3 +257,31 @@ def test_the_same_names_in_term_position_are_still_citations(uc):
     # a TERM-mode proof whose first token is the constant it applies: position 0, not a tactic head
     got = pa.literal_outside_base("lift_lt_aleph_natCast", "theorem t : x", "Cardinal.t", uc)
     assert [f.name for f in got] == ["lift_lt_aleph_natCast"]
+
+
+
+def test_the_target_audit_decodes_pointers_and_counts_names_left_written(tmp_path, u4):
+    """corpus_v5c: a target pointer is a sentinel to the audit (never `<unk>`), and a premise name
+    still spelled in the target is a finding."""
+    from scmd.common.schemas import SHARD_SCHEMA
+    from scmd.data.shard import Example, Manifest, ShardGeometry, ShardReader, write_shard
+    from scmd.tok.pure import PureTokenizer
+
+    tok = PureTokenizer.from_artifact("ms16k")
+    V = 16384
+    geom = ShardGeometry(vocab_size=V)
+    tgt = tok.encode("x = ") + [V + 0] + tok.encode(" ∧ ModularCurve.relfinrank_modularFunctionField")
+    rows = [Example(decl="P2MW.S_X.ModularCurve.W1.a", target=tgt, proof=tok.encode("by rfl"),
+                    premises=[[7]], deps=["mul_comm"])]
+    write_shard(tmp_path, iter(rows), geom=geom, manifest=Manifest(
+        schema=SHARD_SCHEMA, corpus_id="cid", tokenizer_id="tok", geometry=geom, n_examples=0,
+        split="all", seed=0))
+    r = ShardReader(tmp_path, check_geometry=False)
+    n_ptr, f = pa.audit_target(r, 0, tok, u4, pa.RowContext(deps=("mul_comm",)))
+    assert n_ptr == 1
+    assert [(x.name, x.in_base) for x in f] == [
+        ("ModularCurve.relfinrank_modularFunctionField", False)]
+    audit = pa.ShardAudit()
+    audit.add_target(pa.RowContext(group="g"), n_ptr, f)
+    g = audit.summary()["groups"]["g"]
+    assert g["rows_target_outside"] == 1 and g["target_pointers"] == 1

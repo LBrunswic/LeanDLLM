@@ -47,11 +47,12 @@ throughput/VRAM keys in `[S9.thresholds]` are marked stale by construction.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Callable
 
 import torch
 from torch import Tensor, nn
 
+from scmd.common.schemas import PREMISE_ID
 from scmd.model.layers import EncoderLayer, lengths_to_mask, masked_mean
 
 
@@ -145,12 +146,24 @@ class SetEncoder(nn.Module):
             self.no_sig = nn.Parameter(torch.zeros(d))
 
     def forward(self, target: Tensor, target_mask: Tensor, premise: Tensor,
-                premise_len: Tensor, premise_mask: Tensor) -> Encoded:
+                premise_len: Tensor, premise_mask: Tensor,
+                target_ptr_embed: Callable[[Tensor, Tensor], Tensor] | None = None) -> Encoded:
         """`(B, Lt)`, `(B, Lt)`, `(B, K, Lp)`, `(B, K)`, `(B, K)` -> `Encoded`.
 
         Every argument is required. `target_mask` and `premise_mask` are bool with `True == real`;
         `premise_len` is the token count per slot and must be positive exactly where `premise_mask`
         is `True`.
+
+        TARGET POINTERS (corpus_v5c, ruling 2, 2026-09-26). A target id `>= vocab_size` names BASE
+        slot `id - vocab_size`, as in the proof. It is embedded exactly as the decoder embeds a proof
+        pointer — `emb(PREMISE_ID) + target_ptr_embed(pooled, slot)`, the pointer head's
+        `input_embedding`, a GATHER and so permutation-safe — from THIS encoder's `pooled`, i.e.
+        before any slot refiner (which reads the target summary, so the post-refiner vector would be
+        a cycle). That needs the premises pooled first, so the premise stack now runs to completion
+        before the target stack: the two were always separate calls through the same layers and never
+        exchanged anything, so the reorder changes no value. A pointer past `K` or a pointer with no
+        embedding to take is REFUSED, never clamped: `split_ptr_in_ids`' clamp is right for a decoder
+        position the mask discards and wrong for an input the encoder reads.
         """
         b, k, lp = premise.shape
         if premise_len.shape != (b, k) or premise_mask.shape != (b, k):
@@ -217,20 +230,28 @@ class SetEncoder(nn.Module):
                 f"target is {target.shape[1]} tokens but pos_enc holds "
                 f"{self.pos_enc.num_embeddings} (max(Lt, Lp)); §5.2 sizes Lt at {self.lt}"
             )
-        pos = torch.arange(target.shape[1], device=target.device)
-        xt = self.emb(target) + self.pos_enc(pos) + self.seg.weight[0]
+        vocab = self.emb.num_embeddings
+        # ONE sync decides both refusals; every earlier corpus's target has no id >= V.
+        t_max = int(target.max()) if target.numel() else -1
+        if t_max >= vocab and target_ptr_embed is None:
+            raise ValueError(
+                f"target carries pointer id {t_max} (>= vocab {vocab}) and no target_ptr_embed was "
+                "given — a target-pointer shard needs the pointer head's input embedding")
+        if t_max >= vocab + k:
+            raise ValueError(
+                f"target points at slot {t_max - vocab} but this batch has K = {k} slots — an "
+                "assembly that did not remap the target (scmd.data.assemble) or a batch built for "
+                "another K")
         pos_p = torch.arange(lp, device=premise.device)
         xp = (self.emb(premise.reshape(b * k, lp))
               + self.pos_enc(pos_p) + self.seg.weight[1])
 
         flat_tok_mask = tok_mask.reshape(b * k, lp)
         for layer in self.layers:
-            xt = layer(xt, key_padding_mask=target_mask)
             # The premise pass is a SEPARATE call on a tensor whose batch axis is `B·K`: nothing in
             # the layer can see across slots, so slot order cannot enter. That is §5.1, and it is a
             # property of this reshape rather than of any symmetrisation.
             xp = layer(xp, key_padding_mask=flat_tok_mask)
-        xt = self.final_norm(xt)
         xp = self.final_norm(xp)
 
         if sep_at is None:
@@ -250,6 +271,18 @@ class SetEncoder(nn.Module):
             # masked back. `SlotGraphRefiner` re-multiplies by `keep` for the same reason.
             live = flat_tok_mask.any(dim=1, keepdim=True).to(sig.dtype)
             pooled = torch.cat([text, sig * live], dim=-1).view(b, k, 2 * self.d)
+        pos = torch.arange(target.shape[1], device=target.device)
+        if t_max >= vocab:
+            is_ptr = target >= vocab
+            tok = torch.where(is_ptr, torch.full_like(target, PREMISE_ID), target)
+            slot = torch.where(is_ptr, target - vocab, torch.zeros_like(target))
+            xt = self.emb(tok) + is_ptr.unsqueeze(-1).to(xp.dtype) * target_ptr_embed(pooled, slot)
+        else:
+            xt = self.emb(target)
+        xt = xt + self.pos_enc(pos) + self.seg.weight[0]
+        for layer in self.layers:
+            xt = layer(xt, key_padding_mask=target_mask)
+        xt = self.final_norm(xt)
         mem = torch.cat([xt, xp.view(b, k * lp, self.d)], dim=1)
         mem_mask = torch.cat([target_mask, flat_tok_mask.view(b, k * lp)], dim=1)
         return Encoded(mem=mem, mem_mask=mem_mask, pooled=pooled, slot_mask=premise_mask)

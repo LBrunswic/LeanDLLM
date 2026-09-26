@@ -1,0 +1,668 @@
+{
+ "_doc": "corpus_v5c declared ambient list A (maintainer ruling 5, 2026-09-26): ONLY constants that cannot be rendered. Each is a constant the source writes whose type the S7b/v5_bank defeq-verified ladder could not render (tools/corpus/v5_bank.py, node1 2026-09-25, bank_v5c/REPORT.json); reason = the last Lean error. Exact names, no prefixes. Its sha256 folds into corpus_id (build --ambient).",
+ "corpus": "corpus_v5c",
+ "decided": "2026-09-26",
+ "source": "node1:/data/scmd/data/v5c/bank_v5c/REPORT.json",
+ "constants": [
+  {
+   "name": "Algebra.Smooth.DescentAux.hp",
+   "reason": "no #check reply"
+  },
+  {
+   "name": "Algebra.Smooth.DescentAux.p",
+   "reason": "no #check reply"
+  },
+  {
+   "name": "Algebra.Smooth.DescentAux.σ",
+   "reason": "no #check reply"
+  },
+  {
+   "name": "AlgebraicCurve.CurveModel.primeOfιInf_asIdeal",
+   "reason": "expected token"
+  },
+  {
+   "name": "AlgebraicCurve.CurveModel.primeOfι₀_asIdeal",
+   "reason": "expected token"
+  },
+  {
+   "name": "AlgebraicGeometry.QuasicoherentTilde.Aux",
+   "reason": "no #check reply"
+  },
+  {
+   "name": "AlgebraicGeometry.Scheme.exists_hom_hom_comp_eq_comp_of_isAffine_of_locallyOfFiniteType",
+   "reason": "no #check reply"
+  },
+  {
+   "name": "AlgebraicGeometry.Scheme.exists_π_app_comp_eq_of_locallyOfFinitePresentation_of_isAffine",
+   "reason": "no #check reply"
+  },
+  {
+   "name": "AutomorphicForm.CuspidalSpectrum.toCuspSubcarrier_apply_coe",
+   "reason": "invalid binder annotation, type is not a class instance ?m.2 Note: Use the command `set_option checkBinderAnnotations false` to disable the check"
+  },
+  {
+   "name": "CategoryTheory.Functor.OneHypercoverDenseData.isSheaf_iff.lift_map_assoc",
+   "reason": "no #check reply"
+  },
+  {
+   "name": "CategoryTheory.IsCofiltered.CofilteredClosureSmall.InductiveStep.eq",
+   "reason": "no #check reply"
+  },
+  {
+   "name": "CategoryTheory.IsCofiltered.CofilteredClosureSmall.InductiveStep.min",
+   "reason": "no #check reply"
+  },
+  {
+   "name": "CategoryTheory.IsFiltered.FilteredClosureSmall.InductiveStep.coeq",
+   "reason": "no #check reply"
+  },
+  {
+   "name": "CategoryTheory.IsFiltered.FilteredClosureSmall.InductiveStep.max",
+   "reason": "no #check reply"
+  },
+  {
+   "name": "CategoryTheory.Precoverage.SmallConstruction.Witness",
+   "reason": "no #check reply"
+  },
+  {
+   "name": "CategoryTheory.Triangulated.TStructure.TruncAux.triangleFunctor_obj",
+   "reason": "no #check reply"
+  },
+  {
+   "name": "CategoryTheory.Triangulated.TStructure.TruncAux.triangle_obj₂",
+   "reason": "no #check reply"
+  },
+  {
+   "name": "CerednikDrinfeld.SpecialFormal.ModuliPackage",
+   "reason": "stuck at solving universe constraint max (u_1 + 1) u_2 =?= max u_2 (?u.12 + 1) while trying to unify (p : Nat) → [Fact (Nat.Prime p)] → (O : Type u_2) → [CommRi"
+  },
+  {
+   "name": "ChevalleyThm.PolynomialC.InductionObj.ext_iff",
+   "reason": "no #check reply"
+  },
+  {
+   "name": "CochainComplex.Plus.modelCategoryQuillen.cm5a_cof.midπ_w_assoc",
+   "reason": "no #check reply"
+  },
+  {
+   "name": "CoherentBaseChange.TwoTermComplex",
+   "reason": "stuck at solving universe constraint max (u_1 + 1) (u_2 + 2) =?= max (u_1 + 1) (?u.7 + 2) while trying to unify (R : Type u_1) → [CommRing R] → Type (max u_1 (u"
+  },
+  {
+   "name": "DirichletCharacter.BadChar",
+   "reason": "no #check reply"
+  },
+  {
+   "name": "FermatLastTheoremForThreeGen.Solution",
+   "reason": "no #check reply"
+  },
+  {
+   "name": "FermatLastTheoremForThreeGen.Solution'",
+   "reason": "no #check reply"
+  },
+  {
+   "name": "HeckeCohomology.heckeZ1_apply",
+   "reason": "failed to synthesize instance of type class Fintype (@Quotient Γ (@QuotientGroup.rightRel Γ inst_1 S₂)) Hint: Type class instance resolution failures can be ins"
+  },
+  {
+   "name": "HeckeCohomology.norm0_apply",
+   "reason": "failed to synthesize instance of type class Fintype (@Quotient Γ (@QuotientGroup.rightRel Γ inst_1 S₂)) Hint: Type class instance resolution failures can be ins"
+  },
+  {
+   "name": "HeckeEis.coeffHeckeFun_apply",
+   "reason": "failed to synthesize instance of type class Fintype (@HasQuotient.Quotient (↥(CongruenceSubgroup.Gamma0 N)) (@Subgroup (↥(CongruenceSubgroup.Gamma0 N)) (@Subgro"
+  },
+  {
+   "name": "HeckeEis.coresHom_apply",
+   "reason": "failed to synthesize instance of type class Fintype (@HasQuotient.Quotient G (@Subgroup G inst) (@QuotientGroup.instHasQuotientSubgroup G inst) H) Hint: Type cl"
+  },
+  {
+   "name": "HeckeEis.degeneracyTransfer₀Aux_apply",
+   "reason": "invalid binder annotation, type is not a class instance ?m.3 Note: Use the command `set_option checkBinderAnnotations false` to disable the check"
+  },
+  {
+   "name": "HeckeEis.heckeOperatorHom_apply",
+   "reason": "failed to synthesize instance of type class Fintype (@HasQuotient.Quotient (↥(CongruenceSubgroup.Gamma0 N)) (@Subgroup (↥(CongruenceSubgroup.Gamma0 N)) (@Subgro"
+  },
+  {
+   "name": "HopfAlgebra.HopfKerHopf.counit_coe",
+   "reason": "no #check reply"
+  },
+  {
+   "name": "HopfAlgebra.HopfKerHopf.hopfKerVal_apply",
+   "reason": "no #check reply"
+  },
+  {
+   "name": "InternalProjectivityProof.cocone_ι_app",
+   "reason": "no #check reply"
+  },
+  {
+   "name": "LanglandsTunnell.CubicInduction.godementWhittaker3_apply",
+   "reason": "Application type mismatch: The argument @DFunLike.coe (@MonoidHom (@Matrix.GeneralLinearGroup (Fin (@OfNat.ofNat Nat (nat_lit 3) (instOfNatNat (nat_lit 3)))) (@"
+  },
+  {
+   "name": "ModularCurve.JHNeronObjectAtP.abqFibre_flat",
+   "reason": "invalid binder annotation, type is not a class instance ?m.3 Note: Use the command `set_option checkBinderAnnotations false` to disable the check"
+  },
+  {
+   "name": "ModularCurve.JHNeronObjectAtP.abqFibre_surjective",
+   "reason": "invalid binder annotation, type is not a class instance ?m.3 Note: Use the command `set_option checkBinderAnnotations false` to disable the check"
+  },
+  {
+   "name": "ModularCurve.JHNeronObjectAtP.degeneracyHom_special",
+   "reason": "invalid binder annotation, type is not a class instance ?m.3 Note: Use the command `set_option checkBinderAnnotations false` to disable the check"
+  },
+  {
+   "name": "ModularCurve.PlaceSpecialization.ProlongationTuple.mk",
+   "reason": "invalid binder annotation, type is not a class instance ?m.2 Note: Use the command `set_option checkBinderAnnotations false` to disable the check"
+  },
+  {
+   "name": "ModularCurve.algebraMap_jGen_val",
+   "reason": "expected token"
+  },
+  {
+   "name": "ModularCurve.realizeOf_def",
+   "reason": "don't know how to synthesize placeholder for argument `e` context: Γ : @Subgroup (@Matrix.SpecialLinearGroup (Fin (@OfNat.ofNat Nat (nat_lit 2) (instOfNatNat (n"
+  },
+  {
+   "name": "P2MW.S_AlgebraicCurve_Place_exists_of_isPrime_over_valuationSubring.ValuationSubring.polynomialEquivClosure_apply",
+   "reason": "invalid binder annotation, type is not a class instance ?m.3 Note: Use the command `set_option checkBinderAnnotations false` to disable the check"
+  },
+  {
+   "name": "P2MW.S_AlgebraicCurve_Place_exists_of_valuationSubring.AlgebraicCurve.Place.exists_of_valuationSubring",
+   "reason": "expected token"
+  },
+  {
+   "name": "P2MW.S_AlgebraicCurve_Place_exists_of_valuationSubring_of_isSeparable.AlgebraicCurve.Place.exists_of_valuationSubring'",
+   "reason": "expected token"
+  },
+  {
+   "name": "P2MW.S_AlgebraicCurve_Place_exists_toValuationSubring_eq_comap_ringHom.AlgebraicCurve.Place.exists_toValuationSubring_eq_comap_ringHom",
+   "reason": "expected token"
+  },
+  {
+   "name": "P2MW.S_AlgebraicCurve_Place_exists_toValuationSubring_eq_comap_ringHom_of_isSeparable.AlgebraicCurve.Place.exists_toValuationSubring_eq_comap_ringHom",
+   "reason": "expected token"
+  },
+  {
+   "name": "P2MW.S_AlgebraicCurve_Place_ordDiff_pullbackDiff_of_natCast_ramificationIndexAlong_ne_zero.AlgebraicCurve.Place.solution_impl",
+   "reason": "expected token"
+  },
+  {
+   "name": "P2MW.S_AutomorphicForm_SiegelCovering_exists_finset_coversModCentre_iUnion_mul_centreCutSiegelSet.SiegelCoveringGeneral.finComponent_finIdeleDiag_apply_one_one",
+   "reason": "invalid binder annotation, type is not a class instance ?m.2 Note: Use the command `set_option checkBinderAnnotations false` to disable the check"
+  },
+  {
+   "name": "P2MW.S_AutomorphicForm_SiegelCovering_exists_finset_coversModCentre_iUnion_mul_centreCutSiegelSet.SiegelCoveringGeneral.finComponent_finIdeleDiag_apply_one_zero",
+   "reason": "invalid binder annotation, type is not a class instance ?m.2 Note: Use the command `set_option checkBinderAnnotations false` to disable the check"
+  },
+  {
+   "name": "P2MW.S_AutomorphicForm_SiegelCovering_exists_finset_coversModCentre_iUnion_mul_centreCutSiegelSet.SiegelCoveringGeneral.finComponent_finIdeleDiag_apply_zero_one",
+   "reason": "invalid binder annotation, type is not a class instance ?m.2 Note: Use the command `set_option checkBinderAnnotations false` to disable the check"
+  },
+  {
+   "name": "P2MW.S_AutomorphicForm_SiegelCovering_exists_finset_coversModCentre_iUnion_mul_centreCutSiegelSet.SiegelCoveringGeneral.finComponent_finIdeleDiag_apply_zero_zero",
+   "reason": "invalid binder annotation, type is not a class instance ?m.2 Note: Use the command `set_option checkBinderAnnotations false` to disable the check"
+  },
+  {
+   "name": "P2MW.S_AutomorphicForm_exists_isArithBoundedGenuineCuspRealizable_eq_comap_galRestrict.GaloisConjugationTransport.conjCentralChar_apply",
+   "reason": "invalid binder annotation, type is not a class instance ?m.2 Note: Use the command `set_option checkBinderAnnotations false` to disable the check"
+  },
+  {
+   "name": "P2MW.S_AutomorphicForm_exists_isContainedIn_forall_sigmaSectionActOn_mem_archCutSubmodule.Q09StabA.fa_one_apply",
+   "reason": "inaccessible name (✝) in the printed type"
+  },
+  {
+   "name": "P2MW.S_AutomorphicForm_exists_isContainedIn_forall_sigmaSectionActOn_mem_archCutSubmodule.Q09StabA.fa_zero_apply",
+   "reason": "inaccessible name (✝) in the printed type"
+  },
+  {
+   "name": "P2MW.S_AutomorphicForm_exists_whittakerCoefficient_bruhatEisenstein_diagOne_eq_cpowChar_mul_sum_eulerProduct_of_factorizationDatum_one.EgenPiece.pc_fin_zero_apply",
+   "reason": "inaccessible name (✝) in the printed type"
+  },
+  {
+   "name": "P2MW.S_AutomorphicForm_summable_norm_cutTrace_of_isUnitFactorizableOfTypeAt_of_coversModCentre.WeightedVenueTrace.SlabSquareIntegrable.Γ_smul",
+   "reason": "inaccessible name (✝) in the printed type"
+  },
+  {
+   "name": "P2MW.S_AutomorphicForm_summable_norm_cutTrace_of_isUnitFactorizableOfTypeAt_of_coversModCentre.WeightedVenueTrace.Venue.fn_add",
+   "reason": "invalid binder annotation, type is not a class instance ?m.2 Note: Use the command `set_option checkBinderAnnotations false` to disable the check"
+  },
+  {
+   "name": "P2MW.S_AutomorphicForm_summable_norm_cutTrace_of_isUnitFactorizableOfTypeAt_of_coversModCentre.WeightedVenueTrace.Venue.fn_convOp",
+   "reason": "invalid binder annotation, type is not a class instance ?m.2 Note: Use the command `set_option checkBinderAnnotations false` to disable the check"
+  },
+  {
+   "name": "P2MW.S_AutomorphicForm_summable_norm_cutTrace_of_isUnitFactorizableOfTypeAt_of_coversModCentre.WeightedVenueTrace.Venue.fn_smul",
+   "reason": "invalid binder annotation, type is not a class instance ?m.2 Note: Use the command `set_option checkBinderAnnotations false` to disable the check"
+  },
+  {
+   "name": "P2MW.S_AutomorphicForm_summable_norm_cutTrace_of_isUnitFactorizableOfTypeAt_of_coversModCentre.WeightedVenueTrace.Venue.tw_apply",
+   "reason": "invalid binder annotation, type is not a class instance ?m.2 Note: Use the command `set_option checkBinderAnnotations false` to disable the check"
+  },
+  {
+   "name": "P2MW.S_AutomorphicForm_summable_norm_cutTrace_of_isUnitFactorizableOfTypeAt_of_coversModCentre.WeightedVenueTrace.WeightTwist.conv_apply",
+   "reason": "inaccessible name (✝) in the printed type"
+  },
+  {
+   "name": "P2MW.S_AutomorphicForm_summable_norm_cutTrace_of_isUnitFactorizableOfTypeAt_of_coversModCentre.WeightedVenueTrace.WeightTwist.rpowChar_apply",
+   "reason": "invalid binder annotation, type is not a class instance ?m.2 Note: Use the command `set_option checkBinderAnnotations false` to disable the check"
+  },
+  {
+   "name": "P2MW.S_AutomorphicForm_summable_norm_cutTrace_of_isUnitFactorizableOfTypeAt_of_coversModCentre_of_subset.WeightedVenueTrace.SlabSquareIntegrable.Γ_smul",
+   "reason": "inaccessible name (✝) in the printed type"
+  },
+  {
+   "name": "P2MW.S_AutomorphicForm_summable_norm_cutTrace_of_isUnitFactorizableOfTypeAt_of_coversModCentre_of_subset.WeightedVenueTrace.Venue.fn_add",
+   "reason": "invalid binder annotation, type is not a class instance ?m.2 Note: Use the command `set_option checkBinderAnnotations false` to disable the check"
+  },
+  {
+   "name": "P2MW.S_AutomorphicForm_summable_norm_cutTrace_of_isUnitFactorizableOfTypeAt_of_coversModCentre_of_subset.WeightedVenueTrace.Venue.fn_convOp",
+   "reason": "invalid binder annotation, type is not a class instance ?m.2 Note: Use the command `set_option checkBinderAnnotations false` to disable the check"
+  },
+  {
+   "name": "P2MW.S_AutomorphicForm_summable_norm_cutTrace_of_isUnitFactorizableOfTypeAt_of_coversModCentre_of_subset.WeightedVenueTrace.Venue.fn_smul",
+   "reason": "invalid binder annotation, type is not a class instance ?m.2 Note: Use the command `set_option checkBinderAnnotations false` to disable the check"
+  },
+  {
+   "name": "P2MW.S_AutomorphicForm_summable_norm_cutTrace_of_isUnitFactorizableOfTypeAt_of_coversModCentre_of_subset.WeightedVenueTrace.Venue.tw_apply",
+   "reason": "invalid binder annotation, type is not a class instance ?m.2 Note: Use the command `set_option checkBinderAnnotations false` to disable the check"
+  },
+  {
+   "name": "P2MW.S_AutomorphicForm_summable_norm_cutTrace_of_isUnitFactorizableOfTypeAt_of_coversModCentre_of_subset.WeightedVenueTrace.WeightTwist.conv_apply",
+   "reason": "inaccessible name (✝) in the printed type"
+  },
+  {
+   "name": "P2MW.S_AutomorphicForm_summable_norm_cutTrace_of_isUnitFactorizableOfTypeAt_of_coversModCentre_of_subset.WeightedVenueTrace.WeightTwist.rpowChar_apply",
+   "reason": "invalid binder annotation, type is not a class instance ?m.2 Note: Use the command `set_option checkBinderAnnotations false` to disable the check"
+  },
+  {
+   "name": "P2MW.S_AutomorphicForm_summable_norm_twistedCutTrace_of_isFactorizableTestFn_of_isFundamentalDomain_slab.WeightedVenueTrace.SlabSquareIntegrable.Γ_smul",
+   "reason": "inaccessible name (✝) in the printed type"
+  },
+  {
+   "name": "P2MW.S_AutomorphicForm_summable_norm_twistedCutTrace_of_isFactorizableTestFn_of_isFundamentalDomain_slab.WeightedVenueTrace.Venue.fn_add",
+   "reason": "invalid binder annotation, type is not a class instance ?m.2 Note: Use the command `set_option checkBinderAnnotations false` to disable the check"
+  },
+  {
+   "name": "P2MW.S_AutomorphicForm_summable_norm_twistedCutTrace_of_isFactorizableTestFn_of_isFundamentalDomain_slab.WeightedVenueTrace.Venue.fn_convOp",
+   "reason": "invalid binder annotation, type is not a class instance ?m.2 Note: Use the command `set_option checkBinderAnnotations false` to disable the check"
+  },
+  {
+   "name": "P2MW.S_AutomorphicForm_summable_norm_twistedCutTrace_of_isFactorizableTestFn_of_isFundamentalDomain_slab.WeightedVenueTrace.Venue.fn_smul",
+   "reason": "invalid binder annotation, type is not a class instance ?m.2 Note: Use the command `set_option checkBinderAnnotations false` to disable the check"
+  },
+  {
+   "name": "P2MW.S_AutomorphicForm_summable_norm_twistedCutTrace_of_isFactorizableTestFn_of_isFundamentalDomain_slab.WeightedVenueTrace.Venue.tw_apply",
+   "reason": "invalid binder annotation, type is not a class instance ?m.2 Note: Use the command `set_option checkBinderAnnotations false` to disable the check"
+  },
+  {
+   "name": "P2MW.S_AutomorphicForm_summable_norm_twistedCutTrace_of_isFactorizableTestFn_of_isFundamentalDomain_slab.WeightedVenueTrace.WeightTwist.conv_apply",
+   "reason": "inaccessible name (✝) in the printed type"
+  },
+  {
+   "name": "P2MW.S_AutomorphicForm_summable_norm_twistedCutTrace_of_isFactorizableTestFn_of_isFundamentalDomain_slab.WeightedVenueTrace.WeightTwist.rpowChar_apply",
+   "reason": "invalid binder annotation, type is not a class instance ?m.2 Note: Use the command `set_option checkBinderAnnotations false` to disable the check"
+  },
+  {
+   "name": "P2MW.S_AutomorphicForm_whittakerCoefficient_bruhatEisenstein_diagOne_eq_cpowChar_mul_sum_eulerProduct_of_flat_family.EgenPiece.pc_fin_zero_apply",
+   "reason": "inaccessible name (✝) in the printed type"
+  },
+  {
+   "name": "P2MW.S_AutomorphicForm_whittakerCoefficient_bruhatEisenstein_diagOne_eq_cpowChar_mul_sum_eulerProduct_of_flat_family_of_unitary.EgenPiece.pc_fin_zero_apply",
+   "reason": "inaccessible name (✝) in the printed type"
+  },
+  {
+   "name": "P2MW.S_GaloisRep_exists_finiteFlat_sub_of_equivariant_injection_of_operators.FFA.iotaBar_mk",
+   "reason": "invalid binder annotation, type is not a class instance ?m.2 Note: Use the command `set_option checkBinderAnnotations false` to disable the check"
+  },
+  {
+   "name": "P2MW.S_GaloisRep_exists_finiteFlat_sub_of_equivariant_injection_of_operators_surjective.FFA.iotaBar_mk",
+   "reason": "invalid binder annotation, type is not a class instance ?m.2 Note: Use the command `set_option checkBinderAnnotations false` to disable the check"
+  },
+  {
+   "name": "P2MW.S_HopfAlgebra_exists_formallyEtale_bialgHom_injective_bijective_baseChange_zmodp.HopfTransport.comul_def",
+   "reason": "invalid binder annotation, type is not a class instance ?m.2 Note: Use the command `set_option checkBinderAnnotations false` to disable the check"
+  },
+  {
+   "name": "P2MW.S_HopfAlgebra_wittHomMap_surjective_of_surjective_of_wittHomShift_surjective.WittImageGlue.comul_coord",
+   "reason": "invalid binder annotation, type is not a class instance ?m.2 Note: Use the command `set_option checkBinderAnnotations false` to disable the check"
+  },
+  {
+   "name": "P2MW.S_KaehlerDifferential_exists_unique_smul_D_of_transcendental.KaehlerDifferential.exists_unique_smul_D_of_transcendental",
+   "reason": "expected token"
+  },
+  {
+   "name": "P2MW.S_LanglandsTunnell_Converse_FinWhittakerDatum_exists_norm_Wf_globalPoints_diagOne_mul_le.LocalWhittaker.coe_unipotent",
+   "reason": "inaccessible name (✝) in the printed type"
+  },
+  {
+   "name": "P2MW.S_LanglandsTunnell_Converse_exists_finWhittakerDatum_Wf_ne_zero.LocalWhittaker.coe_unipotent",
+   "reason": "inaccessible name (✝) in the printed type"
+  },
+  {
+   "name": "P2MW.S_LanglandsTunnell_CubicInduction_exists_forall_apply_iotaGL_diagZ_mul_scalarPi_zpow_eq_sum_of_isGL3PsiWhittakerFn.TorusRecursion.hecke₁_apply",
+   "reason": "failed to synthesize instance of type class Fintype (Prod (P2MW.S_LanglandsTunnell_CubicInduction_exists_forall_apply_iotaGL_diagZ_mul_scalarPi_zpow_eq_sum_of_i"
+  },
+  {
+   "name": "P2MW.S_LanglandsTunnell_CubicInduction_exists_forall_apply_iotaGL_diagZ_mul_scalarPi_zpow_eq_sum_of_isGL3PsiWhittakerFn.TorusRecursion.hecke₂_apply",
+   "reason": "failed to synthesize instance of type class Fintype (Prod (P2MW.S_LanglandsTunnell_CubicInduction_exists_forall_apply_iotaGL_diagZ_mul_scalarPi_zpow_eq_sum_of_i"
+  },
+  {
+   "name": "P2MW.S_LanglandsTunnell_RankinSelberg_eq_comp_idelicNorm_of_forall_under_notMem_uniformizerIdele_eq_pow_inertiaDeg.ModulusOfContinuousChar.fin_coord_one",
+   "reason": "inaccessible name (✝) in the printed type"
+  },
+  {
+   "name": "P2MW.S_LanglandsTunnell_RankinSelberg_eq_comp_idelicNorm_of_forall_uniformizerIdele_eq_pow_inertiaDeg.ModulusOfContinuousChar.fin_coord_one",
+   "reason": "inaccessible name (✝) in the printed type"
+  },
+  {
+   "name": "P2MW.S_LanglandsTunnell_exists_admitsModulus_gaussSumFn_ne_zero.GsolL2.l2_comp_lowerUnip_zero_zero",
+   "reason": "inaccessible name (✝) in the printed type"
+  },
+  {
+   "name": "P2MW.S_M4aHerbrand_finSIdele_tateCard_eq_localDegreeProd.M4aHerbrandFinnumSol.rhoV_apply",
+   "reason": "inaccessible name (✝) in the printed type"
+  },
+  {
+   "name": "P2MW.S_ModPForms_mem_modPMod_of_coe_mul_thetaJ_pow_eq_of_forall_ord_pos_of_exists_prime_dvd_mod_three_eq_two.FaceBRed.fb_coe_adjoinEquiv",
+   "reason": "failed to synthesize instance of type class GetElem (Type u_1) ↥E ?m.4 ?m.5 Hint: Type class instance resolution failures can be inspected with the `set_option"
+  },
+  {
+   "name": "P2MW.S_ModPForms_res_eq_zero_of_mem_modPMod_of_exists_prime_dvd_mod_three_eq_two.k1le_coe_adjoinEquiv",
+   "reason": "failed to synthesize instance of type class GetElem (Type u_1) ↥E ?m.4 ?m.5 Hint: Type class instance resolution failures can be inspected with the `set_option"
+  },
+  {
+   "name": "P2MW.S_ModPForms_res_one_ne_zero_of_not_three_dvd_of_dvd_of_mod_three_eq_two_of_isAlgClosed.K2UE1.e1_coe_adjoinEquiv",
+   "reason": "failed to synthesize instance of type class GetElem (Type u_1) ↥E ?m.4 ?m.5 Hint: Type class instance resolution failures can be inspected with the `set_option"
+  },
+  {
+   "name": "P2MW.S_ModPForms_res_one_ne_zero_of_not_three_dvd_of_dvd_of_mod_three_eq_two_of_isAlgClosed.R3cK2ULegE.k1le_coe_adjoinEquiv",
+   "reason": "failed to synthesize instance of type class GetElem (Type u_1) ↥E ?m.4 ?m.5 Hint: Type class instance resolution failures can be inspected with the `set_option"
+  },
+  {
+   "name": "P2MW.S_ModPForms_res_one_ne_zero_of_not_three_dvd_of_dvd_of_mod_three_eq_two_of_isAlgClosed.k1le_coe_adjoinEquiv",
+   "reason": "failed to synthesize instance of type class GetElem (Type u_1) ↥E ?m.4 ?m.5 Hint: Type class instance resolution failures can be inspected with the `set_option"
+  },
+  {
+   "name": "P2MW.S_ModularCurve_CharPModel_FibreModel_spPlace_surjective.ValuationSubring.polynomialEquivClosure_apply",
+   "reason": "invalid binder annotation, type is not a class instance ?m.3 Note: Use the command `set_option checkBinderAnnotations false` to disable the check"
+  },
+  {
+   "name": "P2MW.S_ModularCurve_CharPModel_exists_unique_valueHom.ValuationSubring.polynomialEquivClosure_apply",
+   "reason": "invalid binder annotation, type is not a class instance ?m.3 Note: Use the command `set_option checkBinderAnnotations false` to disable the check"
+  },
+  {
+   "name": "P2MW.S_ModularCurve_FullLevel_comap_levelAutBar_eq_of_redQ_smul_lineInfty_eq.ModularCurve.FullLevel.BorelGauss.coe_tauB",
+   "reason": "invalid binder annotation, type is not a class instance ?m.2 Note: Use the command `set_option checkBinderAnnotations false` to disable the check"
+  },
+  {
+   "name": "P2MW.S_ModularCurve_FullLevel_comap_levelAutBar_eq_of_redQ_smul_lineInfty_eq_of_eq_three.ModularCurve.FullLevel.BorelGauss.coe_tauB",
+   "reason": "invalid binder annotation, type is not a class instance ?m.2 Note: Use the command `set_option checkBinderAnnotations false` to disable the check"
+  },
+  {
+   "name": "P2MW.S_ModularCurve_FullLevel_comap_levelAutBar_eq_of_redQ_smul_lineInfty_eq_of_eq_two.ModularCurve.FullLevel.BorelGauss.coe_tauB",
+   "reason": "invalid binder annotation, type is not a class instance ?m.2 Note: Use the command `set_option checkBinderAnnotations false` to disable the check"
+  },
+  {
+   "name": "P2MW.S_ModularCurve_JZero_chordLine_core_of_prime_of_five_le.ModularCurve.JZero.coeffSum_eq_zero_of_ord",
+   "reason": "invalid binder annotation, type is not a class instance ?m.2 Note: Use the command `set_option checkBinderAnnotations false` to disable the check"
+  },
+  {
+   "name": "P2MW.S_ModularCurve_NodeLocalized_ord_sub_eq_one_of_centred_ofNat1728_of_crossingPresentation.ModularCurve.NodeLocalized.tubeDomain_of_crossingPresentation_ofNat1728",
+   "reason": "invalid binder annotation, type is not a class instance ?m.2 Note: Use the command `set_option checkBinderAnnotations false` to disable the check"
+  },
+  {
+   "name": "P2MW.S_ModularCurve_NodeLocalized_ord_sub_eq_one_of_centred_zero_of_crossingPresentation.ModularCurve.NodeLocalized.tubeDomain_of_crossingPresentation_zero",
+   "reason": "invalid binder annotation, type is not a class instance ?m.2 Note: Use the command `set_option checkBinderAnnotations false` to disable the check"
+  },
+  {
+   "name": "P2MW.S_ModularCurve_NodeLocalized_place_eq_of_forall_hasValue_iff_of_mem_fieldOver.CompNEtaProof.algebraMap_S_M",
+   "reason": "invalid binder annotation, type is not a class instance ?m.2 Note: Use the command `set_option checkBinderAnnotations false` to disable the check"
+  },
+  {
+   "name": "P2MW.S_ModularCurve_PhiGen_mem_adjoin_jq_of_qExpand_descent_phiProd_modularUnit.ModularCurve.PhiGen.solution_impl",
+   "reason": "failed to synthesize instance of type class GetElem Type (@LaurentSeries Rat (@MulZeroClass.toZero Rat (@instMulZeroClassOfSemiring Rat Rat.semiring))) ?m.3 ?m."
+  },
+  {
+   "name": "P2MW.S_ModularCurve_PlaceSpecialization_ProlongationTuple_exists_divisor_oneSidedFst_laws_modularUnit.LeafGen.sheet",
+   "reason": "invalid binder annotation, type is not a class instance ?m.2 Note: Use the command `set_option checkBinderAnnotations false` to disable the check"
+  },
+  {
+   "name": "P2MW.S_ModularCurve_PlaceSpecialization_exists_regularProlongation_sp_jq_jqN.RoofB.nInf_def",
+   "reason": "invalid binder annotation, type is not a class instance ?m.3 Note: Use the command `set_option checkBinderAnnotations false` to disable the check"
+  },
+  {
+   "name": "P2MW.S_ModularCurve_PlaceSpecialization_exists_regularProlongation_sp_jq_jqN.RoofB.nZero_def",
+   "reason": "invalid binder annotation, type is not a class instance ?m.3 Note: Use the command `set_option checkBinderAnnotations false` to disable the check"
+  },
+  {
+   "name": "P2MW.S_ModularCurve_StarBank_starBank.ModularCurve.StarBank.starBank",
+   "reason": "expected token"
+  },
+  {
+   "name": "P2MW.S_ModularCurve_XOneP_exists_curveModel_x1FunctionFieldBar_iso_pullback_chartPin_galoisCompat_twoChartModel_x1_mul.TwoChartGlueGal.P.toAlgHom_toRingHom",
+   "reason": "inaccessible name (✝) in the printed type"
+  },
+  {
+   "name": "P2MW.S_ModularCurve_XOneP_exists_curveModel_x1x0FunctionFieldC_iso_pullback_chartPin_galoisCompat_twoChartModel_x1_mul.TwoChartGlueGal.P.toAlgHom_toRingHom",
+   "reason": "inaccessible name (✝) in the printed type"
+  },
+  {
+   "name": "P2MW.S_ModularCurve_coeffMap_mem_modularFunctionFieldC.ModularCurve.coeffMap_mem_modularFunctionFieldC",
+   "reason": "expected token"
+  },
+  {
+   "name": "P2MW.S_ModularCurve_exists_genericFibreIso_twoChartIntegralModel_chartPin_and_galoisCompat.TwoChartGlueGal.B.ιInf_u_assoc",
+   "reason": "invalid binder annotation, type is not a class instance ?m.3 Note: Use the command `set_option checkBinderAnnotations false` to disable the check"
+  },
+  {
+   "name": "P2MW.S_ModularCurve_exists_genericFibreIso_twoChartIntegralModel_chartPin_and_galoisCompat.TwoChartGlueGal.B.ι₀_u_assoc",
+   "reason": "invalid binder annotation, type is not a class instance ?m.3 Note: Use the command `set_option checkBinderAnnotations false` to disable the check"
+  },
+  {
+   "name": "P2MW.S_ModularCurve_exists_phiIrreducible_of_finrank_eq.ModularCurve.exists_phiIrreducible_of_finrank_eq",
+   "reason": "expected token"
+  },
+  {
+   "name": "P2MW.S_ModularCurve_exists_ssAnnulus_centred_ofNat1728_of_crossingPresentation_of_branchPrimes.AlgebraicCurve.Annulus.opposite_param",
+   "reason": "inaccessible name (✝) in the printed type"
+  },
+  {
+   "name": "P2MW.S_ModularCurve_exists_ssAnnulus_centred_zero_of_crossingPresentation_of_branchPrimes.AlgebraicCurve.Annulus.opposite_param",
+   "reason": "inaccessible name (✝) in the printed type"
+  },
+  {
+   "name": "P2MW.S_ModularCurve_finrank_adjoin_jqNModC_eq_dedekindPsi_of_charZero.ModularCurve.finrank_adjoin_jqNModC_eq_dedekindPsi_of_charZero",
+   "reason": "expected token"
+  },
+  {
+   "name": "P2MW.S_ModularCurve_finrank_adjoin_jqNModC_eq_dedekindPsi_of_socket.ModularCurve.finrank_adjoin_jqNModC_eq_dedekindPsi_of_socket",
+   "reason": "expected token"
+  },
+  {
+   "name": "P2MW.S_ModularCurve_isIntegral_adjoin_mk_coeffMap.ModularCurve.isIntegral_adjoin_mk_coeffMap",
+   "reason": "invalid binder annotation, type is not a class instance ?m.2 Note: Use the command `set_option checkBinderAnnotations false` to disable the check"
+  },
+  {
+   "name": "P2MW.S_ModularCurve_jqNModC_mem_modularFunctionFieldC_mul_prime.ModularCurve.jqNModC_mem_modularFunctionFieldC_mul_prime",
+   "reason": "expected token"
+  },
+  {
+   "name": "P2MW.S_ModularCurve_jqNModC_prime_not_mem_adjoin_of_charZero.ModularCurve.jqNModC_prime_not_mem_adjoin_of_charZero",
+   "reason": "expected token"
+  },
+  {
+   "name": "P2MW.S_ModularCurve_jqNModC_prime_not_mem_adjoin_of_forall_aeval_ne.ModularCurve.jqNModC_prime_not_mem_adjoin_of_forall_aeval_ne",
+   "reason": "expected token"
+  },
+  {
+   "name": "P2MW.S_ModularCurve_nonempty_equiv_place_pos_ord_algHom_integralClosure.ModularCurve.nonempty_equiv_place_pos_ord_algHom_integralClosure",
+   "reason": "invalid binder annotation, type is not a class instance ?m.2 Note: Use the command `set_option checkBinderAnnotations false` to disable the check"
+  },
+  {
+   "name": "P2MW.S_ModularCurve_package_of_socket.ModularCurve.package_of_socket",
+   "reason": "expected token"
+  },
+  {
+   "name": "P2MW.S_ModularCurve_relfinrank_modularFunctionField.ModularCurve.relfinrank_modularFunctionField",
+   "reason": "expected token"
+  },
+  {
+   "name": "P2MW.S_ModularCurve_sum_ord_jBar_sub_eq_finrank.ModularCurve.sum_ord_jBar_sub_eq_finrank_aux",
+   "reason": "invalid binder annotation, type is not a class instance ?m.2 Note: Use the command `set_option checkBinderAnnotations false` to disable the check"
+  },
+  {
+   "name": "P2MW.S_NumberField_PrimeNormIndex_secondInequalityCTM_of_finrank_eq_prime.CyclotomicDescent.served_relNormCTM_eq",
+   "reason": "inaccessible name (✝) in the printed type"
+  },
+  {
+   "name": "P2MW.S_NumberField_PrimeNormIndex_secondInequalityCTM_of_finrank_eq_prime.M4aKummer.coe_relNormCTM",
+   "reason": "inaccessible name (✝) in the printed type"
+  },
+  {
+   "name": "P2MW.S_NumberField_PrimeNormIndex_secondInequalityCTM_of_finrank_eq_three.M4aKummer.coe_relNormCTM",
+   "reason": "inaccessible name (✝) in the printed type"
+  },
+  {
+   "name": "P2MW.S_NumberField_PrimeNormIndex_secondInequalityCTM_of_finrank_eq_three.Mu3Descent.served_relNormCTM_eq",
+   "reason": "inaccessible name (✝) in the printed type"
+  },
+  {
+   "name": "P2MW.S_NumberField_TateGlobal_exists_differentiable_eq_eulerProduct_and_eq_prod_Gamma_mul_of_archLocalChar_eq_of_ne_normPowChar.TensorFactorization.mixedTensor_apply",
+   "reason": "failed to synthesize instance of type class Fintype (@Subtype (@NumberField.InfinitePlace F inst) fun (w : @NumberField.InfinitePlace F inst) ↦ @NumberField.Inf"
+  },
+  {
+   "name": "P2MW.S_NumberField_TateGlobal_exists_differentiable_forall_norm_le_and_eq_mul_prod_GammaReal_mul_tprod_of_isUnitaryChar.TensorFactorization.mixedTensor_apply",
+   "reason": "failed to synthesize instance of type class Fintype (@Subtype (@NumberField.InfinitePlace F inst) fun (w : @NumberField.InfinitePlace F inst) ↦ @NumberField.Inf"
+  },
+  {
+   "name": "P2MW.S_WeierstrassProjModel_projModelStrCR_smooth.WeierstrassProjModel.kw_no3a_wdp_mprt_aqcCR_fromR_val",
+   "reason": "invalid binder annotation, type is not a class instance ?m.2 Note: Use the command `set_option checkBinderAnnotations false` to disable the check"
+  },
+  {
+   "name": "P2MW.S_WeierstrassProjModel_projModelStrCR_smooth.WeierstrassProjModel.kw_no3a_wdp_mprt_aqcCR_zAP_apply",
+   "reason": "invalid binder annotation, type is not a class instance ?m.2 Note: Use the command `set_option checkBinderAnnotations false` to disable the check"
+  },
+  {
+   "name": "P2MW.S_groupCohomology_eq_zero_of_forall_continuousH2Map_primeLocal_eq_zero_pPrimary_continuousH2Sr_sUnitsMax.NumberField.SIdele.localCoordinate_map_diag_H2π_eq_zero_of_exists_layer",
+   "reason": "invalid binder annotation, type is not a class instance ?m.3 Note: Use the command `set_option checkBinderAnnotations false` to disable the check"
+  },
+  {
+   "name": "P2MW.S_groupCohomology_isLocalBridge1_apply_resFunctor_map_comp_eq_of_exact.LB1EX.ev_add",
+   "reason": "expected token"
+  },
+  {
+   "name": "P2MW.S_groupCohomology_isLocalBridge1_apply_resFunctor_map_comp_eq_of_exact.LB1EX.ev_sub",
+   "reason": "expected token"
+  },
+  {
+   "name": "Real.add",
+   "reason": "no #check reply"
+  },
+  {
+   "name": "Real.add_def",
+   "reason": "no #check reply"
+  },
+  {
+   "name": "Real.inf",
+   "reason": "no #check reply"
+  },
+  {
+   "name": "Real.inf_def",
+   "reason": "no #check reply"
+  },
+  {
+   "name": "Real.inv'",
+   "reason": "no #check reply"
+  },
+  {
+   "name": "Real.le_def",
+   "reason": "no #check reply"
+  },
+  {
+   "name": "Real.lt",
+   "reason": "no #check reply"
+  },
+  {
+   "name": "Real.lt_def",
+   "reason": "no #check reply"
+  },
+  {
+   "name": "Real.mul",
+   "reason": "no #check reply"
+  },
+  {
+   "name": "Real.mul_def",
+   "reason": "no #check reply"
+  },
+  {
+   "name": "Real.neg",
+   "reason": "no #check reply"
+  },
+  {
+   "name": "Real.neg_def",
+   "reason": "no #check reply"
+  },
+  {
+   "name": "Real.one",
+   "reason": "no #check reply"
+  },
+  {
+   "name": "Real.one_def",
+   "reason": "no #check reply"
+  },
+  {
+   "name": "Real.sup",
+   "reason": "no #check reply"
+  },
+  {
+   "name": "Real.sup_def",
+   "reason": "no #check reply"
+  },
+  {
+   "name": "Real.zero",
+   "reason": "no #check reply"
+  },
+  {
+   "name": "Real.zero_def",
+   "reason": "no #check reply"
+  },
+  {
+   "name": "Representation.IsAbsolutelyIrreducible",
+   "reason": "declaration `_example` contains universe level metavariables at the expression @Representation.IsAbsolutelyIrreducible.{?u.37, u_2, u_3, u_4} in the declaration"
+  },
+  {
+   "name": "Representation.IsAbsolutelyIrreducible.absolutelyIrreducible",
+   "reason": "Type mismatch @Representation.IsAbsolutelyIrreducible.absolutelyIrreducible has type ∀ {G : Type ?u.118} {inst : Group G} {k : Type ?u.117} {inst_1 : Field k} {"
+  },
+  {
+   "name": "Representation.IsAbsolutelyIrreducible.of_equiv",
+   "reason": "Type mismatch @Representation.IsAbsolutelyIrreducible.of_equiv has type ∀ {k G : Type ?u.72} [inst : Field k] [inst_1 : Group G] {V W : Type ?u.72} [inst_2 : Ad"
+  },
+  {
+   "name": "SheafOfModules.ihomEval_def",
+   "reason": "invalid binder annotation, type is not a class instance ?m.2 Note: Use the command `set_option checkBinderAnnotations false` to disable the check"
+  },
+  {
+   "name": "TrivSqZeroExt.snd_pow_of_smul_comm.aux",
+   "reason": "no #check reply"
+  },
+  {
+   "name": "TwoChartCech.Sections",
+   "reason": "stuck at solving universe constraint max (max (u_1 + 1) (u_2 + 1)) (u_3 + 2) =?= max (max (u_1 + 1) (?u.11 + 2)) (?u.12 + 1) while trying to unify {R : Type u_1"
+  },
+  {
+   "name": "ValuationSubring.polynomialEquivClosure_apply",
+   "reason": "invalid binder annotation, type is not a class instance ?m.3 Note: Use the command `set_option checkBinderAnnotations false` to disable the check"
+  },
+  {
+   "name": "WeierstrassProjModel.kw_lrChart_gen_val",
+   "reason": "invalid binder annotation, type is not a class instance ?m.2 Note: Use the command `set_option checkBinderAnnotations false` to disable the check"
+  },
+  {
+   "name": "groupCohomology.Cores.corFin_apply",
+   "reason": "failed to synthesize instance of type class Fintype (@HasQuotient.Quotient G (@Subgroup G inst_1) (@QuotientGroup.instHasQuotientSubgroup G inst_1) H) Hint: Typ"
+  }
+ ]
+}

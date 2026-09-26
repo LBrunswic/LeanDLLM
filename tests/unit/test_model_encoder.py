@@ -214,3 +214,49 @@ def test_the_shared_positional_table_is_shared_and_sized_from_both_slots():
     assert "encoder.pos_enc.weight" in names
     assert names["encoder.pos_enc.weight"].shape[0] == max(PERM.lt, PERM.lp)
     assert not [n for n in names if "pos_prem" in n or "slot_emb" in n]
+
+
+# ── corpus_v5c: pointers in the TARGET (ruling 2, 2026-09-26) ────────────────────────────────────
+
+def test_permutation_invariance_holds_with_target_pointers_at_fp64():
+    """A target pointer is embedded from the premise it names (a gather over pooled slots), so a
+    slot permutation that remaps the target with the premises must leave every output invariant —
+    the same fp64 bound as the text-target claim."""
+    r = permutation_invariance(build("perm"), perms=32, dtype="fp64", device="cpu", chunk=16,
+                               target_pointers=4)
+    assert r["rel_err"] < 1e-12, r
+    assert r["argmax_agree"] == 1.0, r
+
+
+def test_a_target_pointer_is_read_through_the_premise_it_names():
+    """FIRING: the same target pointing at a different slot encodes differently — the pointer is
+    embedded from that slot, not as a constant token."""
+    model = build("perm").double().eval()
+    cfg = model.cfg
+    b = synthetic_batch(cfg, examples=1, seed=0, target_pointers=1)
+    b["target"] = b["target"].clone()
+    b["target"][0, 0] = cfg.vocab_size + 0
+    with torch.no_grad():
+        a0 = _encode(model, b).mem[:, : cfg.lt]
+        b["target"][0, 0] = cfg.vocab_size + 1
+        a1 = _encode(model, b).mem[:, : cfg.lt]
+    assert float((a0 - a1).abs().max()) > 1e-6
+
+
+def test_a_target_pointer_past_k_is_refused_not_clamped():
+    model = build("perm").eval()
+    cfg = model.cfg
+    b = synthetic_batch(cfg, examples=1, seed=0, k=4)
+    k = int(b["premise"].shape[1])
+    b["target"][0, 0] = cfg.vocab_size + k
+    with pytest.raises(ValueError, match="points at slot"):
+        _encode(model, b)
+
+
+def test_a_target_pointer_with_no_embedding_to_take_is_refused():
+    model = build("perm").eval()
+    cfg = model.cfg
+    b = synthetic_batch(cfg, examples=1, seed=0, target_pointers=1)
+    with pytest.raises(ValueError, match="no target_ptr_embed"):
+        model.encoder(b["target"], b["target_mask"], b["premise"], b["premise_len"],
+                      b["premise_mask"])
