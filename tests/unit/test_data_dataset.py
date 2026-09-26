@@ -266,3 +266,64 @@ def test_a_real_collated_batch_reaches_a_loss():
     assert terms.n_masked > 0
     assert terms.ptr_pred_n is not None and terms.ptr_gold_n is not None, \
         "R9's counts must survive the real collate path too"
+
+
+# ── corpus_v5c: a pointer names one of ITS OWN example's slots (fix 3, 2026-09-26) ───────────────
+def _with_pointers(a, *, target=None, proof=None):
+    from dataclasses import replace
+    return replace(a, target=a.target if target is None else target,
+                   proof=a.proof if proof is None else proof)
+
+
+def test_a_target_pointer_into_a_shorter_examples_padding_is_refused():
+    """FIRING. K = 4 and K = 2 in one batch pad to 4 slots; a target pointer at slot 3 of the K = 2
+    example is inside the batch's K, so the encoder could not see it — it would gather a padded slot
+    with nothing raised. `collate` sees the example's own K and refuses."""
+    from scmd.data.dataset import collate
+
+    v = 40
+    long_, short = _assembled("L", k=4, v=v), _assembled("S", k=2, v=v)
+    bad = _with_pointers(short, target=[7, v + 3, 9])
+    with pytest.raises(ValueError, match="S: target points at slot 3 but this example has 2"):
+        collate([long_, bad], pad_id=0, lt=6, ly=8, lp=5, k_max=4, vocab_size=v)
+
+
+def test_a_proof_pointer_into_padding_is_refused_the_same_way():
+    from scmd.data.dataset import collate
+
+    v = 40
+    bad = _with_pointers(_assembled("S", k=2, v=v), proof=[11, v + 2])
+    with pytest.raises(ValueError, match="proof points at slot 2"):
+        collate([_assembled("L", k=4, v=v), bad], pad_id=0, lt=6, ly=8, lp=5, k_max=4,
+                vocab_size=v)
+
+
+def test_in_range_pointers_in_both_parts_collate_quietly():
+    """QUIET: pointers at the last real slot of each example, target and proof, pass; and without
+    `vocab_size` the check is skipped (a source with no shard)."""
+    from scmd.data.dataset import collate
+
+    v = 40
+    a = _with_pointers(_assembled("L", k=4, v=v), target=[7, v + 3], proof=[v + 3, 12])
+    b = _with_pointers(_assembled("S", k=2, v=v), target=[v + 1, 8], proof=[11, v + 1])
+    out = collate([a, b], pad_id=0, lt=6, ly=8, lp=5, k_max=4, vocab_size=v)
+    assert out["target"][1][0] == v + 1
+    collate([a, _with_pointers(b, target=[v + 3])], pad_id=0, lt=6, ly=8, lp=5, k_max=4)
+
+
+def test_a_target_pointer_batch_reaches_a_loss_on_a_switched_model():
+    torch = pytest.importorskip("torch")
+
+    from scmd.data.dataset import torch_collate
+    from scmd.model.objective import MdlmObjective
+    from scmd.model.scmd import Scmd, ScmdConfig
+
+    v, k, lt, ly, lp = 40, 3, 6, 8, 5
+    model = Scmd(ScmdConfig(vocab_size=v, d=16, h=2, n_enc=1, n_dec=1, lt=lt, ly=ly, lp=lp,
+                            k_max=k, init_seed=0, target_pointers=True))
+    batch = torch_collate([_with_pointers(_assembled("A", k=k, v=v), target=[7, v + 2, 9]),
+                           _assembled("B", k=k, v=v)],
+                          pad_id=0, lt=lt, ly=ly, lp=lp, k_max=k, vocab_size=v)
+    terms = MdlmObjective(p_tac=0.0, seed=0)(model, batch)
+    terms.check()
+    assert torch.isfinite(terms.loss_sum)

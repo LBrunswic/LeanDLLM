@@ -213,6 +213,14 @@ class ScmdConfig:
     #: hypotheses, not a capacity measurement, and the decision contrast is `dual - null` — same
     #: parameters, same init, differing only in whether the readout splits.
     null_channel: bool = False
+    #: corpus_v5c's TARGET POINTERS (maintainer ruling 2, 2026-09-26): the target may carry
+    #: `V + slot` ids, embedded through the pointer head's input embedding. A STATIC switch rather than
+    #: a data-dependent branch: under the adopted `torch.compile` a `.item()` sync plus a branch on it
+    #: is a graph break (or a recompile per branch), and the compile win exists because control flow
+    #: is static (GPU KB). No parameter depends on it — the pointer embedding already exists — so
+    #: `expected_params` is unchanged. The run guard (`scmd.train.run.check_shard_vocab_contract`)
+    #: refuses a model whose flag disagrees with the shard manifest's `extra.target_pointers`.
+    target_pointers: bool = False
     #: Seeds parameter init AND the calibration batch, so construction is reproducible end to end.
     init_seed: int = 0
     causal: bool = False
@@ -532,7 +540,8 @@ class Scmd(nn.Module):
                                   n_layers=cfg.n_enc, lt=cfg.lt, lp=cfg.lp,
                                   final_norm=cfg.enc_final_norm,
                                   sig_split_id=cfg.sig_split_id if cfg.dual_key else None,
-                                  null_channel=cfg.null_channel)
+                                  null_channel=cfg.null_channel,
+                                  target_pointers=cfg.target_pointers)
         self.pos_dec = nn.Embedding(cfg.ly, cfg.d)
         self.dec = nn.ModuleList([DecoderLayer(cfg.d, cfg.h, causal=cfg.causal,
                                                dropout=cfg.dropout_dec)
@@ -751,8 +760,8 @@ class Scmd(nn.Module):
         if self.sigbag is not None and slot_sig is None:
             raise ValueError("sig_bag=True requires slot_sig; the bag channel has no default")
         # The pointer head's input embedding is handed to the encoder so a TARGET pointer
-        # (corpus_v5c, ruling 2) is embedded exactly as a proof pointer is; on a shard whose target
-        # carries no id >= V the encoder never calls it.
+        # (corpus_v5c, ruling 2) is embedded exactly as a proof pointer is; a model built with
+        # `target_pointers = False` never calls it.
         enc = self.encoder(target, target_mask, premise, premise_len, premise_mask,
                            target_ptr_embed=self.ptr.input_embedding)
         if self.refiner is not None or self.sigbag is not None:

@@ -202,6 +202,9 @@ def permutation_invariance(model: Any, *, perms: int, dtype: str, device: str, s
     import torch
 
     cfg = model.cfg
+    if target_pointers and not getattr(cfg, "target_pointers", False):
+        raise ValueError("target_pointers > 0 needs a model built with target_pointers=True "
+                         "(corpus_v5c) — without it the encoder reads a pointer id as a token")
     # bf16 means AUTOCAST, not a parameter cast, because that is what bf16 means everywhere else in
     # this project: §5.4's benchmark runs under `torch.autocast(dtype=bfloat16)` with fp32 master
     # weights, and P5 will train that way. A model whose LayerNorms and residual adds are also bf16

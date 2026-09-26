@@ -27,7 +27,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 
 def chunks_for(by_module: dict[str, str], *, names_per_chunk: int, modules_per_chunk: int,
-               private: frozenset[str] = frozenset()
+               private: frozenset[str] = frozenset(),
+               module_prefixes: tuple[str, ...] | None = None
                ) -> list[tuple[str, list[str], list[str]]]:
     """`(key, extra_imports, names)` — mathlib names in root chunks, FLT names by module groups.
 
@@ -39,13 +40,22 @@ def chunks_for(by_module: dict[str, str], *, names_per_chunk: int, modules_per_c
     for name, mod in by_module.items():
         groups[mod].append(name)
     out: list[tuple[str, list[str], list[str]]] = []
-    root = sorted(n for m, ns in groups.items() if m.startswith("Mathlib") for n in ns)
+    # ROOT = rendered in `import Mathlib` alone. By default that is mathlib's own names; with
+    # `module_prefixes` it is every name whose module is NOT one of them — corpus_v5c's core
+    # constants (Init/Lean/Std/Batteries/Aesop/…, ruling 5) are all reachable from `import Mathlib`,
+    # and importing each core module per chunk would buy nothing but header time.
+    def is_root(m: str) -> bool:
+        if module_prefixes is None:
+            return m.startswith("Mathlib")
+        return not m.startswith(module_prefixes)
+
+    root = sorted(n for m, ns in groups.items() if is_root(m) for n in ns)
     for i in range(0, len(root), names_per_chunk):
         out.append((f"root{i // names_per_chunk:04d}", [], root[i:i + names_per_chunk]))
     for tag, want_private in (("flt", False), ("fltp", True)):
         mods, names = [], []
         k = 0
-        for mod in sorted(m for m in groups if not m.startswith("Mathlib")):
+        for mod in sorted(m for m in groups if not is_root(m)):
             mine = sorted(n for n in groups[mod] if (n in private) == want_private)
             if not mine:
                 continue
@@ -104,6 +114,10 @@ def main() -> int:
     ap.add_argument("--names-per-chunk", type=int, default=200)
     ap.add_argument("--modules-per-chunk", type=int, default=40)
     ap.add_argument("--limit", type=int, default=0)
+    ap.add_argument("--module-prefixes", default="",
+                    help="comma-separated module prefixes rendered in per-module scopes (e.g. "
+                         "P2M.,Definitions.,Theorems.); every other name goes to root chunks. "
+                         "Default: only Mathlib.* is root")
     ap.add_argument("--names", default="",
                     help="env-names TSV; its private rows drive `open private` for private names")
     ap.add_argument("--no-resume", action="store_true")
@@ -127,8 +141,10 @@ def main() -> int:
         return 2
     out = Path(args.out); out.mkdir(parents=True, exist_ok=True)
     records_path = out / "hypo.jsonl"
+    mp_ = tuple(x for x in args.module_prefixes.split(",") if x) or None
     todo = chunks_for(by_module, names_per_chunk=args.names_per_chunk,
-                      modules_per_chunk=args.modules_per_chunk, private=private)
+                      modules_per_chunk=args.modules_per_chunk, private=private,
+                      module_prefixes=mp_)
     done = set() if args.no_resume else modules_already_done(records_path)
     todo = [c for c in todo if c[0] not in done]
     if args.limit:

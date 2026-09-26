@@ -139,7 +139,8 @@ class Manifest:
 
 def vocab_contract(shard_dir: str | Path, *, tokenizer_key: str,
                    model_vocab_size: int | None = None,
-                   tier_label: str = "") -> tuple[dict[str, Any], list[str]]:
+                   tier_label: str = "",
+                   model_target_pointers: bool | None = None) -> tuple[dict[str, Any], list[str]]:
     """GAP-RUNS-016's two comparisons, shared by every entrypoint that opens a shard.
 
     `scmd.train.run.check_shard_vocab_contract` refuses a TRAINING run on any problem this returns;
@@ -173,11 +174,19 @@ def vocab_contract(shard_dir: str | Path, *, tokenizer_key: str,
             f"shard's geometry says {int(man.geometry.vocab_size)}: pointer labels are "
             f"`{int(man.geometry.vocab_size)} + slot` in the arrays and the model would read them "
             f"as tokens (or, the other way, read tokens as pointers)")
+    shard_tp = bool((man.extra or {}).get("target_pointers"))
+    if model_target_pointers is not None and bool(model_target_pointers) != shard_tp:
+        problems.append(
+            f"model tier {tier_label!r} has target_pointers={bool(model_target_pointers)} and the "
+            f"shard's manifest says target_pointers={shard_tp} (corpus_v5c): a model that does not "
+            "expect target pointers indexes its vocabulary embedding with them, and one that does "
+            "expects ids the shard never wrote")
     info: dict[str, Any] = {"shard_tokenizer_id": man.tokenizer_id[:16],
                             "shard_vocab_size": int(man.geometry.vocab_size),
                             "run_tokenizer_id": run_tok[:16]}
     if model_vocab_size is not None:
         info["model_vocab_size"] = int(model_vocab_size)
+    info["shard_target_pointers"] = shard_tp
     return info, problems
 
 

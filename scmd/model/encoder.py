@@ -111,8 +111,10 @@ class SetEncoder(nn.Module):
 
     def __init__(self, *, vocab_size: int, d: int, h: int, n_layers: int, lt: int, lp: int,
                  final_norm: bool = True, sig_split_id: int | None = None,
-                 null_channel: bool = False) -> None:
+                 null_channel: bool = False, target_pointers: bool = False) -> None:
         super().__init__()
+        #: corpus_v5c: embed `V + slot` target ids through the pointer head (`ScmdConfig`).
+        self.target_pointers = bool(target_pointers)
         self.d, self.lt, self.lp = d, lt, lp
         #: `None` is the shipped model, bit for bit — no extra parameter, no extra tensor op, and
         #: `pooled` stays `(B, K, d)`. An id splits every slot there and pools the halves apart.
@@ -164,6 +166,12 @@ class SetEncoder(nn.Module):
         exchanged anything, so the reorder changes no value. A pointer past `K` or a pointer with no
         embedding to take is REFUSED, never clamped: `split_ptr_in_ids`' clamp is right for a decoder
         position the mask discards and wrong for an input the encoder reads.
+
+        THE SWITCH IS STATIC (`target_pointers`, set at construction), and the VALUE checks are not
+        here: a data-dependent test would be a GPU->CPU sync plus a branch, i.e. a graph break under
+        the adopted `torch.compile`. `scmd.data.dataset.collate(vocab_size=...)` refuses, on the CPU,
+        a target pointer past its OWN example's `K` (not merely the batch's), and the run guard
+        refuses a model whose switch disagrees with the shard manifest.
         """
         b, k, lp = premise.shape
         if premise_len.shape != (b, k) or premise_mask.shape != (b, k):
@@ -231,17 +239,10 @@ class SetEncoder(nn.Module):
                 f"{self.pos_enc.num_embeddings} (max(Lt, Lp)); §5.2 sizes Lt at {self.lt}"
             )
         vocab = self.emb.num_embeddings
-        # ONE sync decides both refusals; every earlier corpus's target has no id >= V.
-        t_max = int(target.max()) if target.numel() else -1
-        if t_max >= vocab and target_ptr_embed is None:
+        if self.target_pointers and target_ptr_embed is None:
             raise ValueError(
-                f"target carries pointer id {t_max} (>= vocab {vocab}) and no target_ptr_embed was "
+                "this encoder was built with target_pointers=True and no target_ptr_embed was "
                 "given — a target-pointer shard needs the pointer head's input embedding")
-        if t_max >= vocab + k:
-            raise ValueError(
-                f"target points at slot {t_max - vocab} but this batch has K = {k} slots — an "
-                "assembly that did not remap the target (scmd.data.assemble) or a batch built for "
-                "another K")
         pos_p = torch.arange(lp, device=premise.device)
         xp = (self.emb(premise.reshape(b * k, lp))
               + self.pos_enc(pos_p) + self.seg.weight[1])
@@ -272,7 +273,9 @@ class SetEncoder(nn.Module):
             live = flat_tok_mask.any(dim=1, keepdim=True).to(sig.dtype)
             pooled = torch.cat([text, sig * live], dim=-1).view(b, k, 2 * self.d)
         pos = torch.arange(target.shape[1], device=target.device)
-        if t_max >= vocab:
+        if self.target_pointers:
+            # Taken unconditionally when the switch is on — no sync, no branch on the data. A
+            # position holding an ordinary token gathers slot 0 and multiplies it by zero.
             is_ptr = target >= vocab
             tok = torch.where(is_ptr, torch.full_like(target, PREMISE_ID), target)
             slot = torch.where(is_ptr, target - vocab, torch.zeros_like(target))

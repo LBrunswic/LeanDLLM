@@ -912,8 +912,12 @@ class ShardSource:
 
     def __init__(self, dataset: Any, *, pad_id: int = 0, device: str = "cpu",
                  universe: Sequence[int] | None = None,
-                 dep_index: Any = None, sig_index: Any = None) -> None:
+                 dep_index: Any = None, sig_index: Any = None,
+                 vocab_size: int | None = None) -> None:
         self.base = dataset
+        #: The shard's vocabulary size, for `collate`'s per-example pointer-slot refusal
+        #: (corpus_v5c); `None` for a source built without a shard (the check is then skipped).
+        self.vocab_size = vocab_size
         self.ds = dataset
         self.pad_id = int(pad_id)
         self.device = device
@@ -946,7 +950,8 @@ class ShardSource:
         from scmd.data.dataset import torch_collate
 
         batch = torch_collate([self.ds[int(i)] for i in indices], pad_id=self.pad_id,
-                              dep_index=self.dep_index, sig_index=self.sig_index)
+                              dep_index=self.dep_index, sig_index=self.sig_index,
+                              vocab_size=self.vocab_size)
         keep = ("target", "target_mask", "proof", "proof_mask", "premise", "premise_len",
                 "premise_mask")
         out = {k: batch[k].to(self.device) for k in keep}
@@ -1176,7 +1181,8 @@ class ShardSource:
                                f"{sig_path} is missing — run `make sigkeys-export` first")
             _vocab, sig_index = load_sig_index(sig_path, vocab_size=mcfg.sig_vocab)
         src = cls(ds, device=device, universe=cls.universe_for(cfg, spec, reader),
-                  dep_index=dep_index, sig_index=sig_index)
+                  dep_index=dep_index, sig_index=sig_index,
+                  vocab_size=int(reader.manifest.geometry.vocab_size))
         #: On the record rather than in a log line: a run whose `retrieval_hard` tier was thinned,
         #: even by 0.02%, should be able to say so from its own `start` event.
         src.hard_drop = hard_drop
@@ -1505,7 +1511,9 @@ def check_shard_vocab_contract(spec: RunSpec, cfg: HostConfig, model_cfg: Any) -
         info, problems = vocab_contract(Path(cfg.shard_root) / spec.shard,
                                         tokenizer_key=spec.tokenizer,
                                         model_vocab_size=int(model_cfg.vocab_size),
-                                        tier_label=spec.model_tier)
+                                        tier_label=spec.model_tier,
+                                        model_target_pointers=bool(
+                                            getattr(model_cfg, "target_pointers", False)))
     except ShardError as exc:
         raise RunError(f"data.shard {spec.shard!r}: {exc}") from exc
     if problems:

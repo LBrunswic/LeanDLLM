@@ -64,3 +64,17 @@ def test_the_same_type_with_the_sibling_opened_renders():
     s = _Session("@P.p1 : ∀ {n : ℕ}, P.sibling n = 0")
     r, err = hypo.render_one(s, {"root": 1}, "P.p1")
     assert r is not None and r.hyp_type == "∀ {n : ℕ}, P.sibling n = 0" and err == ""
+
+
+def test_with_module_prefixes_every_other_name_is_root_including_core():
+    by_module = {"rfl": "Init.Prelude", "Nat.succ_le": "Init.Data.Nat.Basic",
+                 "mul_comm": "Mathlib.Algebra.Group.Defs", "Def.y": "Definitions.D",
+                 "P.p1": "P2M.Sol.S"}
+    out = chunks_for(by_module, names_per_chunk=10, modules_per_chunk=5,
+                     private=frozenset({"P.p1"}),
+                     module_prefixes=("P2M.", "Definitions.", "Theorems."))
+    assert [k for k, _, _ in out] == ["root0000", "flt0000", "fltp0000"]
+    assert out[0][2] == ["Nat.succ_le", "mul_comm", "rfl"] and out[0][1] == []
+    # quiet: the default keeps core names out of root (each imports its own module)
+    dflt = chunks_for(by_module, names_per_chunk=10, modules_per_chunk=5)
+    assert dflt[0][2] == ["mul_comm"]

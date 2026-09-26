@@ -236,7 +236,8 @@ def build_slot_tokens(premise_rests: Mapping[str, str], tokenizer: Any, *,
 
 def collate(batch: Sequence[Assembled], *, pad_id: int, k_max: int = K_MAX, lp: int = LP,
             lt: int = LT, ly: int = LY, dep_index: Mapping[str, Any] | None = None,
-            sig_index: Mapping[str, Any] | None = None) -> dict[str, Any]:
+            sig_index: Mapping[str, Any] | None = None,
+            vocab_size: int | None = None) -> dict[str, Any]:
     """Pad a batch to the fixed geometry and mark what is real.
 
     Five arrays and two masks. `premise_mask` is the one GAP-M3-001 is about: slots past this
@@ -257,6 +258,20 @@ def collate(batch: Sequence[Assembled], *, pad_id: int, k_max: int = K_MAX, lp: 
     ks = np.zeros((n,), dtype=np.int32)
 
     for b, a in enumerate(batch):
+        if vocab_size is not None:
+            # corpus_v5c: a pointer must name one of THIS example's real slots. Checked here, on the
+            # CPU, per example: the encoder can only see the batch's padded K, and a pointer into a
+            # padded slot of a shorter example would gather a zero vector with nothing raised —
+            # while a data-dependent check on the device would be a graph break (`ScmdConfig.
+            # target_pointers`). The proof gets the same check because it costs nothing here.
+            n_real = min(len(a.premises), k_max)
+            for part, ids in (("target", a.target), ("proof", a.proof)):
+                for x in ids:
+                    if x >= vocab_size and x - vocab_size >= n_real:
+                        raise ValueError(
+                            f"{a.decl}: {part} points at slot {x - vocab_size} but this example "
+                            f"has {n_real} real slots — an assembly that did not remap the "
+                            f"{part} (scmd.data.assemble) or a batch built for another K")
         t, p = list(a.target)[:lt], list(a.proof)[:ly]
         target[b, :len(t)] = t
         tgt_mask[b, :len(t)] = True

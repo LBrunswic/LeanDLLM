@@ -1419,7 +1419,7 @@ def test_the_shard_the_runner_reads_is_the_train_side_of_a_split():
 
 
 # ── GAP-RUNS-016: a run and its shard must agree about the vocabulary ────────────────────────────
-def _shard_dir(tmp_path, *, tokenizer_key: str, vocab_size: int):
+def _shard_dir(tmp_path, *, tokenizer_key: str, vocab_size: int, extra: dict | None = None):
     """A manifest-only shard directory: enough for the contract check, which reads nothing else."""
     from scmd.common.ids import tokenizer_id
     from scmd.data.shard import MANIFEST, SHARD_SCHEMA, ShardGeometry
@@ -1431,7 +1431,7 @@ def _shard_dir(tmp_path, *, tokenizer_key: str, vocab_size: int):
         "schema": SHARD_SCHEMA, "corpus_id": "0" * 64, "n_examples": 3, "split": "all", "seed": 0,
         "tokenizer_id": tokenizer_id(artifact_path(tokenizer_key)),
         "geometry": ShardGeometry(vocab_size=vocab_size).as_dict(),
-        "array_sha": {}, "extra": {}}), encoding="utf-8")
+        "array_sha": {}, "extra": extra or {}}), encoding="utf-8")
     return d
 
 
@@ -1453,6 +1453,35 @@ def test_a_run_whose_tokenizer_and_vocab_are_the_shards_starts(tmp_path):
     spec = _spec_on("pilot40m.toml")
     got = R.check_shard_vocab_contract(spec, _host(tmp_path), TIERS["pilot"])
     assert got["checked"] and got["shard_vocab_size"] == got["model_vocab_size"] == 16384
+
+
+def test_a_target_pointer_shard_refuses_a_model_without_the_switch(tmp_path):
+    """FIRING (corpus_v5c): the manifest says the target carries `V + slot` ids and the model was
+    not built to embed them — it would index its vocabulary table past its end."""
+    from dataclasses import replace
+
+    from scmd.model.scmd import TIERS
+
+    _shard_dir(tmp_path, tokenizer_key="ms16k", vocab_size=16384,
+               extra={"target_pointers": {"n_pointers": 12}})
+    spec = _spec_on("pilot40m.toml")
+    with pytest.raises(R.RunError, match="target_pointers=False"):
+        R.check_shard_vocab_contract(spec, _host(tmp_path), TIERS["pilot"])
+    got = R.check_shard_vocab_contract(spec, _host(tmp_path),
+                                       replace(TIERS["pilot"], target_pointers=True))
+    assert got["checked"] and got["shard_target_pointers"] is True
+
+
+def test_a_switched_model_refuses_a_text_target_shard(tmp_path):
+    from dataclasses import replace
+
+    from scmd.model.scmd import TIERS
+
+    _shard_dir(tmp_path, tokenizer_key="ms16k", vocab_size=16384)
+    spec = _spec_on("pilot40m.toml")
+    with pytest.raises(R.RunError, match="target_pointers=True"):
+        R.check_shard_vocab_contract(spec, _host(tmp_path),
+                                     replace(TIERS["pilot"], target_pointers=True))
 
 
 def test_main150m_as_shipped_is_refused_against_the_shard_it_trained_on(tmp_path):

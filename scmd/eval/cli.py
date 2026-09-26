@@ -1395,7 +1395,8 @@ def _collate(assembled: Sequence[Any], pad_id: int, device: str,
 
     b = torch_collate(list(assembled), pad_id=pad_id,
                       dep_index=getattr(src, "dep_index", None),
-                      sig_index=getattr(src, "sig_index", None))
+                      sig_index=getattr(src, "sig_index", None),
+                      vocab_size=getattr(src, "vocab_size", None))
     keep = ("target", "target_mask", "proof", "proof_mask", "premise", "premise_len",
             "premise_mask")
     out = {k: b[k].to(device) for k in keep}
