@@ -94,3 +94,35 @@ def test_another_rule_is_refused(tmp_path):
     with pytest.raises(ValueError, match="rule"):
         ild.check_stamp(_deps_file(tmp_path, dict(GOOD, rule="lexer_v1")), ambient_sha="a" * 64,
                         occurrences_sha=None)
+
+
+# ── constitution Article 2: every declared-ambient constant is one token ─────────────────────────
+
+def _ms16k():
+    from scmd.tok.pure import PureTokenizer
+    return PureTokenizer.from_artifact("ms16k")
+
+
+def test_article2_declared_ambient_is_one_token():
+    """The committed A_v5c, against the corpus tokenizer, bare and after a word. `cmd_build --ambient`
+    refuses on the same function (`ambient_token_problems`), so this is the build's check run on the
+    file that ships."""
+    from pathlib import Path
+
+    names, _sha = ild.load_ambient(Path(__file__).resolve().parents[2] / "config" / "sources"
+                                   / "v5c-ambient.json")
+    assert names, "A_v5c is empty — this test would pass vacuously"
+    assert ild.ambient_token_problems(names, _ms16k().encode) == []
+
+
+def test_a_multi_token_ambient_member_is_named():
+    """FIRING: `Nat.succ_le` is `▁Nat.succ` `_le`."""
+    got = ild.ambient_token_problems({"inferInstance", "Nat.succ_le"}, _ms16k().encode)
+    assert len(got) == 1 and got[0].startswith("'Nat.succ_le' encodes to 2 token(s)")
+
+
+def test_a_name_that_merges_with_its_context_is_refused():
+    """A name that is one token alone but does not survive after a word is not one token in a proof."""
+    def enc(s):
+        return {"exact": [1], "X": [9], "exact X": [1, 7, 8]}[s]
+    assert ild.ambient_token_problems({"X"}, enc) == ["'X' encodes to 1 token(s) bare and 2 after a word"]

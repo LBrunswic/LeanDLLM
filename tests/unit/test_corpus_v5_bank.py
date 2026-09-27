@@ -78,3 +78,40 @@ def test_with_module_prefixes_every_other_name_is_root_including_core():
     # quiet: the default keeps core names out of root (each imports its own module)
     dflt = chunks_for(by_module, names_per_chunk=10, modules_per_chunk=5)
     assert dflt[0][2] == ["mul_comm"]
+
+
+class _LevelSession:
+    """`#check` answers with a levelled head; the probe elaborates only when it instantiates levels
+    (what `Rep`/`Small` do in Lean: `@Rep` alone leaves a level metavariable)."""
+
+    def __init__(self, printed: str):
+        self.printed = printed
+        self.probes: list[str] = []
+
+    def run(self, code, env=None, timeout_s=0):
+        if code.startswith("#check"):
+            return SimpleNamespace(ok=True, errors=[], messages=[{"data": self.printed}])
+        self.probes.append(code)
+        ok = ".{" in code.rsplit(":=", 1)[1]
+        return SimpleNamespace(ok=True, errors=[] if ok else [{"data": "stuck at solving universe "
+                                                                       "constraint"}], messages=[])
+
+
+def test_a_constant_whose_levels_the_type_cannot_fix_renders_on_a_level_rung():
+    """FIRING: every base rung fails, `rootL` instantiates `@Small.{u_1, u_2}` and is accepted, with
+    the root printing as the rendering."""
+    s = _LevelSession("Small.{u_1, u_2} : Type u_2 → Prop")
+    envs = {r: i for i, r in enumerate(hypo.RUNGS)}
+    r, err = hypo.render_one(s, envs, "Small")
+    assert r is not None and r.rung == "rootL" and r.hyp_type == "Type u_2 → Prop", err
+    assert s.probes[-1].endswith(":= @Small.{u_1, u_2}")
+
+
+def test_a_head_without_levels_never_reaches_a_level_rung():
+    """QUIET: nothing to instantiate, so the level rungs are skipped rather than re-asking the base
+    rung's question — the failure stays the base rungs' error."""
+    s = _LevelSession("@Foo.bar : ℕ")
+    envs = {r: i for i, r in enumerate(hypo.RUNGS)}
+    r, err = hypo.render_one(s, envs, "Foo.bar")
+    assert r is None and "universe" in err
+    assert len(s.probes) == 5

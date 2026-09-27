@@ -120,6 +120,9 @@ def main() -> int:
                          "Default: only Mathlib.* is root")
     ap.add_argument("--names", default="",
                     help="env-names TSV; its private rows drive `open private` for private names")
+    ap.add_argument("--timeout-s", type=int, default=120,
+                    help="per-command REPL timeout inside a chunk (`render_one`); raise it for a "
+                         "re-render of names that timed out")
     ap.add_argument("--no-resume", action="store_true")
     args = ap.parse_args()
 
@@ -177,7 +180,7 @@ def main() -> int:
                     if r.ok and not r.errors and r.env is not None:
                         envs[rung] = r.env
             if envs:
-                rec = render_chunk(session, names, envs=envs)
+                rec = render_chunk(session, names, envs=envs, timeout_s=args.timeout_s)
             else:
                 rec = {"n_requested": len(names), "rows": [], "rungs": [],
                        "failed": [{"name": n, "error": "no environment: header import failed"} for n in names]}

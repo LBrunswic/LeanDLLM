@@ -36,7 +36,7 @@ import json
 from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Final, Mapping, Sequence
+from typing import Any, Callable, Final, Iterable, Mapping, Sequence
 
 DEPS_RULE: Final[str] = "ilean_source_refs_v1"
 BOUNDARY: Final[str] = "** minus A"
@@ -64,6 +64,34 @@ def load_ambient(path: str | Path) -> tuple[frozenset[str], str]:
     items = doc["constants"] if isinstance(doc, dict) else doc
     names = frozenset(x["name"] if isinstance(x, dict) else str(x) for x in items)
     return names, hashlib.sha256(raw).hexdigest()
+
+
+#: The context a declared-ambient constant is checked in beside its bare form: mid-proof, after a
+#: word, which is where a proof writes it (`exact inferInstance`). A leading space is how every
+#: fragment is encoded (`scmd.tok` prepends one), so the bare form IS the fragment-start case.
+ONE_TOKEN_CONTEXT = "exact"
+
+
+def ambient_token_problems(names: Iterable[str], encode: Callable[[str], Sequence[int]]
+                           ) -> list[str]:
+    """Constitution Article 2's one-token clause, as a build refusal (corpus-master, 2026-09-26).
+
+    The declared ambient list A exists only for a constant the model is never shown a slot for, so
+    the model must WRITE it — and a constant it writes must be ONE token of the corpus tokenizer, or
+    the vocabulary is carrying a name the model spells from memory in pieces, which is the defect
+    corpus_v5c repairs. Checked twice per name: bare (a fragment's start) and after a word
+    (`exact NAME` must encode as `exact`'s ids followed by exactly one more). Returns one message per
+    failing name; empty means every member is a single token.
+    """
+    ctx = list(encode(ONE_TOKEN_CONTEXT))
+    out = []
+    for n in sorted(names):
+        bare = list(encode(n))
+        mid = list(encode(f"{ONE_TOKEN_CONTEXT} {n}"))
+        if len(bare) != 1 or mid != ctx + bare:
+            out.append(f"{n!r} encodes to {len(bare)} token(s) bare and {len(mid) - len(ctx)} "
+                       f"after a word")
+    return out
 
 
 def is_own(const: str, full_name: str) -> bool:

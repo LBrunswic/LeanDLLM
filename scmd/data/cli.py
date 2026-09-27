@@ -2269,6 +2269,14 @@ def cmd_build(args: argparse.Namespace) -> int:
         if not ap_.is_file():
             raise SystemExit(f"missing --ambient {ap_}")
         _amb, ambient_sha = ilean_deps.load_ambient(ap_)
+        # Article 2 (test_article2_declared_ambient_is_one_token): a declared-ambient constant is one
+        # the model must WRITE, so it must be one token of THIS build's tokenizer — refused, never
+        # warned, before anything is read.
+        bad_tok = ilean_deps.ambient_token_problems(_amb, tok.encode)
+        if bad_tok:
+            raise SystemExit(f"REFUSED: the declared ambient list {ap_} has {len(bad_tok)} member(s) "
+                             f"that are not one {args.which} token (Article 2): "
+                             + "; ".join(bad_tok[:10]))
         try:
             st_ = ilean_deps.check_stamp(deps_path, ambient_sha=ambient_sha,
                                          occurrences_sha=resolved_refs_sha or None)

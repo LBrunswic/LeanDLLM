@@ -561,7 +561,20 @@ def test_target_pointers_label_the_statement_and_refuse_a_row_with_no_source(sea
 
 def test_ambient_refuses_an_unstamped_deps_file(seam):
     amb = seam["tmp"] / "amb.json"
-    amb.write_text(json.dumps({"constants": [{"name": "X.y", "reason": "r"}]}), encoding="utf-8")
+    amb.write_text(json.dumps({"constants": [{"name": "inferInstance", "reason": "r"}]}),
+                   encoding="utf-8")
     with pytest.raises(SystemExit, match="REFUSED: .*no deps_stamp"):
         _run_build(seam["cfg_dir"], "s21seam", seam["records"], seam["deps"],
                    seam["tmp"] / "out_amb", ("--ambient", str(amb)))
+
+
+def test_ambient_refuses_a_member_that_is_not_one_token(seam):
+    """Article 2 at the build: `Nat.succ_le` is two ms16k tokens (`▁Nat.succ` `_le`), so declaring
+    it ambient would make the model spell a name in pieces — refused before the stamp is read."""
+    amb = seam["tmp"] / "amb2.json"
+    amb.write_text(json.dumps({"constants": [{"name": "inferInstance", "reason": "r"},
+                                             {"name": "Nat.succ_le", "reason": "r"}]}),
+                   encoding="utf-8")
+    with pytest.raises(SystemExit, match="REFUSED: .*1 member.*Article 2.*'Nat.succ_le' encodes to 2"):
+        _run_build(seam["cfg_dir"], "s21seam", seam["records"], seam["deps"],
+                   seam["tmp"] / "out_amb2", ("--ambient", str(amb)))

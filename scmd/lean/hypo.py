@@ -150,8 +150,22 @@ LADDER: Final[tuple[tuple[str, str], ...]] = (
     ("analyze", _FIX + "set_option pp.analyze true\n"),
     ("analyzeI", _FIX + "set_option pp.analyze true\nset_option pp.analyze.checkInstances true\n"),
     ("explicit", _FIX + "set_option pp.explicit true\n"),
+    # corpus_v5c (2026-09-26): the same three printings, VERIFIED at explicit universe levels. A
+    # constant whose levels its type cannot determine — `Rep.{u_1, u_2, u_3}`, `Small.{u_1, u_2}`,
+    # `CategoryTheory.Category.{u_1, u_2}`, where a level occurs only in the result sort or only in
+    # the body — fails every rung above with "stuck at solving universe constraint" or "`_example`
+    # contains universe level metavariables": `@Rep` alone leaves a level metavariable the probe
+    # cannot solve. Lean prints exactly those levels on the `#check` head, and the probe then
+    # checks `@Rep.{u_1, u_2, u_3}` — the SAME defeq question, asked of a fully determined constant.
+    # Appended, never interleaved, so every rendering an earlier rung accepted is unchanged. A level
+    # rung whose head carries no levels is skipped: it would be its base rung asked twice.
+    ("rootL", ""),
+    ("fixL", _FIX),
+    ("explicitL", _FIX + "set_option pp.explicit true\n"),
 )
 RUNGS: Final[tuple[str, ...]] = tuple(name for name, _ in LADDER)
+#: Rungs whose probe instantiates the constant's universe levels from the `#check` head.
+LEVEL_RUNGS: Final[frozenset[str]] = frozenset({"rootL", "fixL", "explicitL"})
 
 #: Where a level blob can START: the sort former `Type`/`Sort`, or the `.{…}` level-application
 #: syntax. Both are bounded by an identifier boundary, and the lookarounds are not decoration —
@@ -271,7 +285,8 @@ def drop_instance_names(ty: str) -> str:
     return _INST.sub("[", ty)
 
 
-def probe_command(ty: str, name: str = "", *, binder: str = PROBE_BINDER) -> str:
+def probe_command(ty: str, name: str = "", *, binder: str = PROBE_BINDER,
+                  levels: Sequence[str] = ()) -> str:
     """The check a rendering has to pass. With `name`, it is a DEFEQ check and not a parse check.
 
     `example : β := @name` asks Lean whether the premise's own constant inhabits the rendered type —
@@ -290,11 +305,17 @@ def probe_command(ty: str, name: str = "", *, binder: str = PROBE_BINDER) -> str
     "failed to compile definition, consider marking it as 'noncomputable'", which says nothing
     whatever about whether the rendering was right. The modifier stops the code generator; the
     elaborator, which is what is being asked, runs either way.
+
+    With `levels` (the `LEVEL_RUNGS`), the constant is written `@name.{l₁, …}` and every level is
+    declared too — a level the type never mentions (`Small.{u_1, u_2} : Type u_2 → Prop`) still has
+    to be bound for the instantiation to name it.
     """
     us = universe_vars(ty)
+    us = us + [lv for lv in levels if lv not in us]
     head = f"universe {' '.join(us)}\n" if us else ""
     if name:
-        return f"{head}noncomputable example : {ty} := @{name}"
+        inst = f".{{{', '.join(levels)}}}" if levels else ""
+        return f"{head}noncomputable example : {ty} := @{name}{inst}"
     return f"{head}example ({binder} : {ty}) : True := trivial"
 
 
@@ -365,6 +386,15 @@ class HypStats:
 
 
 def _first_type(result: Any, name: str) -> str:
+    return _check_reply(result, name)[0]
+
+
+#: A universe level NAME on a `#check` head (`u_1`, `v`, `u'`); anything else — `0`, `u+1`,
+#: `max u v` — is not a parameter list and the head is not instantiated from it.
+_LEVEL_NAME: Final[re.Pattern[str]] = re.compile(r"^[A-Za-z_][A-Za-z0-9_₀-₉']*$")
+
+
+def _check_reply(result: Any, name: str) -> tuple[str, tuple[str, ...]]:
     """The type out of a `#check @name` reply.
 
     Scans every message rather than taking the first: a deprecated declaration answers with a
@@ -375,6 +405,16 @@ def _first_type(result: Any, name: str) -> str:
     type — `Cardinal.{u_1} : Type (u_1 + 1)`, where the level appears only in the result — Lean
     prints them on the head and drops the `@`. Refusing that head cost 47 of 110,181 cited premises
     on the first full pass, recorded as "not in the environment" when they were nothing of the kind.
+
+    Nor is the head always the name asked for: an `export`ed constant prints under its alias —
+    `#check @MeasureTheory.MeasureSpace.volume` answers `@MeasureTheory.volume : …`, and
+    `Lean.Meta.MetaM` answers `Lean.MetaM : …`. Requiring the exact name refused those replies and
+    recorded "no #check reply" for 111 names over 4,479 corpus_v5c rows (2026-09-26, pass 2) that
+    Lean had answered at once. The head is accepted when its LAST piece is the name's: the command
+    asked about one constant and the reply is about it, and nothing is trusted on that basis — the
+    type is still verified by `probe_command` against `@name`, the real name.
+
+    Returns `(type, head levels)`; the levels are what `LEVEL_RUNGS` instantiate.
     """
     for m in (getattr(result, "messages", None) or ()):
         data = " ".join(str(m.get("data", "")).split())
@@ -382,15 +422,20 @@ def _first_type(result: Any, name: str) -> str:
         if not sep:
             continue
         head = head.lstrip("@").strip()
+        levels: tuple[str, ...] = ()
         # The level list is stripped BEFORE the no-spaces check, because a multi-level head is
         # written `Cardinal.lift.{u_1, u_2}` — the space after the comma is inside the head.
         if head.endswith("}") and ".{" in head:
+            blob = head[head.rindex(".{") + 2:-1]
             head = head[:head.rindex(".{")]
+            parts = tuple(x.strip() for x in blob.split(","))
+            if all(_LEVEL_NAME.match(x) for x in parts):
+                levels = parts
         if " " in head:
             continue
-        if head in (name, name.split(".")[-1]):
-            return rest.strip()
-    return ""
+        if head == name or head.split(".")[-1] == name.split(".")[-1]:
+            return rest.strip(), levels
+    return "", ()
 
 
 #: The marker Lean prints for a name the current scope cannot write.
@@ -410,10 +455,15 @@ def render_one(session: Any, envs: Mapping[str, int], name: str, *, compact: boo
         if env is None:
             continue
         rr = session.run(f"#check @{name}", env=env, timeout_s=timeout_s)
-        ty = _first_type(rr, name)
+        ty, levels = _check_reply(rr, name)
         if not ty:
             last = "no #check reply"
             continue
+        if rung in LEVEL_RUNGS:
+            if not levels:
+                continue
+        else:
+            levels = ()
         # The compacted form is tried FIRST because it is the one we would rather ship; if it does
         # not elaborate the printed form is used, so compaction can never cost coverage.
         cands = ([(drop_instance_names(ty), True)] if compact and _INST.search(ty) else [])
@@ -426,7 +476,8 @@ def render_one(session: Any, envs: Mapping[str, int], name: str, *, compact: boo
             last = "inaccessible name (✝) in the printed type"
             continue
         for cand, is_compact in cands:
-            r2 = session.run(probe_command(cand, name), env=env, timeout_s=timeout_s)
+            r2 = session.run(probe_command(cand, name, levels=levels), env=env,
+                             timeout_s=timeout_s)
             if r2.ok and not r2.errors:
                 return (HypRendering(name=name, rung=rung, hyp_type=cand,
                                      universes=tuple(universe_vars(cand)), compact=is_compact), "")
