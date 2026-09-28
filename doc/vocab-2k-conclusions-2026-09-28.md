@@ -19,6 +19,9 @@ cited as it stood at its last write, 2026-09-27 12:04:59Z. Its claim-by-claim se
 `PROPOSALS.md`, `SYNTHESIS.md` and round 2 did not exist then. When that KB closes, §6 and §7 are
 the parts to revisit.
 
+**§11 was added the same day.** It reviews the Emergent Mind topic page on dynamic tokenization
+and changes no conclusion.
+
 **Evidence tags.**
 
 | tag | meaning |
@@ -30,6 +33,8 @@ the parts to revisit.
 | `[r]` | a ruling or a constitutional article |
 | `[c]` | a fact about the code |
 | `[x]` | this document's synthesis; not a finding |
+| `[abs]` | read in the primary paper's abstract only; the body was not read (§11) |
+| `[web]` | only in a secondary web summary; not verified against the primary paper (§11) |
 
 Citations have the form `ALIAS:line`, with the aliases defined in §2.
 
@@ -95,6 +100,11 @@ Citations have the form `ALIAS:line`, with the aliases defined in §2.
      (EXP:132).
 10. **Nothing here shows that a model proves more.** The only test is a matched training pair, and
     the constitutional 2k arm has not yet been built on a shard (§10).
+11. **Dynamic tokenization (§11) changes nothing, and it points in one direction.**
+    - SCMD's pointer tokens are already a per-example vocabulary whose embeddings are computed from
+      the premises.
+    - Any further adaptive segmentation belongs on the side the model reads, the encoder memory.
+      There, packing is the cheaper lever.
 
 ## 2. Sources
 
@@ -121,6 +131,8 @@ refer to the file at the stated revision.
 | **EXP**, **OVW** | the experiment register and the overview | `origin/worktree-bridge-cse_01MWnr7P9aoG8FtaARUVwBjy` @ `15bf879` : `plan/EXPERIMENTS.md`, `doc/experiments-overview.md` | pushed, not merged |
 | **GT** | GraphTokennizer's tokenizer grounding: alphabet trap, NFKC, lexer pre-tokenization | `/home/maxbrain/GraphTokennizer/doc/tokenizer-grounding.md` | untracked (2026-09-13) |
 | **M** | model code, schemas and FLOP model | `origin/main` @ `856e3a4` (this document's base) | pushed |
+| **EM** | "Dynamic Tokenization Strategies", an AI-generated Emergent Mind topic page summarising 12 papers (§11) | https://www.emergentmind.com/topics/dynamic-tokenization-strategies | web, updated 2026-01-26, fetched 2026-09-28 |
+| **arXiv** | primary abstracts checked for §11: 2411.18553, 2507.12720, 2505.14178, 2105.12410, 2010.02534 | `https://arxiv.org/abs/<id>` | read 2026-09-28 |
 
 ## 3. Three meanings of "2k", plus the v5b refit
 
@@ -574,7 +586,7 @@ still be decided or measured.
 |---|---|---|
 | D13 | Spend the freed 7.34M on depth, or keep 39.9M? Decide it with a ladder at pilot scale, not by default | N1, N8 |
 | D14 | Test a joint last encoder layer (LUMEN) as a candidate arm? | N9 |
-| D15 | Untie the input and output embeddings? | V5B:417-420; KB:91-94 |
+| D15 | Untie the input and output embeddings? A separate input (read-side) table is also where adaptive segmentation could act (§11) | V5B:417-420; KB:91-94; §11 |
 | D16 | Re-derive the R9 bands at `K/(V+K)` ≈ 0.03 | N7 |
 
 **Housekeeping**
@@ -590,7 +602,7 @@ still be decided or measured.
 ## 10. What would test these conclusions (cheapest first)
 
 None of these is registered in `plan/EXPERIMENTS.md`. The instrument column is this document's
-reading `[x]`.
+reading `[x]`. Rows 1–7 run cheapest first; rows 8–9 come from §11.
 
 | # | measurement | host | instrument |
 |---|---|---|---|
@@ -601,6 +613,103 @@ reading `[x]`.
 | 5 | Throughput of premise packing plus length and K bucketing under `torch.compile` (N3's open risk) | node1 GPU | partial: `arch_bench` has the packed-equivalent shape; real `cu_seqlens` packing does not exist |
 | 6 | A depth ladder at pilot scale, V = 2,048, iso-parameter (D13) | node1 GPU | partial: `tools/sweep.py`'s `arch` batch runs at micro scale |
 | 7 | **A matched training pair**: constitutional 2,048 against ms16k, at equal geometry and budget, on verified pass@32. The only test of whether any of this proves more | node1 GPU | none: needs `VOCAB_SIZES`, the artifact and a shard (T13) |
+| 8 | Extend TT's merge ladder beyond 900 on a statement-only (read-side) table, to 2k / 4k / 8k merges, and measure whether target and premise lengths keep falling (§11) | CPU | probably ready: `tools/measure/type_tok.py bpe --train-on stmt --merges …` (TT:113-118); never run above 900 |
+| 9 | Permute order-free spans in proofs every epoch (for example a `simp only […]` list), as SCMD already permutes slots (§11) | node1 GPU | none |
+
+## 11. Addendum: dynamic tokenization (the Emergent Mind topic page)
+
+**The source.** EM is an AI-generated summary of 12 papers, so it is a secondary source. Two rules
+follow:
+- A figure is quoted below only if the primary abstract carries it (`[abs]`). Anything else is
+  marked `[web]`.
+- Five primary abstracts were read on arXiv on 2026-09-28 (§2).
+
+One of the twelve papers is already in the project's libraries: `singh2024tokenization` (arXiv
+2402.14903, KB T3). The other eleven are new to the project. Venues are as the arXiv comments
+state them.
+
+**Language-model methods, and what transfers to SCMD**
+
+**Retrofitting LMs with dynamic tokenization** (Feher, Vulić and Minixhofer, arXiv 2411.18553, v3
+2025-06-11).
+- What it does: merges subwords per batch in the manner of BPE, and computes each merged token's
+  embedding with a pre-trained hypernetwork.
+- Primary abstract `[abs]`: ">20%" shorter sequences over 14 languages while "degrading
+  performance by less than 2%" with XLM-R; "up to 17%" with Mistral-7B, applied to "pre-filling
+  and scoring" — **not to generation**.
+  EM's "20–40%" and "∼1.7× attention speedup" are `[web]`.
+- For SCMD: SCMD already does this where it matters most.
+  - A pointer token is a per-example vocabulary entry. Its input embedding is computed from its
+    premise, `emb(PREMISE_ID) + ptr_in(pooled[k])` (M `scmd/model/scmd.py:778`), and its logit is
+    a score against that premise (M `scmd/model/scmd.py:824-825`).
+  - Half the output is such tokens (N7).
+  - The paper stops at pre-filling, which is the line SCMD's design also draws. Dynamic entries
+    are safe on what the model reads. What it writes needs a fixed table or a scored candidate
+    set.
+
+**FLEXITOKENS** (Owodunni, Ahia and Kumar, arXiv 2507.12720, ACL Findings 2026).
+- What it does: byte-level LMs with a learned boundary predictor, trained without a fixed
+  compression rate.
+- Primary abstract `[abs]`: "up to 10% point improvements" over BPE on token classification and
+  generative tasks, with less over-fragmentation. EM's "20–50% vs BPE" is `[web]`.
+- For SCMD: it does not transfer to the constitutional arm. There, token boundaries are fixed by
+  rule: Article 1's one token per constant, and T2L's line boundaries for span masking (T4, T12).
+  Learned boundaries would produce a different corpus.
+
+**Joint optimisation of tokenization and the downstream model** (Hiraoka et al., arXiv 2105.12410,
+Findings of ACL 2021).
+- What it does: trains the tokenizer on the downstream model's loss.
+- Primary abstract `[abs]`: it improves text classification in 3 languages and MT on 8 language
+  pairs. The abstract gives no figures.
+- For SCMD: a lead for choosing the ~900 templates by model loss instead of frequency. TT found the
+  lever is "what a merge may contain" (TT:62-63). Choosing merges by loss is untested.
+
+**Tokenization constraints on symbolic reasoning** (Zhang et al., arXiv 2505.14178).
+- What it claims: BPE merges obscure "atomic reasoning units", and "atomically-aligned formats
+  unlock strong generalization".
+- Primary abstract `[abs]`: prompt-format experiments on GPT-4o-mini and o1. The abstract gives no
+  figures.
+- For SCMD: weak support for T3 and T9 (atomic lexemes, digits spelled). It is also a caution on
+  D1: a template fuses a tactic word with the syntax after it, though it never splits a name or
+  crosses a line. The evidence is prompting of frontier API models, not tokenizer training.
+
+**Korean tokenization study** (Park et al., arXiv 2010.02534, AACL-IJCNLP 2020).
+- What it does: compares segmentations for Korean.
+- Primary abstract `[abs]`: morphological segmentation followed by BPE works best on MT and four
+  NLU sets; plain BPE wins on KorQuAD.
+- For SCMD: the analogue of T3's order, the language's own lexer first and merges second.
+
+**Other modalities** (ElasticTok, MSViT and LaVIT in vision; MergeDNA in genomics; EHR; Todyformer
+on graphs). These vary the token count per example or per region. They were not checked. The
+shared idea, spending tokens where the content is, is SCMD's length bucketing and packing (N3, N4).
+For SCMD that is a batching change, not a tokenizer change.
+
+**What EM leaves out that the project already holds.** The two dynamic-tokenization results with
+the closest SCMD transfer are in the tokenizer-geometry KB, not on the page. EM cites neither.
+- **Stochastic segmentation.** BPE-dropout (`provilkov2020bpe`, arXiv 1910.13267) helps most on
+  small data. Applied to input and target together it hurts at large data, and it is untested in
+  diffusion or repeated-data settings [lit T1, low] (KB:45-47). A masked denoiser's input and
+  target share one segmentation, so SCMD is the unfavourable case.
+- **Per-epoch re-segmentation of a set-valued context.** Removing it costs ActionPiece
+  (`hou2025actionpiece`) 27% NDCG@10 [lit T2, 4–13M parameters, ≤ 200 epochs] (KB:181-184).
+  SCMD's per-epoch slot permutation is the same idea. The transferable move is to extend it to
+  order-free spans inside proofs.
+
+**Net effect on the conclusions.** No conclusion changes. Three things are added `[x]`.
+1. **Adaptive segmentation belongs on the read side.**
+   - The retrofitting paper applies dynamic merges only where the model reads. SCMD's pointer
+     tokens already make the most frequent output entries per-example.
+   - The one place a coarser, adaptive segmentation could still pay is the encoder memory. The
+     target and the premise types are read, never generated, and the encoder is 63.9% of the
+     pilot's compute (N3). Acting there needs an input table separate from the output one (D15).
+   - TT's measurements bound the gain. A type-specific table at 900 merges beats the joint one by
+     about 1.5 points on types (TT:58-59), and returns are already diminishing at 900 (TT:56).
+   - Packing attacks the same cost without touching the vocabulary.
+   - §10 item 8 is the cheap measurement of how far merges on the read side keep paying.
+2. **Two leads are worth an arm, and both are unmeasured:** templates chosen by model loss
+   (Hiraoka), and per-epoch permutation of order-free spans (ActionPiece; §10 item 9).
+3. **EM is not evidence by itself.** Its headline figures for the two language-model methods are
+   not in the primary abstracts. Cite the primary papers, not the page.
 
 ## Appendix A — re-deriving the `[d★]` figures
 
