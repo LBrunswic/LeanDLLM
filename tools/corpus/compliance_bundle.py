@@ -20,6 +20,7 @@ the build refusing a row is an outcome the constitution cares about (Article 6),
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import multiprocessing as mp
 import os
@@ -35,6 +36,25 @@ from scmd.tok import artifacts  # noqa: E402
 from scmd.tok.pure import PureTokenizer  # noqa: E402
 
 _WANT: set[str] = set()
+
+
+#: The fields of corpus_v5c's module-level `deps_stamp` (`scmd.data.ilean_deps.Stamp.as_dict`): the
+#: boundary rule, the boundary, the digests of the two inputs it was resolved under, and the code
+#: revision — Article 5(a)'s "records the digests of the inputs … and the code revision". A stamp
+#: missing any of them records no boundary, so it digests to None exactly as an absent one does.
+_STAMP_FIELDS = ("rule", "boundary", "occurrences_sha", "ambient_sha", "code_rev")
+
+
+def _boundary_digest(rec: dict[str, Any]) -> str | None:
+    """The boundary digest ONE deps record carries: a `boundary_digest` string, or a complete
+    `deps_stamp` (corpus_v5c) reduced to the sha256 of its canonical JSON. Anything else is None."""
+    if rec.get("boundary_digest"):
+        return str(rec["boundary_digest"])
+    st = rec.get("deps_stamp")
+    if isinstance(st, dict) and all(isinstance(st.get(k), str) and st[k] for k in _STAMP_FIELDS):
+        canon = json.dumps({k: st[k] for k in sorted(st)}, sort_keys=True, ensure_ascii=False)
+        return "deps_stamp:sha256:" + hashlib.sha256(canon.encode("utf-8")).hexdigest()
+    return None
 
 
 def _tokenizer_for(tokenizer_id: str) -> PureTokenizer:
@@ -105,6 +125,42 @@ def _scan_file(path: str, want: set[str], workers: int) -> dict[str, dict[str, A
     return got
 
 
+def join_rows(rows_in: list[tuple[int, str, int | None]],
+              by_ord: dict[int, dict[str, Any]], by_name: dict[str, dict[str, Any]],
+              deps_by_key: dict[tuple[str, str], dict[str, Any]],
+              deps_by_name: dict[str, dict[str, Any]]) -> list[tuple[int, str, dict, dict | None]]:
+    """`(row, name, record, deps record)` for each `(row, name, decl_ord)` a shard shows.
+
+    POSITIONAL when the shard carries provenance (`decl_ord`, the row's index among all of
+    `records.jsonl`'s declarations): the record is the row's OWN, and its deps record is the one
+    keyed `(module, name)`. A name is not a key on this corpus. On corpus_v5c 1,351 names are
+    declared in several FLT environments, and a name-keyed join hands a row another declaration's
+    module, opens and deps (Article 9). Without provenance, the name-keyed join is all there is.
+    """
+    out = []
+    for row, name, ordv in rows_in:
+        if ordv is not None and ordv in by_ord:
+            rec = by_ord[ordv]
+            d = deps_by_key.get((str(rec.get("module") or ""), name))
+        else:
+            rec = by_name.get(name, {})
+            d = deps_by_name.get(name)
+        out.append((row, name, rec, d))
+    return out
+
+
+def _scan_ords(path: str, ords: set[int]) -> dict[int, dict[str, Any]]:
+    """The records of the given declaration ordinals, by one sequential pass (`iter_blocks`)."""
+    from scmd.tok.corpus import iter_blocks
+    got: dict[int, dict[str, Any]] = {}
+    for d in iter_blocks(path, with_ord=True):
+        o = int(d["_decl_ord"])
+        if o in ords:
+            got[o] = {"module": d.get("module", ""), "source_name": d.get("source_name", ""),
+                      "opens": d.get("opens") or [], "prefix_source": d.get("prefix_source") or ""}
+    return got
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     for k in ("subset", "shard", "records", "deps", "out"):
@@ -134,40 +190,50 @@ def main() -> int:
     reader = ShardReader(a.shard, check_geometry=False)
 
     records = _scan_file(a.records, want, a.workers)
+    ords = reader.decl_ords()
+    shown = [(i, n, None if ords is None else int(ords[i]))
+             for i, n in enumerate(reader.decls) if n in want]
+    by_ord = _scan_ords(a.records, {o for _, _, o in shown if o is not None}) if ords is not None else {}
     deps: dict[str, dict[str, Any]] = {}
-    boundary_digest = None
+    deps_by_key: dict[tuple[str, str], dict[str, Any]] = {}
+    digest_by_key: dict[tuple[str, str], str | None] = {}
+    digest: dict[str, str | None] = {}
     with open(a.deps, encoding="utf-8") as f:
         for line in f:
             if not any(w in line for w in want):
                 continue
             r = json.loads(line)
+            line_digest = _boundary_digest(r)
             for d in r.get("decls", ()):
                 if d["full_name"] in want:
                     deps[d["full_name"]] = d
-                    boundary_digest = r.get("boundary_digest", boundary_digest)
+                    # The digest of the record the deps came from, never another line's.
+                    digest[d["full_name"]] = _boundary_digest(d) or line_digest
+                    key = (str(d.get("module") or r.get("module") or ""), d["full_name"])
+                    deps_by_key[key] = d
+                    digest_by_key[key] = _boundary_digest(d) or line_digest
 
     rows: list[dict[str, Any]] = []
     found: set[str] = set()
-    for i, name in enumerate(reader.decls):
-        if name not in want:
-            continue
+    for i, name, rec, d in join_rows(shown, by_ord, records, deps_by_key, deps):
         found.add(name)
         ex = reader.example(i)
         proof, n_ptr = _decode(tok, [int(x) for x in ex["proof"]], vocab)
         target, _ = _decode(tok, [int(x) for x in ex["target"]], vocab)
-        rec = records.get(name, {})
-        d = deps.get(name)
+        dkey = (str(rec.get("module") or ""), name)
         rows.append({
             "row": i, "name": name, "classes": member_class[name],
             "module": rec.get("module", ""), "source_name": rec.get("source_name", ""),
             "opens": rec.get("opens", []), "prefix_source": rec.get("prefix_source", ""),
             "target": target, "proof": proof, "n_pointers": n_ptr,
             "deps": None if d is None else list(d.get("deps", [])),
-            "deps_boundary_digest": None if d is None else d.get("boundary_digest", boundary_digest),
+            "deps_boundary_digest": (None if d is None else
+                                     digest_by_key.get(dkey, digest.get(name))),
         })
     body = {"subset_sha256": subset["sha256"], "corpus_id": manifest["corpus_id"],
             "shard": str(a.shard), "records": str(a.records), "deps": str(a.deps),
             "declared_ambient": sorted(set(declared)), "declared_ambient_source": str(a.ambient),
+            "join": "decl_ord" if ords is not None else "name",
             "rows": rows, "absent": sorted(want - found),
             "no_record_found": sorted(n for n in found if n not in records)}
     Path(a.out).parent.mkdir(parents=True, exist_ok=True)
