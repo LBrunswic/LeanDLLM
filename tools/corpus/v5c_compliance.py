@@ -68,8 +68,12 @@ def main() -> int:
     ap.add_argument("--deps", type=Path, default=Path("/data/scmd/data/v5c/deps_ilean_v5c.jsonl"))
     ap.add_argument("--ambient", type=Path,
                     default=Path(__file__).resolve().parents[2] / "config/sources/v5c-ambient.json")
-    ap.add_argument("--names", type=Path, default=Path("/data/scmd/lean/env_names_v1.flt_p2m.tsv"),
-                    help="the env-names table the suite resolves against")
+    ap.add_argument("--names", type=Path, default=Path("/data/scmd/lean/env_names_v5_mathlib.tsv"),
+                    help="the env-names table the suite resolves against: the compliance subset's own "
+                         "`inputs.names` (mathlib db584cd6 / v4.33.1)")
+    ap.add_argument("--terms", type=Path,
+                    default=Path("/data/scmd-bench/reports/mathlib-compliance.terms.json"),
+                    help="scmd-bench's kernel terms report for the subset (Article 3's term half)")
     ap.add_argument("--workers", type=int, default=12)
     ap.add_argument("--out", type=Path, required=True)
     a = ap.parse_args()
@@ -78,23 +82,31 @@ def main() -> int:
     work.mkdir(parents=True, exist_ok=True)
     bundle = work / "bundle.json"
     env = dict(os.environ, PYTHONNOUSERSITE="1")
+    # the bundle builder takes the declared ambient list as a flat JSON list of exact names; the
+    # corpus spec carries each name with its reason (`scmd.data.ilean_deps.load_ambient` reads both)
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+    from scmd.data.ilean_deps import load_ambient
+    names, amb_sha = load_ambient(a.ambient)
+    flat = work / "ambient_list.json"
+    flat.write_text(json.dumps(sorted(names)) + "\n", encoding="utf-8")
     commit = subprocess.run(["git", "-C", str(a.constitution), "rev-parse", "HEAD"],
                             capture_output=True, text=True, check=True).stdout.strip()
     cmd = [PY, "tools/corpus/compliance_bundle.py",
            "--subset", "tests/fixtures/compliance_subset.json", "--shard", str(a.shard),
-           "--records", str(a.records), "--deps", str(a.deps), "--ambient", str(a.ambient),
+           "--records", str(a.records), "--deps", str(a.deps), "--ambient", str(flat),
            "--workers", str(a.workers), "--out", str(bundle)]
     subprocess.run(cmd, cwd=a.constitution, env=env, check=True)
     xml = work / "junit.xml"
     env.update(SCMD_COMPLIANCE_BUNDLE=str(bundle), SCMD_COMPLIANCE_NAMES=str(a.names),
-               SCMD_TIERS="unit,measure")
+               SCMD_COMPLIANCE_TERMS=str(a.terms), SCMD_TIERS="unit,measure")
     r = subprocess.run([PY, "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/compliance",
                         f"--junitxml={xml}"], cwd=a.constitution, env=env,
                        capture_output=True, text=True)
     (work / "pytest.log").write_text(r.stdout + r.stderr, encoding="utf-8")
     out = summarise_junit(xml)
     out.update(shard=str(a.shard), bundle=str(bundle), constitution_commit=commit,
-               names=str(a.names), pytest_exit=r.returncode, wall_s=round(time.time() - t0, 1))
+               names=str(a.names), terms=str(a.terms), ambient_sha=amb_sha,
+               pytest_exit=r.returncode, wall_s=round(time.time() - t0, 1))
     a.out.write_text(json.dumps(out, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     print(f"compliance: {out['n_tests']} tests, {out['n_failed']} failed; red articles "
           f"{out['red_articles']} (term half {out['red_term_half']}); wrote {a.out}")
