@@ -39,6 +39,40 @@ U16_MAX = 65535
 _PTR_COLUMNS = ("n_prem_uses", "n_prem_uses_distinct", "n_gold_unpointed")
 
 
+def _distinct_slots(off, ids, V, n, np):
+    """Distinct pointed-at slots per row of one ragged array (pointers are `>= V`)."""
+    isptr = ids >= V
+    where = np.flatnonzero(isptr)
+    slots = ids[where] - V
+    rowof = np.searchsorted(off, where, side="right") - 1
+    return where, slots, rowof
+
+
+def _gold_pointed(r, n, np):
+    """Distinct slots pointed at by the proof OR the target, per row (corpus_v5c, ruling 2).
+
+    On a target-pointer shard a slot only the statement names is pointed in the TARGET, so a gold
+    slot is unpointed only if neither array points at it. Exactly the proof's own count on every
+    older shard, whose target carries no pointer."""
+    V = int(r.manifest.geometry.vocab_size)
+    rows, slots = [], []
+    for arr in ("proof", "target"):
+        off = np.asarray(r._o[arr], dtype=np.int64)
+        ids = np.asarray(r._a[arr], dtype=np.int64)
+        _w, sl, ro = _distinct_slots(off, ids, V, n, np)
+        rows.append(ro)
+        slots.append(sl)
+    ro, sl = np.concatenate(rows), np.concatenate(slots)
+    out = np.zeros(n, dtype=np.int64)
+    if ro.size:
+        order = np.lexsort((sl, ro))
+        rs, ss = ro[order], sl[order]
+        first = np.ones(rs.size, dtype=bool)
+        first[1:] = (rs[1:] != rs[:-1]) | (ss[1:] != ss[:-1])
+        np.add.at(out, rs[first], 1)
+    return out
+
+
 def _pointer_columns(r, n, np):
     """`n_prem_uses`, `n_prem_uses_distinct`, `n_gold_unpointed` in one vectorised pass.
 
@@ -170,8 +204,9 @@ def main() -> int:
     uses, distinct = _pointer_columns(r, n, np)
     cols["n_prem_uses"][:] = np.minimum(uses, U16_MAX)
     cols["n_prem_uses_distinct"][:] = np.minimum(distinct, U16_MAX)
+    # unpointed = gold slots neither the proof nor the target points at (`_gold_pointed`)
     cols["n_gold_unpointed"][:] = np.minimum(
-        np.maximum(np.diff(off["premise_len"]) - distinct, 0), U16_MAX)
+        np.maximum(np.diff(off["premise_len"]) - _gold_pointed(r, n, np), 0), U16_MAX)
 
     out = Path(args.out) if args.out else shard / "metrics.u16"
     np.stack([cols[c] for c in COLUMNS], axis=1).astype("<u2").tofile(out)
