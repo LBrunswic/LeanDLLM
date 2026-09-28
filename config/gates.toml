@@ -607,6 +607,29 @@ span_text_exact_frac = 1.0        # zero tolerance: the REPL is its own oracle h
 # |   |       |                        |                      |          | moves (WR-20's question   |
 # |   |       |                        |                      |          | answered by construction) |
 #
+# | 38| S43c  | [S43c] +               | (absent) -> a full    | —        | corpus_v5c's freeze, C7   |
+# |   |       | [S43c.thresholds]      | stanza                | (nothing | of the 2026-09-26 plan.   |
+# |   |       | ADDED 2026-09-28,      |                       | measured | GENUINE PRE-REGISTRATION: |
+# |   |       | before the full build  |                       | on the   | written before the full   |
+# |   |       |                        |                       | full     | v5c build ran; every bound|
+# |   |       |                        |                       | build)   | is quoted beside the mini |
+# |   |       |                        |                       |          | build it was set against. |
+# |   |       |                        |                       |          | C7's `n_resolved_not_in_  |
+# |   |       |                        |                       |          | deps == 0` is split by    |
+# |   |       |                        |                       |          | class because as written  |
+# |   |       |                        |                       |          | it fails by construction  |
+# |   |       |                        |                       |          | (the rule excludes A,     |
+# |   |       |                        |                       |          | self and labels on        |
+# |   |       |                        |                       |          | purpose); only `other` is |
+# |   |       |                        |                       |          | bounded, at zero. The     |
+# |   |       |                        |                       |          | all-class audit rate is   |
+# |   |       |                        |                       |          | report-only: it mixes     |
+# |   |       |                        |                       |          | instrument false positives|
+# |   |       |                        |                       |          | with constants written in |
+# |   |       |                        |                       |          | tactic branches Lean never|
+# |   |       |                        |                       |          | ran, whose treatment is   |
+# |   |       |                        |                       |          | the maintainer's ruling.  |
+#
 # ROWS 27-29 RECORD THE 2026-08-21 DECISIONS taken after S29's terminal numbers were read beside
 # the pilot's (C1 pass@32 +0.011, pass@128 -0.015, ever-solved 58 vs 64 — measured, uncommitted at
 # decision time) and after `doc/graph-tokenizer-wl.md` landed from the GraphTokennizer campaign.
@@ -4995,6 +5018,81 @@ frozen_eval_population_leak_max = 0
 # a partial one.
 hard_negative_coverage_min = 1.0
 hard_negative_cache_is_v5_own = true
+
+[S43c]
+module = "M2"
+title = "the corpus_v5c freeze — BASE is what the source writes, and every refusal is itemised"
+required_tiers = ["unit", "cpu", "measure"]
+required_measurements = ["shard.n_examples", "shard.corpus_id", "v5c.accounting_identity",
+                         "v5c.sufficiency_frac", "v5c.leakage_count", "v5c.unk_rows",
+                         "v5c.max_base_k", "v5c.target_pointers",
+                         "v5c.resolved_not_in_deps_other", "v5c.target_ref_unslotted_other",
+                         "v5c.rows_outside_base_flt_frac", "v5c.rows_outside_base_private_frac",
+                         "v5c.compliance_red_articles", "v5c.frozen_eval_population_leak"]
+do_not_proceed_if = """
+`sufficiency` is below 1.0 or `leakage_max` is exceeded on the full build. Or the accounting
+identity does not hold exactly (a refusal that no itemised counter carries, Article 7). Or
+`resolved_not_in_deps_other_max` or `target_ref_unslotted_other_max` is exceeded: under the .ilean
+deps rule every reference is a slot or an excluded class, so a non-zero `other` means a row was given
+a deps record that is not its own (the 2026-09-27 duplicate-name collision). Or the lexer audit puts
+more than `rows_outside_base_flt_frac_max` of rows outside BASE on an FLT class, which is the defect
+v5c exists to repair. Or the compliance suite was not run on the full bundle at all
+(`compliance_report_only` makes its verdict a record, never an absence).
+"""
+[S43c.thresholds]
+# ── PRE-REGISTERED 2026-09-28, BEFORE THE FULL corpus_v5c BUILD, on the mini gates only ────────
+# The plan (`/data/scmd/handoff/v5c-unblocked-plan-2026-09-26.md`, C7) names these rows: the
+# row-count band, every refusal reason itemised, `n_resolved_not_in_deps == 0`, `unk == 0`, max K
+# <= k_max, target pointers present. The corpus-2 handoff adds the audit bounds (FLT and private
+# outside-BASE <= 0.5%). What the mini builds measured is quoted beside each row so the reader can
+# see what the bound was set against. Nothing here was chosen after seeing the full build.
+#
+# NO ROW-COUNT BAND. P10's rule stands (nothing pins `shard.n_examples`; [S43] says the same):
+# v5c's size is a measurement. v5b's 698,736 is quoted report-only beside it.
+sufficiency = 1.0
+leakage_max = 0
+unk_rows_max = 0                      # --refuse-unk is mandatory (Article 6); mini_D: 0
+k_max = 208                           # the geometry v5b chose; mini_C depth-1 K max 180
+target_pointers_min = 1               # ruling 2: target pointers exist at all; mini_D 4,713/4,984 rows
+# C7's `n_resolved_not_in_deps == 0` FAILS BY CONSTRUCTION as written: the counter includes the
+# references the deps rule excludes ON PURPOSE (a declared-ambient constant, the declaration's own
+# name and auxiliaries, case labels). mini_C: 598 = 331 `inferInstance` + 252 labels + 15 then
+# unclassified, and those 15 were the duplicate-name collision `--deps-by-module` repairs. So the
+# counter is split by class at the call site (`scmd.tok.align.DepAlignment`), and only `other` is
+# bounded. The target side gets the same split. The by-design classes are report-only.
+resolved_not_in_deps_other_max = 0
+target_ref_unslotted_other_max = 0
+# ── THE AUDIT BOUNDS (`tools/corpus/cited_outside_base.py`, a LOWER-BOUND lexer instrument) ────
+# The class v5c repairs is FLT's: v5b put 22.5% of rows outside BASE, 57.8% of FLT flagship
+# solutions. mini_D (4,984 rows, 2026-09-28): FLT-boundary classes 1 row (0.02%, a structure-instance
+# field list the lexer reads as references); private 0; all classes 20 rows (0.40%).
+rows_outside_base_flt_frac_max = 0.005
+rows_outside_base_private_frac_max = 0.005
+# REPORT-ONLY, AND WHY. The all-class rate mixes what the lexer cannot tell apart: (1) instrument
+# false positives (field and named-argument labels, `Γ(X, U)` notation, a local named like a
+# constant, `open X.Y in` read as a constant); (2) constants a proof writes in a tactic branch Lean
+# never elaborated (`first | rfl | simp [c]` after `rfl` closed the goal); (3) constants named inside
+# an `aesop (add ...)` or `grind [...]` argument, which the TACTIC resolves, so `.ilean` holds no
+# reference. THE MAINTAINER RULED ON (3), 2026-09-28: such rows are REFUSED
+# (`--refuse-unrecorded-tactic-args`, counter `n_unrecorded_tactic_arg`), 186 blocks corpus-wide by
+# the pre-build scan (Mathlib 185, P2M 1). (2) is disclosed, measured here and never gated.
+rows_outside_base_frac_report_only = true
+# ── COMPLIANCE (`tests/compliance` on branch corpus/constitution, the full bundle) ──────────────
+# C6/C7 made this THE gate: Articles 1 (proof and target), 2, 3 (source half), 5, 6 and 9 green,
+# Article 4 (canonical locals, deferred to v5d by ruling 6) the one allowed red. IT IS REPORT-ONLY
+# HERE, BY THE MAINTAINER'S DECISION OF 2026-09-28, and the reason is the instrument, not the data.
+# Triaging the mini gate's failures (`/data/scmd/data/v5c/agent_compliance/`), most Article 1/2/3
+# offenders are false positives of the SUITE's lexer. It has no case-label exemption, reads only the
+# first name of a destructuring pattern, cannot see section `variable` binders, reads inside
+# notation, and treats the keyword `inferInstanceAs` (builtin term syntax at v4.33.1) as a constant.
+# Article 5 read a key (`boundary_digest`) nothing writes. The suite's lexer is repaired on
+# corpus/constitution AFTER this freeze. Until then its verdict is recorded with the triage and
+# decides nothing. The lexer-independent rows above stay gated.
+compliance_red_articles_allowed = ["4"]
+compliance_report_only = true
+# The frozen eval populations are forced test-side by the build (`--hold-out-names`); none may
+# train in all three splits ([S43]'s zero, re-measured on v5c).
+frozen_eval_population_leak_max = 0
 
 [S38]
 module = "runs"

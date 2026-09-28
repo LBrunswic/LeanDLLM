@@ -30,7 +30,7 @@ export PYTHONNOUSERSITE = 1
         sync-node1 bootstrap-node1 fleet fleet-check fleet-probe \
         cloud-doctor cloud-profiles cloud-ls cloud-reap cloud-push cloud-push-lean \
         s41-measure report-S41 s42-measure report-S42 \
-        s43-measure report-S43
+        s43-measure report-S43 s43c-measure report-S43c
 
 help:  ## show this help
 	@grep -hE '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) \
@@ -133,6 +133,15 @@ s43-measure: ## S43's rows from the freeze shard's own measurements (node1). REA
 report-S43: ## S43's report. Run `make s43-measure` FIRST — this only emits
 	$(MAKE) report STAGE=S43 MODULE=M2 TIERS=unit,cpu,measure \
 	  MEASUREMENTS=/data/scmd/data/s43_v1/measurements.json GAPS=reports/gaps/S43.json
+
+s43c-measure: ## S43c's rows: the v5c shard, its lexer audit and its compliance run (node1). READ ITS EXIT CODE.
+	@test -n "$(V5C_SHARD)" || { echo "set V5C_SHARD=/data/scmd/shards/corpus_v5c"; exit 2; }
+	$(PY) -m scmd.report.cli s43c-gate --host node1-v5 --shard $(V5C_SHARD) \
+	  --audit $(V5C_SHARD)/audit.json --compliance $(V5C_SHARD)/compliance.json
+
+report-S43c: ## S43c's report. Run `make s43c-measure` FIRST — this only emits
+	$(MAKE) report STAGE=S43c MODULE=M2 TIERS=unit,cpu,measure \
+	  MEASUREMENTS=/data/scmd/data/s43c_v1/measurements.json
 
 report-S2: ## the full S2 evidence chain: corpus measurement, then the suite, then the report
 	$(MAKE) corpus
