@@ -2106,8 +2106,8 @@ def cmd_build(args: argparse.Namespace) -> int:
                               temporal_split_per_source, force_holdout)
     from scmd.lean.corpus import ARTIFACT_DIRS
     from scmd.tok.artifacts import ARTIFACTS, tokenizer_id
-    from scmd.tok.corpus import (declaration_positions, deps_carry_uncertainty, iter_blocks,
-                                 load_deps, load_uncertain)
+    from scmd.tok.corpus import (declaration_positions, deps_carry_uncertainty, deps_union_by_name,
+                                 iter_blocks, load_deps, load_deps_by_module, load_uncertain)
 
     cfg = load_host_config(args.host or None)
     corpus = Path(cfg.corpus_root)
@@ -2120,7 +2120,12 @@ def cmd_build(args: argparse.Namespace) -> int:
     out_dir = Path(args.out) if args.out else Path(cfg.data_root) / SHARD_SUBDIR / BUILD_DIR
 
     t0 = time.time()
-    deps_by_name = load_deps(deps_path)
+    # `--deps-by-module` (corpus_v5c): BASE comes from the row's OWN record, keyed (module, name).
+    # The name-level consumers below (splits, novel premises) read the union over same-named
+    # declarations, the conservative reading (`scmd.tok.corpus.deps_union_by_name`).
+    deps_by_module = bool(getattr(args, "deps_by_module", False))
+    deps_by_key = load_deps_by_module(deps_path) if deps_by_module else None
+    deps_by_name = deps_union_by_name(deps_by_key) if deps_by_key is not None else load_deps(deps_path)
     types, _cited = premise_universe(records, deps_path)
     print(f"deps {len(deps_by_name)} declarations, {len(types)} renderable premises",
           file=sys.stderr, flush=True)
@@ -2236,6 +2241,7 @@ def cmd_build(args: argparse.Namespace) -> int:
     # and its input travel together — one without the other is refused, never defaulted.
     pointer_rules = getattr(args, "pointer_rules", "v1")
     resolved_refs = None
+    ref_flags = None
     resolved_refs_sha = ""
     if getattr(args, "resolved_refs", ""):
         if pointer_rules != "v3":
@@ -2244,13 +2250,17 @@ def cmd_build(args: argparse.Namespace) -> int:
         if not rp.is_file():
             raise SystemExit(f"missing --resolved-refs {rp}")
         import hashlib as _hl
-        from scmd.tok.corpus import load_resolved_refs
+        from scmd.tok.corpus import load_resolved_ref_flags, load_resolved_refs
         resolved_refs_sha = _hl.sha256(rp.read_bytes()).hexdigest()
         resolved_refs = load_resolved_refs(rp)
+        ref_flags = load_resolved_ref_flags(rp)       # classification only (C7), never a label
         print(f"resolved references: {len(resolved_refs)} declarations from {rp} "
               f"(sha256 {resolved_refs_sha[:16]})", file=sys.stderr, flush=True)
     elif pointer_rules == "v3":
         raise SystemExit("--pointer-rules v3 needs --resolved-refs (occurrences.jsonl)")
+    refuse_tactic_args = bool(getattr(args, "refuse_unrecorded_tactic_args", False))
+    if refuse_tactic_args and resolved_refs is None:
+        raise SystemExit("--refuse-unrecorded-tactic-args reads the references in --resolved-refs")
     # corpus_v5c ruling 2: pointers in the TARGET, from the same references' statement half.
     target_refs = None
     target_pointers = bool(getattr(args, "target_pointers", False))
@@ -2263,12 +2273,14 @@ def cmd_build(args: argparse.Namespace) -> int:
     # A`, so the deps file must say it was built against THIS A and THESE references — an unstamped
     # or mismatched deps file is REFUSED here, never warned (Article 5; scmd.data.ilean_deps).
     ambient_sha = ""
+    ambient_names: frozenset[str] = frozenset()
     if getattr(args, "ambient", ""):
         from scmd.data import ilean_deps
         ap_ = Path(args.ambient)
         if not ap_.is_file():
             raise SystemExit(f"missing --ambient {ap_}")
         _amb, ambient_sha = ilean_deps.load_ambient(ap_)
+        ambient_names = frozenset(_amb)
         # Article 2 (test_article2_declared_ambient_is_one_token): a declared-ambient constant is one
         # the model must WRITE, so it must be one token of THIS build's tokenizer — refused, never
         # warned, before anything is read.
@@ -2290,7 +2302,8 @@ def cmd_build(args: argparse.Namespace) -> int:
                            sig_channel=sig_channel, require_deps_record=require_deps_record,
                            only_names_sha=only_names_sha, pointer_rules=pointer_rules,
                            resolved_refs_sha=resolved_refs_sha, ambient_sha=ambient_sha,
-                           target_pointers=target_pointers)
+                           target_pointers=target_pointers, deps_by_module=deps_by_module,
+                           refuse_unrecorded_tactic_args=refuse_tactic_args)
     # The ordered `(name, revision)` list this corpus is drawn from. With one mathlib source this
     # encodes exactly as the single-library form did, so `9831f3a0501bc66a` does not move — asserted
     # by `[S20].legacy_corpus_v2_id` rather than argued. The ambient version is COMPUTED from the
@@ -2377,6 +2390,16 @@ def cmd_build(args: argparse.Namespace) -> int:
     if args.limit:
         import itertools
         blocks = itertools.islice(blocks, args.limit)
+    # `--deps-by-module`: remember each ordinal's (module, name) as the blocks stream past, so the
+    # sufficiency re-read below joins a shard row to its OWN record through `prov`.
+    key_of_ord: dict[int, tuple[str, str]] = {}
+    if deps_by_key is not None:
+        def _keyed(it):
+            for d in it:
+                if d.get("_decl_ord") is not None:
+                    key_of_ord[int(d["_decl_ord"])] = (str(d.get("module") or ""), d["full_name"])
+                yield d
+        blocks = _keyed(blocks)
     st.deps_carry_uncertain = carries
     man = write_shard(out_dir, build_examples(
         blocks, deps_by_name=deps_by_name, types=types, tokenizer=tok, geom=geom, stats=st,
@@ -2390,6 +2413,11 @@ def cmd_build(args: argparse.Namespace) -> int:
         refuse_unk=args.refuse_unk, drop_names=drop_names or None,
         require_deps_record=require_deps_record, keep_names=keep_names,
         pointer_rules=pointer_rules, resolved_refs=resolved_refs, target_refs=target_refs,
+        deps_by_key=deps_by_key, ambient_names=ambient_names, ref_flags=ref_flags,
+        refuse_unrecorded_tactic_args=refuse_tactic_args,
+        # every constant any `.ilean` reference names: what a tactic argument must meet to count
+        referenced_constants=(frozenset(c for m in resolved_refs.values() for c in m.values())
+                              if refuse_tactic_args and resolved_refs is not None else None),
         on_progress=lambda m: print(m, file=sys.stderr, flush=True)), manifest=man, geom=geom)
     print(f"position-impossible: {st.n_self_cite} self-citing + {st.n_below_target} below-target "
           f"blocks dropped, {st.n_position_impossible_deps} deps", file=sys.stderr, flush=True)
@@ -2438,7 +2466,8 @@ def cmd_build(args: argparse.Namespace) -> int:
     if reader.manifest.geometry != geom:
         raise SystemExit(f"read-back geometry {reader.manifest.geometry} is not the one this build "
                          f"used ({geom}) — the shard on disk is not what was just written")
-    suff = sufficiency_violations(reader, deps_by_name)
+    suff = sufficiency_violations(reader, deps_by_name, deps_by_key=deps_by_key,
+                                  key_of_ord=key_of_ord if deps_by_key is not None else None)
 
     # The splits, over the DECLARATIONS that were emitted. A split of ids that are not in the shard
     # would be a partition of nothing.
@@ -2533,7 +2562,8 @@ def cmd_build(args: argparse.Namespace) -> int:
     owner, multi_source = attribute_sources(files_of_decl, srcs)
     per_source = examples_per_source(reader.decls, owner)
     xdup = cross_source_duplicates(reader.decls, owner, multi_source, statements,
-                                   threshold=args.near_dup_threshold)
+                                   threshold=args.near_dup_threshold,
+                                   method=getattr(args, "cross_source_method", "rare_dense"))
     print(f"cross-source: {xdup.count} duplicate pairs over {xdup.n_sources} sources "
           f"({xdup.n_name_collision_pairs} by name + {xdup.n_statement_pairs} by statement; "
           f"statement half ran: {xdup.statement_half_ran}, {xdup.n_statements_read} statements, "
@@ -3091,6 +3121,18 @@ def build_parser() -> argparse.ArgumentParser:
                     help="DROP a block whose name has no deps.jsonl record instead of emitting it "
                          "with an empty BASE (corpus_v5c). Off by default: every published corpus "
                          "was built without it and must stay rebuildable")
+    bd.add_argument("--cross-source-method", choices=("rare_dense", "prefix"), default="rare_dense",
+                    help="how the cross-source statement half searches (same pairs either way; "
+                         "`scmd.data.splits.cross_source_duplicates`). prefix filtering replaces the "
+                         "30 h rare/dense search corpus_v5b paid; a measurement, not corpus identity")
+    bd.add_argument("--refuse-unrecorded-tactic-args", action="store_true",
+                    help="refuse a row whose proof names a constant only inside an aesop/grind "
+                         "argument that no .ilean reference records (maintainer, 2026-09-28); needs "
+                         "--resolved-refs; folds into corpus_id")
+    bd.add_argument("--deps-by-module", action="store_true",
+                    help="look a row's deps up by (module, full_name) instead of by name, where the "
+                         "last record read wins (corpus_v5c: 512 names are declared in several FLT "
+                         "environments with different deps); folds deps_by_module into corpus_id")
     bd.add_argument("--target-pointers", action="store_true",
                     help="label the TARGET too: every constant the statement names becomes a pointer "
                          "to its slot (corpus_v5c ruling 2); needs --resolved-refs; folds "

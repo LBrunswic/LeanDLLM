@@ -284,6 +284,13 @@ class DepAlignment:
     n_resolved_pointed: int = 0
     n_resolved_not_in_deps: int = 0
     n_resolved_overrode_uncertain: int = 0
+    #: `n_resolved_not_in_deps` split by WHY the constant is not a dep (corpus_v5c, C7). The deps rule
+    #: (`scmd.data.ilean_deps.decl_deps`) excludes exactly `ambient` (a member of `A`), `self` (the
+    #: declaration or its own auxiliary), case `label`s and `cont` pieces (after a `.`, which the
+    #: lexer can mistake for an atom start after `⁻¹` or a combining accent), so on a build from
+    #: that rule every other reference is a dep and `other` must be 0. A non-zero `other` is a deps record that is not this
+    #: row's own; the 2026-09-27 mini gate's 15 unclassified references were that shape.
+    resolved_not_in_deps_by_class: dict[str, int] = field(default_factory=dict)
 
     @property
     def n_full(self) -> int:
@@ -452,7 +459,10 @@ def dep_occurrences(proof_source: str, deps: Iterable[str], *,
                     binder_rule: str | None = None,
                     binder_stop_at_colon: bool | None = None,
                     pointer_rules: str = "v1",
-                    resolved_refs: Mapping[tuple[int, int], str] | None = None) -> DepAlignment:
+                    resolved_refs: Mapping[tuple[int, int], str] | None = None,
+                    ambient: frozenset[str] = frozenset(),
+                    own: str = "",
+                    ref_flags: Mapping[tuple[int, int], str] | None = None) -> DepAlignment:
     """Where each dep is written AS A TERM. Textual, deliberately — see the module docstring.
 
     Uses M1's `lean_atoms`, so comments, string literals and dot-notation on a term are handled by
@@ -527,6 +537,7 @@ def dep_occurrences(proof_source: str, deps: Iterable[str], *,
     used_dm = frozenset(_demangle(c) for c in used) if (v2 and used is not None) else None
     n_root = n_proj = 0
     n_res_pointed = n_res_not_dep = n_res_overrode = 0
+    not_dep_by_cls: dict[str, int] = {}
     by_start: dict[int, tuple[int, str]] = {}
     if v3:
         for (rs, re_), c in resolved_refs.items():
@@ -536,8 +547,10 @@ def dep_occurrences(proof_source: str, deps: Iterable[str], *,
         if a.dot_on_term:
             continue
         ref = by_start.get(a.char_start) if v3 else None
+        ref_start = a.char_start
         if ref is None and v3 and a.text.startswith("@"):
             ref = by_start.get(a.char_start + 1)
+            ref_start = a.char_start + 1
         if ref is not None:
             re_, const = ref
             rs = a.char_start
@@ -545,6 +558,14 @@ def dep_occurrences(proof_source: str, deps: Iterable[str], *,
                 rs += len("_root_.")
             if const not in dep_set:
                 n_res_not_dep += 1
+                flag = (ref_flags or {}).get((ref_start, re_))
+                cls = (flag if flag in ("cont", "label")
+                       else "ambient" if const in ambient
+                       else "self" if own and (const == own or const.startswith(own + "."))
+                       else "label" if (_is_alternative_label(proof_source, rs, re_)
+                                        or _is_binding_before_assign(proof_source, rs, re_))
+                       else "other")
+                not_dep_by_cls[cls] = not_dep_by_cls.get(cls, 0) + 1
                 continue
             n_res_pointed += 1
             n_res_overrode += const in unsure
@@ -649,7 +670,8 @@ def dep_occurrences(proof_source: str, deps: Iterable[str], *,
                         n_uncertain=n_uncertain, n_root_prefix=n_root,
                         n_projection_prefix=n_proj, n_resolved_pointed=n_res_pointed,
                         n_resolved_not_in_deps=n_res_not_dep,
-                        n_resolved_overrode_uncertain=n_res_overrode)
+                        n_resolved_overrode_uncertain=n_res_overrode,
+                        resolved_not_in_deps_by_class=not_dep_by_cls)
 
 
 # ══ gold labels ══════════════════════════════════════════════════════════════════════════════════

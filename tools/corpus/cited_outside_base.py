@@ -40,12 +40,18 @@ _G: dict = {}
 
 
 def load_context(shard: Path, atlas: Path | None, deps: Path | None, n: int, *,
-                 by_name: bool = False) -> list[pa.RowContext]:
+                 by_name: bool = False, records: Path | None = None,
+                 reader: ShardReader | None = None) -> list[pa.RowContext]:
     """One `RowContext` per shard row, positionally — `decls.txt` repeats names, so never by name.
 
     `by_name` is the NAMED DEGRADATION for a shard with no atlas of its own (a mini build): the
     context is borrowed from another shard's atlas by declaration name, first row wins. Wrong on a
-    duplicated name (0.5% of v5b's rows), which is why it is a flag and never a default."""
+    duplicated name (0.5% of v5b's rows), which is why it is a flag and never a default.
+
+    `records` makes the MODULE exact without an atlas: each row's `decl_ord` (the shard's `prov`)
+    is joined to `records.jsonl`, and the module found there overrides the atlas's. A shard built
+    with `--deps-by-module` (its manifest says so) then reads each row's OWN deps record, keyed
+    (module, name), which is how the build chose its BASE."""
     mods = [""] * n
     groups = ["ALL"] * n
     splits = [-1] * n
@@ -70,12 +76,32 @@ def load_context(shard: Path, atlas: Path | None, deps: Path | None, n: int, *,
             for row, _decl, lib, role, mod, sf in q:
                 if 0 <= row < n:
                     mods[row], groups[row], splits[row] = mod or "", f"{lib}/{role}", int(sf)
+    if records is not None:
+        from scmd.tok.corpus import iter_blocks
+        ords = reader.decl_ords() if reader is not None else None
+        if ords is None:
+            raise SystemExit("--records joins rows through `prov`, and this shard carries none")
+        row_of = {int(o): i for i, o in enumerate(ords)}
+        for d in iter_blocks(records, with_ord=True):
+            i = row_of.get(int(d["_decl_ord"]))
+            if i is not None:
+                mods[i] = str(d.get("module") or "")
+    by_module = bool(reader is not None and
+                     (reader.manifest.extra or {}).get("deps_by_module"))
+    if by_module and records is None and not (atlas is not None and atlas.is_file() and not by_name):
+        raise SystemExit("this shard was built --deps-by-module: give --records (or its own atlas) "
+                         "so each row's module, and so its deps record, is exact")
     deps_of: dict[str, tuple[str, ...]] = {}
+    deps_by_key: dict[tuple[str, str], tuple[str, ...]] = {}
     if deps is not None:
-        from scmd.tok.corpus import load_deps     # the build's own reader: name-keyed, last wins
-        deps_of = load_deps(deps)
+        from scmd.tok.corpus import load_deps, load_deps_by_module
+        if by_module:
+            deps_by_key = load_deps_by_module(deps)     # the build's own keying (corpus_v5c)
+        else:
+            deps_of = load_deps(deps)     # the build's own reader: name-keyed, last wins
     return [pa.RowContext(module=mods[i], group=groups[i], split_file=splits[i],
-                          deps=deps_of.get(names[i], ())) for i in range(n)]
+                          deps=(deps_by_key.get((mods[i], names[i]), ()) if by_module
+                                else deps_of.get(names[i], ()))) for i in range(n)]
 
 
 def _work(rows: list[int]) -> list[tuple[int, int, list]]:
@@ -96,6 +122,10 @@ def main() -> int:
                     help="the premise boundary to audit against; v5: Mathlib.,P2M.,Definitions.,Theorems.")
     ap.add_argument("--atlas", type=Path, help="default: <shard>/atlas.sqlite when present")
     ap.add_argument("--deps", type=Path, help="the deps.jsonl the shard was built from")
+    ap.add_argument("--records", type=Path,
+                    help="records.jsonl the shard was built from: each row's module is read through "
+                         "its decl_ord (exact on duplicated names; needed for a --deps-by-module "
+                         "shard without an atlas of its own)")
     ap.add_argument("--atlas-by-name", action="store_true",
                     help="borrow --atlas's context by declaration NAME (a mini build has no atlas "
                          "of its own; wrong on duplicated names, so never the default)")
@@ -117,7 +147,8 @@ def main() -> int:
               u=NameUniverse.load(a.names, premise_prefixes=prefixes))
     n = len(reader)
     atlas = a.atlas or (a.shard / "atlas.sqlite")
-    _G["ctx"] = load_context(a.shard, atlas, a.deps, n, by_name=a.atlas_by_name)
+    _G["ctx"] = load_context(a.shard, atlas, a.deps, n, by_name=a.atlas_by_name,
+                             records=a.records, reader=reader)
     rows = list(range(n))
     if a.sample and a.sample < n:
         rows = sorted(random.Random(a.seed).sample(rows, a.sample))

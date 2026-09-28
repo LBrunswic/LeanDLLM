@@ -114,6 +114,10 @@ DROP_COUNTERS: Final[tuple[tuple[str, str], ...]] = (
     # corpus_v5c's target pointers (ruling 2, 2026-09-26), INERT unless target refs are supplied.
     ("n_target_no_source", "with no source statement to carry target pointers"),
     ("n_target_label_error", "whose target could not be labelled"),
+    # corpus_v5c, the maintainer's ruling of 2026-09-28: a row whose proof names a constant only
+    # inside an `aesop`/`grind` argument that no `.ilean` reference records is REFUSED. INERT until
+    # `--refuse-unrecorded-tactic-args` is passed.
+    ("n_unrecorded_tactic_arg", "naming a constant only inside an aesop/grind argument no reference records"),
 )
 
 
@@ -158,6 +162,7 @@ class BuildStats:
     #: raised, pointer tokens emitted into targets, and statement references to a constant with no
     #: slot (a declared-ambient member, or the declaration's own auxiliary).
     n_target_no_source: int = 0
+    n_unrecorded_tactic_arg: int = 0
     n_target_label_error: int = 0
     n_target_pointers: int = 0
     n_target_ref_unslotted: int = 0
@@ -167,6 +172,11 @@ class BuildStats:
     #: left written.
     n_resolved_pointed: int = 0
     n_resolved_not_in_deps: int = 0
+    #: corpus_v5c C7: the two counts split by WHY a reference is not a slot (`ambient`, `self`,
+    #: `label`, `other`; `scmd.tok.align.DepAlignment`). Built from the `.ilean` deps rule, every
+    #: class but `other` is excluded by design, so `other` is the pre-registered zero.
+    resolved_not_in_deps_by_class: dict[str, int] = field(default_factory=dict)
+    target_ref_unslotted_by_class: dict[str, int] = field(default_factory=dict)
     n_resolved_overrode_uncertain: int = 0
     n_label_error: int = 0
     n_premise_truncated: int = 0
@@ -270,6 +280,8 @@ class BuildStats:
     n_solvable: int = 0
     n_gold_slots: int = 0
     n_unpointed_gold_slots: int = 0
+    #: the same count before target pointers existed: slots no PROOF pointer names (report-only)
+    n_unpointed_gold_slots_proof_only: int = 0
     #: P2, and the ONLY criterion `doc/corpus-quality-criteria.md` makes a refusal rather than a cap:
     #: a row whose proof carries a character the tokenizer cannot represent is not recoverable from
     #: its own encoding and can never verify, so it has no training value at any sampling rate.
@@ -368,6 +380,11 @@ def build_examples(blocks: Iterator[Mapping[str, Any]], *, deps_by_name: Mapping
                    pointer_rules: str = "v1",
                    resolved_refs: Mapping[tuple[str, str], Mapping[tuple[int, int], str]] | None = None,
                    target_refs: Mapping[tuple[str, str], Sequence[tuple[int, int, str]]] | None = None,
+                   deps_by_key: Mapping[tuple[str, str], Sequence[str]] | None = None,
+                   ambient_names: frozenset[str] = frozenset(),
+                   ref_flags: Mapping[tuple[str, str], Mapping[tuple[int, int], str]] | None = None,
+                   refuse_unrecorded_tactic_args: bool = False,
+                   referenced_constants: frozenset[str] | None = None,
                    on_progress: Callable[[str], None] | None = None) -> Iterator[Example]:
     """One example per parsed block that can be presented in full. Streams; holds no corpus.
 
@@ -467,12 +484,39 @@ def build_examples(blocks: Iterator[Mapping[str, Any]], *, deps_by_name: Mapping
                                "a proof is not an example ([S21].emitted_sorry_count_max = 0)")
             continue
 
-        if require_deps_record and name not in deps_by_name:
+        # `deps_by_key` (corpus_v5c, `--deps-by-module`): the row's OWN record, keyed (module, name).
+        # A name declared in several environments has one record per module, and `deps_by_name`
+        # would hand this row whichever was read last (`scmd.tok.corpus.load_deps_by_module`).
+        if deps_by_key is not None:
+            dkey = (str(decl.get("module") or ""), name)
+            has_record, deps = dkey in deps_by_key, list(deps_by_key.get(dkey, ()))
+        else:
+            has_record, deps = name in deps_by_name, list(deps_by_name.get(name, ()))
+        if require_deps_record and not has_record:
             stats.n_no_deps_record += 1
             _note(stats, name, "no deps record: its BASE was never computed, so an empty one would "
                                "be a claim nobody measured (corpus_v5c, --require-deps-record)")
             continue
-        deps = list(deps_by_name.get(name, ()))
+        if refuse_unrecorded_tactic_args and resolved_refs is not None:
+            # The ruling of 2026-09-28: a constant named only inside `aesop (add ...)` or
+            # `grind [...]` is resolved by the tactic, never by the elaborator, so `.ilean` holds
+            # no reference, BASE holds no slot, and the model would see the name spelled out. The
+            # row is refused rather than given a slot from a second source.
+            from scmd.data.ilean_deps import scope_candidates, unrecorded_tactic_args
+            from scmd.lean.deps import local_binders
+            if "aesop" in proof or "grind" in proof:
+                refs = resolved_refs.get((str(decl.get("module") or ""), name), {})
+                opens = tuple(decl.get("opens") or ())
+                known = referenced_constants or frozenset()
+                miss = unrecorded_tactic_args(
+                    proof, [(a, b) for a, b in refs],
+                    local_binders(decl.get("stmt_source") or "", proof),
+                    is_constant=lambda w: any(c in known for c in scope_candidates(w, name, opens)))
+                if miss:
+                    stats.n_unrecorded_tactic_arg += 1
+                    _note(stats, name, f"names {miss[:3]} only inside an aesop/grind argument that "
+                                       "no .ilean reference records (ruling 2026-09-28)")
+                    continue
         stats.n_deps_total += len(deps)
 
         if pos_of is not None and deps:
@@ -520,6 +564,10 @@ def build_examples(blocks: Iterator[Mapping[str, Any]], *, deps_by_name: Mapping
             for s0, e0, c in target_refs.get((decl.get("module") or "", name), ()):
                 if c not in slots:
                     stats.n_target_ref_unslotted += 1
+                    cls = ("ambient" if c in ambient_names
+                           else "self" if (c == name or c.startswith(name + ".")) else "other")
+                    tub = stats.target_ref_unslotted_by_class
+                    tub[cls] = tub.get(cls, 0) + 1
                     continue
                 if tgt_text.startswith("_root_.", s0):
                     s0 += len("_root_.")
@@ -556,12 +604,17 @@ def build_examples(blocks: Iterator[Mapping[str, Any]], *, deps_by_name: Mapping
                              pointer_rules=pointer_rules,
                              resolved_refs=(resolved_refs.get(
                                  (decl.get("module") or "", name), {})
-                                 if resolved_refs is not None else None))
+                                 if resolved_refs is not None else None),
+                             ambient=ambient_names, own=name,
+                             ref_flags=(ref_flags or {}).get((decl.get("module") or "", name)))
         occ = al.occurrences
         stats.n_root_prefix_pointed += al.n_root_prefix
         stats.n_projection_prefix_pointed += al.n_projection_prefix
         stats.n_resolved_pointed += al.n_resolved_pointed
         stats.n_resolved_not_in_deps += al.n_resolved_not_in_deps
+        for cls, k in al.resolved_not_in_deps_by_class.items():
+            stats.resolved_not_in_deps_by_class[cls] = \
+                stats.resolved_not_in_deps_by_class.get(cls, 0) + k
         stats.n_resolved_overrode_uncertain += al.n_resolved_overrode_uncertain
         if unsure:
             stats.n_uncertain_decls += 1
@@ -701,10 +754,16 @@ def build_examples(blocks: Iterator[Mapping[str, Any]], *, deps_by_name: Mapping
         # anything else is an ordinary token. Same definition `example_quality.py` reads off the
         # emitted arrays, so the build's number and the audit's number are comparable by
         # construction rather than by care.
-        pointed = {t - geom.vocab_size for t in ids if t >= geom.vocab_size}
+        # On a target-pointer shard (corpus_v5c, ruling 2) depth 1 includes the constants only the
+        # STATEMENT names, and those slots are pointed in the TARGET. Counting the proof alone read
+        # 0.4375 on mini_C, where the union reads 0.0020. The union is also exact on every older
+        # shard, whose target carries no pointer; the proof-only count is kept beside it.
+        pointed, pointed_proof = pointed_slots(ids, target, geom.vocab_size)
         stats.n_solvable += bool(deps)
         stats.n_gold_slots += len(deps)
         stats.n_unpointed_gold_slots += sum(1 for i in range(len(deps)) if i not in pointed)
+        stats.n_unpointed_gold_slots_proof_only += sum(1 for i in range(len(deps))
+                                                       if i not in pointed_proof)
         stats.n_unk_in_proof += n_p
         stats.n_unk_in_target += n_t
         stats.n_unk_in_premise += n_m
@@ -719,22 +778,46 @@ def build_examples(blocks: Iterator[Mapping[str, Any]], *, deps_by_name: Mapping
                       spans=lspans.pairs, prov=prov)
 
 
+def pointed_slots(proof: Sequence[int], target: Sequence[int],
+                  vocab_size: int) -> tuple[set[int], set[int]]:
+    """`(pointed, pointed_by_the_proof)`: the dep indices a row's labels point at.
+
+    A label `>= vocab_size` is a pointer to dep index `label - vocab_size`. On a target-pointer
+    shard (corpus_v5c, ruling 2) the TARGET carries pointers too, and a slot only the statement names
+    is pointed there. The first set is the union, which equals the proof's own set on every shard
+    whose target carries no pointer."""
+    by_proof = {t - vocab_size for t in proof if t >= vocab_size}
+    return by_proof | {t - vocab_size for t in target if t >= vocab_size}, by_proof
+
+
 def _note(stats: BuildStats, name: str, why: str) -> None:
     if len(stats.drop_examples) < 20:
         stats.drop_examples.append({"decl": name, "why": why[:200]})
 
 
-def sufficiency_violations(reader: Any, deps_by_name: Mapping[str, Sequence[str]]) -> list[str]:
+def sufficiency_violations(reader: Any, deps_by_name: Mapping[str, Sequence[str]], *,
+                           deps_by_key: Mapping[tuple[str, str], Sequence[str]] | None = None,
+                           key_of_ord: Mapping[int, tuple[str, str]] | None = None) -> list[str]:
     """Re-read the SHARD and check every gold dependency is present as a slot.
 
     Not a re-statement of what the builder did: the builder holds the dep list in memory and the
     shard holds token arrays, and this reads the second. §3's sufficiency guarantee is the one
     promise the task makes, so it is verified against the artifact a trainer will actually open.
+
+    `deps_by_key` + `key_of_ord` (corpus_v5c, `--deps-by-module`): a row is joined to its OWN
+    record through its `decl_ord` (the shard's `prov`), because a name is not a key on this corpus.
     """
     bad = []
     for i in range(len(reader)):
         ex = reader.example(i)
-        want = len(deps_by_name.get(ex["decl"], ()))
+        if deps_by_key is not None and key_of_ord is not None:
+            key = key_of_ord.get(ex.get("decl_ord"))
+            if key is None:
+                bad.append(f"{ex['decl']}: no (module, name) key for decl_ord {ex.get('decl_ord')}")
+                continue
+            want = len(deps_by_key.get(key, ()))
+        else:
+            want = len(deps_by_name.get(ex["decl"], ()))
         if len(ex["premises"]) != want:
             bad.append(f"{ex['decl']}: {len(ex['premises'])} slots for {want} gold deps")
     return bad
@@ -812,7 +895,9 @@ def build_config_of(geom: ShardGeometry, *, premise_style: str = SOURCE,
                     pointer_rules: str = "v1",
                     resolved_refs_sha: str = "",
                     ambient_sha: str = "",
-                    target_pointers: bool = False) -> dict[str, Any]:
+                    target_pointers: bool = False,
+                    deps_by_module: bool = False,
+                    refuse_unrecorded_tactic_args: bool = False) -> dict[str, Any]:
     """Everything that can change a single example, folded into `corpus_id`.
 
     `premise_style` is in here because S6 chose between three renderings and the choice changes
@@ -867,6 +952,14 @@ def build_config_of(geom: ShardGeometry, *, premise_style: str = SOURCE,
     if ambient_sha:
         # corpus_v5c: the declared ambient list decides which constants are BASE slots at all.
         cfg["ambient_sha"] = ambient_sha
+    if refuse_unrecorded_tactic_args:
+        # corpus_v5c, ruling 2026-09-28: decides which rows exist, so it is identity.
+        cfg["refuse_unrecorded_tactic_args"] = True
+    if deps_by_module:
+        # corpus_v5c: a row's BASE is its OWN declaration's deps record, keyed (module, name),
+        # not whichever same-named declaration was read last. It moves exactly the rows whose
+        # name another environment also declares, so it is identity, folded only when on.
+        cfg["deps_by_module"] = True
     if target_pointers:
         # corpus_v5c ruling 2: the TARGET carries pointers too — a different label scheme.
         cfg["labels"] = cfg["labels"] + "t"

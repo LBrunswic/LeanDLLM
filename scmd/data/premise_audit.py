@@ -396,8 +396,8 @@ def literal_outside_base(proof_text: str, target_text: str, decl: str, universe:
     relative to an `open` is not found: this is a LOWER bound, and says so in every report.
 
     Not counted: locals (`local_binders` over target and proof), dot-on-term atoms, keyword-shaped
-    tokens, a tactic word at a tactic head, and a name also written in the TARGET — the model can
-    copy that one, so it is not memorisation. `deps`, when given, splits the findings into "no slot
+    tokens, a tactic word at a tactic head, the declaration's own name, and a name also written in
+    the TARGET — the model can copy that one, so it is not memorisation. `deps`, when given, splits the findings into "no slot
     at all" and "slot exists, occurrence left unpointed" (`in_base`), which are different defects:
     the first is BASE, the second is the label builder.
     """
@@ -416,6 +416,11 @@ def literal_outside_base(proof_text: str, target_text: str, decl: str, universe:
             continue                      # `h.symm`: field notation on a local
         r = resolve(a.text, scopes, universe, blocked=frozenset(binders))
         if r is None:
+            continue
+        # The declaration's OWN name is never a premise of itself: a statement names it in its
+        # header and a recursive proof calls it. The target audit flagged 995 of 997 sampled mini_C
+        # rows for this alone (2026-09-27), which is the instrument talking, not the corpus.
+        if r.name == decl:
             continue
         cls = premise_class(r.name, universe)
         if cls is None:

@@ -125,6 +125,124 @@ def decl_deps(row: Mapping[str, Any], ambient: frozenset[str]) -> tuple[list[str
     return list(deps), dropped
 
 
+#: Words of `aesop`'s rule clauses and `grind`'s argument list that are SYNTAX, not rule names.
+_AESOP_CLAUSE_WORDS: Final[frozenset[str]] = frozenset({
+    "add", "erase", "safe", "unsafe", "norm", "simp", "apply", "forward", "destruct", "cases",
+    "constructors", "tactic", "unfold", "cases_patterns", "index", "target", "hyp"})
+_GRIND_ARG_WORDS: Final[frozenset[str]] = frozenset({"usr", "cases", "intro", "ext", "inj", "only"})
+
+
+def _balanced(src: str, i: int, open_: str, close: str) -> int:
+    """Index just past the bracket that closes the one at `src[i]`, or -1."""
+    depth = 0
+    for j in range(i, len(src)):
+        if src[j] == open_:
+            depth += 1
+        elif src[j] == close:
+            depth -= 1
+            if depth == 0:
+                return j + 1
+    return -1
+
+
+def tactic_arg_spans(proof: str) -> list[tuple[int, int, str]]:
+    """`(start, end, tactic)` for every argument region whose rule names Lean resolves INSIDE a tactic.
+
+    Two regions: the rule clauses of `aesop` (`(add ...)`, `(erase ...)`) and the lemma list of
+    `grind` (`grind [...]`, `grind only [...]`, `(disch := grind [...])`). A name written there
+    reaches the elaborator only through the tactic's own lookup, so `.ilean` records it rarely
+    (aesop: 57 of 349 constant uses over Mathlib, 2026-09-28). Other `aesop` clauses
+    (`rule_sets`, `config`) name no constant and are not returned."""
+    import re
+
+    out: list[tuple[int, int, str]] = []
+    for m in re.finditer(r"(?<![\w.'])aesop\??(?![\w'])", proof):
+        i = m.end()
+        while True:
+            while i < len(proof) and proof[i] in " \t\n":
+                i += 1
+            if i >= len(proof) or proof[i] != "(":
+                break
+            j = _balanced(proof, i, "(", ")")
+            if j < 0:
+                break
+            head = proof[i + 1:j - 1].lstrip()
+            if head.startswith(("add", "erase")) and not head.startswith(("adds", "erases")):
+                out.append((i, j, "aesop"))
+            i = j
+    for m in re.finditer(r"(?<![\w.'])grind\??(?![\w'])", proof):
+        i = m.end()
+        while True:
+            while i < len(proof) and proof[i] in " \t\n":
+                i += 1
+            if proof.startswith("only", i) and not (proof[i + 4:i + 5].isalnum()):
+                i += 4
+                continue
+            if i < len(proof) and proof[i] == "(":
+                j = _balanced(proof, i, "(", ")")
+                if j < 0:
+                    break
+                i = j
+                continue
+            break
+        if i < len(proof) and proof[i] == "[":
+            j = _balanced(proof, i, "[", "]")
+            if j > 0:
+                out.append((i, j, "grind"))
+    return out
+
+
+def scope_candidates(written: str, full_name: str, opens: Sequence[str] = ()) -> list[str]:
+    """The full names an identifier written in `full_name`'s proof could denote: itself, itself
+    under each enclosing namespace of the declaration, and itself under each `open`ed namespace.
+    A superset, deliberately: it is used to ask whether ANY constant is meant, never which."""
+    w = written[len("_root_."):] if written.startswith("_root_.") else written
+    out = [w]
+    parts = full_name.split(".")[:-1]
+    for i in range(len(parts), 0, -1):
+        out.append(".".join(parts[:i]) + "." + w)
+    out.extend(f"{o}.{w}" for o in opens if o)
+    return out
+
+
+def unrecorded_tactic_args(proof: str, refs: Iterable[Sequence[Any]],
+                           locals_: frozenset[str] = frozenset(),
+                           is_constant: Callable[[str], bool] | None = None) -> list[str]:
+    """Identifiers written inside `tactic_arg_spans` that `.ilean` recorded NO reference over.
+
+    Such a name is a constant the proof WRITES that no reference records (maintainer's ruling,
+    2026-09-28: such rows are refused, `n_unrecorded_tactic_arg`). Not counted: the clause words
+    above, locals (`locals_`, the caller's over-collecting `local_binders`), field notation on a
+    term, and percentages. `refs` are `(start, end, ...)` reference spans in `proof`'s coordinates.
+
+    `is_constant`, when given, keeps only identifiers that denote SOME constant (the build asks
+    whether `scope_candidates` meets a constant the corpus references). Without it, a `grind`
+    argument that is a term (`grind [show a = b by ring]`) would count `show`, `by`, `_`, `this`
+    and every local as misses: 246 refused blocks corpus-wide, against 50-odd real ones.
+    """
+    from scmd.lean.deps import lean_atoms
+
+    spans = tactic_arg_spans(proof)
+    if not spans:
+        return []
+    covered = [(int(r[0]), int(r[1])) for r in refs]
+    out: list[str] = []
+    for a in lean_atoms(proof):
+        end = a.char_start + len(a.text)
+        if not any(s <= a.char_start and end <= e for s, e, _ in spans):
+            continue
+        if a.dot_on_term or a.text in locals_ or a.text.split(".", 1)[0] in locals_:
+            continue
+        if a.text in _AESOP_CLAUSE_WORDS or a.text in _GRIND_ARG_WORDS:
+            continue
+        if any(s < end and e > a.char_start for s, e in covered):
+            continue
+        if is_constant is not None and not is_constant(a.text):
+            continue
+        out.append(a.text)
+    return out
+
+
 def read_stamps(deps_path: str | Path, *, probe: int = 4096) -> list[dict[str, Any]]:
     """The distinct `deps_stamp`s in the head of a deps file (empty for an unstamped one)."""
     seen: list[dict[str, Any]] = []

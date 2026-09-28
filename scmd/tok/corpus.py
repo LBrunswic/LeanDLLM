@@ -23,7 +23,7 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Callable, Iterator, Mapping
+from typing import Any, Callable, Iterator, Mapping, Sequence
 
 from scmd.common.schemas import K_MAX, LY
 from scmd.tok.align import _field, align_spans, canonical_text, dep_occurrences, gold_labels
@@ -156,6 +156,54 @@ def load_deps(deps_path: str | Path) -> dict[str, tuple[str, ...]]:
     return out
 
 
+def load_deps_by_module(deps_path: str | Path) -> dict[tuple[str, str], tuple[str, ...]]:
+    """`(module, full_name) -> deps`: the key `load_deps` cannot have on a multi-environment corpus.
+
+    corpus_v5's FLT half is thousands of leaf files, each elaborated in its own environment, and one
+    public name is declared in several of them with different bodies. `deps_ilean_v5c.jsonl` has
+    1,351 names over 5,409 declarations, 512 of them with differing deps. `load_deps` keys by name
+    and the LAST record wins, so a row can be presented another declaration's premises. The
+    2026-09-27 mini gate found the `Mathlib.Algebra.Group.Defs` row for `inv_eq_of_mul` holding
+    GroupWithZero's BASE, so its proof spelled `left_inv_eq_right_inv` with no slot.
+
+    One environment declares a name once, so `(module, full_name)` is exact. It is unique over the
+    whole v5c deps file (847,361 keys) and over `canon_v9`'s blocks (703,970). A repeated key whose
+    records disagree is REFUSED: it would mean the file itself is ambiguous, and neither record is
+    better evidence than the other.
+    """
+    out: dict[tuple[str, str], tuple[str, ...]] = {}
+    with Path(deps_path).open("r", encoding="utf-8") as fh:
+        for line in fh:
+            rec = json.loads(line)
+            mod = rec.get("module") or ""
+            for r in (rec.get("decls") or ()):
+                key = (str(r.get("module") or mod), r["full_name"])
+                deps = tuple(r.get("deps") or ())
+                if key in out and out[key] != deps:
+                    raise ValueError(f"{deps_path}: {key} has two deps records that disagree")
+                out[key] = deps
+    return out
+
+
+def deps_union_by_name(by_module: Mapping[tuple[str, str], Sequence[str]]) -> dict[str, tuple[str, ...]]:
+    """`full_name -> deps` for the NAME-level consumers (splits, novel premises, the atlas).
+
+    A name declared once keeps its record exactly, order included. A name declared in several
+    modules gets the union of their deps in first-seen order. That is the conservative reading for
+    every name-level question asked of it: a premise counts as cited if ANY declaration of the
+    name cites it. BASE is never built from this table; `build_examples` reads `by_module`.
+    """
+    out: dict[str, list[str]] = {}
+    for (_mod, name), deps in by_module.items():
+        cur = out.get(name)
+        if cur is None:
+            out[name] = list(deps)
+        else:
+            have = set(cur)
+            cur.extend(d for d in deps if d not in have and not have.add(d))
+    return {k: tuple(v) for k, v in out.items()}
+
+
 def load_uncertain(deps_path: str | Path) -> dict[str, tuple[str, ...]]:
     """`full_name -> deps M1 resolved AMBIGUOUSLY and could not confirm`, for the rewrite filter.
 
@@ -198,6 +246,27 @@ def load_resolved_refs(path: str | Path) -> dict[tuple[str, str], dict[tuple[int
         for line in fh:
             r = json.loads(line)
             out[(r["mod"], r["n"])] = {(int(a), int(b)): c for a, b, c in r["refs"]}
+    return out
+
+
+def load_resolved_ref_flags(path: str | Path) -> dict[tuple[str, str], dict[tuple[int, int], str]]:
+    """`(module, full_name) -> {(start, end): "cont" | "label"}` for the proof references the deps
+    rule excludes by position (`scmd.data.ilean_deps.decl_deps`: `proof_cont`, a piece after a `.`;
+    `proof_label`, a case label). Only flagged references are stored. The build reads it to CLASSIFY
+    a reference that is not a dep (`scmd.tok.align.DepAlignment.resolved_not_in_deps_by_class`),
+    never to decide a pointer: `load_resolved_refs` is unchanged, so no label moves."""
+    out: dict[tuple[str, str], dict[tuple[int, int], str]] = {}
+    with Path(path).open("r", encoding="utf-8") as fh:
+        for line in fh:
+            r = json.loads(line)
+            refs = r["refs"]
+            flags: dict[tuple[int, int], str] = {}
+            for cls, key in (("label", "proof_label"), ("cont", "proof_cont")):
+                for i in r.get(key) or ():
+                    a, b, _c = refs[i]
+                    flags[(int(a), int(b))] = cls
+            if flags:
+                out[(r["mod"], r["n"])] = flags
     return out
 
 

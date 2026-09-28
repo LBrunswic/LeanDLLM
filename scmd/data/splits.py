@@ -812,6 +812,9 @@ class CrossSourceDupResult:
     #: Indexed declarations too lexically common to block on, compared against everything instead.
     #: See `cross_source_duplicates` for why the blocking is complete rather than merely cheap.
     n_dense_indexed: int = 0
+    #: which search found the statement pairs: "rare_dense" (the default) or "prefix". Serialised
+    #: only when it is not the default, so every published summary stays byte-identical.
+    method: str = "rare_dense"
     collisions: list[dict[str, Any]] = field(default_factory=list)
     near_dups: list[dict[str, Any]] = field(default_factory=list)
     wall_s: float = 0.0
@@ -854,7 +857,8 @@ class CrossSourceDupResult:
                 "n_dense_indexed": self.n_dense_indexed,
                 "dup_resolution": DUP_RESOLUTION,
                 "collisions": self.collisions[:20], "near_dups": self.near_dups[:20],
-                "wall_s": round(self.wall_s, 1)}
+                "wall_s": round(self.wall_s, 1),
+                **({"method": self.method} if self.method != "rare_dense" else {})}
 
 
 def cross_source_duplicates(decls: Sequence[str],
@@ -862,7 +866,8 @@ def cross_source_duplicates(decls: Sequence[str],
                             multi_source: Mapping[str, Sequence[str]],
                             statements: Mapping[str, str],
                             *, threshold: float = 0.9,
-                            max_offenders: int = 200) -> CrossSourceDupResult:
+                            max_offenders: int = 200,
+                            method: str = "rare_dense") -> CrossSourceDupResult:
     """`[S21].cross_library_dup_count`: the same lemma reaching the corpus from two libraries.
 
     TWO HALVES, BECAUSE UPSTREAMING RENAMES. A lemma staged in Carleson's `ForMathlib/` and already
@@ -885,7 +890,20 @@ def cross_source_duplicates(decls: Sequence[str],
 
     RAISES rather than reporting zero when a multi-source corpus supplies no statement at all: the
     statement half would then be a check that cannot fail, reported beside a check that can.
+
+    `method="prefix"` (corpus_v5c, 2026-09-28) finds the SAME pairs by prefix filtering: every
+    shingle set is ordered by global frequency (rarest first, ties by text), and a set of size `n`
+    keeps its first `n - ceil(t*n) + 1` shingles. If `jaccard(a, b) >= t`, the two prefixes share a
+    shingle (Chaudhuri et al. 2006; Bayardo et al. 2007, "AllPairs"), so probing an index of the
+    indexed side's prefixes with each query's prefix misses no pair. `ceil(t*n)` is computed on
+    `Fraction(str(t))`, because a float `0.9 * n` can land a hair above an integer and shorten the
+    prefix by one, which would lose pairs. Empty shingle sets have jaccard 1.0 with each other and
+    no prefix, so they are paired explicitly. There is no dense pass and `n_dense_indexed` stays 0.
+    On corpus_v5b the rare/dense search took 108,320 s (30 h) of a 33 h build; `test_data_splits`
+    checks the two methods agree pair for pair.
     """
+    if method not in ("rare_dense", "prefix"):
+        raise ValueError(f"method must be 'rare_dense' or 'prefix', got {method!r}")
     t0 = time.time()
     res = CrossSourceDupResult(n_rows=len(decls))
     #: `frac`'s numerator, accumulated by BOTH halves so the one gated row cannot be satisfied by a
@@ -933,6 +951,9 @@ def cross_source_duplicates(decls: Sequence[str],
             "in the report from having looked and found none.")
 
     bulk = max(sorted(by_owner), key=lambda s: len(by_owner[s]))
+    if method == "prefix":
+        return _statement_half_prefix(res, names, owner, statements, bulk, dup_decls,
+                                      threshold=threshold, max_offenders=max_offenders, t0=t0)
     indexed = {d: shingles(statements[d])
                for s, ds in by_owner.items() if s != bulk for d in ds if statements.get(d)}
     by_token: dict[str, list[str]] = {}
@@ -980,6 +1001,74 @@ def cross_source_duplicates(decls: Sequence[str],
             if j >= threshold:
                 record(d, c, j)
     res.statement_half_ran = True
+    res.n_dup_decls = len(dup_decls)
+    res.wall_s = time.time() - t0
+    return res
+
+
+def _statement_half_prefix(res: CrossSourceDupResult, names: Sequence[str],
+                           owner: Mapping[str, str], statements: Mapping[str, str], bulk: str,
+                           dup_decls: set[str], *, threshold: float, max_offenders: int,
+                           t0: float) -> CrossSourceDupResult:
+    """The statement half by prefix filtering. Same pairs as the rare/dense search, see the caller."""
+    import math
+    from collections import Counter
+    from fractions import Fraction
+
+    t = Fraction(str(threshold))
+    sets = {d: shingles(statements[d]) for d in names if statements.get(d)}
+    freq: Counter = Counter()
+    for sh in sets.values():
+        freq.update(sh)
+
+    def prefix(sh: frozenset[str]) -> list[str]:
+        n = len(sh)
+        return sorted(sh, key=lambda tok: (freq[tok], tok))[:n - math.ceil(t * n) + 1]
+
+    index: dict[str, list[str]] = {}
+    empty_indexed: list[str] = []
+    for d, sh in sets.items():
+        if owner[d] == bulk:
+            continue
+        if not sh:
+            empty_indexed.append(d)
+            continue
+        for tok in prefix(sh):
+            index.setdefault(tok, []).append(d)
+
+    seen: set[tuple[str, str]] = set()
+
+    def record(a: str, b: str, j: float) -> None:
+        key = (a, b) if a < b else (b, a)
+        if key in seen:
+            return
+        seen.add(key)
+        res.n_statement_pairs += 1
+        dup_decls.update(key)
+        if len(res.near_dups) < max_offenders:
+            res.near_dups.append({"a": key[0], "a_source": owner[key[0]],
+                                  "b": key[1], "b_source": owner[key[1]],
+                                  "jaccard": round(j, 4)})
+
+    for d in names:
+        sh = sets.get(d)
+        if sh is None:
+            continue
+        res.n_statements_read += 1
+        if not sh:
+            cands: set[str] | list[str] = empty_indexed
+        else:
+            cands = set()
+            for tok in prefix(sh):
+                cands.update(index.get(tok, ()))
+        for c in cands:
+            if c == d or owner[c] == owner[d]:
+                continue
+            j = jaccard(sh, sets[c])
+            if j >= threshold:
+                record(d, c, j)
+    res.statement_half_ran = True
+    res.method = "prefix"
     res.n_dup_decls = len(dup_decls)
     res.wall_s = time.time() - t0
     return res
