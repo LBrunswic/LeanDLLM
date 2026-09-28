@@ -10,7 +10,7 @@ row in the table below. Nothing here supersedes `[S43]`: the freeze block still 
 |---|---|---|---|
 | **v5a** | 128 x 384 x 80 x 64 — the frozen constants | the corpus the pilot trains on, at the geometry every earlier corpus was built at, so a v2/v3/v5a comparison varies the DATA and nothing else | built 2026-09-20 |
 | **v5b** | wide (below) | the corpus experiments select from: geometry and `K` questions become a row filter instead of a six-hour rebuild | spec below |
-| **v5c** | v5b's | v5b with its **premise boundary repaired**: deps patched so a cited FLT `Theorems.*`/`Definitions.*` constant or same-module private helper occupies a slot, and rows with no deps record dropped | tooling built 2026-09-25; build pending (below) |
+| **v5c** | v5b's | v5b with its **premise boundary repaired**: BASE is what the source writes (`.ilean`, depth 1 minus the declared ambient `A`), pointers in the TARGET, every refusal itemised | **built 2026-09-28**, 697,393 rows, `corpus_id d8edcd7502f2560e`; `[S43c]` GREEN (below) |
 
 ## Why two, and what a "selection" is allowed to mean
 
@@ -397,6 +397,112 @@ target pointers as the slot's randomised name tokens — no model change) violat
 token per constant, and is recorded as the fallback only.
 
 **Resume.** node1 artifacts and the exact commands are in `/data/scmd/handoff/corpus-2-2026-09-25.md`.
+
+### Phase 3 — the mini gate, the rulings of 2026-09-28, and the freeze (node1)
+
+**The 2026-09-27 mini gate was not green** (`/data/scmd/handoff/v5c-mini-gate-2026-09-27.md`). The
+full build was held on four blockers.
+
+1. **A duplicate-name deps collision.** `load_deps` keyed by full name and the last record won,
+   while 1,351 names are declared in several FLT environments. 512 of them differ in their deps.
+2. **Constants `.ilean` never records.** They were found to be of three kinds:
+   - `inferInstanceAs` is builtin TERM SYNTAX at v4.33.1, not a constant reference; `.ilean` is
+     right to record nothing.
+   - Names inside `aesop (add ...)` and `grind [...]` arguments are resolved by the tactic itself.
+   - Names in tactic branches that never ran (`first | rfl | simp [c]` after `rfl` closed the goal).
+3. **C7's `n_resolved_not_in_deps == 0`, which failed by construction.** The deps rule excludes
+   ambient, self, labels and continuation pieces on purpose, so a total of zero was never possible.
+4. **A compliance suite that could not pass.** Article 5 read a key nothing writes, and most
+   Article 1/2/3 offenders were false positives of the suite's own lexer.
+
+**Repaired without a ruling** (`6831857`, `c6331e6`, `90c954e`, `ceab076`; corpus/constitution
+`7c9928a`):
+- `--deps-by-module`: the key `(module, full_name)` is unique over all 847,361 deps records and all
+  703,970 blocks.
+- The not-in-deps count split by class, both proof and target. Only `other` is bounded, at 0. The
+  proof side in mini_E is 334 ambient, 255 label and 6 cont.
+- Three instrument fixes:
+  - `unpointed_gold_frac` counts target pointers;
+  - the literal audit exempts the declaration's own name;
+  - the database sidecars read a row's own deps record.
+- The compliance bundle joins rows by ordinal and reads `deps_stamp` as Article 5's digest.
+- The cross-source statement search now uses exact prefix filtering. On v5b, the rare/dense search
+  it replaces took 108,320 s of a 119,841 s build. On 40,000 real statements it finds the same 151
+  pairs in 1.8 s against 301.5 s.
+
+**The maintainer's rulings, 2026-09-28.**
+1. **Build now, and record compliance without judging it.** The suite's verdict is kept with its
+   triage until the lexer is repaired on corpus/constitution. The lexer-independent rows stay gated.
+2. **Refuse a row that names a constant only inside an `aesop`/`grind` argument no reference
+   records.** Flag `--refuse-unrecorded-tactic-args`, counter `n_unrecorded_tactic_arg`. The flagged
+   word must resolve, through the declaration's namespaces and opens, to a constant the corpus
+   references.
+3. **Disclose the two target-text defects and fix them in v5d.** See below: GAP-M2-032 and 033.
+
+**Pre-registered before the build:** `[S43c]` at `508d056` (pre-registration row 38).
+
+**The full build** (`/data/scmd/shards/corpus_v5c`, [m] node1 2026-09-28, code `508d056`): **697,393 rows**, `corpus_id d8edcd7502f2560e`, 3.60 h wall (v5b: 33.3 h, 30.1 h of it the cross-source search, now 56 s by prefix filtering). Of 703,970 blocks, 697,393 emitted and 6,577 refused, every one under its own counter:
+
+| refusal | blocks |
+|---|---:|
+| `n_over_kmax` (over K_MAX) | 69 |
+| `n_unrenderable_premise` (with a premise that has no type record) | 3,899 |
+| `n_over_ly` (over Ly) | 12 |
+| `n_over_lt` (over Lt) | 162 |
+| `n_cross_source_loser` (declared by another source that owns the name) | 210 |
+| `n_unk_refused` (carrying an <unk> the tokenizer cannot represent) | 2,038 |
+| `n_target_no_source` (with no source statement to carry target pointers) | 1 |
+| `n_unrecorded_tactic_arg` (naming a constant only inside an aesop/grind argument no reference records) | 186 |
+
+| `[S43c]` row | measured | target | verdict |
+|---|---|---|---|
+| `v5c.accounting_identity` | {"n_blocks": 703970, "n_dropped": 6577, "n_emitted": 697393} | n_blocks == n_emitted + n_dropped (every refusal itemised, Article 7) | PASS |
+| `v5c.sufficiency_frac` | 1 | >= 1.0 | PASS |
+| `v5c.leakage_count` | 0 | <= 0 | PASS |
+| `v5c.unk_rows` | 0 | <= 0 | PASS |
+| `v5c.max_base_k` | 208 | <= 208 | PASS |
+| `v5c.target_pointers` | 6666982 | >= 1 | PASS |
+| `v5c.resolved_not_in_deps_other` | 0 | <= 0 | PASS |
+| `v5c.target_ref_unslotted_other` | 0 | <= 0 | PASS |
+| `v5c.rows_outside_base_flt_frac` | 5.2e-05 | <= 0.005 | PASS |
+| `v5c.rows_outside_base_private_frac` | 7e-05 | <= 0.005 | PASS |
+| `v5c.frozen_eval_population_leak` | 0 | <= 0 | PASS |
+| `v5c.compliance_red_articles` | ["1", "2", "3", "4"] | report-only (maintainer 2026-09-28; C6 wanted a subset of ['4']; red outside it: ['1', '2' | report-only |
+| `v5c.rows_outside_base_frac` | 0.003364 | report-only: every class, instrument false positives included ([S43c.thresholds]) | report-only |
+| `v5c.unpointed_gold_frac` | 0.001568 | report-only: gold slots no proof OR target pointer names | report-only |
+| `v5c.unpointed_gold_frac_proof_only` | 0.371222 | report-only: the pre-v5c definition (proof pointers alone) | report-only |
+| `v5c.target_pointer_rows_frac` | 0.942804 | report-only: rows whose TARGET carries at least one pointer | report-only |
+| `v5c.resolved_not_in_deps_by_class` | {"ambient": 23173, "cont": 266, "label": 35166, "self": 1624} | report-only: the by-design classes (ambient, self, label) | report-only |
+| `v5c.rows_vs_v5b` | 0.998078 | report-only: v5c rows over corpus_v5b's 698,736 | report-only |
+
+**The lexer audit** (a lower bound; `tools/corpus/cited_outside_base.py --records --deps`): 2,346 of 697,393 rows name a premise-universe constant outside BASE (0.34%, against v5b's 22.5% by record re-resolution and 10.0% by this audit's exact-name rule); FLT classes 36 rows, private 49.
+
+**Compliance, recorded not judged:** 16 tests, 8 failed, red Articles ['1', '2', '3', '4'] (term half ['3']); Articles 5, 6 and 9 green. The full bundle gives the mini gate's verdict row for row, which is C7's consistency check. GAP-M2-035.
+
+**Disclosed, fixed in v5d** (maintainer, 2026-09-28): the statement carries proof text in 9,432 rows (GAP-M2-032, heuristic rule; 5,118 of them with a remaining proof under 40 characters), and the target keeps the declaration keyword and written name in 16,229 rows (GAP-M2-033). Constants in tactic branches Lean never ran stay spelled out (GAP-M2-034, inside the report-only audit rate).
+
+**`[S43c]` is EMITTED GREEN** (`reports/S43c-M2-dataset.md`, evidence `33a8529702c76859`,
+session `2026-09-28T130435Z-node1`, tiers unit/cpu/measure: 4,589 passed, 0 failed). Every gated row
+passes. The build's own `[S21]` judgement is still RED on `near_dup_frac` 0.345029 and
+`cross_library_dup_frac` 0.088272, the two rows every v5 build fails (GAP-M2-029). `[S43c]` carries
+both as report-only companions with that verdict attached, exactly as `[S43]` does.
+
+**The database** (C5/C7; `/data/scmd/shards/corpus_v5c/atlas.sqlite`, 3.0 GB):
+- `tools/measure/corpus_atlas.py`: 849,937 declarations, deps keyed by module, output at
+  `/data/scmd/data/atlas/v5c`.
+- `tools/corpus/shard_metrics.py --join exact`: 697,393 rows joined by `prov`, 0 unjoined.
+  107 columns, including `n_literal_outside_base` from the audit.
+- The `ref` table: 21,840,686 `.ilean` references (proof and statement, with their first-piece
+  flags). 0 occurrence lines lack an atlas row.
+- The `surplus` join slot (kernel-term references from scmd-bench's FLT declaration base, plan E) is
+  EMPTY. That build stopped at its `roundtrip` stage (`scmd-export verify` segfault,
+  `/data/scmd-bench/flt-base-build.log`), and an unverified base is not joined.
+
+**What v5c does not claim.**
+- The compliance suite's verdict is a record (GAP-M2-035), not a pass.
+- The two target-text defects and the never-run tactic branches stay in the corpus (GAP-M2-032, 033,
+  034), counted.
+- Canonical locals (Article 4) are v5d's by ruling 6.
 
 ## Beyond v5c — the sources the 5x target needs
 

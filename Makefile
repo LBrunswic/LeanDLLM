@@ -141,7 +141,7 @@ s43c-measure: ## S43c's rows: the v5c shard, its lexer audit and its compliance 
 
 report-S43c: ## S43c's report. Run `make s43c-measure` FIRST — this only emits
 	$(MAKE) report STAGE=S43c MODULE=M2 TIERS=unit,cpu,measure \
-	  MEASUREMENTS=/data/scmd/data/s43c_v1/measurements.json
+	  MEASUREMENTS=/data/scmd/data/s43c_v1/measurements.json GAPS=reports/gaps/S43c.json
 
 report-S2: ## the full S2 evidence chain: corpus measurement, then the suite, then the report
 	$(MAKE) corpus
