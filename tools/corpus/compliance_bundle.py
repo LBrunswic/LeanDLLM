@@ -16,6 +16,12 @@ scope (`opens`, `prefix_source`, module) its record carries and the deps record 
 The bundle names the shard's `corpus_id` and the subset's sha256, so a test can refuse a bundle
 built from another subset. A member the shard does not contain is listed in `absent`, not skipped:
 the build refusing a row is an outcome the constitution cares about (Article 6), so absence is data.
+
+Since amendment row 5 (Article 13), a bundle also carries every row's `slots`, decoded in the same
+way. It also records the tokenizer the shard declares, by `tokenizer_id` and artifact key, because
+Article 13 reads the model's whole input: the slots as well as the target and proof, and the text
+the tokenizer was fit to. A bundle built before the amendment has neither key. The suite refuses
+such a bundle instead of reading it as comment-free.
 """
 from __future__ import annotations
 
@@ -57,14 +63,20 @@ def _boundary_digest(rec: dict[str, Any]) -> str | None:
     return None
 
 
-def _tokenizer_for(tokenizer_id: str) -> PureTokenizer:
+def _tokenizer_key(tokenizer_id: str) -> str:
+    """The committed artifact key whose bytes hash to `tokenizer_id` — the key Article 13 reads the
+    tokenizer's card by."""
     for key in artifacts.ARTIFACTS:
         try:
             if artifacts.tokenizer_id(key) == tokenizer_id:
-                return PureTokenizer.from_file(artifacts.artifact_path(key))
+                return key
         except Exception:  # noqa: BLE001 — a legacy artifact without a tokenizer file
             continue
     raise SystemExit(f"no committed tokenizer has id {tokenizer_id[:16]}")
+
+
+def _tokenizer_for(tokenizer_id: str) -> PureTokenizer:
+    return PureTokenizer.from_file(artifacts.artifact_path(_tokenizer_key(tokenizer_id)))
 
 
 def _decode(tok: PureTokenizer, ids: list[int], vocab: int) -> tuple[str, int]:
@@ -220,17 +232,20 @@ def main() -> int:
         ex = reader.example(i)
         proof, n_ptr = _decode(tok, [int(x) for x in ex["proof"]], vocab)
         target, _ = _decode(tok, [int(x) for x in ex["target"]], vocab)
+        slots = [_decode(tok, [int(x) for x in p], vocab)[0] for p in ex["premises"]]
         dkey = (str(rec.get("module") or ""), name)
         rows.append({
             "row": i, "name": name, "classes": member_class[name],
             "module": rec.get("module", ""), "source_name": rec.get("source_name", ""),
             "opens": rec.get("opens", []), "prefix_source": rec.get("prefix_source", ""),
-            "target": target, "proof": proof, "n_pointers": n_ptr,
+            "target": target, "proof": proof, "n_pointers": n_ptr, "slots": slots,
             "deps": None if d is None else list(d.get("deps", [])),
             "deps_boundary_digest": (None if d is None else
                                      digest_by_key.get(dkey, digest.get(name))),
         })
     body = {"subset_sha256": subset["sha256"], "corpus_id": manifest["corpus_id"],
+            "tokenizer_id": manifest["tokenizer_id"],
+            "tokenizer_key": _tokenizer_key(manifest["tokenizer_id"]),
             "shard": str(a.shard), "records": str(a.records), "deps": str(a.deps),
             "declared_ambient": sorted(set(declared)), "declared_ambient_source": str(a.ambient),
             "join": "decl_ord" if ords is not None else "name",

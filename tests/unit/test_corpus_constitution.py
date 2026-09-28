@@ -34,7 +34,7 @@ def test_every_unqualified_test_in_the_enforcement_map_exists():
 
 def test_every_article_has_a_map_row():
     arts = {ln.split("|")[1].strip().split()[0] for ln in _map_rows()}
-    assert {str(i) for i in range(1, 13)} <= arts, sorted(arts)
+    assert {str(i) for i in range(1, 14)} <= arts, sorted(arts)
 
 
 def test_every_article_test_the_constitution_names_exists_or_is_marked_planned():

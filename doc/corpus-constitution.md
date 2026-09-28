@@ -1,10 +1,12 @@
 # The SCMD corpus constitution
 
-**Version 1 — adopted 2026-09-25.** **Enforcement status: the compliance subset is frozen
-(`tests/fixtures/compliance_subset.json`, sha `bf448a55…`) and `tests/compliance/` enforces
-Articles 1, 3, 4, 5, 6 and 9 over it; Articles 2, 7, 8, 10 and 11 are enforced partly or not yet —
-§"Enforcement map" says which, test by test. Article 2's open question was closed the same day —
-tactic syntax only.** This document says what a corpus row *is*. Every corpus this
+**Version 1 — adopted 2026-09-25.** **Enforcement status:**
+- The compliance subset is frozen: `tests/fixtures/compliance_subset.json`, sha `77ce3837…` since
+  amendment row 5 and `bf448a55…` before it.
+- `tests/compliance/` enforces Articles 1, 3, 4, 5, 6, 9 and 13 over it.
+- Articles 2, 7, 8, 10, 11 and 12 are enforced partly or not yet. §"Enforcement map" says which,
+  test by test.
+- Article 2's open question was closed the same day: tactic syntax only. This document says what a corpus row *is*. Every corpus this
 project builds — pretraining, finetuning, evaluation populations — is built under it, and a builder
 or a shard that disagrees with it is wrong, whatever else it passes.
 
@@ -109,6 +111,8 @@ P2M). Every FLT `Theorems.*`/`Definitions.*` constant was therefore filed
   declared ambient constants (Article 2).
 - **Corpus spec.** The committed file that names every input deciding which rows exist and what they
   contain (Article 5). A **row** is an example of a corpus built from one spec.
+- **Comment.** Text that Lean's lexer does not read as code: a line comment, a block comment, a doc
+  comment or a module doc (Article 13). A `--` inside a string literal is not a comment.
 
 ## The Articles
 
@@ -373,6 +377,79 @@ third over its own database: `scmd-bench:tests/e2e::test_article12_every_referen
 
 **(d)** `dependency_row_missing` (a view whose target references a constant with no row of its own).
 
+### Article 13 — Comments are not data
+
+**(a)** No comment reaches the model, directly or through its tokenizer (amendment row 5).
+
+1. **Rows.** No token stream a corpus ships carries comment text: not a target statement, a gold
+   proof, a slot's type or body, or anything else a view encodes. The four comment forms are a line
+   comment (`--` to the end of the line), a block comment (`/- … -/`, nesting), a doc comment
+   (`/-- … -/`) and a module doc (`/-! … -/`). They are delimited as Lean's lexer delimits them
+   (`Lean/Parser/Basic.lean:537-585` at the v4.31.0 pin). A string literal holding `--` is not a
+   comment.
+   - A builder removes comments before it tokenises, by blanking rather than cutting
+     (`scmd.data.compliance.strip_comments`). Every remaining token keeps its column, which is what
+     Lean's layout-sensitive parsers read.
+   - Removal is grammatical for the first two forms, which the lexer treats as whitespace. It is
+     also grammatical for a doc comment wherever the grammar makes one optional: `declModifiers`
+     (`Lean/Parser/Command.lean:114-115`), an inductive constructor (`:211`), and mathlib's
+     `#adaptation_note` (`Mathlib/Tactic/AdaptationNote.lean:53-61`).
+   - The stripped statement and gold proof must still elaborate. A row where they do not is refused.
+     It is never shipped with its comment.
+2. **The tokenizer.** The text a corpus's tokenizer is fit to passes the same check. The tokenizer's
+   `CARD.json` certifies it with a `fit_text` record: `comments = "stripped"`, the stripper that
+   produced the text, and the sha256 of the stripped text.
+   - A card without that record is a violation, not an unknown. Every artifact trained before this
+     row read whole source files, so a missing record has only one reading.
+   - What the vocabulary is chosen from is part of what the model is trained on.
+
+Docstrings are the richest natural-language signal in mathlib, and that is the reason for this rule.
+A deployment row carries none of them: a real `BASE` is Lean, and a proof is Lean. So a slot that
+does carry a docstring trains the model to use prose it will never be offered. Natural language about
+the mathematics is data only for a view that declares it as a channel of its own, in its spec. It is
+never text left over inside a Lean stream.
+
+**(b)** From the text a row ships, the builders remove exactly one comment: the doc comment at the
+head of a signature (`scmd/lean/verify.py:101` `strip_attributes`, through `scmd/data/premise.py`'s
+`_from_source`, which renders both targets and SOURCE slots). The other comment strippers in the
+tree only classify: the degenerate-proof screen and the atlas. Everything else ships:
+- `-- Porting note …` after a target's `:=`;
+- `#adaptation_note /-- … -/` inside proofs;
+- a class or structure slot rendered from source keeps its fields' docstrings. corpus_v2's
+  `CompleteSpace` slot, for example, is
+  `(α : Type u) [UniformSpace α] : Prop where /-- In a complete uniform space, every Cauchy filter converges. -/ complete : …`.
+
+Corpus-wide counts are under §"Where the existing corpora stand". The row rate is small: 1.00% of
+corpus_v2's rows and 3.26% of corpus_v5c's. But no step removes the comments, and the rate grew for
+a reason worth recording. corpus_v5c's BASE carries the statement's vocabulary (row 3), and a class
+rendered from source brings its fields' docstrings with it. So slot occurrences with a doc comment
+went from 4,056 in corpus_v5b to 19,900 in corpus_v5c.
+
+The tokenizer:
+- ms16k is the tokenizer of corpus_v1, v2, v3, v5b and v5c. The other shards use ms32k or ms16ks.
+  All three, and ms16kt and ms32kt, were fit to the 7,761 files of mathlib's seed-0 train half, read
+  raw (`scmd/tok/train_bpe.py`).
+- 7,725 of those files carry comments. 18,183,644 of their 86,148,648 characters (**21.11%**) are
+  comment text: doc comments 11.28%, module docs 6.89%, block comments 1.80% (licence headers
+  included) and line comments 1.14%.
+- So about a fifth of the text that chose the vocabulary is prose that almost no row carries.
+
+The maintainer ruled on 2026-09-28 that corpus_v2 and corpus_v5b were monumental failures.
+Docstrings in the dataset was the first of the three reasons given.
+
+**(c)** `test_article13_no_comment_in_a_target` · `test_article13_no_comment_in_a_proof` ·
+`test_article13_no_comment_in_a_slot` · `test_article13_the_tokenizer_is_fit_to_comment_free_text` ·
+planned `test_article13_stripped_gold_elaborates` (a pinned sample of stripped statements and gold
+proofs through S3's verifier, to the gold-oracle standard of 1.000) ·
+planned `test_article13_fit_text_rederives` (the card's stripped fit text re-derived from its
+recorded inputs, with an equal digest).
+- Instruments: `scmd.data.compliance.comment_spans`, `comment_text` and `tokenizer_fit_violation`.
+- The corpus-wide counterpart is `tools/corpus/comment_audit.py`, over a shard or over a tokenizer's
+  fit files.
+
+**(d)** `comment_text`, for a row whose stripped text does not elaborate. A tokenizer without the
+certificate refuses the whole build.
+
 ## Enforcement map
 
 What enforces each Article today. `tests/compliance/` runs over a bundle of the frozen subset
@@ -385,7 +462,7 @@ What enforces each Article today. `tests/compliance/` runs over a bundle of the 
 | 1 target | `test_article1_no_constant_is_spelled_in_a_target`; the target's own name counted as `art1_rows_target_names_itself` | live |
 | 2 | `test_article2_no_core_constant_is_spelled` (the core half of Article 1's check, declared constants exempt); `test_article2_the_subject_declares_its_ambient_constants`; `ambient_constants` | live over the subset; no build yet declares its ambient list as data, so every existing bundle declares the empty list |
 | 3 source half | `test_article3_base_carries_every_written_constant` | live |
-| 3 term half | `test_article3_every_named_premise_is_in_base`, `test_article3_source_only_references_are_labels_or_boundary` (asserted); `test_article3_named_vocabulary_is_in_base` (asserted); `test_article3_term_boundary_coverage_is_reported` (report-only until the surplus decision) — over scmd-bench-v2's `mathlib-compliance.terms.json` (`b1648be` on scmd-bench `constitution/syntax-only-ambient`; kernel sufficiency 7,183/7,183 rows with every premise axiomatised) | live over the subset; the kernel-sufficiency half is scmdb's own validator |
+| 3 term half | `test_article3_every_named_premise_is_in_base`, `test_article3_source_only_references_are_labels_or_boundary` (asserted); `test_article3_named_vocabulary_is_in_base` (asserted); `test_article3_term_boundary_coverage_is_reported` (report-only until the surplus decision) — over scmd-bench-v2's `mathlib-compliance.terms.json` (`b1648be` on scmd-bench `constitution/syntax-only-ambient`; kernel sufficiency 7,183/7,183 rows with every premise axiomatised) | live over the subset; the kernel-sufficiency half is scmdb's own validator. The terms report was built for the pre-row-5 subset (`bf448a55…`, 118 modules), and `test_the_terms_report_is_for_the_frozen_subset_and_constitutional` refuses it against `77ce3837…`. It stays refused until scmd-bench-v2 re-exports `corpora/mathlib-compliance.toml` over the amended subset's 145 modules (27 new) |
 | 4 | `test_article4_locals_are_canonical` | live; **deferred to corpus_v5d** (row 4) — corpus_v5c is built without renaming and fails this Article, disclosed |
 | 5 | `test_article5_deps_carry_their_boundary_digest`; build side `test_data_build_cmd_seam.py::test_a_deps_file_stamped_with_a_narrower_boundary_is_refused` | live; the build refuses only a STAMPED narrower file — an unstamped legacy file still builds with a warning, which Article 5 does not allow |
 | 6 | `test_article6_no_row_without_a_deps_record`; build side `--require-deps-record` (`test_data_build_cmd_seam.py::test_require_deps_record_drops_exactly_the_rows_whose_base_nobody_computed`, on `corpus/v5c-premise-boundary`) | live; the build refusal is OPT-IN, which Article 6 does not allow |
@@ -395,6 +472,7 @@ What enforces each Article today. `tests/compliance/` runs over a bundle of the 
 | 10 | `tests/unit/test_data_compliance.py` (every check shown firing and quiet); the v5b run below is NC-8 | partial — NC-1…NC-7 not built |
 | 11 | — | not built |
 | 12 | scmd-bench-v2 stores one row per source-declared constant with its references (`constants` table, role, side); rows for referenced constants OUTSIDE the built modules are not yet stored | not built as a LeanDLLM test; partly built in scmdb |
+| 13 | `test_article13_no_comment_in_a_target`, `test_article13_no_comment_in_a_proof`, `test_article13_no_comment_in_a_slot`, `test_article13_the_tokenizer_is_fit_to_comment_free_text`; corpus-wide `tools/corpus/comment_audit.py` | live over the subset. A bundle built before row 5 carries no slots and no tokenizer key, and is refused rather than read as clean. Build side not built: no builder strips comments yet, and no tokenizer card carries `fit_text` |
 
 ## Negative controls
 
@@ -411,9 +489,15 @@ must go red.
 | NC-6 unrenamed locals | Article 4's rename switched off | Article 4 |
 | NC-7 evaluator default | the evaluator loads its default boundary | Article 8 |
 | NC-8 old rules | the corpus_v5b rules (`A` = non-Mathlib, per-host prefixes) | Articles 1, 2, 3, 5 |
+| NC-9 comments kept | the builder's comment stripping switched off | Article 13 (target, proof, slot) |
+| NC-10 whole-file tokenizer | the corpus names a tokenizer fit to whole source files | Article 13 (tokenizer) |
 
 NC-8 is the one that shows the subset is doing its job: under the rules that produced corpus_v5b,
 the subset must reproduce corpus_v5b's defect classes.
+
+NC-9 and NC-10 hold today on every existing corpus, in the way NC-8 does. No build strips comments,
+and ms16k was fit to whole files. So the amended subset's bundles of corpus_v2, v5b and v5c are red
+on all four Article 13 tests (§"Where the existing corpora stand").
 
 ## The compliance subset
 
@@ -436,6 +520,16 @@ documents how each class's members were found.
 | environment-only constants (projections, `to_additive`, recursors) | GAP-M2-001 | a slot with a verified type |
 | zero-written-premise `simp` proofs | R7; the Lean KB's 97,393-lemma simp set | source references `A` only; the term surplus is reported |
 | duplicate declaration names | S16 pre-flight | positional identity holds |
+| comment text in a target (`-- Porting note` after `:=`; a `/- … -/` in a statement that carries its proof) | Article 13: rows v2 110 · v5b 270 · v5c 271 | no comment text: stripped and still elaborating, or refused `comment_text` |
+| comment text in a gold proof (`-- …`, `#adaptation_note /-- … -/`) | Article 13: rows v2 1,328 · v5b 1,940 · v5c 1,924 | the same |
+| comment text in a slot (a class slot's field `/-- … -/`) | Article 13: rows v2 540 · v5b 4,708 · v5c 20,797 | no comment text in any slot |
+
+Amendment row 5 added the last three classes and regenerated the subset, changing its sha from
+`bf448a55…` to `77ce3837…`.
+- The comment classes read the shard as the model reads it. They are drawn from corpus_v5b's mathlib
+  rows, round-robin over comment kinds.
+- The thirteen earlier classes are unchanged. With the original inputs, the pre-amendment script
+  reproduced the committed fixture byte for byte.
 
 ## Where the existing corpora stand
 
@@ -478,6 +572,33 @@ field definitions in its TARGET** (`Subalgebra.instSubsemiringClass`'s target ca
 The target statement is unlabelled in every existing corpus, so Article 1 is violated on the target
 side by construction; the figures above are the proof side only.
 
+**Article 13, on the amended subset.** Subset sha `77ce3837…`, measured on node1 on 2026-09-28.
+The bundles and summaries are under `/data/scmd/compliance/<corpus_id>/subset-77ce3837/`. The
+2026-09-25 bundles above were left in place. They record no slots and no tokenizer, so the Article 13
+suite refuses them.
+
+| rows showing comment text | corpus_v5c (155 rows; 4 absent) | corpus_v5b (159 rows) | corpus_v2 (138 rows; 21 absent at its older pin) |
+|---|---|---|---|
+| in the target | 12 | 12 | 3 |
+| in the gold proof | 15 | 15 | 12 |
+| in a slot | 25 | 13 | 6 |
+| tokenizer fit to comment-free text | no — ms16k, no `fit_text` | no — ms16k | no — ms16k |
+
+All four Article 13 tests are red on all three corpora, as NC-9 and NC-10 require. The other Articles'
+tests keep their 2026-09-25 verdicts: corpus_v2 and v5b are red on 1–6, and corpus_v5c is red on
+1–4 and green on 5 and 6.
+
+**Article 13, corpus-wide.** Rows carrying comment text in any stream they show, from
+`tools/corpus/comment_audit.py` (node1, 2026-09-28). A slot is counted per occurrence and per
+distinct token sequence.
+
+| corpus | rows with comment text | target | gold proof (… with a doc comment) | slot occurrences (distinct slots) |
+|---|---|---|---|---|
+| corpus_v2 | 1,935 (1.00%) | 110 | 1,328 (51) | 553 of 429,538 (158 of 103,100) |
+| corpus_v5b | 6,809 (0.97%) | 270 | 1,940 (62) | 4,851 of 3,441,104 (271 of 359,497) |
+| corpus_v5c | 22,714 (3.26%) | 271 | 1,924 (61) | 21,829 of 7,581,162 (411 of 452,776) |
+| ms16k's fit text | 7,725 of 7,761 files | — | — | 21.11% of 86,148,648 characters |
+
 ## Amendments
 
 | # | date | article | change | corpora made non-compliant |
@@ -487,3 +608,4 @@ side by construction; the figures above are the proof side only.
 | 2 | 2026-09-25 | 3(a)2 | "source ⊆ term" replaced by "boundary = term ∪ source names, labels exempt". The kernel-term report showed the old text fails BY CONSTRUCTION: 1,201 of 8,803 subset declarations name constants their term does not contain — 36.7% structure-instance field labels, 2.1% match-pattern constructors (labels, now exempt), 28.9% premises named but unused (unused `simp` arguments; now slots). Disclosed as a rule change after a measurement: the change adds slots and exempts only syntax positions, so it cannot make a violating row pass | none newly — the old text was unsatisfiable by every corpus |
 | 3 | 2026-09-25 | 1, 2, 3, 12 (new) | Maintainer, 2026-09-25: (i) a corpus may DECLARE ambient constants — a version-specific, exact-name list in its spec, each one vocabulary token; a build choice, not a violation. The violation is a constant in neither BASE nor `A`. (ii) One token, one tactic/declaration/constant/term. (iii) The target's vocabulary is part of its depth-1 boundary and so of BASE. (iv) The corpus stores the dependency graph, one row per declaration with its own type; a training view's BASE must hold depth 1, and deeper ancestors are the view's choice. Supersedes row 1's "no constant is ambient" | none newly: every existing corpus already fails Articles 1–3 with an empty declared list, and none declares one |
 | 4 | 2026-09-26 | 1, 3, 12; 4 (deferral) | Maintainer, 2026-09-26: (i) depth 1 = what the source WRITES, elaborator-resolved (`.ilean`), statement and proof — measured on the compliance subset at 8.1 / 16 / 132 (mean / p90 / max) per row against 42.4 / 89 / 577 for every kernel-term constant; (ii) the target statement's constants are pointers; (iii) kernel-term surplus is recorded, not mandatory BASE; (iv) the database keeps every ground-truth edge, and leakage rules are view properties — the [S30] no-target-edge rule is re-scoped to the GNN view by a dated `gates.toml` row; (v) core constants the source writes are BASE slots, not declared ambient; (vi) Article 4 is deferred to corpus_v5d, and corpus_v5c discloses it as its one known violation. Restates row 2's "boundary = term ∪ source" as "boundary = source; term recorded" | none newly; corpus_v5c is built under this row |
+| 5 | 2026-09-28 | 13 (new); the compliance subset; the bundle format | Maintainer, 2026-09-28. The ruling: corpus_v2 and corpus_v5b were monumental failures, and docstrings in the dataset was the first of three reasons. The rule: no comment or docstring text in any token stream, including the text the tokenizer is fit to (Article 13). The subset gains three classes (`comment_in_target`, `comment_in_proof`, `comment_in_slot`) and is regenerated, sha `bf448a55…` → `77ce3837…`; the thirteen earlier classes reproduce byte for byte. A bundle now records every row's slots and the shard's tokenizer, and a bundle without them is refused. Owed downstream: scmd-bench-v2's compliance terms report must be re-exported over the amended subset's modules, because Article 3's term half refuses a report built for another subset | every existing corpus (v2, v3, v5b, v5c) and every committed tokenizer (ms16k, ms32k and their twins, ms16kv4), each fit to whole source files |

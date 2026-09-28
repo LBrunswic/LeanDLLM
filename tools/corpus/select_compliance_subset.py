@@ -19,6 +19,12 @@ The rules classify under the OLD boundary on purpose (`A` = every module outside
 the subset must REPRODUCE the defects: a member of `init_constant_written` is exactly a declaration
 the old rules would have handed a free constant, and the compliance suite requires it to be a slot.
 
+Amendment row 5 added the three `comment_in_*` classes (Article 13), which read the `--shard` it was
+already given, DECODED. The thirteen classes before them are unchanged: re-run on 2026-09-28 with
+the original inputs, the pre-amendment script reproduced the committed fixture byte for byte (file
+sha256 `54752342…`, internal sha `bf448a55…`). The amendment's diff is therefore the new classes
+and nothing else.
+
 Reads mathlib rows only, at the corpus_v5 pin (mathlib `db584cd6`, Lean v4.33.1) — the pin scmdb
 builds at, so the same subset can be exported as kernel terms. No Lean is run.
 """
@@ -101,7 +107,34 @@ CLASSES: dict[str, dict[str, str]] = {
         "met": "S16 pre-flight: decls.txt carries duplicate names",
         "rule": "the declaration name occurs more than once in the shard's decls.txt",
         "required": "positional identity holds (Article 9)"},
+    # Amendment row 5. The three comment classes read the SHARD, decoded as the model reads it,
+    # because the claim is about what a token stream carries; a record only predicts that. Members
+    # are taken round-robin over comment kinds (doc, moddoc, block, line), sha1 order within a kind,
+    # so a class of 12 cannot be twelve `-- Porting note`s.
+    "comment_in_target": {
+        "met": "Article 13: corpus_v2, v5b and v5c all ship targets with comments — a "
+               "`-- Porting note` after `:=`, a `/- … -/` in a statement that carries its proof",
+        "rule": "the TARGET the shard shows for the row carries comment text (`comment_spans`)",
+        "required": "no comment text: stripped and still elaborating, or refused `comment_text` "
+                    "(Article 13)"},
+    "comment_in_proof": {
+        "met": "Article 13: corpus_v2, v5b and v5c all ship proofs with `-- …` and "
+               "`#adaptation_note /-- … -/`",
+        "rule": "the gold PROOF the shard shows carries comment text",
+        "required": "no comment text: stripped and still elaborating, or refused `comment_text` "
+                    "(Article 13)"},
+    "comment_in_slot": {
+        "met": "Article 13: a class or structure slot rendered from source keeps its fields' "
+               "`/-- … -/` (`CompleteSpace`, `T1Space`, `Irreducible`)",
+        "rule": "a gold slot the shard shows for the row carries comment text",
+        "required": "no comment text in any slot (Article 13)"},
 }
+
+#: Article 13's classes, and the stream each reads. Kinds are preferred in `KIND_ORDER` when the
+#: round-robin assigns a candidate its kind (a row can carry several).
+COMMENT_CLASSES: dict[str, str] = {"comment_in_target": "target", "comment_in_proof": "proof",
+                                   "comment_in_slot": "slot"}
+KIND_ORDER = ("doc", "moddoc", "block", "line")
 
 #: Named members that the reviews identified by name. Kept whatever the rules above find.
 NAMED: dict[str, tuple[str, ...]] = {
@@ -253,6 +286,59 @@ def _order(name: str) -> str:
     return hashlib.sha1(name.encode()).hexdigest()
 
 
+def _comment_rows(shard: str, names: set[str]) -> dict[str, dict[str, list[tuple[str, str]]]]:
+    """Per declaration in `names`, the comment text each stream the shard shows carries (Article 13).
+
+    Decoded with the tokenizer the shard declares, pointers sentineled, exactly as
+    `compliance_bundle.py` decodes a bundle row. Slots are decoded once per distinct token
+    sequence, because a slot recurs in every row that cites its premise. A name's first row with
+    comment text is the one recorded. The remaining rows of a duplicated name are Article 9's
+    business, not this class's.
+    """
+    from scmd.data.compliance import comment_spans
+    from scmd.data.shard import ShardReader
+    from tools.corpus.compliance_bundle import _decode, _tokenizer_for
+
+    manifest = json.loads(Path(shard, "manifest.json").read_text(encoding="utf-8"))
+    vocab = int(manifest["geometry"]["vocab_size"])
+    tok = _tokenizer_for(manifest["tokenizer_id"])
+    reader = ShardReader(shard, check_geometry=False)
+
+    def found(ids: Any) -> list[tuple[str, str]]:
+        text, _ = _decode(tok, [int(x) for x in ids], vocab)
+        return [(s.kind, text[s.start:s.end][:80]) for s in comment_spans(text)]
+
+    slot_cache: dict[bytes, list[tuple[str, str]]] = {}
+    out: dict[str, dict[str, list[tuple[str, str]]]] = {}
+    for i, name in enumerate(reader.decls):
+        if name not in names or name in out:
+            continue
+        ex = reader.example(i)
+        hits = {s: f for s in ("target", "proof") if (f := found(ex[s]))}
+        slot: list[tuple[str, str]] = []
+        for p in ex["premises"]:
+            key = p.tobytes()
+            if key not in slot_cache:
+                slot_cache[key] = found(p)
+            slot.extend(slot_cache[key])
+        if slot:
+            hits["slot"] = slot
+        if hits:
+            out[name] = hits
+    return out
+
+
+def _round_robin(cands: list[dict[str, Any]]) -> None:
+    """Rank a comment class's candidates so the sort takes one per kind in turn (sets `_rank`)."""
+    groups: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    for m in cands:
+        kind = next(k for k in KIND_ORDER if k in m["evidence"]["kinds"])
+        groups[kind].append(m)
+    for kind, ms in groups.items():
+        for pos, m in enumerate(sorted(ms, key=lambda m: _order(m["full_name"]))):
+            m["evidence"]["_rank"] = (pos, KIND_ORDER.index(kind))
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     for k in ("records", "deps", "names", "bank", "shard", "out"):
@@ -293,6 +379,15 @@ def main() -> int:
     by_class["duplicate_name"] = [{"full_name": n, "module": index[n],
                                    "evidence": {"rows": shard_count[n]}}
                                   for n in sorted(index) if shard_count[n] > 1]
+    for name, streams in sorted(_comment_rows(a.shard, set(index)).items()):
+        for cls, stream in COMMENT_CLASSES.items():
+            if stream in streams:
+                kinds = sorted({k for k, _ in streams[stream]}, key=KIND_ORDER.index)
+                by_class[cls].append({"full_name": name, "module": index[name],
+                                      "evidence": {"kinds": kinds,
+                                                   "first": streams[stream][0][1]}})
+    for cls in COMMENT_CLASSES:
+        _round_robin(by_class[cls])
 
     classes: dict[str, Any] = {}
     for cls, spec in CLASSES.items():

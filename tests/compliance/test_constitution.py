@@ -15,6 +15,10 @@ Run against corpus_v5b, this suite MUST be red (negative control NC-8: the rules
 must fail the constitution). Run against a corpus built under the constitution, it must be green.
 Every assertion message states the count and the first offenders, because "not compliant" without
 a number is a paragraph.
+
+Article 13 reads two keys that only bundles built after amendment row 5 carry: each row's `slots`,
+and the shard's `tokenizer_key`. A bundle without them fails those tests and asks to be rebuilt.
+It does not pass them — an unread stream is not a comment-free one.
 """
 from __future__ import annotations
 
@@ -26,8 +30,8 @@ from typing import Any
 
 import pytest
 
-from scmd.data.compliance import (RowView, base_misses, missing_deps_record, noncanonical_locals,
-                                  spelled_constants)
+from scmd.data.compliance import (RowView, base_misses, comment_text, missing_deps_record,
+                                  noncanonical_locals, spelled_constants, tokenizer_fit_violation)
 from scmd.lean.ambient import NameUniverse
 
 pytestmark = pytest.mark.measure
@@ -73,7 +77,8 @@ def views() -> tuple[RowView, ...]:
                          n_pointers=r["n_pointers"], opens=tuple(r["opens"]),
                          prefix_source=r["prefix_source"],
                          deps=None if r["deps"] is None else tuple(r["deps"]),
-                         deps_boundary_digest=r["deps_boundary_digest"])
+                         deps_boundary_digest=r["deps_boundary_digest"],
+                         slots=None if r.get("slots") is None else tuple(r["slots"]))
                  for r in bundle()["rows"])
 
 
@@ -162,6 +167,46 @@ def test_article9_duplicate_names_keep_positional_identity():
     for r in dup:
         rows = rows_by_name[r["name"]]
         assert len(set(rows)) == len(rows), (r["name"], rows)
+
+
+def _commented(stream: str) -> list[tuple[str, Any]]:
+    found = [(v.name, getattr(comment_text(v), stream)[:2]) for v in views()]
+    return [(n, c) for n, c in found if c]
+
+
+def test_article13_no_comment_in_a_target():
+    bad = _commented("target")
+    assert not bad, (f"Article 13: {len(bad)} of {len(views())} rows show comment text in the "
+                     f"target — {_offenders(bad)}")
+
+
+def test_article13_no_comment_in_a_proof():
+    bad = _commented("proof")
+    assert not bad, (f"Article 13: {len(bad)} of {len(views())} rows show comment text in the "
+                     f"proof — {_offenders(bad)}")
+
+
+def test_article13_no_comment_in_a_slot():
+    unread = [v.name for v in views() if v.slots is None]
+    if unread:
+        pytest.fail(f"the bundle records no slot text for {len(unread)} rows: rebuild it with "
+                    "tools/corpus/compliance_bundle.py (amendment row 5). An unread stream is not "
+                    "a comment-free one (Article 6).")
+    bad = _commented("slots")
+    assert not bad, (f"Article 13: {len(bad)} of {len(views())} rows show comment text in a slot "
+                     f"— {_offenders(bad)}")
+
+
+def test_article13_the_tokenizer_is_fit_to_comment_free_text():
+    """Article 13(a)2: the text that chose the vocabulary passes the row check too, and the
+    tokenizer's card certifies it."""
+    from scmd.tok.artifacts import artifact
+    key = bundle().get("tokenizer_key")
+    if not key:
+        pytest.fail("the bundle records no tokenizer_key: rebuild it (amendment row 5)")
+    card = json.loads(artifact(key).card_path.read_text(encoding="utf-8"))
+    why = tokenizer_fit_violation(card)
+    assert why is None, f"Article 13: tokenizer {key!r} — {why}"
 
 
 def test_every_subset_class_is_represented_or_refused():

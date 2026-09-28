@@ -28,12 +28,19 @@ scheme `CANONICAL_LOCAL`.
 `ambient_constants` (Article 2) counts the environment's constants a boundary rule would leave
 ambient. Under the constitution the answer is 0 by construction; under `premise_prefixes =
 ("Mathlib.",)` it is every Init/Std/Lean/Batteries constant.
+
+`comment_spans` (Article 13) is Lean's own comment grammar, not a regex. It follows the pinned
+lexer (`Lean/Parser/Basic.lean:537-585` at v4.31.0): `--` runs to the end of the line, `/- … -/`
+NESTS, and `/--` and `/-!` open a doc comment and a module doc. String, raw-string, character and
+`«name»` literals are skipped, so a `"--"` in a proof is not a comment. A shard can therefore be
+certified comment-free by this function alone, with no Lean and no infotree.
 """
 from __future__ import annotations
 
+import bisect
 import re
 from dataclasses import dataclass, field
-from typing import Final, Iterable, Sequence
+from typing import Any, Final, Iterable, Mapping, Sequence
 
 from scmd.lean.ambient import (AUTOMATION_TACTICS, NON_IDENTIFIER_TOKENS, STRUCTURAL_TACTICS,
                                NameUniverse)
@@ -95,6 +102,10 @@ class RowView:
     deps: tuple[str, ...] | None = None
     #: The boundary digest the row's deps were resolved under; None when the artifact records none.
     deps_boundary_digest: str | None = None
+    #: The row's BASE slots as the model reads them, decoded. None when the bundle recorded none —
+    #: every bundle built before amendment row 5 — which Article 13 refuses rather than reads as
+    #: "no slots" (Article 6).
+    slots: tuple[str, ...] | None = None
 
 
 @dataclass
@@ -186,6 +197,186 @@ def ambient_constants(universe: NameUniverse, premise_prefixes: Iterable[str]) -
     return sum(1 for m in universe.modules.values() if not m.startswith(pre))
 
 
+#: Article 13's four comment kinds, named as Lean's lexer tells them apart. `line` (`--`) and
+#: `block` (`/- … -/`) are whitespace to the parser; `doc` (`/-- … -/`) and `moddoc`
+#: (`/-! … -/`) are tokens, the reason `whitespace` stops at them (`Basic.lean:584`).
+COMMENT_KINDS: Final[tuple[str, ...]] = ("line", "block", "doc", "moddoc")
+
+#: The next position the comment scan must look at: a comment opener or a literal that can hide
+#: one. A `'` is a character literal only at a token start; after an identifier character it is a
+#: prime (`h'`), so `_skip_literal` looks behind before treating it as a literal.
+_INTERESTING: Final[re.Pattern[str]] = re.compile(r"--|/-|\"|«|'|(?<![\w'!?])r#*\"")
+_CHAR_LIT: Final[re.Pattern[str]] = re.compile(
+    r"'(?:\\(?:[\\'\"ntr0]|x[0-9a-fA-F]{2}|u\{[0-9a-fA-F]+\})|[^\\'\n])'")
+
+
+@dataclass(frozen=True)
+class CommentSpan:
+    """One comment: `text[start:end]`, of one of `COMMENT_KINDS`."""
+
+    start: int
+    end: int
+    kind: str
+
+
+def _skip_literal(text: str, i: int) -> int:
+    """If a string, raw-string, character or `«name»` literal starts at `i`, where it ends; else `i`.
+
+    An unterminated literal runs to the end of the text, as Lean's lexer would reject it there.
+    """
+    n = len(text)
+    c = text[i]
+    if c == '"':
+        j = i + 1
+        while j < n and text[j] != '"':
+            j += 2 if text[j] == "\\" else 1
+        return min(j + 1, n)
+    if c == "«":
+        j = text.find("»", i + 1)
+        return n if j < 0 else j + 1
+    if c == "'":
+        if i and (text[i - 1].isalnum() or text[i - 1] in "_'!?"):
+            return i                                  # a prime on an identifier
+        m = _CHAR_LIT.match(text, i)
+        return m.end() if m else i
+    if c == "r":                                      # r"…" / r#"…"#: no escapes inside
+        hashes = 0
+        while text.startswith("#", i + 1 + hashes):
+            hashes += 1
+        close = '"' + "#" * hashes
+        j = text.find(close, i + 2 + hashes)
+        return n if j < 0 else j + len(close)
+    return i
+
+
+def comment_spans(text: str) -> list[CommentSpan]:
+    """Every comment in `text`, delimited as Lean's lexer delimits it (Article 13).
+
+    Block, doc and module-doc comments nest (`finishCommentBlock`, `Basic.lean:537`); an
+    unterminated one runs to the end of the text, where Lean would raise "unterminated comment" —
+    still comment text for this Article's purpose. A text with neither `--` nor `/-` has no comment,
+    and returns before any scanning, which is what makes a whole-shard audit cheap.
+    """
+    if "--" not in text and "/-" not in text:
+        return []
+    out: list[CommentSpan] = []
+    n, i = len(text), 0
+    while True:
+        m = _INTERESTING.search(text, i)
+        if m is None:
+            return out
+        i = m.start()
+        tok = m.group(0)
+        if tok == "--":
+            j = text.find("\n", i)
+            j = n if j < 0 else j
+            out.append(CommentSpan(i, j, "line"))
+            i = j
+        elif tok == "/-":
+            nxt = text[i + 2:i + 3]
+            kind = "doc" if nxt == "-" else "moddoc" if nxt == "!" else "block"
+            depth, j = 1, i + 2
+            while j < n and depth:
+                if text.startswith("/-", j):
+                    depth += 1
+                    j += 2
+                elif text.startswith("-/", j):
+                    depth -= 1
+                    j += 2
+                else:
+                    j += 1
+            out.append(CommentSpan(i, j, kind))
+            i = j
+        else:
+            j = _skip_literal(text, i)
+            i = j if j > i else i + 1
+
+
+def strip_comments(text: str) -> str:
+    """`text` with every `comment_spans` span removed — the stripper Article 13(a) names.
+
+    BLANKED, NOT CUT. Every comment character except a newline becomes a space. Then a line the
+    comments touched is dropped if it is now blank, and trimmed on the right if it is not. So every
+    remaining token keeps its COLUMN, and two tokens on different lines stay on different lines.
+    Those are the two facts Lean's layout-sensitive parsers read (`checkColGe`, `withPosition`).
+
+    Cutting a comment out would shift the column of what follows it. `  /- c -/ simp` would move
+    `simp` left of its tactic block, and the proof would stop parsing. An untouched blank line is the
+    source's own layout and is left alone.
+
+    Grammatical soundness is not elaboration. Removing a doc comment is sound where the grammar
+    makes it optional: `declModifiers`, a constructor, `#adaptation_note`. Whether a stripped gold
+    still elaborates is a separate question, which the planned re-elaboration test answers.
+    """
+    spans = comment_spans(text)
+    if not spans:
+        return text
+    chars = list(text)
+    newlines = [k for k, c in enumerate(text) if c == "\n"]
+    touched: set[int] = set()
+    for s in spans:
+        for k in range(s.start, s.end):
+            if chars[k] != "\n":
+                chars[k] = " "
+        first = bisect.bisect_left(newlines, s.start)
+        last = bisect.bisect_left(newlines, s.end)
+        touched.update(range(first, last + 1))
+    lines = "".join(chars).split("\n")
+    return "\n".join(ln.rstrip() if k in touched else ln for k, ln in enumerate(lines)
+                     if not (k in touched and not ln.strip()))
+
+
+@dataclass
+class Commented:
+    """Article 13's finding for one row: `(kind, first 60 characters)` per comment, per stream."""
+
+    target: list[tuple[str, str]] = field(default_factory=list)
+    proof: list[tuple[str, str]] = field(default_factory=list)
+    slots: list[tuple[str, str]] = field(default_factory=list)
+
+    @property
+    def n(self) -> int:
+        return len(self.target) + len(self.proof) + len(self.slots)
+
+
+def _found(text: str) -> list[tuple[str, str]]:
+    return [(s.kind, text[s.start:s.end][:60]) for s in comment_spans(text)]
+
+
+def comment_text(v: RowView) -> Commented:
+    """Article 13: comment text in any stream the row shows — target, proof, and every slot.
+
+    A view with `slots=None` has its slots unread. The TEST refuses such a bundle; this function
+    reports what it can see, and `Commented.slots` stays empty.
+    """
+    return Commented(target=_found(v.target), proof=_found(v.proof),
+                     slots=[f for s in (v.slots or ()) for f in _found(s)])
+
+
+#: The `CARD.json` field Article 13(a)2 requires of a tokenizer: the comment policy of the text it
+#: was fit to, the function that stripped it, and the sha256 of the stripped text.
+FIT_TEXT_POLICY: Final[str] = "stripped"
+_SHA256: Final[re.Pattern[str]] = re.compile(r"[0-9a-f]{64}")
+
+
+def tokenizer_fit_violation(card: Mapping[str, Any]) -> str | None:
+    """Article 13(a)2: why a tokenizer's card does not certify a comment-free fit text, or None.
+
+    A card that records no `fit_text` is a violation, not an unknown. Every artifact trained before
+    amendment row 5 read whole source files through `scmd.tok.train_bpe`, so absence has one reading.
+    """
+    fit = card.get("fit_text")
+    if not isinstance(fit, Mapping):
+        return "the card records no fit_text (the tokenizer was fit to whole source files)"
+    if fit.get("comments") != FIT_TEXT_POLICY:
+        return f"fit_text.comments is {fit.get('comments')!r}, not {FIT_TEXT_POLICY!r}"
+    if not fit.get("stripper"):
+        return "fit_text names no stripper"
+    if not (isinstance(fit.get("sha256"), str) and _SHA256.fullmatch(fit["sha256"])):
+        return "fit_text records no sha256 of the stripped text"
+    return None
+
+
 CORE_MODULES: Final[tuple[str, ...]] = ("Init.", "Std.", "Lean.")
 
 
@@ -197,6 +388,8 @@ def _is_core(universe: NameUniverse, const: str) -> bool:
 def summarise(views: Sequence[RowView], universe: NameUniverse) -> dict[str, object]:
     """Per-Article counts over a set of rows — the figures a compliance report states."""
     spelled = [spelled_constants(v, universe) for v in views]
+    commented = [comment_text(v) for v in views]
+    slotted = [c for v, c in zip(views, commented) if v.slots is not None]
     return {
         "rows": len(views),
         "art1_rows_spelling_in_proof": sum(1 for s in spelled if s.proof),
@@ -214,4 +407,9 @@ def summarise(views: Sequence[RowView], universe: NameUniverse) -> dict[str, obj
         "art5_rows_without_boundary_digest": sum(1 for v in views
                                                  if v.deps_boundary_digest is None),
         "art6_rows_without_deps_record": sum(1 for v in views if missing_deps_record(v)),
+        "art13_rows_comment_in_target": sum(1 for c in commented if c.target),
+        "art13_rows_comment_in_proof": sum(1 for c in commented if c.proof),
+        # None, not 0, when no view carries its slots: an unread stream is not a clean one.
+        "art13_rows_comment_in_slot": (sum(1 for c in slotted if c.slots)
+                                       if slotted else None),
     }

@@ -1383,6 +1383,397 @@
     }
    ],
    "named_not_exhibiting": []
+  },
+  "comment_in_target": {
+   "met": "Article 13: corpus_v2, v5b and v5c all ship targets with comments — a `-- Porting note` after `:=`, a `/- … -/` in a statement that carries its proof",
+   "rule": "the TARGET the shard shows for the row carries comment text (`comment_spans`)",
+   "required": "no comment text: stripped and still elaborating, or refused `comment_text` (Article 13)",
+   "n_candidates": 270,
+   "members": [
+    {
+     "full_name": "CStarAlgebra.convexOn_ringInverse",
+     "module": "Mathlib.Analysis.SpecialFunctions.ContinuousFunctionalCalculus.Rpow.RingInverseOrder",
+     "evidence": {
+      "kinds": [
+       "doc",
+       "block"
+      ],
+      "first": "/- We need to prove that `(a • x + b • y)⁻¹ ≤ a • x⁻¹ + b • y⁻¹`. To do this, we"
+     }
+    },
+    {
+     "full_name": "integral_gaussian_sq_complex",
+     "module": "Mathlib.Analysis.SpecialFunctions.Gaussian.GaussianIntegral",
+     "evidence": {
+      "kinds": [
+       "block"
+      ],
+      "first": "/- We compute `(∫ exp (-b x^2))^2` as an integral over `ℝ^2`, and then make a po"
+     }
+    },
+    {
+     "full_name": "image_le_of_liminf_slope_right_lt_deriv_boundary",
+     "module": "Mathlib.Analysis.Calculus.MeanValue",
+     "evidence": {
+      "kinds": [
+       "line"
+      ],
+      "first": "-- `hf'` actually says `liminf (f z - f x) / (z - x) ≤ f' x` (hf' : ∀ x ∈ Ico a "
+     }
+    },
+    {
+     "full_name": "Nat.smallSchroder_succ",
+     "module": "Mathlib.Combinatorics.Enumerative.Schroder",
+     "evidence": {
+      "kinds": [
+       "doc"
+      ],
+      "first": "/-- After https://github.com/leanprover/lean4/pull/13593 we need to re-enable mo"
+     }
+    },
+    {
+     "full_name": "CFC.posPart_negPart_unique",
+     "module": "Mathlib.Analysis.SpecialFunctions.ContinuousFunctionalCalculus.PosPart.Basic",
+     "evidence": {
+      "kinds": [
+       "block"
+      ],
+      "first": "/- The key idea is to show that `cfcₙ f a = cfcₙ f b + cfcₙ f (-c)` for all real"
+     }
+    },
+    {
+     "full_name": "AkraBazziRecurrence.smoothingFn_mul_asympBound_isBigO_T",
+     "module": "Mathlib.Computability.AkraBazzi.AkraBazzi",
+     "evidence": {
+      "kinds": [
+       "line"
+      ],
+      "first": "-- bound2 R.rpow_p_mul_one_add_smoothingFn_ge, -- h_smoothing_pos eventually_one"
+     }
+    },
+    {
+     "full_name": "Metric.diam_ball_eq",
+     "module": "Mathlib.Analysis.Normed.Module.Basic",
+     "evidence": {
+      "kinds": [
+       "block"
+      ],
+      "first": "/- This proof could be simplified with `Metric.diam_closure` and `closure_ball`,"
+     }
+    },
+    {
+     "full_name": "ProbabilityTheory.Kernel.HasSubgaussianMGF.measure_ge_le",
+     "module": "Mathlib.Probability.Moments.SubGaussian",
+     "evidence": {
+      "kinds": [
+       "line"
+      ],
+      "first": "-- choose the minimizer of the r.h.s. of `h` for `t ≥ 0`. That is, `t = ε / c`. "
+     }
+    },
+    {
+     "full_name": "MeasureTheory.eLpNorm_le_eLpNorm_fderiv_of_eq",
+     "module": "Mathlib.Analysis.FunctionalSpaces.SobolevInequality",
+     "evidence": {
+      "kinds": [
+       "block"
+      ],
+      "first": "/- Here we reduce the GNS-inequality with a Hilbert space as codomain to the cas"
+     }
+    },
+    {
+     "full_name": "PFun.prodMap_comp_comp",
+     "module": "Mathlib.Data.PFun",
+     "evidence": {
+      "kinds": [
+       "line"
+      ],
+      "first": "-- `aesop` can prove this but takes over a second, so we do it manually"
+     }
+    },
+    {
+     "full_name": "MeasureTheory.memLp_id_of_self_sub_integral",
+     "module": "Mathlib.Probability.Moments.CovarianceBilinDual",
+     "evidence": {
+      "kinds": [
+       "block"
+      ],
+      "first": "/- We need to check that the constant `c = ∫ x, x ∂μ` is in `L^p`. Note that we "
+     }
+    },
+    {
+     "full_name": "isModuleTopologyOfFiniteDimensional",
+     "module": "Mathlib.Topology.Algebra.Module.FiniteDimension",
+     "evidence": {
+      "kinds": [
+       "line"
+      ],
+      "first": "-- for the proof, go to a model vector space `b → 𝕜` thanks to `continuous_equiv"
+     }
+    }
+   ],
+   "named_not_exhibiting": []
+  },
+  "comment_in_proof": {
+   "met": "Article 13: corpus_v2, v5b and v5c all ship proofs with `-- …` and `#adaptation_note /-- … -/`",
+   "rule": "the gold PROOF the shard shows carries comment text",
+   "required": "no comment text: stripped and still elaborating, or refused `comment_text` (Article 13)",
+   "n_candidates": 1940,
+   "members": [
+    {
+     "full_name": "CochainComplex.mappingCocone.δ_liftCochain",
+     "module": "Mathlib.Algebra.Homology.HomotopyCategory.MappingCocone",
+     "evidence": {
+      "kinds": [
+       "doc"
+      ],
+      "first": "/-- Before https://github.com/leanprover/lean4/pull/13166\n  (replacing grind's c"
+     }
+    },
+    {
+     "full_name": "Ring.ext",
+     "module": "Mathlib.Algebra.Ring.Ext",
+     "evidence": {
+      "kinds": [
+       "block",
+       "line"
+      ],
+      "first": "-- Show that enough substructures are equal."
+     }
+    },
+    {
+     "full_name": "isProperMap_iff_isClosedMap_ultrafilter",
+     "module": "Mathlib.Topology.Maps.Proper.UniversallyClosed",
+     "evidence": {
+      "kinds": [
+       "line"
+      ],
+      "first": "-- The proof is basically the same as above."
+     }
+    },
+    {
+     "full_name": "Algebra.Smooth.DescentAux.coeffs_p_subset",
+     "module": "Mathlib.RingTheory.Smooth.NoetherianDescent",
+     "evidence": {
+      "kinds": [
+       "doc"
+      ],
+      "first": "/-- Before https://github.com/leanprover/lean4/pull/13166\n  (replacing grind's c"
+     }
+    },
+    {
+     "full_name": "hasDerivWithinAt_Iic_of_tendsto_deriv",
+     "module": "Mathlib.Analysis.Calculus.FDeriv.Extend",
+     "evidence": {
+      "kinds": [
+       "block",
+       "line"
+      ],
+      "first": "/- This is a specialization of `hasFDerivWithinAt_closure_of_tendsto_fderiv`. To"
+     }
+    },
+    {
+     "full_name": "NumberField.InfinitePlace.mk_eq_iff",
+     "module": "Mathlib.NumberTheory.NumberField.InfinitePlace.Basic",
+     "evidence": {
+      "kinds": [
+       "line"
+      ],
+      "first": "-- We prove that the map ψ ∘ φ⁻¹ between φ(K) and ℂ is uniform continuous, thus "
+     }
+    },
+    {
+     "full_name": "ModuleCat.hasProjectiveDimensionLE_of_linearEquiv",
+     "module": "Mathlib.Algebra.Category.ModuleCat.ProjectiveDimension",
+     "evidence": {
+      "kinds": [
+       "doc"
+      ],
+      "first": "/-- 2026-05-20 (kmill) #13807, instances are more eager to apply, but the\n  `uni"
+     }
+    },
+    {
+     "full_name": "Bertrand.real_main_inequality",
+     "module": "Mathlib.NumberTheory.Bertrand",
+     "evidence": {
+      "kinds": [
+       "block",
+       "line"
+      ],
+      "first": "-- Porting note (https://github.com/leanprover-community/mathlib4/issues/11083):"
+     }
+    },
+    {
+     "full_name": "Profinite.exists_lift_of_finite_of_injective_of_surjective",
+     "module": "Mathlib.Topology.Category.LightProfinite.Injective",
+     "evidence": {
+      "kinds": [
+       "line"
+      ],
+      "first": "-- `T` is finite because it admits a surjection from a finite set"
+     }
+    },
+    {
+     "full_name": "Partrec.fix_aux",
+     "module": "Mathlib.Computability.Partrec",
+     "evidence": {
+      "kinds": [
+       "doc"
+      ],
+      "first": "/-- Before https://github.com/leanprover/lean4/pull/13166\n    (replacing grind's"
+     }
+    },
+    {
+     "full_name": "upperHemicontinuous_spectrum",
+     "module": "Mathlib.Analysis.Normed.Algebra.Spectrum",
+     "evidence": {
+      "kinds": [
+       "block"
+      ],
+      "first": "/- It suffices to use the sequential characterization of upper hemicontinuity.\n "
+     }
+    },
+    {
+     "full_name": "MeasureTheory.Measure.mkMetric_apply",
+     "module": "Mathlib.MeasureTheory.Measure.Hausdorff",
+     "evidence": {
+      "kinds": [
+       "line"
+      ],
+      "first": "-- We mostly unfold the definitions but we need to switch the order of `∑'` and "
+     }
+    }
+   ],
+   "named_not_exhibiting": []
+  },
+  "comment_in_slot": {
+   "met": "Article 13: a class or structure slot rendered from source keeps its fields' `/-- … -/` (`CompleteSpace`, `T1Space`, `Irreducible`)",
+   "rule": "a gold slot the shard shows for the row carries comment text",
+   "required": "no comment text in any slot (Article 13)",
+   "n_candidates": 851,
+   "members": [
+    {
+     "full_name": "PresheafOfModules.ModuleColimit.jointly_surjective₃'",
+     "module": "Mathlib.Algebra.Category.ModuleCat.Presheaf.ColimitFunctor",
+     "evidence": {
+      "kinds": [
+       "doc"
+      ],
+      "first": "/-- The underlying type. -/"
+     }
+    },
+    {
+     "full_name": "MeasureTheory.GridLines.T_lmarginal_antitone",
+     "module": "Mathlib.Analysis.FunctionalSpaces.SobolevInequality",
+     "evidence": {
+      "kinds": [
+       "block"
+      ],
+      "first": "/- The proof is a tricky computation that relies on Hölder's inequality at its h"
+     }
+    },
+    {
+     "full_name": "image_le_of_liminf_slope_right_lt_deriv_boundary",
+     "module": "Mathlib.Analysis.Calculus.MeanValue",
+     "evidence": {
+      "kinds": [
+       "line"
+      ],
+      "first": "-- `hf'` actually says `liminf (f z - f x) / (z - x) ≤ f' x` (hf' : ∀ x ∈ Ico a "
+     }
+    },
+    {
+     "full_name": "dist_mul_right",
+     "module": "Mathlib.Topology.MetricSpace.IsometricSMul",
+     "evidence": {
+      "kinds": [
+       "doc"
+      ],
+      "first": "/-- The element of `αᵃᵒᵖ` that represents `x : α`. -/"
+     }
+    },
+    {
+     "full_name": "polynomialFunctions_closure_eq_top'",
+     "module": "Mathlib.Topology.ContinuousMap.Weierstrass",
+     "evidence": {
+      "kinds": [
+       "block"
+      ],
+      "first": "/- Topology on a locally convex TVS is given by a family of seminorms `‖x‖_U = g"
+     }
+    },
+    {
+     "full_name": "MeasureTheory.mem_measurableCylinders_of_mem_closedCompactCylinders",
+     "module": "Mathlib.MeasureTheory.Constructions.ClosedCompactCylinders",
+     "evidence": {
+      "kinds": [
+       "line"
+      ],
+      "first": "-- See https://github.com/leanprover/lean4/issues/14084. noncomputable def close"
+     }
+    },
+    {
+     "full_name": "CategoryTheory.ShortComplex.ShortExact.singleTriangle_distinguished",
+     "module": "Mathlib.Algebra.Homology.DerivedCategory.SingleTriangle",
+     "evidence": {
+      "kinds": [
+       "doc"
+      ],
+      "first": "/-- nightly-2024-03-07 previously was `rw [if_neg h]; simp`, but that fails with"
+     }
+    },
+    {
+     "full_name": "MeasureTheory.addHaar_image_le_lintegral_abs_det_fderiv_aux2",
+     "module": "Mathlib.MeasureTheory.Function.Jacobian",
+     "evidence": {
+      "kinds": [
+       "block"
+      ],
+      "first": "/- To bound `μ (f '' s)`, we cover `s` by sets where `f` is well-approximated by"
+     }
+    },
+    {
+     "full_name": "image_le_of_deriv_right_le_deriv_boundary",
+     "module": "Mathlib.Analysis.Calculus.MeanValue",
+     "evidence": {
+      "kinds": [
+       "line"
+      ],
+      "first": "-- `bound` actually says `liminf (f z - f x) / (z - x) ≤ B' x` (bound : ∀ x ∈ Ic"
+     }
+    },
+    {
+     "full_name": "RootPairing.disjoint_rootSpan_ker_rootForm",
+     "module": "Mathlib.LinearAlgebra.RootSystem.Finite.Nondegenerate",
+     "evidence": {
+      "kinds": [
+       "doc"
+      ],
+      "first": "/-- A reflexive module is one for which the natural map to its double dual is a "
+     }
+    },
+    {
+     "full_name": "integral_gaussian",
+     "module": "Mathlib.Analysis.SpecialFunctions.Gaussian.GaussianIntegral",
+     "evidence": {
+      "kinds": [
+       "block"
+      ],
+      "first": "/- We compute `(∫ exp (-b x^2))^2` as an integral over `ℝ^2`, and then make a po"
+     }
+    },
+    {
+     "full_name": "IsSemisimpleModule.range",
+     "module": "Mathlib.RingTheory.SimpleModule.Basic",
+     "evidence": {
+      "kinds": [
+       "line"
+      ],
+      "first": "-- TODO: We should fix this definition so that `fₗ.quotKerEquivRange.toAddEquiv`"
+     }
+    }
+   ],
+   "named_not_exhibiting": []
   }
  },
  "modules": [
@@ -1390,16 +1781,20 @@
   "Mathlib.Algebra.Algebra.Subalgebra.Basic",
   "Mathlib.Algebra.Algebra.Unitization",
   "Mathlib.Algebra.Category.ModuleCat.Presheaf.ColimitFunctor",
+  "Mathlib.Algebra.Category.ModuleCat.ProjectiveDimension",
   "Mathlib.Algebra.ContinuedFractions.TerminatedStable",
   "Mathlib.Algebra.Group.Basic",
   "Mathlib.Algebra.Group.Int.Even",
   "Mathlib.Algebra.Group.Prod",
   "Mathlib.Algebra.GroupWithZero.Associated",
   "Mathlib.Algebra.GroupWithZero.Basic",
+  "Mathlib.Algebra.Homology.DerivedCategory.SingleTriangle",
+  "Mathlib.Algebra.Homology.HomotopyCategory.MappingCocone",
   "Mathlib.Algebra.Homology.ShortComplex.PreservesHomology",
   "Mathlib.Algebra.Order.Module.Defs",
   "Mathlib.Algebra.Order.Ring.Unbundled.Basic",
   "Mathlib.Algebra.Polynomial.Homogenize",
+  "Mathlib.Algebra.Ring.Ext",
   "Mathlib.Algebra.SkewMonoidAlgebra.Single",
   "Mathlib.Algebra.Star.Subalgebra",
   "Mathlib.AlgebraicGeometry.EllipticCurve.Jacobian.Formula",
@@ -1410,12 +1805,20 @@
   "Mathlib.Analysis.Calculus.ContDiff.Basic",
   "Mathlib.Analysis.Calculus.Deriv.Star",
   "Mathlib.Analysis.Calculus.FDeriv.Congr",
+  "Mathlib.Analysis.Calculus.FDeriv.Extend",
+  "Mathlib.Analysis.Calculus.MeanValue",
   "Mathlib.Analysis.Convex.Extreme",
   "Mathlib.Analysis.Convex.Intrinsic",
   "Mathlib.Analysis.Distribution.Sobolev",
+  "Mathlib.Analysis.FunctionalSpaces.SobolevInequality",
+  "Mathlib.Analysis.Normed.Algebra.Spectrum",
   "Mathlib.Analysis.Normed.Field.UnitBall",
   "Mathlib.Analysis.Normed.Group.Constructions",
+  "Mathlib.Analysis.Normed.Module.Basic",
   "Mathlib.Analysis.PSeries",
+  "Mathlib.Analysis.SpecialFunctions.ContinuousFunctionalCalculus.PosPart.Basic",
+  "Mathlib.Analysis.SpecialFunctions.ContinuousFunctionalCalculus.Rpow.RingInverseOrder",
+  "Mathlib.Analysis.SpecialFunctions.Gaussian.GaussianIntegral",
   "Mathlib.Analysis.SpecialFunctions.Log.Base",
   "Mathlib.Analysis.SpecialFunctions.Trigonometric.Chebyshev.Orthogonality",
   "Mathlib.Analysis.SpecialFunctions.Trigonometric.EulerSineProd",
@@ -1434,9 +1837,11 @@
   "Mathlib.CategoryTheory.Sites.CoverPreserving",
   "Mathlib.CategoryTheory.Sites.Descent.Precoverage",
   "Mathlib.CategoryTheory.Sums.Basic",
+  "Mathlib.Combinatorics.Enumerative.Schroder",
   "Mathlib.Combinatorics.SimpleGraph.Regularity.Chunk",
   "Mathlib.Combinatorics.SimpleGraph.Trails",
   "Mathlib.Computability.AkraBazzi.AkraBazzi",
+  "Mathlib.Computability.Partrec",
   "Mathlib.Computability.TuringMachine.Config",
   "Mathlib.Data.DFinsupp.BigOperators",
   "Mathlib.Data.DFinsupp.WellFounded",
@@ -1447,6 +1852,7 @@
   "Mathlib.Data.Multiset.Bind",
   "Mathlib.Data.Nat.Basic",
   "Mathlib.Data.Nat.Factorization.PrimePow",
+  "Mathlib.Data.PFun",
   "Mathlib.Data.Rat.Lemmas",
   "Mathlib.Data.Set.Finite.Basic",
   "Mathlib.Data.Sum.Order",
@@ -1457,14 +1863,19 @@
   "Mathlib.Geometry.Manifold.MFDeriv.UniqueDifferential",
   "Mathlib.GroupTheory.MonoidLocalization.MonoidWithZero",
   "Mathlib.GroupTheory.MonoidLocalization.UniqueFactorization",
+  "Mathlib.LinearAlgebra.RootSystem.Finite.Nondegenerate",
   "Mathlib.LinearAlgebra.RootSystem.GeckConstruction.Basic",
   "Mathlib.Logic.Equiv.Basic",
   "Mathlib.MeasureTheory.Constructions.BorelSpace.Real",
+  "Mathlib.MeasureTheory.Constructions.ClosedCompactCylinders",
+  "Mathlib.MeasureTheory.Function.Jacobian",
   "Mathlib.MeasureTheory.Function.LocallyIntegrable",
   "Mathlib.MeasureTheory.Measure.Haar.Basic",
+  "Mathlib.MeasureTheory.Measure.Hausdorff",
   "Mathlib.MeasureTheory.VectorMeasure.Decomposition.Hahn",
   "Mathlib.ModelTheory.Complexity",
   "Mathlib.ModelTheory.Satisfiability",
+  "Mathlib.NumberTheory.Bertrand",
   "Mathlib.NumberTheory.Chebyshev",
   "Mathlib.NumberTheory.FLT.Three",
   "Mathlib.NumberTheory.Height.MvPolynomial",
@@ -1477,6 +1888,8 @@
   "Mathlib.Order.CompactlyGenerated.Basic",
   "Mathlib.Order.CompleteLattice.Basic",
   "Mathlib.Order.MinMax",
+  "Mathlib.Probability.Moments.CovarianceBilinDual",
+  "Mathlib.Probability.Moments.SubGaussian",
   "Mathlib.RepresentationTheory.Homological.GroupHomology.LowDegree",
   "Mathlib.RingTheory.AdicCompletion.Completeness",
   "Mathlib.RingTheory.AdicCompletion.RingHom",
@@ -1492,18 +1905,23 @@
   "Mathlib.RingTheory.MvPowerSeries.Substitution",
   "Mathlib.RingTheory.PowerSeries.Derivative",
   "Mathlib.RingTheory.RingHomProperties",
+  "Mathlib.RingTheory.SimpleModule.Basic",
   "Mathlib.RingTheory.Smooth.IntegralClosure",
+  "Mathlib.RingTheory.Smooth.NoetherianDescent",
   "Mathlib.RingTheory.Spectrum.Prime.ChevalleyComplexity",
   "Mathlib.RingTheory.UniqueFactorizationDomain.Basic",
+  "Mathlib.Topology.Algebra.Module.FiniteDimension",
   "Mathlib.Topology.Algebra.Monoid",
   "Mathlib.Topology.Category.LightProfinite.Injective",
   "Mathlib.Topology.Category.Profinite.Nobeling.Induction",
   "Mathlib.Topology.ContinuousMap.ContinuousMapZero",
+  "Mathlib.Topology.ContinuousMap.Weierstrass",
   "Mathlib.Topology.EMetricSpace.Defs",
   "Mathlib.Topology.Homotopy.Basic",
   "Mathlib.Topology.List",
   "Mathlib.Topology.Maps.Proper.UniversallyClosed",
+  "Mathlib.Topology.MetricSpace.IsometricSMul",
   "Mathlib.Topology.UniformSpace.DiscreteUniformity"
  ],
- "sha256": "bf448a55ea080c661403f8cee0ad91600afcb37c7cbf5feeb1685abe491f03c8"
+ "sha256": "77ce38376ad3492f5cb7056f9c33956147c431142e8daa4c0f9854ee6524a17e"
 }

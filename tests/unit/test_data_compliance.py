@@ -5,8 +5,12 @@ here has a negative twin that differs in exactly the property the Article govern
 """
 from __future__ import annotations
 
-from scmd.data.compliance import (RowView, ambient_constants, base_misses, missing_deps_record,
-                                  noncanonical_locals, spelled_constants, summarise)
+import json
+
+from scmd.data.compliance import (RowView, ambient_constants, base_misses, comment_spans,
+                                  comment_text, missing_deps_record, noncanonical_locals,
+                                  spelled_constants, strip_comments, summarise,
+                                  tokenizer_fit_violation)
 from scmd.lean.ambient import NameUniverse
 
 #: A toy environment: one mathlib lemma, one Init lemma, a protected name, a private helper.
@@ -22,10 +26,11 @@ U = NameUniverse.from_rows(ROWS, premise_prefixes=("Mathlib.",))
 
 
 def view(proof: str, *, target: str = "∀ (x₀ : ℕ), x₀ = x₀", deps=(), opens=(),
-         name: str = "Foo.t", module: str = "Mathlib.Foo") -> RowView:
+         name: str = "Foo.t", module: str = "Mathlib.Foo", slots=None) -> RowView:
     return RowView(row=0, name=name, module=module, source_name=name.rsplit(".", 1)[-1],
                    target=target, proof=proof, n_pointers=proof.count("⟪"), opens=tuple(opens),
-                   deps=None if deps is None else tuple(deps))
+                   deps=None if deps is None else tuple(deps),
+                   slots=None if slots is None else tuple(slots))
 
 
 def test_article1_a_pointer_is_not_a_spelled_constant():
@@ -108,3 +113,76 @@ def test_article1_an_anonymous_instance_binder_class_is_not_a_local():
     # `[Finset.sum_comm x₀]` binds no name: the class is a constant the statement spells.
     s = spelled_constants(view("by ⟪·⟫", target="∀ (x₀ : ℕ) [Finset.sum_comm x₀], x₀ = x₀"), U)
     assert ("Finset.sum_comm", "Finset.sum_comm") in s.target
+
+
+# ── Article 13 (amendment row 5): comments are not data ─────────────────────────────────────────
+
+def kinds(text: str) -> list[tuple[str, str]]:
+    return [(s.kind, text[s.start:s.end]) for s in comment_spans(text)]
+
+
+def test_article13_each_comment_kind_is_found():
+    assert kinds("by\n  simp -- why") == [("line", "-- why")]
+    assert kinds("a /- c -/ b") == [("block", "/- c -/")]
+    assert kinds("#adaptation_note /-- was `grind` -/\n  simp") == [("doc", "/-- was `grind` -/")]
+    assert kinds("/-! ## Notes -/\nx") == [("moddoc", "/-! ## Notes -/")]
+
+
+def test_article13_block_comments_nest():
+    # Lean's `finishCommentBlock` counts `/-` and `-/`; a non-nesting scan stops at the inner close.
+    assert kinds("a /- x /- y -/ z -/ b") == [("block", "/- x /- y -/ z -/")]
+    assert kinds("x /- never closed") == [("block", "/- never closed")]
+
+
+def test_article13_literals_and_operators_are_not_comments():
+    assert kinds('by exact "--" ++ "/-"') == []                     # string literals
+    assert kinds("by exact ['\"', '-'] -- real") == [("line", "-- real")]   # char literals
+    assert kinds('r#"-- raw "# ++ r"/-"') == []                    # raw strings
+    assert kinds("«term_--_» x") == []                             # a «name» literal
+    assert kinds("simp [-foo]; rcases h with ⟨x, -⟩; exact a - -b") == []
+    assert kinds("fun h' h'' => h'.trans h''") == []                # primes are not char literals
+
+
+def test_article13_comment_text_reads_every_stream():
+    c = comment_text(view("by simp -- p", target="T -- t",
+                          slots=("(α : Type) : Prop where /-- a field -/ f : True",)))
+    assert [k for k, _ in c.target] == ["line"] and [k for k, _ in c.proof] == ["line"]
+    assert [k for k, _ in c.slots] == ["doc"] and c.n == 3
+    assert comment_text(view("by simp", slots=("(a : ℕ) : a = a",))).n == 0
+
+
+def test_article13_unread_slots_are_none_not_clean():
+    s = summarise([view("by simp")], U)
+    assert s["art13_rows_comment_in_slot"] is None
+    s = summarise([view("by simp", slots=("x -- c",)), view("by simp", slots=())], U)
+    assert s["art13_rows_comment_in_slot"] == 1 and s["art13_rows_comment_in_proof"] == 0
+
+
+def test_article13_strip_is_complete_and_idempotent():
+    for t in ("by\n  -- note\n  simp -- trailing\n  exact h", "a /- x /- y -/ z -/ b",
+              "#adaptation_note /-- d -/\n  simp_all", 'by exact "--" -- c'):
+        s = strip_comments(t)
+        assert comment_spans(s) == [] and strip_comments(s) == s
+    assert strip_comments("by\n  -- note\n  simp -- trailing\n  exact h") == "by\n  simp\n  exact h"
+    assert strip_comments('by exact "--" -- c') == 'by exact "--"'
+
+
+def test_article13_strip_keeps_every_column():
+    # Cutting the comment out would move `simp` from column 14 to column 3 and change the parse.
+    t = "by\n  /- first -/ simp\n  exact h"
+    s = strip_comments(t)
+    assert s.split("\n")[1].index("simp") == t.split("\n")[1].index("simp")
+    assert strip_comments("a\n\n  b") == "a\n\n  b"                 # an untouched blank line stays
+
+
+def test_article13_the_tokenizer_card_must_certify_a_stripped_fit():
+    from scmd.tok.artifacts import artifact
+    ms16k = json.loads(artifact("ms16k").card_path.read_text(encoding="utf-8"))
+    assert "no fit_text" in tokenizer_fit_violation(ms16k)          # fit to whole mathlib files
+    ok = {"fit_text": {"comments": "stripped", "stripper": "scmd.data.compliance.strip_comments",
+                       "sha256": "0" * 64}}
+    assert tokenizer_fit_violation(ok) is None
+    assert "not 'stripped'" in tokenizer_fit_violation(
+        {"fit_text": dict(ok["fit_text"], comments="kept")})
+    assert "no sha256" in tokenizer_fit_violation({"fit_text": dict(ok["fit_text"], sha256="")})
+    assert "no stripper" in tokenizer_fit_violation({"fit_text": dict(ok["fit_text"], stripper="")})

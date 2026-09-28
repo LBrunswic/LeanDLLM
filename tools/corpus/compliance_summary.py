@@ -33,7 +33,8 @@ def main() -> int:
                     target=r["target"], proof=r["proof"], n_pointers=r["n_pointers"],
                     opens=tuple(r["opens"]), prefix_source=r["prefix_source"],
                     deps=None if r["deps"] is None else tuple(r["deps"]),
-                    deps_boundary_digest=r["deps_boundary_digest"])
+                    deps_boundary_digest=r["deps_boundary_digest"],
+                    slots=None if r.get("slots") is None else tuple(r["slots"]))
         views["ALL"].append(v)
         for c in r["classes"]:
             views.setdefault(c, []).append(v)
