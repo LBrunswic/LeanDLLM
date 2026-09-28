@@ -22,7 +22,7 @@ import pytest
 from scmd.data.cli import measure_dir
 from scmd.data.premise import HYP, render_premise
 from scmd.lean.corpus import ARTIFACT_DIRS, cited_premise_counts
-from scmd.lean.hypo import RUNGS, load_bank, summarise_bank
+from scmd.lean.hypo import LEVEL_RUNGS, RUNGS, load_bank, summarise_bank
 
 pytestmark = pytest.mark.measure
 
@@ -107,7 +107,11 @@ def test_the_rung_mix_is_reported_because_coverage_alone_would_hide_the_cost(hos
         pytest.fail(f"no {p}. Run `make hyp-gate` on this host.")
     detail = json.loads(p.read_text(encoding="utf-8"))["detail"]
     mix = detail["rung_mix"]
-    assert set(mix) == set(RUNGS)
+    # `2ed70f9` APPENDED the three universe-level rungs (`LEVEL_RUNGS`) after this artifact was
+    # measured, and appending leaves every earlier rendering unchanged. So a bank measured before
+    # them reports exactly the earlier rungs, and one measured after reports all of them. Either is
+    # a full mix; a rung missing from the EARLIER set, or a rung the code does not know, is not.
+    assert set(mix) in (set(RUNGS), set(RUNGS) - LEVEL_RUNGS), sorted(set(mix) ^ set(RUNGS))
     # Each share is rounded to 6 places, so the sum can miss 1.0 by up to half an ulp per rung.
     # The first version asserted 1e-6 and failed at 1.0000000000287557e-06 — a tolerance that
     # measured the rounding rather than the mix.
