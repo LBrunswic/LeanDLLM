@@ -326,6 +326,80 @@ def strip_comments(text: str) -> str:
                      if not (k in touched and not ln.strip()))
 
 
+#: A comment body with fewer word characters than this is not judged by `shown_source_comments`:
+#: `-- 1` or `-- ok` could occur in the shown text by coincidence, so matching it would count noise.
+MIN_JUDGED_WORD_CHARS: Final[int] = 4
+#: How much of a body must occur in the shown text. A prefix, not the whole body, so a comment the
+#: slot budget cut part-way through is still found; 40 characters of prose do not coincide with code.
+SHOWN_PROBE_CHARS: Final[int] = 40
+_WORD: Final[re.Pattern[str]] = re.compile(r"\w")
+
+
+def comment_body(text: str, span: CommentSpan) -> str:
+    """The prose of one comment of `text`: its markers removed, its whitespace collapsed to spaces."""
+    s = text[span.start:span.end]
+    if span.kind == "line":
+        s = s[2:]
+    else:
+        s = s[3:] if span.kind in ("doc", "moddoc") else s[2:]
+        if s.endswith("-/"):
+            s = s[:-2]
+    return " ".join(s.split())
+
+
+def judged(body: str) -> bool:
+    """Whether a comment body is long enough for `shown_source_comments` to judge (see the bound)."""
+    return len(_WORD.findall(body)) >= MIN_JUDGED_WORD_CHARS
+
+
+def shown_source_comments(source: str, shown: str) -> list[CommentSpan]:
+    """Comments of `source` whose prose reaches `shown`, found from the SOURCE side (Article 13).
+
+    WHY `comment_spans(shown)` IS NOT ENOUGH. It reads the text the model is shown, and it finds a
+    comment by its MARKER. The SOURCE renderer can lose the marker and keep the prose:
+    `strip_attributes` (`scmd/lean/verify.py:101`) removes a leading doc comment and `@[…]` blocks
+    and stops at anything else, including a `--`. `_from_source` (`scmd/data/premise.py:138`) then
+    drops the first whitespace token as "the written name" (:152), and in
+    `@[simp high] -- note⏎lemma …` that token is the `--`. The prose ships with no marker, so the
+    lexer returns `[]` on it. On corpus_v5c this hid 13,624 slot occurrences and 139 targets from
+    amendment row 5's audit (constitution amendment row 6).
+
+    THE RULE, AND WHY IT DOES NOT TRUST THE RENDERER. This function does not re-run or re-derive the
+    renderer: re-deriving it would share any mistake it made. It lexes the SOURCE with Lean's own
+    grammar (`comment_spans`) and asks of each comment one question about the OUTPUT: does the start
+    of its prose occur in the text the model is shown? Whitespace is collapsed on both sides, because
+    the renderer flattens it. What must match is the prose's first `SHOWN_PROBE_CHARS` characters, or
+    all of it if shorter. A prefix still finds a comment that the slot budget truncated part-way.
+    - One mechanism gets a second probe: a body beginning `@[` (the source `--@[simps]`) is also
+      matched without its `@`. `_from_source`'s name drop stops at `[`, so the slot begins `[simps]`.
+    - A body under `MIN_JUDGED_WORD_CHARS` word characters is never matched. `judged` names them,
+      so a caller can count them rather than lose them.
+
+    What it cannot see:
+    - a comment cut within its first `SHOWN_PROBE_CHARS` characters whose marker was also eaten;
+    - a comment whose prose names a constant the stream shows as a pointer. Pointers never reach a
+      slot, so only a target can lose a comment this way.
+    Both make it an undercount. An overcount would need a comment's opening prose to recur verbatim
+    in the code shown. `tools/corpus/comment_audit.py` measures that rate. It counts every leading
+    doc comment (which the renderer always strips) that matches while nothing else explains the
+    match (`unexplained_leading_doc`). It was 0 on corpus_v5c: all 337 leading-doc matches there
+    were classes whose field docstring repeats the class's prose, and was itself shown.
+    """
+    spans = comment_spans(source)
+    if not spans:
+        return []
+    flat = " ".join(shown.split())
+    out = []
+    for s in spans:
+        body = comment_body(source, s)
+        if not judged(body):
+            continue
+        probe = body[:SHOWN_PROBE_CHARS]
+        if probe in flat or (probe.startswith("@[") and probe[1:] in flat):
+            out.append(s)
+    return out
+
+
 @dataclass
 class Commented:
     """Article 13's finding for one row: `(kind, first 60 characters)` per comment, per stream."""

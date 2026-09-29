@@ -411,19 +411,25 @@ never text left over inside a Lean stream.
 
 **(b)** From the text a row ships, the builders remove exactly one comment: the doc comment at the
 head of a signature (`scmd/lean/verify.py:101` `strip_attributes`, through `scmd/data/premise.py`'s
-`_from_source`, which renders both targets and SOURCE slots). The other comment strippers in the
-tree only classify: the degenerate-proof screen and the atlas. Everything else ships:
+`_from_source`, which renders both targets and SOURCE slots). When a `--` or `/- … -/` comment heads
+the signature instead, they remove only its MARKER and ship its prose (amendment row 6):
+`strip_attributes` stops at the comment, and `_from_source` drops the marker as if it were the
+declaration's written name. The prose then reaches the model with nothing a lexer can find, e.g.
+`High priority shortcut lemma lemma map_mem_nonunits_iff …`. The other comment strippers in the tree
+only classify: the degenerate-proof screen and the atlas. Everything else ships:
 - `-- Porting note …` after a target's `:=`;
 - `#adaptation_note /-- … -/` inside proofs;
 - a class or structure slot rendered from source keeps its fields' docstrings. corpus_v2's
   `CompleteSpace` slot, for example, is
   `(α : Type u) [UniformSpace α] : Prop where /-- In a complete uniform space, every Cauchy filter converges. -/ complete : …`.
 
-Corpus-wide counts are under §"Where the existing corpora stand". The row rate is small: 1.00% of
-corpus_v2's rows and 3.26% of corpus_v5c's. But no step removes the comments, and the rate grew for
-a reason worth recording. corpus_v5c's BASE carries the statement's vocabulary (row 3), and a class
-rendered from source brings its fields' docstrings with it. So slot occurrences with a doc comment
-went from 4,056 in corpus_v5b to 19,900 in corpus_v5c.
+Corpus-wide counts are under §"Where the existing corpora stand". The row rate is small: 1.43% of
+corpus_v2's rows and 4.85% of corpus_v5c's. (Row 5 stated 1.00% and 3.26%. Those count comments by
+their marker alone, so they are lower bounds; row 6 adds the comments whose marker was eaten.) But no
+step removes the comments, and the rate grew for a reason worth recording. corpus_v5c's BASE carries
+the statement's vocabulary (row 3), and a class rendered from source brings its fields' docstrings
+with it. So slot occurrences with a doc comment went from 4,056 in corpus_v5b to 19,900 in
+corpus_v5c.
 
 The tokenizer:
 - ms16k is the tokenizer of corpus_v1, v2, v3, v5b and v5c. The other shards use ms32k or ms16ks.
@@ -472,7 +478,7 @@ What enforces each Article today. `tests/compliance/` runs over a bundle of the 
 | 10 | `tests/unit/test_data_compliance.py` (every check shown firing and quiet); the v5b run below is NC-8 | partial — NC-1…NC-7 not built |
 | 11 | — | not built |
 | 12 | scmd-bench-v2 stores one row per source-declared constant with its references (`constants` table, role, side); rows for referenced constants OUTSIDE the built modules are not yet stored | not built as a LeanDLLM test; partly built in scmdb |
-| 13 | `test_article13_no_comment_in_a_target`, `test_article13_no_comment_in_a_proof`, `test_article13_no_comment_in_a_slot`, `test_article13_the_tokenizer_is_fit_to_comment_free_text`; corpus-wide `tools/corpus/comment_audit.py` | live over the subset. A bundle built before row 5 carries no slots and no tokenizer key, and is refused rather than read as clean. Build side not built: no builder strips comments yet, and no tokenizer card carries `fit_text` |
+| 13 | `test_article13_no_comment_in_a_target`, `test_article13_no_comment_in_a_proof`, `test_article13_no_comment_in_a_slot`, `test_article13_the_tokenizer_is_fit_to_comment_free_text`; corpus-wide `tools/corpus/comment_audit.py` | live over the subset. A bundle built before row 5 carries no slots and no tokenizer key, and is refused rather than read as clean. The suite reads markers only; since row 6 the corpus-wide audit also reads each target and slot from its source (`--records --deps`), so a comment whose marker the renderer ate is counted. Build side not built: no builder strips comments yet, and no tokenizer card carries `fit_text` |
 
 ## Negative controls
 
@@ -520,9 +526,9 @@ documents how each class's members were found.
 | environment-only constants (projections, `to_additive`, recursors) | GAP-M2-001 | a slot with a verified type |
 | zero-written-premise `simp` proofs | R7; the Lean KB's 97,393-lemma simp set | source references `A` only; the term surplus is reported |
 | duplicate declaration names | S16 pre-flight | positional identity holds |
-| comment text in a target (`-- Porting note` after `:=`; a `/- … -/` in a statement that carries its proof) | Article 13: rows v2 110 · v5b 270 · v5c 271 | no comment text: stripped and still elaborating, or refused `comment_text` |
+| comment text in a target (`-- Porting note` after `:=`; a `/- … -/` in a statement that carries its proof) | Article 13: rows v2 249 · v5b 409 · v5c 410 (row 6; by marker alone 110 · 270 · 271, a lower bound) | no comment text: stripped and still elaborating, or refused `comment_text` |
 | comment text in a gold proof (`-- …`, `#adaptation_note /-- … -/`) | Article 13: rows v2 1,328 · v5b 1,940 · v5c 1,924 | the same |
-| comment text in a slot (a class slot's field `/-- … -/`) | Article 13: rows v2 540 · v5b 4,708 · v5c 20,797 | no comment text in any slot |
+| comment text in a slot (a class slot's field `/-- … -/`) | Article 13: rows v2 1,252 · v5b 14,856 · v5c 31,865 (row 6; by marker alone 540 · 4,708 · 20,797, a lower bound) | no comment text in any slot |
 
 Amendment row 5 added the last three classes and regenerated the subset, changing its sha from
 `bf448a55…` to `77ce3837…`.
@@ -584,6 +590,9 @@ suite refuses them.
 | in a slot | 25 | 13 | 6 |
 | tokenizer fit to comment-free text | no — ms16k, no `fit_text` | no — ms16k | no — ms16k |
 
+These counts read markers only: the suite's slot and target tests do not see an eaten marker, and
+the corpus-wide audit below does (amendment row 6).
+
 All four Article 13 tests are red on all three corpora, as NC-9 and NC-10 require. The other Articles'
 tests keep their 2026-09-25 verdicts: corpus_v2 and v5b are red on 1–6, and corpus_v5c is red on
 1–4 and green on 5 and 6.
@@ -599,6 +608,28 @@ distinct token sequence.
 | corpus_v5c | 22,714 (3.26%) | 271 | 1,924 (61) | 21,829 of 7,581,162 (411 of 452,776) |
 | ms16k's fit text | 7,725 of 7,761 files | — | — | 21.11% of 86,148,648 characters |
 
+**Those rows count a comment by its marker, so they are lower bounds (amendment row 6).** The
+renderer can eat a marker and ship the prose (Article 13(b)). The same tool, given the records and
+deps each shard was built from (`--records --deps`, node1, 2026-09-29), also reads every target and
+slot from the source it was rendered from (`scmd.data.compliance.shown_source_comments`). The table
+below is the union of the two.
+- Gold proofs are unchanged. A proof is copied verbatim, so its markers survive and the lexer sees
+  them all.
+- Outputs are `/data/scmd/compliance/<corpus_id>/comment_audit-row6.json`, sha256 `a2ecfc4e…`
+  (v2), `6814ea4c…` (v5b) and `6a80f99f…` (v5c).
+- The overcount probe (a leading doc comment, which the renderer always strips, matching with
+  nothing else explaining it) reads 0 on all three.
+
+| corpus | rows with comment text | target | slot occurrences | rows with a slot comment | joined by | not joined (read by marker only) |
+|---|---|---|---|---|---|---|
+| corpus_v2 | 2,750 (1.43%) | 249 | 1,304 of 429,538 | 1,252 | name (no provenance) | 18 rows ambiguous by name; 8 rows' slots |
+| corpus_v5b | 17,021 (2.44%) | 409 | 16,969 of 3,441,104 | 14,856 | provenance ordinal | 178 rows' slots |
+| corpus_v5c | **33,837 (4.85%)** | **410** | **35,453** of 7,581,162 | 31,865 | provenance ordinal | none |
+
+corpus_v5c's three figures reproduce, to the unit, those the corpus_v5c review's refutation pass
+reached with a different instrument (a head lexer; `doc/corpus-review-2026-09-28.md` §5, claim 1).
+The rows that were not joined can only add to corpus_v2's and corpus_v5b's figures.
+
 ## Amendments
 
 | # | date | article | change | corpora made non-compliant |
@@ -609,3 +640,4 @@ distinct token sequence.
 | 3 | 2026-09-25 | 1, 2, 3, 12 (new) | Maintainer, 2026-09-25: (i) a corpus may DECLARE ambient constants — a version-specific, exact-name list in its spec, each one vocabulary token; a build choice, not a violation. The violation is a constant in neither BASE nor `A`. (ii) One token, one tactic/declaration/constant/term. (iii) The target's vocabulary is part of its depth-1 boundary and so of BASE. (iv) The corpus stores the dependency graph, one row per declaration with its own type; a training view's BASE must hold depth 1, and deeper ancestors are the view's choice. Supersedes row 1's "no constant is ambient" | none newly: every existing corpus already fails Articles 1–3 with an empty declared list, and none declares one |
 | 4 | 2026-09-26 | 1, 3, 12; 4 (deferral) | Maintainer, 2026-09-26: (i) depth 1 = what the source WRITES, elaborator-resolved (`.ilean`), statement and proof — measured on the compliance subset at 8.1 / 16 / 132 (mean / p90 / max) per row against 42.4 / 89 / 577 for every kernel-term constant; (ii) the target statement's constants are pointers; (iii) kernel-term surplus is recorded, not mandatory BASE; (iv) the database keeps every ground-truth edge, and leakage rules are view properties — the [S30] no-target-edge rule is re-scoped to the GNN view by a dated `gates.toml` row; (v) core constants the source writes are BASE slots, not declared ambient; (vi) Article 4 is deferred to corpus_v5d, and corpus_v5c discloses it as its one known violation. Restates row 2's "boundary = term ∪ source" as "boundary = source; term recorded" | none newly; corpus_v5c is built under this row |
 | 5 | 2026-09-28 | 13 (new); the compliance subset; the bundle format | Maintainer, 2026-09-28. The ruling: corpus_v2 and corpus_v5b were monumental failures, and docstrings in the dataset was the first of three reasons. The rule: no comment or docstring text in any token stream, including the text the tokenizer is fit to (Article 13). The subset gains three classes (`comment_in_target`, `comment_in_proof`, `comment_in_slot`) and is regenerated, sha `bf448a55…` → `77ce3837…`; the thirteen earlier classes reproduce byte for byte. A bundle now records every row's slots and the shard's tokenizer, and a bundle without them is refused. Owed downstream: scmd-bench-v2's compliance terms report must be re-exported over the amended subset's modules, because Article 3's term half refuses a report built for another subset | every existing corpus (v2, v3, v5b, v5c) and every committed tokenizer (ms16k, ms32k and their twins, ms16kv4), each fit to whole source files |
+| 6 | 2026-09-29 | 13(b); §The compliance subset (the target and slot classes' figures); §Where the existing corpora stand (Article 13, corpus-wide); the enforcement map | **Erratum: measurements, not rules.** Row 5's corpus-wide figures counted a comment by its marker, and the SOURCE renderer can eat a marker and ship the prose. `strip_attributes` (`scmd/lean/verify.py:101`) stops at a `--` or `/- … -/` head, and `_from_source` (`scmd/data/premise.py:138`) drops that marker as the declaration's written name. Found by the corpus_v5c review (`doc/corpus-review-2026-09-28.md` §5, claim 1). `tools/corpus/comment_audit.py --records --deps` now also reads each target and slot from its source (`shown_source_comments`), and the figures become the union: corpus_v5c 33,837 rows (4.85%), 410 targets and 35,453 slot occurrences, against row 5's 22,714 (3.26%), 271 and 21,829; corpus_v5b 17,021 (2.44%) against 6,809 (0.97%); corpus_v2 2,750 (1.43%) against 1,935 (1.00%). Row 5's figures are kept beside the new ones as lower bounds. No rule, test verdict or corpus standing changes, and the suite's tests still read markers only | none newly: every corpus was already red on all four Article 13 tests |

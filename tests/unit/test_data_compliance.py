@@ -7,10 +7,10 @@ from __future__ import annotations
 
 import json
 
-from scmd.data.compliance import (RowView, ambient_constants, base_misses, comment_spans,
-                                  comment_text, missing_deps_record, noncanonical_locals,
-                                  spelled_constants, strip_comments, summarise,
-                                  tokenizer_fit_violation)
+from scmd.data.compliance import (RowView, ambient_constants, base_misses, comment_body,
+                                  comment_spans, comment_text, missing_deps_record,
+                                  noncanonical_locals, shown_source_comments, spelled_constants,
+                                  strip_comments, summarise, tokenizer_fit_violation)
 from scmd.lean.ambient import NameUniverse
 
 #: A toy environment: one mathlib lemma, one Init lemma, a protected name, a private helper.
@@ -186,3 +186,48 @@ def test_article13_the_tokenizer_card_must_certify_a_stripped_fit():
         {"fit_text": dict(ok["fit_text"], comments="kept")})
     assert "no sha256" in tokenizer_fit_violation({"fit_text": dict(ok["fit_text"], sha256="")})
     assert "no stripper" in tokenizer_fit_violation({"fit_text": dict(ok["fit_text"], stripper="")})
+
+
+# --- amendment row 6: the comments whose MARKER the source renderer ate -------------------------
+
+EATEN_SRC = "@[simp high] -- High priority shortcut lemma\nlemma map_mem_nonunits_iff [Monoid α] : x = y"
+
+
+def test_article13_the_renderer_eats_a_marker_the_lexer_needs():
+    # The mechanism, through the real renderer: `strip_attributes` stops at `--`, and `_from_source`
+    # drops that `--` as the declaration's written name. The prose ships; the lexer sees nothing.
+    from scmd.data.premise import _from_source
+    shown = _from_source("map_mem_nonunits_iff", EATEN_SRC)
+    assert "High priority shortcut lemma" in shown
+    assert comment_spans(shown) == []                               # the blind spot row 6 fixes
+    assert [s.kind for s in shown_source_comments(EATEN_SRC, shown)] == ["line"]
+
+
+def test_article13_source_side_finds_each_eaten_shape():
+    # `/- -/` at the head: the `/-` is eaten and a lone `-/` is not an opener.
+    blk = "/- a block note here -/\ntheorem t : True"
+    assert comment_spans("a block note here -/ theorem t : True") == []
+    assert [s.kind for s in shown_source_comments(blk, "a block note here -/ theorem t : True")] \
+        == ["block"]
+    # `--@[simps]`: the name drop stops at `[`, so the slot begins `[simps]`, not `@[simps]`.
+    assert len(shown_source_comments("--@[simps]\ndef foo : Nat", "[simps] def foo : Nat")) == 1
+    # A comment the slot budget cut part-way is still found: its first 40 characters are shown.
+    long_src = "-- a long comment explaining the reason for this lemma in detail\ntheorem t : True"
+    assert len(shown_source_comments(long_src, "a long comment explaining the reason for thi")) == 1
+
+
+def test_article13_source_side_is_quiet_on_what_the_renderer_strips():
+    # A leading doc comment, and a docstring inside a leading attribute, never reach the model.
+    doc = "/-- The doc of the plain premise. -/\ntheorem p (a : ℕ) : a = a"
+    assert shown_source_comments(doc, "(a : ℕ) : a = a") == []
+    attr = "@[to_additive /-- the additive version of it -/]\ntheorem q : x = x"
+    assert shown_source_comments(attr, ": x = x") == []
+    # A comment too short to judge is never matched, even where its text happens to occur.
+    assert shown_source_comments("-- ok\ntheorem t : ok = ok", "theorem t : ok = ok") == []
+    assert shown_source_comments("theorem t : True", "theorem t : True") == []
+
+
+def test_article13_comment_body_drops_the_markers_of_every_kind():
+    for text, body in (("-- a  b", "a b"), ("/- a\n b -/", "a b"), ("/-- a b -/", "a b"),
+                       ("/-! a b -/", "a b"), ("/- never closed", "never closed")):
+        assert comment_body(text, comment_spans(text)[0]) == body
