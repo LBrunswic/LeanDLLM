@@ -1,0 +1,55 @@
+{
+ "_doc": "kernel cross-checks of doc/v5d-nameless-types. NOT A GATED MEASUREMENT. `coverage` = share of the .ilean statement refs the kernel type also contains; `surplus` = share of kernel type_refs no written name gives.",
+ "provenance": {
+  "argv": [
+   "--out",
+   "doc/v5d-nameless-types-2026-09-29",
+   "kernel",
+   "--limit",
+   "20000"
+  ],
+  "code_rev": "06d87973bf4b84351189434572af24c50f91dacd",
+  "tool_sha": "82e48881b6d50066",
+  "host": "node1",
+  "seed": 0,
+  "elapsed_s": 51.4,
+  "corpus_id": "d8edcd7502f2560e53864e5f8ea995408613d3b739ee253490532574cb0e2386",
+  "inputs": {
+   "records": "62dc3c34ca27b6d6:8742133617",
+   "deps": "b3dab4e9f957b9a1:566544536",
+   "names": "368d6821d8bc3e66:80545542",
+   "atlas": "7fc0e3406900449c:3031265280"
+  },
+  "lexer_ref": "tok/v5c-small-vocab:tools/measure/syntax_budget.py",
+  "premise_ref": "0fc3df9:scmd/data/premise.py",
+  "database": "63bf5732fb6e6d23391d1bc362f6d05402fe756fb029e6522a09fbd4655ac932"
+ },
+ "constants": 20000,
+ "jaccard_source_kernel": {
+  "p50": 0.125,
+  "p90": 0.42857142857142855,
+  "p99": 1.0,
+  "pmax": 1.0,
+  "mean": 0.1827107715318709,
+  "n": 6052
+ },
+ "coverage_of_source_by_kernel": {
+  "p50": 1.0,
+  "p90": 1.0,
+  "p99": 1.0,
+  "pmax": 1.0,
+  "mean": 0.9297738845617795,
+  "n": 5218
+ },
+ "kernel_surplus": {
+  "p50": 0.875,
+  "p90": 1.0,
+  "p99": 1.0,
+  "pmax": 1.0,
+  "mean": 0.809325054126061,
+  "n": 6049
+ },
+ "pp_telescope_matches_kernel_binders": 0.6081147946561108,
+ "pp_instance_binders_match_kernel": 0.9910935180603662,
+ "telescopes_compared": 6063
+}
