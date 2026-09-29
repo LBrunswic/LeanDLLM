@@ -1,0 +1,230 @@
+{
+ "slot_occurrences": 7581162,
+ "distinct_premises": 671070,
+ "by_keyword": {
+  "bank(no record)": [
+   2306132,
+   0.3042
+  ],
+  "theorem": [
+   2267691,
+   0.2991
+  ],
+  "def": [
+   2028392,
+   0.2676
+  ],
+  "abbrev": [
+   467459,
+   0.0617
+  ],
+  "lemma": [
+   416220,
+   0.0549
+  ],
+  "structure": [
+   51593,
+   0.0068
+  ],
+  "class": [
+   28665,
+   0.0038
+  ],
+  "instance": [
+   14619,
+   0.0019
+  ],
+  "inductive": [
+   388,
+   0.0001
+  ],
+  "?": [
+   3,
+   0.0
+  ]
+ },
+ "concept_occurrences": 2591116,
+ "concept_share": 0.3418,
+ "concept_signature_only": 2178054,
+ "concept_signature_only_share": 0.8406,
+ "by_concept_keyword": {
+  "abbrev/body_or_fields": 4836,
+  "abbrev/signature_only": 462623,
+  "class/body_or_fields": 21838,
+  "class/signature_only": 6827,
+  "def/body_or_fields": 370356,
+  "def/signature_only": 1658036,
+  "inductive/body_or_fields": 377,
+  "inductive/signature_only": 11,
+  "instance/body_or_fields": 3431,
+  "instance/signature_only": 11188,
+  "structure/body_or_fields": 12224,
+  "structure/signature_only": 39369
+ },
+ "examples": {
+  "def/signature_only": [
+   [
+    "Set.BijOn",
+    " (f : α → β) (s : Set α) (t : Set β) : Prop"
+   ],
+   [
+    "Set",
+    " (α : Type u)"
+   ],
+   [
+    "MulAction.fixedPoints",
+    " : Set α"
+   ]
+  ],
+  "abbrev/signature_only": [
+   [
+    "QuotientGroup.mk",
+    " (a : α) : α ⧸ s"
+   ],
+   [
+    "Ideal",
+    " (R : Type u) [Semiring R]"
+   ],
+   [
+    "Ideal.span",
+    " (s : Set α) : Ideal α"
+   ]
+  ],
+  "def/body_or_fields": [
+   [
+    "NumberField.AdelicLevel.finAdeleEval",
+    " (v : HeightOneSpectrum R) : FiniteAdeleRing R K →+* v.adicCompletion K where toFun a := a v map_one' := rfl map_mul' _ _ := rfl map_zero' := rfl"
+   ],
+   [
+    "NumberField.AdeleRing",
+    " (R K : Type*) [CommRing R] [IsDedekindDomain R] [Field K] [Algebra R K] [IsFractionRing R K] := InfiniteAdeleRing K × FiniteAdeleRing R K deriving CommRing, To"
+   ],
+   [
+    "NumberField.AdelicLevel.adeleArch",
+    " : AdeleRing R K →+* InfiniteAdeleRing K where toFun a := a.1 map_one' := rfl map_mul' _ _ := rfl map_zero' := rfl"
+   ]
+  ],
+  "instance/signature_only": [
+   [
+    "IsLocalRing.maximalIdeal.isMaximal",
+    " : (maximalIdeal R).IsMaximal"
+   ],
+   [
+    "ModularCurve.KwNo6Pin.isLocalRing_completion",
+    " (v : Place K F) : IsLocalRing (lg37_completion v)"
+   ],
+   [
+    "Algebra.IsAlgebraic.isSeparable_of_perfectField",
+    " {K L : Type*} [Field K] [Field L] [Algebra K L] [Algebra.IsAlgebraic K L] [PerfectField K] : Algebra.IsSeparable K L"
+   ]
+  ],
+  "structure/signature_only": [
+   [
+    "Submodule",
+    " (R : Type u) (M : Type v) [Semiring R] [AddCommMonoid M] [Module R M] : Type v extends AddSubmonoid M,"
+   ],
+   [
+    "IntermediateField",
+    ""
+   ],
+   [
+    "Module.Basis",
+    ""
+   ]
+  ],
+  "structure/body_or_fields": [
+   [
+    "Irreducible",
+    " (p : M) : Prop where /-- An irreducible element is not a unit. -/ not_isUnit : ¬IsUnit p /-- If an irreducible element factors, then one factor is a unit. -/ i"
+   ],
+   [
+    "AlgebraicCurve.ComponentChart",
+    " where integers : ValuationSubring F residue : integers →+* Fbar dom : Set (Place L F) nodes : Finset (Place (ResidueField A) Fbar) placeMap : Place L F → Place"
+   ],
+   [
+    "DoubleComplex.Bounded",
+    " (R : Type u) [CommRing R] where C : ℕ → ℕ → Type u [abGrp : ∀ p q, AddCommGroup (C p q)] [modR : ∀ p q, Module R (C p q)] dH : ∀ p q, C p q →ₗ[R] C (p + 1) q d"
+   ]
+  ],
+  "instance/body_or_fields": [
+   [
+    "AlgebraicCurve.HasSeparableResidue.of_perfectField",
+    " [PerfectField K] [∀ v : Place K F, v.FiniteResidue] : HasSeparableResidue K F where"
+   ],
+   [
+    "IsAdicComplete.henselianRing",
+    " (priority := 100) IsAdicComplete.henselianRing (R : Type*) [CommRing R] (I : Ideal R) [IsAdicComplete I R] : HenselianRing R I where jac := IsAdicComplete.le_j"
+   ],
+   [
+    "AlgebraicGeometry.QuasiSeparated.of_quasiSeparatedSpace",
+    " (priority := low) QuasiSeparated.of_quasiSeparatedSpace (f : X ⟶ Y) [QuasiSeparatedSpace X] : QuasiSeparated f"
+   ]
+  ],
+  "class/body_or_fields": [
+   [
+    "HenselianRing",
+    " (R : Type*) [CommRing R] (I : Ideal R) : Prop where jac : I ≤ Ideal.jacobson ⊥ is_henselian :"
+   ],
+   [
+    "AlgebraicGeometry.SmoothOfRelativeDimension",
+    " : Prop where exists_isStandardSmoothOfRelativeDimension :"
+   ],
+   [
+    "AlgebraicGeometry.IsIntegral",
+    " : Prop where nonempty : Nonempty X := by infer_instance component_integral : ∀ (U : X.Opens) [Nonempty U], IsDomain Γ(X, U) := by infer_instance"
+   ]
+  ],
+  "abbrev/body_or_fields": [
+   [
+    "CategoryTheory.Limits.pullback.lift",
+    " {W X Y Z : C} {f : X ⟶ Z} {g : Y ⟶ Z} [HasPullback f g] (h : W ⟶ X) (k : W ⟶ Y) (w : h ≫ f = k ≫ g := by cat_disch) : W ⟶ pullback f g"
+   ],
+   [
+    "CategoryTheory.forget",
+    " : C ⥤ Type w where obj X := ToType X"
+   ],
+   [
+    "AlgebraicGeometry.OModulePresheaf.Leray.relAltH",
+    " (U : Z.Opens) (b : ℕ) : letI := Scheme.OrderedAffineCoverOf.moduleSections (p ≫ πZ) Type u"
+   ]
+  ],
+  "inductive/body_or_fields": [
+   [
+    "CategoryTheory.Presieve.ofArrows",
+    " {ι : Type*} (Y : ι → C) (f : ∀ i, Y i ⟶ X) : Presieve X | mk (i : ι) :"
+   ],
+   [
+    "IncidenceSystem.Var",
+    " (g e m' : ℕ) : Type | u : Fin g → Var g e m' | w : Fin g → Fin e → Fin (m' + 1) → Var g e m' | σ : Option (Fin (g * m')) → Fin g → Fin (m' + 1) → Var g e m' | "
+   ],
+   [
+    "MvPolynomial.CrossingQuotient.GlueIndex",
+    " (e : ℕ) : Type | chart (i : Fin e) : GlueIndex e | overlap (i : Fin e) (h : (i : ℕ) + 1 < e) : GlueIndex e | torus (h : 0 < e) :"
+   ]
+  ],
+  "class/signature_only": [
+   [
+    "IsTopologicalRing",
+    " [TopologicalSpace R] [NonUnitalNonAssocRing R] : Prop extends IsTopologicalSemiring R,"
+   ],
+   [
+    "IsTopologicalGroup",
+    " (G : Type*) [TopologicalSpace G] [Group G] : Prop extends ContinuousMul G,"
+   ],
+   [
+    "MulOneClass",
+    ""
+   ]
+  ],
+  "inductive/signature_only": [
+   [
+    "RingCat.Colimits.Prequotient",
+    ""
+   ],
+   [
+    "Turing.TM2.Stmt",
+    ""
+   ]
+  ]
+ }
+}

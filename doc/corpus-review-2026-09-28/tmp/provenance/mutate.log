@@ -1,0 +1,7 @@
+[M1] FAILED tests/unit/test_corpus_sources.py::test_an_undeclared_library_is_silently_ambient_which_is_why_this_is_a_test 1 failed, 72 deselected in 0.20s 
+[M2] FAILED tests/unit/test_ilean_deps.py::test_deps_are_the_written_first_pieces_statement_first_minus_self_labels_and_A FAILED tests/unit/test_ilean_deps.py::test_a_target_continuation_is_excluded_too 2 failed, 11 passed in 0.14s 
+[M3] 21 passed in 0.12s 
+[M4] 27 passed, 14 deselected in 1.02s 
+[M5] FAILED tests/unit/test_ilean_deps.py::test_a_file_assembled_from_two_runs_is_refused 1 failed, 12 passed in 0.11s 
+[M6] 148 passed, 1 deselected, 1 xfailed in 1.57s 
+[M7] FAILED tests/unit/test_corpus_sources.py::test_the_ambient_version_is_computed_and_the_constant_never_moves 1 failed, 104 passed in 0.62s 

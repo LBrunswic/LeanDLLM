@@ -1,0 +1,8 @@
+{
+ "slot_occurrences": 7581162,
+ "empty": 59334,
+ "one_token": 0,
+ "at_cap": 77192,
+ "rows_with_empty": 53466,
+ "rows_with_capped": 51230
+}

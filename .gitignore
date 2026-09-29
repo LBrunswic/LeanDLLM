@@ -44,6 +44,11 @@ venv/
 # reason for the blanket rule and they are unaffected — they are outside the repo tree entirely.
 !tests/fixtures/**/*.jsonl
 
+# ...and the committed evidence of a corpus review. `results/batch_*.jsonl` IS the hand review — 200
+# rows, one reviewer verdict each — and the blanket rule above would drop exactly the part of the
+# review the prose rests on while its `SHA256SUMS` still listed it, the `corpus_mini` failure again.
+!doc/corpus-review-*/**/*.jsonl
+
 # ...except the tiny synthetic stores the dashboard tests build, which are generated at test time
 # rather than committed, and the fixture generators' outputs
 tests/fixtures/**/*.sqlite

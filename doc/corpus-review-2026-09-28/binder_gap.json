@@ -1,0 +1,445 @@
+{
+ "distinct_premises": {
+  "ok": 456136,
+  "slot_keeps_keyword": 20788,
+  "omits_explicit": 166808,
+  "bank": 48126
+ },
+ "slot_occurrences": {
+  "ok": 4021165,
+  "slot_keeps_keyword": 140759,
+  "omits_explicit": 1253865,
+  "bank": 2306132
+ },
+ "omits_explicit_frac_distinct": 0.2486,
+ "omits_explicit_frac_occurrences": 0.1654,
+ "slot_keeps_keyword_frac_occurrences": 0.0186,
+ "keyword_examples": [
+  {
+   "premise": "MulAction.injective",
+   "slot": " lemma MulAction.injective (g : α) : Function.Injective (g • · : β → β)"
+  },
+  {
+   "premise": "Matrix.GeneralLinearGroup.map_apply",
+   "slot": " lemma map_apply (f : R →+* S) (i j : n) (g : GL n R) : map f g i j = f (g i j)"
+  },
+  {
+   "premise": "AlgHom.id",
+   "slot": " def id : A →ₐ[R] A"
+  },
+  {
+   "premise": "Algebra.linearMap",
+   "slot": " def linearMap : R →ₗ[R] A"
+  },
+  {
+   "premise": "Classical.arbitrary",
+   "slot": " noncomputable abbrev Classical.arbitrary (α) [h : Nonempty α] : α"
+  },
+  {
+   "premise": "Finsupp.induction",
+   "slot": " lemma induction {motive : (ι →₀ M) → Prop} (f : ι →₀ M) (zero : motive 0) (single_add : ∀ (a b) (f : ι →₀ M), a ∉ f.sup"
+  },
+  {
+   "premise": "Module.Basis.span",
+   "slot": " noncomputable def span : Basis ι R (span R (range v)) := Basis.mk (linearIndependent_span hli) <|"
+  },
+  {
+   "premise": "Mp72a102T1.mp72a102_t1_maximalIdealHat",
+   "slot": " abbrev mp72a102_t1_maximalIdealHat (v : Place K F) : Ideal (lg37_completion v)"
+  },
+  {
+   "premise": "Ideal.Quotient.subsingleton_iff",
+   "slot": " lemma subsingleton_iff : Subsingleton (R ⧸ I) ↔ I = ⊤"
+  },
+  {
+   "premise": "IsLocalization.AtPrime",
+   "slot": " abbrev IsLocalization.AtPrime"
+  },
+  {
+   "premise": "AlgebraicGeometry.StructureSheaf.toStalk",
+   "slot": " def toStalk (x : PrimeSpectrum.Top R) : CommRingCat.of R ⟶ (structurePresheafInCommRingCat R).stalk x"
+  },
+  {
+   "premise": "Ideal.Quotient.field",
+   "slot": " noncomputable abbrev field {R} [CommRing R] (I : Ideal R) [I.IsMaximal] : Field (R ⧸ I)"
+  }
+ ],
+ "examples": [
+  {
+   "premise": "MulAction.injective",
+   "keyword": "lemma",
+   "slot": " lemma MulAction.injective (g : α) : Function.Injective (g • · : β → β)",
+   "pp": "∀ {α : Type u_5} {β : Type u_6} [inst : Group α] [inst_1 : MulAction α β] (g : α), Function.Injective fun x => g • x",
+   "missing": [
+    "g"
+   ]
+  },
+  {
+   "premise": "AlgebraicGeometry.ProjSpace.pointOfProjZero",
+   "keyword": "def",
+   "slot": " : Spec (.of R) ⟶ Proj (MvPolynomial.homogeneousSubmodule (Fin 1) R)",
+   "pp": "(R : Type u) →\n  [inst : CommRing R] →\n    AlgebraicGeometry.Spec (CommRingCat.of R) ⟶ AlgebraicGeometry.Proj (MvPolynomial.homogeneousSubmodule (Fin 1) R)",
+   "missing": [
+    "R"
+   ]
+  },
+  {
+   "premise": "AutomorphicForm.WhittakerModel.archSpaceAt",
+   "keyword": "def",
+   "slot": " (pins : CarrierPins F) (ψ : AddChar (AdeleRing (𝓞 F) F) ℂ) (w : InfinitePlace F) (φ : AdelicGL2 (𝓞 F) F → ℂ) : Submodule ℂ (GL (Fin 2) w.Co",
+   "pp": "(F : Type) →\n  [inst : Field F] →\n    [inst_1 : NumberField F] →\n      AutomorphicForm.CarrierPins F →\n        AddChar (AdeleRing (𝓞 F) F) ℂ →\n          (w : In",
+   "missing": [
+    "F"
+   ]
+  },
+  {
+   "premise": "minpoly.natDegree_le",
+   "keyword": "theorem",
+   "slot": " [Module.Free A B] : (minpoly A x).natDegree ≤ Module.finrank A B",
+   "pp": "∀ {A : Type u_1} {B : Type u_2} [inst : CommRing A] [inst_1 : Ring B] [inst_2 : Algebra A B] [Module.Finite A B] (x : B)\n  [Module.Free A B], (minpoly A x).natD",
+   "missing": [
+    "x"
+   ]
+  },
+  {
+   "premise": "LocalNewvector.PSCarrier",
+   "keyword": "def",
+   "slot": " : Type",
+   "pp": "(p : ℕ) → [inst : Fact (Nat.Prime p)] → (ℚ_[p]ˣ →* ℂˣ) → (ℚ_[p]ˣ →* ℂˣ) → Type",
+   "missing": [
+    "p"
+   ]
+  },
+  {
+   "premise": "ModularCurve.jModInvElt",
+   "keyword": "def",
+   "slot": " (hF : jqModC K ∈ F) : F",
+   "pp": "(K : Type u_1) → [inst : Field K] → {F : IntermediateField K (LaurentSeries K)} → ModularCurve.jqModC K ∈ F → ↥F",
+   "missing": [
+    "K"
+   ]
+  },
+  {
+   "premise": "PDivisibleGroup.cpointsMap_toCPoints",
+   "keyword": "theorem",
+   "slot": " (φ : S →ₐ[R] S') (z : G.Points S) : G.cpointsMap φ (G.toCPoints S z) = G.toCPoints S' (G.pointsMap φ z)",
+   "pp": "∀ {R : Type} [inst : CommRing R] {p h : ℕ} (G : PDivisibleGroup R p h) {S : Type} [inst_1 : CommRing S]\n  [inst_2 : Algebra R S] {S' : Type} [inst_3 : CommRing ",
+   "missing": [
+    "G"
+   ]
+  },
+  {
+   "premise": "RingCat.Colimits.cocone_naturality",
+   "keyword": "theorem",
+   "slot": " {j j' : J} (f : j ⟶ j') : F.map f ≫ coconeMorphism F j' = coconeMorphism F j",
+   "pp": "∀ {J : Type v} [inst : SmallCategory J] (F : J ⥤ RingCat) {j j' : J} (f : j ⟶ j'),\n  F.map f ≫ RingCat.Colimits.coconeMorphism F j' = RingCat.Colimits.coconeMor",
+   "missing": [
+    "F"
+   ]
+  },
+  {
+   "premise": "LieSubmodule.gi",
+   "keyword": "def",
+   "slot": " def gi : GaloisInsertion (lieSpan R L : Set M → LieSubmodule R L M) (↑) where choice s _ := lieSpan R L s gc _ _ := lieSpan_le le_l_u _ := ",
+   "pp": "(R : Type u) →\n  (L : Type v) →\n    (M : Type w) →\n      [inst : CommRing R] →\n        [inst_1 : LieRing L] →\n          [inst_2 : AddCommGroup M] →\n            ",
+   "missing": [
+    "R"
+   ]
+  },
+  {
+   "premise": "AlgebraicGeometry.AffineSpace.isIntegralHom_over_iff_isEmpty",
+   "keyword": "lemma",
+   "slot": " : IsIntegralHom (𝔸(n; S) ↘ S) ↔ IsEmpty S ∨ IsEmpty n",
+   "pp": "∀ {n : Type u} (S : AlgebraicGeometry.Scheme),\n  AlgebraicGeometry.IsIntegralHom (AlgebraicGeometry.AffineSpace n S ↘ S) ↔ IsEmpty ↥S ∨ IsEmpty n",
+   "missing": [
+    "S"
+   ]
+  },
+  {
+   "premise": "SSet.prodStdSimplex.pairingCore.IsType₂.φ_of_ne",
+   "keyword": "lemma",
+   "slot": " (i : Fin (d + 2)) (hi : i ≠ (min x hd).castSucc) : φ x hd i = objEquiv (x.cast hd).simplex ((min x hd).predAbove i)",
+   "pp": "∀ {m : ℕ} {k : Fin (m + 1)} {n : ℕ} (x : (Λ[m + 1, k.castSucc].unionProd ∂Δ[n]).N) {d : ℕ} (hd : x.dim = d)\n  (i : Fin (d + 2)),\n  i ≠ (SSet.prodStdSimplex.pair",
+   "missing": [
+    "hd",
+    "x"
+   ]
+  },
+  {
+   "premise": "MontelSpace.isCompact_of_isClosed_of_isVonNBounded",
+   "keyword": "theorem",
+   "slot": " [hm : MontelSpace 𝕜 E] {s : Set E} (h_closed : IsClosed s) (h_bounded : IsVonNBounded 𝕜 s) : IsCompact s",
+   "pp": "∀ (𝕜 : Type u_1) {E : Type u_2} [inst : SeminormedRing 𝕜] [inst_1 : Zero E] [inst_2 : SMul 𝕜 E]\n  [inst_3 : TopologicalSpace E] [hm : MontelSpace 𝕜 E] {s : Set ",
+   "missing": [
+    "𝕜"
+   ]
+  },
+  {
+   "premise": "CategoryTheory.ExactFunctor.forget",
+   "keyword": "abbrev",
+   "slot": " : (C ⥤ₑ D) ⥤ C ⥤ D",
+   "pp": "(C : Type u₁) →\n  [inst : CategoryTheory.Category.{v₁, u₁} C] →\n    (D : Type u₂) →\n      [inst_1 : CategoryTheory.Category.{v₂, u₂} D] → CategoryTheory.Functor",
+   "missing": [
+    "C"
+   ]
+  },
+  {
+   "premise": "Fintype.exists_card_fiber_le_of_card_le_nsmul",
+   "keyword": "theorem",
+   "slot": " [Nonempty β] (hb : ↑(card α) ≤ card β • b) : ∃ y : β, #{x | f x = y} ≤ b",
+   "pp": "∀ {α : Type u} {β : Type v} {M : Type w} [inst : DecidableEq β] [inst_1 : Fintype α] [inst_2 : Fintype β] (f : α → β)\n  {b : M} [inst_3 : CommSemiring M] [inst_",
+   "missing": [
+    "f"
+   ]
+  },
+  {
+   "premise": "List.Vector.scanl_nil",
+   "keyword": "theorem",
+   "slot": " : scanl f b nil = b ::ᵥ nil",
+   "pp": "∀ {α : Type u_1} {β : Type u_6} (f : β → α → β) (b : β), List.Vector.scanl f b List.Vector.nil = b ::ᵥ List.Vector.nil",
+   "missing": [
+    "b",
+    "f"
+   ]
+  },
+  {
+   "premise": "orbit_subgroup_eq_rightCoset",
+   "keyword": "theorem",
+   "slot": " (a : α) : MulAction.orbit s a = op a • s",
+   "pp": "∀ {α : Type u_1} [inst : Group α] (s : Subgroup α) (a : α), MulAction.orbit (↥s) a = op a • ↑s",
+   "missing": [
+    "s"
+   ]
+  },
+  {
+   "premise": "LinearEquiv.piFinTwo",
+   "keyword": "def",
+   "slot": " (M : Fin 2 → Type v) [(i : Fin 2) → AddCommMonoid (M i)] [(i : Fin 2) → Module R (M i)] : ((i : Fin 2) → M i) ≃ₗ[R] M 0 × M 1",
+   "pp": "(R : Type u) →\n  [inst : Semiring R] →\n    (M : Fin 2 → Type v) →\n      [inst_1 : (i : Fin 2) → AddCommMonoid (M i)] →\n        [inst_2 : (i : Fin 2) → _root_.Mo",
+   "missing": [
+    "R"
+   ]
+  },
+  {
+   "premise": "WeakFEPair.f_modif_aux1",
+   "keyword": "lemma",
+   "slot": " : EqOn (fun x ↦ P.f_modif x - P.f x + P.f₀) ((Ioo 0 1).indicator (fun x : ℝ ↦ P.f₀ - (P.ε * ↑(x ^ (-P.k))) • P.g₀) + ({1} : Set ℝ).indicato",
+   "pp": "∀ {E : Type u_1} [inst : NormedAddCommGroup E] [inst_1 : NormedSpace ℂ E] (P : WeakFEPair E),\n  EqOn (fun x => P.f_modif x - P.f x + P.f₀)\n    (((Ioo 0 1).indic",
+   "missing": [
+    "P"
+   ]
+  },
+  {
+   "premise": "NonemptyInterval.mk",
+   "keyword": "structure",
+   "slot": "",
+   "pp": "{α : Type u_6} → [inst : LE α] → (toProd : α × α) → toProd.1 ≤ toProd.2 → NonemptyInterval α",
+   "missing": [
+    "toProd"
+   ]
+  },
+  {
+   "premise": "TensorProduct.nontrivial_of_linearMap_injective_of_flat_right",
+   "keyword": "theorem",
+   "slot": " (f : R →ₗ[R] M) (h : Function.Injective f) [Module.Flat R N] [Nontrivial N] : Nontrivial (M ⊗[R] N)",
+   "pp": "∀ (R : Type u_1) [inst : CommSemiring R] (M : Type u_2) (N : Type u_3) [inst_1 : AddCommMonoid M]\n  [inst_2 : AddCommMonoid N] [inst_3 : _root_.Module R M] [ins",
+   "missing": [
+    "M",
+    "N",
+    "R"
+   ]
+  },
+  {
+   "premise": "PowerSeries.invOneSubPow_val_eq_mk_sub_one_add_choose_of_pos",
+   "keyword": "theorem",
+   "slot": " (h : 0 < d) : (invOneSubPow S d).val = (mk fun n => Nat.choose (d - 1 + n) (d - 1) : S⟦X⟧)",
+   "pp": "∀ (S : Type u_1) [inst : CommRing S] (d : ℕ),\n  0 < d → ↑(PowerSeries.invOneSubPow S d) = PowerSeries.mk fun n => ↑((d - 1 + n).choose (d - 1))",
+   "missing": [
+    "S",
+    "d"
+   ]
+  },
+  {
+   "premise": "WithTopology.preimage_toTopology",
+   "keyword": "lemma",
+   "slot": " (s : Set (WithTopology X t)) : toTopology t ⁻¹' s = ofTopology '' s",
+   "pp": "∀ {X : Type u_1} (t : TopologicalSpace X) (s : Set (WithTopology X t)),\n  WithTopology.toTopology t ⁻¹' s = WithTopology.ofTopology '' s",
+   "missing": [
+    "t"
+   ]
+  },
+  {
+   "premise": "P2MW.S_Algebra_card_algHom_le_finsum_finrank_quotient_of_valuation_pow_eq.P1Arch.HCprime.mem_pow_iff_v_le",
+   "keyword": "theorem",
+   "slot": " {ϖ : W} (hϖ : Irreducible ϖ) (z : W) (k : ℕ) : z ∈ maximalIdeal W ^ k ↔ Valued.v (algebraMap W (FractionRing W) z) ≤ Valued.v (algebraMap W",
+   "pp": "∀ (W : Type u) [inst : CommRing W] [inst_1 : IsDomain W] [inst_2 : IsDiscreteValuationRing W] {ϖ : W},\n  Irreducible ϖ →\n    ∀ (z : W) (k : ℕ),\n      z ∈ maxima",
+   "missing": [
+    "W"
+   ]
+  },
+  {
+   "premise": "P2MW.S_AlgebraicCurve_Place_exists_intermediateField_finiteDimensional_forall_smul_eq_of_descent.AlgebraicCurve.C3Tors.Core.restrict_smul_eq",
+   "keyword": "theorem",
+   "slot": " (g : SemilinearAut (AlgebraicClosure ℚ) Fbar) (hg : ∀ x : F, g • algebraMap F Fbar x = algebraMap F Fbar x) (P : Place (AlgebraicClosure ℚ)",
+   "pp": "∀ (F : Type) [inst : Field F] [inst_1 : Algebra ℚ F] [IsCurveOver ℚ F] [Algebra.EssFiniteType ℚ F] (Fbar : Type)\n  [inst_4 : Field Fbar] [inst_5 : Algebra (Alge",
+   "missing": [
+    "F",
+    "Fbar"
+   ]
+  },
+  {
+   "premise": "P2MW.S_AlgebraicCurve_TwoChartIntegralModel_exists_bijective_primes_chartAlgInf_localization_iff_of_algEquiv_apply_eq.CuspTransportAux.mem_contract_iff",
+   "keyword": "theorem",
+   "slot": " (b' : ↥B') : b' ∈ contract B B' y hB' ↔ (b' : T) ∈ M B y",
+   "pp": "∀ {A : Type} [inst : CommRing A] {T : Type} [inst_1 : Field T] [inst_2 : Algebra A T] (B B' : Subalgebra A T)\n  (y : Ideal ↥B) [hy : y.IsPrime] (hB' : ∀ (b' : ↥",
+   "missing": [
+    "B",
+    "B'"
+   ]
+  },
+  {
+   "premise": "P2MW.S_AlgebraicCurve_exists_pow_zsmul_mk_eq_zero_forall_mu_sub_eq_sum_smul_lap_of_semistableCovering_of_discFibres_of_rankOne_of_charZero_of_semistableModel.P2mWs20FiniteRep.mem_and_mem_maximalIdeal_of_pow_eq",
+   "keyword": "theorem",
+   "slot": " {x : L} {N : ℕ} (hN : N ≠ 0) {π : A} (hπ : π ∈ maximalIdeal A) (hx : x ^ N = (π : L)) : ∃ hxA : x ∈ A, (⟨x, hxA⟩ : A) ∈ maximalIdeal A",
+   "pp": "∀ {L : Type u_1} [inst : Field L] (A : ValuationSubring L) {x : L} {N : ℕ},\n  N ≠ 0 →\n    ∀ {π : ↥A}, π ∈ IsLocalRing.maximalIdeal ↥A → x ^ N = ↑π → ∃ (hxA : x ",
+   "missing": [
+    "A"
+   ]
+  },
+  {
+   "premise": "P2MW.S_AlgebraicGeometry_IdealSheafData_eq_bot_of_forall_le_ker_pullback_fst_truncation_of_isProper_of_isAdicComplete.P2mWs41KEY.germ_mem_maximalIdeal_of_mem_map",
+   "keyword": "theorem",
+   "slot": " (I : Ideal R) (U : X.affineOpens) (x : X) (hxU : x ∈ U.1) (hx : I ≤ (f.base x).asIdeal) (r : Γ(X, U.1)) (hr : r ∈ I.map (φ f U).hom) : X.pr",
+   "pp": "∀ {R : Type u} [inst : CommRing R] {X : Scheme} (f : X ⟶ Spec (CommRingCat.of R)) (I : Ideal R) (U : ↑X.affineOpens)\n  (x : ↥X) (hxU : x ∈ ↑U),\n  I ≤ (f x).asId",
+   "missing": [
+    "f"
+   ]
+  },
+  {
+   "premise": "P2MW.S_AlgebraicGeometry_OModulePresheaf_exists_forall_sub_mem_pow_smul_of_forall_res_sub_res_mem_pow_smul_preimage_of_isProper.AlgebraicGeometry.OModulePresheaf.Rebase.appLE_algebraMap_chart",
+   "keyword": "theorem",
+   "slot": " (O : ((pW p W) : Scheme.{u}).Opens) (a : A) : (p.appLE (W : P.Opens) ((pW p W).ι ''ᵁ O) (Scheme.Opens.ι_image_le _ _)).hom (letI := Scheme.",
+   "pp": "∀ {A : Type u} [inst : CommRing A] {P V' : Scheme} (q : P ⟶ Spec (CommRingCat.of A)) (p : V' ⟶ P) (W : ↑P.affineOpens)\n  (O : (↑(OModulePresheaf.Rebase.pW p W))",
+   "missing": [
+    "W",
+    "p",
+    "q"
+   ]
+  },
+  {
+   "premise": "P2MW.S_AlgebraicGeometry_Polarisation_locIsoOnBase_faces_pullback_cube_iff_of_isPullback.FBC.one_comp_a",
+   "keyword": "theorem",
+   "slot": " {T : Scheme.{0}} (t : T ⟶ Spec (CommRingCat.of S)) : (L.one t).1 ≫ a = (L₁.one (t ≫ Spec.map (CommRingCat.ofHom φ))).1",
+   "pp": "∀ {S₁ : Type} [inst : CommRing S₁] {A₁ : Scheme} {f₁ : A₁ ⟶ Spec (CommRingCat.of S₁)} (L₁ : RelativeGroupLaw S₁ f₁)\n  {S : Type} [inst_1 : CommRing S] (φ : S₁ →",
+   "missing": [
+    "L₁"
+   ]
+  },
+  {
+   "premise": "P2MW.S_AlgebraicGeometry_RelPicard_exists_algEquiv_sections_stage_baseChange_of_isAffineOpen.AlgebraicGeometry.RelPicard.LFP.StageTransport.transportIso",
+   "keyword": "def",
+   "slot": " : Γ(Y, W) ≅ Γ(Y', W')",
+   "pp": "{Y Y' : Scheme} → (φ : Y' ⟶ Y) → [IsIso φ] → {W : Y.Opens} → {W' : Y'.Opens} → φ ⁻¹ᵁ W = W' → (Γ(Y, W) ≅ Γ(Y', W'))",
+   "missing": [
+    "φ"
+   ]
+  },
+  {
+   "premise": "P2MW.S_AlgebraicGeometry_Scheme_Hom_kaehlerToSections_bijective_of_isAffineOpen.T0aKS.sections_eq_of_locally_eq",
+   "keyword": "lemma",
+   "slot": " {W : X.Opens} (c c' : (Γ(f.kaehler, W) : Type u)) (h : ∀ x ∈ W, ∃ (V : X.Opens) (i : V ≤ W), x ∈ V ∧ res f i c = res f i c') : c = c'",
+   "pp": "∀ {A : Type u} [inst : CommRing A] {X : Scheme} (f : X ⟶ Spec (CommRingCat.of A)) {W : X.Opens}\n  (c c' : ↑Γ(Scheme.Hom.kaehler f, W)),\n  (∀ x ∈ W, ∃ V, ∃ (i : ",
+   "missing": [
+    "f"
+   ]
+  },
+  {
+   "premise": "P2MW.S_AlgebraicGeometry_Scheme_Modules_bijective_lift_tensorSectionsBilin_of_isQuasicoherent.P2mQcTensorCompare.thetaBO_map",
+   "keyword": "theorem",
+   "slot": " (z : Γ(L, U) ⊗[Γ(X, U)] Γ(M, U)) : thetaBO L M U f (TensorProduct.map (resBO L U f) (resBO M U f) z) = resBO (L ⊗ M) U f (theta L M U z)",
+   "pp": "∀ {X : Scheme} (L M : X.Modules) (U : X.Opens) (f : ↑Γ(X, U)) (z : ↑Γ(L, U) ⊗[↑Γ(X, U)] ↑Γ(M, U)),\n  (P2mQcTensorCompare.thetaBO L M U f)\n      ((TensorProduct.",
+   "missing": [
+    "L",
+    "M",
+    "U",
+    "f"
+   ]
+  },
+  {
+   "premise": "P2MW.S_AlgebraicGeometry_Scheme_Modules_surjective_app_of_shortExact_of_locallyTrivial.AlgebraicGeometry.Scheme.Modules.SesAffine.d_u'",
+   "keyword": "theorem",
+   "slot": " (hcoc : ∀ i j k : Fin n, S.X₁.presheaf.map (homOfLE (le_inf (D3_le_mid U f i j k) (D3_le_right U f i j k))).op (u j k) - S.X₁.presheaf.map ",
+   "pp": "∀ {X : AlgebraicGeometry.Scheme} (S : CategoryTheory.ShortComplex X.Modules) (U : X.Opens)\n  (hU : AlgebraicGeometry.IsAffineOpen U) {n : ℕ} (f : Fin n → ↑(X.pr",
+   "missing": [
+    "S",
+    "U"
+   ]
+  },
+  {
+   "premise": "P2MW.S_AlgebraicGeometry_SmallExtension_exists_injective_isTangentOfPair_of_flat.P2mWs2I1b.zeroSection_glued",
+   "keyword": "theorem",
+   "slot": " (v : Y ⟶ A) (hv : v ≫ pA = q) (huv : i₀ ≫ v = i₀ ≫ u) : SquareZero.zeroSection V f₀ q₁ q₂ hZ ≫ glued I hI hsmall V ι hι hιI q i₀ q₀ h₀ ik f",
+   "pp": "∀ {T' : Type u} [inst : CommRing T'] [inst_1 : IsLocalRing T'] [inst_2 : IsArtinianRing T'] (I : Ideal T')\n  (hI : I ≤ maximalIdeal T') (hsmall : I * maximalIde",
+   "missing": [
+    "I"
+   ]
+  },
+  {
+   "premise": "P2MW.S_AlgebraicGeometry_appLE_surjective_of_isAffineOpen_preimage_of_isPullback_of_flat.ThickA.sc_pow_eq_zero",
+   "keyword": "theorem",
+   "slot": " (m : ℕ) (W : (X m).Opens) : sc 𝒪 π X xb m W π ^ (m + 1) = 0",
+   "pp": "∀ (𝒪 : Type) [inst : CommRing 𝒪] (π : 𝒪) (X : ℕ → Scheme)\n  (xb : (n : ℕ) → X n ⟶ Spec (CommRingCat.of (𝒪 ⧸ Ideal.span {π ^ (n + 1)}))) (m : ℕ) (W : (X m).Opens",
+   "missing": [
+    "X",
+    "π",
+    "𝒪"
+   ]
+  },
+  {
+   "premise": "P2MW.S_AlgebraicGeometry_flat_specMap_quotientMap_pow_of_flat.FlatTrunc13.flat_quotientMap",
+   "keyword": "theorem",
+   "slot": " [Module.Flat 𝒪 S] (I : Ideal 𝒪) (J : Ideal S) (hIJ : I ≤ J.comap (algebraMap 𝒪 S)) (hJI : J ≤ I.map (algebraMap 𝒪 S)) : (Ideal.quotientMap ",
+   "pp": "∀ (𝒪 : Type) [inst : CommRing 𝒪] (S : Type) [inst_1 : CommRing S] [inst_2 : Algebra 𝒪 S] [Module.Flat 𝒪 S] (I : Ideal 𝒪)\n  (J : Ideal S) (hIJ : I ≤ Ideal.comap ",
+   "missing": [
+    "S",
+    "𝒪"
+   ]
+  },
+  {
+   "premise": "P2MW.S_AutomorphicForm_CuspidalConstituent_casimir_im_eq_zero_and_nonneg_and_lower_ne_zero_of_mem_cut_of_forall_hasArchCharacterAt.UPOSgen38.rightTranslate_one",
+   "keyword": "theorem",
+   "slot": " (φ : AdelicGL2 (𝓞 K) K → ℂ) : rightTranslate K 1 φ = φ",
+   "pp": "∀ (K : Type) [inst : Field K] [inst_1 : NumberField K] (φ : AdelicGL2 (𝓞 K) K → ℂ), rightTranslate K 1 φ = φ",
+   "missing": [
+    "K"
+   ]
+  },
+  {
+   "premise": "P2MW.S_AutomorphicForm_LocalFunctionSpace_eq_of_forall_exists_forall_sum_char_mul_eq_zero.WindowFourierAux.sum_sum_twisted_eq_count_mul",
+   "keyword": "theorem",
+   "slot": " (χ : F → ℂ) (hχ : ∀ x y : F, χ (x + y) = χ x * χ y) (f : F → ℂ) {β β' ρ α α' : Γ} (hρβ : ρ ≤ β) (hββ' : β ≤ β') (hdual : ∀ c : F, (∀ y : F,",
+   "pp": "∀ (p : HeightOneSpectrum (NumberField.RingOfIntegers ℚ)) (χ : HeightOneSpectrum.adicCompletion ℚ p → ℂ),\n  (∀ (x y : HeightOneSpectrum.adicCompletion ℚ p), χ (x",
+   "missing": [
+    "p"
+   ]
+  },
+  {
+   "premise": "P2MW.S_AutomorphicForm_SmoothCuspRealizationAt_exists_rightConv_ne_zero_mem_isotypicCuspSubmodule_mem_archCutSubmodule_hasArchCharacterAt_of_isReal.ArchFiniteVector.Plateau.continuousOn_Ψinv",
+   "keyword": "theorem",
+   "slot": " {R ε : ℝ} (hε : 0 < ε) : ContinuousOn (Ψinv F) (ZE F R ε)",
+   "pp": "∀ (F : Type) [inst : Field F] [inst_1 : NumberField F] {R ε : ℝ},\n  0 < ε → ContinuousOn (ArchFiniteVector.Plateau.Ψinv F) (ArchFiniteVector.Plateau.ZE F R ε)",
+   "missing": [
+    "F"
+   ]
+  },
+  {
+   "premise": "P2MW.S_AutomorphicForm_WhittakerModel_exists_finset_span_mod_unipotentCoinvariants_of_irreducible_admissible.KirillovJ.Mn",
+   "keyword": "def",
+   "slot": " (V : Submodule ℂ (G → ℂ)) (n : ℕ) : Submodule ℂ (G → ℂ)",
+   "pp": "(p : HeightOneSpectrum (𝓞 ℚ)) →\n  Submodule ℂ (GL (Fin 2) (HeightOneSpectrum.adicCompletion ℚ p) → ℂ) →\n    ℕ → Submodule ℂ (GL (Fin 2) (HeightOneSpectrum.adicC",
+   "missing": [
+    "p"
+   ]
+  }
+ ]
+}
