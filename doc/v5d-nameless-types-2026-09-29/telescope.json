@@ -1,0 +1,215 @@
+{
+ "_doc": "M3 of doc/v5d-nameless-types. NOT A GATED MEASUREMENT.",
+ "provenance": {
+  "argv": [
+   "--out",
+   "doc/v5d-nameless-types-2026-09-29",
+   "telescope",
+   "--limit",
+   "100000"
+  ],
+  "code_rev": "06d87973bf4b84351189434572af24c50f91dacd",
+  "tool_sha": "82e48881b6d50066",
+  "host": "node1",
+  "seed": 0,
+  "elapsed_s": 49.9,
+  "corpus_id": "d8edcd7502f2560e53864e5f8ea995408613d3b739ee253490532574cb0e2386",
+  "inputs": {
+   "records": "62dc3c34ca27b6d6:8742133617",
+   "deps": "b3dab4e9f957b9a1:566544536",
+   "names": "368d6821d8bc3e66:80545542",
+   "atlas": "7fc0e3406900449c:3031265280"
+  },
+  "lexer_ref": "tok/v5c-small-vocab:tools/measure/syntax_budget.py",
+  "premise_ref": "0fc3df9:scmd/data/premise.py"
+ },
+ "premises": 100000,
+ "frac_missing_any": 0.69842,
+ "frac_missing_free_var": 0.68347,
+ "frac_missing_instance": 0.57441,
+ "free_missing": {
+  "p50": 2.0,
+  "p90": 4.0,
+  "p99": 8.0,
+  "pmax": 26.0,
+  "mean": 2.30526577611307,
+  "n": 68347
+ },
+ "inst_missing": {
+  "p50": 2.0,
+  "p90": 6.0,
+  "p99": 12.0,
+  "pmax": 42.0,
+  "mean": 2.8650963597430406,
+  "n": 57441
+ },
+ "add_tokens_when_missing": {
+  "p50": 31.0,
+  "p90": 82.0,
+  "p99": 188.0,
+  "pmax": 950.0,
+  "mean": 41.232625068010655,
+  "n": 69842
+ },
+ "pp_binders": {
+  "p50": 5.0,
+  "p90": 11.0,
+  "p99": 20.0,
+  "pmax": 52.0,
+  "mean": 6.07222,
+  "n": 100000
+ },
+ "src_binders": {
+  "p50": 3.0,
+  "p90": 10.0,
+  "p99": 39.0,
+  "pmax": 199.0,
+  "mean": 4.7802,
+  "n": 100000
+ },
+ "by_library": {
+  "flt_definitions": {
+   "n": 2936,
+   "frac_missing": 0.8504768392370572,
+   "frac_comment": 0.0
+  },
+  "flt_p2m": {
+   "n": 73685,
+   "frac_missing": 0.6867340707063853,
+   "frac_comment": 0.0
+  },
+  "flt_theorems": {
+   "n": 4363,
+   "frac_missing": 0.007105202842081137,
+   "frac_comment": 0.0
+  },
+  "mathlib": {
+   "n": 19016,
+   "frac_missing": 0.8788388725283971,
+   "frac_comment": 0.004417332772402188
+  }
+ },
+ "examples": [
+  {
+   "name": "AdelicDock.finComponent_localEmbed_of_ne",
+   "stmt_source": "theorem finComponent_localEmbed_of_ne (g : GL (Fin 2) (v.adicCompletion K)) {w : HeightOneSpectrum R}\n    (hw : w \u2260 v) : AdelicLevel.finComponent R K w (localEmbed R K v g) = 1",
+   "pp_type": "\u2200 (R : Type u_1) (K : Type u_2) [inst : CommRing R] [inst_1 : IsDedekindDomain R] [inst_2 : Field K]\n  [inst_3 : Algebra R K] [inst_4 : IsFractionRing R K] (v : HeightOneSpectrum R)\n  (g : GL (Fin 2) (HeightOneSpectrum.adicCompletion K v)) {w : HeightOneSpectrum R},\n  w \u2260 v \u2192 (AdelicLevel.finCompone",
+   "free_missing": [
+    "R",
+    "K",
+    "v"
+   ],
+   "inst_missing": 5
+  },
+  {
+   "name": "AdelicDock.finMat",
+   "stmt_source": "def finMat (g : Matrix (Fin 2) (Fin 2) (FiniteAdeleRing R K)) : Matrix (Fin 2) (Fin 2) (AdeleRing R K)",
+   "pp_type": "(R : Type u_1) \u2192\n  (K : Type u_2) \u2192\n    [inst : CommRing R] \u2192\n      [inst_1 : IsDedekindDomain R] \u2192\n        [inst_2 : Field K] \u2192\n          [inst_3 : Algebra R K] \u2192\n            [inst_4 : IsFractionRing R K] \u2192\n              Matrix (Fin 2) (Fin 2) (FiniteAdeleRing R K) \u2192 Matrix (Fin 2) (Fin 2) (AdeleRi",
+   "free_missing": [
+    "R",
+    "K"
+   ],
+   "inst_missing": 5
+  },
+  {
+   "name": "AdelicDock.mapMatrix_arch_finMat",
+   "stmt_source": "theorem mapMatrix_arch_finMat (g : Matrix (Fin 2) (Fin 2) (FiniteAdeleRing R K)) :\n    (AdelicLevel.adeleArch R K).mapMatrix (finMat R K g) = 1",
+   "pp_type": "\u2200 (R : Type u_1) (K : Type u_2) [inst : CommRing R] [inst_1 : IsDedekindDomain R] [inst_2 : Field K]\n  [inst_3 : Algebra R K] [inst_4 : IsFractionRing R K] (g : Matrix (Fin 2) (Fin 2) (FiniteAdeleRing R K)),\n  (AdelicLevel.adeleArch R K).mapMatrix (AdelicDock.finMat R K g) = 1",
+   "free_missing": [
+    "R",
+    "K"
+   ],
+   "inst_missing": 5
+  },
+  {
+   "name": "AdelicDock.isLevelOneMatrix_localMat_iff",
+   "stmt_source": "theorem isLevelOneMatrix_localMat_iff {N : Ideal R} (m : Matrix (Fin 2) (Fin 2) (v.adicCompletion K)) :\n    AdelicLevel.IsLevelOneMatrix R K N (localMat R K v m) \u2194 IsLocalLevelOne R K v N m",
+   "pp_type": "\u2200 (R : Type u_1) (K : Type u_2) [inst : CommRing R] [inst_1 : IsDedekindDomain R] [inst_2 : Field K]\n  [inst_3 : Algebra R K] [inst_4 : IsFractionRing R K] (v : HeightOneSpectrum R) {N : Ideal R}\n  (m : Matrix (Fin 2) (Fin 2) (HeightOneSpectrum.adicCompletion K v)),\n  AdelicLevel.IsLevelOneMatrix R ",
+   "free_missing": [
+    "R",
+    "K",
+    "v"
+   ],
+   "inst_missing": 5
+  },
+  {
+   "name": "AdelicDock.valued_le_valued_iff",
+   "stmt_source": "theorem valued_le_valued_iff (x y : \u211a_[p]) (hy : y \u2260 0) :\n    Valued.v (padicRingEquiv p x) \u2264 Valued.v (padicRingEquiv p y) \u2194 \u2016x\u2016 \u2264 \u2016y\u2016",
+   "pp_type": "\u2200 (p : \u2115) [inst : Fact (Nat.Prime p)] (x y : \u211a_[p]),\n  y \u2260 0 \u2192 (Valued.v ((AdelicDock.padicRingEquiv p) x) \u2264 Valued.v ((AdelicDock.padicRingEquiv p) y) \u2194 \u2016x\u2016 \u2264 \u2016y\u2016)",
+   "free_missing": [
+    "p"
+   ],
+   "inst_missing": 1
+  },
+  {
+   "name": "AdelicDock.valued_coe_le_idealBound_iff",
+   "stmt_source": "theorem valued_coe_le_idealBound_iff {N : \u2115} (hN : N \u2260 0) (x : \u2124_[p]) :\n    Valued.v (padicRingEquiv p (x : \u211a_[p])) \u2264 AdelicLevel.idealBound (\ud835\udcde \u211a) (ratLevel N) (padicPlace p) \u2194\n      x \u2208 Ideal.span {(p : \u2124_[p]) ^ N.factorization p}",
+   "pp_type": "\u2200 (p : \u2115) [inst : Fact (Nat.Prime p)] {N : \u2115},\n  N \u2260 0 \u2192\n    \u2200 (x : \u2124_[p]),\n      Valued.v ((AdelicDock.padicRingEquiv p) \u2191x) \u2264\n          AdelicLevel.idealBound (\ud835\udcde \u211a) (AdelicDock.ratLevel N) (AdelicDock.padicPlace p) \u2194\n        x \u2208 Ideal.span {\u2191p ^ N.factorization p}",
+   "free_missing": [
+    "p"
+   ],
+   "inst_missing": 1
+  },
+  {
+   "name": "AdicCompletion.eval\u2090_smulAlgHom",
+   "stmt_source": "theorem eval\u2090_smulAlgHom (h : \u2200 g : G, g \u2022 I = I) (g : G) (n : \u2115) (c : C)\n    (x : AdicCompletion I C) (hx : eval\u2090 I n x = Ideal.Quotient.mk (I ^ n) c) :\n    eval\u2090 I n (smulAlgHom I h g x) = Ideal.Quotient.mk (I ^ n) (g \u2022 c)",
+   "pp_type": "\u2200 {C : Type u} [inst : CommRing C] {G : Type v} [inst_1 : Group G] [inst_2 : MulSemiringAction G C] (I : Ideal C)\n  (h : \u2200 (g : G), g \u2022 I = I) (g : G) (n : \u2115) (c : C) (x : AdicCompletion I C),\n  (AdicCompletion.eval\u2090 I n) x = (Ideal.Quotient.mk (I ^ n)) c \u2192\n    (AdicCompletion.eval\u2090 I n) ((AdicCompl",
+   "free_missing": [
+    "C",
+    "G",
+    "I"
+   ],
+   "inst_missing": 3
+  },
+  {
+   "name": "AdicCompletion.smul_of'",
+   "stmt_source": "theorem smul_of' (h : \u2200 g : G, g \u2022 I = I) (g : G) (c : C) :\n    (letI := mulSemiringActionOfSMulEq I h; g \u2022 of I C c) = of I C (g \u2022 c)",
+   "pp_type": "\u2200 {C : Type u} [inst : CommRing C] {G : Type v} [inst_1 : Group G] [inst_2 : MulSemiringAction G C] (I : Ideal C)\n  (h : \u2200 (g : G), g \u2022 I = I) (g : G) (c : C), g \u2022 (AdicCompletion.of I C) c = (AdicCompletion.of I C) (g \u2022 c)",
+   "free_missing": [
+    "C",
+    "G",
+    "I"
+   ],
+   "inst_missing": 3
+  },
+  {
+   "name": "AdicCompletion.isUnit_one_add_of_mem_map",
+   "stmt_source": "theorem isUnit_one_add_of_mem_map (hI : I.FG) {x : AdicCompletion I A}\n    (hx : x \u2208 I.map (algebraMap A (AdicCompletion I A))) : IsUnit (1 + x)",
+   "pp_type": "\u2200 {A : Type u_1} [inst : CommRing A] (I : Ideal A),\n  I.FG \u2192 \u2200 {x : AdicCompletion I A}, x \u2208 Ideal.map (algebraMap A (AdicCompletion I A)) I \u2192 IsUnit (1 + x)",
+   "free_missing": [
+    "A",
+    "I"
+   ],
+   "inst_missing": 1
+  },
+  {
+   "name": "AdicCompletion.instIsLocalRingMaximalIdeal",
+   "stmt_source": "instance instIsLocalRingMaximalIdeal : IsLocalRing (AdicCompletion (maximalIdeal A) A)",
+   "pp_type": "\u2200 {A : Type u_1} [inst : CommRing A] [inst_1 : IsLocalRing A] [IsNoetherianRing A],\n  IsLocalRing (AdicCompletion (maximalIdeal A) A)",
+   "free_missing": [
+    "A"
+   ],
+   "inst_missing": 3
+  },
+  {
+   "name": "Algebra.DescentCofaces.i\u2082",
+   "stmt_source": "def i\u2082 : CommRingCat.of B \u27f6 R\u2082 A B",
+   "pp_type": "(A B : Type u) \u2192\n  [inst : CommRing A] \u2192\n    [inst_1 : CommRing B] \u2192 [inst_2 : Algebra A B] \u2192 CommRingCat.of B \u27f6 Algebra.DescentCofaces.R\u2082 A B",
+   "free_missing": [
+    "A",
+    "B"
+   ],
+   "inst_missing": 3
+  },
+  {
+   "name": "Algebra.DescentCofaces.c\u2082\u2083",
+   "stmt_source": "def c\u2082\u2083 : R\u2082 A B \u27f6 R\u2083 A B",
+   "pp_type": "(A B : Type u) \u2192\n  [inst : CommRing A] \u2192\n    [inst_1 : CommRing B] \u2192 [inst_2 : Algebra A B] \u2192 Algebra.DescentCofaces.R\u2082 A B \u27f6 Algebra.DescentCofaces.R\u2083 A B",
+   "free_missing": [
+    "A",
+    "B"
+   ],
+   "inst_missing": 3
+  }
+ ]
+}

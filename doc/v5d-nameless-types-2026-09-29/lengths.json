@@ -1,0 +1,87 @@
+{
+ "_doc": "M5 of doc/v5d-nameless-types. NOT A GATED MEASUREMENT. `today` = ms16k REST + the randomised name's mean 3.08 tokens; `handle` = 1 handle + REST with each written constant as one token. REST is NOT truncated here (the shard cuts at Lp - name_lp = 248).",
+ "provenance": {
+  "argv": [
+   "--out",
+   "doc/v5d-nameless-types-2026-09-29",
+   "lengths",
+   "--limit",
+   "40000"
+  ],
+  "code_rev": "06d87973bf4b84351189434572af24c50f91dacd",
+  "tool_sha": "82e48881b6d50066",
+  "host": "node1",
+  "seed": 0,
+  "elapsed_s": 46.5,
+  "corpus_id": "d8edcd7502f2560e53864e5f8ea995408613d3b739ee253490532574cb0e2386",
+  "inputs": {
+   "records": "62dc3c34ca27b6d6:8742133617",
+   "deps": "b3dab4e9f957b9a1:566544536",
+   "names": "368d6821d8bc3e66:80545542",
+   "atlas": "7fc0e3406900449c:3031265280"
+  },
+  "lexer_ref": "tok/v5c-small-vocab:tools/measure/syntax_budget.py",
+  "premise_ref": "0fc3df9:scmd/data/premise.py"
+ },
+ "premises": 40000,
+ "render_errors": 0,
+ "today": {
+  "p50": 41.08,
+  "p90": 166.17999999999856,
+  "p99": 1354.100000000004,
+  "pmax": 13128.08,
+  "mean": 109.231325,
+  "n": 40000
+ },
+ "handle": {
+  "p50": 38.0,
+  "p90": 155.0,
+  "p99": 1202.0,
+  "pmax": 11743.0,
+  "mean": 98.898375,
+  "n": 40000
+ },
+ "freed_per_slot": {
+  "p50": 2.0799999999999983,
+  "p90": 16.08,
+  "p99": 168.07999999999993,
+  "pmax": 2077.08,
+  "mean": 10.332949999999997,
+  "n": 40000
+ },
+ "ratio_handle_over_today": 0.9054030517344727,
+ "net_tokens_saved_per_reference": {
+  "p50": 0.0,
+  "p90": 2.0,
+  "p99": 4.365535714285735,
+  "pmax": 19.0,
+  "mean": 0.31394792300399194,
+  "n": 37354
+ },
+ "refs_per_slot": {
+  "p50": 4.0,
+  "p90": 17.0,
+  "p99": 128.01000000000204,
+  "pmax": 1107.0,
+  "mean": 10.179725,
+  "n": 40000
+ },
+ "fits": {
+  "64": {
+   "today": 0.7017,
+   "handle": 0.730925
+  },
+  "80": {
+   "today": 0.7736,
+   "handle": 0.796
+  },
+  "128": {
+   "today": 0.869725,
+   "handle": 0.879625
+  },
+  "256": {
+   "today": 0.93485,
+   "handle": 0.94015
+  }
+ }
+}
