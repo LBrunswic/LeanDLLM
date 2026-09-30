@@ -170,8 +170,9 @@ depended on a string comparison against its module path.
 shown by name (live) · `test_article2_the_subject_declares_its_ambient_constants` — the bundle carries
 the corpus's declared list, empty included (live) · planned `test_article2_declared_ambient_is_exact_names`
 — every declared entry is one environment constant, never a prefix · planned `test_article2_A_is_pinned`
-— `A`'s digest is the one the corpus spec names · planned `test_article2_declared_ambient_is_one_token`
-— each declared constant encodes to exactly one token of the corpus's tokenizer.
+— `A`'s digest is the one the corpus spec names · `test_article2_declared_ambient_is_one_token`
+— each declared constant encodes to exactly one token of the corpus's tokenizer (live since the merge
+of `corpus/v5c-premise-boundary`, `tests/unit/test_ilean_deps.py`, on `A_v5c` and ms16k).
 
 **Closed 2026-09-25 — tactic syntax only (row 1), then amended the same day (row 3)** to allow
 declared ambient constants. The history, kept: The maintainer had given two readings in two
