@@ -152,6 +152,27 @@ later commit than the corpus it describes is WR-53 and WR-66's shape, twice obse
 **Nothing pins `shard.n_examples`, deliberately** — P10's rule, unchanged. corpus_v5's size is the
 measurement, not the target.
 
+## `[S43d]` — corpus_v5d, a tokenizer-agnostic database and its first view
+
+Pre-registered 2026-09-30, before the v5d database exists. The maintainer's ruling of 2026-09-29
+makes the tokenizer a downstream choice. So the corpus is a scmd-bench database (scmdb/4: text with a
+reference span per constant occurrence, kernel terms, the graph; no tokens), and a training set is a
+VIEW that LeanDLLM builds of it. The draft that states both rulings is
+`doc/v5d-rulings-DRAFT-2026-09-29.md`, and amendment row 7 in it is still NOT in force.
+
+Two populations are gated. Every row is chosen so it is not green by construction: its instrument is
+a code path the builder does not use, or Lean itself.
+- **The database**: verify re-derived by the reader alone, and the refusal fractions (render,
+  elaboration, stripping, row check). Fidelity is 1.0: `.ilean` agreement, environment types. There
+  are zero comment characters, zero text-provenance occurrences and zero non-canonical locals.
+- **The first view**: the depth-1 recomputation, the gold oracle on a pinned 1,000, one reference =
+  one token, no pointer without a reference, splits without twins or frozen-population leaks, surface
+  probes at AUC ≤ 0.55, and `novel_premises` not a lexicographic slice.
+
+The block records what preceded it: scmd-bench's pilot (38 modules) and its 400-module probe runs
+measured the database's refusal rates on a sample. Two draft bounds missed on the first measurement.
+The maintainer chose to reduce the refusals rather than move them, and none moved.
+
 ## Standing rules that do not move
 
 - `emitted_sorry_count_max = 0`.

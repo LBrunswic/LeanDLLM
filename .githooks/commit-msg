@@ -35,7 +35,9 @@ esac
 # 2026-09-11: the alternation capped the stage at 39 by construction, and the live plan has
 # consumed S39. corpus_v5 is allocated S40-S43, so the bound becomes two digits rather than a
 # hand-extended list that would need editing again at S50.
-if ! printf '%s\n' "$SUBJECT" | grep -Eq '^S([1-9][0-9]|[0-9])[bc]?\((M[0-7]|M9|runs|gate)\): .+'; then
+# 2026-09-30: the suffix admits `d` too. corpus_v5d is `[S43d]` (the plan's D-0), and a stage block
+# whose letter no regex admits is silently unparsed by the plan-tree and ledger tests.
+if ! printf '%s\n' "$SUBJECT" | grep -Eq '^S([1-9][0-9]|[0-9])[b-d]?\((M[0-7]|M9|runs|gate)\): .+'; then
   err "subject must be 'S<stage>(<module>): <headline>', e.g. 'S3(M1): dependency resolution ...'"
   err "  got: $SUBJECT"
 fi

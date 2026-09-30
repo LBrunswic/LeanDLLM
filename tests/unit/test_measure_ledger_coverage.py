@@ -38,7 +38,7 @@ pytestmark = pytest.mark.measure
 #: `s9_v1`, `s15_v1` — every measurement pass since S9 names its directory after its own stage
 #: (`scmd/model/cli.py`'s `S9_DIR`/`S10_DIR`, `scmd/train/cli.py`, `scmd/report/cli.py`,
 #: `scmd/eval/cli.py`). Nothing enforces the convention, which is why the map below still exists.
-STAGE_DIR = re.compile(r"^s(\d+[bc]?)_v\d+$")
+STAGE_DIR = re.compile(r"^s(\d+[b-d]?)_v\d+$")
 
 #: The directories that predate the convention, each mapped to the gate block(s) whose thresholds
 #: judge its rows. Read off the `Makefile`'s `report-S*` recipes, which are what merge an artifact

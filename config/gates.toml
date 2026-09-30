@@ -5274,3 +5274,93 @@ screen_steps = 21104          # 16 epochs at corpus_v2's 1,319 steps/epoch. 16 i
 # The DELTAS are within-card by construction — every arm of a seed ran on that seed's own card —
 # which is what makes a borrowed card able to carry a comparison it cannot carry an absolute for.
 screen_one_seed_per_card = true
+
+[S43d]
+module = "M2"
+title = "corpus_v5d — a tokenizer-agnostic declaration database, and the first view of it"
+required_tiers = ["unit", "cpu", "lean", "measure"]
+required_measurements = [
+  # the database (scmd-bench scmdb/4; read through the vendored reader)
+  "v5d.database_id", "v5d.db_verify_ok", "v5d.db_render_fail_frac", "v5d.db_elab_failed_frac",
+  "v5d.db_elab_mismatch", "v5d.db_strip_fail_frac", "v5d.db_row_check_refused_frac",
+  "v5d.db_ilean_agreement_frac", "v5d.db_env_type_agreement_frac", "v5d.db_comment_chars",
+  "v5d.db_text_provenance_occurrences", "v5d.db_noncanonical_locals",
+  # the view
+  "v5d.view_id", "v5d.accounting_identity", "v5d.depth1_in_base_frac",
+  "v5d.gold_render_oracle_frac", "v5d.reference_token_violations",
+  "v5d.pointer_without_reference", "v5d.view_comment_rows", "v5d.tokenizer_fit_certified",
+  "v5d.unk_rows", "v5d.unassemblable_rows", "v5d.train_exact_alpha_dups",
+  "v5d.cross_split_exact_twins", "v5d.frozen_eval_population_leak",
+  "v5d.gold_slot_universe_equal_frac", "v5d.surface_probe_auc_max",
+  "v5d.novel_premises_lexicographic_p",
+  # report-only
+  "v5d.train_structural_dups", "v5d.role_composition", "v5d.machine_generated_proof_token_frac",
+  "v5d.collapsed_concepts_per_row", "v5d.theorem_shim_share"]
+do_not_proceed_if = """
+The database does not verify (`db_verify_ok`), or its release is not the one this block pins. Or
+any fidelity row misses 1.0: .ilean agreement (`db_ilean_agreement_frac`), environment-type
+agreement (`db_env_type_agreement_frac`), the depth-1 recomputation (`depth1_in_base_frac`), or the
+gold oracle on the pinned 1,000 (`gold_render_oracle_frac`). Each is a statement that the database
+or the view is not what the source is. Or a comment character survives anywhere
+(`db_comment_chars_max`, `view_comment_rows_max`), or a text-provenance occurrence exists
+(`db_text_provenance_occurrences_max`). Those two are the defects v5d exists to remove (review
+reasons 1 and 2; the 60,675 text-fallback pointers). Or the report's first paragraph omits the
+machine-generated share of proof tokens (review action A10).
+"""
+[S43d.thresholds]
+# ── PRE-REGISTERED 2026-09-30, BEFORE THE v5d DATABASE (scmd-bench B-7) ─────────────────────────
+# Drafted 2026-09-29 (doc/v5d-rulings-DRAFT-2026-09-29.md, 2ad62f5) before any probe, and shown to
+# the maintainer then. Committed after, and disclosed as such: scmd-bench's 38-module v5d pilot and
+# its 400-module probe runs measured the database's refusal rates on a SAMPLE before this commit
+# (scmd-bench docs/v5d-probes.md). No bound below moved. The first measurement missed two:
+# db_render_fail_frac 2.09% (2.43% design-weighted) and db_row_check_refused_frac 1.23% (1.17%) on
+# bdcfe03. The maintainer chose to reduce the refusals rather than move them (2026-09-30). After
+# four scmd-bench changes (485627d, 72d7f61, 5b6ac22, d296168/bdfd0c9), the light sample reads
+# 0.42% (0.547% weighted) and 0.41% (0.474%). The maintainer then kept BOTH bounds as drafted, the
+# render bound at the estimate's edge, and let the full build decide (2026-09-30).
+# (*) One comment's wording follows the ladder, not its intent: it read "at L0..L2", which was every
+#     rung the render ladder had when drafted. The ladder has seven rungs since 2026-09-30, and a
+#     target counts as a render failure when no rung of it is accepted.
+# ── THE DATABASE. Refusal bounds proposed before the B-0 probes; a bound moved after a probe is
+#    disclosed as moved after a measurement.
+db_verify_ok = true                    # every scmdb/4 check, re-derived by the reader alone
+db_render_fail_frac_max = 0.005        # targets with no accepted render at any rung of the ladder (*)
+db_elab_failed_frac_max = 0.001        # modules that do not re-elaborate (after one retry alone)
+db_elab_mismatch_max = 0               # a re-elaborated constant whose TYPE differs from its olean
+db_strip_fail_frac_max = 0.001         # proofs whose comment-blanked text no longer elaborates
+# The row check elaborates `theorem _ <canonical stmt> := <canonical blanked proof>` per target
+# (plan B-4). A refusal is a row the renamed, rendered, stripped text cannot state. The bound is a
+# RULE, not a fit: above it the build stops and the refusals are classified before any release.
+db_row_check_refused_frac_max = 0.01
+db_ilean_agreement_frac = 1.0          # recomputed .ilean == the workspace's, per module
+db_env_type_agreement_frac = 1.0
+db_comment_chars_max = 0               # Article 13, in every render and every blanked proof
+db_text_provenance_occurrences_max = 0 # no reference span comes from text matching
+db_noncanonical_locals_max = 0         # Article 4
+# ── THE VIEW
+depth1_in_base_frac = 1.0              # recomputed from database spans by view/audit.py, not the builder
+gold_render_oracle_frac = 1.0          # Lean tier: decoded gold vs decoded target at the pin, pinned 1,000
+reference_token_violations_max = 0     # one span = one token of a declared kind
+pointer_without_reference_max = 0      # a pointer exists only where a span does (no text fallback)
+view_comment_rows_max = 0
+tokenizer_fit_certified = true         # the view's tokenizer card carries fit_text (Article 13(a)2)
+unk_rows_max = 0
+unassemblable_rows_max = 0             # every |gold| <= max(k_choices); v5c had 8,661 that could not be
+train_exact_alpha_dups_max = 0         # alpha-equal (statement, proof) pairs within training
+cross_split_exact_twins_max = 0        # v5c: 35.3% of `file` held-out had an exact twin in training
+frozen_eval_population_leak_max = 0    # joined by module-qualified key; renames included
+gold_slot_universe_equal_frac = 1.0    # gold and distractor slots come from one renderer
+# Surface separability: for each pre-registered probe (the review's bank regex, "rest begins
+# ` : `", slot length, count of reference tokens), AUC of gold vs distractor slots at the curriculum
+# endpoint, seed 0, 20,000 rows. v5c's bank regex reached P(gold | match) = 0.965.
+surface_probe_auc_max = 0.55
+# `novel_premises` is a seeded draw on a rarity signal with a seeded-hash tie-break. The rule is
+# checked, not assumed: a rank test that the held-out names are not a lexicographic slice (v5c and
+# corpus_v2 held out A–E).
+novel_premises_lexicographic_p_min = 0.01
+# ── REPORT-ONLY, and each says why
+train_structural_dups_report_only = true        # a bound needs a ruling on templated families
+role_composition_report_only = true
+machine_generated_proof_token_frac_report_only = true   # A10: disclosed, never gated
+collapsed_concepts_per_row_report_only = true
+theorem_shim_share_report_only = true            # bounded by the A3 ruling when it is taken

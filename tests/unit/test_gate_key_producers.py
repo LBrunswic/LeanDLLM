@@ -99,6 +99,47 @@ KNOWN_UNSATISFIABLE: frozenset[tuple[str, str]] = frozenset({
     #         producer (`cmd_s43_gate`, computed at the call site), so the entry is true as of the
     #         commit that writes this; it is corrected rather than deleted because the MECHANISM —
     #         a required row clearing on an unrelated literal — is live for every other key here.
+    #   [S43d] — added 2026-09-30 with the block, and every one is the same case: a
+    #         pre-registration that must precede the corpus it gates (plan D-0, before the v5d
+    #         database exists), so it lands before its instruments rather than after them. The
+    #         database rows are read off the released scmdb/4 database by the vendored scmd-bench
+    #         reader (plan D-2); the view rows are the view builder's (D-1, D-3). OWNER: corpus_v5d
+    #         Part D. Each entry is deleted in the commit that makes it satisfiable. THIRTY-TWO are
+    #         listed: `v5d.unk_rows` already clears, on the loose suffix rule, because v5c's emitter
+    #         writes `unk_rows`. That is the looseness the [S43] correction above names, not a
+    #         producer; its real producer is the view build (D-3).
+    ("S43d", "v5d.accounting_identity"),
+    ("S43d", "v5d.collapsed_concepts_per_row"),
+    ("S43d", "v5d.cross_split_exact_twins"),
+    ("S43d", "v5d.database_id"),
+    ("S43d", "v5d.db_comment_chars"),
+    ("S43d", "v5d.db_elab_failed_frac"),
+    ("S43d", "v5d.db_elab_mismatch"),
+    ("S43d", "v5d.db_env_type_agreement_frac"),
+    ("S43d", "v5d.db_ilean_agreement_frac"),
+    ("S43d", "v5d.db_noncanonical_locals"),
+    ("S43d", "v5d.db_render_fail_frac"),
+    ("S43d", "v5d.db_row_check_refused_frac"),
+    ("S43d", "v5d.db_strip_fail_frac"),
+    ("S43d", "v5d.db_text_provenance_occurrences"),
+    ("S43d", "v5d.db_verify_ok"),
+    ("S43d", "v5d.depth1_in_base_frac"),
+    ("S43d", "v5d.frozen_eval_population_leak"),
+    ("S43d", "v5d.gold_render_oracle_frac"),
+    ("S43d", "v5d.gold_slot_universe_equal_frac"),
+    ("S43d", "v5d.machine_generated_proof_token_frac"),
+    ("S43d", "v5d.novel_premises_lexicographic_p"),
+    ("S43d", "v5d.pointer_without_reference"),
+    ("S43d", "v5d.reference_token_violations"),
+    ("S43d", "v5d.role_composition"),
+    ("S43d", "v5d.surface_probe_auc_max"),
+    ("S43d", "v5d.theorem_shim_share"),
+    ("S43d", "v5d.tokenizer_fit_certified"),
+    ("S43d", "v5d.train_exact_alpha_dups"),
+    ("S43d", "v5d.train_structural_dups"),
+    ("S43d", "v5d.unassemblable_rows"),
+    ("S43d", "v5d.view_comment_rows"),
+    ("S43d", "v5d.view_id"),
 })
 
 
