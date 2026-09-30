@@ -51,6 +51,20 @@ Its formal twin is `spec/SCMDContracts.lean`, core Lean 4 with no imports. Every
   - It audits every theorem's axioms: only `propext`, `Classical.choice` and `Quot.sound` are allowed.
   - It checks that `Lean.versionString` is the pinned 4.31.0.
 - **`make spec-check`** runs both.
+- **The certification dashboard, `doc/module-contracts.html`.** The unit test proves each citation
+  still *exists*; certification proves the evidence still *holds*.
+  - `make certify-contracts` runs every test the clauses cite, plus both files above, in one
+    pytest session (`CERT_TIERS`, default `unit,cpu,lean`). It reads the measurement row behind
+    each `@gate` and `@measured` tag from its committed stage report, and re-checks each `@order`.
+    It writes `reports/contracts/certification.json` (host, commit, tiers, every outcome) and the
+    page.
+  - Each clause gets one level: **failing**, **violated**, **certified**, **partial**, **not run**,
+    **not in tree** or **unchecked**. The first rule that applies wins. The rules are at the top of
+    `tools/contracts_dashboard.py`, and the page repeats them.
+  - `make contracts-dashboard` re-renders the page from the spec, this doc and the last record,
+    without re-running anything. The page reads no clock, so
+    `tests/unit/test_contracts_dashboard.py` can require the committed page to equal a fresh
+    render. The same test re-derives every level in the record from its own evidence rows.
 
 ---
 
@@ -527,6 +541,13 @@ tags and their tests are for.
 - **A freshness probe firing means a finding was fixed.** Update its row in §6 (move it to a
   "closed" note with the fixing commit), drop or reword the `@violated` tags that cite it, and
   regenerate the register.
+- **Re-certifying.** After a change that moves evidence (a cited test, a stage report, a finding),
+  run `make certify-contracts` on the host that has the tiers, from a clean tree. Commit the record
+  and the page together, from that host, like a stage report.
+  - The page shows a banner when the spec or this doc changed after the last certification.
+  - A clause added since then reads **uncertified**.
+- **A red dashboard check means the page is stale.** Run `make contracts-dashboard`. The unit
+  suite never re-runs the evidence; `make certify-contracts` does.
 - **A red lean-tier check means the file no longer elaborates cleanly**, or a theorem now rests on
   a non-standard axiom. Read the message before touching the proof: a toolchain change is a fact
   about Lean, not a stale proof.
