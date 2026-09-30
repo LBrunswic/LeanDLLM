@@ -1,0 +1,2807 @@
+{
+ "certified_at": "2026-09-30T23:11:56Z",
+ "clauses": {
+  "MC.ALP.01": {
+   "decl": "SCMD.Alphabet.PointerConvention",
+   "evidence": [
+    {
+     "kind": "code",
+     "state": "exists",
+     "tag": "enforced",
+     "value": "scmd/common/schemas.py::out_dim"
+    },
+    {
+     "kind": "code",
+     "state": "exists",
+     "tag": "enforced",
+     "value": "scmd/tok/render.py::pointer_id"
+    },
+    {
+     "cases": 7,
+     "kind": "test",
+     "state": "pass",
+     "tag": "enforced",
+     "tier": "unit",
+     "value": "tests/unit/test_tok_artifacts.py::test_no_pointer_token_is_in_any_vocabulary"
+    }
+   ],
+   "level": "certified"
+  },
+  "MC.ARC.01": {
+   "decl": "SCMD.Arch.Config.outDim",
+   "evidence": [
+    {
+     "kind": "code",
+     "state": "exists",
+     "tag": "enforced",
+     "value": "scmd/common/schemas.py::out_dim"
+    },
+    {
+     "kind": "code",
+     "state": "exists",
+     "tag": "enforced",
+     "value": "scmd/model/scmd.py::ScmdConfig.out_dim"
+    }
+   ],
+   "level": "unchecked"
+  },
+  "MC.ARC.02": {
+   "decl": "SCMD.Arch.Config.matchedAr",
+   "evidence": [
+    {
+     "kind": "code",
+     "state": "exists",
+     "tag": "enforced",
+     "value": "scmd/model/scmd.py::ScmdConfig.matched_ar"
+    },
+    {
+     "cases": 1,
+     "kind": "test",
+     "state": "pass",
+     "tag": "enforced",
+     "tier": "unit",
+     "value": "tests/unit/test_model_scmd.py::test_the_ar_arm_differs_from_the_diffusion_arm_in_exactly_one_field"
+    },
+    {
+     "cases": 1,
+     "kind": "test",
+     "state": "pass",
+     "tag": "enforced",
+     "tier": "unit",
+     "value": "tests/unit/test_model_scmd.py::test_the_two_arms_have_identical_parameter_counts"
+    },
+    {
+     "key": "model.ar_arm_params_match",
+     "kind": "measurement",
+     "measured": true,
+     "report": "reports/S9-M3-model.json",
+     "report_generated_at": "2026-08-04T14:18:22Z",
+     "report_status": "RED",
+     "state": "pass",
+     "tag": "measured",
+     "target": true,
+     "tol": "==",
+     "value": "reports/S9-M3-model.json::model.ar_arm_params_match",
+     "verdict": "pass"
+    }
+   ],
+   "level": "certified"
+  },
+  "MC.ARC.03": {
+   "decl": "SCMD.Arch.Forward",
+   "evidence": [
+    {
+     "kind": "code",
+     "state": "exists",
+     "tag": "enforced",
+     "value": "scmd/model/scmd.py::Scmd.k_axis_offenders"
+    },
+    {
+     "cases": 2,
+     "kind": "test",
+     "state": "pass",
+     "tag": "enforced",
+     "tier": "unit",
+     "value": "tests/unit/test_model_scmd.py::test_no_parameter_has_a_K_sized_axis"
+    },
+    {
+     "key": "model.k_axis_params",
+     "kind": "measurement",
+     "measured": 0,
+     "report": "reports/S9-M3-model.json",
+     "report_generated_at": "2026-08-04T14:18:22Z",
+     "report_status": "RED",
+     "state": "pass",
+     "tag": "measured",
+     "target": 0,
+     "tol": "==",
+     "value": "reports/S9-M3-model.json::model.k_axis_params",
+     "verdict": "pass"
+    },
+    {
+     "kind": "reference",
+     "state": "reference",
+     "tag": "see",
+     "value": "CF-17"
+    }
+   ],
+   "level": "certified"
+  },
+  "MC.ARC.04": {
+   "decl": "SCMD.Arch.Equivariant",
+   "evidence": [
+    {
+     "cases": 1,
+     "kind": "test",
+     "state": "pass",
+     "tag": "enforced",
+     "tier": "unit",
+     "value": "tests/unit/test_model_encoder.py::test_permutation_invariance_at_fp64_over_200_seeded_permutations"
+    },
+    {
+     "cases": 1,
+     "kind": "test",
+     "state": "pass",
+     "tag": "enforced",
+     "tier": "unit",
+     "value": "tests/unit/test_model_encoder.py::test_bf16_cannot_meet_an_fp32_bound_so_the_claim_becomes_argmax_stability"
+    },
+    {
+     "key": "model.perm_rel_err_fp64",
+     "kind": "gate",
+     "measured": 2.4783951603235704e-14,
+     "report": "reports/S9-M3-model.json",
+     "report_generated_at": "2026-08-04T14:18:22Z",
+     "report_status": "RED",
+     "state": "pass",
+     "tag": "gate",
+     "target": 1e-12,
+     "tol": "<",
+     "value": "S9.thresholds.perm_rel_err_fp64_max",
+     "verdict": "pass"
+    },
+    {
+     "key": "model.perm_rel_err_fp32",
+     "kind": "gate",
+     "measured": 8.546772243476562e-06,
+     "report": "reports/S9-M3-model.json",
+     "report_generated_at": "2026-08-04T14:18:22Z",
+     "report_status": "RED",
+     "state": "pass",
+     "tag": "gate",
+     "target": 1e-05,
+     "tol": "<",
+     "value": "S9.thresholds.perm_rel_err_fp32_max",
+     "verdict": "pass"
+    },
+    {
+     "key": "model.perm_rel_err_fp64",
+     "kind": "measurement",
+     "measured": 2.4783951603235704e-14,
+     "report": "reports/S9-M3-model.json",
+     "report_generated_at": "2026-08-04T14:18:22Z",
+     "report_status": "RED",
+     "state": "pass",
+     "tag": "measured",
+     "target": 1e-12,
+     "tol": "<",
+     "value": "reports/S9-M3-model.json::model.perm_rel_err_fp64",
+     "verdict": "pass"
+    }
+   ],
+   "level": "certified"
+  },
+  "MC.ARC.05": {
+   "decl": "SCMD.Arch.OutputConstraint",
+   "evidence": [
+    {
+     "kind": "code",
+     "state": "exists",
+     "tag": "enforced",
+     "value": "scmd/model/heads.py::apply_output_constraints"
+    },
+    {
+     "cases": 1,
+     "kind": "test",
+     "state": "pass",
+     "tag": "enforced",
+     "tier": "unit",
+     "value": "tests/unit/test_model_heads.py::test_mask_is_forbidden_unconditionally_and_not_only_at_sampling_time"
+    },
+    {
+     "kind": "reference",
+     "state": "reference",
+     "tag": "see",
+     "value": "CF-24"
+    },
+    {
+     "kind": "reference",
+     "state": "reference",
+     "tag": "risk",
+     "value": "R9"
+    }
+   ],
+   "level": "certified"
+  },
+  "MC.ARC.06": {
+   "decl": "SCMD.Arch.MatchedFieldsCover",
+   "evidence": [
+    {
+     "kind": "code",
+     "state": "exists",
+     "tag": "enforced",
+     "value": "scmd/train/run.py::matched_pair_diff"
+    },
+    {
+     "kind": "code",
+     "state": "exists",
+     "tag": "enforced",
+     "value": "scmd/train/run.py::MATCHED_FIELDS"
+    },
+    {
+     "kind": "finding",
+     "state": "open",
+     "tag": "violated",
+     "value": "CF-13"
+    }
+   ],
+   "level": "violated"
+  },
+  "MC.ARC.07": {
+   "decl": "SCMD.Arch.BatchArityFits",
+   "evidence": [
+    {
+     "kind": "code",
+     "state": "exists",
+     "tag": "enforced",
+     "value": "scmd/model/heads.py::split_ptr_in_ids"
+    },
+    {
+     "kind": "finding",
+     "state": "open",
+     "tag": "violated",
+     "value": "CF-14"
+    }
+   ],
+   "level": "violated"
+  },
+  "MC.ARC.08": {
+   "decl": "SCMD.Arch.DefaultsAgree",
+   "evidence": [
+    {
+     "kind": "code",
+     "state": "exists",
+     "tag": "enforced",
+     "value": "scmd/model/noise.py::P_TAC"
+    },
+    {
+     "kind": "finding",
+     "state": "open",
+     "tag": "violated",
+     "value": "CF-15"
+    }
+   ],
+   "level": "violated"
+  },
+  "MC.ARC.09": {
+   "decl": "SCMD.Arch.ModelImportRules",
+   "evidence": [
+    {
+     "cases": 1,
+     "kind": "test",
+     "state": "pass",
+     "tag": "enforced",
+     "tier": "unit",
+     "value": "tests/unit/test_model_repair.py::test_scmd_model_never_imports_scmd_lean"
+    },
+    {
+     "kind": "prose",
+     "state": "prose",
+     "tag": "prose",
+     "value": "plan/P4-model/objective.md \"Must not import M1\""
+    },
+    {
+     "kind": "prose",
+     "state": "prose",
+     "tag": "prose",
+     "value": "scmd/model/scmd.py \"M3 does not import M2/M4\""
+    },
+    {
+     "kind": "reference",
+     "state": "reference",
+     "tag": "see",
+     "value": "CF-16"
+    }
+   ],
+   "level": "certified"
+  },
+  "MC.ARC.10": {
+   "decl": "SCMD.Arch.NelboWeight",
+   "evidence": [
+    {
+     "kind": "code",
+     "state": "exists",
+     "tag": "enforced",
+     "value": "scmd/model/noise.py::Schedule.weight"
+    },
+    {
+     "key": "obj.nelbo_rel_err",
+     "kind": "gate",
+     "measured": 0.001041,
+     "report": "reports/S10-M3-model.json",
+     "report_generated_at": "2026-08-03T12:58:28Z",
+     "report_status": "green",
+     "state": "pass",
+     "tag": "gate",
+     "target": 0.02,
+     "tol": "<=",
+     "value": "S10.thresholds.nelbo_rel_err_max",
+     "verdict": "pass"
+    },
+    {
+     "key": "noise.tactic_atomic_frac",
+     "kind": "gate",
+     "measured": 1.0,
+     "report": "reports/S10-M3-model.json",
+     "report_generated_at": "2026-08-03T12:58:28Z",
+     "report_status": "green",
+     "state": "pass",
+     "tag": "gate",
+     "target": 1.0,
+     "tol": ">=",
+     "value": "S10.thresholds.tactic_atomic_frac",
+     "verdict": "pass"
+    },
+    {
+     "key": "obj.nelbo_rel_err",
+     "kind": "measurement",
+     "measured": 0.001041,
+     "report": "reports/S10-M3-model.json",
+     "report_generated_at": "2026-08-03T12:58:28Z",
+     "report_status": "green",
+     "state": "pass",
+     "tag": "measured",
+     "target": 0.02,
+     "tol": "<=",
+     "value": "reports/S10-M3-model.json::obj.nelbo_rel_err",
+     "verdict": "pass"
+    }
+   ],
+   "level": "certified"
+  },
+  "MC.COM.01": {
+   "decl": "SCMD.Common.RefusesUnknownMajor",
+   "evidence": [
+    {
+     "kind": "code",
+     "state": "exists",
+     "tag": "enforced",
+     "value": "scmd/common/schemas.py::require_schema"
+    },
+    {
+     "cases": 1,
+     "kind": "test",
+     "state": "pass",
+     "tag": "enforced",
+     "tier": "unit",
+     "value": "tests/unit/test_data_shard.py::test_an_unknown_schema_major_is_refused_with_no_best_effort_path"
+    }
+   ],
+   "level": "certified"
+  },
+  "MC.COM.02": {
+   "decl": "SCMD.Common.AdditiveWithinMajor",
+   "evidence": [
+    {
+     "cases": 1,
+     "kind": "test",
+     "state": "pass",
+     "tag": "enforced",
+     "tier": "unit",
+     "value": "tests/unit/test_common_schemas.py::test_constants_match_the_committed_golden"
+    },
+    {
+     "kind": "prose",
+     "state": "prose",
+     "tag": "prose",
+     "value": "scmd/common/schemas.py \"ADDITIVE-ONLY within a major\""
+    }
+   ],
+   "level": "certified"
+  },
+  "MC.COM.03": {
+   "decl": "SCMD.Common.CorpusIdFoldsInputs",
+   "evidence": [
+    {
+     "kind": "code",
+     "state": "exists",
+     "tag": "enforced",
+     "value": "scmd/common/ids.py::corpus_id"
+    },
+    {
+     "cases": 3,
+     "kind": "test",
+     "state": "pass",
+     "tag": "enforced",
+     "tier": "unit",
+     "value": "tests/unit/test_data_corpus_identity.py::test_changing_any_one_input_digest_changes_the_corpus_id"
+    },
+    {
+     "kind": "reference",
+     "state": "reference",
+     "tag": "see",
+     "value": "CF-33"
+    }
+   ],
+   "level": "certified"
+  },
+  "MC.COM.04": {
+   "decl": "SCMD.Common.SameData",
+   "evidence": [
+    {
+     "kind": "code",
+     "state": "exists",
+     "tag": "enforced",
+     "value": "scmd/train/run.py::matched_pair_diff"
+    },
+    {
+     "cases": 1,
+     "kind": "test",
+     "state": "pass",
+     "tag": "enforced",
+     "tier": "unit",
+     "value": "tests/unit/test_train_run.py::test_the_provenance_row_carries_everything_the_matched_comparison_needs"
+    },
+    {
+     "kind": "prose",
+     "state": "prose",
+     "tag": "prose",
+     "value": "scmd/common/ids.py \"the gate asserts the first four are equal\""
+    }
+   ],
+   "level": "certified"
+  },
+  "MC.COM.05": {
+   "decl": "SCMD.Common.OnlyLeanSpawnsLean",
+   "evidence": [
+    {
+     "kind": "prose",
+     "state": "prose",
+     "tag": "prose",
+     "value": "plan/P1-lean/objective.md \"Nothing else in the repo may spawn one\""
+    },
+    {
+     "kind": "prose",
+     "state": "prose",
+     "tag": "prose",
+     "value": "scmd/lean/__init__.py \"Owns every lake/lean/repl subprocess\""
+    }
+   ],
+   "level": "unchecked"
+  },
+  "MC.CON.01": {
+   "decl": "SCMD.Constitution.art1",
+   "evidence": [
+    {
+     "kind": "external",
+     "state": "branch",
+     "tag": "branch",
+     "value": "corpus/constitution@44159e5:doc/corpus-constitution.md state=live"
+    },
+    {
+     "kind": "reference",
+     "state": "reference",
+     "tag": "see",
+     "value": "CF-32"
+    }
+   ],
+   "level": "not-in-tree"
+  },
+  "MC.CON.02": {
+   "decl": "SCMD.Constitution.art2",
+   "evidence": [
+    {
+     "kind": "external",
+     "state": "branch",
+     "tag": "branch",
+     "value": "corpus/constitution@44159e5:doc/corpus-constitution.md state=live-subset"
+    },
+    {
+     "kind": "finding",
+     "state": "open",
+     "tag": "violated",
+     "value": "CF-30"
+    }
+   ],
+   "level": "violated"
+  },
+  "MC.CON.03": {
+   "decl": "SCMD.Constitution.art3",
+   "evidence": [
+    {
+     "kind": "external",
+     "state": "branch",
+     "tag": "branch",
+     "value": "corpus/constitution@44159e5:doc/corpus-constitution.md state=live"
+    }
+   ],
+   "level": "not-in-tree"
+  },
+  "MC.CON.04": {
+   "decl": "SCMD.Constitution.art3Term",
+   "evidence": [
+    {
+     "kind": "external",
+     "state": "branch",
+     "tag": "branch",
+     "value": "corpus/constitution@44159e5:doc/corpus-constitution.md state=partial"
+    }
+   ],
+   "level": "not-in-tree"
+  },
+  "MC.CON.05": {
+   "decl": "SCMD.Constitution.art4",
+   "evidence": [
+    {
+     "kind": "external",
+     "state": "branch",
+     "tag": "branch",
+     "value": "corpus/constitution@44159e5:doc/corpus-constitution.md state=deferred"
+    }
+   ],
+   "level": "not-in-tree"
+  },
+  "MC.CON.06": {
+   "decl": "SCMD.Constitution.art5",
+   "evidence": [
+    {
+     "kind": "external",
+     "state": "branch",
+     "tag": "branch",
+     "value": "corpus/constitution@44159e5:doc/corpus-constitution.md state=partial"
+    }
+   ],
+   "level": "not-in-tree"
+  },
+  "MC.CON.07": {
+   "decl": "SCMD.Constitution.art6",
+   "evidence": [
+    {
+     "kind": "external",
+     "state": "branch",
+     "tag": "branch",
+     "value": "corpus/constitution@44159e5:doc/corpus-constitution.md state=partial"
+    },
+    {
+     "kind": "finding",
+     "state": "open",
+     "tag": "violated",
+     "value": "CF-04"
+    }
+   ],
+   "level": "violated"
+  },
+  "MC.CON.08": {
+   "decl": "SCMD.Constitution.art7",
+   "evidence": [
+    {
+     "kind": "external",
+     "state": "branch",
+     "tag": "branch",
+     "value": "corpus/constitution@44159e5:doc/corpus-constitution.md state=partial"
+    },
+    {
+     "cases": 1,
+     "kind": "test",
+     "state": "pass",
+     "tag": "enforced",
+     "tier": "unit",
+     "value": "tests/unit/test_data_drop_accounting.py::test_n_dropped_is_the_sum_of_the_declared_counters_and_nothing_else"
+    }
+   ],
+   "level": "certified"
+  },
+  "MC.CON.09": {
+   "decl": "SCMD.Constitution.art8",
+   "evidence": [
+    {
+     "kind": "external",
+     "state": "branch",
+     "tag": "branch",
+     "value": "corpus/constitution@44159e5:doc/corpus-constitution.md state=not-built"
+    },
+    {
+     "kind": "finding",
+     "state": "open",
+     "tag": "violated",
+     "value": "CF-30"
+    }
+   ],
+   "level": "violated"
+  },
+  "MC.CON.10": {
+   "decl": "SCMD.Constitution.art9",
+   "evidence": [
+    {
+     "kind": "external",
+     "state": "branch",
+     "tag": "branch",
+     "value": "corpus/constitution@44159e5:doc/corpus-constitution.md state=live"
+    },
+    {
+     "cases": 1,
+     "kind": "test",
+     "state": "pass",
+     "tag": "enforced",
+     "tier": "unit",
+     "value": "tests/unit/test_data_splits.py::test_split_indices_is_positional_because_decl_names_repeat"
+    },
+    {
+     "kind": "finding",
+     "state": "open",
+     "tag": "violated",
+     "value": "CF-05"
+    }
+   ],
+   "level": "violated"
+  },
+  "MC.CON.11": {
+   "decl": "SCMD.Constitution.art10",
+   "evidence": [
+    {
+     "kind": "external",
+     "state": "branch",
+     "tag": "branch",
+     "value": "corpus/constitution@44159e5:doc/corpus-constitution.md state=partial"
+    }
+   ],
+   "level": "not-in-tree"
+  },
+  "MC.CON.12": {
+   "decl": "SCMD.Constitution.art11",
+   "evidence": [
+    {
+     "kind": "external",
+     "state": "branch",
+     "tag": "branch",
+     "value": "corpus/constitution@44159e5:doc/corpus-constitution.md state=not-built"
+    }
+   ],
+   "level": "not-in-tree"
+  },
+  "MC.CON.13": {
+   "decl": "SCMD.Constitution.art12",
+   "evidence": [
+    {
+     "kind": "external",
+     "state": "branch",
+     "tag": "branch",
+     "value": "corpus/constitution@44159e5:doc/corpus-constitution.md state=not-built"
+    },
+    {
+     "kind": "external",
+     "state": "upstream",
+     "tag": "upstream",
+     "value": "scmd-bench-v2@c2f5c57:reader/scmdb_reader.py::Database.closure"
+    }
+   ],
+   "level": "not-in-tree"
+  },
+  "MC.CON.14": {
+   "decl": "SCMD.Constitution.art13",
+   "evidence": [
+    {
+     "kind": "external",
+     "state": "branch",
+     "tag": "branch",
+     "value": "corpus/constitution@44159e5:doc/corpus-constitution.md state=live-subset"
+    },
+    {
+     "kind": "finding",
+     "state": "open",
+     "tag": "violated",
+     "value": "CF-12"
+    }
+   ],
+   "level": "violated"
+  },
+  "MC.EVL.01": {
+   "decl": "SCMD.Eval.Protocol.Valid",
+   "evidence": [
+    {
+     "kind": "code",
+     "state": "exists",
+     "tag": "enforced",
+     "value": "scmd/eval/harness.py::EvalProtocol.__post_init__"
+    },
+    {
+     "cases": 1,
+     "kind": "test",
+     "state": "pass",
+     "tag": "enforced",
+     "tier": "unit",
+     "value": "tests/unit/test_eval_harness.py::test_a_greedy_protocol_above_one_sample_is_refused"
+    },
+    {
+     "cases": 1,
+     "kind": "test",
+     "state": "pass",
+     "tag": "enforced",
+     "tier": "unit",
+     "value": "tests/unit/test_eval_harness.py::test_a_protocol_with_no_k_is_refused"
+    },
+    {
+     "cases": 1,
+     "kind": "test",
+     "state": "pass",
+     "tag": "enforced",
+     "tier": "unit",
+     "value": "tests/unit/test_eval_harness.py::test_the_two_shipped_protocols_are_the_ones_the_plan_pins"
+    }
+   ],
+   "level": "certified"
+  },
+  "MC.EVL.02": {
+   "decl": "SCMD.Eval.passAtK",
+   "evidence": [
+    {
+     "kind": "code",
+     "state": "exists",
+     "tag": "enforced",
+     "value": "scmd/eval/passk.py::pass_at_k"
+    },
+    {
+     "cases": 1,
+     "kind": "test",
+     "state": "pass",
+     "tag": "enforced",
+     "tier": "unit",
+     "value": "tests/unit/test_eval_passk.py::test_pass_at_k_raises_when_n_is_not_greater_than_k"
+    },
+    {
+     "key": "passk.n_gt_k_enforced",
+     "kind": "gate",
+     "measured": true,
+     "report": "reports/S14-M7-eval.json",
+     "report_generated_at": "2026-08-02T19:15:28Z",
+     "report_status": "green",
+     "state": "pass",
+     "tag": "gate",
+     "target": true,
+     "tol": "==",
+     "value": "S14.thresholds.n_gt_k_enforced",
+     "verdict": "pass"
+    },
+    {
+     "key": "passk.bruteforce_agree",
+     "kind": "gate",
+     "measured": 1.0,
+     "report": "reports/S14-M7-eval.json",
+     "report_generated_at": "2026-08-02T19:15:28Z",
+     "report_status": "green",
+     "state": "pass",
+     "tag": "gate",
+     "target": 1.0,
+     "tol": ">=",
+     "value": "S14.thresholds.bruteforce_agree",
+     "verdict": "pass"
+    },
+    {
+     "key": "passk.bruteforce_agree",
+     "kind": "measurement",
+     "measured": 1.0,
+     "report": "reports/S14-M7-eval.json",
+     "report_generated_at": "2026-08-02T19:15:28Z",
+     "report_status": "green",
+     "state": "pass",
+     "tag": "measured",
+     "target": 1.0,
+     "tol": ">=",
+     "value": "reports/S14-M7-eval.json::passk.bruteforce_agree",
+     "verdict": "pass"
+    }
+   ],
+   "level": "certified"
+  },
+  "MC.EVL.03": {
+   "decl": "SCMD.Eval.PassAtKRow",
+   "evidence": [
+    {
+     "kind": "code",
+     "state": "exists",
+     "tag": "enforced",
+     "value": "scmd/eval/passk.py::pass_at_k_naive"
+    },
+    {
+     "cases": 1,
+     "kind": "test",
+     "state": "pass",
+     "tag": "enforced",
+     "tier": "unit",
+     "value": "tests/unit/test_train_metrics.py::test_the_naive_estimator_may_not_enter_a_passk_row"
+    },
+    {
+     "key": "eval.naive_estimator_in_passk_rows",
+     "kind": "gate",
+     "measured": 0,
+     "report": "reports/S15-M7-eval.json",
+     "report_generated_at": "2026-08-04T01:24:45Z",
+     "report_status": "green",
+     "state": "pass",
+     "tag": "gate",
+     "target": 0,
+     "tol": "<=",
+     "value": "S15.thresholds.naive_estimator_in_passk_rows",
+     "verdict": "pass"
+    }
+   ],
+   "level": "certified"
+  },
+  "MC.EVL.04": {
+   "decl": "SCMD.Eval.TemperatureReaches",
+   "evidence": [
+    {
+     "kind": "code",
+     "state": "exists",
+     "tag": "enforced",
+     "value": "scmd/eval/harness.py::_set_temperature"
+    },
+    {
+     "cases": 1,
+     "kind": "test",
+     "state": "pass",
+     "tag": "enforced",
+     "tier": "unit",
+     "value": "tests/unit/test_eval_harness.py::test_a_sampler_whose_temperature_cannot_be_set_is_refused_rather_than_drawn_from"
+    },
+    {
+     "cases": 2,
+     "kind": "test",
+     "state": "pass",
+     "tag": "enforced",
+     "tier": "unit",
+     "value": "tests/unit/test_eval_harness.py::test_the_protocols_temperature_reaches_a_sampler_that_keeps_it_on_itself"
+    }
+   ],
+   "level": "certified"
+  },
+  "MC.EVL.05": {
+   "decl": "SCMD.Eval.pipeline",
+   "evidence": [
+    {
+     "kind": "order",
+     "state": "pass",
+     "tag": "order",
+     "value": "scmd/eval/harness.py::EvalHarness.run : _draw < _score < _repair"
+    },
+    {
+     "kind": "order",
+     "state": "pass",
+     "tag": "order",
+     "value": "scmd/eval/harness.py::EvalHarness._draw : _set_temperature < sample"
+    },
+    {
+     "kind": "order",
+     "state": "pass",
+     "tag": "order",
+     "value": "scmd/eval/harness.py::EvalHarness._score : render_candidate < verify"
+    },
+    {
+     "cases": 1,
+     "kind": "test",
+     "state": "pass",
+     "tag": "enforced",
+     "tier": "unit",
+     "value": "tests/unit/test_eval_harness.py::test_the_pointer_renders_the_real_name_not_the_one_the_model_read"
+    }
+   ],
+   "level": "certified"
+  },
+  "MC.EVL.06": {
+   "decl": "SCMD.Eval.PassAtKStored",
+   "evidence": [
+    {
+     "kind": "code",
+     "state": "exists",
+     "tag": "enforced",
+     "value": "scmd/train/metrics.py::MetricStore.log_eval"
+    },
+    {
+     "kind": "finding",
+     "state": "open",
+     "tag": "violated",
+     "value": "CF-26"
+    }
+   ],
+   "level": "violated"
+  },
+  "MC.EVL.07": {
+   "decl": "SCMD.Eval.EvalImportRules",
+   "evidence": [
+    {
+     "cases": 2,
+     "kind": "test",
+     "state": "pass",
+     "tag": "enforced",
+     "tier": "unit",
+     "value": "tests/unit/test_eval_harness.py::test_importing_the_harness_pulls_in_neither_lean_nor_a_tensor_library"
+    },
+    {
+     "kind": "reference",
+     "state": "reference",
+     "tag": "gap",
+     "value": "WR-112"
+    },
+    {
+     "kind": "finding",
+     "state": "open",
+     "tag": "violated",
+     "value": "CF-29"
+    }
+   ],
+   "level": "violated"
+  },
+  "MC.KER.01": {
+   "decl": "SCMD.Kernel.Sufficient",
+   "evidence": [
+    {
+     "kind": "code",
+     "state": "exists",
+     "tag": "enforced",
+     "value": "scmd/lean/verify.py::verify"
+    },
+    {
+     "key": "verify.gold_oracle",
+     "kind": "gate",
+     "measured": 1.0,
+     "report": "reports/S3-M1-lean.json",
+     "report_generated_at": "2026-08-01T15:27:51Z",
+     "report_status": "green",
+     "state": "pass",
+     "tag": "gate",
+     "target": 1.0,
+     "tol": ">=",
+     "value": "S3.thresholds.gold_oracle_min",
+     "verdict": "pass"
+    },
+    {
+     "key": "verify.gold_oracle",
+     "kind": "measurement",
+     "measured": 1.0,
+     "report": "reports/S3-M1-lean.json",
+     "report_generated_at": "2026-08-01T15:27:51Z",
+     "report_status": "green",
+     "state": "pass",
+     "tag": "measured",
+     "target": 1.0,
+     "tol": ">=",
+     "value": "reports/S3-M1-lean.json::verify.gold_oracle",
+     "verdict": "pass"
+    }
+   ],
+   "level": "certified"
+  },
+  "MC.KER.02": {
+   "decl": "SCMD.Kernel.SufficientHyp",
+   "evidence": [
+    {
+     "kind": "prose",
+     "state": "prose",
+     "tag": "prose",
+     "value": "whitepaper.md \"the instance is posed hypothesis-style\""
+    },
+    {
+     "kind": "external",
+     "state": "upstream",
+     "tag": "upstream",
+     "value": "scmd-bench-v2@c2f5c57:scmdb/stages/roundtrip.py"
+    },
+    {
+     "kind": "finding",
+     "state": "open",
+     "tag": "violated",
+     "value": "CF-31"
+    }
+   ],
+   "level": "violated"
+  },
+  "MC.SHD.01": {
+   "decl": "SCMD.Shard.GeometryAgrees",
+   "evidence": [
+    {
+     "kind": "code",
+     "state": "exists",
+     "tag": "enforced",
+     "value": "scmd/data/shard.py::ShardGeometry.assert_current"
+    },
+    {
+     "cases": 4,
+     "kind": "test",
+     "state": "pass",
+     "tag": "enforced",
+     "tier": "unit",
+     "value": "tests/unit/test_data_shard.py::test_every_geometry_field_is_checked_not_just_lp"
+    },
+    {
+     "kind": "finding",
+     "state": "open",
+     "tag": "violated",
+     "value": "CF-08"
+    },
+    {
+     "kind": "reference",
+     "state": "reference",
+     "tag": "see",
+     "value": "CF-06"
+    }
+   ],
+   "level": "violated"
+  },
+  "MC.SHD.02": {
+   "decl": "SCMD.Shard.VocabContract",
+   "evidence": [
+    {
+     "kind": "code",
+     "state": "exists",
+     "tag": "enforced",
+     "value": "scmd/data/shard.py::vocab_contract"
+    },
+    {
+     "kind": "code",
+     "state": "exists",
+     "tag": "enforced",
+     "value": "scmd/train/run.py::check_shard_vocab_contract"
+    },
+    {
+     "kind": "code",
+     "state": "exists",
+     "tag": "enforced",
+     "value": "scmd/train/run.py::ShardSource.check_contract"
+    },
+    {
+     "cases": 1,
+     "kind": "test",
+     "state": "pass",
+     "tag": "enforced",
+     "tier": "unit",
+     "value": "tests/unit/test_train_run.py::test_main150m_as_shipped_is_refused_against_the_shard_it_trained_on"
+    },
+    {
+     "kind": "reference",
+     "state": "reference",
+     "tag": "gap",
+     "value": "GAP-RUNS-016"
+    }
+   ],
+   "level": "certified"
+  },
+  "MC.SHD.03": {
+   "decl": "SCMD.Shard.DiskLabel",
+   "evidence": [
+    {
+     "cases": 1,
+     "kind": "test",
+     "state": "pass",
+     "tag": "enforced",
+     "tier": "unit",
+     "value": "tests/unit/test_data_shard.py::test_a_proof_label_indexes_the_dep_list_and_not_a_base_slot"
+    },
+    {
+     "kind": "reference",
+     "state": "reference",
+     "tag": "see",
+     "value": "CF-07"
+    }
+   ],
+   "level": "certified"
+  },
+  "MC.SHD.04": {
+   "decl": "SCMD.Shard.repoint",
+   "evidence": [
+    {
+     "kind": "code",
+     "state": "exists",
+     "tag": "enforced",
+     "value": "scmd/data/assemble.py::assemble"
+    },
+    {
+     "cases": 1,
+     "kind": "test",
+     "state": "pass",
+     "tag": "enforced",
+     "tier": "unit",
+     "value": "tests/unit/test_data_assemble.py::test_the_proof_points_at_the_slot_the_premise_actually_occupies"
+    }
+   ],
+   "level": "certified"
+  },
+  "MC.SHD.05": {
+   "decl": "SCMD.Shard.raiseK",
+   "evidence": [
+    {
+     "kind": "code",
+     "state": "exists",
+     "tag": "enforced",
+     "value": "scmd/data/assemble.py::assemble"
+    },
+    {
+     "cases": 1,
+     "kind": "test",
+     "state": "pass",
+     "tag": "enforced",
+     "tier": "unit",
+     "value": "tests/unit/test_data_assemble.py::test_k_is_raised_rather_than_gold_truncated_when_the_draw_is_too_small"
+    },
+    {
+     "cases": 1,
+     "kind": "test",
+     "state": "pass",
+     "tag": "enforced",
+     "tier": "unit",
+     "value": "tests/unit/test_data_assemble.py::test_more_gold_than_K_MAX_is_an_error_and_never_a_silent_drop"
+    }
+   ],
+   "level": "certified"
+  },
+  "MC.SHD.06": {
+   "decl": "SCMD.Shard.DealtInjectively",
+   "evidence": [
+    {
+     "cases": 1,
+     "kind": "test",
+     "state": "pass",
+     "tag": "enforced",
+     "tier": "unit",
+     "value": "tests/unit/test_data_assemble.py::test_gold_slots_are_uniform_over_K_conditional_on_K"
+    },
+    {
+     "cases": 1,
+     "kind": "test",
+     "state": "pass",
+     "tag": "enforced",
+     "tier": "unit",
+     "value": "tests/unit/test_data_assemble.py::test_the_first_slots_are_not_where_the_gold_lives"
+    }
+   ],
+   "level": "certified"
+  },
+  "MC.SHD.07": {
+   "decl": "SCMD.Shard.NamesPure",
+   "evidence": [
+    {
+     "kind": "code",
+     "state": "exists",
+     "tag": "enforced",
+     "value": "scmd/data/names.py::NamePool.names_for"
+    }
+   ],
+   "level": "unchecked"
+  },
+  "MC.SHD.08": {
+   "decl": "SCMD.Shard.EpochPure",
+   "evidence": [
+    {
+     "cases": 1,
+     "kind": "test",
+     "state": "pass",
+     "tag": "enforced",
+     "tier": "unit",
+     "value": "tests/unit/test_data_assemble.py::test_epoch_37_built_alone_equals_epoch_37_built_in_sequence"
+    }
+   ],
+   "level": "certified"
+  },
+  "MC.SHD.09": {
+   "decl": "SCMD.Shard.DType",
+   "evidence": [
+    {
+     "kind": "code",
+     "state": "exists",
+     "tag": "enforced",
+     "value": "scmd/data/dataset.py::torch_collate"
+    },
+    {
+     "cases": 1,
+     "kind": "test",
+     "state": "pass",
+     "tag": "enforced",
+     "tier": "unit",
+     "value": "tests/unit/test_data_dataset.py::test_torch_collate_hands_torch_the_dtypes_torch_can_compute_with"
+    }
+   ],
+   "level": "certified"
+  },
+  "MC.SHD.10": {
+   "decl": "SCMD.Shard.Trainable",
+   "evidence": [
+    {
+     "cases": 1,
+     "kind": "test",
+     "state": "pass",
+     "tag": "enforced",
+     "tier": "unit",
+     "value": "tests/unit/test_data_splits.py::test_the_train_side_is_the_intersection_of_every_split"
+    }
+   ],
+   "level": "certified"
+  },
+  "MC.SHD.11": {
+   "decl": "SCMD.Shard.NoLeakage",
+   "evidence": [
+    {
+     "cases": 1,
+     "kind": "test",
+     "state": "pass",
+     "tag": "enforced",
+     "tier": "unit",
+     "value": "tests/unit/test_data_splits.py::test_leakage_raises_and_names_the_offender"
+    },
+    {
+     "key": "shard.leakage_count",
+     "kind": "gate",
+     "measured": 0,
+     "report": "reports/S8b-M2-dataset.json",
+     "report_generated_at": "2026-08-02T23:13:51Z",
+     "report_status": "RED",
+     "state": "pass",
+     "tag": "gate",
+     "target": 0,
+     "tol": "<=",
+     "value": "S8b.thresholds.leakage_count_max",
+     "verdict": "pass"
+    },
+    {
+     "key": "shard.near_dup_frac",
+     "kind": "gate",
+     "measured": 0.002648,
+     "report": "reports/S8b-M2-dataset.json",
+     "report_generated_at": "2026-08-02T23:13:51Z",
+     "report_status": "RED",
+     "state": "pass",
+     "tag": "gate",
+     "target": 0.005,
+     "tol": "<=",
+     "value": "S8b.thresholds.near_dup_frac_max",
+     "verdict": "pass"
+    },
+    {
+     "kind": "gate",
+     "state": "threshold",
+     "tag": "gate",
+     "value": "S43.thresholds.frozen_eval_population_leak_max"
+    }
+   ],
+   "level": "certified"
+  },
+  "MC.SHD.12": {
+   "decl": "SCMD.Shard.LabelsFitUint16",
+   "evidence": [
+    {
+     "kind": "code",
+     "state": "exists",
+     "tag": "enforced",
+     "value": "scmd/data/shard.py::ShardGeometry.check"
+    },
+    {
+     "kind": "finding",
+     "state": "open",
+     "tag": "violated",
+     "value": "CF-07"
+    }
+   ],
+   "level": "violated"
+  },
+  "MC.SMP.01": {
+   "decl": "SCMD.Sampler.Step",
+   "evidence": [
+    {
+     "kind": "code",
+     "state": "exists",
+     "tag": "enforced",
+     "value": "scmd/model/heads.py::carry_over_unmask"
+    },
+    {
+     "cases": 1,
+     "kind": "test",
+     "state": "pass",
+     "tag": "enforced",
+     "tier": "unit",
+     "value": "tests/unit/test_model_sample.py::test_carry_over_never_revises_a_position_the_trajectory_already_resolved"
+    },
+    {
+     "cases": 1,
+     "kind": "test",
+     "state": "pass",
+     "tag": "enforced",
+     "tier": "unit",
+     "value": "tests/unit/test_model_sample.py::test_a_partially_resolved_start_keeps_every_surviving_token_bitwise"
+    }
+   ],
+   "level": "certified"
+  },
+  "MC.SMP.02": {
+   "decl": "SCMD.Sampler.blockQuota",
+   "evidence": [
+    {
+     "kind": "code",
+     "state": "exists",
+     "tag": "enforced",
+     "value": "scmd/model/sample.py::ConfidenceSampler._quota"
+    },
+    {
+     "cases": 5,
+     "kind": "test",
+     "state": "pass",
+     "tag": "enforced",
+     "tier": "unit",
+     "value": "tests/unit/test_model_sample_selection.py::test_the_quota_schedule_terminates_in_exactly_steps_and_never_overdraws"
+    },
+    {
+     "cases": 1,
+     "kind": "test",
+     "state": "pass",
+     "tag": "enforced",
+     "tier": "unit",
+     "value": "tests/unit/test_model_sample_selection.py::test_the_quota_never_exceeds_remaining"
+    }
+   ],
+   "level": "certified"
+  },
+  "MC.SMP.03": {
+   "decl": "SCMD.Sampler.Complete",
+   "evidence": [
+    {
+     "kind": "code",
+     "state": "exists",
+     "tag": "enforced",
+     "value": "scmd/model/sample.py::ConfidenceSampler.sample"
+    }
+   ],
+   "level": "unchecked"
+  },
+  "MC.SMP.04": {
+   "decl": "SCMD.Sampler.PadNotRanked",
+   "evidence": [
+    {
+     "cases": 1,
+     "kind": "test",
+     "state": "pass",
+     "tag": "enforced",
+     "tier": "unit",
+     "value": "tests/unit/test_model_sample.py::test_pad_is_excluded_from_ranking_so_an_over_confident_tail_cannot_truncate_the_proof"
+    },
+    {
+     "kind": "reference",
+     "state": "reference",
+     "tag": "risk",
+     "value": "R10"
+    }
+   ],
+   "level": "certified"
+  },
+  "MC.SMP.05": {
+   "decl": "SCMD.Sampler.RepairLocal",
+   "evidence": [
+    {
+     "kind": "code",
+     "state": "exists",
+     "tag": "enforced",
+     "value": "scmd/model/repair.py::RepairLoop.run"
+    },
+    {
+     "cases": 1,
+     "kind": "test",
+     "state": "pass",
+     "tag": "enforced",
+     "tier": "unit",
+     "value": "tests/unit/test_model_repair.py::test_an_example_that_needed_no_repair_is_left_untouched_by_another_example_s_round"
+    },
+    {
+     "cases": 1,
+     "kind": "test",
+     "state": "pass",
+     "tag": "enforced",
+     "tier": "unit",
+     "value": "tests/unit/test_model_repair.py::test_the_loop_terminates_within_the_pre_registered_round_budget"
+    },
+    {
+     "key": "repair.locality_exact",
+     "kind": "gate",
+     "measured": 1.0,
+     "report": "reports/S10-M3-model.json",
+     "report_generated_at": "2026-08-03T12:58:28Z",
+     "report_status": "green",
+     "state": "pass",
+     "tag": "gate",
+     "target": 1.0,
+     "tol": ">=",
+     "value": "S10.thresholds.repair_locality_exact",
+     "verdict": "pass"
+    },
+    {
+     "kind": "gate",
+     "state": "threshold",
+     "tag": "gate",
+     "value": "S10.thresholds.repair_rounds_max"
+    }
+   ],
+   "level": "certified"
+  },
+  "MC.SMP.06": {
+   "decl": "SCMD.Sampler.Seeded",
+   "evidence": [
+    {
+     "cases": 1,
+     "kind": "test",
+     "state": "pass",
+     "tag": "enforced",
+     "tier": "unit",
+     "value": "tests/unit/test_eval_harness.py::test_a_tempered_multi_draw_with_no_generator_is_refused_rather_than_unreproducible"
+    },
+    {
+     "kind": "reference",
+     "state": "reference",
+     "tag": "gap",
+     "value": "GAP-M7-005"
+    },
+    {
+     "kind": "finding",
+     "state": "open",
+     "tag": "violated",
+     "value": "CF-22"
+    }
+   ],
+   "level": "violated"
+  },
+  "MC.SMP.07": {
+   "decl": "SCMD.Sampler.IsLeftToRight",
+   "evidence": [
+    {
+     "kind": "code",
+     "state": "exists",
+     "tag": "enforced",
+     "value": "scmd/model/sample.py::ArSampler.sample"
+    }
+   ],
+   "level": "unchecked"
+  },
+  "MC.SMP.08": {
+   "decl": "SCMD.Sampler.framesOf",
+   "evidence": [
+    {
+     "kind": "code",
+     "state": "exists",
+     "tag": "enforced",
+     "value": "scmd/db/frames.py::frames_of"
+    },
+    {
+     "kind": "finding",
+     "state": "open",
+     "tag": "violated",
+     "value": "CF-23"
+    }
+   ],
+   "level": "violated"
+  },
+  "MC.SMP.09": {
+   "decl": "SCMD.Sampler.GuidanceHasBatch",
+   "evidence": [
+    {
+     "kind": "code",
+     "state": "exists",
+     "tag": "enforced",
+     "value": "scmd/model/sample.py::ConfidenceSampler.sample"
+    },
+    {
+     "kind": "reference",
+     "state": "reference",
+     "tag": "see",
+     "value": "CF-25"
+    }
+   ],
+   "level": "unchecked"
+  },
+  "MC.SRC.01": {
+   "decl": "SCMD.Source.RowsSufficient",
+   "evidence": [
+    {
+     "kind": "code",
+     "state": "exists",
+     "tag": "enforced",
+     "value": "scmd/data/build.py::sufficiency_violations"
+    },
+    {
+     "key": "shard.sufficiency_frac",
+     "kind": "gate",
+     "measured": 1.0,
+     "report": "reports/S8b-M2-dataset.json",
+     "report_generated_at": "2026-08-02T23:13:51Z",
+     "report_status": "RED",
+     "state": "pass",
+     "tag": "gate",
+     "target": 1.0,
+     "tol": ">=",
+     "value": "S8b.thresholds.sufficiency_frac",
+     "verdict": "pass"
+    },
+    {
+     "key": "shard.sufficiency_frac",
+     "kind": "measurement",
+     "measured": 1.0,
+     "report": "reports/S8b-M2-dataset.json",
+     "report_generated_at": "2026-08-02T23:13:51Z",
+     "report_status": "RED",
+     "state": "pass",
+     "tag": "measured",
+     "target": 1.0,
+     "tol": ">=",
+     "value": "reports/S8b-M2-dataset.json::shard.sufficiency_frac",
+     "verdict": "pass"
+    },
+    {
+     "kind": "reference",
+     "state": "reference",
+     "tag": "see",
+     "value": "CF-01"
+    },
+    {
+     "kind": "reference",
+     "state": "reference",
+     "tag": "risk",
+     "value": "R7"
+    }
+   ],
+   "level": "certified"
+  },
+  "MC.SRC.02": {
+   "decl": "SCMD.Source.Roundtrip",
+   "evidence": [
+    {
+     "kind": "external",
+     "state": "upstream",
+     "tag": "upstream",
+     "value": "scmd-bench-v2@c2f5c57:scmdb/stages/roundtrip.py"
+    },
+    {
+     "kind": "external",
+     "state": "upstream",
+     "tag": "upstream",
+     "value": "scmd-bench-v2@c2f5c57:docs/FORMAT.md"
+    }
+   ],
+   "level": "not-in-tree"
+  },
+  "MC.SRC.03": {
+   "decl": "SCMD.Source.PremisesOfTerm",
+   "evidence": [
+    {
+     "kind": "external",
+     "state": "upstream",
+     "tag": "upstream",
+     "value": "scmd-bench-v2@c2f5c57:reader/scmdb_reader.py::Database.verify"
+    }
+   ],
+   "level": "not-in-tree"
+  },
+  "MC.SRC.04": {
+   "decl": "SCMD.Source.ViewCovers",
+   "evidence": [
+    {
+     "cases": 1,
+     "kind": "test",
+     "state": "pass",
+     "tag": "enforced",
+     "tier": "unit",
+     "value": "tests/unit/test_data_distractors.py::test_no_drawn_distractor_is_a_gold_dependency_or_the_target"
+    }
+   ],
+   "level": "certified"
+  },
+  "MC.SRC.05": {
+   "decl": "SCMD.Source.release",
+   "evidence": [
+    {
+     "kind": "external",
+     "state": "upstream",
+     "tag": "upstream",
+     "value": "scmd-bench-v2@c2f5c57:scmdb/release.py::release"
+    },
+    {
+     "kind": "reference",
+     "state": "reference",
+     "tag": "see",
+     "value": "CF-03"
+    }
+   ],
+   "level": "not-in-tree"
+  },
+  "MC.SRC.06": {
+   "decl": "SCMD.Source.publish",
+   "evidence": [
+    {
+     "kind": "external",
+     "state": "upstream",
+     "tag": "upstream",
+     "value": "scmd-bench-v2@c2f5c57:scmdb/release.py::release"
+    }
+   ],
+   "level": "not-in-tree"
+  },
+  "MC.SRC.07": {
+   "decl": "SCMD.Source.Role",
+   "evidence": [
+    {
+     "kind": "external",
+     "state": "upstream",
+     "tag": "upstream",
+     "value": "scmd-bench-v2@c2f5c57:scmdb/roles.py"
+    },
+    {
+     "kind": "reference",
+     "state": "reference",
+     "tag": "see",
+     "value": "CF-02"
+    }
+   ],
+   "level": "not-in-tree"
+  },
+  "MC.SRC.08": {
+   "decl": "SCMD.Source.CountCheck",
+   "evidence": [
+    {
+     "kind": "code",
+     "state": "exists",
+     "tag": "enforced",
+     "value": "scmd/data/build.py::sufficiency_violations"
+    },
+    {
+     "kind": "finding",
+     "state": "open",
+     "tag": "violated",
+     "value": "CF-04"
+    }
+   ],
+   "level": "violated"
+  },
+  "MC.SRC.09": {
+   "decl": "SCMD.Source.GoldUsesOnlyDeps",
+   "evidence": [
+    {
+     "key": "verify.gold_oracle",
+     "kind": "gate",
+     "measured": 1.0,
+     "report": "reports/S3-M1-lean.json",
+     "report_generated_at": "2026-08-01T15:27:51Z",
+     "report_status": "green",
+     "state": "pass",
+     "tag": "gate",
+     "target": 1.0,
+     "tol": ">=",
+     "value": "S3.thresholds.gold_oracle_min",
+     "verdict": "pass"
+    },
+    {
+     "key": "verify.gold_oracle",
+     "kind": "measurement",
+     "measured": 1.0,
+     "report": "reports/S3-M1-lean.json",
+     "report_generated_at": "2026-08-01T15:27:51Z",
+     "report_status": "green",
+     "state": "pass",
+     "tag": "measured",
+     "target": 1.0,
+     "tol": ">=",
+     "value": "reports/S3-M1-lean.json::verify.gold_oracle",
+     "verdict": "pass"
+    }
+   ],
+   "level": "certified"
+  },
+  "MC.SRC.10": {
+   "decl": "SCMD.Source.KeyedByPosition",
+   "evidence": [
+    {
+     "kind": "code",
+     "state": "exists",
+     "tag": "enforced",
+     "value": "scmd/train/run.py::ShardSource.from_host"
+    },
+    {
+     "kind": "finding",
+     "state": "open",
+     "tag": "violated",
+     "value": "CF-05"
+    }
+   ],
+   "level": "violated"
+  },
+  "MC.SRC.11": {
+   "decl": "SCMD.Source.ViewSpec",
+   "evidence": [
+    {
+     "kind": "external",
+     "state": "planned",
+     "tag": "planned",
+     "value": "row 7 of the corpus constitution, drafted 2026-09-29"
+    },
+    {
+     "kind": "external",
+     "state": "branch",
+     "tag": "branch",
+     "value": "corpus/constitution@2ad62f5:doc/v5d-rulings-DRAFT-2026-09-29.md state=draft"
+    },
+    {
+     "kind": "reference",
+     "state": "reference",
+     "tag": "see",
+     "value": "CF-33"
+    }
+   ],
+   "level": "not-in-tree"
+  },
+  "MC.SYS.01": {
+   "decl": "SCMD.System.Compatible",
+   "evidence": [
+    {
+     "kind": "code",
+     "state": "exists",
+     "tag": "enforced",
+     "value": "scmd/train/run.py::check_shard_vocab_contract"
+    },
+    {
+     "kind": "code",
+     "state": "exists",
+     "tag": "enforced",
+     "value": "scmd/train/run.py::shard_identity"
+    },
+    {
+     "kind": "reference",
+     "state": "reference",
+     "tag": "gap",
+     "value": "GAP-RUNS-016"
+    },
+    {
+     "kind": "finding",
+     "state": "open",
+     "tag": "violated",
+     "value": "CF-08"
+    }
+   ],
+   "level": "violated"
+  },
+  "MC.SYS.02": {
+   "decl": "SCMD.System.SupportRespecting",
+   "evidence": [
+    {
+     "kind": "code",
+     "state": "exists",
+     "tag": "enforced",
+     "value": "scmd/tok/render.py::render_proof"
+    },
+    {
+     "kind": "code",
+     "state": "exists",
+     "tag": "enforced",
+     "value": "scmd/model/heads.py::apply_output_constraints"
+    },
+    {
+     "kind": "reference",
+     "state": "reference",
+     "tag": "see",
+     "value": "CF-24"
+    }
+   ],
+   "level": "unchecked"
+  },
+  "MC.SYS.03": {
+   "decl": "SCMD.System.MatchedPair",
+   "evidence": [
+    {
+     "kind": "code",
+     "state": "exists",
+     "tag": "enforced",
+     "value": "scmd/train/run.py::matched_pair_diff"
+    },
+    {
+     "cases": 1,
+     "kind": "test",
+     "state": "pass",
+     "tag": "enforced",
+     "tier": "unit",
+     "value": "tests/unit/test_train_run.py::test_the_perf_knobs_are_matched_fields_and_an_unmatched_pair_is_visible"
+    },
+    {
+     "kind": "reference",
+     "state": "reference",
+     "tag": "see",
+     "value": "CF-13"
+    }
+   ],
+   "level": "certified"
+  },
+  "MC.TOK.01": {
+   "decl": "SCMD.Tokenizer.VocabLayout",
+   "evidence": [
+    {
+     "kind": "code",
+     "state": "exists",
+     "tag": "enforced",
+     "value": "scmd/tok/artifacts.py::check_vocab_layout"
+    },
+    {
+     "cases": 7,
+     "kind": "test",
+     "state": "pass",
+     "tag": "enforced",
+     "tier": "unit",
+     "value": "tests/unit/test_tok_artifacts.py::test_every_artifact_has_the_frozen_vocabulary_layout"
+    },
+    {
+     "cases": 1,
+     "kind": "test",
+     "state": "pass",
+     "tag": "enforced",
+     "tier": "unit",
+     "value": "tests/unit/test_tok_artifacts.py::test_check_vocab_layout_actually_rejects_each_way_it_can_be_wrong"
+    }
+   ],
+   "level": "certified"
+  },
+  "MC.TOK.02": {
+   "decl": "SCMD.Tokenizer.RoundTrip",
+   "evidence": [
+    {
+     "cases": 4,
+     "kind": "test",
+     "state": "pass",
+     "tag": "enforced",
+     "tier": "cpu",
+     "value": "tests/unit/test_tok_tokenizer.py::test_every_committed_source_file_round_trips_through_both"
+    },
+    {
+     "key": "tok.roundtrip_frac",
+     "kind": "gate",
+     "measured": 1.0,
+     "report": "reports/S4-M4-tokenizer.json",
+     "report_generated_at": "2026-07-31T18:31:41Z",
+     "report_status": "green",
+     "state": "pass",
+     "tag": "gate",
+     "target": 1.0,
+     "tol": ">=",
+     "value": "S4.thresholds.roundtrip_frac",
+     "verdict": "pass"
+    },
+    {
+     "kind": "gate",
+     "state": "threshold",
+     "tag": "gate",
+     "value": "S4.thresholds.unk_rate_max"
+    },
+    {
+     "key": "tok.roundtrip_frac",
+     "kind": "measurement",
+     "measured": 1.0,
+     "report": "reports/S4-M4-tokenizer.json",
+     "report_generated_at": "2026-07-31T18:31:41Z",
+     "report_status": "green",
+     "state": "pass",
+     "tag": "measured",
+     "target": 1.0,
+     "tol": ">=",
+     "value": "reports/S4-M4-tokenizer.json::tok.roundtrip_frac",
+     "verdict": "pass"
+    }
+   ],
+   "level": "certified"
+  },
+  "MC.TOK.03": {
+   "decl": "SCMD.Tokenizer.Admissible",
+   "evidence": [
+    {
+     "kind": "code",
+     "state": "exists",
+     "tag": "enforced",
+     "value": "scmd/tok/codec.py::LayoutCodec.check"
+    },
+    {
+     "cases": 1,
+     "kind": "test",
+     "state": "pass",
+     "tag": "enforced",
+     "tier": "unit",
+     "value": "tests/unit/test_tok_codec.py::test_encode_refuses_the_marker_characters_rather_than_producing_an_ambiguous_string"
+    },
+    {
+     "cases": 6,
+     "kind": "test",
+     "state": "pass",
+     "tag": "enforced",
+     "tier": "unit",
+     "value": "tests/unit/test_tok_codec.py::test_encode_refuses_whitespace_metaspace_would_silently_turn_into_a_space"
+    },
+    {
+     "kind": "reference",
+     "state": "reference",
+     "tag": "gap",
+     "value": "GAP-TOK-001"
+    }
+   ],
+   "level": "certified"
+  },
+  "MC.TOK.04": {
+   "decl": "SCMD.Tokenizer.Parity",
+   "evidence": [
+    {
+     "cases": 4,
+     "kind": "test",
+     "state": "pass",
+     "tag": "enforced",
+     "tier": "cpu",
+     "value": "tests/unit/test_tok_tokenizer.py::test_the_two_implementations_agree_id_for_id_on_real_declarations"
+    },
+    {
+     "kind": "finding",
+     "state": "open",
+     "tag": "violated",
+     "value": "CF-10"
+    },
+    {
+     "kind": "reference",
+     "state": "reference",
+     "tag": "see",
+     "value": "CF-11"
+    }
+   ],
+   "level": "violated"
+  },
+  "MC.TOK.05": {
+   "decl": "SCMD.Tokenizer.ContentId",
+   "evidence": [
+    {
+     "kind": "code",
+     "state": "exists",
+     "tag": "enforced",
+     "value": "scmd/common/ids.py::tokenizer_id"
+    }
+   ],
+   "level": "unchecked"
+  },
+  "MC.TOK.06": {
+   "decl": "SCMD.Tokenizer.Extends",
+   "evidence": [
+    {
+     "cases": 1,
+     "kind": "test",
+     "state": "pass",
+     "tag": "enforced",
+     "tier": "unit",
+     "value": "tests/unit/test_main150m_eval_prereg.py::test_ms32k_is_a_strict_superset_of_ms16k_id_for_id"
+    },
+    {
+     "kind": "reference",
+     "state": "reference",
+     "tag": "see",
+     "value": "CF-11"
+    }
+   ],
+   "level": "certified"
+  },
+  "MC.TOK.07": {
+   "decl": "SCMD.Tokenizer.DoesNotImportLean",
+   "evidence": [
+    {
+     "kind": "prose",
+     "state": "prose",
+     "tag": "prose",
+     "value": "scmd/tok/complete.py \"M4 does not import M1\""
+    },
+    {
+     "kind": "finding",
+     "state": "open",
+     "tag": "violated",
+     "value": "CF-09"
+    }
+   ],
+   "level": "violated"
+  },
+  "MC.TOK.08": {
+   "decl": "SCMD.Tokenizer.renderChecked",
+   "evidence": [
+    {
+     "kind": "code",
+     "state": "exists",
+     "tag": "enforced",
+     "value": "scmd/tok/render.py::render_proof"
+    },
+    {
+     "cases": 1,
+     "kind": "test",
+     "state": "pass",
+     "tag": "enforced",
+     "tier": "cpu",
+     "value": "tests/unit/test_tok_render.py::test_a_pointer_renders_as_the_premise_occupying_that_slot"
+    },
+    {
+     "cases": 1,
+     "kind": "test",
+     "state": "pass",
+     "tag": "enforced",
+     "tier": "cpu",
+     "value": "tests/unit/test_tok_render.py::test_a_pointer_past_the_end_of_base_raises_rather_than_rendering_empty"
+    },
+    {
+     "key": "tok.render_exact_frac",
+     "kind": "gate",
+     "measured": 1.0,
+     "report": "reports/S5-M4-tokenizer.json",
+     "report_generated_at": "2026-08-03T22:36:29Z",
+     "report_status": "green",
+     "state": "pass",
+     "tag": "gate",
+     "target": 1.0,
+     "tol": ">=",
+     "value": "S5.thresholds.render_exact_frac",
+     "verdict": "pass"
+    },
+    {
+     "key": "tok.render_exact_frac",
+     "kind": "measurement",
+     "measured": 1.0,
+     "report": "reports/S5-M4-tokenizer.json",
+     "report_generated_at": "2026-08-03T22:36:29Z",
+     "report_status": "green",
+     "state": "pass",
+     "tag": "measured",
+     "target": 1.0,
+     "tol": ">=",
+     "value": "reports/S5-M4-tokenizer.json::tok.render_exact_frac",
+     "verdict": "pass"
+    }
+   ],
+   "level": "certified"
+  },
+  "MC.TRN.01": {
+   "decl": "SCMD.Train.Next",
+   "evidence": [
+    {
+     "kind": "order",
+     "state": "pass",
+     "tag": "order",
+     "value": "scmd/train/run.py::build_runner : resolve_device < check_shard_vocab_contract < acquire < build_provenance < open_run"
+    },
+    {
+     "kind": "code",
+     "state": "exists",
+     "tag": "enforced",
+     "value": "scmd/train/daemon.py::finalize"
+    },
+    {
+     "cases": 1,
+     "kind": "test",
+     "state": "pass",
+     "tag": "enforced",
+     "tier": "unit",
+     "value": "tests/unit/test_train_daemon.py::test_finalize_writes_the_terminal_status_and_the_first_verdict_wins"
+    }
+   ],
+   "level": "certified"
+  },
+  "MC.TRN.02": {
+   "decl": "SCMD.Train.GateRunClean",
+   "evidence": [
+    {
+     "kind": "code",
+     "state": "exists",
+     "tag": "enforced",
+     "value": "scmd/train/metrics.py::REQUIRED_PROVENANCE"
+    },
+    {
+     "kind": "code",
+     "state": "exists",
+     "tag": "enforced",
+     "value": "scmd/train/metrics.py::MetricStore.open_run"
+    },
+    {
+     "cases": 6,
+     "kind": "test",
+     "state": "pass",
+     "tag": "enforced",
+     "tier": "unit",
+     "value": "tests/unit/test_train_metrics.py::test_incomplete_provenance_is_refused_field_by_field"
+    },
+    {
+     "cases": 1,
+     "kind": "test",
+     "state": "pass",
+     "tag": "enforced",
+     "tier": "unit",
+     "value": "tests/unit/test_train_metrics.py::test_a_dirty_tree_is_refused_for_a_gate_run_and_recorded_for_a_scratch_one"
+    },
+    {
+     "cases": 1,
+     "kind": "test",
+     "state": "pass",
+     "tag": "enforced",
+     "tier": "unit",
+     "value": "tests/unit/test_train_metrics.py::test_reopening_a_run_with_a_different_corpus_is_a_hard_error_with_a_diff"
+    }
+   ],
+   "level": "certified"
+  },
+  "MC.TRN.03": {
+   "decl": "SCMD.Train.Checkpoint.Valid",
+   "evidence": [
+    {
+     "kind": "code",
+     "state": "exists",
+     "tag": "enforced",
+     "value": "scmd/train/ckpt.py::validate"
+    },
+    {
+     "cases": 1,
+     "kind": "test",
+     "state": "pass",
+     "tag": "enforced",
+     "tier": "unit",
+     "value": "tests/unit/test_train_ckpt.py::test_a_pt_without_its_done_marker_is_refused"
+    },
+    {
+     "cases": 1,
+     "kind": "test",
+     "state": "pass",
+     "tag": "enforced",
+     "tier": "unit",
+     "value": "tests/unit/test_train_ckpt.py::test_a_truncated_pt_is_caught_by_the_marker"
+    },
+    {
+     "cases": 1,
+     "kind": "test",
+     "state": "pass",
+     "tag": "enforced",
+     "tier": "unit",
+     "value": "tests/unit/test_train_ckpt.py::test_latest_valid_walks_back_past_the_interrupted_write"
+    }
+   ],
+   "level": "certified"
+  },
+  "MC.TRN.04": {
+   "decl": "SCMD.Train.ResumeBitwise",
+   "evidence": [
+    {
+     "cases": 1,
+     "kind": "test",
+     "state": "pass",
+     "tag": "enforced",
+     "tier": "cpu",
+     "value": "tests/unit/test_train_loop.py::test_resume_is_bitwise_across_a_new_process"
+    },
+    {
+     "key": "train.resume_bitwise",
+     "kind": "gate",
+     "measured": true,
+     "report": "reports/S11-M5-training.json",
+     "report_generated_at": "2026-08-03T04:59:55Z",
+     "report_status": "green",
+     "state": "pass",
+     "tag": "gate",
+     "target": true,
+     "tol": "==",
+     "value": "S11.thresholds.resume_bitwise",
+     "verdict": "pass"
+    },
+    {
+     "key": "train.resume_bitwise",
+     "kind": "measurement",
+     "measured": true,
+     "report": "reports/S11-M5-training.json",
+     "report_generated_at": "2026-08-03T04:59:55Z",
+     "report_status": "green",
+     "state": "pass",
+     "tag": "measured",
+     "target": true,
+     "tol": "==",
+     "value": "reports/S11-M5-training.json::train.resume_bitwise",
+     "verdict": "pass"
+    },
+    {
+     "kind": "finding",
+     "state": "open",
+     "tag": "violated",
+     "value": "CF-18"
+    },
+    {
+     "kind": "reference",
+     "state": "reference",
+     "tag": "see",
+     "value": "CF-21"
+    }
+   ],
+   "level": "violated"
+  },
+  "MC.TRN.05": {
+   "decl": "SCMD.Train.StepCounters",
+   "evidence": [
+    {
+     "kind": "order",
+     "state": "pass",
+     "tag": "order",
+     "value": "scmd/train/loop.py::Trainer.run_step : lr < zero_grad < _backward < grad_global_norm < clip_grads_ < opt.step < ema.update"
+    },
+    {
+     "cases": 1,
+     "kind": "test",
+     "state": "pass",
+     "tag": "enforced",
+     "tier": "unit",
+     "value": "tests/unit/test_train_loop.py::test_indices_before_set_epoch_are_refused"
+    },
+    {
+     "key": "train.ema_rel_err",
+     "kind": "gate",
+     "measured": 2.115110445650893e-15,
+     "report": "reports/S11-M5-training.json",
+     "report_generated_at": "2026-08-03T04:59:55Z",
+     "report_status": "green",
+     "state": "pass",
+     "tag": "gate",
+     "target": 1e-06,
+     "tol": "<=",
+     "value": "S11.thresholds.ema_rel_err_max",
+     "verdict": "pass"
+    },
+    {
+     "key": "train.accum_rel_l2",
+     "kind": "gate",
+     "measured": 9.225784936006676e-08,
+     "report": "reports/S11-M5-training.json",
+     "report_generated_at": "2026-08-03T04:59:55Z",
+     "report_status": "green",
+     "state": "pass",
+     "tag": "gate",
+     "target": 1e-05,
+     "tol": "<=",
+     "value": "S11.thresholds.accum_rel_l2_max_fp32",
+     "verdict": "pass"
+    },
+    {
+     "kind": "gate",
+     "state": "threshold",
+     "tag": "gate",
+     "value": "S12.thresholds.grad_norm_is_preclip"
+    }
+   ],
+   "level": "certified"
+  },
+  "MC.TRN.06": {
+   "decl": "SCMD.Train.PointerGuard",
+   "evidence": [
+    {
+     "kind": "code",
+     "state": "exists",
+     "tag": "enforced",
+     "value": "scmd/train/run.py::Runner._ptr_guard"
+    },
+    {
+     "cases": 1,
+     "kind": "test",
+     "state": "pass",
+     "tag": "enforced",
+     "tier": "unit",
+     "value": "tests/unit/test_train_run.py::test_fifty_zero_pointer_steps_on_a_real_shard_refuse_the_run"
+    }
+   ],
+   "level": "certified"
+  },
+  "MC.TRN.07": {
+   "decl": "SCMD.Train.EvalScheduleHonoured",
+   "evidence": [
+    {
+     "kind": "code",
+     "state": "exists",
+     "tag": "enforced",
+     "value": "scmd/train/run.py::Runner._maybe_eval"
+    },
+    {
+     "kind": "finding",
+     "state": "open",
+     "tag": "violated",
+     "value": "CF-19"
+    }
+   ],
+   "level": "violated"
+  },
+  "MC.TRN.08": {
+   "decl": "SCMD.Train.TrainImportRules",
+   "evidence": [
+    {
+     "cases": 1,
+     "kind": "test",
+     "state": "pass",
+     "tag": "enforced",
+     "tier": "unit",
+     "value": "tests/unit/test_train_run.py::test_scmd_train_never_imports_scmd_lean"
+    },
+    {
+     "kind": "prose",
+     "state": "prose",
+     "tag": "prose",
+     "value": "scmd/train/evalspec.py \"and never the other way\""
+    },
+    {
+     "kind": "finding",
+     "state": "open",
+     "tag": "violated",
+     "value": "CF-20"
+    }
+   ],
+   "level": "violated"
+  },
+  "MC.TRN.09": {
+   "decl": "SCMD.Train.EvalReadsEma",
+   "evidence": [
+    {
+     "kind": "code",
+     "state": "exists",
+     "tag": "enforced",
+     "value": "scmd/eval/smoke.py::load_eval_model"
+    }
+   ],
+   "level": "unchecked"
+  },
+  "MC.VER.01": {
+   "decl": "SCMD.Eval.axiomsOk",
+   "evidence": [
+    {
+     "kind": "code",
+     "state": "exists",
+     "tag": "enforced",
+     "value": "scmd/lean/verify.py::_axioms_ok"
+    },
+    {
+     "kind": "finding",
+     "state": "open",
+     "tag": "violated",
+     "value": "CF-27"
+    }
+   ],
+   "level": "violated"
+  },
+  "MC.VER.02": {
+   "decl": "SCMD.Eval.Verdict.verified",
+   "evidence": [
+    {
+     "kind": "code",
+     "state": "exists",
+     "tag": "enforced",
+     "value": "scmd/lean/verify.py::Verdict.verified"
+    },
+    {
+     "key": "eval.gold_oracle_pass1",
+     "kind": "gate",
+     "measured": 1.0,
+     "report": "reports/S15-M7-eval.json",
+     "report_generated_at": "2026-08-04T01:24:45Z",
+     "report_status": "green",
+     "state": "pass",
+     "tag": "gate",
+     "target": 1.0,
+     "tol": ">=",
+     "value": "S15.thresholds.gold_oracle_pass1",
+     "verdict": "pass"
+    },
+    {
+     "key": "eval.gold_oracle_pass1",
+     "kind": "measurement",
+     "measured": 1.0,
+     "report": "reports/S15-M7-eval.json",
+     "report_generated_at": "2026-08-04T01:24:45Z",
+     "report_status": "green",
+     "state": "pass",
+     "tag": "measured",
+     "target": 1.0,
+     "tol": ">=",
+     "value": "reports/S15-M7-eval.json::eval.gold_oracle_pass1",
+     "verdict": "pass"
+    },
+    {
+     "kind": "reference",
+     "state": "reference",
+     "tag": "see",
+     "value": "CF-28"
+    }
+   ],
+   "level": "certified"
+  },
+  "MC.VER.03": {
+   "decl": "SCMD.Eval.Stage1Sound",
+   "evidence": [
+    {
+     "cases": 1,
+     "kind": "test",
+     "state": "pass",
+     "tag": "enforced",
+     "tier": "unit",
+     "value": "tests/unit/test_lean_verify.py::test_stage1_changes_the_cost_of_a_verdict_and_never_its_content"
+    }
+   ],
+   "level": "certified"
+  }
+ },
+ "git": {
+  "dirty": false,
+  "sha": "9939ec7601216f1ef6ca3df45a7f02634ce95938"
+ },
+ "host": "node1",
+ "inputs": {
+  "doc_sha256": "23c834fb21158952aed0c45437ffe65b6702178aa0130f3ab153eddc125c8de7",
+  "spec_sha256": "a52f3acd7c0a001735107820a1530eaf6c8963ecaf6b999727e247be199228fe"
+ },
+ "pytest": {
+  "duration_s": 37.04,
+  "exitstatus": 0,
+  "raw_log": "reports/_raw/2026-09-30T231156Z-node1.json",
+  "spec_suite": {
+   "passed": 38
+  },
+  "summary": "144 passed in 32.29s"
+ },
+ "schema": 1,
+ "static": {
+  "problems": [],
+  "stale_findings": []
+ },
+ "tests": {
+  "tests/unit/test_common_schemas.py::test_constants_match_the_committed_golden": {
+   "cases": 1,
+   "state": "pass",
+   "tier": "unit"
+  },
+  "tests/unit/test_data_assemble.py::test_epoch_37_built_alone_equals_epoch_37_built_in_sequence": {
+   "cases": 1,
+   "state": "pass",
+   "tier": "unit"
+  },
+  "tests/unit/test_data_assemble.py::test_gold_slots_are_uniform_over_K_conditional_on_K": {
+   "cases": 1,
+   "state": "pass",
+   "tier": "unit"
+  },
+  "tests/unit/test_data_assemble.py::test_k_is_raised_rather_than_gold_truncated_when_the_draw_is_too_small": {
+   "cases": 1,
+   "state": "pass",
+   "tier": "unit"
+  },
+  "tests/unit/test_data_assemble.py::test_more_gold_than_K_MAX_is_an_error_and_never_a_silent_drop": {
+   "cases": 1,
+   "state": "pass",
+   "tier": "unit"
+  },
+  "tests/unit/test_data_assemble.py::test_the_first_slots_are_not_where_the_gold_lives": {
+   "cases": 1,
+   "state": "pass",
+   "tier": "unit"
+  },
+  "tests/unit/test_data_assemble.py::test_the_proof_points_at_the_slot_the_premise_actually_occupies": {
+   "cases": 1,
+   "state": "pass",
+   "tier": "unit"
+  },
+  "tests/unit/test_data_corpus_identity.py::test_changing_any_one_input_digest_changes_the_corpus_id": {
+   "cases": 3,
+   "state": "pass",
+   "tier": "unit"
+  },
+  "tests/unit/test_data_dataset.py::test_torch_collate_hands_torch_the_dtypes_torch_can_compute_with": {
+   "cases": 1,
+   "state": "pass",
+   "tier": "unit"
+  },
+  "tests/unit/test_data_distractors.py::test_no_drawn_distractor_is_a_gold_dependency_or_the_target": {
+   "cases": 1,
+   "state": "pass",
+   "tier": "unit"
+  },
+  "tests/unit/test_data_drop_accounting.py::test_n_dropped_is_the_sum_of_the_declared_counters_and_nothing_else": {
+   "cases": 1,
+   "state": "pass",
+   "tier": "unit"
+  },
+  "tests/unit/test_data_shard.py::test_a_proof_label_indexes_the_dep_list_and_not_a_base_slot": {
+   "cases": 1,
+   "state": "pass",
+   "tier": "unit"
+  },
+  "tests/unit/test_data_shard.py::test_an_unknown_schema_major_is_refused_with_no_best_effort_path": {
+   "cases": 1,
+   "state": "pass",
+   "tier": "unit"
+  },
+  "tests/unit/test_data_shard.py::test_every_geometry_field_is_checked_not_just_lp": {
+   "cases": 4,
+   "state": "pass",
+   "tier": "unit"
+  },
+  "tests/unit/test_data_splits.py::test_leakage_raises_and_names_the_offender": {
+   "cases": 1,
+   "state": "pass",
+   "tier": "unit"
+  },
+  "tests/unit/test_data_splits.py::test_split_indices_is_positional_because_decl_names_repeat": {
+   "cases": 1,
+   "state": "pass",
+   "tier": "unit"
+  },
+  "tests/unit/test_data_splits.py::test_the_train_side_is_the_intersection_of_every_split": {
+   "cases": 1,
+   "state": "pass",
+   "tier": "unit"
+  },
+  "tests/unit/test_eval_harness.py::test_a_greedy_protocol_above_one_sample_is_refused": {
+   "cases": 1,
+   "state": "pass",
+   "tier": "unit"
+  },
+  "tests/unit/test_eval_harness.py::test_a_protocol_with_no_k_is_refused": {
+   "cases": 1,
+   "state": "pass",
+   "tier": "unit"
+  },
+  "tests/unit/test_eval_harness.py::test_a_sampler_whose_temperature_cannot_be_set_is_refused_rather_than_drawn_from": {
+   "cases": 1,
+   "state": "pass",
+   "tier": "unit"
+  },
+  "tests/unit/test_eval_harness.py::test_a_tempered_multi_draw_with_no_generator_is_refused_rather_than_unreproducible": {
+   "cases": 1,
+   "state": "pass",
+   "tier": "unit"
+  },
+  "tests/unit/test_eval_harness.py::test_importing_the_harness_pulls_in_neither_lean_nor_a_tensor_library": {
+   "cases": 2,
+   "state": "pass",
+   "tier": "unit"
+  },
+  "tests/unit/test_eval_harness.py::test_the_pointer_renders_the_real_name_not_the_one_the_model_read": {
+   "cases": 1,
+   "state": "pass",
+   "tier": "unit"
+  },
+  "tests/unit/test_eval_harness.py::test_the_protocols_temperature_reaches_a_sampler_that_keeps_it_on_itself": {
+   "cases": 2,
+   "state": "pass",
+   "tier": "unit"
+  },
+  "tests/unit/test_eval_harness.py::test_the_two_shipped_protocols_are_the_ones_the_plan_pins": {
+   "cases": 1,
+   "state": "pass",
+   "tier": "unit"
+  },
+  "tests/unit/test_eval_passk.py::test_pass_at_k_raises_when_n_is_not_greater_than_k": {
+   "cases": 1,
+   "state": "pass",
+   "tier": "unit"
+  },
+  "tests/unit/test_lean_verify.py::test_stage1_changes_the_cost_of_a_verdict_and_never_its_content": {
+   "cases": 1,
+   "state": "pass",
+   "tier": "unit"
+  },
+  "tests/unit/test_main150m_eval_prereg.py::test_ms32k_is_a_strict_superset_of_ms16k_id_for_id": {
+   "cases": 1,
+   "state": "pass",
+   "tier": "unit"
+  },
+  "tests/unit/test_model_encoder.py::test_bf16_cannot_meet_an_fp32_bound_so_the_claim_becomes_argmax_stability": {
+   "cases": 1,
+   "state": "pass",
+   "tier": "unit"
+  },
+  "tests/unit/test_model_encoder.py::test_permutation_invariance_at_fp64_over_200_seeded_permutations": {
+   "cases": 1,
+   "state": "pass",
+   "tier": "unit"
+  },
+  "tests/unit/test_model_heads.py::test_mask_is_forbidden_unconditionally_and_not_only_at_sampling_time": {
+   "cases": 1,
+   "state": "pass",
+   "tier": "unit"
+  },
+  "tests/unit/test_model_repair.py::test_an_example_that_needed_no_repair_is_left_untouched_by_another_example_s_round": {
+   "cases": 1,
+   "state": "pass",
+   "tier": "unit"
+  },
+  "tests/unit/test_model_repair.py::test_scmd_model_never_imports_scmd_lean": {
+   "cases": 1,
+   "state": "pass",
+   "tier": "unit"
+  },
+  "tests/unit/test_model_repair.py::test_the_loop_terminates_within_the_pre_registered_round_budget": {
+   "cases": 1,
+   "state": "pass",
+   "tier": "unit"
+  },
+  "tests/unit/test_model_sample.py::test_a_partially_resolved_start_keeps_every_surviving_token_bitwise": {
+   "cases": 1,
+   "state": "pass",
+   "tier": "unit"
+  },
+  "tests/unit/test_model_sample.py::test_carry_over_never_revises_a_position_the_trajectory_already_resolved": {
+   "cases": 1,
+   "state": "pass",
+   "tier": "unit"
+  },
+  "tests/unit/test_model_sample.py::test_pad_is_excluded_from_ranking_so_an_over_confident_tail_cannot_truncate_the_proof": {
+   "cases": 1,
+   "state": "pass",
+   "tier": "unit"
+  },
+  "tests/unit/test_model_sample_selection.py::test_the_quota_never_exceeds_remaining": {
+   "cases": 1,
+   "state": "pass",
+   "tier": "unit"
+  },
+  "tests/unit/test_model_sample_selection.py::test_the_quota_schedule_terminates_in_exactly_steps_and_never_overdraws": {
+   "cases": 5,
+   "state": "pass",
+   "tier": "unit"
+  },
+  "tests/unit/test_model_scmd.py::test_no_parameter_has_a_K_sized_axis": {
+   "cases": 2,
+   "state": "pass",
+   "tier": "unit"
+  },
+  "tests/unit/test_model_scmd.py::test_the_ar_arm_differs_from_the_diffusion_arm_in_exactly_one_field": {
+   "cases": 1,
+   "state": "pass",
+   "tier": "unit"
+  },
+  "tests/unit/test_model_scmd.py::test_the_two_arms_have_identical_parameter_counts": {
+   "cases": 1,
+   "state": "pass",
+   "tier": "unit"
+  },
+  "tests/unit/test_tok_artifacts.py::test_check_vocab_layout_actually_rejects_each_way_it_can_be_wrong": {
+   "cases": 1,
+   "state": "pass",
+   "tier": "unit"
+  },
+  "tests/unit/test_tok_artifacts.py::test_every_artifact_has_the_frozen_vocabulary_layout": {
+   "cases": 7,
+   "state": "pass",
+   "tier": "unit"
+  },
+  "tests/unit/test_tok_artifacts.py::test_no_pointer_token_is_in_any_vocabulary": {
+   "cases": 7,
+   "state": "pass",
+   "tier": "unit"
+  },
+  "tests/unit/test_tok_codec.py::test_encode_refuses_the_marker_characters_rather_than_producing_an_ambiguous_string": {
+   "cases": 1,
+   "state": "pass",
+   "tier": "unit"
+  },
+  "tests/unit/test_tok_codec.py::test_encode_refuses_whitespace_metaspace_would_silently_turn_into_a_space": {
+   "cases": 6,
+   "state": "pass",
+   "tier": "unit"
+  },
+  "tests/unit/test_tok_render.py::test_a_pointer_past_the_end_of_base_raises_rather_than_rendering_empty": {
+   "cases": 1,
+   "state": "pass",
+   "tier": "cpu"
+  },
+  "tests/unit/test_tok_render.py::test_a_pointer_renders_as_the_premise_occupying_that_slot": {
+   "cases": 1,
+   "state": "pass",
+   "tier": "cpu"
+  },
+  "tests/unit/test_tok_tokenizer.py::test_every_committed_source_file_round_trips_through_both": {
+   "cases": 4,
+   "state": "pass",
+   "tier": "cpu"
+  },
+  "tests/unit/test_tok_tokenizer.py::test_the_two_implementations_agree_id_for_id_on_real_declarations": {
+   "cases": 4,
+   "state": "pass",
+   "tier": "cpu"
+  },
+  "tests/unit/test_train_ckpt.py::test_a_pt_without_its_done_marker_is_refused": {
+   "cases": 1,
+   "state": "pass",
+   "tier": "unit"
+  },
+  "tests/unit/test_train_ckpt.py::test_a_truncated_pt_is_caught_by_the_marker": {
+   "cases": 1,
+   "state": "pass",
+   "tier": "unit"
+  },
+  "tests/unit/test_train_ckpt.py::test_latest_valid_walks_back_past_the_interrupted_write": {
+   "cases": 1,
+   "state": "pass",
+   "tier": "unit"
+  },
+  "tests/unit/test_train_daemon.py::test_finalize_writes_the_terminal_status_and_the_first_verdict_wins": {
+   "cases": 1,
+   "state": "pass",
+   "tier": "unit"
+  },
+  "tests/unit/test_train_loop.py::test_indices_before_set_epoch_are_refused": {
+   "cases": 1,
+   "state": "pass",
+   "tier": "unit"
+  },
+  "tests/unit/test_train_loop.py::test_resume_is_bitwise_across_a_new_process": {
+   "cases": 1,
+   "state": "pass",
+   "tier": "cpu"
+  },
+  "tests/unit/test_train_metrics.py::test_a_dirty_tree_is_refused_for_a_gate_run_and_recorded_for_a_scratch_one": {
+   "cases": 1,
+   "state": "pass",
+   "tier": "unit"
+  },
+  "tests/unit/test_train_metrics.py::test_incomplete_provenance_is_refused_field_by_field": {
+   "cases": 6,
+   "state": "pass",
+   "tier": "unit"
+  },
+  "tests/unit/test_train_metrics.py::test_reopening_a_run_with_a_different_corpus_is_a_hard_error_with_a_diff": {
+   "cases": 1,
+   "state": "pass",
+   "tier": "unit"
+  },
+  "tests/unit/test_train_metrics.py::test_the_naive_estimator_may_not_enter_a_passk_row": {
+   "cases": 1,
+   "state": "pass",
+   "tier": "unit"
+  },
+  "tests/unit/test_train_run.py::test_fifty_zero_pointer_steps_on_a_real_shard_refuse_the_run": {
+   "cases": 1,
+   "state": "pass",
+   "tier": "unit"
+  },
+  "tests/unit/test_train_run.py::test_main150m_as_shipped_is_refused_against_the_shard_it_trained_on": {
+   "cases": 1,
+   "state": "pass",
+   "tier": "unit"
+  },
+  "tests/unit/test_train_run.py::test_scmd_train_never_imports_scmd_lean": {
+   "cases": 1,
+   "state": "pass",
+   "tier": "unit"
+  },
+  "tests/unit/test_train_run.py::test_the_perf_knobs_are_matched_fields_and_an_unmatched_pair_is_visible": {
+   "cases": 1,
+   "state": "pass",
+   "tier": "unit"
+  },
+  "tests/unit/test_train_run.py::test_the_provenance_row_carries_everything_the_matched_comparison_needs": {
+   "cases": 1,
+   "state": "pass",
+   "tier": "unit"
+  }
+ },
+ "theorems": {
+  "audit": {
+   "axioms": "pass",
+   "elaborates": "pass",
+   "toolchain": "pass"
+  },
+  "count": 75,
+  "state": "proved"
+ },
+ "tiers": {
+  "executed": [
+   "unit",
+   "cpu",
+   "lean"
+  ],
+  "selected": [
+   "unit",
+   "cpu",
+   "lean"
+  ]
+ }
+}
