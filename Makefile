@@ -30,7 +30,7 @@ export PYTHONNOUSERSITE = 1
         sync-node1 bootstrap-node1 fleet fleet-check fleet-probe \
         cloud-doctor cloud-profiles cloud-ls cloud-reap cloud-push cloud-push-lean \
         s41-measure report-S41 s42-measure report-S42 \
-        s43-measure report-S43
+        s43-measure report-S43 spec-register spec-check
 
 help:  ## show this help
 	@grep -hE '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) \
@@ -206,6 +206,14 @@ lean-probes: ## references/lean/: re-run every probe and record the replies
 
 lean-probes-force: ## as above, accepting a changed reply (the toolchain or a probe moved)
 	$(PY) -m scmd.lean.cli probes --write --force
+
+# ── module contracts: spec/SCMDContracts.lean, doc/module-contracts.md ───────────────────────────
+spec-register: ## regenerate doc/module-contracts-register.md from spec/SCMDContracts.lean's tags
+	$(PY) tools/spec_contracts.py --write
+
+spec-check: ## the contracts' drift guard (unit) and the spec's elaboration + axiom audit (lean, via M1)
+	SCMD_TIERS=unit,lean $(PY) -m pytest -q tests/unit/test_spec_contracts.py \
+	  tests/integration/test_int_lean_spec_contracts.py
 
 # Needs NOTHING — no GPU, no Lean, no `$data_root`. `references/train/`'s probes are LAYER 1: they
 # recompute a statistic from a frozen, sha256-digested input, so they run in seconds on any host.
