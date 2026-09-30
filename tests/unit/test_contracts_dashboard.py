@@ -204,6 +204,17 @@ def test_a_record_built_from_a_raw_log_is_deterministic_and_complete(spec, ctx, 
     assert a.read_bytes() == b.read_bytes()
 
 
+def test_the_page_is_the_same_from_memory_and_from_the_written_record(spec, ctx, tmp_path):
+    """`certify` writes the record with sorted keys; the committed page must be what THAT renders
+    to. A render that depended on the in-memory key order shipped a page one render away from
+    stale (the Lean audit's order), and this is the test that would have caught it."""
+    nodeids = list(cd.cited_tests(spec)) + list(cd.LEAN_AUDIT.values())
+    record = cd.build_record(spec, ctx, _raw([_result(n, "passed") for n in nodeids]),
+                             tiers="unit,cpu,lean", host="testhost")
+    cd.write_record(record, tmp_path / "r.json")
+    assert cd.render(spec, ctx, record) == cd.render(spec, ctx, cd.load_record(tmp_path / "r.json"))
+
+
 def test_one_failing_cited_test_fails_every_clause_that_cites_it(spec, ctx):
     cited = cd.cited_tests(spec)
     victim, clauses = next(iter(cited.items()))

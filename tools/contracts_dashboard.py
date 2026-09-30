@@ -770,7 +770,7 @@ def render(spec: sc.Spec, ctx: sc.Context, record: dict[str, Any] | None) -> str
     add("</tbody></table></details>")
 
     # ── theorems ─────────────────────────────────────────────────────────────────────────────────
-    audit = ", ".join(f"{k} {v}" for k, v in thm.get("audit", {}).items())
+    audit = ", ".join(f"{k} {thm['audit'][k]}" for k in LEAN_AUDIT if k in thm.get("audit", {}))
     add(f'<details class="card" id="theorems"><summary><h2>Theorems</h2> '
         f'<span class="muted">{len(spec.theorems)} declared; last audit '
         f'{_e(thm.get("state", "never run"))}</span></summary><p class="sub">The lean tier '
@@ -842,6 +842,9 @@ def main(argv: list[str] | None = None) -> int:
         raw = run_evidence(nodeids, args.tiers)
         record = build_record(spec, ctx, raw, tiers=args.tiers, host=socket.gethostname())
         write_record(record)
+        # Render what was written, not what is in memory: the page is a function of the COMMITTED
+        # record, and a JSON round trip reorders keys.
+        record = load_record()
         PAGE.write_text(render(spec, ctx, record), encoding="utf-8")
         levels = {lv: sum(c["level"] == lv for c in record["clauses"].values()) for lv in LEVELS}
         print(f"wrote {RECORD.relative_to(REPO)} and {PAGE.relative_to(REPO)}")
