@@ -63,6 +63,7 @@ documents are prose. So:
 | a gap's state | `reports/gaps/<stage>.json` | a sentence in `grounding.md` |
 | what a paper says | `references/notes/<key>.md`, verbatim quote | a summary anywhere |
 | what Lean does | `references/lean/notes/*` + its probe | anything, including this plan |
+| how a corpus row is constructed (what is a reference, what is ambient, what BASE must carry) | `doc/corpus-constitution.md`, enforced by `tests/compliance/` | a builder default, a host config, or a review's prose |
 
 Numbers appear in these documents anyway, because a caveat with the number redacted is not a
 caveat. Every one is marked with where it came from, and it is a **snapshot**: if it disagrees with
