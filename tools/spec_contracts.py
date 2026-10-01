@@ -58,7 +58,9 @@ FINDING_RE = re.compile(r"^CF-\d{2}$")
 GAP_RE = re.compile(r"^(GAP-[A-Z0-9]+-\d{3}|WR-\d+)$")
 RISK_RE = re.compile(r"^R\d+$")
 UPSTREAM_RE = re.compile(r"^scmd-bench-v2@[0-9a-f]{7,40}:\S+?(::\S+)?$")
-BRANCH_RE = re.compile(r"^corpus/constitution@[0-9a-f]{7,40}:\S+ "
+#: The unmerged branches a clause may record a state on: the constitution's, and corpus_v5d's
+#: database views, where amendment row 7 was adopted and built.
+BRANCH_RE = re.compile(r"^corpus/(constitution|v5d-view)@[0-9a-f]{7,40}:\S+ "
                        r"state=(live|live-subset|partial|not-built|deferred|draft)$")
 PROSE_RE = re.compile(r'^(\S+)\s+"(.+)"$')
 ORDER_RE = re.compile(r"^(\S+?)::(\S+)\s*:\s*(.+)$")
@@ -488,7 +490,7 @@ def _resolve(ctx: Context, tag: str, value: str, decl: Decl, spec: Spec) -> str 
             "`@upstream` reads `scmd-bench-v2@<sha>:<path>[::symbol]`"
     if tag == "branch":
         return None if BRANCH_RE.match(value) else \
-            "`@branch` reads `corpus/constitution@<sha>:<path> state=<state>`"
+            "`@branch` reads `corpus/{constitution,v5d-view}@<sha>:<path> state=<state>`"
     if tag == "planned":
         return None if value else "`@planned` needs a reference"
     if tag == "clause":

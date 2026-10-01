@@ -7,6 +7,18 @@
 
 Nothing here fixes anything either. Every defect this pass found is recorded in §6 with its evidence, and routing each one is the maintainer's call.
 
+**Updated 2026-10-01, node1**, against corpus_v5d's two unmerged branches: LeanDLLM's
+`corpus/v5d-view` at `535f8b0` and scmd-bench's `v5d/reader-refs` at `adbe6e2`. Still report-only.
+What moved:
+- Amendment row 7 is adopted on `corpus/v5d-view` (`97ce141`) and built there. `MC.SRC.11` is no
+  longer planned.
+- The builder's roundtrip leaves a premise real where a proof needs its body (`6755c9d`).
+  `MC.SRC.02` and `release_sufficient` now say so, through `Kernel.SufficientHypKeeping`.
+- A v5d view's BASE is read from the text, so a view carries the gold oracle's evidence, not the
+  release's: new clause `MC.SRC.12`.
+- Article 4 is built in v5d. Six constitution clauses gain a `corpus/v5d-view` state (§5).
+- One finding is new, CF-34. CF-01, CF-02, CF-03 and CF-33 move (§6).
+
 **Read this if** you are about to change a seam between two modules. That means a tokenizer, a shard, a model tier, a checkpoint, a sampler or an evaluation protocol. It also means wiring scmd-bench-v2's releases into LeanDLLM.
 
 **What this is.** It clarifies the contracts between the six modules the maintainer named on 2026-09-30:
@@ -72,7 +84,7 @@ Its formal twin is `spec/SCMDContracts.lean`, core Lean 4 with no imports. Every
 
 | module | code | owns | must not | consumes | produces |
 |---|---|---|---|---|---|
-| **builder** | `~/scmd-bench-v2`: `scmdb/`, `reader/scmdb_reader.py`, `lean/scmd-export` | constants, the hash-consed λ-term DAG, rows with their premises, roles, `database_id`; the kernel roundtrip | — (separate repo, Lean v4.33.1) | a compiled workspace's `.olean`s, through `lake exe scmd-export` | a release directory keyed by `database_id`. **Nothing on LeanDLLM's main consumes one (CF-01).** |
+| **builder** | `~/scmd-bench-v2`: `scmdb/`, `reader/scmdb_reader.py`, `lean/scmd-export` | constants, the hash-consed λ-term DAG, rows with their premises, roles, `database_id`; the kernel roundtrip | — (separate repo, Lean v4.33.1) | a compiled workspace's `.olean`s, through `lake exe scmd-export` | a release directory keyed by `database_id`. **Nothing on LeanDLLM's main consumes one (CF-01).** `corpus/v5d-view` vendors its reader and builds views of one (`MC.SRC.11`). |
 | **M0** `scmd.common` | `schemas.py`, `ids.py`, `paths.py` | frozen constants, schema majors, content-addressed ids | anything heavy: `import scmd` works on a bare interpreter | — | the identity every artifact carries |
 | **M1** `scmd.lean` | `corpus.py`, `deps.py`, `verify.py`, `repl.py` | every `lake`/`lean`/REPL subprocess, extraction, the verifier | tokenisation, tensors, certificates | mathlib at `fabf563a`, candidate proofs | `records.jsonl`, `deps.jsonl`, verdicts |
 | **M2** `scmd.data` | `build.py`, `shard.py`, `assemble.py`, `dataset.py`, `splits.py` | the shard schema, splits, distractors, per-epoch assembly, ablations | spawning Lean, importing torch | records, deps, the hypothesis bank, a tokenizer | the shard (manifest + `uint16` arrays), per-epoch batches |
@@ -82,7 +94,7 @@ Its formal twin is `spec/SCMDContracts.lean`, core Lean 4 with no imports. Every
 | **M5** `scmd.train` | `run.py`, `loop.py`, `ckpt.py`, `metrics.py`, `daemon.py` | the run lifecycle, step order, checkpoints, the metric store | importing M1 (and M7: CF-20) | a config, a shard, a model | checkpoints, store rows |
 | **M7** `scmd.eval` | `harness.py`, `passk.py`, `smoke.py` | pass@k, the harness, ablations, gate machinery | spawning Lean | a checkpoint, a sampler, target specs | verdicts, pass@k payloads |
 
-**What crosses today, and what is planned:**
+**What crosses on main, and what row 7 adds on `corpus/v5d-view`:**
 
 ```
 TODAY (main)
@@ -90,10 +102,13 @@ TODAY (main)
      shard ─M2 assemble (per epoch)─▶ batch ─M5 run_step─▶ M3 model ─▶ checkpoint (EMA)
      checkpoint ─M7 harness─▶ sampler ─▶ ids ─M4 render (real names)─▶ M1 verify ─▶ pass@k
 
-PLANNED (draft amendment row 7, not in force)
-  workspace ─scmd-export─▶ scmdb release (database_id, tokenizer-free)
-     release ─vendored reader─▶ LeanDLLM view (view_id = database_id ⊕ tokenizer ⊕ geometry ⊕ specs)
-     view ─▶ the same batch / train / sample / eval path as today
+ROW 7 (adopted 2026-10-01 on corpus/v5d-view, 97ce141; not merged)
+  workspace ─scmd-export (elab, render)─▶ scmdb/4 release (database_id, tokenizer-free)
+     release ─vendored reader─▶ view shard + universe sidecar
+                                (view_id = database_id ⊕ tokenizer ⊕ view spec ⊕ split spec ⊕ code)
+     view ─▶ the same batch / train / sample path as today
+     decoded gold ─M1 v5d_oracle─▶ scmd-bench's `scmdb rowcheck`, at the database's pin (MC.SRC.12)
+     eval at the database's pin: not built (CF-03)
 ```
 
 ---
@@ -111,19 +126,20 @@ checkpoint 1, plus report 2. They follow three rules:
 
 | id | what it hashes | who checks it |
 |---|---|---|
-| `database_id` (builder) | `{format, files, boundary}`, with no tokenizer | the builder's reader; nobody in LeanDLLM yet |
+| `database_id` (builder) | `{format, files, boundary}`, with no tokenizer | the builder's reader; on main nobody in LeanDLLM, and on `corpus/v5d-view` the view build, which refuses every other database |
 | `tokenizer_id` | the artifact's bytes | the shard manifest, and `vocab_contract` at run start |
 | `corpus_id` | the inputs below | `shard_identity`; the matched-pair rule |
 | `shard_manifest_sha` | the manifest | the provenance row |
 | `config_hash` | the resolved config | checkpoint `require_same_config` |
 | `run_id` | `tier-arm-stamp-git8-cfg8` | the store |
-| `view_id` (row 7, **planned**) | `database_id`, tokenizer, geometry, view spec, split spec, view code | — |
+| `view_id` (row 7, `corpus/v5d-view`) | `database_id`, tokenizer, the view spec (geometry included), the split spec's bytes, the view code and vendored reader | recorded in the view shard; no run compares it (CF-34) |
 
 `corpus_id` folds the mathlib revision, the REPL commit, the ambient version, `tokenizer_id` and
 the build config. Two inputs enter it only when present: the sources list and the REPL binary.
 
 Because `corpus_id` folds `tokenizer_id`, the as-built corpus has no tokenizer-free identity. Row
-7's split between `database_id` and `view_id` addresses exactly that (CF-33).
+7's split between `database_id` and `view_id` addresses exactly that (CF-33). It is adopted on
+`corpus/v5d-view` and not merged.
 
 **The matched-pair rule** (`MC.COM.04`, `MC.SYS.03`): two arms are compared only when they saw the
 same tokenizer, corpus and shard, and agree on every field in `MATCHED_FIELDS`. Only M1 may spawn
@@ -148,23 +164,42 @@ Lean file names both.
 Whitepaper §3 v1.2 poses the hypothesis-style form, but the verifier elaborates real names in the
 header environment (CF-31).
 
-The two sources promise different things:
+**A premise kept real.** Since `6755c9d` the roundtrip checks a row the all-axiom check refuses
+again: first with each single premise left real, then with all of them. It records the premises
+that suffice as the row's `transparent` set. The case that needs it is a proof by well-founded
+recursion: `Acc.rec` computes only on a real `Acc.intro`.
+- On the compliance subset it is 1 row of 8,355, `PFun.fixInduction_spec`.
+- `Kernel.SufficientHypKeeping` is that notion. `keeping_nil_iff` shows `SufficientHyp` is its
+  case with nothing kept.
+- `cex_transparent` shows the keeping is needed: on the toy checker, the one row
+  `cex_fullEnv_not_hyp` refuses is certified once its premise is kept.
 
-| | **scmdb release** (the builder) | **as-built** (M1 records → M2 shard) |
-|---|---|---|
-| sufficiency evidence | the kernel roundtrip on every row, with the premises axiomatised (`MC.SRC.02`), plus the premise partition (`MC.SRC.03`) | the S3 gold oracle, 1.000 on a 200-target fixture (`MC.SRC.09`), plus a count check (`MC.SRC.08`) |
-| what the theorems buy | `release_sufficient`: a published release gives both notions for any view that covers its premises (`MC.SRC.04`) | `records_sufficient_of_oracle`: sufficiency rests on the oracle hypothesis. `cex_bookkeeping`: the count check alone buys nothing |
-| release rule | validate ∧ roundtrip ∧ constitutional, and a release is never overwritten (`MC.SRC.05`, `MC.SRC.06`) | `shard.sufficiency_frac`, gated at `S8b.thresholds.sufficiency_frac` |
-| identity | `database_id`, tokenizer-free | `corpus_id`, which folds the tokenizer |
-| Lean pin | v4.33.1 (CF-03) | v4.31.0 |
-| reaches LeanDLLM main | **no** (CF-01) | yes |
+There are two sources, and a view of the first, and they promise different things:
+
+| | **scmdb release** (the builder) | **v5d view of a release** (`corpus/v5d-view`) | **as-built** (M1 records → M2 shard) |
+|---|---|---|---|
+| sufficiency evidence | the kernel roundtrip on every row, with the premises axiomatised save its `transparent` ones (`MC.SRC.02`), plus the premise partition (`MC.SRC.03`) | the gold oracle: Lean checks the decoded gold against the decoded target at the database's pin, and every constant the text denotes is at a reference token (`MC.SRC.12`). 5,172 of 5,172 rows of the compliance subset's ms16k view | the S3 gold oracle, 1.000 on a 200-target fixture (`MC.SRC.09`), plus a count check (`MC.SRC.08`) |
+| what the theorems buy | `release_sufficient`: for any view that covers a row's premises (`MC.SRC.04`), the hypothesis-style notion keeping its `transparent` premises real, and the verifier's. `release_sufficient_hyp`: exactly `SufficientHyp` for a row that keeps none | `view_sufficient_of_oracle`: the verifier's notion, with the surplus (what the term reaches with no written name) counted as ambient. `cex_view_surplus`: an empty BASE can pass, so the view does not inherit `release_sufficient` | `records_sufficient_of_oracle`: sufficiency rests on the oracle hypothesis. `cex_bookkeeping`: the count check alone buys nothing |
+| release rule | validate ∧ roundtrip ∧ constitutional, and a release is never overwritten (`MC.SRC.05`, `MC.SRC.06`) | the view build refuses every database but its pinned one (`MC.SRC.11`) | `shard.sufficiency_frac`, gated at `S8b.thresholds.sufficiency_frac` |
+| identity | `database_id`, tokenizer-free | `view_id` | `corpus_id`, which folds the tokenizer |
+| Lean pin | v4.33.1 (CF-03) | v4.33.1, through scmd-bench's `scmdb rowcheck` (CF-03) | v4.31.0 |
+| reaches LeanDLLM main | **no** (CF-01) | **no**: an unmerged branch | yes |
+
+**Why a view is not covered by its release's theorem.** A view's BASE is the text's depth-1 set:
+every constant a denoting reference span of the statement or proof names. A premise the kernel
+term reaches with no written name is not in it. Examples are an instance, or a lemma `simp` found
+by itself. Article 3's term half reports that surplus and does not require it, so `ViewCovers`
+fails for such a row. Its sufficiency is then the oracle's, measured on the population the oracle
+ran over. It is not the kernel's, which holds for every row.
 
 **Open findings on this seam.**
 - CF-04: a missing deps record passes the count check as 0 = 0.
 - CF-05: the shard is not self-contained, and its deps are keyed by name.
-- CF-02: the builder's `FORMAT.md` lags its code.
+- CF-02: the builder's `FORMAT.md` lags its code on main. The v5d branch's half is fixed.
+- CF-34: row 7's run half is not built. A run records a view shard's `view_id` and compares nothing
+  against it.
 
-The constitution binds both sources; see §5.
+The constitution binds every source; see §5.
 
 ### 3.2 Tokenizer ↔ shard
 
@@ -402,27 +437,31 @@ rounds, and the positions outside the span stay bitwise.
 
 ## 5 · The constitution map
 
-The corpus constitution lives on the unmerged branch `corpus/constitution`. Amendment rows 1–6
-are in force there; row 7 is a draft. Every article is a clause here, tagged
-`@branch corpus/constitution@44159e5` (row 7: `@2ad62f5`). The state column is the branch's own
-enforcement map, not a re-measurement.
+The corpus constitution lives on two unmerged branches:
+- **`corpus/constitution`**: amendment rows 1–6 are in force, and row 7 is a draft (`2ad62f5`).
+- **`corpus/v5d-view`**: it merged that branch and adopted row 7 on 2026-10-01 (`97ce141`), so rows
+  1–7 are in force there.
 
-| article | rule | clause | state |
-|---|---|---|---|
-| 1 | a constant is one token: a BASE pointer or a declared-ambient token | `MC.CON.01` | live |
-| 2 | `A` = syntax + exactly-named declared constants | `MC.CON.02` | live over the subset; violated by `AMBIENT_V1` (CF-30) |
-| 3 | BASE ⊇ depth-1 boundary − `A` | `MC.CON.03` (source), `MC.CON.04` (term) | live / partial |
-| 4 | canonical locals | `MC.CON.05` | deferred to v5d |
-| 5 | every row-deciding input is in the spec and in `corpus_id` | `MC.CON.06` | partial |
-| 6 | refuse, never default | `MC.CON.07` | partial; the as-built path defaults (CF-04) |
-| 7 | every row accounted for | `MC.CON.08` | partial |
-| 8 | one admissibility contract on both sides of training | `MC.CON.09` | not built; three `A`s (CF-30) |
-| 9 | rows keyed by position | `MC.CON.10` | live; deps keyed by name (CF-05) |
-| 10 | every guard has a failing negative control | `MC.CON.11` | partial |
-| 11 | every slot is true | `MC.CON.12` | not built |
-| 12 | a database of declarations; a training set is a view | `MC.CON.13` | not built in LeanDLLM |
-| 13 | no comment text in any stream or in the fit text | `MC.CON.14` | live over the subset; no `fit_text` record (CF-12) |
-| row 7 | tokenizer-agnostic database + views | `MC.SRC.11` | draft |
+Every article is a clause here, tagged `@branch corpus/constitution@44159e5`. Each article whose
+state differs on the view branch also carries `@branch corpus/v5d-view@535f8b0`. A state is that
+branch's own enforcement map, not a re-measurement.
+
+| article | rule | clause | `corpus/constitution` | `corpus/v5d-view` (database, view) |
+|---|---|---|---|---|
+| 1 | a constant is one token: a BASE pointer or a declared-ambient token | `MC.CON.01` | live | live over the subset's database: the strict check is `xfail(strict)` on GAP-M2-036…038, and the view refuses those rows |
+| 2 | `A` = syntax + exactly-named declared constants | `MC.CON.02` | live over the subset; violated by `AMBIENT_V1` (CF-30) | live over the subset's database, which declares the empty list |
+| 3 | BASE ⊇ depth-1 boundary − `A` | `MC.CON.03` (source), `MC.CON.04` (term) | live / partial | as on the left; the view's BASE is the depth-1 set (`MC.SRC.12`) |
+| 4 | canonical locals | `MC.CON.05` | deferred to v5d | **built**: live over the subset's database |
+| 5 | every row-deciding input is in the spec and in `corpus_id` | `MC.CON.06` | partial | partial: the view build refuses a foreign database; a run compares no `view_id` (CF-34) |
+| 6 | refuse, never default | `MC.CON.07` | partial; the as-built path defaults (CF-04) | as on the left |
+| 7 | every row accounted for | `MC.CON.08` | partial | as on the left |
+| 8 | one admissibility contract on both sides of training | `MC.CON.09` | not built; three `A`s (CF-30) | as on the left |
+| 9 | rows keyed by position | `MC.CON.10` | live; deps keyed by name (CF-05) | as on the left; a database keys rows by declaration id, and a view's rows are positional (row 7) |
+| 10 | every guard has a failing negative control | `MC.CON.11` | partial | as on the left, with NC-11…NC-15 added |
+| 11 | every slot is true | `MC.CON.12` | not built | as on the left |
+| 12 | a database of declarations; a training set is a view | `MC.CON.13` | not built in LeanDLLM | partial: built in scmdb/4 and in the view; its LeanDLLM tests are unwritten |
+| 13 | no comment text in any stream or in the fit text | `MC.CON.14` | live over the subset; no `fit_text` record (CF-12) | live over the subset's database too; no `fit_text` record (CF-12) |
+| row 7 | tokenizer-agnostic database + views | `MC.SRC.11` | draft | adopted; partial (CF-34) |
 
 Four theorems carry content for the constitution:
 - `art3_makes_art1_total`: Article 3 is exactly what makes Article 1's one-token rule total.
@@ -436,7 +475,9 @@ Four theorems carry content for the constitution:
 ## 6 · Findings register
 
 All 33 were re-checked at their `file:line` on 2026-09-30, at `72e7f7f`. CF-10 was checked by
-running it; the rest by reading. "Suggested routing" is a suggestion only.
+running it; the rest by reading. "Suggested routing" is a suggestion only. On 2026-10-01, CF-01,
+CF-02, CF-03 and CF-33 were re-read against corpus_v5d's branches (each row says what moved), and
+CF-34 was added.
 
 The categories:
 - **GAP**: an entry in a gap ledger, with an `xfail(strict)` where the fix is testable. The ledger
@@ -446,9 +487,9 @@ The categories:
 
 | id | area | finding | evidence | checked | suggested routing |
 |---|---|---|---|---|---|
-| CF-01 | builder | Nothing from scmd-bench-v2 reaches LeanDLLM's main: no release exists (`/data/scmd-bench/releases` is absent), and the reader is not vendored | no occurrence of `scmdb`, `scmd-bench` or `database_id` under `scmd/`, `tools/`, `tests/` or `config/` | read | none until row 7 is ruled |
-| CF-02 | builder | `docs/FORMAT.md` is headed `scmdb/2` while the code writes `scmdb/3`; the v5d `FORMAT.md` header says `/4` and its body `/2` | `scmd-bench-v2/scmdb/stages/database.py:18` | read | doc (upstream) |
-| CF-03 | builder | The two repos pin different Lean versions: builder v4.33.1 with mathlib db584cd6, LeanDLLM v4.31.0 with fabf563a | `lean/scmd-export/lean-toolchain`; `schemas.py:57-58` | read | decide before vendoring the reader |
+| CF-01 | builder | Nothing from scmd-bench-v2 reaches LeanDLLM's main: no release exists (`/data/scmd-bench/releases` is absent), and the reader is not vendored | no occurrence of `scmdb`, `scmd-bench` or `database_id` under `scmd/`, `tools/`, `tests/` or `config/` | read; re-read 2026-10-01 | none until row 7 is ruled. **2026-10-01:** still true of main, and `/data/scmd-bench/releases` is still absent. On `corpus/v5d-view`, row 7 is ruled, the reader is vendored (`scmd/data/vendor/scmdb_reader.py`, pinned to scmd-bench `4c7f449`), and views are built from the compliance subset's releases (`cdba51ab…`, `43a60b63…`, in scratch). It now waits on that branch's merge |
+| CF-02 | builder | `docs/FORMAT.md` is headed `scmdb/2` while the code writes `scmdb/3`; the v5d `FORMAT.md` header says `/4` and its body `/2` | `scmd-bench-v2/scmdb/stages/database.py:18` | read; re-read 2026-10-01 | doc (upstream). **2026-10-01:** main unchanged. On `v5d/reader-refs`, since `adbe6e2` the body's `database_id` formula hashes the format the database names. The rest of the body predates `/4`, and its preamble says so |
+| CF-03 | builder | The two repos pin different Lean versions: builder v4.33.1 with mathlib db584cd6, LeanDLLM v4.31.0 with fabf563a | `lean/scmd-export/lean-toolchain`; `schemas.py:57-58` | read; re-read 2026-10-01 | decide before vendoring the reader. **2026-10-01:** decided on `corpus/v5d-view` for the view's gold oracle. `scmd.lean.v5d_oracle` (M1) spawns the builder checkout's `scmdb rowcheck`, so a view row is checked at its database's pin, v4.33.1. The harness's verifier is still M1's at v4.31.0, so pass@k for a model trained on a v5d view has no verifier at that pin |
 | CF-04 | M2 | "Sufficiency 1.0" compares the slot count with the deps count. A missing deps record defaults to `()`, so a record-less row passes 0 = 0. Article 6's `--require-deps-record` is not on main | `scmd/data/build.py:428,644-657` | read | GAP |
 | CF-05 | M2 | The shard is not self-contained: `ShardSource.from_host` reads records and deps live. Deps are keyed by declaration name, and the last duplicate wins (Article 9) | `scmd/train/run.py:1029`; `scmd/tok/corpus.py:148-156` | read | GAP |
 | CF-06 | M2 | The `shard.py` docstring says "Shard schema v1"; `SHARD_SCHEMA = 2` | `scmd/data/shard.py:1` | read | doc |
@@ -478,7 +519,8 @@ The categories:
 | CF-30 | M1/M7 | There are three definitions of the ambient theory `A`: whitepaper §3; `AMBIENT_V1`, a module-prefix rule under which every non-`Mathlib.` constant is ambient (digest `0d7206a64be4000c`); and Article 2, whose 2(b) names that very rule as the defect. Article 8 demands one | `scmd/lean/ambient.py:213-221` | read | maintainer ruling |
 | CF-31 | M1 | Whitepaper §3 v1.2 says the instance is elaborated hypothesis-style; the verifier elaborates `theorem <ns>.scmd_target … := π` with real names in the header environment | `scmd/lean/verify.py:183-213` | read | whitepaper amendment |
 | CF-32 | constitution | The constitution is unmerged. By its own map, Articles 8 and 11 are not built, 12 is not a LeanDLLM test, 2 is only checked with empty declared lists, and 5 and 6 refuse only partially or opt-in | `corpus/constitution@44159e5:doc/corpus-constitution.md` § Enforcement map | read | maintainer (merge) |
-| CF-33 | identity | The as-built `corpus_id` folds `tokenizer_id`, so no identity is tokenizer-free; row 7's `database_id`/`view_id` split addresses it | `scmd/common/ids.py:93-133` | read | row 7 ruling |
+| CF-33 | identity | The as-built `corpus_id` folds `tokenizer_id`, so no identity is tokenizer-free; row 7's `database_id`/`view_id` split addresses it | `scmd/common/ids.py:93-133` | read; re-read 2026-10-01 | row 7 ruling. **2026-10-01:** ruled and adopted on `corpus/v5d-view` (`97ce141`). There `view_id` (`scmd/data/view/spec.py:133`) folds the database and the tokenizer separately. Main is unchanged |
+| CF-34 | identity | Row 7(iv) says a run refuses a shard whose `view_id` differs from its config's. On `corpus/v5d-view` that half is not built. The run records the shard's `view_id` and compares the universe sidecar's bytes, and no config names a `view_id` | `corpus/v5d-view@535f8b0:scmd/train/run.py:1487-1509`; `scmd/data/view/spec.py:133` | read | GAP (on the branch), before a view trains |
 
 ---
 
@@ -496,8 +538,10 @@ All of them are checked on each `lean`-tier run, and none rests on an axiom beyo
 | `compatible_excludes_gap_runs_016` | …and so cannot suffer GAP-RUNS-016 |
 | `hyp_implies_full` | The builder's sufficiency implies the verifier's, by weakening |
 | `cex_fullEnv_not_hyp` | …and not conversely: "the gold proof elaborated" is strictly weaker than the roundtrip |
-| `scmdb_row_sufficient` | A roundtrip certificate, the premise partition and a covering view give sufficiency |
-| `release_sufficient` | A published release gives both notions for every covered row |
+| `scmdb_row_sufficient` | A roundtrip certificate, the premise partition and a covering view give sufficiency, keeping the roundtrip's `transparent` premises real |
+| `release_sufficient` | A published release gives both notions for every covered row, the hypothesis-style one keeping its `transparent` premises real |
+| `view_sufficient_of_oracle` | A v5d view row that passes the gold oracle is sufficient in the verifier's sense, with the surplus counted as ambient |
+| `cex_view_surplus` | …and the surplus is load-bearing: an empty BASE can pass, so a view does not inherit `release_sufficient` |
 | `records_sufficient_of_oracle` | The as-built path's sufficiency rests on the S3 oracle hypothesis |
 | `cex_bookkeeping` | The count check alone buys nothing (CF-04) |
 | `art3_makes_art1_total` | Article 3 is what makes Article 1 total |

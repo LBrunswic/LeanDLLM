@@ -402,6 +402,31 @@ theorem hyp_implies_full {T : TT} {E : T.Env} {τ : T.Expr} {B : List T.Const}
   let ⟨π, hc, hr⟩ := h
   ⟨π, T.mono (T.axiomatize_refines E _) hc, hr⟩
 
+/-- Sufficiency with some BASE premises KEPT REAL: every other BASE premise is reduced to an axiom of
+its type. scmd-bench-v2's roundtrip certifies a row this way when the all-axiom check refuses it and
+leaving a premise real rescues it: `Acc.rec` computes only on a real `Acc.intro`, so a proof by
+well-founded recursion needs it (`Source.Roundtrip`). `SufficientHyp` is the case `keep = []`. -/
+def SufficientHypKeeping (T : TT) (E : T.Env) (τ : T.Expr) (B keep : List T.Const)
+    (A : T.Const → Prop) : Prop :=
+  ∃ π, T.checks (T.axiomatize E (fun c => c ∈ B ∧ c ∉ keep)) π τ ∧ ∀ c ∈ T.refs π, c ∈ B ∨ A c
+
+/-- Keeping nothing real is exactly the hypothesis-style notion.
+@serves MC.KER.02 -/
+theorem keeping_nil_iff {T : TT} {E : T.Env} {τ : T.Expr} {B : List T.Const}
+    {A : T.Const → Prop} : SufficientHypKeeping T E τ B [] A ↔ SufficientHyp T E τ B A := by
+  have h : (fun c => c ∈ B ∧ c ∉ ([] : List T.Const)) = (· ∈ B) := by
+    funext c
+    apply propext
+    simp
+  simp only [SufficientHypKeeping, SufficientHyp, h]
+
+/-- Whatever is kept real, the verifier's notion still holds, by weakening.
+@serves MC.KER.02 -/
+theorem hyp_keeping_implies_full {T : TT} {E : T.Env} {τ : T.Expr} {B keep : List T.Const}
+    {A : T.Const → Prop} (h : SufficientHypKeeping T E τ B keep A) : Sufficient T E τ B A :=
+  let ⟨π, hc, hr⟩ := h
+  ⟨π, T.mono (T.axiomatize_refines E _) hc, hr⟩
+
 /-- The toy checker's judgement. A statement is `[g]`, and a proof is the list of constants it
 cites. `g` is proved by citing `g`, or, when `g = 2` and constant `1`'s body is visible (`Γ`), by
 citing `1` and unfolding it. -/
@@ -463,6 +488,18 @@ theorem cex_fullEnv_not_hyp :
   · have := hr 2 hg; simp at this
   · exact absurd hf (by decide)
 
+/-- `cex_fullEnv_not_hyp`'s row is exactly the one the roundtrip rescues: keeping its one premise
+real certifies it, where axiomatizing every premise refuses it. `PFun.fixInduction_spec` is this row
+with `Acc.intro` for constant `1`.
+@serves MC.KER.02 -/
+theorem cex_transparent :
+    SufficientHypKeeping Toy true [2] [1] [1] (fun _ => False) ∧
+      ¬ SufficientHyp Toy true [2] [1] (fun _ => False) := by
+  refine ⟨⟨[1], ?_, by simp⟩, cex_fullEnv_not_hyp.2⟩
+  have hax : Toy.axiomatize true (fun c => c ∈ [1] ∧ c ∉ [1]) = true := by simp [Toy]
+  rw [hax]
+  exact ⟨2, rfl, Or.inr ⟨rfl, by simp, rfl⟩⟩
+
 end Kernel
 
 /-! ## Source — the corpus-source contract: one interface, two sources
@@ -471,9 +508,14 @@ The trainer depends on rows, each a TARGET with a BASE and a gold proof, and on 
 every row is sufficient. Two sources could provide them, and they promise different things.
 
 * **scmd-bench-v2's release** (the builder, `~/scmd-bench-v2`). The kernel re-checks every row with
-  its premises reduced to axioms. No release reaches LeanDLLM's main branch today (CF-01).
+  its premises reduced to axioms, save any its proof needs real (`transparent`). No release reaches
+  LeanDLLM's main branch today (CF-01).
 * **The as-built path.** M1's REPL extraction writes `records.jsonl` and `deps.jsonl`, and M2
-  builds the shard from them. Its "sufficiency 1.0" only compares two counts (CF-04). -/
+  builds the shard from them. Its "sufficiency 1.0" only compares two counts (CF-04).
+
+A **view** of a release (amendment row 7, in force on the unmerged branch `corpus/v5d-view`) is
+how the first source reaches training. Its BASE is read from the text, not from the kernel term,
+so it carries its own evidence (`OracleAccepts`). -/
 
 namespace Source
 
@@ -505,17 +547,24 @@ def RowsSufficient (T : TT) (s : Iface T) : Prop :=
 /-! ### Source 1: scmd-bench-v2's release -/
 
 /-- A row as scmd-bench-v2 writes it. `premises` are the Prop-typed constants that literally occur
-in the gold term, at the kernel-term level. -/
+in the gold term, at the kernel-term level. `transparent` is the roundtrip's record for the row
+(`sufficiency.jsonl`), not a `rows.jsonl` field: the premises the certificate leaves real, empty
+for every row the all-axiom check accepts. -/
 structure ScmdbRow (T : TT) extends Row T where
   premises : List T.Const
+  transparent : List T.Const := []
 
-/-- The roundtrip certificate for one row: with every premise reduced to an axiom of its type, the
-kernel still accepts the gold term. The proof needs the premises' statements only.
+/-- The roundtrip certificate for one row: with every premise outside `transparent` reduced to an
+axiom of its type, the kernel still accepts the gold term. A row the all-axiom check refuses is
+checked again with each single premise left real, then with all of them, and the first premises
+that suffice are recorded (`Acc.rec` computes only on a real `Acc.intro`, so a proof by well-founded
+recursion needs one: the compliance subset's `PFun.fixInduction_spec`). At `c2f5c57` no premise is
+left real, which is the case `transparent = []`.
 @clause MC.SRC.02
-@upstream scmd-bench-v2@c2f5c57:scmdb/stages/roundtrip.py
-@upstream scmd-bench-v2@c2f5c57:docs/FORMAT.md -/
+@upstream scmd-bench-v2@6755c9d:scmdb/stages/roundtrip.py
+@upstream scmd-bench-v2@adbe6e2:docs/FORMAT.md -/
 def Roundtrip (T : TT) (E : T.Env) (r : ScmdbRow T) : Prop :=
-  T.checks (T.axiomatize E (· ∈ r.premises)) r.gold r.target
+  T.checks (T.axiomatize E (fun c => c ∈ r.premises ∧ c ∉ r.transparent)) r.gold r.target
 
 /-- The premise partition: every constant the gold term cites is a premise or ambient. The reader
 re-derives it (`premise_partition_rederived`, `references_rederived`).
@@ -525,33 +574,37 @@ def PremisesOfTerm (T : TT) (A : T.Const → Prop) (r : ScmdbRow T) : Prop :=
   ∀ c ∈ T.refs r.gold, c ∈ r.premises ∨ A c
 
 /-- A view's BASE holds every premise, and its other slots (the distractors) are not cited by the
-gold proof.
+gold proof. A corpus_v5d view does not promise the first half: its BASE is the text's depth-1 set,
+so a premise the gold term reaches with no written name is not in it (`OracleAccepts`).
 @clause MC.SRC.04
 @enforced tests/unit/test_data_distractors.py::test_no_drawn_distractor_is_a_gold_dependency_or_the_target -/
 def ViewCovers (T : TT) (r : ScmdbRow T) : Prop :=
   (∀ c ∈ r.premises, c ∈ r.base) ∧ ∀ c, c ∈ r.base → c ∉ r.premises → c ∉ T.refs r.gold
 
-/-- A scmdb row is sufficient in the hypothesis-style sense given its roundtrip certificate, its
-premise partition and a view that covers it. Reducing the distractors to axioms as well is
-harmless, because the gold proof never cites them.
+/-- A scmdb row is sufficient in the hypothesis-style sense, keeping its `transparent` premises
+real, given its roundtrip certificate, its premise partition and a view that covers it. Reducing
+the distractors to axioms as well is harmless, because the gold proof never cites them. The
+roundtrip only ever leaves a premise real (`htp`).
 @serves MC.SRC.02
 @headline -/
 theorem scmdb_row_sufficient (T : TT) (E : T.Env) (A : T.Const → Prop) (r : ScmdbRow T)
-    (hrt : Roundtrip T E r) (hpt : PremisesOfTerm T A r) (hv : ViewCovers T r) :
-    SufficientHyp T E r.target r.base A := by
+    (hrt : Roundtrip T E r) (hpt : PremisesOfTerm T A r) (hv : ViewCovers T r)
+    (htp : ∀ c ∈ r.transparent, c ∈ r.premises) :
+    SufficientHypKeeping T E r.target r.base r.transparent A := by
   refine ⟨r.gold, ?_, fun c hc => (hpt c hc).imp_left (hv.1 c)⟩
   have h := T.axiomatize_unused (Q := fun c => c ∈ r.base ∧ c ∉ r.premises)
     (fun c hq => hv.2 c hq.1 hq.2) hrt
-  have hP : (fun c => c ∈ r.premises ∨ (c ∈ r.base ∧ c ∉ r.premises)) = (· ∈ r.base) := by
+  have hP : (fun c => (c ∈ r.premises ∧ c ∉ r.transparent) ∨ (c ∈ r.base ∧ c ∉ r.premises)) =
+      (fun c => c ∈ r.base ∧ c ∉ r.transparent) := by
     funext c
     apply propext
     constructor
-    · rintro (hp | ⟨hb, _⟩)
-      · exact hv.1 c hp
-      · exact hb
-    · intro hb
+    · rintro (⟨hp, ht⟩ | ⟨hb, hp⟩)
+      · exact ⟨hv.1 c hp, ht⟩
+      · exact ⟨hb, fun ht => hp (htp c ht)⟩
+    · rintro ⟨hb, ht⟩
       by_cases hp : c ∈ r.premises
-      · exact Or.inl hp
+      · exact Or.inl ⟨hp, ht⟩
       · exact Or.inr ⟨hb, hp⟩
   rw [hP] at h
   exact h
@@ -605,22 +658,37 @@ structure Release (T : TT) where
   inputs : ReleaseInputs
   roundtrip_green : inputs.roundtripOk = true → ∀ r ∈ rows, Roundtrip T env r
   validate_green : inputs.validateOk = true → ∀ r ∈ rows, PremisesOfTerm T ambient r
+  /-- The roundtrip leaves only premises real: each retry drops one premise, or all of them, from
+  the axiomatised list. -/
+  transparent_premises : inputs.roundtripOk = true → ∀ r ∈ rows, ∀ c ∈ r.transparent, c ∈ r.premises
 
 /-- What a published release buys the trainer. Every row of a view that covers its premises is
-sufficient in both senses: the hypothesis-style one by the certificates, and the verifier's by
-weakening.
+sufficient in both senses: the hypothesis-style one by the certificates, with its `transparent`
+premises kept real, and the verifier's by weakening.
 @serves MC.SRC.01
 @serves MC.SRC.05
 @headline -/
 theorem release_sufficient (T : TT) (rel : Release T) (hpub : release rel.inputs = .ok ())
     (hview : ∀ r ∈ rel.rows, ViewCovers T r) :
-    ∀ r ∈ rel.rows, SufficientHyp T rel.env r.target r.base rel.ambient ∧
+    ∀ r ∈ rel.rows, SufficientHypKeeping T rel.env r.target r.base r.transparent rel.ambient ∧
       Sufficient T rel.env r.target r.base rel.ambient := by
   intro r hr
   obtain ⟨hv, hrt, _⟩ := (release_ok_iff rel.inputs).mp hpub
   have h := scmdb_row_sufficient T rel.env rel.ambient r (rel.roundtrip_green hrt r hr)
-    (rel.validate_green hv r hr) (hview r hr)
-  exact ⟨h, hyp_implies_full h⟩
+    (rel.validate_green hv r hr) (hview r hr) (rel.transparent_premises hrt r hr)
+  exact ⟨h, hyp_keeping_implies_full h⟩
+
+/-- A covered row the all-axiom check accepted (no premise kept real) is sufficient in exactly
+the hypothesis-style sense whitepaper §3 v1.2 poses. That is every row of the compliance subset
+but one.
+@serves MC.SRC.02 -/
+theorem release_sufficient_hyp (T : TT) (rel : Release T) (hpub : release rel.inputs = .ok ())
+    (hview : ∀ r ∈ rel.rows, ViewCovers T r) :
+    ∀ r ∈ rel.rows, r.transparent = [] → SufficientHyp T rel.env r.target r.base rel.ambient := by
+  intro r hr h0
+  have h := (release_sufficient T rel hpub hview r hr).1
+  rw [h0] at h
+  exact keeping_nil_iff.mp h
 
 /-- scmd-bench-v2's roles partition every constant. Declared-ambient constants (by exact name) are
 ambient; Prop-typed constants that are neither projections nor instances are premises; everything
@@ -703,16 +771,22 @@ forbids name keys.
 def KeyedByPosition {R K : Type} (rows : List R) (key : R → K) : Prop :=
   (rows.map key).Nodup
 
-/-! ### Planned: draft amendment row 7, the tokenizer-agnostic database and its views -/
+/-! ### Amendment row 7: the tokenizer-agnostic database and its views
 
-/-- Draft row 7 (not in force): the corpus becomes a scmdb release pinned by `database_id`, which
-folds no tokenizer, and a training set becomes a view. `view_id` folds the database, the
-tokenizer, the geometry, the view and split specs and the view code. A view refuses every database
-but its pinned one.
+Adopted 2026-10-01 on `corpus/v5d-view` (`97ce141`), not on `corpus/constitution`, which still
+carries the draft (`2ad62f5`). Neither branch is merged. -/
+
+/-- Row 7: the corpus is a scmdb release pinned by `database_id`, which folds no tokenizer, and a
+training set is a view. `view_id` folds the database, the tokenizer, the view spec (geometry
+included), the split spec's bytes and a digest of the view code and the vendored reader
+(`scmd/data/view/spec.py::view_id`). A view build refuses every database but its pinned one
+(`ViewBuilder.__init__`, NC-14). Row 7(iv)'s other half, a run refusing a shard whose `view_id`
+differs from its config's, is not built: the run records `view_id` and compares the universe
+sidecar's bytes, and no config names a `view_id` (CF-34).
 @clause MC.SRC.11
-@planned row 7 of the corpus constitution, drafted 2026-09-29
-@branch corpus/constitution@2ad62f5:doc/v5d-rulings-DRAFT-2026-09-29.md state=draft
-@see CF-33 -/
+@branch corpus/v5d-view@97ce141:doc/corpus-constitution.md state=partial
+@see CF-33
+@see CF-34 -/
 structure ViewSpec where
   databaseId : Common.Digest
   tokenizerId : Common.Digest
@@ -725,13 +799,64 @@ structure ViewSpec where
 def ViewPinsDatabase {α : Type} (build : ViewSpec → Common.Digest → Except String α) : Prop :=
   ∀ v d, d ≠ v.databaseId → ∃ e, build v d = .error e
 
+/-- A corpus_v5d view's evidence that a row is sufficient: its gold oracle, as a hypothesis on the
+row. The view's BASE is the text's depth-1 set, every constant a denoting reference span of the
+statement or proof names, plus distractors (`scmd/data/view/build.py::gold_of`). It is not the
+release row's `premises`.
+The oracle has three conditions:
+1. Lean accepts the decoded gold against the decoded target in the declaration's own scope, at the
+   database's pin. That is scmd-bench's `scmdb rowcheck`, spawned by `scmd.lean.v5d_oracle` (CF-03).
+2. Every reference token resolves to its constant.
+3. Every constant the text denotes is at a reference token, or is the target itself.
+What the elaborated term reaches with no written name records no denoting occurrence: an instance,
+or a lemma `simp` found by itself. Article 3's term half reports that surplus and does not require
+it in BASE. Here it is `S`, with a recursive call to the target counted in it.
+Measured, not proved: all 5,172 rows of an ms16k view of the compliance subset (database
+`43a60b63…`) passed (`corpus/v5d-view`'s `reports/gaps/S43d.json`). The pinned 1,000 of `[S43d]`
+wait for the full database.
+@clause MC.SRC.12
+@branch corpus/v5d-view@71bd7ef:scmd/data/view/oracle.py state=live-subset
+@see CF-03 -/
+def OracleAccepts (T : TT) (E : T.Env) (A S : T.Const → Prop) (r : Row T) : Prop :=
+  T.checks E r.gold r.target ∧ ∀ c ∈ T.refs r.gold, c ∈ r.base ∨ A c ∨ S c
+
+/-- What the oracle buys a view row: the verifier's sufficiency, with the surplus counted as
+ambient. It is the as-built path's shape (`records_sufficient_of_oracle`), with the boundary read
+from the text, and it is weaker than `release_sufficient`: no axiom is involved.
+@serves MC.SRC.12
+@headline -/
+theorem view_sufficient_of_oracle (T : TT) (E : T.Env) (A S : T.Const → Prop) (r : Row T)
+    (ho : OracleAccepts T E A S r) : Sufficient T E r.target r.base (fun c => A c ∨ S c) :=
+  ⟨r.gold, ho.1, ho.2⟩
+
+/-- The surplus is load-bearing, so the view does not inherit `release_sufficient`. Suppose a
+gold proof reaches premise `1` with no written name. Its view row has an empty BASE and passes
+the oracle. It does not cover the release row, whose premises hold `1`. And it is not sufficient
+under `A` alone.
+@serves MC.SRC.12
+@serves MC.SRC.04
+@headline -/
+theorem cex_view_surplus :
+    OracleAccepts Toy true (fun _ => False) (· = 1) ⟨[2], [], [1]⟩ ∧
+      ¬ ViewCovers Toy { target := [2], base := [], gold := [1], premises := [1] } ∧
+      ¬ Sufficient Toy true [2] [] (fun _ => False) := by
+  refine ⟨⟨⟨2, rfl, Or.inr ⟨rfl, by simp, rfl⟩⟩, by simp⟩, fun hv => by simpa using hv.1 1, ?_⟩
+  rintro ⟨π, ⟨g, hτ, hg⟩, hr⟩
+  simp at hτ
+  subst hτ
+  rcases hg with hg | ⟨_, h1, _⟩
+  · have := hr 2 hg; simp at this
+  · have := hr 1 h1; simp at this
+
 end Source
 
 /-! ## Constitution — the corpus constitution's thirteen articles
 
-Ratified on the unmerged branch `corpus/constitution`: amendment rows 1–6 are in force, and row 7
-is a draft (`Source.ViewSpec`). The articles bind the corpus a builder produces and every view of
-it. Each `state=` is the branch's own enforcement map. -/
+Ratified on the unmerged branch `corpus/constitution`, where amendment rows 1–6 are in force and
+row 7 is a draft. The unmerged branch `corpus/v5d-view` merged it and adopted row 7 (`97ce141`,
+`Source.ViewSpec`), so rows 1–7 are in force there. The articles bind the corpus a builder produces
+and every view of it. Each `state=` is that branch's own enforcement map, and an article whose
+state differs on the two branches carries one `@branch` per branch. -/
 
 namespace Constitution
 
@@ -744,10 +869,14 @@ structure Subject (C : Type) where
   declaredAmbient : C → Prop
 
 /-- Article 1. Constants are references, never names: every occurrence is one token — a pointer to
-a BASE slot, or a declared-ambient constant's own token.
+a BASE slot, or a declared-ambient constant's own token. Since row 7 it holds at two levels: in a
+database one occurrence is one reference span, and in a view one span is one token. On the
+compliance subset's database the strict check is `xfail(strict)` on three recorded gaps
+(GAP-M2-036…038, `corpus/v5d-view`'s ledger), and the view refuses the rows they touch.
 @clause MC.CON.01
 @branch corpus/constitution@44159e5:doc/corpus-constitution.md state=live
-@see CF-32 -/
+@see CF-32
+@branch corpus/v5d-view@535f8b0:doc/corpus-constitution.md state=live-subset -/
 def art1 {C : Type} (s : Subject C) : Prop :=
   ∀ c ∈ s.occurrences, c ∈ s.base ∨ s.declaredAmbient c
 
@@ -756,6 +885,7 @@ Nothing is ambient by default, by module path or by host config. The evaluator's
 makes every non-`Mathlib.` constant ambient by module prefix (CF-30).
 @clause MC.CON.02
 @branch corpus/constitution@44159e5:doc/corpus-constitution.md state=live-subset
+@branch corpus/v5d-view@535f8b0:doc/corpus-constitution.md state=live-subset
 @violated CF-30 -/
 def art2 {C : Type} (ambient : C → Prop) (declared : List C) : Prop :=
   ∀ c, ambient c ↔ c ∈ declared
@@ -787,16 +917,21 @@ theorem art3_makes_art1_total {C : Type} (s : Subject C)
   · exact Or.inl (h3 c (hocc c hc) ha)
 
 /-- Article 4. Locals are canonical: binders are renamed `x₀, x₁, …` and hypotheses `h₀, h₁, …`,
-in order of first binding, and the renamed proof must still elaborate. Deferred to corpus_v5d.
+in order of first binding, and the renamed proof must still elaborate. Row 4 deferred it to
+corpus_v5d, the first corpus built under it. scmd-bench's elab pass renames every printed binder,
+and its row check refuses a row whose canonical form does not elaborate.
 @clause MC.CON.05
-@branch corpus/constitution@44159e5:doc/corpus-constitution.md state=deferred -/
+@branch corpus/constitution@44159e5:doc/corpus-constitution.md state=deferred
+@branch corpus/v5d-view@535f8b0:doc/corpus-constitution.md state=live-subset -/
 def art4 (locals : List String) (canonical : Nat → String) : Prop :=
   ∀ i (h : i < locals.length), locals[i] = canonical i
 
 /-- Article 5. Every input that decides a row is an input of the corpus: it is named in a committed
 spec, folds into `corpus_id`, and a consumer refuses an artifact recorded under another digest.
 @clause MC.CON.06
-@branch corpus/constitution@44159e5:doc/corpus-constitution.md state=partial -/
+@branch corpus/constitution@44159e5:doc/corpus-constitution.md state=partial
+@branch corpus/v5d-view@535f8b0:doc/corpus-constitution.md state=partial
+@see CF-34 -/
 def art5 (deciding folded : List String) : Prop :=
   ∀ x ∈ deciding, x ∈ folded
 
@@ -876,9 +1011,11 @@ inductive InClosure {D : Type} (g : D → List D) : Nat → D → D → Prop
 
 /-- Article 12. The corpus is a database of declarations with its reference graph stored, so the
 depth-`k` closure of any row is a query that needs no Lean. A training set is a view whose BASE
-carries the target's depth-1 references minus `A`.
+carries the target's depth-1 references minus `A`. On `corpus/v5d-view` both halves are built, in
+scmdb/4 and in the view (`gold_of`), and the LeanDLLM tests the Article names are not written.
 @clause MC.CON.13
 @branch corpus/constitution@44159e5:doc/corpus-constitution.md state=not-built
+@branch corpus/v5d-view@535f8b0:doc/corpus-constitution.md state=partial
 @upstream scmd-bench-v2@c2f5c57:reader/scmdb_reader.py::Database.closure -/
 def art12 {D : Type} (g : D → List D) (target : D) (base : List D) (ambient : D → Prop) : Prop :=
   ∀ e, InClosure g 1 target e → e ≠ target → ¬ ambient e → e ∈ base
@@ -904,6 +1041,7 @@ tokenizer was fit to must be certified comment-free by a `fit_text` record on it
 carries one (CF-12).
 @clause MC.CON.14
 @branch corpus/constitution@44159e5:doc/corpus-constitution.md state=live-subset
+@branch corpus/v5d-view@535f8b0:doc/corpus-constitution.md state=live-subset
 @violated CF-12 -/
 def art13 {Tok : Type} (streams : List (List Tok)) (isComment : Tok → Bool) (fitTextStripped : Bool) :
     Prop :=

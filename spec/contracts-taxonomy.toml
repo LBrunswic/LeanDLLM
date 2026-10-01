@@ -34,7 +34,7 @@
 #   3. boilerplate: everything else. Any well-engineered ML or data pipeline states it.
 
 schema = 1
-judged_at = "5280730 (spec unchanged through 06e8588), 2026-09-30, node1"
+judged_at = "5280730 (spec unchanged through 06e8588), 2026-09-30, node1; MC.SRC.02, MC.SRC.04, MC.SRC.11, MC.SRC.12, MC.CON.05, MC.CON.06 and MC.CON.13 re-judged 2026-10-01 against corpus_v5d's branches"
 
 # ── COM · M0: identity and schemas ──────────────────────────────────────────────────────────────
 
@@ -143,7 +143,7 @@ class = "intent"
 also = []
 mode = "normative"
 conformance = ["external"]
-why = "The builder's per-row kernel certificate: the gold term still checks with every premise reduced to an axiom."
+why = "The builder's per-row kernel certificate: the gold term still checks with every premise reduced to an axiom, save those a proof by well-founded recursion needs real (`transparent`, since 6755c9d; 1 row of the compliance subset's 8,355)."
 
 [clause."MC.SRC.03"]
 subject = "the scmdb premise partition"
@@ -163,7 +163,7 @@ class = "intent"
 also = []
 mode = "normative"
 conformance = ["holds", "coverage-gap"]
-why = "It makes a row both solvable and honest: every premise is presented, and no distractor is secretly load-bearing. The cited test checks draws against the deps list on a synthetic pool, never against the proof. 'BASE holds every premise' is untested."
+why = "It makes a row both solvable and honest: every premise is presented, and no distractor is secretly load-bearing. The cited test checks draws against the deps list on a synthetic pool, never against the proof. 'BASE holds every premise' is untested. A corpus_v5d view does not promise that half: its BASE is the text's depth-1 set (MC.SRC.12)."
 
 [clause."MC.SRC.05"]
 subject = "the builder's release gate"
@@ -226,14 +226,24 @@ conformance = ["defect"]
 why = "Key uniqueness is basic data engineering, and the Lean body is identical to MC.CON.10's. The docstring's structural half is not modelled: a run reads M1's records and deps live, so the shard is not self-contained."
 
 [clause."MC.SRC.11"]
-subject = "planned: a tokenizer-free database, and views over it"
+subject = "row 7: a tokenizer-free database, and views over it"
 scope = "repo"
-type = ["identity"]
+type = ["identity", "refusal"]
 class = "structural"
 also = ["intent"]
 mode = "normative"
-conformance = ["planned"]
-why = "Draft row 7 re-cuts the corpus seam into a tokenizer-free database and tokenizer-bound views. The clause is a structure type with no property."
+conformance = ["external", "unguarded-risk"]
+why = "Row 7 re-cuts the corpus seam into a tokenizer-free database and tokenizer-bound views, adopted on corpus/v5d-view. The Lean states only that a view build refuses a foreign database. The run half, refusing a shard whose view_id differs from the config's, is not built (CF-34)."
+
+[clause."MC.SRC.12"]
+subject = "a v5d view row's gold oracle"
+scope = "corpus"
+type = ["soundness", "statistical"]
+class = "intent"
+also = []
+mode = "normative"
+conformance = ["holds-sampled", "external"]
+why = "The evidence a view row carries, since its BASE is read from the text and the release's kernel certificate does not reach it (cex_view_surplus). It passed on every row of the compliance subset's view, it is pre-registered on a pinned 1,000 of the full database, and it is proved for no row."
 
 # ── CON · the corpus constitution (branch corpus/constitution) ──────────────────────────────────
 
@@ -284,8 +294,8 @@ type = ["shape"]
 class = "intent"
 also = []
 mode = "normative"
-conformance = ["planned", "external"]
-why = "Local names become positional, which extends the anonymisation decision to binders. Deferred to corpus_v5d."
+conformance = ["external"]
+why = "Local names become positional, which extends the anonymisation decision to binders. Deferred to corpus_v5d by row 4 and built there: the database renames every binder, and its row check refuses a row the rename breaks."
 
 [clause."MC.CON.06"]
 subject = "Article 5: every row-deciding input is folded"
@@ -295,7 +305,7 @@ class = "boilerplate"
 also = []
 mode = "normative"
 conformance = ["external"]
-why = "Every input that decides a row is named and hashed. This is standard reproducibility practice, codified as an article."
+why = "Every input that decides a row is named and hashed. This is standard reproducibility practice, codified as an article. On corpus/v5d-view a run compares no view_id (CF-34)."
 
 [clause."MC.CON.07"]
 subject = "Article 6: refuse, never default"
@@ -365,7 +375,7 @@ class = "structural"
 also = ["intent"]
 mode = "normative"
 conformance = ["external"]
-why = "An architecture statement: the corpus is a stored reference graph, and a training set is a query over it."
+why = "An architecture statement: the corpus is a stored reference graph, and a training set is a query over it. Built in scmdb/4 and in the v5d view, on an unmerged branch."
 
 [clause."MC.CON.14"]
 subject = "Article 13: comments are not data"

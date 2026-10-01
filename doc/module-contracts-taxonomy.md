@@ -2,7 +2,7 @@
 
 Generated from `spec/SCMDContracts.lean` and `spec/contracts-taxonomy.toml` by `python tools/contracts_taxonomy.py --write`. Do not edit this page: `tests/unit/test_contracts_taxonomy.py` fails when it and its inputs disagree. The judgements are in the sidecar; the review that motivates them is `doc/module-contracts-review.md`.
 
-The sidecar was judged at `5280730 (spec unchanged through 06e8588), 2026-09-30, node1`. Its scope, type, class, mode and conformance are judgements. The depth and evidence columns are derived from the spec, so they cannot drift.
+The sidecar was judged at `5280730 (spec unchanged through 06e8588), 2026-09-30, node1; MC.SRC.02, MC.SRC.04, MC.SRC.11, MC.SRC.12, MC.CON.05, MC.CON.06 and MC.CON.13 re-judged 2026-10-01 against corpus_v5d's branches`. Its scope, type, class, mode and conformance are judgements. The depth and evidence columns are derived from the spec, so they cannot drift.
 
 ## The facets
 
@@ -84,9 +84,9 @@ The evidence column is derived from the spec's tags. It lists every executable k
 | class \ depth | P0 | P1 | P2 | P3 | total |
 |---|---:|---:|---:|---:|---:|
 | structural | 2 | 7 | 1 | 4 | 14 |
-| intent | 2 | 13 | 5 | 22 | 42 |
+| intent | 2 | 13 | 5 | 23 | 43 |
 | boilerplate | 1 | 27 | 5 | 5 | 38 |
-| **total** | 5 | 47 | 11 | 31 | **94** |
+| **total** | 5 | 47 | 11 | 32 | **95** |
 
 | scope \ class | structural | intent | boilerplate | total |
 |---|---:|---:|---:|---:|
@@ -95,13 +95,13 @@ The evidence column is derived from the spec's tags. It lists every executable k
 | seam | 1 | 4 | 5 | 10 |
 | unit | · | 16 | 13 | 29 |
 | artifact | · | 2 | 12 | 14 |
-| corpus | · | 12 | 3 | 15 |
+| corpus | · | 13 | 3 | 16 |
 | run | 2 | 1 | 3 | 6 |
 | experiment | · | 4 | · | 4 |
 | config | · | · | 1 | 1 |
 | system | 3 | · | · | 3 |
 | process | · | · | 1 | 1 |
-| **total** | 14 | 42 | 38 | **94** |
+| **total** | 14 | 43 | 38 | **95** |
 
 | primary type \ class | structural | intent | boilerplate | total |
 |---|---:|---:|---:|---:|
@@ -114,16 +114,16 @@ The evidence column is derived from the spec's tags. It lists every executable k
 | refusal | · | 2 | 5 | 7 |
 | determinism | · | 1 | 3 | 4 |
 | symmetry | · | 3 | · | 3 |
-| soundness | 1 | 10 | 1 | 12 |
+| soundness | 1 | 11 | 1 | 13 |
 | coverage | 1 | 6 | 3 | 10 |
 | statistical | · | · | 1 | 1 |
 | termination | · | · | 1 | 1 |
-| **total** | 14 | 42 | 38 | **94** |
+| **total** | 14 | 43 | 38 | **95** |
 
 | primary conformance \ class | structural | intent | boilerplate | total |
 |---|---:|---:|---:|---:|
 | holds | 3 | 22 | 16 | 41 |
-| holds-sampled | · | 2 | 1 | 3 |
+| holds-sampled | · | 3 | 1 | 4 |
 | holds-unchecked | 2 | 4 | 4 | 10 |
 | unguarded-risk | 1 | · | 2 | 3 |
 | defect | 1 | 3 | 9 | 13 |
@@ -131,9 +131,8 @@ The evidence column is derived from the spec's tags. It lists every executable k
 | doc-drift | · | · | 2 | 2 |
 | decision-pending | 1 | 2 | · | 3 |
 | coverage-gap | · | 1 | 1 | 2 |
-| external | 2 | 7 | 3 | 12 |
-| planned | 1 | 1 | · | 2 |
-| **total** | 14 | 42 | 38 | **94** |
+| external | 3 | 8 | 3 | 14 |
+| **total** | 14 | 43 | 38 | **95** |
 
 | evidence \ class | structural | intent | boilerplate | total |
 |---|---:|---:|---:|---:|
@@ -146,8 +145,8 @@ The evidence column is derived from the spec's tags. It lists every executable k
 | test | 3 | 15 | 18 | 36 |
 | code only | 3 | 5 | 11 | 19 |
 | prose | 2 | 1 | · | 3 |
-| external | 4 | 10 | 4 | 18 |
-| **total** | 14 | 42 | 38 | **94** |
+| external | 4 | 11 | 4 | 19 |
+| **total** | 14 | 43 | 38 | **95** |
 
 ## Structural clauses (14)
 
@@ -155,9 +154,9 @@ The evidence column is derived from the spec's tags. It lists every executable k
 |---|---|---|---|---|---|---|---|---|
 | `MC.COM.05` | M1 owns the Lean runtime | package | dependency | — | P1 | prose | holds-unchecked | An ownership rule: exactly one package may start Lean. It holds today by scan (no subprocess outside scmd/lean starts lake, lean or the REPL), but it is prose-only and nothing executable checks it. |
 | `MC.SRC.05` | the builder's release gate | repo | order, refusal | intent | P3 | external | external | The hand-off protocol by which one repository publishes data to the other. Its 'constitutional' precondition carries intent. |
-| `MC.SRC.11` | planned: a tokenizer-free database, and views over it | repo | identity | intent | P0 | external | planned | Draft row 7 re-cuts the corpus seam into a tokenizer-free database and tokenizer-bound views. The clause is a structure type with no property. |
+| `MC.SRC.11` | row 7: a tokenizer-free database, and views over it | repo | identity, refusal | intent | P0 | external | external, unguarded-risk | Row 7 re-cuts the corpus seam into a tokenizer-free database and tokenizer-bound views, adopted on corpus/v5d-view. The Lean states only that a view build refuses a foreign database. The run half, refusing a shard whose view_id differs from the config's, is not built (CF-34). |
 | `MC.CON.09` | Article 8: one admissibility contract on both sides of training | system | soundness | intent | P1 | external | decision-pending, external | A relationship between two modules: the corpus builder and the evaluator must share one boundary and one A. Today there are three As (CF-30). |
-| `MC.CON.13` | Article 12: a database of declarations; training sets are views | repo | identity | intent | P2 | external | external | An architecture statement: the corpus is a stored reference graph, and a training set is a query over it. |
+| `MC.CON.13` | Article 12: a database of declarations; training sets are views | repo | identity | intent | P2 | external | external | An architecture statement: the corpus is a stored reference graph, and a training set is a query over it. Built in scmdb/4 and in the v5d view, on an unmerged branch. |
 | `MC.TOK.07` | M4 does not import M1 | package | dependency | — | P1 | prose | dependency-breach | A dependency direction. The breach is wider than CF-09 says: tok/cli.py imports scmd.lean eight more times (see the review's import graph). |
 | `MC.ARC.09` | M3 imports neither M1, M2 nor M4 | package | dependency | — | P1 | test | holds | A dependency direction. It holds: the measured graph shows scmd.model importing scmd.common only. Only the M1 half is tested (CF-16). |
 | `MC.TRN.01` | the run lifecycle | run | order | intent | P3 | test + order | holds | It orders the hand-offs between modules: M2's vocabulary contract, M5's GPU lease, provenance, then the store. Vocabulary-before-lease is GAP-RUNS-016's repair. |
@@ -168,7 +167,7 @@ The evidence column is derived from the spec's tags. It lists every executable k
 | `MC.SYS.01` | a compatible pipeline | system | identity | intent | P3 | code only | unguarded-risk | It composes the seams: tokenizer, shard, model and checkpoint must be bound to one another. The geometry limb is unchecked (CF-08), and a mismatch is silent misuse, not an error. |
 | `MC.SYS.02` | who guarantees an emitted pointer names a BASE premise | system | functional | intent | P3 | code only | holds-unchecked | A division of labour: the model constrains support (heads.py:171 for absent slots, 206-211 for <mask>), the sampler commits within it, and the renderer names the slot. PointerError backstops pointers only: render drops a <mask> id silently (render.py DROPPED), and guidance breaks the support constraint (see MC.SMP.03). |
 
-## Intent clauses (42)
+## Intent clauses (43)
 
 | id | subject | scope | type | also | depth | evidence | conformance | why |
 |---|---|---|---|---|---|---|---|---|
@@ -178,16 +177,17 @@ The evidence column is derived from the spec's tags. It lists every executable k
 | `MC.KER.01` | sufficiency as the verifier checks it | corpus | soundness | — | P3 | gate + measured | holds-sampled | It defines the task: some proof cites only BASE and A. For the corpus it is measured by the 200-target gold oracle, not established per row. |
 | `MC.KER.02` | hypothesis-style sufficiency (whitepaper §3 v1.2) | corpus | soundness | — | P3 | prose | decision-pending, external | The whitepaper's form of the task. The builder certifies it, and the verifier elaborates a different substrate (CF-31), so which one is the contract is a ruling. The whitepaper disagrees with itself: §3 poses it, and §7.1 calls the fork open. |
 | `MC.SRC.01` | every row a source hands the trainer is sufficient | seam | soundness | structural | P3 | gate + measured | defect, holds-sampled | The one promise every source makes to the trainer. On the as-built path no per-row check establishes it: the cited guard is the count check that MC.SRC.08 and cex_bookkeeping show buys nothing, and the project's own ledger measures it false on a fraction of rows. |
-| `MC.SRC.02` | the scmdb roundtrip certificate | repo | soundness | — | P3 | external | external | The builder's per-row kernel certificate: the gold term still checks with every premise reduced to an axiom. |
+| `MC.SRC.02` | the scmdb roundtrip certificate | repo | soundness | — | P3 | external | external | The builder's per-row kernel certificate: the gold term still checks with every premise reduced to an axiom, save those a proof by well-founded recursion needs real (`transparent`, since 6755c9d; 1 row of the compliance subset's 8,355). |
 | `MC.SRC.03` | the scmdb premise partition | repo | soundness, coverage | — | P3 | external | external | Every constant the gold term cites is a premise or ambient: the second half of the sufficiency certificate. |
-| `MC.SRC.04` | a view's BASE covers the premises; distractors are never cited | corpus | coverage, soundness | — | P3 | test | holds, coverage-gap | It makes a row both solvable and honest: every premise is presented, and no distractor is secretly load-bearing. The cited test checks draws against the deps list on a synthetic pool, never against the proof. 'BASE holds every premise' is untested. |
+| `MC.SRC.04` | a view's BASE covers the premises; distractors are never cited | corpus | coverage, soundness | — | P3 | test | holds, coverage-gap | It makes a row both solvable and honest: every premise is presented, and no distractor is secretly load-bearing. The cited test checks draws against the deps list on a synthetic pool, never against the proof. 'BASE holds every premise' is untested. A corpus_v5d view does not promise that half: its BASE is the text's depth-1 set (MC.SRC.12). |
 | `MC.SRC.07` | the builder's role partition | repo | functional | — | P0 | external | external | Which constants are premises, vocabulary or ambient decides what the model points at and what it spells. The clause is only the Role type: the rule roleOf is untagged, and no theorem uses it. |
 | `MC.SRC.09` | the S3 gold oracle | corpus | soundness, statistical | — | P3 | gate + measured | holds-sampled | The hypothesis the as-built path's sufficiency rests on. It was measured at 1.000 on 200 targets, and it is proved for no row. |
+| `MC.SRC.12` | a v5d view row's gold oracle | corpus | soundness, statistical | — | P3 | external | holds-sampled, external | The evidence a view row carries, since its BASE is read from the text and the release's kernel certificate does not reach it (cex_view_surplus). It passed on every row of the compliance subset's view, it is pre-registered on a pinned 1,000 of the full database, and it is proved for no row. |
 | `MC.CON.01` | Article 1: a constant is one token | corpus | shape | — | P3 | external | external | Constants are references, never names. This representation choice turns premise selection into a pointer decision. |
 | `MC.CON.02` | Article 2: A is declared by exact name | corpus | soundness | — | P1 | external | decision-pending, external | It fixes the ambient theory. Three definitions of A exist today (CF-30), and choosing one is a ruling. |
 | `MC.CON.03` | Article 3: BASE carries the boundary minus A | corpus | coverage | — | P3 | external | external | It is what makes Article 1 total (art3_makes_art1_total). |
 | `MC.CON.04` | Article 3: the kernel term's references are recorded | corpus | coverage | — | P1 | external | external | It records the term-level boundary beside the source-level one. Its surplus is reported, not required. |
-| `MC.CON.05` | Article 4: canonical locals | corpus | shape | — | P1 | external | planned, external | Local names become positional, which extends the anonymisation decision to binders. Deferred to corpus_v5d. |
+| `MC.CON.05` | Article 4: canonical locals | corpus | shape | — | P1 | external | external | Local names become positional, which extends the anonymisation decision to binders. Deferred to corpus_v5d by row 4 and built there: the database renames every binder, and its row check refuses a row the rename breaks. |
 | `MC.CON.12` | Article 11: every slot is true | corpus | soundness | — | P3 | external | external | A false slot trivialises every target (false_slot_trivializes), which is why the near-miss tier was withdrawn. |
 | `MC.CON.14` | Article 13: comments are not data | corpus | coverage | — | P1 | external | coverage-gap, external | It decides what the model learns from. The stream half is live; the attestation half fails, because no tokenizer card carries a fit_text record (CF-12). |
 | `MC.TOK.08` | render_proof names the real premise | seam | functional, refusal | structural | P3 | test + gate + measured | holds | Here the model's randomised-name view meets Lean's real names: the opaque-names design lives in this function, and PointerError is the renderer's share of MC.SYS.02. |
@@ -224,7 +224,7 @@ The evidence column is derived from the spec's tags. It lists every executable k
 | `MC.SRC.06` | a release is never overwritten | artifact | identity | — | P2 | external | external | Immutable publication of versioned releases is standard practice. |
 | `MC.SRC.08` | build.py's sufficiency count check *(as-is)* | unit | coverage | — | P3 | code only | defect | This is not a contract. It describes a bookkeeping check (gold slots = deps), and its @violated marks the defect it describes (CF-04). The contract it falls short of is MC.SRC.01 together with Article 6. |
 | `MC.SRC.10` | deps keyed by name; the shard is not self-contained | artifact | identity | structural | P1 | code only | defect | Key uniqueness is basic data engineering, and the Lean body is identical to MC.CON.10's. The docstring's structural half is not modelled: a run reads M1's records and deps live, so the shard is not self-contained. |
-| `MC.CON.06` | Article 5: every row-deciding input is folded | artifact | identity, coverage | — | P1 | external | external | Every input that decides a row is named and hashed. This is standard reproducibility practice, codified as an article. |
+| `MC.CON.06` | Article 5: every row-deciding input is folded | artifact | identity, coverage | — | P1 | external | external | Every input that decides a row is named and hashed. This is standard reproducibility practice, codified as an article. On corpus/v5d-view a run compares no view_id (CF-34). |
 | `MC.CON.07` | Article 6: refuse, never default | corpus | refusal | — | P1 | external | defect, external | Fail-closed construction is good practice. The as-built path defaults a missing deps record to the empty list (CF-04). |
 | `MC.CON.08` | Article 7: every row is accounted for | corpus | coverage | — | P1 | test | coverage-gap, external | Input = emitted + itemised refusals is data accounting. The cited test asserts only that n_dropped is the sum of its counters, which is the property's own definition. Its fixture (0 blocks, 0 emitted, 91 dropped) breaks the clause's identity and still passes. WR-122 found corpus_v3's itemisation 2,037 short. |
 | `MC.CON.10` | Article 9: rows keyed by position | artifact | identity | — | P1 | test | defect, external | The same rule and the same Lean body as MC.SRC.10, filed twice. The split code already obeys it; the deps join does not. |

@@ -113,7 +113,9 @@ _LIFECYCLE = "resolve_device < check_shard_vocab_contract < acquire < build_prov
 _COM05 = ('@clause MC.COM.05\n'
           '@prose plan/P1-lean/objective.md "Nothing else in the repo may spawn one"\n'
           '@prose scmd/lean/__init__.py "Owns every lake/lean/repl subprocess" -/')
-_ROW7 = "@planned row 7 of the corpus constitution, drafted 2026-09-29"
+#: Row 7's clause was the spec's one `@planned` clause until the row was adopted on `corpus/v5d-view`
+#: (2026-10-01). The control now plants both tags on that clause.
+_ROW7 = "@clause MC.SRC.11"
 
 SPEC_CONTROLS = {
     "sorry": (
@@ -178,7 +180,7 @@ SPEC_CONTROLS = {
         _swap(_LIFECYCLE, "acquire < build_provenance < open_run"),
         "is conditional"),
     "planned and enforced at once": (
-        _swap(_ROW7, _ROW7 + "\n@enforced scmd/common/ids.py::corpus_id"),
+        _swap(_ROW7, _ROW7 + "\n@planned row 7\n@enforced scmd/common/ids.py::corpus_id"),
         "a planned clause cannot also be enforced"),
     "a malformed branch tag": (
         _swap("doc/corpus-constitution.md state=live\n@see CF-32",
@@ -208,12 +210,13 @@ def test_a_wrong_toolchain_pin_is_caught():
 
 
 def test_a_finding_no_clause_cites_is_caught_unless_its_row_says_so():
-    row = "| CF-34 | test | a planted finding | — | read | none |\n"
+    # An id the register does not define: a planted row under a real id would be shadowed by it.
+    row = "| CF-98 | test | a planted finding | — | read | none |\n"
     doc = DOC_TEXT.replace("| CF-33 |", row + "| CF-33 |", 1)
     assert doc != DOC_TEXT
-    assert any("CF-34 is cited by no clause" in p for p in _problems(doc_text=doc))
+    assert any("CF-98 is cited by no clause" in p for p in _problems(doc_text=doc))
     exempt = doc.replace("a planted finding", "a planted finding (no clause)", 1)
-    assert not any("CF-34" in p for p in _problems(doc_text=exempt))
+    assert not any("CF-98" in p for p in _problems(doc_text=exempt))
 
 
 def test_a_theorem_the_doc_invents_or_omits_is_caught():
