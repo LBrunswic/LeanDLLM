@@ -275,6 +275,10 @@ span_text_exact_frac = 1.0        # zero tolerance: the REPL is its own oracle h
 # |   |       |                        |                     | AGAINST  | is the ranking key. Zero  |
 # |   |       |                        |                     | SCMD)    | numeric thresholds moved; |
 # |   |       |                        |                     |          | full record above `[S17]` |
+# |   |       |                        |                     |          | A13 (2026-10-01): cond. 3 |
+# |   |       |                        |                     |          | would have read an A-E    |
+# |   |       |                        |                     |          | alphabetical name slice   |
+# |   |       |                        |                     |          | (corpus review, §4.5)     |
 # | 17| S24   | do_not_proceed_if      | + a limb refusing   | never    | THE TRAINING           |
 # |   |       |   (+ rollout_targets_  | a policy trained on | run (no  | DISTRIBUTION WAS       |
 # |   |       |    split, _disjoint)   | the targets the     | driver   | UNPINNED. The block    |
@@ -2686,6 +2690,16 @@ pass1_train_control_report_only = true
 # `[S18]`'s refusal limb is amended in this same commit — pre-registration table row 16 — and the
 # successor evaluation standard for the runs that follow is verified pass@32 (the 2026-08-11
 # decision section in `plan/plan.md`).
+#
+# WHAT CONDITION 3 WOULD HAVE MEASURED, recorded 2026-10-01 (the corpus_v5c review's action A13,
+# `doc/corpus-review-2026-09-28.md` §4.5; nothing here moves). `novel_premises_gap_pp_min` reads
+# the `novel_premises` split. On corpus_v2, where R4's arms were read, that split's held-out set is
+# exactly the FIRST 9,641 of 40,045 eligible names in name order:
+# `ADEInequality.Admissible.one_lt_sumInv` … `Equiv.optionCongr_one`, letters A–E only, 33.6%
+# CategoryTheory. Every eligible theorem ties at rarity 1, so the draw falls back to the name
+# (`scmd/data/splits.py:546-553`, unchanged since S6). Condition 3 therefore measured generalisation
+# to the start of the alphabet, not to novel premises. corpus_v5d's split is a seeded rarity draw
+# with a rank test against exactly this (`[S43d].novel_premises_lexicographic_p_min`).
 [S17]
 module = "gate"
 title = "R4 KILL GATE — pilot x2 at 100 epochs, full eval, five ablations"
