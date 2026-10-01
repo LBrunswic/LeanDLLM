@@ -15,7 +15,18 @@ Then it compares:
 - `view_comment_rows`: rows whose decoded target, proof or slots hold a comment, by LeanDLLM's own
   lexer (`scmd.data.compliance.comment_spans`);
 - `unk_rows`, `unassemblable_rows` (gold over the largest K), the accounting identity, and
-  `gold_slot_universe_equal_frac` (each gold slot against its universe entry, byte for byte).
+  `gold_slot_universe_equal_frac` (each gold slot against its universe entry, byte for byte);
+- report-only:
+  - `collapsed_concepts_per_row`: gold slots whose tokens equal another gold slot's in the same
+    row, so that BASE cannot tell the two constants apart (v5c: `Group` and `CommGroup`);
+  - `train_exact_alpha_dups` and `train_structural_dups`: rows repeating an earlier row's
+    statement-and-proof key, or statement key (text plus the constant each span names). They are
+    counted over the whole view, a superset of training, until a split exists;
+  - `machine_generated_proof_token_frac`: the share of proof tokens in rows from the FLT package
+    (`P2M.*`, `Definitions.*`, `Theorems.*`), which the FLT repository says AI agents produced. It
+    is an upper bound: the few human-attributed FLT modules are not subtracted (the v5c review put
+    them at 0.56%);
+  - `theorem_shim_share`: database rows from `Theorems.*` (the statement-only shims) among all rows.
 """
 from __future__ import annotations
 
@@ -48,10 +59,23 @@ def audit_view(shard_dir: str | Path, layer: Any, tok: Any) -> dict[str, Any]:
     roles: collections.Counter = collections.Counter()
     bad: dict[str, list] = collections.defaultdict(list)
     n_db_rows = 0
+    import hashlib
     pointer_kinds = set((view.get("pointer_kinds") or ["term", "alias"]))
+    seen_full: set[bytes] = set()
+    seen_stmt: set[bytes] = set()
+    n_shim_rows = 0
+    collapsed: list[int] = []
+    proof_tokens = collections.Counter()
+
+    def key(*texts):
+        h = hashlib.blake2b(digest_size=16)
+        for t in texts:
+            h.update(t.text.encode() + b"\0" + repr([(x.start, x.end, x.const_id) for x in t.refs]).encode())
+        return h.digest()
     kmax = max(int(k) for k in (spec.get("geometry") or {}).get("k_choices") or [man.geometry.k_max])
     for row in layer.rows():
         n_db_rows += 1
+        n_shim_rows += row.module.startswith("Theorems.")
         i = want.get(row.const_id)
         if i is None:
             continue
@@ -88,6 +112,16 @@ def audit_view(shard_dir: str | Path, layer: Any, tok: Any) -> dict[str, Any]:
             bad["comment"].append(row.row)
         if unk is not None and any(unk in [int(v) for v in s] for s in (ex["target"], ex["proof"], *ex["premises"])):
             out["unk_rows"] += 1
+        # duplicates over the whole view, collapsed slots within the row, machine-made proof tokens
+        kf, ks = key(row.statement, row.proof), key(row.statement)
+        out["exact_dups"] += kf in seen_full
+        out["structural_dups"] += ks in seen_stmt
+        seen_full.add(kf)
+        seen_stmt.add(ks)
+        slots = collections.Counter(tuple(int(v) for v in p) for p in ex["premises"])
+        collapsed.append(sum(n for n in slots.values() if n > 1))
+        flt = row.module.startswith(("P2M.", "Definitions.", "Theorems."))
+        proof_tokens["flt" if flt else "other"] += len(ex["proof"])
         # gold slots against their universe entries, and their roles
         for c, p in zip(gold, ex["premises"]):
             roles[uni.role_of.get(str(c), "?")] += 1
@@ -113,6 +147,13 @@ def audit_view(shard_dir: str | Path, layer: Any, tok: Any) -> dict[str, Any]:
                                               if out["gold_slots"] else None),
             "accounting_identity": identity, "refusals": refusals,
             "role_composition": dict(sorted(roles.items())),
+            "collapsed_concepts_per_row": {
+                "mean": round(sum(collapsed) / len(collapsed), 6) if collapsed else None,
+                "rows_with_any": sum(1 for c in collapsed if c), "n_rows": len(collapsed)},
+            "train_exact_alpha_dups": out["exact_dups"], "train_structural_dups": out["structural_dups"],
+            "machine_generated_proof_token_frac": (
+                round(proof_tokens["flt"] / sum(proof_tokens.values()), 6) if sum(proof_tokens.values()) else None),
+            "theorem_shim_share": round(n_shim_rows / n_db_rows, 6) if n_db_rows else None,
             "bad": {k: v[:20] for k, v in bad.items()}}
 
 

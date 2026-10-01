@@ -119,7 +119,9 @@ VIEW_KEYS: tuple[str, ...] = (
     "v5d.view_id", "v5d.accounting_identity", "v5d.depth1_in_base_frac",
     "v5d.pointer_without_reference", "v5d.reference_token_violations", "v5d.view_comment_rows",
     "v5d.unk_rows", "v5d.unassemblable_rows", "v5d.gold_slot_universe_equal_frac",
-    "v5d.tokenizer_fit_certified", "v5d.role_composition", "v5d.surface_probe_auc_max")
+    "v5d.tokenizer_fit_certified", "v5d.role_composition", "v5d.surface_probe_auc_max",
+    "v5d.train_exact_alpha_dups", "v5d.train_structural_dups", "v5d.collapsed_concepts_per_row",
+    "v5d.machine_generated_proof_token_frac", "v5d.theorem_shim_share")
 
 
 def view_rows(va: Mapping[str, Any], gate: Mapping[str, Any], src: str) -> list[dict[str, Any]]:
@@ -159,6 +161,25 @@ def view_rows(va: Mapping[str, Any], gate: Mapping[str, Any], src: str) -> list[
                          f"{sp.get('n_rows')} rows: " + ", ".join(f"{k} {v.get('auc')}" for k, v in
                                                                    (sp.get("probes") or {}).items()),
                          ok=m is not None and m <= float(gate["surface_probe_auc_max"])))
+    if "train_exact_alpha_dups" in va:
+        n = int(va["train_exact_alpha_dups"])
+        rows.append(_row("v5d.train_exact_alpha_dups", n, f"<= {gate['train_exact_alpha_dups_max']}",
+                         "exact", f"{src}; over the WHOLE view (a superset of training) until a split exists",
+                         ok=n <= int(gate["train_exact_alpha_dups_max"])))
+    # literal keys, never an f-string template: `tools/measure/gate_key_producers.py` reads a
+    # template as producing every key it matches, so one built from this stage's namespace prefix
+    # and a loop variable would bless every [S43d] key, the unproduced ones included
+    for row_key, key, what in (
+            ("v5d.train_structural_dups", "train_structural_dups",
+             "rows repeating an earlier row's statement, over the whole view"),
+            ("v5d.collapsed_concepts_per_row", "collapsed_concepts_per_row",
+             "gold slots whose tokens equal another gold slot's in the same row"),
+            ("v5d.machine_generated_proof_token_frac", "machine_generated_proof_token_frac",
+             "proof tokens in rows from the FLT package (AI-produced per its README); an upper bound"),
+            ("v5d.theorem_shim_share", "theorem_shim_share",
+             "database rows from Theorems.* (statement-only shims)")):
+        if key in va:
+            rows.append(_row(row_key, va[key], f"report-only: {what}", "—", src))
     if "role_composition" in va:
         rows.append(_row("v5d.role_composition", va["role_composition"],
                          "report-only: gold slots by database role", "—", src))

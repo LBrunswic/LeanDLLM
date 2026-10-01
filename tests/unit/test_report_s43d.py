@@ -82,7 +82,10 @@ VIEW = {"view_id": "v" * 64, "database_id": "a" * 64, "n_rows": 10,
         "role_composition": {"premise": 7, "definition": 3},
         "tokenizer": {"key": "t", "fit_violation": None},
         "surface_probes": {"max_separation": 0.52, "epoch": 99, "seed": 0, "n_rows": 20000,
-                           "probes": {"slot_len": {"auc": 0.48}}}}
+                           "probes": {"slot_len": {"auc": 0.48}}},
+        "train_exact_alpha_dups": 0, "train_structural_dups": 3,
+        "collapsed_concepts_per_row": {"mean": 0.1, "rows_with_any": 1, "n_rows": 10},
+        "machine_generated_proof_token_frac": 0.9, "theorem_shim_share": 0.3}
 
 
 def view_rows_for(va):
@@ -112,6 +115,7 @@ def test_each_view_bound_fails_on_its_own_measurement():
         (lambda a: a.update(gold_slot_universe_equal_frac=0.5), "v5d.gold_slot_universe_equal_frac"),
         (lambda a: a["tokenizer"].update(fit_violation="no fit_text"), "v5d.tokenizer_fit_certified"),
         (lambda a: a["surface_probes"].update(max_separation=0.56), "v5d.surface_probe_auc_max"),
+        (lambda a: a.update(train_exact_alpha_dups=1), "v5d.train_exact_alpha_dups"),
     ]
     for mutate, key in cases:
         a = copy.deepcopy(VIEW)
