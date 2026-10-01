@@ -1,0 +1,1006 @@
+# The taxonomy of `spec/SCMDContracts.lean`'s clauses: one row per clause id.
+#
+# These are JUDGEMENTS. `tools/contracts_taxonomy.py` checks every row against the spec, and
+# renders `doc/module-contracts-taxonomy.md` from this file and the spec together. Two facets are
+# derived there rather than judged here, so they are not in this file: `depth` (how much the Lean
+# adds) and `evidence` (what the tree runs to check the clause). The review that motivates the
+# facets is `doc/module-contracts-review.md`.
+#
+# Each row has these fields:
+#   subject      what the clause is about, in a few words
+#   scope        repo | package | seam | unit | artifact | corpus | run | experiment | config |
+#                system | process
+#   type         a list, primary first: shape | identity | version | dependency | order |
+#                functional | refusal | determinism | symmetry | soundness | coverage |
+#                statistical | termination
+#   class        structural | intent | boilerplate. The rules below decide it.
+#   also         any other class the clause carries (a list, possibly empty)
+#   mode         normative (what must hold) | as-is (it models the code's current behaviour,
+#                defect included)
+#   conformance  the state of the code at 5280730, a list with the primary first. It splits the
+#                spec's single `violated` status into kinds: holds | holds-sampled |
+#                holds-unchecked | wrong-guard | unguarded-risk | defect | dependency-breach |
+#                doc-drift | decision-pending | coverage-gap | external | planned
+#   why          one sentence: why the class, and anything the clause's Lean leaves out
+#
+# THE CLASS RULE. Apply these in order; the first that fits decides.
+#   1. structural: the clause's content is a relationship between modules or repositories, and it
+#      stays so with every value in it replaced by an opaque token. Relationships include
+#      ownership, dependency direction, dataflow, division of labour, hand-off order and seam
+#      composition.
+#   2. intent: a pipeline without SCMD's claims (C1-C3), risk register (R1-R11) or task definition
+#      would state it differently, or not at all. The task definition covers sufficiency, BASE, A,
+#      pointers, randomised names and matched arms.
+#   3. boilerplate: everything else. Any well-engineered ML or data pipeline states it.
+
+schema = 1
+judged_at = "5280730 (spec unchanged through 06e8588), 2026-09-30, node1"
+
+# ── COM · M0: identity and schemas ──────────────────────────────────────────────────────────────
+
+[clause."MC.COM.01"]
+subject = "readers of every versioned artifact"
+scope = "artifact"
+type = ["version", "refusal"]
+class = "boilerplate"
+also = []
+mode = "normative"
+conformance = ["holds", "coverage-gap"]
+why = "Refusing an unknown schema major is ordinary versioned-format discipline, nothing SCMD-specific. The cited require_schema is on neither the shard reader's path nor the test's; only the manifest's inline check at major + 1 is exercised."
+
+[clause."MC.COM.02"]
+subject = "schema evolution within a major"
+scope = "artifact"
+type = ["version"]
+class = "boilerplate"
+also = []
+mode = "normative"
+conformance = ["holds", "coverage-gap"]
+why = "Additive-only evolution is schema hygiene. The Lean models only that fields are never removed. The cited golden test is a tripwire that fires on any change, bump or no bump. The on-disk dtype (uint16, hard-coded in shard.py) lies outside it."
+
+[clause."MC.COM.03"]
+subject = "corpus_id folds every row-deciding input"
+scope = "artifact"
+type = ["identity"]
+class = "intent"
+also = ["boilerplate"]
+mode = "normative"
+conformance = ["holds", "coverage-gap"]
+why = "Content addressing is boilerplate. The intent is the decision that the tokenizer and the ambient theory are part of the task's identity, which row 7 contests (CF-33). The Lean states injectivity, which is stronger than the single-input sensitivity the test checks."
+
+[clause."MC.COM.04"]
+subject = "two arms saw the same data"
+scope = "experiment"
+type = ["identity"]
+class = "intent"
+also = []
+mode = "normative"
+conformance = ["holds-unchecked", "coverage-gap"]
+why = "The matched-data rule is the comparison design behind the AR-vs-diffusion claim: two arms compare only on the same tokenizer, corpus and shard. The cited test records the identities and never compares two arms' identities. The three-identity diff exists, uncited, at report/s16.py:142."
+
+[clause."MC.COM.05"]
+subject = "M1 owns the Lean runtime"
+scope = "package"
+type = ["dependency"]
+class = "structural"
+also = []
+mode = "normative"
+conformance = ["holds-unchecked"]
+why = "An ownership rule: exactly one package may start Lean. It holds today by scan (no subprocess outside scmd/lean starts lake, lean or the REPL), but it is prose-only and nothing executable checks it."
+
+# ── ALP · the output alphabet ───────────────────────────────────────────────────────────────────
+
+[clause."MC.ALP.01"]
+subject = "the V + K output space"
+scope = "seam"
+type = ["shape"]
+class = "intent"
+also = ["structural"]
+mode = "normative"
+conformance = ["holds", "coverage-gap"]
+why = "Pointers into BASE, disjoint from the vocabulary, are C1's selection mechanism. M2, M3, M4 and M7 all share this alphabet. The theorem proves only that the Fin encoding is a bijection."
+
+# ── KER · the two notions of sufficiency ────────────────────────────────────────────────────────
+
+[clause."MC.KER.01"]
+subject = "sufficiency as the verifier checks it"
+scope = "corpus"
+type = ["soundness"]
+class = "intent"
+also = []
+mode = "normative"
+conformance = ["holds-sampled"]
+why = "It defines the task: some proof cites only BASE and A. For the corpus it is measured by the 200-target gold oracle, not established per row."
+
+[clause."MC.KER.02"]
+subject = "hypothesis-style sufficiency (whitepaper §3 v1.2)"
+scope = "corpus"
+type = ["soundness"]
+class = "intent"
+also = []
+mode = "normative"
+conformance = ["decision-pending", "external"]
+why = "The whitepaper's form of the task. The builder certifies it, and the verifier elaborates a different substrate (CF-31), so which one is the contract is a ruling. The whitepaper disagrees with itself: §3 poses it, and §7.1 calls the fork open."
+
+# ── SRC · the corpus source: one interface, two sources ─────────────────────────────────────────
+
+[clause."MC.SRC.01"]
+subject = "every row a source hands the trainer is sufficient"
+scope = "seam"
+type = ["soundness"]
+class = "intent"
+also = ["structural"]
+mode = "normative"
+conformance = ["defect", "holds-sampled"]
+why = "The one promise every source makes to the trainer. On the as-built path no per-row check establishes it: the cited guard is the count check that MC.SRC.08 and cex_bookkeeping show buys nothing, and the project's own ledger measures it false on a fraction of rows."
+disputes = ["The spec files it `enforced`, and the dashboard would level it certified, both on shard.sufficiency_frac = 1.0, which is the count check. GAP-RUNS-008 (reports/gaps/S17.json, open) measures 12,997 of corpus_v2's 196,929 parsed blocks (6.60%, a lower bound; 1.67% over the population S3 extracted) whose gold proof cites a premise its own BASE does not contain. The spec cites neither GAP-RUNS-008 nor GAP-RUNS-009."]
+
+[clause."MC.SRC.02"]
+subject = "the scmdb roundtrip certificate"
+scope = "repo"
+type = ["soundness"]
+class = "intent"
+also = []
+mode = "normative"
+conformance = ["external"]
+why = "The builder's per-row kernel certificate: the gold term still checks with every premise reduced to an axiom."
+
+[clause."MC.SRC.03"]
+subject = "the scmdb premise partition"
+scope = "repo"
+type = ["soundness", "coverage"]
+class = "intent"
+also = []
+mode = "normative"
+conformance = ["external"]
+why = "Every constant the gold term cites is a premise or ambient: the second half of the sufficiency certificate."
+
+[clause."MC.SRC.04"]
+subject = "a view's BASE covers the premises; distractors are never cited"
+scope = "corpus"
+type = ["coverage", "soundness"]
+class = "intent"
+also = []
+mode = "normative"
+conformance = ["holds", "coverage-gap"]
+why = "It makes a row both solvable and honest: every premise is presented, and no distractor is secretly load-bearing. The cited test checks draws against the deps list on a synthetic pool, never against the proof. 'BASE holds every premise' is untested."
+
+[clause."MC.SRC.05"]
+subject = "the builder's release gate"
+scope = "repo"
+type = ["order", "refusal"]
+class = "structural"
+also = ["intent"]
+mode = "normative"
+conformance = ["external"]
+why = "The hand-off protocol by which one repository publishes data to the other. Its 'constitutional' precondition carries intent."
+
+[clause."MC.SRC.06"]
+subject = "a release is never overwritten"
+scope = "artifact"
+type = ["identity"]
+class = "boilerplate"
+also = []
+mode = "normative"
+conformance = ["external"]
+why = "Immutable publication of versioned releases is standard practice."
+
+[clause."MC.SRC.07"]
+subject = "the builder's role partition"
+scope = "repo"
+type = ["functional"]
+class = "intent"
+also = []
+mode = "normative"
+conformance = ["external"]
+why = "Which constants are premises, vocabulary or ambient decides what the model points at and what it spells. The clause is only the Role type: the rule roleOf is untagged, and no theorem uses it."
+
+[clause."MC.SRC.08"]
+subject = "build.py's sufficiency count check"
+scope = "unit"
+type = ["coverage"]
+class = "boilerplate"
+also = []
+mode = "as-is"
+conformance = ["defect"]
+why = "This is not a contract. It describes a bookkeeping check (gold slots = deps), and its @violated marks the defect it describes (CF-04). The contract it falls short of is MC.SRC.01 together with Article 6."
+
+[clause."MC.SRC.09"]
+subject = "the S3 gold oracle"
+scope = "corpus"
+type = ["soundness", "statistical"]
+class = "intent"
+also = []
+mode = "normative"
+conformance = ["holds-sampled"]
+why = "The hypothesis the as-built path's sufficiency rests on. It was measured at 1.000 on 200 targets, and it is proved for no row."
+
+[clause."MC.SRC.10"]
+subject = "deps keyed by name; the shard is not self-contained"
+scope = "artifact"
+type = ["identity"]
+class = "boilerplate"
+also = ["structural"]
+mode = "normative"
+conformance = ["defect"]
+why = "Key uniqueness is basic data engineering, and the Lean body is identical to MC.CON.10's. The docstring's structural half is not modelled: a run reads M1's records and deps live, so the shard is not self-contained."
+
+[clause."MC.SRC.11"]
+subject = "planned: a tokenizer-free database, and views over it"
+scope = "repo"
+type = ["identity"]
+class = "structural"
+also = ["intent"]
+mode = "normative"
+conformance = ["planned"]
+why = "Draft row 7 re-cuts the corpus seam into a tokenizer-free database and tokenizer-bound views. The clause is a structure type with no property."
+
+# ── CON · the corpus constitution (branch corpus/constitution) ──────────────────────────────────
+
+[clause."MC.CON.01"]
+subject = "Article 1: a constant is one token"
+scope = "corpus"
+type = ["shape"]
+class = "intent"
+also = []
+mode = "normative"
+conformance = ["external"]
+why = "Constants are references, never names. This representation choice turns premise selection into a pointer decision."
+
+[clause."MC.CON.02"]
+subject = "Article 2: A is declared by exact name"
+scope = "corpus"
+type = ["soundness"]
+class = "intent"
+also = []
+mode = "normative"
+conformance = ["decision-pending", "external"]
+why = "It fixes the ambient theory. Three definitions of A exist today (CF-30), and choosing one is a ruling."
+
+[clause."MC.CON.03"]
+subject = "Article 3: BASE carries the boundary minus A"
+scope = "corpus"
+type = ["coverage"]
+class = "intent"
+also = []
+mode = "normative"
+conformance = ["external"]
+why = "It is what makes Article 1 total (art3_makes_art1_total)."
+
+[clause."MC.CON.04"]
+subject = "Article 3: the kernel term's references are recorded"
+scope = "corpus"
+type = ["coverage"]
+class = "intent"
+also = []
+mode = "normative"
+conformance = ["external"]
+why = "It records the term-level boundary beside the source-level one. Its surplus is reported, not required."
+
+[clause."MC.CON.05"]
+subject = "Article 4: canonical locals"
+scope = "corpus"
+type = ["shape"]
+class = "intent"
+also = []
+mode = "normative"
+conformance = ["planned", "external"]
+why = "Local names become positional, which extends the anonymisation decision to binders. Deferred to corpus_v5d."
+
+[clause."MC.CON.06"]
+subject = "Article 5: every row-deciding input is folded"
+scope = "artifact"
+type = ["identity", "coverage"]
+class = "boilerplate"
+also = []
+mode = "normative"
+conformance = ["external"]
+why = "Every input that decides a row is named and hashed. This is standard reproducibility practice, codified as an article."
+
+[clause."MC.CON.07"]
+subject = "Article 6: refuse, never default"
+scope = "corpus"
+type = ["refusal"]
+class = "boilerplate"
+also = []
+mode = "normative"
+conformance = ["defect", "external"]
+why = "Fail-closed construction is good practice. The as-built path defaults a missing deps record to the empty list (CF-04)."
+
+[clause."MC.CON.08"]
+subject = "Article 7: every row is accounted for"
+scope = "corpus"
+type = ["coverage"]
+class = "boilerplate"
+also = []
+mode = "normative"
+conformance = ["coverage-gap", "external"]
+why = "Input = emitted + itemised refusals is data accounting. The cited test asserts only that n_dropped is the sum of its counters, which is the property's own definition. Its fixture (0 blocks, 0 emitted, 91 dropped) breaks the clause's identity and still passes. WR-122 found corpus_v3's itemisation 2,037 short."
+
+[clause."MC.CON.09"]
+subject = "Article 8: one admissibility contract on both sides of training"
+scope = "system"
+type = ["soundness"]
+class = "structural"
+also = ["intent"]
+mode = "normative"
+conformance = ["decision-pending", "external"]
+why = "A relationship between two modules: the corpus builder and the evaluator must share one boundary and one A. Today there are three As (CF-30)."
+
+[clause."MC.CON.10"]
+subject = "Article 9: rows keyed by position"
+scope = "artifact"
+type = ["identity"]
+class = "boilerplate"
+also = []
+mode = "normative"
+conformance = ["defect", "external"]
+why = "The same rule and the same Lean body as MC.SRC.10, filed twice. The split code already obeys it; the deps join does not."
+
+[clause."MC.CON.11"]
+subject = "Article 10: every guard ships a failing control"
+scope = "process"
+type = ["coverage"]
+class = "boilerplate"
+also = []
+mode = "normative"
+conformance = ["external"]
+why = "A negative control for every guard is test-engineering practice."
+
+[clause."MC.CON.12"]
+subject = "Article 11: every slot is true"
+scope = "corpus"
+type = ["soundness"]
+class = "intent"
+also = []
+mode = "normative"
+conformance = ["external"]
+why = "A false slot trivialises every target (false_slot_trivializes), which is why the near-miss tier was withdrawn."
+
+[clause."MC.CON.13"]
+subject = "Article 12: a database of declarations; training sets are views"
+scope = "repo"
+type = ["identity"]
+class = "structural"
+also = ["intent"]
+mode = "normative"
+conformance = ["external"]
+why = "An architecture statement: the corpus is a stored reference graph, and a training set is a query over it."
+
+[clause."MC.CON.14"]
+subject = "Article 13: comments are not data"
+scope = "corpus"
+type = ["coverage"]
+class = "intent"
+also = []
+mode = "normative"
+conformance = ["coverage-gap", "external"]
+why = "It decides what the model learns from. The stream half is live; the attestation half fails, because no tokenizer card carries a fit_text record (CF-12)."
+
+# ── TOK · M4, the tokenizer ─────────────────────────────────────────────────────────────────────
+
+[clause."MC.TOK.01"]
+subject = "the frozen vocabulary layout"
+scope = "artifact"
+type = ["shape"]
+class = "boilerplate"
+also = ["intent"]
+mode = "normative"
+conformance = ["holds"]
+why = "Specials at fixed ids are ordinary. The 'no <ptr:*> token' half restates MC.ALP.01's intent."
+
+[clause."MC.TOK.02"]
+subject = "encode/decode round trip"
+scope = "unit"
+type = ["functional"]
+class = "boilerplate"
+also = []
+mode = "normative"
+conformance = ["holds", "coverage-gap"]
+why = "A lossless tokenizer is a precondition for emitting indentation-sensitive Lean (GAP-TOK-001), not a thesis choice. The cited fixture covers four artifacts; ms16ks and ms16kv4 are absent."
+
+[clause."MC.TOK.03"]
+subject = "the layout codec refuses ambiguous text"
+scope = "unit"
+type = ["refusal"]
+class = "boilerplate"
+also = []
+mode = "normative"
+conformance = ["holds"]
+why = "Input validation that refuses rather than corrupts."
+
+[clause."MC.TOK.04"]
+subject = "the HF and pure implementations agree"
+scope = "unit"
+type = ["functional"]
+class = "boilerplate"
+also = []
+mode = "normative"
+conformance = ["defect", "coverage-gap"]
+why = "Two implementations of one function must agree. They disagree on literal special spellings (CF-10), and parity is untested on two artifacts (CF-11)."
+
+[clause."MC.TOK.05"]
+subject = "a tokenizer's content id"
+scope = "artifact"
+type = ["identity"]
+class = "boilerplate"
+also = []
+mode = "normative"
+conformance = ["holds-unchecked"]
+why = "Content addressing. The only citation is the function tokenizer_id; no test is cited."
+
+[clause."MC.TOK.06"]
+subject = "ms32k extends ms16k id for id"
+scope = "artifact"
+type = ["version"]
+class = "boilerplate"
+also = []
+mode = "normative"
+conformance = ["holds", "coverage-gap"]
+why = "Nested vocabularies are a compatibility property of two shipped artifacts. The cited test decodes single ids on every 97th id, and a single id cannot tell '▁quot' from 'quot'. The property holds over all 16,384 ids by token-string comparison (re-verified)."
+
+[clause."MC.TOK.07"]
+subject = "M4 does not import M1"
+scope = "package"
+type = ["dependency"]
+class = "structural"
+also = []
+mode = "normative"
+conformance = ["dependency-breach"]
+why = "A dependency direction. The breach is wider than CF-09 says: tok/cli.py imports scmd.lean eight more times (see the review's import graph)."
+
+[clause."MC.TOK.08"]
+subject = "render_proof names the real premise"
+scope = "seam"
+type = ["functional", "refusal"]
+class = "intent"
+also = ["structural"]
+mode = "normative"
+conformance = ["holds"]
+why = "Here the model's randomised-name view meets Lean's real names: the opaque-names design lives in this function, and PointerError is the renderer's share of MC.SYS.02."
+
+# ── SHD · M2, the shard ─────────────────────────────────────────────────────────────────────────
+
+[clause."MC.SHD.01"]
+subject = "shard geometry agrees with the model tier's"
+scope = "seam"
+type = ["shape"]
+class = "boilerplate"
+also = []
+mode = "normative"
+conformance = ["unguarded-risk", "coverage-gap"]
+why = "A reader must check the shape it reads. Nothing compares a tier's lt, ly, lp or k_max with the shard's (CF-08, confirmed). PILOT_V5 on a corpus_v2 shard runs silently: 5,248-token memory against the tier's 2,944, pointer slots clamped, and MFU computed from the wrong geometry. No shipped config selects PILOT_V5."
+
+[clause."MC.SHD.02"]
+subject = "the vocabulary contract"
+scope = "seam"
+type = ["identity"]
+class = "intent"
+also = ["boilerplate"]
+mode = "normative"
+conformance = ["holds", "coverage-gap"]
+why = "Tokenizer-id agreement alone is boilerplate. The intent half is V as the pointer offset: it exists only because of the pointer convention, and it is the half GAP-RUNS-016 broke."
+
+[clause."MC.SHD.03"]
+subject = "dependency-indexed disk labels"
+scope = "artifact"
+type = ["shape"]
+class = "intent"
+also = []
+mode = "normative"
+conformance = ["holds"]
+why = "Disk labels index the dependency list, so slots can be re-dealt every epoch without rewriting the shard: the per-epoch shuffle design. The stated bound j < D_MAX is loose; Example.check enforces j < |deps| <= K_MAX, and the loose bound is what misled CF-07."
+
+[clause."MC.SHD.04"]
+subject = "assembly re-points dependencies to slots"
+scope = "unit"
+type = ["functional"]
+class = "intent"
+also = []
+mode = "normative"
+conformance = ["holds"]
+why = "The per-epoch deal, proved to preserve the rendered proof (repoint_render) and to lose nothing (repoint_injective)."
+
+[clause."MC.SHD.05"]
+subject = "K is raised, never is gold truncated"
+scope = "unit"
+type = ["refusal", "functional"]
+class = "intent"
+also = []
+mode = "normative"
+conformance = ["holds"]
+why = "It keeps every per-epoch row sufficient: the gold premises always fit in BASE. raiseK matches assemble at K_CHOICES. raiseK_within_kMax assumes a drawn K, whereas the FixedK ablation accepts any k >= 1, and by reading, collate truncates a k above 64 silently."
+
+[clause."MC.SHD.06"]
+subject = "a uniform, injective slot deal"
+scope = "unit"
+type = ["symmetry", "statistical"]
+class = "intent"
+also = []
+mode = "normative"
+conformance = ["holds", "coverage-gap"]
+why = "It removes positional tells: the gold is never first. The Lean models injectivity only; the uniformity the tests check is not modelled."
+
+[clause."MC.SHD.07"]
+subject = "randomised slot names are pure"
+scope = "unit"
+type = ["determinism"]
+class = "intent"
+also = []
+mode = "normative"
+conformance = ["holds-unchecked"]
+why = "Randomised slot names (statement names must not be memorisable) are an SCMD decision; purity is the reproducibility half. The only citation is the function names_for."
+
+[clause."MC.SHD.08"]
+subject = "per-epoch assembly is pure"
+scope = "unit"
+type = ["determinism"]
+class = "boilerplate"
+also = []
+mode = "normative"
+conformance = ["holds"]
+why = "Reproducibility of data loading."
+
+[clause."MC.SHD.09"]
+subject = "batch dtypes across M2 to M5"
+scope = "seam"
+type = ["shape"]
+class = "boilerplate"
+also = []
+mode = "normative"
+conformance = ["holds"]
+why = "A dtype contract at a seam: merely types."
+
+[clause."MC.SHD.10"]
+subject = "trainable = train side of every split"
+scope = "corpus"
+type = ["coverage"]
+class = "intent"
+also = []
+mode = "normative"
+conformance = ["holds", "coverage-gap"]
+why = "It follows from scoring one checkpoint on three held-out populations (file, temporal, novel_premises)."
+
+[clause."MC.SHD.11"]
+subject = "no leakage; near-duplicates bounded"
+scope = "corpus"
+type = ["statistical"]
+class = "boilerplate"
+also = []
+mode = "normative"
+conformance = ["holds", "coverage-gap"]
+why = "Train/test hygiene. The Lean models only exact membership; the near-duplicate bound is a gate, not a statement."
+
+[clause."MC.SHD.12"]
+subject = "pointer labels fit uint16"
+scope = "artifact"
+type = ["shape"]
+class = "boilerplate"
+also = []
+mode = "normative"
+conformance = ["doc-drift"]
+why = "A dtype bound on the shard format. The guard is the right one: every written example passes Example.check, which bounds a disk label below V + K_MAX (scmd/data/shard.py:229-247). The stale text is schemas.py:127-128 ('D_MAX bounds the label alphabet above V') and this clause's own model."
+disputes = ["The spec tags it @violated CF-07, saying the guard checks V + K_MAX where the disk format needs V + D_MAX. Re-verified: len(deps) <= K_MAX and j < len(deps) are enforced for every example written, so V + K_MAX is exactly the needed bound and D_MAX bounds nothing. CF-07 is refuted; the fix is prose (schemas.py:127-128, this clause, MC.SHD.03), not code."]
+
+# ── ARC · M3, the architecture ──────────────────────────────────────────────────────────────────
+
+[clause."MC.ARC.01"]
+subject = "the output width is V + K_MAX"
+scope = "unit"
+type = ["shape"]
+class = "intent"
+also = []
+mode = "normative"
+conformance = ["holds-unchecked"]
+why = "A joint vocabulary-and-pointer softmax is the pointer-head design (R9). The clause is a def, and its only citations are functions."
+
+[clause."MC.ARC.02"]
+subject = "the AR arm is the same config with causal set"
+scope = "experiment"
+type = ["identity"]
+class = "intent"
+also = []
+mode = "normative"
+conformance = ["holds"]
+why = "The matched autoregressive baseline differs in one field: the design of the comparison."
+
+[clause."MC.ARC.03"]
+subject = "K is an input shape, never a weight's"
+scope = "unit"
+type = ["symmetry", "shape"]
+class = "intent"
+also = []
+mode = "normative"
+conformance = ["holds"]
+why = "Set-conditioning: the pointer head is generic in K. The Lean Forward type does not model 'no parameter has a K-sized axis'; the test and the S9 row, which carries a verdict, do. The row is not a required measurement (CF-17)."
+
+[clause."MC.ARC.04"]
+subject = "slot equivariance"
+scope = "unit"
+type = ["symmetry"]
+class = "intent"
+also = []
+mode = "normative"
+conformance = ["holds", "coverage-gap"]
+why = "§5.1's structural claim; shuffle_invariant turns it into the BASE-shuffle ablation's outcome, for greedy decoding. The cited tests use an all-<mask> canvas, so committed pointer ids on the canvas, which Canvas.relabel is about, are never relabelled."
+
+[clause."MC.ARC.05"]
+subject = "the output constraint: no <mask>, no absent slot"
+scope = "unit"
+type = ["functional"]
+class = "intent"
+also = ["structural"]
+mode = "normative"
+conformance = ["holds"]
+why = "R9's mitigation, and the model's share of MC.SYS.02's division of labour."
+
+[clause."MC.ARC.06"]
+subject = "MATCHED_FIELDS covers every shared knob"
+scope = "experiment"
+type = ["coverage"]
+class = "intent"
+also = []
+mode = "normative"
+conformance = ["defect"]
+why = "A matched comparison is only matched on the fields it lists. CF-13 names dropout_dec, p_tac and k_choices; re-verification finds beta1, beta2, eps, schedule_total_steps and the eleven P17 optimiser-arm knobs missing too, so a pair differing in any of them reads as matched."
+
+[clause."MC.ARC.07"]
+subject = "batch K never exceeds the model's k_max"
+scope = "seam"
+type = ["shape"]
+class = "boilerplate"
+also = []
+mode = "normative"
+conformance = ["unguarded-risk"]
+why = "A bounds check. It holds for every batch whose K was drawn from K_CHOICES (raiseK_within_kMax). Any other batch is silently clamped (CF-14): a CPU probe ran PILOT_V5, whose k_max is 32, on a K = 64 batch without error, mapping slots 40 and 63 both to 31."
+
+[clause."MC.ARC.08"]
+subject = "one default per knob (p_tac)"
+scope = "config"
+type = ["functional"]
+class = "boilerplate"
+also = []
+mode = "normative"
+conformance = ["doc-drift"]
+why = "A single source of truth for defaults. The objective says 0.5 and base.toml says 0.0 (CF-15). Every production MdlmObjective passes p_tac explicitly, so the 0.5 is never used, and base.toml's stated reason (GAP-M5-007) is stale. The Lean body is 'a = b'."
+
+[clause."MC.ARC.09"]
+subject = "M3 imports neither M1, M2 nor M4"
+scope = "package"
+type = ["dependency"]
+class = "structural"
+also = []
+mode = "normative"
+conformance = ["holds"]
+why = "A dependency direction. It holds: the measured graph shows scmd.model importing scmd.common only. Only the M1 half is tested (CF-16)."
+
+[clause."MC.ARC.10"]
+subject = "the MDLM NELBO objective"
+scope = "unit"
+type = ["functional"]
+class = "intent"
+also = []
+mode = "normative"
+conformance = ["holds"]
+why = "The 1/t-weighted masked objective, with TARGET and BASE never corrupted, is the training rule C2 rests on. The Lean body (0 < t ≤ tMax over Nat) models none of it."
+
+# ── SMP · the samplers and repair ───────────────────────────────────────────────────────────────
+
+[clause."MC.SMP.01"]
+subject = "a denoising step: carry-over and progress"
+scope = "unit"
+type = ["functional", "termination"]
+class = "intent"
+also = []
+mode = "normative"
+conformance = ["holds"]
+why = "Carry-over makes repair local (C3) and bounds every chain (steps_le_length)."
+
+[clause."MC.SMP.02"]
+subject = "the block-quota schedule"
+scope = "unit"
+type = ["termination"]
+class = "boilerplate"
+also = []
+mode = "normative"
+conformance = ["holds"]
+why = "A schedule that never overdraws: ordinary correctness. _quota matches the model as a function, but block_quota_completes is stronger than the loop. In code a step can take fewer than its quota, and completion comes from the last-step override and the post-loop fill."
+
+[clause."MC.SMP.03"]
+subject = "the sampler never returns <mask>"
+scope = "unit"
+type = ["functional"]
+class = "boilerplate"
+also = []
+mode = "normative"
+conformance = ["holds-unchecked", "defect"]
+why = "Output completeness. The main path fills every masked position; the only citation is the function sample."
+disputes = ["The spec files it enforced with no @violated. On the guided path it fails: decode emits -inf at MASK_ID (scmd.py:826), so u + w(c - u) (sample.py:570) is NaN there, argmax returns the <mask> id at T = 0, and multinomial raises at T = 0.7. The comment at sample.py:566-568 says the opposite. This is latent, since nothing runs guidance (CF-25)."]
+
+[clause."MC.SMP.04"]
+subject = "<pad> is excluded from ranking"
+scope = "unit"
+type = ["functional"]
+class = "intent"
+also = []
+mode = "normative"
+conformance = ["holds"]
+why = "R10's mitigation: an over-confident <pad> tail cannot end a proof early."
+
+[clause."MC.SMP.05"]
+subject = "repair is local and bounded"
+scope = "unit"
+type = ["functional", "termination"]
+class = "intent"
+also = []
+mode = "normative"
+conformance = ["holds", "coverage-gap"]
+why = "C3. repair_is_local derives locality from carry-over alone."
+
+[clause."MC.SMP.06"]
+subject = "tempered draws are seeded"
+scope = "unit"
+type = ["determinism"]
+class = "boilerplate"
+also = []
+mode = "normative"
+conformance = ["defect"]
+why = "Reproducible sampling. The repair loop's rounds sample at T = 0.7 with no generator (CF-22). Latent: no production EvalHarness passes repair=."
+
+[clause."MC.SMP.07"]
+subject = "the AR arm is one unmasking order"
+scope = "unit"
+type = ["functional"]
+class = "intent"
+also = []
+mode = "normative"
+conformance = ["holds-unchecked"]
+why = "It lets every Step theorem cover the matched AR arm. The only citation is ArSampler.sample."
+
+[clause."MC.SMP.08"]
+subject = "frames_of's reconstruction rule"
+scope = "unit"
+type = ["functional"]
+class = "boilerplate"
+also = []
+mode = "as-is"
+conformance = ["defect"]
+why = "It models frames_of as written, reading 0 as never revealed. reconstruct is the normative reference, and framesOf_correct_iff locates the gap (CF-23). Latent: nothing emits repair-survivor resolved_at, and no AR trajectory dump exists."
+
+[clause."MC.SMP.09"]
+subject = "guidance requires an unconditional batch"
+scope = "unit"
+type = ["refusal"]
+class = "boilerplate"
+also = []
+mode = "normative"
+conformance = ["holds-unchecked"]
+why = "Refuse an incomplete call; the refusal is real (sample.py:523). What it guards is broken: with an unconditional batch, guided logits go NaN (see MC.SMP.03). CF-25's 'never exercised' understates it."
+
+# ── TRN · M5, training ──────────────────────────────────────────────────────────────────────────
+
+[clause."MC.TRN.01"]
+subject = "the run lifecycle"
+scope = "run"
+type = ["order"]
+class = "structural"
+also = ["intent"]
+mode = "normative"
+conformance = ["holds"]
+why = "It orders the hand-offs between modules: M2's vocabulary contract, M5's GPU lease, provenance, then the store. Vocabulary-before-lease is GAP-RUNS-016's repair."
+
+[clause."MC.TRN.02"]
+subject = "provenance is complete; a gate run is clean"
+scope = "run"
+type = ["identity"]
+class = "boilerplate"
+also = []
+mode = "normative"
+conformance = ["holds", "coverage-gap"]
+why = "Reproducible provenance, and a clean tree for gated evidence."
+
+[clause."MC.TRN.03"]
+subject = "a checkpoint is valid only with its marker"
+scope = "artifact"
+type = ["identity"]
+class = "boilerplate"
+also = []
+mode = "normative"
+conformance = ["holds"]
+why = "An atomic-write marker checked against a digest."
+
+[clause."MC.TRN.04"]
+subject = "bitwise resume"
+scope = "run"
+type = ["determinism"]
+class = "boilerplate"
+also = []
+mode = "normative"
+conformance = ["defect", "coverage-gap"]
+why = "Reproducibility across a restart. By reading (not run): a fresh-process resume rebuilds MdlmObjective(seed=spec.seed), so the t and mask draws replay from the start (CF-18). The gated probe draws from the global RNG, so it cannot see this, and objective.py:411-412 wrongly says [S11] checks it."
+
+[clause."MC.TRN.05"]
+subject = "the optimizer step order"
+scope = "unit"
+type = ["order"]
+class = "boilerplate"
+also = []
+mode = "normative"
+conformance = ["holds"]
+why = "A standard training step: the norm before clipping, then one EMA update per step. The code holds on both. @order is a lexical first-occurrence check: it sees SAM's clip_grads_ first, sees opt.step only in the no-scaler branch, and ignores unscale_. The Lean models only the counters."
+
+[clause."MC.TRN.06"]
+subject = "the pointer guard"
+scope = "run"
+type = ["refusal"]
+class = "intent"
+also = []
+mode = "normative"
+conformance = ["holds"]
+why = "A backstop that exists only because pointer supervision can go silently dark (GAP-RUNS-016)."
+
+[clause."MC.TRN.07"]
+subject = "the in-loop eval schedule is honoured"
+scope = "run"
+type = ["order"]
+class = "boilerplate"
+also = []
+mode = "normative"
+conformance = ["defect"]
+why = "A configured schedule should run. at_step_zero never fires (CF-19), yet it defaults to True and three configs set it."
+
+[clause."MC.TRN.08"]
+subject = "M5 imports neither M1 nor M7"
+scope = "package"
+type = ["dependency"]
+class = "structural"
+also = []
+mode = "normative"
+conformance = ["dependency-breach", "doc-drift"]
+why = "A dependency direction. run.py:1963 imports scmd.eval.inloop lazily, and inloop.py:67 imports scmd.train.evalspec at module level, so the two packages form a cycle. evalspec.py's prose contradicts itself (CF-20)."
+
+[clause."MC.TRN.09"]
+subject = "eval samples inside the EMA weights"
+scope = "seam"
+type = ["functional"]
+class = "boilerplate"
+also = []
+mode = "normative"
+conformance = ["holds-unchecked"]
+why = "Evaluating the EMA weights is common practice. The Lean body is 'a Bool = true', and the only citation is load_eval_model."
+
+# ── EVL · M7, evaluation ────────────────────────────────────────────────────────────────────────
+
+[clause."MC.EVL.01"]
+subject = "protocol refusals at configuration time"
+scope = "unit"
+type = ["refusal"]
+class = "boilerplate"
+also = ["intent"]
+mode = "normative"
+conformance = ["holds", "coverage-gap"]
+why = "Validating a config early is ordinary. Its k < n limb is SCMD's pass@k rule (MC.EVL.02)."
+
+[clause."MC.EVL.02"]
+subject = "Codex's pass@k estimator, with n > k"
+scope = "unit"
+type = ["functional"]
+class = "intent"
+also = []
+mode = "normative"
+conformance = ["holds"]
+why = "The evaluation metric, with SCMD's own variance rule n > k. Verified pass@32+ is the ranking key."
+
+[clause."MC.EVL.03"]
+subject = "a pass@k row never holds the naive estimate"
+scope = "artifact"
+type = ["shape"]
+class = "boilerplate"
+also = ["intent"]
+mode = "normative"
+conformance = ["holds"]
+why = "Type discipline for metrics: estimators are kept apart. The clause is a structure with no property."
+
+[clause."MC.EVL.04"]
+subject = "the protocol's temperature reaches the sampler"
+scope = "seam"
+type = ["refusal"]
+class = "boilerplate"
+also = []
+mode = "normative"
+conformance = ["holds"]
+why = "Configuration must reach the component it configures, or the call is refused."
+
+[clause."MC.EVL.05"]
+subject = "the evaluation pipeline order"
+scope = "run"
+type = ["order"]
+class = "structural"
+also = ["intent"]
+mode = "normative"
+conformance = ["holds"]
+why = "The cross-module hand-off: sampler (M3), then renderer with real names (M4), then verifier (M1), then repair (M3). In Lean it is a List constant; the order is checked by @order."
+
+[clause."MC.EVL.06"]
+subject = "every pass@k reaches the metric store"
+scope = "seam"
+type = ["coverage"]
+class = "structural"
+also = ["boilerplate"]
+mode = "normative"
+conformance = ["defect"]
+why = "A dataflow edge the design assumes, from M7 to M5's store, and the code does not have: pass@k goes to a JSON payload (CF-26). M6's passk_cells and ablation_rows therefore never fill from a real run."
+
+[clause."MC.EVL.07"]
+subject = "M7 never imports M9"
+scope = "package"
+type = ["dependency"]
+class = "structural"
+also = []
+mode = "normative"
+conformance = ["dependency-breach", "coverage-gap"]
+why = "A dependency direction. eval imports rl at three sites, not two: agreement.py:81, cli.py:316 and cli.py:361. rl imports eval at module level, which makes a cycle. The cited guard never looks at scmd.rl (CF-29, WR-112)."
+
+# ── VER · M1's verifier ─────────────────────────────────────────────────────────────────────────
+
+[clause."MC.VER.01"]
+subject = "the axiom check"
+scope = "unit"
+type = ["soundness", "refusal"]
+class = "intent"
+also = []
+mode = "as-is"
+conformance = ["defect", "coverage-gap"]
+why = "The axiom audit is what makes 'verified' exclude native_decide. The Lean models its fail-open behaviour as written (CF-27). There are seven fail-open paths, including a reply reworded without 'depends on axioms:'. A unit test's fake session pins fail-open implicitly. No normative fail-closed clause exists."
+
+[clause."MC.VER.02"]
+subject = "verified = admissible ∧ correct ∧ axioms_ok"
+scope = "unit"
+type = ["soundness"]
+class = "intent"
+also = []
+mode = "normative"
+conformance = ["holds"]
+why = "It is the only success pass@k may count, and so the definition of the headline metric's numerator."
+
+[clause."MC.VER.03"]
+subject = "stage 1 rejects only what it can justify"
+scope = "unit"
+type = ["soundness"]
+class = "boilerplate"
+also = []
+mode = "normative"
+conformance = ["holds-sampled", "coverage-gap"]
+why = "A fast path must never change the verdict: an optimisation-soundness rule. The cited test is weak: its fake session has no infotree, so stage 2 reuses stage 1's lexer. The real evidence is the S17 pass@1 audit: 35 stage-1 rejections re-verified without stage 1, and none closed (GAP-RUNS-008)."
+
+# ── SYS · the seams composed ────────────────────────────────────────────────────────────────────
+
+[clause."MC.SYS.01"]
+subject = "a compatible pipeline"
+scope = "system"
+type = ["identity"]
+class = "structural"
+also = ["intent"]
+mode = "normative"
+conformance = ["unguarded-risk"]
+why = "It composes the seams: tokenizer, shard, model and checkpoint must be bound to one another. The geometry limb is unchecked (CF-08), and a mismatch is silent misuse, not an error."
+
+[clause."MC.SYS.02"]
+subject = "who guarantees an emitted pointer names a BASE premise"
+scope = "system"
+type = ["functional"]
+class = "structural"
+also = ["intent"]
+mode = "normative"
+conformance = ["holds-unchecked"]
+why = "A division of labour: the model constrains support (heads.py:171 for absent slots, 206-211 for <mask>), the sampler commits within it, and the renderer names the slot. PointerError backstops pointers only: render drops a <mask> id silently (render.py DROPPED), and guidance breaks the support constraint (see MC.SMP.03)."
+
+[clause."MC.SYS.03"]
+subject = "a matched comparison"
+scope = "experiment"
+type = ["identity", "coverage"]
+class = "intent"
+also = []
+mode = "normative"
+conformance = ["holds", "coverage-gap"]
+why = "R4's comparison rule: MC.COM.04 plus MC.ARC.06. Its field list inherits CF-13's gap."
