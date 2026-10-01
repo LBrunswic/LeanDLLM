@@ -1,5 +1,5 @@
 {
- "certified_at": "2026-09-30T23:11:56Z",
+ "certified_at": "2026-10-01T23:19:05Z",
  "clauses": {
   "MC.ALP.01": {
    "decl": "SCMD.Alphabet.PointerConvention",
@@ -493,6 +493,12 @@
      "state": "reference",
      "tag": "see",
      "value": "CF-32"
+    },
+    {
+     "kind": "external",
+     "state": "branch",
+     "tag": "branch",
+     "value": "corpus/v5d-view@535f8b0:doc/corpus-constitution.md state=live-subset"
     }
    ],
    "level": "not-in-tree"
@@ -505,6 +511,12 @@
      "state": "branch",
      "tag": "branch",
      "value": "corpus/constitution@44159e5:doc/corpus-constitution.md state=live-subset"
+    },
+    {
+     "kind": "external",
+     "state": "branch",
+     "tag": "branch",
+     "value": "corpus/v5d-view@535f8b0:doc/corpus-constitution.md state=live-subset"
     },
     {
      "kind": "finding",
@@ -547,6 +559,12 @@
      "state": "branch",
      "tag": "branch",
      "value": "corpus/constitution@44159e5:doc/corpus-constitution.md state=deferred"
+    },
+    {
+     "kind": "external",
+     "state": "branch",
+     "tag": "branch",
+     "value": "corpus/v5d-view@535f8b0:doc/corpus-constitution.md state=live-subset"
     }
    ],
    "level": "not-in-tree"
@@ -559,6 +577,18 @@
      "state": "branch",
      "tag": "branch",
      "value": "corpus/constitution@44159e5:doc/corpus-constitution.md state=partial"
+    },
+    {
+     "kind": "external",
+     "state": "branch",
+     "tag": "branch",
+     "value": "corpus/v5d-view@535f8b0:doc/corpus-constitution.md state=partial"
+    },
+    {
+     "kind": "reference",
+     "state": "reference",
+     "tag": "see",
+     "value": "CF-34"
     }
    ],
    "level": "not-in-tree"
@@ -680,6 +710,12 @@
     },
     {
      "kind": "external",
+     "state": "branch",
+     "tag": "branch",
+     "value": "corpus/v5d-view@535f8b0:doc/corpus-constitution.md state=partial"
+    },
+    {
+     "kind": "external",
      "state": "upstream",
      "tag": "upstream",
      "value": "scmd-bench-v2@c2f5c57:reader/scmdb_reader.py::Database.closure"
@@ -695,6 +731,12 @@
      "state": "branch",
      "tag": "branch",
      "value": "corpus/constitution@44159e5:doc/corpus-constitution.md state=live-subset"
+    },
+    {
+     "kind": "external",
+     "state": "branch",
+     "tag": "branch",
+     "value": "corpus/v5d-view@535f8b0:doc/corpus-constitution.md state=live-subset"
     },
     {
      "kind": "finding",
@@ -1560,13 +1602,13 @@
      "kind": "external",
      "state": "upstream",
      "tag": "upstream",
-     "value": "scmd-bench-v2@c2f5c57:scmdb/stages/roundtrip.py"
+     "value": "scmd-bench-v2@6755c9d:scmdb/stages/roundtrip.py"
     },
     {
      "kind": "external",
      "state": "upstream",
      "tag": "upstream",
-     "value": "scmd-bench-v2@c2f5c57:docs/FORMAT.md"
+     "value": "scmd-bench-v2@adbe6e2:docs/FORMAT.md"
     }
    ],
    "level": "not-in-tree"
@@ -1720,21 +1762,39 @@
    "evidence": [
     {
      "kind": "external",
-     "state": "planned",
-     "tag": "planned",
-     "value": "row 7 of the corpus constitution, drafted 2026-09-29"
-    },
-    {
-     "kind": "external",
      "state": "branch",
      "tag": "branch",
-     "value": "corpus/constitution@2ad62f5:doc/v5d-rulings-DRAFT-2026-09-29.md state=draft"
+     "value": "corpus/v5d-view@97ce141:doc/corpus-constitution.md state=partial"
     },
     {
      "kind": "reference",
      "state": "reference",
      "tag": "see",
      "value": "CF-33"
+    },
+    {
+     "kind": "reference",
+     "state": "reference",
+     "tag": "see",
+     "value": "CF-34"
+    }
+   ],
+   "level": "not-in-tree"
+  },
+  "MC.SRC.12": {
+   "decl": "SCMD.Source.OracleAccepts",
+   "evidence": [
+    {
+     "kind": "external",
+     "state": "branch",
+     "tag": "branch",
+     "value": "corpus/v5d-view@71bd7ef:scmd/data/view/oracle.py state=live-subset"
+    },
+    {
+     "kind": "reference",
+     "state": "reference",
+     "tag": "see",
+     "value": "CF-03"
     }
    ],
    "level": "not-in-tree"
@@ -2430,21 +2490,21 @@
  },
  "git": {
   "dirty": false,
-  "sha": "9939ec7601216f1ef6ca3df45a7f02634ce95938"
+  "sha": "fde7a83edb615319edebb28585c6a2a0ddfce799"
  },
  "host": "node1",
  "inputs": {
-  "doc_sha256": "23c834fb21158952aed0c45437ffe65b6702178aa0130f3ab153eddc125c8de7",
-  "spec_sha256": "a52f3acd7c0a001735107820a1530eaf6c8963ecaf6b999727e247be199228fe"
+  "doc_sha256": "172c9e82de2e1f4c148c189f59602b96605534c43aa355f68637eee476519add",
+  "spec_sha256": "275ef5b1f89697094bfcf3e96b69af50ac0c5874c2c9caede6f6811fd63b1d46"
  },
  "pytest": {
-  "duration_s": 37.04,
+  "duration_s": 28.04,
   "exitstatus": 0,
-  "raw_log": "reports/_raw/2026-09-30T231156Z-node1.json",
+  "raw_log": "reports/_raw/2026-10-01T231905Z-node1.json",
   "spec_suite": {
    "passed": 38
   },
-  "summary": "144 passed in 32.29s"
+  "summary": "144 passed in 24.54s"
  },
  "schema": 1,
  "static": {
@@ -2789,7 +2849,7 @@
    "elaborates": "pass",
    "toolchain": "pass"
   },
-  "count": 75,
+  "count": 81,
   "state": "proved"
  },
  "tiers": {
