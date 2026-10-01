@@ -87,6 +87,9 @@ def audit_view(shard_dir: str | Path, layer: Any, tok: Any) -> dict[str, Any]:
             h.update(t.text.encode() + b"\0" + repr([(x.start, x.end, x.const_id) for x in t.refs]).encode())
         return h.digest()
     kmax = max(int(k) for k in (spec.get("geometry") or {}).get("k_choices") or [man.geometry.k_max])
+    from scmd.data.view.decode import decode_stream, is_field_position
+    from scmd.data.view.oracle import name_parts_of
+    parts = name_parts_of(layer)
     for row in layer.rows():
         n_db_rows += 1
         n_shim_rows += row.module.startswith("Theorems.")
@@ -114,6 +117,18 @@ def audit_view(shard_dir: str | Path, layer: Any, tok: Any) -> dict[str, Any]:
         for part, t, stream in (("target", row.statement, ex["target"]), ("proof", row.proof, ex["proof"])):
             got = collections.Counter(gold[x - V] for x in (int(v) for v in stream) if x >= V)
             den = [x for x in (t.refs if t else ()) if x.kind in DENOTING and x.const_id in gset]
+            # the decoder's choice per reference token (`decode.render_pointer`: a field after `x.`, a
+            # full name elsewhere) against the database's kind for the span it stands for. A
+            # disagreement is a decoded proof that cannot read as its source (the oracle's
+            # `|>._root_.Iff.mpr`, 2026-10-01), found here without Lean
+            dec = decode_stream(stream, gold, V, tok, parts)
+            written = sorted((x for x in den if x.kind in pointer_kinds), key=lambda x: x.start)
+            if len(written) == len(dec.pointers):
+                for x, (a, _b, _c) in zip(written, dec.pointers):
+                    agree = is_field_position(dec.text[:a]) == (x.kind == "field_notation")
+                    out["decode_kind_agree" if agree else "decode_kind_disagree"] += 1
+                    if not agree:
+                        bad["decode_kind"].append((row.row, part, x.kind, dec.text[max(0, a - 20):a + 20]))
             exp = collections.Counter(x.const_id for x in den)
             if got != exp:
                 out["pointer_mismatch_rows"] += 1
@@ -167,6 +182,8 @@ def audit_view(shard_dir: str | Path, layer: Any, tok: Any) -> dict[str, Any]:
             "reference_token_violations": (int(st.get("n_anon_as_text", 0)) + out["pointer_without_reference"]
                                            + out["reference_without_pointer"]),
             "denoting_spans_written_as_text": dict(sorted(text_kinds.items())),
+            "decode_kind_agreement": {"agree": out["decode_kind_agree"],
+                                      "disagree": out["decode_kind_disagree"]},
             "view_comment_rows": out["comment_rows"], "unk_rows": out["unk_rows"],
             "unassemblable_rows": out["unassemblable_rows"],
             "gold_slot_universe_equal_frac": (round(out["gold_slots_equal"] / out["gold_slots"], 6)
