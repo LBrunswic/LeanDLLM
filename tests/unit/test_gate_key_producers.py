@@ -117,9 +117,9 @@ KNOWN_UNSATISFIABLE: frozenset[tuple[str, str]] = frozenset({
     #         gold slots against the universe, the tokenizer's fit certificate, role composition).
     #         `v5d.surface_probe_auc_max` follows (`scmd/data/view/probes.py`), then the audit's five
     #         duplicate and report-only rows, then the three split rows once ruling A4 was taken
-    #         (2026-10-01; `scmd/data/view/splits.py`). ONE is left: `gold_render_oracle_frac`, the
-    #         Lean oracle, which runs after the v5d release.
-    ("S43d", "v5d.gold_render_oracle_frac"),
+    #         (2026-10-01; `scmd/data/view/splits.py`). The last, `gold_render_oracle_frac`, the Lean
+    #         oracle, is DELETED the same day: `scmd/data/view/oracle.py` decodes the pinned pairs from
+    #         a view and `scmd/lean/v5d_oracle.py` has scmd-bench's `scmdb rowcheck` check them.
 })
 
 

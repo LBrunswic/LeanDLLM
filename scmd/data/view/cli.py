@@ -1,11 +1,16 @@
 """`python -m scmd.data.view.cli build --spec <view.toml> --database <release> --out <dir>`
+`python -m scmd.data.view.cli oracle --view <dir> --database <release> --scmd-bench <checkout> --spec <toml>`
 
-One view, end to end:
+`build`, one view end to end:
 1. the shard and its universe sidecar (`build_view`);
 2. the splits named by the view spec's `[splits] spec`, assigned and written beside the shard;
 3. the audit, which re-derives the view from its database, and the surface probes.
 Each artifact sits beside the shard (`view_audit.json`, `surface_probes.json`). `s43d-gate
 --view-audit/--surface-probes` reads them.
+
+`oracle`, `[S43d]`'s gold oracle over a built view (`scmd.data.view.oracle`): the pinned pairs are
+decoded from the view and checked by Lean through the scmd-bench checkout that built the database
+(`scmd.lean.v5d_oracle`). It writes `oracle.json` beside the shard, which `s43d-gate --oracle` reads.
 """
 from __future__ import annotations
 
@@ -65,6 +70,35 @@ def cmd_build(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_oracle(args: argparse.Namespace) -> int:
+    from scmd.data.shard import ShardReader
+    from scmd.data.view import oracle as O
+    from scmd.data.view.source import ScmdbTextLayer
+    from scmd.lean.v5d_oracle import rowcheck
+    from scmd.tok.pure import PureTokenizer
+
+    view = Path(args.view)
+    vx = (ShardReader(view, check_geometry=False).manifest.extra or {}).get("view") or {}
+    layer = ScmdbTextLayer(args.database, expect_database_id=vx.get("database_id"))
+    tok = PureTokenizer.from_artifact((vx.get("spec") or {})["tokenizer"]["key"])
+    lean: dict = {}
+
+    def check(reqs: list[dict]) -> list[dict]:
+        res, summary = rowcheck(reqs, scmd_bench=args.scmd_bench, spec=args.lean_spec, jobs=args.jobs,
+                                cap_gb=args.cap_gb, heavy_cap_gb=args.heavy_cap_gb,
+                                slice_cap_gb=args.slice_cap_gb, reserve_gb=args.reserve_gb)
+        lean.update(summary)
+        return res
+
+    doc = O.run(view, layer, tok, args.pinned, check)
+    doc["lean"] = lean
+    out = Path(args.out) if args.out else view / "oracle.json"
+    out.write_text(json.dumps(doc, indent=1, sort_keys=True, ensure_ascii=False) + "\n", encoding="utf-8")
+    print(json.dumps({k: doc[k] for k in ("n_pinned", "by_status", "n_checked", "n_ok",
+                                          "gold_render_oracle_frac", "failures")}, indent=1))
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="scmd.data.view.cli")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -74,6 +108,20 @@ def main(argv: list[str] | None = None) -> int:
     b.add_argument("--out", required=True)
     b.add_argument("--no-audit", action="store_true")
     b.set_defaults(func=cmd_build)
+    o = sub.add_parser("oracle")
+    o.add_argument("--view", required=True, help="a built view (the shard directory)")
+    o.add_argument("--database", required=True, help="the release the view pins")
+    o.add_argument("--scmd-bench", required=True, help="the scmd-bench checkout that built it")
+    o.add_argument("--spec", dest="lean_spec", required=True, help="that checkout's corpus spec")
+    o.add_argument("--pinned", default=str(Path(__file__).resolve().parents[3] / "tests" / "fixtures"
+                                           / "v5d_oracle_sample.json"))
+    o.add_argument("--out", default=None)
+    o.add_argument("--jobs", type=int, default=4)
+    o.add_argument("--cap-gb", type=int, default=None, help="a light worker's cap (default: the spec's)")
+    o.add_argument("--heavy-cap-gb", type=int, default=None, help="a heavy worker's cap (default: the spec's)")
+    o.add_argument("--slice-cap-gb", type=int, default=None, help="the oracle slice's total (default: the spec's)")
+    o.add_argument("--reserve-gb", type=int, default=12)
+    o.set_defaults(func=cmd_oracle)
     args = ap.parse_args(argv)
     return args.func(args)
 

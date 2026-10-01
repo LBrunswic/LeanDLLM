@@ -128,3 +128,24 @@ def test_each_view_bound_fails_on_its_own_measurement():
         rows = view_rows_for(a)
         assert rows[key]["verdict"] == "fail", key
         assert all(r["verdict"] == "pass" for k, r in rows.items() if k != key), key
+
+
+ORACLE = {"format": "scmd-view-oracle/1", "n_pinned": 1000, "n_checked": 820, "n_ok": 820,
+          "gold_render_oracle_frac": 1.0,
+          "by_status": {"checked": 820, "not_in_view": 125, "row_status:not_written": 55},
+          "failures": {}, "lean": {"scmd_bench_commit": "f" * 40, "spec": "/x/corpora/v5d.toml"}}
+
+
+def test_the_gold_oracle_row_reads_the_oracle_and_names_every_unchecked_pair():
+    gate = thresholds(load_gates(), "S43d")
+    rows = s43d_measurements({"source": "t", "oracle": ORACLE, "oracle_path": "o.json"}, gate)
+    (r,) = [x for x in rows if x["key"] == "v5d.gold_render_oracle_frac"]
+    assert r["verdict"] == "pass" and r["measured"] == 1.0
+    assert "not_in_view 125" in r["source"] and "ffffffffffff" in r["source"]
+    bad = {**ORACLE, "n_ok": 819, "gold_render_oracle_frac": 0.99878, "failures": {"rejected:elab_error": 1}}
+    (r,) = [x for x in s43d_measurements({"oracle": bad}, gate) if x["key"] == "v5d.gold_render_oracle_frac"]
+    assert r["verdict"] == "fail" and "rejected:elab_error" in r["source"]
+    none = {**ORACLE, "n_checked": 0, "n_ok": 0, "gold_render_oracle_frac": None}
+    (r,) = [x for x in s43d_measurements({"oracle": none}, gate) if x["key"] == "v5d.gold_render_oracle_frac"]
+    assert r["verdict"] == "fail"                     # nothing checked is not a pass
+    assert not [x for x in s43d_measurements({}, gate) if x["key"] == "v5d.gold_render_oracle_frac"]

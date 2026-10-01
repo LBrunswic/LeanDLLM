@@ -745,6 +745,10 @@ def cmd_s43d_gate(args: argparse.Namespace) -> int:
         if args.surface_probes:
             detail["view_audit"]["surface_probes"] = json.loads(
                 Path(args.surface_probes).read_text(encoding="utf-8"))
+    if args.oracle:
+        detail["oracle"] = {k: v for k, v in json.loads(Path(args.oracle).read_text(encoding="utf-8")).items()
+                            if k != "pairs"}
+        detail["oracle_path"] = args.oracle
     rows = s43d_measurements(detail, gate)
     for m in rows:
         val = m["measured"]
@@ -1717,6 +1721,7 @@ def build_parser() -> argparse.ArgumentParser:
     s43d.add_argument("--db-audit", default="", help="tools/corpus/v5d_db_audit.py JSON")
     s43d.add_argument("--view-audit", default="", help="python -m scmd.data.view.audit JSON")
     s43d.add_argument("--surface-probes", default="", help="python -m scmd.data.view.probes JSON")
+    s43d.add_argument("--oracle", default="", help="python -m scmd.data.view.cli oracle JSON")
     s43d.add_argument("--out", default="")
     s43d.set_defaults(func=cmd_s43d_gate)
 

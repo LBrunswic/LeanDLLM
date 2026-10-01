@@ -143,10 +143,20 @@ report-S43c: ## S43c's report. Run `make s43c-measure` FIRST — this only emits
 	$(MAKE) report STAGE=S43c MODULE=M2 TIERS=unit,cpu,measure \
 	  MEASUREMENTS=/data/scmd/data/s43c_v1/measurements.json GAPS=reports/gaps/S43c.json
 
-s43d-measure: ## S43d's database rows: audit a released v5d database through the vendored reader (node1). READ ITS EXIT CODE.
+s43d-measure: ## S43d's rows: audit a released v5d database; with V5D_VIEW, its view, surface probes and Lean gold oracle too (node1). READ ITS EXIT CODE.
 	@test -n "$(V5D_RELEASE)" || { echo "set V5D_RELEASE=<scmd-bench release dir of corpus_v5d>"; exit 2; }
 	$(PY) tools/corpus/v5d_db_audit.py $(V5D_RELEASE) /data/scmd/data/s43d_v1/db_audit.json
-	$(PY) -m scmd.report.cli s43d-gate --host node1-v5 --db-audit /data/scmd/data/s43d_v1/db_audit.json
+	@if [ -n "$(V5D_VIEW)" ]; then \
+	  test -n "$(SCMD_BENCH)" -a -n "$(V5D_SPEC)" -a -n "$(V5D_TOKENIZER)" || { echo "set SCMD_BENCH=<the scmd-bench checkout that built V5D_RELEASE> V5D_SPEC=<its corpora/v5d.toml> V5D_TOKENIZER=<the view's tokenizer key>"; exit 2; }; \
+	  $(PY) -m scmd.data.view.probes $(V5D_VIEW) $(V5D_TOKENIZER) $(V5D_VIEW)/surface_probes.json || exit 2; \
+	  $(PY) -m scmd.data.view.cli oracle --view $(V5D_VIEW) --database $(V5D_RELEASE) \
+	    --scmd-bench $(SCMD_BENCH) --spec $(V5D_SPEC) --out $(V5D_VIEW)/oracle.json || exit 2; \
+	  $(PY) -m scmd.report.cli s43d-gate --host node1-v5 --db-audit /data/scmd/data/s43d_v1/db_audit.json \
+	    --view-audit $(V5D_VIEW)/view_audit.json --surface-probes $(V5D_VIEW)/surface_probes.json \
+	    --oracle $(V5D_VIEW)/oracle.json; \
+	else \
+	  $(PY) -m scmd.report.cli s43d-gate --host node1-v5 --db-audit /data/scmd/data/s43d_v1/db_audit.json; \
+	fi
 
 report-S43d: ## S43d's report. Run `make s43d-measure` FIRST — this only emits
 	$(MAKE) report STAGE=S43d MODULE=M2 TIERS=unit,cpu,lean,measure \

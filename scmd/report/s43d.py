@@ -10,6 +10,8 @@ green on a default. The producers, all on node1:
                       release's own accounting (`ELAB.json`, `SOURCES.json`)
   the view audit      `python -m scmd.data.view.audit <shard> <database> <tokenizer> <json>`: the
                       built view re-derived from the database by paths the builder does not use
+  the gold oracle     `python -m scmd.data.view.cli oracle --view <shard> …`: the pinned 1,000 decoded
+                      from the view and checked by Lean through scmd-bench's `scmdb rowcheck`
 
 The row populations are the theorems the source writes in an elaborated module (`ok` + `refused`
 text rows): the definition the pre-registration's probe used (scmd-bench `probes/refusal_rates.py`).
@@ -113,8 +115,8 @@ def database_rows(db: Mapping[str, Any], gate: Mapping[str, Any], src: str) -> l
     return rows
 
 
-#: The view rows `scmd.data.view.audit` produces (the rest of `[S43d]`'s view rows need the split
-#: spec, the tokenizer thread's certified artifact, the surface probes and the Lean oracle).
+#: The view rows `scmd.data.view.audit` produces, with the surface probes and the split rows it
+#: carries. The gold oracle's row is `oracle_rows`'s.
 VIEW_KEYS: tuple[str, ...] = (
     "v5d.view_id", "v5d.accounting_identity", "v5d.depth1_in_base_frac",
     "v5d.pointer_without_reference", "v5d.reference_token_violations", "v5d.view_comment_rows",
@@ -201,6 +203,21 @@ def view_rows(va: Mapping[str, Any], gate: Mapping[str, Any], src: str) -> list[
     return rows
 
 
+def oracle_rows(oc: Mapping[str, Any], gate: Mapping[str, Any], src: str) -> list[dict[str, Any]]:
+    """`v5d.gold_render_oracle_frac` (`scmd.data.view.oracle`). The fraction is over the pinned pairs
+    that are view rows; every other pair is named in the row by why it is not one, never replaced."""
+    f = oc.get("gold_render_oracle_frac")
+    lean = oc.get("lean") or {}
+    where = (f"scmd-bench {str(lean.get('scmd_bench_commit', '?'))[:12]}, spec {lean.get('spec', '?')}; "
+             f"{oc.get('n_ok')}/{oc.get('n_checked')} checked pairs pass; pinned {oc.get('n_pinned')}: "
+             + ", ".join(f"{k} {v}" for k, v in sorted((oc.get("by_status") or {}).items()))
+             + (f"; failures {oc['failures']}" if oc.get("failures") else ""))
+    return [_row("v5d.gold_render_oracle_frac", f, f"== {gate['gold_render_oracle_frac']} (decoded target "
+                 "and proof accepted by Lean as the row, every reference token resolving to its "
+                 "constant, nothing denoted outside BASE)", "exact", f"{src}; {where}",
+                 ok=f is not None and f >= float(gate["gold_render_oracle_frac"]))]
+
+
 def s43d_measurements(detail: Mapping[str, Any], gate: Mapping[str, Any]) -> list[dict[str, Any]]:
     src = str(detail.get("source", "s43d-gate"))
     rows: list[dict[str, Any]] = []
@@ -208,4 +225,6 @@ def s43d_measurements(detail: Mapping[str, Any], gate: Mapping[str, Any]) -> lis
         rows += database_rows(detail["db_audit"], gate, f"{src}; {detail.get('db_audit_path', '')}")
     if detail.get("view_audit"):
         rows += view_rows(detail["view_audit"], gate, f"{src}; {detail.get('view_audit_path', '')}")
+    if detail.get("oracle"):
+        rows += oracle_rows(detail["oracle"], gate, f"{src}; {detail.get('oracle_path', '')}")
     return rows
