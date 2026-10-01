@@ -205,11 +205,19 @@ class ProofAlignment:
                         j2 += 1
                     w, c = r[i:i2], P[j:j2]
                     if w != c:
+                        k = 0
                         if not CANONICAL_LOCAL.match(c):
-                            raise FormatError(f"{w!r} at {ro + i} became {c!r}, which is no canonical name")
+                            # a notation token can end in identifier characters: `∫⋯∫⁻_s, f` is the
+                            # token `∫⋯∫⁻_` then the local `s`, which this lexer reads as one `_s`.
+                            # The rename is then of the part after the shared prefix
+                            while k < min(len(w), len(c)) and w[k] == c[k]:
+                                k += 1
+                            if not (0 < k < len(w) and _idfirst(w[k]) and CANONICAL_LOCAL.match(c[k:])):
+                                raise FormatError(f"{w!r} at {ro + i} became {c!r}, which is no canonical name")
+                            w, c = w[k:], c[k:]
                         if self.renames.setdefault(w, c) != c:
                             raise FormatError(f"{w!r} became both {self.renames[w]!r} and {c!r}")
-                        self.holes.append((ro + i, ro + i2))
+                        self.holes.append((ro + i + k, ro + i2))
                         self.n_subs += 1
                         self._anchor(ro + i2, j2)
                     i, j = i2, j2
