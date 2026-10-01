@@ -62,6 +62,9 @@ class ViewSpec:
     references: Mapping[str, str]
     depth2: str
     statuses: tuple[str, ...] = ("ok",)
+    #: `text`: a row whose canonical statement and proof text equal an earlier row's is refused as a
+    #: duplicate (`[S43d].train_exact_alpha_dups_max = 0`); `none` keeps every copy
+    dedup: str = "text"
     split_spec: str = ""
     raw: Mapping[str, Any] = field(default_factory=dict)
 
@@ -98,7 +101,15 @@ class ViewSpec:
         return cls(name=str(v.get("name", "")), database_id=db, tokenizer=str(t["key"]),
                    certified=bool(t.get("certified", False)), geometry=geom, references=refs,
                    depth2=depth2, statuses=tuple((raw.get("filters") or {}).get("statuses", ("ok",))),
+                   dedup=_dedup(raw),
                    split_spec=str((raw.get("splits") or {}).get("spec", "")), raw=raw)
+
+
+def _dedup(raw: Mapping[str, Any]) -> str:
+    d = str((raw.get("filters") or {}).get("dedup", "text"))
+    if d not in ("text", "none"):
+        raise SpecError(f"[filters] dedup must be 'text' or 'none', got {d!r}")
+    return d
 
 
 def _canon(o: Any) -> bytes:

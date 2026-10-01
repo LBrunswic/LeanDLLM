@@ -268,3 +268,23 @@ def test_the_universe_carries_the_databases_whole_name_table(tmp_path):
     uni = U.load(tmp_path)
     assert uni.taken == {c["name"] for c in FIX["constants"].values()}
     assert "Mini.A.twin" in uni.taken and "7" not in uni.module_of     # named, never emitted
+
+
+def test_a_row_with_the_same_canonical_text_as_an_earlier_one_is_refused_as_a_duplicate():
+    doc = copy.deepcopy(FIX)
+    twin = copy.deepcopy(doc["rows"][1])
+    twin.update(row=9, const_id=7, status="ok")              # Mini.A.foo copied under another name
+    doc["rows"].append(twin)
+    b = ViewBuilder(FixtureLayer(doc), spec(), CharTok(), vocab_size=V)
+    list(b.examples())
+    assert b.stats.refusals["duplicate"] == 1 and b.stats.identity()
+    b2 = ViewBuilder(FixtureLayer(doc), spec(filters={"dedup": "none"}), CharTok(), vocab_size=V)
+    list(b2.examples())
+    assert "duplicate" not in b2.stats.refusals
+
+
+def test_equal_text_naming_different_constants_is_not_a_duplicate():
+    """The two wide rows read the same (`simp [lem0, …]`) and cite different lemmas: both stay."""
+    b = ViewBuilder(FixtureLayer(_wide_fixture()), spec(), CharTok(), vocab_size=V)
+    list(b.examples())
+    assert "duplicate" not in b.stats.refusals and b.stats.n_emitted == 4

@@ -9,7 +9,13 @@ silently dropped (`ViewStats.identity`: rows read = emitted + every refusal, Art
 - `gold_unrenderable`: a constant it denotes has no accepted signature render, so it cannot be a slot;
 - `target_over_lt`, `proof_over_ly`: a stream exceeds the geometry;
 - `unk`: a stream holds the tokenizer's `<unk>` (`[S43d].unk_rows_max = 0`);
-- `encode_error`: the layout codec refused the text (a tab, a marker character).
+- `encode_error`: the layout codec refused the text (a tab, a marker character);
+- `duplicate`: its canonical statement and proof text, AND the constant each of their spans names,
+  equal an earlier row's (`[filters] dedup = "text"`, the default). The database's locals are
+  canonical, so this is equality up to binder names. That is what `[S43d]`'s exact-duplicate rows
+  need. It catches a helper copied between solution files, which kernel digests miss because each
+  copy's proof cites its own auxiliaries. And it keeps two same-named helpers whose text is equal
+  but whose identifiers name different constants.
 
 GOLD is the row's depth-1 set: every constant a DENOTING span of its statement or proof names, the
 target itself excepted, in order of first appearance (statement, then proof). Each is one BASE slot,
@@ -47,8 +53,8 @@ TACTIC_CONTAINERS = frozenset({
     "Lean.Parser.Tactic.tacticSeq1Indented", "Lean.Parser.Tactic.tacticSeqBracketed", "null",
 })
 
-REFUSALS = ("status", "filtered_module", "gold_over_k_max", "gold_unrenderable", "target_over_lt",
-            "proof_over_ly", "unk", "encode_error")
+REFUSALS = ("status", "filtered_module", "duplicate", "gold_over_k_max", "gold_unrenderable",
+            "target_over_lt", "proof_over_ly", "unk", "encode_error")
 
 
 @dataclass
@@ -107,6 +113,7 @@ class ViewBuilder:
         self._rest: dict[int, list[int] | None] = {}
         self._gold_seen: set[int] = set()
         self._targets: set[int] = set()
+        self._texts: dict[bytes, int] = {}
 
     # ---- slots ------------------------------------------------------------------------------
     def slot_rest(self, c: int) -> list[int] | None:
@@ -158,6 +165,19 @@ class ViewBuilder:
         if self.drop and row.module.startswith(self.drop):
             st.refusals["filtered_module"] += 1
             return None
+        if self.spec.dedup == "text":
+            import hashlib
+            # the TEXT and what each span names: equal text naming different constants (same-named
+            # helpers in two solution files) is two theorems, not a copy
+            h = hashlib.blake2b(digest_size=16)
+            for t in (row.statement, row.proof):
+                h.update(t.text.encode() + b"\0")
+                h.update(repr([(r.start, r.end, r.const_id) for r in t.refs]).encode() + b"\0")
+            key = h.digest()
+            if key in self._texts:
+                st.refusals["duplicate"] += 1
+                return None
+            self._texts[key] = row.const_id
         gold = gold_of(row)
         g = self.spec.geometry
         if len(gold) > max(g.k_choices):
