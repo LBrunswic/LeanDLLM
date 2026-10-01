@@ -59,3 +59,29 @@ def test_every_article_test_the_constitution_names_exists_or_is_marked_planned()
             stale.append(name)
     assert not unmarked, f"named as if live but not defined: {unmarked}"
     assert not stale, f"marked planned but now defined: {stale}"
+
+
+def _nc_rows() -> list[str]:
+    text = DOC.read_text(encoding="utf-8")
+    section = text.split("## Negative controls", 1)[1].split("\n## ", 1)[0]
+    return [ln for ln in section.splitlines() if ln.startswith("| NC-")]
+
+
+def test_every_negative_control_names_only_mapped_articles():
+    """Amendment row 7: a control that turns an Article red must name an Article the map carries."""
+    mapped = {ln.split("|")[1].strip().split()[0] for ln in _map_rows()}
+    bad = []
+    for ln in _nc_rows():
+        for art in re.findall(r"Articles? ([\d, ]+)", ln.split("|")[3]):
+            for a in re.findall(r"\d+", art):
+                if a not in mapped:
+                    bad.append((ln.split("|")[1].strip(), a))
+    assert _nc_rows() and not bad, bad
+
+
+def test_articles_1_2_5_and_13_each_have_a_database_row_and_a_view_row():
+    """Row 7(iii)/(v): Articles 1, 2, 5 and 13 hold at two levels, so each has a corpus (database) row
+    and a view row in the enforcement map."""
+    rows = {tuple(ln.split("|")[1].strip().split()[:2]) for ln in _map_rows()}
+    missing = [(a, lvl) for a in ("1", "2", "5", "13") for lvl in ("database", "view") if (a, lvl) not in rows]
+    assert not missing, missing

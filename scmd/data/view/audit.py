@@ -9,9 +9,10 @@ Then it compares:
 - `pointer_without_reference`: pointer tokens with no reference span behind them, and the converse.
   A text's pointer targets, read back through the gold ids, must equal (as a multiset) the
   constants of its pointer-policy reference spans;
-- `reference_token_violations`: references not written as exactly one token. That covers the
-  in-slot references the tokenizer could not write as one anonymous token (counted by the build),
-  plus any pointer-policy span this audit finds written as more than one pointer;
+- `reference_token_violations`: references not written as exactly one token, whatever the view's
+  policy. That covers three cases: the in-slot references the tokenizer could not write as one
+  anonymous token (counted by the build); every denoting span to a BASE constant the view wrote as
+  text (by kind, e.g. field notation pending ruling A2); and every pointer with no span behind it;
 - `view_comment_rows`: rows whose decoded target, proof or slots hold a comment, by LeanDLLM's own
   lexer (`scmd.data.compliance.comment_spans`);
 - `unk_rows`, `unassemblable_rows` (gold over the largest K), the accounting identity, and
@@ -36,6 +37,7 @@ from pathlib import Path
 from typing import Any
 
 from scmd.data.compliance import comment_spans
+from scmd.data.view.source import DENOTING
 
 
 def audit_splits(shard_dir: str | Path, layer: Any, frozen_path: str | Path) -> dict[str, Any] | None:
@@ -68,6 +70,7 @@ def audit_view(shard_dir: str | Path, layer: Any, tok: Any) -> dict[str, Any]:
     unk = tok.token_to_id("<unk>")
     out: collections.Counter = collections.Counter()
     roles: collections.Counter = collections.Counter()
+    text_kinds: collections.Counter = collections.Counter()
     bad: dict[str, list] = collections.defaultdict(list)
     n_db_rows = 0
     import hashlib
@@ -103,17 +106,27 @@ def audit_view(shard_dir: str | Path, layer: Any, tok: Any) -> dict[str, Any]:
             out["depth1_in_base"] += 1
         else:
             bad["depth1"].append((row.row, sorted(d1 - set(gold))[:5]))
-        # pointers <-> pointer-policy reference spans, per text
+        # pointers against EVERY denoting reference span to a BASE constant, per text. Row 7(iii):
+        # each such span is one reference token, whatever the view's policy says. A span the policy
+        # writes as text (field notation, by default) is counted, by kind, so a pending ruling (A2)
+        # shows up as the number it costs rather than as a pass
+        gset = set(gold)
         for part, t, stream in (("target", row.statement, ex["target"]), ("proof", row.proof, ex["proof"])):
             got = collections.Counter(gold[x - V] for x in (int(v) for v in stream) if x >= V)
-            exp = collections.Counter(x.const_id for x in (t.refs if t else ())
-                                      if x.kind in pointer_kinds and x.const_id in set(gold))
+            den = [x for x in (t.refs if t else ()) if x.kind in DENOTING and x.const_id in gset]
+            exp = collections.Counter(x.const_id for x in den)
             if got != exp:
                 out["pointer_mismatch_rows"] += 1
                 missing, extra = exp - got, got - exp
                 out["pointer_without_reference"] += sum(extra.values())
                 out["reference_without_pointer"] += sum(missing.values())
-                bad["pointer"].append((row.row, part, dict(missing), dict(extra)))
+                left = dict(missing)
+                for x in den:
+                    if left.get(x.const_id, 0) > 0:
+                        left[x.const_id] -= 1
+                        text_kinds[x.kind] += 1
+                if extra or set(missing) - {x.const_id for x in den if x.kind not in pointer_kinds}:
+                    bad["pointer"].append((row.row, part, dict(missing), dict(extra)))
         # comments, by LeanDLLM's lexer over every decoded stream
         texts = [tok.decode_codec([int(v) for v in ex["target"] if int(v) < V]),
                  tok.decode_codec([int(v) for v in ex["proof"] if int(v) < V]),
@@ -151,7 +164,9 @@ def audit_view(shard_dir: str | Path, layer: Any, tok: Any) -> dict[str, Any]:
             "pointer_without_reference": out["pointer_without_reference"],
             "reference_without_pointer": out["reference_without_pointer"],
             "pointer_mismatch_rows": out["pointer_mismatch_rows"],
-            "reference_token_violations": int(st.get("n_anon_as_text", 0)) + out["pointer_without_reference"],
+            "reference_token_violations": (int(st.get("n_anon_as_text", 0)) + out["pointer_without_reference"]
+                                           + out["reference_without_pointer"]),
+            "denoting_spans_written_as_text": dict(sorted(text_kinds.items())),
             "view_comment_rows": out["comment_rows"], "unk_rows": out["unk_rows"],
             "unassemblable_rows": out["unassemblable_rows"],
             "gold_slot_universe_equal_frac": (round(out["gold_slots_equal"] / out["gold_slots"], 6)

@@ -312,20 +312,8 @@ def _fixture_text(t: Mapping[str, Any]) -> TextWithRefs:
 
 
 def check_refs(t: TextWithRefs, known: Sequence[int] | None = None) -> list[str]:
-    """Row 7's span well-formedness on one text (NC-12): every span inside the text, non-empty, of a
-    known kind, naming a known constant when `known` is given, and no two DENOTING spans overlapping.
-    A notation span may contain denoting ones (`∑ i, f i` around `f`), so only denoting pairs count."""
-    bad = []
-    ids = None if known is None else set(known)
-    for r in t.refs:
-        if not 0 <= r.start < r.end <= len(t.text):
-            bad.append(f"span [{r.start}, {r.end}) outside a text of {len(t.text)}")
-        if r.kind not in DENOTING | NON_DENOTING:
-            bad.append(f"unknown kind {r.kind!r}")
-        if ids is not None and r.const_id not in ids:
-            bad.append(f"unknown constant {r.const_id}")
-    den = sorted((r for r in t.refs if r.denotes), key=lambda r: (r.start, r.end))
-    for a, b in zip(den, den[1:]):
-        if b.start < a.end:
-            bad.append(f"denoting spans overlap: [{a.start}, {a.end}) and [{b.start}, {b.end})")
-    return bad
+    """Row 7's span well-formedness on one text (NC-12), by the constitution's own check
+    (`scmd.data.compliance.reference_violations`): every span inside the text, non-empty, of a known
+    kind, naming a known constant when `known` is given, and no two DENOTING spans overlapping."""
+    from scmd.data.compliance import reference_violations
+    return reference_violations(t.text, t.refs, known)

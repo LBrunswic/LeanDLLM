@@ -22,6 +22,17 @@ way. It also records the tokenizer the shard declares, by `tokenizer_id` and art
 Article 13 reads the model's whole input: the slots as well as the target and proof, and the text
 the tokenizer was fit to. A bundle built before the amendment has neither key. The suite refuses
 such a bundle instead of reading it as comment-free.
+
+Since amendment row 7 a bundle has a KIND:
+- `shard`: everything above, and every bundle built before the row (a bundle with no `kind` is one);
+- `database`: the subset's rows as a scmdb/4 DATABASE stores them (`--database <release>`). That is
+  each statement and proof as text with its reference spans, the database's `database_id` and
+  declared ambient list, and the slice of the database's name table its texts could spell. It
+  carries NO tokenizer: a database bundle with a tokenizer key is refused, and so is one without a
+  `database_id` or without spans. `tests/compliance/test_database.py` reads it.
+
+    python tools/corpus/compliance_bundle.py --subset tests/fixtures/compliance_subset.json \
+        --database <scmdb release> --ambient <json list> --out <bundle.json>
 """
 from __future__ import annotations
 
@@ -173,7 +184,103 @@ def _scan_ords(path: str, ords: set[int]) -> dict[int, dict[str, Any]]:
     return got
 
 
+def database_bundle(database: str, members: dict[tuple[str, str], list[str]] | None,
+                    subset_sha: str | None) -> dict[str, Any]:
+    """Row 7's database bundle: every member's row as the database stores it (`members=None` takes
+    every row, for a small database such as a fixture)."""
+    from scmd.data.view.source import ScmdbTextLayer
+    from scmd.lean.deps import lean_atoms
+
+    layer = ScmdbTextLayer(database)
+    db = layer.db
+    trows = {t["row"]: t for t in db.text_rows()}
+    rows, found, atoms = [], set(), set()
+    for r in layer.rows():
+        name = layer.constant(r.const_id).name
+        key = (r.module, name)
+        if members is not None and key not in members:
+            continue
+        found.add(key)
+        t = trows[r.row]
+        st = db.render(t["c"], t["stmt"]) if t.get("stmt") else None
+        local_names = sorted({_display(loc[3]) for loc in (st or {}).get("locals") or ()} |
+                             {b for _, b in (t.get("renamed") or ())})
+        rec = {"row": r.row, "name": name, "module": r.module, "status": r.status,
+               "classes": [] if members is None else members[key],
+               "target": None if r.statement is None else r.statement.text,
+               "target_refs": None if r.statement is None else
+               [[x.start, x.end, x.const_id, x.kind] for x in r.statement.refs],
+               "proof": None if r.proof is None else r.proof.text,
+               "proof_refs": None if r.proof is None else [[x.start, x.end, x.const_id, x.kind] for x in r.proof.refs],
+               "locals": local_names}
+        for text in (rec["target"], rec["proof"]):
+            if text:
+                atoms.update(a.text for a in lean_atoms(text))
+        rows.append(rec)
+    # the slice of the name table these texts could spell: a name equal to an atom, or ending in one
+    table: dict[str, str] = {}
+    for i, c in enumerate(db.constants):
+        n = layer.name(i)
+        parts = n.split(".")
+        if any(".".join(parts[k:]) in atoms for k in range(len(parts))):
+            table[n] = c["module"]
+    m = db.manifest
+    return {"kind": "database", "database_id": db.database_id, "format": m.get("format"),
+            "subset_sha256": subset_sha, "database": str(database),
+            "declared_ambient": sorted((m.get("boundary") or {}).get("ambient_constants") or []),
+            "rows": rows, "absent": sorted(f"{mod}:{n}" for mod, n in set(members or ()) - found),
+            "name_table": dict(sorted(table.items()))}
+
+
+def _display(parts: Any) -> str:
+    from scmd.data.vendor.scmdb_reader import display_parts
+    return display_parts(parts)
+
+
+def refuse_kind(body: dict[str, Any]) -> str | None:
+    """Row 7(v): why a bundle is refused for its kind, or None. A database bundle carries no
+    tokenizer, and does carry its `database_id` and spans; a shard or view bundle names its tokenizer."""
+    kind = body.get("kind", "shard")
+    if kind == "database":
+        if "tokenizer_key" in body or "tokenizer_id" in body:
+            return "a database bundle carries a tokenizer key: a database is tokenizer-agnostic (row 7)"
+        if not body.get("database_id"):
+            return "a database bundle without its database_id"
+        if any(r.get("target_refs") is None for r in body.get("rows", ()) if r.get("target") is not None):
+            return "a database bundle row without reference spans"
+        return None
+    if kind in ("shard", "view"):
+        return None if body.get("tokenizer_key") else f"a {kind} bundle names no tokenizer"
+    return f"unknown bundle kind {kind!r}"
+
+
 def main() -> int:
+    if "--database" in sys.argv:
+        ap = argparse.ArgumentParser(description="a database bundle (amendment row 7)")
+        ap.add_argument("--database", required=True)
+        ap.add_argument("--out", required=True)
+        ap.add_argument("--subset", default=None)
+        ap.add_argument("--all-rows", action="store_true", help="every row, for a small database")
+        a = ap.parse_args()
+        if bool(a.subset) == bool(a.all_rows):
+            raise SystemExit("give exactly one of --subset and --all-rows")
+        members, sha = None, None
+        if a.subset:
+            subset = json.loads(Path(a.subset).read_text(encoding="utf-8"))
+            sha = subset["sha256"]
+            members = {}
+            for cls, c in subset["classes"].items():
+                for mm in c["members"]:
+                    members.setdefault((mm["module"], mm["full_name"]), []).append(cls)
+        body = database_bundle(a.database, members, sha)
+        why = refuse_kind(body)
+        if why:
+            raise SystemExit(why)
+        Path(a.out).parent.mkdir(parents=True, exist_ok=True)
+        Path(a.out).write_text(json.dumps(body, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+        print(f"database bundle: rows={len(body['rows'])} absent={len(body['absent'])} "
+              f"names={len(body['name_table'])} -> {a.out}")
+        return 0
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     for k in ("subset", "shard", "records", "deps", "out"):
         ap.add_argument(f"--{k}", required=True)
@@ -243,7 +350,7 @@ def main() -> int:
             "deps_boundary_digest": (None if d is None else
                                      digest_by_key.get(dkey, digest.get(name))),
         })
-    body = {"subset_sha256": subset["sha256"], "corpus_id": manifest["corpus_id"],
+    body = {"kind": "shard", "subset_sha256": subset["sha256"], "corpus_id": manifest["corpus_id"],
             "tokenizer_id": manifest["tokenizer_id"],
             "tokenizer_key": _tokenizer_key(manifest["tokenizer_id"]),
             "shard": str(a.shard), "records": str(a.records), "deps": str(a.deps),

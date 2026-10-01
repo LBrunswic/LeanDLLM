@@ -29,6 +29,14 @@ scheme `CANONICAL_LOCAL`.
 ambient. Under the constitution the answer is 0 by construction; under `premise_prefixes =
 ("Mathlib.",)` it is every Init/Std/Lean/Batteries constant.
 
+AMENDMENT ROW 7 — the corpus is a database, a training set is a view. `Ref` is a reference span of
+stored text, of a kind (`DENOTING_KINDS` / `NON_DENOTING_KINDS`). `reference_violations` checks a
+text's spans (NC-12), and `unreferenced_constants` (NC-11) is Article 1 at the DATABASE level: every
+span becomes the sentinel, then `spelled_constants` reads what the text still spells. It is the same
+lower bound as Article 1's. `database_views` and `database_name_universe` read a database bundle
+(`tools/corpus/compliance_bundle.py --database`), and `view_token_violations` is Article 1 at the
+VIEW level (one denoting span, one token).
+
 `comment_spans` (Article 13) is Lean's own comment grammar, not a regex. It follows the pinned
 lexer (`Lean/Parser/Basic.lean:537-585` at v4.31.0): `--` runs to the end of the line, `/- … -/`
 NESTS, and `/--` and `/-!` open a doc comment and a module doc. String, raw-string, character and
@@ -85,6 +93,30 @@ def binder_names(*texts: str) -> frozenset[str]:
     return frozenset(out) - NON_IDENTIFIER_TOKENS - TACTIC_WORDS
 
 
+#: Amendment row 7's reference-span kinds. A DENOTING span names a constant, so a view writes it as
+#: exactly one reference token; a non-denoting span is syntax and stays text. `option` (`set_option`
+#: names) and `auxlocal` (a `where`/`let rec` helper the proof itself defines) were added when the row
+#: was adopted, after the implementation met them.
+DENOTING_KINDS: Final[frozenset[str]] = frozenset({"term", "field_notation", "leading_dot", "alias"})
+NON_DENOTING_KINDS: Final[frozenset[str]] = frozenset({"label", "pattern", "named_arg", "notation",
+                                                       "tactic_arg", "option", "auxlocal"})
+
+
+@dataclass(frozen=True)
+class Ref:
+    """A reference span `[start, end)` of stored text, in code points, mapped to one declaration id."""
+
+    start: int
+    end: int
+    const_id: int
+    kind: str
+    flags: tuple[str, ...] = ()
+
+    @property
+    def denotes(self) -> bool:
+        return self.kind in DENOTING_KINDS
+
+
 @dataclass(frozen=True)
 class RowView:
     """One corpus row as the checks see it. `proof`/`target` are DECODED text, pointers sentineled."""
@@ -106,6 +138,13 @@ class RowView:
     #: every bundle built before amendment row 5 — which Article 13 refuses rather than reads as
     #: "no slots" (Article 6).
     slots: tuple[str, ...] | None = None
+    #: Amendment row 7: a DATABASE row's reference spans over `target` and `proof` (and each slot's
+    #: text), as `Ref`s. None means unread, never "no references": a check that needs them refuses.
+    target_refs: tuple[Ref, ...] | None = None
+    proof_refs: tuple[Ref, ...] | None = None
+    slot_refs: tuple[tuple[Ref, ...], ...] | None = None
+    #: The database a row was read from (row 7(iv)); None for a shard bundle's row.
+    database_id: str | None = None
 
 
 @dataclass
@@ -165,6 +204,84 @@ def spelled_constants(v: RowView, universe: NameUniverse,
         target = head[len(v.name):]
     return Spelled(proof=_spelled_in(v.proof, s, universe, blocked, ambient),
                    target=_spelled_in(target, s, universe, blocked, ambient), self_name=self_name)
+
+
+def reference_violations(text: str, refs: Sequence[Any], known_ids: Iterable[int] | None = None
+                         ) -> list[str]:
+    """Row 7(i), negative control NC-12: a reference span outside its text, empty, of an unknown kind,
+    naming an unknown declaration id, or overlapping another DENOTING span. A notation span may
+    contain denoting ones (`∑ i, f i` around `f`), so only denoting pairs are compared. Any object
+    with `start`/`end`/`const_id`/`kind` is a span here: the view layer's `Ref` and this module's."""
+    bad = []
+    ids = None if known_ids is None else set(known_ids)
+    for r in refs:
+        if not 0 <= r.start < r.end <= len(text):
+            bad.append(f"span [{r.start}, {r.end}) outside a text of {len(text)}")
+        if r.kind not in DENOTING_KINDS | NON_DENOTING_KINDS:
+            bad.append(f"unknown kind {r.kind!r}")
+        if ids is not None and r.const_id not in ids:
+            bad.append(f"unknown constant {r.const_id}")
+    den = sorted((r for r in refs if r.kind in DENOTING_KINDS), key=lambda r: (r.start, r.end))
+    for a, b in zip(den, den[1:]):
+        if b.start < a.end:
+            bad.append(f"denoting spans overlap: [{a.start}, {a.end}) and [{b.start}, {b.end})")
+    return bad
+
+
+def sentinel_spans(text: str, refs: Sequence[Any]) -> str:
+    """`text` with every reference span (outermost first, nested ones inside it) replaced by
+    `POINTER_SENTINEL`: what remains is what the text SPELLS outside its references."""
+    out, at = [], 0
+    for r in sorted(refs, key=lambda r: (r.start, -r.end)):
+        if r.start < at:
+            continue
+        out.append(text[at:r.start])
+        out.append(POINTER_SENTINEL)
+        at = r.end
+    out.append(text[at:])
+    return "".join(out)
+
+
+def unreferenced_constants(v: RowView, universe: NameUniverse,
+                           ambient: frozenset[str] = frozenset()) -> Spelled:
+    """Row 7(i), negative control NC-11: a constant SPELLED in a database row's statement or proof
+    outside every reference span. Every span is replaced by the sentinel, then Article 1's resolver
+    reads what is left (`spelled_constants`). It is the same lower bound as Article 1's: no
+    elaborator, the row's own scope. A row whose spans were never read is refused, not passed."""
+    if v.target_refs is None or v.proof_refs is None:
+        raise ValueError(f"{v.name}: the row carries no reference spans (a database bundle must)")
+    from dataclasses import replace
+    return spelled_constants(replace(v, target=sentinel_spans(v.target, v.target_refs),
+                                     proof=sentinel_spans(v.proof, v.proof_refs)), universe, ambient)
+
+
+def database_views(bundle: Mapping[str, Any]) -> list[RowView]:
+    """A database bundle's rows (row 7, `tools/corpus/compliance_bundle.py --database`) as `RowView`s
+    carrying their reference spans. A row with no proof text (refused, `not_written`) has proof ""
+    and proof_refs ()."""
+    out = []
+    for r in bundle["rows"]:
+        if r.get("target") is None:
+            continue
+        refs = lambda xs: None if xs is None else tuple(Ref(int(a), int(b), int(c), str(k)) for a, b, c, k in xs)
+        out.append(RowView(row=int(r["row"]), name=r["name"], module=r["module"],
+                           source_name=r["name"].rpartition(".")[2], target=r["target"],
+                           proof=r.get("proof") or "", n_pointers=0,
+                           target_refs=refs(r.get("target_refs")),
+                           proof_refs=refs(r.get("proof_refs")) if r.get("proof") is not None else (),
+                           database_id=bundle.get("database_id")))
+    return out
+
+
+def database_name_universe(bundle: Mapping[str, Any]) -> NameUniverse:
+    """The slice of the database's name table a database bundle carries, as Article 1's resolver reads it."""
+    return NameUniverse(modules=dict(bundle["name_table"]), protected=frozenset(), private_modules={})
+
+
+def view_token_violations(span_token_counts: Iterable[int]) -> int:
+    """Row 7(iii): in a view, one denoting reference span is exactly one reference token. The number
+    of spans written as any other number of tokens."""
+    return sum(1 for n in span_token_counts if n != 1)
 
 
 def noncanonical_locals(v: RowView) -> list[str]:

@@ -4,6 +4,10 @@
 - The compliance subset is frozen: `tests/fixtures/compliance_subset.json`, sha `77ce3837…` since
   amendment row 5 and `bf448a55…` before it.
 - `tests/compliance/` enforces Articles 1, 3, 4, 5, 6, 9 and 13 over it.
+- Since amendment row 7 a corpus is a DATABASE and a training set is a VIEW of it.
+  `tests/compliance/test_database.py` reads a database bundle for the corpus-level Articles, and the
+  view audit (`scmd/data/view/audit.py`) measures the view-level ones. Both are live over fixtures;
+  no v5d database release exists yet.
 - Articles 2, 7, 8, 10, 11 and 12 are enforced partly or not yet. §"Enforcement map" says which,
   test by test.
 - Article 2's open question was closed the same day: tactic syntax only. This document says what a corpus row *is*. Every corpus this
@@ -89,9 +93,23 @@ P2M). Every FLT `Theorems.*`/`Definitions.*` constant was therefore filed
 - **Occurrence.** A position in a statement or proof, as *source* (the token stream the model reads
   and writes) or as *term* (the kernel expression the elaborator produced), at which a constant is
   used.
-- **Reference.** A token that denotes a constant or a local without spelling its name: a **slot
-  pointer** (`V + j`, `j` indexing the row's `BASE`) or a **local index** (a canonical binder name,
-  Article 4).
+- **Reference token** (named *reference* until amendment row 7). A token that denotes a constant or
+  a local without spelling its name. It is one of:
+  - a **slot pointer** (`V + j`, `j` indexing the row's `BASE`);
+  - a **local index** (a canonical binder name, Article 4);
+  - a **handle** (a per-row slot name inside a slot's type);
+  - the **anonymous constant** `⟨c⟩`;
+  - a declared ambient constant's own token.
+- **Reference span** (row 7). A span of stored text, in code points, mapped to one declaration id (or
+  to one local), with a kind:
+  - `term`, `field_notation`, `leading_dot`, `alias` — these denote a constant;
+  - `label`, `pattern`, `named_arg`, `notation`, `tactic_arg`, `option`, `auxlocal` — these do not.
+    `option` (a `set_option` name) and `auxlocal` (a `where` or `let rec` helper the proof itself
+    defines) were added when the row was adopted, after the implementation met them.
+- **Database** (row 7). A scmdb release: one row per declaration, text with reference spans, kernel
+  terms, and the graph (Article 12). It is identified by `database_id`.
+- **View** and **view spec** (row 7). A training set, and the committed file that names everything a
+  view decides. A view is identified by `view_id`.
 - **Boundary of a target.** The set of constants its statement and gold proof NAME, as the elaborator
   resolved each written identifier (`.ilean` references; the first piece of a dotted atom; labels
   exempt) — the target's **depth-1** dependencies (Article 3, amendment row 4). It includes the
@@ -110,7 +128,8 @@ P2M). Every FLT `Theorems.*`/`Definitions.*` constant was therefore filed
 - **Ambient theory `A`.** What the model may emit without a reference: Lean syntax, plus a corpus's
   declared ambient constants (Article 2).
 - **Corpus spec.** The committed file that names every input deciding which rows exist and what they
-  contain (Article 5). A **row** is an example of a corpus built from one spec.
+  contain (Article 5). A **row** is an example of a corpus built from one spec. Since row 7 the corpus
+  spec is the **database spec**: the scmd-bench corpus TOML plus its renderer options.
 - **Comment.** Text that Lean's lexer does not read as code: a line comment, a block comment, a doc
   comment or a module doc (Article 13). A `--` inside a string literal is not a comment.
 
@@ -128,6 +147,11 @@ No token stream a corpus ships spells a constant's name as text or splits it acr
 Slot names presented to the model are randomised (decided 2026-08-01); what a slot is *called* carries
 no information, and only tactic names and declared ambient constants may be memorised.
 
+Article 1 holds at two levels (amendment row 7). In a **database**, every constant occurrence in
+stored text is exactly one reference span, and no constant is spelled outside one. In a **view**,
+every reference span that denotes a constant is exactly one reference token of a kind the view spec
+declares. A non-denoting span is syntax and stays text.
+
 **The violation** is an occurrence of a constant that is in **neither BASE nor `A`**.
 
 **(b)** corpus_v5b, 22.5% of rows; corpus_v2, 3.2% (§"Why this document exists"). The target
@@ -138,7 +162,12 @@ statement was never labelled at all — it ships as raw text, names included.
 sentinel; resolve each remaining identifier in the row's own scope against the whole environment;
 zero may denote a constant. Instrument: `scmd.data.compliance.spelled_constants`; the corpus-wide
 counterparts are `scmd.data.premise_audit.literal_outside_base` (shard level) and `reresolve_decl`
-(record level), on `corpus/v5c-premise-boundary`.
+(record level), on `corpus/v5c-premise-boundary`. At the database level (row 7):
+`test_database_no_constant_is_spelled_outside_a_reference` and
+`test_database_reference_spans_are_well_formed`, over a database bundle (instruments
+`unreferenced_constants`, `reference_violations`). At the view level: the view audit's
+`reference_token_violations` (`scmd/data/view/audit.py`), shown firing by
+`test_nc13_a_view_writing_a_base_reference_as_text_is_a_token_violation`.
 
 **(d)** `spelled_constant`.
 
@@ -152,7 +181,8 @@ counterparts are `scmd.data.premise_audit.literal_outside_base` (shard level) an
    (`HAdd.hAdd`, …) are term-level occurrences governed by Article 3's surplus clause.
 2. **Declared ambient constants** (amended, row 3) — a **corpus-version-specific** list of constants
    (`rfl`, `congrArg`, a hard-to-render definition) that a build chooses to make ambient for
-   convenience, each becoming one vocabulary token of the tokenizer. The list lives in the corpus
+   convenience. Each declared constant is one token in every view built from the corpus (row 7; it
+   was "one vocabulary token of the tokenizer" before the tokenizer moved to the view). The list lives in the corpus
    spec (Article 5), names each constant exactly (never a prefix or a module), states per entry why it
    is there, and folds into `corpus_id`. Declaring a constant ambient is a **build choice**, not a
    violation: it trades a BASE slot for a vocabulary row, and the evaluator scores against the same
@@ -251,9 +281,12 @@ sample through S3's verifier, gold-oracle standard 1.000).
 
 ### Article 5 — Every input that decides a row is an input of the corpus, and is recorded
 
-**(a)** The boundary rule, `A`, the source list and pins, the tokenizer, the geometry and the
-eval-population pins are named in the **corpus spec**, a committed file — never in a host config,
-never as a default at a call site. Each folds into `corpus_id`. Every intermediate artifact
+**(a)** The boundary rule, `A`, the source list and pins and the eval-population pins are named in
+the **corpus spec** (the database spec, row 7), a committed file — never in a host config, never as
+a default at a call site. The tokenizer, the geometry and everything else a training set decides are
+named in the **view spec** (row 7). The database spec and the view spec are separate committed files,
+and neither may be host configuration. A view build refuses a database whose `database_id` differs
+from its spec's, and a run refuses a shard whose `view_id` differs from its config's. Each folds into `corpus_id`. Every intermediate artifact
 (`records.jsonl`, `deps.jsonl`, the bank, the shard) records the digests of the inputs it was produced
 under and the code revision that produced it; a consumer **refuses** an artifact whose recorded
 digest differs from the spec's.
@@ -264,7 +297,10 @@ default at sixteen"), §5.2 (the evaluator ran at a different boundary from the 
 corpus artifact records the code revision).
 
 **(c)** `test_article5_deps_carry_their_boundary_digest` · planned `test_article5_build_refuses_foreign_boundary`
-· planned `test_article5_no_host_config_decides_a_row`.
+· planned `test_article5_no_host_config_decides_a_row`. Row 7: `test_database_names_its_database`
+(a database bundle names its database and carries no tokenizer) · the view refuses a foreign database
+(`test_nc14_a_view_refuses_another_database`) · a gate run checks a view's live input
+(`test_a_gate_run_checks_a_views_universe_bytes`).
 
 **(d)** — (a mismatched artifact refuses the whole build).
 
@@ -310,12 +346,14 @@ planned `test_article8_evaluator_loads_the_corpus_spec_boundary`.
 ### Article 9 — Rows are keyed by position, never by name
 
 **(a)** A row is identified by its ordinal (and its `records.jsonl` declaration ordinal, `prov`), never
-by its declaration name. No component builds a `{name: row}` map.
+by its declaration name. No component builds a `{name: row}` map. In a database, rows are keyed by
+declaration id. In a view, rows are positional, and `prov` is the target's declaration id (row 7).
 
 **(b)** `decls.txt` carries duplicate names by construction (9 on corpus_v2; S16 pre-flight); a
 name-keyed map silently pairs the wrong rows.
 
-**(c)** `test_article9_duplicate_names_keep_positional_identity`.
+**(c)** `test_article9_duplicate_names_keep_positional_identity` · for a view,
+`test_nc15_gold_assembled_by_name_on_duplicate_names_is_caught`.
 
 ### Article 10 — A guard is proven by making it fail
 
@@ -355,7 +393,9 @@ ratified here unchanged.)
    without them the target cannot be written nor the proof completed. Deeper ancestors, their types,
    and distractors are the **view's choice**, recorded in the view's spec; so is the K budget. Every
    constant still occupies one token (Article 1); how many slots a view spends is downstream of the
-   corpus, not a property of it.
+   corpus, not a property of it. A view spec records its `database_id`, tokenizer and fit
+   certificate, geometry, reference-token policy per span kind, filters, split spec and distractor
+   policy (row 7).
 4. **The database keeps every ground-truth edge it can** (amendment row 4; the maintainer: "the
    database should contain as much ground truth information as possible"): statement→constant and
    proof→constant source references with their positions, the kernel-term references of statement
@@ -383,7 +423,9 @@ third over its own database: `scmd-bench:tests/e2e::test_article12_every_referen
 **(a)** No comment reaches the model, directly or through its tokenizer (amendment row 5).
 
 1. **Rows.** No token stream a corpus ships carries comment text: not a target statement, a gold
-   proof, a slot's type or body, or anything else a view encodes. The four comment forms are a line
+   proof, a slot's type or body, or anything else a view encodes. Since row 7 this covers the text a
+   database stores as well as every stream a view encodes. In a database, comments are blanked at
+   re-elaboration, as `strip_comments` does: columns kept. The four comment forms are a line
    comment (`--` to the end of the line), a block comment (`/- … -/`, nesting), a doc comment
    (`/-- … -/`) and a module doc (`/-! … -/`). They are delimited as Lean's lexer delimits them
    (`Lean/Parser/Basic.lean:537-585` at the v4.31.0 pin). A string literal holding `--` is not a
@@ -397,7 +439,8 @@ third over its own database: `scmd-bench:tests/e2e::test_article12_every_referen
      `#adaptation_note` (`Mathlib/Tactic/AdaptationNote.lean:53-61`).
    - The stripped statement and gold proof must still elaborate. A row where they do not is refused.
      It is never shipped with its comment.
-2. **The tokenizer.** The text a corpus's tokenizer is fit to passes the same check. The tokenizer's
+2. **The tokenizer.** The text a corpus's tokenizer is fit to passes the same check. Since row 7
+   this clause and (d) are view-level: the certificate belongs to the view's tokenizer. The tokenizer's
    `CARD.json` certifies it with a `fit_text` record: `comments = "stripped"`, the stripper that
    produced the text, and the sha256 of the stripped text.
    - A card without that record is a violation, not an unknown. Every artifact trained before this
@@ -451,6 +494,8 @@ proofs through S3's verifier, to the gold-oracle standard of 1.000) ·
 planned `test_article13_fit_text_rederives` (the card's stripped fit text re-derived from its
 recorded inputs, with an equal digest).
 - Instruments: `scmd.data.compliance.comment_spans`, `comment_text` and `tokenizer_fit_violation`.
+- Row 7: `test_database_text_has_no_comment` over a database bundle; the view audit's
+  `view_comment_rows` and `tokenizer_fit_certified` over a built view.
 - The corpus-wide counterpart is `tools/corpus/comment_audit.py`, over a shard or over a tokenizer's
   fit files.
 
@@ -467,11 +512,17 @@ What enforces each Article today. `tests/compliance/` runs over a bundle of the 
 |---|---|---|
 | 1 proof | `test_article1_no_constant_is_spelled_in_a_proof` | live |
 | 1 target | `test_article1_no_constant_is_spelled_in_a_target`; the target's own name counted as `art1_rows_target_names_itself` | live |
+| 1 database | `test_database_no_constant_is_spelled_outside_a_reference`; `test_database_reference_spans_are_well_formed` | live over the fixture (`tests/fixtures/compliance_database_bundle_mini.json`); no v5d database release exists yet |
+| 1 view | the view audit's `reference_token_violations` (`scmd/data/view/audit.py`); `test_nc13_a_view_writing_a_base_reference_as_text_is_a_token_violation` | live over fixtures |
 | 2 | `test_article2_no_core_constant_is_spelled` (the core half of Article 1's check, declared constants exempt); `test_article2_the_subject_declares_its_ambient_constants`; `ambient_constants` | live over the subset; no build yet declares its ambient list as data, so every existing bundle declares the empty list |
+| 2 database | `test_database_declares_its_ambient_constants` | live over the fixture |
+| 2 view | `test_ilean_deps.py::test_article2_declared_ambient_is_one_token` (each declared constant one token of the view's tokenizer) | live on the v5c side; a view-level run waits for a view that declares an ambient list |
 | 3 source half | `test_article3_base_carries_every_written_constant` | live |
 | 3 term half | `test_article3_every_named_premise_is_in_base`, `test_article3_source_only_references_are_labels_or_boundary` (asserted); `test_article3_named_vocabulary_is_in_base` (asserted); `test_article3_term_boundary_coverage_is_reported` (report-only until the surplus decision) — over scmd-bench-v2's `mathlib-compliance.terms.json` (`b1648be` on scmd-bench `constitution/syntax-only-ambient`; kernel sufficiency 7,183/7,183 rows with every premise axiomatised) | live over the subset; the kernel-sufficiency half is scmdb's own validator. The terms report was built for the pre-row-5 subset (`bf448a55…`, 118 modules), and `test_the_terms_report_is_for_the_frozen_subset_and_constitutional` refuses it against `77ce3837…`. It stays refused until scmd-bench-v2 re-exports `corpora/mathlib-compliance.toml` over the amended subset's 145 modules (27 new) |
 | 4 | `test_article4_locals_are_canonical` | live; **deferred to corpus_v5d** (row 4) — corpus_v5c is built without renaming and fails this Article, disclosed |
 | 5 | `test_article5_deps_carry_their_boundary_digest`; build side `test_data_build_cmd_seam.py::test_a_deps_file_stamped_with_a_narrower_boundary_is_refused` | live; the build refuses only a STAMPED narrower file — an unstamped legacy file still builds with a warning, which Article 5 does not allow |
+| 5 database | `test_database_names_its_database` | live over the fixture |
+| 5 view | `test_nc14_a_view_refuses_another_database`; `test_a_gate_run_checks_a_views_universe_bytes` | live |
 | 6 | `test_article6_no_row_without_a_deps_record`; build side `--require-deps-record` (`test_data_build_cmd_seam.py::test_require_deps_record_drops_exactly_the_rows_whose_base_nobody_computed`, on `corpus/v5c-premise-boundary`) | live; the build refusal is OPT-IN, which Article 6 does not allow |
 | 7 | `test_data_drop_accounting.py::test_n_dropped_is_the_sum_of_the_declared_counters_and_nothing_else` | live at build level; not yet over the subset |
 | 8 | — | not built |
@@ -479,6 +530,8 @@ What enforces each Article today. `tests/compliance/` runs over a bundle of the 
 | 10 | `tests/unit/test_data_compliance.py` (every check shown firing and quiet); the v5b run below is NC-8 | partial — NC-1…NC-7 not built |
 | 11 | — | not built |
 | 12 | scmd-bench-v2 stores one row per source-declared constant with its references (`constants` table, role, side); rows for referenced constants OUTSIDE the built modules are not yet stored | not built as a LeanDLLM test; partly built in scmdb |
+| 13 database | `test_database_text_has_no_comment` | live over the fixture |
+| 13 view | the view audit's `view_comment_rows` and `tokenizer_fit_certified` (`scmd/data/view/audit.py`) | live over fixtures |
 | 13 | `test_article13_no_comment_in_a_target`, `test_article13_no_comment_in_a_proof`, `test_article13_no_comment_in_a_slot`, `test_article13_the_tokenizer_is_fit_to_comment_free_text`; corpus-wide `tools/corpus/comment_audit.py` | live over the subset. A bundle built before row 5 carries no slots and no tokenizer key, and is refused rather than read as clean. The suite reads markers only; since row 6 the corpus-wide audit also reads each target and slot from its source (`--records --deps`), so a comment whose marker the renderer ate is counted. Build side not built: no builder strips comments yet, and no tokenizer card carries `fit_text` |
 
 ## Negative controls
@@ -498,6 +551,14 @@ must go red.
 | NC-8 old rules | the corpus_v5b rules (`A` = non-Mathlib, per-host prefixes) | Articles 1, 2, 3, 5 |
 | NC-9 comments kept | the builder's comment stripping switched off | Article 13 (target, proof, slot) |
 | NC-10 whole-file tokenizer | the corpus names a tokenizer fit to whole source files | Article 13 (tokenizer) |
+| NC-11 deleted span | one reference span deleted, the text unchanged | Article 1 (database) |
+| NC-12 malformed spans | spans that overlap, fall out of range, or name an unknown id | Article 1 (database) |
+| NC-13 name text in a view | the view writes a BASE reference as name text | Article 1 (view) |
+| NC-14 foreign database | a view built against a different database (the builder refuses) | Article 5 |
+| NC-15 gold by name | gold assembled by name on the duplicate-name fixture | Article 9 |
+
+NC-11…NC-15 (row 7) are shown firing by `tests/unit/test_compliance_database.py`, on the mini
+database bundle and on the view layer's hand-built database.
 
 NC-8 is the one that shows the subset is doing its job: under the rules that produced corpus_v5b,
 the subset must reproduce corpus_v5b's defect classes.
@@ -642,3 +703,4 @@ The rows that were not joined can only add to corpus_v2's and corpus_v5b's figur
 | 4 | 2026-09-26 | 1, 3, 12; 4 (deferral) | Maintainer, 2026-09-26: (i) depth 1 = what the source WRITES, elaborator-resolved (`.ilean`), statement and proof — measured on the compliance subset at 8.1 / 16 / 132 (mean / p90 / max) per row against 42.4 / 89 / 577 for every kernel-term constant; (ii) the target statement's constants are pointers; (iii) kernel-term surplus is recorded, not mandatory BASE; (iv) the database keeps every ground-truth edge, and leakage rules are view properties — the [S30] no-target-edge rule is re-scoped to the GNN view by a dated `gates.toml` row; (v) core constants the source writes are BASE slots, not declared ambient; (vi) Article 4 is deferred to corpus_v5d, and corpus_v5c discloses it as its one known violation. Restates row 2's "boundary = term ∪ source" as "boundary = source; term recorded" | none newly; corpus_v5c is built under this row |
 | 5 | 2026-09-28 | 13 (new); the compliance subset; the bundle format | Maintainer, 2026-09-28. The ruling: corpus_v2 and corpus_v5b were monumental failures, and docstrings in the dataset was the first of three reasons. The rule: no comment or docstring text in any token stream, including the text the tokenizer is fit to (Article 13). The subset gains three classes (`comment_in_target`, `comment_in_proof`, `comment_in_slot`) and is regenerated, sha `bf448a55…` → `77ce3837…`; the thirteen earlier classes reproduce byte for byte. A bundle now records every row's slots and the shard's tokenizer, and a bundle without them is refused. Owed downstream: scmd-bench-v2's compliance terms report must be re-exported over the amended subset's modules, because Article 3's term half refuses a report built for another subset | every existing corpus (v2, v3, v5b, v5c) and every committed tokenizer (ms16k, ms32k and their twins, ms16kv4), each fit to whole source files |
 | 6 | 2026-09-29 | 13(b); §The compliance subset (the target and slot classes' figures); §Where the existing corpora stand (Article 13, corpus-wide); the enforcement map | **Erratum: measurements, not rules.** Row 5's corpus-wide figures counted a comment by its marker, and the SOURCE renderer can eat a marker and ship the prose. `strip_attributes` (`scmd/lean/verify.py:101`) stops at a `--` or `/- … -/` head, and `_from_source` (`scmd/data/premise.py:138`) drops that marker as the declaration's written name. Found by the corpus_v5c review (`doc/corpus-review-2026-09-28.md` §5, claim 1). `tools/corpus/comment_audit.py --records --deps` now also reads each target and slot from its source (`shown_source_comments`), and the figures become the union: corpus_v5c 33,837 rows (4.85%), 410 targets and 35,453 slot occurrences, against row 5's 22,714 (3.26%), 271 and 21,829; corpus_v5b 17,021 (2.44%) against 6,809 (0.97%); corpus_v2 2,750 (1.43%) against 1,935 (1.00%). Row 5's figures are kept beside the new ones as lower bounds. No rule, test verdict or corpus standing changes, and the suite's tests still read markers only | none newly: every corpus was already red on all four Article 13 tests |
+| 7 | 2026-10-01 | Definitions; 1(a); 2(a)2; 5; 9; 12(a)3; 13(a); the enforcement map; the bundle format; the negative controls | Maintainer, 2026-09-29: *"the choice of a tokenizer is a downstream task."* Adopted 2026-10-01 as drafted (`doc/v5d-rulings-DRAFT-2026-09-29.md`, `2ad62f5`), with two non-denoting span kinds added (`option`, `auxlocal`) after the implementation met them; the code and tests that enforce it land in the same commit (database bundles, `tests/compliance/test_database.py`, NC-11…NC-15, the view audit). (i) **The corpus is a database**, a scmdb release pinned by `database_id`. Every statement, proof, and constant type, value or field list it stores is text in which each constant occurrence is exactly one **reference span**, mapped to one declaration id, with a kind. The kernel terms are stored beside the text. It stores no token ids and no geometry. (ii) **A training set is a view.** A committed **view spec** names the `database_id`, the tokenizer and its fit certificate, the geometry (Lt, Ly, Lp, the K choices, k_max), how each reference kind is written as a token, the filters, the split spec and the distractor policy. (iii) **Article 1 holds at two levels.** In the database, one occurrence is one reference span. In a view, one reference span is one token. Article 2(a)2's one-token rule and 13(a)2's fit certificate move to the view, and a tokenizer without the certificate refuses the view build. (iv) **Identity.** `database_id` folds sources, pins, boundary, declared `A` and the renderer. `view_id` folds `database_id`, the tokenizer, the geometry, the view spec, the split spec and a digest of the view code. A view refuses every database but its pinned one, and a run refuses a shard whose `view_id` differs from its config's. (v) **Compliance subjects.** Corpus-level Articles read a database bundle, which carries no tokenizer key. View-level Articles read a view bundle. Legacy shard bundles keep measuring every corpus built before this row. (vi) **Ownership.** The database (text, reference spans, kernel terms, graph) is scmd-bench's; LeanDLLM builds views. This supersedes the 2026-09-25 split (`corpus/v5c-premise-boundary:doc/corpus-v5-releases.md:356-361`, kept verbatim) | none newly: v2, v3, v5b and v5c have no database, keep their verdicts, and are measured as legacy shards. Every committed tokenizer stays non-compliant as a view's tokenizer, as row 5 already says |

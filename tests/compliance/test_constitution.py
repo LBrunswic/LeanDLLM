@@ -86,6 +86,17 @@ def _offenders(pairs: list[tuple[str, Any]]) -> str:
     return "; ".join(f"{n}: {x}" for n, x in pairs[:SHOW])
 
 
+def test_the_bundle_is_a_shard_or_view_bundle():
+    """Amendment row 7: this suite reads a SHARD (or view) bundle, which names its tokenizer. A
+    database bundle goes to `test_database.py`. A bundle with no `kind` predates the row and is a
+    shard bundle; every verdict below reads it exactly as before."""
+    import sys
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+    from tools.corpus.compliance_bundle import refuse_kind
+    assert bundle().get("kind", "shard") in ("shard", "view"), bundle().get("kind")
+    assert refuse_kind(bundle()) is None, refuse_kind(bundle())
+
+
 def test_the_bundle_is_built_from_the_frozen_subset():
     subset = json.loads(SUBSET.read_text(encoding="utf-8"))
     assert bundle()["subset_sha256"] == subset["sha256"], "bundle was built from another subset"

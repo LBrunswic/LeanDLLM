@@ -1,0 +1,654 @@
+{
+ "kind": "database",
+ "database_id": "5e8aa8ee51b0bae3baa372a8e9b3ae58a1bb5cc3ce6507fb575352bbcded87cd",
+ "format": "scmdb/4",
+ "subset_sha256": null,
+ "database": "/data/scmd/scratch/v5d/view-proto/mini/releases/mini-5e8aa8ee51b0bae3",
+ "declared_ambient": [],
+ "rows": [
+  {
+   "row": 0,
+   "name": "Mini.A.area_A",
+   "module": "Mini.Targets.A",
+   "status": "ok",
+   "classes": [],
+   "target": ": Mini.Shape.area { x := 2, y := 3 : Mini.Pt } = 6",
+   "target_refs": [
+    [
+     2,
+     17,
+     26895,
+     "term"
+    ],
+    [
+     18,
+     19,
+     26882,
+     "notation"
+    ],
+    [
+     37,
+     44,
+     26877,
+     "term"
+    ],
+    [
+     47,
+     48,
+     6406,
+     "notation"
+    ]
+   ],
+   "proof": ":= by\n  rw [area_pt]; rfl",
+   "proof_refs": [
+    [
+     12,
+     19,
+     26905,
+     "term"
+    ]
+   ],
+   "locals": []
+  },
+  {
+   "row": 1,
+   "name": "Mini.A.by_simp_match",
+   "module": "Mini.Targets.A",
+   "status": "ok",
+   "classes": [],
+   "target": "(x₀ : Nat) : Mini.isZero (x₀ + 1) = Bool.false",
+   "target_refs": [
+    [
+     6,
+     9,
+     27188,
+     "term"
+    ],
+    [
+     13,
+     24,
+     26909,
+     "term"
+    ],
+    [
+     29,
+     30,
+     7996,
+     "notation"
+    ],
+    [
+     34,
+     35,
+     6406,
+     "notation"
+    ],
+    [
+     36,
+     46,
+     4811,
+     "term"
+    ]
+   ],
+   "proof": ":= by\n  simp [isZero]",
+   "proof_refs": [
+    [
+     14,
+     20,
+     26909,
+     "term"
+    ]
+   ],
+   "locals": [
+    "x₀"
+   ]
+  },
+  {
+   "row": 2,
+   "name": "Mini.A.foo",
+   "module": "Mini.Targets.A",
+   "status": "ok",
+   "classes": [],
+   "target": "(x₀ : Nat) : Mini.double x₀ = x₀ + x₀",
+   "target_refs": [
+    [
+     6,
+     9,
+     27188,
+     "term"
+    ],
+    [
+     13,
+     24,
+     26906,
+     "term"
+    ],
+    [
+     28,
+     29,
+     6406,
+     "notation"
+    ],
+    [
+     33,
+     34,
+     7996,
+     "notation"
+    ]
+   ],
+   "proof": ":= rfl",
+   "proof_refs": [
+    [
+     3,
+     6,
+     65844,
+     "term"
+    ]
+   ],
+   "locals": [
+    "x₀"
+   ]
+  },
+  {
+   "row": 3,
+   "name": "Mini.A.match_term",
+   "module": "Mini.Targets.A",
+   "status": "ok",
+   "classes": [],
+   "target": "(x₀ : Nat) :\n  (match x₀ with\n    | 0 => 0\n    | Nat.succ x₃ => x₃ + 1) =\n    x₀",
+   "target_refs": [
+    [
+     6,
+     9,
+     27188,
+     "term"
+    ],
+    [
+     49,
+     57,
+     29568,
+     "term"
+    ],
+    [
+     67,
+     68,
+     7996,
+     "notation"
+    ],
+    [
+     72,
+     73,
+     6406,
+     "notation"
+    ]
+   ],
+   "proof": ":= by\n  cases x₀ <;> rfl",
+   "proof_refs": [],
+   "locals": [
+    "x₀",
+    "x₃"
+   ]
+  },
+  {
+   "row": 4,
+   "name": "Mini.A.nat_dec",
+   "module": "Mini.Targets.A",
+   "status": "ok",
+   "classes": [],
+   "target": ": 2 ^ 10 = 1024",
+   "target_refs": [
+    [
+     4,
+     5,
+     8111,
+     "notation"
+    ],
+    [
+     9,
+     10,
+     6406,
+     "notation"
+    ]
+   ],
+   "proof": ":= by native_decide",
+   "proof_refs": [],
+   "locals": []
+  },
+  {
+   "row": 5,
+   "name": "Mini.A.triple_A",
+   "module": "Mini.Targets.A",
+   "status": "ok",
+   "classes": [],
+   "target": "(x₀ : Nat) : Mini.triple x₀ = x₀ + x₀ + x₀",
+   "target_refs": [
+    [
+     6,
+     9,
+     27188,
+     "term"
+    ],
+    [
+     13,
+     24,
+     26914,
+     "term"
+    ],
+    [
+     28,
+     29,
+     6406,
+     "notation"
+    ],
+    [
+     33,
+     34,
+     7996,
+     "notation"
+    ],
+    [
+     38,
+     39,
+     7996,
+     "notation"
+    ]
+   ],
+   "proof": ":= by rw [triple]",
+   "proof_refs": [
+    [
+     10,
+     16,
+     26914,
+     "term"
+    ],
+    [
+     10,
+     16,
+     26915,
+     "notation"
+    ]
+   ],
+   "locals": [
+    "x₀"
+   ]
+  },
+  {
+   "row": 6,
+   "name": "Mini.A.uses_premise",
+   "module": "Mini.Targets.A",
+   "status": "ok",
+   "classes": [],
+   "target": "(x₀ : Nat) : Mini.double (x₀ + 1) = 2 * x₀ + 2",
+   "target_refs": [
+    [
+     6,
+     9,
+     27188,
+     "term"
+    ],
+    [
+     13,
+     24,
+     26906,
+     "term"
+    ],
+    [
+     29,
+     30,
+     7996,
+     "notation"
+    ],
+    [
+     34,
+     35,
+     6406,
+     "notation"
+    ],
+    [
+     38,
+     39,
+     8078,
+     "notation"
+    ],
+    [
+     43,
+     44,
+     7996,
+     "notation"
+    ]
+   ],
+   "proof": ":= by\n  rw [double_eq]; omega",
+   "proof_refs": [
+    [
+     12,
+     21,
+     26907,
+     "term"
+    ]
+   ],
+   "locals": [
+    "x₀"
+   ]
+  },
+  {
+   "row": 7,
+   "name": "Mini.A.uses_priv",
+   "module": "Mini.Targets.A",
+   "status": "ok",
+   "classes": [],
+   "target": "(x₀ : Nat) : x₀ + 0 = x₀",
+   "target_refs": [
+    [
+     6,
+     9,
+     27188,
+     "term"
+    ],
+    [
+     16,
+     17,
+     7996,
+     "notation"
+    ],
+    [
+     20,
+     21,
+     6406,
+     "notation"
+    ]
+   ],
+   "proof": ":= priv_helper x₀",
+   "proof_refs": [
+    [
+     3,
+     14,
+     64058,
+     "term"
+    ]
+   ],
+   "locals": [
+    "x₀"
+   ]
+  },
+  {
+   "row": 8,
+   "name": "Mini.A.with_have",
+   "module": "Mini.Targets.A",
+   "status": "ok",
+   "classes": [],
+   "target": "(x₀ : Nat) : Mini.double x₀ = 2 * x₀",
+   "target_refs": [
+    [
+     6,
+     9,
+     27188,
+     "term"
+    ],
+    [
+     13,
+     24,
+     26906,
+     "term"
+    ],
+    [
+     28,
+     29,
+     6406,
+     "notation"
+    ],
+    [
+     32,
+     33,
+     8078,
+     "notation"
+    ]
+   ],
+   "proof": ":=\n  have h₀ := double_eq x₀\n  h₀",
+   "proof_refs": [
+    [
+     16,
+     25,
+     26907,
+     "term"
+    ]
+   ],
+   "locals": [
+    "h₀",
+    "x₀"
+   ]
+  },
+  {
+   "row": 9,
+   "name": "Mini.B.foo",
+   "module": "Mini.Targets.B",
+   "status": "ok",
+   "classes": [],
+   "target": "(x₀ : Nat) : Mini.double x₀ = x₀ + x₀",
+   "target_refs": [
+    [
+     6,
+     9,
+     27188,
+     "term"
+    ],
+    [
+     13,
+     24,
+     26906,
+     "term"
+    ],
+    [
+     28,
+     29,
+     6406,
+     "notation"
+    ],
+    [
+     33,
+     34,
+     7996,
+     "notation"
+    ]
+   ],
+   "proof": ":= rfl",
+   "proof_refs": [
+    [
+     3,
+     6,
+     65844,
+     "term"
+    ]
+   ],
+   "locals": [
+    "x₀"
+   ]
+  },
+  {
+   "row": 10,
+   "name": "Mini.B.let_term",
+   "module": "Mini.Targets.B",
+   "status": "ok",
+   "classes": [],
+   "target": "(x₀ : Nat) : x₀ + 1 = Nat.succ x₀",
+   "target_refs": [
+    [
+     6,
+     9,
+     27188,
+     "term"
+    ],
+    [
+     16,
+     17,
+     7996,
+     "notation"
+    ],
+    [
+     20,
+     21,
+     6406,
+     "notation"
+    ],
+    [
+     22,
+     30,
+     29568,
+     "term"
+    ]
+   ],
+   "proof": ":=\n  let x₁ := x₀\n  show x₁ + 1 = Nat.succ x₁ from rfl",
+   "proof_refs": [
+    [
+     34,
+     42,
+     29568,
+     "term"
+    ],
+    [
+     51,
+     54,
+     65844,
+     "term"
+    ]
+   ],
+   "locals": [
+    "x₀",
+    "x₁"
+   ]
+  },
+  {
+   "row": 11,
+   "name": "Mini.B.triple_B",
+   "module": "Mini.Targets.B",
+   "status": "ok",
+   "classes": [],
+   "target": "(x₀ : Nat) : Mini.triple x₀ = x₀ + x₀ + x₀",
+   "target_refs": [
+    [
+     6,
+     9,
+     27188,
+     "term"
+    ],
+    [
+     13,
+     24,
+     26914,
+     "term"
+    ],
+    [
+     28,
+     29,
+     6406,
+     "notation"
+    ],
+    [
+     33,
+     34,
+     7996,
+     "notation"
+    ],
+    [
+     38,
+     39,
+     7996,
+     "notation"
+    ]
+   ],
+   "proof": ":= by rw [triple]",
+   "proof_refs": [
+    [
+     10,
+     16,
+     26914,
+     "term"
+    ],
+    [
+     10,
+     16,
+     26915,
+     "notation"
+    ]
+   ],
+   "locals": [
+    "x₀"
+   ]
+  },
+  {
+   "row": 12,
+   "name": "Mini.A.priv_helper",
+   "module": "Mini.Targets.A",
+   "status": "ok",
+   "classes": [],
+   "target": "(x₀ : Nat) : x₀ + 0 = x₀",
+   "target_refs": [
+    [
+     6,
+     9,
+     27188,
+     "term"
+    ],
+    [
+     16,
+     17,
+     7996,
+     "notation"
+    ],
+    [
+     20,
+     21,
+     6406,
+     "notation"
+    ]
+   ],
+   "proof": ":= rfl",
+   "proof_refs": [
+    [
+     3,
+     6,
+     65844,
+     "term"
+    ]
+   ],
+   "locals": [
+    "x₀"
+   ]
+  }
+ ],
+ "absent": [],
+ "name_table": {
+  "Array.Perm.rfl": "Init.Data.Array.Perm",
+  "BEq.rfl": "Init.Core",
+  "Bool.false": "Init.Prelude",
+  "Fin.cases": "Init.Data.Fin.Lemmas",
+  "HEq.rfl": "Init.Prelude",
+  "Iff.rfl": "Init.Core",
+  "Lean.Grind.CommRing.Power.x": "Init.Grind.Ring.CommSolver",
+  "Lean.Grind.CommRing.Stepwise.simp": "Init.Grind.Ring.CommSolver",
+  "Lean.Omega.Coeffs.isZero": "Init.Omega.Coeffs",
+  "Lean.Parser.Attr.simp": "Init.Tactics",
+  "Lean.Parser.Tactic.Conv.simp": "Init.Conv",
+  "Lean.Parser.Tactic.Grind.cases": "Init.Grind.Interactive",
+  "Lean.Parser.Tactic.Grind.have": "Init.Grind.Interactive",
+  "Lean.Parser.Tactic.cases": "Init.Tactics",
+  "Lean.Parser.Tactic.omega": "Init.Tactics",
+  "Lean.Parser.Tactic.show": "Init.Tactics",
+  "Lean.Parser.Tactic.simp": "Init.Tactics",
+  "List.Perm.rfl": "Init.Data.List.Perm",
+  "Mini.A.priv_helper": "Mini.Targets.A",
+  "Mini.Pt": "Mini.Base",
+  "Mini.Pt.x": "Mini.Base",
+  "Mini.Pt.y": "Mini.Base",
+  "Mini.Shape.area": "Mini.Base",
+  "Mini.area_pt": "Mini.Base",
+  "Mini.double": "Mini.Base",
+  "Mini.double_eq": "Mini.Base",
+  "Mini.isZero": "Mini.Base",
+  "Mini.triple": "Mini.Base",
+  "Nat": "Init.Prelude",
+  "Nat.Internal.Linear.Poly.isZero": "Init.Data.Nat.Internal.Linear",
+  "Nat.succ": "Init.Prelude",
+  "ReflBEq.rfl": "Init.Core",
+  "Vector.Perm.rfl": "Init.Data.Vector.Perm",
+  "rfl": "Init.Prelude"
+ }
+}
