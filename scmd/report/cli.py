@@ -726,6 +726,42 @@ def cmd_s43c_gate(args: argparse.Namespace) -> int:
     return 1 if any(m["verdict"] == "fail" for m in rows) else 0
 
 
+def cmd_s43d_gate(args: argparse.Namespace) -> int:
+    """`[S43d]`'s rows — corpus_v5d's database (and, once built, its view); see `scmd/report/s43d.py`.
+
+    Reads the database audit JSON (`tools/corpus/v5d_db_audit.py`); each missing input drops its rows
+    by name, so the stage renders INCOMPLETE rather than green on a default."""
+    from scmd.report.s43d import S43D_DIR, s43d_measurements
+
+    cfg = load_host_config(args.host or None)
+    gate = thresholds(load_gates(), "S43d")
+    detail: dict[str, Any] = {"host": cfg.name, "source": f"s43d-gate [m] {cfg.name}"}
+    if args.db_audit:
+        detail["db_audit"] = json.loads(Path(args.db_audit).read_text(encoding="utf-8"))
+        detail["db_audit_path"] = args.db_audit
+    rows = s43d_measurements(detail, gate)
+    for m in rows:
+        val = m["measured"]
+        shown = f"{val:.6g}" if isinstance(val, float) else json.dumps(val)[:40]
+        tgt = str(m.get("target", ""))
+        label = "RPT " if "report-only" in tgt else m["verdict"].upper()
+        print(f"  {label:4s} {m['key']:46s} {shown:>40s}")
+    required = set(load_gates().get("S43d", {}).get("required_measurements", []))
+    missing = sorted(required - {m["key"] for m in rows})
+    if missing:
+        print(f"  required but NOT emitted ({len(missing)}): {missing}", file=sys.stderr, flush=True)
+    out_dir = Path(args.out) if args.out else Path(cfg.data_root) / "data" / S43D_DIR
+    out_dir.mkdir(parents=True, exist_ok=True)
+    (out_dir / "measurements.json").write_text(json.dumps(rows, indent=2, sort_keys=True) + "\n",
+                                               encoding="utf-8")
+    (out_dir / "SUMMARY.json").write_text(json.dumps({"stage": "S43d", "detail": detail,
+                                                      "measurements": rows}, indent=2,
+                                                     sort_keys=True, default=str) + "\n",
+                                          encoding="utf-8")
+    print(f"wrote {out_dir / 'measurements.json'}")
+    return 1 if any(m["verdict"] == "fail" for m in rows) else 0
+
+
 def cmd_s40_gate(args: argparse.Namespace) -> int:
     """`[S40]`'s rows — the v4.33.1 world exists, and the v4.31 world did not move.
 
@@ -1670,6 +1706,11 @@ def build_parser() -> argparse.ArgumentParser:
     s43c.add_argument("--eval-populations", default="tests/fixtures/eval_populations.json")
     s43c.add_argument("--out", default="")
     s43c.set_defaults(func=cmd_s43c_gate)
+    s43d = sub.add_parser("s43d-gate", help="[S43d]: corpus_v5d's database and view rows")
+    s43d.add_argument("--host", default="")
+    s43d.add_argument("--db-audit", default="", help="tools/corpus/v5d_db_audit.py JSON")
+    s43d.add_argument("--out", default="")
+    s43d.set_defaults(func=cmd_s43d_gate)
 
     s42 = sub.add_parser("s42-gate", help="[S42]: corpus_v5 extraction rows from the producers' artifacts")
     s42.add_argument("--host", default="")

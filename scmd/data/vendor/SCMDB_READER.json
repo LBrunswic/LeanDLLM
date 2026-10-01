@@ -1,0 +1,9 @@
+{
+  "_what": "scmd-bench's one-file database reader, vendored byte for byte. Never edit the copy: re-vendor it from a new commit and move this pin in the same commit.",
+  "upstream": "scmd-bench",
+  "repo": "/data/git/scmd-bench.git",
+  "branch": "v5d/reader-refs",
+  "commit": "f0eee3b3ee218786d0576164573a91ebbd6dc4c7",
+  "path": "reader/scmdb_reader.py",
+  "sha256": "1594474b74a183f52574dbe8e5420df19db890be5bd0652d8b4bbf38ad975519"
+}

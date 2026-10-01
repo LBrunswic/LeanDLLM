@@ -30,7 +30,7 @@ export PYTHONNOUSERSITE = 1
         sync-node1 bootstrap-node1 fleet fleet-check fleet-probe \
         cloud-doctor cloud-profiles cloud-ls cloud-reap cloud-push cloud-push-lean \
         s41-measure report-S41 s42-measure report-S42 \
-        s43-measure report-S43 s43c-measure report-S43c
+        s43-measure report-S43 s43c-measure report-S43c s43d-measure report-S43d
 
 help:  ## show this help
 	@grep -hE '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) \
@@ -142,6 +142,15 @@ s43c-measure: ## S43c's rows: the v5c shard, its lexer audit and its compliance 
 report-S43c: ## S43c's report. Run `make s43c-measure` FIRST — this only emits
 	$(MAKE) report STAGE=S43c MODULE=M2 TIERS=unit,cpu,measure \
 	  MEASUREMENTS=/data/scmd/data/s43c_v1/measurements.json GAPS=reports/gaps/S43c.json
+
+s43d-measure: ## S43d's database rows: audit a released v5d database through the vendored reader (node1). READ ITS EXIT CODE.
+	@test -n "$(V5D_RELEASE)" || { echo "set V5D_RELEASE=<scmd-bench release dir of corpus_v5d>"; exit 2; }
+	$(PY) tools/corpus/v5d_db_audit.py $(V5D_RELEASE) /data/scmd/data/s43d_v1/db_audit.json
+	$(PY) -m scmd.report.cli s43d-gate --host node1-v5 --db-audit /data/scmd/data/s43d_v1/db_audit.json
+
+report-S43d: ## S43d's report. Run `make s43d-measure` FIRST — this only emits
+	$(MAKE) report STAGE=S43d MODULE=M2 TIERS=unit,cpu,lean,measure \
+	  MEASUREMENTS=/data/scmd/data/s43d_v1/measurements.json
 
 report-S2: ## the full S2 evidence chain: corpus measurement, then the suite, then the report
 	$(MAKE) corpus

@@ -108,21 +108,12 @@ KNOWN_UNSATISFIABLE: frozenset[tuple[str, str]] = frozenset({
     #         listed: `v5d.unk_rows` already clears, on the loose suffix rule, because v5c's emitter
     #         writes `unk_rows`. That is the looseness the [S43] correction above names, not a
     #         producer; its real producer is the view build (D-3).
+    #         The TWELVE DATABASE rows (`v5d.database_id`, `v5d.db_*`) are DELETED 2026-10-01: the
+    #         emitter `scmd/report/s43d.py` reads them off `tools/corpus/v5d_db_audit.py`, which
+    #         measures a release through the vendored reader. Twenty view rows remain, owned by D-1/D-3.
     ("S43d", "v5d.accounting_identity"),
     ("S43d", "v5d.collapsed_concepts_per_row"),
     ("S43d", "v5d.cross_split_exact_twins"),
-    ("S43d", "v5d.database_id"),
-    ("S43d", "v5d.db_comment_chars"),
-    ("S43d", "v5d.db_elab_failed_frac"),
-    ("S43d", "v5d.db_elab_mismatch"),
-    ("S43d", "v5d.db_env_type_agreement_frac"),
-    ("S43d", "v5d.db_ilean_agreement_frac"),
-    ("S43d", "v5d.db_noncanonical_locals"),
-    ("S43d", "v5d.db_render_fail_frac"),
-    ("S43d", "v5d.db_row_check_refused_frac"),
-    ("S43d", "v5d.db_strip_fail_frac"),
-    ("S43d", "v5d.db_text_provenance_occurrences"),
-    ("S43d", "v5d.db_verify_ok"),
     ("S43d", "v5d.depth1_in_base_frac"),
     ("S43d", "v5d.frozen_eval_population_leak"),
     ("S43d", "v5d.gold_render_oracle_frac"),
