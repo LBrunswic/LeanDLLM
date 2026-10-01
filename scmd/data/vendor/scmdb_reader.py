@@ -154,47 +154,56 @@ class ProofAlignment:
     The builder (`Canon.rewrite`) takes the declaration's value region with its comments blanked and
     changes it in exactly three ways: a local's written name becomes its canonical one, a line moves
     by whole columns so that the layout still parses after a rename changed a width, and a use of a
-    nullary local notation is written out as `(rhs)`. So the two texts have the same lines, and each
-    line, after its leading spaces, is the same text except at identifier substitutions to a
-    canonical name and at written-out notation. Anything else raises `FormatError`.
+    nullary local notation is written out as `(rhs)`. So each SOURCE line is one proof line, after
+    its leading spaces the same text except at identifier substitutions to a canonical name and at
+    written-out notation. A written-out notation is its right-hand side's own text, so it can span
+    lines: the proof then has more lines than its source, all of them inside the `(rhs)`. Anything
+    else raises `FormatError`.
 
     `expansions` are the region offsets `(s, e)` of the private-macro (local notation) uses: the only
     places a written-out notation may stand. `pos(x)` maps a region offset to a proof offset, or None
     when `x` falls strictly inside a substituted identifier or a written-out notation."""
 
     def __init__(self, region: str, proof: str, expansions=()):
-        rl, pl = region.split("\n"), proof.split("\n")
-        if len(rl) != len(pl):
-            raise FormatError(f"{len(rl)} source lines against {len(pl)} proof lines")
         starts = {}
         for s, e in expansions:
             starts[s] = max(starts.get(s, s), e)
         self.anchors_r, self.anchors_p, self.holes = [], [], []
         self.renames, self.n_subs, self.n_expanded, self.n_shifted = {}, 0, 0, 0
-        ro = po = 0
-        for r, p in zip(rl, pl):
-            i, j = len(r) - len(r.lstrip(" ")), len(p) - len(p.lstrip(" "))
-            self.n_shifted += (i != j)
-            self._anchor(ro + i, po + j)
-            while i < len(r) and j < len(p):
+        P = proof
+        ro = 0              # the region line's start
+        pl = 0              # the proof line's start: always just after a newline of the proof
+        lines = region.split("\n")
+        for n, r in enumerate(lines):
+            if pl > len(P):
+                raise FormatError(f"the proof ends before its source's line {n + 1} of {len(lines)}")
+            i = len(r) - len(r.lstrip(" "))
+            j = pl
+            while j < len(P) and P[j] == " ":
+                j += 1
+            self.n_shifted += (i != j - pl)
+            self._anchor(ro + i, j)
+            while i < len(r):
+                if j >= len(P) or P[j] == "\n":
+                    raise FormatError(f"a line ends early at {ro + i}: {r[i:i + 20]!r} against {P[j:j + 20]!r}")
                 e = starts.get(ro + i)
-                if e is not None and e - ro <= len(r) and r[i] != p[j] and p[j] == "(":
-                    j2 = _balanced(p, j)
+                if e is not None and e - ro <= len(r) and r[i] != P[j] and P[j] == "(":
+                    j2 = _balanced(P, j)          # the whole proof: a right-hand side may span lines
                     if j2 < 0:
                         raise FormatError(f"a written-out notation at {ro + i} does not close")
-                    self.holes.append((ro + i, ro + (e - ro)))
+                    self.holes.append((ro + i, e))
                     i, j = e - ro, j2
                     self.n_expanded += 1
-                    self._anchor(ro + i, po + j)
+                    self._anchor(ro + i, j)
                     continue
                 if _idfirst(r[i]) and (i == 0 or not _idrest(r[i - 1])) \
-                        and _idfirst(p[j]) and (j == 0 or not _idrest(p[j - 1])):
+                        and _idfirst(P[j]) and (j == 0 or not _idrest(P[j - 1])):
                     i2, j2 = i + 1, j + 1
                     while i2 < len(r) and _idrest(r[i2]):
                         i2 += 1
-                    while j2 < len(p) and _idrest(p[j2]):
+                    while j2 < len(P) and _idrest(P[j2]):
                         j2 += 1
-                    w, c = r[i:i2], p[j:j2]
+                    w, c = r[i:i2], P[j:j2]
                     if w != c:
                         if not CANONICAL_LOCAL.match(c):
                             raise FormatError(f"{w!r} at {ro + i} became {c!r}, which is no canonical name")
@@ -202,18 +211,20 @@ class ProofAlignment:
                             raise FormatError(f"{w!r} became both {self.renames[w]!r} and {c!r}")
                         self.holes.append((ro + i, ro + i2))
                         self.n_subs += 1
-                        self._anchor(ro + i2, po + j2)
+                        self._anchor(ro + i2, j2)
                     i, j = i2, j2
                     continue
-                if r[i] != p[j]:
+                if r[i] != P[j]:
                     raise FormatError(f"the proof differs from its source at {ro + i}: "
-                                      f"{r[i:i + 20]!r} against {p[j:j + 20]!r}")
+                                      f"{r[i:i + 20]!r} against {P[j:j + 20]!r}")
                 i += 1
                 j += 1
-            if i != len(r) or j != len(p):
-                raise FormatError(f"a line ends early at {ro + i}: {r[i:i + 20]!r} against {p[j:j + 20]!r}")
+            if j < len(P) and P[j] != "\n":
+                raise FormatError(f"a line ends early at {ro + i}: {r[i:i + 20]!r} against {P[j:j + 20]!r}")
             ro += len(r) + 1
-            po += len(p) + 1
+            pl = j + 1
+        if pl <= len(P):
+            raise FormatError(f"the proof goes on after its source ends: {P[pl - 1:pl + 20]!r}")
         if len(set(self.renames.values())) != len(self.renames):
             raise FormatError("two written names share a canonical one")
 
