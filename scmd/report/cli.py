@@ -742,6 +742,9 @@ def cmd_s43d_gate(args: argparse.Namespace) -> int:
     if args.view_audit:
         detail["view_audit"] = json.loads(Path(args.view_audit).read_text(encoding="utf-8"))
         detail["view_audit_path"] = args.view_audit
+        if args.surface_probes:
+            detail["view_audit"]["surface_probes"] = json.loads(
+                Path(args.surface_probes).read_text(encoding="utf-8"))
     rows = s43d_measurements(detail, gate)
     for m in rows:
         val = m["measured"]
@@ -1713,6 +1716,7 @@ def build_parser() -> argparse.ArgumentParser:
     s43d.add_argument("--host", default="")
     s43d.add_argument("--db-audit", default="", help="tools/corpus/v5d_db_audit.py JSON")
     s43d.add_argument("--view-audit", default="", help="python -m scmd.data.view.audit JSON")
+    s43d.add_argument("--surface-probes", default="", help="python -m scmd.data.view.probes JSON")
     s43d.add_argument("--out", default="")
     s43d.set_defaults(func=cmd_s43d_gate)
 

@@ -80,7 +80,9 @@ VIEW = {"view_id": "v" * 64, "database_id": "a" * 64, "n_rows": 10,
         "pointer_mismatch_rows": 0, "reference_token_violations": 0, "view_comment_rows": 0,
         "unk_rows": 0, "unassemblable_rows": 0, "gold_slot_universe_equal_frac": 1.0,
         "role_composition": {"premise": 7, "definition": 3},
-        "tokenizer": {"key": "t", "fit_violation": None}}
+        "tokenizer": {"key": "t", "fit_violation": None},
+        "surface_probes": {"max_separation": 0.52, "epoch": 99, "seed": 0, "n_rows": 20000,
+                           "probes": {"slot_len": {"auc": 0.48}}}}
 
 
 def view_rows_for(va):
@@ -109,6 +111,7 @@ def test_each_view_bound_fails_on_its_own_measurement():
         (lambda a: a.update(unassemblable_rows=1), "v5d.unassemblable_rows"),
         (lambda a: a.update(gold_slot_universe_equal_frac=0.5), "v5d.gold_slot_universe_equal_frac"),
         (lambda a: a["tokenizer"].update(fit_violation="no fit_text"), "v5d.tokenizer_fit_certified"),
+        (lambda a: a["surface_probes"].update(max_separation=0.56), "v5d.surface_probe_auc_max"),
     ]
     for mutate, key in cases:
         a = copy.deepcopy(VIEW)

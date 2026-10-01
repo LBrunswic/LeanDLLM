@@ -119,7 +119,7 @@ VIEW_KEYS: tuple[str, ...] = (
     "v5d.view_id", "v5d.accounting_identity", "v5d.depth1_in_base_frac",
     "v5d.pointer_without_reference", "v5d.reference_token_violations", "v5d.view_comment_rows",
     "v5d.unk_rows", "v5d.unassemblable_rows", "v5d.gold_slot_universe_equal_frac",
-    "v5d.tokenizer_fit_certified", "v5d.role_composition")
+    "v5d.tokenizer_fit_certified", "v5d.role_composition", "v5d.surface_probe_auc_max")
 
 
 def view_rows(va: Mapping[str, Any], gate: Mapping[str, Any], src: str) -> list[dict[str, Any]]:
@@ -150,6 +150,15 @@ def view_rows(va: Mapping[str, Any], gate: Mapping[str, Any], src: str) -> list[
                          f"== {str(gate['tokenizer_fit_certified']).lower()} (Article 13(a)2)", "exact",
                          f"{src}; tokenizer {tk.get('key')!r}: {tk.get('fit_violation') or 'certified'}",
                          ok=ok == bool(gate["tokenizer_fit_certified"])))
+    sp = va.get("surface_probes")
+    if sp is not None:
+        m = sp.get("max_separation")
+        rows.append(_row("v5d.surface_probe_auc_max", m, f"<= {gate['surface_probe_auc_max']}", "exact",
+                         f"{src}; max over the four pre-registered probes of max(AUC, 1-AUC), gold vs "
+                         f"distractor slots, epoch {sp.get('epoch')}, seed {sp.get('seed')}, "
+                         f"{sp.get('n_rows')} rows: " + ", ".join(f"{k} {v.get('auc')}" for k, v in
+                                                                   (sp.get("probes") or {}).items()),
+                         ok=m is not None and m <= float(gate["surface_probe_auc_max"])))
     if "role_composition" in va:
         rows.append(_row("v5d.role_composition", va["role_composition"],
                          "report-only: gold slots by database role", "—", src))

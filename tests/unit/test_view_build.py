@@ -250,3 +250,10 @@ def test_the_audit_rederives_a_clean_view_and_catches_a_moved_pointer(tmp_path):
     proof.tofile(tmp_path / "proof.u16")
     b = audit_view(tmp_path, layer, tok)
     assert b["pointer_mismatch_rows"] == 1 and b["pointer_without_reference"] == 1
+
+
+def test_the_surface_auc_is_mann_whitney_with_ties_counted_half():
+    from scmd.data.view.probes import BANK_REGEX, auc
+    assert auc([1.0, 1.0], [0.0, 0.0]) == 1.0 and auc([0.0], [1.0]) == 0.0
+    assert auc([1.0, 0.0], [1.0, 0.0]) == 0.5 and auc([], [1.0]) is None
+    assert BANK_REGEX.search(" : ∀ x, P x") and not BANK_REGEX.search(" (x₀ : ℕ) : P x₀")
