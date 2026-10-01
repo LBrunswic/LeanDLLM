@@ -17,10 +17,14 @@ RAW = {
 }
 
 
-def test_defaults_point_at_terms_and_aliases_and_write_the_rest_as_text():
+def test_every_denoting_kind_defaults_to_a_pointer_and_a_spec_may_say_text():
+    """Ruling A2 (2026-10-01): field notation, leading dots and aliases are pointers like terms. RAW
+    asks for `field_notation = "text"`, and that request is kept."""
     s = ViewSpec.from_dict(RAW)
-    assert s.references == {"alias": "pointer", "field_notation": "text", "leading_dot": "text",
+    assert s.references == {"alias": "pointer", "field_notation": "text", "leading_dot": "pointer",
                             "term": "pointer"}
+    raw = {k: v for k, v in RAW.items() if k != "references"}
+    assert set(ViewSpec.from_dict(raw).references.values()) == {"pointer"}
     assert s.statuses == ("ok",) and s.depth2 == "anonymous"
 
 

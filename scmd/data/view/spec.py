@@ -5,8 +5,8 @@ the view fixes, in `config/views/<name>.toml`:
 - the `database_id` it reads (`[view]`), refused against any other database;
 - the tokenizer, and whether its fit is certified (`[tokenizer]`, Article 13(a)2);
 - the geometry: `Lt`, `Ly`, `Lp`, the `K` choices and `k_max` (`[geometry]`);
-- how each DENOTING reference kind is written, as a pointer or as text (`[references]`). A
-  non-denoting span is syntax and is always text;
+- how each DENOTING reference kind is written, as a pointer (the default for every kind, ruling A2)
+  or as text (`[references]`). A non-denoting span is syntax and is always text;
 - what a reference INSIDE a slot's text becomes (`[slots] depth2`): a `handle` (the slot name of a
   BASE constant), the `anonymous` constant, or its `name`. `name` is a declared non-compliant
   control arm only;
@@ -89,7 +89,11 @@ class ViewSpec:
         unknown = set(refs) - DENOTING
         if unknown:
             raise SpecError(f"[references] names kinds that do not denote a constant: {sorted(unknown)}")
-        refs = {k: refs.get(k, "pointer" if k in ("term", "alias") else "text") for k in sorted(DENOTING)}
+        # ruling A2 (maintainer, 2026-10-01): every denoting kind defaults to a pointer. Row 7 makes a
+        # denoting span one reference token, so `field_notation` (`h.` + the piece's pointer),
+        # `leading_dot` (the `.mk` span, dot included, as one pointer) and `alias` follow `term`. A
+        # spec may still say `text` for one kind, and the view audit then counts each such span
+        refs = {k: refs.get(k, "pointer") for k in sorted(DENOTING)}
         if any(p not in POLICIES for p in refs.values()):
             raise SpecError(f"[references] policies must be one of {POLICIES}: {refs}")
         depth2 = str((raw.get("slots") or {}).get("depth2", "anonymous"))

@@ -323,3 +323,13 @@ def test_a_views_splits_are_assigned_by_id_and_read_back_positionally(tmp_path):
     with pytest.raises(ValueError, match="temporal"):
         S.train_rows(tmp_path, ["temporal"])
     assert S.audit(rows, doc, [])["cross_split_exact_twins"] == 0
+
+
+def test_ruling_a2_writes_a_field_notation_span_as_one_pointer():
+    """`x₀.restrict` names `Place.restrict` through field notation; under A2 the piece is a pointer."""
+    doc = copy.deepcopy(FIX)
+    doc["constants"]["3"]["sig"] = {"text": "(x₀ : Pt) : ℕ", "refs": []}
+    b = ViewBuilder(FixtureLayer(doc), spec(), CharTok(), vocab_size=V)
+    exs = list(b.examples())
+    ex = next(e for e in exs if e.deps == ["3"])
+    assert ex.target.count(V + 0) == 1 and b.stats.written["field_notation:pointer"] == 1
