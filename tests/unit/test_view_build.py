@@ -288,3 +288,18 @@ def test_equal_text_naming_different_constants_is_not_a_duplicate():
     b = ViewBuilder(FixtureLayer(_wide_fixture()), spec(), CharTok(), vocab_size=V)
     list(b.examples())
     assert "duplicate" not in b.stats.refusals and b.stats.n_emitted == 4
+
+
+def test_a_gate_run_checks_a_views_universe_bytes(tmp_path):
+    """`_corpus_input_check`'s view branch: the sidecar's manifest sha is the live input compared."""
+    from scmd.data.view.build import build_view
+    from scmd.train.run import RunError, _corpus_input_check
+    man, _ = build_view(FixtureLayer(_wide_fixture()), spec(), CharTok(), tmp_path, vocab_size=V,
+                        tokenizer_id="t" * 64)
+    meta = man.as_dict()
+    got = _corpus_input_check(None, meta, tmp_path / "manifest.json", gate=True)
+    assert got["corpus_inputs"] == "verified" and got["database_id"] == "d" * 64
+    (tmp_path / "universe" / "manifest.json").write_text(
+        (tmp_path / "universe" / "manifest.json").read_text() + " ")
+    with pytest.raises(RunError, match="universe sidecar"):
+        _corpus_input_check(None, meta, tmp_path / "manifest.json", gate=True)

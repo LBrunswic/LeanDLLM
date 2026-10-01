@@ -1465,6 +1465,29 @@ def _corpus_input_check(cfg: HostConfig, meta: Mapping[str, Any], manifest: Path
     inverts the module DAG), and a literal `deps_v3` in this file is the copy WR-21 was about.
     `ShardSource.from_host` takes the same route for the same reason.
     """
+    view = (meta.get("extra") or {}).get("view")
+    if view:
+        # A v5d VIEW reads no live corpus artifact: its gold travels in the shard and its slots in
+        # the universe sidecar. What it reads live is that sidecar, so that is what is compared.
+        from scmd.data.view import universe as U
+        want_u = view.get("universe_sha")
+        if not want_u:
+            if gate:
+                raise RunError(f"{manifest} is a view that records no universe sha, so this gate run "
+                               "cannot show its distractor slots are the bytes the build wrote")
+            return {"corpus_inputs": "unrecorded", "view_id": view.get("view_id"),
+                    "database_id": view.get("database_id")}
+        try:
+            got_u = U.manifest_sha(manifest.parent)
+        except OSError as exc:
+            raise RunError(f"{manifest} is a view and its universe sidecar is unreadable: {exc}") from exc
+        if got_u != want_u:
+            raise RunError(f"{manifest}: the universe sidecar on disk ({got_u[:16]}) is not the one "
+                           f"the view was built with ({want_u[:16]}). Refusing: distractor slots from "
+                           "other bytes than the gold slots is the leak "
+                           "[S43d].gold_slot_universe_equal_frac gates. Rebuild the view.")
+        return {"corpus_inputs": "verified", "view_id": view.get("view_id"),
+                "database_id": view.get("database_id"), "universe_sha": want_u}
     want = {k: v for k, v in (meta.get("extra") or {}).items()
             if k in ("records_sha", "deps_sha", "hyp_bank_sha")}
     if not want:
