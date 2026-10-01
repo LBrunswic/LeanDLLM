@@ -229,7 +229,10 @@ def build_view(layer: TextLayer, spec: ViewSpec, tok: Any, out_dir: str | Path, 
     man = Manifest(schema=SHARD_SCHEMA, corpus_id=vid[:16], tokenizer_id=tokenizer_id, geometry=geom,
                    n_examples=0, split="all", seed=0,
                    extra={"view": {"format": "scmd-view/1", "name": spec.name, "view_id": vid,
-                                   "database_id": layer.database_id}, "target_pointers": True})
+                                   "database_id": layer.database_id, "spec": dict(spec.raw),
+                                   "pointer_kinds": sorted(k for k, p in spec.references.items()
+                                                           if p == "pointer")},
+                          "target_pointers": True})
     out = Path(out_dir)
     man = write_shard(out, b.examples(), manifest=man, geom=geom, provenance_format=PROV_CONST_ID)
     umap = U.write(out, b.universe(), database_id=layer.database_id)

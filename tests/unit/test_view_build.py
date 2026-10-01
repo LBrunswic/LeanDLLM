@@ -227,3 +227,26 @@ def test_a_view_shard_assembles_by_id_with_distractors_from_its_universe(tmp_pat
         for j, n in enumerate(a.names):
             if n in gold:
                 assert list(a.premises[j])[-len(uni.rests[n]):] == uni.rests[n]
+
+
+def test_the_audit_rederives_a_clean_view_and_catches_a_moved_pointer(tmp_path):
+    """`scmd.data.view.audit` reads the database again and compares: on a clean view every row
+    holds; move one pointer to another gold slot and the pointer row says which."""
+    import numpy as np
+
+    from scmd.data.view.audit import audit_view
+    from scmd.data.view.build import build_view
+
+    layer = FixtureLayer(_wide_fixture())
+    tok = CharTok()
+    build_view(layer, spec(), tok, tmp_path, vocab_size=V, tokenizer_id="t" * 64)
+    tok.decode_codec = lambda ids: "".join(chr(i - 1) for i in ids if 0 < i < 1000)
+    a = audit_view(tmp_path, layer, tok)
+    assert a["depth1_in_base_frac"] == 1.0 and a["pointer_mismatch_rows"] == 0
+    assert a["gold_slot_universe_equal_frac"] == 1.0 and a["accounting_identity"]["holds"]
+    proof = np.fromfile(tmp_path / "proof.u16", dtype=np.uint16)
+    k = int(np.flatnonzero(proof == V + 1)[0])
+    proof[k] = V + 0                                   # the slot of another gold constant
+    proof.tofile(tmp_path / "proof.u16")
+    b = audit_view(tmp_path, layer, tok)
+    assert b["pointer_mismatch_rows"] == 1 and b["pointer_without_reference"] == 1

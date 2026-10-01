@@ -8,7 +8,8 @@ green on a default. The producers, all on node1:
                       reader's `verify()` re-run, the text rows' refusals, LeanDLLM's own comment
                       lexer over every render and proof, every occurrence's provenance, and the
                       release's own accounting (`ELAB.json`, `SOURCES.json`)
-  the view build      plan D-1/D-3. Not yet written, so the view rows are not emitted.
+  the view audit      `python -m scmd.data.view.audit <shard> <database> <tokenizer> <json>`: the
+                      built view re-derived from the database by paths the builder does not use
 
 The row populations are the theorems the source writes in an elaborated module (`ok` + `refused`
 text rows): the definition the pre-registration's probe used (scmd-bench `probes/refusal_rates.py`).
@@ -112,9 +113,54 @@ def database_rows(db: Mapping[str, Any], gate: Mapping[str, Any], src: str) -> l
     return rows
 
 
+#: The view rows `scmd.data.view.audit` produces (the rest of `[S43d]`'s view rows need the split
+#: spec, the tokenizer thread's certified artifact, the surface probes and the Lean oracle).
+VIEW_KEYS: tuple[str, ...] = (
+    "v5d.view_id", "v5d.accounting_identity", "v5d.depth1_in_base_frac",
+    "v5d.pointer_without_reference", "v5d.reference_token_violations", "v5d.view_comment_rows",
+    "v5d.unk_rows", "v5d.unassemblable_rows", "v5d.gold_slot_universe_equal_frac",
+    "v5d.tokenizer_fit_certified", "v5d.role_composition")
+
+
+def view_rows(va: Mapping[str, Any], gate: Mapping[str, Any], src: str) -> list[dict[str, Any]]:
+    rows: list[dict[str, Any]] = []
+    rows.append(_row("v5d.view_id", va["view_id"], "report-only: an identity", "exact", src))
+    ident = va["accounting_identity"]
+    rows.append(_row("v5d.accounting_identity", ident,
+                     "database rows == view rows + every refusal (Article 7)", "exact", src,
+                     ok=bool(ident["holds"])))
+    f = va["depth1_in_base_frac"]
+    rows.append(_row("v5d.depth1_in_base_frac", f, f"== {gate['depth1_in_base_frac']}", "exact",
+                     f"{src}; recomputed from the database's spans by scmd.data.view.audit",
+                     ok=f is not None and f >= float(gate["depth1_in_base_frac"])))
+    for key, val, bound in (
+            ("v5d.pointer_without_reference", va["pointer_without_reference"], "pointer_without_reference_max"),
+            ("v5d.reference_token_violations", va["reference_token_violations"], "reference_token_violations_max"),
+            ("v5d.view_comment_rows", va["view_comment_rows"], "view_comment_rows_max"),
+            ("v5d.unk_rows", va["unk_rows"], "unk_rows_max"),
+            ("v5d.unassemblable_rows", va["unassemblable_rows"], "unassemblable_rows_max")):
+        rows.append(_row(key, int(val), f"<= {gate[bound]}", "exact", src, ok=int(val) <= int(gate[bound])))
+    f = va["gold_slot_universe_equal_frac"]
+    rows.append(_row("v5d.gold_slot_universe_equal_frac", f, f"== {gate['gold_slot_universe_equal_frac']}",
+                     "exact", src, ok=f is not None and f >= float(gate["gold_slot_universe_equal_frac"])))
+    tk = va.get("tokenizer")
+    if tk is not None:
+        ok = tk.get("fit_violation") is None
+        rows.append(_row("v5d.tokenizer_fit_certified", ok,
+                         f"== {str(gate['tokenizer_fit_certified']).lower()} (Article 13(a)2)", "exact",
+                         f"{src}; tokenizer {tk.get('key')!r}: {tk.get('fit_violation') or 'certified'}",
+                         ok=ok == bool(gate["tokenizer_fit_certified"])))
+    if "role_composition" in va:
+        rows.append(_row("v5d.role_composition", va["role_composition"],
+                         "report-only: gold slots by database role", "—", src))
+    return rows
+
+
 def s43d_measurements(detail: Mapping[str, Any], gate: Mapping[str, Any]) -> list[dict[str, Any]]:
     src = str(detail.get("source", "s43d-gate"))
     rows: list[dict[str, Any]] = []
     if detail.get("db_audit"):
         rows += database_rows(detail["db_audit"], gate, f"{src}; {detail.get('db_audit_path', '')}")
+    if detail.get("view_audit"):
+        rows += view_rows(detail["view_audit"], gate, f"{src}; {detail.get('view_audit_path', '')}")
     return rows

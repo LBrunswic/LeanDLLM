@@ -111,26 +111,22 @@ KNOWN_UNSATISFIABLE: frozenset[tuple[str, str]] = frozenset({
     #         The TWELVE DATABASE rows (`v5d.database_id`, `v5d.db_*`) are DELETED 2026-10-01: the
     #         emitter `scmd/report/s43d.py` reads them off `tools/corpus/v5d_db_audit.py`, which
     #         measures a release through the vendored reader. Twenty view rows remain, owned by D-1/D-3.
-    ("S43d", "v5d.accounting_identity"),
+    #         TEN of those are DELETED 2026-10-01 in turn: `scmd/data/view/audit.py` re-derives a built
+    #         view from its database (view_id, the accounting identity, depth-1 in BASE, pointers
+    #         against reference spans, reference-token violations, comment rows, unassemblable rows,
+    #         gold slots against the universe, the tokenizer's fit certificate, role composition).
+    #         The ten left need the split spec (A4), the Lean oracle, the surface probes, or
+    #         report-only analyses.
     ("S43d", "v5d.collapsed_concepts_per_row"),
     ("S43d", "v5d.cross_split_exact_twins"),
-    ("S43d", "v5d.depth1_in_base_frac"),
     ("S43d", "v5d.frozen_eval_population_leak"),
     ("S43d", "v5d.gold_render_oracle_frac"),
-    ("S43d", "v5d.gold_slot_universe_equal_frac"),
     ("S43d", "v5d.machine_generated_proof_token_frac"),
     ("S43d", "v5d.novel_premises_lexicographic_p"),
-    ("S43d", "v5d.pointer_without_reference"),
-    ("S43d", "v5d.reference_token_violations"),
-    ("S43d", "v5d.role_composition"),
     ("S43d", "v5d.surface_probe_auc_max"),
     ("S43d", "v5d.theorem_shim_share"),
-    ("S43d", "v5d.tokenizer_fit_certified"),
     ("S43d", "v5d.train_exact_alpha_dups"),
     ("S43d", "v5d.train_structural_dups"),
-    ("S43d", "v5d.unassemblable_rows"),
-    ("S43d", "v5d.view_comment_rows"),
-    ("S43d", "v5d.view_id"),
 })
 
 

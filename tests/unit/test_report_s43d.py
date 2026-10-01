@@ -72,3 +72,47 @@ def test_each_bound_fails_on_its_own_measurement():
 def test_the_database_id_is_an_identity_until_a_release_is_pinned():
     r = rows_for(AUDIT)["v5d.database_id"]
     assert "report-only" in r["target"] and r["verdict"] == "pass"
+
+
+VIEW = {"view_id": "v" * 64, "database_id": "a" * 64, "n_rows": 10,
+        "accounting_identity": {"database_rows": 12, "view_rows": 10, "refusals": 2, "holds": True},
+        "depth1_in_base_frac": 1.0, "pointer_without_reference": 0, "reference_without_pointer": 0,
+        "pointer_mismatch_rows": 0, "reference_token_violations": 0, "view_comment_rows": 0,
+        "unk_rows": 0, "unassemblable_rows": 0, "gold_slot_universe_equal_frac": 1.0,
+        "role_composition": {"premise": 7, "definition": 3},
+        "tokenizer": {"key": "t", "fit_violation": None}}
+
+
+def view_rows_for(va):
+    from scmd.report.s43d import VIEW_KEYS  # noqa: F401
+    gate = thresholds(load_gates(), "S43d")
+    return {r["key"]: r for r in s43d_measurements({"view_audit": va, "source": "t"}, gate)}
+
+
+def test_every_view_key_the_audit_produces_is_declared_and_passes_on_a_clean_view():
+    from scmd.report.s43d import VIEW_KEYS
+    required = set(load_gates()["S43d"]["required_measurements"])
+    assert set(VIEW_KEYS) <= required
+    rows = view_rows_for(VIEW)
+    assert set(VIEW_KEYS) <= set(rows)
+    assert all(r["verdict"] == "pass" for r in rows.values()), rows
+
+
+def test_each_view_bound_fails_on_its_own_measurement():
+    cases = [
+        (lambda a: a["accounting_identity"].update(holds=False), "v5d.accounting_identity"),
+        (lambda a: a.update(depth1_in_base_frac=0.999), "v5d.depth1_in_base_frac"),
+        (lambda a: a.update(pointer_without_reference=1), "v5d.pointer_without_reference"),
+        (lambda a: a.update(reference_token_violations=1), "v5d.reference_token_violations"),
+        (lambda a: a.update(view_comment_rows=1), "v5d.view_comment_rows"),
+        (lambda a: a.update(unk_rows=1), "v5d.unk_rows"),
+        (lambda a: a.update(unassemblable_rows=1), "v5d.unassemblable_rows"),
+        (lambda a: a.update(gold_slot_universe_equal_frac=0.5), "v5d.gold_slot_universe_equal_frac"),
+        (lambda a: a["tokenizer"].update(fit_violation="no fit_text"), "v5d.tokenizer_fit_certified"),
+    ]
+    for mutate, key in cases:
+        a = copy.deepcopy(VIEW)
+        mutate(a)
+        rows = view_rows_for(a)
+        assert rows[key]["verdict"] == "fail", key
+        assert all(r["verdict"] == "pass" for k, r in rows.items() if k != key), key
