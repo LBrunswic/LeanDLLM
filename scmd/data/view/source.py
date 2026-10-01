@@ -105,6 +105,9 @@ class DbRow:
     references: tuple[tuple[int, str, int], ...]
     #: the proof's tactic records `(start, end, syntax kind)`, in the proof's code points
     tactics: tuple[tuple[int, int, str], ...] = ()
+    #: constants a WRITTEN-OUT local notation spells in the proof (`ScmdbTextLayer._written_out`):
+    #: the info tree places them over the whole expansion only, so no span can stand for them
+    written_out: int = 0
 
     def depth1(self) -> frozenset[int]:
         """The constants the row's TEXT denotes: every denoting reference of its statement and proof,
@@ -280,8 +283,28 @@ class ScmdbTextLayer:
         r = self.db.render(t["c"], t["stmt"]) if t.get("stmt") else None
         return None if r is None or r.get("text") is None else _render_refs(r)
 
-    def _proof(self, t: Mapping[str, Any]) -> tuple[TextWithRefs | None, tuple]:
-        recs = self.db.proof_records_of(t, ("occ", "tactic"))
+    def _written_out(self, t: Mapping[str, Any], recs: Sequence[Mapping[str, Any]]) -> int:
+        """How many constants a written-out local notation spells in row `t`'s proof.
+
+        The elab pass writes a nullary local notation out as `(rhs)` where the standalone row needs
+        it (scmd-bench 5b6ac22). The rhs is the notation's own text, so it can spell a constant
+        (`local notation "q" => Fintype.card K` gives `(Fintype.card x₀)`). Lean records that
+        constant through the macro: a synthetic occurrence whose syntax is an identifier, under the
+        module's private notation, spanning the whole expansion. Nothing places it inside the
+        expansion, so no reference span can stand for the spelled name. Three rows of the compliance
+        subset's view had one, and the gold oracle flagged each as an unpointed reference."""
+        al, s, e, m, d = self.db.proof_alignment(t)
+        holes = set(al.holes)
+        spans = {(al.pos(a - s), al.pos(b - s)) for a, b in m["notation"].get(d["cmd"], ())
+                 if s <= a and b <= e and (a - s, b - s) in holes}
+        return sum(1 for o in recs if o["t"] == "occ" and "const" in o and not o.get("original")
+                   and o.get("kind") == "ident" and str(o.get("macro", "")).startswith("_private.")
+                   and (o["s"], o["e"]) in spans)
+
+    def _proof(self, t: Mapping[str, Any], recs: Sequence[Mapping[str, Any]] | None = None
+               ) -> tuple[TextWithRefs | None, tuple]:
+        if recs is None:
+            recs = self.db.proof_records_of(t, ("occ", "tactic"))
         if recs is None:
             return None, ()
         text = t["proof"]
@@ -303,12 +326,14 @@ class ScmdbTextLayer:
         for i, (k, t) in enumerate(zip(self.db.rows(), self.db.text_rows())):
             if t["row"] != i or t["c"] != k["const"]:
                 raise ValueError(f"text row {i} is not aligned with its kernel row")
-            proof, tactics = self._proof(t) if t["status"] == "ok" else (None, ())
+            recs = self.db.proof_records_of(t, ("occ", "tactic")) if t["status"] == "ok" else None
+            proof, tactics = self._proof(t, recs) if recs is not None else (None, ())
+            wo = self._written_out(t, recs) if recs is not None else 0
             yield DbRow(row=i, const_id=k["const"], module=t["module"], status=t["status"],
                         statement=self._statement(t), proof=proof,
                         premises=tuple(k.get("premises") or ()),
                         references=tuple(tuple(x) for x in (k.get("references") or ())),
-                        tactics=tactics)
+                        tactics=tactics, written_out=wo)
 
 
 def _render_refs(r: Mapping[str, Any]) -> TextWithRefs:
@@ -361,7 +386,8 @@ class FixtureLayer:
                         proof=_fixture_text(r["proof"]) if r.get("proof") else None,
                         premises=tuple(r.get("premises") or ()),
                         references=tuple(tuple(x) for x in (r.get("references") or ())),
-                        tactics=tuple((int(a), int(b), str(k)) for a, b, k in (r.get("tactics") or ())))
+                        tactics=tuple((int(a), int(b), str(k)) for a, b, k in (r.get("tactics") or ())),
+                        written_out=int(r.get("written_out", 0)))
 
 
 def _fixture_text(t: Mapping[str, Any]) -> TextWithRefs:

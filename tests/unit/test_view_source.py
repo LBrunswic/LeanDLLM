@@ -124,3 +124,28 @@ def test_a_fixture_database_yields_rows_with_their_depth1_constants():
 def test_a_recursive_proof_does_not_put_its_own_theorem_in_depth1():
     doc = {**FIX, "rows": [dict(FIX["rows"][0], proof={"text": ":= uses_premise", "refs": [[3, 15, 5, "term"]]})]}
     assert next(FixtureLayer(doc).rows()).depth1() == {2}
+
+
+def test_a_constant_spelled_by_a_written_out_notation_is_counted_and_nothing_else_is():
+    """`local notation "q" => Fintype.card K`, written out as `(Fintype.card x₀)`: Lean records
+    `Fintype.card` through the module's private macro, as an identifier node spanning the whole
+    expansion (the compliance subset's `FiniteField.roots_X_pow_card_sub_X`)."""
+    from types import SimpleNamespace
+    from scmd.data.view.source import ScmdbTextLayer
+    proof = ":= by\n  have : (X ^ (Fintype.card x₀) - X) ≠ 0 := q_ne"
+    a = proof.index("(Fintype")
+    b = proof.index(")", a) + 1
+    region_use = (100, 101)                                # `q` in the source region (absolute)
+
+    class Al:
+        holes = [(region_use[0] - 90, region_use[1] - 90), (3, 5)]
+        def pos(self, x):
+            return {10: a, 11: b}.get(x, x)
+
+    layer = ScmdbTextLayer.__new__(ScmdbTextLayer)
+    layer.db = SimpleNamespace(proof_alignment=lambda t: (Al(), 90, 200, {"notation": {7: [region_use]}}, {"cmd": 7}))
+    occ = lambda **kw: {"t": "occ", "const": 1, "s": a, "e": b, "original": False, "kind": "ident",
+                        "macro": "_private.M.0.termQ", **kw}
+    recs = [occ(), occ(kind="Lean.Parser.Term.app"), occ(original=True), occ(macro="Polynomial.«term_[X]»"),
+            occ(s=0, e=2), {"t": "tactic", "s": 0, "e": 3, "kind": "x"}]
+    assert layer._written_out({}, recs) == 1

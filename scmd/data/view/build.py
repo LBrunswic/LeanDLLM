@@ -3,8 +3,11 @@
 Per database row, in order; the first refusal that applies is counted, and the row is never
 silently dropped (`ViewStats.identity`: rows read = emitted + every refusal, Article 7):
 - `status:<s>`: its text status is not one the spec keeps (default `ok`);
-- `filtered_module`: its module is under a prefix the spec drops (the `Theorems.*` shims, pending
-  ruling A3);
+- `filtered_module`: its module is under a prefix the spec drops (the `Theorems.*` shims, ruling
+  A3);
+- `written_out_notation`: its proof writes a local notation out as `(rhs)` and the rhs spells a
+  constant. The database places that constant over the whole expansion only, so no reference token
+  can stand for the spelled name (`source.ScmdbTextLayer._written_out`);
 - `gold_over_k_max`: it denotes more constants than the largest `K` (`[S43d].unassemblable_rows`);
 - `gold_unrenderable`: a constant it denotes has no accepted signature render, so it cannot be a slot;
 - `target_over_lt`, `proof_over_ly`: a stream exceeds the geometry;
@@ -53,7 +56,8 @@ TACTIC_CONTAINERS = frozenset({
     "Lean.Parser.Tactic.tacticSeq1Indented", "Lean.Parser.Tactic.tacticSeqBracketed", "null",
 })
 
-REFUSALS = ("status", "filtered_module", "duplicate", "gold_over_k_max", "gold_unrenderable",
+REFUSALS = ("status", "filtered_module", "written_out_notation", "duplicate", "gold_over_k_max",
+            "gold_unrenderable",
             "target_over_lt", "proof_over_ly", "unk", "encode_error")
 
 
@@ -183,6 +187,9 @@ class ViewBuilder:
             return None
         if self.drop and row.module.startswith(self.drop):
             st.refusals["filtered_module"] += 1
+            return None
+        if row.written_out:
+            st.refusals["written_out_notation"] += 1
             return None
         if self.spec.dedup == "text":
             import hashlib

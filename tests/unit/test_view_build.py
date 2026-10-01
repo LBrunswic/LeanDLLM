@@ -347,3 +347,11 @@ def test_ruling_a2_writes_a_field_notation_span_as_one_pointer():
     exs = list(b.examples())
     ex = next(e for e in exs if e.deps == ["3"])
     assert ex.target.count(V + 0) == 1 and b.stats.written["field_notation:pointer"] == 1
+
+
+def test_a_row_whose_written_out_notation_spells_a_constant_is_refused_and_counted():
+    doc = copy.deepcopy(FIX)
+    doc["rows"][0]["written_out"] = 1
+    b = ViewBuilder(FixtureLayer(doc), spec(), CharTok(), vocab_size=V)
+    list(b.examples())
+    assert b.stats.refusals["written_out_notation"] == 1 and b.stats.identity()
