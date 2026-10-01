@@ -3,7 +3,7 @@
   "upstream": "scmd-bench",
   "repo": "/data/git/scmd-bench.git",
   "branch": "v5d/reader-refs",
-  "commit": "f0eee3b3ee218786d0576164573a91ebbd6dc4c7",
+  "commit": "2b82f13f7d7e8dc1083bc13694d0b8b335bb6e85",
   "path": "reader/scmdb_reader.py",
-  "sha256": "1594474b74a183f52574dbe8e5420df19db890be5bd0652d8b4bbf38ad975519"
+  "sha256": "c480b7b57bc834c413537bdcd1bb4abe0b5d40e84b070244cf4e766e4c4af14e"
 }

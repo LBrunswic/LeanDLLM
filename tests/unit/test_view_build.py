@@ -1,0 +1,167 @@
+"""The v5d view builder (plan D-1): one reference span, one token; BASE by database id; every row
+accounted for. A character-level tokenizer stands in, so each assertion is about the builder."""
+from __future__ import annotations
+
+import copy
+
+import pytest
+
+from scmd.data.shard import (PROV_CONST_ID, Manifest, ShardError, ShardGeometry, ShardReader,
+                             write_shard)
+from scmd.data.view.build import ANON, ViewBuilder, gold_of
+from scmd.data.view.encode import EncodeError, encode, outermost, token_spans
+from scmd.data.view.source import FixtureLayer
+from scmd.data.view.spec import ViewSpec
+
+V = 16384
+
+
+class CharTok:
+    """One token per codec character: id = code point % 1000 + 1. `⟨c⟩` and `<unk>` are reserved."""
+
+    vocab_size = V
+
+    def __init__(self, anon: bool = True):
+        self.anon = anon
+
+    def encode_codec_with_offsets(self, s):
+        return [ord(c) % 1000 + 1 for c in s], [(i, i + 1) for i in range(len(s))]
+
+    def encode_codec(self, s):
+        return self.encode_codec_with_offsets(s)[0]
+
+    def token_to_id(self, t):
+        return {"<unk>": None, ANON: 2000 if self.anon else None}.get(t)
+
+
+def test_a_written_span_is_one_token_and_the_rest_is_text():
+    text = ":= by\n  rw [double_eq]; omega"
+    s = text.index("double_eq")
+    e = encode(text, [(s, s + 9, V + 0)], CharTok())
+    assert e.ids.count(V) == 1
+    assert len(e.ids) == len(e.enc) - 9 + 1                 # the span's 9 characters became 1 token
+    assert e.enc.startswith(" ")                            # a fragment carries the LEAD space
+    c = encode(" (x₀ : ℕ)", [], CharTok(), continuation=True)
+    assert not c.enc.startswith("  ") and c.enc == " (x₀ : ℕ)"
+
+
+def test_overlapping_written_spans_are_refused():
+    with pytest.raises(EncodeError):
+        encode("abcdef", [(0, 3, V), (2, 5, V + 1)], CharTok())
+
+
+def test_a_tactic_span_becomes_the_token_range_covering_it():
+    text = ":= by\n  rw [foo]\n  omega"
+    s = text.index("rw [foo]")
+    e = encode(text, [(text.index("foo"), text.index("foo") + 3, V)], CharTok())
+    (spans, inexact) = token_spans(e, [(s, s + 8), (text.index("omega"), len(text))])
+    a, b = spans[0]
+    assert V in e.ids[a:b] and inexact == 0
+    assert outermost([(0, 10), (2, 5), (0, 10), (11, 12)]) == [(0, 10), (11, 12)]
+
+
+SIG_DOUBLE_EQ = {"text": "(x₀ : ℕ) : double x₀ = 2 * x₀", "refs": [[11, 17, 2, "term"]]}
+FIX = {
+    "database_id": "d" * 64,
+    "constants": {
+        "1": {"name": "Mini.double_eq", "role": "premise", "sig": SIG_DOUBLE_EQ},
+        "2": {"name": "Mini.double", "role": "definition", "sig": {"text": "(x₀ : ℕ) : ℕ", "refs": []}},
+        "3": {"name": "Mini.Pt", "role": "inductive"},                       # no render
+        "5": {"name": "Mini.A.uses_premise", "role": "premise"},
+        "6": {"name": "Mini.A.foo", "role": "premise"},
+        "7": {"name": "Mini.A.twin", "role": "premise"},
+        "8": {"name": "Mini.A.uses_pt", "role": "premise"},
+    },
+    "rows": [
+        {"row": 0, "const_id": 5, "module": "Mini.Targets.A", "status": "ok",
+         "statement": {"text": "(x₀ : ℕ) : double (x₀ + 1) = 2 * x₀ + 2", "refs": [[11, 17, 2, "term"]]},
+         "proof": {"text": ":= by\n  rw [double_eq]; omega", "refs": [[12, 21, 1, "term"]]},
+         "tactics": [[6, 28, "Lean.Parser.Tactic.tacticSeq"], [8, 22, "Lean.Parser.Tactic.rwSeq"],
+                     [24, 29, "Lean.Parser.Tactic.omega"]]},
+        {"row": 1, "const_id": 6, "module": "Mini.Targets.A", "status": "ok",
+         "statement": {"text": "(x₀ : ℕ) : double x₀ = x₀ + x₀", "refs": [[11, 17, 2, "term"]]},
+         "proof": {"text": ":= rfl", "refs": []}},
+        {"row": 2, "const_id": 7, "module": "Mini.Targets.A", "status": "not_written",
+         "statement": {"text": "(x₀ : ℕ) : x₀ = x₀", "refs": []}},
+        {"row": 3, "const_id": 8, "module": "Mini.Targets.A", "status": "ok",
+         "statement": {"text": "Pt.x p = 0", "refs": [[0, 4, 3, "field_notation"]]},
+         "proof": {"text": ":= rfl", "refs": []}},
+    ],
+}
+
+
+def spec(**over):
+    raw = {"view": {"name": "t", "database_id": "d" * 64},
+           "tokenizer": {"key": "char", "certified": False},
+           "geometry": {"lt": 128, "ly": 384, "lp": 80, "k_choices": [8, 16, 32, 64], "k_max": 64},
+           "slots": {"depth2": "anonymous"}}
+    for k, v in over.items():
+        raw[k] = {**raw.get(k, {}), **v}
+    return ViewSpec.from_dict(raw)
+
+
+def test_gold_is_every_denoting_constant_in_order_of_first_appearance():
+    rows = list(FixtureLayer(FIX).rows())
+    assert gold_of(rows[0]) == [2, 1]                         # `double` (statement), then `double_eq`
+    assert gold_of(rows[3]) == [3]                            # a text-written field still needs a slot
+
+
+def test_the_builder_points_at_gold_by_id_and_accounts_for_every_row():
+    b = ViewBuilder(FixtureLayer(FIX), spec(), CharTok(), vocab_size=V)
+    exs = list(b.examples())
+    st = b.stats
+    assert st.identity() and st.n_rows == 4 and st.n_emitted == 2
+    assert dict(st.refusals) == {"status:not_written": 1, "gold_unrenderable": 1}
+    ex = exs[0]
+    assert ex.deps == ["2", "1"] and ex.gold == [0, 2, 0, 1] and ex.prov == (0, 5)
+    assert ex.target.count(V + 0) == 1 and ex.proof.count(V + 1) == 1   # double -> j=0, double_eq -> j=1
+    # the slot of `double_eq` writes its own `double` as the ONE anonymous token
+    assert 2000 in ex.premises[1] and st.n_anon_refs >= 1
+    # the tactic steps are the outermost NON-container records: `rw [double_eq]` and `omega`
+    assert len(ex.spans) == 2
+    assert exs[1].deps == ["2"]
+
+
+def test_a_view_refuses_any_other_database():
+    doc = copy.deepcopy(FIX)
+    doc["database_id"] = "e" * 64
+    with pytest.raises(ValueError, match="NC-14"):
+        ViewBuilder(FixtureLayer(doc), spec(), CharTok(), vocab_size=V)
+
+
+def test_rows_over_the_largest_k_are_refused_and_counted():
+    b = ViewBuilder(FixtureLayer(FIX), spec(geometry={"k_choices": [1], "k_max": 1}), CharTok(),
+                    vocab_size=V)
+    list(b.examples())
+    assert b.stats.refusals["gold_over_k_max"] == 1 and b.stats.identity()
+
+
+def test_without_an_anonymous_token_each_reference_is_counted_as_text():
+    b = ViewBuilder(FixtureLayer(FIX), spec(), CharTok(anon=False), vocab_size=V)
+    list(b.examples())
+    assert b.stats.n_anon_as_text == b.stats.n_anon_refs > 0
+
+
+def test_the_shard_carries_gold_ids_and_const_id_provenance(tmp_path):
+    b = ViewBuilder(FixtureLayer(FIX), spec(), CharTok(), vocab_size=V)
+    geom = ShardGeometry(vocab_size=V)
+    man = Manifest(schema=2, corpus_id="t", tokenizer_id="t", geometry=geom, n_examples=0, split="all",
+                   seed=0)
+    write_shard(tmp_path, b.examples(), manifest=man, geom=geom, provenance_format=PROV_CONST_ID)
+    r = ShardReader(tmp_path)
+    assert r.has_gold and r.example(0)["gold"] == [2, 1] and r.example(0)["const_id"] == 5
+    assert r.example(0)["decl_ord"] is None and list(r.const_ids()) == [5, 6]
+    with pytest.raises(ShardError, match="ordinals"):
+        r.decl_ords()
+    assert "gold.u16" in r.manifest.array_sha and not r.verify_arrays()
+
+
+def test_a_partial_gold_array_is_refused(tmp_path):
+    b = ViewBuilder(FixtureLayer(FIX), spec(), CharTok(), vocab_size=V)
+    exs = list(b.examples())
+    exs[1].gold = None
+    geom = ShardGeometry(vocab_size=V)
+    man = Manifest(schema=2, corpus_id="t", tokenizer_id="t", geometry=geom, n_examples=0, split="all",
+                   seed=0)
+    with pytest.raises(ShardError, match="every row or none"):
+        write_shard(tmp_path, iter(exs), manifest=man, geom=geom, provenance_format=PROV_CONST_ID)

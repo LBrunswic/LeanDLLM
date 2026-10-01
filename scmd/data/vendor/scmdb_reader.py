@@ -733,6 +733,11 @@ class Database:
               n_heads=sum(sp[2] in ("head", "head_abbrev") for r in R for sp in r["spans"]))
         dup = len(byc) != len(R)
         check("one_render_per_constant_and_form", not dup)
+        # every constant a row references has a render record (its text, or the refusal saying why
+        # not), whatever its role: a view may show any of them as a BASE slot
+        have = {c for c, _ in byc}
+        unrendered = sorted({c for r in rows for c, _role, _side in r.get("references", ())} - have)
+        check("references_rendered", not unrendered, n_bad=len(unrendered), bad=unrendered[:10])
         commented = ([("render", r["c"]) for r in R if has_comment(r["text"])]
                      + [("proof", t["row"]) for t in T if t.get("proof") and has_comment(t["proof"])])
         check("text_has_no_comment", not commented, bad=commented[:5])

@@ -35,6 +35,10 @@ DENOTING: frozenset[str] = frozenset({"term", "field_notation", "leading_dot", "
 NON_DENOTING: frozenset[str] = frozenset({"label", "notation", "option", "auxlocal",
                                           "pattern", "named_arg", "tactic_arg"})
 
+#: The render statuses a database counts as faithful (scmd-bench docs/FORMAT.md, "Renders").
+ACCEPTED: frozenset[str] = frozenset({"exact", "alpha", "alpha_norm", "alpha_univ", "alpha_aux",
+                                      "defeq_inst"})
+
 #: An `occ` record's syntax kind for the two shapes that are not a plain identifier.
 _FIELD_PIECE = "Lean.Parser.Term.identProj"
 _LEADING_DOT = "Lean.Parser.Term.dotIdent"
@@ -80,6 +84,8 @@ class DbRow:
     proof: TextWithRefs | None
     premises: tuple[int, ...]
     references: tuple[tuple[int, str, int], ...]
+    #: the proof's tactic records `(start, end, syntax kind)`, in the proof's code points
+    tactics: tuple[tuple[int, int, str], ...] = ()
 
     def depth1(self) -> frozenset[int]:
         """The constants the row's TEXT denotes: every denoting reference of its statement and proof,
@@ -200,34 +206,48 @@ class ScmdbTextLayer:
         return Constant(const_id, self.name(const_id), c["kind"], c["module"], self.db.role(c))
 
     def signature(self, const_id: int) -> TextWithRefs | None:
-        r = self.db.render(const_id, "sig")
-        return None if r is None or r.get("text") is None else _render_refs(r)
+        """The constant's slot text: its `sig` render, or else its `stmt` render (a theorem its
+        module's source writes has only that one), when the render was accepted. None otherwise."""
+        for form in ("sig", "stmt"):
+            r = self.db.render(const_id, form)
+            if r is not None:
+                if r.get("text") is None or r.get("status") not in ACCEPTED:
+                    return None
+                return _render_refs(r)
+        return None
 
     def _statement(self, t: Mapping[str, Any]) -> TextWithRefs | None:
         r = self.db.render(t["c"], t["stmt"]) if t.get("stmt") else None
         return None if r is None or r.get("text") is None else _render_refs(r)
 
-    def _proof(self, t: Mapping[str, Any]) -> TextWithRefs | None:
-        occ = self.db.proof_refs_of(t)
-        if occ is None:
-            return None
+    def _proof(self, t: Mapping[str, Any]) -> tuple[TextWithRefs | None, tuple]:
+        recs = self.db.proof_records_of(t, ("occ", "tactic"))
+        if recs is None:
+            return None, ()
         text = t["proof"]
-        refs = []
-        for o in occ:
-            k = occurrence_kind(o, self.name(o["const"]) if "const" in o else None, text[o["s"]:o["e"]])
+        refs, tactics = [], []
+        for o in recs:
+            if o["t"] == "tactic":
+                tactics.append((o["s"], o["e"], str(o.get("kind", ""))))
+                continue
+            if "const" not in o:
+                continue
+            k = occurrence_kind(o, self.name(o["const"]), text[o["s"]:o["e"]])
             if k is not None:
                 refs.append(Ref(o["s"], o["e"], int(o["const"]), k))
-        return TextWithRefs(text, tuple(sorted(refs, key=lambda r: (r.start, -r.end))))
+        return (TextWithRefs(text, tuple(sorted(refs, key=lambda r: (r.start, -r.end)))),
+                tuple(sorted(tactics)))
 
     def rows(self) -> Iterator[DbRow]:
         for i, (k, t) in enumerate(zip(self.db.rows(), self.db.text_rows())):
             if t["row"] != i or t["c"] != k["const"]:
                 raise ValueError(f"text row {i} is not aligned with its kernel row")
+            proof, tactics = self._proof(t) if t["status"] == "ok" else (None, ())
             yield DbRow(row=i, const_id=k["const"], module=t["module"], status=t["status"],
-                        statement=self._statement(t),
-                        proof=self._proof(t) if t["status"] == "ok" else None,
+                        statement=self._statement(t), proof=proof,
                         premises=tuple(k.get("premises") or ()),
-                        references=tuple(tuple(x) for x in (k.get("references") or ())))
+                        references=tuple(tuple(x) for x in (k.get("references") or ())),
+                        tactics=tactics)
 
 
 def _render_refs(r: Mapping[str, Any]) -> TextWithRefs:
@@ -244,7 +264,7 @@ def _render_refs(r: Mapping[str, Any]) -> TextWithRefs:
 class FixtureLayer:
     """A database written by hand as JSON:
     `{"database_id", "constants": {id: {name, kind, module, role, sig?: {text, refs}}},
-      "rows": [{row, const_id, module, status, statement?, proof?, premises, references}]}`,
+      "rows": [{row, const_id, module, status, statement?, proof?, premises, references, tactics?}]}`,
     where a text is `{"text": str, "refs": [[start, end, const_id, kind], ...]}`."""
 
     def __init__(self, doc: Mapping[str, Any] | str | Path):
@@ -272,7 +292,8 @@ class FixtureLayer:
                         statement=_fixture_text(r["statement"]) if r.get("statement") else None,
                         proof=_fixture_text(r["proof"]) if r.get("proof") else None,
                         premises=tuple(r.get("premises") or ()),
-                        references=tuple(tuple(x) for x in (r.get("references") or ())))
+                        references=tuple(tuple(x) for x in (r.get("references") or ())),
+                        tactics=tuple((int(a), int(b), str(k)) for a, b, k in (r.get("tactics") or ())))
 
 
 def _fixture_text(t: Mapping[str, Any]) -> TextWithRefs:

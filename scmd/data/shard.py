@@ -215,6 +215,11 @@ class Example:
     #: carries it. This is what lets a consumer join a shard row back to the record it came from
     #: EXACTLY: `decls.txt` is not unique, so a name is not a key on this corpus.
     prov: Sequence[int] = ()
+    #: A v5d VIEW's gold BASE (plan D-1): each dep's database `const_id` as a `(hi, lo)` uint16
+    #: pair, in `deps` order, so `len(gold) == 2 * len(deps)`. None means the build carries no ids
+    #: (every pre-view shard). `()` is a carried, empty BASE. `write_shard` takes every row or none,
+    #: as it does for `prov`: a BASE half the rows can be joined by id is the name join v5d removes.
+    gold: Sequence[int] | None = None
 
     def check(self, geom: ShardGeometry) -> None:
         if len(self.target) > geom.lt:
@@ -235,6 +240,13 @@ class Example:
         for v in self.prov:
             if not (0 <= int(v) < 65536):
                 raise ShardError(f"{self.decl}: prov value {v} is not a uint16")
+        if self.gold is not None:
+            if len(self.gold) != 2 * len(self.deps):
+                raise ShardError(f"{self.decl}: gold holds {len(self.gold)} values for "
+                                 f"{len(self.deps)} deps, expected one (hi, lo) pair each")
+            for v in self.gold:
+                if not (0 <= int(v) < 65536):
+                    raise ShardError(f"{self.decl}: gold value {v} is not a uint16")
         if len(self.premises) > geom.k_max:
             raise ShardError(f"{self.decl}: {len(self.premises)} premises, K_MAX is {geom.k_max}")
         if len(self.premises) != len(self.deps):
@@ -260,8 +272,14 @@ class Example:
                         "are DEP-indexed, not slot-indexed — see the module docstring.")
 
 
+#: What `prov` holds. `decl_ords()` reads only the first: a view's `prov` is a database `const_id`,
+#: and joining it to `records.jsonl` as an ordinal would attribute every row to the wrong record.
+PROV_DECL_ORD: Final[str] = "decl_ord_u16_pair_v1"
+PROV_CONST_ID: Final[str] = "scmdb_const_id_u16_pair_v1"
+
+
 def write_shard(out_dir: str | Path, examples: Iterator[Example], *, manifest: Manifest,
-                geom: ShardGeometry) -> Manifest:
+                geom: ShardGeometry, provenance_format: str = PROV_DECL_ORD) -> Manifest:
     """Stream examples into the six arrays. O(1) memory in the number of examples.
 
     `spans` is the sixth (S25): `(s, e)` pairs flattened into `spans.u16` — every index is
@@ -291,6 +309,9 @@ def write_shard(out_dir: str | Path, examples: Iterator[Example], *, manifest: M
     n_with_spans = 0
     n_spans = 0
     n_with_prov = 0
+    gold: list[int] = []
+    gold_off: list[int] = [0]
+    n_with_gold = 0
     for ex in examples:
         ex.check(geom)
         decls.append(ex.decl)
@@ -305,15 +326,27 @@ def write_shard(out_dir: str | Path, examples: Iterator[Example], *, manifest: M
         n_with_spans += bool(ex.spans)
         n_spans += len(ex.spans)
         n_with_prov += bool(ex.prov)
+        if ex.gold is not None:
+            gold.extend(int(v) for v in ex.gold)
+            n_with_gold += 1
+        gold_off.append(len(gold))
         for k in ARRAYS:
             off[k].append(len(buf[k]))
         n += 1
     if n_with_prov and n_with_prov != n:
         raise ShardError(f"{n_with_prov} of {n} examples carry a declaration ordinal. A partial "
                          "provenance array is a defect, not a capability — every row or none.")
+    if n_with_gold and n_with_gold != n:
+        raise ShardError(f"{n_with_gold} of {n} examples carry a gold id array. A partial BASE-by-id "
+                         "array is a defect, not a capability — every row or none.")
+    if provenance_format not in (PROV_DECL_ORD, PROV_CONST_ID):
+        raise ShardError(f"unknown provenance format {provenance_format!r}")
     for k, arr in buf.items():
         np.asarray(arr, dtype=np.uint16).tofile(out / f"{k}.u16")
         np.asarray(off[k], dtype=np.int64).tofile(out / f"{k}.off")
+    if n_with_gold:
+        np.asarray(gold, dtype=np.uint16).tofile(out / "gold.u16")
+        np.asarray(gold_off, dtype=np.int64).tofile(out / "gold.off")
     (out / "decls.txt").write_text("\n".join(decls) + ("\n" if decls else ""), encoding="utf-8")
 
     manifest.n_examples = n
@@ -324,15 +357,22 @@ def write_shard(out_dir: str | Path, examples: Iterator[Example], *, manifest: M
     manifest.extra["tactic_spans"] = {"format": "token_pairs_v1", "n_with_spans": n_with_spans,
                                       "n_spans": n_spans}
     if n_with_prov:
-        manifest.extra["provenance"] = {"format": "decl_ord_u16_pair_v1", "n_with_prov": n_with_prov,
-                                        "source": "records.jsonl declaration ordinal"}
+        manifest.extra["provenance"] = (
+            {"format": PROV_DECL_ORD, "n_with_prov": n_with_prov,
+             "source": "records.jsonl declaration ordinal"} if provenance_format == PROV_DECL_ORD else
+            {"format": PROV_CONST_ID, "n_with_prov": n_with_prov,
+             "source": "the scmdb database's const_id of the target (extra.view.database_id)"})
+    if n_with_gold:
+        manifest.extra["gold_ids"] = {"format": "scmdb_const_id_u16_pair_v1", "n_with_gold": n_with_gold}
     # ATTESTED OVER `ARRAYS`, NOT OVER A GLOB. The glob this replaces read every `*.u16` in the
     # output directory, and `tools/corpus/shard_metrics.py` writes its sidecar (`metrics.u16`)
     # into that same directory — so a rebuild in place of a shard that already carried a sidecar
     # would have hashed the sidecar into the shard's own attestation, making `verify_arrays`
     # depend on a file no build produces. Unfired, but armed: `corpus_v5_probe` and `geomtest_wide`
     # both carry one today.
-    names = [f"{k}.{ext}" for k in ARRAYS for ext in ("u16", "off")]
+    # `gold` only when this build wrote it: a stale `gold.u16` from an earlier build in the same
+    # directory must not be attested as this shard's, the sidecar hazard described just above.
+    names = [f"{k}.{ext}" for k in (*ARRAYS, *(("gold",) if n_with_gold else ())) for ext in ("u16", "off")]
     manifest.array_sha = {nm: sha256_file(out / nm) for nm in sorted(names)
                           if (out / nm).is_file()}
     (out / MANIFEST).write_text(json.dumps(manifest.as_dict(), indent=2, sort_keys=True) + "\n",
@@ -433,6 +473,15 @@ class ShardReader:
                                if (self.dir / "prov.u16").stat().st_size
                                else np.empty(0, dtype=np.uint16))
             self._o["prov"] = np.fromfile(self.dir / "prov.off", dtype=np.int64)
+        # A v5d view's BASE by database id (plan D-1). Present only when the build wrote it, and
+        # then for every row (`write_shard` refuses a partial one).
+        self.has_gold = (self.dir / "gold.u16").is_file() and (self.dir / "gold.off").is_file()
+        if self.has_gold:
+            self._a["gold"] = (np.memmap(self.dir / "gold.u16", dtype=np.uint16, mode="r")
+                               if (self.dir / "gold.u16").stat().st_size
+                               else np.empty(0, dtype=np.uint16))
+            self._o["gold"] = np.fromfile(self.dir / "gold.off", dtype=np.int64)
+        self.prov_format = ((self.manifest.extra or {}).get("provenance") or {}).get("format", PROV_DECL_ORD)
         self.decls = (self.dir / "decls.txt").read_text(encoding="utf-8").split("\n")[:-1]
         if len(self.decls) != self.manifest.n_examples:
             raise ShardError(f"{len(self.decls)} decl ids against a manifest claiming "
@@ -462,9 +511,18 @@ class ShardReader:
             decl_ord: int | None = (int(pr[0]) << 16) | int(pr[1]) if len(pr) == 2 else None
         else:
             decl_ord = None
+        if self.has_gold:
+            g = self._slice("gold", i)
+            gold: list[int] | None = [(int(g[j]) << 16) | int(g[j + 1]) for j in range(0, len(g), 2)]
+        else:
+            gold = None
+        # a view's `prov` is a const_id, never an ordinal: it is returned under its own key
+        const_id = decl_ord if self.prov_format == PROV_CONST_ID else None
+        if const_id is not None:
+            decl_ord = None
         return {"decl": self.decls[i], "target": self._slice("target", i),
                 "proof": self._slice("proof", i), "premises": out, "spans": spans,
-                "decl_ord": decl_ord}
+                "decl_ord": decl_ord, "const_id": const_id, "gold": gold}
 
     def decl_ords(self):
         """Every row's `records.jsonl` declaration ordinal, vectorised — the join key.
@@ -476,6 +534,21 @@ class ShardReader:
         import numpy as np
 
         if not self.has_prov:
+            return None
+        if self.prov_format != PROV_DECL_ORD:
+            raise ShardError(f"this shard's `prov` holds {self.prov_format}, not records.jsonl "
+                             "ordinals: joining it as ordinals would attribute every row to the wrong "
+                             "record (read `const_ids()`)")
+        flat = np.asarray(self._a["prov"], dtype=np.int64)
+        if flat.size != 2 * len(self):
+            raise ShardError(f"prov holds {flat.size} values for {len(self)} rows")
+        return (flat[0::2] << 16) | flat[1::2]
+
+    def const_ids(self):
+        """A v5d view's rows as database `const_id`s (`prov` under `PROV_CONST_ID`), or None."""
+        import numpy as np
+
+        if not self.has_prov or self.prov_format != PROV_CONST_ID:
             return None
         flat = np.asarray(self._a["prov"], dtype=np.int64)
         if flat.size != 2 * len(self):
