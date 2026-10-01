@@ -19,7 +19,7 @@ AUDIT = {
     "sources": {"n_modules": 400},
     "comments": {"render_chars": 0, "proof_chars": 0, "renders_with_comment": 0,
                  "proofs_with_comment": 0, "n_renders": 3000},
-    "occurrences": {"by_prov": {"term": 10, "fvar": 5}, "not_from_info_trees": 0},
+    "occurrences": {"by_prov": {"term": 10, "fvar": 5, "syntax": 2}, "from_text": 0},
     "noncanonical_locals": 0,
 }
 
@@ -55,7 +55,7 @@ def test_each_bound_fails_on_its_own_measurement():
         (lambda a: a["elab"].update(failed=["M"]), "v5d.db_elab_failed_frac"),        # 1/400 > 0.001
         (lambda a: a["sources"].update(n_modules=399), "v5d.db_ilean_agreement_frac"),
         (lambda a: a["comments"].update(proof_chars=3), "v5d.db_comment_chars"),
-        (lambda a: a["occurrences"].update(not_from_info_trees=1), "v5d.db_text_provenance_occurrences"),
+        (lambda a: a["occurrences"].update(from_text=1), "v5d.db_text_provenance_occurrences"),
         (lambda a: a.update(noncanonical_locals=1), "v5d.db_noncanonical_locals"),
         (lambda a: a["strip_fail_upper"].update(n=2), "v5d.db_strip_fail_frac"),       # 0.002 > 0.001
     ]

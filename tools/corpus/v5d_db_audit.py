@@ -41,7 +41,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from scmd.data.compliance import CANONICAL_LOCAL, comment_spans  # noqa: E402
 from scmd.data.vendor import scmdb_reader as R  # noqa: E402
 
-INFO_TREE_PROVS = {"term", "field", "auxlocal", "fvar", "option", "docelab"}
+#: Provenances that are not a text match: every info-tree kind, and `syntax`. A `syntax` occurrence
+#: is an identifier of the command's syntax that no info node accounts for (Lean records nothing for
+#: an aesop rule name or the type of `(by tac : T)`: GAP-M2-036). scmd-bench resolves it with Lean's
+#: own resolver in the declaration's scope. It is a node of the syntax tree, never a text match, so
+#: `[S43d].db_text_provenance_occurrences_max` (no reference span comes from text matching) does not
+#: count it. A database built before scmd-bench resolved such identifiers has none.
+NOT_TEXT_PROVS = {"term", "field", "auxlocal", "fvar", "option", "docelab", "syntax"}
 ACCEPTED = {"exact", "alpha", "alpha_norm", "alpha_univ", "alpha_aux", "defeq_inst"}
 
 
@@ -135,7 +141,7 @@ def audit(release: Path, run_verify: bool = True, log=print) -> dict:
             if any(b > s and a < e for a, b in comments):
                 commented_rows.add(mine[c]["row"])
     out["occurrences"] = {"by_prov": dict(sorted(provs.items())),
-                          "not_from_info_trees": sum(n for p, n in provs.items() if p not in INFO_TREE_PROVS)}
+                          "from_text": sum(n for p, n in provs.items() if p not in NOT_TEXT_PROVS)}
     strip_upper = [t["row"] for t in refused
                    if t.get("raw") not in (None, "") and t["raw"] not in ACCEPTED and t["row"] in commented_rows]
     out["strip_fail_upper"] = {"n": len(strip_upper), "rows": strip_upper[:50],

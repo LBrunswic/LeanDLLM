@@ -98,7 +98,7 @@ def database_rows(db: Mapping[str, Any], gate: Mapping[str, Any], src: str) -> l
     rows.append(_row("v5d.db_comment_chars", n_chars, f"<= {gate['db_comment_chars_max']}", "exact",
                      f"{src}; scmd.data.compliance.comment_spans over {c['n_renders']} renders and "
                      f"every served proof", ok=n_chars <= int(gate["db_comment_chars_max"])))
-    n_text = int(db["occurrences"]["not_from_info_trees"])
+    n_text = int(db["occurrences"]["from_text"])
     rows.append(_row("v5d.db_text_provenance_occurrences", n_text,
                      f"<= {gate['db_text_provenance_occurrences_max']}", "exact",
                      f"{src}; occurrences by provenance {db['occurrences']['by_prov']}",

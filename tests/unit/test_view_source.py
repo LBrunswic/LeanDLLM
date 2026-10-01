@@ -33,6 +33,8 @@ def test_the_shapes_the_records_distinguish():
     assert occurrence_kind(occ(prov="field"), "Foo.carrier", "carrier") == "label"
     assert occurrence_kind(occ(prov="option"), "maxHeartbeats", "maxHeartbeats") == "option"
     assert occurrence_kind(occ(prov="auxlocal"), "foo.go", "go") == "auxlocal"
+    # an identifier Lean records no reference for, resolved by Lean's resolver (GAP-M2-036): a term
+    assert occurrence_kind(occ(prov="syntax"), "Polynomial.coeff_monomial", "coeff_monomial") == "term"
 
 
 def test_a_case_alternatives_name_is_a_label_found_by_its_tactic_span():

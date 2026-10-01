@@ -765,10 +765,12 @@ class Database:
                     if not CANONICAL_LOCAL.match(display_parts(loc[3])) and "_scmdb" not in display_parts(loc[3])]
         noncanon += [(t["row"], b) for t in T for _, b in (t.get("renamed") or []) if not CANONICAL_LOCAL.match(b)]
         check("locals_are_canonical", not noncanon, bad=noncanon[:5], n_bad=len(noncanon))
-        # the source records: every occurrence comes from the elaborator's info trees, never from
-        # matching text, and names a constant of this database; every span lies inside its file;
-        # and the file is the one the records were made from, since every offset depends on it
-        provs = {"term", "field", "auxlocal", "fvar", "option", "docelab"}
+        # the source records: every occurrence comes from the elaborator's info trees, or (`syntax`)
+        # from an identifier of the command's syntax that no info node accounts for, which Lean's own
+        # resolver resolved (GAP-M2-036), never from matching text. Each names a constant of this
+        # database; every span lies inside its file; and the file is the one the records were made
+        # from, since every offset depends on it
+        provs = {"term", "field", "auxlocal", "fvar", "option", "docelab", "syntax"}
         bad_prov, bad_const, bad_span, bad_file, n_occ = [], [], [], [], 0
         for f in sorted((self.path / "text" / "modules").glob("*.jsonl")):
             mod = f.name[:-len(".jsonl")]
@@ -785,7 +787,8 @@ class Database:
                     if o["prov"] not in provs:
                         bad_prov.append((mod, o["s"], o["prov"]))
                     c = o.get("const")
-                    if o["prov"] in ("term", "field", "auxlocal") and not (isinstance(c, int) and 0 <= c < len(C)):
+                    if (o["prov"] in ("term", "field", "auxlocal", "syntax")
+                            and not (isinstance(c, int) and 0 <= c < len(C))):
                         bad_const.append((mod, o["s"], c))
                 if "s" in o and chars is not None and not 0 <= o["s"] <= o["e"] <= chars:
                     bad_span.append((mod, o["t"], o["s"], o["e"]))

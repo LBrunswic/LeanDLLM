@@ -186,7 +186,8 @@ def occurrence_kind(o: Mapping[str, Any], const_name: str | None, text: str, *, 
     `open` or the current namespace shortens) from one reached through an alias (`alias`). `before`
     and `after` are the proof's text around the occurrence. `case_label` says the occurrence lies in
     a case alternative's left-hand side (`case_label_spans`). Both serve the two non-denoting shapes
-    the module docstring describes."""
+    the module docstring describes. A `syntax` occurrence (an identifier Lean records no reference
+    for, which scmd-bench resolved with Lean's resolver: GAP-M2-036) is read as a `term` one."""
     if "const" not in o or o.get("binder"):
         return None
     prov = o.get("prov")
@@ -196,7 +197,7 @@ def occurrence_kind(o: Mapping[str, Any], const_name: str | None, text: str, *, 
         return "option"
     if prov == "auxlocal":
         return "auxlocal"
-    if prov != "term":
+    if prov not in ("term", "syntax"):
         return None                               # `docelab`: inside a docstring, never in the text
     if not o.get("original"):
         return "notation"                         # a macro or notation made it: it spans syntax

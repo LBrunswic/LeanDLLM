@@ -103,6 +103,23 @@ def test_a_case_label_and_a_config_option_are_syntax_in_lean_s_answer_too():
     assert not v["ok"] and {u[4] for u in v["unpointed"]} == {"zero", "succ"}
 
 
+def test_a_pointer_lean_records_no_reference_for_resolves_through_its_U_record():
+    """GAP-M2-036: inside `aesop (add simp …)` Lean records nothing, so `scmdb rowcheck` answers with a
+    `U` record, the identifier resolved by Lean's own resolver. The judge reads it as the reference
+    the pointer must resolve to, and without it the pointer is unresolved."""
+    proof = ":= by\n  rw [_root_.Mini.double_eq]; aesop (add simp _root_.Mini.Shape.area)"
+    a = proof.index("_root_.Mini.Shape.area")
+    prf = Decoded(proof, ((proof.index("_root_.Mini.double_eq"), proof.index("]"), 1), (a, a + 22, 9)))
+    req = {**REQ, "proof": proof}
+    res = answer(STMT, proof, GOOD)
+    b0 = len(("theorem uses_premise " + STMT + O.SEP + proof[:a]).encode())
+    res["refs"].append(["U", 0, b0, b0 + 22, nj("Mini.Shape.area"), nj("Aesop.Frontend.Parser.featIdent")])
+    assert O.judge(req, res, TGT, prf, name_parts)["ok"]
+    res["refs"].pop()
+    v = O.judge(req, answer(STMT, proof, GOOD), TGT, prf, name_parts)
+    assert not v["ok"] and v["unresolved"] == [["proof", a, a + 22, "Mini.Shape.area"]]
+
+
 def test_a_statement_lean_escaped_is_aligned_back():
     """`escapeScopeTokens` writes a scoped token `F` as `«F»` in the statement Lean reads, so Lean's
     positions in the statement are shifted against the decoded text, and the judge undoes it."""

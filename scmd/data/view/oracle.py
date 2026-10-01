@@ -190,7 +190,14 @@ def judge(req: Mapping[str, Any], res: Mapping[str, Any], target: Decoded, proof
     alts = case_label_spans(req["proof"], tacs)
     occs = []
     for r in res.get("refs") or ():
-        _, _, s, e, prov, tgt, binder, head, kind = r[:9]
+        if r[0] == "U":
+            # an identifier Lean records no reference for (an aesop rule, the type of `(by tac : T)`),
+            # resolved by Lean's own resolver in the row's scope: scmd-bench's `syntax` provenance
+            _, _, s, e, tgt, _ = r
+            prov, binder, head, kind, tac = "syntax", False, "original", "ident", ""
+        else:
+            _, _, s, e, prov, tgt, binder, head, kind = r[:9]
+            tac = r[9] if len(r) > 9 else ""
         if prov == "fvar" or isinstance(tgt, str):
             continue
         s, e = cm[s], cm[e]
@@ -202,7 +209,7 @@ def judge(req: Mapping[str, Any], res: Mapping[str, Any], target: Decoded, proof
             continue                              # the row's own name, its universe line
         t = texts[side]
         o = {"const": 0, "prov": prov, "binder": binder, "original": head == "original", "kind": kind,
-             "tactic": r[9] if len(r) > 9 else ""}
+             "tactic": tac}
         parts = tuple((k, x) for k, x in tgt)
         k = occurrence_kind(o, display(user_parts(parts)), t[a:b], before=t[max(0, a - 2):a],
                             after=t[b:b + 4],
@@ -214,7 +221,7 @@ def judge(req: Mapping[str, Any], res: Mapping[str, Any], target: Decoded, proof
         for a, b, c in dec.pointers:
             pointed.add((side, a))
             want = tuple(name_parts(c))
-            if not any(sd == side and x == a and y >= b and parts == want and prov in ("term", "field")
+            if not any(sd == side and x == a and y >= b and parts == want and prov in ("term", "field", "syntax")
                        for sd, x, y, parts, prov, _ in occs):
                 v["unresolved"].append([side, a, b, display(user_parts(want))])
     for side, a, b, parts, _, k in occs:

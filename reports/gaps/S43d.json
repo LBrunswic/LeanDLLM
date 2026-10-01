@@ -9,7 +9,7 @@
   "found_by": "NC-11 (tests/compliance/test_database.py) over the compliance subset's database cdba51ab, all rows",
   "evidence": "[m] node1 2026-10-01, the compliance release mathlib-compliance-cdba51ab8e0c2090, an --all-rows database bundle (8,355 rows). NC-11 hits: 224 before the checker's syntax rules, 26 after, in 21 rows. By shape: aesop_rule 14 (11 rows), discharger_arg 1, by_ascription 4 (2 rows), assumption_type 2, pattern_ascription 1; notation_front 3 (GAP-M2-037); autoparam_tactic 1 (GAP-M2-038). Probe, Lean v4.33.1 core only: `.ilean` records `foo` in `(fun n => bar n : ∀ n, foo n)` and not in `(by intro n; exact bar n : ∀ n, foo n)`, not in `(_ : foo m)` of a `have ⟨…⟩` pattern, and not `Inhabited` in `‹Inhabited Nat›`.",
   "test": "tests/compliance/test_database.py::test_database_no_constant_is_spelled_outside_a_reference (xfail strict) · tests/compliance/test_database.py::test_database_every_constant_spelled_outside_a_reference_is_a_recorded_gap · tests/unit/test_view_build.py::test_a_row_spelling_a_constant_outside_every_reference_is_refused_with_its_gap_shape",
-  "fix": "scmd-bench's elab pass walks each command's SYNTAX for `ident` nodes that no info node accounts for, and resolves each with Lean's own resolver in the declaration's scope. Each becomes an occurrence of provenance `syntax`, never matched by text. That moves the elab stage's key, so it lands with the next database build, not B-7. Until then the view refuses each such row (`spelled_outside_reference`), counted per shape in the view's `spelled_shapes`."
+  "fix": "Repaired in scmd-bench 4c7f449; it reaches a database with its next build, not B-7, because it moves the elab stage's key. The elab pass walks each declaration's syntax. An identifier that no info node accounts for is resolved with Lean's own resolver in the declaration's scope, and becomes an occurrence of provenance `syntax`: a node of the syntax tree, never a text match. Measured on the compliance subset rebuilt with it (database 43a60b63…): NC-11's GAP-M2-036 hits went 22 → 0. The gold oracle accepted all 5,172 rows of an ms16k view; 12 of the former gap rows are among them, their aesop, `grind` and pattern pointers resolved through `scmdb rowcheck`'s `U` records. Until a database carries the repair, the view refuses such rows (`spelled_outside_reference`)."
  },
  {
   "id": "GAP-M2-037",
@@ -21,7 +21,7 @@
   "found_by": "NC-11 (tests/compliance/test_database.py) over the compliance subset's database cdba51ab, all rows",
   "evidence": "[m] node1 2026-10-01: `ContinuousMap.Homotopy.symm_trans`'s statement `{x₂ x₃ x₄ : C(x₀, x₁)}` carries the notation span [90, 91), the `,`; 101 NC-11 hits were `C(`, read correctly once the checker applied Lean's rule that an application needs whitespace before its argument (`#check Nat.succ(1)` stops at the `(`).",
   "test": "tests/compliance/test_database.py::test_database_no_constant_is_spelled_outside_a_reference (xfail strict)",
-  "fix": "Render: one notation span per token that carries the head's tag, or the hull of those tokens. This moves the render key, so it lands with the next database build. The checker already reads `ident(` as a notation token; it does not do the same for `ident[`, because `xs[i]` is index notation."
+  "fix": "Repaired in scmd-bench 4c7f449, for the next database build. A notation's position keeps every minimal span, one per token: `C(`, `,` and `)`. RESIDUAL, measured on the compliance subset rebuilt with it: mathlib's manifold notation (`HasMFDerivAt[s] f x f'`, `mfderiv[s]`) is printed by its own delaborator, which tags none of its tokens. Its constant is hidden, so no span can be kept: 3 rows of 8,355, which the view refuses."
  },
  {
   "id": "GAP-M2-038",
@@ -33,6 +33,6 @@
   "found_by": "NC-11 (tests/compliance/test_database.py) over the compliance subset's database cdba51ab, all rows",
   "evidence": "[m] node1 2026-10-01, as GAP-M2-036",
   "test": "tests/compliance/test_database.py::test_database_no_constant_is_spelled_outside_a_reference (xfail strict)",
-  "fix": "Render: resolve the auto-parameter tactic's identifiers in the declaration's scope. This lands with the next database build; until then the view refuses the row (`spelled_outside_reference`)."
+  "fix": "Repaired in scmd-bench 4c7f449, for the next database build. The render gives each identifier of an auto-parameter's tactic a synthetic position and a `TermInfo`, when it resolves uniquely in the declaration's namespace, so the formatter tags it like a head. On the compliance subset rebuilt with it, NC-11's GAP-M2-038 hit went 1 → 0. Until a database carries the repair, the view refuses the row."
  }
 ]
