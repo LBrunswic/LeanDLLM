@@ -6,8 +6,9 @@
 - `tests/compliance/` enforces Articles 1, 3, 4, 5, 6, 9 and 13 over it.
 - Since amendment row 7 a corpus is a DATABASE and a training set is a VIEW of it.
   `tests/compliance/test_database.py` reads a database bundle for the corpus-level Articles, and the
-  view audit (`scmd/data/view/audit.py`) measures the view-level ones. Both are live over fixtures;
-  no v5d database release exists yet.
+  view audit (`scmd/data/view/audit.py`) measures the view-level ones. Both are live over fixtures,
+  and the database suite also over the compliance subset's database. No v5d database release exists
+  yet.
 - Articles 2, 7, 8, 10, 11 and 12 are enforced partly or not yet. §"Enforcement map" says which,
   test by test.
 - Article 2's open question was closed the same day: tactic syntax only. This document says what a corpus row *is*. Every corpus this
@@ -512,27 +513,28 @@ What enforces each Article today. `tests/compliance/` runs over a bundle of the 
 |---|---|---|
 | 1 proof | `test_article1_no_constant_is_spelled_in_a_proof` | live |
 | 1 target | `test_article1_no_constant_is_spelled_in_a_target`; the target's own name counted as `art1_rows_target_names_itself` | live |
-| 1 database | `test_database_no_constant_is_spelled_outside_a_reference`; `test_database_reference_spans_are_well_formed` | live over the fixture (`tests/fixtures/compliance_database_bundle_mini.json`); no v5d database release exists yet |
+| 1 database | `test_database_no_constant_is_spelled_outside_a_reference` (`xfail(strict)` on GAP-M2-036…038); `test_database_every_constant_spelled_outside_a_reference_is_a_recorded_gap`; `test_database_reference_spans_are_well_formed` | live over the fixture (`tests/fixtures/compliance_database_bundle_mini.json`) and over the compliance subset's database bundle (`cdba51ab…`, 150 rows): spans well-formed, and every constant spelled outside a reference span sits at a position a gap records (`UNRECORDED_SHAPES`), 4 hits in 3 rows. NC-11 over all 8,355 rows of the subset: 26 hits in 21 rows on `cdba51ab…`, and 3 on `43a60b63…`, rebuilt with scmd-bench `4c7f449`'s repair. The 3 are mathlib's manifold notation, which tags none of its tokens (GAP-M2-037's residual); the view refuses those rows (`spelled_outside_reference`). No v5d database release exists yet |
 | 1 view | the view audit's `reference_token_violations` (`scmd/data/view/audit.py`); `test_nc13_a_view_writing_a_base_reference_as_text_is_a_token_violation` | live over fixtures |
 | 2 | `test_article2_no_core_constant_is_spelled` (the core half of Article 1's check, declared constants exempt); `test_article2_the_subject_declares_its_ambient_constants`; `ambient_constants` | live over the subset; no build yet declares its ambient list as data, so every existing bundle declares the empty list |
-| 2 database | `test_database_declares_its_ambient_constants` | live over the fixture |
+| 2 database | `test_database_declares_its_ambient_constants` | live over the fixture and the compliance subset's bundle; every database so far declares the empty list |
 | 2 view | `test_ilean_deps.py::test_article2_declared_ambient_is_one_token` (each declared constant one token of the view's tokenizer) | live on the v5c side; a view-level run waits for a view that declares an ambient list |
 | 3 source half | `test_article3_base_carries_every_written_constant` | live |
 | 3 term half | `test_article3_every_named_premise_is_in_base`, `test_article3_source_only_references_are_labels_or_boundary` (asserted); `test_article3_named_vocabulary_is_in_base` (asserted); `test_article3_term_boundary_coverage_is_reported` (report-only until the surplus decision) — over scmd-bench-v2's `mathlib-compliance.terms.json` (`b1648be` on scmd-bench `constitution/syntax-only-ambient`; kernel sufficiency 7,183/7,183 rows with every premise axiomatised) | live over the subset; the kernel-sufficiency half is scmdb's own validator. The terms report was built for the pre-row-5 subset (`bf448a55…`, 118 modules), and `test_the_terms_report_is_for_the_frozen_subset_and_constitutional` refuses it against `77ce3837…`. It stays refused until scmd-bench-v2 re-exports `corpora/mathlib-compliance.toml` over the amended subset's 145 modules (27 new) |
 | 4 | `test_article4_locals_are_canonical` | live; **deferred to corpus_v5d** (row 4) — corpus_v5c is built without renaming and fails this Article, disclosed |
+| 4 database | `test_database_locals_are_canonical`; build side, scmd-bench's elab pass renames every printed binder and its row check refuses a row whose canonical form does not elaborate (`refused`), and its reader's `verify()` re-checks `locals_are_canonical` | live over the fixture and the compliance subset's bundle (1,508 locals in 150 rows, `cdba51ab…`). corpus_v5d is the first corpus built under this Article |
 | 5 | `test_article5_deps_carry_their_boundary_digest`; build side `test_data_build_cmd_seam.py::test_a_deps_file_stamped_with_a_narrower_boundary_is_refused` | live; the build refuses only a STAMPED narrower file — an unstamped legacy file still builds with a warning, which Article 5 does not allow |
-| 5 database | `test_database_names_its_database` | live over the fixture |
-| 5 view | `test_nc14_a_view_refuses_another_database`; `test_a_gate_run_checks_a_views_universe_bytes` | live |
+| 5 database | `test_database_names_its_database` | live over the fixture and the compliance subset's bundle |
+| 5 view | `test_nc14_a_view_refuses_another_database`; `test_a_gate_run_checks_a_views_universe_bytes` | live for the view build. Row 7(iv)'s run half is not built: a run records the shard's `view_id` and compares its universe sidecar's bytes, but no config names a `view_id` to compare |
 | 6 | `test_article6_no_row_without_a_deps_record`; build side `--require-deps-record` (`test_data_build_cmd_seam.py::test_require_deps_record_drops_exactly_the_rows_whose_base_nobody_computed`, on `corpus/v5c-premise-boundary`) | live; the build refusal is OPT-IN, which Article 6 does not allow |
 | 7 | `test_data_drop_accounting.py::test_n_dropped_is_the_sum_of_the_declared_counters_and_nothing_else` | live at build level; not yet over the subset |
 | 8 | — | not built |
 | 9 | `test_article9_duplicate_names_keep_positional_identity`; `test_data_splits.py::test_split_indices_is_positional_because_decl_names_repeat` | live; `deps_by_name` is still name-keyed |
 | 10 | `tests/unit/test_data_compliance.py` (every check shown firing and quiet); the v5b run below is NC-8 | partial — NC-1…NC-7 not built |
 | 11 | — | not built |
-| 12 | scmd-bench-v2 stores one row per source-declared constant with its references (`constants` table, role, side); rows for referenced constants OUTSIDE the built modules are not yet stored | not built as a LeanDLLM test; partly built in scmdb |
-| 13 database | `test_database_text_has_no_comment` | live over the fixture |
+| 12 | scmdb/4 stores a row with its type for every constant of the import closure, the references of each text row, and the type graph: scmd-bench's `make e2e` checks (a)1 and (a)2 over the compliance subset (`scmd-bench:tests/e2e::test_article12_every_referenced_constant_has_its_own_row_with_its_type`, `scmd-bench:tests/e2e::test_article12_depth_k_closure_is_a_query_without_lean`). A view's BASE is each row's depth-1 set by declaration id (`scmd/data/view/build.py::gold_of`), and `[S43d]`'s audit re-derives `depth1_in_base_frac` by its own path (`scmd/data/view/audit.py`) | built in scmdb and in the view; the four LeanDLLM tests (c) names are not written |
+| 13 database | `test_database_text_has_no_comment` | live over the fixture and the compliance subset's bundle; scmd-bench's elab pass blanks every comment at re-elaboration, columns kept |
 | 13 view | the view audit's `view_comment_rows` and `tokenizer_fit_certified` (`scmd/data/view/audit.py`) | live over fixtures |
-| 13 | `test_article13_no_comment_in_a_target`, `test_article13_no_comment_in_a_proof`, `test_article13_no_comment_in_a_slot`, `test_article13_the_tokenizer_is_fit_to_comment_free_text`; corpus-wide `tools/corpus/comment_audit.py` | live over the subset. A bundle built before row 5 carries no slots and no tokenizer key, and is refused rather than read as clean. The suite reads markers only; since row 6 the corpus-wide audit also reads each target and slot from its source (`--records --deps`), so a comment whose marker the renderer ate is counted. Build side not built: no builder strips comments yet, and no tokenizer card carries `fit_text` |
+| 13 | `test_article13_no_comment_in_a_target`, `test_article13_no_comment_in_a_proof`, `test_article13_no_comment_in_a_slot`, `test_article13_the_tokenizer_is_fit_to_comment_free_text`; corpus-wide `tools/corpus/comment_audit.py` | live over the subset. A bundle built before row 5 carries no slots and no tokenizer key, and is refused rather than read as clean. The suite reads markers only; since row 6 the corpus-wide audit also reads each target and slot from its source (`--records --deps`), so a comment whose marker the renderer ate is counted. Build side not built for the shard builders, which strip no comments (scmd-bench's database does: "13 database"), and no tokenizer card carries `fit_text` |
 
 ## Negative controls
 
