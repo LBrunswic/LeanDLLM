@@ -468,10 +468,37 @@ UNRECORDED_SHAPES: Final[Mapping[str, str]] = {
     "by_ascription": "GAP-M2-036",       # the type `T` of `(by tac : T)`
     "assumption_type": "GAP-M2-036",     # `‹T›`, which is `(by assumption : T)`
     "pattern_ascription": "GAP-M2-036",  # `have ⟨x, (_ : T)⟩ := …`
+    "unrun_alternative": "GAP-M2-036",   # `first | rfl | (simp [foo])`: never elaborated once `rfl` works
     # scmd-bench's render pass
     "notation_front": "GAP-M2-037",      # `HasMFDerivAt[s] …`: the notation's span sits on another token
     "autoparam_tactic": "GAP-M2-038",    # `(h : P := by apply foo)`: tactic syntax inside a type
 }
+
+
+def _in_later_first_alternative(text: str, start: int) -> bool:
+    """Is `start` inside the second or a later alternative of the nearest `first | a | b`? Lean runs
+    the alternatives in order and stops at the first that succeeds, so a later one may never be
+    elaborated. Lexical: two alternative bars at the `first`'s own bracket depth lie between it and
+    `start`, and every line between them is indented deeper than the `first`'s."""
+    k = _rfind_word(text, "first", start)
+    if k < 0:
+        return False
+    ls = text.rfind("\n", 0, k) + 1
+    indent = len(text[ls:k]) - len(text[ls:k].lstrip(" "))
+    for line in text[k:start].split("\n")[1:]:
+        if line.strip() and len(line) - len(line.lstrip(" ")) <= indent:
+            return False
+    depth, bars = 0, 0
+    for i in range(k + len("first"), start):
+        c = text[i]
+        if c in "([{⟨":
+            depth += 1
+        elif c in ")]}⟩":
+            depth -= 1
+        elif (c == "|" and depth == 0 and text[i - 1] not in "|<"
+              and text[i + 1:i + 2] not in ("|", ">")):
+            bars += 1
+    return bars >= 2
 
 
 def unrecorded_shape(text: str, start: int, end: int) -> str | None:
@@ -479,6 +506,8 @@ def unrecorded_shape(text: str, start: int, end: int) -> str | None:
     None. Lexical, and read on the text as stored."""
     if end < len(text) and text[end] == "[":
         return "notation_front"
+    if _in_later_first_alternative(text, start):
+        return "unrun_alternative"
     opened = list(_openers(text, start))
     for k, i in enumerate(opened):
         if text[i] == "‹":

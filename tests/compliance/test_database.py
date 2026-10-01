@@ -108,7 +108,8 @@ def test_database_every_constant_spelled_outside_a_reference_is_a_recorded_gap()
 
 @pytest.mark.xfail(strict=True, reason=(
     "GAP-M2-036: Lean records no reference for an aesop rule name, a simp discharger's argument, the "
-    "type of `(by tac : T)` or `‹T›`, or a pattern's type ascription; GAP-M2-037: "
+    "type of `(by tac : T)` or `‹T›`, a pattern's type ascription, or a `first` alternative it never ran; "
+    "GAP-M2-037: "
     "the render puts a notation's span on its shortest token, so `HasMFDerivAt[` reads as a name; "
     "GAP-M2-038: an auto-parameter's tactic in a statement is unspanned. On the compliance subset "
     "these are 4 hits in 3 rows (cdba51ab); the view refuses such rows (`spelled_outside_reference`)."))

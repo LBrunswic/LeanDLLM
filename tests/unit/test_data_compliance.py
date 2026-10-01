@@ -203,12 +203,17 @@ def test_each_recorded_gap_shape_is_recognised_and_a_plain_spelled_name_is_in_no
         "pattern_ascription": "have ⟨x₀, (_ : foo x₀), h₀⟩ := h₁",
         "notation_front": "∀ x₀, foo[x₀] x₁ = x₀",
         "autoparam_tactic": "(h₀ : x₀ = x₁ := by apply foo)",
+        "unrun_alternative": "by\n  first\n    | rfl\n    | (ext x₀; simp [foo])",
         None: "by exact (foo x₀ : x₀ = x₀)",
     }
     assert set(cases) - {None} == set(UNRECORDED_SHAPES)
     for shape, text in cases.items():
         s = text.index("foo")
         assert unrecorded_shape(text, s, s + 3) == shape, (shape, text)
+    # the FIRST alternative always runs, and a `first` that has ended no longer covers what follows
+    for text in ("by first | simp [foo] | rfl", "by\n  first\n    | rfl\n    | simp\n  exact foo"):
+        s = text.index("foo")
+        assert unrecorded_shape(text, s, s + 3) is None, text
 
 
 # ── Article 13 (amendment row 5): comments are not data ─────────────────────────────────────────
