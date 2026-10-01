@@ -59,6 +59,9 @@ def test_nc11_a_deleted_span_leaves_a_spelled_constant():
     del b["rows"][i]["target_refs"][k]
     bad = cdb.spelled_outside_references(b)
     assert bad and bad[0][0] == b["rows"][i]["name"]
+    # and no recorded gap's shape covers it: the classified test fires too
+    assert cdb.unrecorded(b) and cdb.unrecorded(b)[0][0] == b["rows"][i]["name"]
+    assert not cdb.unrecorded(mini())
 
 
 def test_nc12_overlapping_and_out_of_range_spans_are_refused():

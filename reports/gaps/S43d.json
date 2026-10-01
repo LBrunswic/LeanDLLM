@@ -1,0 +1,38 @@
+[
+ {
+  "id": "GAP-M2-036",
+  "severity": "major",
+  "state": "open-measured-at-S43d",
+  "blocks": [],
+  "summary": "LEAN RECORDS NO REFERENCE AT FIVE SYNTACTIC POSITIONS, so the database keeps the constant named there as plain text, outside every reference span, and Article 1 fails at the database level. The positions: an aesop rule clause (`aesop (add simp foo)`: aesop resolves the rule name itself); a simp discharger's argument (`simp (disch := grind [foo])`, elaborated inside simp); the type T of `(by tac : T)`, and of `‹T›`, which is `(by assumption : T)`; and a pattern's type ascription (`have ⟨x, (_ : T)⟩ := …`). Neither the info trees nor `.ilean` carry these, so the elab pass, which takes occurrences only from info-tree nodes, cannot see them and sources.py's `.ilean` bijection does not break. NC-11 sees them. On the compliance subset's database: 22 of the 26 hits that survive the checker's syntax rules, in 17 of 8,355 rows.",
+  "found_at": "S43d",
+  "found_by": "NC-11 (tests/compliance/test_database.py) over the compliance subset's database cdba51ab, all rows",
+  "evidence": "[m] node1 2026-10-01, the compliance release mathlib-compliance-cdba51ab8e0c2090, an --all-rows database bundle (8,355 rows). NC-11 hits: 224 before the checker's syntax rules, 26 after, in 21 rows. By shape: aesop_rule 14 (11 rows), discharger_arg 1, by_ascription 4 (2 rows), assumption_type 2, pattern_ascription 1; notation_front 3 (GAP-M2-037); autoparam_tactic 1 (GAP-M2-038). Probe, Lean v4.33.1 core only: `.ilean` records `foo` in `(fun n => bar n : ∀ n, foo n)` and not in `(by intro n; exact bar n : ∀ n, foo n)`, not in `(_ : foo m)` of a `have ⟨…⟩` pattern, and not `Inhabited` in `‹Inhabited Nat›`.",
+  "test": "tests/compliance/test_database.py::test_database_no_constant_is_spelled_outside_a_reference (xfail strict) · tests/compliance/test_database.py::test_database_every_constant_spelled_outside_a_reference_is_a_recorded_gap · tests/unit/test_view_build.py::test_a_row_spelling_a_constant_outside_every_reference_is_refused_with_its_gap_shape",
+  "fix": "scmd-bench's elab pass walks each command's SYNTAX for `ident` nodes that no info node accounts for, and resolves each with Lean's own resolver in the declaration's scope. Each becomes an occurrence of provenance `syntax`, never matched by text. That moves the elab stage's key, so it lands with the next database build, not B-7. Until then the view refuses each such row (`spelled_outside_reference`), counted per shape in the view's `spelled_shapes`."
+ },
+ {
+  "id": "GAP-M2-037",
+  "severity": "minor",
+  "state": "open-measured-at-S43d",
+  "blocks": [],
+  "summary": "A NOTATION'S SPAN SITS ON ITS SHORTEST TOKEN, NOT ON THE NOTATION. scmd-bench's render pass gives each delaborator position one span: the shortest trimmed text carrying the tag (`lean/scmd-export/ScmdExport/Render.lean`, the `best` map). When every token of a multi-token notation carries the head constant's tag, the shortest token is arbitrary: `,` in `C(x₀, x₁)`, `{` in a structure instance, `]` in `→L[R]`. The notation's front token then lies outside every span. The view keeps notation as text, so what the model reads is unchanged. But the span no longer says where its notation is, and a lexical reader takes `HasMFDerivAt[` for the name `HasMFDerivAt`: 3 NC-11 hits in 3 rows of the compliance subset.",
+  "found_at": "S43d",
+  "found_by": "NC-11 (tests/compliance/test_database.py) over the compliance subset's database cdba51ab, all rows",
+  "evidence": "[m] node1 2026-10-01: `ContinuousMap.Homotopy.symm_trans`'s statement `{x₂ x₃ x₄ : C(x₀, x₁)}` carries the notation span [90, 91), the `,`; 101 NC-11 hits were `C(`, read correctly once the checker applied Lean's rule that an application needs whitespace before its argument (`#check Nat.succ(1)` stops at the `(`).",
+  "test": "tests/compliance/test_database.py::test_database_no_constant_is_spelled_outside_a_reference (xfail strict)",
+  "fix": "Render: one notation span per token that carries the head's tag, or the hull of those tokens. This moves the render key, so it lands with the next database build. The checker already reads `ident(` as a notation token; it does not do the same for `ident[`, because `xs[i]` is index notation."
+ },
+ {
+  "id": "GAP-M2-038",
+  "severity": "minor",
+  "state": "open-measured-at-S43d",
+  "blocks": [],
+  "summary": "AN AUTO-PARAMETER'S TACTIC IN A STATEMENT IS UNSPANNED. `(h : P := by apply Function.surjInv_eq …)` stores its tactic as Syntax inside the type, not as an Expr. The delaborator therefore prints it untagged, and the render records no span for a constant it names: 1 hit in 1 row of the compliance subset (`Algebra.Presentation.naive_toGenerators`). The tactic's own first token is a keyword (`cat_disch`, 27 hits before the checker's rules), and it is read as one.",
+  "found_at": "S43d",
+  "found_by": "NC-11 (tests/compliance/test_database.py) over the compliance subset's database cdba51ab, all rows",
+  "evidence": "[m] node1 2026-10-01, as GAP-M2-036",
+  "test": "tests/compliance/test_database.py::test_database_no_constant_is_spelled_outside_a_reference (xfail strict)",
+  "fix": "Render: resolve the auto-parameter tactic's identifiers in the declaration's scope. This lands with the next database build; until then the view refuses the row (`spelled_outside_reference`)."
+ }
+]

@@ -143,6 +143,10 @@ class TextLayer(Protocol):
 
     def all_names(self) -> Iterator[str]: ...
 
+    def name_table(self) -> Iterator[tuple[str, str]]: ...
+
+    def declared_ambient(self) -> frozenset[str]: ...
+
 
 # ---- classification ------------------------------------------------------------------------------
 
@@ -268,6 +272,15 @@ class ScmdbTextLayer:
         for i in range(len(self.db.constants)):
             yield self.name(i)
 
+    def name_table(self) -> Iterator[tuple[str, str]]:
+        """Every constant's printed name with its module: what a lexical check resolves a name in."""
+        for i in range(len(self.db.constants)):
+            yield self.name(i), self.db.constants[i]["module"]
+
+    def declared_ambient(self) -> frozenset[str]:
+        """The database's declared ambient constants (Article 2(a)2): none, under the constitution."""
+        return frozenset((self.db.manifest.get("boundary") or {}).get("ambient_constants") or ())
+
     def signature(self, const_id: int) -> TextWithRefs | None:
         """The constant's slot text: its `sig` render, or else its `stmt` render (a theorem its
         module's source writes has only that one), when the render was accepted. None otherwise."""
@@ -374,6 +387,13 @@ class FixtureLayer:
     def all_names(self) -> Iterator[str]:
         for c in self._consts.values():
             yield c["name"]
+
+    def name_table(self) -> Iterator[tuple[str, str]]:
+        for c in self._consts.values():
+            yield c["name"], c.get("module", "")
+
+    def declared_ambient(self) -> frozenset[str]:
+        return frozenset(self.doc.get("declared_ambient") or ())
 
     def constant_ids(self) -> list[int]:
         return sorted(self._consts)

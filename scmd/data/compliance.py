@@ -52,7 +52,7 @@ from typing import Any, Final, Iterable, Mapping, Sequence
 
 from scmd.lean.ambient import (AUTOMATION_TACTICS, NON_IDENTIFIER_TOKENS, STRUCTURAL_TACTICS,
                                NameUniverse)
-from scmd.lean.deps import Scopes, is_tactic_head, lean_atoms, namespace_of, resolve
+from scmd.lean.deps import Scopes, is_id_rest, is_tactic_head, lean_atoms, namespace_of, resolve
 
 #: What a pointer is replaced by when a proof is decoded for checking. Not an identifier to
 #: `lean_atoms`, and spaced so it can never fuse with a neighbour into a name.
@@ -171,9 +171,191 @@ def _scopes(v: RowView) -> Scopes:
                   opens=tuple(v.opens) + parse_opens(v.prefix_source), module=v.module)
 
 
-def _spelled_in(text: str, scopes: Scopes, universe: NameUniverse,
-                blocked: frozenset[str], ambient: frozenset[str]) -> list[tuple[str, str]]:
-    out: list[tuple[str, str]] = []
+# ══ syntax a lexer reads as a name ═══════════════════════════════════════════════════════════════
+#
+# `lean_atoms` has no token table and no grammar, so it cannot tell an identifier from a keyword, a
+# label or the front of a notation token. Each predicate below is one shape in which Lean's grammar
+# says the atom is NOT a reference to a constant, so the scan must not resolve it. Each was a false
+# positive of NC-11 on the compliance subset's database (cdba51ab, all 8,355 rows, 2026-10-01: 224
+# hits, 198 of them these seven shapes), and each is pinned by a unit test with a twin that still
+# fires.
+# A predicate reads the text as WRITTEN, before its reference spans were replaced: a span can cover
+# the bracket a shape needs (`{ val := …`, whose `{` a structure-instance notation span covers).
+
+def _before(text: str, i: int) -> int:
+    """The index of the last non-whitespace character before `i`, or -1."""
+    i -= 1
+    while i >= 0 and text[i] in " \t\n":
+        i -= 1
+    return i
+
+
+def _is_hole_name(text: str, start: int) -> bool:
+    """`?x` names a metavariable (`syntheticHole`), as in `refine foo _ ?id`."""
+    return start > 0 and text[start - 1] == "?"
+
+
+def _is_token_prefix(text: str, end: int) -> bool:
+    """An identifier directly followed by `(` is the front of a notation TOKEN, such as `C(` in
+    `C(X, Y)` (`ContinuousMap X Y`). Lean's application needs whitespace before an argument, so
+    `f(x)` never parses as `f` applied: `#check Nat.succ(1)` stops at the `(` (v4.33.1). `ident[` is
+    deliberately NOT such a rule, because `xs[i]` is index notation and is written without a space."""
+    return end < len(text) and text[end] == "("
+
+
+def _is_after_by(text: str, start: int) -> bool:
+    """The first token after `by` begins a tactic, and a tactic begins with its keyword: an
+    identifier there is that keyword (`:= by cat_disch` in an auto-parameter), whatever constant
+    shares its name. Only this position: a later line of a `by` block may continue a term."""
+    i = _before(text, start)
+    return (i >= 1 and text[i - 1:i + 1] == "by"
+            and (i < 2 or not (is_id_rest(text[i - 2]) or text[i - 2] == ".")))
+
+
+def _is_assign_label(text: str, start: int, end: int) -> bool:
+    """`(x := e)` names a parameter, `{ x := e, y := e }` a structure field and `(disch := t)` a
+    tactic option: between `(`, `{` or `,` and `:=`, an identifier is always such a label. A `calc`
+    step's right-hand side (`_ = c := by …`) is not this shape, because an operator precedes it."""
+    i = _before(text, start)
+    if i < 0 or text[i] not in "({,":
+        return False
+    j = end
+    while j < len(text) and text[j] in " \t":
+        j += 1
+    return text.startswith(":=", j)
+
+
+#: The tactics whose `with | name … =>` alternatives NAME the eliminator's cases. Lean records a
+#: reference for the name only when `<eliminator>.<name>` is a constant (`ElimInfo.declName?`), so
+#: `| cons _ _ ih` under `induction s using Multiset.induction` has none. A `match` alternative is a
+#: PATTERN, whose constructor Lean does record, so it stays checked.
+_CASE_TACTICS: Final[frozenset[str]] = frozenset({"induction", "cases", "fun_induction", "fun_cases"})
+_CASE_OPENERS: Final[frozenset[str]] = _CASE_TACTICS | {"match"}
+
+#: What may stand between an alternative's name and its `=>`: binders, `_`, `@`, anonymous
+#: constructors, ascriptions. Anything else ends the scan (`{x | x < 5}`, `first | simp | rfl`).
+_PATTERN_CHARS: Final[frozenset[str]] = frozenset(" \t\n()⟨⟩,:@_.«»")
+_PATTERN_SCAN_MAX: Final[int] = 160
+
+
+def _rfind_word(text: str, word: str, before: int) -> int:
+    """The start of the last whole-word `word` beginning before `before`, or -1. A dotted occurrence
+    (`Multiset.induction`) is part of a name, not the word."""
+    j = text.rfind(word, 0, before)
+    while j >= 0:
+        e = j + len(word)
+        if ((j == 0 or not (is_id_rest(text[j - 1]) or text[j - 1] == "."))
+                and (e >= len(text) or not is_id_rest(text[e]))):
+            return j
+        j = text.rfind(word, 0, j)
+    return -1
+
+
+def _is_case_label(text: str, start: int, end: int) -> bool:
+    """`| name x y =>` in an `induction`/`cases` alternative list: `name` names a case."""
+    bar = _before(text, start)
+    if bar < 0 or text[bar] != "|" or (bar > 0 and text[bar - 1] in "|<"):
+        return False
+    j, limit = end, min(len(text), end + _PATTERN_SCAN_MAX)
+    while j < limit and not text.startswith("=>", j):
+        if not (text[j] in _PATTERN_CHARS or is_id_rest(text[j])):
+            return False
+        j += 1
+    if j >= limit:
+        return False
+    # The `with` the alternative belongs to: the nearest one on the bar's own line, or else on a
+    # line indented no deeper than the bar. A deeper one opens a list nested in an earlier case.
+    line0 = text.rfind("\n", 0, bar) + 1
+    k = bar
+    while True:
+        k = _rfind_word(text, "with", k)
+        if k < 0:
+            return False
+        ls = text.rfind("\n", 0, k) + 1
+        if ls == line0 or len(text[ls:k]) - len(text[ls:k].lstrip(" ")) <= bar - line0:
+            break
+    at, opener = max((_rfind_word(text, w, k), w) for w in _CASE_OPENERS)
+    return at >= 0 and opener in _CASE_TACTICS
+
+
+#: The words of an `aesop` clause, `aesop (add safe apply foo) (erase bar)`. They are syntax; the
+#: clause's other identifiers name rules, and Lean records no reference for those (GAP-M2-036).
+_AESOP_WORDS: Final[frozenset[str]] = frozenset({
+    "add", "erase", "rule_sets", "config", "simp_config", "safe", "unsafe", "norm", "simp", "unfold",
+    "destruct", "constructors", "cases", "cases_or", "forward", "apply", "tactic"})
+
+
+def _openers(text: str, start: int) -> Iterable[int]:
+    """The index of each bracket left open before `start`, innermost first."""
+    depth = 0
+    for i in range(start - 1, -1, -1):
+        if text[i] in ")]}⟩›⦄":
+            depth += 1
+        elif text[i] in "([{⟨‹⦃":
+            if depth == 0:
+                yield i
+            else:
+                depth -= 1
+
+
+def _aesop_clause_at(text: str, i: int) -> bool:
+    """Does the `(` at `i` open a clause of an `aesop`-family tactic (`aesop (add …) (erase …)`)?"""
+    i = _before(text, i)
+    while i >= 0 and text[i] == ")":                 # back over the clauses before this one
+        depth, i = 1, i - 1
+        while i >= 0 and depth:
+            depth += {")": 1, "(": -1}.get(text[i], 0)
+            i -= 1
+        i = _before(text, i + 1)
+    j = i
+    while j >= 0 and is_id_rest(text[j]):
+        j -= 1
+    return text[j + 1:i + 1].startswith("aesop")
+
+
+def _in_aesop_clause(text: str, start: int) -> bool:
+    """Is `start` directly inside a parenthesised clause of an `aesop`-family tactic?"""
+    i = next(iter(_openers(text, start)), -1)
+    return i >= 0 and text[i] == "(" and _aesop_clause_at(text, i)
+
+
+#: Builtin term keywords spelled like identifiers. `inferInstanceAs` is term SYNTAX at every pin this
+#: project uses (`Lean/Parser/Term.lean:848` at v4.33.1; also v4.31.0 and v4.34.0), and its own
+#: elaborator handles it; the constant is `«inferInstanceAs»`, which can only be written escaped.
+_KEYWORDS: Final[frozenset[str]] = frozenset({"inferInstanceAs"})
+
+
+def _is_syntax_name(text: str, start: int, end: int) -> bool:
+    """Is the atom `text[start:end]` one of the shapes above, which name no constant?"""
+    return (text[start:end] in _KEYWORDS
+            or _is_hole_name(text, start) or _is_token_prefix(text, end) or _is_after_by(text, start)
+            or _is_assign_label(text, start, end) or _is_case_label(text, start, end)
+            or (text[start:end] in _AESOP_WORDS and _in_aesop_clause(text, start)))
+
+
+@dataclass(frozen=True)
+class _Written:
+    """The text a sentinel-replaced text was made from: the original, and where each copied piece
+    starts in both, as `(replaced, original)`. A sentinel is never inside an atom, so every atom of
+    the replaced text lies in one copied piece."""
+
+    text: str
+    pieces: tuple[tuple[int, int], ...]
+
+    def at(self, i: int) -> int:
+        s, o = self.pieces[bisect.bisect_right(self.pieces, (i, len(self.text) + 1)) - 1]
+        return o + (i - s)
+
+
+def _spelled_at(text: str, scopes: Scopes, universe: NameUniverse,
+                blocked: frozenset[str], ambient: frozenset[str],
+                written: _Written | None = None, offset: int = 0) -> list[tuple[str, str, int]]:
+    """The constants `text` spells, as `(token, constant, start)`. `written` is the text before its
+    spans were replaced, which the syntax shapes read and `start` indexes; `offset` is where `text`
+    starts in the replaced text (after a stripped self-name). Without `written`, `start` indexes
+    `text` itself."""
+    src = text if written is None else written.text
+    out: list[tuple[str, str, int]] = []
     for a in lean_atoms(text):
         tok = a.text
         if tok in NON_IDENTIFIER_TOKENS or tok in blocked or a.dot_on_term:
@@ -182,28 +364,42 @@ def _spelled_in(text: str, scopes: Scopes, universe: NameUniverse,
             continue                                  # field notation on a local
         if tok in TACTIC_WORDS and is_tactic_head(text, a.char_start, paren_heads=False):
             continue                                  # syntax (Article 2)
+        s = a.char_start if written is None else written.at(a.char_start + offset)
+        if _is_syntax_name(src, s, s + len(tok)):
+            continue                                  # syntax a lexer reads as a name
         r = resolve(tok, scopes, universe, blocked=blocked)
         if r is not None and r.name not in ambient:
-            out.append((tok, r.name))
+            out.append((tok, r.name, s))
     return out
 
 
-def spelled_constants(v: RowView, universe: NameUniverse,
-                      ambient: frozenset[str] = frozenset()) -> Spelled:
-    """Article 1: every constant the row shows by NAME, in its target and in its proof.
-
-    `ambient` is the corpus's DECLARED ambient constants (Article 2(a)2, amendment row 3): exact
-    names the build made vocabulary tokens. Those are not violations; every other constant is.
-    """
+def _spelled(v: RowView, universe: NameUniverse, ambient: frozenset[str],
+             written: tuple[_Written | None, _Written | None]
+             ) -> tuple[list[tuple[str, str, int]], list[tuple[str, str, int]], bool]:
     blocked = binder_names(v.target, v.proof)
     s = _scopes(v)
     target = v.target
     head = target.lstrip()
     self_name = bool(v.name) and (head == v.name or head.startswith(v.name + " "))
+    cut = 0
     if self_name:
-        target = head[len(v.name):]
-    return Spelled(proof=_spelled_in(v.proof, s, universe, blocked, ambient),
-                   target=_spelled_in(target, s, universe, blocked, ambient), self_name=self_name)
+        cut = len(target) - len(head) + len(v.name)
+        target = target[cut:]
+    return (_spelled_at(target, s, universe, blocked, ambient, written[0], cut),
+            _spelled_at(v.proof, s, universe, blocked, ambient, written[1]), self_name)
+
+
+def spelled_constants(v: RowView, universe: NameUniverse, ambient: frozenset[str] = frozenset(),
+                      *, written: tuple[_Written | None, _Written | None] = (None, None)) -> Spelled:
+    """Article 1: every constant the row shows by NAME, in its target and in its proof.
+
+    `ambient` is the corpus's DECLARED ambient constants (Article 2(a)2, amendment row 3): exact
+    names the build made vocabulary tokens. Those are not violations; every other constant is.
+    `written` is `(target, proof)` as written, when the row's texts are span-replaced copies.
+    """
+    t, p, self_name = _spelled(v, universe, ambient, written)
+    return Spelled(proof=[(a, c) for a, c, _ in p], target=[(a, c) for a, c, _ in t],
+                   self_name=self_name)
 
 
 def reference_violations(text: str, refs: Sequence[Any], known_ids: Iterable[int] | None = None
@@ -228,18 +424,25 @@ def reference_violations(text: str, refs: Sequence[Any], known_ids: Iterable[int
     return bad
 
 
-def sentinel_spans(text: str, refs: Sequence[Any]) -> str:
-    """`text` with every reference span (outermost first, nested ones inside it) replaced by
-    `POINTER_SENTINEL`: what remains is what the text SPELLS outside its references."""
-    out, at = [], 0
+def _sentinel(text: str, refs: Sequence[Any]) -> tuple[str, _Written]:
+    out, at, n, pieces = [], 0, 0, []
     for r in sorted(refs, key=lambda r: (r.start, -r.end)):
         if r.start < at:
             continue
+        pieces.append((n, at))
         out.append(text[at:r.start])
         out.append(POINTER_SENTINEL)
+        n += r.start - at + len(POINTER_SENTINEL)
         at = r.end
+    pieces.append((n, at))
     out.append(text[at:])
-    return "".join(out)
+    return "".join(out), _Written(text, tuple(pieces))
+
+
+def sentinel_spans(text: str, refs: Sequence[Any]) -> str:
+    """`text` with every reference span (outermost first, nested ones inside it) replaced by
+    `POINTER_SENTINEL`: what remains is what the text SPELLS outside its references."""
+    return _sentinel(text, refs)[0]
 
 
 def unreferenced_constants(v: RowView, universe: NameUniverse,
@@ -251,8 +454,78 @@ def unreferenced_constants(v: RowView, universe: NameUniverse,
     if v.target_refs is None or v.proof_refs is None:
         raise ValueError(f"{v.name}: the row carries no reference spans (a database bundle must)")
     from dataclasses import replace
-    return spelled_constants(replace(v, target=sentinel_spans(v.target, v.target_refs),
-                                     proof=sentinel_spans(v.proof, v.proof_refs)), universe, ambient)
+    (t, tw), (p, pw) = _sentinel(v.target, v.target_refs), _sentinel(v.proof, v.proof_refs)
+    return spelled_constants(replace(v, target=t, proof=p), universe, ambient, written=(tw, pw))
+
+
+#: The shapes in which a constant can be spelled outside every reference span of a database, each a
+#: RECORDED gap. They classify NC-11's hits and never excuse one: a hit in no shape is a defect nobody
+#: has recorded, and the database suite fails on it.
+UNRECORDED_SHAPES: Final[Mapping[str, str]] = {
+    # Lean's info trees, and so `.ilean`, record no reference at these (probed at v4.33.1)
+    "aesop_rule": "GAP-M2-036",          # `aesop (add simp foo)`: aesop resolves the rule name itself
+    "discharger_arg": "GAP-M2-036",      # `simp (disch := grind [foo])`: elaborated inside simp
+    "by_ascription": "GAP-M2-036",       # the type `T` of `(by tac : T)`
+    "assumption_type": "GAP-M2-036",     # `‹T›`, which is `(by assumption : T)`
+    "pattern_ascription": "GAP-M2-036",  # `have ⟨x, (_ : T)⟩ := …`
+    # scmd-bench's render pass
+    "notation_front": "GAP-M2-037",      # `HasMFDerivAt[s] …`: the notation's span sits on another token
+    "autoparam_tactic": "GAP-M2-038",    # `(h : P := by apply foo)`: tactic syntax inside a type
+}
+
+
+def unrecorded_shape(text: str, start: int, end: int) -> str | None:
+    """The recorded gap shape (`UNRECORDED_SHAPES`) of the constant spelled at `text[start:end]`, or
+    None. Lexical, and read on the text as stored."""
+    if end < len(text) and text[end] == "[":
+        return "notation_front"
+    opened = list(_openers(text, start))
+    for k, i in enumerate(opened):
+        if text[i] == "‹":
+            return "assumption_type"
+        if text[i] != "(":
+            continue
+        inner = text[i + 1:start].lstrip()
+        if _aesop_clause_at(text, i):
+            return "aesop_rule"
+        if re.match(r"disch(?:arger)?\s*:=", inner):
+            return "discharger_arg"
+        if re.match(r"by\b", inner) and " : " in inner:
+            return "by_ascription"
+        if re.search(r":=\s*by\b", inner):
+            return "autoparam_tactic"
+        if (re.match(r"[\w']+\s*:(?!=)", inner) and k + 1 < len(opened)
+                and text[opened[k + 1]] == "⟨"):
+            return "pattern_ascription"
+    return None
+
+
+@dataclass(frozen=True)
+class Unreferenced:
+    """One NC-11 hit: a constant a database row spells outside every reference span, where it is in
+    the stored text, and the recorded gap shape it has (None: a defect nobody has recorded)."""
+
+    part: str
+    token: str
+    constant: str
+    start: int
+    shape: str | None
+
+    @property
+    def gap(self) -> str | None:
+        return None if self.shape is None else UNRECORDED_SHAPES[self.shape]
+
+
+def unreferenced_occurrences(v: RowView, universe: NameUniverse,
+                             ambient: frozenset[str] = frozenset()) -> list[Unreferenced]:
+    """`unreferenced_constants`'s hits, each placed and classified (`unrecorded_shape`)."""
+    if v.target_refs is None or v.proof_refs is None:
+        raise ValueError(f"{v.name}: the row carries no reference spans (a database bundle must)")
+    from dataclasses import replace
+    (t, tw), (p, pw) = _sentinel(v.target, v.target_refs), _sentinel(v.proof, v.proof_refs)
+    th, ph, _ = _spelled(replace(v, target=t, proof=p), universe, ambient, (tw, pw))
+    return [Unreferenced(part, tok, c, s, unrecorded_shape(w.text, s, s + len(tok)))
+            for part, hits, w in (("target", th, tw), ("proof", ph, pw)) for tok, c, s in hits]
 
 
 def database_views(bundle: Mapping[str, Any]) -> list[RowView]:

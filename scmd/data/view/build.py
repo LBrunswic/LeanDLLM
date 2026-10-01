@@ -8,6 +8,11 @@ silently dropped (`ViewStats.identity`: rows read = emitted + every refusal, Art
 - `written_out_notation`: its proof writes a local notation out as `(rhs)` and the rhs spells a
   constant. The database places that constant over the whole expansion only, so no reference token
   can stand for the spelled name (`source.ScmdbTextLayer._written_out`);
+- `spelled_outside_reference`: its statement or proof still SPELLS a constant outside every reference
+  span (NC-11's check, `scmd.data.compliance.unreferenced_occurrences`), so the view would show the
+  model a name. Lean records no reference at some positions (an `aesop` rule, a `simp` discharger's
+  argument, the type of `(by tac : T)`: GAP-M2-036) and the render pass leaves an auto-parameter's
+  tactic unspanned (GAP-M2-038). Each refused occurrence's gap shape is counted in `spelled_shapes`;
 - `gold_over_k_max`: it denotes more constants than the largest `K` (`[S43d].unassemblable_rows`);
 - `gold_unrenderable`: a constant it denotes has no accepted signature render, so it cannot be a slot;
 - `target_over_lt`, `proof_over_ly`: a stream exceeds the geometry;
@@ -40,11 +45,13 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Iterator
 
+from scmd.data.compliance import RowView, Unreferenced, unreferenced_occurrences
 from scmd.data.shard import Example, Manifest
 from scmd.data.view.encode import EncodeError, encode, outermost, token_spans
 from scmd.data.view.source import DbRow, Ref, TextLayer, TextWithRefs
 from scmd.data.view.spec import ViewSpec
 from scmd.data.view.universe import Entry
+from scmd.lean.ambient import NameUniverse
 
 #: The anonymous constant (amendment row 7's draft, Definitions): one token for "a constant that is
 #: not in BASE", inside a slot's text.
@@ -56,7 +63,8 @@ TACTIC_CONTAINERS = frozenset({
     "Lean.Parser.Tactic.tacticSeq1Indented", "Lean.Parser.Tactic.tacticSeqBracketed", "null",
 })
 
-REFUSALS = ("status", "filtered_module", "written_out_notation", "duplicate", "gold_over_k_max",
+REFUSALS = ("status", "filtered_module", "written_out_notation", "spelled_outside_reference",
+            "duplicate", "gold_over_k_max",
             "gold_unrenderable",
             "target_over_lt", "proof_over_ly", "unk", "encode_error")
 
@@ -75,6 +83,9 @@ class ViewStats:
     #: an anonymous reference written as TEXT because the tokenizer has no `ANON` token: each is a
     #: `[S43d].reference_token_violations` count, by construction
     n_anon_as_text: int = 0
+    #: the recorded gap shape (`scmd.data.compliance.UNRECORDED_SHAPES`) of each constant a
+    #: `spelled_outside_reference` row spells; `unrecorded` is a shape no gap records
+    spelled_shapes: collections.Counter = field(default_factory=collections.Counter)
 
     def identity(self) -> bool:
         return self.n_rows == self.n_emitted + sum(self.refusals.values())
@@ -84,7 +95,8 @@ class ViewStats:
                 "refusals": dict(sorted(self.refusals.items())), "identity": self.identity(),
                 "written": dict(sorted(self.written.items())), "n_slot_truncated": self.n_slot_truncated,
                 "n_tactic_spans": self.n_tactic_spans, "n_tactic_inexact": self.n_tactic_inexact,
-                "n_anon_refs": self.n_anon_refs, "n_anon_as_text": self.n_anon_as_text}
+                "n_anon_refs": self.n_anon_refs, "n_anon_as_text": self.n_anon_as_text,
+                "spelled_shapes": dict(sorted(self.spelled_shapes.items()))}
 
 
 def written_span(text: str, r: Ref) -> tuple[int, int]:
@@ -136,6 +148,20 @@ class ViewBuilder:
         self._gold_seen: set[int] = set()
         self._targets: set[int] = set()
         self._texts: dict[bytes, int] = {}
+        self._universe: NameUniverse | None = None
+
+    def _spelled(self, row: DbRow) -> list[Unreferenced]:
+        """The constants `row` spells outside every reference span, resolved in its own scope against
+        the database's whole name table."""
+        if self._universe is None:
+            self._universe = NameUniverse(modules=dict(self.layer.name_table()), protected=frozenset(),
+                                          private_modules={})
+            self._ambient = self.layer.declared_ambient()
+        name = self.layer.constant(row.const_id).name
+        v = RowView(row=row.row, name=name, module=row.module, source_name=name.rpartition(".")[2],
+                    target=row.statement.text, proof=row.proof.text, n_pointers=0,
+                    target_refs=row.statement.refs, proof_refs=row.proof.refs)
+        return unreferenced_occurrences(v, self._universe, self._ambient)
 
     # ---- slots ------------------------------------------------------------------------------
     def slot_rest(self, c: int) -> list[int] | None:
@@ -190,6 +216,11 @@ class ViewBuilder:
             return None
         if row.written_out:
             st.refusals["written_out_notation"] += 1
+            return None
+        spelled = self._spelled(row)
+        if spelled:
+            st.refusals["spelled_outside_reference"] += 1
+            st.spelled_shapes.update(h.shape or "unrecorded" for h in spelled)
             return None
         if self.spec.dedup == "text":
             import hashlib

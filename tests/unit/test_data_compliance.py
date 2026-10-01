@@ -115,6 +115,102 @@ def test_article1_an_anonymous_instance_binder_class_is_not_a_local():
     assert ("Finset.sum_comm", "Finset.sum_comm") in s.target
 
 
+# ── syntax a lexer reads as a name: each shape is quiet, and its twin still fires ───────────────
+# The six shapes NC-11 met on the compliance subset's database (cdba51ab, 2026-10-01). `Foo.add` makes
+# the aesop keyword `add` resolve in the row's namespace, as `SkewMonoidAlgebra.add` did there.
+
+U2 = NameUniverse.from_rows(ROWS + [("Foo.add", "Mathlib.Foo", ".")], premise_prefixes=("Mathlib.",))
+
+
+def hits(proof: str, target: str = "∀ (x₀ : ℕ), x₀ = x₀") -> list[str]:
+    s = spelled_constants(view(proof, target=target), U2)
+    return [t for t, _ in s.target + s.proof]
+
+
+def test_syntax_a_hole_name_is_not_a_constant():
+    assert hits("by refine Bar.mk _ ?add_comm") == []
+    assert hits("by refine Bar.mk _ add_comm") == ["add_comm"]
+
+
+def test_syntax_an_identifier_glued_to_a_paren_is_a_notation_token():
+    # `C(X, Y)` is `ContinuousMap X Y`, and `f(x)` never parses as `f` applied
+    assert hits("by ⟪·⟫", target="∀ (x₀ : add_comm(ℕ, ℕ)), x₀ = x₀") == []
+    assert hits("by ⟪·⟫", target="∀ (x₀ : add_comm (ℕ, ℕ)), x₀ = x₀") == ["add_comm"]
+    assert hits("by exact add_comm[0]") == ["add_comm"]       # `xs[i]` is index notation: a name
+
+
+def test_syntax_the_first_token_after_by_is_a_tactic_keyword():
+    # `(h : P := by cat_disch)`: the auto-parameter's tactic, whatever constant shares its name
+    assert hits("by\n    add_comm") == []
+    assert hits("by exact add_comm") == ["add_comm"]
+    assert hits("by\n  simp\n  add_comm") == ["add_comm"]      # a later line may continue a term
+
+
+def test_syntax_a_name_before_assign_is_a_parameter_or_a_field():
+    assert hits("by exact Bar.mk (add_comm := 1)") == []
+    assert hits("by exact { add_comm := 1,\n  symm := 2 }") == []
+    assert hits("by\n  calc 1 = add_comm := by rfl") == ["add_comm"]
+
+
+def test_syntax_an_induction_alternative_names_a_case_and_a_match_alternative_is_a_pattern():
+    assert hits("by\n  induction x₀ using Bar.induction with\n  | zero => rfl\n"
+                "  | add_comm x₁ h₀ => rfl") == []
+    assert hits("match x₀ with\n  | add_comm x₁ => rfl") == ["add_comm"]
+    nested = ("by\n  induction x₀ with\n  | zero =>\n    match x₁ with\n    | add_comm => rfl\n"
+              "  | add_comm x₂ h₀ => rfl")
+    assert hits(nested) == ["add_comm"]                       # the match's pattern, not the case
+
+
+def test_syntax_aesop_clause_words_are_skipped_and_the_rules_they_name_still_fire():
+    # Lean records no reference for an aesop rule name (GAP-M2-036): NC-11 is what sees one
+    assert hits("by aesop (add simp add_comm) (add norm [Nat.le_add_right])") == \
+        ["add_comm", "Nat.le_add_right"]
+    assert hits("by exact (add 1 2)") == ["add"]
+
+
+def test_syntax_inferInstanceAs_is_a_keyword_and_inferInstance_is_a_constant():
+    """`inferInstanceAs` is builtin term syntax (`Lean/Parser/Term.lean:848`; the constant is
+    `«inferInstanceAs»`). `inferInstance` is an ordinary constant, spelled."""
+    u = NameUniverse.from_rows(ROWS + [("inferInstanceAs", "Init.Prelude", "."),
+                                       ("inferInstance", "Init.Prelude", ".")],
+                               premise_prefixes=("Mathlib.",))
+    assert spelled_constants(view("inferInstanceAs (add_comm x₀)"), u).proof == [("add_comm", "add_comm")]
+    assert spelled_constants(view("by exact inferInstance"), u).proof == [("inferInstance", "inferInstance")]
+
+
+def test_syntax_shapes_read_the_text_as_written_when_a_span_covers_the_bracket():
+    """scmd-bench puts a notation's span on its shortest token, which for a structure instance can be
+    the `{`: the field label after it is judged against the `{`, not the sentinel that replaced it."""
+    from dataclasses import replace
+
+    from scmd.data.compliance import Ref, unreferenced_constants
+    v = replace(view("by ⟪·⟫", target="x₀ = { add_comm := 1 }"),
+                target_refs=(Ref(5, 6, 7, "notation"),), proof_refs=())
+    assert unreferenced_constants(v, U2).n == 0
+    w = replace(v, target="x₀ = { add_comm }")
+    assert unreferenced_constants(w, U2).target == [("add_comm", "add_comm")]
+
+
+def test_each_recorded_gap_shape_is_recognised_and_a_plain_spelled_name_is_in_none():
+    """`unrecorded_shape` classifies NC-11's hits by the gap that explains them. A name spelled where
+    Lean DOES record references is in no shape, so a database that lost a span fails the suite."""
+    from scmd.data.compliance import UNRECORDED_SHAPES, unrecorded_shape
+    cases = {
+        "aesop_rule": "by aesop (add norm [foo, bar])",
+        "discharger_arg": "by simp (disch := grind [foo]) [h₀]",
+        "by_ascription": "by rw [lem (by positivity : 0 < foo x₀)]",
+        "assumption_type": "by induction ‹foo _ _›",
+        "pattern_ascription": "have ⟨x₀, (_ : foo x₀), h₀⟩ := h₁",
+        "notation_front": "∀ x₀, foo[x₀] x₁ = x₀",
+        "autoparam_tactic": "(h₀ : x₀ = x₁ := by apply foo)",
+        None: "by exact (foo x₀ : x₀ = x₀)",
+    }
+    assert set(cases) - {None} == set(UNRECORDED_SHAPES)
+    for shape, text in cases.items():
+        s = text.index("foo")
+        assert unrecorded_shape(text, s, s + 3) == shape, (shape, text)
+
+
 # ── Article 13 (amendment row 5): comments are not data ─────────────────────────────────────────
 
 def kinds(text: str) -> list[tuple[str, str]]:

@@ -349,6 +349,24 @@ def test_ruling_a2_writes_a_field_notation_span_as_one_pointer():
     assert ex.target.count(V + 0) == 1 and b.stats.written["field_notation:pointer"] == 1
 
 
+def test_a_row_spelling_a_constant_outside_every_reference_is_refused_with_its_gap_shape():
+    """Lean records no reference for an aesop rule name (GAP-M2-036), so the database keeps it as
+    text and a view would show the model the name. The twin, whose name has its span, is emitted."""
+    doc = copy.deepcopy(FIX)
+    text = ":= by\n  rw [double_eq]; aesop (add simp double_eq)"
+    doc["rows"][0]["proof"] = {"text": text, "refs": [[12, 21, 1, "term"]]}
+    doc["rows"][0].pop("tactics")
+    b = ViewBuilder(FixtureLayer(doc), spec(), CharTok(), vocab_size=V)
+    list(b.examples())
+    assert b.stats.refusals["spelled_outside_reference"] == 1 and b.stats.identity()
+    assert b.stats.spelled_shapes == {"aesop_rule": 1}
+    s = text.rindex("double_eq")
+    doc["rows"][0]["proof"]["refs"].append([s, s + 9, 1, "term"])
+    b = ViewBuilder(FixtureLayer(doc), spec(), CharTok(), vocab_size=V)
+    list(b.examples())
+    assert b.stats.refusals["spelled_outside_reference"] == 0 and b.stats.n_emitted == 2
+
+
 def test_a_row_whose_written_out_notation_spells_a_constant_is_refused_and_counted():
     doc = copy.deepcopy(FIX)
     doc["rows"][0]["written_out"] = 1

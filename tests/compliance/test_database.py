@@ -23,7 +23,8 @@ from typing import Any
 import pytest
 
 from scmd.data.compliance import (CANONICAL_LOCAL, comment_spans, database_name_universe,
-                                  database_views, reference_violations, unreferenced_constants)
+                                  database_views, reference_violations, unreferenced_constants,
+                                  unreferenced_occurrences)
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from tools.corpus.compliance_bundle import refuse_kind  # noqa: E402
@@ -70,6 +71,16 @@ def spelled_outside_references(b: dict[str, Any]) -> list[tuple[str, Any]]:
     return out
 
 
+def unrecorded(b: dict[str, Any]) -> list[tuple[str, str, str]]:
+    """Each constant spelled outside every reference span whose position is in NO recorded gap's
+    shape (`scmd.data.compliance.UNRECORDED_SHAPES`), as `(row, part, token)`: a defect nobody has
+    recorded. A recorded shape names its gap; it does not excuse the hit."""
+    uni = database_name_universe(b)
+    amb = frozenset(b.get("declared_ambient") or ())
+    return [(v.name, h.part, h.token) for v in database_views(b)
+            for h in unreferenced_occurrences(v, uni, amb) if h.gap is None]
+
+
 def comment_rows(b: dict[str, Any]) -> list[str]:
     return [r["name"] for r in b["rows"]
             if any(comment_spans(t) for t in (r.get("target") or "", r.get("proof") or ""))]
@@ -89,6 +100,18 @@ def test_database_reference_spans_are_well_formed():
     assert not bad, f"{len(bad)} span violations: {bad[:SHOW]}"
 
 
+def test_database_every_constant_spelled_outside_a_reference_is_a_recorded_gap():
+    bad = unrecorded(bundle())
+    assert not bad, (f"{len(bad)} constants spelled outside every reference span, in no recorded gap's "
+                     f"shape: {bad[:SHOW]}")
+
+
+@pytest.mark.xfail(strict=True, reason=(
+    "GAP-M2-036: Lean records no reference for an aesop rule name, a simp discharger's argument, the "
+    "type of `(by tac : T)` or `‹T›`, or a pattern's type ascription; GAP-M2-037: "
+    "the render puts a notation's span on its shortest token, so `HasMFDerivAt[` reads as a name; "
+    "GAP-M2-038: an auto-parameter's tactic in a statement is unspanned. On the compliance subset "
+    "these are 4 hits in 3 rows (cdba51ab); the view refuses such rows (`spelled_outside_reference`)."))
 def test_database_no_constant_is_spelled_outside_a_reference():
     bad = spelled_outside_references(bundle())
     assert not bad, f"{len(bad)} constants spelled outside every reference span: {bad[:SHOW]}"
