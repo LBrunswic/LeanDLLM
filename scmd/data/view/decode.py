@@ -28,9 +28,8 @@ from scmd.tok.render import DROPPED, PointerError, split_at_eos
 
 NameParts = Sequence[tuple[str, object]]
 
-#: Characters after which a `.` starts a LEADING-dot name, not field notation: an opening bracket,
-#: a separator, or whitespace.
-_NOT_AN_EXPRESSION_END = frozenset("([{⟨,;")
+#: Characters an expression can end with, besides an identifier character: a closing bracket.
+_CLOSERS = frozenset(")]}⟩")
 
 
 def display(parts: NameParts) -> str:
@@ -46,10 +45,13 @@ def user_parts(parts: NameParts) -> tuple:
 
 
 def is_field_position(prev: str) -> bool:
-    """Whether a name written after decoded text `prev` is a field: `prev` ends with a dot that
-    follows the end of an expression."""
-    return (len(prev) >= 2 and prev[-1] == "." and not prev[-2].isspace()
-            and prev[-2] not in _NOT_AN_EXPRESSION_END)
+    """Whether a name written after decoded text `prev` is a field: `prev` ends with a dot right
+    after the end of an expression, an identifier character or a closing bracket. A second dot is not
+    one: in `∫ x in 0..π` the name after the range token `..` is a term, and written as a field it
+    read `pi`, which Lean resolved to `Set.pi` (the compliance subset's
+    `Chebyshev.integral_measureT_eq_integral_cos`)."""
+    from scmd.data.vendor.scmdb_reader import _idrest
+    return len(prev) >= 2 and prev[-1] == "." and (_idrest(prev[-2]) or prev[-2] in _CLOSERS)
 
 
 def render_pointer(parts: NameParts, prev: str) -> str:
