@@ -1348,6 +1348,9 @@ def test_universe_for_returns_the_intersection_and_none_without_a_split(host):
     `ShardReader` here would memory-map arrays to test a partition.
     """
     class _Reader:
+        # a ShardReader always carries a manifest; `universe_for` reads `extra.view` off it
+        manifest = type("M", (), {"extra": {}})()
+
         def __init__(self, decls):
             self.decls = decls
 

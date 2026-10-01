@@ -116,13 +116,10 @@ KNOWN_UNSATISFIABLE: frozenset[tuple[str, str]] = frozenset({
     #         against reference spans, reference-token violations, comment rows, unassemblable rows,
     #         gold slots against the universe, the tokenizer's fit certificate, role composition).
     #         `v5d.surface_probe_auc_max` follows (`scmd/data/view/probes.py`), then the audit's five
-    #         duplicate and report-only rows. The four left need the split spec (ruling A4:
-    #         cross-split twins, the frozen-population leak, the novel_premises rank test) or the
-    #         Lean oracle (`gold_render_oracle_frac`).
-    ("S43d", "v5d.cross_split_exact_twins"),
-    ("S43d", "v5d.frozen_eval_population_leak"),
+    #         duplicate and report-only rows, then the three split rows once ruling A4 was taken
+    #         (2026-10-01; `scmd/data/view/splits.py`). ONE is left: `gold_render_oracle_frac`, the
+    #         Lean oracle, which runs after the v5d release.
     ("S43d", "v5d.gold_render_oracle_frac"),
-    ("S43d", "v5d.novel_premises_lexicographic_p"),
 })
 
 

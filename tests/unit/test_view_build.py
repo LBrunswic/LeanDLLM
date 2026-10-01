@@ -303,3 +303,23 @@ def test_a_gate_run_checks_a_views_universe_bytes(tmp_path):
         (tmp_path / "universe" / "manifest.json").read_text() + " ")
     with pytest.raises(RunError, match="universe sidecar"):
         _corpus_input_check(None, meta, tmp_path / "manifest.json", gate=True)
+
+
+def test_a_views_splits_are_assigned_by_id_and_read_back_positionally(tmp_path):
+    """`scmd.data.view.splits`: assign on a built view, write `splits.json`, and `train_rows` returns
+    the shard rows that train in every named split, read by const_id rather than through decls.txt."""
+    from scmd.data.view import splits as S
+    from scmd.data.view.build import build_view
+    layer = FixtureLayer(_wide_fixture())
+    build_view(layer, spec(), CharTok(), tmp_path, vocab_size=V, tokenizer_id="t" * 64)
+    rows = S.split_rows(tmp_path, layer)
+    doc = S.assign(rows, seed=1, frac_file=0.5, frac_novel=0.25)
+    S.write(tmp_path, doc)
+    r = ShardReader(tmp_path)
+    side = doc["assignment_by_id"]
+    want = tuple(i for i, c in enumerate(r.const_ids().tolist())
+                 if all(side[str(c)][s] == "train" for s in S.SPLITS))
+    assert S.train_rows(tmp_path, ["file", "novel_premises"]) == want
+    with pytest.raises(ValueError, match="temporal"):
+        S.train_rows(tmp_path, ["temporal"])
+    assert S.audit(rows, doc, [])["cross_split_exact_twins"] == 0

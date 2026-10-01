@@ -1,0 +1,29 @@
+# corpus_v5d's split spec: the maintainer's rulings A4 and A3 of 2026-10-01 (asked and answered in the
+# working session, before any v5d view was built). `scmd/data/view/splits.py` implements it.
+#
+# A4: hold out whole FLT families. {P2M.Sol.S_X, Theorems.Thm_X} is one family, because the shim states
+#     the solution's theorem; every other module is its own family. Two splits, `file` and
+#     `novel_premises`, 5% each. `temporal` is dropped for v5d: FLT is a single commit and mathlib is
+#     pinned, so no time order spans the corpus.
+# A3: the 29,511 `Theorems.*` shims are dropped from the view (`filtered_module`, counted). The
+#     database keeps them.
+[splits]
+format = "scmd-view-splits/1"
+seed = 20261001
+names = ["file", "novel_premises"]
+
+[file]
+frac = 0.05
+unit = "family"
+
+[novel_premises]
+frac = 0.05
+# [S43d]: a seeded draw on a rarity signal (citation count, rarest first) with a seeded-hash tie-break
+signal = "citations"
+
+[frozen]
+populations = "tests/fixtures/eval_populations.json"
+exclude = ["train400"]          # the train-side control
+
+[filters]
+drop_module_prefixes = ["Theorems."]   # A3

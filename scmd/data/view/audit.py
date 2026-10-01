@@ -38,6 +38,17 @@ from typing import Any
 from scmd.data.compliance import comment_spans
 
 
+def audit_splits(shard_dir: str | Path, layer: Any, frozen_path: str | Path) -> dict[str, Any] | None:
+    """The split rows over the view's `splits.json`, or None when the view has none yet."""
+    from scmd.data.view import splits as S
+    p = Path(shard_dir) / "splits.json"
+    if not p.is_file():
+        return None
+    doc = json.loads(p.read_text(encoding="utf-8"))
+    return {**S.audit(S.split_rows(shard_dir, layer), doc, S.frozen_names(frozen_path)),
+            "stats": doc.get("stats"), "seed": doc.get("seed"), "frac": doc.get("frac")}
+
+
 def audit_view(shard_dir: str | Path, layer: Any, tok: Any) -> dict[str, Any]:
     from scmd.data.shard import ShardReader
     from scmd.data.view import universe as U
@@ -170,6 +181,10 @@ def main() -> int:
     why = (tokenizer_fit_violation(json.loads(card.read_text(encoding="utf-8"))) if card.is_file()
            else f"no card at {card}")
     doc["tokenizer"] = {"key": key, "fit_violation": why}
+    repo = Path(__file__).resolve().parents[3]
+    sp = audit_splits(shard, ScmdbTextLayer(db), repo / "tests" / "fixtures" / "eval_populations.json")
+    if sp is not None:
+        doc["splits"] = sp
     Path(dest).write_text(json.dumps(doc, indent=1, sort_keys=True, ensure_ascii=False) + "\n", encoding="utf-8")
     print(json.dumps({k: v for k, v in doc.items() if k != "bad"}, ensure_ascii=False))
     return 0

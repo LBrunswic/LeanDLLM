@@ -85,7 +85,9 @@ VIEW = {"view_id": "v" * 64, "database_id": "a" * 64, "n_rows": 10,
                            "probes": {"slot_len": {"auc": 0.48}}},
         "train_exact_alpha_dups": 0, "train_structural_dups": 3,
         "collapsed_concepts_per_row": {"mean": 0.1, "rows_with_any": 1, "n_rows": 10},
-        "machine_generated_proof_token_frac": 0.9, "theorem_shim_share": 0.3}
+        "machine_generated_proof_token_frac": 0.9, "theorem_shim_share": 0.3,
+        "splits": {"cross_split_exact_twins": 0, "frozen_eval_population_leak": 0,
+                   "novel_premises_lexicographic_p": 0.4, "seed": 1, "frac": {"file": 0.05}}}
 
 
 def view_rows_for(va):
@@ -116,6 +118,9 @@ def test_each_view_bound_fails_on_its_own_measurement():
         (lambda a: a["tokenizer"].update(fit_violation="no fit_text"), "v5d.tokenizer_fit_certified"),
         (lambda a: a["surface_probes"].update(max_separation=0.56), "v5d.surface_probe_auc_max"),
         (lambda a: a.update(train_exact_alpha_dups=1), "v5d.train_exact_alpha_dups"),
+        (lambda a: a["splits"].update(cross_split_exact_twins=1), "v5d.cross_split_exact_twins"),
+        (lambda a: a["splits"].update(frozen_eval_population_leak=1), "v5d.frozen_eval_population_leak"),
+        (lambda a: a["splits"].update(novel_premises_lexicographic_p=0.001), "v5d.novel_premises_lexicographic_p"),
     ]
     for mutate, key in cases:
         a = copy.deepcopy(VIEW)

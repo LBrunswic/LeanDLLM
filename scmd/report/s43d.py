@@ -121,7 +121,9 @@ VIEW_KEYS: tuple[str, ...] = (
     "v5d.unk_rows", "v5d.unassemblable_rows", "v5d.gold_slot_universe_equal_frac",
     "v5d.tokenizer_fit_certified", "v5d.role_composition", "v5d.surface_probe_auc_max",
     "v5d.train_exact_alpha_dups", "v5d.train_structural_dups", "v5d.collapsed_concepts_per_row",
-    "v5d.machine_generated_proof_token_frac", "v5d.theorem_shim_share")
+    "v5d.machine_generated_proof_token_frac", "v5d.theorem_shim_share",
+    "v5d.cross_split_exact_twins", "v5d.frozen_eval_population_leak",
+    "v5d.novel_premises_lexicographic_p")
 
 
 def view_rows(va: Mapping[str, Any], gate: Mapping[str, Any], src: str) -> list[dict[str, Any]]:
@@ -180,6 +182,19 @@ def view_rows(va: Mapping[str, Any], gate: Mapping[str, Any], src: str) -> list[
              "database rows from Theorems.* (statement-only shims)")):
         if key in va:
             rows.append(_row(row_key, va[key], f"report-only: {what}", "—", src))
+    sp = va.get("splits")
+    if sp is not None:
+        for key, val, bound in (("v5d.cross_split_exact_twins", sp["cross_split_exact_twins"],
+                                 "cross_split_exact_twins_max"),
+                                ("v5d.frozen_eval_population_leak", sp["frozen_eval_population_leak"],
+                                 "frozen_eval_population_leak_max")):
+            rows.append(_row(key, int(val), f"<= {gate[bound]}", "exact",
+                             f"{src}; splits seed {sp.get('seed')}, {sp.get('frac')}", ok=int(val) <= int(gate[bound])))
+        p = sp.get("novel_premises_lexicographic_p")
+        rows.append(_row("v5d.novel_premises_lexicographic_p", p,
+                         f">= {gate['novel_premises_lexicographic_p_min']} (held-out premise names are "
+                         "not a lexicographic slice)", "exact", src,
+                         ok=p is not None and p >= float(gate["novel_premises_lexicographic_p_min"])))
     if "role_composition" in va:
         rows.append(_row("v5d.role_composition", va["role_composition"],
                          "report-only: gold slots by database role", "—", src))

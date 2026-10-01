@@ -1256,6 +1256,16 @@ class ShardSource:
         """
         if not spec.split_names:
             return None
+        if (reader.manifest.extra or {}).get("view"):
+            # a v5d view: train rows by const_id (`scmd.data.view.splits`), never through decls.txt
+            from scmd.data.view.splits import train_rows
+            try:
+                rows = train_rows(cfg.shard_root / spec.shard, spec.split_names)
+            except (OSError, ValueError) as exc:
+                raise RunError(f"view shard {spec.shard}: {exc}") from exc
+            if not rows:
+                raise RunError(f"data.split = {spec.split!r} selects 0 of {len(reader)} view rows")
+            return rows
         from scmd.data.splits import load_assignment, split_indices
 
         rows = split_indices(reader.decls, load_assignment(cfg.shard_root / spec.shard),
@@ -1397,6 +1407,15 @@ def shard_identity(cfg: HostConfig, spec: RunSpec, *, gate: bool = False) -> dic
                 f"data.split = {spec.split!r} but there is no {splits_json}. It is written beside "
                 "the shard by `scmd.data.cli build`; a shard without one cannot be held out from.")
         ident["splits_sha"] = sha256_file(splits_json)
+    if spec.split_names and (meta.get("extra") or {}).get("view"):
+        # a v5d view counts its train rows by const_id, not through decls.txt (`scmd.data.view.splits`)
+        from scmd.data.view.splits import train_rows
+        try:
+            n = len(train_rows(cfg.shard_root / spec.shard, spec.split_names))
+        except (OSError, ValueError) as exc:
+            raise RunError(f"{manifest}: {exc}") from exc
+        ident["n_examples"] = n
+    elif spec.split_names:
         # `decls.txt` and `splits.json` ARE the two inputs, read directly rather than through a
         # `ShardReader`: this runs before any array is opened, and a provenance check that has to
         # memory-map 192,836 x 64 x 80 int32 to count rows is a check that gets skipped. Same
