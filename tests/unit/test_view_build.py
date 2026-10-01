@@ -33,6 +33,10 @@ class CharTok:
     def token_to_id(self, t):
         return {"<unk>": None, ANON: 2000 if self.anon else None}.get(t)
 
+    def encode(self, text):
+        from scmd.tok.codec import CODEC
+        return self.encode_codec(CODEC.encode(text))
+
 
 def test_a_written_span_is_one_token_and_the_rest_is_text():
     text = ":= by\n  rw [double_eq]; omega"
@@ -165,3 +169,61 @@ def test_a_partial_gold_array_is_refused(tmp_path):
                    seed=0)
     with pytest.raises(ShardError, match="every row or none"):
         write_shard(tmp_path, iter(exs), manifest=man, geom=geom, provenance_format=PROV_CONST_ID)
+
+
+def _wide_fixture(n_lemmas: int = 12):
+    """FIX plus two rows citing `n_lemmas` premises each, so every K has distractors to draw."""
+    doc = copy.deepcopy(FIX)
+    for w, base in enumerate((100, 200)):
+        text, refs = ":= by\n  simp [", []
+        for j in range(n_lemmas):
+            c = base + j
+            doc["constants"][str(c)] = {"name": f"Mini.L{w}.lem{j}", "module": f"Mini.L{j % 3}",
+                                        "role": "premise",
+                                        "sig": {"text": f"(x₀ : ℕ) : x₀ + {c} = {c} + x₀", "refs": []}}
+            nm = f"lem{j}"
+            refs.append([len(text), len(text) + len(nm), c, "term"])
+            text += nm + (", " if j < n_lemmas - 1 else "]")
+        t = 90 + w
+        doc["constants"][str(t)] = {"name": f"Mini.A.wide{w}", "module": "Mini.Targets.A", "role": "premise"}
+        doc["rows"].append({"row": 4 + w, "const_id": t, "module": "Mini.Targets.A", "status": "ok",
+                            "statement": {"text": "(x₀ : ℕ) : x₀ = x₀", "refs": []},
+                            "proof": {"text": text, "refs": refs}})
+    return doc
+
+
+def test_a_view_shard_assembles_by_id_with_distractors_from_its_universe(tmp_path):
+    """The training path end to end on a built view: gold by id from the shard, distractors from the
+    universe sidecar, pointers re-pointed to the epoch's slots, and no name joined anywhere."""
+    from scmd.data.dataset import EpochSpec, ScmdDataset
+    from scmd.data.distractors import PremisePools
+    from scmd.data.names import NamePool
+    from scmd.data.view import universe as U
+    from scmd.data.view.build import build_view
+
+    tok = CharTok()
+    man, st = build_view(FixtureLayer(_wide_fixture()), spec(), tok, tmp_path, vocab_size=V,
+                         tokenizer_id="t" * 64)
+    assert st.identity() and man.extra["view"]["universe_n"] >= 26
+    uni = U.load(tmp_path, expect_database_id="d" * 64)
+    assert "5" in uni.module_of and "5" not in uni.drawable          # a target, for siblings only
+    reader = ShardReader(tmp_path)
+    pools = PremisePools.build(uni.module_of, drawable=uni.drawable, namespace_of=uni.namespace_of)
+    # a character tokenizer spends one token per character, so the name budget is widened here only
+    names = NamePool.build(tok, size=256, seed=0, taken=set(uni.name_of.values()), max_name_tokens=48)
+    ds = ScmdDataset(reader, pools=pools, slot_tokens=uni.rests, deps_by_decl={}, names=names,
+                     hard_by_decl={}, spec=EpochSpec(0, 0, 1), k_choices=[8])
+    for i in range(len(reader)):
+        a = ds[i]
+        ex = reader.example(i)
+        gold = [str(c) for c in ex["gold"]]
+        assert a.k >= 8 and len(a.premises) == a.k
+        assert set(gold) <= set(a.names) and str(ex["const_id"]) not in a.names
+        assert all(n in uni.drawable for n in a.names)
+        # each pointer now names the slot its gold constant was shuffled into
+        for tok_id in [t for t in a.proof if t >= V]:
+            assert a.names[tok_id - V] in gold
+        # a gold slot's text is byte-equal to its universe entry (one renderer)
+        for j, n in enumerate(a.names):
+            if n in gold:
+                assert list(a.premises[j])[-len(uni.rests[n]):] == uni.rests[n]

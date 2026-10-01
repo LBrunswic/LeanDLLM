@@ -156,7 +156,17 @@ class ScmdDataset:
     def __getitem__(self, i: int) -> Assembled:
         ex = self.reader.example(i)
         decl = ex["decl"]
-        ex["deps"] = list(self.deps_by_decl.get(decl, ()))
+        # A v5d VIEW carries its gold BASE by database id in the shard (`gold.u16`), and its target's
+        # id in `prov`. Those are the keys, as strings, everywhere the name-keyed machinery meets
+        # them: the deps, the distractor ban set and the sibling lookup. No live artifact is joined
+        # by name, which is corpus_v5c's FR-1 (a duplicated name handing a row another
+        # declaration's deps) made impossible rather than detected.
+        target_key = None
+        if ex.get("gold") is not None:
+            ex["deps"] = [str(c) for c in ex["gold"]]
+            target_key = str(ex["const_id"])
+        else:
+            ex["deps"] = list(self.deps_by_decl.get(decl, ()))
         k: int | None = None
         if self.ablation is not None:
             from scmd.data.shard import Example
@@ -177,6 +187,8 @@ class ScmdDataset:
             ex = {"decl": e.decl, "target": e.target, "proof": e.proof,
                   "premises": e.premises, "deps": list(e.deps),
                   "spans": list(e.spans) if had_spans else None}
+        if target_key is not None:
+            ex["target_key"] = target_key
             # THE ARITY THE ABLATION ASKS FOR, IF IT ASKS — and it is asked of the POST-`apply`
             # example, which is what `assemble` will see. `assemble`'s `k` "overrides the draw, for
             # the ablations that hold arity fixed", and nothing here passed it: `gold_only`, whose

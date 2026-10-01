@@ -26,13 +26,16 @@ substitution in assembly and is refused here until assembly carries it.
 from __future__ import annotations
 
 import collections
+import json
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any, Iterator
 
-from scmd.data.shard import Example
+from scmd.data.shard import Example, Manifest
 from scmd.data.view.encode import EncodeError, encode, outermost, token_spans
 from scmd.data.view.source import DbRow, TextLayer, TextWithRefs
 from scmd.data.view.spec import ViewSpec
+from scmd.data.view.universe import Entry
 
 #: The anonymous constant (amendment row 7's draft, Definitions): one token for "a constant that is
 #: not in BASE", inside a slot's text.
@@ -102,6 +105,8 @@ class ViewBuilder:
         self.unk_id = tok.token_to_id("<unk>")
         self.stats = ViewStats()
         self._rest: dict[int, list[int] | None] = {}
+        self._gold_seen: set[int] = set()
+        self._targets: set[int] = set()
 
     # ---- slots ------------------------------------------------------------------------------
     def slot_rest(self, c: int) -> list[int] | None:
@@ -181,6 +186,8 @@ class ViewBuilder:
             st.refusals["unk"] += 1
             return None
         st.n_emitted += 1
+        self._gold_seen.update(gold)
+        self._targets.add(row.const_id)
         st.n_tactic_spans += len(spans)
         st.n_tactic_inexact += inexact
         c = row.const_id
@@ -194,6 +201,45 @@ class ViewBuilder:
             ex = self.example(row)
             if ex is not None:
                 yield ex
+
+    def universe(self) -> list[Entry]:
+        """Every constant an emitted row holds as gold (drawable, with the rest its gold slots were
+        built from) and every emitted target (for the sibling tier's module lookup)."""
+        out = []
+        for c in sorted(self._gold_seen | self._targets):
+            k = self.layer.constant(c)
+            rest = self._rest.get(c) if c in self._gold_seen else None
+            out.append(Entry(c, rest or (), k.name, k.module, k.role, drawable=rest is not None))
+        return out
+
+
+def build_view(layer: TextLayer, spec: ViewSpec, tok: Any, out_dir: str | Path, *, vocab_size: int,
+               tokenizer_id: str, split_spec_sha: str = "",
+               drop_module_prefixes: tuple[str, ...] = ()) -> tuple[Manifest, ViewStats]:
+    """Write one view: the shard (`scmd.data.shard`, `prov` = target const_ids, `gold.u16`), its
+    universe sidecar, and `extra.view` naming the database, the view_id and the accounting."""
+    from scmd.data.shard import PROV_CONST_ID, SHARD_SCHEMA, ShardGeometry, write_shard
+    from scmd.data.view import universe as U
+    from scmd.data.view.spec import view_id
+
+    b = ViewBuilder(layer, spec, tok, vocab_size=vocab_size, drop_module_prefixes=drop_module_prefixes)
+    g = spec.geometry
+    geom = ShardGeometry(vocab_size=vocab_size, lp=g.lp, lt=g.lt, ly=g.ly, k_max=g.k_max)
+    vid = view_id(spec, tokenizer_id, split_spec_sha)
+    man = Manifest(schema=SHARD_SCHEMA, corpus_id=vid[:16], tokenizer_id=tokenizer_id, geometry=geom,
+                   n_examples=0, split="all", seed=0,
+                   extra={"view": {"format": "scmd-view/1", "name": spec.name, "view_id": vid,
+                                   "database_id": layer.database_id}, "target_pointers": True})
+    out = Path(out_dir)
+    man = write_shard(out, b.examples(), manifest=man, geom=geom, provenance_format=PROV_CONST_ID)
+    umap = U.write(out, b.universe(), database_id=layer.database_id)
+    man.extra["view"].update({"universe_sha": U.manifest_sha(out), "universe_n": umap["n"],
+                              "universe_drawable": umap["n_drawable"], "stats": b.stats.as_dict()})
+    (out / "manifest.json").write_text(json.dumps(man.as_dict(), indent=2, sort_keys=True) + "\n",
+                                       encoding="utf-8")
+    if not b.stats.identity():
+        raise RuntimeError(f"the view's accounting does not close: {b.stats.as_dict()}")
+    return man, b.stats
 
 
 def _disjoint(cuts):

@@ -1050,6 +1050,10 @@ class ShardSource:
         from scmd.tok.corpus import load_deps
 
         reader = ShardReader(cfg.shard_root / spec.shard)
+        view = (reader.manifest.extra or {}).get("view")
+        if view:
+            return cls._from_view(cfg, spec, reader, view, device=device, ablation=ablation,
+                                  k_choices=k_choices)
         # M2 resolves the corpus paths, not M5. Two reasons, and the second is the binding one: the
         # versioned directory names live in `scmd.lean.corpus` and a literal `deps_v3` here is the
         # copy WR-21 was about — and **`scmd.train` must not import `scmd.lean`**, because M5 -> M1
@@ -1186,6 +1190,51 @@ class ShardSource:
         #: On the record rather than in a log line: a run whose `retrieval_hard` tier was thinned,
         #: even by 0.02%, should be able to say so from its own `start` event.
         src.hard_drop = hard_drop
+        return src
+
+    @classmethod
+    def _from_view(cls, cfg: HostConfig, spec: RunSpec, reader: Any, view: Mapping[str, Any], *,
+                   device: str, ablation: Any, k_choices: Sequence[int] | None) -> ShardSource:
+        """A v5d VIEW shard (plan D-1): BASE by database const_id, distractors from the shard's own
+        universe sidecar (`scmd.data.view.universe`). Nothing is read from `records.jsonl` or
+        `deps.jsonl` and nothing is joined by name, so corpus_v5c's FR-1 cannot occur: a row's gold
+        travels in the shard (`gold.u16`), keyed by id.
+
+        Refused here, not degraded: a model tier whose channel is indexed by premise NAME (the dual
+        pointer key, the gnn_mp encoder, the sig bag). A view carries no such index, and those
+        channels would silently read their fallback for every slot."""
+        from scmd.data.cli import _name_pool  # noqa: PLC2701
+        from scmd.data.dataset import EpochSpec, ScmdDataset
+        from scmd.data.distractors import PremisePools
+        from scmd.data.view import universe as U
+        from scmd.model.scmd import TIERS
+
+        mcfg = TIERS[spec.model_tier]
+        for on, what in ((bool(getattr(mcfg, "dual_key", False)), "a dual pointer key"),
+                         (getattr(mcfg, "encoder_kind", "set") == "gnn_mp", "the gnn_mp encoder"),
+                         (bool(getattr(mcfg, "sig_bag", False)), "the sig-bag channel")):
+            if on:
+                raise RunError(f"model_tier {spec.model_tier!r} needs {what}, whose index is keyed "
+                               f"by premise NAME; view shard {spec.shard} keys BASE by const_id and "
+                               "carries no such index")
+        root = cfg.shard_root / spec.shard
+        uni = U.load(root, expect_database_id=view["database_id"])
+        if view.get("universe_sha") and U.manifest_sha(root) != view["universe_sha"]:
+            raise RunError(f"view shard {spec.shard}: its universe sidecar is not the one the build "
+                           "wrote (manifest sha differs); distractors from other bytes than the gold "
+                           "slots is the separability leak [S43d].gold_slot_universe_equal_frac gates")
+        pools = PremisePools.build(uni.module_of, drawable=uni.drawable, namespace_of=uni.namespace_of)
+        from scmd.tok.hf import LeanTokenizer
+        tok = LeanTokenizer.from_artifact(spec.tokenizer)
+        names, _collisions = _name_pool(cfg, tok, seed=spec.seed)
+        ds = ScmdDataset(reader, pools=pools, slot_tokens=uni.rests, deps_by_decl={}, names=names,
+                         hard_by_decl={}, ablation=ablation, tokenizer=tok,
+                         spec=EpochSpec(spec.seed, 0, spec.epochs), k_choices=k_choices)
+        src = cls(ds, device=device, universe=cls.universe_for(cfg, spec, reader),
+                  dep_index=None, sig_index=None,
+                  vocab_size=int(reader.manifest.geometry.vocab_size))
+        src.hard_drop = {"n_dropped": 0, "view": "no retrieval_hard cache exists for a view: the "
+                         "tier's share redistributes over sibling and random, and says so here"}
         return src
 
     @staticmethod

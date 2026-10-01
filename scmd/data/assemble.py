@@ -211,7 +211,11 @@ def assemble(example: Any, *, pools: PremisePools, slot_tokens: Mapping[str, Seq
                 "build time; an example that reaches here with one is a shard/geometry mismatch.")
         k = min(bigger)
 
-    d = sample_distractors(decl, deps, k=k, pools=pools, hard=hard, progress=progress,
+    # The key the draw bans and finds siblings by: a view's target const_id (`target_key`, set by
+    # `ScmdDataset` for a shard carrying gold ids), else the declaration name as before.
+    key = (example.get("target_key") if isinstance(example, dict)
+           else getattr(example, "target_key", None)) or decl
+    d = sample_distractors(key, deps, k=k, pools=pools, hard=hard, progress=progress,
                            seed=seed, epoch=epoch, example_id=example_id)
 
     real_names = list(deps) + list(d.names)
