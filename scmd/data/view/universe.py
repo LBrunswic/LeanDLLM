@@ -12,6 +12,9 @@ Files, under `<shard>/universe/`:
   sibling tier looks up a TARGET's module and namespace (GAP-M2-012's lesson: a target no row cites
   must still have a module);
 - `meta.jsonl`: `{"c", "name", "module", "role"}` per id, in the same order;
+- `names.txt`: EVERY constant name of the database, sorted and unique. A randomised slot name must
+  collide with none of them, and the run-time pool is built against this table, not against a
+  name table from another toolchain (v4.31's `env_names_v1.tsv` knows no FLT name);
 - `manifest.json`: the format, the database_id, the counts and every file's sha256.
 
 Keys are the const_id as a STRING everywhere they meet name-keyed code (`PremisePools`, the slot-token
@@ -49,13 +52,16 @@ class Universe:
     name_of: dict[str, str]
     role_of: dict[str, str]
     drawable: frozenset[str]
+    #: every constant name of the database (`names.txt`)
+    taken: frozenset[str] = frozenset()
 
 
 def _sha(p: Path) -> str:
     return hashlib.sha256(p.read_bytes()).hexdigest()
 
 
-def write(shard_dir: str | Path, entries: Iterable[Entry], *, database_id: str) -> dict:
+def write(shard_dir: str | Path, entries: Iterable[Entry], *, database_id: str,
+          all_names: Iterable[str] = ()) -> dict:
     import numpy as np
 
     out = Path(shard_dir) / DIR
@@ -74,7 +80,8 @@ def write(shard_dir: str | Path, entries: Iterable[Entry], *, database_id: str) 
     (out / "meta.jsonl").write_text("".join(
         json.dumps({"c": e.const_id, "name": e.name, "module": e.module, "role": e.role},
                    ensure_ascii=False) + "\n" for e in es), encoding="utf-8")
-    files = ("ids.i64", "rest.u16", "rest.off", "drawable.u8", "meta.jsonl")
+    (out / "names.txt").write_text("".join(n + "\n" for n in sorted(set(all_names))), encoding="utf-8")
+    files = ("ids.i64", "rest.u16", "rest.off", "drawable.u8", "meta.jsonl", "names.txt")
     man = {"format": FORMAT, "database_id": database_id, "n": len(es),
            "n_drawable": sum(e.drawable for e in es),
            "sha256": {f: _sha(out / f) for f in files}}
@@ -118,4 +125,6 @@ def load(shard_dir: str | Path, *, expect_database_id: str | None = None) -> Uni
         if drawable[i]:
             draw.add(k)
             rests[k] = flat[off[i]:off[i + 1]].tolist()
-    return Universe(man["database_id"], rests, mod, ns, name, role, frozenset(draw))
+    taken = frozenset((d / "names.txt").read_text(encoding="utf-8").split("\n")[:-1]) \
+        if (d / "names.txt").is_file() else frozenset()
+    return Universe(man["database_id"], rests, mod, ns, name, role, frozenset(draw), taken)

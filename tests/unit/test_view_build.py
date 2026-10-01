@@ -257,3 +257,14 @@ def test_the_surface_auc_is_mann_whitney_with_ties_counted_half():
     assert auc([1.0, 1.0], [0.0, 0.0]) == 1.0 and auc([0.0], [1.0]) == 0.0
     assert auc([1.0, 0.0], [1.0, 0.0]) == 0.5 and auc([], [1.0]) is None
     assert BANK_REGEX.search(" : ∀ x, P x") and not BANK_REGEX.search(" (x₀ : ℕ) : P x₀")
+
+
+def test_the_universe_carries_the_databases_whole_name_table(tmp_path):
+    """A slot name must collide with no constant of the DATABASE, cited or not."""
+    from scmd.data.view import universe as U
+    from scmd.data.view.build import build_view
+    layer = FixtureLayer(FIX)
+    build_view(layer, spec(), CharTok(), tmp_path, vocab_size=V, tokenizer_id="t" * 64)
+    uni = U.load(tmp_path)
+    assert uni.taken == {c["name"] for c in FIX["constants"].values()}
+    assert "Mini.A.twin" in uni.taken and "7" not in uni.module_of     # named, never emitted

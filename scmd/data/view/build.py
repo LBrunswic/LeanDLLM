@@ -235,7 +235,7 @@ def build_view(layer: TextLayer, spec: ViewSpec, tok: Any, out_dir: str | Path, 
                           "target_pointers": True})
     out = Path(out_dir)
     man = write_shard(out, b.examples(), manifest=man, geom=geom, provenance_format=PROV_CONST_ID)
-    umap = U.write(out, b.universe(), database_id=layer.database_id)
+    umap = U.write(out, b.universe(), database_id=layer.database_id, all_names=layer.all_names())
     man.extra["view"].update({"universe_sha": U.manifest_sha(out), "universe_n": umap["n"],
                               "universe_drawable": umap["n_drawable"], "stats": b.stats.as_dict()})
     (out / "manifest.json").write_text(json.dumps(man.as_dict(), indent=2, sort_keys=True) + "\n",

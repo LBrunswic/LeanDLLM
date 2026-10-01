@@ -1203,7 +1203,6 @@ class ShardSource:
         Refused here, not degraded: a model tier whose channel is indexed by premise NAME (the dual
         pointer key, the gnn_mp encoder, the sig bag). A view carries no such index, and those
         channels would silently read their fallback for every slot."""
-        from scmd.data.cli import _name_pool  # noqa: PLC2701
         from scmd.data.dataset import EpochSpec, ScmdDataset
         from scmd.data.distractors import PremisePools
         from scmd.data.view import universe as U
@@ -1224,9 +1223,14 @@ class ShardSource:
                            "wrote (manifest sha differs); distractors from other bytes than the gold "
                            "slots is the separability leak [S43d].gold_slot_universe_equal_frac gates")
         pools = PremisePools.build(uni.module_of, drawable=uni.drawable, namespace_of=uni.namespace_of)
+        from scmd.data.names import NamePool
         from scmd.tok.hf import LeanTokenizer
         tok = LeanTokenizer.from_artifact(spec.tokenizer)
-        names, _collisions = _name_pool(cfg, tok, seed=spec.seed)
+        if not uni.taken:
+            raise RunError(f"view shard {spec.shard}: its universe carries no name table, and a slot "
+                           "name pool built against nothing collides silently ([S7b].name_collision_max)")
+        # against the DATABASE's own names: `env_names_v1.tsv` is v4.31's table and knows no FLT name
+        names = NamePool.build(tok, size=65536, seed=spec.seed, taken=uni.taken)
         ds = ScmdDataset(reader, pools=pools, slot_tokens=uni.rests, deps_by_decl={}, names=names,
                          hard_by_decl={}, ablation=ablation, tokenizer=tok,
                          spec=EpochSpec(spec.seed, 0, spec.epochs), k_choices=k_choices)

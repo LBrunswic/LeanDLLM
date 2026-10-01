@@ -97,7 +97,7 @@ def main() -> int:
     view = (r.manifest.extra or {}).get("view") or {}
     uni = U.load(shard, expect_database_id=view.get("database_id"))
     pools = PremisePools.build(uni.module_of, drawable=uni.drawable, namespace_of=uni.namespace_of)
-    names = NamePool.build(tok, size=65536, seed=0, taken=set(uni.name_of.values()))
+    names = NamePool.build(tok, size=65536, seed=0, taken=uni.taken or set(uni.name_of.values()))
     n_epochs = 100
     ds = ScmdDataset(r, pools=pools, slot_tokens=uni.rests, deps_by_decl={}, names=names,
                      hard_by_decl={}, spec=EpochSpec(0, n_epochs - 1, n_epochs), k_choices=k_choices)

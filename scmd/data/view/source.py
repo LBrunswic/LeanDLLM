@@ -119,6 +119,8 @@ class TextLayer(Protocol):
 
     def signature(self, const_id: int) -> TextWithRefs | None: ...
 
+    def all_names(self) -> Iterator[str]: ...
+
 
 # ---- classification ------------------------------------------------------------------------------
 
@@ -205,6 +207,11 @@ class ScmdbTextLayer:
         c = self.db.constants[const_id]
         return Constant(const_id, self.name(const_id), c["kind"], c["module"], self.db.role(c))
 
+    def all_names(self) -> Iterator[str]:
+        """Every constant's name as Lean prints it: the table a slot name must never collide with."""
+        for i in range(len(self.db.constants)):
+            yield self.name(i)
+
     def signature(self, const_id: int) -> TextWithRefs | None:
         """The constant's slot text: its `sig` render, or else its `stmt` render (a theorem its
         module's source writes has only that one), when the render was accepted. None otherwise."""
@@ -284,6 +291,10 @@ class FixtureLayer:
     def signature(self, const_id: int) -> TextWithRefs | None:
         s = self._consts[const_id].get("sig")
         return None if s is None else _fixture_text(s)
+
+    def all_names(self) -> Iterator[str]:
+        for c in self._consts.values():
+            yield c["name"]
 
     def rows(self) -> Iterator[DbRow]:
         for r in self.doc["rows"]:
