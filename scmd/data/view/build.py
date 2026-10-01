@@ -39,7 +39,7 @@ from typing import Any, Iterator
 
 from scmd.data.shard import Example, Manifest
 from scmd.data.view.encode import EncodeError, encode, outermost, token_spans
-from scmd.data.view.source import DbRow, TextLayer, TextWithRefs
+from scmd.data.view.source import DbRow, Ref, TextLayer, TextWithRefs
 from scmd.data.view.spec import ViewSpec
 from scmd.data.view.universe import Entry
 
@@ -81,6 +81,24 @@ class ViewStats:
                 "written": dict(sorted(self.written.items())), "n_slot_truncated": self.n_slot_truncated,
                 "n_tactic_spans": self.n_tactic_spans, "n_tactic_inexact": self.n_tactic_inexact,
                 "n_anon_refs": self.n_anon_refs, "n_anon_as_text": self.n_anon_as_text}
+
+
+def written_span(text: str, r: Ref) -> tuple[int, int]:
+    """The part of reference span `r` that its token replaces: the NAME. An explicit universe
+    instantiation after it (`AddOpposite.{u_2}`, which the explicit render rungs print) stays text,
+    because the levels are not a reference. Dropping them would make a statement that needs them
+    unreadable to Lean: 4,533 of the v5d pilot's statement spans carry one. A `.{` inside a «»-escaped
+    name component is part of the name."""
+    seg = text[r.start:r.end]
+    esc = False
+    for i, ch in enumerate(seg):
+        if ch == "«":
+            esc = True
+        elif ch == "»":
+            esc = False
+        elif not esc and ch == "." and seg[i + 1:i + 2] == "{" and i > 0:
+            return r.start, r.start + i
+    return r.start, r.end
 
 
 def gold_of(row: DbRow) -> list[int]:
@@ -132,7 +150,8 @@ class ViewBuilder:
                 if r.denotes:
                     self.stats.n_anon_refs += 1
                     if self.anon_id is not None:
-                        cuts.append((r.start + 1, r.end + 1, self.anon_id))
+                        a, b = written_span(sig.text, r)
+                        cuts.append((a + 1, b + 1, self.anon_id))
                     else:
                         self.stats.n_anon_as_text += 1
         cuts = _disjoint(cuts)
@@ -153,7 +172,7 @@ class ViewBuilder:
             how = self.spec.references[r.kind]
             self.stats.written[f"{r.kind}:{how}"] += 1
             if how == "pointer" and r.const_id in gold_ix:
-                cuts.append((r.start, r.end, self.v + gold_ix[r.const_id]))
+                cuts.append((*written_span(t.text, r), self.v + gold_ix[r.const_id]))
         return encode(t.text, _disjoint(cuts), self.tok)
 
     def example(self, row: DbRow) -> Example | None:

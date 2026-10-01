@@ -5,8 +5,8 @@ Hand-built occurrences in the shapes the v5d pilot's records carry (`occ` record
 """
 from __future__ import annotations
 
-from scmd.data.view.source import (DENOTING, NON_DENOTING, FixtureLayer, Ref, TextWithRefs, check_refs,
-                                   occurrence_kind, span_kind)
+from scmd.data.view.source import (DENOTING, NON_DENOTING, FixtureLayer, Ref, TextWithRefs, case_label_spans,
+                                   check_refs, occurrence_kind, span_kind)
 
 
 def occ(**kw):
@@ -33,6 +33,39 @@ def test_the_shapes_the_records_distinguish():
     assert occurrence_kind(occ(prov="field"), "Foo.carrier", "carrier") == "label"
     assert occurrence_kind(occ(prov="option"), "maxHeartbeats", "maxHeartbeats") == "option"
     assert occurrence_kind(occ(prov="auxlocal"), "foo.go", "go") == "auxlocal"
+
+
+def test_a_case_alternatives_name_is_a_label_found_by_its_tactic_span():
+    """The gold oracle's first pilot failure (2026-10-01): `| single_add … =>` decoded as
+    `| _root_.Finsupp.single_add … =>`, and Lean answered "Invalid alternative name". `induction`
+    records the constant `Finsupp.single_add` at the name for go-to-definition. Each alternative's
+    `| … =>` is one `null`-kind tactic span (Lean's `evalAlt`), and a rewrite's rule list, also
+    `null`, is not an alternative."""
+    proof = ":= by\n  induction x₃ using Finsupp.induction with\n  | zero => simp\n  | single_add x₄ x₅ x₃ _ _ h₀ =>\n    rw [map_add, h₀]"
+    a1, a2 = proof.index("| zero"), proof.index("| single_add")
+    lhs = [(a1, proof.index("=>", a1) + 2, "null"), (a2, proof.index("=>", a2) + 2, "null")]
+    rules = (proof.index("map_add"), proof.index("h₀]") + 2, "null")
+    spans = case_label_spans(proof, [*lhs, rules, (0, len(proof), "Lean.Parser.Term.byTactic")])
+    assert spans == [(a, b) for a, b, _ in lhs]
+    s = proof.index("single_add")
+    inside = any(a <= s and s + len("single_add") <= b for a, b in spans)
+    assert occurrence_kind(occ(), "Finsupp.single_add", "single_add", case_label=inside) == "label"
+    m = proof.index("map_add")
+    assert not any(a <= m < b for a, b in spans)
+    assert occurrence_kind(occ(), "map_add", "map_add", case_label=False) == "term"
+
+
+def test_a_tactic_configuration_option_is_an_option_and_a_negated_term_is_not():
+    """The oracle's second pilot failure: `simp +contextual` records `Lean.Meta.Simp.Config.contextual`
+    at `contextual`, and `+_root_.Lean.Meta.Simp.Config.contextual` is no configuration item."""
+    c = "Lean.Meta.Simp.Config.contextual"
+    assert occurrence_kind(occ(), c, "contextual", before=" +", after=" [lt") == "option"
+    assert occurrence_kind(occ(), c, "contextual", before=" -", after="\n  ") == "option"
+    assert occurrence_kind(occ(), c, "contextual", before=" (", after=" := true)") == "option"
+    # a projection written as a term after a minus sign, or with its namespace, is a term
+    assert occurrence_kind(occ(), "Prod.fst", "Prod.fst", before=" -", after=" x") == "term"
+    assert occurrence_kind(occ(), "Prod.fst", "fst", before="a-", after=" x") == "term"
+    assert occurrence_kind(occ(), "Prod.fst", "fst", before=" (", after=" x)") == "term"
 
 
 def test_what_names_no_constant_is_not_a_reference():

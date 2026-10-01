@@ -13,13 +13,32 @@ must write it as one reference token, or it is syntax and stays text:
 - denoting: `term` (an identifier naming the constant), `field_notation` (`h.trans`: the `trans`
   piece), `leading_dot` (`.mk`), `alias` (an identifier the constant is reached through by an
   `export` or alias, so its text is not the constant's own name);
-- non-denoting: `label` (a structure-instance field name), `notation` (`ℂ`, `∑ i, f i`: syntax the
-  elaborator expanded to the constant), `option` (`set_option` names), `auxlocal` (a `where` or
-  `let rec` helper the proof itself defines). Row 7 also lists `pattern`, `named_arg` and `tactic_arg`.
-  Lean's info trees record no constant occurrence for those (`(n := e)` names the callee's binder; a
-  pattern `rfl` is no node), so none reaches this module, and the kinds exist only to say so.
+- non-denoting: `label` (a structure-instance field name, or a case alternative's name), `notation`
+  (`ℂ`, `∑ i, f i`: syntax the elaborator expanded to the constant), `option` (`set_option` names, and
+  a tactic configuration option such as `simp +contextual`), `auxlocal` (a `where` or `let rec`
+  helper the proof itself defines). Row 7 also lists `pattern`, `named_arg` and `tactic_arg`.
+  `(n := e)` names the callee's binder and a pattern `rfl` is no node, so Lean records no constant
+  occurrence for those two.
 `option` and `auxlocal` are finer than the draft's list. Both are syntax, and the draft's
 non-denoting class covers them.
+
+Two non-denoting shapes look exactly like a term in an `occ` record, and the Lean gold oracle found
+both (`scmd/data/view/oracle.py`, the v5d pilot, 2026-10-01). On the pilot's 831 rows, 11 decoded
+rows failed to elaborate, and all 11 were one of these:
+- A CASE ALTERNATIVE's name (`induction n with | zero => …`). For go-to-definition, `induction` and
+  `cases` record the constant `<eliminator namespace>.<alternative>` at the name whenever one exists
+  (Lean's `ElimInfo.declName?`, then `addConstInfo`). For `Nat.rec` it is the constructor. For
+  `Finsupp.induction` it is the unrelated theorem `Finsupp.single_add`. Either way the name is a
+  label: written as a full name, Lean answers "Invalid alternative name". The tactic records give its
+  position exactly. Lean wraps each alternative's `| … =>` in a tactic-info node of kind `null`
+  (`evalAlt`), so a constant occurrence inside such a span is a label.
+- A tactic CONFIGURATION option (`simp +contextual`, `(contextual := true)`). The config elaborator
+  records the option's projection (`Lean.Meta.Simp.Config.contextual`) at the option's name. It is
+  told apart by its syntax: the bare field name, right after `+` or `-`, or between `(` and `:=`.
+A match pattern's constructor (`| Or.inl h => …`) is still a `term`. It is a real constant
+occurrence (`savePatternInfo`), and its full name is a valid pattern, so it decodes and elaborates.
+Row 7 lists `pattern` as non-denoting, but nothing in an `occ` record marks a pattern position, so
+classifying one needs the elab pass to record the syntactic role. That is owed to scmd-bench.
 
 A row without proof text (`not_written` twins, `refused`, `elab_failed`, `not_elaborated`) is
 yielded with `proof=None`, and the view's accounting counts it. It is never dropped here.
@@ -124,13 +143,43 @@ class TextLayer(Protocol):
 
 # ---- classification ------------------------------------------------------------------------------
 
-def occurrence_kind(o: Mapping[str, Any], const_name: str | None, text: str) -> str | None:
+def case_label_spans(text: str, tactics: Sequence[tuple[int, int, str]]) -> list[tuple[int, int]]:
+    """The spans of a proof's case alternatives' left-hand sides, `| name x y =>`.
+
+    `induction`/`cases` elaborate each alternative under a tactic-info node whose syntax is the
+    `null` node of its left-hand sides and its `=>` (Lean's `evalAlt`). `text` and `tactics` are in
+    one coordinate system (the proof's code points, `proof_records_of`)."""
+    out = []
+    for s, e, kind in tactics:
+        if kind != "null":
+            continue
+        t = text[s:e].strip()
+        if t.startswith("|") and t.endswith("=>"):
+            out.append((s, e))
+    return out
+
+
+def _is_config_option(text: str, const_name: str, before: str, after: str) -> bool:
+    """A tactic configuration item's option name: `+opt`, `-opt` or `(opt := v)`, naming the
+    configuration structure's field (the occurrence's text is the field's own name)."""
+    if not text or "." in text or not const_name.endswith("." + text):
+        return False
+    if before[-1:] in ("+", "-") and (len(before) < 2 or before[-2] in " \n([⟨"):
+        return True
+    return before.rstrip().endswith("(") and after.lstrip().startswith(":=")
+
+
+def occurrence_kind(o: Mapping[str, Any], const_name: str | None, text: str, *, before: str = "",
+                    after: str = "", case_label: bool = False) -> str | None:
     """The reference kind of one reader proof occurrence (`proof_refs_of`), or None when it names no
     constant at all (a local, or a definition site).
 
     `const_name` is the constant's name as Lean prints it, and `text` the occurrence's text in the
     proof. They separate a plain identifier (`term`: the name, or a dotted suffix of it that an
-    `open` or the current namespace shortens) from one reached through an alias (`alias`)."""
+    `open` or the current namespace shortens) from one reached through an alias (`alias`). `before`
+    and `after` are the proof's text around the occurrence. `case_label` says the occurrence lies in
+    a case alternative's left-hand side (`case_label_spans`). Both serve the two non-denoting shapes
+    the module docstring describes."""
     if "const" not in o or o.get("binder"):
         return None
     prov = o.get("prov")
@@ -144,6 +193,10 @@ def occurrence_kind(o: Mapping[str, Any], const_name: str | None, text: str) -> 
         return None                               # `docelab`: inside a docstring, never in the text
     if not o.get("original"):
         return "notation"                         # a macro or notation made it: it spans syntax
+    if case_label:
+        return "label"                            # `| zero =>`: an alternative's name, never a term
+    if const_name is not None and _is_config_option(text, const_name, before, after):
+        return "option"
     kind = o.get("kind")
     if kind == _FIELD_PIECE:
         return "field_notation"
@@ -232,14 +285,15 @@ class ScmdbTextLayer:
         if recs is None:
             return None, ()
         text = t["proof"]
-        refs, tactics = [], []
+        refs = []
+        tactics = [(o["s"], o["e"], str(o.get("kind", ""))) for o in recs if o["t"] == "tactic"]
+        alts = case_label_spans(text, tactics)
         for o in recs:
-            if o["t"] == "tactic":
-                tactics.append((o["s"], o["e"], str(o.get("kind", ""))))
+            if o["t"] == "tactic" or "const" not in o:
                 continue
-            if "const" not in o:
-                continue
-            k = occurrence_kind(o, self.name(o["const"]), text[o["s"]:o["e"]])
+            s, e = o["s"], o["e"]
+            k = occurrence_kind(o, self.name(o["const"]), text[s:e], before=text[max(0, s - 2):s],
+                                after=text[e:e + 4], case_label=any(a <= s and e <= b for a, b in alts))
             if k is not None:
                 refs.append(Ref(o["s"], o["e"], int(o["const"]), k))
         return (TextWithRefs(text, tuple(sorted(refs, key=lambda r: (r.start, -r.end)))),
@@ -295,6 +349,9 @@ class FixtureLayer:
     def all_names(self) -> Iterator[str]:
         for c in self._consts.values():
             yield c["name"]
+
+    def constant_ids(self) -> list[int]:
+        return sorted(self._consts)
 
     def rows(self) -> Iterator[DbRow]:
         for r in self.doc["rows"]:

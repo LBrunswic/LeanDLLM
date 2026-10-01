@@ -8,9 +8,9 @@ import pytest
 
 from scmd.data.shard import (PROV_CONST_ID, Manifest, ShardError, ShardGeometry, ShardReader,
                              write_shard)
-from scmd.data.view.build import ANON, ViewBuilder, gold_of
+from scmd.data.view.build import ANON, ViewBuilder, gold_of, written_span
 from scmd.data.view.encode import EncodeError, encode, outermost, token_spans
-from scmd.data.view.source import FixtureLayer
+from scmd.data.view.source import FixtureLayer, Ref
 from scmd.data.view.spec import ViewSpec
 
 V = 16384
@@ -62,6 +62,20 @@ def test_a_tactic_span_becomes_the_token_range_covering_it():
     a, b = spans[0]
     assert V in e.ids[a:b] and inexact == 0
     assert outermost([(0, 10), (2, 5), (0, 10), (11, 12)]) == [(0, 10), (11, 12)]
+
+
+def test_a_universe_instantiation_is_not_part_of_the_reference():
+    """The explicit render rungs print `AddOpposite.{u_2}`, one span. The token replaces the name; the
+    levels stay text, so the decoded statement still states them (4,533 of the v5d pilot's statement
+    spans carry one). A `.{` inside a «»-escaped component is part of the name."""
+    text = "(x₀ : AddOpposite.{u_2} ℕ) : «a.{b»"
+    s = text.index("AddOpposite")
+    assert written_span(text, Ref(s, s + len("AddOpposite.{u_2}"), 1, "term")) == (s, s + len("AddOpposite"))
+    s = text.index("«a")
+    assert written_span(text, Ref(s, len(text), 1, "term")) == (s, len(text))
+    st = "(x₀ : ℕ) : double.{u} (x₀ + 1) = 2 * x₀ + 2"
+    e = encode(st, [(*written_span(st, Ref(11, 22, 2, "term")), V)], CharTok())
+    assert e.ids.count(V) == 1 and e.enc.endswith(".{u} (x₀ + 1) = 2 * x₀ + 2")
 
 
 SIG_DOUBLE_EQ = {"text": "(x₀ : ℕ) : double x₀ = 2 * x₀", "refs": [[11, 17, 2, "term"]]}
