@@ -28,8 +28,10 @@ from scmd.tok.render import DROPPED, PointerError, split_at_eos
 
 NameParts = Sequence[tuple[str, object]]
 
-#: Characters an expression can end with, besides an identifier character: a closing bracket.
-_CLOSERS = frozenset(")]}⟩")
+#: Characters an expression can end with, besides an identifier character: a closing bracket, the
+#: end of an escaped name (`«x»`) or of an assumption (`‹h›`), and the anonymous function's `·`
+#: (`(·.toZero)`).
+_CLOSERS = frozenset(")]}⟩»›·")
 
 
 def display(parts: NameParts) -> str:
@@ -46,12 +48,16 @@ def user_parts(parts: NameParts) -> tuple:
 
 def is_field_position(prev: str) -> bool:
     """Whether a name written after decoded text `prev` is a field: `prev` ends with a dot right
-    after the end of an expression, an identifier character or a closing bracket. A second dot is not
-    one: in `∫ x in 0..π` the name after the range token `..` is a term, and written as a field it
-    read `pi`, which Lean resolved to `Set.pi` (the compliance subset's
-    `Chebyshev.integral_measureT_eq_integral_cos`)."""
+    after the end of an expression (an identifier character or one of `_CLOSERS`), or with the
+    pipeline's field syntax `e |>.f`. A second dot is not one: in `∫ x in 0..π` the name after the
+    range token `..` is a term, and written as a field it read `pi`, which Lean resolved to `Set.pi`
+    (the compliance subset's `Chebyshev.integral_measureT_eq_integral_cos`). Measured on that
+    subset's view: `|>.` is 23 field tokens and `(·.f)` 20, and a rule without them wrote
+    `|>._root_.Iff.mpr`."""
     from scmd.data.vendor.scmdb_reader import _idrest
-    return len(prev) >= 2 and prev[-1] == "." and (_idrest(prev[-2]) or prev[-2] in _CLOSERS)
+    if len(prev) < 2 or prev[-1] != ".":
+        return False
+    return _idrest(prev[-2]) or prev[-2] in _CLOSERS or prev.endswith("|>.")
 
 
 def render_pointer(parts: NameParts, prev: str) -> str:

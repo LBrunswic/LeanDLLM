@@ -52,7 +52,8 @@ def parts(name: str) -> tuple:
 
 def test_a_reference_after_an_expression_dot_is_its_field_and_elsewhere_its_root_name():
     p = parts("Eq.symm")
-    for prev in ("exact h.", "exact (f x).", "rw [h₀.", "x₁₈ h₁₅ h₃₁."):
+    for prev in ("exact h.", "exact (f x).", "rw [h₀.", "x₁₈ h₁₅ h₃₁.", "foo |>.", "congrArg (·.",
+                 "«x».", "‹h›."):
         assert is_field_position(prev) and render_pointer(p, prev) == "symm"
     for prev in ("", "exact ", "exact (", "⟨", "rw [", "f x .", "simp [h,", "∫ x in 0..", "x ∈ a.."):
         assert render_pointer(p, prev) == "_root_.Eq.symm"
