@@ -298,22 +298,30 @@ class ScmdbTextLayer:
         return None if r is None or r.get("text") is None else _render_refs(r)
 
     def _written_out(self, t: Mapping[str, Any], recs: Sequence[Mapping[str, Any]]) -> int:
-        """How many constants a written-out local notation spells in row `t`'s proof.
+        """How many constants a written-out local notation spells in row `t`'s proof with no reference
+        span of their own.
 
         The elab pass writes a nullary local notation out as `(rhs)` where the standalone row needs
         it (scmd-bench 5b6ac22). The rhs is the notation's own text, so it can spell a constant
-        (`local notation "q" => Fintype.card K` gives `(Fintype.card x₀)`). Lean records that
-        constant through the macro: a synthetic occurrence whose syntax is an identifier, under the
-        module's private notation, spanning the whole expansion. Nothing places it inside the
-        expansion, so no reference span can stand for the spelled name. Three rows of the compliance
-        subset's view had one, and the gold oracle flagged each as an unpointed reference."""
+        (`local notation "q" => Fintype.card K` gives `(Fintype.card x₀)`). The module's elaboration
+        records that constant through the macro: a synthetic occurrence whose syntax is an
+        identifier, under the module's private notation, spanning the whole expansion.
+
+        Since scmd-bench 6810eb9, the row check's own references to the written-out text come with
+        the row (`row_refs`). The reader places those inside a written-out notation (`"row": true`),
+        each at exactly the identifier Lean recorded, so a constant with such a reference inside its
+        expansion is not counted. A database built before has none, and every such constant counts:
+        three rows of the compliance subset's view had one, and the gold oracle flagged each as an
+        unpointed reference."""
         al, s, e, m, d = self.db.proof_alignment(t)
         holes = set(al.holes)
         spans = {(al.pos(a - s), al.pos(b - s)) for a, b in m["notation"].get(d["cmd"], ())
                  if s <= a and b <= e and (a - s, b - s) in holes}
+        covered = {(o["const"], x, y) for o in recs if o.get("row") and "const" in o
+                   for x, y in spans if x <= o["s"] and o["e"] <= y}
         return sum(1 for o in recs if o["t"] == "occ" and "const" in o and not o.get("original")
                    and o.get("kind") == "ident" and str(o.get("macro", "")).startswith("_private.")
-                   and (o["s"], o["e"]) in spans)
+                   and (o["s"], o["e"]) in spans and (o["const"], o["s"], o["e"]) not in covered)
 
     def _proof(self, t: Mapping[str, Any], recs: Sequence[Mapping[str, Any]] | None = None
                ) -> tuple[TextWithRefs | None, tuple]:

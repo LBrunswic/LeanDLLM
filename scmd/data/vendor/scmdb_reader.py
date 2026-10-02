@@ -162,13 +162,14 @@ class ProofAlignment:
 
     `expansions` are the region offsets `(s, e)` of the private-macro (local notation) uses: the only
     places a written-out notation may stand. `pos(x)` maps a region offset to a proof offset, or None
-    when `x` falls strictly inside a substituted identifier or a written-out notation."""
+    when `x` falls strictly inside a substituted identifier or a written-out notation. `written` holds
+    each written-out notation's span in the PROOF, `(start, end)`, parentheses included."""
 
     def __init__(self, region: str, proof: str, expansions=()):
         starts = {}
         for s, e in expansions:
             starts[s] = max(starts.get(s, s), e)
-        self.anchors_r, self.anchors_p, self.holes = [], [], []
+        self.anchors_r, self.anchors_p, self.holes, self.written = [], [], [], []
         self.renames, self.n_subs, self.n_expanded, self.n_shifted = {}, 0, 0, 0
         P = proof
         ro = 0              # the region line's start
@@ -192,6 +193,7 @@ class ProofAlignment:
                     if j2 < 0:
                         raise FormatError(f"a written-out notation at {ro + i} does not close")
                     self.holes.append((ro + i, e))
+                    self.written.append((j, j2))
                     i, j = e - ro, j2
                     self.n_expanded += 1
                     self._anchor(ro + i, j)
@@ -412,7 +414,13 @@ class Database:
         span lies in the source span its proof was made from, with `s`/`e` mapped into the proof's
         own code points and every other field kept. None for a row with no proof. Raises FormatError
         if the proof cannot be aligned, or a record's end falls inside a renamed name or a
-        written-out notation (a record's ends are syntax boundaries, so none should)."""
+        written-out notation (a record's ends are syntax boundaries, so none should).
+
+        With `occ`, a written-out local notation's own references come too. The source records the
+        constants its right-hand side spells only through the notation, over the whole use, and the
+        written-out text exists only in the proof. So they are the row check's references
+        (`row_refs`) inside each written-out span (`ProofAlignment.written`), already in the proof's
+        code points, marked `"row": true`."""
         if not t.get("proof"):
             return None
         al, s, e, m, d = self.proof_alignment(t)
@@ -425,6 +433,10 @@ class Database:
                 if a is None or b is None:
                     raise FormatError(f"row {t['row']}: the {k} record at {o['s']} ends inside a rewritten name")
                 out.append({**o, "s": a, "e": b})
+        if "occ" in kinds and al.written:
+            for o in t.get("row_refs") or ():
+                if any(a <= o["s"] and o["e"] <= b for a, b in al.written):
+                    out.append({"t": "occ", "cmd": d["cmd"], **o, "row": True})
         return out
 
     def proof_refs_of(self, t: dict, locals_too: bool = False) -> list | None:
@@ -435,7 +447,8 @@ class Database:
         trees recorded there, with every field kept (`const` or `fvar`, `prov`, `kind`, `original`,
         `macro`, `tactic`, `binder`). An `original` occurrence reads exactly the source's text at its
         mapped span (`verify` checks it); a synthetic one spans the syntax a macro or notation made
-        it from. None for a row with no proof."""
+        it from. Inside a written-out local notation they are the row check's (`"row": true`). None
+        for a row with no proof."""
         recs = self.proof_records_of(t, ("occ",))
         if recs is None:
             return None
@@ -792,8 +805,21 @@ class Database:
                         bad_const.append((mod, o["s"], c))
                 if "s" in o and chars is not None and not 0 <= o["s"] <= o["e"] <= chars:
                     bad_span.append((mod, o["t"], o["s"], o["e"]))
+        # a written-out notation's references, which the row check recorded in the proof itself
+        # (`row_refs`): from the info trees like every other, each naming a constant of this
+        # database, and inside its proof
+        bad_rr, n_rr = [], 0
+        for t in T:
+            for o in t.get("row_refs") or ():
+                n_rr += 1
+                c = o.get("const")
+                if (o.get("prov") not in provs or not (isinstance(c, int) and 0 <= c < len(C))
+                        or not 0 <= o["s"] <= o["e"] <= len(t.get("proof") or "")):
+                    bad_rr.append((t["row"], o.get("s"), o.get("prov"), c))
         check("source_files_match", not bad_file, bad=bad_file[:5])
         check("occurrences_from_info_trees", not bad_prov, bad=bad_prov[:5], n_occ=n_occ)
+        check("row_references_resolve", not bad_rr, bad=bad_rr[:5], n_row_refs=n_rr,
+              n_rows=sum(1 for t in T if "row_refs" in t))
         check("occurrences_resolve", not bad_const, bad=bad_const[:5])
         check("source_spans_in_range", not bad_span, bad=bad_span[:5])
         # every served proof is its source span with comments blanked, rewritten only by the
@@ -801,6 +827,7 @@ class Database:
         # (`ProofAlignment`); and every constant the info trees recorded in it reads the same text
         # at its mapped span. So a proof's references are exact in the proof's own coordinates.
         bad_align, bad_map, n_ok, n_mapped, n_subs, n_out = [], [], 0, 0, 0, 0
+        no_rr, n_placed = [], 0
         for t in sorted((t for t in T if t["status"] == "ok"), key=lambda t: (t["module"], t["row"])):
             n_ok += 1
             try:
@@ -810,6 +837,12 @@ class Database:
                 continue
             n_subs += al.n_subs
             n_out += al.n_expanded
+            # a proof that writes out local notation carries its row check's references, or the
+            # constants the written-out text spells would have no span of their own
+            if al.n_expanded and "row_refs" not in t:
+                no_rr.append(t["row"])
+            n_placed += sum(1 for o in t.get("row_refs") or ()
+                            if any(a <= o["s"] and o["e"] <= b for a, b in al.written))
             for o in mrec["by_cmd"].get(("occ", d["cmd"]), ()):
                 if "const" not in o or not (s <= o["s"] and o["e"] <= e):
                     continue
@@ -822,6 +855,8 @@ class Database:
         check("proof_is_rewritten_source", not bad_align, bad=bad_align[:5], n_bad=len(bad_align),
               n_rows=n_ok, n_renamed=n_subs, n_written_out=n_out)
         check("proof_references_map", not bad_map, bad=bad_map[:5], n_bad=len(bad_map), n_mapped=n_mapped)
+        check("written_out_rows_have_row_refs", not no_rr, bad=no_rr[:5], n_bad=len(no_rr),
+              n_placed=n_placed)
 
     def verify(self, digests: bool = True) -> dict:
         """Every check the release gate runs. Returns {check: {"ok": bool, ...}}."""

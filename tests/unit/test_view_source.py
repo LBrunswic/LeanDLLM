@@ -151,3 +151,10 @@ def test_a_constant_spelled_by_a_written_out_notation_is_counted_and_nothing_els
     recs = [occ(), occ(kind="Lean.Parser.Term.app"), occ(original=True), occ(macro="Polynomial.«term_[X]»"),
             occ(s=0, e=2), {"t": "tactic", "s": 0, "e": 3, "kind": "x"}]
     assert layer._written_out({}, recs) == 1
+    # the row check's own reference to `Fintype.card` inside the expansion gives it a span of its own,
+    # and a reference to another constant there does not
+    name = (a + 1, a + 1 + len("Fintype.card"))
+    row_ref = {"t": "occ", "const": 1, "s": name[0], "e": name[1], "original": True, "kind": "ident",
+               "prov": "term", "macro": "", "row": True}
+    assert layer._written_out({}, recs + [row_ref]) == 0
+    assert layer._written_out({}, recs + [{**row_ref, "const": 2}]) == 1

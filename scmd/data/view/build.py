@@ -5,9 +5,11 @@ silently dropped (`ViewStats.identity`: rows read = emitted + every refusal, Art
 - `status:<s>`: its text status is not one the spec keeps (default `ok`);
 - `filtered_module`: its module is under a prefix the spec drops (the `Theorems.*` shims, ruling
   A3);
-- `written_out_notation`: its proof writes a local notation out as `(rhs)` and the rhs spells a
-  constant. The database places that constant over the whole expansion only, so no reference token
-  can stand for the spelled name (`source.ScmdbTextLayer._written_out`);
+- `written_out_notation`: its proof writes a local notation out as `(rhs)`, and the rhs spells a
+  constant that has no reference span of its own, so no reference token can stand for the spelled
+  name (`source.ScmdbTextLayer._written_out`). A database whose rows carry their row check's
+  references (`row_refs`, scmd-bench 6810eb9) gives each such constant its span, and refuses none;
+  one built before places the constant over the whole expansion only;
 - `spelled_outside_reference`: its statement or proof still SPELLS a constant outside every reference
   span (NC-11's check, `scmd.data.compliance.unreferenced_occurrences`), so the view would show the
   model a name. Lean records no reference at some positions (an `aesop` rule, a `simp` discharger's
