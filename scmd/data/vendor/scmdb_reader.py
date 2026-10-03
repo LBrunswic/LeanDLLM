@@ -55,6 +55,19 @@ def _idrest(c: str) -> bool:
             or 0x2090 <= v <= 0x209C or 0x1D62 <= v <= 0x1D6A or v == 0x2C7C)
 
 
+def _word_start(s: str, i: int) -> bool:
+    """Whether an identifier starts at `s[i]`. It does after any character that cannot continue an
+    identifier, and also after a run of identifier characters that does not BEGIN like one: the `?` of
+    a named hole (`?hrec`), the `!` of a boolean negation (`!b`), a notation token ending in a
+    subscript (`⋃₀cs`). Lean reads each of those as a token and then the identifier."""
+    if not _idfirst(s[i]):
+        return False
+    k = i - 1
+    while k >= 0 and _idrest(s[k]):
+        k -= 1
+    return k == i - 1 or not _idfirst(s[k + 1])
+
+
 def display_parts(parts) -> str:
     """Lean's `Name.toString` (Init/Meta/Defs.lean at v4.33.1). Display only: never a key."""
     if not parts:
@@ -198,13 +211,26 @@ class ProofAlignment:
                     self.n_expanded += 1
                     self._anchor(ro + i, j)
                     continue
-                if _idfirst(r[i]) and (i == 0 or not _idrest(r[i - 1])) \
-                        and _idfirst(P[j]) and (j == 0 or not _idrest(P[j - 1])):
+                if _word_start(r, i) and _word_start(P, j):
                     i2, j2 = i + 1, j + 1
                     while i2 < len(r) and _idrest(r[i2]):
                         i2 += 1
                     while j2 < len(P) and _idrest(P[j2]):
                         j2 += 1
+                    if r[i:i2] != P[j:j2] and CANONICAL_LOCAL.match(P[j:j2]):
+                        # a local's written name can be DOTTED (`have Real.smul_max : …`, `let bI.num`,
+                        # a pattern's `hχ'.symm`), and the rename replaces it whole. Take the fewest
+                        # components after which source and proof go on alike, so `h.symm` stays a
+                        # rename of `h` with its field kept
+                        e = i2
+                        while (e < len(r) and r[e] == "." and e + 1 < len(r) and _idfirst(r[e + 1])
+                               and not (j2 < len(P) and P[j2] == r[e])):
+                            e += 1
+                            while e < len(r) and _idrest(r[e]):
+                                e += 1
+                        # `r` is one source line and `P` the whole proof: a line's end is the proof's `\n`
+                        if (r[e] if e < len(r) else "\n") == (P[j2] if j2 < len(P) else "\n"):
+                            i2 = e
                     w, c = r[i:i2], P[j:j2]
                     if w != c:
                         k = 0
