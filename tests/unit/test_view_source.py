@@ -77,6 +77,28 @@ def test_what_names_no_constant_is_not_a_reference():
     assert occurrence_kind(occ(prov="docelab"), "foo", "foo") is None               # inside a docstring
 
 
+def test_an_option_no_constant_declares_is_not_a_reference():
+    """scmd-bench records an option's name with `const: null` when the database holds no constant
+    that declares it. v5d-mathlibonly has 10,922: Mathlib's `set_option
+    backward.isDefEq.respectTransparency false in` inside proofs. The view's first build over full
+    Mathlib crashed on one (2026-10-03); a constant the same proof does name is still a reference."""
+    from types import SimpleNamespace
+    from scmd.data.view.source import ScmdbTextLayer
+    proof = ":= by\n  set_option backward.isDefEq.respectTransparency false in\n  exact Nat.le_refl _"
+    a = proof.index("backward")
+    b = a + len("backward.isDefEq.respectTransparency")
+    c = proof.index("Nat.le_refl")
+    layer = ScmdbTextLayer.__new__(ScmdbTextLayer)
+    layer._names = {3: "Nat.le_refl"}
+    layer.db = SimpleNamespace()
+    recs = [{"t": "occ", "const": None, "name": [["s", "backward"], ["s", "isDefEq"], ["s", "respectTransparency"]],
+             "s": a, "e": b, "prov": "option", "kind": "ident", "original": True, "binder": False, "macro": ""},
+            {"t": "occ", "const": 3, "s": c, "e": c + len("Nat.le_refl"), "prov": "term", "kind": "ident",
+             "original": True, "binder": False, "macro": ""}]
+    got, _ = layer._proof({"proof": proof}, recs)
+    assert [(r.start, r.end, r.const_id, r.kind) for r in got.refs] == [(c, c + len("Nat.le_refl"), 3, "term")]
+
+
 def test_every_kind_is_classified_exactly_once():
     assert not DENOTING & NON_DENOTING
     assert {span_kind(k) for k in ("head", "head_abbrev")} == {"term"}

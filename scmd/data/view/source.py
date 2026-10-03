@@ -334,7 +334,10 @@ class ScmdbTextLayer:
         tactics = [(o["s"], o["e"], str(o.get("kind", ""))) for o in recs if o["t"] == "tactic"]
         alts = case_label_spans(text, tactics)
         for o in recs:
-            if o["t"] == "tactic" or "const" not in o:
+            # an option's name is recorded with `const: null` when no constant of the database
+            # declares it (Mathlib's `set_option backward.isDefEq.respectTransparency false in`
+            # inside a proof: 10,922 such occurrences over 2,621 modules of v5d-mathlibonly)
+            if o["t"] == "tactic" or o.get("const") is None:
                 continue
             s, e = o["s"], o["e"]
             k = occurrence_kind(o, self.name(o["const"]), text[s:e], before=text[max(0, s - 2):s],
