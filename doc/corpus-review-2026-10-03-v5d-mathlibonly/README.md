@@ -3,7 +3,7 @@
 This directory mirrors the review's scratch root, `/data/scmd/scratch/v5d/ml-review/` on node1. Every
 relative path in the review resolves here.
 
-## What is here (committed: 689 files, 7.3 MB)
+## What is here (committed: 695 files, 7.3 MB)
 
 - `COMMON.md`, `lanes/<lane>/BRIEF.md`, `verify/BRIEF.md`: the instructions every lane and
   verifier followed.
@@ -29,6 +29,10 @@ relative path in the review resolves here.
   per-cut rows, `gw_cut_rows.json`, stay in scratch and are listed in `BULK.tsv`). `view_growth.py`
   measures how the context grows with depth when names are replaced by index tokens
   (`view_growth.txt`, `view_growth.json`, and a 500-statement trial).
+- `q3-context/`, added 2026-10-03 with the maintainer's thesis on target, proof and context.
+  `unfold_census_v2.py` counts the proofs that look inside a definition (`unfold_census_v2.txt`,
+  `.json`). `unfold_census.py` is the first, blind version, kept with its output: it read the
+  rows' `references`, where every `f.eq_N` is already dissolved.
 
 ## What is archived instead (444 files, 194 MB)
 
@@ -47,7 +51,7 @@ regenerate each one from the release, which is kept in two places:
 
 ## Verify
 
-`SHA256SUMS` covers the committed and the archived files: 1,133 lines, paths relative to this
+`SHA256SUMS` covers the committed and the archived files: 1,139 lines, paths relative to this
 directory.
 
     cd doc/corpus-review-2026-10-03-v5d-mathlibonly && sha256sum --ignore-missing -c SHA256SUMS

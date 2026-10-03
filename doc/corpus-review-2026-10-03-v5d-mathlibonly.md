@@ -1178,6 +1178,36 @@ be the cutoff by itself.
   sort, so ℝ and ℂ both read `Type`: without names, identity must come from definition bodies (A-9)
   and from instance rows, which term views include and print views skip.
 
+### Target, proof and context (the maintainer's thesis, 2026-10-03), bearing on A-9
+
+The maintainer: *"For the context we merely need to understand how objects relate to each other and
+how to assemble them. Their internal structure is less relevant or even irrelevant. For the target
+and its proof, the internal matters. We have to actually build the proof."* What follows is the
+working thread's analysis, not a ruling; A-9 stays open.
+- **It holds for premises.** The sufficiency check replaces every premise with an axiom of the same
+  type, so a proof sees premise statements only. All 254,161 rows still check, and 4 need a
+  premise's body. The swap is made in the top-level proof term only (ACC-02, A-10).
+- **It breaks for definitions in at least 15.1% of served proofs** (27,984 of 185,361;
+  `q3-context/unfold_census_v2.txt`). 21,276 (11.5%) are definitional only (`rfl`, `Iff.rfl`,
+  `decide`), and 6,708 (3.6%) use a definition's equation lemma through `rw`, `simp` or `unfold`.
+  Row 0, `ADEInequality.Admissible.one_lt_sumInv`, opens with `rw [Admissible]` and uses four. Both
+  counts are lower bounds: `show`, `change`, `dsimp` and an `exact` checked up to definitional
+  equality leave no trace, and 5,703 more proofs (3.1%) use those tactics.
+- **The refinement.** What a proof uses when it unfolds `f` is the equation `f = fun x => …`, a
+  statement. With the defining equations in the context, the context stays statements only: types
+  (how to assemble), premises (how objects relate), instance rows and defining equations. Without
+  names, an index is known by its relations, not by its body.
+- **For A-9** the question becomes which defining equations go into the context, not whether to
+  render every body. 2,752 definitions are unfolded through equation lemmas, and 2,676 of them have
+  a `value` in this release.
+- **The exact test**, not run: extend the sufficiency check to make each context definition opaque
+  and re-check. A row that fails names the definitions whose equations its context must carry.
+- **A correction.** The first count, 0.5% (`q3-context/unfold_census.txt`), read each row's
+  `references`, where premise rule v1 has already dissolved `f.eq_N` (internal) into its body's
+  constants, so row 0's four equation lemmas were invisible to it. v2 reads each target's own
+  `refs` and follows internal auxiliaries, stopping at equation lemmas. Every row v1 flags, v2
+  flags.
+
 ---
 
 ## 9 · Not measured, and why
