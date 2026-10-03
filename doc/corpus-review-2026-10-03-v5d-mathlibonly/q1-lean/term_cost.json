@@ -1,0 +1,35 @@
+{
+ "print_chars": [
+  199,
+  508,
+  1866
+ ],
+ "term_tree": [
+  169,
+  1281,
+  14391
+ ],
+ "term_nodes": [
+  93,
+  292,
+  754
+ ],
+ "refs_stmt": [
+  16,
+  39,
+  76
+ ],
+ "roles": {
+  "definition": 618244,
+  "projection": 406267,
+  "inductive": 467348,
+  "instance": 1793195,
+  "class": 384402,
+  "constructor": 21475,
+  "premise": 16437,
+  "quot": 195,
+  "recursor": 578,
+  "axiom": 10
+ },
+ "n": 185361
+}

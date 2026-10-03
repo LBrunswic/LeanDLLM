@@ -3,7 +3,7 @@
 This directory mirrors the review's scratch root, `/data/scmd/scratch/v5d/ml-review/` on node1. Every
 relative path in the review resolves here.
 
-## What is here (committed: 659 files, 7.3 MB)
+## What is here (committed: 666 files, 7.3 MB)
 
 - `COMMON.md`, `lanes/<lane>/BRIEF.md`, `verify/BRIEF.md`: the instructions every lane and
   verifier followed.
@@ -18,6 +18,9 @@ relative path in the review resolves here.
   `oracle-dev1000`, `oracle-view01`), pins, `shard/manifest.json` and `shard/view_audit.json`.
 - `check_copy.py` / `check_copy.json`: the node1 copy of the release against its manifest.
 - `view-option-null.patch`: the view fix, committed as `37986a7`.
+- `q1-lean/`, added 2026-10-03 with the maintainer's ruling on A-3. `Q1.lean` reads the two RND-03
+  examples back in Lean v4.33.1 (`out.txt`, `time.txt`, `README`). `term_cost.py` measures what
+  serving the kernel term costs against the print (`term_cost.txt`, `term_cost.json`).
 
 ## What is archived instead (444 files, 194 MB)
 
@@ -36,7 +39,7 @@ regenerate each one from the release, which is kept in two places:
 
 ## Verify
 
-`SHA256SUMS` covers the committed and the archived files: 1,103 lines, paths relative to this
+`SHA256SUMS` covers the committed and the archived files: 1,110 lines, paths relative to this
 directory.
 
     cd doc/corpus-review-2026-10-03-v5d-mathlibonly && sha256sum --ignore-missing -c SHA256SUMS

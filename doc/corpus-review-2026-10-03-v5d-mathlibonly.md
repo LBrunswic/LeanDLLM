@@ -75,6 +75,7 @@ for. It does not yet repair reason 3, and its statements are harder to read than
    - **Statements.** 179 of 179 sampled statements state the source's proposition (hand lanes), and
      so do 39 of 40 and 15 of 15 drawn by the renders lane and V-renders. The exception is a class of
      about 100 statements that `defeq_inst` accepts although they state something else (§4.2, RND-03).
+     On 2026-10-03 the maintainer replaced `defeq_inst` with term identity (§8, ruling on A-3).
    - **References.** No reference names a wrong constant in more than 1,350 spans read by hand, other
      than case labels (§4.3). All 5,318,384 statement head spans read their constant's name, and 0 of
      985,605 original proof occurrences fall outside the allowed shapes.
@@ -370,6 +371,9 @@ breaks. Severities are the verifiers' where they corrected the lane's.
     omits the head of a binder type or of the conclusion (V-renders).
   - **Severity.** Small by volume (~0.05% of served statements), but it silently breaks the
     faithfulness guarantee in heavily cited coercion lemmas, and nothing checks for it.
+  - **Ruled, 2026-10-03.** The maintainer replaced `defeq_inst` with term identity. The kernel term
+    is the statement of record and the print an extra column (§8, ruling on A-3). Lean has since
+    read both examples back (`q1-lean/`).
 - **RND-02 / HB-02 / HA-02 · One served statement in six is printed above the first rung.**
   - **Distribution** of served statements by rung: L0 83.6%, L1 8.6%, L2 0.7%, L3 5.8%, L4 0.6%, L5
     0.2%, L6 0.5%.
@@ -892,6 +896,8 @@ type (`↑⊤ = Set.univ` for a subalgebra), and one that drops a coercion's tar
 `x ∈ s`). About 100 statements, cited by about 413 `ok` rows (RND-03).
 **Guarded by:** nothing. The row check accepts with the same status. No release field shows what a
 `defeq_inst` differs by.
+**Ruled, 2026-10-03:** the kernel term becomes the statement of record, so this fragility moves to
+the print column, where a verdict is recorded rather than trusted (§8, ruling on A-3).
 
 ### FR-2 · Which command kinds get a row check
 **Code:** `Elab.lean:1198-1199`, a kind ending in `theorem` or equal to `lemma`. `declKind` returns
@@ -1020,7 +1026,7 @@ failures.
 |---|---|---|---|---|---|
 | A-1 | ~~Commit the view's null-option fix~~ — done, `37986a7` (`scmd/data/view/source.py` + its regression test, §4.6) | — | any view of full Mathlib | no | done |
 | A-2 | Row-check every authored Prop proof command (`instance`, `where`/`let rec` auxiliaries, `mutual`); give unwritten rows a status that says why; correct FORMAT.md:223 | hours + an elab rebuild (remote) | 14,989 rows, ≈13.5k with proof text (ACC-01) | no; the maintainer rules whether Prop instances are rows | working thread |
-| A-3 | Make `defeq_inst` prove it kept the subject: accept it only when every type-former constant of the kernel type is spanned or reached from a spanned constant's type, else take the next rung; keep `firstDiff` for every accepted status | hours + rebuild | faithfulness of ~100 statements in ~413 rows (RND-03) | revisits the 2026-09-30 ruling: **maintainer** | working thread |
+| A-3 | ~~Make `defeq_inst` prove it kept the subject: accept it only when every type-former constant of the kernel type is spanned or reached from a spanned constant's type, else take the next rung; keep `firstDiff` for every accepted status~~ — **superseded by the maintainer's ruling of 2026-10-03** (below): the kernel term is the statement of record, verified by identity, and the print is an extra column | hours + rebuild | faithfulness of ~100 statements in ~413 rows (RND-03) | ruled by the **maintainer**, 2026-10-03 | working thread builds |
 | A-4 | Print statements in the declaration's own scope, with file-local notation written out as proofs already do; decide one policy for scoped notation | hours + rebuild | 949 non-standalone statements; consistent surface syntax (HA-01, HB-03) | no | working thread |
 | A-5 | Give every printed copy of a position its own span (`Render.lean:840-858`); run NC-11 over signature texts too | hours + rebuild | Article 1 for 150 statements and 1,040 rows' gold slots (REFS-01) | no | working thread |
 | A-6 | Redesign the ladder so a rung adds one thing: typed numerals and coercion targets without universes; named arguments only where read-back needs them | days + rebuild | readability of the 17% of served statements above L0 (RND-02) | design: **maintainer** | working thread proposes |
@@ -1043,7 +1049,60 @@ Two things not proposed:
 - **Re-measuring corpus_v5c's defects on v5d-ml.** The before-after lane already did it with the
   2026-09-28 review's own instruments.
 - **A Lean re-check of all 185,361 rows.** The row check already did that at build time. What it
-  cannot see is FR-1 and FR-3, and A-3 and A-4 fix those at the source.
+  cannot see is FR-1 and FR-3, and the ruling on A-3 and A-4 fix those at the source.
+
+### Ruling on A-3 (maintainer, 2026-10-03)
+
+The maintainer replaced `defeq_inst` with a stronger verification, after Lean read RND-03's two
+examples back and the cost of the alternative was measured (both below). In the maintainer's words:
+*"What the database should contain and present to proving model is a faithful Lean type with
+dependencies."* Every dependency, explicit or implicit, is a reference, shown by its own entry: in
+`A : Matrix Real`, `Matrix` and `Real` are passed as `A : T1 T2`. A model shown the whole past cone
+then has full information. In practice the cone is cut off by some strategy, and the database must
+allow any such strategy. On the print: *"In the database, the pretty print is just an extra column.
+It is up to the train designer downstream to decide whether to present it or not."*
+
+**The ruling, as recorded.**
+1. `defeq_inst` no longer counts as faithful. The 2026-09-30 ruling (scmd-bench
+   `docs/v5d-probes.md`) is superseded, and so is A-3's subject check, which will not be built.
+2. The kernel term is the statement of record. The database stores and presents each type as its
+   exact kernel term, in which every constant, explicit or implicit, is a reference to that
+   constant's own entry. It supports any cut-off over the past cone.
+3. The print is an extra column. Whether a training set presents it is the view designer's decision.
+
+**What it implies** (the working thread's reading, not part of the ruling).
+- **Verification is identity.** An encoding shown to a model must parse back to the stored term with
+  the same digest, and `gtok/arms.py` ships three that do. The row check elaborates the proof
+  against the kernel type, not a print, so the database must record where the author's colon falls.
+- **The print column keeps its read-back verdict**, so a view that shows it can keep only the prints
+  that read back as the same term.
+- **Constitution row 7(i)** makes the text the statement of record, with the kernel terms beside it.
+  It needs amending, best together with the remaining rulings (A-2's instance question, A-6, A-9,
+  A-15, A-16, A-17).
+
+**A-3's stated effect was wrong.** As worded, its rule is V-renders' `H` detector. That detector
+flags 2,078 of the 6,841 `defeq_inst` statements, and 398 of 3,000 `alpha` controls, which are
+faithful by construction. The "~100" was the narrower source-name hunt: 98 of 6,841, and 6 of 3,000
+(`verify/V-renders/out/hunt_counts.json`).
+
+**Measured since the review** (`q1-lean/`, node1, Lean v4.33.1, Mathlib `db584cd`).
+- **The two examples, read back by Lean.** `BooleanSubalgebra.coe_top`'s stored text reads as
+  `(⊤ : Set α) = Set.univ`, and `Finset.mem_coe`'s as `x₁ ∈ x₂ ↔ x₁ ∈ x₂`. Neither equals the
+  original at `.reducible` transparency, and both do at `.instances`. The gold proofs `rfl` and
+  `Iff.rfl` prove both texts. For these two, this replaces V-renders' "inferred from Lean's
+  elaborator, not run".
+- **What serving the term costs**, over the 185,361 `ok` statements (`term_cost.py`):
+
+  | | median | p90 | p99 |
+  |---|---:|---:|---:|
+  | print served today (characters) | 199 | 508 | 1,866 |
+  | exact term, written out (nodes) | 169 | 1,281 | 14,391 |
+  | exact term, repeated subterms shared (nodes) | 93 | 292 | 754 |
+  | constants the statement references | 16 | 39 | 76 |
+
+  A node is about one symbol, so at about 4 characters per token the shared form is roughly twice
+  the print's length. The written-out form reaches 4,421,593 nodes, so a served encoding must share
+  subterms. 69.8% of the referenced constants are instances, projections or classes.
 
 ---
 
@@ -1090,6 +1149,8 @@ Two things not proposed:
   shard's arrays and universe stay on the remote.
 - `check_copy.py` and `check_copy.json`: the release copy against its manifest.
 - `view-option-null.patch`: the view fix, committed as `37986a7`.
+- `q1-lean/`: Lean reading back RND-03's two examples, and the cost of serving the kernel term,
+  added with the ruling on A-3 (2026-10-03).
 - `release/`: the node1 copy (15 GB).
 
 **Remote** `ws-rtx5080-third:/home/jiaming/scmd/v5d-ml/`:
