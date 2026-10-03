@@ -1121,6 +1121,12 @@ ancestor search. A node whose L0 print reads back is not unfolded further, and a
 does not is unfolded into its ancestor DAG. With 80%+ of prints sufficient, the maintainer expects
 the expansion to die out quickly and the cut to keep most information.
 
+**Clarified the same day: names are not provided.** A row's view is its type with every constant
+replaced by one index token pointing at the row that defines it. A cutoff algorithm, still to be
+decided, chooses which referenced rows enter the context as their own views. The read-back verdict
+says whether a view is faithful, not whether the model knows what an index stands for, so it cannot
+be the cutoff by itself.
+
 **Measured since the review** (`q2-ladder/`, node1, over the release's renders and rows).
 - **The ladder, rung by rung.** `scmd-export render-probe` printed seven statements that stopped
   at L0 to L6, with every lower rung's text and why Lean refused it (`probe.out.0`). The binary is
@@ -1146,14 +1152,31 @@ the expansion to die out quickly and the cut to keep most information.
   - a cut shows 22 constants (median; p90 55, p99 98, max 189), 1 of them beyond depth 1 (p90 7,
     max 69), and 23 reference edges (p99 185). Over all served statements the median cut is the
     target alone (p90 20, p99 67);
-  - its length, counting a leaf as its L0 print at ~4 characters per token and an unfolded constant
-    as its shared kernel type at one token per node, is 437 tokens (p90 1,485, p99 3,344, max 6,474)
-    for a failing statement and 56 (p90 385, p99 1,970) over all served statements. Written out,
-    the unfolded terms reach 2,138,206 nodes, so the encoding must share subterms;
+  - its length was first estimated with names, at ~4 characters per token (437 tokens for a failing
+    statement); the index-token measure below supersedes it. Written out, the unfolded terms reach
+    2,138,206 nodes, so the encoding must share subterms;
   - on 1,000 random served statements the cut shows 1 constant and 105 term nodes (medians), depth 1
     shows 17 and 287, and the whole type cone 25 and 332. The type cone is small because a type
     former's type is a sort (`Real : Type`): types never reach what a constant is, which is A-9's
     question.
+- **How the context grows with depth, names not provided** (`view_growth.py`, 20,000 random served
+  statements). Depth k adds every row the views already in the context reference. Tokens count one
+  per index, one per local, and one per remaining word or symbol; no tokenizer ran. Median / p99:
+
+  | depth | rows, term views | tokens, term views | rows, print views | tokens, print views |
+  |---|---|---|---|---|
+  | 0, the statement | 1 | 94 / 758 | 1 | 57 / 519 |
+  | 1 | 17 / 74 | 275 / 2,984 | 9 / 60 | 207 / 2,013 |
+  | 2 | 24 / 135 | 309 / 3,463 | 13 / 94 | 264 / 2,564 |
+  | whole type cone | 24 / 145 | 310 / 3,508 | 13 / 99 | 268 / 2,655 |
+
+  A term view is the shared kernel type and shows every constant. A print view is the L0 print
+  where it reads back, else the term view, and shows only the constants the print spells. 78% of
+  type cones end within 2 steps and all within 5, and the largest is 307 rows and 10,252 tokens.
+  The read-back cut, re-costed with index tokens, shows 1 row and 62 tokens at the median (p90
+  20 / 463, p99 67 / 2,149). So within types a cutoff barely matters. But a type's own type is a
+  sort, so ℝ and ℂ both read `Type`: without names, identity must come from definition bodies (A-9)
+  and from instance rows, which term views include and print views skip.
 
 ---
 
