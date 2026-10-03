@@ -14,6 +14,7 @@
 23964929	lanes/renders/out/render_index.tsv
 89566784	lanes/view/out/replay_rows.jsonl
 42844775	lanes/view/out/replay_slots.jsonl
+10347018	q2-ladder/gw_cut_rows.json
 112362074	verify/V-acc/out/proj.pkl
 26186813	verify/V-acc/out/remote_sufficiency.jsonl
 112039776	verify/V-ba/out/match.pkl

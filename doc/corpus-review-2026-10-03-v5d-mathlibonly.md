@@ -1134,9 +1134,26 @@ the expansion to die out quickly and the cut to keep most information.
   185,361) and for 76.5% of all 358,070 printed constants. Weighted by citation, 94.5% of statement
   ancestors do (`l0_status.txt`, `gw_first_gen.txt`).
 - **The first generation.** An insufficient statement has 2.04 insufficient ancestors on average
-  (median 1, 45.7% none, p90 7). A branching process with that mean at every generation grows rather
-  than dies out. Node sharing in the DAG and the ancestors' simpler types may still keep the cut
-  small. The full cut is not measured.
+  (median 1, 45.7% none, p90 7), counted over the row's statement-side references
+  (`gw_first_gen.txt`).
+- **The whole cut, simulated** (`gw_cut.py`, over all 33,340 statements whose L0 print does not read
+  back). A constant's ancestors are its `type_refs`, explicit and implicit, and a constant is shown
+  once per cut. The expansion dies out after one generation:
+  - failing ancestors per failing node are 2.12 at the root, then 0.16 and 0.04, and no cut passes
+    generation 4 (50.2% reach generation 2, 9.3% generation 3). The root's 2.12 exceeds the 2.04
+    above because the simulation reads `type_refs` and counts a constant with no print as failing
+    (0.18 per cut, max 31);
+  - a cut shows 22 constants (median; p90 55, p99 98, max 189), 1 of them beyond depth 1 (p90 7,
+    max 69), and 23 reference edges (p99 185). Over all served statements the median cut is the
+    target alone (p90 20, p99 67);
+  - its length, counting a leaf as its L0 print at ~4 characters per token and an unfolded constant
+    as its shared kernel type at one token per node, is 437 tokens (p90 1,485, p99 3,344, max 6,474)
+    for a failing statement and 56 (p90 385, p99 1,970) over all served statements. Written out,
+    the unfolded terms reach 2,138,206 nodes, so the encoding must share subterms;
+  - on 1,000 random served statements the cut shows 1 constant and 105 term nodes (medians), depth 1
+    shows 17 and 287, and the whole type cone 25 and 332. The type cone is small because a type
+    former's type is a sort (`Real : Type`): types never reach what a constant is, which is A-9's
+    question.
 
 ---
 

@@ -1,0 +1,31 @@
+[    0.9s] served targets 185361
+[   21.2s] constants with a print 358070
+[   29.0s] constants 749141 type_refs 10724635
+[   29.0s] insufficient served targets 33340
+[   62.9s] cuts done 300
+[   66.2s] baselines done
+== dag
+   {'name': 'shown', 'median': 20, 'p90': 55, 'p99': 102, 'max': 146, 'mean': 26.8}
+   {'name': 'unfolded', 'median': 2, 'p90': 8, 'p99': 19, 'max': 25, 'mean': 3.28}
+   {'name': 'leaves', 'median': 16, 'p90': 50, 'p99': 98, 'max': 143, 'mean': 23.52}
+   {'name': 'edges', 'median': 21, 'p90': 73, 'p99': 191, 'max': 247, 'mean': 33.28}
+   {'name': 'depth', 'median': 1, 'p90': 2, 'p99': 3, 'max': 4, 'mean': 1.59}
+   {'name': 'unknown', 'median': 0, 'p90': 1, 'p99': 3, 'max': 3, 'mean': 0.19}
+== length
+   {'name': 'leaf_chars', 'median': 1105, 'p90': 3667, 'p99': 8138, 'max': 14431, 'mean': 1617.19}
+   {'name': 'unf_shared', 'median': 133, 'p90': 590, 'p99': 1810, 'max': 3446, 'mean': 238.93}
+   {'name': 'unf_tree', 'median': 246, 'p90': 3125, 'p99': 40611, 'max': 91660, 'mean': 1963.56}
+   {'name': 'unf_stored_chars', 'median': 381, 'p90': 1772, 'p99': 27100, 'max': 125180, 'mean': 1585.74}
+== baselines
+   {'name': 'depth1', 'median': 15, 'p90': 40, 'p99': 55, 'max': 55, 'mean': 20.07}
+   {'name': 'cut', 'median': 1, 'p90': 24, 'p99': 50, 'max': 50, 'mean': 5.73}
+   {'name': 'cone', 'median': 23, 'p90': 91, 'p99': 209, 'max': 209, 'mean': 38.13}
+   {'name': 'cone_shared', 'median': 234, 'p90': 1233, 'p99': 2844, 'max': 2844, 'mean': 504.53}
+== generations
+   {'gen': 0, 'cuts_reaching': 300, 'share_reaching': 1.0, 'mean_shown': 1.0, 'mean_unfolded': 1.0, 'offspring_mean': 2.0033}
+   {'gen': 1, 'cuts_reaching': 300, 'share_reaching': 1.0, 'mean_shown': 23.67, 'mean_unfolded': 2.0033, 'offspring_mean': 0.1331}
+   {'gen': 2, 'cuts_reaching': 148, 'share_reaching': 0.4933, 'mean_shown': 1.8533, 'mean_unfolded': 0.2667, 'offspring_mean': 0.025}
+   {'gen': 3, 'cuts_reaching': 27, 'share_reaching': 0.09, 'mean_shown': 0.2667, 'mean_unfolded': 0.0067, 'offspring_mean': 0.0}
+   {'gen': 4, 'cuts_reaching': 1, 'share_reaching': 0.0033, 'mean_shown': 0.0067, 'mean_unfolded': 0.0}
+== unfolded roles {'premise': 0.322, 'instance': 0.311, 'definition': 0.156, 'projection': 0.101, 'inductive': 0.082, 'class': 0.022, 'constructor': 0.005}
+[   66.2s] done

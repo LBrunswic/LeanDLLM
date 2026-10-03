@@ -3,7 +3,7 @@
 This directory mirrors the review's scratch root, `/data/scmd/scratch/v5d/ml-review/` on node1. Every
 relative path in the review resolves here.
 
-## What is here (committed: 679 files, 7.3 MB)
+## What is here (committed: 684 files, 7.3 MB)
 
 - `COMMON.md`, `lanes/<lane>/BRIEF.md`, `verify/BRIEF.md`: the instructions every lane and
   verifier followed.
@@ -24,7 +24,9 @@ relative path in the review resolves here.
 - `q2-ladder/`, added 2026-10-03 with the maintainer's ruling on A-6. `probe.out.0` is
   `scmd-export render-probe` on seven statements, one per rung, with every lower rung's text.
   `l0_status.py`, `l0_refs.py` and `gw_first_gen.py` measure L0 sufficiency, what an L0 print
-  references, and the first generation of the expected cut (their `.txt` outputs).
+  references, and the first generation of the expected cut (their `.txt` outputs). `gw_cut.py`
+  simulates the whole cut over all 33,340 failing statements (`gw_cut.txt`, `gw_cut.json`; the
+  per-cut rows, `gw_cut_rows.json`, stay in scratch and are listed in `BULK.tsv`).
 
 ## What is archived instead (444 files, 194 MB)
 
@@ -34,7 +36,7 @@ The dossiers and every non-cache output from 200 KB to 20 MB are in
 - sha256: `bc451427a00a9929433c2bbb07b9834dde308400007f58b696421a108986adef`
 - Extract it here to restore the scratch layout.
 
-## What stays in scratch, re-derivable (32 files, 3.4 GB)
+## What stays in scratch, re-derivable (33 files, 3.4 GB)
 
 `BULK.tsv` lists them, with sizes: `.pkl` caches and outputs over 20 MB. The committed scripts
 regenerate each one from the release, which is kept in two places:
@@ -43,7 +45,7 @@ regenerate each one from the release, which is kept in two places:
 
 ## Verify
 
-`SHA256SUMS` covers the committed and the archived files: 1,123 lines, paths relative to this
+`SHA256SUMS` covers the committed and the archived files: 1,128 lines, paths relative to this
 directory.
 
     cd doc/corpus-review-2026-10-03-v5d-mathlibonly && sha256sum --ignore-missing -c SHA256SUMS
