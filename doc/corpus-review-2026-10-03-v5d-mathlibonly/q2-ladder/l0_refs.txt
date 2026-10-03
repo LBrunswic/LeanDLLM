@@ -1,0 +1,7 @@
+statements: 152,021 (served, L0 print reads back as the same term)
+ancestors in the kernel term (distinct): median 15, p90 37, mean 18.9
+of them carried by a span in the print:  median 7, p90 12, mean 7.6
+share of ancestors the print references: overall 40.2%, per-statement median 47.1%
+not in the print, by role: instance 80.7%, projection 7.0%, inductive 5.7%, definition 5.7%, premise 0.4%, class 0.3%
+in the print, by role:     definition 33.3%, class 26.0%, inductive 23.1%, projection 16.5%, constructor 0.8%, premise 0.3%
+spans to a constant that is not a reference of the statement: 1,114

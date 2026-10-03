@@ -98,7 +98,8 @@ for. It does not yet repair reason 3, and its statements are harder to read than
 5. **One served statement in six is in a printer dialect no author writes** (§4.2). 17% of served
    statements are printed above the first rung of the render ladder, where named arguments, universe
    annotations on every constant and prefix `Eq.{…}` replace the author's notation (0 of 14,634
-   statements at L2–L6 print infix `=`).
+   statements at L2–L6 print infix `=`). On 2026-10-03 the maintainer dropped the ladder: the
+   database keeps the L0 print only, with its verdict (§8, ruling on A-6).
 6. **Standalone-ness and Article 1 have measured holes** (§4.2, §4.3):
    - 949 statements print file-local notation, and 1,366 print internal auxiliary names;
    - 150 statements, and the slot texts of 1,040 rows, spell a constant whose second printed copy has
@@ -388,6 +389,9 @@ breaks. Severities are the verifiers' where they corrected the lane's.
   - **Length.** The median conclusion is 1.6× the source's at L0, 3.7× at L3 and 6.2× at L4.
   - **Severity.** Faithful, but a dialect no author writes and nobody will write at test time. It is a
     design question, which rung set to use, for the maintainer (§8, A-6).
+  - **Ruled, 2026-10-03.** The database keeps only the L0 print, with its read-back verdict and
+    spans. A view unfolds the ancestor DAG of a node whose L0 print does not read back (§8, ruling
+    on A-6).
 - **HA-01 · Statements print file-local notation; 949 `ok` rows are not standalone.**
   - The count is V-hand's: the lane's 1,023 included 87 global notations sharing a token, and missed
     13 rows.
@@ -804,7 +808,8 @@ Two things the verification itself established, beyond the lanes:
 - The same mechanism makes one statement in six unreadable. A rung is reached because a *lower* rung
   failed the read-back, and each rung adds everything the rungs below it added (§4.2).
 - So faithfulness and readability are not traded per statement. The ladder's shape trades them, and
-  the ladder is a design choice (A-6).
+  the ladder is a design choice (A-6). The maintainer has since dropped it, and the kernel term now
+  carries faithfulness (§8, rulings on A-3 and A-6).
 - The one place meaning fails is where the acceptance test itself is weaker than "the same
   statement": `defeq_inst` (FR-1). Every other faithfulness defect found is a statement that cannot
   stand alone (file-local notation, auxiliary names), and the row check cannot see those because it
@@ -1029,7 +1034,7 @@ failures.
 | A-3 | ~~Make `defeq_inst` prove it kept the subject: accept it only when every type-former constant of the kernel type is spanned or reached from a spanned constant's type, else take the next rung; keep `firstDiff` for every accepted status~~ — **superseded by the maintainer's ruling of 2026-10-03** (below): the kernel term is the statement of record, verified by identity, and the print is an extra column | hours + rebuild | faithfulness of ~100 statements in ~413 rows (RND-03) | ruled by the **maintainer**, 2026-10-03 | working thread builds |
 | A-4 | Print statements in the declaration's own scope, with file-local notation written out as proofs already do; decide one policy for scoped notation | hours + rebuild | 949 non-standalone statements; consistent surface syntax (HA-01, HB-03) | no | working thread |
 | A-5 | Give every printed copy of a position its own span (`Render.lean:840-858`); run NC-11 over signature texts too | hours + rebuild | Article 1 for 150 statements and 1,040 rows' gold slots (REFS-01) | no | working thread |
-| A-6 | Redesign the ladder so a rung adds one thing: typed numerals and coercion targets without universes; named arguments only where read-back needs them | days + rebuild | readability of the 17% of served statements above L0 (RND-02) | design: **maintainer** | working thread proposes |
+| A-6 | ~~Redesign the ladder so a rung adds one thing: typed numerals and coercion targets without universes; named arguments only where read-back needs them~~ — **superseded by the maintainer's ruling of 2026-10-03** (below): the database keeps the L0 print only, with its verdict and spans | days + rebuild | readability of the 17% of served statements above L0 (RND-02) | ruled by the **maintainer**, 2026-10-03 | working thread builds |
 | A-7 | Drive the rename from every `fvar` use, not only binder records; refuse a row that keeps an author local; make `locals_are_canonical` read the proof text | hours + rebuild | Article 4 in 938 rows; a guard that can fail (REFS-03, FR-5) | no | working thread |
 | A-8 | Recover the builder's refusals: carry own `_auto_N`/private `_simp_N` into the row's environment (107); keep `#adaptation_note`'s doc comment (66); write out nullary `notation3` (84) and the in-scope definition of a redefined token (≤14); print anonymous binders before the colon (~103); check in the scope the text was printed for, or print `_root_` (4 + ~193); erase `mdata` before comparing (42); cap render time per rung (Bicategory.Product) | a day + rebuild | ~600 rows (§4.1) | no | working thread |
 | A-9 | Show concepts by structure: `value` renders for transparent definitions (`eq_def` for recursive ones), a structures table (fields, parents, constructor) and the aliases table, as plan B-2/B-5 promised; or record a ruling that defers them | days + rebuild | **reason 3** (§2.3), Article 12(a)1 | scope: **maintainer** | maintainer rules; working thread builds |
@@ -1104,6 +1109,35 @@ faithful by construction. The "~100" was the narrower source-name hunt: 98 of 6,
   the print's length. The written-out form reaches 4,421,593 nodes, so a served encoding must share
   subterms. 69.8% of the referenced constants are instances, projections or classes.
 
+### Ruling on A-6 (maintainer, 2026-10-03)
+
+The maintainer chose the cheap option over a redesign: *"the cheap option should suffice."* The
+database stores each statement's and signature's plain L0 print, with its read-back verdict and its
+reference spans, and prints no higher rung. Since the ruling on A-3 the kernel term is the statement
+of record, so the print is a column a view may show or not.
+
+**The cut-off the maintainer expects** (a view's strategy, not a database rule) is a Galton–Watson
+ancestor search. A node whose L0 print reads back is not unfolded further, and a node whose print
+does not is unfolded into its ancestor DAG. With 80%+ of prints sufficient, the maintainer expects
+the expansion to die out quickly and the cut to keep most information.
+
+**Measured since the review** (`q2-ladder/`, node1, over the release's renders and rows).
+- **The ladder, rung by rung.** `scmd-export render-probe` printed seven statements that stopped
+  at L0 to L6, with every lower rung's text and why Lean refused it (`probe.out.0`). The binary is
+  the one B-7 runs, and its `Render.lean` is the release's (`4c7f449`).
+- **What an L0 print references.** Take the 152,021 served statements whose L0 print reads back.
+  Every constant the print shows is spelled by name and carries a span with its `const_id` and its
+  term position. The print references 40.2% of the statement's ancestors (median 7 of 15). 80.7% of
+  the others are instances, present only among the kernel term's references (`l0_refs.txt`). An
+  expansion must therefore follow the kernel term's references.
+- **Sufficiency.** L0 reads back as the same term for 82.0% of served statements (152,021 of
+  185,361) and for 76.5% of all 358,070 printed constants. Weighted by citation, 94.5% of statement
+  ancestors do (`l0_status.txt`, `gw_first_gen.txt`).
+- **The first generation.** An insufficient statement has 2.04 insufficient ancestors on average
+  (median 1, 45.7% none, p90 7). A branching process with that mean at every generation grows rather
+  than dies out. Node sharing in the DAG and the ancestors' simpler types may still keep the cut
+  small. The full cut is not measured.
+
 ---
 
 ## 9 · Not measured, and why
@@ -1151,6 +1185,8 @@ faithful by construction. The "~100" was the narrower source-name hunt: 98 of 6,
 - `view-option-null.patch`: the view fix, committed as `37986a7`.
 - `q1-lean/`: Lean reading back RND-03's two examples, and the cost of serving the kernel term,
   added with the ruling on A-3 (2026-10-03).
+- `q2-ladder/`: the ladder probed rung by rung, what an L0 print references, and the first
+  generation of the expected cut, added with the ruling on A-6 (2026-10-03).
 - `release/`: the node1 copy (15 GB).
 
 **Remote** `ws-rtx5080-third:/home/jiaming/scmd/v5d-ml/`:
