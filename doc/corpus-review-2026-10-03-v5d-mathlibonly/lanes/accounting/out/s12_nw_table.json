@@ -1,0 +1,200 @@
+{
+ "total": 67276,
+ "table": [
+  [
+   "generated: @[simps]",
+   16330,
+   [
+    "Abelianization.equivOfComm_apply",
+    "Abelianization.equivOfComm_symm_apply",
+    "AbsoluteValue.abs_apply",
+    "Action.FunctorCategoryEquivalence.counitIso_hom_app_app"
+   ]
+  ],
+  [
+   "AUTHORED PROOF: Prop-valued `instance` command",
+   14783,
+   [
+    "AbsConvexOpenSets.instNonempty",
+    "AbsoluteValue.addGroupSeminormClass",
+    "AbsoluteValue.instMulRingNormClassOfNontrivialOfIsDomain",
+    "AbsoluteValue.isAbsoluteValue"
+   ]
+  ],
+  [
+   "generated: @[to_additive] twin",
+   14544,
+   [
+    "AEMeasurable.abs",
+    "AEMeasurable.add",
+    "AEMeasurable.add_const",
+    "AEMeasurable.add_iff_left"
+   ]
+  ],
+  [
+   "AUTHORED STATEMENT, no proof: `alias`",
+   5735,
+   [
+    "AEMeasurable.add'",
+    "AEMeasurable.div'",
+    "AEMeasurable.inf'",
+    "AEMeasurable.mul'"
+   ]
+  ],
+  [
+   "AUTHORED STATEMENT, no proof: structure/class Prop field or parent projection",
+   5162,
+   [
+    "AList.nodupKeys",
+    "AbsoluteValue.IsAdmissible.exists_partition'",
+    "AbsoluteValue.IsAdmissible.toIsEuclidean",
+    "AbsoluteValue.IsEuclidean.map_lt_map_iff'"
+   ]
+  ],
+  [
+   "generated: @[reassoc] `_assoc`",
+   4175,
+   [
+    "Action.Hom.comm_assoc",
+    "Action.comp_hom_assoc",
+    "Action.hom_inv_hom_assoc",
+    "Action.inv_hom_hom_assoc"
+   ]
+  ],
+  [
+   "generated: @[to_dual] twin",
+   3321,
+   [
+    "AccPt.isPredLimit",
+    "AccPt.not_isMax",
+    "AddEquiv.coe_withTopCongr",
+    "AddEquiv.withBotCongr_apply"
+   ]
+  ],
+  [
+   "generated: @[ext] `ext`/`ext_iff`",
+   1684,
+   [
+    "AList.ext_iff",
+    "Abelianization.hom_ext_iff",
+    "AbsoluteValue.ext_iff",
+    "AbstractSimplicialComplex.ext"
+   ]
+  ],
+  [
+   "generated: @[to_fun] / other attribute twin",
+   448,
+   [
+    "AEMeasurable.fun_inf",
+    "AEMeasurable.fun_sup",
+    "AbsolutelyContinuousOnInterval.fun_add",
+    "AbsolutelyContinuousOnInterval.fun_mul"
+   ]
+  ],
+  [
+   "generated: @[mk_iff]",
+   313,
+   [
+    "AddAction.isMultiplyPreprimitive_iff",
+    "AddAction.isPretransitive_iff",
+    "AddGroup.isNilpotent_iff",
+    "AddMonoid.fG_iff"
+   ]
+  ],
+  [
+   "generated: @[elementwise] `_apply`",
+   289,
+   [
+    "AddCommGrpCat.biprodIsoProd_inv_comp_desc_apply",
+    "AddCommGrpCat.biprodIsoProd_inv_comp_fst_apply",
+    "AddCommGrpCat.biprodIsoProd_inv_comp_snd_apply",
+    "AddCommGrpCat.biproductIsoPi_inv_comp_π_apply"
+   ]
+  ],
+  [
+   "generated: `attribute [...]` command after the fact",
+   166,
+   [
+    "AddGroupExtension.Equiv.symm_symm_apply",
+    "AddMonoidHom.coe_graph",
+    "AddMonoidHom.coe_mgraph",
+    "AddMonoidHom.graph_toAddSubmonoid"
+   ]
+  ],
+  [
+   "generated: instance with no declaring command (deriving / macro)",
+   136,
+   [
+    "AddCircle.instIsAddHaarMeasureRealHaarAddCircle",
+    "AlgebraNormClass.toSeminormClass",
+    "AlgebraicGeometry.Scheme.Hom.instIsIntegralHomNormalizationPullback",
+    "AlgebraicGeometry.Scheme.instHasFiniteLimitsEtale"
+   ]
+  ],
+  [
+   "generated: irreducible_def `_def` lemma",
+   124,
+   [
+    "AkraBazziRecurrence.p_def",
+    "AlternatingMap.measure_def",
+    "Asymptotics.IsBigOWith_def",
+    "Asymptotics.IsBigO_def"
+   ]
+  ],
+  [
+   "generated: run_cmd template instance",
+   30,
+   [
+    "UInt16.toBitVec_injective",
+    "UInt16.toBitVec_intCast",
+    "UInt16.toBitVec_natCast",
+    "UInt16.toBitVec_nsmul"
+   ]
+  ],
+  [
+   "generated: @[higher_order]",
+   14,
+   [
+    "Bifunctor.fst_comp_fst",
+    "Bifunctor.fst_comp_snd",
+    "Bifunctor.fst_id",
+    "Bifunctor.snd_comp_fst"
+   ]
+  ],
+  [
+   "AUTHORED PROOF: `where`-clause auxiliary declaration",
+   11,
+   [
+    "ZMod.algebraOfModule.proof",
+    "_private.Mathlib.Algebra.TrivSqZeroExt.Basic.0.TrivSqZeroExt.snd_pow_of_smul_comm.aux",
+    "_private.Mathlib.Combinatorics.SimpleGraph.Connectivity.Connected.0.SimpleGraph.Reachable.mem_subgraphVerts.aux",
+    "_private.Mathlib.Data.List.Lex.0.List.Lex.asymm.aux"
+   ]
+  ],
+  [
+   "AUTHORED PROOF: theorem/lemma inside `mutual ... end`",
+   8,
+   [
+    "ChevalleyThm.MvPolynomialC.degBound_casesOn_succ",
+    "ChevalleyThm.MvPolynomialC.degBound_le_degBound",
+    "ChevalleyThm.MvPolynomialC.numBound_casesOn_succ",
+    "ChevalleyThm.MvPolynomialC.numBound_mono"
+   ]
+  ],
+  [
+   "generated: other, no declaring command",
+   2,
+   [
+    "CategoryTheory.BicartesianSq.toIsPushout",
+    "ConditionallyCompleteLinearOrderedField.toIsStrictOrderedRing"
+   ]
+  ],
+  [
+   "other: structure_decl/no_attr",
+   1,
+   [
+    "Mathlib.Tactic.ClickSuggestions.instNonemptySectionState"
+   ]
+  ]
+ ]
+}

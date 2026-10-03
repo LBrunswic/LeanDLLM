@@ -1,0 +1,610 @@
+{
+ "_what": "review150: 150 ok rows of v5d-mathlibonly, a seeded (20261003) draw from the review dev sample pins-dev1000.json (999 ok rows stratified by Mathlib area)",
+ "classes": {
+  "review150": {
+   "members": [
+    {
+     "module": "Mathlib.Algebra.Algebra.NonUnitalHom",
+     "full_name": "AlgHom.toNonUnitalAlgHom_eq_coe"
+    },
+    {
+     "module": "Mathlib.Algebra.BigOperators.Intervals",
+     "full_name": "Finset.prod_range_succ_div_top"
+    },
+    {
+     "module": "Mathlib.Algebra.BigOperators.Ring.Finset",
+     "full_name": "Fintype.prod_add"
+    },
+    {
+     "module": "Mathlib.Algebra.Category.CommAlgCat.FiniteType",
+     "full_name": "Algebra.FiniteType.exists_fgAlgCatSkeleton"
+    },
+    {
+     "module": "Mathlib.Algebra.Divisibility.Units",
+     "full_name": "isRelPrime_self"
+    },
+    {
+     "module": "Mathlib.Algebra.Group.Pointwise.Finset.Basic",
+     "full_name": "Finset.zpow_eq_empty"
+    },
+    {
+     "module": "Mathlib.Algebra.Group.Pointwise.Finset.Scalar",
+     "full_name": "Finset.vsub_subset_vsub_left"
+    },
+    {
+     "module": "Mathlib.Algebra.Group.Prod",
+     "full_name": "MonoidHom.prod_apply"
+    },
+    {
+     "module": "Mathlib.Algebra.Group.Subsemigroup.Operations",
+     "full_name": "Subsemigroup.coe_map"
+    },
+    {
+     "module": "Mathlib.Algebra.Group.TypeTags.Hom",
+     "full_name": "AddMonoidHom.coe_toMultiplicative"
+    },
+    {
+     "module": "Mathlib.Algebra.Homology.DifferentialObject",
+     "full_name": "CategoryTheory.DifferentialObject.d_squared_apply"
+    },
+    {
+     "module": "Mathlib.Algebra.Homology.HomotopyCategory",
+     "full_name": "HomologicalComplex.isIso_quotient_map_iff_homotopyEquivalences"
+    },
+    {
+     "module": "Mathlib.Algebra.Homology.SingleHomology",
+     "full_name": "HomologicalComplex.isZero_single_obj_homology"
+    },
+    {
+     "module": "Mathlib.Algebra.Lie.Submodule",
+     "full_name": "LieModuleHom.ker_id"
+    },
+    {
+     "module": "Mathlib.Algebra.Lie.Submodule",
+     "full_name": "LieSubmodule.map_comp"
+    },
+    {
+     "module": "Mathlib.Algebra.Module.LinearMap.Defs",
+     "full_name": "LinearMap.surjective_of_comp_eq_id"
+    },
+    {
+     "module": "Mathlib.Algebra.Module.Submodule.Defs",
+     "full_name": "Submodule.coe_neg"
+    },
+    {
+     "module": "Mathlib.Algebra.MvPolynomial.Expand",
+     "full_name": "MvPolynomial.expand_inj"
+    },
+    {
+     "module": "Mathlib.Algebra.Order.Field.Basic",
+     "full_name": "one_le_div_of_neg"
+    },
+    {
+     "module": "Mathlib.Algebra.Order.Group.End",
+     "full_name": "RelHom.one_def"
+    },
+    {
+     "module": "Mathlib.Algebra.Order.Kleene",
+     "full_name": "one_add_mul_kstar"
+    },
+    {
+     "module": "Mathlib.Algebra.Order.Module.Archimedean",
+     "full_name": "ArchimedeanClass.mk_le_mk_smul"
+    },
+    {
+     "module": "Mathlib.Algebra.Order.Module.Defs",
+     "full_name": "neg_of_smul_pos_right"
+    },
+    {
+     "module": "Mathlib.Algebra.Polynomial.AlgebraMap",
+     "full_name": "Polynomial.aeval_algebraMap_apply_eq_algebraMap_eval"
+    },
+    {
+     "module": "Mathlib.Algebra.Polynomial.Eval.Defs",
+     "full_name": "Polynomial.eval\u2082_mul_eq_zero_of_right"
+    },
+    {
+     "module": "Mathlib.Algebra.Polynomial.Reverse",
+     "full_name": "Polynomial.reverse_C"
+    },
+    {
+     "module": "Mathlib.AlgebraicGeometry.EllipticCurve.Reduction",
+     "full_name": "WeierstrassCurve.integralModel_b\u2088_eq"
+    },
+    {
+     "module": "Mathlib.AlgebraicGeometry.IdealSheaf.Functorial",
+     "full_name": "AlgebraicGeometry.Scheme.IdealSheafData.comap_id"
+    },
+    {
+     "module": "Mathlib.AlgebraicGeometry.ZariskisMainTheorem",
+     "full_name": "AlgebraicGeometry.exists_finite_image\u03b9_comp_morphismRestrict_of_finite_image_preimage"
+    },
+    {
+     "module": "Mathlib.Analysis.BoxIntegral.Partition.Filter",
+     "full_name": "BoxIntegral.IntegrationParams.henstock_le_mcShane"
+    },
+    {
+     "module": "Mathlib.Analysis.Calculus.ContDiff.Deriv",
+     "full_name": "ContDiff.iterate_deriv'"
+    },
+    {
+     "module": "Mathlib.Analysis.Calculus.Deriv.Inverse",
+     "full_name": "not_differentiableWithinAt_of_local_left_inverse_hasDerivWithinAt_zero"
+    },
+    {
+     "module": "Mathlib.Analysis.Complex.ValueDistribution.LogCounting.Basic",
+     "full_name": "ValueDistribution.logCounting_zero"
+    },
+    {
+     "module": "Mathlib.Analysis.Convolution",
+     "full_name": "MeasureTheory.convolutionExistsAt_flip"
+    },
+    {
+     "module": "Mathlib.Analysis.MellinTransform",
+     "full_name": "mellin_hasDerivAt_of_isBigO_rpow"
+    },
+    {
+     "module": "Mathlib.Analysis.Meromorphic.FactorizedRational",
+     "full_name": "Function.FactorizedRational.analyticAt"
+    },
+    {
+     "module": "Mathlib.Analysis.Meromorphic.TrailingCoefficient",
+     "full_name": "MeromorphicAt.meromorphicTrailingCoeffAt_ne_zero"
+    },
+    {
+     "module": "Mathlib.Analysis.Normed.Affine.Isometry",
+     "full_name": "AffineIsometry.map_ne"
+    },
+    {
+     "module": "Mathlib.Analysis.Normed.Algebra.Spectrum",
+     "full_name": "Subalgebra.frontier_spectrum"
+    },
+    {
+     "module": "Mathlib.Analysis.Normed.Group.Seminorm",
+     "full_name": "NonarchAddGroupNorm.coe_lt_coe"
+    },
+    {
+     "module": "Mathlib.Analysis.Normed.Lp.PiLp",
+     "full_name": "PiLp.nnnorm_toLp_const'"
+    },
+    {
+     "module": "Mathlib.Analysis.Normed.Operator.Compact.Basic",
+     "full_name": "IsCompactOperator.image_closedBall_subset_compact"
+    },
+    {
+     "module": "Mathlib.Analysis.Normed.Unbundled.RingSeminorm",
+     "full_name": "RingSeminorm.ext"
+    },
+    {
+     "module": "Mathlib.Analysis.Polynomial.MahlerMeasure",
+     "full_name": "Polynomial.mahlerMeasure_one"
+    },
+    {
+     "module": "Mathlib.Analysis.RCLike.Basic",
+     "full_name": "RCLike.ofNat_mul_im"
+    },
+    {
+     "module": "Mathlib.Analysis.SpecialFunctions.Pow.Continuity",
+     "full_name": "Real.rpow_eq_nhds_of_pos"
+    },
+    {
+     "module": "Mathlib.Analysis.SpecialFunctions.Pow.NNReal",
+     "full_name": "ENNReal.toNNReal_rpow"
+    },
+    {
+     "module": "Mathlib.Analysis.SpecialFunctions.Trigonometric.Bounds",
+     "full_name": "Real.lt_sin"
+    },
+    {
+     "module": "Mathlib.CategoryTheory.Adjunction.Mates",
+     "full_name": "CategoryTheory.conjugateEquiv_counit"
+    },
+    {
+     "module": "Mathlib.CategoryTheory.GlueData",
+     "full_name": "CategoryTheory.GlueData.diagram_snd"
+    },
+    {
+     "module": "Mathlib.CategoryTheory.Limits.Shapes.End",
+     "full_name": "CategoryTheory.Limits.Cowedge.condition"
+    },
+    {
+     "module": "Mathlib.CategoryTheory.Limits.Shapes.Products",
+     "full_name": "CategoryTheory.Limits.cofan_mk_inj"
+    },
+    {
+     "module": "Mathlib.CategoryTheory.Localization.Resolution",
+     "full_name": "CategoryTheory.LocalizerMorphism.nonempty_leftResolution_iff_op"
+    },
+    {
+     "module": "Mathlib.CategoryTheory.Monoidal.Braided.Basic",
+     "full_name": "CategoryTheory.SymmetricCategory.braiding_swap_eq_inv_braiding"
+    },
+    {
+     "module": "Mathlib.CategoryTheory.Monoidal.Grp",
+     "full_name": "CategoryTheory.Grp.fst_hom_hom"
+    },
+    {
+     "module": "Mathlib.CategoryTheory.Preadditive.AdditiveFunctor",
+     "full_name": "CategoryTheory.AdditiveFunctor.ofExact_map_hom"
+    },
+    {
+     "module": "Mathlib.CategoryTheory.Preadditive.LeftExact",
+     "full_name": "CategoryTheory.Functor.preservesBinaryProduct_of_preservesKernels"
+    },
+    {
+     "module": "Mathlib.CategoryTheory.Preadditive.Projective.Resolution",
+     "full_name": "CategoryTheory.ProjectiveResolution.complex_exactAt_succ"
+    },
+    {
+     "module": "Mathlib.CategoryTheory.Sites.DenseSubsite.Basic",
+     "full_name": "CategoryTheory.Functor.IsDenseSubsite.mapPreimage_map_of_fac"
+    },
+    {
+     "module": "Mathlib.CategoryTheory.Sites.IsSheafFor",
+     "full_name": "CategoryTheory.Presieve.Arrows.Compatible.familyOfElements_compatible"
+    },
+    {
+     "module": "Mathlib.CategoryTheory.Subobject.ArtinianObject",
+     "full_name": "CategoryTheory.isArtinianObject_iff_not_strictAnti"
+    },
+    {
+     "module": "Mathlib.CategoryTheory.Subobject.Limits",
+     "full_name": "CategoryTheory.Limits.kernel_map_comp_kernelSubobjectIso_inv"
+    },
+    {
+     "module": "Mathlib.Combinatorics.Additive.Energy",
+     "full_name": "Finset.mulEnergy_univ_left"
+    },
+    {
+     "module": "Mathlib.Combinatorics.Matroid.Rank.Cardinal",
+     "full_name": "Matroid.Indep.isBase_of_cRank_le"
+    },
+    {
+     "module": "Mathlib.Computability.DFA",
+     "full_name": "Language.IsRegular.compl"
+    },
+    {
+     "module": "Mathlib.Data.Fin.Tuple.NatAntidiagonal",
+     "full_name": "Finset.Nat.antidiagonalTuple_two"
+    },
+    {
+     "module": "Mathlib.Data.Fin.Tuple.Take",
+     "full_name": "Fin.take_append_left"
+    },
+    {
+     "module": "Mathlib.Data.Finset.Basic",
+     "full_name": "Equiv.Finset.disjUnionEquiv_inl"
+    },
+    {
+     "module": "Mathlib.Data.List.Infix",
+     "full_name": "List.sublist_insert"
+    },
+    {
+     "module": "Mathlib.Data.Nat.Digits.Defs",
+     "full_name": "Nat.digits.injective"
+    },
+    {
+     "module": "Mathlib.Data.Num.Lemmas",
+     "full_name": "Num.cast_le"
+    },
+    {
+     "module": "Mathlib.Data.Rat.Cast.Defs",
+     "full_name": "NNRat.cast_ofNat"
+    },
+    {
+     "module": "Mathlib.Data.Real.ConjExponents",
+     "full_name": "NNReal.HolderTriple.one_div_add_one_div"
+    },
+    {
+     "module": "Mathlib.Data.Set.Card",
+     "full_name": "Set.Infinite.exists_superset_ncard_eq"
+    },
+    {
+     "module": "Mathlib.Data.Set.Monotone",
+     "full_name": "Monotone.domRestrict"
+    },
+    {
+     "module": "Mathlib.Data.Stream.Init",
+     "full_name": "Stream'.unfolds_head_eq"
+    },
+    {
+     "module": "Mathlib.Data.Vector.MapLemmas",
+     "full_name": "List.Vector.mapAccumr\u2082_eq_map\u2082_of_constant_state"
+    },
+    {
+     "module": "Mathlib.Dynamics.Minimal",
+     "full_name": "MulAction.dense_orbit"
+    },
+    {
+     "module": "Mathlib.Dynamics.PeriodicPts.Lemmas",
+     "full_name": "Function.minimalPeriod_eq_prime"
+    },
+    {
+     "module": "Mathlib.Dynamics.TopologicalEntropy.CoverEntropy",
+     "full_name": "Dynamics.IsDynCoverOf.of_le"
+    },
+    {
+     "module": "Mathlib.FieldTheory.ChevalleyWarning",
+     "full_name": "char_dvd_card_solutions_of_add_lt"
+    },
+    {
+     "module": "Mathlib.FieldTheory.Finite.GaloisField",
+     "full_name": "galois_poly_separable"
+    },
+    {
+     "module": "Mathlib.FieldTheory.NormalizedTrace",
+     "full_name": "Algebra.normalizedTrace_intermediateField"
+    },
+    {
+     "module": "Mathlib.FieldTheory.Relrank",
+     "full_name": "IntermediateField.relrank_comap_comap_eq_relrank_of_le"
+    },
+    {
+     "module": "Mathlib.Geometry.Euclidean.Angle.Oriented.Affine",
+     "full_name": "EuclideanGeometry.oangle_self_left_right"
+    },
+    {
+     "module": "Mathlib.Geometry.Euclidean.Angle.Unoriented.Basic",
+     "full_name": "LinearIsometry.angle_map"
+    },
+    {
+     "module": "Mathlib.Geometry.Manifold.MFDeriv.Basic",
+     "full_name": "mfderivWithin_inter"
+    },
+    {
+     "module": "Mathlib.Geometry.Manifold.MFDeriv.NormedSpace",
+     "full_name": "MDifferentiableAt.cle_arrowCongr"
+    },
+    {
+     "module": "Mathlib.Geometry.Manifold.VectorBundle.Basic",
+     "full_name": "FiberBundle.writtenInExtChartAt_trivializationAt_symm"
+    },
+    {
+     "module": "Mathlib.Geometry.Manifold.VectorBundle.Basic",
+     "full_name": "VectorPrebundle.contMDiffOn_contMDiffCoordChange"
+    },
+    {
+     "module": "Mathlib.Geometry.Manifold.VectorBundle.Tangent",
+     "full_name": "TangentBundle.chartAt_toPartialEquiv"
+    },
+    {
+     "module": "Mathlib.Geometry.Manifold.VectorBundle.Tangent",
+     "full_name": "contMDiffAt_vectorSpace_iff_contDiffAt"
+    },
+    {
+     "module": "Mathlib.GroupTheory.DoubleCoset",
+     "full_name": "DoubleCoset.out_eq'"
+    },
+    {
+     "module": "Mathlib.GroupTheory.Generators",
+     "full_name": "Group.Generators.hom_ext"
+    },
+    {
+     "module": "Mathlib.GroupTheory.SchurZassenhaus",
+     "full_name": "Subgroup.exists_smul_eq"
+    },
+    {
+     "module": "Mathlib.LinearAlgebra.Basis.Defs",
+     "full_name": "Module.Basis.equivFun_ofEquivFun"
+    },
+    {
+     "module": "Mathlib.LinearAlgebra.Determinant",
+     "full_name": "LinearMap.det_id"
+    },
+    {
+     "module": "Mathlib.LinearAlgebra.Dimension.Basic",
+     "full_name": "LinearEquiv.lift_rank_eq"
+    },
+    {
+     "module": "Mathlib.LinearAlgebra.StdBasis",
+     "full_name": "Pi.basisFun_apply"
+    },
+    {
+     "module": "Mathlib.MeasureTheory.Function.L1Space.HasFiniteIntegral",
+     "full_name": "MeasureTheory.hasFiniteIntegral_const_iff_isFiniteMeasure"
+    },
+    {
+     "module": "Mathlib.MeasureTheory.Function.LocallyIntegrable",
+     "full_name": "MeasureTheory.LocallyIntegrable.smul"
+    },
+    {
+     "module": "Mathlib.MeasureTheory.Integral.IntervalIntegral.Basic",
+     "full_name": "intervalIntegral.integral_Iic_sub_Iic"
+    },
+    {
+     "module": "Mathlib.MeasureTheory.Integral.IntervalIntegral.IntegrationByParts",
+     "full_name": "intervalIntegral.integral_deriv_mul_eq_sub"
+    },
+    {
+     "module": "Mathlib.MeasureTheory.MeasurableSpace.Embedding",
+     "full_name": "MeasurableEmbedding.measurableSet_preimage"
+    },
+    {
+     "module": "Mathlib.MeasureTheory.MeasurableSpace.EventuallyMeasurable",
+     "full_name": "EventuallyMeasurableSet.congr"
+    },
+    {
+     "module": "Mathlib.MeasureTheory.Measure.Support",
+     "full_name": "MeasureTheory.Measure.measure_compl_support_of_innerRegularWRT_isCompact_isOpen"
+    },
+    {
+     "module": "Mathlib.MeasureTheory.VectorMeasure.Decomposition.JordanSub",
+     "full_name": "MeasureTheory.Measure.jordanDecompositionOfToSignedMeasureSub_toSignedMeasure"
+    },
+    {
+     "module": "Mathlib.NumberTheory.JacobiSum.Basic",
+     "full_name": "jacobiSum_nontrivial_inv"
+    },
+    {
+     "module": "Mathlib.NumberTheory.LSeries.Basic",
+     "full_name": "LSeries.mul_delta"
+    },
+    {
+     "module": "Mathlib.NumberTheory.LSeries.Dirichlet",
+     "full_name": "DirichletCharacter.absicssaOfAbsConv_eq_one"
+    },
+    {
+     "module": "Mathlib.NumberTheory.ModularForms.Identities",
+     "full_name": "SlashInvariantForm.slash_action_generators"
+    },
+    {
+     "module": "Mathlib.NumberTheory.Niven",
+     "full_name": "IsIntegral.exists_int_iff_exists_rat"
+    },
+    {
+     "module": "Mathlib.NumberTheory.NumberField.CanonicalEmbedding.PolarCoord",
+     "full_name": "NumberField.mixedEmbedding.polarCoord_target_eq_polarCoordReal_target"
+    },
+    {
+     "module": "Mathlib.NumberTheory.Padics.RingHoms",
+     "full_name": "PadicInt.zmod_cast_comp_toZModPow"
+    },
+    {
+     "module": "Mathlib.NumberTheory.PythagoreanTriples",
+     "full_name": "PythagoreanTriple.isPrimitiveClassified_of_coprime_of_odd_of_pos"
+    },
+    {
+     "module": "Mathlib.NumberTheory.RatFunc.Ostrowski",
+     "full_name": "RatFunc.exists_zpow_uniformizingPolynomial"
+    },
+    {
+     "module": "Mathlib.Order.BooleanAlgebra.Set",
+     "full_name": "Set.sdiff_sep_self"
+    },
+    {
+     "module": "Mathlib.Order.CompleteLattice.Basic",
+     "full_name": "sSup_empty"
+    },
+    {
+     "module": "Mathlib.Order.Completion",
+     "full_name": "DedekindCut.principalEmbedding_trans_factorEmbedding"
+    },
+    {
+     "module": "Mathlib.Order.Cover",
+     "full_name": "covBy_iff_Ioo_eq"
+    },
+    {
+     "module": "Mathlib.Order.Filter.AtTopBot.Tendsto",
+     "full_name": "Filter.OrderTop.atTop_eq"
+    },
+    {
+     "module": "Mathlib.Order.Heyting.Basic",
+     "full_name": "compl_sup_distrib"
+    },
+    {
+     "module": "Mathlib.Order.Interval.Finset.Defs",
+     "full_name": "WithTop.top_mem_insertTop"
+    },
+    {
+     "module": "Mathlib.Order.Interval.Set.UnorderedInterval",
+     "full_name": "Set.uIoo_of_lt"
+    },
+    {
+     "module": "Mathlib.Order.SuccPred.Relation",
+     "full_name": "reflTransGen_of_succ_of_ge"
+    },
+    {
+     "module": "Mathlib.Probability.Independence.Process.HasIndepIncrements.Basic",
+     "full_name": "ProbabilityTheory.HasIndepIncrements.of_nat"
+    },
+    {
+     "module": "Mathlib.RingTheory.Coalgebra.Hom",
+     "full_name": "CoalgHom.coe_fn_injective"
+    },
+    {
+     "module": "Mathlib.RingTheory.Depth.Rees",
+     "full_name": "smul_top_quotSMulTop_ne_top_of_smul_top_ne_top"
+    },
+    {
+     "module": "Mathlib.RingTheory.Flat.Basic",
+     "full_name": "IsSMulRegular.of_flat"
+    },
+    {
+     "module": "Mathlib.RingTheory.FractionalIdeal.Operations",
+     "full_name": "FractionalIdeal.coeIdeal_ne_zero"
+    },
+    {
+     "module": "Mathlib.RingTheory.FreeCommRing",
+     "full_name": "FreeRing.coe_eq"
+    },
+    {
+     "module": "Mathlib.RingTheory.GradedAlgebra.Homogeneous.Ideal",
+     "full_name": "HomogeneousIdeal.mem_irrelevant_of_mem"
+    },
+    {
+     "module": "Mathlib.RingTheory.HahnSeries.Addition",
+     "full_name": "HahnSeries.order_lt_order_of_eq_add_single"
+    },
+    {
+     "module": "Mathlib.RingTheory.Idempotents",
+     "full_name": "CompleteOrthogonalIdempotents.of_subsingleton"
+    },
+    {
+     "module": "Mathlib.RingTheory.Perfection",
+     "full_name": "Perfection.coeffMonoidHom_iterate_powMonoidHom'"
+    },
+    {
+     "module": "Mathlib.RingTheory.Perfectoid.FontaineTheta",
+     "full_name": "WittVector.mk_fontaineTheta"
+    },
+    {
+     "module": "Mathlib.RingTheory.Polynomial.ShiftedLegendre",
+     "full_name": "Polynomial.coeff_shiftedLegendre"
+    },
+    {
+     "module": "Mathlib.SetTheory.Cardinal.Aleph",
+     "full_name": "Cardinal.aleph_add_one"
+    },
+    {
+     "module": "Mathlib.SetTheory.Cardinal.Aleph",
+     "full_name": "Cardinal.lift_eq_aleph_ofNat"
+    },
+    {
+     "module": "Mathlib.SetTheory.Cardinal.NatCard",
+     "full_name": "Set.Finite.ecard_lt_ecard"
+    },
+    {
+     "module": "Mathlib.Topology.Compactness.SigmaCompact",
+     "full_name": "CompactExhaustion.iUnion_eq"
+    },
+    {
+     "module": "Mathlib.Topology.Compactness.SigmaCompact",
+     "full_name": "countable_cover_nhds_of_sigmaCompact"
+    },
+    {
+     "module": "Mathlib.Topology.Constructions",
+     "full_name": "Pi.continuous_postcomp"
+    },
+    {
+     "module": "Mathlib.Topology.DenseEmbedding",
+     "full_name": "IsDenseEmbedding.isEmbedding"
+    },
+    {
+     "module": "Mathlib.Topology.EMetricSpace.Defs",
+     "full_name": "Subtype.image_closedEBall"
+    },
+    {
+     "module": "Mathlib.Topology.Maps.Basic",
+     "full_name": "Topology.isCoinducing_iff"
+    },
+    {
+     "module": "Mathlib.Topology.MetricSpace.Thickening",
+     "full_name": "Metric.cthickening_subset_of_subset"
+    },
+    {
+     "module": "Mathlib.Topology.Order.LeftRight",
+     "full_name": "nhdsWithin_Ici_neBot"
+    },
+    {
+     "module": "Mathlib.Topology.Separation.Hausdorff",
+     "full_name": "ContinuousAt.ne_iff_eventually_ne"
+    },
+    {
+     "module": "Mathlib.Topology.UniformSpace.UniformApproximation",
+     "full_name": "tendsto_comp_of_locally_uniform_limit_within"
+    }
+   ]
+  }
+ },
+ "sha256": "b722d13e801ddadc92e0ab751ff77b8974944a3e68dd6857122f9a8ec3fb0c18"
+}

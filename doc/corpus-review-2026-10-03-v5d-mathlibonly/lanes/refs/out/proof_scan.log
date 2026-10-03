@@ -1,0 +1,53 @@
+ok rows 185361 kernel 185361 stmt 185361 11 s
+rows 20038 48 s
+rows 40009 87 s
+rows 60067 130 s
+rows 80010 176 s
+rows 100025 205 s
+rows 120058 244 s
+rows 140056 286 s
+rows 160023 334 s
+rows 180003 383 s
+{
+ "view_kind": {
+  "term": 689125,
+  "field_notation": 265386,
+  "notation": 249388,
+  "label": 14668,
+  "leading_dot": 6852,
+  "option": 1323,
+  "auxlocal": 826,
+  "alias": 69,
+  "skipped:const-null:option": 5,
+  "none:auxlocal:binder": 5,
+  "none:term:binder": 5
+ },
+ "item3_text_category": {
+  "exact|term": 381123,
+  "dotted_suffix|term": 313193,
+  "field_piece|term": 226034,
+  "field_piece_NOT_suffix|term": 39352,
+  "notation_token|term": 16997,
+  "leading_dot|term": 6902,
+  "root_prefixed|term": 1144,
+  "exact|syntax": 439,
+  "dotted_suffix|syntax": 351,
+  "NONE|term": 68,
+  "root_prefixed|syntax": 1,
+  "NONE|syntax": 1
+ },
+ "item5": {
+  "rfl_text:elsewhere|term|term": 28404,
+  "structure_field_occ(prov field)|field|label": 8741,
+  "case_alternative_label|term|label": 5927,
+  "const_occ_at_a_local_name|term|field_notation": 392,
+  "rfl_text:in_rcases_pattern|term|term": 91,
+  "const_occ_at_a_local_name|term|term": 12,
+  "rfl_text:elsewhere|term|label": 12,
+  "rfl_text:elsewhere|syntax|term": 9,
+  "assign_label_after_(|term|option": 7,
+  "rfl_text:elsewhere|term|field_notation": 6,
+  "assign_label_after_,|term|term": 2
+ }
+}
+397.59 s, 927096 KB

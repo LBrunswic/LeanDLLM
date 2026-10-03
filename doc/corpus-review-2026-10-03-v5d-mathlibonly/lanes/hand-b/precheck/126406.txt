@@ -1,0 +1,12 @@
+# row 126406  Matrix.SpecialLinearGroup.map_intCast_inj  [ok / alpha]  module Mathlib.LinearAlgebra.Matrix.SpecialLinearGroup
+CHECK record: {"const": 343695, "err": "", "raw": "", "status": "alpha", "t": "check"}
+RENDER record form=stmt level=0 status=alpha tries=[[0, 'alpha']] err=''
+STMT len=266 ↑=0 @=0 ⋯=0 ✝=0 sorry=False «=0 _scmdb=False
+STMT-UNCOVERED identifiers: []
+ALIGN src_lines=2 proof_lines=2 shifted_lines=0 renames={}
+  renames not in `renamed` (header parameters): {}
+  whitespace-only lines in proof: 0
+PROOF-UNCOVERED identifiers (0):
+OCC-NAME flagged (1) of 2 const occs:
+   27-33 'eq_iff' -> Function.Injective.eq_iff  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'p_intCast_injective.eq_iff'»
+PREMISES 2; named by a proof occurrence 2; not named in the text: []

@@ -1,0 +1,1 @@
+aux_proof_not_standalone missing-constant kinds: {'_auto_N': 80, 'private _simp_N': 23, 'private _proof_N': 2, 'congr_simp': 1, 'private _auto_N': 1} unparsed: 0

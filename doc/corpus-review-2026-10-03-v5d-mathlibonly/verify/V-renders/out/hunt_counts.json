@@ -1,0 +1,17 @@
+{
+ "defeq": {
+  "n": 6841,
+  "has_source": 6841,
+  "H": 2078,
+  "heads_omitted": 1891,
+  "srcnamed": 98
+ },
+ "ctrl": {
+  "n": 3000,
+  "has_source": 3000,
+  "H": 398,
+  "heads_omitted": 235,
+  "H_types": 0,
+  "srcnamed": 6
+ }
+}

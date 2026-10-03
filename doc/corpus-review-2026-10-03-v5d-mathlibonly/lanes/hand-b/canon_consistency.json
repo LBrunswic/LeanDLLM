@@ -1,0 +1,18 @@
+{
+ "n_ok_rows": 86,
+ "xh_split_violations": {
+  "125852": [
+   [
+    "x₆",
+    "is_prop",
+    140
+   ]
+  ]
+ },
+ "statement_numbering_gaps": {
+  "215627": [
+   "x missing [3] (max 4)"
+  ]
+ },
+ "rows_with_header_renames_absent_from_renamed": 48
+}

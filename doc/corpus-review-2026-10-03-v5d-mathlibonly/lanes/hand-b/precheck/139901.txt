@@ -1,0 +1,30 @@
+# row 139901  MeasureTheory.upcrossingsBefore_eq_sum  [ok / alpha]  module Mathlib.Probability.Martingale.Upcrossing
+CHECK record: {"const": 362952, "err": "", "raw": "", "status": "alpha", "t": "check"}
+RENDER record form=stmt level=0 status=alpha tries=[[0, 'alpha']] err=''
+STMT len=259 ↑=0 @=0 ⋯=0 ✝=0 sorry=False «=0 _scmdb=False
+STMT-UNCOVERED identifiers: []
+ALIGN src_lines=23 proof_lines=23 shifted_lines=0 renames={'hN': 'h₁', 'N': 'x₄', 'f': 'x₃', 'ω': 'x₅', 'hab': 'h₀', 'h₁': 'h₂', 'k': 'x₈', 'a': 'x₁', 'b': 'x₂', 'n': 'x₉', 'hk': 'h₃', 'h₂': 'h₄'}
+  renames not in `renamed` (header parameters): {'N': 'x₄', 'f': 'x₃', 'ω': 'x₅', 'hab': 'h₀', 'a': 'x₁', 'b': 'x₂'}
+  whitespace-only lines in proof: 0
+PROOF-UNCOVERED identifiers (1):
+   _@78  «nset.sum_Ico_consecutive _ (Nat.succ_le_succ zero_l»
+OCC-NAME flagged (17) of 53 const occs:
+   8-28 'by_cases h₁ : x₄ = 0' -> dite  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«':= by\n  by_cases h₁ : x₄ = 0\n  · simp [h₁]\n  rw '»
+   175-311 '∀ x₈ ∈ Finset.Ico 1 (upcrossingsBefore x₁ x₂ x₃ x₄ x₅ + 1),\n      {x₉ : ℕ | upperCrossingTime x₁ x₂ x₃ x₄ x₉ x₅ < x₄}.indicator 1 x₈ = 1' -> Membership.mem  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«'₅ h₀))]\n  have h₂ : ∀ x₈ ∈ Finset.Ico 1 (upcrossingsBefore x₁ x₂ x₃ x₄ x₅ + 1),\n      {x₉ : ℕ | upperCrossingTime x₁ x₂ x₃ x₄ x₉ x₅ < x₄}.indicator 1 x₈ = 1 := by\n    rintro x₈'»
+   241-292 '{x₉ : ℕ | upperCrossingTime x₁ x₂ x₃ x₄ x₉ x₅ < x₄}' -> Set.ofPred  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«'₃ x₄ x₅ + 1),\n      {x₉ : ℕ | upperCrossingTime x₁ x₂ x₃ x₄ x₉ x₅ < x₄}.indicator 1 x₈ = 1 '»
+   247-248 'ℕ' -> Nat  ['TEXT≠NAME', 'prov=term kind=termℕ original=True']  ctx=«'₅ + 1),\n      {x₉ : ℕ | upperCrossingTime'»
+   247-248 'ℕ' -> Nat  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«'₅ + 1),\n      {x₉ : ℕ | upperCrossingTime'»
+   293-302 'indicator' -> Set.indicator  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'₂ x₃ x₄ x₉ x₅ < x₄}.indicator 1 x₈ = 1 := by\n    '»
+   475-476 '2' -> Iff.mpr  ['TEXT≠NAME', 'prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'Before (zero_lt_iff.2 h₁) h₀\n        (Nat'»
+   509-510 '1' -> Iff.mp  ['TEXT≠NAME', 'prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'   (Nat.lt_succ_iff.1 h₃.2)\n  have h₄ : ∀'»
+   514-515 '2' -> And.right  ['TEXT≠NAME', 'prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'at.lt_succ_iff.1 h₃.2)\n  have h₄ : ∀ x₈ ∈'»
+   529-672 '∀ x₈ ∈ Finset.Ico (upcrossingsBefore x₁ x₂ x₃ x₄ x₅ + 1) (x₄ + 1),\n      {x₉ : ℕ | upperCrossingTime x₁ x₂ x₃ x₄ x₉ x₅ < x₄}.indicator 1 x₈ = 0' -> Membership.mem  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«'1 h₃.2)\n  have h₄ : ∀ x₈ ∈ Finset.Ico (upcrossingsBefore x₁ x₂ x₃ x₄ x₅ + 1) (x₄ + 1),\n      {x₉ : ℕ | upperCrossingTime x₁ x₂ x₃ x₄ x₉ x₅ < x₄}.indicator 1 x₈ = 0 := by\n    rintro x₈'»
+   602-653 '{x₉ : ℕ | upperCrossingTime x₁ x₂ x₃ x₄ x₉ x₅ < x₄}' -> Set.ofPred  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«' 1) (x₄ + 1),\n      {x₉ : ℕ | upperCrossingTime x₁ x₂ x₃ x₄ x₉ x₅ < x₄}.indicator 1 x₈ = 0 '»
+   608-609 'ℕ' -> Nat  ['TEXT≠NAME', 'prov=term kind=termℕ original=True']  ctx=«'₄ + 1),\n      {x₉ : ℕ | upperCrossingTime'»
+   608-609 'ℕ' -> Nat  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«'₄ + 1),\n      {x₉ : ℕ | upperCrossingTime'»
+   654-663 'indicator' -> Set.indicator  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'₂ x₃ x₄ x₉ x₅ < x₄}.indicator 1 x₈ = 0 := by\n    '»
+   880-881 '1' -> And.left  ['TEXT≠NAME', 'prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'ingsBefore_lt h₀ h₃.1).symm.le\n  rw [Fins'»
+   883-887 'symm' -> Eq.symm  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'sBefore_lt h₀ h₃.1).symm.le\n  rw [Finset.sum'»
+   888-890 'le' -> Eq.le  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'re_lt h₀ h₃.1).symm.le\n  rw [Finset.sum_co'»
+OVERLAPPING const occ spans: [((175, 311, 'Membership.mem'), (182, 192, 'Finset.Ico')), ((241, 292, 'Set.ofPred'), (247, 248, 'Nat')), ((247, 248, 'Nat'), (247, 248, 'Nat')), ((529, 672, 'Membership.mem'), (536, 546, 'Finset.Ico')), ((602, 653, 'Set.ofPred'), (608, 609, 'Nat')), ((608, 609, 'Nat'), (608, 609, 'Nat'))]
+PREMISES 43; named by a proof occurrence 23; not named in the text: ['Eq.refl', 'Eq.trans', 'Finset.Ico_eq_empty_of_le', 'Finset.sum_const_zero', "MeasureTheory.upcrossingsBefore_zero'", 'Set.mem_empty_iff_false', 'Std.le_refl', 'congr', 'congrArg', 'congrFun', "congrFun'", 'eq_false', 'eq_self', 'eq_true', 'funext', 'not_false_eq_true', 'not_lt_zero', 'of_eq_true', 'propext', 'zero_add']

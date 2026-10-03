@@ -1,0 +1,100 @@
+{'rows_scanned': 64105, 'denoting_in_alt_without_arrow': 12}
+--- 16657 matched ArchimedeanClass.FiniteResidueField.mk_ratCast | Rat.div term | alt: '| div n d hd'
+    := by
+      change mk (FiniteElement.mk ..) = _
+      cases q with | div n d hd
+      rw [← mul_left_inj' (c := ↑d) (mod_cast hd), ← map_natCast mk d, ← map_mul,
+     
+--- 43160 matched CategoryTheory.MorphismProperty.strictMap_multiplicativeClosure_le | CategoryTheory.MorphismProperty.strictMap.map term | alt: '| map hf'
+    := by
+      intro _ _ f hf
+      induction hf with | map hf
+      induction hf with
+      | of f hf => exact le_multiplicativeClosure _ _ ⟨hf⟩
+      | 
+--- 61564 matched Computation.eq_thinkN | Nat.zero term | alt: '| zero'
+    := by
+      induction n generalizing s with | zero | succ n IH <;>
+      induction s using recOn with | pure a' | think s
+      · rw [← eq
+--- 61564 matched Computation.eq_thinkN | Nat.succ term | alt: '| succ n IH'
+    := by
+      induction n generalizing s with | zero | succ n IH <;>
+      induction s using recOn with | pure a' | think s
+      · rw [← eq_of_pure_mem
+--- 61629 matched Computation.of_results_bind | Nat.zero term | alt: '| zero'
+    := by
+      induction k generalizing s with | zero | succ n IH <;>
+      induction s using recOn with intro h | pure a | think s'
+      · 
+--- 61629 matched Computation.of_results_bind | Nat.succ term | alt: '| succ n IH'
+    := by
+      induction k generalizing s with | zero | succ n IH <;>
+      induction s using recOn with intro h | pure a | think s'
+      · simp only [r
+--- 157904 matched ONote.fundamentalSequence_has_prop | ONote.oadd term | alt: '| oadd a m b iha ihb'
+    := by
+      induction o with
+      | zero => exact rfl
+      | oadd a m b iha ihb
+      rw [fundamentalSequence]
+      rcases e : b.fundamentalSequence with (⟨_ | b'⟩ | 
+--- 169653 matched Polynomial.quo_mul_pow_add_sum_rem_mul_pow_unique | Fin.snoc term | alt: '| snoc rs₁ r₁'
+    := by
+      induction n generalizing q₁ q₂ with
+      | zero => exact ⟨by simpa using hf, funext Fin.rec0⟩
+      | succ n ih =>
+        cases r₁ using Fin.snocCases with | snoc rs₁ r₁
+        cases r₂ using Fin.snocCases with | snoc rs₂ r₂
+        simp only [Fin.sum_univ
+--- 169653 matched Polynomial.quo_mul_pow_add_sum_rem_mul_pow_unique | Fin.snoc term | alt: '| snoc rs₂ r₂'
+      induction n generalizing q₁ q₂ with
+      | zero => exact ⟨by simpa using hf, funext Fin.rec0⟩
+      | succ n ih =>
+        cases r₁ using Fin.snocCases with | snoc rs₁ r₁
+        cases r₂ using Fin.snocCases with | snoc rs₂ r₂
+        simp only [Fin.sum_univ_castSucc, Fin.snoc_castSucc,
+          Fin.val_castSucc
+--- 197645 matched SimpleGraph.Walk.dropLast_support_concat | SimpleGraph.Walk.cons term | alt: '| cons h p'
+    := by
+      cases p with | nil => rfl | cons h p
+      have ⟨_, _, _, hp⟩ := p.exists_cons_eq_concat h
+      simp [hp]
+    
+    @[deprecated dro
+--- 198054 matched SimpleGraph.Walk.support_tail_perm_support_dropLast | SimpleGraph.Walk.cons term | alt: '| cons h p'
+    := by
+      cases p with | nil => rfl | cons h p
+      grw [← List.perm_cons u, List.perm_comm, ← List.perm_append_singleton,
+        co
+--- 198066 matched SimpleGraph.Walk.tail_support_perm_dropLast_support | SimpleGraph.Walk.cons term | alt: '| cons h p'
+    := by
+      cases p with | nil => rfl | cons h p
+      simpa using support_tail_perm_support_dropLast <| p.cons h
+    
+    end Walk
+    
+    end Sim
+	Command being timed: "systemd-run --user --scope -q -p MemoryMax=6G -p MemorySwapMax=0 nice -n 15 ionice -c2 -n7 env PYTHONNOUSERSITE=1 /home/maxbrain/miniconda3/envs/scmd/bin/python scripts/s7b_alts.py"
+	User time (seconds): 101.39
+	System time (seconds): 3.44
+	Percent of CPU this job got: 77%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 2:14.55
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2773440
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 806318
+	Voluntary context switches: 5086
+	Involuntary context switches: 3461
+	Swaps: 0
+	File system inputs: 485272
+	File system outputs: 24
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

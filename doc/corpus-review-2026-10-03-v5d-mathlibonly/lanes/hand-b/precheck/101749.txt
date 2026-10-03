@@ -1,0 +1,12 @@
+# row 101749  HurwitzZeta.differentiableAt_hurwitzZeta_sub_one_div  [ok / alpha]  module Mathlib.NumberTheory.LSeries.HurwitzZeta
+CHECK record: {"const": 226126, "err": "", "raw": "", "status": "alpha", "t": "check"}
+RENDER record form=stmt level=0 status=alpha tries=[[0, 'alpha']] err=''
+STMT len=131 ↑=0 @=0 ⋯=0 ✝=0 sorry=False «=0 _scmdb=False
+STMT-UNCOVERED identifiers: []
+ALIGN src_lines=3 proof_lines=3 shifted_lines=0 renames={'a': 'x₀'}
+  renames not in `renamed` (header parameters): {'a': 'x₀'}
+  whitespace-only lines in proof: 0
+PROOF-UNCOVERED identifiers (0):
+OCC-NAME flagged (1) of 5 const occs:
+   110-113 'add' -> DifferentiableAt.add  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'ven_sub_one_div x₀).add (differentiable_hur'»
+PREMISES 7; named by a proof occurrence 4; not named in the text: ['congrArg', "congrFun'", 'funext']

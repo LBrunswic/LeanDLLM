@@ -1,0 +1,15 @@
+# row 138970  MeasureTheory.measure_union_congr_of_subset  [ok / alpha]  module Mathlib.MeasureTheory.Measure.MeasureSpace
+CHECK record: {"const": 361868, "err": "", "raw": "", "status": "alpha", "t": "check"}
+RENDER record form=stmt level=0 status=alpha tries=[[0, 'alpha']] err=''
+STMT len=202 ↑=0 @=0 ⋯=0 ✝=0 sorry=False «=0 _scmdb=False
+STMT-UNCOVERED identifiers: []
+ALIGN src_lines=3 proof_lines=3 shifted_lines=0 renames={'ht': 'h₂', 'hs': 'h₀', 'htμ': 'h₃', 'hsμ': 'h₁'}
+  renames not in `renamed` (header parameters): {'ht': 'h₂', 'hs': 'h₀', 'htμ': 'h₃', 'hsμ': 'h₁'}
+  whitespace-only lines in proof: 0
+PROOF-UNCOVERED identifiers (0):
+OCC-NAME flagged (4) of 9 const occs:
+   103-104 '2' -> Iff.mpr  ['TEXT≠NAME', 'prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'t (Bool.forall_bool.2 ⟨h₂, h₀⟩) (Bool.for'»
+   105-113 '⟨h₂, h₀⟩' -> And.intro  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«'(Bool.forall_bool.2 ⟨h₂, h₀⟩) (Bool.forall_bool.'»
+   133-134 '2' -> Iff.mpr  ['TEXT≠NAME', 'prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«') (Bool.forall_bool.2 ⟨h₃, h₁⟩)'»
+   135-143 '⟨h₃, h₁⟩' -> And.intro  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«'(Bool.forall_bool.2 ⟨h₃, h₁⟩)'»
+PREMISES 5; named by a proof occurrence 4; not named in the text: ['congrArg']

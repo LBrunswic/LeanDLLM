@@ -1,0 +1,1192 @@
+{
+ "rnd06": {
+  "stmt_mismatch": [
+   {
+    "c": 4765,
+    "form": "stmt",
+    "name": "AddConstMapClass.map_add_ofNat",
+    "nodiff": true,
+    "err": "(no structural difference found)",
+    "mdata": [
+     "[[[[\"s\",\"noindex\"]],\"bool\",true]]",
+     "[[[[\"s\",\"noindex\"]],\"bool\",true]]"
+    ],
+    "n_mdata": 2
+   },
+   {
+    "c": 4766,
+    "form": "stmt",
+    "name": "AddConstMapClass.map_add_ofNat'",
+    "nodiff": true,
+    "err": "(no structural difference found)",
+    "mdata": [
+     "[[[[\"s\",\"noindex\"]],\"bool\",true]]",
+     "[[[[\"s\",\"noindex\"]],\"bool\",true]]"
+    ],
+    "n_mdata": 2
+   },
+   {
+    "c": 4780,
+    "form": "stmt",
+    "name": "AddConstMapClass.map_ofNat",
+    "nodiff": true,
+    "err": "(no structural difference found)",
+    "mdata": [
+     "[[[[\"s\",\"noindex\"]],\"bool\",true]]",
+     "[[[[\"s\",\"noindex\"]],\"bool\",true]]"
+    ],
+    "n_mdata": 2
+   },
+   {
+    "c": 4781,
+    "form": "stmt",
+    "name": "AddConstMapClass.map_ofNat'",
+    "nodiff": true,
+    "err": "(no structural difference found)",
+    "mdata": [
+     "[[[[\"s\",\"noindex\"]],\"bool\",true]]",
+     "[[[[\"s\",\"noindex\"]],\"bool\",true]]"
+    ],
+    "n_mdata": 2
+   },
+   {
+    "c": 4782,
+    "form": "stmt",
+    "name": "AddConstMapClass.map_ofNat_add",
+    "nodiff": true,
+    "err": "(no structural difference found)",
+    "mdata": [
+     "[[[[\"s\",\"noindex\"]],\"bool\",true]]",
+     "[[[[\"s\",\"noindex\"]],\"bool\",true]]"
+    ],
+    "n_mdata": 2
+   },
+   {
+    "c": 4783,
+    "form": "stmt",
+    "name": "AddConstMapClass.map_ofNat_add'",
+    "nodiff": true,
+    "err": "(no structural difference found)",
+    "mdata": [
+     "[[[[\"s\",\"noindex\"]],\"bool\",true]]",
+     "[[[[\"s\",\"noindex\"]],\"bool\",true]]"
+    ],
+    "n_mdata": 2
+   },
+   {
+    "c": 4791,
+    "form": "stmt",
+    "name": "AddConstMapClass.map_sub_ofNat'",
+    "nodiff": true,
+    "err": "(no structural difference found)",
+    "mdata": [
+     "[[[[\"s\",\"noindex\"]],\"bool\",true]]",
+     "[[[[\"s\",\"noindex\"]],\"bool\",true]]"
+    ],
+    "n_mdata": 2
+   },
+   {
+    "c": 28612,
+    "form": "stmt",
+    "name": "AlgebraicClosure.Monics.map_eq_prod",
+    "nodiff": false,
+    "err": "AlgebraicClosure.{u} #2  ≠  (Ideal.instHasQuotient.{u} (MvPolynomial.{u, u} (AlgebraicClosure.Vars.{u} #2 #1) #2 ((Field.toSemifield.{u} #2 #1).1)) (AddMonoidAlgebra.ring.{u, u} #2 (Finsupp.{u, 0} (Al",
+    "mdata": [],
+    "n_mdata": 0
+   },
+   {
+    "c": 30762,
+    "form": "stmt",
+    "name": "AlgebraicGeometry.ProjIsoSpecTopComponent.ToSpec.preimage_basicOpen",
+    "nodiff": false,
+    "err": "ProjectiveSpectrum.{u_1, u_2} #8 #7 #6 #5 #4.1 #3 #2  ≠  ((((AlgebraicGeometry.Proj.toLocallyRingedSpace.{u_1, u_2} #8 #7 #6 #5 #4 #3 #2).1).1).1).1",
+    "mdata": [],
+    "n_mdata": 0
+   },
+   {
+    "c": 30775,
+    "form": "stmt",
+    "name": "AlgebraicGeometry.ProjIsoSpecTopComponent.toSpec_preimage_basicOpen",
+    "nodiff": false,
+    "err": "ProjectiveSpectrum.{u_1, u_2} #8 #7 #6 #5 #4.1 #3 #2  ≠  ((((AlgebraicGeometry.Proj.toLocallyRingedSpace.{u_1, u_2} #8 #7 #6 #5 #4 #3 #2).1).1).1).1",
+    "mdata": [],
+    "n_mdata": 0
+   },
+   {
+    "c": 89402,
+    "form": "stmt",
+    "name": "CategoryTheory.Limits.CoproductsFromFiniteFiltered.finiteSubcoproductsCocone_ι_app_eq_sum",
+    "nodiff": false,
+    "err": "(CategoryTheory.Limits.CoproductsFromFiniteFiltered.liftToFinsetObj.{w, v, u} #8 #7 #4 #5 (CategoryTheory.Discrete.functor.{v, w, u} #8 #7 #4 #2)).1  ≠  CategoryTheory.Limits.sigmaObj.{w, v, u} (Subty",
+    "mdata": [],
+    "n_mdata": 0
+   },
+   {
+    "c": 146364,
+    "form": "stmt",
+    "name": "Complex.cpow_ofNat_inv_pow",
+    "nodiff": true,
+    "err": "(no structural difference found)",
+    "mdata": [
+     "[[[[\"s\",\"noindex\"]],\"bool\",true]]",
+     "[[[[\"s\",\"noindex\"]],\"bool\",true]]"
+    ],
+    "n_mdata": 2
+   },
+   {
+    "c": 147494,
+    "form": "stmt",
+    "name": "Complex.pow_cpow_ofNat_inv",
+    "nodiff": true,
+    "err": "(no structural difference found)",
+    "mdata": [
+     "[[[[\"s\",\"noindex\"]],\"bool\",true]]"
+    ],
+    "n_mdata": 1
+   },
+   {
+    "c": 336102,
+    "form": "stmt",
+    "name": "Mathlib.Tactic.Algebra.neg_ofNat_smul",
+    "nodiff": true,
+    "err": "(no structural difference found)",
+    "mdata": [
+     "[[[[\"s\",\"noindex\"]],\"bool\",true]]",
+     "[[[[\"s\",\"noindex\"]],\"bool\",true]]"
+    ],
+    "n_mdata": 2
+   },
+   {
+    "c": 336112,
+    "form": "stmt",
+    "name": "Mathlib.Tactic.Algebra.rat_ofNat_smul_1",
+    "nodiff": true,
+    "err": "(no structural difference found)",
+    "mdata": [
+     "[[[[\"s\",\"noindex\"]],\"bool\",true]]",
+     "[[[[\"s\",\"noindex\"]],\"bool\",true]]"
+    ],
+    "n_mdata": 2
+   },
+   {
+    "c": 336113,
+    "form": "stmt",
+    "name": "Mathlib.Tactic.Algebra.rat_ofNat_smul_2",
+    "nodiff": true,
+    "err": "(no structural difference found)",
+    "mdata": [
+     "[[[[\"s\",\"noindex\"]],\"bool\",true]]",
+     "[[[[\"s\",\"noindex\"]],\"bool\",true]]",
+     "[[[[\"s\",\"noindex\"]],\"bool\",true]]"
+    ],
+    "n_mdata": 4
+   },
+   {
+    "c": 344352,
+    "form": "stmt",
+    "name": "Matrix.conjTranspose_inv_ofNat_smul",
+    "nodiff": true,
+    "err": "(no structural difference found)",
+    "mdata": [
+     "[[[[\"s\",\"noindex\"]],\"bool\",true]]"
+    ],
+    "n_mdata": 1
+   },
+   {
+    "c": 345986,
+    "form": "stmt",
+    "name": "Matrix.map_ofNat_star",
+    "nodiff": true,
+    "err": "(no structural difference found)",
+    "mdata": [
+     "[[[[\"s\",\"noindex\"]],\"bool\",true]]"
+    ],
+    "n_mdata": 1
+   },
+   {
+    "c": 346000,
+    "form": "stmt",
+    "name": "Matrix.map_star_eq_ofNat",
+    "nodiff": true,
+    "err": "(no structural difference found)",
+    "mdata": [
+     "[[[[\"s\",\"noindex\"]],\"bool\",true]]"
+    ],
+    "n_mdata": 1
+   },
+   {
+    "c": 384120,
+    "form": "stmt",
+    "name": "NNRat.cast_le_ofNat",
+    "nodiff": true,
+    "err": "(no structural difference found)",
+    "mdata": [
+     "[[[[\"s\",\"noindex\"]],\"bool\",true]]"
+    ],
+    "n_mdata": 1
+   },
+   {
+    "c": 384130,
+    "form": "stmt",
+    "name": "NNRat.cast_lt_ofNat",
+    "nodiff": true,
+    "err": "(no structural difference found)",
+    "mdata": [
+     "[[[[\"s\",\"noindex\"]],\"bool\",true]]"
+    ],
+    "n_mdata": 1
+   },
+   {
+    "c": 384383,
+    "form": "stmt",
+    "name": "NNRat.ofNat_le_cast",
+    "nodiff": true,
+    "err": "(no structural difference found)",
+    "mdata": [
+     "[[[[\"s\",\"noindex\"]],\"bool\",true]]"
+    ],
+    "n_mdata": 1
+   },
+   {
+    "c": 384385,
+    "form": "stmt",
+    "name": "NNRat.ofNat_lt_cast",
+    "nodiff": true,
+    "err": "(no structural difference found)",
+    "mdata": [
+     "[[[[\"s\",\"noindex\"]],\"bool\",true]]"
+    ],
+    "n_mdata": 1
+   },
+   {
+    "c": 387282,
+    "form": "stmt",
+    "name": "Nat.cast_le_ofNat",
+    "nodiff": true,
+    "err": "(no structural difference found)",
+    "mdata": [
+     "[[[[\"s\",\"noindex\"]],\"bool\",true]]"
+    ],
+    "n_mdata": 1
+   },
+   {
+    "c": 387292,
+    "form": "stmt",
+    "name": "Nat.cast_lt_ofNat",
+    "nodiff": true,
+    "err": "(no structural difference found)",
+    "mdata": [
+     "[[[[\"s\",\"noindex\"]],\"bool\",true]]"
+    ],
+    "n_mdata": 1
+   },
+   {
+    "c": 387376,
+    "form": "stmt",
+    "name": "Nat.ceil_add_ofNat",
+    "nodiff": true,
+    "err": "(no structural difference found)",
+    "mdata": [
+     "[[[[\"s\",\"noindex\"]],\"bool\",true]]",
+     "[[[[\"s\",\"noindex\"]],\"bool\",true]]"
+    ],
+    "n_mdata": 2
+   },
+   {
+    "c": 388786,
+    "form": "stmt",
+    "name": "Nat.floor_add_ofNat",
+    "nodiff": true,
+    "err": "(no structural difference found)",
+    "mdata": [
+     "[[[[\"s\",\"noindex\"]],\"bool\",true]]",
+     "[[[[\"s\",\"noindex\"]],\"bool\",true]]"
+    ],
+    "n_mdata": 2
+   },
+   {
+    "c": 390658,
+    "form": "stmt",
+    "name": "Nat.not_ofNat_le_one",
+    "nodiff": true,
+    "err": "(no structural difference found)",
+    "mdata": [
+     "[[[[\"s\",\"noindex\"]],\"bool\",true]]"
+    ],
+    "n_mdata": 1
+   },
+   {
+    "c": 390660,
+    "form": "stmt",
+    "name": "Nat.not_ofNat_lt_one",
+    "nodiff": true,
+    "err": "(no structural difference found)",
+    "mdata": [
+     "[[[[\"s\",\"noindex\"]],\"bool\",true]]"
+    ],
+    "n_mdata": 1
+   },
+   {
+    "c": 390828,
+    "form": "stmt",
+    "name": "Nat.ofNat_le",
+    "nodiff": true,
+    "err": "(no structural difference found)",
+    "mdata": [
+     "[[[[\"s\",\"noindex\"]],\"bool\",true]]",
+     "[[[[\"s\",\"noindex\"]],\"bool\",true]]"
+    ],
+    "n_mdata": 2
+   },
+   {
+    "c": 390829,
+    "form": "stmt",
+    "name": "Nat.ofNat_le_cast",
+    "nodiff": true,
+    "err": "(no structural difference found)",
+    "mdata": [
+     "[[[[\"s\",\"noindex\"]],\"bool\",true]]"
+    ],
+    "n_mdata": 1
+   },
+   {
+    "c": 390831,
+    "form": "stmt",
+    "name": "Nat.ofNat_lt",
+    "nodiff": true,
+    "err": "(no structural difference found)",
+    "mdata": [
+     "[[[[\"s\",\"noindex\"]],\"bool\",true]]",
+     "[[[[\"s\",\"noindex\"]],\"bool\",true]]"
+    ],
+    "n_mdata": 2
+   },
+   {
+    "c": 390832,
+    "form": "stmt",
+    "name": "Nat.ofNat_lt_cast",
+    "nodiff": true,
+    "err": "(no structural difference found)",
+    "mdata": [
+     "[[[[\"s\",\"noindex\"]],\"bool\",true]]"
+    ],
+    "n_mdata": 1
+   },
+   {
+    "c": 390834,
+    "form": "stmt",
+    "name": "Nat.ofNat_nonneg",
+    "nodiff": true,
+    "err": "(no structural difference found)",
+    "mdata": [
+     "[[[[\"s\",\"noindex\"]],\"bool\",true]]"
+    ],
+    "n_mdata": 1
+   },
+   {
+    "c": 390836,
+    "form": "stmt",
+    "name": "Nat.ofNat_nonneg'",
+    "nodiff": true,
+    "err": "(no structural difference found)",
+    "mdata": [
+     "[[[[\"s\",\"noindex\"]],\"bool\",true]]"
+    ],
+    "n_mdata": 1
+   },
+   {
+    "c": 390839,
+    "form": "stmt",
+    "name": "Nat.ofNat_pos",
+    "nodiff": true,
+    "err": "(no structural difference found)",
+    "mdata": [
+     "[[[[\"s\",\"noindex\"]],\"bool\",true]]"
+    ],
+    "n_mdata": 1
+   },
+   {
+    "c": 390841,
+    "form": "stmt",
+    "name": "Nat.ofNat_pos'",
+    "nodiff": true,
+    "err": "(no structural difference found)",
+    "mdata": [
+     "[[[[\"s\",\"noindex\"]],\"bool\",true]]"
+    ],
+    "n_mdata": 1
+   },
+   {
+    "c": 390871,
+    "form": "stmt",
+    "name": "Nat.one_le_ofNat",
+    "nodiff": true,
+    "err": "(no structural difference found)",
+    "mdata": [
+     "[[[[\"s\",\"noindex\"]],\"bool\",true]]"
+    ],
+    "n_mdata": 1
+   },
+   {
+    "c": 390884,
+    "form": "stmt",
+    "name": "Nat.one_lt_ofNat",
+    "nodiff": true,
+    "err": "(no structural difference found)",
+    "mdata": [
+     "[[[[\"s\",\"noindex\"]],\"bool\",true]]"
+    ],
+    "n_mdata": 1
+   },
+   {
+    "c": 413530,
+    "form": "stmt",
+    "name": "PadicInt.zmodRepr_natCast_ofNat",
+    "nodiff": true,
+    "err": "(no structural difference found)",
+    "mdata": [
+     "[[[[\"s\",\"noindex\"]],\"bool\",true]]",
+     "[[[[\"s\",\"noindex\"]],\"bool\",true]]",
+     "[[[[\"s\",\"noindex\"]],\"bool\",true]]"
+    ],
+    "n_mdata": 3
+   },
+   {
+    "c": 417617,
+    "form": "stmt",
+    "name": "Pi.ofNat_apply",
+    "nodiff": true,
+    "err": "(no structural difference found)",
+    "mdata": [
+     "[[[[\"s\",\"noindex\"]],\"bool\",true]]",
+     "[[[[\"s\",\"noindex\"]],\"bool\",true]]"
+    ],
+    "n_mdata": 2
+   },
+   {
+    "c": 417618,
+    "form": "stmt",
+    "name": "Pi.ofNat_def",
+    "nodiff": true,
+    "err": "(no structural difference found)",
+    "mdata": [
+     "[[[[\"s\",\"noindex\"]],\"bool\",true]]"
+    ],
+    "n_mdata": 1
+   },
+   {
+    "c": 440449,
+    "form": "stmt",
+    "name": "Quiver.Hom.unop_op'",
+    "nodiff": true,
+    "err": "(no structural difference found)",
+    "mdata": [
+     "[[[[\"s\",\"noindex\"]],\"bool\",true]]"
+    ],
+    "n_mdata": 1
+   },
+   {
+    "c": 442510,
+    "form": "stmt",
+    "name": "RCLike.norm_ofNat",
+    "nodiff": true,
+    "err": "(no structural difference found)",
+    "mdata": [
+     "[[[[\"s\",\"noindex\"]],\"bool\",true]]",
+     "[[[[\"s\",\"noindex\"]],\"bool\",true]]"
+    ],
+    "n_mdata": 2
+   },
+   {
+    "c": 623152,
+    "form": "stmt",
+    "name": "AlgebraicGeometry.StructureSheaf.exists_le_iSup_basicOpen_and_smul_eq_smul_and_eq_const",
+    "nodiff": false,
+    "err": "(AlgebraicGeometry.PrimeSpectrum.Top.{u} #12 #10).1  ≠  PrimeSpectrum.{u} #12 (CommRing.toCommSemiring.{u} #12 #10)",
+    "mdata": [],
+    "n_mdata": 0
+   },
+   {
+    "c": 733310,
+    "form": "stmt",
+    "name": "map_ofNat",
+    "nodiff": true,
+    "err": "(no structural difference found)",
+    "mdata": [
+     "[[[[\"s\",\"noindex\"]],\"bool\",true]]"
+    ],
+    "n_mdata": 1
+   },
+   {
+    "c": 743897,
+    "form": "stmt",
+    "name": "star_ofNat",
+    "nodiff": true,
+    "err": "(no structural difference found)",
+    "mdata": [
+     "[[[[\"s\",\"noindex\"]],\"bool\",true]]"
+    ],
+    "n_mdata": 1
+   }
+  ],
+  "sig_mismatch": [
+   {
+    "c": 80124,
+    "form": "sig",
+    "name": "CategoryTheory.Grothendieck.map_map_fiber",
+    "nodiff": false,
+    "err": "(Mathlib.Tactic.TermCongr.cHole.{max (succ u₂) (succ v₂)} (CategoryTheory.Cat.instQuiver.{v₂, u₂}.1 (#5.1 #2.1) (#4.1 #1.1)) (CategoryTheory.Cat.category.{v₂, u₂}.1.3 (#5.1 #2.1) (#4.1 #2.1) (#4.1 #1.",
+    "mdata": [
+     "[[[[\"s\",\"_private\"],[\"s\",\"Mathlib\"],[\"s\",\"Tactic\"],[\"s\",\"TermCongr\"],[\"n\",0],[\"s\",\"Mathlib\"],[\"s\",\"Tactic\"],[\"s\",\"TermCongr\"],[\"s\",\"congrHoleForLhsKey\"]],\"bool\",false],[[[\"s\",\"_private\"],[\"s\",\"Mathlib\"],[\"s\",\"Tactic\"],[\"s\",\"TermCongr\"],[\"n\",0],[\"s\",\"Mathlib\"],[\"s\",\"Tactic\"],[\"s\",\"TermCongr\"],[\"s\",\"congrHoleIndex\"]],\"nat\",\"21\"]]",
+     "[[[[\"s\",\"_private\"],[\"s\",\"Mathlib\"],[\"s\",\"Tactic\"],[\"s\",\"TermCongr\"],[\"n\",0],[\"s\",\"Mathlib\"],[\"s\",\"Tactic\"],[\"s\",\"TermCongr\"],[\"s\",\"congrHoleForLhsKey\"]],\"bool\",true],[[[\"s\",\"_private\"],[\"s\",\"Mathlib\"],[\"s\",\"Tactic\"],[\"s\",\"TermCongr\"],[\"n\",0],[\"s\",\"Mathlib\"],[\"s\",\"Tactic\"],[\"s\",\"TermCongr\"],[\"s\",\"congrHoleIndex\"]],\"nat\",\"18\"]]"
+    ],
+    "n_mdata": 2
+   },
+   {
+    "c": 326026,
+    "form": "sig",
+    "name": "List.lookup_cons",
+    "nodiff": true,
+    "err": "(no structural difference found)",
+    "mdata": [
+     "[[[[\"s\",\"save_info\"]],\"bool\",true]]"
+    ],
+    "n_mdata": 1
+   }
+  ],
+  "n_stmt_mismatch": 47,
+  "n_stmt_nodiff": 42,
+  "n_stmt_nodiff_with_mdata": 42,
+  "n_stmt_diff_with_mdata": 0,
+  "defeq_inst_stmt_with_mdata": {
+   "false": 6452,
+   "true": 389
+  },
+  "defeq_md_examples": [
+   [
+    7667,
+    "AddMonoid.End.ofNat_apply",
+    [
+     "[[[[\"s\",\"noindex\"]],\"bool\",true]]"
+    ]
+   ],
+   [
+    8745,
+    "AddMonoidAlgebra.toDirectSum_ofNat",
+    [
+     "[[[[\"s\",\"noindex\"]],\"bool\",true]]",
+     "[[[[\"s\",\"noindex\"]],\"bool\",true]]"
+    ]
+   ],
+   [
+    31714,
+    "AlgebraicGeometry.Scheme.Hom.ext",
+    [
+     "[[[[\"s\",\"_private\"],[\"s\",\"Mathlib\"],[\"s\",\"Tactic\"],[\"s\",\"TermCongr\"],[\"n\",0],[\"s\",\"Mathlib\"],[\"s\",\"Tactic\"],[\"s\",\"TermCongr\"],[\"s\",\"congrHoleForLhsKey\"]],\"bool\",true],[[[\"s\",\"_private\"],[\"s\",\"Mathlib\"],[\"s\",\"Tactic\"],[\"s\",\"TermCongr\"],[\"n\",0],[\"s\",\"Mathlib\"],[\"s\",\"Tactic\"],[\"s\",\"TermCongr\"],[\"s\",\"congrHoleIndex\"]],\"nat\",\"41\"]]",
+     "[[[[\"s\",\"_private\"],[\"s\",\"Mathlib\"],[\"s\",\"Tactic\"],[\"s\",\"TermCongr\"],[\"n\",0],[\"s\",\"Mathlib\"],[\"s\",\"Tactic\"],[\"s\",\"TermCongr\"],[\"s\",\"congrHoleForLhsKey\"]],\"bool\",false],[[[\"s\",\"_private\"],[\"s\",\"Mathlib\"],[\"s\",\"Tactic\"],[\"s\",\"TermCongr\"],[\"n\",0],[\"s\",\"Mathlib\"],[\"s\",\"Tactic\"],[\"s\",\"TermCongr\"],[\"s\",\"congrHoleIndex\"]],\"nat\",\"51\"]]"
+    ]
+   ],
+   [
+    39092,
+    "ArchimedeanClass.mk_ofNat",
+    [
+     "[[[[\"s\",\"noindex\"]],\"bool\",true]]"
+    ]
+   ],
+   [
+    39151,
+    "ArchimedeanClass.stdPart_ofNat",
+    [
+     "[[[[\"s\",\"noindex\"]],\"bool\",true]]"
+    ]
+   ],
+   [
+    50481,
+    "BoundedContinuousFunction.coe_ofNat",
+    [
+     "[[[[\"s\",\"noindex\"]],\"bool\",true]]",
+     "[[[[\"s\",\"noindex\"]],\"bool\",true]]"
+    ]
+   ],
+   [
+    53800,
+    "CFC.abs_ofNat",
+    [
+     "[[[[\"s\",\"noindex\"]],\"bool\",true]]"
+    ]
+   ],
+   [
+    55214,
+    "Cardinal.aleph0_add_ofNat",
+    [
+     "[[[[\"s\",\"noindex\"]],\"bool\",true]]"
+    ]
+   ],
+   [
+    55252,
+    "Cardinal.aleph0_mul_ofNat",
+    [
+     "[[[[\"s\",\"noindex\"]],\"bool\",true]]"
+    ]
+   ],
+   [
+    55275,
+    "Cardinal.aleph_ofNat_eq_lift",
+    [
+     "[[[[\"s\",\"noindex\"]],\"bool\",true]]",
+     "[[[[\"s\",\"noindex\"]],\"bool\",true]]"
+    ]
+   ]
+  ],
+  "alpha_stmt_sample2000_with_mdata": {
+   "false": 1999,
+   "true": 1
+  }
+ },
+ "rnd03": {
+  "flag_counts": {
+   "sig|n": 15964,
+   "sig|H": 2144,
+   "sig|heads_omitted": 2800,
+   "stmt|n": 6841,
+   "stmt|H": 2078,
+   "stmt|heads_omitted": 1891
+  },
+  "control_alpha_served_3000": {
+   "n": 3000,
+   "H": 398,
+   "heads_omitted": 235
+  },
+  "control_examples": [
+   [
+    106302,
+    "IntermediateField.sup_toSubalgebra_of_isAlgebraic",
+    [
+     [
+      "Subtype",
+      "structure"
+     ]
+    ],
+    []
+   ],
+   [
+    231843,
+    "exists_eq_ciInf_of_not_isPredPrelimit",
+    [
+     [
+      "Exists",
+      "inductive"
+     ]
+    ],
+    [
+     [
+      "Exists",
+      "inductive"
+     ]
+    ]
+   ],
+   [
+    171139,
+    "PowerSeries.mk_one_mul_one_sub_eq_one",
+    [
+     [
+      "Unit",
+      "definition"
+     ]
+    ],
+    []
+   ],
+   [
+    118531,
+    "LinearMap.BilinForm.add_right",
+    [
+     [
+      "LinearMap",
+      "structure"
+     ]
+    ],
+    []
+   ],
+   [
+    136380,
+    "MeasureTheory.addContent_eq_add_disjointOfDiffUnion_of_subset",
+    [],
+    [
+     [
+      "LE.le",
+      "projection"
+     ]
+    ]
+   ],
+   [
+    67906,
+    "Convex.openSegment_subset",
+    [],
+    [
+     [
+      "LE.le",
+      "projection"
+     ]
+    ]
+   ],
+   [
+    62849,
+    "ContDiffWithinAt.contDiffOn'",
+    [
+     [
+      "Exists",
+      "inductive"
+     ]
+    ],
+    [
+     [
+      "Exists",
+      "inductive"
+     ]
+    ]
+   ],
+   [
+    162760,
+    "Orthonormal.inner_finsupp_eq_zero",
+    [
+     [
+      "Not",
+      "definition"
+     ]
+    ],
+    [
+     [
+      "Not",
+      "definition"
+     ]
+    ]
+   ],
+   [
+    110874,
+    "IsLocalization.localization_localization_exists_of_eq",
+    [
+     [
+      "Exists",
+      "inductive"
+     ],
+     [
+      "Subtype",
+      "structure"
+     ]
+    ],
+    [
+     [
+      "Exists",
+      "inductive"
+     ]
+    ]
+   ],
+   [
+    233638,
+    "generalized_tube_lemma'",
+    [
+     [
+      "And",
+      "structure"
+     ],
+     [
+      "Exists",
+      "inductive"
+     ]
+    ],
+    [
+     [
+      "Exists",
+      "inductive"
+     ]
+    ]
+   ],
+   [
+    202775,
+    "Subalgebra.rank_sup_eq_rank_left_mul_rank_of_free",
+    [
+     [
+      "Subtype",
+      "structure"
+     ]
+    ],
+    []
+   ],
+   [
+    239438,
+    "isLocalDiffeomorphOn_iff",
+    [
+     [
+      "Set.Elem",
+      "definition"
+     ]
+    ],
+    []
+   ],
+   [
+    154973,
+    "NonUnitalAlgHom.quasispectrum_apply_subset",
+    [],
+    [
+     [
+      "LE.le",
+      "projection"
+     ]
+    ]
+   ],
+   [
+    102540,
+    "Ideal.coe_smul_primesOver_mk_eq_map_galRestrict",
+    [
+     [
+      "Set",
+      "definition"
+     ]
+    ],
+    [
+     [
+      "AlgEquiv",
+      "structure"
+     ]
+    ]
+   ],
+   [
+    165231,
+    "PeriodPair.hasFPowerSeriesOnBall_weierstrassP",
+    [],
+    [
+     [
+      "LE.le",
+      "projection"
+     ]
+    ]
+   ],
+   [
+    88074,
+    "Finset.smul_inv_mul_opSMul_eq_mul_of_doubling_lt_three_halves",
+    [
+     [
+      "MulOpposite",
+      "definition"
+     ]
+    ],
+    []
+   ],
+   [
+    19760,
+    "BoxIntegral.Box.exists_mem_splitCenterBox",
+    [
+     [
+      "Exists",
+      "inductive"
+     ]
+    ],
+    []
+   ],
+   [
+    124512,
+    "MDifferentiable.continuous",
+    [
+     [
+      "MDifferentiable",
+      "definition"
+     ]
+    ],
+    [
+     [
+      "MDifferentiable",
+      "definition"
+     ]
+    ]
+   ],
+   [
+    59304,
+    "Complex.Gammaℝ_def",
+    [
+     [
+      "Nat",
+      "inductive"
+     ]
+    ],
+    []
+   ],
+   [
+    134204,
+    "MeasureTheory.Measure.measure_pos_of_nonempty_interior",
+    [
+     [
+      "ENNReal",
+      "definition"
+     ]
+    ],
+    []
+   ],
+   [
+    219058,
+    "WeierstrassCurve.c_relation",
+    [
+     [
+      "Nat",
+      "inductive"
+     ]
+    ],
+    []
+   ],
+   [
+    164618,
+    "Partition.subset_of_mem",
+    [],
+    [
+     [
+      "LE.le",
+      "projection"
+     ]
+    ]
+   ],
+   [
+    163916,
+    "PadicSeq.equiv_zero_of_val_eq_of_equiv_zero",
+    [
+     [
+      "IsCauSeq",
+      "definition"
+     ]
+    ],
+    []
+   ],
+   [
+    83489,
+    "FiniteGaloisIntermediateField.adjoin_val",
+    [
+     [
+      "Subtype",
+      "structure"
+     ]
+    ],
+    []
+   ],
+   [
+    190374,
+    "Set.OrdConnected.preimage_antitoneOn",
+    [
+     [
+      "Exists",
+      "inductive"
+     ]
+    ],
+    [
+     [
+      "Exists",
+      "inductive"
+     ]
+    ]
+   ],
+   [
+    81475,
+    "Filter.tendsto_cocompact_cocompact_of_norm",
+    [
+     [
+      "Exists",
+      "inductive"
+     ]
+    ],
+    []
+   ],
+   [
+    221171,
+    "WittVector.exists_eq_pow_p_mul'",
+    [
+     [
+      "Exists",
+      "inductive"
+     ]
+    ],
+    [
+     [
+      "Exists",
+      "inductive"
+     ]
+    ]
+   ],
+   [
+    13614,
+    "AlgebraicGeometry.Scheme.exists_isAffine_of_isLimit",
+    [
+     [
+      "CommRingCat",
+      "structure"
+     ],
+     [
+      "Exists",
+      "inductive"
+     ]
+    ],
+    [
+     [
+      "Exists",
+      "inductive"
+     ]
+    ]
+   ],
+   [
+    168396,
+    "Polynomial.exists_dvd_map_of_isAlgebraic",
+    [
+     [
+      "Exists",
+      "inductive"
+     ]
+    ],
+    [
+     [
+      "Exists",
+      "inductive"
+     ]
+    ]
+   ],
+   [
+    87187,
+    "Finset.not_disjoint_iff",
+    [
+     [
+      "And",
+      "structure"
+     ],
+     [
+      "Exists",
+      "inductive"
+     ]
+    ],
+    []
+   ],
+   [
+    132988,
+    "MeasureTheory.Lp.simpleFunc.toLp_toSimpleFunc",
+    [],
+    [
+     [
+      "Subtype",
+      "structure"
+     ]
+    ]
+   ],
+   [
+    223927,
+    "Chebyshev.psi_sub_theta_bounds",
+    [
+     [
+      "Nat",
+      "inductive"
+     ]
+    ],
+    []
+   ],
+   [
+    186722,
+    "SSet.hasDimensionLT_subcomplex_top_iff",
+    [
+     [
+      "Opposite",
+      "structure"
+     ],
+     [
+      "SimplexCategory",
+      "structure"
+     ]
+    ],
+    []
+   ],
+   [
+    187357,
+    "SameRay.exists_pos",
+    [
+     [
+      "Exists",
+      "inductive"
+     ]
+    ],
+    [
+     [
+      "Exists",
+      "inductive"
+     ]
+    ]
+   ],
+   [
+    168399,
+    "Polynomial.exists_eq_polynomial",
+    [
+     [
+      "Exists",
+      "inductive"
+     ]
+    ],
+    [
+     [
+      "Exists",
+      "inductive"
+     ]
+    ]
+   ],
+   [
+    220495,
+    "WithTop.isPredPrelimit_iff",
+    [
+     [
+      "Exists",
+      "inductive"
+     ]
+    ],
+    []
+   ],
+   [
+    9901,
+    "Algebra.IsAlgebraic.isTranscendenceBasis_of_le_trdeg",
+    [
+     [
+      "Subtype",
+      "structure"
+     ]
+    ],
+    []
+   ],
+   [
+    105820,
+    "IntermediateField.adjoin_zero",
+    [
+     [
+      "Set",
+      "definition"
+     ]
+    ],
+    []
+   ],
+   [
+    93650,
+    "Function.Antiperiodic.nsmul_sub_eq",
+    [
+     [
+      "Int",
+      "inductive"
+     ]
+    ],
+    []
+   ],
+   [
+    8599,
+    "AffineSubspace.wOppSide_iff_exists_right",
+    [
+     [
+      "And",
+      "structure"
+     ],
+     [
+      "Exists",
+      "inductive"
+     ]
+    ],
+    []
+   ]
+  ]
+ }
+}

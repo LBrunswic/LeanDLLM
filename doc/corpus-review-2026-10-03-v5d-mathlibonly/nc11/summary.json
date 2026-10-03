@@ -1,0 +1,26 @@
+{
+ "database_id": "258bae4d0f4e1d057e86bbacedf579c0f75c05ba05e2ff64134e086686c11316",
+ "n_rows_scanned": 254013,
+ "rows_by_status": {
+  "ok": 185361,
+  "not_written": 67199,
+  "refused": 1453
+ },
+ "n_rows_with_hits": 787,
+ "hits_by_status_part_shape": {
+  "not_written|target|UNRECORDED": 575,
+  "not_written|target|notation_front": 16,
+  "ok|proof|UNRECORDED": 74,
+  "ok|proof|aesop_rule": 6,
+  "ok|proof|by_ascription": 1,
+  "ok|proof|notation_front": 39,
+  "ok|target|UNRECORDED": 503,
+  "ok|target|autoparam_tactic": 1,
+  "ok|target|notation_front": 280,
+  "refused|target|UNRECORDED": 12,
+  "refused|target|autoparam_tactic": 1,
+  "refused|target|notation_front": 2
+ },
+ "wall_s": 1661,
+ "leandllm": "9616663fb5ecaa74d028db165db8a191a1d45e45 + UNCOMMITTED.patch (view: skip const-null option occurrences)"
+}

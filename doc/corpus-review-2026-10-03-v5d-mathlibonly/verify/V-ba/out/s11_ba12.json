@@ -1,0 +1,28 @@
+{
+ "counts": {
+  "rows": 178070,
+  "same": 12423,
+  "v5d_larger_count": 163626,
+  "v5d_only": 815902,
+  "v5c_only": 12034,
+  "v5d_only_statement": 629236
+ },
+ "v5d_only_statement_by_role": {
+  "class": 298846,
+  "definition": 155378,
+  "inductive": 78238,
+  "projection": 76140,
+  "instance": 13802,
+  "premise": 4192,
+  "constructor": 2577,
+  "recursor": 52,
+  "quot": 11
+ },
+ "v5d_only_proof_by_ref_kind": {
+  "field_notation": 179791,
+  "leading_dot": 5038,
+  "term": 1736,
+  "other": 51,
+  "alias": 50
+ }
+}

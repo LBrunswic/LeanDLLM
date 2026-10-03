@@ -1,0 +1,19 @@
+# row 140300  MeromorphicOn.eventually_codiscreteWithin_apply_ne_zero  [ok / alpha]  module Mathlib.Analysis.Meromorphic.Order
+CHECK record: {"const": 363433, "err": "", "raw": "", "status": "alpha", "t": "check"}
+RENDER record form=stmt level=0 status=alpha tries=[[0, 'alpha']] err=''
+STMT len=271 ↑=0 @=0 ⋯=0 ✝=0 sorry=False «=0 _scmdb=False
+STMT-UNCOVERED identifiers: []
+ALIGN src_lines=6 proof_lines=6 shifted_lines=0 renames={'x': 'x₆', 'hx': 'h₂', 'hf': 'h₀', "h'f": 'h₁', 'y': 'x₇', 'hy': 'h₃'}
+  renames not in `renamed` (header parameters): {'hf': 'h₀', "h'f": 'h₁'}
+  whitespace-only lines in proof: 0
+PROOF-UNCOVERED identifiers (0):
+OCC-NAME flagged (7) of 11 const occs:
+   8-80 'simp_rw [eventually_iff, mem_codiscreteWithin, disjoint_principal_right]' -> Lean.Meta.Simp.Config.failIfUnchanged  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«':= by\n  simp_rw [eventually_iff, mem_codiscreteWithin, disjoint_principal_right]\n  intro x₆ h₂\n  fil'»
+   8-80 'simp_rw [eventually_iff, mem_codiscreteWithin, disjoint_principal_right]' -> Bool.false  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«':= by\n  simp_rw [eventually_iff, mem_codiscreteWithin, disjoint_principal_right]\n  intro x₆ h₂\n  fil'»
+   97-203 'filter_upwards [(meromorphicOrderAt_ne_top_iff_eventually_ne_zero (h₀ x₆ h₂)).1 (h₁ x₆ h₂)]\n    with x₇ h₃' -> Filter.mp_mem  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«'ht]\n  intro x₆ h₂\n  filter_upwards [(meromorphicOrderAt_ne_top_iff_eventually_ne_zero (h₀ x₆ h₂)).1 (h₁ x₆ h₂)]\n    with x₇ h₃\n  simp [h₃]'»
+   175-176 '1' -> Iff.mp  ['TEXT≠NAME', 'prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'ne_zero (h₀ x₆ h₂)).1 (h₁ x₆ h₂)]\n    wit'»
+   97-203 'filter_upwards [(meromorphicOrderAt_ne_top_iff_eventually_ne_zero (h₀ x₆ h₂)).1 (h₁ x₆ h₂)]\n    with x₇ h₃' -> Lean.Meta.DSimp.Config.zeta  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«'ht]\n  intro x₆ h₂\n  filter_upwards [(meromorphicOrderAt_ne_top_iff_eventually_ne_zero (h₀ x₆ h₂)).1 (h₁ x₆ h₂)]\n    with x₇ h₃\n  simp [h₃]'»
+   97-203 'filter_upwards [(meromorphicOrderAt_ne_top_iff_eventually_ne_zero (h₀ x₆ h₂)).1 (h₁ x₆ h₂)]\n    with x₇ h₃' -> Bool.false  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«'ht]\n  intro x₆ h₂\n  filter_upwards [(meromorphicOrderAt_ne_top_iff_eventually_ne_zero (h₀ x₆ h₂)).1 (h₁ x₆ h₂)]\n    with x₇ h₃\n  simp [h₃]'»
+   97-203 'filter_upwards [(meromorphicOrderAt_ne_top_iff_eventually_ne_zero (h₀ x₆ h₂)).1 (h₁ x₆ h₂)]\n    with x₇ h₃' -> Set.mem_ofPred_eq  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«'ht]\n  intro x₆ h₂\n  filter_upwards [(meromorphicOrderAt_ne_top_iff_eventually_ne_zero (h₀ x₆ h₂)).1 (h₁ x₆ h₂)]\n    with x₇ h₃\n  simp [h₃]'»
+OVERLAPPING const occ spans: [((8, 80, 'Bool.false'), (8, 80, 'Lean.Meta.Simp.Config.failIfUnchanged')), ((8, 80, 'Lean.Meta.Simp.Config.failIfUnchanged'), (17, 31, 'Filter.eventually_iff')), ((97, 203, 'Bool.false'), (97, 203, 'Filter.mp_mem')), ((97, 203, 'Filter.mp_mem'), (97, 203, 'Lean.Meta.DSimp.Config.zeta')), ((97, 203, 'Lean.Meta.DSimp.Config.zeta'), (97, 203, 'Set.mem_ofPred_eq')), ((97, 203, 'Set.mem_ofPred_eq'), (114, 162, 'meromorphicOrderAt_ne_top_iff_eventually_ne_zero'))]
+PREMISES 19; named by a proof occurrence 5; not named in the text: ['Eq.refl', 'Eq.trans', "Filter.univ_mem'", 'Set.mem_compl_iff', 'Set.mem_sdiff', 'and_false', 'congrArg', 'eq_false', 'forall_congr', 'implies_congr', 'not_false_eq_true', 'not_true_eq_false', 'of_eq_true', 'propext']

@@ -1,0 +1,15 @@
+# row 37099  CategoryTheory.Limits.biprod.lift_fst  [ok / alpha_univ]  module Mathlib.CategoryTheory.Limits.Shapes.BinaryBiproducts
+CHECK record: {"const": 94776, "err": "", "raw": "", "status": "alpha_univ", "t": "check"}
+RENDER record form=stmt level=0 status=alpha_univ tries=[[0, 'alpha_univ']] err=''
+STMT len=270 ↑=0 @=0 ⋯=0 ✝=0 sorry=False «=0 _scmdb=False
+STMT-UNCOVERED identifiers: ['uC']
+ALIGN src_lines=2 proof_lines=2 shifted_lines=0 renames={'X': 'x₂', 'Y': 'x₃'}
+  renames not in `renamed` (header parameters): {'X': 'x₂', 'Y': 'x₃'}
+  whitespace-only lines in proof: 0
+PROOF-UNCOVERED identifiers (1):
+   _@41  «oduct.isLimit x₂ x₃).fac _ ⟨WalkingPair.left⟩»
+OCC-NAME flagged (2) of 4 const occs:
+   37-40 'fac' -> CategoryTheory.Limits.IsLimit.fac  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'duct.isLimit x₂ x₃).fac _ ⟨WalkingPair.left'»
+   43-61 '⟨WalkingPair.left⟩' -> CategoryTheory.Discrete.mk  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«'sLimit x₂ x₃).fac _ ⟨WalkingPair.left⟩'»
+OVERLAPPING const occ spans: [((43, 61, 'CategoryTheory.Discrete.mk'), (44, 60, 'CategoryTheory.Limits.WalkingPair.left'))]
+PREMISES 0; named by a proof occurrence 0; not named in the text: []

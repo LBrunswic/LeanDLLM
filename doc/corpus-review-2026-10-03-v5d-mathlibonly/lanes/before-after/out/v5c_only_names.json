@@ -1,0 +1,760 @@
+{
+ "n": 53,
+ "classes": {
+  "kernel_name_differs": 53
+ },
+ "rows": [
+  {
+   "v5c_row": 20956,
+   "module": "Mathlib.Algebra.Divisibility.Basic",
+   "line": 174,
+   "v5c_name": "instReflDvd",
+   "kernel": [
+    [
+     "instReflDvd_mathlib",
+     "thm",
+     true
+    ]
+   ],
+   "stmt": "instance : @Std.Refl α (· ∣ ·)"
+  },
+  {
+   "v5c_row": 96969,
+   "module": "Mathlib.Control.Basic",
+   "line": 176,
+   "v5c_name": "Sum.instLawfulFunctor",
+   "kernel": [
+    [
+     "Sum.instLawfulFunctor_mathlib",
+     "thm",
+     true
+    ]
+   ],
+   "stmt": "instance : LawfulFunctor (Sum.{v, u} e)"
+  },
+  {
+   "v5c_row": 96970,
+   "module": "Mathlib.Control.Basic",
+   "line": 179,
+   "v5c_name": "Sum.instLawfulMonad",
+   "kernel": [
+    [
+     "Sum.instLawfulMonad_mathlib",
+     "thm",
+     true
+    ]
+   ],
+   "stmt": "instance : LawfulMonad (Sum.{v, u} e) where   seqRight_eq := by     intros     casesm Sum "
+  },
+  {
+   "v5c_row": 97164,
+   "module": "Mathlib.Control.ULift",
+   "line": 57,
+   "v5c_name": "PLift.instLawfulFunctor",
+   "kernel": [
+    [
+     "PLift.instLawfulFunctor_mathlib",
+     "thm",
+     true
+    ]
+   ],
+   "stmt": "instance : LawfulFunctor PLift where   id_map := @fun _ ⟨_⟩ => rfl   comp_map := @fun _ _ "
+  },
+  {
+   "v5c_row": 97165,
+   "module": "Mathlib.Control.ULift",
+   "line": 62,
+   "v5c_name": "PLift.instLawfulApplicative",
+   "kernel": [
+    [
+     "PLift.instLawfulApplicative_mathlib",
+     "thm",
+     true
+    ]
+   ],
+   "stmt": "instance : LawfulApplicative PLift where   seqLeft_eq := @fun _ _ _ _ => rfl   seqRight_eq"
+  },
+  {
+   "v5c_row": 97166,
+   "module": "Mathlib.Control.ULift",
+   "line": 70,
+   "v5c_name": "PLift.instLawfulMonad",
+   "kernel": [
+    [
+     "PLift.instLawfulMonad_mathlib",
+     "thm",
+     true
+    ]
+   ],
+   "stmt": "instance : LawfulMonad PLift where   bind_pure_comp := @fun _ _ _ ⟨_⟩ => rfl   bind_map :="
+  },
+  {
+   "v5c_row": 97171,
+   "module": "Mathlib.Control.ULift",
+   "line": 119,
+   "v5c_name": "ULift.instLawfulFunctor",
+   "kernel": [
+    [
+     "ULift.instLawfulFunctor_mathlib",
+     "thm",
+     true
+    ]
+   ],
+   "stmt": "instance : LawfulFunctor ULift where   id_map := @fun _ ⟨_⟩ => rfl   comp_map := @fun _ _ "
+  },
+  {
+   "v5c_row": 97172,
+   "module": "Mathlib.Control.ULift",
+   "line": 124,
+   "v5c_name": "ULift.instLawfulApplicative",
+   "kernel": [
+    [
+     "ULift.instLawfulApplicative_mathlib",
+     "thm",
+     true
+    ]
+   ],
+   "stmt": "instance : LawfulApplicative ULift where   seqLeft_eq := @fun _ _ _ _ => rfl   seqRight_eq"
+  },
+  {
+   "v5c_row": 97173,
+   "module": "Mathlib.Control.ULift",
+   "line": 132,
+   "v5c_name": "ULift.instLawfulMonad",
+   "kernel": [
+    [
+     "ULift.instLawfulMonad_mathlib",
+     "thm",
+     true
+    ]
+   ],
+   "stmt": "instance : LawfulMonad ULift where   bind_pure_comp := @fun _ _ _ ⟨_⟩ => rfl   bind_map :="
+  },
+  {
+   "v5c_row": 104112,
+   "module": "Mathlib.Data.LawfulXor.Basic",
+   "line": 35,
+   "v5c_name": "instCommutativeXor_1",
+   "kernel": [
+    [
+     "instCommutativeXor_mathlib",
+     "thm",
+     true
+    ]
+   ],
+   "stmt": "instance : Std.Commutative (α := α) XorOp.xor where comm"
+  },
+  {
+   "v5c_row": 104113,
+   "module": "Mathlib.Data.LawfulXor.Basic",
+   "line": 36,
+   "v5c_name": "instAssociativeXor",
+   "kernel": [
+    [
+     "instAssociativeXor_mathlib",
+     "thm",
+     true
+    ]
+   ],
+   "stmt": "instance : Std.Associative (α := α) XorOp.xor where assoc"
+  },
+  {
+   "v5c_row": 104114,
+   "module": "Mathlib.Data.LawfulXor.Basic",
+   "line": 38,
+   "v5c_name": "instLawfulCommIdentityXorOfNat",
+   "kernel": [
+    [
+     "instLawfulCommIdentityXorOfNat_mathlib",
+     "thm",
+     true
+    ]
+   ],
+   "stmt": "instance : Std.LawfulCommIdentity (α := α) XorOp.xor 0 where   left_id := zero_xor   right"
+  },
+  {
+   "v5c_row": 104211,
+   "module": "Mathlib.Data.List.Basic",
+   "line": 49,
+   "v5c_name": "List.instLawfulIdentityAppendNil",
+   "kernel": [
+    [
+     "List.instLawfulIdentityAppendNil_mathlib",
+     "thm",
+     true
+    ]
+   ],
+   "stmt": "instance : Std.LawfulIdentity (α := List α) Append.append [] where   left_id := nil_append"
+  },
+  {
+   "v5c_row": 104212,
+   "module": "Mathlib.Data.List.Basic",
+   "line": 53,
+   "v5c_name": "List.instAssociativeAppend",
+   "kernel": [
+    [
+     "List.instAssociativeAppend_mathlib",
+     "thm",
+     true
+    ]
+   ],
+   "stmt": "instance : Std.Associative (α := List α) Append.append where   assoc"
+  },
+  {
+   "v5c_row": 104230,
+   "module": "Mathlib.Data.List.Basic",
+   "line": 139,
+   "v5c_name": "List.instLawfulSingleton",
+   "kernel": [
+    [
+     "List.instLawfulSingleton_mathlib",
+     "thm",
+     true
+    ]
+   ],
+   "stmt": "instance [DecidableEq α] : LawfulSingleton α (List α)"
+  },
+  {
+   "v5c_row": 105137,
+   "module": "Mathlib.Data.List.Monad",
+   "line": 39,
+   "v5c_name": "List.instLawfulAlternative",
+   "kernel": [
+    [
+     "List.instLawfulAlternative_mathlib",
+     "thm",
+     true
+    ]
+   ],
+   "stmt": "instance : LawfulAlternative List where   map_failure _ := List.map_nil   failure_seq _ :="
+  },
+  {
+   "v5c_row": 105295,
+   "module": "Mathlib.Data.List.Perm.Basic",
+   "line": 40,
+   "v5c_name": "List.instSymmPerm",
+   "kernel": [
+    [
+     "List.instSymmPerm_mathlib",
+     "thm",
+     true
+    ]
+   ],
+   "stmt": "instance : Std.Symm (α := List α) Perm"
+  },
+  {
+   "v5c_row": 109003,
+   "module": "Mathlib.Data.Nat.Init",
+   "line": 409,
+   "v5c_name": "Nat.instNeZeroNatAbsOfInt",
+   "kernel": [
+    [
+     "Nat.instNeZeroNatAbsOfInt_mathlib",
+     "thm",
+     true
+    ]
+   ],
+   "stmt": "instance (n : ℤ) [NeZero n] : NeZero n.natAbs where   out"
+  },
+  {
+   "v5c_row": 110771,
+   "module": "Mathlib.Data.Prod.Basic",
+   "line": 148,
+   "v5c_name": "Prod.instReflLex",
+   "kernel": [
+    [
+     "Prod.instReflLex_mathlib",
+     "thm",
+     true
+    ]
+   ],
+   "stmt": "instance {r : α → α → Prop} {s : β → β → Prop} [Std.Refl r] : Std.Refl (Prod.Lex r s)"
+  },
+  {
+   "v5c_row": 110773,
+   "module": "Mathlib.Data.Prod.Basic",
+   "line": 155,
+   "v5c_name": "Prod.instReflLex_1",
+   "kernel": [
+    [
+     "Prod.instReflLex_mathlib_1",
+     "thm",
+     true
+    ]
+   ],
+   "stmt": "instance {r : α → α → Prop} {s : β → β → Prop} [Std.Refl s] : Std.Refl (Prod.Lex r s)"
+  },
+  {
+   "v5c_row": 110774,
+   "module": "Mathlib.Data.Prod.Basic",
+   "line": 158,
+   "v5c_name": "Prod.instIrreflLex",
+   "kernel": [
+    [
+     "Prod.instIrreflLex_mathlib",
+     "thm",
+     true
+    ]
+   ],
+   "stmt": "instance [Std.Irrefl r] [Std.Irrefl s] : Std.Irrefl (Prod.Lex r s)"
+  },
+  {
+   "v5c_row": 110781,
+   "module": "Mathlib.Data.Prod.Basic",
+   "line": 204,
+   "v5c_name": "Prod.instAsymmLex",
+   "kernel": [
+    [
+     "Prod.instAsymmLex_mathlib",
+     "thm",
+     true
+    ]
+   ],
+   "stmt": "instance [Std.Asymm r] [Std.Asymm s] :     Std.Asymm (Prod.Lex r s) where"
+  },
+  {
+   "v5c_row": 115614,
+   "module": "Mathlib.Data.Sum.Order",
+   "line": 51,
+   "v5c_name": "Sum.instReflLiftRel",
+   "kernel": [
+    [
+     "Sum.instReflLiftRel_mathlib",
+     "thm",
+     true
+    ]
+   ],
+   "stmt": "instance [Std.Refl r] [Std.Refl s] : Std.Refl (LiftRel r s)"
+  },
+  {
+   "v5c_row": 115615,
+   "module": "Mathlib.Data.Sum.Order",
+   "line": 54,
+   "v5c_name": "Sum.instIrreflLiftRel",
+   "kernel": [
+    [
+     "Sum.instIrreflLiftRel_mathlib",
+     "thm",
+     true
+    ]
+   ],
+   "stmt": "instance [Std.Irrefl r] [Std.Irrefl s] : Std.Irrefl (LiftRel r s)"
+  },
+  {
+   "v5c_row": 115618,
+   "module": "Mathlib.Data.Sum.Order",
+   "line": 66,
+   "v5c_name": "Sum.instAntisymmLiftRel",
+   "kernel": [
+    [
+     "Sum.instAntisymmLiftRel_mathlib",
+     "thm",
+     true
+    ]
+   ],
+   "stmt": "instance [Std.Antisymm r] [Std.Antisymm s] : Std.Antisymm (LiftRel r s)"
+  },
+  {
+   "v5c_row": 115619,
+   "module": "Mathlib.Data.Sum.Order",
+   "line": 75,
+   "v5c_name": "Sum.instReflLex",
+   "kernel": [
+    [
+     "Sum.instReflLex_mathlib",
+     "thm",
+     true
+    ]
+   ],
+   "stmt": "instance [Std.Refl r] [Std.Refl s] : Std.Refl (Lex r s)"
+  },
+  {
+   "v5c_row": 115620,
+   "module": "Mathlib.Data.Sum.Order",
+   "line": 80,
+   "v5c_name": "Sum.instIrreflLex",
+   "kernel": [
+    [
+     "Sum.instIrreflLex_mathlib",
+     "thm",
+     true
+    ]
+   ],
+   "stmt": "instance [Std.Irrefl r] [Std.Irrefl s] : Std.Irrefl (Lex r s)"
+  },
+  {
+   "v5c_row": 115622,
+   "module": "Mathlib.Data.Sum.Order",
+   "line": 88,
+   "v5c_name": "Sum.instAntisymmLex",
+   "kernel": [
+    [
+     "Sum.instAntisymmLex_mathlib",
+     "thm",
+     true
+    ]
+   ],
+   "stmt": "instance [Std.Antisymm r] [Std.Antisymm s] : Std.Antisymm (Lex r s)"
+  },
+  {
+   "v5c_row": 115623,
+   "module": "Mathlib.Data.Sum.Order",
+   "line": 91,
+   "v5c_name": "Sum.instTotalLex",
+   "kernel": [
+    [
+     "Sum.instTotalLex_mathlib",
+     "thm",
+     true
+    ]
+   ],
+   "stmt": "instance [Std.Total r] [Std.Total s] : Std.Total (Lex r s)"
+  },
+  {
+   "v5c_row": 115624,
+   "module": "Mathlib.Data.Sum.Order",
+   "line": 99,
+   "v5c_name": "Sum.instTrichotomousLex",
+   "kernel": [
+    [
+     "Sum.instTrichotomousLex_mathlib",
+     "thm",
+     true
+    ]
+   ],
+   "stmt": "instance [Std.Trichotomous r] [Std.Trichotomous s] : Std.Trichotomous (Lex r s)"
+  },
+  {
+   "v5c_row": 116050,
+   "module": "Mathlib.Data.ULift",
+   "line": 29,
+   "v5c_name": "PLift.instNonempty",
+   "kernel": [
+    [
+     "PLift.instNonempty_mathlib",
+     "thm",
+     true
+    ]
+   ],
+   "stmt": "instance [Nonempty α] : Nonempty (PLift α)"
+  },
+  {
+   "v5c_row": 116063,
+   "module": "Mathlib.Data.ULift",
+   "line": 81,
+   "v5c_name": "ULift.instNonempty",
+   "kernel": [
+    [
+     "ULift.instNonempty_mathlib",
+     "thm",
+     true
+    ]
+   ],
+   "stmt": "instance [Nonempty α] : Nonempty (ULift α)"
+  },
+  {
+   "v5c_row": 116625,
+   "module": "Mathlib.Data.ZMod.Defs",
+   "line": 135,
+   "v5c_name": "Fin.instNeZeroHAddNatOfNat",
+   "kernel": [
+    [
+     "Fin.instNeZeroHAddNatOfNat_mathlib_1",
+     "thm",
+     true
+    ]
+   ],
+   "stmt": "instance (n : ℕ) [NeZero n] : NeZero (1 : Fin (n + 1)) where   out"
+  },
+  {
+   "v5c_row": 127471,
+   "module": "Mathlib.GroupTheory.Perm.Fin",
+   "line": 326,
+   "v5c_name": "Fin.instNeZeroNatHSubVal",
+   "kernel": [
+    [
+     "Fin.instNeZeroNatHSubVal_mathlib",
+     "thm",
+     false
+    ]
+   ],
+   "stmt": "local instance {n : ℕ} {i : Fin n} : NeZero (n - i)"
+  },
+  {
+   "v5c_row": 138044,
+   "module": "Mathlib.Logic.Basic",
+   "line": 111,
+   "v5c_name": "instSubsingletonSubtype",
+   "kernel": [
+    [
+     "instSubsingletonSubtype_mathlib",
+     "thm",
+     true
+    ]
+   ],
+   "stmt": "instance [Subsingleton α] (p : α → Prop) : Subsingleton (Subtype p)"
+  },
+  {
+   "v5c_row": 158882,
+   "module": "Mathlib.Order.Defs.LinearOrder",
+   "line": 89,
+   "v5c_name": "instIsLinearOrder",
+   "kernel": [
+    [
+     "instIsLinearOrder_mathlib",
+     "thm",
+     true
+    ]
+   ],
+   "stmt": "instance : Std.IsLinearOrder α where   le_total"
+  },
+  {
+   "v5c_row": 158924,
+   "module": "Mathlib.Order.Defs.LinearOrder",
+   "line": 244,
+   "v5c_name": "instLawfulBCmpCompare",
+   "kernel": [
+    [
+     "instLawfulBCmpCompare_mathlib",
+     "thm",
+     true
+    ]
+   ],
+   "stmt": "instance : Std.LawfulBCmp (compare (α := α)) where   eq_swap {a b} := by     cases _ : com"
+  },
+  {
+   "v5c_row": 158925,
+   "module": "Mathlib.Order.Defs.PartialOrder",
+   "line": 54,
+   "v5c_name": "instLawfulOrderLT",
+   "kernel": [
+    [
+     "instLawfulOrderLT_mathlib",
+     "thm",
+     true
+    ]
+   ],
+   "stmt": "instance [Preorder α] : Std.LawfulOrderLT α where   lt_iff"
+  },
+  {
+   "v5c_row": 158926,
+   "module": "Mathlib.Order.Defs.PartialOrder",
+   "line": 57,
+   "v5c_name": "instIsPreorder",
+   "kernel": [
+    [
+     "instIsPreorder_mathlib",
+     "thm",
+     true
+    ]
+   ],
+   "stmt": "instance [Preorder α] : Std.IsPreorder α where   le_refl := Preorder.le_refl   le_trans"
+  },
+  {
+   "v5c_row": 158948,
+   "module": "Mathlib.Order.Defs.PartialOrder",
+   "line": 183,
+   "v5c_name": "instIsPartialOrder",
+   "kernel": [
+    [
+     "instIsPartialOrder_mathlib",
+     "thm",
+     true
+    ]
+   ],
+   "stmt": "instance [PartialOrder α] : Std.IsPartialOrder α where   le_antisymm"
+  },
+  {
+   "v5c_row": 158965,
+   "module": "Mathlib.Order.Defs.Unbundled",
+   "line": 109,
+   "v5c_name": "instSymmNe",
+   "kernel": [
+    [
+     "instSymmNe_mathlib",
+     "thm",
+     true
+    ]
+   ],
+   "stmt": "instance (α : Sort*) : Std.Symm (α := α) Ne where"
+  },
+  {
+   "v5c_row": 159024,
+   "module": "Mathlib.Order.Defs.Unbundled",
+   "line": 435,
+   "v5c_name": "instIrreflEmptyRelation",
+   "kernel": [
+    [
+     "instIrreflEmptyRelation_mathlib",
+     "thm",
+     true
+    ]
+   ],
+   "stmt": "instance : @Std.Irrefl α emptyRelation"
+  },
+  {
+   "v5c_row": 164876,
+   "module": "Mathlib.Order.Lattice",
+   "line": 234,
+   "v5c_name": "instIdempotentOpMax",
+   "kernel": [
+    [
+     "instIdempotentOpMax_mathlib",
+     "thm",
+     true
+    ],
+    [
+     "instIdempotentOpMin_mathlib",
+     "thm",
+     true
+    ]
+   ],
+   "stmt": "@[to_dual] instance : Std.IdempotentOp (α := α) (· ⊔ ·)"
+  },
+  {
+   "v5c_row": 165279,
+   "module": "Mathlib.Order.MinMax",
+   "line": 41,
+   "v5c_name": "instLawfulOrderSup",
+   "kernel": [
+    [
+     "instLawfulOrderInf_mathlib",
+     "thm",
+     true
+    ],
+    [
+     "instLawfulOrderSup_mathlib",
+     "thm",
+     true
+    ]
+   ],
+   "stmt": "@[to_dual] instance : Std.LawfulOrderSup α where"
+  },
+  {
+   "v5c_row": 166326,
+   "module": "Mathlib.Order.Quotient",
+   "line": 42,
+   "v5c_name": "Quotient.instReflLe",
+   "kernel": [
+    [
+     "Quotient.instReflLe_mathlib",
+     "thm",
+     true
+    ]
+   ],
+   "stmt": "instance : @Std.Refl (Quotient s) (· ≤ ·) where   refl x"
+  },
+  {
+   "v5c_row": 166328,
+   "module": "Mathlib.Order.Quotient",
+   "line": 54,
+   "v5c_name": "Quotient.instTotalLe",
+   "kernel": [
+    [
+     "Quotient.instTotalLe_mathlib",
+     "thm",
+     true
+    ]
+   ],
+   "stmt": "instance [@Std.Total α (· ≤ ·)] : @Std.Total (Quotient s) (· ≤ ·) where   total x y"
+  },
+  {
+   "v5c_row": 167586,
+   "module": "Mathlib.Order.ULift",
+   "line": 67,
+   "v5c_name": "ULift.instOrientedOrd",
+   "kernel": [
+    [
+     "ULift.instOrientedOrd_mathlib",
+     "thm",
+     true
+    ]
+   ],
+   "stmt": "instance [Ord α] [inst : Std.OrientedOrd α] : Std.OrientedOrd (ULift.{v} α) where   eq_swa"
+  },
+  {
+   "v5c_row": 167587,
+   "module": "Mathlib.Order.ULift",
+   "line": 70,
+   "v5c_name": "ULift.instTransOrd",
+   "kernel": [
+    [
+     "ULift.instTransOrd_mathlib",
+     "thm",
+     true
+    ]
+   ],
+   "stmt": "instance [Ord α] [inst : Std.TransOrd α] : Std.TransOrd (ULift.{v} α) where   isLE_trans"
+  },
+  {
+   "v5c_row": 167588,
+   "module": "Mathlib.Order.ULift",
+   "line": 73,
+   "v5c_name": "ULift.instLawfulBEqOrd",
+   "kernel": [
+    [
+     "ULift.instLawfulBEqOrd_mathlib",
+     "thm",
+     true
+    ]
+   ],
+   "stmt": "instance [BEq α] [Ord α] [inst : Std.LawfulBEqOrd α] : Std.LawfulBEqOrd (ULift.{v} α) wher"
+  },
+  {
+   "v5c_row": 167589,
+   "module": "Mathlib.Order.ULift",
+   "line": 76,
+   "v5c_name": "ULift.instLawfulLTOrd",
+   "kernel": [
+    [
+     "ULift.instLawfulLTOrd_mathlib",
+     "thm",
+     true
+    ]
+   ],
+   "stmt": "instance [LT α] [Ord α] [inst : Std.LawfulLTOrd α] : Std.LawfulLTOrd (ULift.{v} α) where  "
+  },
+  {
+   "v5c_row": 167590,
+   "module": "Mathlib.Order.ULift",
+   "line": 79,
+   "v5c_name": "ULift.instLawfulLEOrd",
+   "kernel": [
+    [
+     "ULift.instLawfulLEOrd_mathlib",
+     "thm",
+     true
+    ]
+   ],
+   "stmt": "instance [LE α] [Ord α] [inst : Std.LawfulLEOrd α] : Std.LawfulLEOrd (ULift.{v} α) where  "
+  },
+  {
+   "v5c_row": 167591,
+   "module": "Mathlib.Order.ULift",
+   "line": 82,
+   "v5c_name": "ULift.instLawfulBOrd",
+   "kernel": [
+    [
+     "ULift.instLawfulBOrd_mathlib",
+     "thm",
+     true
+    ]
+   ],
+   "stmt": "instance [LE α] [LT α] [BEq α] [Ord α] [inst : Std.LawfulBOrd α] :     Std.LawfulBOrd (ULi"
+  },
+  {
+   "v5c_row": 167863,
+   "module": "Mathlib.Order.WellFounded",
+   "line": 70,
+   "v5c_name": "WellFounded.instAsymmRel",
+   "kernel": [
+    [
+     "WellFounded.instAsymmRel_mathlib",
+     "thm",
+     true
+    ]
+   ],
+   "stmt": "instance [WellFoundedRelation α] : Std.Asymm (α := α) WellFoundedRelation.rel"
+  }
+ ]
+}

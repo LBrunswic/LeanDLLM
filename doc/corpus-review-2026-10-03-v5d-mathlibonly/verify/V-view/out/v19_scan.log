@@ -1,0 +1,35 @@
+constants 749141
+ok rows 185361 modules with ok rows 7268
+0 Mathlib.Algebra.AddConstMap.Basic {'occ_scanned': 527, 'shape_hits': 6}
+1000 Mathlib.Algebra.Order.Group.Unbundled.Abs {'occ_scanned': 384155, 'shape_hits': 292}
+2000 Mathlib.Analysis.Convolution {'occ_scanned': 870424, 'shape_hits': 668}
+3000 Mathlib.CategoryTheory.Limits.Types.Multicoequalizer {'occ_scanned': 1299224, 'shape_hits': 1022}
+4000 Mathlib.Data.Fintype.Lattice {'occ_scanned': 1678145, 'shape_hits': 1386}
+5000 Mathlib.LinearAlgebra.CliffordAlgebra.CategoryTheory {'occ_scanned': 2143705, 'shape_hits': 1698}
+6000 Mathlib.Order.Category.Lat {'occ_scanned': 2714560, 'shape_hits': 2164}
+7000 Mathlib.RingTheory.Regular.LinearMap {'occ_scanned': 3205135, 'shape_hits': 2463}
+8000 Mathlib.Topology.Instances.NNReal.Lemmas {'occ_scanned': 3554442, 'shape_hits': 2635}
+done {'occ_scanned': 3688563, 'shape_hits': 2732}
+	Command being timed: "systemd-run --user --scope -q -p MemoryMax=8G -p MemorySwapMax=0 nice -n 15 ionice -c2 -n7 env PYTHONNOUSERSITE=1 PYTHONDONTWRITEBYTECODE=1 /home/maxbrain/miniconda3/envs/scmd/bin/python scripts/v19_scan.py"
+	User time (seconds): 69.94
+	System time (seconds): 1.75
+	Percent of CPU this job got: 99%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 1:12.09
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 305828
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 108321
+	Voluntary context switches: 151
+	Involuntary context switches: 297
+	Swaps: 0
+	File system inputs: 301024
+	File system outputs: 2448
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

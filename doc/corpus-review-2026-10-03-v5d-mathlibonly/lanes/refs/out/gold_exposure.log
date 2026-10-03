@@ -1,0 +1,16 @@
+{
+ "gold_rows_with_defective_slot": {
+  "dup": 1040,
+  "any": 1603,
+  "notation": 563
+ },
+ "gold_pairs": {
+  "dup": 1256,
+  "notation": 821
+ },
+ "gold_constants": {
+  "dup": 248,
+  "notation": 215
+ }
+}
+217.40 s, 817852 KB

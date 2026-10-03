@@ -1,0 +1,19 @@
+# row 31958  CategoryTheory.GrothendieckTopology.Plus.toPlus_mk  [ok / alpha_univ]  module Mathlib.CategoryTheory.Sites.ConcreteSheafification
+CHECK record: {"const": 80642, "err": "", "raw": "", "status": "alpha_univ", "t": "check"}
+RENDER record form=stmt level=0 status=alpha_univ tries=[[0, 'alpha_univ']] err=''
+STMT len=1358 ↑=0 @=0 ⋯=0 ✝=0 sorry=False «=0 _scmdb=False
+STMT-UNCOVERED identifiers: ['t']
+STMT named instance binders: ['[x₇ : CategoryTheory.ConcreteCategory x₂ x₃]']
+ALIGN src_lines=13 proof_lines=13 shifted_lines=0 renames={'e': 'x₁₈', 'S': 'x₁₆', 'D': 'x₂', 'i': 'x₁₉'}
+  renames not in `renamed` (header parameters): {'S': 'x₁₆', 'D': 'x₂'}
+  whitespace-only lines in proof: 0
+PROOF-UNCOVERED identifiers (3):
+   _@75  «homOfLE (OrderTop.le_top _)⏎  rw [← colimit.w _ x₁₈»
+   _@96  «top _)⏎  rw [← colimit.w _ x₁₈.op]⏎  delta Cover.to»
+   C@274  «rete.multiequalizer_ext (C := x₂)⏎  intro x₁₉⏎  sim»
+OCC-NAME flagged (3) of 18 const occs:
+   39-46 'x₁₆ ⟶ ⊤' -> Quiver.Hom  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«'toPlus]\n  let x₁₈ : x₁₆ ⟶ ⊤ := homOfLE (OrderTo'»
+   45-46 '⊤' -> Top.top  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«']\n  let x₁₈ : x₁₆ ⟶ ⊤ := homOfLE (OrderTo'»
+   102-104 'op' -> Quiver.Hom.op  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«' [← colimit.w _ x₁₈.op]\n  delta Cover.toMu'»
+OVERLAPPING const occ spans: [((39, 46, 'Quiver.Hom'), (45, 46, 'Top.top'))]
+PREMISES 14; named by a proof occurrence 5; not named in the text: ['CategoryTheory.Limits.Multiequalizer.condition', 'Eq.refl', 'Eq.symm', 'Eq.trans', 'congr', 'congrArg', "congrFun'", 'eq_self', 'of_eq_true']

@@ -1,0 +1,18 @@
+DRAFT (scratch; the report is delivered in the hand-back message)
+
+ITEM 3 — the oracle, code-read facts (verified):
+- Requests are built from the SHARD's token streams: oracle.py:136-141 decode_stream(ex["target"]/ex["proof"]) -> request stmt/proof. RowCheck.lean:124-128 elaborates `{universes}{mods}theorem {written} {escape stmt}{sep}{proof}` where `written` is the module's own declId text, scope = declaration's namespace/opens/options, no `variable`s (RowCheck.lean:131-133), env = state just before the declaration plus its own aux proofs (RowCheck.lean:167-184, 120-123).
+- Condition 1: msgs.hasErrors -> elab_error (RowCheck.lean:147-152); else compareTypes(env', added.type, kernel type) (RowCheck.lean:153-162). oracle.judge: accepted = status in ACCEPTED (oracle.py:175).
+- Condition 2: for every pointer of BOTH streams, an occurrence R/U record at exactly the token start, end >= token end, parts == gold constant's parts, prov in term/field/syntax (oracle.py:219-226).
+- Condition 3: every R/U occurrence mapped into stmt/proof, classified by the SAME occurrence_kind + case_label_spans as the builder; denoting and not at a pointer and not the target itself -> unpointed (oracle.py:192-217, 227-229).
+- ok = accepted and no unresolved and no unpointed (oracle.py:230). Empty src -> not ok (oracle.py:178-181); missing result -> status no_result -> not ok (oracle.py:269). So none of the three can be skipped silently, with two vacuous cases: (i) a row with no pointer has nothing to resolve; (ii) if _unescape_map fails, statement occurrences are dropped (oracle.py:204-209) - but then every statement pointer is unresolved, so it fails rather than passes.
+- Warnings are not errors: a decoded `sorry` would be accepted (RowCheck.lean:147). Not live: SORRY exclusions 0, the decoded proof is the stored proof.
+- The oracle output keeps verdicts only (ok, lean, detail, unresolved, unpointed): no src, no refs, no count of pointers resolved -> a pass cannot be re-judged offline.
+- R records for an option carry the option's declaration NAME (Elab.lean:492), so judge() does not hit the const:null crash.
+
+CRASH:
+- source.py:343 (9616663 numbering 340): self.name(o["const"]) with const None -> db.constants[None] TypeError. FORMAT allows const:null for an option no constant declares. Patch: skip o.get("const") is None (source.py:337-341 patched). Same layer feeds build, splits.split_rows, audit_view, tools/corpus/compliance_bundle.py:191-198.
+- view_id f73df992 == recomputed from the patched tree; committed 9616663 gives 24c2a2e3 (out/viewid.json): the id is honest and names uncommitted code.
+
+DECODER:
+- decode.py:34 _CLOSERS = ")]}⟩»›·"; is_field_position decode.py:49-60. Postfix tokens ⌋ ᶜ ⁻¹ † ⁿ ∞ ᗮ ⟯ ᵀ ᵒᵖ ⁺ are not identifier chars (vendored reader _idrest) and not closers -> a field-notation pointer after them is written `._root_.Full.Name`.

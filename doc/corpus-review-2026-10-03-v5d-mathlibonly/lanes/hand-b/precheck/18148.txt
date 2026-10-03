@@ -1,0 +1,17 @@
+# row 18148  Basis.le_span''  [ok / alpha]  module Mathlib.LinearAlgebra.Dimension.StrongRankCondition
+CHECK record: {"const": 43993, "err": "", "raw": "", "status": "alpha", "t": "check"}
+RENDER record form=stmt level=0 status=alpha tries=[[0, 'alpha']] err=''
+STMT len=253 ↑=2 @=0 ⋯=0 ✝=0 sorry=False «=0 _scmdb=False
+STMT-UNCOVERED identifiers: []
+ALIGN src_lines=9 proof_lines=9 shifted_lines=0 renames={'R': 'x₀', 'b': 'x₃', 's': 'h₀'}
+  renames not in `renamed` (header parameters): {'R': 'x₀', 'b': 'x₃', 's': 'h₀'}
+  whitespace-only lines in proof: 2
+PROOF-UNCOVERED identifiers (1):
+   g@284  «· apply Surjective.comp (g := x₃.repr.toLinearMap)⏎»
+OCC-NAME flagged (5) of 11 const occs:
+   200-204 'repr' -> Module.Basis.repr  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«"ve' x₀\n  · exact x₃.repr.toLinearMap.comp (F"»
+   205-216 'toLinearMap' -> LinearEquiv.toLinearMap  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'₀\n  · exact x₃.repr.toLinearMap.comp (Finsupp.linea'»
+   217-221 'comp' -> LinearMap.comp  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'x₃.repr.toLinearMap.comp (Finsupp.linearComb'»
+   292-296 'repr' -> Module.Basis.repr  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'ctive.comp (g := x₃.repr.toLinearMap)\n    · '»
+   297-308 'toLinearMap' -> LinearEquiv.toLinearMap  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'.comp (g := x₃.repr.toLinearMap)\n    · apply Linear'»
+PREMISES 10; named by a proof occurrence 5; not named in the text: ['Eq.symm', 'Subtype.range_coe_subtype', 'congrArg', "congrFun'", 'propext']

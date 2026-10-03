@@ -1,0 +1,116 @@
+{
+ "counts": {
+  "rows_scanned": 64105,
+  "denoting_in_alt_without_arrow": 12
+ },
+ "hits": [
+  {
+   "row": 16657,
+   "matched": true,
+   "thm": "ArchimedeanClass.FiniteResidueField.mk_ratCast",
+   "const": "Rat.div",
+   "kind": "term",
+   "alt": "| div n d hd",
+   "ctx": ":= by\n  change mk (FiniteElement.mk ..) = _\n  cases q with | div n d hd\n  rw [← mul_left_inj' (c := ↑d) (mod_cast hd), ← map_natCast mk d, ← map_mul,\n "
+  },
+  {
+   "row": 43160,
+   "matched": true,
+   "thm": "CategoryTheory.MorphismProperty.strictMap_multiplicativeClosure_le",
+   "const": "CategoryTheory.MorphismProperty.strictMap.map",
+   "kind": "term",
+   "alt": "| map hf",
+   "ctx": ":= by\n  intro _ _ f hf\n  induction hf with | map hf\n  induction hf with\n  | of f hf => exact le_multiplicativeClosure _ _ ⟨hf⟩\n  | "
+  },
+  {
+   "row": 61564,
+   "matched": true,
+   "thm": "Computation.eq_thinkN",
+   "const": "Nat.zero",
+   "kind": "term",
+   "alt": "| zero",
+   "ctx": ":= by\n  induction n generalizing s with | zero | succ n IH <;>\n  induction s using recOn with | pure a' | think s\n  · rw [← eq"
+  },
+  {
+   "row": 61564,
+   "matched": true,
+   "thm": "Computation.eq_thinkN",
+   "const": "Nat.succ",
+   "kind": "term",
+   "alt": "| succ n IH",
+   "ctx": ":= by\n  induction n generalizing s with | zero | succ n IH <;>\n  induction s using recOn with | pure a' | think s\n  · rw [← eq_of_pure_mem"
+  },
+  {
+   "row": 61629,
+   "matched": true,
+   "thm": "Computation.of_results_bind",
+   "const": "Nat.zero",
+   "kind": "term",
+   "alt": "| zero",
+   "ctx": ":= by\n  induction k generalizing s with | zero | succ n IH <;>\n  induction s using recOn with intro h | pure a | think s'\n  · "
+  },
+  {
+   "row": 61629,
+   "matched": true,
+   "thm": "Computation.of_results_bind",
+   "const": "Nat.succ",
+   "kind": "term",
+   "alt": "| succ n IH",
+   "ctx": ":= by\n  induction k generalizing s with | zero | succ n IH <;>\n  induction s using recOn with intro h | pure a | think s'\n  · simp only [r"
+  },
+  {
+   "row": 157904,
+   "matched": true,
+   "thm": "ONote.fundamentalSequence_has_prop",
+   "const": "ONote.oadd",
+   "kind": "term",
+   "alt": "| oadd a m b iha ihb",
+   "ctx": ":= by\n  induction o with\n  | zero => exact rfl\n  | oadd a m b iha ihb\n  rw [fundamentalSequence]\n  rcases e : b.fundamentalSequence with (⟨_ | b'⟩ | "
+  },
+  {
+   "row": 169653,
+   "matched": true,
+   "thm": "Polynomial.quo_mul_pow_add_sum_rem_mul_pow_unique",
+   "const": "Fin.snoc",
+   "kind": "term",
+   "alt": "| snoc rs₁ r₁",
+   "ctx": ":= by\n  induction n generalizing q₁ q₂ with\n  | zero => exact ⟨by simpa using hf, funext Fin.rec0⟩\n  | succ n ih =>\n    cases r₁ using Fin.snocCases with | snoc rs₁ r₁\n    cases r₂ using Fin.snocCases with | snoc rs₂ r₂\n    simp only [Fin.sum_univ"
+  },
+  {
+   "row": 169653,
+   "matched": true,
+   "thm": "Polynomial.quo_mul_pow_add_sum_rem_mul_pow_unique",
+   "const": "Fin.snoc",
+   "kind": "term",
+   "alt": "| snoc rs₂ r₂",
+   "ctx": "  induction n generalizing q₁ q₂ with\n  | zero => exact ⟨by simpa using hf, funext Fin.rec0⟩\n  | succ n ih =>\n    cases r₁ using Fin.snocCases with | snoc rs₁ r₁\n    cases r₂ using Fin.snocCases with | snoc rs₂ r₂\n    simp only [Fin.sum_univ_castSucc, Fin.snoc_castSucc,\n      Fin.val_castSucc"
+  },
+  {
+   "row": 197645,
+   "matched": true,
+   "thm": "SimpleGraph.Walk.dropLast_support_concat",
+   "const": "SimpleGraph.Walk.cons",
+   "kind": "term",
+   "alt": "| cons h p",
+   "ctx": ":= by\n  cases p with | nil => rfl | cons h p\n  have ⟨_, _, _, hp⟩ := p.exists_cons_eq_concat h\n  simp [hp]\n\n@[deprecated dro"
+  },
+  {
+   "row": 198054,
+   "matched": true,
+   "thm": "SimpleGraph.Walk.support_tail_perm_support_dropLast",
+   "const": "SimpleGraph.Walk.cons",
+   "kind": "term",
+   "alt": "| cons h p",
+   "ctx": ":= by\n  cases p with | nil => rfl | cons h p\n  grw [← List.perm_cons u, List.perm_comm, ← List.perm_append_singleton,\n    co"
+  },
+  {
+   "row": 198066,
+   "matched": true,
+   "thm": "SimpleGraph.Walk.tail_support_perm_dropLast_support",
+   "const": "SimpleGraph.Walk.cons",
+   "kind": "term",
+   "alt": "| cons h p",
+   "ctx": ":= by\n  cases p with | nil => rfl | cons h p\n  simpa using support_tail_perm_support_dropLast <| p.cons h\n\nend Walk\n\nend Sim"
+  }
+ ]
+}

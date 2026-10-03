@@ -1,0 +1,10 @@
+# row 253048  uniformContinuous_inf_dom_left₂  [refused / no_split]  module Mathlib.Topology.UniformSpace.Basic
+CHECK record: {"const": 747529, "err": "", "raw": "", "status": "no_split", "t": "check", "tags": []}
+RENDER record form=sig level=1 status=alpha_norm tries=[[0, 'mismatch'], [1, 'alpha_norm']] err=''
+  render text: {x₀ : Type u_2} {x₁ : Type u_3} {x₂ : Type u_4}
+  {x₃ : x₀ → x₁ → x₂} {x₄ x₅ : UniformSpace x₀} {x₆ x₇ : UniformSpace x₁} {x₈ : UniformSpace x₂}
+  (h₀ :
+    @UniformContinuous _ x₂ (instUniformSpaceProd (u₁ := x₄) (u₂ := x₆)) _ fun (x₉ : x₀ × x₁) ↦
+      x₃ (Prod.fst x₉) (Prod.snd x₉)) :
+  @UniformContinuous _ x₂ (instUniformSpaceProd (u₁ := x₄ ⊓ x₅) (u₂ := x₆ ⊓ x₇)) _
+    fun (x₁₀ : x₀ × x₁) ↦ x₃ (Prod.fst x₁₀) (Prod.snd x₁₀)

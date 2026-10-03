@@ -1,0 +1,17 @@
+# row 223437  _private.Mathlib.Condensed.Light.Sequence.0.InternalProjectivityProof.fibres_surjective  [ok / alpha]  module Mathlib.Condensed.Light.Sequence
+CHECK record: {"const": 644259, "err": "", "raw": "", "status": "alpha", "t": "check"}
+RENDER record form=stmt level=0 status=alpha tries=[[0, 'alpha']] err=''
+STMT len=357 ↑=2 @=0 ⋯=0 ✝=0 sorry=False «=0 _scmdb=False
+STMT-UNCOVERED identifiers: []
+ALIGN src_lines=5 proof_lines=5 shifted_lines=0 renames={'s': 'x₁₀', 'x': 'x₁₁', 'y': 'x₁₂', 'hy': 'h₃', 'hπ': 'h₀', 'σ': 'x₄'}
+  renames not in `renamed` (header parameters): {'hπ': 'h₀', 'σ': 'x₄'}
+  whitespace-only lines in proof: 0
+PROOF-UNCOVERED identifiers (0):
+OCC-NAME flagged (5) of 7 const occs:
+   61-72 '(x₁₀, none)' -> Prod.mk  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«'ain ⟨x₁₂, h₃⟩ := h₀ (x₁₀, none)\n    exact ⟨⟨x₁₂, by'»
+   83-104 '⟨⟨x₁₂, by grind⟩, h₃⟩' -> Exists.intro  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«'₁₀, none)\n    exact ⟨⟨x₁₂, by grind⟩, h₃⟩\n  · exact ⟨⟨x₄ x₁₁ '»
+   84-99 '⟨x₁₂, by grind⟩' -> Subtype.mk  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«'₀, none)\n    exact ⟨⟨x₁₂, by grind⟩, h₃⟩\n  · exact ⟨⟨x₄'»
+   115-170 '⟨⟨x₄ x₁₁ x₁₀, by simp⟩, Prod.ext (by grind) (by grind)⟩' -> Exists.intro  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«'ind⟩, h₃⟩\n  · exact ⟨⟨x₄ x₁₁ x₁₀, by simp⟩, Prod.ext (by grind) (by grind)⟩'»
+   116-137 '⟨x₄ x₁₁ x₁₀, by simp⟩' -> Subtype.mk  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«'nd⟩, h₃⟩\n  · exact ⟨⟨x₄ x₁₁ x₁₀, by simp⟩, Prod.ext (by grind'»
+OVERLAPPING const occ spans: [((61, 72, 'Prod.mk'), (67, 71, 'Option.none')), ((83, 104, 'Exists.intro'), (84, 99, 'Subtype.mk')), ((115, 170, 'Exists.intro'), (116, 137, 'Subtype.mk'))]
+PREMISES 19; named by a proof occurrence 2; not named in the text: ['Classical.byContradiction', 'Eq.refl', 'Eq.symm', 'Eq.trans', 'Exists.casesOn', 'Lean.Grind.eq_false_of_or_eq_false_right', 'Lean.Grind.iff_eq', 'Lean.Grind.or_eq_of_eq_false_right', 'True.intro', '_private.Mathlib.Condensed.Light.Sequence.0.InternalProjectivityProof.mem_fibres_iff', 'congrArg', 'eq_false', 'eq_true', 'exists_apply_eq_apply2', 'of_eq_true', 'or_true', 'propext']

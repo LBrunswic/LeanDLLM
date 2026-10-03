@@ -1,0 +1,639 @@
+{
+ "n_rows": 100,
+ "n_ok_status": 93,
+ "n_refused": 7,
+ "rates_all": {
+  "statement": {
+   "minor": 21,
+   "ok": 71,
+   "defect": 8
+  },
+  "proof": {
+   "ok": 94,
+   "minor": 5,
+   "defect": 1
+  },
+  "references": {
+   "ok": 81,
+   "minor": 17,
+   "defect": 2
+  },
+  "row": {
+   "minor": 33,
+   "ok": 66,
+   "defect": 1
+  }
+ },
+ "rows_all_ok_all": 40,
+ "rows_any_defect_all": 11,
+ "rates_ok_status": {
+  "statement": {
+   "ok": 70,
+   "minor": 19,
+   "defect": 4
+  },
+  "proof": {
+   "ok": 91,
+   "minor": 2
+  },
+  "references": {
+   "ok": 76,
+   "minor": 15,
+   "defect": 2
+  },
+  "row": {
+   "ok": 66,
+   "minor": 27
+  }
+ },
+ "rows_all_ok_ok_status": 40,
+ "rows_any_defect_ok_status": 6,
+ "rates_refused": {
+  "statement": {
+   "minor": 2,
+   "defect": 4,
+   "ok": 1
+  },
+  "proof": {
+   "ok": 3,
+   "minor": 3,
+   "defect": 1
+  },
+  "references": {
+   "ok": 5,
+   "minor": 2
+  },
+  "row": {
+   "minor": 6,
+   "defect": 1
+  }
+ },
+ "rows_all_ok_refused": 0,
+ "rows_any_defect_refused": 5,
+ "classes": {
+  "ROW-ONE-TOKEN": {
+   "n_rows": 25,
+   "rows": [
+    3832,
+    9161,
+    9340,
+    10410,
+    58037,
+    72822,
+    76976,
+    92272,
+    118426,
+    146609,
+    148984,
+    169870,
+    177016,
+    182809,
+    194755,
+    197692,
+    208344,
+    210698,
+    210699,
+    214046,
+    216085,
+    216176,
+    222232,
+    222385,
+    240011
+   ]
+  },
+  "ONE-LEMMA": {
+   "n_rows": 22,
+   "rows": [
+    7840,
+    8383,
+    12464,
+    14294,
+    17197,
+    19152,
+    50151,
+    52559,
+    90290,
+    117229,
+    133415,
+    148734,
+    161511,
+    167266,
+    172280,
+    202097,
+    204873,
+    218892,
+    229445,
+    238679,
+    241112,
+    242662
+   ]
+  },
+  "STMT-HEAVY-RENDER": {
+   "n_rows": 14,
+   "rows": [
+    9161,
+    9340,
+    9521,
+    17197,
+    58037,
+    90361,
+    92272,
+    95498,
+    133415,
+    172280,
+    204873,
+    216085,
+    242662,
+    248387
+   ]
+  },
+  "REF-SYNTH-CONFIG": {
+   "n_rows": 14,
+   "rows": [
+    46625,
+    52923,
+    77620,
+    95498,
+    109170,
+    125118,
+    151448,
+    157624,
+    159178,
+    168346,
+    169293,
+    215368,
+    224660,
+    239876
+   ]
+  },
+  "STMT-SCOPED-NOTATION-NAMESPACE": {
+   "n_rows": 6,
+   "rows": [
+    22252,
+    52923,
+    55025,
+    139973,
+    151448,
+    168346
+   ]
+  },
+  "REF-OCC-OUTSIDE-REFERENCES": {
+   "n_rows": 6,
+   "rows": [
+    55025,
+    125118,
+    141807,
+    157624,
+    182531,
+    244220
+   ]
+  },
+  "STMT-SCMDB-NAME": {
+   "n_rows": 3,
+   "rows": [
+    9161,
+    9521,
+    58037
+   ]
+  },
+  "STMT-AT-EXPLICIT": {
+   "n_rows": 3,
+   "rows": [
+    90361,
+    95498,
+    213392
+   ]
+  },
+  "STMT-UNREADABLE": {
+   "n_rows": 3,
+   "rows": [
+    95498,
+    133415,
+    242662
+   ]
+  },
+  "REFUSED-NAMESPACE-SHADOW": {
+   "n_rows": 2,
+   "rows": [
+    3832,
+    10410
+   ]
+  },
+  "NOTATION-SPAN-WIDE": {
+   "n_rows": 2,
+   "rows": [
+    9521,
+    17728
+   ]
+  },
+  "REFUSED-NO-RENDER": {
+   "n_rows": 2,
+   "rows": [
+    45532,
+    177016
+   ]
+  },
+  "REF-CASE-ALT-LABEL": {
+   "n_rows": 2,
+   "rows": [
+    96194,
+    157624
+   ]
+  },
+  "PROOF-LOCAL-NOT-CANONICAL": {
+   "n_rows": 2,
+   "rows": [
+    150852,
+    169293
+   ]
+  },
+  "ZERO-PREMISE-TEXT": {
+   "n_rows": 2,
+   "rows": [
+    169870,
+    197692
+   ]
+  },
+  "ROW-LEAN-INFRA": {
+   "n_rows": 2,
+   "rows": [
+    210698,
+    210699
+   ]
+  },
+  "STMT-VERBOSE-PROJ": {
+   "n_rows": 1,
+   "rows": [
+    12464
+   ]
+  },
+  "REFUSED-ADAPTATION-NOTE": {
+   "n_rows": 1,
+   "rows": [
+    77620
+   ]
+  },
+  "REFUSED-AUX-PROOF": {
+   "n_rows": 1,
+   "rows": [
+    96194
+   ]
+  },
+  "ROW-TACTIC-INFRA": {
+   "n_rows": 1,
+   "rows": [
+    125118
+   ]
+  },
+  "STMT-SPAN-OUTSIDE-REFERENCES": {
+   "n_rows": 1,
+   "rows": [
+    133415
+   ]
+  },
+  "ZERO-PREMISE": {
+   "n_rows": 1,
+   "rows": [
+    146106
+   ]
+  },
+  "REF-CONFIG-OPTION": {
+   "n_rows": 1,
+   "rows": [
+    168346
+   ]
+  },
+  "STMT-LOCAL-NOTATION": {
+   "n_rows": 1,
+   "rows": [
+    218892
+   ]
+  },
+  "PREMISES-TACTIC-INTERNAL": {
+   "n_rows": 1,
+   "rows": [
+    224660
+   ]
+  },
+  "STMT-NOTATION-UNTAGGED": {
+   "n_rows": 1,
+   "rows": [
+    243022
+   ]
+  },
+  "REFUSED-NO-SPLIT": {
+   "n_rows": 1,
+   "rows": [
+    253077
+   ]
+  }
+ },
+ "measured_flags": {
+  "STMT-REFERENCE-WITHOUT-SPAN": {
+   "n_rows": 66,
+   "rows": [
+    8383,
+    9340,
+    9521,
+    12464,
+    17197,
+    17728,
+    22252,
+    46625,
+    50151,
+    58037,
+    59350,
+    63940,
+    71653,
+    72838,
+    76976,
+    85542,
+    90290,
+    90361,
+    92272,
+    95498,
+    102232,
+    108941,
+    110572,
+    117229,
+    118426,
+    127296,
+    133415,
+    135194,
+    138464,
+    140640,
+    141807,
+    146106,
+    146609,
+    148984,
+    150852,
+    151448,
+    153962,
+    157624,
+    157817,
+    161511,
+    167266,
+    168346,
+    169293,
+    169870,
+    172280,
+    181807,
+    182809,
+    197692,
+    202097,
+    204873,
+    208344,
+    215368,
+    216085,
+    216176,
+    218892,
+    222232,
+    224660,
+    229445,
+    239876,
+    240011,
+    242662,
+    243022,
+    244220,
+    248387,
+    249126,
+    249918
+   ]
+  },
+  "RENAMED-FIELD-OMITS-HEADER-RENAMES": {
+   "n_rows": 51,
+   "rows": [
+    7840,
+    9521,
+    12464,
+    14294,
+    17728,
+    19152,
+    22252,
+    46625,
+    50151,
+    52559,
+    52923,
+    63940,
+    71653,
+    72838,
+    77233,
+    85542,
+    94823,
+    95498,
+    102232,
+    108941,
+    110572,
+    117229,
+    133415,
+    135194,
+    138464,
+    140640,
+    146106,
+    148734,
+    153962,
+    157624,
+    157817,
+    159178,
+    161511,
+    167266,
+    168346,
+    169293,
+    181807,
+    202097,
+    213392,
+    215368,
+    218892,
+    224660,
+    229445,
+    238679,
+    241112,
+    242662,
+    243022,
+    244220,
+    244370,
+    248387,
+    249918
+   ]
+  },
+  "PROOF-OCC-NOT-A-ROW-REFERENCE": {
+   "n_rows": 17,
+   "rows": [
+    46625,
+    52923,
+    55025,
+    95498,
+    109170,
+    125118,
+    141807,
+    151448,
+    157624,
+    159178,
+    168346,
+    169293,
+    182531,
+    215368,
+    224660,
+    239876,
+    244220
+   ]
+  },
+  "STMT-BINDER-NOTATION-NO-SPAN": {
+   "n_rows": 12,
+   "rows": [
+    46625,
+    71653,
+    85542,
+    95498,
+    96194,
+    141807,
+    157624,
+    181807,
+    239876,
+    240011,
+    243022,
+    249126
+   ]
+  },
+  "PROOF-LOCAL-RECORD-TEXT-NOT-CANONICAL": {
+   "n_rows": 5,
+   "rows": [
+    52923,
+    125118,
+    150852,
+    169293,
+    251444
+   ]
+  },
+  "STMT-FILE-LOCAL-NOTATION": {
+   "n_rows": 1,
+   "rows": [
+    218892
+   ]
+  }
+ },
+ "defect_rows_by_field": {
+  "statement": [
+   45532,
+   95498,
+   96194,
+   133415,
+   177016,
+   218892,
+   242662,
+   253077
+  ],
+  "proof": [
+   77620
+  ],
+  "row": [
+   77620
+  ],
+  "references": [
+   157624,
+   168346
+  ]
+ },
+ "worst_verdict_by_area": {
+  "Algebra": {
+   "minor": 7,
+   "ok": 2,
+   "defect": 2
+  },
+  "AlgebraicGeometry": {
+   "ok": 2,
+   "defect": 1
+  },
+  "AlgebraicTopology": {
+   "ok": 1
+  },
+  "Analysis": {
+   "ok": 3,
+   "defect": 1,
+   "minor": 4
+  },
+  "CategoryTheory": {
+   "defect": 1,
+   "minor": 3,
+   "ok": 1
+  },
+  "Combinatorics": {
+   "defect": 1,
+   "ok": 2,
+   "minor": 1
+  },
+  "Computability": {
+   "minor": 2
+  },
+  "Condensed": {
+   "ok": 1
+  },
+  "Data": {
+   "ok": 4,
+   "minor": 2
+  },
+  "Dynamics": {
+   "minor": 1,
+   "ok": 1
+  },
+  "FieldTheory": {
+   "minor": 1
+  },
+  "Geometry": {
+   "ok": 1,
+   "defect": 2,
+   "minor": 1
+  },
+  "GroupTheory": {
+   "ok": 2,
+   "minor": 1
+  },
+  "Lean": {
+   "minor": 2
+  },
+  "LinearAlgebra": {
+   "ok": 2,
+   "minor": 1
+  },
+  "Logic": {
+   "minor": 1,
+   "ok": 1
+  },
+  "MeasureTheory": {
+   "defect": 1,
+   "ok": 4,
+   "minor": 1
+  },
+  "ModelTheory": {
+   "minor": 1
+  },
+  "NumberTheory": {
+   "ok": 1,
+   "minor": 2,
+   "defect": 1
+  },
+  "Order": {
+   "minor": 2,
+   "ok": 2
+  },
+  "RepresentationTheory": {
+   "minor": 2
+  },
+  "RingTheory": {
+   "minor": 8,
+   "ok": 3
+  },
+  "SetTheory": {
+   "minor": 1,
+   "ok": 1
+  },
+  "Tactic": {
+   "minor": 1
+  },
+  "Topology": {
+   "ok": 6,
+   "minor": 4,
+   "defect": 1
+  }
+ }
+}

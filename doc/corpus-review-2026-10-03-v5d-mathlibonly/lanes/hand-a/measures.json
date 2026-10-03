@@ -1,0 +1,4127 @@
+{
+ "renamed": [
+  {
+   "row": 7840,
+   "inferred": {
+    "e": "x₅"
+   },
+   "renamed": [],
+   "not_in_renamed": {
+    "e": "x₅"
+   }
+  },
+  {
+   "row": 8383,
+   "inferred": {},
+   "renamed": [],
+   "not_in_renamed": {}
+  },
+  {
+   "row": 9161,
+   "inferred": {},
+   "renamed": [],
+   "not_in_renamed": {}
+  },
+  {
+   "row": 9340,
+   "inferred": {},
+   "renamed": [],
+   "not_in_renamed": {}
+  },
+  {
+   "row": 9521,
+   "inferred": {
+    "S": "x₁",
+    "T": "x₂",
+    "P": "x₃",
+    "Q": "x₄",
+    "r": "x₁₀",
+    "halg": "h₀",
+    "f": "x₅",
+    "e": "x₁₁",
+    "H": "h₁",
+    "x": "x₇",
+    "y": "x₈"
+   },
+   "renamed": [
+    [
+     "r",
+     "x₁₀"
+    ],
+    [
+     "e",
+     "x₁₁"
+    ]
+   ],
+   "not_in_renamed": {
+    "S": "x₁",
+    "T": "x₂",
+    "P": "x₃",
+    "Q": "x₄",
+    "halg": "h₀",
+    "f": "x₅",
+    "H": "h₁",
+    "x": "x₇",
+    "y": "x₈"
+   }
+  },
+  {
+   "row": 12464,
+   "inferred": {
+    "hij": "x₅"
+   },
+   "renamed": [],
+   "not_in_renamed": {
+    "hij": "x₅"
+   }
+  },
+  {
+   "row": 14294,
+   "inferred": {
+    "h": "h₀"
+   },
+   "renamed": [],
+   "not_in_renamed": {
+    "h": "h₀"
+   }
+  },
+  {
+   "row": 17197,
+   "inferred": {},
+   "renamed": [],
+   "not_in_renamed": {}
+  },
+  {
+   "row": 17728,
+   "inferred": {
+    "h": "h₀",
+    "h'": "h₁"
+   },
+   "renamed": [],
+   "not_in_renamed": {
+    "h": "h₀",
+    "h'": "h₁"
+   }
+  },
+  {
+   "row": 19152,
+   "inferred": {
+    "h": "h₀"
+   },
+   "renamed": [],
+   "not_in_renamed": {
+    "h": "h₀"
+   }
+  },
+  {
+   "row": 22252,
+   "inferred": {
+    "c": "x₀",
+    "hc": "h₀",
+    "d": "x₁",
+    "hd": "h₁"
+   },
+   "renamed": [],
+   "not_in_renamed": {
+    "c": "x₀",
+    "hc": "h₀",
+    "d": "x₁",
+    "hd": "h₁"
+   }
+  },
+  {
+   "row": 46625,
+   "inferred": {
+    "g": "x₇",
+    "hg₁": "h₂",
+    "T": "x₃",
+    "hT": "h₀",
+    "X": "x₄",
+    "f": "x₅"
+   },
+   "renamed": [
+    [
+     "g",
+     "x₇"
+    ],
+    [
+     "hg₁",
+     "h₂"
+    ]
+   ],
+   "not_in_renamed": {
+    "T": "x₃",
+    "hT": "h₀",
+    "X": "x₄",
+    "f": "x₅"
+   }
+  },
+  {
+   "row": 50151,
+   "inferred": {
+    "f": "x₃"
+   },
+   "renamed": [],
+   "not_in_renamed": {
+    "f": "x₃"
+   }
+  },
+  {
+   "row": 52559,
+   "inferred": {
+    "f": "x₃"
+   },
+   "renamed": [],
+   "not_in_renamed": {
+    "f": "x₃"
+   }
+  },
+  {
+   "row": 52923,
+   "inferred": {
+    "g": "x₅",
+    "f": "x₄",
+    "X": "x₂",
+    "Y": "x₃"
+   },
+   "renamed": [],
+   "not_in_renamed": {
+    "g": "x₅",
+    "f": "x₄",
+    "X": "x₂",
+    "Y": "x₃"
+   }
+  },
+  {
+   "row": 55025,
+   "inferred": {},
+   "renamed": [],
+   "not_in_renamed": {}
+  },
+  {
+   "row": 58037,
+   "inferred": {},
+   "renamed": [],
+   "not_in_renamed": {}
+  },
+  {
+   "row": 59350,
+   "inferred": {},
+   "renamed": [],
+   "not_in_renamed": {}
+  },
+  {
+   "row": 63940,
+   "inferred": {
+    "e": "x₇",
+    "s": "x₆",
+    "𝕜": "x₀",
+    "φ": "x₅"
+   },
+   "renamed": [
+    [
+     "e",
+     "x₇"
+    ]
+   ],
+   "not_in_renamed": {
+    "s": "x₆",
+    "𝕜": "x₀",
+    "φ": "x₅"
+   }
+  },
+  {
+   "row": 71653,
+   "inferred": {
+    "ha": "h₀"
+   },
+   "renamed": [],
+   "not_in_renamed": {
+    "ha": "h₀"
+   }
+  },
+  {
+   "row": 72822,
+   "inferred": {},
+   "renamed": [],
+   "not_in_renamed": {}
+  },
+  {
+   "row": 72838,
+   "inferred": {
+    "T": "x₂",
+    "F": "x₃",
+    "U": "x₁",
+    "X": "x₀",
+    "h": "h₀"
+   },
+   "renamed": [],
+   "not_in_renamed": {
+    "T": "x₂",
+    "F": "x₃",
+    "U": "x₁",
+    "X": "x₀",
+    "h": "h₀"
+   }
+  },
+  {
+   "row": 76976,
+   "inferred": {},
+   "renamed": [],
+   "not_in_renamed": {}
+  },
+  {
+   "row": 77233,
+   "inferred": {
+    "z": "x₃",
+    "hz": "h₂",
+    "h2": "h₁",
+    "y": "x₂",
+    "h1": "h₀"
+   },
+   "renamed": [
+    [
+     "hz",
+     "h₂"
+    ]
+   ],
+   "not_in_renamed": {
+    "z": "x₃",
+    "h2": "h₁",
+    "y": "x₂",
+    "h1": "h₀"
+   }
+  },
+  {
+   "row": 85542,
+   "inferred": {
+    "y": "x₆",
+    "hy": "h₁",
+    "h": "h₀",
+    "f": "x₃",
+    "x": "x₇",
+    "hx": "h₂",
+    "x'": "x₈",
+    "hx'": "h₃"
+   },
+   "renamed": [
+    [
+     "y",
+     "x₆"
+    ],
+    [
+     "hy",
+     "h₁"
+    ],
+    [
+     "x",
+     "x₇"
+    ],
+    [
+     "hx",
+     "h₂"
+    ],
+    [
+     "x'",
+     "x₈"
+    ],
+    [
+     "hx'",
+     "h₃"
+    ]
+   ],
+   "not_in_renamed": {
+    "h": "h₀",
+    "f": "x₃"
+   }
+  },
+  {
+   "row": 90290,
+   "inferred": {},
+   "renamed": [],
+   "not_in_renamed": {}
+  },
+  {
+   "row": 90361,
+   "inferred": {},
+   "renamed": [],
+   "not_in_renamed": {}
+  },
+  {
+   "row": 92272,
+   "inferred": {},
+   "renamed": [],
+   "not_in_renamed": {}
+  },
+  {
+   "row": 94823,
+   "inferred": {
+    "f": "x₁",
+    "n": "x₂"
+   },
+   "renamed": [],
+   "not_in_renamed": {
+    "f": "x₁",
+    "n": "x₂"
+   }
+  },
+  {
+   "row": 95498,
+   "inferred": {
+    "hb": "h₀",
+    "c": "x₂"
+   },
+   "renamed": [],
+   "not_in_renamed": {
+    "hb": "h₀",
+    "c": "x₂"
+   }
+  },
+  {
+   "row": 102232,
+   "inferred": {
+    "h": "h₀"
+   },
+   "renamed": [],
+   "not_in_renamed": {
+    "h": "h₀"
+   }
+  },
+  {
+   "row": 108941,
+   "inferred": {
+    "A": "x₀",
+    "R₂": "x₅",
+    "K": "x₂",
+    "F₂": "x₇",
+    "L": "x₃",
+    "R₁": "x₄",
+    "F₁": "x₆",
+    "B": "x₁",
+    "h₁": "h₀",
+    "h₂": "h₁"
+   },
+   "renamed": [],
+   "not_in_renamed": {
+    "A": "x₀",
+    "R₂": "x₅",
+    "K": "x₂",
+    "F₂": "x₇",
+    "L": "x₃",
+    "R₁": "x₄",
+    "F₁": "x₆",
+    "B": "x₁",
+    "h₁": "h₀",
+    "h₂": "h₁"
+   }
+  },
+  {
+   "row": 109170,
+   "inferred": {},
+   "renamed": [],
+   "not_in_renamed": {}
+  },
+  {
+   "row": 110572,
+   "inferred": {
+    "H": "h₂",
+    "ha": "h₀",
+    "hb": "h₁"
+   },
+   "renamed": [
+    [
+     "H",
+     "h₂"
+    ]
+   ],
+   "not_in_renamed": {
+    "ha": "h₀",
+    "hb": "h₁"
+   }
+  },
+  {
+   "row": 117229,
+   "inferred": {
+    "X": "x₁"
+   },
+   "renamed": [],
+   "not_in_renamed": {
+    "X": "x₁"
+   }
+  },
+  {
+   "row": 118426,
+   "inferred": {},
+   "renamed": [],
+   "not_in_renamed": {}
+  },
+  {
+   "row": 125118,
+   "inferred": {},
+   "renamed": [],
+   "not_in_renamed": {}
+  },
+  {
+   "row": 127296,
+   "inferred": {},
+   "renamed": [],
+   "not_in_renamed": {}
+  },
+  {
+   "row": 133415,
+   "inferred": {
+    "μ": "x₁",
+    "s": "x₃"
+   },
+   "renamed": [],
+   "not_in_renamed": {
+    "μ": "x₁",
+    "s": "x₃"
+   }
+  },
+  {
+   "row": 135194,
+   "inferred": {
+    "h": "h₀"
+   },
+   "renamed": [],
+   "not_in_renamed": {
+    "h": "h₀"
+   }
+  },
+  {
+   "row": 138464,
+   "inferred": {
+    "hf": "h₀",
+    "hp": "h₁"
+   },
+   "renamed": [],
+   "not_in_renamed": {
+    "hf": "h₀",
+    "hp": "h₁"
+   }
+  },
+  {
+   "row": 139973,
+   "inferred": {
+    "s": "x₄",
+    "hs₁": "h₀",
+    "hs₂": "h₁"
+   },
+   "renamed": [
+    [
+     "s",
+     "x₄"
+    ],
+    [
+     "hs₁",
+     "h₀"
+    ],
+    [
+     "hs₂",
+     "h₁"
+    ]
+   ],
+   "not_in_renamed": {}
+  },
+  {
+   "row": 140640,
+   "inferred": {
+    "x": "x₃",
+    "hδ": "h₀"
+   },
+   "renamed": [
+    [
+     "x",
+     "x₃"
+    ]
+   ],
+   "not_in_renamed": {
+    "hδ": "h₀"
+   }
+  },
+  {
+   "row": 141807,
+   "inferred": {
+    "m": "x₅"
+   },
+   "renamed": [
+    [
+     "m",
+     "x₅"
+    ]
+   ],
+   "not_in_renamed": {}
+  },
+  {
+   "row": 146106,
+   "inferred": {
+    "h": "h₁",
+    "hB": "h₀"
+   },
+   "renamed": [
+    [
+     "h",
+     "h₁"
+    ]
+   ],
+   "not_in_renamed": {
+    "hB": "h₀"
+   }
+  },
+  {
+   "row": 146609,
+   "inferred": {},
+   "renamed": [],
+   "not_in_renamed": {}
+  },
+  {
+   "row": 148734,
+   "inferred": {
+    "s": "x₂"
+   },
+   "renamed": [],
+   "not_in_renamed": {
+    "s": "x₂"
+   }
+  },
+  {
+   "row": 148984,
+   "inferred": {},
+   "renamed": [],
+   "not_in_renamed": {}
+  },
+  {
+   "row": 150852,
+   "inferred": {},
+   "renamed": [],
+   "not_in_renamed": {}
+  },
+  {
+   "row": 151448,
+   "inferred": {},
+   "renamed": [],
+   "not_in_renamed": {}
+  },
+  {
+   "row": 153962,
+   "inferred": {
+    "n": "x₀",
+    "a": "x₁"
+   },
+   "renamed": [],
+   "not_in_renamed": {
+    "n": "x₀",
+    "a": "x₁"
+   }
+  },
+  {
+   "row": 157624,
+   "inferred": {
+    "hx": "h₀",
+    "h": "h₁",
+    "w": "x₅",
+    "hy": "h₂"
+   },
+   "renamed": [
+    [
+     "h",
+     "h₁"
+    ],
+    [
+     "w",
+     "x₅"
+    ],
+    [
+     "hy",
+     "h₂"
+    ]
+   ],
+   "not_in_renamed": {
+    "hx": "h₀"
+   }
+  },
+  {
+   "row": 157817,
+   "inferred": {
+    "a": "x₄",
+    "ha": "h₃",
+    "ht": "h₁",
+    "hs": "h₀",
+    "hst": "h₂"
+   },
+   "renamed": [
+    [
+     "a",
+     "x₄"
+    ],
+    [
+     "ha",
+     "h₃"
+    ]
+   ],
+   "not_in_renamed": {
+    "ht": "h₁",
+    "hs": "h₀",
+    "hst": "h₂"
+   }
+  },
+  {
+   "row": 159178,
+   "inferred": {
+    "H": "h₁",
+    "h": "h₀",
+    "a": "x₁"
+   },
+   "renamed": [
+    [
+     "H",
+     "h₁"
+    ]
+   ],
+   "not_in_renamed": {
+    "h": "h₀",
+    "a": "x₁"
+   }
+  },
+  {
+   "row": 161511,
+   "inferred": {
+    "n": "x₀"
+   },
+   "renamed": [],
+   "not_in_renamed": {
+    "n": "x₀"
+   }
+  },
+  {
+   "row": 167266,
+   "inferred": {
+    "R": "x₀",
+    "A": "x₁",
+    "x": "x₂",
+    "p": "x₃"
+   },
+   "renamed": [],
+   "not_in_renamed": {
+    "R": "x₀",
+    "A": "x₁",
+    "x": "x₂",
+    "p": "x₃"
+   }
+  },
+  {
+   "row": 168346,
+   "inferred": {
+    "p": "x₂",
+    "f": "x₄",
+    "g": "x₅",
+    "n": "x₃",
+    "hg": "h₁"
+   },
+   "renamed": [],
+   "not_in_renamed": {
+    "p": "x₂",
+    "f": "x₄",
+    "g": "x₅",
+    "n": "x₃",
+    "hg": "h₁"
+   }
+  },
+  {
+   "row": 169293,
+   "inferred": {
+    "p": "x₁",
+    "hp": "h₀",
+    "hf": "h₁",
+    "f": "x₂",
+    "hf1": "h₂",
+    "R": "x₀",
+    "n": "x₃",
+    "hn": "h₃"
+   },
+   "renamed": [
+    [
+     "hp",
+     "h₀"
+    ],
+    [
+     "hf",
+     "h₁"
+    ],
+    [
+     "hf1",
+     "h₂"
+    ],
+    [
+     "n",
+     "x₃"
+    ],
+    [
+     "hn",
+     "h₃"
+    ]
+   ],
+   "not_in_renamed": {
+    "p": "x₁",
+    "f": "x₂",
+    "R": "x₀"
+   }
+  },
+  {
+   "row": 169870,
+   "inferred": {},
+   "renamed": [],
+   "not_in_renamed": {}
+  },
+  {
+   "row": 172280,
+   "inferred": {},
+   "renamed": [],
+   "not_in_renamed": {}
+  },
+  {
+   "row": 181807,
+   "inferred": {
+    "h": "h₀"
+   },
+   "renamed": [],
+   "not_in_renamed": {
+    "h": "h₀"
+   }
+  },
+  {
+   "row": 182531,
+   "inferred": {},
+   "renamed": [],
+   "not_in_renamed": {}
+  },
+  {
+   "row": 182809,
+   "inferred": {},
+   "renamed": [],
+   "not_in_renamed": {}
+  },
+  {
+   "row": 194755,
+   "inferred": {},
+   "renamed": [],
+   "not_in_renamed": {}
+  },
+  {
+   "row": 197692,
+   "inferred": {},
+   "renamed": [],
+   "not_in_renamed": {}
+  },
+  {
+   "row": 202097,
+   "inferred": {
+    "s": "x₂"
+   },
+   "renamed": [],
+   "not_in_renamed": {
+    "s": "x₂"
+   }
+  },
+  {
+   "row": 204873,
+   "inferred": {},
+   "renamed": [],
+   "not_in_renamed": {}
+  },
+  {
+   "row": 208344,
+   "inferred": {},
+   "renamed": [],
+   "not_in_renamed": {}
+  },
+  {
+   "row": 210698,
+   "inferred": {},
+   "renamed": [],
+   "not_in_renamed": {}
+  },
+  {
+   "row": 210699,
+   "inferred": {},
+   "renamed": [],
+   "not_in_renamed": {}
+  },
+  {
+   "row": 213392,
+   "inferred": {
+    "L": "x₁",
+    "S": "x₂",
+    "h": "h₀"
+   },
+   "renamed": [],
+   "not_in_renamed": {
+    "L": "x₁",
+    "S": "x₂",
+    "h": "h₀"
+   }
+  },
+  {
+   "row": 214046,
+   "inferred": {},
+   "renamed": [],
+   "not_in_renamed": {}
+  },
+  {
+   "row": 215368,
+   "inferred": {
+    "h₃": "h₂",
+    "a": "x₂",
+    "h₁": "h₀",
+    "h₂": "h₁"
+   },
+   "renamed": [],
+   "not_in_renamed": {
+    "h₃": "h₂",
+    "a": "x₂",
+    "h₁": "h₀",
+    "h₂": "h₁"
+   }
+  },
+  {
+   "row": 216085,
+   "inferred": {},
+   "renamed": [],
+   "not_in_renamed": {}
+  },
+  {
+   "row": 216176,
+   "inferred": {},
+   "renamed": [],
+   "not_in_renamed": {}
+  },
+  {
+   "row": 218892,
+   "inferred": {
+    "hP": "h₀",
+    "hQ": "h₁",
+    "hPz": "h₂",
+    "hQz": "h₃",
+    "hx": "h₄",
+    "hy": "h₅"
+   },
+   "renamed": [],
+   "not_in_renamed": {
+    "hP": "h₀",
+    "hQ": "h₁",
+    "hPz": "h₂",
+    "hQz": "h₃",
+    "hx": "h₄",
+    "hy": "h₅"
+   }
+  },
+  {
+   "row": 222232,
+   "inferred": {},
+   "renamed": [],
+   "not_in_renamed": {}
+  },
+  {
+   "row": 222385,
+   "inferred": {},
+   "renamed": [],
+   "not_in_renamed": {}
+  },
+  {
+   "row": 224660,
+   "inferred": {
+    "ε": "x₅",
+    "p": "x₁₁",
+    "q": "x₁₂",
+    "z": "x₁₀",
+    "x": "x₈",
+    "Φ": "x₃",
+    "Ψ": "x₄",
+    "y": "x₉",
+    "H": "h₀"
+   },
+   "renamed": [
+    [
+     "p",
+     "x₁₁"
+    ],
+    [
+     "q",
+     "x₁₂"
+    ]
+   ],
+   "not_in_renamed": {
+    "ε": "x₅",
+    "z": "x₁₀",
+    "x": "x₈",
+    "Φ": "x₃",
+    "Ψ": "x₄",
+    "y": "x₉",
+    "H": "h₀"
+   }
+  },
+  {
+   "row": 229445,
+   "inferred": {
+    "h₁": "h₀",
+    "h₂": "h₁"
+   },
+   "renamed": [],
+   "not_in_renamed": {
+    "h₁": "h₀",
+    "h₂": "h₁"
+   }
+  },
+  {
+   "row": 235956,
+   "inferred": {
+    "h": "h₀",
+    "n": "x₃",
+    "m": "x₄",
+    "hnm": "h₁"
+   },
+   "renamed": [
+    [
+     "h",
+     "h₀"
+    ],
+    [
+     "n",
+     "x₃"
+    ],
+    [
+     "m",
+     "x₄"
+    ],
+    [
+     "hnm",
+     "h₁"
+    ]
+   ],
+   "not_in_renamed": {}
+  },
+  {
+   "row": 238679,
+   "inferred": {
+    "α": "x₀"
+   },
+   "renamed": [],
+   "not_in_renamed": {
+    "α": "x₀"
+   }
+  },
+  {
+   "row": 239876,
+   "inferred": {},
+   "renamed": [],
+   "not_in_renamed": {}
+  },
+  {
+   "row": 240011,
+   "inferred": {},
+   "renamed": [],
+   "not_in_renamed": {}
+  },
+  {
+   "row": 241112,
+   "inferred": {
+    "i": "x₃"
+   },
+   "renamed": [],
+   "not_in_renamed": {
+    "i": "x₃"
+   }
+  },
+  {
+   "row": 242662,
+   "inferred": {
+    "I": "x₄"
+   },
+   "renamed": [],
+   "not_in_renamed": {
+    "I": "x₄"
+   }
+  },
+  {
+   "row": 243022,
+   "inferred": {
+    "x": "x₁₃",
+    "xs": "h₁",
+    "h": "h₀",
+    "t": "x₁₄",
+    "t_open": "h₂",
+    "xt": "h₃",
+    "ht": "h₄"
+   },
+   "renamed": [
+    [
+     "x",
+     "x₁₃"
+    ],
+    [
+     "xs",
+     "h₁"
+    ],
+    [
+     "t",
+     "x₁₄"
+    ],
+    [
+     "t_open",
+     "h₂"
+    ],
+    [
+     "xt",
+     "h₃"
+    ],
+    [
+     "ht",
+     "h₄"
+    ]
+   ],
+   "not_in_renamed": {
+    "h": "h₀"
+   }
+  },
+  {
+   "row": 244220,
+   "inferred": {
+    "hp": "h₁",
+    "hs": "h₀",
+    "R": "x₀",
+    "s": "x₂"
+   },
+   "renamed": [
+    [
+     "hp",
+     "h₁"
+    ]
+   ],
+   "not_in_renamed": {
+    "hs": "h₀",
+    "R": "x₀",
+    "s": "x₂"
+   }
+  },
+  {
+   "row": 244370,
+   "inferred": {
+    "hF": "h₁",
+    "hi": "h₃",
+    "x": "x₉",
+    "hlim": "h₂"
+   },
+   "renamed": [
+    [
+     "hi",
+     "h₃"
+    ],
+    [
+     "x",
+     "x₉"
+    ]
+   ],
+   "not_in_renamed": {
+    "hF": "h₁",
+    "hlim": "h₂"
+   }
+  },
+  {
+   "row": 248387,
+   "inferred": {
+    "f": "x₅",
+    "a": "x₃",
+    "hf": "h₂",
+    "ha": "h₁"
+   },
+   "renamed": [
+    [
+     "f",
+     "x₅"
+    ],
+    [
+     "hf",
+     "h₂"
+    ]
+   ],
+   "not_in_renamed": {
+    "a": "x₃",
+    "ha": "h₁"
+   }
+  },
+  {
+   "row": 249126,
+   "inferred": {},
+   "renamed": [],
+   "not_in_renamed": {}
+  },
+  {
+   "row": 249918,
+   "inferred": {
+    "hc": "h₀",
+    "k": "x₀",
+    "v": "x₅",
+    "h": "h₁"
+   },
+   "renamed": [],
+   "not_in_renamed": {
+    "hc": "h₀",
+    "k": "x₀",
+    "v": "x₅",
+    "h": "h₁"
+   }
+  },
+  {
+   "row": 251444,
+   "inferred": {
+    "h": "h₀"
+   },
+   "renamed": [
+    [
+     "h",
+     "h₀"
+    ]
+   ],
+   "not_in_renamed": {}
+  }
+ ],
+ "premises": [
+  {
+   "row": 7840,
+   "n": 2,
+   "named_in_text": [
+    "AffineEquiv.ext",
+    "AffineEquiv.symm_apply_apply"
+   ],
+   "internal": [],
+   "plumbing": []
+  },
+  {
+   "row": 8383,
+   "n": 2,
+   "named_in_text": [
+    "Isometry.euclideanHausdorffMeasure_image",
+    "isometry_subtype_coe"
+   ],
+   "internal": [],
+   "plumbing": []
+  },
+  {
+   "row": 9161,
+   "n": 1,
+   "named_in_text": [
+    "rfl"
+   ],
+   "internal": [],
+   "plumbing": []
+  },
+  {
+   "row": 9340,
+   "n": 1,
+   "named_in_text": [
+    "rfl"
+   ],
+   "internal": [],
+   "plumbing": []
+  },
+  {
+   "row": 9521,
+   "n": 11,
+   "named_in_text": [
+    "Eq.symm",
+    "IsScalarTower.of_algebraMap_eq",
+    "IsScalarTower.of_algebraMap_eq'",
+    "LinearEquiv.symm_apply_apply",
+    "rfl"
+   ],
+   "internal": [],
+   "plumbing": [
+    "Eq.refl",
+    "congrArg",
+    "eq_self",
+    "of_eq_true"
+   ]
+  },
+  {
+   "row": 12464,
+   "n": 0,
+   "named_in_text": [],
+   "internal": [],
+   "plumbing": []
+  },
+  {
+   "row": 14294,
+   "n": 1,
+   "named_in_text": [
+    "AlgebraicGeometry.ValuativeCriterion.iff"
+   ],
+   "internal": [],
+   "plumbing": []
+  },
+  {
+   "row": 17197,
+   "n": 17,
+   "named_in_text": [
+    "dif_pos",
+    "rfl"
+   ],
+   "internal": [],
+   "plumbing": [
+    "Eq.trans",
+    "Iff.intro",
+    "congr",
+    "congrArg",
+    "eq_self",
+    "heq_of_eq",
+    "of_eq_true",
+    "propext"
+   ]
+  },
+  {
+   "row": 17728,
+   "n": 2,
+   "named_in_text": [
+    "Asymptotics.IsBigO.sup"
+   ],
+   "internal": [],
+   "plumbing": [
+    "And.intro"
+   ]
+  },
+  {
+   "row": 19152,
+   "n": 2,
+   "named_in_text": [
+    "Bornology.IsBounded.union",
+    "Bornology.isBounded_singleton"
+   ],
+   "internal": [],
+   "plumbing": []
+  },
+  {
+   "row": 22252,
+   "n": 9,
+   "named_in_text": [],
+   "internal": [],
+   "plumbing": [
+    "Eq.refl",
+    "Eq.symm",
+    "Eq.trans",
+    "Exists.casesOn",
+    "congr",
+    "congrArg",
+    "congrFun'"
+   ]
+  },
+  {
+   "row": 46625,
+   "n": 11,
+   "named_in_text": [
+    "CategoryTheory.Pretriangulated.contractible_distinguished₁",
+    "Eq.symm"
+   ],
+   "internal": [],
+   "plumbing": [
+    "Eq.trans",
+    "Exists.casesOn",
+    "Exists.intro",
+    "congr",
+    "congrArg",
+    "congrFun'",
+    "eq_self",
+    "of_eq_true"
+   ]
+  },
+  {
+   "row": 50151,
+   "n": 0,
+   "named_in_text": [],
+   "internal": [],
+   "plumbing": []
+  },
+  {
+   "row": 52559,
+   "n": 2,
+   "named_in_text": [
+    "Or.inl"
+   ],
+   "internal": [],
+   "plumbing": []
+  },
+  {
+   "row": 52923,
+   "n": 2,
+   "named_in_text": [
+    "CategoryTheory.effectiveEpiFamily_of_effectiveEpi_epi_comp",
+    "CategoryTheory.effectiveEpi_iff_effectiveEpiFamily"
+   ],
+   "internal": [],
+   "plumbing": []
+  },
+  {
+   "row": 55025,
+   "n": 5,
+   "named_in_text": [],
+   "internal": [],
+   "plumbing": [
+    "Eq.trans",
+    "congrArg",
+    "congrFun'",
+    "eq_self",
+    "of_eq_true"
+   ]
+  },
+  {
+   "row": 58037,
+   "n": 1,
+   "named_in_text": [
+    "rfl"
+   ],
+   "internal": [],
+   "plumbing": []
+  },
+  {
+   "row": 59350,
+   "n": 7,
+   "named_in_text": [
+    "Complex.I_sq",
+    "neg_one_sq",
+    "pow_mul"
+   ],
+   "internal": [],
+   "plumbing": [
+    "Eq.refl",
+    "congrArg",
+    "eq_self",
+    "of_eq_true"
+   ]
+  },
+  {
+   "row": 63940,
+   "n": 4,
+   "named_in_text": [
+    "AffineSubspace.map_span",
+    "Homeomorph.isHomeomorph",
+    "_private.Mathlib.Analysis.Convex.Intrinsic.0.intrinsicInterior_image_of_homeomorph_affineSpan",
+    "rfl"
+   ],
+   "internal": [],
+   "plumbing": []
+  },
+  {
+   "row": 71653,
+   "n": 13,
+   "named_in_text": [
+    "DirichletCharacter.sum_characters_eq",
+    "ZMod.inv_mul_eq_one_of_isUnit",
+    "map_mul"
+   ],
+   "internal": [],
+   "plumbing": [
+    "Eq.refl",
+    "Eq.symm",
+    "Eq.trans",
+    "congrArg",
+    "congrFun'",
+    "eq_self",
+    "of_eq_true",
+    "propext"
+   ]
+  },
+  {
+   "row": 72822,
+   "n": 1,
+   "named_in_text": [
+    "SetRel.IsCover.empty"
+   ],
+   "internal": [],
+   "plumbing": []
+  },
+  {
+   "row": 72838,
+   "n": 3,
+   "named_in_text": [
+    "Dynamics.coverEntropy_eq_iSup_netEntropyEntourage",
+    "le_iSup₂"
+   ],
+   "internal": [],
+   "plumbing": [
+    "Eq.symm"
+   ]
+  },
+  {
+   "row": 76976,
+   "n": 1,
+   "named_in_text": [
+    "rfl"
+   ],
+   "internal": [],
+   "plumbing": []
+  },
+  {
+   "row": 77233,
+   "n": 14,
+   "named_in_text": [
+    "EuclideanDomain.div_zero",
+    "EuclideanDomain.eq_div_of_mul_eq_right",
+    "EuclideanDomain.mul_div_assoc",
+    "EuclideanDomain.mul_div_mul_cancel",
+    "eq_or_ne",
+    "mul_comm"
+   ],
+   "internal": [],
+   "plumbing": [
+    "Eq.refl",
+    "Eq.symm",
+    "Eq.trans",
+    "Or.casesOn",
+    "congr",
+    "congrArg",
+    "eq_self",
+    "of_eq_true"
+   ]
+  },
+  {
+   "row": 85542,
+   "n": 9,
+   "named_in_text": [
+    "Finset.Nonempty.image",
+    "Finset.le_max_of_eq",
+    "Finset.max_of_nonempty",
+    "Finset.mem_image",
+    "Finset.mem_image_of_mem",
+    "Finset.mem_of_max"
+   ],
+   "internal": [],
+   "plumbing": [
+    "And.intro",
+    "Exists.casesOn",
+    "Exists.intro"
+   ]
+  },
+  {
+   "row": 90290,
+   "n": 1,
+   "named_in_text": [
+    "rfl"
+   ],
+   "internal": [],
+   "plumbing": []
+  },
+  {
+   "row": 90361,
+   "n": 11,
+   "named_in_text": [
+    "Or.symm"
+   ],
+   "internal": [],
+   "plumbing": [
+    "Eq.trans",
+    "congr",
+    "congrArg",
+    "eq_true",
+    "propext"
+   ]
+  },
+  {
+   "row": 92272,
+   "n": 1,
+   "named_in_text": [
+    "rfl"
+   ],
+   "internal": [],
+   "plumbing": []
+  },
+  {
+   "row": 94823,
+   "n": 5,
+   "named_in_text": [
+    "Function.Commute.self_iterate",
+    "Function.Semiconj.comp_eq",
+    "Function.iterate_succ"
+   ],
+   "internal": [],
+   "plumbing": [
+    "Eq.refl",
+    "congrArg"
+   ]
+  },
+  {
+   "row": 95498,
+   "n": 21,
+   "named_in_text": [
+    "Complex.cpow_nat_mul",
+    "Complex.exp_sum",
+    "Finset.mul_sum",
+    "Finset.prod_const",
+    "Finset.prod_mul_distrib",
+    "Finset.sum_div",
+    "GaussianFourier.integral_cexp_neg_sum_mul_add",
+    "div_eq_mul_inv",
+    "neg_mul",
+    "one_div"
+   ],
+   "internal": [],
+   "plumbing": [
+    "Eq.refl",
+    "Eq.symm",
+    "Eq.trans",
+    "congr",
+    "congrArg",
+    "congrFun'",
+    "eq_self",
+    "funext",
+    "of_eq_true"
+   ]
+  },
+  {
+   "row": 102232,
+   "n": 3,
+   "named_in_text": [
+    "Ideal.IsHomogeneous.iSup₂",
+    "sSup_eq_iSup"
+   ],
+   "internal": [],
+   "plumbing": [
+    "congrArg"
+   ]
+  },
+  {
+   "row": 108941,
+   "n": 32,
+   "named_in_text": [
+    "Algebra.IsSeparable.of_equiv_equiv",
+    "FractionalIdeal.coeIdeal_eq_zero",
+    "FractionalIdeal.coeIdeal_le_coeIdeal",
+    "FractionalIdeal.coeToSet_coeToSubmodule",
+    "FractionalIdeal.coe_dual_one",
+    "FractionalIdeal.coe_extendedHom_eq_span",
+    "FractionalIdeal.coe_le_coe",
+    "FractionalIdeal.extendedHom_coeIdeal_eq_map",
+    "FractionalIdeal.le_inv_comm",
+    "Ideal.dvd_iff_le",
+    "Iff.not",
+    "IsFractionRing.algEquiv_commutes",
+    "Submodule.span_coe_eq_restrictScalars",
+    "Submodule.span_eq",
+    "Submodule.span_mono",
+    "Submodule.span_span_of_tower",
+    "Submodule.traceDual_le_span_map_traceDual",
+    "coeIdeal_differentIdeal",
+    "differentIdeal_ne_bot",
+    "inv_inv",
+    "map_inv₀",
+    "map_ne_zero"
+   ],
+   "internal": [],
+   "plumbing": [
+    "Eq.symm",
+    "Eq.trans",
+    "congrArg",
+    "eq_false",
+    "not_false_eq_true",
+    "of_eq_true",
+    "propext"
+   ]
+  },
+  {
+   "row": 109170,
+   "n": 9,
+   "named_in_text": [
+    "mul_comm",
+    "sub_eq_add_neg",
+    "sub_neg_eq_add"
+   ],
+   "internal": [],
+   "plumbing": [
+    "Eq.symm",
+    "Eq.trans",
+    "congrArg",
+    "congrFun'",
+    "eq_self",
+    "of_eq_true"
+   ]
+  },
+  {
+   "row": 110572,
+   "n": 2,
+   "named_in_text": [
+    "IsLocalRing.isUnit_or_isUnit_of_isUnit_add",
+    "not_or_intro"
+   ],
+   "internal": [],
+   "plumbing": []
+  },
+  {
+   "row": 117229,
+   "n": 1,
+   "named_in_text": [
+    "CategoryTheory.Presheaf.isSheaf_iff_preservesFiniteProducts_and_equalizerCondition"
+   ],
+   "internal": [],
+   "plumbing": []
+  },
+  {
+   "row": 118426,
+   "n": 1,
+   "named_in_text": [
+    "rfl"
+   ],
+   "internal": [],
+   "plumbing": []
+  },
+  {
+   "row": 125118,
+   "n": 6,
+   "named_in_text": [
+    "Eq.symm",
+    "Nat.cast_mul"
+   ],
+   "internal": [
+    "Mathlib.Meta.NormNum.IsNat.mk"
+   ],
+   "plumbing": [
+    "Eq.refl",
+    "HEq.refl",
+    "eq_of_heq"
+   ]
+  },
+  {
+   "row": 127296,
+   "n": 17,
+   "named_in_text": [
+    "Matrix.fromBlocks_multiply",
+    "Matrix.mul_assoc",
+    "Matrix.mul_invOf_cancel_left",
+    "Matrix.mul_one",
+    "Matrix.mul_zero",
+    "Matrix.one_mul",
+    "Matrix.zero_mul",
+    "add_sub_cancel",
+    "add_zero",
+    "invOf_mul_self",
+    "zero_add"
+   ],
+   "internal": [],
+   "plumbing": [
+    "Eq.trans",
+    "congr",
+    "congrArg",
+    "congrFun'",
+    "eq_self",
+    "of_eq_true"
+   ]
+  },
+  {
+   "row": 133415,
+   "n": 1,
+   "named_in_text": [
+    "MeasureTheory.Measure.addHaar_preimage_linearEquiv"
+   ],
+   "internal": [],
+   "plumbing": []
+  },
+  {
+   "row": 135194,
+   "n": 4,
+   "named_in_text": [
+    "MeasureTheory.FiniteMeasure.apply_mono",
+    "MeasureTheory.ProbabilityMeasure.coeFn_comp_toFiniteMeasure_eq_coeFn"
+   ],
+   "internal": [],
+   "plumbing": [
+    "Eq.symm",
+    "congrArg"
+   ]
+  },
+  {
+   "row": 138464,
+   "n": 15,
+   "named_in_text": [
+    "ENNReal.toReal_eq_zero_iff",
+    "MeasureTheory.MemLp.aestronglyMeasurable",
+    "MeasureTheory.MemLp.eLpNorm_ne_top",
+    "MeasureTheory.eLpNorm_eq_zero_iff",
+    "MeasureTheory.toReal_eLpNorm"
+   ],
+   "internal": [],
+   "plumbing": [
+    "Eq.symm",
+    "Eq.trans",
+    "congr",
+    "congrArg",
+    "congrFun'",
+    "eq_false",
+    "iff_self",
+    "of_eq_true",
+    "propext"
+   ]
+  },
+  {
+   "row": 139973,
+   "n": 4,
+   "named_in_text": [
+    "MeasureTheory.Measure.AbsolutelyContinuous.mk",
+    "MeasureTheory.setLIntegral_measure_zero",
+    "MeasureTheory.withDensity_apply"
+   ],
+   "internal": [],
+   "plumbing": [
+    "congrArg"
+   ]
+  },
+  {
+   "row": 140640,
+   "n": 12,
+   "named_in_text": [
+    "ENNReal.ofReal_eq_zero",
+    "Metric.mem_closure_iff_infEDist_zero"
+   ],
+   "internal": [],
+   "plumbing": [
+    "Eq.trans",
+    "congr",
+    "congrArg",
+    "congrFun'",
+    "funext",
+    "iff_self",
+    "of_eq_true",
+    "propext"
+   ]
+  },
+  {
+   "row": 141807,
+   "n": 17,
+   "named_in_text": [
+    "Finsupp.sum_fintype",
+    "Fintype.sum_apply",
+    "LinearMap.coe_sum",
+    "Module.Basis.coord_apply",
+    "imp_true_iff"
+   ],
+   "internal": [],
+   "plumbing": [
+    "Eq.refl",
+    "Eq.trans",
+    "congr",
+    "congrArg",
+    "congrFun",
+    "congrFun'",
+    "eq_self",
+    "forall_congr",
+    "funext",
+    "of_eq_true",
+    "propext"
+   ]
+  },
+  {
+   "row": 146106,
+   "n": 0,
+   "named_in_text": [],
+   "internal": [],
+   "plumbing": []
+  },
+  {
+   "row": 146609,
+   "n": 1,
+   "named_in_text": [
+    "rfl"
+   ],
+   "internal": [],
+   "plumbing": []
+  },
+  {
+   "row": 148734,
+   "n": 2,
+   "named_in_text": [
+    "List.nodup_cons",
+    "Quot.induction_on"
+   ],
+   "internal": [],
+   "plumbing": []
+  },
+  {
+   "row": 148984,
+   "n": 1,
+   "named_in_text": [
+    "List.self_mem_range_succ"
+   ],
+   "internal": [],
+   "plumbing": []
+  },
+  {
+   "row": 150852,
+   "n": 14,
+   "named_in_text": [
+    "WithTop.coe_ne_top"
+   ],
+   "internal": [],
+   "plumbing": [
+    "Eq.trans",
+    "congr",
+    "congrArg",
+    "congrFun'",
+    "eq_false",
+    "eq_self",
+    "iff_self",
+    "of_eq_true"
+   ]
+  },
+  {
+   "row": 151448,
+   "n": 4,
+   "named_in_text": [
+    "Function.comp_apply",
+    "Function.iterate_succ'"
+   ],
+   "internal": [],
+   "plumbing": [
+    "Eq.refl",
+    "congrArg"
+   ]
+  },
+  {
+   "row": 153962,
+   "n": 9,
+   "named_in_text": [
+    "Eq.symm",
+    "Multiset.Nodup.dedup",
+    "Multiset.nodup_map_iff_inj_on",
+    "Nat.image_Ico_mod",
+    "Nat.mod_injOn_Ico",
+    "congr_arg"
+   ],
+   "internal": [],
+   "plumbing": [
+    "Eq.refl",
+    "HEq.refl",
+    "eq_of_heq"
+   ]
+  },
+  {
+   "row": 157624,
+   "n": 23,
+   "named_in_text": [
+    "Finset.mul_sum",
+    "Finset.sum_add_distrib",
+    "NumberField.Units.coe_ne_zero",
+    "NumberField.Units.norm",
+    "NumberField.mixedEmbedding.fundamentalCone.sum_expMap_symm_apply",
+    "Rat.cast_one",
+    "Real.log_one",
+    "Submodule.span_induction",
+    "Subtype.prop",
+    "dif_neg"
+   ],
+   "internal": [],
+   "plumbing": [
+    "Eq.refl",
+    "Eq.symm",
+    "Eq.trans",
+    "Exists.casesOn",
+    "congr",
+    "congrArg",
+    "congrFun",
+    "congrFun'",
+    "eq_self",
+    "of_eq_true"
+   ]
+  },
+  {
+   "row": 157817,
+   "n": 1,
+   "named_in_text": [
+    "LT.lt.trans_le"
+   ],
+   "internal": [],
+   "plumbing": []
+  },
+  {
+   "row": 159178,
+   "n": 2,
+   "named_in_text": [
+    "Order.covBy_succ_of_not_isMax"
+   ],
+   "internal": [],
+   "plumbing": [
+    "Classical.byContradiction"
+   ]
+  },
+  {
+   "row": 161511,
+   "n": 1,
+   "named_in_text": [
+    "Ordinal.lift_natCast"
+   ],
+   "internal": [],
+   "plumbing": []
+  },
+  {
+   "row": 167266,
+   "n": 1,
+   "named_in_text": [
+    "Polynomial.aeval_algHom_apply"
+   ],
+   "internal": [],
+   "plumbing": []
+  },
+  {
+   "row": 168346,
+   "n": 28,
+   "named_in_text": [
+    "Polynomial.induction_with_natDegree_le"
+   ],
+   "internal": [],
+   "plumbing": [
+    "Eq.refl",
+    "Eq.trans",
+    "congr",
+    "congrArg",
+    "congrFun'",
+    "eq_self",
+    "forall_congr",
+    "implies_congr_ctx",
+    "implies_true",
+    "of_eq_true"
+   ]
+  },
+  {
+   "row": 169293,
+   "n": 33,
+   "named_in_text": [
+    "Nat.cast_inj",
+    "Nat.div_mul_cancel",
+    "Nat.eq_zero_or_pos",
+    "Nat.mul_le_mul_right",
+    "Polynomial.C_1",
+    "Polynomial.coe_expand",
+    "Polynomial.coeff_eq_zero_of_natDegree_lt",
+    "Polynomial.coeff_expand",
+    "Polynomial.coeff_expand_mul",
+    "Polynomial.degree_eq_natDegree",
+    "Polynomial.degree_le_iff_coeff_zero",
+    "Polynomial.eval₂_hom",
+    "Polynomial.expand_eq_zero",
+    "Polynomial.le_degree_of_ne_zero",
+    "Polynomial.leadingCoeff_eq_zero",
+    "Polynomial.natDegree_C",
+    "Polynomial.natDegree_zero",
+    "le_antisymm",
+    "map_zero",
+    "mt",
+    "pow_zero"
+   ],
+   "internal": [
+    "Mathlib.Tactic.Contrapose.contrapose₁"
+   ],
+   "plumbing": [
+    "Eq.refl",
+    "Eq.symm",
+    "Or.casesOn",
+    "congrArg",
+    "congrFun'",
+    "implies_congr",
+    "propext"
+   ]
+  },
+  {
+   "row": 169870,
+   "n": 11,
+   "named_in_text": [],
+   "internal": [],
+   "plumbing": [
+    "Eq.trans",
+    "congrArg",
+    "congrFun'",
+    "eq_self",
+    "of_eq_true"
+   ]
+  },
+  {
+   "row": 172280,
+   "n": 1,
+   "named_in_text": [
+    "Primrec.list_getD"
+   ],
+   "internal": [],
+   "plumbing": []
+  },
+  {
+   "row": 181807,
+   "n": 11,
+   "named_in_text": [
+    "ENNReal.toReal_ofReal",
+    "ENNReal.toReal_prod",
+    "Real.volume_pi_Ioc",
+    "sub_nonneg"
+   ],
+   "internal": [],
+   "plumbing": [
+    "Eq.refl",
+    "Eq.trans",
+    "congrArg",
+    "congrFun'",
+    "eq_self",
+    "of_eq_true"
+   ]
+  },
+  {
+   "row": 182531,
+   "n": 7,
+   "named_in_text": [
+    "Representation.IntertwiningMap.add_comp"
+   ],
+   "internal": [],
+   "plumbing": [
+    "Eq.trans",
+    "congrArg",
+    "congrFun'",
+    "eq_self",
+    "of_eq_true"
+   ]
+  },
+  {
+   "row": 182809,
+   "n": 1,
+   "named_in_text": [
+    "rfl"
+   ],
+   "internal": [],
+   "plumbing": []
+  },
+  {
+   "row": 194755,
+   "n": 1,
+   "named_in_text": [
+    "Set.image2_nonempty_iff"
+   ],
+   "internal": [],
+   "plumbing": []
+  },
+  {
+   "row": 197692,
+   "n": 9,
+   "named_in_text": [],
+   "internal": [],
+   "plumbing": [
+    "Eq.trans",
+    "congrArg",
+    "congrFun",
+    "congrFun'",
+    "eq_self",
+    "of_eq_true"
+   ]
+  },
+  {
+   "row": 202097,
+   "n": 1,
+   "named_in_text": [
+    "LinearMap.zero_mem_polar"
+   ],
+   "internal": [],
+   "plumbing": []
+  },
+  {
+   "row": 204873,
+   "n": 1,
+   "named_in_text": [
+    "NegMemClass.coe_neg"
+   ],
+   "internal": [],
+   "plumbing": []
+  },
+  {
+   "row": 208344,
+   "n": 1,
+   "named_in_text": [
+    "rfl"
+   ],
+   "internal": [],
+   "plumbing": []
+  },
+  {
+   "row": 210698,
+   "n": 1,
+   "named_in_text": [
+    "rfl"
+   ],
+   "internal": [],
+   "plumbing": []
+  },
+  {
+   "row": 210699,
+   "n": 1,
+   "named_in_text": [
+    "rfl"
+   ],
+   "internal": [],
+   "plumbing": []
+  },
+  {
+   "row": 213392,
+   "n": 10,
+   "named_in_text": [
+    "Topology.IsScott.isClosed_iff_isLowerSet_and_dirSupClosed",
+    "Topology.lawsonClosed_iff_scottClosed_of_isLowerSet"
+   ],
+   "internal": [],
+   "plumbing": [
+    "Eq.trans",
+    "congrArg",
+    "congrFun'",
+    "eq_true",
+    "iff_self",
+    "of_eq_true",
+    "propext",
+    "true_and"
+   ]
+  },
+  {
+   "row": 214046,
+   "n": 1,
+   "named_in_text": [
+    "TuringReducible.refl"
+   ],
+   "internal": [],
+   "plumbing": []
+  },
+  {
+   "row": 215368,
+   "n": 6,
+   "named_in_text": [
+    "WfDvdMonoid.induction_on_irreducible"
+   ],
+   "internal": [],
+   "plumbing": [
+    "Eq.refl",
+    "Eq.symm",
+    "forall_congr",
+    "implies_congr",
+    "propext"
+   ]
+  },
+  {
+   "row": 216085,
+   "n": 1,
+   "named_in_text": [
+    "rfl"
+   ],
+   "internal": [],
+   "plumbing": []
+  },
+  {
+   "row": 216176,
+   "n": 1,
+   "named_in_text": [
+    "rfl"
+   ],
+   "internal": [],
+   "plumbing": []
+  },
+  {
+   "row": 218892,
+   "n": 2,
+   "named_in_text": [
+    "Ne.isUnit",
+    "WeierstrassCurve.Projective.dblZ_ne_zero_of_Y_ne"
+   ],
+   "internal": [],
+   "plumbing": []
+  },
+  {
+   "row": 222232,
+   "n": 1,
+   "named_in_text": [
+    "rfl"
+   ],
+   "internal": [],
+   "plumbing": []
+  },
+  {
+   "row": 222385,
+   "n": 1,
+   "named_in_text": [
+    "rfl"
+   ],
+   "internal": [],
+   "plumbing": []
+  },
+  {
+   "row": 224660,
+   "n": 52,
+   "named_in_text": [
+    "abs_le",
+    "add_add_add_comm",
+    "add_assoc",
+    "add_left_comm",
+    "dist_comm",
+    "dist_triangle4",
+    "dist_triangle_left",
+    "le_ciInf_add",
+    "two_mul"
+   ],
+   "internal": [
+    "Mathlib.Meta.NormNum.IsInt.of_raw",
+    "Mathlib.Meta.NormNum.IsInt.to_isNat",
+    "Mathlib.Meta.NormNum.IsInt.to_raw_eq",
+    "Mathlib.Meta.NormNum.IsNat.of_raw",
+    "Mathlib.Meta.NormNum.IsNat.to_isInt",
+    "Mathlib.Meta.NormNum.IsNat.to_raw_eq",
+    "Mathlib.Meta.NormNum.instAtLeastTwo",
+    "Mathlib.Meta.NormNum.isInt_add",
+    "Mathlib.Meta.NormNum.isInt_neg",
+    "Mathlib.Meta.NormNum.isNat_mul",
+    "Mathlib.Meta.NormNum.isNat_ofNat",
+    "Mathlib.Tactic.Linarith.add_lt_of_neg_of_le",
+    "Mathlib.Tactic.Linarith.lt_irrefl",
+    "Mathlib.Tactic.Linarith.sub_neg_of_lt",
+    "Mathlib.Tactic.Linarith.sub_nonpos_of_le",
+    "Mathlib.Tactic.Ring.Common.add_congr",
+    "Mathlib.Tactic.Ring.Common.add_mul",
+    "Mathlib.Tactic.Ring.Common.add_overlap_pf_zero",
+    "Mathlib.Tactic.Ring.Common.add_pf_add_gt",
+    "Mathlib.Tactic.Ring.Common.add_pf_add_lt",
+    "Mathlib.Tactic.Ring.Common.add_pf_add_overlap_zero",
+    "Mathlib.Tactic.Ring.Common.add_pf_add_zero",
+    "Mathlib.Tactic.Ring.Common.add_pf_zero_add",
+    "Mathlib.Tactic.Ring.Common.atom_pf",
+    "Mathlib.Tactic.Ring.Common.mul_add",
+    "Mathlib.Tactic.Ring.Common.mul_congr",
+    "Mathlib.Tactic.Ring.Common.mul_pf_right",
+    "Mathlib.Tactic.Ring.Common.mul_zero",
+    "Mathlib.Tactic.Ring.Common.neg_add",
+    "Mathlib.Tactic.Ring.Common.neg_mul",
+    "Mathlib.Tactic.Ring.Common.neg_zero",
+    "Mathlib.Tactic.Ring.Common.sub_congr",
+    "Mathlib.Tactic.Ring.Common.sub_pf",
+    "Mathlib.Tactic.Ring.Common.zero_mul",
+    "Mathlib.Tactic.Ring.cast_pos",
+    "Mathlib.Tactic.Ring.cast_zero",
+    "Mathlib.Tactic.Ring.of_eq"
+   ],
+   "plumbing": [
+    "Eq.refl",
+    "Eq.symm",
+    "congrArg",
+    "rfl"
+   ]
+  },
+  {
+   "row": 229445,
+   "n": 1,
+   "named_in_text": [
+    "curveIntegral_add"
+   ],
+   "internal": [],
+   "plumbing": []
+  },
+  {
+   "row": 235956,
+   "n": 7,
+   "named_in_text": [
+    "Nat.modEq_zero_iff",
+    "not_isOfFinOrder_of_injective_pow",
+    "orderOf_eq_zero_iff",
+    "pow_eq_pow_iff_modEq"
+   ],
+   "internal": [],
+   "plumbing": [
+    "Iff.intro",
+    "congrArg",
+    "propext"
+   ]
+  },
+  {
+   "row": 238679,
+   "n": 1,
+   "named_in_text": [
+    "isClosed_monotone"
+   ],
+   "internal": [],
+   "plumbing": []
+  },
+  {
+   "row": 239876,
+   "n": 10,
+   "named_in_text": [
+    "isPGroup_iff_pow_pow_eq_one",
+    "orderOf_dvd_iff_pow_eq_one"
+   ],
+   "internal": [],
+   "plumbing": [
+    "Eq.trans",
+    "congrArg",
+    "congrFun'",
+    "forall_congr",
+    "funext",
+    "iff_self",
+    "of_eq_true",
+    "propext"
+   ]
+  },
+  {
+   "row": 240011,
+   "n": 1,
+   "named_in_text": [
+    "Set.exists_finite_iff_finset"
+   ],
+   "internal": [],
+   "plumbing": []
+  },
+  {
+   "row": 241112,
+   "n": 3,
+   "named_in_text": [
+    "le_sSup",
+    "rfl"
+   ],
+   "internal": [],
+   "plumbing": [
+    "Exists.intro"
+   ]
+  },
+  {
+   "row": 242662,
+   "n": 4,
+   "named_in_text": [
+    "OpenPartialHomeomorph.map_extend_symm_nhdsWithin",
+    "extChartAt_source"
+   ],
+   "internal": [],
+   "plumbing": [
+    "Eq.symm",
+    "congrArg"
+   ]
+  },
+  {
+   "row": 243022,
+   "n": 4,
+   "named_in_text": [
+    "IsOpen.mem_nhds",
+    "mdifferentiableWithinAt_inter"
+   ],
+   "internal": [],
+   "plumbing": [
+    "And.intro",
+    "Exists.casesOn"
+   ]
+  },
+  {
+   "row": 244220,
+   "n": 4,
+   "named_in_text": [
+    "Polynomial.aeval_eq_zero_of_dvd_aeval_eq_zero",
+    "minpoly.aeval",
+    "minpoly.isIntegrallyClosed_dvd"
+   ],
+   "internal": [],
+   "plumbing": [
+    "Iff.intro"
+   ]
+  },
+  {
+   "row": 244370,
+   "n": 4,
+   "named_in_text": [
+    "Filter.Frequently.mono",
+    "Monotone.monotoneOn",
+    "monotoneOn_of_frequently_monotoneOn_of_tendsto",
+    "monotoneOn_univ"
+   ],
+   "internal": [],
+   "plumbing": []
+  },
+  {
+   "row": 248387,
+   "n": 9,
+   "named_in_text": [
+    "Eq.symm",
+    "cfcHom_eq_cfc_extend",
+    "cfc_cases",
+    "rfl"
+   ],
+   "internal": [],
+   "plumbing": [
+    "Exists.casesOn",
+    "Exists.intro",
+    "Iff.intro"
+   ]
+  },
+  {
+   "row": 249126,
+   "n": 11,
+   "named_in_text": [
+    "le_iff_forall_pos_lt_add",
+    "schnirelmannDensity_lt_iff"
+   ],
+   "internal": [],
+   "plumbing": [
+    "Eq.refl",
+    "Eq.trans",
+    "congrArg",
+    "congrFun'",
+    "forall_congr",
+    "iff_self",
+    "implies_congr",
+    "of_eq_true",
+    "propext"
+   ]
+  },
+  {
+   "row": 249918,
+   "n": 10,
+   "named_in_text": [
+    "LE.le.eq_or_lt",
+    "asymptoticCone_nonempty",
+    "smul_mem_asymptoticCone_iff",
+    "zero_mem_asymptoticCone",
+    "zero_smul"
+   ],
+   "internal": [],
+   "plumbing": [
+    "Eq.symm",
+    "Exists.intro",
+    "Or.casesOn",
+    "congrArg",
+    "propext"
+   ]
+  },
+  {
+   "row": 251444,
+   "n": 2,
+   "named_in_text": [],
+   "internal": [],
+   "plumbing": [
+    "Iff.intro"
+   ]
+  }
+ ],
+ "rfl": [
+  {
+   "row": 3832,
+   "at": 3,
+   "has_occ": true,
+   "line": ":= rfl"
+  },
+  {
+   "row": 9161,
+   "at": 5,
+   "has_occ": true,
+   "line": "rfl"
+  },
+  {
+   "row": 9340,
+   "at": 3,
+   "has_occ": true,
+   "line": ":= rfl"
+  },
+  {
+   "row": 9521,
+   "at": 134,
+   "has_occ": true,
+   "line": "have : IsScalarTower x₃.Ring x₁ x₂ := .of_algebraMap_eq' rfl"
+  },
+  {
+   "row": 9521,
+   "at": 403,
+   "has_occ": false,
+   "line": "· simp; rfl"
+  },
+  {
+   "row": 10410,
+   "at": 3,
+   "has_occ": true,
+   "line": ":= rfl"
+  },
+  {
+   "row": 17197,
+   "at": 13,
+   "has_occ": true,
+   "line": "dif_pos rfl"
+  },
+  {
+   "row": 58037,
+   "at": 3,
+   "has_occ": true,
+   "line": ":= rfl"
+  },
+  {
+   "row": 63940,
+   "at": 326,
+   "has_occ": true,
+   "line": "(fun [_] => x₇.toHomeomorph) (fun [_] => x₇.toHomeomorph.isHomeomorph) (fun [_] _ => rfl)"
+  },
+  {
+   "row": 76976,
+   "at": 5,
+   "has_occ": true,
+   "line": "rfl"
+  },
+  {
+   "row": 77233,
+   "at": 34,
+   "has_occ": false,
+   "line": "rcases eq_or_ne x₃ 0 with rfl | h₂"
+  },
+  {
+   "row": 77620,
+   "at": 2349,
+   "has_occ": false,
+   "line": "ext x₁₅; fin_cases x₁₅ <;> rfl"
+  },
+  {
+   "row": 85542,
+   "at": 109,
+   "has_occ": false,
+   "line": "rcases mem_image.mp (mem_of_max h₁) with ⟨x₇, h₂, rfl⟩"
+  },
+  {
+   "row": 90290,
+   "at": 28,
+   "has_occ": true,
+   "line": "DFunLike.coe_injective rfl"
+  },
+  {
+   "row": 92272,
+   "at": 5,
+   "has_occ": true,
+   "line": "rfl"
+  },
+  {
+   "row": 96194,
+   "at": 15,
+   "has_occ": false,
+   "line": "obtain rfl : x₃ = E(x₂) := by simp [Set.ext_iff, h₀, x₂.edge_mem_iff_exists_isLink]"
+  },
+  {
+   "row": 118426,
+   "at": 3,
+   "has_occ": true,
+   "line": ":= rfl"
+  },
+  {
+   "row": 125118,
+   "at": 20,
+   "has_occ": true,
+   "line": "| _, _, _, _, _, _, rfl, ⟨rfl⟩, ⟨rfl⟩, rfl => ⟨(Nat.cast_mul ..).symm⟩"
+  },
+  {
+   "row": 125118,
+   "at": 26,
+   "has_occ": true,
+   "line": "| _, _, _, _, _, _, rfl, ⟨rfl⟩, ⟨rfl⟩, rfl => ⟨(Nat.cast_mul ..).symm⟩"
+  },
+  {
+   "row": 125118,
+   "at": 33,
+   "has_occ": true,
+   "line": "| _, _, _, _, _, _, rfl, ⟨rfl⟩, ⟨rfl⟩, rfl => ⟨(Nat.cast_mul ..).symm⟩"
+  },
+  {
+   "row": 125118,
+   "at": 39,
+   "has_occ": true,
+   "line": "| _, _, _, _, _, _, rfl, ⟨rfl⟩, ⟨rfl⟩, rfl => ⟨(Nat.cast_mul ..).symm⟩"
+  },
+  {
+   "row": 146609,
+   "at": 5,
+   "has_occ": true,
+   "line": "rfl"
+  },
+  {
+   "row": 157624,
+   "at": 91,
+   "has_occ": false,
+   "line": "obtain ⟨x₅, rfl⟩ := h₁"
+  },
+  {
+   "row": 169293,
+   "at": 602,
+   "has_occ": false,
+   "line": "· rfl"
+  },
+  {
+   "row": 182809,
+   "at": 3,
+   "has_occ": true,
+   "line": ":= rfl"
+  },
+  {
+   "row": 208344,
+   "at": 5,
+   "has_occ": true,
+   "line": "rfl"
+  },
+  {
+   "row": 210698,
+   "at": 3,
+   "has_occ": true,
+   "line": ":= rfl"
+  },
+  {
+   "row": 210699,
+   "at": 3,
+   "has_occ": true,
+   "line": ":= rfl"
+  },
+  {
+   "row": 216085,
+   "at": 3,
+   "has_occ": true,
+   "line": ":= rfl"
+  },
+  {
+   "row": 216176,
+   "at": 5,
+   "has_occ": true,
+   "line": "rfl"
+  },
+  {
+   "row": 222232,
+   "at": 5,
+   "has_occ": true,
+   "line": "rfl"
+  },
+  {
+   "row": 222385,
+   "at": 5,
+   "has_occ": true,
+   "line": "rfl"
+  },
+  {
+   "row": 241112,
+   "at": 18,
+   "has_occ": true,
+   "line": "le_sSup ⟨x₃, rfl⟩"
+  },
+  {
+   "row": 248387,
+   "at": 50,
+   "has_occ": false,
+   "line": "all_goals rintro ⟨x₅, rfl⟩"
+  },
+  {
+   "row": 248387,
+   "at": 112,
+   "has_occ": true,
+   "line": "· exact cfc_cases _ x₃ x₅ (zero_mem _) fun h₂ h₁ ↦ ⟨_, rfl⟩"
+  },
+  {
+   "row": 249918,
+   "at": 32,
+   "has_occ": false,
+   "line": "rcases h₀.eq_or_lt with rfl | h₀"
+  }
+ ],
+ "comments": [],
+ "renders": [
+  {
+   "row": 3832,
+   "status_row": "refused",
+   "level": 0,
+   "render_status": "alpha",
+   "univ_annot": 0,
+   "at": 0,
+   "named_args": 0,
+   "scmdb": 0,
+   "len": 121,
+   "src_sig_len": 44,
+   "ratio": 2.75
+  },
+  {
+   "row": 7840,
+   "status_row": "ok",
+   "level": 0,
+   "render_status": "alpha",
+   "univ_annot": 0,
+   "at": 0,
+   "named_args": 0,
+   "scmdb": 0,
+   "len": 291,
+   "src_sig_len": 46,
+   "ratio": 6.33
+  },
+  {
+   "row": 8383,
+   "status_row": "ok",
+   "level": 0,
+   "render_status": "alpha",
+   "univ_annot": 0,
+   "at": 0,
+   "named_args": 0,
+   "scmdb": 0,
+   "len": 258,
+   "src_sig_len": 87,
+   "ratio": 2.97
+  },
+  {
+   "row": 9161,
+   "status_row": "ok",
+   "level": 4,
+   "render_status": "alpha",
+   "univ_annot": 12,
+   "at": 0,
+   "named_args": 4,
+   "scmdb": 1,
+   "len": 548,
+   "src_sig_len": 105,
+   "ratio": 5.22
+  },
+  {
+   "row": 9340,
+   "status_row": "ok",
+   "level": 3,
+   "render_status": "alpha",
+   "univ_annot": 14,
+   "at": 0,
+   "named_args": 0,
+   "scmdb": 0,
+   "len": 556,
+   "src_sig_len": 59,
+   "ratio": 9.42
+  },
+  {
+   "row": 9521,
+   "status_row": "ok",
+   "level": 1,
+   "render_status": "alpha",
+   "univ_annot": 4,
+   "at": 0,
+   "named_args": 5,
+   "scmdb": 1,
+   "len": 1558,
+   "src_sig_len": 278,
+   "ratio": 5.6
+  },
+  {
+   "row": 10410,
+   "status_row": "refused",
+   "level": 0,
+   "render_status": "defeq_inst",
+   "univ_annot": 0,
+   "at": 0,
+   "named_args": 0,
+   "scmdb": 0,
+   "len": 142,
+   "src_sig_len": 74,
+   "ratio": 1.92
+  },
+  {
+   "row": 12464,
+   "status_row": "ok",
+   "level": 0,
+   "render_status": "alpha_univ",
+   "univ_annot": 0,
+   "at": 0,
+   "named_args": 0,
+   "scmdb": 0,
+   "len": 808,
+   "src_sig_len": 56,
+   "ratio": 14.43
+  },
+  {
+   "row": 14294,
+   "status_row": "ok",
+   "level": 0,
+   "render_status": "alpha_univ",
+   "univ_annot": 0,
+   "at": 0,
+   "named_args": 0,
+   "scmdb": 0,
+   "len": 150,
+   "src_sig_len": 75,
+   "ratio": 2.0
+  },
+  {
+   "row": 17197,
+   "status_row": "ok",
+   "level": 3,
+   "render_status": "alpha",
+   "univ_annot": 6,
+   "at": 0,
+   "named_args": 0,
+   "scmdb": 0,
+   "len": 168,
+   "src_sig_len": 32,
+   "ratio": 5.25
+  },
+  {
+   "row": 17728,
+   "status_row": "ok",
+   "level": 0,
+   "render_status": "alpha",
+   "univ_annot": 0,
+   "at": 0,
+   "named_args": 0,
+   "scmdb": 0,
+   "len": 217,
+   "src_sig_len": 56,
+   "ratio": 3.88
+  },
+  {
+   "row": 19152,
+   "status_row": "ok",
+   "level": 0,
+   "render_status": "alpha",
+   "univ_annot": 0,
+   "at": 0,
+   "named_args": 0,
+   "scmdb": 0,
+   "len": 135,
+   "src_sig_len": 50,
+   "ratio": 2.7
+  },
+  {
+   "row": 22252,
+   "status_row": "ok",
+   "level": 0,
+   "render_status": "alpha_univ",
+   "univ_annot": 0,
+   "at": 0,
+   "named_args": 0,
+   "scmdb": 0,
+   "len": 143,
+   "src_sig_len": 63,
+   "ratio": 2.27
+  },
+  {
+   "row": 46625,
+   "status_row": "ok",
+   "level": 0,
+   "render_status": "alpha_univ",
+   "univ_annot": 0,
+   "at": 0,
+   "named_args": 0,
+   "scmdb": 0,
+   "len": 662,
+   "src_sig_len": 87,
+   "ratio": 7.61
+  },
+  {
+   "row": 50151,
+   "status_row": "ok",
+   "level": 0,
+   "render_status": "alpha_univ",
+   "univ_annot": 0,
+   "at": 0,
+   "named_args": 0,
+   "scmdb": 0,
+   "len": 361,
+   "src_sig_len": 125,
+   "ratio": 2.89
+  },
+  {
+   "row": 52559,
+   "status_row": "ok",
+   "level": 0,
+   "render_status": "alpha_univ",
+   "univ_annot": 0,
+   "at": 0,
+   "named_args": 0,
+   "scmdb": 0,
+   "len": 100,
+   "src_sig_len": 37,
+   "ratio": 2.7
+  },
+  {
+   "row": 52923,
+   "status_row": "ok",
+   "level": 0,
+   "render_status": "alpha_univ",
+   "univ_annot": 0,
+   "at": 0,
+   "named_args": 0,
+   "scmdb": 0,
+   "len": 226,
+   "src_sig_len": 87,
+   "ratio": 2.6
+  },
+  {
+   "row": 55025,
+   "status_row": "ok",
+   "level": 0,
+   "render_status": "alpha_univ",
+   "univ_annot": 0,
+   "at": 0,
+   "named_args": 0,
+   "scmdb": 0,
+   "len": 370,
+   "src_sig_len": 109,
+   "ratio": 3.39
+  },
+  {
+   "row": 58037,
+   "status_row": "ok",
+   "level": 1,
+   "render_status": "defeq_inst",
+   "univ_annot": 2,
+   "at": 0,
+   "named_args": 3,
+   "scmdb": 2,
+   "len": 217,
+   "src_sig_len": 37,
+   "ratio": 5.86
+  },
+  {
+   "row": 59350,
+   "status_row": "ok",
+   "level": 0,
+   "render_status": "exact",
+   "univ_annot": 0,
+   "at": 0,
+   "named_args": 0,
+   "scmdb": 0,
+   "len": 19,
+   "src_sig_len": 11,
+   "ratio": 1.73
+  },
+  {
+   "row": 63940,
+   "status_row": "ok",
+   "level": 0,
+   "render_status": "alpha",
+   "univ_annot": 0,
+   "at": 0,
+   "named_args": 0,
+   "scmdb": 0,
+   "len": 345,
+   "src_sig_len": 91,
+   "ratio": 3.79
+  },
+  {
+   "row": 71653,
+   "status_row": "ok",
+   "level": 0,
+   "render_status": "alpha",
+   "univ_annot": 0,
+   "at": 0,
+   "named_args": 0,
+   "scmdb": 0,
+   "len": 267,
+   "src_sig_len": 128,
+   "ratio": 2.09
+  },
+  {
+   "row": 72822,
+   "status_row": "ok",
+   "level": 0,
+   "render_status": "alpha",
+   "univ_annot": 0,
+   "at": 0,
+   "named_args": 0,
+   "scmdb": 0,
+   "len": 113,
+   "src_sig_len": 24,
+   "ratio": 4.71
+  },
+  {
+   "row": 72838,
+   "status_row": "ok",
+   "level": 0,
+   "render_status": "alpha",
+   "univ_annot": 0,
+   "at": 0,
+   "named_args": 0,
+   "scmdb": 0,
+   "len": 173,
+   "src_sig_len": 64,
+   "ratio": 2.7
+  },
+  {
+   "row": 76976,
+   "status_row": "ok",
+   "level": 0,
+   "render_status": "alpha",
+   "univ_annot": 0,
+   "at": 0,
+   "named_args": 0,
+   "scmdb": 0,
+   "len": 98,
+   "src_sig_len": 38,
+   "ratio": 2.58
+  },
+  {
+   "row": 77233,
+   "status_row": "ok",
+   "level": 0,
+   "render_status": "alpha",
+   "univ_annot": 0,
+   "at": 0,
+   "named_args": 0,
+   "scmdb": 0,
+   "len": 119,
+   "src_sig_len": 71,
+   "ratio": 1.68
+  },
+  {
+   "row": 77620,
+   "status_row": "refused",
+   "level": 0,
+   "render_status": "alpha",
+   "univ_annot": 0,
+   "at": 0,
+   "named_args": 0,
+   "scmdb": 0,
+   "len": 356,
+   "src_sig_len": 215,
+   "ratio": 1.66
+  },
+  {
+   "row": 85542,
+   "status_row": "ok",
+   "level": 0,
+   "render_status": "alpha",
+   "univ_annot": 0,
+   "at": 0,
+   "named_args": 0,
+   "scmdb": 0,
+   "len": 146,
+   "src_sig_len": 79,
+   "ratio": 1.85
+  },
+  {
+   "row": 90290,
+   "status_row": "ok",
+   "level": 0,
+   "render_status": "alpha",
+   "univ_annot": 0,
+   "at": 0,
+   "named_args": 0,
+   "scmdb": 0,
+   "len": 159,
+   "src_sig_len": 41,
+   "ratio": 3.88
+  },
+  {
+   "row": 90361,
+   "status_row": "ok",
+   "level": 1,
+   "render_status": "alpha",
+   "univ_annot": 0,
+   "at": 1,
+   "named_args": 1,
+   "scmdb": 0,
+   "len": 166,
+   "src_sig_len": 35,
+   "ratio": 4.74
+  },
+  {
+   "row": 92272,
+   "status_row": "ok",
+   "level": 3,
+   "render_status": "alpha",
+   "univ_annot": 7,
+   "at": 0,
+   "named_args": 0,
+   "scmdb": 0,
+   "len": 196,
+   "src_sig_len": 31,
+   "ratio": 6.32
+  },
+  {
+   "row": 94823,
+   "status_row": "ok",
+   "level": 0,
+   "render_status": "alpha",
+   "univ_annot": 0,
+   "at": 0,
+   "named_args": 0,
+   "scmdb": 0,
+   "len": 71,
+   "src_sig_len": 32,
+   "ratio": 2.22
+  },
+  {
+   "row": 95498,
+   "status_row": "ok",
+   "level": 3,
+   "render_status": "alpha",
+   "univ_annot": 19,
+   "at": 1,
+   "named_args": 0,
+   "scmdb": 0,
+   "len": 791,
+   "src_sig_len": 195,
+   "ratio": 4.06
+  },
+  {
+   "row": 96194,
+   "status_row": "refused",
+   "level": 0,
+   "render_status": "alpha",
+   "univ_annot": 0,
+   "at": 0,
+   "named_args": 0,
+   "scmdb": 0,
+   "len": 613,
+   "src_sig_len": 300,
+   "ratio": 2.04
+  },
+  {
+   "row": 102232,
+   "status_row": "ok",
+   "level": 0,
+   "render_status": "alpha",
+   "univ_annot": 0,
+   "at": 0,
+   "named_args": 0,
+   "scmdb": 0,
+   "len": 280,
+   "src_sig_len": 89,
+   "ratio": 3.15
+  },
+  {
+   "row": 108941,
+   "status_row": "ok",
+   "level": 0,
+   "render_status": "alpha",
+   "univ_annot": 0,
+   "at": 0,
+   "named_args": 0,
+   "scmdb": 0,
+   "len": 1332,
+   "src_sig_len": 233,
+   "ratio": 5.72
+  },
+  {
+   "row": 109170,
+   "status_row": "ok",
+   "level": 0,
+   "render_status": "alpha",
+   "univ_annot": 0,
+   "at": 0,
+   "named_args": 0,
+   "scmdb": 0,
+   "len": 120,
+   "src_sig_len": 38,
+   "ratio": 3.16
+  },
+  {
+   "row": 110572,
+   "status_row": "ok",
+   "level": 0,
+   "render_status": "alpha",
+   "univ_annot": 0,
+   "at": 0,
+   "named_args": 0,
+   "scmdb": 0,
+   "len": 133,
+   "src_sig_len": 74,
+   "ratio": 1.8
+  },
+  {
+   "row": 117229,
+   "status_row": "ok",
+   "level": 0,
+   "render_status": "alpha_univ",
+   "univ_annot": 0,
+   "at": 0,
+   "named_args": 0,
+   "scmdb": 0,
+   "len": 184,
+   "src_sig_len": 49,
+   "ratio": 3.76
+  },
+  {
+   "row": 118426,
+   "status_row": "ok",
+   "level": 0,
+   "render_status": "alpha",
+   "univ_annot": 0,
+   "at": 0,
+   "named_args": 0,
+   "scmdb": 0,
+   "len": 308,
+   "src_sig_len": 98,
+   "ratio": 3.14
+  },
+  {
+   "row": 125118,
+   "status_row": "ok",
+   "level": 0,
+   "render_status": "alpha",
+   "univ_annot": 0,
+   "at": 0,
+   "named_args": 0,
+   "scmdb": 0,
+   "len": 260,
+   "src_sig_len": 143,
+   "ratio": 1.82
+  },
+  {
+   "row": 127296,
+   "status_row": "ok",
+   "level": 0,
+   "render_status": "alpha",
+   "univ_annot": 0,
+   "at": 0,
+   "named_args": 0,
+   "scmdb": 0,
+   "len": 447,
+   "src_sig_len": 225,
+   "ratio": 1.99
+  },
+  {
+   "row": 133415,
+   "status_row": "ok",
+   "level": 3,
+   "render_status": "alpha_norm",
+   "univ_annot": 24,
+   "at": 0,
+   "named_args": 1,
+   "scmdb": 0,
+   "len": 856,
+   "src_sig_len": 105,
+   "ratio": 8.15
+  },
+  {
+   "row": 135194,
+   "status_row": "ok",
+   "level": 0,
+   "render_status": "alpha",
+   "univ_annot": 0,
+   "at": 0,
+   "named_args": 0,
+   "scmdb": 0,
+   "len": 129,
+   "src_sig_len": 70,
+   "ratio": 1.84
+  },
+  {
+   "row": 138464,
+   "status_row": "ok",
+   "level": 0,
+   "render_status": "alpha",
+   "univ_annot": 0,
+   "at": 0,
+   "named_args": 0,
+   "scmdb": 0,
+   "len": 246,
+   "src_sig_len": 62,
+   "ratio": 3.97
+  },
+  {
+   "row": 139973,
+   "status_row": "ok",
+   "level": 0,
+   "render_status": "alpha",
+   "univ_annot": 0,
+   "at": 0,
+   "named_args": 0,
+   "scmdb": 0,
+   "len": 184,
+   "src_sig_len": 80,
+   "ratio": 2.3
+  },
+  {
+   "row": 140640,
+   "status_row": "ok",
+   "level": 0,
+   "render_status": "alpha",
+   "univ_annot": 0,
+   "at": 0,
+   "named_args": 0,
+   "scmdb": 0,
+   "len": 116,
+   "src_sig_len": 62,
+   "ratio": 1.87
+  },
+  {
+   "row": 141807,
+   "status_row": "ok",
+   "level": 0,
+   "render_status": "alpha_norm",
+   "univ_annot": 0,
+   "at": 0,
+   "named_args": 0,
+   "scmdb": 0,
+   "len": 216,
+   "src_sig_len": 52,
+   "ratio": 4.15
+  },
+  {
+   "row": 146106,
+   "status_row": "ok",
+   "level": 0,
+   "render_status": "alpha",
+   "univ_annot": 0,
+   "at": 0,
+   "named_args": 0,
+   "scmdb": 0,
+   "len": 155,
+   "src_sig_len": 49,
+   "ratio": 3.16
+  },
+  {
+   "row": 146609,
+   "status_row": "ok",
+   "level": 0,
+   "render_status": "alpha",
+   "univ_annot": 0,
+   "at": 0,
+   "named_args": 0,
+   "scmdb": 0,
+   "len": 96,
+   "src_sig_len": 51,
+   "ratio": 1.88
+  },
+  {
+   "row": 148734,
+   "status_row": "ok",
+   "level": 0,
+   "render_status": "alpha",
+   "univ_annot": 0,
+   "at": 0,
+   "named_args": 0,
+   "scmdb": 0,
+   "len": 106,
+   "src_sig_len": 60,
+   "ratio": 1.77
+  },
+  {
+   "row": 148984,
+   "status_row": "ok",
+   "level": 0,
+   "render_status": "alpha",
+   "univ_annot": 0,
+   "at": 0,
+   "named_args": 0,
+   "scmdb": 0,
+   "len": 39,
+   "src_sig_len": 27,
+   "ratio": 1.44
+  },
+  {
+   "row": 150852,
+   "status_row": "ok",
+   "level": 0,
+   "render_status": "alpha",
+   "univ_annot": 0,
+   "at": 0,
+   "named_args": 0,
+   "scmdb": 0,
+   "len": 153,
+   "src_sig_len": 52,
+   "ratio": 2.94
+  },
+  {
+   "row": 151448,
+   "status_row": "ok",
+   "level": 0,
+   "render_status": "alpha",
+   "univ_annot": 0,
+   "at": 0,
+   "named_args": 0,
+   "scmdb": 0,
+   "len": 271,
+   "src_sig_len": 154,
+   "ratio": 1.76
+  },
+  {
+   "row": 153962,
+   "status_row": "ok",
+   "level": 0,
+   "render_status": "alpha",
+   "univ_annot": 0,
+   "at": 0,
+   "named_args": 0,
+   "scmdb": 0,
+   "len": 101,
+   "src_sig_len": 71,
+   "ratio": 1.42
+  },
+  {
+   "row": 157624,
+   "status_row": "ok",
+   "level": 0,
+   "render_status": "alpha",
+   "univ_annot": 0,
+   "at": 0,
+   "named_args": 0,
+   "scmdb": 0,
+   "len": 430,
+   "src_sig_len": 125,
+   "ratio": 3.44
+  },
+  {
+   "row": 157817,
+   "status_row": "ok",
+   "level": 0,
+   "render_status": "alpha",
+   "univ_annot": 0,
+   "at": 0,
+   "named_args": 0,
+   "scmdb": 0,
+   "len": 163,
+   "src_sig_len": 67,
+   "ratio": 2.43
+  },
+  {
+   "row": 159178,
+   "status_row": "ok",
+   "level": 0,
+   "render_status": "alpha",
+   "univ_annot": 0,
+   "at": 0,
+   "named_args": 0,
+   "scmdb": 0,
+   "len": 111,
+   "src_sig_len": 39,
+   "ratio": 2.85
+  },
+  {
+   "row": 161511,
+   "status_row": "ok",
+   "level": 1,
+   "render_status": "defeq_inst",
+   "univ_annot": 1,
+   "at": 0,
+   "named_args": 0,
+   "scmdb": 0,
+   "len": 86,
+   "src_sig_len": 65,
+   "ratio": 1.32
+  },
+  {
+   "row": 167266,
+   "status_row": "ok",
+   "level": 0,
+   "render_status": "alpha",
+   "univ_annot": 0,
+   "at": 0,
+   "named_args": 0,
+   "scmdb": 0,
+   "len": 215,
+   "src_sig_len": 79,
+   "ratio": 2.72
+  },
+  {
+   "row": 168346,
+   "status_row": "ok",
+   "level": 0,
+   "render_status": "alpha",
+   "univ_annot": 0,
+   "at": 0,
+   "named_args": 0,
+   "scmdb": 0,
+   "len": 279,
+   "src_sig_len": 183,
+   "ratio": 1.52
+  },
+  {
+   "row": 169293,
+   "status_row": "ok",
+   "level": 0,
+   "render_status": "alpha",
+   "univ_annot": 0,
+   "at": 0,
+   "named_args": 0,
+   "scmdb": 0,
+   "len": 140,
+   "src_sig_len": 63,
+   "ratio": 2.22
+  },
+  {
+   "row": 169870,
+   "status_row": "ok",
+   "level": 0,
+   "render_status": "alpha",
+   "univ_annot": 0,
+   "at": 0,
+   "named_args": 0,
+   "scmdb": 0,
+   "len": 107,
+   "src_sig_len": 36,
+   "ratio": 2.97
+  },
+  {
+   "row": 172280,
+   "status_row": "ok",
+   "level": 1,
+   "render_status": "alpha",
+   "univ_annot": 1,
+   "at": 0,
+   "named_args": 1,
+   "scmdb": 0,
+   "len": 99,
+   "src_sig_len": 41,
+   "ratio": 2.41
+  },
+  {
+   "row": 181807,
+   "status_row": "ok",
+   "level": 0,
+   "render_status": "alpha",
+   "univ_annot": 0,
+   "at": 0,
+   "named_args": 0,
+   "scmdb": 0,
+   "len": 220,
+   "src_sig_len": 101,
+   "ratio": 2.18
+  },
+  {
+   "row": 182531,
+   "status_row": "ok",
+   "level": 0,
+   "render_status": "alpha_univ",
+   "univ_annot": 0,
+   "at": 0,
+   "named_args": 0,
+   "scmdb": 0,
+   "len": 148,
+   "src_sig_len": 65,
+   "ratio": 2.28
+  },
+  {
+   "row": 182809,
+   "status_row": "ok",
+   "level": 0,
+   "render_status": "alpha",
+   "univ_annot": 0,
+   "at": 0,
+   "named_args": 0,
+   "scmdb": 0,
+   "len": 220,
+   "src_sig_len": 93,
+   "ratio": 2.37
+  },
+  {
+   "row": 194755,
+   "status_row": "ok",
+   "level": 0,
+   "render_status": "alpha",
+   "univ_annot": 0,
+   "at": 0,
+   "named_args": 0,
+   "scmdb": 0,
+   "len": 135,
+   "src_sig_len": 44,
+   "ratio": 3.07
+  },
+  {
+   "row": 197692,
+   "status_row": "ok",
+   "level": 0,
+   "render_status": "alpha",
+   "univ_annot": 0,
+   "at": 0,
+   "named_args": 0,
+   "scmdb": 0,
+   "len": 187,
+   "src_sig_len": 29,
+   "ratio": 6.45
+  },
+  {
+   "row": 202097,
+   "status_row": "ok",
+   "level": 0,
+   "render_status": "defeq_inst",
+   "univ_annot": 0,
+   "at": 0,
+   "named_args": 0,
+   "scmdb": 0,
+   "len": 161,
+   "src_sig_len": 46,
+   "ratio": 3.5
+  },
+  {
+   "row": 204873,
+   "status_row": "ok",
+   "level": 3,
+   "render_status": "alpha",
+   "univ_annot": 7,
+   "at": 0,
+   "named_args": 0,
+   "scmdb": 0,
+   "len": 198,
+   "src_sig_len": 29,
+   "ratio": 6.83
+  },
+  {
+   "row": 208344,
+   "status_row": "ok",
+   "level": 0,
+   "render_status": "alpha",
+   "univ_annot": 0,
+   "at": 0,
+   "named_args": 0,
+   "scmdb": 0,
+   "len": 174,
+   "src_sig_len": 27,
+   "ratio": 6.44
+  },
+  {
+   "row": 210698,
+   "status_row": "ok",
+   "level": 0,
+   "render_status": "alpha",
+   "univ_annot": 0,
+   "at": 0,
+   "named_args": 0,
+   "scmdb": 0,
+   "len": 65,
+   "src_sig_len": 44,
+   "ratio": 1.48
+  },
+  {
+   "row": 210699,
+   "status_row": "ok",
+   "level": 0,
+   "render_status": "alpha",
+   "univ_annot": 0,
+   "at": 0,
+   "named_args": 0,
+   "scmdb": 0,
+   "len": 58,
+   "src_sig_len": 36,
+   "ratio": 1.61
+  },
+  {
+   "row": 213392,
+   "status_row": "ok",
+   "level": 1,
+   "render_status": "alpha",
+   "univ_annot": 0,
+   "at": 2,
+   "named_args": 0,
+   "scmdb": 0,
+   "len": 196,
+   "src_sig_len": 67,
+   "ratio": 2.93
+  },
+  {
+   "row": 214046,
+   "status_row": "ok",
+   "level": 0,
+   "render_status": "alpha",
+   "univ_annot": 0,
+   "at": 0,
+   "named_args": 0,
+   "scmdb": 0,
+   "len": 24,
+   "src_sig_len": 8,
+   "ratio": 3.0
+  },
+  {
+   "row": 215368,
+   "status_row": "ok",
+   "level": 0,
+   "render_status": "alpha",
+   "univ_annot": 0,
+   "at": 0,
+   "named_args": 0,
+   "scmdb": 0,
+   "len": 225,
+   "src_sig_len": 126,
+   "ratio": 1.79
+  },
+  {
+   "row": 216085,
+   "status_row": "ok",
+   "level": 3,
+   "render_status": "alpha",
+   "univ_annot": 12,
+   "at": 0,
+   "named_args": 0,
+   "scmdb": 0,
+   "len": 382,
+   "src_sig_len": 69,
+   "ratio": 5.54
+  },
+  {
+   "row": 216176,
+   "status_row": "ok",
+   "level": 0,
+   "render_status": "alpha",
+   "univ_annot": 0,
+   "at": 0,
+   "named_args": 0,
+   "scmdb": 0,
+   "len": 48,
+   "src_sig_len": 27,
+   "ratio": 1.78
+  },
+  {
+   "row": 218892,
+   "status_row": "ok",
+   "level": 0,
+   "render_status": "alpha",
+   "univ_annot": 0,
+   "at": 0,
+   "named_args": 0,
+   "scmdb": 0,
+   "len": 341,
+   "src_sig_len": 171,
+   "ratio": 1.99
+  },
+  {
+   "row": 222232,
+   "status_row": "ok",
+   "level": 0,
+   "render_status": "alpha",
+   "univ_annot": 0,
+   "at": 0,
+   "named_args": 0,
+   "scmdb": 0,
+   "len": 182,
+   "src_sig_len": 62,
+   "ratio": 2.94
+  },
+  {
+   "row": 222385,
+   "status_row": "ok",
+   "level": 0,
+   "render_status": "alpha",
+   "univ_annot": 0,
+   "at": 0,
+   "named_args": 0,
+   "scmdb": 0,
+   "len": 107,
+   "src_sig_len": 52,
+   "ratio": 2.06
+  },
+  {
+   "row": 224660,
+   "status_row": "ok",
+   "level": 0,
+   "render_status": "alpha",
+   "univ_annot": 0,
+   "at": 0,
+   "named_args": 0,
+   "scmdb": 0,
+   "len": 426,
+   "src_sig_len": 233,
+   "ratio": 1.83
+  },
+  {
+   "row": 229445,
+   "status_row": "ok",
+   "level": 0,
+   "render_status": "alpha",
+   "univ_annot": 0,
+   "at": 0,
+   "named_args": 0,
+   "scmdb": 0,
+   "len": 368,
+   "src_sig_len": 122,
+   "ratio": 3.02
+  },
+  {
+   "row": 235956,
+   "status_row": "ok",
+   "level": 0,
+   "render_status": "alpha",
+   "univ_annot": 0,
+   "at": 0,
+   "named_args": 0,
+   "scmdb": 0,
+   "len": 114,
+   "src_sig_len": 49,
+   "ratio": 2.33
+  },
+  {
+   "row": 238679,
+   "status_row": "ok",
+   "level": 0,
+   "render_status": "alpha",
+   "univ_annot": 0,
+   "at": 0,
+   "named_args": 0,
+   "scmdb": 0,
+   "len": 149,
+   "src_sig_len": 35,
+   "ratio": 4.26
+  },
+  {
+   "row": 239876,
+   "status_row": "ok",
+   "level": 0,
+   "render_status": "alpha",
+   "univ_annot": 0,
+   "at": 0,
+   "named_args": 0,
+   "scmdb": 0,
+   "len": 102,
+   "src_sig_len": 48,
+   "ratio": 2.12
+  },
+  {
+   "row": 240011,
+   "status_row": "ok",
+   "level": 0,
+   "render_status": "alpha",
+   "univ_annot": 0,
+   "at": 0,
+   "named_args": 0,
+   "scmdb": 0,
+   "len": 157,
+   "src_sig_len": 97,
+   "ratio": 1.62
+  },
+  {
+   "row": 241112,
+   "status_row": "ok",
+   "level": 0,
+   "render_status": "alpha",
+   "univ_annot": 0,
+   "at": 0,
+   "named_args": 0,
+   "scmdb": 0,
+   "len": 97,
+   "src_sig_len": 34,
+   "ratio": 2.85
+  },
+  {
+   "row": 242662,
+   "status_row": "ok",
+   "level": 3,
+   "render_status": "alpha",
+   "univ_annot": 23,
+   "at": 0,
+   "named_args": 0,
+   "scmdb": 0,
+   "len": 921,
+   "src_sig_len": 151,
+   "ratio": 6.1
+  },
+  {
+   "row": 243022,
+   "status_row": "ok",
+   "level": 0,
+   "render_status": "alpha",
+   "univ_annot": 0,
+   "at": 0,
+   "named_args": 0,
+   "scmdb": 0,
+   "len": 565,
+   "src_sig_len": 66,
+   "ratio": 8.56
+  },
+  {
+   "row": 244220,
+   "status_row": "ok",
+   "level": 0,
+   "render_status": "alpha",
+   "univ_annot": 0,
+   "at": 0,
+   "named_args": 0,
+   "scmdb": 0,
+   "len": 261,
+   "src_sig_len": 89,
+   "ratio": 2.93
+  },
+  {
+   "row": 244370,
+   "status_row": "ok",
+   "level": 0,
+   "render_status": "alpha",
+   "univ_annot": 0,
+   "at": 0,
+   "named_args": 0,
+   "scmdb": 0,
+   "len": 316,
+   "src_sig_len": 99,
+   "ratio": 3.19
+  },
+  {
+   "row": 248387,
+   "status_row": "ok",
+   "level": 4,
+   "render_status": "alpha",
+   "univ_annot": 18,
+   "at": 0,
+   "named_args": 3,
+   "scmdb": 0,
+   "len": 622,
+   "src_sig_len": 99,
+   "ratio": 6.28
+  },
+  {
+   "row": 249126,
+   "status_row": "ok",
+   "level": 0,
+   "render_status": "alpha",
+   "univ_annot": 0,
+   "at": 0,
+   "named_args": 0,
+   "scmdb": 0,
+   "len": 195,
+   "src_sig_len": 116,
+   "ratio": 1.68
+  },
+  {
+   "row": 249918,
+   "status_row": "ok",
+   "level": 0,
+   "render_status": "alpha",
+   "univ_annot": 0,
+   "at": 0,
+   "named_args": 0,
+   "scmdb": 0,
+   "len": 386,
+   "src_sig_len": 102,
+   "ratio": 3.78
+  },
+  {
+   "row": 251444,
+   "status_row": "ok",
+   "level": 0,
+   "render_status": "alpha",
+   "univ_annot": 0,
+   "at": 0,
+   "named_args": 0,
+   "scmdb": 0,
+   "len": 96,
+   "src_sig_len": 86,
+   "ratio": 1.12
+  }
+ ],
+ "binder_notation": [
+  {
+   "row": 46625,
+   "sym": "∃",
+   "const_span": []
+  },
+  {
+   "row": 71653,
+   "sym": "∑",
+   "const_span": []
+  },
+  {
+   "row": 85542,
+   "sym": "∃",
+   "const_span": []
+  },
+  {
+   "row": 95498,
+   "sym": "∑",
+   "const_span": []
+  },
+  {
+   "row": 95498,
+   "sym": "∑",
+   "const_span": []
+  },
+  {
+   "row": 95498,
+   "sym": "∑",
+   "const_span": []
+  },
+  {
+   "row": 96194,
+   "sym": "∃",
+   "const_span": []
+  },
+  {
+   "row": 141807,
+   "sym": "∑",
+   "const_span": []
+  },
+  {
+   "row": 157624,
+   "sym": "∑",
+   "const_span": []
+  },
+  {
+   "row": 181807,
+   "sym": "∏",
+   "const_span": []
+  },
+  {
+   "row": 229445,
+   "sym": "∫",
+   "const_span": [
+    "curveIntegral"
+   ]
+  },
+  {
+   "row": 229445,
+   "sym": "∫",
+   "const_span": [
+    "curveIntegral"
+   ]
+  },
+  {
+   "row": 229445,
+   "sym": "∫",
+   "const_span": [
+    "curveIntegral"
+   ]
+  },
+  {
+   "row": 239876,
+   "sym": "∃",
+   "const_span": []
+  },
+  {
+   "row": 240011,
+   "sym": "∃",
+   "const_span": []
+  },
+  {
+   "row": 240011,
+   "sym": "⋃",
+   "const_span": [
+    "Set.sUnion"
+   ]
+  },
+  {
+   "row": 243022,
+   "sym": "∃",
+   "const_span": []
+  },
+  {
+   "row": 244370,
+   "sym": "∃",
+   "const_span": [
+    "Filter.Frequently"
+   ]
+  },
+  {
+   "row": 249126,
+   "sym": "∃",
+   "const_span": []
+  }
+ ],
+ "summary": {
+  "rows_ok": 93,
+  "rows_with_header_renames": 51,
+  "header_renames_absent_from_renamed_field": 130,
+  "rows_renamed_nonempty": 21,
+  "premises_total": 596,
+  "premises_named_in_text": 241,
+  "premises_tactic_internal": 39,
+  "rows_with_tactic_internal_premises": 3,
+  "premises_plumbing_unnamed": 242,
+  "rows_zero_premises_named": 5,
+  "rfl_tokens": 36,
+  "rfl_tokens_with_occ": 27,
+  "comment_markers_in_text": 0,
+  "ok_renders": 93,
+  "level_counts": {
+   "0": 77,
+   "1": 6,
+   "3": 8,
+   "4": 2
+  },
+  "renders_with_univ_annot": 14,
+  "renders_with_at": 3,
+  "renders_with_named_args": 7,
+  "renders_with_scmdb_names": 3,
+  "render_to_source_sig_ratio_median": 2.89,
+  "render_to_source_sig_ratio_L0_median": 2.7,
+  "render_to_source_sig_ratio_L2plus_median": 6.1899999999999995,
+  "binder_notation_symbols": 19,
+  "binder_notation_with_const_span": 5,
+  "binder_notation_by_symbol": {
+   "∃": 8,
+   "∏": 1,
+   "∑": 6,
+   "∫": 3,
+   "⋃": 1
+  }
+ }
+}

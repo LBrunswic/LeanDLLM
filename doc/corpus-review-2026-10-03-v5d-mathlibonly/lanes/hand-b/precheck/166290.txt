@@ -1,0 +1,13 @@
+# row 166290  Plausible.InjectiveFunction.List.applyId_eq_self  [ok / alpha]  module Mathlib.Testing.Plausible.Functions
+CHECK record: {"const": 418974, "err": "", "raw": "", "status": "alpha", "t": "check"}
+RENDER record form=stmt level=0 status=alpha tries=[[0, 'alpha']] err=''
+STMT len=140 ↑=0 @=0 ⋯=0 ✝=0 sorry=False «=0 _scmdb=False
+STMT-UNCOVERED identifiers: []
+ALIGN src_lines=9 proof_lines=9 shifted_lines=0 renames={'h': 'h₀', 'y': 'x₄', 'hy': 'h₁'}
+  renames not in `renamed` (header parameters): {}
+  whitespace-only lines in proof: 0
+PROOF-UNCOVERED identifiers (0):
+OCC-NAME flagged (2) of 14 const occs:
+   67-68 '2' -> Iff.mpr  ['TEXT≠NAME', 'prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'ist.dlookup_eq_none.2]\n  · rfl\n  simp onl'»
+   275-276 '1' -> And.left  ['TEXT≠NAME', 'prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'List.of_mem_zip h₁).1'»
+PREMISES 14; named by a proof occurrence 8; not named in the text: ['Eq.refl', 'Eq.trans', 'congrArg', "congrFun'", 'funext', 'propext']

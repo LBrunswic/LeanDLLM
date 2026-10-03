@@ -1,0 +1,80 @@
+- c=720343 `inferInstance` [def] sig L6 elab_error cited=4573 n=28: invalid binder annotation, type is not a class instance
+- c=178285 `Equiv.mk` [ctor] sig L6 elab_error cited=189 n=299: unexpected identifier; expected ')'
+- c=390839 `Nat.ofNat_pos` [theorem] stmt L6 mismatch cited=159 n=796: (no structural difference found)
+- c=733310 `map_ofNat` [theorem] stmt L6 mismatch cited=75 n=1015: (no structural difference found)
+- c=390834 `Nat.ofNat_nonneg` [theorem] stmt L6 mismatch cited=59 n=774: (no structural difference found)
+- c=390884 `Nat.one_lt_ofNat` [theorem] stmt L6 mismatch cited=55 n=1123: (no structural difference found)
+- c=390871 `Nat.one_le_ofNat` [theorem] stmt L6 mismatch cited=43 n=1123: (no structural difference found)
+- c=481667 `SimplexCategory.Truncated.Hom.tr` [def] sig L6 elab_error cited=36 n=1924: unknown tactic
+- c=390658 `Nat.not_ofNat_le_one` [theorem] stmt L6 mismatch cited=12 n=1143: (no structural difference found)
+- c=455759 `RingQuot.mkRingHom_def` [theorem] sig L6 inaccessible cited=8 n=2602: 
+- c=708037 `cfcₙ_def` [theorem] sig L6 inaccessible cited=7 n=75200: 
+- c=63550 `CategoryTheory.Bundled.of` [def] sig L6 elab_error cited=6 n=86: invalid binder annotation, type is not a class instance
+- c=139664 `CochainComplex.isStrictlyGE_iff` [theorem] stmt L6 elab_error cited=6 n=1775: Unknown constant `CochainComplex.isStrictlyGE_iff._auto_1`
+- c=316860 `LinearMap.det_def` [theorem] sig L6 inaccessible cited=5 n=22488: 
+- c=390829 `Nat.ofNat_le_cast` [theorem] stmt L6 mismatch cited=5 n=1183: (no structural difference found)
+- c=418247 `PiNat.firstDiff_def` [theorem] sig L6 inaccessible cited=5 n=941: 
+- c=430837 `ProbabilityTheory.Kernel.compProd_def` [theorem] sig L6 inaccessible cited=5 n=6941: 
+- c=707750 `cfc_def` [theorem] sig L6 inaccessible cited=5 n=19321: 
+- c=103354 `CategoryTheory.MonoidalCategory.Arrow.PushoutProduct.associator_hom_left` [theorem] sig L6 too_long cited=4 n=0: 2572903 characters, over maxRenderChars = 262144
+- c=160243 `ContinuousMultilinearMap.hasStrictFDerivAt_compContinuousLinearMap` [theorem] stmt L6 too_long cited=4 n=0: 1050300 characters, over maxRenderChars = 262144
+- c=390660 `Nat.not_ofNat_lt_one` [theorem] stmt L6 mismatch cited=4 n=1143: (no structural difference found)
+- c=410725 `Orientation.rightAngleRotation_def` [theorem] sig L6 inaccessible cited=4 n=6233: 
+- c=410808 `Orientation.volumeForm_def` [theorem] sig L6 inaccessible cited=4 n=44392: 
+- c=455755 `RingQuot.mkAlgHom_def` [theorem] sig L6 inaccessible cited=4 n=1248: 
+- c=622552 `AlgebraicGeometry.QuasicoherentTilde.Aux.mk` [ctor] sig L6 too_long cited=4 n=0: 523207 characters, over maxRenderChars = 262144
+- c=32283 `AlgebraicGeometry.Scheme.IdealSheafData.ideal_le_comap_ideal` [theorem] stmt L6 too_long cited=3 n=0: 289118 characters, over maxRenderChars = 262144
+- c=33804 `AlgebraicGeometry.Scheme.coprodPresheafObjIso` [def] sig L6 too_long cited=3 n=0: 1534020 characters, over maxRenderChars = 262144
+- c=36146 `AlgebraicGeometry.morphismRestrict_appLE` [theorem] stmt L6 too_long cited=3 n=0: 939706 characters, over maxRenderChars = 262144
+- c=212136 `FunctionField.FiniteDimensional.adjoin_X` [instance] sig L6 elab_error cited=3 n=4313: expected token
+- c=359333 `MeasureTheory.condExp_def` [theorem] sig L6 inaccessible cited=3 n=14325: 
+- c=431486 `ProbabilityTheory.Kernel.parallelComp_def` [theorem] sig L6 inaccessible cited=3 n=3887: 
+- c=442510 `RCLike.norm_ofNat` [theorem] stmt L6 mismatch cited=3 n=933: (no structural difference found)
+- c=444255 `RatFunc.IntermediateField.adjoinXEquiv` [def] sig L6 elab_error cited=3 n=18253: expected token
+- c=483962 `StandardEtalePair.aeval_X_g_mul_mk_X` [theorem] stmt L6 too_long cited=3 n=0: 326934 characters, over maxRenderChars = 262144
+- c=80124 `CategoryTheory.Grothendieck.map_map_fiber` [theorem] sig L6 mismatch cited=2 n=124009: (Mathlib.Tactic.TermCongr.cHole.{max (succ u₂) (succ v₂)} (CategoryTheory.Cat.instQuiver.{v₂, u₂}.1 (#5.1 #2.1) (#4.1 #1.1)) (CategoryTheory.Cat.category.{v₂, u
+- c=82725 `CategoryTheory.Idempotents.Karoubi.sum_hom` [theorem] stmt L6 elab_error cited=2 n=1310: failed to synthesize instance of type class
+- c=160244 `ContinuousMultilinearMap.hasStrictFDerivAt_uncurry` [theorem] stmt L6 too_long cited=2 n=0: 331751 characters, over maxRenderChars = 262144
+- c=178371 `Equiv.naturality` [theorem] stmt L6 elab_error cited=2 n=1003: Application type mismatch: The argument
+- c=206098 `FractionalIdeal.canonicalEquiv_def` [theorem] sig L6 inaccessible cited=2 n=5229: 
+- c=219068 `HasMFDerivWithinAt.inv'` [theorem] stmt L6 elab_error cited=2 n=52427: Could not find a model with corners for `x₇`.
+- c=255426 `LawfulTraversable.mk` [ctor] sig L6 elab_error cited=2 n=3408: Application type mismatch: The argument
+- c=255428 `LawfulTraversable.naturality` [projection] sig L6 elab_error cited=2 n=902: Application type mismatch: The argument
+- c=313460 `LinearAlgebra.FreeProduct.ι_def` [theorem] sig L6 inaccessible cited=2 n=4553: 
+- c=444553 `RatFunc.liftOn'_def` [theorem] sig L6 inaccessible cited=2 n=4218: 
+- c=455744 `RingQuot.lift_def` [theorem] sig L6 inaccessible cited=2 n=12019: 
+- c=455775 `RingQuot.preLift_def` [theorem] sig L6 inaccessible cited=2 n=4607: 
+- c=481560 `SimpleGraph.two_mul_card_edgeFinset` [theorem] stmt L6 elab_error cited=2 n=746: failed to synthesize instance of type class
+- c=516025 `StieltjesFunction.measure_def` [theorem] sig L6 inaccessible cited=2 n=1987: 
+- c=623217 `AlgebraicGeometry.StructureSheaf.toBasicOpenₗ_mk` [theorem] stmt L6 elab_error cited=2 n=82392: Unknown identifier `AlgebraicGeometry.StructureSheaf.toBasicOpenₗ_mk._simp_1`
+- c=637130 `CategoryTheory.Monoidal.Reflective.adjRetraction` [def] sig L6 elab_error cited=2 n=6822: expected token
+- c=651051 `Real.add_def` [theorem] sig L6 inaccessible cited=2 n=1841: 
+- c=651070 `Real.inv'_def` [theorem] sig L6 inaccessible cited=2 n=956: 
+- c=651082 `Real.mul_def` [theorem] sig L6 inaccessible cited=2 n=1841: 
+- c=651084 `Real.neg_def` [theorem] sig L6 inaccessible cited=2 n=986: 
+- c=731994 `lipschitzExtensionConstant_def` [theorem] sig L6 inaccessible cited=2 n=93623: 
+- c=746729 `toPrincipalIdeal_def` [theorem] sig L6 inaccessible cited=2 n=22667: 
+- c=15116 `AdicCompletion.pi_apply_coe` [theorem] sig L6 too_long cited=1 n=0: 346666 characters, over maxRenderChars = 262144
+- c=15183 `AdicCompletion.val_sum_apply` [theorem] stmt L6 elab_error cited=1 n=138092: failed to synthesize instance of type class
+- c=25696 `Algebra.Generators.H1Cotangent.δAux_ofComp` [theorem] stmt L6 too_long cited=1 n=0: 935927 characters, over maxRenderChars = 262144
+- c=26467 `Algebra.IsUnramifiedAt.exists_primesOver_under_adjoin_eq_singleton_and_residueField_bijective` [theorem] stmt L6 too_long cited=1 n=0: 264462 characters, over maxRenderChars = 262144
+- c=29955 `AlgebraicGeometry.LocallyRingedSpace.comp_ring_hom_ext` [theorem] stmt L6 too_long cited=1 n=0: 413760 characters, over maxRenderChars = 262144
+- c=30145 `AlgebraicGeometry.LocallyRingedSpace.toΓSpecCBasicOpens` [def] sig L6 too_long cited=1 n=0: 423706 characters, over maxRenderChars = 262144
+- c=30239 `AlgebraicGeometry.PresheafedSpace.GlueData.ιInvApp_π` [theorem] stmt L6 too_long cited=1 n=0: 377816 characters, over maxRenderChars = 262144
+- c=30632 `AlgebraicGeometry.Proj.germ_map_sectionInBasicOpen` [theorem] stmt L6 too_long cited=1 n=0: 1103582 characters, over maxRenderChars = 262144
+- c=30762 `AlgebraicGeometry.ProjIsoSpecTopComponent.ToSpec.preimage_basicOpen` [theorem] stmt L6 mismatch cited=1 n=39517: ProjectiveSpectrum.{u_1, u_2} #8 #7 #6 #5 #4.1 #3 #2  ≠  ((((AlgebraicGeometry.Proj.toLocallyRingedSpace.{u_1, u_2} #8 #7 #6 #5 #4 #3 #2).1).1).1).1
+- c=30775 `AlgebraicGeometry.ProjIsoSpecTopComponent.toSpec_preimage_basicOpen` [theorem] stmt L6 mismatch cited=1 n=95903: ProjectiveSpectrum.{u_1, u_2} #8 #7 #6 #5 #4.1 #3 #2  ≠  ((((AlgebraicGeometry.Proj.toLocallyRingedSpace.{u_1, u_2} #8 #7 #6 #5 #4 #3 #2).1).1).1).1
+- c=30800 `AlgebraicGeometry.ProjectiveSpectrum.Proj.stalkMap_toSpec` [theorem] stmt L6 too_long cited=1 n=0: 546606 characters, over maxRenderChars = 262144
+- c=30807 `AlgebraicGeometry.ProjectiveSpectrum.Proj.toSpec_base_apply_eq_comap` [theorem] stmt L6 too_long cited=1 n=0: 275767 characters, over maxRenderChars = 262144
+- c=32364 `AlgebraicGeometry.Scheme.IdealSheafData.isLocalization_away` [theorem] stmt L6 too_long cited=1 n=0: 604142 characters, over maxRenderChars = 262144
+- c=33813 `AlgebraicGeometry.Scheme.coprodPresheafObjIso_hom_fst_assoc` [theorem] sig L6 too_long cited=1 n=0: 6729471 characters, over maxRenderChars = 262144
+- c=33815 `AlgebraicGeometry.Scheme.coprodPresheafObjIso_hom_snd_assoc` [theorem] sig L6 too_long cited=1 n=0: 6729471 characters, over maxRenderChars = 262144
+- c=35117 `AlgebraicGeometry.StructureSheaf.toOpen_comp_comap_assoc` [theorem] sig L6 too_long cited=1 n=0: 274247 characters, over maxRenderChars = 262144
+- c=36137 `AlgebraicGeometry.morphismRestrictRestrictBasicOpen` [def] sig L6 too_long cited=1 n=0: 4963134 characters, over maxRenderChars = 262144
+- c=37505 `AlternatingMap.measure_def` [theorem] sig L6 inaccessible cited=1 n=6385: 
+- c=103356 `CategoryTheory.MonoidalCategory.Arrow.PushoutProduct.associator_inv_left` [theorem] sig L6 too_long cited=1 n=0: 3295295 characters, over maxRenderChars = 262144
+- c=116539 `CategoryTheory.Pseudofunctor.DescentData.subtypeCompatibleHomEquiv_toCompatible_presheafHomObjHomEquiv` [theorem] stmt L6 too_long cited=1 n=0: 435635 characters, over maxRenderChars = 262144
+- c=139557 `CochainComplex.homologySequenceδ_quotient_mapTriangle_obj_assoc` [theorem] sig L6 too_long cited=1 n=0: 486179 characters, over maxRenderChars = 262144
+- c=139987 `CochainComplex.mappingCone.mapHomologicalComplexXIso'_hom` [theorem] sig L6 too_long cited=1 n=0: 287132 characters, over maxRenderChars = 262144
+- c=146364 `Complex.cpow_ofNat_inv_pow` [theorem] stmt L6 mismatch cited=1 n=631: (no structural difference found)
+- c=147494 `Complex.pow_cpow_ofNat_inv` [theorem] stmt L6 mismatch cited=1 n=1280: (no structural difference found)

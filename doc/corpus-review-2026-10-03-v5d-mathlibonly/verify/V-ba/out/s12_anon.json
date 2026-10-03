@@ -1,0 +1,19 @@
+{
+ "BA08_matched_ok_raw": {
+  "rows_with_collision": 50998,
+  "frac": 0.2864,
+  "pairs": 74499
+ },
+ "BA08_matched_ok_anonymous": {
+  "rows_with_collision": 56128,
+  "frac": 0.3152,
+  "pairs": 99040
+ },
+ "BA11_len_anonymous_chars_auc": 0.2508,
+ "BA11_len_anonymous_tokens_auc": 0.2473,
+ "BA11_tokens_median": {
+  "gold": 29.0,
+  "random_negatives": 60.0
+ },
+ "n_pos": 55769
+}

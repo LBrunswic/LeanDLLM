@@ -1,0 +1,14 @@
+# row 98141  HasFPowerSeriesWithinAt.mono  [ok / alpha]  module Mathlib.Analysis.Analytic.Basic
+CHECK record: {"const": 218719, "err": "", "raw": "", "status": "alpha", "t": "check"}
+RENDER record form=stmt level=0 status=alpha tries=[[0, 'alpha']] err=''
+STMT len=350 ↑=0 @=0 ⋯=0 ✝=0 sorry=False «=0 _scmdb=False
+STMT-UNCOVERED identifiers: []
+ALIGN src_lines=3 proof_lines=3 shifted_lines=0 renames={'r': 'x₈', 'hp': 'h₂', 'hf': 'h₀', 'h': 'h₁'}
+  renames not in `renamed` (header parameters): {'hf': 'h₀', 'h': 'h₁'}
+  whitespace-only lines in proof: 0
+PROOF-UNCOVERED identifiers (0):
+OCC-NAME flagged (2) of 2 const occs:
+   38-54 '⟨x₈, h₂.mono h₁⟩' -> Exists.intro  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«', h₂⟩ := h₀\n  exact ⟨x₈, h₂.mono h₁⟩'»
+   46-50 'mono' -> HasFPowerSeriesWithinOnBall.mono  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«' h₀\n  exact ⟨x₈, h₂.mono h₁⟩'»
+OVERLAPPING const occ spans: [((38, 54, 'Exists.intro'), (46, 50, 'HasFPowerSeriesWithinOnBall.mono'))]
+PREMISES 3; named by a proof occurrence 2; not named in the text: ['Exists.casesOn']

@@ -1,0 +1,13 @@
+# row 240101  isRelUpperSet_Icc_le  [ok / alpha]  module Mathlib.Order.UpperLower.Relative
+CHECK record: {"const": 729737, "err": "", "raw": "", "status": "alpha", "t": "check"}
+RENDER record form=stmt level=0 status=alpha tries=[[0, 'alpha']] err=''
+STMT len=107 ↑=0 @=0 ⋯=0 ✝=0 sorry=False «=0 _scmdb=False
+STMT-UNCOVERED identifiers: []
+ALIGN src_lines=3 proof_lines=3 shifted_lines=0 renames={'b': 'h₀', 'x': 'h₁'}
+  renames not in `renamed` (header parameters): {}
+  whitespace-only lines in proof: 0
+PROOF-UNCOVERED identifiers (0):
+OCC-NAME flagged (2) of 5 const occs:
+   87-88 '1' -> And.left  ['TEXT≠NAME', 'prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'act fun _ h₁ _ ↦ h₀.1.trans h₁'»
+   89-94 'trans' -> LE.le.trans  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'t fun _ h₁ _ ↦ h₀.1.trans h₁'»
+PREMISES 12; named by a proof occurrence 4; not named in the text: ['Eq.refl', 'Eq.trans', 'congr', 'congrArg', 'eq_true', 'forall_congr', 'implies_congr_ctx', 'propext']

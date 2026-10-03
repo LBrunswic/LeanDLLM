@@ -1,0 +1,164 @@
+[
+ {
+  "row": 229328,
+  "matched_ok": true,
+  "thm": "csInf_eq_iff",
+  "parent": "Lean.Parser.Tactic.intro",
+  "const": "rfl",
+  "denoting": true,
+  "line": "· intro rfl"
+ },
+ {
+  "row": 58480,
+  "matched_ok": true,
+  "thm": "Commute.cfcHom",
+  "parent": "Lean.Parser.Command.openScoped",
+  "const": "ContinuousFunctionalCalculus",
+  "denoting": true,
+  "line": "open scoped ContinuousFunctionalCalculus in"
+ },
+ {
+  "row": 58484,
+  "matched_ok": true,
+  "thm": "Commute.cfcₙHom",
+  "parent": "Lean.Parser.Command.openScoped",
+  "const": "NonUnitalContinuousFunctionalCalculus",
+  "denoting": true,
+  "line": "open scoped NonUnitalContinuousFunctionalCalculus in"
+ },
+ {
+  "row": 251656,
+  "matched_ok": true,
+  "thm": "tendsto_cfc_fun",
+  "parent": "Lean.Parser.Command.openScoped",
+  "const": "ContinuousFunctionalCalculus",
+  "denoting": true,
+  "line": "open scoped ContinuousFunctionalCalculus in"
+ },
+ {
+  "row": 228780,
+  "matched_ok": true,
+  "thm": "continuous_cfcHomSuperset_left",
+  "parent": "Lean.Parser.Command.openScoped",
+  "const": "ContinuousFunctionalCalculus",
+  "denoting": true,
+  "line": "open scoped ContinuousFunctionalCalculus in"
+ },
+ {
+  "row": 251657,
+  "matched_ok": true,
+  "thm": "tendsto_cfcₙ_fun",
+  "parent": "Lean.Parser.Command.openScoped",
+  "const": "NonUnitalContinuousFunctionalCalculus",
+  "denoting": true,
+  "line": "open scoped NonUnitalContinuousFunctionalCalculus in"
+ },
+ {
+  "row": 222964,
+  "matched_ok": true,
+  "thm": "LinearMap.IsSymmetric.card_filter_unsortedEigenvalues_eq",
+  "parent": "Lean.Parser.Tactic.intro",
+  "const": "rfl",
+  "denoting": true,
+  "line": "intro i _ rfl"
+ },
+ {
+  "row": 141620,
+  "matched_ok": true,
+  "thm": "ModularFormClass.qExpansion_isBigO",
+  "parent": "Mathlib.Tactic.filterUpwards",
+  "const": "rfl",
+  "denoting": true,
+  "line": "filter_upwards [eventually_le_nhds zero_lt_one] with _ hτ τ rfl"
+ },
+ {
+  "row": 213441,
+  "matched_ok": true,
+  "thm": "TotallyBounded.nhds_vietoris_le_nhds_hausdorff",
+  "parent": "Lean.Parser.Command.openSimple",
+  "const": "UniformSpace",
+  "denoting": true,
+  "line": "open UniformSpace TopologicalSpace.vietoris in"
+ },
+ {
+  "row": 213441,
+  "matched_ok": true,
+  "thm": "TotallyBounded.nhds_vietoris_le_nhds_hausdorff",
+  "parent": "Lean.Parser.Command.openSimple",
+  "const": "TopologicalSpace.vietoris",
+  "denoting": true,
+  "line": "open UniformSpace TopologicalSpace.vietoris in"
+ },
+ {
+  "row": 82449,
+  "matched_ok": true,
+  "thm": "Fin.ne_last_of_ne_last_of_le",
+  "parent": "Lean.Parser.Tactic.intro",
+  "const": "rfl",
+  "denoting": true,
+  "line": "intro rfl"
+ },
+ {
+  "row": 250351,
+  "matched_ok": true,
+  "thm": "stabilizer_isOpen_of_isIntegral",
+  "parent": "Lean.Parser.Command.openSimple",
+  "const": "IntermediateField",
+  "denoting": true,
+  "line": "open IntermediateField in"
+ },
+ {
+  "row": 239124,
+  "matched_ok": true,
+  "thm": "isFiniteLength_iff_isNoetherian_isArtinian",
+  "parent": "Lean.Parser.Command.openScoped",
+  "const": "IsSimpleOrder",
+  "denoting": true,
+  "line": "open scoped IsSimpleOrder in"
+ },
+ {
+  "row": 148839,
+  "matched_ok": true,
+  "thm": "Multiset.powerset_eq_singleton_zero_iff",
+  "parent": "Lean.Parser.Tactic.intro",
+  "const": "rfl",
+  "denoting": true,
+  "line": "intro rfl"
+ },
+ {
+  "row": 149520,
+  "matched_ok": true,
+  "thm": "MvPolynomial.coeff_killCompl",
+  "parent": "Lean.Parser.Tactic.intro",
+  "const": "rfl",
+  "denoting": true,
+  "line": "intro rfl"
+ },
+ {
+  "row": 223311,
+  "matched_ok": true,
+  "thm": "Nat.Partition.aux_prod_coeff_eq_zero_of_notMem_range",
+  "parent": "Mathlib.Tactic.Contrapose.contrapose",
+  "const": "rfl",
+  "denoting": true,
+  "line": "· contrapose hs0 with rfl"
+ },
+ {
+  "row": 156830,
+  "matched_ok": true,
+  "thm": "NumberField.Embeddings.pow_eq_one_of_norm_eq_one",
+  "parent": "Lean.Parser.Tactic.intro",
+  "const": "rfl",
+  "denoting": true,
+  "line": "intro rfl"
+ },
+ {
+  "row": 187019,
+  "matched_ok": true,
+  "thm": "SSet.prodStdSimplex.pairingCore.IsIndex.isType₂_δ",
+  "parent": "Lean.Parser.Tactic.intro",
+  "const": "rfl",
+  "denoting": true,
+  "line": "intro _ rfl t ht"
+ }
+]

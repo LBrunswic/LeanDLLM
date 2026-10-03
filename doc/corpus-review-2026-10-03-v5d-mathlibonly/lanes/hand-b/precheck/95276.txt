@@ -1,0 +1,12 @@
+# row 95276  Functor.Comp.seq_assoc  [ok / alpha]  module Mathlib.Control.Applicative
+CHECK record: {"const": 212217, "err": "", "raw": "", "status": "alpha", "t": "check"}
+RENDER record form=stmt level=0 status=alpha tries=[[0, 'alpha']] err=''
+STMT len=310 ↑=0 @=0 ⋯=0 ✝=0 sorry=False «=0 _scmdb=False
+STMT-UNCOVERED identifiers: []
+ALIGN src_lines=2 proof_lines=2 shifted_lines=0 renames={}
+  renames not in `renamed` (header parameters): {}
+  whitespace-only lines in proof: 0
+PROOF-UNCOVERED identifiers (1):
+   functor_norm@36  «xt <| by simp [comp_def, functor_norm]»
+OCC-NAME flagged (0) of 2 const occs:
+PREMISES 11; named by a proof occurrence 1; not named in the text: ['Eq.trans', 'Functor.map_map', 'congr', 'congrArg', "congrFun'", 'eq_self', 'funext', 'map_seq', 'of_eq_true', 'seq_map_assoc']

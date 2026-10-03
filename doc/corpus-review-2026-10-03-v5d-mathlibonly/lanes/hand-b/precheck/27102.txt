@@ -1,0 +1,18 @@
+# row 27102  CategoryTheory.Dial.hexagon_forward  [ok / alpha_univ]  module Mathlib.CategoryTheory.Dialectica.Monoidal
+CHECK record: {"const": 68769, "err": "", "raw": "", "status": "alpha_univ", "t": "check"}
+RENDER record form=stmt level=0 status=alpha_univ tries=[[0, 'alpha_univ']] err=''
+STMT len=1083 ↑=0 @=0 ⋯=0 ✝=0 sorry=False «=0 _scmdb=False
+STMT-UNCOVERED identifiers: []
+ALIGN src_lines=1 proof_lines=1 shifted_lines=0 renames={}
+  renames not in `renamed` (header parameters): {}
+  whitespace-only lines in proof: 0
+PROOF-UNCOVERED identifiers (0):
+OCC-NAME flagged (6) of 6 const occs:
+   6-15 'cat_disch' -> id  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«':= by cat_disch'»
+   6-15 'cat_disch' -> Option.some  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«':= by cat_disch'»
+   6-15 'cat_disch' -> Lean.Meta.TransparencyMode.default  ['TEXT≠NAME', 'prov=term kind=Lean.Parser.Term.dotIdent original=False']  ctx=«':= by cat_disch'»
+   6-15 'cat_disch' -> Aesop.Options.introsTransparency?  ['TEXT≠NAME', 'prov=field kind=ident original=False']  ctx=«':= by cat_disch'»
+   6-15 'cat_disch' -> Bool.true  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«':= by cat_disch'»
+   6-15 'cat_disch' -> Aesop.Options.terminal  ['TEXT≠NAME', 'prov=field kind=ident original=False']  ctx=«':= by cat_disch'»
+OVERLAPPING const occ spans: [((6, 15, 'Aesop.Options.introsTransparency?'), (6, 15, 'Aesop.Options.terminal')), ((6, 15, 'Aesop.Options.terminal'), (6, 15, 'Bool.true')), ((6, 15, 'Bool.true'), (6, 15, 'Lean.Meta.TransparencyMode.default')), ((6, 15, 'Lean.Meta.TransparencyMode.default'), (6, 15, 'Option.some')), ((6, 15, 'Option.some'), (6, 15, 'id'))]
+PREMISES 20; named by a proof occurrence 0; not named in the text: ['CategoryTheory.Dial.associator_hom_F', 'CategoryTheory.Dial.braiding_hom_F', 'CategoryTheory.Dial.hom_ext', 'CategoryTheory.Dial.whiskerLeft_F', 'CategoryTheory.Dial.whiskerRight_F', 'CategoryTheory.Limits.limit.lift_π', 'CategoryTheory.Limits.limit.lift_π_assoc', 'CategoryTheory.Limits.prod.comp_lift', 'CategoryTheory.Limits.prod.lift_map', 'CategoryTheory.Limits.prod.map_fst_assoc', 'CategoryTheory.Limits.prod.map_snd', 'CategoryTheory.Limits.prod.map_snd_assoc', 'CategoryTheory.MonoidalCategory.id_tensorHom', 'CategoryTheory.MonoidalCategory.tensorHom_id', 'Eq.trans', 'congr', 'congrArg', "congrFun'", 'eq_self', 'of_eq_true']

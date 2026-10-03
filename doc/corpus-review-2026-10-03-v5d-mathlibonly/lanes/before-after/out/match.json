@@ -1,0 +1,739 @@
+{
+ "v5c": {
+  "corpus_id": "d8edcd7502f2560e53864e5f8ea995408613d3b739ee253490532574cb0e2386",
+  "mathlib_rows": 193253,
+  "distinct_keys": 193253,
+  "dup_keys": 0,
+  "dup_key_examples": []
+ },
+ "v5d_ml": {
+  "database_id": "258bae4d0f4e1d057e86bbacedf579c0f75c05ba05e2ff64134e086686c11316",
+  "rows": 254161,
+  "status": {
+   "ok": 185361,
+   "not_written": 67276,
+   "refused": 1463,
+   "elab_failed": 61
+  },
+  "dup_keys": 0,
+  "dup_key_examples": [],
+  "private_rows": 2230,
+  "private_module_mismatch": 0,
+  "exclusions": {
+   "AUX_OF_PARENT": 174984,
+   "GENERATED": 10804
+  }
+ },
+ "pairs": 193195,
+ "pairs_by_v5d_status": {
+  "ok|alpha": 146959,
+  "ok|alpha_univ": 16311,
+  "not_written|None": 13722,
+  "ok|alpha_norm": 6598,
+  "ok|defeq_inst": 6329,
+  "ok|exact": 1841,
+  "refused|elab_error": 912,
+  "refused|uses_local_notation": 229,
+  "refused|no_render": 146,
+  "refused|aux_proof_not_standalone": 105,
+  "ok|alpha_aux": 32,
+  "refused|no_split": 10,
+  "refused|mismatch": 1
+ },
+ "pairs_by_v5d_status_coarse": {
+  "ok": 178070,
+  "refused": 1403,
+  "not_written": 13722
+ },
+ "v5c_unmatched": 58,
+ "v5c_unmatched_by_reason_keyword": {
+  "not_a_v5d_row_or_exclusion|instance": 54,
+  "v5d_row_in_other_module|instance": 4
+ },
+ "v5c_unmatched_examples": {
+  "not_a_v5d_row_or_exclusion|instance": [
+   [
+    20956,
+    "Mathlib.Algebra.Divisibility.Basic",
+    "instReflDvd"
+   ],
+   [
+    96969,
+    "Mathlib.Control.Basic",
+    "Sum.instLawfulFunctor"
+   ],
+   [
+    96970,
+    "Mathlib.Control.Basic",
+    "Sum.instLawfulMonad"
+   ],
+   [
+    97164,
+    "Mathlib.Control.ULift",
+    "PLift.instLawfulFunctor"
+   ],
+   [
+    97165,
+    "Mathlib.Control.ULift",
+    "PLift.instLawfulApplicative"
+   ],
+   [
+    97166,
+    "Mathlib.Control.ULift",
+    "PLift.instLawfulMonad"
+   ],
+   [
+    97171,
+    "Mathlib.Control.ULift",
+    "ULift.instLawfulFunctor"
+   ],
+   [
+    97172,
+    "Mathlib.Control.ULift",
+    "ULift.instLawfulApplicative"
+   ]
+  ],
+  "v5d_row_in_other_module|instance": [
+   [
+    74764,
+    "Mathlib.CategoryTheory.Abelian.Monomorphisms",
+    "CategoryTheory.Abelian.instIsStableUnderCobaseChangeMonomorphisms"
+   ],
+   [
+    74765,
+    "Mathlib.CategoryTheory.Abelian.Monomorphisms",
+    "CategoryTheory.Abelian.instIsStableUnderBaseChangeEpimorphisms"
+   ],
+   [
+    164878,
+    "Mathlib.Order.Lattice",
+    "instCommutativeMax"
+   ],
+   [
+    164880,
+    "Mathlib.Order.Lattice",
+    "instAssociativeMax"
+   ]
+  ]
+ },
+ "v5d_unmatched": 60966,
+ "v5d_unmatched_by_reason": {
+  "v5d_not_written(attribute twin)|-|": 50280,
+  "module_absent_from_v5c_records|ok|": 5882,
+  "v5d_not_written(attribute twin)|-|instance": 3274,
+  "decl_absent_from_v5c_records|ok|": 519,
+  "in_v5c_records_but_no_row:thm:lemma|ok|": 417,
+  "in_v5c_records_but_no_row:thm:theorem|ok|": 381,
+  "module_ok_in_records_but_no_v5c_row|ok|": 90,
+  "module_ok_in_records_but_no_v5c_row|elab_failed|": 60,
+  "module_absent_from_v5c_records|refused|": 36,
+  "in_v5c_records_but_no_row:thm:lemma|refused|": 11,
+  "in_v5c_records_but_no_row:thm:theorem|refused|": 10,
+  "decl_absent_from_v5c_records|refused|": 2,
+  "module_ok_in_records_but_no_v5c_row|refused|": 1,
+  "module_ok_in_records_but_no_v5c_row|elab_failed|instance": 1,
+  "in_v5c_records_but_no_row:thm:instance|ok|instance": 1,
+  "in_v5c_records_but_no_row:thm:theorem|ok|instance": 1
+ },
+ "v5d_unmatched_examples": {
+  "v5d_not_written(attribute twin)|-|": [
+   [
+    17,
+    "Mathlib.MeasureTheory.Order.Group.Lattice",
+    "AEMeasurable.abs",
+    null
+   ],
+   [
+    18,
+    "Mathlib.MeasureTheory.Group.Arithmetic",
+    "AEMeasurable.add",
+    null
+   ],
+   [
+    19,
+    "Mathlib.MeasureTheory.Group.Arithmetic",
+    "AEMeasurable.add'",
+    null
+   ],
+   [
+    20,
+    "Mathlib.MeasureTheory.Group.Arithmetic",
+    "AEMeasurable.add_const",
+    null
+   ],
+   [
+    21,
+    "Mathlib.MeasureTheory.Group.Arithmetic",
+    "AEMeasurable.add_iff_left",
+    null
+   ],
+   [
+    22,
+    "Mathlib.MeasureTheory.Group.Arithmetic",
+    "AEMeasurable.add_iff_right",
+    null
+   ],
+   [
+    50,
+    "Mathlib.MeasureTheory.Group.Arithmetic",
+    "AEMeasurable.const_add",
+    null
+   ],
+   [
+    57,
+    "Mathlib.MeasureTheory.Group.Arithmetic",
+    "AEMeasurable.const_sub",
+    null
+   ]
+  ],
+  "decl_absent_from_v5c_records|ok|": [
+   [
+    116,
+    "Mathlib.MeasureTheory.Constructions.BorelSpace.Order",
+    "AEMeasurable.max",
+    "alpha"
+   ],
+   [
+    118,
+    "Mathlib.MeasureTheory.Constructions.BorelSpace.Order",
+    "AEMeasurable.min",
+    "alpha"
+   ],
+   [
+    347,
+    "Mathlib.Algebra.Order.BigOperators.Ring.Finset",
+    "AbsoluteValue.map_prod",
+    "alpha"
+   ],
+   [
+    7807,
+    "Mathlib.LinearAlgebra.AffineSpace.Midpoint",
+    "AffineEquiv.midpoint_pointReflection_left",
+    "alpha"
+   ],
+   [
+    7808,
+    "Mathlib.LinearAlgebra.AffineSpace.Midpoint",
+    "AffineEquiv.midpoint_pointReflection_right",
+    "alpha"
+   ],
+   [
+    9123,
+    "Mathlib.RingTheory.FinitePresentation",
+    "AlgHom.FinitePresentation.of_comp_finiteType",
+    "alpha"
+   ],
+   [
+    11325,
+    "Mathlib.AlgebraicGeometry.Morphisms.Descent",
+    "AlgebraicGeometry.HasRingHomProperty.descendsAlong",
+    "alpha"
+   ],
+   [
+    11519,
+    "Mathlib.AlgebraicGeometry.Morphisms.QuasiFinite",
+    "AlgebraicGeometry.IsFinite.of_locallyQuasiFinite",
+    "alpha_univ"
+   ]
+  ],
+  "in_v5c_records_but_no_row:thm:theorem|ok|": [
+   [
+    287,
+    "Mathlib.Analysis.AbsoluteValue.Equivalence",
+    "AbsoluteValue.IsEquiv.isNontrivial_congr",
+    "alpha"
+   ],
+   [
+    9497,
+    "Mathlib.RingTheory.Smooth.Basic",
+    "Algebra.Extension.formallySmooth_iff_split_injection",
+    "alpha_norm"
+   ],
+   [
+    9626,
+    "Mathlib.RingTheory.Smooth.Local",
+    "Algebra.FormallySmooth.iff_injective_cotangentComplexBaseChange_residueField",
+    "alpha"
+   ],
+   [
+    9627,
+    "Mathlib.RingTheory.Smooth.Local",
+    "Algebra.FormallySmooth.iff_injective_lTensor_residueField",
+    "alpha_norm"
+   ],
+   [
+    10266,
+    "Mathlib.RingTheory.Adjoin.Singleton",
+    "Algebra.RingHom.adjoinAlgebraMap_surjective",
+    "alpha"
+   ],
+   [
+    10273,
+    "Mathlib.RingTheory.Smooth.NoetherianDescent",
+    "Algebra.Smooth.exists_subalgebra_fg",
+    "alpha"
+   ],
+   [
+    11445,
+    "Mathlib.AlgebraicGeometry.Artinian",
+    "AlgebraicGeometry.IsArtinianScheme.iff_isNoetherian_and_discreteTopology",
+    "alpha_univ"
+   ],
+   [
+    11945,
+    "Mathlib.Geometry.RingedSpace.PresheafedSpace.HasColimits",
+    "AlgebraicGeometry.PresheafedSpace.ColimitCoconeIsColimit.desc_c_naturality",
+    "alpha_univ"
+   ]
+  ],
+  "v5d_not_written(attribute twin)|-|instance": [
+   [
+    546,
+    "Mathlib.CategoryTheory.Action.Limits",
+    "Action.Functor.mapActionPreservesColimitsOfShapeOfPreserves",
+    null
+   ],
+   [
+    548,
+    "Mathlib.CategoryTheory.Action.Limits",
+    "Action.Functor.mapActionPreservesLimitsOfShapeOfPreserves",
+    null
+   ],
+   [
+    549,
+    "Mathlib.CategoryTheory.Action.Limits",
+    "Action.Functor.preservesColimitsOfSize_of_preserves",
+    null
+   ],
+   [
+    550,
+    "Mathlib.CategoryTheory.Action.Limits",
+    "Action.Functor.preservesLimitsOfSize_of_preserves",
+    null
+   ],
+   [
+    581,
+    "Mathlib.CategoryTheory.Action.Limits",
+    "Action.forget_additive",
+    null
+   ],
+   [
+    582,
+    "Mathlib.CategoryTheory.Action.Limits",
+    "Action.forget_linear",
+    null
+   ],
+   [
+    585,
+    "Mathlib.CategoryTheory.Action.Limits",
+    "Action.forget_preservesZeroMorphisms",
+    null
+   ],
+   [
+    590,
+    "Mathlib.CategoryTheory.Action.Limits",
+    "Action.forget₂_additive",
+    null
+   ]
+  ],
+  "module_absent_from_v5c_records|ok|": [
+   [
+    1132,
+    "Mathlib.Algebra.Group.End",
+    "AddAut.neg_conj_apply",
+    "alpha"
+   ],
+   [
+    8626,
+    "Mathlib.Combinatorics.SetFamily.AhlswedeZhang",
+    "AhlswedeZhang.IsAntichain.le_infSum",
+    "alpha"
+   ],
+   [
+    8627,
+    "Mathlib.Combinatorics.SetFamily.AhlswedeZhang",
+    "AhlswedeZhang.infSum_compls_add_supSum",
+    "alpha"
+   ],
+   [
+    8628,
+    "Mathlib.Combinatorics.SetFamily.AhlswedeZhang",
+    "AhlswedeZhang.infSum_eq_one",
+    "alpha"
+   ],
+   [
+    8629,
+    "Mathlib.Combinatorics.SetFamily.AhlswedeZhang",
+    "AhlswedeZhang.infSum_union_add_infSum_sups",
+    "alpha"
+   ],
+   [
+    8630,
+    "Mathlib.Combinatorics.SetFamily.AhlswedeZhang",
+    "AhlswedeZhang.supSum_of_univ_notMem",
+    "alpha"
+   ],
+   [
+    8631,
+    "Mathlib.Combinatorics.SetFamily.AhlswedeZhang",
+    "AhlswedeZhang.supSum_singleton",
+    "alpha"
+   ],
+   [
+    8632,
+    "Mathlib.Combinatorics.SetFamily.AhlswedeZhang",
+    "AhlswedeZhang.supSum_union_add_supSum_infs",
+    "alpha"
+   ]
+  ],
+  "in_v5c_records_but_no_row:thm:lemma|ok|": [
+   [
+    8784,
+    "Mathlib.Algebra.Category.AlgCat.Basic",
+    "AlgCat.comp_apply",
+    "defeq_inst"
+   ],
+   [
+    8785,
+    "Mathlib.Algebra.Category.AlgCat.Basic",
+    "AlgCat.forget_map",
+    "defeq_inst"
+   ],
+   [
+    8786,
+    "Mathlib.Algebra.Category.AlgCat.Basic",
+    "AlgCat.forget_obj",
+    "alpha_univ"
+   ],
+   [
+    8794,
+    "Mathlib.Algebra.Category.AlgCat.Basic",
+    "AlgCat.forget₂_module_map",
+    "alpha_univ"
+   ],
+   [
+    8795,
+    "Mathlib.Algebra.Category.AlgCat.Basic",
+    "AlgCat.forget₂_module_obj",
+    "alpha_univ"
+   ],
+   [
+    8796,
+    "Mathlib.Algebra.Category.AlgCat.Basic",
+    "AlgCat.forget₂_ringCat_map",
+    "alpha_univ"
+   ],
+   [
+    8797,
+    "Mathlib.Algebra.Category.AlgCat.Basic",
+    "AlgCat.forget₂_ringCat_obj",
+    "alpha_univ"
+   ],
+   [
+    8801,
+    "Mathlib.Algebra.Category.AlgCat.Limits",
+    "AlgCat.hasLimitsOfSize",
+    "alpha"
+   ]
+  ],
+  "module_ok_in_records_but_no_v5c_row|ok|": [
+   [
+    8805,
+    "Mathlib.Algebra.Category.AlgCat.Monoidal",
+    "AlgCat.hom_hom_associator",
+    "alpha"
+   ],
+   [
+    8806,
+    "Mathlib.Algebra.Category.AlgCat.Monoidal",
+    "AlgCat.hom_hom_leftUnitor",
+    "alpha"
+   ],
+   [
+    8807,
+    "Mathlib.Algebra.Category.AlgCat.Monoidal",
+    "AlgCat.hom_hom_rightUnitor",
+    "defeq_inst"
+   ],
+   [
+    8810,
+    "Mathlib.Algebra.Category.AlgCat.Monoidal",
+    "AlgCat.hom_inv_associator",
+    "alpha"
+   ],
+   [
+    8811,
+    "Mathlib.Algebra.Category.AlgCat.Monoidal",
+    "AlgCat.hom_inv_leftUnitor",
+    "alpha"
+   ],
+   [
+    8812,
+    "Mathlib.Algebra.Category.AlgCat.Monoidal",
+    "AlgCat.hom_inv_rightUnitor",
+    "defeq_inst"
+   ],
+   [
+    8814,
+    "Mathlib.Algebra.Category.AlgCat.Monoidal",
+    "AlgCat.hom_tensorHom",
+    "alpha"
+   ],
+   [
+    8815,
+    "Mathlib.Algebra.Category.AlgCat.Monoidal",
+    "AlgCat.hom_whiskerLeft",
+    "alpha"
+   ]
+  ],
+  "in_v5c_records_but_no_row:thm:lemma|refused|": [
+   [
+    10098,
+    "Mathlib.RingTheory.Unramified.LocalStructure",
+    "Algebra.IsUnramifiedAt.exists_notMem_forall_ne_mem_and_adjoin_eq_top",
+    "elab_error"
+   ],
+   [
+    10532,
+    "Mathlib.RingTheory.Etale.Weakly",
+    "Algebra.WeaklyEtale.ulift_iff",
+    "elab_error"
+   ],
+   [
+    13800,
+    "Mathlib.AlgebraicGeometry.Pullbacks",
+    "AlgebraicGeometry.Scheme.isPullback_of_openCover",
+    "elab_error"
+   ],
+   [
+    14065,
+    "Mathlib.Geometry.RingedSpace.SheafedSpace",
+    "AlgebraicGeometry.SheafedSpace.hom_stalk_ext",
+    "elab_error"
+   ],
+   [
+    40093,
+    "Mathlib.CategoryTheory.Localization.SmallHom",
+    "CategoryTheory.Localization.SmallHom.equiv_comp",
+    "elab_error"
+   ],
+   [
+    45863,
+    "Mathlib.CategoryTheory.Sites.Hypercover.ZeroFamily",
+    "CategoryTheory.Precoverage.IsStableUnderBaseChange.of_preZeroHypercoverFamily_of_isClosedUnderIsomorphisms",
+    "elab_error"
+   ],
+   [
+    45943,
+    "Mathlib.CategoryTheory.Sites.Hypercover.Zero",
+    "CategoryTheory.Precoverage.le_of_zeroHypercover",
+    "elab_error"
+   ],
+   [
+    87578,
+    "Mathlib.Algebra.BigOperators.Group.Finset.Basic",
+    "Finset.prod_fiberwise_eq_prod_filter",
+    "elab_error"
+   ]
+  ],
+  "module_absent_from_v5c_records|refused|": [
+   [
+    10251,
+    "Mathlib.RingTheory.QuasiFinite.Basic",
+    "Algebra.QuasiFinite.trans",
+    "elab_error"
+   ],
+   [
+    10360,
+    "Mathlib.RingTheory.TensorProduct.Maps",
+    "Algebra.TensorProduct.comm_toLinearEquiv",
+    "mismatch"
+   ],
+   [
+    10406,
+    "Mathlib.RingTheory.TensorProduct.Maps",
+    "Algebra.TensorProduct.leftComm_toLinearEquiv",
+    "elab_error"
+   ],
+   [
+    10410,
+    "Mathlib.RingTheory.TensorProduct.Maps",
+    "Algebra.TensorProduct.lid_toLinearEquiv",
+    "mismatch"
+   ],
+   [
+    10431,
+    "Mathlib.RingTheory.TensorProduct.Maps",
+    "Algebra.TensorProduct.lmul'_ulift",
+    "elab_error"
+   ],
+   [
+    10509,
+    "Mathlib.RingTheory.TensorProduct.Maps",
+    "Algebra.TensorProduct.toLinearEquiv_tensorTensorTensorComm",
+    "elab_error"
+   ],
+   [
+    11065,
+    "Mathlib.RingTheory.ZariskisMainTheorem",
+    "Algebra.zariskisMainProperty_iff_exists_saturation_eq_top",
+    "aux_proof_not_standalone"
+   ],
+   [
+    21584,
+    "Mathlib.SetTheory.Cardinal.Order",
+    "Cardinal.lift_le_nat_iff",
+    "elab_error"
+   ]
+  ],
+  "decl_absent_from_v5c_records|refused|": [
+   [
+    11295,
+    "Mathlib.AlgebraicGeometry.Morphisms.Descent",
+    "AlgebraicGeometry.HasAffineProperty.descendsAlong_of_affineAnd",
+    "elab_error"
+   ],
+   [
+    162708,
+    "Mathlib.Analysis.InnerProductSpace.Subspace",
+    "OrthogonalFamily.inner_sum",
+    "uses_local_notation"
+   ]
+  ],
+  "module_ok_in_records_but_no_v5c_row|refused|": [
+   [
+    14919,
+    "Mathlib.AlgebraicGeometry.Sites.SheafQuasiCompact",
+    "AlgebraicGeometry.isSheaf_type_propQCTopology_iff",
+    "elab_error"
+   ]
+  ],
+  "module_ok_in_records_but_no_v5c_row|elab_failed|": [
+   [
+    24507,
+    "Mathlib.CategoryTheory.Bicategory.Product",
+    "CategoryTheory.Bicategory.Prod.fst_map",
+    null
+   ],
+   [
+    24508,
+    "Mathlib.CategoryTheory.Bicategory.Product",
+    "CategoryTheory.Bicategory.Prod.fst_mapComp_hom",
+    null
+   ],
+   [
+    24509,
+    "Mathlib.CategoryTheory.Bicategory.Product",
+    "CategoryTheory.Bicategory.Prod.fst_mapComp_inv",
+    null
+   ],
+   [
+    24510,
+    "Mathlib.CategoryTheory.Bicategory.Product",
+    "CategoryTheory.Bicategory.Prod.fst_mapId_hom",
+    null
+   ],
+   [
+    24511,
+    "Mathlib.CategoryTheory.Bicategory.Product",
+    "CategoryTheory.Bicategory.Prod.fst_mapId_inv",
+    null
+   ],
+   [
+    24512,
+    "Mathlib.CategoryTheory.Bicategory.Product",
+    "CategoryTheory.Bicategory.Prod.fst_map₂",
+    null
+   ],
+   [
+    24513,
+    "Mathlib.CategoryTheory.Bicategory.Product",
+    "CategoryTheory.Bicategory.Prod.fst_obj",
+    null
+   ],
+   [
+    24514,
+    "Mathlib.CategoryTheory.Bicategory.Product",
+    "CategoryTheory.Bicategory.Prod.sectL_map",
+    null
+   ]
+  ],
+  "module_ok_in_records_but_no_v5c_row|elab_failed|instance": [
+   [
+    24656,
+    "Mathlib.CategoryTheory.Bicategory.Product",
+    "CategoryTheory.Bicategory.instStrictProd",
+    null
+   ]
+  ],
+  "in_v5c_records_but_no_row:thm:theorem|refused|": [
+   [
+    33312,
+    "Mathlib.CategoryTheory.Filtered.Final",
+    "CategoryTheory.IsFiltered.isSifted",
+    "elab_error"
+   ],
+   [
+    56676,
+    "Mathlib.Algebra.Category.CoalgCat.ComonEquivalence",
+    "CoalgCat.MonoidalCategoryAux.comul_tensorObj",
+    "elab_error"
+   ],
+   [
+    56677,
+    "Mathlib.Algebra.Category.CoalgCat.ComonEquivalence",
+    "CoalgCat.MonoidalCategoryAux.comul_tensorObj_tensorObj_left",
+    "elab_error"
+   ],
+   [
+    56678,
+    "Mathlib.Algebra.Category.CoalgCat.ComonEquivalence",
+    "CoalgCat.MonoidalCategoryAux.comul_tensorObj_tensorObj_right",
+    "elab_error"
+   ],
+   [
+    117256,
+    "Mathlib.Condensed.Light.Sequence",
+    "LightCondensed.internallyProjective_free_natUnionInfty",
+    "elab_error"
+   ],
+   [
+    119323,
+    "Mathlib.LinearAlgebra.Determinant",
+    "LinearMap.detAux_def'",
+    "elab_error"
+   ],
+   [
+    125960,
+    "Mathlib.Combinatorics.SimpleGraph.AdjMatrix",
+    "Matrix.IsAdjMatrix.compl_inj",
+    "elab_error"
+   ],
+   [
+    148711,
+    "Mathlib.Data.Multiset.Functor",
+    "Multiset.naturality",
+    "no_render"
+   ]
+  ],
+  "in_v5c_records_but_no_row:thm:instance|ok|instance": [
+   [
+    37943,
+    "Mathlib.CategoryTheory.Limits.Shapes.Grothendieck",
+    "CategoryTheory.Limits.hasColimitsOfShape_grothendieck",
+    "alpha_norm"
+   ]
+  ],
+  "in_v5c_records_but_no_row:thm:theorem|ok|instance": [
+   [
+    54237,
+    "Mathlib.CategoryTheory.IsConnected",
+    "CategoryTheory.nonempty_hom_of_preconnected_groupoid",
+    "alpha_univ"
+   ]
+  ]
+ },
+ "v5c_records_mathlib_modules_not_ok": [],
+ "n_v5c_records_mathlib_modules_not_ok": 0,
+ "elapsed_s": 10.4
+}

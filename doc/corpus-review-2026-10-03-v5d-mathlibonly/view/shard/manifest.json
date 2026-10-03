@@ -1,0 +1,126 @@
+{
+  "array_sha": {
+    "gold.off": "1d3cc04cf71263869d6fa9c8c9b57d663888dce8de9f3c326510bb201e8f4860",
+    "gold.u16": "80041f1f69be62f0715427d173b9a743b5aa94d4d5fed46110112b1662c3dc59",
+    "premise.off": "c7672627a263e7ba2470b6177a8055baba3a79cc5749ad7fb1c8da4970ecd225",
+    "premise.u16": "952d51e51d531f0c451f75d6364ccc99c67291e543dcf8166d0a148eca367bb4",
+    "premise_len.off": "7f5a04967421c6bcdfb7d4f7afe47118dbff0eddc2e9fc7f5c85912ef3b0d0ad",
+    "premise_len.u16": "37fd97f73570329dcd203f4fa5debdf1b8d968700aaa78fbf4d5e3b63a827808",
+    "proof.off": "591c45de3ade3617df1c659007f653f72ff4dccc7767df007b83dfcc01ca4ed7",
+    "proof.u16": "39e570bb08e5529896575430b2c56964189457e07739d9314c85fe1bc9b3fb3e",
+    "prov.off": "aff0765536903605bcee5d2f048b0de3c23a39e560360c8d7791b14cd352192f",
+    "prov.u16": "93ca0cee8e01d6e6311a97624e2e20f3d84d7f5be2499336a22e57c4387379d7",
+    "spans.off": "15160687ecc86719e4cf6a148137e9c9f373293d688e537deb19038c50636f99",
+    "spans.u16": "1921dd735f32f9b3755bcfe42d85f904dbe759782a69462d7a51b27fca87754c",
+    "target.off": "10e6a466a394bfc49ad19a0efce5a9b9abe99b15591b1a4ef772f31f65b56829",
+    "target.u16": "2f69cf5298d9d0899c5b16d9b8a11cca56bbc55114633491e15aed6bfb037e84"
+  },
+  "corpus_id": "f73df992c02b3ff3",
+  "extra": {
+    "gold_ids": {
+      "format": "scmdb_const_id_u16_pair_v1",
+      "n_with_gold": 157996
+    },
+    "provenance": {
+      "format": "scmdb_const_id_u16_pair_v1",
+      "n_with_prov": 157996,
+      "source": "the scmdb database's const_id of the target (extra.view.database_id)"
+    },
+    "tactic_spans": {
+      "format": "token_pairs_v1",
+      "n_spans": 210432,
+      "n_with_spans": 85110
+    },
+    "target_pointers": true,
+    "view": {
+      "database_id": "258bae4d0f4e1d057e86bbacedf579c0f75c05ba05e2ff64134e086686c11316",
+      "format": "scmd-view/1",
+      "name": "v5d-mathlibonly-review-dev",
+      "pointer_kinds": [
+        "alias",
+        "field_notation",
+        "leading_dot",
+        "term"
+      ],
+      "spec": {
+        "geometry": {
+          "k_choices": [
+            8,
+            16,
+            32,
+            64
+          ],
+          "k_max": 64,
+          "lp": 80,
+          "lt": 128,
+          "ly": 384
+        },
+        "slots": {
+          "depth2": "anonymous"
+        },
+        "splits": {
+          "spec": "config/views/splits/v5d.toml"
+        },
+        "tokenizer": {
+          "key": "ms16k"
+        },
+        "view": {
+          "database_id": "258bae4d0f4e1d057e86bbacedf579c0f75c05ba05e2ff64134e086686c11316",
+          "name": "v5d-mathlibonly-review-dev"
+        }
+      },
+      "stats": {
+        "identity": true,
+        "n_anon_as_text": 1334336,
+        "n_anon_refs": 1334336,
+        "n_emitted": 157996,
+        "n_rows": 254161,
+        "n_slot_truncated": 53486,
+        "n_tactic_inexact": 815,
+        "n_tactic_spans": 210432,
+        "refusals": {
+          "duplicate": 85,
+          "gold_over_k_max": 364,
+          "gold_unrenderable": 3385,
+          "proof_over_ly": 777,
+          "spelled_outside_reference": 595,
+          "status:elab_failed": 61,
+          "status:not_written": 67276,
+          "status:refused": 1463,
+          "target_over_lt": 22159
+        },
+        "spelled_shapes": {
+          "aesop_rule": 6,
+          "autoparam_tactic": 1,
+          "by_ascription": 1,
+          "notation_front": 319,
+          "unrecorded": 577
+        },
+        "written": {
+          "alias:pointer": 63,
+          "field_notation:pointer": 241875,
+          "leading_dot:pointer": 6129,
+          "term:pointer": 2216097
+        }
+      },
+      "universe_drawable": 131068,
+      "universe_n": 204521,
+      "universe_sha": "dbcc895cf1c3fde65c5a7f94b694f4c8923d85f5263ae7741dd14365db091611",
+      "view_id": "f73df992c02b3ff376b5cc3237465c04784efe30f367edc5287fc425382ed760"
+    }
+  },
+  "geometry": {
+    "d_max": 208,
+    "k_max": 64,
+    "lp": 80,
+    "lt": 128,
+    "ly": 384,
+    "name_lp": 8,
+    "vocab_size": 16384
+  },
+  "n_examples": 157996,
+  "schema": 2,
+  "seed": 0,
+  "split": "all",
+  "tokenizer_id": "20a1bae6d3a3c819b01aaf7f87160ef2c9d9b962ad40df5c7a3ee705e6b0f52a"
+}

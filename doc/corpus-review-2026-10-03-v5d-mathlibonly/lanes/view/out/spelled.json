@@ -1,0 +1,1345 @@
+{
+ "hits_by_class": {
+  "recorded:notation_front": 319,
+  "statement_written_name": 302,
+  "universe_level": 142,
+  "short_unqualified": 63,
+  "other": 53,
+  "proof_written_name": 13,
+  "recorded:aesop_rule": 6,
+  "open_namespace": 4,
+  "recorded:autoparam_tactic": 1,
+  "recorded:by_ascription": 1
+ },
+ "rows_any_reason_by_outcome": {
+  "only_checker_false_positive_classes": 149,
+  "has_unrecorded_written_name_or_other": 252,
+  "recorded_gap_shapes(+fp)": 194
+ },
+ "rows_refused_as_spelled_by_outcome": {
+  "only_checker_false_positive_classes": 149,
+  "has_unrecorded_written_name_or_other": 252,
+  "recorded_gap_shapes(+fp)": 194
+ },
+ "top_constants_by_class": {
+  "short_unqualified": {
+   "Set": 28,
+   "Fin": 9,
+   "CategoryTheory.Presheaf.w": 6,
+   "Equiv.lt": 5,
+   "Ne": 4,
+   "f₁": 2,
+   "Nat.le": 2,
+   "aux": 2,
+   "f₂": 1,
+   "Besicovitch.SatelliteConfig.h": 1,
+   "MeasureTheory.StronglyMeasurable.add": 1,
+   "Num": 1,
+   "id": 1
+  },
+  "open_namespace": {
+   "Fin": 4
+  },
+  "statement_written_name": {
+   "mfderiv": 103,
+   "HasMFDerivAt": 46,
+   "Bool": 13,
+   "Ordinal": 13,
+   "FreeMonoid": 13,
+   "Nat.Partrec.Code": 9,
+   "EReal": 4,
+   "MvQPF.Cofix": 4,
+   "Subtype": 4,
+   "NumberField.InfinitePlace": 4,
+   "Stream'.Seq": 4,
+   "MulOpposite": 3,
+   "DirectLimit": 3,
+   "RingCon.Quotient": 3,
+   "Prod": 3
+  },
+  "universe_level": {
+   "CategoryTheory.Presheaf.w": 63,
+   "Valued.v": 23,
+   "CategoryTheory.Equalizer.Presieve.Arrows.w": 16,
+   "CochainComplex.HomComplex.Cochain.v": 8,
+   "WeierstrassCurve.VariableChange.u": 7,
+   "CategoryTheory.Limits.ColimitPresentation.w": 5,
+   "CategoryTheory.Limits.WeightedCone.w": 5,
+   "CategoryTheory.Over.w": 3,
+   "CategoryTheory.SmallObject.SuccStruct.Iteration.subsingleton.MapEq.w": 3,
+   "CategoryTheory.HasLiftingProperty.transfiniteComposition.SqStruct.w": 2,
+   "CategoryTheory.Limits.Cocone.w": 2,
+   "CategoryTheory.Limits.LimitPresentation.w": 2,
+   "CategoryTheory.Limits.Cone.w": 1,
+   "CategoryTheory.SmallObject.FunctorObjIndex.w": 1,
+   "WeierstrassCurve.VariableChange.s": 1
+  },
+  "recorded:notation_front": {
+   "mfderiv": 146,
+   "HasMFDerivAt": 74,
+   "Continuous": 43,
+   "IsOpen": 32,
+   "IsClosed": 12,
+   "TopologicalSpace.IsOpen": 7,
+   "closure": 3,
+   "tangentMap": 1,
+   "AEMeasurable": 1
+  },
+  "other": {
+   "OpenPartialHomeomorph.MDifferentiable.mfderiv": 14,
+   "Nat.iterate": 6,
+   "Stream'.WSeq.nil": 6,
+   "List.next": 5,
+   "ContMDiffAt.mfderiv": 4,
+   "HasMFDerivAt.mfderiv": 3,
+   "MDifferentiableAt.mfderiv": 3,
+   "PSet.Type": 3,
+   "List.cons": 2,
+   "Num.succ": 2,
+   "Fin.cons": 1,
+   "Finset.cons": 1,
+   "Int.ofNat": 1,
+   "MeasureTheory.VectorMeasure.empty": 1,
+   "Multiset.cons": 1
+  },
+  "proof_written_name": {
+   "TangentSpace": 6,
+   "mfderiv": 6,
+   "tangentMap": 1
+  },
+  "recorded:autoparam_tactic": {
+   "Finset.image_nonempty": 1
+  },
+  "recorded:aesop_rule": {
+   "Sym2": 3,
+   "LocallyFiniteOrder.orderMonoidWithZeroHom": 1,
+   "RCLike.sqrt": 1,
+   "RCLike.im_eq_zero": 1
+  },
+  "recorded:by_ascription": {
+   "Topology.RelCWComplex.cell": 1
+  }
+ },
+ "samples": {
+  "short_unqualified": [
+   {
+    "row": 216716,
+    "module": "Mathlib.Topology.UrysohnsLemma",
+    "part": "target",
+    "token": "Set",
+    "constant": "Set",
+    "ctx": " [TopologicalSpace x₀]\n  {x₁ : Set x₀ → ⟦Set⟧ x₀ → Prop} (x₂ : Urysohns.CU x₁) (x₃ : "
+   },
+   {
+    "row": 157264,
+    "module": "Mathlib.NumberTheory.NumberField.Units.Regulator",
+    "part": "target",
+    "token": "Ne",
+    "constant": "Ne",
+    "ctx": "Place.{u_1} x₀) ↦\n                      ⟦Ne⟧.{u_1 + 1} x_scmdb3 x₂) →\n              "
+   },
+   {
+    "row": 18368,
+    "module": "Mathlib.MeasureTheory.Covering.BesicovitchVectorSpace",
+    "part": "proof",
+    "token": "h",
+    "constant": "Besicovitch.SatelliteConfig.h",
+    "ctx": "only [x₉]\n    split_ifs with h; · exact ⟦h⟧\n    by_cases h₆ : ‖x₃.c x₁₀‖ = 0 <;> si"
+   },
+   {
+    "row": 46030,
+    "module": "Mathlib.CategoryTheory.Sites.CoversTop.Basic",
+    "part": "target",
+    "token": "w",
+    "constant": "CategoryTheory.Presheaf.w",
+    "ctx": "or.sections.{v, w, u} x₂) : Type (max u ⟦w⟧))) ↦\n    ∀ (x₇ : x₃),\n      Eq.{w + 1}\n"
+   },
+   {
+    "row": 216709,
+    "module": "Mathlib.Topology.UrysohnsLemma",
+    "part": "target",
+    "token": "Set",
+    "constant": "Set",
+    "ctx": "1} [TopologicalSpace x₀] {x₁ : Set x₀ → ⟦Set⟧ x₀ → Prop}\n  (x₂ : Urysohns.CU x₁) (x₃ "
+   },
+   {
+    "row": 216695,
+    "module": "Mathlib.Topology.UrysohnsLemma",
+    "part": "target",
+    "token": "Set",
+    "constant": "Set",
+    "ctx": "1} [TopologicalSpace x₀] {x₁ : Set x₀ → ⟦Set⟧ x₀ → Prop}\n  (x₂ : Urysohns.CU x₁) (x₃ "
+   },
+   {
+    "row": 46076,
+    "module": "Mathlib.CategoryTheory.Limits.Presheaf",
+    "part": "target",
+    "token": "w",
+    "constant": "CategoryTheory.Presheaf.w",
+    "ctx": " (fun (x_scmdb1 : Type (max (max v₁ v₂) ⟦w⟧)) ↦ x_scmdb1)\n        (CategoryTheory.F"
+   },
+   {
+    "row": 216706,
+    "module": "Mathlib.Topology.UrysohnsLemma",
+    "part": "target",
+    "token": "Set",
+    "constant": "Set",
+    "ctx": " [TopologicalSpace x₀]\n  {x₁ : Set x₀ → ⟦Set⟧ x₀ → Prop} (x₂ : Urysohns.CU x₁) (x₃ : "
+   },
+   {
+    "row": 216700,
+    "module": "Mathlib.Topology.UrysohnsLemma",
+    "part": "target",
+    "token": "Set",
+    "constant": "Set",
+    "ctx": "1} [TopologicalSpace x₀] {x₁ : Set x₀ → ⟦Set⟧ x₀ → Prop}\n  (x₂ : Urysohns.CU x₁) : Co"
+   },
+   {
+    "row": 213683,
+    "module": "Mathlib.Algebra.TrivSqZeroExt.Basic",
+    "part": "proof",
+    "token": "aux",
+    "constant": "aux",
+    "ctx": "length_map, List.length_range])\nwhere\n  ⟦aux⟧ : ∀ x₃ : ℕ, x₂.snd <• x₂.fst ^ x₃ = x₂."
+   },
+   {
+    "row": 75895,
+    "module": "Mathlib.GroupTheory.Perm.Sign",
+    "part": "proof",
+    "token": "lt",
+    "constant": "Equiv.lt",
+    "ctx": "le]\n  rintro _ ⟨x₂, x₃, h₀, rfl⟩\n  wlog ⟦lt⟧ : x₂ < x₃ generalizing x₂ x₃\n  · rw [sw"
+   },
+   {
+    "row": 153289,
+    "module": "Mathlib.Data.Nat.Factorization.LCM",
+    "part": "proof",
+    "token": "le",
+    "constant": "Nat.le",
+    "ctx": " apply pow_dvd_pow; exact sup_le le_rfl ⟦le⟧\n    · apply one_dvd\n  · intro x₂ h₂; rw"
+   },
+   {
+    "row": 75895,
+    "module": "Mathlib.GroupTheory.Perm.Sign",
+    "part": "proof",
+    "token": "lt",
+    "constant": "Equiv.lt",
+    "ctx": "ng Fin.induction with\n  | zero => cases ⟦lt⟧\n  | succ x₃ h₁ =>\n    have h₂ : swap x₃"
+   },
+   {
+    "row": 75895,
+    "module": "Mathlib.GroupTheory.Perm.Sign",
+    "part": "proof",
+    "token": "lt",
+    "constant": "Equiv.lt",
+    "ctx": "in rfl | h₃ := (Fin.le_castSucc_iff.mpr ⟦lt⟧).eq_or_lt\n    · exact h₂\n    rw [swap_c"
+   },
+   {
+    "row": 216710,
+    "module": "Mathlib.Topology.UrysohnsLemma",
+    "part": "target",
+    "token": "Set",
+    "constant": "Set",
+    "ctx": "1} [TopologicalSpace x₀] {x₁ : Set x₀ → ⟦Set⟧ x₀ → Prop}\n  (x₂ : Urysohns.CU x₁) (x₃ "
+   },
+   {
+    "row": 75980,
+    "module": "Mathlib.GroupTheory.Perm.Fin",
+    "part": "target",
+    "token": "Fin",
+    "constant": "Fin",
+    "ctx": "₂ : Equiv.Perm (Fin x₀)) {x₃ : Fin x₀ → ⟦Fin⟧ x₀ → x₁}\n  (h₀ : ∀ (x₄ x₅ : Fin x₀), x₃"
+   },
+   {
+    "row": 185034,
+    "module": "Mathlib.RingTheory.Regular.RegularSequence",
+    "part": "proof",
+    "token": "aux",
+    "constant": "aux",
+    "ctx": "ymm.subperm)) <| (h₃ x₂).mpr h₀\n  where ⟦aux⟧ {x₈ x₉} (x₁₀ : List x₀)\n    (h₄ : x₈ ~ "
+   },
+   {
+    "row": 216438,
+    "module": "Mathlib.Analysis.Complex.UpperHalfPlane.MoebiusAction",
+    "part": "target",
+    "token": "Fin",
+    "constant": "Fin",
+    "ctx": "x.of.{0, 0, 0} :\n        (Fin (2 : ℕ) → ⟦Fin⟧ (2 : ℕ) → ℝ) → Matrix.{0, 0, 0} (Fin (2"
+   },
+   {
+    "row": 216697,
+    "module": "Mathlib.Topology.UrysohnsLemma",
+    "part": "target",
+    "token": "Set",
+    "constant": "Set",
+    "ctx": " [TopologicalSpace x₀]\n  {x₁ : Set x₀ → ⟦Set⟧ x₀ → Prop} (x₂ : Urysohns.CU x₁) (x₃ : "
+   },
+   {
+    "row": 141643,
+    "module": "Mathlib.LinearAlgebra.Matrix.SpecialLinearGroup",
+    "part": "target",
+    "token": "Fin",
+    "constant": "Fin",
+    "ctx": "x.of.{0, 0, 0} :\n        (Fin (2 : ℕ) → ⟦Fin⟧ (2 : ℕ) → ℤ) → Matrix.{0, 0, 0} (Fin (2"
+   },
+   {
+    "row": 216692,
+    "module": "Mathlib.Topology.UrysohnsLemma",
+    "part": "target",
+    "token": "Set",
+    "constant": "Set",
+    "ctx": "1} [TopologicalSpace x₀] {x₁ : Set x₀ → ⟦Set⟧ x₀ → Prop}\n  (x₂ : Urysohns.CU x₁) (x₃ "
+   },
+   {
+    "row": 247561,
+    "module": "Mathlib.Logic.Pairwise",
+    "part": "target",
+    "token": "Fin",
+    "constant": "Fin",
+    "ctx": "{x₀ : ℕ} {x₁ : Fin (Nat.succ x₀) → ⟦Fin⟧ (Nat.succ x₀) → Prop}\n  [Std.Symm x₁] :"
+   },
+   {
+    "row": 216698,
+    "module": "Mathlib.Topology.UrysohnsLemma",
+    "part": "target",
+    "token": "Set",
+    "constant": "Set",
+    "ctx": " [TopologicalSpace x₀]\n  {x₁ : Set x₀ → ⟦Set⟧ x₀ → Prop} (x₂ : Urysohns.CU x₁) (x₃ : "
+   },
+   {
+    "row": 216708,
+    "module": "Mathlib.Topology.UrysohnsLemma",
+    "part": "target",
+    "token": "Set",
+    "constant": "Set",
+    "ctx": "1} [TopologicalSpace x₀] {x₁ : Set x₀ → ⟦Set⟧ x₀ → Prop}\n  (x₂ : Urysohns.CU x₁) (x₃ "
+   },
+   {
+    "row": 216694,
+    "module": "Mathlib.Topology.UrysohnsLemma",
+    "part": "target",
+    "token": "Set",
+    "constant": "Set",
+    "ctx": "1} [TopologicalSpace x₀] {x₁ : Set x₀ → ⟦Set⟧ x₀ → Prop}\n  (x₂ : Urysohns.CU x₁) (x₃ "
+   }
+  ],
+  "open_namespace": [
+   {
+    "row": 18817,
+    "module": "Mathlib.Data.BitVec",
+    "part": "proof",
+    "token": "Fin.CommRing",
+    "constant": "Fin",
+    "ctx": "_mul _ _ |>.trans <| by\n    open scoped ⟦Fin.CommRing⟧ in\n    simp only [natCast_eq_ofNat, toF"
+   },
+   {
+    "row": 18819,
+    "module": "Mathlib.Data.BitVec",
+    "part": "proof",
+    "token": "Fin.CommRing",
+    "constant": "Fin",
+    "ctx": "_mul _ _ |>.trans <| by\n    open scoped ⟦Fin.CommRing⟧ in\n    simp only [zsmul_eq_mul, toFin_i"
+   },
+   {
+    "row": 81757,
+    "module": "Mathlib.Combinatorics.Additive.AP.Three.Defs",
+    "part": "proof",
+    "token": "Fin.CommRing",
+    "constant": "Fin",
+    "ctx": ":= by\n  open ⟦Fin.CommRing⟧ in                                     "
+   },
+   {
+    "row": 248808,
+    "module": "Mathlib.Combinatorics.Extremal.RuzsaSzemeredi",
+    "part": "proof",
+    "token": "Fin.CommRing",
+    "constant": "Fin",
+    "ctx": "OfCoprime 2 this).isUnit⟩\n  open scoped ⟦Fin.CommRing⟧ in\n  calc\n    (2 * x₀ + 1) * rothNumber"
+   }
+  ],
+  "statement_written_name": [
+   {
+    "row": 223484,
+    "module": "Mathlib.Data.Multiset.DershowitzManna",
+    "part": "target",
+    "token": "Multiset",
+    "constant": "Multiset",
+    "ctx": "₀] :\n  Eq.{u_1 + 1} (α := Multiset x₀ → ⟦Multiset⟧ x₀ → Prop) (Relation.TransGen Multiset."
+   },
+   {
+    "row": 98369,
+    "module": "Mathlib.Geometry.Manifold.MFDeriv.SpecificFunctions",
+    "part": "target",
+    "token": "HasMFDerivAt",
+    "constant": "HasMFDerivAt",
+    "ctx": "[x₀] TangentSpace x₇ (x₁₄ x₁₃)}\n  (h₀ : ⟦HasMFDerivAt⟧% x₁₄ x₁₃ x₁₆) {x₁₇ : TangentSpace x₃ x₁"
+   },
+   {
+    "row": 157264,
+    "module": "Mathlib.NumberTheory.NumberField.Units.Regulator",
+    "part": "target",
+    "token": "NumberField.InfinitePlace",
+    "constant": "NumberField.InfinitePlace",
+    "ctx": "    (Subtype.{u_1 + 1} fun (x_scmdb18 : ⟦NumberField.InfinitePlace⟧.{u_1} x₀) ↦\n                      Ne.{u"
+   },
+   {
+    "row": 161415,
+    "module": "Mathlib.SetTheory.Ordinal.Principal",
+    "part": "target",
+    "token": "Ordinal",
+    "constant": "Ordinal",
+    "ctx": "{x₀ : Ordinal} {x₁ : Ordinal → ⟦Ordinal⟧ → Ordinal} :\n  Ordinal.IsPrincipal (Fun"
+   },
+   {
+    "row": 228006,
+    "module": "Mathlib.Geometry.Manifold.MFDeriv.SpecificFunctions",
+    "part": "target",
+    "token": "mfderiv",
+    "constant": "mfderiv",
+    "ctx": " x₅}\n  (h₀ : MDiffAt x₇ x₆) (x₈ : x₀) : ⟦mfderiv⟧% (x₈ • x₇) x₆ = x₈ • mfderiv% x₇ x₆"
+   },
+   {
+    "row": 243979,
+    "module": "Mathlib.Geometry.Manifold.MFDeriv.Basic",
+    "part": "target",
+    "token": "mfderiv",
+    "constant": "mfderiv",
+    "ctx": "x₁₄) :\n  mfderiv[x₁₅] (x₁₆ ∘ x₁₃) x₁₄ = ⟦mfderiv⟧% x₁₆ (x₁₃ x₁₄) ∘SL mfderiv[x₁₅] x₁₃ x₁₄"
+   },
+   {
+    "row": 157264,
+    "module": "Mathlib.NumberTheory.NumberField.Units.Regulator",
+    "part": "target",
+    "token": "Subtype",
+    "constant": "Subtype",
+    "ctx": " + 1} x_scmdb3 x₂) →\n                  (⟦Subtype⟧.{u_1 + 1} fun (x_scmdb3 : NumberField.I"
+   },
+   {
+    "row": 71027,
+    "module": "Mathlib.Order.DirectedInverseSystem",
+    "part": "target",
+    "token": "DirectLimit",
+    "constant": "DirectLimit",
+    "ctx": "dOrder x₀]\n  {x₁₂ : DirectLimit x₁ x₅ → ⟦DirectLimit⟧ x₁ x₅ → DirectLimit x₁ x₅ → Prop}\n  (h₃"
+   },
+   {
+    "row": 243960,
+    "module": "Mathlib.Geometry.Manifold.MFDeriv.Basic",
+    "part": "target",
+    "token": "mfderiv",
+    "constant": "mfderiv",
+    "ctx": " : x₁₁ ∈ 𝓝 x₁₀) : mfderiv[x₁₁] x₉ x₁₀ = ⟦mfderiv⟧% x₉ x₁₀"
+   },
+   {
+    "row": 161416,
+    "module": "Mathlib.SetTheory.Ordinal.Principal",
+    "part": "target",
+    "token": "Ordinal",
+    "constant": "Ordinal",
+    "ctx": "{x₀ : Ordinal → ⟦Ordinal⟧ → Ordinal} : Ordinal.IsPrincipal x₀ 0"
+   },
+   {
+    "row": 98371,
+    "module": "Mathlib.Geometry.Manifold.MFDeriv.SpecificFunctions",
+    "part": "target",
+    "token": "HasMFDerivAt",
+    "constant": "HasMFDerivAt",
+    "ctx": "asMFDerivAt% (x₉ x₁₁) x₆ (x₁₀ x₁₁)) :\n  ⟦HasMFDerivAt⟧% (∑ x₁₂ ∈ x₈, x₉ x₁₂) x₆ (∑ x₁₃ ∈ x₈, x"
+   },
+   {
+    "row": 217812,
+    "module": "Mathlib.Geometry.Manifold.VectorField.Pullback",
+    "part": "target",
+    "token": "mfderiv",
+    "constant": "mfderiv",
+    "ctx": "x₁₀ =\n    (ContinuousLinearMap.inverse (⟦mfderiv⟧% x₉ x₁₀)) (x₁₁ (x₉ x₁₀))"
+   },
+   {
+    "row": 243949,
+    "module": "Mathlib.Geometry.Manifold.MFDeriv.Basic",
+    "part": "target",
+    "token": "mfderiv",
+    "constant": "mfderiv",
+    "ctx": "iffAt x₉ x₁₀) :\n  mfderiv[x₁₁] x₉ x₁₀ = ⟦mfderiv⟧% x₉ x₁₀"
+   },
+   {
+    "row": 72060,
+    "module": "Mathlib.RingTheory.DividedPowerAlgebra.Init",
+    "part": "target",
+    "token": "Prod",
+    "constant": "Prod",
+    "ctx": "u_2 u_3} (R := MvPolynomial.{u_3, u_2} (⟦Prod⟧.{0, u_3} ℕ x₁) x₀)\n        (DividedPowe"
+   },
+   {
+    "row": 243977,
+    "module": "Mathlib.Geometry.Manifold.MFDeriv.Basic",
+    "part": "target",
+    "token": "mfderiv",
+    "constant": "mfderiv",
+    "ctx": ") x₁₄) x₁₆ = (mfderiv% x₁₅ (x₁₃ x₁₄)) ((⟦mfderiv⟧% x₁₃ x₁₄) x₁₆)"
+   },
+   {
+    "row": 98353,
+    "module": "Mathlib.Geometry.Manifold.MFDeriv.Basic",
+    "part": "target",
+    "token": "HasMFDerivAt",
+    "constant": "HasMFDerivAt",
+    "ctx": "rivAt% x₉ x₁₀ x₁₁)\n  (h₁ : x₁₁ = x₁₂) : ⟦HasMFDerivAt⟧% x₉ x₁₀ x₁₂"
+   },
+   {
+    "row": 222011,
+    "module": "Mathlib.Analysis.SpecialFunctions.Complex.CircleAddChar",
+    "part": "target",
+    "token": "Circle",
+    "constant": "Circle",
+    "ctx": "s.{0} Circle) :\n        Circle) :\n      ⟦Circle⟧)\n    ((ZMod.toCircle : ZMod x₀ → Circle"
+   },
+   {
+    "row": 243976,
+    "module": "Mathlib.Geometry.Manifold.MFDeriv.Basic",
+    "part": "target",
+    "token": "mfderiv",
+    "constant": "mfderiv",
+    "ctx": "₅ (x₁₃ x₁₄)) (h₁ : MDiffAt x₁₃ x₁₄) :\n  ⟦mfderiv⟧% (x₁₅ ∘ x₁₃) x₁₄ = mfderiv% x₁₅ (x₁₃ x₁"
+   },
+   {
+    "row": 201308,
+    "module": "Mathlib.Data.WSeq.Relation",
+    "part": "target",
+    "token": "Stream'.WSeq",
+    "constant": "Stream'.WSeq",
+    "ctx": "x₀ : Type u} {x₁ x₂ : Stream'.WSeq x₀ → ⟦Stream'.WSeq⟧ x₀ → Prop}\n  (h₀ : ∀ (x₃ x₄ : Stream'.W"
+   },
+   {
+    "row": 201167,
+    "module": "Mathlib.Data.Seq.Defs",
+    "part": "target",
+    "token": "Stream'.Seq",
+    "constant": "Stream'.Seq",
+    "ctx": "tream'.Seq x₀}\n  (x₃ : Stream'.Seq x₀ → ⟦Stream'.Seq⟧ x₀ → Prop) (h₀ : x₃ x₁ x₂)\n  (h₁ :\n    "
+   },
+   {
+    "row": 243993,
+    "module": "Mathlib.Geometry.Manifold.MFDeriv.SpecificFunctions",
+    "part": "target",
+    "token": "mfderiv",
+    "constant": "mfderiv",
+    "ctx": "At x₁₄ x₁₃) (h₁ : MDiffAt x₁₅ x₁₃) :\n  (⟦mfderiv⟧% fun (x₁₆ : x₄) ↦ (x₁₄ x₁₆, x₁₅ x₁₆)) x"
+   },
+   {
+    "row": 156699,
+    "module": "Mathlib.Data.Num.Lemmas",
+    "part": "target",
+    "token": "PosNum",
+    "constant": "PosNum",
+    "ctx": "x₁ : Bool → Bool → Bool} (x₂ : PosNum → ⟦PosNum⟧ → Num)\n  (h₀ : x₁ Bool.false Bool.false"
+   },
+   {
+    "row": 65682,
+    "module": "Mathlib.Geometry.Manifold.MFDeriv.SpecificFunctions",
+    "part": "target",
+    "token": "mfderiv",
+    "constant": "mfderiv",
+    "ctx": " x₀ x₂] (x₃ : x₁ →L[x₀] x₂) {x₄ : x₁} : ⟦mfderiv⟧% ⇑x₃ x₄ = x₃"
+   },
+   {
+    "row": 71026,
+    "module": "Mathlib.Order.DirectedInverseSystem",
+    "part": "target",
+    "token": "DirectLimit",
+    "constant": "DirectLimit",
+    "ctx": "dOrder x₀]\n  {x₁₂ : DirectLimit x₁ x₅ → ⟦DirectLimit⟧ x₁ x₅ → Prop}\n  (h₃ : ∀ (x₁₃ : x₀) (x₁₄"
+   },
+   {
+    "row": 70165,
+    "module": "Mathlib.Geometry.Manifold.LocalDiffeomorph",
+    "part": "target",
+    "token": "mfderiv",
+    "constant": "mfderiv",
+    "ctx": "ivToContinuousLinearEquiv x₁₁ h₀ x₁₀) = ⟦mfderiv⟧% ⇑x₁₁ x₁₀"
+   }
+  ],
+  "universe_level": [
+   {
+    "row": 36085,
+    "module": "Mathlib.CategoryTheory.Limits.Presentation",
+    "part": "target",
+    "token": "w",
+    "constant": "CategoryTheory.Limits.LimitPresentation.w",
+    "ctx": "ategoryTheory.Category x₀]\n  {x₁ : Type ⟦w⟧} [CategoryTheory.Category x₁] {x₂ : x₀}"
+   },
+   {
+    "row": 46217,
+    "module": "Mathlib.CategoryTheory.Limits.Presheaf",
+    "part": "target",
+    "token": "w",
+    "constant": "CategoryTheory.Presheaf.w",
+    "ctx": " CategoryTheory.Functor x₀ᵒᵖ (Type (max ⟦w⟧ v₁ v₂))} {x₆ : x₁}\n  (x₇ : CategoryTheo"
+   },
+   {
+    "row": 46073,
+    "module": "Mathlib.CategoryTheory.Limits.Presheaf",
+    "part": "proof",
+    "token": "w",
+    "constant": "CategoryTheory.Presheaf.w",
+    "ctx": ":=\n  hom_ext_uliftYoneda.{max ⟦w⟧ v₂} (fun x₈ x₉ ↦ uliftYonedaEquiv.injec"
+   },
+   {
+    "row": 46218,
+    "module": "Mathlib.CategoryTheory.Limits.Presheaf",
+    "part": "proof",
+    "token": "w",
+    "constant": "CategoryTheory.Presheaf.w",
+    "ctx": "by\n  have h₀ := (uliftYonedaAdjunction.{⟦w⟧} x₃ x₄).homEquiv_unit x₅ _ (𝟙 _)\n  simp"
+   },
+   {
+    "row": 46168,
+    "module": "Mathlib.CategoryTheory.Generator.Presheaf",
+    "part": "target",
+    "token": "w",
+    "constant": "CategoryTheory.Presheaf.w",
+    "ctx": "ory.Limits.HasCoproducts x₁] {x₂ : Type ⟦w⟧}\n  {x₃ : x₂ → x₁}\n  (h₀ : CategoryTheor"
+   },
+   {
+    "row": 56935,
+    "module": "Mathlib.Algebra.Homology.HomotopyCategory.HomComplexInduction",
+    "part": "target",
+    "token": "v",
+    "constant": "CochainComplex.HomComplex.Cochain.v",
+    "ctx": "₈ : ℤ)))\n  (x₁₀ : (↑(x₄ (0 : ℕ)) : Type ⟦v⟧)) (x₁₁ x₁₂ : ℕ) (h₁ : LE.le.{0} x₁₁ x₁₂"
+   },
+   {
+    "row": 44745,
+    "module": "Mathlib.CategoryTheory.Limits.Constructions.Over.Products",
+    "part": "target",
+    "token": "w",
+    "constant": "CategoryTheory.Over.w",
+    "ctx": "{x₀ : Type ⟦w⟧}\n  {x₁ : Type u} [CategoryTheory.Catego"
+   },
+   {
+    "row": 46058,
+    "module": "Mathlib.CategoryTheory.Limits.Types.PreservesLimit",
+    "part": "target",
+    "token": "w",
+    "constant": "CategoryTheory.Presheaf.w",
+    "ctx": "{x₆ : CategoryTheory.Functor x₀ᵒᵖ (Type ⟦w⟧)}\n  (x₇ : CategoryTheory.Functor.obj x₆"
+   },
+   {
+    "row": 46068,
+    "module": "Mathlib.CategoryTheory.Limits.Presheaf",
+    "part": "target",
+    "token": "w",
+    "constant": "CategoryTheory.Presheaf.w",
+    "ctx": "      (Opposite.{u₂ + 1} x₁) (Type (max ⟦w⟧ v₁ v₂)))}\n  (x₄ :\n    Quiver.Hom.{max ("
+   },
+   {
+    "row": 46072,
+    "module": "Mathlib.CategoryTheory.Limits.Presheaf",
+    "part": "target",
+    "token": "w",
+    "constant": "CategoryTheory.Presheaf.w",
+    "ctx": "(CategoryTheory.Functor x₀ᵒᵖ (Type (max ⟦w⟧ v₁ v₂)))\n      (CategoryTheory.Functor "
+   },
+   {
+    "row": 46200,
+    "module": "Mathlib.CategoryTheory.Limits.Presheaf",
+    "part": "target",
+    "token": "w",
+    "constant": "CategoryTheory.Presheaf.w",
+    "ctx": "      (Opposite.{u₁ + 1} x₀) (Type (max ⟦w⟧ v₁ v₂)))\n      x₁)\n  (x₄ :\n    Quiver.H"
+   },
+   {
+    "row": 56934,
+    "module": "Mathlib.Algebra.Homology.HomotopyCategory.HomComplexInduction",
+    "part": "target",
+    "token": "v",
+    "constant": "CochainComplex.HomComplex.Cochain.v",
+    "ctx": "₈ : ℤ)))\n  (x₁₀ : (↑(x₄ (0 : ℕ)) : Type ⟦v⟧)) (x₁₁ : ℕ) :\n  CochainComplex.HomCompl"
+   },
+   {
+    "row": 27507,
+    "module": "Mathlib.CategoryTheory.Sites.EqualizerSheafCondition",
+    "part": "target",
+    "token": "w",
+    "constant": "CategoryTheory.Equalizer.Presieve.Arrows.w",
+    "ctx": "     x₇ :\n        (fun (x_scmdb6 : Type ⟦w⟧) ↦ x_scmdb6)\n          (CategoryTheory."
+   },
+   {
+    "row": 27507,
+    "module": "Mathlib.CategoryTheory.Sites.EqualizerSheafCondition",
+    "part": "target",
+    "token": "w",
+    "constant": "CategoryTheory.Equalizer.Presieve.Arrows.w",
+    "ctx": "     x₇ :\n        (fun (x_scmdb6 : Type ⟦w⟧) ↦ x_scmdb6)\n          (CategoryTheory."
+   },
+   {
+    "row": 46072,
+    "module": "Mathlib.CategoryTheory.Limits.Presheaf",
+    "part": "target",
+    "token": "w",
+    "constant": "CategoryTheory.Presheaf.w",
+    "ctx": "(CategoryTheory.Functor x₁ᵒᵖ (Type (max ⟦w⟧ v₁ v₂)))}\n  (x₄ :\n    CategoryTheory.Fu"
+   },
+   {
+    "row": 46135,
+    "module": "Mathlib.CategoryTheory.Sites.LocallyInjective",
+    "part": "target",
+    "token": "w",
+    "constant": "CategoryTheory.Presheaf.w",
+    "ctx": "₂ : x₁ → x₁ → Type u_1} {x₃ : x₁ → Type ⟦w⟧} [(x₄ x₅ : x₁) → FunLike (x₂ x₄ x₅) (x₃"
+   },
+   {
+    "row": 46121,
+    "module": "Mathlib.CategoryTheory.Limits.Presheaf",
+    "part": "target",
+    "token": "w",
+    "constant": "CategoryTheory.Presheaf.w",
+    "ctx": "v₂ + 1)) (w + 1)} x₀\n        (Type (max ⟦w⟧ v₁ v₂)))\n      x₁)\n  [CategoryTheory.Li"
+   },
+   {
+    "row": 217563,
+    "module": "Mathlib.Topology.Algebra.Valued.ValuationTopology",
+    "part": "target",
+    "token": "v",
+    "constant": "Valued.v",
+    "ctx": " : Type u} [DivisionRing x₀] {x₁ : Type ⟦v⟧}\n  [LinearOrderedCommGroupWithZero x₁] "
+   },
+   {
+    "row": 46127,
+    "module": "Mathlib.CategoryTheory.Sites.LocallyInjective",
+    "part": "target",
+    "token": "w",
+    "constant": "CategoryTheory.Presheaf.w",
+    "ctx": ": x₁ → x₁ → Type u_1}\n  {x₃ : x₁ → Type ⟦w⟧} [(x₄ x₅ : x₁) → FunLike (x₂ x₄ x₅) (x₃"
+   },
+   {
+    "row": 46072,
+    "module": "Mathlib.CategoryTheory.Limits.Presheaf",
+    "part": "target",
+    "token": "w",
+    "constant": "CategoryTheory.Presheaf.w",
+    "ctx": " CategoryTheory.Functor x₀ᵒᵖ (Type (max ⟦w⟧ v₁ v₂))),\n      CategoryTheory.Functor."
+   },
+   {
+    "row": 35176,
+    "module": "Mathlib.CategoryTheory.Presentable.ColimitPresentation",
+    "part": "target",
+    "token": "w",
+    "constant": "CategoryTheory.Limits.ColimitPresentation.w",
+    "ctx": "ryTheory.Category.{v, u} x₀] {x₁ : Type ⟦w⟧} {x₂ : x₁ → Type w}\n  [CategoryTheory.S"
+   },
+   {
+    "row": 46073,
+    "module": "Mathlib.CategoryTheory.Limits.Presheaf",
+    "part": "target",
+    "token": "w",
+    "constant": "CategoryTheory.Presheaf.w",
+    "ctx": " CategoryTheory.Functor x₀ᵒᵖ (Type (max ⟦w⟧ v₁ v₂))} (x₇ : x₅ ⟶ x₆) :\n  CategoryThe"
+   },
+   {
+    "row": 46207,
+    "module": "Mathlib.CategoryTheory.Limits.Presheaf",
+    "part": "target",
+    "token": "w",
+    "constant": "CategoryTheory.Presheaf.w",
+    "ctx": " CategoryTheory.Functor x₀ᵒᵖ (Type (max ⟦w⟧ v₁ v₂))) {x₄ x₅ : x₁} (x₆ : x₄ ⟶ x₅)\n  "
+   },
+   {
+    "row": 46134,
+    "module": "Mathlib.CategoryTheory.Sites.LocallyInjective",
+    "part": "target",
+    "token": "w",
+    "constant": "CategoryTheory.Presheaf.w",
+    "ctx": "₂ : x₁ → x₁ → Type u_1} {x₃ : x₁ → Type ⟦w⟧} [(x₄ x₅ : x₁) → FunLike (x₂ x₄ x₅) (x₃"
+   },
+   {
+    "row": 46082,
+    "module": "Mathlib.CategoryTheory.Sites.LocallyInjective",
+    "part": "target",
+    "token": "w",
+    "constant": "CategoryTheory.Presheaf.w",
+    "ctx": ": x₁ → x₁ → Type u_1}\n  {x₃ : x₁ → Type ⟦w⟧} [(x₄ x₅ : x₁) → FunLike (x₂ x₄ x₅) (x₃"
+   }
+  ],
+  "recorded:notation_front": [
+   {
+    "row": 98375,
+    "module": "Mathlib.Geometry.Manifold.MFDeriv.Basic",
+    "part": "target",
+    "token": "HasMFDerivAt",
+    "constant": "HasMFDerivAt",
+    "ctx": "L[x₀] TangentSpace x₇ (x₉ x₁₁)}\n  (h₀ : ⟦HasMFDerivAt⟧[x₁₂] x₉ x₁₁ x₁₄) (h₁ : ∀ x₁₅ ∈ x₁₃, x₁₀"
+   },
+   {
+    "row": 98388,
+    "module": "Mathlib.Geometry.Manifold.MFDeriv.Basic",
+    "part": "target",
+    "token": "HasMFDerivAt",
+    "constant": "HasMFDerivAt",
+    "ctx": " : x₄} {x₁₁ : Set.{u_4} x₄}\n  (h₀ :\n    ⟦HasMFDerivAt⟧[x₁₁] x₉ x₁₀\n      (0 :\n        Continuo"
+   },
+   {
+    "row": 124892,
+    "module": "Mathlib.Geometry.Manifold.Riemannian.PathELength",
+    "part": "target",
+    "token": "mfderiv",
+    "constant": "mfderiv",
+    "ctx": "₆ =\n    ∫⁻ (x₈ : ℝ) in Set.Icc x₅ x₆, ‖(⟦mfderiv⟧[Set.Icc x₅ x₆] x₇ x₈) 1‖ₑ"
+   },
+   {
+    "row": 78422,
+    "module": "Mathlib.Topology.FiberBundle.Basic",
+    "part": "target",
+    "token": "Continuous",
+    "constant": "Continuous",
+    "ctx": "₄ : FiberPrebundle x₁ x₂) (x₅ : x₀) :\n  ⟦Continuous⟧[_, FiberPrebundle.totalSpaceTopology x₄"
+   },
+   {
+    "row": 63179,
+    "module": "Mathlib.Geometry.Manifold.ContMDiffMFDeriv",
+    "part": "proof",
+    "token": "tangentMap",
+    "constant": "tangentMap",
+    "ctx": "Diff[π x₂ (TangentSpace x₄) ⁻¹' x₁₁] 0 (⟦tangentMap⟧[x₁₁] x₁₀) :=\n    h₂.contMDiffOn_tangent"
+   },
+   {
+    "row": 215485,
+    "module": "Mathlib.Geometry.Manifold.MFDeriv.UniqueDifferential",
+    "part": "target",
+    "token": "HasMFDerivAt",
+    "constant": "HasMFDerivAt",
+    "ctx": ": x₄ → x₈} {x₁₂ : x₁ →L[x₀] x₅}\n  (h₁ : ⟦HasMFDerivAt⟧[x₉] x₁₁ x₁₀ x₁₂) (h₂ : DenseRange ⇑x₁₂)"
+   },
+   {
+    "row": 124887,
+    "module": "Mathlib.Geometry.Manifold.Riemannian.PathELength",
+    "part": "proof",
+    "token": "mfderiv",
+    "constant": "mfderiv",
+    "ctx": "ontinuousLinearMap.comp_apply]\n  have : ⟦mfderiv⟧[Icc x₅ x₆] x₉ x₁₀ 1\n      = derivWithin"
+   },
+   {
+    "row": 228831,
+    "module": "Mathlib.Topology.Order",
+    "part": "target",
+    "token": "Continuous",
+    "constant": "Continuous",
+    "ctx": "ogicalSpace x₀} {x₄ : Set (Set x₁)} :\n  ⟦Continuous⟧[_, TopologicalSpace.generateFrom x₄] x₂"
+   },
+   {
+    "row": 98374,
+    "module": "Mathlib.Geometry.Manifold.MFDeriv.Basic",
+    "part": "target",
+    "token": "HasMFDerivAt",
+    "constant": "HasMFDerivAt",
+    "ctx": "L[x₀] TangentSpace x₇ (x₉ x₁₀)}\n  (h₀ : ⟦HasMFDerivAt⟧[x₁₁] x₉ x₁₀ x₁₂) (h₁ : x₁₂ = x₁₃) : Has"
+   },
+   {
+    "row": 124684,
+    "module": "Mathlib.Geometry.Manifold.VectorField.Pullback",
+    "part": "proof",
+    "token": "mfderiv",
+    "constant": "mfderiv",
+    "ctx": "] TangentSpace x₃ x₂₁ :=\n    fun x₂₁ ↦ (⟦mfderiv⟧[x₁₀] x₉ x₂₁).inverse\n  have h₆ : MDiffe"
+   },
+   {
+    "row": 239782,
+    "module": "Mathlib.Topology.Order",
+    "part": "target",
+    "token": "IsOpen",
+    "constant": "IsOpen",
+    "ctx": "ce x₀} {x₃ : Set x₁}\n  {x₄ : x₀ → x₁} : ⟦IsOpen⟧[TopologicalSpace.coinduced x₄ x₂] x₃ ↔ "
+   },
+   {
+    "row": 244001,
+    "module": "Mathlib.Geometry.Manifold.Instances.Icc",
+    "part": "proof",
+    "token": "mfderiv",
+    "constant": "mfderiv",
+    "ctx": "(projIcc x₀ x₁ h₀.out.le)) x₂ 1\n      = ⟦mfderiv⟧[Icc x₀ x₁] (@id ℝ) x₂ 1 := by\n    congr"
+   },
+   {
+    "row": 111940,
+    "module": "Mathlib.Topology.Sets.VietorisTopology",
+    "part": "target",
+    "token": "IsOpen",
+    "constant": "IsOpen",
+    "ctx": " x₀] {x₁ : Set x₀}\n  (h₀ : IsOpen x₁) : ⟦IsOpen⟧[TopologicalSpace.vietoris x₀] (𝒫 x₁)"
+   },
+   {
+    "row": 228861,
+    "module": "Mathlib.Topology.Order",
+    "part": "target",
+    "token": "Continuous",
+    "constant": "Continuous",
+    "ctx": "opologicalSpace x₁} :\n  Continuous x₂ → ⟦Continuous⟧[x₃ ⊓ x₄, _] x₂"
+   },
+   {
+    "row": 243957,
+    "module": "Mathlib.Geometry.Manifold.MFDeriv.Basic",
+    "part": "target",
+    "token": "mfderiv",
+    "constant": "mfderiv",
+    "ctx": "₁₁ x₁₂ : Set x₄} (h₀ : x₁₂ ∈ 𝓝 x₁₀) :\n  ⟦mfderiv⟧[x₁₁ ∩ x₁₂] x₉ x₁₀ = mfderiv[x₁₁] x₉ x₁₀"
+   },
+   {
+    "row": 119980,
+    "module": "Mathlib.Analysis.LocallyConvex.WeakDual",
+    "part": "target",
+    "token": "Continuous",
+    "constant": "Continuous",
+    "ctx": " Submodule.span x₁ (Set.range x₄) ↔\n    ⟦Continuous⟧[⨅ (x_scmdb0 : x₀), TopologicalSpace.ind"
+   },
+   {
+    "row": 70121,
+    "module": "Mathlib.Geometry.Diffeology.Basic",
+    "part": "target",
+    "token": "IsOpen",
+    "constant": "IsOpen",
+    "ctx": "iffeologicalSpace x₀] {x₁ : Set x₀} :\n  ⟦IsOpen⟧[Diffeology.dTopology] x₁ ↔\n    ∀ (x₂ : "
+   },
+   {
+    "row": 124684,
+    "module": "Mathlib.Geometry.Manifold.VectorField.Pullback",
+    "part": "proof",
+    "token": "mfderiv",
+    "constant": "mfderiv",
+    "ctx": "x₈))\n        x₁₁ x₂₁ (x₉ x₁₁) (x₉ x₂₁) (⟦mfderiv⟧[x₁₀] x₉ x₂₁)) x₁₀ x₁₁ :=\n    ((h₁.of_le"
+   },
+   {
+    "row": 215484,
+    "module": "Mathlib.Geometry.Manifold.MFDeriv.Basic",
+    "part": "target",
+    "token": "HasMFDerivAt",
+    "constant": "HasMFDerivAt",
+    "ctx": "}\n  (h₀ : UniqueMDiffAt[x₁₁] x₁₀) (h₁ : ⟦HasMFDerivAt⟧[x₁₁] x₉ x₁₀ x₁₂)\n  (h₂ : HasMFDerivAt[x"
+   },
+   {
+    "row": 243939,
+    "module": "Mathlib.Geometry.Manifold.MFDeriv.Basic",
+    "part": "target",
+    "token": "mfderiv",
+    "constant": "mfderiv",
+    "ctx": "At[x₁₄] x₁₇)\n  (h₄ : x₁₃ x₁₇ = x₁₈) :\n  ⟦mfderiv⟧[x₁₄] (x₁₅ ∘ x₁₃) x₁₇ = mfderiv[x₁₆] x₁₅"
+   },
+   {
+    "row": 63308,
+    "module": "Mathlib.Geometry.Manifold.VectorField.Pullback",
+    "part": "target",
+    "token": "mfderiv",
+    "constant": "mfderiv",
+    "ctx": "(M₂ := TangentSpace x₇ (x₉ x₁₁))\n      (⟦mfderiv⟧[x₁₈] x₉ x₁₁))\n  (h₃ : x₁₁ ∈ x₁₀) (h₄ : "
+   },
+   {
+    "row": 243980,
+    "module": "Mathlib.Geometry.Manifold.MFDeriv.Basic",
+    "part": "target",
+    "token": "mfderiv",
+    "constant": "mfderiv",
+    "ctx": "ffAt[x₁₄] x₁₆) (h₃ : x₁₃ x₁₆ = x₁₇) :\n  ⟦mfderiv⟧[x₁₄] (x₁₅ ∘ x₁₃) x₁₆ = mfderiv% x₁₅ x₁₇"
+   },
+   {
+    "row": 221095,
+    "module": "Mathlib.Topology.Algebra.WithZeroTopology",
+    "part": "target",
+    "token": "IsClosed",
+    "constant": "IsClosed",
+    "ctx": "mmGroupWithZero x₀]\n  {x₁ : Set x₀} :\n  ⟦IsClosed⟧[WithZeroTopology.topologicalSpace] x₁ ↔"
+   },
+   {
+    "row": 213280,
+    "module": "Mathlib.Topology.Order.LowerUpperTopology",
+    "part": "target",
+    "token": "IsOpen",
+    "constant": "IsOpen",
+    "ctx": "Topology.WithLower x₀)) :\n  IsOpen x₁ ↔ ⟦IsOpen⟧[Topology.lower x₀] (⇑Topology.WithLower"
+   },
+   {
+    "row": 98376,
+    "module": "Mathlib.Geometry.Manifold.MFDeriv.Basic",
+    "part": "target",
+    "token": "HasMFDerivAt",
+    "constant": "HasMFDerivAt",
+    "ctx": "₂] x₁₁] x₉) (h₂ : x₁₀ x₁₁ = x₉ x₁₁) :\n  ⟦HasMFDerivAt⟧[x₁₂] x₁₀ x₁₁ x₁₃"
+   }
+  ],
+  "other": [
+   {
+    "row": 158366,
+    "module": "Mathlib.Geometry.Manifold.MFDeriv.Atlas",
+    "part": "target",
+    "token": "mfderiv",
+    "constant": "OpenPartialHomeomorph.MDifferentiable.mfderiv",
+    "ctx": ".{u_4, u_7} x₉) : x₈ → x₄) x₁₀))\n      (⟦mfderiv⟧% (↑(OpenPartialHomeomorph.symm.{u_4, u_"
+   },
+   {
+    "row": 63086,
+    "module": "Mathlib.Geometry.Manifold.ContMDiffMFDeriv",
+    "part": "target",
+    "token": "mfderiv",
+    "constant": "ContMDiffAt.mfderiv",
+    "ctx": "(x₂₁ x₂₅))\n          (fun (x₂₆ : x₁₄) ↦ ⟦mfderiv⟧% (x₂₀ x₂₆) (x₂₁ x₂₆)) (x₂₂ x₁₉) (x₂₂ x₂"
+   },
+   {
+    "row": 201362,
+    "module": "Mathlib.Data.WSeq.Basic",
+    "part": "proof",
+    "token": "nil.cons",
+    "constant": "Stream'.WSeq.nil",
+    "ctx": "e := congr_arg Seq.destruct h₂\n    case ⟦nil.cons⟧ | nil.think | think => simp at this; si"
+   },
+   {
+    "row": 63089,
+    "module": "Mathlib.Geometry.Manifold.VectorField.Pullback",
+    "part": "target",
+    "token": "mfderiv",
+    "constant": "ContMDiffAt.mfderiv",
+    "ctx": "(M₂ := TangentSpace x₇ (x₉ x₁₀))\n      (⟦mfderiv⟧% x₉ x₁₀))\n  (h₃ : x₁₃ + 1 ≤ x₁₄) :\n  Co"
+   },
+   {
+    "row": 81812,
+    "module": "Mathlib.Data.Fintype.Fin",
+    "part": "proof",
+    "token": "cons",
+    "constant": "Fin.cons",
+    "ctx": " induction x₃ with\n  | nil => simp\n  | @⟦cons⟧ x₁ x₅ x₆ h₀ =>\n    simp_rw [card_filter"
+   },
+   {
+    "row": 158373,
+    "module": "Mathlib.Geometry.Manifold.MFDeriv.Atlas",
+    "part": "target",
+    "token": "mfderiv",
+    "constant": "OpenPartialHomeomorph.MDifferentiable.mfderiv",
+    "ctx": "e.{u_2, u_1, u_3, u_4} x₃ x₁₀)\n      (↑(⟦mfderiv⟧% (↑x₉ : x₄ → x₈) x₁₀) :\n        LinearM"
+   },
+   {
+    "row": 163533,
+    "module": "Mathlib.SetTheory.ZFC.PSet",
+    "part": "target",
+    "token": "Type",
+    "constant": "PSet.Type",
+    "ctx": "(x₀ : ⟦Type⟧ u_1) (x₁ : x₀ → PSet) : PSet.Type (PSet"
+   },
+   {
+    "row": 98368,
+    "module": "Mathlib.Geometry.Manifold.MFDeriv.SpecificFunctions",
+    "part": "target",
+    "token": "mfderiv",
+    "constant": "HasMFDerivAt.mfderiv",
+    "ctx": ") x₁₇\n    (ContinuousLinearMap.prodMap (⟦mfderiv⟧% x₁₈ (Prod.fst x₁₇)) (mfderiv% x₁₉ (Pro"
+   },
+   {
+    "row": 98368,
+    "module": "Mathlib.Geometry.Manifold.MFDeriv.SpecificFunctions",
+    "part": "target",
+    "token": "mfderiv",
+    "constant": "HasMFDerivAt.mfderiv",
+    "ctx": ".prodMap (mfderiv% x₁₈ (Prod.fst x₁₇)) (⟦mfderiv⟧% x₁₉ (Prod.snd x₁₇)))"
+   },
+   {
+    "row": 201362,
+    "module": "Mathlib.Data.WSeq.Basic",
+    "part": "proof",
+    "token": "nil.think",
+    "constant": "Stream'.WSeq.nil",
+    "ctx": "arg Seq.destruct h₂\n    case nil.cons | ⟦nil.think⟧ | think => simp at this; simp_all\n    c"
+   },
+   {
+    "row": 223478,
+    "module": "Mathlib.Data.Multiset.DershowitzManna",
+    "part": "proof",
+    "token": "cons",
+    "constant": "Multiset.cons",
+    "ctx": "pty =>\n    simpa using .intro _ h₁\n  | @⟦cons⟧ x₅ x₄ h₆ =>\n    simp only [mem_cons, fo"
+   },
+   {
+    "row": 121716,
+    "module": "Mathlib.Data.Vector.MapLemmas",
+    "part": "proof",
+    "token": "next",
+    "constant": "List.next",
+    "ctx": "izing x₈ x₉\n  next => exact ⟨h₀, rfl⟩\n  ⟦next⟧ x₅ x₁₄ h₂ =>\n    rcases (h₁ x₁₄ h₀) wit"
+   },
+   {
+    "row": 121728,
+    "module": "Mathlib.Data.Vector.MapLemmas",
+    "part": "proof",
+    "token": "next",
+    "constant": "List.next",
+    "ctx": ".revInductionOn₂ generalizing x₁₀ x₁₁\n  ⟦next⟧ => exact ⟨h₀, rfl⟩\n  next x₆ x₇ x₁₇ x₁₈"
+   },
+   {
+    "row": 158376,
+    "module": "Mathlib.Geometry.Manifold.MFDeriv.Atlas",
+    "part": "proof",
+    "token": "mfderiv",
+    "constant": "OpenPartialHomeomorph.MDifferentiable.mfderiv",
+    "ctx": "x₁₀ = (mfderiv% x₉.symm (x₉ x₁₀)).comp (⟦mfderiv⟧% x₉ x₁₀) :=\n    mfderiv_comp x₁₀ (h₀.md"
+   },
+   {
+    "row": 122586,
+    "module": "Mathlib.Data.List.Basic",
+    "part": "proof",
+    "token": "next",
+    "constant": "List.next",
+    "ctx": "rfl\n    · cases h₂\n    · cases h₂\n    · ⟦next⟧ h₃ _ _ =>\n      congr\n      · subsingle"
+   },
+   {
+    "row": 123286,
+    "module": "Mathlib.Algebra.Order.BigOperators.Group.List",
+    "part": "proof",
+    "token": "cons.left",
+    "constant": "List.cons",
+    "ctx": "_mem_cons] at h₀ ⊢\n  constructor\n  case ⟦cons.left⟧ => exact le_mul_of_one_le_right' (one_l"
+   },
+   {
+    "row": 123286,
+    "module": "Mathlib.Algebra.Order.BigOperators.Group.List",
+    "part": "proof",
+    "token": "cons.right",
+    "constant": "List.cons",
+    "ctx": "ht' (one_le_prod_of_one_le h₀.2)\n  case ⟦cons.right⟧ x₄ x₅ h₁ => exact fun x₆ h₂ => le_mul_o"
+   },
+   {
+    "row": 158366,
+    "module": "Mathlib.Geometry.Manifold.MFDeriv.Atlas",
+    "part": "target",
+    "token": "mfderiv",
+    "constant": "OpenPartialHomeomorph.MDifferentiable.mfderiv",
+    "ctx": ".{u_4, u_7} x₉) : x₈ → x₄) x₁₀))\n      (⟦mfderiv⟧% (↑x₉ : x₄ → x₈) ((↑(OpenPartialHomeomo"
+   },
+   {
+    "row": 124570,
+    "module": "Mathlib.Geometry.Manifold.IsManifold.InteriorBoundary",
+    "part": "target",
+    "token": "mfderiv",
+    "constant": "MDifferentiableAt.mfderiv",
+    "ctx": "fAt x₉ x₁₀) (h₁ : Function.Surjective ⇑(⟦mfderiv⟧% x₉ x₁₀))\n  (h₂ : ModelWithCorners.IsIn"
+   },
+   {
+    "row": 201362,
+    "module": "Mathlib.Data.WSeq.Basic",
+    "part": "proof",
+    "token": "nil.nil",
+    "constant": "Stream'.WSeq.nil",
+    "ctx": "e := congr_arg Seq.destruct h₂\n    case ⟦nil.nil⟧ | nil.cons | nil.think | think => simp "
+   },
+   {
+    "row": 158370,
+    "module": "Mathlib.Geometry.Manifold.MFDeriv.Atlas",
+    "part": "target",
+    "token": "mfderiv",
+    "constant": "OpenPartialHomeomorph.MDifferentiable.mfderiv",
+    "ctx": ", u_7} x₇ ((↑x₉ : x₄ → x₈) x₁₀))\n    (⇑(⟦mfderiv⟧% (↑x₉ : x₄ → x₈) x₁₀) :\n      TangentSp"
+   },
+   {
+    "row": 158367,
+    "module": "Mathlib.Geometry.Manifold.MFDeriv.Atlas",
+    "part": "target",
+    "token": "mfderiv",
+    "constant": "OpenPartialHomeomorph.MDifferentiable.mfderiv",
+    "ctx": "u_7} x₇ ((↑x₉ : x₄ → x₈) x₁₀))\n      (↑(⟦mfderiv⟧% (↑x₉ : x₄ → x₈) x₁₀) :\n        LinearM"
+   },
+   {
+    "row": 152151,
+    "module": "Mathlib.Computability.PartrecCode",
+    "part": "proof",
+    "token": "iterate",
+    "constant": "Nat.iterate",
+    "ctx": ";> refine this h₂ (fun h₀ => ?_) h₀\n    ⟦iterate⟧ 4 exact h₀\n    case pair x₁₂ x₁₃ h₆ h₇ "
+   },
+   {
+    "row": 163498,
+    "module": "Mathlib.SetTheory.ZFC.PSet",
+    "part": "target",
+    "token": "Type",
+    "constant": "PSet.Type",
+    "ctx": "{x₀ : ⟦Type⟧ u} (x₁ : x₀ → PSet) (x₂ : x₀) : x₁ x₂ ∈"
+   },
+   {
+    "row": 152164,
+    "module": "Mathlib.Computability.PartrecCode",
+    "part": "proof",
+    "token": "iterate",
+    "constant": "Nat.iterate",
+    "ctx": "iff.2 h₀) |>.of_eq fun x₆₀ => by simp\n  ⟦iterate⟧ 4 rcases x₆₂ with - | x₆₂; · simp [ofNa"
+   }
+  ],
+  "proof_written_name": [
+   {
+    "row": 63177,
+    "module": "Mathlib.Geometry.Manifold.ContMDiffMFDeriv",
+    "part": "proof",
+    "token": "TangentSpace",
+    "constant": "TangentSpace",
+    "ctx": "et x₁₇ : Π (x₁₈ : TangentBundle x₅ x₆), ⟦TangentSpace⟧% (x₁₅ x₁₈) := fun x₁₈ ↦ x₁₈.2\n  have h₆"
+   },
+   {
+    "row": 124887,
+    "module": "Mathlib.Geometry.Manifold.Riemannian.PathELength",
+    "part": "proof",
+    "token": "TangentSpace",
+    "constant": "TangentSpace",
+    "ctx": "= derivWithin x₉ (Icc x₅ x₆) x₁₀ • (1 : ⟦TangentSpace⟧% (x₉ x₁₀)) := by\n    simp only [mfderiv"
+   },
+   {
+    "row": 124888,
+    "module": "Mathlib.Geometry.Manifold.Riemannian.PathELength",
+    "part": "proof",
+    "token": "TangentSpace",
+    "constant": "TangentSpace",
+    "ctx": "= derivWithin x₉ (Icc x₅ x₆) x₁₀ • (1 : ⟦TangentSpace⟧% (x₉ x₁₀)) := by\n    simp only [mfderiv"
+   },
+   {
+    "row": 223622,
+    "module": "Mathlib.Geometry.Manifold.VectorField.LieBracket",
+    "part": "proof",
+    "token": "mfderiv",
+    "constant": "mfderiv",
+    "ctx": "extChartAt x₃ x₁₄ x₁₄)).inverse =\n      ⟦mfderiv⟧% (extChartAt x₃ x₁₄) x₁₄ := by\n    appl"
+   },
+   {
+    "row": 228426,
+    "module": "Mathlib.Geometry.Manifold.GroupLieAlgebra",
+    "part": "proof",
+    "token": "tangentMap",
+    "constant": "tangentMap",
+    "ctx": " (x₄ × x₄) → TangentBundle x₃ x₄ :=\n    ⟦tangentMap⟧% (fun (x₁₃ : x₄ × x₄) ↦ x₁₃.1 * x₁₃.2)\n"
+   },
+   {
+    "row": 231683,
+    "module": "Mathlib.Geometry.Manifold.Riemannian.Basic",
+    "part": "proof",
+    "token": "TangentSpace",
+    "constant": "TangentSpace",
+    "ctx": "trivializationAt_lt x₀ (fun (x₆ : x₃) ↦ ⟦TangentSpace⟧% x₆) x₆\n    with ⟨x₉, h₀, h₁⟩\n  refine "
+   },
+   {
+    "row": 231685,
+    "module": "Mathlib.Geometry.Manifold.Riemannian.Basic",
+    "part": "proof",
+    "token": "TangentSpace",
+    "constant": "TangentSpace",
+    "ctx": "trivializationAt_lt x₀ (fun (x₆ : x₃) ↦ ⟦TangentSpace⟧% x₆) x₆\n    with ⟨x₉, h₀, h₁⟩\n  refine "
+   },
+   {
+    "row": 238274,
+    "module": "Mathlib.Geometry.Manifold.GroupLieAlgebra",
+    "part": "proof",
+    "token": "mfderiv",
+    "constant": "mfderiv",
+    "ctx": "mp) le_minSmoothness |>.ne'\n  have h₁ : ⟦mfderiv⟧% ((fun x₉ ↦ x₅⁻¹ * x₉) ∘ (fun x₉ ↦ x₅ *"
+   },
+   {
+    "row": 238274,
+    "module": "Mathlib.Geometry.Manifold.GroupLieAlgebra",
+    "part": "proof",
+    "token": "mfderiv",
+    "constant": "mfderiv",
+    "ctx": "differentiableAt h₀)] at h₁\n  have h₂ : ⟦mfderiv⟧% ((fun x₉ ↦ x₅ * x₉) ∘ (fun x₉ ↦ x₅⁻¹ *"
+   },
+   {
+    "row": 243062,
+    "module": "Mathlib.Geometry.Manifold.MFDeriv.Basic",
+    "part": "proof",
+    "token": "TangentSpace",
+    "constant": "TangentSpace",
+    "ctx": "  nontriviality x₁\n  have : Nontrivial (⟦TangentSpace⟧% x₁₀) := inferInstanceAs (Nontrivial x₁"
+   },
+   {
+    "row": 243952,
+    "module": "Mathlib.Geometry.Manifold.MFDeriv.Atlas",
+    "part": "proof",
+    "token": "mfderiv",
+    "constant": "mfderiv",
+    "ctx": "rce x₅).uniqueMDiffWithinAt h₁\n  have : ⟦mfderiv⟧% (extChartAt x₃ x₅) ((extChartAt x₃ x₅)"
+   },
+   {
+    "row": 243994,
+    "module": "Mathlib.Geometry.Manifold.MFDeriv.SpecificFunctions",
+    "part": "proof",
+    "token": "mfderiv",
+    "constant": "mfderiv",
+    "ctx": "convert! ContinuousLinearMap.comp_id <| ⟦mfderiv⟧% x₁₃ (x₁₄.1, x₁₄.2)\n  exact ContinuousL"
+   },
+   {
+    "row": 249468,
+    "module": "Mathlib.Geometry.Manifold.Riemannian.Basic",
+    "part": "proof",
+    "token": "mfderiv",
+    "constant": "mfderiv",
+    "ctx": "deriv[Icc 0 x₁₇] x₁₈ x₁₉ 1 =\n          (⟦mfderiv⟧% (extChartAt x₂ x₆) (x₁₅ x₁₉)) (mfderiv"
+   }
+  ],
+  "recorded:autoparam_tactic": [
+   {
+    "row": 84970,
+    "module": "Mathlib.Order.ConditionallyCompleteLattice.Finset",
+    "part": "target",
+    "token": "image_nonempty.mpr",
+    "constant": "Finset.image_nonempty",
+    "ctx": "ty (Finset.image x₂ x₃) := by\n    exact ⟦image_nonempty.mpr⟧ (h.imp fun _ ↦ And.left)) :\n  ⨆ x₅ ∈ x₃"
+   }
+  ],
+  "recorded:aesop_rule": [
+   {
+    "row": 124141,
+    "module": "Mathlib.Algebra.Order.Monoid.LocallyFiniteOrder",
+    "part": "proof",
+    "token": "orderMonoidWithZeroHom",
+    "constant": "LocallyFiniteOrder.orderMonoidWithZeroHom",
+    "ctx": "x₀ˣ)\n  intro x₁ x₂ h₀\n  aesop (add simp ⟦orderMonoidWithZeroHom⟧)"
+   },
+   {
+    "row": 178373,
+    "module": "Mathlib.Analysis.RCLike.Sqrt",
+    "part": "proof",
+    "token": "sqrt",
+    "constant": "RCLike.sqrt",
+    "ctx": ":= by\n  aesop (add simp [⟦sqrt⟧, Complex.re_sqrt_ofReal])"
+   },
+   {
+    "row": 178393,
+    "module": "Mathlib.Analysis.RCLike.Sqrt",
+    "part": "proof",
+    "token": "im_eq_zero",
+    "constant": "RCLike.im_eq_zero",
+    "ctx": " := x₁)\n  aesop (add simp [RCLike.sqrt, ⟦im_eq_zero⟧])"
+   },
+   {
+    "row": 209075,
+    "module": "Mathlib.Data.Sym.Sym2",
+    "part": "proof",
+    "token": "Sym2",
+    "constant": "Sym2",
+    "ctx": ":= by aesop (rule_sets := [⟦Sym2⟧])"
+   },
+   {
+    "row": 209076,
+    "module": "Mathlib.Data.Sym.Sym2",
+    "part": "proof",
+    "token": "Sym2",
+    "constant": "Sym2",
+    "ctx": ":= by\n  aesop (rule_sets := [⟦Sym2⟧])"
+   },
+   {
+    "row": 209214,
+    "module": "Mathlib.Data.Sym.Sym2",
+    "part": "proof",
+    "token": "Sym2",
+    "constant": "Sym2",
+    "ctx": ":= by\n  aesop (rule_sets := [⟦Sym2⟧])"
+   }
+  ],
+  "recorded:by_ascription": [
+   {
+    "row": 213211,
+    "module": "Mathlib.Topology.CWComplex.Classical.Basic",
+    "part": "proof",
+    "token": "cell",
+    "constant": "Topology.RelCWComplex.cell",
+    "ctx": "nCell_of_ne (by grind : (⟨0, x₅⟩ : Σ n, ⟦cell⟧ x₃ n) ≠ ⟨0, x₆⟩)"
+   }
+  ]
+ }
+}

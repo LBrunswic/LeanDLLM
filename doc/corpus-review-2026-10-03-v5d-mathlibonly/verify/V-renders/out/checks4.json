@@ -1,0 +1,24 @@
+{
+ "refused_by_form_status_errnonempty": {
+  "sig|binder_info_mismatch|err=False": 4,
+  "sig|elab_error|err=True": 86,
+  "sig|inaccessible|err=False": 122,
+  "sig|mismatch|err=True": 2,
+  "sig|too_long|err=True": 223,
+  "stmt|binder_info_mismatch|err=False": 1,
+  "stmt|elab_error|err=True": 30,
+  "stmt|mismatch|err=True": 47,
+  "stmt|too_long|err=True": 72
+ },
+ "internal_with_render": [
+  "Mathlib.Tactic.AddGroup._add_neg_neg_trick",
+  "Mathlib.Tactic.AddGroup._add_neg_zsmul_trick",
+  "Mathlib.Tactic.AddGroup._add_zsmul_neg_trick",
+  "Mathlib.Tactic.AddGroup._neg_neg_trick",
+  "Mathlib.Tactic.AddGroup._neg_zsmul_trick",
+  "Mathlib.Tactic.AddGroup._zsmul_neg_trick",
+  "Mathlib.Tactic.Group._zpow_trick",
+  "Mathlib.Tactic.Group._zpow_trick_one",
+  "Mathlib.Tactic.Group._zpow_trick_one'"
+ ]
+}

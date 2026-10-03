@@ -1,0 +1,1063 @@
+{
+ "replay_check": {
+  "first_match": {
+   "emitted": 157996,
+   "status:not_written": 67276,
+   "target_over_lt": 22159,
+   "gold_unrenderable": 3385,
+   "status:refused": 1463,
+   "proof_over_ly": 777,
+   "spelled_outside_reference": 595,
+   "gold_over_k_max": 364,
+   "duplicate": 85,
+   "status:elab_failed": 61
+  },
+  "refusals_equal_build": true,
+  "emitted_equal_build": true,
+  "every_stats_field_equal": {
+   "n_rows": true,
+   "n_emitted": true,
+   "refusals": true,
+   "identity": true,
+   "written": true,
+   "n_slot_truncated": true,
+   "n_tactic_spans": true,
+   "n_tactic_inexact": true,
+   "n_anon_refs": true,
+   "n_anon_as_text": true,
+   "spelled_shapes": true
+  },
+  "emitted_order_equal_shard": true,
+  "emitted_digest_mismatches": 0,
+  "emitted_digest_mismatch_examples": []
+ },
+ "accounting": {
+  "n_rows": 254161,
+  "emitted": 157996,
+  "refused": 96165,
+  "identity_holds": true
+ },
+ "conditions_unconditional": {
+  "written_out": 0,
+  "spelled": 595,
+  "duplicate_any_earlier": 85,
+  "gold_over_k_max": 376,
+  "gold_unrenderable": 3495,
+  "target_over_lt": 23688,
+  "proof_over_ly": 1745,
+  "unk": 0,
+  "encode_error": 0
+ },
+ "cross": {
+  "ok_rows": 185361,
+  "any_database_condition": 4073,
+  "any_geometry_condition": 24691,
+  "both": 1473,
+  "database_only": 2600,
+  "geometry_only": 23218,
+  "clean_but_duplicate": 74
+ },
+ "first_match_reason_vs_conditions": {
+  "target_over_lt": {
+   "target_over_lt": 22159,
+   "proof_over_ly": 526
+  },
+  "gold_unrenderable": {
+   "target_over_lt": 991,
+   "gold_unrenderable": 3385,
+   "proof_over_ly": 132
+  },
+  "proof_over_ly": {
+   "proof_over_ly": 777
+  },
+  "gold_over_k_max": {
+   "proof_over_ly": 289,
+   "target_over_lt": 229,
+   "gold_over_k_max": 364,
+   "gold_unrenderable": 93
+  },
+  "spelled_outside_reference": {
+   "spelled": 595,
+   "proof_over_ly": 21,
+   "target_over_lt": 298,
+   "gold_unrenderable": 17,
+   "gold_over_k_max": 12
+  },
+  "duplicate": {
+   "duplicate_any_earlier": 85,
+   "target_over_lt": 11
+  }
+ },
+ "condition_pairs": {
+  "gold_unrenderable&target_over_lt": 1054,
+  "proof_over_ly&target_over_lt": 744,
+  "spelled&target_over_lt": 298,
+  "gold_over_k_max&proof_over_ly": 294,
+  "gold_over_k_max&target_over_lt": 241,
+  "gold_unrenderable&proof_over_ly": 203,
+  "gold_over_k_max&gold_unrenderable": 93,
+  "proof_over_ly&spelled": 21,
+  "gold_unrenderable&spelled": 17,
+  "gold_over_k_max&spelled": 12,
+  "duplicate_any_earlier&target_over_lt": 11
+ },
+ "unrenderable": {
+  "rows_unconditional": 3495,
+  "rows_first_match": 3385,
+  "occurrences": 4343,
+  "distinct_constants": 1454,
+  "by_why": {
+   "no_render": 2690,
+   "sig:elab_error": 1462,
+   "stmt:mismatch": 79,
+   "sig:inaccessible": 47,
+   "stmt:too_long": 34,
+   "stmt:elab_error": 20,
+   "sig:too_long": 11
+  },
+  "by_class_occurrences": {
+   "internal_aux": 1777,
+   "inferInstance": 1418,
+   "text_only": 925,
+   "other": 223
+  },
+  "rows_by_class": {
+   "inferInstance": 1418,
+   "internal_aux": 1341,
+   "text_only": 628,
+   "other": 203
+  },
+  "by_where": {
+   "proof": 2223,
+   "statement": 2120
+  },
+  "by_why_and_in_kernel_refs": {
+   "sig|kernel=True": 1518,
+   "no_render|kernel=False": 2690,
+   "stmt|kernel=True": 123,
+   "sig|kernel=False": 2,
+   "stmt|kernel=False": 10
+  },
+  "top_constants": [
+   [
+    "inferInstance",
+    "sig:elab_error",
+    "definition",
+    true,
+    1418
+   ],
+   [
+    "reduceIte",
+    "no_render",
+    "definition",
+    false,
+    113
+   ],
+   [
+    "reduceDIte",
+    "no_render",
+    "definition",
+    false,
+    101
+   ],
+   [
+    "reduceCtorEq",
+    "no_render",
+    "definition",
+    false,
+    44
+   ],
+   [
+    "ite_true",
+    "no_render",
+    "premise",
+    false,
+    44
+   ],
+   [
+    "Nat.reduceAdd",
+    "no_render",
+    "definition",
+    false,
+    41
+   ],
+   [
+    "Fin.isValue",
+    "no_render",
+    "definition",
+    false,
+    41
+   ],
+   [
+    "Int.reduceNeg",
+    "no_render",
+    "definition",
+    false,
+    41
+   ],
+   [
+    "map_ofNat",
+    "stmt:mismatch",
+    "premise",
+    true,
+    41
+   ],
+   [
+    "ite_false",
+    "no_render",
+    "premise",
+    false,
+    40
+   ],
+   [
+    "CategoryTheory.ComposableArrows.homMk₁._proof_4",
+    "no_render",
+    "premise",
+    false,
+    29
+   ],
+   [
+    "SimplexCategory.Truncated.Hom.tr",
+    "sig:elab_error",
+    "definition",
+    true,
+    26
+   ],
+   [
+    "_proof_246",
+    "no_render",
+    "premise",
+    false,
+    25
+   ],
+   [
+    "_proof_11",
+    "no_render",
+    "premise",
+    false,
+    25
+   ],
+   [
+    "SSet.Truncated.Edge.tensor._proof_1",
+    "no_render",
+    "premise",
+    false,
+    21
+   ],
+   [
+    "_proof_299",
+    "no_render",
+    "premise",
+    false,
+    19
+   ],
+   [
+    "SSet.Truncated.Quasicategory₂._proof_1",
+    "no_render",
+    "premise",
+    false,
+    16
+   ],
+   [
+    "SSet.OneTruncation₂._proof_1",
+    "no_render",
+    "premise",
+    false,
+    15
+   ],
+   [
+    "_proof_364",
+    "no_render",
+    "premise",
+    false,
+    14
+   ],
+   [
+    "CategoryTheory.ComposableArrows.map'._proof_6",
+    "no_render",
+    "premise",
+    false,
+    13
+   ],
+   [
+    "CategoryTheory.ComposableArrows.map'._proof_8",
+    "no_render",
+    "premise",
+    false,
+    13
+   ],
+   [
+    "AlgebraicGeometry.ProjectiveSpectrum.StructureSheaf.isFractionPrelocal._proof_2",
+    "no_render",
+    "premise",
+    false,
+    12
+   ],
+   [
+    "Fin.cast_mk",
+    "no_render",
+    "premise",
+    false,
+    12
+   ],
+   [
+    "_proof_12",
+    "no_render",
+    "premise",
+    false,
+    11
+   ],
+   [
+    "Nat.ofNat_pos",
+    "stmt:mismatch",
+    "premise",
+    true,
+    10
+   ],
+   [
+    "CategoryTheory.Abelian.mono_of_epi_of_mono_of_mono'._proof_6",
+    "no_render",
+    "premise",
+    false,
+    10
+   ],
+   [
+    "_proof_13",
+    "no_render",
+    "premise",
+    false,
+    10
+   ],
+   [
+    "_proof_15",
+    "no_render",
+    "premise",
+    false,
+    10
+   ],
+   [
+    "CategoryTheory.Abelian.mono_of_epi_of_mono_of_mono'._proof_2",
+    "no_render",
+    "premise",
+    false,
+    9
+   ],
+   [
+    "dite_true",
+    "no_render",
+    "premise",
+    false,
+    9
+   ],
+   [
+    "dite_false",
+    "no_render",
+    "premise",
+    false,
+    9
+   ],
+   [
+    "Fin.zero_eta",
+    "no_render",
+    "premise",
+    false,
+    8
+   ],
+   [
+    "Fin.mk_one",
+    "no_render",
+    "premise",
+    false,
+    8
+   ],
+   [
+    "CategoryTheory.Abelian.mono_of_epi_of_epi_mono'._proof_1",
+    "no_render",
+    "premise",
+    false,
+    8
+   ],
+   [
+    "_proof_449",
+    "no_render",
+    "premise",
+    false,
+    8
+   ],
+   [
+    "_proof_450",
+    "no_render",
+    "premise",
+    false,
+    8
+   ],
+   [
+    "_proof_451",
+    "no_render",
+    "premise",
+    false,
+    8
+   ],
+   [
+    "_proof_452",
+    "no_render",
+    "premise",
+    false,
+    8
+   ],
+   [
+    "_proof_453",
+    "no_render",
+    "premise",
+    false,
+    8
+   ],
+   [
+    "_proof_454",
+    "no_render",
+    "premise",
+    false,
+    8
+   ]
+  ],
+  "before_after_reconciliation": {
+   "matched_ok_rows": 178070,
+   "matched_rows_unconditional": 3313,
+   "matched_rows_first_match": 3209,
+   "unmatched_rows_unconditional": 182,
+   "matched_occurrences": 4140
+  }
+ },
+ "spelled": {
+  "rows_unconditional": 595,
+  "rows_first_match": 595,
+  "hits_by_shape": {
+   "unrecorded": 577,
+   "notation_front": 319,
+   "aesop_rule": 6,
+   "autoparam_tactic": 1,
+   "by_ascription": 1
+  },
+  "rows_by_shape": {
+   "unrecorded": 401,
+   "notation_front": 213,
+   "aesop_rule": 6,
+   "autoparam_tactic": 1,
+   "by_ascription": 1
+  },
+  "rows_with_any_unrecorded": 401,
+  "rows_only_recorded_shapes": 194,
+  "unrecorded_tokens": {
+   "mfderiv": 133,
+   "w": 109,
+   "HasMFDerivAt": 46,
+   "v": 31,
+   "Set": 28,
+   "Bool": 13,
+   "Ordinal": 13,
+   "FreeMonoid": 13,
+   "Fin": 9,
+   "Nat.Partrec.Code": 9,
+   "u": 7,
+   "TangentSpace": 6,
+   "iterate": 6,
+   "lt": 5,
+   "next": 5,
+   "Fin.CommRing": 4,
+   "EReal": 4,
+   "MvQPF.Cofix": 4,
+   "Subtype": 4,
+   "NumberField.InfinitePlace": 4,
+   "Ne": 4,
+   "Stream'.Seq": 4,
+   "MulOpposite": 3,
+   "DirectLimit": 3,
+   "RingCon.Quotient": 3,
+   "Prod": 3,
+   "cons": 3,
+   "Finmap": 3,
+   "Finset": 3,
+   "Localization": 3,
+   "Type": 3,
+   "QPF.Cofix": 3,
+   "Tactic.ComputeAsymptotics.MultiseriesExpansion.Multiseries": 3,
+   "WittVector": 3,
+   "ZFSet": 3,
+   "f₁": 2,
+   "TensorProduct": 2,
+   "CliffordAlgebra": 2,
+   "CommRingCat.Colimits.Prequotient": 2,
+   "List": 2
+  },
+  "unrecorded_constants": {
+   "mfderiv": 109,
+   "CategoryTheory.Presheaf.w": 69,
+   "HasMFDerivAt": 46,
+   "Set": 28,
+   "Valued.v": 23,
+   "CategoryTheory.Equalizer.Presieve.Arrows.w": 16,
+   "OpenPartialHomeomorph.MDifferentiable.mfderiv": 14,
+   "Fin": 13,
+   "Bool": 13,
+   "Ordinal": 13,
+   "FreeMonoid": 13,
+   "Nat.Partrec.Code": 9,
+   "CochainComplex.HomComplex.Cochain.v": 8,
+   "WeierstrassCurve.VariableChange.u": 7,
+   "TangentSpace": 6,
+   "Nat.iterate": 6,
+   "Stream'.WSeq.nil": 6,
+   "CategoryTheory.Limits.ColimitPresentation.w": 5,
+   "CategoryTheory.Limits.WeightedCone.w": 5,
+   "Equiv.lt": 5,
+   "List.next": 5,
+   "ContMDiffAt.mfderiv": 4,
+   "EReal": 4,
+   "MvQPF.Cofix": 4,
+   "Subtype": 4,
+   "NumberField.InfinitePlace": 4,
+   "Ne": 4,
+   "Stream'.Seq": 4,
+   "CategoryTheory.Over.w": 3,
+   "CategoryTheory.SmallObject.SuccStruct.Iteration.subsingleton.MapEq.w": 3,
+   "MulOpposite": 3,
+   "DirectLimit": 3,
+   "RingCon.Quotient": 3,
+   "Prod": 3,
+   "Finmap": 3,
+   "Finset": 3,
+   "HasMFDerivAt.mfderiv": 3,
+   "Localization": 3,
+   "MDifferentiableAt.mfderiv": 3,
+   "PSet.Type": 3
+  },
+  "unrecorded_part": {
+   "proof": 74,
+   "target": 503
+  }
+ },
+ "geometry": {
+  "lt": {
+   "p50": 61,
+   "p90": 143,
+   "p95": 198,
+   "p99": 470,
+   "p99.9": 6738,
+   "max": 53601
+  },
+  "ly": {
+   "p50": 13,
+   "p90": 80,
+   "p95": 139,
+   "p99": 372,
+   "p99.9": 1017,
+   "max": 3170
+  },
+  "n_gold": {
+   "p50": 8,
+   "p90": 17,
+   "p95": 23,
+   "p99": 41,
+   "p99.9": 76,
+   "max": 159
+  },
+  "lt_over_128": 23688,
+  "ly_over_384": 1745,
+  "gold_over_64": 376,
+  "lt_needed_for_99pct": 470,
+  "lt_over_by_level": {
+   "0": [
+    13092,
+    154972,
+    0.0845
+   ],
+   "1": [
+    3661,
+    15907,
+    0.2302
+   ],
+   "2": [
+    524,
+    1220,
+    0.4295
+   ],
+   "3": [
+    4442,
+    10788,
+    0.4118
+   ],
+   "4": [
+    726,
+    1030,
+    0.7049
+   ],
+   "5": [
+    321,
+    443,
+    0.7246
+   ],
+   "6": [
+    922,
+    1001,
+    0.9211
+   ]
+  }
+ },
+ "collapse": {
+  "dev": {
+   "mean": 0.613408,
+   "rows_with_any": 42060,
+   "rows_with_any_frac": 0.26621
+  },
+  "anon": {
+   "mean": 0.706784,
+   "rows_with_any": 45674,
+   "rows_with_any_frac": 0.28908
+  },
+  "full": {
+   "mean": 0.589996,
+   "rows_with_any": 41163,
+   "rows_with_any_frac": 0.26053
+  },
+  "anon_full": {
+   "mean": 0.681359,
+   "rows_with_any": 44819,
+   "rows_with_any_frac": 0.28367
+  }
+ },
+ "slots": {
+  "distinct_gold_constants_in_view": 131068,
+  "gold_slot_occurrences": 1305017,
+  "with_denoting_refs_frac_distinct": 0.9747,
+  "with_denoting_refs_frac_occurrence": 0.7001,
+  "denoting_refs_total_distinct": 888745,
+  "name_chars_share_of_slot_chars_distinct": 0.4254,
+  "truncated_dev_distinct": 37815,
+  "truncated_dev_frac_distinct": 0.2885,
+  "truncated_dev_frac_occurrence": 0.077,
+  "truncated_anon_distinct": 36571,
+  "truncated_anon_frac_distinct": 0.279,
+  "truncated_anon_frac_occurrence": 0.0789,
+  "len_dev": {
+   "p50": 51,
+   "p90": 109,
+   "p99": 251
+  },
+  "len_anon": {
+   "p50": 51,
+   "p90": 107,
+   "p99": 234
+  },
+  "tokens_saved_by_anon_occurrence_weighted_mean": -0.111,
+  "n_slot_truncated_build_stat_note": "the build's n_slot_truncated counts every constant whose rest was computed, including gold of rows refused after gold_unrenderable",
+  "replay_slot_table": {
+   "constants": 156273,
+   "renderable": 154818,
+   "truncated_dev": 54427
+  }
+ },
+ "pointer_recon": {
+  "rows": 9,
+  "lost_by_kind": {
+   "field_notation": 11,
+   "leading_dot": 1
+  },
+  "detail": [
+   {
+    "part": "proof",
+    "missing": {
+     "169195": 1
+    },
+    "extra": {},
+    "lost": [
+     {
+      "c": 169195,
+      "kind": "field_notation",
+      "span": [
+       56,
+       71
+      ],
+      "ctx": "odd with h₁ | h₁ <;>\n  rw [h₁.⟦gammaFactor_def⟧]\n  · exact LFunction_eq_compl"
+     }
+    ],
+    "overlapping": [
+     [
+      56,
+      71,
+      "field_notation",
+      169138,
+      "gammaFactor_def"
+     ],
+     [
+      56,
+      71,
+      "field_notation",
+      169195,
+      "gammaFactor_def"
+     ]
+    ],
+    "row": 71540,
+    "c": 169171
+   },
+   {
+    "part": "proof",
+    "missing": {
+     "400536": 1
+    },
+    "extra": {},
+    "lost": [
+     {
+      "c": 400536,
+      "kind": "field_notation",
+      "span": [
+       172,
+       183
+      ],
+      "ctx": " rfl,\n    ← List.map_ofFn, h₀.⟦neg_one_pow⟧]"
+     }
+    ],
+    "overlapping": [
+     [
+      172,
+      183,
+      "field_notation",
+      180968,
+      "neg_one_pow"
+     ],
+     [
+      172,
+      183,
+      "field_notation",
+      400536,
+      "neg_one_pow"
+     ]
+    ],
+    "row": 92150,
+    "c": 205748
+   },
+   {
+    "part": "proof",
+    "missing": {
+     "400536": 1
+    },
+    "extra": {},
+    "lost": [
+     {
+      "c": 400536,
+      "kind": "field_notation",
+      "span": [
+       288,
+       299
+      ],
+      "ctx": "₄ | h₄) <;> simp [neg_pow, h₄.⟦neg_one_pow⟧]"
+     }
+    ],
+    "overlapping": [
+     [
+      288,
+      299,
+      "field_notation",
+      180968,
+      "neg_one_pow"
+     ],
+     [
+      288,
+      299,
+      "field_notation",
+      400536,
+      "neg_one_pow"
+     ]
+    ],
+    "row": 112434,
+    "c": 249927
+   },
+   {
+    "part": "proof",
+    "missing": {
+     "38241": 1,
+     "38240": 1
+    },
+    "extra": {},
+    "lost": [
+     {
+      "c": 38241,
+      "kind": "field_notation",
+      "span": [
+       83,
+       90
+      ],
+      "ctx": " simp_rw [← Icc_min_max, ← h₀.⟦map_min⟧, ← h₀.map_max]\n    exacts [fu"
+     },
+     {
+      "c": 38240,
+      "kind": "field_notation",
+      "span": [
+       97,
+       104
+      ],
+      "ctx": "c_min_max, ← h₀.map_min, ← h₀.⟦map_max⟧]\n    exacts [fun h₁ => ⟨h₀ h₁"
+     }
+    ],
+    "overlapping": [
+     [
+      83,
+      90,
+      "field_notation",
+      374351,
+      "map_min"
+     ],
+     [
+      83,
+      90,
+      "field_notation",
+      38241,
+      "map_min"
+     ],
+     [
+      97,
+      104,
+      "field_notation",
+      374350,
+      "map_max"
+     ],
+     [
+      97,
+      104,
+      "field_notation",
+      38240,
+      "map_max"
+     ]
+    ],
+    "row": 193189,
+    "c": 471105
+   },
+   {
+    "part": "proof",
+    "missing": {
+     "338164": 1
+    },
+    "extra": {},
+    "lost": [
+     {
+      "c": 338164,
+      "kind": "leading_dot",
+      "span": [
+       201,
+       205
+      ],
+      "ctx": "port_nodup\n  rw! (castMode := ⟦.all⟧) [support_map, List.length_ma"
+     }
+    ],
+    "overlapping": [
+     [
+      201,
+      205,
+      "leading_dot",
+      338164,
+      ".all"
+     ],
+     [
+      202,
+      205,
+      "term",
+      338164,
+      "all"
+     ]
+    ],
+    "row": 197475,
+    "c": 478470
+   },
+   {
+    "part": "proof",
+    "missing": {
+     "392774": 1
+    },
+    "extra": {},
+    "lost": [
+     {
+      "c": 392774,
+      "kind": "field_notation",
+      "span": [
+       185,
+       189
+      ],
+      "ctx": "et.piecewise_eq_of_notMem, h₁.⟦symm⟧, simpleFuncAux_eq_of_lt _ h₀]"
+     }
+    ],
+    "overlapping": [
+     [
+      185,
+      189,
+      "field_notation",
+      176065,
+      "symm"
+     ],
+     [
+      185,
+      189,
+      "field_notation",
+      392774,
+      "symm"
+     ]
+    ],
+    "row": 223792,
+    "c": 663390
+   },
+   {
+    "part": "proof",
+    "missing": {
+     "176052": 1
+    },
+    "extra": {},
+    "lost": [
+     {
+      "c": 176052,
+      "kind": "field_notation",
+      "span": [
+       83,
+       89
+      ],
+      "ctx": "> simp [cmp, cmpUsing, h₀, h₀.⟦not_gt⟧]"
+     }
+    ],
+    "overlapping": [
+     [
+      83,
+      89,
+      "field_notation",
+      254186,
+      "not_gt"
+     ],
+     [
+      83,
+      89,
+      "field_notation",
+      176052,
+      "not_gt"
+     ]
+    ],
+    "row": 227341,
+    "c": 708590
+   },
+   {
+    "part": "proof",
+    "missing": {
+     "218802": 1,
+     "218786": 1
+    },
+    "extra": {},
+    "lost": [
+     {
+      "c": 218802,
+      "kind": "field_notation",
+      "span": [
+       59,
+       66
+      ],
+      "ctx": "e fun h₀ ↦ ⟨by simpa using h₀.⟦zero_eq⟧, ?_, by simpa using h₀.cont⟩\n"
+     },
+     {
+      "c": 218786,
+      "kind": "field_notation",
+      "span": [
+       90,
+       94
+      ],
+      "ctx": "ero_eq, ?_, by simpa using h₀.⟦cont⟧⟩\n  · simpa using h₀.fderivWit"
+     }
+    ],
+    "overlapping": [
+     [
+      59,
+      66,
+      "field_notation",
+      218836,
+      "zero_eq"
+     ],
+     [
+      59,
+      66,
+      "field_notation",
+      218802,
+      "zero_eq"
+     ],
+     [
+      90,
+      94,
+      "field_notation",
+      218813,
+      "cont"
+     ],
+     [
+      90,
+      94,
+      "field_notation",
+      218786,
+      "cont"
+     ]
+    ],
+    "row": 234804,
+    "c": 718857
+   },
+   {
+    "part": "proof",
+    "missing": {
+     "176039": 2
+    },
+    "extra": {},
+    "lost": [
+     {
+      "c": 176039,
+      "kind": "field_notation",
+      "span": [
+       265,
+       267
+      ],
+      "ctx": "rod.lex_iff.1 h₃ <;> exact h₄.⟦le⟧\n  · obtain h₄ | ⟨-, h₄⟩ := Pr"
+     },
+     {
+      "c": 176039,
+      "kind": "field_notation",
+      "span": [
+       400,
+       402
+      ],
+      "ctx": "rod.lex_iff.1 h₄ <;> exact h₄.⟦le⟧\n  · rintro ⟨_, h₅, h₆⟩\n    ex"
+     }
+    ],
+    "overlapping": [
+     [
+      265,
+      267,
+      "field_notation",
+      254172,
+      "le"
+     ],
+     [
+      265,
+      267,
+      "field_notation",
+      176039,
+      "le"
+     ],
+     [
+      400,
+      402,
+      "field_notation",
+      254172,
+      "le"
+     ],
+     [
+      400,
+      402,
+      "field_notation",
+      176039,
+      "le"
+     ]
+    ],
+    "row": 244394,
+    "c": 735344
+   }
+  ]
+ }
+}

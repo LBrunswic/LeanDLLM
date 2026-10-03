@@ -1,0 +1,23 @@
+# row 177451  Quiver.Path.exists_eq_comp_of_mem_vertices  [ok / alpha_univ]  module Mathlib.Combinatorics.Quiver.Path.Vertices
+CHECK record: {"const": 440555, "err": "", "raw": "", "status": "alpha_univ", "t": "check"}
+RENDER record form=stmt level=0 status=alpha_univ tries=[[0, 'alpha_univ']] err=''
+STMT len=201 ↑=0 @=0 ⋯=0 ✝=0 sorry=False «=0 _scmdb=False
+STMT-UNCOVERED identifiers: []
+ALIGN src_lines=5 proof_lines=5 shifted_lines=0 renames={'n': 'x₇', 'hn': 'h₁', 'p': 'x₃', 'v': 'x₄', 'hv': 'h₀', 'p₁': 'x₈', 'p₂': 'x₉', 'hp': 'h₂'}
+  renames not in `renamed` (header parameters): {'p': 'x₃', 'v': 'x₄', 'hv': 'h₀'}
+  whitespace-only lines in proof: 0
+PROOF-UNCOVERED identifiers (0):
+OCC-NAME flagged (11) of 13 const occs:
+   31-89 '∃ x₇, ∃ h₁ : x₇ < x₃.vertices.length, x₄ = x₃.vertices[x₇]' -> Exists  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«'ain ⟨x₇, h₁, rfl⟩ : ∃ x₇, ∃ h₁ : x₇ < x₃.vertices.length, x₄ = x₃.vertices[x₇] :=\n    exists_mem_i'»
+   37-89 '∃ h₁ : x₇ < x₃.vertices.length, x₄ = x₃.vertices[x₇]' -> Exists  ['TEXT≠NAME', 'NAMED-ARG/FIELD-LABEL?', 'prov=term kind=ident original=False']  ctx=«'₇, h₁, rfl⟩ : ∃ x₇, ∃ h₁ : x₇ < x₃.vertices.length, x₄ = x₃.vertices[x₇] :=\n    exists_mem_i'»
+   52-60 'vertices' -> Quiver.Path.vertices  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«' x₇, ∃ h₁ : x₇ < x₃.vertices.length, x₄ = x₃.ver'»
+   61-67 'length' -> List.length  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«' : x₇ < x₃.vertices.length, x₄ = x₃.vertices[x'»
+   74-89 'x₃.vertices[x₇]' -> GetElem.getElem  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«'rtices.length, x₄ = x₃.vertices[x₇] :=\n    exists_mem_i'»
+   77-85 'vertices' -> Quiver.Path.vertices  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'ces.length, x₄ = x₃.vertices[x₇] :=\n    exists_m'»
+   120-122 'mp' -> Iff.mp  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'sts_mem_iff_getElem.mp ⟨x₄, h₀, rfl⟩\n  obt'»
+   123-136 '⟨x₄, h₀, rfl⟩' -> Exists.intro  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«'_mem_iff_getElem.mp ⟨x₄, h₀, rfl⟩\n  obtain ⟨x₄, x₈, x'»
+   123-136 '⟨x₄, h₀, rfl⟩' -> And.intro  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«'_mem_iff_getElem.mp ⟨x₄, h₀, rfl⟩\n  obtain ⟨x₄, x₈, x'»
+   178-219 'exists_eq_comp_and_length_eq_of_lt_length' -> Quiver.Path.exists_eq_comp_and_length_eq_of_lt_length  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«' h₂, h₀, rfl⟩ := x₃.exists_eq_comp_and_length_eq_of_lt_length x₇ h₁\n  exact ⟨x₈, '»
+   234-246 '⟨x₈, x₉, h₂⟩' -> Exists.intro  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«'ength x₇ h₁\n  exact ⟨x₈, x₉, h₂⟩'»
+OVERLAPPING const occ spans: [((31, 89, 'Exists'), (37, 89, 'Exists')), ((37, 89, 'Exists'), (52, 60, 'Quiver.Path.vertices')), ((74, 89, 'GetElem.getElem'), (77, 85, 'Quiver.Path.vertices')), ((123, 136, 'And.intro'), (123, 136, 'Exists.intro')), ((123, 136, 'Exists.intro'), (132, 135, 'rfl'))]
+PREMISES 7; named by a proof occurrence 5; not named in the text: ['Eq.symm', 'Exists.casesOn']

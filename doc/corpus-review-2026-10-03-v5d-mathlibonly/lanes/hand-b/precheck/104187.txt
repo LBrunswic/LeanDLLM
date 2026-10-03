@@ -1,0 +1,14 @@
+# row 104187  InformationTheory.klDiv_zero_right  [ok / alpha]  module Mathlib.InformationTheory.KullbackLeibler.Basic
+CHECK record: {"const": 231754, "err": "", "raw": "", "status": "alpha", "t": "check"}
+RENDER record form=stmt level=0 status=alpha tries=[[0, 'alpha']] err=''
+STMT len=122 ↑=0 @=0 ⋯=0 ✝=0 sorry=False «=0 _scmdb=False
+STMT-UNCOVERED identifiers: []
+ALIGN src_lines=2 proof_lines=2 shifted_lines=0 renames={}
+  renames not in `renamed` (header parameters): {}
+  whitespace-only lines in proof: 0
+PROOF-UNCOVERED identifiers (1):
+   _@77  «ero_iff.mp.mt (NeZero.ne _))»
+OCC-NAME flagged (2) of 5 const occs:
+   60-62 'mp' -> Iff.mp  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'Continuous_zero_iff.mp.mt (NeZero.ne _))'»
+   63-65 'mt' -> Function.mt  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'tinuous_zero_iff.mp.mt (NeZero.ne _))'»
+PREMISES 4; named by a proof occurrence 4; not named in the text: []

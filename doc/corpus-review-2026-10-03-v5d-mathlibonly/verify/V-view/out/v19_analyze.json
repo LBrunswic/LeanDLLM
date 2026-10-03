@@ -1,0 +1,481 @@
+{
+ "fires_in_ok_proofs": 1323,
+ "classes": {
+  "genuine_config": 890,
+  "real": 433
+ },
+ "genuine_constants": 25,
+ "genuine_structs": {
+  "Lean.Meta.Simp.Config": 712,
+  "Lean.Meta.ApplyConfig": 48,
+  "Lean.Parser.Tactic.DecideConfig": 42,
+  "Lean.Meta.DSimp.Config": 30,
+  "Mathlib.Tactic.Push.Config": 29,
+  "Lean.Grind.Config": 20,
+  "Mathlib.Tactic.Linarith.LinarithConfig": 3,
+  "Lean.Meta.Rewrite.Config": 3,
+  "Mathlib.Tactic.DepRewrite.Config": 2,
+  "Lean.Meta.Tactic.Backtrack.BacktrackConfig": 1
+ },
+ "real": {
+  "occurrences": 433,
+  "constants": 235,
+  "ok_rows": 320,
+  "emitted_rows": 215,
+  "by_shape": {
+   "simp_erase": 290,
+   "minus": 143
+  },
+  "occ_in_emitted_rows": 260
+ },
+ "emitted_by_shape_and_base": {
+  "minus|absent_from_gold": 27,
+  "minus|in_gold": 55,
+  "simp_erase|absent_from_gold": 119,
+  "simp_erase|in_gold": 59
+ },
+ "emitted_rows_with_an_absent_constant": 122,
+ "emitted_absent_occurrences": 146,
+ "emitted_absent_constants": 97,
+ "top_real_constants": [
+  [
+   "Complex.I",
+   36
+  ],
+  [
+   "RootPairing.indexNeg_neg",
+   18
+  ],
+  [
+   "Polynomial.X",
+   14
+  ],
+  [
+   "Inner.inner",
+   14
+  ],
+  [
+   "Real.log",
+   12
+  ],
+  [
+   "MeromorphicOn.divisor",
+   10
+  ],
+  [
+   "ModularGroup.sl_moeb",
+   7
+  ],
+  [
+   "Fin.cycleIcc_def_le",
+   6
+  ],
+  [
+   "LaurentPolynomial.single_eq_C_mul_T",
+   5
+  ],
+  [
+   "Quaternion.normSq",
+   4
+  ],
+  [
+   "Real.sin",
+   4
+  ],
+  [
+   "Complex.log",
+   4
+  ],
+  [
+   "CategoryTheory.types_comp_apply",
+   4
+  ],
+  [
+   "CategoryTheory.MonoidalCategory.whiskerLeft_rightUnitor",
+   4
+  ],
+  [
+   "Real.logb",
+   4
+  ],
+  [
+   "CategoryTheory.Functor.map_comp",
+   4
+  ],
+  [
+   "Set.singleton_union",
+   4
+  ],
+  [
+   "Matrix.scalar",
+   4
+  ],
+  [
+   "Matrix.mulVec_single",
+   4
+  ],
+  [
+   "Filter.eventually_and",
+   4
+  ],
+  [
+   "Polynomial.C",
+   3
+  ],
+  [
+   "RKHS.inner_kerFun",
+   3
+  ],
+  [
+   "RKHS.kerFun_inner",
+   3
+  ],
+  [
+   "Fin.val_fin_le",
+   3
+  ],
+  [
+   "List.formPerm_cons_cons",
+   3
+  ]
+ ],
+ "simp_erase_tactics": [
+  [
+   "simp",
+   179
+  ],
+  [
+   "simpa",
+   87
+  ],
+  [
+   "rw",
+   6
+  ],
+  [
+   "dsimp",
+   5
+  ],
+  [
+   "contextual",
+   5
+  ],
+  [
+   "simp_all",
+   4
+  ],
+  [
+   "?",
+   3
+  ],
+  [
+   "arith",
+   1
+  ]
+ ],
+ "sample": {
+  "simp_erase": [
+   {
+    "module": "Mathlib.Algebra.Polynomial.Laurent",
+    "row": 115433,
+    "target_const": 254986,
+    "emitted": true,
+    "in_gold": true,
+    "name": "LaurentPolynomial.single_eq_C_mul_T",
+    "role": "premise",
+    "line": "    simp [toFinsupp_monomial, -single_eq_C_mul_T]",
+    "col": 31
+   },
+   {
+    "module": "Mathlib.Algebra.Group.AddChar",
+    "row": 1299,
+    "target_const": 2656,
+    "emitted": true,
+    "in_gold": false,
+    "name": "AddChar.neg_apply",
+    "role": "premise",
+    "line": "  cases n <;> simp [-neg_apply, neg_apply']",
+    "col": 21
+   },
+   {
+    "module": "Mathlib.LinearAlgebra.Matrix.Rank",
+    "row": 127178,
+    "target_const": 344827,
+    "emitted": true,
+    "in_gold": true,
+    "name": "Matrix.lift_cRank_submatrix",
+    "role": "premise",
+    "line": "  simpa [-lift_cRank_submatrix] using! congr_arg Cardinal.toENat <| A.lift_cRank_submatrix em en",
+    "col": 10
+   },
+   {
+    "module": "Mathlib.CategoryTheory.Monoidal.Action.LinearFunctor",
+    "row": 29058,
+    "target_const": 74354,
+    "emitted": true,
+    "in_gold": true,
+    "name": "CategoryTheory.Functor.OplaxLeftLinear.δₗ_unitality_inv",
+    "role": "projection",
+    "line": "  simpa [-δₗ_unitality_inv] using",
+    "col": 10
+   },
+   {
+    "module": "Mathlib.RingTheory.Bialgebra.MonoidAlgebra",
+    "row": 115369,
+    "target_const": 254889,
+    "emitted": true,
+    "in_gold": false,
+    "name": "LaurentPolynomial.single_eq_C_mul_T",
+    "role": "premise",
+    "line": "  simp [T, -single_eq_C_mul_T]",
+    "col": 12
+   },
+   {
+    "module": "Mathlib.GroupTheory.Perm.Fin",
+    "row": 81979,
+    "target_const": 187781,
+    "emitted": true,
+    "in_gold": false,
+    "name": "Fin.cycleIcc_def_le",
+    "role": "premise",
+    "line": "  · simp [-cycleIcc_def_le, ch]",
+    "col": 11
+   },
+   {
+    "module": "Mathlib.RingTheory.MvPolynomial.Basic",
+    "row": 150296,
+    "target_const": 382596,
+    "emitted": true,
+    "in_gold": false,
+    "name": "MvPolynomial.monomial_mul",
+    "role": "premise",
+    "line": "    simp [show monomial (x + y) (1 : R) = monomial x 1 * monomial y 1 by simp, -monomial_mul,",
+    "col": 80
+   },
+   {
+    "module": "Mathlib.CategoryTheory.Abelian.GrothendieckCategory.ModuleEmbedding.GabrielPopescu",
+    "row": 33347,
+    "target_const": 84160,
+    "emitted": false,
+    "in_gold": null,
+    "name": "CategoryTheory.Abelian.comp_epiDesc",
+    "role": "premise",
+    "line": "    simpa [-comp_epiDesc] using! Sigma.ι _ q ≫= comp_epiDesc _ _ h",
+    "col": 12
+   },
+   {
+    "module": "Mathlib.LinearAlgebra.RootSystem.GeckConstruction.Semisimple",
+    "row": 185255,
+    "target_const": 456509,
+    "emitted": false,
+    "in_gold": null,
+    "name": "RootPairing.indexNeg_neg",
+    "role": "premise",
+    "line": "      simp [e, sq, -indexNeg_neg, ← ite_and, Finset.sum_ite_of_false aux]",
+    "col": 20
+   },
+   {
+    "module": "Mathlib.RingTheory.HopfAlgebra.GroupLike",
+    "row": 109693,
+    "target_const": 245735,
+    "emitted": true,
+    "in_gold": true,
+    "name": "HopfAlgebra.mul_antipode_lTensor_comul_apply",
+    "role": "premise",
+    "line": "  simpa [ha, -mul_antipode_lTensor_comul_apply] using mul_antipode_lTensor_comul_apply (R := R) a",
+    "col": 14
+   },
+   {
+    "module": "Mathlib.GroupTheory.Perm.List",
+    "row": 122249,
+    "target_const": 324162,
+    "emitted": true,
+    "in_gold": false,
+    "name": "List.formPerm_cons_cons",
+    "role": "premise",
+    "line": "    · simp [formPerm_eq_one_iff _ hl, -formPerm_cons_cons]",
+    "col": 39
+   },
+   {
+    "module": "Mathlib.AlgebraicTopology.SimplicialSet.NerveNondegenerate",
+    "row": 164530,
+    "target_const": 414797,
+    "emitted": true,
+    "in_gold": false,
+    "name": "CategoryTheory.nerve_obj",
+    "role": "premise",
+    "line": "    simp [-nerve_obj, nerve.σ_obj]",
+    "col": 11
+   },
+   {
+    "module": "Mathlib.Algebra.MvPolynomial.Nilpotent",
+    "row": 222644,
+    "target_const": 618686,
+    "emitted": true,
+    "in_gold": false,
+    "name": "MvPolynomial.isEmptyRingEquiv_apply",
+    "role": "premise",
+    "line": "      -isEmptyRingEquiv_apply, isEmptyRingEquiv_eq_coeff_zero]",
+    "col": 7
+   },
+   {
+    "module": "Mathlib.Order.Interval.Finset.Gaps",
+    "row": 86372,
+    "target_const": 195221,
+    "emitted": true,
+    "in_gold": false,
+    "name": "Fin.coe_eq_castSucc",
+    "role": "premise",
+    "line": "    -coe_eq_castSucc]",
+    "col": 5
+   },
+   {
+    "module": "Mathlib.LinearAlgebra.RootSystem.GeckConstruction.Semisimple",
+    "row": 223750,
+    "target_const": 661225,
+    "emitted": false,
+    "in_gold": null,
+    "name": "RootPairing.indexNeg_neg",
+    "role": "premise",
+    "line": "      · simp [e, -indexNeg_neg, hki]",
+    "col": 18
+   }
+  ],
+  "minus": [
+   {
+    "module": "Mathlib.Analysis.Complex.PhragmenLindelof",
+    "row": 165312,
+    "target_const": 416417,
+    "emitted": false,
+    "in_gold": null,
+    "name": "Complex.I",
+    "role": "definition",
+    "line": "    have : Tendsto (· * -I) (comap (|re ·|) atTop ⊓ 𝓟 (im ⁻¹' Ioo a b))",
+    "col": 25
+   },
+   {
+    "module": "Mathlib.Analysis.Complex.Trigonometric",
+    "row": 60855,
+    "target_const": 147647,
+    "emitted": true,
+    "in_gold": true,
+    "name": "Complex.sinh",
+    "role": "definition",
+    "line": "  have h : I * sin (x * I) = -sinh x := by",
+    "col": 30
+   },
+   {
+    "module": "Mathlib.NumberTheory.ModularForms.JacobiTheta.TwoVariable",
+    "row": 240857,
+    "target_const": 730655,
+    "emitted": false,
+    "in_gold": null,
+    "name": "Complex.I",
+    "role": "definition",
+    "line": "  have h2 : 0 < (-I * τ).re := by",
+    "col": 18
+   },
+   {
+    "module": "Mathlib.Analysis.Calculus.LHopital",
+    "row": 97527,
+    "target_const": 218042,
+    "emitted": false,
+    "in_gold": null,
+    "name": "Set.Iio",
+    "role": "definition",
+    "line": "  have hdnf : ∀ x ∈ -Iio a, HasDerivAt (f ∘ Neg.neg) (f' (-x) * -1) x := fun x hx =>",
+    "col": 21
+   },
+   {
+    "module": "Mathlib.Analysis.Polynomial.Basic",
+    "row": 167216,
+    "target_const": 421025,
+    "emitted": true,
+    "in_gold": false,
+    "name": "Polynomial.X",
+    "role": "definition",
+    "line": "  replace hQ : Q.comp (-X) ≠ 0 := by",
+    "col": 24
+   },
+   {
+    "module": "Mathlib.NumberTheory.Modular",
+    "row": 141697,
+    "target_const": 365627,
+    "emitted": true,
+    "in_gold": true,
+    "name": "ModularGroup.S",
+    "role": "definition",
+    "line": "    have neS : g ≠ S ∧ g ≠ -S := by",
+    "col": 28
+   },
+   {
+    "module": "Mathlib.Analysis.Distribution.SchwartzSpace.Fourier",
+    "row": 187658,
+    "target_const": 462221,
+    "emitted": true,
+    "in_gold": false,
+    "name": "Inner.inner",
+    "role": "projection",
+    "line": "  _ ≤ ∫ (v : V), ‖𝐞 (-inner ℝ v x) • f v‖ := norm_integral_le_integral_norm _",
+    "col": 22
+   },
+   {
+    "module": "Mathlib.Analysis.Polynomial.Order",
+    "row": 170291,
+    "target_const": 425079,
+    "emitted": true,
+    "in_gold": false,
+    "name": "Polynomial.X",
+    "role": "definition",
+    "line": "  have hlc' : 0 ≤ Int.negOnePow (P.comp (-X)).natDegree * (P.comp (-X)).leadingCoeff := by",
+    "col": 42
+   },
+   {
+    "module": "Mathlib.Analysis.SpecialFunctions.Log.Deriv",
+    "row": 180377,
+    "target_const": 446381,
+    "emitted": true,
+    "in_gold": true,
+    "name": "Real.log",
+    "role": "definition",
+    "line": "  · show Tendsto (fun n : ℕ => ∑ i ∈ range n, x ^ (i + 1) / (i + 1)) atTop (𝓝 (-log (1 - x)))",
+    "col": 80
+   },
+   {
+    "module": "Mathlib.Computability.AkraBazzi.SumTransform",
+    "row": 8726,
+    "target_const": 23276,
+    "emitted": false,
+    "in_gold": null,
+    "name": "Real.log",
+    "role": "definition",
+    "line": "    _ = (fun (n : ℕ) => -log (b i) / ((log (b i) + log n) * log n)) := by ext; congr; ring",
+    "col": 25
+   },
+   {
+    "module": "Mathlib.Computability.AkraBazzi.GrowsPolynomially",
+    "row": 8645,
+    "target_const": 23188,
+    "emitted": false,
+    "in_gold": null,
+    "name": "Real.logb",
+    "role": "definition",
+    "line": "    calc -logb 2 (x / x₀) ≤ ⌈-logb 2 (x / x₀)⌉₊ := Nat.le_ceil (-logb 2 (x / x₀))",
+    "col": 65
+   },
+   {
+    "module": "Mathlib.AlgebraicGeometry.EllipticCurve.Jacobian.Formula",
+    "row": 218523,
+    "target_const": 563909,
+    "emitted": true,
+    "in_gold": false,
+    "name": "WeierstrassCurve.Jacobian.negAddY_of_X_eq'",
+    "role": "premise",
+    "line": "    -negAddY_of_X_eq' hP hQ hx",
+    "col": 5
+   }
+  ],
+  "named": [],
+  "plus": []
+ }
+}

@@ -1,0 +1,97 @@
+{
+ "setup": "probes.main: PremisePools over uni.drawable, NamePool(size 65536, seed 0), hard_by_decl {}, EpochSpec(0, 99, 100), k_choices None",
+ "first_20000": {
+  "rows": 20000,
+  "slots": 636800,
+  "tier_slots": {
+   "gold": 182041,
+   "sibling": 281572,
+   "random": 173187
+  },
+  "tier_mean_len": {
+   "gold": 37.13,
+   "sibling": 58.14,
+   "random": 52.65
+  },
+  "slot_len_auc_gold_vs": {
+   "sibling": 0.242178,
+   "random": 0.298301
+  },
+  "slot_len_auc_gold_vs_all_distractors": 0.263552,
+  "popularity_auc": 0.905503,
+  "control_occurrence_matched_slot_len_auc": 0.565379,
+  "role_mix": {
+   "gold": {
+    "definition": 0.2779,
+    "premise": 0.2494,
+    "class": 0.2423,
+    "projection": 0.1404,
+    "inductive": 0.0808,
+    "constructor": 0.007,
+    "instance": 0.0018,
+    "quot": 0.0001,
+    "recursor": 0.0001,
+    "axiom": 0.0001
+   },
+   "distractor": {
+    "premise": 0.7236,
+    "definition": 0.2015,
+    "projection": 0.0409,
+    "class": 0.0137,
+    "inductive": 0.0102,
+    "instance": 0.0066,
+    "constructor": 0.0032,
+    "recursor": 0.0003,
+    "quot": 0.0,
+    "axiom": 0.0
+   }
+  }
+ },
+ "random_20000_seed99173": {
+  "rows": 20000,
+  "slots": 630256,
+  "tier_slots": {
+   "gold": 165824,
+   "sibling": 314394,
+   "random": 150038
+  },
+  "tier_mean_len": {
+   "gold": 32.12,
+   "sibling": 51.99,
+   "random": 52.61
+  },
+  "slot_len_auc_gold_vs": {
+   "sibling": 0.238093,
+   "random": 0.235717
+  },
+  "slot_len_auc_gold_vs_all_distractors": 0.237325,
+  "popularity_auc": 0.912707,
+  "control_occurrence_matched_slot_len_auc": 0.497582,
+  "role_mix": {
+   "gold": {
+    "premise": 0.3541,
+    "definition": 0.2792,
+    "class": 0.2168,
+    "projection": 0.077,
+    "inductive": 0.0667,
+    "constructor": 0.0044,
+    "instance": 0.0015,
+    "recursor": 0.0002,
+    "quot": 0.0,
+    "axiom": 0.0
+   },
+   "distractor": {
+    "premise": 0.8161,
+    "definition": 0.1363,
+    "projection": 0.0244,
+    "class": 0.0083,
+    "inductive": 0.0068,
+    "instance": 0.0059,
+    "constructor": 0.0021,
+    "recursor": 0.0001,
+    "axiom": 0.0,
+    "quot": 0.0
+   }
+  }
+ }
+}

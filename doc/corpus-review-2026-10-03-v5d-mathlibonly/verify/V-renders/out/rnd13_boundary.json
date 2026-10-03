@@ -1,0 +1,71 @@
+{
+ "n_head_spans": 5318404,
+ "boundary_classes": {
+  "prev_is_boolean_not": 20,
+  "prev_is_interval_dotdot": 62
+ },
+ "examples": {
+  "prev_is_boolean_not": [
+   [
+    49021,
+    "sig",
+    ".false else x₂) = (!Decidable.decide x₀ && x₂)"
+   ],
+   [
+    49024,
+    "sig",
+    "else Bool.true) = (!Decidable.decide x₀ || x₂)"
+   ],
+   [
+    49169,
+    "sig",
+    ": (!Bool.false) = Bool.true"
+   ],
+   [
+    49195,
+    "sig",
+    ": (!Bool.true) = Bool.false"
+   ],
+   [
+    207132,
+    "sig",
+    "x₃ ∧ Prod.snd x₂ = !Prod.snd x₃ then x₄ else x₂ "
+   ]
+  ],
+  "prev_is_interval_dotdot": [
+   [
+    146847,
+    "stmt",
+    ") in Complex.re x₂..Complex.re x₃, x₁ (↑x₄ + ↑(Com"
+   ],
+   [
+    146847,
+    "stmt",
+    ") in Complex.re x₂..Complex.re x₃, x₁ (↑x₅ + ↑(Com"
+   ],
+   [
+    146847,
+    "stmt",
+    ") in Complex.im x₂..Complex.im x₃, x₁ (↑(Complex.r"
+   ],
+   [
+    146847,
+    "stmt",
+    ") in Complex.im x₂..Complex.im x₃, x₁ (↑(Complex.r"
+   ],
+   [
+    146848,
+    "stmt",
+    ") in Complex.re x₂..Complex.re x₃, x₁ (↑x₄ + ↑(Com"
+   ]
+  ]
+ },
+ "rnd02_narrow": {
+  "n": 185361,
+  "prefix_narrow": 19224,
+  "noisy": 31443,
+  "noisy_share": 0.1696,
+  "clean_L0": 153687,
+  "clean_L0_share": 0.8291
+ }
+}

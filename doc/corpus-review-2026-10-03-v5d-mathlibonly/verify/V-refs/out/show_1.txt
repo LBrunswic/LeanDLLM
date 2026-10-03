@@ -1,0 +1,140 @@
+====================================================================================================
+c=2467 AddChar.expect_apply_eq_ite form=stmt level=0 status=alpha row=1204
+{x₀ : Type u_1} [AddCommGroup x₀] [Finite x₀] [DecidableEq x₀]
+  (x₁ : x₀) : 𝔼 x₂ : AddChar x₀ ℂ, x₂ x₁ = if x₁ = 0 then 1 else 0
+-- spans
+  [6,14) node      pos=20                                                  'Type u_1'
+  [17,32) node      pos=84                                                  'AddCommGroup x₀'
+  [17,29) head      pos=336        AddCommGroup                             'AddCommGroup'
+  [35,44) node      pos=340                                                 'Finite x₀'
+  [35,41) head      pos=1360       Finite                                   'Finite'
+  [47,61) node      pos=1364                                                'DecidableEq x₀'
+  [47,58) head      pos=5456       DecidableEq                              'DecidableEq'
+  [77,103) node      pos=87377                                               '𝔼 x₂ : AddChar x₀ ℂ, x₂ x₁'
+  [84,96) node      pos=357896193                                           'AddChar x₀ ℂ'
+  [84,91) head      pos=91621425408 AddChar                                  'AddChar'
+  [95,96) notation  pos=5726339089 Complex                                  'ℂ'
+  [98,103) node      pos=1398037                                             'x₂ x₁'
+  [104,105) notation  pos=349504     Eq                                       '='
+  [106,108) notation  pos=22369280   ite                                      'if'
+  [112,113) notation  pos=357908544  Eq                                       '='
+  [114,115) node      pos=22369285                                            '0'
+  [116,120) notation  pos=22369280   ite                                      'then'
+  [121,122) node      pos=349521                                              '1'
+  [123,127) notation  pos=22369280   ite                                      'else'
+  [128,129) node      pos=87381                                               '0'
+-- locals [[1, 3, 0, [['s', 'x₀']], False], [30, 32, 0, [['s', 'x₀']], False], [42, 44, 0, [['s', 'x₀']], False], [59, 61, 0, [['s', 'x₀']], False], [66, 68, 1, [['s', 'x₁']], False], [71, 73, 0, [['s', 'x₀']], False], [79, 81, 2, [['s', 'x₂']], False], [92, 94, 0, [['s', 'x₀']], False], [98, 100, 2, [['s', 'x₂']], False], [101, 103, 1, [['s', 'x₁']], False], [109, 111, 1, [['s', 'x₁']], False]]
+====================================================================================================
+c=23808 AlgEquiv.card_le form=stmt level=0 status=alpha row=8873
+{x₀ : Type u_2} {x₁ : Type u_3} [Field x₀] [Field x₁] [Algebra x₀ x₁]
+  [FiniteDimensional x₀ x₁] : Fintype.card Gal(x₁/x₀) ≤ Module.finrank x₀ x₁
+-- spans
+  [6,14) node      pos=20                                                  'Type u_2'
+  [22,30) node      pos=84                                                  'Type u_3'
+  [33,41) node      pos=340                                                 'Field x₀'
+  [33,38) head      pos=1360       Field                                    'Field'
+  [44,52) node      pos=1364                                                'Field x₁'
+  [44,49) head      pos=5456       Field                                    'Field'
+  [55,68) node      pos=5460                                                'Algebra x₀ x₁'
+  [55,62) head      pos=1397760    Algebra                                  'Algebra'
+  [73,96) node      pos=21844                                               'FiniteDimensional x₀ x₁'
+  [73,90) head      pos=22368256   FiniteDimensional                        'FiniteDimensional'
+  [100,123) node      pos=349521                                              'Fintype.card Gal(x₁/x₀)'
+  [100,112) head      pos=5592336    Fintype.card                             'Fintype.card'
+  [113,123) node      pos=5592337                                             'Gal(x₁/x₀)'
+  [124,125) notation  pos=5592320    LE.le                                    '≤'
+  [126,146) node      pos=87381                                               'Module.finrank x₀ x₁'
+  [126,140) head      pos=89478144   Module.finrank                           'Module.finrank'
+-- locals [[1, 3, 0, [['s', 'x₀']], False], [17, 19, 1, [['s', 'x₁']], False], [39, 41, 0, [['s', 'x₀']], False], [50, 52, 1, [['s', 'x₁']], False], [63, 65, 0, [['s', 'x₀']], False], [66, 68, 1, [['s', 'x₁']], False], [91, 93, 0, [['s', 'x₀']], False], [94, 96, 1, [['s', 'x₁']], False], [117, 119, 1, [['s', 'x₁']], False], [120, 122, 0, [['s', 'x₀']], False], [141, 143, 0, [['s', 'x₀']], False], [144, 146, 1, [['s', 'x₁']], False]]
+====================================================================================================
+c=48831 Bool.apply_cond form=sig level=0 status=alpha row=None
+{x₀ : Sort u_1} {x₁ : Sort u_2} (x₂ : x₀ → x₁) {x₃ : Bool} {x₄ x₅ : x₀} :
+  x₂ (bif x₃ then x₄ else x₅) = bif x₃ then x₂ x₄ else x₂ x₅
+-- spans
+  [6,14) node      pos=20                                                  'Sort u_1'
+  [22,30) node      pos=84                                                  'Sort u_2'
+  [38,45) node      pos=340                                                 'x₀ → x₁'
+  [53,57) head      pos=1364       Bool                                     'Bool'
+  [76,103) node      pos=349521                                              'x₂ (bif x₃ then x₄ else x₅)'
+  [79,103) node      pos=1398085                                             '(bif x₃ then x₄ else x₅)'
+  [104,105) notation  pos=1398080    Eq                                       '='
+  [106,134) node      pos=87381                                               'bif x₃ then x₂ x₄ else x₂ x₅'
+  [118,123) node      pos=1398097                                             'x₂ x₄'
+  [129,134) node      pos=349525                                              'x₂ x₅'
+-- locals [[1, 3, 0, [['s', 'x₀']], False], [17, 19, 1, [['s', 'x₁']], False], [33, 35, 2, [['s', 'x₂']], False], [38, 40, 0, [['s', 'x₀']], False], [43, 45, 1, [['s', 'x₁']], False], [48, 50, 3, [['s', 'x₃']], False], [60, 62, 4, [['s', 'x₄']], False], [63, 65, 5, [['s', 'x₅']], False], [68, 70, 0, [['s', 'x₀']], False], [76, 78, 2, [['s', 'x₂']], False], [84, 86, 3, [['s', 'x₃']], False], [92, 94, 4, [['s', 'x₄']], False], [100, 102, 5, [['s', 'x₅']], False], [110, 112, 3, [['s', 'x₃']], False], [118, 120, 2, [['s', 'x₂']], False], [121, 123, 4, [['s', 'x₄']], False], [129, 131, 2, [['s', 'x₂']], False], [132, 134, 5, [['s', 'x₅']], False]]
+====================================================================================================
+c=185796 Filter.lift_lift'_same_eq_lift' form=stmt level=0 status=alpha row=80667
+{x₀ : Type u_1} {x₁ : Type u_2} {x₂ : Filter x₀}
+  {x₃ : Set x₀ → Set x₀ → Set x₁} (h₀ : ∀ (x₄ : Set x₀), Monotone fun (x₅ : Set x₀) ↦ x₃ x₄ x₅)
+  (h₁ : ∀ (x₆ : Set x₀), Monotone fun (x₇ : Set x₀) ↦ x₃ x₇ x₆) :
+  (Filter.lift x₂ fun (x₈ : Set x₀) ↦ Filter.lift' x₂ (x₃ x₈)) =
+    Filter.lift' x₂ fun (x₉ : Set x₀) ↦ x₃ x₉ x₉
+-- spans
+  [6,14) node      pos=20                                                  'Type u_1'
+  [22,30) node      pos=84                                                  'Type u_2'
+  [38,47) node      pos=340                                                 'Filter x₀'
+  [38,44) head      pos=1360       Filter                                   'Filter'
+  [57,81) node      pos=1364                                                'Set x₀ → Set x₀ → Set x₁'
+  [57,63) node      pos=21828                                               'Set x₀'
+  [57,60) head      pos=87312      Set                                      'Set'
+  [75,81) node      pos=21829                                               'Set x₁'
+  [75,78) head      pos=87316      Set                                      'Set'
+  [89,143) node      pos=5460                                                '∀ (x₄ : Set x₀), Monotone fun (x₅ : Set x₀) ↦ x₃ x₄ x₅'
+  [97,103) node      pos=21840                                               'Set x₀'
+  [97,100) head      pos=87360      Set                                      'Set'
+  [106,143) node      pos=21841                                               'Monotone fun (x₅ : Set x₀) ↦ x₃ x₄ x₅'
+  [106,114) head      pos=22365184   Monotone                                 'Monotone'
+  [115,143) node      pos=87365                                               'fun (x₅ : Set x₀) ↦ x₃ x₄ x₅'
+  [125,131) node      pos=349460                                              'Set x₀'
+  [125,128) head      pos=1397840    Set                                      'Set'
+  [135,143) node      pos=349461                                              'x₃ x₄ x₅'
+  [153,207) node      pos=21844                                               '∀ (x₆ : Set x₀), Monotone fun (x₇ : Set x₀) ↦ x₃ x₇ x₆'
+  [161,167) node      pos=87376                                               'Set x₀'
+  [161,164) head      pos=349504     Set                                      'Set'
+  [170,207) node      pos=87377                                               'Monotone fun (x₇ : Set x₀) ↦ x₃ x₇ x₆'
+  [170,178) head      pos=89474048   Monotone                                 'Monotone'
+  [179,207) node      pos=349509                                              'fun (x₇ : Set x₀) ↦ x₃ x₇ x₆'
+  [189,195) node      pos=1398036                                             'Set x₀'
+  [189,192) head      pos=5592144    Set                                      'Set'
+  [199,207) node      pos=1398037                                             'x₃ x₇ x₆'
+  [213,273) node      pos=349521                                              "(Filter.lift x₂ fun (x₈ : Set x₀) ↦ Filter.lift' x₂ (x₃ x₈))"
+  [214,225) head      pos=89477376   Filter.lift                              'Filter.lift'
+  [229,272) node      pos=1398085                                             "fun (x₈ : Set x₀) ↦ Filter.lift' x₂ (x₃ x₈)"
+  [239,245) node      pos=5592340                                             'Set x₀'
+  [239,242) head      pos=22369360   Set                                      'Set'
+  [249,272) node      pos=5592341                                             "Filter.lift' x₂ (x₃ x₈)"
+  [249,261) head      pos=1431639296 Filter.lift'                             "Filter.lift'"
+  [265,272) node      pos=22369365                                            '(x₃ x₈)'
+  [274,275) notation  pos=1398080    Eq                                       '='
+  [280,324) node      pos=87381                                               "Filter.lift' x₂ fun (x₉ : Set x₀) ↦ x₃ x₉ x₉"
+  [280,292) head      pos=22369536   Filter.lift'                             "Filter.lift'"
+  [296,324) node      pos=349525                                              'fun (x₉ : Set x₀) ↦ x₃ x₉ x₉'
+  [306,312) node      pos=1398100                                             'Set x₀'
+  [306,309) head      pos=5592400    Set                                      'Set'
+  [316,324) node      pos=1398101                                             'x₃ x₉ x₉'
+-- locals [[1, 3, 0, [['s', 'x₀']], False], [17, 19, 1, [['s', 'x₁']], False], [33, 35, 2, [['s', 'x₂']], False], [45, 47, 0, [['s', 'x₀']], False], [52, 54, 3, [['s', 'x₃']], False], [61, 63, 0, [['s', 'x₀']], False], [79, 81, 1, [['s', 'x₁']], False], [84, 86, 4, [['s', 'h₀']], True], [92, 94, 5, [['s', 'x₄']], False], [101, 103, 0, [['s', 'x₀']], False], [120, 122, 6, [['s', 'x₅']], False], [129, 131, 0, [['s', 'x₀']], False], [135, 137, 3, [['s', 'x₃']], False], [138, 140, 5, [['s', 'x₄']], False], [141, 143, 6, [['s', 'x₅']], False], [148, 150, 7, [['s', 'h₁']], True], [156, 158, 8, [['s', 'x₆']], False], [165, 167, 0, [['s', 'x₀']], False], [184, 186, 9, [['s', 'x₇']], False], [193, 195, 0, [['s', 'x₀']], False], [199, 201, 3, [['s', 'x₃']], False], [202, 204, 9, [['s', 'x₇']], False], [205, 207, 8, [['s', 'x₆']], False], [226, 228, 2, [['s', 'x₂']], False], [234, 236, 10, [['s', 'x₈']], False], [243, 245, 0, [['s', 'x₀']], False], [262, 264, 2, [['s', 'x₂']], False], [266, 268, 3, [['s', 'x₃']], False], [269, 271, 10, [['s', 'x₈']], False], [293, 295, 2, [['s', 'x₂']], False], [301, 303, 11, [['s', 'x₉']], False], [310, 312, 0, [['s', 'x₀']], False], [316, 318, 3, [['s', 'x₃']], False], [319, 321, 11, [['s', 'x₉']], False], [322, 324, 11, [['s', 'x₉']], False]]
+====================================================================================================
+c=233435 Int.bitwise_bit form=stmt level=0 status=alpha row=104756
+(x₀ : Bool → Bool → Bool) (x₁ : Bool) (x₂ : ℤ) (x₃ : Bool) (x₄ : ℤ) :
+  Int.bitwise x₀ (Int.bit x₁ x₂) (Int.bit x₃ x₄) = Int.bit (x₀ x₁ x₃) (Int.bitwise x₀ x₂ x₄)
+-- spans
+  [6,24) node      pos=20                                                  'Bool → Bool → Bool'
+  [6,10) head      pos=324        Bool                                     'Bool'
+  [20,24) head      pos=325        Bool                                     'Bool'
+  [32,36) head      pos=84         Bool                                     'Bool'
+  [44,45) notation  pos=340        Int                                      'ℤ'
+  [53,57) head      pos=1364       Bool                                     'Bool'
+  [65,66) notation  pos=5460       Int                                      'ℤ'
+  [72,118) node      pos=87377                                               'Int.bitwise x₀ (Int.bit x₁ x₂) (Int.bit x₃ x₄)'
+  [72,83) head      pos=5592128    Int.bitwise                              'Int.bitwise'
+  [87,102) node      pos=1398033                                             '(Int.bit x₁ x₂)'
+  [88,95) head      pos=22368528   Int.bit                                  'Int.bit'
+  [103,118) node      pos=349509                                              '(Int.bit x₃ x₄)'
+  [104,111) head      pos=5592144    Int.bit                                  'Int.bit'
+  [119,120) notation  pos=349504     Eq                                       '='
+  [121,162) node      pos=21845                                               'Int.bit (x₀ x₁ x₃) (Int.bitwise x₀ x₂ x₄)'
+  [121,128) head      pos=349520     Int.bit                                  'Int.bit'
+  [129,139) node      pos=349521                                              '(x₀ x₁ x₃)'
+  [140,162) node      pos=87381                                               '(Int.bitwise x₀ x₂ x₄)'
+  [141,152) head      pos=5592384    Int.bitwise                              'Int.bitwise'
+-- locals [[1, 3, 0, [['s', 'x₀']], False], [27, 29, 1, [['s', 'x₁']], False], [39, 41, 2, [['s', 'x₂']], False], [48, 50, 3, [['s', 'x₃']], False], [60, 62, 4, [['s', 'x₄']], False], [84, 86, 0, [['s', 'x₀']], False], [96, 98, 1, [['s', 'x₁']], False], [99, 101, 2, [['s', 'x₂']], False], [112, 114, 3, [['s', 'x₃']], False], [115, 117, 4, [['s', 'x₄']], False], [130, 132, 0, [['s', 'x₀']], False], [133, 135, 1, [['s', 'x₁']], False], [136, 138, 3, [['s', 'x₃']], False], [153, 155, 0, [['s', 'x₀']], False], [156, 158, 2, [['s', 'x₂']], False], [159, 161, 4, [['s', 'x₄']], False]]

@@ -1,0 +1,11 @@
+# row 227199  closedConvexHull_eq_closure_convexHull  [ok / alpha]  module Mathlib.Analysis.Convex.Topology
+CHECK record: {"const": 708427, "err": "", "raw": "", "status": "alpha", "t": "check"}
+RENDER record form=stmt level=0 status=alpha tries=[[0, 'alpha']] err=''
+STMT len=248 ↑=0 @=0 ⋯=0 ✝=0 sorry=False «=0 _scmdb=False
+STMT-UNCOVERED identifiers: []
+ALIGN src_lines=4 proof_lines=4 shifted_lines=0 renames={'𝕜': 'x₀', 's': 'x₂'}
+  renames not in `renamed` (header parameters): {'𝕜': 'x₀', 's': 'x₂'}
+  whitespace-only lines in proof: 0
+PROOF-UNCOVERED identifiers (0):
+OCC-NAME flagged (0) of 11 const occs:
+PREMISES 11; named by a proof occurrence 11; not named in the text: []

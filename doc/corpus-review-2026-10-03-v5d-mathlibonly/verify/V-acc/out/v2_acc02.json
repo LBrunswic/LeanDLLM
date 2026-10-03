@@ -1,0 +1,389 @@
+{
+ "rows": 254161,
+ "totals": {
+  "premise_refs": 1865303,
+  "direct_refs": 1544235,
+  "indirect_refs": 321068,
+  "rows_no_premise": 10559
+ },
+ "rows_with_indirect": 52020,
+ "rows_with_proof_aux_indirect": 49422,
+ "kernel_sum_n_axiomatised": 1544231,
+ "per_row_mismatches_vs_kernel": 0,
+ "mismatch_examples": [],
+ "transparent_rows": [
+  {
+   "row": 525,
+   "name": "Acc.rank_eq",
+   "n_premises_row": 3,
+   "kernel_n_premises": 2,
+   "kernel_n_ax": 2,
+   "direct": 3,
+   "kept": [
+    "Acc.intro"
+   ],
+   "kept_is_direct": [
+    true
+   ]
+  },
+  {
+   "row": 33184,
+   "name": "CategoryTheory.IsCardinalFiltered.exists_cardinal_directed.isCardinalFiltered_aux",
+   "n_premises_row": 22,
+   "kernel_n_premises": 21,
+   "kernel_n_ax": 21,
+   "direct": 22,
+   "kept": [
+    "And.intro"
+   ],
+   "kept_is_direct": [
+    true
+   ]
+  },
+  {
+   "row": 162983,
+   "name": "PFun.fixInduction_spec",
+   "n_premises_row": 7,
+   "kernel_n_premises": 6,
+   "kernel_n_ax": 2,
+   "direct": 3,
+   "kept": [
+    "Acc.intro"
+   ],
+   "kept_is_direct": [
+    true
+   ]
+  },
+  {
+   "row": 186289,
+   "name": "SSet.Subcomplex.Pairing.rank'_eq",
+   "n_premises_row": 3,
+   "kernel_n_premises": 2,
+   "kernel_n_ax": 2,
+   "direct": 3,
+   "kept": [
+    "Acc.intro"
+   ],
+   "kept_is_direct": [
+    true
+   ]
+  }
+ ],
+ "indirect_by_class": {
+  "proof_aux": 309191,
+  "statement_only": 11877
+ },
+ "indirect_by_builder_side": {
+  "2": 293666,
+  "1": 11877,
+  "3": 15525
+ },
+ "class_vs_side": {
+  "proof_aux|2": 293666,
+  "statement_only|1": 11877,
+  "proof_aux|3": 15525
+ },
+ "proof_aux_indirect_by_aux_kind": {
+  "_proof_N_N": 109763,
+  "_simp_N": 77840,
+  "_proof_N": 52028,
+  "_simp_N_N": 48246,
+  "_f": 9920,
+  "match_N_N": 8137,
+  "eq_N": 6010,
+  "_abel_N_N": 3662,
+  "_unary": 2200,
+  "_to_dual_cast_N": 1222,
+  "match_N": 831,
+  "N": 716,
+  "_to_dual_N": 537,
+  "_mutual": 310,
+  "_gcongr_N": 65,
+  "_abel_N": 45,
+  "_to_additive_N": 39,
+  "_aux_N_N": 19,
+  "_zpow_trick_one'": 15,
+  "_zpow_trick_one": 14,
+  "_zsmul_trick_one": 10,
+  "_zsmul_trick_one'": 9,
+  "_aux_N": 3
+ },
+ "proof_aux_indirect_by_kernel_kind": {
+  "thm": 264549,
+  "axiom": 20239,
+  "ctor": 15976,
+  "def": 8387,
+  "quot": 25,
+  "rec": 15
+ },
+ "proof_aux_indirect_constructors": {
+  "Eq.refl": 7454,
+  "True.intro": 2798,
+  "Exists.intro": 1819,
+  "HEq.refl": 1256,
+  "And.intro": 1098,
+  "Nonempty.intro": 264,
+  "Nat.le.refl": 76,
+  "Nat.le.step": 76,
+  "Or.inl": 69,
+  "Or.inr": 69,
+  "Iff.intro": 54,
+  "List.Mem.head": 43,
+  "List.Mem.tail": 43,
+  "Mathlib.Meta.NormNum.IsNat.mk": 42,
+  "List.IsChain.singleton": 33,
+  "List.Pairwise.nil": 31,
+  "Prod.Lex.left": 24,
+  "Prod.Lex.right": 24,
+  "List.IsChain.nil": 22,
+  "List.Forall\u2082.below.cons": 20,
+  "List.Forall\u2082.below.nil": 20,
+  "List.Forall\u2082.cons": 19,
+  "List.Forall\u2082.nil": 18,
+  "Mathlib.Meta.NormNum.IsInt.mk": 18,
+  "Mathlib.Meta.NormNum.IsRat.mk": 17,
+  "Equivalence.mk": 15,
+  "Std.Symm.mk": 15,
+  "Mathlib.Meta.NormNum.IsNNRat.mk": 14,
+  "CategoryTheory.CommSq.mk": 12,
+  "List.Sublist.cons": 12,
+  "List.Triplewise.nil": 11,
+  "Fact.mk": 11,
+  "List.IsChain.cons_cons": 10,
+  "List.Perm.swap": 9,
+  "List.Lex.cons": 9,
+  "CategoryTheory.Presieve.ofArrows.mk": 8,
+  "List.Lex.nil": 8,
+  "Sum.Lex.sep": 8,
+  "TensorProduct.Eqv.add_comm": 7,
+  "TensorProduct.Eqv.of_add_left": 7,
+  "TensorProduct.Eqv.of_add_right": 7,
+  "TensorProduct.Eqv.of_smul": 7,
+  "TensorProduct.Eqv.of_zero_left": 7,
+  "TensorProduct.Eqv.of_zero_right": 7,
+  "CategoryTheory.Presieve.singleton.mk": 7,
+  "List.Lex.rel": 7,
+  "FreeGroup.Red.Step.not": 6,
+  "List.Sublist.cons_cons": 6,
+  "Order.IsPredLimit.mk": 6,
+  "Order.IsSuccLimit.mk": 6,
+  "CategoryTheory.IsCommMonObj.mk": 5,
+  "FreeAddGroup.Red.Step.not": 5,
+  "ONote.NF.mk": 5,
+  "SimplexCategoryGenRel.IsAdmissible.nil": 5,
+  "CompHausLike.HasProp.mk": 4,
+  "List.Sublist.slnil": 4,
+  "List.Pairwise.cons": 4,
+  "List.Perm.cons": 4,
+  "BorelSpace.mk": 4,
+  "SSet.innerHornInclusions.intro": 4
+ },
+ "proof_aux_indirect_constructor_examples": {
+  "HEq.refl": [
+   "ADEInequality.admissible_of_one_lt_sumInv_aux",
+   "AbstractMeasure.prodMk_eq_prodMk'",
+   "AddAction.automorphize_smul_left",
+   "AddCancelCommMonoid.toAddCommMonoid_injective",
+   "AddCircle.liftIco_continuous"
+  ],
+  "List.Pairwise.nil": [
+   "ADEInequality.admissible_of_one_lt_sumInv_aux",
+   "Cycle.chain_iff_pairwise",
+   "List.Nat.antidiagonalTuple_pairwise_pi_lex",
+   "List.Nodup.pairwise_coe",
+   "List.Pairwise.rel_head_of_rel_head_head"
+  ],
+  "Eq.refl": [
+   "AEMeasurable.isLUB",
+   "AEMeasurable.tprod'",
+   "AEMeasurable.tsum'",
+   "AbsoluteValue.isEquiv_trivial_iff_eq_trivial",
+   "AbsolutelyContinuousOnInterval.disjWithin_mono"
+  ],
+  "Nonempty.intro": [
+   "AEMeasurable.isLUB",
+   "AddChar.coe_complexBasis",
+   "AddGroup.IsFinitelyPresented.instFreeAddGroupOfFinite",
+   "AddHom.pi_injective",
+   "AddSubgroup.exists_finiteIndex_of_leftCoset_cover_aux"
+  ],
+  "And.intro": [
+   "AEMeasurable.nullMeasurable",
+   "AbsoluteValue.exists_one_lt_lt_one_of_not_isEquiv",
+   "AbsoluteValue.hasBasis_uniformity",
+   "AbsoluteValue.isNontrivial_iff_ne_trivial",
+   "AbsolutelyContinuousOnInterval.const_of_ae_hasDerivAt_zero"
+  ],
+  "Exists.intro": [
+   "AEMeasurable.nullMeasurable",
+   "AbsoluteValue.IsEquiv.log_div_log_eq_log_div_log",
+   "AbsoluteValue.hasBasis_uniformity",
+   "AbsoluteValue.isEquiv_of_lt_one_imp",
+   "AbsoluteValue.isNontrivial_iff_ne_trivial"
+  ],
+  "True.intro": [
+   "AbsoluteValue.exists_one_lt_lt_one_pi_of_not_isEquiv",
+   "AbsolutelyContinuousOnInterval.const_of_ae_hasDerivAt_zero",
+   "AbsolutelyContinuousOnInterval.disjWithin_mono",
+   "AbsolutelyContinuousOnInterval.dist_le_of_pairwiseDisjoint_hasSum",
+   "AbsolutelyContinuousOnInterval.uIoc_subset_of_mem_disjWithin"
+  ],
+  "List.Mem.head": [
+   "AddMonoidAlgebra.decomposeAux_single",
+   "Complex.coe_orthonormalBasisOneI",
+   "Complex.toBasis_orthonormalBasisOneI",
+   "Finmap.disjoint_empty",
+   "List.TProd.elim_mk"
+  ],
+  "List.Mem.tail": [
+   "AddMonoidAlgebra.decomposeAux_single",
+   "Complex.coe_orthonormalBasisOneI",
+   "Complex.toBasis_orthonormalBasisOneI",
+   "Finmap.disjoint_empty",
+   "List.TProd.elim_mk"
+  ],
+  "Iff.intro": [
+   "AlgebraicGeometry.Scheme.jointlySurjectiveTopology_eq_toGrothendieck_jointlySurjectivePretopology",
+   "AnalyticOnNhd.eq_const_of_im_eq_const",
+   "AnalyticOnNhd.eq_const_of_re_eq_const",
+   "Associates.factors_mk",
+   "Associates.factors_zero"
+  ],
+  "Or.inl": [
+   "Associates.exists_mem_multiset_le_of_prime",
+   "Bornology.IsVonNBounded.restrict_scalars",
+   "Computation.bind_assoc",
+   "Computation.bind_pure",
+   "Computation.ret_bind"
+  ],
+  "Or.inr": [
+   "Associates.exists_mem_multiset_le_of_prime",
+   "Bornology.IsVonNBounded.restrict_scalars",
+   "Computation.ret_bind",
+   "DFinsupp.sumAddHom_comm",
+   "DFinsupp.support_mk_subset"
+  ],
+  "Nat.le.refl": [
+   "CategoryTheory.ComposableArrows.Mk\u2081.map_id",
+   "CategoryTheory.ComposableArrows.ext\u2080",
+   "CategoryTheory.ComposableArrows.hom_ext\u2081",
+   "CategoryTheory.ComposableArrows.mkOfObjOfMapSucc_exists",
+   "CategoryTheory.Functor.OfSequence.map_comp"
+  ],
+  "Nat.le.step": [
+   "CategoryTheory.ComposableArrows.Mk\u2081.map_id",
+   "CategoryTheory.ComposableArrows.ext\u2080",
+   "CategoryTheory.ComposableArrows.hom_ext\u2081",
+   "CategoryTheory.ComposableArrows.mkOfObjOfMapSucc_exists",
+   "CategoryTheory.Functor.OfSequence.map_comp"
+  ],
+  "List.IsChain.singleton": [
+   "CategoryTheory.IsSifted.instIsConnected",
+   "Denumerable.isChain_cons_raise'_of_lt",
+   "Denumerable.isChain_raise",
+   "Denumerable.isChain_raise'",
+   "List.IsChain.cons_of_le"
+  ],
+  "Mathlib.Meta.NormNum.IsNat.mk": [
+   "ChevalleyThm.MvPolynomialC.degBound_casesOn_succ",
+   "ChevalleyThm.MvPolynomialC.numBound_casesOn_succ",
+   "HurwitzZeta.evenKernel_def",
+   "LucasLehmer.norm_num_ext.isNat_lucasLehmerTest",
+   "LucasLehmer.norm_num_ext.isNat_not_lucasLehmerTest"
+  ],
+  "Prod.Lex.left": [
+   "ChevalleyThm.MvPolynomialC.degBound_casesOn_succ",
+   "ChevalleyThm.MvPolynomialC.degBound_le_degBound",
+   "ChevalleyThm.MvPolynomialC.numBound_casesOn_succ",
+   "ChevalleyThm.MvPolynomialC.numBound_mono",
+   "List.IsChain.length_le_length_destutter"
+  ],
+  "Prod.Lex.right": [
+   "ChevalleyThm.MvPolynomialC.degBound_casesOn_succ",
+   "ChevalleyThm.MvPolynomialC.degBound_le_degBound",
+   "ChevalleyThm.MvPolynomialC.numBound_casesOn_succ",
+   "ChevalleyThm.MvPolynomialC.numBound_mono",
+   "List.IsChain.length_le_length_destutter"
+  ],
+  "List.IsChain.nil": [
+   "Denumerable.isChain_raise",
+   "Denumerable.isChain_raise'",
+   "List.IsChain.cons_of_ne_nil",
+   "List.IsChain.imp_of_mem_tail_imp",
+   "List.IsChain.tail"
+  ],
+  "List.Forall\u2082.below.cons": [
+   "Filter.mem_traverse",
+   "Filter.sequence_mono",
+   "List.Forall\u2082.flip",
+   "List.Forall\u2082.get",
+   "List.Forall\u2082.length_eq"
+  ],
+  "List.Forall\u2082.below.nil": [
+   "Filter.mem_traverse",
+   "Filter.sequence_mono",
+   "List.Forall\u2082.flip",
+   "List.Forall\u2082.get",
+   "List.Forall\u2082.length_eq"
+  ],
+  "List.Forall\u2082.cons": [
+   "Filter.mem_traverse",
+   "Filter.sequence_mono",
+   "Holor.slice_add",
+   "Holor.slice_eq",
+   "Holor.slice_unitVec_mul"
+  ],
+  "List.Forall\u2082.nil": [
+   "Filter.mem_traverse",
+   "Filter.sequence_mono",
+   "List.Forall\u2082.get",
+   "List.Forall\u2082.length_eq",
+   "List.forall\u2082_cons_left_iff"
+  ],
+  "Mathlib.Meta.NormNum.IsInt.mk": [
+   "Mathlib.Meta.NormNum.IsInt.neg_to_eq",
+   "Mathlib.Meta.NormNum.IsInt.to_isNat",
+   "Mathlib.Meta.NormNum.IsInt.to_isRat",
+   "Mathlib.Meta.NormNum.IsInt.to_raw_eq",
+   "Mathlib.Meta.NormNum.isInt_dvd_false"
+  ],
+  "Mathlib.Meta.NormNum.IsRat.mk": [
+   "Mathlib.Meta.NormNum.IsRat.den_nz",
+   "Mathlib.Meta.NormNum.IsRat.neg_to_eq",
+   "Mathlib.Meta.NormNum.IsRat.to_isInt",
+   "Mathlib.Meta.NormNum.IsRat.to_isNNRat",
+   "Mathlib.Meta.NormNum.IsRat.to_raw_eq"
+  ]
+ },
+ "direct_constructors_top": {
+  "Eq.refl": 63345,
+  "Exists.intro": 16955,
+  "And.intro": 14480,
+  "Iff.intro": 13189,
+  "HEq.refl": 7191,
+  "Nonempty.intro": 2544,
+  "Or.inl": 1623,
+  "Or.inr": 1593,
+  "Mathlib.Meta.NormNum.IsNat.mk": 846,
+  "True.intro": 395,
+  "List.Mem.head": 249,
+  "List.Mem.tail": 247,
+  "Subsingleton.intro": 235,
+  "Fact.mk": 206,
+  "IsScalarTower.mk": 196,
+  "SMulCommClass.mk": 187,
+  "CategoryTheory.CommSq.mk": 181,
+  "CategoryTheory.IsIso.mk": 175,
+  "NeZero.mk": 163,
+  "CategoryTheory.Limits.PreservesLimitsOfShape.mk": 135,
+  "CategoryTheory.Functor.Faithful.mk": 128,
+  "Nontrivial.mk": 127,
+  "CovariantClass.mk": 124,
+  "BorelSpace.mk": 124,
+  "CategoryTheory.Presieve.ofArrows.mk": 119
+ },
+ "sample_size": 400,
+ "sample_reader_vs_mine_mismatch": 0,
+ "sample_kernel_mismatch": 0,
+ "wall_s": 160.2
+}

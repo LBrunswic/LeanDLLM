@@ -1,0 +1,28 @@
+BA08 full {'v5d_rows_with_collision': 50998, 'v5d_frac': 0.2864, 'v5d_pairs': 74499, 'v5d_all_within_row_pairs': 12592996, 'v5d_pair_rate': 0.00592, 'v5c_rows_with_collision': 10385, 'v5c_frac': 0.0583, 'v5c_pairs': 12948, 'v5c_all_within_row_pairs': 4323356, 'v5c_pair_rate': 0.00299}
+BA12 {'v5d_depth1': {'n': 178070, 'mean': 9.6145, 'median': 8, 'p90': 17, 'max': 159, 'zero': 136}, 'v5c_gold': {'n': 178070, 'mean': 5.1001, 'median': 4, 'p90': 10, 'max': 114, 'zero': 3622}, 'v5c_gold_occ_in_v5d_depth1': 0.9867, 'cont_occ': 896149, 'cont_tot': 908183}
+BA09 {'rows': 3315, 'occurrences': 4143, 'by_cause_occ': {'inferInstance': 1364, 'no_render:text_only': 629, 'internal_aux:stmt': 1944, 'refused_render:elab_error': 57, 'refused_render:too_long': 43, 'refused_render:mismatch': 78, 'internal_aux:proof': 28}, 'rows_by_cause': {'inferInstance': 1364, 'no_render': 518, 'internal_aux': 1328, 'refused_render': 168}, 'n_pop': 178070} {'rows': 3497, 'occurrences': 4346, 'by_cause_occ': {'inferInstance': 1418, 'no_render:text_only': 651, 'internal_aux:stmt': 2010, 'refused_render:elab_error': 64, 'refused_render:too_long': 45, 'refused_render:mismatch': 79, 'internal_aux:proof': 32, 'refused_render:inaccessible': 47}, 'rows_by_cause': {'inferInstance': 1418, 'no_render': 537, 'internal_aux': 1393, 'refused_render': 215}, 'n_pop': 185361}
+reconcile {'all_ok_unrenderable': 3497, 'approx_duplicates_all_ok': 2040, 'unrenderable_and_dup': 15, 'unrenderable_and_over_k64': 93, 'over_k64_all_ok': 376}
+BA02 {"matched_not_written": 13722, "decl_kinds": {"('Lean.Parser.Command.instance',)": 13722}, "with_check_record": 0, "v5c_proof_empty": 0, "v5c_proof_tokens_stats": {"n": 13722, "mean": 23.7274, "median": 10, "p90": 49, "max": 2027, "zero": 0}, "all_not_written_by_declkind_instanceflag": {"(('Lean.Parser.Command.definition',), False)": 17027, "(('Lean.Parser.Command.instance',), True)": 16061, "(('Lean.Parser.Command.theorem',), False)": 11020, "((), False)": 6477, "(('Lean.Parser.Command.structure',), False)": 4386, "(('lemma',), False)": 4332, "(('Batteries.Tactic.Alias.alias',), False)": 3882, "(('Batteries.Tactic.Alias.aliasLR',), False)": 1852, "(('Lean.Parser.Command.instance',), False)": 942, "((), True)": 571, "(('Lean.Parser.Command.structure',), True)": 313, "(('Lean.Parser.Command.attribute',), False)": 164, "(('Lean.Elab.Command.command_Irreducible_def____',), False)": 124, "(('Lean.Parser.Command.abbrev',), False)": 60, "(('Lean.runCmd',), False)": 30, "(('Lean.Parser.Command.inductive',), False)": 13, "(('Lean.Parser.Command.mutual',), False)": 8, "(('lemma',), True)": 6, "(('Mathlib.Tactic.MkIff.mkIffOfInductiveProp',), False)": 4, "(('Lean.Parser.Command.attribute',), True)": 2, "(('Batteries.Tactic.Alias.alias',), True)": 1, "(('Lean.Parser.Command.theorem',), True)": 1}}
+	Command being timed: "systemd-run --user --scope -q -p MemoryMax=6G -p MemorySwapMax=0 nice -n 15 ionice -c2 -n7 env PYTHONNOUSERSITE=1 /home/maxbrain/miniconda3/envs/scmd/bin/python scripts/s4_analysis.py"
+	User time (seconds): 14.64
+	System time (seconds): 1.22
+	Percent of CPU this job got: 98%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:16.06
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 3327412
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 926534
+	Voluntary context switches: 76
+	Involuntary context switches: 131
+	Swaps: 0
+	File system inputs: 992344
+	File system outputs: 216
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

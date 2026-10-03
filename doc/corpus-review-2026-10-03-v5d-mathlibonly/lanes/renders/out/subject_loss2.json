@@ -1,0 +1,1526 @@
+{
+ "renders_flagged": {
+  "stmt|alpha": 52629,
+  "stmt|exact": 1275,
+  "stmt|alpha_norm": 3611,
+  "sig|alpha_norm": 3171,
+  "sig|alpha": 14758,
+  "sig|exact": 408,
+  "stmt|alpha_univ": 5062,
+  "stmt|defeq_inst": 3606,
+  "sig|alpha_univ": 6439,
+  "sig|defeq_inst": 4941,
+  "sig|alpha_aux": 4,
+  "stmt|alpha_aux": 14
+ },
+ "renders": {
+  "sig|alpha": 108057,
+  "stmt|alpha": 153667,
+  "sig|exact": 6420,
+  "stmt|exact": 1887,
+  "sig|defeq_inst": 15964,
+  "stmt|alpha_norm": 7228,
+  "stmt|defeq_inst": 6841,
+  "sig|alpha_norm": 10054,
+  "stmt|alpha_univ": 17018,
+  "sig|alpha_univ": 30299,
+  "sig|alpha_aux": 16,
+  "stmt|alpha_aux": 32
+ },
+ "examples": {
+  "stmt|alpha": [
+   [
+    6,
+    "ADEInequality.Admissible.one_lt_sumInv",
+    0,
+    [
+     "Rat"
+    ],
+    "{x₀ : Multiset ℕ+} :   ADEInequality.Admissible x₀ → 1 < ADEInequality.sumInv x₀"
+   ],
+   [
+    30,
+    "ADEInequality.lt_four",
+    0,
+    [
+     "Multiset",
+     "Nat",
+     "Rat"
+    ],
+    "{x₀ x₁ : ℕ+} (h₀ : x₀ ≤ x₁) (h₁ : 1 < ADEInequality.sumInv {2, x₀, x₁}) :   x₀ < 4"
+   ],
+   [
+    94,
+    "AEMeasurable.enorm",
+    0,
+    [
+     "ENNReal"
+    ],
+    "{x₀ : Type u_2} {x₁ : Type u_5} [MeasurableSpace x₁]   [TopologicalSpace x₁] [ContinuousENorm x₁] [OpensMeasurableSpace x₁] [MeasurableSpace x₀]   {x₂ : x₀ → x₁} {x₃ : MeasureTheory.Measure x₀} (h₀ : AEMeasurable x₂ x₃) :   AEMeasurable (fun (x₄ : x₀) ↦ ‖x₂ x₄‖ₑ) x₃"
+   ],
+   [
+    118,
+    "AEMeasurable.im",
+    0,
+    [
+     "AddMonoidHom",
+     "Real"
+    ],
+    "{x₀ : Type u_1} {x₁ : Type u_2} [RCLike x₁] {x₂ : MeasurableSpace x₀}   {x₃ : x₀ → x₁} {x₄ : MeasureTheory.Measure x₀} (h₀ : AEMeasurable x₃ x₄) :   AEMeasurable (fun (x₅ : x₀) ↦ RCLike.im (x₃ x₅)) x₄"
+   ],
+   [
+    154,
+    "AEMeasurable.nnnorm",
+    0,
+    [
+     "NNReal"
+    ],
+    "{x₀ : Type u_1} {x₁ : Type u_2} [MeasurableSpace x₀]   [NormedAddCommGroup x₀] [OpensMeasurableSpace x₀] [MeasurableSpace x₁] {x₂ : x₁ → x₀}   {x₃ : MeasureTheory.Measure x₁} (h₀ : AEMeasurable x₂ x₃) :   AEMeasurable (fun (x₄ : x₁) ↦ ‖x₂ x₄‖₊) x₃"
+   ],
+   [
+    165,
+    "AEMeasurable.prodMk",
+    0,
+    [
+     "Prod"
+    ],
+    "{x₀ : Type u_2} {x₁ : Type u_3} {x₂ : Type u_4}   {x₃ : MeasurableSpace x₀} [MeasurableSpace x₁] [MeasurableSpace x₂]   {x₄ : MeasureTheory.Measure x₀} {x₅ : x₀ → x₁} {x₆ : x₀ → x₂} (h₀ : AEMeasurable x₅ x₄)   (h₁ : AEMeasurable x₆ x₄) : AEMeasurable (fun (x₇ : x₀) ↦ (x₅ x₇, x₆ x₇)) x₄"
+   ],
+   [
+    167,
+    "AEMeasurable.re",
+    0,
+    [
+     "AddMonoidHom",
+     "Real"
+    ],
+    "{x₀ : Type u_1} {x₁ : Type u_2} [RCLike x₁] {x₂ : MeasurableSpace x₀}   {x₃ : x₀ → x₁} {x₄ : MeasureTheory.Measure x₀} (h₀ : AEMeasurable x₃ x₄) :   AEMeasurable (fun (x₅ : x₀) ↦ RCLike.re (x₃ x₅)) x₄"
+   ],
+   [
+    256,
+    "AList.keys_empty",
+    1,
+    [
+     "AList"
+    ],
+    "{x₀ : Type u} {x₁ : x₀ → Type v} :   Eq.{u + 1} (α := List x₀) (AList.keys (β := x₁) ∅) []"
+   ],
+   [
+    295,
+    "AList.mem_lookup_union",
+    0,
+    [
+     "Option"
+    ],
+    "{x₀ : Type u} {x₁ : x₀ → Type v} [DecidableEq x₀] {x₂ : x₀}   {x₃ : x₁ x₂} {x₄ x₅ : AList x₁} :   x₃ ∈ AList.lookup x₂ (x₄ ∪ x₅) ↔ x₃ ∈ AList.lookup x₂ x₄ ∨ ¬x₂ ∈ x₄ ∧ x₃ ∈ AList.lookup x₂ x₅"
+   ],
+   [
+    359,
+    "Abelianization.ker_of",
+    0,
+    [
+     "Abelianization"
+    ],
+    "(x₀ : Type u) [Group x₀] : MonoidHom.ker Abelianization.of = commutator x₀"
+   ],
+   [
+    366,
+    "Abelianization.lift_of",
+    0,
+    [
+     "Equiv"
+    ],
+    "{x₀ : Type u} [Group x₀] :   Abelianization.lift Abelianization.of = MonoidHom.id (Abelianization x₀)"
+   ],
+   [
+    426,
+    "AbsoluteValue.IsEquiv.isEmbedding_equivWithAbs",
+    0,
+    [
+     "RingEquiv",
+     "WithAbs"
+    ],
+    "{x₀ : Type u_1} [Field x₀]   {x₁ x₂ : AbsoluteValue x₀ ℝ} (h₀ : AbsoluteValue.IsEquiv x₁ x₂) :   Topology.IsEmbedding ⇑(WithAbs.congr x₁ x₂ (RingEquiv.refl x₀))"
+   ],
+   [
+    498,
+    "AbsoluteValue.eval_mvPolynomial_le",
+    0,
+    [
+     "RingHom"
+    ],
+    "Type u_5} [Finite x₁]   (x₂ : AbsoluteValue x₀ ℝ) {x₃ : MvPolynomial x₁ x₀} {x₄ : ℕ}   (h₀ : MvPolynomial.IsHomogeneous x₃ x₄) (x₅ : x₁ → x₀) :   x₂ ((MvPolynomial.eval x₅) x₃) ≤     (Finsupp.sum (AddMonoidAlgebra.coeff x₃) fun (x₆ : x₁ →₀ ℕ) (x₇ : x₀) ↦ x₂ x₇) *       (⨆ (x₈ : x₁), x₂ (x₅ x₈)) ^ x₄"
+   ],
+   [
+    784,
+    "AbstractMeasure.contractFst_apply",
+    0,
+    [
+     "LinearMap"
+    ],
+    "mmRing x₂] [TopologicalSpace x₂]   [IsTopologicalRing x₂] (x₃ : AbstractMeasure x₀ x₂ x₂) (x₄ : C(x₀ × x₁, x₂)) (x₅ : x₁) :   ((AbstractMeasure.contractFst x₃) x₄) x₅ =     x₃       { toFun := fun (x₆ : x₀) ↦ x₄ (x₆, x₅),         continuous_toFun := AbstractMeasure.contractFst_apply._proof_3 x₄ x₅ }"
+   ],
+   [
+    789,
+    "AbstractMeasure.contractSnd_apply",
+    0,
+    [
+     "LinearMap"
+    ],
+    "mmRing x₂] [TopologicalSpace x₂]   [IsTopologicalRing x₂] (x₃ : AbstractMeasure x₁ x₂ x₂) (x₄ : C(x₀ × x₁, x₂)) (x₅ : x₀) :   ((AbstractMeasure.contractSnd x₃) x₄) x₅ =     x₃       { toFun := fun (x₆ : x₁) ↦ x₄ (x₅, x₆),         continuous_toFun := AbstractMeasure.contractSnd_apply._proof_2 x₄ x₅ }"
+   ]
+  ],
+  "stmt|exact": [
+   [
+    22,
+    "ADEInequality.admissible_E'5",
+    0,
+    [
+     "Nat"
+    ],
+    ": ADEInequality.Admissible (ADEInequality.E' 5)"
+   ],
+   [
+    39308,
+    "ArithmeticFunction.cardFactors_zero",
+    0,
+    [
+     "ArithmeticFunction",
+     "Nat"
+    ],
+    ": ArithmeticFunction.cardFactors 0 = 0"
+   ],
+   [
+    39465,
+    "ArithmeticFunction.liouville_apply_one",
+    0,
+    [
+     "ArithmeticFunction",
+     "Int"
+    ],
+    ": ArithmeticFunction.liouville 1 = 1"
+   ],
+   [
+    39542,
+    "ArithmeticFunction.pow_zero_eq_zeta",
+    0,
+    [
+     "Nat"
+    ],
+    ": ArithmeticFunction.pow 0 = ArithmeticFunction.zeta"
+   ],
+   [
+    39630,
+    "ArithmeticFunction.vonMangoldt_apply_one",
+    0,
+    [
+     "ArithmeticFunction",
+     "Real"
+    ],
+    ": ArithmeticFunction.vonMangoldt 1 = 0"
+   ],
+   [
+    45405,
+    "Behrend.four_zero_nine_six_lt_exp_sixteen",
+    0,
+    [
+     "Nat",
+     "Real"
+    ],
+    ": 4096 < rexp 16"
+   ],
+   [
+    45408,
+    "Behrend.log_two_mul_two_le_sqrt_log_eight",
+    0,
+    [
+     "Nat",
+     "Real"
+    ],
+    ": Real.log 2 * 2 ≤ √(Real.log 8)"
+   ],
+   [
+    49323,
+    "Bool.univ_eq",
+    0,
+    [
+     "Set"
+    ],
+    ": Set.univ = {Bool.false, Bool.true}"
+   ],
+   [
+    51804,
+    "BoxIntegral.IntegrationParams.henstock_le_mcShane",
+    0,
+    [
+     "BoxIntegral.IntegrationParams"
+    ],
+    ":   BoxIntegral.IntegrationParams.Henstock ≤ BoxIntegral.IntegrationParams.McShane"
+   ],
+   [
+    51805,
+    "BoxIntegral.IntegrationParams.henstock_le_riemann",
+    0,
+    [
+     "BoxIntegral.IntegrationParams"
+    ],
+    ":   BoxIntegral.IntegrationParams.Henstock ≤ BoxIntegral.IntegrationParams.Riemann"
+   ],
+   [
+    56380,
+    "Cardinal.sInf_empty",
+    3,
+    [
+     "Set"
+    ],
+    ":   Eq.{u + 2} (InfSet.sInf.{u + 1} EmptyCollection.emptyCollection.{u + 1}) (0 : Cardinal.{u})"
+   ],
+   [
+    56532,
+    "Cardinal.univ_ne_zero",
+    2,
+    [
+     "Cardinal"
+    ],
+    ": Ne.{max (u + 3) (v + 2)} Cardinal.univ.{u, v} 0"
+   ],
+   [
+    56566,
+    "CartanMatrix.A_two",
+    0,
+    [
+     "Equiv",
+     "Int"
+    ],
+    ": CartanMatrix.A 2 = !![2, -1; -1, 2]"
+   ],
+   [
+    56573,
+    "CartanMatrix.B_two",
+    0,
+    [
+     "Equiv",
+     "Int"
+    ],
+    ": CartanMatrix.B 2 = !![2, -2; -1, 2]"
+   ],
+   [
+    56584,
+    "CartanMatrix.D_four",
+    0,
+    [
+     "Equiv",
+     "Int"
+    ],
+    ": CartanMatrix.D 4 = !![2, -1, 0, 0; -1, 2, -1, -1; 0, -1, 2, 0; 0, -1, 0, 2]"
+   ]
+  ],
+  "stmt|alpha_norm": [
+   [
+    263,
+    "AList.keys_subset_keys_of_entries_subset_entries",
+    0,
+    [
+     "List"
+    ],
+    "{x₀ : Type u} {x₁ : x₀ → Type v}   {x₂ x₃ : AList x₁} (h₀ : AList.entries x₂ ⊆ AList.entries x₃) : AList.keys x₂ ⊆ AList.keys x₃"
+   ],
+   [
+    294,
+    "AList.mem_lookup_iff",
+    0,
+    [
+     "List",
+     "Option"
+    ],
+    "{x₀ : Type u} {x₁ : x₀ → Type v} [DecidableEq x₀] {x₂ : x₀} {x₃ : x₁ x₂}   {x₄ : AList x₁} : x₃ ∈ AList.lookup x₂ x₄ ↔ ⟨x₂, x₃⟩ ∈ AList.entries x₄"
+   ],
+   [
+    297,
+    "AList.mem_mk",
+    1,
+    [
+     "AList"
+    ],
+    "{x₀ : Type u} {x₁ : x₀ → Type v} {x₂ : List (Sigma x₁)}   {h₀ : List.NodupKeys (β := x₁) x₂} {x₃ : x₀} :   x₃ ∈ AList.mk (β := x₁) x₂ h₀ ↔ x₃ ∈ List.keys (β := x₁) x₂"
+   ],
+   [
+    592,
+    "AbsoluteValue.trivial_apply",
+    3,
+    [
+     "AbsoluteValue"
+    ],
+    " 1} fun (x₁ : x₀) ↦ Eq.{u_5 + 1} x₁ (0 : x₀)] [NoZeroDivisors.{u_5} x₀]   {x₂ : Type u_6} [Semiring.{u_6} x₂] [PartialOrder.{u_6} x₂] [IsOrderedRing.{u_6} x₂]   [Nontrivial.{u_6} x₂] {x₃ : x₀} (h₀ : Ne.{u_5 + 1} x₃ (0 : x₀)) :   Eq.{u_6 + 1} ((AbsoluteValue.trivial.{u_5, u_6} : x₀ → x₂) x₃) (1 : x₂)"
+   ],
+   [
+    2615,
+    "AddChar.toMonoidHomEquiv_zero",
+    3,
+    [
+     "Equiv"
+    ],
+    "AddMonoid.{u_1} x₀]   [Monoid.{u_3} x₁] :   Eq.{max (u_1 + 1) (u_3 + 1)}     ((AddChar.toMonoidHomEquiv.{u_1, u_3} :         AddChar.{u_1, u_3} x₀ x₁ → MonoidHom.{u_1, u_3} (Multiplicative.{u_1} x₀) x₁)       (0 : AddChar.{u_1, u_3} x₀ x₁))     (1 : MonoidHom.{u_1, u_3} (Multiplicative.{u_1} x₀) x₁)"
+   ],
+   [
+    8252,
+    "AddMonoidAlgebra.lift_mapRingHom_algebraMap",
+    0,
+    [
+     "AlgHom",
+     "Equiv",
+     "RingHom"
+    ],
+    "   [CommSemiring x₁] [Algebra x₁ x₂] [Algebra x₀ x₁] [IsScalarTower x₀ x₁ x₂]   (x₄ : Multiplicative x₃ →* x₂) (x₅ : AddMonoidAlgebra x₀ x₃) :   ((AddMonoidAlgebra.lift x₁ x₂ x₃) x₄)       ((AddMonoidAlgebra.mapRingHom x₃ (Algebra.algebraMap x₀ x₁)) x₅) =     ((AddMonoidAlgebra.lift x₀ x₂ x₃) x₄) x₅"
+   ],
+   [
+    9033,
+    "AddMonoidHom.entryAddMonoidHom_comp_mapMatrix",
+    0,
+    [
+     "Matrix"
+    ],
+    "{x₀ : Type u_2} {x₁ : Type u_3}   {x₂ : Type u_11} {x₃ : Type u_12} [AddZeroClass x₂] [AddZeroClass x₃] (x₄ : x₂ →+ x₃) (x₅ : x₀)   (x₆ : x₁) :   AddMonoidHom.comp (Matrix.entryAddMonoidHom x₃ x₅ x₆) (AddMonoidHom.mapMatrix x₄) =     AddMonoidHom.comp x₄ (Matrix.entryAddMonoidHom x₂ x₅ x₆)"
+   ],
+   [
+    21554,
+    "Affine.Simplex.vectorSpan_isOrtho_altitude_direction",
+    0,
+    [
+     "Set"
+    ],
+    "{x₀ : Type u_1} {x₁ : Type u_2}   [NormedAddCommGroup x₀] [InnerProductSpace ℝ x₀] [MetricSpace x₁] [NormedAddTorsor x₀ x₁] {x₂ : ℕ}   (x₃ : Affine.Simplex ℝ x₁ x₂) (x₄ : Fin (x₂ + 1)) :   vectorSpan ℝ (Affine.Simplex.points x₃ '' {x₄}ᶜ) ⟂     AffineSubspace.direction (Affine.Simplex.altitude x₃ x₄)"
+   ],
+   [
+    21790,
+    "AffineEquiv.coe_homothetyUnitsMulHom_apply_symm",
+    3,
+    [
+     "AffineMap",
+     "MonoidHom"
+    ],
+    "u_12, u_12, u_11, u_11}           ((AffineEquiv.homothetyUnitsMulHom.{u_10, u_11, u_12} x₃ :               Units.{u_10} x₀ → AffineEquiv.{u_10, u_12, u_12, u_11, u_11} x₀ x₂ x₂)             x₄)) :       x₂ → x₂)     (⇑(AffineMap.homothety.{u_10, u_11, u_12} x₃ (↑(Inv.inv.{u_10} x₄) : x₀)) : x₂ → x₂)"
+   ],
+   [
+    21821,
+    "AffineEquiv.congrLeftₗ_symm_apply",
+    0,
+    [
+     "LinearEquiv"
+    ],
+    "dule x₀ x₄] [AffineSpace x₃ x₁] [AffineSpace x₄ x₂]   (x₅ : Type u_10) (x₆ : Type u_11) [Ring x₅] [AddCommGroup x₆] [Module x₀ x₆] [Module x₅ x₆]   [SMulCommClass x₀ x₅ x₆] (x₇ : x₁ ≃ᵃ[x₀] x₂) (x₈ : x₂ →ᵃ[x₀] x₆) (x₉ : x₁) :   ((LinearEquiv.symm (AffineEquiv.congrLeftₗ x₅ x₆ x₇)) x₈) x₉ = x₈ (x₇ x₉)"
+   ],
+   [
+    22329,
+    "AffineMap.coe_homothetyHom",
+    1,
+    [
+     "MonoidHom"
+    ],
+    "{x₀ : Type u_2} {x₁ : Type u_3} {x₂ : Type u_4}   [CommRing x₀] [AddCommGroup x₁] [AffineSpace x₁ x₂] [Module x₀ x₁] (x₃ : x₂) :   Eq (α := x₀ → x₂ →ᵃ[x₀] x₂) (⇑(AffineMap.homothetyHom x₃)) (AffineMap.homothety x₃)"
+   ],
+   [
+    22479,
+    "AffineMap.lineMap_continuous",
+    1,
+    [
+     "AffineMap"
+    ],
+    " {x₁ : Type u_2} {x₂ : Type u_3}   [AddCommGroup x₁] [TopologicalSpace x₁] [AddTorsor x₁ x₂] [TopologicalSpace x₂]   [IsTopologicalAddTorsor x₂] [Ring x₀] [Module x₀ x₁] [TopologicalSpace x₀] [ContinuousSMul x₀ x₁]   {x₃ x₄ : x₂} : Continuous.{u_1, u_3} (X := x₀) (Y := x₂) ⇑(AffineMap.lineMap x₃ x₄)"
+   ],
+   [
+    22792,
+    "AffineSubspace.direction_prod_le",
+    0,
+    [
+     "Prod",
+     "Submodule"
+    ],
+    "dCommGroup x₁] [Module x₀ x₁]   [AffineSpace x₁ x₃] [AddCommGroup x₂] [Module x₀ x₂] [AffineSpace x₂ x₄]   (x₅ : AffineSubspace x₀ x₃) (x₆ : AffineSubspace x₀ x₄) :   AffineSubspace.direction (AffineSubspace.prod x₅ x₆) ≤     Submodule.prod (AffineSubspace.direction x₅) (AffineSubspace.direction x₆)"
+   ],
+   [
+    23013,
+    "AffineSubspace.prod_inf_prod",
+    0,
+    [
+     "Prod"
+    ],
+    "4} {x₄ : Type u_5} [Ring x₀] [AddCommGroup x₁] [Module x₀ x₁]   [AffineSpace x₁ x₃] [AddCommGroup x₂] [Module x₀ x₂] [AffineSpace x₂ x₄]   (x₅ x₆ : AffineSubspace x₀ x₃) (x₇ x₈ : AffineSubspace x₀ x₄) :   AffineSubspace.prod x₅ x₇ ⊓ AffineSubspace.prod x₆ x₈ = AffineSubspace.prod (x₅ ⊓ x₆) (x₇ ⊓ x₈)"
+   ],
+   [
+    23827,
+    "AlgEquiv.coe_mk",
+    1,
+    [
+     "RingHom"
+    ],
+    " ∀ (x₆ x₇ : x₁), Equiv.toFun x₃ (x₆ + x₇) = Equiv.toFun x₃ x₆ + Equiv.toFun x₃ x₇}   {h₂ :     ∀ (x₈ : x₀), Equiv.toFun x₃ ((Algebra.algebraMap x₀ x₁) x₈) = (Algebra.algebraMap x₀ x₂) x₈} :   Eq (α := x₁ → x₂)     ⇑{ toEquiv := x₃, map_mul' := h₀, map_add' := h₁, commutes' := h₂ : x₁ ≃ₐ[x₀] x₂ } ⇑x₃"
+   ]
+  ],
+  "sig|alpha_norm": [
+   [
+    310,
+    "AList.mk.sizeOf_spec",
+    1,
+    [
+     "AList"
+    ],
+    "{x₀ : Type u} {x₁ : x₀ → Type v} [SizeOf x₀]   [(x₂ : x₀) → SizeOf (x₁ x₂)] (x₃ : List (Sigma x₁)) (h₀ : List.NodupKeys (β := x₁) x₃) :   SizeOf.sizeOf (AList.mk (β := x₁) x₃ h₀) = 1 + SizeOf.sizeOf x₃ + SizeOf.sizeOf h₀"
+   ],
+   [
+    1173,
+    "Action.functorCategoryEquivalence_unitIso",
+    1,
+    [
+     "CategoryTheory.SingleObj"
+    ],
+    "x₁ ⥤ Action.{v_1, u_1, u_2} x₀ x₁)         (𝟭 (Action.{v_1, u_1, u_2} x₀ x₁))         (CategoryTheory.Equivalence.functor (Action.functorCategoryEquivalence x₀ x₁) ⋙           CategoryTheory.Equivalence.inverse (Action.functorCategoryEquivalence x₀ x₁)))     Action.FunctorCategoryEquivalence.unitIso"
+   ],
+   [
+    1384,
+    "Action.resId_inv_app_hom",
+    1,
+    [
+     "CategoryTheory.Functor"
+    ],
+    "(x₀ : Type u_1) [CategoryTheory.Category.{v_1, u_1} x₀]   {x₁ : Type u_3} [Monoid x₁] (x₂ : Action.{v_1, u_1, u_3} x₀ x₁) :   Action.Hom.hom (CategoryTheory.NatTrans.app (CategoryTheory.Iso.inv (Action.resId x₀)) x₂) =     𝟙 (Action.V x₂)"
+   ],
+   [
+    2113,
+    "AddActionHom.fst_comp_prod",
+    0,
+    [
+     "Prod"
+    ],
+    "{x₀ : Type u_1} {x₁ : Type u_2} {x₂ : Type u_3}   {x₃ : Type u_5} {x₄ : Type u_6} [VAdd x₀ x₂] [VAdd x₁ x₃] [VAdd x₁ x₄] {x₅ : x₀ → x₁}   (x₆ : x₂ →ₑ[x₅] x₃) (x₇ : x₂ →ₑ[x₅] x₄) :   AddActionHom.comp (AddActionHom.fst x₁ x₃ x₄) (AddActionHom.prod x₆ x₇) = x₆"
+   ],
+   [
+    2171,
+    "AddActionHom.prod_apply",
+    0,
+    [
+     "Prod"
+    ],
+    "{x₀ : Type u_1} {x₁ : Type u_2} {x₂ : Type u_3}   {x₃ : Type u_5} {x₄ : Type u_6} [VAdd x₀ x₂] [VAdd x₁ x₃] [VAdd x₁ x₄] {x₅ : x₀ → x₁}   (x₆ : x₂ →ₑ[x₅] x₃) (x₇ : x₂ →ₑ[x₅] x₄) :   ⇑(AddActionHom.prod x₆ x₇) = fun (x₈ : x₂) ↦ (x₆ x₈, x₇ x₈)"
+   ],
+   [
+    2178,
+    "AddActionHom.snd_apply",
+    0,
+    [
+     "Prod"
+    ],
+    "(x₀ : Type u_1) (x₁ : Type u_2) (x₂ : Type u_3) [VAdd x₀ x₁]   [VAdd x₀ x₂] : ⇑(AddActionHom.snd x₀ x₁ x₂) = Prod.snd"
+   ],
+   [
+    2179,
+    "AddActionHom.snd_comp_prod",
+    0,
+    [
+     "Prod"
+    ],
+    "{x₀ : Type u_1} {x₁ : Type u_2} {x₂ : Type u_3}   {x₃ : Type u_5} {x₄ : Type u_6} [VAdd x₀ x₂] [VAdd x₁ x₃] [VAdd x₁ x₄] {x₅ : x₀ → x₁}   (x₆ : x₂ →ₑ[x₅] x₃) (x₇ : x₂ →ₑ[x₅] x₄) :   AddActionHom.comp (AddActionHom.snd x₁ x₃ x₄) (AddActionHom.prod x₆ x₇) = x₇"
+   ],
+   [
+    3597,
+    "AddCommGrpCat.leftExactFunctorForgetEquivalence.instPreservesFiniteLimitsObjLeftExactFunctorTypeFunctorInverseAux",
+    0,
+    [
+     "AddCommGrpCat",
+     "CategoryTheory.Functor"
+    ],
+    "{x₀ : Type u} [CategoryTheory.Category x₀] [CategoryTheory.Preadditive x₀]   [CategoryTheory.Limits.HasFiniteBiproducts x₀] (x₁ : x₀ ⥤ₗ Type v) :   CategoryTheory.Limits.PreservesFiniteLimits     (CategoryTheory.Functor.obj AddCommGrpCat.leftExactFunctorForgetEquivalence.inverseAux x₁)"
+   ],
+   [
+    4914,
+    "AddEquiv.coe_prodComm_symm",
+    1,
+    [
+     "AddEquiv"
+    ],
+    "{x₀ : Type u_3} {x₁ : Type u_4} [AddZeroClass x₀]   [AddZeroClass x₁] : Eq (α := x₁ × x₀ → x₀ × x₁) (⇑(AddEquiv.symm AddEquiv.prodComm)) Prod.swap"
+   ],
+   [
+    4921,
+    "AddEquiv.coe_toEquiv_symm",
+    0,
+    [
+     "Equiv"
+    ],
+    "{x₀ : Type u_4} {x₁ : Type u_5} [Add x₀] [Add x₁]   (x₂ : x₀ ≃+ x₁) : ⇑(Equiv.symm ↑x₂) = ⇑(AddEquiv.symm x₂)"
+   ],
+   [
+    4957,
+    "AddEquiv.coprodComm_apply",
+    0,
+    [
+     "AddEquiv",
+     "AddMonoid.Coprod",
+     "AddMonoidHom"
+    ],
+    "(x₀ : Type u_1) (x₁ : Type u_2) [AddZeroClass x₀]   [AddZeroClass x₁] : ⇑(AddEquiv.coprodComm x₀ x₁) = ⇑(AddMonoid.Coprod.swap x₀ x₁)"
+   ],
+   [
+    4989,
+    "AddEquiv.finsuppUnique_apply",
+    0,
+    [
+     "AddEquiv"
+    ],
+    "{x₀ : Type u_3} [AddZeroClass x₀] {x₁ : Type u_8}   [Unique x₁] (x₂ : x₁ →₀ x₀) : AddEquiv.finsuppUnique x₂ = x₂ Inhabited.default"
+   ],
+   [
+    5135,
+    "AddEquiv.ofLeftInverse_apply",
+    0,
+    [
+     "AddEquiv",
+     "AddSubsemigroup"
+    ],
+    "{x₀ : Type u_1} {x₁ : Type u_2} [Add x₀] [Add x₁]   (x₂ : x₀ →ₙ+ x₁) {x₃ : x₁ → x₀} (h₀ : Function.LeftInverse x₃ ⇑x₂) (x₄ : x₀) :   (AddEquiv.ofLeftInverse x₂ h₀) x₄ = (AddHom.srangeRestrict x₂) x₄"
+   ],
+   [
+    5157,
+    "AddEquiv.op_symm_apply_apply",
+    0,
+    [
+     "Equiv"
+    ],
+    "{x₀ : Type u_3} {x₁ : Type u_4} [Add x₀] [Add x₁]   (x₂ : x₀ᵃᵒᵖ ≃+ x₁ᵃᵒᵖ) (x₃ : x₀) :   ((Equiv.symm AddEquiv.op) x₂) x₃ = (AddOpposite.unop ∘ ⇑x₂ ∘ AddOpposite.op) x₃"
+   ],
+   [
+    5205,
+    "AddEquiv.prodAdditive_symm_apply",
+    0,
+    [
+     "AddEquiv",
+     "Equiv"
+    ],
+    "(x₀ : Type u_2) (x₁ : Type u_3) [Mul x₀] [Mul x₁]   (x₂ : Additive x₀ × Additive x₁) :   (AddEquiv.symm (AddEquiv.prodAdditive x₀ x₁)) x₂ =     match x₂ with     | (x₄, x₅) => Additive.ofMul (Additive.toMul x₄, Additive.toMul x₅)"
+   ]
+  ],
+  "sig|alpha": [
+   [
+    474,
+    "AbsoluteValue.abs_apply",
+    0,
+    [
+     "AbsoluteValue"
+    ],
+    "{x₀ : Type u_6} [Ring x₀] [LinearOrder x₀] [IsStrictOrderedRing x₀]   (x₁ : x₀) : AbsoluteValue.abs x₁ = |x₁|"
+   ],
+   [
+    846,
+    "AbstractSimplicialComplex.casesOn",
+    0,
+    [
+     "Finset",
+     "Set"
+    ],
+    "pe u_1}   {x₁ : AbstractSimplicialComplex x₀ → Sort u} (x₃ : AbstractSimplicialComplex x₀)   (x₄ :     (x₅ : PreAbstractSimplicialComplex x₀) →       (h₀ : ∀ (x₆ : x₀), {x₆} ∈ PreAbstractSimplicialComplex.faces x₅) →         x₁ { toPreAbstractSimplicialComplex := x₅, singleton_mem := h₀ }) :   x₁ x₃"
+   ],
+   [
+    890,
+    "AbstractSimplicialComplex.mk.injEq",
+    1,
+    [
+     "Finset",
+     "Set"
+    ],
+    "mplex x₀)   (h₁ : ∀ (x₄ : x₀), {x₄} ∈ PreAbstractSimplicialComplex.faces x₃) :   ({ toPreAbstractSimplicialComplex := x₁, singleton_mem := h₀ : AbstractSimplicialComplex x₀ } =       { toPreAbstractSimplicialComplex := x₃, singleton_mem := h₁ :         AbstractSimplicialComplex x₀ }) =     (x₁ = x₃)"
+   ],
+   [
+    895,
+    "AbstractSimplicialComplex.rec",
+    0,
+    [
+     "Finset",
+     "Set"
+    ],
+    "Type u_1} {x₁ : AbstractSimplicialComplex x₀ → Sort u}   (x₃ :     (x₄ : PreAbstractSimplicialComplex x₀) →       (h₀ : ∀ (x₅ : x₀), {x₅} ∈ PreAbstractSimplicialComplex.faces x₄) →         x₁ { toPreAbstractSimplicialComplex := x₄, singleton_mem := h₀ })   (x₆ : AbstractSimplicialComplex x₀) : x₁ x₆"
+   ],
+   [
+    896,
+    "AbstractSimplicialComplex.recOn",
+    0,
+    [
+     "Finset",
+     "Set"
+    ],
+    "pe u_1}   {x₁ : AbstractSimplicialComplex x₀ → Sort u} (x₃ : AbstractSimplicialComplex x₀)   (x₄ :     (x₅ : PreAbstractSimplicialComplex x₀) →       (h₀ : ∀ (x₆ : x₀), {x₆} ∈ PreAbstractSimplicialComplex.faces x₅) →         x₁ { toPreAbstractSimplicialComplex := x₅, singleton_mem := h₀ }) :   x₁ x₃"
+   ],
+   [
+    897,
+    "AbstractSimplicialComplex.singleton_mem",
+    0,
+    [
+     "Finset",
+     "Set"
+    ],
+    "{x₀ : Type u_1} (x₁ : AbstractSimplicialComplex x₀)   (x₂ : x₀) :   {x₂} ∈     PreAbstractSimplicialComplex.faces (AbstractSimplicialComplex.toPreAbstractSimplicialComplex x₁)"
+   ],
+   [
+    971,
+    "Action.FintypeCat.quotientToQuotientOfLE.congr_simp",
+    0,
+    [
+     "Action",
+     "Finite"
+    ],
+    "{x₀ : Type u_1} [Group x₀]   (x₁ x₂ : Subgroup x₀) [Fintype (x₀ ⧸ x₂)] [Fintype (x₀ ⧸ x₁)] (h₀ : x₂ ≤ x₁) :   Action.FintypeCat.quotientToQuotientOfLE x₁ x₂ h₀ =     Action.FintypeCat.quotientToQuotientOfLE x₁ x₂ h₀"
+   ],
+   [
+    1107,
+    "Action.diagonalSuccIsoTensorDiagonal",
+    0,
+    [
+     "Action"
+    ],
+    "(x₀ : Type u) [Monoid x₀] (x₁ : ℕ) :   Action.diagonal x₀ (x₁ + 1) ≅ Action.leftRegular x₀ ⊗ Action.diagonal x₀ x₁"
+   ],
+   [
+    1222,
+    "Action.instIsEquivalenceFunctorSingleObjFunctor",
+    1,
+    [
+     "CategoryTheory.Functor",
+     "CategoryTheory.SingleObj"
+    ],
+    "(x₀ : Type u_1)   [CategoryTheory.Category.{v_1, u_1} x₀] (x₁ : Type u_2) [Monoid x₁] :   CategoryTheory.Functor.IsEquivalence (C := Action.{v_1, u_1, u_2} x₀ x₁)     Action.FunctorCategoryEquivalence.functor"
+   ],
+   [
+    1223,
+    "Action.instIsEquivalenceFunctorSingleObjInverse",
+    1,
+    [
+     "Action"
+    ],
+    "(x₀ : Type u_1)   [CategoryTheory.Category.{v_1, u_1} x₀] (x₁ : Type u_2) [Monoid x₁] :   CategoryTheory.Functor.IsEquivalence (C :=     CategoryTheory.Functor.{u_2, v_1, 0, u_1} (CategoryTheory.SingleObj x₁) x₀)     Action.FunctorCategoryEquivalence.inverse"
+   ],
+   [
+    1305,
+    "Action.isIso_hom_mk",
+    1,
+    [
+     "CategoryTheory.End",
+     "MonoidHom"
+    ],
+    "    Eq.{v_1 + 1} (α := Action.V x₂ ⟶ Action.V x₃)         ((Action.ρ x₂) x₅ ≫ x₄ : Action.V x₂ ⟶ Action.V x₃)         (x₄ ≫ (Action.ρ x₃) x₅ : Action.V x₂ ⟶ Action.V x₃)) :   CategoryTheory.IsIso (C := Action.{v_1, u_1, u_2} x₀ x₁) (X := x₂) (Y := x₃)     { hom := x₄, comm := h₀ : Action.Hom x₂ x₃ }"
+   ],
+   [
+    1450,
+    "AddAction.BlockMem.instBoundedOrder",
+    0,
+    [
+     "Set"
+    ],
+    "(x₀ : Type u_1) [AddGroup x₀] {x₁ : Type u_2}   [AddAction x₀ x₁] (x₂ : x₁) : BoundedOrder (AddAction.BlockMem x₀ x₂)"
+   ],
+   [
+    1474,
+    "AddAction.IsBlock.ncard_dvd_card",
+    0,
+    [
+     "Nat"
+    ],
+    "{x₀ : Type u_1} [AddGroup x₀] {x₁ : Type u_2}   [AddAction x₀ x₁] [AddAction.IsPretransitive x₀ x₁] {x₂ : Set x₁} (h₀ : AddAction.IsBlock x₀ x₂)   (h₁ : Set.Nonempty x₂) : Set.ncard x₂ ∣ Nat.card x₁"
+   ],
+   [
+    1476,
+    "AddAction.IsBlock.of_addSubgroup_of_conjugate",
+    0,
+    [
+     "AddAut",
+     "AddMonoidHom"
+    ],
+    "{x₀ : Type u_1} [AddGroup x₀]   {x₁ : Type u_2} [AddAction x₀ x₁] {x₂ : Set x₁} {x₃ : AddSubgroup x₀}   (h₀ : AddAction.IsBlock (↥x₃) x₂) (x₅ : x₀) :   AddAction.IsBlock (↥(AddSubgroup.map (AddEquiv.toAddMonoidHom (AddAut.addConj x₅)) x₃)) (x₅ +ᵥ x₂)"
+   ],
+   [
+    1565,
+    "AddAction.IsPretransitive.t1Space_iff",
+    0,
+    [
+     "Set"
+    ],
+    "{x₀ : Type u_2} (x₁ : Type u_4)   [TopologicalSpace x₀] [AddGroup x₁] [AddAction x₁ x₀] [ContinuousConstVAdd x₁ x₀] (x₂ : x₀)   [AddAction.IsPretransitive x₁ x₀] : T1Space x₀ ↔ IsClosed {x₂}"
+   ]
+  ],
+  "sig|exact": [
+   [
+    472,
+    "AbsoluteValue.absIsAdmissible",
+    0,
+    [
+     "Int"
+    ],
+    ": AbsoluteValue.IsAdmissible AbsoluteValue.abs"
+   ],
+   [
+    3382,
+    "AddCommGrpCat.coyonedaForget",
+    0,
+    [
+     "AddMonoidHom",
+     "CategoryTheory.Functor"
+    ],
+    ":   AddCommGrpCat.coyoneda ⋙       CategoryTheory.Functor.obj         (CategoryTheory.Functor.whiskeringRight AddCommGrpCat AddCommGrpCat (Type u_1))         (CategoryTheory.forget AddCommGrpCat) ≅     CategoryTheory.coyoneda"
+   ],
+   [
+    3535,
+    "AddCommGrpCat.instCreatesColimitsOfSizeUliftFunctor",
+    2,
+    [
+     "AddCommGrpCat"
+    ],
+    ":   CategoryTheory.CreatesColimitsOfSize.{w, u, u, max u v, u + 1, max (u + 1) (v + 1)}     AddCommGrpCat.uliftFunctor.{v, u}"
+   ],
+   [
+    3541,
+    "AddCommGrpCat.instFaithfulUliftFunctor",
+    2,
+    [
+     "AddCommGrpCat"
+    ],
+    ":   CategoryTheory.Functor.Faithful.{v, max u v, v + 1, max (u + 1) (v + 1)}     AddCommGrpCat.uliftFunctor.{u, v}"
+   ],
+   [
+    35714,
+    "AlgebraicGeometry.instIsEmptyCarrierCarrierCommRingCatEmptyCollectionScheme",
+    5,
+    [
+     "AlgebraicGeometry.Scheme",
+     "CommRingCat"
+    ],
+    "y.PresheafedSpace.carrier.{u, u + 1, u}         (AlgebraicGeometry.SheafedSpace.toPresheafedSpace.{u + 1, u, u}           (AlgebraicGeometry.LocallyRingedSpace.toSheafedSpace.{u}             (AlgebraicGeometry.Scheme.toLocallyRingedSpace.{u}               EmptyCollection.emptyCollection.{u + 1})))))"
+   ],
+   [
+    35862,
+    "AlgebraicGeometry.instPreservesColimitsOfShapeOppositeCommRingCatSchemeDiscretePEmptySpec",
+    2,
+    [
+     "AlgebraicGeometry.Scheme",
+     "CommRingCat"
+    ],
+    ":   CategoryTheory.Limits.PreservesColimitsOfShape.{0, 0, u, u, u + 1, u + 1}     (CategoryTheory.Discrete.{0} PEmpty.{1}) AlgebraicGeometry.Scheme.Spec.{u}"
+   ],
+   [
+    37247,
+    "Alignment.center.sizeOf_spec",
+    0,
+    [
+     "Alignment"
+    ],
+    ": SizeOf.sizeOf Alignment.center = 1"
+   ],
+   [
+    37253,
+    "Alignment.left.sizeOf_spec",
+    0,
+    [
+     "Alignment"
+    ],
+    ": SizeOf.sizeOf Alignment.left = 1"
+   ],
+   [
+    43847,
+    "AugmentedSimplexCategory.instFaithfulSimplexCategoryInclusion",
+    0,
+    [
+     "SimplexCategory"
+    ],
+    ":   CategoryTheory.Functor.Faithful AugmentedSimplexCategory.inclusion"
+   ],
+   [
+    43848,
+    "AugmentedSimplexCategory.instFullSimplexCategoryInclusion",
+    0,
+    [
+     "SimplexCategory"
+    ],
+    ":   CategoryTheory.Functor.Full AugmentedSimplexCategory.inclusion"
+   ],
+   [
+    43849,
+    "AugmentedSimplexCategory.instHasInitial",
+    0,
+    [
+     "SimplexCategory"
+    ],
+    ": CategoryTheory.Limits.HasInitial AugmentedSimplexCategory"
+   ],
+   [
+    57640,
+    "CategoryTheory.Abelian.SpectralObject.SpectralSequenceDataCore.instHasFirstPageComputationEIntProdNatCoreE₂CohomologicalNat",
+    0,
+    [
+     "Int",
+     "WithTop"
+    ],
+    ":   CategoryTheory.Abelian.SpectralObject.SpectralSequenceDataCore.HasFirstPageComputation     CategoryTheory.Abelian.SpectralObject.coreE₂CohomologicalNat"
+   ],
+   [
+    94114,
+    "CategoryTheory.Limits.WalkingPair.right.sizeOf_spec",
+    0,
+    [
+     "CategoryTheory.Limits.WalkingPair"
+    ],
+    ":   SizeOf.sizeOf CategoryTheory.Limits.WalkingPair.right = 1"
+   ],
+   [
+    94189,
+    "CategoryTheory.Limits.WalkingParallelPair.inclusionWalkingReflexivePair_final",
+    0,
+    [
+     "CategoryTheory.Limits.WalkingReflexivePair"
+    ],
+    ":   CategoryTheory.Functor.Final     CategoryTheory.Limits.WalkingParallelPair.inclusionWalkingReflexivePair"
+   ],
+   [
+    94206,
+    "CategoryTheory.Limits.WalkingParallelPair.zero.sizeOf_spec",
+    0,
+    [
+     "CategoryTheory.Limits.WalkingParallelPair"
+    ],
+    ":   SizeOf.sizeOf CategoryTheory.Limits.WalkingParallelPair.zero = 1"
+   ]
+  ],
+  "stmt|alpha_univ": [
+   [
+    964,
+    "Action.FintypeCat.ofMulAction_apply",
+    0,
+    [
+     "CategoryTheory.End",
+     "CategoryTheory.ObjectProperty.FullSubcategory",
+     "MonoidHom"
+    ],
+    "₀ : Type u_1} {x₁ : FintypeCat} [Monoid x₀]   [MulAction x₀ (CategoryTheory.ObjectProperty.FullSubcategory.obj x₁)] (x₂ : x₀)   (x₃ : CategoryTheory.ObjectProperty.FullSubcategory.obj x₁) :   (CategoryTheory.ConcreteCategory.hom ((Action.ρ (Action.FintypeCat.ofMulAction x₀ x₁)) x₂)) x₃ =     x₂ • x₃"
+   ],
+   [
+    1013,
+    "Action.FunctorCategoryEquivalence.functor_η",
+    0,
+    [
+     "CategoryTheory.Functor",
+     "CategoryTheory.SingleObj"
+    ],
+    "(x₀ : Type u_1)   [CategoryTheory.Category x₀] (x₁ : Type u_2) [Monoid x₁] [CategoryTheory.MonoidalCategory x₀] :   CategoryTheory.Functor.OplaxMonoidal.η Action.FunctorCategoryEquivalence.functor =     𝟙 (CategoryTheory.Functor.obj Action.FunctorCategoryEquivalence.functor (𝟙_ (Action x₀ x₁)))"
+   ],
+   [
+    1308,
+    "Action.leftDual_ρ",
+    0,
+    [
+     "CategoryTheory.End",
+     "MonoidHom"
+    ],
+    "{x₀ : Type u_1} [CategoryTheory.Category x₀]   [CategoryTheory.MonoidalCategory x₀] {x₁ : Type u_3} [Group x₁] (x₂ : Action x₀ x₁)   [CategoryTheory.LeftRigidCategory x₀] (x₃ : x₁) : (Action.ρ ᘁx₂) x₃ = ᘁ(Action.ρ x₂) x₃⁻¹"
+   ],
+   [
+    3339,
+    "AddCommGrpCat.binaryProductLimitCone_cone_π_app_right",
+    0,
+    [
+     "CategoryTheory.Functor",
+     "Prod"
+    ],
+    "(x₀ x₁ : AddCommGrpCat) :   CategoryTheory.NatTrans.app       (CategoryTheory.Limits.Cone.π         (CategoryTheory.Limits.LimitCone.cone (AddCommGrpCat.binaryProductLimitCone x₀ x₁)))       { as := CategoryTheory.Limits.WalkingPair.right } =     AddCommGrpCat.ofHom (AddMonoidHom.snd ↑x₀ ↑x₁)"
+   ],
+   [
+    3345,
+    "AddCommGrpCat.biprodIsoProd_inv_comp_fst",
+    0,
+    [
+     "Prod"
+    ],
+    "(x₀ x₁ : AddCommGrpCat) :   CategoryTheory.Iso.inv (AddCommGrpCat.biprodIsoProd x₀ x₁) ≫ CategoryTheory.Limits.biprod.fst =     AddCommGrpCat.ofHom (AddMonoidHom.fst ↑x₀ ↑x₁)"
+   ],
+   [
+    23482,
+    "AlgCat.forget₂_ringCat_map",
+    0,
+    [
+     "AlgHom",
+     "RingHom"
+    ],
+    "(x₀ : Type u) [CommRing x₀] {x₁ x₂ : AlgCat x₀} (x₃ : x₁ ⟶ x₂) :   CategoryTheory.Functor.map (CategoryTheory.forget₂ (AlgCat x₀) RingCat) x₃ =     RingCat.ofHom ↑(AlgCat.Hom.hom x₃)"
+   ],
+   [
+    24926,
+    "Algebra.Extension.Cotangent.map_mk",
+    0,
+    [
+     "AlgHom",
+     "LinearMap"
+    ],
+    "Tower x₀ x₃ x₄]   (x₆ : Algebra.Extension.Hom x₂ x₅) (x₇ : ↥(Algebra.Extension.ker x₂)) :   (Algebra.Extension.Cotangent.map x₆) (Algebra.Extension.Cotangent.mk x₇) =     Algebra.Extension.Cotangent.mk       ⟨(Algebra.Extension.Hom.toAlgHom x₆) ↑x₇, Algebra.Extension.Cotangent.map_mk._proof_1 x₆ x₇⟩"
+   ],
+   [
+    24929,
+    "Algebra.Extension.Cotangent.map_surjective_of_comap_eq",
+    0,
+    [
+     "LinearMap",
+     "RingHom"
+    ],
+    "{x₄ : Algebra.Extension.Hom x₂ x₃} (h₀ : Function.Surjective ⇑x₄)   (h₁ :     Ideal.comap (Algebra.Extension.Hom.toRingHom x₄) (Algebra.Extension.ker x₃) =       RingHom.ker (Algebra.Extension.Hom.toRingHom x₄) ⊔ Algebra.Extension.ker x₂) :   Function.Surjective ⇑(Algebra.Extension.Cotangent.map x₄)"
+   ],
+   [
+    24952,
+    "Algebra.Extension.Cotangent.span_eq_top_of_span_eq_ker",
+    0,
+    [
+     "LinearMap",
+     "Submodule"
+    ],
+    "on x₀ x₁} {x₃ : Type u_1}   (x₄ : x₃ → Algebra.Extension.Ring x₂)   (h₀ : Ideal.span (Set.range x₄) = Algebra.Extension.ker x₂) :   Submodule.span x₁       (Set.range fun (x₅ : x₃) ↦         Algebra.Extension.Cotangent.mk           ⟨x₄ x₅, Eq.le h₀ (Ideal.subset_span (Exists.intro x₅ rfl))⟩) =     ⊤"
+   ],
+   [
+    25001,
+    "Algebra.Extension.H1Cotangent.equivOfFormallySmooth_apply",
+    0,
+    [
+     "LinearMap"
+    ],
+    " Algebra.Extension.Hom x₂ x₃)   [Algebra.FormallySmooth x₀ (Algebra.Extension.Ring x₂)]   [Algebra.FormallySmooth x₀ (Algebra.Extension.Ring x₃)] (x₅ : Algebra.Extension.H1Cotangent x₂) :   (Algebra.Extension.H1Cotangent.equivOfFormallySmooth x₂ x₃) x₅ =     (Algebra.Extension.H1Cotangent.map x₄) x₅"
+   ],
+   [
+    25014,
+    "Algebra.Extension.H1Cotangent.map_defaultHom_surjective",
+    0,
+    [
+     "LinearMap"
+    ],
+    "{x₀ : Type u} {x₁ : Type v}   [CommRing x₀] [CommRing x₁] [Algebra x₀ x₁] (x₂ : Algebra.Extension x₀ x₁) :   Function.Surjective ⇑(Algebra.Extension.H1Cotangent.map (Algebra.Extension.defaultHom x₀ x₁ x₂))"
+   ],
+   [
+    25107,
+    "Algebra.Extension.algebraMap_surjective",
+    0,
+    [
+     "RingHom"
+    ],
+    "{x₀ : Type u} {x₁ : Type v} [CommRing x₀]   [CommRing x₁] [Algebra x₀ x₁] (x₂ : Algebra.Extension x₀ x₁) :   Function.Surjective ⇑(Algebra.algebraMap (Algebra.Extension.Ring x₂) x₁)"
+   ],
+   [
+    26582,
+    "Algebra.PreSubmersivePresentation.ofBijectiveAlgebraMap_jacobian",
+    0,
+    [
+     "RingHom"
+    ],
+    "{x₀ : Type u}   {x₁ : Type v} [CommRing x₀] [CommRing x₁] [Algebra x₀ x₁]   (h₀ : Function.Bijective ⇑(Algebra.algebraMap x₀ x₁)) :   Algebra.PreSubmersivePresentation.jacobian       (Algebra.PreSubmersivePresentation.ofBijectiveAlgebraMap h₀) =     1"
+   ],
+   [
+    26790,
+    "Algebra.Presentation.ofBijectiveAlgebraMap_dimension",
+    0,
+    [
+     "RingHom"
+    ],
+    "{x₀ : Type u} {x₁ : Type v}   [CommRing x₀] [CommRing x₁] [Algebra x₀ x₁]   (h₀ : Function.Bijective ⇑(Algebra.algebraMap x₀ x₁)) :   Algebra.Presentation.dimension (Algebra.Presentation.ofBijectiveAlgebraMap h₀) = 0"
+   ],
+   [
+    28975,
+    "AlgebraicGeometry.Flat.flat_and_surjective_iff_faithfullyFlat_of_isAffine",
+    0,
+    [
+     "CommRingCat",
+     "TopologicalSpace.Opens"
+    ],
+    "{x₀ x₁ : AlgebraicGeometry.Scheme} (x₂ : x₀ ⟶ x₁) [AlgebraicGeometry.IsAffine x₀]   [AlgebraicGeometry.IsAffine x₁] :   AlgebraicGeometry.Flat x₂ ∧ AlgebraicGeometry.Surjective x₂ ↔     RingHom.FaithfullyFlat (CommRingCat.Hom.hom (AlgebraicGeometry.Scheme.Hom.appTop x₂))"
+   ]
+  ],
+  "stmt|defeq_inst": [
+   [
+    967,
+    "Action.FintypeCat.quotientToEndHom_mk",
+    0,
+    [
+     "Action",
+     "CategoryTheory.End",
+     "CategoryTheory.ObjectProperty.FullSubcategory",
+     "Finite"
+    ],
+    "{x₀ : Type u_1} [Group x₀] (x₁ x₂ : Subgroup x₀)   [Fintype (x₀ ⧸ x₂)] [Subgroup.Normal x₂] (x₃ : ↥x₁) (x₅ : x₀) :   (CategoryTheory.ConcreteCategory.hom         (Action.Hom.hom ((Action.FintypeCat.quotientToEndHom x₁ x₂) ⟦x₃⟧)))       ⟦x₅⟧ =     ⟦x₅ * ↑x₃⁻¹⟧"
+   ],
+   [
+    1345,
+    "Action.ofMulAction_apply",
+    0,
+    [
+     "CategoryTheory.End",
+     "MonoidHom"
+    ],
+    "{x₀ : Type u_1} {x₁ : Type u_2} [Monoid x₀] [MulAction x₀ x₁]   (x₂ : x₀) (x₃ : x₁) :   (CategoryTheory.ConcreteCategory.hom ((Action.ρ (Action.ofMulAction x₀ x₁)) x₂)) x₃ = x₂ • x₃"
+   ],
+   [
+    2456,
+    "AddChar.doubleDualEmb_inj",
+    1,
+    [
+     "AddMonoidHom"
+    ],
+    "{x₀ : Type u_1} [AddCommGroup x₀] {x₁ x₂ : x₀} [Finite x₀] :   Eq (α := AddChar (AddChar x₀ ℂ) ℂ) (AddChar.doubleDualEmb x₁ : AddChar (AddChar x₀ ℂ) ℂ)       (AddChar.doubleDualEmb x₂ : AddChar (AddChar x₀ ℂ) ℂ) ↔     x₁ = x₂"
+   ],
+   [
+    2696,
+    "AddCircle.coe_real_preimage_closedBall_inter_eq",
+    1,
+    [
+     "Nat"
+    ],
+    " {x₁ x₂ : ℝ} (x₃ : Set ℝ)   (h₀ : x₃ ⊆ Metric.closedBall x₁ (|x₀| / 2)) :   Set.preimage (β := HasQuotient.Quotient ℝ (B := AddSubgroup ℝ) (AddSubgroup.zmultiples x₀))         QuotientAddGroup.mk (Metric.closedBall (↑x₁) x₂) ∩       x₃ =     if x₂ < |x₀| / 2 then Metric.closedBall x₁ x₂ ∩ x₃ else x₃"
+   ],
+   [
+    5402,
+    "AddEquiv.toNatLinearEquiv_trans",
+    0,
+    [
+     "Nat"
+    ],
+    "{x₀ : Type u_5} {x₁ : Type u_7} {x₂ : Type u_8}   [AddCommMonoid x₀] [AddCommMonoid x₁] [AddCommMonoid x₂] (x₃ : x₀ ≃+ x₁) (x₄ : x₁ ≃+ x₂) :   AddEquiv.toNatLinearEquiv (AddEquiv.trans x₃ x₄) =     AddEquiv.toNatLinearEquiv x₃ ≪≫ₗ AddEquiv.toNatLinearEquiv x₄"
+   ],
+   [
+    8250,
+    "AddMonoidAlgebra.lift_def",
+    0,
+    [
+     "AddMonoidAlgebra",
+     "AddMonoidHom",
+     "AlgHom",
+     "Equiv"
+    ],
+    "{x₀ : Type u_1} {x₁ : Type u_4} {x₂ : Type u_7}   [CommSemiring x₀] [AddMonoid x₂] [Semiring x₁] [Algebra x₀ x₁] (x₃ : Multiplicative x₂ →* x₁) :   ⇑((AddMonoidAlgebra.lift x₀ x₁ x₂) x₃) =     ⇑(AddMonoidAlgebra.liftNC ↑(Algebra.algebraMap x₀ x₁) ⇑x₃)"
+   ],
+   [
+    14767,
+    "AdicCompletion.Ideal.mk_eq_mk",
+    3,
+    [
+     "RingHom"
+    ],
+    "nt.{u_1, u_1} x₀ (HPow.hPow.{u_1, 0, u_1} x₁ x₂))     ((Ideal.Quotient.mk.{u_1} (HPow.hPow.{u_1, 0, u_1} x₁ x₂) :           x₀ → HasQuotient.Quotient.{u_1, u_1} x₀ (HPow.hPow.{u_1, 0, u_1} x₁ x₂))         ((↑x₄ : ℕ → x₀) x₂) :       HasQuotient.Quotient.{u_1, u_1} x₀ (HPow.hPow.{u_1, 0, u_1} x₁ x₂))"
+   ],
+   [
+    15019,
+    "AdicCompletion.mk_smul_mk",
+    1,
+    [
+     "RingHom"
+    ],
+    "=       x₂ ⧸ HSMul.hSMul (β := Submodule x₀ x₂) x₁ ⊤)       ((Ideal.Quotient.mk (HSMul.hSMul (β := Ideal x₀) x₁ ⊤)) x₃ :         x₀ ⧸ HSMul.hSMul (β := Ideal x₀) x₁ ⊤)       (Submodule.Quotient.mk x₄) =     HSMul.hSMul (β := x₂ ⧸ HSMul.hSMul (β := Submodule x₀ x₂) x₁ ⊤) x₃ (Submodule.Quotient.mk x₄)"
+   ],
+   [
+    15256,
+    "AdjoinRoot.equiv'_symm_toAlgHom",
+    0,
+    [
+     "AdjoinRoot",
+     "AlgHom"
+    ],
+    "Ring x₁] [Algebra x₀ x₁] (x₂ : x₀[X]) (x₃ : PowerBasis x₀ x₁)   (h₀ : (Polynomial.aeval (AdjoinRoot.root x₂)) (minpoly x₀ (PowerBasis.gen x₃)) = 0)   (h₁ : (Polynomial.aeval (PowerBasis.gen x₃)) x₂ = 0) :   ↑(AlgEquiv.symm (AdjoinRoot.equiv' x₂ x₃ h₀ h₁)) = PowerBasis.lift x₃ (AdjoinRoot.root x₂) h₀"
+   ],
+   [
+    15500,
+    "AdjoinRoot.quotAdjoinRootEquivQuotPolynomialQuot_mk_of",
+    0,
+    [
+     "AdjoinRoot",
+     "RingEquiv",
+     "RingHom",
+     "Set"
+    ],
+    "al x₀) (x₂ x₃ : x₀[X]) :   (AdjoinRoot.quotAdjoinRootEquivQuotPolynomialQuot x₁ x₂)       ((Ideal.Quotient.mk (Ideal.map (AdjoinRoot.of x₂) x₁)) ((AdjoinRoot.mk x₂) x₃)) =     (Ideal.Quotient.mk (Ideal.span {Polynomial.map (Ideal.Quotient.mk x₁) x₂}))       (Polynomial.map (Ideal.Quotient.mk x₁) x₃)"
+   ],
+   [
+    21173,
+    "Affine.Simplex.excenterWeights_restrict",
+    1,
+    [
+     "AffineMap",
+     "Fin",
+     "Submodule",
+     "Subtype"
+    ],
+    " _ ↥x₄ _ _ _       (@AffineSubspace.toNormedAddTorsor _ _ _ _ _ _ _ _ x₄         (Nonempty.map (α := ↥(affineSpan ℝ (Set.range (Affine.Simplex.points x₃))))           (⇑(AffineSubspace.inclusion h₀)) inferInstance))       _ _ (Affine.Simplex.restrict x₃ x₄ h₀) =     Affine.Simplex.excenterWeights x₃"
+   ],
+   [
+    21182,
+    "Affine.Simplex.exists_excenterExists_and_eq_excenter_of_forall_angle_orthogonalProjectionSpan_eq",
+    0,
+    [
+     "AffineSubspace",
+     "ContinuousAffineMap",
+     "Submodule"
+    ],
+    "ceOpposite x₃ x₅))                     x₄) =               ∠ x₄ x₇                 ↑((Affine.Simplex.orthogonalProjectionSpan (Affine.Simplex.faceOpposite x₃ x₆))                     x₄)) :   ∃ (x₈ : Finset (Fin (x₂ + 1))),     Affine.Simplex.ExcenterExists x₃ x₈ ∧ x₄ = Affine.Simplex.excenter x₃ x₈"
+   ],
+   [
+    21235,
+    "Affine.Simplex.faceOpposite_point_eq_point_rev",
+    0,
+    [
+     "Nat"
+    ],
+    "{x₀ : Type u_1} {x₁ : Type u_2}   {x₂ : Type u_5} [Ring x₀] [AddCommGroup x₁] [Module x₀ x₁] [AffineSpace x₁ x₂]   (x₃ : Affine.Simplex x₀ x₂ 1) (x₄ : Fin 2) (x₅ : Fin 1) :   Affine.Simplex.points (Affine.Simplex.faceOpposite x₃ x₄) x₅ =     Affine.Simplex.points x₃ (Fin.rev x₄)"
+   ],
+   [
+    21315,
+    "Affine.Simplex.map_altitude_restrict",
+    1,
+    [
+     "AffineMap",
+     "Submodule",
+     "Subtype"
+    ],
+    " _ _ _         (@AffineSubspace.toNormedAddTorsor _ _ _ _ _ _ _ _ x₄           (Nonempty.map (α := ↥(affineSpan ℝ (Set.range (Affine.Simplex.points x₃))))             (⇑(AffineSubspace.inclusion h₀)) inferInstance))         _ (Affine.Simplex.restrict x₃ x₄ h₀) x₅) =     Affine.Simplex.altitude x₃ x₅"
+   ],
+   [
+    21404,
+    "Affine.Simplex.orthogonalProjectionSpan_faceOpposite_eq_point_rev",
+    0,
+    [
+     "AffineSubspace",
+     "ContinuousAffineMap",
+     "Nat",
+     "Submodule"
+    ],
+    " Type u_3} [RCLike x₀] [NormedAddCommGroup x₁] [InnerProductSpace x₀ x₁]   [MetricSpace x₂] [NormedAddTorsor x₁ x₂] (x₃ : Affine.Simplex x₀ x₂ 1) (x₄ : Fin 2) (x₅ : x₂) :   ↑((Affine.Simplex.orthogonalProjectionSpan (Affine.Simplex.faceOpposite x₃ x₄)) x₅) =     Affine.Simplex.points x₃ (Fin.rev x₄)"
+   ]
+  ],
+  "sig|alpha_univ": [
+   [
+    991,
+    "Action.FunctorCategoryEquivalence.counitIso",
+    0,
+    [
+     "Action"
+    ],
+    "{x₀ : Type u_1}   [CategoryTheory.Category x₀] {x₁ : Type u_2} [Monoid x₁] :   Action.FunctorCategoryEquivalence.inverse ⋙ Action.FunctorCategoryEquivalence.functor ≅     𝟭 (CategoryTheory.SingleObj x₁ ⥤ x₀)"
+   ],
+   [
+    1051,
+    "Action.Hom.casesOn",
+    0,
+    [
+     "CategoryTheory.End",
+     "MonoidHom"
+    ],
+    "ryTheory.Category x₀] {x₁ : Type u_2}   [Monoid x₁] {x₂ x₃ : Action x₀ x₁} {x₄ : Action.Hom x₂ x₃ → Sort u} (x₆ : Action.Hom x₂ x₃)   (x₇ :     (x₈ : Action.V x₂ ⟶ Action.V x₃) →       (h₀ : ∀ (x₉ : x₁), (Action.ρ x₂) x₉ ≫ x₈ = x₈ ≫ (Action.ρ x₃) x₉) →         x₄ { hom := x₈, comm := h₀ }) :   x₄ x₆"
+   ],
+   [
+    1052,
+    "Action.Hom.comm",
+    0,
+    [
+     "CategoryTheory.End",
+     "MonoidHom"
+    ],
+    "{x₀ : Type u_1} [CategoryTheory.Category x₀] {x₁ : Type u_2}   [Monoid x₁] {x₂ x₃ : Action x₀ x₁} (x₄ : Action.Hom x₂ x₃) (x₅ : x₁) :   (Action.ρ x₂) x₅ ≫ Action.Hom.hom x₄ = Action.Hom.hom x₄ ≫ (Action.ρ x₃) x₅"
+   ],
+   [
+    1169,
+    "Action.functorCategoryEquivalence_functor",
+    0,
+    [
+     "Action",
+     "CategoryTheory.Functor",
+     "CategoryTheory.SingleObj"
+    ],
+    "(x₀ : Type u_1)   [CategoryTheory.Category x₀] (x₁ : Type u_2) [Monoid x₁] :   CategoryTheory.Equivalence.functor (Action.functorCategoryEquivalence x₀ x₁) =     Action.FunctorCategoryEquivalence.functor"
+   ],
+   [
+    1193,
+    "Action.instBraidedForget",
+    0,
+    [
+     "Action"
+    ],
+    "(x₀ : Type u_1) [CategoryTheory.Category x₀]   (x₁ : Type u_2) [Monoid x₁] [CategoryTheory.MonoidalCategory x₀]   [CategoryTheory.BraidedCategory x₀] : CategoryTheory.Functor.Braided (Action.forget x₀ x₁)"
+   ],
+   [
+    1284,
+    "Action.instReflectsColimitsOfShapeForget",
+    0,
+    [
+     "Action"
+    ],
+    "{x₀ : Type u_1}   [CategoryTheory.Category x₀] {x₁ : Type u_2} [Monoid x₁] {x₂ : Type u_3}   [CategoryTheory.Category x₂] :   CategoryTheory.Limits.ReflectsColimitsOfShape x₂ (Action.forget x₀ x₁)"
+   ],
+   [
+    1286,
+    "Action.instReflectsLimitsForget",
+    0,
+    [
+     "Action"
+    ],
+    "{x₀ : Type u_1} [CategoryTheory.Category x₀]   {x₁ : Type u_2} [Monoid x₁] : CategoryTheory.Limits.ReflectsLimits (Action.forget x₀ x₁)"
+   ],
+   [
+    1331,
+    "Action.mkIso.congr_simp",
+    0,
+    [
+     "CategoryTheory.End",
+     "MonoidHom"
+    ],
+    "₆) :   Action.mkIso x₄ h₁ =     Action.mkIso x₅       (Eq.ndrec (motive := fun (x_scmdb2 : Action.V x₂ ≅ Action.V x₃) ↦         ∀ (x_scmdb3 : x₁),           (Action.ρ x₂) x_scmdb3 ≫ CategoryTheory.Iso.hom x_scmdb2 =             CategoryTheory.Iso.hom x_scmdb2 ≫ (Action.ρ x₃) x_scmdb3)         h₁ h₀)"
+   ],
+   [
+    3228,
+    "AddCommGrpCat.Colimits.isColimit_of_bijective_desc",
+    0,
+    [
+     "AddMonoidHom"
+    ],
+    "{x₀ : Type u}   [CategoryTheory.Category x₀] (x₁ : x₀ ⥤ AddCommGrpCat) (x₂ : CategoryTheory.Limits.Cocone x₁)   [DecidableEq x₀] (h₀ : Function.Bijective ⇑(AddCommGrpCat.Colimits.Quot.desc x₁ x₂)) :   CategoryTheory.Limits.IsColimit x₂"
+   ],
+   [
+    3264,
+    "AddCommGrpCat.Forget₂.createsLimit",
+    0,
+    [
+     "AddMonoidHom"
+    ],
+    "{x₀ : Type v} [CategoryTheory.Category x₀]   (x₁ : x₀ ⥤ AddCommGrpCat) :   CategoryTheory.CreatesLimit x₁ (CategoryTheory.forget₂ AddCommGrpCat AddGrpCat)"
+   ],
+   [
+    3327,
+    "AddCommGrpCat.adj",
+    0,
+    [
+     "AddMonoidHom"
+    ],
+    ": AddCommGrpCat.free ⊣ CategoryTheory.forget AddCommGrpCat"
+   ],
+   [
+    3407,
+    "AddCommGrpCat.epi_iff_range_eq_top",
+    0,
+    [
+     "AddSubgroup"
+    ],
+    "{x₀ x₁ : AddCommGrpCat} (x₂ : x₀ ⟶ x₁) :   CategoryTheory.Epi x₂ ↔ AddMonoidHom.range (AddCommGrpCat.Hom.hom x₂) = ⊤"
+   ],
+   [
+    3412,
+    "AddCommGrpCat.forget_commGrp_preserves_epi",
+    0,
+    [
+     "AddMonoidHom"
+    ],
+    ":   CategoryTheory.Functor.PreservesEpimorphisms (CategoryTheory.forget AddCommGrpCat)"
+   ],
+   [
+    3413,
+    "AddCommGrpCat.forget_commGrp_preserves_mono",
+    0,
+    [
+     "AddMonoidHom"
+    ],
+    ":   CategoryTheory.Functor.PreservesMonomorphisms (CategoryTheory.forget AddCommGrpCat)"
+   ],
+   [
+    3420,
+    "AddCommGrpCat.forget_isCorepresentable",
+    0,
+    [
+     "AddMonoidHom"
+    ],
+    ":   CategoryTheory.Functor.IsCorepresentable (CategoryTheory.forget AddCommGrpCat)"
+   ]
+  ],
+  "sig|defeq_inst": [
+   [
+    2026,
+    "AddAction.toPermHom_apply_symm_apply",
+    0,
+    [
+     "AddMonoidHom",
+     "Additive",
+     "Equiv",
+     "Equiv.Perm"
+    ],
+    "(x₀ : Type u_1) (x₁ : Type u_5) [AddGroup x₀]   [AddAction x₀ x₁] (x₂ : x₀) (x₃ : x₁) :   (Equiv.symm ((AddAction.toPermHom x₀ x₁) x₂)) x₃ = (Multiplicative.ofAdd x₂)⁻¹ • x₃"
+   ],
+   [
+    2068,
+    "AddActionHom.End.addOppositeEquiv_symm_apply_apply",
+    1,
+    [
+     "AddEquiv"
+    ],
+    "             (AddZero.toAdd (self :=               AddZeroClass.toAddZero (self :=                 AddMonoid.toAddZeroClass (self := AddActionHom.End.instAddMonoidId))))             _ AddActionHom.End.addOppositeEquiv)           x₁ :         AddActionHom (M := x₀ᵃᵒᵖ) id x₀ x₀)       x₂ =     x₁ + x₂"
+   ],
+   [
+    2207,
+    "AddAut.addConj_neg_apply",
+    0,
+    [
+     "AddAut",
+     "AddEquiv",
+     "AddMonoidHom"
+    ],
+    "{x₀ : Type u_3} [AddGroup x₀] (x₁ x₂ : x₀) :   (-AddAut.addConj x₁) x₂ = -x₁ + x₂ + x₁"
+   ],
+   [
+    2255,
+    "AddAut.coe_mul",
+    0,
+    [
+     "AddEquiv"
+    ],
+    "(x₀ : Type u_2) [Add x₀] (x₁ x₂ : AddAut x₀) : ⇑(x₁ + x₂) = ⇑x₁ ∘ ⇑x₂"
+   ],
+   [
+    2660,
+    "AddCircle.EndpointIdent.mk",
+    0,
+    [
+     "Set"
+    ],
+    " u_1} [AddCommGroup x₀] [LinearOrder x₀]   [IsOrderedAddMonoid x₀] {x₁ x₂ : x₀} [h₀ : Fact (0 < x₁)] :   AddCircle.EndpointIdent x₁ x₂     ⟨x₂, Iff.mpr Set.left_mem_Icc (le_add_of_nonneg_right (LT.lt.le Fact.out))⟩     ⟨x₂ + x₁, Iff.mpr Set.right_mem_Icc (le_add_of_nonneg_right (LT.lt.le Fact.out))⟩"
+   ],
+   [
+    2662,
+    "AddCircle.EndpointIdent.recOn",
+    0,
+    [
+     "Set"
+    ],
+    "₇ : ↑(Set.Icc x₂ (x₂ + x₁))} (h₂ : AddCircle.EndpointIdent x₁ x₂ x₆ x₇)   (x₈ :     x₃ ⟨x₂, Iff.mpr Set.left_mem_Icc (le_add_of_nonneg_right (LT.lt.le Fact.out))⟩       ⟨x₂ + x₁, Iff.mpr Set.right_mem_Icc (le_add_of_nonneg_right (LT.lt.le Fact.out))⟩       AddCircle.EndpointIdent.mk) :   x₃ x₆ x₇ h₂"
+   ],
+   [
+    2781,
+    "AddCircle.homeomorphCircle'_symm_apply",
+    0,
+    [
+     "Complex",
+     "Homeomorph",
+     "Nat",
+     "Real"
+    ],
+    "(x₀ : Circle) :   (Homeomorph.symm AddCircle.homeomorphCircle') x₀ = ↑(Complex.arg ↑x₀)"
+   ],
+   [
+    3023,
+    "AddCommGroup.finite_torsion_of_descent'",
+    0,
+    [
+     "AddSubgroup",
+     "Nat"
+    ],
+    "{x₀ : Type u_1} [AddCommGroup x₀] {x₁ : x₀ → ℝ}   {x₂ : ℝ} (h₀ : ∀ (x₃ x₄ : x₀), |x₁ (x₃ + x₄) + x₁ (x₃ - x₄) - 2 * (x₁ x₃ + x₁ x₄)| ≤ x₂)   [Northcott x₁] : Finite ↥(AddCommGroup.torsion x₀)"
+   ],
+   [
+    3331,
+    "AddCommGrpCat.asHom_hom_apply",
+    0,
+    [
+     "AddMonoidHom"
+    ],
+    "{x₀ : AddCommGrpCat} (x₁ : ↑x₀) (x₂ : ℤ) :   (AddCommGrpCat.Hom.hom (AddCommGrpCat.asHom x₁)) x₂ = x₂ • x₁"
+   ],
+   [
+    3471,
+    "AddCommGrpCat.homAddEquiv_apply",
+    1,
+    [
+     "AddEquiv"
+    ],
+    " : AddCommGrpCat.{u}} (x₂ : x₀ ⟶ x₁) :   AddCommGrpCat.homAddEquiv x₂ =     CategoryTheory.ConcreteCategory.hom (FC :=       CategoryTheory.ToHom (FC := fun (x_scmdb0 x_scmdb1 : AddCommGrpCat.{u}) ↦         ↑x_scmdb0 →+ ↑x_scmdb1) (CC := AddCommGrpCat.carrier))       (CC := AddCommGrpCat.carrier) x₂"
+   ],
+   [
+    3657,
+    "AddCommGrpCat.ofHom_apply",
+    0,
+    [
+     "AddCommGrpCat"
+    ],
+    "{x₀ x₁ : Type u} [AddCommGroup x₀] [AddCommGroup x₁] (x₂ : x₀ →+ x₁)   (x₃ : x₀) : (CategoryTheory.ConcreteCategory.hom (AddCommGrpCat.ofHom x₂)) x₃ = x₂ x₃"
+   ],
+   [
+    3930,
+    "AddCommMonCat.ofHom_apply",
+    0,
+    [
+     "AddCommMonCat"
+    ],
+    "{x₀ x₁ : Type u} [AddCommMonoid x₀] [AddCommMonoid x₁] (x₂ : x₀ →+ x₁)   (x₃ : x₀) : (CategoryTheory.ConcreteCategory.hom (AddCommMonCat.ofHom x₂)) x₃ = x₂ x₃"
+   ],
+   [
+    4045,
+    "AddCommute.addOrderOf_add_dvd_lcm",
+    0,
+    [
+     "Nat"
+    ],
+    "{x₀ : Type u_1} [AddMonoid x₀] {x₁ x₂ : x₀}   (h₀ : AddCommute x₁ x₂) : addOrderOf (x₁ + x₂) ∣ Nat.lcm (addOrderOf x₁) (addOrderOf x₂)"
+   ],
+   [
+    4050,
+    "AddCommute.addOrderOf_add_nsmul_eq_lcm",
+    0,
+    [
+     "Nat"
+    ],
+    "ute x₁ x₂) (h₁ : addOrderOf x₁ ≠ 0) (h₂ : addOrderOf x₂ ≠ 0) :   addOrderOf       ((addOrderOf x₁ / Nat.factorizationLCMLeft (addOrderOf x₁) (addOrderOf x₂)) • x₁ +         (addOrderOf x₂ / Nat.factorizationLCMRight (addOrderOf x₁) (addOrderOf x₂)) • x₂) =     Nat.lcm (addOrderOf x₁) (addOrderOf x₂)"
+   ],
+   [
+    4082,
+    "AddCommute.exists_addOrderOf_eq_lcm",
+    0,
+    [
+     "AddSubmonoid",
+     "Set"
+    ],
+    "(x₀ : Type u) [AddMonoid x₀] {x₁ x₂ : x₀}   (h₀ : AddCommute x₁ x₂) :   ∃ x₃ ∈ AddSubmonoid.closure {x₁, x₂}, addOrderOf x₃ = Nat.lcm (addOrderOf x₁) (addOrderOf x₂)"
+   ]
+  ],
+  "sig|alpha_aux": [
+   [
+    46602,
+    "BinaryTree.height.eq_def",
+    0,
+    [
+     "Nat"
+    ],
+    "{x₀ : Type u} (x₁ : BinaryTree x₀) :   BinaryTree.height x₁ =     match x₁ with     | BinaryTree.nil => 0     | BinaryTree.node x₄ x₅ x₆ => Max.max (BinaryTree.height x₅) (BinaryTree.height x₆) + 1"
+   ]
+  ],
+  "stmt|alpha_aux": [
+   [
+    51397,
+    "BoundingSieve.inv_selbergTerms_eq_sum_divisors_moebius_nu",
+    1,
+    [
+     "ArithmeticFunction",
+     "Int"
+    ],
+    "   (h₀ : Squarefree x₁) (h₁ : (BoundingSieve.nu x₀) x₁ ≠ 0) :   Eq (α := ℝ) (((BoundingSieve.selbergTerms (s := x₀)) x₁)⁻¹ : ℝ)     (∑ x₂ ∈ Nat.divisorsAntidiagonal x₁,         match x₂ with         | (x₄, x₅) => HMul.hMul (α := ℝ) (β := ℝ) (↑(μ x₄) : ℝ) (((BoundingSieve.nu x₀) x₅)⁻¹ : ℝ) :       ℝ)"
+   ],
+   [
+    199363,
+    "Finsupp.image_sumElim_product_antidiagonal",
+    0,
+    [
+     "Finset"
+    ],
+    " ℕ) × (x₀ →₀ ℕ)) × (x₁ →₀ ℕ) × (x₁ →₀ ℕ)) ↦         match x₄ with         | ((x₆, x₇), x₈, x₉) => (Finsupp.sumElim x₆ x₈, Finsupp.sumElim x₇ x₉))       (Finset.HasAntidiagonal.antidiagonal x₂ ×ˢ Finset.HasAntidiagonal.antidiagonal x₃) =     Finset.HasAntidiagonal.antidiagonal (Finsupp.sumElim x₂ x₃)"
+   ],
+   [
+    677543,
+    "DividedPowerAlgebra.lift'_imp",
+    0,
+    [
+     "AlgHom",
+     "Finsupp"
+    ],
+    "      ∑ x₁₄ ∈ Finset.HasAntidiagonal.antidiagonal x₁₁,           match x₁₄ with           | (x₁₆, x₁₇) => x₃ (x₁₆, x₁₂) * x₃ (x₁₇, x₁₃))   (x₁₈ x₁₉ : MvPolynomial (ℕ × x₁) x₀) (h₄ : DividedPowerAlgebra.Rel x₀ x₁ x₁₈ x₁₉) :   (MvPolynomial.eval₂AlgHom x₀ x₃) x₁₈ = (MvPolynomial.eval₂AlgHom x₀ x₃) x₁₉"
+   ]
+  ]
+ }
+}

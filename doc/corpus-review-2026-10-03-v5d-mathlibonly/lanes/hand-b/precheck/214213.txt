@@ -1,0 +1,14 @@
+# row 214213  TwoUniqueProds.of_injective_mulHom  [refused / elab_error]  module Mathlib.Algebra.Group.UniqueProds.Basic
+CHECK record: {"const": 548905, "err": "failed to synthesize instance of type class\n  TwoUniqueProds x₀\n\nHint: Type class instance resolution failures can be inspected with the `set_option trace.Meta.synthInstance true` command.", "raw": "elab_error", "status": "elab_error", "t": "check", "tags": []}
+RENDER record form=stmt level=0 status=alpha tries=[[0, 'alpha']] err=''
+  render text: {x₀ : Type u} {x₁ : Type v} [Mul x₀] [Mul x₁]
+  (x₂ : x₁ →ₙ* x₀) (h₀ : Function.Injective ⇑x₂) : TwoUniqueProds x₀ → TwoUniqueProds x₁
+STMT len=134 ↑=0 @=0 ⋯=0 ✝=0 sorry=False «=0 _scmdb=False
+STMT-UNCOVERED identifiers: []
+ALIGN src_lines=2 proof_lines=2 shifted_lines=0 renames={'f': 'x₂', 'hf': 'h₀'}
+  renames not in `renamed` (header parameters): {'f': 'x₂', 'hf': 'h₀'}
+  whitespace-only lines in proof: 0
+PROOF-UNCOVERED identifiers (0):
+OCC-NAME flagged (1) of 2 const occs:
+   35-39 '.imp' -> And.imp  ['prov=term kind=Lean.Parser.Term.dotIdent original=True']  ctx=«'x₂ (fun _ _ _ _ _ ↦ .imp (h₀ ·) (h₀ ·))'»
+PREMISES 2; named by a proof occurrence 2; not named in the text: []

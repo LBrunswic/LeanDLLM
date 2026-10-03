@@ -1,0 +1,991 @@
+{
+ "duplicate": [
+  {
+   "row": 18435,
+   "name": "BialgEquiv.coe_toBialgHom",
+   "module": "Mathlib.RingTheory.Bialgebra.Equiv",
+   "dup_of_row": 18429,
+   "dup_of_name": "BialgEquiv.coe_coe",
+   "dup_of_module": "Mathlib.RingTheory.Bialgebra.Equiv",
+   "dup_of_reason": "emitted"
+  },
+  {
+   "row": 18854,
+   "name": "Bool.coe_true",
+   "module": "Mathlib.Data.Bool.Basic",
+   "dup_of_row": 18853,
+   "dup_of_name": "Bool.coe_sort_true",
+   "dup_of_module": "Mathlib.Data.Bool.Basic",
+   "dup_of_reason": "emitted"
+  },
+  {
+   "row": 63965,
+   "name": "ContinuousAffineEquiv.symm_refl",
+   "module": "Mathlib.Topology.Algebra.ContinuousAffineEquiv",
+   "dup_of_row": 63957,
+   "dup_of_name": "ContinuousAffineEquiv.refl_symm",
+   "dup_of_module": "Mathlib.Topology.Algebra.ContinuousAffineEquiv",
+   "dup_of_reason": "emitted"
+  },
+  {
+   "row": 76599,
+   "name": "Equiv.optionEquivSumPUnit_some",
+   "module": "Mathlib.Logic.Equiv.Option",
+   "dup_of_row": 76597,
+   "dup_of_name": "Equiv.optionEquivSumPUnit_coe",
+   "dup_of_module": "Mathlib.Logic.Equiv.Option",
+   "dup_of_reason": "emitted"
+  },
+  {
+   "row": 126465,
+   "name": "Matrix.UnitaryGroup.inv_val",
+   "module": "Mathlib.LinearAlgebra.UnitaryGroup",
+   "dup_of_row": 126464,
+   "dup_of_name": "Matrix.UnitaryGroup.inv_apply",
+   "dup_of_module": "Mathlib.LinearAlgebra.UnitaryGroup",
+   "dup_of_reason": "emitted"
+  },
+  {
+   "row": 146173,
+   "name": "MulAction.Quotient.smul_mk",
+   "module": "Mathlib.GroupTheory.GroupAction.Quotient",
+   "dup_of_row": 146172,
+   "dup_of_name": "MulAction.Quotient.smul_coe",
+   "dup_of_module": "Mathlib.GroupTheory.GroupAction.Quotient",
+   "dup_of_reason": "emitted"
+  },
+  {
+   "row": 158859,
+   "name": "Option.map₂_some_some",
+   "module": "Mathlib.Data.Option.NAry",
+   "dup_of_row": 158841,
+   "dup_of_name": "Option.map₂_coe_coe",
+   "dup_of_module": "Mathlib.Data.Option.NAry",
+   "dup_of_reason": "emitted"
+  },
+  {
+   "row": 204195,
+   "name": "Subgroup.smul_def",
+   "module": "Mathlib.Algebra.Group.Subgroup.Actions",
+   "dup_of_row": 146439,
+   "dup_of_name": "MulAction.subgroup_smul_def",
+   "dup_of_module": "Mathlib.GroupTheory.GroupAction.Defs",
+   "dup_of_reason": "emitted"
+  },
+  {
+   "row": 208287,
+   "name": "Subtype.val_prop",
+   "module": "Mathlib.Data.Subtype",
+   "dup_of_row": 208180,
+   "dup_of_name": "Subtype.coe_prop",
+   "dup_of_module": "Mathlib.Data.Subtype",
+   "dup_of_reason": "emitted"
+  },
+  {
+   "row": 218887,
+   "name": "WeierstrassCurve.Projective.fin3_def_ext",
+   "module": "Mathlib.AlgebraicGeometry.EllipticCurve.Projective.Basic",
+   "dup_of_row": 218619,
+   "dup_of_name": "WeierstrassCurve.Jacobian.fin3_def_ext",
+   "dup_of_module": "Mathlib.AlgebraicGeometry.EllipticCurve.Jacobian.Basic",
+   "dup_of_reason": "emitted"
+  }
+ ],
+ "gold_over_k_max": [
+  {
+   "row": 9708,
+   "name": "Algebra.Generators.Cotangent.exact",
+   "module": "Mathlib.RingTheory.Kaehler.JacobiZariski",
+   "n_gold": 73,
+   "stmt_level": 0
+  },
+  {
+   "row": 12210,
+   "name": "AlgebraicGeometry.ProjectiveSpectrum.Proj.mk_mem_toSpec_base_apply",
+   "module": "Mathlib.AlgebraicGeometry.ProjectiveSpectrum.Scheme",
+   "n_gold": 74,
+   "stmt_level": 6
+  },
+  {
+   "row": 20131,
+   "name": "BoxIntegral.integrable_of_bounded_and_ae_continuousWithinAt",
+   "module": "Mathlib.Analysis.BoxIntegral.Basic",
+   "n_gold": 115,
+   "stmt_level": 0
+  },
+  {
+   "row": 20763,
+   "name": "CFC.posPart_negPart_unique",
+   "module": "Mathlib.Analysis.SpecialFunctions.ContinuousFunctionalCalculus.PosPart.Basic",
+   "n_gold": 74,
+   "stmt_level": 0
+  },
+  {
+   "row": 137191,
+   "name": "MeasureTheory.exists_decomposition_of_monotoneOn_hasDerivWithinAt",
+   "module": "Mathlib.MeasureTheory.Function.JacobianOneDim",
+   "n_gold": 66,
+   "stmt_level": 0
+  },
+  {
+   "row": 157519,
+   "name": "NumberField.mixedEmbedding.exists_ne_zero_mem_ringOfIntegers_of_norm_le",
+   "module": "Mathlib.NumberTheory.NumberField.CanonicalEmbedding.ConvexBody",
+   "n_gold": 98,
+   "stmt_level": 6
+  },
+  {
+   "row": 214020,
+   "name": "Turing.ToPartrec.Code.exists_code",
+   "module": "Mathlib.Computability.TuringMachine.Config",
+   "n_gold": 81,
+   "stmt_level": 4
+  },
+  {
+   "row": 221698,
+   "name": "ZLattice.exists_finsetSum_norm_rpow_le_tsum",
+   "module": "Mathlib.Algebra.Module.ZLattice.Summable",
+   "n_gold": 84,
+   "stmt_level": 3
+  },
+  {
+   "row": 234097,
+   "name": "groupHomology.H1CoresCoinf_exact",
+   "module": "Mathlib.RepresentationTheory.Homological.GroupHomology.Functoriality",
+   "n_gold": 94,
+   "stmt_level": 0
+  },
+  {
+   "row": 240035,
+   "name": "isQuotientCoveringMap_npow",
+   "module": "Mathlib.Analysis.Complex.CoveringMap",
+   "n_gold": 71,
+   "stmt_level": 6
+  }
+ ],
+ "gold_unrenderable": [
+  {
+   "row": 12152,
+   "name": "AlgebraicGeometry.Proj.map_id",
+   "module": "Mathlib.AlgebraicGeometry.ProjectiveSpectrum.Functor",
+   "unrenderable": [
+    {
+     "name": "AlgebraicGeometry.Proj.map_id._proof_1",
+     "why": "no_render",
+     "where": "statement",
+     "in_kernel_refs": false,
+     "ctx": "roj.map (GradedRingHom.id x₂) ⟦AlgebraicGeometry.Proj.map_id._proof_1⟧ =\n    𝟙 (AlgebraicGeometry.Pr"
+    }
+   ]
+  },
+  {
+   "row": 26467,
+   "name": "CategoryTheory.ComposableArrows.homMk₅_app_four",
+   "module": "Mathlib.CategoryTheory.ComposableArrows.Basic",
+   "unrenderable": [
+    {
+     "name": "_proof_449",
+     "why": "no_render",
+     "where": "statement",
+     "in_kernel_refs": false,
+     "ctx": "ry.ComposableArrows.obj' x₁ 0 ⟦_proof_449⟧ ⟶\n      CategoryTheory.Compos"
+    },
+    {
+     "name": "_proof_450",
+     "why": "no_render",
+     "where": "statement",
+     "in_kernel_refs": false,
+     "ctx": "ry.ComposableArrows.obj' x₁ 1 ⟦_proof_450⟧ ⟶\n      CategoryTheory.Compos"
+    },
+    {
+     "name": "_proof_451",
+     "why": "no_render",
+     "where": "statement",
+     "in_kernel_refs": false,
+     "ctx": "ry.ComposableArrows.obj' x₁ 2 ⟦_proof_451⟧ ⟶\n      CategoryTheory.Compos"
+    },
+    {
+     "name": "_proof_452",
+     "why": "no_render",
+     "where": "statement",
+     "in_kernel_refs": false,
+     "ctx": "ry.ComposableArrows.obj' x₁ 3 ⟦_proof_452⟧ ⟶\n      CategoryTheory.Compos"
+    },
+    {
+     "name": "_proof_453",
+     "why": "no_render",
+     "where": "statement",
+     "in_kernel_refs": false,
+     "ctx": "ry.ComposableArrows.obj' x₁ 4 ⟦_proof_453⟧ ⟶\n      CategoryTheory.Compos"
+    },
+    {
+     "name": "_proof_454",
+     "why": "no_render",
+     "where": "statement",
+     "in_kernel_refs": false,
+     "ctx": "ry.ComposableArrows.obj' x₁ 5 ⟦_proof_454⟧ ⟶\n      CategoryTheory.Compos"
+    },
+    {
+     "name": "CategoryTheory.ComposableArrows.homMk₁._proof_4",
+     "why": "no_render",
+     "where": "statement",
+     "in_kernel_refs": false,
+     "ctx": ".ComposableArrows.map' x₁ 0 1 ⟦CategoryTheory.ComposableArrows.homMk₁._proof_4⟧\n          _proof_450)\n       "
+    },
+    {
+     "name": "_proof_246",
+     "why": "no_render",
+     "where": "statement",
+     "in_kernel_refs": false,
+     "ctx": ".ComposableArrows.map' x₁ 1 2 ⟦_proof_246⟧ _proof_451) x₅ =\n      Catego"
+    },
+    {
+     "name": "_proof_299",
+     "why": "no_render",
+     "where": "statement",
+     "in_kernel_refs": false,
+     "ctx": ".ComposableArrows.map' x₁ 2 3 ⟦_proof_299⟧ _proof_452) x₆ =\n      Catego"
+    },
+    {
+     "name": "_proof_364",
+     "why": "no_render",
+     "where": "statement",
+     "in_kernel_refs": false,
+     "ctx": ".ComposableArrows.map' x₁ 3 4 ⟦_proof_364⟧ _proof_453) x₇ =\n      Catego"
+    },
+    {
+     "name": "CategoryTheory.ComposableArrows.homMk₅._proof_5",
+     "why": "no_render",
+     "where": "statement",
+     "in_kernel_refs": false,
+     "ctx": " x₈ h₀ h₁ h₂ h₃ h₄)\n      ⟨4, ⟦CategoryTheory.ComposableArrows.homMk₅._proof_5⟧⟩ =\n    x₇"
+    }
+   ]
+  },
+  {
+   "row": 43550,
+   "name": "CategoryTheory.NormalEpiCategory.hasColimit_parallelPair",
+   "module": "Mathlib.CategoryTheory.Limits.Shapes.NormalMono.Equalizers",
+   "unrenderable": [
+    {
+     "name": "CategoryTheory.NormalEpiCategory.Q",
+     "why": "no_render",
+     "where": "proof",
+     "in_kernel_refs": false,
+     "ctx": " h₀ : (pushout.inl _ _ : x₂ ⟶ ⟦Q⟧ x₃ x₄) = pushout.inr _ _ :=\n "
+    }
+   ]
+  },
+  {
+   "row": 44147,
+   "name": "CategoryTheory.ObjectProperty.isColocal_iff_isIso_map",
+   "module": "Mathlib.CategoryTheory.Localization.Bousfield",
+   "unrenderable": [
+    {
+     "name": "inferInstance",
+     "why": "sig:elab_error",
+     "where": "proof",
+     "in_kernel_refs": true,
+     "ctx": "thful x₃ (x₂.map x₇), fun _ ↦ ⟦inferInstance⟧⟩"
+    }
+   ]
+  },
+  {
+   "row": 53110,
+   "name": "CategoryTheory.finrank_hom_simple_simple_eq_one_iff",
+   "module": "Mathlib.CategoryTheory.Preadditive.Schur",
+   "unrenderable": [
+    {
+     "name": "inferInstance",
+     "why": "sig:elab_error",
+     "where": "proof",
+     "in_kernel_refs": true,
+     "ctx": "(isIso_iff_nonzero x₄.hom).mp ⟦inferInstance⟧⟩\n    lia"
+    }
+   ]
+  },
+  {
+   "row": 122327,
+   "name": "List.getLast_concat'",
+   "module": "Mathlib.Data.List.Basic",
+   "unrenderable": [
+    {
+     "name": "List.getLast_concat'._proof_1",
+     "why": "no_render",
+     "where": "statement",
+     "in_kernel_refs": false,
+     "ctx": ".getLast (List.concat x₂ x₁) (⟦List.getLast_concat'._proof_1⟧ x₂) = x₁"
+    }
+   ]
+  },
+  {
+   "row": 132377,
+   "name": "MeasureTheory.IsProbabilityMeasure.ae_neBot",
+   "module": "Mathlib.MeasureTheory.Measure.Typeclasses.Probability",
+   "unrenderable": [
+    {
+     "name": "inferInstance",
+     "why": "sig:elab_error",
+     "where": "proof",
+     "in_kernel_refs": true,
+     "ctx": ":= ⟦inferInstance⟧"
+    }
+   ]
+  },
+  {
+   "row": 156786,
+   "name": "NumberField.CMExtension.eq_maximalRealSubfield",
+   "module": "Mathlib.NumberTheory.NumberField.CMField",
+   "unrenderable": [
+    {
+     "name": "inferInstance",
+     "why": "sig:elab_error",
+     "where": "proof",
+     "in_kernel_refs": true,
+     "ctx": "Place x₀ := Classical.choice (⟦inferInstance⟧ : Nonempty _)\n  exact (not_is"
+    }
+   ]
+  },
+  {
+   "row": 179698,
+   "name": "Real.cauchy_mul",
+   "module": "Mathlib.Data.Real.Basic",
+   "unrenderable": [
+    {
+     "name": "Real.mul_def",
+     "why": "sig:inaccessible",
+     "where": "proof",
+     "in_kernel_refs": true,
+     "ctx": "w (mul _ _).cauchy = _ by rw [⟦mul_def⟧]"
+    }
+   ]
+  },
+  {
+   "row": 186613,
+   "name": "SSet.Truncated.liftOfStrictSegal.hσ'₀",
+   "module": "Mathlib.AlgebraicTopology.SimplicialSet.NerveAdjunction",
+   "unrenderable": [
+    {
+     "name": "_proof_11",
+     "why": "no_render",
+     "where": "statement",
+     "in_kernel_refs": false,
+     "ctx": " x_scmdb0) 2) ⦋0⦌\n            ⟦_proof_11⟧)) →\n      CategoryTheory.Func"
+    },
+    {
+     "name": "_proof_12",
+     "why": "no_render",
+     "where": "statement",
+     "in_kernel_refs": false,
+     "ctx": " x_scmdb0) 2) ⦋1⦌\n            ⟦_proof_12⟧)) →\n      CategoryTheory.Func"
+    },
+    {
+     "name": "_proof_13",
+     "why": "no_render",
+     "where": "statement",
+     "in_kernel_refs": false,
+     "ctx": "gory.Truncated.δ₂ 1 _proof_11 ⟦_proof_13⟧))))\n            x₄))\n        "
+    },
+    {
+     "name": "_proof_15",
+     "why": "no_render",
+     "where": "statement",
+     "in_kernel_refs": false,
+     "ctx": "implexCategory.Truncated.σ₂ 0 ⟦_proof_15⟧ _proof_12))))\n        x₈))\n  "
+    }
+   ]
+  }
+ ],
+ "proof_over_ly": [
+  {
+   "row": 10215,
+   "name": "Algebra.Presentation.span_range_relation_eq_ker_baseChange",
+   "module": "Mathlib.RingTheory.Extension.Presentation.Basic",
+   "ly": 430,
+   "proof_chars": 1975
+  },
+  {
+   "row": 10460,
+   "name": "Algebra.TensorProduct.not_isField_of_transcendental",
+   "module": "Mathlib.RingTheory.LinearDisjoint",
+   "ly": 566,
+   "proof_chars": 2548
+  },
+  {
+   "row": 84513,
+   "name": "Finset.all_card_le_biUnion_card_iff_exists_injective",
+   "module": "Mathlib.Combinatorics.Hall.Basic",
+   "ly": 519,
+   "proof_chars": 1496
+  },
+  {
+   "row": 109097,
+   "name": "IsDiscreteValuationRing.exists_lift_of_le_one",
+   "module": "Mathlib.RingTheory.Valuation.Discrete.IsDiscreteValuationRing",
+   "ly": 456,
+   "proof_chars": 1877
+  },
+  {
+   "row": 133863,
+   "name": "MeasureTheory.Measure.inf_apply",
+   "module": "Mathlib.MeasureTheory.Measure.MeasureSpace",
+   "ly": 849,
+   "proof_chars": 3574
+  },
+  {
+   "row": 135214,
+   "name": "MeasureTheory.ProbabilityMeasure.continuous_pi",
+   "module": "Mathlib.MeasureTheory.Measure.FiniteMeasurePi",
+   "ly": 567,
+   "proof_chars": 2084
+  },
+  {
+   "row": 180770,
+   "name": "Real.lt_tan",
+   "module": "Mathlib.Analysis.SpecialFunctions.Trigonometric.Bounds",
+   "ly": 405,
+   "proof_chars": 1377
+  },
+  {
+   "row": 224691,
+   "name": "TopologicalSpace.vietoris.isCompact_aux",
+   "module": "Mathlib.Topology.Sets.VietorisTopology",
+   "ly": 880,
+   "proof_chars": 2242
+  },
+  {
+   "row": 232096,
+   "name": "exists_norm_eq_iInf_of_complete_convex",
+   "module": "Mathlib.Analysis.InnerProductSpace.Projection.Minimal",
+   "ly": 1525,
+   "proof_chars": 5034
+  },
+  {
+   "row": 250239,
+   "name": "spectrum_star_mul_self_nonneg",
+   "module": "Mathlib.Analysis.CStarAlgebra.ContinuousFunctionalCalculus.Basic",
+   "ly": 471,
+   "proof_chars": 2388
+  }
+ ],
+ "spelled_outside_reference": [
+  {
+   "row": 46033,
+   "name": "CategoryTheory.Presheaf.FamilyOfElementsOnObjects.IsCompatible.section_apply",
+   "module": "Mathlib.CategoryTheory.Sites.CoversTop.Basic",
+   "spelled": [
+    {
+     "part": "target",
+     "token": "w",
+     "constant": "CategoryTheory.Presheaf.w",
+     "shape": null,
+     "ctx": ", u, w + 1} (Opposite.{u + 1} x₀) (Type ⟦w⟧)} {x₃ : Type u_1}\n  {x₄ : x₃ → x₀} {x₅ "
+    }
+   ]
+  },
+  {
+   "row": 63089,
+   "name": "ContMDiffAt.mpullback_vectorField_preimage",
+   "module": "Mathlib.Geometry.Manifold.VectorField.Pullback",
+   "spelled": [
+    {
+     "part": "target",
+     "token": "mfderiv",
+     "constant": "ContMDiffAt.mfderiv",
+     "shape": null,
+     "ctx": "(M₂ := TangentSpace x₇ (x₉ x₁₀))\n      (⟦mfderiv⟧% x₉ x₁₀))\n  (h₃ : x₁₃ + 1 ≤ x₁₄) :\n  Co"
+    }
+   ]
+  },
+  {
+   "row": 108111,
+   "name": "IsCompact.isOpen_constructibleTopology_of_isClosed",
+   "module": "Mathlib.Topology.Spectral.ConstructibleTopology",
+   "spelled": [
+    {
+     "part": "target",
+     "token": "IsOpen",
+     "constant": "IsOpen",
+     "shape": "notation_front",
+     "ctx": "₀ : IsCompact x₁ᶜ) (h₁ : IsClosed x₁) : ⟦IsOpen⟧[constructibleTopology x₀] x₁"
+    }
+   ]
+  },
+  {
+   "row": 171558,
+   "name": "PresentedMonoid.inductionOn",
+   "module": "Mathlib.Algebra.PresentedMonoid.Basic",
+   "spelled": [
+    {
+     "part": "target",
+     "token": "FreeMonoid",
+     "constant": "FreeMonoid",
+     "shape": null,
+     "ctx": "{x₀ : Type u_2} {x₁ : FreeMonoid x₀ → ⟦FreeMonoid⟧ x₀ → Prop}\n  {x₂ : PresentedMonoid x₁ →"
+    }
+   ]
+  },
+  {
+   "row": 178373,
+   "name": "RCLike.re_sqrt_ofReal",
+   "module": "Mathlib.Analysis.RCLike.Sqrt",
+   "spelled": [
+    {
+     "part": "proof",
+     "token": "sqrt",
+     "constant": "RCLike.sqrt",
+     "shape": "aesop_rule",
+     "ctx": ":= by\n  aesop (add simp [⟦sqrt⟧, Complex.re_sqrt_ofReal])"
+    }
+   ]
+  },
+  {
+   "row": 209075,
+   "name": "Sym2.Rel.symm",
+   "module": "Mathlib.Data.Sym.Sym2",
+   "spelled": [
+    {
+     "part": "proof",
+     "token": "Sym2",
+     "constant": "Sym2",
+     "shape": "aesop_rule",
+     "ctx": ":= by aesop (rule_sets := [⟦Sym2⟧])"
+    }
+   ]
+  },
+  {
+   "row": 209510,
+   "name": "Tactic.ComputeAsymptotics.MultiseriesExpansion.Multiseries.Pairwise_nil",
+   "module": "Mathlib.Tactic.ComputeAsymptotics.Multiseries.Defs",
+   "spelled": [
+    {
+     "part": "target",
+     "token": "Prod",
+     "constant": "Prod",
+     "shape": null,
+     "ctx": "totics.MultiseriesExpansion x₁) →\n      ⟦Prod⟧.{0, 0} Real (Tactic.ComputeAsymptotics."
+    },
+    {
+     "part": "target",
+     "token": "Real",
+     "constant": "Real",
+     "shape": null,
+     "ctx": "seriesExpansion x₁) →\n      Prod.{0, 0} ⟦Real⟧ (Tactic.ComputeAsymptotics.MultiseriesE"
+    },
+    {
+     "part": "target",
+     "token": "Tactic.ComputeAsymptotics.MultiseriesExpansion",
+     "constant": "Tactic.ComputeAsymptotics.MultiseriesExpansion",
+     "shape": null,
+     "ctx": "Expansion x₁) →\n      Prod.{0, 0} Real (⟦Tactic.ComputeAsymptotics.MultiseriesExpansion⟧ x₁) → Prop} :\n  @Stream'.Seq.Pairwise.{"
+    }
+   ]
+  },
+  {
+   "row": 216697,
+   "name": "Urysohns.CU.approx_of_notMem_U",
+   "module": "Mathlib.Topology.UrysohnsLemma",
+   "spelled": [
+    {
+     "part": "target",
+     "token": "Set",
+     "constant": "Set",
+     "shape": null,
+     "ctx": " [TopologicalSpace x₀]\n  {x₁ : Set x₀ → ⟦Set⟧ x₀ → Prop} (x₂ : Urysohns.CU x₁) (x₃ : "
+    }
+   ]
+  },
+  {
+   "row": 228857,
+   "name": "continuous_induced_rng",
+   "module": "Mathlib.Topology.Order",
+   "spelled": [
+    {
+     "part": "target",
+     "token": "Continuous",
+     "constant": "Continuous",
+     "shape": "notation_front",
+     "ctx": "pace x₁} {x₆ : TopologicalSpace x₂} :\n  ⟦Continuous⟧[_, TopologicalSpace.induced x₃ x₅] x₄ ↔"
+    }
+   ]
+  },
+  {
+   "row": 228951,
+   "name": "continuous_sSup_rng",
+   "module": "Mathlib.Topology.Order",
+   "spelled": [
+    {
+     "part": "target",
+     "token": "Continuous",
+     "constant": "Continuous",
+     "shape": "notation_front",
+     "ctx": "(h₀ : x₅ ∈ x₄) (h₁ : Continuous x₂) :\n  ⟦Continuous⟧[_, SupSet.sSup x₄] x₂"
+    }
+   ]
+  }
+ ],
+ "status:elab_failed": [
+  {
+   "row": 24515,
+   "name": "CategoryTheory.Bicategory.Prod.sectL_mapComp_hom",
+   "module": "Mathlib.CategoryTheory.Bicategory.Product",
+   "check": null,
+   "raw": null,
+   "tags": null,
+   "instance_flag": false
+  },
+  {
+   "row": 24516,
+   "name": "CategoryTheory.Bicategory.Prod.sectL_mapComp_inv",
+   "module": "Mathlib.CategoryTheory.Bicategory.Product",
+   "check": null,
+   "raw": null,
+   "tags": null,
+   "instance_flag": false
+  },
+  {
+   "row": 24520,
+   "name": "CategoryTheory.Bicategory.Prod.sectL_obj",
+   "module": "Mathlib.CategoryTheory.Bicategory.Product",
+   "check": null,
+   "raw": null,
+   "tags": null,
+   "instance_flag": false
+  },
+  {
+   "row": 24526,
+   "name": "CategoryTheory.Bicategory.Prod.sectR_map₂",
+   "module": "Mathlib.CategoryTheory.Bicategory.Product",
+   "check": null,
+   "raw": null,
+   "tags": null,
+   "instance_flag": false
+  },
+  {
+   "row": 24527,
+   "name": "CategoryTheory.Bicategory.Prod.sectR_obj",
+   "module": "Mathlib.CategoryTheory.Bicategory.Product",
+   "check": null,
+   "raw": null,
+   "tags": null,
+   "instance_flag": false
+  },
+  {
+   "row": 24532,
+   "name": "CategoryTheory.Bicategory.Prod.snd_mapId_inv",
+   "module": "Mathlib.CategoryTheory.Bicategory.Product",
+   "check": null,
+   "raw": null,
+   "tags": null,
+   "instance_flag": false
+  },
+  {
+   "row": 24540,
+   "name": "CategoryTheory.Bicategory.Prod.swap_map₂",
+   "module": "Mathlib.CategoryTheory.Bicategory.Product",
+   "check": null,
+   "raw": null,
+   "tags": null,
+   "instance_flag": false
+  },
+  {
+   "row": 24759,
+   "name": "CategoryTheory.Bicategory.prod_comp_snd",
+   "module": "Mathlib.CategoryTheory.Bicategory.Product",
+   "check": null,
+   "raw": null,
+   "tags": null,
+   "instance_flag": false
+  },
+  {
+   "row": 24765,
+   "name": "CategoryTheory.Bicategory.prod_id_snd",
+   "module": "Mathlib.CategoryTheory.Bicategory.Product",
+   "check": null,
+   "raw": null,
+   "tags": null,
+   "instance_flag": false
+  },
+  {
+   "row": 24774,
+   "name": "CategoryTheory.Bicategory.prod_whiskerLeft_fst",
+   "module": "Mathlib.CategoryTheory.Bicategory.Product",
+   "check": null,
+   "raw": null,
+   "tags": null,
+   "instance_flag": false
+  }
+ ],
+ "status:not_written": [
+  {
+   "row": 6516,
+   "name": "AddSubsemigroup.map_strictMono_of_injective",
+   "module": "Mathlib.Algebra.Group.Subsemigroup.Operations",
+   "check": null,
+   "raw": null,
+   "tags": null,
+   "instance_flag": false
+  },
+  {
+   "row": 24001,
+   "name": "CategoryTheory.Adjunction.unit_app_unit_comp_map_η_assoc",
+   "module": "Mathlib.CategoryTheory.Monoidal.Functor",
+   "check": null,
+   "raw": null,
+   "tags": null,
+   "instance_flag": false
+  },
+  {
+   "row": 32689,
+   "name": "CategoryTheory.Hom.smul_def",
+   "module": "Mathlib.CategoryTheory.Monoidal.Cartesian.Mod",
+   "check": null,
+   "raw": null,
+   "tags": null,
+   "instance_flag": false
+  },
+  {
+   "row": 46450,
+   "name": "CategoryTheory.Presieve.regular.single_epi",
+   "module": "Mathlib.CategoryTheory.Sites.Coherent.RegularSheaves",
+   "check": null,
+   "raw": null,
+   "tags": null,
+   "instance_flag": false
+  },
+  {
+   "row": 47625,
+   "name": "CategoryTheory.ReflPrefunctor.id_map",
+   "module": "Mathlib.Combinatorics.Quiver.ReflQuiver",
+   "check": null,
+   "raw": null,
+   "tags": null,
+   "instance_flag": false
+  },
+  {
+   "row": 50902,
+   "name": "CategoryTheory.StructuredArrow.mapNatIso_inverse_obj_hom",
+   "module": "Mathlib.CategoryTheory.Comma.StructuredArrow.Basic",
+   "check": null,
+   "raw": null,
+   "tags": null,
+   "instance_flag": false
+  },
+  {
+   "row": 75376,
+   "name": "Eq.le",
+   "module": "Mathlib.Order.Basic",
+   "check": null,
+   "raw": null,
+   "tags": null,
+   "instance_flag": false
+  },
+  {
+   "row": 113431,
+   "name": "IsSquare.exists_mul_self",
+   "module": "Mathlib.Algebra.Group.Even",
+   "check": null,
+   "raw": null,
+   "tags": null,
+   "instance_flag": false
+  },
+  {
+   "row": 198479,
+   "name": "SimpleGraph.deleteUniversalVerts_adj",
+   "module": "Mathlib.Combinatorics.SimpleGraph.UniversalVerts",
+   "check": null,
+   "raw": null,
+   "tags": null,
+   "instance_flag": false
+  },
+  {
+   "row": 253949,
+   "name": "zmultiples_abs",
+   "module": "Mathlib.GroupTheory.OrderOfElement",
+   "check": null,
+   "raw": null,
+   "tags": null,
+   "instance_flag": false
+  }
+ ],
+ "status:refused": [
+  {
+   "row": 7196,
+   "name": "Affine.Simplex.acuteAngled_reindex_iff",
+   "module": "Mathlib.Geometry.Euclidean.Simplex",
+   "check": "elab_error",
+   "raw": "exact",
+   "tags": [],
+   "instance_flag": false
+  },
+  {
+   "row": 11243,
+   "name": "AlgebraicGeometry.Flat.isIso_of_surjective_of_mono",
+   "module": "Mathlib.AlgebraicGeometry.Morphisms.FlatMono",
+   "check": "elab_error",
+   "raw": "elab_error",
+   "tags": [],
+   "instance_flag": false
+  },
+  {
+   "row": 23051,
+   "name": "CategoryTheory.Abelian.SpectralObject.spectralSequenceHomologyData_right_homologyIso_eq_left_homologyIso",
+   "module": "Mathlib.Algebra.Homology.SpectralObject.SpectralSequence",
+   "check": "aux_proof_not_standalone",
+   "raw": "aux_proof_not_standalone",
+   "tags": [],
+   "instance_flag": false
+  },
+  {
+   "row": 52611,
+   "name": "CategoryTheory.associator_inv_apply_1_2",
+   "module": "Mathlib.CategoryTheory.Monoidal.Types.Basic",
+   "check": "elab_error",
+   "raw": "elab_error",
+   "tags": [],
+   "instance_flag": false
+  },
+  {
+   "row": 56833,
+   "name": "Coalgebra.TensorProduct.lid_toLinearEquiv",
+   "module": "Mathlib.RingTheory.Coalgebra.TensorProduct",
+   "check": "mismatch",
+   "raw": "mismatch",
+   "tags": [],
+   "instance_flag": false
+  },
+  {
+   "row": 100517,
+   "name": "HomologicalComplex.preservesColimitsOfShape_of_eval",
+   "module": "Mathlib.Algebra.Homology.HomologicalComplexLimits",
+   "check": "elab_error",
+   "raw": "elab_error",
+   "tags": [],
+   "instance_flag": false
+  },
+  {
+   "row": 187202,
+   "name": "SSet.stdSimplex.not_hasDimensionLT",
+   "module": "Mathlib.AlgebraicTopology.SimplicialSet.StdSimplex",
+   "check": "no_render",
+   "raw": null,
+   "tags": [],
+   "instance_flag": false
+  },
+  {
+   "row": 223997,
+   "name": "FermatLastTheoremForThreeGen.a_cube_b_cube_congr_one_or_neg_one",
+   "module": "Mathlib.NumberTheory.FLT.Three",
+   "check": "uses_local_notation",
+   "raw": null,
+   "tags": [
+    "uses_local_notation"
+   ],
+   "instance_flag": false
+  },
+  {
+   "row": 242162,
+   "name": "lp.inner_single_left",
+   "module": "Mathlib.Analysis.InnerProductSpace.l2Space",
+   "check": "uses_local_notation",
+   "raw": null,
+   "tags": [
+    "uses_local_notation"
+   ],
+   "instance_flag": false
+  },
+  {
+   "row": 246384,
+   "name": "norm_torusIntegral_le_of_norm_le_const",
+   "module": "Mathlib.MeasureTheory.Integral.TorusIntegral",
+   "check": "uses_local_notation",
+   "raw": null,
+   "tags": [
+    "uses_local_notation"
+   ],
+   "instance_flag": false
+  }
+ ],
+ "target_over_lt": [
+  {
+   "row": 16306,
+   "name": "Antitone.tendstoLocallyUniformly_of_forall_tendsto",
+   "module": "Mathlib.Topology.UniformSpace.Dini",
+   "lt": 135,
+   "stmt_level": 0,
+   "stmt_chars": 418
+  },
+  {
+   "row": 89970,
+   "name": "Finsupp.prod_option_index",
+   "module": "Mathlib.Data.Finsupp.Option",
+   "lt": 152,
+   "stmt_level": 0,
+   "stmt_chars": 390
+  },
+  {
+   "row": 119163,
+   "name": "LinearMap.coe_comp",
+   "module": "Mathlib.Algebra.Module.LinearMap.Defs",
+   "lt": 170,
+   "stmt_level": 0,
+   "stmt_chars": 426
+  },
+  {
+   "row": 139654,
+   "name": "MeasureTheory.submartingale_of_condExp_sub_nonneg_nat",
+   "module": "Mathlib.Probability.Martingale.Basic",
+   "lt": 277,
+   "stmt_level": 3,
+   "stmt_chars": 886
+  },
+  {
+   "row": 175796,
+   "name": "Profinite.NobelingProof.Products.evalFacProps",
+   "module": "Mathlib.Topology.Category.Profinite.Nobeling.Basic",
+   "lt": 336,
+   "stmt_level": 4,
+   "stmt_chars": 1181
+  },
+  {
+   "row": 177699,
+   "name": "Quotient.map₂'_mk''",
+   "module": "Mathlib.Data.Quot",
+   "lt": 134,
+   "stmt_level": 0,
+   "stmt_chars": 317
+  },
+  {
+   "row": 178957,
+   "name": "RatFunc.eq_C_of_minpolyX_coeff_eq_zero",
+   "module": "Mathlib.FieldTheory.RatFunc.IntermediateField",
+   "lt": 146,
+   "stmt_level": 3,
+   "stmt_chars": 564
+  },
+  {
+   "row": 186635,
+   "name": "SSet.Truncated.tensor_map_apply_snd",
+   "module": "Mathlib.AlgebraicTopology.SimplicialSet.Monoidal",
+   "lt": 248,
+   "stmt_level": 2,
+   "stmt_chars": 1086
+  },
+  {
+   "row": 191902,
+   "name": "Set.image2_iInter₂_subset_left",
+   "module": "Mathlib.Data.Set.Lattice.Image",
+   "lt": 135,
+   "stmt_level": 0,
+   "stmt_chars": 287
+  },
+  {
+   "row": 218518,
+   "name": "WeierstrassCurve.Jacobian.addX_of_Z_ne_zero",
+   "module": "Mathlib.AlgebraicGeometry.EllipticCurve.Jacobian.Formula",
+   "lt": 165,
+   "stmt_level": 0,
+   "stmt_chars": 635
+  }
+ ]
+}

@@ -1,0 +1,597 @@
+{
+ "what": "JUDGED: the 30 seeded side-by-side rows (out/sample30.json, seed 20261003, uniform over 193,195 matched pairs), read in out/side_by_side.txt. One entry per row. 'v5c_target_open' = the decoded TARGET uses a variable or instance the target does not bind (section `variable`s omitted). 'more_faithful' / 'more_readable' are the reader's verdicts for what a model reads (target/statement + proof + gold slots / depth-1 signatures).",
+ "rows": [
+  {
+   "n": 1,
+   "name": "Subalgebra.isIdempotentElem_toSubmodule",
+   "v5c_row": 17407,
+   "v5d_row": 202648,
+   "v5d_status": "ok",
+   "v5c_target_open": true,
+   "v5c_issues": [
+    "R A free, [CommSemiring R] [Semiring A] [Algebra R A] missing",
+    "slot Subalgebra bank form",
+    "6/8 slots with free variables (IsIdempotentElem M, le_antisymm a b, mul_one M ...)",
+    "S.toSubmodule field notation spelled"
+   ],
+   "v5d_issues": [
+    "CommSemiring and Semiring slots identical: (x₀ : Type u) : Type u"
+   ],
+   "more_faithful": "v5d",
+   "more_readable": "v5c target (author surface), v5d slots"
+  },
+  {
+   "n": 2,
+   "name": "DirectSum.mulHom_of_of",
+   "v5c_row": 20913,
+   "v5d_row": 71334,
+   "v5d_status": "ok",
+   "v5c_target_open": true,
+   "v5c_issues": [
+    "A ι free, 4 instance binders missing",
+    "slot DirectSum.mulHom = eaten-marker comment prose + @[reducible] + `def mulHom` (keyword and real name)",
+    "GMul.mul bank form"
+   ],
+   "v5d_issues": [
+    "Add and AddCommMonoid slots identical"
+   ],
+   "more_faithful": "v5d",
+   "more_readable": "v5c target, v5d slots"
+  },
+  {
+   "n": 3,
+   "name": "irreducible_or_factor",
+   "v5c_row": 23498,
+   "v5d_row": 238333,
+   "v5d_status": "ok",
+   "v5c_target_open": true,
+   "v5c_issues": [
+    "p M free, [Monoid M] missing",
+    "slot Irreducible shows fields WITH their /-- -/ docstrings",
+    "slot irreducible_iff carries `where mp hp := ...` proof text",
+    "2 bank forms"
+   ],
+   "v5d_issues": [
+    "IsUnit and Irreducible slots identical: {x₀ : Type u_1} [Monoid x₀] (x₁ : x₀) : Prop (v5c showed Irreducible's fields)"
+   ],
+   "more_faithful": "v5d",
+   "more_readable": "mixed"
+  },
+  {
+   "n": 4,
+   "name": "CategoryTheory.ShortComplex.LeftHomologyData.homologyIso_hom_comp_leftHomologyIso_inv",
+   "v5c_row": 29451,
+   "v5d_row": 48360,
+   "v5d_status": "ok",
+   "v5c_target_open": true,
+   "v5c_issues": [
+    "S C free, Category/HasZeroMorphisms/HasHomology missing",
+    "target has 0 pointers: every constant reached by field notation, spelled",
+    "4/6 slots bank form"
+   ],
+   "v5d_issues": [
+    "scoped `≫` printed as CategoryTheory.CategoryStruct.comp (...): statement 7 lines vs 1"
+   ],
+   "more_faithful": "v5d",
+   "more_readable": "v5c target"
+  },
+  {
+   "n": 5,
+   "name": "LieAlgebra.ad_eq_lmul_left_sub_lmul_right",
+   "v5c_row": 30979,
+   "v5d_row": 115965,
+   "v5d_status": "ok",
+   "v5c_target_open": true,
+   "v5c_issues": [
+    "R free, [CommRing R] missing",
+    "Ring, Algebra bank forms",
+    "Module.End slot has binders and no type",
+    "mulLeft/mulRight slots carry `where __ := ...` body",
+    "LieAlgebra.ad slot: L R free"
+   ],
+   "v5d_issues": [
+    "CommRing and Ring slots identical",
+    "author's ascription (ad R A : A → Module.End R A) printed as ⇑(LieAlgebra.ad x₀ x₁)"
+   ],
+   "more_faithful": "v5d",
+   "more_readable": "v5c target"
+  },
+  {
+   "n": 6,
+   "name": "RingEquiv.coe_trans",
+   "v5c_row": 44125,
+   "v5d_row": 183978,
+   "v5d_status": "ok",
+   "v5c_target_open": true,
+   "v5c_issues": [
+    "R S S' free, 6 instance binders missing",
+    "0 target pointers (e₁.trans field notation spelled)",
+    "rfl bank form"
+   ],
+   "v5d_issues": [
+    "Mul and Add slots identical"
+   ],
+   "more_faithful": "v5d",
+   "more_readable": "v5c target"
+  },
+  {
+   "n": 7,
+   "name": "AlgebraicGeometry.isCommMonObj_of_isProper_of_isIntegral_tensorObj_of_isAlgClosed",
+   "v5c_row": 48663,
+   "v5d_row": 14804,
+   "v5d_status": "ok",
+   "v5c_target_open": true,
+   "v5c_issues": [
+    "K free, [Field K] missing",
+    "PROOF carries three `--` comments",
+    "pattern `obtain rfl : c point = c₀` pointed at the rfl slot (P63)",
+    "slot pointEquivClosedPoint = 196 tokens of def body with tactic proofs",
+    "slot Over = ` (X : T)` (no type, T free)",
+    "slot Spec carries `where local_affine ...` body",
+    "IsIntegral class shows fields with `:= by infer_instance`"
+   ],
+   "v5d_issues": [
+    "statement prints `(G ⊗ G).left` as CategoryTheory.Over.left (CategoryTheory.MonoidalCategoryStruct.tensorObj x₁ x₁) while the proof keeps `x₁ ⊗ x₁`",
+    "a few signatures at higher rungs carry x_scmdb names / explicit universes (TopCat.coe_comp)"
+   ],
+   "more_faithful": "v5d",
+   "more_readable": "v5c target; v5d proof and slots"
+  },
+  {
+   "n": 8,
+   "name": "AlgebraicGeometry.IsIntegralHom.instMorphismRestrict",
+   "v5c_row": 49431,
+   "v5d_row": 11562,
+   "v5d_status": "not_written",
+   "v5c_target_open": true,
+   "v5c_issues": [
+    "X Y free",
+    "IsIntegralHom bank form"
+   ],
+   "v5d_issues": [
+    "Prop instance: sig render only, NO proof text: a view drops the row (v5c trains on it)"
+   ],
+   "more_faithful": "v5d statement; v5c is the only one with a proof",
+   "more_readable": "n/a"
+  },
+  {
+   "n": 9,
+   "name": "analyticOrderAt_pow",
+   "v5c_row": 53707,
+   "v5d_row": 225814,
+   "v5d_status": "ok",
+   "v5c_target_open": true,
+   "v5c_issues": [
+    "TARGET swallows the first equation arm `| 0 => by simp [⟦P2⟧] | n + 1 =>`; PROOF holds only the second arm",
+    "AnalyticAt slot `(f : E → F) (x : E)`: no type, 𝕜 missing",
+    "pow_add slot carries proof arms"
+   ],
+   "v5d_issues": [
+    "statement at rung L6 (pp.explicit; L0-L5 binder_info_mismatch): 57 lines of instance chains; 22 instance-plumbing constants become depth-1 slots (33 total)"
+   ],
+   "more_faithful": "v5d",
+   "more_readable": "v5c target (v5d statement unreadable)"
+  },
+  {
+   "n": 10,
+   "name": "Asymptotics.IsEquivalent.tendsto_atBot_iff",
+   "v5c_row": 53811,
+   "v5d_row": 17538,
+   "v5d_status": "ok",
+   "v5c_target_open": true,
+   "v5c_issues": [
+    "u v l β free, 3 instance binders missing",
+    "PROOF has 0 pointers: both lemmas reached by field notation, spelled, not in BASE",
+    "Tendsto slot has no type"
+   ],
+   "v5d_issues": [],
+   "more_faithful": "v5d",
+   "more_readable": "similar; v5d makes the two proof lemmas selectable slots"
+  },
+  {
+   "n": 11,
+   "name": "Action.neg_hom",
+   "v5c_row": 75150,
+   "v5d_row": 648,
+   "v5d_status": "ok",
+   "v5c_target_open": true,
+   "v5c_issues": [
+    "X Y (and V G) free, Preadditive missing",
+    "0 target pointers"
+   ],
+   "v5d_issues": [],
+   "more_faithful": "v5d",
+   "more_readable": "v5c target"
+  },
+  {
+   "n": 12,
+   "name": "CategoryTheory.ConcreteCategory.congr_arg",
+   "v5c_row": 76693,
+   "v5d_row": 26594,
+   "v5d_status": "ok",
+   "v5c_target_open": true,
+   "v5c_issues": [
+    "C free, Category/FunLike/ConcreteCategory missing",
+    "slot ToType = eaten-marker comment prose + `abbrev ToType` (keyword and real name), no type"
+   ],
+   "v5d_issues": [],
+   "more_faithful": "v5d",
+   "more_readable": "v5c target, v5d slots"
+  },
+  {
+   "n": 13,
+   "name": "IndepMatroid.ofFinitaryCardAugment_indep",
+   "v5c_row": 91730,
+   "v5d_row": 103936,
+   "v5d_status": "ok",
+   "v5c_target_open": true,
+   "v5c_issues": [
+    "α free",
+    "slot ofFinitaryCardAugment begins `def ofFinitaryCardAugment` (keyword and real name)",
+    "Set slot `(α : Type u)` no type"
+   ],
+   "v5d_issues": [],
+   "more_faithful": "v5d",
+   "more_readable": "v5d (types of the untyped binders made explicit)"
+  },
+  {
+   "n": 14,
+   "name": "SimpleGraph.union_eq_univ_of_forall_ncard_le",
+   "v5c_row": 94283,
+   "v5d_row": 199386,
+   "v5d_status": "ok",
+   "v5c_target_open": true,
+   "v5c_issues": [
+    "G V p₁ p₂ free, [G.LocallyFinite] missing",
+    "6 field-notation constants spelled (G.IsBipartiteWith, h₁.mem_of_adj, .mp ...)"
+   ],
+   "v5d_issues": [
+    "SimpleGraph and Set slots identical"
+   ],
+   "more_faithful": "v5d",
+   "more_readable": "v5c target"
+  },
+  {
+   "n": 15,
+   "name": "List.Ico.filter_le_of_le_bot",
+   "v5c_row": 104956,
+   "v5d_row": 121243,
+   "v5d_status": "ok",
+   "v5c_target_open": false,
+   "v5c_issues": [
+    "TARGET ends `:= ⟦P1⟧.2 fun k hk =>`: proof text in target, PROOF holds only the inner `by` block"
+   ],
+   "v5d_issues": [
+    "Decidable.decide written out in the statement"
+   ],
+   "more_faithful": "v5d",
+   "more_readable": "v5c target"
+  },
+  {
+   "n": 16,
+   "name": "Set.univ_set_of_isEmpty",
+   "v5c_row": 114899,
+   "v5d_row": 195365,
+   "v5d_status": "ok",
+   "v5c_target_open": true,
+   "v5c_issues": [
+    "α free",
+    "slot Set.eq_empty_of_isEmpty ends `:= by simpa using`",
+    "Set slot no type"
+   ],
+   "v5d_issues": [
+    "statement at L1: `Eq (α := Set (Set x₀)) Set.univ {∅}`"
+   ],
+   "more_faithful": "v5d",
+   "more_readable": "v5c target"
+  },
+  {
+   "n": 17,
+   "name": "MvPolynomial.eval_indicator_apply_eq_zero",
+   "v5c_row": 117654,
+   "v5d_row": 149748,
+   "v5d_status": "ok",
+   "v5c_target_open": true,
+   "v5c_issues": [
+    "σ K free, [Fintype K] [Fintype σ] [Field K] missing",
+    "slots map_pow (arms) and FiniteField.pow_card_sub_one_eq_one (`:= by calc ...`) carry proof text",
+    "6 bank forms"
+   ],
+   "v5d_issues": [],
+   "more_faithful": "v5d",
+   "more_readable": "v5c target, v5d slots"
+  },
+  {
+   "n": 18,
+   "name": "MeasureTheory.condExpL1_undef",
+   "v5c_row": 140952,
+   "v5d_row": 136751,
+   "v5d_status": "ok",
+   "v5c_target_open": true,
+   "v5c_issues": [
+    "α F' m m0 hm μ f free"
+   ],
+   "v5d_issues": [],
+   "more_faithful": "v5d",
+   "more_readable": "v5c target"
+  },
+  {
+   "n": 19,
+   "name": "MeasureTheory.setLIntegral_univ",
+   "v5c_row": 144864,
+   "v5d_row": 139495,
+   "v5d_status": "ok",
+   "v5c_target_open": true,
+   "v5c_issues": [
+    "α μ free",
+    "slot restrict_univ ends `:= ext fun s hs =>`"
+   ],
+   "v5d_issues": [],
+   "more_faithful": "v5d",
+   "more_readable": "similar"
+  },
+  {
+   "n": 20,
+   "name": "MeasureTheory.Measure.haar.prehaar_sup_le",
+   "v5c_row": 146644,
+   "v5d_row": 133826,
+   "v5d_status": "ok",
+   "v5c_target_open": true,
+   "v5c_issues": [
+    "G free, Group/TopologicalSpace/IsTopologicalGroup missing",
+    "PositiveCompacts and Compacts bank slots identical"
+   ],
+   "v5d_issues": [
+    "PositiveCompacts and Compacts slots identical; Group and TopologicalSpace identical"
+   ],
+   "more_faithful": "v5d",
+   "more_readable": "similar"
+  },
+  {
+   "n": 21,
+   "name": "FirstOrder.Language.PartialEquiv.symm_bijective",
+   "v5c_row": 150274,
+   "v5d_row": 91278,
+   "v5d_status": "ok",
+   "v5c_target_open": true,
+   "v5c_issues": [
+    "L M N free, Structure instances missing",
+    "slot symm carries `where dom := ... cod := ...` body",
+    "Function.Bijective slot no type"
+   ],
+   "v5d_issues": [
+    "statement at L1 with named argument (α := ...)"
+   ],
+   "more_faithful": "v5d",
+   "more_readable": "similar"
+  },
+  {
+   "n": 22,
+   "name": "Nat.pairwise_divisorsAntidiagonalList_fst",
+   "v5c_row": 151444,
+   "v5d_row": 154202,
+   "v5d_status": "ok",
+   "v5c_target_open": false,
+   "v5c_issues": [
+    "3 field-notation lemmas of the proof spelled (.pairwise, .filterMap, .right)",
+    "3 bank forms"
+   ],
+   "v5d_issues": [
+    "statement unfolds n.divisorsAntidiagonalList.Pairwise (·.fst < ·.fst) into List.Pairwise (fun x₁ x₂ ↦ Prod.fst x₁ < Prod.fst x₂) ..."
+   ],
+   "more_faithful": "v5d",
+   "more_readable": "v5c target"
+  },
+  {
+   "n": 23,
+   "name": "emultiplicity_pow_prime_pow_sub_pow_prime_pow",
+   "v5c_row": 153668,
+   "v5d_row": 231081,
+   "v5d_status": "ok",
+   "v5c_target_open": true,
+   "v5c_issues": [
+    "p x y R free AND the four hypotheses hp hp1 hxy hx the proof uses are absent: the target shown is not the theorem",
+    "pow_mul slot carries arms"
+   ],
+   "v5d_issues": [
+    "statement at L1 (named arg in Prime (M := x₀))"
+   ],
+   "more_faithful": "v5d (decisively)",
+   "more_readable": "v5d"
+  },
+  {
+   "n": 24,
+   "name": "Fin.finsetImage_succ_Ioc",
+   "v5c_row": 163266,
+   "v5d_row": 82125,
+   "v5d_status": "ok",
+   "v5c_target_open": true,
+   "v5c_issues": [
+    "n free",
+    "2 bank forms"
+   ],
+   "v5d_issues": [],
+   "more_faithful": "v5d",
+   "more_readable": "similar"
+  },
+  {
+   "n": 25,
+   "name": "FreeAbelianGroup.instFiniteInt",
+   "v5c_row": 176026,
+   "v5d_row": 92642,
+   "v5d_status": "not_written",
+   "v5c_target_open": true,
+   "v5c_issues": [
+    "σ free and [Finite σ] missing: the target shown is false as stated",
+    "FreeAbelianGroup slot `: Type u := Additive <| ... deriving Inhabited,`",
+    "equivFinsupp slot = structure body"
+   ],
+   "v5d_issues": [
+    "Prop instance: no proof text, a view drops it"
+   ],
+   "more_faithful": "v5d statement; only v5c has a proof",
+   "more_readable": "n/a"
+  },
+  {
+   "n": 26,
+   "name": "exists_isIdempotentElem_eq_of_ker_isNilpotent",
+   "v5c_row": 178642,
+   "v5d_row": 231939,
+   "v5d_status": "ok",
+   "v5c_target_open": true,
+   "v5c_issues": [
+    "R S f free, [Ring R] [Ring S] (f : R →+* S) missing"
+   ],
+   "v5d_issues": [],
+   "more_faithful": "v5d",
+   "more_readable": "similar"
+  },
+  {
+   "n": 27,
+   "name": "instIsIntegrallyClosedInSubtypeMemSubringToSubringIntegralClosure",
+   "v5c_row": 178769,
+   "v5d_row": 236665,
+   "v5d_status": "not_written",
+   "v5c_target_open": true,
+   "v5c_issues": [
+    "R A free",
+    "IsIntegrallyClosedIn slot: binders, no type",
+    "integralClosure slot = structure body"
+   ],
+   "v5d_issues": [
+    "Prop instance: no proof text"
+   ],
+   "more_faithful": "v5d statement; only v5c has a proof",
+   "more_readable": "n/a"
+  },
+  {
+   "n": 28,
+   "name": "Ring.ord_le_smul",
+   "v5c_row": 182349,
+   "v5d_row": 183643,
+   "v5d_status": "ok",
+   "v5c_target_open": true,
+   "v5c_issues": [
+    "R free, [CommRing R] missing",
+    "CommRing, Algebra bank forms"
+   ],
+   "v5d_issues": [],
+   "more_faithful": "v5d",
+   "more_readable": "similar"
+  },
+  {
+   "n": 29,
+   "name": "Tactic.ComputeAsymptotics.MultiseriesExpansion.Multiseries.FriendlyOperation.coind_comp_friend_left",
+   "v5c_row": 190334,
+   "v5d_row": 209495,
+   "v5d_status": "ok",
+   "v5c_target_open": false,
+   "v5c_issues": [
+    "slot destruct_eq_destruct_map begins `lemma destruct_eq_destruct_map` (keyword and real name)",
+    "2 bank forms"
+   ],
+   "v5d_issues": [
+    "statement at rung L5 (L0-L4 elab_error): ~55 lines, prints the internal matcher ...coind_comp_friend_left.match_1, which becomes a depth-1 slot with no render record: a view refuses the row (gold_unrenderable)"
+   ],
+   "more_faithful": "v5d (statement); view loses the row",
+   "more_readable": "v5c target"
+  },
+  {
+   "n": 30,
+   "name": "uniformity_eq_comap_nhds_one'",
+   "v5c_row": 193074,
+   "v5d_row": 253140,
+   "v5d_status": "ok",
+   "v5c_target_open": true,
+   "v5c_issues": [
+    "G free, Group/TopologicalSpace/IsTopologicalGroup missing",
+    "Filter.comap slot = structure body"
+   ],
+   "v5d_issues": [
+    "Group and TopologicalSpace slots identical"
+   ],
+   "more_faithful": "v5d",
+   "more_readable": "similar"
+  }
+ ],
+ "tally": {
+  "v5c_target_open_rows": 27,
+  "v5c_target_missing_a_hypothesis_the_proof_uses_or_needs": [
+   23,
+   25
+  ],
+  "v5c_target_carries_proof_text": [
+   9,
+   15
+  ],
+  "v5c_comment_text_any_stream": [
+   2,
+   3,
+   7,
+   12
+  ],
+  "v5c_slot_keyword_or_real_name_leak": [
+   2,
+   12,
+   13,
+   29
+  ],
+  "v5c_slot_body_or_proof_text": [
+   3,
+   5,
+   7,
+   9,
+   16,
+   17,
+   19,
+   21,
+   25,
+   27,
+   30
+  ],
+  "v5c_slot_without_type": [
+   5,
+   7,
+   9,
+   10,
+   13,
+   14,
+   16,
+   20,
+   21,
+   27
+  ],
+  "v5c_pattern_rfl_pointer": [
+   7
+  ],
+  "v5d_not_written_instances": [
+   8,
+   25,
+   27
+  ],
+  "v5d_statement_rung_L5_or_L6": [
+   9,
+   29
+  ],
+  "v5d_row_refused_by_view_gold_unrenderable": [
+   29
+  ],
+  "v5d_identical_slot_texts_in_row": [
+   1,
+   2,
+   3,
+   5,
+   6,
+   14,
+   20,
+   30
+  ],
+  "more_faithful_v5d": 30,
+  "more_readable": {
+   "v5c_target_or_mixed": 17,
+   "n/a": 3,
+   "similar": 8,
+   "v5d": 2
+  }
+ }
+}

@@ -1,0 +1,12 @@
+# row 69498  DFunLike.ext  [ok / alpha]  module Mathlib.Data.FunLike.Basic
+CHECK record: {"const": 164656, "err": "", "raw": "", "status": "alpha", "t": "check"}
+RENDER record form=stmt level=0 status=alpha tries=[[0, 'alpha']] err=''
+STMT len=136 ↑=0 @=0 ⋯=0 ✝=0 sorry=False «=0 _scmdb=False
+STMT-UNCOVERED identifiers: []
+STMT named instance binders: ['[x₃ : DFunLike x₀ x₁ x₂]']
+ALIGN src_lines=2 proof_lines=2 shifted_lines=0 renames={'h': 'h₀'}
+  renames not in `renamed` (header parameters): {'h': 'h₀'}
+  whitespace-only lines in proof: 0
+PROOF-UNCOVERED identifiers (0):
+OCC-NAME flagged (0) of 2 const occs:
+PREMISES 1; named by a proof occurrence 1; not named in the text: []

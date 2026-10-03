@@ -1,0 +1,244 @@
+================================================================================
+575 Mathlib.CategoryTheory.Action.Basic theorem at line 138 of 503
+      28 < @[expose] public section
+      33 < open CategoryTheory Limits
+      50 < namespace Action
+      70 < section
+      82 < end
+      95 < namespace Hom
+     118 < end Hom
+     182 > namespace FunctorCategoryEquivalence
+     224 > end FunctorCategoryEquivalence
+     226 > section
+     252 > end
+     254 > section Forget
+     318 > end Forget
+     423 > end Action
+     425 > namespace CategoryTheory.Functor
+     487 > end Functor
+     502 > end CategoryTheory
+   STMT: 'x₀ x₁} (x₅ : x₂ ⟶ x₃) (x₆ : x₃ ⟶ x₄) :\n  Action.Hom.hom (x₅ ≫ x₆) = Action.Hom.hom x₅ ≫ Action.Hom.hom x₆'
+================================================================================
+606 Mathlib.CategoryTheory.Action.Basic theorem at line 143 of 503
+      28 < @[expose] public section
+      33 < open CategoryTheory Limits
+      50 < namespace Action
+      70 < section
+      82 < end
+      95 < namespace Hom
+     118 < end Hom
+     182 > namespace FunctorCategoryEquivalence
+     224 > end FunctorCategoryEquivalence
+     226 > section
+     252 > end
+     254 > section Forget
+     318 > end Forget
+     423 > end Action
+     425 > namespace CategoryTheory.Functor
+     487 > end Functor
+     502 > end CategoryTheory
+   STMT: '₄ : x₂ ≅ x₃) :\n  Action.Hom.hom (CategoryTheory.Iso.hom x₄) ≫ Action.Hom.hom (CategoryTheory.Iso.inv x₄) =\n    𝟙 (Action'
+================================================================================
+1631 Mathlib.Algebra.Category.Grp.Biproducts theorem at line 71 of 130
+      18 < @[expose] public section
+      20 < open CategoryTheory Limits
+      24 < namespace AddCommGrpCat
+      77 > namespace HasLimit
+     111 > end HasLimit
+     129 > end AddCommGrpCat
+   STMT: ' CategoryTheory.Iso.inv (AddCommGrpCat.biprodIsoProd x₀ x₁) ≫\n      CategoryTheory.Limits.biprod.desc x₃ x₄ =\n    AddCom'
+================================================================================
+37099 Mathlib.CategoryTheory.Limits.Shapes.BinaryBiproducts theorem at line 552 of 1144
+      32 < @[expose] public section
+      34 < noncomputable section
+      38 < open CategoryTheory Functor Opposite
+      40 < namespace CategoryTheory.Limits
+     102 < namespace BinaryBicones
+     157 < end BinaryBicones
+     159 < namespace BinaryBicone
+     277 < end BinaryBicone
+     279 < namespace Bicone
+     318 < end Bicone
+     436 < section
+     461 < end
+     508 < section
+     520 < end
+     786 > section BiprodKernel
+     788 > section BinaryBicone
+     852 > end BinaryBicone
+     854 > section HasBinaryBiproduct
+     910 > section
+     947 > end
+     949 > end HasBinaryBiproduct
+     985 > end BiprodKernel
+     987 > section IsZero
+    1026 > end IsZero
+    1028 > section
+    1089 > end
+    1091 > end Limits
+    1093 > open CategoryTheory.Limits
+    1095 > section
+    1141 > end
+    1143 > end CategoryTheory
+   STMT: ' (x₅ : x₁ ⟶ x₃) :\n  CategoryTheory.Limits.biprod.lift x₄ x₅ ≫ CategoryTheory.Limits.biprod.fst = x₄'
+================================================================================
+37203 Mathlib.CategoryTheory.Preadditive.Biproducts theorem at line 214 of 1128
+      57 < @[expose] public section
+      60 < open CategoryTheory
+      62 < open CategoryTheory.Preadditive
+      64 < open CategoryTheory.Limits
+      66 < open CategoryTheory.Functor
+      68 < open CategoryTheory.Preadditive
+      72 < noncomputable section
+      74 < namespace CategoryTheory
+      78 < namespace Limits
+      80 < section Fintype
+     177 < end Fintype
+     179 < section Finite
+     199 < end Finite
+     210 < section HasBiproduct
+     254 > end HasBiproduct
+     256 > section HasFiniteBiproducts
+     283 > end HasFiniteBiproducts
+     448 > section
+     473 > section
+     493 > end
+     647 > end
+     649 > section
+     661 > end
+     663 > end Limits
+     665 > open CategoryTheory.Limits
+     667 > section
+     683 > end
+     685 > section
+     839 > end
+     870 > section Preadditive
+     875 > namespace Limits
+     877 > section Finite
+     894 > section
+     904 > end
+     969 > section
+     979 > end
+    1003 > end Finite
+    1018 > section
+    1028 > end
+    1090 > section
+    1100 > end
+    1123 > end Limits
+    1125 > end Preadditive
+    1127 > end CategoryTheory
+   STMT: ' x₂] :\n  ∑ x₃ : x₁, CategoryTheory.Limits.biproduct.π x₂ x₃ ≫ CategoryTheory.Limits.biproduct.ι x₂ x₃ =\n    𝟙 (⨁ x₂)'
+================================================================================
+11916 Mathlib.AlgebraicGeometry.GammaSpecAdjunction theorem at line 143 of 610
+      37 < @[expose] public section
+      42 < noncomputable section
+      48 < namespace AlgebraicGeometry
+      52 < open CategoryTheory
+      66 < namespace LocallyRingedSpace
+     285 > end LocallyRingedSpace
+     308 > namespace ΓSpec
+     453 > end ΓSpec
+     543 > section
+     594 > end
+     609 > end AlgebraicGeometry
+   STMT: 'eometry.LocallyRingedSpace.toΓSpecMapBasicOpen x₀ x₁))) :\n  CategoryTheory.CategoryStruct.comp\n        (CommRingCat.ofHo'
+================================================================================
+13956 Mathlib.AlgebraicGeometry.GammaSpecAdjunction theorem at line 459 of 610
+      37 < @[expose] public section
+      42 < noncomputable section
+      48 < namespace AlgebraicGeometry
+      52 < open CategoryTheory
+      66 < namespace LocallyRingedSpace
+     285 < end LocallyRingedSpace
+     308 < namespace ΓSpec
+     453 < end ΓSpec
+     543 > section
+     594 > end
+     609 > end AlgebraicGeometry
+   STMT: '{x₀ x₁ : AlgebraicGeometry.Scheme} (x₂ : x₀ ⟶ x₁) :\n  CategoryTheory.CategoryStruct.comp x₂ (AlgebraicGeometry.Sch'
+================================================================================
+22463 Mathlib.Algebra.Homology.DerivedCategory.Ext.ExactSequences theorem at line 183 of 317
+      22 < @[expose] public section
+      28 < namespace CategoryTheory
+      34 < namespace Abelian
+      36 < namespace Ext
+      38 < section CovariantSequence
+      79 < section
+     142 < end
+     177 < end CovariantSequence
+     179 < section ContravariantSequence
+     217 > section
+     275 > end
+     310 > end ContravariantSequence
+     312 > end Ext
+     314 > end Abelian
+     316 > end CategoryTheory
+   STMT: ') {x₅ : ℕ}\n  (x₆ : CategoryTheory.Abelian.Ext x₂ x₃ x₅) :\n  CategoryTheory.CategoryStruct.comp\n      (CategoryTheory.Fun'
+================================================================================
+24665 Mathlib.CategoryTheory.Bicategory.Adjunction.Mate theorem at line 639 of 744
+      47 < @[expose] public section
+      51 < namespace CategoryTheory
+      53 < namespace Bicategory
+      59 < namespace Adjunction
+     117 < end Adjunction
+     119 < section mateEquiv
+     121 < section
+     169 < end
+     171 < section
+     195 < end
+     197 < end mateEquiv
+     199 < section mateEquivVComp
+     252 < end mateEquivVComp
+     254 < section mateEquivHComp
+     294 < end mateEquivHComp
+     296 < section mateEquivSquareComp
+     305 < section leftAdjointSquare.comp
+     330 < end leftAdjointSquare.comp
+     332 < section rightAdjointSquare.comp
+     357 < end rightAdjointSquare.comp
+     378 < end mateEquivSquareComp
+     380 < section conjugateEquiv
+     382 < section
+     452 < end
+     461 < section
+     481 < end
+     525 < end conjugateEquiv
+     527 < section ConjugateComposition
+     564 < end ConjugateComposition
+     566 < section ConjugateIsomorphism
+     631 < end ConjugateIsomorphism
+     633 < section IteratedMateEquiv
+     664 > end IteratedMateEquiv
+     666 > section mateEquiv_conjugateEquiv_vcomp
+     702 > end mateEquiv_conjugateEquiv_vcomp
+     704 > section conjugateEquiv_mateEquiv_vcomp
+     739 > end conjugateEquiv_mateEquiv_vcomp
+     741 > end Bicategory
+     743 > end CategoryTheory
+   STMT: '(x₁₆ : CategoryTheory.Bicategory.Adjunction x₇ x₈)\n  (x₁₇ : CategoryTheory.CategoryStruct.comp x₅ x₁₁ ⟶ CategoryTheory.C'
+================================================================================
+27102 Mathlib.CategoryTheory.Dialectica.Monoidal theorem at line 183 of 206
+      18 < @[expose] public section
+      20 < noncomputable section
+      22 < namespace CategoryTheory
+      29 < namespace Dial
+     203 > end Dial
+     205 > end CategoryTheory
+   STMT: '.HasPullbacks x₀]\n  (x₁ x₂ x₃ : CategoryTheory.Dial x₀) :\n  CategoryTheory.CategoryStruct.comp\n      (CategoryTheory.Iso'
+================================================================================
+31958 Mathlib.CategoryTheory.Sites.ConcreteSheafification theorem at line 166 of 615
+      23 < @[expose] public section
+      26 < namespace CategoryTheory
+      28 < open CategoryTheory.Limits Opposite
+      35 < section
+      45 < end
+      47 < namespace Meq
+     128 < end Meq
+     130 < namespace GrothendieckTopology
+     132 < namespace Plus
+     142 < noncomputable section
+     431 > end
+     433 > end Plus
+     556 > end GrothendieckTopology
+     614 > end CategoryTheory
+   STMT: '{x₀ : Type u}\n  [CategoryTheory.Category x₀] {x₁ : Category'

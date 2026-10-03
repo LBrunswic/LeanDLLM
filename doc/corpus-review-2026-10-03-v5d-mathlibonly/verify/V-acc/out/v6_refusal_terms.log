@@ -1,0 +1,57 @@
+{
+ "sizes": {
+  "adaptation_note": 66,
+  "wrapper(attribute [..] in)": 128,
+  "ofNat_comparator(no_render, mismatch, no diff)": 42,
+  "rename_broken(raw accepted)": 91,
+  "mismatch": 4,
+  "capture(heuristic: head t with <ns>.t another constant)": 198,
+  "anon_binder(heuristic: (_ : P) before the colon)": 106,
+  "aux_proof_not_standalone": 107,
+  "self_recursive tag": 73
+ },
+ "elab_error_raw_fail": 869,
+ "within_raw_fail": {
+  "adaptation_note": 66,
+  "wrapper(attribute [..] in)": 124,
+  "ofNat_comparator(no_render, mismatch, no diff)": 0,
+  "rename_broken(raw accepted)": 0,
+  "mismatch": 0,
+  "capture(heuristic: head t with <ns>.t another constant)": 193,
+  "anon_binder(heuristic: (_ : P) before the colon)": 106,
+  "aux_proof_not_standalone": 0,
+  "self_recursive tag": 67
+ },
+ "pairwise_overlaps": {
+  "wrapper(attribute [..] in) & anon_binder(heuristic: (_ : P) before the colon)": 3,
+  "rename_broken(raw accepted) & capture(heuristic: head t with <ns>.t another constant)": 1,
+  "rename_broken(raw accepted) & self_recursive tag": 2,
+  "mismatch & capture(heuristic: head t with <ns>.t another constant)": 4,
+  "capture(heuristic: head t with <ns>.t another constant) & anon_binder(heuristic: (_ : P) before the colon)": 1,
+  "anon_binder(heuristic: (_ : P) before the colon) & self_recursive tag": 1
+ },
+ "union_of_seven_terms(my detectors, as sets)": 608,
+ "sum_of_seven_terms(my detectors)": 614,
+ "first_match_in_raw_fail(lane order, my detectors)": {
+  "adaptation_note": 66,
+  "wrapper(attribute [..] in)": 124,
+  "other": 318,
+  "capture(heuristic: head t with <ns>.t another constant)": 193,
+  "anon_binder(heuristic: (_ : P) before the colon)": 101,
+  "self_recursive tag": 67
+ },
+ "aux_missing_constant_kinds": {
+  "_auto_N": 80,
+  "private _simp_N": 23,
+  "private _proof_N": 2,
+  "congr_simp": 1,
+  "private _auto_N": 1
+ },
+ "no_render_stmt_status": {
+  "mismatch": 47,
+  "elab_error": 30,
+  "too_long": 72,
+  "binder_info_mismatch": 1
+ }
+}
+samples written

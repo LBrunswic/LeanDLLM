@@ -1,0 +1,97 @@
+====================================================================================================
+c=79 AEMeasurable.const_sup form=stmt level=0 status=alpha row=58
+{x₀ : Type u_1} [MeasurableSpace x₀] {x₁ : Type u_2}
+  {x₂ : MeasurableSpace x₁} {x₃ : MeasureTheory.Measure x₁} {x₄ : x₁ → x₀} [Max x₀]
+  [MeasurableSup x₀] (h₀ : AEMeasurable x₄ x₃) (x₅ : x₀) :
+  AEMeasurable (fun (x₆ : x₁) ↦ x₅ ⊔ x₄ x₆) x₃
+-- spans
+  [6,14) node      pos=20                                                  'Type u_1'
+  [17,35) node      pos=84                                                  'MeasurableSpace x₀'
+  [17,32) head      pos=336        MeasurableSpace                          'MeasurableSpace'
+  [43,51) node      pos=340                                                 'Type u_2'
+  [61,79) node      pos=1364                                                'MeasurableSpace x₁'
+  [61,76) head      pos=5456       MeasurableSpace                          'MeasurableSpace'
+  [87,111) node      pos=5460                                                'MeasureTheory.Measure x₁'
+  [87,108) head      pos=87360      MeasureTheory.Measure                    'MeasureTheory.Measure'
+  [119,126) node      pos=21844                                               'x₁ → x₀'
+  [129,135) node      pos=87380                                               'Max x₀'
+  [129,132) head      pos=349520     Max                                      'Max'
+  [140,156) node      pos=349524                                              'MeasurableSup x₀'
+  [140,153) head      pos=22369536   MeasurableSup                            'MeasurableSup'
+  [164,182) node      pos=1398100                                             'AEMeasurable x₄ x₃'
+  [164,176) head      pos=5726617600 AEMeasurable                             'AEMeasurable'
+  [198,242) node      pos=5592405                                             'AEMeasurable (fun (x₆ : x₁) ↦ x₅ ⊔ x₄ x₆) x₃'
+  [198,210) head      pos=22906490880 AEMeasurable                             'AEMeasurable'
+  [211,239) node      pos=89478481                                            '(fun (x₆ : x₁) ↦ x₅ ⊔ x₄ x₆)'
+  [228,238) node      pos=357913925                                           'x₅ ⊔ x₄ x₆'
+  [233,238) node      pos=1431655701                                          'x₄ x₆'
+-- locals [[1, 3, 0, [['s', 'x₀']], False], [33, 35, 0, [['s', 'x₀']], False], [38, 40, 1, [['s', 'x₁']], False], [56, 58, 2, [['s', 'x₂']], False], [77, 79, 1, [['s', 'x₁']], False], [82, 84, 3, [['s', 'x₃']], False], [109, 111, 1, [['s', 'x₁']], False], [114, 116, 4, [['s', 'x₄']], False], [119, 121, 1, [['s', 'x₁']], False], [124, 126, 0, [['s', 'x₀']], False], [133, 135, 0, [['s', 'x₀']], False], [154, 156, 0, [['s', 'x₀']], False], [159, 161, 5, [['s', 'h₀']], True], [177, 179, 4, [['s', 'x₄']], False], [180, 182, 3, [['s', 'x₃']], False], [185, 187, 6, [['s', 'x₅']], False], [190, 192, 0, [['s', 'x₀']], False], [217, 219, 7, [['s', 'x₆']], False], [222, 224, 1, [['s', 'x₁']], False], [228, 230, 6, [['s', 'x₅']], False], [233, 235, 4, [['s', 'x₄']], False], [236, 238, 7, [['s', 'x₆']], False], [240, 242, 3, [['s', 'x₃']], False]]
+====================================================================================================
+c=99 AEMeasurable.exists_ae_eq_range_subset form=stmt level=0 status=alpha_norm row=77
+{x₀ : Type u_2} {x₁ : Type u_3}
+  {x₂ : MeasurableSpace x₀} [MeasurableSpace x₁] {x₃ : x₀ → x₁} {x₄ : MeasureTheory.Measure x₀}
+  (h₀ : AEMeasurable x₃ x₄) {x₅ : Set x₁} (h₁ : ∀ᵐ (x₆ : x₀) ∂x₄, x₃ x₆ ∈ x₅)
+  (h₂ : Set.Nonempty x₅) : ∃ (x₇ : x₀ → x₁), Measurable x₇ ∧ Set.range x₇ ⊆ x₅ ∧ x₃ =ᵐ[x₄] x₇
+-- spans
+  [6,14) node      pos=20                                                  'Type u_2'
+  [22,30) node      pos=84                                                  'Type u_3'
+  [40,58) node      pos=340                                                 'MeasurableSpace x₀'
+  [40,55) head      pos=1360       MeasurableSpace                          'MeasurableSpace'
+  [61,79) node      pos=1364                                                'MeasurableSpace x₁'
+  [61,76) head      pos=5456       MeasurableSpace                          'MeasurableSpace'
+  [87,94) node      pos=5460                                                'x₀ → x₁'
+  [102,126) node      pos=21844                                               'MeasureTheory.Measure x₀'
+  [102,123) head      pos=349504     MeasureTheory.Measure                    'MeasureTheory.Measure'
+  [136,154) node      pos=87380                                               'AEMeasurable x₃ x₄'
+  [136,148) head      pos=357908480  AEMeasurable                             'AEMeasurable'
+  [162,168) node      pos=349524                                              'Set x₁'
+  [162,165) head      pos=1398096    Set                                      'Set'
+  [176,204) node      pos=1398100                                             '∀ᵐ (x₆ : x₀) ∂x₄, x₃ x₆ ∈ x₅'
+  [176,178) notation  pos=89478400   Filter.Eventually                        '∀ᵐ'
+  [189,190) notation  pos=89478400   Filter.Eventually                        '∂'
+  [192,193) notation  pos=89478400   Filter.Eventually                        ','
+  [194,199) node      pos=357913621                                           'x₃ x₆'
+  [200,201) notation  pos=91625886720 Membership.mem                           '∈'
+  [214,229) node      pos=5592404                                             'Set.Nonempty x₅'
+  [214,226) head      pos=89478464   Set.Nonempty                             'Set.Nonempty'
+  [233,299) node      pos=5592405                                             '∃ (x₇ : x₀ → x₁), Measurable x₇ ∧ Set.range x₇ ⊆ x₅ ∧ x₃ =ᵐ[x₄] x₇'
+  [241,248) node      pos=89478484                                            'x₀ → x₁'
+  [251,264) node      pos=1431655761                                          'Measurable x₇'
+  [251,261) head      pos=1466015499264 Measurable                               'Measurable'
+  [265,266) notation  pos=1431655760 And                                      '∧'
+  [267,284) node      pos=5726623057                                          'Set.range x₇ ⊆ x₅'
+  [267,279) node      pos=91625968913                                          'Set.range x₇'
+  [267,276) head      pos=5864062010432 Set.range                                'Set.range'
+  [285,286) notation  pos=5726623056 And                                      '∧'
+  [287,299) node      pos=1431655765                                          'x₃ =ᵐ[x₄] x₇'
+  [290,293) notation  pos=1466015503360 Filter.EventuallyEq                      '=ᵐ['
+  [295,296) notation  pos=1466015503360 Filter.EventuallyEq                      ']'
+-- locals [[1, 3, 0, [['s', 'x₀']], False], [17, 19, 1, [['s', 'x₁']], False], [35, 37, 2, [['s', 'x₂']], False], [56, 58, 0, [['s', 'x₀']], False], [77, 79, 1, [['s', 'x₁']], False], [82, 84, 3, [['s', 'x₃']], False], [87, 89, 0, [['s', 'x₀']], False], [92, 94, 1, [['s', 'x₁']], False], [97, 99, 4, [['s', 'x₄']], False], [124, 126, 0, [['s', 'x₀']], False], [131, 133, 5, [['s', 'h₀']], True], [149, 151, 3, [['s', 'x₃']], False], [152, 154, 4, [['s', 'x₄']], False], [157, 159, 6, [['s', 'x₅']], False], [166, 168, 1, [['s', 'x₁']], False], [171, 173, 7, [['s', 'h₁']], True], [180, 182, 8, [['s', 'x₆']], False], [185, 187, 0, [['s', 'x₀']], False], [190, 192, 4, [['s', 'x₄']], False], [194, 196, 3, [['s', 'x₃']], False], [197, 199, 8, [['s', 'x₆']], False], [202, 204, 6, [['s', 'x₅']], False], [209, 211, 9, [['s', 'h₂']], True], [227, 229, 6, [['s', 'x₅']], False], [236, 238, 10, [['s', 'x₇']], False], [241, 243, 0, [['s', 'x₀']], False], [246, 248, 1, [['s', 'x₁']], False], [262, 264, 10, [['s', 'x₇']], False], [277, 279, 10, [['s', 'x₇']], False], [282, 284, 6, [['s', 'x₅']], False], [287, 289, 3, [['s', 'x₃']], False], [293, 295, 4, [['s', 'x₄']], False], [297, 299, 10, [['s', 'x₇']], False]]
+====================================================================================================
+c=272 AList.lookupFinsupp_eq_zero_iff form=stmt level=0 status=alpha row=201
+{x₀ : Type u_1} {x₁ : Type u_2} [Zero x₁]
+  [DecidableEq x₀] {x₂ : AList fun (x₃ : x₀) ↦ x₁} {x₄ : x₀} :
+  (AList.lookupFinsupp x₂) x₄ = 0 ↔ x₄ ∉ x₂ ∨ 0 ∈ AList.lookup x₄ x₂
+-- spans
+  [6,14) node      pos=20                                                  'Type u_1'
+  [22,30) node      pos=84                                                  'Type u_2'
+  [33,40) node      pos=340                                                 'Zero x₁'
+  [33,37) head      pos=1360       Zero                                     'Zero'
+  [45,59) node      pos=1364                                                'DecidableEq x₀'
+  [45,56) head      pos=5456       DecidableEq                              'DecidableEq'
+  [67,91) node      pos=5460                                                'AList fun (x₃ : x₀) ↦ x₁'
+  [67,72) head      pos=87360      AList                                    'AList'
+  [73,91) node      pos=21841                                               'fun (x₃ : x₀) ↦ x₁'
+  [107,134) node      pos=5592337                                             '(AList.lookupFinsupp x₂) x₄'
+  [107,131) node      pos=89477393                                            '(AList.lookupFinsupp x₂)'
+  [108,127) head      pos=22906212608 AList.lookupFinsupp                      'AList.lookupFinsupp'
+  [135,136) notation  pos=22369344   Eq                                       '='
+  [137,138) node      pos=1398085                                             '0'
+  [139,140) notation  pos=349520     Iff                                      '↔'
+  [141,148) node      pos=1398097                                             'x₄ ∉ x₂'
+  [149,150) notation  pos=1398096    Or                                       '∨'
+  [151,152) node      pos=1398101                                             '0'
+  [153,154) notation  pos=357913600  Membership.mem                           '∈'
+  [155,173) node      pos=5592401                                             'AList.lookup x₄ x₂'
+  [155,167) head      pos=5726618624 AList.lookup                             'AList.lookup'
+-- locals [[1, 3, 0, [['s', 'x₀']], False], [17, 19, 1, [['s', 'x₁']], False], [38, 40, 1, [['s', 'x₁']], False], [57, 59, 0, [['s', 'x₀']], False], [62, 64, 2, [['s', 'x₂']], False], [78, 80, 3, [['s', 'x₃']], False], [83, 85, 0, [['s', 'x₀']], False], [89, 91, 1, [['s', 'x₁']], False], [94, 96, 4, [['s', 'x₄']], False], [99, 101, 0, [['s', 'x₀']], False], [128, 130, 2, [['s', 'x₂']], False], [132, 134, 4, [['s', 'x₄']], False], [141, 143, 4, [['s', 'x₄']], False], [146, 148, 2, [['s', 'x₂']], False], [168, 170, 4, [['s', 'x₄']], False], [171, 173, 2, [['s', 'x₂']], False]]

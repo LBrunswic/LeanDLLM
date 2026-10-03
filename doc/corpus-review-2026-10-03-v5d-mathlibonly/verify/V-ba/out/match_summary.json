@@ -1,0 +1,41 @@
+{
+ "v5c_mathlib_rows": 193253,
+ "v5c_keys": 193253,
+ "v5c_dup_keys": 0,
+ "v5d_rows": 254161,
+ "v5d_keys": 254161,
+ "v5d_dup_keys": 0,
+ "matched": 193195,
+ "v5c_unmatched": 58,
+ "v5d_unmatched": 60966,
+ "matched_by_v5d_status": {
+  "ok": 178070,
+  "not_written": 13722,
+  "refused": 1403
+ },
+ "matched_not_written": 13722,
+ "matched_not_written_instance_flag": 13681,
+ "matched_not_written_v5c_keyword": {
+  "instance": 13722
+ },
+ "all_v5d_instance_rows_by_status": {
+  "not_written": 16955,
+  "ok": 112,
+  "elab_failed": 1,
+  "refused": 1
+ },
+ "matched_refused_by_check": {
+  "elab_error": 912,
+  "uses_local_notation": 229,
+  "no_render": 146,
+  "mismatch": 1,
+  "aux_proof_not_standalone": 105,
+  "no_split": 10
+ },
+ "matched_refused_by_tags": {
+  "": 1082,
+  "uses_local_notation": 249,
+  "self_recursive": 66,
+  "uses_local_notation|self_recursive": 6
+ }
+}

@@ -1,0 +1,182 @@
+{
+ "n_ok_rows": 86,
+ "synthetic_refs_over_whole_tactic": {
+  "n_occ": 28,
+  "n_rows": 12,
+  "constants": [
+   [
+    "Bool.false",
+    5
+   ],
+   [
+    "Lean.Meta.Simp.Config.failIfUnchanged",
+    4
+   ],
+   [
+    "dite",
+    4
+   ],
+   [
+    "id",
+    2
+   ],
+   [
+    "Iff.rfl",
+    2
+   ],
+   [
+    "Option.some",
+    1
+   ],
+   [
+    "Lean.Meta.TransparencyMode.default",
+    1
+   ],
+   [
+    "Aesop.Options.introsTransparency?",
+    1
+   ],
+   [
+    "Bool.true",
+    1
+   ],
+   [
+    "Aesop.Options.terminal",
+    1
+   ],
+   [
+    "Filter.mp_mem",
+    1
+   ],
+   [
+    "Lean.Meta.DSimp.Config.zeta",
+    1
+   ],
+   [
+    "Set.mem_ofPred_eq",
+    1
+   ],
+   [
+    "Classical.or_iff_not_imp_left",
+    1
+   ],
+   [
+    "Iff.mpr",
+    1
+   ],
+   [
+    "GetElem.getElem",
+    1
+   ]
+  ],
+  "rows": {
+   "27102": [
+    "cat_disch"
+   ],
+   "59656": [
+    "simp_rw"
+   ],
+   "116523": [
+    "simp_rw"
+   ],
+   "129622": [
+    "by_cases"
+   ],
+   "139901": [
+    "by_cases"
+   ],
+   "140300": [
+    "filter_upwards",
+    "simp_rw"
+   ],
+   "166293": [
+    "rw",
+    "split_ifs",
+    "tauto"
+   ],
+   "177451": [
+    "x₃.vertices[x₇]"
+   ],
+   "178697": [
+    "by_cases"
+   ],
+   "214979": [
+    "simp_rw"
+   ],
+   "234781": [
+    "convert_to"
+   ],
+   "247141": [
+    "rw"
+   ]
+  }
+ },
+ "synthetic_refs_over_notation_or_constructor_syntax": 53,
+ "case_label_refs": {
+  "90837": [
+   [
+    "falsum",
+    "FirstOrder.Language.BoundedFormula.falsum"
+   ],
+   [
+    "equal",
+    "FirstOrder.Language.BoundedFormula.equal"
+   ],
+   [
+    "rel",
+    "FirstOrder.Language.BoundedFormula.rel"
+   ],
+   [
+    "imp",
+    "FirstOrder.Language.BoundedFormula.imp"
+   ],
+   [
+    "all",
+    "FirstOrder.Language.BoundedFormula.all"
+   ]
+  ],
+  "166293": [
+   [
+    "none",
+    "Option.none"
+   ],
+   [
+    "some",
+    "Option.some"
+   ],
+   [
+    "nil",
+    "List.nil"
+   ],
+   [
+    "cons",
+    "List.cons"
+   ]
+  ]
+ },
+ "kernel_premises": {
+  "total": 833,
+  "named_in_proof_text": 274,
+  "tactic_internal": 119,
+  "rows_majority_internal": [
+   [
+    24665,
+    "CategoryTheory.Bicategory.iterated_mateEquiv_conjugateEquiv",
+    29,
+    36
+   ],
+   [
+    59656,
+    "Complex.circleTransformDeriv_eq",
+    66,
+    79
+   ],
+   [
+    81871,
+    "Fin.castSucc_lt_or_lt_succ",
+    11,
+    20
+   ]
+  ]
+ }
+}

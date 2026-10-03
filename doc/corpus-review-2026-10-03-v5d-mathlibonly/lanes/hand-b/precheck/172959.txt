@@ -1,0 +1,11 @@
+# row 172959  ProbabilityTheory.IsMeasurableRatCDF.stieltjesFunction_nonneg  [ok / alpha]  module Mathlib.Probability.Kernel.Disintegration.MeasurableStieltjes
+CHECK record: {"const": 430438, "err": "", "raw": "", "status": "alpha", "t": "check"}
+RENDER record form=stmt level=3 status=alpha tries=[[0, 'elab_error'], [1, 'elab_error'], [2, 'elab_error'], [3, 'alpha']] err=''
+STMT len=247 ↑=1 @=0 ⋯=0 ✝=0 sorry=False «=0 _scmdb=False
+STMT-UNCOVERED identifiers: []
+ALIGN src_lines=2 proof_lines=2 shifted_lines=0 renames={'hf': 'h₀', 'a': 'x₂', 'r': 'x₃'}
+  renames not in `renamed` (header parameters): {'hf': 'h₀', 'a': 'x₂', 'r': 'x₃'}
+  whitespace-only lines in proof: 0
+PROOF-UNCOVERED identifiers (0):
+OCC-NAME flagged (0) of 1 const occs:
+PREMISES 1; named by a proof occurrence 1; not named in the text: []

@@ -1,0 +1,42 @@
+# row 27511  CategoryTheory.Equalizer.Presieve.isSheafFor_singleton_iff  [refused / aux_proof_not_standalone]  module Mathlib.CategoryTheory.Sites.EqualizerSheafCondition
+CHECK record: {"const": 70065, "err": "CategoryTheory.Equalizer.Presieve.isSheafFor_singleton_iff._proof_3: (kernel) unknown constant '_private.Mathlib.CategoryTheory.Sites.EqualizerSheafCondition.0.CategoryTheory.Equalizer.Presieve.isSheafFor_singleton_iff._simp_1'", "raw": "aux_proof_not_standalone", "status": "aux_proof_not_standalone", "t": "check", "tags": []}
+RENDER record form=stmt level=0 status=alpha_univ tries=[[0, 'alpha_univ']] err=''
+  render text: {x₀ : Type u}
+  [CategoryTheory.Category x₀] {x₁ : CategoryTheory.Functor x₀ᵒᵖ (Type u_1)} {x₂ x₃ : x₀}
+  {x₄ : x₂ ⟶ x₃} (x₅ : CategoryTheory.Limits.PullbackCone x₄ x₄)
+  (x₆ : CategoryTheory.Limits.IsLimit x₅) :
+  CategoryTheory.Presieve.IsSheafFor x₁ (CategoryTheory.Presieve.singleton x₄) ↔
+    Nonempty
+      (CategoryTheory.Limits.IsLimit
+        (CategoryTheory.Limits.Fork.ofι (CategoryTheory.Functor.map x₁ (Quiver.Hom.op x₄))
+          (CategoryTheory.Equalizer.Presieve.isSheafFor_singleton_iff._proof_3 x₅)))
+STMT len=519 ↑=0 @=0 ⋯=0 ✝=0 sorry=False «=0 _scmdb=False
+STMT-UNCOVERED identifiers: []
+ALIGN src_lines=8 proof_lines=8 shifted_lines=0 renames={'h': 'h₀', 'x': 'x₇', 'F': 'x₁', 'X': 'x₂', 'Z': 'x₈', 'C': 'x₀', 'p₁': 'x₉', 'p₂': 'x₁₀', 'f': 'x₄', 'c': 'x₅', 'H': 'h₁', 'hc': 'x₆'}
+  renames not in `renamed` (header parameters): {'F': 'x₁', 'X': 'x₂', 'C': 'x₀', 'f': 'x₄', 'c': 'x₅', 'hc': 'x₆'}
+  whitespace-only lines in proof: 0
+PROOF-UNCOVERED identifiers (2):
+   _@297  «Cone.IsLimit.lift_fst x₆ _ _ h₀, op_comp, Functor.m»
+   _@299  «ne.IsLimit.lift_fst x₆ _ _ h₀, op_comp, Functor.map»
+OCC-NAME flagged (19) of 29 const occs:
+   25-28 'obj' -> CategoryTheory.Functor.obj  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'\n  have h₀ (x₇ : x₁.obj (op x₂)) : (∀ {x₈ :'»
+   40-179 '(∀ {x₈ : x₀} (x₉ x₁₀ : x₈ ⟶ x₂),\n      x₉ ≫ x₄ = x₁₀ ≫ x₄ → x₁.map x₉.op x₇ = x₁.map x₁₀.op x₇) ↔ x₁.map x₅.fst.op x₇ = x₁.map x₅.snd.op x₇' -> Iff  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«': x₁.obj (op x₂)) : (∀ {x₈ : x₀} (x₉ x₁₀ : x₈ ⟶ x₂),\n      x₉ ≫ x₄ = x₁₀ ≫ x₄ → x₁.map x₉.op x₇ = x₁.map x₁₀.op x₇) ↔ x₁.map x₅.fst.op x₇ = x₁.map x₅.snd.op x₇ := by\n    refine ⟨f'»
+   63-70 'x₈ ⟶ x₂' -> Quiver.Hom  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«'{x₈ : x₀} (x₉ x₁₀ : x₈ ⟶ x₂),\n      x₉ ≫ x₄ = x'»
+   79-86 'x₉ ≫ x₄' -> CategoryTheory.CategoryStruct.comp  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«'₀ : x₈ ⟶ x₂),\n      x₉ ≫ x₄ = x₁₀ ≫ x₄ → x₁.map'»
+   89-97 'x₁₀ ≫ x₄' -> CategoryTheory.CategoryStruct.comp  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«'₂),\n      x₉ ≫ x₄ = x₁₀ ≫ x₄ → x₁.map x₉.op x₇ ='»
+   103-106 'map' -> CategoryTheory.Functor.map  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«' x₄ = x₁₀ ≫ x₄ → x₁.map x₉.op x₇ = x₁.map x'»
+   110-112 'op' -> Quiver.Hom.op  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'₁₀ ≫ x₄ → x₁.map x₉.op x₇ = x₁.map x₁₀.op '»
+   121-124 'map' -> CategoryTheory.Functor.map  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'₁.map x₉.op x₇ = x₁.map x₁₀.op x₇) ↔ x₁.map'»
+   129-131 'op' -> Quiver.Hom.op  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'.op x₇ = x₁.map x₁₀.op x₇) ↔ x₁.map x₅.fst'»
+   141-144 'map' -> CategoryTheory.Functor.map  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'map x₁₀.op x₇) ↔ x₁.map x₅.fst.op x₇ = x₁.m'»
+   148-151 'fst' -> CategoryTheory.Limits.PullbackCone.fst  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'.op x₇) ↔ x₁.map x₅.fst.op x₇ = x₁.map x₅.s'»
+   152-154 'op' -> Quiver.Hom.op  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'x₇) ↔ x₁.map x₅.fst.op x₇ = x₁.map x₅.snd.'»
+   163-166 'map' -> CategoryTheory.Functor.map  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'p x₅.fst.op x₇ = x₁.map x₅.snd.op x₇ := by\n'»
+   170-173 'snd' -> CategoryTheory.Limits.PullbackCone.snd  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'t.op x₇ = x₁.map x₅.snd.op x₇ := by\n    ref'»
+   174-176 'op' -> Quiver.Hom.op  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«' x₇ = x₁.map x₅.snd.op x₇ := by\n    refine'»
+   197-253 '⟨fun h₁ ↦ h₁ _ _ x₅.condition, fun h₁ x₈ x₉ x₁₀ h₀ ↦ ?_⟩' -> Iff.intro  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«'x₇ := by\n    refine ⟨fun h₁ ↦ h₁ _ _ x₅.condition, fun h₁ x₈ x₉ x₁₀ h₀ ↦ ?_⟩\n    rw [← PullbackC'»
+   217-226 'condition' -> CategoryTheory.Limits.PullbackCone.condition  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'⟨fun h₁ ↦ h₁ _ _ x₅.condition, fun h₁ x₈ x₉ x₁₀ h'»
+   475-487 'simp_rw [h₀]' -> Lean.Meta.Simp.Config.failIfUnchanged  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«'eafFor_singleton]\n  simp_rw [h₀]'»
+   475-487 'simp_rw [h₀]' -> Bool.false  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«'eafFor_singleton]\n  simp_rw [h₀]'»
+OVERLAPPING const occ spans: [((40, 179, 'Iff'), (63, 70, 'Quiver.Hom')), ((197, 253, 'Iff.intro'), (217, 226, 'CategoryTheory.Limits.PullbackCone.condition')), ((475, 487, 'Bool.false'), (475, 487, 'Lean.Meta.Simp.Config.failIfUnchanged'))]
+PREMISES 21; named by a proof occurrence 7; not named in the text: ['CategoryTheory.Limits.PullbackCone.IsLimit.lift_snd', 'CategoryTheory.types_congr_hom', 'Eq.refl', 'Eq.symm', 'Eq.trans', 'congr', 'congrArg', "congrFun'", 'eq_self', 'forall_congr', 'iff_self', 'implies_congr', 'of_eq_true', 'propext']

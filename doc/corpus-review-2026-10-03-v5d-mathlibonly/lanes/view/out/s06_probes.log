@@ -1,0 +1,30 @@
+[     3s] dataset 157996 anon id None
+[     9s] rows 5000
+[    12s] rows 10000
+[    17s] rows 15000
+[    22s] rows 20000
+[    24s] done {"bank_regex": 0.595708, "rest_begins_colon": 0.503354, "slot_len": 0.736448, "n_reference_tokens": 0.5, "role_is_premise": 0.737096, "in_slot_names": 0.760975, "cut_at_lp": 0.620385, "log_occurrence_freq": 0.905503} True
+	Command being timed: "systemd-run --user --scope -q -p MemoryMax=8G -p MemorySwapMax=0 nice -n 15 ionice -c2 -n7 env PYTHONNOUSERSITE=1 /home/maxbrain/miniconda3/envs/scmd/bin/python scripts/s06_probes.py"
+	User time (seconds): 25.30
+	System time (seconds): 0.91
+	Percent of CPU this job got: 103%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:25.33
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 1144152
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 40
+	Minor (reclaiming a frame) page faults: 460983
+	Voluntary context switches: 809
+	Involuntary context switches: 587
+	Swaps: 0
+	File system inputs: 217840
+	File system outputs: 16
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+rc 0

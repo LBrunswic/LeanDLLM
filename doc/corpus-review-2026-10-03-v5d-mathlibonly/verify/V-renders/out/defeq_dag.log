@@ -1,0 +1,18 @@
+type_refs 10724635
+dag ready
+rnd06 done
+defeq 0
+defeq 2000
+defeq 4000
+defeq 6000
+defeq 8000
+defeq 10000
+defeq 12000
+defeq 14000
+defeq 16000
+defeq 18000
+defeq 20000
+defeq 22000
+{"n_stmt_mismatch": 47, "n_stmt_nodiff": 42, "n_stmt_nodiff_with_mdata": 42, "n_stmt_diff_with_mdata": 0, "defeq_inst_stmt_with_mdata": {"false": 6452, "true": 389}, "alpha_stmt_sample2000_with_mdata": {"false": 1999, "true": 1}}
+{"sig|n": 15964, "sig|H": 2144, "sig|heads_omitted": 2800, "stmt|n": 6841, "stmt|H": 2078, "stmt|heads_omitted": 1891} {"n": 3000, "H": 398, "heads_omitted": 235}
+55.53 s 5530276 KB

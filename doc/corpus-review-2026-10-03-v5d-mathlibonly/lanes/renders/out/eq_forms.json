@@ -1,0 +1,128 @@
+{
+ "sig|L0": {
+  "n": 129120,
+  "eq_infix": 28278,
+  "eq_prefix": 2,
+  "add_infix": 6882,
+  "add_prefix": 2,
+  "mem_infix": 5878,
+  "mem_prefix": 0
+ },
+ "sig|L1": {
+  "n": 26382,
+  "eq_infix": 7739,
+  "eq_prefix": 3959,
+  "add_infix": 4295,
+  "add_prefix": 231,
+  "mem_infix": 973,
+  "mem_prefix": 214
+ },
+ "sig|L2": {
+  "n": 3612,
+  "eq_infix": 0,
+  "eq_prefix": 744,
+  "add_infix": 2484,
+  "add_prefix": 132,
+  "mem_infix": 0,
+  "mem_prefix": 52
+ },
+ "sig|L3": {
+  "n": 3331,
+  "eq_infix": 0,
+  "eq_prefix": 2071,
+  "add_infix": 2186,
+  "add_prefix": 231,
+  "mem_infix": 26,
+  "mem_prefix": 300
+ },
+ "sig|L4": {
+  "n": 823,
+  "eq_infix": 0,
+  "eq_prefix": 615,
+  "add_infix": 656,
+  "add_prefix": 81,
+  "mem_infix": 5,
+  "mem_prefix": 98
+ },
+ "sig|L5": {
+  "n": 619,
+  "eq_infix": 0,
+  "eq_prefix": 421,
+  "add_infix": 529,
+  "add_prefix": 73,
+  "mem_infix": 0,
+  "mem_prefix": 245
+ },
+ "sig|L6": {
+  "n": 6923,
+  "eq_infix": 0,
+  "eq_prefix": 5967,
+  "add_infix": 5768,
+  "add_prefix": 306,
+  "mem_infix": 2,
+  "mem_prefix": 219
+ },
+ "stmt|L0": {
+  "n": 155916,
+  "eq_infix": 66325,
+  "eq_prefix": 1,
+  "add_infix": 12225,
+  "add_prefix": 4,
+  "mem_infix": 21194,
+  "mem_prefix": 1
+ },
+ "stmt|L1": {
+  "n": 16123,
+  "eq_infix": 3155,
+  "eq_prefix": 4450,
+  "add_infix": 3596,
+  "add_prefix": 140,
+  "mem_infix": 1115,
+  "mem_prefix": 392
+ },
+ "stmt|L2": {
+  "n": 1246,
+  "eq_infix": 0,
+  "eq_prefix": 679,
+  "add_infix": 860,
+  "add_prefix": 183,
+  "mem_infix": 12,
+  "mem_prefix": 108
+ },
+ "stmt|L3": {
+  "n": 10857,
+  "eq_infix": 0,
+  "eq_prefix": 7647,
+  "add_infix": 6924,
+  "add_prefix": 686,
+  "mem_infix": 121,
+  "mem_prefix": 1163
+ },
+ "stmt|L4": {
+  "n": 1051,
+  "eq_infix": 0,
+  "eq_prefix": 929,
+  "add_infix": 927,
+  "add_prefix": 54,
+  "mem_infix": 4,
+  "mem_prefix": 183
+ },
+ "stmt|L5": {
+  "n": 450,
+  "eq_infix": 0,
+  "eq_prefix": 218,
+  "add_infix": 313,
+  "add_prefix": 25,
+  "mem_infix": 0,
+  "mem_prefix": 193
+ },
+ "stmt|L6": {
+  "n": 1030,
+  "eq_infix": 0,
+  "eq_prefix": 813,
+  "add_infix": 873,
+  "add_prefix": 55,
+  "mem_infix": 6,
+  "mem_prefix": 116
+ }
+}

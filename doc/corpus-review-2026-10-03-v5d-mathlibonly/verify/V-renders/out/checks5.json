@@ -1,0 +1,59 @@
+{
+ "Group.mk": [
+  [
+   0,
+   "defeq_inst"
+  ],
+  "{x₀ : Type u} [x₁ : DivInvMonoid x₀] (h₀ : ∀ (x₂ : x₀), x₂⁻¹ * x₂ = 1) : Group x₀"
+ ],
+ "527523": [
+  "Submodule.bot_orthogonal_eq_top",
+  [
+   [
+    1,
+    "alpha"
+   ],
+   "{x₀ : Type u_1} {x₁ : Type u_2} [RCLike x₀]\n  [NormedAddCommGroup x₁] [InnerProductSpace x₀ x₁] : Eq.{u_2 + 1} (α := Submodule x₀ x₁) ⊥ᗮ ⊤"
+  ]
+ ],
+ "732133": [
+  "locallyConvexSpace_iff_exists_convex_subset_zero",
+  [
+   [
+    2,
+    "alpha"
+   ],
+   "(x₀ : Type u_1) (x₁ : Type u_2)\n  [Semiring.{u_1} x₀] [PartialOrder.{u_1} x₀] [AddCommGroup.{u_2} x₁] [Module.{u_1, u_2} x₀ x₁]\n  [TopologicalSpace.{u_2} x₁] [IsTopologicalAddGroup.{u_2} x₁] :\n  LocallyConvexSpace.{u_1, u_2} x₀ x₁ ↔\n    ∀ (x₂ : Set.{u_2} x₁),\n      Membership.mem.{u_2, u_2} (nhds.{u"
+  ]
+ ],
+ "412493": [
+  "PSet.notMem_empty",
+  [
+   [
+    5,
+    "alpha"
+   ],
+   "(x₀ : PSet.{u}) :\n  Not (Membership.mem.{u + 1, u + 1} (γ := PSet.{u}) EmptyCollection.emptyCollection.{u + 1} x₀)"
+  ]
+ ],
+ "zero_lt_four": [
+  [
+   3,
+   "alpha"
+  ],
+  "{x₀ : Type u_1} [AddMonoidWithOne.{u_1} x₀] [PartialOrder.{u_1} x₀]\n  [ZeroLEOneClass.{u_1} x₀] [NeZero.{u_1} (1 : x₀)] [AddLeftMono.{u_1} x₀] :\n  LT.lt.{u_1} (0 : x₀) (4 : x₀)"
+ ],
+ "row19022": [
+  [
+   "ok",
+   49663,
+   "defeq_inst"
+  ],
+  "BooleanSubalgebra.coe_top"
+ ],
+ "classA_n": 75,
+ "ok_rows_citing_classA": 84,
+ "classA_own_ok_rows_by_check": {
+  "defeq_inst": 65
+ }
+}

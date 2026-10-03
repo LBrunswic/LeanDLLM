@@ -1,0 +1,46 @@
+# row 125852  Matrix.BlockTriangular.det  [ok / alpha]  module Mathlib.LinearAlgebra.Matrix.Block
+CHECK record: {"const": 342785, "err": "", "raw": "", "status": "alpha", "t": "check"}
+RENDER record form=stmt level=0 status=alpha tries=[[0, 'alpha']] err=''
+STMT len=300 ↑=0 @=0 ⋯=0 ✝=0 sorry=False «=0 _scmdb=False
+STMT-UNCOVERED identifiers: []
+ALIGN src_lines=31 proof_lines=31 shifted_lines=0 renames={'hs': 'x₆', 'α': 'x₀', 'b': 'x₄', 'M': 'x₃', 'a': 'x₇', 's': 'x₈', 'm': 'x₁', 'ih': 'h₁', 'k': 'x₉', 'i': 'x₁₀', "b'": 'x₁₁', "h'": 'h₂', 'hM': 'h₀', "hb'": 'h₃', 'l': 'x₁₂', 'hl': 'h₄', 'he': 'x₁₃', 'hc': 'h₅', 'hi': 'h₆', 'j': 'x₁₄', 'hj': 'h₇'}
+  renames not in `renamed` (header parameters): {'α': 'x₀', 'b': 'x₄', 'M': 'x₃', 'm': 'x₁', 'hM': 'h₀'}
+  whitespace-only lines in proof: 0
+PROOF-UNCOVERED identifiers (14):
+   _@123  «₇).det by⏎    exact this _ rfl⏎  intro x₈ x₆⏎  indu»
+   H@209  «n generalizing x₁ with | H x₈ h₁ =>⏎  subst x₆⏎  ca»
+   _@325  «ax' (univ_nonempty.image _)⏎  rw [twoBlockTriangula»
+   _@540  «rod_insert (notMem_erase _ _)]⏎    refine congr_arg»
+   _@542  «d_insert (notMem_erase _ _)]⏎    refine congr_arg _»
+   _@567  «_)]⏎    refine congr_arg _ ?_⏎    let x₁₁ := fun x₁»
+   convert!@793(tactic-start)
+   _@856  «e_erase x₉ x₄⏎    rw [h₁ _ (max'_mem _ _) h₂ h₃]⏎  »
+   _@868  «₄⏎    rw [h₁ _ (max'_mem _ _) h₂ h₃]⏎    refine Fin»
+   _@870  «    rw [h₁ _ (max'_mem _ _) h₂ h₃]⏎    refine Finse»
+   _@1289  «    apply lt_of_le_of_ne _ h₇⏎    exact Finset.le_m»
+   _@1335  «.le_max' (univ.image x₄) _ (mem_image_of_mem _ (mem»
+   _@1355  « x₄) _ (mem_image_of_mem _ (mem_univ _))»
+   _@1367  «image_of_mem _ (mem_univ _))»
+OCC-NAME flagged (20) of 55 const occs:
+   40-45 'image' -> Finset.image  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'₆ : Finset x₀, univ.image x₄ = x₆ → x₃.det = '»
+   59-62 'det' -> Matrix.det  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'.image x₄ = x₆ → x₃.det = ∏ x₇ ∈ x₆, (x₃.to'»
+   65-104 '∏ x₇ ∈ x₆, (x₃.toSquareBlock x₄ x₇).det' -> Finset.prod  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«' x₄ = x₆ → x₃.det = ∏ x₇ ∈ x₆, (x₃.toSquareBlock x₄ x₇).det by\n    exact this _'»
+   80-93 'toSquareBlock' -> Matrix.toSquareBlock  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'et = ∏ x₇ ∈ x₆, (x₃.toSquareBlock x₄ x₇).det by\n    e'»
+   101-104 'det' -> Matrix.det  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'oSquareBlock x₄ x₇).det by\n    exact this _'»
+   289-294 'image' -> Finset.image  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«"p\n  let x₉ := (univ.image x₄).max' (univ_none"»
+   299-303 "max'" -> Finset.max'  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«" := (univ.image x₄).max' (univ_nonempty.imag"»
+   319-324 'image' -> Finset.Nonempty.image  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«"max' (univ_nonempty.image _)\n  rw [twoBlockTr"»
+   401-406 'image' -> Finset.image  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'x₉]\n  · have : univ.image x₄ = insert x₉ ((un'»
+   429-434 'image' -> Finset.image  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«' = insert x₉ ((univ.image x₄).erase x₉) := by'»
+   439-444 'erase' -> Finset.erase  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'x₉ ((univ.image x₄).erase x₉) := by\n      rw '»
+   597-617 '{ x₇ // x₄ x₇ ≠ x₉ }' -> Subtype  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«'et x₁₁ := fun x₁₀ : { x₇ // x₄ x₇ ≠ x₉ } => x₄ ↑x₁₀\n    have'»
+   663-680 'toSquareBlockProp' -> Matrix.toSquareBlockProp  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'BlockTriangular (x₃.toSquareBlockProp fun x₁₀ => x₄ x₁₀ ≠'»
+   715-724 'submatrix' -> Matrix.BlockTriangular.submatrix  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'x₁₀ ≠ x₉) x₁₁ := h₀.submatrix\n    have h₃ : image'»
+   772-777 'erase' -> Finset.erase  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'v = (image x₄ univ).erase x₉ := by\n      conv'»
+   944-990 '{ x₇ // x₁₁ x₇ = x₁₂ } ≃ { x₇ // x₄ x₇ = x₁₂ }' -> Equiv  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«'=> ?_\n    let x₁₃ : { x₇ // x₁₁ x₇ = x₁₂ } ≃ { x₇ // x₄ x₇ = x₁₂ } :=\n      haveI h₅ :'»
+   944-966 '{ x₇ // x₁₁ x₇ = x₁₂ }' -> Subtype  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«'=> ?_\n    let x₁₃ : { x₇ // x₁₁ x₇ = x₁₂ } ≃ { x₇ // x₄ x₇ = x'»
+   969-990 '{ x₇ // x₄ x₇ = x₁₂ }' -> Subtype  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«'// x₁₁ x₇ = x₁₂ } ≃ { x₇ // x₄ x₇ = x₁₂ } :=\n      haveI h₅ :'»
+   1201-1205 'symm' -> Equiv.symm  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'et_reindex_self x₁₃.symm]\n    rfl\n  · intro '»
+   1325-1330 'image' -> Finset.image  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«"inset.le_max' (univ.image x₄) _ (mem_image_of"»
+OVERLAPPING const occ spans: [((65, 104, 'Finset.prod'), (80, 93, 'Matrix.toSquareBlock')), ((944, 966, 'Subtype'), (944, 990, 'Equiv')), ((944, 990, 'Equiv'), (969, 990, 'Subtype'))]
+PREMISES 37; named by a proof occurrence 22; not named in the text: ['Eq.refl', 'Eq.symm', 'Eq.trans', 'Finset.prod_const_one', 'Finset.univ_eq_empty', 'Matrix.coe_det_isEmpty', 'Or.casesOn', 'Or.inl', 'Or.inr', 'congr', 'congrArg', 'congrFun', 'eq_self', 'funext', 'of_eq_true']

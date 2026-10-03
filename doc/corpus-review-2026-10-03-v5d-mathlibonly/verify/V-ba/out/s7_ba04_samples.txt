@@ -1,0 +1,802 @@
+
+######## case (25)
+
+--- row 14848 AlgebraicGeometry.isIso_pushoutSection_of_iSup_eq | const CategoryTheory.Pairwise.single [leading_dot/term] | construct fun | head: NatIso.ofComponents (fun |
+image_iSup, h, hUY])).hom
+  -- `Γ(X ×ₛ T, U ∩ Uₜ)` as a (limit) cone over the bottom diagram.
+  let c' : Cone (D.op ⋙ G.op ⋙ Y.presheaf) := Y.presheaf.mapCone c'₀.op
+  let hc' : IsLimit c' := by
+    letI e : D ⋙ G ≅ Pairwise.diagram fun i ↦ g ⁻¹ᵁ VX i ⊓ iY ⁻¹ᵁ UT :=
+      NatIso.ofComponents (fun | ⟦.single⟧ i => .refl _ | .pair i j => eqToIso (by
+        dsimp [D, G]; rw [Scheme.Hom.preimage_inf, inf_inf_distrib_right]))
+   
+
+--- row 197679 SimpleGraph.Walk.edges_cycleBypass_sublist_edges | const SimpleGraph.Walk.cons [leading_dot/term] | construct equation | head: 
+| .nil => .refl _
+  | ⟦.cons⟧ _ w => w.edges_bypass_sublist_edges.cons_cons _
+
+lemma edges_cycleBypass_subset_edges (w : G.Walk v v) : w.cycleBypass.
+
+--- row 222508 Equiv.Perm.zpow_aux | const Int.negSucc [term/term] | construct equation | head: 
+| Int.ofNat _ => pow_aux hf
+  | ⟦Int.negSucc⟧ n => by
+    rw [zpow_negSucc]
+    exact pow_aux (inv_aux.1 hf)
+
+set_option backward.privateInPublic true in
+set_option 
+
+--- row 153281 Nat.factorial_pos | const Nat.succ [term/term] | construct equation | head: 
+| 0 => Nat.zero_lt_one
+  | ⟦succ⟧ n => Nat.mul_pos (succ_pos _) (factorial_pos n)
+
+theorem factorial_ne_zero (n : ℕ) : n ! ≠ 0 :=
+  ne_of_gt (factorial_p
+
+--- row 69648 Dense.exists_countable_dense_subset_no_bot_top | const IsBot [term/term] | construct rcases | head: rcases hs.exists_countable_dense_subset with ⟨t, hts, htc, htd⟩
+:= by
+  rcases hs.exists_countable_dense_subset with ⟨t, hts, htc, htd⟩
+  refine ⟨t \ ({ x | ⟦IsBot⟧ x } ∪ { x | IsTop x }), ?_, ?_, ?_, fun x hx => ?_, fun x hx => ?_⟩
+  · exact sdiff_subset.trans hts
+  · exact htc.mono
+
+--- row 162109 Ordnode.Bounded.mono_right | const Ordnode.node [term/term] | construct equation | head: 
+| nil, none, _ => ⟨⟩
+  | nil, some _, h => lt_of_lt_of_le h xy
+  | ⟦node⟧ _ _ _ _, _o, ⟨ol, or⟩ => ⟨ol, or.mono_right xy⟩
+
+theorem Bounded.to_lt : ∀ {t : Ordnode α} {x y : α}, Bounded t x y → x
+
+--- row 224656 Metric.eq_of_glueDist_eq_zero | const Sum.inl [leading_dot/term] | construct equation | head: 
+| ⟦.inl⟧ x, .inl y, h => by rw [eq_of_dist_eq_zero h]
+  | .inl x, .inr y, h => by exfalso; linarith [le_glueDist_inl_inr Φ Ψ ε x
+
+--- row 162223 Ordnode.dual_eraseMin | const Ordnode.node [term/term] | construct equation | head: 
+| nil => rfl
+  | node _ nil _ _ => rfl
+  | ⟦node⟧ _ (node sz l' y r') x r => by
+    rw [eraseMin, dual_balanceR, dual_eraseMin (node sz l' y r'), dual, dual, dual, erase
+
+--- row 56933 CochainComplex.ConnectData.shape | const Int.negSucc [leading_dot/term] | construct match | head: match n, m with
+:=
+  match n, m with
+  | .ofNat n, .ofNat m => L.shape _ _ (by simp at hnm ⊢; lia)
+  | ⟦.negSucc⟧ n, .negSucc m => by
+    simpa only [d_negSucc] using! K.shape n m (by simp at hnm ⊢; lia)
+  | .negSucc 0, .ofNat 0 => b
+
+--- row 197958 SimpleGraph.Walk.ofBoxProdRight_boxProdRight | const SimpleGraph.Walk.cons' [term/term] | construct equation | head: 
+| nil => rfl
+  | ⟦cons'⟧ x y z h w => by
+    rw [Walk.boxProdRight, map_cons, ofBoxProdRight, Or.by_cases, dif_pos, ←
+      Walk.boxProdRight]
+ 
+
+--- row 170468 PosNum.cast_to_nat | const PosNum.bit1 [term/term] | construct equation | head: 
+| 1 => Nat.cast_one
+  | bit0 p => by dsimp; rw [Nat.cast_add, p.cast_to_nat]
+  | ⟦bit1⟧ p => by dsimp; rw [Nat.cast_add, Nat.cast_add, Nat.cast_one, p.cast_to_nat]
+
+@[norm_cast]
+theorem to_nat_to_int (n : Po
+
+--- row 162197 Ordnode.all_dual | const Ordnode.node [term/term] | construct equation | head: 
+| nil => Iff.rfl
+  | ⟦node⟧ _ _l _x _r =>
+    ⟨fun ⟨hr, hx, hl⟩ => ⟨all_dual.1 hl, hx, all_dual.1 hr⟩, fun ⟨hl, hx, hr⟩ =>
+      ⟨all_dual.2 hr, hx
+
+--- row 224659 Metric.glueDist_triangle | const Sum.inl [leading_dot/term] | construct equation | head: 
+| ⟦.inl⟧ _, .inl _, .inl _ => dist_triangle _ _ _
+  | .inr _, .inr _, .inr _ => dist_triangle _ _ _
+  | .inr x, .inl y, .inl z =
+
+--- row 18074 AugmentedSimplexCategory.inl_comp_tensorHom | const CategoryTheory.WithInitial.star [leading_dot/term] | construct match | head: match x₁, y₁, x₂, y₂, f₁, f₂ with
+, Fin.cast_inj]
+    conv_lhs =>
+      change Fin.addCases
+        (fun i ↦ Fin.castAdd (y₂.len + 1) (f₁.toOrderHom i))
+        (fun i ↦ Fin.natAdd (y₁.len + 1) (f₂.toOrderHom i))
+        (Fin.castAdd (x₂.len + 1) i)
+      rw [Fin.addCases_left]
+    rfl
+  | _, _, .star, _, f₁, f₂ => by cat_disch
+  | ⟦.star⟧, _, _, _, _, _ => rfl
+
+set_option backward.defeqAttrib.useBackward true in
+@[reassoc (attr := simp)]
+lemma inr_comp_ten
+
+--- row 2123 AddConstMapClass.map_add_zsmul | const Int.negSucc [leading_dot/term] | construct equation | head: 
+| (n : ℕ) => by simp
+  | ⟦.negSucc⟧ n => by simp [← sub_eq_add_neg]
+
+@[scoped simp]
+theorem map_zsmul_const [AddGroup G] [AddGroup H] [AddConstMapClass F G
+
+--- row 201461 Stream'.append_append_stream | const List.cons [term/term] | construct equation | head: 
+| [], _, _ => rfl
+  | ⟦List.cons⟧ a l₁, l₂, s => by
+    rw [List.cons_append, cons_append_stream, cons_append_stream, append_append_stream l₁]
+
+lemma get
+
+--- row 222170 ZNum.of_to_int' | const ZNum.neg [term/term] | construct equation | head: 
+| 0 => by
+    dsimp [ofInt', cast_zero]
+    simp only [Num.ofNat'_zero, Num.toZNum]
+  | pos a => by rw [cast_pos, ← PosNum.cast_to_nat, ← Num.ofInt'_toZNum, PosNum.of_to_nat]; rfl
+  | ⟦neg⟧ a => by
+    rw [cast_neg, ofInt'_neg, ← PosNum.cast_to_nat, ← Num.ofInt'_toZNum, PosNum.of_to_nat]; rfl
+
+theorem to_int
+
+--- row 170450 PosNum.add_succ | const PosNum.bit0 [term/term] | construct equation | head: 
+| 1, b => by simp [one_add]
+  | bit0 a, 1 => congr_arg bit0 (add_one a)
+  | bit1 a, 1 => congr_arg bit1 (add_one a)
+  | ⟦bit0⟧ _, bit0 _ => rfl
+  | bit0 a, bit1 b => congr_arg bit0 (add_succ a b)
+  | bit1 _, bit0 _ => rfl
+  | bit1 a, bit1 b => co
+
+--- row 61572 Computation.exists_of_mem_parallel | const Sum.inl [term/term] | construct match | head: match o with
+ l <;> simp only [parallel.aux2, List.foldr]
+    case nil =>
+      intro a h
+      assumption
+    case cons c l IH =>
+      simp only [parallel.aux2] at IH
+      -- Porting note: `revert IH` & `intro IH` are required.
+      revert IH
+      cases List.foldr (fun c o =>
+        match o with
+        | ⟦Sum.inl⟧ a => Sum.inl a
+        | Sum.inr ls => rmap (fun c' => c' :: ls) (destruct c)) (Sum.inr List.nil) l <;>
+        intro I
+
+--- row 199485 SimplexCategory.eq_of_one_to_two' | const Or.inl [leading_dot/term] | construct match | head: match eq_of_one_to_two f with
+:=
+  match eq_of_one_to_two f with
+  | .inl ⟨0, h⟩ => .inl h
+  | ⟦.inl⟧ ⟨1, h⟩ => .inr (.inl h)
+  | .inl ⟨2, h⟩ => .inr (.inr (.inl h))
+  | .inr h => .inr (.inr (.inr h))
+
+end Generators
+
+sec
+
+--- row 61669 Computation.terminates_parallel.aux | const Sum.inr [term/term] | construct match | head: match o with
+     -- Porting note: `revert e'` is required.
+        revert e'
+        split
+        · simp
+        · simp only [destruct_think, Sum.inr.injEq]
+          rintro rfl
+          simp
+      · rcases e : List.foldr (fun c o =>
+            match o with
+            | Sum.inl a => Sum.inl a
+            | ⟦Sum.inr⟧ ls => rmap (fun c' => c' :: ls) (destruct c))
+          (Sum.inr List.nil) l with a' | ls <;> simp only [rmap] at e <;>
+
+--- row 197958 SimpleGraph.Walk.ofBoxProdRight_boxProdRight | const SimpleGraph.Walk.nil [term/term] | construct equation | head: 
+| ⟦nil⟧ => rfl
+  | cons' x y z h w => by
+    rw [Walk.boxProdRight, map_cons, ofBoxProdRight, Or.by_cases, dif_pos, ←
+      Wal
+
+--- row 162119 Ordnode.Bounded.weak_right | const Ordnode.nil [term/term] | construct equation | head: 
+| ⟦nil⟧, o₁, o₂, h => by cases o₁ <;> trivial
+  | node _ _ _ _, _, _, ⟨ol, Or⟩ => ⟨ol, Or.weak_right⟩
+
+theorem Bounded.weak {t 
+
+--- row 18081 AugmentedSimplexCategory.inr_comp_tensorHom | const CategoryTheory.WithInitial.star [leading_dot/term] | construct match | head: match x₁, y₁, x₂, y₂, f₁, f₂ with
+pply,
+      Fin.cast_cast, Fin.cast_eq_self, Fin.cast_inj]
+    conv_lhs =>
+      change Fin.addCases
+        (fun i ↦ Fin.castAdd (y₂.len + 1) (f₁.toOrderHom i))
+        (fun i ↦ Fin.natAdd (y₁.len + 1) (f₂.toOrderHom i))
+        (Fin.natAdd (x₁.len + 1) i)
+      rw [Fin.addCases_right]
+    rfl
+  | ⟦.star⟧, _, _, _, f₁, f₂ => by cat_disch
+  | _, _, .star, _, _, _ => rfl
+
+set_option backward.defeqAttrib.useBackward true in
+s
+
+--- row 213910 Turing.PartrecToTM2.trPosNum_natEnd | const PosNum.bit0 [term/term] | construct equation | head: 
+| PosNum.one, _, List.Mem.head _ => rfl
+  | ⟦PosNum.bit0⟧ _, _, List.Mem.head _ => rfl
+  | PosNum.bit0 n, _, List.Mem.tail _ h => trPosNum_natEnd n _ h
+  | PosNum.bit1 _, _, Lis
+
+######## notation_token (20)
+
+--- row 250127 spectrum.exp_mem_exp | const Nat.factorial [field_notation/term] | construct None | head: None
+:= by
+  let +nondep : NormedAlgebra ℚ A := .restrictScalars ℚ 𝕜 A
+  have hexpmul : exp a = exp (a - ↑ₐ z) * ↑ₐ (exp z) := by
+    rw [algebraMap_exp_comm z, ← exp_add_of_commute (Algebra.commutes z (a - ↑ₐ z)).symm,
+      sub_add_cancel]
+  let b := ∑' n : ℕ, ((n + 1).⟦factorial⟧⁻¹ : 𝕜) • (a - ↑ₐ z) ^ n
+  have hb : Summable fun n : ℕ => ((n + 1).factorial⁻¹ : 𝕜) • (a - ↑ₐ z) ^ n := by
+    refine .
+
+--- row 206957 Submonoid.leftInv_leftInv_eq | const IsUnit.unit [field_notation/term] | construct None | head: None
+:= by
+  refine le_antisymm S.leftInv_leftInv_le ?_
+  intro x hx
+  have : x = ((hS hx).⟦unit⟧⁻¹⁻¹ : Mˣ) := by
+    rw [inv_inv (hS hx).unit]
+    rfl
+  rw [this]
+  exact S.leftInv.unit_mem_leftInv _ (S.unit_mem_left
+
+--- row 95577 GenContFract.compExactValue_correctness_of_stream_eq_some | const GenContFract.IntFractPair.fr [field_notation/term] | construct None | head: None
+llows by unfolding the definitions and tedious calculations
+      -- some shorthand notation
+      let ppA := ppconts.a
+      let ppB := ppconts.b
+      let pA := pconts.a
+      let pB := pconts.b
+      have : compExactValue ppconts pconts ifp_n.fr =
+          (ppA + ifp_n.fr⁻¹ * pA) / (ppB + ifp_n.⟦fr⟧⁻¹ * pB) := by
+        -- unfold compExactValue and the convergent computation once
+        grind [compExactValue, nextC
+
+--- row 8744 AkraBazziRecurrence.rpow_p_mul_one_sub_smoothingFn_le | const Filter.atTop [term/term] | construct None | head: None
+1) := by
+    refine DifferentiableOn.mul
+      (DifferentiableOn.mono (differentiableOn_rpow_const _) fun z hz => ?_)
+        differentiableOn_one_sub_smoothingFn
+    rw [Set.mem_compl_singleton_iff]
+    rw [Set.mem_Ioi] at hz
+    exact ne_of_gt <| zero_lt_one.trans hz
+  have h_deriv_q : deriv q =O[⟦atTop⟧] fun x => x ^ ((p a b) - 1) := calc deriv q
+    _ = deriv fun x => (fun z => z ^ (p a b)) x * (fun z => 1 - ε z) x := b
+
+--- row 250127 spectrum.exp_mem_exp | const Nat.factorial [field_notation/term] | construct None | head: None
+q_mul_inv]
+    gcongr
+    · exact norm_pow_le' _ (pos_iff_ne_zero.mpr hn)
+    · exact n.le_succ
+  have h₀ : (∑' n : ℕ, ((n + 1).factorial⁻¹ : 𝕜) • (a - ↑ₐ z) ^ (n + 1)) = (a - ↑ₐ z) * b := by
+    simpa only [mul_smul_comm, pow_succ'] using hb.tsum_mul_left (a - ↑ₐ z)
+  have h₁ : (∑' n : ℕ, ((n + 1).⟦factorial⟧⁻¹ : 𝕜) • (a - ↑ₐ z) ^ (n + 1)) = b * (a - ↑ₐ z) := by
+    simpa only [pow_succ, Algebra.smul_mul_assoc] using hb.tsum_m
+
+--- row 19560 BoundedContinuousFunction.toLp_norm_le | const ENNReal.toReal [field_notation/term] | construct None | head: None
+:=
+  LinearMap.mkContinuous_norm_le _ (measureUnivNNReal μ ^ p.⟦toReal⟧⁻¹).coe_nonneg _
+
+theorem toLp_inj {f g : α →ᵇ E} [μ.IsOpenPosMeasure] :
+    toLp (E := E) p μ 𝕜 f = toLp (E := E) p μ 𝕜
+
+--- row 240322 isTheta_deriv_ofReal_cpow_const_atTop | const Filter.atTop [term/term] | construct None | head: None
+:= by
+  calc
+    _ =ᶠ[⟦atTop⟧] fun x : ℝ ↦ c * x ^ (c - 1) := by
+      filter_upwards [eventually_ne_atTop 0] with x hx using by rw [deriv_ofReal_cpo
+
+--- row 145468 MonomialOrder.sPolynomial_decomposition | const IsUnit.unit [field_notation/term] | construct None | head: None
+imp? [Finset.sum_insert hb, hb] says
+      simp only [Finset.sum_insert hb, ite_smul, zero_smul, ↓reduceIte, Finset.sum_ite_eq', hb,
+        add_zero, sPolynomial_self, smul_zero, zero_add]
+    simp only [m.toSyn.injective.eq_iff] at *
+    trans ∑ b' ∈ B, (g b' - (m.leadingCoeff (g b') * ↑isunit_gb.⟦unit⟧⁻¹) • g b)
+    · suffices (-(∑ i ∈ B, m.leadingCoeff (g i))) = m.leadingCoeff (g b) by
+        rw [add_comm, Finset.sum_
+
+--- row 60154 Complex.hasSum_taylorSeries_log | const Filter.atTop [term/term] | construct None | head: None
+norm_cast
+  · rw [← tendsto_sub_nhds_zero_iff]
+    conv => enter [1, x]; rw [← div_one (_ - _), ← logTaylor]
+    rw [← isLittleO_iff_tendsto fun _ h ↦ (one_ne_zero h).elim]
+    refine IsLittleO.trans_isBigO ?_ <| isBigO_const_one ℂ (1 : ℝ) atTop
+    have H : (fun n ↦ logTaylor n z - log (1 + z)) =O[⟦atTop⟧] (fun n : ℕ ↦ ‖z‖ ^ n) := by
+      have (n : ℕ) : ‖logTaylor n z - log (1 + z)‖
+          ≤ (max ‖log (1 + z)‖ (1 - ‖z‖
+
+--- row 8243 AffineSpace.asymptoticNhds_eq_smul | const Prod.fst [field_notation/term] | construct None | head: None
+:= by
+  unfold asymptoticNhds
+  apply le_antisymm
+  · refine iSup_le fun u => ?_
+    simp_rw [vadd_eq_add, add_pure, ← map₂_smul, map_map₂, ← map_prod_eq_map₂]
+    have : (fun x : k × V => x.1 • x.2 + u) =ᶠ[atTop ×ˢ 𝓝 v]
+        (Function.uncurry (· • ·)) ∘ (fun x : k × V => (x.1, x.2 + x.⟦1⟧⁻¹ • u)) := by
+      filter_upwards [tendsto_fst.eventually (eventually_ne_atTop 0)] with _ h
+      simp [h]
+    rw [map
+
+--- row 105682 IntermediateField.Lifts.exists_lift_of_splits' | const IntermediateField.Lifts.carrier [field_notation/term] | construct None | head: None
+:=
+  have I2 := (minpoly.degree_pos h1).ne'
+  letI : Algebra x.carrier K := x.emb.toRingHom.toAlgebra
+  let carrier := x.carrier⟮s⟯.restrictScalars F
+  letI : Algebra x.carrier carrier := x.⟦carrier⟧⟮s⟯.toSubalgebra.algebra
+  let φ : carrier →ₐ[x.carrier] K := ((algHomAdjoinIntegralEquiv x.carrier h1).symm
+    ⟨rootOf
+
+--- row 8686 AkraBazziRecurrence.eventually_deriv_one_sub_smoothingFn | const Filter.atTop [term/term] | construct None | head: None
+:=
+  calc deriv (fun x => 1 - ε x)
+    _ =ᶠ[atTop] -(deriv ε) := by
+      filter_upwards [eventually_gt_atTop 1] with x hx; rw [deriv_fun_sub] <;> aesop
+    _ =ᶠ[⟦atTop⟧] fun x => x⁻¹ / (log x ^ 2) := by
+      filter_upwards with x
+      simp [deriv_smoothingFn, neg_div]
+
+lemma eventually
+
+--- row 123693 LocalSubring.exists_le_valuationSubring_of_isIntegrallyClosedIn | const LocalSubring.toSubring [field_notation/term] | construct None | head: None
+:= by
+  obtain rfl | hx0 := eq_or_ne x 0
+  · exact (hxR R.toSubring.zero_mem).elim
+  let := invertibleOfNonzero hx0
+  let B := R.⟦toSubring⟧[x⁻¹]
+  let xinv : B.toSubring := ⟨x⁻¹, subset_adjoin rfl⟩
+  have : (maximalIdeal R.toSubring).map (algebraMap _ B) + .s
+
+--- row 169703 Polynomial.resultant_eq_zero_iff | const Polynomial.leadingCoeff [field_notation/term] | construct None | head: None
+:= by
+  obtain rfl | hf := eq_or_ne f 0
+  · obtain rfl | hg := eq_or_ne g 0; · simp
+    simpa [isCoprime_zero_left, isUnit_iff, hg, natDegree_eq_zero] using
+      show (∀ x, C x ≠ g) ↔ ∀ x ≠ 0, C x ≠ g by aesop
+  have H : (C f.⟦leadingCoeff⟧⁻¹ * f).Monic := by
+    rw [Monic, ← coeff_natDegree, natDegree_C_mul (by simpa), coeff_C_mul]; simp [hf]
+  have := isUn
+
+--- row 204197 Subgroup.smul_diff_smul' | const MulOpposite.unop [field_notation/term] | construct None | head: None
+:= by
+  let := H.fintypeQuotientOfFiniteIndex
+  let ϕ : H →* H :=
+    { toFun := fun h =>
+        ⟨g.⟦unop⟧⁻¹ * h * g.unop,
+          hH.mem_comm ((congr_arg (· ∈ H) (mul_inv_cancel_left _ _)).mpr (SetLike.coe_mem _))⟩
+      ma
+
+--- row 8243 AffineSpace.asymptoticNhds_eq_smul | const Prod.fst [field_notation/term] | construct None | head: None
+ᶠ[atTop ×ˢ 𝓝 v]
+        (Function.uncurry (· • ·)) ∘ (fun x : k × V => (x.1, x.2 + x.1⁻¹ • u)) := by
+      filter_upwards [tendsto_fst.eventually (eventually_ne_atTop 0)] with _ h
+      simp [h]
+    rw [map_congr this, ← map_map]
+    apply map_mono
+    have : Tendsto (fun x : k × V => (x.1, x.2 + x.⟦1⟧⁻¹ • u)) (atTop ×ˢ 𝓝 v) _ :=
+      tendsto_fst.prodMk <| tendsto_snd.add <| tendsto_fst.inv_tendsto_atTop.smul_const u
+ 
+
+--- row 227567 comap_inv_leftUniformSpace | const Prod.fst [field_notation/term] | construct None | head: None
+:= by
+  ext : 1
+  change comap (fun (x : G × G) ↦ (Equiv.inv G x.1, Equiv.inv G x.2))
+      (comap (fun p : G × G => p.⟦1⟧⁻¹ * p.2) (𝓝 1)) =
+    comap (fun p : G × G => p.2 * p.1⁻¹) (𝓝 1)
+  have : 𝓝 (1 : G) = comap (Homeomorph.inv G) (𝓝 1) :=
+
+--- row 95571 GenContFract.abs_sub_convs_le | const GenContFract.IntFractPair.fr [field_notation/term] | construct None | head: None
++ 1) = some ifp_succ_n ∧ (ifp_succ_n.b : K) = gp.b :=
+    IntFractPair.exists_succ_get?_stream_of_gcf_of_get?_eq_some s_nth_eq
+  obtain ⟨ifp_n, stream_nth_eq, stream_nth_fr_ne_zero, if_of_eq_ifp_succ_n⟩ :
+    ∃ ifp_n, IntFractPair.stream v n = some ifp_n ∧ ifp_n.fr ≠ 0
+      ∧ IntFractPair.of ifp_n.⟦fr⟧⁻¹ = ifp_succ_n :=
+    IntFractPair.succ_nth_stream_eq_some_iff.1 succ_nth_stream_eq
+  let den' := conts.b * (pred_conts
+
+--- row 180487 Real.isBigO_log_const_mul_log_atTop | const Filter.atTop [term/term] | construct None | head: None
+:= by
+  obtain rfl | hc := eq_or_ne c 0
+  · simpa using isLittleO_const_log_atTop.isBigO
+  · calc (fun x ↦ log (c * x))
+      =ᶠ[⟦atTop⟧] (fun x => log c + log x) := by
+          filter_upwards [eventually_gt_atTop 0] with a ha using log_mul hc ha.ne'
+    
+
+--- row 251122 summable_norm_mul_geometric_of_norm_lt_one' | const Filter.atTop [term/term] | construct None | head: None
+e_of_isBigO_nat (summable_geometric_of_lt_one ((norm_nonneg _).trans hrr'.le) h).norm
+  calc
+  fun n ↦ ‖(u n) * r ^ n‖
+  _ =O[atTop] fun n ↦ ‖u n‖ * ‖r‖ ^ n := by
+      apply (IsBigOWith.of_bound (c := ‖(1 : ℝ)‖) ?_).isBigO
+      filter_upwards [eventually_norm_pow_le r] with n hn
+      simp
+  _ =O[⟦atTop⟧] fun n ↦ ‖((n : F) ^ k)‖ * ‖r‖ ^ n := by
+      simpa [Nat.cast_pow] using
+      (isBigO_norm_left.mpr (isBigO_norm_righ
+
+######## rfl_pattern_like (20)
+
+--- row 213890 Turing.PartrecToTM2.head_stack_ok | const rfl [term/term] | construct None | head: None
+:= by
+  rcases L₂ with - | ⟨a, L₂⟩
+  · refine
+      TransGen.trans
+        (move_ok (by decide)
+          (splitAtPred_eq _ _ [] (some Γ'.consₗ) L₃ (by rintro _ ⟨⟩) ⟨rfl, ⟦rfl⟧⟩))
+        (TransGen.head rfl (TransGen.head rfl ?_))
+    rw [tr]
+    simp only [TM2.step, Option.mem_def, TM2.stepAux,
+
+--- row 53807 CategoryTheory.isCoseparator_prod | const rfl [term/term] | construct None | head: None
+:= by
+  refine (isCoseparator_iff_of_isLimit_fan (prodIsProd G H)).trans ?_
+  convert! Iff.rfl
+  ext X
+  simp only [ObjectProperty.pair_iff, ObjectProperty.ofObj_iff]
+  constructor
+  · rintro (rfl | rfl); exacts [⟨.left, rfl⟩, ⟨.right, ⟦rfl⟧⟩]
+  · rintro ⟨⟨_ | _⟩, rfl⟩ <;> tauto
+
+theorem isCoseparator_prod_of_isCoseparator_left (G H : C) [HasBinaryProduct G H
+
+--- row 64195 ContinuousAlgHom.fst_prod_snd | const rfl [term/term] | construct None | head: None
+:=
+  ext fun ⟨_x, _y⟩ => ⟦rfl⟧
+
+@[simp]
+theorem fst_comp_prod (f : A →A[R] B) (g : A →A[R] C) :
+    (fst R B C).comp (f.prod g) = f :=
+  ext fun _x =>
+
+--- row 151286 NNRat.ext_num_den_iff | const rfl [term/term] | construct None | head: None
+:=
+  ⟨by rintro rfl; exact ⟨rfl, ⟦rfl⟧⟩, fun h ↦ ext_num_den h.1 h.2⟩
+
+/-- Form the quotient `n / d` where `n d : ℕ`.
+
+See also `Rat.divInt` and `mkRat`. -/
+d
+
+--- row 199039 SimpleGraph.map_lineGraph_le_of_le | const rfl [term/term] | construct None | head: None
+:= by
+  rintro _ _ ⟨hne', ⟨⟨⟩, h₁⟩, ⟨⟨⟩, h₂⟩, ⟨hne, hinter⟩, rfl, rfl⟩
+  exact ⟨hne', ⟨⟨_, h h₁⟩, ⟨_, h h₂⟩, ⟨(hne <| Subtype.ext <| Subtype.mk.inj ·), hinter⟩, rfl, ⟦rfl⟧⟩⟩
+
+@[deprecated (since := "2026-03-26")] alias IsSubgraph.lineGraph := map_lineGraph_le_of_le
+
+end SimpleGraph
+
+
+--- row 66877 ContinuousMapZero.range_toContinuousMap | const rfl [term/term] | construct None | head: None
+:=
+  Set.ext fun f ↦ ⟨fun ⟨f', hf'⟩ ↦ hf' ▸ map_zero f', fun hf ↦ ⟨⟨f, hf⟩, ⟦rfl⟧⟩⟩
+
+/-- Composition of continuous maps which map zero to zero. -/
+def comp (g : C(Y, R)₀) (f : C(X, Y)₀) : C(X, R)₀ wher
+
+--- row 104989 Int.ediv_emod_unique'' | const rfl [term/term] | construct None | head: None
+:= by
+  constructor
+  · intro ⟨rfl, rfl⟩
+    exact ⟨emod_add_mul_ediv a b, emod_nonneg _ h, emod_lt_abs _ h⟩
+  · intro ⟨⟦rfl⟧, hz, hb⟩
+    constructor
+    · rw [Int.add_mul_ediv_left r q h, ediv_eq_zero_of_lt_abs hz hb]
+      simp
+    · rw [add_
+
+--- row 130304 MaximalSpectrum.mapPiLocalization_comp | const rfl [term/term] | construct None | head: None
+:=
+  RingHom.ext fun _ ↦ funext fun _ ↦ congr($(Localization.localRingHom_comp _ _ _ _ rfl _ ⟦rfl⟧) _)
+
+set_option backward.isDefEq.respectTransparency false in
+theorem mapPiLocalization_bijective : Function.Bijective 
+
+--- row 158594 OpenPartialHomeomorph.refl_prod_refl | const rfl [term/term] | construct None | head: None
+:=
+  OpenPartialHomeomorph.ext _ _ (fun _ => ⟦rfl⟧) (fun _ => rfl) univ_prod_univ
+
+@[simp, mfld_simps]
+theorem prod_trans (e : OpenPartialHomeomorph X Y) (f : OpenPartial
+
+--- row 196467 SimpleGraph.Connected.induce_compl_singleton_of_degree_eq_one | const rfl [term/term] | construct None | head: None
+ via the unique vertex u adjacent to vertex v. -/
+  intro w x
+  obtain ⟨pwu, hpwu⟩ := hconn.exists_isPath w u
+  obtain ⟨pux, hpux⟩ := hconn.exists_isPath u x
+  rw [Reachable, ← exists_true_iff_nonempty]
+  classical
+  use ((pwu.append pux).toPath.val.induce {v}ᶜ ?_).copy (SetCoe.ext rfl) (SetCoe.ext ⟦rfl⟧)
+  /- Each path between vertex u and another vertex in G.induce {v}ᶜ
+  is contained in G.induce {v}ᶜ. -/
+  intro z hz
+ 
+
+--- row 66688 ContinuousMap.range_toUniformOnFunIsCompact | const rfl [term/term] | construct None | head: None
+:=
+  Set.ext fun f ↦ ⟨fun g ↦ g.choose_spec ▸ g.choose.2, fun hf ↦ ⟨⟨f, hf⟩, ⟦rfl⟧⟩⟩
+
+open UniformSpace in
+/-- Uniform space structure on `C(α, β)`.
+
+The uniformity comes from `α →ᵤ[{K | IsCompact K}] β
+
+--- row 164664 Partrec.merge | const rfl [term/term] | construct None | head: None
+:=
+  let ⟨k, hk, K⟩ := merge' hf hg
+  ⟨k, hk, fun a x =>
+    ⟨(K _).1 _, fun h => by
+      have : (k a).Dom := (K _).2.2 (h.imp Exists.fst Exists.fst)
+      refine ⟨this, ?_⟩
+      rcases h with h | h <;> rcases (K _).1 _ ⟨this, ⟦rfl⟧⟩ with h' | h'
+      · exact mem_unique h' h
+      · exact (H _ _ h _ h').symm
+      · exact H _ _ h' _ h
+      · exact 
+
+--- row 164435 PartialEquiv.trans_refl | const rfl [term/term] | construct None | head: None
+:=
+  PartialEquiv.ext (fun _ => ⟦rfl⟧) (fun _ => rfl) (by simp [trans_source])
+
+@[simp, mfld_simps]
+theorem refl_trans : (PartialEquiv.refl α).trans e = e :=
+
+--- row 37219 CategoryTheory.Limits.biproduct.ι_toSubtype | const rfl [term/term] | construct None | head: None
+:= by
+  classical
+  ext i
+  rw [biproduct.toSubtype, Category.assoc, biproduct.lift_π, biproduct.ι_π]
+  by_cases h : p j
+  · rw [dif_pos h, biproduct.ι_π]
+    split_ifs with h₁ h₂ h₂
+    exacts [rfl, False.elim (h₂ (Subtype.ext h₁)), False.elim (h₁ (congr_arg Subtype.val h₂)), ⟦rfl⟧]
+  · rw [dif_neg h, dif_neg (show j ≠ i from fun h₂ => h (h₂.symm ▸ i.2)), zero_comp]
+
+theorem biproduct.toSubtype_eq_d
+
+--- row 254138 εNFA.mem_evalFrom_iff_exists_path | const rfl [term/term] | construct None | head: None
+replicate n none
+      rw [List.reduceOption_append, List.reduceOption_cons_of_some,
+        List.reduceOption_replicate_none, isPath_append]
+      tauto
+    · simp_rw [← List.concat_eq_append, List.reduceOption_eq_concat_iff,
+        List.reduceOption_eq_nil_iff]
+      intro ⟨_, ⟨x', _, rfl, _, n, ⟦rfl⟧⟩, h⟩
+      rw [isPath_append] at h
+      obtain ⟨t, _, _ | u⟩ := h
+      use t
+      rw [mem_εClosure_iff_exists, ih]
+ 
+
+--- row 19838 BoxIntegral.BoxAdditiveMap.sum_boxes_congr | const rfl [term/term] | construct None | head: None
+:= by
+  rcases exists_splitMany_inf_eq_filter_of_finite {π₁, π₂} ((finite_singleton _).insert _) with
+    ⟨s, hs⟩
+  simp only [inf_splitMany] at hs
+  rcases hs _ (Or.inl rfl), hs _ (Or.inr ⟦rfl⟧) with ⟨h₁, h₂⟩; clear hs
+  rw [h] at h₁
+  calc
+    ∑ J ∈ π₁.boxes, f J = ∑ J ∈ π₁.boxes, ∑ J' ∈ (splitMany J s).boxes, 
+
+--- row 252661 traceForm_dualSubmodule_adjoin | const rfl [term/term] | construct None | head: None
+sis _ hnondeg,
+    Submodule.smul_span, hpb]
+  change _ = Submodule.span A (_ '' _)
+  simp only [← Set.range_comp, smul_eq_mul, div_eq_inv_mul, pbgen,
+    minpolyDiv_eq_of_isIntegrallyClosed K hAx]
+  apply le_antisymm <;> rw [Submodule.span_le]
+  · rintro _ ⟨i, rfl⟩; exact Submodule.subset_span ⟨i, ⟦rfl⟧⟩
+  · rintro _ ⟨i, rfl⟩
+    by_cases! hi : i < pb.dim
+    · exact Submodule.subset_span ⟨⟨i, hi⟩, rfl⟩
+    · rw [Functio
+
+--- row 65398 ContinuousLinearMap.fst_prod_snd | const rfl [term/term] | construct None | head: None
+:=
+  ext fun ⟨_x, _y⟩ => ⟦rfl⟧
+
+@[simp]
+theorem fst_comp_prod (f : M₁ →L[R] M₂) (g : M₁ →L[R] M₃) :
+    (fst R M₂ M₃).comp (f.prod g) = f :=
+  ext fun
+
+--- row 75965 Equiv.Perm.perm_mapsTo_inl_iff_mapsTo_inr | const rfl [term/term] | construct None | head: None
+:= by
+  constructor <;>
+    ( intro h
+      classical
+        rw [← perm_symm_mapsTo_iff_mapsTo] at h
+        intro x
+        rcases hx : σ x with l | r)
+  · rintro ⟨a, rfl⟩
+    obtain ⟨y, hy⟩ := h ⟨l, rfl⟩
+    grind
+  · rintro _; exact ⟨r, rfl⟩
+  · rintro _; exact ⟨l, ⟦rfl⟧⟩
+  · rintro ⟨a, rfl⟩
+    obtain ⟨y, hy⟩ := h ⟨r, rfl⟩
+    grind
+
+set_option backward.isDefEq.respectTransparency.types 
+
+--- row 205570 Submodule.map_liftQ | const rfl [term/term] | construct None | head: None
+:=
+  le_antisymm (by rintro _ ⟨⟨x⟩, hxq, rfl⟩; exact ⟨x, hxq, ⟦rfl⟧⟩)
+    (by rintro _ ⟨x, hxq, rfl⟩; exact ⟨Quotient.mk x, hxq, rfl⟩)
+
+theorem ker_liftQ (f : M →ₛₗ[τ₁₂] M₂) (h) : ker (p.
+
+######## case_under_induction_cases (1)
+
+--- row 157904 ONote.fundamentalSequence_has_prop | const ONote.oadd [term/term] | construct induction | head: induction o with
+:= by
+  induction o with
+  | zero => exact rfl
+  | ⟦oadd⟧ a m b iha ihb
+  rw [fundamentalSequence]
+  rcases e : b.fundamentalSequence with (⟨_ | b'⟩ | f) <;>
+    simp only [Fund
+
+######## case_other_constructs (15)
+
+--- row 188516 SeminormedGroup.uniformCauchySeqOnFilter_iff_tendstoUniformlyOnFilter_one | const Dist.dist [term/term] | construct other:refine | head: refine
+:= by
+  refine ⟨fun hf u hu => ?_, fun hf u hu => ?_⟩
+  · obtain ⟨ε, hε, H⟩ := uniformity_basis_dist.mem_uniformity_iff.mp hu
+    refine
+      (hf { p : G × G | ⟦dist⟧ p.fst p.snd < ε } <| dist_mem_uniformity hε).mono fun x hx =>
+        H 1 ((f x.fst.fst x.snd)⁻¹ * f x.fst.snd x.snd) ?
+
+--- row 188516 SeminormedGroup.uniformCauchySeqOnFilter_iff_tendstoUniformlyOnFilter_one | const Dist.dist [term/term] | construct other:refine | head: refine
+ : G × G | dist p.fst p.snd < ε } <| dist_mem_uniformity hε).mono fun x hx =>
+        H 1 ((f x.fst.fst x.snd)⁻¹ * f x.fst.snd x.snd) ?_
+    simpa [dist_eq_norm_inv_mul, norm_div_rev] using hx
+  · obtain ⟨ε, hε, H⟩ := uniformity_basis_dist.mem_uniformity_iff.mp hu
+    refine
+      (hf { p : G × G | ⟦dist⟧ p.fst p.snd < ε } <| dist_mem_uniformity hε).mono fun x hx =>
+        H (f x.fst.fst x.snd) (f x.fst.snd x.snd) ?_
+    
+
+--- row 69648 Dense.exists_countable_dense_subset_no_bot_top | const IsBot [term/term] | construct rcases | head: rcases hs.exists_countable_dense_subset with ⟨t, hts, htc, htd⟩
+:= by
+  rcases hs.exists_countable_dense_subset with ⟨t, hts, htc, htd⟩
+  refine ⟨t \ ({ x | ⟦IsBot⟧ x } ∪ { x | IsTop x }), ?_, ?_, ?_, fun x hx => ?_, fun x hx => ?_⟩
+  · exact sdiff_subset.trans hts
+  · exact htc.mono
+
+--- row 69648 Dense.exists_countable_dense_subset_no_bot_top | const IsTop [term/term] | construct rcases | head: rcases hs.exists_countable_dense_subset with ⟨t, hts, htc, htd⟩
+:= by
+  rcases hs.exists_countable_dense_subset with ⟨t, hts, htc, htd⟩
+  refine ⟨t \ ({ x | IsBot x } ∪ { x | ⟦IsTop⟧ x }), ?_, ?_, ?_, fun x hx => ?_, fun x hx => ?_⟩
+  · exact sdiff_subset.trans hts
+  · exact htc.mono sdiff_subset
+  · 
+
+--- row 131795 MeasureTheory.FiniteMeasure.measurableSet_isFiniteMeasure | const MeasureTheory.IsFiniteMeasure [term/term] | construct other:lemma measurableSet_isFiniteMeasure : Me | head: lemma measurableSet_isFiniteMeasure : MeasurableSet { μ : Measure Ω | IsFiniteMe
+:= by
+  suffices { μ : Measure Ω | ⟦IsFiniteMeasure⟧ μ } = (fun μ => μ univ) ⁻¹' (Set.Ico 0 ∞) by
+    rw [this]
+    exact Measure.measurable_coe MeasurableSet.univ measurab
+
+--- row 96256 GromovHausdorff.ghDist_le_of_approx_subsets | const Dist.dist [term/term] | construct rcases | head: rcases hs xX with ⟨xs, hxs, Dxs⟩
+:= by
+  refine le_of_forall_pos_le_add fun δ δ0 => ?_
+  rcases exists_mem_of_nonempty X with ⟨xX, _⟩
+  rcases hs xX with ⟨xs, hxs, Dxs⟩
+  have sne : s.Nonempty := ⟨xs, hxs⟩
+  let _ : Nonempty s := sne.to_subtype
+  have : 0 ≤ ε₂ := le_trans (abs_nonneg _) (H ⟨xs, hxs⟩ ⟨xs, hxs⟩)
+  have : ∀ p q : s, |⟦dist⟧ p q - dist (Φ p) (Φ q)| ≤ 2 * (ε₂ / 2 + δ) := fun p q =>
+    calc
+      |dist p q - dist (Φ p) (Φ q)| ≤ ε₂ := H p q
+   
+
+--- row 96256 GromovHausdorff.ghDist_le_of_approx_subsets | const Dist.dist [term/term] | construct other:calc | head: calc
+onempty X with ⟨xX, _⟩
+  rcases hs xX with ⟨xs, hxs, Dxs⟩
+  have sne : s.Nonempty := ⟨xs, hxs⟩
+  let _ : Nonempty s := sne.to_subtype
+  have : 0 ≤ ε₂ := le_trans (abs_nonneg _) (H ⟨xs, hxs⟩ ⟨xs, hxs⟩)
+  have : ∀ p q : s, |dist p q - dist (Φ p) (Φ q)| ≤ 2 * (ε₂ / 2 + δ) := fun p q =>
+    calc
+      |⟦dist⟧ p q - dist (Φ p) (Φ q)| ≤ ε₂ := H p q
+      _ ≤ 2 * (ε₂ / 2 + δ) := by linarith
+  -- glue `X` and `Y` along the almost 
+
+--- row 96268 GromovHausdorff.totallyBounded | const Dist.dist [term/term] | construct other:calc | head: calc
+:=
+        calc
+          |ε⁻¹| * |dist x y - dist (Ψ x) (Ψ y)| = |ε⁻¹ * (dist x y - dist (Ψ x) (Ψ y))| :=
+            (abs_mul _ _).symm
+          _ = |ε⁻¹ * dist x y - ε⁻¹ * dist (Ψ x) (Ψ y)| := by congr; ring
+          _ ≤ 1 := le_of_lt (abs_sub_lt_one_of_floor_eq_floor this)
+      calc
+        |⟦dist⟧ x y - dist (Ψ x) (Ψ y)| = ε * ε⁻¹ * |dist x y - dist (Ψ x) (Ψ y)| := by
+          rw [mul_inv_cancel₀ (ne_of_gt εpos), 
+
+--- row 135473 MeasureTheory.SimpleFunc.eapprox_lt_top | const MeasureTheory.SimpleFunc.ennrealRatEmbed [term/term] | construct other:calc | head: calc
+:= by
+  simp only [eapprox, approx, finset_sup_apply, restrict]
+  rw [Finset.sup_lt_iff (α := ℝ≥0∞) bot_lt_top]
+  intro b _
+  split_ifs
+  · simp only [coe_zero, coe_piecewise, piecewise_eq_indicator, coe_const]
+    calc
+      { a : α | ⟦ennrealRatEmbed⟧ b ≤ f a }.indicator (fun _ => ennrealRatEmbed b) a ≤
+          ennrealRatEmbed b :=
+        indicator_le_self _ _ a
+   
+
+--- row 157904 ONote.fundamentalSequence_has_prop | const ONote.oadd [term/term] | construct induction | head: induction o with
+:= by
+  induction o with
+  | zero => exact rfl
+  | ⟦oadd⟧ a m b iha ihb
+  rw [fundamentalSequence]
+  rcases e : b.fundamentalSequence with (⟨_ | b'⟩ | f) <;>
+    simp only [Fund
+
+--- row 174999 ProbabilityTheory.measure_limsup_eq_one | const Filter.Tendsto [term/term] | construct other:measurableSet_filtrationOfSet' hsm) : (l | head: measurableSet_filtrationOfSet' hsm) : (limsup s atTop : Set Ω) =ᵐ[μ]
+:= by
+  have : IsProbabilityMeasure μ := hs.isProbabilityMeasure
+  rw [measure_congr (eventuallyEq_set.2 (ae_mem_limsup_atTop_iff μ <|
+    measurableSet_filtrationOfSet' hsm) : (limsup s atTop : Set Ω) =ᵐ[μ]
+      {ω | ⟦Tendsto⟧ (fun n => ∑ k ∈ Finset.range n,
+        (μ[(s (k + 1)).indicator (1 : Ω → ℝ)|filtrationOfSet hsm k]) ω) atTop atTop})]
+
+
+--- row 195494 Set.zero_mem_smul_iff | const Or.inl [leading_dot/term] | construct other:lemma zero_mem_smul_iff : 0 ∈ s • t ↔ 0  | head: lemma zero_mem_smul_iff : 0 ∈ s • t ↔ 0 ∈ s ∧ t.Nonempty ∨ 0 ∈ t ∧ s.Nonempty wh
+where
+  mp | ⟨a, ha, b, hb, h⟩ => by
+      obtain rfl | rfl := smul_eq_zero.1 h; exacts [.inl ⟨ha, b, hb⟩, .inr ⟨hb, a, ha⟩]
+  mpr
+  | ⟦.inl⟧ ⟨hs, b, hb⟩ => ⟨0, hs, b, hb, zero_smul _ _⟩
+  | .inr ⟨ht, a, ha⟩ => ⟨a, ha, 0, ht, smul_zero _⟩
+
+end Semiring
+
+section
+
+--- row 195494 Set.zero_mem_smul_iff | const Or.inr [leading_dot/term] | construct other:lemma zero_mem_smul_iff : 0 ∈ s • t ↔ 0  | head: lemma zero_mem_smul_iff : 0 ∈ s • t ↔ 0 ∈ s ∧ t.Nonempty ∨ 0 ∈ t ∧ s.Nonempty wh
+where
+  mp | ⟨a, ha, b, hb, h⟩ => by
+      obtain rfl | rfl := smul_eq_zero.1 h; exacts [.inl ⟨ha, b, hb⟩, .inr ⟨hb, a, ha⟩]
+  mpr
+  | .inl ⟨hs, b, hb⟩ => ⟨0, hs, b, hb, zero_smul _ _⟩
+  | ⟦.inr⟧ ⟨ht, a, ha⟩ => ⟨a, ha, 0, ht, smul_zero _⟩
+
+end Semiring
+
+section Ring
+variable [Ring α] [AddCommGroup β] [Module α β] 
+
+--- row 225099 add_eq_univ_of_one_le_schirelmannDensity_add_schnirelmannDensity | const Sum.inl [leading_dot/term] | construct other:let f : ℕ ⊕ ℕ → ℕ | head: let f : ℕ ⊕ ℕ → ℕ
+:= by
+  rw [Set.eq_univ_iff_forall]
+  rintro (_ | m)
+  · exact ⟨0, hA, 0, ⟨hB, rfl⟩⟩
+  set n := m + 1
+  by_cases hnA : n ∈ A
+  · exact ⟨n, by simp [hnA], 0, ⟨hB, rfl⟩⟩
+  by_cases hnB : n ∈ B
+  · exact ⟨0, hA, n, ⟨hnB, by simp⟩⟩
+  let f : ℕ ⊕ ℕ → ℕ
+    | ⟦.inl⟧ x => x
+    | .inr y => n - y
+  let sA := {a ∈ Ioc 0 n | a ∈ A}
+  let sB := {b ∈ Ioc 0 n | b ∈ B}
+  have hc : #(image f 
+
+--- row 225099 add_eq_univ_of_one_le_schirelmannDensity_add_schnirelmannDensity | const Sum.inr [leading_dot/term] | construct other:let f : ℕ ⊕ ℕ → ℕ | head: let f : ℕ ⊕ ℕ → ℕ
+:= by
+  rw [Set.eq_univ_iff_forall]
+  rintro (_ | m)
+  · exact ⟨0, hA, 0, ⟨hB, rfl⟩⟩
+  set n := m + 1
+  by_cases hnA : n ∈ A
+  · exact ⟨n, by simp [hnA], 0, ⟨hB, rfl⟩⟩
+  by_cases hnB : n ∈ B
+  · exact ⟨0, hA, n, ⟨hnB, by simp⟩⟩
+  let f : ℕ ⊕ ℕ → ℕ
+    | .inl x => x
+    | ⟦.inr⟧ y => n - y
+  let sA := {a ∈ Ioc 0 n | a ∈ A}
+  let sB := {b ∈ Ioc 0 n | b ∈ B}
+  have hc : #(image f (disjSum sA sB)) <

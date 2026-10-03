@@ -1,0 +1,5 @@
+sample 2777 random 2000 hit rows 787 renders 2777 6 s
+rows built 2777 slice 60885 79 s
+slice {'rows_compared': 2777, 'rows_identical': 2775, 'rows_different': 2, 'hits_mine': 1508, 'hits_lead': 1510, 'random_rows_with_hits': 10}
+full_table {'rows_compared': 2777, 'rows_identical': 2777, 'rows_different': 0, 'hits_mine': 1510, 'hits_lead': 1510, 'random_rows_with_hits': 10}
+93.28 s, 979340 KB

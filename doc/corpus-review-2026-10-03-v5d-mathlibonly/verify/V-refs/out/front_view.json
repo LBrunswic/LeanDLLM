@@ -1,0 +1,88 @@
+{
+ "ok_rows_with_front": 550,
+ "front_occ_ok": [
+  [
+   "MDiffAt[",
+   243
+  ],
+  [
+   "mfderiv%",
+   133
+  ],
+  [
+   "MDiff[",
+   115
+  ],
+  [
+   "mfderiv[",
+   113
+  ],
+  [
+   "T%",
+   88
+  ],
+  [
+   "UniqueMDiffAt[",
+   72
+  ],
+  [
+   "HasMFDerivAt[",
+   70
+  ],
+  [
+   "UniqueMDiff[",
+   51
+  ],
+  [
+   "HasMFDerivAt%",
+   46
+  ],
+  [
+   "Continuous[",
+   43
+  ],
+  [
+   "IsOpen[",
+   39
+  ],
+  [
+   "d%",
+   32
+  ],
+  [
+   "d[",
+   27
+  ],
+  [
+   "IsClosed[",
+   12
+  ],
+  [
+   "closure[",
+   3
+  ]
+ ],
+ "rows_with_any_nc11_hit": 299,
+ "rows_with_nc11_hit_at_a_front": 293,
+ "rows_without_nc11_hit": 251,
+ "of_which_emitted_in_dev_view": 26,
+ "visible_rows_emitted_in_dev_view": 0,
+ "nc11_ok_hit_rows": 595,
+ "examples_invisible_emitted": [
+  64850,
+  64851,
+  65671,
+  65672,
+  111973,
+  111974,
+  124622,
+  141440,
+  215473,
+  215478,
+  215481,
+  215486,
+  215487,
+  215488,
+  215489
+ ]
+}

@@ -1,0 +1,14 @@
+# row 221272  WittVector.mk_pow_fontaineTheta  [refused / uses_local_notation]  module Mathlib.RingTheory.Perfectoid.FontaineTheta
+CHECK record: {"const": 569259, "err": "the proof expands a local notation over a local the declaration does not bind (a section variable)", "raw": "", "status": "uses_local_notation", "t": "check", "tags": ["uses_local_notation"]}
+RENDER record form=stmt level=1 status=defeq_inst tries=[[0, 'elab_error'], [1, 'defeq_inst']] err=''
+  render text: {x₀ : Type u} [CommRing x₀] {x₁ : ℕ} [Fact (Nat.Prime x₁)]
+  [Fact ¬IsUnit.{u} (M := x₀) ↑x₁] [IsAdicComplete (R := x₀) (Ideal.span {↑x₁}) x₀] (x₂ : ℕ)
+  (x₃ : WittVector x₁ (PreTilt x₀ x₁)) :
+  Eq (α := x₀ ⧸ HPow.hPow (α := Ideal x₀) (Ideal.span {↑x₁}) (x₂ + 1))
+    ((Ideal.Quotient.mk (HPow.hPow (α := Ideal x₀) (Ideal.span {↑x₁}) (x₂ + 1)))
+        ((WittVector.fontaineTheta x₀ x₁) x₃) :
+      x₀ ⧸ HPow.hPow (α := Ideal x₀) (Ideal.span {↑x₁}) (x₂ + 1))
+    ((WittVector.fontaineThetaModPPow x₀ x₁ x₂) x₃ :
+      x₀ ⧸ HPow.hPow (α := Ideal x₀) (Ideal.span {↑x₁}) (x₂ + 1))
+STMT len=577 ↑=6 @=0 ⋯=0 ✝=0 sorry=False «=0 _scmdb=False
+STMT-UNCOVERED identifiers: ['M', 'R', 'α', 'α', 'α', 'α', 'α']

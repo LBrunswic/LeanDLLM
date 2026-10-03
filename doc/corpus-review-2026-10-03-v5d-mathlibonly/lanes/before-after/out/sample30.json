@@ -1,0 +1,246 @@
+{
+ "seed": 20261003,
+ "population": 193195,
+ "rows": [
+  {
+   "v5c_row": 17407,
+   "v5d_row": 202648,
+   "module": "Mathlib.Algebra.Algebra.Subalgebra.Pointwise",
+   "name": "Subalgebra.isIdempotentElem_toSubmodule",
+   "v5d_status": "ok",
+   "v5d_check": "alpha"
+  },
+  {
+   "v5c_row": 20913,
+   "v5d_row": 71334,
+   "module": "Mathlib.Algebra.DirectSum.Ring",
+   "name": "DirectSum.mulHom_of_of",
+   "v5d_status": "ok",
+   "v5d_check": "alpha"
+  },
+  {
+   "v5c_row": 23498,
+   "v5d_row": 238333,
+   "module": "Mathlib.Algebra.Group.Irreducible.Defs",
+   "name": "irreducible_or_factor",
+   "v5d_status": "ok",
+   "v5d_check": "alpha"
+  },
+  {
+   "v5c_row": 29451,
+   "v5d_row": 48360,
+   "module": "Mathlib.Algebra.Homology.ShortComplex.Homology",
+   "name": "CategoryTheory.ShortComplex.LeftHomologyData.homologyIso_hom_comp_leftHomologyIso_inv",
+   "v5d_status": "ok",
+   "v5d_check": "alpha_univ"
+  },
+  {
+   "v5c_row": 30979,
+   "v5d_row": 115965,
+   "module": "Mathlib.Algebra.Lie.OfAssociative",
+   "name": "LieAlgebra.ad_eq_lmul_left_sub_lmul_right",
+   "v5d_status": "ok",
+   "v5d_check": "alpha"
+  },
+  {
+   "v5c_row": 44125,
+   "v5d_row": 183978,
+   "module": "Mathlib.Algebra.Ring.Equiv",
+   "name": "RingEquiv.coe_trans",
+   "v5d_status": "ok",
+   "v5d_check": "alpha"
+  },
+  {
+   "v5c_row": 48663,
+   "v5d_row": 14804,
+   "module": "Mathlib.AlgebraicGeometry.Group.Abelian",
+   "name": "AlgebraicGeometry.isCommMonObj_of_isProper_of_isIntegral_tensorObj_of_isAlgClosed",
+   "v5d_status": "ok",
+   "v5d_check": "alpha"
+  },
+  {
+   "v5c_row": 49431,
+   "v5d_row": 11562,
+   "module": "Mathlib.AlgebraicGeometry.Morphisms.Integral",
+   "name": "AlgebraicGeometry.IsIntegralHom.instMorphismRestrict",
+   "v5d_status": "not_written",
+   "v5d_check": "None"
+  },
+  {
+   "v5c_row": 53707,
+   "v5d_row": 225814,
+   "module": "Mathlib.Analysis.Analytic.Order",
+   "name": "analyticOrderAt_pow",
+   "v5d_status": "ok",
+   "v5d_check": "alpha"
+  },
+  {
+   "v5c_row": 53811,
+   "v5d_row": 17538,
+   "module": "Mathlib.Analysis.Asymptotics.AsymptoticEquivalent",
+   "name": "Asymptotics.IsEquivalent.tendsto_atBot_iff",
+   "v5d_status": "ok",
+   "v5d_check": "alpha"
+  },
+  {
+   "v5c_row": 75150,
+   "v5d_row": 648,
+   "module": "Mathlib.CategoryTheory.Action.Limits",
+   "name": "Action.neg_hom",
+   "v5d_status": "ok",
+   "v5d_check": "alpha_univ"
+  },
+  {
+   "v5c_row": 76693,
+   "v5d_row": 26594,
+   "module": "Mathlib.CategoryTheory.ConcreteCategory.Basic",
+   "name": "CategoryTheory.ConcreteCategory.congr_arg",
+   "v5d_status": "ok",
+   "v5d_check": "alpha_univ"
+  },
+  {
+   "v5c_row": 91730,
+   "v5d_row": 103936,
+   "module": "Mathlib.Combinatorics.Matroid.IndepAxioms",
+   "name": "IndepMatroid.ofFinitaryCardAugment_indep",
+   "v5d_status": "ok",
+   "v5d_check": "alpha"
+  },
+  {
+   "v5c_row": 94283,
+   "v5d_row": 199386,
+   "module": "Mathlib.Combinatorics.SimpleGraph.Hall",
+   "name": "SimpleGraph.union_eq_univ_of_forall_ncard_le",
+   "v5d_status": "ok",
+   "v5d_check": "alpha"
+  },
+  {
+   "v5c_row": 104956,
+   "v5d_row": 121243,
+   "module": "Mathlib.Data.List.Intervals",
+   "name": "List.Ico.filter_le_of_le_bot",
+   "v5d_status": "ok",
+   "v5d_check": "alpha"
+  },
+  {
+   "v5c_row": 114899,
+   "v5d_row": 195365,
+   "module": "Mathlib.Data.Set.Subsingleton",
+   "name": "Set.univ_set_of_isEmpty",
+   "v5d_status": "ok",
+   "v5d_check": "alpha"
+  },
+  {
+   "v5c_row": 117654,
+   "v5d_row": 149748,
+   "module": "Mathlib.FieldTheory.Finite.Polynomial",
+   "name": "MvPolynomial.eval_indicator_apply_eq_zero",
+   "v5d_status": "ok",
+   "v5d_check": "alpha"
+  },
+  {
+   "v5c_row": 140952,
+   "v5d_row": 136751,
+   "module": "Mathlib.MeasureTheory.Function.ConditionalExpectation.CondexpL1",
+   "name": "MeasureTheory.condExpL1_undef",
+   "v5d_status": "ok",
+   "v5d_check": "alpha"
+  },
+  {
+   "v5c_row": 144864,
+   "v5d_row": 139495,
+   "module": "Mathlib.MeasureTheory.Integral.Lebesgue.Basic",
+   "name": "MeasureTheory.setLIntegral_univ",
+   "v5d_status": "ok",
+   "v5d_check": "alpha"
+  },
+  {
+   "v5c_row": 146644,
+   "v5d_row": 133826,
+   "module": "Mathlib.MeasureTheory.Measure.Haar.Basic",
+   "name": "MeasureTheory.Measure.haar.prehaar_sup_le",
+   "v5d_status": "ok",
+   "v5d_check": "alpha"
+  },
+  {
+   "v5c_row": 150274,
+   "v5d_row": 91278,
+   "module": "Mathlib.ModelTheory.PartialEquiv",
+   "name": "FirstOrder.Language.PartialEquiv.symm_bijective",
+   "v5d_status": "ok",
+   "v5d_check": "alpha_norm"
+  },
+  {
+   "v5c_row": 151444,
+   "v5d_row": 154202,
+   "module": "Mathlib.NumberTheory.Divisors",
+   "name": "Nat.pairwise_divisorsAntidiagonalList_fst",
+   "v5d_status": "ok",
+   "v5d_check": "alpha"
+  },
+  {
+   "v5c_row": 153668,
+   "v5d_row": 231081,
+   "module": "Mathlib.NumberTheory.Multiplicity",
+   "name": "emultiplicity_pow_prime_pow_sub_pow_prime_pow",
+   "v5d_status": "ok",
+   "v5d_check": "alpha"
+  },
+  {
+   "v5c_row": 163266,
+   "v5d_row": 82125,
+   "module": "Mathlib.Order.Interval.Finset.Fin",
+   "name": "Fin.finsetImage_succ_Ioc",
+   "v5d_status": "ok",
+   "v5d_check": "alpha"
+  },
+  {
+   "v5c_row": 176026,
+   "v5d_row": 92642,
+   "module": "Mathlib.RingTheory.Finiteness.Finsupp",
+   "name": "FreeAbelianGroup.instFiniteInt",
+   "v5d_status": "not_written",
+   "v5d_check": "None"
+  },
+  {
+   "v5c_row": 178642,
+   "v5d_row": 231939,
+   "module": "Mathlib.RingTheory.Idempotents",
+   "name": "exists_isIdempotentElem_eq_of_ker_isNilpotent",
+   "v5d_status": "ok",
+   "v5d_check": "alpha"
+  },
+  {
+   "v5c_row": 178769,
+   "v5d_row": 236665,
+   "module": "Mathlib.RingTheory.IntegralClosure.IntegrallyClosed",
+   "name": "instIsIntegrallyClosedInSubtypeMemSubringToSubringIntegralClosure",
+   "v5d_status": "not_written",
+   "v5d_check": "None"
+  },
+  {
+   "v5c_row": 182349,
+   "v5d_row": 183643,
+   "module": "Mathlib.RingTheory.OrderOfVanishing.Basic",
+   "name": "Ring.ord_le_smul",
+   "v5d_status": "ok",
+   "v5d_check": "alpha"
+  },
+  {
+   "v5c_row": 190334,
+   "v5d_row": 209495,
+   "module": "Mathlib.Tactic.ComputeAsymptotics.Multiseries.Defs",
+   "name": "Tactic.ComputeAsymptotics.MultiseriesExpansion.Multiseries.FriendlyOperation.coind_comp_friend_left",
+   "v5d_status": "ok",
+   "v5d_check": "alpha"
+  },
+  {
+   "v5c_row": 193074,
+   "v5d_row": 253140,
+   "module": "Mathlib.Topology.Algebra.IsUniformGroup.Defs",
+   "name": "uniformity_eq_comap_nhds_one'",
+   "v5d_status": "ok",
+   "v5d_check": "alpha"
+  }
+ ]
+}

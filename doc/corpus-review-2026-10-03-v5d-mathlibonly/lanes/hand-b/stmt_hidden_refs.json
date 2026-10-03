@@ -1,0 +1,1491 @@
+{
+ "summary": {
+  "n_ok_rows_with_statement": 86,
+  "n_rows_with_hidden": 69,
+  "n_stmt_refs_noninstance": 834,
+  "n_hidden": 179,
+  "hidden_by_name": [
+   [
+    "DFunLike.coe",
+    20
+   ],
+   [
+    "OfNat.ofNat",
+    18
+   ],
+   [
+    "Membership.mem",
+    13
+   ],
+   [
+    "Subtype.val",
+    8
+   ],
+   [
+    "Set.Elem",
+    7
+   ],
+   [
+    "Subtype",
+    6
+   ],
+   [
+    "ENNReal",
+    5
+   ],
+   [
+    "RingHom.id",
+    4
+   ],
+   [
+    "Equiv",
+    4
+   ],
+   [
+    "Set",
+    3
+   ],
+   [
+    "Finset",
+    3
+   ],
+   [
+    "Exists",
+    3
+   ],
+   [
+    "Finset.prod",
+    3
+   ],
+   [
+    "TensorProduct",
+    2
+   ],
+   [
+    "Submodule",
+    2
+   ],
+   [
+    "Cardinal",
+    2
+   ],
+   [
+    "CategoryTheory.Functor.obj",
+    2
+   ],
+   [
+    "Int",
+    2
+   ],
+   [
+    "Quiver.Hom",
+    2
+   ],
+   [
+    "Finset.sum",
+    2
+   ],
+   [
+    "iSup",
+    2
+   ],
+   [
+    "ENNReal.ofNNReal",
+    2
+   ],
+   [
+    "HAdd.hAdd",
+    2
+   ],
+   [
+    "LE.le",
+    2
+   ],
+   [
+    "MonoidHom",
+    2
+   ],
+   [
+    "Not",
+    2
+   ],
+   [
+    "SetLike",
+    1
+   ],
+   [
+    "SubgroupClass",
+    1
+   ],
+   [
+    "SubmonoidClass",
+    1
+   ],
+   [
+    "AdicCompletion",
+    1
+   ],
+   [
+    "LinearMap",
+    1
+   ],
+   [
+    "Nat",
+    1
+   ],
+   [
+    "CategoryTheory.shiftFunctor",
+    1
+   ],
+   [
+    "DerivedCategory",
+    1
+   ],
+   [
+    "Nat.cast",
+    1
+   ],
+   [
+    "CategoryTheory.Bicategory.Adj.Hom.l",
+    1
+   ],
+   [
+    "CategoryTheory.Bicategory.Adj.Hom.r",
+    1
+   ],
+   [
+    "CategoryTheory.Bicategory.Adj.obj",
+    1
+   ],
+   [
+    "CategoryTheory.GrothendieckTopology.plusObj",
+    1
+   ],
+   [
+    "CategoryTheory.Limits.biprod",
+    1
+   ],
+   [
+    "Finset.univ",
+    1
+   ],
+   [
+    "CategoryTheory.Limits.kernel",
+    1
+   ],
+   [
+    "Eq.symm",
+    1
+   ],
+   [
+    "Eq.trans",
+    1
+   ],
+   [
+    "True",
+    1
+   ],
+   [
+    "congrArg",
+    1
+   ],
+   [
+    "congrFun'",
+    1
+   ],
+   [
+    "eq_self",
+    1
+   ],
+   [
+    "of_eq_true",
+    1
+   ],
+   [
+    "CategoryTheory.MonoidalCategoryStruct.tensorObj",
+    1
+   ],
+   [
+    "Real.toEReal",
+    1
+   ],
+   [
+    "Set.iInter",
+    1
+   ],
+   [
+    "LinearEquiv",
+    1
+   ],
+   [
+    "FormalMultilinearSeries",
+    1
+   ],
+   [
+    "Seq.seq",
+    1
+   ],
+   [
+    "Unit",
+    1
+   ],
+   [
+    "And",
+    1
+   ],
+   [
+    "IncidenceAlgebra",
+    1
+   ],
+   [
+    "AlgHom",
+    1
+   ],
+   [
+    "IntermediateField",
+    1
+   ],
+   [
+    "LieDerivation.toLinearMap",
+    1
+   ],
+   [
+    "LieSubmodule",
+    1
+   ],
+   [
+    "Real",
+    1
+   ],
+   [
+    "WithTop",
+    1
+   ],
+   [
+    "ENat",
+    1
+   ],
+   [
+    "Polynomial",
+    1
+   ],
+   [
+    "RingHom",
+    1
+   ],
+   [
+    "StieltjesFunction.toFun",
+    1
+   ],
+   [
+    "List",
+    1
+   ],
+   [
+    "Int.cast",
+    1
+   ],
+   [
+    "MonoidHom.id",
+    1
+   ],
+   [
+    "OpenPartialHomeomorph.toFun'",
+    1
+   ],
+   [
+    "iInf",
+    1
+   ],
+   [
+    "UniformFun",
+    1
+   ],
+   [
+    "LinearIsometryEquiv",
+    1
+   ],
+   [
+    "Submonoid",
+    1
+   ],
+   [
+    "Valuation",
+    1
+   ],
+   [
+    "ValuationSubring.ValueGroup",
+    1
+   ],
+   [
+    "ClosureOperator",
+    1
+   ],
+   [
+    "Fin",
+    1
+   ],
+   [
+    "Filter",
+    1
+   ],
+   [
+    "OrderDual",
+    1
+   ]
+  ],
+  "hidden_by_role": [
+   [
+    "projection",
+    74
+   ],
+   [
+    "definition",
+    55
+   ],
+   [
+    "inductive",
+    41
+   ],
+   [
+    "premise",
+    6
+   ],
+   [
+    "class",
+    3
+   ]
+  ]
+ },
+ "rows": {
+  "1504": {
+   "n_stmt_refs_noninstance": 5,
+   "hidden": []
+  },
+  "4841": {
+   "n_stmt_refs_noninstance": 13,
+   "hidden": [
+    [
+     "SetLike",
+     "class"
+    ],
+    [
+     "SubgroupClass",
+     "class"
+    ],
+    [
+     "SubmonoidClass",
+     "class"
+    ],
+    [
+     "Subtype",
+     "inductive"
+    ],
+    [
+     "Subtype.val",
+     "projection"
+    ]
+   ]
+  },
+  "6971": {
+   "n_stmt_refs_noninstance": 12,
+   "hidden": [
+    [
+     "AdicCompletion",
+     "definition"
+    ],
+    [
+     "DFunLike.coe",
+     "projection"
+    ],
+    [
+     "LinearMap",
+     "inductive"
+    ],
+    [
+     "RingHom.id",
+     "definition"
+    ],
+    [
+     "TensorProduct",
+     "definition"
+    ]
+   ]
+  },
+  "16080": {
+   "n_stmt_refs_noninstance": 10,
+   "hidden": [
+    [
+     "Membership.mem",
+     "projection"
+    ],
+    [
+     "Set.Elem",
+     "definition"
+    ]
+   ]
+  },
+  "18148": {
+   "n_stmt_refs_noninstance": 15,
+   "hidden": [
+    [
+     "Nat",
+     "inductive"
+    ],
+    [
+     "Set.Elem",
+     "definition"
+    ],
+    [
+     "Submodule",
+     "inductive"
+    ]
+   ]
+  },
+  "20070": {
+   "n_stmt_refs_noninstance": 12,
+   "hidden": [
+    [
+     "OfNat.ofNat",
+     "projection"
+    ],
+    [
+     "Set",
+     "definition"
+    ],
+    [
+     "Set.Elem",
+     "definition"
+    ]
+   ]
+  },
+  "21412": {
+   "n_stmt_refs_noninstance": 7,
+   "hidden": [
+    [
+     "Cardinal",
+     "definition"
+    ]
+   ]
+  },
+  "22463": {
+   "n_stmt_refs_noninstance": 21,
+   "hidden": [
+    [
+     "CategoryTheory.Functor.obj",
+     "projection"
+    ],
+    [
+     "CategoryTheory.shiftFunctor",
+     "definition"
+    ],
+    [
+     "DerivedCategory",
+     "definition"
+    ],
+    [
+     "Int",
+     "inductive"
+    ],
+    [
+     "Nat.cast",
+     "definition"
+    ],
+    [
+     "OfNat.ofNat",
+     "projection"
+    ]
+   ]
+  },
+  "24277": {
+   "n_stmt_refs_noninstance": 15,
+   "hidden": [
+    [
+     "CategoryTheory.Bicategory.Adj.Hom.l",
+     "projection"
+    ],
+    [
+     "CategoryTheory.Bicategory.Adj.Hom.r",
+     "projection"
+    ],
+    [
+     "CategoryTheory.Bicategory.Adj.obj",
+     "projection"
+    ],
+    [
+     "DFunLike.coe",
+     "projection"
+    ],
+    [
+     "Equiv",
+     "inductive"
+    ]
+   ]
+  },
+  "24665": {
+   "n_stmt_refs_noninstance": 10,
+   "hidden": [
+    [
+     "DFunLike.coe",
+     "projection"
+    ],
+    [
+     "Equiv",
+     "inductive"
+    ]
+   ]
+  },
+  "27102": {
+   "n_stmt_refs_noninstance": 13,
+   "hidden": [
+    [
+     "Quiver.Hom",
+     "projection"
+    ]
+   ]
+  },
+  "31958": {
+   "n_stmt_refs_noninstance": 25,
+   "hidden": [
+    [
+     "CategoryTheory.GrothendieckTopology.plusObj",
+     "definition"
+    ],
+    [
+     "DFunLike.coe",
+     "projection"
+    ]
+   ]
+  },
+  "37099": {
+   "n_stmt_refs_noninstance": 9,
+   "hidden": [
+    [
+     "CategoryTheory.Limits.biprod",
+     "definition"
+    ]
+   ]
+  },
+  "37203": {
+   "n_stmt_refs_noninstance": 13,
+   "hidden": [
+    [
+     "Finset.sum",
+     "definition"
+    ],
+    [
+     "Finset.univ",
+     "definition"
+    ],
+    [
+     "Quiver.Hom",
+     "projection"
+    ]
+   ]
+  },
+  "38686": {
+   "n_stmt_refs_noninstance": 18,
+   "hidden": [
+    [
+     "CategoryTheory.Limits.kernel",
+     "definition"
+    ],
+    [
+     "Eq.symm",
+     "premise"
+    ],
+    [
+     "Eq.trans",
+     "premise"
+    ],
+    [
+     "OfNat.ofNat",
+     "projection"
+    ],
+    [
+     "True",
+     "inductive"
+    ],
+    [
+     "congrArg",
+     "premise"
+    ],
+    [
+     "congrFun'",
+     "premise"
+    ],
+    [
+     "eq_self",
+     "premise"
+    ],
+    [
+     "of_eq_true",
+     "premise"
+    ]
+   ]
+  },
+  "41870": {
+   "n_stmt_refs_noninstance": 7,
+   "hidden": [
+    [
+     "CategoryTheory.MonoidalCategoryStruct.tensorObj",
+     "projection"
+    ]
+   ]
+  },
+  "59656": {
+   "n_stmt_refs_noninstance": 11,
+   "hidden": []
+  },
+  "63395": {
+   "n_stmt_refs_noninstance": 5,
+   "hidden": []
+  },
+  "68139": {
+   "n_stmt_refs_noninstance": 7,
+   "hidden": []
+  },
+  "69498": {
+   "n_stmt_refs_noninstance": 3,
+   "hidden": [
+    [
+     "DFunLike.coe",
+     "projection"
+    ]
+   ]
+  },
+  "70775": {
+   "n_stmt_refs_noninstance": 6,
+   "hidden": [
+    [
+     "DFunLike.coe",
+     "projection"
+    ]
+   ]
+  },
+  "71452": {
+   "n_stmt_refs_noninstance": 12,
+   "hidden": [
+    [
+     "Membership.mem",
+     "projection"
+    ],
+    [
+     "Set.Elem",
+     "definition"
+    ],
+    [
+     "Subtype.val",
+     "projection"
+    ],
+    [
+     "iSup",
+     "definition"
+    ]
+   ]
+  },
+  "73333": {
+   "n_stmt_refs_noninstance": 6,
+   "hidden": [
+    [
+     "ENNReal.ofNNReal",
+     "definition"
+    ]
+   ]
+  },
+  "74831": {
+   "n_stmt_refs_noninstance": 6,
+   "hidden": [
+    [
+     "Real.toEReal",
+     "definition"
+    ]
+   ]
+  },
+  "81871": {
+   "n_stmt_refs_noninstance": 8,
+   "hidden": [
+    [
+     "OfNat.ofNat",
+     "projection"
+    ]
+   ]
+  },
+  "82403": {
+   "n_stmt_refs_noninstance": 10,
+   "hidden": [
+    [
+     "Finset",
+     "inductive"
+    ],
+    [
+     "HAdd.hAdd",
+     "projection"
+    ],
+    [
+     "OfNat.ofNat",
+     "projection"
+    ]
+   ]
+  },
+  "87918": {
+   "n_stmt_refs_noninstance": 7,
+   "hidden": [
+    [
+     "Membership.mem",
+     "projection"
+    ],
+    [
+     "Set.iInter",
+     "definition"
+    ]
+   ]
+  },
+  "89912": {
+   "n_stmt_refs_noninstance": 8,
+   "hidden": [
+    [
+     "Finset",
+     "inductive"
+    ]
+   ]
+  },
+  "90261": {
+   "n_stmt_refs_noninstance": 19,
+   "hidden": [
+    [
+     "DFunLike.coe",
+     "projection"
+    ],
+    [
+     "LinearEquiv",
+     "inductive"
+    ],
+    [
+     "RingHom.id",
+     "definition"
+    ],
+    [
+     "Set.Elem",
+     "definition"
+    ],
+    [
+     "Submodule",
+     "inductive"
+    ],
+    [
+     "Subtype",
+     "inductive"
+    ],
+    [
+     "Subtype.val",
+     "projection"
+    ]
+   ]
+  },
+  "90837": {
+   "n_stmt_refs_noninstance": 13,
+   "hidden": [
+    [
+     "HAdd.hAdd",
+     "projection"
+    ],
+    [
+     "OfNat.ofNat",
+     "projection"
+    ]
+   ]
+  },
+  "92167": {
+   "n_stmt_refs_noninstance": 10,
+   "hidden": [
+    [
+     "FormalMultilinearSeries",
+     "definition"
+    ]
+   ]
+  },
+  "95276": {
+   "n_stmt_refs_noninstance": 8,
+   "hidden": [
+    [
+     "Seq.seq",
+     "projection"
+    ],
+    [
+     "Unit",
+     "definition"
+    ]
+   ]
+  },
+  "98141": {
+   "n_stmt_refs_noninstance": 7,
+   "hidden": [
+    [
+     "LE.le",
+     "projection"
+    ]
+   ]
+  },
+  "98491": {
+   "n_stmt_refs_noninstance": 4,
+   "hidden": []
+  },
+  "101749": {
+   "n_stmt_refs_noninstance": 8,
+   "hidden": [
+    [
+     "OfNat.ofNat",
+     "projection"
+    ]
+   ]
+  },
+  "102321": {
+   "n_stmt_refs_noninstance": 9,
+   "hidden": [
+    [
+     "And",
+     "inductive"
+    ],
+    [
+     "Exists",
+     "inductive"
+    ],
+    [
+     "Finset.prod",
+     "definition"
+    ]
+   ]
+  },
+  "103906": {
+   "n_stmt_refs_noninstance": 11,
+   "hidden": [
+    [
+     "DFunLike.coe",
+     "projection"
+    ],
+    [
+     "IncidenceAlgebra",
+     "inductive"
+    ]
+   ]
+  },
+  "104187": {
+   "n_stmt_refs_noninstance": 8,
+   "hidden": [
+    [
+     "ENNReal",
+     "definition"
+    ],
+    [
+     "OfNat.ofNat",
+     "projection"
+    ]
+   ]
+  },
+  "104209": {
+   "n_stmt_refs_noninstance": 6,
+   "hidden": []
+  },
+  "104695": {
+   "n_stmt_refs_noninstance": 3,
+   "hidden": []
+  },
+  "105687": {
+   "n_stmt_refs_noninstance": 16,
+   "hidden": [
+    [
+     "AlgHom",
+     "inductive"
+    ],
+    [
+     "Exists",
+     "inductive"
+    ],
+    [
+     "IntermediateField",
+     "inductive"
+    ],
+    [
+     "Membership.mem",
+     "projection"
+    ],
+    [
+     "Subtype",
+     "inductive"
+    ]
+   ]
+  },
+  "108956": {
+   "n_stmt_refs_noninstance": 12,
+   "hidden": [
+    [
+     "Finset.prod",
+     "definition"
+    ],
+    [
+     "Membership.mem",
+     "projection"
+    ]
+   ]
+  },
+  "116147": {
+   "n_stmt_refs_noninstance": 13,
+   "hidden": [
+    [
+     "LieDerivation.toLinearMap",
+     "projection"
+    ]
+   ]
+  },
+  "116523": {
+   "n_stmt_refs_noninstance": 19,
+   "hidden": [
+    [
+     "Finset",
+     "inductive"
+    ],
+    [
+     "LieSubmodule",
+     "inductive"
+    ],
+    [
+     "Membership.mem",
+     "projection"
+    ],
+    [
+     "iSup",
+     "definition"
+    ]
+   ]
+  },
+  "119881": {
+   "n_stmt_refs_noninstance": 11,
+   "hidden": [
+    [
+     "Cardinal",
+     "definition"
+    ],
+    [
+     "DFunLike.coe",
+     "projection"
+    ],
+    [
+     "RingHom.id",
+     "definition"
+    ]
+   ]
+  },
+  "122767": {
+   "n_stmt_refs_noninstance": 6,
+   "hidden": []
+  },
+  "123102": {
+   "n_stmt_refs_noninstance": 8,
+   "hidden": []
+  },
+  "125628": {
+   "n_stmt_refs_noninstance": 9,
+   "hidden": [
+    [
+     "OfNat.ofNat",
+     "projection"
+    ]
+   ]
+  },
+  "125852": {
+   "n_stmt_refs_noninstance": 13,
+   "hidden": [
+    [
+     "Finset.prod",
+     "definition"
+    ],
+    [
+     "Subtype",
+     "inductive"
+    ]
+   ]
+  },
+  "126406": {
+   "n_stmt_refs_noninstance": 12,
+   "hidden": [
+    [
+     "DFunLike.coe",
+     "projection"
+    ],
+    [
+     "MonoidHom",
+     "inductive"
+    ]
+   ]
+  },
+  "129622": {
+   "n_stmt_refs_noninstance": 9,
+   "hidden": [
+    [
+     "Not",
+     "definition"
+    ]
+   ]
+  },
+  "131460": {
+   "n_stmt_refs_noninstance": 6,
+   "hidden": [
+    [
+     "Real",
+     "inductive"
+    ]
+   ]
+  },
+  "138970": {
+   "n_stmt_refs_noninstance": 8,
+   "hidden": [
+    [
+     "DFunLike.coe",
+     "projection"
+    ],
+    [
+     "ENNReal",
+     "definition"
+    ]
+   ]
+  },
+  "139901": {
+   "n_stmt_refs_noninstance": 12,
+   "hidden": [
+    [
+     "Finset.sum",
+     "definition"
+    ],
+    [
+     "OfNat.ofNat",
+     "projection"
+    ]
+   ]
+  },
+  "140300": {
+   "n_stmt_refs_noninstance": 14,
+   "hidden": [
+    [
+     "Int",
+     "inductive"
+    ],
+    [
+     "Membership.mem",
+     "projection"
+    ],
+    [
+     "OfNat.ofNat",
+     "projection"
+    ],
+    [
+     "WithTop",
+     "definition"
+    ]
+   ]
+  },
+  "140619": {
+   "n_stmt_refs_noninstance": 10,
+   "hidden": [
+    [
+     "ENNReal",
+     "definition"
+    ],
+    [
+     "ENNReal.ofNNReal",
+     "definition"
+    ],
+    [
+     "ENat",
+     "definition"
+    ],
+    [
+     "OfNat.ofNat",
+     "projection"
+    ]
+   ]
+  },
+  "163158": {
+   "n_stmt_refs_noninstance": 9,
+   "hidden": [
+    [
+     "DFunLike.coe",
+     "projection"
+    ],
+    [
+     "ENNReal",
+     "definition"
+    ],
+    [
+     "OfNat.ofNat",
+     "projection"
+    ],
+    [
+     "Set",
+     "definition"
+    ]
+   ]
+  },
+  "166290": {
+   "n_stmt_refs_noninstance": 7,
+   "hidden": [
+    [
+     "Membership.mem",
+     "projection"
+    ],
+    [
+     "Not",
+     "definition"
+    ]
+   ]
+  },
+  "166293": {
+   "n_stmt_refs_noninstance": 8,
+   "hidden": []
+  },
+  "169734": {
+   "n_stmt_refs_noninstance": 7,
+   "hidden": [
+    [
+     "DFunLike.coe",
+     "projection"
+    ],
+    [
+     "Polynomial",
+     "inductive"
+    ],
+    [
+     "RingHom",
+     "inductive"
+    ]
+   ]
+  },
+  "172959": {
+   "n_stmt_refs_noninstance": 8,
+   "hidden": [
+    [
+     "OfNat.ofNat",
+     "projection"
+    ],
+    [
+     "StieltjesFunction.toFun",
+     "projection"
+    ]
+   ]
+  },
+  "176415": {
+   "n_stmt_refs_noninstance": 4,
+   "hidden": []
+  },
+  "177451": {
+   "n_stmt_refs_noninstance": 8,
+   "hidden": [
+    [
+     "List",
+     "inductive"
+    ]
+   ]
+  },
+  "178697": {
+   "n_stmt_refs_noninstance": 5,
+   "hidden": [
+    [
+     "Int.cast",
+     "definition"
+    ]
+   ]
+  },
+  "193573": {
+   "n_stmt_refs_noninstance": 4,
+   "hidden": []
+  },
+  "195031": {
+   "n_stmt_refs_noninstance": 4,
+   "hidden": []
+  },
+  "195317": {
+   "n_stmt_refs_noninstance": 3,
+   "hidden": [
+    [
+     "LE.le",
+     "projection"
+    ]
+   ]
+  },
+  "195384": {
+   "n_stmt_refs_noninstance": 8,
+   "hidden": []
+  },
+  "199550": {
+   "n_stmt_refs_noninstance": 6,
+   "hidden": [
+    [
+     "CategoryTheory.Functor.obj",
+     "projection"
+    ]
+   ]
+  },
+  "199870": {
+   "n_stmt_refs_noninstance": 12,
+   "hidden": [
+    [
+     "DFunLike.coe",
+     "projection"
+    ],
+    [
+     "MonoidHom.id",
+     "definition"
+    ],
+    [
+     "OfNat.ofNat",
+     "projection"
+    ]
+   ]
+  },
+  "202167": {
+   "n_stmt_refs_noninstance": 16,
+   "hidden": [
+    [
+     "OpenPartialHomeomorph.toFun'",
+     "definition"
+    ]
+   ]
+  },
+  "203517": {
+   "n_stmt_refs_noninstance": 6,
+   "hidden": [
+    [
+     "Membership.mem",
+     "projection"
+    ],
+    [
+     "iInf",
+     "definition"
+    ]
+   ]
+  },
+  "208165": {
+   "n_stmt_refs_noninstance": 6,
+   "hidden": [
+    [
+     "Subtype.val",
+     "projection"
+    ]
+   ]
+  },
+  "210220": {
+   "n_stmt_refs_noninstance": 12,
+   "hidden": [
+    [
+     "DFunLike.coe",
+     "projection"
+    ],
+    [
+     "TensorProduct",
+     "definition"
+    ]
+   ]
+  },
+  "214979": {
+   "n_stmt_refs_noninstance": 13,
+   "hidden": [
+    [
+     "DFunLike.coe",
+     "projection"
+    ],
+    [
+     "Equiv",
+     "inductive"
+    ],
+    [
+     "Membership.mem",
+     "projection"
+    ],
+    [
+     "Set.Elem",
+     "definition"
+    ],
+    [
+     "Subtype.val",
+     "projection"
+    ],
+    [
+     "UniformFun",
+     "definition"
+    ]
+   ]
+  },
+  "215627": {
+   "n_stmt_refs_noninstance": 18,
+   "hidden": [
+    [
+     "DFunLike.coe",
+     "projection"
+    ],
+    [
+     "LinearIsometryEquiv",
+     "inductive"
+    ],
+    [
+     "Membership.mem",
+     "projection"
+    ],
+    [
+     "MonoidHom",
+     "inductive"
+    ],
+    [
+     "RingHom.id",
+     "definition"
+    ],
+    [
+     "Submonoid",
+     "inductive"
+    ],
+    [
+     "Subtype",
+     "inductive"
+    ],
+    [
+     "Subtype.val",
+     "projection"
+    ]
+   ]
+  },
+  "217274": {
+   "n_stmt_refs_noninstance": 14,
+   "hidden": [
+    [
+     "DFunLike.coe",
+     "projection"
+    ],
+    [
+     "Exists",
+     "inductive"
+    ],
+    [
+     "Membership.mem",
+     "projection"
+    ],
+    [
+     "Subtype",
+     "inductive"
+    ],
+    [
+     "Subtype.val",
+     "projection"
+    ],
+    [
+     "Valuation",
+     "inductive"
+    ],
+    [
+     "ValuationSubring.ValueGroup",
+     "definition"
+    ]
+   ]
+  },
+  "223437": {
+   "n_stmt_refs_noninstance": 11,
+   "hidden": [
+    [
+     "Membership.mem",
+     "projection"
+    ],
+    [
+     "Set",
+     "definition"
+    ],
+    [
+     "Set.Elem",
+     "definition"
+    ],
+    [
+     "Subtype.val",
+     "projection"
+    ]
+   ]
+  },
+  "227199": {
+   "n_stmt_refs_noninstance": 14,
+   "hidden": [
+    [
+     "ClosureOperator",
+     "inductive"
+    ],
+    [
+     "DFunLike.coe",
+     "projection"
+    ]
+   ]
+  },
+  "234781": {
+   "n_stmt_refs_noninstance": 11,
+   "hidden": [
+    [
+     "ENNReal",
+     "definition"
+    ],
+    [
+     "OfNat.ofNat",
+     "projection"
+    ]
+   ]
+  },
+  "240101": {
+   "n_stmt_refs_noninstance": 4,
+   "hidden": []
+  },
+  "240723": {
+   "n_stmt_refs_noninstance": 10,
+   "hidden": [
+    [
+     "Fin",
+     "inductive"
+    ],
+    [
+     "OfNat.ofNat",
+     "projection"
+    ]
+   ]
+  },
+  "242447": {
+   "n_stmt_refs_noninstance": 6,
+   "hidden": []
+  },
+  "244072": {
+   "n_stmt_refs_noninstance": 4,
+   "hidden": []
+  },
+  "245691": {
+   "n_stmt_refs_noninstance": 9,
+   "hidden": [
+    [
+     "DFunLike.coe",
+     "projection"
+    ],
+    [
+     "Equiv",
+     "inductive"
+    ],
+    [
+     "Filter",
+     "inductive"
+    ],
+    [
+     "OrderDual",
+     "definition"
+    ]
+   ]
+  },
+  "247141": {
+   "n_stmt_refs_noninstance": 9,
+   "hidden": [
+    [
+     "OfNat.ofNat",
+     "projection"
+    ]
+   ]
+  }
+ }
+}

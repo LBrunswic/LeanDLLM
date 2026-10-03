@@ -1,0 +1,86 @@
+{
+ "renders_by_form": {
+  "sig": 171247,
+  "stmt": 186823
+ },
+ "accepted_by_form": {
+  "sig": 170810,
+  "stmt": 186673
+ },
+ "level_share": {
+  "sig|L0": 0.7559,
+  "sig|L1": 0.1545,
+  "sig|L2": 0.0211,
+  "sig|L3": 0.0195,
+  "sig|L4": 0.0048,
+  "sig|L5": 0.0036,
+  "sig|L6": 0.0405,
+  "stmt|L0": 0.8352,
+  "stmt|L1": 0.0864,
+  "stmt|L2": 0.0067,
+  "stmt|L3": 0.0582,
+  "stmt|L4": 0.0056,
+  "stmt|L5": 0.0024,
+  "stmt|L6": 0.0055
+ },
+ "level_count": {
+  "sig|L0": 129120,
+  "sig|L1": 26382,
+  "sig|L2": 3612,
+  "sig|L3": 3331,
+  "sig|L4": 823,
+  "sig|L5": 619,
+  "sig|L6": 6923,
+  "stmt|L0": 155916,
+  "stmt|L1": 16123,
+  "stmt|L2": 1246,
+  "stmt|L3": 10857,
+  "stmt|L4": 1051,
+  "stmt|L5": 450,
+  "stmt|L6": 1030
+ },
+ "coercion_chain_ge2": {
+  "sig|L0": 103,
+  "sig|L1": 83,
+  "sig|L2": 4,
+  "stmt|L0": 271,
+  "stmt|L1": 147,
+  "stmt|L2": 6
+ },
+ "coercion_chain_ge3": {
+  "stmt|L0": 9,
+  "stmt|L1": 8
+ },
+ "renders_with_scmdb_name": {
+  "sig": 9707,
+  "stmt": 4567
+ },
+ "renders_noisy_any": {
+  "stmt": 32261,
+  "sig": 41169
+ },
+ "noisy_share": {
+  "sig": 0.241,
+  "stmt": 0.1728
+ },
+ "scoped_surface_forms_accepted": {
+  "ennreal_notation": 4337,
+  "nnreal_notation": 2675,
+  "nhds_prefix": 298,
+  "nhds_notation": 5293,
+  "comp_infix": 5155,
+  "ennreal_name": 845,
+  "comp_prefix": 9273,
+  "nnreal_name": 375
+ },
+ "scoped_surface_forms_L0": {
+  "ennreal_notation": 3454,
+  "nnreal_notation": 2200,
+  "nhds_prefix": 222,
+  "nhds_notation": 4991,
+  "comp_infix": 3925,
+  "comp_prefix": 5615,
+  "ennreal_name": 625,
+  "nnreal_name": 287
+ }
+}

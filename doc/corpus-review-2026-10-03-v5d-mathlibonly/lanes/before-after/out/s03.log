@@ -1,0 +1,13 @@
+[      0s] matched v5c rows 193195
+[      4s] verify_slots arrays loaded
+[      4s] reused outputs loaded: unbacked rows 1638 c4 rows 12947 label-only rows 4595
+[     20s] rows 20000
+[     37s] rows 40000
+[     57s] rows 60000
+[     76s] rows 80000
+[     89s] rows 100000
+[    107s] rows 120000
+[    135s] rows 140000
+[    154s] rows 160000
+[    175s] rows 180000
+[    185s] done 193195 {'unbacked_cls2_equal': 2956}

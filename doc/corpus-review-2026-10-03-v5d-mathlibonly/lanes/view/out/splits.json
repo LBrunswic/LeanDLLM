@@ -1,0 +1,762 @@
+{
+ "n_rows": 157996,
+ "file": {
+  "n_families": 6844,
+  "n_held": 343,
+  "held_equal_splits_json": true,
+  "rows_in_held_families": 8121,
+  "held_family_rows_all_test": true,
+  "held_family_size": {
+   "min": 1,
+   "max": 241,
+   "mean": 23.676,
+   "all_family_mean": 23.085
+  },
+  "test_share_by_area": {
+   "Algebra": [
+    1211,
+    25838,
+    0.0469
+   ],
+   "Analysis": [
+    1301,
+    19021,
+    0.0684
+   ],
+   "Data": [
+    1106,
+    18188,
+    0.0608
+   ],
+   "Topology": [
+    1016,
+    14758,
+    0.0688
+   ],
+   "RingTheory": [
+    377,
+    11758,
+    0.0321
+   ],
+   "Order": [
+    648,
+    11196,
+    0.0579
+   ],
+   "CategoryTheory": [
+    467,
+    9088,
+    0.0514
+   ],
+   "MeasureTheory": [
+    572,
+    7741,
+    0.0739
+   ],
+   "LinearAlgebra": [
+    506,
+    7144,
+    0.0708
+   ],
+   "Combinatorics": [
+    313,
+    5459,
+    0.0573
+   ],
+   "NumberTheory": [
+    299,
+    4819,
+    0.062
+   ],
+   "GroupTheory": [
+    233,
+    3738,
+    0.0623
+   ],
+   "SetTheory": [
+    16,
+    2725,
+    0.0059
+   ],
+   "Probability": [
+    59,
+    2401,
+    0.0246
+   ],
+   "AlgebraicGeometry": [
+    70,
+    2333,
+    0.03
+   ],
+   "Geometry": [
+    119,
+    2189,
+    0.0544
+   ],
+   "FieldTheory": [
+    22,
+    1963,
+    0.0112
+   ],
+   "Logic": [
+    41,
+    1641,
+    0.025
+   ],
+   "AlgebraicTopology": [
+    83,
+    1316,
+    0.0631
+   ],
+   "Computability": [
+    28,
+    1074,
+    0.0261
+   ],
+   "Tactic": [
+    117,
+    1015,
+    0.1153
+   ],
+   "ModelTheory": [
+    0,
+    899,
+    0.0
+   ],
+   "RepresentationTheory": [
+    57,
+    675,
+    0.0844
+   ],
+   "Dynamics": [
+    10,
+    661,
+    0.0151
+   ],
+   "Control": [
+    29,
+    187,
+    0.1551
+   ],
+   "InformationTheory": [
+    3,
+    110,
+    0.0273
+   ],
+   "Condensed": [
+    0,
+    47,
+    0.0
+   ],
+   "Lean": [
+    0,
+    7,
+    0.0
+   ],
+   "Testing": [
+    0,
+    4,
+    0.0
+   ],
+   "Util": [
+    0,
+    1,
+    0.0
+   ]
+  }
+ },
+ "novel": {
+  "n_candidates": 101323,
+  "n_held": 8341,
+  "want_rows": 7900,
+  "draw_rows_before_closure": 7900,
+  "held_equal_splits_json": true,
+  "held_citation_counts": {
+   "1": 8341
+  },
+  "candidate_citation_counts_top": {
+   "1": 49841,
+   "2": 20755,
+   "3": 9621,
+   "4": 5394,
+   "5": 3305,
+   "6": 2242
+  },
+  "n_singletons": 49841,
+  "held_premise_gold_in_train_rows": 0,
+  "draw_rows_all_test": true
+ },
+ "frozen": {
+  "n_frozen_names": 800,
+  "n_matched_rows": 611,
+  "equal_splits_json": true,
+  "all_test_both": true,
+  "names_matching_non_mathlib_rows": 0,
+  "names_matching_more_than_one_row": 0,
+  "unmatched_names": [
+   "AbsConvexOpenSets.instNonempty",
+   "AddCircle.isAddQuotientCoveringMap_nsmul_of_ne_zero",
+   "AddCommGroup.equiv_directSum_zmod_of_finite'",
+   "AddConstMapClass.map_add_ofNat",
+   "Affine.Simplex.ExcenterExists.angle_excenter_touchpoint_eq",
+   "Affine.Simplex.orthogonalProjectionSpan_congr",
+   "Affine.Simplex.wSameSide_affineSpan_faceOpposite_point_left_iff",
+   "AffineEquiv.arrowCongr_apply",
+   "AffineEquiv.linear_mk'",
+   "AffineMap.pi_ext_nonempty'",
+   "AffineSubspace.euclideanHausdorffMeasure_eq_lintegral",
+   "AffineSubspace.shift_eq",
+   "Algebra.Extension.tensorCotangentOfFlat_tmul",
+   "Algebra.IsStandardOpenImmersion.inst",
+   "Algebra.Norm.Transitivity.det_det_aux",
+   "Algebra.PreSubmersivePresentation.isUnit_jacobian_of_cotangentRestrict_bijective",
+   "Algebra.Presentation.algebraTensorAlgEquiv_symm_relation",
+   "Algebra.Presentation.differentials.comm₂₃",
+   "Algebra.Smooth.DescentAux.coeffs_h_subset",
+   "AlgebraicGeometry.IsClosedImmersion.iff_isFinite_and_mono",
+   "AlgebraicGeometry.PresheafedSpace.instHasColimitsOfShape",
+   "AlgebraicGeometry.Proj.fromOfGlobalSections_resLE",
+   "AlgebraicGeometry.QuasiCompactCover.isCompactOpenCovered_of_isCompact",
+   "AlgebraicGeometry.Scheme.Hom.isConnected_preimage",
+   "AlgebraicGeometry.Scheme.PartialMap.equiv_iff_of_isSeparated_of_le",
+   "AlgebraicGeometry.Scheme.PartialMap.restrict_restrict_hom",
+   "AlgebraicGeometry.SheafedSpace.IsOpenImmersion.image_preimage_is_empty",
+   "AlgebraicGeometry.SheafedSpace.ext",
+   "AlgebraicGeometry.exists_app_map_eq_map_of_isLimit",
+   "AlgebraicGeometry.isFinite_iff_locallyOfFiniteType_of_jacobsonSpace",
+   "AlgebraicTopology.DoldKan.Compatibility.equivalence₁CounitIso_eq",
+   "AlgebraicTopology.DoldKan.map_Hσ",
+   "AlgebraicTopology.map_alternatingFaceMapComplex",
+   "Basis.multilinearMap_apply",
+   "Behrend.exists_large_sphere_aux",
+   "BoundedContinuousFunction.charAlgHom_apply",
+   "Cardinal.Categorical.isComplete",
+   "CategoryTheory.Adjunction.leftAdjointCompNatTrans₀₂₃_eq_conjugateEquiv_symm",
+   "CategoryTheory.CardinalFilteredPoset.instHasCardinalFilteredColimits",
+   "CategoryTheory.CartesianMonoidalCategory.ofChosenFiniteProducts.rightUnitor_naturality",
+   "CategoryTheory.Equivalence.counitInv_app_tensor_comp_functor_map_δ_inverse",
+   "CategoryTheory.Functor.pointwiseLeftKanExtensionCompIsoOfPreserves_hom_fac_app",
+   "CategoryTheory.Functor.pointwiseRightKanExtension_lift_app",
+   "CategoryTheory.Functor.ιColimitType_eq_iff_of_isFiltered",
+   "CategoryTheory.GrothendieckTopology.OneHypercover.f_glueMorphisms",
+   "CategoryTheory.GrothendieckTopology.W_inverseImage_whiskeringLeft",
+   "CategoryTheory.Grp.forget₂Mon_obj_one",
+   "CategoryTheory.Idempotents.instFaithfulKaroubiFunctorKaroubiFunctorCategoryEmbedding",
+   "CategoryTheory.InjectiveResolution.extMk_comp_mk₀",
+   "CategoryTheory.InjectiveResolution.isoRightDerivedObj_inv_naturality",
+   "CategoryTheory.IsGrothendieckAbelian.mono_of_isColimit_monoOver",
+   "CategoryTheory.IsVanKampenColimit.whiskerEquivalence",
+   "CategoryTheory.Join.inclLeftFull",
+   "CategoryTheory.Join.mapPairComp_inv_app_left",
+   "CategoryTheory.Limits.MonoCoprod.mono_of_injective_aux",
+   "CategoryTheory.Limits.chosenCoend.map_apply",
+   "CategoryTheory.Limits.colimit_eq_iff",
+   "CategoryTheory.Mod.scalarRestriction_hom",
+   "CategoryTheory.Monad.MonadicityInternal.comparisonAdjunction_unit_f",
+   "CategoryTheory.MorphismProperty.ind_underObj_pushout",
+   "CategoryTheory.ObjectProperty.IsVerdierLeftLocalizing.fac'",
+   "CategoryTheory.ObjectProperty.instIsStableUnderShiftUnopIntOfOpposite",
+   "CategoryTheory.ObjectProperty.instIsVerdierRightLocalizingOppositeOpOfIsVerdierLeftLocalizing",
+   "CategoryTheory.OrthogonalReflection.D₂.condition",
+   "CategoryTheory.Over.ConstructProducts.over_product_of_widePullback",
+   "CategoryTheory.PreGaloisCategory.exists_galois_representative",
+   "CategoryTheory.PreGaloisCategory.mkSelfProdFib_map_π",
+   "CategoryTheory.PreOneHypercover.functorPushforward_sieve₁'_of_preservesLimit",
+   "CategoryTheory.Presheaf.uliftYonedaAdjunction_homEquiv_app",
+   "CategoryTheory.Pretriangulated.shiftFunctor_op_map",
+   "CategoryTheory.Pseudofunctor.DescentData'.comm",
+   "CategoryTheory.Pseudofunctor.StrongTrans.homCategory.ext",
+   "CategoryTheory.Pseudofunctor.mapComp'₀₂₃_hom",
+   "CategoryTheory.ShortComplex.descOpcycles_comp",
+   "CategoryTheory.Triangulated.AbelianSubcategory.hasKernel",
+   "CategoryTheory.Triangulated.TStructure.truncGELTToLTGE_app_pentagon",
+   "CategoryTheory.TwoSquare.GuitartExact.quotient_of_nonempty_rightHomotopy",
+   "CategoryTheory.instHasSubobjectClassifierFunctorOppositeTypeOfEssentiallySmall",
+   "CategoryTheory.instIsIsoComp",
+   "CategoryTheory.instIsIsoFunctorToRightDerivedZero",
+   "CategoryTheory.instIsIsoToRightDerivedZero'",
+   "CategoryTheory.isCardinalPresentable_of_isColimit",
+   "CategoryTheory.pullbackShiftFunctorAdd'_inv_app",
+   "CategoryTheory.shiftFunctorZero_inv_app_obj_of_induced",
+   "CategoryTheory.toSheafify_plusPlusIsoSheafify_hom",
+   "CategoryTheory.ι_colimitCompWhiskeringRightIsoColimitComp_hom",
+   "CochainComplex.HomComplex.Cochain.rightUnshift_v",
+   "CochainComplex.HomComplex.CohomologyClass.equiv_toSmallShiftedHom_mk",
+   "CochainComplex.mappingCocone.δ_descCochain",
+   "CochainComplex.mappingCone.map_inr",
+   "Combinatorics.Subspace.IsMono.reindex",
+   "CommGrpTypeEquivalenceCommGrp.inverse_obj_one",
+   "CommRingCat.isPushout_iff_isPushout",
+   "CompactConvergenceCLM.piEquivL_apply",
+   "Complex.circleIntegral_sub_inv_smul_of_differentiable_on_off_countable_aux",
+   "Complex.volume_preserving_equiv_pi",
+   "ComplexShape.σ_ε₂",
+   "ContMDiff.inv₀",
+   "ContMDiffOn.add_section",
+   "ContMDiffOn.smul_section_of_tsupport",
+   "ContMDiffSMul.continuousSMul",
+   "ContinuousAffineMap.contLinear_map_vsub",
+   "ContinuousAffineMap.mk_coe",
+   "ContinuousAffineMap.vsub_contLinear",
+   "ContinuousLinearMap.hasDerivWithinAt_of_bilinear",
+   "ContinuousLinearMap.instIsSMulApply",
+   "ContinuousLinearMap.instT2Space",
+   "ContinuousLinearMap.integral_comp_comm",
+   "ContinuousLinearMap.isVonNBounded_iff",
+   "ContinuousLinearMap.neg_comp",
+   "ContinuousLinearMap.topologicalAddGroup",
+   "ContinuousMap.idealOfSet_ofIdeal_isClosed",
+   "ContinuousMap.toLp_denseRange",
+   "Convex.condExp_mem_of_hereditarilyLindelofSpace",
+   "ConvexOn.real_sSup_of_nat_affine_eq",
+   "Convexity.convexCombPair_one",
+   "Convexity.iConvexComb_assoc'",
+   "CoxeterSystem.getElem_leftInvSeq_alternatingWord",
+   "DirectLimit.intCast_def",
+   "DirectedOn.maximal_iff_isGreatest",
+   "Distribution.IsVanishingOn.smulLeftCLM",
+   "ENNReal.borelSpace",
+   "EquicontinuousOn.tendsto_uniformOnFun_iff_pi'",
+   "FiberBundle.trivializationAt_continuousAlternatingMap",
+   "Filter.bliminf_eq_liminf_subtype",
+   "FirstOrder.Language.age.fg_substructure",
+   "FirstOrder.Language.simpleGraph_model",
+   "FormalGroup.instIsComm𝔾ₐ",
+   "GeneratedByTopCat.instIsGeneratedByCarrierObjTopCatGeneratedBy",
+   "HasDerivWithinAt.clm_apply",
+   "IsCompactOperator.clm_comp",
+   "IsNonarchimedeanLocalField.instFiniteResidueFieldSubtypeMemSubringIntegerValueGroupWithZeroValuation",
+   "LinearIndependent.map_of_injective_injectiveₛ",
+   "LinearIsometryEquiv.toContinuousLinearEquiv_mul",
+   "LinearMap.coe_toContinuousLinearMap_symm",
+   "LinearMap.restrictScalarsField_apply_apply",
+   "List.Vector.mapAccumr₂_cons",
+   "List.prod_hom₂",
+   "Matrix.instIsScalarTowerForall",
+   "MeasureTheory.Lp.coeFn_tsum",
+   "MeasureTheory.StronglyMeasurable.of_subsingleton_cod",
+   "MeasureTheory.VectorMeasure.transpose_finsetSum_cbm",
+   "MeasureTheory.integral_antitoneOn_of_integrand_ae",
+   "MeasureTheory.isTightMeasureSet_range_of_tendsto_limsup_inner",
+   "MeasureTheory.lintegral_comp_eq_lintegral_meas_lt_mul",
+   "Module.FinitePresentation.prod",
+   "Ordnode.Valid'.balanceR",
+   "Ordnode.Valid'.node3L",
+   "Pi.instGroupFG",
+   "PresheafOfModules.ModuleColimit.smul_eq",
+   "ProbabilityTheory.Kernel.IsSFiniteKernel.snd",
+   "ProbabilityTheory.Kernel.comap_comp_right",
+   "ProbabilityTheory.Kernel.instIsMarkovKernelSectLOfProd",
+   "ProbabilityTheory.Kernel.instIsZeroOrMarkovKernelSectROfProd",
+   "ProbabilityTheory.iCondIndepFun.condIndepFun_finsetProd_of_notMem",
+   "ProbabilityTheory.iCondIndepFun.condIndepFun_prodMk",
+   "ProbabilityTheory.iCondIndepFun.indepFun_mul_right",
+   "ProbabilityTheory.iIndepFun.indepFun_prodMk₀",
+   "ProperCone.mem_dual",
+   "RestrictedProduct.isUnit_of_eventually_isUnit",
+   "RootPairing.InvariantForm.apply_eq_or_of_apply_ne",
+   "SFinKer.deterministic_id_map",
+   "SSet.instAdditiveFunctorChainComplexNatChainComplexFunctor",
+   "SSet.instNonsingularToSSet",
+   "SemiSimplexCategory.instMono",
+   "Set.PiSetCoe.canLift'",
+   "Set.sep_setOf",
+   "Set.setOf_bijective",
+   "SimpleGraph.Walk.transfer_transfer",
+   "SimplexCategory.δ₀Iter_δ",
+   "Subgroup.isUniformGroup",
+   "TateCohomology.instPreservesZeroMorphismsRepCochainComplexModuleCatIntTateComplexFunctor",
+   "TemperedDistribution.besselPotential_neg_one_lineDerivOp_eq",
+   "UniformConvergenceCLM.instIsSMulApply",
+   "Unitization.instNormOneClass",
+   "UpperHalfPlane.val_J",
+   "UpperHalfPlane.σ_eventuallyEq",
+   "WeierstrassCurve.Affine.Point.add_of_X_ne",
+   "WeierstrassCurve.isHomogeneous_addSubMap",
+   "WithBot.toDual_symm_apply",
+   "derivWithin_smul",
+   "egauge_univ_pi",
+   "groupCohomology.mono_map_0_of_mono",
+   "intervalIntegral.integral_congr_ae'",
+   "intervalIntegral.integral_interval_add_interval_comm",
+   "liminf_finset_inf",
+   "linearIndependent_sum",
+   "setOf_riemannianEDist_lt_subset_nhds'",
+   "topDualPairing_isContPerfPair"
+  ]
+ },
+ "closure": {
+  "file": {
+   "test_rows": 8703,
+   "test_frac": 0.055084,
+   "draw": 8088,
+   "frozen_only": 611,
+   "unexplained_test_rows (alpha-class closure)": 4,
+   "explained_but_train": 0
+  },
+  "novel_premises": {
+   "test_rows": 8479,
+   "test_frac": 0.053666,
+   "draw": 7859,
+   "frozen_only": 611,
+   "unexplained_test_rows (alpha-class closure)": 9,
+   "explained_but_train": 0
+  },
+  "train_both": 141795,
+  "test_both": 981
+ },
+ "rank": {
+  "rank_test_p_code": 0.0003988305237700572,
+  "recomputed": {
+   "n_held": 8341,
+   "n_rest": 92982,
+   "auc": 0.488317,
+   "z": -3.5409,
+   "p": 0.0003988305237700572
+  },
+  "names_unique": false,
+  "abs_auc_minus_half": 0.011683,
+  "held_share_by_decile": [
+   0.1174,
+   0.0989,
+   0.0916,
+   0.1026,
+   0.1005,
+   0.0999,
+   0.1009,
+   0.0968,
+   0.1031,
+   0.0884
+  ],
+  "held_rate_by_decile": [
+   0.0966,
+   0.0814,
+   0.0754,
+   0.0845,
+   0.0827,
+   0.0822,
+   0.0831,
+   0.0796,
+   0.0849,
+   0.0727
+  ],
+  "first_letter": {
+   "A": [
+    543,
+    5923,
+    0.0917
+   ],
+   "B": [
+    115,
+    1080,
+    0.1065
+   ],
+   "C": [
+    1059,
+    12133,
+    0.0873
+   ],
+   "D": [
+    189,
+    2215,
+    0.0853
+   ],
+   "E": [
+    257,
+    3607,
+    0.0713
+   ],
+   "F": [
+    631,
+    8430,
+    0.0749
+   ],
+   "G": [
+    66,
+    772,
+    0.0855
+   ],
+   "H": [
+    192,
+    2230,
+    0.0861
+   ],
+   "I": [
+    685,
+    8864,
+    0.0773
+   ],
+   "L": [
+    508,
+    5759,
+    0.0882
+   ],
+   "M": [
+    1079,
+    13415,
+    0.0804
+   ],
+   "N": [
+    383,
+    4973,
+    0.077
+   ],
+   "O": [
+    190,
+    2555,
+    0.0744
+   ],
+   "P": [
+    598,
+    6660,
+    0.0898
+   ],
+   "Q": [
+    48,
+    582,
+    0.0825
+   ],
+   "R": [
+    305,
+    3854,
+    0.0791
+   ],
+   "S": [
+    904,
+    11596,
+    0.078
+   ],
+   "T": [
+    227,
+    2411,
+    0.0942
+   ],
+   "U": [
+    92,
+    1205,
+    0.0763
+   ],
+   "V": [
+    58,
+    592,
+    0.098
+   ],
+   "W": [
+    142,
+    1585,
+    0.0896
+   ],
+   "Z": [
+    53,
+    670,
+    0.0791
+   ]
+  },
+  "ks_D": 0.02289,
+  "runs": {
+   "runs": 15171,
+   "expected": 15309.7,
+   "z": -2.885,
+   "longest_held_run": 4
+  },
+  "top_namespace": {
+   "overall_held_rate": 0.0823,
+   "top25": [
+    [
+     "(root)",
+     1041,
+     14066,
+     0.074
+    ],
+    [
+     "CategoryTheory",
+     486,
+     4902,
+     0.0991
+    ],
+    [
+     "MeasureTheory",
+     337,
+     4264,
+     0.079
+    ],
+    [
+     "Set",
+     232,
+     3460,
+     0.0671
+    ],
+    [
+     "Finset",
+     175,
+     2539,
+     0.0689
+    ],
+    [
+     "Nat",
+     181,
+     2482,
+     0.0729
+    ],
+    [
+     "Polynomial",
+     188,
+     2415,
+     0.0778
+    ],
+    [
+     "List",
+     170,
+     1952,
+     0.0871
+    ],
+    [
+     "Filter",
+     100,
+     1697,
+     0.0589
+    ],
+    [
+     "Real",
+     113,
+     1684,
+     0.0671
+    ],
+    [
+     "SimpleGraph",
+     147,
+     1539,
+     0.0955
+    ],
+    [
+     "Matrix",
+     108,
+     1362,
+     0.0793
+    ],
+    [
+     "ProbabilityTheory",
+     112,
+     1087,
+     0.103
+    ],
+    [
+     "Submodule",
+     89,
+     1063,
+     0.0837
+    ],
+    [
+     "Complex",
+     57,
+     1053,
+     0.0541
+    ],
+    [
+     "LinearMap",
+     96,
+     1016,
+     0.0945
+    ],
+    [
+     "AlgebraicGeometry",
+     105,
+     962,
+     0.1091
+    ],
+    [
+     "Ideal",
+     70,
+     894,
+     0.0783
+    ],
+    [
+     "Module",
+     65,
+     862,
+     0.0754
+    ],
+    [
+     "Function",
+     57,
+     860,
+     0.0663
+    ],
+    [
+     "Int",
+     55,
+     850,
+     0.0647
+    ],
+    [
+     "Multiset",
+     70,
+     815,
+     0.0859
+    ],
+    [
+     "Equiv",
+     50,
+     741,
+     0.0675
+    ],
+    [
+     "ENNReal",
+     51,
+     738,
+     0.0691
+    ],
+    [
+     "MvPolynomial",
+     73,
+     714,
+     0.1022
+    ]
+   ]
+  },
+  "namespace_chi2": {
+   "chi2": 345.1,
+   "dof": 219,
+   "cramers_v": 0.0584
+  },
+  "decomposition": {
+   "held_citation_max": 1,
+   "class": "premises cited <= 1 times",
+   "n_class": 49841,
+   "held_vs_rest_of_class": {
+    "n_held": 8341,
+    "n_rest": 41500,
+    "auc": 0.5024,
+    "z": 0.6929,
+    "p": 0.48838243084633987
+   },
+   "class_vs_rest": {
+    "n_held": 49841,
+    "n_rest": 51482,
+    "auc": 0.474814,
+    "z": -13.8841,
+    "p": 7.910717037409961e-44
+   }
+  },
+  "name_depth_mean": {
+   "held": 2.1802,
+   "rest": 2.1336,
+   "class": 2.1895,
+   "non_class": 2.087
+  },
+  "simulation": {
+   "uniform_all": {
+    "n": 2000,
+    "frac_p_below_0.01": 0.0105,
+    "median_p": 0.4915265846319866,
+    "frac_p_below_observed": 0.0005
+   },
+   "uniform_within_class": {
+    "n": 2000,
+    "frac_p_below_0.01": 0.9555,
+    "median_p": 2.3943830263143282e-05,
+    "frac_p_below_observed": 0.7615
+   }
+  }
+ }
+}

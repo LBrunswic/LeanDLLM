@@ -1,0 +1,933 @@
+[
+ {
+  "id": "RND-01",
+  "severity": "major",
+  "claim": "Concepts are still shown by bare type: a sig render is the constant's TYPE, so distinct classes/structures/inductives/definitions share one text. The corpus_v5c exhibits recur verbatim: Group, CommGroup, AddCommGroup, Ring, Field, Monoid = `(x₀ : Type u) : Type u` (a group of 152 concepts); Function.Injective = Function.Surjective; Antivary = Monovary; Real.sin = Real.cos = 32 other `(x₀ : ℝ) : ℝ`. A view that presents a concept slot by its sig shows two or more IDENTICAL slots in 58.3% of ok rows. Classes/structures can be told apart by their constructor's rendered sig (97.4% of collapsed members, all unique within their group); definitions cannot: only 439 of 57,674 definitions with a sig have a rendered equation lemma, and no value is ever rendered as text (Article 12(a)1 asks for a transparent definition's body).",
+  "measured_or_judged": "measured",
+  "number": {
+   "class_sharing_text": "1145/2082",
+   "structure_sharing_text": "713/1662",
+   "inductive_sharing_text": "213/458",
+   "def_sharing_text": "13898/57674",
+   "ok_rows_with_identical_concept_slot_texts": "108027/185361",
+   "concept_citations_on_shared_text": {
+    "definition": 419966,
+    "class": 348250,
+    "inductive": 406597
+   },
+   "concept_citations": {
+    "definition": 1169343,
+    "class": 484965,
+    "inductive": 726782
+   },
+   "class_structure_ctor_disambiguation": {
+    "members": 1771,
+    "ctor_rendered": 1725,
+    "members_with_unique_ctor_text_in_group": 1725,
+    "ctor_not_rendered_or_refused": 42,
+    "no_ctor": 4
+   },
+   "defs_with_rendered_equation_lemma": {
+    "defs_with_sig": 57674,
+    "eq_lemma_rendered": 439
+   }
+  },
+  "examples": [
+   "Group/CommGroup/AddCommGroup/Ring/Field: `(x₀ : Type u) : Type u`",
+   "Function.Injective = Function.Surjective: `{x₀ : Sort u_1} {x₁ : Sort u_2} (x₂ : x₀ → x₁) : Prop`",
+   "Real.sin = Real.cos: `(x₀ : ℝ) : ℝ`",
+   "row 4917 cites AddCommGroup, AddCommMonoid, AddMonoid, Semiring (one text)",
+   "Group.mk sig: `{x₀ : Type u} [x₁ : DivInvMonoid x₀] (h₀ : ∀ (x₂ : x₀), x₂⁻¹ * x₂ = 1) : Group x₀` (distinguishes Group)"
+  ],
+  "evidence_path": "/data/scmd/scratch/v5d/ml-review/lanes/renders/out/collapse.json; out/row_collisions.json (scripts/collapse.py, scripts/row_collisions.py)",
+  "code": null
+ },
+ {
+  "id": "RND-02",
+  "severity": "major",
+  "claim": "Readability is decided by the ladder level, and every rung above L0 is noisy. L0 statements read like the source (98.8% carry none of: universe annotations, named arguments, `@`, `_scmdb` names, prefix-notation heads, internal names). From L1 the printer adds named arguments (`Eq (α := …)`, 78% of stmt L1), from L2 universes on every constant, and because the rungs are CUMULATIVE (lvl ≥ 2 keeps pp.universes) L3–L5 also print `Eq.{u+1}`, `HAdd.hAdd.{0,0,0}`, `Membership.mem.{u,u} s x` (argument order reversed against `x ∈ s`) instead of infix notation: at L2-L6 equality is NEVER printed infix (0 of 14,634 statements write ` = `; 10,286 write `Eq.{…}`), against 66,325 infix and 1 prefix at L0. 17.2% of SERVED statements (ok rows) carry such noise; the median conclusion is 1.6× the source's at L0, 2.2× L1, 3.7× L3, 6.2× L4, 67× L6. The lead's AlgHom.coe_coe (L4) is representative of L4 (0.56% of statements), not of the corpus (L0 = 83.5%).",
+  "measured_or_judged": "measured",
+  "number": {
+   "served_ok_rows": 185361,
+   "served_flag_share": {
+    "L0_clean_short": 0.8266,
+    "named": 0.0868,
+    "any": 0.1718,
+    "nothead": 0.1079,
+    "univ": 0.1302,
+    "scmdb": 0.0242,
+    "at": 0.0153,
+    "auxname": 0.0074,
+    "internal_spans": 0.0074
+   },
+   "stmt_level_share": {
+    "stmt|L0": 0.8352,
+    "stmt|L1": 0.0864,
+    "stmt|L2": 0.0067,
+    "stmt|L3": 0.0582,
+    "stmt|L4": 0.0056,
+    "stmt|L5": 0.0024,
+    "stmt|L6": 0.0055
+   },
+   "sig_level_share": {
+    "sig|L0": 0.7559,
+    "sig|L1": 0.1545,
+    "sig|L2": 0.0211,
+    "sig|L3": 0.0195,
+    "sig|L4": 0.0048,
+    "sig|L5": 0.0036,
+    "sig|L6": 0.0405
+   },
+   "clean_share_by_level": {
+    "sig|L0": 0.987,
+    "sig|L1": 0.073,
+    "sig|L2": 0.0,
+    "sig|L3": 0.0,
+    "sig|L4": 0.001,
+    "sig|L5": 0.0,
+    "sig|L6": 0.003,
+    "stmt|L0": 0.988,
+    "stmt|L1": 0.014,
+    "stmt|L2": 0.0,
+    "stmt|L3": 0.0,
+    "stmt|L4": 0.0,
+    "stmt|L5": 0.0,
+    "stmt|L6": 0.0
+   },
+   "conclusion_inflation_median_by_level": {
+    "L0": 1.595,
+    "L1": 2.188,
+    "L2": 3.25,
+    "L3": 3.7,
+    "L4": 6.2,
+    "L5": 5.405,
+    "L6": 66.769
+   },
+   "eq_forms_by_level": {
+    "sig|L0": {
+     "n": 129120,
+     "eq_infix": 28278,
+     "eq_prefix": 2,
+     "add_infix": 6882,
+     "add_prefix": 2,
+     "mem_infix": 5878,
+     "mem_prefix": 0
+    },
+    "sig|L1": {
+     "n": 26382,
+     "eq_infix": 7739,
+     "eq_prefix": 3959,
+     "add_infix": 4295,
+     "add_prefix": 231,
+     "mem_infix": 973,
+     "mem_prefix": 214
+    },
+    "sig|L2": {
+     "n": 3612,
+     "eq_infix": 0,
+     "eq_prefix": 744,
+     "add_infix": 2484,
+     "add_prefix": 132,
+     "mem_infix": 0,
+     "mem_prefix": 52
+    },
+    "sig|L3": {
+     "n": 3331,
+     "eq_infix": 0,
+     "eq_prefix": 2071,
+     "add_infix": 2186,
+     "add_prefix": 231,
+     "mem_infix": 26,
+     "mem_prefix": 300
+    },
+    "sig|L4": {
+     "n": 823,
+     "eq_infix": 0,
+     "eq_prefix": 615,
+     "add_infix": 656,
+     "add_prefix": 81,
+     "mem_infix": 5,
+     "mem_prefix": 98
+    },
+    "sig|L5": {
+     "n": 619,
+     "eq_infix": 0,
+     "eq_prefix": 421,
+     "add_infix": 529,
+     "add_prefix": 73,
+     "mem_infix": 0,
+     "mem_prefix": 245
+    },
+    "sig|L6": {
+     "n": 6923,
+     "eq_infix": 0,
+     "eq_prefix": 5967,
+     "add_infix": 5768,
+     "add_prefix": 306,
+     "mem_infix": 2,
+     "mem_prefix": 219
+    },
+    "stmt|L0": {
+     "n": 155916,
+     "eq_infix": 66325,
+     "eq_prefix": 1,
+     "add_infix": 12225,
+     "add_prefix": 4,
+     "mem_infix": 21194,
+     "mem_prefix": 1
+    },
+    "stmt|L1": {
+     "n": 16123,
+     "eq_infix": 3155,
+     "eq_prefix": 4450,
+     "add_infix": 3596,
+     "add_prefix": 140,
+     "mem_infix": 1115,
+     "mem_prefix": 392
+    },
+    "stmt|L2": {
+     "n": 1246,
+     "eq_infix": 0,
+     "eq_prefix": 679,
+     "add_infix": 860,
+     "add_prefix": 183,
+     "mem_infix": 12,
+     "mem_prefix": 108
+    },
+    "stmt|L3": {
+     "n": 10857,
+     "eq_infix": 0,
+     "eq_prefix": 7647,
+     "add_infix": 6924,
+     "add_prefix": 686,
+     "mem_infix": 121,
+     "mem_prefix": 1163
+    },
+    "stmt|L4": {
+     "n": 1051,
+     "eq_infix": 0,
+     "eq_prefix": 929,
+     "add_infix": 927,
+     "add_prefix": 54,
+     "mem_infix": 4,
+     "mem_prefix": 183
+    },
+    "stmt|L5": {
+     "n": 450,
+     "eq_infix": 0,
+     "eq_prefix": 218,
+     "add_infix": 313,
+     "add_prefix": 25,
+     "mem_infix": 0,
+     "mem_prefix": 193
+    },
+    "stmt|L6": {
+     "n": 1030,
+     "eq_infix": 0,
+     "eq_prefix": 813,
+     "add_infix": 873,
+     "add_prefix": 55,
+     "mem_infix": 6,
+     "mem_prefix": 116
+    }
+   }
+  },
+  "examples": [
+   "c=24382 AlgHom.coe_coe L4: source `⇑(f : A →ₐ[R] B) = f` → `Eq.{max (v + 1) (w + 1)} (α := x₁ → x₂) (DFunLike.coe.{…} (F := AlgHom.{u, v, w} x₀ x₁ x₂) (β := fun (x_scmdb1 : x₁) ↦ x₂) …)`",
+   "c=732133 locallyConvexSpace_iff_exists_convex_subset_zero L2: `Membership.mem.{u_2, u_2} (nhds.{u_2} 0) x₂` for the source `U ∈ (𝓝 0 : Filter E)`",
+   "c=174988 EReal.coe_sub_bot L3: `Eq.{1} (HSub.hSub.{0, 0, 0} (↑x₀ : EReal) Bot.bot.{0}) Top.top.{0}`",
+   "c=527523 Submodule.bot_orthogonal_eq_top L1: `Eq.{u_2 + 1} (α := Submodule x₀ x₁) ⊥ᗮ ⊤` for `(⊥ : Submodule 𝕜 E)ᗮ = ⊤`",
+   "c=748674 zero_lt_four L3: source `(0 : α) < 4` → `… [NeZero.{u_1} (1 : x₀)] … : LT.lt.{u_1} (0 : x₀) (4 : x₀)` (one untyped numeral sends the whole statement through universes)",
+   "c=412493 PSet.notMem_empty L5: `Not (Membership.mem.{u + 1, u + 1} (γ := PSet.{u}) EmptyCollection.emptyCollection.{u + 1} x₀)` for `x ∉ (∅ : PSet.{u})`"
+  ],
+  "evidence_path": "/data/scmd/scratch/v5d/ml-review/lanes/renders/out/census2.json, out/served_flags.json, out/source_join.json, out/eq_forms.json, out/samples_level.md, out/faithful_packets.md",
+  "code": "/home/maxbrain/scmd-bench-v5d-reader/lean/scmd-export/ScmdExport/Render.lean:79-120 (levelOptions: `if lvl ≥ 1` analyze, `if lvl ≥ 2` universes, inherited by L3-L5)"
+ },
+ {
+  "id": "RND-03",
+  "severity": "major",
+  "claim": "`defeq_inst` accepts a text that states a DIFFERENT proposition when instance unfolding makes the two defeq. The core coe lemmas of subobjects are stored with their subject erased: Subgroup.coe_top, Submonoid.coe_top, Subring.coe_top, Subfield.coe_top, Submodule.top_coe, TopologicalSpace.Opens.coe_top, Closeds/Compacts/Clopens, LowerSet, BooleanSubalgebra… all read `Eq (↑Top.top : Set x₀) Set.univ` — the text never names the structure (it is hidden, no span), so the read-back can only be `(⊤ : Set G) = univ`; the row check passes (`rfl`) as defeq_inst. Pattern scan: 75 such renders (65 ok rows; 84 ok rows cite them). The firstDiff that would show it is discarded for accepted statuses. In a seeded hand sample of 50 other defeq_inst renders (25 stmt + 25 sig) 50/50 stated the same proposition as the source, so the failure is rare but unbounded by any check.",
+  "measured_or_judged": "measured (pattern scan, citations) + judged (50-render hand sample)",
+  "number": {
+   "class_a_subject_lost": 75,
+   "ok_rows_citing": 84,
+   "own_rows": "65 stmt ok rows (defeq_inst) + 10 sig of not_written twins",
+   "stmt_defeq_inst_total": 6841,
+   "ok_rows_check_defeq_inst": 6666,
+   "hand_sample_benign": "50/50"
+  },
+  "examples": [
+   "c=49663 BooleanSubalgebra.coe_top (row 19022, ok): source `(⊤ : BooleanSubalgebra α) = (univ : Set α)` → `{x₀ : Type u_2} [BooleanAlgebra.{u_2} x₀] : Eq.{u_2 + 1} (↑Top.top.{u_2} : Set.{u_2} x₀) Set.univ.{u_2}`; BooleanSubalgebra hidden",
+   "c=525056 Subgroup.coe_top L3",
+   "c=543385 TopologicalSpace.Opens.coe_top L3",
+   "c=145269 CompleteSublattice.coe_bot L1: `Eq (α := x₀) ↑⊥ ⊥` (binder x₁ unused)"
+  ],
+  "evidence_path": "/data/scmd/scratch/v5d/ml-review/lanes/renders/out/subject_loss.json, out/subject_loss_list.tsv, out/subject_loss_cite.json, out/defeq_review.md",
+  "code": "/home/maxbrain/scmd-bench-v5d-reader/lean/scmd-export/ScmdExport/Render.lean:565-575 (defeqInst at .instances), 580-602 (compareTypes returns defeq_inst), 938-950 (acceptedStatus), 1040 (err dropped for accepted)"
+ },
+ {
+  "id": "RND-04",
+  "severity": "major",
+  "claim": "Statement texts name constants that are NOT references of their row. (a) INTERNAL auxiliaries printed by name (`_proof_N`, `_auto_N`, `match_N`, `_autoParam`): 32,499 spans in 5,793 accepted renders; 1,366 ok rows; in 898 ok rows the name is the TARGET'S OWN auxiliary (`AbstractMeasure.contractFst_apply._proof_3`), so the target's name is written inside its own statement. (b) Type ascriptions the printer inserts (pp.analyze / L3 `(↑x : Set α)`) mention constants absent from the kernel type: 1,110 ok rows have a statement span to a non-internal constant outside the row's `references` (inductive 591, definition 535 spans). FORMAT.md says a statement's references ARE its render's spans; with these, statement spans ⊄ row references.",
+  "measured_or_judged": "measured",
+  "number": {
+   "internal_spans": {
+    "sig|head": 27138,
+    "stmt|head": 5153,
+    "sig|notation": 208
+   },
+   "internal_renders": {
+    "sig|accepted=True": 4284,
+    "stmt|accepted=True": 1509,
+    "stmt|accepted=False": 11,
+    "sig|accepted=False": 113
+   },
+   "ok_rows_internal_span": 1366,
+   "ok_rows_own_name_aux": 898,
+   "ok_rows_span_not_in_references": 1110,
+   "by_role": {
+    "projection": 57,
+    "definition": 535,
+    "inductive": 591,
+    "class": 19,
+    "premise": 1
+   }
+  },
+  "examples": [
+   "row 490 AbstractMeasure.contractFst_apply: `continuous_toFun := AbstractMeasure.contractFst_apply._proof_3 x₄ x₅`",
+   "c=67249 CategoryTheory.ComposableArrows.homMk₅_app_one: `_proof_449` … `_proof_454` (private internals) in binder types",
+   "c=653 Absorbent.submodule_eq_top L3: span `Set.{u_3}` from `(↑x₂ : Set.{u_3} x₁)`; Set is not in the type's constants",
+   "row 1336 AddCircle.coe_zero: span to HasQuotient.Quotient, not a reference"
+  ],
+  "evidence_path": "/data/scmd/scratch/v5d/ml-review/lanes/renders/out/census2.json, out/rowsjoin.json (scripts/census2.py, scripts/rowsjoin.py)",
+  "code": "/home/maxbrain/scmd-bench-v5d-reader/lean/scmd-export/ScmdExport/Render.lean:84 (pp.proofs true prints abstracted proofs), 102 (L3 pp.coercions.types)"
+ },
+ {
+  "id": "RND-05",
+  "severity": "minor",
+  "claim": "5,217 ok rows (2.8%) cite a constant whose render was refused, so its slot has no text. 4,573 of them are `inferInstance`: its sig `{x₀ : Sort u} [x₁ : x₀] : x₀` fails the read-back with `invalid binder annotation, type is not a class instance` (the read-back keeps checkBinderAnnotations on). `Equiv.mk` (189 rows) fails because its autoParam tactic `by intro; first | rfl | ext <;> rfl` is printed across lines and does not parse. Overall 587 renders are refused (0.16%), 119 of them cited.",
+  "measured_or_judged": "measured",
+  "number": {
+   "ok_rows_citing_textless_constant": 5217,
+   "by_role": {
+    "definition": 4623,
+    "premise": 532,
+    "constructor": 189,
+    "instance": 3,
+    "projection": 2
+   },
+   "refused_renders": 587,
+   "refused_cited_constants": 119
+  },
+  "examples": [
+   "c=720343 inferInstance sig L6 elab_error, cited by 4,573 ok rows",
+   "c=178285 Equiv.mk sig L6 elab_error `unexpected identifier; expected ')'`, 189 rows"
+  ],
+  "evidence_path": "/data/scmd/scratch/v5d/ml-review/lanes/renders/out/rowsjoin.json, out/refusals.json, out/refusals.md",
+  "code": "/home/maxbrain/scmd-bench-v5d-reader/lean/scmd-export/ScmdExport/Render.lean:155-157 (rtOptions: no checkBinderAnnotations false), 376-382 (autoParam tactic syntax printed in a binder)"
+ },
+ {
+  "id": "RND-06",
+  "severity": "minor",
+  "claim": "43 statements are refused as `mismatch` with err `(no structural difference found)` although nothing differs but metadata: every one of them carries an `mdata` node (`noindex`, from Mathlib's `ofNat(n)` = `no_index (OfNat.ofNat n)`) in its kernel type, which the printed text cannot reproduce; compareTypes compares with Expr.eqv without erasing mdata, while firstDiff skips mdata (hence the empty diff). Control: 0 of 300 seeded accepted stmt types carry mdata. These rows are refused (no_render); the 47 stmt mismatch refusals are cited 422 times by ok rows.",
+  "measured_or_judged": "measured",
+  "number": {
+   "mismatch_no_structural_difference": 43,
+   "with_mdata": "43/43 (+1 sig, save_info)",
+   "control_accepted_with_mdata": {
+    "with_mdata": 0,
+    "n": 300
+   }
+  },
+  "examples": [
+   "c=390839 Nat.ofNat_pos (cited by 159 ok rows)",
+   "c=733310 map_ofNat (75)",
+   "c=417617 Pi.ofNat_apply",
+   "c=4766 AddConstMapClass.map_add_ofNat'"
+  ],
+  "evidence_path": "/data/scmd/scratch/v5d/ml-review/lanes/renders/out/mdata_probe.json, out/refusals.json (scripts/mdata_probe.py)",
+  "code": "/home/maxbrain/scmd-bench-v5d-reader/lean/scmd-export/ScmdExport/Render.lean:580-602 (compareTypes; normLevels/projNorm keep mdata, projNorm:487), 492-501 (firstDiff skips mdata)"
+ },
+ {
+  "id": "RND-07",
+  "severity": "minor",
+  "claim": "Machine binder names `x_scmdbₖ` / `inst_scmdbₖ` appear in 14,274 accepted renders (4.0%) and in 2.4% of served statements (4,485 ok rows); they are 14.6% of all local spans (1,549,214 of 10,644,137). They come from hidden-argument binders (Canon.hideBinders) that pp.analyze (L1-L5) and explicit mode (L6) print, and the same name is reused by distinct binders in 3,945 renders. Canon.lean says levels 0-4 never print them and pp.analyze rarely does: 9.5-13.6% of L1 and 56-57% of L4 renders do. Article 4 asks for canonical xᵢ/hᵢ only; FORMAT.md documents the `_scmdb` exception. Separately, canonical numbering has gaps in 19,622 renders (documented as allowed) and is out of reading order in 160.",
+  "measured_or_judged": "measured",
+  "number": {
+   "renders_with_scmdb": {
+    "sig": 9707,
+    "stmt": 4567
+   },
+   "served_rows_with_scmdb": 4485,
+   "local_spans": {
+    "spans": 10644137,
+    "canonical": 9094923,
+    "scmdb": 1549214
+   },
+   "scmdb_prefixes": [
+    [
+     "inst",
+     1298158
+    ],
+    [
+     "x",
+     250874
+    ],
+    [
+     "inst'",
+     182
+    ]
+   ],
+   "gap_renders": {
+    "sig|L0": 12106,
+    "sig|L1": 2791,
+    "sig|L2": 120,
+    "sig|L3": 336,
+    "sig|L4": 105,
+    "sig|L5": 46,
+    "sig|L6": 418,
+    "stmt|L0": 2763,
+    "stmt|L1": 242,
+    "stmt|L2": 30,
+    "stmt|L3": 587,
+    "stmt|L4": 26,
+    "stmt|L5": 19,
+    "stmt|L6": 33
+   },
+   "order_violations": {
+    "stmt": 125,
+    "sig": 35
+   }
+  },
+  "examples": [
+   "c=24382 AlgHom.coe_coe: `(β := fun (x_scmdb1 : x₁) ↦ x₂)` twice, two distinct locals",
+   "c=708850 comap_coe_Ioo_nhdsLT L1: `{ x_scmdb0 : x₀ // x_scmdb0 ∈ Set.Ioo x₁ x₂ }`"
+  ],
+  "evidence_path": "/data/scmd/scratch/v5d/ml-review/lanes/renders/out/census.json, out/census2.json, out/summary.json, out/served_flags.json",
+  "code": "/home/maxbrain/scmd-bench-v5d-reader/lean/scmd-export/ScmdExport/Canon.lean:136-173 (hideBinders, docstring 137-139), Render.lean:125-150 (renameHygienic `_scmdb`), Canon.lean:95-98 (gaps allowed)"
+ },
+ {
+  "id": "RND-08",
+  "severity": "minor",
+  "claim": "Scoped notation DOES print, depending on whether the module left the scope open: at L0, `≫` appears in 3,925 renders while 5,615 others write `CategoryTheory.CategoryStruct.comp …` in prefix; `𝓝` 4,991 vs `nhds` 222; `ℝ≥0∞` 3,454 vs `ENNReal` 625. The render keeps the module's activated scoped entries, so the claim that a render is printed with no opens and \"scoped notation never prints … means the same thing wherever it is read\" does not hold; the same operation has two surface forms.",
+  "measured_or_judged": "measured",
+  "number": {
+   "L0": {
+    "ennreal_notation": 3454,
+    "nnreal_notation": 2200,
+    "nhds_prefix": 222,
+    "nhds_notation": 4991,
+    "comp_infix": 3925,
+    "comp_prefix": 5615,
+    "ennreal_name": 625,
+    "nnreal_name": 287
+   },
+   "accepted": {
+    "ennreal_notation": 4337,
+    "nnreal_notation": 2675,
+    "nhds_prefix": 298,
+    "nhds_notation": 5293,
+    "comp_infix": 5155,
+    "ennreal_name": 845,
+    "comp_prefix": 9273,
+    "nnreal_name": 375
+   }
+  },
+  "examples": [
+   "≫ is `scoped infixr:80` (Mathlib/CategoryTheory/Category/Basic.lean:138), 𝓝 `scoped[Topology]` (Topology/Defs/Filter.lean:134)",
+   "c=58680 toCycles_i L0 prints CategoryTheory.CategoryStruct.comp; c=33379 cocycle_fst_snd prints ≫",
+   "c=151551 L1 prints scoped `𝓓^{x₃}_{x₄}(x₁, x₂)`"
+  ],
+  "evidence_path": "/data/scmd/scratch/v5d/ml-review/lanes/renders/out/summary.json, out/faithful_packets.md",
+  "code": "/home/maxbrain/scmd-bench-v5d-reader/lean/scmd-export/ScmdExport/Render.lean:33-35 (claim), 646-649 (renderEnv keeps env state); FORMAT.md:168-170"
+ },
+ {
+  "id": "RND-09",
+  "severity": "minor",
+  "claim": "No per-render reason is recorded for a constant of the kernel type that has no span (the probe's nDirect/nExtent/nHidden are computed only with coverage=true and never written). Hidden constants are common and mostly by design (instances 99%, implicit arguments, coercion functions): 77.2% of served statements have a hidden NON-instance statement-side reference. Untagged notations are broader than FORMAT.md's single example (manifold notation): ∑/∏/⋃/⋂ leave Finset.sum/Finset.prod/Set.iUnion/Set.iInter unspanned in 96-99% of the renders that use them; ↑/⇑/↥ and numerals likewise; 9 renders have zero spans although their type uses Exists/Sigma/PSigma.",
+  "measured_or_judged": "measured",
+  "number": {
+   "ok_rows_hidden_noninstance_statement_ref": 143128,
+   "statement_side_refs_without_span_by_role": {
+    "projection": 157361,
+    "inductive": 122532,
+    "instance": 1778231,
+    "definition": 132176,
+    "constructor": 8572,
+    "quot": 71,
+    "premise": 10915,
+    "class": 6454,
+    "recursor": 340
+   },
+   "low_span_rate_constants": [
+    [
+     "OfNat.ofNat",
+     "projection",
+     69399,
+     2360,
+     0.034
+    ],
+    [
+     "DFunLike.coe",
+     "projection",
+     56049,
+     1941,
+     0.0346
+    ],
+    [
+     "Set.Elem",
+     "definition",
+     7526,
+     336,
+     0.0446
+    ],
+    [
+     "Nat.cast",
+     "definition",
+     6585,
+     209,
+     0.0317
+    ],
+    [
+     "Finset.sum",
+     "definition",
+     3901,
+     103,
+     0.0264
+    ],
+    [
+     "AlgebraicGeometry.PresheafedSpace.carrier",
+     "projection",
+     2710,
+     78,
+     0.0288
+    ],
+    [
+     "Finset.prod",
+     "definition",
+     1960,
+     77,
+     0.0393
+    ],
+    [
+     "Set.iUnion",
+     "definition",
+     1916,
+     49,
+     0.0256
+    ],
+    [
+     "SummationFilter.unconditional",
+     "definition",
+     1749,
+     42,
+     0.024
+    ],
+    [
+     "Complex.ofReal",
+     "definition",
+     1087,
+     38,
+     0.035
+    ],
+    [
+     "Lean.Name.mkStr1",
+     "definition",
+     875,
+     0,
+     0.0
+    ],
+    [
+     "Set.iInter",
+     "definition",
+     810,
+     5,
+     0.0062
+    ]
+   ],
+   "zero_span_renders": {
+    "sig|constant_free_type|class": 325,
+    "sig|constant_free_type|def": 371,
+    "sig|constant_free_type|inductive": 159,
+    "sig|constant_free_type|opaque": 2,
+    "sig|constant_free_type|quot": 1,
+    "sig|constant_free_type|structure": 353,
+    "sig|constant_free_type|theorem": 4,
+    "sig|type_has_constants|def": 3,
+    "sig|type_has_constants|inductive": 2,
+    "sig|type_has_constants|theorem": 4,
+    "stmt|constant_free_type|theorem": 6
+   }
+  },
+  "examples": [
+   "c=2420 AddChar.coe_prod: `⇑(∏ x₅ ∈ x₃, x₄ x₅) = ∏ x₆ ∈ x₃, ⇑(x₄ x₆)` — Finset.prod has no span",
+   "c=181178 Exists.elim: zero spans, type mentions Exists"
+  ],
+  "evidence_path": "/data/scmd/scratch/v5d/ml-review/lanes/renders/out/census2.json, out/rowsjoin.json, out/untagged_notation.json, out/zero_spans.json",
+  "code": "/home/maxbrain/scmd-bench-v5d-reader/lean/scmd-export/ScmdExport/Render.lean:240-243, 885-897 (coverage counts only when coverage=true), 1033-1043 (renderLine writes none); FORMAT.md:365-370"
+ },
+ {
+  "id": "RND-10",
+  "severity": "minor",
+  "claim": "Stale documentation of the ladder inside the renderer: the module doc says L3 adds pp.explicit and the ladder is L0..L3; renderLadderTimed's docstring says `L0, then L1, L2, L3`; the code runs seven rungs with explicit mode at L6. FORMAT.md lists the rungs without saying L3-L5 inherit universes and pp.analyze. Also 20 `head_abbrev` spans (`forget` for CategoryTheory.forget, L0) where the context exists to rule abbreviation out.",
+  "measured_or_judged": "judged (code read) + measured (head_abbrev)",
+  "number": {
+   "head_abbrev_spans": 20
+  },
+  "examples": [
+   "c=540629 sig L0 `forget` → CategoryTheory.forget"
+  ],
+  "evidence_path": "/data/scmd/scratch/v5d/ml-review/lanes/renders/out/census2.json",
+  "code": "/home/maxbrain/scmd-bench-v5d-reader/lean/scmd-export/ScmdExport/Render.lean:28-32, 954-957 vs 58-59, 79-120; FORMAT.md:178-185"
+ },
+ {
+  "id": "RND-11",
+  "severity": "minor",
+  "claim": "Refused renders still carry their last rung's text and spans (214 sig + 78 stmt refusals have non-empty text; too_long stores none), so a consumer that does not check `status` would serve an unfaithful text. Documented (`Anything else is a refusal`), but worth a guard in views.",
+  "measured_or_judged": "measured",
+  "number": {
+   "refused_with_text": {
+    "sig": 214,
+    "stmt": 78
+   }
+  },
+  "examples": [
+   "c=165945 DiffeologicalSpace.CorePlotsOn.mk.inj binder_info_mismatch, 27,791 chars stored"
+  ],
+  "evidence_path": "/data/scmd/scratch/v5d/ml-review/lanes/renders/out/census.json",
+  "code": null
+ },
+ {
+  "id": "RND-12",
+  "severity": "good",
+  "claim": "Render coverage and accounting: 358,070 renders = 352,434 (ELAB) + 6,227 (RENDER) − 587 reserved duplicates − 4 collisions; 357,483 accepted (99.84%), 587 refused, each with its reason. Statements: 83.5% read back at L0, 92.1% at ≤L1, 0.55% need explicit mode; signatures 75.6% L0, 4.05% explicit. Status mix (stmt): alpha 82.3%, alpha_univ 9.1%, alpha_norm 3.9%, defeq_inst 3.7%, exact 1.0%.",
+  "measured_or_judged": "measured",
+  "number": {
+   "by_form_status": {
+    "sig|L0|alpha": 81372,
+    "sig|L0|alpha_aux": 12,
+    "sig|L0|alpha_norm": 3619,
+    "sig|L0|alpha_univ": 30118,
+    "sig|L0|defeq_inst": 8193,
+    "sig|L0|exact": 5806,
+    "sig|L1|alpha": 14427,
+    "sig|L1|alpha_aux": 4,
+    "sig|L1|alpha_norm": 5759,
+    "sig|L1|alpha_univ": 181,
+    "sig|L1|defeq_inst": 5964,
+    "sig|L1|exact": 47,
+    "sig|L2|alpha": 2376,
+    "sig|L2|alpha_norm": 146,
+    "sig|L2|defeq_inst": 571,
+    "sig|L2|exact": 519,
+    "sig|L3|alpha": 2487,
+    "sig|L3|alpha_norm": 271,
+    "sig|L3|defeq_inst": 548,
+    "sig|L3|exact": 25,
+    "sig|L4|alpha": 512,
+    "sig|L4|alpha_norm": 111,
+    "sig|L4|defeq_inst": 197,
+    "sig|L4|exact": 3,
+    "sig|L5|alpha": 439,
+    "sig|L5|alpha_norm": 59,
+    "sig|L5|defeq_inst": 120,
+    "sig|L5|exact": 1,
+    "sig|L6|alpha": 6444,
+    "sig|L6|alpha_norm": 89,
+    "sig|L6|binder_info_mismatch": 4,
+    "sig|L6|defeq_inst": 371,
+    "sig|L6|elab_error": 86,
+    "sig|L6|exact": 19,
+    "sig|L6|inaccessible": 122,
+    "sig|L6|mismatch": 2,
+    "sig|L6|too_long": 223,
+    "stmt|L0|alpha": 130795,
+    "stmt|L0|alpha_aux": 26,
+    "stmt|L0|alpha_norm": 3526,
+    "stmt|L0|alpha_univ": 16963,
+    "stmt|L0|defeq_inst": 2994,
+    "stmt|L0|exact": 1612,
+    "stmt|L1|alpha": 10337,
+    "stmt|L1|alpha_aux": 6,
+    "stmt|L1|alpha_norm": 2944,
+    "stmt|L1|alpha_univ": 55,
+    "stmt|L1|defeq_inst": 2697,
+    "stmt|L1|exact": 84,
+    "stmt|L2|alpha": 887,
+    "stmt|L2|alpha_norm": 70,
+    "stmt|L2|defeq_inst": 254,
+    "stmt|L2|exact": 35,
+    "stmt|L3|alpha": 9627,
+    "stmt|L3|alpha_norm": 535,
+    "stmt|L3|defeq_inst": 551,
+    "stmt|L3|exact": 144,
+    "stmt|L4|alpha": 679,
+    "stmt|L4|alpha_norm": 134,
+    "stmt|L4|defeq_inst": 229,
+    "stmt|L4|exact": 9,
+    "stmt|L5|alpha": 366,
+    "stmt|L5|alpha_norm": 4,
+    "stmt|L5|defeq_inst": 80,
+    "stmt|L6|alpha": 976,
+    "stmt|L6|alpha_norm": 15,
+    "stmt|L6|binder_info_mismatch": 1,
+    "stmt|L6|defeq_inst": 36,
+    "stmt|L6|elab_error": 30,
+    "stmt|L6|exact": 3,
+    "stmt|L6|mismatch": 47,
+    "stmt|L6|too_long": 72
+   }
+  },
+  "examples": [],
+  "evidence_path": "/data/scmd/scratch/v5d/ml-review/lanes/renders/out/census.json (scripts/census.py)",
+  "code": null
+ },
+ {
+  "id": "RND-13",
+  "severity": "good",
+  "claim": "Head spans verified independently over ALL renders (not a sample): 5,318,384 of 5,318,384 `head` spans read exactly the constant's own name (joined components, private prefix stripped, `@` and `.{…}` removed), and all 20 `head_abbrev` spans are dotted suffixes. A table of the 9,308 distinct (notation token, constant) pairs is sane at the top (`=`→Eq, `⟶`→Quiver.Hom, `≫`→CategoryStruct.comp, `{`/`}`→the structure's `.mk`).",
+  "measured_or_judged": "measured",
+  "number": {
+   "head_ok": 5318384,
+   "head_bad": 0,
+   "notation_pairs": 9308
+  },
+  "examples": [],
+  "evidence_path": "/data/scmd/scratch/v5d/ml-review/lanes/renders/out/census2.json (scripts/census2.py)",
+  "code": null
+ },
+ {
+  "id": "RND-14",
+  "severity": "good",
+  "claim": "Faithfulness by hand: 40 stmt renders drawn uniformly (seed 20261003) and compared with the source declaration and the scope lines above it. 39/40 state the same proposition, including every section `variable` the theorem uses, instance arguments, and binder kinds as declared (`variable {R}` → implicit, `variable (R) (M)` → explicit); v5c's `arguments missing` class does not occur. 1/40 (BooleanSubalgebra.coe_top) states a different proposition (RND-03). By level, L0 reads like the source; L1 adds named arguments; L2+ lose infix notation; L6 is unreadable.",
+  "measured_or_judged": "judged",
+  "number": {
+   "same_proposition": "39/40",
+   "different_proposition": "1/40 (c=49663)"
+  },
+  "examples": [
+   "[0] AddMonoidHom.mulRight₃_apply L0: `((AddMonoidHom.mulRight₃ x₁) x₂) x₃ = x₁ * (x₂ * x₃)` with `[NonUnitalNonAssocSemiring x₀]` from the section",
+   "[11] LinearMap.toSpanSingleton_apply_one: `variable (R) (M)` → `(x₀ : Type u_1) (x₁ : Type u_4)`",
+   "[19] SSet.Truncated.HomotopyCategory.lift_obj_mk L0: faithful but `V _⦋0⦌₂` expands to 120 chars with `SSet.OneTruncation₂._proof_1`"
+  ],
+  "evidence_path": "/data/scmd/scratch/v5d/ml-review/lanes/renders/out/faithful_packets.md (scripts/source_join.py)",
+  "code": null
+ },
+ {
+  "id": "RND-15",
+  "severity": "good",
+  "claim": "No `⋯`, `✝` or `sorry` in any accepted render; every local is canonical (xᵢ/hᵢ, 85.4% of local spans) or a machine `_scmdb` name (14.6%), none other — independently of validate. Coercion chains are rare: 614 accepted renders have a run of ≥2 coercion arrows (↑↑x), 17 of ≥3.",
+  "measured_or_judged": "measured",
+  "number": {
+   "locals": {
+    "spans": 10644137,
+    "canonical": 9094923,
+    "scmdb": 1549214
+   },
+   "coercion_chain_ge2": {
+    "sig|L0": 103,
+    "sig|L1": 83,
+    "sig|L2": 4,
+    "stmt|L0": 271,
+    "stmt|L1": 147,
+    "stmt|L2": 6
+   },
+   "coercion_chain_ge3": {
+    "stmt|L0": 9,
+    "stmt|L1": 8
+   }
+  },
+  "examples": [],
+  "evidence_path": "/data/scmd/scratch/v5d/ml-review/lanes/renders/out/census.json, out/summary.json",
+  "code": null
+ },
+ {
+  "id": "RND-16",
+  "severity": "good",
+  "claim": "Article 12: `Database.closure(seed, k=2)` on 20 seeded rows is sane and Lean-free: depth 1 is the row's constant (20/20), depth 2 equals the row's stored statement-side references exactly (20/20, two artifacts from different code), and an independent recomputation from a streamed projection agrees (20/20). Cost: the first call loads the whole constants table (32 s, peak RSS 4.7 GB — above COMMON's default 4 GB cap, within this lane's 8 GB); each query then takes ~0.02 ms. The statement text shows 25-100% of the depth-2 set (the rest is hidden, RND-09).",
+  "measured_or_judged": "measured",
+  "number": {
+   "results": [
+    {
+     "row": 1293,
+     "name": "AddChar.zmod_char_primitive_of_eq_one_only_at_zero",
+     "n_depth2": 24,
+     "depth2_equals_statement_refs": true,
+     "independent_equal": true,
+     "depth2_shown_in_text": 6
+    },
+    {
+     "row": 4799,
+     "name": "AddSubgroup.closure_induction₂",
+     "n_depth2": 32,
+     "depth2_equals_statement_refs": true,
+     "independent_equal": true,
+     "depth2_shown_in_text": 10
+    },
+    {
+     "row": 7383,
+     "name": "Affine.Simplex.height_map",
+     "n_depth2": 32,
+     "depth2_equals_statement_refs": true,
+     "independent_equal": true,
+     "depth2_shown_in_text": 16
+    },
+    {
+     "row": 13336,
+     "name": "AlgebraicGeometry.Scheme.PartialMap.restrict_equiv",
+     "n_depth2": 21,
+     "depth2_equals_statement_refs": true,
+     "independent_equal": true,
+     "depth2_shown_in_text": 8
+    },
+    {
+     "row": 28010,
+     "name": "CategoryTheory.FintypeCat.Action.pretransitive_of_isConnected",
+     "n_depth2": 17,
+     "depth2_equals_statement_refs": true,
+     "independent_equal": true,
+     "depth2_shown_in_text": 7
+    },
+    {
+     "row": 37592,
+     "name": "CategoryTheory.Limits.coneOfCoconeRightOp_pt",
+     "n_depth2": 11,
+     "depth2_equals_statement_refs": true,
+     "independent_equal": true,
+     "depth2_shown_in_text": 10
+    },
+    {
+     "row": 75613,
+     "name": "Equiv.Perm.OnCycleFactors.range_toPermHom_eq_range_toPermHom'",
+     "n_depth2": 21,
+     "depth2_equals_statement_refs": true,
+     "independent_equal": true,
+     "depth2_shown_in_text": 7
+    },
+    {
+     "row": 78166,
+     "name": "ExteriorAlgebra.instNontrivial",
+     "n_depth2": 8,
+     "depth2_equals_statement_refs": true,
+     "independent_equal": true,
+     "depth2_shown_in_text": 5
+    },
+    {
+     "row": 88824,
+     "name": "Finset.sups_union_right",
+     "n_depth2": 8,
+     "depth2_equals_statement_refs": true,
+     "independent_equal": true,
+     "depth2_shown_in_text": 6
+    },
+    {
+     "row": 101504,
+     "name": "Homotopy.nullHomotopicMap_comp",
+     "n_depth2": 14,
+     "depth2_equals_statement_refs": true,
+     "independent_equal": true,
+     "depth2_shown_in_text": 10
+    },
+    {
+     "row": 124800,
+     "name": "Manifold.IsLocalSourceTargetProperty.congr",
+     "n_depth2": 7,
+     "depth2_equals_statement_refs": true,
+     "independent_equal": true,
+     "depth2_shown_in_text": 7
+    },
+    {
+     "row": 130492,
+     "name": "Measurable.nnnorm",
+     "n_depth2": 13,
+     "depth2_equals_statement_refs": true,
+     "independent_equal": true,
+     "depth2_shown_in_text": 5
+    },
+    {
+     "row": 135292,
+     "name": "MeasureTheory.QuasiMeasurePreserving.prod_of_right",
+     "n_depth2": 13,
+     "depth2_equals_statement_refs": true,
+     "independent_equal": true,
+     "depth2_shown_in_text": 9
+    },
+    {
+     "row": 137516,
+     "name": "MeasureTheory.instVAddInvariantMeasureHausdorffMeasureOfIsIsometricVAdd",
+     "n_depth2": 17,
+     "depth2_equals_statement_refs": true,
+     "independent_equal": true,
+     "depth2_shown_in_text": 9
+    },
+    {
+     "row": 159854,
+     "name": "OrderDual.instIsRightCancelMulZero",
+     "n_depth2": 6,
+     "depth2_equals_statement_refs": true,
+     "independent_equal": true,
+     "depth2_shown_in_text": 4
+    },
+    {
+     "row": 162597,
+     "name": "Orientation.oangle_sign_sub_right_swap",
+     "n_depth2": 30,
+     "depth2_equals_statement_refs": true,
+     "independent_equal": true,
+     "depth2_shown_in_text": 11
+    },
+    {
+     "row": 174162,
+     "name": "ProbabilityTheory.condDistrib_ae_eq_of_measure_eq_compProd_of_measurable",
+     "n_depth2": 21,
+     "depth2_equals_statement_refs": true,
+     "independent_equal": true,
+     "depth2_shown_in_text": 14
+    },
+    {
+     "row": 220648,
+     "name": "WithTop.sSup_eq",
+     "n_depth2": 15,
+     "depth2_equals_statement_refs": true,
+     "independent_equal": true,
+     "depth2_shown_in_text": 10
+    },
+    {
+     "row": 239667,
+     "name": "isNoetherian_linearMap_pi",
+     "n_depth2": 23,
+     "depth2_equals_statement_refs": true,
+     "independent_equal": true,
+     "depth2_shown_in_text": 6
+    },
+    {
+     "row": 241633,
+     "name": "lightDiagramToProfinite_obj",
+     "n_depth2": 12,
+     "depth2_equals_statement_refs": true,
+     "independent_equal": true,
+     "depth2_shown_in_text": 5
+    }
+   ],
+   "first_call_s": 32.3,
+   "peak_rss_mb": 4717
+  },
+  "examples": [],
+  "evidence_path": "/data/scmd/scratch/v5d/ml-review/lanes/renders/out/closure_check.json (scripts/closure_check.py)",
+  "code": null
+ },
+ {
+  "id": "RND-17",
+  "severity": "good",
+  "claim": "`defeq_inst` is, in the sampled cases, a printer-invisible difference: 50/50 seeded defeq_inst renders (25 stmt, 25 sig) state for a reader the same proposition as the source (instance path, coercion via ConcreteCategory.hom, a matcher from another declaration). 3.66% of statements and 3.60% of ok rows' row checks are defeq_inst. The exception class is RND-03.",
+  "measured_or_judged": "judged",
+  "number": {
+   "benign": "50/50",
+   "stmt_defeq_inst": 6841,
+   "row_check_defeq_inst": 6666
+  },
+  "examples": [],
+  "evidence_path": "/data/scmd/scratch/v5d/ml-review/lanes/renders/out/defeq_review.md (scripts/defeq_review.py)",
+  "code": null
+ }
+]

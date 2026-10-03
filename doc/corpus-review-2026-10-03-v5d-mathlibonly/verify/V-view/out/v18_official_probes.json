@@ -1,0 +1,35 @@
+{
+ "epoch": 99,
+ "k_choices": null,
+ "max_separation": 0.736448,
+ "n_rows": 20000,
+ "n_slots": 636800,
+ "probes": {
+  "bank_regex": {
+   "auc": 0.404292,
+   "n_distractor": 454759,
+   "n_gold": 182041,
+   "separation": 0.595708
+  },
+  "n_reference_tokens": {
+   "auc": 0.5,
+   "n_distractor": 454759,
+   "n_gold": 182041,
+   "separation": 0.5
+  },
+  "rest_begins_colon": {
+   "auc": 0.503354,
+   "n_distractor": 454759,
+   "n_gold": 182041,
+   "separation": 0.503354
+  },
+  "slot_len": {
+   "auc": 0.263552,
+   "n_distractor": 454759,
+   "n_gold": 182041,
+   "separation": 0.736448
+  }
+ },
+ "seed": 0,
+ "view_id": "f73df992c02b3ff376b5cc3237465c04784efe30f367edc5287fc425382ed760"
+}

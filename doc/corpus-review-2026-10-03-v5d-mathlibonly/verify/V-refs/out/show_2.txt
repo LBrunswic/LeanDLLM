@@ -1,0 +1,132 @@
+====================================================================================================
+c=183507 Filter.Germ.lt_def form=stmt level=3 status=alpha row=None
+{x₀ : Type u} {x₁ : Type v} {x₂ : Ultrafilter.{u} x₀} [Preorder.{v} x₁] :
+  Eq.{max (u + 1) (v + 1)} (α :=
+    Filter.Germ.{u, v} (↑x₂ : Filter.{u} x₀) x₁ →
+      Filter.Germ.{u, v} (↑x₂ : Filter.{u} x₀) x₁ → Prop)
+    (fun (x₃ x₄ : Filter.Germ.{u, v} (↑x₂ : Filter.{u} x₀) x₁) ↦ LT.lt.{max u v} x₃ x₄)
+    (Filter.Germ.LiftRel.{u, v, v} fun (x₅ x₆ : x₁) ↦ LT.lt.{v} x₅ x₆)
+-- spans
+  [6,12) node      pos=20                                                  'Type u'
+  [20,26) node      pos=84                                                  'Type v'
+  [34,52) node      pos=340                                                 'Ultrafilter.{u} x₀'
+  [34,49) head      pos=1360       Ultrafilter                              'Ultrafilter.{u}'
+  [55,70) node      pos=1364                                                'Preorder.{v} x₁'
+  [55,67) head      pos=5456       Preorder                                 'Preorder.{v}'
+  [76,373) node      pos=1365                                                'Eq.{max (u + 1) (v + 1)} (α :=\n    Filter.Germ.{u, v} (↑x₂ : Filter.{u} x₀) x₁ →\n      Filter.Germ.{u, v} (↑x₂ : Filter.{u} x₀) x₁ → Prop)\n
+  [76,100) head      pos=87360      Eq                                       'Eq.{max (u + 1) (v + 1)}'
+  [111,213) node      pos=87361                                               'Filter.Germ.{u, v} (↑x₂ : Filter.{u} x₀) x₁ →\n      Filter.Germ.{u, v} (↑x₂ : Filter.{u} x₀) x₁ → Prop'
+  [111,154) node      pos=1397780                                             'Filter.Germ.{u, v} (↑x₂ : Filter.{u} x₀) x₁'
+  [111,129) head      pos=89457920   Filter.Germ                              'Filter.Germ.{u, v}'
+  [131,134) node      pos=22364481                                            '↑x₂'
+  [137,150) node      pos=89457927                                            'Filter.{u} x₀'
+  [137,147) head      pos=357831708  Filter                                   'Filter.{u}'
+  [209,213) node      pos=1397781                                             'Prop'
+  [219,302) node      pos=21841                                               '(fun (x₃ x₄ : Filter.Germ.{u, v} (↑x₂ : Filter.{u} x₀) x₁) ↦ LT.lt.{max u v} x₃ x₄)'
+  [233,276) node      pos=349460                                              'Filter.Germ.{u, v} (↑x₂ : Filter.{u} x₀) x₁'
+  [233,251) head      pos=22365440   Filter.Germ                              'Filter.Germ.{u, v}'
+  [253,256) node      pos=5591361                                             '↑x₂'
+  [259,272) node      pos=22365447                                            'Filter.{u} x₀'
+  [259,269) head      pos=89461788   Filter                                   'Filter.{u}'
+  [280,301) node      pos=349461                                              'LT.lt.{max u v} x₃ x₄'
+  [280,295) head      pos=89462016   LT.lt                                    'LT.lt.{max u v}'
+  [307,373) node      pos=5461                                                '(Filter.Germ.LiftRel.{u, v, v} fun (x₅ x₆ : x₁) ↦ LT.lt.{v} x₅ x₆)'
+  [308,337) head      pos=5592064    Filter.Germ.LiftRel                      'Filter.Germ.LiftRel.{u, v, v}'
+  [338,372) node      pos=21845                                               'fun (x₅ x₆ : x₁) ↦ LT.lt.{v} x₅ x₆'
+  [357,372) node      pos=349525                                              'LT.lt.{v} x₅ x₆'
+  [357,366) head      pos=89478400   LT.lt                                    'LT.lt.{v}'
+-- locals [[1, 3, 0, [['s', 'x₀']], False], [15, 17, 1, [['s', 'x₁']], False], [29, 31, 2, [['s', 'x₂']], False], [50, 52, 0, [['s', 'x₀']], False], [68, 70, 1, [['s', 'x₁']], False], [132, 134, 2, [['s', 'x₂']], False], [148, 150, 0, [['s', 'x₀']], False], [152, 154, 1, [['s', 'x₁']], False], [225, 227, 3, [['s', 'x₃']], False], [228, 230, 4, [['s', 'x₄']], False], [254, 256, 2, [['s', 'x₂']], False], [270, 272, 0, [['s', 'x₀']], False], [274, 276, 1, [['s', 'x₁']], False], [296, 298, 3, [['s', 'x₃']], False], [299, 301, 4, [['s', 'x₄']], False], [343, 345, 5, [['s', 'x₅']], False], [346, 348, 6, [['s', 'x₆']], False], [351, 353, 1, [['s', 'x₁']], False], [367, 369, 5, [['s', 'x₅']], False], [370, 372, 6, [['s', 'x₆']], False]]
+====================================================================================================
+c=555822 UnitAddTorus.coe_symm_measurableEquivPiIoc_apply form=stmt level=3 status=defeq_inst row=None
+{x₀ : Type u_2} (x₁ : x₀ → ℝ)
+  (x₂ :
+    Subtype.{u_2 + 1} fun (x₃ : x₀ → ℝ) ↦
+      ∀ (x₄ : x₀),
+        Membership.mem.{0, 0} (Set.Ioc.{0} (x₁ x₄) (HAdd.hAdd.{0, 0, 0} (x₁ x₄) (1 : ℝ))) (x₃ x₄)) :
+  Eq.{u_2 + 1} (α := UnitAddTorus.{u_2} x₀)
+    ((MeasurableEquiv.symm.{u_2, u_2} (UnitAddTorus.measurableEquivPiIoc.{u_2} x₁) :
+          (Subtype.{u_2 + 1} fun (x_scmdb2 : x₀ → ℝ) ↦
+              ∀ (x_scmdb3 : x₀),
+                Membership.mem.{0, 0}
+                  (Set.Ioc.{0} (x₁ x_scmdb3) (HAdd.hAdd.{0, 0, 0} (x₁ x_scmdb3) (1 : ℝ)))
+                  (x_scmdb2 x_scmdb3)) →
+            UnitAddTorus.{u_2} x₀)
+        x₂ :
+      UnitAddTorus.{u_2} x₀)
+    fun (x₅ : x₀) ↦
+    ((↑((↑x₂ : x₀ → ℝ) x₅) :
+        HasQuotient.Quotient.{0, 0} ℝ (B := AddSubgroup.{0} ℝ)
+          (AddSubgroup.zmultiples.{0} (1 : ℝ))) :
+      HasQuotient.Quotient.{0, 0} ℝ (B := AddSubgroup.{0} ℝ) (AddSubgroup.zmultiples.{0} (1 : ℝ)))
+-- spans
+  [6,14) node      pos=20                                                  'Type u_2'
+  [22,28) node      pos=84                                                  'x₀ → ℝ'
+  [27,28) notation  pos=337        Real                                     'ℝ'
+  [42,196) node      pos=340                                                 'Subtype.{u_2 + 1} fun (x₃ : x₀ → ℝ) ↦\n      ∀ (x₄ : x₀),\n        Membership.mem.{0, 0} (Set.Ioc.{0} (x₁ x₄) (HAdd.hAdd.{0, 0, 0} (x₁ x₄) (1 
+  [42,59) head      pos=5440       Subtype                                  'Subtype.{u_2 + 1}'
+  [60,196) node      pos=1361                                                'fun (x₃ : x₀ → ℝ) ↦\n      ∀ (x₄ : x₀),\n        Membership.mem.{0, 0} (Set.Ioc.{0} (x₁ x₄) (HAdd.hAdd.{0, 0, 0} (x₁ x₄) (1 : ℝ))) (x₃ x₄)'
+  [70,76) node      pos=5444                                                'x₀ → ℝ'
+  [75,76) notation  pos=21777      Real                                     'ℝ'
+  [86,196) node      pos=5445                                                '∀ (x₄ : x₀),\n        Membership.mem.{0, 0} (Set.Ioc.{0} (x₁ x₄) (HAdd.hAdd.{0, 0, 0} (x₁ x₄) (1 : ℝ))) (x₃ x₄)'
+  [107,196) node      pos=21781                                               'Membership.mem.{0, 0} (Set.Ioc.{0} (x₁ x₄) (HAdd.hAdd.{0, 0, 0} (x₁ x₄) (1 : ℝ))) (x₃ x₄)'
+  [107,128) head      pos=22303744   Membership.mem                           'Membership.mem.{0, 0}'
+  [129,188) node      pos=348497                                              '(Set.Ioc.{0} (x₁ x₄) (HAdd.hAdd.{0, 0, 0} (x₁ x₄) (1 : ℝ)))'
+  [130,141) head      pos=89215232   Set.Ioc                                  'Set.Ioc.{0}'
+  [142,149) node      pos=5575953                                             '(x₁ x₄)'
+  [150,187) node      pos=1393989                                             '(HAdd.hAdd.{0, 0, 0} (x₁ x₄) (1 : ℝ))'
+  [151,170) head      pos=5709778944 HAdd.hAdd                                'HAdd.hAdd.{0, 0, 0}'
+  [171,178) node      pos=22303825                                            '(x₁ x₄)'
+  [180,181) node      pos=5575957                                             '1'
+  [184,185) notation  pos=356861249  Real                                     'ℝ'
+  [189,196) node      pos=87125                                               '(x₃ x₄)'
+  [202,923) node      pos=341                                                 'Eq.{u_2 + 1} (α := UnitAddTorus.{u_2} x₀)\n    ((MeasurableEquiv.symm.{u_2, u_2} (UnitAddTorus.measurableEquivPiIoc.{u_2} x₁) :\n          (S
+  [202,214) head      pos=21824      Eq                                       'Eq.{u_2 + 1}'
+  [221,242) node      pos=21825                                               'UnitAddTorus.{u_2} x₀'
+  [221,239) head      pos=87300      UnitAddTorus                             'UnitAddTorus.{u_2}'
+  [249,631) node      pos=5457                                                '(MeasurableEquiv.symm.{u_2, u_2} (UnitAddTorus.measurableEquivPiIoc.{u_2} x₁) :\n          (Subtype.{u_2 + 1} fun (x_scmdb2 : x₀ → ℝ) ↦\n    
+  [250,326) node      pos=87313                                               'MeasurableEquiv.symm.{u_2, u_2} (UnitAddTorus.measurableEquivPiIoc.{u_2} x₁)'
+  [250,281) head      pos=89408512   MeasurableEquiv.symm                     'MeasurableEquiv.symm.{u_2, u_2}'
+  [282,326) node      pos=349253                                              '(UnitAddTorus.measurableEquivPiIoc.{u_2} x₁)'
+  [283,322) head      pos=5588048    UnitAddTorus.measurableEquivPiIoc        'UnitAddTorus.measurableEquivPiIoc.{u_2}'
+  [339,619) node      pos=87315                                               '(Subtype.{u_2 + 1} fun (x_scmdb2 : x₀ → ℝ) ↦\n              ∀ (x_scmdb3 : x₀),\n                Membership.mem.{0, 0}\n                  (Set
+  [339,583) node      pos=349260                                              '(Subtype.{u_2 + 1} fun (x_scmdb2 : x₀ → ℝ) ↦\n              ∀ (x_scmdb3 : x₀),\n                Membership.mem.{0, 0}\n                  (Set
+  [340,357) head      pos=5588160    Subtype                                  'Subtype.{u_2 + 1}'
+  [358,582) node      pos=1397041                                             'fun (x_scmdb2 : x₀ → ℝ) ↦\n              ∀ (x_scmdb3 : x₀),\n                Membership.mem.{0, 0}\n                  (Set.Ioc.{0} (x₁ x_scmd
+  [374,380) node      pos=5588164                                             'x₀ → ℝ'
+  [379,380) notation  pos=22352657   Real                                     'ℝ'
+  [398,582) node      pos=5588165                                             '∀ (x_scmdb3 : x₀),\n                Membership.mem.{0, 0}\n                  (Set.Ioc.{0} (x₁ x_scmdb3) (HAdd.hAdd.{0, 0, 0} (x₁ x_scmdb3) (1
+  [433,582) node      pos=22352661                                            'Membership.mem.{0, 0}\n                  (Set.Ioc.{0} (x₁ x_scmdb3) (HAdd.hAdd.{0, 0, 0} (x₁ x_scmdb3) (1 : ℝ)))\n                  (x_scmdb2
+  [433,454) head      pos=22889124864 Membership.mem                           'Membership.mem.{0, 0}'
+  [473,544) node      pos=357642577                                           '(Set.Ioc.{0} (x₁ x_scmdb3) (HAdd.hAdd.{0, 0, 0} (x₁ x_scmdb3) (1 : ℝ)))'
+  [474,485) head      pos=91556499712 Set.Ioc                                  'Set.Ioc.{0}'
+  [486,499) node      pos=5722281233                                          '(x₁ x_scmdb3)'
+  [500,543) node      pos=1430570309                                          '(HAdd.hAdd.{0, 0, 0} (x₁ x_scmdb3) (1 : ℝ))'
+  [501,520) head      pos=5859615985664 HAdd.hAdd                                'HAdd.hAdd.{0, 0, 0}'
+  [521,534) node      pos=22889124945                                          '(x₁ x_scmdb3)'
+  [536,537) node      pos=5722281237                                          '1'
+  [540,541) notation  pos=366225999169 Real                                     'ℝ'
+  [563,582) node      pos=89410645                                            '(x_scmdb2 x_scmdb3)'
+  [598,619) node      pos=349261                                              'UnitAddTorus.{u_2} x₀'
+  [598,616) head      pos=1397044    UnitAddTorus                             'UnitAddTorus.{u_2}'
+  [640,661) node      pos=21831                                               'UnitAddTorus.{u_2} x₀'
+  [640,658) head      pos=87324      UnitAddTorus                             'UnitAddTorus.{u_2}'
+  [667,923) node      pos=1365                                                'fun (x₅ : x₀) ↦\n    ((↑((↑x₂ : x₀ → ℝ) x₅) :\n        HasQuotient.Quotient.{0, 0} ℝ (B := AddSubgroup.{0} ℝ)\n          (AddSubgroup.zmultip
+  [689,709) node      pos=5461                                                '↑((↑x₂ : x₀ → ℝ) x₅)'
+  [690,709) node      pos=21845                                               '((↑x₂ : x₀ → ℝ) x₅)'
+  [692,695) node      pos=87380                                               '↑x₂'
+  [698,704) node      pos=349523                                              'x₀ → ℝ'
+  [703,704) notation  pos=1398093    Real                                     'ℝ'
+  [720,747) head      pos=5592832    HasQuotient.Quotient                     'HasQuotient.Quotient.{0, 0}'
+  [748,749) notation  pos=5592833    Real                                     'ℝ'
+  [756,773) node      pos=1398209                                             'AddSubgroup.{0} ℝ'
+  [756,771) head      pos=22371344   AddSubgroup                              'AddSubgroup.{0}'
+  [772,773) notation  pos=22371345   Real                                     'ℝ'
+  [785,821) node      pos=87389                                               '(AddSubgroup.zmultiples.{0} (1 : ℝ))'
+  [786,812) head      pos=5592896    AddSubgroup.zmultiples                   'AddSubgroup.zmultiples.{0}'
+  [814,815) node      pos=349557                                              '1'
+  [818,819) notation  pos=22371649   Real                                     'ℝ'
+  [831,922) node      pos=21847                                               'HasQuotient.Quotient.{0, 0} ℝ (B := AddSubgroup.{0} ℝ) (AddSubgroup.zmultiples.{0} (1 : ℝ))'
+  [859,860) notation  pos=5592833    Real                                     'ℝ'
+  [883,884) notation  pos=22371345   Real                                     'ℝ'
+  [919,920) notation  pos=22371649   Real                                     'ℝ'
+-- locals [[1, 3, 0, [['s', 'x₀']], False], [17, 19, 1, [['s', 'x₁']], False], [22, 24, 0, [['s', 'x₀']], False], [33, 35, 2, [['s', 'x₂']], False], [65, 67, 3, [['s', 'x₃']], False], [70, 72, 0, [['s', 'x₀']], False], [89, 91, 4, [['s', 'x₄']], False], [94, 96, 0, [['s', 'x₀']], False], [143, 145, 1, [['s', 'x₁']], False], [146, 148, 4, [['s', 'x₄']], False], [172, 174, 1, [['s', 'x₁']], False], [175, 177, 4, [['s', 'x₄']], False], [190, 192, 3, [['s', 'x₃']], False], [193, 195, 4, [['s', 'x₄']], False], [240, 242, 0, [['s', 'x₀']], False], [323, 325, 1, [['s', 'x₁']], False], [363, 371, 5, [['s', 'x_scmdb2']], False], [374, 376, 0, [['s', 'x₀']], False], [401, 409, 6, [['s', 'x_scmdb3']], False], [412, 414, 0, [['s', 'x₀']], False], [487, 489, 1, [['s', 'x₁']], False], [490, 498, 6, [['s', 'x_scmdb3']], False], [522, 524, 1, [['s', 'x₁']], False], [525, 533, 6, [['s', 'x_scmdb3']], False], [564, 572, 5, [['s', 'x_scmdb2']], False], [573, 581, 6, [['s', 'x_scmdb3']], False], [617, 619, 0, [['s', 'x₀']], False], [629, 631, 2, [['s', 'x₂']], False], [659, 661, 0, [['s', 'x₀']], False], [672, 674, 7, [['s', 'x₅']], False], [677, 679, 0, [['s', 'x₀']], False], [693, 695, 2, [['s', 'x₂']], False], [698, 700, 0, [['s', 'x₀']], False], [706, 708, 7, [['s', 'x₅']], False]]

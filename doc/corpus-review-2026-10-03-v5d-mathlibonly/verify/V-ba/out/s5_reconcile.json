@@ -1,0 +1,184 @@
+{
+ "U_all_ok": 3497,
+ "outcome_in_view_order": {
+  "gold_unrenderable": 3385,
+  "gold_over_k_max": 93,
+  "renderable_by_view_gold": 2,
+  "spelled_outside_reference": 17
+ },
+ "gold_set_mismatch_vs_mine": 4,
+ "examples": {
+  "gold_mismatch": [
+   {
+    "row": 11964,
+    "view_minus_mine": [],
+    "mine_minus_view": [
+     "Lean.Meta.ApplyConfig.allowSynthFailures"
+    ]
+   },
+   {
+    "row": 185450,
+    "view_minus_mine": [
+     "RootPairing.root"
+    ],
+    "mine_minus_view": []
+   },
+   {
+    "row": 210731,
+    "view_minus_mine": [
+     "TopCat.GlueData.toGlueData"
+    ],
+    "mine_minus_view": [
+     "Lean.Meta.DSimp.Config.instances"
+    ]
+   },
+   {
+    "row": 221300,
+    "view_minus_mine": [],
+    "mine_minus_view": [
+     "Lean.Meta.Simp.Config.contextual"
+    ]
+   }
+  ],
+  "spelled": [
+   {
+    "row": 18817,
+    "thm": "BitVec.toFin_nsmul",
+    "hits": [
+     [
+      "proof",
+      "Fin.CommRing",
+      "Fin",
+      null
+     ]
+    ]
+   },
+   {
+    "row": 35025,
+    "thm": "CategoryTheory.Limits.Cocone.ofCotrident_ι",
+    "hits": [
+     [
+      "target",
+      "w",
+      "CategoryTheory.Limits.Cocone.w",
+      null
+     ]
+    ]
+   },
+   {
+    "row": 35334,
+    "thm": "CategoryTheory.Limits.Cone.ofTrident_π",
+    "hits": [
+     [
+      "target",
+      "w",
+      "CategoryTheory.Limits.Cone.w",
+      null
+     ]
+    ]
+   },
+   {
+    "row": 46084,
+    "thm": "CategoryTheory.Presheaf.equalizerSieve_mem_of_equalizerSieve_app_mem",
+    "hits": [
+     [
+      "target",
+      "w",
+      "CategoryTheory.Presheaf.w",
+      null
+     ]
+    ]
+   },
+   {
+    "row": 46122,
+    "thm": "CategoryTheory.Presheaf.isLeftKanExtension_along_uliftYoneda_iff",
+    "hits": [
+     [
+      "target",
+      "w",
+      "CategoryTheory.Presheaf.w",
+      null
+     ],
+     [
+      "proof",
+      "w",
+      "CategoryTheory.Presheaf.w",
+      null
+     ]
+    ]
+   },
+   {
+    "row": 46123,
+    "thm": "CategoryTheory.Presheaf.isLeftKanExtension_of_preservesColimits",
+    "hits": [
+     [
+      "target",
+      "w",
+      "CategoryTheory.Presheaf.w",
+      null
+     ]
+    ]
+   },
+   {
+    "row": 50308,
+    "thm": "CategoryTheory.SmallObject.SuccStruct.Iteration.subsingleton.MapEq.w",
+    "hits": [
+     [
+      "target",
+      "w",
+      "CategoryTheory.SmallObject.SuccStruct.Iteration.subsingleton.MapEq.w",
+      null
+     ]
+    ]
+   },
+   {
+    "row": 78821,
+    "thm": "Filter.EventuallyEq.mfderivWithin_eq",
+    "hits": [
+     [
+      "target",
+      "mfderiv",
+      "mfderiv",
+      "notation_front"
+     ],
+     [
+      "target",
+      "mfderiv",
+      "mfderiv",
+      "notation_front"
+     ]
+    ]
+   },
+   {
+    "row": 98388,
+    "thm": "HasMFDerivWithinAt.mfderivWithin_eq_zero",
+    "hits": [
+     [
+      "target",
+      "HasMFDerivAt",
+      "HasMFDerivAt",
+      "notation_front"
+     ],
+     [
+      "target",
+      "mfderiv",
+      "mfderiv",
+      "notation_front"
+     ]
+    ]
+   },
+   {
+    "row": 119979,
+    "thm": "LinearMap.mem_span_iff_continuous",
+    "hits": [
+     [
+      "target",
+      "Continuous",
+      "Continuous",
+      "notation_front"
+     ]
+    ]
+   }
+  ]
+ }
+}

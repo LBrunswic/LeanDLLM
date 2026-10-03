@@ -1,0 +1,489 @@
+{
+ "mismatch": [
+  [
+   390839,
+   "Nat.ofNat_pos",
+   "stmt",
+   "(no structural difference found)",
+   1,
+   [
+    "[[\"s\", \"noindex\"]]"
+   ]
+  ],
+  [
+   733310,
+   "map_ofNat",
+   "stmt",
+   "(no structural difference found)",
+   1,
+   [
+    "[[\"s\", \"noindex\"]]"
+   ]
+  ],
+  [
+   390834,
+   "Nat.ofNat_nonneg",
+   "stmt",
+   "(no structural difference found)",
+   1,
+   [
+    "[[\"s\", \"noindex\"]]"
+   ]
+  ],
+  [
+   390884,
+   "Nat.one_lt_ofNat",
+   "stmt",
+   "(no structural difference found)",
+   1,
+   [
+    "[[\"s\", \"noindex\"]]"
+   ]
+  ],
+  [
+   390871,
+   "Nat.one_le_ofNat",
+   "stmt",
+   "(no structural difference found)",
+   1,
+   [
+    "[[\"s\", \"noindex\"]]"
+   ]
+  ],
+  [
+   390658,
+   "Nat.not_ofNat_le_one",
+   "stmt",
+   "(no structural difference found)",
+   1,
+   [
+    "[[\"s\", \"noindex\"]]"
+   ]
+  ],
+  [
+   390829,
+   "Nat.ofNat_le_cast",
+   "stmt",
+   "(no structural difference found)",
+   1,
+   [
+    "[[\"s\", \"noindex\"]]"
+   ]
+  ],
+  [
+   390660,
+   "Nat.not_ofNat_lt_one",
+   "stmt",
+   "(no structural difference found)",
+   1,
+   [
+    "[[\"s\", \"noindex\"]]"
+   ]
+  ],
+  [
+   442510,
+   "RCLike.norm_ofNat",
+   "stmt",
+   "(no structural difference found)",
+   2,
+   [
+    "[[\"s\", \"noindex\"]]"
+   ]
+  ],
+  [
+   80124,
+   "CategoryTheory.Grothendieck.map_map_fiber",
+   "sig",
+   "(Mathlib.Tactic.TermCongr.cHole.{max (su",
+   2,
+   [
+    "[[\"s\", \"_private\"], [\"s\", \"Mathlib\"], [\"s\", \"Tactic\"], [\"s\", \"TermCongr\"], [\"n\", 0], [\"s\", \"Mathlib\"], [\"s\", \"Tactic\"], [\"s\", \"TermCongr\"], [\"s\", \"congrHoleForLhsKey\"]]",
+    "[[\"s\", \"_private\"], [\"s\", \"Mathlib\"], [\"s\", \"Tactic\"], [\"s\", \"TermCongr\"], [\"n\", 0], [\"s\", \"Mathlib\"], [\"s\", \"Tactic\"], [\"s\", \"TermCongr\"], [\"s\", \"congrHoleIndex\"]]"
+   ]
+  ],
+  [
+   30762,
+   "AlgebraicGeometry.ProjIsoSpecTopComponent.ToSpec.preimage_basicOpen",
+   "stmt",
+   "ProjectiveSpectrum.{u_1, u_2} #8 #7 #6 #",
+   0,
+   []
+  ],
+  [
+   30775,
+   "AlgebraicGeometry.ProjIsoSpecTopComponent.toSpec_preimage_basicOpen",
+   "stmt",
+   "ProjectiveSpectrum.{u_1, u_2} #8 #7 #6 #",
+   0,
+   []
+  ],
+  [
+   146364,
+   "Complex.cpow_ofNat_inv_pow",
+   "stmt",
+   "(no structural difference found)",
+   2,
+   [
+    "[[\"s\", \"noindex\"]]"
+   ]
+  ],
+  [
+   147494,
+   "Complex.pow_cpow_ofNat_inv",
+   "stmt",
+   "(no structural difference found)",
+   1,
+   [
+    "[[\"s\", \"noindex\"]]"
+   ]
+  ],
+  [
+   326026,
+   "List.lookup_cons",
+   "sig",
+   "(no structural difference found)",
+   1,
+   [
+    "[[\"s\", \"save_info\"]]"
+   ]
+  ],
+  [
+   390832,
+   "Nat.ofNat_lt_cast",
+   "stmt",
+   "(no structural difference found)",
+   1,
+   [
+    "[[\"s\", \"noindex\"]]"
+   ]
+  ],
+  [
+   623152,
+   "AlgebraicGeometry.StructureSheaf.exists_le_iSup_basicOpen_and_smul_eq_smul_and_eq_const",
+   "stmt",
+   "(AlgebraicGeometry.PrimeSpectrum.Top.{u}",
+   0,
+   []
+  ],
+  [
+   743897,
+   "star_ofNat",
+   "stmt",
+   "(no structural difference found)",
+   1,
+   [
+    "[[\"s\", \"noindex\"]]"
+   ]
+  ],
+  [
+   4765,
+   "AddConstMapClass.map_add_ofNat",
+   "stmt",
+   "(no structural difference found)",
+   2,
+   [
+    "[[\"s\", \"noindex\"]]"
+   ]
+  ],
+  [
+   4766,
+   "AddConstMapClass.map_add_ofNat'",
+   "stmt",
+   "(no structural difference found)",
+   2,
+   [
+    "[[\"s\", \"noindex\"]]"
+   ]
+  ],
+  [
+   4780,
+   "AddConstMapClass.map_ofNat",
+   "stmt",
+   "(no structural difference found)",
+   2,
+   [
+    "[[\"s\", \"noindex\"]]"
+   ]
+  ],
+  [
+   4781,
+   "AddConstMapClass.map_ofNat'",
+   "stmt",
+   "(no structural difference found)",
+   2,
+   [
+    "[[\"s\", \"noindex\"]]"
+   ]
+  ],
+  [
+   4782,
+   "AddConstMapClass.map_ofNat_add",
+   "stmt",
+   "(no structural difference found)",
+   2,
+   [
+    "[[\"s\", \"noindex\"]]"
+   ]
+  ],
+  [
+   4783,
+   "AddConstMapClass.map_ofNat_add'",
+   "stmt",
+   "(no structural difference found)",
+   2,
+   [
+    "[[\"s\", \"noindex\"]]"
+   ]
+  ],
+  [
+   4791,
+   "AddConstMapClass.map_sub_ofNat'",
+   "stmt",
+   "(no structural difference found)",
+   2,
+   [
+    "[[\"s\", \"noindex\"]]"
+   ]
+  ],
+  [
+   28612,
+   "AlgebraicClosure.Monics.map_eq_prod",
+   "stmt",
+   "AlgebraicClosure.{u} #2  ≠  (Ideal.instH",
+   0,
+   []
+  ],
+  [
+   89402,
+   "CategoryTheory.Limits.CoproductsFromFiniteFiltered.finiteSubcoproductsCocone_ι_app_eq_sum",
+   "stmt",
+   "(CategoryTheory.Limits.CoproductsFromFin",
+   0,
+   []
+  ],
+  [
+   336102,
+   "Mathlib.Tactic.Algebra.neg_ofNat_smul",
+   "stmt",
+   "(no structural difference found)",
+   2,
+   [
+    "[[\"s\", \"noindex\"]]"
+   ]
+  ],
+  [
+   336112,
+   "Mathlib.Tactic.Algebra.rat_ofNat_smul_1",
+   "stmt",
+   "(no structural difference found)",
+   2,
+   [
+    "[[\"s\", \"noindex\"]]"
+   ]
+  ],
+  [
+   336113,
+   "Mathlib.Tactic.Algebra.rat_ofNat_smul_2",
+   "stmt",
+   "(no structural difference found)",
+   4,
+   [
+    "[[\"s\", \"noindex\"]]"
+   ]
+  ],
+  [
+   344352,
+   "Matrix.conjTranspose_inv_ofNat_smul",
+   "stmt",
+   "(no structural difference found)",
+   1,
+   [
+    "[[\"s\", \"noindex\"]]"
+   ]
+  ],
+  [
+   345986,
+   "Matrix.map_ofNat_star",
+   "stmt",
+   "(no structural difference found)",
+   1,
+   [
+    "[[\"s\", \"noindex\"]]"
+   ]
+  ],
+  [
+   346000,
+   "Matrix.map_star_eq_ofNat",
+   "stmt",
+   "(no structural difference found)",
+   1,
+   [
+    "[[\"s\", \"noindex\"]]"
+   ]
+  ],
+  [
+   384120,
+   "NNRat.cast_le_ofNat",
+   "stmt",
+   "(no structural difference found)",
+   1,
+   [
+    "[[\"s\", \"noindex\"]]"
+   ]
+  ],
+  [
+   384130,
+   "NNRat.cast_lt_ofNat",
+   "stmt",
+   "(no structural difference found)",
+   1,
+   [
+    "[[\"s\", \"noindex\"]]"
+   ]
+  ],
+  [
+   384383,
+   "NNRat.ofNat_le_cast",
+   "stmt",
+   "(no structural difference found)",
+   1,
+   [
+    "[[\"s\", \"noindex\"]]"
+   ]
+  ],
+  [
+   384385,
+   "NNRat.ofNat_lt_cast",
+   "stmt",
+   "(no structural difference found)",
+   1,
+   [
+    "[[\"s\", \"noindex\"]]"
+   ]
+  ],
+  [
+   387282,
+   "Nat.cast_le_ofNat",
+   "stmt",
+   "(no structural difference found)",
+   1,
+   [
+    "[[\"s\", \"noindex\"]]"
+   ]
+  ],
+  [
+   387292,
+   "Nat.cast_lt_ofNat",
+   "stmt",
+   "(no structural difference found)",
+   1,
+   [
+    "[[\"s\", \"noindex\"]]"
+   ]
+  ],
+  [
+   387376,
+   "Nat.ceil_add_ofNat",
+   "stmt",
+   "(no structural difference found)",
+   2,
+   [
+    "[[\"s\", \"noindex\"]]"
+   ]
+  ],
+  [
+   388786,
+   "Nat.floor_add_ofNat",
+   "stmt",
+   "(no structural difference found)",
+   2,
+   [
+    "[[\"s\", \"noindex\"]]"
+   ]
+  ],
+  [
+   390828,
+   "Nat.ofNat_le",
+   "stmt",
+   "(no structural difference found)",
+   2,
+   [
+    "[[\"s\", \"noindex\"]]"
+   ]
+  ],
+  [
+   390831,
+   "Nat.ofNat_lt",
+   "stmt",
+   "(no structural difference found)",
+   2,
+   [
+    "[[\"s\", \"noindex\"]]"
+   ]
+  ],
+  [
+   390836,
+   "Nat.ofNat_nonneg'",
+   "stmt",
+   "(no structural difference found)",
+   1,
+   [
+    "[[\"s\", \"noindex\"]]"
+   ]
+  ],
+  [
+   390841,
+   "Nat.ofNat_pos'",
+   "stmt",
+   "(no structural difference found)",
+   1,
+   [
+    "[[\"s\", \"noindex\"]]"
+   ]
+  ],
+  [
+   413530,
+   "PadicInt.zmodRepr_natCast_ofNat",
+   "stmt",
+   "(no structural difference found)",
+   3,
+   [
+    "[[\"s\", \"noindex\"]]"
+   ]
+  ],
+  [
+   417617,
+   "Pi.ofNat_apply",
+   "stmt",
+   "(no structural difference found)",
+   2,
+   [
+    "[[\"s\", \"noindex\"]]"
+   ]
+  ],
+  [
+   417618,
+   "Pi.ofNat_def",
+   "stmt",
+   "(no structural difference found)",
+   1,
+   [
+    "[[\"s\", \"noindex\"]]"
+   ]
+  ],
+  [
+   440449,
+   "Quiver.Hom.unop_op'",
+   "stmt",
+   "(no structural difference found)",
+   1,
+   [
+    "[[\"s\", \"noindex\"]]"
+   ]
+  ]
+ ],
+ "control": {
+  "with_mdata": 0,
+  "n": 300
+ }
+}

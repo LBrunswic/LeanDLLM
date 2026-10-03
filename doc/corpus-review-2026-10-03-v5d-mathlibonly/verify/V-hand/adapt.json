@@ -1,0 +1,4151 @@
+{
+ "A_text_rows_with_note_in_proof": 67,
+ "A_status_check_raw": {
+  "('refused', 'elab_error', 'elab_error')": 67
+ },
+ "check_records_by_status": {
+  "alpha": 152939,
+  "no_render": 150,
+  "alpha_norm": 7102,
+  "alpha_univ": 16742,
+  "elab_error": 960,
+  "defeq_inst": 6666,
+  "exact": 1889,
+  "no_split": 10,
+  "uses_local_notation": 232,
+  "aux_proof_not_standalone": 107,
+  "alpha_aux": 32,
+  "mismatch": 4
+ },
+ "B_check_records_with_msg": 66,
+ "B_modules": 56,
+ "both": 66,
+ "only_text_note_no_msg": [
+  {
+   "module": "Mathlib.RingTheory.Unramified.LocalStructure",
+   "c": 683165,
+   "row": 224551,
+   "status": "refused",
+   "check": "elab_error",
+   "raw": "elab_error",
+   "tags": []
+  }
+ ],
+ "only_msg_no_text_note": [],
+ "A_modules": 56,
+ "rows_A": [
+  285,
+  384,
+  7531,
+  8745,
+  9625,
+  10098,
+  12741,
+  15459,
+  17039,
+  18731,
+  19427,
+  20891,
+  29752,
+  57440,
+  57441,
+  77620,
+  87578,
+  87581,
+  90935,
+  96615,
+  100142,
+  111852,
+  116508,
+  119323,
+  125959,
+  125960,
+  126759,
+  127218,
+  136392,
+  136708,
+  143435,
+  143698,
+  143851,
+  154536,
+  157938,
+  163303,
+  164661,
+  166686,
+  167234,
+  168521,
+  170102,
+  178189,
+  185475,
+  196501,
+  196911,
+  196935,
+  199311,
+  199569,
+  199629,
+  199630,
+  211834,
+  216333,
+  217565,
+  222692,
+  223079,
+  223777,
+  224515,
+  224516,
+  224517,
+  224551,
+  226372,
+  237435,
+  237453,
+  237939,
+  249671,
+  253567,
+  253576
+ ],
+ "rows_B": [
+  285,
+  384,
+  7531,
+  8745,
+  9625,
+  10098,
+  12741,
+  15459,
+  17039,
+  18731,
+  19427,
+  20891,
+  29752,
+  57440,
+  57441,
+  77620,
+  87578,
+  87581,
+  90935,
+  96615,
+  100142,
+  111852,
+  116508,
+  119323,
+  125959,
+  125960,
+  126759,
+  127218,
+  136392,
+  136708,
+  143435,
+  143698,
+  143851,
+  154536,
+  157938,
+  163303,
+  164661,
+  166686,
+  167234,
+  168521,
+  170102,
+  178189,
+  185475,
+  196501,
+  196911,
+  196935,
+  199311,
+  199569,
+  199629,
+  199630,
+  211834,
+  216333,
+  217565,
+  222692,
+  223079,
+  223777,
+  224515,
+  224516,
+  224517,
+  226372,
+  237435,
+  237453,
+  237939,
+  249671,
+  253567,
+  253576
+ ],
+ "B_status": {
+  "elab_error": 66
+ },
+ "B_err_raw": {
+  "(True, False)": 66
+ },
+ "C_source_occurrences": 400,
+ "C_in_value_of_a_decl": 120,
+ "C_not_in_any_decl": 273,
+ "C_modules": 242,
+ "C_value_kinds": {
+  "lemma": 44,
+  "Lean.Parser.Command.definition": 31,
+  "Lean.Parser.Command.theorem": 34,
+  "Lean.Parser.Command.instance": 6,
+  "Lean.Parser.Command.example": 2,
+  "Lean.Parser.Command.abbrev": 3
+ },
+ "C_detail": [
+  {
+   "module": "Mathlib.Algebra.Algebra.Opposite",
+   "pos": 4658,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.Algebra.Algebra.Opposite",
+   "pos": 5882,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.Algebra.Algebra.Subalgebra.Basic",
+   "pos": 23447,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.Algebra.Algebra.Subalgebra.Lattice",
+   "pos": 11526,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.Algebra.BigOperators.Group.Finset.Basic",
+   "pos": 9994,
+   "in_decl": true,
+   "in_value": [
+    [
+     [
+      196773,
+      197780
+     ],
+     "lemma"
+    ]
+   ],
+   "decl_kinds": [
+    "lemma"
+   ]
+  },
+  {
+   "module": "Mathlib.Algebra.BigOperators.Group.Finset.Basic",
+   "pos": 10792,
+   "in_decl": true,
+   "in_value": [
+    [
+     [
+      196776,
+      197783
+     ],
+     "lemma"
+    ]
+   ],
+   "decl_kinds": [
+    "lemma"
+   ]
+  },
+  {
+   "module": "Mathlib.Algebra.Category.Grp.FilteredColimits",
+   "pos": 2850,
+   "in_decl": true,
+   "in_value": [
+    [
+     [
+      215744,
+      6323
+     ],
+     "lemma"
+    ]
+   ],
+   "decl_kinds": [
+    "lemma"
+   ]
+  },
+  {
+   "module": "Mathlib.Algebra.Category.ModuleCat.Presheaf",
+   "pos": 2291,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.Algebra.Category.ModuleCat.ProjectiveDimension",
+   "pos": 4612,
+   "in_decl": true,
+   "in_value": [
+    [
+     [
+      369471
+     ],
+     "lemma"
+    ]
+   ],
+   "decl_kinds": [
+    "lemma"
+   ]
+  },
+  {
+   "module": "Mathlib.Algebra.Category.ModuleCat.ProjectiveDimension",
+   "pos": 5200,
+   "in_decl": true,
+   "in_value": [
+    [
+     [
+      369925
+     ],
+     "lemma"
+    ]
+   ],
+   "decl_kinds": [
+    "lemma"
+   ]
+  },
+  {
+   "module": "Mathlib.Algebra.Category.ModuleCat.Ulift",
+   "pos": 1452,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.Algebra.DirectSum.Decomposition",
+   "pos": 6117,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.Algebra.Exact.Sequence",
+   "pos": 1670,
+   "in_decl": true,
+   "in_value": [
+    [
+     [
+      368787
+     ],
+     "lemma"
+    ]
+   ],
+   "decl_kinds": [
+    "lemma"
+   ]
+  },
+  {
+   "module": "Mathlib.Algebra.Exact.Sequence",
+   "pos": 2134,
+   "in_decl": true,
+   "in_value": [
+    [
+     [
+      368787
+     ],
+     "lemma"
+    ]
+   ],
+   "decl_kinds": [
+    "lemma"
+   ]
+  },
+  {
+   "module": "Mathlib.Algebra.Homology.DerivedCategory.Basic",
+   "pos": 5236,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.Algebra.Homology.DerivedCategory.Ext.Map",
+   "pos": 4333,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.Algebra.Homology.Embedding.ExtendHomotopy",
+   "pos": 9341,
+   "in_decl": true,
+   "in_value": [
+    [
+     [
+      222624
+     ],
+     "lemma"
+    ]
+   ],
+   "decl_kinds": [
+    "lemma"
+   ]
+  },
+  {
+   "module": "Mathlib.Algebra.Homology.HomotopyCategory.HomComplex",
+   "pos": 27027,
+   "in_decl": true,
+   "in_value": [
+    [
+     [
+      139056
+     ],
+     "Lean.Parser.Command.definition"
+    ]
+   ],
+   "decl_kinds": [
+    "Lean.Parser.Command.definition"
+   ]
+  },
+  {
+   "module": "Mathlib.Algebra.Homology.HomotopyCategory.HomComplex",
+   "pos": 27251,
+   "in_decl": true,
+   "in_value": [
+    [
+     [
+      139056
+     ],
+     "Lean.Parser.Command.definition"
+    ]
+   ],
+   "decl_kinds": [
+    "Lean.Parser.Command.definition"
+   ]
+  },
+  {
+   "module": "Mathlib.Algebra.Homology.HomotopyCategory.MappingCocone",
+   "pos": 6337,
+   "in_decl": true,
+   "in_value": [
+    [
+     [
+      139810
+     ],
+     "lemma"
+    ]
+   ],
+   "decl_kinds": [
+    "lemma"
+   ]
+  },
+  {
+   "module": "Mathlib.Algebra.Homology.HomotopyCategory.MappingCocone",
+   "pos": 10177,
+   "in_decl": true,
+   "in_value": [
+    [
+     [
+      139812
+     ],
+     "lemma"
+    ]
+   ],
+   "decl_kinds": [
+    "lemma"
+   ]
+  },
+  {
+   "module": "Mathlib.Algebra.Homology.Opposite",
+   "pos": 14640,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.Algebra.Homology.Opposite",
+   "pos": 15054,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.Algebra.Homology.Opposite",
+   "pos": 15475,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.Algebra.Homology.Opposite",
+   "pos": 15890,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.Algebra.Homology.ShortComplex.Homology",
+   "pos": 7036,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.Algebra.Homology.Single",
+   "pos": 1432,
+   "in_decl": true,
+   "in_value": [
+    [
+     [
+      223428
+     ],
+     "Lean.Parser.Command.definition"
+    ]
+   ],
+   "decl_kinds": [
+    "Lean.Parser.Command.definition"
+   ]
+  },
+  {
+   "module": "Mathlib.Algebra.Homology.SpectralObject.HasSpectralSequence",
+   "pos": 6452,
+   "in_decl": true,
+   "in_value": [
+    [
+     [
+      57824,
+      57825,
+      57826,
+      57827,
+      57828,
+      57777
+     ],
+     "Lean.Parser.Command.definition"
+    ]
+   ],
+   "decl_kinds": [
+    "Lean.Parser.Command.definition"
+   ]
+  },
+  {
+   "module": "Mathlib.Algebra.Homology.SpectralObject.HasSpectralSequence",
+   "pos": 6692,
+   "in_decl": true,
+   "in_value": [
+    [
+     [
+      57824,
+      57825,
+      57826,
+      57827,
+      57828,
+      57777
+     ],
+     "Lean.Parser.Command.definition"
+    ]
+   ],
+   "decl_kinds": [
+    "Lean.Parser.Command.definition"
+   ]
+  },
+  {
+   "module": "Mathlib.Algebra.Homology.SpectralObject.HasSpectralSequence",
+   "pos": 7691,
+   "in_decl": true,
+   "in_value": [
+    [
+     [
+      57819,
+      57820,
+      57821,
+      57822,
+      57823,
+      57808
+     ],
+     "Lean.Parser.Command.definition"
+    ]
+   ],
+   "decl_kinds": [
+    "Lean.Parser.Command.definition"
+   ]
+  },
+  {
+   "module": "Mathlib.Algebra.Homology.SpectralObject.HasSpectralSequence",
+   "pos": 7968,
+   "in_decl": true,
+   "in_value": [
+    [
+     [
+      57819,
+      57820,
+      57821,
+      57822,
+      57823,
+      57808
+     ],
+     "Lean.Parser.Command.definition"
+    ]
+   ],
+   "decl_kinds": [
+    "Lean.Parser.Command.definition"
+   ]
+  },
+  {
+   "module": "Mathlib.Algebra.Homology.SpectralObject.HasSpectralSequence",
+   "pos": 8348,
+   "in_decl": true,
+   "in_value": [
+    [
+     [
+      57819,
+      57820,
+      57821,
+      57822,
+      57823,
+      57808
+     ],
+     "Lean.Parser.Command.definition"
+    ]
+   ],
+   "decl_kinds": [
+    "Lean.Parser.Command.definition"
+   ]
+  },
+  {
+   "module": "Mathlib.Algebra.Homology.SpectralObject.HasSpectralSequence",
+   "pos": 8636,
+   "in_decl": true,
+   "in_value": [
+    [
+     [
+      57819,
+      57820,
+      57821,
+      57822,
+      57823,
+      57808
+     ],
+     "Lean.Parser.Command.definition"
+    ]
+   ],
+   "decl_kinds": [
+    "Lean.Parser.Command.definition"
+   ]
+  },
+  {
+   "module": "Mathlib.Algebra.Homology.SpectralObject.HasSpectralSequence",
+   "pos": 10974,
+   "in_decl": true,
+   "in_value": [
+    [
+     [
+      57840,
+      57841,
+      57842,
+      57843,
+      57844,
+      57829
+     ],
+     "Lean.Parser.Command.definition"
+    ]
+   ],
+   "decl_kinds": [
+    "Lean.Parser.Command.definition"
+   ]
+  },
+  {
+   "module": "Mathlib.Algebra.Homology.SpectralObject.HasSpectralSequence",
+   "pos": 11251,
+   "in_decl": true,
+   "in_value": [
+    [
+     [
+      57840,
+      57841,
+      57842,
+      57843,
+      57844,
+      57829
+     ],
+     "Lean.Parser.Command.definition"
+    ]
+   ],
+   "decl_kinds": [
+    "Lean.Parser.Command.definition"
+   ]
+  },
+  {
+   "module": "Mathlib.Algebra.Homology.SpectralObject.HasSpectralSequence",
+   "pos": 11631,
+   "in_decl": true,
+   "in_value": [
+    [
+     [
+      57840,
+      57841,
+      57842,
+      57843,
+      57844,
+      57829
+     ],
+     "Lean.Parser.Command.definition"
+    ]
+   ],
+   "decl_kinds": [
+    "Lean.Parser.Command.definition"
+   ]
+  },
+  {
+   "module": "Mathlib.Algebra.Homology.SpectralObject.HasSpectralSequence",
+   "pos": 11919,
+   "in_decl": true,
+   "in_value": [
+    [
+     [
+      57840,
+      57841,
+      57842,
+      57843,
+      57844,
+      57829
+     ],
+     "Lean.Parser.Command.definition"
+    ]
+   ],
+   "decl_kinds": [
+    "Lean.Parser.Command.definition"
+   ]
+  },
+  {
+   "module": "Mathlib.Algebra.Homology.SpectralObject.Page",
+   "pos": 30152,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.Algebra.Homology.SpectralObject.SpectralSequence",
+   "pos": 28004,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.Algebra.Homology.TotalComplexSymmetry",
+   "pos": 4997,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.Algebra.Homology.TotalComplexSymmetry",
+   "pos": 5350,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.Algebra.Lie.Weights.Chain",
+   "pos": 11095,
+   "in_decl": true,
+   "in_value": [
+    [
+     [
+      311383
+     ],
+     "lemma"
+    ]
+   ],
+   "decl_kinds": [
+    "lemma"
+   ]
+  },
+  {
+   "module": "Mathlib.Algebra.Module.CharacterModule",
+   "pos": 5961,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.Algebra.Module.Presentation.Cokernel",
+   "pos": 4779,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.Algebra.MonoidAlgebra.Module",
+   "pos": 5910,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.Algebra.Order.GroupWithZero.Lex",
+   "pos": 3002,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.Algebra.Order.GroupWithZero.Lex",
+   "pos": 3601,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.Algebra.Polynomial.HasseDeriv",
+   "pos": 2435,
+   "in_decl": true,
+   "in_value": [
+    [
+     [
+      422645
+     ],
+     "Lean.Parser.Command.theorem"
+    ]
+   ],
+   "decl_kinds": [
+    "Lean.Parser.Command.theorem"
+   ]
+  },
+  {
+   "module": "Mathlib.Algebra.Polynomial.RuleOfSigns",
+   "pos": 12050,
+   "in_decl": true,
+   "in_value": [
+    [
+     [
+      620779
+     ],
+     "lemma"
+    ]
+   ],
+   "decl_kinds": [
+    "lemma"
+   ]
+  },
+  {
+   "module": "Mathlib.Algebra.Ring.Equiv",
+   "pos": 16317,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.AlgebraicGeometry.AffineScheme",
+   "pos": 58449,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.AlgebraicGeometry.EllipticCurve.Affine.Formula",
+   "pos": 4592,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.AlgebraicGeometry.Normalization",
+   "pos": 23978,
+   "in_decl": true,
+   "in_value": [
+    [
+     [
+      31933
+     ],
+     "lemma"
+    ]
+   ],
+   "decl_kinds": [
+    "lemma"
+   ]
+  },
+  {
+   "module": "Mathlib.AlgebraicGeometry.Normalization",
+   "pos": 24819,
+   "in_decl": true,
+   "in_value": [
+    [
+     [
+      31933
+     ],
+     "lemma"
+    ]
+   ],
+   "decl_kinds": [
+    "lemma"
+   ]
+  },
+  {
+   "module": "Mathlib.AlgebraicGeometry.ProjectiveSpectrum.Scheme",
+   "pos": 31955,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.AlgebraicGeometry.RelativeGluing",
+   "pos": 4198,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.AlgebraicGeometry.Restrict",
+   "pos": 6358,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.AlgebraicGeometry.Spec",
+   "pos": 11946,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.AlgebraicGeometry.StructureSheaf",
+   "pos": 24795,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.AlgebraicTopology.AlternatingFaceMapComplex",
+   "pos": 8433,
+   "in_decl": true,
+   "in_value": [
+    [
+     [
+      36763
+     ],
+     "Lean.Parser.Command.definition"
+    ]
+   ],
+   "decl_kinds": [
+    "Lean.Parser.Command.definition"
+   ]
+  },
+  {
+   "module": "Mathlib.AlgebraicTopology.DoldKan.Equivalence",
+   "pos": 7414,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.AlgebraicTopology.DoldKan.EquivalencePseudoabelian",
+   "pos": 4272,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.AlgebraicTopology.DoldKan.Homotopies",
+   "pos": 4627,
+   "in_decl": true,
+   "in_value": [
+    [
+     [
+      37037
+     ],
+     "Lean.Parser.Command.theorem"
+    ]
+   ],
+   "decl_kinds": [
+    "Lean.Parser.Command.theorem"
+   ]
+  },
+  {
+   "module": "Mathlib.AlgebraicTopology.DoldKan.PInfty",
+   "pos": 2701,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.AlgebraicTopology.DoldKan.PInfty",
+   "pos": 3058,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.AlgebraicTopology.EilenbergSteenrod",
+   "pos": 3050,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.AlgebraicTopology.EilenbergSteenrod",
+   "pos": 3463,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.AlgebraicTopology.EilenbergSteenrod",
+   "pos": 4001,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.AlgebraicTopology.ModelCategory.BifibrantObjectHomotopy",
+   "pos": 11415,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.AlgebraicTopology.ModelCategory.BifibrantObjectHomotopy",
+   "pos": 12296,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.AlgebraicTopology.SimplexCategory.Augmented.Basic",
+   "pos": 2035,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.AlgebraicTopology.SimplexCategory.Augmented.Basic",
+   "pos": 2630,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.AlgebraicTopology.SimplexCategory.Augmented.Basic",
+   "pos": 3701,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.AlgebraicTopology.SimplexCategory.ToMkOne",
+   "pos": 1070,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.AlgebraicTopology.SimplexCategory.ToMkOne",
+   "pos": 3314,
+   "in_decl": true,
+   "in_value": [
+    [
+     [
+      482047
+     ],
+     "lemma"
+    ]
+   ],
+   "decl_kinds": [
+    "lemma"
+   ]
+  },
+  {
+   "module": "Mathlib.AlgebraicTopology.SimplexCategory.ToMkOne",
+   "pos": 4273,
+   "in_decl": true,
+   "in_value": [
+    [
+     [
+      482048
+     ],
+     "lemma"
+    ]
+   ],
+   "decl_kinds": [
+    "lemma"
+   ]
+  },
+  {
+   "module": "Mathlib.AlgebraicTopology.SimplexCategory.ToMkOne",
+   "pos": 5672,
+   "in_decl": true,
+   "in_value": [
+    [
+     [
+      481941
+     ],
+     "lemma"
+    ]
+   ],
+   "decl_kinds": [
+    "lemma"
+   ]
+  },
+  {
+   "module": "Mathlib.AlgebraicTopology.SimplexCategory.ToMkOne",
+   "pos": 6230,
+   "in_decl": true,
+   "in_value": [
+    [
+     [
+      481941
+     ],
+     "lemma"
+    ]
+   ],
+   "decl_kinds": [
+    "lemma"
+   ]
+  },
+  {
+   "module": "Mathlib.AlgebraicTopology.SimplexCategory.ToMkOne",
+   "pos": 6885,
+   "in_decl": true,
+   "in_value": [
+    [
+     [
+      481941
+     ],
+     "lemma"
+    ]
+   ],
+   "decl_kinds": [
+    "lemma"
+   ]
+  },
+  {
+   "module": "Mathlib.AlgebraicTopology.SimplicialObject.Basic",
+   "pos": 14873,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.AlgebraicTopology.SimplicialObject.Basic",
+   "pos": 15560,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.AlgebraicTopology.SimplicialObject.Basic",
+   "pos": 27389,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.AlgebraicTopology.SimplicialObject.Split",
+   "pos": 5002,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.AlgebraicTopology.SimplicialSet.AnodyneExtensions.UnionProd",
+   "pos": 2810,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.AlgebraicTopology.SimplicialSet.AnodyneExtensions.UnionProd",
+   "pos": 3128,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.AlgebraicTopology.SimplicialSet.Homology.Nondegenerate",
+   "pos": 4871,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.AlgebraicTopology.SimplicialSet.PushoutProduct",
+   "pos": 616,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.AlgebraicTopology.SimplicialSet.Skeleton",
+   "pos": 11791,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.AlgebraicTopology.SingularSet",
+   "pos": 4957,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.Analysis.AbsoluteValue.Equivalence",
+   "pos": 16963,
+   "in_decl": true,
+   "in_value": [
+    [
+     [
+      426
+     ],
+     "Lean.Parser.Command.theorem"
+    ]
+   ],
+   "decl_kinds": [
+    "Lean.Parser.Command.theorem"
+   ]
+  },
+  {
+   "module": "Mathlib.Analysis.Calculus.BumpFunction.FiniteDimension",
+   "pos": 5438,
+   "in_decl": true,
+   "in_value": [
+    [
+     [
+      249055
+     ],
+     "Lean.Parser.Command.theorem"
+    ]
+   ],
+   "decl_kinds": [
+    "Lean.Parser.Command.theorem"
+   ]
+  },
+  {
+   "module": "Mathlib.Analysis.Complex.UpperHalfPlane.ProperAction",
+   "pos": 4947,
+   "in_decl": true,
+   "in_value": [
+    [
+     [
+      557399
+     ],
+     "lemma"
+    ]
+   ],
+   "decl_kinds": [
+    "lemma"
+   ]
+  },
+  {
+   "module": "Mathlib.Analysis.Convex.Segment",
+   "pos": 9404,
+   "in_decl": true,
+   "in_value": [
+    [
+     [
+      748257
+     ],
+     "Lean.Parser.Command.theorem"
+    ]
+   ],
+   "decl_kinds": [
+    "Lean.Parser.Command.theorem"
+   ]
+  },
+  {
+   "module": "Mathlib.Analysis.Convex.Segment",
+   "pos": 9800,
+   "in_decl": true,
+   "in_value": [
+    [
+     [
+      748247
+     ],
+     "Lean.Parser.Command.theorem"
+    ]
+   ],
+   "decl_kinds": [
+    "Lean.Parser.Command.theorem"
+   ]
+  },
+  {
+   "module": "Mathlib.Analysis.Fourier.BoundedContinuousFunctionChar",
+   "pos": 3601,
+   "in_decl": true,
+   "in_value": [
+    [
+     [
+      50566
+     ],
+     "Lean.Parser.Command.theorem"
+    ]
+   ],
+   "decl_kinds": [
+    "Lean.Parser.Command.theorem"
+   ]
+  },
+  {
+   "module": "Mathlib.Analysis.Normed.Affine.Simplex",
+   "pos": 2571,
+   "in_decl": true,
+   "in_value": [
+    [
+     [
+      21484
+     ],
+     "lemma"
+    ]
+   ],
+   "decl_kinds": [
+    "lemma"
+   ]
+  },
+  {
+   "module": "Mathlib.Analysis.RCLike.Basic",
+   "pos": 35745,
+   "in_decl": true,
+   "in_value": [
+    [
+     [
+      442401
+     ],
+     "lemma"
+    ]
+   ],
+   "decl_kinds": [
+    "lemma"
+   ]
+  },
+  {
+   "module": "Mathlib.Analysis.Rat.NatSqrt.Real",
+   "pos": 1339,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.Analysis.SpecialFunctions.ContinuousFunctionalCalculus.Rpow.RingInverseOrder",
+   "pos": 1977,
+   "in_decl": true,
+   "in_value": [
+    [
+     [
+      54270
+     ],
+     "lemma"
+    ]
+   ],
+   "decl_kinds": [
+    "lemma"
+   ]
+  },
+  {
+   "module": "Mathlib.Analysis.SpecialFunctions.ContinuousFunctionalCalculus.Rpow.RingInverseOrder",
+   "pos": 2642,
+   "in_decl": true,
+   "in_value": [
+    [
+     [
+      54270
+     ],
+     "lemma"
+    ]
+   ],
+   "decl_kinds": [
+    "lemma"
+   ]
+  },
+  {
+   "module": "Mathlib.Analysis.SpecialFunctions.ContinuousFunctionalCalculus.Rpow.RingInverseOrder",
+   "pos": 3749,
+   "in_decl": true,
+   "in_value": [
+    [
+     [
+      54270
+     ],
+     "lemma"
+    ]
+   ],
+   "decl_kinds": [
+    "lemma"
+   ]
+  },
+  {
+   "module": "Mathlib.Analysis.SpecialFunctions.Gaussian.GaussianIntegral",
+   "pos": 3480,
+   "in_decl": true,
+   "in_value": [
+    [
+     [
+      726636
+     ],
+     "Lean.Parser.Command.theorem"
+    ]
+   ],
+   "decl_kinds": [
+    "Lean.Parser.Command.theorem"
+   ]
+  },
+  {
+   "module": "Mathlib.Analysis.SpecialFunctions.ImproperIntegrals",
+   "pos": 10014,
+   "in_decl": true,
+   "in_value": [
+    [
+     [
+      726613
+     ],
+     "Lean.Parser.Command.theorem"
+    ]
+   ],
+   "decl_kinds": [
+    "Lean.Parser.Command.theorem"
+   ]
+  },
+  {
+   "module": "Mathlib.Analysis.SpecialFunctions.Integrability.Basic",
+   "pos": 8002,
+   "in_decl": true,
+   "in_value": [
+    [
+     [
+      727169
+     ],
+     "Lean.Parser.Command.theorem"
+    ]
+   ],
+   "decl_kinds": [
+    "Lean.Parser.Command.theorem"
+   ]
+  },
+  {
+   "module": "Mathlib.Analysis.SpecialFunctions.Pow.NthRootLemmas",
+   "pos": 1973,
+   "in_decl": true,
+   "in_value": [
+    [
+     [
+      634039
+     ],
+     "Lean.Parser.Command.theorem"
+    ]
+   ],
+   "decl_kinds": [
+    "Lean.Parser.Command.theorem"
+   ]
+  },
+  {
+   "module": "Mathlib.Analysis.SpecialFunctions.Trigonometric.Chebyshev.RootsExtrema",
+   "pos": 1571,
+   "in_decl": true,
+   "in_value": [
+    [
+     [
+      420171
+     ],
+     "Lean.Parser.Command.theorem"
+    ]
+   ],
+   "decl_kinds": [
+    "Lean.Parser.Command.theorem"
+   ]
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Abelian.Ext",
+   "pos": 1550,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Adjunction.Lifting.Left",
+   "pos": 5004,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Bicategory.Adjunction.Cat",
+   "pos": 4341,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Bicategory.Adjunction.Cat",
+   "pos": 4744,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Bicategory.Functor.Cat",
+   "pos": 674,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Bicategory.Functor.Cat",
+   "pos": 1046,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Bicategory.Functor.Cat",
+   "pos": 1525,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Bicategory.Functor.Lax",
+   "pos": 4153,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Bicategory.Functor.Lax",
+   "pos": 5229,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Bicategory.Functor.Lax",
+   "pos": 5726,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Bicategory.Functor.Oplax",
+   "pos": 3847,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Bicategory.Functor.Pseudofunctor",
+   "pos": 3834,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Bicategory.Functor.Pseudofunctor",
+   "pos": 7523,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Bicategory.Functor.Pseudofunctor",
+   "pos": 8058,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Bicategory.Functor.Pseudofunctor",
+   "pos": 8606,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Bicategory.Functor.Pseudofunctor",
+   "pos": 8953,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Bicategory.Functor.Pseudofunctor",
+   "pos": 9352,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Bicategory.Functor.Pseudofunctor",
+   "pos": 9889,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Bicategory.Functor.Pseudofunctor",
+   "pos": 10438,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Bicategory.Functor.Pseudofunctor",
+   "pos": 10784,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Bicategory.NaturalTransformation.Lax",
+   "pos": 16105,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Bicategory.NaturalTransformation.Oplax",
+   "pos": 16074,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Bicategory.NaturalTransformation.Oplax",
+   "pos": 18522,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Bicategory.NaturalTransformation.Oplax",
+   "pos": 18961,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Bicategory.NaturalTransformation.Pseudo",
+   "pos": 4639,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Bicategory.NaturalTransformation.Pseudo",
+   "pos": 7032,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Bicategory.NaturalTransformation.Pseudo",
+   "pos": 7483,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Bicategory.NaturalTransformation.Pseudo",
+   "pos": 7972,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Bicategory.NaturalTransformation.Pseudo",
+   "pos": 8630,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Bicategory.Strict.Pseudofunctor",
+   "pos": 1476,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Bicategory.Strict.Pseudofunctor",
+   "pos": 1825,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Bicategory.Strict.Pseudofunctor",
+   "pos": 2563,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Bicategory.Strict.Pseudofunctor",
+   "pos": 2912,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Category.Bipointed",
+   "pos": 2540,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Category.Cat",
+   "pos": 1365,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Category.Cat",
+   "pos": 2934,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Category.TwoP",
+   "pos": 2527,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Comma.StructuredArrow.Basic",
+   "pos": 8899,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Comma.StructuredArrow.Basic",
+   "pos": 20809,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Comma.StructuredArrow.Basic",
+   "pos": 27542,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Comma.StructuredArrow.Functor",
+   "pos": 4409,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Comma.StructuredArrow.Functor",
+   "pos": 4830,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.ComposableArrows.Basic",
+   "pos": 38513,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Dialectica.Monoidal",
+   "pos": 3306,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Discrete.SumsProducts",
+   "pos": 1538,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Equivalence.Symmetry",
+   "pos": 2836,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.FiberedCategory.Grothendieck",
+   "pos": 3638,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Functor.KanExtension.Basic",
+   "pos": 22908,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Functor.KanExtension.Basic",
+   "pos": 27232,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Grothendieck",
+   "pos": 7087,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Join.Basic",
+   "pos": 18187,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Join.Basic",
+   "pos": 19294,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Join.Basic",
+   "pos": 20396,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Join.Basic",
+   "pos": 21244,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Join.Basic",
+   "pos": 21855,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Join.Basic",
+   "pos": 22618,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Join.Basic",
+   "pos": 23506,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Join.Pseudofunctor",
+   "pos": 1450,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Join.Pseudofunctor",
+   "pos": 2261,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Join.Pseudofunctor",
+   "pos": 6361,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Join.Pseudofunctor",
+   "pos": 7421,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Limits.Cones",
+   "pos": 4954,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Limits.Indization.IndObject",
+   "pos": 3769,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Limits.IsLimit",
+   "pos": 15036,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Limits.IsLimit",
+   "pos": 15425,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Limits.Preserves.Bifunctor",
+   "pos": 7802,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Limits.Preserves.Bifunctor",
+   "pos": 14230,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Limits.Preserves.Presheaf",
+   "pos": 3783,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Limits.Shapes.End",
+   "pos": 2970,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Limits.Shapes.End",
+   "pos": 5124,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Limits.Shapes.IsTerminal",
+   "pos": 1001,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Limits.Shapes.IsTerminal",
+   "pos": 1303,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Limits.Shapes.Kernels",
+   "pos": 10790,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Limits.Shapes.Kernels",
+   "pos": 32207,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Limits.Shapes.Multiequalizer",
+   "pos": 20018,
+   "in_decl": true,
+   "in_value": [
+    [
+     [
+      92247,
+      92248,
+      92245
+     ],
+     "Lean.Parser.Command.definition"
+    ]
+   ],
+   "decl_kinds": [
+    "Lean.Parser.Command.definition"
+   ]
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Limits.Shapes.Opposites.Pullbacks",
+   "pos": 5739,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Limits.Shapes.Pullback.PullbackObjObj",
+   "pos": 7264,
+   "in_decl": true,
+   "in_value": [
+    [
+     [
+      74854,
+      74855,
+      74847
+     ],
+     "Lean.Parser.Command.definition"
+    ]
+   ],
+   "decl_kinds": [
+    "Lean.Parser.Command.definition"
+   ]
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Limits.Shapes.Pullback.PullbackObjObj",
+   "pos": 9370,
+   "in_decl": true,
+   "in_value": [
+    [
+     [
+      74862,
+      74863,
+      74856
+     ],
+     "Lean.Parser.Command.definition"
+    ]
+   ],
+   "decl_kinds": [
+    "Lean.Parser.Command.definition"
+   ]
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Limits.Shapes.Pullback.PullbackObjObj",
+   "pos": 16252,
+   "in_decl": true,
+   "in_value": [
+    [
+     [
+      74751,
+      74752,
+      74744
+     ],
+     "Lean.Parser.Command.definition"
+    ]
+   ],
+   "decl_kinds": [
+    "Lean.Parser.Command.definition"
+   ]
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Limits.Shapes.Pullback.PullbackObjObj",
+   "pos": 18415,
+   "in_decl": true,
+   "in_value": [
+    [
+     [
+      74759,
+      74760,
+      74753
+     ],
+     "Lean.Parser.Command.definition"
+    ]
+   ],
+   "decl_kinds": [
+    "Lean.Parser.Command.definition"
+   ]
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Limits.Shapes.Reflexive",
+   "pos": 20111,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Limits.Shapes.SingleObj",
+   "pos": 3429,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Limits.Shapes.WideEqualizers",
+   "pos": 8968,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Limits.Shapes.WideEqualizers",
+   "pos": 9261,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Limits.Types.Filtered",
+   "pos": 3214,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Limits.Yoneda",
+   "pos": 891,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Localization.Construction",
+   "pos": 2530,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Localization.Construction",
+   "pos": 2893,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Localization.Monoidal.Braided",
+   "pos": 2433,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Localization.Monoidal.Braided",
+   "pos": 3046,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.LocallyCartesianClosed.Over",
+   "pos": 4596,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.LocallyCartesianClosed.Over",
+   "pos": 5008,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.LocallyCartesianClosed.Over",
+   "pos": 5956,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.LocallyCartesianClosed.Over",
+   "pos": 6394,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.LocallyCartesianClosed.Over",
+   "pos": 8031,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.LocallyCartesianClosed.Over",
+   "pos": 8538,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.LocallyCartesianClosed.Over",
+   "pos": 9256,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.LocallyCartesianClosed.Over",
+   "pos": 9635,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.LocallyCartesianClosed.Over",
+   "pos": 12760,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.LocallyCartesianClosed.Sections",
+   "pos": 5283,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Monad.Comonadicity",
+   "pos": 5081,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Monoidal.Bimod",
+   "pos": 33118,
+   "in_decl": true,
+   "in_value": [
+    [
+     [
+      46502
+     ],
+     "Lean.Parser.Command.theorem"
+    ]
+   ],
+   "decl_kinds": [
+    "Lean.Parser.Command.theorem"
+   ]
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Monoidal.Bimon_",
+   "pos": 6651,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Monoidal.Bimon_",
+   "pos": 7158,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Monoidal.Braided.Multifunctor",
+   "pos": 4634,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Monoidal.Braided.Multifunctor",
+   "pos": 5198,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Monoidal.Braided.Multifunctor",
+   "pos": 6804,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Monoidal.Braided.Multifunctor",
+   "pos": 7467,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Monoidal.Braided.Multifunctor",
+   "pos": 8033,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Monoidal.Cartesian.Comon_",
+   "pos": 1095,
+   "in_decl": true,
+   "in_value": [
+    [
+     [
+      129271
+     ],
+     "Lean.Parser.Command.definition"
+    ]
+   ],
+   "decl_kinds": [
+    "Lean.Parser.Command.definition"
+   ]
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Monoidal.Cartesian.Grp",
+   "pos": 3688,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Monoidal.Cartesian.Grp",
+   "pos": 5067,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Monoidal.Cartesian.Mon",
+   "pos": 13552,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Monoidal.Cartesian.Mon",
+   "pos": 17630,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Monoidal.Center",
+   "pos": 5324,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Monoidal.Closed.Basic",
+   "pos": 3562,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Monoidal.Closed.FunctorCategory.Groupoid",
+   "pos": 845,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Monoidal.Comon_",
+   "pos": 10331,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Monoidal.Comon_",
+   "pos": 10529,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Monoidal.DayConvolution",
+   "pos": 4517,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Monoidal.DayConvolution",
+   "pos": 5346,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Monoidal.DayConvolution",
+   "pos": 9930,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Monoidal.DayConvolution",
+   "pos": 22961,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Monoidal.DayConvolution",
+   "pos": 24634,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Monoidal.Internal.Types.Basic",
+   "pos": 1889,
+   "in_decl": true,
+   "in_value": [
+    [
+     [
+      370626
+     ],
+     "Lean.Parser.Command.definition"
+    ]
+   ],
+   "decl_kinds": [
+    "Lean.Parser.Command.definition"
+   ]
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Monoidal.Internal.Types.Basic",
+   "pos": 2088,
+   "in_decl": true,
+   "in_value": [
+    [
+     [
+      370626
+     ],
+     "Lean.Parser.Command.definition"
+    ]
+   ],
+   "decl_kinds": [
+    "Lean.Parser.Command.definition"
+   ]
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Monoidal.Limits.Basic",
+   "pos": 3379,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Monoidal.Mon",
+   "pos": 43619,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Monoidal.Multifunctor",
+   "pos": 5394,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Monoidal.Multifunctor",
+   "pos": 6519,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Monoidal.Multifunctor",
+   "pos": 10895,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Monoidal.Multifunctor",
+   "pos": 12061,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Monoidal.OfHasFiniteProducts",
+   "pos": 1225,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Monoidal.Opposite",
+   "pos": 14456,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Monoidal.Rigid.Basic",
+   "pos": 9197,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Monoidal.Transport",
+   "pos": 6551,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.MorphismProperty.Factorization",
+   "pos": 6580,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.MorphismProperty.Factorization",
+   "pos": 6906,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.MorphismProperty.LiftingProperty",
+   "pos": 5920,
+   "in_decl": true,
+   "in_value": [
+    [
+     [
+      75992
+     ],
+     "lemma"
+    ]
+   ],
+   "decl_kinds": [
+    "lemma"
+   ]
+  },
+  {
+   "module": "Mathlib.CategoryTheory.PathCategory.Basic",
+   "pos": 9790,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Products.Associator",
+   "pos": 2545,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Retract",
+   "pos": 2904,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Retract",
+   "pos": 3145,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Shift.CommShiftTwo",
+   "pos": 3119,
+   "in_decl": true,
+   "in_value": [
+    [
+     [
+      65583,
+      65582,
+      65573
+     ],
+     "Lean.Parser.Command.definition"
+    ]
+   ],
+   "decl_kinds": [
+    "Lean.Parser.Command.definition"
+   ]
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Sigma.Basic",
+   "pos": 6395,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Sites.Canonical",
+   "pos": 7164,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Sites.Canonical",
+   "pos": 8015,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Sites.DenseSubsite.Basic",
+   "pos": 7693,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Sites.DenseSubsite.OneHypercoverDense",
+   "pos": 26540,
+   "in_decl": true,
+   "in_value": [
+    [
+     [
+      74257
+     ],
+     "lemma"
+    ]
+   ],
+   "decl_kinds": [
+    "lemma"
+   ]
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Sites.DenseSubsite.OneHypercoverDense",
+   "pos": 27623,
+   "in_decl": true,
+   "in_value": [
+    [
+     [
+      74257
+     ],
+     "lemma"
+    ]
+   ],
+   "decl_kinds": [
+    "lemma"
+   ]
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Sites.DenseSubsite.OneHypercoverDense",
+   "pos": 30195,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Sites.Descent.DescentDataAsCoalgebra",
+   "pos": 2959,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Sites.Hypercover.Zero",
+   "pos": 5770,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Sites.Point.Skyscraper",
+   "pos": 2192,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Sites.Sheaf",
+   "pos": 15950,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Sites.Sheaf",
+   "pos": 16780,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Sites.Subcanonical",
+   "pos": 4798,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Sites.Subcanonical",
+   "pos": 10020,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Subobject.Basic",
+   "pos": 29905,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Subobject.Classifier.Defs",
+   "pos": 17758,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Subobject.Limits",
+   "pos": 6457,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Subobject.Limits",
+   "pos": 17940,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Sums.Products",
+   "pos": 3748,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Triangulated.Opposite.Basic",
+   "pos": 6962,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Triangulated.Opposite.Basic",
+   "pos": 7470,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Triangulated.Opposite.Basic",
+   "pos": 7976,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Triangulated.Opposite.Basic",
+   "pos": 8497,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Triangulated.Opposite.Basic",
+   "pos": 9144,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Triangulated.Opposite.Basic",
+   "pos": 9625,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Triangulated.Opposite.Basic",
+   "pos": 10106,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.Triangulated.Opposite.Functor",
+   "pos": 4007,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.WithTerminal.Basic",
+   "pos": 3107,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.WithTerminal.Cone",
+   "pos": 4900,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.CategoryTheory.WithTerminal.Cone",
+   "pos": 9803,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.Combinatorics.Enumerative.Schroder",
+   "pos": 4103,
+   "in_decl": true,
+   "in_value": [
+    [
+     [
+      391702
+     ],
+     "Lean.Parser.Command.theorem"
+    ]
+   ],
+   "decl_kinds": [
+    "Lean.Parser.Command.theorem"
+   ]
+  },
+  {
+   "module": "Mathlib.Combinatorics.SimpleGraph.Acyclic",
+   "pos": 6819,
+   "in_decl": true,
+   "in_value": [
+    [
+     [
+      477426
+     ],
+     "Lean.Parser.Command.theorem"
+    ]
+   ],
+   "decl_kinds": [
+    "Lean.Parser.Command.theorem"
+   ]
+  },
+  {
+   "module": "Mathlib.Combinatorics.SimpleGraph.AdjMatrix",
+   "pos": 6268,
+   "in_decl": true,
+   "in_value": [
+    [
+     [
+      344292
+     ],
+     "Lean.Parser.Command.theorem"
+    ]
+   ],
+   "decl_kinds": [
+    "Lean.Parser.Command.theorem"
+   ]
+  },
+  {
+   "module": "Mathlib.Combinatorics.SimpleGraph.AdjMatrix",
+   "pos": 7048,
+   "in_decl": true,
+   "in_value": [
+    [
+     [
+      342974
+     ],
+     "Lean.Parser.Command.theorem"
+    ]
+   ],
+   "decl_kinds": [
+    "Lean.Parser.Command.theorem"
+   ]
+  },
+  {
+   "module": "Mathlib.Combinatorics.SimpleGraph.AdjMatrix",
+   "pos": 7679,
+   "in_decl": true,
+   "in_value": [
+    [
+     [
+      342973
+     ],
+     "Lean.Parser.Command.theorem"
+    ]
+   ],
+   "decl_kinds": [
+    "Lean.Parser.Command.theorem"
+   ]
+  },
+  {
+   "module": "Mathlib.Combinatorics.SimpleGraph.Matching",
+   "pos": 12526,
+   "in_decl": true,
+   "in_value": [
+    [
+     [
+      476631
+     ],
+     "lemma"
+    ]
+   ],
+   "decl_kinds": [
+    "lemma"
+   ]
+  },
+  {
+   "module": "Mathlib.Combinatorics.SimpleGraph.Subgraph",
+   "pos": 42445,
+   "in_decl": true,
+   "in_value": [
+    [
+     [
+      481421
+     ],
+     "lemma"
+    ]
+   ],
+   "decl_kinds": [
+    "lemma"
+   ]
+  },
+  {
+   "module": "Mathlib.Combinatorics.SimpleGraph.Tutte",
+   "pos": 2764,
+   "in_decl": true,
+   "in_value": [
+    [
+     [
+      477469
+     ],
+     "lemma"
+    ]
+   ],
+   "decl_kinds": [
+    "lemma"
+   ]
+  },
+  {
+   "module": "Mathlib.Computability.AkraBazzi.AkraBazzi",
+   "pos": 32468,
+   "in_decl": true,
+   "in_value": [
+    [
+     [
+      23314
+     ],
+     "lemma"
+    ]
+   ],
+   "decl_kinds": [
+    "lemma"
+   ]
+  },
+  {
+   "module": "Mathlib.Computability.Partrec",
+   "pos": 29151,
+   "in_decl": true,
+   "in_value": [
+    [
+     [
+      415055
+     ],
+     "Lean.Parser.Command.theorem"
+    ]
+   ],
+   "decl_kinds": [
+    "Lean.Parser.Command.theorem"
+   ]
+  },
+  {
+   "module": "Mathlib.Computability.Partrec",
+   "pos": 30388,
+   "in_decl": true,
+   "in_value": [
+    [
+     [
+      415055
+     ],
+     "Lean.Parser.Command.theorem"
+    ]
+   ],
+   "decl_kinds": [
+    "Lean.Parser.Command.theorem"
+   ]
+  },
+  {
+   "module": "Mathlib.Condensed.Discrete.Colimit",
+   "pos": 1165,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.Data.DFinsupp.Defs",
+   "pos": 30824,
+   "in_decl": true,
+   "in_value": [
+    [
+     [
+      164502,
+      164503,
+      164494
+     ],
+     "Lean.Parser.Command.definition"
+    ]
+   ],
+   "decl_kinds": [
+    "Lean.Parser.Command.definition"
+   ]
+  },
+  {
+   "module": "Mathlib.Data.Finset.Sym",
+   "pos": 7113,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.Data.Finsupp.Basic",
+   "pos": 43217,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.Data.List.Sigma",
+   "pos": 8193,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.Data.Matrix.Reflection",
+   "pos": 7482,
+   "in_decl": true,
+   "in_value": [
+    [
+     [
+      344884
+     ],
+     "Lean.Parser.Command.theorem"
+    ]
+   ],
+   "decl_kinds": [
+    "Lean.Parser.Command.theorem"
+   ]
+  },
+  {
+   "module": "Mathlib.Data.PNat.Xgcd",
+   "pos": 6346,
+   "in_decl": true,
+   "in_value": [
+    [
+     [
+      411993
+     ],
+     "Lean.Parser.Command.theorem"
+    ]
+   ],
+   "decl_kinds": [
+    "Lean.Parser.Command.theorem"
+   ]
+  },
+  {
+   "module": "Mathlib.Data.Sign.Defs",
+   "pos": 2725,
+   "in_decl": true,
+   "in_value": [
+    [
+     [
+      476207
+     ],
+     "Lean.Parser.Command.instance"
+    ]
+   ],
+   "decl_kinds": [
+    "Lean.Parser.Command.instance"
+   ]
+  },
+  {
+   "module": "Mathlib.Geometry.Euclidean.Sphere.Power",
+   "pos": 9205,
+   "in_decl": true,
+   "in_value": [
+    [
+     [
+      180544
+     ],
+     "Lean.Parser.Command.theorem"
+    ]
+   ],
+   "decl_kinds": [
+    "Lean.Parser.Command.theorem"
+   ]
+  },
+  {
+   "module": "Mathlib.Geometry.Manifold.Sheaf.Smooth",
+   "pos": 6456,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.Geometry.Manifold.Sheaf.Smooth",
+   "pos": 17297,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.Geometry.RingedSpace.OpenImmersion",
+   "pos": 33728,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.Geometry.RingedSpace.OpenImmersion",
+   "pos": 34806,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.Geometry.RingedSpace.OpenImmersion",
+   "pos": 54104,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.GroupTheory.Complement",
+   "pos": 28184,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.GroupTheory.FreeAbelianGroup",
+   "pos": 7551,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.GroupTheory.FreeGroup.IsFreeGroup",
+   "pos": 6423,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.GroupTheory.SpecificGroups.Cyclic",
+   "pos": 24992,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.Init",
+   "pos": 352,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.LinearAlgebra.CliffordAlgebra.Contraction",
+   "pos": 15224,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.LinearAlgebra.Determinant",
+   "pos": 5708,
+   "in_decl": true,
+   "in_value": [
+    [
+     [
+      316853
+     ],
+     "Lean.Parser.Command.theorem"
+    ]
+   ],
+   "decl_kinds": [
+    "Lean.Parser.Command.theorem"
+   ]
+  },
+  {
+   "module": "Mathlib.LinearAlgebra.ExteriorAlgebra.Basic",
+   "pos": 3132,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.LinearAlgebra.Finsupp.Supported",
+   "pos": 7641,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.LinearAlgebra.Isomorphisms",
+   "pos": 7243,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.LinearAlgebra.RootSystem.Basic",
+   "pos": 4410,
+   "in_decl": true,
+   "in_value": [
+    [
+     [
+      456964
+     ],
+     "lemma"
+    ]
+   ],
+   "decl_kinds": [
+    "lemma"
+   ]
+  },
+  {
+   "module": "Mathlib.Logic.Equiv.Set",
+   "pos": 23523,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.MeasureTheory.Constructions.Cylinders",
+   "pos": 5127,
+   "in_decl": true,
+   "in_value": [
+    [
+     [
+      359229
+     ],
+     "Lean.Parser.Command.theorem"
+    ]
+   ],
+   "decl_kinds": [
+    "Lean.Parser.Command.theorem"
+   ]
+  },
+  {
+   "module": "Mathlib.MeasureTheory.Function.ConditionalExpectation.CondJensen",
+   "pos": 7740,
+   "in_decl": true,
+   "in_value": [
+    [
+     [
+      662845
+     ],
+     "Lean.Parser.Command.theorem"
+    ]
+   ],
+   "decl_kinds": [
+    "Lean.Parser.Command.theorem"
+   ]
+  },
+  {
+   "module": "Mathlib.MeasureTheory.Integral.IntervalIntegral.AbsolutelyContinuousFun",
+   "pos": 6882,
+   "in_decl": true,
+   "in_value": [
+    [
+     [
+      612
+     ],
+     "lemma"
+    ]
+   ],
+   "decl_kinds": [
+    "lemma"
+   ]
+  },
+  {
+   "module": "Mathlib.MeasureTheory.Measure.AddContent",
+   "pos": 5319,
+   "in_decl": true,
+   "in_value": [
+    [
+     [
+      358873
+     ],
+     "lemma"
+    ]
+   ],
+   "decl_kinds": [
+    "lemma"
+   ]
+  },
+  {
+   "module": "Mathlib.ModelTheory.PartialEquiv",
+   "pos": 13572,
+   "in_decl": true,
+   "in_value": [
+    [
+     [
+      201889
+     ],
+     "Lean.Parser.Command.theorem"
+    ]
+   ],
+   "decl_kinds": [
+    "Lean.Parser.Command.theorem"
+   ]
+  },
+  {
+   "module": "Mathlib.NumberTheory.ArithmeticFunction.Carmichael",
+   "pos": 6219,
+   "in_decl": true,
+   "in_value": [
+    [
+     [
+      39603
+     ],
+     "Lean.Parser.Command.theorem"
+    ]
+   ],
+   "decl_kinds": [
+    "Lean.Parser.Command.theorem"
+   ]
+  },
+  {
+   "module": "Mathlib.Order.BourbakiWitt",
+   "pos": 10037,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.Order.CompleteLattice.Basic",
+   "pos": 5542,
+   "in_decl": true,
+   "in_value": [
+    [
+     [
+      707108,
+      707083
+     ],
+     "Lean.Parser.Command.theorem"
+    ]
+   ],
+   "decl_kinds": [
+    "Lean.Parser.Command.theorem"
+   ]
+  },
+  {
+   "module": "Mathlib.Order.JordanHolder",
+   "pos": 13054,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.RepresentationTheory.Coinduced",
+   "pos": 12835,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.RepresentationTheory.Homological.GroupCohomology.LowDegree",
+   "pos": 30908,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.RepresentationTheory.Homological.GroupCohomology.LowDegree",
+   "pos": 33556,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.RepresentationTheory.Homological.GroupHomology.LowDegree",
+   "pos": 28063,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.RepresentationTheory.Homological.GroupHomology.LowDegree",
+   "pos": 30451,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.RingTheory.Artinian.Module",
+   "pos": 26702,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.RingTheory.Artinian.Module",
+   "pos": 27316,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.RingTheory.ClassGroup.Basic",
+   "pos": 23066,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.RingTheory.Coalgebra.Equiv",
+   "pos": 7466,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.RingTheory.Extension.Presentation.Core",
+   "pos": 10369,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.RingTheory.Ideal.Maps",
+   "pos": 15652,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.RingTheory.LocalRing.ResidueField.Basic",
+   "pos": 1843,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.RingTheory.LocalRing.ResidueField.Basic",
+   "pos": 7297,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.RingTheory.Localization.AtPrime.Basic",
+   "pos": 20516,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.RingTheory.MvPolynomial.IrreducibleQuadratic",
+   "pos": 6332,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.RingTheory.Perfection",
+   "pos": 32618,
+   "in_decl": true,
+   "in_value": [
+    [
+     [
+      539582
+     ],
+     "Lean.Parser.Command.instance"
+    ]
+   ],
+   "decl_kinds": [
+    "Lean.Parser.Command.instance"
+   ]
+  },
+  {
+   "module": "Mathlib.RingTheory.PicardGroup",
+   "pos": 39342,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.RingTheory.PicardGroup",
+   "pos": 40031,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.RingTheory.Polynomial.Resultant.Basic",
+   "pos": 4793,
+   "in_decl": true,
+   "in_value": [
+    [
+     [
+      424781
+     ],
+     "lemma"
+    ]
+   ],
+   "decl_kinds": [
+    "lemma"
+   ]
+  },
+  {
+   "module": "Mathlib.RingTheory.Polynomial.ScaleRoots",
+   "pos": 10024,
+   "in_decl": true,
+   "in_value": [
+    [
+     [
+      421043
+     ],
+     "lemma"
+    ]
+   ],
+   "decl_kinds": [
+    "lemma"
+   ]
+  },
+  {
+   "module": "Mathlib.RingTheory.PowerBasis",
+   "pos": 13852,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.RingTheory.Smooth.Local",
+   "pos": 4305,
+   "in_decl": true,
+   "in_value": [
+    [
+     [
+      25513
+     ],
+     "Lean.Parser.Command.theorem"
+    ]
+   ],
+   "decl_kinds": [
+    "Lean.Parser.Command.theorem"
+   ]
+  },
+  {
+   "module": "Mathlib.RingTheory.Smooth.NoetherianDescent",
+   "pos": 3950,
+   "in_decl": true,
+   "in_value": [
+    [
+     [
+      682429
+     ],
+     "Lean.Parser.Command.instance"
+    ]
+   ],
+   "decl_kinds": [
+    "Lean.Parser.Command.instance"
+   ]
+  },
+  {
+   "module": "Mathlib.RingTheory.Smooth.NoetherianDescent",
+   "pos": 4907,
+   "in_decl": true,
+   "in_value": [
+    [
+     [
+      682411
+     ],
+     "lemma"
+    ]
+   ],
+   "decl_kinds": [
+    "lemma"
+   ]
+  },
+  {
+   "module": "Mathlib.RingTheory.Smooth.NoetherianDescent",
+   "pos": 5778,
+   "in_decl": true,
+   "in_value": [
+    [
+     [
+      682413
+     ],
+     "lemma"
+    ]
+   ],
+   "decl_kinds": [
+    "lemma"
+   ]
+  },
+  {
+   "module": "Mathlib.RingTheory.Smooth.NoetherianDescent",
+   "pos": 6747,
+   "in_decl": true,
+   "in_value": [
+    [
+     [
+      682415
+     ],
+     "lemma"
+    ]
+   ],
+   "decl_kinds": [
+    "lemma"
+   ]
+  },
+  {
+   "module": "Mathlib.RingTheory.Smooth.StandardSmoothOfFree",
+   "pos": 8457,
+   "in_decl": true,
+   "in_value": [
+    [
+     [
+      26911
+     ],
+     "Lean.Parser.Command.theorem"
+    ]
+   ],
+   "decl_kinds": [
+    "Lean.Parser.Command.theorem"
+   ]
+  },
+  {
+   "module": "Mathlib.RingTheory.Unramified.LocalStructure",
+   "pos": 10532,
+   "in_decl": true,
+   "in_value": [
+    [
+     [
+      683165
+     ],
+     "lemma"
+    ]
+   ],
+   "decl_kinds": [
+    "lemma"
+   ]
+  },
+  {
+   "module": "Mathlib.RingTheory.Unramified.LocalStructure",
+   "pos": 12022,
+   "in_decl": true,
+   "in_value": [
+    [
+     [
+      26466
+     ],
+     "lemma"
+    ]
+   ],
+   "decl_kinds": [
+    "lemma"
+   ]
+  },
+  {
+   "module": "Mathlib.RingTheory.Unramified.LocalStructure",
+   "pos": 12126,
+   "in_decl": true,
+   "in_value": [
+    [
+     [
+      26466
+     ],
+     "lemma"
+    ]
+   ],
+   "decl_kinds": [
+    "lemma"
+   ]
+  },
+  {
+   "module": "Mathlib.SetTheory.Ordinal.Notation",
+   "pos": 27295,
+   "in_decl": true,
+   "in_value": [
+    [
+     [
+      400372
+     ],
+     "Lean.Parser.Command.instance"
+    ]
+   ],
+   "decl_kinds": [
+    "Lean.Parser.Command.instance"
+   ]
+  },
+  {
+   "module": "Mathlib.SetTheory.Ordinal.Notation",
+   "pos": 34573,
+   "in_decl": true,
+   "in_value": [
+    [
+     [
+      400447
+     ],
+     "Lean.Parser.Command.theorem"
+    ]
+   ],
+   "decl_kinds": [
+    "Lean.Parser.Command.theorem"
+   ]
+  },
+  {
+   "module": "Mathlib.Tactic.AdaptationNote",
+   "pos": 422,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.Tactic.AdaptationNote",
+   "pos": 1356,
+   "in_decl": true,
+   "in_value": [
+    [
+     [
+      741078
+     ],
+     "Lean.Parser.Command.definition"
+    ]
+   ],
+   "decl_kinds": [
+    "Lean.Parser.Command.definition"
+   ]
+  },
+  {
+   "module": "Mathlib.Tactic.AdaptationNote",
+   "pos": 1678,
+   "in_decl": true,
+   "in_value": [],
+   "decl_kinds": [
+    "Lean.Parser.Command.elab"
+   ]
+  },
+  {
+   "module": "Mathlib.Tactic.AdaptationNote",
+   "pos": 2069,
+   "in_decl": true,
+   "in_value": [],
+   "decl_kinds": [
+    "Lean.Parser.Command.elab"
+   ]
+  },
+  {
+   "module": "Mathlib.Tactic.AdaptationNote",
+   "pos": 2246,
+   "in_decl": true,
+   "in_value": [],
+   "decl_kinds": [
+    "Lean.Parser.Command.elab"
+   ]
+  },
+  {
+   "module": "Mathlib.Tactic.AdaptationNote",
+   "pos": 2423,
+   "in_decl": true,
+   "in_value": [],
+   "decl_kinds": [
+    "Lean.Parser.Command.syntax"
+   ]
+  },
+  {
+   "module": "Mathlib.Tactic.AdaptationNote",
+   "pos": 2598,
+   "in_decl": true,
+   "in_value": [
+    [
+     [
+      704999
+     ],
+     "Lean.Parser.Command.definition"
+    ]
+   ],
+   "decl_kinds": [
+    "Lean.Parser.Command.definition"
+   ]
+  },
+  {
+   "module": "Mathlib.Tactic.AdaptationNote",
+   "pos": 2789,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.Tactic.AdaptationNote",
+   "pos": 2852,
+   "in_decl": true,
+   "in_value": [
+    [
+     [],
+     "Lean.Parser.Command.example"
+    ]
+   ],
+   "decl_kinds": [
+    "Lean.Parser.Command.example"
+   ]
+  },
+  {
+   "module": "Mathlib.Tactic.AdaptationNote",
+   "pos": 2922,
+   "in_decl": true,
+   "in_value": [
+    [
+     [],
+     "Lean.Parser.Command.example"
+    ]
+   ],
+   "decl_kinds": [
+    "Lean.Parser.Command.example"
+   ]
+  },
+  {
+   "module": "Mathlib.Tactic.Hint",
+   "pos": 2845,
+   "in_decl": true,
+   "in_value": [
+    [
+     [
+      338904
+     ],
+     "Lean.Parser.Command.definition"
+    ]
+   ],
+   "decl_kinds": [
+    "Lean.Parser.Command.definition"
+   ]
+  },
+  {
+   "module": "Mathlib.Tactic.Linter.DocString",
+   "pos": 1610,
+   "in_decl": true,
+   "in_value": [],
+   "decl_kinds": [
+    "Lean.Parser.Command.definition"
+   ]
+  },
+  {
+   "module": "Mathlib.Tactic.Linter.DocString",
+   "pos": 5493,
+   "in_decl": true,
+   "in_value": [
+    [
+     [
+      687161
+     ],
+     "Lean.Parser.Command.definition"
+    ]
+   ],
+   "decl_kinds": [
+    "Lean.Parser.Command.definition"
+   ]
+  },
+  {
+   "module": "Mathlib.Tactic.Linter.HashCommandLinter",
+   "pos": 2120,
+   "in_decl": true,
+   "in_value": [
+    [
+     [
+      687390
+     ],
+     "Lean.Parser.Command.abbrev"
+    ]
+   ],
+   "decl_kinds": [
+    "Lean.Parser.Command.abbrev"
+   ]
+  },
+  {
+   "module": "Mathlib.Tactic.Linter.Multigoal",
+   "pos": 4143,
+   "in_decl": true,
+   "in_value": [
+    [
+     [
+      687507
+     ],
+     "Lean.Parser.Command.abbrev"
+    ]
+   ],
+   "decl_kinds": [
+    "Lean.Parser.Command.abbrev"
+   ]
+  },
+  {
+   "module": "Mathlib.Tactic.Linter.TextBased",
+   "pos": 944,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.Tactic.Linter.TextBased",
+   "pos": 2020,
+   "in_decl": true,
+   "in_value": [],
+   "decl_kinds": [
+    "Lean.Parser.Command.inductive"
+   ]
+  },
+  {
+   "module": "Mathlib.Tactic.Linter.TextBased",
+   "pos": 3553,
+   "in_decl": true,
+   "in_value": [
+    [
+     [
+      687685
+     ],
+     "Lean.Parser.Command.definition"
+    ]
+   ],
+   "decl_kinds": [
+    "Lean.Parser.Command.definition"
+   ]
+  },
+  {
+   "module": "Mathlib.Tactic.Linter.TextBased",
+   "pos": 13820,
+   "in_decl": true,
+   "in_value": [
+    [
+     [
+      687739
+     ],
+     "Lean.Parser.Command.definition"
+    ]
+   ],
+   "decl_kinds": [
+    "Lean.Parser.Command.definition"
+   ]
+  },
+  {
+   "module": "Mathlib.Tactic.Linter.TextBased",
+   "pos": 13911,
+   "in_decl": true,
+   "in_value": [
+    [
+     [
+      687739
+     ],
+     "Lean.Parser.Command.definition"
+    ]
+   ],
+   "decl_kinds": [
+    "Lean.Parser.Command.definition"
+   ]
+  },
+  {
+   "module": "Mathlib.Tactic.Linter.UnusedTacticExtension",
+   "pos": 2318,
+   "in_decl": true,
+   "in_value": [],
+   "decl_kinds": [
+    "Lean.Parser.Command.initialize"
+   ]
+  },
+  {
+   "module": "Mathlib.Tactic.NormNum.Pow",
+   "pos": 11235,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.Tactic.TacticAnalysis.Declarations",
+   "pos": 11308,
+   "in_decl": true,
+   "in_value": [
+    [
+     [
+      689915
+     ],
+     "Lean.Parser.Command.abbrev"
+    ]
+   ],
+   "decl_kinds": [
+    "Lean.Parser.Command.abbrev"
+   ]
+  },
+  {
+   "module": "Mathlib.Topology.Algebra.Module.Spaces.PointwiseConvergenceCLM",
+   "pos": 5198,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.Topology.Algebra.Module.Star",
+   "pos": 1730,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.Topology.Algebra.Module.Star",
+   "pos": 4303,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.Topology.Algebra.UniformRing",
+   "pos": 7189,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.Topology.Algebra.Valued.ValuedField",
+   "pos": 15901,
+   "in_decl": true,
+   "in_value": [
+    [
+     [
+      559940
+     ],
+     "lemma"
+    ]
+   ],
+   "decl_kinds": [
+    "lemma"
+   ]
+  },
+  {
+   "module": "Mathlib.Topology.Algebra.Valued.WithVal",
+   "pos": 27664,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.Topology.Category.Compactum",
+   "pos": 4952,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.Topology.Category.Compactum",
+   "pos": 13350,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.Topology.Category.TopPair",
+   "pos": 5018,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.Topology.Constructions.SumProd",
+   "pos": 41410,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.Topology.ContinuousMap.Compact",
+   "pos": 2412,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.Topology.ContinuousMap.Sigma",
+   "pos": 2716,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.Topology.MetricSpace.GromovHausdorff",
+   "pos": 35913,
+   "in_decl": true,
+   "in_value": [
+    [
+     [
+      214678
+     ],
+     "Lean.Parser.Command.instance"
+    ]
+   ],
+   "decl_kinds": [
+    "Lean.Parser.Command.instance"
+   ]
+  },
+  {
+   "module": "Mathlib.Topology.MetricSpace.Isometry",
+   "pos": 22583,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.Topology.MetricSpace.Isometry",
+   "pos": 24607,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.Topology.Order.WithTop",
+   "pos": 2410,
+   "in_decl": true,
+   "in_value": [
+    [
+     [
+      543903
+     ],
+     "Lean.Parser.Command.instance"
+    ]
+   ],
+   "decl_kinds": [
+    "Lean.Parser.Command.instance"
+   ]
+  },
+  {
+   "module": "Mathlib.Topology.Sets.VietorisTopology",
+   "pos": 23956,
+   "in_decl": true,
+   "in_value": [
+    [
+     [
+      542918
+     ],
+     "Lean.Parser.Command.theorem"
+    ]
+   ],
+   "decl_kinds": [
+    "Lean.Parser.Command.theorem"
+   ]
+  },
+  {
+   "module": "Mathlib.Topology.Sheaves.Presheaf",
+   "pos": 8467,
+   "in_decl": false,
+   "in_value": [],
+   "decl_kinds": []
+  },
+  {
+   "module": "Mathlib.Topology.Sheaves.Skyscraper",
+   "pos": 10141,
+   "in_decl": true,
+   "in_value": [
+    [
+     [
+      742810
+     ],
+     "Lean.Parser.Command.theorem"
+    ]
+   ],
+   "decl_kinds": [
+    "Lean.Parser.Command.theorem"
+   ]
+  }
+ ]
+}

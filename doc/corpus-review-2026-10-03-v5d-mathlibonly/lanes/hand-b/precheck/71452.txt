@@ -1,0 +1,13 @@
+# row 71452  DirectedOn.ciSup_set_le_iff  [ok / alpha]  module Mathlib.Order.ConditionallyCompletePartialOrder.Indexed
+CHECK record: {"const": 169057, "err": "", "raw": "", "status": "alpha", "t": "check"}
+RENDER record form=stmt level=0 status=alpha tries=[[0, 'alpha']] err=''
+STMT len=278 ↑=2 @=0 ⋯=0 ✝=0 sorry=False «=0 _scmdb=False
+STMT-UNCOVERED identifiers: []
+ALIGN src_lines=2 proof_lines=2 shifted_lines=0 renames={'hd': 'h₁', 'hf': 'h₂', 'hs': 'h₀'}
+  renames not in `renamed` (header parameters): {'hd': 'h₁', 'hf': 'h₂', 'hs': 'h₀'}
+  whitespace-only lines in proof: 0
+PROOF-UNCOVERED identifiers (0):
+OCC-NAME flagged (2) of 4 const occs:
+   25-40 'isLUB_ciSup_set' -> DirectedOn.isLUB_ciSup_set  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'(isLUB_le_iff <| h₁.isLUB_ciSup_set h₂ h₀).trans forall'»
+   48-53 'trans' -> Iff.trans  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'UB_ciSup_set h₂ h₀).trans forall_mem_image'»
+PREMISES 4; named by a proof occurrence 4; not named in the text: []

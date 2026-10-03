@@ -1,0 +1,13 @@
+# row 41870  CategoryTheory.MonoidalCategory.whiskerRightIso_trans  [ok / alpha_univ]  module Mathlib.CategoryTheory.Monoidal.Category
+CHECK record: {"const": 105043, "err": "", "raw": "", "status": "alpha_univ", "t": "check"}
+RENDER record form=stmt level=0 status=alpha_univ tries=[[0, 'alpha_univ']] err=''
+STMT len=328 ↑=0 @=0 ⋯=0 ✝=0 sorry=False «=0 _scmdb=False
+STMT-UNCOVERED identifiers: []
+ALIGN src_lines=2 proof_lines=2 shifted_lines=0 renames={'f': 'x₄', 'g': 'x₅', 'W': 'x₆'}
+  renames not in `renamed` (header parameters): {'f': 'x₄', 'g': 'x₅', 'W': 'x₆'}
+  whitespace-only lines in proof: 0
+PROOF-UNCOVERED identifiers (0):
+OCC-NAME flagged (2) of 4 const occs:
+   35-38 'hom' -> CategoryTheory.Iso.hom  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'omp_whiskerRight x₄.hom x₅.hom x₆)'»
+   42-45 'hom' -> CategoryTheory.Iso.hom  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'skerRight x₄.hom x₅.hom x₆)'»
+PREMISES 2; named by a proof occurrence 2; not named in the text: []

@@ -1,0 +1,12 @@
+# row 131460  MeasureTheory.AEStronglyMeasurable.norm  [ok / alpha]  module Mathlib.MeasureTheory.Function.StronglyMeasurable.AEStronglyMeasurable
+CHECK record: {"const": 351685, "err": "", "raw": "", "status": "alpha", "t": "check"}
+RENDER record form=stmt level=0 status=alpha tries=[[0, 'alpha']] err=''
+STMT len=252 ↑=0 @=0 ⋯=0 ✝=0 sorry=False «=0 _scmdb=False
+STMT-UNCOVERED identifiers: []
+ALIGN src_lines=2 proof_lines=2 shifted_lines=0 renames={'hf': 'h₀'}
+  renames not in `renamed` (header parameters): {'hf': 'h₀'}
+  whitespace-only lines in proof: 0
+PROOF-UNCOVERED identifiers (0):
+OCC-NAME flagged (1) of 2 const occs:
+   21-46 'comp_aestronglyMeasurable' -> Continuous.comp_aestronglyMeasurable  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'=\n  continuous_norm.comp_aestronglyMeasurable h₀'»
+PREMISES 2; named by a proof occurrence 2; not named in the text: []

@@ -1,0 +1,12 @@
+# row 68139  ConvexOn.locallyLipschitz  [ok / alpha]  module Mathlib.Analysis.Convex.Continuous
+CHECK record: {"const": 161960, "err": "", "raw": "", "status": "alpha", "t": "check"}
+RENDER record form=stmt level=0 status=alpha tries=[[0, 'alpha']] err=''
+STMT len=151 ↑=0 @=0 ⋯=0 ✝=0 sorry=False «=0 _scmdb=False
+STMT-UNCOVERED identifiers: []
+ALIGN src_lines=2 proof_lines=2 shifted_lines=0 renames={'hf': 'h₀'}
+  renames not in `renamed` (header parameters): {'hf': 'h₀'}
+  whitespace-only lines in proof: 0
+PROOF-UNCOVERED identifiers (0):
+OCC-NAME flagged (1) of 1 const occs:
+   23-50 'locallyLipschitzOn_interior' -> ConvexOn.locallyLipschitzOn_interior  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'by\n  simpa using h₀.locallyLipschitzOn_interior'»
+PREMISES 7; named by a proof occurrence 1; not named in the text: ['Eq.trans', 'congrArg', "congrFun'", 'interior_univ', 'locallyLipschitzOn_univ', 'propext']

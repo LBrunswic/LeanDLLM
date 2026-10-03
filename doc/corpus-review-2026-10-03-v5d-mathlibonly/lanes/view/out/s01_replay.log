@@ -1,0 +1,42 @@
+[      7s] names 4317581
+[     14s] constants 749141
+[     44s] renders 358070
+[    250s] rows 20000 {'emitted': 8640, 'status:not_written': 9003, 'target_over_lt': 1650, 'gold_unrenderable': 422, 'proof_over_ly': 75, 'status:refused': 140, 'gold_over_k_max': 61, 'spelled_outside_reference': 5, 'duplicate': 4}
+[    433s] rows 40000 {'emitted': 15301, 'status:not_written': 19751, 'target_over_lt': 3459, 'gold_unrenderable': 884, 'proof_over_ly': 90, 'status:refused': 352, 'gold_over_k_max': 71, 'spelled_outside_reference': 26, 'duplicate': 5, 'status:elab_failed': 61}
+[    717s] rows 60000 {'emitted': 23079, 'status:not_written': 29642, 'target_over_lt': 4976, 'gold_unrenderable': 1440, 'proof_over_ly': 122, 'status:refused': 502, 'gold_over_k_max': 83, 'spelled_outside_reference': 82, 'duplicate': 13, 'status:elab_failed': 61}
+[   1074s] rows 80000 {'emitted': 36205, 'status:not_written': 33477, 'target_over_lt': 7676, 'gold_unrenderable': 1571, 'proof_over_ly': 181, 'status:refused': 573, 'gold_over_k_max': 98, 'spelled_outside_reference': 137, 'duplicate': 21, 'status:elab_failed': 61}
+[   1368s] rows 100000 {'emitted': 50055, 'status:not_written': 37859, 'target_over_lt': 9110, 'gold_unrenderable': 1735, 'proof_over_ly': 227, 'status:refused': 629, 'gold_over_k_max': 110, 'spelled_outside_reference': 189, 'duplicate': 25, 'status:elab_failed': 61}
+[   1663s] rows 120000 {'emitted': 63247, 'status:not_written': 42251, 'target_over_lt': 11062, 'gold_unrenderable': 1979, 'proof_over_ly': 298, 'status:refused': 733, 'gold_over_k_max': 134, 'spelled_outside_reference': 203, 'duplicate': 32, 'status:elab_failed': 61}
+[   2070s] rows 140000 {'emitted': 77497, 'status:not_written': 44976, 'target_over_lt': 13621, 'gold_unrenderable': 2158, 'proof_over_ly': 391, 'status:refused': 851, 'gold_over_k_max': 167, 'spelled_outside_reference': 237, 'duplicate': 41, 'status:elab_failed': 61}
+[   2318s] rows 160000 {'emitted': 92332, 'status:not_written': 48552, 'target_over_lt': 14801, 'gold_unrenderable': 2333, 'proof_over_ly': 437, 'status:refused': 956, 'gold_over_k_max': 201, 'spelled_outside_reference': 277, 'duplicate': 50, 'status:elab_failed': 61}
+[   2569s] rows 180000 {'emitted': 107120, 'status:not_written': 51664, 'target_over_lt': 16432, 'gold_unrenderable': 2540, 'proof_over_ly': 515, 'status:refused': 1077, 'gold_over_k_max': 225, 'spelled_outside_reference': 310, 'duplicate': 56, 'status:elab_failed': 61}
+[   2888s] rows 200000 {'emitted': 121327, 'status:not_written': 55831, 'target_over_lt': 17554, 'gold_unrenderable': 2896, 'proof_over_ly': 549, 'status:refused': 1166, 'gold_over_k_max': 233, 'spelled_outside_reference': 320, 'duplicate': 63, 'status:elab_failed': 61}
+[   3190s] rows 220000 {'emitted': 135095, 'status:not_written': 59758, 'target_over_lt': 19374, 'gold_unrenderable': 3104, 'proof_over_ly': 600, 'status:refused': 1251, 'gold_over_k_max': 257, 'spelled_outside_reference': 420, 'duplicate': 80, 'status:elab_failed': 61}
+[   3599s] rows 240000 {'emitted': 147799, 'status:not_written': 64492, 'target_over_lt': 21249, 'gold_unrenderable': 3299, 'proof_over_ly': 743, 'status:refused': 1415, 'gold_over_k_max': 340, 'spelled_outside_reference': 519, 'duplicate': 83, 'status:elab_failed': 61}
+[   3907s] rows done 254161 {'emitted': 157996, 'status:not_written': 67276, 'target_over_lt': 22159, 'gold_unrenderable': 3385, 'proof_over_ly': 777, 'status:refused': 1463, 'gold_over_k_max': 364, 'spelled_outside_reference': 595, 'duplicate': 85, 'status:elab_failed': 61}
+[   3945s] slots 154818 of 156273
+[   3945s] summary {"n_rows": true, "n_emitted": true, "refusals": true, "identity": true, "written": true, "n_slot_truncated": true, "n_tactic_spans": true, "n_tactic_inexact": true, "n_anon_refs": true, "n_anon_as_text": true, "spelled_shapes": true}
+	Command being timed: "systemd-run --user --scope -q -p MemoryMax=8G -p MemorySwapMax=0 nice -n 15 ionice -c2 -n7 env PYTHONNOUSERSITE=1 /home/maxbrain/miniconda3/envs/scmd/bin/python scripts/s01_replay.py"
+	User time (seconds): 3746.19
+	System time (seconds): 31.41
+	Percent of CPU this job got: 95%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 1:05:48
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 1523056
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 8
+	Minor (reclaiming a frame) page faults: 539637
+	Voluntary context switches: 5479
+	Involuntary context switches: 37813
+	Swaps: 0
+	File system inputs: 395072
+	File system outputs: 259928
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+rc 0

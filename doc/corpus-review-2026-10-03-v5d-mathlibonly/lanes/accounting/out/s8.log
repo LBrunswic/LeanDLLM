@@ -1,0 +1,155 @@
+constants 749141
+0 30 25
+50000 271172 228134
+100000 608227 500392
+150000 996653 826231
+200000 1409262 1153686
+250000 1830430 1513520
+{
+ "sum_premises": 1865303,
+ "sum_premises_direct_in_proof": 1544235,
+ "sum_premises_only_via_aux_or_statement": 321068,
+ "roundtrip_n_premises_axiomatised": 1544231,
+ "equal": false,
+ "rows_with_some_premise_not_axiomatised": 52020,
+ "hist_not_axiomatised_per_row(capped10)": {
+  "0": 191582,
+  "1": 8587,
+  "2": 13366,
+  "3": 6891,
+  "4": 5444,
+  "5": 3670,
+  "6": 2373,
+  "7": 1626,
+  "8": 1218,
+  "9": 961,
+  "10": 7884
+ },
+ "examples": [
+  [
+   "AbsolutelyContinuousOnInterval.neg",
+   12,
+   2
+  ],
+  [
+   "Algebra.commute_of_mem_adjoin_singleton_of_commute",
+   8,
+   3
+  ],
+  [
+   "AlgebraicGeometry.Scheme.algebraMap_germ_eq_germToFunctionField",
+   12,
+   4
+  ],
+  [
+   "AEMeasurable.subtype_mk",
+   15,
+   4
+  ],
+  [
+   "Affine.Simplex.sSameSide_affineSpan_faceOpposite_point_left_iff",
+   22,
+   5
+  ],
+  [
+   "AlgebraicGeometry.Scheme.Pullback.t_snd",
+   17,
+   6
+  ],
+  [
+   "AddMonoidAlgebra.decomposeAux_coe",
+   22,
+   1
+  ],
+  [
+   "AlgebraicGeometry.Scheme.IdealSheafData.isLocalization_away",
+   18,
+   3
+  ],
+  [
+   "Algebra.Extension.cotangentComplex_comp_h1CotangentEquivCotangent",
+   21,
+   2
+  ],
+  [
+   "Affine.Simplex.centroid_reindex",
+   19,
+   2
+  ],
+  [
+   "Algebra.Generators.Hom.id_comp",
+   13,
+   3
+  ],
+  [
+   "AddCommMonoid.addTorsion.isAddTorsion",
+   11,
+   1
+  ],
+  [
+   "Algebra.instFiniteTypeSubtypeMemSubalgebraSubalgebra",
+   7,
+   1
+  ],
+  [
+   "AffineMap.continuous_linear_iff",
+   14,
+   3
+  ],
+  [
+   "Algebra.FormallyUnramified.isSeparable",
+   20,
+   4
+  ],
+  [
+   "Affine.Simplex.disjoint_closedInterior_shift",
+   25,
+   15
+  ],
+  [
+   "AddChar.coe_complexBasis",
+   9,
+   5
+  ],
+  [
+   "AbsoluteValue.isEquiv_iff_exists_rpow_eq",
+   88,
+   1
+  ],
+  [
+   "AlgebraicGeometry.GeometricallyIntegral.eq_geometricallyReduced_inf_geometricallyIrreducible",
+   17,
+   4
+  ],
+  [
+   "AlgHom.equalizer_toSubsemiring",
+   11,
+   10
+  ],
+  [
+   "AffineIndependent.affineCombination_eq_iff_eq",
+   15,
+   2
+  ],
+  [
+   "AlgebraicGeometry.Scheme.toOpen_eq",
+   2,
+   1
+  ],
+  [
+   "AlgebraicGeometry.Scheme.Hom.app_invApp'",
+   10,
+   9
+  ],
+  [
+   "AddGroupExtension.IsAddConj.symm",
+   26,
+   2
+  ],
+  [
+   "Algebra.smoothLocus_eq_compl_support_inter",
+   24,
+   4
+  ]
+ ]
+}

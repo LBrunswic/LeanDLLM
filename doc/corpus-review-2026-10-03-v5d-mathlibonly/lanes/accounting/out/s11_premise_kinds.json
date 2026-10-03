@@ -1,0 +1,88 @@
+{
+ "premise_refs_by_kind_zone": {
+  "thm|target": 899666,
+  "thm|boundary": 694442,
+  "ctor|boundary": 139329,
+  "def|boundary": 63319,
+  "axiom|boundary": 48401,
+  "ctor|target": 18672,
+  "def|target": 890,
+  "quot|boundary": 293,
+  "rec|target": 202,
+  "rec|boundary": 89
+ },
+ "distinct_premises_by_kind_zone": {
+  "thm|target": 137289,
+  "thm|boundary": 3751,
+  "ctor|target": 2048,
+  "def|target": 114,
+  "ctor|boundary": 101,
+  "rec|target": 63,
+  "def|boundary": 30,
+  "rec|boundary": 11,
+  "axiom|boundary": 2,
+  "quot|boundary": 1
+ },
+ "top_ctor_axiom_premises": [
+  [
+   "Eq.refl",
+   70932
+  ],
+  [
+   "propext",
+   48316
+  ],
+  [
+   "Exists.intro",
+   18843
+  ],
+  [
+   "And.intro",
+   15625
+  ],
+  [
+   "Iff.intro",
+   13245
+  ],
+  [
+   "HEq.refl",
+   8509
+  ],
+  [
+   "True.intro",
+   3218
+  ],
+  [
+   "Nonempty.intro",
+   2819
+  ],
+  [
+   "Or.inl",
+   1699
+  ],
+  [
+   "Or.inr",
+   1668
+  ],
+  [
+   "Mathlib.Meta.NormNum.IsNat.mk",
+   888
+  ],
+  [
+   "List.Mem.head",
+   293
+  ],
+  [
+   "List.Mem.tail",
+   291
+  ],
+  [
+   "Subsingleton.intro",
+   235
+  ],
+  [
+   "Fact.mk",
+   219
+  ]
+ ]
+}

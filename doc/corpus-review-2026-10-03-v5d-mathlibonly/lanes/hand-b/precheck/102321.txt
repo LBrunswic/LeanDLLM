@@ -1,0 +1,13 @@
+# row 102321  Ideal.IsPrime.prod_mem_iff_exists_mem  [ok / alpha]  module Mathlib.RingTheory.Ideal.Operations
+CHECK record: {"const": 228420, "err": "", "raw": "", "status": "alpha", "t": "check"}
+RENDER record form=stmt level=0 status=alpha tries=[[0, 'alpha']] err=''
+STMT len=132 ↑=0 @=0 ⋯=0 ✝=0 sorry=False «=0 _scmdb=False
+STMT-UNCOVERED identifiers: []
+ALIGN src_lines=3 proof_lines=3 shifted_lines=0 renames={'hI': 'h₀', 's': 'x₂'}
+  renames not in `renamed` (header parameters): {'hI': 'h₀', 's': 'x₂'}
+  whitespace-only lines in proof: 0
+PROOF-UNCOVERED identifiers (0):
+OCC-NAME flagged (2) of 4 const occs:
+   71-103 'multiset_prod_mem_iff_exists_mem' -> Ideal.IsPrime.multiset_prod_mem_iff_exists_mem  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«"map_id']\n  exact h₀.multiset_prod_mem_iff_exists_mem x₂.val"»
+   107-110 'val' -> Finset.val  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'m_iff_exists_mem x₂.val'»
+PREMISES 4; named by a proof occurrence 3; not named in the text: ['congrArg']

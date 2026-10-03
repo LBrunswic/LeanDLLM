@@ -1,0 +1,14 @@
+not_written instances: 16955 | bound by no decl: 571
+CategoryTheory.MorphismProperty.IsMonoidalStable.toIsMonoidal | proj: True | range (54, 0, 55, 25) | Mathlib.CategoryTheory.Monoidal.Widesubcategory | 'class IsMonoidalStable : Prop extends IsMonoidal P, IsStableUnderAssociator P,'
+SubsemiringClass.toSubmonoidClass | proj: True | range (57, 0, 58, 72) | Mathlib.Algebra.Ring.Subsemiring.Defs | 'class SubsemiringClass (S : Type*) (R : outParam (Type u)) [NonAssocSemiring R]'
+GradedRing.toGradedMonoid | proj: True | range (67, 0, 67, 86) | Mathlib.RingTheory.GradedAlgebra.Basic | 'class GradedRing (𝒜 : ι → σ) extends SetLike.GradedMonoid 𝒜, DirectSum.Decomposition 𝒜'
+IsTopologicalGroup.toContinuousInv | proj: True | range (110, 0, 111, 44) | Mathlib.Topology.Algebra.Group.Defs | 'class IsTopologicalGroup (G : Type*) [TopologicalSpace G] [Group G] : Prop'
+instIsOrderedAddMonoidEReal | proj: False | range (39, 18, 39, 36) | Mathlib.Data.EReal.Basic | '  ZeroLEOneClass, IsOrderedAddMonoid'
+SpectralSpace.toQuasiSober | proj: True | range (38, 0, 39, 84) | Mathlib.Topology.Spectral.Basic | 'class SpectralSpace (X : Type*) [TopologicalSpace X] : Prop extends'
+CategoryTheory.PreGaloisCategory.IsFundamentalGroup.toIsNaturalSMul | proj: True | range (232, 0, 236, 69) | Mathlib.CategoryTheory.Galois.IsFundamentalgroup | 'class IsFundamentalGroup [TopologicalSpace G] [IsTopologicalGroup G] [CompactSpace G] : Prop'
+CategoryTheory.Noetherian.toEssentiallySmall | proj: True | range (37, 0, 38, 52) | Mathlib.CategoryTheory.Noetherian | 'class Noetherian : Prop extends EssentiallySmall C where'
+PolishSpace.toIsCompletelyMetrizableSpace | proj: True | range (62, 0, 63, 68) | Mathlib.Topology.MetricSpace.Polish | 'class PolishSpace (α : Type*) [h : TopologicalSpace α] : Prop'
+CategoryTheory.Enriched.HasConicalLimit.toHasLimit | proj: True | range (56, 0, 57, 90) | Mathlib.CategoryTheory.Enriched.Limits.HasConicalLimits | 'class HasConicalLimit (F : J ⥤ C) : Prop extends HasLimit F where'
+IsModuleFiltration.toGradedSMul | proj: True | range (96, 0, 98, 58) | Mathlib.RingTheory.FilteredAlgebra.Basic | 'class IsModuleFiltration (F : ι → σ) (F_lt : outParam <| ι → σ) [IsRingFiltration F F_lt]'
+CompleteLatticeHomClass.tosSupHomClass | proj: True | range (106, 0, 108, 54) | Mathlib.Order.Hom.CompleteLattice | 'class CompleteLatticeHomClass (F α β : Type*) [CompleteLattice α] [CompleteLattice β]'
+[('projection class', 424), ('deriving', 72), ('for', 23), ('class', 9), ('projection /-- An affine monoid', 6), ('AddLeftStrictMono', 6), ('IsStableUnderRetracts', 5), ('projection protected', 4), ('Sub', 3), ('Precoverage', 2), ('ZeroLEOneClass', 2), ('Finite', 2), ('IsScalarTower', 2), ('IsStableUnderCoproducts', 2), ('projection /-- Abbreviation for', 1), ('Set', 1), ('Nontrivial', 1), ('Top', 1), ('Zero', 1), ('IsSplittingField', 1)]

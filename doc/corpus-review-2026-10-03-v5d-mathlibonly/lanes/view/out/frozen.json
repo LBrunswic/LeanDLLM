@@ -1,0 +1,2656 @@
+{
+ "populations": {
+  "heldout600": 600,
+  "pinned200": 200,
+  "train400": 400
+ },
+ "n_frozen_names": 800,
+ "overlap_heldout600_pinned200": 0,
+ "by_outcome": {
+  "view_row": 611,
+  "refused:target_over_lt": 113,
+  "refused:status:not_written": 40,
+  "refused:gold_unrenderable": 22,
+  "refused:status:refused": 8,
+  "refused:spelled_outside_reference": 3,
+  "absent_from_database": 2,
+  "refused:proof_over_ly": 1
+ },
+ "non_mathlib_modules_among_hits": 0,
+ "not_view_rows": [
+  {
+   "name": "AbsConvexOpenSets.instNonempty",
+   "why": "refused:status:not_written",
+   "constants": [
+    {
+     "c": 396,
+     "module": "Mathlib.Analysis.LocallyConvex.AbsConvexOpen",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "AddCircle.isAddQuotientCoveringMap_nsmul_of_ne_zero",
+   "why": "refused:target_over_lt",
+   "constants": [
+    {
+     "c": 2806,
+     "module": "Mathlib.Topology.Covering.AddCircle",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "AddCommGroup.equiv_directSum_zmod_of_finite'",
+   "why": "refused:gold_unrenderable",
+   "constants": [
+    {
+     "c": 3014,
+     "module": "Mathlib.GroupTheory.FiniteAbelian.Basic",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "AddConstMapClass.map_add_ofNat",
+   "why": "refused:status:refused",
+   "constants": [
+    {
+     "c": 4765,
+     "module": "Mathlib.Algebra.AddConstMap.Basic",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "Affine.Simplex.ExcenterExists.angle_excenter_touchpoint_eq",
+   "why": "refused:target_over_lt",
+   "constants": [
+    {
+     "c": 20932,
+     "module": "Mathlib.Geometry.Euclidean.Angle.Incenter",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "Affine.Simplex.orthogonalProjectionSpan_congr",
+   "why": "refused:target_over_lt",
+   "constants": [
+    {
+     "c": 21401,
+     "module": "Mathlib.Geometry.Euclidean.Projection",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "Affine.Simplex.wSameSide_affineSpan_faceOpposite_point_left_iff",
+   "why": "refused:target_over_lt",
+   "constants": [
+    {
+     "c": 21559,
+     "module": "Mathlib.Analysis.Convex.Side",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "AffineEquiv.arrowCongr_apply",
+   "why": "refused:target_over_lt",
+   "constants": [
+    {
+     "c": 21770,
+     "module": "Mathlib.LinearAlgebra.AffineSpace.AffineEquiv",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "AffineEquiv.linear_mk'",
+   "why": "refused:target_over_lt",
+   "constants": [
+    {
+     "c": 21888,
+     "module": "Mathlib.LinearAlgebra.AffineSpace.AffineEquiv",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "pinned200"
+   ]
+  },
+  {
+   "name": "AffineMap.pi_ext_nonempty'",
+   "why": "refused:target_over_lt",
+   "constants": [
+    {
+     "c": 22561,
+     "module": "Mathlib.LinearAlgebra.AffineSpace.AffineMap",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "AffineSubspace.euclideanHausdorffMeasure_eq_lintegral",
+   "why": "refused:target_over_lt",
+   "constants": [
+    {
+     "c": 22814,
+     "module": "Mathlib.Geometry.Euclidean.Volume.Measure",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "AffineSubspace.shift_eq",
+   "why": "refused:gold_unrenderable",
+   "constants": [
+    {
+     "c": 23054,
+     "module": "Mathlib.LinearAlgebra.AffineSpace.AffineSubspace.Shift",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "Algebra.Extension.tensorCotangentOfFlat_tmul",
+   "why": "refused:target_over_lt",
+   "constants": [
+    {
+     "c": 25327,
+     "module": "Mathlib.RingTheory.Extension.Cotangent.BaseChange",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "Algebra.IsStandardOpenImmersion.inst",
+   "why": "refused:status:not_written",
+   "constants": [
+    {
+     "c": 26411,
+     "module": "Mathlib.RingTheory.RingHom.OpenImmersion",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "pinned200"
+   ]
+  },
+  {
+   "name": "Algebra.Norm.Transitivity.det_det_aux",
+   "why": "refused:target_over_lt",
+   "constants": [
+    {
+     "c": 26486,
+     "module": "Mathlib.RingTheory.Norm.Transitivity",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "Algebra.PreSubmersivePresentation.isUnit_jacobian_of_cotangentRestrict_bijective",
+   "why": "refused:target_over_lt",
+   "constants": [
+    {
+     "c": 26540,
+     "module": "Mathlib.RingTheory.Extension.Cotangent.Free",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "Algebra.Presentation.algebraTensorAlgEquiv_symm_relation",
+   "why": "refused:target_over_lt",
+   "constants": [
+    {
+     "c": 26623,
+     "module": "Mathlib.RingTheory.Extension.Presentation.Core",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "Algebra.Presentation.differentials.comm₂₃",
+   "why": "refused:target_over_lt",
+   "constants": [
+    {
+     "c": 26647,
+     "module": "Mathlib.Algebra.Module.Presentation.Differentials",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "Algebra.Smooth.DescentAux.coeffs_h_subset",
+   "why": "refused:status:refused",
+   "constants": [
+    {
+     "c": 682411,
+     "module": "Mathlib.RingTheory.Smooth.NoetherianDescent",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "pinned200"
+   ]
+  },
+  {
+   "name": "AlgebraicGeometry.IsClosedImmersion.iff_isFinite_and_mono",
+   "why": "refused:gold_unrenderable",
+   "constants": [
+    {
+     "c": 29307,
+     "module": "Mathlib.AlgebraicGeometry.Morphisms.Finite",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "AlgebraicGeometry.PresheafedSpace.instHasColimitsOfShape",
+   "why": "refused:status:not_written",
+   "constants": [
+    {
+     "c": 30450,
+     "module": "Mathlib.Geometry.RingedSpace.PresheafedSpace.HasColimits",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "pinned200"
+   ]
+  },
+  {
+   "name": "AlgebraicGeometry.Proj.fromOfGlobalSections_resLE",
+   "why": "refused:target_over_lt",
+   "constants": [
+    {
+     "c": 30629,
+     "module": "Mathlib.AlgebraicGeometry.ProjectiveSpectrum.Basic",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "pinned200"
+   ]
+  },
+  {
+   "name": "AlgebraicGeometry.QuasiCompactCover.isCompactOpenCovered_of_isCompact",
+   "why": "refused:target_over_lt",
+   "constants": [
+    {
+     "c": 30878,
+     "module": "Mathlib.AlgebraicGeometry.Cover.QuasiCompact",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "AlgebraicGeometry.Scheme.Hom.isConnected_preimage",
+   "why": "refused:status:refused",
+   "constants": [
+    {
+     "c": 31832,
+     "module": "Mathlib.AlgebraicGeometry.Geometrically.Connected",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "AlgebraicGeometry.Scheme.PartialMap.equiv_iff_of_isSeparated_of_le",
+   "why": "refused:gold_unrenderable",
+   "constants": [
+    {
+     "c": 33202,
+     "module": "Mathlib.AlgebraicGeometry.Birational.RationalMap",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "AlgebraicGeometry.Scheme.PartialMap.restrict_restrict_hom",
+   "why": "refused:target_over_lt",
+   "constants": [
+    {
+     "c": 33266,
+     "module": "Mathlib.AlgebraicGeometry.Birational.RationalMap",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "AlgebraicGeometry.SheafedSpace.IsOpenImmersion.image_preimage_is_empty",
+   "why": "refused:target_over_lt",
+   "constants": [
+    {
+     "c": 34661,
+     "module": "Mathlib.Geometry.RingedSpace.OpenImmersion",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "AlgebraicGeometry.SheafedSpace.ext",
+   "why": "refused:gold_unrenderable",
+   "constants": [
+    {
+     "c": 34713,
+     "module": "Mathlib.Geometry.RingedSpace.SheafedSpace",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "AlgebraicGeometry.exists_app_map_eq_map_of_isLimit",
+   "why": "refused:target_over_lt",
+   "constants": [
+    {
+     "c": 35454,
+     "module": "Mathlib.AlgebraicGeometry.AffineTransitionLimit",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "AlgebraicGeometry.isFinite_iff_locallyOfFiniteType_of_jacobsonSpace",
+   "why": "refused:gold_unrenderable",
+   "constants": [
+    {
+     "c": 35972,
+     "module": "Mathlib.AlgebraicGeometry.Morphisms.Finite",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "AlgebraicTopology.DoldKan.Compatibility.equivalence₁CounitIso_eq",
+   "why": "refused:target_over_lt",
+   "constants": [
+    {
+     "c": 36787,
+     "module": "Mathlib.AlgebraicTopology.DoldKan.Compatibility",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "AlgebraicTopology.DoldKan.map_Hσ",
+   "why": "refused:target_over_lt",
+   "constants": [
+    {
+     "c": 37051,
+     "module": "Mathlib.AlgebraicTopology.DoldKan.Homotopies",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "AlgebraicTopology.map_alternatingFaceMapComplex",
+   "why": "refused:target_over_lt",
+   "constants": [
+    {
+     "c": 37222,
+     "module": "Mathlib.AlgebraicTopology.AlternatingFaceMapComplex",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "Basis.multilinearMap_apply",
+   "why": "refused:target_over_lt",
+   "constants": [
+    {
+     "c": 44006,
+     "module": "Mathlib.LinearAlgebra.Multilinear.Basis",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "Behrend.exists_large_sphere_aux",
+   "why": "refused:target_over_lt",
+   "constants": [
+    {
+     "c": 45402,
+     "module": "Mathlib.Combinatorics.Additive.AP.Three.Behrend",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "BoundedContinuousFunction.charAlgHom_apply",
+   "why": "refused:target_over_lt",
+   "constants": [
+    {
+     "c": 50429,
+     "module": "Mathlib.Analysis.Fourier.BoundedContinuousFunctionChar",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "Cardinal.Categorical.isComplete",
+   "why": "refused:target_over_lt",
+   "constants": [
+    {
+     "c": 55058,
+     "module": "Mathlib.ModelTheory.Satisfiability",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "CategoryTheory.Adjunction.leftAdjointCompNatTrans₀₂₃_eq_conjugateEquiv_symm",
+   "why": "refused:target_over_lt",
+   "constants": [
+    {
+     "c": 60569,
+     "module": "Mathlib.CategoryTheory.Adjunction.CompositionIso",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "CategoryTheory.CardinalFilteredPoset.instHasCardinalFilteredColimits",
+   "why": "absent_from_database",
+   "constants": [],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "CategoryTheory.CartesianMonoidalCategory.ofChosenFiniteProducts.rightUnitor_naturality",
+   "why": "refused:target_over_lt",
+   "constants": [
+    {
+     "c": 63802,
+     "module": "Mathlib.CategoryTheory.Monoidal.Cartesian.Basic",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "pinned200"
+   ]
+  },
+  {
+   "name": "CategoryTheory.Equivalence.counitInv_app_tensor_comp_functor_map_δ_inverse",
+   "why": "refused:target_over_lt",
+   "constants": [
+    {
+     "c": 70264,
+     "module": "Mathlib.CategoryTheory.Monoidal.Functor",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "CategoryTheory.Functor.pointwiseLeftKanExtensionCompIsoOfPreserves_hom_fac_app",
+   "why": "refused:target_over_lt",
+   "constants": [
+    {
+     "c": 77993,
+     "module": "Mathlib.CategoryTheory.Functor.KanExtension.Preserves",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "CategoryTheory.Functor.pointwiseRightKanExtension_lift_app",
+   "why": "refused:target_over_lt",
+   "constants": [
+    {
+     "c": 78036,
+     "module": "Mathlib.CategoryTheory.Functor.KanExtension.Pointwise",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "CategoryTheory.Functor.ιColimitType_eq_iff_of_isFiltered",
+   "why": "refused:target_over_lt",
+   "constants": [
+    {
+     "c": 78989,
+     "module": "Mathlib.CategoryTheory.Limits.Types.ColimitTypeFiltered",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "CategoryTheory.GrothendieckTopology.OneHypercover.f_glueMorphisms",
+   "why": "refused:target_over_lt",
+   "constants": [
+    {
+     "c": 80538,
+     "module": "Mathlib.CategoryTheory.Sites.Hypercover.Subcanonical",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "pinned200"
+   ]
+  },
+  {
+   "name": "CategoryTheory.GrothendieckTopology.W_inverseImage_whiskeringLeft",
+   "why": "refused:target_over_lt",
+   "constants": [
+    {
+     "c": 80963,
+     "module": "Mathlib.CategoryTheory.Sites.Equivalence",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "CategoryTheory.Grp.forget₂Mon_obj_one",
+   "why": "refused:target_over_lt",
+   "constants": [
+    {
+     "c": 81613,
+     "module": "Mathlib.CategoryTheory.Monoidal.Grp",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "CategoryTheory.Idempotents.instFaithfulKaroubiFunctorKaroubiFunctorCategoryEmbedding",
+   "why": "refused:status:not_written",
+   "constants": [
+    {
+     "c": 82904,
+     "module": "Mathlib.CategoryTheory.Idempotents.FunctorCategories",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "CategoryTheory.InjectiveResolution.extMk_comp_mk₀",
+   "why": "refused:gold_unrenderable",
+   "constants": [
+    {
+     "c": 83417,
+     "module": "Mathlib.CategoryTheory.Abelian.Injective.Ext",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "CategoryTheory.InjectiveResolution.isoRightDerivedObj_inv_naturality",
+   "why": "refused:target_over_lt",
+   "constants": [
+    {
+     "c": 83458,
+     "module": "Mathlib.CategoryTheory.Abelian.RightDerived",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "pinned200"
+   ]
+  },
+  {
+   "name": "CategoryTheory.IsGrothendieckAbelian.mono_of_isColimit_monoOver",
+   "why": "refused:target_over_lt",
+   "constants": [
+    {
+     "c": 84291,
+     "module": "Mathlib.CategoryTheory.Abelian.GrothendieckCategory.Subobject",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "CategoryTheory.IsVanKampenColimit.whiskerEquivalence",
+   "why": "refused:gold_unrenderable",
+   "constants": [
+    {
+     "c": 85181,
+     "module": "Mathlib.CategoryTheory.Limits.VanKampen",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "CategoryTheory.Join.inclLeftFull",
+   "why": "refused:status:not_written",
+   "constants": [
+    {
+     "c": 85729,
+     "module": "Mathlib.CategoryTheory.Join.Basic",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "CategoryTheory.Join.mapPairComp_inv_app_left",
+   "why": "refused:target_over_lt",
+   "constants": [
+    {
+     "c": 85798,
+     "module": "Mathlib.CategoryTheory.Join.Basic",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "pinned200"
+   ]
+  },
+  {
+   "name": "CategoryTheory.Limits.MonoCoprod.mono_of_injective_aux",
+   "why": "refused:target_over_lt",
+   "constants": [
+    {
+     "c": 91858,
+     "module": "Mathlib.CategoryTheory.Limits.MonoCoprod",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "CategoryTheory.Limits.chosenCoend.map_apply",
+   "why": "refused:status:refused",
+   "constants": [
+    {
+     "c": 95000,
+     "module": "Mathlib.CategoryTheory.Limits.Types.End",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "CategoryTheory.Limits.colimit_eq_iff",
+   "why": "refused:target_over_lt",
+   "constants": [
+    {
+     "c": 95701,
+     "module": "Mathlib.CategoryTheory.Limits.ConcreteCategory.Filtered",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "CategoryTheory.Mod.scalarRestriction_hom",
+   "why": "refused:target_over_lt",
+   "constants": [
+    {
+     "c": 101668,
+     "module": "Mathlib.CategoryTheory.Monoidal.Mod",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "CategoryTheory.Monad.MonadicityInternal.comparisonAdjunction_unit_f",
+   "why": "refused:target_over_lt",
+   "constants": [
+    {
+     "c": 102344,
+     "module": "Mathlib.CategoryTheory.Monad.Monadicity",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "CategoryTheory.MorphismProperty.ind_underObj_pushout",
+   "why": "refused:gold_unrenderable",
+   "constants": [
+    {
+     "c": 107265,
+     "module": "Mathlib.CategoryTheory.MorphismProperty.Ind",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "pinned200"
+   ]
+  },
+  {
+   "name": "CategoryTheory.ObjectProperty.IsVerdierLeftLocalizing.fac'",
+   "why": "refused:gold_unrenderable",
+   "constants": [
+    {
+     "c": 109040,
+     "module": "Mathlib.CategoryTheory.Triangulated.LocalizingSubcategory",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "CategoryTheory.ObjectProperty.instIsStableUnderShiftUnopIntOfOpposite",
+   "why": "refused:status:not_written",
+   "constants": [
+    {
+     "c": 109503,
+     "module": "Mathlib.CategoryTheory.Triangulated.Opposite.Subcategory",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "CategoryTheory.ObjectProperty.instIsVerdierRightLocalizingOppositeOpOfIsVerdierLeftLocalizing",
+   "why": "refused:status:not_written",
+   "constants": [
+    {
+     "c": 109531,
+     "module": "Mathlib.CategoryTheory.Triangulated.LocalizingSubcategory",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "CategoryTheory.OrthogonalReflection.D₂.condition",
+   "why": "refused:target_over_lt",
+   "constants": [
+    {
+     "c": 110756,
+     "module": "Mathlib.CategoryTheory.Presentable.OrthogonalReflection",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "CategoryTheory.Over.ConstructProducts.over_product_of_widePullback",
+   "why": "refused:spelled_outside_reference",
+   "constants": [
+    {
+     "c": 110855,
+     "module": "Mathlib.CategoryTheory.Limits.Constructions.Over.Products",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "CategoryTheory.PreGaloisCategory.exists_galois_representative",
+   "why": "refused:target_over_lt",
+   "constants": [
+    {
+     "c": 112188,
+     "module": "Mathlib.CategoryTheory.Galois.Decomposition",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "CategoryTheory.PreGaloisCategory.mkSelfProdFib_map_π",
+   "why": "refused:target_over_lt",
+   "constants": [
+    {
+     "c": 635954,
+     "module": "Mathlib.CategoryTheory.Galois.Decomposition",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "CategoryTheory.PreOneHypercover.functorPushforward_sieve₁'_of_preservesLimit",
+   "why": "refused:target_over_lt",
+   "constants": [
+    {
+     "c": 112587,
+     "module": "Mathlib.CategoryTheory.Sites.Continuous",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "CategoryTheory.Presheaf.uliftYonedaAdjunction_homEquiv_app",
+   "why": "refused:spelled_outside_reference",
+   "constants": [
+    {
+     "c": 114346,
+     "module": "Mathlib.CategoryTheory.Limits.Presheaf",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "CategoryTheory.Pretriangulated.shiftFunctor_op_map",
+   "why": "refused:target_over_lt",
+   "constants": [
+    {
+     "c": 115750,
+     "module": "Mathlib.CategoryTheory.Triangulated.Opposite.Basic",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "CategoryTheory.Pseudofunctor.DescentData'.comm",
+   "why": "refused:target_over_lt",
+   "constants": [
+    {
+     "c": 116571,
+     "module": "Mathlib.CategoryTheory.Sites.Descent.DescentDataPrime",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "CategoryTheory.Pseudofunctor.StrongTrans.homCategory.ext",
+   "why": "refused:target_over_lt",
+   "constants": [
+    {
+     "c": 117092,
+     "module": "Mathlib.CategoryTheory.Bicategory.Modification.Pseudo",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "CategoryTheory.Pseudofunctor.mapComp'₀₂₃_hom",
+   "why": "refused:gold_unrenderable",
+   "constants": [
+    {
+     "c": 117330,
+     "module": "Mathlib.CategoryTheory.Bicategory.Strict.Pseudofunctor",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "CategoryTheory.ShortComplex.descOpcycles_comp",
+   "why": "refused:gold_unrenderable",
+   "constants": [
+    {
+     "c": 121126,
+     "module": "Mathlib.Algebra.Homology.ShortComplex.RightHomology",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "CategoryTheory.Triangulated.AbelianSubcategory.hasKernel",
+   "why": "refused:target_over_lt",
+   "constants": [
+    {
+     "c": 126883,
+     "module": "Mathlib.CategoryTheory.Triangulated.TStructure.AbelianSubcategory",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "CategoryTheory.Triangulated.TStructure.truncGELTToLTGE_app_pentagon",
+   "why": "refused:target_over_lt",
+   "constants": [
+    {
+     "c": 127622,
+     "module": "Mathlib.CategoryTheory.Triangulated.TStructure.TruncLTGE",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "CategoryTheory.TwoSquare.GuitartExact.quotient_of_nonempty_rightHomotopy",
+   "why": "refused:target_over_lt",
+   "constants": [
+    {
+     "c": 127815,
+     "module": "Mathlib.CategoryTheory.GuitartExact.Quotient",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "CategoryTheory.instHasSubobjectClassifierFunctorOppositeTypeOfEssentiallySmall",
+   "why": "refused:status:not_written",
+   "constants": [
+    {
+     "c": 131191,
+     "module": "Mathlib.CategoryTheory.Topos.Sheaf",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "CategoryTheory.instIsIsoComp",
+   "why": "refused:status:not_written",
+   "constants": [
+    {
+     "c": 131334,
+     "module": "Mathlib.CategoryTheory.IsoCat",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "CategoryTheory.instIsIsoFunctorToRightDerivedZero",
+   "why": "refused:status:not_written",
+   "constants": [
+    {
+     "c": 131344,
+     "module": "Mathlib.CategoryTheory.Abelian.RightDerived",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "pinned200"
+   ]
+  },
+  {
+   "name": "CategoryTheory.instIsIsoToRightDerivedZero'",
+   "why": "refused:status:not_written",
+   "constants": [
+    {
+     "c": 131352,
+     "module": "Mathlib.CategoryTheory.Abelian.RightDerived",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "CategoryTheory.isCardinalPresentable_of_isColimit",
+   "why": "refused:target_over_lt",
+   "constants": [
+    {
+     "c": 131725,
+     "module": "Mathlib.CategoryTheory.Presentable.Limits",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "CategoryTheory.pullbackShiftFunctorAdd'_inv_app",
+   "why": "refused:gold_unrenderable",
+   "constants": [
+    {
+     "c": 133122,
+     "module": "Mathlib.CategoryTheory.Shift.Pullback",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "CategoryTheory.shiftFunctorZero_inv_app_obj_of_induced",
+   "why": "refused:target_over_lt",
+   "constants": [
+    {
+     "c": 133508,
+     "module": "Mathlib.CategoryTheory.Shift.Induced",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "CategoryTheory.toSheafify_plusPlusIsoSheafify_hom",
+   "why": "refused:target_over_lt",
+   "constants": [
+    {
+     "c": 133926,
+     "module": "Mathlib.CategoryTheory.Sites.LeftExact",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "CategoryTheory.ι_colimitCompWhiskeringRightIsoColimitComp_hom",
+   "why": "refused:target_over_lt",
+   "constants": [
+    {
+     "c": 134553,
+     "module": "Mathlib.CategoryTheory.Limits.Preserves.FunctorCategory",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "CochainComplex.HomComplex.Cochain.rightUnshift_v",
+   "why": "refused:gold_unrenderable",
+   "constants": [
+    {
+     "c": 138904,
+     "module": "Mathlib.Algebra.Homology.HomotopyCategory.HomComplexShift",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "CochainComplex.HomComplex.CohomologyClass.equiv_toSmallShiftedHom_mk",
+   "why": "refused:target_over_lt",
+   "constants": [
+    {
+     "c": 139151,
+     "module": "Mathlib.Algebra.Homology.DerivedCategory.SmallShiftedHom",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "CochainComplex.mappingCocone.δ_descCochain",
+   "why": "refused:status:refused",
+   "constants": [
+    {
+     "c": 139810,
+     "module": "Mathlib.Algebra.Homology.HomotopyCategory.MappingCocone",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "CochainComplex.mappingCone.map_inr",
+   "why": "refused:gold_unrenderable",
+   "constants": [
+    {
+     "c": 140008,
+     "module": "Mathlib.Algebra.Homology.HomotopyCategory.MappingCone",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "Combinatorics.Subspace.IsMono.reindex",
+   "why": "refused:target_over_lt",
+   "constants": [
+    {
+     "c": 141080,
+     "module": "Mathlib.Combinatorics.HalesJewett",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "CommGrpTypeEquivalenceCommGrp.inverse_obj_one",
+   "why": "refused:target_over_lt",
+   "constants": [
+    {
+     "c": 141927,
+     "module": "Mathlib.CategoryTheory.Monoidal.Internal.Types.CommGrp_",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "pinned200"
+   ]
+  },
+  {
+   "name": "CommRingCat.isPushout_iff_isPushout",
+   "why": "refused:status:refused",
+   "constants": [
+    {
+     "c": 142961,
+     "module": "Mathlib.Algebra.Category.Ring.Constructions",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "CompactConvergenceCLM.piEquivL_apply",
+   "why": "refused:target_over_lt",
+   "constants": [
+    {
+     "c": 144126,
+     "module": "Mathlib.Topology.Algebra.Module.Spaces.CompactConvergenceCLM",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "Complex.circleIntegral_sub_inv_smul_of_differentiable_on_off_countable_aux",
+   "why": "refused:target_over_lt",
+   "constants": [
+    {
+     "c": 146105,
+     "module": "Mathlib.Analysis.Complex.CauchyIntegral",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "Complex.volume_preserving_equiv_pi",
+   "why": "refused:target_over_lt",
+   "constants": [
+    {
+     "c": 147855,
+     "module": "Mathlib.MeasureTheory.Measure.Lebesgue.Complex",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "ComplexShape.σ_ε₂",
+   "why": "refused:target_over_lt",
+   "constants": [
+    {
+     "c": 148418,
+     "module": "Mathlib.Algebra.Homology.ComplexShapeSigns",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "ContMDiff.inv₀",
+   "why": "refused:target_over_lt",
+   "constants": [
+    {
+     "c": 152002,
+     "module": "Mathlib.Geometry.Manifold.Algebra.LieGroup",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "ContMDiffOn.add_section",
+   "why": "refused:target_over_lt",
+   "constants": [
+    {
+     "c": 152416,
+     "module": "Mathlib.Geometry.Manifold.VectorBundle.ContMDiffSection",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "ContMDiffOn.smul_section_of_tsupport",
+   "why": "refused:target_over_lt",
+   "constants": [
+    {
+     "c": 152469,
+     "module": "Mathlib.Geometry.Manifold.VectorBundle.ContMDiffSection",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "ContMDiffSMul.continuousSMul",
+   "why": "refused:target_over_lt",
+   "constants": [
+    {
+     "c": 152491,
+     "module": "Mathlib.Geometry.Manifold.Algebra.SMul",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "ContinuousAffineMap.contLinear_map_vsub",
+   "why": "refused:target_over_lt",
+   "constants": [
+    {
+     "c": 153809,
+     "module": "Mathlib.Topology.Algebra.ContinuousAffineMap",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "pinned200"
+   ]
+  },
+  {
+   "name": "ContinuousAffineMap.mk_coe",
+   "why": "refused:target_over_lt",
+   "constants": [
+    {
+     "c": 153936,
+     "module": "Mathlib.Topology.Algebra.ContinuousAffineMap",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "ContinuousAffineMap.vsub_contLinear",
+   "why": "refused:target_over_lt",
+   "constants": [
+    {
+     "c": 153980,
+     "module": "Mathlib.Topology.Algebra.ContinuousAffineMap",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "pinned200"
+   ]
+  },
+  {
+   "name": "ContinuousLinearMap.hasDerivWithinAt_of_bilinear",
+   "why": "refused:target_over_lt",
+   "constants": [
+    {
+     "c": 156584,
+     "module": "Mathlib.Analysis.Calculus.Deriv.Mul",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "pinned200"
+   ]
+  },
+  {
+   "name": "ContinuousLinearMap.instIsSMulApply",
+   "why": "refused:status:not_written",
+   "constants": [
+    {
+     "c": 156686,
+     "module": "Mathlib.Topology.Algebra.Module.ContinuousLinearMap.Basic",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "ContinuousLinearMap.instT2Space",
+   "why": "refused:status:not_written",
+   "constants": [
+    {
+     "c": 156720,
+     "module": "Mathlib.Topology.Algebra.Module.Spaces.ContinuousLinearMap",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "ContinuousLinearMap.integral_comp_comm",
+   "why": "refused:target_over_lt",
+   "constants": [
+    {
+     "c": 156730,
+     "module": "Mathlib.MeasureTheory.Integral.Bochner.ContinuousLinearMap",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "ContinuousLinearMap.isVonNBounded_iff",
+   "why": "refused:target_over_lt",
+   "constants": [
+    {
+     "c": 156861,
+     "module": "Mathlib.Topology.Algebra.Module.Spaces.ContinuousLinearMap",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "ContinuousLinearMap.neg_comp",
+   "why": "refused:target_over_lt",
+   "constants": [
+    {
+     "c": 157036,
+     "module": "Mathlib.Topology.Algebra.Module.ContinuousLinearMap.Basic",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "ContinuousLinearMap.topologicalAddGroup",
+   "why": "refused:status:not_written",
+   "constants": [
+    {
+     "c": 157746,
+     "module": "Mathlib.Topology.Algebra.Module.Spaces.ContinuousLinearMap",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "ContinuousMap.idealOfSet_ofIdeal_isClosed",
+   "why": "refused:target_over_lt",
+   "constants": [
+    {
+     "c": 158689,
+     "module": "Mathlib.Topology.ContinuousMap.Ideals",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "ContinuousMap.toLp_denseRange",
+   "why": "refused:target_over_lt",
+   "constants": [
+    {
+     "c": 159438,
+     "module": "Mathlib.MeasureTheory.Function.ContinuousMapDense",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "Convex.condExp_mem_of_hereditarilyLindelofSpace",
+   "why": "refused:target_over_lt",
+   "constants": [
+    {
+     "c": 662840,
+     "module": "Mathlib.MeasureTheory.Function.ConditionalExpectation.CondJensen",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "ConvexOn.real_sSup_of_nat_affine_eq",
+   "why": "refused:target_over_lt",
+   "constants": [
+    {
+     "c": 161997,
+     "module": "Mathlib.Analysis.Convex.Approximation",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "Convexity.convexCombPair_one",
+   "why": "refused:gold_unrenderable",
+   "constants": [
+    {
+     "c": 162304,
+     "module": "Mathlib.Geometry.Convex.ConvexSpace.Defs",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "Convexity.iConvexComb_assoc'",
+   "why": "refused:target_over_lt",
+   "constants": [
+    {
+     "c": 162350,
+     "module": "Mathlib.Geometry.Convex.ConvexSpace.Defs",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "CoxeterSystem.getElem_leftInvSeq_alternatingWord",
+   "why": "refused:gold_unrenderable",
+   "constants": [
+    {
+     "c": 162843,
+     "module": "Mathlib.GroupTheory.Coxeter.Inversion",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "DirectLimit.intCast_def",
+   "why": "refused:target_over_lt",
+   "constants": [
+    {
+     "c": 168041,
+     "module": "Mathlib.Algebra.Colimit.DirectLimit",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "DirectedOn.maximal_iff_isGreatest",
+   "why": "refused:status:not_written",
+   "constants": [
+    {
+     "c": 169100,
+     "module": "Mathlib.Order.Bounds.Basic",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "pinned200"
+   ]
+  },
+  {
+   "name": "Distribution.IsVanishingOn.smulLeftCLM",
+   "why": "refused:status:not_written",
+   "constants": [
+    {
+     "c": 170108,
+     "module": "Mathlib.Analysis.Distribution.Support",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "ENNReal.borelSpace",
+   "why": "refused:status:not_written",
+   "constants": [
+    {
+     "c": 172785,
+     "module": "Mathlib.MeasureTheory.Constructions.BorelSpace.Basic",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "pinned200"
+   ]
+  },
+  {
+   "name": "EquicontinuousOn.tendsto_uniformOnFun_iff_pi'",
+   "why": "refused:target_over_lt",
+   "constants": [
+    {
+     "c": 176113,
+     "module": "Mathlib.Topology.UniformSpace.Ascoli",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "FiberBundle.trivializationAt_continuousAlternatingMap",
+   "why": "refused:target_over_lt",
+   "constants": [
+    {
+     "c": 182076,
+     "module": "Mathlib.Topology.VectorBundle.ContinuousAlternatingMap",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "Filter.bliminf_eq_liminf_subtype",
+   "why": "refused:target_over_lt",
+   "constants": [
+    {
+     "c": 184695,
+     "module": "Mathlib.Order.LiminfLimsup",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "FirstOrder.Language.age.fg_substructure",
+   "why": "refused:gold_unrenderable",
+   "constants": [
+    {
+     "c": 203636,
+     "module": "Mathlib.ModelTheory.Fraisse",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "pinned200"
+   ]
+  },
+  {
+   "name": "FirstOrder.Language.simpleGraph_model",
+   "why": "refused:status:not_written",
+   "constants": [
+    {
+     "c": 203959,
+     "module": "Mathlib.ModelTheory.Graph",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "pinned200"
+   ]
+  },
+  {
+   "name": "FormalGroup.instIsComm𝔾ₐ",
+   "why": "refused:status:not_written",
+   "constants": [
+    {
+     "c": 205397,
+     "module": "Mathlib.RingTheory.FormalGroup.Basic",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "GeneratedByTopCat.instIsGeneratedByCarrierObjTopCatGeneratedBy",
+   "why": "refused:status:not_written",
+   "constants": [
+    {
+     "c": 213327,
+     "module": "Mathlib.Topology.Convenient.Category",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "HasDerivWithinAt.clm_apply",
+   "why": "refused:target_over_lt",
+   "constants": [
+    {
+     "c": 218143,
+     "module": "Mathlib.Analysis.Calculus.Deriv.Mul",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "IsCompactOperator.clm_comp",
+   "why": "refused:target_over_lt",
+   "constants": [
+    {
+     "c": 243108,
+     "module": "Mathlib.Analysis.Normed.Operator.Compact.Basic",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "IsNonarchimedeanLocalField.instFiniteResidueFieldSubtypeMemSubringIntegerValueGroupWithZeroValuation",
+   "why": "refused:status:not_written",
+   "constants": [
+    {
+     "c": 248860,
+     "module": "Mathlib.NumberTheory.LocalField.Basic",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "pinned200"
+   ]
+  },
+  {
+   "name": "LinearIndependent.map_of_injective_injectiveₛ",
+   "why": "refused:target_over_lt",
+   "constants": [
+    {
+     "c": 314654,
+     "module": "Mathlib.LinearAlgebra.LinearIndependent.Basic",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "LinearIsometryEquiv.toContinuousLinearEquiv_mul",
+   "why": "refused:target_over_lt",
+   "constants": [
+    {
+     "c": 315201,
+     "module": "Mathlib.Analysis.Normed.Operator.LinearIsometry",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "pinned200"
+   ]
+  },
+  {
+   "name": "LinearMap.coe_toContinuousLinearMap_symm",
+   "why": "refused:target_over_lt",
+   "constants": [
+    {
+     "c": 316582,
+     "module": "Mathlib.Topology.Algebra.Module.FiniteDimension",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "pinned200"
+   ]
+  },
+  {
+   "name": "LinearMap.restrictScalarsField_apply_apply",
+   "why": "refused:target_over_lt",
+   "constants": [
+    {
+     "c": 318378,
+     "module": "Mathlib.LinearAlgebra.PerfectPairing.Restrict",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "List.Vector.mapAccumr₂_cons",
+   "why": "refused:target_over_lt",
+   "constants": [
+    {
+     "c": 321481,
+     "module": "Mathlib.Data.Vector.Basic",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "List.prod_hom₂",
+   "why": "refused:gold_unrenderable",
+   "constants": [
+    {
+     "c": 327811,
+     "module": "Mathlib.Algebra.BigOperators.Group.List.Basic",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "pinned200"
+   ]
+  },
+  {
+   "name": "Matrix.instIsScalarTowerForall",
+   "why": "refused:status:not_written",
+   "constants": [
+    {
+     "c": 345229,
+     "module": "Mathlib.LinearAlgebra.Matrix.Action",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "MeasureTheory.Lp.coeFn_tsum",
+   "why": "refused:target_over_lt",
+   "constants": [
+    {
+     "c": 353686,
+     "module": "Mathlib.MeasureTheory.Function.LpSpace.InfiniteSum",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "pinned200"
+   ]
+  },
+  {
+   "name": "MeasureTheory.StronglyMeasurable.of_subsingleton_cod",
+   "why": "refused:status:refused",
+   "constants": [
+    {
+     "c": 358011,
+     "module": "Mathlib.MeasureTheory.Function.StronglyMeasurable.Basic",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "pinned200"
+   ]
+  },
+  {
+   "name": "MeasureTheory.VectorMeasure.transpose_finsetSum_cbm",
+   "why": "refused:target_over_lt",
+   "constants": [
+    {
+     "c": 358678,
+     "module": "Mathlib.MeasureTheory.VectorMeasure.Integral",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "MeasureTheory.integral_antitoneOn_of_integrand_ae",
+   "why": "refused:target_over_lt",
+   "constants": [
+    {
+     "c": 360492,
+     "module": "Mathlib.MeasureTheory.Integral.Bochner.Basic",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "MeasureTheory.isTightMeasureSet_range_of_tendsto_limsup_inner",
+   "why": "refused:target_over_lt",
+   "constants": [
+    {
+     "c": 360827,
+     "module": "Mathlib.MeasureTheory.Measure.TightNormed",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "MeasureTheory.lintegral_comp_eq_lintegral_meas_lt_mul",
+   "why": "refused:target_over_lt",
+   "constants": [
+    {
+     "c": 360958,
+     "module": "Mathlib.MeasureTheory.Integral.Layercake",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "pinned200"
+   ]
+  },
+  {
+   "name": "Module.FinitePresentation.prod",
+   "why": "refused:status:not_written",
+   "constants": [
+    {
+     "c": 367381,
+     "module": "Mathlib.Algebra.Module.FinitePresentation",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "pinned200"
+   ]
+  },
+  {
+   "name": "Ordnode.Valid'.balanceR",
+   "why": "refused:target_over_lt",
+   "constants": [
+    {
+     "c": 409480,
+     "module": "Mathlib.Data.Ordmap.Ordset",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "pinned200"
+   ]
+  },
+  {
+   "name": "Ordnode.Valid'.node3L",
+   "why": "refused:target_over_lt",
+   "constants": [
+    {
+     "c": 409502,
+     "module": "Mathlib.Data.Ordmap.Ordset",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "Pi.instGroupFG",
+   "why": "refused:status:not_written",
+   "constants": [
+    {
+     "c": 417083,
+     "module": "Mathlib.GroupTheory.Finiteness",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "PresheafOfModules.ModuleColimit.smul_eq",
+   "why": "refused:target_over_lt",
+   "constants": [
+    {
+     "c": 428129,
+     "module": "Mathlib.Algebra.Category.ModuleCat.Presheaf.ColimitFunctor",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "ProbabilityTheory.Kernel.IsSFiniteKernel.snd",
+   "why": "refused:status:not_written",
+   "constants": [
+    {
+     "c": 430738,
+     "module": "Mathlib.Probability.Kernel.Composition.MapComap",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "ProbabilityTheory.Kernel.comap_comp_right",
+   "why": "refused:target_over_lt",
+   "constants": [
+    {
+     "c": 430816,
+     "module": "Mathlib.Probability.Kernel.Composition.MapComap",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "ProbabilityTheory.Kernel.instIsMarkovKernelSectLOfProd",
+   "why": "refused:status:not_written",
+   "constants": [
+    {
+     "c": 431256,
+     "module": "Mathlib.Probability.Kernel.Composition.MapComap",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "pinned200"
+   ]
+  },
+  {
+   "name": "ProbabilityTheory.Kernel.instIsZeroOrMarkovKernelSectROfProd",
+   "why": "refused:status:not_written",
+   "constants": [
+    {
+     "c": 431273,
+     "module": "Mathlib.Probability.Kernel.Composition.MapComap",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "pinned200"
+   ]
+  },
+  {
+   "name": "ProbabilityTheory.iCondIndepFun.condIndepFun_finsetProd_of_notMem",
+   "why": "refused:target_over_lt",
+   "constants": [
+    {
+     "c": 432492,
+     "module": "Mathlib.Probability.Independence.Conditional",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "pinned200"
+   ]
+  },
+  {
+   "name": "ProbabilityTheory.iCondIndepFun.condIndepFun_prodMk",
+   "why": "refused:target_over_lt",
+   "constants": [
+    {
+     "c": 432496,
+     "module": "Mathlib.Probability.Independence.Conditional",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "pinned200"
+   ]
+  },
+  {
+   "name": "ProbabilityTheory.iCondIndepFun.indepFun_mul_right",
+   "why": "refused:target_over_lt",
+   "constants": [
+    {
+     "c": 432510,
+     "module": "Mathlib.Probability.Independence.Conditional",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "ProbabilityTheory.iIndepFun.indepFun_prodMk₀",
+   "why": "refused:target_over_lt",
+   "constants": [
+    {
+     "c": 432619,
+     "module": "Mathlib.Probability.Independence.Basic",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "pinned200"
+   ]
+  },
+  {
+   "name": "ProperCone.mem_dual",
+   "why": "refused:target_over_lt",
+   "constants": [
+    {
+     "c": 437256,
+     "module": "Mathlib.Analysis.Convex.Cone.Dual",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "pinned200"
+   ]
+  },
+  {
+   "name": "RestrictedProduct.isUnit_of_eventually_isUnit",
+   "why": "refused:target_over_lt",
+   "constants": [
+    {
+     "c": 451743,
+     "module": "Mathlib.Topology.Algebra.RestrictedProduct.Units",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "pinned200"
+   ]
+  },
+  {
+   "name": "RootPairing.InvariantForm.apply_eq_or_of_apply_ne",
+   "why": "refused:target_over_lt",
+   "constants": [
+    {
+     "c": 456628,
+     "module": "Mathlib.LinearAlgebra.RootSystem.Finite.Lemmas",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "SFinKer.deterministic_id_map",
+   "why": "refused:gold_unrenderable",
+   "constants": [
+    {
+     "c": 457572,
+     "module": "Mathlib.Probability.Kernel.Category.SFinKer",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "SSet.instAdditiveFunctorChainComplexNatChainComplexFunctor",
+   "why": "refused:status:not_written",
+   "constants": [
+    {
+     "c": 460502,
+     "module": "Mathlib.AlgebraicTopology.SimplicialSet.Homology.Basic",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "SSet.instNonsingularToSSet",
+   "why": "refused:status:not_written",
+   "constants": [
+    {
+     "c": 460592,
+     "module": "Mathlib.AlgebraicTopology.SimplicialSet.Nonsingular",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "SemiSimplexCategory.instMono",
+   "why": "refused:status:not_written",
+   "constants": [
+    {
+     "c": 463004,
+     "module": "Mathlib.AlgebraicTopology.SimplexCategory.SemiSimplexCategory",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "Set.PiSetCoe.canLift'",
+   "why": "refused:status:not_written",
+   "constants": [
+    {
+     "c": 467586,
+     "module": "Mathlib.Data.Set.Basic",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "pinned200"
+   ]
+  },
+  {
+   "name": "Set.sep_setOf",
+   "why": "refused:status:not_written",
+   "constants": [
+    {
+     "c": 472891,
+     "module": "Mathlib.Data.Set.Basic",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "pinned200"
+   ]
+  },
+  {
+   "name": "Set.setOf_bijective",
+   "why": "refused:status:not_written",
+   "constants": [
+    {
+     "c": 472915,
+     "module": "Mathlib.Data.Set.Basic",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "pinned200"
+   ]
+  },
+  {
+   "name": "SimpleGraph.Walk.transfer_transfer",
+   "why": "refused:target_over_lt",
+   "constants": [
+    {
+     "c": 479510,
+     "module": "Mathlib.Combinatorics.SimpleGraph.Walk.Maps",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "SimplexCategory.δ₀Iter_δ",
+   "why": "refused:status:refused",
+   "constants": [
+    {
+     "c": 482023,
+     "module": "Mathlib.AlgebraicTopology.SimplexCategory.DeltaZeroIter",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "Subgroup.isUniformGroup",
+   "why": "refused:status:not_written",
+   "constants": [
+    {
+     "c": 525604,
+     "module": "Mathlib.Topology.Algebra.IsUniformGroup.Basic",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "TateCohomology.instPreservesZeroMorphismsRepCochainComplexModuleCatIntTateComplexFunctor",
+   "why": "refused:status:not_written",
+   "constants": [
+    {
+     "c": 537336,
+     "module": "Mathlib.RepresentationTheory.Homological.TateCohomology.Basic",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "TemperedDistribution.besselPotential_neg_one_lineDerivOp_eq",
+   "why": "refused:target_over_lt",
+   "constants": [
+    {
+     "c": 537383,
+     "module": "Mathlib.Analysis.Distribution.Sobolev",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "UniformConvergenceCLM.instIsSMulApply",
+   "why": "refused:status:not_written",
+   "constants": [
+    {
+     "c": 554227,
+     "module": "Mathlib.Topology.Algebra.Module.Spaces.UniformConvergenceCLM",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "Unitization.instNormOneClass",
+   "why": "refused:status:not_written",
+   "constants": [
+    {
+     "c": 556330,
+     "module": "Mathlib.Analysis.Normed.Algebra.Unitization",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "UpperHalfPlane.val_J",
+   "why": "refused:spelled_outside_reference",
+   "constants": [
+    {
+     "c": 557557,
+     "module": "Mathlib.Analysis.Complex.UpperHalfPlane.MoebiusAction",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "UpperHalfPlane.σ_eventuallyEq",
+   "why": "refused:gold_unrenderable",
+   "constants": [
+    {
+     "c": 557579,
+     "module": "Mathlib.Analysis.Complex.UpperHalfPlane.ProperAction",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "WeierstrassCurve.Affine.Point.add_of_X_ne",
+   "why": "refused:target_over_lt",
+   "constants": [
+    {
+     "c": 563388,
+     "module": "Mathlib.AlgebraicGeometry.EllipticCurve.Affine.Point",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "WeierstrassCurve.isHomogeneous_addSubMap",
+   "why": "refused:gold_unrenderable",
+   "constants": [
+    {
+     "c": 564794,
+     "module": "Mathlib.AlgebraicGeometry.EllipticCurve.Affine.AddSubMap",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "WithBot.toDual_symm_apply",
+   "why": "absent_from_database",
+   "constants": [],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "derivWithin_smul",
+   "why": "refused:target_over_lt",
+   "constants": [
+    {
+     "c": 711724,
+     "module": "Mathlib.Analysis.Calculus.Deriv.Mul",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "pinned200"
+   ]
+  },
+  {
+   "name": "egauge_univ_pi",
+   "why": "refused:target_over_lt",
+   "constants": [
+    {
+     "c": 713416,
+     "module": "Mathlib.Analysis.Convex.EGauge",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "groupCohomology.mono_map_0_of_mono",
+   "why": "refused:status:not_written",
+   "constants": [
+    {
+     "c": 717719,
+     "module": "Mathlib.RepresentationTheory.Homological.GroupCohomology.Functoriality",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "intervalIntegral.integral_congr_ae'",
+   "why": "refused:target_over_lt",
+   "constants": [
+    {
+     "c": 727051,
+     "module": "Mathlib.MeasureTheory.Integral.IntervalIntegral.Basic",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "intervalIntegral.integral_interval_add_interval_comm",
+   "why": "refused:target_over_lt",
+   "constants": [
+    {
+     "c": 727116,
+     "module": "Mathlib.MeasureTheory.Integral.IntervalIntegral.Basic",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  },
+  {
+   "name": "liminf_finset_inf",
+   "why": "refused:target_over_lt",
+   "constants": [
+    {
+     "c": 731705,
+     "module": "Mathlib.Order.LiminfLimsup",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "pinned200"
+   ]
+  },
+  {
+   "name": "linearIndependent_sum",
+   "why": "refused:proof_over_ly",
+   "constants": [
+    {
+     "c": 731925,
+     "module": "Mathlib.LinearAlgebra.LinearIndependent.Basic",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "pinned200"
+   ]
+  },
+  {
+   "name": "setOf_riemannianEDist_lt_subset_nhds'",
+   "why": "refused:status:not_written",
+   "constants": [
+    {
+     "c": 742498,
+     "module": "Mathlib.Geometry.Manifold.Riemannian.Basic",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "pinned200"
+   ]
+  },
+  {
+   "name": "topDualPairing_isContPerfPair",
+   "why": "refused:status:not_written",
+   "constants": [
+    {
+     "c": 746807,
+     "module": "Mathlib.Topology.Algebra.Module.TopDualPairing",
+     "kind": "thm"
+    }
+   ],
+   "populations": [
+    "heldout600"
+   ]
+  }
+ ]
+}

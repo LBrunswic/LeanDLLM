@@ -1,0 +1,486 @@
+{
+ "n_renders": 358070,
+ "row_status": {
+  "ok": 185361,
+  "not_written": 67276,
+  "refused": 1463,
+  "elab_failed": 61
+ },
+ "stmt_forms": {
+  "ok|stmt": 185361,
+  "not_written|sig": 67199,
+  "refused|stmt": 1453,
+  "elab_failed|None": 61,
+  "refused|None": 10,
+  "not_written|None": 77
+ },
+ "summary": {
+  "A_excess_occ|other:sig": 2383,
+  "A_excess_occ|stmt:not_written": 69,
+  "A_excess_occ|stmt:ok": 492,
+  "A_excess_occ|stmt:refused": 7,
+  "A_occ_dup|other:sig": 2377,
+  "A_occ_dup|stmt:not_written": 58,
+  "A_occ_dup|stmt:ok": 237,
+  "A_occ_dup|stmt:refused": 4,
+  "A_occ_front|stmt:not_written": 11,
+  "A_occ_front|stmt:ok": 251,
+  "A_occ_front|stmt:refused": 3,
+  "A_occ_nohead|other:sig": 6,
+  "A_occ_nohead|stmt:ok": 4,
+  "A_renders_dup|other:sig": 593,
+  "A_renders_dup|stmt:not_written": 48,
+  "A_renders_dup|stmt:ok": 192,
+  "A_renders_dup|stmt:refused": 4,
+  "A_renders_front|stmt:not_written": 8,
+  "A_renders_front|stmt:ok": 156,
+  "A_renders_front|stmt:refused": 2,
+  "A_renders_nohead|other:sig": 6,
+  "A_renders_nohead|stmt:ok": 2,
+  "A_renders|other:sig": 599,
+  "A_renders|stmt:not_written": 56,
+  "A_renders|stmt:ok": 350,
+  "A_renders|stmt:refused": 6,
+  "B_front_occ|other:sig": 51,
+  "B_front_occ|stmt:not_written": 98,
+  "B_front_occ|stmt:ok": 1087,
+  "B_front_occ|stmt:refused": 5,
+  "B_front_renders|other:sig": 22,
+  "B_front_renders|stmt:not_written": 47,
+  "B_front_renders|stmt:ok": 550,
+  "B_front_renders|stmt:refused": 3,
+  "renders|other:sig": 104048,
+  "renders|other:stmt": 9,
+  "renders|stmt:not_written": 67199,
+  "renders|stmt:ok": 185361,
+  "renders|stmt:refused": 1453
+ },
+ "methodB_tokens": {
+  "other:sig|const_global": 7377,
+  "other:sig|const_type": 2367,
+  "other:sig|front": 51,
+  "other:sig|kw": 232495,
+  "other:sig|local": 2577,
+  "other:sig|named_arg": 26920,
+  "other:sig|other": 4109,
+  "other:sig|univ": 185845,
+  "other:stmt|kw": 9,
+  "other:stmt|univ": 9,
+  "stmt:not_written|const_global": 24,
+  "stmt:not_written|const_type": 69,
+  "stmt:not_written|front": 84,
+  "stmt:not_written|kw": 233121,
+  "stmt:not_written|local": 1169,
+  "stmt:not_written|named_arg": 25114,
+  "stmt:not_written|other": 1127,
+  "stmt:not_written|univ": 140777,
+  "stmt:ok|const_global": 160,
+  "stmt:ok|const_type": 489,
+  "stmt:ok|front": 789,
+  "stmt:ok|kw": 398499,
+  "stmt:ok|local": 2770,
+  "stmt:ok|named_arg": 41993,
+  "stmt:ok|other": 2437,
+  "stmt:ok|univ": 325437,
+  "stmt:refused|const_type": 7,
+  "stmt:refused|front": 2,
+  "stmt:refused|kw": 5611,
+  "stmt:refused|local": 29,
+  "stmt:refused|named_arg": 787,
+  "stmt:refused|other": 173,
+  "stmt:refused|univ": 3483
+ },
+ "methodB_other_top": [
+  [
+   "cat_disch",
+   2482
+  ],
+  [
+   "lia",
+   1023
+  ],
+  [
+   "infer_instance",
+   429
+  ],
+  [
+   "cfc_tac",
+   394
+  ],
+  [
+   "Gal",
+   351
+  ],
+  [
+   "MDiffAt",
+   310
+  ],
+  [
+   "isBoundedDefault",
+   197
+  ],
+  [
+   "cfc_cont_tac",
+   181
+  ],
+  [
+   "MDiff",
+   174
+  ],
+  [
+   "𝔼",
+   170
+  ],
+  [
+   "fun_prop",
+   159
+  ],
+  [
+   "first",
+   142
+  ],
+  [
+   "intros",
+   124
+  ],
+  [
+   "volume_tac",
+   119
+  ],
+  [
+   "exact",
+   119
+  ],
+  [
+   "v",
+   108
+  ],
+  [
+   "aesop_mat",
+   107
+  ],
+  [
+   "aesop",
+   104
+  ],
+  [
+   "toFinite_tac",
+   93
+  ],
+  [
+   "cfc_zero_tac",
+   79
+  ],
+  [
+   "bif",
+   67
+  ],
+  [
+   "grind",
+   66
+  ],
+  [
+   "intro",
+   57
+  ],
+  [
+   "simp",
+   51
+  ],
+  [
+   "dsimp",
+   50
+  ],
+  [
+   "a",
+   49
+  ],
+  [
+   "tactic",
+   49
+  ],
+  [
+   "eta_expand",
+   48
+  ],
+  [
+   "skip",
+   48
+  ],
+  [
+   "omega",
+   46
+  ],
+  [
+   "extract_lets",
+   44
+  ],
+  [
+   "ext",
+   40
+  ],
+  [
+   "rintroPat",
+   31
+  ],
+  [
+   "Q",
+   31
+  ],
+  [
+   "b",
+   28
+  ],
+  [
+   "bddDefault",
+   25
+  ],
+  [
+   "rfl_cat",
+   24
+  ],
+  [
+   "fail",
+   20
+  ],
+  [
+   "assumption",
+   20
+  ],
+  [
+   "valid",
+   15
+  ],
+  [
+   "with_reducible",
+   13
+  ],
+  [
+   "x",
+   13
+  ],
+  [
+   "n",
+   12
+  ],
+  [
+   "trunc",
+   11
+  ],
+  [
+   "aesop_cat",
+   10
+  ],
+  [
+   "ident",
+   8
+  ],
+  [
+   "toPreorderArgs",
+   8
+  ],
+  [
+   "x_scmdb3",
+   8
+  ],
+  [
+   "x_scmdb6",
+   8
+  ],
+  [
+   "apply",
+   6
+  ],
+  [
+   "command",
+   6
+  ],
+  [
+   "uniqueDiffWithinAt_Ici_Iic_univ",
+   6
+  ],
+  [
+   "q",
+   5
+  ],
+  [
+   "c",
+   4
+  ],
+  [
+   "_root_.Std.IsLinearOrder.of_ord.toIsPartialOrder",
+   4
+  ],
+  [
+   "_root_.Std.IsLinearPreorder.of_ord.toIsPreorder",
+   4
+  ],
+  [
+   "compareOfLessAndEq_rfl",
+   3
+  ],
+  [
+   "hv",
+   3
+  ],
+  [
+   "hf",
+   3
+  ],
+  [
+   "term",
+   3
+  ],
+  [
+   "nomatch",
+   2
+  ],
+  [
+   "apply_gmonoid_gnpowRec_zero_tac",
+   2
+  ],
+  [
+   "apply_gmonoid_gnpowRec_succ_tac",
+   2
+  ],
+  [
+   "i",
+   2
+  ],
+  [
+   "image_nonempty.mpr",
+   2
+  ],
+  [
+   "h.imp",
+   2
+  ],
+  [
+   "u",
+   2
+  ],
+  [
+   "num",
+   2
+  ],
+  [
+   "p",
+   2
+  ],
+  [
+   "x_scmdb18",
+   2
+  ],
+  [
+   "inst_scmdb0",
+   2
+  ],
+  [
+   "restrict_tac",
+   2
+  ],
+  [
+   "hw",
+   1
+  ],
+  [
+   "hg",
+   1
+  ],
+  [
+   "conv",
+   1
+  ],
+  [
+   "x1",
+   1
+  ],
+  [
+   "x2",
+   1
+  ],
+  [
+   "translateReorder",
+   1
+  ],
+  [
+   "neg_range'",
+   1
+  ],
+  [
+   "use_finite_instance",
+   1
+  ]
+ ],
+ "front_tokens": [
+  [
+   "MDiffAt[",
+   257
+  ],
+  [
+   "mfderiv%",
+   139
+  ],
+  [
+   "T%",
+   130
+  ],
+  [
+   "MDiff[",
+   124
+  ],
+  [
+   "mfderiv[",
+   114
+  ],
+  [
+   "HasMFDerivAt[",
+   82
+  ],
+  [
+   "UniqueMDiffAt[",
+   79
+  ],
+  [
+   "d%",
+   55
+  ],
+  [
+   "UniqueMDiff[",
+   53
+  ],
+  [
+   "HasMFDerivAt%",
+   50
+  ],
+  [
+   "Continuous[",
+   45
+  ],
+  [
+   "IsOpen[",
+   43
+  ],
+  [
+   "d[",
+   41
+  ],
+  [
+   "IsClosed[",
+   13
+  ],
+  [
+   "decl_name%",
+   9
+  ],
+  [
+   "delta%",
+   4
+  ],
+  [
+   "closure[",
+   3
+  ]
+ ],
+ "wall_s": 224.4
+}

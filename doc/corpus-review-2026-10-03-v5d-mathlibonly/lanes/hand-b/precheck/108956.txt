@@ -1,0 +1,14 @@
+# row 108956  IsDedekindDomain.inf_pow_eq_prod_of_prime  [ok / alpha]  module Mathlib.RingTheory.DedekindDomain.Ideal.Lemmas
+CHECK record: {"const": 244340, "err": "", "raw": "", "status": "alpha", "t": "check"}
+RENDER record form=stmt level=0 status=alpha tries=[[0, 'alpha']] err=''
+STMT len=285 ↑=0 @=0 ⋯=0 ✝=0 sorry=False «=0 _scmdb=False
+STMT-UNCOVERED identifiers: []
+ALIGN src_lines=7 proof_lines=7 shifted_lines=0 renames={'s': 'x₂', 'i': 'x₁₀', 'f': 'x₃', 'e': 'x₄', 'hi': 'h₂', 'j': 'x₁₁', 'hj': 'h₃', 'hij': 'h₄', 'prime': 'h₀', 'coprime': 'h₁'}
+  renames not in `renamed` (header parameters): {'s': 'x₂', 'f': 'x₃', 'e': 'x₄', 'prime': 'h₀', 'coprime': 'h₁'}
+  whitespace-only lines in proof: 0
+PROOF-UNCOVERED identifiers (0):
+OCC-NAME flagged (3) of 12 const occs:
+   159-162 'mpr' -> Iff.mpr  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'sCoprime_iff_sup_eq.mpr (pow_sup_pow_eq_top'»
+   274-281 'ne_zero' -> Prime.ne_zero  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'₁₀ h₂)) (h₀ x₁₀ h₂).ne_zero)\n    (IsPrime.isMax'»
+   349-356 'ne_zero' -> Prime.ne_zero  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'₁₁ h₃)) (h₀ x₁₁ h₃).ne_zero)\n    (h₁ x₁₀ h₂ x₁₁'»
+PREMISES 10; named by a proof occurrence 8; not named in the text: ['Eq.refl', 'congrArg']

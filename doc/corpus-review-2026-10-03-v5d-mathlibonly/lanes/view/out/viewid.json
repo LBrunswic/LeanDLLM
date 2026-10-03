@@ -1,0 +1,10 @@
+{
+ "manifest_view_id": "f73df992c02b3ff376b5cc3237465c04784efe30f367edc5287fc425382ed760",
+ "recomputed_patched_tree": "f73df992c02b3ff376b5cc3237465c04784efe30f367edc5287fc425382ed760",
+ "equal": true,
+ "recomputed_with_patch_reversed": "24c2a2e3dae83072c59a29912e215db72b734648290fe3d22132fd3160eefc16",
+ "equal_unpatched": false,
+ "patch_reverse_rc": 1,
+ "source_py_reverted": true,
+ "patch_msgs": ":\n--------------------------\n|diff --git a/tests/unit/test_view_source.py b/tests/unit/test_view_source.py\n|index b02c933..09cb23d 100644\n|--- a/tests/unit/test_view_source.py\n|+++ b/tests/unit/test_view_source.py\n--------------------------\nNo file to patch.  Skipping patch.\n1 out of 1 hunk ignored\n"
+}

@@ -1,0 +1,177 @@
+{
+ "ok_rows": 185361,
+ "served_flags": {
+  "L0_clean_short": 153214,
+  "named": 16092,
+  "any": 31847,
+  "nothead": 20000,
+  "univ": 24134,
+  "scmdb": 4485,
+  "at": 2828,
+  "auxname": 1366,
+  "internal_spans": 1366
+ },
+ "served_flag_share": {
+  "L0_clean_short": 0.8266,
+  "named": 0.0868,
+  "any": 0.1718,
+  "nothead": 0.1079,
+  "univ": 0.1302,
+  "scmdb": 0.0242,
+  "at": 0.0153,
+  "auxname": 0.0074,
+  "internal_spans": 0.0074
+ },
+ "local_name_reuse": {
+  "sig|canonical": 462,
+  "stmt|scmdb_only": 1725,
+  "sig|scmdb_only": 2220,
+  "stmt|canonical": 567
+ },
+ "canonical_reuse_examples": [
+  [
+   235,
+   "sig",
+   1,
+   [
+    "x₁₀",
+    "x₁₁",
+    "h₁"
+   ],
+   "{x₀ : Type u} {x₁ : x₀ → Type v} [DecidableEq x₀]\n  {x₂ : AList x₁ → Sort u_1} (x₃ : x₂ ∅)\n  (x₄ :\n    (x₅ : x₀) →\n      (x₆ : x₁ x₅) → (x₇ : AList x₁) → ¬x₅ ∈ x₇ → x₂ x₇ → x₂ (AList.insert (β := x₁) x₅ x₆ x₇))\n  (x₈ : AList x₁) :\n  AList.insertRec (β := x₁) (C := x₂) x₃ x₄ x₈ =\n    match x₈ with\n    | { entries := [], nodupKeys := h₀ } => x₃\n    | { entries := x₁₀ :: x₁₁, nodupKeys := h₁ } =>\n   "
+  ],
+  [
+   5205,
+   "sig",
+   0,
+   [
+    "x₄",
+    "x₅"
+   ],
+   "(x₀ : Type u_2) (x₁ : Type u_3) [Mul x₀] [Mul x₁]\n  (x₂ : Additive x₀ × Additive x₁) :\n  (AddEquiv.symm (AddEquiv.prodAdditive x₀ x₁)) x₂ =\n    match x₂ with\n    | (x₄, x₅) => Additive.ofMul (Additive.toMul x₄, Additive.toMul x₅)"
+  ],
+  [
+   8859,
+   "sig",
+   0,
+   [
+    "x₆",
+    "x₇"
+   ],
+   "{x₀ : Type u_1} {x₁ : Type u_2}\n  {x₂ : Type u_3} [AddGroup x₀] [Fintype x₀] [AddMonoid x₁] [DecidableEq x₁] [FunLike x₂ x₀ x₁]\n  [AddMonoidHomClass x₂ x₀ x₁] (x₃ : x₂) {x₄ x₅ : x₁} (h₀ : x₄ ∈ Set.range ⇑x₃)\n  (h₁ : x₅ ∈ Set.range ⇑x₃) :\n  Finset.card {x₆ : x₀ | x₃ x₆ = x₄} = Finset.card {x₇ : x₀ | x₃ x₇ = x₅}"
+  ],
+  [
+   11236,
+   "sig",
+   3,
+   [
+    "x₈"
+   ],
+   "{x₀ : Type u_1} [AddGroup.{u_1} x₀]\n  {x₁ : Type u_2} {x₂ : x₁ → AddSubgroup.{u_1} x₀} {x₃ : x₁ → x₀} {x₄ : Finset.{u_2} x₁}\n  (h₀ :\n    Eq.{u_1 + 1} (α := Set.{u_1} x₀)\n      (⋃ (x₅ : x₁),\n        ⋃ (_ : Membership.mem.{u_2, u_2} x₄ x₅),\n          HVAdd.hVAdd.{u_1, u_1, u_1} (x₃ x₅) (↑(x₂ x₅) : Set.{u_1} x₀))\n      Set.univ.{u_1})\n  [DecidableEq.{u_1 + 1} (AddSubgroup.{u_1} x₀)] (x₆ : x₁) (h₂ : M"
+  ],
+  [
+   11597,
+   "sig",
+   3,
+   [
+    "x₇"
+   ],
+   "{x₀ : Type u_1} [AddGroup.{u_1} x₀]\n  {x₁ : Type u_2} {x₂ : x₁ → AddSubgroup.{u_1} x₀} {x₃ : x₁ → x₀} {x₄ : Finset.{u_2} x₁}\n  (h₀ :\n    Eq.{u_1 + 1} (α := Set.{u_1} x₀)\n      (⋃ (x₅ : x₁),\n        ⋃ (_ : Membership.mem.{u_2, u_2} x₄ x₅),\n          HVAdd.hVAdd.{u_1, u_1, u_1} (x₃ x₅) (↑(x₂ x₅) : Set.{u_1} x₀))\n      Set.univ.{u_1})\n  [DecidablePred.{u_1 + 1} (α := AddSubgroup.{u_1} x₀) AddSubgroup"
+  ],
+  [
+   11598,
+   "sig",
+   3,
+   [
+    "x₇",
+    "x₁₀"
+   ],
+   "{x₀ : Type u_1} [AddGroup.{u_1} x₀]\n  {x₁ : Type u_2} {x₂ : x₁ → AddSubgroup.{u_1} x₀} {x₃ : x₁ → x₀} {x₄ : Finset.{u_2} x₁}\n  (h₀ :\n    Eq.{u_1 + 1} (α := Set.{u_1} x₀)\n      (⋃ (x₅ : x₁),\n        ⋃ (_ : Membership.mem.{u_2, u_2} x₄ x₅),\n          HVAdd.hVAdd.{u_1, u_1, u_1} (x₃ x₅) (↑(x₂ x₅) : Set.{u_1} x₀))\n      Set.univ.{u_1})\n  [DecidablePred.{u_1 + 1} (α := AddSubgroup.{u_1} x₀) AddSubgroup"
+  ],
+  [
+   12027,
+   "sig",
+   3,
+   [
+    "x₇"
+   ],
+   "{x₀ : Type u_1}\n  [AddGroup.{u_1} x₀] {x₁ : Type u_2} {x₂ : x₁ → AddSubgroup.{u_1} x₀} {x₃ : x₁ → x₀}\n  {x₄ : Finset.{u_2} x₁}\n  (h₀ :\n    Eq.{u_1 + 1} (α := Set.{u_1} x₀)\n      (⋃ (x₅ : x₁),\n        ⋃ (_ : Membership.mem.{u_2, u_2} x₄ x₅),\n          HVAdd.hVAdd.{u_1, u_1, u_1} (x₃ x₅) (↑(x₂ x₅) : Set.{u_1} x₀))\n      Set.univ.{u_1})\n  [DecidablePred.{u_1 + 1} (α := AddSubgroup.{u_1} x₀) AddSubgro"
+  ],
+  [
+   12358,
+   "sig",
+   0,
+   [
+    "x₅"
+   ],
+   "(x₀ : Type u_2) [AddGroup x₀] (x₁ : ℕ) :\n  AddSubgroup.upperCentralSeriesAux x₀ x₁ =\n    match x₁ with\n    | 0 => ⟨⊥, AddSubgroup.upperCentralSeriesAux._proof_1 x₀⟩\n    | Nat.succ x₅ =>\n      let x₆ : (x₇ : AddSubgroup x₀) ×' AddSubgroup.Characteristic x₇ :=\n        AddSubgroup.upperCentralSeriesAux x₀ x₅;\n      have h₀ : AddSubgroup.Characteristic (PSigma.fst x₆) :=\n        AddSubgroup.upperCentr"
+  ],
+  [
+   12701,
+   "sig",
+   0,
+   [
+    "h₃",
+    "h₄"
+   ],
+   "{x₀ : Type u_1} [AddCommMonoid x₀]\n  {x₁ : AddSubmonoid x₀} {x₂ : Type u_2} [AddCommMonoid x₂]\n  (x₃ : AddSubmonoid.LocalizationMap x₁ x₂) :\n  AddSubmonoid.LocalizationMap.ofAddEquivOfDom x₃\n      (have h₀ : AddSubmonoid.map (AddEquiv.toAddMonoidHom (AddEquiv.refl x₀)) x₁ = x₁ :=\n        AddSubmonoid.ext fun (x₄ : x₀) ↦\n          {\n            mp := fun (h₁ : x₄ ∈ AddSubmonoid.map (AddEquiv.toAddM"
+  ],
+  [
+   21305,
+   "stmt",
+   0,
+   [
+    "x₆"
+   ],
+   "{x₀ : Type u_1} {x₁ : Type u_2}\n  [NormedAddCommGroup x₀] [InnerProductSpace ℝ x₀] [MetricSpace x₁] [NormedAddTorsor x₀ x₁] {x₂ : ℕ}\n  [NeZero x₂] (x₃ : Affine.Simplex ℝ x₁ x₂) (x₄ : Fin (x₂ + 1)) :\n  (Affine.Simplex.height x₃ x₄)⁻¹ =\n    ∑ x₆ : Fin (x₂ + 1) with x₆ ≠ x₄,\n      -(⟪Affine.Simplex.points x₃ x₄ -ᵥ Affine.Simplex.altitudeFoot x₃ x₄,\n              Affine.Simplex.points x₃ x₆ -ᵥ Affine."
+  ],
+  [
+   21306,
+   "stmt",
+   0,
+   [
+    "x₆"
+   ],
+   "{x₀ : Type u_1} {x₁ : Type u_2}\n  [NormedAddCommGroup x₀] [InnerProductSpace ℝ x₀] [MetricSpace x₁] [NormedAddTorsor x₀ x₁] {x₂ : ℕ}\n  [NeZero x₂] (x₃ : Affine.Simplex ℝ x₁ x₂) [Nat.AtLeastTwo x₂] (x₄ : Fin (x₂ + 1)) :\n  (Affine.Simplex.height x₃ x₄)⁻¹ <\n    ∑ x₆ : Fin (x₂ + 1) with x₆ ≠ x₄, (Affine.Simplex.height x₃ x₆)⁻¹"
+  ],
+  [
+   31347,
+   "sig",
+   1,
+   [
+    "x₄",
+    "x₅"
+   ],
+   "{x₀ : AlgebraicGeometry.Scheme.{u}}\n  (x₁ : AlgebraicGeometry.Scheme.OpenCover x₀)\n  (x₂ :\n    CategoryTheory.PreZeroHypercover.I₀\n        (CategoryTheory.Precoverage.ZeroHypercover.toPreZeroHypercover x₁) ×\n      CategoryTheory.PreZeroHypercover.I₀\n        (CategoryTheory.Precoverage.ZeroHypercover.toPreZeroHypercover x₁)) :\n  CategoryTheory.GlueData.V\n      (AlgebraicGeometry.Scheme.GlueData.toG"
+  ],
+  [
+   32644,
+   "sig",
+   0,
+   [
+    "x₈",
+    "x₉"
+   ],
+   "{x₀ : CategoryTheory.Sheaf AlgebraicGeometry.Scheme.zariskiTopology (Type u)} {x₁ : Type u}\n  {x₂ : x₁ → AlgebraicGeometry.Scheme}\n  {x₃ :\n    (x₄ : x₁) →\n      CategoryTheory.Functor.obj CategoryTheory.yoneda (x₂ x₄) ⟶\n        CategoryTheory.ObjectProperty.FullSubcategory.obj x₀}\n  (h₀ :\n    ∀ (x₅ : x₁), CategoryTheory.MorphismProperty.presheaf AlgebraicGeometry.IsOpenImmersion (x₃ x₅))\n  (x₆ : x"
+  ],
+  [
+   33447,
+   "sig",
+   0,
+   [
+    "x₉",
+    "x₁₀"
+   ],
+   "{x₀ x₁ x₂ : AlgebraicGeometry.Scheme}\n  (x₃ : AlgebraicGeometry.Scheme.OpenCover x₀) (x₄ : x₀ ⟶ x₂) (x₅ : x₁ ⟶ x₂)\n  [∀\n      (x₆ :\n        CategoryTheory.PreZeroHypercover.I₀\n          (CategoryTheory.Precoverage.ZeroHypercover.toPreZeroHypercover x₃)),\n      CategoryTheory.Limits.HasPullback\n        (CategoryTheory.PreZeroHypercover.f\n            (CategoryTheory.Precoverage.ZeroHypercover.toPreZ"
+  ],
+  [
+   36996,
+   "stmt",
+   2,
+   [
+    "x₅"
+   ],
+   "{x₀ : Type u_1}\n  [CategoryTheory.Category.{v_1, u_1} x₀] [CategoryTheory.Preadditive.{v_1, u_1} x₀]\n  {x₁ : CategoryTheory.SimplicialObject.{v_1, u_1} x₀} (x₂ x₃ : ℕ) :\n  Eq.{v_1 + 1} (α :=\n    Quiver.Hom.{v_1, u_1}\n      (HomologicalComplex.X.{v_1, u_1, 0}\n        (AlgebraicTopology.AlternatingFaceMapComplex.obj.{v_1, u_1} x₁) (HAdd.hAdd.{0, 0, 0} x₂ 1))\n      (HomologicalComplex.X.{v_1, u_1, 0}"
+  ]
+ ]
+}

@@ -1,0 +1,17 @@
+# row 234781  hasFPowerSeriesOnBall_inverse_one_add  [ok / alpha]  module Mathlib.Analysis.Analytic.Constructions
+CHECK record: {"const": 718828, "err": "", "raw": "", "status": "alpha", "t": "check"}
+RENDER record form=stmt level=0 status=alpha tries=[[0, 'alpha']] err=''
+STMT len=238 ↑=0 @=0 ⋯=0 ✝=0 sorry=False «=0 _scmdb=False
+STMT-UNCOVERED identifiers: ['u_7']
+ALIGN src_lines=9 proof_lines=9 shifted_lines=0 renames={'x': 'x₃', '𝕜': 'x₀', 'A': 'x₁'}
+  renames not in `renamed` (header parameters): {'𝕜': 'x₀', 'A': 'x₁'}
+  whitespace-only lines in proof: 0
+PROOF-UNCOVERED identifiers (2):
+   _@372  «.compContinuousLinearMap _ (r := 1)⏎  · simp [← ofR»
+   r@375  «mpContinuousLinearMap _ (r := 1)⏎  · simp [← ofReal»
+OCC-NAME flagged (3) of 12 const occs:
+   122-188 '(fun x₃ ↦ Ring.inverse (1 - x₃)) ∘ (-ContinuousLinearMap.id x₀ x₁)' -> Function.comp  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«'FPowerSeriesOnBall ((fun x₃ ↦ Ring.inverse (1 - x₃)) ∘ (-ContinuousLinearMap.id x₀ x₁))\n    ((formalMultil'»
+   237-260 'compContinuousLinearMap' -> FormalMultilinearSeries.compContinuousLinearMap  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'es_geometric x₀ x₁).compContinuousLinearMap (-ContinuousLinearM'»
+   88-301 'convert_to HasFPowerSeriesOnBall ((fun x₃ ↦ Ring.inverse (1 - x₃)) ∘ (-ContinuousLinearMap.id x₀ x₁))\n    ((formalMultilinearSeries_geometric x₀ x₁).compContinuousLinearMap (-ContinuousLinearMap.id x₀ x₁))\n    0 1' -> id  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«'ometric_comp_neg]\n  convert_to HasFPowerSeriesOnBall ((fun x₃ ↦ Ring.inverse (1 - x₃)) ∘ (-ContinuousLinearMap.id x₀ x₁))\n    ((formalMultilinearSeries_geometric x₀ x₁).compContinuousLinearMap (-ContinuousLinearMap.id x₀ x₁))\n    0 1\n  · ext; simp\n  con'»
+OVERLAPPING const occ spans: [((88, 301, 'id'), (99, 120, 'HasFPowerSeriesOnBall')), ((122, 188, 'Function.comp'), (132, 144, 'Ring.inverse'))]
+PREMISES 23; named by a proof occurrence 4; not named in the text: ['ContinuousLinearMap.norm_id', 'ENNReal.ofReal_one', 'Eq.refl', 'Eq.symm', 'Eq.trans', 'FunLike.coe_neg', 'HEq.refl', 'congrArg', "congrFun'", 'div_one', 'eq_of_heq', 'eq_self', 'funext', 'heq_of_eq', 'neg_apply', 'neg_zero', 'norm_neg', 'of_eq_true', 'sub_neg_eq_add']

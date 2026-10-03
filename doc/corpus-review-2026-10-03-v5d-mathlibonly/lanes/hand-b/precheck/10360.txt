@@ -1,0 +1,14 @@
+# row 10360  Algebra.TensorProduct.comm_toLinearEquiv  [refused / mismatch]  module Mathlib.RingTheory.TensorProduct.Maps
+CHECK record: {"const": 27149, "err": "AlgEquiv.{uR, max uA uB, max uA uB}  ≠  LinearEquiv.{uR, uR, max uA uB, max uA uB} #7 #7 #4.1 #4.1 (RingHom.id.{uR} #7 (Semiring.toNonAssocSemiring.{uR} #7 #4.1)) (RingHom.id.{uR} #7 (Semiring.toNonAssocSemiring.{uR} #7 #4.1))", "raw": "mismatch", "status": "mismatch", "t": "check", "tags": []}
+RENDER record form=stmt level=0 status=defeq_inst tries=[[0, 'defeq_inst']] err=''
+  render text: (x₀ : Type uR) (x₁ : Type uA) (x₂ : Type uB)
+  [CommSemiring x₀] [Semiring x₁] [Algebra x₀ x₁] [Semiring x₂] [Algebra x₀ x₂] :
+  ↑(Algebra.TensorProduct.comm x₀ x₁ x₂) = TensorProduct.comm x₀ x₁ x₂
+STMT len=197 ↑=1 @=0 ⋯=0 ✝=0 sorry=False «=0 _scmdb=False
+STMT-UNCOVERED identifiers: ['uR', 'uA', 'uB']
+ALIGN src_lines=1 proof_lines=1 shifted_lines=0 renames={}
+  renames not in `renamed` (header parameters): {}
+  whitespace-only lines in proof: 0
+PROOF-UNCOVERED identifiers (0):
+OCC-NAME flagged (0) of 1 const occs:
+PREMISES 1; named by a proof occurrence 1; not named in the text: []

@@ -1,0 +1,78 @@
+[     6s] v5d-ml rows 254161 private/module mismatches 0
+[     8s] exclusions 185788 {'AUX_OF_PARENT': 174984, 'GENERATED': 10804} dup v5d keys 0
+[     8s] v5c mathlib rows 193253 distinct keys 193253 dup keys 0
+[     9s] pairs 193195 v5c unmatched 58
+[    10s] v5c records index: mathlib decl keys 245961 mathlib module lines 8173 not ok 0
+{
+ "v5c": {
+  "corpus_id": "d8edcd7502f2560e53864e5f8ea995408613d3b739ee253490532574cb0e2386",
+  "mathlib_rows": 193253,
+  "distinct_keys": 193253,
+  "dup_keys": 0,
+  "dup_key_examples": []
+ },
+ "v5d_ml": {
+  "database_id": "258bae4d0f4e1d057e86bbacedf579c0f75c05ba05e2ff64134e086686c11316",
+  "rows": 254161,
+  "status": {
+   "ok": 185361,
+   "not_written": 67276,
+   "refused": 1463,
+   "elab_failed": 61
+  },
+  "dup_keys": 0,
+  "dup_key_examples": [],
+  "private_rows": 2230,
+  "private_module_mismatch": 0,
+  "exclusions": {
+   "AUX_OF_PARENT": 174984,
+   "GENERATED": 10804
+  }
+ },
+ "pairs": 193195,
+ "pairs_by_v5d_status": {
+  "ok|alpha": 146959,
+  "ok|alpha_univ": 16311,
+  "not_written|None": 13722,
+  "ok|alpha_norm": 6598,
+  "ok|defeq_inst": 6329,
+  "ok|exact": 1841,
+  "refused|elab_error": 912,
+  "refused|uses_local_notation": 229,
+  "refused|no_render": 146,
+  "refused|aux_proof_not_standalone": 105,
+  "ok|alpha_aux": 32,
+  "refused|no_split": 10,
+  "refused|mismatch": 1
+ },
+ "pairs_by_v5d_status_coarse": {
+  "ok": 178070,
+  "refused": 1403,
+  "not_written": 13722
+ },
+ "v5c_unmatched": 58,
+ "v5c_unmatched_by_reason_keyword": {
+  "not_a_v5d_row_or_exclusion|instance": 54,
+  "v5d_row_in_other_module|instance": 4
+ },
+ "v5d_unmatched": 60966,
+ "v5d_unmatched_by_reason": {
+  "v5d_not_written(attribute twin)|-|": 50280,
+  "module_absent_from_v5c_records|ok|": 5882,
+  "v5d_not_written(attribute twin)|-|instance": 3274,
+  "decl_absent_from_v5c_records|ok|": 519,
+  "in_v5c_records_but_no_row:thm:lemma|ok|": 417,
+  "in_v5c_records_but_no_row:thm:theorem|ok|": 381,
+  "module_ok_in_records_but_no_v5c_row|ok|": 90,
+  "module_ok_in_records_but_no_v5c_row|elab_failed|": 60,
+  "module_absent_from_v5c_records|refused|": 36,
+  "in_v5c_records_but_no_row:thm:lemma|refused|": 11,
+  "in_v5c_records_but_no_row:thm:theorem|refused|": 10,
+  "decl_absent_from_v5c_records|refused|": 2,
+  "module_ok_in_records_but_no_v5c_row|refused|": 1,
+  "module_ok_in_records_but_no_v5c_row|elab_failed|instance": 1,
+  "in_v5c_records_but_no_row:thm:instance|ok|instance": 1,
+  "in_v5c_records_but_no_row:thm:theorem|ok|instance": 1
+ },
+ "elapsed_s": 10.4
+}

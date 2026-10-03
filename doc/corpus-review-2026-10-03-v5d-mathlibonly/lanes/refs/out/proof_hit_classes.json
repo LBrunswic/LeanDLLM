@@ -1,0 +1,1603 @@
+{
+ "counts": {
+  "UNRECORDED|case_tag": 22,
+  "UNRECORDED|local_fvar": 12,
+  "UNRECORDED|open_namespace": 4,
+  "UNRECORDED|other": 1,
+  "UNRECORDED|pct_notation": 17,
+  "UNRECORDED|tactic_word": 4,
+  "UNRECORDED|universe": 12,
+  "UNRECORDED|where_aux": 2,
+  "aesop_rule|shape:aesop_rule": 6,
+  "by_ascription|shape:by_ascription": 1,
+  "notation_front|shape:notation_front:bracket": 39
+ },
+ "hits": [
+  {
+   "row": 123286,
+   "module": "Mathlib.Algebra.Order.BigOperators.Group.List",
+   "name": "List.single_le_prod",
+   "token": "cons.left",
+   "constant": "List.cons",
+   "start": 98,
+   "shape": null,
+   "class": "case_tag",
+   "line": "case cons.left => exact le_mul_of_one_le_right' (one_le_prod_of_one_le h₀.2)",
+   "occ_at": []
+  },
+  {
+   "row": 123286,
+   "module": "Mathlib.Algebra.Order.BigOperators.Group.List",
+   "name": "List.single_le_prod",
+   "token": "cons.right",
+   "constant": "List.cons",
+   "start": 177,
+   "shape": null,
+   "class": "case_tag",
+   "line": "case cons.right x₄ x₅ h₁ => exact fun x₆ h₂ => le_mul_of_one_le_of_le h₀.1 (h₁ h₀.right x₆ h₂)",
+   "occ_at": []
+  },
+  {
+   "row": 124141,
+   "module": "Mathlib.Algebra.Order.Monoid.LocallyFiniteOrder",
+   "name": "LocallyFiniteOrder.orderMonoidWithZeroHom_strictMono",
+   "token": "orderMonoidWithZeroHom",
+   "constant": "LocallyFiniteOrder.orderMonoidWithZeroHom",
+   "start": 88,
+   "shape": "aesop_rule",
+   "class": "shape:aesop_rule",
+   "line": "aesop (add simp orderMonoidWithZeroHom)",
+   "occ_at": []
+  },
+  {
+   "row": 213683,
+   "module": "Mathlib.Algebra.TrivSqZeroExt.Basic",
+   "name": "TrivSqZeroExt.snd_pow_of_smul_comm",
+   "token": "aux",
+   "constant": "aux",
+   "start": 389,
+   "shape": null,
+   "class": "where_aux",
+   "line": "aux : ∀ x₃ : ℕ, x₂.snd <• x₂.fst ^ x₃ = x₂.fst ^ x₃ •> x₂.snd := by",
+   "occ_at": [
+    [
+     "auxlocal",
+     "ident",
+     true,
+     true
+    ],
+    [
+     "term",
+     "ident",
+     true,
+     true
+    ]
+   ]
+  },
+  {
+   "row": 14364,
+   "module": "Mathlib.AlgebraicGeometry.Morphisms.Affine",
+   "name": "AlgebraicGeometry.diagonal_isAffine_iff_forall_isAffineOpen_inf",
+   "token": "f₁",
+   "constant": "f₁",
+   "start": 534,
+   "shape": null,
+   "class": "local_fvar",
+   "line": "convert! h₁ _ _ (isAffineOpen_opensRange f₁) (isAffineOpen_opensRange f₂)",
+   "occ_at": [
+    [
+     "fvar",
+     "ident",
+     true,
+     false
+    ]
+   ]
+  },
+  {
+   "row": 14364,
+   "module": "Mathlib.AlgebraicGeometry.Morphisms.Affine",
+   "name": "AlgebraicGeometry.diagonal_isAffine_iff_forall_isAffineOpen_inf",
+   "token": "f₂",
+   "constant": "f₂",
+   "start": 563,
+   "shape": null,
+   "class": "local_fvar",
+   "line": "convert! h₁ _ _ (isAffineOpen_opensRange f₁) (isAffineOpen_opensRange f₂)",
+   "occ_at": [
+    [
+     "fvar",
+     "ident",
+     true,
+     false
+    ]
+   ]
+  },
+  {
+   "row": 199661,
+   "module": "Mathlib.AlgebraicTopology.SimplexCategory.GeneratorsRelations.EpiMono",
+   "name": "SimplexCategoryGenRel.exists_P_σ_P_δ_factorization",
+   "token": "id",
+   "constant": "id",
+   "start": 31,
+   "shape": null,
+   "class": "case_tag",
+   "line": "| @id x₆ => use (mk x₆), (𝟙 (mk x₆)), (𝟙 (mk x₆)), P_σ.id_mem _, P_δ.id_mem _; simp",
+   "occ_at": []
+  },
+  {
+   "row": 178373,
+   "module": "Mathlib.Analysis.RCLike.Sqrt",
+   "name": "RCLike.re_sqrt_ofReal",
+   "token": "sqrt",
+   "constant": "RCLike.sqrt",
+   "start": 25,
+   "shape": "aesop_rule",
+   "class": "shape:aesop_rule",
+   "line": "aesop (add simp [sqrt, Complex.re_sqrt_ofReal])",
+   "occ_at": []
+  },
+  {
+   "row": 178393,
+   "module": "Mathlib.Analysis.RCLike.Sqrt",
+   "name": "RCLike.sqrt_map",
+   "token": "im_eq_zero",
+   "constant": "RCLike.im_eq_zero",
+   "start": 128,
+   "shape": "aesop_rule",
+   "class": "shape:aesop_rule",
+   "line": "aesop (add simp [RCLike.sqrt, im_eq_zero])",
+   "occ_at": []
+  },
+  {
+   "row": 46068,
+   "module": "Mathlib.CategoryTheory.Limits.Presheaf",
+   "name": "CategoryTheory.Presheaf.compULiftYonedaIsoULiftYonedaCompLan.coconeApp_naturality",
+   "token": "w",
+   "constant": "CategoryTheory.Presheaf.w",
+   "start": 103,
+   "shape": null,
+   "class": "universe",
+   "line": "uliftYonedaEquiv.{max w v₂}.symm x₇.2 :=",
+   "occ_at": []
+  },
+  {
+   "row": 46068,
+   "module": "Mathlib.CategoryTheory.Limits.Presheaf",
+   "name": "CategoryTheory.Presheaf.compULiftYonedaIsoULiftYonedaCompLan.coconeApp_naturality",
+   "token": "w",
+   "constant": "CategoryTheory.Presheaf.w",
+   "start": 314,
+   "shape": null,
+   "class": "universe",
+   "line": "have h₁ := ConcreteCategory.congr_hom ((x₃.map (uliftYonedaEquiv.{max w v₂}.symm x₆.2)).naturality",
+   "occ_at": []
+  },
+  {
+   "row": 46068,
+   "module": "Mathlib.CategoryTheory.Limits.Presheaf",
+   "name": "CategoryTheory.Presheaf.compULiftYonedaIsoULiftYonedaCompLan.coconeApp_naturality",
+   "token": "w",
+   "constant": "CategoryTheory.Presheaf.w",
+   "start": 679,
+   "shape": null,
+   "class": "universe",
+   "line": "apply uliftYonedaEquiv.{max w v₂}.injective",
+   "occ_at": []
+  },
+  {
+   "row": 46070,
+   "module": "Mathlib.CategoryTheory.Limits.Presheaf",
+   "name": "CategoryTheory.Presheaf.compULiftYonedaIsoULiftYonedaCompLan.hom_ext",
+   "token": "w",
+   "constant": "CategoryTheory.Presheaf.w",
+   "start": 136,
+   "shape": null,
+   "class": "universe",
+   "line": "apply (colimitOfRepresentable.{max w v₂} x₇).hom_ext",
+   "occ_at": []
+  },
+  {
+   "row": 46070,
+   "module": "Mathlib.CategoryTheory.Limits.Presheaf",
+   "name": "CategoryTheory.Presheaf.compULiftYonedaIsoULiftYonedaCompLan.hom_ext",
+   "token": "w",
+   "constant": "CategoryTheory.Presheaf.w",
+   "start": 226,
+   "shape": null,
+   "class": "universe",
+   "line": "have h₀ := x₂.op.lanUnit.naturality (uliftYonedaEquiv.{max w v₂}.symm x₈.unop.2)",
+   "occ_at": []
+  },
+  {
+   "row": 46073,
+   "module": "Mathlib.CategoryTheory.Limits.Presheaf",
+   "name": "CategoryTheory.Presheaf.compULiftYonedaIsoULiftYonedaCompLan.presheafHom_naturality",
+   "token": "w",
+   "constant": "CategoryTheory.Presheaf.w",
+   "start": 30,
+   "shape": null,
+   "class": "universe",
+   "line": "hom_ext_uliftYoneda.{max w v₂} (fun x₈ x₉ ↦ uliftYonedaEquiv.injective (by",
+   "occ_at": []
+  },
+  {
+   "row": 46075,
+   "module": "Mathlib.CategoryTheory.Limits.Presheaf",
+   "name": "CategoryTheory.Presheaf.compULiftYonedaIsoULiftYonedaCompLan.uliftYonedaEquiv_presheafHom_uliftYoneda_obj",
+   "token": "w",
+   "constant": "CategoryTheory.Presheaf.w",
+   "start": 53,
+   "shape": null,
+   "class": "universe",
+   "line": "simpa using! uliftYonedaEquiv_ι_presheafHom.{w} x₄ (uliftYoneda.obj x₅) (𝟙 _)",
+   "occ_at": []
+  },
+  {
+   "row": 46077,
+   "module": "Mathlib.CategoryTheory.Limits.Presheaf",
+   "name": "CategoryTheory.Presheaf.compULiftYonedaIsoULiftYonedaCompLan_inv_app_app_apply_eq_id",
+   "token": "w",
+   "constant": "CategoryTheory.Presheaf.w",
+   "start": 145,
+   "shape": null,
+   "class": "universe",
+   "line": "(x₂.op.lanUnit.app ((uliftYoneda.{max w v₂}).obj x₄)) _",
+   "occ_at": []
+  },
+  {
+   "row": 46077,
+   "module": "Mathlib.CategoryTheory.Limits.Presheaf",
+   "name": "CategoryTheory.Presheaf.compULiftYonedaIsoULiftYonedaCompLan_inv_app_app_apply_eq_id",
+   "token": "w",
+   "constant": "CategoryTheory.Presheaf.w",
+   "start": 184,
+   "shape": null,
+   "class": "universe",
+   "line": "(uliftYonedaMap.{w} x₂ x₄) (op x₄)) (ULift.up (𝟙 x₄))).trans (by simp [uliftYonedaMap])",
+   "occ_at": []
+  },
+  {
+   "row": 46122,
+   "module": "Mathlib.CategoryTheory.Limits.Presheaf",
+   "name": "CategoryTheory.Presheaf.isLeftKanExtension_along_uliftYoneda_iff",
+   "token": "w",
+   "constant": "CategoryTheory.Presheaf.w",
+   "start": 1077,
+   "shape": null,
+   "class": "universe",
+   "line": "exact IsColimit.ofIsoColimit (isColimitOfPreserves x₃ (colimitOfRepresentable.{max w v₂} x₅))",
+   "occ_at": []
+  },
+  {
+   "row": 46218,
+   "module": "Mathlib.CategoryTheory.Limits.Presheaf",
+   "name": "CategoryTheory.Presheaf.uliftYonedaAdjunction_unit_app_app",
+   "token": "w",
+   "constant": "CategoryTheory.Presheaf.w",
+   "start": 43,
+   "shape": null,
+   "class": "universe",
+   "line": "have h₀ := (uliftYonedaAdjunction.{w} x₃ x₄).homEquiv_unit x₅ _ (𝟙 _)",
+   "occ_at": []
+  },
+  {
+   "row": 52752,
+   "module": "Mathlib.CategoryTheory.Sites.CoverPreserving",
+   "name": "CategoryTheory.compatiblePreservingOfDownwardsClosed",
+   "token": "f₁",
+   "constant": "f₁",
+   "start": 59,
+   "shape": null,
+   "class": "local_fvar",
+   "line": "obtain ⟨x₈, x₉⟩ := x₄ f₁",
+   "occ_at": [
+    [
+     "fvar",
+     "ident",
+     true,
+     false
+    ]
+   ]
+  },
+  {
+   "row": 46099,
+   "module": "Mathlib.CategoryTheory.Sites.LocallySurjective",
+   "name": "CategoryTheory.Presheaf.imageSieve_cofanIsColimitDesc_shrinkYoneda_map",
+   "token": "w",
+   "constant": "CategoryTheory.Presheaf.w",
+   "start": 629,
+   "shape": null,
+   "class": "universe",
+   "line": "((Cofan.IsColimit.fac x₈ (fun x₁₅ ↦ shrinkYoneda.{w}.map (x₄ x₁₅))) x₁₅) (op x₁₂))",
+   "occ_at": []
+  },
+  {
+   "row": 81757,
+   "module": "Mathlib.Combinatorics.Additive.AP.Three.Defs",
+   "name": "Fin.addRothNumber_le_rothNumberNat",
+   "token": "Fin.CommRing",
+   "constant": "Fin",
+   "start": 13,
+   "shape": null,
+   "class": "open_namespace",
+   "line": "open Fin.CommRing in",
+   "occ_at": []
+  },
+  {
+   "row": 248808,
+   "module": "Mathlib.Combinatorics.Extremal.RuzsaSzemeredi",
+   "name": "rothNumberNat_le_ruzsaSzemerediNumberNat",
+   "token": "Fin.CommRing",
+   "constant": "Fin",
+   "start": 202,
+   "shape": null,
+   "class": "open_namespace",
+   "line": "open scoped Fin.CommRing in",
+   "occ_at": []
+  },
+  {
+   "row": 152131,
+   "module": "Mathlib.Computability.PartrecCode",
+   "name": "Nat.Partrec.Code.computable_recOn",
+   "token": "iterate",
+   "constant": "Nat.iterate",
+   "start": 3062,
+   "shape": null,
+   "class": "tactic_word",
+   "line": "iterate 4 rcases x₆₂ with - | x₆₂; · simp [ofNatCode_eq, ofNatCode]; rfl",
+   "occ_at": []
+  },
+  {
+   "row": 152151,
+   "module": "Mathlib.Computability.PartrecCode",
+   "name": "Nat.Partrec.Code.evaln_mono",
+   "token": "iterate",
+   "constant": "Nat.iterate",
+   "start": 678,
+   "shape": null,
+   "class": "local_fvar",
+   "line": "iterate 4 exact h₀",
+   "occ_at": [
+    [
+     "fvar",
+     "ident",
+     false,
+     true
+    ],
+    [
+     "fvar",
+     "ident",
+     false,
+     true
+    ],
+    [
+     "fvar",
+     "ident",
+     false,
+     true
+    ],
+    [
+     "fvar",
+     "ident",
+     false,
+     true
+    ]
+   ]
+  },
+  {
+   "row": 152152,
+   "module": "Mathlib.Computability.PartrecCode",
+   "name": "Nat.Partrec.Code.evaln_sound",
+   "token": "iterate",
+   "constant": "Nat.iterate",
+   "start": 213,
+   "shape": null,
+   "class": "local_fvar",
+   "line": "iterate 4 simpa [pure, PFun.pure, eq_comm] using h₀",
+   "occ_at": [
+    [
+     "fvar",
+     "ident",
+     false,
+     true
+    ],
+    [
+     "fvar",
+     "ident",
+     false,
+     true
+    ],
+    [
+     "fvar",
+     "ident",
+     false,
+     true
+    ],
+    [
+     "fvar",
+     "ident",
+     false,
+     true
+    ]
+   ]
+  },
+  {
+   "row": 152164,
+   "module": "Mathlib.Computability.PartrecCode",
+   "name": "Nat.Partrec.Code.primrec_recOn'",
+   "token": "iterate",
+   "constant": "Nat.iterate",
+   "start": 2896,
+   "shape": null,
+   "class": "tactic_word",
+   "line": "iterate 4 rcases x₆₂ with - | x₆₂; · simp [ofNatCode_eq, ofNatCode]; rfl",
+   "occ_at": []
+  },
+  {
+   "row": 18817,
+   "module": "Mathlib.Data.BitVec",
+   "name": "BitVec.toFin_nsmul",
+   "token": "Fin.CommRing",
+   "constant": "Fin",
+   "start": 50,
+   "shape": null,
+   "class": "open_namespace",
+   "line": "open scoped Fin.CommRing in",
+   "occ_at": []
+  },
+  {
+   "row": 18819,
+   "module": "Mathlib.Data.BitVec",
+   "name": "BitVec.toFin_zsmul",
+   "token": "Fin.CommRing",
+   "constant": "Fin",
+   "start": 50,
+   "shape": null,
+   "class": "open_namespace",
+   "line": "open scoped Fin.CommRing in",
+   "occ_at": []
+  },
+  {
+   "row": 81812,
+   "module": "Mathlib.Data.Fintype.Fin",
+   "name": "Fin.card_filter_univ_eq_vector_get_eq_count",
+   "token": "cons",
+   "constant": "Fin.cons",
+   "start": 47,
+   "shape": null,
+   "class": "case_tag",
+   "line": "| @cons x₁ x₅ x₆ h₀ =>",
+   "occ_at": []
+  },
+  {
+   "row": 122586,
+   "module": "Mathlib.Data.List.Basic",
+   "name": "List.length_injective_iff",
+   "token": "next",
+   "constant": "List.next",
+   "start": 232,
+   "shape": null,
+   "class": "case_tag",
+   "line": "· next h₃ _ _ =>",
+   "occ_at": []
+  },
+  {
+   "row": 223478,
+   "module": "Mathlib.Data.Multiset.DershowitzManna",
+   "name": "Multiset.acc_oneStep_cons_of_acc_lt",
+   "token": "cons",
+   "constant": "Multiset.cons",
+   "start": 319,
+   "shape": null,
+   "class": "case_tag",
+   "line": "| @cons x₅ x₄ h₆ =>",
+   "occ_at": []
+  },
+  {
+   "row": 153289,
+   "module": "Mathlib.Data.Nat.Factorization.LCM",
+   "name": "Nat.factorizationLCMLeft_dvd_left",
+   "token": "le",
+   "constant": "Nat.le",
+   "start": 412,
+   "shape": null,
+   "class": "local_fvar",
+   "line": "· rw [factorization_lcm h₀ h₁]; apply pow_dvd_pow; exact sup_le le_rfl le",
+   "occ_at": [
+    [
+     "fvar",
+     "ident",
+     true,
+     false
+    ]
+   ]
+  },
+  {
+   "row": 153294,
+   "module": "Mathlib.Data.Nat.Factorization.LCM",
+   "name": "Nat.factorizationLCMRight_dvd_right",
+   "token": "le",
+   "constant": "Nat.le",
+   "start": 443,
+   "shape": null,
+   "class": "local_fvar",
+   "line": "· rw [factorization_lcm h₀ h₁]; apply pow_dvd_pow; exact sup_le (not_le.1 le).le le_rfl",
+   "occ_at": [
+    [
+     "fvar",
+     "ident",
+     true,
+     false
+    ]
+   ]
+  },
+  {
+   "row": 156704,
+   "module": "Mathlib.Data.Num.Lemmas",
+   "name": "Num.castNum_testBit",
+   "token": "succ.bit1",
+   "constant": "Num.succ",
+   "start": 477,
+   "shape": null,
+   "class": "case_tag",
+   "line": "case succ.bit1 x₁ h₀ =>",
+   "occ_at": []
+  },
+  {
+   "row": 156704,
+   "module": "Mathlib.Data.Num.Lemmas",
+   "name": "Num.castNum_testBit",
+   "token": "succ.bit0",
+   "constant": "Num.succ",
+   "start": 596,
+   "shape": null,
+   "class": "case_tag",
+   "line": "case succ.bit0 x₁ h₀ =>",
+   "occ_at": []
+  },
+  {
+   "row": 209075,
+   "module": "Mathlib.Data.Sym.Sym2",
+   "name": "Sym2.Rel.symm",
+   "token": "Sym2",
+   "constant": "Sym2",
+   "start": 27,
+   "shape": "aesop_rule",
+   "class": "shape:aesop_rule",
+   "line": ":= by aesop (rule_sets := [Sym2])",
+   "occ_at": []
+  },
+  {
+   "row": 209076,
+   "module": "Mathlib.Data.Sym.Sym2",
+   "name": "Sym2.Rel.trans",
+   "token": "Sym2",
+   "constant": "Sym2",
+   "start": 29,
+   "shape": "aesop_rule",
+   "class": "shape:aesop_rule",
+   "line": "aesop (rule_sets := [Sym2])",
+   "occ_at": []
+  },
+  {
+   "row": 209214,
+   "module": "Mathlib.Data.Sym.Sym2",
+   "name": "Sym2.rel_iff'",
+   "token": "Sym2",
+   "constant": "Sym2",
+   "start": 29,
+   "shape": "aesop_rule",
+   "class": "shape:aesop_rule",
+   "line": "aesop (rule_sets := [Sym2])",
+   "occ_at": []
+  },
+  {
+   "row": 121716,
+   "module": "Mathlib.Data.Vector.MapLemmas",
+   "name": "List.Vector.mapAccumr_bisim",
+   "token": "next",
+   "constant": "List.next",
+   "start": 70,
+   "shape": null,
+   "class": "case_tag",
+   "line": "next => exact ⟨h₀, rfl⟩",
+   "occ_at": []
+  },
+  {
+   "row": 121716,
+   "module": "Mathlib.Data.Vector.MapLemmas",
+   "name": "List.Vector.mapAccumr_bisim",
+   "token": "next",
+   "constant": "List.next",
+   "start": 96,
+   "shape": null,
+   "class": "case_tag",
+   "line": "next x₅ x₁₄ h₂ =>",
+   "occ_at": []
+  },
+  {
+   "row": 121728,
+   "module": "Mathlib.Data.Vector.MapLemmas",
+   "name": "List.Vector.mapAccumr₂_bisim",
+   "token": "next",
+   "constant": "List.next",
+   "start": 77,
+   "shape": null,
+   "class": "case_tag",
+   "line": "next => exact ⟨h₀, rfl⟩",
+   "occ_at": []
+  },
+  {
+   "row": 121728,
+   "module": "Mathlib.Data.Vector.MapLemmas",
+   "name": "List.Vector.mapAccumr₂_bisim",
+   "token": "next",
+   "constant": "List.next",
+   "start": 103,
+   "shape": null,
+   "class": "case_tag",
+   "line": "next x₆ x₇ x₁₇ x₁₈ h₂ =>",
+   "occ_at": []
+  },
+  {
+   "row": 201362,
+   "module": "Mathlib.Data.WSeq.Basic",
+   "name": "Stream'.WSeq.exists_of_mem_join",
+   "token": "nil.nil",
+   "constant": "Stream'.WSeq.nil",
+   "start": 452,
+   "shape": null,
+   "class": "case_tag",
+   "line": "case nil.nil | nil.cons | nil.think | think => simp at this",
+   "occ_at": []
+  },
+  {
+   "row": 201362,
+   "module": "Mathlib.Data.WSeq.Basic",
+   "name": "Stream'.WSeq.exists_of_mem_join",
+   "token": "nil.cons",
+   "constant": "Stream'.WSeq.nil",
+   "start": 462,
+   "shape": null,
+   "class": "case_tag",
+   "line": "case nil.nil | nil.cons | nil.think | think => simp at this",
+   "occ_at": []
+  },
+  {
+   "row": 201362,
+   "module": "Mathlib.Data.WSeq.Basic",
+   "name": "Stream'.WSeq.exists_of_mem_join",
+   "token": "nil.think",
+   "constant": "Stream'.WSeq.nil",
+   "start": 473,
+   "shape": null,
+   "class": "case_tag",
+   "line": "case nil.nil | nil.cons | nil.think | think => simp at this",
+   "occ_at": []
+  },
+  {
+   "row": 201362,
+   "module": "Mathlib.Data.WSeq.Basic",
+   "name": "Stream'.WSeq.exists_of_mem_join",
+   "token": "nil.cons",
+   "constant": "Stream'.WSeq.nil",
+   "start": 1073,
+   "shape": null,
+   "class": "case_tag",
+   "line": "case nil.cons | nil.think | think => simp at this; simp_all",
+   "occ_at": []
+  },
+  {
+   "row": 201362,
+   "module": "Mathlib.Data.WSeq.Basic",
+   "name": "Stream'.WSeq.exists_of_mem_join",
+   "token": "nil.think",
+   "constant": "Stream'.WSeq.nil",
+   "start": 1084,
+   "shape": null,
+   "class": "case_tag",
+   "line": "case nil.cons | nil.think | think => simp at this; simp_all",
+   "occ_at": []
+  },
+  {
+   "row": 201362,
+   "module": "Mathlib.Data.WSeq.Basic",
+   "name": "Stream'.WSeq.exists_of_mem_join",
+   "token": "nil.nil",
+   "constant": "Stream'.WSeq.nil",
+   "start": 1137,
+   "shape": null,
+   "class": "case_tag",
+   "line": "case nil.nil | cons => simp at this",
+   "occ_at": []
+  },
+  {
+   "row": 63177,
+   "module": "Mathlib.Geometry.Manifold.ContMDiffMFDeriv",
+   "name": "ContMDiffOn.contMDiffOn_tangentMapWithin",
+   "token": "TangentSpace",
+   "constant": "TangentSpace",
+   "start": 194,
+   "shape": null,
+   "class": "pct_notation",
+   "line": "let x₁₇ : Π (x₁₈ : TangentBundle x₅ x₆), TangentSpace% (x₁₅ x₁₈) := fun x₁₈ ↦ x₁₈.2",
+   "occ_at": []
+  },
+  {
+   "row": 63177,
+   "module": "Mathlib.Geometry.Manifold.ContMDiffMFDeriv",
+   "name": "ContMDiffOn.contMDiffOn_tangentMapWithin",
+   "token": "mfderiv",
+   "constant": "mfderiv",
+   "start": 671,
+   "shape": "notation_front",
+   "class": "shape:notation_front:bracket",
+   "line": "fun x₁₈ ↦ mfderiv[x₁₂] x₁₁ (x₁₅ x₁₈)",
+   "occ_at": []
+  },
+  {
+   "row": 63177,
+   "module": "Mathlib.Geometry.Manifold.ContMDiffMFDeriv",
+   "name": "ContMDiffOn.contMDiffOn_tangentMapWithin",
+   "token": "mfderiv",
+   "constant": "mfderiv",
+   "start": 1085,
+   "shape": "notation_front",
+   "class": "shape:notation_front:bracket",
+   "line": "(TangentSpace x₉ (M := x₁₀)) (x₁₅ x₁₃) x₁₈ (x₁₉ x₁₃) (x₁₁ x₁₈) (mfderiv[x₁₂] x₁₁ x₁₈)) (x₁₅ x₁₃) :=",
+   "occ_at": []
+  },
+  {
+   "row": 63179,
+   "module": "Mathlib.Geometry.Manifold.ContMDiffMFDeriv",
+   "name": "ContMDiffOn.continuousOn_tangentMapWithin",
+   "token": "tangentMap",
+   "constant": "tangentMap",
+   "start": 57,
+   "shape": "notation_front",
+   "class": "shape:notation_front:bracket",
+   "line": "have : CMDiff[π x₂ (TangentSpace x₄) ⁻¹' x₁₁] 0 (tangentMap[x₁₁] x₁₀) :=",
+   "occ_at": []
+  },
+  {
+   "row": 63297,
+   "module": "Mathlib.Geometry.Manifold.ContMDiffMFDeriv",
+   "name": "ContMDiffWithinAt.mfderivWithin",
+   "token": "mfderiv",
+   "constant": "mfderiv",
+   "start": 316,
+   "shape": "notation_front",
+   "class": "shape:notation_front:bracket",
+   "line": "(fun x₂₃ ↦ mfderiv[x₁₉] (x₁₆ x₂₃) (x₁₇ x₂₃)) x₁₅) x₁₅ by",
+   "occ_at": []
+  },
+  {
+   "row": 63297,
+   "module": "Mathlib.Geometry.Manifold.ContMDiffMFDeriv",
+   "name": "ContMDiffWithinAt.mfderivWithin",
+   "token": "mfderiv",
+   "constant": "mfderiv",
+   "start": 5270,
+   "shape": "notation_front",
+   "class": "shape:notation_front:bracket",
+   "line": "have h₂₅ : mfderiv[range x₅] ((extChartAt x₅ (x₁₇ x₁₅)).symm) ((extChartAt x₅ (x₁₇ x₁₅)) (x₁₇ x₂₃))",
+   "occ_at": []
+  },
+  {
+   "row": 63297,
+   "module": "Mathlib.Geometry.Manifold.ContMDiffMFDeriv",
+   "name": "ContMDiffWithinAt.mfderivWithin",
+   "token": "mfderiv",
+   "constant": "mfderiv",
+   "start": 5367,
+   "shape": "notation_front",
+   "class": "shape:notation_front:bracket",
+   "line": "= mfderiv[(extChartAt x₅ (x₁₇ x₁₅)).target ∩ (extChartAt x₅ (x₁₇ x₁₅)).symm ⁻¹' x₁₉]",
+   "occ_at": []
+  },
+  {
+   "row": 228426,
+   "module": "Mathlib.Geometry.Manifold.GroupLieAlgebra",
+   "name": "contMDiff_mulInvariantVectorField",
+   "token": "tangentMap",
+   "constant": "tangentMap",
+   "start": 1781,
+   "shape": null,
+   "class": "pct_notation",
+   "line": "tangentMap% (fun (x₁₃ : x₄ × x₄) ↦ x₁₃.1 * x₁₃.2)",
+   "occ_at": []
+  },
+  {
+   "row": 238274,
+   "module": "Mathlib.Geometry.Manifold.GroupLieAlgebra",
+   "name": "inverse_mfderiv_mul_left",
+   "token": "mfderiv",
+   "constant": "mfderiv",
+   "start": 105,
+   "shape": null,
+   "class": "pct_notation",
+   "line": "have h₁ : mfderiv% ((fun x₉ ↦ x₅⁻¹ * x₉) ∘ (fun x₉ ↦ x₅ * x₉)) x₆ =",
+   "occ_at": []
+  },
+  {
+   "row": 238274,
+   "module": "Mathlib.Geometry.Manifold.GroupLieAlgebra",
+   "name": "inverse_mfderiv_mul_left",
+   "token": "mfderiv",
+   "constant": "mfderiv",
+   "start": 475,
+   "shape": null,
+   "class": "pct_notation",
+   "line": "have h₂ : mfderiv% ((fun x₉ ↦ x₅ * x₉) ∘ (fun x₉ ↦ x₅⁻¹ * x₉)) (x₅ * x₆) =",
+   "occ_at": []
+  },
+  {
+   "row": 244001,
+   "module": "Mathlib.Geometry.Manifold.Instances.Icc",
+   "name": "mfderiv_subtypeVal_Icc_one",
+   "token": "mfderiv",
+   "constant": "mfderiv",
+   "start": 18,
+   "shape": "notation_front",
+   "class": "shape:notation_front:bracket",
+   "line": "have h₁ : mfderiv[Icc x₀ x₁] (Subtype.val ∘ (projIcc x₀ x₁ h₀.out.le)) x₂ 1",
+   "occ_at": []
+  },
+  {
+   "row": 244001,
+   "module": "Mathlib.Geometry.Manifold.Instances.Icc",
+   "name": "mfderiv_subtypeVal_Icc_one",
+   "token": "mfderiv",
+   "constant": "mfderiv",
+   "start": 92,
+   "shape": "notation_front",
+   "class": "shape:notation_front:bracket",
+   "line": "= mfderiv[Icc x₀ x₁] (@id ℝ) x₂ 1 := by",
+   "occ_at": []
+  },
+  {
+   "row": 158376,
+   "module": "Mathlib.Geometry.Manifold.MFDeriv.Atlas",
+   "name": "OpenPartialHomeomorph.MDifferentiable.symm_comp_deriv",
+   "token": "mfderiv",
+   "constant": "OpenPartialHomeomorph.MDifferentiable.mfderiv",
+   "start": 15,
+   "shape": null,
+   "class": "pct_notation",
+   "line": "have : mfderiv% (x₉.symm ∘ x₉) x₁₀ = (mfderiv% x₉.symm (x₉ x₁₀)).comp (mfderiv% x₉ x₁₀) :=",
+   "occ_at": []
+  },
+  {
+   "row": 158376,
+   "module": "Mathlib.Geometry.Manifold.MFDeriv.Atlas",
+   "name": "OpenPartialHomeomorph.MDifferentiable.symm_comp_deriv",
+   "token": "mfderiv",
+   "constant": "OpenPartialHomeomorph.MDifferentiable.mfderiv",
+   "start": 46,
+   "shape": null,
+   "class": "pct_notation",
+   "line": "have : mfderiv% (x₉.symm ∘ x₉) x₁₀ = (mfderiv% x₉.symm (x₉ x₁₀)).comp (mfderiv% x₉ x₁₀) :=",
+   "occ_at": []
+  },
+  {
+   "row": 158376,
+   "module": "Mathlib.Geometry.Manifold.MFDeriv.Atlas",
+   "name": "OpenPartialHomeomorph.MDifferentiable.symm_comp_deriv",
+   "token": "mfderiv",
+   "constant": "OpenPartialHomeomorph.MDifferentiable.mfderiv",
+   "start": 79,
+   "shape": null,
+   "class": "pct_notation",
+   "line": "have : mfderiv% (x₉.symm ∘ x₉) x₁₀ = (mfderiv% x₉.symm (x₉ x₁₀)).comp (mfderiv% x₉ x₁₀) :=",
+   "occ_at": []
+  },
+  {
+   "row": 158376,
+   "module": "Mathlib.Geometry.Manifold.MFDeriv.Atlas",
+   "name": "OpenPartialHomeomorph.MDifferentiable.symm_comp_deriv",
+   "token": "mfderiv",
+   "constant": "OpenPartialHomeomorph.MDifferentiable.mfderiv",
+   "start": 216,
+   "shape": null,
+   "class": "pct_notation",
+   "line": "have : mfderiv% (_root_.id : x₄ → x₄) x₁₀ = ContinuousLinearMap.id _ _ := mfderiv_id",
+   "occ_at": []
+  },
+  {
+   "row": 243952,
+   "module": "Mathlib.Geometry.Manifold.MFDeriv.Atlas",
+   "name": "mfderivWithin_extChartAt_symm_comp_mfderiv_extChartAt",
+   "token": "mfderiv",
+   "constant": "mfderiv",
+   "start": 370,
+   "shape": null,
+   "class": "pct_notation",
+   "line": "have : mfderiv% (extChartAt x₃ x₅) ((extChartAt x₃ x₅).symm x₆)",
+   "occ_at": []
+  },
+  {
+   "row": 243952,
+   "module": "Mathlib.Geometry.Manifold.MFDeriv.Atlas",
+   "name": "mfderivWithin_extChartAt_symm_comp_mfderiv_extChartAt",
+   "token": "mfderiv",
+   "constant": "mfderiv",
+   "start": 435,
+   "shape": "notation_front",
+   "class": "shape:notation_front:bracket",
+   "line": "= mfderiv[(extChartAt x₃ x₅).source] (extChartAt x₃ x₅) ((extChartAt x₃ x₅).symm x₆) := by",
+   "occ_at": []
+  },
+  {
+   "row": 124649,
+   "module": "Mathlib.Geometry.Manifold.MFDeriv.Basic",
+   "name": "MDifferentiableWithinAt.comp",
+   "token": "HasMFDerivAt",
+   "constant": "HasMFDerivAt",
+   "start": 47,
+   "shape": "notation_front",
+   "class": "shape:notation_front:bracket",
+   "line": "have h₄ : HasMFDerivAt[x₁₅] x₁₃ x₁₄ x₁₈ := ⟨h₁.1, h₃⟩",
+   "occ_at": []
+  },
+  {
+   "row": 124649,
+   "module": "Mathlib.Geometry.Manifold.MFDeriv.Basic",
+   "name": "MDifferentiableWithinAt.comp",
+   "token": "HasMFDerivAt",
+   "constant": "HasMFDerivAt",
+   "start": 132,
+   "shape": "notation_front",
+   "class": "shape:notation_front:bracket",
+   "line": "have h₆ : HasMFDerivAt[x₁₇] x₁₆ (x₁₃ x₁₄) x₁₉ := ⟨h₀.1, h₅⟩",
+   "occ_at": []
+  },
+  {
+   "row": 243062,
+   "module": "Mathlib.Geometry.Manifold.MFDeriv.Basic",
+   "name": "mdifferentiableWithinAt_of_mfderivWithin_injective",
+   "token": "TangentSpace",
+   "constant": "TangentSpace",
+   "start": 46,
+   "shape": null,
+   "class": "pct_notation",
+   "line": "have : Nontrivial (TangentSpace% x₁₀) := inferInstanceAs (Nontrivial x₁)",
+   "occ_at": []
+  },
+  {
+   "row": 243940,
+   "module": "Mathlib.Geometry.Manifold.MFDeriv.Basic",
+   "name": "mfderivWithin_comp_of_preimage_mem_nhdsWithin",
+   "token": "mfderiv",
+   "constant": "mfderiv",
+   "start": 104,
+   "shape": "notation_front",
+   "class": "shape:notation_front:bracket",
+   "line": "have h₅ : mfderiv[x₁₅] (x₁₆ ∘ x₁₃) x₁₄ = mfderiv[x₁₅ ∩ x₁₃ ⁻¹' x₁₇] (x₁₆ ∘ x₁₃) x₁₄ := by",
+   "occ_at": []
+  },
+  {
+   "row": 243940,
+   "module": "Mathlib.Geometry.Manifold.MFDeriv.Basic",
+   "name": "mfderivWithin_comp_of_preimage_mem_nhdsWithin",
+   "token": "mfderiv",
+   "constant": "mfderiv",
+   "start": 135,
+   "shape": "notation_front",
+   "class": "shape:notation_front:bracket",
+   "line": "have h₅ : mfderiv[x₁₅] (x₁₆ ∘ x₁₃) x₁₄ = mfderiv[x₁₅ ∩ x₁₃ ⁻¹' x₁₇] (x₁₆ ∘ x₁₃) x₁₄ := by",
+   "occ_at": []
+  },
+  {
+   "row": 243940,
+   "module": "Mathlib.Geometry.Manifold.MFDeriv.Basic",
+   "name": "mfderivWithin_comp_of_preimage_mem_nhdsWithin",
+   "token": "mfderiv",
+   "constant": "mfderiv",
+   "start": 342,
+   "shape": "notation_front",
+   "class": "shape:notation_front:bracket",
+   "line": "have h₆ : mfderiv[x₁₅] x₁₃ x₁₄ = mfderiv[x₁₅ ∩ x₁₃ ⁻¹' x₁₇] x₁₃ x₁₄ :=",
+   "occ_at": []
+  },
+  {
+   "row": 243940,
+   "module": "Mathlib.Geometry.Manifold.MFDeriv.Basic",
+   "name": "mfderivWithin_comp_of_preimage_mem_nhdsWithin",
+   "token": "mfderiv",
+   "constant": "mfderiv",
+   "start": 365,
+   "shape": "notation_front",
+   "class": "shape:notation_front:bracket",
+   "line": "have h₆ : mfderiv[x₁₅] x₁₃ x₁₄ = mfderiv[x₁₅ ∩ x₁₃ ⁻¹' x₁₇] x₁₃ x₁₄ :=",
+   "occ_at": []
+  },
+  {
+   "row": 243961,
+   "module": "Mathlib.Geometry.Manifold.MFDeriv.SpecificFunctions",
+   "name": "mfderivWithin_prodMap",
+   "token": "HasMFDerivAt",
+   "constant": "HasMFDerivAt",
+   "start": 18,
+   "shape": "notation_front",
+   "class": "shape:notation_front:bracket",
+   "line": "have h₄ : HasMFDerivAt[Prod.fst '' x₁₇ ×ˢ x₁₉] x₂₀ x₁₈.1 (mfderiv[x₁₇] x₂₀ x₁₈.1) :=",
+   "occ_at": []
+  },
+  {
+   "row": 243961,
+   "module": "Mathlib.Geometry.Manifold.MFDeriv.SpecificFunctions",
+   "name": "mfderivWithin_prodMap",
+   "token": "mfderiv",
+   "constant": "mfderiv",
+   "start": 66,
+   "shape": "notation_front",
+   "class": "shape:notation_front:bracket",
+   "line": "have h₄ : HasMFDerivAt[Prod.fst '' x₁₇ ×ˢ x₁₉] x₂₀ x₁₈.1 (mfderiv[x₁₇] x₂₀ x₁₈.1) :=",
+   "occ_at": []
+  },
+  {
+   "row": 243961,
+   "module": "Mathlib.Geometry.Manifold.MFDeriv.SpecificFunctions",
+   "name": "mfderivWithin_prodMap",
+   "token": "HasMFDerivAt",
+   "constant": "HasMFDerivAt",
+   "start": 147,
+   "shape": "notation_front",
+   "class": "shape:notation_front:bracket",
+   "line": "have h₅ : HasMFDerivAt[Prod.snd '' x₁₇ ×ˢ x₁₉] x₂₁ x₁₈.2 (mfderiv[x₁₉] x₂₁ x₁₈.2) :=",
+   "occ_at": []
+  },
+  {
+   "row": 243961,
+   "module": "Mathlib.Geometry.Manifold.MFDeriv.SpecificFunctions",
+   "name": "mfderivWithin_prodMap",
+   "token": "mfderiv",
+   "constant": "mfderiv",
+   "start": 195,
+   "shape": "notation_front",
+   "class": "shape:notation_front:bracket",
+   "line": "have h₅ : HasMFDerivAt[Prod.snd '' x₁₇ ×ˢ x₁₉] x₂₁ x₁₈.2 (mfderiv[x₁₉] x₂₁ x₁₈.2) :=",
+   "occ_at": []
+  },
+  {
+   "row": 243994,
+   "module": "Mathlib.Geometry.Manifold.MFDeriv.SpecificFunctions",
+   "name": "mfderiv_prod_eq_add",
+   "token": "mfderiv",
+   "constant": "mfderiv",
+   "start": 454,
+   "shape": null,
+   "class": "pct_notation",
+   "line": "convert! ContinuousLinearMap.comp_id <| mfderiv% x₁₃ (x₁₄.1, x₁₄.2)",
+   "occ_at": []
+  },
+  {
+   "row": 231683,
+   "module": "Mathlib.Geometry.Manifold.Riemannian.Basic",
+   "name": "eventually_norm_mfderivWithin_symm_extChartAt_comp_lt",
+   "token": "TangentSpace",
+   "constant": "TangentSpace",
+   "start": 77,
+   "shape": null,
+   "class": "pct_notation",
+   "line": "rcases eventually_norm_symmL_trivializationAt_lt x₀ (fun (x₆ : x₃) ↦ TangentSpace% x₆) x₆",
+   "occ_at": []
+  },
+  {
+   "row": 231685,
+   "module": "Mathlib.Geometry.Manifold.Riemannian.Basic",
+   "name": "eventually_norm_mfderiv_extChartAt_lt",
+   "token": "TangentSpace",
+   "constant": "TangentSpace",
+   "start": 71,
+   "shape": null,
+   "class": "pct_notation",
+   "line": "rcases eventually_norm_trivializationAt_lt x₀ (fun (x₆ : x₃) ↦ TangentSpace% x₆) x₆",
+   "occ_at": []
+  },
+  {
+   "row": 231695,
+   "module": "Mathlib.Geometry.Manifold.Riemannian.Basic",
+   "name": "eventually_riemannianEDist_le_edist_extChartAt",
+   "token": "mfderiv",
+   "constant": "mfderiv",
+   "start": 2890,
+   "shape": "notation_front",
+   "class": "shape:notation_front:bracket",
+   "line": "have : mfderiv[Icc 0 1] x₁₃ x₁₄ =",
+   "occ_at": []
+  },
+  {
+   "row": 231695,
+   "module": "Mathlib.Geometry.Manifold.Riemannian.Basic",
+   "name": "eventually_riemannianEDist_le_edist_extChartAt",
+   "token": "mfderiv",
+   "constant": "mfderiv",
+   "start": 3342,
+   "shape": "notation_front",
+   "class": "shape:notation_front:bracket",
+   "line": "have : mfderiv[Icc 0 1] x₁₃ x₁₄ 1 =",
+   "occ_at": []
+  },
+  {
+   "row": 231695,
+   "module": "Mathlib.Geometry.Manifold.Riemannian.Basic",
+   "name": "eventually_riemannianEDist_le_edist_extChartAt",
+   "token": "mfderiv",
+   "constant": "mfderiv",
+   "start": 3378,
+   "shape": "notation_front",
+   "class": "shape:notation_front:bracket",
+   "line": "(mfderiv[range x₂] (extChartAt x₂ x₆).symm (x₁₂ x₁₄)) (mfderiv[Icc 0 1] x₁₂ x₁₄ 1) := congr($this 1)",
+   "occ_at": []
+  },
+  {
+   "row": 231695,
+   "module": "Mathlib.Geometry.Manifold.Riemannian.Basic",
+   "name": "eventually_riemannianEDist_le_edist_extChartAt",
+   "token": "mfderiv",
+   "constant": "mfderiv",
+   "start": 3432,
+   "shape": "notation_front",
+   "class": "shape:notation_front:bracket",
+   "line": "(mfderiv[range x₂] (extChartAt x₂ x₆).symm (x₁₂ x₁₄)) (mfderiv[Icc 0 1] x₁₂ x₁₄ 1) := congr($this 1)",
+   "occ_at": []
+  },
+  {
+   "row": 249468,
+   "module": "Mathlib.Geometry.Manifold.Riemannian.Basic",
+   "name": "setOfPred_riemannianEDist_lt_subset_nhds",
+   "token": "mfderiv",
+   "constant": "mfderiv",
+   "start": 4160,
+   "shape": "notation_front",
+   "class": "shape:notation_front:bracket",
+   "line": "have : mfderiv[Icc 0 x₁₇] x₁₈ x₁₉ =",
+   "occ_at": []
+  },
+  {
+   "row": 249468,
+   "module": "Mathlib.Geometry.Manifold.Riemannian.Basic",
+   "name": "setOfPred_riemannianEDist_lt_subset_nhds",
+   "token": "mfderiv",
+   "constant": "mfderiv",
+   "start": 4584,
+   "shape": "notation_front",
+   "class": "shape:notation_front:bracket",
+   "line": "have : mfderiv[Icc 0 x₁₇] x₁₈ x₁₉ 1 =",
+   "occ_at": []
+  },
+  {
+   "row": 249468,
+   "module": "Mathlib.Geometry.Manifold.Riemannian.Basic",
+   "name": "setOfPred_riemannianEDist_lt_subset_nhds",
+   "token": "mfderiv",
+   "constant": "mfderiv",
+   "start": 4626,
+   "shape": null,
+   "class": "pct_notation",
+   "line": "(mfderiv% (extChartAt x₂ x₆) (x₁₅ x₁₉)) (mfderiv[Icc 0 x₁₇] x₁₅ x₁₉ 1) :=",
+   "occ_at": []
+  },
+  {
+   "row": 249468,
+   "module": "Mathlib.Geometry.Manifold.Riemannian.Basic",
+   "name": "setOfPred_riemannianEDist_lt_subset_nhds",
+   "token": "mfderiv",
+   "constant": "mfderiv",
+   "start": 4666,
+   "shape": "notation_front",
+   "class": "shape:notation_front:bracket",
+   "line": "(mfderiv% (extChartAt x₂ x₆) (x₁₅ x₁₉)) (mfderiv[Icc 0 x₁₇] x₁₅ x₁₉ 1) :=",
+   "occ_at": []
+  },
+  {
+   "row": 124887,
+   "module": "Mathlib.Geometry.Manifold.Riemannian.PathELength",
+   "name": "Manifold.pathELength_comp_of_antitoneOn",
+   "token": "mfderiv",
+   "constant": "mfderiv",
+   "start": 524,
+   "shape": "notation_front",
+   "class": "shape:notation_front:bracket",
+   "line": "have : (mfderiv[Icc x₅ x₆] (x₇ ∘ x₉) x₁₀)",
+   "occ_at": []
+  },
+  {
+   "row": 124887,
+   "module": "Mathlib.Geometry.Manifold.Riemannian.PathELength",
+   "name": "Manifold.pathELength_comp_of_antitoneOn",
+   "token": "mfderiv",
+   "constant": "mfderiv",
+   "start": 1034,
+   "shape": "notation_front",
+   "class": "shape:notation_front:bracket",
+   "line": "have : mfderiv[Icc x₅ x₆] x₉ x₁₀ 1",
+   "occ_at": []
+  },
+  {
+   "row": 124887,
+   "module": "Mathlib.Geometry.Manifold.Riemannian.PathELength",
+   "name": "Manifold.pathELength_comp_of_antitoneOn",
+   "token": "TangentSpace",
+   "constant": "TangentSpace",
+   "start": 1108,
+   "shape": null,
+   "class": "pct_notation",
+   "line": "= derivWithin x₉ (Icc x₅ x₆) x₁₀ • (1 : TangentSpace% (x₉ x₁₀)) := by",
+   "occ_at": []
+  },
+  {
+   "row": 124888,
+   "module": "Mathlib.Geometry.Manifold.Riemannian.PathELength",
+   "name": "Manifold.pathELength_comp_of_monotoneOn",
+   "token": "mfderiv",
+   "constant": "mfderiv",
+   "start": 524,
+   "shape": "notation_front",
+   "class": "shape:notation_front:bracket",
+   "line": "have : (mfderiv[Icc x₅ x₆] (x₇ ∘ x₉) x₁₀) =",
+   "occ_at": []
+  },
+  {
+   "row": 124888,
+   "module": "Mathlib.Geometry.Manifold.Riemannian.PathELength",
+   "name": "Manifold.pathELength_comp_of_monotoneOn",
+   "token": "mfderiv",
+   "constant": "mfderiv",
+   "start": 1034,
+   "shape": "notation_front",
+   "class": "shape:notation_front:bracket",
+   "line": "have : mfderiv[Icc x₅ x₆] x₉ x₁₀ 1 = derivWithin x₉ (Icc x₅ x₆) x₁₀ • (1 : TangentSpace% (x₉ x₁₀)) := by",
+   "occ_at": []
+  },
+  {
+   "row": 124888,
+   "module": "Mathlib.Geometry.Manifold.Riemannian.PathELength",
+   "name": "Manifold.pathELength_comp_of_monotoneOn",
+   "token": "TangentSpace",
+   "constant": "TangentSpace",
+   "start": 1102,
+   "shape": null,
+   "class": "pct_notation",
+   "line": "have : mfderiv[Icc x₅ x₆] x₉ x₁₀ 1 = derivWithin x₉ (Icc x₅ x₆) x₁₀ • (1 : TangentSpace% (x₉ x₁₀)) := by",
+   "occ_at": []
+  },
+  {
+   "row": 223622,
+   "module": "Mathlib.Geometry.Manifold.VectorField.LieBracket",
+   "name": "VectorField.mpullbackWithin_mlieBracketWithin_aux",
+   "token": "mfderiv",
+   "constant": "mfderiv",
+   "start": 906,
+   "shape": "notation_front",
+   "class": "shape:notation_front:bracket",
+   "line": "have : (mfderiv[range x₃] (extChartAt x₃ x₁₄).symm (extChartAt x₃ x₁₄ x₁₄)).inverse =",
+   "occ_at": []
+  },
+  {
+   "row": 223622,
+   "module": "Mathlib.Geometry.Manifold.VectorField.LieBracket",
+   "name": "VectorField.mpullbackWithin_mlieBracketWithin_aux",
+   "token": "mfderiv",
+   "constant": "mfderiv",
+   "start": 990,
+   "shape": null,
+   "class": "pct_notation",
+   "line": "mfderiv% (extChartAt x₃ x₁₄) x₁₄ := by",
+   "occ_at": []
+  },
+  {
+   "row": 223622,
+   "module": "Mathlib.Geometry.Manifold.VectorField.LieBracket",
+   "name": "VectorField.mpullbackWithin_mlieBracketWithin_aux",
+   "token": "mfderiv",
+   "constant": "mfderiv",
+   "start": 1530,
+   "shape": "notation_front",
+   "class": "shape:notation_front:bracket",
+   "line": "have : mfderiv[range x₃] (extChartAt x₃ x₁₄).symm (extChartAt x₃ x₁₄ x₁₄) =",
+   "occ_at": []
+  },
+  {
+   "row": 223622,
+   "module": "Mathlib.Geometry.Manifold.VectorField.LieBracket",
+   "name": "VectorField.mpullbackWithin_mlieBracketWithin_aux",
+   "token": "mfderiv",
+   "constant": "mfderiv",
+   "start": 1605,
+   "shape": "notation_front",
+   "class": "shape:notation_front:bracket",
+   "line": "mfderiv[(extChartAt x₃ x₁₄).symm ⁻¹' x₁₅ ∩ range x₃] (extChartAt x₃ x₁₄).symm (extChartAt x₃ x₁₄ x₁₄) :=",
+   "occ_at": []
+  },
+  {
+   "row": 63304,
+   "module": "Mathlib.Geometry.Manifold.VectorField.Pullback",
+   "name": "ContMDiffWithinAt.mpullbackWithin_vectorField'",
+   "token": "mfderiv",
+   "constant": "mfderiv",
+   "start": 64,
+   "shape": "notation_front",
+   "class": "shape:notation_front:bracket",
+   "line": "have h₉ : (mfderiv[x₁₀] x₉ x₁₁).IsInvertible := by",
+   "occ_at": []
+  },
+  {
+   "row": 63305,
+   "module": "Mathlib.Geometry.Manifold.VectorField.Pullback",
+   "name": "ContMDiffWithinAt.mpullbackWithin_vectorField_inter",
+   "token": "mfderiv",
+   "constant": "mfderiv",
+   "start": 552,
+   "shape": "notation_front",
+   "class": "shape:notation_front:bracket",
+   "line": "fun x₂₂ ↦ (mfderiv[x₁₀] x₉ x₂₂).inverse",
+   "occ_at": []
+  },
+  {
+   "row": 63305,
+   "module": "Mathlib.Geometry.Manifold.VectorField.Pullback",
+   "name": "ContMDiffWithinAt.mpullbackWithin_vectorField_inter",
+   "token": "mfderiv",
+   "constant": "mfderiv",
+   "start": 1773,
+   "shape": "notation_front",
+   "class": "shape:notation_front:bracket",
+   "line": "x₁₁ x₂₂ (x₉ x₁₁) (x₉ x₂₂) (mfderiv[x₁₀] x₉ x₂₂)) x₁₁ :=",
+   "occ_at": []
+  },
+  {
+   "row": 124684,
+   "module": "Mathlib.Geometry.Manifold.VectorField.Pullback",
+   "name": "MDifferentiableWithinAt.mpullbackWithin_vectorField_inter",
+   "token": "mfderiv",
+   "constant": "mfderiv",
+   "start": 558,
+   "shape": "notation_front",
+   "class": "shape:notation_front:bracket",
+   "line": "fun x₂₁ ↦ (mfderiv[x₁₀] x₉ x₂₁).inverse",
+   "occ_at": []
+  },
+  {
+   "row": 124684,
+   "module": "Mathlib.Geometry.Manifold.VectorField.Pullback",
+   "name": "MDifferentiableWithinAt.mpullbackWithin_vectorField_inter",
+   "token": "mfderiv",
+   "constant": "mfderiv",
+   "start": 1879,
+   "shape": "notation_front",
+   "class": "shape:notation_front:bracket",
+   "line": "x₁₁ x₂₁ (x₉ x₁₁) (x₉ x₂₁) (mfderiv[x₁₀] x₉ x₂₁)) x₁₀ x₁₁ :=",
+   "occ_at": []
+  },
+  {
+   "row": 75895,
+   "module": "Mathlib.GroupTheory.Perm.Sign",
+   "name": "Equiv.Perm.mclosure_swap_castSucc_succ",
+   "token": "lt",
+   "constant": "Equiv.lt",
+   "start": 108,
+   "shape": null,
+   "class": "other",
+   "line": "wlog lt : x₂ < x₃ generalizing x₂ x₃",
+   "occ_at": []
+  },
+  {
+   "row": 75895,
+   "module": "Mathlib.GroupTheory.Perm.Sign",
+   "name": "Equiv.Perm.mclosure_swap_castSucc_succ",
+   "token": "lt",
+   "constant": "Equiv.lt",
+   "start": 209,
+   "shape": null,
+   "class": "local_fvar",
+   "line": "· rw [swap_comm]; exact this _ _ h₀.symm (h₀.lt_or_gt.resolve_left lt)",
+   "occ_at": [
+    [
+     "fvar",
+     "ident",
+     true,
+     false
+    ]
+   ]
+  },
+  {
+   "row": 75895,
+   "module": "Mathlib.GroupTheory.Perm.Sign",
+   "name": "Equiv.Perm.mclosure_swap_castSucc_succ",
+   "token": "lt",
+   "constant": "Equiv.lt",
+   "start": 271,
+   "shape": null,
+   "class": "local_fvar",
+   "line": "| zero => cases lt",
+   "occ_at": [
+    [
+     "fvar",
+     "ident",
+     true,
+     false
+    ]
+   ]
+  },
+  {
+   "row": 75895,
+   "module": "Mathlib.GroupTheory.Perm.Sign",
+   "name": "Equiv.Perm.mclosure_swap_castSucc_succ",
+   "token": "lt",
+   "constant": "Equiv.lt",
+   "start": 499,
+   "shape": null,
+   "class": "local_fvar",
+   "line": "obtain rfl | h₃ := (Fin.le_castSucc_iff.mpr lt).eq_or_lt",
+   "occ_at": [
+    [
+     "fvar",
+     "ident",
+     true,
+     false
+    ]
+   ]
+  },
+  {
+   "row": 75895,
+   "module": "Mathlib.GroupTheory.Perm.Sign",
+   "name": "Equiv.Perm.mclosure_swap_castSucc_succ",
+   "token": "lt",
+   "constant": "Equiv.lt",
+   "start": 600,
+   "shape": null,
+   "class": "local_fvar",
+   "line": "rw [swap_comm, ← swap_mul_swap_mul_swap (y := Fin.castSucc x₃) h₃.ne lt.ne]",
+   "occ_at": [
+    [
+     "fvar",
+     "ident",
+     true,
+     false
+    ]
+   ]
+  },
+  {
+   "row": 18368,
+   "module": "Mathlib.MeasureTheory.Covering.BesicovitchVectorSpace",
+   "name": "Besicovitch.SatelliteConfig.exists_normalized",
+   "token": "h",
+   "constant": "Besicovitch.SatelliteConfig.h",
+   "start": 214,
+   "shape": null,
+   "class": "local_fvar",
+   "line": "split_ifs with h; · exact h",
+   "occ_at": [
+    [
+     "fvar",
+     "ident",
+     true,
+     false
+    ]
+   ]
+  },
+  {
+   "row": 135782,
+   "module": "Mathlib.MeasureTheory.Function.StronglyMeasurable.Basic",
+   "name": "MeasureTheory.StronglyMeasurable.induction",
+   "token": "add",
+   "constant": "MeasureTheory.StronglyMeasurable.add",
+   "start": 213,
+   "shape": null,
+   "class": "case_tag",
+   "line": "| @add x₁₅ x₁₉ h₁₁ h₉ h₁₂ =>",
+   "occ_at": []
+  },
+  {
+   "row": 136290,
+   "module": "Mathlib.MeasureTheory.VectorMeasure.Prod",
+   "name": "MeasureTheory.VectorMeasure.stronglyMeasurable_vectorMeasure_prodMk_left",
+   "token": "empty",
+   "constant": "MeasureTheory.VectorMeasure.empty",
+   "start": 118,
+   "shape": null,
+   "class": "case_tag",
+   "line": "| empty => simp [stronglyMeasurable_const]",
+   "occ_at": []
+  },
+  {
+   "row": 105320,
+   "module": "Mathlib.NumberTheory.Divisors",
+   "name": "Int.mem_divisorsAntidiag",
+   "token": "ofNat.negSucc.negSucc",
+   "constant": "Int.ofNat",
+   "start": 129,
+   "shape": null,
+   "class": "case_tag",
+   "line": "case ofNat.negSucc.negSucc =>",
+   "occ_at": []
+  },
+  {
+   "row": 153153,
+   "module": "Mathlib.NumberTheory.Multiplicity",
+   "name": "Nat.emultiplicity_pow_sub_pow",
+   "token": "iterate",
+   "constant": "Nat.iterate",
+   "start": 45,
+   "shape": null,
+   "class": "tactic_word",
+   "line": "· iterate 2 rw [← Int.natCast_emultiplicity]",
+   "occ_at": []
+  },
+  {
+   "row": 154776,
+   "module": "Mathlib.NumberTheory.Multiplicity",
+   "name": "Nat.two_pow_sub_pow",
+   "token": "iterate",
+   "constant": "Nat.iterate",
+   "start": 45,
+   "shape": null,
+   "class": "tactic_word",
+   "line": "· iterate 3 rw [← Int.natCast_emultiplicity]",
+   "occ_at": []
+  },
+  {
+   "row": 85544,
+   "module": "Mathlib.Order.Preorder.Finite",
+   "name": "Finset.exists_maximalFor",
+   "token": "cons",
+   "constant": "Finset.cons",
+   "start": 108,
+   "shape": null,
+   "class": "case_tag",
+   "line": "| @cons x₆ x₃ h₁ h₀ h₂ =>",
+   "occ_at": []
+  },
+  {
+   "row": 174254,
+   "module": "Mathlib.Probability.Distributions.TwoValued",
+   "name": "ProbabilityTheory.condVar_of_ae_eq_zero_or_one",
+   "token": "AEMeasurable",
+   "constant": "AEMeasurable",
+   "start": 64,
+   "shape": "notation_front",
+   "class": "shape:notation_front:bracket",
+   "line": "· obtain ⟨x₆, h₃, h₄⟩ := ‹AEMeasurable[x₃] x₂ x₄›",
+   "occ_at": []
+  },
+  {
+   "row": 185034,
+   "module": "Mathlib.RingTheory.Regular.RegularSequence",
+   "name": "RingTheory.Sequence.IsWeaklyRegular.prototype_perm",
+   "token": "aux",
+   "constant": "aux",
+   "start": 220,
+   "shape": null,
+   "class": "where_aux",
+   "line": "where aux {x₈ x₉} (x₁₀ : List x₀)",
+   "occ_at": [
+    [
+     "auxlocal",
+     "ident",
+     true,
+     true
+    ],
+    [
+     "term",
+     "ident",
+     true,
+     true
+    ]
+   ]
+  },
+  {
+   "row": 213211,
+   "module": "Mathlib.Topology.CWComplex.Classical.Basic",
+   "name": "Topology.RelCWComplex.injective_map_zero",
+   "token": "cell",
+   "constant": "Topology.RelCWComplex.cell",
+   "start": 184,
+   "shape": "by_ascription",
+   "class": "shape:by_ascription",
+   "line": "<| disjoint_openCell_of_ne (by grind : (⟨0, x₅⟩ : Σ n, cell x₃ n) ≠ ⟨0, x₆⟩)",
+   "occ_at": []
+  }
+ ]
+}

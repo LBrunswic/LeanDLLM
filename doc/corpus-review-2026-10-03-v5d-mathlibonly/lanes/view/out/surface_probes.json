@@ -1,0 +1,141 @@
+{
+ "n_rows": 20000,
+ "n_slots": 636800,
+ "epoch": 99,
+ "seed": 0,
+ "k_choices": "default U{8,16,32,64}",
+ "tiers": {
+  "gold": 182041,
+  "sibling": 281572,
+  "random": 173187
+ },
+ "view_id": "f73df992c02b3ff376b5cc3237465c04784efe30f367edc5287fc425382ed760",
+ "probes": {
+  "bank_regex": {
+   "auc": 0.404292,
+   "separation": 0.595708,
+   "mean_gold": 0.3265,
+   "mean_distractor": 0.518,
+   "n_gold": 182041,
+   "n_distractor": 454759,
+   "preregistered": true
+  },
+  "rest_begins_colon": {
+   "auc": 0.503354,
+   "separation": 0.503354,
+   "mean_gold": 0.0292,
+   "mean_distractor": 0.0225,
+   "n_gold": 182041,
+   "n_distractor": 454759,
+   "preregistered": true
+  },
+  "slot_len": {
+   "auc": 0.263552,
+   "separation": 0.736448,
+   "mean_gold": 37.1289,
+   "mean_distractor": 56.048,
+   "n_gold": 182041,
+   "n_distractor": 454759,
+   "preregistered": true
+  },
+  "n_reference_tokens": {
+   "auc": 0.5,
+   "separation": 0.5,
+   "mean_gold": 0.0,
+   "mean_distractor": 0.0,
+   "n_gold": 182041,
+   "n_distractor": 454759,
+   "preregistered": true
+  },
+  "role_is_premise": {
+   "auc": 0.262904,
+   "separation": 0.737096,
+   "mean_gold": 0.2494,
+   "mean_distractor": 0.7236,
+   "n_gold": 182041,
+   "n_distractor": 454759,
+   "preregistered": false
+  },
+  "in_slot_names": {
+   "auc": 0.239025,
+   "separation": 0.760975,
+   "mean_gold": 3.6763,
+   "mean_distractor": 8.1942,
+   "n_gold": 182041,
+   "n_distractor": 454759,
+   "preregistered": false
+  },
+  "cut_at_lp": {
+   "auc": 0.379615,
+   "separation": 0.620385,
+   "mean_gold": 0.1248,
+   "mean_distractor": 0.3656,
+   "n_gold": 182041,
+   "n_distractor": 454759,
+   "preregistered": false
+  },
+  "log_occurrence_freq": {
+   "auc": 0.905503,
+   "separation": 0.905503,
+   "mean_gold": 4.9321,
+   "mean_distractor": 1.2894,
+   "n_gold": 182041,
+   "n_distractor": 454759,
+   "preregistered": false
+  }
+ },
+ "max_separation_preregistered": 0.736448,
+ "role_mix": {
+  "gold": {
+   "definition": 0.2779,
+   "premise": 0.2494,
+   "class": 0.2423,
+   "projection": 0.1404,
+   "inductive": 0.0808,
+   "constructor": 0.007,
+   "instance": 0.0018,
+   "quot": 0.0001,
+   "recursor": 0.0001,
+   "axiom": 0.0001
+  },
+  "distractor": {
+   "premise": 0.7236,
+   "definition": 0.2015,
+   "projection": 0.0409,
+   "class": 0.0137,
+   "inductive": 0.0102,
+   "instance": 0.0066,
+   "constructor": 0.0032,
+   "recursor": 0.0003,
+   "quot": 0.0,
+   "axiom": 0.0
+  }
+ },
+ "official_function_first300": {
+  "bank_regex": {
+   "auc": 0.487092,
+   "separation": 0.512908,
+   "n_gold": 2326,
+   "n_distractor": 7586
+  },
+  "rest_begins_colon": {
+   "auc": 0.48845,
+   "separation": 0.51155,
+   "n_gold": 2326,
+   "n_distractor": 7586
+  },
+  "slot_len": {
+   "auc": 0.218168,
+   "separation": 0.781832,
+   "n_gold": 2326,
+   "n_distractor": 7586
+  },
+  "n_reference_tokens": {
+   "auc": 0.5,
+   "separation": 0.5,
+   "n_gold": 2326,
+   "n_distractor": 7586
+  }
+ },
+ "equal_to_official_first300": true
+}

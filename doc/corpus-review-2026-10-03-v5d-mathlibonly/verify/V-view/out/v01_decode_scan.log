@@ -1,0 +1,33 @@
+gold constants 131068 131068
+0 {'root': 19}
+20000 {'root': 202198, 'field': 24070, 'after_expr_dot': 3}
+40000 {'root': 370049, 'field': 45543, 'after_expr_dot': 23}
+60000 {'root': 546547, 'field': 70026, 'after_expr_dot': 42}
+80000 {'root': 744780, 'field': 95019, 'after_expr_dot': 75, 'range_dotdot': 2}
+100000 {'root': 915859, 'field': 115334, 'after_expr_dot': 81, 'range_dotdot': 3}
+120000 {'root': 1073921, 'field': 134849, 'after_expr_dot': 90, 'range_dotdot': 3}
+140000 {'root': 1259907, 'field': 157028, 'after_expr_dot': 116, 'range_dotdot': 3}
+{"rows_scanned": 157996, "pointers": {"root": 1414508, "field": 175466, "after_expr_dot": 127, "range_dotdot": 9}, "hit_pointers": 127, "hit_rows": 102, "char_before_dot": {"¹": 37, "ᶜ": 31, "⟯": 19, "ᵀ": 13, "ᗮ": 10, "✶": 4, "⦌": 3, "⌋": 2, "⁆": 2, "†": 1, "ⁿ": 1, "∞": 1, "‖": 1, "⁰": 1, "₊": 1}, "any_hit_char_idrest_or_closer": 0}
+	Command being timed: "systemd-run --user --scope -q -p MemoryMax=8G -p MemorySwapMax=0 nice -n 15 ionice -c2 -n7 env PYTHONNOUSERSITE=1 PYTHONDONTWRITEBYTECODE=1 /home/maxbrain/miniconda3/envs/scmd/bin/python scripts/v01_decode_scan.py"
+	User time (seconds): 42.15
+	System time (seconds): 0.38
+	Percent of CPU this job got: 102%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:41.57
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 217356
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 4
+	Minor (reclaiming a frame) page faults: 50462
+	Voluntary context switches: 262
+	Involuntary context switches: 566
+	Swaps: 0
+	File system inputs: 300872
+	File system outputs: 24744
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

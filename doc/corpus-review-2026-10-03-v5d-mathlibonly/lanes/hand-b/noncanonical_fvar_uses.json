@@ -1,0 +1,26 @@
+{
+ "125852": {
+  "name": "Matrix.BlockTriangular.det",
+  "noncanonical": [
+   [
+    1140,
+    1143,
+    "@h₅",
+    "Lean.Parser.Term.explicit",
+    false
+   ]
+  ]
+ },
+ "166293": {
+  "name": "Plausible.InjectiveFunction.applyId_mem_iff",
+  "noncanonical": [
+   [
+    832,
+    833,
+    "h",
+    "ident",
+    false
+   ]
+  ]
+ }
+}

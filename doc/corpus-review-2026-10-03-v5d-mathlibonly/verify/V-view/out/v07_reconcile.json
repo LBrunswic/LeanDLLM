@@ -1,0 +1,290 @@
+{
+ "lane_fp_only": 132,
+ "lane_fp_only_with_local_class": 14,
+ "vrefs_pure": 129,
+ "vrefs_kept_local": 6,
+ "vrefs_union": 135,
+ "lane_minus_vrefs": [],
+ "vrefs_minus_lane": [
+  209075,
+  209076,
+  209214
+ ],
+ "kept_local_subset_of_lane": true,
+ "kept_local_equal_lane_local_rows": false,
+ "lane_local_rows": [
+  14364,
+  18368,
+  52752,
+  75895,
+  122586,
+  136290,
+  152151,
+  152152,
+  153153,
+  153289,
+  153294,
+  154776,
+  185034,
+  213683
+ ],
+ "vrefs_minus_lane_detail": {
+  "209075": {
+   "lane_outcome": "database_gap(+maybe_fp)",
+   "lane_classes": [
+    "recorded:aesop_rule"
+   ],
+   "hits": [
+    [
+     "recorded:aesop_rule",
+     "Sym2",
+     "Sym2",
+     ":= by aesop (rule_sets := [⟦Sym2⟧])"
+    ]
+   ]
+  },
+  "209076": {
+   "lane_outcome": "database_gap(+maybe_fp)",
+   "lane_classes": [
+    "recorded:aesop_rule"
+   ],
+   "hits": [
+    [
+     "recorded:aesop_rule",
+     "Sym2",
+     "Sym2",
+     ":= by⏎  aesop (rule_sets := [⟦Sym2⟧])"
+    ]
+   ]
+  },
+  "209214": {
+   "lane_outcome": "database_gap(+maybe_fp)",
+   "lane_classes": [
+    "recorded:aesop_rule"
+   ],
+   "hits": [
+    [
+     "recorded:aesop_rule",
+     "Sym2",
+     "Sym2",
+     ":= by⏎  aesop (rule_sets := [⟦Sym2⟧])"
+    ]
+   ]
+  }
+ },
+ "lane_minus_vrefs_detail": {},
+ "lane_local_detail": {
+  "14364": {
+   "lane_classes": [
+    "fp:local"
+   ],
+   "hits": [
+    [
+     "fp:local",
+     "f₁",
+     "f₁",
+     "onvert! h₁ _ _ (isAffineOpen_opensRange ⟦f₁⟧) (isAffineOpen_opensRange f₂)⏎      exa"
+    ],
+    [
+     "fp:local",
+     "f₂",
+     "f₂",
+     "opensRange f₁) (isAffineOpen_opensRange ⟦f₂⟧)⏎      exact Opens.ext (IsOpenImmersion"
+    ]
+   ]
+  },
+  "18368": {
+   "lane_classes": [
+    "fp:local"
+   ],
+   "hits": [
+    [
+     "fp:local",
+     "h",
+     "Besicovitch.SatelliteConfig.h",
+     "only [x₉]⏎    split_ifs with h; · exact ⟦h⟧⏎    by_cases h₆ : ‖x₃.c x₁₀‖ = 0 <;> si"
+    ]
+   ]
+  },
+  "52752": {
+   "lane_classes": [
+    "fp:local"
+   ],
+   "hits": [
+    [
+     "fp:local",
+     "f₁",
+     "f₁",
+     "⏎  introv h₀ h₁⏎  obtain ⟨x₈, x₉⟩ := x₄ ⟦f₁⟧⏎  apply (ℱ.1.mapIso x₉.op).toEquiv.inje"
+    ]
+   ]
+  },
+  "75895": {
+   "lane_classes": [
+    "fp:local"
+   ],
+   "hits": [
+    [
+     "fp:local",
+     "lt",
+     "Equiv.lt",
+     "le]⏎  rintro _ ⟨x₂, x₃, h₀, rfl⟩⏎  wlog ⟦lt⟧ : x₂ < x₃ generalizing x₂ x₃⏎  · rw [sw"
+    ],
+    [
+     "fp:local",
+     "lt",
+     "Equiv.lt",
+     "s _ _ h₀.symm (h₀.lt_or_gt.resolve_left ⟦lt⟧)⏎  induction x₃ using Fin.induction wit"
+    ],
+    [
+     "fp:local",
+     "lt",
+     "Equiv.lt",
+     "ng Fin.induction with⏎  | zero => cases ⟦lt⟧⏎  | succ x₃ h₁ =>⏎    have h₂ : swap x₃"
+    ],
+    [
+     "fp:local",
+     "lt",
+     "Equiv.lt",
+     "in rfl | h₃ := (Fin.le_castSucc_iff.mpr ⟦lt⟧).eq_or_lt⏎    · exact h₂⏎    rw [swap_c"
+    ],
+    [
+     "fp:local",
+     "lt",
+     "Equiv.lt",
+     "p_mul_swap (y := Fin.castSucc x₃) h₃.ne ⟦lt⟧.ne]⏎    exact mul_mem (mul_mem h₂ <| h₁"
+    ]
+   ]
+  },
+  "122586": {
+   "lane_classes": [
+    "fp:local"
+   ],
+   "hits": [
+    [
+     "fp:local",
+     "next",
+     "List.next",
+     "rfl⏎    · cases h₂⏎    · cases h₂⏎    · ⟦next⟧ h₃ _ _ =>⏎      congr⏎      · subsingle"
+    ]
+   ]
+  },
+  "136290": {
+   "lane_classes": [
+    "fp:local"
+   ],
+   "hits": [
+    [
+     "fp:local",
+     "empty",
+     "MeasureTheory.VectorMeasure.empty",
+     "From_prod.symm isPiSystem_prod with⏎  | ⟦empty⟧ => simp [stronglyMeasurable_const]⏎  | "
+    ]
+   ]
+  },
+  "152151": {
+   "lane_classes": [
+    "fp:local"
+   ],
+   "hits": [
+    [
+     "fp:local",
+     "iterate",
+     "Nat.iterate",
+     ";> refine this h₂ (fun h₀ => ?_) h₀⏎    ⟦iterate⟧ 4 exact h₀⏎    case pair x₁₂ x₁₃ h₆ h₇ "
+    ]
+   ]
+  },
+  "152152": {
+   "lane_classes": [
+    "fp:local"
+   ],
+   "hits": [
+    [
+     "fp:local",
+     "iterate",
+     "Nat.iterate",
+     "h₀ ⊢ <;>⏎      obtain ⟨_, h₀⟩ := h₀⏎    ⟦iterate⟧ 4 simpa [pure, PFun.pure, eq_comm] usin"
+    ]
+   ]
+  },
+  "153153": {
+   "lane_classes": [
+    "fp:local"
+   ],
+   "hits": [
+    [
+     "fp:local",
+     "iterate",
+     "Nat.iterate",
+     "⏎  obtain h₄ | h₄ := le_total x₂ x₁⏎  · ⟦iterate⟧ 2 rw [← Int.natCast_emultiplicity]⏎    "
+    ]
+   ]
+  },
+  "153289": {
+   "lane_classes": [
+    "fp:local"
+   ],
+   "hits": [
+    [
+     "fp:local",
+     "le",
+     "Nat.le",
+     " apply pow_dvd_pow; exact sup_le le_rfl ⟦le⟧⏎    · apply one_dvd⏎  · intro x₂ h₂; rw"
+    ]
+   ]
+  },
+  "153294": {
+   "lane_classes": [
+    "fp:local"
+   ],
+   "hits": [
+    [
+     "fp:local",
+     "le",
+     "Nat.le",
+     "ply pow_dvd_pow; exact sup_le (not_le.1 ⟦le⟧).le le_rfl⏎  · intro x₂ h₂; rw [mem_sup"
+    ]
+   ]
+  },
+  "154776": {
+   "lane_classes": [
+    "fp:local"
+   ],
+   "hits": [
+    [
+     "fp:local",
+     "iterate",
+     "Nat.iterate",
+     "⏎  obtain h₃ | h₃ := le_total x₁ x₀⏎  · ⟦iterate⟧ 3 rw [← Int.natCast_emultiplicity]⏎    "
+    ]
+   ]
+  },
+  "185034": {
+   "lane_classes": [
+    "fp:local"
+   ],
+   "hits": [
+    [
+     "fp:local",
+     "aux",
+     "aux",
+     "ymm.subperm)) <| (h₃ x₂).mpr h₀⏎  where ⟦aux⟧ {x₈ x₉} (x₁₀ : List x₀)⏎    (h₄ : x₈ ~ "
+    ]
+   ]
+  },
+  "213683": {
+   "lane_classes": [
+    "fp:local"
+   ],
+   "hits": [
+    [
+     "fp:local",
+     "aux",
+     "aux",
+     "length_map, List.length_range])⏎where⏎  ⟦aux⟧ : ∀ x₃ : ℕ, x₂.snd <• x₂.fst ^ x₃ = x₂."
+    ]
+   ]
+  }
+ }
+}

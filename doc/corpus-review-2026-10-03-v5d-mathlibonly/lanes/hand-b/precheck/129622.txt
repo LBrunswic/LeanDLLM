@@ -1,0 +1,22 @@
+# row 129622  Matroid.contract_isLoop_iff_mem_closure  [ok / alpha]  module Mathlib.Combinatorics.Matroid.Minor.Contract
+CHECK record: {"const": 348642, "err": "", "raw": "", "status": "alpha", "t": "check"}
+RENDER record form=stmt level=0 status=alpha tries=[[0, 'alpha']] err=''
+STMT len=143 ↑=0 @=0 ⋯=0 ✝=0 sorry=False «=0 _scmdb=False
+STMT-UNCOVERED identifiers: []
+ALIGN src_lines=7 proof_lines=7 shifted_lines=0 renames={'I': 'x₄', 'hI': 'h₀', 'M': 'x₁', 'C': 'x₃', 'heI': 'h₁', 'e': 'x₂'}
+  renames not in `renamed` (header parameters): {'M': 'x₁', 'C': 'x₃', 'e': 'x₂'}
+  whitespace-only lines in proof: 0
+PROOF-UNCOVERED identifiers (0):
+OCC-NAME flagged (10) of 14 const occs:
+   30-45 "exists_isBasis'" -> Matroid.exists_isBasis'  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«"tain ⟨x₄, h₀⟩ := x₁.exists_isBasis' x₃\n  rw [h₀.contrac"»
+   58-85 'contract_eq_contract_delete' -> Matroid.IsBasis'.contract_eq_contract_delete  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«"sBasis' x₃\n  rw [h₀.contract_eq_contract_delete, delete_isLoop_iff,"»
+   130-135 'indep' -> Matroid.IsBasis'.indep  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'ngleton_dep,\n    h₀.indep.contract_dep_iff, s'»
+   136-152 'contract_dep_iff' -> Matroid.Indep.contract_dep_iff  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'n_dep,\n    h₀.indep.contract_dep_iff, singleton_union, h'»
+   174-179 'indep' -> Matroid.IsBasis'.indep  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'singleton_union, h₀.indep.insert_dep_iff, h₀.'»
+   180-194 'insert_dep_iff' -> Matroid.Indep.insert_dep_iff  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'ton_union, h₀.indep.insert_dep_iff, h₀.closure_eq_clos'»
+   199-217 'closure_eq_closure' -> Matroid.IsBasis'.closure_eq_closure  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'.insert_dep_iff, h₀.closure_eq_closure]\n  by_cases h₁ : x₂'»
+   235-242 'x₂ ∈ x₄' -> Membership.mem  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«'re]\n  by_cases h₁ : x₂ ∈ x₄\n  · simp [h₁, h₀.su'»
+   221-242 'by_cases h₁ : x₂ ∈ x₄' -> dite  ['TEXT≠NAME', 'prov=term kind=ident original=False']  ctx=«'osure_eq_closure]\n  by_cases h₁ : x₂ ∈ x₄\n  · simp [h₁, h₀.su'»
+   260-266 'subset' -> Matroid.IsBasis'.subset  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'x₄\n  · simp [h₁, h₀.subset h₁]\n  simp [h₁, and'»
+OVERLAPPING const occ spans: [((221, 242, 'dite'), (235, 242, 'Membership.mem'))]
+PREMISES 29; named by a proof occurrence 11; not named in the text: ['Eq.symm', 'Eq.trans', 'Exists.casesOn', 'Set.disjoint_singleton_left', 'Set.mem_sdiff', 'and_false', 'and_self', 'and_true', 'congr', 'congrArg', 'eq_false', 'eq_true', 'iff_self', 'not_false_eq_true', 'not_true_eq_false', 'of_eq_true', 'propext', 'true_and']

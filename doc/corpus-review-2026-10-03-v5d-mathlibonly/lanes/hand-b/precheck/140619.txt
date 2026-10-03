@@ -1,0 +1,13 @@
+# row 140619  Metric.coveringNumber_le_one_of_ediam_le  [ok / alpha]  module Mathlib.Topology.MetricSpace.CoveringNumbers
+CHECK record: {"const": 363884, "err": "", "raw": "", "status": "alpha", "t": "check"}
+RENDER record form=stmt level=0 status=alpha tries=[[0, 'alpha']] err=''
+STMT len=129 ↑=1 @=0 ⋯=0 ✝=0 sorry=False «=0 _scmdb=False
+STMT-UNCOVERED identifiers: []
+ALIGN src_lines=5 proof_lines=5 shifted_lines=0 renames={'A': 'x₁', 'h_eq_empty': 'h₁', 'h_nonempty': 'h₂', 'ε': 'x₂', 'hA': 'h₀'}
+  renames not in `renamed` (header parameters): {'A': 'x₁', 'ε': 'x₂', 'hA': 'h₀'}
+  whitespace-only lines in proof: 0
+PROOF-UNCOVERED identifiers (1):
+   ε@86  « coveringNumber_eq_zero (ε := x₂)] at h₁⏎    simp [»
+OCC-NAME flagged (1) of 4 const occs:
+   168-170 'le' -> Eq.le  ['prov=term kind=Lean.Parser.Term.identProj original=True']  ctx=«'_of_ediam_le h₂ h₀).le'»
+PREMISES 13; named by a proof occurrence 4; not named in the text: ['Eq.symm', 'Eq.trans', 'Or.casesOn', 'congrArg', "congrFun'", 'eq_true', 'of_eq_true', 'propext', 'zero_le']

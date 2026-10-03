@@ -1,0 +1,150 @@
+{
+ "kernel_alpha_stmt_proof_groups": 245,
+ "kernel_alpha_stmt_proof_rows": 640,
+ "kernel_alpha_stmt_proof_excess": 395,
+ "kernel_alpha_dup_rows_by_status": {
+  "not_written": 428,
+  "ok": 210,
+  "refused": 2
+ },
+ "rows_sharing_both_node_ids": 437,
+ "rows_sharing_both_node_ids_not_written": 388,
+ "stmt_only_alpha_groups": 4005,
+ "stmt_only_alpha_rows": 8343,
+ "largest_kernel_groups": [
+  [
+   "AddGroupSeminorm.coe_smul",
+   "ContDiffMapSupportedIn.coe_smul",
+   "ContinuousLinearMap.coe_smul'",
+   "CuspForm.IsGLPos.coe_smul",
+   "CuspForm.coe_smul",
+   "FunLike.coe_smul'",
+   "... 19 rows"
+  ],
+  [
+   "AddGroupSeminorm.smul_apply",
+   "ContinuousLinearMap.smul_apply",
+   "ContinuousMultilinearMap.smul_apply",
+   "CuspForm.IsGLPos.smul_apply",
+   "CuspForm.smul_apply",
+   "GroupSeminorm.smul_apply",
+   "... 19 rows"
+  ],
+  [
+   "AddGroupSeminorm.coe_zero",
+   "ContDiffMapSupportedIn.coe_zero",
+   "ContinuousLinearMap.coe_zero'",
+   "CuspForm.coe_zero",
+   "GroupSeminorm.coe_zero",
+   "LieModule.Weight.coe_zero",
+   "... 18 rows"
+  ],
+  [
+   "AddGroupNorm.add_apply",
+   "AddGroupSeminorm.add_apply",
+   "ContinuousLinearMap.add_apply",
+   "ContinuousMultilinearMap.add_apply",
+   "CuspForm.add_apply",
+   "GroupNorm.add_apply",
+   "... 17 rows"
+  ],
+  [
+   "AddGroupNorm.coe_add",
+   "AddGroupSeminorm.coe_add",
+   "ContDiffMapSupportedIn.coe_add",
+   "ContinuousLinearMap.coe_add'",
+   "CuspForm.coe_add",
+   "GroupNorm.coe_add",
+   "... 15 rows"
+  ],
+  [
+   "AddGroupSeminorm.zero_apply",
+   "ContinuousLinearMap.zero_apply",
+   "ContinuousMultilinearMap.zero_apply",
+   "CuspForm.zero_apply",
+   "GroupSeminorm.zero_apply",
+   "LieModule.Weight.zero_apply",
+   "... 14 rows"
+  ]
+ ],
+ "ok_rows_missing_stmt_text": 0,
+ "text_identical_ok_groups": 89,
+ "text_identical_ok_rows": 179,
+ "text_identical_ok_excess": 90,
+ "text_groups_not_kernel_alpha_identical": 16,
+ "text_groups_examples": [
+  [
+   "Mathlib.Tactic.LinearCombination.add_eq_eq",
+   "Mathlib.Tactic.LinearCombinationPrime.add_pf"
+  ],
+  [
+   "Monotone.convex_gt",
+   "Monotone.convex_le",
+   "Monotone.convex_lt"
+  ],
+  [
+   "Real.le_rpow_of_log_le",
+   "Real.rpow_le_of_le_log"
+  ],
+  [
+   "TopologicalSpace.Closeds.coe_bot",
+   "TopologicalSpace.Opens.coe_bot"
+  ]
+ ],
+ "monotone_convex_rows": [
+  {
+   "row": 16163,
+   "name": "Antitone.convex_gt",
+   "status": "ok",
+   "stmt": "{x₀ : Type u_1} {x₁ : Type u_2} {x₂ : Type u_4} [Semiring x₀]\n  [PartialOrder x₀] [AddCommMonoid x₁] [LinearOrder x₁] [IsOrderedAddMonoid x₁] [PartialOrder x₂]\n  [Module x₀ x₁] [PosSMulMono x₀ x₁] {x₃ : x₁ → x₂} (h₀ : Antitone x₃) (x₄ : x₂) :\n  Convex x₀ {x₅ : x₁ | x₄ < x₃ x₅}",
+   "proof": ":=\n  Set.sep_univ.subst ((h₀.antitoneOn univ).convex_gt convex_univ x₄)",
+   "stmt_alpha": "2ab2afe0e35b142ab80041dd5e8cd236",
+   "proof_alpha": "cbd525ecdec6f7ff05991d599507b6f8"
+  },
+  {
+   "row": 16165,
+   "name": "Antitone.convex_lt",
+   "status": "ok",
+   "stmt": "{x₀ : Type u_1} {x₁ : Type u_2} {x₂ : Type u_4} [Semiring x₀]\n  [PartialOrder x₀] [AddCommMonoid x₁] [LinearOrder x₁] [IsOrderedAddMonoid x₁] [PartialOrder x₂]\n  [Module x₀ x₁] [PosSMulMono x₀ x₁] {x₃ : x₁ → x₂} (h₀ : Antitone x₃) (x₄ : x₂) :\n  Convex x₀ {x₅ : x₁ | x₃ x₅ < x₄}",
+   "proof": ":=\n  Set.sep_univ.subst ((h₀.antitoneOn univ).convex_lt convex_univ x₄)",
+   "stmt_alpha": "1019ba89df29da3a9c25ff2e2b419ab1",
+   "proof_alpha": "e0d09b71541fa62fde401ec4155ea3a3"
+  },
+  {
+   "row": 145574,
+   "name": "Monotone.convex_ge",
+   "status": "ok",
+   "stmt": "{x₀ : Type u_1} {x₁ : Type u_2} {x₂ : Type u_4} [Semiring x₀]\n  [PartialOrder x₀] [AddCommMonoid x₁] [LinearOrder x₁] [IsOrderedAddMonoid x₁] [PartialOrder x₂]\n  [Module x₀ x₁] [PosSMulMono x₀ x₁] {x₃ : x₁ → x₂} (h₀ : Monotone x₃) (x₄ : x₂) :\n  Convex x₀ {x₅ : x₁ | x₄ ≤ x₃ x₅}",
+   "proof": ":=\n  Set.sep_univ.subst ((h₀.monotoneOn univ).convex_ge convex_univ x₄)",
+   "stmt_alpha": "1c862876e8a651a49ff9e22d516d47dd",
+   "proof_alpha": "bcb1fba655146e174dd17a75162e20c0"
+  },
+  {
+   "row": 145575,
+   "name": "Monotone.convex_gt",
+   "status": "ok",
+   "stmt": "{x₀ : Type u_1} {x₁ : Type u_2} {x₂ : Type u_4} [Semiring x₀]\n  [PartialOrder x₀] [AddCommMonoid x₁] [LinearOrder x₁] [IsOrderedAddMonoid x₁] [PartialOrder x₂]\n  [Module x₀ x₁] [PosSMulMono x₀ x₁] {x₃ : x₁ → x₂} (h₀ : Monotone x₃) (x₄ : x₂) :\n  Convex x₀ {x₅ : x₁ | x₃ x₅ ≤ x₄}",
+   "proof": ":=\n  Set.sep_univ.subst ((h₀.monotoneOn univ).convex_le convex_univ x₄)",
+   "stmt_alpha": "7b37451d46b97b8ead73450952f7a3b9",
+   "proof_alpha": "98daac33551e012b14a0481521e0e1ea"
+  },
+  {
+   "row": 145576,
+   "name": "Monotone.convex_le",
+   "status": "ok",
+   "stmt": "{x₀ : Type u_1} {x₁ : Type u_2} {x₂ : Type u_4} [Semiring x₀]\n  [PartialOrder x₀] [AddCommMonoid x₁] [LinearOrder x₁] [IsOrderedAddMonoid x₁] [PartialOrder x₂]\n  [Module x₀ x₁] [PosSMulMono x₀ x₁] {x₃ : x₁ → x₂} (h₀ : Monotone x₃) (x₄ : x₂) :\n  Convex x₀ {x₅ : x₁ | x₃ x₅ ≤ x₄}",
+   "proof": ":=\n  Set.sep_univ.subst ((h₀.monotoneOn univ).convex_le convex_univ x₄)",
+   "stmt_alpha": "7b37451d46b97b8ead73450952f7a3b9",
+   "proof_alpha": "98daac33551e012b14a0481521e0e1ea"
+  },
+  {
+   "row": 145577,
+   "name": "Monotone.convex_lt",
+   "status": "ok",
+   "stmt": "{x₀ : Type u_1} {x₁ : Type u_2} {x₂ : Type u_4} [Semiring x₀]\n  [PartialOrder x₀] [AddCommMonoid x₁] [LinearOrder x₁] [IsOrderedAddMonoid x₁] [PartialOrder x₂]\n  [Module x₀ x₁] [PosSMulMono x₀ x₁] {x₃ : x₁ → x₂} (h₀ : Monotone x₃) (x₄ : x₂) :\n  Convex x₀ {x₅ : x₁ | x₃ x₅ ≤ x₄}",
+   "proof": ":=\n  Set.sep_univ.subst ((h₀.monotoneOn univ).convex_le convex_univ x₄)",
+   "stmt_alpha": "7b37451d46b97b8ead73450952f7a3b9",
+   "proof_alpha": "98daac33551e012b14a0481521e0e1ea"
+  }
+ ]
+}

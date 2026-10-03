@@ -1,0 +1,328 @@
+{
+ "n_refused": 1463,
+ "classes": {
+  "elab_error_raw_fails": 869,
+  "uses_local_notation": 232,
+  "no_render": 150,
+  "elab_error_raw_ok": 91,
+  "mismatch": 4,
+  "aux_proof_not_standalone": 107,
+  "no_split": 10
+ },
+ "err_clusters": {
+  "elab_error_raw_fails": [
+   [
+    "Application type mismatch: The argument",
+    268
+   ],
+   [
+    "failed to synthesize instance of type class",
+    143
+   ],
+   [
+    "Adaptation notes must be followed by a /-- comment -/",
+    66
+   ],
+   [
+    "Type mismatch",
+    65
+   ],
+   [
+    "Tactic `_` failed: Did not find an occurrence of the pattern",
+    47
+   ],
+   [
+    "unsolved goals",
+    43
+   ],
+   [
+    "Unknown constant `_`",
+    34
+   ],
+   [
+    "Unknown identifier `_`",
+    27
+   ],
+   [
+    "typeclass instance problem is stuck",
+    17
+   ],
+   [
+    "Function expected at",
+    12
+   ],
+   [
+    "`_` made no progress",
+    10
+   ],
+   [
+    "Tactic `_` failed: Expected the goal to be a binary relation",
+    10
+   ],
+   [
+    "unexpected end of input; expected ':=', 'where' or '|'",
+    10
+   ],
+   [
+    "Invalid `_` notation: The expected type",
+    9
+   ],
+   [
+    "Application type mismatch: The last",
+    8
+   ],
+   [
+    "failed to synthesize",
+    7
+   ],
+   [
+    "Tactic `_` failed: could not unify the conclusion of `_`",
+    6
+   ],
+   [
+    "invalid {...} notation, expected type is not of the form (C ...)",
+    6
+   ],
+   [
+    "Tactic `_` failed: The left-hand side",
+    6
+   ],
+   [
+    "Ambiguous term",
+    5
+   ],
+   [
+    "failed to solve universe constraint",
+    5
+   ],
+   [
+    "Tactic `_` failed, made no progress",
+    5
+   ],
+   [
+    "unexpected identifier; expected ':=', 'where' or '|'",
+    5
+   ],
+   [
+    "Invalid argument name `_` for function",
+    4
+   ],
+   [
+    "No applicable extensionality theorem found for type",
+    4
+   ]
+  ],
+  "uses_local_notation": [
+   [
+    "the proof expands a local notation over a local the declaration does not bind (a section variable)",
+    231
+   ],
+   [
+    "a local notation names a local the canonical rename renamed: Invalid field `_`: The environment does not contain `_`, so it is not possible ",
+    1
+   ]
+  ],
+  "no_render": [
+   [
+    "",
+    150
+   ]
+  ],
+  "elab_error_raw_ok": [
+   [
+    "Unknown identifier `_`",
+    34
+   ],
+   [
+    "Invalid argument name `_` for function",
+    15
+   ],
+   [
+    "Unknown constant `_`",
+    8
+   ],
+   [
+    "Invalid field `_`: The environment does not contain `_`, so it is not possible to project the field `_` from an expression",
+    6
+   ],
+   [
+    "Case tag `_` not found.",
+    6
+   ],
+   [
+    "Application type mismatch: The argument",
+    4
+   ],
+   [
+    "`_` is not a field of structure `_`",
+    3
+   ],
+   [
+    "could not synthesize default value for parameter 'h'' using tactics",
+    3
+   ],
+   [
+    "Function expected at",
+    3
+   ],
+   [
+    "could not synthesize default value for parameter 'hv'' using tactics",
+    2
+   ],
+   [
+    "x₂ is not of type `_`",
+    1
+   ],
+   [
+    "Tactic `_` failed: Did not find an occurrence of the pattern",
+    1
+   ],
+   [
+    "could not synthesize default value for parameter 'hf'' using tactics",
+    1
+   ],
+   [
+    "Invalid argument name `_` for function `_`",
+    1
+   ],
+   [
+    "invalid `_` notation, the equality",
+    1
+   ],
+   [
+    "Type mismatch",
+    1
+   ],
+   [
+    "Type mismatch: After simplification, term",
+    1
+   ]
+  ],
+  "mismatch": [
+   [
+    "(AddMonoidHom.instFunLike.{u_N, u_N} #N #N ((AddMonoid.toAddZeroClass.{u_N} #N #N.N.N.N.N).N) ((AddMonoid.toAddZeroClass.{u_N} #N #N.N.N.N.N",
+    1
+   ],
+   [
+    "AlgEquiv.{uR, max uA uB, max uA uB}  ≠  LinearEquiv.{uR, uR, max uA uB, max uA uB} #N #N #N.N #N.N (RingHom.id.{uR} #N (Semiring.toNonAssocS",
+    1
+   ],
+   [
+    "AlgEquiv.{uR, max uA uR, uA}  ≠  LinearEquiv.{uR, uR, max uA uR, uA} #N #N #N.N #N.N (RingHom.id.{uR} #N (Semiring.toNonAssocSemiring.{uR} #",
+    1
+   ],
+   [
+    "CoalgEquiv.toLinearEquiv.{u_N, max u_N u_N, u_N} #N #N (TensorProduct.{u_N, u_N, u_N} #N #N #N #N #N.N.N #N (Semiring.toModule.{u_N} #N #N.N",
+    1
+   ]
+  ],
+  "aux_proof_not_standalone": [
+   [
+    "Algebra.zariskisMainProperty_iff_exists_saturation_eq_top._proof_N: (kernel) unknown constant '_private.Mathlib.RingTheory.ZariskisMainTheor",
+    1
+   ],
+   [
+    "AlgebraicGeometry.IsOpenImmersion.comp_lift._proof_N: (kernel) unknown constant '_private.Mathlib.AlgebraicGeometry.OpenImmersion.N.Algebrai",
+    1
+   ],
+   [
+    "AlgebraicGeometry.Scheme.Hom.appIso_homOfLE_inv._proof_N: (kernel) unknown constant '_private.Mathlib.AlgebraicGeometry.Restrict.N.Algebraic",
+    1
+   ],
+   [
+    "AlgebraicGeometry.one_spec_asOver_spec._proof_N: (kernel) unknown constant '_private.Mathlib.AlgebraicGeometry.Group.Affine.N.AlgebraicGeome",
+    1
+   ],
+   [
+    "AlgebraicGeometry.μ_pullback_left_fst._proof_N: (kernel) unknown constant '_private.Mathlib.AlgebraicGeometry.Group.Affine.N.AlgebraicGeomet",
+    1
+   ],
+   [
+    "AlgebraicTopology.DoldKan.HigherFacesVanish.comp_σ._proof_N: (kernel) unknown constant '_private.Mathlib.AlgebraicTopology.DoldKan.Degenerac",
+    1
+   ],
+   [
+    "Bialgebra.comul_includeRight._proof_N: (kernel) unknown constant '_private.Mathlib.RingTheory.Bialgebra.TensorProduct.N.Bialgebra.comul_incl",
+    1
+   ],
+   [
+    "CategoryTheory.Abelian.SpectralObject.SpectralSequence.HomologyData.ccSc_exact._proof_N: (kernel) unknown constant 'CategoryTheory.Abelian.S",
+    1
+   ],
+   [
+    "CategoryTheory.Abelian.SpectralObject.SpectralSequence.HomologyData.cc_w._proof_N: (kernel) unknown constant 'CategoryTheory.Abelian.Spectra",
+    1
+   ],
+   [
+    "CategoryTheory.Abelian.SpectralObject.SpectralSequence.HomologyData.fac._proof_N: (kernel) unknown constant 'CategoryTheory.Abelian.Spectral",
+    1
+   ],
+   [
+    "CategoryTheory.Abelian.SpectralObject.SpectralSequence.HomologyData.isIso_mapFourδ₄Toδ₃'._proof_N: (kernel) unknown constant 'CategoryTheory",
+    1
+   ],
+   [
+    "CategoryTheory.Abelian.SpectralObject.SpectralSequence.pageD_eq._proof_N: (kernel) unknown constant 'CategoryTheory.Abelian.SpectralObject.S",
+    1
+   ],
+   [
+    "CategoryTheory.Abelian.SpectralObject.SpectralSequenceDataCore.i₀_le._proof_N: (kernel) unknown constant 'CategoryTheory.Abelian.SpectralObj",
+    1
+   ],
+   [
+    "CategoryTheory.Abelian.SpectralObject.SpectralSequenceDataCore.i₃_le._proof_N: (kernel) unknown constant 'CategoryTheory.Abelian.SpectralObj",
+    1
+   ],
+   [
+    "CategoryTheory.Abelian.SpectralObject.dCokernelSequence_exact._proof_N: (kernel) unknown constant 'CategoryTheory.Abelian.SpectralObject.dCo",
+    1
+   ],
+   [
+    "CategoryTheory.Abelian.SpectralObject.dKernelSequence_exact._proof_N: (kernel) unknown constant 'CategoryTheory.Abelian.SpectralObject.dKern",
+    1
+   ],
+   [
+    "CategoryTheory.Abelian.SpectralObject.isZero_E_of_isZero_H._proof_N: (kernel) unknown constant 'CategoryTheory.Abelian.SpectralObject.isZero",
+    1
+   ],
+   [
+    "CategoryTheory.Abelian.SpectralObject.isZero_spectralSequence_page_X_iff._proof_N: (kernel) unknown constant 'CategoryTheory.Abelian.Spectra",
+    1
+   ],
+   [
+    "CategoryTheory.Abelian.SpectralObject.map_fourδ₁Toδ₀_EMap_fourδ₄Toδ₃._proof_N: (kernel) unknown constant 'CategoryTheory.Abelian.SpectralObj",
+    1
+   ],
+   [
+    "CategoryTheory.Abelian.SpectralObject.opcyclesToE_map._proof_N: (kernel) unknown constant 'CategoryTheory.Abelian.SpectralObject.opcyclesToE",
+    1
+   ],
+   [
+    "CategoryTheory.Abelian.SpectralObject.spectralSequenceFirstPageXIso_hom._proof_N: (kernel) unknown constant 'CategoryTheory.Abelian.Spectral",
+    1
+   ],
+   [
+    "CategoryTheory.Abelian.SpectralObject.spectralSequenceFirstPageXIso_inv._proof_N: (kernel) unknown constant 'CategoryTheory.Abelian.Spectral",
+    1
+   ],
+   [
+    "CategoryTheory.Abelian.SpectralObject.spectralSequenceHomologyData_left_i._proof_N: (kernel) unknown constant 'CategoryTheory.Abelian.Spectr",
+    1
+   ],
+   [
+    "CategoryTheory.Abelian.SpectralObject.spectralSequenceHomologyData_right_homologyIso_eq_left_homologyIso._proof_N: (kernel) unknown constant",
+    1
+   ],
+   [
+    "CategoryTheory.Abelian.SpectralObject.spectralSequenceHomologyData_right_p._proof_N: (kernel) unknown constant 'CategoryTheory.Abelian.Spect",
+    1
+   ]
+  ],
+  "no_split": [
+   [
+    "",
+    10
+   ]
+  ]
+ }
+}

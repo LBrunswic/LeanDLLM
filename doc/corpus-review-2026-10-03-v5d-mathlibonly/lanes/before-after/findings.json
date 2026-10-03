@@ -1,0 +1,316 @@
+[
+ {
+  "id": "BA-01",
+  "severity": "good",
+  "claim": "Coverage: v5d-ml covers corpus_v5c's Mathlib rows almost exactly, on the same Mathlib pin (db584cd6 on both sides). Of corpus_v5c's 193,253 Mathlib rows, 193,195 (99.97%) have a v5d-ml row with the same (module, user name), and no key repeats on either side. v5d-ml's 60,966 extra rows (of 254,161) are: 53,554 attribute twins with no source proof (`not_written`, e.g. to_additive twins), 5,918 rows in 131 modules that corpus_v5c's records lack entirely (the v5c review's 138 dropped Mathlib modules), 152 in 15 modules that have v5c records but no v5c row (61 of them in Mathlib.CategoryTheory.Bicategory.Product, which v5d-ml itself failed to elaborate, by timeout), 521 declarations v5c's extraction never recorded, and 821 that v5c recorded but refused at build.",
+  "measured_or_judged": "measured",
+  "number": {
+   "v5c_mathlib_rows": 193253,
+   "matched_pairs": 193195,
+   "v5c_unmatched": 58,
+   "v5d_rows": 254161,
+   "v5d_unmatched": 60966,
+   "v5d_unmatched_attribute_twins": 53554,
+   "v5d_unmatched_module_absent_from_v5c": 5918,
+   "modules_absent": 131,
+   "v5d_unmatched_module_without_v5c_row": 152,
+   "v5d_unmatched_decl_not_extracted_by_v5c": 521,
+   "v5d_unmatched_refused_by_v5c_build": 821
+  },
+  "examples": [
+   "v5d-only, module absent from v5c records: Mathlib.Topology.MetricSpace.Pseudo.Defs (210 rows), Mathlib.Analysis.Calculus.FDeriv.Add (158)",
+   "v5d-only, not extracted by v5c: AEMeasurable.max (Mathlib.MeasureTheory.Constructions.BorelSpace.Order)",
+   "v5d-only, refused by v5c build: AbsoluteValue.IsEquiv.isNontrivial_congr"
+  ],
+  "evidence_path": "lanes/before-after/scripts/s01_match.py, s01c_coverage_detail.py -> out/match.json, out/coverage_detail.json, out/pairs.tsv",
+  "code": null
+ },
+ {
+  "id": "BA-02",
+  "severity": "major",
+  "claim": "v5d-ml writes no text for Prop-valued instances that the author wrote with `instance`. 13,722 of the 193,195 matched theorems (7.10%) are `not_written` in v5d-ml: a `sig` statement, no proof, so a view drops them. All 13,722 are corpus_v5c `instance` rows with a proof. That is 16,955 v5d-ml rows flagged `instance` in all (13,681 matched and 3,274 unmatched), while only 112 instance rows are `ok`. The row check runs only for commands whose kind ends in `theorem` or is `lemma`, and `text.py` labels a constant with no check `not_written`, which FORMAT.md describes as 'an attribute's twin, with no source proof'. That description is wrong for these rows. A further 1,403 matched theorems (0.73%) are `refused`: elab_error 912, uses_local_notation 229, no_render 146, aux_proof_not_standalone 105, no_split 10, mismatch 1. Net: 178,070 of 193,195 matched theorems (92.17%) are trainable text rows in v5d-ml, against 193,195 in corpus_v5c.",
+  "measured_or_judged": "measured",
+  "number": {
+   "matched_not_written": 13722,
+   "matched_not_written_frac": 0.071,
+   "all_instance_rows_not_written": 16955,
+   "matched_refused": 1403,
+   "matched_ok": 178070
+  },
+  "examples": [
+   "v5d row 11562 AlgebraicGeometry.IsIntegralHom.instMorphismRestrict (v5c row 49431 has target and proof)",
+   "v5d row 92642 FreeAbelianGroup.instFiniteInt",
+   "v5d row 236665 instIsIntegrallyClosedInSubtypeMemSubringToSubringIntegralClosure"
+  ],
+  "evidence_path": "lanes/before-after/scripts/s01b_notwritten.py, s01c_coverage_detail.py -> out/coverage_detail.json; out/side_by_side.txt rows 8, 25, 27",
+  "code": "scmd-bench-v5d-reader lean/scmd-export/ScmdExport/Elab.lean:1121, :1199 (theorem-kind filter); scmdb/stages/text.py:141-143 (no check => not_written); docs/FORMAT.md 'Text rows' and scmdb/stages/text.py:19 (describe not_written as attribute twins)"
+ },
+ {
+  "id": "BA-03",
+  "severity": "good",
+  "claim": "Comments: repaired. On the matched rows, corpus_v5c carries comment text in 9,749 rows (5.05%). That figure uses Article 13's comment_spans on the audit's decode convention plus the review's eaten-marker flags: target 271, proof 1,924, slots visible to the lexer 6,524 rows (6,874 occurrences), slots whose marker the renderer ate 2,284 rows (2,426 occurrences), targets with an eaten marker 152. v5d-ml carries none: 0 statements and 0 proofs, by two independent lexers (the reader's has_comment and Article 13's comment_spans), and 0 of 150,305 distinct depth-1 signatures. Independently of Lean's own comment spans, the audit lexer finds 6,830 comments in the source regions of 1,900 matched ok rows' proofs, and 0 leave a non-blank character in the stored proof.",
+  "measured_or_judged": "measured",
+  "number": {
+   "v5c_rows_with_comment_ALL": 9749,
+   "v5c_frac_ALL": 0.050462,
+   "v5c_rows_with_comment_OK": 7994,
+   "v5d_rows_with_comment": 0,
+   "v5d_signatures_with_comment": 0,
+   "source_comments_checked": 6830,
+   "source_comment_chars_surviving": 0
+  },
+  "examples": [
+   "v5c row 20913 slot DirectSum.mulHom: ' See note [non-reducible instance] @[reducible] def mulHom : ...' (eaten marker)",
+   "v5c row 48663 proof keeps '-- It suffices to check that ...'; v5d row 14804 has the line blanked",
+   "v5c row 76693 slot ToType: ' Need the instance to trigger unification that finds `CC`. abbrev ToType ...'"
+  ],
+  "evidence_path": "lanes/before-after/scripts/s03_v5c_rows.py, s04_v5d_rows.py, s05_compare.py -> out/compare.json (v5c.*.comments, v5d.*.comments)",
+  "code": "v5c causes per the review: scmd/data/premise.py:138-159 and scmd/lean/verify.py:101 (v5c worktree); v5d: proof = source span with comments blanked (FORMAT.md 'Text rows'), statements and signatures are delaborator prints"
+ },
+ {
+  "id": "BA-04",
+  "severity": "good",
+  "claim": "Pointers where no reference exists: repaired. On the 178,070 OK matched rows, corpus_v5c has 2,702 proof pointers with no .ilean reference behind them, in 1,497 rows. By the review's classes (cls2, reproduced 2,956/2,956 by the reused classifier): pattern `rfl` 2,200 pointers in 1,240 rows, notation tokens (`R[X]`) 170/82, case alternatives 68/47, locals 58/33, keywords and tactic words 25/24, plus 88 'right constant .ilean did not record' and 93 others. v5d-ml's proof references all come from Lean's info trees (or Lean's resolver for `syntax`), and locals are fvars renamed x₀/h₀. The same textual classifier run on every denoting v5d-ml reference flags 36 pattern-`rfl`, 611 case-label, 396 notation-token and 1,920 tactic-word hits. Every hit read (36/36, 30/30 + 5 whole rows, 15/15, 15/15) is a real reference: term `rfl`, match/equation-arm constructor patterns, `=ᶠ[atTop]` arguments, calc continuations. Of the 11,146 `rfl` tokens the classifier places in an rcases pattern on OK rows, the only 36 carrying a denoting reference are the term-mode `rfl` arguments it misplaces (36/36 read), so no genuine pattern `rfl` is a reference in v5d-ml. corpus_v5c points 2,200 of them.",
+  "measured_or_judged": "measured (counts) + judged (precision of the v5d-ml hits)",
+  "number": {
+   "v5c_unbacked_OK": 2702,
+   "v5c_rows_OK": 1497,
+   "v5c_pattern_rfl": 2200,
+   "v5c_pattern_rfl_rows": 1240,
+   "v5d_pattern_rfl_tokens": 11146,
+   "v5d_denoting_refs_on_pattern_rfl": "0 genuine (36 term-rfl misclassified by the reused classifier)"
+  },
+  "examples": [
+   "v5c row 48663: `obtain ⟦rfl⟧ : c point = c₀` pointed at slot 63 (rfl)",
+   "v5c row 182743: `(X : R[⟦X⟧])` pointed at Polynomial.X",
+   "v5c row 34167: `| ⟦C⟧ c =>` pointed at MvPolynomial.C",
+   "v5d row 216006: `ext ⟦rfl⟧` flagged A_pattern_rfl, a term rfl (classifier false positive)"
+  ],
+  "evidence_path": "lanes/before-after/scripts/s03_v5c_rows.py, s04_v5d_rows.py, s05_compare.py -> out/compare.json (v5c.OK.pointers, v5d.OK.references); out/handchecks.json; samples out/v5c_ptr_samples.json, out/v5d_ref_samples.json",
+  "code": "v5c: scmd/tok/align.py:580-667 text fallback (review); v5d: reader proof_records_of + LeanDLLM-v5d-view scmd/data/view/source.py:179-221 occurrence_kind"
+ },
+ {
+  "id": "BA-05",
+  "severity": "good",
+  "claim": "Label pointers: repaired. On the OK matched rows, corpus_v5c has 1,817 reference-backed proof pointers on line-start structure-instance or `where` field labels in 1,236 rows (30/30 sampled are genuine labels). It also has 1,903 target pointers on labels in 1,314 rows (where-field 1,443, case alternative 368, named argument or brace field 92) and 4,186 BASE slots that exist only because of a label, in 2,354 rows. A further 110 backed pointers flagged as case alternatives (91 rows) include `@`-prefixed alternatives (`| @⟦cons⟧ l₁ l₂ a s IH =>`), 5/10 sampled genuine. In v5d-ml, Lean records field labels with prov=field (8,319 occurrences), and the view's rule (a `null` tactic span) catches ~5,672 case-alternative constants. Both become non-denoting `label`s and never become slots or pointers. The 40 denoting references the where_field test flags are all continuation lines of multi-line `have`/`calc` types (40/40 read). Residual: an occ record still carries no syntactic role (FORMAT.md 'An occ record does not say what syntactic role its text plays'), so v5d-ml's case-label correctness rests on the view's heuristic.",
+  "measured_or_judged": "measured + judged",
+  "number": {
+   "v5c_linestart_label_ptrs_OK": 1817,
+   "v5c_rows": 1236,
+   "v5c_target_label_ptrs_OK": 1903,
+   "v5c_target_label_rows": 1314,
+   "v5c_label_only_slots_OK": 4186,
+   "v5c_label_only_rows": 2354,
+   "v5d_field_label_occ": 8319,
+   "v5d_case_alt_label_occ": 5672,
+   "v5d_denoting_refs_on_labels_found": 0
+  },
+  "examples": [
+   "v5c row 191848: `⟦map_one'⟧ := by dsimp ...` inside `{ toFun := ...`",
+   "v5c row 202094: `⟦t0⟧ _ _ h := ...`",
+   "v5d row 142266: `where ⟦mp⟧ h₁ := ...` recorded Iff.mp with prov=field, non-denoting label"
+  ],
+  "evidence_path": "out/compare.json (v5c.OK.pointers.backed_linestart_field_label, target_label_pointers, label_only_slots; v5d.OK.references); out/handchecks.json",
+  "code": "v5c: scmd/tok/align.py:380-397, scmd/data/build.py:563-575, tools/corpus/ilean_occurrences.py:117-119 (review); v5d: view source.py:153-166 case_label_spans, :194-195 prov field => label"
+ },
+ {
+  "id": "BA-06",
+  "severity": "good",
+  "claim": "Slot fidelity: repaired, apart from concept structure (BA-08). Of corpus_v5c's 908,183 gold slot occurrences on OK matched rows: 31.7% are hypothesis-bank arrow types; 1.1% are empty (9,456 rows); 5.9% show binders but no type (44,397 rows, 24.9%). 10.3% omit an explicit binder the constant takes, 55.5% a named binder and 41.4% an instance binder. 1.8% carry body or proof text, 1.2% leak the declaration keyword and real name, and 0.12% are cut at Lp. Every v5d-ml depth-1 slot text is Lean's own delaborator print of the constant's kernel type, read back by Lean (accepted statuses only), so binder telescopes are complete and no body, keyword, name or comment text can appear. 99.76% of depth-1 occurrences have an accepted signature (missing: BA-09).",
+  "measured_or_judged": "measured",
+  "number": {
+   "v5c_slot_occ_OK": 908183,
+   "bank": 0.3167,
+   "empty": 0.0111,
+   "typeless": 0.0589,
+   "expl_omitted": 0.1026,
+   "named_omitted": 0.5554,
+   "inst_omitted": 0.4137,
+   "body_text": 0.0176,
+   "kw_leak": 0.0121,
+   "truncated": 0.0012,
+   "v5d_depth1_occ_OK": 1712047,
+   "v5d_with_accepted_signature": 0.99758
+  },
+  "examples": [
+   "v5c row 30979 slot Module.End: ' (R : Type u) (M : Type v) [Semiring R] [AddCommMonoid M] [Module R M]' (no type)",
+   "v5c row 23498 slot irreducible_iff carries `where mp hp := ⟨hp.not_isUnit, hp.isUnit_or_isUnit⟩`",
+   "v5c row 91730 slot: ' def ofFinitaryCardAugment (E : Set α) ...' (keyword and name)",
+   "v5d: le_antisymm `{x₀ : Type u_1} [PartialOrder x₀] {x₁ x₂ : x₀} : x₁ ≤ x₂ → x₂ ≤ x₁ → x₁ = x₂` against v5c ' : a ≤ b → b ≤ a → a = b'"
+  ],
+  "evidence_path": "out/compare.json (v5c.OK.slots), out/extra.json (e_v5c_gold_slots_without_type_OK), out/side_by_side.txt",
+  "code": "v5c: scmd/data/premise.py:138-159, scmd/data/build.py:642-705 (review); v5d: text/renders.jsonl statuses (FORMAT.md 'Renders')"
+ },
+ {
+  "id": "BA-07",
+  "severity": "good",
+  "claim": "Statement fidelity: repaired. corpus_v5c's target is the author's source text without its section context. On OK matched rows, 88.3% omit a named binder (157,220), 19.0% omit an explicit binder (33,877) and 69.1% omit an instance binder. 4.9% (8,775) carry proof text the proof stream then lacks, and 100% start with the declaration's full name. In the 30-row sample (judged), 27/30 v5c targets are open terms; rows 23 and 25 lack hypotheses the proof uses or needs (`hp hp1 hxy hx`; `[Finite σ]`), so the target shown is not the theorem; rows 9 and 15 lose part of the proof into the target. v5d-ml's statement is the kernel type printed and row-checked: the row check certifies statement plus proof prove the original theorem. It is closed in 27/27 sampled ok rows and carries all four hypotheses in row 23.",
+  "measured_or_judged": "measured (rates) + judged (30 rows)",
+  "number": {
+   "v5c_named_binder_omitted_OK": 157220,
+   "v5c_explicit_binder_omitted_OK": 33877,
+   "v5c_value_text_in_target_OK": 8775,
+   "v5c_target_starts_with_own_name_OK": 178070,
+   "sample_v5c_open_targets": 27,
+   "sample_v5d_closed_statements": 27
+  },
+  "examples": [
+   "v5c row 153668 target `emultiplicity_pow_prime_pow_sub_pow_prime_pow (a : ℕ) : ⟦P0⟧ (↑p) ...`, no hp/hp1/hxy/hx; v5d row 231081 binds (h₀ : Prime ↑x₃) (h₁ : Odd x₃) (h₂ : ↑x₃ ∣ x₁ - x₂) (h₃ : ¬↑x₃ ∣ x₁)",
+   "v5c row 104956 target ends `:= ⟦P1⟧.2 fun k hk =>`; v5d row 121243 proof is the whole `filter_eq_self.2 fun x₄ h₁ => by ...`",
+   "v5c row 53707 target swallows `| 0 => by simp [...] | n + 1 =>`"
+  ],
+  "evidence_path": "out/compare.json (v5c.OK.target), out/judged30.json, out/side_by_side.txt",
+  "code": "v5c: scmd/lean/extract.py:648-656, :688-705; scmd/data/build.py:322-330 (review)"
+ },
+ {
+  "id": "BA-08",
+  "severity": "major",
+  "claim": "Concepts still reach a view by signature, not structure (the maintainer's reason 3 is not repaired at the text layer), and distinct concepts now collide more often per row. 55.5% of v5d-ml depth-1 occurrences on OK rows are concepts (role class, inductive or definition: 950,644), and the view shows each as its signature only (`slot_rest = ' ' + signature`). No text form of a body, a structure's fields or a class's fields exists in the release; they live only in the term DAG (constructor types, `value`). In 50,998 of 178,070 OK rows (28.6%), two distinct depth-1 constants have byte-identical slot text (74,499 pairs). corpus_v5c has 10,385 rows (5.8%, 12,948 pairs). v5d-ml's extra statement-side classes (`Mul`/`Add`, `CommRing`/`Ring`, `CommSemiring`/`Semiring`: all `(x₀ : Type u) : Type u`) collide, and canonical binder names remove the variable names that sometimes told v5c's source slots apart. Example: `IsUnit` and `Irreducible` both read `{x₀ : Type u_1} [Monoid x₀] (x₁ : x₀) : Prop`, where v5c showed Irreducible's fields (with docstrings). Per distinct constant the collision rates are similar (v5d-ml 3.5% of 151,688; v5c 4.7% of 124,385); by occurrence, 29.5% against 22.2%. The view's default `depth2 = anonymous` replaces names inside slot texts with one token, so it can only add collisions; that was not measured here.",
+  "measured_or_judged": "measured + judged (examples)",
+  "number": {
+   "v5d_rows_with_identical_slot_texts_OK": 50998,
+   "v5d_frac": 0.2864,
+   "v5d_pairs": 74499,
+   "v5c_rows_with_identical_slot_texts_OK": 10385,
+   "v5c_frac": 0.0583,
+   "v5c_pairs": 12948,
+   "v5d_concept_occ": 950644,
+   "v5c_concept_sig_only_frac": 0.8505
+  },
+  "examples": [
+   "v5d row 238333: IsUnit and Irreducible identical",
+   "v5d row 202648: CommSemiring and Semiring identical",
+   "v5d group '(x₀ : Type u) : Type u' shared by 132 depth-1 constants (Add, AddCommGroup, AddCommMonoid, ...)"
+  ],
+  "evidence_path": "out/compare.json (v5d.OK.depth1, v5c.OK.slots.identical_text_pairs, v5d_signature_shared_by_distinct_constants_OK, v5c.slot_text_shared_by_distinct_premises_OK), out/judged30.json",
+  "code": "LeanDLLM-v5d-view scmd/data/view/build.py:168-193 (slot_rest = signature text), source.py:285-294 (signature: sig else stmt)"
+ },
+ {
+  "id": "BA-09",
+  "severity": "major",
+  "claim": "3,313 OK matched rows (1.86%) have a depth-1 constant with no accepted signature, so the view refuses them (`gold_unrenderable`). There are three causes. (a) 1,972 occurrences are internal auxiliaries (`Finset.prod_apply_dite._proof_1`, `…coind_comp_friend_left.match_1`) printed by name in the STATEMENT render (1,944 statement-side, 1,162 at rung L0): Lean abstracted the author's in-type `by …` proofs or match lambdas into auxiliaries, the render span names them, and they have no render record. This contradicts premise rule v1, which treats an internal auxiliary as part of the proof, not a reference. (b) 1,421 are `inferInstance`: its own signature `{x₀ : Sort u} [x₁ : x₀] : x₀` fails read-back at all seven rungs ('invalid binder annotation, type is not a class instance'), so every row whose proof writes `inferInstance` is unrenderable; corpus_v5c declared it ambient. (c) 626 are constants the proof text names but the kernel term does not use (simprocs `↓reduceIte`, `Nat.reduceAdd`; simp lemmas the term dropped, `ite_true`), which have no render because VALIDATE's `references_rendered` covers kernel references only. 121 more are refused renders (mismatch 78, too_long 43). Cross-check: on OK rows, 1,944 statement-side depth-1 occurrences are internal auxiliaries absent from the row's kernel references (out/text_vs_kernel.json), so the text layer and the kernel row disagree on what the statement references.",
+  "measured_or_judged": "measured",
+  "number": {
+   "rows": 3313,
+   "rows_frac": 0.0186,
+   "occurrences": 4140,
+   "internal_aux": 1972,
+   "internal_aux_statement_side": 1944,
+   "inferInstance": 1421,
+   "text_only_no_render": 626,
+   "refused_render": 121
+  },
+  "examples": [
+   "v5d row 87494 Finset.prod_apply_dite: statement prints `x₆ (↑x₁₂) (Finset.prod_apply_dite._proof_1 x₁₂)`",
+   "v5d row 209495: statement at L5 prints `...FriendlyOperation.coind_comp_friend_left.match_1`",
+   "v5d row 123093 List.prod_map_ite: `simp only [h₁, ↓reduceIte, ...]`, reduceIte not among its 64 kernel references",
+   "inferInstance render record c=720343 status elab_error at L0-L6"
+  ],
+  "evidence_path": "lanes/before-after/scripts/s09_extra.py -> out/extra.json (a_missing_signature_OK); scripts/s08_show_v5d_rows.py output for row 87494; out/v5d_sigs.pkl",
+  "code": "render spans with const ids for internal auxiliaries: scmd-bench text/render stage (Render.lean); view refusal: LeanDLLM-v5d-view scmd/data/view/build.py:237-240 (gold_unrenderable); reader verify references_rendered (kernel references only)"
+ },
+ {
+  "id": "BA-10",
+  "severity": "minor",
+  "claim": "v5d-ml statements trade readability for fidelity. They are a median 1.61× the characters of corpus_v5c's source statement (which includes the keyword and name): 197 against 115 characters. 61,612 OK rows (34.6%) are over 2× and 9,414 (5.3%) over 5×. 16.3% of OK statements are printed above rung L0; 1,367 (0.77%) at L5/L6, with notation off or fully explicit, `@` chains and `inst_scmdb0` names. L6 statements average 32.1 depth-1 constants, against 9.1 at L0, because 12.6 instance-plumbing constants per row become slots. Scoped notation is printed as full names because statements are printed in the root scope (`≫` as `CategoryTheory.CategoryStruct.comp`, `⊗` as `CategoryTheory.MonoidalCategoryStruct.tensorObj`), while the proof keeps the author's notation. All locals are `x₀`/`h₀`. Of 150,305 distinct depth-1 signatures, 11.6% show explicit universe arguments, 6.4% named arguments `(x := …)`, 1.8% machine names `_scmdb` and 1.4% an explicit `@`. Printer-added ascriptions (from pp.analyze / coercion display) also put constants into the statement text that the kernel statement never references: 1,039 such statement-side depth-1 occurrences in 978 OK rows. Example: v5d row 9062 prints `(↑x₃ : AlgHom.{uR, uA₁, uA₂} x₀ x₁ x₂)` for the author's `e.toAlgHom`, so `AlgHom` becomes a slot while the function behind `↑` is a non-denoting notation span.",
+  "measured_or_judged": "measured + judged (examples)",
+  "number": {
+   "stmt_chars_ratio_median": 1.606,
+   "ratio_p90": 3.737,
+   "rows_over_2x": 61612,
+   "rows_over_5x": 9414,
+   "stmt_level_L5_L6_rows": 1367,
+   "L6_depth1_mean": 32.06,
+   "L0_depth1_mean": 9.06,
+   "L6_instance_slots_per_row": 12.59,
+   "statement_side_text_refs_not_in_kernel_refs": 1039,
+   "rows_with_them": 978
+  },
+  "examples": [
+   "v5d row 225814 analyticOrderAt_pow: L6 statement of 57 lines, 33 depth-1 constants, 22 of them instance chain",
+   "v5d row 48360: `CategoryTheory.CategoryStruct.comp (CategoryTheory.Iso.hom (…homologyIso x₂)) …` for `h.homologyIso.hom ≫ h.leftHomologyIso.inv`",
+   "v5d row 162224: `@Ordnode.insert.{u_1} x₀ inst_scmdb0 inst_scmdb1 x₃ x₄`"
+  ],
+  "evidence_path": "out/extra.json (b_statement_level_OK, c_statement_chars_v5d_vs_v5c_stmt_source_OK, d_signature_readability_markers_distinct_depth1_OK), out/side_by_side.txt rows 4, 7, 9, 29; out/text_vs_kernel.json (scripts/s11_text_vs_kernel.py)",
+  "code": "FORMAT.md 'Renders' (seven-rung ladder; stmt printed in the root scope with no opens)"
+ },
+ {
+  "id": "BA-11",
+  "severity": "good",
+  "claim": "Gold is no longer recognisable by form. On matched OK rows, the review's bank-form regex (extras.py HYP) fires on 31.2% of corpus_v5c gold slot occurrences (283,414 of 908,183), against 0.437% of drawable distractors as the review measured, P(gold | regex) = 0.965. On v5d-ml it fires on 51.7% of gold depth-1 occurrences and 65.5% of the distinct gold constants a view draws distractors from. Colon-first is 1.8% against 1.6%, accepted 99.91% against 99.96%. The view renders gold and distractor slots from one cache (`slot_rest`) over one universe (gold of emitted rows), so the bank-versus-source asymmetry cannot recur.",
+  "measured_or_judged": "measured",
+  "number": {
+   "v5c_hyp_gold_OK": 0.3121,
+   "v5c_hyp_universe_review": 0.00437,
+   "v5d_hyp_gold_occ": 0.517,
+   "v5d_hyp_distinct_gold": 0.655,
+   "v5d_colon_gold": 0.0179,
+   "v5d_colon_universe": 0.0158
+  },
+  "examples": [
+   "v5c slot rfl ' : ∀ {α : Sort u_1} {a : α}, a = a' (bank) against v5d `{x₀ : Sort u} {x₁ : x₀} : x₁ = x₁`"
+  ],
+  "evidence_path": "out/compare.json (v5c.OK.slots.hyp_*, form_tell_v5d); /data/scmd/scratch/v5c-review/tmp/distractors/hypform_universe.json",
+  "code": "v5c: scmd/data/build.py:655-671 vs scmd/train/run.py:1066-1068 (review); v5d: LeanDLLM-v5d-view build.py:168-193, universe.py"
+ },
+ {
+  "id": "BA-12",
+  "severity": "good",
+  "claim": "BASE size, and why it differs. On OK matched rows, v5d-ml's depth-1 set (the view's gold) has mean 9.61 and median 8 constants (p90 17, max 159, 136 empty); corpus_v5c's gold has mean 5.10 and median 4 (p90 10, max 114, 3,622 empty, 2.0%). The kernel row's references number mean 44.5, premises mean 8.6. 98.7% of v5c gold occurrences (896,146 of 908,183) are in v5d-ml's depth-1 set; the sets are identical in 12,423 rows (7.0%), and v5d-ml's is larger in 163,626 (91.9%). v5d-ml adds 815,901 occurrences, 4.58 per row. 619,151 come from the statement: classes 298,672 (section-variable instance binders that v5c's open targets never named), definitions 149,629, inductive types 78,157, projections 72,346 (source field notation printed as applications), and instances 13,781 (L6 statements). 189,520 are proof field-notation pieces (`h.symm`, `.mp`) that v5c's first-piece rule excluded; in 10,163 OK rows v5c's proof uses only such constants outside BASE, 1,979 of them with an empty BASE. Leading dots add 5,145, other proof terms 1,921 (mostly `inferInstance`, which v5c declared ambient), aliases 56. v5c-only occurrences number 12,037. 3,442 are label-only slots. 5,768 are constants in v5d-ml's kernel term but not written by name in its text: type ascriptions the kernel print drops (`(map f S : Set B)`), constructors behind `⟨…⟩`/`{…}`, coercions. 2,827 are not in the kernel term at all, e.g. a `where mpr :=` label as Iff.mpr or `simp +contextual` as Lean.Meta.Simp.Config.contextual. Because gold is read off the TEXT, it also holds 22,796 proof-side occurrences (12,735 OK rows) of constants the author wrote that the elaborated proof term does not use, typically `simp [...]` lemmas simp discarded. corpus_v5c's text-derived deps share that property.",
+  "measured_or_judged": "measured",
+  "number": {
+   "v5d_depth1_mean": 9.614,
+   "v5d_depth1_median": 8,
+   "v5c_gold_mean": 5.1,
+   "v5c_gold_median": 4,
+   "v5c_gold_in_v5d_depth1": 0.9867,
+   "v5d_only_occ": 815901,
+   "v5c_only_occ": 12037,
+   "rows_same_set": 12423,
+   "rows_v5d_larger": 163626,
+   "proof_text_refs_not_in_kernel_term": 22796
+  },
+  "examples": [
+   "v5d row 2153 FunLike (statement class from `variable [FunLike F G H]`)",
+   "v5d row 2152 And.left, LT.lt.not_ge, Iff.mp (proof field notation)",
+   "v5c row 17632 slot Lean.Meta.Simp.Config.contextual from `simp +contextual`",
+   "v5c row 16629 slot Set from the ascription `(map f S : Set B)`"
+  ],
+  "evidence_path": "out/compare.json (base_overlap_OK, v5c.OK.base, v5d.OK.base), out/base_roles.json, scripts/s10_base_roles.py, scripts/s08b_show_v5c_rows.py; out/text_vs_kernel.json",
+  "code": "v5c deps: scmd/data/ilean_deps.py:102-125 (first-piece .ilean references); v5d depth-1: LeanDLLM-v5d-view scmd/data/view/source.py:112-120 (DbRow.depth1), build.py:122-133 (gold_of)"
+ },
+ {
+  "id": "BA-13",
+  "severity": "minor",
+  "claim": "corpus_v5c names 54 Mathlib rows (53 names) by a name that is not the kernel's: anonymous instances whose kernel name carries the `_mathlib` disambiguator. v5c's records dropped it, so these rows' (module, name) key points at no constant of the environment. 4 more v5c rows are filed under another module: two are FORMAT.md's documented same-name declarations (Abelian.Monomorphisms/CommSq), and two are `instCommutativeMax`/`instAssociativeMax`, which the kernel files under Order.MinMax.",
+  "measured_or_judged": "measured",
+  "number": {
+   "rows": 54,
+   "names": 53,
+   "other_module": 4
+  },
+  "examples": [
+   "v5c instReflDvd -> kernel instReflDvd_mathlib (Mathlib.Algebra.Divisibility.Basic line 174)",
+   "Sum.instLawfulFunctor -> Sum.instLawfulFunctor_mathlib",
+   "Prod.instReflLex_1 -> Prod.instReflLex_mathlib_1"
+  ],
+  "evidence_path": "lanes/before-after/scripts/s01d_v5c_only_names.py -> out/v5c_only_names.json",
+  "code": null
+ },
+ {
+  "id": "BA-14",
+  "severity": "good",
+  "claim": "Proof text is the author's, whole. Each v5d-ml ok proof is its source span with comments blanked, locals renamed by a bijection, and layout moved by whole columns. VALIDATE's proof_is_rewritten_source re-derived all 185,361 ok rows, and the reader's ProofAlignment aligned every OK matched row read here (0 errors in proof_records_of over 179,473 TEXT rows). In the 30-row sample the v5d-ml proof equals the source proof modulo canonical local names in 27/27 ok rows, including the equation arms and the outer term that corpus_v5c split into its target (rows 9, 15).",
+  "measured_or_judged": "measured + judged",
+  "number": {
+   "proof_records_errors": 0,
+   "TEXT_rows": 179473
+  },
+  "examples": [
+   "v5d row 225814: both arms `| 0 => …` and `| x₄ + 1 => …`",
+   "v5d row 14804: 70-line proof intact, comment lines blank"
+  ],
+  "evidence_path": "out/s04.log (per-row pass done 193195 {} = no errors), out/side_by_side.txt, release VALIDATE.json proof_is_rewritten_source",
+  "code": "reader scmdb_reader.py:164-282 ProofAlignment"
+ }
+]

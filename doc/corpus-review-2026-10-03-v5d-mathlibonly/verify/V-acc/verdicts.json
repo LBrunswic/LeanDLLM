@@ -1,0 +1,128 @@
+[
+ {
+  "lane": "accounting",
+  "finding_id": "ACC-01",
+  "verdict": "CONFIRMED-WITH-CORRECTION",
+  "corrected": "14,989 not_written rows (not 14,802) carry an author-written declaration: 14,970 own constants of `instance` commands (not 14,783; 8,264 anonymous bound at the `instance` keyword + 6,706 named bound at the declId, 44 of them `local instance`), 11 auxiliaries (9 `where`, 2 `let rec`, not 11 `where`), 8 mutual theorems. The lane's rule misfiles `@[to_additive]`/`@[to_dual]` instance commands both ways: 234 namespace-only twins (e.g. AddAction.IsPreprimitive.isQuasiPreprimitive) counted as primaries, 233 of them beside their own originals, and 421 anonymous primaries (e.g. CommGrpCat.instFullGrpCatForget₂MonoidHomCarrierCarrier) counted as twins. 22.3% of not_written, 5.9% of rows; ok rows cover 91.8% of 201,822 authored. Of the 14,970, 659 are an empty `where` (no proof text) and 771 are instance plumbing (inferInstance/inferInstanceAs/infer_instance/⟨⟩); median body 57 chars, 4,449 with >=3 lines. CategoryTheory: 3,700. Severity major stands as a coverage + documentation defect (nothing wrong is served).",
+  "evidence": "Independent route: each not_written constant classified by where Lean's info tree BINDS its name (occ binder=true: declId / `instance` keyword / `where` region / attribute), joined to the binding decl's command kind and constants.jsonl flags. All 186,833 check records bind to `theorem` (127,872) or `lemma` (58,961) commands, 0 elsewhere (confirms Elab.lean:1198-1199 from data); `mutual` kind confirmed (Elab.lean:213-217). 20 seeded picks read (seed 20261004, out/v4_acc01_sample.txt): all authored Prop-instance commands, 19 with proof text (about half multi-line tactic proofs: WithZero.instMulLeftReflectLT, IsConnected (StructuredArrow ..), PreservesLimit (cospan f g), CompleteSpace 𝒪[K]), 1 empty `where` (Comma.isEquivalenceMap). All 11 where/let-rec and 8 mutual read. Lane examples rows 46737, 73463, 165862, 221741, 55835 verified. Judgement: they are kernel theorems with authored proofs, a prover should train on them.",
+  "script": [
+   "/data/scmd/scratch/v5d/ml-review/verify/V-acc/scripts/v3_acc01.py",
+   "/data/scmd/scratch/v5d/ml-review/verify/V-acc/scripts/v4_acc01_bodies.py",
+   "/data/scmd/scratch/v5d/ml-review/verify/V-acc/scripts/v4b_empty_where.py",
+   "/data/scmd/scratch/v5d/ml-review/verify/V-acc/scripts/x2_cmp_acc01.py",
+   "/data/scmd/scratch/v5d/ml-review/verify/V-acc/scripts/x3_cmp_acc01b.py",
+   "/data/scmd/scratch/v5d/ml-review/verify/V-acc/scripts/x4_cmp_acc01c.py",
+   "/data/scmd/scratch/v5d/ml-review/verify/V-acc/out/v3_acc01.json",
+   "/data/scmd/scratch/v5d/ml-review/verify/V-acc/out/v4_acc01_bodies.json"
+  ]
+ },
+ {
+  "lane": "accounting",
+  "finding_id": "ACC-02",
+  "verdict": "CONFIRMED",
+  "corrected": null,
+  "evidence": "Re-derived against the KERNEL's own per-row output (roundtrip-9dd75b5f003ad5d3/sufficiency.jsonl, copied read-only, sha256 a0179e81... = its stage _MANIFEST; release ROUNDTRIP.json byte-identical to the stage's roundtrip.json). For all 254,161 rows, kernel n_axiomatised == number of premises occurring as const nodes in the proof DAG (the 4 transparent rows minus their kept premise, direct in all 4): 0 mismatches, so the reconciliation is exact ROW BY ROW, not only in total: 1,544,235 direct, 321,068 never axiomatised, 52,020 rows. 400 seeded rows (seed 20261004) re-walked with the reader's Database.reachable/const_names: identical. Lane examples hold (AbsolutelyContinuousOnInterval.neg 12/2, Algebra.commute_of_mem_adjoin_singleton_of_commute 8/3, AlgebraicGeometry.Scheme.Pullback.t_snd 17/6). Mechanism read: Verify.lean:200-206 replaces only inside the target's own value. Scope notes: 11,877 refs are statement-only (not in the proof term at all, which also falsifies FORMAT.md:133 'every premise literally occurs in this proof term'); the proof-side guarantee is untested for 309,191 refs in 49,422 rows (19.4%). Risk bound: only 1,358 rows (0.53%) have an aux-only premise of a kind the kernel can need under proof irrelevance (constructor of a large-eliminating non-K Prop inductive: And.intro 1,098 refs, Iff.intro 54, ...; or an Acc/WellFounded lemma, 10 rows). Exactly one aux-only Acc.intro: _private...PSet.mem_wf_aux, the best single candidate for a full-axiomatisation re-check. Severity: major as an overstated published contract; data risk minor (expected false rows ~0.2 at the direct-use base rate 4/30,496).",
+  "script": [
+   "/data/scmd/scratch/v5d/ml-review/verify/V-acc/scripts/v2_acc02.py",
+   "/data/scmd/scratch/v5d/ml-review/verify/V-acc/scripts/v2b_acc02_risk.py",
+   "/data/scmd/scratch/v5d/ml-review/verify/V-acc/scripts/x1_join.py",
+   "/data/scmd/scratch/v5d/ml-review/verify/V-acc/out/v2_acc02.json",
+   "/data/scmd/scratch/v5d/ml-review/verify/V-acc/out/v2_acc02_sample.jsonl",
+   "/data/scmd/scratch/v5d/ml-review/verify/V-acc/out/v2b_acc02_risk.json",
+   "/data/scmd/scratch/v5d/ml-review/verify/V-acc/out/remote_sufficiency.jsonl"
+  ]
+ },
+ {
+  "lane": "accounting",
+  "finding_id": "report §2: 605 of 1,463 refusals builder-caused",
+  "verdict": "CONFIRMED",
+  "corrected": null,
+  "evidence": "Each term recounted from check records, stmt renders and sources (out/v5_refused.jsonl): aux_proof_not_standalone 107; elab_error with raw accepted 91 (alpha 38, exact 31, alpha_univ 12, alpha_norm 6, defeq_inst 4); mismatch 4; no_render with a no-diff stmt mismatch 42, of which OfNat 41; adaptation_note 66; capture 193 by my own detector inside the 869 raw-fail rows (set-disjoint from adaptation and wrapper); anonymous binder 101 by first match (106 set-wise; lane 103, regex boundary). No double counting: aux/mismatch/no_render are distinct check statuses, rename is the raw-accepted half of elab_error, adaptation/capture/anon are a first-match partition of the raw-fail half; set-wise my detectors overlap on 6 rows, none counted twice by the lane. My total 603-608 (41.2-41.6%). Read: capture 6/6 genuine scope captures (Prod.fst -> CategoryTheory.Prod.fst x4, _root_.Disjoint -> List.Disjoint, _root_.id ambiguous with Algebra.id); anon binder 6/6 genuine ((_ : P) moved after the colon: Finite.false, WfDvdMonoid.of_wfDvdMonoid_associates, Ring.Common.nsmul_congr ...); adaptation 6/6; rename 6/6 (labels, fields renamed); mismatch 4/4 `_root_` captures.",
+  "script": [
+   "/data/scmd/scratch/v5d/ml-review/verify/V-acc/scripts/v5_refused_collect.py",
+   "/data/scmd/scratch/v5d/ml-review/verify/V-acc/scripts/v6_refusal_terms.py",
+   "/data/scmd/scratch/v5d/ml-review/verify/V-acc/scripts/v6b_aux_kinds.py",
+   "/data/scmd/scratch/v5d/ml-review/verify/V-acc/scripts/v6c_ofnat_and_mismatch.py",
+   "/data/scmd/scratch/v5d/ml-review/verify/V-acc/out/v6_refusal_terms.json",
+   "/data/scmd/scratch/v5d/ml-review/verify/V-acc/out/v6_samples.txt"
+  ]
+ },
+ {
+  "lane": "accounting",
+  "finding_id": "ACC-07",
+  "verdict": "CONFIRMED",
+  "corrected": null,
+  "evidence": "47 no_render stmt mismatches; 42 carry '(no structural difference found)'; 41 of those are OfNat (Nat.ofNat_le, RCLike.norm_ofNat, AddConstMapClass.map_ofNat ...). Cause pinned beyond the lane: firstDiff (Render.lean:492-501) skips mdata on both sides while every acceptance test uses eqv; all 42 kernel statements carry one mdata kind, [[\"noindex\"],bool,true] (Mathlib's no_index), against 0 of 400 seeded ok-row statements with any mdata. So the comparator refuses an annotation, not a different statement. One further case of the same mechanism is not OfNat: Quiver.Hom.unop_op' (row 177409).",
+  "script": [
+   "/data/scmd/scratch/v5d/ml-review/verify/V-acc/scripts/v6c_ofnat_and_mismatch.py",
+   "/data/scmd/scratch/v5d/ml-review/verify/V-acc/scripts/v7_acc07_mdata.py",
+   "/data/scmd/scratch/v5d/ml-review/verify/V-acc/out/v7_acc07_mdata.json"
+  ]
+ },
+ {
+  "lane": "accounting",
+  "finding_id": "ACC-12",
+  "verdict": "CONFIRMED-WITH-CORRECTION",
+  "corrected": "'The render stage, which has no timeout' is wrong: the render stage runs each batch process under rs['elab_timeout_s'] (render.py:193-194), default 7,200 s (spec.py:59, not overridden by corpora/v5d-mathlibonly.toml); its batch finished in 2,263 s. What is missing is a weight-scaled or per-render cap (renderLadderTimed, Render.lean:958-988, stops only on accepted or too_long). Everything else holds.",
+  "evidence": "V-acc's own read-only copies of the remote elab/render _RUNINFO.json are byte-identical to the lane's. Timeout 629.4 = 3*9.8+600 (elab.py:241; weights tsv:4359 = 9.800). Both attempts rc -9 at 629.4 s: 12 GB cap / 1,420 MB RSS, 24 GB cap / 1,361 MB RSS: not memory; the retry reuses the same weight timeout (elab.py:252-255), so it could not help. snd_mapComp_hom 319.9 s with L2-L5 ~78 s each at 25-32k chars, L6 0.5-2.0M chars too_long; render stage: 16 Bicategory.Prod constants 5,721.1 s, swap_mapId_hom/inv 1,580.6/1,581.4 s. 61 rows (60 shares_range + instStrictProd), 55 exclusions, all 61 elab_failed rows in this module; source has 0 theorem/lemma (only @[simps!] instance/defs and the Prop instance Strict (B × C)).",
+  "script": [
+   "/data/scmd/scratch/v5d/ml-review/verify/V-acc/scripts/v9_acc12.py",
+   "/data/scmd/scratch/v5d/ml-review/verify/V-acc/out/v9_acc12.json",
+   "/data/scmd/scratch/v5d/ml-review/verify/V-acc/out/remote_elab_RUNINFO.json",
+   "/data/scmd/scratch/v5d/ml-review/verify/V-acc/out/remote_render_RUNINFO.json"
+  ]
+ },
+ {
+  "lane": "accounting",
+  "finding_id": "ACC-G1",
+  "verdict": "CONFIRMED",
+  "corrected": null,
+  "evidence": "From constants.jsonl alone: 439,949 constants with zone=target and kind=thm; rows (254,161 distinct) ∪ exclusions (185,788 distinct) equals that set exactly, disjoint. Both exclusion reasons re-derived from the constants' own flags (is_internal -> AUX_OF_PARENT, range null -> GENERATED): 0 mismatches. Per-module counts agree in all 7,932 modules that have target theorems (the rest of the 8,311 are vacuous: 8,173 modules have any target-zone constant). Scope note: the identity is over the export's constants; FORMAT's two same-named non-public instances share one constant by design.",
+  "script": [
+   "/data/scmd/scratch/v5d/ml-review/verify/V-acc/scripts/v1_coverage.py",
+   "/data/scmd/scratch/v5d/ml-review/verify/V-acc/out/v1_coverage.json"
+  ]
+ },
+ {
+  "lane": "accounting",
+  "finding_id": "ACC-G6",
+  "verdict": "CONFIRMED",
+  "corrected": null,
+  "evidence": "Re-derived from the stored alpha digests (dag/alpha.b16) of statement and proof roots: 245 groups / 640 rows / 395 excess (428 not_written, 210 ok, 2 refused); 437 rows share both node ids, 388 not_written; statement-only alpha groups 4,005 / 8,343 rows. Text-identical ok rows (stmt render text + canonical proof): 89 groups / 179 rows / 90 excess, 16 groups not kernel-identical (those are text collisions, ACC-17, not copies; 'genuine redundancy' holds for the other 73). Largest group = @[deprecated (since := \"2026-07-10\")] alias coe_smul := FunLike.coe_smul (Mathlib/Analysis/Normed/Group/Seminorm.lean:465 etc.). Upstream defect verified in Mathlib at the pin db584cd6: Mathlib/Analysis/Convex/Basic.lean:378 Monotone.convex_lt and :384 Monotone.convex_gt both state `Convex 𝕜 { x | f x ≤ r }` with convex_le's proof (their Antitone siblings at :390/:396 use <); the database serves them faithfully (rows 145577, 145575 share stmt and proof alpha with Monotone.convex_le).",
+  "script": [
+   "/data/scmd/scratch/v5d/ml-review/verify/V-acc/scripts/v8_dups.py",
+   "/data/scmd/scratch/v5d/ml-review/verify/V-acc/out/v8_dups.json"
+  ]
+ },
+ {
+  "lane": "accounting",
+  "finding_id": "ACC-03",
+  "verdict": "CONFIRMED",
+  "corrected": null,
+  "evidence": "Mismatch refusals 4/4 read: the author wrote _root_.associator / _root_.TensorProduct.comm / _root_.TensorProduct.lid (x2), the render prints the bare name, the row check reads it in the declaration's namespace (Elab.lean:762). Capture heuristic re-implemented independently: 193 in the raw-fail set; 6/6 sampled are genuine. The 0.8% ok-row base rate was not re-measured.",
+  "script": [
+   "/data/scmd/scratch/v5d/ml-review/verify/V-acc/scripts/v6_refusal_terms.py",
+   "/data/scmd/scratch/v5d/ml-review/verify/V-acc/scripts/v6c_ofnat_and_mismatch.py"
+  ]
+ },
+ {
+  "lane": "accounting",
+  "finding_id": "ACC-04",
+  "verdict": "CONFIRMED",
+  "corrected": null,
+  "evidence": "107/107 kernel errors name an own constant ownAuxProofs (Elab.lean:681-700) does not carry: _auto_N 81 (1 private), private _simp_N 23, private _proof_N 2, congr_simp 1.",
+  "script": [
+   "/data/scmd/scratch/v5d/ml-review/verify/V-acc/scripts/v6b_aux_kinds.py"
+  ]
+ },
+ {
+  "lane": "accounting",
+  "finding_id": "ACC-08",
+  "verdict": "CONFIRMED",
+  "corrected": null,
+  "evidence": "Independent regex: 106 raw-fail rows with an anonymous binder before the colon, 101 by the lane's first-match order (lane 103; regex boundary). 6/6 sampled are genuine.",
+  "script": [
+   "/data/scmd/scratch/v5d/ml-review/verify/V-acc/scripts/v6_refusal_terms.py"
+  ]
+ }
+]

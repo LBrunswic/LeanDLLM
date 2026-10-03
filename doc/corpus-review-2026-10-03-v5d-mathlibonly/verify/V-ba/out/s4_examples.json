@@ -1,0 +1,1997 @@
+{
+ "BA08_v5d_pairs": {
+  "neither_in_v5c_gold": [
+   {
+    "v5d_row": 170,
+    "v5c_row": 144120,
+    "thm": "AEStronglyMeasurable.stronglyMeasurableAtFilter_of_mem",
+    "a": "TopologicalSpace",
+    "b": "Set",
+    "v5d_sig": "(x₀ : Type u) : Type u",
+    "v5c_a": null,
+    "v5c_b": null
+   },
+   {
+    "v5d_row": 352,
+    "v5c_row": 103593,
+    "thm": "AbsoluteValue.map_units_int_smul",
+    "a": "Ring",
+    "b": "CommRing",
+    "v5d_sig": "(x₀ : Type u) : Type u",
+    "v5c_a": null,
+    "v5c_b": null
+   },
+   {
+    "v5d_row": 367,
+    "v5c_row": 34953,
+    "thm": "AbsoluteValue.sub_le_add",
+    "a": "CommRing",
+    "b": "Ring",
+    "v5d_sig": "(x₀ : Type u) : Type u",
+    "v5c_a": null,
+    "v5c_b": null
+   },
+   {
+    "v5d_row": 1216,
+    "v5c_row": 22413,
+    "thm": "AddChar.inv_apply'",
+    "a": "AddCommGroup",
+    "b": "DivisionCommMonoid",
+    "v5d_sig": "(x₀ : Type u) : Type u",
+    "v5c_a": null,
+    "v5c_b": null
+   },
+   {
+    "v5d_row": 2924,
+    "v5c_row": 40195,
+    "thm": "AddLECancellable.tsub_inj_right",
+    "a": "AddCommSemigroup",
+    "b": "Sub",
+    "v5d_sig": "(x₀ : Type u) : Type u",
+    "v5c_a": null,
+    "v5c_b": null
+   },
+   {
+    "v5d_row": 2935,
+    "v5c_row": 40198,
+    "thm": "AddLECancellable.tsub_lt_tsub_right_of_le",
+    "a": "AddCommSemigroup",
+    "b": "Sub",
+    "v5d_sig": "(x₀ : Type u) : Type u",
+    "v5c_a": null,
+    "v5c_b": null
+   },
+   {
+    "v5d_row": 3309,
+    "v5c_row": 33660,
+    "thm": "AddMonoidAlgebra.Monic.supDegree_pow",
+    "a": "Semiring",
+    "b": "AddMonoid",
+    "v5d_sig": "(x₀ : Type u) : Type u",
+    "v5c_a": null,
+    "v5c_b": null
+   },
+   {
+    "v5d_row": 3309,
+    "v5c_row": 33660,
+    "thm": "AddMonoidAlgebra.Monic.supDegree_pow",
+    "a": "AddLeftStrictMono",
+    "b": "AddRightStrictMono",
+    "v5d_sig": "(x₀ : Type u_1) [Add x₀] [LT x₀] : Prop",
+    "v5c_a": null,
+    "v5c_b": null
+   },
+   {
+    "v5d_row": 3744,
+    "v5c_row": 33623,
+    "thm": "AddMonoidAlgebra.supDegree_withBot_some_comp",
+    "a": "Semiring",
+    "b": "SemilatticeSup",
+    "v5d_sig": "(x₀ : Type u) : Type u",
+    "v5c_a": null,
+    "v5c_b": null
+   },
+   {
+    "v5d_row": 3748,
+    "v5c_row": 33614,
+    "thm": "AddMonoidAlgebra.sup_support_coeff_finsetProd_le",
+    "a": "SemilatticeSup",
+    "b": "CommSemiring",
+    "v5d_sig": "(x₀ : Type u) : Type u",
+    "v5c_a": null,
+    "v5c_b": null
+   },
+   {
+    "v5d_row": 3748,
+    "v5c_row": 33614,
+    "thm": "AddMonoidAlgebra.sup_support_coeff_finsetProd_le",
+    "a": "SemilatticeSup",
+    "b": "AddCommMonoid",
+    "v5d_sig": "(x₀ : Type u) : Type u",
+    "v5c_a": null,
+    "v5c_b": null
+   },
+   {
+    "v5d_row": 3748,
+    "v5c_row": 33614,
+    "thm": "AddMonoidAlgebra.sup_support_coeff_finsetProd_le",
+    "a": "CommSemiring",
+    "b": "AddCommMonoid",
+    "v5d_sig": "(x₀ : Type u) : Type u",
+    "v5c_a": null,
+    "v5c_b": null
+   }
+  ],
+  "one_in_v5c_gold": [
+   {
+    "v5d_row": 1411,
+    "v5c_row": 200880,
+    "thm": "AddCircle.liftIoc_continuous",
+    "a": "AddCommGroup",
+    "b": "TopologicalSpace",
+    "v5d_sig": "(x₀ : Type u) : Type u",
+    "v5c_a": null,
+    "v5c_b": ": Type u_1 → Type u_1"
+   },
+   {
+    "v5d_row": 7556,
+    "v5c_row": 120879,
+    "thm": "Affine.Simplex.sum_centroidWeightsWithCircumcenter",
+    "a": "Fin",
+    "b": "Affine.Simplex.PointsWithCircumcenterIndex",
+    "v5d_sig": "(x₀ : ℕ) : Type",
+    "v5c_a": ": ℕ → Type",
+    "v5c_b": null
+   },
+   {
+    "v5d_row": 8187,
+    "v5c_row": 128984,
+    "thm": "AffineMap.linear_eqOn_vectorSpan",
+    "a": "Ring",
+    "b": "AddCommGroup",
+    "v5d_sig": "(x₀ : Type u) : Type u",
+    "v5c_a": null,
+    "v5c_b": ": Type u_1 → Type u_1"
+   },
+   {
+    "v5d_row": 8187,
+    "v5c_row": 128984,
+    "thm": "AffineMap.linear_eqOn_vectorSpan",
+    "a": "Ring",
+    "b": "Set",
+    "v5d_sig": "(x₀ : Type u) : Type u",
+    "v5c_a": null,
+    "v5c_b": "(α : Type u)"
+   },
+   {
+    "v5d_row": 8415,
+    "v5c_row": 62146,
+    "thm": "AffineSubspace.isPreconnected_setOfPred_sSameSide",
+    "a": "PseudoMetricSpace",
+    "b": "Set",
+    "v5d_sig": "(x₀ : Type u) : Type u",
+    "v5c_a": null,
+    "v5c_b": "(α : Type u)"
+   },
+   {
+    "v5d_row": 8783,
+    "v5c_row": 18731,
+    "thm": "AlgCat.coe_of",
+    "a": "CommRing",
+    "b": "Ring",
+    "v5d_sig": "(x₀ : Type u) : Type u",
+    "v5c_a": null,
+    "v5c_b": ": Type u_1 → Type u_1"
+   },
+   {
+    "v5d_row": 10399,
+    "v5c_row": 185659,
+    "thm": "Algebra.TensorProduct.intCast_def'",
+    "a": "CommSemiring",
+    "b": "Ring",
+    "v5d_sig": "(x₀ : Type u) : Type u",
+    "v5c_a": null,
+    "v5c_b": ": Type u_1 → Type u_1"
+   },
+   {
+    "v5d_row": 10557,
+    "v5c_row": 173092,
+    "thm": "Algebra.adjoin_algebraMap",
+    "a": "CommSemiring",
+    "b": "Set",
+    "v5d_sig": "(x₀ : Type u) : Type u",
+    "v5c_a": null,
+    "v5c_b": "(α : Type u)"
+   },
+   {
+    "v5d_row": 10557,
+    "v5c_row": 173092,
+    "thm": "Algebra.adjoin_algebraMap",
+    "a": "Semiring",
+    "b": "Set",
+    "v5d_sig": "(x₀ : Type u) : Type u",
+    "v5c_a": null,
+    "v5c_b": "(α : Type u)"
+   },
+   {
+    "v5d_row": 10959,
+    "v5c_row": 179139,
+    "thm": "Algebra.pushoutDesc_right",
+    "a": "CommSemiring",
+    "b": "Semiring",
+    "v5d_sig": "(x₀ : Type u) : Type u",
+    "v5c_a": null,
+    "v5c_b": ": Type u_1 → Type u_1"
+   },
+   {
+    "v5d_row": 11871,
+    "v5c_row": 124054,
+    "thm": "AlgebraicGeometry.LocallyRingedSpace.iso_hom_base_inv_base",
+    "a": "AlgebraicGeometry.LocallyRingedSpace",
+    "b": "TopCat",
+    "v5d_sig": ": Type (u + 1)",
+    "v5c_a": ": Type (u_1 + 1)",
+    "v5c_b": null
+   },
+   {
+    "v5d_row": 11880,
+    "v5c_row": 124099,
+    "thm": "AlgebraicGeometry.LocallyRingedSpace.residueFieldMap_comp",
+    "a": "AlgebraicGeometry.LocallyRingedSpace",
+    "b": "TopCat",
+    "v5d_sig": ": Type (u + 1)",
+    "v5c_a": ": Type (u_1 + 1)",
+    "v5c_b": null
+   }
+  ],
+  "both_in_v5c_gold:v5c_differs:other": [
+   {
+    "v5d_row": 8187,
+    "v5c_row": 128984,
+    "thm": "AffineMap.linear_eqOn_vectorSpan",
+    "a": "AddCommGroup",
+    "b": "Set",
+    "v5d_sig": "(x₀ : Type u) : Type u",
+    "v5c_a": ": Type u_1 → Type u_1",
+    "v5c_b": "(α : Type u)"
+   },
+   {
+    "v5d_row": 10584,
+    "v5c_row": 17357,
+    "thm": "Algebra.adjoin_int",
+    "a": "Ring",
+    "b": "Set",
+    "v5d_sig": "(x₀ : Type u) : Type u",
+    "v5c_a": ": Type u_1 → Type u_1",
+    "v5c_b": "(α : Type u)"
+   },
+   {
+    "v5d_row": 14393,
+    "v5c_row": 49600,
+    "thm": "AlgebraicGeometry.exists_eq_pow_mul_of_is_compact_of_quasi_separated_space_aux_aux",
+    "a": "TopCat",
+    "b": "CommRingCat",
+    "v5d_sig": ": Type (u + 1)",
+    "v5c_a": "",
+    "v5c_b": ": Type (u_1 + 1)"
+   },
+   {
+    "v5d_row": 17593,
+    "v5c_row": 54210,
+    "thm": "Asymptotics.IsLittleO.multisetProd",
+    "a": "Multiset",
+    "b": "List",
+    "v5d_sig": "(x₀ : Type u) : Type u",
+    "v5c_a": "{u} (α : Type u) : Type u",
+    "v5c_b": ": Type u_1 → Type u_1"
+   },
+   {
+    "v5d_row": 19685,
+    "v5c_row": 199571,
+    "thm": "BoundedVariationOn.tendsto_eVariationOn_Icc_right",
+    "a": "TopologicalSpace",
+    "b": "Set",
+    "v5d_sig": "(x₀ : Type u) : Type u",
+    "v5c_a": ": Type u_1 → Type u_1",
+    "v5c_b": "(α : Type u)"
+   },
+   {
+    "v5d_row": 19698,
+    "v5c_row": 149477,
+    "thm": "BoundedVariationOn.vectorMeasure_Iic",
+    "a": "Filter.atBot",
+    "b": "Filter.atTop",
+    "v5d_sig": "{x₀ : Type u_3} [Preorder x₀] : Filter x₀",
+    "v5c_a": ": {α : Type u_1} → [Preorder α] → Filter α",
+    "v5c_b": "[Preorder α] : Filter α"
+   },
+   {
+    "v5d_row": 19825,
+    "v5c_row": 54668,
+    "thm": "BoxIntegral.Box.withBotCoe_subset_iff",
+    "a": "WithBot",
+    "b": "BoxIntegral.Box",
+    "v5d_sig": "(x₀ : Type u_2) : Type u_2",
+    "v5c_a": "(α : Type*)",
+    "v5c_b": ": Type u_1 → Type u_1"
+   },
+   {
+    "v5d_row": 20030,
+    "v5c_row": 54772,
+    "thm": "BoxIntegral.Prepartition.mem_restrict",
+    "a": "BoxIntegral.Box",
+    "b": "WithBot",
+    "v5d_sig": "(x₀ : Type u_2) : Type u_2",
+    "v5c_a": ": Type u_1 → Type u_1",
+    "v5c_b": "(α : Type*)"
+   },
+   {
+    "v5d_row": 21681,
+    "v5c_row": 69656,
+    "thm": "Cardinal.mk_Ioi_real",
+    "a": "Set.Ioi",
+    "b": "Set.Iio",
+    "v5d_sig": "{x₀ : Type u_1} [Preorder x₀] (x₁ : x₀) : Set x₀",
+    "v5c_a": ": {α : Type u_1} → [Preorder α] → α → Set α",
+    "v5c_b": "(b : α)"
+   },
+   {
+    "v5d_row": 30869,
+    "v5c_row": 29281,
+    "thm": "CategoryTheory.Functor.preservesFiniteColimits_of_preservesHomology",
+    "a": "CategoryTheory.Limits.HasZeroObject",
+    "b": "CategoryTheory.Limits.HasCoequalizers",
+    "v5d_sig": "(x₀ : Type u) [CategoryTheory.Category x₀] : Prop",
+    "v5c_a": ": (C : Type u_2) → [CategoryTheory.Category.{u_1, u_2} C] → Prop",
+    "v5c_b": ""
+   },
+   {
+    "v5d_row": 30869,
+    "v5c_row": 29281,
+    "thm": "CategoryTheory.Functor.preservesFiniteColimits_of_preservesHomology",
+    "a": "CategoryTheory.Limits.HasFiniteCoproducts",
+    "b": "CategoryTheory.Limits.HasCoequalizers",
+    "v5d_sig": "(x₀ : Type u) [CategoryTheory.Category x₀] : Prop",
+    "v5c_a": ": (C : Type u_2) → [CategoryTheory.Category.{u_1, u_2} C] → Prop",
+    "v5c_b": ""
+   },
+   {
+    "v5d_row": 30873,
+    "v5c_row": 29280,
+    "thm": "CategoryTheory.Functor.preservesFiniteLimits_of_preservesHomology",
+    "a": "CategoryTheory.Limits.HasZeroObject",
+    "b": "CategoryTheory.Limits.HasEqualizers",
+    "v5d_sig": "(x₀ : Type u) [CategoryTheory.Category x₀] : Prop",
+    "v5c_a": ": (C : Type u_2) → [CategoryTheory.Category.{u_1, u_2} C] → Prop",
+    "v5c_b": ""
+   }
+  ],
+  "both_in_v5c_gold:v5c_identical_too": [
+   {
+    "v5d_row": 9011,
+    "v5c_row": 178467,
+    "thm": "AlgEquiv.quotientBot_mk",
+    "a": "CommSemiring",
+    "b": "CommRing",
+    "v5d_sig": "(x₀ : Type u) : Type u",
+    "v5c_a": ": Type u_1 → Type u_1",
+    "v5c_b": ": Type u_1 → Type u_1"
+   },
+   {
+    "v5d_row": 10729,
+    "v5c_row": 173157,
+    "thm": "Algebra.fg_trans'",
+    "a": "CommSemiring",
+    "b": "Semiring",
+    "v5d_sig": "(x₀ : Type u) : Type u",
+    "v5c_a": ": Type u_1 → Type u_1",
+    "v5c_b": ": Type u_1 → Type u_1"
+   },
+   {
+    "v5d_row": 11460,
+    "v5c_row": 50966,
+    "thm": "AlgebraicGeometry.IsClosedImmersion.iff_isProper_and_mono",
+    "a": "AlgebraicGeometry.IsClosedImmersion",
+    "b": "AlgebraicGeometry.IsProper",
+    "v5d_sig": "{x₀ x₁ : AlgebraicGeometry.Scheme} (x₂ : x₀ ⟶ x₁) : Prop",
+    "v5c_a": ": {X Y : AlgebraicGeometry.Scheme} → (X ⟶ Y) → Prop",
+    "v5c_b": ": {X Y : AlgebraicGeometry.Scheme} → (X ⟶ Y) → Prop"
+   },
+   {
+    "v5d_row": 11460,
+    "v5c_row": 50966,
+    "thm": "AlgebraicGeometry.IsClosedImmersion.iff_isProper_and_mono",
+    "a": "AlgebraicGeometry.IsClosedImmersion",
+    "b": "AlgebraicGeometry.LocallyQuasiFinite",
+    "v5d_sig": "{x₀ x₁ : AlgebraicGeometry.Scheme} (x₂ : x₀ ⟶ x₁) : Prop",
+    "v5c_a": ": {X Y : AlgebraicGeometry.Scheme} → (X ⟶ Y) → Prop",
+    "v5c_b": ": {X Y : AlgebraicGeometry.Scheme} → (X ⟶ Y) → Prop"
+   },
+   {
+    "v5d_row": 11460,
+    "v5c_row": 50966,
+    "thm": "AlgebraicGeometry.IsClosedImmersion.iff_isProper_and_mono",
+    "a": "AlgebraicGeometry.IsProper",
+    "b": "AlgebraicGeometry.LocallyQuasiFinite",
+    "v5d_sig": "{x₀ x₁ : AlgebraicGeometry.Scheme} (x₂ : x₀ ⟶ x₁) : Prop",
+    "v5c_a": ": {X Y : AlgebraicGeometry.Scheme} → (X ⟶ Y) → Prop",
+    "v5c_b": ": {X Y : AlgebraicGeometry.Scheme} → (X ⟶ Y) → Prop"
+   },
+   {
+    "v5d_row": 11500,
+    "v5c_row": 49495,
+    "thm": "AlgebraicGeometry.IsFinite.iff_isProper_and_isAffineHom",
+    "a": "AlgebraicGeometry.IsFinite",
+    "b": "AlgebraicGeometry.IsProper",
+    "v5d_sig": "{x₀ x₁ : AlgebraicGeometry.Scheme} (x₂ : x₀ ⟶ x₁) : Prop",
+    "v5c_a": ": {X Y : AlgebraicGeometry.Scheme} → (X ⟶ Y) → Prop",
+    "v5c_b": ": {X Y : AlgebraicGeometry.Scheme} → (X ⟶ Y) → Prop"
+   },
+   {
+    "v5d_row": 11500,
+    "v5c_row": 49495,
+    "thm": "AlgebraicGeometry.IsFinite.iff_isProper_and_isAffineHom",
+    "a": "AlgebraicGeometry.IsFinite",
+    "b": "AlgebraicGeometry.IsAffineHom",
+    "v5d_sig": "{x₀ x₁ : AlgebraicGeometry.Scheme} (x₂ : x₀ ⟶ x₁) : Prop",
+    "v5c_a": ": {X Y : AlgebraicGeometry.Scheme} → (X ⟶ Y) → Prop",
+    "v5c_b": ": {X Y : AlgebraicGeometry.Scheme} → (X ⟶ Y) → Prop"
+   },
+   {
+    "v5d_row": 11500,
+    "v5c_row": 49495,
+    "thm": "AlgebraicGeometry.IsFinite.iff_isProper_and_isAffineHom",
+    "a": "AlgebraicGeometry.IsProper",
+    "b": "AlgebraicGeometry.IsAffineHom",
+    "v5d_sig": "{x₀ x₁ : AlgebraicGeometry.Scheme} (x₂ : x₀ ⟶ x₁) : Prop",
+    "v5c_a": ": {X Y : AlgebraicGeometry.Scheme} → (X ⟶ Y) → Prop",
+    "v5c_b": ": {X Y : AlgebraicGeometry.Scheme} → (X ⟶ Y) → Prop"
+   },
+   {
+    "v5d_row": 11540,
+    "v5c_row": 49422,
+    "thm": "AlgebraicGeometry.IsImmersion.isImmersion_iff_exists_of_quasiCompact",
+    "a": "AlgebraicGeometry.QuasiCompact",
+    "b": "AlgebraicGeometry.IsClosedImmersion",
+    "v5d_sig": "{x₀ x₁ : AlgebraicGeometry.Scheme} (x₂ : x₀ ⟶ x₁) : Prop",
+    "v5c_a": ": {X Y : AlgebraicGeometry.Scheme} → (X ⟶ Y) → Prop",
+    "v5c_b": ": {X Y : AlgebraicGeometry.Scheme} → (X ⟶ Y) → Prop"
+   },
+   {
+    "v5d_row": 16336,
+    "v5c_row": 165718,
+    "thm": "AntitoneOn.antivaryOn",
+    "a": "AntitoneOn",
+    "b": "MonotoneOn",
+    "v5d_sig": "{x₀ : Type u} {x₁ : Type v} [Preorder x₀] [Preorder x₁] (x₂ : x₀ → x₁)\n  (x₃ : Set x₀) : Prop",
+    "v5c_a": "(f : α → β) (s : Set α) : Prop",
+    "v5c_b": "(f : α → β) (s : Set α) : Prop"
+   },
+   {
+    "v5d_row": 16371,
+    "v5c_row": 74392,
+    "thm": "AntitoneOn.integral_le_tsum",
+    "a": "Set.Ici",
+    "b": "Set.Ioi",
+    "v5d_sig": "{x₀ : Type u_1} [Preorder x₀] (x₁ : x₀) : Set x₀",
+    "v5c_a": ": {α : Type u_1} → [Preorder α] → α → Set α",
+    "v5c_b": ": {α : Type u_1} → [Preorder α] → α → Set α"
+   },
+   {
+    "v5d_row": 17593,
+    "v5c_row": 54210,
+    "thm": "Asymptotics.IsLittleO.multisetProd",
+    "a": "SeminormedCommRing",
+    "b": "NormedField",
+    "v5d_sig": "(x₀ : Type u_5) : Type u_5",
+    "v5c_a": ": Type u_1 → Type u_1",
+    "v5c_b": ": Type u_1 → Type u_1"
+   }
+  ],
+  "both_in_v5c_gold:v5c_differs:body": [
+   {
+    "v5d_row": 11540,
+    "v5c_row": 49422,
+    "thm": "AlgebraicGeometry.IsImmersion.isImmersion_iff_exists_of_quasiCompact",
+    "a": "AlgebraicGeometry.QuasiCompact",
+    "b": "AlgebraicGeometry.IsImmersion",
+    "v5d_sig": "{x₀ x₁ : AlgebraicGeometry.Scheme} (x₂ : x₀ ⟶ x₁) : Prop",
+    "v5c_a": ": {X Y : AlgebraicGeometry.Scheme} → (X ⟶ Y) → Prop",
+    "v5c_b": "(f : X ⟶ Y) : Prop extends IsPreimmersion f where isLocallyClosed_range :"
+   },
+   {
+    "v5d_row": 11540,
+    "v5c_row": 49422,
+    "thm": "AlgebraicGeometry.IsImmersion.isImmersion_iff_exists_of_quasiCompact",
+    "a": "AlgebraicGeometry.IsImmersion",
+    "b": "AlgebraicGeometry.IsClosedImmersion",
+    "v5d_sig": "{x₀ x₁ : AlgebraicGeometry.Scheme} (x₂ : x₀ ⟶ x₁) : Prop",
+    "v5c_a": "(f : X ⟶ Y) : Prop extends IsPreimmersion f where isLocallyClosed_range :",
+    "v5c_b": ": {X Y : AlgebraicGeometry.Scheme} → (X ⟶ Y) → Prop"
+   },
+   {
+    "v5d_row": 29842,
+    "v5c_row": 79335,
+    "thm": "CategoryTheory.Functor.initial_iff_equivalence_comp",
+    "a": "CategoryTheory.Functor.IsEquivalence",
+    "b": "CategoryTheory.Functor.Initial",
+    "v5d_sig": "{x₀ : Type u₁} [CategoryTheory.Category x₀]\n  {x₁ : Type u₂} [CategoryTheory.Category x₁] (x₂ : CategoryTheory.Functor x₀ x₁) : Prop",
+    "v5c_a": "(F : C ⥤ D) : Prop where faithful : F.Faithful := by infer_instance full : F.Full := by infer_instance essSurj : F.EssSurj := by infer_instance",
+    "v5c_b": ": {C : Type u_3} → [CategoryTheory.Category.{u_1, u_3} C] → {D : Type u_4} → [CategoryTheory.Category.{u_2, u_4} D] → CategoryTheory.Functor C D → Prop"
+   },
+   {
+    "v5d_row": 49799,
+    "v5c_row": 88245,
+    "thm": "CategoryTheory.Sieve.overEquiv_generate",
+    "a": "CategoryTheory.Over",
+    "b": "CategoryTheory.Presieve",
+    "v5d_sig": "{x₀ : Type u₁} [CategoryTheory.Category.{v₁, u₁} x₀] (x₁ : x₀) :\n  Type (max u₁ v₁)",
+    "v5c_a": "(X : T)",
+    "v5c_b": "(X : C) := ∀ ⦃Y⦄, (Y ⟶ X) → Prop deriving CompleteLattice,"
+   },
+   {
+    "v5d_row": 77241,
+    "v5c_row": 21106,
+    "thm": "EuclideanDomain.dvd_lcm_left",
+    "a": "EuclideanDomain.lcm",
+    "b": "EuclideanDomain.gcd",
+    "v5d_sig": "{x₀ : Type u} [EuclideanDomain x₀] [DecidableEq x₀] (x₁ x₂ : x₀) : x₀",
+    "v5c_a": "(x y : R) : R",
+    "v5c_b": "(a b : R) : R := if a0 : a = 0 then b else have _ := mod_lt b a0 gcd (b % a) a termination_by"
+   },
+   {
+    "v5d_row": 106344,
+    "v5c_row": 162765,
+    "thm": "Interval.coe_inj",
+    "a": "NonemptyInterval",
+    "b": "Interval",
+    "v5d_sig": "(x₀ : Type u_6) [LE x₀] : Type u_6",
+    "v5c_a": ": (α : Type u_1) → [LE α] → Type u_1",
+    "v5c_b": "(α : Type*) [LE α] := WithBot (NonemptyInterval α) deriving Inhabited, LE,"
+   },
+   {
+    "v5d_row": 203069,
+    "v5c_row": 193082,
+    "thm": "Subgroup.Commensurable.discreteTopology_iff",
+    "a": "Subgroup.Commensurable",
+    "b": "Subgroup.IsFiniteRelIndex",
+    "v5d_sig": "{x₀ : Type u_1} [Group x₀] (x₁ x₂ : Subgroup x₀) : Prop",
+    "v5c_a": "(H K : Subgroup G) : Prop",
+    "v5c_b": ": Prop where protected relIndex_ne_zero :"
+   }
+  ],
+  "both_in_v5c_gold:v5c_differs:body+comment": [
+   {
+    "v5d_row": 58187,
+    "v5c_row": 19726,
+    "thm": "CommMonCat.hom_forget₂_map",
+    "a": "CommMonCat",
+    "b": "MonCat",
+    "v5d_sig": ": Type (u + 1)",
+    "v5c_a": ": Type (u_1 + 1)",
+    "v5c_b": ": Type (u + 1) where /-- The underlying type. -/ (carrier : Type u) [str : Monoid carrier]"
+   },
+   {
+    "v5d_row": 141427,
+    "v5c_row": 122493,
+    "thm": "ModelWithCorners.t1Space",
+    "a": "T1Space",
+    "b": "T2Space",
+    "v5d_sig": "(x₀ : Type u) [TopologicalSpace x₀] : Prop",
+    "v5c_a": "(X : Type u) [TopologicalSpace X] : Prop where /-- A singleton in a T₁ space is a closed set. -/ t1 :",
+    "v5c_b": ": (X : Type u_1) → [TopologicalSpace X] → Prop"
+   },
+   {
+    "v5d_row": 149950,
+    "v5c_row": 180879,
+    "thm": "MvPolynomial.irreducible_of_totalDegree_eq_one",
+    "a": "IsUnit",
+    "b": "Irreducible",
+    "v5d_sig": "{x₀ : Type u_1} [Monoid x₀] (x₁ : x₀) : Prop",
+    "v5c_a": "[Monoid M] (a : M) : Prop",
+    "v5c_b": "(p : M) : Prop where /-- An irreducible element is not a unit. -/ not_isUnit : ¬IsUnit p /-- If an irreducible element factors, then one factor is a unit. -/ isUnit_or_isUnit ⦃a b : M⦄ :"
+   },
+   {
+    "v5d_row": 164006,
+    "v5c_row": 110708,
+    "thm": "Part.append_mem_append",
+    "a": "Append",
+    "b": "Part",
+    "v5d_sig": "(x₀ : Type u) : Type u",
+    "v5c_a": ": Type u_1 → Type u_1",
+    "v5c_b": "{u} (α : Type u) : Type u where /-- The domain of a partial value -/ Dom : Prop /-- Extract a value from a partial value given a proof of `Dom` -/ get :"
+   },
+   {
+    "v5d_row": 164064,
+    "v5c_row": 110713,
+    "thm": "Part.inter_mem_inter",
+    "a": "Inter",
+    "b": "Part",
+    "v5d_sig": "(x₀ : Type u) : Type u",
+    "v5c_a": ": Type u_1 → Type u_1",
+    "v5c_b": "{u} (α : Type u) : Type u where /-- The domain of a partial value -/ Dom : Prop /-- Extract a value from a partial value given a proof of `Dom` -/ get :"
+   },
+   {
+    "v5d_row": 167867,
+    "v5c_row": 41869,
+    "thm": "Polynomial.degree_eq_one_of_irreducible_of_root",
+    "a": "Irreducible",
+    "b": "IsUnit",
+    "v5d_sig": "{x₀ : Type u_1} [Monoid x₀] (x₁ : x₀) : Prop",
+    "v5c_a": "(p : M) : Prop where /-- An irreducible element is not a unit. -/ not_isUnit : ¬IsUnit p /-- If an irreducible element factors, then one factor is a unit. -/ isUnit_or_isUnit ⦃a b : M⦄ :",
+    "v5c_b": "[Monoid M] (a : M) : Prop"
+   },
+   {
+    "v5d_row": 224494,
+    "v5c_row": 183011,
+    "thm": "Polynomial.generalizedEisenstein_aux",
+    "a": "Irreducible",
+    "b": "IsUnit",
+    "v5d_sig": "{x₀ : Type u_1} [Monoid x₀] (x₁ : x₀) : Prop",
+    "v5c_a": "(p : M) : Prop where /-- An irreducible element is not a unit. -/ not_isUnit : ¬IsUnit p /-- If an irreducible element factors, then one factor is a unit. -/ isUnit_or_isUnit ⦃a b : M⦄ :",
+    "v5c_b": "[Monoid M] (a : M) : Prop"
+   },
+   {
+    "v5d_row": 246535,
+    "v5c_row": 100024,
+    "thm": "not_infinite_iff_finite",
+    "a": "Infinite",
+    "b": "Finite",
+    "v5d_sig": "(x₀ : Sort u_3) : Prop",
+    "v5c_a": "(α : Sort*) : Prop where /-- assertion that `α` is `¬Finite` -/ not_finite :",
+    "v5c_b": ": Sort u_1 → Prop"
+   },
+   {
+    "v5d_row": 250319,
+    "v5c_row": 45790,
+    "thm": "squarefree_iff_irreducible_sq_not_dvd_of_exists_irreducible",
+    "a": "Irreducible",
+    "b": "Squarefree",
+    "v5d_sig": "{x₀ : Type u_1} [Monoid x₀] (x₁ : x₀) : Prop",
+    "v5c_a": "(p : M) : Prop where /-- An irreducible element is not a unit. -/ not_isUnit : ¬IsUnit p /-- If an irreducible element factors, then one factor is a unit. -/ isUnit_or_isUnit ⦃a b : M⦄ :",
+    "v5c_b": "[Monoid R] (r : R) : Prop"
+   }
+  ],
+  "both_in_v5c_gold:v5c_differs_only_by_binder_names_or_comments": [
+   {
+    "v5d_row": 95577,
+    "v5c_row": 20500,
+    "thm": "GenContFract.compExactValue_correctness_of_stream_eq_some",
+    "a": "GenContFract.nextNum",
+    "b": "GenContFract.nextDen",
+    "v5d_sig": "{x₀ : Type u_2} [DivisionRing x₀] (x₁ x₂ x₃ x₄ : x₀) : x₀",
+    "v5c_a": "(a b ppredA predA : K) : K",
+    "v5c_b": "(aₙ bₙ ppredB predB : K) : K"
+   },
+   {
+    "v5d_row": 107503,
+    "v5c_row": 173786,
+    "thm": "IsBezout.TFAE",
+    "a": "IsBezout",
+    "b": "IsDomain",
+    "v5d_sig": "(x₀ : Type u) [Semiring x₀] : Prop",
+    "v5c_a": ": (R : Type u_1) → [Semiring R] → Prop",
+    "v5c_b": ": (α : Type u_1) → [Semiring α] → Prop"
+   },
+   {
+    "v5d_row": 107503,
+    "v5c_row": 173786,
+    "thm": "IsBezout.TFAE",
+    "a": "IsDomain",
+    "b": "IsPrincipalIdealRing",
+    "v5d_sig": "(x₀ : Type u) [Semiring x₀] : Prop",
+    "v5c_a": ": (α : Type u_1) → [Semiring α] → Prop",
+    "v5c_b": ": (R : Type u_1) → [Semiring R] → Prop"
+   },
+   {
+    "v5d_row": 120587,
+    "v5c_row": 20834,
+    "thm": "LinearMap.trace_comp_eq_zero_of_commute_of_trace_restrict_eq_zero",
+    "a": "IsDomain",
+    "b": "IsPrincipalIdealRing",
+    "v5d_sig": "(x₀ : Type u) [Semiring x₀] : Prop",
+    "v5c_a": ": (α : Type u_1) → [Semiring α] → Prop",
+    "v5c_b": ": (R : Type u_1) → [Semiring R] → Prop"
+   },
+   {
+    "v5d_row": 212901,
+    "v5c_row": 197868,
+    "thm": "Topology.IsLocallyConstructible.inter_of_isOpen_isCompact",
+    "a": "PrespectralSpace",
+    "b": "QuasiSeparatedSpace",
+    "v5d_sig": "(x₀ : Type u_3) [TopologicalSpace x₀] : Prop",
+    "v5c_a": ": (X : Type u_1) → [TopologicalSpace X] → Prop",
+    "v5c_b": ": (α : Type u_1) → [TopologicalSpace α] → Prop"
+   },
+   {
+    "v5d_row": 212902,
+    "v5c_row": 197867,
+    "thm": "Topology.IsLocallyConstructible.isConstructible",
+    "a": "PrespectralSpace",
+    "b": "QuasiSeparatedSpace",
+    "v5d_sig": "(x₀ : Type u_3) [TopologicalSpace x₀] : Prop",
+    "v5c_a": ": (X : Type u_1) → [TopologicalSpace X] → Prop",
+    "v5c_b": ": (α : Type u_1) → [TopologicalSpace α] → Prop"
+   },
+   {
+    "v5d_row": 216797,
+    "v5c_row": 186290,
+    "thm": "Valuation.Integers.isPrincipalIdealRing_iff_not_denselyOrdered",
+    "a": "IsPrincipalIdealRing",
+    "b": "IsDomain",
+    "v5d_sig": "(x₀ : Type u) [Semiring x₀] : Prop",
+    "v5c_a": ": (R : Type u_1) → [Semiring R] → Prop",
+    "v5c_b": ": (α : Type u_1) → [Semiring α] → Prop"
+   }
+  ],
+  "both_in_v5c_gold:v5c_differs:keyword_name": [
+   {
+    "v5d_row": 223927,
+    "v5c_row": 151082,
+    "thm": "Chebyshev.psi_sub_theta_bounds",
+    "a": "Chebyshev.c",
+    "b": "Chebyshev.b",
+    "v5d_sig": "(x₀ : ℝ) (x₁ : ℕ) : ℝ",
+    "v5c_a": "noncomputable def c",
+    "v5c_b": "noncomputable def b"
+   },
+   {
+    "v5d_row": 224155,
+    "v5c_row": 154462,
+    "thm": "NumberField.house.asiegel_remark",
+    "a": "NumberField.house.c₂",
+    "b": "NumberField.house.c",
+    "v5d_sig": "(x₀ : Type u_1) [Field x₀] [NumberField x₀] [DecidableEq (x₀ →+* ℂ)] : ℝ",
+    "v5c_a": "abbrev c₂",
+    "v5c_b": "def c"
+   }
+  ]
+ },
+ "BA08_v5c_pairs": {
+  "v5c_typed:v5d_differs": [
+   {
+    "v5c_row": 172971,
+    "v5d_row": 6909,
+    "a": "AdicCompletion",
+    "b": "AdicCompletion.AdicCauchySequence",
+    "v5c_text": ": Type _",
+    "v5d_a": "{x₀ : Type u_1} [CommRing x₀] (x₁ : Ideal x₀) (x₂ : Type u_4)\n  [AddCommGroup x₂] [Module x₀ x₂] : Type u_4",
+    "v5d_b": "{x₀ : Type u_1} [CommRing x₀] (x₁ : Ideal x₀)\n  (x₂ : Type u_4) [AddCommGroup x₂] [Module x₀ x₂] : Type u_4"
+   },
+   {
+    "v5c_row": 49876,
+    "v5d_row": 11753,
+    "a": "AlgebraicGeometry.LocallyOfFinitePresentation",
+    "b": "AlgebraicGeometry.LocallyOfFiniteType",
+    "v5c_text": ": {X Y : AlgebraicGeometry.Scheme} → (X ⟶ Y) → Prop",
+    "v5d_a": "{x₀ x₁ : AlgebraicGeometry.Scheme}\n  (x₂ : x₀ ⟶ x₁) : Prop",
+    "v5d_b": "{x₀ x₁ : AlgebraicGeometry.Scheme} (x₂ : x₀ ⟶ x₁) : Prop"
+   },
+   {
+    "v5c_row": 50685,
+    "v5d_row": 13629,
+    "a": "AlgebraicGeometry.Flat",
+    "b": "AlgebraicGeometry.LocallyOfFinitePresentation",
+    "v5c_text": ": {X Y : AlgebraicGeometry.Scheme} → (X ⟶ Y) → Prop",
+    "v5d_a": "{x₀ x₁ : AlgebraicGeometry.Scheme} (x₂ : x₀ ⟶ x₁) : Prop",
+    "v5d_b": "{x₀ x₁ : AlgebraicGeometry.Scheme}\n  (x₂ : x₀ ⟶ x₁) : Prop"
+   },
+   {
+    "v5c_row": 205492,
+    "v5d_row": 16427,
+    "a": "ConditionallyCompleteLinearOrder",
+    "b": "TopologicalSpace",
+    "v5c_text": ": Type u_1 → Type u_1",
+    "v5d_a": "(x₀ : Type u_5) : Type u_5",
+    "v5d_b": "(x₀ : Type u) : Type u"
+   },
+   {
+    "v5c_row": 54210,
+    "v5d_row": 17593,
+    "a": "List",
+    "b": "NormedField",
+    "v5c_text": ": Type u_1 → Type u_1",
+    "v5d_a": "(x₀ : Type u) : Type u",
+    "v5d_b": "(x₀ : Type u_5) : Type u_5"
+   },
+   {
+    "v5c_row": 54210,
+    "v5d_row": 17593,
+    "a": "List",
+    "b": "SeminormedCommRing",
+    "v5c_text": ": Type u_1 → Type u_1",
+    "v5d_a": "(x₀ : Type u) : Type u",
+    "v5d_b": "(x₀ : Type u_5) : Type u_5"
+   },
+   {
+    "v5c_row": 54730,
+    "v5d_row": 20001,
+    "a": "BoxIntegral.Box",
+    "b": "Finset",
+    "v5c_text": ": Type u_1 → Type u_1",
+    "v5d_a": "(x₀ : Type u_2) : Type u_2",
+    "v5d_b": "(x₀ : Type u_4) : Type u_4"
+   },
+   {
+    "v5c_row": 187999,
+    "v5d_row": 21884,
+    "a": "Filter",
+    "b": "Finset",
+    "v5c_text": ": Type u_1 → Type u_1",
+    "v5d_a": "(x₀ : Type u_1) : Type u_1",
+    "v5d_b": "(x₀ : Type u_4) : Type u_4"
+   }
+  ],
+  "v5c_typed:v5d_identical": [
+   {
+    "v5c_row": 178467,
+    "v5d_row": 9011,
+    "a": "CommRing",
+    "b": "CommSemiring",
+    "v5c_text": ": Type u_1 → Type u_1",
+    "v5d_a": "(x₀ : Type u) : Type u",
+    "v5d_b": "(x₀ : Type u) : Type u"
+   },
+   {
+    "v5c_row": 173157,
+    "v5d_row": 10729,
+    "a": "CommSemiring",
+    "b": "Semiring",
+    "v5c_text": ": Type u_1 → Type u_1",
+    "v5d_a": "(x₀ : Type u) : Type u",
+    "v5d_b": "(x₀ : Type u) : Type u"
+   },
+   {
+    "v5c_row": 50966,
+    "v5d_row": 11460,
+    "a": "AlgebraicGeometry.IsClosedImmersion",
+    "b": "AlgebraicGeometry.IsProper",
+    "v5c_text": ": {X Y : AlgebraicGeometry.Scheme} → (X ⟶ Y) → Prop",
+    "v5d_a": "{x₀ x₁ : AlgebraicGeometry.Scheme} (x₂ : x₀ ⟶ x₁) : Prop",
+    "v5d_b": "{x₀ x₁ : AlgebraicGeometry.Scheme} (x₂ : x₀ ⟶ x₁) : Prop"
+   },
+   {
+    "v5c_row": 50966,
+    "v5d_row": 11460,
+    "a": "AlgebraicGeometry.IsClosedImmersion",
+    "b": "AlgebraicGeometry.LocallyQuasiFinite",
+    "v5c_text": ": {X Y : AlgebraicGeometry.Scheme} → (X ⟶ Y) → Prop",
+    "v5d_a": "{x₀ x₁ : AlgebraicGeometry.Scheme} (x₂ : x₀ ⟶ x₁) : Prop",
+    "v5d_b": "{x₀ x₁ : AlgebraicGeometry.Scheme} (x₂ : x₀ ⟶ x₁) : Prop"
+   },
+   {
+    "v5c_row": 50966,
+    "v5d_row": 11460,
+    "a": "AlgebraicGeometry.IsProper",
+    "b": "AlgebraicGeometry.LocallyQuasiFinite",
+    "v5c_text": ": {X Y : AlgebraicGeometry.Scheme} → (X ⟶ Y) → Prop",
+    "v5d_a": "{x₀ x₁ : AlgebraicGeometry.Scheme} (x₂ : x₀ ⟶ x₁) : Prop",
+    "v5d_b": "{x₀ x₁ : AlgebraicGeometry.Scheme} (x₂ : x₀ ⟶ x₁) : Prop"
+   },
+   {
+    "v5c_row": 49495,
+    "v5d_row": 11500,
+    "a": "AlgebraicGeometry.IsAffineHom",
+    "b": "AlgebraicGeometry.IsFinite",
+    "v5c_text": ": {X Y : AlgebraicGeometry.Scheme} → (X ⟶ Y) → Prop",
+    "v5d_a": "{x₀ x₁ : AlgebraicGeometry.Scheme} (x₂ : x₀ ⟶ x₁) : Prop",
+    "v5d_b": "{x₀ x₁ : AlgebraicGeometry.Scheme} (x₂ : x₀ ⟶ x₁) : Prop"
+   },
+   {
+    "v5c_row": 49495,
+    "v5d_row": 11500,
+    "a": "AlgebraicGeometry.IsAffineHom",
+    "b": "AlgebraicGeometry.IsProper",
+    "v5c_text": ": {X Y : AlgebraicGeometry.Scheme} → (X ⟶ Y) → Prop",
+    "v5d_a": "{x₀ x₁ : AlgebraicGeometry.Scheme} (x₂ : x₀ ⟶ x₁) : Prop",
+    "v5d_b": "{x₀ x₁ : AlgebraicGeometry.Scheme} (x₂ : x₀ ⟶ x₁) : Prop"
+   },
+   {
+    "v5c_row": 49495,
+    "v5d_row": 11500,
+    "a": "AlgebraicGeometry.IsFinite",
+    "b": "AlgebraicGeometry.IsProper",
+    "v5c_text": ": {X Y : AlgebraicGeometry.Scheme} → (X ⟶ Y) → Prop",
+    "v5d_a": "{x₀ x₁ : AlgebraicGeometry.Scheme} (x₂ : x₀ ⟶ x₁) : Prop",
+    "v5d_b": "{x₀ x₁ : AlgebraicGeometry.Scheme} (x₂ : x₀ ⟶ x₁) : Prop"
+   }
+  ],
+  "v5c_empty_text:v5d_differs": [
+   {
+    "v5c_row": 74581,
+    "v5d_row": 35884,
+    "a": "CategoryTheory.HasExactColimitsOfShape",
+    "b": "CategoryTheory.Limits.HasPullbacks",
+    "v5c_text": "",
+    "v5d_a": "(x₀ : Type u') [CategoryTheory.Category x₀]\n  (x₁ : Type u) [CategoryTheory.Category x₁] [CategoryTheory.Limits.HasColimitsOfShape x₀ x₁] : Prop",
+    "v5d_b": "(x₀ : Type u) [CategoryTheory.Category x₀] : Prop"
+   },
+   {
+    "v5c_row": 85903,
+    "v5d_row": 44365,
+    "a": "CategoryTheory.Limits.IsLimit",
+    "b": "CategoryTheory.Limits.KernelFork",
+    "v5c_text": "",
+    "v5d_a": "{x₀ : Type u₁} [CategoryTheory.Category.{v₁, u₁} x₀]\n  {x₁ : Type u₃} [CategoryTheory.Category.{v₃, u₃} x₁]\n  {x₂ : CategoryTheory.Functor.{v₁, v₃, u₁, u₃} x₀ x₁} (x₃ : CategoryTheory.Limits.Cone x₂) :\n  Type (max (max u₁ u₃) v₃)",
+    "v5d_b": "{x₀ : Type u} [CategoryTheory.Category.{v, u} x₀]\n  [CategoryTheory.Limits.HasZeroMorphisms.{v, u} x₀] {x₁ x₂ : x₀} (x₃ : x₁ ⟶ x₂) : Type (max u v)"
+   },
+   {
+    "v5c_row": 28494,
+    "v5d_row": 101558,
+    "a": "CategoryTheory.Pretriangulated.Triangle",
+    "b": "CategoryTheory.ShortComplex",
+    "v5c_text": "",
+    "v5d_a": "(x₀ : Type u) [CategoryTheory.Category.{v, u} x₀]\n  [CategoryTheory.HasShift.{v, u, 0} x₀ ℤ] : Type (max u v)",
+    "v5d_b": "(x₀ : Type u_1) [CategoryTheory.Category.{v_1, u_1} x₀]\n  [CategoryTheory.Limits.HasZeroMorphisms.{v_1, u_1} x₀] : Type (max u_1 v_1)"
+   },
+   {
+    "v5c_row": 28494,
+    "v5d_row": 101558,
+    "a": "CategoryTheory.Pretriangulated.Triangle",
+    "b": "HomotopyCategory",
+    "v5c_text": "",
+    "v5d_a": "(x₀ : Type u) [CategoryTheory.Category.{v, u} x₀]\n  [CategoryTheory.HasShift.{v, u, 0} x₀ ℤ] : Type (max u v)",
+    "v5d_b": "{x₀ : Type u_2} (x₁ : Type u) [CategoryTheory.Category.{v, u} x₁]\n  [CategoryTheory.Preadditive.{v, u} x₁] (x₂ : ComplexShape x₀) : Type (max (max u u_2) v)"
+   },
+   {
+    "v5c_row": 28494,
+    "v5d_row": 101558,
+    "a": "CategoryTheory.ShortComplex",
+    "b": "HomotopyCategory",
+    "v5c_text": "",
+    "v5d_a": "(x₀ : Type u_1) [CategoryTheory.Category.{v_1, u_1} x₀]\n  [CategoryTheory.Limits.HasZeroMorphisms.{v_1, u_1} x₀] : Type (max u_1 v_1)",
+    "v5d_b": "{x₀ : Type u_2} (x₁ : Type u) [CategoryTheory.Category.{v, u} x₁]\n  [CategoryTheory.Preadditive.{v, u} x₁] (x₂ : ComplexShape x₀) : Type (max (max u u_2) v)"
+   },
+   {
+    "v5c_row": 174924,
+    "v5d_row": 102620,
+    "a": "FractionRing",
+    "b": "FractionalIdeal",
+    "v5c_text": "",
+    "v5d_a": "(x₀ : Type u_1) [CommRing x₀] : Type u_1",
+    "v5d_b": "{x₀ : Type u_1} [CommRing x₀] (x₁ : Submonoid x₀) (x₂ : Type u_2)\n  [CommRing x₂] [Algebra x₀ x₂] : Type (max 0 u_2)"
+   },
+   {
+    "v5c_row": 64069,
+    "v5d_row": 104570,
+    "a": "Module.Basis",
+    "b": "NormedAddCommGroup",
+    "v5c_text": "",
+    "v5d_a": "(x₀ : Type u_1) (x₁ : Type u_3) (x₂ : Type u_6) [Semiring x₁]\n  [AddCommMonoid x₂] [Module x₁ x₂] : Type (max (max u_1 u_3) u_6)",
+    "v5d_b": "(x₀ : Type u_8) : Type u_8"
+   },
+   {
+    "v5c_row": 205351,
+    "v5d_row": 110431,
+    "a": "IsLocalMin",
+    "b": "IsLocalMinOn",
+    "v5c_text": "",
+    "v5d_a": "{x₀ : Type u} {x₁ : Type v} [TopologicalSpace x₀] [Preorder x₁] (x₂ : x₀ → x₁)\n  (x₃ : x₀) : Prop",
+    "v5d_b": "{x₀ : Type u} {x₁ : Type v} [TopologicalSpace x₀] [Preorder x₁] (x₂ : x₀ → x₁)\n  (x₃ : Set x₀) (x₄ : x₀) : Prop"
+   }
+  ],
+  "v5c_typeless:v5d_identical": [
+   {
+    "v5c_row": 81367,
+    "v5d_row": 38109,
+    "a": "CategoryTheory.Limits.HasCoproductsOfShape",
+    "b": "CategoryTheory.Limits.HasProductsOfShape",
+    "v5c_text": "(β : Type v)",
+    "v5d_a": "(x₀ : Type v) (x₁ : Type u_1)\n  [CategoryTheory.Category x₁] : Prop",
+    "v5d_b": "(x₀ : Type v) (x₁ : Type u_1)\n  [CategoryTheory.Category x₁] : Prop"
+   },
+   {
+    "v5c_row": 43627,
+    "v5d_row": 58553,
+    "a": "IsLeftRegular",
+    "b": "IsRightRegular",
+    "v5c_text": "(c : R)",
+    "v5d_a": "{x₀ : Type u_1} [Mul x₀] (x₁ : x₀) : Prop",
+    "v5d_b": "{x₀ : Type u_1} [Mul x₀] (x₁ : x₀) : Prop"
+   },
+   {
+    "v5c_row": 69785,
+    "v5d_row": 101974,
+    "a": "Hyperreal.Infinite",
+    "b": "Hyperreal.InfiniteNeg",
+    "v5c_text": "(x : ℝ*)",
+    "v5d_a": "(x₀ : ℝ*) : Prop",
+    "v5d_b": "(x₀ : ℝ*) : Prop"
+   },
+   {
+    "v5c_row": 205595,
+    "v5d_row": 106531,
+    "a": "Set.Ioc",
+    "b": "Set.Ioo",
+    "v5c_text": "(a b : α)",
+    "v5d_a": "{x₀ : Type u_1} [Preorder x₀] (x₁ x₂ : x₀) : Set x₀",
+    "v5d_b": "{x₀ : Type u_1} [Preorder x₀] (x₁ x₂ : x₀) : Set x₀"
+   },
+   {
+    "v5c_row": 148621,
+    "v5d_row": 132231,
+    "a": "Set.Ico",
+    "b": "Set.Ioo",
+    "v5c_text": "(a b : α)",
+    "v5d_a": "{x₀ : Type u_1} [Preorder x₀] (x₁ x₂ : x₀) : Set x₀",
+    "v5d_b": "{x₀ : Type u_1} [Preorder x₀] (x₁ x₂ : x₀) : Set x₀"
+   },
+   {
+    "v5c_row": 57855,
+    "v5d_row": 183375,
+    "a": "Set.Icc",
+    "b": "Set.Ioc",
+    "v5c_text": "(a b : α)",
+    "v5d_a": "{x₀ : Type u_1} [Preorder x₀] (x₁ x₂ : x₀) : Set x₀",
+    "v5d_b": "{x₀ : Type u_1} [Preorder x₀] (x₁ x₂ : x₀) : Set x₀"
+   },
+   {
+    "v5c_row": 38147,
+    "v5d_row": 189394,
+    "a": "Set.Icc",
+    "b": "Set.Ico",
+    "v5c_text": "(a b : α)",
+    "v5d_a": "{x₀ : Type u_1} [Preorder x₀] (x₁ x₂ : x₀) : Set x₀",
+    "v5d_b": "{x₀ : Type u_1} [Preorder x₀] (x₁ x₂ : x₀) : Set x₀"
+   },
+   {
+    "v5c_row": 164096,
+    "v5d_row": 189408,
+    "a": "Set.Icc",
+    "b": "Set.Ico",
+    "v5c_text": "(a b : α)",
+    "v5d_a": "{x₀ : Type u_1} [Preorder x₀] (x₁ x₂ : x₀) : Set x₀",
+    "v5d_b": "{x₀ : Type u_1} [Preorder x₀] (x₁ x₂ : x₀) : Set x₀"
+   }
+  ],
+  "v5c_typed:v5d_missing": [
+   {
+    "v5c_row": 28889,
+    "v5d_row": 57583,
+    "a": "Fin.isValue",
+    "b": "Int.reduceNeg",
+    "v5c_text": ": Lean.Meta.Simp.DSimproc",
+    "v5d_a": null,
+    "v5d_b": null
+   },
+   {
+    "v5c_row": 120846,
+    "v5d_row": 77690,
+    "a": "Lean.Meta.Simp.Config.proj",
+    "b": "Lean.Meta.Simp.Config.zeta",
+    "v5c_text": ": Lean.Meta.Simp.Config → Bool",
+    "v5d_a": null,
+    "v5d_b": null
+   }
+  ],
+  "v5c_typeless:v5d_differs": [
+   {
+    "v5c_row": 151283,
+    "v5d_row": 70918,
+    "a": "Poly",
+    "b": "Set",
+    "v5c_text": "(α : Type u)",
+    "v5d_a": "(x₀ : Type u) : Type (max 0 u)",
+    "v5d_b": "(x₀ : Type u) : Type u"
+   },
+   {
+    "v5c_row": 158702,
+    "v5d_row": 95403,
+    "a": "BddAbove",
+    "b": "DirectedOn",
+    "v5c_text": "(s : Set α)",
+    "v5d_a": "{x₀ : Type u_1} [LE x₀] (x₁ : Set x₀) : Prop",
+    "v5d_b": "{x₀ : Type u_1} (x₁ : x₀ → x₀ → Prop) (x₂ : Set x₀) : Prop"
+   },
+   {
+    "v5c_row": 128094,
+    "v5d_row": 225685,
+    "a": "MulAction.IsBlock",
+    "b": "MulAction.IsTrivialBlock",
+    "v5c_text": "(B : Set X)",
+    "v5d_a": "(x₀ : Type u_1) {x₁ : Type u_2} [SMul x₀ x₁] (x₂ : Set x₁) : Prop",
+    "v5d_b": "{x₀ : Type u_2} (x₁ : Set x₀) : Prop"
+   }
+  ],
+  "v5c_empty_text:v5d_identical": [
+   {
+    "v5c_row": 184939,
+    "v5d_row": 119885,
+    "a": "IsSemisimpleModule",
+    "b": "IsSimpleModule",
+    "v5c_text": "",
+    "v5d_a": "(x₀ : Type u_2) [Ring x₀] (x₁ : Type u_4) [AddCommGroup x₁]\n  [Module x₀ x₁] : Prop",
+    "v5d_b": "(x₀ : Type u_2) [Ring x₀] (x₁ : Type u_4) [AddCommGroup x₁]\n  [Module x₀ x₁] : Prop"
+   },
+   {
+    "v5c_row": 190437,
+    "v5d_row": 209669,
+    "a": "Tactic.ComputeAsymptotics.Basis",
+    "b": "Tactic.ComputeAsymptotics.UnitMonomial",
+    "v5c_text": "",
+    "v5d_a": ": Type",
+    "v5d_b": ": Type"
+   }
+  ]
+ },
+ "BA09_matched_ok": {
+  "inferInstance": [
+   {
+    "row": 106,
+    "thm": "AEMeasurable.isLUB",
+    "const": "inferInstance",
+    "c": 720343,
+    "status": [
+     "elab_error",
+     6,
+     "invalid binder annotation, type is not a class instance\n  x₀\n\nNote: Use the command `set_option checkBinderAnnotations false` to disable the check"
+    ]
+   },
+   {
+    "row": 1516,
+    "thm": "AddCommGroup.equiv_directSum_zmod_of_finite'",
+    "const": "inferInstance",
+    "c": 720343,
+    "status": [
+     "elab_error",
+     6,
+     "invalid binder annotation, type is not a class instance\n  x₀\n\nNote: Use the command `set_option checkBinderAnnotations false` to disable the check"
+    ]
+   },
+   {
+    "row": 3833,
+    "thm": "AddMonoidHom.associator_eq_zero",
+    "const": "inferInstance",
+    "c": 720343,
+    "status": [
+     "elab_error",
+     6,
+     "invalid binder annotation, type is not a class instance\n  x₀\n\nNote: Use the command `set_option checkBinderAnnotations false` to disable the check"
+    ]
+   },
+   {
+    "row": 4123,
+    "thm": "AddMonoidHom.mulLeft₃_eq_mulRight₃",
+    "const": "inferInstance",
+    "c": 720343,
+    "status": [
+     "elab_error",
+     6,
+     "invalid binder annotation, type is not a class instance\n  x₀\n\nNote: Use the command `set_option checkBinderAnnotations false` to disable the check"
+    ]
+   },
+   {
+    "row": 6609,
+    "thm": "AddTorsor.connectedSpace",
+    "const": "inferInstance",
+    "c": 720343,
+    "status": [
+     "elab_error",
+     6,
+     "invalid binder annotation, type is not a class instance\n  x₀\n\nNote: Use the command `set_option checkBinderAnnotations false` to disable the check"
+    ]
+   },
+   {
+    "row": 6611,
+    "thm": "AddTorsor.convexCombination_assoc",
+    "const": "inferInstance",
+    "c": 720343,
+    "status": [
+     "elab_error",
+     6,
+     "invalid binder annotation, type is not a class instance\n  x₀\n\nNote: Use the command `set_option checkBinderAnnotations false` to disable the check"
+    ]
+   }
+  ],
+  "no_render:text_only": [
+   {
+    "row": 279,
+    "thm": "AbsoluteValue.IsAdmissible.exists_partition",
+    "const": "Lean.Meta.TransparencyMode.default",
+    "c": 293560,
+    "status": null
+   },
+   {
+    "row": 1281,
+    "thm": "AddChar.val_mem_rootsOfUnity",
+    "const": "reduceIte",
+    "c": 741009,
+    "status": null
+   },
+   {
+    "row": 6995,
+    "thm": "AdicCompletion.spanFinrank_maximalIdeal_eq",
+    "const": "Nat.reduceAdd",
+    "c": 391471,
+    "status": null
+   },
+   {
+    "row": 7265,
+    "thm": "Affine.Simplex.closedInterior_eq_singleton",
+    "const": "Nat.reduceAdd",
+    "c": 391471,
+    "status": null
+   },
+   {
+    "row": 7265,
+    "thm": "Affine.Simplex.closedInterior_eq_singleton",
+    "const": "Fin.isValue",
+    "c": 188540,
+    "status": null
+   },
+   {
+    "row": 7410,
+    "thm": "Affine.Simplex.interior_eq_empty",
+    "const": "Nat.reduceAdd",
+    "c": 391471,
+    "status": null
+   }
+  ],
+  "internal_aux:stmt": [
+   {
+    "row": 490,
+    "thm": "AbstractMeasure.contractFst_apply",
+    "const": "AbstractMeasure.contractFst_apply._proof_3",
+    "c": 785,
+    "status": null
+   },
+   {
+    "row": 492,
+    "thm": "AbstractMeasure.contractSnd_apply",
+    "const": "AbstractMeasure.contractSnd_apply._proof_2",
+    "c": 790,
+    "status": null
+   },
+   {
+    "row": 1406,
+    "thm": "AddCircle.liftIco_eq_lift_Icc",
+    "const": "AddCircle.liftIco_eq_lift_Icc._proof_1",
+    "c": 2820,
+    "status": null
+   },
+   {
+    "row": 1414,
+    "thm": "AddCircle.liftIoc_eq_lift_Icc",
+    "const": "AddCircle.liftIco_eq_lift_Icc._proof_1",
+    "c": 2820,
+    "status": null
+   },
+   {
+    "row": 1455,
+    "thm": "AddCommGroup.DirectLimit.lift_comp_of",
+    "const": "AddCommGroup.DirectLimit.lift_comp_of._proof_1",
+    "c": 2930,
+    "status": null
+   },
+   {
+    "row": 1458,
+    "thm": "AddCommGroup.DirectLimit.lift_of'",
+    "const": "AddCommGroup.DirectLimit.lift_of'._proof_1",
+    "c": 2934,
+    "status": null
+   }
+  ],
+  "refused_render:elab_error": [
+   {
+    "row": 7000,
+    "thm": "AdicCompletion.sum_comp_sumInv",
+    "const": "AdicCompletion.val_sum_apply",
+    "c": 15183,
+    "status": [
+     "elab_error",
+     6,
+     "failed to synthesize instance of type class\n  AddCommMonoid\n    { x_scmdb1 //\n      ∀ {x_scmdb2 x_scmdb3 : ℕ} (x_scmdb4 : x_scmdb2 ≤ x_scmdb3),\n        (AdicCompletion.transitionMap x₁ x₂ x_scmdb4) (x_scmdb1 x_scmdb3) = x_scmdb1 x_scmdb2 }\n\nHint: Type class instance resolution failures can be inspec"
+    ]
+   },
+   {
+    "row": 15549,
+    "thm": "AlgebraicTopology.karoubi_alternatingFaceMapComplex_d",
+    "const": "CategoryTheory.Idempotents.Karoubi.sum_hom",
+    "c": 82725,
+    "status": [
+     "elab_error",
+     6,
+     "failed to synthesize instance of type class\n  AddCommMonoid (x₁.Hom x₂)\n\nHint: Type class instance resolution failures can be inspected with the `set_option trace.Meta.synthInstance true` command."
+    ]
+   },
+   {
+    "row": 41017,
+    "thm": "CategoryTheory.Monoidal.Reflective.isIso_tfae",
+    "const": "CategoryTheory.Monoidal.Reflective.adjRetraction",
+    "c": 637130,
+    "status": [
+     "elab_error",
+     6,
+     "expected token"
+    ]
+   },
+   {
+    "row": 54329,
+    "thm": "CategoryTheory.over_toGrothendieck_eq_toGrothendieck_comap_forget",
+    "const": "RelIso.coe_fn_mk",
+    "c": 448853,
+    "status": [
+     "elab_error",
+     6,
+     "Type mismatch\n  h₀\nhas type\n  ∀ ⦃x₅ x₆ : x₀⦄, x₃ (x₄ x₅) (x₄ x₆) ↔ x₂ x₅ x₆\nbut is expected to have type\n  x₃ (x₄ a✝) (x₄ b✝) ↔ x₂ a✝ b✝\nthe following variables have been introduced by the implicit lambda feature\n  a✝ : x₀\n  b✝ : x₀\nyou can disable implicit lambdas using `@` or writing a lambda expr"
+    ]
+   },
+   {
+    "row": 57374,
+    "thm": "CochainComplex.isStrictlyGE_mappingCone",
+    "const": "CochainComplex.isStrictlyGE_iff",
+    "c": 139664,
+    "status": [
+     "elab_error",
+     6,
+     "Unknown constant `CochainComplex.isStrictlyGE_iff._auto_1`"
+    ]
+   },
+   {
+    "row": 57375,
+    "thm": "CochainComplex.isStrictlyGE_of_ge",
+    "const": "CochainComplex.isStrictlyGE_iff",
+    "c": 139664,
+    "status": [
+     "elab_error",
+     6,
+     "Unknown constant `CochainComplex.isStrictlyGE_iff._auto_1`"
+    ]
+   }
+  ],
+  "refused_render:too_long": [
+   {
+    "row": 9735,
+    "thm": "Algebra.Generators.H1Cotangent.δ_eq_δAux",
+    "const": "Algebra.Generators.H1Cotangent.δAux_ofComp",
+    "c": 25696,
+    "status": [
+     "too_long",
+     6,
+     "935927 characters, over maxRenderChars = 262144"
+    ]
+   },
+   {
+    "row": 11293,
+    "thm": "AlgebraicGeometry.HasAffineProperty.coprodDesc_affineAnd",
+    "const": "AlgebraicGeometry.Scheme.coprodPresheafObjIso",
+    "c": 33804,
+    "status": [
+     "too_long",
+     6,
+     "1534020 characters, over maxRenderChars = 262144"
+    ]
+   },
+   {
+    "row": 11313,
+    "thm": "AlgebraicGeometry.HasAffineProperty.of_iSup_eq_top",
+    "const": "AlgebraicGeometry.morphismRestrictRestrictBasicOpen",
+    "c": 36137,
+    "status": [
+     "too_long",
+     6,
+     "4963134 characters, over maxRenderChars = 262144"
+    ]
+   },
+   {
+    "row": 12147,
+    "thm": "AlgebraicGeometry.Proj.localRingHom_comp_stalkIso",
+    "const": "AlgebraicGeometry.Proj.germ_map_sectionInBasicOpen",
+    "c": 30632,
+    "status": [
+     "too_long",
+     6,
+     "1103582 characters, over maxRenderChars = 262144"
+    ]
+   },
+   {
+    "row": 12208,
+    "thm": "AlgebraicGeometry.ProjectiveSpectrum.Proj.isIso_toSpec",
+    "const": "AlgebraicGeometry.ProjectiveSpectrum.Proj.stalkMap_toSpec",
+    "c": 30800,
+    "status": [
+     "too_long",
+     6,
+     "546606 characters, over maxRenderChars = 262144"
+    ]
+   },
+   {
+    "row": 12214,
+    "thm": "AlgebraicGeometry.ProjectiveSpectrum.Proj.toSpec_base_apply_eq",
+    "const": "AlgebraicGeometry.ProjectiveSpectrum.Proj.toSpec_base_apply_eq_comap",
+    "c": 30807,
+    "status": [
+     "too_long",
+     6,
+     "275767 characters, over maxRenderChars = 262144"
+    ]
+   }
+  ],
+  "refused_render:mismatch": [
+   {
+    "row": 12198,
+    "thm": "AlgebraicGeometry.ProjIsoSpecTopComponent.toSpec.image_basicOpen_eq_basicOpen",
+    "const": "AlgebraicGeometry.ProjIsoSpecTopComponent.toSpec_preimage_basicOpen",
+    "c": 30775,
+    "status": [
+     "mismatch",
+     6,
+     "ProjectiveSpectrum.{u_1, u_2} #8 #7 #6 #5 #4.1 #3 #2  ≠  ((((AlgebraicGeometry.Proj.toLocallyRingedSpace.{u_1, u_2} #8 #7 #6 #5 #4 #3 #2).1).1).1).1"
+    ]
+   },
+   {
+    "row": 12217,
+    "thm": "AlgebraicGeometry.ProjectiveSpectrum.Proj.toSpec_preimage_basicOpen",
+    "const": "AlgebraicGeometry.ProjIsoSpecTopComponent.ToSpec.preimage_basicOpen",
+    "c": 30762,
+    "status": [
+     "mismatch",
+     6,
+     "ProjectiveSpectrum.{u_1, u_2} #8 #7 #6 #5 #4.1 #3 #2  ≠  ((((AlgebraicGeometry.Proj.toLocallyRingedSpace.{u_1, u_2} #8 #7 #6 #5 #4 #3 #2).1).1).1).1"
+    ]
+   },
+   {
+    "row": 17047,
+    "thm": "ArithmeticFunction.vonMangoldt.not_summable_residueClass_prime_div",
+    "const": "Nat.ofNat_pos",
+    "c": 390839,
+    "status": [
+     "mismatch",
+     6,
+     "(no structural difference found)"
+    ]
+   },
+   {
+    "row": 17047,
+    "thm": "ArithmeticFunction.vonMangoldt.not_summable_residueClass_prime_div",
+    "const": "Nat.one_lt_ofNat",
+    "c": 390884,
+    "status": [
+     "mismatch",
+     6,
+     "(no structural difference found)"
+    ]
+   },
+   {
+    "row": 20848,
+    "thm": "CHSH_inequality_of_comm",
+    "const": "map_ofNat",
+    "c": 733310,
+    "status": [
+     "mismatch",
+     6,
+     "(no structural difference found)"
+    ]
+   },
+   {
+    "row": 20848,
+    "thm": "CHSH_inequality_of_comm",
+    "const": "star_ofNat",
+    "c": 743897,
+    "status": [
+     "mismatch",
+     6,
+     "(no structural difference found)"
+    ]
+   }
+  ],
+  "internal_aux:proof": [
+   {
+    "row": 32733,
+    "thm": "CategoryTheory.Idempotents.DoldKan.hε",
+    "const": "CategoryTheory.Preadditive.DoldKan.Γ.eq_1",
+    "c": 113211,
+    "status": null
+   },
+   {
+    "row": 32733,
+    "thm": "CategoryTheory.Idempotents.DoldKan.hε",
+    "const": "CategoryTheory.Preadditive.DoldKan.N.eq_1",
+    "c": 113202,
+    "status": null
+   },
+   {
+    "row": 60288,
+    "thm": "Complex.isIntegral_two_mul_cos_rat_mul_pi",
+    "const": "Complex.cos.eq_1",
+    "c": 146243,
+    "status": null
+   },
+   {
+    "row": 60289,
+    "thm": "Complex.isIntegral_two_mul_sin_rat_mul_pi",
+    "const": "Complex.sin.eq_1",
+    "c": 147623,
+    "status": null
+   },
+   {
+    "row": 81792,
+    "thm": "Fin.append_snoc",
+    "const": "Fin.snoc.eq_1",
+    "c": 189387,
+    "status": null
+   },
+   {
+    "row": 94514,
+    "thm": "Function.Surjective.iSup_comp",
+    "const": "iSup.eq_1",
+    "c": 719528,
+    "status": null
+   }
+  ]
+ },
+ "BA09_all_ok": {
+  "inferInstance": [
+   {
+    "row": 106,
+    "thm": "AEMeasurable.isLUB",
+    "const": "inferInstance",
+    "c": 720343,
+    "status": [
+     "elab_error",
+     6,
+     "invalid binder annotation, type is not a class instance\n  x₀\n\nNote: Use the command `set_option checkBinderAnnotations false` to disable the check"
+    ]
+   },
+   {
+    "row": 1516,
+    "thm": "AddCommGroup.equiv_directSum_zmod_of_finite'",
+    "const": "inferInstance",
+    "c": 720343,
+    "status": [
+     "elab_error",
+     6,
+     "invalid binder annotation, type is not a class instance\n  x₀\n\nNote: Use the command `set_option checkBinderAnnotations false` to disable the check"
+    ]
+   },
+   {
+    "row": 3833,
+    "thm": "AddMonoidHom.associator_eq_zero",
+    "const": "inferInstance",
+    "c": 720343,
+    "status": [
+     "elab_error",
+     6,
+     "invalid binder annotation, type is not a class instance\n  x₀\n\nNote: Use the command `set_option checkBinderAnnotations false` to disable the check"
+    ]
+   },
+   {
+    "row": 4123,
+    "thm": "AddMonoidHom.mulLeft₃_eq_mulRight₃",
+    "const": "inferInstance",
+    "c": 720343,
+    "status": [
+     "elab_error",
+     6,
+     "invalid binder annotation, type is not a class instance\n  x₀\n\nNote: Use the command `set_option checkBinderAnnotations false` to disable the check"
+    ]
+   },
+   {
+    "row": 6609,
+    "thm": "AddTorsor.connectedSpace",
+    "const": "inferInstance",
+    "c": 720343,
+    "status": [
+     "elab_error",
+     6,
+     "invalid binder annotation, type is not a class instance\n  x₀\n\nNote: Use the command `set_option checkBinderAnnotations false` to disable the check"
+    ]
+   },
+   {
+    "row": 6611,
+    "thm": "AddTorsor.convexCombination_assoc",
+    "const": "inferInstance",
+    "c": 720343,
+    "status": [
+     "elab_error",
+     6,
+     "invalid binder annotation, type is not a class instance\n  x₀\n\nNote: Use the command `set_option checkBinderAnnotations false` to disable the check"
+    ]
+   }
+  ],
+  "no_render:text_only": [
+   {
+    "row": 279,
+    "thm": "AbsoluteValue.IsAdmissible.exists_partition",
+    "const": "Lean.Meta.TransparencyMode.default",
+    "c": 293560,
+    "status": null
+   },
+   {
+    "row": 1281,
+    "thm": "AddChar.val_mem_rootsOfUnity",
+    "const": "reduceIte",
+    "c": 741009,
+    "status": null
+   },
+   {
+    "row": 6995,
+    "thm": "AdicCompletion.spanFinrank_maximalIdeal_eq",
+    "const": "Nat.reduceAdd",
+    "c": 391471,
+    "status": null
+   },
+   {
+    "row": 7265,
+    "thm": "Affine.Simplex.closedInterior_eq_singleton",
+    "const": "Nat.reduceAdd",
+    "c": 391471,
+    "status": null
+   },
+   {
+    "row": 7265,
+    "thm": "Affine.Simplex.closedInterior_eq_singleton",
+    "const": "Fin.isValue",
+    "c": 188540,
+    "status": null
+   },
+   {
+    "row": 7410,
+    "thm": "Affine.Simplex.interior_eq_empty",
+    "const": "Nat.reduceAdd",
+    "c": 391471,
+    "status": null
+   }
+  ],
+  "internal_aux:stmt": [
+   {
+    "row": 490,
+    "thm": "AbstractMeasure.contractFst_apply",
+    "const": "AbstractMeasure.contractFst_apply._proof_3",
+    "c": 785,
+    "status": null
+   },
+   {
+    "row": 492,
+    "thm": "AbstractMeasure.contractSnd_apply",
+    "const": "AbstractMeasure.contractSnd_apply._proof_2",
+    "c": 790,
+    "status": null
+   },
+   {
+    "row": 1406,
+    "thm": "AddCircle.liftIco_eq_lift_Icc",
+    "const": "AddCircle.liftIco_eq_lift_Icc._proof_1",
+    "c": 2820,
+    "status": null
+   },
+   {
+    "row": 1414,
+    "thm": "AddCircle.liftIoc_eq_lift_Icc",
+    "const": "AddCircle.liftIco_eq_lift_Icc._proof_1",
+    "c": 2820,
+    "status": null
+   },
+   {
+    "row": 1455,
+    "thm": "AddCommGroup.DirectLimit.lift_comp_of",
+    "const": "AddCommGroup.DirectLimit.lift_comp_of._proof_1",
+    "c": 2930,
+    "status": null
+   },
+   {
+    "row": 1458,
+    "thm": "AddCommGroup.DirectLimit.lift_of'",
+    "const": "AddCommGroup.DirectLimit.lift_of'._proof_1",
+    "c": 2934,
+    "status": null
+   }
+  ],
+  "refused_render:elab_error": [
+   {
+    "row": 7000,
+    "thm": "AdicCompletion.sum_comp_sumInv",
+    "const": "AdicCompletion.val_sum_apply",
+    "c": 15183,
+    "status": [
+     "elab_error",
+     6,
+     "failed to synthesize instance of type class\n  AddCommMonoid\n    { x_scmdb1 //\n      ∀ {x_scmdb2 x_scmdb3 : ℕ} (x_scmdb4 : x_scmdb2 ≤ x_scmdb3),\n        (AdicCompletion.transitionMap x₁ x₂ x_scmdb4) (x_scmdb1 x_scmdb3) = x_scmdb1 x_scmdb2 }\n\nHint: Type class instance resolution failures can be inspec"
+    ]
+   },
+   {
+    "row": 15549,
+    "thm": "AlgebraicTopology.karoubi_alternatingFaceMapComplex_d",
+    "const": "CategoryTheory.Idempotents.Karoubi.sum_hom",
+    "c": 82725,
+    "status": [
+     "elab_error",
+     6,
+     "failed to synthesize instance of type class\n  AddCommMonoid (x₁.Hom x₂)\n\nHint: Type class instance resolution failures can be inspected with the `set_option trace.Meta.synthInstance true` command."
+    ]
+   },
+   {
+    "row": 41017,
+    "thm": "CategoryTheory.Monoidal.Reflective.isIso_tfae",
+    "const": "CategoryTheory.Monoidal.Reflective.adjRetraction",
+    "c": 637130,
+    "status": [
+     "elab_error",
+     6,
+     "expected token"
+    ]
+   },
+   {
+    "row": 54329,
+    "thm": "CategoryTheory.over_toGrothendieck_eq_toGrothendieck_comap_forget",
+    "const": "RelIso.coe_fn_mk",
+    "c": 448853,
+    "status": [
+     "elab_error",
+     6,
+     "Type mismatch\n  h₀\nhas type\n  ∀ ⦃x₅ x₆ : x₀⦄, x₃ (x₄ x₅) (x₄ x₆) ↔ x₂ x₅ x₆\nbut is expected to have type\n  x₃ (x₄ a✝) (x₄ b✝) ↔ x₂ a✝ b✝\nthe following variables have been introduced by the implicit lambda feature\n  a✝ : x₀\n  b✝ : x₀\nyou can disable implicit lambdas using `@` or writing a lambda expr"
+    ]
+   },
+   {
+    "row": 57374,
+    "thm": "CochainComplex.isStrictlyGE_mappingCone",
+    "const": "CochainComplex.isStrictlyGE_iff",
+    "c": 139664,
+    "status": [
+     "elab_error",
+     6,
+     "Unknown constant `CochainComplex.isStrictlyGE_iff._auto_1`"
+    ]
+   },
+   {
+    "row": 57375,
+    "thm": "CochainComplex.isStrictlyGE_of_ge",
+    "const": "CochainComplex.isStrictlyGE_iff",
+    "c": 139664,
+    "status": [
+     "elab_error",
+     6,
+     "Unknown constant `CochainComplex.isStrictlyGE_iff._auto_1`"
+    ]
+   }
+  ],
+  "refused_render:too_long": [
+   {
+    "row": 9735,
+    "thm": "Algebra.Generators.H1Cotangent.δ_eq_δAux",
+    "const": "Algebra.Generators.H1Cotangent.δAux_ofComp",
+    "c": 25696,
+    "status": [
+     "too_long",
+     6,
+     "935927 characters, over maxRenderChars = 262144"
+    ]
+   },
+   {
+    "row": 10273,
+    "thm": "Algebra.Smooth.exists_subalgebra_fg",
+    "const": "Algebra.Smooth.DescentAux.exists_kerSquareLift_comp_eq_id",
+    "c": 682418,
+    "status": [
+     "too_long",
+     6,
+     "2513006 characters, over maxRenderChars = 262144"
+    ]
+   },
+   {
+    "row": 11293,
+    "thm": "AlgebraicGeometry.HasAffineProperty.coprodDesc_affineAnd",
+    "const": "AlgebraicGeometry.Scheme.coprodPresheafObjIso",
+    "c": 33804,
+    "status": [
+     "too_long",
+     6,
+     "1534020 characters, over maxRenderChars = 262144"
+    ]
+   },
+   {
+    "row": 11313,
+    "thm": "AlgebraicGeometry.HasAffineProperty.of_iSup_eq_top",
+    "const": "AlgebraicGeometry.morphismRestrictRestrictBasicOpen",
+    "c": 36137,
+    "status": [
+     "too_long",
+     6,
+     "4963134 characters, over maxRenderChars = 262144"
+    ]
+   },
+   {
+    "row": 12147,
+    "thm": "AlgebraicGeometry.Proj.localRingHom_comp_stalkIso",
+    "const": "AlgebraicGeometry.Proj.germ_map_sectionInBasicOpen",
+    "c": 30632,
+    "status": [
+     "too_long",
+     6,
+     "1103582 characters, over maxRenderChars = 262144"
+    ]
+   },
+   {
+    "row": 12208,
+    "thm": "AlgebraicGeometry.ProjectiveSpectrum.Proj.isIso_toSpec",
+    "const": "AlgebraicGeometry.ProjectiveSpectrum.Proj.stalkMap_toSpec",
+    "c": 30800,
+    "status": [
+     "too_long",
+     6,
+     "546606 characters, over maxRenderChars = 262144"
+    ]
+   }
+  ],
+  "refused_render:mismatch": [
+   {
+    "row": 12198,
+    "thm": "AlgebraicGeometry.ProjIsoSpecTopComponent.toSpec.image_basicOpen_eq_basicOpen",
+    "const": "AlgebraicGeometry.ProjIsoSpecTopComponent.toSpec_preimage_basicOpen",
+    "c": 30775,
+    "status": [
+     "mismatch",
+     6,
+     "ProjectiveSpectrum.{u_1, u_2} #8 #7 #6 #5 #4.1 #3 #2  ≠  ((((AlgebraicGeometry.Proj.toLocallyRingedSpace.{u_1, u_2} #8 #7 #6 #5 #4 #3 #2).1).1).1).1"
+    ]
+   },
+   {
+    "row": 12217,
+    "thm": "AlgebraicGeometry.ProjectiveSpectrum.Proj.toSpec_preimage_basicOpen",
+    "const": "AlgebraicGeometry.ProjIsoSpecTopComponent.ToSpec.preimage_basicOpen",
+    "c": 30762,
+    "status": [
+     "mismatch",
+     6,
+     "ProjectiveSpectrum.{u_1, u_2} #8 #7 #6 #5 #4.1 #3 #2  ≠  ((((AlgebraicGeometry.Proj.toLocallyRingedSpace.{u_1, u_2} #8 #7 #6 #5 #4 #3 #2).1).1).1).1"
+    ]
+   },
+   {
+    "row": 17047,
+    "thm": "ArithmeticFunction.vonMangoldt.not_summable_residueClass_prime_div",
+    "const": "Nat.ofNat_pos",
+    "c": 390839,
+    "status": [
+     "mismatch",
+     6,
+     "(no structural difference found)"
+    ]
+   },
+   {
+    "row": 17047,
+    "thm": "ArithmeticFunction.vonMangoldt.not_summable_residueClass_prime_div",
+    "const": "Nat.one_lt_ofNat",
+    "c": 390884,
+    "status": [
+     "mismatch",
+     6,
+     "(no structural difference found)"
+    ]
+   },
+   {
+    "row": 20848,
+    "thm": "CHSH_inequality_of_comm",
+    "const": "map_ofNat",
+    "c": 733310,
+    "status": [
+     "mismatch",
+     6,
+     "(no structural difference found)"
+    ]
+   },
+   {
+    "row": 20848,
+    "thm": "CHSH_inequality_of_comm",
+    "const": "star_ofNat",
+    "c": 743897,
+    "status": [
+     "mismatch",
+     6,
+     "(no structural difference found)"
+    ]
+   }
+  ],
+  "internal_aux:proof": [
+   {
+    "row": 32733,
+    "thm": "CategoryTheory.Idempotents.DoldKan.hε",
+    "const": "CategoryTheory.Preadditive.DoldKan.Γ.eq_1",
+    "c": 113211,
+    "status": null
+   },
+   {
+    "row": 32733,
+    "thm": "CategoryTheory.Idempotents.DoldKan.hε",
+    "const": "CategoryTheory.Preadditive.DoldKan.N.eq_1",
+    "c": 113202,
+    "status": null
+   },
+   {
+    "row": 60288,
+    "thm": "Complex.isIntegral_two_mul_cos_rat_mul_pi",
+    "const": "Complex.cos.eq_1",
+    "c": 146243,
+    "status": null
+   },
+   {
+    "row": 60289,
+    "thm": "Complex.isIntegral_two_mul_sin_rat_mul_pi",
+    "const": "Complex.sin.eq_1",
+    "c": 147623,
+    "status": null
+   },
+   {
+    "row": 61614,
+    "thm": "Computation.map_parallel",
+    "const": "Computation.parallel.aux1.eq_1",
+    "c": 651418,
+    "status": null
+   },
+   {
+    "row": 61668,
+    "thm": "Computation.terminates_parallel",
+    "const": "Computation.parallel.aux1.eq_1",
+    "c": 651418,
+    "status": null
+   }
+  ],
+  "refused_render:inaccessible": [
+   {
+    "row": 92535,
+    "thm": "FractionalIdeal.mul_def",
+    "const": "FractionalIdeal.mul_def'",
+    "c": 206493,
+    "status": [
+     "inaccessible",
+     6,
+     ""
+    ]
+   },
+   {
+    "row": 119168,
+    "thm": "LinearMap.coe_det",
+    "const": "LinearMap.det_def",
+    "c": 316860,
+    "status": [
+     "inaccessible",
+     6,
+     ""
+    ]
+   },
+   {
+    "row": 119327,
+    "thm": "LinearMap.det_cases",
+    "const": "LinearMap.det_def",
+    "c": 316860,
+    "status": [
+     "inaccessible",
+     6,
+     ""
+    ]
+   },
+   {
+    "row": 166076,
+    "thm": "PiNat.apply_eq_of_lt_firstDiff",
+    "const": "PiNat.firstDiff_def",
+    "c": 418247,
+    "status": [
+     "inaccessible",
+     6,
+     ""
+    ]
+   },
+   {
+    "row": 166077,
+    "thm": "PiNat.apply_firstDiff_ne",
+    "const": "PiNat.firstDiff_def",
+    "c": 418247,
+    "status": [
+     "inaccessible",
+     6,
+     ""
+    ]
+   },
+   {
+    "row": 166099,
+    "thm": "PiNat.firstDiff_comm",
+    "const": "PiNat.firstDiff_def",
+    "c": 418247,
+    "status": [
+     "inaccessible",
+     6,
+     ""
+    ]
+   }
+  ]
+ }
+}

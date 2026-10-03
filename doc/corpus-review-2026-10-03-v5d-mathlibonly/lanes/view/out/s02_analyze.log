@@ -1,0 +1,65 @@
+[     2s] replay rows 254161
+[    10s] replay check {"first_match": {"emitted": 157996, "status:not_written": 67276, "target_over_lt": 22159, "gold_unrenderable": 3385, "status:refused": 1463, "proof_over_ly": 777, "spelled_outside_reference": 595, "gold_over_k_max": 364, "duplicate": 85, "status:elab_failed": 61}, "refusals_equal_build": true, "emitted_equal_build": true, "every_stats_field_equal": {"n_rows": true, "n_emitted": true, "refusals": true, "identity": true, "written": true, "n_slot_truncated": true, "n_tactic_spans": true, "n_tactic_inexact": true, "n_anon_refs": true, "n_anon_as_text": true, "spelled_shapes": true}, "emitted_order_equal_shard": true, "emitted_digest_mismatches": 0, "emitted_digest_mismatch_examples": []}
+[    53s] names for examples 100 statement levels 185361
+[    54s] unrenderable {"rows_unconditional": 3495, "rows_first_match": 3385, "occurrences": 4343, "distinct_constants": 1454, "by_why": {"no_render": 2690, "sig:elab_error": 1462, "stmt:mismatch": 79, "sig:inaccessible": 47, "stmt:too_long": 34, "stmt:elab_error": 20, "sig:too_long": 11}, "by_class_occurrences": {"internal_aux": 1777, "inferInstance": 1418, "text_only": 925, "other": 223}, "rows_by_class": {"inferInstance": 1418, "internal_aux": 1341, "text_only": 628, "other": 203}, "by_where": {"proof": 2223, "statement": 2120}, "by_why_and_in_kernel_refs": {"sig|kernel=True": 1518, "no_render|kernel=False": 2690, "stmt|kernel=True": 123, "sig|kernel=False": 2, "stmt|kernel=False": 10}, "before_after_reconciliation": {"matched_ok_rows": 178070, "matched_rows_unconditional": 3313, "matched_rows_first_match": 3209, "unmatched_rows_unconditional": 182, "matched_occurrences": 4140}}
+[    59s] done
+{
+"replay_check": {
+"first_match": {
+"emitted": 157996,
+"status:not_written": 67276,
+"target_over_lt": 22159,
+"gold_unrenderable": 3385,
+"status:refused": 1463,
+"proof_over_ly": 777,
+"spelled_outside_reference": 595,
+"gold_over_k_max": 364,
+"duplicate": 85,
+"status:elab_failed": 61
+},
+"refusals_equal_build": true,
+"emitted_equal_build": true,
+"every_stats_field_equal": {
+"n_rows": true,
+"n_emitted": true,
+"refusals": true,
+"identity": true,
+"written": true,
+"n_slot_truncated": true,
+"n_tactic_spans": true,
+"n_tactic_inexact": true,
+"n_anon_refs": true,
+"n_anon_as_text": true,
+"spelled_shapes": true
+},
+"emitted_order_equal_shard": true,
+"emitted_digest_mismatches": 0,
+"emitted_digest_mismatch_examples": []
+},
+"accounting": {
+"n_rows": 254161,
+"emitted": 157996,
+"refused": 96165,
+"identity_holds": true
+},
+"conditions_unconditional": {
+"written_out": 0,
+"spelled": 595,
+"duplicate_any_earlier": 85,
+"gold_over_k_max": 376,
+"gold_unrenderable": 3495,
+"target_over_lt": 23688,
+"proof_over_ly": 1745,
+"unk": 0,
+"encode_error": 0
+},
+"cross": {
+"ok_rows": 185361,
+"any_database_condition": 4073,
+"any_geometry_condition": 24691,
+"both": 1473,
+"database_only": 2600,
+"geometry_only": 23218,
+"clean_but_duplicate": 74
+}
+}

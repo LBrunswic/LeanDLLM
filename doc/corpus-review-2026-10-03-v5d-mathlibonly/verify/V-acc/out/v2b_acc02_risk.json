@@ -1,0 +1,417 @@
+{
+ "large_elim_non_K_ctor_refs_reached_only_via_aux": {
+  "And.intro": 1098,
+  "Iff.intro": 54,
+  "Mathlib.Meta.NormNum.IsNat.mk": 42,
+  "Mathlib.Meta.NormNum.IsInt.mk": 18,
+  "Equivalence.mk": 15,
+  "Std.Symm.mk": 15,
+  "CategoryTheory.CommSq.mk": 12,
+  "Fact.mk": 11,
+  "CategoryTheory.Presieve.singleton.mk": 7,
+  "Order.IsPredLimit.mk": 6,
+  "Order.IsSuccLimit.mk": 6,
+  "CategoryTheory.IsCommMonObj.mk": 5,
+  "ONote.NF.mk": 5,
+  "CompHausLike.HasProp.mk": 4,
+  "BorelSpace.mk": 4,
+  "AddCircle.EndpointIdent.mk": 3,
+  "IsScalarTower.mk": 3,
+  "Small.mk": 3,
+  "IsCentralScalar.mk": 3,
+  "Nontrivial.mk": 3,
+  "IsBoundedLinearMap.mk": 3,
+  "Std.Refl.mk": 3,
+  "Std.Commutative.mk": 3,
+  "SimpleGraph.IsTree.mk": 3,
+  "SimpleGraph.Walk.Nil.nil": 3,
+  "Irreducible.mk": 3,
+  "QuasiIso.mk": 2,
+  "CategoryTheory.OverPresheafAux.MakesOverArrow.mk": 2,
+  "Computation.Terminates.mk": 2,
+  "DiscreteTopology.mk": 2,
+  "Ideal.LiesOver.mk": 2,
+  "IsMulCommutative.mk": 2,
+  "Ordnode.Valid'.mk": 2,
+  "SimpleGraph.Connected.mk": 2,
+  "Std.Irrefl.mk": 2,
+  "Module.Free.mk": 2,
+  "Continuous.mk": 2,
+  "AddIrreducible.mk": 2,
+  "AddGroup.FG.mk": 1,
+  "AddMonoid.FG.mk": 1,
+  "Algebra.FiniteType.mk": 1,
+  "Algebra.Transcendental.mk": 1,
+  "CategoryTheory.HasLiftingProperty.mk": 1,
+  "CategoryTheory.Limits.PreservesFiniteColimits.mk": 1,
+  "CategoryTheory.Limits.PreservesFiniteLimits.mk": 1,
+  "CategoryTheory.Limits.HasBiproduct.mk'": 1,
+  "CategoryTheory.Functor.EssSurj.mk": 1,
+  "CategoryTheory.Functor.IsEquivalence.mk": 1,
+  "CategoryTheory.LocallySmall.mk": 1,
+  "CategoryTheory.IsRegularEpi.mk": 1,
+  "ContinuousSMul.mk": 1,
+  "NeZero.mk": 1,
+  "Group.FG.mk": 1,
+  "IsField.mk": 1,
+  "Group.IsSolvable.mk": 1,
+  "Matrix.IsAdjMatrix.mk": 1,
+  "MeasureTheory.IsProbabilityMeasure.mk": 1,
+  "Module.Finite.of_fg_top": 1,
+  "Module.FinitePresentation.mk": 1,
+  "Module.Projective.mk": 1,
+  "Monoid.FG.mk": 1,
+  "Polynomial.IsMonicOfDegree.mk": 1,
+  "LinearMap.IsSymm.mk": 1,
+  "SimpleGraph.IsNClique.mk": 1,
+  "SimpleGraph.IsPathGraph3Compl.mk": 1,
+  "Std.Trichotomous.mk": 1,
+  "Tactic.ComputeAsymptotics.Seq.FriendlyOperationClass.mk": 1,
+  "NumberField.ComplexEmbedding.LiesOver.mk": 1,
+  "Acc.intro": 1,
+  "HasEnoughRootsOfUnity.mk": 1,
+  "IsLinearMap.mk": 1,
+  "IsAddCommutative.mk": 1,
+  "Ideal.IsMaximal.mk": 1,
+  "FaithfulSMul.mk": 1,
+  "PerfectField.mk": 1
+ },
+ "rows_with_such_a_ctor": 1349,
+ "examples": {
+  "And.intro": [
+   "AEMeasurable.nullMeasurable",
+   "AbsoluteValue.exists_one_lt_lt_one_of_not_isEquiv",
+   "AbsoluteValue.hasBasis_uniformity",
+   "AbsoluteValue.isNontrivial_iff_ne_trivial"
+  ],
+  "Equivalence.mk": [
+   "AddAction.quotient_preimage_image_eq_union_add",
+   "AddLocalization.r_iff_exists",
+   "AddLocalization.r_iff_oreEqv_r",
+   "Localization.r_iff_exists"
+  ],
+  "AddCircle.EndpointIdent.mk": [
+   "AddCircle.liftIco_continuous",
+   "AddCircle.liftIoc_continuous",
+   "AddCircle.liftIoc_eq_lift_Icc"
+  ],
+  "AddGroup.FG.mk": [
+   "AddGroup.fg_iff_exists_freeAddGroup_hom_surjective"
+  ],
+  "AddMonoid.FG.mk": [
+   "AddMonoid.fg_iff_exists_freeAddMonoid_hom_surjective"
+  ],
+  "Algebra.FiniteType.mk": [
+   "Algebra.IsIntegral.finite"
+  ],
+  "Algebra.Transcendental.mk": [
+   "Algebra.Transcendental.infinite"
+  ],
+  "IsScalarTower.mk": [
+   "Algebra.norm_eq_of_ringEquiv",
+   "Algebra.trace_eq_of_ringEquiv",
+   "Module.Basis.mapCoeffs_apply"
+  ],
+  "CategoryTheory.CommSq.mk": [
+   "AlgebraicGeometry.Scheme.Cover.RelativeGluingData.isPullback_natTrans_ι_toBase",
+   "CategoryTheory.Abelian.epiWithInjectiveKernel.hasLiftingProperty",
+   "CategoryTheory.IsPullback.zero_right",
+   "CategoryTheory.IsPushout.zero_left"
+  ],
+  "CategoryTheory.Presieve.singleton.mk": [
+   "AlgebraicGeometry.Scheme.Cover.presieve₀_sigma",
+   "CategoryTheory.MorphismProperty.instHasIsosPrecoverageOfContainsIdentitiesOfRespectsIso",
+   "CategoryTheory.MorphismProperty.sourceLocalClosure.sourceLocalClosure_iff_of_respectsLeft",
+   "CategoryTheory.Presieve.instHasPullbacksSingletonOfHasPullback"
+  ],
+  "Iff.intro": [
+   "AlgebraicGeometry.Scheme.jointlySurjectiveTopology_eq_toGrothendieck_jointlySurjectivePretopology",
+   "AnalyticOnNhd.eq_const_of_im_eq_const",
+   "AnalyticOnNhd.eq_const_of_re_eq_const",
+   "Associates.factors_mk"
+  ],
+  "CategoryTheory.HasLiftingProperty.mk": [
+   "CategoryTheory.Adjunction.strongMono_map_of_strongMono"
+  ],
+  "CategoryTheory.IsCommMonObj.mk": [
+   "CategoryTheory.Functor.mapCommGrp_map_hom_hom_hom",
+   "CategoryTheory.Functor.mapCommMon_map_hom_hom",
+   "CategoryTheory.Monoidal.CommMonFunctorCategoryEquivalence.functor_map_app_hom_hom",
+   "CategoryTheory.Monoidal.CommMonFunctorCategoryEquivalence.functor_obj_map_hom_hom"
+  ],
+  "CategoryTheory.Limits.PreservesFiniteColimits.mk": [
+   "CategoryTheory.Functor.preservesFiniteColimits_tfae"
+  ],
+  "CategoryTheory.Limits.PreservesFiniteLimits.mk": [
+   "CategoryTheory.Functor.preservesFiniteLimits_tfae"
+  ],
+  "QuasiIso.mk": [
+   "CategoryTheory.InjectiveResolution.of_def",
+   "CategoryTheory.ProjectiveResolution.of_def"
+  ],
+  "Small.mk": [
+   "CategoryTheory.Limits.FintypeCat.productEquiv_apply",
+   "not_small_type",
+   "small_lift"
+  ],
+  "CategoryTheory.Limits.HasBiproduct.mk'": [
+   "CategoryTheory.Limits.hasBiproductsOfShape_of_equiv"
+  ],
+  "CategoryTheory.Functor.EssSurj.mk": [
+   "CategoryTheory.MorphismProperty.hasLocalizationOfLocallySmall'_def"
+  ],
+  "CategoryTheory.Functor.IsEquivalence.mk": [
+   "CategoryTheory.MorphismProperty.hasLocalizationOfLocallySmall'_def"
+  ],
+  "CategoryTheory.LocallySmall.mk": [
+   "CategoryTheory.MorphismProperty.hasLocalizationOfLocallySmall'_def"
+  ],
+  "CategoryTheory.OverPresheafAux.MakesOverArrow.mk": [
+   "CategoryTheory.OverPresheafAux.unitBackward_unitForward",
+   "CategoryTheory.OverPresheafAux.unitForward_unitBackward"
+  ],
+  "CategoryTheory.IsRegularEpi.mk": [
+   "CategoryTheory.isRegularEpi_iff_effectiveEpi"
+  ],
+  "Mathlib.Meta.NormNum.IsNat.mk": [
+   "ChevalleyThm.MvPolynomialC.degBound_casesOn_succ",
+   "ChevalleyThm.MvPolynomialC.numBound_casesOn_succ",
+   "HurwitzZeta.evenKernel_def",
+   "LucasLehmer.norm_num_ext.isNat_lucasLehmerTest"
+  ],
+  "CompHausLike.HasProp.mk": [
+   "CompHausLike.toCompHausLike_map",
+   "LightProfinite.injective",
+   "LightProfinite.lightToProfinite_map_proj_eq",
+   "Profinite.injective_of_light"
+  ],
+  "Computation.Terminates.mk": [
+   "Computation.not_terminates_empty",
+   "Computation.parallel_empty"
+  ],
+  "DiscreteTopology.mk": [
+   "Condensed.isoLocallyConstantOfIsColimit_inv",
+   "LightCondensed.isoLocallyConstantOfIsColimit_inv"
+  ],
+  "ContinuousSMul.mk": [
+   "ContAction.res_map"
+  ],
+  "IsCentralScalar.mk": [
+   "ExteriorAlgebra.map_surjective_iff",
+   "ExteriorAlgebra.ι_leftInverse",
+   "TensorAlgebra.ι_leftInverse"
+  ],
+  "NeZero.mk": [
+   "FiniteField.two_pow_card"
+  ],
+  "Group.FG.mk": [
+   "Group.fg_iff_exists_freeGroup_hom_surjective"
+  ],
+  "Ideal.LiesOver.mk": [
+   "Ideal.comap_fiberIsoOfBijectiveResidueField_symm",
+   "Ideal.primesOver_bot"
+  ],
+  "Nontrivial.mk": [
+   "Ideal.toCharacterSpace_apply_eq_zero_of_mem",
+   "IsLocalRing.not_isLocalRing_tfae",
+   "not_nontrivial"
+  ],
+  "IsField.mk": [
+   "Int.not_isField"
+  ],
+  "IsBoundedLinearMap.mk": [
+   "IsBoundedLinearMap.add",
+   "IsBoundedLinearMap.comp",
+   "IsBoundedLinearMap.smul"
+  ],
+  "Group.IsSolvable.mk": [
+   "IsSimpleGroup.comm_iff_isSolvable"
+  ],
+  "Mathlib.Meta.NormNum.IsInt.mk": [
+   "Mathlib.Meta.NormNum.IsInt.neg_to_eq",
+   "Mathlib.Meta.NormNum.IsInt.to_isNat",
+   "Mathlib.Meta.NormNum.IsInt.to_isRat",
+   "Mathlib.Meta.NormNum.IsInt.to_raw_eq"
+  ],
+  "Matrix.IsAdjMatrix.mk": [
+   "Matrix.isAdjMatrix_iff_hadamard"
+  ],
+  "MeasureTheory.IsProbabilityMeasure.mk": [
+   "MeasureTheory.FiniteMeasure.self_eq_mass_mul_normalize"
+  ],
+  "BorelSpace.mk": [
+   "MeasureTheory.Measure.addModularCharacterFun_map_zero",
+   "MeasureTheory.Measure.modularCharacterFun_map_one",
+   "MeasureTheory.addHaarScalarFactor_smul_eq_distribHaarChar",
+   "dimH_def"
+  ],
+  "Fact.mk": [
+   "MeasureTheory.inner_condExpL2_eq_inner_fun",
+   "MeasureTheory.norm_condExpL2_le_one",
+   "adjoinRootXPowSubCEquiv_root",
+   "instIsManifoldRealEuclideanSpaceFinModelWithCornersSelfTopWithTopENatElemHAddNatOfNatSphere"
+  ],
+  "Std.Refl.mk": [
+   "Metric.IsCover.of_maximal_isSeparated",
+   "Metric.IsCover.refl",
+   "refl_iff_eq_le"
+  ],
+  "Std.Symm.mk": [
+   "Metric.IsCover.of_maximal_isSeparated",
+   "SimpleGraph.CliqueFree.replaceVertex",
+   "SimpleGraph.Subgraph.map_comp",
+   "SimpleGraph.adj_replaceVertex_iff_of_ne"
+  ],
+  "Module.Finite.of_fg_top": [
+   "Module.Finite.finite_basis"
+  ],
+  "Module.FinitePresentation.mk": [
+   "Module.FinitePresentation.exists_fin"
+  ],
+  "Module.Projective.mk": [
+   "Module.Projective.iff_split'"
+  ],
+  "Monoid.FG.mk": [
+   "Monoid.fg_iff_exists_freeMonoid_hom_surjective"
+  ],
+  "IsMulCommutative.mk": [
+   "MonoidHom.transferSylow_eq_pow",
+   "isMulCommutative_iff"
+  ],
+  "Std.Commutative.mk": [
+   "MonoidHom.transferSylow_eq_pow",
+   "isAddCommutative_iff",
+   "isMulCommutative_iff"
+  ],
+  "ONote.NF.mk": [
+   "ONote.NF.below_of_lt",
+   "ONote.NF.fst",
+   "ONote.NF.snd'",
+   "ONote.NFBelow.oadd"
+  ],
+  "Order.IsPredLimit.mk": [
+   "Order.isPredLimitRecOn_of_isMax",
+   "Order.isPredLimitRecOn_of_isPredLimit",
+   "Order.isPredLimitRecOn_pred_of_not_isMin",
+   "PredOrder.colimitRecOn_isMax"
+  ],
+  "Order.IsSuccLimit.mk": [
+   "Order.isSuccLimitRecOn_of_isMin",
+   "Order.isSuccLimitRecOn_of_isSuccLimit",
+   "Order.isSuccLimitRecOn_succ_of_not_isMax",
+   "SuccOrder.limitRecOn_isMin"
+  ],
+  "Ordnode.Valid'.mk": [
+   "Ordnode.Valid'.dual",
+   "Ordnode.insertWith.valid_aux"
+  ],
+  "Polynomial.IsMonicOfDegree.mk": [
+   "Polynomial.isMonicOfDegree_iff_of_subsingleton"
+  ],
+  "LinearMap.IsSymm.mk": [
+   "QuadraticMap.canLift"
+  ],
+  "SimpleGraph.IsTree.mk": [
+   "SimpleGraph.Connected.exists_connected_induce_compl_singleton_of_finite_nontrivial",
+   "SimpleGraph.Connected.exists_isTree_le",
+   "SimpleGraph.Connected.exists_isTree_le_of_le_of_isAcyclic"
+  ],
+  "SimpleGraph.Connected.mk": [
+   "SimpleGraph.Connected.exists_isTree_le",
+   "SimpleGraph.Connected.exists_isTree_le_of_le_of_isAcyclic"
+  ],
+  "Std.Irrefl.mk": [
+   "SimpleGraph.Subgraph.spanningCoe_inj",
+   "irrefl_iff_le_ne"
+  ],
+  "SimpleGraph.Walk.Nil.nil": [
+   "SimpleGraph.Walk.IsPath.nil_iff_eq",
+   "SimpleGraph.Walk.Nil.eq",
+   "SimpleGraph.Walk.not_nil_cons"
+  ],
+  "SimpleGraph.IsNClique.mk": [
+   "SimpleGraph.cliqueFree_hasse_three"
+  ],
+  "SimpleGraph.IsPathGraph3Compl.mk": [
+   "SimpleGraph.not_isCompleteMultipartite_iff_exists_isPathGraph3Compl"
+  ],
+  "Std.Trichotomous.mk": [
+   "Sum.instTrichotomousLex_mathlib"
+  ],
+  "Module.Free.mk": [
+   "SymmetricAlgebra.instNoZeroDivisors",
+   "TensorAlgebra.instNoZeroDivisors"
+  ],
+  "Tactic.ComputeAsymptotics.Seq.FriendlyOperationClass.mk": [
+   "Tactic.ComputeAsymptotics.Seq.FriendlyOperationClass.comp"
+  ],
+  "Continuous.mk": [
+   "TopCat.instMonoBallInclusion",
+   "TopCat.instMonoDiskBoundaryInclusion"
+  ],
+  "NumberField.ComplexEmbedding.LiesOver.mk": [
+   "_private.Mathlib.NumberTheory.NumberField.InfinitePlace.Ramification.0.NumberField.InfinitePlace.surjOn_embeddingConjugateIte"
+  ],
+  "Acc.intro": [
+   "_private.Mathlib.SetTheory.ZFC.PSet.0.PSet.mem_wf_aux"
+  ],
+  "HasEnoughRootsOfUnity.mk": [
+   "cyclotomicCharacter.toFun_apply"
+  ],
+  "IsLinearMap.mk": [
+   "exteriorPower.alternatingMapLinearEquiv_comp_ιMulti"
+  ],
+  "IsAddCommutative.mk": [
+   "isAddCommutative_iff"
+  ],
+  "Ideal.IsMaximal.mk": [
+   "isSimpleModule_iff_quot_maximal"
+  ],
+  "FaithfulSMul.mk": [
+   "iteratedWreathToPermHomInj"
+  ],
+  "AddIrreducible.mk": [
+   "not_addIrreducible_nsmul",
+   "of_addIrreducible_add"
+  ],
+  "Irreducible.mk": [
+   "not_irreducible_pow",
+   "not_irreducible_zero",
+   "of_irreducible_mul"
+  ],
+  "PerfectField.mk": [
+   "perfectField_iff_splits_of_natSepDegree_eq_one"
+  ]
+ },
+ "same_ctors_when_direct (axiomatised; 4 rows needed one real)": {
+  "And.intro": 14480,
+  "Iff.intro": 13189,
+  "Mathlib.Meta.NormNum.IsNat.mk": 846,
+  "Subsingleton.intro": 235,
+  "Fact.mk": 206,
+  "IsScalarTower.mk": 196,
+  "SMulCommClass.mk": 187,
+  "CategoryTheory.CommSq.mk": 181,
+  "CategoryTheory.IsIso.mk": 175,
+  "NeZero.mk": 163,
+  "CategoryTheory.Limits.PreservesLimitsOfShape.mk": 135,
+  "CategoryTheory.Functor.Faithful.mk": 128,
+  "Nontrivial.mk": 127,
+  "CovariantClass.mk": 124,
+  "BorelSpace.mk": 124
+ },
+ "acc_wellfounded_lemmas_reached_only_via_aux": {
+  "WellFounded.has_min": 3,
+  "WellFounded.not_lt_min": 2,
+  "WellFounded.wellFounded_iff_has_min": 2,
+  "WellFounded.min.congr_simp": 1,
+  "WellFounded.min_le": 1,
+  "WellFounded.min_mem": 1,
+  "WellFounded.apply": 1,
+  "WellFounded.onFun": 1,
+  "WellFounded.sym2_gameAdd": 1,
+  "Acc.intro": 1
+ },
+ "rows_with_acc_wf_lemma_via_aux": 10,
+ "rows_with_either": 1358
+}
