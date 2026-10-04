@@ -56,9 +56,9 @@ from scmd.common.schemas import PREMISE_ID
 from scmd.model.layers import EncoderLayer, lengths_to_mask, masked_mean
 
 # ══ corpus v5e: the role table's fixed rows, and the anchoring modes ═════════════════════════════
-#: With `ScmdConfig.n_roles > 0` the segment embedding becomes a ROLE table and these rows are fixed.
-#: A padded slot carries `ROLE_PAD` (it is masked everywhere, so the row is never read into an
-#: output, but the lookup must be valid); the target stream reads `ROLE_TARGET`; a real slot's
+#: With `ScmdConfig.n_roles > 0` the segment embedding becomes a ROLE table and these rows are
+#: fixed. A padded slot carries `ROLE_PAD` (it is masked everywhere, so the row is never read into
+#: an output, but the lookup must be valid); the target stream reads `ROLE_TARGET`; a real slot's
 #: `premise_role` is its ROW KIND in `[ROLE_FIRST_KIND, n_roles)` — theorem, definition, structure,
 #: constructor, instance, equation, … — and never its gold / distractor / context status, which
 #: would be a gold tell. The data side owns the enumeration of kinds; the model owns these three.
@@ -68,8 +68,8 @@ ROLE_PAD: Final[int] = 0
 ROLE_TARGET: Final[int] = 1
 ROLE_FIRST_KIND: Final[int] = 2
 #: `"none"`: an index token reads `IDX[h]` alone. `"late"`: the handle table anchors it after the
-#: slot pass (`SetEncoder`'s docstring). Late is the only anchoring there is: an EARLY one would need
-#: a slot's pooled vector before the slot pass that produces it.
+#: slot pass (`SetEncoder`'s docstring). Late is the only anchoring there is: an EARLY one would
+#: need a slot's pooled vector before the slot pass that produces it.
 ANCHORS: Final[tuple[str, ...]] = ("none", "late")
 
 
@@ -101,8 +101,8 @@ class Encoded:
     #: exist before torch 2.5 and this module must import on the bare interpreter.
     mem_block_mask: Any | None = None
     #: corpus v5e. `(B, K)` int64, each slot's own handle `h` (−1 for padding), carried to the
-    #: decoder because a proof pointer read as an input adds `IDX[slot_handle[b, j]]`. `None` when the
-    #: model has no index tokens.
+    #: decoder because a proof pointer read as an input adds `IDX[slot_handle[b, j]]`. `None` when
+    #: the model has no index tokens.
     slot_handle: Tensor | None = None
     #: corpus v5e diagnostics, `(B,)` int64 device tensors — reading them is the caller's sync, so
     #: nothing here costs the training step one. `n_unanchored`: the DISTINCT handles an example
@@ -146,10 +146,10 @@ class SetEncoder(nn.Module):
         table, so a core constant is written and read through one row.
       * `index_pool = H > 0` adds `index`, a READ-ONLY table of `H + 1` rows: `IDX[0..H-1]` for the
         index tokens `η_h` (ids `index_base + h`) and the last row for `<c>` (the overflow index).
-        It sits outside the tied table, so nothing can be written through it. `_embed` is the range
-        split: ids below `V_out` read `emb`, ids at or above `index_base` read `index`, and a pointer
-        id in between is legal only as a target pointer — anywhere else it reaches `emb` out of
-        range and raises, which is the loud failure an off-by-one upstream deserves.
+        It sits outside the tied table, so nothing can be written through it. `_embed` is the
+        range split: ids below `V_out` read `emb`, ids at or above `index_base` read `index`, and a
+        pointer id in between is legal only as a target pointer — anywhere else it reaches `emb`
+        out of range and raises, which is the loud failure an off-by-one upstream deserves.
       * `n_roles > 0` turns `seg` into the ROLE table (`ROLE_PAD`, `ROLE_TARGET`, then the slot row
         kinds), read per slot from the batch's `premise_role`.
 
@@ -242,9 +242,9 @@ class SetEncoder(nn.Module):
     def _embed(self, ids: Tensor) -> Tensor:
         """Any id tensor -> `(..., d)`: `emb` below `V_out`, `index` from `index_base` on.
 
-        Without index tokens this IS `self.emb(ids)`, the pre-v5e lookup. With them, two lookups and
-        a `where`: no branch, no sync. Ids past `<c>` index `index` out of range and pointer ids reach
-        `emb` out of range — both raise, neither is clamped into a plausible row.
+        Without index tokens this IS `self.emb(ids)`, the pre-v5e lookup. With them, two lookups
+        and a `where`: no branch, no sync. Ids past `<c>` index `index` out of range and pointer ids
+        reach `emb` out of range — both raise, neither is clamped into a plausible row.
         """
         if not self.index_pool:
             return self.emb(ids)
@@ -290,9 +290,9 @@ class SetEncoder(nn.Module):
         """`x + A[b, h]` at every (live) index-token position of `x` `(B, L, d)`, `x` elsewhere.
 
         `A` is `vec[b, j]` — `ptr_in(pooled[b, j])` — for the slot `j` showing the constant, read
-        as `match @ vec`, which is exactly that row because `match` is one-hot; and `U` where no slot
-        does. `torch.where`, not a multiply-add, so a position that is not an index token keeps
-        `x` bit for bit."""
+        as `match @ vec`, which is exactly that row because `match` is one-hot; and `U` where no
+        slot does. `torch.where`, not a multiply-add, so a position that is not an index token
+        keeps `x` bit for bit."""
         _, is_ref, match, anchored = pos
         if live is not None:
             is_ref = is_ref & live

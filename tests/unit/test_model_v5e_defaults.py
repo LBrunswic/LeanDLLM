@@ -1,10 +1,10 @@
-"""corpus v5e's model fields default to TODAY'S models, bit for bit — pinned against the pre-v5e tip.
+"""corpus v5e's model fields default to TODAY'S models bit for bit, pinned against the pre-v5e tip.
 
 WHY A GOLDEN, AND NOT TWO CONSTRUCTIONS COMPARED
 ────────────────────────────────────────────────
 Phase 6 of the corpus v5e plan adds four fields to `ScmdConfig` (`index_pool`, `n_roles`, `anchor`,
-`n_core`) and says their defaults "reproduce today's models bit for bit (tested)". A test that builds
-a model at the defaults and compares it with a model built with the same defaults spelled out
+`n_core`) and says their defaults "reproduce today's models bit for bit (tested)". A test that
+builds a model at the defaults and compares it with a model built with the same defaults spelled out
 compares the new code with itself, and passes whatever the new code does. So the reference here is
 `tests/fixtures/model_defaults_golden.json`, captured by `_write_golden` from the code BEFORE the
 fields existed (`corpus/v5e` @ `ced1f9b`, node1, torch 2.10.0+cu128), and committed in the same

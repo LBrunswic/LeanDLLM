@@ -31,7 +31,7 @@ class _T:
 def _weights(cfg) -> dict[str, _T]:
     """The subset of a real checkpoint's keys the inference looks at, at `cfg`'s geometry."""
     t: dict[str, _T] = {
-        # The tied table: `V_tok + n_core` rows (a corpus v5e arm's core rows follow the tokenizer's).
+        # The tied table, `V_tok + n_core` rows: a v5e arm's core rows follow the tokenizer's.
         "model/encoder.emb.weight": _T(cfg.vocab_size + cfg.n_core, cfg.d),
         "model/encoder.pos_enc.weight": _T(max(cfg.lt, cfg.lp), cfg.d),
         "model/pos_dec.weight": _T(cfg.ly, cfg.d),

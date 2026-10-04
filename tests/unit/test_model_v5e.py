@@ -183,8 +183,8 @@ def test_the_range_split_reads_each_range_from_its_own_table():
 
 @pytest.mark.parametrize("which", ["pointer", "past_overflow"])
 def test_an_id_outside_the_readable_ranges_raises_and_is_never_clamped(which):
-    """A pointer id outside the proof and an id past `<c>` are both upstream off-by-ones. Neither may
-    be clamped into a plausible row; both reach a table out of range."""
+    """A pointer id outside the proof and an id past `<c>` are both upstream off-by-ones. Neither
+    may be clamped into a plausible row; both reach a table out of range."""
     c = cfg()
     enc = Scmd(c).encoder
     bad = c.v_out + 1 if which == "pointer" else c.overflow_id + 1
@@ -281,7 +281,7 @@ def test_a_pointer_read_as_an_input_adds_its_slots_own_handle_row():
         assert torch.allclose(x[0, 1], want, rtol=0, atol=1e-12)
         moved = dict(bt, slot_handle=bt["slot_handle"].clone())
         used = set(bt["slot_handle"][0].tolist())
-        moved["slot_handle"][0, j] = next(x for x in range(H) if x not in used)
+        moved["slot_handle"][0, j] = next(h2 for h2 in range(H) if h2 not in used)
         assert not torch.equal(m.decoder_input(encode(m, moved), bt["proof"])[0, 1], x[0, 1])
 
 
@@ -347,7 +347,7 @@ def _pair(**kw: Any) -> tuple[Scmd, Scmd]:
 
 
 def _expected_anchor(m: Scmd, bt: dict[str, Any], enc: Any, ids: Any) -> Any:
-    """`A[b, h]` at every index-token position of `ids` `(B, L)`, 0 elsewhere — by hand, slot by slot."""
+    """`A[b, h]` at every index-token position of `ids` `(B, L)`, 0 elsewhere, by hand."""
     c = m.cfg
     vec = m.ptr.ptr_in(enc.pooled)
     out = torch.zeros(*ids.shape, c.d, dtype=vec.dtype)
@@ -431,8 +431,8 @@ def test_the_unanchored_count_is_distinct_constants_named_but_not_shown_and_c_is
     m = Scmd(c).eval()
     bt = batch(c)
     shown = set(bt["slot_handle"][0].tolist())
-    free = [h for h in range(H) if h not in shown and h != int(bt["premise"][0, 0, 2]) - c.index_base
-            and h != int(bt["target"][0, 1]) - c.index_base]
+    named = {int(bt["premise"][0, 0, 2]) - c.index_base, int(bt["target"][0, 1]) - c.index_base}
+    free = [h for h in range(H) if h not in shown and h not in named]
     bt["target"][0, 3] = c.overflow_id
     bt["target"][0, 4] = bt["target"][0, 1]
     bt["premise"][0, K - 1, 0] = c.index_base + free[0]          # a padded slot: masked
@@ -511,7 +511,7 @@ def _scored(m: Scmd, bt: dict[str, Any], corruption: Any) -> Any:
     return MdlmObjective(p_tac=0.0, seed=0).score_positions(m, bt, corruption=corruption)
 
 
-def test_slot_permutation_with_handles_roles_and_proof_pointers_leaves_the_loss_and_permutes_logits():
+def test_slot_permutation_with_handles_roles_and_proof_pointers_keeps_the_loss_permutes_logits():
     """§5.1 with indices: permute the slots together with `slot_handle`, `premise_role` and the
     proof's pointer ids, and the loss is the same while the pointer logits follow the slots. The
     negative control permutes the slots and leaves the handles behind — every index token then
@@ -593,7 +593,7 @@ def test_the_same_example_padded_to_two_K_buckets_gives_the_same_loss():
         leak["premise"][0, 20, :4] = torch.tensor([c.index_base + int(leak["slot_handle"][0, 20]),
                                                   N_SPECIAL, N_SPECIAL + 1, N_SPECIAL + 2])
         moved = _scored(m, leak, corr)
-    assert float((moved.losses - s32.losses).abs().max()) > 1e-6, "a sixth real slot changed nothing"
+    assert float((moved.losses - s32.losses).abs().max()) > 1e-6, "a 6th real slot changed nothing"
 
 
 # ══ the AR arm and training ══════════════════════════════════════════════════════════════════════
@@ -627,3 +627,34 @@ def test_every_v5e_parameter_is_reached_by_the_loss():
         obj(m, bt).loss_sum.backward()
     dead = [n for n, p in m.named_parameters() if p.grad is None or not bool(p.grad.any())]
     assert not dead, f"parameters the loss never reached: {dead}"
+
+
+def test_the_v5e_paths_add_no_graph_break_under_dynamo():
+    """`torch.compile`'s constraint MEASURED rather than read off the source: dynamo's own count of
+    graph breaks in `encode` and in `decode` is the pre-v5e twin's under both anchoring modes. The
+    pre-v5e breaks are the documented ones (`SetEncoder.forward`'s `bool(bad.any())` guard, the
+    decoder's `bool(is_ptr.any())`); the v5e paths add none, because every switch is static and the
+    anchoring is comparisons, a `bmm` and `where`s."""
+    import torch._dynamo as dynamo
+
+    from scmd.model.objective import V5E_KEYS
+
+    def breaks(c: ScmdConfig) -> tuple[int, int]:
+        m = Scmd(c).eval()
+        bt = batch(c)
+        kw = {key: bt[key] for key in V5E_KEYS if key in bt}
+        try:
+            dynamo.reset()
+            e = dynamo.explain(lambda: m.encode(
+                bt["target"], bt["premise"], target_mask=bt["target_mask"],
+                premise_len=bt["premise_len"], premise_mask=bt["premise_mask"], **kw))()
+            enc = encode(m, bt)
+            dynamo.reset()
+            d = dynamo.explain(lambda: m.decode(enc, bt["proof"]))()
+        finally:
+            dynamo.reset()
+        return e.graph_break_count, d.graph_break_count
+
+    base = breaks(cfg(index_pool=0, n_roles=0))
+    for anchor in ("none", "late"):
+        assert breaks(cfg(anchor=anchor, n_core=3)) == base, anchor

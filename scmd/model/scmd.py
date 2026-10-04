@@ -344,8 +344,8 @@ class ScmdConfig:
             raise ValueError(f"anchor {self.anchor!r} must be one of {ANCHORS}")
         if self.anchor != "none" and not self.index_pool:
             raise ValueError(
-                f"anchor={self.anchor!r} with index_pool=0 is a knob that does nothing: there are no "
-                "index tokens to anchor (the mp_rounds rule)")
+                f"anchor={self.anchor!r} with index_pool=0 is a knob that does nothing: there are "
+                "no index tokens to anchor (the mp_rounds rule)")
         if self.index_pool and self.index_pool < self.k_max:
             raise ValueError(
                 f"index_pool={self.index_pool} < k_max={self.k_max}: every slot carries its OWN "
@@ -625,8 +625,8 @@ PILOT_V5: Final[ScmdConfig] = replace(PILOT, k_max=32, lt=384, ly=1024)
 #:     rows; the fit decides. 2,048 until then.
 #:   * `V5E_LEAN_CORE_N_CORE_PLACEHOLDER` — the Lean-core list is committed later under
 #:     `config/views/cores/lean_core.json`; 256 stands in for its length.
-#:   * `n_roles = 10` is the plan's count and is the ROLE TABLE's size: `ROLE_PAD`, `ROLE_TARGET` and
-#:     EIGHT slot row kinds (`scmd.model.encoder`). A view with more kinds needs a larger table.
+#:   * `n_roles = 10` is the plan's count and is the ROLE TABLE's size: `ROLE_PAD`, `ROLE_TARGET`
+#:     and EIGHT slot row kinds (`scmd.model.encoder`). A view with more kinds needs a larger table.
 #:
 #: The three arms differ in `n_core` ALONE (`vocab_size` is the tokenizer's in all three), so the
 #: D7 comparison varies the named core and nothing else; their exchangeable pointer mass at
@@ -987,8 +987,8 @@ class Scmd(nn.Module):
         a `K`-indexed parameter, the raw premise text is the wrong length, and a bare `<premise>`
         token loses which premise, so a repair round cannot read its own previous choice.
 
-        corpus v5e: the pointer offset is `V_out` (a core arm's core rows are vocabulary, written and
-        read like any token), and with index tokens a pointer also adds its slot's handle row —
+        corpus v5e: the pointer offset is `V_out` (a core arm's core rows are vocabulary, written
+        and read like any token), and with index tokens a pointer also adds its slot's handle row —
         `pointer_input`. An index id is never a proof token, so it is kept OUT of the pointer range
         and reaches `emb` out of range, which raises; the clamp in `split_ptr_in_ids` would
         otherwise read it as slot `k_max - 1`.
