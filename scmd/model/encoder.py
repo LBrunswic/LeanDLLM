@@ -61,7 +61,8 @@ from scmd.model.layers import EncoderLayer, lengths_to_mask, masked_mean
 #: an output, but the lookup must be valid); the target stream reads `ROLE_TARGET`; a real slot's
 #: `premise_role` is its ROW KIND in `[ROLE_FIRST_KIND, n_roles)` — theorem, definition, structure,
 #: constructor, instance, equation, … — and never its gold / distractor / context status, which
-#: would be a gold tell. The data side owns the enumeration of kinds; the model owns these three.
+#: would be a gold tell. The data side owns the enumeration of kinds — the v5e view's nine take
+#: 2..10, a table agreed on 2026-10-04 (`scmd.model.scmd.V5E_N_ROLES`); the model owns these three.
 #: Literals rather than a `scmd.common.schemas` import because the collate that writes them must
 #: stay torch-free and `scmd.data` does not import `scmd.model`; the data side mirrors them.
 ROLE_PAD: Final[int] = 0

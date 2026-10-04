@@ -1,7 +1,7 @@
 # The `micro-v5e` tier: the v5e smoke ladder's one-epoch rung (the corpus v5e plan, Phase 6).
 #
 # Model tier `micro_v5e`: `pilot_v5e`'s whole data contract (V, Lt 256, Ly, Lp, k_max 128, H 512,
-# 10 roles, late anchoring) at MICRO's width and depth, so it reads the same view the pilot reads.
+# 11 roles, late anchoring) at MICRO's width and depth, so it reads the same view the pilot reads.
 # `n_core = 0`: it smokes the `none` arm's path. The same placeholders as `pilot40m-v5e.toml`
 # (shard, n_examples, tokenizer, host allow-lists), refused the same way.
 

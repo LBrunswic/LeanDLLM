@@ -1,7 +1,8 @@
 """corpus v5e's tiers and configs: the first v5e pilot, its three D7 arms, and the two smoke rungs.
 
-The plan fixes the pilot's geometry (`V = V_tok + N_core`, `Lt` 256, `k_max` 128, `H` 512, 10 roles,
-late anchoring) and the arms (no named core, the Lean core, the top 100). What is asserted here is
+The plan fixes the pilot's geometry (`V = V_tok + N_core`, `Lt` 256, `k_max` 128, `H` 512, late
+anchoring) and the arms (no named core, the Lean core, the top 100); the role table is 11 rows, as
+agreed with the view side (pad, target, nine slot kinds). What is asserted here is
 that the registry says exactly that and nothing else: the arms differ in `n_core` alone, their
 configs differ in the two names that select them, R9's unit is computed per arm from each arm's own
 output space, and every tier is told apart by its own weights. The pilot-width builds are in the
@@ -30,6 +31,7 @@ from scmd.model.scmd import (  # noqa: E402
     SMALL_V5E,
     TIERS,
     V5E_LEAN_CORE_N_CORE_PLACEHOLDER,
+    V5E_N_ROLES,
     V5E_TOP100_N_CORE,
     V5E_V_TOK,
 )
@@ -45,13 +47,54 @@ def _differing(a, b) -> list[str]:
 def test_the_v5e_pilot_is_the_plans_geometry_at_the_pilots_width():
     c = PILOT_V5E
     assert (c.vocab_size, c.lt, c.k_max, c.index_pool, c.n_roles, c.anchor, c.n_core) == (
-        V5E_V_TOK, 256, 128, 512, 10, "late", 0)
+        V5E_V_TOK, 256, 128, 512, V5E_N_ROLES, "late", 0)
     assert V5E_V_TOK in (2048, 2560), "cst2k's pre-registered V rule"
     assert (c.d, c.h, c.n_enc, c.n_dec, c.ly, c.lp) == (PILOT.d, PILOT.h, PILOT.n_enc, PILOT.n_dec,
                                                          PILOT.ly, PILOT.lp)
     assert c.mem_len == 256 + 128 * 80 == 10_496
     assert sorted(_differing(PILOT, c)) == sorted(
         ["vocab_size", "lt", "k_max", "index_pool", "n_roles", "anchor"])
+
+
+def test_the_role_table_is_pad_target_and_the_views_nine_slot_kinds_on_every_v5e_tier():
+    """Agreed with the view side (2026-10-04): 0 pad, 1 target, 2..10 the nine row kinds — theorem,
+    definition, structure or inductive, class, constructor, projection, instance, axiom or opaque,
+    other. The smoke rungs read the same view, so they carry the same table."""
+    from scmd.model.encoder import ROLE_FIRST_KIND, ROLE_PAD, ROLE_TARGET
+
+    assert (ROLE_PAD, ROLE_TARGET, ROLE_FIRST_KIND) == (0, 1, 2)
+    assert V5E_N_ROLES == 11 and V5E_N_ROLES - ROLE_FIRST_KIND == 9
+    for name in ("pilot_v5e", "pilot_v5e_leancore", "pilot_v5e_top100", "micro_v5e",
+                 "small_v5e"):
+        assert TIERS[name].n_roles == V5E_N_ROLES, name
+
+
+def test_the_role_table_reads_the_views_last_kind_and_refuses_one_past_it():
+    """Every agreed id is a row: the view's last kind, 10 ("other"), encodes under the tiers' table
+    size, and 11 — a twelfth role the view does not have — reaches the table out of range and raises
+    rather than being clamped. Literal ids, so a table that shrank back to the plan's 10 rows fails
+    here on the view's own "other"."""
+    import torch
+
+    from scmd.model.objective import encode_batch
+    from scmd.model.scmd import Scmd, ScmdConfig
+
+    c = ScmdConfig(vocab_size=64, d=24, h=2, n_enc=1, n_dec=1, lt=12, ly=10, lp=6, k_max=8,
+                   index_pool=16, n_roles=V5E_N_ROLES, anchor="late")
+    m = Scmd(c).eval()
+    lens = torch.tensor([[4, 4, 0, 0, 0, 0, 0, 0]])
+    prem = torch.full((1, 8, 6), 9)
+    prem[0, 0, 0], prem[0, 1, 0] = c.index_base + 3, c.index_base + 5
+    bt = {"target": torch.full((1, 12), 9), "target_mask": torch.ones(1, 12, dtype=torch.bool),
+          "premise": prem, "premise_len": lens, "premise_mask": lens > 0,
+          "slot_handle": torch.tensor([[3, 5, -1, -1, -1, -1, -1, -1]]),
+          "premise_role": torch.tensor([[10, 2, 0, 0, 0, 0, 0, 0]]),       # other, theorem
+          "proof": torch.full((1, 10), 9)}
+    with torch.no_grad():
+        encode_batch(m, bt)
+        bt["premise_role"] = torch.tensor([[11, 2, 0, 0, 0, 0, 0, 0]])
+        with pytest.raises(IndexError):
+            encode_batch(m, bt)
 
 
 def test_the_three_d7_arms_differ_in_n_core_alone():

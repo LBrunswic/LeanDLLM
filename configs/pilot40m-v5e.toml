@@ -1,6 +1,7 @@
 # pilot-40M on corpus v5e — the shared base of the first v5e pilot's three D7 arms (the corpus v5e
 # plan, Phase 6). Model tier `pilot_v5e` (`scmd.model.scmd.PILOT_V5E`): PILOT's width and depth,
-# V = V_tok + N_core, Lt 256, k_max 128, H 512 index tokens, 10 roles, late anchoring.
+# V = V_tok + N_core, Lt 256, k_max 128, H 512 index tokens, late anchoring, and an 11-row role
+# table: pad, target and the view's nine slot kinds (`scmd.model.scmd.V5E_N_ROLES`).
 #
 # THE ARMS. `pilot40m-v5e-none.toml`, `-leancore.toml` and `-top100.toml` include this file and set
 # `run.tier` and `run.model_tier` and nothing else; their model tiers differ in `n_core` alone. So
