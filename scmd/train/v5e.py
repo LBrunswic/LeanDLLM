@@ -317,6 +317,9 @@ class V5eSource:
         self.splits_doc = splits_doc
         self.split_names = tuple(split_names)
         self.stats: Counter = Counter()
+        #: `(K, examples)` of each batch served since `drain_shapes` last ran: `Runner.step_row`
+        #: counts a step's FLOPs at each batch's own premise axis (a bucket, not `k_max`).
+        self.shapes: list[tuple[int, int]] = []
         #: `ShardSource`'s field, so `build_runner`'s start event reads both sources alike.
         self.hard_drop: dict[str, Any] = {"n_dropped": 0, "view": "a v5e view has no BM25 cache: "
                                           "distractors are the view's own draw (`draw` in its spec)"}
@@ -387,7 +390,13 @@ class V5eSource:
         out = self.collate([self.assemble(int(i)) for i in indices])
         dev = {k: torch.from_numpy(out[k]).to(self.device) for k in BATCH_KEYS}
         dev["spans"] = out["spans"]
+        self.shapes.append((int(out["premise"].shape[1]), len(indices)))
         return dev
+
+    def drain_shapes(self) -> list[tuple[int, int]]:
+        """The `(K, examples)` of the batches served since the last call, and forget them."""
+        out, self.shapes = self.shapes, []
+        return out
 
     def decode(self, ids: Sequence[int], assembled: Any, *, tok: Any, name_parts: Any) -> Any:
         """A proof id sequence (gold or sampled) back to Lean text, by the view's own decoder

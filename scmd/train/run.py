@@ -299,11 +299,17 @@ class FlopCount:
         return d
 
 
-def flops_per_example(cfg: Any, *, backward_multiple: float = 2.0) -> FlopCount:
-    """`ScmdConfig` -> the six terms. Pure arithmetic; imports nothing and allocates nothing."""
+def flops_per_example(cfg: Any, *, backward_multiple: float = 2.0,
+                      k: int | None = None) -> FlopCount:
+    """`ScmdConfig` -> the six terms. Pure arithmetic; imports nothing and allocates nothing.
+
+    `k` is the batch's premise axis: `k_max` unless the batch is K-bucketed, whose premise axis is
+    its own bucket (`data.k_bucket`) — the encoder, the cross-attention and the pointer head all
+    scale with it, so a K = 16 batch counted at K = 128 is a 5x overcount (`Runner.step_row`)."""
     d = int(cfg.d)
     dd = d * d
-    lt, ly, lp, k = int(cfg.lt), int(cfg.ly), int(cfg.lp), int(cfg.k_max)
+    lt, ly, lp = int(cfg.lt), int(cfg.ly), int(cfg.lp)
+    k = int(cfg.k_max) if k is None else int(k)
     mem = lt + k * lp
     n_enc, n_dec = int(cfg.n_enc), int(cfg.n_dec)
     v = int(cfg.vocab_size) + int(getattr(cfg, "n_core", 0))        # `heads.output_vocab`: V_out
@@ -1021,6 +1027,9 @@ class ShardSource:
         self.base = dataset
         #: Pad the premise axis to the batch's largest drawn `K`. See `RunSpec.k_bucket`.
         self.k_bucket = bool(k_bucket)
+        #: `(K, examples)` of each batch served since `drain_shapes` last ran — recorded only when
+        #: bucketed, the one case where a batch's `K` is not `k_max` (`Runner.step_row`'s FLOPs).
+        self.shapes: list[tuple[int, int]] = []
         #: The shard's vocabulary size, for `collate`'s per-example pointer-slot refusal
         #: (corpus_v5c); `None` for a source built without a shard (the check is then skipped).
         self.vocab_size = vocab_size
@@ -1061,6 +1070,8 @@ class ShardSource:
         keep = ("target", "target_mask", "proof", "proof_mask", "premise", "premise_len",
                 "premise_mask")
         out = {k: batch[k].to(self.device) for k in keep}
+        if self.k_bucket:
+            self.shapes.append((int(out["premise"].shape[1]), int(out["premise"].shape[0])))
         for ch in ("slot_adj", "slot_sig"):
             if ch in batch:
                 out[ch] = batch[ch].to(self.device)
@@ -1072,6 +1083,11 @@ class ShardSource:
         # S16 run-a-short-real-run lesson collecting for the third time in one stage.
         if "spans" in batch:
             out["spans"] = batch["spans"]
+        return out
+
+    def drain_shapes(self) -> list[tuple[int, int]]:
+        """The `(K, examples)` of the batches served since the last call, and forget them."""
+        out, self.shapes = self.shapes, []
         return out
 
     def final_k(self, epoch: int, row: int) -> int:
@@ -1874,6 +1890,10 @@ class Runner:
     flops: FlopCount
     device: str
     lease: Any = None
+    #: The config `flops` was computed from (the matched-AR twin for the AR arm). With it, a step's
+    #: FLOPs are counted at each batch's own premise axis when the source reports one
+    #: (`drain_shapes`: a K-bucketed batch's `K` is its bucket, not `k_max`).
+    flops_cfg: Any = None
     supervisor: Any = None
     t0: float = field(default_factory=time.time)
     n_logged: int = 0
@@ -1920,13 +1940,14 @@ class Runner:
         is the one line that stops a 100-epoch run dying at step 3,014 (GAP-M5-005).
         """
         step_s = max(out.step_ms / 1e3, 1e-9)
-        tokens = out.n_examples * self.trainer.cfg.tokens_per_example
+        per_example, tokens_per = self._per_example_cost()
+        tokens = out.n_examples * tokens_per
         return metrics_mod.StepRow(
             step=out.step, epoch=out.epoch, wall_s=time.time() - self.t0, loss=out.loss,
             loss_by_t=list(out.loss_by_t),
             grad_norm_preclip=out.grad_norm_preclip, grad_norm_postclip=out.grad_norm_postclip,
             lr=out.lr,
-            mfu=metrics_mod.mfu(model_flops_per_step=self.flops.total * out.n_examples,
+            mfu=metrics_mod.mfu(model_flops_per_step=per_example * out.n_examples,
                                 step_s=step_s, peak_flops=self.spec.peak_flops),
             tokens=tokens, step_ms=out.step_ms, tok_per_s=tokens / step_s,
             vram_peak_gb=self._vram_peak_gb(),
@@ -1935,6 +1956,29 @@ class Runner:
             # ever wrote the number — `metrics.synthetic_run` was its only producer in the repo.
             ptr_frac_pred=getattr(out, "ptr_frac_pred", None),
             ptr_frac_gold=getattr(out, "ptr_frac_gold", None))
+
+    def _drain_shapes(self) -> list[tuple[int, int]]:
+        fn = getattr(self.source, "drain_shapes", None)
+        return list(fn()) if fn is not None else []
+
+    def _per_example_cost(self) -> tuple[float, float]:
+        """`(FLOPs, tokens)` per example for the step just run.
+
+        Without bucketing every batch is padded to `k_max`, and this is `flops.total` and the
+        loop's `tokens_per_example` exactly as before. A K-bucketed step's batches are padded to
+        their own buckets, so both are the example-weighted mean over the step's batches at each
+        batch's `K` — the dense count would put a K = 16 step 5x too high at the v5e pilot's
+        geometry and raise `MfuAboveOne` on a card running it at a fifth of its peak. Weighted to
+        the examples the step carried, as `out.n_examples` is (a SAM step's second pass re-serves
+        the same batches, and is counted once, as before)."""
+        pairs = self._drain_shapes()
+        if not pairs or self.flops_cfg is None:
+            return self.flops.total, float(self.trainer.cfg.tokens_per_example)
+        c = self.flops_cfg
+        n = sum(b for _k, b in pairs)
+        fl = sum(flops_per_example(c, k=k).total * b for k, b in pairs) / n
+        tok = sum((int(c.lt) + k * int(c.lp) + int(c.ly)) * b for k, b in pairs) / n
+        return fl, tok
 
     # ── the loop ─────────────────────────────────────────────────────────────────────────────────
     def fit(self, n_steps: int) -> int:
@@ -1953,6 +1997,7 @@ class Runner:
                 # `Trainer._abort` writes this through its sink, and this file gives it none — so
                 # the event has to be written here or "a NaN loss aborts the step" leaves no trace.
                 self.n_skipped += 1
+                self._drain_shapes()                # the skipped step's batches price nothing
                 self.handle.event("nonfinite_step", {"step": out.step, "epoch": out.epoch,
                                                      "reason": out.reason})
                 continue
@@ -2150,7 +2195,8 @@ def build_runner(spec: RunSpec, cfg: HostConfig, *, store: metrics_mod.MetricSto
     if spec.model_tier not in TIERS:
         raise RunError(f"run.model_tier {spec.model_tier!r} is not one of {sorted(TIERS)}")
     model_cfg = TIERS[spec.model_tier]
-    flops = flops_per_example(model_cfg.matched_ar() if spec.arm == "ar" else model_cfg)
+    flops_cfg = model_cfg.matched_ar() if spec.arm == "ar" else model_cfg
+    flops = flops_per_example(flops_cfg)
     # GAP-RUNS-016, before the lease and before any store row: a run whose tokenizer or model vocab
     # is not the shard's does not start.
     check_shard_vocab_contract(spec, cfg, model_cfg)
@@ -2235,8 +2281,10 @@ def build_runner(spec: RunSpec, cfg: HostConfig, *, store: metrics_mod.MetricSto
                             else None))
 
         runner = Runner(spec=spec, host=cfg, store=store, handle=handle, trainer=trainer,
-                        source=source, paths=paths, flops=flops, device=device, lease=lease)
+                        source=source, paths=paths, flops=flops, device=device, lease=lease,
+                        flops_cfg=flops_cfg)
         runner.evaluator = _build_evaluator(spec, cfg, source, device)
+        runner._drain_shapes()                      # the eval's batches are not a training step
         handle.event("start", {
             "spec": spec.as_dict(), "device": device, "card": card, "n_params": n_params,
             "eval": (runner.evaluator.as_dict() if runner.evaluator is not None

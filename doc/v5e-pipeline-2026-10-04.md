@@ -28,6 +28,16 @@ a bucketed stream over a universe, the digest naming the rule when two orders co
 stream bit for bit, the channel refusal, `final_k` against `choose_k`/`raised_k`, and `final_k`'s
 refusal under an ablation.
 
+**The MFU of a bucketed step** (found while wiring §4, fixed in this branch). `Runner.step_row`
+priced every example at `flops_per_example(cfg)`, which is the `k_max` geometry. A K-bucketed batch's
+premise axis is its own bucket. At the v5e pilot, the dense count of a K = 16 step is 5.3 times its
+real FLOPs (1,221.6 against 231.3 GFLOP per example, forward plus backward), so a card running such
+a step at an MFU of 0.2 would log 1.06, and `metrics.mfu` raises above 1. Now both sources report each
+batch's `(K, examples)` (`drain_shapes`; `ShardSource` only when bucketed, so a dense pre-v5e run is
+priced exactly as before). A step's FLOPs and tokens are the example-weighted mean over its batches
+at each batch's K (`flops_per_example(cfg, k=K)`), and a skipped step's and the in-loop eval's
+batches are drained unpriced.
+
 ## 2. The schema contradictions: `VOCAB_SIZES`, `K_MAX`, `LT`
 
 - **`VOCAB_SIZES` = (2,560, 16,384, 32,768).** cst2k's pre-registered rule is "2,048, or 2,560 if
@@ -254,8 +264,9 @@ R9 monitor should be read for.
 | cut at collate (symbols stage), per 800 examples | 3,257 slot views over `Lp` = 80 (9.7% of slots), 2 targets over `Lt` = 256, 0 proofs |
 
 On the 4A development view (stand-in tokenizer, 166,547 train rows), assembly measured 2.6 ms per
-example warm, 1.7 ms with the shard's arrays resident in RAM, and 25.7 ms cold. Two thirds of
-the time is the view's `fill_read`, which reads memmap slices element by element.
+example warm, 1.7 ms with the shard's arrays resident in RAM, and 25.7 ms cold. About 80% of
+the time is the view's `fill_read`, which reads memmap slices element by element (cProfile, 100
+examples).
 
 **What it costs a pilot epoch, as arithmetic, not as a measurement:** at about 2 ms per example
 twice (the K pass and the batch) plus 0.8 ms of collate, about 4.8 ms of synchronous CPU per
@@ -263,3 +274,65 @@ example; for 150,000 examples, about 12 minutes per epoch and about 20 hours ove
 the training process's critical path. `Runner` calls the source inside the step (GAP-M5-011: no
 prefetcher). Whether that is significant depends on the GPU step time per K bucket, which nobody
 has measured (§9).
+
+## 8. What remains before a GPU launch
+
+1. **The final view.** Build 5, encoded with the FITTED cst2k (encode stage, `[geometry] refuse` on).
+   Its `view_id` goes into `data.view_id`, its trainable count over `file` and `novel_premises` into
+   `data.n_examples`, and its directory name into `data.shard`. The view must be placed under each
+   launch host's `$data_root/shards/`. At the encode stage the source requires the shard's V to be
+   exactly `V_tok` (2,560), and refuses a target or proof cut.
+2. **The core lists, rebuilt from that view's train split** (`cli2 cores`). The lists on the view
+   branch were built from the 4A database, and the source refuses a non-empty list from another
+   database. The Lean core's length then replaces `V5E_LEAN_CORE_N_CORE_PLACEHOLDER` (256; the 4A
+   list has 171). That moves the Lean-core tier's tied table, so its R9 row (§5) must be measured again.
+3. **The hosts' `tiers_allowed`** for `pilot40m-v5e-{none,leancore,top100}` (and `micro-v5e` where
+   it runs) on the launch hosts: the RTX 5080s, ws-rtx4090, and node1.
+4. **The throughput and VRAM probe per K bucket** {16, 32, 64, 128} at micro 8, on an RTX 5080 (16 GB)
+   and on node1's 4090 once B-7 ends. It decides micro 8 × accumulation 8 (at K = 128 the encoder
+   reads 10,496 keys, twice the pilot's) and `[S43f]`'s pre-registered fallback (60 epochs if a run
+   would take more than 2.4 days). It should also price the data side, §7: the source runs in the
+   step with no prefetcher (GAP-M5-011), and `final_k` doubles an epoch's assembly. The K mix the
+   probe weights by is the view's: 0 / 27% / 68% / 5% at epoch 1 of the smoke view. Nothing here
+   measured a GPU.
+5. **R9 on the cst2k view.** The calibration batch's index-token shares are assumed (model note §7).
+   `[S43f]`'s `eval.s43f_r9_in_band.<arm>` should be derived on the final view. The smoke's
+   emission collapse (§6) is what the in-loop R9 watch is for.
+6. **`[S43f]` into `config/gates.toml`** by the maintainer's ruling. The population draw is
+   committed before launch.
+7. **The v5e evaluation harness** for verified pass@32 is not built. It needs sampling,
+   `V5eSource.decode`, and kernel-mode `rowcheck` through `scmd/lean` (`v5e_verify.py`, design §7),
+   and it needs the view's `decode2` to work with cst2k (§9).
+8. **Merging** this branch with the view branch. A throwaway merge with `605b547` was clean and is
+   what the smoke ran on (§6); its suite figures are in §10.
+
+## 9. Asked of the view and tokenizer owners
+
+- **View: a cheap plan step in `V5eAssembler`.** `final_k` runs the full assembly once more per row
+  per epoch, because a v5e `K` is only known after the per-load draw and cutoff, and a copy of that
+  first half here would be a second definition. A `plan(i, seed=, epoch=)` that returns the slot
+  list and `K`, and that `assemble` itself calls, would make the K pass cost the draw and the
+  cutoff only. Profiled, `fill_read` is about 80% of an assembly.
+- **View: `fill_read` reads memmap slices element by element** (`[int(x) for x in ids]`). On the 4A
+  view it costs 2.6 ms per example warm and 25.7 ms cold. With the shard's arrays in RAM it is
+  1.7 ms (`np.asarray(...).tolist()` would remove most of the rest). A resident `Shard2` option, or
+  the vectorised read, is the view's to choose.
+- **View + tokenizer: `decode2.decode_proof` calls `tok.decode(run)`**, and `Cst2k.decode(ids,
+  filled)` requires `filled`. Decoding a cst2k proof therefore raises today; it works with the
+  stand-in. Fitted cst2k tokens can also carry name slots (`arity > 0`), which decode2's run-wise
+  decode never fills. Both are needed before the v5e eval harness can render a cst2k proof.
+- **View: the D7 core lists from build 5's train split** (§8.2), and the Lean core's final length,
+  so that the model's placeholder can be replaced.
+- **View / tokenizer: slot length.** At the symbols stage 9.7% of the smoke view's slot views exceed
+  `Lp` = 80 base symbols. The build refuses rows by target and proof length only, so slot cuts are
+  counted, not refused, at both stages (§4). Whether `Lp` should move once cst2k's stream-length
+  census exists is the plan's question (model note §5); the pre-v5e rule was
+  `premise_under_lp_frac_min = 0.90`.
+- **View (an observation from the smoke build's own manifest, not a check of mine):** build 5 with
+  cst2k's base reports `definitions_with_equations: 0` and `companions_without_marker_row: 2095`. The
+  equation-lemma companions (D4) may not be served in a cst2k-base view.
+- **Contracts register:** CF-34's run half is built here (`check_view_id`, enforced in
+  `check_shard_vocab_contract`, `shard_identity` and `V5eSource.from_host`). The register still says
+  "not built" (`spec/SCMDContracts.lean` MC.SRC.11, `doc/module-contracts.md` CF-34), and its
+  `@branch` tag grammar admits only `corpus/constitution` and `corpus/v5d-view`. Its owner moves it
+  when this merges.

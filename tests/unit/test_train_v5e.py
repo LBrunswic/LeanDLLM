@@ -553,6 +553,7 @@ def test_build_runner_trains_the_tiny_v5e_tier_on_a_view_and_the_loss_falls(runb
         runner = R.build_runner(spec, cfg, store=store, take_lease=False, supervise=False)
         assert isinstance(runner.source, V.V5eSource)
         assert runner.trainer.stream.bucket_of == runner.source.final_k
+        assert runner.flops_cfg is TIERS["t_v5e"], "a bucketed step is priced at its own K"
         losses, gold = [], []
         for _ in range(spec.total_steps):
             out = runner.trainer.run_step()
@@ -673,3 +674,102 @@ def test_an_in_loop_eval_over_rows_the_run_trains_on_is_refused(runbox):
     narrowed = replace(spec, split="file")
     with pytest.raises(R.RunError, match="trains on rows"):
         R._build_evaluator(narrowed, cfg, src, "cpu")
+
+
+def test_a_v5d_view_is_compared_against_a_declared_view_id_and_unchanged_without_one(tmp_path):
+    """CF-34 for the v5d views too, when a config names a view_id: the manifest's `extra.view`
+    must carry it. A config that names none reads a v5d view exactly as before."""
+    import types
+
+    from scmd.common import config as config_mod
+    from scmd.train import run as R
+
+    d = tmp_path / "v5d"
+    d.mkdir()
+    (d / "manifest.json").write_text(json.dumps({
+        "corpus_id": "c" * 64, "n_examples": 4,
+        "extra": {"view": {"view_id": VID, "database_id": DB}}}), encoding="utf-8")
+    host = types.SimpleNamespace(shard_root=tmp_path, name="t")
+    cfg = config_mod.resolve(REPO / "configs" / "pilot40m.toml")
+    cfg["data"].update({"shard": "v5d", "n_examples": 4, "split": ""})
+    cfg["optim"].update({"warmup_steps": 1})
+    cfg["run"].update({"epochs": 2})
+    plain = R.RunSpec.from_resolved(cfg)
+    assert R.shard_identity(host, plain)["corpus_id"] == "c" * 64
+    named = R.RunSpec.from_resolved({**cfg, "data": {**cfg["data"], "view_id": VID}})
+    assert R.shard_identity(host, named)["view_id"] == VID
+    wrong = R.RunSpec.from_resolved({**cfg, "data": {**cfg["data"], "view_id": "b" * 64}})
+    with pytest.raises(R.RunError, match="CF-34"):
+        R.shard_identity(host, wrong)
+
+
+# ── a K-bucketed step's FLOPs are counted at each batch's own K ──────────────────────────────────
+
+def test_the_flop_count_at_a_bucket_is_the_count_of_a_model_with_that_k():
+    from scmd.model.scmd import PILOT_V5E
+    from scmd.train.run import flops_per_example
+
+    for k in (16, 32, 64, 128):
+        assert flops_per_example(PILOT_V5E, k=k).total == flops_per_example(
+            replace(PILOT_V5E, k_max=k)).total
+    assert flops_per_example(PILOT_V5E).total == flops_per_example(PILOT_V5E, k=128).total
+
+
+def test_the_v5e_source_reports_each_batchs_k_and_forgets_it_when_drained(view):
+    src = _source(view)
+    small = [i for i in src.universe if src.final_k(0, i) == 16][:3]
+    large = [i for i in src.universe if src.final_k(0, i) == 32][:5]
+    src(small)
+    src(large)
+    assert src.drain_shapes() == [(16, 3), (32, 5)]
+    assert src.drain_shapes() == []
+
+
+def _step_runner(shapes, flops_cfg):
+    from types import SimpleNamespace
+
+    from scmd.train import run as R
+
+    spec = SimpleNamespace(peak_flops=100e12)
+    src = SimpleNamespace(drain_shapes=lambda: list(shapes))
+    trainer = SimpleNamespace(cfg=SimpleNamespace(tokens_per_example=flops_cfg.mem_len + flops_cfg.ly))
+    return R.Runner(spec=spec, host=None, store=None, handle=None, trainer=trainer, source=src,
+                    paths=None, flops=R.flops_per_example(flops_cfg), device="cpu",
+                    flops_cfg=flops_cfg)
+
+
+def _outcome(n, step_ms):
+    from scmd.train.loop import StepOutcome
+
+    return StepOutcome(step=1, epoch=0, loss=1.0, loss_by_t=(None,) * 10, grad_norm_preclip=1.0,
+                       grad_norm_postclip=1.0, lr=1e-4, n_examples=n, n_masked=1, denom=1.0,
+                       micro_batches=1, step_ms=step_ms, clipped=False)
+
+
+def test_a_bucketed_steps_mfu_is_counted_at_its_own_k_and_a_dense_count_would_raise():
+    """A K = 16 step of the v5e pilot counted at k_max = 128 is a 5.3x overcount: at an honest
+    MFU of 0.2 the dense count reports 1.06 and `metrics.mfu` raises (`MfuAboveOne`)."""
+    from scmd.model.scmd import PILOT_V5E
+    from scmd.train import metrics as M
+    from scmd.train.run import flops_per_example
+
+    n = 64
+    true = flops_per_example(PILOT_V5E, k=16).total * n
+    step_ms = true / (0.2 * 100e12) * 1e3                      # an honest MFU of 0.2
+    row = _step_runner([(16, 32), (16, 32)], PILOT_V5E).step_row(_outcome(n, step_ms))
+    assert row.mfu == pytest.approx(0.2)
+    assert row.tokens == n * (PILOT_V5E.lt + 16 * PILOT_V5E.lp + PILOT_V5E.ly)
+    with pytest.raises(M.MfuAboveOne):
+        _step_runner([], PILOT_V5E).step_row(_outcome(n, step_ms))
+
+
+def test_a_mixed_tail_step_is_the_example_weighted_mean_and_no_shapes_is_the_old_count():
+    from scmd.model.scmd import PILOT_V5E
+    from scmd.train.run import flops_per_example
+
+    f16, f64 = (flops_per_example(PILOT_V5E, k=k).total for k in (16, 64))
+    row = _step_runner([(16, 8), (64, 24)], PILOT_V5E).step_row(_outcome(32, 1e5))
+    assert row.mfu == pytest.approx((8 * f16 + 24 * f64) / (1e2 * 100e12))
+    dense = _step_runner([], PILOT_V5E).step_row(_outcome(32, 1e5))
+    assert dense.mfu == pytest.approx(flops_per_example(PILOT_V5E).total * 32 / (1e2 * 100e12))
+    assert dense.tokens == 32 * (PILOT_V5E.mem_len + PILOT_V5E.ly)

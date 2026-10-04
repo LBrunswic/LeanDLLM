@@ -248,3 +248,26 @@ def test_final_k_refuses_an_ablation_whose_k_depends_on_the_rewrite():
                      spec=EpochSpec(0, 0, 10), ablation=object())
     with pytest.raises(RunError, match="ablation"):
         ShardSource(ds, k_bucket=True).final_k(0, 1)
+
+
+def test_a_bucketed_shard_source_reports_each_batchs_k_and_a_dense_one_reports_nothing():
+    """What `Runner.step_row` prices a bucketed step by: each batch's premise axis. A dense source
+    reports nothing, so its MFU is the `k_max` count exactly as before."""
+    from scmd.train.run import ShardSource
+
+    class _DS:
+        items = {0: _assembled(8), 1: _assembled(8), 2: _assembled(16)}
+
+        def __len__(self):
+            return 3
+
+        def __getitem__(self, i):
+            return self.items[i]
+
+    src = ShardSource(_DS(), k_bucket=True)
+    src([0, 1])
+    src([2])
+    assert src.drain_shapes() == [(8, 2), (16, 1)] and src.drain_shapes() == []
+    dense = ShardSource(_DS())
+    dense([0, 1])
+    assert dense.drain_shapes() == []
