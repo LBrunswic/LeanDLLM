@@ -367,6 +367,26 @@ def test_a_row_spelling_a_constant_outside_every_reference_is_refused_with_its_g
     assert b.stats.refusals["spelled_outside_reference"] == 0 and b.stats.n_emitted == 2
 
 
+def test_a_row_whose_only_spelled_name_is_a_universe_level_is_emitted_and_its_twin_refused():
+    """A-14 (the v5d-mathlibonly review, 2026-10-03): NC-11 read `Type u` as the constant `u` of the
+    row's namespace, and the view refused 100 `ok` rows for universe names alone, 129 for nothing in
+    all. Here `u` resolves to `Mini.A.u`; written as a level, the row is emitted. The twin also
+    writes `u` as a term in its proof, and is still refused."""
+    doc = copy.deepcopy(FIX)
+    doc["constants"]["9"] = {"name": "Mini.A.u", "role": "definition"}
+    st = "{x₉ : Type u} (x₀ : ℕ) : double (x₀ + 1) = 2 * x₀ + 2"
+    s = st.index("double")
+    doc["rows"][0]["statement"] = {"text": st, "refs": [[s, s + 6, 2, "term"]]}
+    b = ViewBuilder(FixtureLayer(doc), spec(), CharTok(), vocab_size=V)
+    list(b.examples())
+    assert b.stats.refusals["spelled_outside_reference"] == 0 and b.stats.n_emitted == 2
+    doc["rows"][0]["proof"] = {"text": ":= by\n  rw [double_eq]; exact u", "refs": [[12, 21, 1, "term"]]}
+    doc["rows"][0].pop("tactics")
+    b = ViewBuilder(FixtureLayer(doc), spec(), CharTok(), vocab_size=V)
+    list(b.examples())
+    assert b.stats.refusals["spelled_outside_reference"] == 1 and b.stats.spelled_shapes == {"unrecorded": 1}
+
+
 def test_a_row_whose_written_out_notation_spells_a_constant_is_refused_and_counted():
     doc = copy.deepcopy(FIX)
     doc["rows"][0]["written_out"] = 1

@@ -216,6 +216,114 @@ def test_each_recorded_gap_shape_is_recognised_and_a_plain_spelled_name_is_in_no
         assert unrecorded_shape(text, s, s + 3) is None, text
 
 
+# ── A-14: the shapes NC-11 met on v5d-mathlibonly (the review of 2026-10-03, REFS-06) ──────────────
+# 703 of NC-11's 1,164 unrecorded hits there were these shapes, and the view refused 129 `ok` rows
+# whose only hits they were. Each constant below is what the token resolved to in the row's
+# namespace (`Foo` here, as `WeierstrassCurve.VariableChange.u` there).
+
+U3 = NameUniverse.from_rows(ROWS + [(n, "Mathlib.Foo", ".") for n in (
+    "Foo.add", "Foo.u", "Foo.w", "Foo.max", "Foo.Type", "Foo.cons", "Foo.next", "Foo.iterate")]
+    + [("Fin", "Init.Prelude", "."), ("aux", "Mathlib.Other", "."), ("Sym2", "Mathlib.Data.Sym.Sym2", ".")],
+    premise_prefixes=("Mathlib.",))
+
+
+def hits3(proof: str, target: str = "∀ (x₀ : ℕ), x₀ = x₀") -> list[str]:
+    s = spelled_constants(view(proof, target=target), U3)
+    return [t for t, _ in s.target + s.proof]
+
+
+def test_a14_a_universe_level_names_no_constant_and_the_same_name_as_a_term_does():
+    assert hits3("by ⟪·⟫", target="{x₀ : Type u} (x₁ : Sort (max 1 w)) : x₀ = x₀") == []
+    assert hits3("by ⟪·⟫", target="(x₀ : Type (max (u + 1) w)) : ULift.{max u w} x₀ = x₀") == []
+    assert hits3("by exact (isSheaf_iff.{w} x₀).mp h₀") == []
+    assert hits3("by exact u") == ["u"]                       # written as a term, it is `Foo.u`
+    assert hits3("by exact (f (g u))") == ["u"]               # parentheses that open no level
+
+
+def test_a14_a_bare_sort_is_a_keyword_and_a_dotted_one_is_spelled():
+    assert hits3("by ⟪·⟫", target="(x₀ : Type u) (x₁ : Prop) : x₀ = x₀") == []
+    assert hits3("by ⟪·⟫", target="(x₀ : Type u) : Foo.Type x₀ = x₀") == ["Foo.Type"]
+
+
+def test_a14_a_case_tag_names_a_goal_and_a_case_alternative_may_carry_an_at():
+    assert hits3("by\n  constructor\n  case cons.left => exact h₀\n  case cons.right x₄ h₁ => exact h₁") == []
+    assert hits3("by\n  cases x₀\n  case nil.nil | cons.nil | think => simp at h₀") == []
+    assert hits3("by\n  exact cons.left") == ["cons.left"]   # the same name in a term is spelled
+    assert hits3("by\n  induction x₀ using Bar.induction with\n  | nil => simp\n"
+                 "  | @cons x₁ x₂ h₀ => simp") == []
+    assert hits3("by\n  match x₀ with\n  | @cons x₁ x₂ h₀ => simp") == ["cons"]   # a pattern
+
+
+def test_a14_an_alternative_list_whose_with_continues_its_tactics_line_is_still_the_cases():
+    """Row 136290's shape: `induction x₆, h₀\\n    using … with`, the bars at the tactic's column."""
+    proof = ("by\n  induction x₀, h₀\n    using Bar.induction_on_inter Bar.symm with\n"
+             "  | cons => simp\n  | basic x₁ h₁ => simp")
+    assert hits3(proof) == []
+    assert hits3("by\n  exact match x₀,\n      x₁ with\n  | cons => rfl") == ["cons"]   # a `match`
+
+
+def test_a14_next_and_iterate_head_a_tactic_and_are_constants_in_a_term():
+    assert hits3("by\n  induction x₀\n  next => rfl\n  next x₁ h₀ =>\n    · next h₁ _ => rfl") == []
+    assert hits3("by\n  · iterate 2 rw [h₀]\n  iterate 4 exact h₀") == []
+    assert hits3("by exact next x₀") == ["next"]
+    assert hits3("by exact iterate x₀ 2") == ["iterate"]
+
+
+def test_a14_an_open_names_namespaces_and_what_follows_its_in_is_checked():
+    assert hits3("by\n  open scoped Fin.CommRing in\n  simp only [h₀]") == []
+    assert hits3("by\n  open Fin in\n  exact Fin") == ["Fin"]
+    assert hits3("by\n  open Fin in exact Fin") == ["Fin"]
+
+
+def test_a14_a_where_helpers_definition_is_no_reference_and_its_use_without_a_span_is():
+    assert hits3(":= h₀ (by simp)\n  where aux {x₁} (x₂ : ℕ) : x₂ = x₂ := rfl") == []
+    assert hits3(":= h₀ (by simp)\nwhere\n  aux : ∀ x₃ : ℕ, x₃ = x₃ := by\n    intro x₃") == []
+    assert hits3(":= aux x₀\n  where aux (x₂ : ℕ) : x₂ = x₂ := rfl") == ["aux"]
+
+
+def test_a14_an_aesop_rule_set_is_no_constant_and_an_aesop_rule_still_fires():
+    assert hits3("by\n  aesop (rule_sets := [Sym2, -Foo.add])") == []
+    assert hits3("by\n  aesop (add simp Sym2) (rule_sets := [Sym2])") == ["Sym2"]
+
+
+def test_a14_a_name_literal_is_data_and_a_double_quoted_name_refers():
+    assert hits3("by ⟪·⟫", target="x₀ = Lean.Expr.const `Fin []") == []
+    assert hits3("by ⟪·⟫", target="x₀ = Lean.Expr.const ``Fin []") == ["Fin"]
+
+
+def test_a14_a_percent_notation_front_is_gap_m2_037_and_modulo_is_no_shape():
+    """`mfderiv% f x` is Mathlib's manifold notation, whose constant is hidden (GAP-M2-037). NC-11
+    used to file these 196 hits as unrecorded."""
+    from scmd.data.compliance import unrecorded_shape
+    for text in ("(x₁ : mfderiv% x₀ x₂ = 0)", "HasMFDerivAt% x₀ x₁ x₂", "TangentSpace%\n  x₀"):
+        e = text.index("%")
+        s = e - len(text[:e].split()[-1].lstrip("("))
+        assert unrecorded_shape(text, s, e) == "notation_front", text
+    for text in ("x₀ = foo % 2", "x₀ = foo%2"):
+        s = text.index("foo")
+        assert unrecorded_shape(text, s, s + 3) is None, text
+
+
+def test_a14_the_reviews_own_rows_lose_their_false_hits_and_keep_their_real_ones():
+    """Real texts of v5d-mathlibonly, with the constants their tokens resolved to. In row 163533 the
+    statement's `Type` is a keyword and its `PSet.Type` a real spelled constant."""
+    u = NameUniverse.from_rows(ROWS + [("WeierstrassCurve.VariableChange.u", "Mathlib.X", "."),
+                                       ("PSet.Type", "Mathlib.SetTheory.ZFC.PSet", "."),
+                                       ("PSet.mk", "Mathlib.SetTheory.ZFC.PSet", "."),
+                                       ("PSet", "Mathlib.SetTheory.ZFC.PSet", "."),
+                                       ("Stream'.WSeq.nil", "Mathlib.Data.WSeq.Basic", ".")],
+                               premise_prefixes=("Mathlib.",))
+    v = view("by ⟪·⟫", target="{x₀ : Type u} [CommRing x₀] (x₁ : x₀) : x₁ = x₁",
+             name="WeierstrassCurve.VariableChange.t")
+    assert spelled_constants(v, u).n == 0                                    # row 218979
+    v = view("by ⟪·⟫", target="(x₀ : Type u_1) (x₁ : x₀ → PSet) : PSet.Type (PSet.mk x₀ x₁) = x₀",
+             name="PSet.t")
+    assert [t for t, _ in spelled_constants(v, u).target] == ["PSet", "PSet.Type", "PSet.mk"]
+    proof = ("by\n  have := congr_arg Seq.destruct h₂\n"
+             "    case nil.nil | nil.cons | nil.think | think => simp at this")   # row 201362
+    assert spelled_constants(view(proof, name="Stream'.WSeq.t"), u).n == 0
+
+
 # ── Article 13 (amendment row 5): comments are not data ─────────────────────────────────────────
 
 def kinds(text: str) -> list[tuple[str, str]]:

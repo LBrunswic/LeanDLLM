@@ -63,11 +63,14 @@ CANONICAL_LOCAL: Final[re.Pattern[str]] = re.compile(r"^[xh][₀₁₂₃₄₅�
 
 #: Words that are tactics when they head a tactic and ALSO name a constant. At a tactic head they
 #: are syntax (Article 2); anywhere else they are the constant, and a violation if spelled.
+#: `iterate` (`Nat.iterate`) and `next` (`List.next`) were NC-11 false positives at a tactic head in
+#: v5d-mathlibonly (`iterate 4 exact h₀`, `next x₁ h₀ =>`: 9 hits, A-14 of the 2026-10-03 review).
 TACTIC_WORDS: Final[frozenset[str]] = frozenset(STRUCTURAL_TACTICS | AUTOMATION_TACTICS | {
     "symm", "trans", "refl", "exfalso", "congr", "ext", "left", "right", "use", "exists", "lift",
     "push_neg", "contrapose", "nontriviality", "classical", "infer_instance", "module", "peel",
     "absurd", "subsingleton", "zify", "qify", "ring_nf", "linear_combination", "filter_upwards",
     "wlog", "inhabit", "split_ifs", "simp_rw", "erw", "fin_cases", "choose", "grind", "order",
+    "iterate", "next",
 })
 
 
@@ -179,6 +182,13 @@ def _scopes(v: RowView) -> Scopes:
 # positive of NC-11 on the compliance subset's database (cdba51ab, all 8,355 rows, 2026-10-01: 224
 # hits, 198 of them these seven shapes), and each is pinned by a unit test with a twin that still
 # fires.
+# The second set came from v5d-mathlibonly, all 254,013 rows (the review of 2026-10-03, REFS-06 and
+# A-14): 703 of NC-11's 1,164 unrecorded hits were these shapes, and the view refused 129 `ok` rows
+# whose only hits they were (100 of them universe names only). They are: a universe level (`Type u`,
+# `c.{w}`, `Sort (max 1 u)`, 662 hits), a sort keyword (`Type` read as `PSet.Type`), a case tag
+# (`case cons.left =>`) and an alternative behind `@` or after a continued `induction … with`, the
+# tactics `next` and `iterate` (`TACTIC_WORDS`), an `open … in` namespace, a `where` helper's
+# definition, an aesop rule set (`rule_sets := [Sym2]`) and a `Name` literal (`` `CommSemiring ``).
 # A predicate reads the text as WRITTEN, before its reference spans were replaced: a span can cover
 # the bracket a shape needs (`{ val := …`, whose `{` a structure-instance notation span covers).
 
@@ -251,9 +261,18 @@ def _rfind_word(text: str, word: str, before: int) -> int:
     return -1
 
 
+def _indent(text: str, i: int) -> int:
+    """The indentation of the line holding `text[i]`."""
+    ls = text.rfind("\n", 0, i) + 1
+    return len(text[ls:i]) - len(text[ls:i].lstrip(" "))
+
+
 def _is_case_label(text: str, start: int, end: int) -> bool:
-    """`| name x y =>` in an `induction`/`cases` alternative list: `name` names a case."""
+    """`| name x y =>` in an `induction`/`cases` alternative list: `name` names a case. So does
+    `| @name x y =>`, which makes the case's implicit arguments explicit (`| @cons x₁ x₂ h₀ =>`)."""
     bar = _before(text, start)
+    if bar >= 0 and text[bar] == "@":
+        bar = _before(text, bar)
     if bar < 0 or text[bar] != "|" or (bar > 0 and text[bar - 1] in "|<"):
         return False
     j, limit = end, min(len(text), end + _PATTERN_SCAN_MAX)
@@ -264,17 +283,20 @@ def _is_case_label(text: str, start: int, end: int) -> bool:
     if j >= limit:
         return False
     # The `with` the alternative belongs to: the nearest one on the bar's own line, or else on a
-    # line indented no deeper than the bar. A deeper one opens a list nested in an earlier case.
+    # line indented no deeper than the bar, or else one whose tactic begins on such a line (a long
+    # `induction x using r` that continues, deeper, onto the line of its `with`). A deeper one opens
+    # a list nested in an earlier case.
     line0 = text.rfind("\n", 0, bar) + 1
+    col = bar - line0
     k = bar
     while True:
         k = _rfind_word(text, "with", k)
         if k < 0:
             return False
-        ls = text.rfind("\n", 0, k) + 1
-        if ls == line0 or len(text[ls:k]) - len(text[ls:k].lstrip(" ")) <= bar - line0:
+        at, opener = max((_rfind_word(text, w, k), w) for w in _CASE_OPENERS)
+        if (text.rfind("\n", 0, k) + 1 == line0 or _indent(text, k) <= col
+                or (at >= 0 and _indent(text, at) <= col)):
             break
-    at, opener = max((_rfind_word(text, w, k), w) for w in _CASE_OPENERS)
     return at >= 0 and opener in _CASE_TACTICS
 
 
@@ -319,10 +341,104 @@ def _in_aesop_clause(text: str, start: int) -> bool:
     return i >= 0 and text[i] == "(" and _aesop_clause_at(text, i)
 
 
+def _is_aesop_rule_set(text: str, start: int) -> bool:
+    """`aesop (rule_sets := [Sym2, -Foo])`: a rule set is declared by `declare_aesop_rule_sets`, and
+    its name is no constant even when one shares it (`Sym2`, 3 rows of v5d-mathlibonly)."""
+    ops = []
+    for i in _openers(text, start):
+        ops.append(i)
+        if len(ops) == 2:
+            break
+    if len(ops) < 2 or text[ops[0]] != "[" or text[ops[1]] != "(":
+        return False
+    return (re.fullmatch(r"\s*rule_sets\s*:=\s*", text[ops[1] + 1:ops[0]]) is not None
+            and _aesop_clause_at(text, ops[1]))
+
+
 #: Builtin term keywords spelled like identifiers. `inferInstanceAs` is term SYNTAX at every pin this
 #: project uses (`Lean/Parser/Term.lean:848` at v4.33.1; also v4.31.0 and v4.34.0), and its own
 #: elaborator handles it; the constant is `«inferInstanceAs»`, which can only be written escaped.
-_KEYWORDS: Final[frozenset[str]] = frozenset({"inferInstanceAs"})
+#: The sorts `Type`, `Sort` and `Prop` are keyword tokens, so a bare one is never an identifier,
+#: though a namespace may declare one (`PSet.Type`, which NC-11 read in `(x₀ : Type u_1)`).
+_KEYWORDS: Final[frozenset[str]] = frozenset({"inferInstanceAs", "Type", "Sort", "Prop"})
+
+#: The sorts whose argument is a universe LEVEL (`Type u`, `Sort (max 1 u)`).
+_SORTS: Final[frozenset[str]] = frozenset({"Type", "Sort"})
+
+
+def _word_before(text: str, i: int) -> str:
+    """The name, dotted as `lean_atoms` reads one, that ends at the last non-whitespace character
+    before `i`; "" when that character ends no name."""
+    j = _before(text, i)
+    k = j
+    while k >= 0 and (is_id_rest(text[k]) or text[k] == "."):
+        k -= 1
+    return text[k + 1:j + 1]
+
+
+def _is_universe_level(text: str, start: int) -> bool:
+    """A universe level's name, or the level operators `max`/`imax`: in an explicit universe
+    instantiation `c.{u, max v w}`, or in a sort's level, `Type u`, `Sort (max 1 u)`,
+    `Type (u + 1)`. Lean parses a LEVEL there, never a term, so nothing in it names a constant. Read
+    as a term, a universe variable resolves to whatever constant of the row's namespace shares its
+    name: `{x₀ : Type u}` read as `WeierstrassCurve.VariableChange.u`, `isSheaf_iff.{w}` as
+    `CategoryTheory.Presheaf.w` (662 hits in v5d-mathlibonly)."""
+    if _word_before(text, start) in _SORTS:
+        return True
+    for i in _openers(text, start):
+        if text[i] == "{":
+            return i > 0 and text[i - 1] == "."
+        if text[i] != "(":
+            return False
+        if _word_before(text, i) in _SORTS:          # `Type (max u v)`, through nested parentheses
+            return True
+    return False
+
+
+def _is_case_tag(text: str, start: int, end: int) -> bool:
+    """`case tag x y =>`, `case' tag =>`, `case t₁ | t₂.u x =>`: a tag names a GOAL and the names
+    after it bind locals, so nothing between `case` and its `=>` names a constant. A dotted tag
+    (`cons.left`, `nil.nil`, `ofNat.negSucc.negSucc`) is one atom, which the resolver read through
+    its head (`List.cons`)."""
+    ls = text.rfind("\n", 0, start) + 1
+    k = max(_rfind_word(text, "case", start), _rfind_word(text, "case'", start))
+    if k < ls or not is_tactic_head(text, k, paren_heads=False):
+        return False
+    rest = k + (5 if text.startswith("case'", k) else 4)
+    if any(not (is_id_rest(c) or c in " \t.|@_«»") for c in text[rest:start]):
+        return False
+    j = end
+    while j < len(text) and (is_id_rest(text[j]) or text[j] in " \t.|@_«»"):
+        j += 1
+    return text.startswith("=>", j)
+
+
+def _is_open_namespace(text: str, start: int) -> bool:
+    """`open Foo Bar in`, `open scoped Fin.CommRing in`: an `open` names NAMESPACES, and a namespace
+    is no constant (`Fin.CommRing`, read through its prefix as `Fin`, in 4 rows of v5d-mathlibonly).
+    Only the names between `open` and the atom, on its line; an explicit `open Foo (bar)` list is not
+    this shape."""
+    ls = text.rfind("\n", 0, start) + 1
+    for w in reversed(text[ls:start].split()):
+        if w == "open":
+            return True
+        if w == "in" or not all(is_id_rest(c) or c in ".«»" for c in w):
+            return False
+    return False
+
+
+def _is_name_literal(text: str, start: int) -> bool:
+    """`` `CommSemiring `` is a `Name` literal, data and no reference (`Lean.Expr.const `CommSemiring
+    …` in a statement). A double-quoted ``` ``CommSemiring ``` is resolved by the elaborator, so it
+    refers, and is not this shape."""
+    return start > 0 and text[start - 1] == "`" and not (start > 1 and text[start - 2] == "`")
+
+
+def _is_where_helper(text: str, start: int) -> bool:
+    """`… where aux x : T := …`: the name right after `where` DEFINES a helper of the proof (an
+    `auxlocal`, whose every use has a span of its own) and refers to nothing; read as a reference,
+    `aux` resolved to another module's helper of that name."""
+    return _word_before(text, start) == "where"
 
 
 def _is_syntax_name(text: str, start: int, end: int) -> bool:
@@ -330,7 +446,10 @@ def _is_syntax_name(text: str, start: int, end: int) -> bool:
     return (text[start:end] in _KEYWORDS
             or _is_hole_name(text, start) or _is_token_prefix(text, end) or _is_after_by(text, start)
             or _is_assign_label(text, start, end) or _is_case_label(text, start, end)
-            or (text[start:end] in _AESOP_WORDS and _in_aesop_clause(text, start)))
+            or (text[start:end] in _AESOP_WORDS and _in_aesop_clause(text, start))
+            or _is_aesop_rule_set(text, start) or _is_universe_level(text, start)
+            or _is_case_tag(text, start, end) or _is_open_namespace(text, start)
+            or _is_where_helper(text, start) or _is_name_literal(text, start))
 
 
 @dataclass(frozen=True)
@@ -364,12 +483,13 @@ def _spelled_at(text: str, scopes: Scopes, universe: NameUniverse,
             continue                                  # field notation on a local
         if tok in TACTIC_WORDS and is_tactic_head(text, a.char_start, paren_heads=False):
             continue                                  # syntax (Article 2)
+        r = resolve(tok, scopes, universe, blocked=blocked)
+        if r is None or r.name in ambient:
+            continue
         s = a.char_start if written is None else written.at(a.char_start + offset)
         if _is_syntax_name(src, s, s + len(tok)):
             continue                                  # syntax a lexer reads as a name
-        r = resolve(tok, scopes, universe, blocked=blocked)
-        if r is not None and r.name not in ambient:
-            out.append((tok, r.name, s))
+        out.append((tok, r.name, s))
     return out
 
 
@@ -470,7 +590,7 @@ UNRECORDED_SHAPES: Final[Mapping[str, str]] = {
     "pattern_ascription": "GAP-M2-036",  # `have ⟨x, (_ : T)⟩ := …`
     "unrun_alternative": "GAP-M2-036",   # `first | rfl | (simp [foo])`: never elaborated once `rfl` works
     # scmd-bench's render pass
-    "notation_front": "GAP-M2-037",      # `HasMFDerivAt[s] …`: the notation's span sits on another token
+    "notation_front": "GAP-M2-037",      # `HasMFDerivAt[s] …`, `mfderiv% f`: the notation has no span
     "autoparam_tactic": "GAP-M2-038",    # `(h : P := by apply foo)`: tactic syntax inside a type
 }
 
@@ -503,8 +623,16 @@ def _in_later_first_alternative(text: str, start: int) -> bool:
 
 def unrecorded_shape(text: str, start: int, end: int) -> str | None:
     """The recorded gap shape (`UNRECORDED_SHAPES`) of the constant spelled at `text[start:end]`, or
-    None. Lexical, and read on the text as stored."""
-    if end < len(text) and text[end] == "[":
+    None. Lexical, and read on the text as stored.
+
+    A `notation_front` is a name glued to the rest of a notation token: `mfderiv[s]`, or one of the
+    `%` forms, `mfderiv% f`, `HasMFDerivAt% f x f'`, `TangentSpace% x`, `tangentMap% f` (Mathlib's
+    `Geometry/Manifold/Notation.lean`; 196 hits in v5d-mathlibonly, which this function used to file
+    as unrecorded). A `%` followed by anything but whitespace is the modulo operator, not this shape.
+    The token names the notation; the constant it elaborates to can differ (`mfderiv[s]` is
+    `mfderivWithin`)."""
+    if end < len(text) and (text[end] == "[" or (
+            text[end] == "%" and (end + 1 == len(text) or text[end + 1].isspace()))):
         return "notation_front"
     if _in_later_first_alternative(text, start):
         return "unrun_alternative"
