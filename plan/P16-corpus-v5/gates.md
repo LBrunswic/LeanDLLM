@@ -173,6 +173,44 @@ The block records what preceded it: scmd-bench's pilot (38 modules) and its 400-
 measured the database's refusal rates on a sample. Two draft bounds missed on the first measurement.
 The maintainer chose to reduce the refusals rather than move them, and none moved.
 
+## `[S43e]` — corpus v5e, the Phase B database's view and the cst2k tokenizer
+
+Signed 2026-10-04, before the view was measured on the Phase B release (scmd-bench `v5e/builder`
+`1ca1aef`, release `v5e-mathlibonly-0b031c70`). The rulings it rests on:
+- Q1: the kernel term is the statement of record.
+- Q2: names are never served; a shown constant is a per-load index token followed by its statement.
+- G3: the kernel-type row check is the check of record.
+- G7 (settled): shown definitions are transparent, with their equation lemmas as companions.
+
+It gates two things.
+- **The view.** The database pin and its kernel row check. Identity on targets and slots. Article
+  14 in every D7 arm. A context independent of the proof. No spelled name anywhere. The whole decoded
+  view passes the kernel-mode gold oracle. The surface tell on the symmetric 64-row context, which
+  cutoff_v1 settled after measuring and which is therefore re-measured here. The splits.
+- **cst2k.** Its certification gates.
+
+One correction was made at signing. The equations gate counts only the shown definitions that have
+lemmas; the few Lean gives none are counted and reported.
+
+## `[S43f]` — the first v5e pilot: D7's named core, three arms
+
+Signed 2026-10-04, before any arm launched.
+- **Design.** Three arms (no core, Lean's core, the top 100 constants) × 2 seeds × 100 epochs at
+  pilot-40M, with the pre-registered 60-epoch fallback.
+- **Score.** Verified pass@32 at v4.33.1, checked in kernel mode, on the complement of the ambient
+  floor, over 1,000 seeded test rows committed before launch.
+- **Decision rule.** A core arm replaces `none` only if its paired gain is positive on both seeds and
+  its bootstrap interval excludes zero.
+
+Three choices were made at signing:
+- the population above, re-cut from the plan's because the older frozen rows may fall in v5e's
+  train split;
+- the gold-removed control is report-only;
+- a stop clause at the epoch-16 checkpoint returns the arms to the maintainer if pointer emission
+  has collapsed. The CPU smoke of 2026-10-04 saw that happen.
+
+A change to the model or the objective re-opens the block.
+
 ## Standing rules that do not move
 
 - `emitted_sorry_count_max = 0`.
