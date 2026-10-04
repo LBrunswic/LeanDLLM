@@ -27,3 +27,24 @@ selection and gold-REST cases are not ported) and seven new ones — a key list 
 a bucketed stream over a universe, the digest naming the rule when two orders coincide, the default
 stream bit for bit, the channel refusal, `final_k` against `choose_k`/`raised_k`, and `final_k`'s
 refusal under an ablation.
+
+## 2. The schema contradictions: `VOCAB_SIZES`, `K_MAX`, `LT`
+
+- **`VOCAB_SIZES` = (2,560, 16,384, 32,768).** cst2k's pre-registered rule is "2,048, or 2,560 if
+  the base exceeds 1,536 rows"; the base measured 1,846 rows on the 4A release, and the artifact's
+  `CARD.json` says `V = 2560`. Only the measured branch is admitted: 2,048 stays refused by both
+  readers of the tuple (`ShardGeometry.check`, `check_vocab_layout`). It is a widening, so no
+  `*_SCHEMA` major moves: no existing shard or artifact changes meaning. The Lean spec's mirror
+  (`spec/SCMDContracts.lean`, `vocabSizes`) moves with it; its two theorems over the list still
+  hold by `decide`, and the file elaborates with no message under its pinned toolchain
+  (`lean SCMDContracts.lean`, Lean 4.31.0, rc 0, no output). `tests/fixtures/schemas_golden.json`
+  is regenerated; `VOCAB_SIZES` is its only changed key.
+- **`LT = 128`, `K_MAX = 64`, `K_CHOICES = (8, 16, 32, 64)` do not move.** They are the pre-v5e
+  shard geometry: every v1-v5d manifest records them and `scmd.data.shard` refuses any other
+  value, `collate`'s defaults pad every pre-v5e batch to them, and the model's defaults golden is
+  taken at them. The v5e path never reads them. Its geometry is the model tier's (`Lt` 256,
+  `k_max` 128), checked equal to the geometry the view was built at, and its collate receives it
+  explicitly (§4). A v5e example's `K` is the bucket of its own slot count, not a draw from
+  `K_CHOICES`. `schemas.py` now says so beside the constants.
+
+Tests: `tests/unit/test_schemas_v5e.py`, 6 cases.

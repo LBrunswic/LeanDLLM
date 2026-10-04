@@ -165,6 +165,7 @@
   "TOTAL_LEAN_FILES": 8169,
   "UNK_ID": 7,
   "VOCAB_SIZES": [
+    2560,
     16384,
     32768
   ]
