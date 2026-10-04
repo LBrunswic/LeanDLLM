@@ -1,0 +1,77 @@
+{
+ "M4_statement_kernel_occurrences": {
+  "occurrences": 3708151,
+  "distinct": 39422,
+  "top_n_share": {
+   "25": 0.1915,
+   "50": 0.2883,
+   "100": 0.4159,
+   "250": 0.5909,
+   "500": 0.7006,
+   "1000": 0.7946
+  },
+  "by_package": {
+   "mathlib": 0.7963,
+   "lean4": 0.2034,
+   "batteries": 0.0003,
+   "aesop": 0.0,
+   "Qq": 0.0,
+   "plausible": 0.0
+  }
+ },
+ "M4_proof_kernel_occurrences": {
+  "occurrences": 7977458,
+  "distinct": 180963,
+  "top_n_share": {
+   "25": 0.1561,
+   "50": 0.2353,
+   "100": 0.3384,
+   "250": 0.503,
+   "500": 0.6121,
+   "1000": 0.7082
+  },
+  "by_package": {
+   "mathlib": 0.7002,
+   "lean4": 0.299,
+   "batteries": 0.0007,
+   "aesop": 0.0,
+   "plausible": 0.0,
+   "Qq": 0.0
+  }
+ },
+ "M4_L0_print_spans_by_kind": {
+  "head": [
+   987617,
+   0.6089
+  ],
+  "notation": [
+   634448,
+   0.3911
+  ]
+ },
+ "M7_target_term_view_tokens": {
+  "median": 93,
+  "p90": 292,
+  "p99": 754,
+  "max": 3934,
+  "share_over_128": 0.3531,
+  "share_over_256": 0.1261
+ },
+ "M7_target_hybrid_view_tokens": {
+  "median": 57,
+  "p90": 143,
+  "p99": 526,
+  "max": 2644,
+  "share_over_128": 0.1204,
+  "share_over_256": 0.0387
+ },
+ "M7_equation_lemmas_used": {
+  "lemmas": 3089,
+  "median": 82,
+  "p90": 260,
+  "p99": 762,
+  "max": 1975,
+  "share_over_80": 0.5057,
+  "share_over_128": 0.3072
+ }
+}

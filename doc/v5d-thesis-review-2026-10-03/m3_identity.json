@@ -1,0 +1,305 @@
+{
+ "read_set_constants": 41683,
+ "occurrences": 3657410,
+ "capped": 31,
+ "distinct_type_skeletons": 26557,
+ "occurrence_share_collapsed_type_only": 0.7964,
+ "constant_share_collapsed_type_only": 0.4489,
+ "by_role": {
+  "instance": {
+   "occ": 1774171,
+   "constants": 9641,
+   "occ_collapsed_type_only": 0.8294,
+   "constants_collapsed_type_only": 5646
+  },
+  "definition": {
+   "occ": 609682,
+   "constants": 23110,
+   "occ_collapsed_type_only": 0.6827,
+   "constants_collapsed_type_only": 9031,
+   "occ_with_body": 0.9022,
+   "occ_type_collapsed_with_body": 0.6005,
+   "occ_collapsed_with_body": 0.1957
+  },
+  "inductive": {
+   "occ": 463400,
+   "constants": 1463,
+   "occ_collapsed_type_only": 0.9098,
+   "constants_collapsed_type_only": 971,
+   "occ_with_ctors": 0.6327,
+   "occ_type_collapsed_with_ctors": 0.5507,
+   "occ_collapsed_with_ctors": 0.0855
+  },
+  "projection": {
+   "occ": 403958,
+   "constants": 1794,
+   "occ_collapsed_type_only": 0.5647,
+   "constants_collapsed_type_only": 835
+  },
+  "class": {
+   "occ": 378803,
+   "constants": 1781,
+   "occ_collapsed_type_only": 0.9508,
+   "constants_collapsed_type_only": 1434,
+   "occ_with_ctors": 0.7564,
+   "occ_type_collapsed_with_ctors": 0.7362,
+   "occ_collapsed_with_ctors": 0.2094
+  },
+  "constructor": {
+   "occ": 16040,
+   "constants": 558,
+   "occ_collapsed_type_only": 0.7213,
+   "constants_collapsed_type_only": 227,
+   "occ_with_ctors": 0.0001,
+   "occ_type_collapsed_with_ctors": 0.0001
+  },
+  "premise": {
+   "occ": 10915,
+   "constants": 3315,
+   "occ_collapsed_type_only": 0.3049,
+   "constants_collapsed_type_only": 566
+  },
+  "recursor": {
+   "occ": 238,
+   "constants": 17
+  },
+  "quot": {
+   "occ": 193,
+   "constants": 3
+  },
+  "axiom": {
+   "occ": 10,
+   "constants": 1,
+   "occ_collapsed_type_only": 1.0,
+   "constants_collapsed_type_only": 1
+  }
+ },
+ "separated_among_type_collapsed": {
+  "definition_separated_by_body": 0.6741,
+  "inductive_separated_by_ctors": 0.8448,
+  "constructor_separated_by_ctors": 1.0,
+  "class_separated_by_ctors": 0.7156
+ },
+ "largest_classes": [
+  {
+   "constants": 429,
+   "occurrences": 897005,
+   "examples": [
+    "PartialOrder.toPreorder",
+    "CommSemiring.toSemiring",
+    "Semiring.toNonAssocSemiring",
+    "AddCommGroup.toAddCommMonoid",
+    "Preorder.toLE"
+   ]
+  },
+  {
+   "constants": 342,
+   "occurrences": 292922,
+   "examples": [
+    "Set",
+    "TopologicalSpace",
+    "CategoryTheory.Category",
+    "CommRing",
+    "NormedAddCommGroup"
+   ]
+  },
+  {
+   "constants": 652,
+   "occurrences": 176866,
+   "examples": [
+    "Real.instZero",
+    "instAddNat",
+    "Real.normedField",
+    "Real.pseudoMetricSpace",
+    "Real.instLE"
+   ]
+  },
+  {
+   "constants": 3,
+   "occurrences": 116557,
+   "examples": [
+    "Eq",
+    "Ne",
+    "emptyRelation"
+   ]
+  },
+  {
+   "constants": 170,
+   "occurrences": 115083,
+   "examples": [
+    "Nat",
+    "Real",
+    "ENNReal",
+    "Int",
+    "Complex"
+   ]
+  },
+  {
+   "constants": 16,
+   "occurrences": 67426,
+   "examples": [
+    "HMul.hMul",
+    "HAdd.hAdd",
+    "HPow.hPow",
+    "HSMul.hSMul",
+    "HSub.hSub"
+   ]
+  },
+  {
+   "constants": 1,
+   "occurrences": 50203,
+   "examples": [
+    "OfNat.ofNat"
+   ]
+  },
+  {
+   "constants": 12,
+   "occurrences": 46872,
+   "examples": [
+    "instHMul",
+    "instHAdd",
+    "instHSub",
+    "instHDiv",
+    "instHMod"
+   ]
+  },
+  {
+   "constants": 19,
+   "occurrences": 46745,
+   "examples": [
+    "Module",
+    "NormedSpace",
+    "Algebra",
+    "InnerProductSpace",
+    "LieAlgebra"
+   ]
+  },
+  {
+   "constants": 29,
+   "occurrences": 45674,
+   "examples": [
+    "LE.le",
+    "LT.lt",
+    "Dvd.dvd",
+    "Commute",
+    "GT.gt"
+   ]
+  },
+  {
+   "constants": 208,
+   "occurrences": 44634,
+   "examples": [
+    "MeasureTheory.Measure",
+    "Polynomial",
+    "Ideal",
+    "Subgroup",
+    "Submonoid"
+   ]
+  },
+  {
+   "constants": 1,
+   "occurrences": 40609,
+   "examples": [
+    "DFunLike.coe"
+   ]
+  }
+ ],
+ "largest_classes_still_collapsed_with_ctors": [
+  {
+   "constants": 5,
+   "occurrences": 25886,
+   "examples": [
+    "CommRing",
+    "AddCommGroup",
+    "CommGroup",
+    "DivisionCommMonoid",
+    "SubtractionCommMonoid"
+   ]
+  },
+  {
+   "constants": 2,
+   "occurrences": 14233,
+   "examples": [
+    "NormedAddCommGroup",
+    "NormedCommGroup"
+   ]
+  },
+  {
+   "constants": 4,
+   "occurrences": 10536,
+   "examples": [
+    "AddCommMonoid",
+    "CommMonoid",
+    "NonUnitalCommSemiring",
+    "NonUnitalCommRing"
+   ]
+  },
+  {
+   "constants": 3,
+   "occurrences": 9378,
+   "examples": [
+    "CommSemiring",
+    "AddCommMonoidWithOne",
+    "NonUnitalSeminormedCommRing"
+   ]
+  },
+  {
+   "constants": 3,
+   "occurrences": 8206,
+   "examples": [
+    "Int",
+    "Sat.Literal",
+    "SNum"
+   ]
+  },
+  {
+   "constants": 15,
+   "occurrences": 4524,
+   "examples": [
+    "Zero",
+    "One",
+    "CategoryTheory.Discrete",
+    "ULift",
+    "CategoryTheory.LocallyDiscrete",
+    "CategoryTheory.MonoidalOpposite"
+   ]
+  },
+  {
+   "constants": 3,
+   "occurrences": 4498,
+   "examples": [
+    "Opposite",
+    "Inhabited",
+    "WithConv"
+   ]
+  },
+  {
+   "constants": 2,
+   "occurrences": 4316,
+   "examples": [
+    "Subgroup",
+    "AddSubgroup"
+   ]
+  },
+  {
+   "constants": 2,
+   "occurrences": 4155,
+   "examples": [
+    "MonoidHom",
+    "AddMonoidHom"
+   ]
+  },
+  {
+   "constants": 30,
+   "occurrences": 3688,
+   "examples": [
+    "CommRingCat",
+    "TopCat",
+    "RingCat",
+    "AddCommGrpCat",
+    "GrpCat",
+    "MonCat"
+   ]
+  }
+ ]
+}
