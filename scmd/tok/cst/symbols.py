@@ -800,6 +800,14 @@ def symbol_text(key: str) -> str:
 
 def render(keys: Sequence[str], fills: Sequence[str]) -> str:
     """The text of a symbol sequence, each hole written as the next of `fills` (a name)."""
+    return render_spans(keys, fills)[0]
+
+
+def render_spans(keys: Sequence[str], fills: Sequence[str]) -> tuple[str, list[tuple[int, int]]]:
+    """`render`, and each symbol's `[start, end)` in the text it renders (an implied space belongs to
+    no symbol)."""
+    spans: list[tuple[int, int]] = []
+    pos = 0
     out: list[str] = []
     fi = 0
     last_content: str | None = None
@@ -807,24 +815,27 @@ def render(keys: Sequence[str], fills: Sequence[str]) -> str:
     for k in keys:
         c = k[0]
         if c == SPACE:
-            out.append(" ")
-            continue
-        if c == LAYOUT:
-            out.append(symbol_text(k))
+            t = " "
+        elif c == LAYOUT:
+            t = symbol_text(k)
             broke = True
-            continue
-        if c == GLUE:
+        elif c == GLUE:
+            t = ""
             glued = True
-            continue
-        if last_content is not None and not broke and not glued and implied_space(last_content, k):
-            out.append(" ")
-        if c == HOLE:
-            out.append(fills[fi])
-            fi += 1
         else:
-            out.append(k[1:])
-        last_content = k
-        glued = broke = False
+            if last_content is not None and not broke and not glued and implied_space(last_content, k):
+                out.append(" ")
+                pos += 1
+            if c == HOLE:
+                t = fills[fi]
+                fi += 1
+            else:
+                t = k[1:]
+            last_content = k
+            glued = broke = False
+        out.append(t)
+        spans.append((pos, pos + len(t)))
+        pos += len(t)
     if fi != len(fills):
         raise ValueError(f"{len(fills)} fills for {fi} holes")
-    return "".join(out)
+    return "".join(out), spans

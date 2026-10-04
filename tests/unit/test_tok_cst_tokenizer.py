@@ -140,11 +140,13 @@ def test_a_tampered_artifact_does_not_load(tmp_path):
 
 # ── templates ─────────────────────────────────────────────────────────────────────────────────────
 
-def test_t2l_pieces_isolate_adjacent_names_and_line_breaks():
-    lay = frozenset("L")
-    assert pre_tokenize("(P:P)", lay) == ["(P:P)"]
-    assert pre_tokenize("aPPb", lay) == ["a", "P", "P", "b"]
-    assert pre_tokenize("aLbP", lay) == ["a", "L", "bP"]
+def test_t2l_pieces_isolate_adjacent_names_line_breaks_and_separators_and_cut_after_by():
+    iso, cut = frozenset("L;"), frozenset("B")
+    assert pre_tokenize("(P:P)", iso, cut) == ["(P:P)"]
+    assert pre_tokenize("aPPb", iso, cut) == ["a", "P", "P", "b"]
+    assert pre_tokenize("aLbP", iso, cut) == ["a", "L", "bP"]
+    assert pre_tokenize("x;y", iso, cut) == ["x", ";", "y"]
+    assert pre_tokenize(":=BPx", iso, cut) == [":=B", "Px"]          # `:= by` stays whole
 
 
 def test_a_template_is_followed_by_its_fillers_left_to_right(tmp_path):

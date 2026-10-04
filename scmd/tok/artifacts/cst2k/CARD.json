@@ -57,8 +57,7 @@
    "tactic",
    "keyword",
    "pattern",
-   "option",
-   "simpset"
+   "option"
   ],
   "open_words": [
    "universe",
@@ -66,7 +65,8 @@
    "label",
    "case",
    "notation",
-   "namespace"
+   "namespace",
+   "simpset"
   ],
   "never_words": [
    "auxlocal"
@@ -76,7 +76,7 @@
   "ambient": []
  },
  "base": {
-  "n": 1854,
+  "n": 1846,
   "by_class": {
    "case": 14,
    "glue": 1,
@@ -91,7 +91,7 @@
    "numeral": 11,
    "option": 20,
    "self": 1,
-   "simpset": 10,
+   "simpset": 2,
    "space": 1,
    "special": 8,
    "tactic": 254,
@@ -101,7 +101,7 @@
  },
  "V_rule": "2048, or 2560 if the base exceeds 1536 rows (plan, Phase 5; pre-registered)",
  "V": 2560,
- "n_merges": 706,
+ "n_merges": 714,
  "specials": [
   "<pad>",
   "<mask>",
@@ -120,5 +120,5 @@
   "max_token_length": 16,
   "pre_tokenizer": "T2L: a name next to a name, and every layout symbol, isolated"
  },
- "tokenizer_id": "8db6c76ecf691530fc58d517b432a70d33a023bc4faf4807c827f54094469dc3"
+ "tokenizer_id": "2f87e9eba468054728572ad31fc4e8a24f842044ca8ca4408cc432cd9407ff9f"
 }

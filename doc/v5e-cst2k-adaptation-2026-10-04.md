@@ -1,68 +1,95 @@
-# cst2k for corpus v5e: what changed from the proposal, and what the release measures (2026-10-04)
+# cst2k for corpus v5e: what changed from the proposal, and what the 4A release measures (2026-10-04)
 
-**Status: the BASE stage.** `Cst2k.base()` works end to end on the v5e-mathlibonly 4A release, and its
-artifact is committed (`scmd/tok/artifacts/cst2k/`, `stage: "base"`). The merges, the fitted card
-and the certification figures follow in this note's later sections, in later commits.
+**Status.**
+- **The base stage is committed** (`scmd/tok/artifacts/cst2k/`, card `stage: "base"`). The view can
+  build on `Cst2k.base()` now (`build --stage symbols`).
+- **The merges wait for the view's train-split symbol streams**, as the plan has it. To make the
+  certification gates work before then, the fit was run once on a PROVISIONAL fit text: the 4A
+  release's served texts on a provisional module split. That fit lives in the evidence directory
+  (`/data/scmd/tok/cst2k_v1/fit_provisional/`), not in the tree. The six CPU-checkable gates
+  **pass on it, over every text of the release** (§5).
+- **The Phase B database** will need the census, the base, the fit and the measurement re-run
+  (§8 gives the commands). The base, and so possibly V, will move with it.
 
-**What this note is.** The proposal (`doc/v5d-tokenizer-proposal-2026-09-29.md`, "the proposal")
-specified cst2k for corpus_v5d. Corpus v5e changed what the tokenizer is given and what it may
-write: the rulings of 2026-10-03, the provisional defaults of 2026-10-04 and the example contract
-(`doc/v5e-view-design-2026-10-04.md`, "the design"). This note says, row by row, what was adopted,
-what changed and why, and what is measured. Figures carry their provenance (§8); every `[m]` figure
-is this repo's measurement of the release `b0e240dc…` on node1.
+**What this note is.** The proposal (`doc/v5d-tokenizer-proposal-2026-09-29.md`) specified cst2k
+for corpus_v5d. Corpus v5e changed two things: what the tokenizer is given, and what it may write.
+The sources of those changes are:
+- the rulings of 2026-10-03;
+- the provisional defaults of 2026-10-04;
+- the example contract (`doc/v5e-view-design-2026-10-04.md`, "the design").
+
+This note says what was adopted, what changed and why, and what is measured. Every figure is this
+repo's measurement `[m]` of the release `b0e240dc…` on node1, with provenance in §8.
 
 ## 1. What changed, and why
 
 | proposal | v5e | why |
 |---|---|---|
-| a reference becomes a slot pointer, a handle or `⟨c⟩` per stream (§2, §4.9) | a reference is a **hole** carrying its constant id; the view fills it at assembly (pointer, core token, index token, `⟨self⟩`; design §4) | ruling Q2 (2026-10-03): names are never served, and a view's constants are index tokens. The tokenizer never sees a name and never chooses the filler |
-| handles `η` and `⟨c⟩` are read-only rows past V + K (§3.3) | index tokens and `⟨c⟩` belong to the view's id space, outside V (design §4) | the same ruling; V is exactly what the model writes |
-| a declared ambient row `inferInstance` (§3.1) | no ambient row | the release declares no ambient constant (`AMBIENT.json`: `[]`); D7's core tokens replace the mechanism and live outside V. `BaseRule.ambient` keeps the row class for a database that declares one |
+| a reference becomes a slot pointer, a handle or `⟨c⟩`, per stream (§2, §4.9) | a reference is a **hole** carrying its constant id; the view fills it at assembly with a pointer, a core token, an index token or `⟨self⟩` (design §4) | ruling Q2 (2026-10-03): names are never served. The tokenizer never sees a name, and never chooses the filler |
+| handles `η` and `⟨c⟩` are read-only rows past V + K (§3.3) | index tokens and `⟨c⟩` belong to the view's id space, outside V (design §4) | the same ruling. V is exactly what the model writes |
+| one declared ambient row, `inferInstance` (§3.1) | no ambient row | the release declares none (`AMBIENT.json` is `[]`). D7's core tokens replace the mechanism, and they live outside V. `BaseRule.ambient` keeps the class for a database that does declare one |
 | `⟨self⟩` (Q7) | kept: one row, a hole filler written at assembly | design §2-§3 |
-| the fit text: the v5d view's three streams (§6) | until the view exists: every `ok` row's proof and every **L0 print whose verdict is identity** (exact, alpha, alpha_univ), train split | ruling Q2 (L0 print only) and D10 (identity). The term family (the kernel statement as a `dag_backref` s-expression, design §2) does not exist yet and is **not** in the fit text (§7, O1) |
-| the split: 10% of modules held out (§6) | the same, provisionally: `sha256("20261004:" + module)` | plan, Phase 5; recorded in the card (`population.split`) to be replaced by the view's own train split |
-| Lean's lexer with "the declaration's own token table" (§4.4, Q9) | Lean v4.33.1's lexer, ported rule by rule (`lex.py`), over the table `scmd-probe tokens` dumped from `import Mathlib` (1,138 global tokens, 250 namespaces of scoped ones) | the plan names the dump; the per-declaration scopes come from a source-reading stand-in (`scopes.py`) until the database records them (§6) |
-| within-line whitespace dropped, re-inserted by rule (§4.6, §5, Q16) | **byte-exact**: a space is a symbol, except the one space Lean's lexer needs between two identifier-like neighbours (`f x`, `fun x₀`, `at h₀`, `x ^ 2`), which is implied by the classes of the two symbols | the plan's choice (byte-exact within-line spaces). The implied space costs no token where most spaces are, and makes the decoder's spacing a function of symbol classes alone |
-| layout `↵n` for widths used, wider refused (`layout_overflow`, §4.6) | `↵0`…`↵64` are rows; a wider break is `↵64` plus spaces | every width 0-64 occurs in the release `[m]`; writing a wider one with spaces keeps the round trip exact with no refusal |
-| local rows `x₀…x₆₃`, `h₀…h₆₃`, `u₀…u₇` (§3.1, Q11) | `x₀…x₆₃`, `h₀…h₆₃`, and `this`; the render pass's machine locals (`x_scmdb0`, `inst_scmdb0`) by the word floor; **no `u` rows** | the database keeps each declaration's universe names as written (`u_1`, `v`, `max`), so a universe name is a syntax word (§2). Lean binds `this` under a name the source never writes at the binder, which the canonical rename does not touch |
-| one hole type for constants and locals (Q21's default) | kept: in the merge view a constant and a local are both `P`; a local's filler is its index row, a constant's is a hole | a template never holds a name, so a name is always exactly one token and the syntax around it is shared |
-| labels, named arguments, case tags: references or the callee's local (Q3, Q4) | **syntax words from a declared vocabulary** (D6); a word of an open class is a row when ≥ 10 fit texts use it | D6, adopted 2026-10-04. The cost is measured (§4) and is the largest refusal this tokenizer makes (§7, O2) |
-| numeric projections (`h.1`) counted apart (§4.0) | a **hole**: Lean records the projection's constant at the digit (`identProj`), so it denotes like any field suffix (Q2) | the database's own occurrence record |
-| string and character literals refused (Q8) | refused, and so are name and raw-string literals; any comment refuses (Article 13: the texts are comment-free) | §4.7 |
+| the fit text is the v5d view's three streams (§6) | until the view exists, the fit text is every `ok` row's proof and every **L0 print whose verdict is identity** (exact, alpha, alpha_univ), on the train split | ruling Q2 (L0 print only) and D10 (identity). The term family's s-expressions do not exist yet (§7, O1) |
+| the split holds out 10% of modules (§6) | the same, provisionally: `sha256("20261004:" + module)` | plan, Phase 5. Recorded in the card, to be replaced by the view's train split |
+| Lean's lexer with "the declaration's own token table" (§4.4, Q9) | Lean v4.33.1's lexer, ported rule by rule (`lex.py`). The table is `scmd-probe tokens`' dump of `import Mathlib`: 1,138 global tokens and 250 namespaces of scoped ones | the plan names the dump. Per-declaration scopes come from a source-reading stand-in (`scopes.py`) until the database records them (§6) |
+| within-line whitespace dropped and re-inserted by rule (§4.6, §5, Q16) | **byte-exact**: a space is a symbol, except the one space Lean's lexer needs between two identifier-like neighbours (`f x`, `fun x₀`, `at h₀`, `x ^ 2`), which the classes of the two symbols imply | the plan's choice. The implied space costs no token where most spaces are, and the decoder's spacing is a function of symbol classes alone |
+| layout `↵n` for the widths used; a wider one refused (`layout_overflow`) | `↵0`…`↵64` are rows; a wider break is `↵64` plus spaces | every width 0-64 occurs in the release `[m]`. Writing a wider break with spaces keeps the round trip exact, with no refusal |
+| local rows `x₀…x₆₃`, `h₀…h₆₃`, `u₀…u₇` (§3.1, Q11) | `x₀…x₆₃`, `h₀…h₆₃` and `this`; the render pass's machine locals by the word floor; **no `u` rows** | the 4A release keeps universe names as written (`u_1`, `v`, `max`), so they are syntax words (§2, O4). Lean binds `this` under a name no binder writes, so the rename never touches it |
+| one hole type for constants and locals (Q21's default) | kept. In the merge view a constant and a local are both `P`; a local's filler is its index row, a constant's is a hole | a template never holds a name, so a name always costs exactly one token |
+| labels, named arguments, case tags: references or the callee's local (Q3, Q4) | **syntax words from a declared vocabulary** (D6). A word of an open class is a row when at least 10 fit texts use it | D6, adopted 2026-10-04. It is the largest refusal this tokenizer makes (§4, O2) |
+| numeric projections (`h.1`) counted apart (§4.0) | a **hole**: Lean records the projection's constant at the digit (`identProj`) | the database's own occurrence record |
+| string and character literals refused (Q8) | refused, and so are name and raw-string literals. Any comment refuses (Article 13: the texts are comment-free) | §4.7 |
+| T2L's split: adjacent names and line breaks isolated (TT:26-31) | the same, and also **`;` and `<;>` isolated, and every piece ends after `by`** (`:= by` stays one token) | span alignment: plain T2L gave 0.978 on a sample, against the gate's 0.995. 58% of the misses were a token holding `by` and the tactic after it; 34% held `;` and a neighbour. With the two rules the full release gives 0.99720 (§5) |
+| spelled constants read by Article 1(c)'s resolver (gate 3) | the same resolver, with each hit attributed to the symbol it lands on. Hits on a **token of Lean's table**, a tactic name at a tactic head, a canonical local, and D2/D6's declared vocabulary are reported but not counted | Article 1(c)'s lexer has no token table. It reads `[X]` (Polynomial's notation token) as the name `X`, and a scoped notation `I` in a root-scope print as the constant `I`. Neither is a name in Lean's reading |
+| — | a `where`/`let rec` helper's name is never encoded, even where the same string is a row of another class | it names a definition the proof makes (§7, O3) |
 
 ## 2. The symbols
 
-A text becomes a sequence of symbols (`symbols.py`), each one class:
+A text becomes a sequence of symbols (`symbols.py`). Each symbol is one of these classes:
 
 | class | key | what |
 |---|---|---|
-| hole | `P` | a denoting reference span (term, field suffix, leading dot, alias, a render's head), trimmed to the name: an explicit `@`, a leading `.` and a `.{u}` instantiation stay syntax |
-| local | `x` + name | a local of the binder table: a span the caller marks or a name the text binds. Non-canonical ones refuse (`noncanonical_local`); index ≥ 64 refuses (`local_overflow`) |
-| syntax | `s` + text | a token of the table; a character no token starts; or a WORD (an identifier-shaped lexeme the table does not hold) at a position the grammar makes syntax |
+| hole | `P` | a denoting reference span (a term, a field suffix, a leading dot, an alias, a render's head), trimmed to the name. An explicit `@`, a leading `.` and a `.{u}` instantiation stay syntax |
+| local | `x` + name | a local of the binder table: a span the caller marks, or a name the text binds. A non-canonical one refuses (`noncanonical_local`); an index of 64 or more refuses (`local_overflow`) |
+| syntax | `s` + text | a token of the table, a character no token starts, or a WORD (an identifier-shaped lexeme the table does not hold) at a position the grammar makes syntax |
 | numeral | `n` + char | one character of a numeral or a field index |
-| layout | `l` + n | a line break and the next line's indentation |
+| layout | `l` + n | a line break, and the next line's indentation |
 | space, glue | `_`, `g` | a written space; a missing implied space (after an escaped `«name»`) |
 
-**Words, by position** (`WORD_CLASSES`), most specific first: the database's `label`, `option` and
-`auxlocal` spans; a universe level (`Type u`, `.{u}`, `Sort (max u v)`); a named argument `(α := …)`;
-a structure field `{ toFun := …`; a goal tag (`case t`, `?t`, an `induction` alternative); a
-tactic record's head word; inside a tactic, `only`/`says`, an `aesop` clause word, an rcases `rfl`,
-a simp-set name in a simp list; and last a `notation` span, or, in a print, a scoped notation word
-the root scope does not hold. Anything else refuses the text (`unresolved_identifier`): no
-unresolved identifier is ever taken for a local or for syntax.
+**Words, by position** (`WORD_CLASSES`), most specific first:
+- the database's own spans: `label`, `option` and `auxlocal`;
+- a universe level (`Type u`, `.{u}`, `Sort (max u v)`);
+- a named argument `(α := …)`, or a discharger's tactic (`(disch := positivity)`);
+- a structure field (`{ toFun := …`);
+- a goal tag: `case t`, `?t`, `with | t`, an `induction` alternative;
+- a tactic record's head word, or the word after `by`, `;` or `<;>` in a print's auto-parameter;
+- inside a tactic: `only`/`says`, an `aesop` clause word, a `grind` modifier, an rcases `rfl`, a
+  simp-set name in a simp list;
+- `open … in` namespaces, and `+opt` configuration items;
+- last, a `notation` span, or, in a print, a scoped notation word that the root scope does not hold.
 
-**The token table per text.** A print is lexed with the global table; a proof with the global table
-plus the scoped tokens of the namespaces its declaration opens. Every scoped token that begins like
-an identifier and is not one (`MDiffAt[`, `𝓝[`, `C(`, `ℝ≥0`) is on in every scope: the delaborator
-prints scoped notation in a root-scope render (GAP-M2-037), and no identifier can be read as one.
+Anything else refuses the text (`unresolved_identifier`). No unresolved identifier is ever taken
+for a local or for syntax.
+
+**The token table per text.**
+- A print is lexed with the global table.
+- A proof is lexed with the global table plus the scoped tokens of the namespaces its declaration
+  opens.
+- Every scoped token that begins like an identifier and is not one (`MDiffAt[`, `𝓝[`, `C(`, `ℝ≥0`)
+  is on in every scope. The delaborator prints scoped notation in a root-scope render
+  (GAP-M2-037), and no identifier can be read as one of these tokens.
 
 ## 3. The base and V
 
-The base rule (`fit.BaseRule`, recorded in the card): closed by construction (specials, `⟨self⟩`,
-space, glue, layout 0-64, the 128 canonical locals and `this`); closed classes the fit text samples
-(numeral characters, tokens, tactic words, keywords, pattern words, options, simp sets: every one
-used); open classes at the floor (universe names, named arguments, labels, goal tags, notation
-words, machine locals: ≥ 10 fit texts). `auxlocal` names are never rows.
+The base rule (`fit.BaseRule`, recorded in the card) has three parts:
+- **closed by construction:** the specials, `⟨self⟩`, the space and the glue, layout 0-64, the 128
+  canonical locals and `this`;
+- **closed classes the fit text samples, every one used:** numeral characters, tokens, tactic
+  words, keywords, pattern words and options;
+- **open classes, at the floor of 10 fit texts:** universe names, named arguments, labels, goal
+  tags, notation words, namespaces, simp sets and machine locals.
+
+`auxlocal` names are never rows.
 
 At the floor of 10, on the release's train split `[m]`:
 
@@ -75,142 +102,211 @@ At the floor of 10, on the release's train split `[m]`:
 | locals `x₀…x₆₃`, `h₀…h₆₃`, `this` | 129 | | options | 20 |
 | machine locals (`x_scmdb0`, `inst_scmdb0`, …) | 13 | | notation words | 15 |
 | tokens of the table | 818 | | goal tags | 14 |
-| | | | simp sets, keywords, namespaces | 10 + 7 + 1 |
-| **base** | **1,854** | | | |
+| | | | keywords, simp sets, namespaces | 7 + 2 + 1 |
+| **base** | **1,846** | | | |
 
-Every layout width 0-64 occurs (the widest break, 64, 4,791 times: blanked comment lines);
-11 numeral characters (`0`-`9` and `.`); 818 of the table's tokens.
+Every layout width from 0 to 64 occurs; the widest break, 64, occurs 4,791 times (blanked comment
+lines). The 11 numeral characters are `0`-`9` and `.`. The base uses 818 of the table's tokens.
 
 **V = 2,560** by the pre-registered rule (2,048, or 2,560 if the base exceeds 1,536 rows), leaving
-**706 merges**. The model's placeholder `V5E_V_TOK = 2048` (corpus/v5e 5394b32) is therefore wrong
+**714 merges**. The model's placeholder `V5E_V_TOK = 2048` (corpus/v5e 5394b32) is therefore wrong
 for this base.
 
-**The floor decides which side of the rule V lands on**, and it was chosen at 10 before V was
-computed, from the refusal counts alone. The whole trade-off, measured on the same census
-(`floors.json`; served texts refused because a word they use is not a row):
+**The floor decides which side of the rule V lands on.** It was chosen at 10 from the refusal
+counts alone, before V was computed. The whole trade-off, measured on the same census
+(`floors.json`), counts the served texts refused because a word they use is not a row:
 
 | word floor | base | V | merges | proofs refused (train / held) | prints refused (train / held) |
 |---:|---:|---:|---:|---:|---:|
 | 1 | 5,533 | — | — | 532 / 190 | 0 / 626 |
-| 3 | 4,816 | — | — | 1,113 / 291 | 63 / 717 |
-| 5 | 2,639 | — | — | 1,602 / 401 | 3,825 / 804 |
-| 8 | 2,003 | 2,560 | 557 | 2,332 / 486 | 5,157 / 833 |
-| **10** | **1,854** | **2,560** | **706** | **2,576 / 507** | **5,575 / 859** |
-| 15 | 1,678 | 2,560 | 882 | 3,081 / 579 | 6,040 / 872 |
-| 20 | 1,594 | 2,560 | 966 | 3,375 / 615 | 6,415 / 972 |
-| 30 | 1,526 | 2,048 | 522 | 3,991 / 736 | 6,779 / 986 |
-| 50 | 1,469 | 2,048 | 579 | 4,651 / 803 | 7,404 / 1,049 |
+| 3 | 4,814 | — | — | 1,116 / 291 | 63 / 717 |
+| 5 | 2,634 | — | — | 1,612 / 401 | 3,825 / 804 |
+| 8 | 1,996 | 2,560 | 564 | 2,351 / 487 | 5,157 / 833 |
+| **10** | **1,846** | **2,560** | **714** | **2,604 / 508** | **5,575 / 859** |
+| 15 | 1,670 | 2,560 | 890 | 3,109 / 580 | 6,040 / 872 |
+| 20 | 1,585 | 2,560 | 975 | 3,427 / 616 | 6,415 / 972 |
+| 30 | 1,517 | 2,048 | 531 | 4,043 / 737 | 6,779 / 986 |
+| 50 | 1,460 | 2,048 | 588 | 4,703 / 804 | 7,404 / 1,049 |
 
-Below a floor of about 8 the base no longer fits even 2,560 rows (the rule has no third value). A
-floor of 30 or more lands on V = 2,048 at the price of about 1,600 more refused proofs (0.9 points)
-and 1,300 more refused prints. Moving the floor to reach a V would be choosing a threshold after
-measuring it, so the default stays at 10 and the choice is the maintainer's (§7, O2).
+- Below a floor of about 8, the base no longer fits even 2,560 rows; the rule has no third value.
+- A floor of 30 or more lands on V = 2,048. It costs about 1,670 more refused proofs (0.9 points)
+  and 1,330 more refused prints.
+- Moving the floor to reach a V would be choosing a threshold after measuring it. So the default
+  stays at 10, and the choice is the maintainer's (§7, O2).
 
 ## 4. Refusals
 
-Over the texts a v5e view would serve (every `ok` proof; every L0 print with an identity verdict),
-at the floor of 10 `[m]`:
+This table covers the texts a v5e view would serve: every `ok` proof, and every L0 print with an
+identity verdict. It uses the floor of 10 and the encoder's own decision `[m]`:
 
 | stream | served | refused while symbolising | refused by the base | kept |
 |---|---:|---:|---:|---:|
-| proofs | 185,361 | 1,306 | 3,083 | 180,972 (97.63%) |
+| proofs | 185,361 | 1,306 | 3,117 | 180,938 (97.61%) |
 | prints | 268,397 | 758 | 6,434 | 261,205 (97.32%) |
 
-By reason:
+By reason (served texts; a proof refused for words of two classes is counted under both, so the base's rows sum past 3,117):
 
 | reason | proofs | prints | what it is |
 |---|---:|---:|---|
-| `noncanonical_local` | 947 | — | a binder the database's rename did not reach: `split_ifs with h` (321 of `h` alone), `generalize_proofs h'`, `induction hp : …`, `generalizing` lists. Article 4 refuses; the database owes the rename (§6) |
-| `unresolved_identifier` | 344 | 623 | an identifier no reference, local or grammar position explains. Proofs: field notation on a local inside equation-compiler arms with no reference span (`(h₀.iterate x₃).comp h₀`), `‹x₁.Prime›` (GAP-M2-036's assumption type), non-renamed binders with no local record. Prints: a repeated subterm whose head carries no span (the middle `Set` of `Set x₁ → Set x₁ → Set x₁`, render c1992), `_x₀`-style binders. Each would otherwise spell a name |
-| `span_misaligned` | 13 | 1 | two denoting spans on one name with different constants (`h₀.map_min` in `simp_rw`), a span starting on no name |
+| `noncanonical_local` | 947 | — | a binder the database's rename did not reach: `split_ifs with h` (`h` alone is 321 of them), `generalize_proofs h'`, `induction hp : …`, `generalizing` lists. Article 4 refuses these, and the database owes the rename (§6) |
+| `unresolved_identifier` | 344 | 623 | an identifier that no reference, local or grammar position explains (detailed after the table). Each would otherwise spell a name |
+| `span_misaligned` | 13 | 1 | two denoting spans on one name with different constants (`h₀.map_min` in `simp_rw`), or a span starting on no name |
 | `local_overflow` | 2 | 16 | a 65th local of one kind |
 | `literal_unsupported` | — | 118 | a name literal (`` `rintroPat ``) in a meta-level signature |
-| undeclared label (D6) | 1,610 | 6,034 | a field or alternative label under the floor; prints: structure instances `{ toFun := …, map_bot' := … }` |
-| `auxlocal` | 599 | — | a `where`/`let rec` helper's name: a definition the proof makes, never a row |
-| undeclared named argument | 443 | — | `(hf := …)`, `(n := 3)`: a callee's binder name under the floor |
-| undeclared goal tag | 348 | — | `case`, `next`, `?tag`, `| alt` names under the floor |
-| undeclared universe / notation / token / other | 142 | 400 | universe names and notation words under the floor; 139 texts use a token that only held-out texts use |
+| label under the floor (D6) | 1,610 | 6,034 | a field or alternative label used by fewer than 10 fit texts. In prints these are structure instances, `{ toFun := …, map_bot' := … }` |
+| `where`/`let rec` helper names | 604 | — | a definition the proof makes; never a row |
+| named argument under the floor | 443 | — | `(hf := …)`, `(n := 3)`: a callee's binder name |
+| goal tag under the floor | 348 | — | `case`, `next`, `?tag` and `\| alt` names |
+| other words under the floor, unseen tokens | 174 | 400 | universe names, notation words, simp sets and namespaces; 139 texts use a token that only held-out texts use |
 
-A refused PRINT is not necessarily a lost row: the view serves the term family (the kernel
-statement as an s-expression, design §2) where the print family does not apply.
+The `unresolved_identifier` row has these sources:
+- **proofs:** field notation on a local inside equation-compiler arms, with no reference span
+  (`(h₀.iterate x₃).comp h₀`); `‹x₁.Prime›` (GAP-M2-036's assumption type); non-renamed binders
+  with no local record;
+- **prints:** a repeated subterm whose head carries no span (the middle `Set` of
+  `Set x₁ → Set x₁ → Set x₁`, render c1992), and `_x₀`-style binders.
 
-## 5. Lengths, round trip, parity, alignment, spelled constants
+A refused PRINT is not necessarily a lost row: where the print family does not apply, the view
+serves the term family (design §2). Over EVERY text of the release (all verdicts and levels),
+`measurements.json` itemises the same reasons. That includes the renders the view would never serve:
+23,494 undeclared words and 6,696 unseen machine locals.
 
-**Base lengths** (one id per symbol, a name one id), served texts kept `[m]`:
+## 5. The certification gates, and the lengths
 
-| stream | texts | p50 | p90 | p99 | max | mean |
-|---|---:|---:|---:|---:|---:|---:|
-| statements (`stmt` prints: targets, theorem slots) | 149,150 | 76 | 150 | 270 | 952 | 87.4 |
-| signatures (`sig` prints: other slots) | 118,489 | 57 | 136 | 281 | 931 | 70.2 |
-| proofs | 184,055 | 15 | 97 | 446 | 4,746 | 43.0 |
+These are the `[S43e]` cst2k rows (`doc/v5e-S43e-draft-2026-10-04.md`), measured with the
+**provisional** fit over **every** text of the release: 361,187 renders with text and 185,361 `ok`
+proofs, of which 509,068 encode `[m]`.
 
-**Symbol round trip** `[m]`: `render(symbolise(x)) == x` byte for byte on **every** text that
-symbolises, 359,329 prints (all levels) and 184,055 proofs: 0 failures.
+| key | measured | gate | verdict |
+|---|---:|---|---|
+| `v5e.cst2k_round_trip_frac` | **1.0** (509,068 of 509,068) | 1.0, byte-exact text → symbols → ids → text | PASS |
+| `v5e.cst2k_unk` | **0** | 0; every refusal named (§4) | PASS |
+| `v5e.cst2k_spelled_constants` | **0** | 0 | PASS |
+| `v5e.cst2k_span_alignment_frac` | **0.99720** (255,153 outermost tactic spans) | ≥ 0.995 | PASS |
+| `v5e.cst2k_pure_parity` | **true** (1.0, token for token) | true | PASS |
+| `v5e.cst2k_fit_text_certified` | **true** | true | PASS |
+| `v5e.V` | **2,560** (base 1,846, 714 merges) | reported | — |
 
-(The merge-stage figures, the id round trip, pure/HF parity, span alignment and the spelled-constant
-count follow with the fit.)
+Notes on the rows:
+- **Spelled constants.** The resolver hits that are not counted are reported by class:
+  - 1,183 on tokens of the table (`[X]`, `log⁺`);
+  - 376 on the scoped notation token `I` (the unit interval) in root-scope prints;
+  - 454 on D6 labels;
+  - 4 on tactic names at tactic heads;
+  - 9 on canonical locals that share a name with a constant (`h₀`).
+
+  No hit lands on any other class.
+- **Separability.** Span separability is 0.99998: 4 of 255,153 spans share a token with a
+  neighbour. `[S43e]`'s draft does not gate it, while S5 gated it at 1.0.
+- **The seventh gate.** "Decoded gold re-elaborates" is the view's `gold_oracle_whole_view_frac`,
+  and it is not measured here.
+- **Merges.** 714 merges: 228 pure syntax, then templates with 1, 2, 3 and 4 holes (310, 140, 35
+  and 1). No merge holds two adjacent names.
+
+**Lengths** of the served texts that encode `[m]`, as p50 / p90 / p99. "fitted" is cst2k with the
+provisional merges, a name counted as one token. "base" is one id per symbol. "ms16k" is today's
+pilot tokenizer on the same text, names spelled.
+
+| stream | texts | fitted | base | ms16k | fitted/base | fitted/ms16k (total; median per text) |
+|---|---:|---|---|---|---:|---:|
+| statements (`stmt` prints: targets, theorem slots) | 148,764 | 39 / 78 / 147 | 76 / 150 / 269 | 57 / 122 / 236 | 0.514 | 0.657; 0.667 |
+| signatures (`sig` prints: other slots) | 112,441 | 27 / 67 / 148 | 54 / 127 / 262 | 42 / 111 / 257 | 0.520 | 0.612; 0.625 |
+| proofs | 180,938 | 10 / 57 / 255 | 15 / 92 / 421 | 14 / 77 / 342 | 0.621 | 0.729; 0.742 |
+| held-out modules only: statements / signatures / proofs | 15,763 / 10,272 / 19,123 | 40 / 79 / 139; 28 / 67 / 152; 10 / 55 / 232 | | | 0.514 / 0.518 / 0.624 | 0.654 / 0.622 / 0.725 |
+
+Held-out modules compress as the train split does, so the merges carry over. Against ms16k, the
+proofs land at the proposal's estimate (0.68-0.71, §0) and the statements above it (0.57-0.59).
+The v5e statements are whole L0 prints, with telescopes and universe names, which the proposal's
+populations were not. The base column is not the proposal's "constitutional base": that base had no
+space symbols, so the two fractions are not comparable.
 
 ## 6. What the view builder must provide
 
-The view calls `Cst2k.base()` now and `Cst2k.load()` after the fit, with, per text:
+Per text, the view calls `Cst2k.base()` now, and `Cst2k.load()` after the fit, with:
+1. **Reference spans with kinds**, as `scmd.data.view.source` classifies them (`occurrence_kind`).
+   Denoting spans become holes; `label`, `option`, `notation` and `auxlocal` spans are read as
+   positions.
+2. **The binder table.** For a print, its `locals` spans. For a proof: the `local` records and
+   `fvar` occurrences mapped into the proof, the names the statement binds (its print's locals),
+   and the rename's pairs. `tools/measure/cst2k_release.py: proof_inputs` is the reference
+   implementation.
+3. **A proof's tactic records** `(start, end, kind)`, from `proof_records_of(t, ("tactic",))`.
+4. **A proof's open scopes**: the namespaces its declaration opens. Today
+   `scopes.active_namespaces` reads them off the module's source, with comments blanked first. This
+   is a stand-in; the database should record each declaration's scopes as Lean knew them.
+5. **The text's kind**: `kind="print"` or `kind="proof"` (`Cst2k.symbolise`).
 
-1. **Reference spans** with kinds, as `scmd.data.view.source` classifies them (`occurrence_kind`):
-   denoting ones become holes; `label`/`option`/`notation`/`auxlocal` ones are read as positions.
-2. **The binder table**: for a print its `locals` spans; for a proof the `local` records and `fvar`
-   occurrences mapped into the proof, plus the names the statement binds (its print's locals) and
-   the rename's pairs. `tools/measure/cst2k_release.py: proof_inputs` is the reference.
-3. **A proof's tactic records** `(start, end, kind)`, through `proof_records_of(t, ("tactic",))`.
-4. **A proof's open scopes**: the namespaces its declaration opens. Today `scopes.active_namespaces`
-   reads them off the module's source (a stand-in, comments blanked first); the database should
-   record them per declaration, as Lean knew them.
-5. **`kind="print"` or `kind="proof"`** (`Cst2k.symbolise`).
+At assembly, the view writes each hole as a pointer, a core token, an index token or `⟨self⟩`
+(`tok.self_id`): `ids[p] == HOLE_ID`, with `holes = [(p, const_id)]`. It decodes with
+`tok.decode(ids, filled)`, where `filled` names every name slot (`tok.name_slots(ids)`). The sampler
+must close every template it writes with that template's arity of names (`tok.arity(id)`).
 
-At assembly the view writes each hole (`ids[p] == HOLE_ID`, `holes = [(p, const_id)]`) as a pointer,
-a core token, an index token or `⟨self⟩` (`tok.self_id`), and decodes with `tok.decode(ids, filled)`
-where `filled` names every name slot (`tok.name_slots(ids)`).
+**For the fit.** At the curriculum endpoint, the view writes the train split's served texts (targets,
+slot views, proofs) as `tok.merge_view(sym)`, one per line. Beside that file goes `<file>.json`:
+`{"comment_free_checked": n, "population": {…}}`, with `n` counted by `comment_spans` on the source
+texts. The fit is then `python -m scmd.tok.cst.fit --fit-text F --base scmd/tok/artifacts/cst2k --out
+scmd/tok/artifacts/cst2k`. It writes `tokenizer.json` and the fitted card, and the view folds the new
+`tokenizer_id` into its `view_id`.
 
 What the view does not have yet, and the tokenizer needs:
-- **the vendored reader at scmdb/5.** The pinned one (scmd-bench 3fe533f) lists formats up to
-  scmdb/4, and `ScmdbTextLayer` refuses anything but scmdb/4. Its text-layer code is byte-identical
-  to v5e/builder's (45a8084…4b5e7cf), so `cst2k_release.py` admits scmdb/5 for the text layer
-  alone, and says so in the card; the view must re-vendor (`SCMDB_READER.json`) before it reads 4A
-  or Phase B;
-- **its train split**, to replace the provisional module split (§1) as the fit population;
-- **the term family's s-expressions** for the targets and slots whose print is not served (O1).
+- **The vendored reader at scmdb/5.** The pinned reader (scmd-bench 3fe533f) lists formats up to
+  scmdb/4, and `ScmdbTextLayer` refuses anything else. Its text-layer code is byte-identical to
+  v5e/builder's (45a8084…4b5e7cf), so `cst2k_release.py` admits scmdb/5 for the text layer alone,
+  and says so in the card. The view must re-vendor (`SCMDB_READER.json`) before it reads 4A or
+  Phase B.
+- **Its train split**, to replace the provisional module split (§1) as the fit population.
+- **The term family's s-expressions**, for the targets and slots whose print is not served (O1).
 
 ## 7. Open questions
 
 | # | question | state | closes by |
 |---|---|---|---|
-| O1 | The term family (s-expression targets and slots, design §2) is not in the fit text, because it does not exist yet. Its symbols (`(`, `)`, `%colon`, binder names, `dag_backref` markers) may need rows the print family never uses | open | the view's term family, then a re-census; V may move |
-| O2 | The word floor for D6's open classes sets the base and so V (§3): 10 gives 1,854 rows and V = 2,560; ≥ 30 gives V = 2,048 and refuses ~1,600 more proofs. Resolved field labels could instead be references (the proposal's Q3 default), which removes the largest refusal (1,610 proofs, 6,034 prints) but conflicts with D6 | **maintainer** | a ruling on the floor (or on labels as references) |
-| O3 | `where`/`let rec` helper names (599 proofs) are refused: they name a definition the proof makes. A rename to canonical helper rows would keep them | open | the database's rename, or a ruling |
+| O1 | The term family (s-expression targets and slots, design §2) is not in the fit text, because it does not exist yet. Its symbols (`(`, `)`, `%colon`, binder names, `dag_backref` markers) may need rows that the print family never uses | open | the view's term family, then a re-census. V may move |
+| O2 | The floor for D6's open classes sets the base, and so V (§3). A floor of 10 gives 1,846 rows and V = 2,560; a floor of 30 or more gives V = 2,048 and refuses about 1,670 more proofs. Alternatively, resolved field labels could be references (the proposal's Q3 default). That removes the largest refusal (1,610 proofs, 6,034 prints), but it conflicts with D6 | **maintainer** | a ruling on the floor, or on labels as references |
+| O3 | `where`/`let rec` helper names (604 proofs) are refused: they name a definition the proof makes. A rename to canonical helper rows would keep them | open | the database's rename, or a ruling |
 | O4 | Universe names stay as written (91 rows: `u_1`, `v`, `u₁`, `max`). D10's canonical universe names would collapse the class to the proposal's `u₀…u₇` | open | Phase B's canonical universe names |
-| O5 | Locals the rename missed (947 proofs, `noncanonical_local`) | database | Phase B's rename of `split_ifs with`, `generalize_proofs`, `induction h :` binders |
-| O6 | The token table is `import Mathlib`'s, not each module's: a token a module cannot see can still win a longest match. Measured impact: none observed (every text round-trips and no reference span is cut by a token) | measured, low | a per-module table, if a defect appears |
-| Q9 | Scoped notation (the proposal's Q9) | **closed** | per-declaration scopes (`scopes.py`) plus the notation fronts; 0 `CHAR` lexemes outside refused texts would be the measure (reported with the fit) |
-| Q8 | Literals | **closed** | refused: 118 prints, 0 proofs |
-| Q11 | Local caps | **closed** | 64/64; 18 texts overflow |
+| O5 | Locals the rename missed (947 proofs, `noncanonical_local`) | database | Phase B's rename of `split_ifs with`, `generalize_proofs` and `induction h :` binders |
+| O6 | The token table is `import Mathlib`'s, not each module's, so a token a module cannot see can still win a longest match | measured, low | every text round-trips, and no reference span is cut by a token outside the 15 `span_misaligned` texts (13 proofs, 2 prints). A per-module table, if a defect appears |
+| O7 | The pre-tokenizer's tactic-boundary rules (`;`, `<;>`, cut after `by`) were chosen after a sample measurement, as S5's were (`gates.toml`'s `[S4]` table) | disclosed | the maintainer, with `[S43e]`'s registration |
+| Q9 | Scoped notation | **closed** | per-declaration scopes (`scopes.py`) plus the notation fronts |
+| Q8 | Literals | **closed** | refused: 118 served prints, 0 proofs |
+| Q11 | Local caps | **closed** | 64 and 64; 18 served texts overflow |
 | Q12 | Layout | **closed** | all 65 widths 0-64 are rows; wider breaks are written with spaces, never refused |
+| Q15 | Hole order and arity | **closed** | left to right; the arity is the template's count of `P` (`Cst2k.arity`, the card's `templates`) |
 | Q16 | Canonical spacing | **closed** by the byte-exact choice | spaces are symbols; the one space the lexer needs between identifier-like neighbours is implied |
+| Q19 | The merge budget | open | V's rule fixes it at 714 for this base; a ladder (`--merges`) is the instrument |
 
 ## 8. Provenance
 
-All on node1, 2026-10-04, from this branch's working tree, capped
-(`systemd-run --user --scope -p MemoryMax=16G nice -n 10 ionice -c2 -n7`, 8 workers):
+All runs were on node1, 2026-10-04, from this branch's working tree, capped with
+`systemd-run --user --scope -p MemoryMax=16G nice -n 10 ionice -c2 -n7`:
 
 ```bash
 PY=(env PYTHONNOUSERSITE=1 ~/miniconda3/envs/scmd/bin/python)
+T=tools/measure/cst2k_release.py
 DB=/data/scmd/scratch/v5e/ml/release          # v5e-mathlibonly 4A, database_id b0e240dc…
 TOK=/data/scmd/scratch/v5e/tokens/tokens-mathlib.json   # sha256 357583ac…, Lean 819816b2
-"${PY[@]}" tools/measure/cst2k_release.py census --db $DB --tokens $TOK \
-    --out /data/scmd/tok/cst2k_v1/census --workers 8 --texts           # ~3 min
-"${PY[@]}" tools/measure/cst2k_release.py floors --census /data/scmd/tok/cst2k_v1/census \
-    --floors 1 2 3 5 8 10 15 20 30 50
-"${PY[@]}" tools/measure/cst2k_release.py base --census /data/scmd/tok/cst2k_v1/census \
-    --db $DB --tokens $TOK --out scmd/tok/artifacts/cst2k --word-floor 10
+E=/data/scmd/tok/cst2k_v1
+"${PY[@]}" $T census  --db $DB --tokens $TOK --out $E/census --workers 8 --texts      # ~3 min
+"${PY[@]}" $T floors  --census $E/census --floors 1 2 3 5 8 10 15 20 30 50
+"${PY[@]}" $T base    --census $E/census --db $DB --tokens $TOK --out scmd/tok/artifacts/cst2k --word-floor 10
+"${PY[@]}" $T streams --db $DB --artifact scmd/tok/artifacts/cst2k --census $E/census --out $E/fit_text
+"${PY[@]}" $T fit     --fit-text $E/fit_text/fit_text.txt --base scmd/tok/artifacts/cst2k --out $E/fit_provisional
+"${PY[@]}" $T measure --db $DB --artifact $E/fit_provisional --census $E/census \
+    --fit-text $E/fit_text/fit_text.txt --out $E/measure_provisional --workers 6           # ~5 min
 ```
 
-Evidence: `/data/scmd/tok/cst2k_v1/census/` with `SHA256SUMS` (`census.json` 43cb9e3c…,
-`floors.json` 7b701b90…, `texts.jsonl` 401a864f…). The base artifact's `tokenizer_id` is
-`8db6c76ecf691530…` (`CARD.json`), re-derived at every load.
+Evidence lives under `/data/scmd/tok/cst2k_v1/`, with a `SHA256SUMS` in each directory:
+- `census/`: `texts.jsonl` 401a864f…, `floors.json` 897166a4…;
+- `fit_text/`: `fit_text.txt` 5aa5f67e…, 396,985 texts, 0 with a comment;
+- `fit_provisional/`: `tokenizer.json` a7f7a331…, `tokenizer_id` 4ad1d82c22304ec4…;
+- `measure_provisional/`: `measurements.json` 53cf181a…, `texts.jsonl` 3ff6505f….
+
+The summaries travel with this note in `doc/v5e-cst2k-adaptation-2026-10-04/`: `census.json`,
+`floors.json`, `words.json` (every word by class, with counts), `fit_text.json`,
+`CARD.provisional.json` (the provisional fit's card) and `measurements.json` (the six rows, the
+lengths and the refusals), with a `SHA256SUMS`.
+
+The committed base artifact's `tokenizer_id` is `2f87e9eba4680547…` (`CARD.json`). It re-derives at
+every load, and `tests/unit/test_tok_cst_release.py` (the `measure` tier) re-derives the base from
+the census, a sample round trip, and the six rows from the per-text evidence.

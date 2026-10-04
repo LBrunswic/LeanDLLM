@@ -161,8 +161,7 @@ def proof_inputs(db, t: dict[str, Any], names: list[str], stmt_locals: dict[int,
     bound = set(stmt_locals.get(t["c"], ())) | {b for _a, b in t.get("renamed") or ()}
     locs.extend(sorted(bound))
     # the declaration's scopes, read off its module's source
-    _al, s0, _e0, m, d = db.proof_alignment(t)
-    key = (t["module"], d["s"])
+    _al, _s0, _e0, m, d = db.proof_alignment(t)
     src = _G.get("_src")
     if src is None or src[0] != t["module"]:
         src = (t["module"], _blank(m["src"], m["comments"]))
@@ -170,11 +169,21 @@ def proof_inputs(db, t: dict[str, Any], names: list[str], stmt_locals: dict[int,
     did = d["regions"].get("declId")
     dname = src[1][did[0]:did[1]].strip() if did else ""
     known = table.scoped.keys()
-    ns = active_namespaces(src[1], d["s"], dname, known=known)
-    cur = tuple(x for x in ns)          # inner opens resolve against the root and the opened ones
-    ns = ns | inner_opens(text, known=known)
-    del key, s0, cur
+    ns = active_namespaces(src[1], d["s"], dname, known=known) | inner_opens(text, known=known)
     return text, refs, locs, tactics, ns
+
+
+def _opens_of(db, t: dict[str, Any]) -> frozenset[str]:
+    """Every namespace a proof's declaration opens, for NAME resolution (NC-11): the same reading of
+    its module's source as `proof_inputs`, not restricted to namespaces with scoped tokens."""
+    _al, _s0, _e0, m, d = db.proof_alignment(t)
+    src = _G.get("_src")
+    if src is None or src[0] != t["module"]:
+        src = (t["module"], _blank(m["src"], m["comments"]))
+        _G["_src"] = src
+    did = d["regions"].get("declId")
+    dname = src[1][did[0]:did[1]].strip() if did else ""
+    return active_namespaces(src[1], d["s"], dname, known=None) | inner_opens(t["proof"])
 
 
 # ══ census ════════════════════════════════════════════════════════════════════════════════════════
@@ -539,9 +548,11 @@ def _stream_proofs(modules: list[str]) -> list[tuple[str, str, Any]]:
         split = "held" if held_out(t["module"]) else "train"
         if job == "streams" and split != "train":
             continue
-        rec = {"s": "proof", "p": split, "c": t["c"], "stmt": t.get("stmt")}
+        rec = {"s": "proof", "p": split, "c": t["c"], "m": t["module"]}
         try:
             text, refs, locs, tactics, ns = proof_inputs(db, t, names, stmt_locals, tok.table)
+            if job == "measure":
+                rec["opens"] = sorted(_G["opens_of"](db, t))
         except Exception as e:  # noqa: BLE001
             if job == "measure":
                 out.append((f"row{t['row']}", split, {**rec, "r": "reader:" + type(e).__name__}))
@@ -551,12 +562,13 @@ def _stream_proofs(modules: list[str]) -> list[tuple[str, str, Any]]:
 
 
 def _one(tok, job, where, split, rec, text, refs, locs, ns, tactics, kind):
+    from scmd.data.compliance import comment_spans
     from scmd.tok.cst.encode import EncodeRefusal, merge_view
     try:
         sym = tok.symbolise(text, refs, locs, scopes=ns, tactics=tactics, kind=kind)
         if job == "streams":
             view, _fill = merge_view(sym, tok.alphabet)
-            return (where, split, view)
+            return (where, split, (view, len(comment_spans(text))))
         return (where, split, _G["measure_one"](tok, rec, text, sym, tactics))
     except SymbolRefusal as e:
         return None if job == "streams" else (where, split, {**rec, "r": e.reason})
@@ -599,16 +611,304 @@ def cmd_streams(a) -> int:
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
     h = hashlib.sha256()
+    n_comment = 0
     with open(out / "fit_text.txt", "w", encoding="utf-8") as fh:
-        for _w, _s, view in got:
+        for _w, _s, (view, nc) in got:
+            if nc:
+                n_comment += 1                     # never written: Article 13
+                continue
             fh.write(view + "\n")
             h.update(view.encode("utf-8") + b"\n")
-    doc = {"n_texts": len(got), "sha256": h.hexdigest(), "artifact": str(a.artifact),
-           "base_tokenizer_id": tok.tokenizer_id, "elapsed_s": round(time.time() - t0, 1),
-           "argv": sys.argv}
+    doc = {"n_texts": len(got) - n_comment, "sha256": h.hexdigest(), "artifact": str(a.artifact),
+           "base_tokenizer_id": tok.tokenizer_id, "comment_free_checked": len(got),
+           "texts_with_a_comment": n_comment,
+           "population": {"texts": "every ok row's proof, and every L0 render whose verdict is exact, "
+                                   "alpha or alpha_univ (D10); train split; texts the base refuses excluded",
+                          "split": split_spec(), "database": a.db},
+           "elapsed_s": round(time.time() - t0, 1), "argv": sys.argv}
     (out / "fit_text.json").write_text(json.dumps(doc, indent=1) + "\n", encoding="utf-8")
     print(json.dumps(doc), flush=True)
     return 0
+
+
+# ══ the measure stage: the certification figures ══════════════════════════════════════════════════
+
+#: Tactic records that are not a tactic of their own for span alignment: wrappers, sequences, rule
+#: elements and token nodes. What stays is what S5 aligned: each tactic, `· tac` blocks included.
+_NOT_A_TACTIC = frozenset({"null", "by", "Lean.Parser.Term.byTactic", "Lean.Parser.Term.byTactic'",
+                           "Lean.Parser.Tactic.tacticSeq", "Lean.Parser.Tactic.tacticSeq1Indented",
+                           "Lean.Parser.Tactic.tacticSeqBracketed", "Lean.cdotTk"})
+
+
+def _antichain(spans):
+    """The outermost spans, deduplicated (S5's `antichain`), sorted."""
+    out, reach = [], -1
+    for a, b in sorted(set(spans), key=lambda x: (x[0], -x[1])):
+        if b <= reach:
+            continue
+        out.append((a, b))
+        reach = b
+    return out
+
+
+def alignment(sym, units, tactics) -> tuple[int, int, int]:
+    """`(n_spans, n_aligned, n_separable)` for one proof. A tactic span is ALIGNED when no token's
+    content crosses either end: a token's content runs from its first to its last symbol that is
+    not whitespace (a space, a break or a glue may sit at either edge of a token, which generalises
+    S5's leading-space leniency to a BPE that merges a space on either side). A span is SEPARABLE
+    when no token's content reaches into it and into another span of the antichain."""
+    import bisect
+    ws = ("_", "l", "g")
+    ext = []
+    for a, b in units:
+        idx = [i for i in range(a, b) if sym.keys[i][0] not in ws]
+        if idx:
+            ext.append((sym.offs[idx[0]][0], sym.offs[idx[-1]][1]))
+    ext.sort()
+    starts = [x for x, _ in ext]
+    spans = _antichain([(s, e) for s, e, k in tactics
+                        if k not in _NOT_A_TACTIC and not k.startswith("«") and e > s])
+    n_al = 0
+    ranges = []
+    for s, e in spans:
+        ok = True
+        for p in (s, e):
+            k = bisect.bisect_left(starts, p) - 1          # last token starting before p
+            if k >= 0 and ext[k][0] < p < ext[k][1]:
+                ok = False
+        n_al += ok
+        lo = bisect.bisect_right([y for _, y in ext], s)    # first token ending after s
+        hi = bisect.bisect_left(starts, e)                  # one past the last token starting before e
+        ranges.append((lo, hi))
+    bad = set()
+    for i in range(len(ranges) - 1):
+        if ranges[i][1] > ranges[i + 1][0]:
+            bad.update((i, i + 1))
+    return len(spans), n_al, len(spans) - len(bad)
+
+
+def _measure_one(tok, rec: dict[str, Any], text: str, sym, tactics) -> dict[str, Any]:
+    """Every certification figure for one text that symbolised (`cmd_measure`)."""
+    from scmd.common.schemas import UNK_ID
+    from scmd.data import compliance
+    from scmd.data.compliance import POINTER_SENTINEL, RowView
+    from scmd.tok.cst.encode import merge_parts, unit_ranges
+    from scmd.tok.cst.symbols import render_spans
+    ids, holes = tok.encode(sym)
+    view = tok.merge_view(sym)
+    parts = merge_parts(view, tok.alphabet, tok.merges)
+    hf = _G["hf"].encode(view).tokens
+    out = dict(rec)
+    out.update(n_base=len(sym.keys), n_fit=len(ids), n_holes=len(holes),
+               unk=sum(1 for i in ids if i == UNK_ID),
+               rt=tok.decode(ids, sym.hole_text) == text,
+               parity=list(hf) == parts,
+               n_ms16k=len(_G["ms16k"].encode(text)))
+    if tactics:
+        out["al"] = alignment(sym, unit_ranges(parts), tactics)
+    # Article 1(c)'s instrument (NC-11): every name a sentinel, then Article 1's resolver reads what
+    # is left. Each hit is attributed to the symbol it lands on (`spelled_classes`).
+    sent, spans = render_spans(sym.keys, [POINTER_SENTINEL] * len(sym.holes))
+    if rec["s"] == "proof":
+        name = _G["names"][rec["c"]]
+        v = RowView(row=-1, name=name, module=rec.get("m", ""), source_name="", target="", proof=sent,
+                    n_pointers=len(holes), opens=tuple(rec.get("opens", ())))
+    else:
+        v = RowView(row=-1, name="", module="", source_name="", target=sent, proof="",
+                    n_pointers=len(holes))
+    th, ph, _self = compliance._spelled(v, _G["universe"], frozenset(), (None, None))
+    hits = []
+    for tok_text, const, start in th + ph:
+        hits.append((tok_text, const, spelled_class(sym, spans, start)))
+    if hits:
+        out["spelled"] = hits[:8]
+        out["n_spelled"] = dict(collections.Counter(c for _t, _k, c in hits))
+    out.pop("opens", None)
+    return out
+
+
+#: A spelled-name hit on one of these is not a constant in the stream: a token of Lean's table
+#: (Article 1(c)'s lexer has no table and splits `[X]` or `log⁺`), a tactic name at a tactic head
+#: (Article 1(a): "only tactic names … may be memorised"), and D6's declared label vocabulary
+#: (labels, named arguments, goal tags, options: "not constants; they stay text").
+SPELLED_EXEMPT = {"token": "a token of Lean's table, not an identifier",
+                  "notation_token": "a scoped notation token of Lean's table, tagged notation by the "
+                                    "database, in a print's root scope (D2: notation stays syntax)",
+                  "tactic": "a tactic name at a tactic head (Article 1(a))",
+                  "local": "a canonical local of the binder table (Article 4)",
+                  "label": "D6", "named_arg": "D6", "case": "D6", "option": "D6"}
+
+
+def spelled_class(sym, spans, start: int) -> str:
+    """What the stream holds where Article 1's resolver found a name: `token`, a word's class, `local`,
+    `hole` (the sentinel), or `space`."""
+    import bisect
+    k = bisect.bisect_right([a for a, _b in spans], start) - 1
+    if k < 0 or not (spans[k][0] <= start < spans[k][1]):
+        return "space"
+    key = sym.keys[k]
+    if key[0] == "s":
+        cls = sym.word_class.get(k, "token")
+        if cls == "notation" and key[1:] in _G.get("scoped_words", ()):
+            return "notation_token"
+        return cls
+    return {"P": "hole", "x": "local", "n": "numeral"}.get(key[0], "space")
+
+
+def _measure_init(a) -> None:
+    from tokenizers import Tokenizer
+    from scmd.lean.ambient import NameUniverse
+    from scmd.tok.artifacts import TOKENIZER_FILE
+    from scmd.tok.cst.tokenizer import Cst2k
+    from scmd.tok.pure import PureTokenizer
+    tok = Cst2k.load(a.artifact)
+    _load_for_streams(a, tok)
+    _G["hf"] = Tokenizer.from_file(str(Path(a.artifact) / TOKENIZER_FILE))
+    _G["ms16k"] = PureTokenizer.from_artifact("ms16k")
+    _G["universe"] = NameUniverse(modules=dict(zip(_G["names"], _G["mods"])), protected=frozenset(),
+                                  private_modules={})
+    _G["measure_one"] = _measure_one
+    _G["opens_of"] = _opens_of
+    _G["scoped_words"] = tok.table.scoped_words()
+
+
+def cmd_measure(a) -> int:
+    """Every text of the release (every render with text, every `ok` proof) through the FITTED
+    tokenizer: refusals by reason, the byte-exact round trip text -> symbols -> ids -> text,
+    `<unk>`, HF/pure parity, span alignment, spelled constants (NC-11), and lengths against the base
+    and against ms16k. Writes `texts.jsonl` (one record per text) and `measurements.json`."""
+    t0 = time.time()
+    _measure_init(a)
+    stmt = json.loads((Path(a.census) / "stmt_locals.json").read_text())
+    _G["stmt_locals"] = {int(k): tuple(v) for k, v in stmt.items()}
+    _G["row_offsets"] = _row_offsets(Path(a.db) / "text" / "rows.jsonl")
+    ctx = mp.get_context("fork")
+    rpath = Path(a.db) / "text" / "renders.jsonl"
+    size = rpath.stat().st_size
+    step = max(1, size // (a.workers * 16))
+    chunks = [(lo, min(size, lo + step)) for lo in range(0, size, step)]
+    modules = sorted(_G["row_offsets"])
+    groups = [modules[i::a.workers * 8] for i in range(a.workers * 8)]
+    if a.limit:
+        chunks, groups = chunks[:a.limit], groups[:a.limit]
+    got: list[tuple[str, str, dict[str, Any]]] = []
+    with ctx.Pool(a.workers) as pool:
+        for k, part in enumerate(pool.imap_unordered(_stream_renders, chunks)):
+            got.extend(part)
+            if k % 32 == 0:
+                print(f"  renders {k + 1}/{len(chunks)} {time.time() - t0:.0f}s", flush=True)
+        for k, part in enumerate(pool.imap_unordered(_stream_proofs, groups)):
+            got.extend(part)
+            if k % 16 == 0:
+                print(f"  proofs {k + 1}/{len(groups)} {time.time() - t0:.0f}s", flush=True)
+    got.sort(key=lambda x: x[0])
+    out = Path(a.out)
+    out.mkdir(parents=True, exist_ok=True)
+    with open(out / "texts.jsonl", "w", encoding="utf-8") as fh:
+        for w, _sp, r in got:
+            fh.write(json.dumps({"w": w, **r}, ensure_ascii=False) + "\n")
+    doc = summarise_measure([{"w": w, **r} for w, _sp, r in got], a)
+    doc["elapsed_s"] = round(time.time() - t0, 1)
+    doc["argv"] = sys.argv
+    (out / "measurements.json").write_text(json.dumps(doc, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+    print(json.dumps(doc["rows"], indent=1, ensure_ascii=False))
+    return 0
+
+
+def _q(xs: list[float], f: float) -> float:
+    ys = sorted(xs)
+    return ys[min(len(ys) - 1, int(f * len(ys)))] if ys else 0
+
+
+def summarise_measure(recs: list[dict[str, Any]], a) -> dict[str, Any]:
+    """The `[S43e]` cst2k rows (doc/v5e-S43e-draft-2026-10-04.md) and the report-only figures."""
+    from scmd.data.compliance import tokenizer_fit_violation
+    from scmd.tok.artifacts import CARD_FILE
+    card = json.loads((Path(a.artifact) / CARD_FILE).read_text(encoding="utf-8"))
+    enc = [r for r in recs if "r" not in r]
+    ref = collections.Counter((r["s"], r["r"]) for r in recs if "r" in r)
+    n_rt = sum(1 for r in enc if r["rt"])
+    n_par = sum(1 for r in enc if r["parity"])
+    unk = sum(r["unk"] for r in enc)
+    by_cls = collections.Counter()
+    by_cls_served = collections.Counter()
+    for r in enc:
+        for c, n in (r.get("n_spelled") or {}).items():
+            by_cls[c] += n
+            if served(r):
+                by_cls_served[c] += n
+    spelled = sum(n for c, n in by_cls.items() if c not in SPELLED_EXEMPT)
+    sp_served = sum(n for c, n in by_cls_served.items() if c not in SPELLED_EXEMPT)
+    al = [r["al"] for r in enc if "al" in r]
+    n_spans = sum(x[0] for x in al)
+    n_al = sum(x[1] for x in al)
+    n_sep = sum(x[2] for x in al)
+    # the fit text: its record re-derives (Article 13(a)2)
+    ft = card.get("fit_text") or {}
+    fit_path = Path(a.fit_text) if a.fit_text else None
+    sha_ok = False
+    if fit_path is not None and fit_path.is_file():
+        sha_ok = hashlib.sha256(fit_path.read_bytes()).hexdigest() == ft.get("sha256")
+    certified = (tokenizer_fit_violation(card) is None and sha_ok
+                 and ft.get("comment_free_checked") == ft.get("n_texts"))
+    lengths: dict[str, Any] = {}
+    for name, pick in (("statement", lambda r: r["s"] == "render" and r["w"].endswith(":stmt")),
+                       ("signature", lambda r: r["s"] == "render" and r["w"].endswith(":sig")),
+                       ("proof", lambda r: r["s"] == "proof")):
+        for pop in ("served", "held_served"):
+            xs = [r for r in enc if pick(r) and served(r) and (pop == "served" or r["p"] == "held")]
+            if not xs:
+                continue
+            row = {"n": len(xs)}
+            for k in ("n_fit", "n_base", "n_ms16k"):
+                v = [r[k] for r in xs]
+                row[k] = {"p50": _q(v, .5), "p90": _q(v, .9), "p99": _q(v, .99), "max": max(v),
+                          "sum": sum(v)}
+            row["fit_over_base"] = row["n_fit"]["sum"] / row["n_base"]["sum"]
+            row["fit_over_ms16k"] = row["n_fit"]["sum"] / row["n_ms16k"]["sum"]
+            row["median_fit_over_ms16k"] = _q([r["n_fit"] / max(1, r["n_ms16k"]) for r in xs], .5)
+            lengths[f"{name}.{pop}"] = row
+    src = f"tools/measure/cst2k_release.py measure; artifact {card.get('tokenizer_id', '')[:16]}"
+    rows = [
+        {"key": "v5e.cst2k_round_trip_frac", "measured": n_rt / len(enc) if enc else 0.0, "target": 1.0,
+         "op": "==", "n": len(enc), "source": src,
+         "detail": "byte-exact text -> symbols -> ids -> text, every text the tokenizer encodes "
+                   "(every render with text, every ok proof; refusals counted apart)"},
+        {"key": "v5e.cst2k_unk", "measured": unk, "target": 0, "op": "==", "source": src,
+         "detail": "<unk> ids emitted; a symbol outside the base refuses its text instead",
+         "refusals": {f"{s}:{r}": n for (s, r), n in sorted(ref.items())}},
+        {"key": "v5e.cst2k_spelled_constants", "measured": spelled, "target": 0, "op": "==",
+         "source": src + "; Article 1(c)'s resolver (scmd.data.compliance) on the decoded text, every "
+                         "name a sentinel, each hit attributed to the symbol it lands on",
+         "served_only": sp_served, "hits_by_class": dict(by_cls), "exempt": SPELLED_EXEMPT},
+        {"key": "v5e.cst2k_span_alignment_frac", "measured": n_al / n_spans if n_spans else 1.0,
+         "target": 0.995, "op": ">=", "n_spans": n_spans, "source": src,
+         "separable_frac": n_sep / n_spans if n_spans else 1.0},
+        {"key": "v5e.cst2k_pure_parity", "measured": n_par == len(enc), "frac": n_par / len(enc) if enc else 0.0,
+         "target": True, "op": "==", "source": src + "; HF tokenizers vs scmd.tok.cst.encode, token for token"},
+        {"key": "v5e.cst2k_fit_text_certified", "measured": certified, "target": True, "op": "==",
+         "source": src, "detail": {"violation": tokenizer_fit_violation(card), "sha256_rederived": sha_ok,
+                                   "comment_free_checked": ft.get("comment_free_checked"),
+                                   "n_texts": ft.get("n_texts")}},
+        {"key": "v5e.V", "measured": card.get("V"), "report_only": True, "source": src,
+         "base": card.get("base", {}).get("n"), "n_merges": card.get("n_merges")},
+    ]
+    for r in rows:
+        if r.get("report_only"):
+            r["verdict"] = "REPORT"
+        elif r["op"] == ">=":
+            r["verdict"] = "PASS" if r["measured"] >= r["target"] else "FAIL"
+        else:
+            r["verdict"] = "PASS" if r["measured"] == r["target"] else "FAIL"
+    return {"rows": rows, "lengths": lengths, "n_texts": len(recs), "n_encoded": len(enc),
+            "tokenizer_id": card.get("tokenizer_id"), "stage": card.get("stage"),
+            "database_id": card.get("database", {}).get("database_id")}
+
+
+def cmd_fit(a) -> int:
+    """The merges, fit on a fit text (`streams`' output, or the view's): `scmd.tok.cst.fit.main`."""
+    from scmd.tok.cst.fit import main as fit_main
+    return fit_main(["--fit-text", a.fit_text, "--base", a.base, "--out", a.out])
 
 
 def cmd_floors(a) -> int:
@@ -690,8 +990,21 @@ def main() -> int:
     f = sub.add_parser("floors")
     f.add_argument("--census", required=True)
     f.add_argument("--floors", type=int, nargs="+", default=[3, 5, 8, 10, 15, 20, 50])
+    fi = sub.add_parser("fit")
+    fi.add_argument("--fit-text", required=True, help="fit_text.txt; its fit_text.json beside it")
+    fi.add_argument("--base", required=True, help="the base artifact directory")
+    fi.add_argument("--out", required=True)
+    me = sub.add_parser("measure")
+    me.add_argument("--db", required=True)
+    me.add_argument("--artifact", required=True, help="a FITTED artifact directory")
+    me.add_argument("--census", required=True)
+    me.add_argument("--fit-text", default="", help="the fit text the artifact's card certifies")
+    me.add_argument("--out", required=True)
+    me.add_argument("--workers", type=int, default=8)
+    me.add_argument("--limit", type=int, default=0)
     a = ap.parse_args()
-    return {"census": cmd_census, "base": cmd_base, "floors": cmd_floors, "streams": cmd_streams}[a.cmd](a)
+    return {"census": cmd_census, "base": cmd_base, "floors": cmd_floors, "streams": cmd_streams,
+            "fit": cmd_fit, "measure": cmd_measure}[a.cmd](a)
 
 
 if __name__ == "__main__":

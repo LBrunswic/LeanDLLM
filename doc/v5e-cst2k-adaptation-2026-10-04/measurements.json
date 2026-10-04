@@ -1,0 +1,292 @@
+{
+ "rows": [
+  {
+   "key": "v5e.cst2k_round_trip_frac",
+   "measured": 1.0,
+   "target": 1.0,
+   "op": "==",
+   "n": 509068,
+   "source": "tools/measure/cst2k_release.py measure; artifact 4ad1d82c22304ec4",
+   "detail": "byte-exact text -> symbols -> ids -> text, every text the tokenizer encodes (every render with text, every ok proof; refusals counted apart)",
+   "verdict": "PASS"
+  },
+  {
+   "key": "v5e.cst2k_unk",
+   "measured": 0,
+   "target": 0,
+   "op": "==",
+   "source": "tools/measure/cst2k_release.py measure; artifact 4ad1d82c22304ec4",
+   "detail": "<unk> ids emitted; a symbol outside the base refuses its text instead",
+   "refusals": {
+    "proof:local_overflow": 2,
+    "proof:noncanonical_local": 947,
+    "proof:span_misaligned": 13,
+    "proof:undeclared_word": 3094,
+    "proof:unresolved_identifier": 344,
+    "proof:unseen_token": 23,
+    "render:literal_unsupported": 957,
+    "render:local_overflow": 55,
+    "render:span_misaligned": 2,
+    "render:undeclared_word": 23494,
+    "render:unresolved_identifier": 844,
+    "render:unseen_local": 6696,
+    "render:unseen_token": 1009
+   },
+   "verdict": "PASS"
+  },
+  {
+   "key": "v5e.cst2k_spelled_constants",
+   "measured": 0,
+   "target": 0,
+   "op": "==",
+   "source": "tools/measure/cst2k_release.py measure; artifact 4ad1d82c22304ec4; Article 1(c)'s resolver (scmd.data.compliance) on the decoded text, every name a sentinel, each hit attributed to the symbol it lands on",
+   "served_only": 0,
+   "hits_by_class": {
+    "token": 1183,
+    "notation_token": 376,
+    "label": 454,
+    "tactic": 4,
+    "local": 9
+   },
+   "exempt": {
+    "token": "a token of Lean's table, not an identifier",
+    "notation_token": "a scoped notation token of Lean's table, tagged notation by the database, in a print's root scope (D2: notation stays syntax)",
+    "tactic": "a tactic name at a tactic head (Article 1(a))",
+    "local": "a canonical local of the binder table (Article 4)",
+    "label": "D6",
+    "named_arg": "D6",
+    "case": "D6",
+    "option": "D6"
+   },
+   "verdict": "PASS"
+  },
+  {
+   "key": "v5e.cst2k_span_alignment_frac",
+   "measured": 0.9971977597755073,
+   "target": 0.995,
+   "op": ">=",
+   "n_spans": 255153,
+   "source": "tools/measure/cst2k_release.py measure; artifact 4ad1d82c22304ec4",
+   "separable_frac": 0.9999843231316112,
+   "verdict": "PASS"
+  },
+  {
+   "key": "v5e.cst2k_pure_parity",
+   "measured": true,
+   "frac": 1.0,
+   "target": true,
+   "op": "==",
+   "source": "tools/measure/cst2k_release.py measure; artifact 4ad1d82c22304ec4; HF tokenizers vs scmd.tok.cst.encode, token for token",
+   "verdict": "PASS"
+  },
+  {
+   "key": "v5e.cst2k_fit_text_certified",
+   "measured": true,
+   "target": true,
+   "op": "==",
+   "source": "tools/measure/cst2k_release.py measure; artifact 4ad1d82c22304ec4",
+   "detail": {
+    "violation": null,
+    "sha256_rederived": true,
+    "comment_free_checked": 396985,
+    "n_texts": 396985
+   },
+   "verdict": "PASS"
+  },
+  {
+   "key": "v5e.V",
+   "measured": 2560,
+   "report_only": true,
+   "source": "tools/measure/cst2k_release.py measure; artifact 4ad1d82c22304ec4",
+   "base": 1846,
+   "n_merges": 714,
+   "verdict": "REPORT"
+  }
+ ],
+ "lengths": {
+  "statement.served": {
+   "n": 148764,
+   "n_fit": {
+    "p50": 39,
+    "p90": 78,
+    "p99": 147,
+    "max": 572,
+    "sum": 6676628
+   },
+   "n_base": {
+    "p50": 76,
+    "p90": 150,
+    "p99": 269,
+    "max": 952,
+    "sum": 12983080
+   },
+   "n_ms16k": {
+    "p50": 57,
+    "p90": 122,
+    "p99": 236,
+    "max": 1249,
+    "sum": 10162939
+   },
+   "fit_over_base": 0.5142560933152996,
+   "fit_over_ms16k": 0.6569583857582929,
+   "median_fit_over_ms16k": 0.6666666666666666
+  },
+  "statement.held_served": {
+   "n": 15763,
+   "n_fit": {
+    "p50": 40,
+    "p90": 79,
+    "p99": 139,
+    "max": 408,
+    "sum": 719522
+   },
+   "n_base": {
+    "p50": 79,
+    "p90": 151,
+    "p99": 260,
+    "max": 727,
+    "sum": 1401108
+   },
+   "n_ms16k": {
+    "p50": 60,
+    "p90": 123,
+    "p99": 226,
+    "max": 704,
+    "sum": 1099756
+   },
+   "fit_over_base": 0.5135378571816019,
+   "fit_over_ms16k": 0.6542560349750308,
+   "median_fit_over_ms16k": 0.6666666666666666
+  },
+  "signature.served": {
+   "n": 112441,
+   "n_fit": {
+    "p50": 27,
+    "p90": 67,
+    "p99": 148,
+    "max": 654,
+    "sum": 3876743
+   },
+   "n_base": {
+    "p50": 54,
+    "p90": 127,
+    "p99": 262,
+    "max": 931,
+    "sum": 7451845
+   },
+   "n_ms16k": {
+    "p50": 42,
+    "p90": 111,
+    "p99": 257,
+    "max": 1412,
+    "sum": 6336043
+   },
+   "fit_over_base": 0.5202393501206748,
+   "fit_over_ms16k": 0.6118555382278813,
+   "median_fit_over_ms16k": 0.625
+  },
+  "signature.held_served": {
+   "n": 10272,
+   "n_fit": {
+    "p50": 28,
+    "p90": 67,
+    "p99": 152,
+    "max": 573,
+    "sum": 363495
+   },
+   "n_base": {
+    "p50": 55,
+    "p90": 129,
+    "p99": 275,
+    "max": 885,
+    "sum": 702305
+   },
+   "n_ms16k": {
+    "p50": 44,
+    "p90": 110,
+    "p99": 250,
+    "max": 1247,
+    "sum": 584166
+   },
+   "fit_over_base": 0.5175742732858231,
+   "fit_over_ms16k": 0.6222460738899559,
+   "median_fit_over_ms16k": 0.6293103448275862
+  },
+  "proof.served": {
+   "n": 180938,
+   "n_fit": {
+    "p50": 10,
+    "p90": 57,
+    "p99": 255,
+    "max": 1960,
+    "sum": 4625540
+   },
+   "n_base": {
+    "p50": 15,
+    "p90": 92,
+    "p99": 421,
+    "max": 3867,
+    "sum": 7443296
+   },
+   "n_ms16k": {
+    "p50": 14,
+    "p90": 77,
+    "p99": 342,
+    "max": 2709,
+    "sum": 6341091
+   },
+   "fit_over_base": 0.6214370622906841,
+   "fit_over_ms16k": 0.7294549155657915,
+   "median_fit_over_ms16k": 0.7419354838709677
+  },
+  "proof.held_served": {
+   "n": 19123,
+   "n_fit": {
+    "p50": 10,
+    "p90": 55,
+    "p99": 232,
+    "max": 1519,
+    "sum": 458038
+   },
+   "n_base": {
+    "p50": 15,
+    "p90": 88,
+    "p99": 385,
+    "max": 2701,
+    "sum": 733619
+   },
+   "n_ms16k": {
+    "p50": 14,
+    "p90": 74,
+    "p99": 312,
+    "max": 2144,
+    "sum": 631360
+   },
+   "fit_over_base": 0.6243540584417797,
+   "fit_over_ms16k": 0.7254783324885961,
+   "median_fit_over_ms16k": 0.7407407407407407
+  }
+ },
+ "n_texts": 546548,
+ "n_encoded": 509068,
+ "tokenizer_id": "4ad1d82c22304ec439e4c9320e1fa1f4f99118fcf82ab3f5774487aa770afaa6",
+ "stage": "fitted",
+ "database_id": "b0e240dc80c9457c0deb95f7c4285680c47981a6ac70d810d11572d57f08f57c",
+ "elapsed_s": 289.4,
+ "argv": [
+  "tools/measure/cst2k_release.py",
+  "measure",
+  "--db",
+  "/data/scmd/scratch/v5e/ml/release",
+  "--artifact",
+  "/data/scmd/tok/cst2k_v1/fit_provisional",
+  "--census",
+  "/data/scmd/tok/cst2k_v1/census",
+  "--fit-text",
+  "/data/scmd/tok/cst2k_v1/fit_text/fit_text.txt",
+  "--out",
+  "/data/scmd/tok/cst2k_v1/measure_provisional",
+  "--workers",
+  "6"
+ ]
+}

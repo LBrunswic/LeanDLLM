@@ -90,27 +90,57 @@ class Alphabet:
         return sorted({c for c in self.char[self.n_special:] if c}) + ([] if NAME_CHAR in self.char else [NAME_CHAR])
 
 
+#: Symbols a piece never shares with a neighbour besides the line breaks: the tactic separators.
+#: `ext; rfl` and `rw [h]; exact h` put a tactic boundary on each side of them.
+ISOLATE_KEYS: Final[tuple[str, ...]] = ("s;", "s<;>")
+#: Symbols that END a piece: what follows `by` is a tactic's first word, so no token may hold `by`
+#: and that word (`(by simp)`, `:= by simp [P]`). `:= by` stays one token: the cut is after `by`.
+CUT_AFTER_KEYS: Final[tuple[str, ...]] = ("sby",)
+
+
+def _chars(alphabet: Alphabet, keys: Sequence[str]) -> str:
+    return "".join(alphabet.char[alphabet.id_of[k]] for k in keys if k in alphabet.id_of)
+
+
+def isolated_chars(alphabet: Alphabet) -> str:
+    return alphabet.layout_chars + _chars(alphabet, ISOLATE_KEYS)
+
+
+def cut_after_chars(alphabet: Alphabet) -> str:
+    return _chars(alphabet, CUT_AFTER_KEYS)
+
+
 def split_pattern(alphabet: Alphabet) -> str:
-    """T2L's pre-tokenizer pattern (TTtool:262-266): a name next to a name, and every line break,
-    is a piece of its own. The HF path stores it as `Split(behavior="isolated")`."""
-    lay = "".join(re.escape(c) for c in alphabet.layout_chars)
-    return f"{NAME_CHAR}(?={NAME_CHAR})|(?<={NAME_CHAR}){NAME_CHAR}" + (f"|[{lay}]" if lay else "")
+    """T2L's pre-tokenizer pattern (TTtool:262-266), isolated: a name next to a name, every line
+    break and every tactic separator is a piece of its own. The HF path stores it as the first
+    `Split(behavior="isolated")` of its pre-tokenizer sequence."""
+    iso = "".join(re.escape(c) for c in isolated_chars(alphabet))
+    return f"{NAME_CHAR}(?={NAME_CHAR})|(?<={NAME_CHAR}){NAME_CHAR}" + (f"|[{iso}]" if iso else "")
 
 
-def pre_tokenize(view: str, layout: frozenset[str]) -> list[str]:
-    """`split_pattern` applied with isolation, in plain Python (the pure path). Equivalent to the
-    regex: a character is cut out on its own if it is a layout character, or a `P` with a `P` on
-    either side; the runs between are pieces."""
+def cut_pattern(alphabet: Alphabet) -> str:
+    """The second split, `merged_with_previous`: a piece ends after each `CUT_AFTER_KEYS` symbol."""
+    cut = "".join(re.escape(c) for c in cut_after_chars(alphabet))
+    return f"[{cut}]" if cut else ""
+
+
+def pre_tokenize(view: str, isolated: frozenset[str], cut_after: frozenset[str] = frozenset()) -> list[str]:
+    """The two splits in plain Python (the pure path), equal to the HF sequence by construction: a
+    character is a piece of its own if it is `isolated`, or a `P` with a `P` on either side; and a
+    piece ends after each `cut_after` character."""
     out: list[str] = []
     start = 0
     n = len(view)
     for i, c in enumerate(view):
-        alone = c in layout or (c == NAME_CHAR and ((i > 0 and view[i - 1] == NAME_CHAR)
-                                                    or (i + 1 < n and view[i + 1] == NAME_CHAR)))
+        alone = c in isolated or (c == NAME_CHAR and ((i > 0 and view[i - 1] == NAME_CHAR)
+                                                      or (i + 1 < n and view[i + 1] == NAME_CHAR)))
         if alone:
             if start < i:
                 out.append(view[start:i])
             out.append(c)
+            start = i + 1
+        elif c in cut_after:
+            out.append(view[start:i + 1])
             start = i + 1
     if start < n:
         out.append(view[start:])
@@ -154,10 +184,16 @@ class Merges:
         return out
 
 
+#: Word classes no row may stand for, whatever its string: a `where`/`let rec` helper's name is a
+#: definition the proof makes (fit.NEVER_WORDS), even where the same string is a row of another class.
+NEVER_ENCODED: Final[frozenset[str]] = frozenset({"auxlocal"})
+
+
 def merge_view(sym: Symbols, alphabet: Alphabet, word_class: Mapping[int, str] | None = None
                ) -> tuple[str, list[int]]:
     """The merge-view string of `sym`, and per character its filler id (`HOLE_ID` for a constant,
-    the row for a local) or -2 for a symbol that is not a name. Refuses a symbol outside the base."""
+    the row for a local) or -2 for a symbol that is not a name. Refuses a symbol outside the base,
+    and a word of a class no row stands for (`NEVER_ENCODED`)."""
     chars: list[str] = []
     fill: list[int] = []
     wc = sym.word_class if word_class is None else word_class
@@ -167,7 +203,7 @@ def merge_view(sym: Symbols, alphabet: Alphabet, word_class: Mapping[int, str] |
             fill.append(HOLE_ID)
             continue
         j = alphabet.id_of.get(k)
-        if j is None:
+        if j is None or wc.get(i) in NEVER_ENCODED:
             raise EncodeRefusal(_missing_reason(k, i, wc), k, wc.get(i, ""))
         chars.append(alphabet.char[j])
         fill.append(j if k[0] == LOCAL else -2)
@@ -189,11 +225,10 @@ def encode_view(view: str, fill: Sequence[int], alphabet: Alphabet, merges: Merg
                 token_id: Mapping[str, int]) -> tuple[list[int], list[str]]:
     """The id stream of a merge view: each token's id, each name's filler after the token that holds
     it (a lone `P` is its filler alone). Also returns the token strings (`P` for a filler)."""
-    layout = frozenset(alphabet.layout_chars)
     ids: list[int] = []
     toks: list[str] = []
     pos = 0
-    for piece in pre_tokenize(view, layout):
+    for piece in pre_tokenize(view, frozenset(isolated_chars(alphabet)), frozenset(cut_after_chars(alphabet))):
         parts = merges.apply(piece) if merges is not None else tuple(piece)
         for t in parts:
             if t != NAME_CHAR:
@@ -205,6 +240,25 @@ def encode_view(view: str, fill: Sequence[int], alphabet: Alphabet, merges: Merg
                     toks.append(NAME_CHAR)
                 pos += 1
     return ids, toks
+
+
+def merge_parts(view: str, alphabet: Alphabet, merges: Merges | None) -> list[str]:
+    """The merge-view tokens of `view` (a lone name is the token `P`): what the HF path's
+    `encode(view).tokens` must equal, token for token (the parity gate)."""
+    out: list[str] = []
+    for piece in pre_tokenize(view, frozenset(isolated_chars(alphabet)), frozenset(cut_after_chars(alphabet))):
+        out.extend(merges.apply(piece) if merges is not None else tuple(piece))
+    return out
+
+
+def unit_ranges(parts: Sequence[str]) -> list[tuple[int, int]]:
+    """Each merge-view token's `[start, end)` in symbol indices: a template's range holds the
+    names that fill it."""
+    out, pos = [], 0
+    for t in parts:
+        out.append((pos, pos + len(t)))
+        pos += len(t)
+    return out
 
 
 def holes_of(ids: Sequence[int], toks: Sequence[str], sym: Symbols) -> list[tuple[int, int]]:

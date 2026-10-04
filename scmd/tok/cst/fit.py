@@ -7,11 +7,11 @@ The base is every symbol the FIT TEXT uses, class by class:
   v5e-mathlibonly), the space and the glue, a layout row per width 0…`MAX_LAYOUT`, and the local
   indices `x₀…x₆₃`, `h₀…h₆₃` (Q11's cap) and `this`;
 - closed classes the fit text samples: every numeral character, every token of the table, and every
-  tactic word, non-reserved keyword, rcases pattern word, configuration option and simp-set name the
-  fit text uses (a rare one stays a row: Q20's default; a character fallback would spell syntax);
+  tactic word, non-reserved keyword, rcases pattern word and configuration option the fit text uses
+  (a rare one stays a row: Q20's default; a character fallback would spell syntax);
 - OPEN classes, which name things rather than being Lean's syntax: universe names, named
-  arguments' labels, field and alternative labels, goal tags and notation words the table does not
-  hold, and the render pass's machine locals. D6 makes them "a declared label vocabulary": a word of
+  arguments' labels, field and alternative labels, goal tags, notation words the table does not
+  hold, namespaces an `open` names, simp-set names, and the render pass's machine locals. D6 makes them "a declared label vocabulary": a word of
   these classes is a row when at least `word_floor` fit texts use it, and a text using one that is
   not is refused (`undeclared_word`), never spelled. A `where` helper's name (`auxlocal`) is never
   a row: it names a definition the proof itself makes, which only a rename could make canonical.
@@ -31,10 +31,11 @@ from __future__ import annotations
 import hashlib
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import Any, Final, Iterable, Mapping
+from typing import Any, Final, Iterable, Mapping, Sequence
 
 from scmd.common.schemas import SPECIAL_TOKENS
-from scmd.tok.cst.encode import MAX_TOKEN_LENGTH, NAME_CHAR, Alphabet, split_pattern
+from scmd.tok.cst.encode import (CUT_AFTER_KEYS, ISOLATE_KEYS, MAX_TOKEN_LENGTH, NAME_CHAR, Alphabet,
+                                 cut_pattern, split_pattern)
 from scmd.tok.cst.symbols import (AUXLOCAL, CANONICAL_LOCAL, CASE, GLUE, KEYWORD, LABEL, LAYOUT,
                                   LOCAL, LOCAL_CAP, MAX_LAYOUT, NAMED_ARG, NAMESPACE, NOTATION,
                                   NUMERAL, OPTION, PATTERN, SIMPSET, SPACE, SPECIAL_LOCALS, SYNTAX,
@@ -43,8 +44,11 @@ from scmd.tok.cst.symbols import (AUXLOCAL, CANONICAL_LOCAL, CASE, GLUE, KEYWORD
 SELF_KEY: Final[str] = "⟨self⟩"
 AMBIENT: Final[str] = "a"
 
-CLOSED_WORDS: Final[tuple[str, ...]] = (TACTIC, KEYWORD, PATTERN, OPTION, SIMPSET)
-OPEN_WORDS: Final[tuple[str, ...]] = (UNIVERSE, NAMED_ARG, LABEL, CASE, NOTATION, NAMESPACE)
+CLOSED_WORDS: Final[tuple[str, ...]] = (TACTIC, KEYWORD, PATTERN, OPTION)
+#: A simp-set name is open: a name in a simp list that no reference explains is a simp set or a
+#: simproc only by elimination, and the rare ones (`sqrt`, `im_eq_zero` on the 4A release) are the
+#: database's unrecorded references, not simp sets.
+OPEN_WORDS: Final[tuple[str, ...]] = (UNIVERSE, NAMED_ARG, LABEL, CASE, NOTATION, NAMESPACE, SIMPSET)
 NEVER_WORDS: Final[tuple[str, ...]] = (AUXLOCAL,)
 
 
@@ -152,7 +156,10 @@ def fit_merges(views: Iterable[str], alphabet: Alphabet, n_merges: int) -> Any:
     from tokenizers import Regex, Tokenizer, models, pre_tokenizers, trainers
     alpha = alphabet.merge_alphabet()
     tok = Tokenizer(models.BPE(unk_token=None))
-    tok.pre_tokenizer = pre_tokenizers.Split(pattern=Regex(split_pattern(alphabet)), behavior="isolated")
+    steps = [pre_tokenizers.Split(pattern=Regex(split_pattern(alphabet)), behavior="isolated")]
+    if cut_pattern(alphabet):
+        steps.append(pre_tokenizers.Split(pattern=Regex(cut_pattern(alphabet)), behavior="merged_with_previous"))
+    tok.pre_tokenizer = pre_tokenizers.Sequence(steps)
     trainer = trainers.BpeTrainer(vocab_size=len(alpha) + n_merges, initial_alphabet=alpha,
                                   min_frequency=2, max_token_length=MAX_TOKEN_LENGTH,
                                   show_progress=False, special_tokens=[])
@@ -176,7 +183,8 @@ FIT_TEXT_STRIPPER: Final[str] = (
 
 
 def fit_artifact(fit_text: str | Path, base_dir: str | Path, out_dir: str | Path, *,
-                 population: Mapping[str, Any], comment_free_checked: int) -> dict[str, Any]:
+                 population: Mapping[str, Any], comment_free_checked: int,
+                 n_merges: int | None = None) -> dict[str, Any]:
     """Fit the merges on `fit_text` (merge views, one text per line) over the base in `base_dir`,
     and write the fitted artifact to `out_dir`: the base's `symbols.json` and `tokens.json`, the
     HF `tokenizer.json`, and a card with the `fit_text` record (Article 13), V, the merge count,
@@ -188,10 +196,15 @@ def fit_artifact(fit_text: str | Path, base_dir: str | Path, out_dir: str | Path
     from scmd.tok.cst.tokenizer import (SYMBOLS_FILE, TOKENS_FILE, Cst2k, tokenizer_id_of, v_rule)
     base_dir, out_dir = Path(base_dir), Path(out_dir)
     base = Cst2k.base(base_dir)
-    V = v_rule(len(base.alphabet))
-    n_merges = V - len(base.alphabet)
+    if n_merges is None:                        # the pre-registered rule
+        V = v_rule(len(base.alphabet))
+        n_merges = V - len(base.alphabet)
+        rule = "v_rule"
+    else:                                       # an experiment (Q19's ladder), or a test
+        V = len(base.alphabet) + n_merges
+        rule = "n_merges given"
     if n_merges <= 0:
-        raise ValueError(f"the base has {len(base.alphabet)} rows; the V rule gives {V}")
+        raise ValueError(f"the base has {len(base.alphabet)} rows; V = {V} leaves no merges")
     sha, n_texts = text_sha256(_lines(fit_text))
     tok = fit_merges(_lines(fit_text), base.alphabet, n_merges)
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -206,13 +219,18 @@ def fit_artifact(fit_text: str | Path, base_dir: str | Path, out_dir: str | Path
     card.update({
         "stage": "fitted",
         "base_tokenizer_id": base_card.get("tokenizer_id"),
-        "V": V, "n_merges": n_merges,
+        "V": V, "n_merges": n_merges, "V_from": rule,
         "fit_text": {"comments": "stripped", "stripper": FIT_TEXT_STRIPPER, "sha256": sha,
                      "n_texts": n_texts, "comment_free_checked": comment_free_checked,
                      "unit": "one merge view per line, UTF-8, '\\n' after each"},
         "fit_population": dict(population),
         "recipe": {"library": "tokenizers", "model": "BPE(unk_token=None)", "min_frequency": 2,
-                   "max_token_length": 16, "pre_tokenizer": "Split(T2L, isolated)",
+                   "max_token_length": 16,
+                   "pre_tokenizer": {"isolated": "a name next to a name, each layout symbol, and "
+                                                 + ", ".join(k[1:] for k in ISOLATE_KEYS),
+                                     "cut_after": [k[1:] for k in CUT_AFTER_KEYS],
+                                     "why": "T2L (TT:26-31), plus the tactic boundaries span "
+                                            "alignment needs (note §5)"},
                    "initial_alphabet": "every base character and P"},
         "templates": {"n": sum(1 for a in arity if a), "by_arity": {str(k): arity.count(k) for k in sorted(set(arity))},
                       "arity_of_merge_ids": "the k-th merge is id len(base)+k; its arity is its count of P"},
@@ -243,5 +261,36 @@ def text_sha256(views: Iterable[str]) -> tuple[str, int]:
     return h.hexdigest(), n
 
 
+def main(argv: Sequence[str] | None = None) -> int:
+    """`python -m scmd.tok.cst.fit --fit-text F --base DIR --out DIR`: the merges, fit on a fit text.
+
+    The fit text is the view's train split at the curriculum endpoint, one merge view per line
+    (`Cst2k.merge_view` of each served text: targets, slot views, proofs). Beside it, `F` with the
+    suffix `.json` says what it is: `{"comment_free_checked": n, "population": {...}}`, where `n` is
+    how many of its source texts `scmd.data.compliance.comment_spans` found comment-free (all of
+    them, or Article 13 refuses the fit)."""
+    import argparse
+    import json
+    ap = argparse.ArgumentParser(description=main.__doc__)
+    ap.add_argument("--fit-text", required=True)
+    ap.add_argument("--base", required=True)
+    ap.add_argument("--out", required=True)
+    ap.add_argument("--merges", type=int, default=None, help="an experiment's merge count; default: the V rule")
+    a = ap.parse_args(argv)
+    meta = json.loads(Path(a.fit_text).with_suffix(".json").read_text(encoding="utf-8"))
+    n_checked = int(meta.get("comment_free_checked", 0))
+    _sha, n = text_sha256(_lines(a.fit_text))
+    if n_checked != n:
+        raise SystemExit(f"{n_checked} of {n} fit texts checked comment-free: Article 13 refuses the fit")
+    card = fit_artifact(a.fit_text, a.base, a.out, population=meta.get("population", {}),
+                        comment_free_checked=n_checked, n_merges=a.merges)
+    print(json.dumps({k: card[k] for k in ("tokenizer_id", "V", "n_merges", "templates")}, indent=1))
+    return 0
+
+
 __all__ = ["BaseRule", "Census", "base_symbols", "class_counts", "fit_merges", "fit_artifact",
            "text_sha256", "canonical_locals", "SELF_KEY", "NAME_CHAR", "FIT_TEXT_STRIPPER"]
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
