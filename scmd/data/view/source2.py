@@ -13,7 +13,10 @@ one the database lacks, unless the configuration names the weaker source it acce
 use of a weaker source is then counted (`Fallbacks`), never silent:
 - `eqns` (Phase B): every definition the rows use has equation lemmas (some `generated`). Without it,
   the realized equations of `relations/equations.jsonl` are what a shown definition carries
-  (`realized_equations_only`), and a shown definition without any is counted.
+  (`realized_equations_only`), and a shown definition without any is counted. From scmd-bench
+  `248efc6` a definition the `eqns` stage asked about also records, on its constant, the lemmas Lean
+  answered with (`eqns`, in Lean's order, whatever their names: `irreducible_def`'s
+  `Complex.exp_def`), and those are its equations (`defining_equations`).
 - `structures` (Phase B, `relations/structures.jsonl`; `ctors` on each inductive): without it, a
   structure's constructors are the constants of kind `ctor` whose type CONCLUDES in that inductive
   (read off the DAG: the head of the type after its leading `∀`s), in const-id order rather than
@@ -121,8 +124,12 @@ class Constants:
         self.lparams: list[tuple[int, ...]] = []
         uid = bytearray()
         self.ctors: dict[int, list[int]] = {}
+        #: Phase B (scmd-bench 248efc6): the equation lemmas Lean answered with, per definition asked
+        self.eqns: dict[int, list[int]] = {}
         self.generated: set[int] = set()
         self.has_ctors_field = False
+        self.has_eqns_field = False
+        flags2 = bytearray()
         kc = {k: i for i, k in enumerate(KINDS)}
         rc = {r: i for i, r in enumerate(DB_ROLES)}
         with open(path, encoding="utf-8") as fh:
@@ -137,6 +144,8 @@ class Constants:
                              | (o["is_internal"] << 3) | (o["is_reserved"] << 4)
                              | (o["is_prop_type"] << 5) | (bool(o.get("generated")) << 6)
                              | (o.get("private", False) << 7))
+                flags2.append((bool(o.get("is_matcher")) << 0) | (bool(o.get("is_no_confusion")) << 1)
+                              | (bool(o.get("is_aux_recursor")) << 2))
                 type_root.append(-1 if o["type"] is None else o["type"])
                 name.append(o["name"])
                 m = o["module"]
@@ -157,9 +166,14 @@ class Constants:
                     self.has_ctors_field = True
                     if o["ctors"]:
                         self.ctors[i] = list(o["ctors"])
+                if "eqns" in o:
+                    self.has_eqns_field = True
+                    if o["eqns"]:
+                        self.eqns[i] = [int(x) for x in o["eqns"]]
                 if o.get("generated"):
                     self.generated.add(i)
         self.n = len(kind)
+        self.flags2 = np.frombuffer(bytes(flags2), dtype=np.uint8)
         self.kind = np.frombuffer(bytes(kind), dtype=np.uint8)
         self.role = np.frombuffer(bytes(role), dtype=np.uint8)
         self.flags = np.frombuffer(bytes(flags), dtype=np.uint8)
@@ -188,6 +202,18 @@ class Constants:
 
     def kind_of(self, c: int) -> str:
         return KINDS[int(self.kind[c])]
+
+    def showable_definition(self, c: int) -> bool:
+        """A definition a reader could be shown, as scmd-bench's `eqns` stage asks and its reader's
+        `referenced_definitions_have_equations` counts (`248efc6`): kind `def`, and not an internal
+        detail, a matcher, a no-confusion, a reserved name or an auxiliary recursor."""
+        return (self.kind_of(c) == "def" and not (self.flag(c, 3) or self.flag(c, 4))
+                and not int(self.flags2[c]) & 0b111)
+
+    def asks_equations(self, c: int) -> bool:
+        """D4's population: a showable definition whose role is `definition` (not a Prop-typed
+        `def` such as `rfl`, whose role is `premise`), as the reader's equations check reads it."""
+        return self.showable_definition(c) and self.db_role(c) == "definition"
 
     def db_role(self, c: int) -> str:
         return DB_ROLES[int(self.role[c])]
@@ -318,8 +344,13 @@ class Scmdb5Layer:
         return self._equations
 
     def defining_equations(self, c: int) -> list[int]:
-        """Row 12(i)'s equations of a definition: its `eq_<n>` lemmas in order of n, else `eq_def`,
-        else `eq_unfold`."""
+        """Row 12(i)'s equations of a definition. From Phase B (scmd-bench `248efc6`, FORMAT.md
+        point 10): the lemmas Lean answered with, as the definition's own `eqns` records them, in
+        Lean's order and whatever their names. Without an `eqns` record: the name rule over
+        `relations/equations.jsonl`, its `eq_<n>` lemmas in order of n, else `eq_def`, else `eq_unfold`."""
+        own = self.consts.eqns.get(int(c))
+        if own:
+            return list(own)
         lem = self.equations.get(int(c), [])
         if not lem:
             return []

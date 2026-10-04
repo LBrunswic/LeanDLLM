@@ -1,9 +1,9 @@
 {
   "_what": "scmd-bench's one-file database reader, vendored byte for byte. Never edit the copy: re-vendor it from a new commit and move this pin in the same commit.",
   "upstream": "scmd-bench",
-  "repo": "/data/git/scmd-bench.git",
-  "branch": "v5e/builder",
-  "commit": "45a808469274457aee26e64773c54e9563e822eb",
+  "repo": "/home/maxbrain/scmd-bench-v5e",
+  "branch": "v5e/lean-batch",
+  "commit": "248efc677e6fb8dc20ef42e47118adf5cfb637df",
   "path": "reader/scmdb_reader.py",
-  "sha256": "9d3efe50c69fe6b4070a748aba71fd92c7e669b5644e0fec0d5fdd6df0e31e9a"
+  "sha256": "2d9921438f96b0ddfd1a69951edd3d71de54f8a5bb9c76ff108e619a7e4c04d3"
 }

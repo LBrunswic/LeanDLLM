@@ -249,3 +249,25 @@ def test_the_novel_premises_bound_is_an_effect_size():
     st = doc["stats"]
     assert st["novel_premises_auc_deviation"] == round(abs(st["novel_premises_auc"] - 0.5), 6)
     assert st["novel_premises_passes"] == (st["novel_premises_auc_deviation"] <= 0.05)
+
+
+def test_a_view_whose_rows_another_view_holds_takes_that_views_sides():
+    """One database, one split: a tokenizer that refuses a family whole must not move the held-out
+    families. Assigned on its own rows, the subset view holds out other families; restricted, it
+    keeps the reference's side for every row, and a row the reference lacks is refused."""
+    rows = _rows()
+    ref = S.assign(rows, seed=1, frac_file=0.2, frac_novel=0.2)
+    held = set(ref["held_out_families"])
+    # the subset drops every row of the first held-out family
+    first = sorted(held)[0]
+    sub = [r for r in rows if S.family_of(r["module"]) != first]
+    own = S.assign(sub, seed=1, frac_file=0.2, frac_novel=0.2)
+    moved = [r["c"] for r in sub if own["assignment_by_id"][str(r["c"])]["file"]
+             != ref["assignment_by_id"][str(r["c"])]["file"]]
+    assert moved, "the subset's own assignment should move some row (the fixture is built for it)"
+    got = S.restrict(ref, sub, source="ref")
+    assert all(got["assignment_by_id"][str(r["c"])] == ref["assignment_by_id"][str(r["c"])] for r in sub)
+    assert got["stats"]["n_rows"] == len(sub) and got["stats"]["reference_n_rows"] == len(rows)
+    assert got["assigned_on"] == "ref" and S.audit(sub, got)["v5e.cross_split_alpha_twins"] == 0
+    with pytest.raises(ValueError, match="no side"):
+        S.restrict(ref, rows + [dict(rows[0], c=999)], source="ref")

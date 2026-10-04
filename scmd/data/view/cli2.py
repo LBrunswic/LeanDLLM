@@ -224,11 +224,19 @@ def cmd_splits(args) -> int:
     sp = spec.splits
     shard = Shard2(args.view)
     rows = S.split_rows(shard)
-    frozen = S.frozen_names(REPO / sp.get("frozen", "tests/fixtures/eval_populations.json"),
-                            exclude=tuple(sp.get("frozen_exclude", ("train400",))))
-    doc = S.assign(rows, seed=int(sp.get("seed", 20261004)), frac_file=float(sp.get("file_frac", 0.05)),
-                   frac_novel=float(sp.get("novel_frac", 0.05)), frozen=frozen,
-                   novel_auc_max=float(sp.get("novel_auc_max", 0.05)))
+    if args.reuse:
+        # the reference view's sides (`splits2.restrict`): one database, one split
+        ref = json.loads(Path(args.reuse).read_text(encoding="utf-8"))
+        ref_man = json.loads((Path(args.reuse).parent / "manifest.json").read_text(encoding="utf-8"))
+        if ref_man["view"]["database_id"] != shard.manifest["view"]["database_id"]:
+            raise SystemExit(f"{args.reuse} splits another database")
+        doc = S.restrict(ref, rows, source=f"{ref_man['view']['name']} {ref_man['view']['view_id']}")
+    else:
+        frozen = S.frozen_names(REPO / sp.get("frozen", "tests/fixtures/eval_populations.json"),
+                                exclude=tuple(sp.get("frozen_exclude", ("train400",))))
+        doc = S.assign(rows, seed=int(sp.get("seed", 20261004)), frac_file=float(sp.get("file_frac", 0.05)),
+                       frac_novel=float(sp.get("novel_frac", 0.05)), frozen=frozen,
+                       novel_auc_max=float(sp.get("novel_auc_max", 0.05)))
     S.write(args.view, doc)
     doc["audit"] = S.audit(rows, doc)
     S.write(args.view, doc)
@@ -303,6 +311,8 @@ def main(argv=None) -> int:
     s = sub.add_parser("splits")
     s.add_argument("--spec", required=True)
     s.add_argument("--view", required=True)
+    s.add_argument("--reuse", default=None,
+                   help="another view's splits.json (same database, a superset of this view's rows): take its sides")
     s.set_defaults(func=cmd_splits)
     c = sub.add_parser("cores")
     c.add_argument("--view", required=True)

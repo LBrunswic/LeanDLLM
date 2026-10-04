@@ -159,6 +159,34 @@ def write(shard_dir: str | Path, doc: Mapping[str, Any]) -> Path:
     return p
 
 
+def restrict(doc: Mapping[str, Any], rows: Sequence[Mapping[str, Any]], *, source: str) -> dict[str, Any]:
+    """Another view's assignment, restricted to `rows`: a split is the database's, not a tokenizer's.
+
+    Two views of one database differ only in the rows their tokenizers refuse (cst2k's base cuts what
+    it cannot symbolise, which the stand-in serves). Assigned per view, `file` would hold out the
+    first 5% of the families PRESENT, so one family refused whole would shift which families are
+    test, and a row test-side in one view could be train-side, and so in the fit text, in another.
+    So a view whose rows are a subset of a reference view's takes the reference's sides. Every row
+    must have one, or this raises; the statistics are recounted over `rows`; `held_out_*` and the
+    novel-premises effect size stay the reference's, which drew them."""
+    side = doc["assignment_by_id"]
+    missing = [int(r["c"]) for r in rows if str(int(r["c"])) not in side]
+    if missing:
+        raise ValueError(f"{len(missing)} rows have no side in {source} (first: {missing[:5]}): "
+                         "the reference view must hold every row of this one")
+    ids = [int(r["c"]) for r in rows]
+    out = {k: v for k, v in doc.items() if k not in ("assignment_by_id", "audit", "stats")}
+    out["assignment_by_id"] = {str(c): dict(side[str(c)]) for c in ids}
+    out["assigned_on"] = source
+    st = dict(doc["stats"])
+    st.update({"n_rows": len(ids),
+               "test_rows": {s: sum(1 for c in ids if side[str(c)][s] == "test") for s in SPLITS},
+               "train_rows": sum(1 for c in ids if all(side[str(c)][s] == "train" for s in SPLITS)),
+               "reference_n_rows": doc["stats"]["n_rows"]})
+    out["stats"] = st
+    return out
+
+
 def train_rows(doc: Mapping[str, Any], shard, split_names: Sequence[str]) -> list[int]:
     side = doc["assignment_by_id"]
     return [i for i, c in enumerate(shard.const.tolist()) if all(side[str(c)][s] == "train" for s in split_names)]

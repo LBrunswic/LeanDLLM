@@ -261,8 +261,49 @@ What the table shows:
 
 ### 3.2 The build on cst2k's base, and the fit text
 
-In progress at this commit: `/data/scmd/scratch/v5e/view/v5e-ml-4a-cst2k`. Its figures follow in
-the next commit.
+Not completed on 4A. The build was stopped at 170,000 of 254,161 rows when the view moved to Phase B
+(§3.3), and its fit text is Phase B's. At 170,000 rows it had emitted 70,571 and refused, by reason:
+- `status:not_written` 49,834; `tokenizer:term_family_unsupported` 23,869; `gold_unencodable` 21,680;
+- `tokenizer:undeclared_word` 1,912; `status:refused` 1,041; `tokenizer:noncanonical_local` 512;
+- `tokenizer:unresolved_identifier` 247; `spelled_outside_reference` 139; `tokenizer:unseen_token` 73;
+- `status:elab_failed` 61; `duplicate` 45; `tokenizer:span_misaligned` 7;
+  `tokenizer:literal_unsupported` 6; `tokenizer:unseen_local` 2; `w_over_k_max` 1.
+
+(`logs/build-cst2k.log`, `logs/measure2_4a.log`.)
+
+### 3.3 The Phase B release
+
+The coordinator moved the view to Phase B on 2026-10-04 (about 18:50Z): **build 4**,
+`/data/scmd/scratch/v5e/ml/release-b4`, `43fd01bc…`. It is provisional: **build 5** (scmd-bench
+v5e/lean-batch `248efc6`) supersedes it, and the `[S43e]` figures pin build 5. The 4A cst2k build was
+stopped at 170,000 of 254,161 rows, and the retrieval-hard re-run on 4A was dropped with it.
+
+What changed in the code to read Phase B, with no weaker source:
+- **The reader** is scmd-bench `248efc6` (v5e/lean-batch, the local tree `~/scmd-bench-v5e`), which
+  reads 4A, build 4 and build 5. It moves to v5e/builder once build 5 is pushed there.
+- **A definition's equations are its own `eqns` record when it has one** (build 5: the lemmas Lean
+  answered with, in Lean's order, whatever their names, such as `irreducible_def`'s
+  `Complex.exp_def`). Otherwise the name rule over `relations/equations.jsonl` applies, as on 4A and
+  build 4.
+- **D4's population is the reader's.** `v5e.db_referenced_definitions_with_equations_frac` now counts
+  the showable definitions any row references, any side, plus one step down. These are the
+  definitions the database's `eqns` stage asks Lean about: kind `def`, role `definition`, and not
+  internal, a matcher, a no-confusion, reserved or an auxiliary recursor. This is the gate's
+  "31,091 of 31,096". `v5e.shown_definitions_with_equations_frac` counts the shown slots in that
+  population, and every slot of role `definition` is reported beside it. The 4A figures above used
+  the statement-side reading, and that reading stays in the audit as
+  `db_statement_referenced_definitions_with_equations_frac`.
+- **A split is the database's.** `cli2 splits --reuse <view>/splits.json` gives a view the sides of a
+  reference view whose rows it holds. Without that, cst2k's refusals would shift which families
+  `file` holds out, and a row could be test in one view and in the fit text of another.
+- **The known gap the coordinator named:** 20 category-theory rows are refused by the kernel-type
+  check, because the injected header comes back beta-reduced. They are `refused`, so no view serves
+  them; the audit counts refused rows by verdict (`db_refused_rows_by_check`).
+
+The measure-tier tests build 1,500 rows of each release, and they pass on both. On Phase B, no
+fallback is accepted or used, the constructors come in declaration order, and a slot carries
+equations exactly when its definition has some. cst2k's base builds the Phase B rows, and its fit
+text goes through `scmd.tok.cst.fit`.
 
 ## 4. The tokenizer: what the view calls, and what cst2k still owes
 

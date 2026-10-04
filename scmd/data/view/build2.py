@@ -332,6 +332,9 @@ class ViewBuilder2:
             comp |= 1 if marker == EQN else 2
         # what the slot CARRIES (bit 0 equations, bit 1 constructors), not what the database holds
         st["definitions_with_equations"] += bool(comp & 1)
+        if self.k.asks_equations(c):          # D4's population (the reader's equations check)
+            st["definitions_asked"] += 1
+            st["definitions_asked_with_equations"] += bool(comp & 1)
         st["inductives_with_ctors"] += bool(comp & 2)
         return UniverseRec(c, array("i", stream), array("i", hole_c), role, own[2], ncomp, comp,
                            array("i", self.d1(c)), array("i", self.k.type_refs(c).tolist()),

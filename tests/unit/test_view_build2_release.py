@@ -1,10 +1,13 @@
-"""The v5e view built end to end on the v5e-mathlibonly 4A release (measure tier: it reads /data).
+"""The v5e view built end to end on two v5e-mathlibonly releases (measure tier: it reads /data): the
+4A release, read through the named weaker sources for the three features it lacks, and the Phase B
+release, which has them (build 4, `43fd01bc…`; the `[S43e]` measurement pins build 5).
 
-The first 1,500 database rows are built into a `scmd-view/2` shard with the cst2k stand-in, and the
-`[S43e]` invariants are re-derived on what was written: the accounting closes (Article 7); every
-target and every slot segment is its statement of record (identity: a print family decodes to its
-faithful print byte for byte, a term family parses back to `dag/alpha.b16`); and assembled in each of
-the three D7 arms, every batch meets the model's contract and the proof's write-set is in BASE ∪ core.
+The first 1,500 database rows of each are built into a `scmd-view/2` shard with the cst2k stand-in,
+and the `[S43e]` invariants are re-derived on what was written: the accounting closes (Article 7);
+every target and every slot segment is its statement of record (identity: a print family decodes to
+its faithful print byte for byte, a term family parses back to `dag/alpha.b16`); and assembled in each
+of the three D7 arms, every batch meets the model's contract and the proof's write-set is in BASE ∪
+core. cst2k's base builds the Phase B release.
 """
 from __future__ import annotations
 
@@ -15,34 +18,53 @@ import pytest
 
 pytestmark = pytest.mark.measure
 
-REL = Path(os.environ.get("SCMD_V5E_RELEASE", "/data/scmd/scratch/v5e/ml/release"))
-DB = "b0e240dc80c9457c0deb95f7c4285680c47981a6ac70d810d11572d57f08f57c"
-SPEC = Path(__file__).resolve().parents[2] / "config" / "views" / "v5e-mathlibonly-4a.toml"
+VIEWS = Path(__file__).resolve().parents[2] / "config" / "views"
+#: release: (its directory, its pinned database_id, the stand-in spec, the cst2k spec)
+RELEASES = {
+    "4a": (Path(os.environ.get("SCMD_V5E_RELEASE", "/data/scmd/scratch/v5e/ml/release")),
+           "b0e240dc80c9457c0deb95f7c4285680c47981a6ac70d810d11572d57f08f57c",
+           "v5e-mathlibonly-4a.toml", "v5e-mathlibonly-4a-cst2k.toml"),
+    "phase_b": (Path(os.environ.get("SCMD_V5E_PHASEB_RELEASE", "/data/scmd/scratch/v5e/ml/release-b4")),
+                "43fd01bc11bb4d16f9700c4c3c82f4672d7af1f5b6123a2a0063c00df77ea1d7",
+                "v5e-mathlibonly-b4.toml", "v5e-mathlibonly-b4-cst2k.toml"),
+}
+PHASE_B = ("eqns", "structures", "row_check_kernel")
 
 
-@pytest.fixture(scope="module")
-def built(tmp_path_factory):
-    if not (REL / "MANIFEST.json").is_file():
-        pytest.fail(f"{REL} is absent: the measure tier runs where the v5e release is")
+def _build(tmp_path_factory, release: str, cst2k: bool):
+    rel, db, spec_name, cst_name = RELEASES[release]
+    if not (rel / "MANIFEST.json").is_file():
+        pytest.fail(f"{rel} is absent: the measure tier runs where the v5e release is")
     from scmd.data.view.build2 import ViewBuilder2
+    from scmd.data.view.cli2 import load_tokenizer
     from scmd.data.view.shard2 import Shard2
     from scmd.data.view.source2 import Scmdb5Layer
     from scmd.data.view.spec2 import ViewSpec2
-    from scmd.data.view.standin import StandinTokenizer
-    spec = ViewSpec2.load(SPEC)
-    layer = Scmdb5Layer(REL, expect_database_id=DB)
-    out = tmp_path_factory.mktemp("v5e") / "view"
-    man = ViewBuilder2(layer, spec, StandinTokenizer.base(), log=lambda *a: None).build(out, limit=1500)
+    spec = ViewSpec2.load(VIEWS / (cst_name if cst2k else spec_name))
+    layer = Scmdb5Layer(rel, expect_database_id=db)
+    out = tmp_path_factory.mktemp(f"v5e_{release}{'_cst' if cst2k else ''}") / "view"
+    man = ViewBuilder2(layer, spec, load_tokenizer(spec), log=lambda *a: None).build(out, limit=1500)
     return spec, layer, Shard2(out, verify=True), man
 
 
-def test_the_accounting_closes_and_the_4a_release_is_read_through_named_fallbacks(built):
+@pytest.fixture(scope="module", params=sorted(RELEASES))
+def built(request, tmp_path_factory):
+    return _build(tmp_path_factory, request.param, cst2k=False)
+
+
+def test_the_accounting_closes_and_each_missing_feature_is_a_named_fallback(built):
+    """Article 7 closes. The 4A release lacks Phase B's three features and is read through the
+    weaker source the spec accepts for each, every use counted; the Phase B release accepts none."""
     spec, layer, shard, man = built
     st = man["stats"]
     assert st["n_rows"] == 1500 and st["identity"]
     assert st["n_emitted"] == len(shard) > 500
-    assert set(man["fallbacks"]["accepted"]) == {"eqns", "structures", "row_check_kernel"}
-    assert man["fallbacks"]["uses"].get("row_check_kernel", 0) == st["families"].get("term", 0)
+    if all(f in layer.features for f in PHASE_B):
+        assert man["fallbacks"] == {"accepted": {}, "uses": {}}
+        assert not spec.raw["database"].get("fallbacks")
+    else:
+        assert set(man["fallbacks"]["accepted"]) == set(PHASE_B)
+        assert man["fallbacks"]["uses"].get("row_check_kernel", 0) == st["families"].get("term", 0)
 
 
 def test_every_target_and_slot_segment_is_its_statement_of_record(built):
@@ -145,44 +167,49 @@ def test_a_gold_proof_decodes_to_the_database_text_with_each_reference_written_b
     assert n > 50
 
 
-def test_companions_are_a_definitions_numbered_equations_and_an_inductives_constructors(built):
-    """D4 on 4A's weaker sources: `defining_equations` is `eq_<n>` in order of n, else `eq_def`, else
-    `eq_unfold`; a constructor list (ctor kind, the type concluding in the inductive) holds only
-    `ctor`-kind constants whose type ends in that inductive."""
+def test_companions_are_a_definitions_equations_and_an_inductives_constructors(built):
+    """D4. A definition's equations are its own `eqns` record when the database has one (Phase B,
+    scmd-bench 248efc6: Lean's answer, whatever the names), else the name rule: `eq_<n>` in order of
+    n, else `eq_def`, else `eq_unfold`. An inductive's constructors are the database's `ctors`
+    (Phase B, declaration order), else the `ctor`-kind constants whose type concludes in it. A
+    universe slot carries equations exactly when its definition has some."""
+    from scmd.data.view import roles as RL
     spec, layer, shard, man = built
     k = layer.consts
     n = 0
     for d in list(layer.equations)[:300]:
         got = layer.defining_equations(d)
-        last = [str(layer.parts(x)[-1][1]) for x in got]
-        if last and last[0].startswith("eq_") and last[0][3:].isdigit():
-            nums = [int(x[3:]) for x in last]
-            assert nums == sorted(nums) and all(x.startswith("eq_") for x in last)
+        if k.eqns.get(d):
+            assert got == k.eqns[d]
         else:
-            assert last in ([], ["eq_def"], ["eq_unfold"]), last
+            last = [str(layer.parts(x)[-1][1]) for x in got]
+            if last and last[0].startswith("eq_") and last[0][3:].isdigit():
+                nums = [int(x[3:]) for x in last]
+                assert nums == sorted(nums) and all(x.startswith("eq_") for x in last)
+            else:
+                assert last in ([], ["eq_def"], ["eq_unfold"]), last
         n += bool(got)
     assert n > 200
     by_name = layer.by_display()
     assert [layer.name(c) for c in layer.ctors(by_name["Prod"])] == ["Prod.mk"]
-    assert sorted(layer.name(c) for c in layer.ctors(by_name["Nat"])) == ["Nat.succ", "Nat.zero"]
-    assert sorted(layer.name(c) for c in layer.ctors(by_name["Or"])) == ["Or.inl", "Or.inr"]
+    nat, orr = [layer.name(c) for c in layer.ctors(by_name["Nat"])], [layer.name(c) for c in layer.ctors(by_name["Or"])]
+    if k.has_ctors_field:
+        assert (nat, orr) == (["Nat.zero", "Nat.succ"], ["Or.inl", "Or.inr"])   # declaration order
+    else:
+        assert (sorted(nat), sorted(orr)) == (["Nat.succ", "Nat.zero"], ["Or.inl", "Or.inr"])
+    m = 0
+    for j, c in enumerate(shard.u_ids.tolist()):
+        if int(shard.u_role[j]) == RL.DEFINITION:
+            assert bool(int(shard.u_comp[j]) & 1) == bool(layer.defining_equations(c)), layer.name(c)
+            m += 1
+    assert m > 100
 
 
 @pytest.fixture(scope="module")
 def built_cst(tmp_path_factory):
-    """The same 1,500 rows through cst2k's base (`Cst2k.base()`), as `cli2 build` loads it."""
-    if not (REL / "MANIFEST.json").is_file():
-        pytest.fail(f"{REL} is absent: the measure tier runs where the v5e release is")
-    from scmd.data.view.build2 import ViewBuilder2
-    from scmd.data.view.cli2 import load_tokenizer
-    from scmd.data.view.shard2 import Shard2
-    from scmd.data.view.source2 import Scmdb5Layer
-    from scmd.data.view.spec2 import ViewSpec2
-    spec = ViewSpec2.load(SPEC.parent / "v5e-mathlibonly-4a-cst2k.toml")
-    layer = Scmdb5Layer(REL, expect_database_id=DB)
-    out = tmp_path_factory.mktemp("v5e_cst") / "view"
-    man = ViewBuilder2(layer, spec, load_tokenizer(spec), log=lambda *a: None).build(out, limit=1500)
-    return spec, layer, Shard2(out, verify=True), man
+    """The Phase B release's first 1,500 rows through cst2k's base (`Cst2k.base()`), as `cli2 build`
+    loads it."""
+    return _build(tmp_path_factory, "phase_b", cst2k=True)
 
 
 def test_cst2k_base_builds_the_print_family_and_names_every_refusal(built_cst):

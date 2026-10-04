@@ -22,6 +22,8 @@ TAGS = ("bvar", "sort", "const", "app", "lam", "pi", "let", "nat", "str", "mdata
 BINDERS = ("default", "implicit", "strictImplicit", "instImplicit")
 KIDS = {3: (0, 1), 4: (2, 3), 5: (2, 3), 6: (1, 2, 3), 9: (1,), 10: (2,)}
 PREMISE_RULES = ("v1", "v2", "v3")
+#: corpus v5e (D10): a print or a row check is faithful iff it reads back as the stored term itself
+IDENTITY = ("exact", "alpha", "alpha_univ")
 _EQN_SUFFIX = re.compile(r"eq_[0-9_]*\Z|eq_def\Z|eq_unfold\Z")   # premise rule v3: an equation lemma's last component
 ROLES = ("instance", "projection", "premise", "axiom", "constructor", "recursor", "class",
          "inductive", "quot", "definition")
@@ -706,8 +708,9 @@ class Database:
     def _eqn_parents(self) -> list:
         """For each constant, the declaration it is an equation lemma of under premise rule v3, else
         None: its last name component is `eq_<n>`, `eq_def` or `eq_unfold`, and its parent name is a
-        NON-internal constant of this database (docs/FORMAT.md). Re-derived here, independently of
-        the builder (`scmdb/stages/examples.py`)."""
+        NON-internal constant of this database (docs/FORMAT.md); or (Phase B) a definition's `eqns`,
+        the lemmas Lean answered for it, lists it, when the name rule gave it no parent. Re-derived
+        here, independently of the builder (`scmdb/stages/examples.py`)."""
         if not hasattr(self, "_eqp"):
             by_name = self._by_name()
             out = [None] * len(self.constants)
@@ -717,6 +720,10 @@ class Database:
                     p = by_name.get(self.names[c["name"]][0])
                     if p is not None and not self.constants[p]["is_internal"]:
                         out[c["id"]] = p
+            for c in self.constants:
+                for i in c.get("eqns") or ():
+                    if out[i] is None:
+                        out[i] = c["id"]
             self._eqp = out
         return self._eqp
 
@@ -792,7 +799,76 @@ class Database:
         want = {"premise_rule_" + str(m.get("premise_rule")), "relations"}
         if self.has_text:
             want.add("text_layer")
-        check("features_declared", feats == want, features=sorted(feats), expected=sorted(want))
+        generated = [c for c in self.constants if c.get("generated")]
+        if generated:
+            want.add("eqns")
+        # `row_check_kernel` is the builder's statement of how the rows were checked; the text checks
+        # hold it to account (`rows_checked_against_the_kernel_type`)
+        check("features_declared", feats - {"row_check_kernel"} == want,
+              features=sorted(feats), expected=sorted(want))
+        if generated:
+            # (corpus v5e, `eqns`) a generated constant is an equation lemma of a database definition, or
+            # a constant such a lemma mentions; and every definition a row shows has lemmas
+            is_eqn = lambda c: bool(_EQN_SUFFIX.match(str(self.parts(c["name"])[-1][1])))
+            # reached from an equation lemma through generated constants, at any depth: a splitter's
+            # `_sparseCasesOn_1` is mentioned by the splitter, which the lemma mentions
+            gen_ids = {c["id"] for c in generated}
+            mentioned, todo = set(), [r for c in generated if is_eqn(c) for r in c["refs"]]
+            while todo:
+                r = todo.pop()
+                if r not in mentioned:
+                    mentioned.add(r)
+                    if r in gen_ids:
+                        todo.extend(self.constants[r]["refs"])
+            stray = [display_parts(self.parts(c["name"])) for c in generated
+                     if not is_eqn(c) and c["id"] not in mentioned]
+            check("generated_constants_are_equations", not stray, bad=stray[:5], n_bad=len(stray),
+                  n_generated=len(generated))
+            have = {r["decl"] for r in self.relation_rows("equations")}
+            # a definition a reader could be shown, as the eqns stage asks (Eqns.lean `eqnCandidate`): not
+            # an internal detail (`_auto_1`), a matcher, a no-confusion, a reserved name or an auxiliary
+            # recursor; instances and projections have their own roles
+            showable = lambda c: (c["kind"] == "def" and not (c["is_internal"] or c["is_matcher"]
+                                  or c["is_no_confusion"] or c["is_reserved"] or c["is_aux_recursor"]))
+            referenced, shown = set(), set()
+            for r in self.rows():
+                for x, role, side in r["references"]:
+                    referenced.add(x)
+                    if role == "definition" and showable(self.constants[x]):
+                        shown.add(x)
+            # one step further: a referenced constant is shown by its statement, with the definitions in it
+            # (`omega`'s certificate lemmas state facts about definitions no row references)
+            step = {y for x in referenced for y in self.constants[x]["type_refs"]
+                    if showable(self.constants[y]) and self.role(self.constants[y]) == "definition"} - shown
+            missing = sorted((shown | step) - have)
+            check("referenced_definitions_have_equations",
+                  len(missing) <= 0.01 * max(1, len(shown | step)),
+                  n_referenced=len(shown), n_statement_step=len(step), n_missing=len(missing),
+                  missing=[display_parts(self.parts(self.constants[x]["name"])) for x in missing[:10]])
+        if (self.path / "relations" / "structures.jsonl").exists():
+            # (corpus v5e Phase B) each structure row re-derived from its constant's `structure`, and every
+            # projection's `proj` names a constructor of a structure whose fields list it at that index
+            want_s = []
+            for c in self.constants:
+                st = c.get("structure")
+                if st is not None:
+                    ctors = c.get("ctors") or []
+                    want_s.append({"struct": c["id"], "ctor": ctors[0] if len(ctors) == 1 else None,
+                                   "fields": st["fields"], "parents": st["parents"],
+                                   "is_class": bool(c.get("is_class"))})
+            got_s = self.relation_rows("structures")
+            check("structures_rederived", got_s == want_s, n=len(want_s), n_stored=len(got_s))
+            field_at = {}
+            for r in want_s:
+                if r["ctor"] is not None:
+                    for k, f in enumerate(r["fields"]):
+                        field_at[(r["ctor"], k)] = f
+            struct_ctors = {r["ctor"] for r in want_s}
+            bad_p = [c["id"] for c in self.constants if c.get("proj") is not None
+                     and c["proj"][0] in struct_ctors
+                     and field_at.get((c["proj"][0], c["proj"][2])) != c["id"]]
+            check("projections_are_their_structures_fields", not bad_p, bad=bad_p[:5], n_bad=len(bad_p),
+                  n_projections=sum(1 for c in self.constants if c.get("proj") is not None))
         got_e = self.relation_rows("equations")
         der_e = self._rederive_equations()
         check("equations_index_rederived", got_e == der_e, n=len(der_e), n_stored=len(got_e))
@@ -906,7 +982,14 @@ class Database:
         commented = ([("render", r["c"]) for r in R if has_comment(r["text"])]
                      + [("proof", t["row"]) for t in T if t.get("proof") and has_comment(t["proof"])])
         check("text_has_no_comment", not commented, bad=commented[:5])
-        ok_st = ("exact", "alpha", "alpha_norm", "alpha_univ", "alpha_aux", "defeq_inst")
+        # the verdicts that count as faithful: identity with the stored type when the rows were checked
+        # against it (`row_check_kernel`, corpus v5e, D10); v5d's wider set otherwise
+        kernel = "row_check_kernel" in (self.manifest.get("features") or ())
+        ok_st = (IDENTITY if kernel else ("exact", "alpha", "alpha_norm", "alpha_univ", "alpha_aux", "defeq_inst"))
+        if kernel:
+            not_identity = [t["row"] for t in T if t.get("status") == "ok" and t.get("check") not in IDENTITY]
+            check("rows_checked_against_the_kernel_type", not not_identity, bad=not_identity[:5],
+                  n_bad=len(not_identity))
         noncanon = [(r["c"], loc[3]) for r in R if r["status"] in ok_st for loc in r["locals"]
                     if not CANONICAL_LOCAL.match(display_parts(loc[3])) and "_scmdb" not in display_parts(loc[3])]
         noncanon += [(t["row"], b) for t in T for _, b in (t.get("renamed") or []) if not CANONICAL_LOCAL.match(b)]
