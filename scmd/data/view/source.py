@@ -34,7 +34,12 @@ rows failed to elaborate, and all 11 were one of these:
   (`evalAlt`), so a constant occurrence inside such a span is a label.
 - A tactic CONFIGURATION option (`simp +contextual`, `(contextual := true)`). The config elaborator
   records the option's projection (`Lean.Meta.Simp.Config.contextual`) at the option's name. It is
-  told apart by its syntax: the bare field name, right after `+` or `-`, or between `(` and `:=`.
+  told apart by its syntax, the bare field name right after `+` or `-` or between `(` and `:=`, AND
+  by its constant, which must be a field of a `*Config` structure (`_is_config_option`). The syntax
+  alone also matches a simp ERASURE (`simp [-foo]`) and a NEGATION (`-X`, `-I`), and both of those
+  denote their constant: read as options, 433 occurrences of 235 real constants were written as text
+  in v5d-mathlibonly, and 22 emitted rows lost a constant their kernel proof uses (VIEW-19, the
+  2026-10-03 review).
 A match pattern's constructor (`| Or.inl h => …`) is still a `term`. It is a real constant
 occurrence (`savePatternInfo`), and its full name is a valid pattern, so it decodes and elaborates.
 Row 7 lists `pattern` as non-denoting, but nothing in an `occ` record marks a pattern position, so
@@ -166,10 +171,27 @@ def case_label_spans(text: str, tactics: Sequence[tuple[int, int, str]]) -> list
     return out
 
 
+def _is_config_structure(name: str) -> bool:
+    """Is `name` a tactic's configuration structure? Every one met is named `…Config`: `Simp.Config`,
+    `DSimp.Config`, `Rewrite.Config`, `Push.Config`, `Grind.Config`, `ApplyConfig`, `DecideConfig`,
+    `LinarithConfig`, `BacktrackConfig` (all 1,771 configuration items in v5d-mathlibonly's proofs,
+    of 10 structures: the review's V-view scan, 2026-10-03)."""
+    return name.rpartition(".")[2].endswith("Config")
+
+
 def _is_config_option(text: str, const_name: str, before: str, after: str) -> bool:
-    """A tactic configuration item's option name: `+opt`, `-opt` or `(opt := v)`, naming the
-    configuration structure's field (the occurrence's text is the field's own name)."""
+    """A tactic configuration item's option name: `+opt`, `-opt` or `(opt := v)`, naming a field of
+    the tactic's configuration structure (the occurrence's text is the field's own name).
+
+    The constant decides as much as the syntax: it must be a field of a `*Config` structure
+    (`_is_config_structure`). `-name` is also a simp erasure (`simp [-foo]`) and a negation
+    (`Q.comp (-X)`, `-I`), and there the constant is a lemma or a term the proof names, so it denotes.
+    The syntax alone fired on 1,323 occurrences in v5d-mathlibonly's `ok` proofs: 890 configuration
+    items and 433 real constants (VIEW-19). The structure test separates the two exactly, on all
+    2,732 such occurrences of every row status."""
     if not text or "." in text or not const_name.endswith("." + text):
+        return False
+    if not _is_config_structure(const_name[:-len(text) - 1]):
         return False
     if before[-1:] in ("+", "-") and (len(before) < 2 or before[-2] in " \n([⟨"):
         return True

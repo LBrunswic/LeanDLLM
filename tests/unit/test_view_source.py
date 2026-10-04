@@ -70,6 +70,75 @@ def test_a_tactic_configuration_option_is_an_option_and_a_negated_term_is_not():
     assert occurrence_kind(occ(), "Prod.fst", "fst", before=" (", after=" x)") == "term"
 
 
+#: VIEW-19 (the v5d-mathlibonly review, 2026-10-03): `_is_config_option` read a simp erasure and a
+#: negation as a tactic option whenever the occurrence's text was the constant's last component, and
+#: wrote 433 real constants as text (280 erasures, 153 negations). In 22 emitted rows the constant
+#: is one the kernel proof term uses, so BASE lost it. The review's examples, as
+#: `(constant, text, two characters before, four after)`:
+VIEW19 = [
+    ("Finset.cons_eq_insert", "cons_eq_insert", "[-", ", ad"),        # simp [-cons_eq_insert, add_assoc]
+    ("AddChar.neg_apply", "neg_apply", "[-", ", ne"),                 # simp [-neg_apply, neg_apply']
+    ("MvPolynomial.monomial_mul", "monomial_mul", " -", ",\n  "),     # an erasure after a line break
+    ("Polynomial.X", "X", "(-", ")"),                                 # x₂.comp (-X)
+    ("Complex.I", "I", " -", " := "),                                 # (z : ℂ) ≠ -I := by
+    ("ZSpan.floor", "floor", "⟨-", " x₃ "),                           # refine ⟨-floor x₃ x₄, ?_, …⟩
+    ("Inner.inner", "inner", "(-", " ℝ v"),                           # 𝐞 (-inner ℝ v x)
+    ("WeierstrassCurve.Jacobian.Y_sub_Y_add_Y_sub_negY", "Y_sub_Y_add_Y_sub_negY", " -", " h₁ "),
+]
+
+#: Genuine configuration items, one per `*Config` structure the review counted among the 890 real
+#: options (Simp.Config 712, ApplyConfig 48, DecideConfig 42, DSimp.Config 30, Push.Config 29,
+#: Grind.Config 20, LinarithConfig 3, Rewrite.Config 3, DepRewrite.Config 2, BacktrackConfig 1).
+CONFIG_OPTIONS = [
+    ("Lean.Meta.Simp.Config.contextual", "contextual", " +", " [lt"),
+    ("Lean.Meta.Simp.Config.zeta", "zeta", " -", " [h₀"),
+    ("Lean.Meta.ApplyConfig.allowSynthFailures", "allowSynthFailures", " +", " h₀\n"),
+    ("Lean.Parser.Tactic.DecideConfig.kernel", "kernel", " +", "\n  "),
+    ("Lean.Meta.DSimp.Config.zeta", "zeta", " -", " only"),
+    ("Mathlib.Tactic.Push.Config.distrib", "distrib", " +", " at "),
+    ("Lean.Grind.Config.ring", "ring", " -", "\n  "),
+    ("Mathlib.Tactic.Linarith.LinarithConfig.splitNe", "splitNe", " (", " := t"),
+    ("Lean.Meta.Rewrite.Config.occs", "occs", " (", " := ."),
+    ("Mathlib.Tactic.DepRewrite.Config.motive", "motive", " +", " [h₀"),
+    ("Lean.Meta.Tactic.Backtrack.BacktrackConfig.maxDepth", "maxDepth", " (", " := 6"),
+]
+
+
+def test_a_simp_erasure_and_a_negation_denote_their_constant_and_only_a_config_field_is_an_option():
+    """An option is a field of the tactic's configuration structure, a `*Config` one, and nothing
+    else: the shape `-name` alone is also a simp erasure and a negation, which denote."""
+    for name, text, before, after in VIEW19:
+        assert occurrence_kind(occ(), name, text, before=before, after=after) == "term", name
+    # the negative control: every real configuration item stays an option
+    for name, text, before, after in CONFIG_OPTIONS:
+        assert occurrence_kind(occ(), name, text, before=before, after=after) == "option", name
+    # a name in a `*Config` namespace written anywhere else is still a term
+    assert occurrence_kind(occ(), "Lean.Meta.Simp.Config.zeta", "zeta", before="a ", after=" b") == "term"
+
+
+def test_an_erased_or_negated_constant_is_a_denoting_reference_in_the_rows_depth1():
+    """VIEW-19's sufficiency break, through the layer: `Q.comp (-X)` and `simp [-foo]` left
+    `Polynomial.X` and the erased lemma out of the row's depth-1 set, so out of BASE. The configuration
+    option of the same proof stays non-denoting."""
+    from types import SimpleNamespace
+
+    from scmd.data.view.source import DbRow, ScmdbTextLayer
+    proof = ":= by\n  simp +contextual [-neg_apply, h₀]\n  exact x₁.comp (-X)"
+    layer = ScmdbTextLayer.__new__(ScmdbTextLayer)
+    layer._names = {1: "Lean.Meta.Simp.Config.contextual", 2: "AddChar.neg_apply", 3: "Polynomial.X"}
+    layer.db = SimpleNamespace()
+    recs = []
+    for c, t in ((1, "contextual"), (2, "neg_apply"), (3, "X")):
+        s = proof.rindex(t)
+        recs.append({"t": "occ", "const": c, "s": s, "e": s + len(t), "prov": "term", "kind": "ident",
+                     "original": True, "binder": False, "macro": ""})
+    got, _ = layer._proof({"proof": proof}, recs)
+    assert {r.const_id: r.kind for r in got.refs} == {1: "option", 2: "term", 3: "term"}
+    row = DbRow(row=0, const_id=9, module="M", status="ok", statement=None, proof=got, premises=(),
+                references=())
+    assert row.depth1() == {2, 3}
+
+
 def test_what_names_no_constant_is_not_a_reference():
     assert occurrence_kind({"fvar": "_uniq.5", "prov": "fvar", "kind": "ident", "original": True,
                             "binder": False}, None, "x₀") is None
