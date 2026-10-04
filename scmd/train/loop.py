@@ -108,6 +108,7 @@ import torch
 from torch import Tensor, nn
 
 from scmd.common.ids import config_hash as _config_hash
+from scmd.common.rng import derive as _derive
 from scmd.common.rng import epoch_seed as _epoch_seed
 from scmd.common.rng import python_random
 from scmd.common.schemas import K_MAX, LP, LT, LY
@@ -489,7 +490,8 @@ class IndexStream:
     """
 
     def __init__(self, n_examples: int, *, run_seed: int | str = 0, epoch: int | None = None,
-                 universe: Sequence[int] | None = None):
+                 universe: Sequence[int] | None = None,
+                 bucket_of: Callable[[int, int], int] | None = None, micro_batch: int = 0):
         if n_examples <= 0:
             raise ValueError(f"n_examples must be positive, got {n_examples}")
         #: The rows this run may draw from, or `None` for "all of them, 0..n-1".
@@ -514,6 +516,16 @@ class IndexStream:
                     "config's `data.n_examples` disagree, which is the schedule silently changing.")
         self.n_examples = int(n_examples)
         self.run_seed = run_seed
+        #: K-bucketing (ported by hand from 13dfd81's bucketing half): `bucket_of(epoch, row)` is the
+        #: example's final `K`, known before assembly because it is a pure function of `(seed, epoch,
+        #: row)`. Each epoch's shuffled permutation is then REORDERED — same rows, same multiset —
+        #: into runs of `micro_batch` rows sharing one `K`, so `take(micro_batch)` returns a single-`K`
+        #: micro-batch without the loop changing at all, and `steps_per_epoch` is unchanged. See
+        #: `bucketed_order`. `None` is today's stream, bit for bit.
+        if bucket_of is not None and micro_batch <= 0:
+            raise ValueError("bucket_of needs the micro_batch it groups by")
+        self.bucket_of = bucket_of
+        self.micro_batch = int(micro_batch)
         self._epoch: int | None = None
         self._index: list[int] = []
         self._sha: str = ""
@@ -533,9 +545,17 @@ class IndexStream:
         seed = _epoch_seed(self.run_seed, int(epoch))
         index = list(range(self.n_examples)) if self.universe is None else list(self.universe)
         python_random(seed).shuffle(index)
+        if self.bucket_of is not None:
+            index = bucketed_order(index, [self.bucket_of(int(epoch), r) for r in index],
+                                   micro_batch=self.micro_batch, seed=seed)
         self._epoch = int(epoch)
         self._index = index
-        self._sha = index_digest(index)
+        # The bucket rule is folded IN, not merely implied by the reordered list: a resume under a
+        # different `micro_batch` or with bucketing toggled must refuse, and naming the rule in the
+        # digest makes that true even for a corpus small enough that two orders could coincide.
+        self._sha = (index_digest(index) if self.bucket_of is None else
+                     hashlib.sha256(f"scmd/index/bucketed/v1/mb{self.micro_batch}/"
+                                    f"{index_digest(index)}".encode()).hexdigest())
         self._cursor = 0
         for cb in self.on_epoch_start:
             cb(self._epoch)
@@ -603,6 +623,33 @@ class IndexStream:
             raise DataPositionDrift(f"cursor {pos.cursor} is outside [0, {self.n_examples}]")
         self._cursor = int(pos.cursor)
         self.examples_seen = int(pos.examples_seen)
+
+
+def bucketed_order(index: Sequence[int], keys: Sequence[int], *, micro_batch: int,
+                   seed: int) -> list[int]:
+    """`index` reordered into runs of `micro_batch` rows that share a key. A permutation of `index`.
+
+    Rows keep their shuffled order within a key. Each key's rows are cut into full chunks of
+    `micro_batch`; the full chunks of every key are shuffled TOGETHER with a stream derived from the
+    epoch's own seed, so `K` does not correlate with position in the epoch — and therefore not with
+    the LR schedule; and each key's remainder (fewer than `micro_batch` rows) goes last, in
+    ascending key order. Every window `take(micro_batch)` reads is then one full chunk until the
+    tail, where at most `len(keys) - 1` mixed micro-batches pad to their largest `K`.
+    """
+    if len(index) != len(keys):
+        raise ValueError(f"{len(index)} rows against {len(keys)} keys")
+    by_key: dict[int, list[int]] = {}
+    for r, k in zip(index, keys, strict=True):
+        by_key.setdefault(int(k), []).append(int(r))
+    full: list[list[int]] = []
+    tail: list[int] = []
+    for k in sorted(by_key):
+        rows = by_key[k]
+        cut = len(rows) - len(rows) % micro_batch
+        full.extend(rows[i:i + micro_batch] for i in range(0, cut, micro_batch))
+        tail.extend(rows[cut:])
+    python_random(_derive("k-bucket-order", int(seed))).shuffle(full)
+    return [r for chunk in full for r in chunk] + tail
 
 
 def index_digest(index: Sequence[int]) -> str:
@@ -1159,6 +1206,7 @@ __all__ = [
     "TrainConfig",
     "Trainer",
     "TrainingDiverged",
+    "bucketed_order",
     "build_optimizer",
     "clip_grads_",
     "grad_global_norm",

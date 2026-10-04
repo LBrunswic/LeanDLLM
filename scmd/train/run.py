@@ -137,7 +137,10 @@ _OPTIONAL: Final[dict[str, tuple[str, ...]]] = {
               "schedule_shape", "decay_frac", "decay_shape", "cooldown_beta2", "optimizer",
               "muon_momentum", "sam_rho", "sam_adaptive", "lr_spread", "lr_spread_ratio",
               "lr_spread_block"),
-    "data": ("k_choices",),
+    "data": ("k_choices",
+             # K-bucketed batching (ported by hand from 13dfd81's bucketing half). Inert at its
+             # default, so every config in the tree resolves and hashes as before.
+             "k_bucket"),
     # P17: the pad / terminator / context-adaptive weighting knobs. Every default is the shipped
     # `MdlmObjective` bit for bit (`tests/unit/test_objective_pad_eos.py`).
     "objective": ("pad_weight", "pad_norm", "eos_terminator", "t_weight", "cart_p", "cart_prefix"),
@@ -154,7 +157,7 @@ _OPTIONAL: Final[dict[str, tuple[str, ...]]] = {
 #: silently redefine S16.
 _OPTIONAL_DEFAULTS: Final[dict[str, Any]] = {
     "beta1": 0.9, "beta2": 0.95, "eps": 1e-8, "schedule_total_steps": 0,
-    "dropout_dec": 0.0, "k_choices": "",
+    "dropout_dec": 0.0, "k_choices": "", "k_bucket": False,
     "pad_weight": 1.0, "pad_norm": "base", "eos_terminator": False, "t_weight": "inv_t",
     "cart_p": 0.0, "cart_prefix": True,
     "schedule_shape": "cosine", "decay_frac": 0.0, "decay_shape": "linear", "cooldown_beta2": 0.0,
@@ -223,6 +226,8 @@ MATCHED_FIELDS: Final[tuple[str, ...]] = (
     "ptr_aux_weight",
     # P17: the same reasoning, and equal at their defaults, so every existing pair still diffs {}.
     "pad_weight", "pad_norm", "eos_terminator", "t_weight", "cart_p", "cart_prefix",
+    # K-bucketing: how a micro-batch is composed. Equal at its default.
+    "k_bucket",
 )
 
 
@@ -416,6 +421,13 @@ class RunSpec:
     #: held-out view and every evaluation tool keep the headline distribution, so an arm trained on
     #: few slots is scored on the same slates as its control unless an eval asks for fixed K.
     k_choices: str = ""
+    #: `_OPTIONAL`, in `[data]` (ported by hand from 13dfd81's bucketing half). Pad each
+    #: micro-batch's premise axis to its largest `K` rather than to `k_max`, with the epoch's
+    #: permutation reordered into single-K micro-batches (`scmd.train.loop.IndexStream`). Same
+    #: examples, same `K` draws, same loss function — the pointer columns it drops are `-inf` — and a
+    #: different batch composition, so it is a `MATCHED_FIELDS` member and folds into the stream's
+    #: digest. The corpus v5e pilot buckets over `K in {16, 32, 64, 128}` (`scmd.train.v5e`).
+    k_bucket: bool = False
     #: `_OPTIONAL`, in `[objective]` — P17. See `scmd.model.objective.T_WEIGHTS` / `PAD_NORMS`.
     #: `pad_weight` multiplies the `<pad>` tail's loss; `pad_norm` says whether the denominator
     #: follows it; `eos_terminator` writes `<eos>` at each proof's end; `t_weight` is `inv_t`
@@ -487,6 +499,7 @@ class RunSpec:
             **{k: type(_OPTIONAL_DEFAULTS[k])(opt.get(k, _OPTIONAL_DEFAULTS[k]))
                for k in OPTIM_ARM_KNOBS},
             k_choices=str(dat.get("k_choices", _OPTIONAL_DEFAULTS["k_choices"])),
+            k_bucket=bool(dat.get("k_bucket", _OPTIONAL_DEFAULTS["k_bucket"])),
             eval_spec=EvalSpec.from_mapping(cfg.get("eval")),
             p_tac=float(cfg["objective"]["p_tac"]),
             ptr_aux_weight=float(cfg["objective"]["ptr_aux_weight"]),
@@ -913,8 +926,10 @@ class ShardSource:
     def __init__(self, dataset: Any, *, pad_id: int = 0, device: str = "cpu",
                  universe: Sequence[int] | None = None,
                  dep_index: Any = None, sig_index: Any = None,
-                 vocab_size: int | None = None) -> None:
+                 vocab_size: int | None = None, k_bucket: bool = False) -> None:
         self.base = dataset
+        #: Pad the premise axis to the batch's largest drawn `K`. See `RunSpec.k_bucket`.
+        self.k_bucket = bool(k_bucket)
         #: The shard's vocabulary size, for `collate`'s per-example pointer-slot refusal
         #: (corpus_v5c); `None` for a source built without a shard (the check is then skipped).
         self.vocab_size = vocab_size
@@ -951,7 +966,7 @@ class ShardSource:
 
         batch = torch_collate([self.ds[int(i)] for i in indices], pad_id=self.pad_id,
                               dep_index=self.dep_index, sig_index=self.sig_index,
-                              vocab_size=self.vocab_size)
+                              vocab_size=self.vocab_size, k_bucket=self.k_bucket)
         keep = ("target", "target_mask", "proof", "proof_mask", "premise", "premise_len",
                 "premise_mask")
         out = {k: batch[k].to(self.device) for k in keep}
@@ -967,6 +982,28 @@ class ShardSource:
         if "spans" in batch:
             out["spans"] = batch["spans"]
         return out
+
+    def final_k(self, epoch: int, row: int) -> int:
+        """Row `row`'s `K` at `epoch`, without assembling it — what the K-bucketed stream keys on.
+
+        The same two steps `ScmdDataset.__getitem__` and `assemble` take, through the same two
+        functions (`choose_k`, `raised_k`) and the dataset's own `deps_of`, so the stream and the
+        collate cannot disagree about which bucket an example is in. An ablation that overrides the
+        arity is refused: its `K` is a function of the rewritten example, which this cannot see
+        without assembling it. (Ported by hand from 13dfd81's bucketing half.)
+        """
+        from scmd.common.schemas import K_CHOICES
+        from scmd.data.assemble import choose_k, raised_k
+
+        ds = self.base
+        if getattr(ds, "ablation", None) is not None:
+            raise RunError("k_bucket is not defined under an ablation; its K depends on the rewrite")
+        k = choose_k(ds.spec.run_seed, int(epoch), int(row), ds.k_choices or K_CHOICES)
+        n = len(ds.deps_of(ds.reader.example(int(row))))
+        got = raised_k(k, n)
+        if got is None:
+            raise RunError(f"row {row}: {n} gold premises exceed every K choice")
+        return got
 
     @classmethod
     def check_contract(cls, cfg: HostConfig, spec: RunSpec, *,
@@ -1186,7 +1223,7 @@ class ShardSource:
             _vocab, sig_index = load_sig_index(sig_path, vocab_size=mcfg.sig_vocab)
         src = cls(ds, device=device, universe=cls.universe_for(cfg, spec, reader),
                   dep_index=dep_index, sig_index=sig_index,
-                  vocab_size=int(reader.manifest.geometry.vocab_size))
+                  vocab_size=int(reader.manifest.geometry.vocab_size), k_bucket=spec.k_bucket)
         #: On the record rather than in a log line: a run whose `retrieval_hard` tier was thinned,
         #: even by 0.02%, should be able to say so from its own `start` event.
         src.hard_drop = hard_drop
@@ -1236,7 +1273,7 @@ class ShardSource:
                          spec=EpochSpec(spec.seed, 0, spec.epochs), k_choices=k_choices)
         src = cls(ds, device=device, universe=cls.universe_for(cfg, spec, reader),
                   dep_index=None, sig_index=None,
-                  vocab_size=int(reader.manifest.geometry.vocab_size))
+                  vocab_size=int(reader.manifest.geometry.vocab_size), k_bucket=spec.k_bucket)
         src.hard_drop = {"n_dropped": 0, "view": "no retrieval_hard cache exists for a view: the "
                          "tier's share redistributes over sibling and random, and says so here"}
         return src
@@ -2007,8 +2044,14 @@ def build_runner(spec: RunSpec, cfg: HostConfig, *, store: metrics_mod.MetricSto
         # source has no splits and answers `None`, which reproduces `list(range(n))` bitwise.
         # Shuffling the universe rather than a position range also makes `sampler_index_sha256`
         # depend on WHICH rows — see `IndexStream.universe`.
+        # K-bucketing (`data.k_bucket`): the permutation is reordered into single-K micro-batches,
+        # keyed by the source's own `final_k` — the same rule its batches are assembled with.
+        if spec.k_bucket and not hasattr(source, "final_k"):
+            raise RunError("data.k_bucket needs a shard source: a synthetic batch has no K draw")
+        bucket = ({"bucket_of": source.final_k, "micro_batch": spec.micro_batch}
+                  if spec.k_bucket else {})
         stream = IndexStream(source.n_examples, run_seed=spec.seed, epoch=0,
-                             universe=getattr(source, "universe", None))
+                             universe=getattr(source, "universe", None), **bucket)
         # Ordering rule 1, wired: the source learns the new epoch AT the moment the permutation is
         # built, before `take()` can hand out an index from it.
         stream.on_epoch_start.append(source.set_epoch)
