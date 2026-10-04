@@ -68,10 +68,19 @@ def cmd_build(args) -> int:
     return 0
 
 
+def merge_view_of_ids(tok, ids) -> str:
+    """The merge view (`Cst2k.merge_view`) of a stream `Cst2k.base()` encoded: one id per base
+    symbol, so each id's view character, and `P` at each hole."""
+    from scmd.data.view.shard2 import HOLE_ID
+    from scmd.tok.cst.encode import NAME_CHAR
+    return "".join(NAME_CHAR if int(x) == HOLE_ID else tok.token_view[int(x)] for x in ids)
+
+
 def cmd_fit_text(args) -> int:
     """cst2k's fit text (its note §6): the train split's served texts at the curriculum endpoint, as
     merge views, one per line: every train example's target and proof, and every slot segment its
-    endpoint load shows (arm `none`), in example order. A term-family stream has no merge view until
+    endpoint load shows (arm `none`), in example order. A row is train when it is train-side in every
+    split named (default: both, so no novel-premises test row's proof is in the fit). A term-family stream has no merge view until
     cst2k has rows for its symbols (O1): those are counted, and written apart (`term-symbols`)."""
     import hashlib
     from scmd.data.compliance import comment_spans
@@ -86,13 +95,14 @@ def cmd_fit_text(args) -> int:
     if not hasattr(tok, "token_view") or (shard.manifest["tokenizer"].get("stage") != "base"):
         raise SystemExit("fit-text reads a shard encoded by Cst2k.base(): one id per base symbol")
     doc = json.loads((Path(args.view) / "splits.json").read_text(encoding="utf-8"))
-    train = S.train_rows(doc, shard, [args.split])
+    splits = [x for x in args.split.split(",") if x]
+    train = S.train_rows(doc, shard, splits)
     asm = V5eAssembler(shard, Arm("none", ()), vocab_size=tok.V, self_id=tok.self_id, pool_rows=train,
                        H=spec.index_pool, k_max=spec.k_max, buckets=spec.k_buckets, c_max=spec.c_max,
                        draw=spec.draw, strict=False, cutoff=spec.cutoff)
 
     def view_of(ids) -> str:
-        return "".join(NAME_CHAR if int(x) == HOLE_ID else tok.token_view[int(x)] for x in ids)
+        return merge_view_of_ids(tok, ids)
 
     def text_of(ids) -> str:
         names = ["x"] * len(tok.name_slots([int(x) for x in ids]))
@@ -133,7 +143,8 @@ def cmd_fit_text(args) -> int:
             "base_tokenizer_id": tok.tokenizer_id,
             "population": {"view_id": shard.manifest["view"]["view_id"],
                            "database_id": shard.manifest["view"]["database_id"],
-                           "split": args.split, "side": "train", "epoch": args.epoch, "seed": args.seed,
+                           "splits": splits, "side": "train in every one", "epoch": args.epoch,
+                           "seed": args.seed,
                            "arm": "none", "texts": "each train example's target and proof, and every "
                                                    "slot segment its endpoint load shows; term-family "
                                                    "streams left out (cst2k O1)"}}
@@ -238,7 +249,7 @@ def cmd_audit(args) -> int:
 
 def cmd_probes(args) -> int:
     from scmd.data.view.probes2 import run
-    doc = run(args.spec, args.view, n_rows=args.rows, cores_dir=args.cores, log=_log)
+    doc = run(args.spec, args.view, n_rows=args.rows, cores_dir=args.cores, log=_log, h_rows=args.h_rows)
     p = Path(args.view) / "probes.json"
     p.write_text(json.dumps(doc, indent=1, sort_keys=True, ensure_ascii=False) + "\n", encoding="utf-8")
     _log("wrote", p)
@@ -259,7 +270,8 @@ def main(argv=None) -> int:
     f.add_argument("--spec", required=True)
     f.add_argument("--view", required=True)
     f.add_argument("--out", required=True)
-    f.add_argument("--split", default="file")
+    f.add_argument("--split", default="file,novel_premises",
+                   help="comma-separated: a row is in the fit text when it is train-side in each")
     f.add_argument("--epoch", type=int, default=99)
     f.add_argument("--seed", type=int, default=0)
     f.set_defaults(func=cmd_fit_text)
@@ -287,6 +299,7 @@ def main(argv=None) -> int:
     p.add_argument("--spec", required=True)
     p.add_argument("--view", required=True)
     p.add_argument("--rows", type=int, default=20000)
+    p.add_argument("--h-rows", type=int, default=5000, help="rows for the retrieval-hard tier (BM25 is slow)")
     p.add_argument("--cores", default=str(REPO / "config" / "views" / "cores"))
     p.set_defaults(func=cmd_probes)
     args = ap.parse_args(argv)

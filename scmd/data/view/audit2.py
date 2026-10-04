@@ -193,7 +193,11 @@ def audit(spec_path: str, view: str, database: str, *, n_rows: int = 20000, modu
             seg_fam["print" if f == 0 else "term"] += 1
             n_seg += 1
             if f == 0:
-                t_, sp_ = decoded(seg_ids, seg_holes)
+                # the segment decodes byte for byte to its faithful print (print_identical above), so
+                # the names check reads the print with every span the database gives it: a notation
+                # (D2) or a label (D6) is syntax, never a spelled name
+                tw_ = _render_refs(layer.render(cc, form)) if ok else None
+                t_, sp_ = (tw_.text, tw_.refs) if tw_ is not None else decoded(seg_ids, seg_holes)
                 slot_comments += bool(comment_spans(t_))
                 hits = spells(cc, t_, sp_)
                 if hits:
@@ -367,7 +371,7 @@ def audit(spec_path: str, view: str, database: str, *, n_rows: int = 20000, modu
                                   H=spec.index_pool, k_max=spec.k_max, buckets=spec.k_buckets,
                                   c_max=spec.c_max, draw=spec.draw, strict=False, cutoff=spec.cutoff) for a in arms}
     n_db, w_ok = 0, {a: 0 for a in arms}
-    ref_bad = spelled = comments = 0
+    ref_bad = spelled = comments = proof_text_mismatch = 0
     ref_examples, spelled_examples = [], []
     texts = layer.db.text_rows()
     for kr in layer.db.rows():
@@ -394,15 +398,25 @@ def audit(spec_path: str, view: str, database: str, *, n_rows: int = 20000, modu
             ref_bad += 1
             if len(ref_examples) < 10:
                 ref_examples.append((layer.name(c), dict(want - got), dict(got - want)))
-        # names: decode the shard's streams with every hole written as its constant's name and spanned
-        ptext, pspans = decoded(shard.ex("proof", i), shard.ex("proof_holes", i))
+        # names: the shard's proof, each hole written as the database wrote it, must BE the database's
+        # proof byte for byte (a hole the tokenizer trims, `@x` or `.mk`, writes the trimmed text);
+        # then NC-11 reads that text with every span the database gives it (labels, notation and
+        # options are syntax), and the print target likewise
+        written = [proof.text[a:b] for a, b, _ in cuts]
+        if hasattr(tok, "table"):
+            written = [w.lstrip("@") for w in written]
+            written = [w[1:] if w.startswith(".") else w for w in written]
+        pids = [int(x) for x in shard.ex("proof", i)]
+        if tok.decode(pids, written) != proof.text:
+            proof_text_mismatch += 1
+        ttext, tspans = "", ()
         if shard.family[i] == 0:
-            ttext, tspans = decoded(shard.ex("target", i), shard.ex("target_holes", i))
-        else:
-            ttext, tspans = "", ()
+            tw_ = _render_refs(layer.render(c, "stmt"))
+            ttext, tspans = tw_.text, tw_.refs
+        ptext = proof.text
         v = RowView(row=int(t["row"]), name=layer.name(c), module=t["module"],
                     source_name=layer.name(c).rpartition(".")[2], target=ttext, proof=ptext, n_pointers=0,
-                    target_refs=tspans, proof_refs=pspans)
+                    target_refs=tspans, proof_refs=proof.refs)
         hits = unreferenced_occurrences(v, universe, layer.declared_ambient())
         if hits:
             spelled += 1
@@ -413,7 +427,8 @@ def audit(spec_path: str, view: str, database: str, *, n_rows: int = 20000, modu
     out["database_sample"] = {"modules": len(take), "of_modules": len(mods), "rows": n_db, "seed": seed + 1}
     for a in arms:
         out[f"write_set_in_base_frac_db.{a}"] = round(w_ok[a] / n_db, 6) if n_db else None
-    out["v5e.reference_violations"] = ref_bad
+    out["v5e.reference_violations"] = ref_bad + proof_text_mismatch
+    out["proof_text_mismatch"] = proof_text_mismatch
     out["reference_violation_examples"] = ref_examples
     out["v5e.spelled_names"] = spelled + slot_spelled
     out["spelled_names_rows_sampled"] = spelled

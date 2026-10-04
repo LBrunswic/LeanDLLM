@@ -223,3 +223,25 @@ def test_cst2k_base_builds_the_print_family_and_names_every_refusal(built_cst):
         if n == 200:
             break
     assert n == 200
+
+
+def test_the_fit_texts_lines_are_cst2ks_own_merge_views(built_cst):
+    """`cli2 fit-text` writes a base-encoded stream's merge view from its ids; it must be exactly what
+    `Cst2k.merge_view(symbolise(...))` gives for the same text and inputs."""
+    from scmd.data.view.cli2 import merge_view_of_ids
+    spec, layer, shard, man = built_cst
+    tok = shard.tokenizer()
+    pos = {int(c): i for i, c in enumerate(shard.const.tolist())}
+    n = 0
+    table = tok.table
+    for row in layer.rows(cst_inputs=True, scoped_known=frozenset(table.scoped)):
+        i = pos.get(row.const_id)
+        if i is None:
+            continue
+        sym = tok.symbolise(row.proof.text, row.proof.refs, row.proof_locals or None, scopes=row.scopes,
+                            tactics=list(row.tactics), kind="proof")
+        assert merge_view_of_ids(tok, shard.ex("proof", i)) == tok.merge_view(sym)
+        n += 1
+        if n == 100:
+            break
+    assert n == 100
