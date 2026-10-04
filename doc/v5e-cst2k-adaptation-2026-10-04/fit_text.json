@@ -1,0 +1,34 @@
+{
+ "n_texts": 396985,
+ "sha256": "5aa5f67e4a9eeb0d3bfd11020a76484cc01642a601e4f389cbe498d65e733c5c",
+ "artifact": "scmd/tok/artifacts/cst2k",
+ "base_tokenizer_id": "2f87e9eba468054728572ad31fc4e8a24f842044ca8ca4408cc432cd9407ff9f",
+ "comment_free_checked": 396985,
+ "texts_with_a_comment": 0,
+ "population": {
+  "texts": "every ok row's proof, and every L0 render whose verdict is exact, alpha or alpha_univ (D10); train split; texts the base refuses excluded",
+  "split": {
+   "rule": "sha256(f'{seed}:{module}')[:4] little-endian % 1000 < per_mille -> held",
+   "seed": 20261004,
+   "held_per_mille": 100,
+   "unit": "module",
+   "status": "provisional: replace with the v5e view's train split when it exists"
+  },
+  "database": "/data/scmd/scratch/v5e/ml/release"
+ },
+ "elapsed_s": 80.5,
+ "argv": [
+  "tools/measure/cst2k_release.py",
+  "streams",
+  "--db",
+  "/data/scmd/scratch/v5e/ml/release",
+  "--artifact",
+  "scmd/tok/artifacts/cst2k",
+  "--census",
+  "/data/scmd/tok/cst2k_v1/census",
+  "--out",
+  "/data/scmd/tok/cst2k_v1/fit_text",
+  "--workers",
+  "8"
+ ]
+}
