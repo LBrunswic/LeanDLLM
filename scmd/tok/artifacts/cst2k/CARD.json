@@ -1,0 +1,124 @@
+{
+ "key": "cst2k",
+ "stage": "base",
+ "what": "cst2k, the constitutional syntax tokenizer: Lean's lexer, names as holes, T2L merges",
+ "spec": [
+  "doc/v5d-tokenizer-proposal-2026-09-29.md",
+  "doc/v5e-view-design-2026-10-04.md §3",
+  "doc/v5e-cst2k-adaptation-2026-10-04.md"
+ ],
+ "database": {
+  "database_id": "b0e240dc80c9457c0deb95f7c4285680c47981a6ac70d810d11572d57f08f57c",
+  "corpus": "v5e-mathlibonly",
+  "release": "/data/scmd/scratch/v5e/ml/release",
+  "format": "scmdb/5",
+  "reader": "scmd/data/vendor/scmdb_reader.py @ scmd-bench 3fe533f, admitted for scmdb/5's text layer"
+ },
+ "token_table": {
+  "file": "tokens.json",
+  "sha256": "357583acc2318c086a4d2eba847fb7a560a79a86d087af22ee527d953f3161e5",
+  "lean_githash": "819816b2e0a3bf405af45ae5c7af2491d8f5bee6",
+  "n_global": 1138,
+  "n_scoped_namespaces": 250,
+  "made_by": "scmd-probe tokens (scmd-bench 4b5e7cf), import Mathlib, v4.33.1"
+ },
+ "population": {
+  "texts": "every ok row's proof, and every L0 render whose verdict is exact, alpha or alpha_univ (D10); train split only; refused texts excluded",
+  "split": {
+   "rule": "sha256(f'{seed}:{module}')[:4] little-endian % 1000 < per_mille -> held",
+   "seed": 20261004,
+   "held_per_mille": 100,
+   "unit": "module",
+   "status": "provisional: replace with the v5e view's train split when it exists"
+  },
+  "served": 453758,
+  "served_train": 407029,
+  "refused_train": 1860,
+  "census": {
+   "texts_sha256": "401a864fed70bdd41b657ad5c4f12024ed623a331e44dd522e19558c5707b630",
+   "argv": [
+    "tools/measure/cst2k_release.py",
+    "census",
+    "--db",
+    "/data/scmd/scratch/v5e/ml/release",
+    "--tokens",
+    "/data/scmd/scratch/v5e/tokens/tokens-mathlib.json",
+    "--out",
+    "/data/scmd/tok/cst2k_v1/census",
+    "--workers",
+    "8",
+    "--texts"
+   ]
+  }
+ },
+ "rule": {
+  "word_floor": 10,
+  "closed_words": [
+   "tactic",
+   "keyword",
+   "pattern",
+   "option"
+  ],
+  "open_words": [
+   "universe",
+   "named_arg",
+   "label",
+   "case",
+   "notation",
+   "namespace",
+   "simpset"
+  ],
+  "never_words": [
+   "auxlocal"
+  ],
+  "max_layout": 64,
+  "local_cap": 64,
+  "ambient": []
+ },
+ "base": {
+  "n": 1846,
+  "by_class": {
+   "case": 14,
+   "glue": 1,
+   "keyword": 7,
+   "label": 341,
+   "layout": 65,
+   "local": 129,
+   "local_machine": 13,
+   "named_arg": 54,
+   "namespace": 1,
+   "notation": 15,
+   "numeral": 11,
+   "option": 20,
+   "self": 1,
+   "simpset": 2,
+   "space": 1,
+   "special": 8,
+   "tactic": 254,
+   "token": 818,
+   "universe": 91
+  }
+ },
+ "V_rule": "2048, or 2560 if the base exceeds 1536 rows (plan, Phase 5; pre-registered)",
+ "V": 2560,
+ "n_merges": 714,
+ "specials": [
+  "<pad>",
+  "<mask>",
+  "<target>",
+  "<base>",
+  "<premise>",
+  "<proof>",
+  "<eos>",
+  "<unk>"
+ ],
+ "self_id": 8,
+ "hole_id": -1,
+ "merge_view": {
+  "name_char": "P",
+  "pua_base": "U+F0000",
+  "max_token_length": 16,
+  "pre_tokenizer": "T2L: a name next to a name, and every layout symbol, isolated"
+ },
+ "tokenizer_id": "2f87e9eba468054728572ad31fc4e8a24f842044ca8ca4408cc432cd9407ff9f"
+}

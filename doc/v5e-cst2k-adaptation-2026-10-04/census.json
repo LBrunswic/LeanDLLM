@@ -1,0 +1,698 @@
+{
+ "argv": [
+  "tools/measure/cst2k_release.py",
+  "census",
+  "--db",
+  "/data/scmd/scratch/v5e/ml/release",
+  "--tokens",
+  "/data/scmd/scratch/v5e/tokens/tokens-mathlib.json",
+  "--out",
+  "/data/scmd/tok/cst2k_v1/census",
+  "--workers",
+  "8",
+  "--texts"
+ ],
+ "elapsed_s": 180.0,
+ "database": "/data/scmd/scratch/v5e/ml/release",
+ "token_table": {
+  "path": "/data/scmd/scratch/v5e/tokens/tokens-mathlib.json",
+  "sha256": "357583acc2318c086a4d2eba847fb7a560a79a86d087af22ee527d953f3161e5"
+ },
+ "split": {
+  "rule": "sha256(f'{seed}:{module}')[:4] little-endian % 1000 < per_mille -> held",
+  "seed": 20261004,
+  "held_per_mille": 100,
+  "unit": "module",
+  "status": "provisional: replace with the v5e view's train split when it exists"
+ },
+ "n": {
+  "proof.held": 19771,
+  "proof.train": 165590,
+  "render.held": 36129,
+  "render.train": 325058
+ },
+ "symbols": {
+  "proof.held": 800005,
+  "proof.train": 7107677,
+  "render.held": 6698346,
+  "render.train": 64942323
+ },
+ "holes": {
+  "proof.held": 96834,
+  "proof.train": 837352,
+  "render.held": 500175,
+  "render.train": 4801852
+ },
+ "refusals": {
+  "proof:local_overflow": 2,
+  "proof:noncanonical_local": 947,
+  "proof:span_misaligned": 13,
+  "proof:unresolved_identifier": 344,
+  "render:literal_unsupported": 957,
+  "render:local_overflow": 55,
+  "render:span_misaligned": 2,
+  "render:unresolved_identifier": 844
+ },
+ "refusal_examples": {
+  "proof:local_overflow": [
+   {
+    "where": "row152131",
+    "detail": "x₆₄",
+    "context": "   x₆₁[x₆₃]?.bind fun x₄ =>\n    x₆₁[x₆₃.unpair.1]?.bind fun x₆₄ =>\n    x₆₁[x₆₃.unpair.2]?.map fun x₆₅ =>\n    cond x₆₂.bo"
+   },
+   {
+    "where": "row152164",
+    "detail": "x₆₄",
+    "context": "   x₆₁[x₆₃]?.bind fun x₄ =>\n    x₆₁[x₆₃.unpair.1]?.bind fun x₆₄ =>\n    x₆₁[x₆₃.unpair.2]?.map fun x₆₅ =>\n    cond x₆₂.bo"
+   }
+  ],
+  "proof:noncanonical_local": [
+   {
+    "where": "row97279",
+    "detail": "hz",
+    "context": "₀, h₁₀.symm]\n  · intro x₂₀\n    simp only\n    split_ifs with hz\n    · rwa [hz]\n    · specialize h₈ ⟨x₂₀, hz⟩\n      rw [me"
+   },
+   {
+    "where": "row232073",
+    "detail": "h",
+    "context": " x₂ x₅ else if x₆ = x₅ then - x₂ x₄ else 0\n  split_ifs with h h2\n  · simp [h]\n  · simp [h2]\n  · refine ⟨Function.ne_iff."
+   },
+   {
+    "where": "row123601",
+    "detail": "nil",
+    "context": ":= by\n  match x₁ with\n  | nil => simp\n  | x₄ :: x₁ =>\n    simp only [toFinsupp_cons_eq"
+   },
+   {
+    "where": "row148159",
+    "detail": "h",
+    "context": "apply, count_filter, Finsupp.coe_update]\n    split_ifs with h\n    · rw [Function.update_of_ne h.symm, toFinsupp_apply]\n "
+   },
+   {
+    "where": "row153952",
+    "detail": "ha",
+    "context": "one,\n    multinomial_spec, sum_pi_single']\n  split_ifs with ha\n  · rw [Finset.prod_eq_single x₂ (by simp_all) (by simp_a"
+   },
+   {
+    "where": "row239778",
+    "detail": "h",
+    "context": ":= by\n  simp only [Iotop]\n  split_ifs with h\n  · have : Ioc x₁ x₂ = Ioi x₁ := Subset.antisymm (fun x₃ h"
+   },
+   {
+    "where": "row220419",
+    "detail": "h",
+    "context": "tain ⟨x₃, h₂⟩ := h₀\n  change _ = ite _ _ _\n  split_ifs with h\n  · rcases h with h₃ | h₄\n    · cases h₃ (mem_image_of_mem"
+   },
+   {
+    "where": "row102645",
+    "detail": "hQ",
+    "context": "e_eq,\n    Multiset.count_singleton]\n  symm\n  split_ifs with hQ\n  · subst hQ\n    apply Ideal.count_normalizedFactors_eq <"
+   },
+   {
+    "where": "row224409",
+    "detail": "hn",
+    "context": ".sum_ite_eq', Finset.mem_range_succ_iff]\n    split_ifs with hn\n    · rw [← Polynomial.coeff_map, h₆, Polynomial.coeff_X_"
+   },
+   {
+    "where": "row224410",
+    "detail": "hg",
+    "context": "mul_mul', map_mul, h₃]\n  specialize h₃ x₁₁\n  split_ifs with hg\n  · rw [map_mul, h₀ x₁₁ hg]\n  · rw [map_zero, zero_mul]"
+   },
+   {
+    "where": "row184237",
+    "detail": "f",
+    "context": ":= by\n  introv x₄ h₀ h₁\n  algebraize [f, g, g.comp f]\n  rw [← algebraMap_toAlgebra (g.comp f), fai"
+   },
+   {
+    "where": "row216889",
+    "detail": "h0",
+    "context": "   valueGroup₀_equiv_withZeroMulInt_apply]\n  split_ifs with h0 <;>\n  simp only [MonoidWithZeroHom.coe_ofClass] at h0\n  ·"
+   }
+  ],
+  "proof:span_misaligned": [
+   {
+    "where": "row193189",
+    "detail": "two denoting spans on one name",
+    "context": " rintro (h₀ | h₀) x₆ x₇ x₈ <;> simp_rw [← Icc_min_max, ← h₀.map_min, ← h₀.map_max]\n    exacts [fun h₁ => ⟨h₀ h₁.1, h₀ h₁"
+   },
+   {
+    "where": "row234804",
+    "detail": "two denoting spans on one name",
+    "context": ":= by\n  constructor <;> refine fun h₀ ↦ ⟨by simpa using h₀.zero_eq, ?_, by simpa using h₀.cont⟩\n  · simpa using h₀.fder"
+   },
+   {
+    "where": "row223792",
+    "detail": "two denoting spans on one name",
+    "context": ">\n      simp [simpleFuncAux, Set.piecewise_eq_of_notMem, h₁.symm, simpleFuncAux_eq_of_lt _ h₀]"
+   },
+   {
+    "where": "row71540",
+    "detail": "two denoting spans on one name",
+    "context": ":= by\n  rcases x₁.even_or_odd with h₁ | h₁ <;>\n  rw [h₁.gammaFactor_def]\n  · exact LFunction_eq_completed_div_gammaF"
+   },
+   {
+    "where": "row244394",
+    "detail": "two denoting spans on one name",
+    "context": "⟩\n  · obtain h₄ | ⟨h₄, -⟩ := Prod.lex_iff.1 h₃ <;> exact h₄.le\n  · obtain h₄ | ⟨-, h₄⟩ := Prod.lex_iff.1 h₃\n    · exact "
+   },
+   {
+    "where": "row227341",
+    "detail": "two denoting spans on one name",
+    "context": "| h₀ := lt_trichotomy x₁ x₂ <;> simp [cmp, cmpUsing, h₀, h₀.not_gt]"
+   },
+   {
+    "where": "row112434",
+    "detail": "two denoting spans on one name",
+    "context": "ses Nat.even_or_odd x₅ with (h₄ | h₄) <;> simp [neg_pow, h₄.neg_one_pow]"
+   },
+   {
+    "where": "row92150",
+    "detail": "two denoting spans on one name",
+    "context": "₁ : _) : x₁ → x₁) = Neg.neg by rfl,\n    ← List.map_ofFn, h₀.neg_one_pow]"
+   },
+   {
+    "where": "row119602",
+    "detail": "two denoting spans on one name",
+    "context": " h₂ (fun x₁₄ ↦ by simpa using h₆ x₁₄) h₃ h₄ h₅\n      (fun | .unit => by simp)"
+   },
+   {
+    "where": "row120429",
+    "detail": "two denoting spans on one name",
+    "context": "x₁₁ x₁₂ x₁₃ (by simp) h₀ h₁ h₂ (fun x₁₄ ↦ ?_) h₃\n    (fun | .unit => ⟨0, rfl⟩) h₄ h₅\n  simp only [Set.mem_range, zero_ap"
+   },
+   {
+    "where": "row144955",
+    "detail": "two denoting spans on one name",
+    "context": "p) h₂ (fun x₁₃ ↦ by simpa using h₆ x₁₃) h₃ h₄ h₅\n    (fun | .unit => by simp)"
+   },
+   {
+    "where": "row145159",
+    "detail": "two denoting spans on one name",
+    "context": "₉ 1 x₁₀ x₁₁ x₁₂ (by simp) h₀ h₁ h₂ (fun x₁₃ ↦ ?_) h₃ (fun | .unit => ⟨0, rfl⟩) h₄ h₅\n  simp only [Set.mem_range, one_app"
+   }
+  ],
+  "proof:unresolved_identifier": [
+   {
+    "where": "row110049",
+    "detail": "is_comm.comm",
+    "context": "where\n  is_comm.comm := mul_comm_of_exponent_two exponent_two"
+   },
+   {
+    "where": "row56123",
+    "detail": "θ",
+    "context": ":= by\n  rw [CircleIntegrable, (by aesop : (fun θ ↦ (∑ i ∈ x₄, x₅ i) (circleMap x₁ x₂ θ))\n    = ∑ i ∈ x₄, fu"
+   },
+   {
+    "where": "row104711",
+    "detail": "n",
+    "context": "| (n : ℕ) => abs_of_nonneg <| natCast_nonneg _\n  | -[_+1] => ab"
+   },
+   {
+    "where": "row121299",
+    "detail": "length_le_length_destutter",
+    "context": "          \n  | x₄, _, .cons (l₂ := x₅) x₆ h₀, h₁ =>\n    (h₁.length_le_length_destutter h₀).trans length_destutter_le_len"
+   },
+   {
+    "where": "row141583",
+    "detail": "n",
+    "context": "nat_add_iff 1).mpr this).mul_left (-2 * π * I) using 1 with n\n  grind [one_sub_eta_logDeriv_eq]"
+   },
+   {
+    "where": "row123789",
+    "detail": "IsPrime",
+    "context": " ⟨h₃, -⟩, h₄⟩ := h₀.ge (Set.mem_univ x₁₁)\n    exact ⟨_, ‹x₂.IsPrime›.mul_notMem h₃ h₁, h₄, by simp [mul_assoc, h₂]⟩\n  · "
+   },
+   {
+    "where": "row165026",
+    "detail": "b",
+    "context": "CantorScheme.Disjoint x₁₄ := by\n    rintro x₁₁ (x₁₂ | x₁₂) (b | b) h₁₃ <;> try contradiction\n    · exact h₇ _ _ _\n    ex"
+   },
+   {
+    "where": "row220742",
+    "detail": "a",
+    "context": "| ⊤ => by simp\n  | (a : x₀) => rfl"
+   },
+   {
+    "where": "row203483",
+    "detail": "Nonempty",
+    "context": ":= by\n  classical\n  have ⟨x₇, h₂⟩ : x₄.Nonempty := by\n    by_contra! rfl\n    rw [← Finset.set_biUni"
+   },
+   {
+    "where": "row210584",
+    "detail": "j",
+    "context": "nishesTrivially at this ⊢\n  convert! this with x₉ _ x₁₀ x₁₁ j\n  convert! (injective_iff_map_eq_zero' _).mp (injective_su"
+   },
+   {
+    "where": "row122845",
+    "detail": "eraseIdx",
+    "context": ":= by\n  rw [← prod_insertIdx (by grind : x₂ ≤ (x₁.eraseIdx x₂).length) (fun x₄ h₂ =>\n      h₁ x₄ (by rwa [take"
+   },
+   {
+    "where": "row129304",
+    "detail": "hj",
+    "context": "⟩)\n    rw [disjoint_iff_forall_ne]\n    rintro _ h₁₁ _ ⟨x₁₇, hj, rfl⟩ rfl\n    obtain rfl : x₁₇ = x₁₅ := h₄ h₁₁.1\n    simp"
+   }
+  ],
+  "render:literal_unsupported": [
+   {
+    "where": "c46290:sig",
+    "detail": "literal_unsupported at 72: name literal",
+    "context": "(Lean.Syntax.Term × Lean.Syntax.Term))\n  (x₁ : Lean.TSyntax `BigOperators.bigOpBinder) :\n  Lean.MacroM (Array (Lean.Synt"
+   },
+   {
+    "where": "c46291:sig",
+    "detail": "literal_unsupported at 19: name literal",
+    "context": "(x₀ : Lean.TSyntax `BigOperators.bigOpBinders) :\n  Lean.MacroM (Array (Lean.Syn"
+   },
+   {
+    "where": "c150545:sig",
+    "detail": "literal_unsupported at 35: name literal",
+    "context": ": CongrMetaM (Option (Lean.TSyntax `rintroPat))"
+   },
+   {
+    "where": "c150549:sig",
+    "detail": "literal_unsupported at 115: name literal",
+    "context": "  (x₄ : Array Lean.MVarId) →\n      (x₅ : List (Lean.TSyntax `rintroPat)) → x₀ { goals := x₄, patterns := x₅ }) :\n  x₀ x₂"
+   },
+   {
+    "where": "c150552:sig",
+    "detail": "literal_unsupported at 50: name literal",
+    "context": "(x₀ : Array Lean.MVarId) (x₁ : List (Lean.TSyntax `rintroPat)) : CongrState"
+   },
+   {
+    "where": "c150554:sig",
+    "detail": "literal_unsupported at 50: name literal",
+    "context": "{x₀ : Array Lean.MVarId} {x₁ : List (Lean.TSyntax `rintroPat)}\n  {x₂ : Array Lean.MVarId} {x₃ : List (Lean.TSy"
+   },
+   {
+    "where": "c150555:sig",
+    "detail": "literal_unsupported at 50: name literal",
+    "context": "(x₀ : Array Lean.MVarId) (x₁ : List (Lean.TSyntax `rintroPat))\n  (x₂ : Array Lean.MVarId) (x₃ : List (Lean.TSy"
+   },
+   {
+    "where": "c150556:sig",
+    "detail": "literal_unsupported at 66: name literal",
+    "context": "Sort u} {x₁ : Array Lean.MVarId}\n  {x₂ : List (Lean.TSyntax `rintroPat)} {x₃ : Array Lean.MVarId}\n  {x₄ : List (Lean.TSy"
+   },
+   {
+    "where": "c150557:sig",
+    "detail": "literal_unsupported at 50: name literal",
+    "context": "(x₀ : Array Lean.MVarId) (x₁ : List (Lean.TSyntax `rintroPat)) :\n  SizeOf.sizeOf { goals := x₀, patterns := x₁"
+   },
+   {
+    "where": "c150560:sig",
+    "detail": "literal_unsupported at 39: name literal",
+    "context": "(x₀ : CongrState) : List (Lean.TSyntax `rintroPat)"
+   },
+   {
+    "where": "c150561:sig",
+    "detail": "literal_unsupported at 97: name literal",
+    "context": "  (x₃ : Array Lean.MVarId) →\n      (x₄ : List (Lean.TSyntax `rintroPat)) → x₀ { goals := x₃, patterns := x₄ })\n  (x₅ : C"
+   },
+   {
+    "where": "c150562:sig",
+    "detail": "literal_unsupported at 115: name literal",
+    "context": "  (x₄ : Array Lean.MVarId) →\n      (x₅ : List (Lean.TSyntax `rintroPat)) → x₀ { goals := x₄, patterns := x₅ }) :\n  x₀ x₂"
+   }
+  ],
+  "render:local_overflow": [
+   {
+    "where": "c57673:sig",
+    "detail": "x₆₄",
+    "context": "it 1))))\n            (x₄₄ x₆₂)}\n  {h₄₀ :\n    ∀ (x₆₃ : Int) (x₆₄ x₆₅ : x₁),\n      @ComplexShape.Rel.{u_3} x₁ (x₃ x₆₃) x₆₄"
+   },
+   {
+    "where": "c57674:sig",
+    "detail": "x₆₄",
+    "context": "))))\n            (x₄₃ x₆₁))\n  (h₄₀ :\n    ∀ (x₆₂ : Int) (x₆₃ x₆₄ : x₁),\n      @ComplexShape.Rel.{u_3} x₁ (x₂ x₆₂) x₆₃ x₆₄"
+   },
+   {
+    "where": "c57675:sig",
+    "detail": "x₆₄",
+    "context": "OfNat (nat_lit 1))))\n            (x₄₅ x₆₃)}\n  {h₄₀ :\n    ∀ (x₆₄ : Int) (x₆₅ x₆₆ : x₁),\n      @ComplexShape.Rel.{u_3} x₁ "
+   },
+   {
+    "where": "c62627:sig",
+    "detail": "x₆₄",
+    "context": "(h₃ :\n                            ∀ {x₆₀ x₆₁ x₆₂ x₆₃ : x₀} (x₆₄ : x₆₀ ⟶ x₆₁) (x₆₅ : x₆₁ ⟶ x₆₂)\n                         "
+   },
+   {
+    "where": "c62791:sig",
+    "detail": "x₆₄",
+    "context": ": x₅₆ ⟶ x₅₇) (x₆₁ : x₅₇ ⟶ x₅₈) {x₆₂ x₆₃ : x₅₈ ⟶ x₅₉}\n      (x₆₄ : x₆₂ ⟶ x₆₃),\n      x₅ (CategoryTheory.CategoryStruct.co"
+   },
+   {
+    "where": "c62793:sig",
+    "detail": "x₆₄",
+    "context": " x₅₈ x₅₉ x₆₀ : x₀} (x₆₁ : x₅₇ ⟶ x₅₈) (x₆₂ : x₅₈ ⟶ x₅₉) {x₆₃ x₆₄ : x₅₉ ⟶ x₆₀}\n        (x₆₅ : x₆₃ ⟶ x₆₄),\n        x₆ (Cate"
+   },
+   {
+    "where": "c62904:sig",
+    "detail": "x₆₄",
+    "context": "                ∀ {x₅₉ x₆₀ x₆₁ x₆₂ : x₀} (x₆₃ : x₅₉ ⟶ x₆₀) (x₆₄ : x₆₀ ⟶ x₆₁)\n                              {x₆₅ x₆₆ : x₆"
+   },
+   {
+    "where": "c62905:sig",
+    "detail": "x₆₄",
+    "context": "(h₃ :\n                            ∀ {x₆₀ x₆₁ x₆₂ x₆₃ : x₀} (x₆₄ : x₆₀ ⟶ x₆₁) (x₆₅ : x₆₁ ⟶ x₆₂)\n                         "
+   },
+   {
+    "where": "c71335:sig",
+    "detail": "x₆₄",
+    "context": "ategoryTheory.FreeBicategory.Hom₂.right_unitor_inv x₆₃))\n  (x₆₄ :\n    {x₆₅ x₆₆ : CategoryTheory.FreeBicategory x₀} →\n   "
+   },
+   {
+    "where": "c71354:sig",
+    "detail": "x₆₄",
+    "context": "ry.FreeBicategory.Hom₂.right_unitor_inv x₆₂))\n  (x₆₃ :\n    {x₆₄ x₆₅ : CategoryTheory.FreeBicategory x₀} →\n      (x₆₆ : x"
+   },
+   {
+    "where": "c71355:sig",
+    "detail": "x₆₄",
+    "context": "  (CategoryTheory.FreeBicategory.Hom₂.right_unitor x₆₃))\n  (x₆₄ :\n    {x₆₅ x₆₆ : CategoryTheory.FreeBicategory x₀} →\n   "
+   },
+   {
+    "where": "c71390:sig",
+    "detail": "x₆₄",
+    "context": "sker_left x₅₉ x₆₀ x₆₁ x₆₂ x₆₃ h₁₇ h₁₈ h₁₉))\n  (h₂₀ :\n    ∀ {x₆₄ x₆₅ x₆₆ : x₀} (x₆₇ : CategoryTheory.FreeBicategory.Hom x"
+   }
+  ],
+  "render:span_misaligned": [
+   {
+    "where": "c448279:stmt",
+    "detail": "span [183, 203) starts on no name",
+    "context": "lyCompactSpace x₀]\n  (x₂ : x₀ →C_c ℝ) : ∫ (x₃ : x₀), x₂ x₃ ∂RealRMK.rieszMeasure x₁ = x₁ x₂"
+   },
+   {
+    "where": "c664271:stmt",
+    "detail": "span [191, 211) starts on no name",
+    "context": "tSpace x₀]\n  (x₂ : x₀ →C_c ℝ) : x₁ x₂ ≤ ∫ (x₃ : x₀), x₂ x₃ ∂RealRMK.rieszMeasure x₁"
+   }
+  ],
+  "render:unresolved_identifier": [
+   {
+    "where": "c6954:sig",
+    "detail": "AddLocalization",
+    "context": "oid x₀] {x₁ : AddSubmonoid x₀}\n  {x₂ : AddLocalization x₁ → AddLocalization x₁ → Prop} (x₃ x₄ : AddLocalization x₁)\n  (h"
+   },
+   {
+    "where": "c6955:sig",
+    "detail": "AddLocalization",
+    "context": "oid x₀] {x₁ : AddSubmonoid x₀}\n  {x₂ : AddLocalization x₁ → AddLocalization x₁ → AddLocalization x₁ → Prop}\n  (x₃ x₄ x₅ "
+   },
+   {
+    "where": "c7040:sig",
+    "detail": "AddLocalization",
+    "context": "oid x₀]\n  {x₁ : AddSubmonoid x₀} {x₂ : AddLocalization x₁ → AddLocalization x₁ → Sort u}\n  [h₀ :\n    ∀ (x₃ x₄ : x₀) (x₅ "
+   },
+   {
+    "where": "c10323:sig",
+    "detail": "AddOreLocalization",
+    "context": "₁₂ +ᵥ x₁₁) ⟨x₁₂ + ↑x₁₃, h₂⟩) :\n  AddOreLocalization x₁ x₂ → AddOreLocalization x₁ x₂ → x₃"
+   },
+   {
+    "where": "c1992:sig",
+    "detail": "Set",
+    "context": "Group x₀] [AddAction x₀ x₁] {x₂ x₃ : Set x₁} {x₄ : Set x₁ → Set x₁ → Set x₁}\n  (h₀ : ∀ (x₅ : x₀), x₅ +ᵥ x₄ x₂ x₃ = x₄ (x"
+   },
+   {
+    "where": "c2658:sig",
+    "detail": "Set.Icc",
+    "context": " : x₀) [h₀ : Fact (0 < x₁)] :\n  ↑(Set.Icc x₂ (x₂ + x₁)) → ↑(Set.Icc x₂ (x₂ + x₁)) → Prop"
+   },
+   {
+    "where": "c39030:sig",
+    "detail": "ArchimedeanClass",
+    "context": "lass.mk x₆ → x₂ x₃ x₅ = x₂ x₄ x₆) :\n  ArchimedeanClass x₀ → ArchimedeanClass x₀ → x₁"
+   },
+   {
+    "where": "c49326:sig",
+    "detail": "Bool",
+    "context": ": Bool → Bool → Bool"
+   },
+   {
+    "where": "c49849:sig",
+    "detail": "Booleanisation",
+    "context": "u_1} [GeneralizedBooleanAlgebra x₀] :\n  Booleanisation x₀ → Booleanisation x₀ → Prop"
+   },
+   {
+    "where": "c49856:sig",
+    "detail": "Booleanisation",
+    "context": "u_1} [GeneralizedBooleanAlgebra x₀] :\n  Booleanisation x₀ → Booleanisation x₀ → Prop"
+   },
+   {
+    "where": "c51872:stmt",
+    "detail": "BoxIntegral.Box",
+    "context": "ntegral.Prepartition x₄)\n  (x₅ : BoxIntegral.Box x₀ → (x₆ : BoxIntegral.Box x₀) → BoxIntegral.Prepartition x₆) :\n  (BoxI"
+   },
+   {
+    "where": "c54424:stmt",
+    "detail": "_x₂",
+    "context": "₅ : C⋆ᵐᵒᵈ(x₂, x₀ → x₂)} :\n  ⟪(CStarMatrix.toCLM x₃ᴴ) x₄, x₅⟫_x₂ = ⟪x₄, (CStarMatrix.toCLM x₃) x₅⟫_x₂"
+   }
+  ]
+ },
+ "symbol_roundtrip_bad": {},
+ "symbol_roundtrip_examples": [],
+ "lengths": {
+  "render": {
+   "n": 359329,
+   "p50": 78,
+   "p90": 203,
+   "p99": 1901,
+   "max": 73339
+  },
+  "proof": {
+   "n": 184055,
+   "p50": 15,
+   "p90": 97,
+   "p99": 446,
+   "max": 4746
+  }
+ },
+ "inventory_by_class": {
+  "s": 7298,
+  "x": 255,
+  "_": 1,
+  "P": 1,
+  "l": 65,
+  "n": 11
+ },
+ "scoped_namespaces_opened": {
+  "Function": 56699,
+  "Topology": 39465,
+  "Filter": 37843,
+  "CategoryTheory": 21988,
+  "Finset": 20923,
+  "ENNReal": 19715,
+  "NNReal": 19700,
+  "MeasureTheory": 14903,
+  "Nat": 10113,
+  "Real": 9289,
+  "Polynomial": 8919,
+  "Asymptotics": 5092,
+  "List": 4958,
+  "Complex": 4842,
+  "Matrix": 4771,
+  "ComplexConjugate": 4050,
+  "TensorProduct": 3839,
+  "Uniformity": 3800,
+  "Cardinal": 3770,
+  "ProbabilityTheory": 3124,
+  "SimpleGraph": 2797,
+  "Algebra": 2677,
+  "ContDiff": 2655,
+  "Manifold": 2581,
+  "Int": 2378,
+  "AlgebraicGeometry": 2254,
+  "nonZeroDivisors": 1908,
+  "Interval": 1849,
+  "Ordinal": 1623,
+  "RealInnerProductSpace": 1604,
+  "Affine": 1557,
+  "Ring": 1522,
+  "symmDiff": 1416,
+  "AddMonoidAlgebra": 1356,
+  "IntermediateField": 1339,
+  "CategoryTheory.MonoidalCategory": 1297,
+  "Bundle": 1267,
+  "Simplicial": 1194,
+  "Matroid": 1178,
+  "DirectSum": 1107,
+  "EuclideanGeometry": 1088,
+  "NumberField": 1083,
+  "WeierstrassCurve": 1072,
+  "InnerProductSpace": 1047,
+  "SetRel": 994,
+  "BoundedContinuousFunction": 986,
+  "Convex": 947,
+  "FirstOrder": 919,
+  "ContinuousMap": 857,
+  "TopCat": 809,
+  "UpperHalfPlane": 800,
+  "unitInterval": 776,
+  "MonoidAlgebra": 766,
+  "PowerSeries": 765,
+  "Set.Notation": 764,
+  "Lean": 751,
+  "UniformConvergence": 686,
+  "MatrixGroups": 678,
+  "Qq": 631,
+  "WithZero": 621,
+  "Stream'": 620,
+  "ZMod": 619,
+  "BigOperators": 613,
+  "Rat": 593,
+  "HahnSeries": 501,
+  "RightActions": 493,
+  "Coalgebra": 483,
+  "ArithmeticFunction": 468,
+  "CategoryTheory.Bicategory": 465,
+  "BoxIntegral": 442,
+  "Matrix.SpecialLinearGroup": 423,
+  "ModularForm": 357,
+  "Polynomial.Bivariate": 355,
+  "FinsetFamily": 342,
+  "RatFunc": 322,
+  "Quaternion": 308,
+  "Relator": 304,
+  "InitialSeg": 282,
+  "WeierstrassCurve.Projective": 273,
+  "WeierstrassCurve.Jacobian": 269,
+  "Computation": 262,
+  "ModuleCat": 262,
+  "Computability": 259,
+  "SchwartzMap": 252,
+  "AddSubgroup": 249,
+  "FourierTransform": 249,
+  "Nat.Prime": 237,
+  "FinsetInterval": 236,
+  "Graph": 227,
+  "Sym": 221,
+  "ZFSet": 210,
+  "MonomialOrder": 202,
+  "ContinuousMapZero": 201,
+  "Hyperreal": 189,
+  "ValuativeRel": 183,
+  "LinearAlgebra.Projectivization": 177,
+  "OnePoint": 174,
+  "CStarAlgebra": 169,
+  "WeierstrassCurve.Affine": 168,
+  "MvFunctor": 157,
+  "CategoryTheory.MonObj": 143,
+  "lp": 142,
+  "Distributions": 140,
+  "CongruenceSubgroup": 138,
+  "Derivation": 129,
+  "ArithmeticFunction.zeta": 129,
+  "SpecialLinearGroup": 126,
+  "LinearPMap": 122,
+  "Kronecker": 122,
+  "ContRepresentation": 121,
+  "Monoid.Coprod": 121,
+  "InnerProduct": 110,
+  "CompactlySupported": 109,
+  "LaurentPolynomial": 106,
+  "QuadraticAlgebra": 104,
+  "LSeries.notation": 99,
+  "PeriodPair": 98,
+  "Convolution": 92,
+  "ArithmeticFunction.sigma": 92,
+  "RestrictedProduct": 92,
+  "OreLocalization": 88,
+  "ComplexStarModule": 86,
+  "Laplacian": 86,
+  "Complex.UnitDisc": 84,
+  "LineDeriv": 83,
+  "LaurentSeries": 79,
+  "CategoryTheory.TwoSquare": 74,
+  "SemimoduleCat": 74,
+  "Valued": 72,
+  "SimplexCategory.Truncated": 71,
+  "ArithmeticFunction.Moebius": 71,
+  "Chebyshev": 71,
+  "MeasureTheory.Filtration": 68,
+  "HomogeneousIdeal": 67,
+  "Gradient": 65,
+  "CategoryTheory.Join": 61,
+  "ZeroAtInfty": 60,
+  "fwdDiff": 57,
+  "Witt": 57,
+  "WithCStarModule": 57,
+  "CategoryTheory.MonoidalCategory.MonoidalLeftAction": 53,
+  "CategoryTheory.MonoidalCategory.MonoidalRightAction": 52,
+  "MultiplierAlgebra": 52,
+  "ComplexInnerProductSpace": 51,
+  "NumberTheorySymbols": 51,
+  "CategoryTheory.ComonObj": 49,
+  "CategoryTheory.Prod": 49,
+  "Combinatorics.Additive": 49,
+  "Modular": 48,
+  "Vector3": 47,
+  "CategoryTheory.MonoidalCategory.ExternalProduct": 43,
+  "Heyting": 43,
+  "Dioph": 41,
+  "Class": 39,
+  "Quandles": 38,
+  "OrderType": 38,
+  "DoldKan": 35,
+  "Topology.Homotopy": 35,
+  "DualNumber": 34,
+  "LieGroup": 34,
+  "UniformConvergenceCLM": 33,
+  "goldenRatio": 33,
+  "Hypergraph": 32,
+  "CategoryTheory.MonoidalCategory.DayConvolution": 32,
+  "LightProfinite": 32,
+  "AddConstMap": 31,
+  "omegaLimit": 31,
+  "ArithmeticFunction.Omega": 31,
+  "LieRinehartAlgebra": 31,
+  "Differential": 29,
+  "FundamentalGroupoid": 28,
+  "CategoryTheory.Limits.CategoricalPullback": 25,
+  "ChangeOfRings": 24,
+  "Congruent": 23,
+  "CategoryTheory.Limits.CatCospanTransform": 23,
+  "RingTheory.LinearMap": 22,
+  "Similar": 22,
+  "KummerExtension": 21,
+  "BinaryTree": 20,
+  "Algebra.Norm.Transitivity": 20,
+  "Derivative": 19,
+  "CompactConvergenceCLM": 19,
+  "CategoryTheory.Distributive": 18,
+  "CantorBendixson": 18,
+  "CompactCoherentification": 17,
+  "translate": 17,
+  "AbstractMeasure": 17,
+  "ArithmeticFunction.vonMangoldt": 17,
+  "ArithmeticFunction.carmichael": 14,
+  "DiscreteConvolution": 13,
+  "IdealFilter": 13,
+  "HSpaces": 12,
+  "CategoryTheory.AddMonObj": 12,
+  "ArithmeticFunction.omega": 11,
+  "DMatrix": 11,
+  "NumberField.AdeleRing": 10,
+  "CategoryTheory.CartesianClosed": 10,
+  "CategoryTheory.MonoidalCategory.DayFunctor": 10,
+  "CategoryTheory.HopfObj": 10,
+  "CategoryTheory.BasedFunctor": 9,
+  "CategoryTheory.Pseudofunctor.CoGrothendieck": 9,
+  "Quantale": 8,
+  "VertexOperator": 7,
+  "BitVec": 7,
+  "CategoryTheory.Pseudofunctor.Grothendieck": 7,
+  "WeierstrassCurve.VariableChange": 7,
+  "IsDedekindDomain.FiniteAdeleRing": 6,
+  "Module.Grassmannian": 5,
+  "Mathlib.Tactic.GCongr": 4,
+  "HeckeCosetModule": 2,
+  "Isocrystal": 2,
+  "NzsNum": 2,
+  "SNum": 2,
+  "Vector": 1,
+  "CategoryTheory.SimplicialObject.Truncated": 1,
+  "nonZeroSMulDivisors": 1
+ }
+}
