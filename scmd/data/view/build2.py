@@ -155,6 +155,7 @@ class ViewBuilder2:
         self.refusals = tuple(refusals)
         #: cst2k has no entry for the term family yet (its O1): a term stream is then refused
         self.term_ok = hasattr(tok, "symbolise_term")
+        self._newline: list[int] | None = None
         #: constant -> its own packed view `(ids, holes, family)`, or None when no view encodes
         self.views: dict[int, Any] = {}
 
@@ -282,12 +283,27 @@ class ViewBuilder2:
         return array("i", v[0]), array("i", v[1]), v[2]
 
     def marker(self, m: str) -> list[int] | None:
-        """A companion marker's ids (`%eqn`, `%ctor`: term-family symbols), or None when the
-        tokenizer has no term entry: cst2k's base has no row for them yet (its O1), so a slot then
-        carries no companion, and each one left out is counted (`companions_without_marker_row`)."""
-        if self.term_ok:
+        """What opens a companion segment in a slot stream (`[companions] marker`):
+        - `term`: the term family's `%eqn` / `%ctor`, which needs the tokenizer's term entry; without
+          one (cst2k's base, before its O1) a slot carries no companion, and each one left out is
+          counted (`companions_without_marker_row`);
+        - `newline`: a line break at width 0, one layout symbol in both tokenizers. No faithful print
+          holds one (every continuation line of Lean's printer is indented: 0 of build 5's 268,397
+          faithful prints) and no term stream holds a line break, so it is unambiguous. It needs no
+          marker of its kind either: a definition's companions are its equations and an inductive's
+          its constructors, never both;
+        - `auto` (the default): `term` when the tokenizer has a term entry, else `newline`."""
+        how = self.spec.companion_marker
+        if how == "term" or (how == "auto" and self.term_ok):
+            if not self.term_ok:
+                return None
             return self.tok.encode(self.tok.symbolise_term([m]))[0]
-        return None
+        if self._newline is None:
+            ids, holes = self.tok.encode(self.tok.symbolise("\n", (), None, kind="print"))
+            if holes or len(ids) != 1:
+                raise RuntimeError(f"a line break encodes as {ids}: one layout symbol is expected")
+            self._newline = list(ids)
+        return self._newline
 
     def slot(self, c: int, cache: dict | None = None) -> UniverseRec | None:
         """Constant `c`'s ONE slot stream (a function of the constant: row 12(ii)): its own handle,
@@ -527,5 +543,9 @@ class ViewBuilder2:
                              "stage": (getattr(self.tok, "card", None) or {}).get("stage"),
                              "self_id": getattr(self.tok, "self_id", None)},
                "stage": self.spec.stage, "features": sorted(self.layer.features),
-               "fallbacks": self.fallbacks.as_dict(), "stats": self.stats.as_dict()}
+               "fallbacks": self.fallbacks.as_dict(), "stats": self.stats.as_dict(),
+               "companions": {"marker": ("term" if self.spec.companion_marker == "term"
+                                         or (self.spec.companion_marker == "auto" and self.term_ok)
+                                         else "newline"),
+                              "marker_ids": {m: self.marker(m) for m in (EQN, CTOR)}}}
         return w.finish(universe, consts, self.k.modules, man)

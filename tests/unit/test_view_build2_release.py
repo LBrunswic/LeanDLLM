@@ -225,6 +225,21 @@ def test_cst2k_base_builds_the_print_family_and_names_every_refusal(built_cst):
     assert man["tokenizer"]["name"] == "cst2k" and man["tokenizer"]["stage"] == "base"
     assert set(st["families"]) == {"print"}
     assert st["refusals"].get("tokenizer:term_family_unsupported", 0) > 0
+    # companions are served without a term entry: a width-0 line break opens each one
+    assert man["companions"]["marker"] == "newline"
+    nl = man["companions"]["marker_ids"]["%eqn"]
+    assert nl == man["companions"]["marker_ids"]["%ctor"] and len(nl) == 1
+    assert st["universe"]["definitions_with_equations"] > 0 and st["universe"]["inductives_with_ctors"] > 0
+    tok_ = shard.tokenizer()
+    assert tok_.decode(nl, []) == "\n"
+    n_comp = 0
+    for c in shard.u_ids.tolist():
+        ids, segs = shard.u("view", c), shard.segments(c)
+        for (a0, b0, _h, f, _cc), (a1, _b1, _h1, _f1, _c1) in zip(segs, segs[1:]):
+            # between two segments: the marker, then the companion's handle
+            assert [int(x) for x in ids[b0:a1]] == nl + [-1] and f == 0
+            n_comp += 1
+    assert n_comp > 0
     assert all(k.startswith(("status:", "tokenizer:", "gold_unencodable", "spelled_", "duplicate",
                              "w_over_k_max", "written_out")) for k in st["refusals"])
     tok = shard.tokenizer()
@@ -304,3 +319,58 @@ def test_the_fit_text_is_what_cst2ks_fit_reads_and_fits(built_cst, tmp_path, cap
     from scmd.tok.cst.encode import merge_parts
     views = list(_lines(out))[:500]
     assert sum(len(merge_parts(v, fitted.alphabet, fitted.merges)) for v in views) < sum(map(len, views))
+
+
+def test_a_cst2k_gold_proof_decodes_to_the_database_text_by_name(built_cst):
+    """decode2 through cst2k's own `name_slots`/`decode(ids, filled)`: assembled in an arm with a
+    core, every proof decodes to the database's text with each reference written as its constant's
+    name (cst2k keeps an explicit `@` and a leading `.` as syntax, so the name follows them)."""
+    from scmd.data.view.assemble2 import Arm, V5eAssembler
+    from scmd.data.view.build import _disjoint, written_span
+    from scmd.data.view.decode import display, user_parts
+    from scmd.data.view.decode2 import decode_proof
+    from scmd.data.view.source import ScmdbTextLayer
+    spec, layer, shard, man = built_cst
+    tok = shard.tokenizer()
+    core = tuple(int(c) for c in shard.u_ids[:3])
+    asm = V5eAssembler(shard, Arm("c3", core), vocab_size=tok.V, self_id=tok.self_id,
+                       H=spec.index_pool, k_max=spec.k_max, buckets=spec.k_buckets, c_max=spec.c_max)
+    texts = layer.db.text_rows()
+    want = {int(shard.const[i]): i for i in range(len(shard))}
+    n = 0
+    for kr in layer.db.rows():
+        t = next(texts)
+        i = want.get(int(t["c"]))
+        if i is None or t["status"] != "ok":
+            continue
+        recs = layer.db.proof_records_of(t, ("occ", "tactic"))
+        proof, _ = ScmdbTextLayer._proof(layer, t, recs)
+        cuts = _disjoint([(*written_span(proof.text, r), r.const_id) for r in proof.refs if r.denotes])
+        trimmed = []
+        for a, b, c in cuts:
+            while proof.text[a] == "@":
+                a += 1
+            if proof.text[a] == ".":
+                a += 1
+            trimmed.append((a, b, c))
+        a_ = asm.assemble(i, seed=0, epoch=0)
+        d = decode_proof(a_.proof, layout=asm.layout, tok=tok, slot_consts=a_.slot_consts, core=core,
+                         target=a_.const_id, name_parts=layer.parts)
+        assert [c for _, _, c, _ in d.names] == [c for _, _, c in trimmed]
+        pieces_db, at = [], 0
+        for s_, e_, _ in trimmed:
+            pieces_db.append(proof.text[at:s_])
+            at = e_
+        pieces_db.append(proof.text[at:])
+        pieces_dec, at = [], 0
+        for s_, e_, c, how in d.names:
+            pieces_dec.append(d.text[at:s_])
+            full = display(user_parts(layer.parts(c)))
+            assert d.text[s_:e_] in ("_root_." + full, display(user_parts(layer.parts(c))[-1:]))
+            at = e_
+        pieces_dec.append(d.text[at:])
+        assert pieces_dec == pieces_db
+        n += 1
+        if n == 150:
+            break
+    assert n == 150

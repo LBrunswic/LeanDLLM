@@ -9,7 +9,9 @@ in one committed file, folded into its `view_id` with the code and the tokenizer
     [term]        strip_mdata, drop_autoparam (named lossy transforms; off keeps identity), budget
     [cutoff]      policy ("sym_total" | "p5"), budget (c_max)
     [distractors] draw ("F" | "U" | "H_match" | "H_top"), report (draws measured beside the default)
-    [companions]  equations (bool), ctors_max
+    [companions]  equations (bool), ctors_max, marker ("auto" | "term" | "newline": what separates a
+                  slot's companions; `auto` is the term family's `%eqn`/`%ctor` when the tokenizer has a
+                  term entry, else a width-0 layout symbol, which no faithful print and no term holds)
     [filters]     statuses, dedup ("alpha" | "none")
     [splits]      seed, file_frac, novel_frac, frozen, frozen_exclude, novel_auc_max
     [cores]       arms
@@ -58,6 +60,7 @@ class ViewSpec2:
     report_draws: tuple[str, ...]
     equations: bool
     ctors_max: int
+    companion_marker: str
     statuses: tuple[str, ...]
     dedup: str
     splits: Mapping[str, Any]
@@ -105,6 +108,9 @@ class ViewSpec2:
             raise SpecError("[cutoff] policy must be 'sym_total' or 'p5'")
         ds = raw.get("distractors") or {}
         cp = raw.get("companions") or {}
+        marker = str(cp.get("marker", "auto"))
+        if marker not in ("auto", "term", "newline"):
+            raise SpecError(f"[companions] marker must be 'auto', 'term' or 'newline', got {marker!r}")
         fl = raw.get("filters") or {}
         dedup = str(fl.get("dedup", "alpha"))
         if dedup not in ("alpha", "none"):
@@ -118,7 +124,8 @@ class ViewSpec2:
                    term_budget=int(tm.get("budget", 50_000)), cutoff=str(cu.get("policy", "sym_total")),
                    c_max=int(cu.get("budget", 64)), draw=str(ds.get("draw", "F")),
                    report_draws=tuple(ds.get("report", ())), equations=bool(cp.get("equations", True)),
-                   ctors_max=int(cp.get("ctors_max", 8)), statuses=tuple(fl.get("statuses", ("ok",))),
+                   ctors_max=int(cp.get("ctors_max", 8)), companion_marker=marker,
+                   statuses=tuple(fl.get("statuses", ("ok",))),
                    dedup=dedup, splits=dict(raw.get("splits") or {}),
                    arms=tuple((raw.get("cores") or {}).get("arms", ("none", "lean_core", "top100"))), raw=raw)
 

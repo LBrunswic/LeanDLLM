@@ -16,6 +16,11 @@ Per example and per load `(seed, epoch)`, on separate derived RNG streams so no 
    (`write_set_missing`) and refused by `strict`. In the target and in slot views: a core token, or
    the index token `η_π(c)`, or `⟨c⟩`.
 
+Steps 1-5 are the load's PLAN (`V5eAssembler.plan`, `k_of`): what is shown, in which order, and K. A
+loader buckets examples by K with `k_of` and hands the plan back to `assemble(i, ..., plan=p)`, so no
+step runs twice. Steps 6-7 fill the streams; the read streams (the target and every slot view) are
+filled in one vectorised pass.
+
 The id layout (design §4; `corpus/v5e-model`'s `ScmdConfig`): `[0, V)` the tokenizer; `[V, V_out)`
 core tokens, `V_out = V + n_core`; `[V_out, V_out + k_max)` pointers; `[V_out + k_max, … + H)` index
 tokens; `V_out + k_max + H` is `⟨c⟩`. `premise_role` carries the model's role ids (`roles`), padding
@@ -79,6 +84,26 @@ class AssembledV5e:
     diag: dict[str, int] = field(default_factory=dict)
 
 
+@dataclass(frozen=True)
+class PlanV5e:
+    """One load's decisions before any stream is filled (steps 1-5): the slots in slot order with
+    their tiers, and K. A pure function of `(i, seed, epoch, draw)`, as the whole load is."""
+
+    i: int
+    seed: int | str
+    epoch: int
+    draw: str
+    const_id: int
+    k: int
+    slots: tuple[int, ...]
+    tiers: tuple[str, ...]
+    n_gold: int
+    n_distractors: int
+    n_context: int
+    context_cut: int
+    context_unshowable: int
+
+
 def k_bucket(n: int, buckets: Sequence[int]) -> int:
     for b in sorted(buckets):
         if n <= b:
@@ -135,6 +160,19 @@ class V5eAssembler:
         self.pool = DrawPool(members, dict(wt), lambda c: self._stratum[c],
                              type_refs=lambda c: shard.u("trefs", c) if c in shard.u_pos else ())
         self.stats: Counter = Counter()
+        # the read fill's lookup, dense over const ids: a core constant's core token (fixed per arm);
+        # each load writes its handles in and takes them out again (`_fill_reads`)
+        top = max([int(shard.u_ids.max()) if len(shard.u_ids) else 0]
+                  + [int(shard._u["view_holes"][0].max()) if len(shard._u["view_holes"][0]) else 0]
+                  + [int(shard._ex[k][0].max()) if len(shard._ex[k][0]) else 0
+                     for k in ("target_holes", "proof_holes")]
+                  + [int(c) for c in self.core_id])
+        self._val = np.full(top + 2, -1, dtype=np.int64)
+        self._is_core = np.zeros(top + 2, dtype=bool)
+        self._shown = np.zeros(top + 2, dtype=bool)
+        for c, v in self.core_id.items():
+            self._val[c] = v
+            self._is_core[c] = True
 
     # ---- inputs ------------------------------------------------------------------------------
     def d1_of(self, i: int):
@@ -171,7 +209,8 @@ class V5eAssembler:
                   k=self.c_max)
 
     # ---- one load ----------------------------------------------------------------------------
-    def assemble(self, i: int, *, seed: int | str = 0, epoch: int = 0, draw: str | None = None) -> AssembledV5e:
+    def plan(self, i: int, *, seed: int | str = 0, epoch: int = 0, draw: str | None = None) -> PlanV5e:
+        """Steps 1-5 of a load: gold, distractors, the context, the slot order and K."""
         s = self.s
         c_t = int(s.const[i])
         w = [int(x) for x in s.ex("w", i)]
@@ -181,8 +220,9 @@ class V5eAssembler:
         missing_view = [x for x in gold if x not in s.u_pos]
         if missing_view:
             raise AssemblyError(f"example {i}: gold {missing_view[:3]} has no slot view")
+        how = draw or self.draw_how
         rd = random.Random(derive("v5e/distractors", seed, epoch, i))
-        dists = self.pool.draw(c_t, gold, rng=rd, how=draw or self.draw_how, exclude=self.core,
+        dists = self.pool.draw(c_t, gold, rng=rd, how=how, exclude=self.core,
                                limit=self.k_max - len(gold))
         dists = [x for x in dists if x in s.u_pos]
         base = set(gold) | set(dists)
@@ -202,36 +242,87 @@ class V5eAssembler:
         tiers.update({x: "distractor" for x in dists})
         tiers.update({x: "context" for x in ctx})
         random.Random(derive("v5e/perm", seed, epoch, i)).shuffle(slots)
-        k = k_bucket(len(slots), self.buckets)
+        return PlanV5e(i=int(i), seed=seed, epoch=int(epoch), draw=how, const_id=c_t,
+                       k=k_bucket(len(slots), self.buckets), slots=tuple(slots),
+                       tiers=tuple(tiers[c] for c in slots), n_gold=len(gold), n_distractors=len(dists),
+                       n_context=len(ctx), context_cut=n_cut, context_unshowable=n_unshowable)
+
+    def k_of(self, i: int, *, seed: int | str = 0, epoch: int = 0, draw: str | None = None) -> int:
+        """The load's K bucket: its plan's, with no stream filled."""
+        return self.plan(i, seed=seed, epoch=epoch, draw=draw).k
+
+    def _fill_reads(self, i: int, streams: Sequence[tuple[Any, Any]], handle: dict[int, int],
+                    slots: Sequence[int], diag: Counter) -> list[list[int]]:
+        """Fill every hole of the read streams `(ids, hole consts)` in one pass: a core token, the
+        index token `idx_base + π(c)`, or `⟨c⟩` for an overflowed constant (NC-18 counts a shown one)."""
+        import numpy as np
+        lens = [len(ids) for ids, _ in streams]
+        flat = np.concatenate([np.asarray(ids, dtype=np.int64) for ids, _ in streams]) if streams \
+            else np.zeros(0, dtype=np.int64)
+        hflat = np.concatenate([np.asarray(h, dtype=np.int64) for _, h in streams]) if streams \
+            else np.zeros(0, dtype=np.int64)
+        is_hole = flat == HOLE_ID
+        pos = np.flatnonzero(is_hole)
+        if len(pos) != len(hflat):
+            raise AssemblyError(f"example {i}: {len(pos)} hole positions for {len(hflat)} holes")
+        bounds = np.cumsum([0] + lens)
+        before = np.concatenate([[0], np.cumsum(is_hole)])
+        per_stream = before[bounds[1:]] - before[bounds[:-1]]
+        want = np.array([len(h) for _, h in streams], dtype=np.int64)
+        if not np.array_equal(per_stream, want):
+            j = int(np.flatnonzero(per_stream != want)[0])
+            raise AssemblyError(f"example {i}: {int(per_stream[j])} hole positions for {int(want[j])} holes")
+        if len(hflat) and int(hflat.max()) >= len(self._val):
+            grow = int(hflat.max()) + 2 - len(self._val)
+            self._val = np.concatenate([self._val, np.full(grow, -1, dtype=np.int64)])
+            self._is_core = np.concatenate([self._is_core, np.zeros(grow, dtype=bool)])
+            self._shown = np.concatenate([self._shown, np.zeros(grow, dtype=bool)])
+        hc = np.fromiter(handle.keys(), dtype=np.int64, count=len(handle))
+        hv = np.fromiter(handle.values(), dtype=np.int64, count=len(handle))
+        sh = np.asarray(slots, dtype=np.int64)
+        free = ~self._is_core[hc]                       # a core constant keeps its core token
+        self._val[hc[free]] = self.idx_base + hv[free]
+        self._shown[sh] = True
+        try:
+            vals = self._val[hflat]
+            core = self._is_core[hflat]
+            over = vals < 0
+            for key, n in (("core_read", np.count_nonzero(core)), ("index", np.count_nonzero(~core & ~over)),
+                           ("overflow", np.count_nonzero(over)),
+                           ("anon_on_shown_constant", np.count_nonzero(over & self._shown[hflat]))):
+                if n:
+                    diag[key] += int(n)
+            flat[pos] = np.where(over, self.overflow_id, vals)
+        finally:
+            self._val[hc[free]] = -1
+            self._shown[sh] = False
+        return [flat[a:b].tolist() for a, b in zip(bounds[:-1], bounds[1:])]
+
+    def assemble(self, i: int, *, seed: int | str = 0, epoch: int = 0, draw: str | None = None,
+                 plan: PlanV5e | None = None) -> AssembledV5e:
+        """One load (steps 1-7). With `plan` (from `plan` or a loader's bucketing pass), steps 1-5 are
+        not run again; the plan must be this load's."""
+        s = self.s
+        if plan is None:
+            plan = self.plan(i, seed=seed, epoch=epoch, draw=draw)
+        elif (plan.i, plan.seed, plan.epoch, plan.draw) != (int(i), seed, int(epoch), draw or self.draw_how):
+            raise AssemblyError(f"example {i}: the plan given is load {(plan.i, plan.seed, plan.epoch, plan.draw)}")
+        c_t = plan.const_id
+        slots = list(plan.slots)
         slot_of = {c: j for j, c in enumerate(slots)}
         t_holes = [int(x) for x in s.ex("target_holes", i)]
         views = [(s.u("view", c), s.u("view_holes", c)) for c in slots]
         in_target = {x for x in t_holes if x not in self.core}
-        others = {int(x) for _, h in views for x in h} - self.core
+        if views:
+            import numpy as np
+            vh = np.unique(np.concatenate([np.asarray(h, dtype=np.int64) for _, h in views]))
+            others = set(vh.tolist()) - self.core
+        else:
+            others = set()
         pi = draw_injection(slots, in_target, others, self.H, derive("v5e/pi", seed, epoch, i))
         diag: Counter = Counter()
-
-        def fill_read(ids, holes) -> list[int]:
-            out = [int(x) for x in ids]
-            pos = [j for j, x in enumerate(out) if x == HOLE_ID]
-            if len(pos) != len(holes):
-                raise AssemblyError(f"example {i}: {len(pos)} hole positions for {len(holes)} holes")
-            for j, c in zip(pos, holes):
-                c = int(c)
-                if c in self.core_id:
-                    out[j] = self.core_id[c]
-                    diag["core_read"] += 1
-                elif c in pi.handle:
-                    out[j] = self.idx_base + pi.handle[c]
-                    diag["index"] += 1
-                else:
-                    out[j] = self.overflow_id
-                    diag["overflow"] += 1
-                    if c in slot_of:
-                        diag["anon_on_shown_constant"] += 1
-            return out
-        target = fill_read(s.ex("target", i), t_holes)
-        premises = [fill_read(ids, h) for ids, h in views]
+        filled = self._fill_reads(i, [(s.ex("target", i), t_holes)] + views, pi.handle, slots, diag)
+        target, premises = filled[0], filled[1:]
         p_ids = [int(x) for x in s.ex("proof", i)]
         p_holes = [int(x) for x in s.ex("proof_holes", i)]
         pos = [j for j, x in enumerate(p_ids) if x == HOLE_ID]
@@ -257,20 +348,20 @@ class V5eAssembler:
         spans = [(int(sp[j]), int(sp[j + 1])) for j in range(0, len(sp), 2)]
         shown_or_core = set(slots) | self.core
         diag["out_of_context_indices"] = len({x for x in in_target | others} - shown_or_core)
-        diag["context"] = len(ctx)
-        diag["context_cut"] = n_cut
-        diag["context_unshowable"] = n_unshowable
-        diag["distractors"] = len(dists)
-        diag["gold"] = len(gold)
+        diag["context"] = plan.n_context
+        diag["context_cut"] = plan.context_cut
+        diag["context_unshowable"] = plan.context_unshowable
+        diag["distractors"] = plan.n_distractors
+        diag["gold"] = plan.n_gold
         diag["overflow_consts"] = len(pi.overflow)
-        self.stats.update({"examples": 1, "context_cut": n_cut,
+        self.stats.update({"examples": 1, "context_cut": plan.context_cut,
                            "examples_with_overflow": int(bool(pi.overflow)),
                            "write_set_missing": diag["write_set_missing"],
                            "anon_on_shown_constant": diag["anon_on_shown_constant"]})
-        return AssembledV5e(i=i, const_id=c_t, k=k, target=target, proof=p_ids, premises=premises,
+        return AssembledV5e(i=i, const_id=c_t, k=plan.k, target=target, proof=p_ids, premises=premises,
                             premise_role=[s.role_of(c) for c in slots],
                             slot_handle=[pi.handle[c] for c in slots], spans=spans,
-                            slot_consts=list(slots), tiers=[tiers[c] for c in slots], diag=dict(diag))
+                            slot_consts=list(slots), tiers=list(plan.tiers), diag=dict(diag))
 
 
 @dataclass(frozen=True)
@@ -351,10 +442,12 @@ def check_v5e_batch(b: dict[str, Any], lay: IdLayout) -> None:
 def collate_v5e(batch: Sequence[AssembledV5e], *, pad_id: int = 0, lt: int = 256, ly: int = 384,
                 lp: int = 80, k: int | None = None, layout: IdLayout | None = None) -> dict[str, Any]:
     """Pad a batch to `(B, Lt)`, `(B, K, Lp)`, `(B, Ly)` (design §6; model note §7), int64 ids.
-    `K` is the batch's bucket (the largest example's, or `k`). Over-long streams are cut and COUNTED
-    (`truncated`): the symbols stage refuses no row for length, so a view built on it is measured,
-    not trained on. With `layout`, the batch is checked against the model's contract
-    (`check_v5e_batch`) and a cut that breaks it raises."""
+    `K` is the batch's bucket (the largest example's, or `k`). Over-long streams are cut and COUNTED,
+    never silently: `truncated` counts the batch's cut targets, proofs and slots, and per example
+    `target_cut`, `proof_cut` (B,) and `premise_cut` (B, K) mark each stream that was cut, with
+    `premise_full_len` (B, K) its length before the cut. The symbols stage refuses no row for
+    length, so a view built on it is measured, not trained on. With `layout`, the batch is checked
+    against the model's contract (`check_v5e_batch`) and a cut that breaks it raises."""
     import numpy as np
     n = len(batch)
     K = k if k is not None else max(a.k for a in batch)
@@ -368,6 +461,10 @@ def collate_v5e(batch: Sequence[AssembledV5e], *, pad_id: int = 0, lt: int = 256
     tmask = np.zeros((n, lt), dtype=bool)
     pmask = np.zeros((n, ly), dtype=bool)
     ks = np.zeros((n,), dtype=np.int64)
+    t_cut = np.zeros((n,), dtype=bool)
+    p_cut = np.zeros((n,), dtype=bool)
+    s_cut = np.zeros((n, K), dtype=bool)
+    s_full = np.zeros((n, K), dtype=np.int64)
     cut: Counter = Counter()
     for b, a in enumerate(batch):
         if len(a.premises) > K:
@@ -375,6 +472,7 @@ def collate_v5e(batch: Sequence[AssembledV5e], *, pad_id: int = 0, lt: int = 256
         t, p = a.target[:lt], a.proof[:ly]
         cut["target"] += len(a.target) > lt
         cut["proof"] += len(a.proof) > ly
+        t_cut[b], p_cut[b] = len(a.target) > lt, len(a.proof) > ly
         target[b, :len(t)] = t
         tmask[b, :len(t)] = True
         proof[b, :len(p)] = p
@@ -382,6 +480,8 @@ def collate_v5e(batch: Sequence[AssembledV5e], *, pad_id: int = 0, lt: int = 256
         ks[b] = a.k
         for j, toks in enumerate(a.premises):
             cut["slot"] += len(toks) > lp
+            s_cut[b, j] = len(toks) > lp
+            s_full[b, j] = len(toks)
             toks = toks[:lp]
             prem[b, j, :len(toks)] = toks
             prem_len[b, j] = len(toks)
@@ -391,6 +491,7 @@ def collate_v5e(batch: Sequence[AssembledV5e], *, pad_id: int = 0, lt: int = 256
     out = {"target": target, "target_mask": tmask, "proof": proof, "proof_mask": pmask,
            "premise": prem, "premise_len": prem_len, "premise_mask": prem_mask,
            "premise_role": role, "slot_handle": handle, "k": ks,
+           "target_cut": t_cut, "proof_cut": p_cut, "premise_cut": s_cut, "premise_full_len": s_full,
            "spans": [[(s, e) for s, e in a.spans if e <= ly] for a in batch], "truncated": dict(cut)}
     if layout is not None:
         check_v5e_batch(out, layout)

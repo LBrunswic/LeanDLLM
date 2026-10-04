@@ -244,3 +244,43 @@ def test_each_stratification_assembles_and_unknown_ones_are_refused(tmp_path, st
         assert {k[0] for k in asm._stratum.values()} >= {2 * 2 + 0, 2 * 2 + 1}     # theorems of both families
     with pytest.raises(AssemblyError):
         _asm(s, strata="by_name")
+
+
+def test_a_loads_plan_gives_its_k_and_assembly_from_the_plan_is_the_same_load(tmp_path):
+    """`plan` is steps 1-5 (what is shown, in which order, K); `k_of` reads K off it without filling
+    a stream; `assemble(..., plan=p)` realises exactly the load `assemble` alone would, and refuses
+    another load's plan."""
+    from scmd.data.view.assemble2 import AssemblyError
+    s = _shard(tmp_path)
+    asm = _asm(s, Arm("one", (4,)))
+    for i in range(len(s)):
+        for seed, epoch in ((0, 0), (5, 3)):
+            p = asm.plan(i, seed=seed, epoch=epoch)
+            assert asm.k_of(i, seed=seed, epoch=epoch) == p.k
+            a, b = asm.assemble(i, seed=seed, epoch=epoch), asm.assemble(i, seed=seed, epoch=epoch, plan=p)
+            assert (a.k, a.slot_consts, a.tiers, a.target, a.premises, a.proof, a.slot_handle, a.diag) == \
+                   (b.k, b.slot_consts, b.tiers, b.target, b.premises, b.proof, b.slot_handle, b.diag)
+            assert a.k == p.k and tuple(a.slot_consts) == p.slots and tuple(a.tiers) == p.tiers
+    with pytest.raises(AssemblyError, match="plan"):
+        asm.assemble(1, seed=0, epoch=0, plan=asm.plan(2, seed=0, epoch=0))
+    with pytest.raises(AssemblyError, match="plan"):
+        asm.assemble(1, seed=0, epoch=1, plan=asm.plan(1, seed=0, epoch=0))
+
+
+def test_every_cut_stream_is_marked_per_example_and_counted(tmp_path):
+    """Nothing is cut silently: `truncated` counts per batch, and `target_cut`, `proof_cut`,
+    `premise_cut` mark each cut stream, with `premise_full_len` its length before the cut."""
+    import numpy as np
+    s = _shard(tmp_path)
+    asm = _asm(s)
+    batch = [asm.assemble(i, seed=0, epoch=0) for i in range(6)]
+    b = collate_v5e(batch, lt=4, ly=5, lp=3, layout=asm.layout)
+    for r, a in enumerate(batch):
+        assert b["target_cut"][r] == (len(a.target) > 4) and b["proof_cut"][r] == (len(a.proof) > 5)
+        for j, toks in enumerate(a.premises):
+            assert b["premise_cut"][r, j] == (len(toks) > 3) and b["premise_full_len"][r, j] == len(toks)
+        assert not b["premise_cut"][r, len(a.premises):].any()
+    assert b["truncated"].get("slot", 0) == int(b["premise_cut"].sum()) > 0
+    assert b["truncated"].get("target", 0) == int(b["target_cut"].sum())
+    assert b["truncated"].get("proof", 0) == int(b["proof_cut"].sum())
+    assert b["premise_cut"].dtype == np.bool_ and b["premise_full_len"].dtype == np.int64
