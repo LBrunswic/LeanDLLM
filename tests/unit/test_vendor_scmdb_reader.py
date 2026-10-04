@@ -38,12 +38,16 @@ def test_the_reader_imports_only_the_standard_library():
 
 
 def test_the_copy_reads_the_v5e_format():
-    """corpus v5e reads scmdb/5 (premise rule v3, relations, a release that binds what it publishes):
-    the pin moved to scmd-bench `45a8084` (v5e/builder), whose reader reads every format since
-    scmdb/1 and is unchanged for scmdb/4."""
+    """corpus v5e reads scmdb/5 (premise rule v3, relations, a release that binds what it publishes).
+    The pin moved to scmd-bench `45a8084` (v5e/builder) for the 4A release, then to v5e/builder
+    `1ca1aef` (the merged Phase B batch, whose reader is `248efc6`'s byte for byte): a definition's
+    equation lemmas are the ones Lean answers with (its `eqns`, whatever their names), the structures
+    table, and rows checked against the kernel type, whose faithful verdicts are D10's identity. Both
+    readers read every format since scmdb/1."""
     from scmd.data.vendor import scmdb_reader as R
     assert "scmdb/5" in R.FORMATS and "scmdb/4" in R.FORMATS and "v3" in R.PREMISE_RULES
     assert hasattr(R.Database, "relation_rows")
+    assert R.IDENTITY == ("exact", "alpha", "alpha_univ")
 
 
 @pytest.mark.measure

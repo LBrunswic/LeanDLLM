@@ -28,21 +28,191 @@ def _log(*a) -> None:
     print(time.strftime("%H:%M:%S"), *a, flush=True)
 
 
+class NamedTokenizer:
+    """A tokenizer as the builder records it: its name and the artifact it was loaded from, the rest
+    delegated (so `hasattr(tok, "symbolise_term")` still answers for the tokenizer itself)."""
+
+    def __init__(self, tok, name: str, artifact_dir: str):
+        self._tok, self.name, self.artifact_dir = tok, name, artifact_dir
+
+    def __getattr__(self, k):
+        return getattr(self._tok, k)
+
+
+def load_tokenizer(spec):
+    """`[tokenizer] key`: `standin-base` (the stand-in, interning every symbol it meets) or `cst2k`
+    (`artifact`, default `scmd/tok/artifacts/cst2k`; `stage = "symbols"` is `Cst2k.base()`, one id per
+    base symbol, and `"encode"` is the fitted `Cst2k.load()`)."""
+    from scmd.data.view.standin import StandinTokenizer
+    if spec.tokenizer == "standin-base":
+        return StandinTokenizer.base()
+    if spec.tokenizer == "cst2k":
+        from scmd.tok.cst.tokenizer import Cst2k
+        art = str(REPO / ((spec.raw.get("tokenizer") or {}).get("artifact") or "scmd/tok/artifacts/cst2k"))
+        tok = Cst2k.base(art) if spec.stage == "symbols" else Cst2k.load(art)
+        return NamedTokenizer(tok, "cst2k", art)
+    raise SystemExit(f"tokenizer {spec.tokenizer!r}: 'standin-base' or 'cst2k'")
+
+
 def cmd_build(args) -> int:
     from scmd.data.view.build2 import ViewBuilder2
     from scmd.data.view.source2 import Scmdb5Layer
     from scmd.data.view.spec2 import ViewSpec2
-    from scmd.data.view.standin import StandinTokenizer
     spec = ViewSpec2.load(args.spec)
-    if spec.tokenizer != "standin-base":
-        raise SystemExit(f"tokenizer {spec.tokenizer!r}: only the stand-in exists until corpus/v5e-tok "
-                         "delivers scmd/tok/cst (design §3)")
     layer = Scmdb5Layer(args.database, expect_database_id=spec.database_id)
-    tok = StandinTokenizer.base()
+    tok = load_tokenizer(spec)
     b = ViewBuilder2(layer, spec, tok, log=_log)
     man = b.build(args.out, limit=args.limit, every=args.every)
     _log(json.dumps({"view_id": man["view"]["view_id"], "n_examples": man["n_examples"],
                      "n_universe": man["n_universe"], "stats": man["stats"]})[:4000])
+    return 0
+
+
+def merge_view_of_ids(tok, ids) -> str:
+    """The merge view (`Cst2k.merge_view`) of a stream `Cst2k.base()` encoded: one id per base
+    symbol, so each id's view character, and `P` at each hole."""
+    from scmd.data.view.shard2 import HOLE_ID
+    from scmd.tok.cst.encode import NAME_CHAR
+    return "".join(NAME_CHAR if int(x) == HOLE_ID else tok.token_view[int(x)] for x in ids)
+
+
+def fit_text_sidecar(out: str | Path) -> Path:
+    """Where `python -m scmd.tok.cst.fit --fit-text F` reads F's record: `F.with_suffix(".json")`."""
+    out = Path(out)
+    if out.suffix == ".json":
+        raise SystemExit(f"{out}: the fit text's record is its path with the suffix .json, so the fit "
+                         "text cannot itself end in .json")
+    return out.with_suffix(".json")
+
+
+def write_fit_text(shard, spec, train, out: str | Path, *, epoch: int, seed: int,
+                   population: dict | None = None) -> dict:
+    """cst2k's fit text (its note §6) from a shard `Cst2k.base()` encoded: the merge view of every
+    text the curriculum's endpoint load serves from the rows `train`, one per line: each example's
+    target and proof, and every slot segment that load shows (arm `none`), in example order. A
+    term-family stream has no merge view until cst2k has rows for its symbols (O1): those are
+    counted, and written apart (`term-symbols`).
+
+    Its record goes where `scmd.tok.cst.fit` reads it (`fit_text_sidecar`): `comment_free_checked`
+    is the number of texts `scmd.data.compliance.comment_spans` finds comment-free. Every text is
+    written, so one with a comment makes that number fall short of the line count, and the fit
+    refuses the text (Article 13) rather than the fit text dropping it quietly."""
+    import hashlib
+    from scmd.data.compliance import comment_spans
+    from scmd.data.view.assemble2 import Arm, V5eAssembler
+    tok = shard.tokenizer()
+    if not hasattr(tok, "token_view") or (shard.manifest["tokenizer"].get("stage") != "base"):
+        raise SystemExit("fit-text reads a shard encoded by Cst2k.base(): one id per base symbol")
+    out = Path(out)
+    side_path = fit_text_sidecar(out)
+    asm = V5eAssembler(shard, Arm("none", ()), vocab_size=tok.V, self_id=tok.self_id, pool_rows=train,
+                       H=spec.index_pool, k_max=spec.k_max, buckets=spec.k_buckets, c_max=spec.c_max,
+                       draw=spec.draw, strict=False, cutoff=spec.cutoff)
+
+    def text_of(ids) -> str:
+        names = ["x"] * len(tok.name_slots([int(x) for x in ids]))
+        return tok.decode([int(x) for x in ids], names)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    h = hashlib.sha256()
+    n = {"targets": 0, "proofs": 0, "slot_segments": 0, "term_streams_left_out": 0, "with_a_comment": 0}
+    lines = comment_free = 0
+    with open(out, "w", encoding="utf-8") as fh:
+        def put(ids) -> None:
+            nonlocal lines, comment_free
+            if comment_spans(text_of(ids)):
+                n["with_a_comment"] += 1
+            else:
+                comment_free += 1
+            line = merge_view_of_ids(tok, ids)
+            fh.write(line + "\n")
+            h.update(line.encode("utf-8") + b"\n")
+            lines += 1
+        for i in train:
+            if int(shard.family[i]) == 0:
+                put(shard.ex("target", i))
+                n["targets"] += 1
+            else:
+                n["term_streams_left_out"] += 1
+            put(shard.ex("proof", i))
+            n["proofs"] += 1
+            a = asm.assemble(i, seed=seed, epoch=epoch)
+            for c in a.slot_consts:
+                ids = shard.u("view", c)
+                for s_, e_, _h0, f, _cc in shard.segments(c):
+                    if f == 0:
+                        put(ids[s_:e_])
+                        n["slot_segments"] += 1
+                    else:
+                        n["term_streams_left_out"] += 1
+    side = {"comment_free_checked": comment_free, "n_texts": lines, "sha256": h.hexdigest(), "counts": n,
+            "base_tokenizer_id": tok.tokenizer_id,
+            "population": {"view_id": shard.manifest["view"]["view_id"],
+                           "database_id": shard.manifest["view"]["database_id"],
+                           **(population or {}), "n_rows": len(train), "epoch": epoch, "seed": seed,
+                           "arm": "none", "texts": "each train example's target and proof, and every "
+                                                   "slot segment its endpoint load shows; term-family "
+                                                   "streams left out (cst2k O1)"}}
+    side_path.write_text(json.dumps(side, indent=1) + "\n", encoding="utf-8")
+    return side
+
+
+def cmd_fit_text(args) -> int:
+    """`write_fit_text` over the rows train-side in every split named (default: both, so no
+    novel-premises test row's proof is in the fit)."""
+    from scmd.data.view import splits2 as S
+    from scmd.data.view.shard2 import Shard2
+    from scmd.data.view.spec2 import ViewSpec2
+    spec = ViewSpec2.load(args.spec)
+    shard = Shard2(args.view)
+    doc = json.loads((Path(args.view) / "splits.json").read_text(encoding="utf-8"))
+    splits = [x for x in args.split.split(",") if x]
+    train = S.train_rows(doc, shard, splits)
+    side = write_fit_text(shard, spec, train, args.out, epoch=args.epoch, seed=args.seed,
+                          population={"splits": splits, "side": "train in every one"})
+    _log(json.dumps(side))
+    return 0
+
+
+def cmd_term_symbols(args) -> int:
+    """The term family's symbols for cst2k's O1: every term-family stream of a stand-in view (targets
+    and slot segments), as JSON lines of symbols with each hole written `P`, and the census of the
+    non-hole symbols (what rows cst2k's base would need)."""
+    import collections
+    from scmd.data.view.shard2 import HOLE_ID, Shard2
+    shard = Shard2(args.view)
+    tok = shard.tokenizer()
+    if not hasattr(tok, "id_to_symbol"):
+        raise SystemExit("term-symbols reads a stand-in view, which carries the term family")
+    census: collections.Counter = collections.Counter()
+    out = Path(args.out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    n = 0
+    with open(out, "w", encoding="utf-8") as fh:
+        def put(ids, where):
+            nonlocal n
+            syms = ["P" if int(x) == HOLE_ID else tok.id_to_symbol(int(x)) for x in ids]
+            census.update(x for x in syms if x != "P")
+            fh.write(json.dumps({"where": where, "symbols": syms}, ensure_ascii=False) + "\n")
+            n += 1
+        for i in range(len(shard)):
+            if int(shard.family[i]) == 1:
+                put(shard.ex("target", i), f"target:{int(shard.const[i])}")
+        for c in shard.u_ids.tolist():
+            ids = shard.u("view", c)
+            for s_, e_, _h0, f, cc in shard.segments(c):
+                if f == 1:
+                    put(ids[s_:e_], f"slot:{c}:{cc}")
+    kinds = collections.Counter()
+    for s_, k in census.items():
+        cls = ("keyword" if s_.startswith("%") else "bracket" if s_ in ("(", ")") else
+               "local" if s_[:1] in ("x", "h", "u", "_") and (len(s_) == 1 or all("₀" <= ch <= "₉" for ch in s_[1:]))
+               else "numeral" if s_.isdigit() else "literal" if s_.startswith(('"', "[")) else "other")
+        kinds[cls] += k
+    doc = {"streams": n, "distinct_symbols": len(census), "occurrences_by_class": dict(kinds),
+           "symbols": dict(census.most_common())}
+    Path(str(out) + ".census.json").write_text(json.dumps(doc, indent=1, ensure_ascii=False) + "\n",
+                                               encoding="utf-8")
+    _log(json.dumps({k: v for k, v in doc.items() if k != "symbols"}))
     return 0
 
 
@@ -54,11 +224,19 @@ def cmd_splits(args) -> int:
     sp = spec.splits
     shard = Shard2(args.view)
     rows = S.split_rows(shard)
-    frozen = S.frozen_names(REPO / sp.get("frozen", "tests/fixtures/eval_populations.json"),
-                            exclude=tuple(sp.get("frozen_exclude", ("train400",))))
-    doc = S.assign(rows, seed=int(sp.get("seed", 20261004)), frac_file=float(sp.get("file_frac", 0.05)),
-                   frac_novel=float(sp.get("novel_frac", 0.05)), frozen=frozen,
-                   novel_auc_max=float(sp.get("novel_auc_max", 0.05)))
+    if args.reuse:
+        # the reference view's sides (`splits2.restrict`): one database, one split
+        ref = json.loads(Path(args.reuse).read_text(encoding="utf-8"))
+        ref_man = json.loads((Path(args.reuse).parent / "manifest.json").read_text(encoding="utf-8"))
+        if ref_man["view"]["database_id"] != shard.manifest["view"]["database_id"]:
+            raise SystemExit(f"{args.reuse} splits another database")
+        doc = S.restrict(ref, rows, source=f"{ref_man['view']['name']} {ref_man['view']['view_id']}")
+    else:
+        frozen = S.frozen_names(REPO / sp.get("frozen", "tests/fixtures/eval_populations.json"),
+                                exclude=tuple(sp.get("frozen_exclude", ("train400",))))
+        doc = S.assign(rows, seed=int(sp.get("seed", 20261004)), frac_file=float(sp.get("file_frac", 0.05)),
+                       frac_novel=float(sp.get("novel_frac", 0.05)), frozen=frozen,
+                       novel_auc_max=float(sp.get("novel_auc_max", 0.05)))
     S.write(args.view, doc)
     doc["audit"] = S.audit(rows, doc)
     S.write(args.view, doc)
@@ -99,8 +277,9 @@ def cmd_audit(args) -> int:
 
 def cmd_probes(args) -> int:
     from scmd.data.view.probes2 import run
-    doc = run(args.spec, args.view, n_rows=args.rows, cores_dir=args.cores, log=_log)
-    p = Path(args.view) / "probes.json"
+    doc = run(args.spec, args.view, n_rows=args.rows, cores_dir=args.cores, log=_log, h_rows=args.h_rows,
+              draws=[d for d in args.draws.split(",") if d] or None)
+    p = Path(args.view) / (args.out_name or "probes.json")
     p.write_text(json.dumps(doc, indent=1, sort_keys=True, ensure_ascii=False) + "\n", encoding="utf-8")
     _log("wrote", p)
     return 0
@@ -116,9 +295,24 @@ def main(argv=None) -> int:
     b.add_argument("--limit", type=int, default=None)
     b.add_argument("--every", type=int, default=10000)
     b.set_defaults(func=cmd_build)
+    f = sub.add_parser("fit-text")
+    f.add_argument("--spec", required=True)
+    f.add_argument("--view", required=True)
+    f.add_argument("--out", required=True)
+    f.add_argument("--split", default="file,novel_premises",
+                   help="comma-separated: a row is in the fit text when it is train-side in each")
+    f.add_argument("--epoch", type=int, default=99)
+    f.add_argument("--seed", type=int, default=0)
+    f.set_defaults(func=cmd_fit_text)
+    ts = sub.add_parser("term-symbols")
+    ts.add_argument("--view", required=True)
+    ts.add_argument("--out", required=True)
+    ts.set_defaults(func=cmd_term_symbols)
     s = sub.add_parser("splits")
     s.add_argument("--spec", required=True)
     s.add_argument("--view", required=True)
+    s.add_argument("--reuse", default=None,
+                   help="another view's splits.json (same database, a superset of this view's rows): take its sides")
     s.set_defaults(func=cmd_splits)
     c = sub.add_parser("cores")
     c.add_argument("--view", required=True)
@@ -136,6 +330,9 @@ def main(argv=None) -> int:
     p.add_argument("--spec", required=True)
     p.add_argument("--view", required=True)
     p.add_argument("--rows", type=int, default=20000)
+    p.add_argument("--h-rows", type=int, default=5000, help="rows for the retrieval-hard tier (BM25 is slow)")
+    p.add_argument("--draws", default="", help="comma-separated draws only (default: the spec's, plus F's strata)")
+    p.add_argument("--out-name", default="", help="file name under the view (default probes.json)")
     p.add_argument("--cores", default=str(REPO / "config" / "views" / "cores"))
     p.set_defaults(func=cmd_probes)
     args = ap.parse_args(argv)

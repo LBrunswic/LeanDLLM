@@ -1,10 +1,13 @@
-"""The v5e view built end to end on the v5e-mathlibonly 4A release (measure tier: it reads /data).
+"""The v5e view built end to end on two v5e-mathlibonly releases (measure tier: it reads /data): the
+4A release, read through the named weaker sources for the three features it lacks, and the Phase B
+release, which has them (build 5, `0b031c70…`, the release the `[S43e]` measurement pins).
 
-The first 1,500 database rows are built into a `scmd-view/2` shard with the cst2k stand-in, and the
-`[S43e]` invariants are re-derived on what was written: the accounting closes (Article 7); every
-target and every slot segment is its statement of record (identity: a print family decodes to its
-faithful print byte for byte, a term family parses back to `dag/alpha.b16`); and assembled in each of
-the three D7 arms, every batch meets the model's contract and the proof's write-set is in BASE ∪ core.
+The first 1,500 database rows of each are built into a `scmd-view/2` shard with the cst2k stand-in,
+and the `[S43e]` invariants are re-derived on what was written: the accounting closes (Article 7);
+every target and every slot segment is its statement of record (identity: a print family decodes to
+its faithful print byte for byte, a term family parses back to `dag/alpha.b16`); and assembled in each
+of the three D7 arms, every batch meets the model's contract and the proof's write-set is in BASE ∪
+core. cst2k's base builds the Phase B release.
 """
 from __future__ import annotations
 
@@ -13,34 +16,55 @@ from pathlib import Path
 
 import pytest
 
-REL = Path(os.environ.get("SCMD_V5E_RELEASE", "/data/scmd/scratch/v5e/ml/release"))
-DB = "b0e240dc80c9457c0deb95f7c4285680c47981a6ac70d810d11572d57f08f57c"
-SPEC = Path(__file__).resolve().parents[2] / "config" / "views" / "v5e-mathlibonly-4a.toml"
+pytestmark = pytest.mark.measure
+
+VIEWS = Path(__file__).resolve().parents[2] / "config" / "views"
+#: release: (its directory, its pinned database_id, the stand-in spec, the cst2k spec)
+RELEASES = {
+    "4a": (Path(os.environ.get("SCMD_V5E_RELEASE", "/data/scmd/scratch/v5e/ml/release")),
+           "b0e240dc80c9457c0deb95f7c4285680c47981a6ac70d810d11572d57f08f57c",
+           "v5e-mathlibonly-4a.toml", "v5e-mathlibonly-4a-cst2k.toml"),
+    "phase_b": (Path(os.environ.get("SCMD_V5E_PHASEB_RELEASE", "/data/scmd/scratch/v5e/ml/release-b5")),
+                "0b031c70b0ae2a672cf2dfcaa2d08dba827eb858b5475e24741334b4cddaed0a",
+                "v5e-mathlibonly-b5.toml", "v5e-mathlibonly-b5-cst2k.toml"),
+}
+PHASE_B = ("eqns", "structures", "row_check_kernel")
 
 
-@pytest.fixture(scope="module")
-def built(tmp_path_factory):
-    if not (REL / "MANIFEST.json").is_file():
-        pytest.fail(f"{REL} is absent: the measure tier runs where the v5e release is")
+def _build(tmp_path_factory, release: str, cst2k: bool):
+    rel, db, spec_name, cst_name = RELEASES[release]
+    if not (rel / "MANIFEST.json").is_file():
+        pytest.fail(f"{rel} is absent: the measure tier runs where the v5e release is")
     from scmd.data.view.build2 import ViewBuilder2
+    from scmd.data.view.cli2 import load_tokenizer
     from scmd.data.view.shard2 import Shard2
     from scmd.data.view.source2 import Scmdb5Layer
     from scmd.data.view.spec2 import ViewSpec2
-    from scmd.data.view.standin import StandinTokenizer
-    spec = ViewSpec2.load(SPEC)
-    layer = Scmdb5Layer(REL, expect_database_id=DB)
-    out = tmp_path_factory.mktemp("v5e") / "view"
-    man = ViewBuilder2(layer, spec, StandinTokenizer.base(), log=lambda *a: None).build(out, limit=1500)
+    spec = ViewSpec2.load(VIEWS / (cst_name if cst2k else spec_name))
+    layer = Scmdb5Layer(rel, expect_database_id=db)
+    out = tmp_path_factory.mktemp(f"v5e_{release}{'_cst' if cst2k else ''}") / "view"
+    man = ViewBuilder2(layer, spec, load_tokenizer(spec), log=lambda *a: None).build(out, limit=1500)
     return spec, layer, Shard2(out, verify=True), man
 
 
-def test_the_accounting_closes_and_the_4a_release_is_read_through_named_fallbacks(built):
+@pytest.fixture(scope="module", params=sorted(RELEASES))
+def built(request, tmp_path_factory):
+    return _build(tmp_path_factory, request.param, cst2k=False)
+
+
+def test_the_accounting_closes_and_each_missing_feature_is_a_named_fallback(built):
+    """Article 7 closes. The 4A release lacks Phase B's three features and is read through the
+    weaker source the spec accepts for each, every use counted; the Phase B release accepts none."""
     spec, layer, shard, man = built
     st = man["stats"]
     assert st["n_rows"] == 1500 and st["identity"]
     assert st["n_emitted"] == len(shard) > 500
-    assert set(man["fallbacks"]["accepted"]) == {"eqns", "structures", "row_check_kernel"}
-    assert man["fallbacks"]["uses"].get("row_check_kernel", 0) == st["families"].get("term", 0)
+    if all(f in layer.features for f in PHASE_B):
+        assert man["fallbacks"] == {"accepted": {}, "uses": {}}
+        assert not spec.raw["database"].get("fallbacks")
+    else:
+        assert set(man["fallbacks"]["accepted"]) == set(PHASE_B)
+        assert man["fallbacks"]["uses"].get("row_check_kernel", 0) == st["families"].get("term", 0)
 
 
 def test_every_target_and_slot_segment_is_its_statement_of_record(built):
@@ -143,24 +167,210 @@ def test_a_gold_proof_decodes_to_the_database_text_with_each_reference_written_b
     assert n > 50
 
 
-def test_companions_are_a_definitions_numbered_equations_and_an_inductives_constructors(built):
-    """D4 on 4A's weaker sources: `defining_equations` is `eq_<n>` in order of n, else `eq_def`, else
-    `eq_unfold`; a constructor list (ctor kind, the type concluding in the inductive) holds only
-    `ctor`-kind constants whose type ends in that inductive."""
+def test_companions_are_a_definitions_equations_and_an_inductives_constructors(built):
+    """D4. A definition's equations are its own `eqns` record when the database has one (Phase B,
+    scmd-bench 248efc6: Lean's answer, whatever the names), else the name rule: `eq_<n>` in order of
+    n, else `eq_def`, else `eq_unfold`. An inductive's constructors are the database's `ctors`
+    (Phase B, declaration order), else the `ctor`-kind constants whose type concludes in it. A
+    universe slot carries equations exactly when its definition has some."""
+    from scmd.data.view import roles as RL
     spec, layer, shard, man = built
     k = layer.consts
     n = 0
     for d in list(layer.equations)[:300]:
         got = layer.defining_equations(d)
-        last = [str(layer.parts(x)[-1][1]) for x in got]
-        if last and last[0].startswith("eq_") and last[0][3:].isdigit():
-            nums = [int(x[3:]) for x in last]
-            assert nums == sorted(nums) and all(x.startswith("eq_") for x in last)
+        if k.eqns.get(d):
+            assert got == k.eqns[d]
         else:
-            assert last in ([], ["eq_def"], ["eq_unfold"]), last
+            last = [str(layer.parts(x)[-1][1]) for x in got]
+            if last and last[0].startswith("eq_") and last[0][3:].isdigit():
+                nums = [int(x[3:]) for x in last]
+                assert nums == sorted(nums) and all(x.startswith("eq_") for x in last)
+            else:
+                assert last in ([], ["eq_def"], ["eq_unfold"]), last
         n += bool(got)
     assert n > 200
     by_name = layer.by_display()
     assert [layer.name(c) for c in layer.ctors(by_name["Prod"])] == ["Prod.mk"]
-    assert sorted(layer.name(c) for c in layer.ctors(by_name["Nat"])) == ["Nat.succ", "Nat.zero"]
-    assert sorted(layer.name(c) for c in layer.ctors(by_name["Or"])) == ["Or.inl", "Or.inr"]
+    nat, orr = [layer.name(c) for c in layer.ctors(by_name["Nat"])], [layer.name(c) for c in layer.ctors(by_name["Or"])]
+    if k.has_ctors_field:
+        assert (nat, orr) == (["Nat.zero", "Nat.succ"], ["Or.inl", "Or.inr"])   # declaration order
+    else:
+        assert (sorted(nat), sorted(orr)) == (["Nat.succ", "Nat.zero"], ["Or.inl", "Or.inr"])
+    m = 0
+    for j, c in enumerate(shard.u_ids.tolist()):
+        if int(shard.u_role[j]) == RL.DEFINITION:
+            assert bool(int(shard.u_comp[j]) & 1) == bool(layer.defining_equations(c)), layer.name(c)
+            m += 1
+    assert m > 100
+
+
+@pytest.fixture(scope="module")
+def built_cst(tmp_path_factory):
+    """The Phase B release's first 1,500 rows through cst2k's base (`Cst2k.base()`), as `cli2 build`
+    loads it."""
+    return _build(tmp_path_factory, "phase_b", cst2k=True)
+
+
+def test_cst2k_base_builds_the_print_family_and_names_every_refusal(built_cst):
+    """cst2k (design §3's interface) symbolises every print and proof with the inputs its note §6
+    asks for. A text it refuses is a cut row, by reason; a term stream is refused until cst2k has
+    rows for the term family's symbols (its O1); every emitted row's target and proof decode, with
+    each hole written as the database wrote it, to the database's text byte for byte."""
+    from scmd.data.view.build import _disjoint, written_span
+    from scmd.data.view.source import ScmdbTextLayer
+    spec, layer, shard, man = built_cst
+    st = man["stats"]
+    assert st["identity"] and st["n_emitted"] == len(shard) > 300
+    assert man["tokenizer"]["name"] == "cst2k" and man["tokenizer"]["stage"] == "base"
+    assert set(st["families"]) == {"print"}
+    assert st["refusals"].get("tokenizer:term_family_unsupported", 0) > 0
+    # companions are served without a term entry: a width-0 line break opens each one
+    assert man["companions"]["marker"] == "newline"
+    nl = man["companions"]["marker_ids"]["%eqn"]
+    assert nl == man["companions"]["marker_ids"]["%ctor"] and len(nl) == 1
+    assert st["universe"]["definitions_with_equations"] > 0 and st["universe"]["inductives_with_ctors"] > 0
+    tok_ = shard.tokenizer()
+    assert tok_.decode(nl, []) == "\n"
+    n_comp = 0
+    for c in shard.u_ids.tolist():
+        ids, segs = shard.u("view", c), shard.segments(c)
+        for (a0, b0, _h, f, _cc), (a1, _b1, _h1, _f1, _c1) in zip(segs, segs[1:]):
+            # between two segments: the marker, then the companion's handle
+            assert [int(x) for x in ids[b0:a1]] == nl + [-1] and f == 0
+            n_comp += 1
+    assert n_comp > 0
+    assert all(k.startswith(("status:", "tokenizer:", "gold_unencodable", "spelled_", "duplicate",
+                             "w_over_k_max", "written_out")) for k in st["refusals"])
+    tok = shard.tokenizer()
+    pos = {int(c): i for i, c in enumerate(shard.const.tolist())}
+    texts = layer.db.text_rows()
+    n = 0
+    for kr in layer.db.rows():
+        t = next(texts)
+        i = pos.get(int(t["c"]))
+        if i is None:
+            if int(kr["row"] if "row" in kr else 0) > 1500:
+                break
+            continue
+        recs = layer.db.proof_records_of(t, ("occ", "tactic"))
+        proof, _ = ScmdbTextLayer._proof(layer, t, recs)
+        ids = [int(x) for x in shard.ex("proof", i)]
+        holes = [int(x) for x in shard.ex("proof_holes", i)]
+        cuts = _disjoint([(*written_span(proof.text, r), r.const_id) for r in proof.refs if r.denotes])
+        assert holes == [c for _, _, c in cuts]
+        # cst2k keeps an explicit `@` and a leading `.` as syntax: the hole is the name after them
+        written = [proof.text[a:b].lstrip("@") for a, b, _ in cuts]
+        written = [w[1:] if w.startswith(".") else w for w in written]
+        assert tok.decode(ids, written) == proof.text
+        n += 1
+        if n == 200:
+            break
+    assert n == 200
+
+
+def test_the_fit_texts_lines_are_cst2ks_own_merge_views(built_cst):
+    """`cli2 fit-text` writes a base-encoded stream's merge view from its ids; it must be exactly what
+    `Cst2k.merge_view(symbolise(...))` gives for the same text and inputs."""
+    from scmd.data.view.cli2 import merge_view_of_ids
+    spec, layer, shard, man = built_cst
+    tok = shard.tokenizer()
+    pos = {int(c): i for i, c in enumerate(shard.const.tolist())}
+    n = 0
+    table = tok.table
+    for row in layer.rows(cst_inputs=True, scoped_known=frozenset(table.scoped)):
+        i = pos.get(row.const_id)
+        if i is None:
+            continue
+        sym = tok.symbolise(row.proof.text, row.proof.refs, row.proof_locals or None, scopes=row.scopes,
+                            tactics=list(row.tactics), kind="proof")
+        assert merge_view_of_ids(tok, shard.ex("proof", i)) == tok.merge_view(sym)
+        n += 1
+        if n == 100:
+            break
+    assert n == 100
+
+
+def test_the_fit_text_is_what_cst2ks_fit_reads_and_fits(built_cst, tmp_path, capsys):
+    """`cli2 fit-text`'s record sits where `python -m scmd.tok.cst.fit` reads it (the fit text's path
+    with the suffix .json); its `comment_free_checked` is the line count and its sha256 the fit's own,
+    so the fit accepts it, and the fitted tokenizer encodes the view's texts in fewer ids."""
+    import json
+    from scmd.data.view.cli2 import fit_text_sidecar, write_fit_text
+    from scmd.tok.cst.fit import _lines, main as fit_main, text_sha256
+    from scmd.tok.cst.tokenizer import Cst2k
+    spec, layer, shard, man = built_cst
+    out = tmp_path / "fit_text.txt"
+    rows = list(range(len(shard)))
+    side = write_fit_text(shard, spec, rows, out, epoch=99, seed=0, population={"what": "test"})
+    assert fit_text_sidecar(out) == tmp_path / "fit_text.json"
+    assert json.loads((tmp_path / "fit_text.json").read_text(encoding="utf-8")) == side
+    sha, n = text_sha256(_lines(out))
+    assert (side["sha256"], side["n_texts"], side["comment_free_checked"]) == (sha, n, n)
+    c = side["counts"]
+    assert c["with_a_comment"] == 0 and c["proofs"] == len(rows) and c["slot_segments"] > len(rows)
+    assert n == c["targets"] + c["proofs"] + c["slot_segments"]
+    assert fit_main(["--fit-text", str(out), "--base", man["tokenizer"]["artifact"],
+                     "--out", str(tmp_path / "fit"), "--merges", "64"]) == 0
+    fitted = Cst2k.load(tmp_path / "fit")
+    card = json.loads(capsys.readouterr().out)
+    assert card["n_merges"] == 64 and card["tokenizer_id"] == fitted.tokenizer_id
+    assert fitted.V == len(fitted.alphabet) + 64
+    from scmd.tok.cst.encode import merge_parts
+    views = list(_lines(out))[:500]
+    assert sum(len(merge_parts(v, fitted.alphabet, fitted.merges)) for v in views) < sum(map(len, views))
+
+
+def test_a_cst2k_gold_proof_decodes_to_the_database_text_by_name(built_cst):
+    """decode2 through cst2k's own `name_slots`/`decode(ids, filled)`: assembled in an arm with a
+    core, every proof decodes to the database's text with each reference written as its constant's
+    name (cst2k keeps an explicit `@` and a leading `.` as syntax, so the name follows them)."""
+    from scmd.data.view.assemble2 import Arm, V5eAssembler
+    from scmd.data.view.build import _disjoint, written_span
+    from scmd.data.view.decode import display, user_parts
+    from scmd.data.view.decode2 import decode_proof
+    from scmd.data.view.source import ScmdbTextLayer
+    spec, layer, shard, man = built_cst
+    tok = shard.tokenizer()
+    core = tuple(int(c) for c in shard.u_ids[:3])
+    asm = V5eAssembler(shard, Arm("c3", core), vocab_size=tok.V, self_id=tok.self_id,
+                       H=spec.index_pool, k_max=spec.k_max, buckets=spec.k_buckets, c_max=spec.c_max)
+    texts = layer.db.text_rows()
+    want = {int(shard.const[i]): i for i in range(len(shard))}
+    n = 0
+    for kr in layer.db.rows():
+        t = next(texts)
+        i = want.get(int(t["c"]))
+        if i is None or t["status"] != "ok":
+            continue
+        recs = layer.db.proof_records_of(t, ("occ", "tactic"))
+        proof, _ = ScmdbTextLayer._proof(layer, t, recs)
+        cuts = _disjoint([(*written_span(proof.text, r), r.const_id) for r in proof.refs if r.denotes])
+        trimmed = []
+        for a, b, c in cuts:
+            while proof.text[a] == "@":
+                a += 1
+            if proof.text[a] == ".":
+                a += 1
+            trimmed.append((a, b, c))
+        a_ = asm.assemble(i, seed=0, epoch=0)
+        d = decode_proof(a_.proof, layout=asm.layout, tok=tok, slot_consts=a_.slot_consts, core=core,
+                         target=a_.const_id, name_parts=layer.parts)
+        assert [c for _, _, c, _ in d.names] == [c for _, _, c in trimmed]
+        pieces_db, at = [], 0
+        for s_, e_, _ in trimmed:
+            pieces_db.append(proof.text[at:s_])
+            at = e_
+        pieces_db.append(proof.text[at:])
+        pieces_dec, at = [], 0
+        for s_, e_, c, how in d.names:
+            pieces_dec.append(d.text[at:s_])
+            full = display(user_parts(layer.parts(c)))
+            assert d.text[s_:e_] in ("_root_." + full, display(user_parts(layer.parts(c))[-1:]))
+            at = e_
+        pieces_dec.append(d.text[at:])
+        assert pieces_dec == pieces_db
+        n += 1
+        if n == 150:
+            break
+    assert n == 150

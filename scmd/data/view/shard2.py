@@ -247,7 +247,19 @@ class Shard2:
         return self._consts
 
     def tokenizer(self):
-        """The stand-in this shard was built with (`tokenizer/standin.json`), or None."""
+        """The tokenizer this shard was built with: the stand-in's frozen inventory
+        (`tokenizer/standin.json`), or cst2k from the artifact the manifest names, refused when its
+        `tokenizer_id` is not the one the shard was encoded with."""
         from scmd.data.view.standin import StandinTokenizer
         p = self.dir / "tokenizer"
-        return StandinTokenizer.load(p) if (p / "standin.json").is_file() else None
+        if (p / "standin.json").is_file():
+            return StandinTokenizer.load(p)
+        t = self.manifest.get("tokenizer") or {}
+        if t.get("name") == "cst2k":
+            from scmd.tok.cst.tokenizer import Cst2k
+            tok = (Cst2k.base if t.get("stage") == "base" else Cst2k.load)(t["artifact"])
+            if tok.tokenizer_id != t.get("tokenizer_id"):
+                raise ValueError(f"{self.dir}: encoded with cst2k {str(t.get('tokenizer_id'))[:16]}, the "
+                                 f"artifact is {tok.tokenizer_id[:16]}")
+            return tok
+        return None

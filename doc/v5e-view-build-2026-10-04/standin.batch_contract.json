@@ -1,0 +1,67 @@
+{
+ "view_id": "e3118b53be2541a352e0cfce7e7c2f1e01bd466750002b7a55af5a2cb6f38d7c",
+ "rows": 2048,
+ "geometry": {
+  "lt": 256,
+  "ly": 384,
+  "lp": 80
+ },
+ "batch": 32,
+ "epoch": 5,
+ "seed": 0,
+ "arms": {
+  "none": {
+   "batches_checked": 66,
+   "k_buckets": {
+    "16": 1,
+    "32": 299,
+    "64": 1213,
+    "128": 535
+   },
+   "slots": 109921,
+   "truncated": {
+    "target": 322,
+    "proof": 36,
+    "slot": 58273
+   },
+   "v_out": 4658,
+   "index_base": 4786,
+   "overflow_id": 5298
+  },
+  "lean_core": {
+   "batches_checked": 65,
+   "k_buckets": {
+    "32": 242,
+    "64": 1457,
+    "128": 349
+   },
+   "slots": 103592,
+   "truncated": {
+    "target": 322,
+    "proof": 36,
+    "slot": 65270
+   },
+   "v_out": 4829,
+   "index_base": 4957,
+   "overflow_id": 5469
+  },
+  "top100": {
+   "batches_checked": 67,
+   "k_buckets": {
+    "16": 1,
+    "32": 69,
+    "64": 1453,
+    "128": 525
+   },
+   "slots": 115154,
+   "truncated": {
+    "target": 322,
+    "proof": 36,
+    "slot": 66499
+   },
+   "v_out": 4758,
+   "index_base": 4886,
+   "overflow_id": 5398
+  }
+ }
+}

@@ -97,16 +97,44 @@ def audit(spec_path: str, view: str, database: str, *, n_rows: int = 20000, modu
             n_ac += int(t.get("after_colon", -1)) >= 0
     out["v5e.db_after_colon_frac"] = round(n_ac / n_seen, 6) if n_seen else None
     k = layer.consts
-    refd: set[int] = set()
+    # D4's population, as scmd-bench's reader counts it (`referenced_definitions_have_equations`,
+    # 248efc6) and the gate's "31,091 of 31,096" reads it: the showable definitions any row references
+    # (any side), and one step down, the showable definitions in the statement of a constant a row
+    # references. A definition has equations when `relations/equations.jsonl` lists it.
+    eqs = layer.equations
+    referenced: set[int] = set()
+    shown: set[int] = set()
+    stmt_defs: set[int] = set()
     for r in layer.db.rows():
         for c, role, side in r.get("references") or ():
-            if role == "definition" and side & 1:
-                refd.add(int(c))
-    eqs = layer.equations
-    out["v5e.db_referenced_definitions_with_equations_frac"] = round(
-        sum(1 for c in refd if eqs.get(c)) / len(refd), 6) if refd else None
-    out["db_statement_referenced_definitions"] = len(refd)
-    out["v5e.db_structures_rederived"] = None if "structures" not in layer.features else "not measured here"
+            c = int(c)
+            referenced.add(c)
+            if role == "definition" and k.showable_definition(c):
+                shown.add(c)
+                if side & 1:
+                    stmt_defs.add(c)
+    step = {int(y) for x in referenced for y in k.type_refs(x).tolist()
+            if k.showable_definition(int(y)) and k.db_role(int(y)) == "definition"} - shown
+    pop = shown | step
+    missing = sorted(c for c in pop if not eqs.get(c))
+    out["v5e.db_referenced_definitions_with_equations_frac"] = round(1 - len(missing) / len(pop), 6) if pop else None
+    out["db_referenced_definitions"] = {"referenced": len(shown), "statement_step": len(step),
+                                        "missing": len(missing),
+                                        "missing_first": [layer.name(c) for c in missing[:12]],
+                                        "with_an_eqns_record": sum(1 for c in pop if k.eqns.get(c)),
+                                        "validate": val.get("referenced_definitions_have_equations")}
+    # the 4A audit's narrower reading (statement-side references only), kept for continuity
+    out["db_statement_referenced_definitions_with_equations_frac"] = round(
+        sum(1 for c in stmt_defs if eqs.get(c)) / len(stmt_defs), 6) if stmt_defs else None
+    # the structures table, re-derived by the reader's verify that the release ships (VALIDATE.json)
+    sr = val.get("structures_rederived")
+    out["v5e.db_structures_rederived"] = None if sr is None else bool(sr.get("ok"))
+    # rows the kernel-type check refused, by verdict (never served: the view takes `ok` rows only)
+    by_check: dict[str, int] = {}
+    for t in layer.db.text_rows():
+        if t["status"] == "refused":
+            by_check[str(t.get("check"))] = by_check.get(str(t.get("check")), 0) + 1
+    out["db_refused_rows_by_check"] = dict(sorted(by_check.items(), key=lambda x: -x[1]))
     # ---- accounting (Article 7) ------------------------------------------------------------------
     st = man["stats"]
     out["accounting"] = {"rows_read": st["n_rows"], "emitted": st["n_emitted"], "refusals": st["refusals"],
@@ -193,7 +221,11 @@ def audit(spec_path: str, view: str, database: str, *, n_rows: int = 20000, modu
             seg_fam["print" if f == 0 else "term"] += 1
             n_seg += 1
             if f == 0:
-                t_, sp_ = decoded(seg_ids, seg_holes)
+                # the segment decodes byte for byte to its faithful print (print_identical above), so
+                # the names check reads the print with every span the database gives it: a notation
+                # (D2) or a label (D6) is syntax, never a spelled name
+                tw_ = _render_refs(layer.render(cc, form)) if ok else None
+                t_, sp_ = (tw_.text, tw_.refs) if tw_ is not None else decoded(seg_ids, seg_holes)
                 slot_comments += bool(comment_spans(t_))
                 hits = spells(cc, t_, sp_)
                 if hits:
@@ -278,6 +310,7 @@ def audit(spec_path: str, view: str, database: str, *, n_rows: int = 20000, modu
         nconst_lp: list[int] = []
         sizes: dict[str, list[int]] = {"slots": [], "gold": [], "distractors": [], "context": []}
         shown_defs = shown_defs_eq = 0
+        shown_asked = shown_asked_eq = 0
         indep_bad = 0
         for i in sample:
             a = asm.assemble(i, seed=0, epoch=0)
@@ -316,7 +349,11 @@ def audit(spec_path: str, view: str, database: str, *, n_rows: int = 20000, modu
                     ctx_roles[RL.NAMES[shard.role_of(c)]] += 1
                 if shard.role_of(c) == RL.DEFINITION:
                     shown_defs += 1
-                    shown_defs_eq += int(shard.u_comp[shard.u_pos[c]]) & 1
+                    has_eq = int(shard.u_comp[shard.u_pos[c]]) & 1
+                    shown_defs_eq += has_eq
+                    if layer.consts.asks_equations(c):
+                        shown_asked += 1
+                        shown_asked_eq += has_eq
             if arm_name == "none" and spec.cutoff == "sym_total":
                 # NC-20: the context from the target and BASE alone, proof and W withheld, BASE shuffled
                 base = [c for c, t in zip(a.slot_consts, a.tiers) if t != "context"]
@@ -339,13 +376,19 @@ def audit(spec_path: str, view: str, database: str, *, n_rows: int = 20000, modu
                                   "context_rows_by_role": dict(ctx_roles.most_common()),
                                   "shown_definitions": shown_defs,
                                   "shown_definitions_with_equations": shown_defs_eq,
+                                  "shown_definitions_asked": shown_asked,
+                                  "shown_definitions_asked_with_equations": shown_asked_eq,
                                   "pool_fallbacks": dict(asm.pool.fallbacks)}
         if arm_name == "none":
             out["v5e.anon_on_shown_constant"] = anon
             out["v5e.index_overflow_frac"] = round(ovf / m, 6) if m else None
             out["v5e.out_of_context_indices"] = _q(ooc)
             out["v5e.context_rows_by_role"] = dict(ctx_roles.most_common())
-            out["v5e.shown_definitions_with_equations_frac"] = round(shown_defs_eq / shown_defs, 6) \
+            # D4's population (`Constants.asks_equations`): what the database's equations rule asks
+            # Lean about; every slot whose role is `definition` is reported beside it
+            out["v5e.shown_definitions_with_equations_frac"] = round(shown_asked_eq / shown_asked, 6) \
+                if shown_asked else None
+            out["shown_view_definitions_with_equations_frac"] = round(shown_defs_eq / shown_defs, 6) \
                 if shown_defs else None
             out["v5e.cutoff_proof_independent"] = indep_bad == 0
             out["cutoff_proof_independent_mismatches"] = indep_bad
@@ -367,7 +410,7 @@ def audit(spec_path: str, view: str, database: str, *, n_rows: int = 20000, modu
                                   H=spec.index_pool, k_max=spec.k_max, buckets=spec.k_buckets,
                                   c_max=spec.c_max, draw=spec.draw, strict=False, cutoff=spec.cutoff) for a in arms}
     n_db, w_ok = 0, {a: 0 for a in arms}
-    ref_bad = spelled = comments = 0
+    ref_bad = spelled = comments = proof_text_mismatch = 0
     ref_examples, spelled_examples = [], []
     texts = layer.db.text_rows()
     for kr in layer.db.rows():
@@ -394,15 +437,25 @@ def audit(spec_path: str, view: str, database: str, *, n_rows: int = 20000, modu
             ref_bad += 1
             if len(ref_examples) < 10:
                 ref_examples.append((layer.name(c), dict(want - got), dict(got - want)))
-        # names: decode the shard's streams with every hole written as its constant's name and spanned
-        ptext, pspans = decoded(shard.ex("proof", i), shard.ex("proof_holes", i))
+        # names: the shard's proof, each hole written as the database wrote it, must BE the database's
+        # proof byte for byte (a hole the tokenizer trims, `@x` or `.mk`, writes the trimmed text);
+        # then NC-11 reads that text with every span the database gives it (labels, notation and
+        # options are syntax), and the print target likewise
+        written = [proof.text[a:b] for a, b, _ in cuts]
+        if hasattr(tok, "table"):
+            written = [w.lstrip("@") for w in written]
+            written = [w[1:] if w.startswith(".") else w for w in written]
+        pids = [int(x) for x in shard.ex("proof", i)]
+        if tok.decode(pids, written) != proof.text:
+            proof_text_mismatch += 1
+        ttext, tspans = "", ()
         if shard.family[i] == 0:
-            ttext, tspans = decoded(shard.ex("target", i), shard.ex("target_holes", i))
-        else:
-            ttext, tspans = "", ()
+            tw_ = _render_refs(layer.render(c, "stmt"))
+            ttext, tspans = tw_.text, tw_.refs
+        ptext = proof.text
         v = RowView(row=int(t["row"]), name=layer.name(c), module=t["module"],
                     source_name=layer.name(c).rpartition(".")[2], target=ttext, proof=ptext, n_pointers=0,
-                    target_refs=tspans, proof_refs=pspans)
+                    target_refs=tspans, proof_refs=proof.refs)
         hits = unreferenced_occurrences(v, universe, layer.declared_ambient())
         if hits:
             spelled += 1
@@ -413,7 +466,8 @@ def audit(spec_path: str, view: str, database: str, *, n_rows: int = 20000, modu
     out["database_sample"] = {"modules": len(take), "of_modules": len(mods), "rows": n_db, "seed": seed + 1}
     for a in arms:
         out[f"write_set_in_base_frac_db.{a}"] = round(w_ok[a] / n_db, 6) if n_db else None
-    out["v5e.reference_violations"] = ref_bad
+    out["v5e.reference_violations"] = ref_bad + proof_text_mismatch
+    out["proof_text_mismatch"] = proof_text_mismatch
     out["reference_violation_examples"] = ref_examples
     out["v5e.spelled_names"] = spelled + slot_spelled
     out["spelled_names_rows_sampled"] = spelled

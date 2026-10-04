@@ -1,0 +1,58 @@
+15:49:36 name universe: 746626 names in 9s
+15:50:51 rows 10000: emitted 4145 refused {'status:not_written': 5814, 'status:refused': 39, 'duplicate': 2} 86s
+15:53:09 rows 20000: emitted 10848 refused {'status:not_written': 9003, 'status:refused': 140, 'duplicate': 6, 'spelled_outside_reference': 3} 224s
+15:54:38 rows 30000: emitted 15498 refused {'status:not_written': 14193, 'status:refused': 237, 'duplicate': 8, 'spelled_outside_reference': 3, 'status:elab_failed': 61} 313s
+15:56:04 rows 40000: emitted 19824 refused {'status:not_written': 19751, 'status:refused': 352, 'duplicate': 9, 'spelled_outside_reference': 3, 'status:elab_failed': 61} 399s
+15:57:40 rows 50000: emitted 24158 refused {'status:not_written': 25324, 'status:refused': 441, 'duplicate': 13, 'spelled_outside_reference': 3, 'status:elab_failed': 61} 495s
+15:59:16 rows 60000: emitted 29772 refused {'status:not_written': 29642, 'status:refused': 502, 'duplicate': 17, 'spelled_outside_reference': 6, 'status:elab_failed': 61} 591s
+16:02:23 rows 70000: emitted 37744 refused {'status:not_written': 31607, 'status:refused': 549, 'duplicate': 22, 'spelled_outside_reference': 17, 'status:elab_failed': 61} 778s
+16:04:57 rows 80000: emitted 45832 refused {'status:not_written': 33477, 'status:refused': 573, 'duplicate': 27, 'spelled_outside_reference': 30, 'status:elab_failed': 61} 932s
+16:08:04 rows 90000: emitted 53885 refused {'status:not_written': 35396, 'status:refused': 591, 'duplicate': 30, 'spelled_outside_reference': 37, 'status:elab_failed': 61} 1119s
+16:11:08 rows 100000: emitted 61347 refused {'status:not_written': 37859, 'status:refused': 629, 'duplicate': 31, 'spelled_outside_reference': 73, 'status:elab_failed': 61} 1303s
+16:13:47 rows 110000: emitted 68874 refused {'status:not_written': 40271, 'status:refused': 683, 'duplicate': 32, 'spelled_outside_reference': 79, 'status:elab_failed': 61} 1462s
+16:17:24 rows 120000: emitted 76833 refused {'status:not_written': 42251, 'status:refused': 733, 'duplicate': 38, 'spelled_outside_reference': 84, 'status:elab_failed': 61} 1679s
+16:20:34 rows 130000: emitted 85537 refused {'status:not_written': 43427, 'status:refused': 821, 'duplicate': 51, 'spelled_outside_reference': 103, 'status:elab_failed': 61} 1869s
+16:23:57 rows 140000: emitted 93953 refused {'status:not_written': 44976, 'status:refused': 851, 'duplicate': 56, 'spelled_outside_reference': 103, 'status:elab_failed': 61} 2072s
+16:26:24 rows 150000: emitted 101996 refused {'status:not_written': 46880, 'status:refused': 895, 'duplicate': 61, 'spelled_outside_reference': 107, 'status:elab_failed': 61} 2219s
+16:28:56 rows 160000: emitted 110241 refused {'status:not_written': 48552, 'status:refused': 956, 'duplicate': 65, 'spelled_outside_reference': 125, 'status:elab_failed': 61} 2371s
+16:32:49 rows 170000: emitted 118856 refused {'status:not_written': 49834, 'status:refused': 1041, 'duplicate': 68, 'spelled_outside_reference': 139, 'status:elab_failed': 61, 'w_over_k_max': 1} 2604s
+16:35:57 rows 180000: emitted 126972 refused {'status:not_written': 51664, 'status:refused': 1077, 'duplicate': 70, 'spelled_outside_reference': 155, 'status:elab_failed': 61, 'w_over_k_max': 1} 2792s
+16:38:31 rows 190000: emitted 134678 refused {'status:not_written': 53894, 'status:refused': 1135, 'duplicate': 75, 'spelled_outside_reference': 156, 'status:elab_failed': 61, 'w_over_k_max': 1} 2947s
+16:41:28 rows 200000: emitted 142705 refused {'status:not_written': 55831, 'status:refused': 1166, 'duplicate': 79, 'spelled_outside_reference': 157, 'status:elab_failed': 61, 'w_over_k_max': 1} 3123s
+16:43:59 rows 210000: emitted 150902 refused {'status:not_written': 57582, 'status:refused': 1204, 'duplicate': 84, 'spelled_outside_reference': 166, 'status:elab_failed': 61, 'w_over_k_max': 1} 3275s
+16:46:07 rows 220000: emitted 158626 refused {'status:not_written': 59758, 'status:refused': 1251, 'duplicate': 92, 'spelled_outside_reference': 211, 'status:elab_failed': 61, 'w_over_k_max': 1} 3402s
+16:49:22 rows 230000: emitted 166681 refused {'status:not_written': 61526, 'status:refused': 1383, 'duplicate': 93, 'spelled_outside_reference': 255, 'status:elab_failed': 61, 'w_over_k_max': 1} 3597s
+16:52:17 rows 240000: emitted 173648 refused {'status:not_written': 64492, 'status:refused': 1415, 'duplicate': 94, 'spelled_outside_reference': 289, 'status:elab_failed': 61, 'w_over_k_max': 1} 3772s
+16:55:47 rows 250000: emitted 181630 refused {'status:not_written': 66421, 'status:refused': 1444, 'duplicate': 95, 'spelled_outside_reference': 348, 'status:elab_failed': 61, 'w_over_k_max': 1} 3982s
+16:57:23 universe 20000/157908 28s
+16:57:45 universe 40000/157908 50s
+16:58:02 universe 60000/157908 67s
+16:58:21 universe 80000/157908 86s
+16:58:34 universe 100000/157908 99s
+16:58:46 universe 120000/157908 111s
+16:59:01 universe 140000/157908 126s
+16:59:18 {"view_id": "e3118b53be2541a352e0cfce7e7c2f1e01bd466750002b7a55af5a2cb6f38d7c", "n_examples": 184914, "n_universe": 157908, "stats": {"n_rows": 254161, "n_emitted": 184914, "refusals": {"duplicate": 96, "spelled_outside_reference": 350, "status:elab_failed": 61, "status:not_written": 67276, "status:refused": 1463, "w_over_k_max": 1}, "identity": true, "families": {"print": 148096, "term": 36818}, "n_nested_denoting": 17, "n_self_holes": 0, "n_tactic_spans": 278636, "term": {"targets_autoparam_dropped": 0, "targets_binders_numbered_here": 99140, "targets_mdata_stripped": 0}, "universe": {"ctors_cut": 93, "definitions": 27319, "definitions_with_equations": 8639, "gold_pool": 141985, "inductives": 3498, "inductives_with_ctors": 3495, "n": 157908, "term_autoparam_dropped": 0, "term_mdata_stripped": 0, "view_print": 128860, "view_print_spelled_shape:notation_front": 184, "view_print_spelled_shape:unrecorded": 202, "view_print_spells_a_name": 299, "view_term": 41512}, "spelled_shapes": {"aesop_rule": 3, "by_ascription": 1, "notation_front": 394, "unrecorded": 137}, "seconds": {"rows": 4050.2, "universe": 136.9}}}
+	Command being timed: "/home/maxbrain/miniconda3/envs/scmd/bin/python -m scmd.data.view.cli2 build --spec config/views/v5e-mathlibonly-4a.toml --database /data/scmd/scratch/v5e/ml/release --out /data/scmd/scratch/v5e/view/v5e-ml-4a-dev"
+	User time (seconds): 3482.67
+	System time (seconds): 32.20
+	Percent of CPU this job got: 83%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 1:10:03
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 6699400
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 35286
+	Minor (reclaiming a frame) page faults: 845873
+	Voluntary context switches: 61153
+	Involuntary context switches: 87899
+	Swaps: 0
+	File system inputs: 13178832
+	File system outputs: 981648
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+rc 0

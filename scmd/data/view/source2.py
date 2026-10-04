@@ -13,7 +13,10 @@ one the database lacks, unless the configuration names the weaker source it acce
 use of a weaker source is then counted (`Fallbacks`), never silent:
 - `eqns` (Phase B): every definition the rows use has equation lemmas (some `generated`). Without it,
   the realized equations of `relations/equations.jsonl` are what a shown definition carries
-  (`realized_equations_only`), and a shown definition without any is counted.
+  (`realized_equations_only`), and a shown definition without any is counted. From scmd-bench
+  `248efc6` a definition the `eqns` stage asked about also records, on its constant, the lemmas Lean
+  answered with (`eqns`, in Lean's order, whatever their names: `irreducible_def`'s
+  `Complex.exp_def`), and those are its equations (`defining_equations`).
 - `structures` (Phase B, `relations/structures.jsonl`; `ctors` on each inductive): without it, a
   structure's constructors are the constants of kind `ctor` whose type CONCLUDES in that inductive
   (read off the DAG: the head of the type after its leading `∀`s), in const-id order rather than
@@ -32,7 +35,7 @@ import json
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Iterator, Mapping, Sequence
+from typing import Any, Iterable, Iterator, Mapping, Sequence
 
 from scmd.data.view import term as T
 from scmd.data.view.source import Constant, Ref, ScmdbTextLayer, TextWithRefs, _render_refs
@@ -90,6 +93,11 @@ class Row5:
     references: tuple = ()
     equations: tuple = ()
     unfolds: tuple = ()
+    #: what cst2k reads beside a proof (its note §6; `rows(cst_inputs=True)` only): the binder table
+    #: (`local` records and `fvar` occurrences as `(start, end, name)`, then the names the statement
+    #: binds and the rename's canonical names), and the namespaces the declaration opens
+    proof_locals: tuple = ()
+    scopes: frozenset = frozenset()
 
     @property
     def family(self) -> str:
@@ -116,8 +124,12 @@ class Constants:
         self.lparams: list[tuple[int, ...]] = []
         uid = bytearray()
         self.ctors: dict[int, list[int]] = {}
+        #: Phase B (scmd-bench 248efc6): the equation lemmas Lean answered with, per definition asked
+        self.eqns: dict[int, list[int]] = {}
         self.generated: set[int] = set()
         self.has_ctors_field = False
+        self.has_eqns_field = False
+        flags2 = bytearray()
         kc = {k: i for i, k in enumerate(KINDS)}
         rc = {r: i for i, r in enumerate(DB_ROLES)}
         with open(path, encoding="utf-8") as fh:
@@ -132,6 +144,8 @@ class Constants:
                              | (o["is_internal"] << 3) | (o["is_reserved"] << 4)
                              | (o["is_prop_type"] << 5) | (bool(o.get("generated")) << 6)
                              | (o.get("private", False) << 7))
+                flags2.append((bool(o.get("is_matcher")) << 0) | (bool(o.get("is_no_confusion")) << 1)
+                              | (bool(o.get("is_aux_recursor")) << 2))
                 type_root.append(-1 if o["type"] is None else o["type"])
                 name.append(o["name"])
                 m = o["module"]
@@ -152,9 +166,14 @@ class Constants:
                     self.has_ctors_field = True
                     if o["ctors"]:
                         self.ctors[i] = list(o["ctors"])
+                if "eqns" in o:
+                    self.has_eqns_field = True
+                    if o["eqns"]:
+                        self.eqns[i] = [int(x) for x in o["eqns"]]
                 if o.get("generated"):
                     self.generated.add(i)
         self.n = len(kind)
+        self.flags2 = np.frombuffer(bytes(flags2), dtype=np.uint8)
         self.kind = np.frombuffer(bytes(kind), dtype=np.uint8)
         self.role = np.frombuffer(bytes(role), dtype=np.uint8)
         self.flags = np.frombuffer(bytes(flags), dtype=np.uint8)
@@ -183,6 +202,18 @@ class Constants:
 
     def kind_of(self, c: int) -> str:
         return KINDS[int(self.kind[c])]
+
+    def showable_definition(self, c: int) -> bool:
+        """A definition a reader could be shown, as scmd-bench's `eqns` stage asks and its reader's
+        `referenced_definitions_have_equations` counts (`248efc6`): kind `def`, and not an internal
+        detail, a matcher, a no-confusion, a reserved name or an auxiliary recursor."""
+        return (self.kind_of(c) == "def" and not (self.flag(c, 3) or self.flag(c, 4))
+                and not int(self.flags2[c]) & 0b111)
+
+    def asks_equations(self, c: int) -> bool:
+        """D4's population: a showable definition whose role is `definition` (not a Prop-typed
+        `def` such as `rfl`, whose role is `premise`), as the reader's equations check reads it."""
+        return self.showable_definition(c) and self.db_role(c) == "definition"
 
     def db_role(self, c: int) -> str:
         return DB_ROLES[int(self.role[c])]
@@ -313,8 +344,13 @@ class Scmdb5Layer:
         return self._equations
 
     def defining_equations(self, c: int) -> list[int]:
-        """Row 12(i)'s equations of a definition: its `eq_<n>` lemmas in order of n, else `eq_def`,
-        else `eq_unfold`."""
+        """Row 12(i)'s equations of a definition. From Phase B (scmd-bench `248efc6`, FORMAT.md
+        point 10): the lemmas Lean answered with, as the definition's own `eqns` records them, in
+        Lean's order and whatever their names. Without an `eqns` record: the name rule over
+        `relations/equations.jsonl`, its `eq_<n>` lemmas in order of n, else `eq_def`, else `eq_unfold`."""
+        own = self.consts.eqns.get(int(c))
+        if own:
+            return list(own)
         lem = self.equations.get(int(c), [])
         if not lem:
             return []
@@ -400,23 +436,60 @@ class Scmdb5Layer:
                 and r.get("status") in FAITHFUL)
 
     # ---- rows ----------------------------------------------------------------------------------
-    def rows(self) -> Iterator[Row5]:
+    def rows(self, *, cst_inputs: bool = False, scoped_known: Iterable[str] | None = None) -> Iterator[Row5]:
+        """Every row, aligned with its text row. With `cst_inputs`, an `ok` row also carries its
+        proof's binder table and the namespaces its declaration opens (`scoped_known`: the
+        namespaces the tokenizer's table has scoped tokens for), as cst2k reads a proof."""
         texts = self.db.text_rows()
+        kinds = ("occ", "tactic", "local") if cst_inputs else ("occ", "tactic")
         for i, k in enumerate(self.db.rows()):
             t = next(texts)
             if t["row"] != i or t["c"] != k["const"]:
                 raise ValueError(f"text row {i} is not aligned with its kernel row")
-            recs = self.db.proof_records_of(t, ("occ", "tactic")) if t["status"] == "ok" else None
-            proof, tactics = ScmdbTextLayer._proof(self, t, recs) if recs is not None else (None, ())
-            wo = ScmdbTextLayer._written_out(self, t, recs) if recs is not None else 0
+            recs = self.db.proof_records_of(t, kinds) if t["status"] == "ok" else None
+            occ_tac = None if recs is None else [o for o in recs if o["t"] != "local"]
+            proof, tactics = ScmdbTextLayer._proof(self, t, occ_tac) if recs is not None else (None, ())
+            wo = ScmdbTextLayer._written_out(self, t, occ_tac) if recs is not None else 0
             r = self.render(t["c"], t["stmt"]) if t.get("stmt") else None
             st = None if r is None or r.get("text") is None else _render_refs(r)
+            plocs: tuple = ()
+            scopes: frozenset = frozenset()
+            if cst_inputs and recs is not None:
+                plocs, scopes = self._cst_inputs(t, recs, r, scoped_known)
             yield Row5(row=i, const_id=int(k["const"]), module=t["module"], status=t["status"],
                        check=t.get("check"), after_colon=int(t.get("after_colon", -1)), render=r,
                        statement=st, proof=proof, tactics=tactics, written_out=wo,
                        references=tuple(tuple(x) for x in (k.get("references") or ())),
                        equations=tuple(tuple(x) for x in (k.get("equations") or ())),
-                       unfolds=tuple(k.get("unfolds") or ()))
+                       unfolds=tuple(k.get("unfolds") or ()), proof_locals=plocs, scopes=scopes)
+
+    def _cst_inputs(self, t: Mapping[str, Any], recs: Sequence[Mapping[str, Any]], r: Mapping[str, Any] | None,
+                    known: Iterable[str] | None) -> tuple[tuple, frozenset]:
+        """cst2k's proof inputs (its note §6; `tools/measure/cst2k_release.py: proof_inputs` is the
+        reference): the binder table, and the namespaces the declaration opens."""
+        from scmd.tok.cst.scopes import active_namespaces, inner_opens
+        text = t["proof"]
+        locs: list = []
+        for o in recs:
+            if o["t"] == "local" or (o["t"] == "occ" and o.get("prov") == "fvar"):
+                locs.append((int(o["s"]), int(o["e"]), text[o["s"]:o["e"]]))
+        bound = {"".join(str(p) for _k, p in name) for _s, _e, _i, name, _pr in (r or {}).get("locals") or ()}
+        bound |= {b for _a, b in t.get("renamed") or ()}
+        locs.extend(sorted(bound))
+        _al, _s0, _e0, m, d = self.db.proof_alignment(t)
+        cache = getattr(self, "_blanked", None)
+        if cache is None or cache[0] != t["module"]:
+            chars = list(m["src"])
+            for a, b in m["comments"]:
+                for q in range(a, min(b, len(chars))):
+                    if chars[q] != "\n":
+                        chars[q] = " "
+            cache = self._blanked = (t["module"], "".join(chars))
+        did = d["regions"].get("declId")
+        dname = cache[1][did[0]:did[1]].strip() if did else ""
+        kn = frozenset(known) if known is not None else None
+        ns = active_namespaces(cache[1], d["s"], dname, known=kn) | inner_opens(text, known=kn)
+        return tuple(locs), frozenset(ns)
 
 
 def _jsonl(p: Path):

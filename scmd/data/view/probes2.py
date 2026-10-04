@@ -158,7 +158,7 @@ def measure(rows: list[dict[str, Any]]) -> dict[str, Any]:
 
 
 def run(spec_path: str, view: str, *, n_rows: int = 20000, cores_dir: str | None = None, log=print,
-        draws: Sequence[str] | None = None, epoch: int = 99, seed: int = 0) -> dict[str, Any]:
+        draws: Sequence[str] | None = None, epoch: int = 99, seed: int = 0, h_rows: int = 5000) -> dict[str, Any]:
     from scmd.data.view import splits2 as S
     from scmd.data.view.assemble2 import Arm, V5eAssembler
     from scmd.data.view.shard2 import Shard2
@@ -168,25 +168,35 @@ def run(spec_path: str, view: str, *, n_rows: int = 20000, cores_dir: str | None
     tok = shard.tokenizer()
     doc = json.loads((Path(view) / "splits.json").read_text(encoding="utf-8"))
     train = S.train_rows(doc, shard, ["file"])
-    sample = train[:n_rows]
+    # a SEEDED sample of the train rows: the shard is in database order, so its first rows are a few
+    # neighbouring modules, and their tells are those modules' (on 4A the first 6,000 and the first
+    # 20,000 train rows gave bank_regex 0.542 and 0.591)
+    import random
+    sample = sorted(random.Random(seed).sample(list(train), min(n_rows, len(train))))
     out: dict[str, Any] = {"view_id": shard.manifest["view"]["view_id"], "epoch": epoch, "seed": seed,
-                           "arm": "none", "n_rows": len(sample), "split": "file/train", "draws": {}}
+                           "arm": "none", "n_rows": len(sample), "h_rows": min(h_rows, len(sample)),
+                           "sample": "seeded (seed) sample of the file split's train rows",
+                           "split": "file/train", "draws": {}}
     variants = [(how, how, "role_len") for how in (draws or (spec.draw, *spec.report_draws))]
-    variants.append((f"{spec.draw}+refs", spec.draw, "role_len_refs"))
-    variants.append((f"{spec.draw}+family", spec.draw, "role_family_len"))
+    if not draws:
+        variants.append((f"{spec.draw}+refs", spec.draw, "role_len_refs"))
+        variants.append((f"{spec.draw}+family", spec.draw, "role_family_len"))
     for label, how, strata in variants:
+        # the BM25 tier is slow: a seeded subset of the sample, not its first rows (database order)
+        rows_here = sample if not how.startswith("H") else \
+            sorted(random.Random(seed + 1).sample(sample, min(h_rows, len(sample))))
         asm = V5eAssembler(shard, Arm("none", ()), vocab_size=tok.vocab_size, self_id=tok.self_id,
                            pool_rows=train, H=spec.index_pool, k_max=spec.k_max, buckets=spec.k_buckets,
                            c_max=spec.c_max, draw=how, strict=False, strata=strata, cutoff=spec.cutoff)
         rows: list[dict] = []
-        for n, i in enumerate(sample):
+        for n, i in enumerate(rows_here):
             a = asm.assemble(i, seed=seed, epoch=epoch)
             rows.extend(slot_rows(a, asm, shard, tok))
             if (n + 1) % 5000 == 0:
-                log(f"probes {label}: {n + 1}/{len(sample)}")
+                log(f"probes {label}: {n + 1}/{len(rows_here)}")
         m = measure(rows)
         m["fallbacks"] = dict(asm.pool.fallbacks)
-        m["draw"], m["strata"] = how, strata
+        m["draw"], m["strata"], m["n_rows"] = how, strata, len(rows_here)
         out["draws"][label] = m
         log(f"probes {label}: max folded {m['max_folded']}", json.dumps(m["probes"]))
     d = out["draws"].get(spec.draw, {})

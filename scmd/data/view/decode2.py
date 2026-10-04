@@ -1,12 +1,24 @@
 """A v5e proof stream back to Lean text (design §7): what the gold oracle and a sampler's harness
 hand to scmd-bench's kernel-mode `rowcheck`.
 
-Ids below `V` are the tokenizer's (decoded run by run, so a layout or spacing symbol stays exact);
-`⟨self⟩` is the target's own name, written as its last component, which resolves to the declaration
-being defined inside its own body; a core token and a pointer are their constant's name, written as
-`scmd.data.view.decode.render_pointer` writes it: the last component in FIELD position (after a dot
-written right after a term, VIEW-01's rule), `_root_.` and the full name anywhere else. An index token
-or `⟨c⟩` in a proof is a contract breach (the model cannot write one), and raises.
+Names exist only here, in the Lean text handed to the verifier: no model-facing stream ever holds
+one. A proof's NAME SLOTS are its pointers, its core tokens and `⟨self⟩`; the tokenizer says where
+they are and writes the text around them (design §3, `decode(ids, filled)`):
+- cst2k (`scmd/tok/cst/tokenizer.py`): `tok.name_slots(ids)` gives every name slot in order,
+  including the fillers of a fitted template (a merged token whose merge view holds `P`s takes the
+  next ids as its names, Q15), and `tok.decode(ids, filled)` writes the text with `filled[k]` at the
+  k-th slot;
+- the stand-in: one id per symbol, so a name slot is any id outside V or `⟨self⟩`, written through
+  its `decode(ids, filled)` with each slot as a `HOLE_ID`.
+
+Each slot's text is its constant's name, written as `scmd.data.view.decode.render_pointer` writes it,
+which depends on the text right before it: the last component in FIELD position (after a dot written
+right after a term, VIEW-01's rule) or after a dot that follows no term (cst2k writes a LEADING dot as
+syntax), and `_root_.` and the full name anywhere else. `⟨self⟩` is the target's last component, which
+resolves to the declaration being defined inside its own body. So the text is decoded once with a
+sentinel per slot, and each sentinel is then replaced, left to right, by its name written for the text
+before it. An index token or `⟨c⟩` in a proof is a contract breach (the model cannot write one), and
+raises.
 
 A term-family target needs no text: kernel-mode `rowcheck` injects the STORED kernel type into the
 header (`scmd_ty%`, scmd-bench ae1a1b8), so a view's statement is never re-elaborated (§7).
@@ -16,8 +28,24 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Callable, Sequence
 
-from scmd.data.view.decode import render_pointer, user_parts, display
+from scmd.data.view.decode import render_pointer, token_before_dot, user_parts, display
 from scmd.tok.render import DROPPED, PointerError, split_at_eos
+
+#: the stand-in's and cst2k's unassembled hole
+HOLE_ID = -1
+#: the k-th name slot's placeholder while the text is decoded (Supplementary Private Use Area-A,
+#: which no Lean source the database holds uses)
+_SENTINEL0 = 0xF0000
+
+
+def _name(parts, prev: str) -> str:
+    """`render_pointer`'s rule, and one more case: cst2k writes a LEADING dot as syntax, so a name
+    after a dot that follows no term (`(.mk x)`, `| .inl h`) is the last component too, as the source
+    wrote it. A range `..` is followed by a term (VIEW-01's rule)."""
+    cls = token_before_dot(prev)[0]
+    if cls in ("space", "other"):
+        return display(user_parts(parts)[-1:])
+    return render_pointer(parts, prev)
 
 
 @dataclass(frozen=True)
@@ -27,39 +55,50 @@ class Decoded2:
     names: tuple[tuple[int, int, int, str], ...]
 
 
+def _sentinel(k: int) -> str:
+    return chr(_SENTINEL0 + k)
+
+
 def decode_proof(ids: Sequence[int], *, layout, tok, slot_consts: Sequence[int], core: Sequence[int | None],
                  target: int, name_parts: Callable[[int], tuple]) -> Decoded2:
+    """`ids`: an assembled proof (or a sampler's), cut at `<eos>` with `<pad>` dropped. `core[j]`
+    is core token `V + j`'s constant; `slot_consts[j]` is pointer `V_out + j`'s."""
     V, v_out = layout.vocab_size, layout.v_out
     self_id = tok.self_id
-    chunks: list[str] = []
-    run: list[int] = []
-    names: list[tuple[int, int, int, str]] = []
+    seq = [x for x in split_at_eos([int(v) for v in ids]) if x not in DROPPED]
 
-    def flush():
-        if run:
-            chunks.append(tok.decode(run))
-            run.clear()
-    for i in (x for x in split_at_eos([int(v) for v in ids]) if x not in DROPPED):
-        if i < V and i != self_id:
-            run.append(i)
-            continue
-        flush()
-        prev = "".join(chunks)
-        if i == self_id:
-            c, how = int(target), "self"
-            rep = display(user_parts(name_parts(c))[-1:])
-        elif V <= i < v_out:
-            c, how = core[i - V], "core"
+    def named(x: int) -> tuple[int, str]:
+        if x == self_id:
+            return int(target), "self"
+        if V <= x < v_out:
+            c = core[x - V]
             if c is None:
-                raise PointerError(f"core token {i} names a constant this view does not have")
-            rep = render_pointer(name_parts(c), prev)
-        elif v_out <= i < v_out + len(slot_consts):
-            c, how = int(slot_consts[i - v_out]), "pointer"
-            rep = render_pointer(name_parts(c), prev)
-        else:
-            raise PointerError(f"id {i} in a proof: not a token, core token or pointer to one of "
-                               f"{len(slot_consts)} slots (index ids and <c> are read-only)")
-        names.append((len(prev), len(prev) + len(rep), int(c), how))
+                raise PointerError(f"core token {x} names a constant this view does not have")
+            return int(c), "core"
+        if v_out <= x < v_out + len(slot_consts):
+            return int(slot_consts[x - v_out]), "pointer"
+        raise PointerError(f"id {x} in a proof: not a token, core token or pointer to one of "
+                           f"{len(slot_consts)} slots (index ids, <c> and holes are read-only)")
+    if hasattr(tok, "name_slots"):
+        slots = list(tok.name_slots(seq))
+        consts = [named(seq[j]) for j in slots]
+        sent = tok.decode(seq, [_sentinel(k) for k in range(len(slots))])
+    else:
+        slots = [j for j, x in enumerate(seq) if x == self_id or not 0 <= x < V]
+        consts = [named(seq[j]) for j in slots]
+        at_slot = set(slots)
+        sent = tok.decode([HOLE_ID if j in at_slot else x for j, x in enumerate(seq)],
+                          [_sentinel(k) for k in range(len(slots))])
+    chunks: list[str] = []
+    names: list[tuple[int, int, int, str]] = []
+    at = 0
+    for k, (c, how) in enumerate(consts):
+        p = sent.index(_sentinel(k), at)
+        chunks.append(sent[at:p])
+        prev = "".join(chunks)
+        rep = display(user_parts(name_parts(c))[-1:]) if how == "self" else _name(name_parts(c), prev)
+        names.append((len(prev), len(prev) + len(rep), c, how))
         chunks.append(rep)
-    flush()
+        at = p + 1
+    chunks.append(sent[at:])
     return Decoded2("".join(chunks), tuple(names))
