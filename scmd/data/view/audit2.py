@@ -98,14 +98,28 @@ def audit(spec_path: str, view: str, database: str, *, n_rows: int = 20000, modu
     out["v5e.db_after_colon_frac"] = round(n_ac / n_seen, 6) if n_seen else None
     k = layer.consts
     refd: set[int] = set()
+    stmt_refs: set[int] = set()
     for r in layer.db.rows():
         for c, role, side in r.get("references") or ():
-            if role == "definition" and side & 1:
-                refd.add(int(c))
+            if side & 1:
+                stmt_refs.add(int(c))
+                if role == "definition":
+                    refd.add(int(c))
     eqs = layer.equations
     out["v5e.db_referenced_definitions_with_equations_frac"] = round(
         sum(1 for c in refd if eqs.get(c)) / len(refd), 6) if refd else None
     out["db_statement_referenced_definitions"] = len(refd)
+    # scmd-bench 78ea9fd's widened reading (`referenced_definitions_have_equations`, `n_statement_step`):
+    # also the definitions one step down, in the statement of a constant a statement references
+    import numpy as np
+    step = set(refd)
+    for c in stmt_refs:
+        for x in k.type_refs(c).tolist():
+            if k.db_role(int(x)) == "definition":
+                step.add(int(x))
+    out["db_referenced_definitions_with_equations_frac_one_step"] = round(
+        sum(1 for c in step if eqs.get(c)) / len(step), 6) if step else None
+    out["db_referenced_definitions_one_step"] = len(step)
     out["v5e.db_structures_rederived"] = None if "structures" not in layer.features else "not measured here"
     # ---- accounting (Article 7) ------------------------------------------------------------------
     st = man["stats"]

@@ -178,10 +178,13 @@ def run(spec_path: str, view: str, *, n_rows: int = 20000, cores_dir: str | None
                            "sample": "seeded (seed) sample of the file split's train rows",
                            "split": "file/train", "draws": {}}
     variants = [(how, how, "role_len") for how in (draws or (spec.draw, *spec.report_draws))]
-    variants.append((f"{spec.draw}+refs", spec.draw, "role_len_refs"))
-    variants.append((f"{spec.draw}+family", spec.draw, "role_family_len"))
+    if not draws:
+        variants.append((f"{spec.draw}+refs", spec.draw, "role_len_refs"))
+        variants.append((f"{spec.draw}+family", spec.draw, "role_family_len"))
     for label, how, strata in variants:
-        rows_here = sample if not how.startswith("H") else sample[:h_rows]
+        # the BM25 tier is slow: a seeded subset of the sample, not its first rows (database order)
+        rows_here = sample if not how.startswith("H") else \
+            sorted(random.Random(seed + 1).sample(sample, min(h_rows, len(sample))))
         asm = V5eAssembler(shard, Arm("none", ()), vocab_size=tok.vocab_size, self_id=tok.self_id,
                            pool_rows=train, H=spec.index_pool, k_max=spec.k_max, buckets=spec.k_buckets,
                            c_max=spec.c_max, draw=how, strict=False, strata=strata, cutoff=spec.cutoff)

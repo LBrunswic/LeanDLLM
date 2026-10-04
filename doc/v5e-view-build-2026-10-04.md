@@ -50,9 +50,11 @@ three core arms.
 
 On the full 4A view, a seeded 2,048 train examples per arm were assembled, bucketed by K and
 collated at the pilot's geometry (Lt 256, Ly 384, Lp 80, batches of 32). They pass
-`check_v5e_batch` in `none`, `lean_core` and `top100` (66 / 65 / 67 batches). With the stand-in's base
-symbols, the cut is 15.7% of targets, 1.8% of proofs and about 55-60% of slots; it is counted in the
-batch's `truncated`.
+`check_v5e_batch` in `none`, `lean_core` and `top100` (66 / 65 / 67 batches;
+`doc/v5e-view-build-2026-10-04/batch_contract.py`, `standin.batch_contract.json`). With the
+stand-in's base symbols, the cut is counted in the batch's `truncated`:
+- 15.7% of targets and 1.8% of proofs;
+- 53.0% / 63.0% / 57.7% of slots in the three arms.
 
 ## 2. Decisions taken here, and deviations from the contract
 
@@ -78,7 +80,8 @@ batch's `truncated`.
   - Every other binder is numbered after the header's. Its x/h comes from an approximate
     is-a-proposition test, and these binders are counted (`targets_binders_numbered_here`).
   - A target whose print does not align is refused (`target_header_unaligned`). On 4A that happens
-    to no row: all 36,865 term-family targets of `ok` rows align.
+    to no row. The build's manifest refuses none this way, and a scratch pass over every `ok` row
+    found all 36,865 term-family targets aligned: 36,818 emitted, and 47 cut for other reasons.
 - **A slot's print that spells a constant outside its spans** (NC-11) is not served. The slot falls
   back to its kernel term, which spells nothing, and this is counted (`view_print_spells_a_name`).
 - **Universe names in the print family stay as printed** (`u_1`, `v`). The database records no span
@@ -102,8 +105,8 @@ batch's `truncated`.
     row (`companions_without_marker_row`).
   The stand-in build carries all of these, and its figures (§3) are the view's. The cst2k build
   measures cst2k's refusals and writes the fit text.
-- **The fit text** (`cli2 fit-text`) is the `file` split's train side at the curriculum endpoint
-  (epoch 99, seed 0, arm `none`). It holds each example's target and proof, and every slot segment
+- **The fit text** (`cli2 fit-text`) takes the rows that are train-side in both splits, at the
+  curriculum endpoint (epoch 99, seed 0, arm `none`). It holds each example's target and proof, and every slot segment
   that load shows, as merge views, one line per served text. So it is weighted toward slot views,
   which is what the model reads most.
 - **A leading dot is syntax in cst2k** (`.mk`): a name written after a dot that follows no term is
@@ -112,14 +115,15 @@ batch's `truncated`.
 ## 3. Measured on the 4A release
 
 All figures are `[m]`: node1, 2026-10-04, on the v5e-mathlibonly 4A release (`b0e240dc…`), with the
-stand-in at the `symbols` stage. The build ran at `0fdc241`; the audit and probes ran at `2d37856`
-and `5e3eadf`. The evidence is in `doc/v5e-view-build-2026-10-04/`, and the shard (492 MB) is at
+stand-in at the `symbols` stage. The build ran at `0fdc241`, and the splits and the core lists at
+`2d37856`. The audit and the probes in the evidence ran at `ad8ce3d`
+(`logs/measure2-4a.head`). The evidence is in `doc/v5e-view-build-2026-10-04/`, and the shard (492 MiB) is at
 `/data/scmd/scratch/v5e/view/v5e-ml-4a-dev`. Lengths are in the stand-in's BASE symbols: one per
 identifier, digit, character, space run or line break. cst2k's base is comparable, and its merges
 compress further (§5 of its note: about ×0.5 on prints, ×0.6 on proofs).
 
-**The build** took 1 h 10 min of wall time, peaking at 6.7 GB RSS: 4,050 s for the rows, 137 s for
-the universe. View `e3118b53…`; the stand-in's V is 4,658 symbols.
+**The build** took 1 h 10 min of wall time, peaking at 6.39 GiB RSS (6,699,400 KiB): 4,050 s for
+the rows, 137 s for the universe. View `e3118b53…`; the stand-in's V is 4,658 symbols.
 
 **Article 7, rows.** 254,161 rows were read, and 184,914 emitted. The refusals sum exactly to the
 rest:
@@ -129,7 +133,7 @@ rest:
 | `status:not_written` | 67,276 |
 | `status:refused` | 1,463 |
 | `status:elab_failed` | 61 |
-| `spelled_outside_reference` (NC-11: notation front 394, unrecorded 137, aesop rule 3, by-ascription 1) | 350 |
+| `spelled_outside_reference` (NC-11; its 535 hits by gap shape: notation front 394, unrecorded 137, aesop rule 3, by-ascription 1) | 350 |
 | `duplicate` | 96 |
 | `w_over_k_max` | 1 |
 | `target_header_unaligned` | 0 |
@@ -143,7 +147,7 @@ Of the 185,361 `ok` rows, 99.76% are emitted. The builder's later dedup fix (`5e
 
 **The weaker 4A sources were used, and counted:**
 - `row_check_kernel` 36,818: every term-family target;
-- `eqns` 18,680: shown definitions with no realized equation;
+- `eqns` 18,680: universe definitions with no realized equation (27,319 − 8,639);
 - `structures` 3,498: inductives whose constructors were read off the DAG.
 
 ### The `[S43e]` keys
@@ -154,7 +158,7 @@ Of the 185,361 `ok` rows, 99.76% are emitted. The builder's later dedup fix (`5e
 | `v5e.db_verify_ok` | true | true | the release's `VALIDATE.json` |
 | `v5e.db_row_check_kernel` | **false** | true | Phase B |
 | `v5e.db_after_colon_frac` | 0.999946 | 1.0 | over `ok` and `refused` text rows |
-| `v5e.db_referenced_definitions_with_equations_frac` | **0.3387** (of 27,961) | ≥ 0.99 | realized equations only; Phase B's `eqns` |
+| `v5e.db_referenced_definitions_with_equations_frac` | **0.3387** (9,471 of 27,961); 0.3312 (9,516 of 28,729) one step down, as scmd-bench `78ea9fd` reads it | ≥ 0.99 | realized equations only; Phase B's `eqns` |
 | `v5e.target_identity_frac` | **1.0** (184,914) | 1.0 | print: decodes byte for byte to the faithful print; term: `parse` gives `dag/alpha.b16` |
 | `v5e.slot_identity_frac` | **1.0** (157,908 slots, 171,454 segments) | 1.0 | each segment, companions included |
 | `v5e.write_set_in_base_frac.none` / `.lean_core` / `.top100` | **1.0 / 1.0 / 1.0** | 1.0 | 20,000 assembled rows per arm; also 1.0 on 9,011 rows (363 modules) with W re-derived from the database, and statically over all 184,914 rows |
@@ -197,18 +201,21 @@ What the table shows:
 - **The default passes `[S43d]`'s definition** (the largest single probe, 0.544), but not the
   combined logistic (0.577). Its largest tell is that gold slots name fewer constants per symbol
   than the popularity-matched distractors of their role and length.
-- **Matching distractors on constant density as well removes every tell measured,** the combined
-  one included (0.504). The cost is a weak length tell (0.534) from the density strata's
+- **Matching distractors on constant density as well brings every probe to 0.534 or below,** the
+  combined one included (0.504). The two single probes the table leaves out (`rest_begins_colon`,
+  `n_companions`) are at 0.511 and 0.501 there. The cost is a weak length tell (0.534) from the density strata's
   nearest-bucket fallbacks: 1,464 against the default's 37. This is the candidate default for the
   maintainer (§6).
 - **Popularity matters,** as E3b found: U tells at 0.67 through popularity's correlates (density,
   relations).
 - **The retrieval-hard tier keeps a relational tell** (n_shown_relations 0.60), as E3b found.
-- **`carries_equations` (NC-21's probe) is at 0.500 under every draw:** companions travel with every
-  shown definition alike.
+- **`carries_equations` (NC-21's probe) stays between 0.500 and 0.507 under every draw:**
+  companions travel with every shown definition alike.
 - **The sample matters.** A first run took the first 20,000 train rows, which are a few neighbouring
-  modules in database order, and read bank_regex at 0.59; the seeded sample reads 0.52. The probes
-  now sample at random.
+  modules in database order, and read bank_regex at 0.59 (that run was replaced, and its output was
+  not kept); the seeded sample reads 0.52. The probes now sample at random.
+  - H_match took the first 5,000 rows of the sorted seeded sample. Those are 24.7% of database
+    order, so its figures carry some module locality. The code now draws them at random.
 
 ### What else the build measures
 
@@ -216,11 +223,11 @@ What the table shows:
   - `file`: 364 of 7,267 families are held out; 9,677 test rows.
   - `novel_premises`: 9,949 test rows.
   - Train rows in both splits: 166,547. Frozen evaluation rows forced test-side: 750.
-  - α-classes: 148 shared, which closed 13 rows test-side.
+  - α-classes: 148 shared, closed with 13 row-by-split moves to the test side.
 - **Core lists** (from the `file` split's 175,237 train rows; recipes in each file):
   - `top100` has 100 constants, from `rfl` (24,829 rows) down to `lt_of_le_of_lt` (400);
   - `lean_core` has 171 constants (the model's placeholder is 256), from `rfl` and `Eq` to
-    `Sum.elim` (177 rows; the floor is 175);
+    `Sum.elim` (177 rows; the floor is 0.1% × 175,237 = 175.2, so 176 rows);
   - all resolve by name and `decl_uid`.
 - **Companions.**
   - 31.6% of the universe's definitions carry realized equations; 99.9% of its inductives carry
@@ -283,8 +290,10 @@ so either one can build a view.
      %limax %let %nd1 %proj %nd0 %str`);
    - the parentheses;
    - canonical binder names (`x₀…` past 64, `h₀…`, `_`) and universe names (`u₀…u₁₂…`);
-   - 390 multi-digit numerals written as one symbol (cst2k spells digits);
-   - 1,051 JSON `mdata` payloads and 3 string literals.
+   - 390 distinct numerals, 380 of them multi-digit, each written as one symbol (cst2k spells
+     digits);
+   - 1,048 `mdata` payload occurrences (29 distinct JSON payloads) and 3 string literals (1
+     distinct).
 
    The view also needs rows for the companion markers `%eqn` and `%ctor`.
 2. **Offsets per id once merges exist**, so tactic spans map onto a merged stream. `token_ranges`

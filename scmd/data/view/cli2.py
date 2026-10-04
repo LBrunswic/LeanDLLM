@@ -249,8 +249,9 @@ def cmd_audit(args) -> int:
 
 def cmd_probes(args) -> int:
     from scmd.data.view.probes2 import run
-    doc = run(args.spec, args.view, n_rows=args.rows, cores_dir=args.cores, log=_log, h_rows=args.h_rows)
-    p = Path(args.view) / "probes.json"
+    doc = run(args.spec, args.view, n_rows=args.rows, cores_dir=args.cores, log=_log, h_rows=args.h_rows,
+              draws=[d for d in args.draws.split(",") if d] or None)
+    p = Path(args.view) / (args.out_name or "probes.json")
     p.write_text(json.dumps(doc, indent=1, sort_keys=True, ensure_ascii=False) + "\n", encoding="utf-8")
     _log("wrote", p)
     return 0
@@ -300,6 +301,8 @@ def main(argv=None) -> int:
     p.add_argument("--view", required=True)
     p.add_argument("--rows", type=int, default=20000)
     p.add_argument("--h-rows", type=int, default=5000, help="rows for the retrieval-hard tier (BM25 is slow)")
+    p.add_argument("--draws", default="", help="comma-separated draws only (default: the spec's, plus F's strata)")
+    p.add_argument("--out-name", default="", help="file name under the view (default probes.json)")
     p.add_argument("--cores", default=str(REPO / "config" / "views" / "cores"))
     p.set_defaults(func=cmd_probes)
     args = ap.parse_args(argv)
