@@ -330,3 +330,300 @@ def test_the_r9_solve_targets_each_configs_own_exchangeable_mass():
         # vocabulary half includes the `<mask>` column the realised mass excludes, which is 1/V of
         # the vocabulary mass at init — 1.6% at this file's V = 64, 0.05% at 2,048.
         assert m.r9_calibration["mass_after"] == pytest.approx(want, rel=5e-2)
+
+
+# ══ late anchoring: the handle table ═════════════════════════════════════════════════════════════
+def _pair(**kw: Any) -> tuple[Scmd, Scmd]:
+    """One set of weights under `anchor="late"` and under `"none"`. `U` is 1-D and zero at init, so
+    the seeded draw is the same; the R9 solve is not (its forward pass reads the anchors), so the
+    late model's solved knobs are loaded into the other. What remains different is the anchoring."""
+    late = Scmd(cfg(anchor="late", **kw)).double().eval()
+    none = Scmd(cfg(anchor="none", **kw)).double().eval()
+    res = none.load_state_dict(late.state_dict(), strict=False)
+    assert res.missing_keys == [] and res.unexpected_keys == ["encoder.unanchored"]
+    with torch.no_grad():
+        late.encoder.unanchored.copy_(torch.linspace(-1.0, 1.0, late.cfg.d))   # a visible U
+    return late, none
+
+
+def _expected_anchor(m: Scmd, bt: dict[str, Any], enc: Any, ids: Any) -> Any:
+    """`A[b, h]` at every index-token position of `ids` `(B, L)`, 0 elsewhere — by hand, slot by slot."""
+    c = m.cfg
+    vec = m.ptr.ptr_in(enc.pooled)
+    out = torch.zeros(*ids.shape, c.d, dtype=vec.dtype)
+    for b in range(ids.shape[0]):
+        real = {int(h): j for j, h in enumerate(bt["slot_handle"][b].tolist())
+                if bool(bt["premise_mask"][b, j]) and h >= 0}
+        for t, x in enumerate(ids[b].tolist()):
+            h = x - c.index_base
+            if 0 <= h < c.index_pool:
+                out[b, t] = vec[b, real[h]] if h in real else m.encoder.unanchored
+    return out
+
+
+def test_late_anchoring_keeps_the_pointer_keys_and_adds_the_anchor_to_slot_memory_only_at_indices():
+    """The pointer key is the first pass's mean, untouched; the slot memory gains exactly `A[b, h]`
+    at every live index-token position — `ptr_in(pooled_j)` for a shown constant, `U` for one no
+    slot shows — and not one bit anywhere else."""
+    late, none = _pair()
+    c = late.cfg
+    bt = batch(c)
+    with torch.no_grad():
+        el, en = encode(late, bt), encode(none, bt)
+        want = _expected_anchor(late, bt, el, bt["premise"].reshape(2, -1))
+    assert torch.equal(el.pooled, en.pooled), "the anchors reached the pointer keys"
+    live = el.mem_mask[:, c.lt:]
+    got = (el.mem[:, c.lt:] - en.mem[:, c.lt:]) * live.unsqueeze(-1)
+    want = want * live.unsqueeze(-1)
+    assert torch.allclose(got, want, rtol=0, atol=1e-12)
+    idx = live & (bt["premise"].reshape(2, -1) >= c.index_base)
+    assert bool(idx.any()) and float(want[idx].abs().max()) > 0.1, "the anchor is vacuous"
+    assert torch.equal(el.mem[:, c.lt:][~idx], en.mem[:, c.lt:][~idx])
+
+
+def test_the_target_embeds_an_index_token_as_its_row_plus_its_anchor_and_c_as_its_row_alone():
+    """Read at the stack's input (a pre-hook on the first encoder layer: its first call is the slot
+    pass, its second the target). Position 0 names slot 1's constant, position 1 one no slot shows,
+    position 2 is `<c>`."""
+    late, _ = _pair()
+    c = late.cfg
+    bt = batch(c)
+    seen: list[Any] = []
+    hook = late.encoder.layers[0].register_forward_pre_hook(lambda _m, a: seen.append(a[0]))
+    try:
+        with torch.no_grad():
+            enc = encode(late, bt)
+    finally:
+        hook.remove()
+    xt = seen[1]
+    e = late.encoder
+    base = e.pos_enc.weight[: c.lt] + e.seg.weight[ROLE_TARGET]
+    vec = late.ptr.ptr_in(enc.pooled)
+    h0, h1 = (int(bt["target"][0, t]) - c.index_base for t in (0, 1))
+    assert int(bt["slot_handle"][0, 1]) == h0
+    assert torch.allclose(xt[0, 0], e.index.weight[h0] + vec[0, 1] + base[0], atol=1e-12)
+    assert torch.allclose(xt[0, 1], e.index.weight[h1] + e.unanchored + base[1], atol=1e-12)
+    assert torch.allclose(xt[0, 2], e.index.weight[H] + base[2], atol=1e-12)
+
+
+def test_without_anchoring_an_index_token_reads_its_row_alone_and_ptr_in_reaches_no_encoding():
+    """The negative control for the two tests above: under `"none"` the encoder never touches
+    `ptr_in`, so perturbing it moves nothing; under `"late"` the same perturbation moves the
+    memory, which is what makes "the anchor is there" a measurement."""
+    late, none = _pair()
+    bt = batch(late.cfg)
+    with torch.no_grad():
+        a_none, a_late = encode(none, bt).mem, encode(late, bt).mem
+        for m in (none, late):
+            m.ptr.ptr_in.weight.mul_(1.5)
+        b_none, b_late = encode(none, bt).mem, encode(late, bt).mem
+    assert torch.equal(a_none, b_none)
+    assert not torch.equal(a_late, b_late)
+
+
+@pytest.mark.parametrize("anchor", ["none", "late"])
+def test_the_unanchored_count_is_distinct_constants_named_but_not_shown_and_c_is_counted_apart(
+        anchor):
+    """`batch()` names two unshown constants per example (`free[0]` in every slot, `free[1]` in the
+    target) and one `<c>`. Example 0 then gets a second `<c>`, a repeat of `free[1]`, `free[2]` in a
+    PADDED slot and `free[3]` past a real slot's length — the last two masked, so neither counts."""
+    c = cfg(anchor=anchor)
+    m = Scmd(c).eval()
+    bt = batch(c)
+    shown = set(bt["slot_handle"][0].tolist())
+    free = [h for h in range(H) if h not in shown and h != int(bt["premise"][0, 0, 2]) - c.index_base
+            and h != int(bt["target"][0, 1]) - c.index_base]
+    bt["target"][0, 3] = c.overflow_id
+    bt["target"][0, 4] = bt["target"][0, 1]
+    bt["premise"][0, K - 1, 0] = c.index_base + free[0]          # a padded slot: masked
+    bt["premise_len"][0, 0] = 3
+    bt["premise"][0, 0, 4] = c.index_base + free[1]              # past slot 0's length: masked
+    with torch.no_grad():
+        e = encode(m, bt)
+    assert e.n_unanchored.tolist() == [2, 2]
+    assert e.n_overflow.tolist() == [2, 1]
+
+
+def test_a_padded_slot_never_anchors_even_when_the_batch_gives_it_a_handle():
+    """The data contract puts −1 in a padded slot's handle; the model does not rely on it. A padded
+    slot claiming the handle the target names at position 1 (a constant no real slot shows) must
+    leave that position unanchored — `U`, not the padded slot's zero pooled vector — and the count
+    unchanged."""
+    late, _ = _pair()
+    c = late.cfg
+    bt = batch(c)
+    claimed = dict(bt, slot_handle=bt["slot_handle"].clone())
+    claimed["slot_handle"][0, K - 1] = int(bt["target"][0, 1]) - c.index_base
+    with torch.no_grad():
+        a, b = encode(late, bt), encode(late, claimed)
+    assert torch.equal(a.mem[a.mem_mask], b.mem[b.mem_mask])
+    assert a.n_unanchored.tolist() == b.n_unanchored.tolist()
+
+
+def test_a_model_without_index_tokens_reports_no_index_diagnostics():
+    e = encode(Scmd(cfg(index_pool=0)), batch(cfg(index_pool=0)))
+    assert e.n_unanchored is None and e.n_overflow is None and e.slot_handle is None
+
+
+def test_late_anchoring_without_the_pointer_projection_is_refused():
+    c = cfg(anchor="late")
+    m = Scmd(c)
+    bt = batch(c)
+    with pytest.raises(ValueError, match="slot_in"):
+        m.encoder(bt["target"], bt["target_mask"], bt["premise"], bt["premise_len"],
+                  bt["premise_mask"], slot_handle=bt["slot_handle"],
+                  premise_role=bt["premise_role"])
+
+
+def test_the_anchoring_path_is_static_no_sync_and_no_data_dependent_shape():
+    """`torch.compile`'s constraint, checked on the source: no `.item()`, no `bool(tensor)`, no
+    `nonzero`/`tolist`/`unique` (data-dependent shapes) in the anchoring and counting code."""
+    import inspect
+
+    from scmd.model.encoder import SetEncoder
+    for fn in (SetEncoder._embed, SetEncoder._index_positions, SetEncoder._anchor,
+               SetEncoder._index_counts, SetEncoder.handle_embedding):
+        src = inspect.getsource(fn)
+        for bad in (".item()", "bool(", "nonzero", ".tolist(", "unique(", "int("):
+            assert bad not in src, (fn.__name__, bad)
+
+
+# ══ the invariances, with indices ════════════════════════════════════════════════════════════════
+def _permute(bt: dict[str, Any], p: Any, c: ScmdConfig, *, handles: bool = True) -> dict[str, Any]:
+    """New slot `j` holds old slot `p[j]`; a proof pointer to old slot `s` becomes `inv[s]`. The
+    target's index tokens do NOT move: they name constants by handle, and the handles travel with
+    their slots."""
+    inv = torch.empty_like(p)
+    inv[p] = torch.arange(p.numel())
+    out = dict(bt)
+    keys = ["premise", "premise_len", "premise_mask", "premise_role"]
+    keys += ["slot_handle"] if handles else []
+    for key in keys:
+        out[key] = bt[key][:, p]
+    proof = bt["proof"]
+    is_ptr = (proof >= c.v_out) & (proof < c.v_out + c.k_max)
+    out["proof"] = torch.where(is_ptr, c.v_out + inv[(proof - c.v_out).clamp(0, c.k_max - 1)],
+                               proof)
+    return out
+
+
+def _scored(m: Scmd, bt: dict[str, Any], corruption: Any) -> Any:
+    return MdlmObjective(p_tac=0.0, seed=0).score_positions(m, bt, corruption=corruption)
+
+
+def test_slot_permutation_with_handles_roles_and_proof_pointers_leaves_the_loss_and_permutes_logits():
+    """§5.1 with indices: permute the slots together with `slot_handle`, `premise_role` and the
+    proof's pointer ids, and the loss is the same while the pointer logits follow the slots. The
+    negative control permutes the slots and leaves the handles behind — every index token then
+    names another slot — and the loss moves."""
+    c = cfg(anchor="late", n_core=3)
+    m = Scmd(c).double().eval()
+    bt = batch(c)
+    g = torch.Generator().manual_seed(5)
+    obj = MdlmObjective(p_tac=0.0, seed=1)
+    c0 = obj.draw(bt)
+    with torch.no_grad():
+        ref = _scored(m, bt, c0)
+        logits0 = m.decode(encode(m, bt), c0.y_noisy)
+        for _ in range(8):
+            p = torch.randperm(K, generator=g)
+            pb = _permute(bt, p, c)
+            inv = torch.empty_like(p)
+            inv[p] = torch.arange(K)
+            y = c0.y_noisy
+            yp = torch.where((y >= c.v_out) & (y < c.v_out + K),
+                             c.v_out + inv[(y - c.v_out).clamp(0, K - 1)], y)
+            c1 = replace(c0, y_noisy=yp)
+            got = _scored(m, pb, c1)
+            assert torch.allclose(got.losses, ref.losses, rtol=1e-12, atol=0), "loss moved"
+            logits1 = m.decode(encode(m, pb), yp)
+            v = c.v_out
+            want = torch.cat([logits0[..., :v], logits0[..., v:][..., p]], dim=-1)
+            fin = torch.isfinite(want)
+            assert torch.equal(fin, torch.isfinite(logits1))
+            assert torch.allclose(logits1[fin], want[fin], rtol=1e-12, atol=1e-12)
+        bad = _permute(bt, p, c, handles=False)
+        moved = _scored(m, bad, c1)
+    assert float((moved.losses - ref.losses).abs().max()) > 1e-6, (
+        "leaving the handles behind changed nothing — the permutation test is not looking at them")
+
+
+def test_the_cli_permutation_benchmark_carries_handles_and_roles_at_fp64():
+    """The measurement tool the report uses (`scmd.model.cli.permutation_invariance`) permutes the
+    v5e channels with the slots; at fp64 the model is invariant to reduction order."""
+    from scmd.model.cli import permutation_invariance
+
+    r = permutation_invariance(Scmd(cfg(anchor="late", n_core=3)), perms=24, dtype="fp64",
+                               device="cpu", chunk=8)
+    assert r["rel_err"] < 1e-12, r
+    assert r["argmax_agree"] == 1.0, r
+
+
+def test_the_same_example_padded_to_two_K_buckets_gives_the_same_loss():
+    """K-bucketing (`K ∈ {16, 32, …}`): an example with five real slots, padded to 16 and to 32.
+    Padded slots are `ROLE_PAD`, handle −1, masked. The loss and every real logit agree to fp64
+    reduction order; the extra pointer columns are `-inf`. The negative control makes one padded
+    slot of the 32-bucket real, and the loss moves."""
+    c = cfg(anchor="late", n_core=3, k_max=32, index_pool=48)
+    m = Scmd(c).double().eval()
+    b32 = batch(c, b=1, real=5)
+    b16 = dict(b32)
+    for key in ("premise", "premise_len", "premise_mask", "slot_handle", "premise_role"):
+        b16[key] = b32[key][:, :16]
+    assert int(b32["premise_mask"].sum()) == 5 and b32["slot_handle"][0, 5:].eq(-1).all()
+    assert b32["premise_role"][0, 5:].eq(ROLE_PAD).all()
+    corr = MdlmObjective(p_tac=0.0, seed=2).draw(b32)
+    with torch.no_grad():
+        s32, s16 = _scored(m, b32, corr), _scored(m, b16, corr)
+        l32 = m.decode(encode(m, b32), corr.y_noisy)
+        l16 = m.decode(encode(m, b16), corr.y_noisy)
+        assert torch.allclose(s32.losses, s16.losses, rtol=1e-12, atol=0)
+        v = c.v_out
+        # `-inf` (the `<mask>` column) is close to itself; everything else to fp64 reduction order.
+        assert torch.allclose(l32[..., : v + 5], l16[..., : v + 5], rtol=1e-12, atol=1e-12)
+        assert torch.isneginf(l32[..., v + 5:]).all() and torch.isneginf(l16[..., v + 5:]).all()
+        leak = dict(b32, premise=b32["premise"].clone(), premise_len=b32["premise_len"].clone(),
+                    premise_mask=b32["premise_mask"].clone(),
+                    slot_handle=b32["slot_handle"].clone(),
+                    premise_role=b32["premise_role"].clone())
+        used = set(b32["slot_handle"][0].tolist())
+        leak["premise_len"][0, 20], leak["premise_mask"][0, 20] = 4, True
+        leak["slot_handle"][0, 20] = next(h for h in range(48) if h not in used)
+        leak["premise_role"][0, 20] = ROLE_FIRST_KIND
+        leak["premise"][0, 20, :4] = torch.tensor([c.index_base + int(leak["slot_handle"][0, 20]),
+                                                  N_SPECIAL, N_SPECIAL + 1, N_SPECIAL + 2])
+        moved = _scored(m, leak, corr)
+    assert float((moved.losses - s32.losses).abs().max()) > 1e-6, "a sixth real slot changed nothing"
+
+
+# ══ the AR arm and training ══════════════════════════════════════════════════════════════════════
+def test_matched_ar_builds_and_runs_on_the_v5e_id_layout():
+    """§9's baseline on the new layout: the same config but `causal`, the same parameters, and an AR
+    loss over a proof carrying pointers, core tokens and the v5e channels."""
+    from scmd.model.objective import ArObjective
+
+    c = cfg(anchor="late", n_core=3)
+    ar = c.matched_ar()
+    assert [f for f in c.__dataclass_fields__ if getattr(c, f) != getattr(ar, f)] == ["causal"]
+    m, a = Scmd(c), Scmd(ar)
+    assert a.n_params() == m.n_params() == c.expected_params()
+    bt = batch(c)
+    bt["proof"][:, 7] = V + 1                                    # a core token, written
+    terms = ArObjective()(a, bt)
+    assert torch.isfinite(terms.loss_sum) and terms.ptr_gold_n == 2 * bt["proof"].shape[0]
+    terms.loss_sum.backward()
+    assert all(torch.isfinite(p.grad).all() for p in a.parameters() if p.grad is not None)
+
+
+def test_every_v5e_parameter_is_reached_by_the_loss():
+    """`[S10]`'s exit criterion on the v5e model: the index table, `U`, the role table and the core
+    rows all train. Accumulated over draws, as the pre-v5e test does, because `ptr_in` and the
+    handle rows are reached only through some positions."""
+    c = cfg(anchor="late", n_core=3)
+    m = Scmd(c)
+    bt = batch(c, b=3)
+    obj = MdlmObjective(p_tac=0.0, seed=0)
+    for _ in range(6):
+        obj(m, bt).loss_sum.backward()
+    dead = [n for n, p in m.named_parameters() if p.grad is None or not bool(p.grad.any())]
+    assert not dead, f"parameters the loss never reached: {dead}"

@@ -915,7 +915,8 @@ class Scmd(nn.Module):
         # `target_pointers = False` never calls it.
         enc = self.encoder(target, target_mask, premise, premise_len, premise_mask,
                            target_ptr_embed=self.ptr.input_embedding,
-                           slot_handle=slot_handle, premise_role=premise_role)
+                           slot_handle=slot_handle, premise_role=premise_role,
+                           slot_in=self.ptr.ptr_in)
         if self.refiner is not None or self.sigbag is not None:
             pooled = enc.pooled
             # The target summary: masked mean over the target's own encoder states — arithmetic on
