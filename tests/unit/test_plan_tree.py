@@ -63,7 +63,8 @@ LINK = re.compile(r"\[(?P<text>[^\]]*)\]\((?P<target>[^)]+)\)")
 #: bound is now two digits rather than a list that needs editing again at S50, which is also what
 #: `.githooks/commit-msg` was widened to in the same phase.
 #: 2026-09-30: the suffix admits `d` too (`[S43d]`, corpus_v5d); the gated-block regex below agrees.
-_S: str = r"S(?:[1-9][0-9]|[0-9])[b-d]?"
+#: 2026-10-04: `e` and `f` too (`[S43e]` corpus v5e's view and tokenizer, `[S43f]` its first pilot).
+_S: str = r"S(?:[1-9][0-9]|[0-9])[b-f]?"
 STAGE = re.compile(_S)
 
 
@@ -123,7 +124,7 @@ def test_every_pre_registered_stage_is_claimed_by_exactly_one_phase():
     gated = {
         m.group(1)
         for line in (REPO / "config" / "gates.toml").read_text(encoding="utf-8").splitlines()
-        if (m := re.match(r"^\[(S[0-9]+[b-d]?)\]$", line.strip()))
+        if (m := re.match(r"^\[(S[0-9]+[b-f]?)\]$", line.strip()))
     }
     assert len(gated) >= 20, f"only {len(gated)} stage blocks parsed from gates.toml"
 
