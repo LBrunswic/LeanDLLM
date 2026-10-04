@@ -1,0 +1,554 @@
+"""The corpus v5e training data path: an `scmd-view/2` shard, assembled per LOAD into one D7 arm's batch.
+
+WHAT THIS IS
+────────────
+`ShardSource`'s v5e twin (the corpus v5e plan, Phase 6, the pipeline half). A v5e shard stores
+PRE-ASSEMBLY streams: every reference is a hole carrying its constant, and whether a constant becomes
+a pointer, a core token, an index token or `⟨self⟩` depends on the D7 arm and on the load
+(`doc/v5e-view-design-2026-10-04.md` §4). So the training source does what `ScmdDataset` did for
+v1-v5d — it builds one example per `(run seed, epoch, row)` — through the VIEW's own assembly
+(`scmd.data.view.assemble2.V5eAssembler`) and the VIEW's own collate (`collate_v5e`), never a
+second copy of either. What this module adds is the seam:
+
+  * the ARM. The three pilot arms differ in their model tier alone (`n_core`), so the tier names
+    the arm (`ARM_OF_TIER`), and the arm's committed core list
+    (`config/views/cores/<arm>.json`) is resolved against the shard's constants by name and
+    `decl_uid`. Its length must be the tier's `n_core` — the core rows are the tied table's rows
+    `[V_tok, V_out)`, so a list of another length writes ids the model does not have, or leaves rows
+    the data never names. The Lean-core placeholder (256) refuses here until its list lands.
+  * the ID LAYOUT. Assembly is built at the MODEL's `V_tok`, `n_core`, `k_max` and `H`, and the
+    assembler's `IdLayout` is checked equal to the model's (`v_out`, `index_base`, `overflow_id`).
+    The shard's tokenizer `V` is compared separately: `[0, V_shard)` must sit inside `[0, V_tok)`
+    (equal once the view is encoded with the fitted cst2k), and the shard must have been encoded
+    with this repo's cst2k (`tokenizer_id`). Two meanings, two checks — the split
+    `check_shard_vocab_contract` used to fold into one `vocab_size`.
+  * the GEOMETRY. `Lt`, `Ly`, `Lp`, `k_max` and `H` are the view spec's (the manifest records it)
+    and must equal the model tier's; the role table must be the view's 11 rows. The collate is
+    always handed the model's geometry explicitly: `scmd.data.dataset.collate`'s defaults are the
+    pre-v5e shard geometry (`K_MAX = 64`, `LT = 128`) and are never reached from here.
+  * the IDENTITY. `data.view_id` must equal the manifest's `view.view_id` (constitution row 7(iv),
+    CF-34's run half): a run is pinned to the view it was pre-registered on, and a rebuilt view —
+    another tokenizer, spec, database or view code — is another `view_id` and is refused.
+  * the SPLIT, keyed by `assignment_by_id` (the view's `splits.json`, by const id, never by name).
+    The view's splits are `file` and `novel_premises`; a config naming `temporal` is refused rather
+    than silently training on nothing.
+  * K-BUCKETING over the view's buckets `{16, 32, 64, 128}`: `final_k(epoch, row)` is the `K`
+    the assembly itself yields for that load — the assembly IS the definition, run once more —
+    so a bucketed stream and the collate cannot disagree about a bucket.
+
+WHAT IS MEASURED, AND WHAT IS NOT (node1, 2026-10-04, the 4A development view, CPU)
+────────────────────────────────────────────────────────────────────────────────────
+Assembly costs ~1.7-2.6 ms per example warm and ~26 ms cold (page faults on the memmapped view),
+dominated by `fill_read`'s element-wise reads of memmap slices. `final_k` runs the assembly once more
+per row per epoch, so K-bucketing doubles the CPU cost of an epoch's data. The batch source is
+called synchronously inside the step (GAP-M5-011: no prefetcher), so this cost is on the critical
+path. The throughput/VRAM probe per K bucket is NOT done here (no GPU was used).
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+from collections import Counter
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any, Final, Mapping, Sequence
+
+#: The shard format this module reads; anything else is `ShardSource`'s.
+VIEW_FORMAT: Final[str] = "scmd-view/2"
+SPLITS_FILE: Final[str] = "splits.json"
+MANIFEST: Final[str] = "manifest.json"
+
+#: model tier -> its D7 arm, whose core list is `config/views/cores/<arm>.json`. ONE table: the arms
+#: differ in the model tier alone (`n_core`, `doc/v5e-model-2026-10-04.md` §5) and their configs in
+#: `run.tier` and `run.model_tier` alone, so the model tier is what names the arm. A v5e tier
+#: missing here is refused, not defaulted to `none`. The smoke rungs smoke the `none` arm.
+ARM_OF_TIER: Final[Mapping[str, str]] = {
+    "pilot_v5e": "none",
+    "pilot_v5e_top100": "top100",
+    "pilot_v5e_leancore": "lean_core",
+    "micro_v5e": "none",
+    "small_v5e": "none",
+}
+
+#: The keys a v5e batch carries to the device. `k` and `truncated` are the collate's diagnostics and
+#: stay on the source; `spans` rides as plain pair-lists (the objective rebuilds `Span`s).
+BATCH_KEYS: Final[tuple[str, ...]] = ("target", "target_mask", "proof", "proof_mask", "premise",
+                                      "premise_len", "premise_mask", "premise_role", "slot_handle")
+
+
+class V5eError(ValueError):
+    """A v5e view and a run disagree. Every refusal in this module; `run.py` re-raises as RunError."""
+
+
+# ══ reading a view ═══════════════════════════════════════════════════════════════════════════════
+def read_manifest(shard_dir: str | Path) -> dict[str, Any] | None:
+    """The shard's `manifest.json` as a dict, or None when there is none."""
+    p = Path(shard_dir) / MANIFEST
+    if not p.is_file():
+        return None
+    return json.loads(p.read_text(encoding="utf-8"))
+
+
+def is_view_v5e(shard_dir: str | Path) -> bool:
+    """Is this shard an `scmd-view/2` view? Decided from the manifest's `format` and nothing else."""
+    try:
+        m = read_manifest(shard_dir)
+    except (OSError, ValueError):
+        return False
+    return bool(m) and m.get("format") == VIEW_FORMAT
+
+
+def _sha256_file(p: Path) -> str:
+    h = hashlib.sha256()
+    with open(p, "rb") as fh:
+        for chunk in iter(lambda: fh.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def view_spec(manifest: Mapping[str, Any]) -> Any:
+    """The `ViewSpec2` the view was built with, re-read from the manifest's own copy of it."""
+    from scmd.data.view.spec2 import ViewSpec2
+
+    return ViewSpec2.from_dict((manifest.get("view") or {}).get("spec") or {})
+
+
+# ══ the identity: data.view_id ═══════════════════════════════════════════════════════════════════
+def _is_hex64(s: str) -> bool:
+    return len(s) == 64 and all(c in "0123456789abcdef" for c in s)
+
+
+def check_view_id(declared: str, manifest: Mapping[str, Any], *, shard: str = "") -> str:
+    """Constitution row 7(iv), CF-34's run half: `data.view_id` must BE the shard's `view_id`.
+
+    An empty or placeholder value is refused as well as a mismatch: a v5e run is pinned to the view
+    it was pre-registered on, and the only honest way to name a view before it exists is a value
+    that cannot match one."""
+    got = str((manifest.get("view") or {}).get("view_id", ""))
+    if not _is_hex64(declared or ""):
+        raise V5eError(
+            f"data.view_id = {declared!r} is not a view_id (64 hex): a v5e run names the view it "
+            f"trains on, and shard {shard!r} is view {got[:16]}…. Until the final view exists the "
+            "configs carry a placeholder, and this refusal is that placeholder working.")
+    if declared != got:
+        raise V5eError(
+            f"data.view_id {declared[:16]}… is not shard {shard!r}'s view_id {got[:16]}…. A rebuilt "
+            "view (another database, tokenizer, spec or view code) is another view_id; training on "
+            "it under this config would attribute the run to a view it never read (CF-34).")
+    return got
+
+
+# ══ the contract: tokenizer, ids and geometry ════════════════════════════════════════════════════
+def repo_cst2k_id() -> str:
+    """This repo's cst2k `tokenizer_id`, re-derived from the artifact's files (it refuses one that
+    does not re-derive). The base and the fitted stage are the same call: the id folds whatever
+    files the artifact holds."""
+    from scmd.tok.cst.tokenizer import DEFAULT_DIR, Cst2k
+
+    return Cst2k.base(DEFAULT_DIR, verify=True).tokenizer_id
+
+
+def contract(manifest: Mapping[str, Any], model_cfg: Any, *, tokenizer_key: str,
+             tier_label: str = "") -> tuple[dict[str, Any], list[str]]:
+    """`(info, problems)`: everything a v5e view and a model tier must agree on, short of the core
+    list (`resolve_arm`). Empty `problems` means the contract holds. Pure: reads the manifest, the
+    config and this repo's cst2k card."""
+    from scmd.data.view import roles as RL
+    from scmd.model.heads import output_vocab
+
+    problems: list[str] = []
+    tok = manifest.get("tokenizer") or {}
+    spec = view_spec(manifest)
+    v_shard = int(tok.get("vocab_size") or 0)
+    v_tok = int(model_cfg.vocab_size)
+    info: dict[str, Any] = {
+        "format": manifest.get("format"), "view_stage": manifest.get("stage"),
+        "view_id": (manifest.get("view") or {}).get("view_id"),
+        "database_id": (manifest.get("view") or {}).get("database_id"),
+        "shard_tokenizer": tok.get("name"), "shard_tokenizer_id": str(tok.get("tokenizer_id", ""))[:16],
+        "shard_tokenizer_stage": tok.get("stage"), "shard_vocab_size": v_shard,
+        "model_vocab_size": v_tok, "model_n_core": int(getattr(model_cfg, "n_core", 0)),
+        "model_v_out": output_vocab(model_cfg),
+    }
+    if not getattr(model_cfg, "index_pool", 0):
+        problems.append(f"model tier {tier_label!r} has no index tokens (index_pool = 0): a v5e "
+                        "view's target and slots are written in index tokens, and its slots open "
+                        "with their handles — a pre-v5e model cannot read one")
+        return info, problems
+    if tokenizer_key != "cst2k" or tok.get("name") != "cst2k":
+        problems.append(
+            f"data.tokenizer = {tokenizer_key!r} and the shard was encoded by {tok.get('name')!r}: "
+            "a v5e run trains on cst2k only (the stand-in certifies nothing, Article 13(a)2)")
+    else:
+        want = repo_cst2k_id()
+        info["run_tokenizer_id"] = want[:16]
+        if str(tok.get("tokenizer_id", "")) != want:
+            problems.append(
+                f"the shard was encoded with cst2k {str(tok.get('tokenizer_id'))[:16]} and this "
+                f"repo's cst2k is {want[:16]}: every id below V means what THAT artifact says")
+    if not 0 < v_shard <= v_tok:
+        problems.append(f"the shard's tokenizer has V = {v_shard} and model tier {tier_label!r} "
+                        f"V_tok = {v_tok}: the shard's ids must sit inside the model's vocabulary")
+    elif manifest.get("stage") == "encode" and v_shard != v_tok:
+        problems.append(f"an encode-stage view's V ({v_shard}) must be the model's V_tok ({v_tok}): "
+                        "the fitted cst2k's rows ARE the model's token rows")
+    self_id = tok.get("self_id")
+    if self_id is None or not 0 <= int(self_id) < max(v_shard, 1):
+        problems.append(f"the shard's ⟨self⟩ id {self_id!r} is not a token of its own vocabulary")
+    for key, want_v in (("lt", spec.lt), ("ly", spec.ly), ("lp", spec.lp), ("k_max", spec.k_max),
+                        ("index_pool", spec.index_pool)):
+        got = int(getattr(model_cfg, key))
+        info[f"view_{key}"] = int(want_v)
+        if got != int(want_v):
+            problems.append(f"model tier {tier_label!r} has {key} = {got} and the view was built "
+                            f"at {key} = {want_v}")
+    if max(spec.k_buckets) != int(model_cfg.k_max):
+        problems.append(f"the view's K buckets {list(spec.k_buckets)} do not end at the model's "
+                        f"k_max {model_cfg.k_max}")
+    info["k_buckets"] = list(spec.k_buckets)
+    if int(getattr(model_cfg, "n_roles", 0)) != RL.N_ROLES:
+        problems.append(f"model tier {tier_label!r} has n_roles = {getattr(model_cfg, 'n_roles', 0)}"
+                        f" and the view writes the {RL.N_ROLES}-row role table")
+    return info, problems
+
+
+# ══ the arm and its core ═════════════════════════════════════════════════════════════════════════
+def committed_cores_root() -> Path:
+    """`config/views/cores/`, where the view commits the D7 arms' lists (design §4)."""
+    from scmd.common.paths import repo_root
+
+    return repo_root() / "config" / "views" / "cores"
+
+
+def arm_of(model_tier: str) -> str:
+    try:
+        return ARM_OF_TIER[model_tier]
+    except KeyError:
+        raise V5eError(f"model tier {model_tier!r} names no D7 arm (known: {sorted(ARM_OF_TIER)}); "
+                       "a v5e tier must be added to scmd.train.v5e.ARM_OF_TIER") from None
+
+
+def resolve_arm(arm: str, shard: Any, model_cfg: Any, *, database_id: str,
+                cores_root: str | Path | None = None) -> tuple[Any, dict[str, Any]]:
+    """The arm's committed core list, resolved against the shard's constants by name and
+    `decl_uid`, as the assembler's `Arm`; and what was resolved, for the run's record.
+
+    Refused: a list whose length is not the tier's `n_core`, and a NON-EMPTY list built from another
+    database than the view's (its recipe ranks constants by a train split; another database's
+    split is another arm). A name the view lacks keeps its core id (an unused row) and is
+    reported, as the view's design says, never dropped."""
+    from scmd.data.view.assemble2 import Arm
+    from scmd.data.view.core import Core
+
+    path = Path(cores_root or committed_cores_root()) / f"{arm}.json"
+    if not path.is_file():
+        raise V5eError(f"arm {arm!r} has no core list at {path}: the D7 arms' lists are committed "
+                       "under config/views/cores/ (the view's), and a run never invents one")
+    core = Core.load(path)
+    doc = json.loads(path.read_text(encoding="utf-8"))
+    n_core = int(getattr(model_cfg, "n_core", 0))
+    if core.arm != arm:
+        raise V5eError(f"{path} is the core list of arm {core.arm!r}, not {arm!r}")
+    if len(core) != n_core:
+        raise V5eError(
+            f"arm {arm!r}'s core list has {len(core)} constants and the model tier has n_core = "
+            f"{n_core}: the core ids are the tied table's rows [V_tok, V_tok + n_core), so the two "
+            "must be one number. (The Lean-core tier's 256 is a placeholder until its list lands.)")
+    src_db = str((doc.get("source") or {}).get("database_id", ""))
+    if len(core) and src_db != database_id:
+        raise V5eError(
+            f"arm {arm!r}'s core list was built from database {src_db[:16]}… and the view reads "
+            f"{database_id[:16]}…: the list is ranked over a train split, and another database's "
+            "split is another arm. Rebuild the list from this view (`scmd.data.view.cli2 cores`).")
+    consts = shard.consts
+    by_name = {v["name"]: int(c) for c, v in consts.items()}
+    uid_of = {int(c): v.get("uid", "") for c, v in consts.items()}
+    ids, missing = core.resolve(by_name, uid_of)
+    info = {"arm": arm, "n_core": len(core), "n_unresolved": len(missing),
+            "unresolved": list(missing[:20]), "core_list": str(path),
+            "core_sha256": _sha256_file(Path(path)), "core_source_database_id": src_db or None,
+            "core_source_view_id": (doc.get("source") or {}).get("view_id")}
+    return Arm(arm, tuple(ids)), info
+
+
+# ══ the source ═══════════════════════════════════════════════════════════════════════════════════
+@dataclass(frozen=True)
+class Load:
+    """What one epoch's batches are a function of, besides the row: the run seed and the epoch.
+    Kept on the source as `ds` so a caller that saves and restores the source's epoch view
+    (`scmd.eval.inloop.InLoopEval.build`) works on this source as on `ShardSource`."""
+
+    seed: int
+    epoch: int
+
+
+class V5eSource:
+    """Index list -> one collated v5e batch on the device. Pure in `(seed, epoch, row)`.
+
+    `set_epoch` (ordering rule 1) binds the epoch; `__call__` assembles each row at that load and
+    collates at the model's geometry, checking the model's value contract on the CPU
+    (`check_v5e_batch`) before anything reaches the device."""
+
+    def __init__(self, shard: Any, assembler: Any, *, model_cfg: Any, seed: int,
+                 universe: Sequence[int] | None = None, device: str = "cpu",
+                 k_bucket: bool = False, check: bool = True, refuse_truncation: bool = False,
+                 info: Mapping[str, Any] | None = None, splits_doc: Mapping[str, Any] | None = None,
+                 split_names: Sequence[str] = ()) -> None:
+        self.shard = shard
+        self.asm = assembler
+        self.cfg = model_cfg
+        self.layout = assembler.layout
+        self.seed = int(seed)
+        self.device = device
+        self.k_bucket = bool(k_bucket)
+        self.check = bool(check)
+        #: An encode-stage view refuses over-long rows at build ([geometry] refuse), so a cut at
+        #: collate is a broken view and raises. A symbols-stage view refuses none for length, so its
+        #: cuts are counted (`stats`) — such a view is measured, not trained on (`collate_v5e`).
+        self.refuse_truncation = bool(refuse_truncation)
+        self.universe = None if universe is None else tuple(int(i) for i in universe)
+        self.n_examples = len(shard) if self.universe is None else len(self.universe)
+        self.ds = Load(self.seed, 0)
+        self.info = dict(info or {})
+        self.splits_doc = splits_doc
+        self.split_names = tuple(split_names)
+        self.stats: Counter = Counter()
+        #: `ShardSource`'s field, so `build_runner`'s start event reads both sources alike.
+        self.hard_drop: dict[str, Any] = {"n_dropped": 0, "view": "a v5e view has no BM25 cache: "
+                                          "distractors are the view's own draw (`draw` in its spec)"}
+        self._check_layout()
+
+    # ── the one invariant that makes the ids mean what the model says ────────────────────────────
+    def _check_layout(self) -> None:
+        from scmd.model.heads import output_vocab
+
+        lay, c = self.layout, self.cfg
+        got = (lay.vocab_size, lay.v_out, lay.index_base, lay.overflow_id, lay.k_max, lay.H)
+        want = (int(c.vocab_size), output_vocab(c), int(c.index_base), int(c.overflow_id),
+                int(c.k_max), int(c.index_pool))
+        if got != want:
+            raise V5eError(f"the assembly's id layout (V, V_out, index_base, overflow, k_max, H) = "
+                           f"{got} is not the model's {want}")
+
+    # ── epochs ───────────────────────────────────────────────────────────────────────────────────
+    def set_epoch(self, epoch: int) -> None:
+        self.ds = Load(self.seed, int(epoch))
+
+    def set_heldout_epoch(self, epoch: int) -> None:
+        """The held-out view's epoch. A v5e batch has no training-only arity knob to strip, so
+        this is `set_epoch`."""
+        self.set_epoch(epoch)
+
+    @property
+    def epoch(self) -> int:
+        return self.ds.epoch
+
+    # ── rows ─────────────────────────────────────────────────────────────────────────────────────
+    def assemble(self, row: int, *, epoch: int | None = None) -> Any:
+        return self.asm.assemble(int(row), seed=self.seed,
+                                 epoch=self.ds.epoch if epoch is None else int(epoch))
+
+    def final_k(self, epoch: int, row: int) -> int:
+        """Row `row`'s `K` bucket at `epoch` — what the K-bucketed stream keys on. The assembly
+        itself, run once more: the bucket is `k_bucket(|BASE ∪ context|)` after the per-load
+        distractor draw and cutoff, so no cheaper copy of the rule could be the same rule."""
+        return int(self.assemble(row, epoch=epoch).k)
+
+    def collate(self, batch: Sequence[Any]) -> dict[str, Any]:
+        """`collate_v5e` at the MODEL's geometry, passed explicitly. With `k_bucket` the premise
+        axis is the batch's largest bucket; without, the model's `k_max`."""
+        from scmd.data.view.assemble2 import collate_v5e
+
+        c = self.cfg
+        out = collate_v5e(batch, lt=int(c.lt), ly=int(c.ly), lp=int(c.lp),
+                          k=None if self.k_bucket else int(c.k_max),
+                          layout=self.layout if self.check else None)
+        cut = {k: int(v) for k, v in out["truncated"].items() if v}
+        if cut:
+            if self.refuse_truncation:
+                raise V5eError(f"an encode-stage view's batch was cut at collate {cut}: its build "
+                               "refuses over-long rows, so this view is not the one it says")
+            self.stats.update({f"truncated_{k}": v for k, v in cut.items()})
+        self.stats["examples"] += len(batch)
+        self.stats[f"batches_k{int(out['premise'].shape[1])}"] += 1
+        return out
+
+    def __call__(self, indices: Sequence[int]) -> dict[str, Any]:
+        import torch
+
+        out = self.collate([self.assemble(int(i)) for i in indices])
+        dev = {k: torch.from_numpy(out[k]).to(self.device) for k in BATCH_KEYS}
+        dev["spans"] = out["spans"]
+        return dev
+
+    def decode(self, ids: Sequence[int], assembled: Any, *, tok: Any, name_parts: Any) -> Any:
+        """A proof id sequence (gold or sampled) back to Lean text, by the view's own decoder
+        (`scmd.data.view.decode2.decode_proof`) at this source's layout and arm: a pointer
+        `V_out + j` is the example's slot `j`'s constant, a core id `V_tok + j` is the arm's `j`-th
+        core constant, `⟨self⟩` is the target, and an index id or `⟨c⟩` raises (the model cannot
+        write one). `tok` decodes the token runs and names `⟨self⟩`; `name_parts(c)` gives a
+        constant's name components (the database's, which the shard does not carry as parts)."""
+        from scmd.data.view.decode2 import decode_proof
+
+        return decode_proof(ids, layout=self.layout, tok=tok, slot_consts=assembled.slot_consts,
+                            core=self.asm.arm.core, target=assembled.const_id,
+                            name_parts=name_parts)
+
+    def describe(self) -> dict[str, Any]:
+        """What the run's `start` event records about its data, beside `hard_drop`."""
+        return {**self.info, "n_examples": self.n_examples, "k_bucket": self.k_bucket,
+                "split": list(self.split_names), "load_seed": self.seed,
+                "layout": {"V_tok": self.layout.vocab_size, "V_out": self.layout.v_out,
+                           "index_base": self.layout.index_base,
+                           "overflow_id": self.layout.overflow_id},
+                "refuse_truncation": self.refuse_truncation}
+
+    # ── construction from a host ─────────────────────────────────────────────────────────────────
+    @classmethod
+    def from_host(cls, cfg: Any, spec: Any, *, device: str = "cpu", ablation: Any = None,
+                  k_choices: Sequence[int] | None = None,
+                  cores_root: str | Path | None = None) -> V5eSource:
+        """Build the v5e source for `spec` on host `cfg`. Every refusal is a `V5eError`."""
+        from scmd.data.view.assemble2 import V5eAssembler
+        from scmd.data.view.shard2 import Shard2
+        from scmd.model.scmd import TIERS
+
+        if ablation is not None:
+            raise V5eError("the §9 ablations rewrite pre-v5e examples (names, deps); none is "
+                           "defined on a v5e view yet")
+        if k_choices or getattr(spec, "k_choices", ""):
+            raise V5eError("data.k_choices draws a pre-v5e arity; a v5e example's K is the bucket "
+                           "of its own slot count (BASE and its context), so the knob means nothing")
+        root = Path(cfg.shard_root) / spec.shard
+        man = read_manifest(root)
+        if man is None or man.get("format") != VIEW_FORMAT:
+            raise V5eError(f"{root} is not an {VIEW_FORMAT} view")
+        check_view_id(getattr(spec, "view_id", ""), man, shard=spec.shard)
+        mcfg = TIERS[spec.model_tier]
+        info, problems = contract(man, mcfg, tokenizer_key=spec.tokenizer, tier_label=spec.model_tier)
+        if problems:
+            raise V5eError("REFUSED — the v5e view and this run disagree: " + " · ".join(problems))
+        vspec = view_spec(man)
+        # Every file against the manifest's own sha256 (the v5e analogue of v5d's universe-sidecar
+        # check): the batches are assembled from these bytes at every epoch, so the bytes the view
+        # was built and measured with are the bytes trained on.
+        shard = Shard2(root, verify=True)
+        universe, doc = train_universe(root, shard, spec.split_names)
+        arm, arm_info = resolve_arm(arm_of(spec.model_tier), shard, mcfg,
+                                    database_id=str(man["view"]["database_id"]),
+                                    cores_root=cores_root)
+        pool = list(universe) if universe is not None else None
+        asm = V5eAssembler(shard, arm, vocab_size=int(mcfg.vocab_size),
+                           self_id=int(man["tokenizer"]["self_id"]), pool_rows=pool,
+                           H=int(mcfg.index_pool), k_max=int(mcfg.k_max),
+                           buckets=tuple(vspec.k_buckets), c_max=int(vspec.c_max),
+                           draw=str(vspec.draw), strict=True, cutoff=str(vspec.cutoff))
+        info.update(arm_info)
+        info.update(view_code_check(man))
+        info["pool_rows"] = "train" if pool is not None else "all"
+        return cls(shard, asm, model_cfg=mcfg, seed=int(spec.seed), universe=universe,
+                   device=device, k_bucket=bool(getattr(spec, "k_bucket", False)),
+                   refuse_truncation=bool(vspec.refuse_geometry), info=info, splits_doc=doc,
+                   split_names=spec.split_names)
+
+
+# ══ splits, keyed by assignment_by_id ════════════════════════════════════════════════════════════
+def load_splits(root: str | Path) -> dict[str, Any]:
+    p = Path(root) / SPLITS_FILE
+    if not p.is_file():
+        raise V5eError(f"no {p}: a v5e view's split is written beside it by `cli2 splits`, and a "
+                       "view without one cannot be held out from")
+    return json.loads(p.read_text(encoding="utf-8"))
+
+
+def train_universe(root: str | Path, shard: Any,
+                   split_names: Sequence[str]) -> tuple[tuple[int, ...] | None, dict | None]:
+    """`data.split` -> the view rows TRAIN-side in every named split (by const id, through the
+    view's `assignment_by_id`), and the split document; `(None, None)` for "the whole shard"."""
+    if not split_names:
+        return None, None
+    from scmd.data.view.splits2 import train_rows
+
+    doc = load_splits(root)
+    have = tuple(doc.get("splits") or ())
+    bad = [s for s in split_names if s not in have]
+    if bad:
+        raise V5eError(f"data.split names {bad}, which the view's splits.json does not have "
+                       f"(it has {list(have)}): the v5e split has no temporal side, and a named "
+                       "split nobody assigned would select nothing")
+    rows = train_rows(doc, shard, split_names)
+    if not rows:
+        raise V5eError(f"data.split = {','.join(split_names)!r} selects 0 of {len(shard)} view rows")
+    return tuple(rows), doc
+
+
+def heldout_rows(doc: Mapping[str, Any], shard: Any, split_names: Sequence[str]) -> list[int]:
+    """The rows the run never trains on: test-side in at least one named split. The complement of
+    `train_universe`, keyed the same way."""
+    side = doc["assignment_by_id"]
+    return [i for i, c in enumerate(shard.const.tolist())
+            if any(side[str(c)][s] == "test" for s in split_names)]
+
+
+def view_code_check(manifest: Mapping[str, Any]) -> dict[str, Any]:
+    """The view code this run assembles with against the code the view was BUILT with. Assembly
+    runs at train time from this repo, so a view code change after the build changes the batches
+    without changing the `view_id`; recorded for every run, refused for a gate run (`identity`)."""
+    from scmd.data.view.spec import code_sha
+
+    built = str((manifest.get("view") or {}).get("code_sha", ""))
+    now = code_sha()
+    return {"view_code_sha_built": built[:16], "view_code_sha_now": now[:16],
+            "view_code_same": built == now}
+
+
+def identity(cfg: Any, spec: Any, *, gate: bool = False) -> dict[str, Any]:
+    """`shard_identity` for a v5e view: what goes into the run's provenance, and the refusals.
+
+    `corpus_id` is the `view_id` (it folds the database, the tokenizer, the spec and the view
+    code). `n_examples` is the TRAINABLE count — the rows train-side in every named split — and a
+    config declaring another number is refused, as for every shard. A gate run additionally refuses
+    a view that is not at the encode stage (its rows are not refused for length) and a view whose
+    code has moved since it was built."""
+    root = Path(cfg.shard_root) / spec.shard
+    man = read_manifest(root)
+    if man is None or man.get("format") != VIEW_FORMAT:
+        raise V5eError(f"{root} is not an {VIEW_FORMAT} view")
+    view_id = check_view_id(getattr(spec, "view_id", ""), man, shard=spec.shard)
+    n_shard = int(man["n_examples"])
+    ident: dict[str, Any] = {"corpus_id": view_id, "shard_manifest_sha": _sha256_file(root / MANIFEST),
+                             "n_examples": n_shard, "shard_n_examples": n_shard, "split": spec.split,
+                             "view_id": view_id, "database_id": man["view"]["database_id"],
+                             "view_stage": man.get("stage"), "format": VIEW_FORMAT}
+    if spec.split_names:
+        from scmd.data.view.shard2 import Shard2
+
+        ident["splits_sha"] = _sha256_file(root / SPLITS_FILE) if (root / SPLITS_FILE).is_file() \
+            else None
+        universe, _doc = train_universe(root, Shard2(root), spec.split_names)
+        ident["n_examples"] = len(universe or ())
+    code = view_code_check(man)
+    ident.update(code)
+    if gate and man.get("stage") != "encode":
+        raise V5eError(f"a gate run trains on an encode-stage view; {spec.shard} is at stage "
+                       f"{man.get('stage')!r}, whose rows are not refused for length")
+    if gate and not code["view_code_same"]:
+        raise V5eError(f"the view code moved since {spec.shard} was built ({code}); a gate run "
+                       "assembles with the code the view was built and measured with")
+    if ident["n_examples"] != int(spec.n_examples):
+        held = "" if not spec.split_names else (
+            f" (the view ships {n_shard}; data.split = {spec.split!r} holds out "
+            f"{n_shard - ident['n_examples']})")
+        raise V5eError(
+            f"view {spec.shard} yields {ident['n_examples']} trainable examples{held} and the config "
+            f"declares {spec.n_examples}. Refusing: steps_per_epoch is ceil(n / "
+            f"{spec.effective_batch}). Update data.n_examples in the same commit that records why "
+            "the view moved.")
+    return ident
+
+
+__all__ = ["ARM_OF_TIER", "BATCH_KEYS", "Load", "V5eError", "V5eSource", "VIEW_FORMAT", "arm_of",
+           "check_view_id", "contract", "heldout_rows", "identity", "is_view_v5e", "load_splits",
+           "read_manifest", "repo_cst2k_id", "resolve_arm", "train_universe", "view_code_check",
+           "view_spec"]

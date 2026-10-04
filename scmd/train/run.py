@@ -140,7 +140,10 @@ _OPTIONAL: Final[dict[str, tuple[str, ...]]] = {
     "data": ("k_choices",
              # K-bucketed batching (ported by hand from 13dfd81's bucketing half). Inert at its
              # default, so every config in the tree resolves and hashes as before.
-             "k_bucket"),
+             "k_bucket",
+             # corpus v5e: the view a run is pinned to (constitution row 7(iv), CF-34's run half).
+             # "" for every pre-v5e config, whose hash does not move.
+             "view_id"),
     # P17: the pad / terminator / context-adaptive weighting knobs. Every default is the shipped
     # `MdlmObjective` bit for bit (`tests/unit/test_objective_pad_eos.py`).
     "objective": ("pad_weight", "pad_norm", "eos_terminator", "t_weight", "cart_p", "cart_prefix"),
@@ -157,7 +160,7 @@ _OPTIONAL: Final[dict[str, tuple[str, ...]]] = {
 #: silently redefine S16.
 _OPTIONAL_DEFAULTS: Final[dict[str, Any]] = {
     "beta1": 0.9, "beta2": 0.95, "eps": 1e-8, "schedule_total_steps": 0,
-    "dropout_dec": 0.0, "k_choices": "", "k_bucket": False,
+    "dropout_dec": 0.0, "k_choices": "", "k_bucket": False, "view_id": "",
     "pad_weight": 1.0, "pad_norm": "base", "eos_terminator": False, "t_weight": "inv_t",
     "cart_p": 0.0, "cart_prefix": True,
     "schedule_shape": "cosine", "decay_frac": 0.0, "decay_shape": "linear", "cooldown_beta2": 0.0,
@@ -228,6 +231,8 @@ MATCHED_FIELDS: Final[tuple[str, ...]] = (
     "pad_weight", "pad_norm", "eos_terminator", "t_weight", "cart_p", "cart_prefix",
     # K-bucketing: how a micro-batch is composed. Equal at its default.
     "k_bucket",
+    # corpus v5e: which view. Two runs pinned to different views did not see the same data.
+    "view_id",
 )
 
 
@@ -432,6 +437,11 @@ class RunSpec:
     #: different batch composition, so it is a `MATCHED_FIELDS` member and folds into the stream's
     #: digest. The corpus v5e pilot buckets over `K in {16, 32, 64, 128}` (`scmd.train.v5e`).
     k_bucket: bool = False
+    #: `_OPTIONAL`, in `[data]` — corpus v5e. The `view_id` of the `scmd-view/2` shard this run
+    #: trains on, which must equal the shard manifest's (`scmd.train.v5e.check_view_id`; constitution
+    #: row 7(iv), CF-34's run half). A v5e view refuses a run that names none; "" for every pre-v5e
+    #: config. A v5d view is compared when a config names one.
+    view_id: str = ""
     #: `_OPTIONAL`, in `[objective]` — P17. See `scmd.model.objective.T_WEIGHTS` / `PAD_NORMS`.
     #: `pad_weight` multiplies the `<pad>` tail's loss; `pad_norm` says whether the denominator
     #: follows it; `eos_terminator` writes `<eos>` at each proof's end; `t_weight` is `inv_t`
@@ -504,6 +514,7 @@ class RunSpec:
                for k in OPTIM_ARM_KNOBS},
             k_choices=str(dat.get("k_choices", _OPTIONAL_DEFAULTS["k_choices"])),
             k_bucket=bool(dat.get("k_bucket", _OPTIONAL_DEFAULTS["k_bucket"])),
+            view_id=str(dat.get("view_id", _OPTIONAL_DEFAULTS["view_id"])),
             eval_spec=EvalSpec.from_mapping(cfg.get("eval")),
             p_tac=float(cfg["objective"]["p_tac"]),
             ptr_aux_weight=float(cfg["objective"]["ptr_aux_weight"]),
@@ -1120,13 +1131,31 @@ class ShardSource:
     @classmethod
     def from_host(cls, cfg: HostConfig, spec: RunSpec, *, device: str = "cuda",
                   decode_contract: str = "", ablation: Any = None,
-                  k_choices: Sequence[int] | None = None) -> ShardSource:
+                  k_choices: Sequence[int] | None = None, v5e_ok: bool = False) -> Any:
         """Build the pipeline exactly as `scmd.data.cli.cmd_assemble` does. Minutes, and node1-only.
 
         Kept as one call sequence rather than reimplemented: `premise_universe`, `_modules_of` and
         `_name_pool` are the pass that S8b's figures were measured through, and a second copy of any
         of them is a second thing that can disagree with the corpus.
+
+        corpus v5e: an `scmd-view/2` shard is read by `scmd.train.v5e.V5eSource`
+        (`_from_view_v5e`), and only for a caller that says it reads v5e batches (`v5e_ok`, which
+        `build_runner` passes). Every other caller — the eval CLI, the probe and measure tools —
+        decodes `ScmdDataset`'s pre-v5e examples through an HF tokenizer and a base-name list, so a
+        v5e view is refused there rather than handed over to fail somewhere less legible.
         """
+        from scmd.train import v5e as v5e_mod
+
+        if v5e_mod.is_view_v5e(Path(cfg.shard_root) / spec.shard):
+            if not v5e_ok:
+                raise RunError(
+                    f"data.shard {spec.shard!r} is a corpus v5e view ({v5e_mod.VIEW_FORMAT}). It is "
+                    "read by scmd.train.v5e.V5eSource for training; this caller reads pre-v5e "
+                    "examples (ScmdDataset) and decodes them through an HF tokenizer, which a v5e "
+                    "id sequence is not. The v5e evaluation harness (sampling, the view's decode2, "
+                    "kernel-mode rowcheck through scmd/lean) is not built yet.")
+            return cls._from_view_v5e(cfg, spec, device=device, ablation=ablation,
+                                      k_choices=k_choices)
         cls.check_contract(cfg, spec, decode_contract=decode_contract)
         from scmd.data.cli import (_corpus_inputs, _modules_of, _name_pool,  # noqa: PLC2701
                                    premise_universe)
@@ -1328,6 +1357,20 @@ class ShardSource:
                          "tier's share redistributes over sibling and random, and says so here"}
         return src
 
+    @classmethod
+    def _from_view_v5e(cls, cfg: HostConfig, spec: RunSpec, *, device: str, ablation: Any,
+                       k_choices: Sequence[int] | None) -> Any:
+        """A corpus v5e view (`scmd-view/2`): assembled per load into the model tier's D7 arm by
+        the view's own assembly. Every refusal (`scmd.train.v5e.V5eError`) reaches the caller as a
+        `RunError`, so `main` prints it without a traceback."""
+        from scmd.train import v5e as v5e_mod
+
+        try:
+            return v5e_mod.V5eSource.from_host(cfg, spec, device=device, ablation=ablation,
+                                               k_choices=k_choices)
+        except v5e_mod.V5eError as exc:
+            raise RunError(f"data.shard {spec.shard!r}: {exc}") from exc
+
     @staticmethod
     def universe_for(cfg: HostConfig, spec: RunSpec, reader: Any) -> tuple[int, ...] | None:
         """`data.split` -> the shard rows that are TRAIN-side in EVERY named split. GAP-RUNS-004.
@@ -1470,6 +1513,16 @@ def shard_identity(cfg: HostConfig, spec: RunSpec, *, gate: bool = False) -> dic
                              "model_tier": spec.model_tier})
         return {"corpus_id": f"synthetic:{digest[:16]}",
                 "shard_manifest_sha": f"synthetic:{digest[:16]}", "n_examples": spec.n_examples}
+    from scmd.train import v5e as v5e_mod
+
+    if v5e_mod.is_view_v5e(cfg.shard_root / spec.shard):
+        # corpus v5e: `corpus_id` is the `view_id` (database, tokenizer, spec and view code), the
+        # trainable count is keyed by const id through the view's `assignment_by_id`, and the
+        # config's `data.view_id` must be the manifest's (CF-34). See `scmd.train.v5e.identity`.
+        try:
+            return v5e_mod.identity(cfg, spec, gate=gate)
+        except v5e_mod.V5eError as exc:
+            raise RunError(f"data.shard {spec.shard!r}: {exc}") from exc
     manifest = cfg.shard_root / spec.shard / "manifest.json"
     if not manifest.is_file():
         raise RunError(f"no shard manifest at {manifest}. Run `make shards` on node1, or use "
@@ -1494,6 +1547,10 @@ def shard_identity(cfg: HostConfig, spec: RunSpec, *, gate: bool = False) -> dic
                 f"data.split = {spec.split!r} but there is no {splits_json}. It is written beside "
                 "the shard by `scmd.data.cli build`; a shard without one cannot be held out from.")
         ident["splits_sha"] = sha256_file(splits_json)
+    v5d_view = (meta.get("extra") or {}).get("view") or {}
+    if spec.view_id and spec.view_id != v5d_view.get("view_id"):
+        raise RunError(f"data.view_id {spec.view_id[:16]}… is not shard {spec.shard!r}'s view_id "
+                       f"{str(v5d_view.get('view_id'))[:16]}… (CF-34)")
     if spec.split_names and (meta.get("extra") or {}).get("view"):
         # a v5d view counts its train rows by const_id, not through decls.txt (`scmd.data.view.splits`)
         from scmd.data.view.splits import train_rows
@@ -1656,6 +1713,12 @@ def tokenizer_identity(spec: RunSpec) -> str:
     a second spelling here — WR-21 is what a second copy of an artifact path costs."""
     from scmd.tok.artifacts import artifact_path
 
+    if spec.tokenizer == "cst2k":
+        # corpus v5e's tokenizer is not an HF artifact under `ARTIFACTS`: its identity is the
+        # card's `tokenizer_id`, re-derived from the artifact's files (`scmd.tok.cst.tokenizer`).
+        from scmd.train.v5e import repo_cst2k_id
+
+        return f"cst2k:{repo_cst2k_id()[:16]}"
     try:
         art = artifact_path(spec.tokenizer)
     except KeyError as exc:
@@ -1687,6 +1750,29 @@ def check_shard_vocab_contract(spec: RunSpec, cfg: HostConfig, model_cfg: Any) -
     """
     if spec.source == "synthetic":
         return {"checked": False, "reason": "synthetic source"}
+    from scmd.train import v5e as v5e_mod
+
+    root = Path(cfg.shard_root) / spec.shard
+    if v5e_mod.is_view_v5e(root):
+        # corpus v5e: the two meanings `vocab_size` carried here split. The tokenizer half compares
+        # the shard's cst2k (its `tokenizer_id`, and its V inside the model's V_tok); the pointer
+        # half is the model's V_out = V_tok + n_core, which the source's assembly is built at and
+        # checked equal to (`V5eSource._check_layout`) once the arm's core list is resolved.
+        man = v5e_mod.read_manifest(root) or {}
+        try:
+            v5e_mod.check_view_id(spec.view_id, man, shard=spec.shard)
+        except v5e_mod.V5eError as exc:
+            raise RunError(f"data.shard {spec.shard!r}: {exc}") from exc
+        info, problems = v5e_mod.contract(man, model_cfg, tokenizer_key=spec.tokenizer,
+                                          tier_label=spec.model_tier)
+        if problems:
+            raise RunError("REFUSED — the run and its v5e view disagree: " + " · ".join(problems))
+        return {"checked": True, **info}
+    if int(getattr(model_cfg, "index_pool", 0) or 0) and (root / "manifest.json").is_file():
+        raise RunError(
+            f"model tier {spec.model_tier!r} is a corpus v5e tier (index tokens, roles, slot "
+            f"handles) and data.shard {spec.shard!r} is not an {v5e_mod.VIEW_FORMAT} view: its "
+            "batches carry no handles, which the model refuses, and its ids are another layout")
     from scmd.data.shard import ShardError, vocab_contract
 
     try:
@@ -2083,7 +2169,7 @@ def build_runner(spec: RunSpec, cfg: HostConfig, *, store: metrics_mod.MetricSto
                                   device=device)
                   if spec.source == "synthetic"
                   else ShardSource.from_host(cfg, spec, device=device,
-                                             k_choices=spec.train_k_choices))
+                                             k_choices=spec.train_k_choices, v5e_ok=True))
         loss_fn = _objective_for(spec)
         tcfg = spec.train_config(tokens_per_example=model_cfg.mem_len + model_cfg.ly,
                                  corpus_id=prov.corpus_id)
@@ -2120,6 +2206,8 @@ def build_runner(spec: RunSpec, cfg: HostConfig, *, store: metrics_mod.MetricSto
             "eval": (runner.evaluator.as_dict() if runner.evaluator is not None
                      else {"enabled": False}),
             "hard_negatives_dropped": getattr(source, "hard_drop", {}),
+            # corpus v5e: the view, the arm, its core list and the id layout, on the record.
+            "data": source.describe() if hasattr(source, "describe") else {},
             "flops_per_example": flops.as_dict(),
             "cpu_affinity": list(daemon_mod.pin_cpus(spec.trainer_cpus)),
             "cpu_affinity_requested": spec.trainer_cpus,
@@ -2157,8 +2245,25 @@ def _build_evaluator(spec: RunSpec, cfg: HostConfig, source: Any, device: str) -
     from scmd.data.shard import ShardReader
     from scmd.data.splits import load_assignment
     from scmd.eval.inloop import InLoopEval
+    from scmd.train import v5e as v5e_mod
 
     shard_dir = cfg.shard_root / spec.shard
+    if isinstance(source, v5e_mod.V5eSource):
+        # corpus v5e: the held-out population keyed by const id through the view's
+        # `assignment_by_id` (`decls` are the shard's const ids as strings, which `split_indices`
+        # reads positionally), over the VIEW's splits — it has no temporal side. A run that trains
+        # on a split the eval does not hold out would score rows it trained on: refused.
+        doc = source.splits_doc or v5e_mod.load_splits(shard_dir)
+        splits = tuple(doc.get("splits") or ())
+        if set(spec.split_names) != set(splits):
+            raise RunError(
+                f"[eval] on a v5e view holds out the view's splits {list(splits)}; data.split = "
+                f"{spec.split!r} trains on rows that population would score")
+        return InLoopEval.build(
+            eval_spec=es, run_spec=spec, source=source,
+            decls=[str(int(c)) for c in source.shard.const.tolist()],
+            assignment=doc["assignment_by_id"], device=device, shard=spec.shard,
+            corpus_id=str(source.info.get("view_id") or ""), splits=splits)
     reader = ShardReader(shard_dir)
     return InLoopEval.build(
         eval_spec=es, run_spec=spec, source=source, decls=reader.decls,

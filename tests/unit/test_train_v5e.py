@@ -1,0 +1,662 @@
+"""The corpus v5e training data path (`scmd.train.v5e`) over a hand-built `scmd-view/2` view.
+
+What is asserted is the seam between the view and the model, end to end on the CPU:
+
+  * the batch is the model's contract (`doc/v5e-model-2026-10-04.md` §7): `premise_role` and
+    `slot_handle` ride, every slot opens with its own handle, pointers are `V_out + j`, a core arm's
+    core tokens are `[V_tok, V_out)`, and the geometry is the MODEL's, never `schemas`'s pre-v5e
+    defaults;
+  * every refusal fires: the view_id (CF-34), the tokenizer and its V, the geometry, the role table,
+    the arm's core list (length, database), a split the view does not have, an over-long row of an
+    encode-stage view, a trainable count the config mis-declares;
+  * the split is keyed by `assignment_by_id`, and the K-bucket key is the K the assembly yields;
+  * a real `build_runner` trains the tiny v5e tier on it: the loss falls and gold pointers are scored.
+
+Each guard was also run against a sabotaged copy of the code (`scratch/sabotage.py`, not committed)
+and failed; the cases are listed in `doc/v5e-pipeline-2026-10-04.md`.
+"""
+
+from __future__ import annotations
+
+import json
+import math
+from dataclasses import replace
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+torch = pytest.importorskip("torch")
+
+from scmd.data.view import roles as RL  # noqa: E402
+from scmd.data.view.shard2 import HOLE_ID as H_  # noqa: E402
+from scmd.data.view.shard2 import ExampleRec, Shard2, ShardWriter, UniverseRec  # noqa: E402
+from scmd.model.scmd import TIERS, ScmdConfig  # noqa: E402
+from scmd.train import v5e as V  # noqa: E402
+
+REPO = Path(__file__).resolve().parents[2]
+DB = "d" * 64
+OTHER_DB = "e" * 64
+VID = "a" * 64
+V_SHARD = 50                     # the view's tokenizer: 50 ids; 8 is ⟨self⟩
+SELF = 8
+GEOM = {"lt": 16, "ly": 32, "lp": 8, "k_max": 32, "k_buckets": [16, 32], "index_pool": 64,
+        "refuse": False}
+T_NONE = ScmdConfig(vocab_size=64, d=16, h=2, n_enc=1, n_dec=1, lt=16, ly=32, lp=8, k_max=32,
+                    index_pool=64, n_roles=RL.N_ROLES, anchor="late")
+T_CORE = replace(T_NONE, n_core=3)
+GOLD_SIZES = (1, 2, 3, 12)
+
+
+@pytest.fixture(autouse=True)
+def _tiers(monkeypatch):
+    """Two test tiers, as the pilot's arms are: equal but for `n_core`."""
+    monkeypatch.setitem(TIERS, "t_v5e", T_NONE)
+    monkeypatch.setitem(TIERS, "t_v5e_core", T_CORE)
+    monkeypatch.setitem(V.ARM_OF_TIER, "t_v5e", "none")
+    monkeypatch.setitem(V.ARM_OF_TIER, "t_v5e_core", "top100")
+    torch.set_num_threads(1)
+
+
+def _gold(i: int) -> list[int]:
+    g = GOLD_SIZES[i % len(GOLD_SIZES)]
+    return sorted({(i * 7 + 3 * j) % 59 + 1 for j in range(g)})
+
+
+def build_view(root: Path, *, n: int = 48, stage: str = "symbols", geometry=None,
+               tokenizer=None, long_proof: int | None = None, code_sha: str | None = None) -> Path:
+    """`n` examples over a 60-constant universe; example `i` writes `GOLD_SIZES[i % 4]` gold
+    constants, so its K bucket is 16 or 32. A `splits.json` beside it (file and novel_premises,
+    keyed by const id)."""
+    from scmd.data.view.spec import code_sha as _code_sha
+
+    w = ShardWriter(root)
+    for i in range(n):
+        target = 1000 + i
+        gold = _gold(i)
+        proof, holes = [13], []
+        for c in gold:
+            proof += [14, H_]
+            holes.append(c)
+        proof += [15, H_]
+        holes.append(target)
+        if long_proof is not None and i == long_proof:
+            proof = proof + [16] * 40
+        w.add(ExampleRec(const_id=target, row=i, module=i % 3, family=i % 2, alpha=bytes([i]) * 16,
+                         target=[10, H_, 11, H_, 12], target_holes=[gold[0], 40 + i % 9],
+                         proof=proof, proof_holes=holes, w=gold,
+                         spans=[0, 3, 3, len(proof)], d1=[20 + i % 6, 21 + i % 6], trefs=[gold[0]]))
+    uni = [UniverseRec(const_id=c, view=[H_, 16, H_, 17, 18], view_holes=[c, c % 50 + 1],
+                       role=(RL.THEOREM if c < 40 else RL.DEFINITION), family=c % 2, ncomp=0, comp=0,
+                       d1=[c + 1] if c < 60 else [], trefs=[c + 1]) for c in range(1, 61)]
+    consts = {c: {"name": f"C{c}", "uid": f"{c:032x}", "module": "M", "package": "mathlib",
+                  "role": RL.THEOREM, "kind": "thm"} for c in [*range(1, 61), *range(1000, 1000 + n)]}
+    spec = {"view": {"name": "t", "database_id": DB},
+            "tokenizer": {"key": "cst2k", "stage": stage},
+            "geometry": dict(geometry or GEOM), "cutoff": {"policy": "sym_total", "budget": 4},
+            "distractors": {"draw": "F"}, "target": {"families": ["print", "term"]}}
+    tok = tokenizer or {"name": "cst2k", "tokenizer_id": V.repo_cst2k_id(), "vocab_size": V_SHARD,
+                        "self_id": SELF, "stage": "base", "artifact": None}
+    w.finish(uni, consts, ["M0", "M1", "M2"],
+             {"view": {"view_id": VID, "database_id": DB, "name": "t", "spec": spec,
+                       "code_sha": code_sha if code_sha is not None else _code_sha()},
+              "tokenizer": tok, "stage": stage})
+    side = {str(1000 + i): {"file": "test" if i % 8 == 5 else "train",
+                            "novel_premises": "test" if i % 12 == 7 else "train"} for i in range(n)}
+    (root / "splits.json").write_text(json.dumps({"format": "scmd-view-splits/2",
+                                                  "splits": ["file", "novel_premises"],
+                                                  "assignment_by_id": side}), encoding="utf-8")
+    return root
+
+
+def write_cores(d: Path, *, top=("C1", "C2", "C3"), top_db: str = DB, none_db: str = OTHER_DB) -> Path:
+    d.mkdir(parents=True, exist_ok=True)
+    for arm, names, db in (("none", (), none_db), ("top100", top, top_db)):
+        doc = {"format": "scmd-view-core/1", "arm": arm, "recipe": "test",
+               "source": {"database_id": db, "view_id": VID, "split": "file", "side": "train"},
+               "n_train_rows": 1,
+               "constants": [{"name": nm, "rows": 1,
+                              "decl_uid": f"{int(nm[1:]):032x}" if nm[1:].isdigit() else "f" * 32}
+                             for nm in names]}
+        (d / f"{arm}.json").write_text(json.dumps(doc), encoding="utf-8")
+    return d
+
+
+class _Spec:
+    """The fields `V5eSource.from_host` and `identity` read off a `RunSpec`."""
+
+    def __init__(self, **kw):
+        self.shard, self.model_tier, self.tokenizer = "v", "t_v5e", "cst2k"
+        self.view_id, self.seed, self.k_bucket, self.k_choices = VID, 3, True, ""
+        self.split, self.n_examples, self.effective_batch = "file,novel_premises", 0, 8
+        self.__dict__.update(kw)
+
+    @property
+    def split_names(self):
+        return tuple(p for p in self.split.split(",") if p)
+
+
+class _Host:
+    def __init__(self, root: Path):
+        self.shard_root = root
+
+
+@pytest.fixture
+def view(tmp_path):
+    build_view(tmp_path / "v")
+    write_cores(tmp_path / "cores")
+    return tmp_path
+
+
+def _source(view, **kw):
+    cores = kw.pop("cores_root", view / "cores")
+    return V.V5eSource.from_host(_Host(view), _Spec(**kw), cores_root=cores)
+
+
+# ── the batch is the model's contract ────────────────────────────────────────────────────────────
+
+def test_a_v5e_batch_carries_roles_and_handles_at_the_models_geometry(view):
+    src = _source(view)
+    rows = list(src.universe[:8])
+    b = src(rows)
+    assert set(V.BATCH_KEYS) <= set(b) and "spans" in b
+    k = b["premise"].shape[1]
+    assert k in (16, 32) and b["premise_role"].shape == b["slot_handle"].shape == (8, k)
+    assert b["target"].shape == (8, T_NONE.lt) and b["proof"].shape == (8, T_NONE.ly)
+    assert b["premise"].shape[2] == T_NONE.lp
+    assert all(t.dtype == torch.int64 for key, t in b.items() if key.endswith("role")
+               or key in ("target", "proof", "premise", "slot_handle"))
+    real = b["premise_mask"]
+    assert (b["slot_handle"][~real] == -1).all() and (b["premise_role"][~real] == RL.PAD).all()
+    assert ((b["premise_role"][real] >= RL.THEOREM) & (b["premise_role"][real] < RL.N_ROLES)).all()
+    opener = b["premise"][:, :, 0]
+    assert torch.equal(opener[real], T_NONE.index_base + b["slot_handle"][real])
+    ptr = b["proof"] >= T_NONE.v_out
+    assert ptr.any(), "the gold constants are written as pointers"
+    for r in range(8):
+        n_real = int(real[r].sum())
+        assert (b["proof"][r][ptr[r]] < T_NONE.v_out + n_real).all()
+
+
+def test_the_geometry_is_the_model_tiers_and_not_the_pre_v5e_schema_defaults(view):
+    """`schemas.LT` is 128 and `K_MAX` 64: the pre-v5e shard geometry, which `collate`'s defaults
+    still carry for every pre-v5e batch. A v5e batch is collated at the model's `Lt`/`k_max`."""
+    from scmd.common import schemas
+
+    src = _source(view, k_bucket=False)
+    small = [i for i in src.universe if src.final_k(0, i) == 16][:4]
+    assert len(small) == 4
+    b = src(small)
+    assert b["target"].shape[1] == T_NONE.lt != schemas.LT
+    assert b["premise"].shape[1] == T_NONE.k_max, "dense: the premise axis is the model's k_max"
+    bucketed = _source(view, k_bucket=True)
+    assert bucketed(small)["premise"].shape[1] == 16, "bucketed: the batch's own K bucket"
+
+
+def test_a_core_arm_writes_core_tokens_between_v_tok_and_v_out_and_never_shows_them(view):
+    src = _source(view, model_tier="t_v5e_core")
+    core = {1, 2, 3}
+    assert src.layout.v_out == T_CORE.v_out == 64 + 3
+    seen_core = False
+    for i in src.universe:
+        a = src.assemble(i)
+        assert not core & set(a.slot_consts)
+        holes = [int(x) for x in src.shard.ex("proof_holes", i)]
+        written = [x for x in a.proof if x >= T_CORE.vocab_size or x == SELF]
+        for x, c in zip(written, holes):
+            if c in core:
+                assert x == T_CORE.vocab_size + (c - 1), "core token j is V_tok + j, in list order"
+                seen_core = True
+            elif c != a.const_id:
+                assert x >= T_CORE.v_out
+    assert seen_core
+
+
+def test_the_batch_runs_through_both_arms_models_and_scores_gold_pointers(view):
+    from scmd.model.objective import MdlmObjective
+    from scmd.model.scmd import Scmd
+
+    for tier, cfg in (("t_v5e", T_NONE), ("t_v5e_core", T_CORE)):
+        src = _source(view, model_tier=tier)
+        torch.manual_seed(0)
+        model = Scmd(cfg)
+        out = MdlmObjective(seed=0)(model, src(list(src.universe[:8])))
+        assert math.isfinite(float(out.loss_sum))
+        assert out.ptr_gold_n and out.ptr_gold_n > 0, f"{tier}: gold pointer positions are scored"
+
+
+def test_an_assembly_built_at_the_shards_v_instead_of_the_models_is_refused(view):
+    """The classic slip: the assembler takes `V` from the shard's tokenizer (50 here, 1,846 for a
+    base-stage cst2k view) instead of the model's `V_tok` (64; 2,560 at the pilot). Every core id,
+    pointer and index id would then sit 14 rows below where the model reads it."""
+    from scmd.data.view.assemble2 import Arm, V5eAssembler
+
+    src = _source(view)
+    wrong = V5eAssembler(src.shard, Arm("none", ()), vocab_size=V_SHARD, self_id=SELF, H=64,
+                         k_max=32, buckets=(16, 32), c_max=4)
+    with pytest.raises(V.V5eError, match="id layout"):
+        V.V5eSource(src.shard, wrong, model_cfg=T_NONE, seed=0)
+
+
+def test_a_load_is_pure_in_seed_epoch_and_row_and_the_epoch_moves_it(view):
+    a, b = _source(view), _source(view)
+    rows = list(a.universe[:6])
+    a.set_epoch(4)
+    b.set_epoch(4)
+    x, y = a(rows), b(rows)
+    assert all(torch.equal(x[k], y[k]) for k in V.BATCH_KEYS)
+    b.set_epoch(5)
+    z = b(rows)
+    assert not torch.equal(x["slot_handle"], z["slot_handle"]), "π is drawn per load"
+
+
+# ── K-bucketing ──────────────────────────────────────────────────────────────────────────────────
+
+def test_final_k_is_the_bucket_the_assembly_yields_and_both_buckets_occur(view):
+    src = _source(view)
+    ks = {i: src.final_k(2, i) for i in src.universe}
+    for i, k in ks.items():
+        assert k == src.assemble(i, epoch=2).k
+    assert set(ks.values()) == {16, 32}
+
+
+def test_a_bucketed_stream_serves_single_k_micro_batches_and_the_collate_pads_to_that_k(view):
+    from scmd.train.loop import IndexStream
+
+    src = _source(view)
+    s = IndexStream(src.n_examples, run_seed=3, epoch=1, universe=src.universe,
+                    bucket_of=src.final_k, micro_batch=4)
+    src.set_epoch(1)
+    full = mixed = 0
+    while True:
+        idx = s.take(4)
+        if not idx:
+            break
+        ks = {src.final_k(1, i) for i in idx}
+        b = src(list(idx))
+        assert b["premise"].shape[1] == max(ks)
+        full += len(ks) == 1
+        mixed += len(ks) > 1
+    assert full and mixed <= 1
+
+
+# ── the identity: data.view_id (CF-34) ───────────────────────────────────────────────────────────
+
+@pytest.mark.parametrize("declared", ["", "placeholder:phase-b-encode-view"])
+def test_a_placeholder_view_id_is_refused_as_a_placeholder(view, declared):
+    with pytest.raises(V.V5eError, match=r"is not a view_id \(64 hex\)"):
+        _source(view, view_id=declared)
+
+
+def test_a_view_id_that_is_not_the_shards_is_refused(view):
+    with pytest.raises(V.V5eError, match="is not shard 'v''s view_id"):
+        _source(view, view_id="b" * 64)
+
+
+# ── the contract ─────────────────────────────────────────────────────────────────────────────────
+
+def _manifest(view):
+    return json.loads((view / "v" / "manifest.json").read_text())
+
+
+def test_the_contract_holds_for_the_matching_tier(view):
+    info, problems = V.contract(_manifest(view), T_NONE, tokenizer_key="cst2k", tier_label="t")
+    assert problems == []
+    assert info["model_v_out"] == 64 and info["shard_vocab_size"] == V_SHARD
+
+
+@pytest.mark.parametrize("change,needle", [
+    ({"lt": 32}, "lt = 32"),
+    ({"k_max": 16, "index_pool": 64}, "k_max"),
+    ({"index_pool": 128}, "index_pool"),
+    ({"n_roles": 0}, "n_roles"),
+    ({"vocab_size": 40}, "V_tok = 40"),
+    ({"index_pool": 0, "anchor": "none"}, "no index tokens"),
+])
+def test_each_geometry_or_vocabulary_disagreement_is_a_problem(view, change, needle):
+    _info, problems = V.contract(_manifest(view), replace(T_NONE, **change), tokenizer_key="cst2k",
+                                 tier_label="t")
+    assert any(needle in p for p in problems), problems
+
+
+def test_a_view_encoded_by_another_tokenizer_or_artifact_is_refused(view):
+    man = _manifest(view)
+    _i, p = V.contract(man, T_NONE, tokenizer_key="ms16k", tier_label="t")
+    assert any("cst2k" in x for x in p)
+    man["tokenizer"]["tokenizer_id"] = "0" * 64
+    _i, p = V.contract(man, T_NONE, tokenizer_key="cst2k", tier_label="t")
+    assert any("encoded with cst2k" in x for x in p)
+    man["tokenizer"].update(name="standin-base", tokenizer_id=V.repo_cst2k_id())
+    _i, p = V.contract(man, T_NONE, tokenizer_key="cst2k", tier_label="t")
+    assert any("standin" in x for x in p)
+
+
+def test_an_encode_stage_view_must_carry_the_models_v_exactly(view):
+    man = _manifest(view)
+    man["stage"] = "encode"
+    _i, p = V.contract(man, T_NONE, tokenizer_key="cst2k", tier_label="t")
+    assert any("encode-stage" in x for x in p)
+    man["tokenizer"]["vocab_size"] = 64
+    _i, p = V.contract(man, T_NONE, tokenizer_key="cst2k", tier_label="t")
+    assert p == []
+
+
+def test_the_source_refuses_a_contract_breach_before_it_reads_the_shard(view):
+    with pytest.raises(V.V5eError, match="REFUSED"):
+        _source(view, tokenizer="ms16k")
+
+
+# ── the arm and its core list ────────────────────────────────────────────────────────────────────
+
+def test_a_core_list_whose_length_is_not_the_tiers_n_core_is_refused(view, tmp_path):
+    write_cores(tmp_path / "c4", top=("C1", "C2", "C3", "C4"))
+    with pytest.raises(V.V5eError, match="n_core = 3"):
+        _source(view, model_tier="t_v5e_core", cores_root=tmp_path / "c4")
+
+
+def test_a_non_empty_core_list_from_another_database_is_refused_and_an_empty_one_is_not(view, tmp_path):
+    write_cores(tmp_path / "cx", top_db=OTHER_DB)
+    with pytest.raises(V.V5eError, match="another arm"):
+        _source(view, model_tier="t_v5e_core", cores_root=tmp_path / "cx")
+    src = _source(view, cores_root=tmp_path / "cx")      # `none`: empty, built elsewhere, harmless
+    assert src.info["n_core"] == 0
+
+
+def test_an_unresolved_core_name_keeps_its_row_and_is_reported(view, tmp_path):
+    write_cores(tmp_path / "cu", top=("C1", "Nope.nothing", "C3"))
+    src = _source(view, model_tier="t_v5e_core", cores_root=tmp_path / "cu")
+    assert src.info["n_unresolved"] == 1 and src.info["unresolved"] == ["Nope.nothing"]
+    assert src.layout.v_out == T_CORE.v_out
+
+
+def test_a_missing_core_list_is_refused_rather_than_taken_as_empty(view, tmp_path):
+    (tmp_path / "empty").mkdir()
+    with pytest.raises(V.V5eError, match="no core list"):
+        _source(view, cores_root=tmp_path / "empty")
+
+
+def test_every_v5e_model_tier_names_its_arm_and_an_unknown_tier_is_refused():
+    for name, cfg in TIERS.items():
+        if cfg.index_pool and name not in ("t_v5e", "t_v5e_core"):
+            assert name in V.ARM_OF_TIER, name
+    assert V.ARM_OF_TIER["pilot_v5e_top100"] == "top100"
+    assert V.ARM_OF_TIER["pilot_v5e_leancore"] == "lean_core"
+    with pytest.raises(V.V5eError, match="names no D7 arm"):
+        V.arm_of("pilot")
+
+
+def test_the_committed_lean_core_placeholder_refuses_until_its_list_lands():
+    """`V5E_LEAN_CORE_N_CORE_PLACEHOLDER` is 256 and no list of that length is committed, so the
+    Lean-core arm cannot launch on a placeholder (the list on the view's branch has 171 names)."""
+    from scmd.model.scmd import V5E_LEAN_CORE_N_CORE_PLACEHOLDER
+
+    p = V.committed_cores_root() / "lean_core.json"
+    if p.is_file():
+        n = len(json.loads(p.read_text())["constants"])
+        assert n != V5E_LEAN_CORE_N_CORE_PLACEHOLDER or TIERS["pilot_v5e_leancore"].n_core == n
+    else:
+        with pytest.raises(V.V5eError, match="no core list"):
+            V.resolve_arm("lean_core", None, TIERS["pilot_v5e_leancore"], database_id=DB)
+
+
+# ── the split, keyed by assignment_by_id ─────────────────────────────────────────────────────────
+
+def test_the_training_universe_is_train_side_of_every_named_split_by_const_id(view):
+    src = _source(view)
+    doc = json.loads((view / "v" / "splits.json").read_text())
+    side = doc["assignment_by_id"]
+    for i in range(len(src.shard)):
+        c = str(int(src.shard.const[i]))
+        train = all(side[c][s] == "train" for s in ("file", "novel_premises"))
+        assert (i in src.universe) == train
+    held = V.heldout_rows(doc, src.shard, ("file", "novel_premises"))
+    assert sorted(set(held) | set(src.universe)) == list(range(len(src.shard)))
+    assert not set(held) & set(src.universe)
+
+
+def test_a_split_the_view_does_not_have_is_refused(view):
+    with pytest.raises(V.V5eError, match="temporal"):
+        _source(view, split="file,temporal,novel_premises")
+
+
+def test_no_split_trains_on_the_whole_view(view):
+    src = _source(view, split="")
+    assert src.universe is None and src.n_examples == 48
+
+
+# ── truncation ───────────────────────────────────────────────────────────────────────────────────
+
+def test_a_symbols_stage_cut_is_counted_and_an_encode_stage_cut_refuses(tmp_path):
+    build_view(tmp_path / "v", long_proof=0)
+    write_cores(tmp_path / "cores")
+    src = V.V5eSource.from_host(_Host(tmp_path), _Spec(split=""), cores_root=tmp_path / "cores")
+    assert not src.refuse_truncation
+    src([0, 1])
+    assert src.stats["truncated_proof"] == 1
+    src.refuse_truncation = True
+    with pytest.raises(V.V5eError, match="cut at collate"):
+        src([0, 1])
+
+
+# ── identity ─────────────────────────────────────────────────────────────────────────────────────
+
+def test_identity_counts_the_trainable_rows_and_refuses_a_misdeclared_count(view):
+    src = _source(view)
+    n = src.n_examples
+    ident = V.identity(_Host(view), _Spec(n_examples=n))
+    assert ident["corpus_id"] == VID and ident["n_examples"] == n < 48
+    assert ident["splits_sha"] and ident["view_code_same"]
+    with pytest.raises(V.V5eError, match="trainable examples"):
+        V.identity(_Host(view), _Spec(n_examples=n + 1))
+
+
+def test_a_gate_run_refuses_a_symbols_stage_view_and_moved_view_code(tmp_path):
+    build_view(tmp_path / "v", code_sha="0" * 64)
+    spec = _Spec(split="", n_examples=48)
+    with pytest.raises(V.V5eError, match="encode-stage"):
+        V.identity(_Host(tmp_path), spec, gate=True)
+    ident = V.identity(_Host(tmp_path), spec)
+    assert ident["view_code_same"] is False, "recorded for a non-gate run"
+
+
+# ── the run entrypoint ───────────────────────────────────────────────────────────────────────────
+
+def _testbox(tmp_path, monkeypatch):
+    from scmd.common import paths as paths_mod
+
+    d = tmp_path / "cfg" / "hosts"
+    d.mkdir(parents=True, exist_ok=True)
+    (d / "testbox.toml").write_text(
+        '[host]\nname = "testbox"\nrole = "dev"\n'
+        f'[paths]\ndata_root = "{tmp_path / "data"}"\n'
+        '[lean]\nenabled = false\n'
+        '[gpu]\nindex = 0\nname = "NVIDIA GeForce RTX 4090"\nvram_gb = 24\n'
+        'tiers_allowed = ["tiny"]\n'
+        f'lock_path = "{tmp_path / "data" / "locks" / "gpu0.lock"}"\n', encoding="utf-8")
+    (tmp_path / "data" / "shards").mkdir(parents=True, exist_ok=True)
+    monkeypatch.setenv(paths_mod.ENV_CONFIG_DIR, str(tmp_path / "cfg"))
+    monkeypatch.setenv(paths_mod.ENV_HOST, "testbox")
+    return paths_mod.load_host_config()
+
+
+def _run_spec(n_examples: int, **data):
+    from scmd.common import config as config_mod
+    from scmd.train import run as R
+
+    cfg = config_mod.resolve(REPO / "configs" / "tiny-v5e.toml")
+    cfg["run"].update(model_tier="t_v5e", device="cpu", epochs=3)
+    cfg["data"].update({"shard": "v5e_test", "view_id": VID, "n_examples": n_examples,
+                        "split": "file,novel_premises", **data})
+    cfg["optim"].update(micro_batch=4, accum_steps=2, warmup_steps=2, peak_lr=3e-3)
+    return R.RunSpec.from_resolved(cfg)
+
+
+@pytest.fixture
+def runbox(tmp_path, monkeypatch):
+    from scmd.train import run as R
+
+    cfg = _testbox(tmp_path, monkeypatch)
+    build_view(cfg.shard_root / "v5e_test")
+    cores = write_cores(tmp_path / "cores")
+    monkeypatch.setattr(V, "committed_cores_root", lambda: cores)
+    sh = Shard2(cfg.shard_root / "v5e_test")
+    u, _ = V.train_universe(cfg.shard_root / "v5e_test", sh, ("file", "novel_premises"))
+    assert len(sh) == 48 and 0 < len(u) < 48
+    return cfg, R, len(u)
+
+
+def test_shard_source_routes_a_v5e_view_for_training_and_refuses_it_for_pre_v5e_consumers(runbox):
+    cfg, R, n = runbox
+    spec = _run_spec(n)
+    src = R.ShardSource.from_host(cfg, spec, device="cpu", v5e_ok=True)
+    assert isinstance(src, V.V5eSource) and src.n_examples == n
+    with pytest.raises(R.RunError, match="v5e"):
+        R.ShardSource.from_host(cfg, spec, device="cpu")
+
+
+def test_the_run_level_contracts_read_the_v5e_view(runbox):
+    cfg, R, n = runbox
+    spec = _run_spec(n)
+    got = R.check_shard_vocab_contract(spec, cfg, TIERS["t_v5e"])
+    assert got["checked"] and got["model_v_out"] == 64 and got["view_id"] == VID
+    ident = R.shard_identity(cfg, spec)
+    assert ident["corpus_id"] == VID and ident["n_examples"] == n
+    assert R.tokenizer_identity(spec).startswith("cst2k:")
+    with pytest.raises(R.RunError, match="view_id"):
+        R.check_shard_vocab_contract(_run_spec(n, view_id="placeholder"), cfg, TIERS["t_v5e"])
+    with pytest.raises(R.RunError, match="trainable"):
+        R.shard_identity(cfg, _run_spec(n + 1))
+
+
+def test_build_runner_trains_the_tiny_v5e_tier_on_a_view_and_the_loss_falls(runbox):
+    """The smoke rung's claim at unit size: a real `build_runner` over a v5e view, K-bucketed —
+    the loss falls and every step scores gold pointer positions."""
+    from scmd.train import metrics as M
+
+    cfg, R, n = runbox
+    spec = _run_spec(n, k_bucket=True)
+    store = M.MetricStore.for_host(cfg)
+    try:
+        runner = R.build_runner(spec, cfg, store=store, take_lease=False, supervise=False)
+        assert isinstance(runner.source, V.V5eSource)
+        assert runner.trainer.stream.bucket_of == runner.source.final_k
+        losses, gold = [], []
+        for _ in range(spec.total_steps):
+            out = runner.trainer.run_step()
+            losses.append(out.loss)
+            gold.append(out.ptr_frac_gold)
+        assert all(math.isfinite(x) for x in losses)
+        assert min(gold) > 0.0
+        k = len(losses) // 3
+        assert np.mean(losses[-k:]) < np.mean(losses[:k]), losses
+    finally:
+        store.close()
+
+
+def test_the_start_event_records_the_view_the_arm_and_the_layout(runbox):
+    from scmd.train import metrics as M
+
+    cfg, R, n = runbox
+    store = M.MetricStore.for_host(cfg)
+    try:
+        runner = R.build_runner(_run_spec(n), cfg, store=store, take_lease=False, supervise=False)
+        d = runner.source.describe()
+        assert d["view_id"] == VID and d["arm"] == "none" and d["n_core"] == 0
+        assert d["layout"] == {"V_tok": 64, "V_out": 64, "index_base": 96, "overflow_id": 160}
+        assert d["view_code_same"] is True and d["split"] == ["file", "novel_premises"]
+    finally:
+        store.close()
+
+
+# ── eval: decode, and the in-loop held-out pass keyed by assignment_by_id ────────────────────────
+
+class _Tok:
+    self_id = SELF
+
+    def decode(self, ids):
+        return "".join(f"<{i}>" for i in ids)
+
+
+def test_a_core_arms_gold_proof_decodes_core_ids_and_pointers_back_to_their_constants(view):
+    src = _source(view, model_tier="t_v5e_core")
+    seen = set()
+    for i in src.universe:
+        a = src.assemble(i)
+        d = src.decode(a.proof, a, tok=_Tok(), name_parts=lambda c: (("s", f"C{c}"),))
+        holes = [int(x) for x in src.shard.ex("proof_holes", i)]
+        assert [c for _s, _e, c, _h in d.names] == holes
+        for _s, _e, c, how in d.names:
+            want = "self" if c == a.const_id else ("core" if c in (1, 2, 3) else "pointer")
+            assert how == want
+            seen.add(how)
+    assert seen == {"self", "core", "pointer"}
+
+
+def test_decoding_an_index_id_raises_because_the_model_cannot_write_one(view):
+    from scmd.tok.render import PointerError
+
+    src = _source(view)
+    a = src.assemble(src.universe[0])
+    with pytest.raises(PointerError):
+        src.decode([src.layout.index_base + 3], a, tok=_Tok(), name_parts=lambda c: (("s", f"C{c}"),))
+
+
+def _eval_spec(n, **data):
+    from scmd.common import config as config_mod
+    from scmd.train import run as R
+
+    cfg = config_mod.resolve(REPO / "configs" / "tiny-v5e.toml")
+    cfg["run"].update(model_tier="t_v5e_core", device="cpu", epochs=2)
+    cfg["data"].update({"shard": "v5e_test", "view_id": VID, "n_examples": n,
+                        "split": "file,novel_premises", **data})
+    cfg["optim"].update(micro_batch=4, accum_steps=2, warmup_steps=2)
+    cfg["eval"] = {"enabled": True, "every_steps": 2, "limit": 0, "draws": 2, "micro_batch": 4}
+    return R.RunSpec.from_resolved(cfg)
+
+
+def test_the_in_loop_eval_holds_out_the_views_splits_by_const_id_and_scores_a_core_arm(runbox):
+    from scmd.model.scmd import Scmd
+
+    cfg, R, n = runbox
+    spec = _eval_spec(n)
+    src = R.ShardSource.from_host(cfg, spec, device="cpu", v5e_ok=True)
+    src.set_epoch(3)
+    ev = R._build_evaluator(spec, cfg, src, "cpu")
+    assert src.ds.epoch == 3, "the training source's epoch is put back"
+    assert ev.design.splits == ("file", "novel_premises")
+    assert set(ev.design.rows) == set(range(48)) - set(src.universe)
+    torch.manual_seed(0)
+    model = Scmd(T_CORE)
+    out = ev.score(model, step=0)
+    assert set(out["populations"]) == {"union", "file", "novel_premises"}
+    assert all(math.isfinite(p["loss"]) for p in out["populations"].values())
+    ptr = out["classes"]
+    assert ptr["heldout_ptr_top1_t1"] is not None
+
+
+def test_the_in_loop_pointer_metrics_on_a_core_arm_count_pointers_from_v_out(runbox, monkeypatch):
+    """The call site hands `_add_ptr_t1` the model's `V_out`. A gold proof's core token is
+    vocabulary there; read at `vocab_size` it would be scored as a pointer position."""
+    from scmd.eval import inloop as IL
+    from scmd.model.scmd import Scmd
+
+    cfg, R, n = runbox
+    spec = _eval_spec(n)
+    src = R.ShardSource.from_host(cfg, spec, device="cpu", v5e_ok=True)
+    ev = R._build_evaluator(spec, cfg, src, "cpu")
+    got = []
+    real = IL._add_ptr_t1
+    monkeypatch.setattr(IL, "_add_ptr_t1", lambda acc, spos, proof, v: (got.append(v),
+                                                                          real(acc, spos, proof, v)))
+    torch.manual_seed(0)
+    ev.score(Scmd(T_CORE), step=0)
+    assert got and set(got) == {T_CORE.v_out}
+
+
+def test_an_in_loop_eval_over_rows_the_run_trains_on_is_refused(runbox):
+    cfg, R, n = runbox
+    spec = _eval_spec(n)
+    src = R.ShardSource.from_host(cfg, spec, device="cpu", v5e_ok=True)
+    narrowed = replace(spec, split="file")
+    with pytest.raises(R.RunError, match="trains on rows"):
+        R._build_evaluator(narrowed, cfg, src, "cpu")

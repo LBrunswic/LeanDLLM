@@ -65,3 +65,65 @@ per pilot example, by the model note) is a gather written as a matmul, and the h
 leaves it out, so a v5e MFU is a slight undercount rather than an overcount.
 
 Tests: `tests/unit/test_train_v5e_vout.py`, 12 cases.
+
+## 4. The v5e data source (`scmd/train/v5e.py`)
+
+`ShardSource.from_host` reads the shard's `manifest.json` first. An `scmd-view/2` view goes to
+`_from_view_v5e`, which builds `V5eSource`, and only for a caller that reads v5e batches
+(`v5e_ok`, passed by `build_runner`). Every other caller is refused with the reason: the eval CLI
+and the probe and measure tools decode pre-v5e `ScmdDataset` examples through an HF tokenizer.
+
+**What a batch is.** Each row is assembled per load `(run seed, epoch, row)` by the view's own
+`V5eAssembler`, at the MODEL tier's `V_tok`, `n_core`, `k_max` and `H`. The parameters the view
+was built with are read back from the manifest's copy of its spec: the K buckets, the cutoff and
+its budget, and the distractor draw. Rows are collated by the view's own `collate_v5e` at the model's
+`Lt`, `Ly` and `Lp`, passed explicitly. The model's value contract (`check_v5e_batch`) is checked
+on the CPU for every batch. The batch carries `target`, `target_mask`, `proof`, `proof_mask`,
+`premise`, `premise_len`, `premise_mask`, `premise_role`, `slot_handle` and `spans`. With
+`data.k_bucket` the premise axis is the batch's largest K bucket; without it, `k_max`.
+
+**What is checked, and refused** (`V5eError`, re-raised as `RunError`; the run-level checks happen
+before the lease, in `check_shard_vocab_contract` and `shard_identity`):
+
+| check | refused when |
+|---|---|
+| `data.view_id` (CF-34, row 7(iv)) | empty, not 64 hex (the configs' placeholder), or not the manifest's `view.view_id` |
+| tokenizer | `data.tokenizer` or the shard's tokenizer is not `cst2k`; the shard's `tokenizer_id` is not this repo's cst2k card's (re-derived from its files) |
+| V, the tokenizer half | the shard's V is not in `(0, V_tok]`; at the encode stage it is not exactly `V_tok` |
+| geometry | `lt`, `ly`, `lp`, `k_max` or `index_pool` differ from the view's; the K buckets do not end at `k_max`; the role table is not the view's 11 rows; the model has no index tokens |
+| the arm (`ARM_OF_TIER`, model tier → arm) | an unknown v5e tier; no committed list; list length ≠ the tier's `n_core`; a non-empty list built from another database (its ranking is another split's) |
+| the id layout, the pointer half | the assembler's `(V_tok, V_out, index_base, overflow_id, k_max, H)` ≠ the model's |
+| the split | a split name the view's `splits.json` lacks (`temporal`), or one that selects nothing |
+| bytes | any shard file whose sha256 is not the manifest's (`Shard2(verify=True)`) |
+| the count | `data.n_examples` ≠ the rows train-side in every named split |
+| an encode-stage view | a stream cut at collate (its build refuses over-long rows) |
+| a gate run | a view not at the encode stage; view code moved since the build (recorded for every run as `view_code_same`) |
+| options with no v5e meaning | an ablation; `data.k_choices` |
+
+A view whose core-list names do not all resolve keeps the unresolved names' rows, unused, and reports
+them (`n_unresolved`, the first 20 names), as the view's design asks. The start event records the
+view, the arm, the core list's path and sha256, the resolution, the id layout and the view code
+check (`data` beside `hard_negatives_dropped`).
+
+**K-bucketing.** `V5eSource.final_k(epoch, row)` runs the assembly once more and takes its `K`. A
+v5e K is the bucket of the slot count after the per-load distractor draw and the context cutoff, so
+no cheaper rule is the same rule. The stream is §1's.
+
+**The split, keyed by `assignment_by_id`.** The training universe is the view's `train_rows` over the
+named splits, by const id. The in-loop held-out eval (`[eval]`), when enabled on a v5e view, uses the
+same keying. `heldout_design` takes the view's splits (`file`, `novel_premises`) and `decls` = the
+shard's const ids as strings. `EvalDesign.splits` is new and stays out of `design_sha`, so no
+pre-v5e design moves. `InLoopEval` aggregates over the design's splits. An `[eval]` whose population
+the run trains on, because `data.split` names fewer splits than the view has, is refused.
+
+**Decoding.** The pre-v5e text decoders (`scmd.eval.harness.render_candidate`, `trace.token_text`,
+`smoke.structural_row`) render through an HF tokenizer and a base-name list, and a v5e id sequence
+cannot reach them. `V5eSource.decode(ids, assembled, tok=, name_parts=)` is the view's
+`decode2.decode_proof` at the source's layout and arm. A pointer `V_out + j` becomes slot `j`'s
+constant, a core id `V_tok + j` becomes the arm's `j`-th constant, and `⟨self⟩` becomes the target.
+An index id or `⟨c⟩` raises.
+
+Tests: `tests/unit/test_train_v5e.py`, 42 cases on a hand-built 48-example view and two test tiers
+that differ in `n_core` alone. They include a real `build_runner` over the view, K-bucketed: the
+loss falls and every step scores gold pointer positions. They also include the in-loop eval on a
+core arm.

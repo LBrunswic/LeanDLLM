@@ -140,8 +140,16 @@ class EvalDesign:
     micro_batch: int = 32
     shard: str = ""
     corpus_id: str = ""
+    #: The splits whose test sides make up the population. `schemas.SPLITS` for every pre-v5e shard;
+    #: a corpus v5e view's own (`file`, `novel_premises`: it has no temporal side). Not in
+    #: `design_sha`, which the rows and chunks already determine, so no pre-v5e design moves.
+    splits: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
+        if not self.splits:
+            from scmd.common.schemas import SPLITS
+
+            object.__setattr__(self, "splits", tuple(SPLITS))
         if self.arm not in ESTIMATOR:
             raise HeldoutError(f"unknown arm {self.arm!r}; known: {sorted(ESTIMATOR)}")
         if not self.rows:
@@ -186,9 +194,7 @@ class EvalDesign:
 
     @property
     def populations(self) -> dict[str, int]:
-        from scmd.common.schemas import SPLITS
-
-        return {UNION: len(self.rows), **{s: len(self.population(s)) for s in SPLITS}}
+        return {UNION: len(self.rows), **{s: len(self.population(s)) for s in self.splits}}
 
     @property
     def design_sha(self) -> str:
@@ -244,7 +250,8 @@ def heldout_design(decls: Sequence[str], assignment: Mapping[str, Mapping[str, s
                    arm: str, m: int, epoch: int, run_seed: int,
                    t_min: float | None = None, t_max: float | None = None,
                    limit: int = 0, limit_seed: int = 0, micro_batch: int = 32,
-                   shard: str = "", corpus_id: str = "") -> EvalDesign:
+                   shard: str = "", corpus_id: str = "",
+                   splits: Sequence[str] | None = None) -> EvalDesign:
     """The held-out population and everything held constant over it.
 
     THE POPULATION IS THE COMPLEMENT OF WHAT THE ARM TRAINED ON, and that is not the same as any one
@@ -257,10 +264,17 @@ def heldout_design(decls: Sequence[str], assignment: Mapping[str, Mapping[str, s
 
     `limit` subsamples for a pilot pass. It draws with `python_random(limit_seed)` and the drawn set
     goes into `design_sha`, so a pilot number can never be mistaken for a full one.
+
+    `splits` (corpus v5e): the splits the population is the complement of, `schemas.SPLITS` by
+    default. A v5e view has `file` and `novel_premises` and no temporal side, and its rows are keyed
+    by const id: pass `decls` as the shard's const ids, as strings, and `assignment` as the view's
+    `assignment_by_id` — `split_indices` is positional over `decls`, so the keying is the caller's.
     """
     from scmd.common.rng import python_random
-    from scmd.common.schemas import SPLITS
+    from scmd.common.schemas import SPLITS as _ALL
     from scmd.data.splits import split_indices
+
+    SPLITS = tuple(splits) if splits is not None else tuple(_ALL)
 
     if arm not in ESTIMATOR:
         raise HeldoutError(f"unknown arm {arm!r}; known: {sorted(ESTIMATOR)}")
@@ -299,7 +313,7 @@ def heldout_design(decls: Sequence[str], assignment: Mapping[str, Mapping[str, s
         chunks=chunks,
         t_grid=t_midpoints(m_eff, t_min=lo, t_max=hi),
         epoch=int(epoch), run_seed=int(run_seed), arm=arm, m_requested=int(m),
-        micro_batch=int(micro_batch), shard=shard, corpus_id=corpus_id)
+        micro_batch=int(micro_batch), shard=shard, corpus_id=corpus_id, splits=tuple(SPLITS))
 
 
 @dataclass
