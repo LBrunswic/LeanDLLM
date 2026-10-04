@@ -81,9 +81,13 @@ class Stats2:
     universe: collections.Counter = field(default_factory=collections.Counter)
     spelled_shapes: collections.Counter = field(default_factory=collections.Counter)
     seconds: dict = field(default_factory=dict)
+    #: per target family (the family the row's statement takes: `print` when its L0 print is
+    #: faithful), the rows emitted and the rows cut by each reason
+    by_family: dict = field(default_factory=lambda: collections.defaultdict(collections.Counter))
 
     def identity(self) -> bool:
-        return self.n_rows == self.n_emitted + sum(self.refusals.values())
+        return (self.n_rows == self.n_emitted + sum(self.refusals.values())
+                and sum(sum(c.values()) for c in self.by_family.values()) == self.n_rows)
 
     def as_dict(self) -> dict[str, Any]:
         return {"n_rows": self.n_rows, "n_emitted": self.n_emitted,
@@ -91,7 +95,9 @@ class Stats2:
                 "families": dict(self.families), "n_nested_denoting": self.n_nested_denoting,
                 "n_self_holes": self.n_self_holes, "n_tactic_spans": self.n_tactic_spans,
                 "term": dict(sorted(self.term.items())), "universe": dict(sorted(self.universe.items())),
-                "spelled_shapes": dict(sorted(self.spelled_shapes.items())), "seconds": self.seconds}
+                "spelled_shapes": dict(sorted(self.spelled_shapes.items())), "seconds": self.seconds,
+                "by_family": {f: dict(sorted(c.items(), key=lambda x: -x[1]))
+                              for f, c in sorted(self.by_family.items())}}
 
 
 def token_ranges(offsets: list[tuple[int, int]], spans: list[tuple[int, int]]) -> list[tuple[int, int]]:
@@ -462,7 +468,15 @@ class ViewBuilder2:
         for n, row in enumerate(it):
             if limit is not None and n >= limit:
                 break
+            before = self.stats.refusals.copy()
             ex = self.example(row)
+            fam = self.stats.by_family[row.family if "print" in self.spec.families else "term"]
+            if ex is None:
+                for k, v in self.stats.refusals.items():
+                    if v != before.get(k, 0):
+                        fam[k] += v - before.get(k, 0)
+            else:
+                fam["emitted"] += 1
             if ex is not None:
                 w.add(ex)
                 gold.update(ex.w)

@@ -357,25 +357,31 @@ so either one can build a view.
    on a 1,500-row fit text. The fit itself writes `scmd/tok/artifacts/cst2k`, which this branch does
    not touch, so it is the tokenizer branch's step.
 
-## 5. What the Phase B database must provide (the 4A release lacks it)
+## 5. The Phase B database: what build 5 provides, and what it still lacks
 
-- **`eqns`** (generated equation lemmas, `generated: true`): every shown definition carries its
-  defining equations (D4). On 4A only realized equations exist, and the share of shown definitions
-  with equations is (§3). The gate wants 1.0.
-- **`relations/structures.jsonl` and `ctors` on constants**: a structure's constructors in
-  declaration order. On 4A they are the `ctor`-kind constants whose type concludes in the inductive,
-  in const-id order (fallback `ctor_kind_dag_conclusion`, counted).
-- **`row_check_kernel`**: every `ok` row's proof checked against the STORED kernel type. On 4A a
-  term-family target's proof was checked against its print (fallback `print_checked_term_targets`,
-  counted per row), so the gold oracle cannot certify those rows on 4A.
-- **L0-only renders** (the ladder dropped). On 4A, a statement printed above L0 is served as its term,
-  which Phase B does by construction.
-- **`OPAQUE.jsonl`** (4C) for `v5e.definitional_share`, which is left empty here.
-- **The reader re-vendored** from `v5e/builder` once the Phase B batch merges there (78ea9fd's
-  widened `referenced_definitions_have_equations`). This branch pins `45a8084` (4A).
-- **Not required, but it would remove an inference**: a DAG node per render span, which the plan's 4A
-  item promised. The 4A spans carry Lean's `pos` only, so the term family reads header names off the
-  print's binder groups (exact on all 36,865 term targets of 4A) rather than off span nodes.
+Build 5 (`0b031c70…`) has every feature the 4A release lacked, so the view accepts no weaker source
+(the measure tests check that no fallback is accepted or used):
+- **`eqns`.** 48,594 constants carry Lean's own lemma list. The equations index covers 52,547
+  definitions, and the database's `referenced_definitions_have_equations` misses 30 of 31,205: 5
+  empty-match definitions and 25 private matcher splitters, kinds the stage never asks about. A shown
+  definition's companions are its `eqns` record (§3.3). On 4A only realized equations existed.
+- **`relations/structures.jsonl` and `ctors`**: 5,525 structures, and constructors in declaration
+  order. On 4A the constructors were read off the DAG, in const-id order.
+- **`row_check_kernel`**: every `ok` row (186,012: 184,127 `alpha`, 1,885 `exact`) was checked
+  against the STORED kernel type. 812 rows were refused: `elab_error` 521, `uses_local_notation` 234,
+  `aux_proof_not_standalone` 27, `defeq_inst` 20, `no_split` 10. The 20 `defeq_inst` rows are the known
+  category-theory gap, whose injected header comes back beta-reduced. They are `refused`, so no view
+  serves them. On 4A, a term-family target's proof had been checked against its print.
+- **L0-only renders**: all 361,188 renders are at level 0.
+
+What it still lacks, for the view:
+- **`OPAQUE.jsonl`** (4C), so `v5e.definitional_share` stays empty. scmd-bench `1ca1aef` carries the
+  stage's code (`scmdb/opaque.py`), but this release has no output from it.
+- **A DAG node per render span.** The spans still carry Lean's `pos` only. So the term family reads
+  its header names off the print's binder groups, and a target whose print groups its binders
+  differently from the kernel is cut (`target_header_unaligned`, §3B). An example is
+  `AlexandrovDiscrete.sup`: its source binds two anonymous hypotheses before the colon, and its
+  print shows them as arrows.
 
 ## 6. Open questions for the maintainer
 
@@ -402,3 +408,51 @@ so either one can build a view.
    leaves it implicit.
 8. **`⟨self⟩` is decoded as the target's last name component**, which resolves inside its own
    body. The oracle should confirm it on the recursive rows: 0 on 4A's sample.
+
+## 7. What the training pipeline reads
+
+The training data path (`corpus/v5e-pipe`, cut from this branch at `2f565a7`) consumes
+`scmd/data/view/assemble2.py`. **Its API has not changed since `2f565a7`.** What changed beside it
+is additive:
+- `Shard2.tokenizer()` returns cst2k for a shard cst2k built; it returned None before. The returned
+  tokenizer is refused when its `tokenizer_id` is not the shard's.
+- `splits2.restrict` and `cli2 splits --reuse`.
+- `decode2`'s leading-dot rule.
+
+**One example per load:**
+1. `shard = Shard2(view)`. The build-5 stand-in view is `/data/scmd/scratch/v5e/view/v5e-ml-b5`,
+   and `splits.json` sits beside it.
+2. `train = splits2.train_rows(json.load(splits.json), shard, ["file"])`. Add `"novel_premises"` for
+   the rows that are train-side in both splits.
+3. `ids, _ = core.load_arm(arm).resolve(by_name, uid)`. The lists are
+   `config/views/cores/{none,lean_core,top100}.json`; `by_name` maps a constant's name to its id and
+   `uid` maps an id to its `decl_uid`, both from `shard.consts`.
+4. Build the assembler:
+   ```
+   asm = V5eAssembler(shard, Arm(arm, tuple(ids)), vocab_size=man["tokenizer"]["vocab_size"],
+                      self_id=man["tokenizer"]["self_id"], pool_rows=train, H=spec.index_pool,
+                      k_max=spec.k_max, buckets=spec.k_buckets, c_max=spec.c_max, draw=spec.draw,
+                      cutoff=spec.cutoff, strata="role_len")
+   ```
+   `man` is the shard's manifest and `spec` is `ViewSpec2.load(<the view's toml>)`. `pool_rows` must
+   be the train rows, so that a test row's gold never weights a training draw.
+5. `a = asm.assemble(i, seed=run_seed, epoch=e)`. This is a pure function of `(seed, epoch, i)`.
+   Distractors, the context, K, the slot order and π are all drawn per load.
+
+**Batches.** Bucket the loads by `a.k`, then call `collate_v5e(batch, lt=, ly=, lp=, k=bucket,
+layout=asm.layout)`. It raises `BatchContractError` on any breach of the model's contract.
+`torch_collate_v5e` takes the same arguments and returns tensors. `truncated` counts every cut.
+
+**The id space is the arm's** (`asm.layout`): `V`, `V_out = V + n_core`, the pointers, then
+`index_base`, then `overflow_id`. So the model's `vocab_size`, `n_core`, `k_max` and `H` must match
+the shard's manifest, the arm's list and the spec.
+
+**What is not training data yet.**
+- The stand-in view is measured, never trained on. Its V is the stand-in's base symbol count
+  (4,658 on 4A), not cst2k's 2,560. Its lengths are base symbols, about twice what cst2k's merges
+  will give. At the pilot's geometry it cuts many slots (§3, the batch contract).
+- Training data needs cst2k at the `encode` stage: its O1 (the term family), then the fit on this
+  view's fit text, then a rebuild with `Cst2k.load()` (spec `stage = "encode"`). The split must be
+  `--reuse`d from the stand-in view so the fit text stays train-only.
+- Decisions the spec leaves open (§6): the distractor strata (`role_len`, or `role_len_refs`, which
+  passes the combined tell), H (512 or 1,024), and companions against Lp.
