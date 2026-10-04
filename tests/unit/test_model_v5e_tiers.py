@@ -48,7 +48,7 @@ def test_the_v5e_pilot_is_the_plans_geometry_at_the_pilots_width():
     c = PILOT_V5E
     assert (c.vocab_size, c.lt, c.k_max, c.index_pool, c.n_roles, c.anchor, c.n_core) == (
         V5E_V_TOK, 256, 128, 512, V5E_N_ROLES, "late", 0)
-    assert V5E_V_TOK in (2048, 2560), "cst2k's pre-registered V rule"
+    assert V5E_V_TOK == 2560, "cst2k's V by the pre-registered rule: its base measured 1,846 > 1,536"
     assert (c.d, c.h, c.n_enc, c.n_dec, c.ly, c.lp) == (PILOT.d, PILOT.h, PILOT.n_enc, PILOT.n_dec,
                                                          PILOT.ly, PILOT.lp)
     assert c.mem_len == 256 + 128 * 80 == 10_496
@@ -107,20 +107,21 @@ def test_the_three_d7_arms_differ_in_n_core_alone():
 
 
 @pytest.mark.parametrize("arm,v_out,mass", [
-    ("pilot_v5e", 2048, 128 / 2176),
-    ("pilot_v5e_top100", 2148, 128 / 2276),
-    ("pilot_v5e_leancore", 2048 + V5E_LEAN_CORE_N_CORE_PLACEHOLDER,
-     128 / (2048 + V5E_LEAN_CORE_N_CORE_PLACEHOLDER + 128)),
+    ("pilot_v5e", 2560, 128 / 2688),
+    ("pilot_v5e_top100", 2660, 128 / 2788),
+    ("pilot_v5e_leancore", 2560 + V5E_LEAN_CORE_N_CORE_PLACEHOLDER,
+     128 / (2560 + V5E_LEAN_CORE_N_CORE_PLACEHOLDER + 128)),
 ])
 def test_r9s_exchangeable_mass_is_each_arms_own_k_over_v_out_plus_k(arm, v_out, mass):
     """R9 per arm: `[S9]`'s band is `[0.5, 2.0]` times `K/(V+K)`, and on the v5e layout `V` is the
-    arm's whole written vocabulary `V_out`. The plan's figure for the `none` arm, K/(V+K) ≈ 0.059 at
-    `k_max` 128, is the first row; a core arm's is lower because its output space is wider."""
+    arm's whole written vocabulary `V_out`. The bands moved with cst2k's V (2,048 -> 2,560,
+    2026-10-04): the plan's ≈ 0.059 for the `none` arm was K/(V+K) at V = 2,048; at 2,560 it is
+    0.0476. A core arm's is lower because its output space is wider."""
     c = TIERS[arm]
     assert c.v_out == v_out
     assert exchangeable_pointer_mass(c.v_out, c.k_max) == pytest.approx(mass)
     if arm == "pilot_v5e":
-        assert round(mass, 4) == 0.0588 and round(mass, 3) == 0.059
+        assert round(mass, 4) == 0.0476
 
 
 def test_the_smoke_rungs_carry_the_pilots_data_contract_at_micro_and_small_width():

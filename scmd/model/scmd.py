@@ -628,19 +628,23 @@ PILOT_V5: Final[ScmdConfig] = replace(PILOT, k_max=32, lt=384, ly=1024)
 #:     1 target       4 structure or inductive   7 projection   10 other
 #:     2 theorem      5 class                    8 instance
 #:
-#: TWO PLACEHOLDERS, NAMED SO THEY CANNOT BE MISTAKEN FOR MEASUREMENTS. Each one moves the tied
-#: table's row count when it is replaced, so a checkpoint trained on a placeholder can never load
-#: into the corrected tier — which is the point of a placeholder that is honest about itself.
-#:   * `V5E_V_TOK` — cst2k's pre-registered V rule is 2,048, or 2,560 if its base exceeds 1,536
-#:     rows; the fit decides. 2,048 until then.
+#: ONE PLACEHOLDER LEFT, NAMED SO IT CANNOT BE MISTAKEN FOR A MEASUREMENT. Replacing it moves the
+#: tied table's row count, so a checkpoint trained on a placeholder can never load into the
+#: corrected tier — which is the point of a placeholder that is honest about itself.
+#:   * `V5E_V_TOK` is 2,560, NO LONGER A PLACEHOLDER (2026-10-04, the pipeline half of Phase 6):
+#:     cst2k's pre-registered rule is 2,048, or 2,560 if its base exceeds 1,536 rows, and the base
+#:     measured 1,846 rows on the 4A release (`doc/v5e-cst2k-adaptation-2026-10-04.md`; the
+#:     artifact's `CARD.json`, `V = 2560`). It was 2,048 before; no checkpoint was trained at it.
 #:   * `V5E_LEAN_CORE_N_CORE_PLACEHOLDER` — the Lean-core list is committed later under
-#:     `config/views/cores/lean_core.json`; 256 stands in for its length.
+#:     `config/views/cores/lean_core.json`; 256 stands in for its length, and
+#:     `scmd.train.v5e.resolve_arm` refuses a list of any other length, so the placeholder cannot
+#:     launch.
 #:
 #: The three arms differ in `n_core` ALONE (`vocab_size` is the tokenizer's in all three), so the
 #: D7 comparison varies the named core and nothing else; their exchangeable pointer mass at
-#: `k_max = 128` is `128 / (V_out + 128)`: 0.0588 (none), 0.0562 (top100), 0.0526 (placeholder
-#: Lean core). R9's band is `[0.5, 2.0]` times each arm's OWN figure.
-V5E_V_TOK: Final[int] = 2048
+#: `k_max = 128` is `128 / (V_out + 128)`: 0.04762 (none, V_out 2,560), 0.04591 (top100, 2,660),
+#: 0.04348 (placeholder Lean core, 2,816). R9's band is `[0.5, 2.0]` times each arm's OWN figure.
+V5E_V_TOK: Final[int] = 2560
 V5E_TOP100_N_CORE: Final[int] = 100
 V5E_LEAN_CORE_N_CORE_PLACEHOLDER: Final[int] = 256
 #: `ROLE_PAD`, `ROLE_TARGET` and the view's nine slot row kinds (the table above).

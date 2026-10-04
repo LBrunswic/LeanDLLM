@@ -127,3 +127,55 @@ Tests: `tests/unit/test_train_v5e.py`, 42 cases on a hand-built 48-example view 
 that differ in `n_core` alone. They include a real `build_runner` over the view, K-bucketed: the
 loss falls and every step scores gold pointer positions. They also include the in-loop eval on a
 core arm.
+
+## 5. Configs, `V_tok`, R9, and the checkpoint policy
+
+**`V5E_V_TOK = 2,560`** (`scmd/model/scmd.py`), cst2k's V by the pre-registered rule; it was 2,048,
+the rule's other branch, and no checkpoint was trained at it. The R9 bands move with `V_out`. Measured
+at construction on node1's CPU (2026-10-04), with each arm's own `K/(V_out + K)` at `k_max = 128`:
+
+| tier | `n_core` | `V_out` | params | `K/(V_out+K)` | R9 realised, mass / argmax [m] |
+|---|---:|---:|---:|---:|---|
+| `pilot_v5e` (arm `none`) | 0 | 2,560 | 40,471,041 | 0.04762 | 0.04764 / 0.04948 |
+| `pilot_v5e_top100` | 100 | 2,660 | 40,522,241 | 0.04591 | 0.04594 / 0.04688 |
+| `pilot_v5e_leancore` | 256 (placeholder) | 2,816 | 40,602,113 | 0.04348 | 0.04351 / 0.04427 |
+| `micro_v5e` | 0 | 2,560 | 7,714,049 | 0.04762 | 0.04764 / 0.04948 |
+| `small_v5e` | 0 | 2,560 | 315,889 | 0.04762 | 0.04764 / 0.04948 |
+
+All five are bracketed and inside `[S9]`'s bands: mass within `[0.5, 2.0]` times the arm's figure,
+argmax within `[2e-4, 0.30]`. As before (model note §5), the calibration batch's index-token shares
+are assumed, not taken from a view. `[S43f]`'s `eval.s43f_r9_in_band.<arm>` is to be measured on
+the cst2k view before launch.
+
+**The configs.** `pilot40m-v5e.toml` (and so its three arms), `micro-v5e.toml` and `tiny-v5e.toml`
+now carry:
+- `split = "file,novel_premises"` (tiny: `""`). The v5e split has no temporal side, and the old
+  value would have been refused by the v5e source.
+- `k_bucket = true`.
+- `view_id`, a placeholder that is not 64 hex and so refuses.
+- in the pilot base only, `[ckpt] keep_epochs = [16, 50]`.
+
+The arms still differ in `run.tier` and `run.model_tier` alone, and the model tier names the arm
+(§4). Values still unknown, and refusing a launch:
+
+| value | refused by |
+|---|---|
+| `data.shard` (`corpus_v5e_ml_view`) | no manifest under the host's shard root |
+| `data.view_id` | not a view_id; once real, any other view's |
+| `data.n_examples` (150,000, a stand-in) | the trainable count the view's split gives |
+| the hosts' `tiers_allowed` | `check_host_allows` on CUDA |
+| the Lean core's length (256) | the arm's core list length (`resolve_arm`); the list on the view branch has 171 names, built from the 4A database, which a Phase B view also refuses (§4) |
+
+No longer placeholders: `data.tokenizer = "cst2k"`, which resolves to the repo's card and is checked
+against the view's `tokenizer_id`, and `V_tok`.
+
+**The checkpoint policy.** `[ckpt] keep_epochs` (optional) names epochs whose end-of-epoch
+checkpoint `prune` never deletes. They are resolved to steps against the realised
+`steps_per_epoch` (`RunSpec.ckpt_keep_steps`) and handed to `ckpt.prune(keep_steps=)` by
+`Runner.checkpoint`. A named epoch past the run, or one whose end is not a checkpoint step, is
+refused. With the pilot's `retain = 16` and `pin_first = 16`, a 100-epoch run keeps epochs 1-16, 50
+and 85-100: 33 checkpoints, against 32 without the policy. Epoch 50 would otherwise be pruned at
+epoch 66.
+
+Tests: `tests/unit/test_train_v5e_configs.py`, 22 cases; `tests/unit/test_model_v5e_tiers.py`,
+its R9 rows at 2,560.

@@ -147,6 +147,8 @@ _OPTIONAL: Final[dict[str, tuple[str, ...]]] = {
     # P17: the pad / terminator / context-adaptive weighting knobs. Every default is the shipped
     # `MdlmObjective` bit for bit (`tests/unit/test_objective_pad_eos.py`).
     "objective": ("pad_weight", "pad_norm", "eos_terminator", "t_weight", "cart_p", "cart_prefix"),
+    # corpus v5e, `[S43f]`: epochs whose end-of-epoch checkpoint is never pruned. Absent = none.
+    "ckpt": ("keep_epochs",),
 }
 
 #: Defaults for `_OPTIONAL`, and each one is the value the code already hardcoded.
@@ -160,7 +162,7 @@ _OPTIONAL: Final[dict[str, tuple[str, ...]]] = {
 #: silently redefine S16.
 _OPTIONAL_DEFAULTS: Final[dict[str, Any]] = {
     "beta1": 0.9, "beta2": 0.95, "eps": 1e-8, "schedule_total_steps": 0,
-    "dropout_dec": 0.0, "k_choices": "", "k_bucket": False, "view_id": "",
+    "dropout_dec": 0.0, "k_choices": "", "k_bucket": False, "view_id": "", "keep_epochs": (),
     "pad_weight": 1.0, "pad_norm": "base", "eos_terminator": False, "t_weight": "inv_t",
     "cart_p": 0.0, "cart_prefix": True,
     "schedule_shape": "cosine", "decay_frac": 0.0, "decay_shape": "linear", "cooldown_beta2": 0.0,
@@ -442,6 +444,13 @@ class RunSpec:
     #: row 7(iv), CF-34's run half). A v5e view refuses a run that names none; "" for every pre-v5e
     #: config. A v5d view is compared when a config names one.
     view_id: str = ""
+    #: `_OPTIONAL`, in `[ckpt]` — corpus v5e, `[S43f]`'s checkpoint policy. Epochs whose
+    #: end-of-epoch checkpoint `prune` never deletes, on top of `retain` (the newest) and `pin_first`
+    #: (the earliest). `[S43f]` reads epochs 16, 50 and 100: 100 is the last and `retain` keeps it,
+    #: 16 is inside `pin_first = 16`, and 50 is kept by nothing else — which is why this exists.
+    #: Named by EPOCH and resolved to steps against the realised `steps_per_epoch`, as
+    #: `ckpt.every_steps = 0` is; refused unless every named epoch's end IS a checkpoint step.
+    ckpt_keep_epochs: tuple[int, ...] = ()
     #: `_OPTIONAL`, in `[objective]` — P17. See `scmd.model.objective.T_WEIGHTS` / `PAD_NORMS`.
     #: `pad_weight` multiplies the `<pad>` tail's loss; `pad_norm` says whether the denominator
     #: follows it; `eos_terminator` writes `<eos>` at each proof's end; `t_weight` is `inv_t`
@@ -533,6 +542,8 @@ class RunSpec:
             peak_tflops=float(cfg["hardware"]["peak_tflops"]),
             ckpt_every_steps=int(cfg["ckpt"]["every_steps"]), ckpt_retain=int(cfg["ckpt"]["retain"]),
             ckpt_pin_first=int(cfg["ckpt"]["pin_first"]),
+            ckpt_keep_epochs=tuple(int(e) for e in cfg["ckpt"].get(
+                "keep_epochs", _OPTIONAL_DEFAULTS["keep_epochs"])),
             heartbeat_s=float(cfg["supervise"]["heartbeat_s"]),
             intruder_poll_s=float(cfg["supervise"]["intruder_poll_s"]),
             trainer_cpus=str(cfg["supervise"]["trainer_cpus"]),
@@ -587,12 +598,31 @@ class RunSpec:
                 "'adopt the two together, not separately … there is no measurement of flex without "
                 "compile'. The unfused path is still correct and the unit tests exercise it "
                 "directly; it is a training configuration this file will not start.")
+        self.check_keep_epochs()
         if self.warmup_steps >= self.total_steps:
             raise RunError(
                 f"optim.warmup_steps ({self.warmup_steps}) is not shorter than the run "
                 f"({self.total_steps} steps), so the cosine never runs and the floor is never "
                 "reached")
         self.check_gate(self.gate)
+
+    def check_keep_epochs(self) -> None:
+        """`ckpt.keep_epochs`: each named epoch in `[1, epochs]`, and its end a checkpoint step —
+        otherwise the policy keeps nothing and says it kept something."""
+        for e in self.ckpt_keep_epochs:
+            if not 1 <= e <= self.epochs:
+                raise RunError(f"ckpt.keep_epochs names epoch {e}; the run has epochs 1..{self.epochs}")
+            if self.ckpt_every_steps > 0 and (e * self.steps_per_epoch) % self.ckpt_every_steps:
+                raise RunError(
+                    f"ckpt.keep_epochs names epoch {e}, whose end (step {e * self.steps_per_epoch}) "
+                    f"is not a checkpoint step at ckpt.every_steps = {self.ckpt_every_steps}: no "
+                    "checkpoint would exist to keep. Use every_steps = 0 (once per epoch).")
+
+    @property
+    def ckpt_keep_steps(self) -> tuple[int, ...]:
+        """`ckpt.keep_epochs` as the steps their checkpoints are written at: epoch `e` ends at step
+        `e * steps_per_epoch` (an optimizer step never straddles two epochs)."""
+        return tuple(int(e) * self.steps_per_epoch for e in self.ckpt_keep_epochs)
 
     def objective_knobs(self) -> dict[str, Any]:
         """The P17 knobs that are OFF their default — `{}` for every config shipped before P17."""
@@ -744,7 +774,7 @@ class RunSpec:
         d = {k: v for k, v in dataclasses.asdict(self).items() if k != "resolved"}
         d.update(effective_batch=self.effective_batch, steps_per_epoch=self.steps_per_epoch,
                  total_steps=self.total_steps, ckpt_interval=self.ckpt_interval,
-                 config_hash=self.config_hash())
+                 ckpt_keep_steps=list(self.ckpt_keep_steps), config_hash=self.config_hash())
         return d
 
 
@@ -2039,6 +2069,7 @@ class Runner:
                                  git_dirty=bool(prov.git_dirty) if prov else False,
                                  host=self.host.name)
         dropped = ckpt_mod.prune(self.paths.ckpt, keep_last=self.spec.ckpt_retain,
+                                 keep_steps=self.spec.ckpt_keep_steps,
                                  pin_first=self.spec.ckpt_pin_first)
         self.handle.event("checkpoint", {"step": self.trainer.step, "stem": stem.name,
                                          "pruned": len(dropped)})

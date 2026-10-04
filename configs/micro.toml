@@ -157,3 +157,6 @@ gpu_name = ""
 every_steps = 500
 retain = 64
 pin_first = 8
+# `_OPTIONAL` (corpus v5e, [S43f]'s policy): epochs whose end-of-epoch checkpoint is never pruned.
+# None here — a step cadence of 500 does not land on epoch ends; declared as every optional key is.
+keep_epochs = []

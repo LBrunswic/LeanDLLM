@@ -8,19 +8,22 @@
 # the three are one experiment with one varying axis — D7's named core — as `[S43f]` pre-registers
 # it (3 arms x 2 seeds x 100 epochs; the seed is the top-level `seed`, set per launch).
 #
-# WHAT IS A PLACEHOLDER, AND WHAT REFUSES IT. Four values cannot be known before the v5e view and
-# cst2k exist. Each is written so that no run can start on it by accident:
-#   * `data.shard` names the view the Phase 5 build will write; until it exists,
-#     `ShardSource.from_host` refuses.
-#   * `data.n_examples` is a STAND-IN, not a count. `run.py` re-derives the trainable count from the
-#     shard's split and refuses a mismatch, so the real number must be entered here before a launch.
-#   * `data.tokenizer = "cst2k"` is not a registered artifact until cst2k is fitted and certified,
-#     and the tier's V_tok = 2,048 is cst2k's pre-registered default (2,560 if its base exceeds 1,536
-#     rows); `check_shard_vocab_contract` compares the two at run start.
+# WHAT IS A PLACEHOLDER, AND WHAT REFUSES IT. Four values cannot be known before the final Phase B
+# view (encoded with the fitted cst2k) exists. Each is written so that no run can start on it by
+# accident (`scmd.train.v5e`; `doc/v5e-pipeline-2026-10-04.md`):
+#   * `data.shard` names the view the Phase 5 build will write; until it exists, the run refuses
+#     (no manifest).
+#   * `data.view_id` is a PLACEHOLDER, not a view_id (64 hex): the run refuses it outright, and once
+#     a real one is entered, any view whose `view_id` differs (constitution row 7(iv), CF-34).
+#   * `data.n_examples` is a STAND-IN, not a count. The run re-derives the trainable count (the view's
+#     rows train-side in `file` and `novel_premises`, by const id) and refuses a mismatch.
 #   * no host's `gpu.tiers_allowed` names a v5e tier yet; `check_host_allows` refuses until the
 #     launch commit adds them (the plan's "new tier strings in the host files").
-# The v5e data path itself — `_from_view_v5e`, `data.view_id` against the manifest, `slot_handle`
-# and `premise_role` in the batch, K-bucketing over {16, 32, 64, 128} — is the Phase 6 pipeline's.
+# NO LONGER PLACEHOLDERS: `data.tokenizer = "cst2k"` resolves to the repo's cst2k card, and the run
+# checks the view was encoded with it (`tokenizer_id`); the tier's V_tok is 2,560, cst2k's V by the
+# pre-registered rule. The Lean-core arm's n_core (256) still is one: the run refuses any core list
+# whose length differs. The v5e data path — `_from_view_v5e`, `slot_handle` and `premise_role` in the
+# batch, K-bucketing over the view's {16, 32, 64, 128} — is `scmd.train.v5e`.
 
 include = "base.toml"
 
@@ -36,10 +39,17 @@ epochs = 100
 source = "shards"
 shard = "corpus_v5e_ml_view"
 tokenizer = "cst2k"
+# PLACEHOLDER (see above): not 64 hex, so refused until the final view's view_id is entered.
+view_id = "placeholder:the-phase-b-encode-stage-view"
 # STAND-IN (see above). Large enough that the 2,000-step warmup fits inside the schedule, which is
 # all `RunSpec.check` asks of it; nothing else reads it before `run.py` refuses it.
 n_examples = 150000
-split = "file,temporal,novel_premises"
+# The v5e split has two sides, `file` and `novel_premises` (`scmd.data.view.splits2`): no temporal
+# one. A row trains when it is train-side in both, by const id (`assignment_by_id`).
+split = "file,novel_premises"
+# Single-K micro-batches over the view's buckets {16, 32, 64, 128}, the premise axis padded to the
+# batch's own bucket rather than to k_max = 128 (`scmd.train.loop.IndexStream`, `bucket_of`).
+k_bucket = true
 
 [optim]
 # The plan's split for the six-card launch: micro 8 x accumulation 8 = 64, the pilot's effective
@@ -65,9 +75,10 @@ flex_cross_attention = true
 gpu_name = ""
 
 [ckpt]
-# One per epoch. `[S43f]` reads epochs 16, 50 and 100: `pin_first = 16` keeps the first sixteen
-# and `retain` the last; keeping epoch 50 needs the launch's checkpoint policy, which is not this
-# file's to invent.
+# One per epoch. `[S43f]` reads epochs 16, 50 and 100: `retain` keeps the last sixteen (so 100),
+# `pin_first` the first sixteen (so 16), and `keep_epochs` names 16 and 50 outright — 50 is kept by
+# nothing else. Refused unless each named epoch's end is a checkpoint step (`every_steps = 0`).
 every_steps = 0
 retain = 16
 pin_first = 16
+keep_epochs = [16, 50]
