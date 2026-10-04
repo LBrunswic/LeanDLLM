@@ -38,10 +38,12 @@ def within_auc(groups: Sequence[tuple[list[float], list[float]]]) -> float | Non
     for pos, neg in groups:
         if not pos or not neg:
             continue
+        if any(v != v for v in pos) or any(v != v for v in neg):
+            raise ValueError("a NaN probe value: within-example AUC is undefined")
         allv = sorted([(v, 1) for v in pos] + [(v, 0) for v in neg])
         r, i = 0.0, 0
         while i < len(allv):
-            j = i
+            j = i + 1
             while j < len(allv) and allv[j][0] == allv[i][0]:
                 j += 1
             r += (i + 1 + j) / 2.0 * sum(1 for k in range(i, j) if allv[k][1])
@@ -128,8 +130,8 @@ def measure(rows: list[dict[str, Any]]) -> dict[str, Any]:
                             "folded": None if a is None else round(max(a, 1 - a), 4)}
     feats = ["slot_len", "n_reference_tokens", "carries_equations", "n_companions", "n_shown_relations",
              "family", "bank_regex", "rest_begins_colon"]
-    X = np.array([[np.log1p(r[f]) if f in ("slot_len", "n_reference_tokens", "n_shown_relations",
-                                           "n_companions") else r[f] for f in feats]
+    X = np.array([[np.log1p(max(0.0, r[f])) if f in ("slot_len", "n_reference_tokens", "n_shown_relations",
+                                                     "n_companions") else r[f] for f in feats]
                   + [float(r["role_id"] == k) for k in range(11)] for r in rows], dtype=float)
     y = np.array([float(r["gold"]) for r in rows])
     hm = np.array([half[r["ex"]] for r in rows])

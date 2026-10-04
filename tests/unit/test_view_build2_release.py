@@ -95,3 +95,49 @@ def test_assembled_batches_meet_the_contract_and_article_14_in_each_arm(built, a
         if len(batch) == 8:
             collate_v5e(batch, lt=1024, ly=2048, lp=1024, layout=asm.layout)
             batch = []
+
+
+def test_a_gold_proof_decodes_to_the_database_text_with_each_reference_written_by_name(built):
+    """§7: pointers, core tokens and `⟨self⟩` become names; every other character is the database's
+    proof text, byte for byte, and each name is its constant's (field position: last component)."""
+    from scmd.data.view.assemble2 import Arm, V5eAssembler
+    from scmd.data.view.build import _disjoint, written_span
+    from scmd.data.view.decode import display, user_parts
+    from scmd.data.view.decode2 import decode_proof
+    from scmd.data.view.source import ScmdbTextLayer
+    spec, layer, shard, man = built
+    tok = shard.tokenizer()
+    core = tuple(int(c) for c in shard.u_ids[:3])
+    asm = V5eAssembler(shard, Arm("c3", core), vocab_size=tok.vocab_size, self_id=tok.self_id,
+                       H=spec.index_pool, k_max=spec.k_max, buckets=spec.k_buckets, c_max=spec.c_max)
+    texts = layer.db.text_rows()
+    want = {int(shard.const[i]): i for i in range(0, len(shard), 7)}
+    n = 0
+    for kr in layer.db.rows():
+        t = next(texts)
+        i = want.get(int(t["c"]))
+        if i is None or t["status"] != "ok":
+            continue
+        recs = layer.db.proof_records_of(t, ("occ", "tactic"))
+        proof, _ = ScmdbTextLayer._proof(layer, t, recs)
+        cuts = _disjoint([(*written_span(proof.text, r), r.const_id) for r in proof.refs if r.denotes])
+        a = asm.assemble(i, seed=0, epoch=0)
+        d = decode_proof(a.proof, layout=asm.layout, tok=tok, slot_consts=a.slot_consts, core=core,
+                         target=a.const_id, name_parts=layer.parts)
+        assert [c for _, _, c, _ in d.names] == [c for _, _, c in cuts]
+        pieces_db, at = [], 0
+        for s_, e_, _ in cuts:
+            pieces_db.append(proof.text[at:s_])
+            at = e_
+        pieces_db.append(proof.text[at:])
+        pieces_dec, at = [], 0
+        for s_, e_, c, how in d.names:
+            pieces_dec.append(d.text[at:s_])
+            full = display(user_parts(layer.parts(c)))
+            name = d.text[s_:e_]
+            assert name in ("_root_." + full, display(user_parts(layer.parts(c))[-1:])), (name, full)
+            at = e_
+        pieces_dec.append(d.text[at:])
+        assert pieces_dec == pieces_db
+        n += 1
+    assert n > 50

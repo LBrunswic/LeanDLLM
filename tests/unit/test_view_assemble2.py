@@ -195,3 +195,27 @@ def test_each_value_rule_is_enforced(tmp_path, breach):
         b["premise"][0, 0, 1] = lay.v_out
     with pytest.raises(BatchContractError):
         check_v5e_batch(b, lay)
+
+
+def test_a_proof_decodes_by_name_and_an_index_id_in_a_proof_raises(tmp_path):
+    from scmd.data.view.decode2 import decode_proof
+    from scmd.data.view.standin import StandinTokenizer
+    from scmd.tok.render import PointerError
+    tok = StandinTokenizer([f"s{i}" for i in range(V - 9)])
+    assert tok.vocab_size == V and tok.self_id == SELF
+    s = _shard(tmp_path)
+    asm = _asm(s, Arm("one", (4,)))
+    parts = lambda c: (("s", "Ns"), ("s", f"c{c}"))
+    a = asm.assemble(3, seed=0, epoch=0)
+    d = decode_proof(a.proof, layout=asm.layout, tok=tok, slot_consts=a.slot_consts, core=(4,),
+                     target=a.const_id, name_parts=parts)
+    holes = [int(x) for x in s.ex("proof_holes", 3)]
+    assert [c for _, _, c, _ in d.names] == holes
+    assert {how for *_, how in d.names} <= {"pointer", "core", "self"}
+    assert d.names[-1][3] == "self" and d.text.endswith(f"c{a.const_id}")
+    for st, en, c, how in d.names:
+        if how != "self":
+            assert d.text[st:en] == f"_root_.Ns.c{c}"
+    with pytest.raises(PointerError):
+        decode_proof([asm.layout.index_base], layout=asm.layout, tok=tok, slot_consts=a.slot_consts,
+                     core=(4,), target=a.const_id, name_parts=parts)
