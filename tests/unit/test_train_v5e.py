@@ -585,10 +585,14 @@ def test_the_start_event_records_the_view_the_arm_and_the_layout(runbox):
 # ── eval: decode, and the in-loop held-out pass keyed by assignment_by_id ────────────────────────
 
 class _Tok:
+    """The stand-in's interface as `decode2` reads it since the view's c1b89d2: `decode(ids, filled)`
+    writes `filled[k]` at the k-th hole (`HOLE_ID`), every other id as text."""
+
     self_id = SELF
 
-    def decode(self, ids):
-        return "".join(f"<{i}>" for i in ids)
+    def decode(self, ids, filled=()):
+        it = iter(filled)
+        return "".join(next(it) if i == H_ else f"<{i}>" for i in ids)
 
 
 def test_a_core_arms_gold_proof_decodes_core_ids_and_pointers_back_to_their_constants(view):

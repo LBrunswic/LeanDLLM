@@ -1,0 +1,312 @@
+"""`[S43f]`'s draws: N proofs per target from one checkpoint's EMA weights, decoded to Lean text.
+
+THE SHAPE. One target is one assembled example, the SAME load for every draw and every arm:
+`assemble(row, seed=load_seed, epoch=load_epoch)` with `load_seed = 20261004`, epoch 0. The arm moves
+which constants are core tokens rather than slots (D7), and nothing else; the slot order, the
+distractor draw and π are the load's. The example is collated once at the model's geometry and
+replicated across the batch; `ConfidenceSampler` draws at `temperature` with a generator seeded per
+TARGET (`target_seed(draw_seed, key)`), so a target's draws do not depend on which other targets
+share the job or on the order they are drawn in. They DO depend on `batch` (the generator is
+consumed per batch shape), which is why `batch` is part of `DrawConfig` and of every manifest: a
+re-draw at another batch size is another draw, not a reproduction. Each sampled id sequence is
+decoded by the view's own decoder (`V5eSource.decode`, `decode2.decode_proof`): pointers, core tokens
+and `⟨self⟩` become NAMES here and only here — the model never sees one (design §7).
+
+WHAT IS RECORDED PER DRAW: the target key, its view row and constant, the draw index, the decoded
+text and its sha, or the decode error (a candidate that does not decode is a FAILURE in scoring and
+is never sent to Lean), and the emitted counts (real positions, pointers, core tokens). Per JOB
+(`manifest.json`): the checkpoint (run, step, epochs completed), EMA, the arm, the model tier, the
+view (view_id, database_id), the population sha, the sampler, the seeds, the host and the card
+(GAP-M7-008: every [S43f] draw must come from ONE host and card, and this is where that is read).
+
+THE GPU. A pilot draw runs on node1's RTX 4090 and nowhere else. This module takes a device and
+never chooses one; the CLI refuses CUDA on a host that is not node1.
+
+THE POINTER-EMISSION STOP CLAUSE (`pointer_emission`): on held-out rows, through the run's own
+objective (`MdlmObjective`, the corruption R9's in-loop monitor reads), the share of REAL proof
+positions (gold neither tail nor `<eos>`) whose joint argmax is a pointer, over the share whose gold
+is a pointer. A model that has stopped citing premises reads near 0; `[S43f]` stops the arms below
+`pointer_emission_ratio_epoch16_min` = 0.5 at the epoch-16 checkpoint.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import platform
+import socket
+import time
+from dataclasses import asdict, dataclass
+from pathlib import Path
+from typing import Any, Callable, Iterable, Mapping, Sequence
+
+DRAW_STEPS = 32           # [S17].denoise_steps, the last pre-registered reverse-process length
+DRAW_TEMPERATURE = 0.7    # `EvalProtocol`'s default; n = 64 at temperature 0 would be one draw
+LOAD_SEED = 20261004      # the eval load: one assembly per target, the same for every arm
+LOAD_EPOCH = 0
+FORMAT = "scmd-v5e-draws/1"
+
+
+class DrawError(ValueError):
+    pass
+
+
+@dataclass(frozen=True)
+class DrawConfig:
+    n: int = 64
+    steps: int = DRAW_STEPS
+    temperature: float = DRAW_TEMPERATURE
+    batch: int = 64
+    draw_seed: int = 1
+    load_seed: int = LOAD_SEED
+    load_epoch: int = LOAD_EPOCH
+
+    def as_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+
+def target_seed(draw_seed: int, key: str) -> int:
+    h = hashlib.blake2b(f"{int(draw_seed)}\0{key}".encode("utf-8"), digest_size=8).digest()
+    return int.from_bytes(h, "big") & ((1 << 63) - 1)
+
+
+def proof_sha(text: str) -> str:
+    from scmd.lean.v5e_verify import proof_sha as _ps
+    return _ps(text)
+
+
+def view_tokenizer(shard: Any) -> tuple[Any, str]:
+    """The tokenizer the view was encoded with, and where it was found. The manifest names the
+    artifact by ABSOLUTE path (a build's worktree, which may be gone); when that path is missing,
+    this repo's cst2k card is used IF its re-derived `tokenizer_id` is the one the view was encoded
+    with — the identical check `Shard2.tokenizer` makes — and refused otherwise."""
+    t = shard.manifest.get("tokenizer") or {}
+    art = t.get("artifact")
+    if t.get("name") != "cst2k" or (art and Path(art, "CARD.json").is_file()):
+        return shard.tokenizer(), str(art or "the view's own")
+    from scmd.tok.cst.tokenizer import DEFAULT_DIR, Cst2k
+
+    tok = (Cst2k.base if t.get("stage") == "base" else Cst2k.load)(DEFAULT_DIR)
+    if tok.tokenizer_id != t.get("tokenizer_id"):
+        raise DrawError(f"the view was encoded with cst2k {str(t.get('tokenizer_id'))[:16]} at {art} "
+                        f"(missing); this repo's card is {tok.tokenizer_id[:16]}")
+    return tok, f"{DEFAULT_DIR} (the manifest's {art} is missing; tokenizer_id matches)"
+
+
+# ══ the population on a source ═══════════════════════════════════════════════════════════════════
+def rows_for(shard: Any, splits_doc: Mapping[str, Any], keys: Sequence[str]) -> list[tuple[str, int]]:
+    """`(key, view row)` for each population key, in the given order. REFUSES a key the view does
+    not have and a row train-side in every split (a target the arms trained on)."""
+    from collections import Counter
+
+    consts = shard.consts
+    names = [str(consts[int(c)]["name"]) for c in shard.const.tolist()]
+    dup = Counter(names)
+    index: dict[str, int] = {}
+    for i, (c, nm) in enumerate(zip(shard.const.tolist(), names)):
+        key = nm if dup[nm] == 1 else f"{nm}@{consts[int(c)]['module']}"
+        index[key] = i
+    side = splits_doc["assignment_by_id"]
+    out, missing, trained = [], [], []
+    for k in keys:
+        if k not in index:
+            missing.append(k)
+            continue
+        i = index[k]
+        if all(v == "train" for v in side[str(int(shard.const[i]))].values()):
+            trained.append(k)
+        out.append((k, i))
+    if missing:
+        raise DrawError(f"{len(missing)} population keys are not rows of this view, e.g. {missing[:3]}: "
+                        "the population was drawn on another view")
+    if trained:
+        raise DrawError(f"{len(trained)} population keys are TRAIN-side in every split of this view, "
+                        f"e.g. {trained[:3]}: scoring them would score the training set")
+    return out
+
+
+# ══ the draws ════════════════════════════════════════════════════════════════════════════════════
+def _batch_on(src: Any, a: Any, b: int, device: str) -> dict[str, Any]:
+    import torch
+
+    from scmd.train.v5e import BATCH_KEYS
+
+    out = src.collate([a] * b)
+    dev = {k: torch.from_numpy(out[k]).to(device) for k in BATCH_KEYS}
+    dev["spans"] = out["spans"]
+    return dev
+
+
+def draw_target(model: Any, src: Any, key: str, row: int, cfg: DrawConfig, *, sampler: Any,
+                tok: Any, name_parts: Callable[[int], tuple], device: str) -> list[dict[str, Any]]:
+    """`cfg.n` draws for one target, each a record (see the module docstring)."""
+    import torch
+
+    from scmd.common.schemas import PAD_ID
+    from scmd.tok.render import split_at_eos
+
+    a = src.asm.assemble(int(row), seed=cfg.load_seed, epoch=cfg.load_epoch)
+    lay = src.layout
+    gen = torch.Generator(device=torch.device(device))
+    gen.manual_seed(target_seed(cfg.draw_seed, key))
+    recs: list[dict[str, Any]] = []
+    j = 0
+    while j < cfg.n:
+        b = min(cfg.batch, cfg.n - j)
+        batch = _batch_on(src, a, b, device)
+        with torch.no_grad():
+            res = sampler.sample(model, batch, generator=gen)
+        for ids in res.y.tolist():
+            real = [x for x in split_at_eos(ids) if x != PAD_ID]
+            rec = {"target": key, "row": int(row), "c": int(a.const_id), "draw": j,
+                   "n_real": len(real), "n_ptr": sum(1 for x in real if x >= lay.v_out),
+                   "n_core": sum(1 for x in real if lay.vocab_size <= x < lay.v_out),
+                   "text": None, "proof_sha": None, "decode_error": None}
+            try:
+                d = src.decode(ids, a, tok=tok, name_parts=name_parts)
+                rec["text"] = d.text
+                rec["proof_sha"] = proof_sha(d.text)
+            except Exception as e:  # noqa: BLE001 — an undecodable draw is a failure, recorded
+                rec["decode_error"] = f"{type(e).__name__}: {str(e)[:200]}"
+            recs.append(rec)
+            j += 1
+    return recs
+
+
+def gold_text(src: Any, row: int, cfg: DrawConfig, *, tok: Any,
+              name_parts: Callable[[int], tuple]) -> str:
+    """The row's GOLD proof at the eval load, decoded exactly as a draw is: the positive control
+    (a gold proof the verifier does not accept is a fault of the decode or of the verifier)."""
+    a = src.asm.assemble(int(row), seed=cfg.load_seed, epoch=cfg.load_epoch)
+    return src.decode(a.proof, a, tok=tok, name_parts=name_parts).text
+
+
+def corrupted_gold(src: Any, row: int, cfg: DrawConfig, k: int, *, tok: Any,
+                   name_parts: Callable[[int], tuple]) -> list[str]:
+    """`k` NEAR MISSES of the row's gold proof: each pointer the gold writes is moved to another of
+    the example's slots, uniformly, seeded by `(draw_seed, row, variant)`. The negative control the
+    gold is the positive one for, and a realistic candidate for timing the verifier: the text is a
+    Lean proof of the right shape that cites the wrong premises."""
+    import random
+
+    a = src.asm.assemble(int(row), seed=cfg.load_seed, epoch=cfg.load_epoch)
+    lay = src.layout
+    k_real = len(a.slot_consts)
+    out = []
+    for v in range(int(k)):
+        rng = random.Random(target_seed(cfg.draw_seed, f"corrupt:{row}:{v}"))
+        ids = list(a.proof)
+        for i, x in enumerate(ids):
+            if lay.v_out <= x < lay.v_out + k_real and k_real > 1:
+                j = x - lay.v_out
+                ids[i] = lay.v_out + rng.choice([s for s in range(k_real) if s != j])
+        out.append(src.decode(ids, a, tok=tok, name_parts=name_parts).text)
+    return out
+
+
+def device_identity(device: str) -> dict[str, Any]:
+    """The host and card a draw ran on, as GAP-M7-008 needs it: two cards are two machines."""
+    import torch
+
+    ident = {"host": socket.gethostname(), "device": str(device), "torch": torch.__version__,
+             "platform": platform.platform()}
+    if str(device).startswith("cuda"):
+        d = torch.device(device)
+        idx = d.index if d.index is not None else torch.cuda.current_device()
+        ident.update({"card": torch.cuda.get_device_name(idx), "card_index": int(idx),
+                      "cuda": torch.version.cuda})
+    else:
+        ident.update({"card": "cpu", "card_index": None, "cuda": None})
+    return ident
+
+
+def draw_identity(ident: Mapping[str, Any]) -> str:
+    """The one string `[S43f]`'s `draw_host` row compares across every draw of every arm."""
+    return f"{ident.get('host')}|{ident.get('device')}|{ident.get('card')}"
+
+
+def run_draws(model: Any, ema: Any, src: Any, targets: Sequence[tuple[str, int]], cfg: DrawConfig, *,
+              sampler: Any, tok: Any, name_parts: Callable[[int], tuple], device: str,
+              out: str | Path, manifest: Mapping[str, Any],
+              progress: Callable[[str], None] | None = None) -> dict[str, Any]:
+    """Every target's draws under EMA weights to `out/draws.jsonl`, and `out/manifest.json`. Write-once:
+    an existing `draws.jsonl` is refused (GAP-M7-005's rule for a pass@k payload)."""
+    out = Path(out)
+    out.mkdir(parents=True, exist_ok=True)
+    f = out / "draws.jsonl"
+    if f.exists():
+        raise DrawError(f"{f} exists; a draw is write-once — name a new directory for a re-take")
+    t0 = time.time()
+    n_dec = n_real = n_ptr = 0
+    with ema.average_parameters(model), open(f, "w", encoding="utf-8") as fh:
+        for i, (key, row) in enumerate(targets):
+            recs = draw_target(model, src, key, row, cfg, sampler=sampler, tok=tok,
+                               name_parts=name_parts, device=device)
+            for r in recs:
+                fh.write(json.dumps(r, ensure_ascii=False, sort_keys=True) + "\n")
+                n_dec += r["decode_error"] is not None
+                n_real += r["n_real"]
+                n_ptr += r["n_ptr"]
+            if progress:
+                progress(f"  {i + 1}/{len(targets)} targets drawn ({time.time() - t0:.0f}s)")
+    wall = time.time() - t0
+    man = {"format": FORMAT, **dict(manifest), "draw": cfg.as_dict(), "n_targets": len(targets),
+           "n_candidates": len(targets) * cfg.n, "decode_errors": n_dec,
+           "emitted_pointer_share": (n_ptr / n_real) if n_real else None,
+           "identity": device_identity(device), "wall_s": round(wall, 1),
+           "s_per_candidate": round(wall / max(1, len(targets) * cfg.n), 4),
+           "draws_sha256": hashlib.sha256(f.read_bytes()).hexdigest()}
+    man["draw_identity"] = draw_identity(man["identity"])
+    (out / "manifest.json").write_text(json.dumps(man, indent=1, sort_keys=True) + "\n",
+                                       encoding="utf-8")
+    return man
+
+
+def read_draws(path: str | Path) -> Iterable[dict[str, Any]]:
+    with open(path, encoding="utf-8") as fh:
+        for line in fh:
+            if line.strip():
+                yield json.loads(line)
+
+
+# ══ the stop clause ══════════════════════════════════════════════════════════════════════════════
+def pointer_emission(model: Any, ema: Any, src: Any, rows: Sequence[int], *, seed: int = LOAD_SEED,
+                     micro: int = 16, load_seed: int = LOAD_SEED, load_epoch: int = LOAD_EPOCH,
+                     device: str = "cpu") -> dict[str, Any]:
+    """Predicted pointer share over gold pointer share on REAL held-out proof positions (EMA)."""
+    import torch
+
+    from scmd.model.heads import output_vocab
+    from scmd.model.objective import CLASS_CONTENT, CLASS_POINTER, MdlmObjective
+
+    obj = MdlmObjective(p_tac=0.0, seed=int(seed))
+    v_out = int(output_vocab(model.cfg))
+    pred = gold = real = 0
+    with ema.average_parameters(model), torch.no_grad():
+        for lo in range(0, len(rows), micro):
+            batch_rows = rows[lo:lo + micro]
+            assembled = [src.asm.assemble(int(r), seed=load_seed, epoch=load_epoch) for r in batch_rows]
+            out = src.collate(assembled)
+            from scmd.train.v5e import BATCH_KEYS
+            b = {k: torch.from_numpy(out[k]).to(device) for k in BATCH_KEYS}
+            b["spans"] = out["spans"]
+            s = obj.score_positions(model, b)
+            is_real = (s.classes == CLASS_CONTENT) | (s.classes == CLASS_POINTER)
+            arg = s.flat.argmax(-1)
+            pred += int(((arg >= v_out) & is_real).sum())
+            gold += int(((s.classes == CLASS_POINTER) & is_real).sum())
+            real += int(is_real.sum())
+    pred_share = pred / real if real else None
+    gold_share = gold / real if real else None
+    ratio = (pred / gold) if gold else None
+    return {"n_rows": len(rows), "n_real_masked": real, "n_pred_pointer": pred,
+            "n_gold_pointer": gold, "pred_share": pred_share, "gold_share": gold_share,
+            "ratio": ratio, "corruption_seed": int(seed), "load_seed": load_seed,
+            "load_epoch": load_epoch, "v_out": v_out,
+            "rule": "MdlmObjective(p_tac=0) corruption; real = gold class content or pointer; "
+                    "ratio = #(masked real with joint argmax >= V_out) / #(masked real with gold "
+                    "pointer); EMA weights"}
+
+
+__all__ = ["DRAW_STEPS", "DRAW_TEMPERATURE", "DrawConfig", "DrawError", "FORMAT", "LOAD_EPOCH",
+           "LOAD_SEED", "device_identity", "draw_identity", "draw_target", "gold_text",
+           "pointer_emission", "proof_sha", "read_draws", "rows_for", "run_draws", "target_seed"]
