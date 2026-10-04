@@ -9,14 +9,18 @@ dropped (Article 7: rows read = emitted + every refusal, `Stats2.identity`):
   no reference span of its own (v5d's rule; scmdb/4's `row_refs` leave none on v5e-mathlibonly);
 - `spelled_outside_reference`: the proof, or a print-family target, still spells a constant outside
   every reference span (NC-11), so the view would show a name;
-- `duplicate`: the statement's ALPHA digest and the proof (its text and what each span names) equal
-  an earlier row's (`[filters] dedup = "alpha"`);
 - `w_over_k_max`: the write-set has more constants than the largest K bucket (Article 14 could not
   hold in the `none` arm);
 - `target_term_too_large`, `target_header_unaligned`: a term-family target over the render budget, or
   whose print does not name its header binders one for one (the proof would then refer to header
   binders by names the term does not give them);
-- `tokenizer:<reason>`: the tokenizer refused a stream (cst2k's `LexRefusal` reasons);
+- `tokenizer:<reason>`: the tokenizer refused a stream (cst2k's `SymbolRefusal` and `EncodeRefusal`
+  reasons; `term_family_unsupported` when it has no term entry; `holes_differ_from_spans` when its
+  holes do not name the database's denoting spans);
+- `duplicate`: the statement's ALPHA digest and the ENCODED proof (its ids and the constant each
+  hole names) equal an earlier row's (`[filters] dedup = "alpha"`): what the model would see twice;
+- `gold_unencodable`: a constant the proof writes has no view the tokenizer encodes, so it could
+  not be a slot;
 - `target_over_lt`, `proof_over_ly`: only when `[geometry] refuse` is set (the `encode` stage). The
   `symbols` stage measures lengths in base symbols and refuses none for length.
 
@@ -355,15 +359,6 @@ class ViewBuilder2:
             return None
         c = row.const_id
         alpha = self.dag.alpha_of(int(self.k.type_root[c]))
-        if sp.dedup == "alpha":
-            h = hashlib.blake2b(alpha, digest_size=16)
-            h.update(row.proof.text.encode() + b"\0")
-            h.update(repr([(r.start, r.end, r.const_id) for r in row.proof.refs]).encode())
-            key = h.digest()
-            if key in self._seen_keys:
-                st.refusals["duplicate"] += 1
-                return None
-            self._seen_keys.add(key)
         den = [r for r in row.proof.refs if r.denotes]
         cuts = _disjoint([(*written_span(row.proof.text, r), r.const_id) for r in den])
         st_nested = len(den) - len(cuts)
@@ -404,6 +399,18 @@ class ViewBuilder2:
         if sorted({x for _, _, x in cuts} - {c}) != w:
             st.refusals["tokenizer:holes_differ_from_spans"] += 1
             return None
+        if sp.dedup == "alpha":
+            # a duplicate is what the MODEL would see twice: the statement up to binder names (its
+            # alpha digest) and the encoded proof, ids and hole constants. A key over the proof's text
+            # and every span (labels and notation included) let two such rows through on 4A (the
+            # audit's `v5e.alpha_dups_within_train` found 2)
+            h = hashlib.blake2b(alpha, digest_size=16)
+            h.update(repr(list(p_ids)).encode() + b"\0" + repr([x for _, x in p_holes]).encode())
+            key = h.digest()
+            if key in self._seen_keys:
+                st.refusals["duplicate"] += 1
+                return None
+            self._seen_keys.add(key)
         if any(self.own_view(x) is None for x in w):
             st.refusals["gold_unencodable"] += 1
             return None
