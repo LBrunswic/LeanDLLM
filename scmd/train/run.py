@@ -2071,8 +2071,13 @@ class Runner:
         dropped = ckpt_mod.prune(self.paths.ckpt, keep_last=self.spec.ckpt_retain,
                                  keep_steps=self.spec.ckpt_keep_steps,
                                  pin_first=self.spec.ckpt_pin_first)
-        self.handle.event("checkpoint", {"step": self.trainer.step, "stem": stem.name,
-                                         "pruned": len(dropped)})
+        payload: dict[str, Any] = {"step": self.trainer.step, "stem": stem.name,
+                                   "pruned": len(dropped)}
+        if getattr(self.source, "stats", None):
+            # corpus v5e: what the data source counted so far — batches per K bucket and every cut
+            # at collate (a symbols-stage view, or slot views over `Lp` at any stage).
+            payload["data"] = dict(self.source.stats)
+        self.handle.event("checkpoint", payload)
         return stem
 
     def resume_latest(self) -> int | None:

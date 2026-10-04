@@ -303,9 +303,12 @@ class V5eSource:
         self.device = device
         self.k_bucket = bool(k_bucket)
         self.check = bool(check)
-        #: An encode-stage view refuses over-long rows at build ([geometry] refuse), so a cut at
-        #: collate is a broken view and raises. A symbols-stage view refuses none for length, so its
-        #: cuts are counted (`stats`) — such a view is measured, not trained on (`collate_v5e`).
+        #: An encode-stage view refuses rows whose TARGET exceeds `Lt` or whose PROOF exceeds `Ly`
+        #: at build ([geometry] refuse; `build2`'s `target_over_lt`, `proof_over_ly`), so a target
+        #: or proof cut at collate is a broken view and raises. A slot view is not refused for length
+        #: at any stage (a slot is shared across examples, with its companions), so slot cuts at
+        #: `Lp` are counted, never refused. A symbols-stage view refuses nothing for length: every
+        #: cut is counted (`stats`) — such a view is measured, not trained on (`collate_v5e`).
         self.refuse_truncation = bool(refuse_truncation)
         self.universe = None if universe is None else tuple(int(i) for i in universe)
         self.n_examples = len(shard) if self.universe is None else len(self.universe)
@@ -366,10 +369,14 @@ class V5eSource:
                           layout=self.layout if self.check else None)
         cut = {k: int(v) for k, v in out["truncated"].items() if v}
         if cut:
-            if self.refuse_truncation:
-                raise V5eError(f"an encode-stage view's batch was cut at collate {cut}: its build "
-                               "refuses over-long rows, so this view is not the one it says")
+            hard = {k: v for k, v in cut.items() if k in ("target", "proof")}
+            if hard and self.refuse_truncation:
+                raise V5eError(f"an encode-stage view's batch was cut at collate {hard}: its build "
+                               "refuses a row whose target or proof is over-long, so this view is "
+                               "not the one it says")
             self.stats.update({f"truncated_{k}": v for k, v in cut.items()})
+            self.stats["examples_with_a_slot_cut"] += sum(
+                1 for a in batch if any(len(p) > int(c.lp) for p in a.premises))
         self.stats["examples"] += len(batch)
         self.stats[f"batches_k{int(out['premise'].shape[1])}"] += 1
         return out

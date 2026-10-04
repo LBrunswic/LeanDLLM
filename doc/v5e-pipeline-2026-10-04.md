@@ -179,3 +179,87 @@ epoch 66.
 
 Tests: `tests/unit/test_train_v5e_configs.py`, 22 cases; `tests/unit/test_model_v5e_tiers.py`,
 its R9 rows at 2,560.
+
+## 6. The CPU smoke (node1, 2026-10-04; no GPU)
+
+**What ran.** The code was this branch merged with `corpus/v5e-view2` @ `605b547` (the view's tip
+when the smoke ran), in a throwaway worktree. The merge commit was never pushed or kept. The view
+code there is exactly the view branch's, so the smoke view's `code_sha` matches (`view_code_same`).
+
+**The view.** The view branch pinned Phase B build 5 as the final release at 19:37 (`d893bd9`,
+`release-b5`, database `0b031c70…`). The smoke therefore used build 5, not the build 4 the brief
+named. It was built with the view's own CLI from that release:
+`cli2 build --spec config/views/v5e-mathlibonly-b5-cst2k.toml --limit 12000`, cst2k's base,
+symbols stage. That took 1 min 52 s with a 2.65 GB peak. Then `cli2 splits`.
+
+| | |
+|---|---|
+| view_id | `079026eab61833c7…` |
+| examples | 2,944 (12,000 rows read; all print family, because cst2k's base refuses the term family, its O1) |
+| universe | 5,285 constants |
+| tokenizer | cst2k base, V 1,846, `tokenizer_id` `2f87e9eba4680547…` (this repo's card) |
+| splits | `file`: 131 test rows; `novel_premises`: 170; 2,676 train rows in both |
+
+**The run.** The real entrypoint:
+`python -m scmd.train.run --config configs/tiny-v5e.toml --host node1-pipe-smoke --set data.shard=v5e_b5_cst2k_smoke --set data.view_id=079026ea… --set data.n_examples=2676 --set data.split=file,novel_premises --set run.device=cpu`.
+The host config put every path under a scratch `data_root`. Run settings and resource use:
+- `small_v5e`, arm `none`, K-bucketed, micro 8 × accumulation 4;
+- 84 steps per epoch × 4 epochs = 336 steps, 0 skipped;
+- 14 min 01 s wall, 1.85 GB peak RSS, median step 2.43 s on 4 threads.
+
+| | epoch 0 | epoch 1 | epoch 2 | epoch 3 |
+|---|---:|---:|---:|---:|
+| training loss, epoch mean | 6.653 | 4.383 | 2.703 | 1.977 |
+
+Step 1: 8.023; step 336: 1.827. The **gold pointer share** (`ptr_frac_gold`, scored positions whose
+gold is a pointer) was above 0 at every one of the 336 steps: min 0.00291, mean 0.00727.
+
+**Held out, keyed by `assignment_by_id`.** I scored the final checkpoint (step 336) through the
+in-loop eval on the 268 held-out rows (`file` 131, `novel_premises` 170; 4 `t` draws). A fresh init
+of the same tier is the reference.
+
+| | fresh init | trained (raw) | trained (EMA) |
+|---|---:|---:|---:|
+| held-out loss, union | 8.013 | 2.047 | 6.369 |
+| `file` / `novel_premises` | 8.016 / 8.012 | 1.836 / 2.171 | 6.309 / 6.403 |
+| pointer-position loss | 7.916 | 6.628 | 7.275 |
+| at t = 1: slot argmax = the gold slot | 0.0083 | 0.0626 | 0.0520 |
+| at t = 1: slot argmax is a gold slot of the example | 0.0649 | 0.2602 | 0.2722 |
+| at t = 1: full-output argmax = the gold pointer | 0.0008 | 0.0000 | 0.0000 |
+
+(The EMA at decay 0.999 has seen 336 updates, so it is mostly the initialisation.)
+
+**Read, with what it does not show.** The loss falls on the training rows and on the held-out rows.
+Among the slots, the trained model puts a gold slot first four times as often as a fresh one (0.260
+vs 0.065). But **pointer emission collapsed**. The predicted-pointer share (`ptr_frac_pred`) fell
+from 0.052 (mean of the first 21 steps) to 0.00021 (the last 21), against a gold share of 0.0073. At
+t = 1 the joint argmax never chose a pointer. This is R9's named failure at the low end: it is below
+the band of a factor of five either side of the gold rate. At this width (d = 48, 316K parameters)
+and on 2,676 examples whose proofs average 16.9 base symbols against `Ly` = 384 (95% `<pad>`
+positions), it is not evidence about the pilot. It is the first thing the micro and pilot runs'
+R9 monitor should be read for.
+
+
+## 7. Measured CPU costs of the source (the smoke view, node1, under B-7's load)
+
+| quantity | value |
+|---|---|
+| `V5eSource.from_host` (open, verify every file's sha256, splits, core list, assembler) | 0.69 s |
+| assembly, per example (warm) | 1.11 ms |
+| collate, per example, with the model's contract check / without | 0.757 ms / 0.096 ms |
+| the K-bucket pass (`final_k` over 2,676 train rows, one epoch) | 3.06 s (1.14 ms per row) |
+| K buckets at epoch 1 (16 / 32 / 64 / 128) | 1 / 724 / 1,817 / 134 rows |
+| slots per example | mean 42.2, max 102 |
+| target / proof length (base symbols) | mean 80.9 / 16.9; proof max 261 |
+| cut at collate (symbols stage), per 800 examples | 3,257 slot views over `Lp` = 80 (9.7% of slots), 2 targets over `Lt` = 256, 0 proofs |
+
+On the 4A development view (stand-in tokenizer, 166,547 train rows), assembly measured 2.6 ms per
+example warm, 1.7 ms with the shard's arrays resident in RAM, and 25.7 ms cold. Two thirds of
+the time is the view's `fill_read`, which reads memmap slices element by element.
+
+**What it costs a pilot epoch, as arithmetic, not as a measurement:** at about 2 ms per example
+twice (the K pass and the batch) plus 0.8 ms of collate, about 4.8 ms of synchronous CPU per
+example; for 150,000 examples, about 12 minutes per epoch and about 20 hours over 100 epochs on
+the training process's critical path. `Runner` calls the source inside the step (GAP-M5-011: no
+prefetcher). Whether that is significant depends on the GPU step time per K bucket, which nobody
+has measured (§9).

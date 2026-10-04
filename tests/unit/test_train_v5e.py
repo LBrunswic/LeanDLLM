@@ -64,7 +64,8 @@ def _gold(i: int) -> list[int]:
 
 
 def build_view(root: Path, *, n: int = 48, stage: str = "symbols", geometry=None,
-               tokenizer=None, long_proof: int | None = None, code_sha: str | None = None) -> Path:
+               tokenizer=None, long_proof: int | None = None, code_sha: str | None = None,
+               long_slot: int | None = None) -> Path:
     """`n` examples over a 60-constant universe; example `i` writes `GOLD_SIZES[i % 4]` gold
     constants, so its K bucket is 16 or 32. A `splits.json` beside it (file and novel_premises,
     keyed by const id)."""
@@ -86,7 +87,8 @@ def build_view(root: Path, *, n: int = 48, stage: str = "symbols", geometry=None
                          target=[10, H_, 11, H_, 12], target_holes=[gold[0], 40 + i % 9],
                          proof=proof, proof_holes=holes, w=gold,
                          spans=[0, 3, 3, len(proof)], d1=[20 + i % 6, 21 + i % 6], trefs=[gold[0]]))
-    uni = [UniverseRec(const_id=c, view=[H_, 16, H_, 17, 18], view_holes=[c, c % 50 + 1],
+    uni = [UniverseRec(const_id=c, view=[H_, 16, H_, 17, 18] + ([19] * 20 if c == long_slot else []),
+                       view_holes=[c, c % 50 + 1],
                        role=(RL.THEOREM if c < 40 else RL.DEFINITION), family=c % 2, ncomp=0, comp=0,
                        d1=[c + 1] if c < 60 else [], trefs=[c + 1]) for c in range(1, 61)]
     consts = {c: {"name": f"C{c}", "uid": f"{c:032x}", "module": "M", "package": "mathlib",
@@ -426,7 +428,7 @@ def test_no_split_trains_on_the_whole_view(view):
 
 # ── truncation ───────────────────────────────────────────────────────────────────────────────────
 
-def test_a_symbols_stage_cut_is_counted_and_an_encode_stage_cut_refuses(tmp_path):
+def test_a_symbols_stage_cut_is_counted_and_an_encode_stage_proof_cut_refuses(tmp_path):
     build_view(tmp_path / "v", long_proof=0)
     write_cores(tmp_path / "cores")
     src = V.V5eSource.from_host(_Host(tmp_path), _Spec(split=""), cores_root=tmp_path / "cores")
@@ -436,6 +438,17 @@ def test_a_symbols_stage_cut_is_counted_and_an_encode_stage_cut_refuses(tmp_path
     src.refuse_truncation = True
     with pytest.raises(V.V5eError, match="cut at collate"):
         src([0, 1])
+
+
+def test_a_slot_view_over_lp_is_counted_and_never_refused_at_either_stage(tmp_path):
+    """The view's build refuses a row whose TARGET or PROOF is over-long (encode stage); a slot is
+    shared across examples and refused for length at no stage, so its cut is counted only."""
+    build_view(tmp_path / "v", long_slot=_gold(0)[0])
+    write_cores(tmp_path / "cores")
+    src = V.V5eSource.from_host(_Host(tmp_path), _Spec(split=""), cores_root=tmp_path / "cores")
+    src.refuse_truncation = True
+    src([0])
+    assert src.stats["truncated_slot"] >= 1 and src.stats["examples_with_a_slot_cut"] == 1
 
 
 # ── identity ─────────────────────────────────────────────────────────────────────────────────────
