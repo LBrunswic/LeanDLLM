@@ -1,0 +1,57 @@
+{
+ "n_candidate_definitions": 4002,
+ "outside_eqns_input": 99,
+ "outside_needed": 97,
+ "need_occurrences_outside": 803,
+ "need_occurrences_all": 5919,
+ "rows_with_an_outside_need": 69,
+ "uniform_rows_with_an_outside_need": 21,
+ "outside_by_root": {
+  "Lean": 58,
+  "Int": 29,
+  "Nat": 11,
+  "rfl": 1
+ },
+ "top_outside_needs": [
+  [
+   "Int.Internal.Linear.Context",
+   36
+  ],
+  [
+   "Int.Internal.Linear.Expr.denote",
+   36
+  ],
+  [
+   "Int.Internal.Linear.norm_eq_cert",
+   35
+  ],
+  [
+   "Int.Internal.Linear.Poly.denote'",
+   32
+  ],
+  [
+   "Int.Internal.Linear.Poly.isUnsatLe",
+   28
+  ],
+  [
+   "Lean.Grind.CommRing.Context",
+   27
+  ],
+  [
+   "Lean.Grind.CommRing.Expr.denote",
+   27
+  ],
+  [
+   "Int.Internal.Linear.le_combine_cert",
+   22
+  ],
+  [
+   "Lean.Grind.CommRing.Stepwise.core_cert",
+   20
+  ],
+  [
+   "Int.Internal.Linear.Var",
+   19
+  ]
+ ]
+}

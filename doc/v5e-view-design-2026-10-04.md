@@ -44,8 +44,8 @@ An example is one served row: a target theorem T with an `ok` text row.
 |---|---|---|
 | **target** | T's statement, read whole | print family: the L0 print, if its verdict is `exact`, `alpha` or `alpha_univ` (D10). Otherwise term family: the kernel statement as a `dag_backref` s-expression with canonical binder names and a `%colon` marker at the header split (`after_colon`). Either way every constant is an index token (§4) or a core token. |
 | **W** | the proof's denoting spans, as constants (VIEW-19 fixed in `ddeae85`) | the gold write-set; W ⊆ BASE ∪ core ∪ A must hold for 1.0 of rows (Article 14) |
-| **BASE** | gold slots, W \ core(arm), plus distractors | distractors are matched to gold on role and length; popularity-matched and retrieval-hard tiers are **[open]** (E3b) |
-| **context** | `cutoff_v1(target, BASE, core)`: rows shown so the target and the slots can be read | never sees the proof or W (NC-20); budget c_max and its symmetry **[open]** (E3: c_max 16 with the target's depth-1 rows first, but target-first context leaks gold at within-example AUC 0.88; E3b measures symmetric budgets) |
+| **BASE** | gold slots, W \ core(arm), plus distractors | distractors are matched to gold on role and length and, by default, drawn in proportion to gold popularity (F); a retrieval-hard tier is built and reported, not used by default (E3b; proposed, awaiting a ruling) |
+| **context** | `cutoff_v1(target, BASE, core)`: rows shown so the target and the slots can be read | never sees the proof or W (NC-20). Proposed default, SYM-total@64: the target is one more row, and 64 depth-1 rows are dealt round-robin over {target} ∪ BASE. Target-first budgets leak gold (within-example AUC 0.869 at 16 under F); SYM-total@64 under F is the only measured cell under 0.55 that also keeps the target's depth-1 rows (E3b, a post-hoc pick, awaiting a ruling) |
 | **companions** | each shown definition's equation lemmas; each shown structure's constructors, at most 8 | they travel with every shown row (gold, distractor or context) inside that row's slot, so they are no gold tell (D4) |
 | **proof** | the database's canonical proof text | each denoting hole is a POINTER (a gold slot), a CORE token, or `⟨self⟩`; labels and named arguments come from the declared vocabulary (D6) |
 
@@ -106,19 +106,25 @@ resolved at assembly. A core constant is a core token everywhere and never a slo
 ## 5. Roles
 
 A slot's ROLE is its row KIND. It is never gold, distractor or context status, which would be a gold
-tell. The role ids:
-- 0: the target stream;
-- 1: theorem;
-- 2: definition;
-- 3: structure or inductive;
-- 4: class;
-- 5: constructor;
-- 6: projection;
-- 7: instance;
-- 8: axiom or opaque;
-- 9: other.
+tell. The role ids reserve 0 for padding and 1 for the target stream, the model's convention
+(`corpus/v5e-model`, 2026-10-04):
 
-That makes `n_roles = 10`.
+| id | role |
+|---|---|
+| 0 | pad |
+| 1 | the target stream |
+| 2 | theorem |
+| 3 | definition |
+| 4 | structure or inductive |
+| 5 | class |
+| 6 | constructor |
+| 7 | projection |
+| 8 | instance |
+| 9 | axiom or opaque |
+| 10 | other |
+
+That makes `n_roles = 11`. (This document's first version listed ten roles with the target at 0. It
+was corrected the same day, before either side shipped.)
 
 ## 6. The batch the model reads (collate)
 
@@ -128,7 +134,7 @@ The tensors are today's, plus two:
 |---|---|---|
 | `target`, `target_mask` | (B, Lt) | ids per §4; `Lt = 256` at the pilot |
 | `premise`, `premise_len`, `premise_mask` | (B, K, Lp), (B, K), (B, K) | slot views, each starting with its own index token |
-| `premise_role` | (B, K) | §5; padding role for padded slots |
+| `premise_role` | (B, K) | §5; role 0 for padded slots |
 | `slot_handle` | (B, K) | `π(c_j)` in `[0, H)`, −1 for padding |
 | `proof`, `proof_mask` | (B, Ly) | ids per §4: tokens, core, pointers `< V_out + K` |
 
@@ -147,9 +153,9 @@ identity verdict (D10), which the view gates separately. `scmd/lean/v5e_verify.p
 
 | parameter | default until set | set by |
 |---|---|---|
-| cutoff_v1's budget and symmetry | c_max 16, target depth-1 rows first (the E3 rule) | E3b's tell measurements; the [S43e] tell gate (surface probe, folded ≤ 0.55) |
-| distractor draw | role- and length-matched, uniform | E3b (popularity-matched; retrieval-hard tier) |
+| cutoff_v1's budget and symmetry | SYM-total@64 (proposed, E3b) | the maintainer's ruling; the [S43e] tell gate (folded ≤ 0.55) on the built view |
+| distractor draw | F, popularity-matched (proposed, E3b) | the maintainer's ruling; the retrieval-hard tier once popularity-weighted |
 | H | 512 | D1's rule: smallest power of two ≥ 400 with overflow ≤ 0.1% of examples |
 | V | 2,048 | cst2k's base count (§3) |
-| the definitional bucket (D5) and the opaque policy (G7) | none | E4 (`scmd-probe opaque`) |
+| the definitional bucket (D5) and the opaque policy (G7) | proposed: shown definitions transparent; per-row needs recorded (E4: 67% of rows need a shown body) | the maintainer's ruling (G7); `OPAQUE.jsonl` (4C) |
 | leancore's list | — | D7's arm definition, committed under `config/views/cores/` before [S43f] |

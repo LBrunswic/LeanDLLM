@@ -1,0 +1,413 @@
+[    3.4s] names 4317580
+[    7.8s] constants 749141
+[    8.4s] relations {'ctor': {'edges': 8817, 'constants_with_any': 6351}, 'proj': {'edges': 14195, 'constants_with_any': 5461}, 'inst': {'edges': 331940, 'constants_with_any': 17734}, 'eq': {'edges': 17962, 'constants_with_any': 15341}, 'body': {'edges': 1130528, 'constants_with_any': 95942}, 'prem': {'edges': 5229316, 'constants_with_any': 74479}}
+[   53.1s] skeletons 200000
+[   73.9s] skeletons 400000
+[   95.6s] skeletons 600000
+[  111.1s] skeletons done; capped 2491 slots 10726788 unresolved slots 0
+[  112.0s] population 41683 references 3657410 capped in population 31
+[  112.0s] M3 check {'distinct_skeletons_population_m3_capping': 26557, 'reference_share_collapsed_m3_capping': 0.7964, 'constant_share_collapsed_m3_capping': 0.4489, 'm3_published': {'distinct_type_skeletons': 26557, 'occurrence_share_collapsed_type_only': 0.7964, 'constant_share_collapsed_type_only': 0.4489}}
+[  112.2s] k=0 {'k': 0, 'classes_all': 456330, 'classes_population': 26528, 'ref_share_unique_population': 0.2036, 'ref_share_unique_all': 0.1793, 'const_share_unique_population': 0.5504}
+[  113.2s] V0 {'k': 1, 'classes_all': 466965, 'classes_population': 27415, 'ref_share_unique_population': 0.2204, 'ref_share_unique_all': 0.1984, 'const_share_unique_population': 0.571}
+[  114.0s] V0 {'k': 2, 'classes_all': 467056, 'classes_population': 27425, 'ref_share_unique_population': 0.2205, 'ref_share_unique_all': 0.1985, 'const_share_unique_population': 0.5713}
+[  114.9s] V0 {'k': 3, 'classes_all': 467056, 'classes_population': 27425, 'ref_share_unique_population': 0.2205, 'ref_share_unique_all': 0.1985, 'const_share_unique_population': 0.5713}
+[  115.7s] V0 {'k': 4, 'classes_all': 467056, 'classes_population': 27425, 'ref_share_unique_population': 0.2205, 'ref_share_unique_all': 0.1985, 'const_share_unique_population': 0.5713}
+[  116.6s] Vcp {'k': 1, 'classes_all': 470111, 'classes_population': 29105, 'ref_share_unique_population': 0.3998, 'ref_share_unique_all': 0.3736, 'const_share_unique_population': 0.613}
+[  117.5s] Vcp {'k': 2, 'classes_all': 545104, 'classes_population': 34651, 'ref_share_unique_population': 0.7191, 'ref_share_unique_all': 0.6932, 'const_share_unique_population': 0.7598}
+[  118.3s] Vcp {'k': 3, 'classes_all': 550471, 'classes_population': 34845, 'ref_share_unique_population': 0.7363, 'ref_share_unique_all': 0.7138, 'const_share_unique_population': 0.7672}
+[  119.2s] Vcp {'k': 4, 'classes_all': 561175, 'classes_population': 35197, 'ref_share_unique_population': 0.7726, 'ref_share_unique_all': 0.7494, 'const_share_unique_population': 0.7803}
+[  120.1s] Vfwd {'k': 1, 'classes_all': 475018, 'classes_population': 31587, 'ref_share_unique_population': 0.4513, 'ref_share_unique_all': 0.4297, 'const_share_unique_population': 0.682}
+[  121.0s] Vfwd {'k': 2, 'classes_all': 563724, 'classes_population': 36184, 'ref_share_unique_population': 0.7574, 'ref_share_unique_all': 0.7339, 'const_share_unique_population': 0.812}
+[  121.9s] Vfwd {'k': 3, 'classes_all': 568737, 'classes_population': 36556, 'ref_share_unique_population': 0.7953, 'ref_share_unique_all': 0.7737, 'const_share_unique_population': 0.8266}
+[  122.8s] Vfwd {'k': 4, 'classes_all': 581944, 'classes_population': 36928, 'ref_share_unique_population': 0.8303, 'ref_share_unique_all': 0.8086, 'const_share_unique_population': 0.8409}
+[  123.8s] V1 {'k': 1, 'classes_all': 476214, 'classes_population': 33224, 'ref_share_unique_population': 0.947, 'ref_share_unique_all': 0.9408, 'const_share_unique_population': 0.7303}
+[  124.7s] V1 {'k': 2, 'classes_all': 595757, 'classes_population': 38026, 'ref_share_unique_population': 0.9827, 'ref_share_unique_all': 0.9775, 'const_share_unique_population': 0.8828}
+[  125.6s] V1 {'k': 3, 'classes_all': 598371, 'classes_population': 38095, 'ref_share_unique_population': 0.9832, 'ref_share_unique_all': 0.9781, 'const_share_unique_population': 0.8858}
+[  126.6s] V1 {'k': 4, 'classes_all': 602945, 'classes_population': 38107, 'ref_share_unique_population': 0.9833, 'ref_share_unique_all': 0.9782, 'const_share_unique_population': 0.8864}
+[  127.7s] V2eq {'k': 1, 'classes_all': 498228, 'classes_population': 40526, 'ref_share_unique_population': 0.9991, 'ref_share_unique_all': 0.9985, 'const_share_unique_population': 0.9523}
+[  128.7s] V2eq {'k': 2, 'classes_all': 624591, 'classes_population': 40952, 'ref_share_unique_population': 0.9996, 'ref_share_unique_all': 0.9995, 'const_share_unique_population': 0.9708}
+[  129.7s] V2eq {'k': 3, 'classes_all': 625609, 'classes_population': 41065, 'ref_share_unique_population': 0.9997, 'ref_share_unique_all': 0.9997, 'const_share_unique_population': 0.9747}
+[  132.4s] V2eq {'k': 4, 'classes_all': 626863, 'classes_population': 41065, 'ref_share_unique_population': 0.9997, 'ref_share_unique_all': 0.9997, 'const_share_unique_population': 0.9747}
+[  133.5s] V2body {'k': 1, 'classes_all': 510445, 'classes_population': 40652, 'ref_share_unique_population': 0.9992, 'ref_share_unique_all': 0.9987, 'const_share_unique_population': 0.9572}
+[  134.6s] V2body {'k': 2, 'classes_all': 630669, 'classes_population': 41005, 'ref_share_unique_population': 0.9997, 'ref_share_unique_all': 0.9996, 'const_share_unique_population': 0.973}
+[  135.7s] V2body {'k': 3, 'classes_all': 631752, 'classes_population': 41091, 'ref_share_unique_population': 0.9997, 'ref_share_unique_all': 0.9997, 'const_share_unique_population': 0.9756}
+[  138.5s] V2body {'k': 4, 'classes_all': 632795, 'classes_population': 41091, 'ref_share_unique_population': 0.9997, 'ref_share_unique_all': 0.9997, 'const_share_unique_population': 0.9756}
+
+E2 colour refinement over 749141 constants; population 41683 constants / 3657410 statement references (M3)
+M3 check (k=0, M3's capping): {'distinct_skeletons_population_m3_capping': 26557, 'reference_share_collapsed_m3_capping': 0.7964, 'constant_share_collapsed_m3_capping': 0.4489, 'm3_published': {'distinct_type_skeletons': 26557, 'occurrence_share_collapsed_type_only': 0.7964, 'constant_share_collapsed_type_only': 0.4489}}
+capped skeletons: all 2491 population 31
+relation sizes: {'ctor': {'edges': 8817, 'constants_with_any': 6351}, 'proj': {'edges': 14195, 'constants_with_any': 5461}, 'inst': {'edges': 331940, 'constants_with_any': 17734}, 'eq': {'edges': 17962, 'constants_with_any': 15341}, 'body': {'edges': 1130528, 'constants_with_any': 95942}, 'prem': {'edges': 5229316, 'constants_with_any': 74479}}
+
+== V0 = slots
+   k  classes all  classes pop  refs uniq(pop)  refs uniq(all)  consts uniq  refs unique by role
+   0       456330        26528          0.2036          0.1793       0.5504  instance=0.171  definition=0.317  inductive=0.090  projection=0.435  class=0.049  premise=0.695  constructor=0.279
+   1       466965        27415          0.2204          0.1984       0.5710  instance=0.184  definition=0.334  inductive=0.091  projection=0.484  class=0.063  premise=0.720  constructor=0.358
+   2       467056        27425          0.2205          0.1985       0.5713  instance=0.185  definition=0.334  inductive=0.091  projection=0.484  class=0.063  premise=0.720  constructor=0.358
+   3       467056        27425          0.2205          0.1985       0.5713  instance=0.185  definition=0.334  inductive=0.091  projection=0.484  class=0.063  premise=0.720  constructor=0.358
+   4       467056        27425          0.2205          0.1985       0.5713  instance=0.185  definition=0.334  inductive=0.091  projection=0.484  class=0.063  premise=0.720  constructor=0.358
+  multisets with > 256 distinct colours (input of the last round): {}
+  pairs, separated at k = 0..4:
+    Real / Complex                           .....
+    Nat / Int                                .....
+    ENNReal / NNReal                         .....
+    AddCommGroup / CommGroup                 .....
+    AddGroup / Group                         .....
+    AddMonoid / Monoid                       .....
+    AddCommMonoid / CommMonoid               .....
+    Add / Mul                                .....
+    Zero / One                               .....
+    Neg / Inv                                .....
+    HAdd.hAdd / HMul.hMul                    .....
+    HSub.hSub / HDiv.hDiv                    .....
+    Add.add / Mul.mul                        .....
+    instHAdd / instHMul                      .....
+    AddSubgroup / Subgroup                   .....
+    AddMonoidHom / MonoidHom                 .....
+    NormedAddCommGroup / NormedCommGroup     .....
+    LE.le / LT.lt                            .....
+    Max.max / Min.min                        .....
+    And / Or                                 .....
+    True / False                             .....
+    Bool.true / Bool.false                   .....
+    add_comm / mul_comm                      .....
+    add_assoc / mul_assoc                    .....
+    Nat.add_comm / Nat.mul_comm              .....
+    Finset.sum / Finset.prod                 .....
+    Real.sin / Real.cos                      .....
+    Real.exp / Real.log                      .....
+    Real.instAdd / Real.instMul              .....
+    instAddNat / instMulNat                  .....
+    CommRing / CommSemiring                  .....
+    CommRing / AddCommGroup                  .....
+    Opposite / Inhabited                     .....
+    Ideal / Subring                          .....
+    Set.union / Set.inter                    .....
+    Nat.gcd / Nat.lcm                        .....
+    Function.Injective / Function.Surjective .....
+    Real.sqrt / Real.exp                     .....
+    List.map / List.filter                   SSSSS
+  largest classes still merged at k=4 (population):
+      411 consts   882037 refs {'instance': 402, 'definition': 6, 'projection': 3}  ['PartialOrder.toPreorder', 'CommSemiring.toSemiring', 'Semiring.toNonAssocSemiring', 'AddCommGroup.toAddCommMonoid', 'Preorder.toLE', 'UniformSpace.toTopologicalSpace']
+      342 consts   292922 refs {'class': 203, 'definition': 82, 'inductive': 57}  ['Set', 'TopologicalSpace', 'CategoryTheory.Category', 'CommRing', 'NormedAddCommGroup', 'MeasurableSpace']
+      527 consts   170850 refs {'instance': 510, 'definition': 17}  ['Real.instZero', 'instAddNat', 'Real.normedField', 'Real.pseudoMetricSpace', 'Real.instLE', 'Real.semiring']
+        3 consts   116557 refs {'definition': 2, 'inductive': 1}  ['Eq', 'Ne', 'emptyRelation']
+      170 consts   115083 refs {'inductive': 111, 'definition': 58, 'class': 1}  ['Nat', 'Real', 'ENNReal', 'Int', 'Complex', 'ENat']
+       16 consts    67426 refs {'projection': 16}  ['HMul.hMul', 'HAdd.hAdd', 'HPow.hPow', 'HSMul.hSMul', 'HSub.hSub', 'HDiv.hDiv']
+       12 consts    46872 refs {'instance': 12}  ['instHMul', 'instHAdd', 'instHSub', 'instHDiv', 'instHMod', 'instHAppendOfAppend']
+       28 consts    45668 refs {'definition': 22, 'projection': 6}  ['LE.le', 'LT.lt', 'Dvd.dvd', 'Commute', 'GT.gt', 'GE.ge']
+      200 consts    44485 refs {'inductive': 84, 'definition': 78, 'class': 38}  ['MeasureTheory.Measure', 'Polynomial', 'Ideal', 'Subgroup', 'Submonoid', 'Units']
+       18 consts    43480 refs {'class': 13, 'inductive': 4, 'definition': 1}  ['Module', 'NormedSpace', 'Algebra', 'LieAlgebra', 'NormedAlgebra', 'CategoryTheory.HasShift']
+        4 consts    40443 refs {'inductive': 3, 'definition': 1}  ['Iff', 'And', 'Or', 'Xor']
+       51 consts    22020 refs {'inductive': 44, 'class': 5, 'definition': 2}  ['RingHom', 'MonoidHom', 'ContinuousMap', 'AddMonoidHom', 'ProbabilityTheory.Kernel', 'OrderHom']
+
+== Vcp = slots + ctor + proj
+   k  classes all  classes pop  refs uniq(pop)  refs uniq(all)  consts uniq  refs unique by role
+   0       456330        26528          0.2036          0.1793       0.5504  instance=0.171  definition=0.317  inductive=0.090  projection=0.435  class=0.049  premise=0.695  constructor=0.279
+   1       470111        29105          0.3998          0.3736       0.6130  instance=0.184  definition=0.350  inductive=0.910  projection=0.518  class=0.730  premise=0.720  constructor=0.358
+   2       545104        34651          0.7191          0.6932       0.7598  instance=0.754  definition=0.529  inductive=0.924  projection=0.597  class=0.744  premise=0.791  constructor=0.534
+   3       550471        34845          0.7363          0.7138       0.7672  instance=0.755  definition=0.530  inductive=0.941  projection=0.597  class=0.886  premise=0.794  constructor=0.534
+   4       561175        35197          0.7726          0.7494       0.7803  instance=0.813  definition=0.546  inductive=0.941  projection=0.605  class=0.930  premise=0.795  constructor=0.547
+  multisets with > 256 distinct colours (input of the last round): {'ctor': {'constants_over_256': 0, 'max_distinct': 26, 'population_over_256': 0}, 'proj': {'constants_over_256': 0, 'max_distinct': 21, 'population_over_256': 0}}
+  pairs, separated at k = 0..4:
+    Real / Complex                           .SSSS
+    Nat / Int                                .SSSS
+    ENNReal / NNReal                         .....
+    AddCommGroup / CommGroup                 ...SS
+    AddGroup / Group                         .SSSS
+    AddMonoid / Monoid                       .SSSS
+    AddCommMonoid / CommMonoid               ...SS
+    Add / Mul                                .....
+    Zero / One                               .....
+    Neg / Inv                                .....
+    HAdd.hAdd / HMul.hMul                    .....
+    HSub.hSub / HDiv.hDiv                    .....
+    Add.add / Mul.mul                        .....
+    instHAdd / instHMul                      .....
+    AddSubgroup / Subgroup                   ..SSS
+    AddMonoidHom / MonoidHom                 ...SS
+    NormedAddCommGroup / NormedCommGroup     ....S
+    LE.le / LT.lt                            .....
+    Max.max / Min.min                        .....
+    And / Or                                 .SSSS
+    True / False                             .SSSS
+    Bool.true / Bool.false                   .....
+    add_comm / mul_comm                      .....
+    add_assoc / mul_assoc                    .....
+    Nat.add_comm / Nat.mul_comm              .....
+    Finset.sum / Finset.prod                 ....S
+    Real.sin / Real.cos                      .....
+    Real.exp / Real.log                      .....
+    Real.instAdd / Real.instMul              .....
+    instAddNat / instMulNat                  .....
+    CommRing / CommSemiring                  .SSSS
+    CommRing / AddCommGroup                  ...SS
+    Opposite / Inhabited                     .SSSS
+    Ideal / Subring                          .SSSS
+    Set.union / Set.inter                    .....
+    Nat.gcd / Nat.lcm                        .....
+    Function.Injective / Function.Surjective .....
+    Real.sqrt / Real.exp                     .....
+    List.map / List.filter                   SSSSS
+  largest classes still merged at k=4 (population):
+       16 consts    67426 refs {'projection': 16}  ['HMul.hMul', 'HAdd.hAdd', 'HPow.hPow', 'HSMul.hSMul', 'HSub.hSub', 'HDiv.hDiv']
+       82 consts    54158 refs {'definition': 82}  ['Set', 'WithTop', 'Multiset', 'WithBot', 'MulOpposite', 'Multiplicative']
+       11 consts    46863 refs {'instance': 11}  ['instHMul', 'instHAdd', 'instHSub', 'instHDiv', 'instHMod', 'instHAppendOfAppend']
+        8 consts    43812 refs {'projection': 5, 'definition': 3}  ['LE.le', 'LT.lt', 'Dvd.dvd', 'GT.gt', 'GE.ge', 'CovBy']
+        2 consts    26876 refs {'instance': 2}  ['Preorder.toLE', 'Preorder.toLT']
+       59 consts    26302 refs {'definition': 58, 'inductive': 1}  ['ENNReal', 'ENat', 'NNReal', 'Cardinal', 'Ordinal', 'Unit']
+        2 consts    15152 refs {'instance': 2}  ['NormedAddCommGroup.toSeminormedAddCommGroup', 'NormedCommGroup.toSeminormedCommGroup']
+        8 consts    15149 refs {'instance': 8}  ['Set.instMembership', 'Multiset.instMembership', 'Computation.instMembership', "Stream'.WSeq.membership", 'Cycle.instMembership', "Stream'.Seq.instMembership"]
+        2 consts    14268 refs {'instance': 2}  ['AddZero.toZero', 'MulOne.toOne']
+        2 consts    14141 refs {'instance': 2}  ['Distrib.toMul', 'Distrib.toAdd']
+        2 consts    12066 refs {'definition': 2}  ['Ne', 'emptyRelation']
+       10 consts    11197 refs {'projection': 10}  ['Neg.neg', 'Inv.inv', 'Compl.compl', 'Star.star', 'PosPart.posPart', 'KStar.kstar']
+
+== Vfwd = slots + ctor + proj + eq
+   k  classes all  classes pop  refs uniq(pop)  refs uniq(all)  consts uniq  refs unique by role
+   0       456330        26528          0.2036          0.1793       0.5504  instance=0.171  definition=0.317  inductive=0.090  projection=0.435  class=0.049  premise=0.695  constructor=0.279
+   1       475018        31587          0.4513          0.4297       0.6820  instance=0.194  definition=0.581  inductive=0.910  projection=0.594  class=0.730  premise=0.720  constructor=0.407
+   2       563724        36184          0.7574          0.7339       0.8120  instance=0.763  definition=0.683  inductive=0.924  projection=0.669  class=0.746  premise=0.809  constructor=0.553
+   3       568737        36556          0.7953          0.7737       0.8266  instance=0.790  definition=0.721  inductive=0.946  projection=0.669  class=0.898  premise=0.812  constructor=0.553
+   4       581944        36928          0.8303          0.8086       0.8409  instance=0.849  definition=0.727  inductive=0.946  projection=0.678  class=0.942  premise=0.813  constructor=0.553
+  multisets with > 256 distinct colours (input of the last round): {'ctor': {'constants_over_256': 0, 'max_distinct': 26, 'population_over_256': 0}, 'proj': {'constants_over_256': 0, 'max_distinct': 21, 'population_over_256': 0}, 'eq': {'constants_over_256': 0, 'max_distinct': 12, 'population_over_256': 0}}
+  pairs, separated at k = 0..4:
+    Real / Complex                           .SSSS
+    Nat / Int                                .SSSS
+    ENNReal / NNReal                         .....
+    AddCommGroup / CommGroup                 ...SS
+    AddGroup / Group                         .SSSS
+    AddMonoid / Monoid                       .SSSS
+    AddCommMonoid / CommMonoid               ...SS
+    Add / Mul                                .....
+    Zero / One                               .....
+    Neg / Inv                                .....
+    HAdd.hAdd / HMul.hMul                    .....
+    HSub.hSub / HDiv.hDiv                    .....
+    Add.add / Mul.mul                        .....
+    instHAdd / instHMul                      .....
+    AddSubgroup / Subgroup                   ..SSS
+    AddMonoidHom / MonoidHom                 ...SS
+    NormedAddCommGroup / NormedCommGroup     ....S
+    LE.le / LT.lt                            .SSSS
+    Max.max / Min.min                        .....
+    And / Or                                 .SSSS
+    True / False                             .SSSS
+    Bool.true / Bool.false                   .....
+    add_comm / mul_comm                      .....
+    add_assoc / mul_assoc                    .....
+    Nat.add_comm / Nat.mul_comm              .....
+    Finset.sum / Finset.prod                 ...SS
+    Real.sin / Real.cos                      ...SS
+    Real.exp / Real.log                      .SSSS
+    Real.instAdd / Real.instMul              .....
+    instAddNat / instMulNat                  .....
+    CommRing / CommSemiring                  .SSSS
+    CommRing / AddCommGroup                  ...SS
+    Opposite / Inhabited                     .SSSS
+    Ideal / Subring                          .SSSS
+    Set.union / Set.inter                    .....
+    Nat.gcd / Nat.lcm                        .SSSS
+    Function.Injective / Function.Surjective .SSSS
+    Real.sqrt / Real.exp                     .SSSS
+    List.map / List.filter                   SSSSS
+  largest classes still merged at k=4 (population):
+       16 consts    67426 refs {'projection': 16}  ['HMul.hMul', 'HAdd.hAdd', 'HPow.hPow', 'HSMul.hSMul', 'HSub.hSub', 'HDiv.hDiv']
+       66 consts    48091 refs {'definition': 66}  ['Set', 'Multiset', 'Multiplicative', 'Sym2', 'OrderDual', 'Lex']
+       11 consts    46863 refs {'instance': 11}  ['instHMul', 'instHAdd', 'instHSub', 'instHDiv', 'instHMod', 'instHAppendOfAppend']
+       58 consts    26106 refs {'definition': 57, 'inductive': 1}  ['ENNReal', 'ENat', 'NNReal', 'Cardinal', 'Ordinal', 'Unit']
+        5 consts    15547 refs {'projection': 4, 'definition': 1}  ['LT.lt', 'Dvd.dvd', 'GT.gt', 'HasSubset.Subset', 'HasSSubset.SSubset']
+        2 consts    15152 refs {'instance': 2}  ['NormedAddCommGroup.toSeminormedAddCommGroup', 'NormedCommGroup.toSeminormedCommGroup']
+        7 consts    15143 refs {'instance': 7}  ['Set.instMembership', 'Multiset.instMembership', 'Computation.instMembership', "Stream'.WSeq.membership", 'Cycle.instMembership', "Stream'.Seq.instMembership"]
+        2 consts    14268 refs {'instance': 2}  ['AddZero.toZero', 'MulOne.toOne']
+        2 consts    14141 refs {'instance': 2}  ['Distrib.toMul', 'Distrib.toAdd']
+       10 consts    11197 refs {'projection': 10}  ['Neg.neg', 'Inv.inv', 'Compl.compl', 'Star.star', 'PosPart.posPart', 'KStar.kstar']
+        5 consts    10857 refs {'definition': 5}  ['DecidableEq', 'Equiv.Perm', 'outParam', 'Trunc', 'Erased']
+        5 consts    10662 refs {'projection': 5}  ['Top.top', 'Bot.bot', 'EmptyCollection.emptyCollection', 'One.one', 'Zero.zero']
+
+== V1 = slots + ctor + proj + inst
+   k  classes all  classes pop  refs uniq(pop)  refs uniq(all)  consts uniq  refs unique by role
+   0       456330        26528          0.2036          0.1793       0.5504  instance=0.171  definition=0.317  inductive=0.090  projection=0.435  class=0.049  premise=0.695  constructor=0.279
+   1       476214        33224          0.9470          0.9408       0.7303  instance=0.959  definition=0.836  inductive=0.996  projection=0.966  class=0.999  premise=0.769  constructor=0.824
+   2       595757        38026          0.9827          0.9775       0.8828  instance=1.000  definition=0.908  inductive=0.999  projection=0.991  class=1.000  premise=0.860  constructor=0.970
+   3       598371        38095          0.9832          0.9781       0.8858  instance=1.000  definition=0.910  inductive=1.000  projection=0.991  class=1.000  premise=0.860  constructor=0.970
+   4       602945        38107          0.9833          0.9782       0.8864  instance=1.000  definition=0.910  inductive=1.000  projection=0.991  class=1.000  premise=0.860  constructor=0.970
+  multisets with > 256 distinct colours (input of the last round): {'ctor': {'constants_over_256': 0, 'max_distinct': 26, 'population_over_256': 0}, 'proj': {'constants_over_256': 0, 'max_distinct': 21, 'population_over_256': 0}, 'inst': {'constants_over_256': 211, 'max_distinct': 6525, 'population_over_256': 209}}
+  pairs, separated at k = 0..4:
+    Real / Complex                           .SSSS
+    Nat / Int                                .SSSS
+    ENNReal / NNReal                         .SSSS
+    AddCommGroup / CommGroup                 .SSSS
+    AddGroup / Group                         .SSSS
+    AddMonoid / Monoid                       .SSSS
+    AddCommMonoid / CommMonoid               .SSSS
+    Add / Mul                                .SSSS
+    Zero / One                               .SSSS
+    Neg / Inv                                .SSSS
+    HAdd.hAdd / HMul.hMul                    .SSSS
+    HSub.hSub / HDiv.hDiv                    .SSSS
+    Add.add / Mul.mul                        ..SSS
+    instHAdd / instHMul                      .SSSS
+    AddSubgroup / Subgroup                   .SSSS
+    AddMonoidHom / MonoidHom                 .SSSS
+    NormedAddCommGroup / NormedCommGroup     .SSSS
+    LE.le / LT.lt                            .SSSS
+    Max.max / Min.min                        .SSSS
+    And / Or                                 .SSSS
+    True / False                             .SSSS
+    Bool.true / Bool.false                   .SSSS
+    add_comm / mul_comm                      ..SSS
+    add_assoc / mul_assoc                    ..SSS
+    Nat.add_comm / Nat.mul_comm              ..SSS
+    Finset.sum / Finset.prod                 .SSSS
+    Real.sin / Real.cos                      .....
+    Real.exp / Real.log                      .....
+    Real.instAdd / Real.instMul              .SSSS
+    instAddNat / instMulNat                  .SSSS
+    CommRing / CommSemiring                  .SSSS
+    CommRing / AddCommGroup                  .SSSS
+    Opposite / Inhabited                     .SSSS
+    Ideal / Subring                          .SSSS
+    Set.union / Set.inter                    .....
+    Nat.gcd / Nat.lcm                        .SSSS
+    Function.Injective / Function.Surjective .SSSS
+    Real.sqrt / Real.exp                     .SSSS
+    List.map / List.filter                   SSSSS
+  largest classes still merged at k=4 (population):
+       34 consts     3073 refs {'definition': 34}  ['Real.log', 'Real.exp', 'Real.cos', 'Real.sin', 'Real.sinh', 'Real.cosh']
+     1752 consts     1752 refs {'definition': 1752}  ['AddGroupSeminormClass.isUltrametricDist._auto_1', 'Antitone.map_ciInf_of_continuousAt._auto_1', 'Antitone.map_ciSup_of_continuousAt._auto_1', 'Antitone.map_csInf_of_continuousAt._auto_1', 'Antitone.map_csSup_of_continuousAt._auto_1', 'Antitone.map_liminf_of_continuousAt._auto_1']
+        8 consts     1486 refs {'definition': 8}  ['closure', 'interior', 'frontier', 'nhdsKer', 'coborder', 'derivedSet']
+        4 consts     1482 refs {'definition': 4}  ['Real.pi', 'Real.eulerMascheroniConstant', 'Real.goldenRatio', 'Real.goldenConj']
+       23 consts     1433 refs {'definition': 23}  ['Complex.exp', 'Complex.cos', 'Complex.sin', 'Complex.log', 'Complex.cosh', 'Complex.sinh']
+        2 consts     1147 refs {'definition': 2}  ['ContinuousOn', 'IsLocalHomeomorphOn']
+        7 consts     1064 refs {'definition': 7}  ['Finset.range', 'Nat.divisors', 'Nat.primeFactors', 'Nat.primesBelow', 'Nat.properDivisors', 'Nat.primesLE']
+       30 consts     1039 refs {'definition': 29, 'projection': 1}  ['IsPreconnected', 'IsClopen', 'IsConnected', 'IsLindelof', 'IsPathConnected', 'IsGδ']
+        4 consts      981 refs {'definition': 4}  ['Finset.Ico', 'Finset.Icc', 'Finset.Ioc', 'Finset.Ioo']
+       36 consts      911 refs {'definition': 36}  ['Nat.choose', 'padicValNat', 'Nat.log', 'Nat.descFactorial', 'ack', 'Nat.ascFactorial']
+       31 consts      894 refs {'definition': 31}  ['Nat.factorial', 'Nat.fib', 'Nat.minFac', 'Nat.sqrt', 'Nat.centralBinom', 'primorial']
+        4 consts      859 refs {'definition': 4}  ['BddAbove', 'BddBelow', 'IsUpperSet', 'IsLowerSet']
+
+== V2eq = slots + ctor + proj + inst + eq + prem
+   k  classes all  classes pop  refs uniq(pop)  refs uniq(all)  consts uniq  refs unique by role
+   0       456330        26528          0.2036          0.1793       0.5504  instance=0.171  definition=0.317  inductive=0.090  projection=0.435  class=0.049  premise=0.695  constructor=0.279
+   1       498228        40526          0.9991          0.9985       0.9523  instance=1.000  definition=0.997  inductive=1.000  projection=1.000  class=1.000  premise=0.972  constructor=0.998
+   2       624591        40952          0.9996          0.9995       0.9708  instance=1.000  definition=0.998  inductive=1.000  projection=1.000  class=1.000  premise=0.999  constructor=0.999
+   3       625609        41065          0.9997          0.9997       0.9747  instance=1.000  definition=0.998  inductive=1.000  projection=1.000  class=1.000  premise=0.999  constructor=1.000
+   4       626863        41065          0.9997          0.9997       0.9747  instance=1.000  definition=0.998  inductive=1.000  projection=1.000  class=1.000  premise=0.999  constructor=1.000
+  multisets with > 256 distinct colours (input of the last round): {'ctor': {'constants_over_256': 0, 'max_distinct': 27, 'population_over_256': 0}, 'proj': {'constants_over_256': 0, 'max_distinct': 22, 'population_over_256': 0}, 'inst': {'constants_over_256': 213, 'max_distinct': 6586, 'population_over_256': 211}, 'eq': {'constants_over_256': 0, 'max_distinct': 14, 'population_over_256': 0}, 'prem': {'constants_over_256': 1889, 'max_distinct': 185232, 'population_over_256': 1789}}
+  pairs, separated at k = 0..4:
+    Real / Complex                           .SSSS
+    Nat / Int                                .SSSS
+    ENNReal / NNReal                         .SSSS
+    AddCommGroup / CommGroup                 .SSSS
+    AddGroup / Group                         .SSSS
+    AddMonoid / Monoid                       .SSSS
+    AddCommMonoid / CommMonoid               .SSSS
+    Add / Mul                                .SSSS
+    Zero / One                               .SSSS
+    Neg / Inv                                .SSSS
+    HAdd.hAdd / HMul.hMul                    .SSSS
+    HSub.hSub / HDiv.hDiv                    .SSSS
+    Add.add / Mul.mul                        .SSSS
+    instHAdd / instHMul                      .SSSS
+    AddSubgroup / Subgroup                   .SSSS
+    AddMonoidHom / MonoidHom                 .SSSS
+    NormedAddCommGroup / NormedCommGroup     .SSSS
+    LE.le / LT.lt                            .SSSS
+    Max.max / Min.min                        .SSSS
+    And / Or                                 .SSSS
+    True / False                             .SSSS
+    Bool.true / Bool.false                   .SSSS
+    add_comm / mul_comm                      .SSSS
+    add_assoc / mul_assoc                    .SSSS
+    Nat.add_comm / Nat.mul_comm              .SSSS
+    Finset.sum / Finset.prod                 .SSSS
+    Real.sin / Real.cos                      .SSSS
+    Real.exp / Real.log                      .SSSS
+    Real.instAdd / Real.instMul              .SSSS
+    instAddNat / instMulNat                  .SSSS
+    CommRing / CommSemiring                  .SSSS
+    CommRing / AddCommGroup                  .SSSS
+    Opposite / Inhabited                     .SSSS
+    Ideal / Subring                          .SSSS
+    Set.union / Set.inter                    .....
+    Nat.gcd / Nat.lcm                        .SSSS
+    Function.Injective / Function.Surjective .SSSS
+    Real.sqrt / Real.exp                     .SSSS
+    List.map / List.filter                   SSSSS
+  largest classes still merged at k=4 (population):
+        2 consts       24 refs {'projection': 2}  ['Coalgebra.Repr.left', 'Coalgebra.Repr.right']
+        2 consts       12 refs {'projection': 2}  ["_private.Mathlib.NumberTheory.FLT.Three.0.FermatLastTheoremForThreeGen.Solution'.a", "_private.Mathlib.NumberTheory.FLT.Three.0.FermatLastTheoremForThreeGen.Solution'.b"]
+        2 consts       10 refs {'definition': 2}  ['CategoryTheory.MorphismProperty.LeftFraction₂.fst', 'CategoryTheory.MorphismProperty.LeftFraction₂.snd']
+        2 consts        8 refs {'premise': 2}  ['CategoryTheory.Abelian.SpectralObject.shortComplexMap._proof_6', 'CategoryTheory.Abelian.SpectralObject.shortComplexMap._proof_8']
+        2 consts        8 refs {'definition': 2}  ['Digraph.toSimpleGraphInclusive', 'Digraph.toSimpleGraphStrict']
+        6 consts        6 refs {'definition': 6}  ['CategoryTheory.Abelian.SpectralObject.epi_map._auto_1', 'CategoryTheory.Abelian.SpectralObject.epi_map._auto_11', 'CategoryTheory.Abelian.SpectralObject.epi_map._auto_3', 'CategoryTheory.Abelian.SpectralObject.epi_map._auto_5', 'CategoryTheory.Abelian.SpectralObject.epi_map._auto_7', 'CategoryTheory.Abelian.SpectralObject.epi_map._auto_9']
+        6 consts        6 refs {'definition': 6}  ['CategoryTheory.Abelian.SpectralObject.mono_map._auto_1', 'CategoryTheory.Abelian.SpectralObject.mono_map._auto_11', 'CategoryTheory.Abelian.SpectralObject.mono_map._auto_3', 'CategoryTheory.Abelian.SpectralObject.mono_map._auto_5', 'CategoryTheory.Abelian.SpectralObject.mono_map._auto_7', 'CategoryTheory.Abelian.SpectralObject.mono_map._auto_9']
+        2 consts        6 refs {'definition': 2}  ['CategoryTheory.IsRegularEpi.left', 'CategoryTheory.IsRegularEpi.right']
+        2 consts        6 refs {'definition': 2}  ['CategoryTheory.IsRegularMono.left', 'CategoryTheory.IsRegularMono.right']
+        2 consts        6 refs {'definition': 2}  ['bipointedToPointedFst', 'bipointedToPointedSnd']
+        5 consts        5 refs {'definition': 5}  ['NonUnitalStarAlgHom.map_cfcₙ._auto_1', 'NonUnitalStarAlgHom.map_cfcₙ._auto_3', 'NonUnitalStarAlgHom.map_cfcₙ._auto_5', 'NonUnitalStarAlgHom.map_cfcₙ._auto_7', 'NonUnitalStarAlgHom.map_cfcₙ._auto_9']
+        5 consts        5 refs {'definition': 5}  ['NonUnitalStarAlgHomClass.map_cfcₙ._auto_1', 'NonUnitalStarAlgHomClass.map_cfcₙ._auto_3', 'NonUnitalStarAlgHomClass.map_cfcₙ._auto_5', 'NonUnitalStarAlgHomClass.map_cfcₙ._auto_7', 'NonUnitalStarAlgHomClass.map_cfcₙ._auto_9']
+
+== V2body = slots + ctor + proj + inst + body + prem
+   k  classes all  classes pop  refs uniq(pop)  refs uniq(all)  consts uniq  refs unique by role
+   0       456330        26528          0.2036          0.1793       0.5504  instance=0.171  definition=0.317  inductive=0.090  projection=0.435  class=0.049  premise=0.695  constructor=0.279
+   1       510445        40652          0.9992          0.9987       0.9572  instance=1.000  definition=0.998  inductive=1.000  projection=1.000  class=1.000  premise=0.972  constructor=0.998
+   2       630669        41005          0.9997          0.9996       0.9730  instance=1.000  definition=0.998  inductive=1.000  projection=1.000  class=1.000  premise=0.999  constructor=0.999
+   3       631752        41091          0.9997          0.9997       0.9756  instance=1.000  definition=0.998  inductive=1.000  projection=1.000  class=1.000  premise=0.999  constructor=1.000
+   4       632795        41091          0.9997          0.9997       0.9756  instance=1.000  definition=0.998  inductive=1.000  projection=1.000  class=1.000  premise=0.999  constructor=1.000
+  multisets with > 256 distinct colours (input of the last round): {'ctor': {'constants_over_256': 0, 'max_distinct': 27, 'population_over_256': 0}, 'proj': {'constants_over_256': 0, 'max_distinct': 22, 'population_over_256': 0}, 'inst': {'constants_over_256': 213, 'max_distinct': 6603, 'population_over_256': 211}, 'body': {'constants_over_256': 0, 'max_distinct': 245, 'population_over_256': 0}, 'prem': {'constants_over_256': 1890, 'max_distinct': 185266, 'population_over_256': 1790}}
+  pairs, separated at k = 0..4:
+    Real / Complex                           .SSSS
+    Nat / Int                                .SSSS
+    ENNReal / NNReal                         .SSSS
+    AddCommGroup / CommGroup                 .SSSS
+    AddGroup / Group                         .SSSS
+    AddMonoid / Monoid                       .SSSS
+    AddCommMonoid / CommMonoid               .SSSS
+    Add / Mul                                .SSSS
+    Zero / One                               .SSSS
+    Neg / Inv                                .SSSS
+    HAdd.hAdd / HMul.hMul                    .SSSS
+    HSub.hSub / HDiv.hDiv                    .SSSS
+    Add.add / Mul.mul                        .SSSS
+    instHAdd / instHMul                      .SSSS
+    AddSubgroup / Subgroup                   .SSSS
+    AddMonoidHom / MonoidHom                 .SSSS
+    NormedAddCommGroup / NormedCommGroup     .SSSS
+    LE.le / LT.lt                            .SSSS
+    Max.max / Min.min                        .SSSS
+    And / Or                                 .SSSS
+    True / False                             .SSSS
+    Bool.true / Bool.false                   .SSSS
+    add_comm / mul_comm                      .SSSS
+    add_assoc / mul_assoc                    .SSSS
+    Nat.add_comm / Nat.mul_comm              .SSSS
+    Finset.sum / Finset.prod                 .SSSS
+    Real.sin / Real.cos                      .SSSS
+    Real.exp / Real.log                      .SSSS
+    Real.instAdd / Real.instMul              .SSSS
+    instAddNat / instMulNat                  .SSSS
+    CommRing / CommSemiring                  .SSSS
+    CommRing / AddCommGroup                  .SSSS
+    Opposite / Inhabited                     .SSSS
+    Ideal / Subring                          .SSSS
+    Set.union / Set.inter                    ..SSS
+    Nat.gcd / Nat.lcm                        .SSSS
+    Function.Injective / Function.Surjective .SSSS
+    Real.sqrt / Real.exp                     .SSSS
+    List.map / List.filter                   SSSSS
+  largest classes still merged at k=4 (population):
+        2 consts       24 refs {'projection': 2}  ['Coalgebra.Repr.left', 'Coalgebra.Repr.right']
+        2 consts       12 refs {'projection': 2}  ["_private.Mathlib.NumberTheory.FLT.Three.0.FermatLastTheoremForThreeGen.Solution'.a", "_private.Mathlib.NumberTheory.FLT.Three.0.FermatLastTheoremForThreeGen.Solution'.b"]
+        2 consts       10 refs {'definition': 2}  ['CategoryTheory.MorphismProperty.LeftFraction₂.fst', 'CategoryTheory.MorphismProperty.LeftFraction₂.snd']
+        2 consts        8 refs {'premise': 2}  ['CategoryTheory.Abelian.SpectralObject.shortComplexMap._proof_6', 'CategoryTheory.Abelian.SpectralObject.shortComplexMap._proof_8']
+        2 consts        8 refs {'definition': 2}  ['FormalGroup.Xzero', 'FormalGroup.zeroX']
+        2 consts        6 refs {'definition': 2}  ['CategoryTheory.IsRegularMono.left', 'CategoryTheory.IsRegularMono.right']
+        5 consts        5 refs {'definition': 5}  ['NonUnitalStarAlgHom.map_cfcₙ._auto_1', 'NonUnitalStarAlgHom.map_cfcₙ._auto_3', 'NonUnitalStarAlgHom.map_cfcₙ._auto_5', 'NonUnitalStarAlgHom.map_cfcₙ._auto_7', 'NonUnitalStarAlgHom.map_cfcₙ._auto_9']
+        5 consts        5 refs {'definition': 5}  ['NonUnitalStarAlgHomClass.map_cfcₙ._auto_1', 'NonUnitalStarAlgHomClass.map_cfcₙ._auto_3', 'NonUnitalStarAlgHomClass.map_cfcₙ._auto_5', 'NonUnitalStarAlgHomClass.map_cfcₙ._auto_7', 'NonUnitalStarAlgHomClass.map_cfcₙ._auto_9']
+        5 consts        5 refs {'definition': 5}  ['_private.Mathlib.CategoryTheory.ComposableArrows.Basic.0._auto_458', '_private.Mathlib.CategoryTheory.ComposableArrows.Basic.0._auto_460', '_private.Mathlib.CategoryTheory.ComposableArrows.Basic.0._auto_462', '_private.Mathlib.CategoryTheory.ComposableArrows.Basic.0._auto_464', '_private.Mathlib.CategoryTheory.ComposableArrows.Basic.0._auto_466']
+        5 consts        5 refs {'definition': 5}  ['_private.Mathlib.CategoryTheory.ComposableArrows.Basic.0._auto_469', '_private.Mathlib.CategoryTheory.ComposableArrows.Basic.0._auto_471', '_private.Mathlib.CategoryTheory.ComposableArrows.Basic.0._auto_473', '_private.Mathlib.CategoryTheory.ComposableArrows.Basic.0._auto_475', '_private.Mathlib.CategoryTheory.ComposableArrows.Basic.0._auto_477']
+        5 consts        5 refs {'definition': 5}  ['_private.Mathlib.CategoryTheory.ComposableArrows.Basic.0._auto_480', '_private.Mathlib.CategoryTheory.ComposableArrows.Basic.0._auto_482', '_private.Mathlib.CategoryTheory.ComposableArrows.Basic.0._auto_484', '_private.Mathlib.CategoryTheory.ComposableArrows.Basic.0._auto_486', '_private.Mathlib.CategoryTheory.ComposableArrows.Basic.0._auto_488']
+        5 consts        5 refs {'definition': 5}  ['_private.Mathlib.CategoryTheory.ComposableArrows.Basic.0._auto_491', '_private.Mathlib.CategoryTheory.ComposableArrows.Basic.0._auto_493', '_private.Mathlib.CategoryTheory.ComposableArrows.Basic.0._auto_495', '_private.Mathlib.CategoryTheory.ComposableArrows.Basic.0._auto_497', '_private.Mathlib.CategoryTheory.ComposableArrows.Basic.0._auto_499']
+pairs missing from the release: []
+[  138.5s] done

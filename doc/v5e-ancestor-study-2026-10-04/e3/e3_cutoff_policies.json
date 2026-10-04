@@ -1,0 +1,1867 @@
+{
+ "database": "258bae4d (v5d-mathlibonly release)",
+ "sample": 20000,
+ "examples": 20000,
+ "unaligned_rows_all": 0,
+ "trial": false,
+ "seed": 20261004,
+ "wl_rounds": 3,
+ "identity_subsample": 2000,
+ "control_subsample": 2000,
+ "stage_seconds": {
+  "policies": 215.9,
+  "measure": 152.9,
+  "identity": 170.3,
+  "control": 22.2
+ },
+ "universe_G": 142137,
+ "served_rows_with_W": 185361,
+ "module_filter_check": {
+  "rows": 0,
+  "mismatches": 0
+ },
+ "distractors": {
+  "W_total": 85520,
+  "D_total": 181827,
+  "fallbacks": {
+   "nearest_bucket": 66,
+   "universe": 8
+  },
+  "role_mix_W": {
+   "premise": 64996,
+   "projection": 7851,
+   "definition": 11437,
+   "inductive": 378,
+   "class": 472,
+   "instance": 131,
+   "constructor": 229,
+   "recursor": 20,
+   "axiom": 6
+  },
+  "role_mix_D": {
+   "premise": 145656,
+   "projection": 13982,
+   "definition": 20407,
+   "inductive": 478,
+   "class": 622,
+   "instance": 265,
+   "constructor": 390,
+   "recursor": 26,
+   "quot": 1
+  },
+  "empty_W_examples": 882
+ },
+ "fill_rows": {
+  "P5+32_I_rel2": [
+   32,
+   32,
+   32,
+   32
+  ],
+  "P6+32_P_rel2": [
+   32,
+   32,
+   32,
+   32
+  ],
+  "share_P3_under_budget": {
+   "16": 0.0001,
+   "32": 0.0011,
+   "64": 0.0092
+  }
+ },
+ "negative_control": {
+  "examples": 2000,
+  "policy_contexts_checked": 28000,
+  "byte_mismatches": 0
+ },
+ "leak": {
+  "n_base_rows": 267347,
+  "n_gold": 85520,
+  "diagnostics_not_exposed": {
+   "in_target_read_set": 0.5325,
+   "gold_popularity": 0.7769,
+   "in_target_read_set_share_gold": 0.0653,
+   "in_target_read_set_share_distractor": 0.0003
+  },
+  "always_exposed": {
+   "len_term": 0.4998,
+   "len_hybrid": 0.5175,
+   "role": 0.5209,
+   "combined_len_role": 0.5488
+  }
+ },
+ "policies": {
+  "P0": {
+   "context_rows": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "total_rows": [
+    11,
+    21,
+    61,
+    191
+   ],
+   "term_tokens": [
+    748,
+    2436,
+    6911,
+    28613
+   ],
+   "hybrid_tokens": [
+    555,
+    1500,
+    4198,
+    21284
+   ],
+   "share_total_rows_gt": {
+    "32": 0.0485,
+    "64": 0.0091
+   },
+   "share_term_tokens_gt": {
+    "1024": 0.337,
+    "2048": 0.1286
+   },
+   "share_hybrid_tokens_gt": {
+    "1024": 0.1945,
+    "2048": 0.0551
+   },
+   "ooc_term_distinct": [
+    95,
+    209,
+    371,
+    876
+   ],
+   "ooc_term_pairs": [
+    131,
+    347,
+    802,
+    2704
+   ],
+   "ooc_hybrid_distinct": [
+    56,
+    129,
+    261,
+    616
+   ],
+   "ooc_hybrid_pairs": [
+    77,
+    191,
+    468,
+    1589
+   ],
+   "share_ooc_term_zero": 0.0,
+   "share_ooc_hybrid_zero": 0.0,
+   "by_family": {
+    "print": {
+     "total_rows": [
+      11,
+      19,
+      61,
+      191
+     ],
+     "hybrid_tokens": [
+      544,
+      1346,
+      3664,
+      13641
+     ],
+     "share_total_rows_gt_64": 0.0084
+    },
+    "term": {
+     "total_rows": [
+      11,
+      21,
+      69,
+      177
+     ],
+     "hybrid_tokens": [
+      625,
+      2196,
+      5539,
+      21284
+     ],
+     "share_total_rows_gt_64": 0.0121
+    }
+   },
+   "leak": {
+    "n_rel": 0.6273,
+    "eqs_shown": 0.5,
+    "combined": 0.684,
+    "combined_within_example": 0.6491,
+    "n_rel_within_example": 0.564,
+    "combined_permuted_labels": 0.5549,
+    "combined_permuted_labels_within_example": 0.4993,
+    "n_rel_median_gold": 0.0,
+    "n_rel_median_distractor": 0.0
+   },
+   "identity": {
+    "examples": 2000,
+    "mean_nodes": 130.4,
+    "V1": {
+     "rows_unique_restricted": 0.981,
+     "rows_unique_full_graph_in_example": 0.9953,
+     "rows_unique_full_graph_global": 0.8678,
+     "W_unique_restricted": 0.9725,
+     "W_unique_full_graph_in_example": 0.9898
+    },
+    "V2eq": {
+     "rows_unique_restricted": 0.9912,
+     "rows_unique_full_graph_in_example": 0.9996,
+     "rows_unique_full_graph_global": 0.9578,
+     "W_unique_restricted": 0.9889,
+     "W_unique_full_graph_in_example": 0.9994
+    }
+   }
+  },
+  "P1": {
+   "context_rows": [
+    15,
+    38,
+    71,
+    154
+   ],
+   "total_rows": [
+    28,
+    58,
+    109,
+    257
+   ],
+   "term_tokens": [
+    957,
+    3164,
+    8431,
+    31355
+   ],
+   "hybrid_tokens": [
+    841,
+    2246,
+    5455,
+    24069
+   ],
+   "share_total_rows_gt": {
+    "32": 0.381,
+    "64": 0.0717
+   },
+   "share_term_tokens_gt": {
+    "1024": 0.4611,
+    "2048": 0.2031
+   },
+   "share_hybrid_tokens_gt": {
+    "1024": 0.3792,
+    "2048": 0.1206
+   },
+   "ooc_term_distinct": [
+    85,
+    193,
+    343,
+    848
+   ],
+   "ooc_term_pairs": [
+    110,
+    290,
+    623,
+    2053
+   ],
+   "ooc_hybrid_distinct": [
+    53,
+    122,
+    241,
+    593
+   ],
+   "ooc_hybrid_pairs": [
+    71,
+    184,
+    410,
+    1183
+   ],
+   "share_ooc_term_zero": 0.0,
+   "share_ooc_hybrid_zero": 0.0,
+   "by_family": {
+    "print": {
+     "total_rows": [
+      27,
+      55,
+      101,
+      253
+     ],
+     "hybrid_tokens": [
+      813,
+      2014,
+      4686,
+      14787
+     ],
+     "share_total_rows_gt_64": 0.0603
+    },
+    "term": {
+     "total_rows": [
+      32,
+      68,
+      130,
+      257
+     ],
+     "hybrid_tokens": [
+      1018,
+      3202,
+      7499,
+      24069
+     ],
+     "share_total_rows_gt_64": 0.1174
+    }
+   },
+   "leak": {
+    "n_rel": 0.8341,
+    "eqs_shown": 0.5,
+    "combined": 0.8998,
+    "combined_within_example": 0.943,
+    "n_rel_within_example": 0.889,
+    "combined_permuted_labels": 0.5585,
+    "combined_permuted_labels_within_example": 0.4959,
+    "n_rel_median_gold": 4.0,
+    "n_rel_median_distractor": 0.0
+   },
+   "identity": {
+    "examples": 2000,
+    "mean_nodes": 139.2,
+    "V1": {
+     "rows_unique_restricted": 0.9523,
+     "rows_unique_full_graph_in_example": 0.9957,
+     "rows_unique_full_graph_global": 0.9342,
+     "W_unique_restricted": 0.9833,
+     "W_unique_full_graph_in_example": 0.9898
+    },
+    "V2eq": {
+     "rows_unique_restricted": 0.9823,
+     "rows_unique_full_graph_in_example": 0.9995,
+     "rows_unique_full_graph_global": 0.9824,
+     "W_unique_restricted": 0.992,
+     "W_unique_full_graph_in_example": 0.9994
+    }
+   }
+  },
+  "P2": {
+   "context_rows": [
+    131,
+    301,
+    502,
+    1135
+   ],
+   "total_rows": [
+    144,
+    319,
+    548,
+    1250
+   ],
+   "term_tokens": [
+    1989,
+    6812,
+    19088,
+    64003
+   ],
+   "hybrid_tokens": [
+    2539,
+    6874,
+    15170,
+    53009
+   ],
+   "share_total_rows_gt": {
+    "32": 0.9962,
+    "64": 0.8882
+   },
+   "share_term_tokens_gt": {
+    "1024": 0.78,
+    "2048": 0.4878
+   },
+   "share_hybrid_tokens_gt": {
+    "1024": 0.8663,
+    "2048": 0.6003
+   },
+   "ooc_term_distinct": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "ooc_term_pairs": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "ooc_hybrid_distinct": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "ooc_hybrid_pairs": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "share_ooc_term_zero": 1.0,
+   "share_ooc_hybrid_zero": 1.0,
+   "by_family": {
+    "print": {
+     "total_rows": [
+      142,
+      309,
+      517,
+      1250
+     ],
+     "hybrid_tokens": [
+      2482,
+      6473,
+      13821,
+      41733
+     ],
+     "share_total_rows_gt_64": 0.8927
+    },
+    "term": {
+     "total_rows": [
+      150,
+      360,
+      610,
+      1198
+     ],
+     "hybrid_tokens": [
+      2795,
+      8817,
+      18299,
+      53009
+     ],
+     "share_total_rows_gt_64": 0.87
+    }
+   },
+   "leak": {
+    "n_rel": 0.4721,
+    "eqs_shown": 0.5,
+    "combined": 0.5884,
+    "combined_within_example": 0.6253,
+    "n_rel_within_example": 0.384,
+    "combined_permuted_labels": 0.5385,
+    "combined_permuted_labels_within_example": 0.498,
+    "n_rel_median_gold": 8.0,
+    "n_rel_median_distractor": 9.0
+   },
+   "identity": {
+    "examples": 2000,
+    "mean_nodes": 175.4,
+    "V1": {
+     "rows_unique_restricted": 0.9047,
+     "rows_unique_full_graph_in_example": 0.9942,
+     "rows_unique_full_graph_global": 0.9645,
+     "W_unique_restricted": 0.9747,
+     "W_unique_full_graph_in_example": 0.9898
+    },
+    "V2eq": {
+     "rows_unique_restricted": 0.9635,
+     "rows_unique_full_graph_in_example": 0.9984,
+     "rows_unique_full_graph_global": 0.9945,
+     "W_unique_restricted": 0.9879,
+     "W_unique_full_graph_in_example": 0.9994
+    }
+   }
+  },
+  "P3": {
+   "context_rows": [
+    321,
+    683,
+    1097,
+    2412
+   ],
+   "total_rows": [
+    333,
+    702,
+    1136,
+    2557
+   ],
+   "term_tokens": [
+    6795,
+    23250,
+    53822,
+    155705
+   ],
+   "hybrid_tokens": [
+    7890,
+    23322,
+    48918,
+    137278
+   ],
+   "share_total_rows_gt": {
+    "32": 0.9997,
+    "64": 0.9948
+   },
+   "share_term_tokens_gt": {
+    "1024": 0.9798,
+    "2048": 0.8941
+   },
+   "share_hybrid_tokens_gt": {
+    "1024": 0.9938,
+    "2048": 0.9471
+   },
+   "ooc_term_distinct": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "ooc_term_pairs": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "ooc_hybrid_distinct": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "ooc_hybrid_pairs": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "share_ooc_term_zero": 1.0,
+   "share_ooc_hybrid_zero": 1.0,
+   "by_family": {
+    "print": {
+     "total_rows": [
+      331,
+      685,
+      1085,
+      2557
+     ],
+     "hybrid_tokens": [
+      7716,
+      22296,
+      45252,
+      130154
+     ],
+     "share_total_rows_gt_64": 0.9944
+    },
+    "term": {
+     "total_rows": [
+      345,
+      759,
+      1274,
+      2397
+     ],
+     "hybrid_tokens": [
+      8536,
+      27774,
+      59604,
+      137278
+     ],
+     "share_total_rows_gt_64": 0.9962
+    }
+   },
+   "leak": {
+    "n_rel": 0.4804,
+    "eqs_shown": 0.5096,
+    "combined": 0.586,
+    "combined_within_example": 0.6252,
+    "n_rel_within_example": 0.3881,
+    "combined_permuted_labels": 0.538,
+    "combined_permuted_labels_within_example": 0.499,
+    "n_rel_median_gold": 9.0,
+    "n_rel_median_distractor": 9.0
+   },
+   "identity": {
+    "examples": 2000,
+    "mean_nodes": 393.8,
+    "V1": {
+     "rows_unique_restricted": 0.9072,
+     "rows_unique_full_graph_in_example": 0.9751,
+     "rows_unique_full_graph_global": 0.9225,
+     "W_unique_restricted": 0.9702,
+     "W_unique_full_graph_in_example": 0.9853
+    },
+    "V2eq": {
+     "rows_unique_restricted": 0.9509,
+     "rows_unique_full_graph_in_example": 0.9858,
+     "rows_unique_full_graph_global": 0.967,
+     "W_unique_restricted": 0.9893,
+     "W_unique_full_graph_in_example": 0.9973
+    }
+   }
+  },
+  "P4c8": {
+   "context_rows": [
+    1080,
+    1760,
+    2413,
+    4353
+   ],
+   "total_rows": [
+    1092,
+    1778,
+    2456,
+    4498
+   ],
+   "term_tokens": [
+    33779,
+    72070,
+    121731,
+    291499
+   ],
+   "hybrid_tokens": [
+    35545,
+    69515,
+    109668,
+    251311
+   ],
+   "share_total_rows_gt": {
+    "32": 1.0,
+    "64": 1.0
+   },
+   "share_term_tokens_gt": {
+    "1024": 0.9999,
+    "2048": 0.999
+   },
+   "share_hybrid_tokens_gt": {
+    "1024": 1.0,
+    "2048": 0.9994
+   },
+   "ooc_term_distinct": [
+    40,
+    65,
+    94,
+    144
+   ],
+   "ooc_term_pairs": [
+    76,
+    106,
+    139,
+    224
+   ],
+   "ooc_hybrid_distinct": [
+    40,
+    65,
+    94,
+    144
+   ],
+   "ooc_hybrid_pairs": [
+    76,
+    106,
+    139,
+    224
+   ],
+   "share_ooc_term_zero": 0.0006,
+   "share_ooc_hybrid_zero": 0.0006,
+   "by_family": {
+    "print": {
+     "total_rows": [
+      1087,
+      1753,
+      2394,
+      4498
+     ],
+     "hybrid_tokens": [
+      35220,
+      67529,
+      104818,
+      219372
+     ],
+     "share_total_rows_gt_64": 0.9999
+    },
+    "term": {
+     "total_rows": [
+      1120,
+      1892,
+      2641,
+      4280
+     ],
+     "hybrid_tokens": [
+      37143,
+      76483,
+      123756,
+      251311
+     ],
+     "share_total_rows_gt_64": 1.0
+    }
+   },
+   "leak": {
+    "n_rel": 0.4819,
+    "eqs_shown": 0.5096,
+    "combined": 0.5845,
+    "combined_within_example": 0.626,
+    "n_rel_within_example": 0.3856,
+    "combined_permuted_labels": 0.5377,
+    "combined_permuted_labels_within_example": 0.5001,
+    "n_rel_median_gold": 9.0,
+    "n_rel_median_distractor": 9.0
+   },
+   "identity": {
+    "examples": 2000,
+    "mean_nodes": 1207.6,
+    "V1": {
+     "rows_unique_restricted": 0.93,
+     "rows_unique_full_graph_in_example": 0.9792,
+     "rows_unique_full_graph_global": 0.8628,
+     "W_unique_restricted": 0.9561,
+     "W_unique_full_graph_in_example": 0.9669
+    },
+    "V2eq": {
+     "rows_unique_restricted": 0.9606,
+     "rows_unique_full_graph_in_example": 0.9944,
+     "rows_unique_full_graph_global": 0.9297,
+     "W_unique_restricted": 0.9734,
+     "W_unique_full_graph_in_example": 0.9897
+    }
+   }
+  },
+  "P4c4": {
+   "context_rows": [
+    984,
+    1628,
+    2259,
+    4148
+   ],
+   "total_rows": [
+    998,
+    1646,
+    2299,
+    4293
+   ],
+   "term_tokens": [
+    29262,
+    64974,
+    112716,
+    277730
+   ],
+   "hybrid_tokens": [
+    31336,
+    63049,
+    102376,
+    239811
+   ],
+   "share_total_rows_gt": {
+    "32": 1.0,
+    "64": 1.0
+   },
+   "share_term_tokens_gt": {
+    "1024": 0.9998,
+    "2048": 0.9987
+   },
+   "share_hybrid_tokens_gt": {
+    "1024": 1.0,
+    "2048": 0.9994
+   },
+   "ooc_term_distinct": [
+    40,
+    65,
+    94,
+    144
+   ],
+   "ooc_term_pairs": [
+    76,
+    106,
+    139,
+    224
+   ],
+   "ooc_hybrid_distinct": [
+    40,
+    65,
+    94,
+    144
+   ],
+   "ooc_hybrid_pairs": [
+    76,
+    106,
+    139,
+    224
+   ],
+   "share_ooc_term_zero": 0.0006,
+   "share_ooc_hybrid_zero": 0.0006,
+   "by_family": {
+    "print": {
+     "total_rows": [
+      992,
+      1620,
+      2239,
+      4293
+     ],
+     "hybrid_tokens": [
+      31065,
+      61279,
+      97635,
+      208431
+     ],
+     "share_total_rows_gt_64": 0.9999
+    },
+    "term": {
+     "total_rows": [
+      1024,
+      1756,
+      2468,
+      4047
+     ],
+     "hybrid_tokens": [
+      32772,
+      70099,
+      116138,
+      239811
+     ],
+     "share_total_rows_gt_64": 1.0
+    }
+   },
+   "leak": {
+    "n_rel": 0.4826,
+    "eqs_shown": 0.5096,
+    "combined": 0.5836,
+    "combined_within_example": 0.6249,
+    "n_rel_within_example": 0.3865,
+    "combined_permuted_labels": 0.5377,
+    "combined_permuted_labels_within_example": 0.5001,
+    "n_rel_median_gold": 9.0,
+    "n_rel_median_distractor": 9.0
+   },
+   "identity": {
+    "examples": 2000,
+    "mean_nodes": 1111.8,
+    "V1": {
+     "rows_unique_restricted": 0.9281,
+     "rows_unique_full_graph_in_example": 0.9781,
+     "rows_unique_full_graph_global": 0.8544,
+     "W_unique_restricted": 0.9567,
+     "W_unique_full_graph_in_example": 0.9673
+    },
+    "V2eq": {
+     "rows_unique_restricted": 0.9587,
+     "rows_unique_full_graph_in_example": 0.9941,
+     "rows_unique_full_graph_global": 0.9252,
+     "W_unique_restricted": 0.9737,
+     "W_unique_full_graph_in_example": 0.9901
+    }
+   }
+  },
+  "P5@16": {
+   "context_rows": [
+    16,
+    16,
+    16,
+    16
+   ],
+   "total_rows": [
+    27,
+    37,
+    77,
+    207
+   ],
+   "term_tokens": [
+    952,
+    2788,
+    7470,
+    30413
+   ],
+   "hybrid_tokens": [
+    834,
+    1849,
+    4652,
+    23080
+   ],
+   "share_total_rows_gt": {
+    "32": 0.1383,
+    "64": 0.0203
+   },
+   "share_term_tokens_gt": {
+    "1024": 0.4551,
+    "2048": 0.172
+   },
+   "share_hybrid_tokens_gt": {
+    "1024": 0.334,
+    "2048": 0.0815
+   },
+   "ooc_term_distinct": [
+    86,
+    201,
+    360,
+    861
+   ],
+   "ooc_term_pairs": [
+    112,
+    320,
+    735,
+    2531
+   ],
+   "ooc_hybrid_distinct": [
+    53,
+    123,
+    254,
+    604
+   ],
+   "ooc_hybrid_pairs": [
+    68,
+    169,
+    413,
+    1425
+   ],
+   "share_ooc_term_zero": 0.0001,
+   "share_ooc_hybrid_zero": 0.0001,
+   "by_family": {
+    "print": {
+     "total_rows": [
+      27,
+      35,
+      77,
+      207
+     ],
+     "hybrid_tokens": [
+      817,
+      1692,
+      4021,
+      13899
+     ],
+     "share_total_rows_gt_64": 0.0189
+    },
+    "term": {
+     "total_rows": [
+      27,
+      37,
+      85,
+      193
+     ],
+     "hybrid_tokens": [
+      937,
+      2633,
+      6339,
+      23080
+     ],
+     "share_total_rows_gt_64": 0.0259
+    }
+   },
+   "leak": {
+    "n_rel": 0.8027,
+    "eqs_shown": 0.4999,
+    "combined": 0.8434,
+    "combined_within_example": 0.8813,
+    "n_rel_within_example": 0.8361,
+    "combined_permuted_labels": 0.5425,
+    "combined_permuted_labels_within_example": 0.4996,
+    "n_rel_median_gold": 3.0,
+    "n_rel_median_distractor": 1.0
+   }
+  },
+  "P5@32": {
+   "context_rows": [
+    32,
+    32,
+    32,
+    32
+   ],
+   "total_rows": [
+    43,
+    53,
+    93,
+    223
+   ],
+   "term_tokens": [
+    1144,
+    3121,
+    7991,
+    31282
+   ],
+   "hybrid_tokens": [
+    1104,
+    2211,
+    5107,
+    23996
+   ],
+   "share_total_rows_gt": {
+    "32": 1.0,
+    "64": 0.0485
+   },
+   "share_term_tokens_gt": {
+    "1024": 0.5642,
+    "2048": 0.2195
+   },
+   "share_hybrid_tokens_gt": {
+    "1024": 0.5735,
+    "2048": 0.1206
+   },
+   "ooc_term_distinct": [
+    77,
+    194,
+    355,
+    850
+   ],
+   "ooc_term_pairs": [
+    104,
+    300,
+    687,
+    2226
+   ],
+   "ooc_hybrid_distinct": [
+    50,
+    122,
+    249,
+    591
+   ],
+   "ooc_hybrid_pairs": [
+    71,
+    177,
+    405,
+    1228
+   ],
+   "share_ooc_term_zero": 0.0015,
+   "share_ooc_hybrid_zero": 0.0015,
+   "by_family": {
+    "print": {
+     "total_rows": [
+      43,
+      51,
+      93,
+      223
+     ],
+     "hybrid_tokens": [
+      1085,
+      2043,
+      4380,
+      14234
+     ],
+     "share_total_rows_gt_64": 0.0475
+    },
+    "term": {
+     "total_rows": [
+      43,
+      53,
+      101,
+      209
+     ],
+     "hybrid_tokens": [
+      1210,
+      2997,
+      6717,
+      23996
+     ],
+     "share_total_rows_gt_64": 0.0524
+    }
+   },
+   "leak": {
+    "n_rel": 0.71,
+    "eqs_shown": 0.4989,
+    "combined": 0.7496,
+    "combined_within_example": 0.7412,
+    "n_rel_within_example": 0.701,
+    "combined_permuted_labels": 0.541,
+    "combined_permuted_labels_within_example": 0.4985,
+    "n_rel_median_gold": 4.0,
+    "n_rel_median_distractor": 2.0
+   },
+   "identity": {
+    "examples": 2000,
+    "mean_nodes": 144.0,
+    "V1": {
+     "rows_unique_restricted": 0.9135,
+     "rows_unique_full_graph_in_example": 0.9933,
+     "rows_unique_full_graph_global": 0.9358,
+     "W_unique_restricted": 0.9794,
+     "W_unique_full_graph_in_example": 0.9897
+    },
+    "V2eq": {
+     "rows_unique_restricted": 0.9642,
+     "rows_unique_full_graph_in_example": 0.9994,
+     "rows_unique_full_graph_global": 0.9866,
+     "W_unique_restricted": 0.9909,
+     "W_unique_full_graph_in_example": 0.9994
+    }
+   }
+  },
+  "P5@64": {
+   "context_rows": [
+    64,
+    64,
+    64,
+    64
+   ],
+   "total_rows": [
+    75,
+    85,
+    125,
+    255
+   ],
+   "term_tokens": [
+    1515,
+    3787,
+    8932,
+    32543
+   ],
+   "hybrid_tokens": [
+    1654,
+    2911,
+    5876,
+    25408
+   ],
+   "share_total_rows_gt": {
+    "32": 1.0,
+    "64": 1.0
+   },
+   "share_term_tokens_gt": {
+    "1024": 0.8011,
+    "2048": 0.3142
+   },
+   "share_hybrid_tokens_gt": {
+    "1024": 0.972,
+    "2048": 0.2783
+   },
+   "ooc_term_distinct": [
+    59,
+    177,
+    337,
+    831
+   ],
+   "ooc_term_pairs": [
+    93,
+    287,
+    633,
+    1922
+   ],
+   "ooc_hybrid_distinct": [
+    44,
+    115,
+    238,
+    575
+   ],
+   "ooc_hybrid_pairs": [
+    75,
+    189,
+    397,
+    1131
+   ],
+   "share_ooc_term_zero": 0.005,
+   "share_ooc_hybrid_zero": 0.005,
+   "by_family": {
+    "print": {
+     "total_rows": [
+      75,
+      83,
+      125,
+      255
+     ],
+     "hybrid_tokens": [
+      1632,
+      2744,
+      5135,
+      14791
+     ],
+     "share_total_rows_gt_64": 1.0
+    },
+    "term": {
+     "total_rows": [
+      75,
+      85,
+      133,
+      241
+     ],
+     "hybrid_tokens": [
+      1779,
+      3687,
+      7865,
+      25408
+     ],
+     "share_total_rows_gt_64": 1.0
+    }
+   },
+   "leak": {
+    "n_rel": 0.5799,
+    "eqs_shown": 0.498,
+    "combined": 0.6072,
+    "combined_within_example": 0.5674,
+    "n_rel_within_example": 0.5295,
+    "combined_permuted_labels": 0.5563,
+    "combined_permuted_labels_within_example": 0.4956,
+    "n_rel_median_gold": 6.0,
+    "n_rel_median_distractor": 4.0
+   }
+  },
+  "P6@16": {
+   "context_rows": [
+    16,
+    16,
+    16,
+    16
+   ],
+   "total_rows": [
+    27,
+    37,
+    77,
+    207
+   ],
+   "term_tokens": [
+    952,
+    2788,
+    7470,
+    30413
+   ],
+   "hybrid_tokens": [
+    834,
+    1849,
+    4652,
+    23080
+   ],
+   "share_total_rows_gt": {
+    "32": 0.1383,
+    "64": 0.0203
+   },
+   "share_term_tokens_gt": {
+    "1024": 0.4551,
+    "2048": 0.172
+   },
+   "share_hybrid_tokens_gt": {
+    "1024": 0.334,
+    "2048": 0.0815
+   },
+   "ooc_term_distinct": [
+    86,
+    201,
+    360,
+    861
+   ],
+   "ooc_term_pairs": [
+    112,
+    320,
+    735,
+    2531
+   ],
+   "ooc_hybrid_distinct": [
+    53,
+    123,
+    254,
+    604
+   ],
+   "ooc_hybrid_pairs": [
+    68,
+    169,
+    413,
+    1425
+   ],
+   "share_ooc_term_zero": 0.0001,
+   "share_ooc_hybrid_zero": 0.0001,
+   "by_family": {
+    "print": {
+     "total_rows": [
+      27,
+      35,
+      77,
+      207
+     ],
+     "hybrid_tokens": [
+      817,
+      1693,
+      4021,
+      13899
+     ],
+     "share_total_rows_gt_64": 0.0189
+    },
+    "term": {
+     "total_rows": [
+      27,
+      37,
+      85,
+      193
+     ],
+     "hybrid_tokens": [
+      937,
+      2633,
+      6339,
+      23080
+     ],
+     "share_total_rows_gt_64": 0.0259
+    }
+   },
+   "leak": {
+    "n_rel": 0.8027,
+    "eqs_shown": 0.4999,
+    "combined": 0.8434,
+    "combined_within_example": 0.8812,
+    "n_rel_within_example": 0.8361,
+    "combined_permuted_labels": 0.5425,
+    "combined_permuted_labels_within_example": 0.4996,
+    "n_rel_median_gold": 3.0,
+    "n_rel_median_distractor": 1.0
+   }
+  },
+  "P6@32": {
+   "context_rows": [
+    32,
+    32,
+    32,
+    32
+   ],
+   "total_rows": [
+    43,
+    53,
+    93,
+    223
+   ],
+   "term_tokens": [
+    1145,
+    3126,
+    7991,
+    31282
+   ],
+   "hybrid_tokens": [
+    1105,
+    2215,
+    5107,
+    23996
+   ],
+   "share_total_rows_gt": {
+    "32": 1.0,
+    "64": 0.0485
+   },
+   "share_term_tokens_gt": {
+    "1024": 0.5643,
+    "2048": 0.2201
+   },
+   "share_hybrid_tokens_gt": {
+    "1024": 0.5738,
+    "2048": 0.121
+   },
+   "ooc_term_distinct": [
+    77,
+    194,
+    355,
+    850
+   ],
+   "ooc_term_pairs": [
+    104,
+    301,
+    687,
+    2226
+   ],
+   "ooc_hybrid_distinct": [
+    50,
+    122,
+    249,
+    591
+   ],
+   "ooc_hybrid_pairs": [
+    71,
+    178,
+    405,
+    1228
+   ],
+   "share_ooc_term_zero": 0.0015,
+   "share_ooc_hybrid_zero": 0.0015,
+   "by_family": {
+    "print": {
+     "total_rows": [
+      43,
+      51,
+      93,
+      223
+     ],
+     "hybrid_tokens": [
+      1085,
+      2045,
+      4388,
+      14234
+     ],
+     "share_total_rows_gt_64": 0.0475
+    },
+    "term": {
+     "total_rows": [
+      43,
+      53,
+      101,
+      209
+     ],
+     "hybrid_tokens": [
+      1210,
+      2997,
+      6717,
+      23996
+     ],
+     "share_total_rows_gt_64": 0.0524
+    }
+   },
+   "leak": {
+    "n_rel": 0.71,
+    "eqs_shown": 0.4989,
+    "combined": 0.7496,
+    "combined_within_example": 0.7414,
+    "n_rel_within_example": 0.7012,
+    "combined_permuted_labels": 0.541,
+    "combined_permuted_labels_within_example": 0.4985,
+    "n_rel_median_gold": 4.0,
+    "n_rel_median_distractor": 2.0
+   },
+   "identity": {
+    "examples": 2000,
+    "mean_nodes": 144.1,
+    "V1": {
+     "rows_unique_restricted": 0.9135,
+     "rows_unique_full_graph_in_example": 0.9933,
+     "rows_unique_full_graph_global": 0.9358,
+     "W_unique_restricted": 0.9794,
+     "W_unique_full_graph_in_example": 0.9897
+    },
+    "V2eq": {
+     "rows_unique_restricted": 0.9642,
+     "rows_unique_full_graph_in_example": 0.9994,
+     "rows_unique_full_graph_global": 0.9866,
+     "W_unique_restricted": 0.9909,
+     "W_unique_full_graph_in_example": 0.9994
+    }
+   }
+  },
+  "P6@64": {
+   "context_rows": [
+    64,
+    64,
+    64,
+    64
+   ],
+   "total_rows": [
+    75,
+    85,
+    125,
+    255
+   ],
+   "term_tokens": [
+    1518,
+    3829,
+    9269,
+    32543
+   ],
+   "hybrid_tokens": [
+    1655,
+    2943,
+    6138,
+    25408
+   ],
+   "share_total_rows_gt": {
+    "32": 1.0,
+    "64": 1.0
+   },
+   "share_term_tokens_gt": {
+    "1024": 0.8013,
+    "2048": 0.3161
+   },
+   "share_hybrid_tokens_gt": {
+    "1024": 0.972,
+    "2048": 0.2807
+   },
+   "ooc_term_distinct": [
+    59,
+    179,
+    345,
+    831
+   ],
+   "ooc_term_pairs": [
+    93,
+    289,
+    663,
+    2057
+   ],
+   "ooc_hybrid_distinct": [
+    44,
+    116,
+    247,
+    575
+   ],
+   "ooc_hybrid_pairs": [
+    75,
+    191,
+    426,
+    1351
+   ],
+   "share_ooc_term_zero": 0.0051,
+   "share_ooc_hybrid_zero": 0.0052,
+   "by_family": {
+    "print": {
+     "total_rows": [
+      75,
+      83,
+      125,
+      255
+     ],
+     "hybrid_tokens": [
+      1633,
+      2774,
+      5512,
+      16447
+     ],
+     "share_total_rows_gt_64": 1.0
+    },
+    "term": {
+     "total_rows": [
+      75,
+      85,
+      133,
+      241
+     ],
+     "hybrid_tokens": [
+      1780,
+      3723,
+      7871,
+      25408
+     ],
+     "share_total_rows_gt_64": 1.0
+    }
+   },
+   "leak": {
+    "n_rel": 0.58,
+    "eqs_shown": 0.498,
+    "combined": 0.6073,
+    "combined_within_example": 0.5682,
+    "n_rel_within_example": 0.5303,
+    "combined_permuted_labels": 0.5564,
+    "combined_permuted_labels_within_example": 0.4956,
+    "n_rel_median_gold": 6.0,
+    "n_rel_median_distractor": 4.0
+   }
+  },
+  "P5+32": {
+   "context_rows": [
+    353,
+    715,
+    1129,
+    2444
+   ],
+   "total_rows": [
+    365,
+    734,
+    1168,
+    2589
+   ],
+   "term_tokens": [
+    17124,
+    38145,
+    69237,
+    172058
+   ],
+   "hybrid_tokens": [
+    13304,
+    30627,
+    56387,
+    143876
+   ],
+   "share_total_rows_gt": {
+    "32": 1.0,
+    "64": 0.9997
+   },
+   "share_term_tokens_gt": {
+    "1024": 1.0,
+    "2048": 1.0
+   },
+   "share_hybrid_tokens_gt": {
+    "1024": 1.0,
+    "2048": 0.9998
+   },
+   "ooc_term_distinct": [
+    243,
+    326,
+    393,
+    531
+   ],
+   "ooc_term_pairs": [
+    624,
+    879,
+    1082,
+    1470
+   ],
+   "ooc_hybrid_distinct": [
+    156,
+    227,
+    303,
+    380
+   ],
+   "ooc_hybrid_pairs": [
+    340,
+    501,
+    717,
+    1060
+   ],
+   "share_ooc_term_zero": 0.0,
+   "share_ooc_hybrid_zero": 0.0,
+   "by_family": {
+    "print": {
+     "total_rows": [
+      363,
+      717,
+      1117,
+      2589
+     ],
+     "hybrid_tokens": [
+      13128,
+      29572,
+      52815,
+      137826
+     ],
+     "share_total_rows_gt_64": 0.9996
+    },
+    "term": {
+     "total_rows": [
+      377,
+      791,
+      1306,
+      2429
+     ],
+     "hybrid_tokens": [
+      14143,
+      35140,
+      67428,
+      143876
+     ],
+     "share_total_rows_gt_64": 1.0
+    }
+   },
+   "leak": {
+    "n_rel": 0.4816,
+    "eqs_shown": 0.5096,
+    "combined": 0.5836,
+    "combined_within_example": 0.6221,
+    "n_rel_within_example": 0.3895,
+    "combined_permuted_labels": 0.538,
+    "combined_permuted_labels_within_example": 0.499,
+    "n_rel_median_gold": 9.0,
+    "n_rel_median_distractor": 9.0
+   },
+   "identity": {
+    "examples": 2000,
+    "mean_nodes": 673.6,
+    "V1": {
+     "rows_unique_restricted": 0.9379,
+     "rows_unique_full_graph_in_example": 0.9735,
+     "rows_unique_full_graph_global": 0.9243,
+     "W_unique_restricted": 0.9744,
+     "W_unique_full_graph_in_example": 0.9853
+    },
+    "V2eq": {
+     "rows_unique_restricted": 0.9614,
+     "rows_unique_full_graph_in_example": 0.9869,
+     "rows_unique_full_graph_global": 0.9689,
+     "W_unique_restricted": 0.9905,
+     "W_unique_full_graph_in_example": 0.9973
+    }
+   }
+  },
+  "P6+32": {
+   "context_rows": [
+    353,
+    715,
+    1129,
+    2444
+   ],
+   "total_rows": [
+    365,
+    734,
+    1168,
+    2589
+   ],
+   "term_tokens": [
+    30219,
+    58863,
+    93768,
+    201567
+   ],
+   "hybrid_tokens": [
+    23434,
+    47879,
+    78045,
+    170726
+   ],
+   "share_total_rows_gt": {
+    "32": 1.0,
+    "64": 0.9997
+   },
+   "share_term_tokens_gt": {
+    "1024": 1.0,
+    "2048": 1.0
+   },
+   "share_hybrid_tokens_gt": {
+    "1024": 1.0,
+    "2048": 1.0
+   },
+   "ooc_term_distinct": [
+    408,
+    509,
+    603,
+    789
+   ],
+   "ooc_term_pairs": [
+    1350,
+    1858,
+    2216,
+    2734
+   ],
+   "ooc_hybrid_distinct": [
+    346,
+    448,
+    536,
+    720
+   ],
+   "ooc_hybrid_pairs": [
+    901,
+    1244,
+    1562,
+    2090
+   ],
+   "share_ooc_term_zero": 0.0,
+   "share_ooc_hybrid_zero": 0.0,
+   "by_family": {
+    "print": {
+     "total_rows": [
+      363,
+      717,
+      1117,
+      2589
+     ],
+     "hybrid_tokens": [
+      23105,
+      46306,
+      73870,
+      160772
+     ],
+     "share_total_rows_gt_64": 0.9996
+    },
+    "term": {
+     "total_rows": [
+      377,
+      791,
+      1306,
+      2429
+     ],
+     "hybrid_tokens": [
+      25211,
+      53621,
+      90995,
+      170726
+     ],
+     "share_total_rows_gt_64": 1.0
+    }
+   },
+   "leak": {
+    "n_rel": 0.489,
+    "eqs_shown": 0.5096,
+    "combined": 0.5682,
+    "combined_within_example": 0.602,
+    "n_rel_within_example": 0.4004,
+    "combined_permuted_labels": 0.5379,
+    "combined_permuted_labels_within_example": 0.4992,
+    "n_rel_median_gold": 9.0,
+    "n_rel_median_distractor": 9.0
+   },
+   "identity": {
+    "examples": 2000,
+    "mean_nodes": 822.8,
+    "V1": {
+     "rows_unique_restricted": 0.911,
+     "rows_unique_full_graph_in_example": 0.973,
+     "rows_unique_full_graph_global": 0.9254,
+     "W_unique_restricted": 0.9702,
+     "W_unique_full_graph_in_example": 0.9839
+    },
+    "V2eq": {
+     "rows_unique_restricted": 0.9698,
+     "rows_unique_full_graph_in_example": 0.9845,
+     "rows_unique_full_graph_global": 0.967,
+     "W_unique_restricted": 0.9913,
+     "W_unique_full_graph_in_example": 0.9973
+    }
+   }
+  }
+ },
+ "rule": {
+  "budgets": [
+   16,
+   32,
+   48,
+   64
+  ],
+  "families": {
+   "print": 16030,
+   "term": 3970
+  },
+  "D1_type_refs_D1_first": {
+   "print": {
+    "16": 0.9759,
+    "32": 0.9999,
+    "48": 1.0,
+    "64": 1.0
+   },
+   "print_D1_size": [
+    7,
+    12,
+    19,
+    33
+   ],
+   "term": {
+    "16": 0.9025,
+    "32": 0.9997,
+    "48": 1.0,
+    "64": 1.0
+   },
+   "term_D1_size": [
+    8,
+    16,
+    25,
+    42
+   ],
+   "answer_c_max": 16
+  },
+  "D1_view_refs_D1_first": {
+   "print": {
+    "16": 0.9955,
+    "32": 1.0,
+    "48": 1.0,
+    "64": 1.0
+   },
+   "print_D1_size": [
+    6,
+    10,
+    15,
+    25
+   ],
+   "term": {
+    "16": 0.9025,
+    "32": 0.9997,
+    "48": 1.0,
+    "64": 1.0
+   },
+   "term_D1_size": [
+    8,
+    16,
+    25,
+    42
+   ],
+   "answer_c_max": 16
+  },
+  "D1_type_refs_plain_order": {
+   "print": {
+    "16": 0.6409,
+    "32": 0.9047,
+    "48": 0.9708,
+    "64": 0.9921
+   },
+   "print_D1_size": [
+    13,
+    32,
+    61,
+    154
+   ],
+   "term": {
+    "16": 0.4801,
+    "32": 0.803,
+    "48": 0.9242,
+    "64": 0.9723
+   },
+   "term_D1_size": [
+    17,
+    43,
+    79,
+    153
+   ],
+   "answer_c_max": 48
+  }
+ }
+}

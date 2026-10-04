@@ -1,0 +1,44 @@
+# corpus v5e's Mathlib part (2026-10-04): the same pins, boundary and passes as
+# corpora/v5d-mathlibonly.toml, built with the v5e builder (`v5e/builder`). Phase A changes no Lean
+# code, so a build that hard-links v5d-mathlibonly's export, elab, merge, sources and ambient stages
+# reuses them, and only examples (premise rule v3), relations, render, text, database, validate and
+# roundtrip run again. Phase B moves every Lean stage key and rebuilds from export.
+#
+# The paths below are node1's. A build elsewhere rewrites [source].workspace and the [run] roots,
+# as the e2e harness does. `database_id` hashes the database's files and its boundary, never a path,
+# so the same inputs give the same id on any host.
+format = 1
+
+[corpus]
+name = "v5e-mathlibonly"
+
+[source]
+workspace = "/home/jiaming/scmd/v5d-ml/flt"
+package = "mathlib"
+expect_rev = "db584cd6d46c92f209a44c0f1c829460d327499d"
+expect_toolchain = "leanprover/lean4:v4.33.1"
+
+[select]
+modules = ["Mathlib.**"]
+expect_count = 8311
+
+[elab]
+modules = ["**"]
+
+[targets]
+kinds = ["theorem"]
+standard_axioms = ["propext", "Classical.choice", "Quot.sound"]
+on_sorry = "exclude"
+on_native_decide = "flag"
+
+[run]
+jobs = 20
+output_root = "/home/jiaming/scmd/v5e-ml/builds"
+release_root = "/home/jiaming/scmd/v5e-ml/releases"
+elab_weights = "/home/jiaming/scmd/v5e-ml/scmd-bench/config/elab-weights-v4.33.1.tsv"
+elab_heavy_jobs = 2
+elab_heavy_cap_gb = 24          # a mathlib module elaborates in under 2 GB on the compliance subset
+elab_light_cap_gb = 12
+elab_reserve_gb = 16
+slice = "scmdv5dml.slice"
+slice_cap_gb = 80
