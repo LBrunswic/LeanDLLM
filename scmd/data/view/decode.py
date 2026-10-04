@@ -5,21 +5,32 @@ A stream is ordinary ids (below `V`) and reference tokens `V + j`, `j` indexing 
 in dep-index order, `scmd.data.shard`). A reference token is written back as Lean text that names its
 constant from wherever it stands, chosen from the decoded text before it and nothing else. The
 harness sees what the model emitted, never the database span the token came from:
-- after `x.`, where an expression ends and a dot follows (`h.symm`, `(f x).map`, `Nat.succ_le.mp`),
-  it is the constant's last name component. That is field notation, and the component is the field
-  the source wrote. The one exception is a numeric projection: `h.1` is written back `h.left`, which
-  is the same projection;
+- in FIELD POSITION, a `.` written directly after the end of a term (`h.symm`, `(f x).map`,
+  `Nat.succ_le.mp`, `x⁻¹.val`, `⌊x⌋.natAbs`), it is the constant's last name component. That is
+  field notation, and the component is the field the source wrote. The one exception is a numeric
+  projection: `h.1` is written back `h.left`, which is the same projection;
 - anywhere else, it is `_root_.` and the full name. `_root_` resolves the name from the root
   namespace, so an `open` or the row's own namespace cannot capture it: inside `namespace
   CategoryTheory`, a bare `Functor.map` means `CategoryTheory.Functor.map`. A private constant of the
   row's module is written by its user name, which `_root_` also resolves (Lean's `resolveExact`).
   A leading dot (`.mk`) is a span that includes its dot, so it gets the full name too.
 
+WHAT FIELD POSITION IS. Lean's field notation is the trailing parser `proj`: `checkNoWsBefore "."`,
+then the field, a dot written with no space after ANY complete term. So what decides is not the
+character before the dot but the TOKEN that character ends, and whether that token can end a term:
+`token_before_dot` reads it back and names its class, and `FIELD_CLASSES` are the classes that end a
+term. The rule used to be a character test (an identifier character, or one of `)]}⟩»›·`), and it
+missed every postfix notation: `x₁⁻¹.val` decoded as `x₁⁻¹._root_.Units.val`, which Lean rejects
+("Invalid field `_root_`"). That was 127 pointers in 102 rows of the v5d-mathlibonly dev view, after
+`⁻¹ ᶜ ⟯ ᵀ ᗮ ✶ ⦌ ⌋ ⁆ † ⁿ ∞ ‖ ⁰ ₊`, and the gold oracle rejected all 102 rows in Lean (VIEW-01, the
+2026-10-03 review).
+
 The text between reference tokens is decoded as ONE codec string with the names in place, as
 `scmd.tok.render.render_proof` does. Decoding piecewise would break the layout around every name.
 """
 from __future__ import annotations
 
+import unicodedata
 from dataclasses import dataclass
 from typing import Callable, Sequence
 
@@ -28,10 +39,87 @@ from scmd.tok.render import DROPPED, PointerError, split_at_eos
 
 NameParts = Sequence[tuple[str, object]]
 
-#: Characters an expression can end with, besides an identifier character: a closing bracket, the
-#: end of an escaped name (`«x»`) or of an assumption (`‹h›`), and the anonymous function's `·`
-#: (`(·.toZero)`).
-_CLOSERS = frozenset(")]}⟩»›·")
+#: The classes of the token before a dot after which a name is a FIELD (`token_before_dot`). Each is
+#: a token that can end a term, so Lean's `proj` reads the dot written right after it:
+#: - `identifier`: a name (`h.symm`, `Nat.succ_le.mp`, `«x».f`). It also covers what ends with an
+#:   identifier character without being a name: a character literal's closing `'` (`'a'.toNat`) and
+#:   the factorial `n !`;
+#: - `numeral`: a numeric projection or literal (`h.1.le`);
+#: - `closer`: a closing bracket of any kind, which Unicode files as close punctuation (`) ] } ⟩ ⟧ ⦄
+#:   ⌋ ⌉ ⁆ ⦌ ⟯`) or as a final quote (the `›` of `‹h›`); and the two it files as other punctuation,
+#:   the norm's `‖` (`‖x‖.f`) and a string literal's `"`;
+#: - `postfix`: a postfix or nullary notation (`x⁻¹.val`, `sᶜ.Finite`, `Aᵀ.f`, `R⁰.f`, `𝓕₊.f`,
+#:   `↑ⁿ.symm`, `Kᗮ.f`, `M✶.E`, `f†.f`, `∞.toReal`): a run of `_is_postfix_glyph` characters;
+#: - `placeholder`: the anonymous function's `·` (`(·.toZero)`);
+#: - `pipeline`: `e |>.f`, which is field syntax by itself.
+#: The classes that are not: `space` (the dot follows whitespace or begins the text: a tactic bullet,
+#: or a leading dot, whose span includes its dot), `range` (`..`: in `∫ x in 0..π` the name after it
+#: is a term, and written as a field it read `pi`, which Lean resolved to `Set.pi`), and `other` (an
+#: opening bracket, an operator, a separator: no term ends there).
+FIELD_CLASSES: frozenset[str] = frozenset({"identifier", "numeral", "closer", "postfix", "placeholder",
+                                           "pipeline"})
+
+#: The closers Unicode files as neither close punctuation (`Pe`) nor a final quote (`Pf`).
+_OTHER_CLOSERS = frozenset('‖"')
+
+#: The glyphs that end a postfix or nullary notation and are no superscript, subscript or modifier
+#: letter (`_is_postfix_glyph`), each one met in Mathlib: the orthogonal complement `Kᗮ` (a Canadian
+#: syllabic), the matroid dual `M✶`, the adjoint `f†`, and `∞`, a whole term by itself.
+_POSTFIX_SYMBOLS = frozenset("ᗮ✶†∞")
+
+
+def _idrest(c: str) -> bool:
+    from scmd.data.vendor.scmdb_reader import _idrest as idrest
+    return idrest(c)
+
+
+def _is_postfix_glyph(c: str) -> bool:
+    """A character a postfix or nullary notation token is written with: a superscript (`⁻¹`, `⁰`,
+    `ⁿ`), a subscript (`₊`), a modifier letter (`ᶜ`, `ᵀ`, `ᴴ`, `ˣ`, `ᵒᵖ`), or one of
+    `_POSTFIX_SYMBOLS`, but never an identifier character: `₀`…`₉` and `ₐ`… are part of a name."""
+    if _idrest(c):
+        return False
+    return c in _POSTFIX_SYMBOLS or unicodedata.name(c, "").startswith(
+        ("SUPERSCRIPT", "SUBSCRIPT", "MODIFIER LETTER"))
+
+
+def token_before_dot(prev: str) -> tuple[str, str]:
+    """`(class, token)` of the token decoded text `prev` ends with, before its final `.`; the class
+    is one of `FIELD_CLASSES`, `space`, `range` or `other`, and `("none", "")` means `prev` does not
+    end with a dot.
+
+    One token is read backwards from the dot: a run of identifier characters (`numeral` when it is
+    ASCII digits only) or an escaped name `«…»`; one closing character; a run of postfix glyphs; the
+    `·`; `|>`; a second dot; whitespace. The token is returned for the record; its class decides."""
+    end = len(prev) - 1
+    if end < 0 or prev[end] != ".":
+        return "none", ""
+    if end == 0 or prev[end - 1].isspace():
+        return "space", ""
+    c = prev[end - 1]
+    if c == ".":
+        return "range", ".."
+    if prev.endswith("|>", 0, end):
+        return "pipeline", "|>"
+    if c == "»":
+        a = prev.rfind("«", 0, end - 1)
+        return "identifier", prev[a:end] if a >= 0 else c
+    if _idrest(c):
+        a = end - 1
+        while a > 0 and _idrest(prev[a - 1]):
+            a -= 1
+        tok = prev[a:end]
+        return ("numeral" if tok.isascii() and tok.isdigit() else "identifier"), tok
+    if c in _OTHER_CLOSERS or unicodedata.category(c) in ("Pe", "Pf"):
+        return "closer", c
+    if c == "·":
+        return "placeholder", c
+    if _is_postfix_glyph(c):
+        a = end - 1
+        while a > 0 and _is_postfix_glyph(prev[a - 1]):
+            a -= 1
+        return "postfix", prev[a:end]
+    return "other", c
 
 
 def display(parts: NameParts) -> str:
@@ -47,17 +135,13 @@ def user_parts(parts: NameParts) -> tuple:
 
 
 def is_field_position(prev: str) -> bool:
-    """Whether a name written after decoded text `prev` is a field: `prev` ends with a dot right
-    after the end of an expression (an identifier character or one of `_CLOSERS`), or with the
-    pipeline's field syntax `e |>.f`. A second dot is not one: in `∫ x in 0..π` the name after the
-    range token `..` is a term, and written as a field it read `pi`, which Lean resolved to `Set.pi`
-    (the compliance subset's `Chebyshev.integral_measureT_eq_integral_cos`). Measured on that
-    subset's view: `|>.` is 23 field tokens and `(·.f)` 20, and a rule without them wrote
+    """Whether a name written after decoded text `prev` is a field: `prev` ends with a dot written
+    right after a token that ends a term, or with the pipeline's `|>.` (`token_before_dot`'s class
+    is in `FIELD_CLASSES`). A second dot is not one: in `∫ x in 0..π` the name after the range token
+    `..` is a term (the compliance subset's `Chebyshev.integral_measureT_eq_integral_cos`). Measured
+    on that subset's view: `|>.` is 23 field tokens and `(·.f)` 20, and a rule without them wrote
     `|>._root_.Iff.mpr`."""
-    from scmd.data.vendor.scmdb_reader import _idrest
-    if len(prev) < 2 or prev[-1] != ".":
-        return False
-    return _idrest(prev[-2]) or prev[-2] in _CLOSERS or prev.endswith("|>.")
+    return token_before_dot(prev)[0] in FIELD_CLASSES
 
 
 def render_pointer(parts: NameParts, prev: str) -> str:
