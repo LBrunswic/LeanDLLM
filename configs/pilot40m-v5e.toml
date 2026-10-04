@@ -1,0 +1,72 @@
+# pilot-40M on corpus v5e — the shared base of the first v5e pilot's three D7 arms (the corpus v5e
+# plan, Phase 6). Model tier `pilot_v5e` (`scmd.model.scmd.PILOT_V5E`): PILOT's width and depth,
+# V = V_tok + N_core, Lt 256, k_max 128, H 512 index tokens, 10 roles, late anchoring.
+#
+# THE ARMS. `pilot40m-v5e-none.toml`, `-leancore.toml` and `-top100.toml` include this file and set
+# `run.tier` and `run.model_tier` and nothing else; their model tiers differ in `n_core` alone. So
+# the three are one experiment with one varying axis — D7's named core — as `[S43f]` pre-registers
+# it (3 arms x 2 seeds x 100 epochs; the seed is the top-level `seed`, set per launch).
+#
+# WHAT IS A PLACEHOLDER, AND WHAT REFUSES IT. Four values cannot be known before the v5e view and
+# cst2k exist. Each is written so that no run can start on it by accident:
+#   * `data.shard` names the view the Phase 5 build will write; until it exists,
+#     `ShardSource.from_host` refuses.
+#   * `data.n_examples` is a STAND-IN, not a count. `run.py` re-derives the trainable count from the
+#     shard's split and refuses a mismatch, so the real number must be entered here before a launch.
+#   * `data.tokenizer = "cst2k"` is not a registered artifact until cst2k is fitted and certified,
+#     and the tier's V_tok = 2,048 is cst2k's pre-registered default (2,560 if its base exceeds 1,536
+#     rows); `check_shard_vocab_contract` compares the two at run start.
+#   * no host's `gpu.tiers_allowed` names a v5e tier yet; `check_host_allows` refuses until the
+#     launch commit adds them (the plan's "new tier strings in the host files").
+# The v5e data path itself — `_from_view_v5e`, `data.view_id` against the manifest, `slot_handle`
+# and `premise_role` in the batch, K-bucketing over {16, 32, 64, 128} — is the Phase 6 pipeline's.
+
+include = "base.toml"
+
+[run]
+arm = "scmd"
+tier = "pilot40m-v5e"
+model_tier = "pilot_v5e"
+device = "auto"
+require_cuda = true
+epochs = 100
+
+[data]
+source = "shards"
+shard = "corpus_v5e_ml_view"
+tokenizer = "cst2k"
+# STAND-IN (see above). Large enough that the 2,000-step warmup fits inside the schedule, which is
+# all `RunSpec.check` asks of it; nothing else reads it before `run.py` refuses it.
+n_examples = 150000
+split = "file,temporal,novel_premises"
+
+[optim]
+# The plan's split for the six-card launch: micro 8 x accumulation 8 = 64, the pilot's effective
+# batch, sized for the 16 GB cards. The encoder reads Lt + K·Lp = 256 + 128·80 = 10,496 keys at
+# the largest K bucket, twice the pilot's 5,248, so micro 8 is UNMEASURED here: the smoke ladder's
+# throughput-and-VRAM probe per K bucket is what confirms or moves it.
+micro_batch = 8
+accum_steps = 8
+peak_lr = 3e-4
+floor_lr = 3e-5
+warmup_steps = 2000
+
+[precision]
+autocast = "bf16"
+
+[perf]
+compile_model = true
+flex_cross_attention = true
+
+[hardware]
+# Empty: the arms run on a mix of RTX 5080s, the ws-rtx4090 and node1 (the plan's placement), so no
+# single peak is the right MFU denominator and the record must say so rather than pick one.
+gpu_name = ""
+
+[ckpt]
+# One per epoch. `[S43f]` reads epochs 16, 50 and 100: `pin_first = 16` keeps the first sixteen
+# and `retain` the last; keeping epoch 50 needs the launch's checkpoint policy, which is not this
+# file's to invent.
+every_steps = 0
+retain = 16
+pin_first = 16

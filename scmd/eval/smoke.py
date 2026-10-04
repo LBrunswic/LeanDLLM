@@ -101,9 +101,13 @@ def tier_key(cfg: Any) -> tuple:
     then keep passing on a key that no longer matches the one inference uses, which is precisely the
     state the 2026-08-22 collision was found in. The test now imports this.
     """
-    return (cfg.vocab_size, cfg.d, cfg.n_enc, cfg.n_dec, max(cfg.lt, cfg.lp), cfg.ly,
-            cfg.encoder_kind != "set", cfg.sig_vocab if cfg.sig_bag else 0,
-            2 * cfg.d if cfg.dual_key else cfg.d)
+    # The first component is the TIED TABLE'S ROW COUNT, which is what `tier_of_checkpoint` reads off
+    # `encoder.emb.weight`: `vocab_size` for every pre-v5e tier, and `V_tok + n_core` for a corpus
+    # v5e arm — the three D7 arms share `vocab_size` and differ in their core rows alone, so keying
+    # on `vocab_size` would make them collide (and miss every core arm's real weights).
+    return (cfg.vocab_size + getattr(cfg, "n_core", 0), cfg.d, cfg.n_enc, cfg.n_dec,
+            max(cfg.lt, cfg.lp), cfg.ly, cfg.encoder_kind != "set",
+            cfg.sig_vocab if cfg.sig_bag else 0, 2 * cfg.d if cfg.dual_key else cfg.d)
 
 
 def tier_of_checkpoint(tensors: Any) -> str | None:

@@ -611,6 +611,43 @@ PILOT_K32: Final[ScmdConfig] = replace(PILOT, k_max=32)
 #: the tier is recoverable from its own weights like every other.
 PILOT_V5: Final[ScmdConfig] = replace(PILOT, k_max=32, lt=384, ly=1024)
 
+#: ══ corpus v5e (Phase 6): the first v5e pilot and its three D7 arms ════════════════════════════
+#:
+#: THE GEOMETRY, AS THE v5e PLAN STATES IT: `V = V_tok + N_core`, `Lt` 256, `k_max` 128, `H` 512,
+#: 10 roles, late anchoring — at `PILOT`'s width and depth, so a v5e arm differs from the pilot in
+#: what an EXAMPLE is and not in what the model is. `Ly` (384) and `Lp` (80) are `PILOT`'s: the plan
+#: does not move them, and cst2k's stream-length census, which may, does not exist yet.
+#:
+#: THREE PLACEHOLDERS, NAMED SO THEY CANNOT BE MISTAKEN FOR MEASUREMENTS. Each one moves the tied
+#: table's row count when it is replaced, so a checkpoint trained on a placeholder can never load
+#: into the corrected tier — which is the point of a placeholder that is honest about itself.
+#:   * `V5E_V_TOK` — cst2k's pre-registered V rule is 2,048, or 2,560 if its base exceeds 1,536
+#:     rows; the fit decides. 2,048 until then.
+#:   * `V5E_LEAN_CORE_N_CORE_PLACEHOLDER` — the Lean-core list is committed later under
+#:     `config/views/cores/lean_core.json`; 256 stands in for its length.
+#:   * `n_roles = 10` is the plan's count and is the ROLE TABLE's size: `ROLE_PAD`, `ROLE_TARGET` and
+#:     EIGHT slot row kinds (`scmd.model.encoder`). A view with more kinds needs a larger table.
+#:
+#: The three arms differ in `n_core` ALONE (`vocab_size` is the tokenizer's in all three), so the
+#: D7 comparison varies the named core and nothing else; their exchangeable pointer mass at
+#: `k_max = 128` is `128 / (V_out + 128)`: 0.0588 (none), 0.0562 (top100), 0.0526 (placeholder
+#: Lean core). R9's band is `[0.5, 2.0]` times each arm's OWN figure.
+V5E_V_TOK: Final[int] = 2048
+V5E_TOP100_N_CORE: Final[int] = 100
+V5E_LEAN_CORE_N_CORE_PLACEHOLDER: Final[int] = 256
+PILOT_V5E: Final[ScmdConfig] = replace(PILOT, vocab_size=V5E_V_TOK, lt=256, k_max=128,
+                                       index_pool=512, n_roles=10, anchor="late")
+PILOT_V5E_LEANCORE: Final[ScmdConfig] = replace(PILOT_V5E,
+                                                n_core=V5E_LEAN_CORE_N_CORE_PLACEHOLDER)
+PILOT_V5E_TOP100: Final[ScmdConfig] = replace(PILOT_V5E, n_core=V5E_TOP100_N_CORE)
+#: The smoke rungs: `PILOT_V5E`'s whole data contract (`V`, `Lt`, `Ly`, `Lp`, `k_max`, `H`, roles,
+#: anchoring) at `MICRO`'s and `SMALL`'s width and depth, so `micro-v5e` and `tiny-v5e` read the
+#: same view the pilot reads. `n_core = 0`: a smoke test of the `none` arm's path.
+MICRO_V5E: Final[ScmdConfig] = replace(PILOT_V5E, d=MICRO.d, h=MICRO.h, n_enc=MICRO.n_enc,
+                                       n_dec=MICRO.n_dec)
+SMALL_V5E: Final[ScmdConfig] = replace(PILOT_V5E, d=SMALL.d, h=SMALL.h, n_enc=SMALL.n_enc,
+                                       n_dec=SMALL.n_dec)
+
 TIERS: Final[Mapping[str, ScmdConfig]] = {"pilot": PILOT, "main": MAIN, "micro": MICRO,
                                           "small": SMALL, "perm": PERM,
                                           "micro_l5": MICRO_L5, "micro_l14": MICRO_L14,
@@ -622,7 +659,11 @@ TIERS: Final[Mapping[str, ScmdConfig]] = {"pilot": PILOT, "main": MAIN, "micro":
                                           "pilot_sig": PILOT_SIG, "micro_sig": MICRO_SIG,
                                           "pilot_gnnsig": PILOT_GNNSIG,
                                           "micro_gnnsig": MICRO_GNNSIG,
-                                          "small_gnn": SMALL_GNN, "perm_gnn": PERM_GNN}
+                                          "small_gnn": SMALL_GNN, "perm_gnn": PERM_GNN,
+                                          "pilot_v5e": PILOT_V5E,
+                                          "pilot_v5e_leancore": PILOT_V5E_LEANCORE,
+                                          "pilot_v5e_top100": PILOT_V5E_TOP100,
+                                          "micro_v5e": MICRO_V5E, "small_v5e": SMALL_V5E}
 
 
 class Scmd(nn.Module):
@@ -1181,6 +1222,6 @@ def compile_model(model: Scmd, *, mode: str = "default") -> Scmd:
     return model
 
 
-__all__ = ["COMPILE_MODES", "MAIN", "MICRO_DUAL", "PERM", "PILOT", "PILOT_DUAL", "SMALL",
-           "TIERS", "Encoded", "Scmd",
-           "ScmdConfig", "build", "compile_model"]
+__all__ = ["COMPILE_MODES", "MAIN", "MICRO_DUAL", "MICRO_V5E", "PERM", "PILOT", "PILOT_DUAL",
+           "PILOT_V5E", "PILOT_V5E_LEANCORE", "PILOT_V5E_TOP100", "SMALL", "SMALL_V5E", "TIERS",
+           "Encoded", "Scmd", "ScmdConfig", "build", "compile_model"]

@@ -875,7 +875,10 @@ def _built_for_throughput(tier: str, args: argparse.Namespace) -> Any:
 #: Each tier's SHIPPED micro-batch — `configs/{pilot40m,main150m}.toml` `[optim].micro_batch`, except
 #: that the pilot's `[S9]`/`[S16]` rows were taken at the ladder's 32 and derive from 32. A tier
 #: absent here keeps `throughput()`'s free ladder.
-PINNED_BATCH: dict[str, tuple[int, ...]] = {"pilot": (32,), "main": (8,)}
+PINNED_BATCH: dict[str, tuple[int, ...]] = {"pilot": (32,), "main": (8,),
+                                             # corpus v5e: `configs/pilot40m-v5e.toml` ships 8 x 8.
+                                             "pilot_v5e": (8,), "pilot_v5e_leancore": (8,),
+                                             "pilot_v5e_top100": (8,)}
 
 
 def _batch_ladder(tier: str, args: argparse.Namespace) -> dict[str, tuple[int, ...]]:

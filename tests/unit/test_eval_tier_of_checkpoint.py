@@ -31,7 +31,8 @@ class _T:
 def _weights(cfg) -> dict[str, _T]:
     """The subset of a real checkpoint's keys the inference looks at, at `cfg`'s geometry."""
     t: dict[str, _T] = {
-        "model/encoder.emb.weight": _T(cfg.vocab_size, cfg.d),
+        # The tied table: `V_tok + n_core` rows (a corpus v5e arm's core rows follow the tokenizer's).
+        "model/encoder.emb.weight": _T(cfg.vocab_size + cfg.n_core, cfg.d),
         "model/encoder.pos_enc.weight": _T(max(cfg.lt, cfg.lp), cfg.d),
         "model/pos_dec.weight": _T(cfg.ly, cfg.d),
     }
@@ -60,7 +61,7 @@ def _weights(cfg) -> dict[str, _T]:
     # counts, same positional tables, no refiner, no bag), so this is the only thing on the bytes
     # that tells them apart, and a stub that omitted it would make the registry collide again.
     t["model/ptr.ptr_k.weight"] = _T(cfg.d, 2 * cfg.d if cfg.dual_key else cfg.d)
-    t["ema/encoder.emb.weight"] = _T(cfg.vocab_size, cfg.d)   # must be ignored: not `model/`
+    t["ema/encoder.emb.weight"] = _T(cfg.vocab_size + cfg.n_core, cfg.d)   # ignored: not `model/`
     return t
 
 
