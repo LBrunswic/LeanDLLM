@@ -36,10 +36,13 @@ def scmd_bench_commit(scmd_bench: str | Path) -> str:
 def rowcheck(requests: Sequence[dict], *, scmd_bench: str | Path, spec: str | Path, jobs: int = 4,
              cap_gb: int | None = None, heavy_cap_gb: int | None = None, slice_cap_gb: int | None = None,
              reserve_gb: int = 12, python: str | None = None,
-             timeout_s: float | None = None) -> tuple[list[dict], dict[str, Any]]:
+             timeout_s: float | None = None,
+             slice_name: str | None = None) -> tuple[list[dict], dict[str, Any]]:
     """Every request's `scmdb rowcheck` result, in request order, and the run's summary (with the
     checkout's commit and the spec it ran under). A cap left None is the spec's own elab cap, so a
-    module that needed the heavy cap to build gets it here too."""
+    module that needed the heavy cap to build gets it here too. `slice_name` names the user slice
+    every worker joins (scmd-bench's default, `scmdoracle.slice`, when None), so a caller can read
+    its workers' CPU from that slice's own cgroup."""
     scmd_bench = Path(scmd_bench)
     if not (scmd_bench / "scmdb" / "rowcheck.py").exists():
         raise OracleError(f"{scmd_bench}: no scmdb/rowcheck.py (an scmd-bench checkout with the oracle)")
@@ -50,7 +53,8 @@ def rowcheck(requests: Sequence[dict], *, scmd_bench: str | Path, spec: str | Pa
         req.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in requests), encoding="utf-8")
         argv = [python or sys.executable, "-m", "scmdb", "rowcheck", str(Path(spec).resolve()),
                 "--requests", str(req), "--out", str(out), "--jobs", str(jobs), "--reserve-gb", str(reserve_gb)]
-        for flag, v in (("--cap-gb", cap_gb), ("--heavy-cap-gb", heavy_cap_gb), ("--slice-cap-gb", slice_cap_gb)):
+        for flag, v in (("--cap-gb", cap_gb), ("--heavy-cap-gb", heavy_cap_gb), ("--slice-cap-gb", slice_cap_gb),
+                        ("--slice", slice_name)):
             if v is not None:
                 argv += [flag, str(v)]
         p = subprocess.run(argv, cwd=str(scmd_bench), env=env, capture_output=True, text=True,
