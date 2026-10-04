@@ -48,3 +48,20 @@ refusal under an ablation.
   `K_CHOICES`. `schemas.py` now says so beside the constants.
 
 Tests: `tests/unit/test_schemas_v5e.py`, 6 cases.
+
+## 3. The consumers that read "the pointer offset" (model note §7)
+
+| consumer | before | now |
+|---|---|---|
+| `SyntheticSource` | tokens in `[8, V_tok)`, pointers at `V_tok + j`, no handles or roles | tokens in `[8, V_out)`, pointers at `V_out + j`; a v5e tier gets handles (distinct, each slot opening with its own), a quarter of target and slot positions as index tokens, and roles, drawn after every pre-v5e draw |
+| `flops_per_example` | output head `2·d·V_tok·Ly` | `2·d·V_out·Ly`: a core arm's core rows are scored at every position |
+| `negate.probe_batch` (P17) | not ported: no handles, so a v5e model refused it | ported: `V_out`, handles and roles; `_logits` passes the two channels; `output_delta` splits vocabulary and pointer blocks at `V_out` |
+| `InLoopEval`'s t = 1 pointer metrics | `_add_ptr_t1(…, model.cfg.vocab_size)` | `output_vocab(model.cfg)` |
+
+At `n_core = 0` and `index_pool = 0` every one reduces to its old self. The pre-v5e
+`SyntheticSource` and `probe_batch` batches are pinned bit for bit against digests taken with
+`2f565a7`'s code for `small`, `perm` and `pilot`. The late-anchoring `bmm` (about 1.3 GFLOP forward
+per pilot example, by the model note) is a gather written as a matmul, and the hand count still
+leaves it out, so a v5e MFU is a slight undercount rather than an overcount.
+
+Tests: `tests/unit/test_train_v5e_vout.py`, 12 cases.

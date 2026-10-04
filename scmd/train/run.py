@@ -266,8 +266,12 @@ class FlopCount:
     #: `4·Ly·(Lt + K·Lp)·d·n_dec` — every proof position attends to every premise token, which is
     #: §5.3's "the only route to the right slot is through the type", priced.
     dec_cross_attn: float
-    #: Tied vocab logits `2·d·V·Ly`, `PointerHead`'s three `d×d` (`ptr_q`/`ptr_in` at `Ly`, `ptr_k`
-    #: at `K`) and the bilinear `2·Ly·K·d`.
+    #: Tied vocab logits `2·d·V_out·Ly`, `PointerHead`'s three `d×d` (`ptr_q`/`ptr_in` at `Ly`,
+    #: `ptr_k` at `K`) and the bilinear `2·Ly·K·d`. `V_out = V_tok + n_core` (corpus v5e): a D7
+    #: core arm's core constants are rows of the tied table, scored at every position like any
+    #: token, and `vocab_size` alone undercounted that arm by `2·d·n_core·Ly`. Equal to
+    #: `vocab_size` for every pre-v5e tier. (Late anchoring's one-hot `bmm`, ~1.3 GFLOP forward
+    #: per pilot example by the model note, is a gather written as a matmul and is not counted.)
     out_head: float
     backward_multiple: float = 2.0
 
@@ -295,7 +299,7 @@ def flops_per_example(cfg: Any, *, backward_multiple: float = 2.0) -> FlopCount:
     lt, ly, lp, k = int(cfg.lt), int(cfg.ly), int(cfg.lp), int(cfg.k_max)
     mem = lt + k * lp
     n_enc, n_dec = int(cfg.n_enc), int(cfg.n_dec)
-    v = int(cfg.vocab_size)
+    v = int(cfg.vocab_size) + int(getattr(cfg, "n_core", 0))        # `heads.output_vocab`: V_out
     return FlopCount(
         enc_proj=2.0 * 12 * dd * mem * n_enc,
         enc_attn=4.0 * d * (lt * lt + k * lp * lp) * n_enc,
@@ -858,6 +862,11 @@ class SyntheticSource:
     Determinism is per EXAMPLE INDEX, not per call: `IndexStream` hands out a permutation, so a
     generator seeded once per batch would make example 7 depend on which batch it landed in, and the
     bitwise-resume property S11 paid for would stop being testable through this source.
+
+    corpus v5e: the written vocabulary is `[0, V_out)` and pointers start at `V_out` (a D7 core
+    arm's core rows are tokens), and a v5e tier's examples carry the slot format its model refuses
+    to run without (`_v5e`). Both reduce to the pre-v5e draw, bit for bit, at `n_core = 0` and
+    `index_pool = 0` (`tests/unit/test_train_v5e_vout.py`).
     """
 
     def __init__(self, model_cfg: Any, *, n_examples: int, seed: int = 0,
@@ -874,32 +883,73 @@ class SyntheticSource:
     def _example(self, i: int) -> dict[str, Any]:
         import torch
 
+        from scmd.model.heads import output_vocab
+
         c = self.cfg
+        # `V_out`: the written vocabulary, tokens then a D7 core arm's core rows, and so the first
+        # pointer id (corpus v5e). `vocab_size` for every pre-v5e tier, so every pre-v5e draw below
+        # is the same draw bit for bit.
+        v = output_vocab(c)
         g = torch.Generator().manual_seed((self.seed * 1_000_003 + int(i)) & 0x7FFF_FFFF)
         k = int(torch.randint(1, c.k_max + 1, (1,), generator=g).item())
         n_t = int(torch.randint(c.lt // 2, c.lt + 1, (1,), generator=g).item())
         n_y = int(torch.randint(c.ly // 2, c.ly + 1, (1,), generator=g).item())
         target = torch.zeros(c.lt, dtype=torch.long)
-        target[:n_t] = torch.randint(8, c.vocab_size, (n_t,), generator=g)
+        target[:n_t] = torch.randint(8, v, (n_t,), generator=g)
         tmask = torch.zeros(c.lt, dtype=torch.bool)
         tmask[:n_t] = True
         proof = torch.zeros(c.ly, dtype=torch.long)
-        proof[:n_y] = torch.randint(8, c.vocab_size, (n_y,), generator=g)
-        # ~8% of proof positions are POINTERS (`V + j`, j < k). Without them the pointer half of the
-        # output space never receives a gradient and a smoke run would train a model that cannot
-        # express the one thing §5.3 is about.
+        proof[:n_y] = torch.randint(8, v, (n_y,), generator=g)
+        # ~8% of proof positions are POINTERS (`V_out + j`, j < k). Without them the pointer half of
+        # the output space never receives a gradient and a smoke run would train a model that
+        # cannot express the one thing §5.3 is about.
         ptr = torch.rand(n_y, generator=g) < 0.08
-        proof[:n_y][ptr] = c.vocab_size + torch.randint(0, k, (int(ptr.sum()),), generator=g)
+        proof[:n_y][ptr] = v + torch.randint(0, k, (int(ptr.sum()),), generator=g)
         prem = torch.zeros(c.k_max, c.lp, dtype=torch.long)
         plen = torch.zeros(c.k_max, dtype=torch.long)
         pmask = torch.zeros(c.k_max, dtype=torch.bool)
+        lens = []
         for s in range(k):
             n_p = int(torch.randint(max(1, c.lp // 4), c.lp + 1, (1,), generator=g).item())
-            prem[s, :n_p] = torch.randint(8, c.vocab_size, (n_p,), generator=g)
+            prem[s, :n_p] = torch.randint(8, v, (n_p,), generator=g)
             plen[s] = n_p
             pmask[s] = True
-        return {"target": target, "target_mask": tmask, "proof": proof, "premise": prem,
-                "premise_len": plen, "premise_mask": pmask}
+            lens.append(n_p)
+        out = {"target": target, "target_mask": tmask, "proof": proof, "premise": prem,
+               "premise_len": plen, "premise_mask": pmask}
+        if getattr(c, "index_pool", 0):
+            out.update(self._v5e(g, k, n_t, lens, target, prem))
+        return out
+
+    def _v5e(self, g: Any, k: int, n_t: int, lens: Sequence[int], target: Any,
+             prem: Any) -> dict[str, Any]:
+        """corpus v5e's slot format, synthetically (the model's contract, `doc/v5e-model-2026-10-04.md`
+        §7), drawn AFTER every pre-v5e draw so a pre-v5e batch is untouched: `k` distinct handles out
+        of `H`, each slot's view opening with its own; a quarter of the target's and of every view's
+        other positions an index token (a handle drawn from `[0, H)`: anchored when a slot carries
+        it, unanchored otherwise, as the view writes constants it does not show); and, with a role
+        table, each real slot's row kind. A v5e model refuses a batch without them."""
+        import torch
+
+        from scmd.model.encoder import ROLE_FIRST_KIND, ROLE_PAD
+
+        c = self.cfg
+        h, base = int(c.index_pool), int(c.index_base)
+        handles = torch.randperm(h, generator=g)[:k]
+        slot_handle = torch.full((c.k_max,), -1, dtype=torch.long)
+        slot_handle[:k] = handles
+        sel = torch.rand(n_t, generator=g) < 0.25
+        target[:n_t][sel] = base + torch.randint(0, h, (int(sel.sum()),), generator=g)
+        for s, n_p in enumerate(lens):
+            sel = torch.rand(n_p, generator=g) < 0.25
+            prem[s, :n_p][sel] = base + torch.randint(0, h, (int(sel.sum()),), generator=g)
+            prem[s, 0] = base + handles[s]
+        out = {"slot_handle": slot_handle}
+        if getattr(c, "n_roles", 0):
+            role = torch.full((c.k_max,), ROLE_PAD, dtype=torch.long)
+            role[:k] = torch.randint(ROLE_FIRST_KIND, c.n_roles, (k,), generator=g)
+            out["premise_role"] = role
+        return out
 
     def __call__(self, indices: Sequence[int]) -> dict[str, Any]:
         import torch

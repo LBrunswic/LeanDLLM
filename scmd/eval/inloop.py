@@ -155,6 +155,7 @@ class InLoopEval:
 
         from scmd.common.schemas import SPLITS
         from scmd.eval.heldout import UNION, Scored, aggregate
+        from scmd.model.heads import output_vocab
 
         sc = Scored(step=int(step))
         sc.ensure(len(self.design.chunks), self.design.m)
@@ -188,8 +189,10 @@ class InLoopEval:
                         for c in corr[n_grid:]:
                             spos = self.objective.score_positions(model, dev_batch,
                                                                   corruption=self._to_device(c))
+                            # `V_out`, the first pointer id: a D7 core arm's core rows are
+                            # vocabulary, and `vocab_size` would score them as pointers.
                             _add_ptr_t1(ptr_acc, spos, dev_batch["proof"],
-                                        int(model.cfg.vocab_size))
+                                        output_vocab(model.cfg))
                     else:
                         lt = self.objective.terms(model, dev_batch)
                         sc.add(ci, 0, loss_sum=float(lt.loss_sum), denom=float(lt.denom),
