@@ -1,0 +1,253 @@
+"""The v5e view's shard, format `scmd-view/2`: PRE-ASSEMBLY streams (design §3–§4).
+
+A v5d shard stored token ids with pointers already written. A v5e shard cannot: whether a constant is
+a pointer, a core token, an index token or `⟨self⟩` depends on the arm (D7: three arms share one shard)
+and on the load (the injection π is drawn per load, D1). So every stream is stored as the tokenizer's
+ids with a HOLE at each reference, and each hole carries its constant's id; assembly fills them
+(`scmd.data.view.assemble2`).
+
+Layout (all ragged arrays are `<name>.i32` + `<name>.off`, int64 offsets; ids are int32 because a
+const id is):
+
+    examples/  target, target_holes   the target stream; HOLE_ID at each hole; the hole's const ids
+               proof, proof_holes      the proof stream, likewise
+               w                       the write-set W: the constants the proof's denoting spans name
+               spans                   tactic steps as [first, last) token pairs over `proof`, flattened
+               d1, trefs               the target's D1 list (cutoff_v1) and kernel type references
+               const.i64 row.i64 module.i32 family.u8 (0 print, 1 term) alpha.b16 (statement digest)
+    universe/  ids.i64                 every constant a slot may show, ascending
+               view, view_holes        its slot stream: its own handle (a hole), its view, its companions
+               segs                    each segment of the stream as (start, end, family, const): the
+                                       own view first, then each companion (after its marker, handle)
+               role.u8 family.u8 ncomp.i32 comp.u8 (bit 0: carries equations, bit 1: constructors)
+               d1, trefs               its D1 list and type references
+    consts.jsonl                       every constant any hole or slot names: name, decl_uid, module,
+                                       package, role (decoding, core lists, audits)
+    manifest.json                      format, ids, tokenizer, spec, accounting, every file's sha256
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+from array import array
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, Iterable, Mapping, Sequence
+
+FORMAT = "scmd-view/2"
+HOLE_ID = -1
+EX_RAGGED = ("target", "target_holes", "proof", "proof_holes", "w", "spans", "d1", "trefs")
+U_RAGGED = ("view", "view_holes", "d1", "trefs", "segs")
+
+
+class Ragged:
+    """An appendable ragged int32 array."""
+
+    def __init__(self):
+        self.flat = array("i")
+        self.off = array("q", [0])
+
+    def append(self, xs: Iterable[int]) -> None:
+        self.flat.extend(int(x) for x in xs)
+        self.off.append(len(self.flat))
+
+    def __len__(self) -> int:
+        return len(self.off) - 1
+
+    def write(self, d: Path, name: str) -> None:
+        import numpy as np
+        np.frombuffer(self.flat, dtype=np.int32).tofile(d / f"{name}.i32") if len(self.flat) else \
+            (d / f"{name}.i32").write_bytes(b"")
+        np.frombuffer(self.off, dtype=np.int64).tofile(d / f"{name}.off")
+
+
+def _read_ragged(d: Path, name: str):
+    import numpy as np
+    p = d / f"{name}.i32"
+    flat = np.memmap(p, dtype=np.int32, mode="r") if p.stat().st_size else np.empty(0, dtype=np.int32)
+    off = np.fromfile(d / f"{name}.off", dtype=np.int64)
+    return flat, off
+
+
+def sha256_file(p: Path) -> str:
+    h = hashlib.sha256()
+    with open(p, "rb") as fh:
+        for chunk in iter(lambda: fh.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+@dataclass
+class ExampleRec:
+    const_id: int
+    row: int
+    module: int
+    family: int
+    alpha: bytes
+    target: Sequence[int]
+    target_holes: Sequence[int]
+    proof: Sequence[int]
+    proof_holes: Sequence[int]
+    w: Sequence[int]
+    spans: Sequence[int]
+    d1: Sequence[int]
+    trefs: Sequence[int]
+
+
+@dataclass
+class UniverseRec:
+    const_id: int
+    view: Sequence[int]
+    view_holes: Sequence[int]
+    role: int
+    family: int
+    ncomp: int
+    comp: int
+    d1: Sequence[int]
+    trefs: Sequence[int]
+    #: (start, end, family, constant) per segment of `view`: the own view, then each companion
+    segs: Sequence[int] = ()
+
+
+@dataclass
+class ShardWriter:
+    out: Path
+    ex: dict[str, Ragged] = field(default_factory=lambda: {k: Ragged() for k in EX_RAGGED})
+    ex_const: array = field(default_factory=lambda: array("q"))
+    ex_row: array = field(default_factory=lambda: array("q"))
+    ex_module: array = field(default_factory=lambda: array("i"))
+    ex_family: bytearray = field(default_factory=bytearray)
+    ex_alpha: bytearray = field(default_factory=bytearray)
+
+    def add(self, e: ExampleRec) -> None:
+        for k in EX_RAGGED:
+            self.ex[k].append(getattr(e, k))
+        self.ex_const.append(int(e.const_id))
+        self.ex_row.append(int(e.row))
+        self.ex_module.append(int(e.module))
+        self.ex_family.append(int(e.family))
+        if len(e.alpha) != 16:
+            raise ValueError("a statement digest is 16 bytes")
+        self.ex_alpha.extend(e.alpha)
+
+    def __len__(self) -> int:
+        return len(self.ex_const)
+
+    def finish(self, universe: Sequence[UniverseRec], consts: Mapping[int, Mapping[str, Any]],
+               modules: Sequence[str], manifest: dict[str, Any]) -> dict[str, Any]:
+        import numpy as np
+        out = Path(self.out)
+        de, du = out / "examples", out / "universe"
+        de.mkdir(parents=True, exist_ok=True)
+        du.mkdir(parents=True, exist_ok=True)
+        for k, r in self.ex.items():
+            r.write(de, k)
+        np.frombuffer(self.ex_const, dtype=np.int64).tofile(de / "const.i64")
+        np.frombuffer(self.ex_row, dtype=np.int64).tofile(de / "row.i64")
+        np.frombuffer(self.ex_module, dtype=np.int32).tofile(de / "module.i32")
+        (de / "family.u8").write_bytes(bytes(self.ex_family))
+        (de / "alpha.b16").write_bytes(bytes(self.ex_alpha))
+        us = sorted(universe, key=lambda u: u.const_id)
+        if len({u.const_id for u in us}) != len(us):
+            raise ValueError("a constant appears twice in the universe")
+        ur = {k: Ragged() for k in U_RAGGED}
+        for u in us:
+            for k in U_RAGGED:
+                ur[k].append(getattr(u, k))
+        for k, r in ur.items():
+            r.write(du, k)
+        np.asarray([u.const_id for u in us], dtype=np.int64).tofile(du / "ids.i64")
+        (du / "role.u8").write_bytes(bytes(u.role for u in us))
+        (du / "family.u8").write_bytes(bytes(u.family for u in us))
+        np.asarray([u.ncomp for u in us], dtype=np.int32).tofile(du / "ncomp.i32")
+        (du / "comp.u8").write_bytes(bytes(u.comp for u in us))
+        (out / "consts.jsonl").write_text("".join(
+            json.dumps({"c": int(c), **dict(v)}, ensure_ascii=False, sort_keys=True) + "\n"
+            for c, v in sorted(consts.items())), encoding="utf-8")
+        (out / "modules.txt").write_text("".join(m + "\n" for m in modules), encoding="utf-8")
+        files = sorted(str(p.relative_to(out)) for p in out.rglob("*")
+                       if p.is_file() and p.name != "manifest.json" and p.parent.name in ("examples", "universe")
+                       or p.name in ("consts.jsonl", "modules.txt"))
+        manifest = dict(manifest)
+        manifest.update({"format": FORMAT, "hole_id": HOLE_ID, "n_examples": len(self),
+                         "n_universe": len(us), "files": {f: sha256_file(out / f) for f in files}})
+        (out / "manifest.json").write_text(json.dumps(manifest, indent=1, sort_keys=True, ensure_ascii=False)
+                                           + "\n", encoding="utf-8")
+        return manifest
+
+
+class Shard2:
+    """A built `scmd-view/2` shard, memmapped and read-only."""
+
+    def __init__(self, path: str | Path, *, verify: bool = False):
+        import numpy as np
+        self.dir = Path(path)
+        self.manifest = json.loads((self.dir / "manifest.json").read_text(encoding="utf-8"))
+        if self.manifest.get("format") != FORMAT:
+            raise ValueError(f"{path}: format {self.manifest.get('format')!r}, this reader reads {FORMAT}")
+        if verify:
+            bad = [f for f, h in self.manifest["files"].items() if sha256_file(self.dir / f) != h]
+            if bad:
+                raise ValueError(f"{path}: files differ from the manifest: {bad[:5]}")
+        de, du = self.dir / "examples", self.dir / "universe"
+        self._ex = {k: _read_ragged(de, k) for k in EX_RAGGED}
+        self.const = np.fromfile(de / "const.i64", dtype=np.int64)
+        self.row = np.fromfile(de / "row.i64", dtype=np.int64)
+        self.module = np.fromfile(de / "module.i32", dtype=np.int32)
+        self.family = np.frombuffer((de / "family.u8").read_bytes(), dtype=np.uint8)
+        self.alpha = np.frombuffer((de / "alpha.b16").read_bytes(), dtype=np.uint8).reshape(-1, 16)
+        self._u = {k: _read_ragged(du, k) for k in U_RAGGED}
+        self.u_ids = np.fromfile(du / "ids.i64", dtype=np.int64)
+        self.u_role = np.frombuffer((du / "role.u8").read_bytes(), dtype=np.uint8)
+        self.u_family = np.frombuffer((du / "family.u8").read_bytes(), dtype=np.uint8)
+        self.u_ncomp = np.fromfile(du / "ncomp.i32", dtype=np.int32)
+        self.u_comp = np.frombuffer((du / "comp.u8").read_bytes(), dtype=np.uint8)
+        self.u_pos = {int(c): i for i, c in enumerate(self.u_ids.tolist())}
+        self.modules = (self.dir / "modules.txt").read_text(encoding="utf-8").split("\n")[:-1]
+        self._consts: dict[int, dict] | None = None
+
+    def __len__(self) -> int:
+        return len(self.const)
+
+    def ex(self, key: str, i: int):
+        flat, off = self._ex[key]
+        return flat[off[i]:off[i + 1]]
+
+    def u(self, key: str, c: int):
+        flat, off = self._u[key]
+        j = self.u_pos[int(c)]
+        return flat[off[j]:off[j + 1]]
+
+    def u_len(self):
+        """Every universe entry's slot length, in universe order."""
+        import numpy as np
+        return np.diff(self._u["view"][1])
+
+    def role_of(self, c: int) -> int:
+        return int(self.u_role[self.u_pos[int(c)]])
+
+    def segments(self, c: int) -> list[tuple[int, int, int, int, int]]:
+        """`(start, end, hole_start, family, const)` of each segment of constant `c`'s slot stream:
+        its own view (after its handle), then each companion's view (after the companion's marker
+        and handle). `hole_start` indexes `view_holes` at the segment's first hole."""
+        import numpy as np
+        ids = np.asarray(self.u("view", c))
+        sg = [int(x) for x in self.u("segs", c)]
+        before = np.concatenate([[0], np.cumsum(ids == HOLE_ID)])
+        return [(sg[k], sg[k + 1], int(before[sg[k]]), sg[k + 2], sg[k + 3]) for k in range(0, len(sg), 4)]
+
+    @property
+    def consts(self) -> dict[int, dict]:
+        if self._consts is None:
+            self._consts = {}
+            with open(self.dir / "consts.jsonl", encoding="utf-8") as fh:
+                for line in fh:
+                    o = json.loads(line)
+                    self._consts[int(o["c"])] = o
+        return self._consts
+
+    def tokenizer(self):
+        """The stand-in this shard was built with (`tokenizer/standin.json`), or None."""
+        from scmd.data.view.standin import StandinTokenizer
+        p = self.dir / "tokenizer"
+        return StandinTokenizer.load(p) if (p / "standin.json").is_file() else None

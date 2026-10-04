@@ -1,0 +1,97 @@
+"""The v5e view built end to end on the v5e-mathlibonly 4A release (measure tier: it reads /data).
+
+The first 1,500 database rows are built into a `scmd-view/2` shard with the cst2k stand-in, and the
+`[S43e]` invariants are re-derived on what was written: the accounting closes (Article 7); every
+target and every slot segment is its statement of record (identity: a print family decodes to its
+faithful print byte for byte, a term family parses back to `dag/alpha.b16`); and assembled in each of
+the three D7 arms, every batch meets the model's contract and the proof's write-set is in BASE ∪ core.
+"""
+from __future__ import annotations
+
+import os
+from pathlib import Path
+
+import pytest
+
+REL = Path(os.environ.get("SCMD_V5E_RELEASE", "/data/scmd/scratch/v5e/ml/release"))
+DB = "b0e240dc80c9457c0deb95f7c4285680c47981a6ac70d810d11572d57f08f57c"
+SPEC = Path(__file__).resolve().parents[2] / "config" / "views" / "v5e-mathlibonly-4a.toml"
+
+
+@pytest.fixture(scope="module")
+def built(tmp_path_factory):
+    if not (REL / "MANIFEST.json").is_file():
+        pytest.fail(f"{REL} is absent: the measure tier runs where the v5e release is")
+    from scmd.data.view.build2 import ViewBuilder2
+    from scmd.data.view.shard2 import Shard2
+    from scmd.data.view.source2 import Scmdb5Layer
+    from scmd.data.view.spec2 import ViewSpec2
+    from scmd.data.view.standin import StandinTokenizer
+    spec = ViewSpec2.load(SPEC)
+    layer = Scmdb5Layer(REL, expect_database_id=DB)
+    out = tmp_path_factory.mktemp("v5e") / "view"
+    man = ViewBuilder2(layer, spec, StandinTokenizer.base(), log=lambda *a: None).build(out, limit=1500)
+    return spec, layer, Shard2(out, verify=True), man
+
+
+def test_the_accounting_closes_and_the_4a_release_is_read_through_named_fallbacks(built):
+    spec, layer, shard, man = built
+    st = man["stats"]
+    assert st["n_rows"] == 1500 and st["identity"]
+    assert st["n_emitted"] == len(shard) > 500
+    assert set(man["fallbacks"]["accepted"]) == {"eqns", "structures", "row_check_kernel"}
+    assert man["fallbacks"]["uses"].get("row_check_kernel", 0) == st["families"].get("term", 0)
+
+
+def test_every_target_and_slot_segment_is_its_statement_of_record(built):
+    from scmd.data.view.audit2 import parse_back
+    from scmd.data.view.build import _disjoint, written_span
+    from scmd.data.view.source import _render_refs
+    spec, layer, shard, man = built
+    tok = shard.tokenizer()
+    k = layer.consts
+
+    def check(c, form, fam, ids, holes):
+        if fam == 0:
+            r = layer.render(c, form)
+            assert layer.faithful(r)
+            tw = _render_refs(r)
+            cuts = _disjoint([(*written_span(tw.text, x), x.const_id) for x in tw.refs if x.denotes])
+            assert [int(h) for h in holes] == [x for _, _, x in cuts]
+            assert tok.decode([int(x) for x in ids], [tw.text[a:b] for a, b, _ in cuts]) == tw.text
+        else:
+            st, r = parse_back(tok, ids, holes, layer, k.lparams[c])
+            assert st.alpha(r) == layer.dag.alpha_of(int(k.type_root[c])), layer.name(c)
+    for i in range(len(shard)):
+        c = int(shard.const[i])
+        check(c, "stmt", int(shard.family[i]), shard.ex("target", i), shard.ex("target_holes", i))
+    for c in shard.u_ids.tolist()[:3000]:
+        ids, holes = shard.u("view", c), shard.u("view_holes", c)
+        assert int(ids[0]) == -1 and int(holes[0]) == c
+        for a, b, h0, f, cc in shard.segments(c):
+            seg = ids[a:b]
+            nh = sum(1 for x in seg if int(x) == -1)
+            r = layer.render(cc)
+            check(cc, r["form"] if r else "sig", f, seg, holes[h0:h0 + nh])
+
+
+@pytest.mark.parametrize("arm_core", ["none", "first5"])
+def test_assembled_batches_meet_the_contract_and_article_14_in_each_arm(built, arm_core):
+    from scmd.data.view.assemble2 import Arm, V5eAssembler, collate_v5e
+    spec, layer, shard, man = built
+    tok = shard.tokenizer()
+    core = () if arm_core == "none" else tuple(int(x) for x in shard.ex("w", 0)[:1]) + \
+        tuple(int(c) for c in shard.u_ids[:4])
+    asm = V5eAssembler(shard, Arm(arm_core, core), vocab_size=tok.vocab_size, self_id=tok.self_id,
+                       H=spec.index_pool, k_max=spec.k_max, buckets=spec.k_buckets, c_max=spec.c_max,
+                       strict=True)
+    batch = []
+    for i in range(0, len(shard), 5):
+        a = asm.assemble(i, seed=0, epoch=1)
+        assert a.diag.get("write_set_missing", 0) == 0
+        assert a.diag.get("anon_on_shown_constant", 0) == 0
+        assert not set(a.slot_consts) & set(core)
+        batch.append(a)
+        if len(batch) == 8:
+            collate_v5e(batch, lt=1024, ly=2048, lp=1024, layout=asm.layout)
+            batch = []

@@ -1,0 +1,355 @@
+"""Assembly of a v5e example, per LOAD (design §4): one shard serves the three D7 arms and every epoch.
+
+Per example and per load `(seed, epoch)`, on separate derived RNG streams so no draw moves another:
+1. **Gold** `G = W \\ core(arm)`: every constant the proof writes that is not a core token.
+2. **Distractors** (`distract.DrawPool`, popularity-matched `F` by default): `max(8, |G|)` of them,
+   at most `k_max − |G|`.
+3. **Context** (`cutoff.sym_total`, cutoff_v1 = SYM-total@64): from the target and BASE = G ∪ D as an
+   unordered set, never from the proof or W (NC-20).
+4. **Slots** = BASE ∪ context. Over `k_max`, context rows are cut from the end of the deal and
+   counted (D8: BASE ≤ K, the rest cut and counted). `K` is the smallest bucket that holds them.
+5. **Slot order**: a uniform permutation.
+6. **π** (`index.draw_injection`): a uniform injection of the example's constants into `[0, H)`,
+   shown constants first, `⟨c⟩` only for what overflows (NC-18).
+7. **Fill** every hole. In the proof: `⟨self⟩` for the target, a core token, or the POINTER to the
+   slot showing the constant; a proof hole that is none of these is an Article 14 violation, counted
+   (`write_set_missing`) and refused by `strict`. In the target and in slot views: a core token, or
+   the index token `η_π(c)`, or `⟨c⟩`.
+
+The id layout (design §4; `corpus/v5e-model`'s `ScmdConfig`): `[0, V)` the tokenizer; `[V, V_out)`
+core tokens, `V_out = V + n_core`; `[V_out, V_out + k_max)` pointers; `[V_out + k_max, … + H)` index
+tokens; `V_out + k_max + H` is `⟨c⟩`. `premise_role` carries the model's role ids (`roles`), padding
+0; `slot_handle` is `π(c_j)`, −1 for padding.
+"""
+from __future__ import annotations
+
+import random
+from collections import Counter
+from dataclasses import dataclass, field
+from typing import Any, Collection, Sequence
+
+from scmd.common.rng import derive
+from scmd.data.view import roles as RL
+from scmd.data.view.cutoff import sym_total
+from scmd.data.view.distract import DrawPool, length_bucket
+from scmd.data.view.index import draw_injection
+from scmd.data.view.shard2 import HOLE_ID, Shard2
+
+
+class AssemblyError(ValueError):
+    pass
+
+
+@dataclass(frozen=True)
+class Arm:
+    """A D7 arm: its name and its core, as const ids in core-token order (None: absent from the view)."""
+
+    name: str
+    core: tuple
+
+    @property
+    def core_set(self) -> frozenset[int]:
+        return frozenset(c for c in self.core if c is not None)
+
+    @property
+    def n_core(self) -> int:
+        return len(self.core)
+
+
+@dataclass
+class AssembledV5e:
+    i: int
+    const_id: int
+    k: int
+    target: list[int]
+    proof: list[int]
+    premises: list[list[int]]
+    premise_role: list[int]
+    slot_handle: list[int]
+    spans: list[tuple[int, int]]
+    #: diagnostics, never shown to the model
+    slot_consts: list[int]
+    tiers: list[str]
+    diag: dict[str, int] = field(default_factory=dict)
+
+
+def k_bucket(n: int, buckets: Sequence[int]) -> int:
+    for b in sorted(buckets):
+        if n <= b:
+            return b
+    raise AssemblyError(f"{n} slots exceed the largest K bucket {max(buckets)}")
+
+
+class V5eAssembler:
+    def __init__(self, shard: Shard2, arm: Arm, *, vocab_size: int, self_id: int,
+                 pool_rows: Sequence[int] | None = None, H: int = 512, k_max: int = 128,
+                 buckets: Sequence[int] = (16, 32, 64, 128), c_max: int = 64, draw: str = "F",
+                 strict: bool = True):
+        import numpy as np
+        self.s, self.arm, self.V, self.self_id = shard, arm, int(vocab_size), int(self_id)
+        self.H, self.k_max, self.buckets, self.c_max, self.draw_how = H, k_max, tuple(buckets), c_max, draw
+        self.strict = strict
+        self.core = arm.core_set
+        self.core_id = {int(c): self.V + j for j, c in enumerate(arm.core) if c is not None}
+        self.layout = IdLayout(self.V, arm.n_core, k_max, H)
+        self.v_out = self.layout.v_out
+        self.ptr_base = self.v_out
+        self.idx_base = self.layout.index_base
+        self.overflow_id = self.layout.overflow_id
+        if k_max > H:
+            raise AssemblyError(f"k_max {k_max} > H {H}: a slot would have no handle")
+        ulen = shard.u_len()
+        self._stratum = {int(c): (int(shard.u_role[j]), length_bucket(int(ulen[j])))
+                         for j, c in enumerate(shard.u_ids.tolist())}
+        rows = range(len(shard)) if pool_rows is None else pool_rows
+        wt: Counter = Counter()
+        for i in rows:
+            wt.update(int(x) for x in shard.ex("w", int(i)) if int(x) not in self.core)
+        members = [c for c in wt if c in self._stratum]
+        self.pool = DrawPool(members, dict(wt), lambda c: self._stratum[c],
+                             type_refs=lambda c: shard.u("trefs", c) if c in shard.u_pos else ())
+        self.stats: Counter = Counter()
+
+    # ---- inputs ------------------------------------------------------------------------------
+    def d1_of(self, i: int):
+        target = int(self.s.const[i])
+
+        def d1(c: int):
+            if c == target:
+                return [int(x) for x in self.s.ex("d1", i)]
+            if c in self.s.u_pos:
+                return [int(x) for x in self.s.u("d1", c)]
+            return []
+        return d1
+
+    def stratum(self, c: int) -> tuple[int, int]:
+        return self._stratum[int(c)]
+
+    # ---- one load ----------------------------------------------------------------------------
+    def assemble(self, i: int, *, seed: int | str = 0, epoch: int = 0, draw: str | None = None) -> AssembledV5e:
+        s = self.s
+        c_t = int(s.const[i])
+        w = [int(x) for x in s.ex("w", i)]
+        gold = [x for x in w if x not in self.core]
+        if len(gold) > self.k_max:
+            raise AssemblyError(f"example {i}: {len(gold)} gold slots exceed k_max {self.k_max}")
+        missing_view = [x for x in gold if x not in s.u_pos]
+        if missing_view:
+            raise AssemblyError(f"example {i}: gold {missing_view[:3]} has no slot view")
+        rd = random.Random(derive("v5e/distractors", seed, epoch, i))
+        dists = self.pool.draw(c_t, gold, rng=rd, how=draw or self.draw_how, exclude=self.core,
+                               limit=self.k_max - len(gold))
+        dists = [x for x in dists if x in s.u_pos]
+        base = set(gold) | set(dists)
+        ctx = sym_total(c_t, base, d1=self.d1_of(i), core=self.core, budget=self.c_max,
+                        seed=derive("v5e/cutoff", seed, epoch, i))
+        ctx = [x for x in ctx if x in s.u_pos and x != c_t]
+        room = self.k_max - len(base)
+        n_cut = max(0, len(ctx) - room)
+        if n_cut:
+            ctx = ctx[:room]
+        slots = sorted(gold) + sorted(dists) + ctx
+        tiers = {x: "gold" for x in gold}
+        tiers.update({x: "distractor" for x in dists})
+        tiers.update({x: "context" for x in ctx})
+        random.Random(derive("v5e/perm", seed, epoch, i)).shuffle(slots)
+        k = k_bucket(len(slots), self.buckets)
+        slot_of = {c: j for j, c in enumerate(slots)}
+        t_holes = [int(x) for x in s.ex("target_holes", i)]
+        views = [(s.u("view", c), s.u("view_holes", c)) for c in slots]
+        in_target = {x for x in t_holes if x not in self.core}
+        others = {int(x) for _, h in views for x in h} - self.core
+        pi = draw_injection(slots, in_target, others, self.H, derive("v5e/pi", seed, epoch, i))
+        diag: Counter = Counter()
+
+        def fill_read(ids, holes) -> list[int]:
+            out = [int(x) for x in ids]
+            pos = [j for j, x in enumerate(out) if x == HOLE_ID]
+            if len(pos) != len(holes):
+                raise AssemblyError(f"example {i}: {len(pos)} hole positions for {len(holes)} holes")
+            for j, c in zip(pos, holes):
+                c = int(c)
+                if c in self.core_id:
+                    out[j] = self.core_id[c]
+                    diag["core_read"] += 1
+                elif c in pi.handle:
+                    out[j] = self.idx_base + pi.handle[c]
+                    diag["index"] += 1
+                else:
+                    out[j] = self.overflow_id
+                    diag["overflow"] += 1
+                    if c in slot_of:
+                        diag["anon_on_shown_constant"] += 1
+            return out
+        target = fill_read(s.ex("target", i), t_holes)
+        premises = [fill_read(ids, h) for ids, h in views]
+        p_ids = [int(x) for x in s.ex("proof", i)]
+        p_holes = [int(x) for x in s.ex("proof_holes", i)]
+        pos = [j for j, x in enumerate(p_ids) if x == HOLE_ID]
+        if len(pos) != len(p_holes):
+            raise AssemblyError(f"example {i}: {len(pos)} proof hole positions for {len(p_holes)} holes")
+        for j, c in zip(pos, p_holes):
+            if c == c_t:
+                p_ids[j] = self.self_id
+                diag["self"] += 1
+            elif c in self.core_id:
+                p_ids[j] = self.core_id[c]
+                diag["core_written"] += 1
+            elif c in slot_of:
+                p_ids[j] = self.ptr_base + slot_of[c]
+                diag["pointer"] += 1
+            else:
+                diag["write_set_missing"] += 1
+                if self.strict:
+                    raise AssemblyError(f"example {i}: proof writes constant {c}, which is in no slot, "
+                                        f"not core and not the target (Article 14)")
+                p_ids[j] = self.overflow_id
+        sp = s.ex("spans", i)
+        spans = [(int(sp[j]), int(sp[j + 1])) for j in range(0, len(sp), 2)]
+        shown_or_core = set(slots) | self.core
+        diag["out_of_context_indices"] = len({x for x in in_target | others} - shown_or_core)
+        diag["context"] = len(ctx)
+        diag["context_cut"] = n_cut
+        diag["distractors"] = len(dists)
+        diag["gold"] = len(gold)
+        diag["overflow_consts"] = len(pi.overflow)
+        self.stats.update({"examples": 1, "context_cut": n_cut,
+                           "examples_with_overflow": int(bool(pi.overflow)),
+                           "write_set_missing": diag["write_set_missing"],
+                           "anon_on_shown_constant": diag["anon_on_shown_constant"]})
+        return AssembledV5e(i=i, const_id=c_t, k=k, target=target, proof=p_ids, premises=premises,
+                            premise_role=[s.role_of(c) for c in slots],
+                            slot_handle=[pi.handle[c] for c in slots], spans=spans,
+                            slot_consts=list(slots), tiers=[tiers[c] for c in slots], diag=dict(diag))
+
+
+@dataclass(frozen=True)
+class IdLayout:
+    """The model's id space for one arm (design §4; `corpus/v5e` `ScmdConfig`): `[0, V)` tokens,
+    `[V, V_out)` core, `[V_out, V_out + k_max)` pointers, `[index_base, index_base + H)` index
+    tokens, `overflow_id` = `⟨c⟩`."""
+
+    vocab_size: int
+    n_core: int
+    k_max: int
+    H: int
+
+    @property
+    def v_out(self) -> int:
+        return self.vocab_size + self.n_core
+
+    @property
+    def index_base(self) -> int:
+        return self.v_out + self.k_max
+
+    @property
+    def overflow_id(self) -> int:
+        return self.index_base + self.H
+
+
+class BatchContractError(ValueError):
+    """A batch breaks `corpus/v5e`'s collate contract (`doc/v5e-model-2026-10-04.md` §7)."""
+
+
+def check_v5e_batch(b: dict[str, Any], lay: IdLayout) -> None:
+    """The value rules the model leaves to the collate, checked on the CPU (model note §7):
+    - `target` and every slot: ids in `[0, V_out)` or `[index_base, overflow_id]`, no pointer ids;
+    - a real slot opens with `index_base + slot_handle`; handles distinct in `[0, H)`, −1 padding;
+    - `premise_role` in `[2, 11)` for a real slot, 0 for padding; `premise_len > 0` exactly where real;
+    - `proof`: ids in `[0, V_out + K)`, pointers only below the example's real slot count, never an
+      index id or `⟨c⟩`."""
+    import numpy as np
+    tgt, prem, proof = b["target"], b["premise"], b["proof"]
+    K = prem.shape[1]
+    if K > lay.k_max:
+        raise BatchContractError(f"K = {K} exceeds k_max {lay.k_max}")
+    real = b["premise_mask"]
+    if not np.array_equal(real, b["premise_len"] > 0):
+        raise BatchContractError("premise_len > 0 must hold exactly at the real slots")
+
+    def readable(x):
+        return (x < lay.v_out) | ((x >= lay.index_base) & (x <= lay.overflow_id))
+    if not readable(tgt[b["target_mask"]]).all() or (tgt < 0).any():
+        raise BatchContractError("a target id outside [0, V_out) ∪ [index_base, overflow_id]")
+    pl = b["premise_len"]
+    for r in range(prem.shape[0]):
+        n_real = int(real[r].sum())
+        if not real[r, :n_real].all():
+            raise BatchContractError(f"row {r}: real slots are not a prefix")
+        h = b["slot_handle"][r]
+        if (h[n_real:] != -1).any() or ((h[:n_real] < 0) | (h[:n_real] >= lay.H)).any() \
+                or len(set(h[:n_real].tolist())) != n_real:
+            raise BatchContractError(f"row {r}: slot handles must be distinct in [0, H), -1 padding")
+        role = b["premise_role"][r]
+        if (role[n_real:] != RL.PAD).any() or ((role[:n_real] < RL.THEOREM) | (role[:n_real] >= RL.N_ROLES)).any():
+            raise BatchContractError(f"row {r}: premise_role must be in [2, 11) for real slots, 0 for padding")
+        for j in range(n_real):
+            ids = prem[r, j, :pl[r, j]]
+            if ids[0] != lay.index_base + h[j]:
+                raise BatchContractError(f"row {r} slot {j}: does not open with its own handle")
+            if not readable(ids).all() or (ids < 0).any():
+                raise BatchContractError(f"row {r} slot {j}: an id outside [0, V_out) ∪ [index_base, overflow_id]")
+            if (prem[r, j, pl[r, j]:] != 0).any():
+                raise BatchContractError(f"row {r} slot {j}: padding is not 0")
+        if (prem[r, n_real:] != 0).any():
+            raise BatchContractError(f"row {r}: a padded slot holds ids")
+        p = proof[r][b["proof_mask"][r]]
+        if (p < 0).any() or (p >= lay.v_out + n_real).any():
+            raise BatchContractError(f"row {r}: a proof id outside [0, V_out + real slots)")
+
+
+def collate_v5e(batch: Sequence[AssembledV5e], *, pad_id: int = 0, lt: int = 256, ly: int = 384,
+                lp: int = 80, k: int | None = None, layout: IdLayout | None = None) -> dict[str, Any]:
+    """Pad a batch to `(B, Lt)`, `(B, K, Lp)`, `(B, Ly)` (design §6; model note §7), int64 ids.
+    `K` is the batch's bucket (the largest example's, or `k`). Over-long streams are cut and COUNTED
+    (`truncated`): the symbols stage refuses no row for length, so a view built on it is measured,
+    not trained on. With `layout`, the batch is checked against the model's contract
+    (`check_v5e_batch`) and a cut that breaks it raises."""
+    import numpy as np
+    n = len(batch)
+    K = k if k is not None else max(a.k for a in batch)
+    target = np.full((n, lt), pad_id, dtype=np.int64)
+    proof = np.full((n, ly), pad_id, dtype=np.int64)
+    prem = np.full((n, K, lp), pad_id, dtype=np.int64)
+    prem_len = np.zeros((n, K), dtype=np.int64)
+    prem_mask = np.zeros((n, K), dtype=bool)
+    role = np.full((n, K), RL.PAD, dtype=np.int64)
+    handle = np.full((n, K), -1, dtype=np.int64)
+    tmask = np.zeros((n, lt), dtype=bool)
+    pmask = np.zeros((n, ly), dtype=bool)
+    ks = np.zeros((n,), dtype=np.int64)
+    cut: Counter = Counter()
+    for b, a in enumerate(batch):
+        if len(a.premises) > K:
+            raise AssemblyError(f"example {a.i}: {len(a.premises)} slots in a batch padded to K = {K}")
+        t, p = a.target[:lt], a.proof[:ly]
+        cut["target"] += len(a.target) > lt
+        cut["proof"] += len(a.proof) > ly
+        target[b, :len(t)] = t
+        tmask[b, :len(t)] = True
+        proof[b, :len(p)] = p
+        pmask[b, :len(p)] = True
+        ks[b] = a.k
+        for j, toks in enumerate(a.premises):
+            cut["slot"] += len(toks) > lp
+            toks = toks[:lp]
+            prem[b, j, :len(toks)] = toks
+            prem_len[b, j] = len(toks)
+            prem_mask[b, j] = True
+            role[b, j] = a.premise_role[j]
+            handle[b, j] = a.slot_handle[j]
+    out = {"target": target, "target_mask": tmask, "proof": proof, "proof_mask": pmask,
+           "premise": prem, "premise_len": prem_len, "premise_mask": prem_mask,
+           "premise_role": role, "slot_handle": handle, "k": ks,
+           "spans": [[(s, e) for s, e in a.spans if e <= ly] for a in batch], "truncated": dict(cut)}
+    if layout is not None:
+        check_v5e_batch(out, layout)
+    return out
+
+
+def torch_collate_v5e(batch: Sequence[AssembledV5e], **kw: Any) -> dict[str, Any]:
+    """`collate_v5e` with the arrays handed to torch (ids int64, masks bool); `spans` and
+    `truncated` pass through as they are."""
+    import torch
+    out = collate_v5e(batch, **kw)
+    return {k: (torch.from_numpy(v) if hasattr(v, "dtype") else v) for k, v in out.items()}

@@ -230,16 +230,15 @@ def test_term_views_read_back_to_the_databases_alpha_digest():
     const_of = {n: i for i, n in enumerate(names)}
     rng = random.Random(20261004)
     sample = rng.sample(range(len(types)), 2000)
-    checked = lossy = 0
+    checked = 0
     for c in sample:
-        tv = T.term_view(dag, types[c], hole_of=lambda n: const_of[n], lparams=lps[c])
+        # the view's default: no lossy transform, so EVERY type must come back (mdata included)
+        tv = T.term_view(dag, types[c], hole_of=lambda n: const_of[n], lparams=lps[c], strip=False,
+                         drop_auto=False)
         back = T.Store(dag.names)
         r = T.SExpr().parse(tv.symbols, back, name_of_hole=lambda k: names[k])
         inv = {T.universe_name(i): int(p) for i, p in enumerate(lps[c])}
         s2, r2 = T.rename_levels(back, r, inv)
-        if tv.n_mdata or tv.n_autoparam:
-            lossy += 1
-            continue
         assert s2.alpha(r2) == dag.alpha_of(types[c]), (c, tv.symbols[:40])
         checked += 1
-    assert checked > 1900 and lossy < 100
+    assert checked == 2000
