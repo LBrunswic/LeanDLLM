@@ -22,11 +22,11 @@ gold-REST budget) is not.
 they are assembled with. Without `data.k_bucket` every path is what it was; `configs/micro.toml`
 declares the key, as the search tier declares every optional key.
 
-Tests: `tests/unit/test_train_k_bucket.py`, 15 cases: 13dfd81's eight bucketing cases (its two
-selection and gold-REST cases are not ported) and seven new ones — a key list of the wrong length,
+Tests: `tests/unit/test_train_k_bucket.py`, 16 cases: 13dfd81's eight bucketing cases (its two
+selection and gold-REST cases are not ported) and eight new ones — a key list of the wrong length,
 a bucketed stream over a universe, the digest naming the rule when two orders coincide, the default
-stream bit for bit, the channel refusal, `final_k` against `choose_k`/`raised_k`, and `final_k`'s
-refusal under an ablation.
+stream bit for bit, the channel refusal, `final_k` against `choose_k`/`raised_k`, `final_k`'s
+refusal under an ablation, and a bucketed source reporting each batch's K (for the MFU).
 
 **The MFU of a bucketed step** (found while wiring §4, fixed in this branch). `Runner.step_row`
 priced every example at `flops_per_example(cfg)`, which is the `k_max` geometry. A K-bucketed batch's
@@ -249,6 +249,21 @@ and on 2,676 examples whose proofs average 16.9 base symbols against `Ly` = 384 
 positions), it is not evidence about the pilot. It is the first thing the micro and pilot runs'
 R9 monitor should be read for.
 
+**The micro-v5e rung: one epoch, on CPU.** The same view and entrypoint, `configs/micro-v5e.toml`
+(`micro_v5e`, 7.71M parameters, micro 8 × accumulation 8 = 64, K-bucketed), with `--set
+perf.compile_model=false --set perf.flex_cross_attention=false` (FlexAttention is refused on CPU) and
+`--set optim.warmup_steps=10` (the config's 200 does not fit a 42-step run). Results:
+- 42 steps, 0 skipped; 39 min 16 s wall, median step 54.5 s on 4 threads, 7.28 GB peak RSS;
+- loss 7.861 at step 1 and 1.197 at step 42, window means (7 steps each) 5.106, 3.048, 2.278,
+  1.673, 1.473 and 1.212;
+- `ptr_frac_gold` above 0 at every step (min 0.00443, mean 0.0071).
+
+The emission collapse repeats, faster: `ptr_frac_pred` was 0.047 over the first 7 steps and 0.000
+over the last 7. Two rungs and one sample are not a diagnosis. The candidates to rule out before the
+pilot are the canvas (95.6% of `Ly` = 384 is `<pad>` on this sample, where P17's `pad_weight` and
+`eos_terminator` exist for exactly this) and capacity or early training. A pipeline cause is less
+likely, because held-out slot ranking improved (above), but it is not excluded.
+
 
 ## 7. Measured CPU costs of the source (the smoke view, node1, under B-7's load)
 
@@ -336,3 +351,38 @@ has measured (§9).
   "not built" (`spec/SCMDContracts.lean` MC.SRC.11, `doc/module-contracts.md` CF-34), and its
   `@branch` tag grammar admits only `corpus/constitution` and `corpus/v5d-view`. Its owner moves it
   when this merges.
+
+## 10. Tests and the suite
+
+The full `unit` + `cpu` suite on node1, under the capped command (`systemd-run --user --scope
+-p MemoryMax=24G nice -n 10 ionice -c2 -n7`, 4 threads, `SCMD_TIERS=unit,cpu`), beside B-7 and
+the view's build-5 build:
+
+| tree | passed | failed | skipped | deselected | xfailed |
+|---|---:|---:|---:|---:|---:|
+| `2f565a7`, the base (legacy artifact `chmod 444`) | 5,098 | 0 | 2 | 234 | 5 |
+| this branch's tip | 5,203 | 0 | 2 | 234 | 5 |
+
+The +105 are 104 new cases and one parametrised case
+(`test_cli_names_resolve.py[scmd.train.v5e]`, which walks every module). The new cases are in
+`test_train_k_bucket.py` (16), `test_schemas_v5e.py` (6), `test_train_v5e_vout.py` (12),
+`test_train_v5e.py` (48) and `test_train_v5e_configs.py` (22). `test_model_v5e_tiers.py`'s R9 rows
+moved to 2,560 with no change in count.
+
+The full suite at `027c95a` found one failure that the per-commit targeted runs missed. The
+contracts dashboard (`doc/module-contracts.html`) renders from the spec, whose `vocabSizes` mirror
+moved in `e598d94`. It is re-rendered here (`tools/contracts_dashboard.py render`). The page now
+carries its own notice that the spec changed after the last certification. Re-certification
+(`make certify-contracts`, which runs the `lean` tier) is the contracts owner's.
+
+**Negative controls.** Every guard this branch adds was run against a sabotaged copy of the code,
+one sabotage at a time, with only the guard's own test run against it and the file restored
+byte-identical afterwards (`scratch/sabotage.py`, not committed). All 59 cases failed their test,
+re-run together on the final code:
+- K-bucketing: 8 cases;
+- `VOCAB_SIZES` and the Lean mirror: 3;
+- the V_out consumers: 10;
+- the v5e source and its run-level wiring: 24;
+- the configs and the checkpoint policy: 6;
+- truncation: 2;
+- the bucketed FLOP count and the v5d `view_id`: 6.
