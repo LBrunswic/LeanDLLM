@@ -76,52 +76,57 @@ def merge_view_of_ids(tok, ids) -> str:
     return "".join(NAME_CHAR if int(x) == HOLE_ID else tok.token_view[int(x)] for x in ids)
 
 
-def cmd_fit_text(args) -> int:
-    """cst2k's fit text (its note §6): the train split's served texts at the curriculum endpoint, as
-    merge views, one per line: every train example's target and proof, and every slot segment its
-    endpoint load shows (arm `none`), in example order. A row is train when it is train-side in every
-    split named (default: both, so no novel-premises test row's proof is in the fit). A term-family stream has no merge view until
-    cst2k has rows for its symbols (O1): those are counted, and written apart (`term-symbols`)."""
+def fit_text_sidecar(out: str | Path) -> Path:
+    """Where `python -m scmd.tok.cst.fit --fit-text F` reads F's record: `F.with_suffix(".json")`."""
+    out = Path(out)
+    if out.suffix == ".json":
+        raise SystemExit(f"{out}: the fit text's record is its path with the suffix .json, so the fit "
+                         "text cannot itself end in .json")
+    return out.with_suffix(".json")
+
+
+def write_fit_text(shard, spec, train, out: str | Path, *, epoch: int, seed: int,
+                   population: dict | None = None) -> dict:
+    """cst2k's fit text (its note §6) from a shard `Cst2k.base()` encoded: the merge view of every
+    text the curriculum's endpoint load serves from the rows `train`, one per line: each example's
+    target and proof, and every slot segment that load shows (arm `none`), in example order. A
+    term-family stream has no merge view until cst2k has rows for its symbols (O1): those are
+    counted, and written apart (`term-symbols`).
+
+    Its record goes where `scmd.tok.cst.fit` reads it (`fit_text_sidecar`): `comment_free_checked`
+    is the number of texts `scmd.data.compliance.comment_spans` finds comment-free. Every text is
+    written, so one with a comment makes that number fall short of the line count, and the fit
+    refuses the text (Article 13) rather than the fit text dropping it quietly."""
     import hashlib
     from scmd.data.compliance import comment_spans
-    from scmd.data.view import splits2 as S
     from scmd.data.view.assemble2 import Arm, V5eAssembler
-    from scmd.data.view.shard2 import HOLE_ID, Shard2
-    from scmd.data.view.spec2 import ViewSpec2
-    from scmd.tok.cst.encode import NAME_CHAR
-    spec = ViewSpec2.load(args.spec)
-    shard = Shard2(args.view)
     tok = shard.tokenizer()
     if not hasattr(tok, "token_view") or (shard.manifest["tokenizer"].get("stage") != "base"):
         raise SystemExit("fit-text reads a shard encoded by Cst2k.base(): one id per base symbol")
-    doc = json.loads((Path(args.view) / "splits.json").read_text(encoding="utf-8"))
-    splits = [x for x in args.split.split(",") if x]
-    train = S.train_rows(doc, shard, splits)
+    out = Path(out)
+    side_path = fit_text_sidecar(out)
     asm = V5eAssembler(shard, Arm("none", ()), vocab_size=tok.V, self_id=tok.self_id, pool_rows=train,
                        H=spec.index_pool, k_max=spec.k_max, buckets=spec.k_buckets, c_max=spec.c_max,
                        draw=spec.draw, strict=False, cutoff=spec.cutoff)
 
-    def view_of(ids) -> str:
-        return merge_view_of_ids(tok, ids)
-
     def text_of(ids) -> str:
         names = ["x"] * len(tok.name_slots([int(x) for x in ids]))
         return tok.decode([int(x) for x in ids], names)
-    out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     h = hashlib.sha256()
     n = {"targets": 0, "proofs": 0, "slot_segments": 0, "term_streams_left_out": 0, "with_a_comment": 0}
-    checked = 0
+    lines = comment_free = 0
     with open(out, "w", encoding="utf-8") as fh:
         def put(ids) -> None:
-            nonlocal checked
-            checked += 1
+            nonlocal lines, comment_free
             if comment_spans(text_of(ids)):
                 n["with_a_comment"] += 1
-                return
-            line = view_of(ids)
+            else:
+                comment_free += 1
+            line = merge_view_of_ids(tok, ids)
             fh.write(line + "\n")
             h.update(line.encode("utf-8") + b"\n")
+            lines += 1
         for i in train:
             if int(shard.family[i]) == 0:
                 put(shard.ex("target", i))
@@ -130,7 +135,7 @@ def cmd_fit_text(args) -> int:
                 n["term_streams_left_out"] += 1
             put(shard.ex("proof", i))
             n["proofs"] += 1
-            a = asm.assemble(i, seed=args.seed, epoch=args.epoch)
+            a = asm.assemble(i, seed=seed, epoch=epoch)
             for c in a.slot_consts:
                 ids = shard.u("view", c)
                 for s_, e_, _h0, f, _cc in shard.segments(c):
@@ -139,16 +144,31 @@ def cmd_fit_text(args) -> int:
                         n["slot_segments"] += 1
                     else:
                         n["term_streams_left_out"] += 1
-    side = {"comment_free_checked": checked, "sha256": h.hexdigest(), "counts": n,
+    side = {"comment_free_checked": comment_free, "n_texts": lines, "sha256": h.hexdigest(), "counts": n,
             "base_tokenizer_id": tok.tokenizer_id,
             "population": {"view_id": shard.manifest["view"]["view_id"],
                            "database_id": shard.manifest["view"]["database_id"],
-                           "splits": splits, "side": "train in every one", "epoch": args.epoch,
-                           "seed": args.seed,
+                           **(population or {}), "n_rows": len(train), "epoch": epoch, "seed": seed,
                            "arm": "none", "texts": "each train example's target and proof, and every "
                                                    "slot segment its endpoint load shows; term-family "
                                                    "streams left out (cst2k O1)"}}
-    Path(str(out) + ".json").write_text(json.dumps(side, indent=1) + "\n", encoding="utf-8")
+    side_path.write_text(json.dumps(side, indent=1) + "\n", encoding="utf-8")
+    return side
+
+
+def cmd_fit_text(args) -> int:
+    """`write_fit_text` over the rows train-side in every split named (default: both, so no
+    novel-premises test row's proof is in the fit)."""
+    from scmd.data.view import splits2 as S
+    from scmd.data.view.shard2 import Shard2
+    from scmd.data.view.spec2 import ViewSpec2
+    spec = ViewSpec2.load(args.spec)
+    shard = Shard2(args.view)
+    doc = json.loads((Path(args.view) / "splits.json").read_text(encoding="utf-8"))
+    splits = [x for x in args.split.split(",") if x]
+    train = S.train_rows(doc, shard, splits)
+    side = write_fit_text(shard, spec, train, args.out, epoch=args.epoch, seed=args.seed,
+                          population={"splits": splits, "side": "train in every one"})
     _log(json.dumps(side))
     return 0
 

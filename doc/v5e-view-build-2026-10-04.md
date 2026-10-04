@@ -108,7 +108,10 @@ stand-in's base symbols, the cut is counted in the batch's `truncated`:
 - **The fit text** (`cli2 fit-text`) takes the rows that are train-side in both splits, at the
   curriculum endpoint (epoch 99, seed 0, arm `none`). It holds each example's target and proof, and every slot segment
   that load shows, as merge views, one line per served text. So it is weighted toward slot views,
-  which is what the model reads most.
+  which is what the model reads most. Its record is the fit text's path with the suffix `.json`,
+  where `scmd.tok.cst.fit` reads it. Every served text is written, and `comment_free_checked`
+  counts the ones `comment_spans` finds comment-free, so a text with a comment makes the fit refuse
+  instead of dropping out of the fit text unseen.
 - **A leading dot is syntax in cst2k** (`.mk`): a name written after a dot that follows no term is
   its last component (`decode2`). The stand-in keeps the dot inside the hole, as v5d did.
 
@@ -302,7 +305,10 @@ so either one can build a view.
    them `uᵢ`.
 4. **The fit.** `cli2 fit-text` writes the merge views of a cst2k-base view's train streams (rows
    train-side in both splits; endpoint load; arm `none`), with the comment check in the sidecar.
-   §3.2 measures it on 4A. The term family joins the fit text once O1 lands.
+   §3.2 measures it on 4A. The term family joins the fit text once O1 lands. The sidecar is where
+   `python -m scmd.tok.cst.fit` reads it, and a measure-tier test fits 64 merges through that CLI
+   on a 1,500-row fit text. The fit itself writes `scmd/tok/artifacts/cst2k`, which this branch does
+   not touch, so it is the tokenizer branch's step.
 
 ## 5. What the Phase B database must provide (the 4A release lacks it)
 

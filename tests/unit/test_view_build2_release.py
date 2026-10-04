@@ -247,3 +247,33 @@ def test_the_fit_texts_lines_are_cst2ks_own_merge_views(built_cst):
         if n == 100:
             break
     assert n == 100
+
+
+def test_the_fit_text_is_what_cst2ks_fit_reads_and_fits(built_cst, tmp_path, capsys):
+    """`cli2 fit-text`'s record sits where `python -m scmd.tok.cst.fit` reads it (the fit text's path
+    with the suffix .json); its `comment_free_checked` is the line count and its sha256 the fit's own,
+    so the fit accepts it, and the fitted tokenizer encodes the view's texts in fewer ids."""
+    import json
+    from scmd.data.view.cli2 import fit_text_sidecar, write_fit_text
+    from scmd.tok.cst.fit import _lines, main as fit_main, text_sha256
+    from scmd.tok.cst.tokenizer import Cst2k
+    spec, layer, shard, man = built_cst
+    out = tmp_path / "fit_text.txt"
+    rows = list(range(len(shard)))
+    side = write_fit_text(shard, spec, rows, out, epoch=99, seed=0, population={"what": "test"})
+    assert fit_text_sidecar(out) == tmp_path / "fit_text.json"
+    assert json.loads((tmp_path / "fit_text.json").read_text(encoding="utf-8")) == side
+    sha, n = text_sha256(_lines(out))
+    assert (side["sha256"], side["n_texts"], side["comment_free_checked"]) == (sha, n, n)
+    c = side["counts"]
+    assert c["with_a_comment"] == 0 and c["proofs"] == len(rows) and c["slot_segments"] > len(rows)
+    assert n == c["targets"] + c["proofs"] + c["slot_segments"]
+    assert fit_main(["--fit-text", str(out), "--base", man["tokenizer"]["artifact"],
+                     "--out", str(tmp_path / "fit"), "--merges", "64"]) == 0
+    fitted = Cst2k.load(tmp_path / "fit")
+    card = json.loads(capsys.readouterr().out)
+    assert card["n_merges"] == 64 and card["tokenizer_id"] == fitted.tokenizer_id
+    assert fitted.V == len(fitted.alphabet) + 64
+    from scmd.tok.cst.encode import merge_parts
+    views = list(_lines(out))[:500]
+    assert sum(len(merge_parts(v, fitted.alphabet, fitted.merges)) for v in views) < sum(map(len, views))
