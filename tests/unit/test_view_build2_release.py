@@ -13,6 +13,8 @@ from pathlib import Path
 
 import pytest
 
+pytestmark = pytest.mark.measure
+
 REL = Path(os.environ.get("SCMD_V5E_RELEASE", "/data/scmd/scratch/v5e/ml/release"))
 DB = "b0e240dc80c9457c0deb95f7c4285680c47981a6ac70d810d11572d57f08f57c"
 SPEC = Path(__file__).resolve().parents[2] / "config" / "views" / "v5e-mathlibonly-4a.toml"

@@ -48,6 +48,12 @@ output does not move. Its `view_id` does, since `code_sha` folds the reader and 
 `tests/unit/test_view_model_contract.py` runs a v5e `Scmd`'s MDLM loss on assembled batches in
 three core arms.
 
+On the full 4A view, a seeded 2,048 train examples per arm were assembled, bucketed by K and
+collated at the pilot's geometry (Lt 256, Ly 384, Lp 80, batches of 32). They pass
+`check_v5e_batch` in `none`, `lean_core` and `top100` (66 / 65 / 67 batches). With the stand-in's base
+symbols, the cut is 15.7% of targets, 1.8% of proofs and about 55-60% of slots; it is counted in the
+batch's `truncated`.
+
 ## 2. Decisions taken here, and deviations from the contract
 
 - **Distractors and the context are drawn per LOAD, not stored.** The shard holds what depends on
