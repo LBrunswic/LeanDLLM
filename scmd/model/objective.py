@@ -73,6 +73,7 @@ import torch.nn.functional as F
 from torch import Tensor
 
 from scmd.common.schemas import EOS_ID, MASK_ID, PAD_ID, PROOF_ID
+from scmd.model.heads import output_vocab
 from scmd.model.noise import LINEAR, P_TAC, Corruption, Schedule, Span, corrupt
 
 #: `t` buckets for the per-bucket loss decomposition. Ten, matching `scmd.train.metrics.N_T_BUCKETS`
@@ -218,6 +219,10 @@ def _terms_from_positions(losses: Tensor, weights: Tensor, t_of_position: Tensor
 #: the field's role rather than with a `KeyError` a reader has to interpret.
 _REQUIRED: Final[tuple[str, ...]] = ("target", "target_mask", "premise", "premise_len",
                                      "premise_mask", "proof")
+#: corpus v5e's two per-slot channels (`doc/v5e-model-2026-10-04.md` §7): `slot_handle` `(B, K)`
+#: int64, each slot's own handle (−1 for padding), and `premise_role` `(B, K)` int64, each slot's
+#: row kind (`ROLE_PAD` for padding). Shipped on capability, like `slot_adj`.
+V5E_KEYS: Final[tuple[str, ...]] = ("slot_handle", "premise_role")
 
 
 def encode_batch(model: Any, batch: Mapping[str, Any]) -> Any:
@@ -228,9 +233,13 @@ def encode_batch(model: Any, batch: Mapping[str, Any]) -> Any:
             "three masks have no defaults anywhere in M3, which IS GAP-M3-001's fix.")
     # S30: the two capability-keyed channels ride along when the collate shipped them; `.get`
     # rather than a default because `Scmd.encode` itself refuses a channel/model mismatch loudly.
+    # corpus v5e: `slot_handle` / `premise_role` are passed only when the batch carries them, so a
+    # pre-v5e batch reaches `encode` with exactly the arguments it always did; a v5e model handed
+    # such a batch refuses it for want of them (`SetEncoder.forward`).
+    v5e = {key: batch[key] for key in V5E_KEYS if key in batch}
     return model.encode(batch["target"], batch["premise"], target_mask=batch["target_mask"],
                         premise_len=batch["premise_len"], premise_mask=batch["premise_mask"],
-                        slot_adj=batch.get("slot_adj"), slot_sig=batch.get("slot_sig"))
+                        slot_adj=batch.get("slot_adj"), slot_sig=batch.get("slot_sig"), **v5e)
 
 
 def require_arm(model: Any, *, causal: bool, who: str) -> None:
@@ -505,7 +514,7 @@ class MdlmObjective:
         logits = model.decode(enc, c.y_noisy)
         flat, gold = _gather_masked(logits, y0, c.masked)
         losses = _ce_from_gathered(flat, gold)
-        ptr = _pointer_counts(flat, gold, int(model.cfg.vocab_size))
+        ptr = _pointer_counts(flat, gold, output_vocab(model.cfg))
         # `t` is per EXAMPLE and the weight is constant across that example's masked positions, so
         # the broadcast is an expand-and-select rather than a per-position draw. Selecting with the
         # same flat mask keeps the three vectors index-aligned by construction.
@@ -518,7 +527,7 @@ class MdlmObjective:
         else:
             weights = cart_weights(c.masked.to(logits.device), self.cart_p,
                                    prefix=self.cart_prefix).reshape(-1)[sel].to(losses.dtype)
-        classes = position_classes(y0, batch.get("proof_mask"), int(model.cfg.vocab_size),
+        classes = position_classes(y0, batch.get("proof_mask"), output_vocab(model.cfg),
                                    eos_id=self.eos_id).reshape(-1)[sel]
         return ScoredPositions(losses=losses, base_weights=weights, classes=classes, t_pos=t_pos,
                                flat=flat, gold=gold, corruption=c, enc=enc, ptr_counts=ptr,
@@ -570,7 +579,7 @@ class MdlmObjective:
         target's vocabulary legitimate information (2026-09-26, ruling 3) — at inference the
         statement is given, so a model that reads it is not cheating.
         """
-        v = int(model.cfg.vocab_size)
+        v = output_vocab(model.cfg)
         proof = batch["proof"]
         slot_mask = enc.slot_mask
         k = int(slot_mask.shape[1])
@@ -628,7 +637,7 @@ class ArObjective:
         # why `run.ptr_frac_pred` is compared against each arm's own gold rate and never across arms.
         return _terms_from_positions(losses, torch.ones_like(losses), None,
                                      ptr_counts=_pointer_counts(flat, gold,
-                                                                int(model.cfg.vocab_size)),
+                                                                output_vocab(model.cfg)),
                                      n_examples=int(y0.shape[0]))
 
     __call__ = terms

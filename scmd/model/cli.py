@@ -118,13 +118,14 @@ def synthetic_batch(cfg: Any, *, examples: int, ly: int | None = None, seed: int
     import torch
 
     from scmd.common.schemas import MASK_ID, N_SPECIAL
+    from scmd.model.heads import output_vocab
 
     g = torch.Generator(device="cpu").manual_seed(seed)
     b, kk = examples, (cfg.k_max if k is None else k)
     ly = cfg.ly if ly is None else ly
 
     def ids(*shape: int):
-        return torch.randint(N_SPECIAL, cfg.vocab_size, shape, generator=g, dtype=torch.long)
+        return torch.randint(N_SPECIAL, output_vocab(cfg), shape, generator=g, dtype=torch.long)
 
     lens = torch.zeros(b, cfg.k_max, dtype=torch.long)
     lens[:, :kk] = torch.randint(max(1, cfg.lp // 2), cfg.lp + 1, (b, kk), generator=g)
@@ -134,7 +135,7 @@ def synthetic_batch(cfg: Any, *, examples: int, ly: int | None = None, seed: int
     if target_pointers:
         # corpus_v5c's target pointers (ruling 2): the first `target_pointers` positions name random
         # REAL slots, so the permutation check exercises the target-pointer embedding path.
-        target[:, :target_pointers] = cfg.vocab_size + torch.randint(
+        target[:, :target_pointers] = output_vocab(cfg) + torch.randint(
             0, kk, (b, target_pointers), generator=g)
     out = {
         "target": target,
@@ -162,14 +163,62 @@ def synthetic_batch(cfg: Any, *, examples: int, ly: int | None = None, seed: int
         sig = torch.randint(1, cfg.sig_vocab, (b, cfg.k_max + 1, 6), generator=g, dtype=torch.long)
         sig[:, 1:][~(lens > 0)] = 0
         out["slot_sig"] = sig
+    # corpus v5e, drawn AFTER every pre-v5e channel so an older config's batch is unchanged. Each
+    # real slot gets its own handle (a per-batch injection into H) and opens with its handle token;
+    # a quarter of the other target and slot positions name another slot's constant or one no slot
+    # shows. Pad slots carry handle −1 and `ROLE_PAD`.
+    if getattr(cfg, "index_pool", 0):
+        out.update(_synthetic_indices(cfg, g, out["target"], out["premise"], kk))
+    if getattr(cfg, "n_roles", 0):
+        from scmd.model.encoder import ROLE_FIRST_KIND, ROLE_PAD
+
+        role = torch.full((b, cfg.k_max), ROLE_PAD, dtype=torch.long)
+        role[:, :kk] = torch.randint(ROLE_FIRST_KIND, cfg.n_roles, (b, kk), generator=g)
+        out["premise_role"] = role
     return {name: t.to(device) for name, t in out.items()}
+
+
+#: The synthetic batch's index-token share outside each slot's own handle — the R9 calibration
+#: batch's assumption (`scmd.model.scmd._CAL_INDEX_SHARE`), so the CLI measures what was solved.
+SYNTH_INDEX_SHARE = 0.25
+
+
+def _synthetic_indices(cfg: Any, g: Any, target: Any, premise: Any, kk: int) -> dict[str, Any]:
+    """`slot_handle` for the first `kk` slots, with index tokens written into `target`/`premise`
+    in place: every real slot opens with its own handle, and `SYNTH_INDEX_SHARE` of the other
+    positions carry one — half another real slot's handle (anchored), half a handle no slot
+    carries (unanchored)."""
+    import torch
+
+    b = target.shape[0]
+    perm = torch.argsort(torch.rand(b, cfg.index_pool, generator=g), dim=1)
+    shown, free = perm[:, :kk], perm[:, kk:]
+
+    def plant(ids: Any) -> Any:
+        flat = ids.reshape(b, -1)
+        n = flat.shape[1]
+        u = torch.rand(b, n, generator=g)
+        anchored = cfg.index_base + shown.gather(1, torch.randint(0, kk, (b, n), generator=g))
+        unanchored = anchored if free.shape[1] == 0 else cfg.index_base + free.gather(
+            1, torch.randint(0, free.shape[1], (b, n), generator=g))
+        half = SYNTH_INDEX_SHARE / 2
+        return torch.where(u < half, anchored,
+                           torch.where(u < 2 * half, unanchored, flat)).view_as(ids)
+
+    target.copy_(plant(target))
+    premise[:, :kk] = plant(premise[:, :kk].contiguous())
+    premise[:, :kk, 0] = cfg.index_base + shown
+    handle = torch.full((b, cfg.k_max), -1, dtype=torch.long)
+    handle[:, :kk] = shown
+    return {"slot_handle": handle}
 
 
 def _forward(model: Any, batch: dict[str, Any]):
     return model(batch["target"], batch["premise"], batch["y_noisy"],
                  target_mask=batch["target_mask"], premise_len=batch["premise_len"],
                  premise_mask=batch["premise_mask"],
-                 slot_adj=batch.get("slot_adj"), slot_sig=batch.get("slot_sig"))
+                 slot_adj=batch.get("slot_adj"), slot_sig=batch.get("slot_sig"),
+                 slot_handle=batch.get("slot_handle"), premise_role=batch.get("premise_role"))
 
 
 # ══ permutation invariance (§5.1) ════════════════════════════════════════════════════════════════
@@ -201,6 +250,8 @@ def permutation_invariance(model: Any, *, perms: int, dtype: str, device: str, s
 
     import torch
 
+    from scmd.model.heads import output_vocab
+
     cfg = model.cfg
     if target_pointers and not getattr(cfg, "target_pointers", False):
         raise ValueError("target_pointers > 0 needs a model built with target_pointers=True "
@@ -221,7 +272,7 @@ def permutation_invariance(model: Any, *, perms: int, dtype: str, device: str, s
 
     with torch.no_grad(), ctx:
         ref = _forward(model, base).to(torch.float64)
-    v = cfg.vocab_size
+    v = output_vocab(cfg)
     # `MASK_ID` is -inf in both, so it is excluded rather than producing `inf - inf = nan`.
     fin_v = torch.isfinite(ref[..., :v])
     fin_p = torch.isfinite(ref[..., v:])
@@ -259,9 +310,10 @@ def permutation_invariance(model: Any, *, perms: int, dtype: str, device: str, s
             inv = torch.empty_like(p)
             inv[p] = torch.arange(p.numel(), device=p.device)
             t0 = base["target"][0]
-            batch["target"][i] = torch.where(t0 >= cfg.vocab_size,
-                                             cfg.vocab_size + inv[(t0 - cfg.vocab_size).clamp(min=0)],
-                                             t0)
+            # An INDEX token does not follow its slot: it names a constant by handle, and the
+            # handle travels with the slot (`slot_handle` below), so the target's ids stay put.
+            tp = (t0 >= v) & (t0 < v + cfg.k_max)
+            batch["target"][i] = torch.where(tp, v + inv[(t0 - v).clamp(0, cfg.k_max - 1)], t0)
             # The channels relabel WITH the slots — node 0 (the target) is fixed, nodes 1..K
             # follow p. Equivariance is exactly "conjugate the adjacency, permute the bags".
             node_p = torch.cat([torch.zeros(1, dtype=torch.long, device=device), 1 + p])
@@ -269,6 +321,10 @@ def permutation_invariance(model: Any, *, perms: int, dtype: str, device: str, s
                 batch["slot_adj"][i] = base["slot_adj"][0][node_p][:, node_p]
             if "slot_sig" in batch:
                 batch["slot_sig"][i] = base["slot_sig"][0][node_p]
+            # corpus v5e: a slot's handle and row kind are properties of the slot.
+            for key in ("slot_handle", "premise_role"):
+                if key in batch:
+                    batch[key][i] = base[key][0][p]
         with torch.no_grad(), ctx:
             out = _forward(model, batch).to(torch.float64)
         local = out[0]
@@ -314,6 +370,8 @@ def pad_slot_invariance(model: Any, *, k_eff: int, device: str, seed: int = 0) -
     """
     import torch
 
+    from scmd.model.heads import output_vocab
+
     cfg = model.cfg
     model = model.to(device=device).eval()
     padded = synthetic_batch(cfg, examples=1, seed=seed, device=device, k=k_eff)
@@ -326,10 +384,14 @@ def pad_slot_invariance(model: Any, *, k_eff: int, device: str, seed: int = 0) -
         tight["slot_adj"] = padded["slot_adj"][:, : 1 + k_eff, : 1 + k_eff]
     if "slot_sig" in padded:
         tight["slot_sig"] = padded["slot_sig"][:, : 1 + k_eff]
+    for key in ("slot_handle", "premise_role"):
+        if key in padded:
+            tight[key] = padded[key][:, :k_eff]
     with torch.no_grad():
         a = _forward(model, padded).to(torch.float64)
         b = _forward(model, tight).to(torch.float64)
-    a = torch.cat([a[..., :cfg.vocab_size], a[..., cfg.vocab_size:cfg.vocab_size + k_eff]], -1)
+    v = output_vocab(cfg)
+    a = torch.cat([a[..., :v], a[..., v:v + k_eff]], -1)
     m = torch.isfinite(a) & torch.isfinite(b)
     denom = float(b[m].abs().max())
     err = float((a[m] - b[m]).abs().max())
@@ -350,7 +412,7 @@ def r9_init(model: Any, *, examples: int, device: str, seed: int = 0,
     """
     import torch
 
-    from scmd.model.heads import exchangeable_pointer_mass, pointer_mass
+    from scmd.model.heads import exchangeable_pointer_mass, output_vocab, pointer_mass
 
     cfg = model.cfg
     model = model.to(device=device).eval()
@@ -361,13 +423,13 @@ def r9_init(model: Any, *, examples: int, device: str, seed: int = 0,
         batch = synthetic_batch(cfg, examples=b, seed=seed + start, device=device)
         with torch.no_grad():
             joint = _forward(model, batch)
-        mass_sum += float(pointer_mass(joint, cfg.vocab_size).sum())
-        hit = joint.argmax(-1) >= cfg.vocab_size
+        mass_sum += float(pointer_mass(joint, output_vocab(cfg)).sum())
+        hit = joint.argmax(-1) >= output_vocab(cfg)
         argmax_sum += int(hit.sum())
         per_example += [float(row.to(torch.float64).mean()) for row in hit]
         n += int(hit.numel())
     per_example.sort()
-    exch = exchangeable_pointer_mass(cfg.vocab_size, cfg.k_max)
+    exch = exchangeable_pointer_mass(output_vocab(cfg), cfg.k_max)
     return {
         "examples": examples, "positions": n, "device": device,
         "ptr_mass": mass_sum / n, "ptr_mass_ratio": (mass_sum / n) / exch,

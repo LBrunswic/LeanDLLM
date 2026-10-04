@@ -112,7 +112,7 @@ import torch.nn.functional as F
 from torch import Tensor, nn
 
 from scmd.common.schemas import K_MAX, LP, LT, LY, MASK_ID, N_SPECIAL, out_dim
-from scmd.model.encoder import Encoded, SetEncoder
+from scmd.model.encoder import ANCHORS, ROLE_FIRST_KIND, Encoded, SetEncoder
 from scmd.model.heads import (
     PointerHead,
     apply_output_constraints,
@@ -124,6 +124,17 @@ from scmd.model.heads import (
 )
 from scmd.model.layers import DecoderLayer, cross_attention_block_mask, flex_attention_ops
 from scmd.model.premise_graph import R9_CAL_EDGE_DENSITY, SigBag, resolve as resolve_encoder
+
+#: The smallest role table: the pad row, the target row, and one slot row kind.
+_MIN_ROLES: Final[int] = ROLE_FIRST_KIND + 1
+#: The R9 calibration batch's index-token shares under `index_pool > 0` — ASSUMED [x], not measured:
+#: no v5e view exists yet. A quarter of the non-handle positions of the target and of every slot
+#: carry an index token, half naming another slot's constant (anchored) and half one no slot shows
+#: (unanchored), plus a rare `<c>`. R9's rule is that the solve must see a state real batches visit
+#: (`R9_CAL_EDGE_DENSITY`'s); these put every index path in the batch, and the bands are re-derived
+#: on the cst2k view before any run anyway (the tokenizer proposal's Q24).
+_CAL_INDEX_SHARE: Final[float] = 0.25
+_CAL_OVERFLOW_SHARE: Final[float] = 0.005
 
 
 @dataclass(frozen=True)
@@ -235,6 +246,41 @@ class ScmdConfig:
     #: exactly why `MATCHED_FIELDS` forbids it — a sweep here can price the axis, and adopting a
     #: per-arm value is a pre-registration question, not a tuning one.
     dropout_dec: float = 0.0
+    # ── corpus v5e (Phase 6 of the v5e plan; `doc/v5e-model-2026-10-04.md`) ─────────────────────
+    #: The four fields below are ADDITIVE: at their defaults every model built before them is built
+    #: again bit for bit — the same keys, the same seeded draw, the same R9 solve, the same logits —
+    #: and `tests/unit/test_model_v5e_defaults.py` checks that against a golden taken from the code
+    #: before they existed, not against itself.
+    #:
+    #: THE ID LAYOUT THEY DEFINE, static per model (`k_max` slots, `H = index_pool`):
+    #:
+    #:     [0, V_tok)                    the tokenizer's vocabulary (`vocab_size`)    written, read
+    #:     [V_tok, V_out)                core tokens (`n_core`), tied output rows     written, read
+    #:     [V_out, V_out + k_max)        pointers, slot j = V_out + j                 the proof only
+    #:     [V_out + k_max, … + H)        index tokens η_0 … η_{H-1}                   read only
+    #:     V_out + k_max + H             `<c>`, the overflow index                    read only
+    #:
+    #: The output is a joint softmax over `[0, V_out + K)`. Index tokens and `<c>` live in their own
+    #: input table, so no output row can ever name one.
+    #:
+    #: `n_core`: constants of the D7 arm's named core, each one vocabulary row placed AFTER the
+    #: tokenizer's `V_tok` rows inside the tied table. `vocab_size` stays the tokenizer's size — the
+    #: three pilot arms differ in this field alone — and `v_out = vocab_size + n_core` is the first
+    #: pointer id. Every consumer that reads "the pointer offset" must read `v_out`.
+    n_core: int = 0
+    #: `H`: index tokens, the per-load handles of constants (D1). 0 is off — no index table, no
+    #: `<c>`, no `slot_handle` in the batch (refused if present: a mislabeled arm is worse than a
+    #: refused one). At least `k_max`, because every slot carries its own handle.
+    index_pool: int = 0
+    #: Rows of the ROLE table that replaces the 2-row segment embedding: `ROLE_PAD = 0`,
+    #: `ROLE_TARGET = 1`, and the slot row kinds from `ROLE_FIRST_KIND = 2` (`scmd.model.encoder`).
+    #: 0 keeps today's `seg` (target / premise) and refuses a `premise_role` in the batch.
+    n_roles: int = 0
+    #: How an index token is told WHICH slot, if any, shows its constant. `"none"`: `IDX[h]` only.
+    #: `"late"`: after the slot pass, the handle table `T[b, h] = ptr_in(pooled[b, j])` (or the
+    #: learned `U` for a handle no slot carries) is added at every index-token position of the slot
+    #: memory and embedded into the target. See `scmd.model.encoder.SetEncoder`.
+    anchor: str = "none"
 
     def __post_init__(self) -> None:
         if self.d % self.h:
@@ -290,11 +336,56 @@ class ScmdConfig:
                 f"dual_key under encoder_kind={self.encoder_kind!r} is a shape error rather than a "
                 "combination: SlotGraphRefiner concatenates a d-wide target summary with the pooled "
                 "slots and every Linear inside it is sized on d. Widening it is a second design")
+        # ── corpus v5e: the same rules again — no knob that does nothing, no K-sized axis ──────
+        for f in ("n_core", "index_pool", "n_roles"):
+            if getattr(self, f) < 0:
+                raise ValueError(f"{f} must be >= 0, got {getattr(self, f)}")
+        if self.anchor not in ANCHORS:
+            raise ValueError(f"anchor {self.anchor!r} must be one of {ANCHORS}")
+        if self.anchor != "none" and not self.index_pool:
+            raise ValueError(
+                f"anchor={self.anchor!r} with index_pool=0 is a knob that does nothing: there are no "
+                "index tokens to anchor (the mp_rounds rule)")
+        if self.index_pool and self.index_pool < self.k_max:
+            raise ValueError(
+                f"index_pool={self.index_pool} < k_max={self.k_max}: every slot carries its OWN "
+                "handle, so a K-slot example needs K distinct handles out of H")
+        if self.n_roles and self.n_roles < _MIN_ROLES:
+            raise ValueError(
+                f"n_roles={self.n_roles}: the role table needs the pad row, the target row and at "
+                f"least one slot row kind ({_MIN_ROLES}); 0 keeps today's 2-row segment embedding")
+        if self.n_roles == self.k_max:
+            raise ValueError(
+                f"n_roles == k_max ({self.k_max}) would give the role table a K-sized axis and "
+                "`k_axis_offenders` would rightly flag it — SMALL's d=48 lesson, same rule")
+
+    @property
+    def v_out(self) -> int:
+        """`V_out = V_tok + n_core`: the rows the model WRITES from its vocabulary half, and so the
+        first pointer id. `vocab_size` when there is no named core, which is every pre-v5e model."""
+        return self.vocab_size + self.n_core
 
     @property
     def out_dim(self) -> int:
-        """`V + K` — §5.3's augmented output space. One definition, in `scmd.common.schemas`."""
-        return out_dim(self.vocab_size, self.k_max)
+        """`V_out + K` — §5.3's augmented output space. One definition, in `scmd.common.schemas`."""
+        return out_dim(self.v_out, self.k_max)
+
+    @property
+    def index_base(self) -> int:
+        """The first index-token id, `η_0 = V_out + k_max`. Static per model, whatever a batch's
+        `K` is, so an index id never moves with K-bucketing."""
+        return self.v_out + self.k_max
+
+    @property
+    def overflow_id(self) -> int:
+        """`<c>`, the overflow index: `index_base + H`. Meaningful only when `index_pool > 0`."""
+        return self.index_base + self.index_pool
+
+    @property
+    def in_dim(self) -> int:
+        """The size of the whole INPUT id space: `out_dim`, plus `H + 1` read-only ids when the
+        index tokens are on."""
+        return self.overflow_id + 1 if self.index_pool else self.out_dim
 
     @property
     def mem_len(self) -> int:
@@ -313,7 +404,10 @@ class ScmdConfig:
         "same parameter count" claim is about.
         """
         d, dd = self.d, self.d * self.d
-        emb = d * (self.vocab_size + max(self.lt, self.lp) + self.ly + 2)
+        # The tied table holds the core rows after the tokenizer's; `seg` is the role table when
+        # `n_roles > 0` and today's 2-row segment embedding otherwise.
+        emb = d * (self.vocab_size + self.n_core + max(self.lt, self.lp) + self.ly
+                   + (self.n_roles or 2))
         enc = self.n_enc * (4 * d + 12 * dd)
         dec = self.n_dec * (6 * d + 16 * dd)
         norms = (2 * d if self.enc_final_norm else 0) + 2 * d
@@ -327,6 +421,12 @@ class ScmdConfig:
         if self.dual_key:
             #: `SetEncoder.no_sig`, the learned second half for a slot whose suffix was truncated
             #: away. One `d`-vector, not a table: see the class docstring for why zero is wrong.
+            extra += d
+        if self.index_pool:
+            #: `SetEncoder.index`: `IDX[0..H-1]` and `<c>`, read-only rows outside the tied table.
+            extra += d * (self.index_pool + 1)
+        if self.anchor == "late":
+            #: `SetEncoder.unanchored`, `U` — the anchor of a handle no slot carries.
             extra += d
         #: `ptr_q` is always `d x d`; `ptr_k` and `ptr_in` read the POOLED key, which `dual_key`
         #: doubles. `+ 1` is `PointerHead.balance`, R9's scalar vocab-vs-pointer balance term.
@@ -541,7 +641,10 @@ class Scmd(nn.Module):
                                   final_norm=cfg.enc_final_norm,
                                   sig_split_id=cfg.sig_split_id if cfg.dual_key else None,
                                   null_channel=cfg.null_channel,
-                                  target_pointers=cfg.target_pointers)
+                                  target_pointers=cfg.target_pointers,
+                                  n_core=cfg.n_core, k_max=cfg.k_max,
+                                  index_pool=cfg.index_pool, n_roles=cfg.n_roles,
+                                  anchor=cfg.anchor)
         self.pos_dec = nn.Embedding(cfg.ly, cfg.d)
         self.dec = nn.ModuleList([DecoderLayer(cfg.d, cfg.h, causal=cfg.causal,
                                                dropout=cfg.dropout_dec)
@@ -605,7 +708,8 @@ class Scmd(nn.Module):
         cfg = self.cfg
         b, k = cfg.r9_cal_examples, cfg.k_max
         ly = max(1, min(cfg.ly, -(-cfg.ly // b)))       # ceil-divide: b·ly ≈ Ly positions in total
-        lo, hi = N_SPECIAL, cfg.vocab_size
+        # `v_out`: a core arm's core rows are read like any other token. `vocab_size` without one.
+        lo, hi = N_SPECIAL, cfg.v_out
 
         def ids(*shape: int) -> Tensor:
             return torch.randint(lo, hi, shape, generator=gen, dtype=torch.long)
@@ -654,7 +758,46 @@ class Scmd(nn.Module):
             plant.scatter_(2, torch.clamp(at, min=0).unsqueeze(-1), has.unsqueeze(-1))
             out["premise"] = torch.where(plant, torch.full_like(prem, cfg.sig_split_id), prem)
             out["cal_sig_frac"] = has.to(torch.float32).mean()
+        # corpus v5e. Drawn AFTER everything above, so a pre-v5e config consumes exactly the
+        # generator stream it always did and its solve is bit-identical (the defaults golden).
+        if cfg.index_pool:
+            out.update(self._calibration_indices(gen, out["target"], out["premise"]))
+        if cfg.n_roles:
+            out["premise_role"] = torch.randint(ROLE_FIRST_KIND, cfg.n_roles, (b, k),
+                                                generator=gen, dtype=torch.long)
         return out
+
+    def _calibration_indices(self, gen: torch.Generator, target: Tensor,
+                             premise: Tensor) -> dict[str, Tensor]:
+        """The v5e slot format, synthetically, written into `target`/`premise` IN PLACE.
+
+        Each example's `K` slots take `K` distinct handles out of `H` (the per-load injection) and
+        every slot view opens with its own handle token. Elsewhere `_CAL_INDEX_SHARE` of positions
+        carry an index token — half another slot's handle, half a handle no slot carries — and
+        `_CAL_OVERFLOW_SHARE` carry `<c>`. Returns the `slot_handle` the batch needs.
+        """
+        cfg = self.cfg
+        b, k, h = premise.shape[0], premise.shape[1], cfg.index_pool
+        perm = torch.argsort(torch.rand(b, h, generator=gen), dim=1)
+        shown, free = perm[:, :k], perm[:, k:]
+
+        def plant(ids: Tensor) -> Tensor:
+            flat = ids.reshape(b, -1)
+            n = flat.shape[1]
+            u = torch.rand(b, n, generator=gen)
+            anchored = cfg.index_base + shown.gather(
+                1, torch.randint(0, k, (b, n), generator=gen))
+            unanchored = anchored if free.shape[1] == 0 else cfg.index_base + free.gather(
+                1, torch.randint(0, free.shape[1], (b, n), generator=gen))
+            half = _CAL_INDEX_SHARE / 2
+            flat = torch.where(u < half, anchored, torch.where(u < 2 * half, unanchored, flat))
+            over = (u >= 2 * half) & (u < 2 * half + _CAL_OVERFLOW_SHARE)
+            return torch.where(over, torch.full_like(flat, cfg.overflow_id), flat).view_as(ids)
+
+        target.copy_(plant(target))
+        premise.copy_(plant(premise))
+        premise[:, :, 0] = cfg.index_base + shown
+        return {"slot_handle": shown.contiguous()}
 
     def _calibrate_pointer(self, gen: torch.Generator) -> dict[str, float]:
         """Fix 6: solve `(ptr_q` scale, `balance)` against BOTH pre-registered R9 bands at once.
@@ -676,14 +819,18 @@ class Scmd(nn.Module):
                               premise_len=batch["premise_len"],
                               premise_mask=batch["premise_mask"],
                               slot_adj=batch.get("slot_adj"),
-                              slot_sig=batch.get("slot_sig"))
+                              slot_sig=batch.get("slot_sig"),
+                              slot_handle=batch.get("slot_handle"),
+                              premise_role=batch.get("premise_role"))
             x = self._decoder_hidden(enc, batch["y_noisy"])
             vocab_logits = F.linear(x, self.encoder.emb.weight)
             ptr_logits = self.ptr.logits(x, enc.pooled, enc.slot_mask)
             k = int(enc.pooled.shape[1])
-            exch = exchangeable_pointer_mass(cfg.vocab_size, k)
+            # `v_out`, not `vocab_size`: a core arm's exchangeable point counts its core rows,
+            # which is what makes R9's band a property of each arm's own output space.
+            exch = exchangeable_pointer_mass(cfg.v_out, k)
             before = float(pointer_mass(apply_output_constraints(vocab_logits, ptr_logits),
-                                        cfg.vocab_size).mean())
+                                        cfg.v_out).mean())
             scale, balance, bracketed = 1.0, 0.0, False
             if cfg.r9_calibrate:
                 sol = r9_calibrate(vocab_logits, ptr_logits,
@@ -694,8 +841,8 @@ class Scmd(nn.Module):
                 self.ptr.balance.fill_(balance)
                 ptr_logits = self.ptr.logits(x, enc.pooled, enc.slot_mask)
             joint = apply_output_constraints(vocab_logits, ptr_logits)
-            after = float(pointer_mass(joint, cfg.vocab_size).mean())
-            argmax = float(pointer_argmax_rate(joint, cfg.vocab_size))
+            after = float(pointer_mass(joint, cfg.v_out).mean())
+            argmax = float(pointer_argmax_rate(joint, cfg.v_out))
         rec_density = R9_CAL_EDGE_DENSITY if cfg.encoder_kind == "gnn_mp" else 0.0
         # The dual arm's analogue of `cal_edge_density`: what fraction of the synthetic slots
         # actually carried the split marker, so no committed R9 number rests on it silently.
@@ -732,7 +879,8 @@ class Scmd(nn.Module):
     # ── the forward path ─────────────────────────────────────────────────────────────────────────
     def encode(self, target: Tensor, premise: Tensor, *, target_mask: Tensor,
                premise_len: Tensor, premise_mask: Tensor, slot_adj: Tensor | None = None,
-               slot_sig: Tensor | None = None) -> Encoded:
+               slot_sig: Tensor | None = None, slot_handle: Tensor | None = None,
+               premise_role: Tensor | None = None) -> Encoded:
         """The half that does not change between denoising steps. Call it once per repair loop.
 
         The `BlockMask` is built HERE, once, and reaches every one of the `n_dec` decoder layers as
@@ -745,6 +893,9 @@ class Scmd(nn.Module):
         set model handed a graph is a mislabeled arm in a comparison. The GAP-M3-001 rule ("no
         defaults to take") is met by construction: `collate` only ships a key when the run wired
         the index, and `build_runner` wires the index exactly when the tier declares the channel.
+
+        corpus v5e: `slot_handle` and `premise_role` are the same kind of channel and are refused
+        the same way, both ways, by `SetEncoder.forward` (presence and shape, never a device value).
         """
         if self.refiner is None and slot_adj is not None:
             raise ValueError("this model is encoder_kind='set' and received slot_adj — the batch "
@@ -763,7 +914,8 @@ class Scmd(nn.Module):
         # (corpus_v5c, ruling 2) is embedded exactly as a proof pointer is; a model built with
         # `target_pointers = False` never calls it.
         enc = self.encoder(target, target_mask, premise, premise_len, premise_mask,
-                           target_ptr_embed=self.ptr.input_embedding)
+                           target_ptr_embed=self.ptr.input_embedding,
+                           slot_handle=slot_handle, premise_role=premise_role)
         if self.refiner is not None or self.sigbag is not None:
             pooled = enc.pooled
             # The target summary: masked mean over the target's own encoder states — arithmetic on
@@ -792,16 +944,40 @@ class Scmd(nn.Module):
         and every alternative fails a property the rest of the module has: a per-slot input table is
         a `K`-indexed parameter, the raw premise text is the wrong length, and a bare `<premise>`
         token loses which premise, so a repair round cannot read its own previous choice.
+
+        corpus v5e: the pointer offset is `V_out` (a core arm's core rows are vocabulary, written and
+        read like any token), and with index tokens a pointer also adds its slot's handle row —
+        `pointer_input`. An index id is never a proof token, so it is kept OUT of the pointer range
+        and reaches `emb` out of range, which raises; the clamp in `split_ptr_in_ids` would
+        otherwise read it as slot `k_max - 1`.
         """
         cfg = self.cfg
         if y_noisy.shape[1] > cfg.ly:
             raise ValueError(f"proof block is {y_noisy.shape[1]} positions but Ly is {cfg.ly}")
-        tok, slot, is_ptr = split_ptr_in_ids(y_noisy, cfg.vocab_size, cfg.k_max)
+        tok, slot, is_ptr = split_ptr_in_ids(y_noisy, cfg.v_out, cfg.k_max)
+        if cfg.index_pool:
+            is_ptr = is_ptr & (y_noisy < cfg.index_base)
+            tok = torch.where(is_ptr, tok, y_noisy)
         pos = torch.arange(y_noisy.shape[1], device=y_noisy.device)
         x = self.encoder.emb(tok) + self.pos_dec(pos)
         if bool(is_ptr.any()):
-            x = x + is_ptr.unsqueeze(-1).to(x.dtype) * self.ptr.input_embedding(enc.pooled, slot)
+            x = x + is_ptr.unsqueeze(-1).to(x.dtype) * self.pointer_input(enc, slot)
         return x
+
+    def pointer_input(self, enc: Encoded, slot: Tensor) -> Tensor:
+        """What a resolved pointer to `slot` adds to `emb(<premise>)`, `(B, T, d)`.
+
+        `ptr_in(pooled[slot])` (fix 4), plus — with index tokens — `IDX[slot_handle[slot]]`, the
+        slot's own handle row, so the decoder reads a pointer and an index token for the same
+        constant through a shared vector. Both terms are gathers, so slot-permutation-safe.
+        """
+        e = self.ptr.input_embedding(enc.pooled, slot)
+        if self.cfg.index_pool:
+            if enc.slot_handle is None:
+                raise ValueError("a v5e model's Encoded carries slot_handle; this one has none — "
+                                 "it was not produced by this model's encode()")
+            e = e + self.encoder.handle_embedding(enc.slot_handle, slot)
+        return e
 
     def _decoder_hidden(self, enc: Encoded, y_noisy: Tensor,
                         y_perturb: Tensor | None = None) -> Tensor:
@@ -841,11 +1017,13 @@ class Scmd(nn.Module):
     def forward(self, target: Tensor, premise: Tensor, y_noisy: Tensor, *,
                 target_mask: Tensor, premise_len: Tensor, premise_mask: Tensor,
                 y_perturb: Tensor | None = None, slot_adj: Tensor | None = None,
-                slot_sig: Tensor | None = None) -> Tensor:
+                slot_sig: Tensor | None = None, slot_handle: Tensor | None = None,
+                premise_role: Tensor | None = None) -> Tensor:
         """`encode` then `decode`. The three masks have no defaults — that IS GAP-M3-001's fix."""
         enc = self.encode(target, premise, target_mask=target_mask,
                           premise_len=premise_len, premise_mask=premise_mask,
-                          slot_adj=slot_adj, slot_sig=slot_sig)
+                          slot_adj=slot_adj, slot_sig=slot_sig, slot_handle=slot_handle,
+                          premise_role=premise_role)
         return self.decode(enc, y_noisy, y_perturb=y_perturb)
 
     # ── the properties the stage gates ───────────────────────────────────────────────────────────
@@ -903,6 +1081,9 @@ class Scmd(nn.Module):
             "k_axis_offenders": self.k_axis_offenders(),
             "mem_len": self.cfg.mem_len,
             "out_dim": self.cfg.out_dim,
+            # corpus v5e: the written vocabulary (tokens + core) and the whole input id space.
+            "v_out": self.cfg.v_out,
+            "in_dim": self.cfg.in_dim,
             "causal": self.cfg.causal,
             "r9": dict(self.r9_calibration),
             # Not config, but a report that quotes a step time has to be able to say which kernels

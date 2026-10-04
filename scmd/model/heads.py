@@ -105,6 +105,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
+from typing import Any
 
 import torch
 from torch import Tensor, nn
@@ -178,6 +179,19 @@ class PointerHead(nn.Module):
         """
         idx = slot.unsqueeze(-1).expand(-1, -1, pooled.shape[-1])
         return self.ptr_in(torch.gather(pooled, 1, idx))
+
+
+def output_vocab(cfg: Any) -> int:
+    """`V_out`, the first pointer id: the tokenizer's `vocab_size` plus the named core's `n_core`.
+
+    THE POINTER OFFSET HAS ONE DEFINITION. corpus v5e places a D7 arm's core constants as vocabulary
+    rows after the tokenizer's, inside the tied table, so `vocab_size` alone is no longer where the
+    pointers start once `n_core > 0` — and a consumer that kept reading it would score the first
+    `n_core` pointers as core tokens with nothing raised. `ScmdConfig.v_out` is the same number;
+    this reads it off any config-shaped object, because the objective and the samplers are also
+    driven by duck-typed stand-ins that predate `n_core` and, having no core, default it to 0.
+    """
+    return int(cfg.vocab_size) + int(getattr(cfg, "n_core", 0))
 
 
 def split_ptr_in_ids(y: Tensor, vocab_size: int, k_max: int) -> tuple[Tensor, Tensor, Tensor]:
