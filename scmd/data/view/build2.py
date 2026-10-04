@@ -184,10 +184,10 @@ class ViewBuilder2:
             self.log(f"name universe: {len(self._universe_ns.modules)} names in {time.time() - t0:.0f}s")
 
     # ---- views ---------------------------------------------------------------------------------
-    def term_symbols(self, c: int, *, after_colon: int | None = None, header=None) -> T.TermView:
+    def term_symbols(self, c: int, *, after_colon: int | None = None, header=None, binders=None) -> T.TermView:
         k = self.k
         return T.term_view(self.dag, int(k.type_root[c]), hole_of=self.hole_of, types=self.types,
-                           lparams=k.lparams[c], after_colon=after_colon, header=header,
+                           lparams=k.lparams[c], after_colon=after_colon, header=header, binders=binders,
                            autoparam_names=self._auto, strip=self.spec.strip_mdata,
                            drop_auto=self.spec.drop_autoparam, budget=self.spec.term_budget)
 
@@ -324,10 +324,11 @@ class ViewBuilder2:
                 tsym = self.print_symbols(row.render)
             else:
                 from scmd.data.view.source2 import FALLBACKS  # noqa: F401
-                header = T.header_names_from_render(row.render["text"], row.render.get("locals") or ()) \
-                    if row.render.get("text") else None
+                txt, locs = row.render.get("text"), row.render.get("locals") or ()
+                header = T.header_names_from_render(txt, locs) if txt else None
+                binders = T.header_binders_from_render(txt, locs) if txt else None
                 try:
-                    tv = self.term_symbols(c, after_colon=row.after_colon, header=header)
+                    tv = self.term_symbols(c, after_colon=row.after_colon, header=header, binders=binders)
                 except T.TooLarge:
                     st.refusals["target_term_too_large"] += 1
                     return None

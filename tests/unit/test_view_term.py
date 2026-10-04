@@ -242,3 +242,16 @@ def test_term_views_read_back_to_the_databases_alpha_digest():
         assert s2.alpha(r2) == dag.alpha_of(types[c]), (c, tv.symbols[:40])
         checked += 1
     assert checked == 2000
+
+
+def test_header_binders_read_one_per_kernel_binder_with_unnamed_instances():
+    text = ("{x₀ : Type u_1} [inst_scmdb0 : CommRing x₀] [Algebra x₀ x₀] (x₁ x₂ : x₀) "
+            "(h₀ : x₁ = x₂) :\n  P")
+    locs = []
+    for nm in ("x₀", "inst_scmdb0", "x₁", "x₂", "h₀"):
+        a = text.index(nm)
+        locs.append([a, a + len(nm), len(locs), [["s", nm]], nm.startswith("h")])
+    assert T.header_binders_from_render(text, locs) == ["x₀", "inst_scmdb0", None, "x₁", "x₂", "h₀"]
+    # a group whose names are not all locals cannot be read
+    assert T.header_binders_from_render(text, locs[:1]) is None
+    assert T.header_binders_from_render(": P", []) == []

@@ -64,6 +64,10 @@ class Hole:
         return f"Hole({self.const_id})"
 
 
+def _canonical(nm: str) -> bool:
+    return nm[:1] in ("x", "h") and len(nm) > 1 and all("₀" <= c <= "₉" for c in nm[1:])
+
+
 def canonical_name(hyp: bool, i: int) -> str:
     """`x₀`, `h₁₂`: Article 4's name of the `i`-th data local or hypothesis (scmd-bench `Canon.name`)."""
     return ("h" if hyp else "x") + str(i).translate(_SUB)
@@ -608,6 +612,42 @@ def header_names_from_render(text: str, locals_: Sequence[Sequence[Any]]) -> lis
     return [seen[i] for i in order]
 
 
+def header_binders_from_render(text: str, locals_: Sequence[Sequence[Any]]) -> list[str | None] | None:
+    """The header's binders in order, one entry per binder, read off a print's top-level binder
+    groups: each name of a named group (`(x₀ x₁ : α)` is two), and None for an instance group that
+    names none (`[C α]`). None when a group's names cannot be read (a local missing from `locals_`)."""
+    cut = header_colon(text)
+    names_at: dict[tuple[int, int], str] = {}
+    for s, e, idx, parts, is_prop in locals_:
+        names_at.setdefault((int(s), int(e)), ".".join(str(p) for _, p in parts))
+    out: list[str | None] = []
+    depth, start, opener = 0, None, ""
+    colon = None
+    for i, ch in enumerate(text[:cut]):
+        if ch in _OPEN:
+            depth += 1
+            if depth == 1:
+                start, opener, colon = i, ch, None
+        elif ch in _CLOSE:
+            if depth == 1 and start is not None:
+                if colon is None:
+                    if opener != "[":
+                        return None
+                    out.append(None)
+                else:
+                    seg = text[start + 1:colon]
+                    got = sorted((a, b) for (a, b) in names_at if start < a and b <= colon)
+                    words = seg.split()
+                    if not got or len(got) != len(words):
+                        return None
+                    out.extend(names_at[k] for k in got)
+                start = None
+            depth = max(0, depth - 1)
+        elif ch == ":" and depth == 1 and start is not None and colon is None and text[i + 1:i + 2] != "=":
+            colon = i
+    return out
+
+
 _OPEN = "([{⦃⟨⟦"
 _CLOSE = ")]}⦄⟩⟧"
 
@@ -1026,6 +1066,7 @@ def term_view(dag: Dag, type_root: int, *, hole_of: Callable[[int], int],
               types: TypeCache | None = None, lparams: Sequence[int] = (),
               n_header: int | None = None, after_colon: int | None = None,
               header: Sequence[tuple[str, bool]] | None = None,
+              binders: Sequence[str | None] | None = None,
               autoparam_names: Iterable[int] = (), strip: bool = True, drop_auto: bool = True,
               budget: int = 50_000) -> TermView:
     """The term family's stream for a kernel type: imported, transformed (mdata, autoParam,
@@ -1034,9 +1075,11 @@ def term_view(dag: Dag, type_root: int, *, hole_of: Callable[[int], int],
     `n_header` None writes every leading binder before `%colon` (a slot: the full telescope), unless
     `after_colon` (scmdb/5: how many leading `∀`s the author wrote after the colon) says where;
     `strip`/`drop_auto` apply the two named lossy transforms (off: the stream is the kernel term);
-    `header`: the print's header names `(name, is_prop)` (`header_names_from_render`), which the
-    printed header binders take in order. A count that does not match is `header_mismatch`, and the
-    names are then all numbered here. `types` answers `is_prop_approx` for the other binders."""
+    `binders`: the print's header binders one by one (`header_binders_from_render`); when there is
+    one per kernel header binder they name them in order (an unnamed or machine-named instance is
+    `_`). Else `header`: the print's header names `(name, is_prop)` (`header_names_from_render`),
+    which the printed header binders take in order. When neither aligns, `header_mismatch`, and the
+    names are all numbered here. `types` answers `is_prop_approx` for the other binders."""
     st = Store(dag.names, digests=False)
     root = import_term(dag, type_root, st, budget=budget)
     n_md = n_ap = 0
@@ -1057,16 +1100,21 @@ def term_view(dag: Dag, type_root: int, *, hole_of: Callable[[int], int],
     hid = [hidden(v) for v in spine_nodes[:nh]]
     mismatch = False
     names: list[str] = []
-    if header is not None:
+    forced: dict[int, str] = {}
+    if binders is not None and len(binders) == nh:
+        # one print binder per kernel header binder: an unnamed instance group, or a machine name
+        # an explicit print gives a hygienic instance (`inst_scmdbₖ`, no proof can use it), is `_`
+        for v, nm in zip(spine_nodes[:nh], binders):
+            forced[v] = HIDDEN if (nm is None or not _canonical(nm)) else nm
+    elif header is not None:
         if len(header) == hid.count(False):
             names = [nm for nm, _ in header]
         elif len(header) == nh:
-            # an explicit print (L6) names every header binder, a hygienic instance one by a machine
-            # name (`inst_scmdbₖ`) no proof can use: it stays `_`
             names = [nm for (nm, _), h in zip(header, hid) if not h]
         else:
             mismatch = True
-    namer = BinderNamer(header=names)
+    namer = BinderNamer(header=names or [nm for nm in forced.values() if nm != HIDDEN])
+    namer.names.update(forced)
 
     def isp(ty: int, ctx_types: Sequence[int]) -> bool:
         if types is None:
