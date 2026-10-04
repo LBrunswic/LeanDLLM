@@ -141,3 +141,26 @@ def test_a_gold_proof_decodes_to_the_database_text_with_each_reference_written_b
         assert pieces_dec == pieces_db
         n += 1
     assert n > 50
+
+
+def test_companions_are_a_definitions_numbered_equations_and_an_inductives_constructors(built):
+    """D4 on 4A's weaker sources: `defining_equations` is `eq_<n>` in order of n, else `eq_def`, else
+    `eq_unfold`; a constructor list (ctor kind, the type concluding in the inductive) holds only
+    `ctor`-kind constants whose type ends in that inductive."""
+    spec, layer, shard, man = built
+    k = layer.consts
+    n = 0
+    for d in list(layer.equations)[:300]:
+        got = layer.defining_equations(d)
+        last = [str(layer.parts(x)[-1][1]) for x in got]
+        if last and last[0].startswith("eq_") and last[0][3:].isdigit():
+            nums = [int(x[3:]) for x in last]
+            assert nums == sorted(nums) and all(x.startswith("eq_") for x in last)
+        else:
+            assert last in ([], ["eq_def"], ["eq_unfold"]), last
+        n += bool(got)
+    assert n > 200
+    by_name = layer.by_display()
+    assert [layer.name(c) for c in layer.ctors(by_name["Prod"])] == ["Prod.mk"]
+    assert sorted(layer.name(c) for c in layer.ctors(by_name["Nat"])) == ["Nat.succ", "Nat.zero"]
+    assert sorted(layer.name(c) for c in layer.ctors(by_name["Or"])) == ["Or.inl", "Or.inr"]

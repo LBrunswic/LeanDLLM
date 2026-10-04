@@ -16,7 +16,9 @@ The probes:
   mentions or whose type mentions it — what a target-first context leaks (E3: 0.88 at c_max 16);
 - `family` (print or term) and `role` (each role's gold rate, cross-fitted);
 - `combined`: a cross-fitted logistic regression on all of them (E3b's instrument).
-`v5e.surface_probe_auc_folded_max` is the largest folded AUC over the single probes and `combined`.
+`v5e.surface_probe_auc_folded_max` is the largest folded AUC of a single probe ([S43d]'s definition);
+`combined` is reported beside it (stricter). Each draw is measured, and F twice more with strata
+refined by constant-mention density and by family (`assemble2.STRATA`).
 """
 from __future__ import annotations
 
@@ -169,22 +171,30 @@ def run(spec_path: str, view: str, *, n_rows: int = 20000, cores_dir: str | None
     sample = train[:n_rows]
     out: dict[str, Any] = {"view_id": shard.manifest["view"]["view_id"], "epoch": epoch, "seed": seed,
                            "arm": "none", "n_rows": len(sample), "split": "file/train", "draws": {}}
-    for how in (draws or (spec.draw, *spec.report_draws)):
+    variants = [(how, how, "role_len") for how in (draws or (spec.draw, *spec.report_draws))]
+    variants.append((f"{spec.draw}+refs", spec.draw, "role_len_refs"))
+    variants.append((f"{spec.draw}+family", spec.draw, "role_family_len"))
+    for label, how, strata in variants:
         asm = V5eAssembler(shard, Arm("none", ()), vocab_size=tok.vocab_size, self_id=tok.self_id,
                            pool_rows=train, H=spec.index_pool, k_max=spec.k_max, buckets=spec.k_buckets,
-                           c_max=spec.c_max, draw=how, strict=False)
+                           c_max=spec.c_max, draw=how, strict=False, strata=strata, cutoff=spec.cutoff)
         rows: list[dict] = []
         for n, i in enumerate(sample):
             a = asm.assemble(i, seed=seed, epoch=epoch)
             rows.extend(slot_rows(a, asm, shard, tok))
             if (n + 1) % 5000 == 0:
-                log(f"probes {how}: {n + 1}/{len(sample)}")
+                log(f"probes {label}: {n + 1}/{len(sample)}")
         m = measure(rows)
         m["fallbacks"] = dict(asm.pool.fallbacks)
-        out["draws"][how] = m
-        log(f"probes {how}: max folded {m['max_folded']}", json.dumps(m["probes"]))
+        m["draw"], m["strata"] = how, strata
+        out["draws"][label] = m
+        log(f"probes {label}: max folded {m['max_folded']}", json.dumps(m["probes"]))
     d = out["draws"].get(spec.draw, {})
-    out["v5e.surface_probe_auc_folded_max"] = d.get("max_folded")
+    # [S43d]'s definition: the largest folded AUC of a single pre-registered probe; `combined`
+    # (a logistic over all of them, E3b's instrument) is reported beside it, and is stricter
+    singles = [v["folded"] for k_, v in d.get("probes", {}).items() if k_ != "combined" and v["folded"] is not None]
+    out["v5e.surface_probe_auc_folded_max"] = max(singles) if singles else None
+    out["surface_probe_combined_folded"] = (d.get("probes", {}).get("combined") or {}).get("folded")
     h = out["draws"].get("H_match") or out["draws"].get("H_top")
     out["v5e.retrieval_hard_tier_tell"] = None if h is None else h.get("max_folded")
     return out

@@ -40,6 +40,12 @@ class AssemblyError(ValueError):
     pass
 
 
+#: How a distractor is matched to its gold slot: `role_len` (Q6's role and length, the default),
+#: `role_len_refs` (and the share of the slot's symbols that are constant mentions), or
+#: `role_family_len` (and the slot's family: a print or a term view).
+STRATA = ("role_len", "role_len_refs", "role_family_len")
+
+
 @dataclass(frozen=True)
 class Arm:
     """A D7 arm: its name and its core, as const ids in core-token order (None: absent from the view)."""
@@ -84,11 +90,14 @@ class V5eAssembler:
     def __init__(self, shard: Shard2, arm: Arm, *, vocab_size: int, self_id: int,
                  pool_rows: Sequence[int] | None = None, H: int = 512, k_max: int = 128,
                  buckets: Sequence[int] = (16, 32, 64, 128), c_max: int = 64, draw: str = "F",
-                 strict: bool = True):
+                 strict: bool = True, strata: str = "role_len", cutoff: str = "sym_total"):
         import numpy as np
         self.s, self.arm, self.V, self.self_id = shard, arm, int(vocab_size), int(self_id)
         self.H, self.k_max, self.buckets, self.c_max, self.draw_how = H, k_max, tuple(buckets), c_max, draw
         self.strict = strict
+        if cutoff not in ("sym_total", "p5"):
+            raise AssemblyError(f"cutoff {cutoff!r}: 'sym_total' (cutoff_v1) or 'p5' (target-first, ablation)")
+        self.cutoff = cutoff
         self.core = arm.core_set
         self.core_id = {int(c): self.V + j for j, c in enumerate(arm.core) if c is not None}
         self.layout = IdLayout(self.V, arm.n_core, k_max, H)
@@ -99,8 +108,25 @@ class V5eAssembler:
         if k_max > H:
             raise AssemblyError(f"k_max {k_max} > H {H}: a slot would have no handle")
         ulen = shard.u_len()
-        self._stratum = {int(c): (int(shard.u_role[j]), length_bucket(int(ulen[j])))
-                         for j, c in enumerate(shard.u_ids.tolist())}
+        if strata not in STRATA:
+            raise AssemblyError(f"strata {strata!r}: one of {STRATA}")
+        if strata == "role_len":
+            self._stratum = {int(c): (int(shard.u_role[j]), length_bucket(int(ulen[j])))
+                             for j, c in enumerate(shard.u_ids.tolist())}
+        elif strata == "role_family_len":
+            # the family folded into the role key, so the length fallback stays within the family
+            self._stratum = {int(c): (int(shard.u_role[j]) * 2 + int(shard.u_family[j]),
+                                      length_bucket(int(ulen[j])))
+                             for j, c in enumerate(shard.u_ids.tolist())}
+        else:
+            # the length bucket refined by the density of constant mentions, in steps of 0.02 per
+            # symbol (median 0.07 on the 4A view): (role, ⌊log₂ len⌋ * 8 + min(7, ⌊50 · holes / len⌋)),
+            # so a stratum's members show about as many index tokens per symbol
+            hflat, hoff = shard._u["view_holes"]
+            nh = np.diff(hoff)
+            self._stratum = {int(c): (int(shard.u_role[j]), length_bucket(int(ulen[j])) * 8
+                                      + min(7, int(50 * int(nh[j]) / max(1, int(ulen[j])))))
+                             for j, c in enumerate(shard.u_ids.tolist())}
         rows = range(len(shard)) if pool_rows is None else pool_rows
         wt: Counter = Counter()
         for i in rows:
@@ -125,6 +151,25 @@ class V5eAssembler:
     def stratum(self, c: int) -> tuple[int, int]:
         return self._stratum[int(c)]
 
+    def _p5(self, i: int, c_t: int, base: set) -> list[int]:
+        """P5@c_max, the target-first ablation (`cutoff.p5`), walked over the type references the
+        shard holds (the target's and the universe's). Equations are not walked: a shown definition
+        carries them as companions. A row with no slot view cannot be shown, and is counted
+        (`context_unshowable`); a universe built for SYM-total@64 holds every D1 row, not P5's deeper
+        rows, so a P5 view should extend the universe first."""
+        from scmd.data.view.cutoff import p5
+        s = self.s
+
+        def trefs(c):
+            if c == c_t:
+                return [int(x) for x in s.ex("trefs", i)]
+            return [int(x) for x in s.u("trefs", c)] if c in s.u_pos else []
+
+        def excluded(c):
+            return c in s.u_pos and s.role_of(c) in (RL.INSTANCE, RL.PROJECTION)
+        return p5(c_t, base, type_refs=trefs, equations=lambda c: (), excluded=excluded, core=self.core,
+                  k=self.c_max)
+
     # ---- one load ----------------------------------------------------------------------------
     def assemble(self, i: int, *, seed: int | str = 0, epoch: int = 0, draw: str | None = None) -> AssembledV5e:
         s = self.s
@@ -141,8 +186,12 @@ class V5eAssembler:
                                limit=self.k_max - len(gold))
         dists = [x for x in dists if x in s.u_pos]
         base = set(gold) | set(dists)
-        ctx = sym_total(c_t, base, d1=self.d1_of(i), core=self.core, budget=self.c_max,
-                        seed=derive("v5e/cutoff", seed, epoch, i))
+        if self.cutoff == "sym_total":
+            ctx = sym_total(c_t, base, d1=self.d1_of(i), core=self.core, budget=self.c_max,
+                            seed=derive("v5e/cutoff", seed, epoch, i))
+        else:
+            ctx = self._p5(i, c_t, base)
+        n_unshowable = sum(1 for x in ctx if x not in s.u_pos)
         ctx = [x for x in ctx if x in s.u_pos and x != c_t]
         room = self.k_max - len(base)
         n_cut = max(0, len(ctx) - room)
@@ -210,6 +259,7 @@ class V5eAssembler:
         diag["out_of_context_indices"] = len({x for x in in_target | others} - shown_or_core)
         diag["context"] = len(ctx)
         diag["context_cut"] = n_cut
+        diag["context_unshowable"] = n_unshowable
         diag["distractors"] = len(dists)
         diag["gold"] = len(gold)
         diag["overflow_consts"] = len(pi.overflow)

@@ -219,3 +219,28 @@ def test_a_proof_decodes_by_name_and_an_index_id_in_a_proof_raises(tmp_path):
     with pytest.raises(PointerError):
         decode_proof([asm.layout.index_base], layout=asm.layout, tok=tok, slot_consts=a.slot_consts,
                      core=(4,), target=a.const_id, name_parts=parts)
+
+
+def test_the_target_first_cutoff_is_a_switch_and_shows_the_targets_references_first(tmp_path):
+    s = _shard(tmp_path)
+    asm = _asm(s, cutoff="p5", c_max=3)
+    for i in range(6):
+        a = asm.assemble(i, seed=0, epoch=0)
+        ctx = [c for c, t in zip(a.slot_consts, a.tiers) if t == "context"]
+        assert len(ctx) <= 3
+        assert not set(ctx) & {c for c, t in zip(a.slot_consts, a.tiers) if t != "context"}
+    with pytest.raises(AssemblyError):
+        _asm(s, cutoff="nearest")
+
+
+@pytest.mark.parametrize("strata", ["role_len", "role_len_refs", "role_family_len"])
+def test_each_stratification_assembles_and_unknown_ones_are_refused(tmp_path, strata):
+    s = _shard(tmp_path)
+    asm = _asm(s, strata=strata)
+    for i in range(len(s)):
+        a = asm.assemble(i, seed=0, epoch=0)
+        assert a.diag.get("write_set_missing", 0) == 0 and a.diag["distractors"] >= 1
+    if strata == "role_family_len":
+        assert {k[0] for k in asm._stratum.values()} >= {2 * 2 + 0, 2 * 2 + 1}     # theorems of both families
+    with pytest.raises(AssemblyError):
+        _asm(s, strata="by_name")

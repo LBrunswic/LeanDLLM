@@ -255,6 +255,14 @@ def audit(spec_path: str, view: str, database: str, *, n_rows: int = 20000, modu
         arms[arm] = (Arm(arm, tuple(ids)), missing)
     out["cores"] = {a: {"n": len(v[0].core), "unresolved": v[1][:20], "n_unresolved": len(v[1])}
                     for a, v in arms.items()}
+    # ---- Article 14 over EVERY row, statically: each W member has a slot view, and |W \ core| fits
+    #      k_max, which is what assembly needs to put every one of them in BASE (it raises otherwise)
+    wf, wo = shard._ex["w"]
+    has_view = np.isin(np.asarray(wf), shard.u_ids)
+    per_row_missing = np.add.reduceat(~has_view, wo[:-1]) if len(wf) else np.zeros(n, dtype=int)
+    per_row_missing = np.where(np.diff(wo) > 0, per_row_missing, 0)
+    out["article14_static"] = {"rows": n, "rows_with_a_W_member_without_a_slot_view": int((per_row_missing > 0).sum()),
+                               "rows_with_W_over_k_max": int((np.diff(wo) > spec.k_max).sum())}
     # ---- assembled measurements, per arm ---------------------------------------------------------
     rng = random.Random(seed)
     sample = sorted(rng.sample(range(n), min(n_rows, n)))
@@ -262,17 +270,23 @@ def audit(spec_path: str, view: str, database: str, *, n_rows: int = 20000, modu
     for arm_name, (arm, _) in arms.items():
         asm = V5eAssembler(shard, arm, vocab_size=V, self_id=tok.self_id, pool_rows=train,
                            H=spec.index_pool, k_max=spec.k_max, buckets=spec.k_buckets, c_max=spec.c_max,
-                           draw=spec.draw, strict=False)
+                           draw=spec.draw, strict=False, cutoff=spec.cutoff)
         ok_w = 0
         ks: collections.Counter = collections.Counter()
         ctx_roles: collections.Counter = collections.Counter()
         ooc, nconst, anon, ovf, fn_bad, cut = [], [], 0, 0, 0, 0
+        nconst_lp: list[int] = []
+        sizes: dict[str, list[int]] = {"slots": [], "gold": [], "distractors": [], "context": []}
         shown_defs = shown_defs_eq = 0
         indep_bad = 0
         for i in sample:
             a = asm.assemble(i, seed=0, epoch=0)
             ok_w += a.diag.get("write_set_missing", 0) == 0
             ks[a.k] += 1
+            sizes["slots"].append(len(a.slot_consts))
+            sizes["gold"].append(a.diag.get("gold", 0))
+            sizes["distractors"].append(a.diag.get("distractors", 0))
+            sizes["context"].append(a.diag.get("context", 0))
             anon += a.diag.get("anon_on_shown_constant", 0)
             ovf += a.diag.get("overflow_consts", 0) > 0
             ooc.append(a.diag.get("out_of_context_indices", 0))
@@ -282,6 +296,15 @@ def audit(spec_path: str, view: str, database: str, *, n_rows: int = 20000, modu
             allc = np.unique(np.concatenate(hs)) if hs else np.empty(0)
             nconst.append(int(len(allc)) - int(np.isin(allc, list(arm.core_set)).sum()) if arm.core_set
                           else int(len(allc)))
+            # what a model with the spec's Lt / Lp reads: the holes inside the first lt target tokens and
+            # the first lp tokens of each slot (the symbols stage cuts nothing; collate does)
+            tt = np.asarray(shard.ex("target", i))[:spec.lt]
+            cut_h = [np.asarray(shard.ex("target_holes", i))[:int((tt == -1).sum())]]
+            for c in a.slot_consts:
+                vv = np.asarray(shard.u("view", c))[:spec.lp]
+                cut_h.append(np.asarray(shard.u("view_holes", c))[:int((vv == -1).sum())])
+            allc2 = np.unique(np.concatenate(cut_h))
+            nconst_lp.append(int(len(allc2)) - (int(np.isin(allc2, list(arm.core_set)).sum()) if arm.core_set else 0))
             for j, c in enumerate(a.slot_consts):
                 if arm_name == "none":
                     u = np.asarray(shard.u("view", c))
@@ -294,7 +317,7 @@ def audit(spec_path: str, view: str, database: str, *, n_rows: int = 20000, modu
                 if shard.role_of(c) == RL.DEFINITION:
                     shown_defs += 1
                     shown_defs_eq += int(shard.u_comp[shard.u_pos[c]]) & 1
-            if arm_name == "none":
+            if arm_name == "none" and spec.cutoff == "sym_total":
                 # NC-20: the context from the target and BASE alone, proof and W withheld, BASE shuffled
                 base = [c for c, t in zip(a.slot_consts, a.tiers) if t != "context"]
                 rng2 = random.Random(i)
@@ -307,10 +330,12 @@ def audit(spec_path: str, view: str, database: str, *, n_rows: int = 20000, modu
         m = len(sample)
         out[f"v5e.write_set_in_base_frac.{arm_name}"] = round(ok_w / m, 6) if m else None
         out[f"arm.{arm_name}"] = {"k_buckets": dict(sorted(ks.items())), "anon_on_shown_constant": anon,
+                                  "per_example_q50_q90_q99_max": {k_: _q(v_) for k_, v_ in sizes.items()},
                                   "examples_with_overflow": ovf, "context_cut": cut,
                                   "slot_not_function_of_constant": fn_bad,
                                   "out_of_context_indices_q50_q90_q99_max": _q(ooc),
                                   "constants_per_example_q50_q90_q99_max": _q(nconst),
+                                  "constants_per_example_within_lt_lp_q50_q90_q99_max": _q(nconst_lp),
                                   "context_rows_by_role": dict(ctx_roles.most_common()),
                                   "shown_definitions": shown_defs,
                                   "shown_definitions_with_equations": shown_defs_eq,
@@ -326,6 +351,9 @@ def audit(spec_path: str, view: str, database: str, *, n_rows: int = 20000, modu
             out["cutoff_proof_independent_mismatches"] = indep_bad
             arr = np.asarray(nconst)
             shares = {h: round(float((arr > h).mean()), 6) for h in (256, 384, 400, 512, 1024)}
+            arr_lp = np.asarray(nconst_lp)
+            out["index_overflow_share_by_H_within_lt_lp"] = {
+                h: round(float((arr_lp > h).mean()), 6) for h in (128, 256, 384, 400, 512, 1024)}
             from scmd.data.view.index import power_of_two_rule
             out["index_overflow_share_by_H"] = shares
             out["v5e.H"] = power_of_two_rule({h: s for h, s in shares.items() if h & (h - 1) == 0})
@@ -337,7 +365,7 @@ def audit(spec_path: str, view: str, database: str, *, n_rows: int = 20000, modu
     take = set(rngm.sample(mods, max(1, int(module_frac * len(mods)))))
     asm_by_arm = {a: V5eAssembler(shard, arms[a][0], vocab_size=V, self_id=tok.self_id, pool_rows=train,
                                   H=spec.index_pool, k_max=spec.k_max, buckets=spec.k_buckets,
-                                  c_max=spec.c_max, draw=spec.draw, strict=False) for a in arms}
+                                  c_max=spec.c_max, draw=spec.draw, strict=False, cutoff=spec.cutoff) for a in arms}
     n_db, w_ok = 0, {a: 0 for a in arms}
     ref_bad = spelled = comments = 0
     ref_examples, spelled_examples = [], []
