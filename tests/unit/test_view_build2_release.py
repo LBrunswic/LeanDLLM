@@ -1,6 +1,6 @@
 """The v5e view built end to end on two v5e-mathlibonly releases (measure tier: it reads /data): the
 4A release, read through the named weaker sources for the three features it lacks, and the Phase B
-release, which has them (build 4, `43fd01bc…`; the `[S43e]` measurement pins build 5).
+release, which has them (build 5, `0b031c70…`, the release the `[S43e]` measurement pins).
 
 The first 1,500 database rows of each are built into a `scmd-view/2` shard with the cst2k stand-in,
 and the `[S43e]` invariants are re-derived on what was written: the accounting closes (Article 7);
@@ -24,9 +24,9 @@ RELEASES = {
     "4a": (Path(os.environ.get("SCMD_V5E_RELEASE", "/data/scmd/scratch/v5e/ml/release")),
            "b0e240dc80c9457c0deb95f7c4285680c47981a6ac70d810d11572d57f08f57c",
            "v5e-mathlibonly-4a.toml", "v5e-mathlibonly-4a-cst2k.toml"),
-    "phase_b": (Path(os.environ.get("SCMD_V5E_PHASEB_RELEASE", "/data/scmd/scratch/v5e/ml/release-b4")),
-                "43fd01bc11bb4d16f9700c4c3c82f4672d7af1f5b6123a2a0063c00df77ea1d7",
-                "v5e-mathlibonly-b4.toml", "v5e-mathlibonly-b4-cst2k.toml"),
+    "phase_b": (Path(os.environ.get("SCMD_V5E_PHASEB_RELEASE", "/data/scmd/scratch/v5e/ml/release-b5")),
+                "0b031c70b0ae2a672cf2dfcaa2d08dba827eb858b5475e24741334b4cddaed0a",
+                "v5e-mathlibonly-b5.toml", "v5e-mathlibonly-b5-cst2k.toml"),
 }
 PHASE_B = ("eqns", "structures", "row_check_kernel")
 

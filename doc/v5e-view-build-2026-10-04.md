@@ -273,14 +273,20 @@ Not completed on 4A. The build was stopped at 170,000 of 254,161 rows when the v
 
 ### 3.3 The Phase B release
 
-The coordinator moved the view to Phase B on 2026-10-04 (about 18:50Z): **build 4**,
-`/data/scmd/scratch/v5e/ml/release-b4`, `43fd01bc…`. It is provisional: **build 5** (scmd-bench
-v5e/lean-batch `248efc6`) supersedes it, and the `[S43e]` figures pin build 5. The 4A cst2k build was
-stopped at 170,000 of 254,161 rows, and the retrieval-hard re-run on 4A was dropped with it.
+The coordinator moved the view to Phase B on 2026-10-04 (about 18:50Z), first to **build 4**
+(`/data/scmd/scratch/v5e/ml/release-b4`, `43fd01bc…`, provisional). At 19:33Z they named **build 5**
+the final Phase B release: `/data/scmd/scratch/v5e/ml/release-b5`, `0b031c70…`, hash-verified, built
+by scmd-bench v5e/lean-batch `248efc6`. The view, the cst2k fit streams and the `[S43e]` figures pin
+build 5. Two runs were stopped on the way:
+- the 4A cst2k build, at 170,000 of 254,161 rows (the retrieval-hard re-run on 4A was dropped with it);
+- the build-4 stand-in build, at 90,000 rows: 54,198 emitted; refused `status:not_written` 35,457,
+  `status:refused` 272, `spelled_outside_reference` 37, `duplicate` 30, `target_header_unaligned` 6
+  (`logs/b4/build.log`).
 
 What changed in the code to read Phase B, with no weaker source:
-- **The reader** is scmd-bench `248efc6` (v5e/lean-batch, the local tree `~/scmd-bench-v5e`), which
-  reads 4A, build 4 and build 5. It moves to v5e/builder once build 5 is pushed there.
+- **The reader** is scmd-bench v5e/builder `1ca1aef`, the merged Phase B batch, pinned in
+  `/data/git/scmd-bench.git`. Its reader is `248efc6`'s byte for byte, and it reads 4A, build 4 and
+  build 5.
 - **A definition's equations are its own `eqns` record when it has one** (build 5: the lemmas Lean
   answered with, in Lean's order, whatever their names, such as `irreducible_def`'s
   `Complex.exp_def`). Otherwise the name rule over `relations/equations.jsonl` applies, as on 4A and
