@@ -1,0 +1,514 @@
+"""The v5e verifier's Lean half: candidate proofs, checked as database rows in KERNEL mode.
+
+WHAT IS CHECKED (ruling G3; `doc/v5e-view-design-2026-10-04.md` §7). A candidate is a target row
+and a decoded proof text. scmd-bench's `scmdb rowcheck` elaborates
+`theorem <written> <the row's STORED kernel type><sep><proof>` in the declaration's own scope, just
+before the declaration, and compares the type it gets with the kernel's. Requests carry
+`"mode": "kernel"` and no `stmt`: the kernel term is the statement of record (Q1), so no view text
+is ever re-elaborated, and a candidate cannot restate its own target. The process spawning is
+`scmd.lean.v5d_oracle.rowcheck`'s, reused unchanged, so this module and the view's gold oracle run
+the same checkout the same way.
+
+ACCEPTED MEANS `exact` OR `alpha`, and nothing else the oracle can say. `alpha_norm`, `alpha_univ`,
+`alpha_aux`, `defeq_inst`, `binder_info_mismatch` and `mismatch` are the comparison's weaker
+verdicts; under kernel mode the header IS the stored type, so a weaker verdict says the injection
+and the declaration disagree, and a candidate is not credited with that.
+
+TWO GUARDS, BECAUSE THE ORACLE HAS NONE (measured, node1, 2026-10-04, scmd-bench 1ca1aef).
+`ScmdOracle/RowCheck.lean` fails a row on an elaboration ERROR only. `sorry` is a warning, and
+`native_decide` is no message at all, so on `Bool.and_elim_left` (Mathlib.Data.Bool.Basic) the
+oracle answered `alpha` to `:= sorry`, `:= by sorry`, `:= by admit`, `:= by native_decide`,
+`:= by decide +native` and `:= by exact sorryAx _ false`, exactly as it answered the gold
+`:= by decide`. Every one of those would have been scored as a proof. So:
+- `text_guard` refuses, before Lean, a proof whose identifier tokens include an escape hatch
+  (`FORBIDDEN_TOKENS`). It is a lexical over-approximation and errs toward refusing.
+- `audit_command` appends one command after the theorem: it finds the constant the row just
+  declared (public, or private as a module-system file declares it) and throws, tagged
+  `AUDIT_TAG`, if `Lean.collectAxioms` reaches any axiom outside `STANDARD_AXIOMS` — the database's
+  own `[targets].standard_axioms`. The oracle reports a thrown error as `elab_error` with the
+  message as `detail`, which is how the refusal comes back. This is the check of record for
+  axioms; the text guard is the cheap first line and a second, independent one.
+Both refusals count as FAILURES in scoring.
+
+A FAILED WORKER IS BISECTED, NEVER SCORED. `rowcheck` gives every request of a module whose worker
+died the status `module_failed` (after its own one retry alone under the heavy cap). One candidate
+that exhausts memory would otherwise fail its 63 neighbours. A failed module's requests are halved
+and re-checked until each failing request is alone; a singleton that still fails is UNVERIFIED. An
+unverified candidate is a failure in scoring and is counted against `[S43f]`'s
+`unverified_frac_max`. A whole `rowcheck` call that raises is split by module first, then halved.
+
+IDENTICAL TEXTS ARE CHECKED ONCE PER TARGET. Verification is the deterministic half (GAP-M7-008):
+two draws with the same text for the same target get one verdict, by construction.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import re
+import time
+import tomllib
+from collections import Counter, defaultdict
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, Callable, Iterable, Mapping, Sequence
+
+#: The oracle's verdicts this verifier credits. Everything else is a failure.
+ACCEPTED: frozenset[str] = frozenset({"exact", "alpha"})
+#: The database's `[targets].standard_axioms`; the audit refuses any other axiom.
+STANDARD_AXIOMS: tuple[str, ...] = ("propext", "Classical.choice", "Quot.sound")
+#: The audit's error prefix, so its refusal is told apart from any other elaboration error.
+AUDIT_TAG = "SCMD_AXIOM_AUDIT"
+#: Whole identifier tokens a candidate may not contain. `sorry`/`admit`/`sorryAx` close any goal;
+#: `native_decide`, `native`, `ofReduceBool`, `ofReduceNat`, `trustCompiler` reach the compiler's
+#: axioms; `skipKernelTC` turns the kernel off; `axiom`, `opaque`, `implemented_by`, `extern` declare
+#: what a proof of a fixed statement never needs; `#exit` would stop Lean before the axiom audit runs;
+#: the `run_*`, `#eval`, `elab`, `macro` and `syntax` families run meta code or change how the text
+#: after them (the audit) parses. CALIBRATED on the release's 186,012 `ok` gold proofs (node1,
+#: 2026-10-04): one is refused, Mathlib.NumberTheory.Bertrand's `run_tac do`. Not listed, because
+#: gold proofs use them legitimately: `unsafe` (16, aesop's `(add unsafe r)`), `set_option` (4,
+#: `set_option ... in`), `prefix`/`infix` (8, field names). The audit is the check of record.
+FORBIDDEN_TOKENS: frozenset[str] = frozenset({
+    "sorry", "admit", "sorryAx", "native_decide", "native", "ofReduceBool", "ofReduceNat",
+    "trustCompiler", "skipKernelTC", "axiom", "opaque", "implemented_by", "extern",
+    "#exit", "#eval", "run_cmd", "run_tac", "run_elab", "run_meta", "elab", "elab_rules",
+    "macro", "macro_rules", "syntax"})
+
+# A Lean identifier, `#`-commands included, split into its dot-separated components. Guillemets
+# keep their content whole (`«sorry»` is still `sorry`).
+_IDENT = re.compile(r"#?[^\W\d][\w'!?₀-₉ₐ-ₜᵢ-ᵪⱼ]*|«[^»]*»", re.UNICODE)
+
+# The oracle's verdicts.
+V_ACCEPTED = "accepted"
+V_REJECTED = "rejected"
+V_REFUSED_TEXT = "refused_text"
+V_REFUSED_AXIOM = "refused_axiom"
+V_UNVERIFIED = "unverified"
+#: What a candidate the sampler could not decode to text is (counted a failure, never sent to Lean).
+V_DECODE_ERROR = "decode_error"
+VERDICTS = (V_ACCEPTED, V_REJECTED, V_REFUSED_TEXT, V_REFUSED_AXIOM, V_UNVERIFIED, V_DECODE_ERROR)
+
+#: Oracle statuses that say nothing about the CANDIDATE: the target itself could not be located or
+#: checked. Unverified, never rejected — a gold proof of the same row would get the same answer.
+TARGET_STATUSES = frozenset({"chain_misaligned", "no_command", "not_a_theorem", "no_declId",
+                             "no_command_state", "not_in_env", "no_context", "canon_error",
+                             "aux_proof_not_standalone", "exception", "module_failed"})
+
+FORMAT = "scmd-v5e-verdicts/1"
+SEP = "\n"
+
+
+class VerifyError(RuntimeError):
+    pass
+
+
+@dataclass(frozen=True)
+class Target:
+    """One target row as the verifier names it: the population key (its display name), its
+    database constant, the module that declares it and the constant's name components (the
+    database's, `((kind, part), ...)`, private mangling included)."""
+
+    key: str
+    const_id: int
+    module: str
+    parts: tuple
+
+    def const_json(self) -> list[list[Any]]:
+        return [[k, p] for k, p in self.parts]
+
+
+def proof_sha(text: str) -> str:
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()[:32]
+
+
+# ══ the guards ═══════════════════════════════════════════════════════════════════════════════════
+def text_guard(proof: str) -> str | None:
+    """The first forbidden token in `proof`, or None. Tokens are Lean identifiers split at dots,
+    so `Lean.ofReduceBool` and `«sorry»` are caught and `sorry_free_lemma` is not."""
+    for m in _IDENT.finditer(proof):
+        tok = m.group(0)
+        if tok.startswith("«"):
+            pieces = [tok[1:-1]]
+        else:
+            pieces = tok.split(".")
+        for p in pieces:
+            if p in FORBIDDEN_TOKENS:
+                return p
+    # `decide +native` and `(config := { native := true })` spell the option without an identifier
+    # the split above would isolate in every Lean version; the substring is refused outright.
+    if "+native" in proof.replace(" ", ""):
+        return "+native"
+    return None
+
+
+def user_parts(parts: Sequence[Sequence[Any]]) -> tuple:
+    """A private name's user-facing components: `_private.<module>.0.<rest>` -> `<rest>`."""
+    ps = tuple((str(k), p) for k, p in parts)
+    if ps and ps[0] == ("s", "_private"):
+        for i, (k, _p) in enumerate(ps):
+            if k == "n":
+                return ps[i + 1:]
+    return ps
+
+
+def name_literal(parts: Sequence[Sequence[Any]]) -> str:
+    """A Lean term building the `Name` with these components, independent of any `open`."""
+    s = "Lean.Name.anonymous"
+    for k, p in parts:
+        s = f"({s}).str {json.dumps(str(p), ensure_ascii=False)}" if k == "s" else f"({s}).num {int(p)}"
+    return s
+
+
+def audit_command(parts: Sequence[Sequence[Any]]) -> str:
+    """The command appended after a candidate: refuse, with `AUDIT_TAG`, any axiom outside
+    `STANDARD_AXIOMS` the declared constant reaches. Under the module system (Mathlib at v4.33.1)
+    the oracle's row is declared PRIVATE (`_private.<module>.0.<name>`, measured), so the constant
+    is looked up both ways; not finding it is itself a refusal, never a silent pass."""
+    u = name_literal(user_parts(parts))
+    std = ", ".join(f"``{a}" for a in STANDARD_AXIOMS)
+    return ("\n\n#eval show Lean.Elab.Command.CommandElabM Unit from do\n"
+            "  let env ← Lean.getEnv\n"
+            f"  let u : Lean.Name := {u}\n"
+            "  let some n := [u, Lean.mkPrivateName env u].find? env.contains\n"
+            f"    | throwError m!\"{AUDIT_TAG} no constant {{u}} was declared\"\n"
+            "  let axs ← Lean.Elab.Command.liftCoreM (Lean.collectAxioms n)\n"
+            f"  let bad := axs.filter (fun a => !([{std}].contains a))\n"
+            f"  unless bad.isEmpty do throwError m!\"{AUDIT_TAG} nonstandard axioms {{bad}}\"\n")
+
+
+def build_request(rid: int, target: Target, proof: str, *, sep: str = SEP,
+                  audit: bool = True) -> dict[str, Any]:
+    """One kernel-mode `scmdb rowcheck` request. No `stmt`: the oracle injects the stored type."""
+    return {"id": rid, "module": target.module, "const": target.const_json(), "mode": "kernel",
+            "sep": sep, "proof": proof + (audit_command(target.parts) if audit else "")}
+
+
+def classify(res: Mapping[str, Any]) -> tuple[str, str]:
+    """`(verdict, reason)` for one oracle result."""
+    st = str(res.get("status", ""))
+    detail = str(res.get("detail") or "")
+    if st in ACCEPTED:
+        return V_ACCEPTED, st
+    if st == "elab_error" and detail.startswith(AUDIT_TAG):
+        return V_REFUSED_AXIOM, detail[:200]
+    if st in TARGET_STATUSES:
+        return V_UNVERIFIED, f"{st}: {detail[:200]}"
+    return V_REJECTED, f"{st}: {detail[:200]}"
+
+
+# ══ the bisect ═══════════════════════════════════════════════════════════════════════════════════
+CheckFn = Callable[[list[dict]], tuple[list[dict], dict]]
+
+
+@dataclass
+class CheckLog:
+    calls: int = 0
+    bisect_calls: int = 0
+    raised: int = 0
+    summaries: list[dict] = field(default_factory=list)
+
+
+def _halves(xs: list) -> tuple[list, list]:
+    m = len(xs) // 2
+    return xs[:m], xs[m:]
+
+
+def check_bisect(requests: list[dict], check: CheckFn, *, log: CheckLog | None = None,
+                 _depth: int = 0) -> list[dict]:
+    """Every request's oracle result, in order, with each `module_failed` bisected away.
+
+    A call that raises is split by module (several modules) or halved (one module); a failing
+    singleton is answered `module_failed` with the reason, which `classify` makes UNVERIFIED."""
+    log = log if log is not None else CheckLog()
+    if not requests:
+        return []
+    log.calls += 1
+    if _depth:
+        log.bisect_calls += 1
+    try:
+        res, summary = check(list(requests))
+        log.summaries.append({k: summary.get(k) for k in ("n_requests", "n_modules", "status",
+                                                          "modules_failed", "modules_retried",
+                                                          "wall_s", "scmd_bench_commit", "spec")})
+    except Exception as e:  # noqa: BLE001 — a dead call is bisected, never scored
+        log.raised += 1
+        if len(requests) == 1:
+            return [{"id": requests[0]["id"], "module": requests[0]["module"],
+                     "status": "module_failed", "detail": f"rowcheck raised: {str(e)[:300]}"}]
+        mods = sorted({r["module"] for r in requests})
+        if len(mods) > 1:
+            parts = [[r for r in requests if r["module"] == m] for m in mods]
+        else:
+            parts = list(_halves(list(requests)))
+        out_by_id: dict[Any, dict] = {}
+        for part in parts:
+            for r in check_bisect(part, check, log=log, _depth=_depth + 1):
+                out_by_id[r["id"]] = r
+        return [out_by_id[r["id"]] for r in requests]
+    if len(res) != len(requests):
+        raise VerifyError(f"rowcheck answered {len(res)} of {len(requests)} requests")
+    by_id = {r["id"]: o for r, o in zip(requests, res)}
+    failed = defaultdict(list)
+    for r, o in zip(requests, res):
+        if o.get("id") != r["id"]:
+            raise VerifyError(f"rowcheck answered id {o.get('id')!r} for request {r['id']!r}")
+        if o.get("status") == "module_failed":
+            failed[r["module"]].append(r)
+    for _m, reqs in failed.items():
+        if len(reqs) == 1 and len(requests) == 1:
+            continue                        # a singleton that failed alone: final
+        if len(reqs) == 1:
+            again = check_bisect(reqs, check, log=log, _depth=_depth + 1)
+        else:
+            a, b = _halves(reqs)
+            again = check_bisect(a, check, log=log, _depth=_depth + 1) + \
+                check_bisect(b, check, log=log, _depth=_depth + 1)
+        for o in again:
+            by_id[o["id"]] = o
+    return [by_id[r["id"]] for r in requests]
+
+
+# ══ the pass ═════════════════════════════════════════════════════════════════════════════════════
+@dataclass(frozen=True)
+class Checked:
+    """One distinct (target, text): its verdict and why."""
+
+    target: str
+    const_id: int
+    module: str
+    proof_sha: str
+    verdict: str
+    reason: str
+    status: str | None = None
+
+    def as_dict(self) -> dict[str, Any]:
+        return {"target": self.target, "const": self.const_id, "module": self.module,
+                "proof_sha": self.proof_sha, "verdict": self.verdict, "reason": self.reason,
+                "status": self.status}
+
+
+@dataclass
+class VerifyResult:
+    checked: list[Checked]
+    n_candidates: int
+    n_unique: int
+    log: CheckLog
+    wall_s: float
+    #: CPU seconds: the oracle workers' (their slice's cgroup), and every descendant process's (`getrusage`: the `rowcheck` driver, its build check and the workers)
+    cpu: dict = field(default_factory=dict)
+
+    def counts(self) -> dict[str, int]:
+        return dict(sorted(Counter(c.verdict for c in self.checked).items()))
+
+    def index(self) -> dict[tuple[str, str], Checked]:
+        return {(c.target, c.proof_sha): c for c in self.checked}
+
+
+def verify(candidates: Iterable[tuple[Target, str]], *, check: CheckFn, sep: str = SEP,
+           audit: bool = True, guard: bool = True, max_requests: int = 20000,
+           max_per_module: int = 256,
+           progress: Callable[[str], None] | None = None) -> VerifyResult:
+    """Check every distinct (target, text) once. `check` is a `rowcheck` bound to its checkout,
+    spec and caps (`bound_rowcheck`). Requests are packed into calls by module, at most
+    `max_requests` per call, so a module is elaborated once per call however many candidates it
+    carries — and at most `max_per_module` of them per call: scmd-bench gives a module's worker
+    `3 * weight + 600` seconds, which a few hundred slow candidates could exceed, and a timed-out
+    worker is bisected rather than lost, but only after paying for it. `audit=False` and
+    `guard=False` exist for the negative controls and nothing else."""
+    t0 = time.time()
+    uniq: dict[tuple[str, str], tuple[Target, str]] = {}
+    n = 0
+    for tgt, text in candidates:
+        n += 1
+        uniq.setdefault((tgt.key, text), (tgt, text))
+    checked: list[Checked] = []
+    reqs: list[dict] = []
+    meta: dict[int, tuple[Target, str]] = {}
+    for (key, text), (tgt, _t) in uniq.items():
+        bad = text_guard(text) if guard else None
+        if bad is not None:
+            checked.append(Checked(key, tgt.const_id, tgt.module, proof_sha(text), V_REFUSED_TEXT,
+                                   f"forbidden token {bad!r}"))
+            continue
+        rid = len(meta)
+        meta[rid] = (tgt, text)
+        reqs.append(build_request(rid, tgt, text, sep=sep, audit=audit))
+    by_mod: dict[str, list[dict]] = defaultdict(list)
+    for r in reqs:
+        by_mod[r["module"]].append(r)
+    groups = [rs[i:i + max_per_module] for m in sorted(by_mod)
+              for rs in [by_mod[m]] for i in range(0, len(rs), max_per_module)]
+    calls: list[list[dict]] = [[]]
+    for g in groups:
+        if calls[-1] and (len(calls[-1]) + len(g) > max_requests
+                          or any(r["module"] == g[0]["module"] for r in calls[-1])):
+            calls.append([])
+        calls[-1].extend(g)
+    log = CheckLog()
+    import resource
+    cpu0 = slice_cpu_s()
+    ch0 = resource.getrusage(resource.RUSAGE_CHILDREN)
+    for i, call in enumerate(c for c in calls if c):
+        if progress:
+            progress(f"rowcheck call {i + 1}/{len(calls)}: {len(call)} requests, "
+                     f"{len({r['module'] for r in call})} modules")
+        for o in check_bisect(call, check, log=log):
+            tgt, text = meta[int(o["id"])]
+            v, why = classify(o)
+            checked.append(Checked(tgt.key, tgt.const_id, tgt.module, proof_sha(text), v, why,
+                                   str(o.get("status"))))
+    cpu1 = slice_cpu_s()
+    ch1 = resource.getrusage(resource.RUSAGE_CHILDREN)
+    # A slice that did not exist before the first call had used nothing; one this process cannot
+    # read at the end (no cgroup v2) leaves the figure unmeasured, never estimated.
+    cpu = {"workers_s": None if cpu1 is None else round(cpu1 - (cpu0 or 0.0), 1),
+           "descendants_s": round((ch1.ru_utime + ch1.ru_stime) - (ch0.ru_utime + ch0.ru_stime), 1)}
+    return VerifyResult(checked, n, len(uniq), log, round(time.time() - t0, 1), cpu)
+
+
+# ══ the oracle, bound to its checkout, spec and release ══════════════════════════════════════════
+@dataclass(frozen=True)
+class OraclePins:
+    """What a verdict is a function of, recorded with every verdict file."""
+
+    scmd_bench: str
+    scmd_bench_commit: str
+    spec: str
+    spec_sha256: str
+    workspace: str
+    toolchain: str
+    mathlib_rev: str
+    release: str
+    database_id: str
+
+    def as_dict(self) -> dict[str, str]:
+        return dict(self.__dict__)
+
+
+def _sha256(p: Path) -> str:
+    return hashlib.sha256(p.read_bytes()).hexdigest()
+
+
+def check_pins(scmd_bench: str | Path, spec: str | Path, release: str | Path, *,
+               expect_database_id: str | None = None) -> OraclePins:
+    """The checkout, the spec and the release, cross-checked. REFUSES a spec whose workspace is
+    not at the release's toolchain and package revision, and a release whose database_id is not
+    the expected one: a check against another pin is another measurement."""
+    from scmd.lean.v5d_oracle import scmd_bench_commit
+
+    spec, release = Path(spec), Path(release)
+    sp = tomllib.loads(spec.read_text(encoding="utf-8"))
+    ws = Path(sp["source"]["workspace"])
+    man = json.loads((release / "MANIFEST.json").read_text(encoding="utf-8"))
+    rel = json.loads((release / "RELEASE.json").read_text(encoding="utf-8"))
+    db = str(rel.get("database_id") or man.get("database_id"))
+    if man.get("database_id") != db:
+        raise VerifyError(f"{release}: RELEASE.json and MANIFEST.json disagree on database_id")
+    if expect_database_id and db != expect_database_id:
+        raise VerifyError(f"{release}: database_id {db[:16]} is not the expected "
+                          f"{expect_database_id[:16]}")
+    src = man.get("source") or {}
+    tc = (ws / "lean-toolchain").read_text(encoding="utf-8").strip()
+    if tc != src.get("toolchain") or tc != sp["source"].get("expect_toolchain"):
+        raise VerifyError(f"workspace {ws} is at {tc}; the release was built at "
+                          f"{src.get('toolchain')} and the spec expects "
+                          f"{sp['source'].get('expect_toolchain')}")
+    lake = json.loads((ws / "lake-manifest.json").read_text(encoding="utf-8"))
+    pkg = str(sp["source"]["package"])
+    revs = {p["name"]: p.get("rev") for p in lake.get("packages", [])}
+    rev = revs.get(pkg)
+    if rev != src.get("package_rev") or rev != sp["source"].get("expect_rev"):
+        raise VerifyError(f"workspace {ws}: {pkg} at {rev}; the release was built at "
+                          f"{src.get('package_rev')} and the spec expects {sp['source'].get('expect_rev')}")
+    return OraclePins(scmd_bench=str(Path(scmd_bench)), scmd_bench_commit=scmd_bench_commit(scmd_bench),
+                      spec=str(spec.resolve()), spec_sha256=_sha256(spec), workspace=str(ws),
+                      toolchain=tc, mathlib_rev=str(rev), release=str(release), database_id=db)
+
+
+#: The user slice the verifier's workers join: its own, so its cgroup's CPU is the verifier's alone.
+SLICE = "scmdv5everify.slice"
+
+
+def slice_cpu_s(slice_name: str = SLICE) -> float | None:
+    """CPU seconds the slice's cgroup has used (user + system), or None where cgroup v2 is not
+    readable. The oracle's workers run in systemd scopes under it, outside this process tree, so
+    `getrusage` cannot see them; the slice can."""
+    import os
+
+    uid = os.getuid()
+    p = Path(f"/sys/fs/cgroup/user.slice/user-{uid}.slice/user@{uid}.service/{slice_name}/cpu.stat")
+    try:
+        for line in p.read_text().splitlines():
+            k, v = line.split()
+            if k == "usage_usec":
+                return int(v) / 1e6
+    except (OSError, ValueError):
+        return None
+    return None
+
+
+def bound_rowcheck(pins: OraclePins, *, jobs: int = 2, cap_gb: int | None = 8,
+                   heavy_cap_gb: int | None = 16, slice_cap_gb: int | None = 24,
+                   reserve_gb: int = 12, python: str | None = None,
+                   timeout_s: float | None = None, slice_name: str = SLICE) -> CheckFn:
+    """`v5d_oracle.rowcheck` with everything but the requests fixed. The caps default far below the
+    spec's own (12/24/64 GB): node1 runs a 60 GB build beside this, and a candidate that needs more
+    than the heavy cap is bisected to a singleton and counted unverified, not given more memory."""
+    from scmd.lean.v5d_oracle import rowcheck
+
+    def check(reqs: list[dict]) -> tuple[list[dict], dict]:
+        res, summary = rowcheck(reqs, scmd_bench=pins.scmd_bench, spec=pins.spec, jobs=jobs,
+                                cap_gb=cap_gb, heavy_cap_gb=heavy_cap_gb, slice_cap_gb=slice_cap_gb,
+                                reserve_gb=reserve_gb, python=python, timeout_s=timeout_s,
+                                slice_name=slice_name)
+        if summary.get("scmd_bench_commit") != pins.scmd_bench_commit:
+            raise VerifyError(f"the checkout moved during the pass: {summary.get('scmd_bench_commit')} "
+                              f"!= {pins.scmd_bench_commit}")
+        return res, summary
+    return check
+
+
+def write_verdicts(path: str | Path, result: VerifyResult, pins: Mapping[str, Any] | None,
+                   *, extra: Mapping[str, Any] | None = None) -> Path:
+    """`<path>` (JSONL, one distinct (target, text) per line) and `<path>.meta.json` beside it."""
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with open(path, "w", encoding="utf-8") as fh:
+        for c in result.checked:
+            fh.write(json.dumps(c.as_dict(), ensure_ascii=False, sort_keys=True) + "\n")
+    meta = {"format": FORMAT, "pins": dict(pins or {}), "n_candidates": result.n_candidates,
+            "n_unique": result.n_unique, "counts": result.counts(), "wall_s": result.wall_s,
+            "rowcheck_calls": result.log.calls, "bisect_calls": result.log.bisect_calls,
+            "rowcheck_raised": result.log.raised, "summaries": result.log.summaries,
+            "cpu_s": result.cpu,
+            "accepted_statuses": sorted(ACCEPTED), "standard_axioms": list(STANDARD_AXIOMS),
+            "forbidden_tokens": sorted(FORBIDDEN_TOKENS), **dict(extra or {})}
+    Path(str(path) + ".meta.json").write_text(json.dumps(meta, indent=1, sort_keys=True) + "\n",
+                                              encoding="utf-8")
+    return path
+
+
+def read_verdicts(paths: Iterable[str | Path]) -> tuple[dict[tuple[str, str], str], int, list]:
+    """`(target, proof_sha) -> verdict` over several verdict files, the number of keys two files
+    answer differently (verdict CONFLICTS: verification must be a function), and the conflicts."""
+    seen: dict[tuple[str, str], str] = {}
+    conflicts: list[tuple[str, str, str, str]] = []
+    for p in paths:
+        for line in Path(p).read_text(encoding="utf-8").splitlines():
+            if not line.strip():
+                continue
+            o = json.loads(line)
+            k = (o["target"], o["proof_sha"])
+            v = o["verdict"]
+            if k in seen and seen[k] != v:
+                conflicts.append((k[0], k[1], seen[k], v))
+            else:
+                seen.setdefault(k, v)
+    return seen, len({(a, b) for a, b, _, _ in conflicts}), conflicts
+
+
+__all__ = ["ACCEPTED", "AUDIT_TAG", "CheckLog", "Checked", "FORBIDDEN_TOKENS", "OraclePins",
+           "SLICE", "STANDARD_AXIOMS", "Target", "VERDICTS", "V_ACCEPTED", "V_DECODE_ERROR",
+           "V_REFUSED_AXIOM", "V_REFUSED_TEXT", "V_REJECTED", "V_UNVERIFIED", "VerifyError",
+           "VerifyResult", "audit_command", "bound_rowcheck", "build_request", "check_bisect",
+           "check_pins", "classify", "name_literal", "proof_sha", "read_verdicts", "slice_cpu_s", "text_guard",
+           "user_parts", "verify", "write_verdicts"]
