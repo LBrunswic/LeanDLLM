@@ -106,7 +106,7 @@ before the lease, in `check_shard_vocab_contract` and `shard_identity`):
 | the split | a split name the view's `splits.json` lacks (`temporal`), or one that selects nothing |
 | bytes | any shard file whose sha256 is not the manifest's (`Shard2(verify=True)`) |
 | the count | `data.n_examples` ≠ the rows train-side in every named split |
-| an encode-stage view | a stream cut at collate (its build refuses over-long rows) |
+| an encode-stage view | a target or proof cut at collate (its build refuses those rows); a slot view over `Lp` is counted at both stages, never refused (§6's fix) |
 | a gate run | a view not at the encode stage; view code moved since the build (recorded for every run as `view_code_same`) |
 | options with no v5e meaning | an ablation; `data.k_choices` |
 
@@ -133,7 +133,7 @@ cannot reach them. `V5eSource.decode(ids, assembled, tok=, name_parts=)` is the 
 constant, a core id `V_tok + j` becomes the arm's `j`-th constant, and `⟨self⟩` becomes the target.
 An index id or `⟨c⟩` raises.
 
-Tests: `tests/unit/test_train_v5e.py`, 42 cases on a hand-built 48-example view and two test tiers
+Tests: `tests/unit/test_train_v5e.py`, 48 cases on a hand-built 48-example view and two test tiers
 that differ in `n_core` alone. They include a real `build_runner` over the view, K-bucketed: the
 loss falls and every step scores gold pointer positions. They also include the in-loop eval on a
 core arm.
@@ -288,7 +288,7 @@ twice (the K pass and the batch) plus 0.8 ms of collate, about 4.8 ms of synchro
 example; for 150,000 examples, about 12 minutes per epoch and about 20 hours over 100 epochs on
 the training process's critical path. `Runner` calls the source inside the step (GAP-M5-011: no
 prefetcher). Whether that is significant depends on the GPU step time per K bucket, which nobody
-has measured (§9).
+has measured (§8).
 
 ## 8. What remains before a GPU launch
 
@@ -361,7 +361,12 @@ the view's build-5 build:
 | tree | passed | failed | skipped | deselected | xfailed |
 |---|---:|---:|---:|---:|---:|
 | `2f565a7`, the base (legacy artifact `chmod 444`) | 5,098 | 0 | 2 | 234 | 5 |
-| this branch's tip | 5,203 | 0 | 2 | 234 | 5 |
+| this branch's tip (`0221f14`) | 5,203 | 0 | 2 | 234 | 5 |
+| `0221f14` merged with `corpus/v5e-view2` @ `605b547` (throwaway, not kept) | 5,198 | 0 | 2 | 249 | 5 |
+
+The merged tree's lower count is the view branch's own: its `bbde271` moves the end-to-end release
+tests to the `measure` tier (15 more deselected under `unit,cpu`), and it adds unit tests of its
+own. The merge had no conflict.
 
 The +105 are 104 new cases and one parametrised case
 (`test_cli_names_resolve.py[scmd.train.v5e]`, which walks every module). The new cases are in
