@@ -1,4 +1,4 @@
-"""scmdb_reader — read a scmd-bench database (`MANIFEST.json` format `scmdb/4`; `scmdb/1`–`/3` read too).
+"""scmdb_reader — read a scmd-bench database (`MANIFEST.json` format `scmdb/5`; `scmdb/1`–`/4` read too).
 
 ONE FILE, standard library only, and deliberately independent of the builder (`scmdb`): consumers
 vendor this file and pin a corpus by `database_id`. It is also the builder's VALIDATOR — `verify()`
@@ -15,13 +15,14 @@ import re
 import sys
 from pathlib import Path
 
-FORMAT = "scmdb/4"
-FORMATS = ("scmdb/1", "scmdb/2", "scmdb/3", "scmdb/4")
+FORMAT = "scmdb/5"
+FORMATS = ("scmdb/1", "scmdb/2", "scmdb/3", "scmdb/4", "scmdb/5")
 GRAPHS = ("type", "type+ctor", "full")
 TAGS = ("bvar", "sort", "const", "app", "lam", "pi", "let", "nat", "str", "mdata", "proj", "fvar", "mvar")
 BINDERS = ("default", "implicit", "strictImplicit", "instImplicit")
 KIDS = {3: (0, 1), 4: (2, 3), 5: (2, 3), 6: (1, 2, 3), 9: (1,), 10: (2,)}
-PREMISE_RULES = ("v1", "v2")
+PREMISE_RULES = ("v1", "v2", "v3")
+_EQN_SUFFIX = re.compile(r"eq_[0-9_]*\Z|eq_def\Z|eq_unfold\Z")   # premise rule v3: an equation lemma's last component
 ROLES = ("instance", "projection", "premise", "axiom", "constructor", "recursor", "class",
          "inductive", "quot", "definition")
 REASONS = ("AUX_OF_PARENT", "GENERATED", "NO_VALUE", "SORRY", "NONSTANDARD_AXIOM", "EXCLUDED_BY_SPEC")
@@ -589,7 +590,7 @@ class Database:
         C = self.constants
         out = set()
         for x in ids:
-            if not C[x]["is_internal"]:
+            if not self._expands(x):
                 out.add(x)
                 continue
             if x not in memo:
@@ -599,7 +600,7 @@ class Database:
                     if r in seen:
                         continue
                     seen.add(r)
-                    if C[r]["is_internal"]:
+                    if self._expands(r):
                         st.extend(C[r]["refs"])
                     else:
                         acc.add(r)
@@ -701,6 +702,105 @@ class Database:
         i = self._by_str.get(key[0])
         return i if i is not None and self.key(i) == key else None
 
+    # ---- premise rule v3: equation lemmas are kept, not dissolved -------------------------------
+    def _eqn_parents(self) -> list:
+        """For each constant, the declaration it is an equation lemma of under premise rule v3, else
+        None: its last name component is `eq_<n>`, `eq_def` or `eq_unfold`, and its parent name is a
+        NON-internal constant of this database (docs/FORMAT.md). Re-derived here, independently of
+        the builder (`scmdb/stages/examples.py`)."""
+        if not hasattr(self, "_eqp"):
+            by_name = self._by_name()
+            out = [None] * len(self.constants)
+            for c in self.constants:
+                ps = self.parts(c["user_name"])
+                if ps and ps[-1][0] == "s" and _EQN_SUFFIX.match(str(ps[-1][1])):
+                    p = by_name.get(self.names[c["name"]][0])
+                    if p is not None and not self.constants[p]["is_internal"]:
+                        out[c["id"]] = p
+            self._eqp = out
+        return self._eqp
+
+    def _expands(self, x: int) -> bool:
+        """Whether constant x is replaced by what it reaches, under this database's premise rule:
+        every internal auxiliary up to v2; under v3 an equation lemma of a non-internal declaration
+        is kept as a constant of its own."""
+        if not self.constants[x]["is_internal"]:
+            return False
+        return self.manifest.get("premise_rule") != "v3" or self._eqn_parents()[x] is None
+
+    # ---- scmdb/5: the relations tables, re-derived ---------------------------------------------
+    def relation_rows(self, name: str) -> list:
+        """The lines of `relations/<name>.jsonl` (scmdb/5), parsed."""
+        p = self.path / "relations" / f"{name}.jsonl"
+        return [json.loads(l) for l in p.read_text().splitlines()] if p.exists() else []
+
+    def _rederive_equations(self) -> list:
+        eqp, acc = self._eqn_parents(), {}
+        for i, d in enumerate(eqp):
+            if d is not None:
+                acc.setdefault(d, []).append(i)
+        return [{"decl": d, "lemmas": sorted(acc[d])} for d in sorted(acc)]
+
+    def _rederive_aliases(self) -> list:
+        """Aliases from the DECODED dag (names as strings), independently of the builder."""
+        by_str = {self.name(c["name"]): c["id"] for c in self.constants}
+        out = []
+
+        def spine(v):
+            args = []
+            while self.node(v)[0] == "app":
+                _, f, a = self.node(v)
+                args.append(a)
+                v = f
+            return v, args[::-1]
+
+        for c in self.constants:
+            v = c["value"]
+            if v is None:
+                continue
+            nd = self.node(v)
+            if nd[0] == "const":
+                t = by_str.get(nd[1])
+                if (t is not None and t != c["id"]
+                        and self.merkle_of(self.constants[t]["type"]) == self.merkle_of(c["type"])):
+                    out.append({"alias": c["id"], "target": t, "kind": "alias"})
+                continue
+            lam, b = 0, v
+            while self.node(b)[0] == "lam":
+                b, lam = self.node(b)[4], lam + 1
+            h, args = spine(b)
+            hn = self.node(h)
+            if hn[0] != "const" or hn[1] not in ("Iff.mp", "Iff.mpr") or len(args) not in (3, 4):
+                continue
+            own = lam - (1 if len(args) == 4 else 0)
+            if len(args) == 4 and self.node(args[3]) != ("bvar", 0):
+                continue
+            h2, a2 = spine(args[2])
+            n2 = self.node(h2)
+            want = [("bvar", lam - 1 - k) for k in range(own)]
+            if n2[0] != "const" or [self.node(x) for x in a2] != want:
+                continue
+            t = by_str.get(n2[1])
+            if t is not None and t != c["id"]:
+                out.append({"alias": c["id"], "target": t,
+                            "kind": "iff_mp" if hn[1] == "Iff.mp" else "iff_mpr"})
+        return sorted(out, key=lambda a: a["alias"])
+
+    def _verify_relations(self, check) -> None:
+        m = self.manifest
+        feats = set(m.get("features") or ())
+        want = {"premise_rule_" + str(m.get("premise_rule")), "relations"}
+        if self.has_text:
+            want.add("text_layer")
+        check("features_declared", feats == want, features=sorted(feats), expected=sorted(want))
+        got_e = self.relation_rows("equations")
+        der_e = self._rederive_equations()
+        check("equations_index_rederived", got_e == der_e, n=len(der_e), n_stored=len(got_e))
+        got_a = self.relation_rows("aliases")
+        der_a = self._rederive_aliases()
+        bad = [a for a in got_a if a not in der_a] + [a for a in der_a if a not in got_a]
+        check("aliases_rederived", not bad, n=len(der_a), bad=bad[:5], n_bad=len(bad))
+
     # ---- roles (premise rule v2) ---------------------------------------------------------------
     @staticmethod
     def role(c: dict) -> str:
@@ -722,7 +822,7 @@ class Database:
         acc = set()
         for n in self.const_names(root):
             x = by_name[n]
-            acc |= expand(x) if self.constants[x]["is_internal"] else {x}
+            acc |= expand(x) if self._expands(x) else {x}
         acc.discard(self_id)
         return acc
 
@@ -735,7 +835,7 @@ class Database:
         """THE CONSTITUTION'S INVARIANT (Articles 1-3): every constant a statement or proof uses is a
         reference of its row — premise, vocabulary, or one of the corpus's DECLARED ambient names —
         with its role and side re-derived here from the DAG."""
-        bad_refs, not_ref, amb_rows = [], [], 0
+        bad_refs, not_ref, amb_rows, bad_eqs = [], [], 0, []
         for r in rows:
             i = r["const"]
             on_s = self.side_constants(r["statement"], i, expand)
@@ -744,10 +844,17 @@ class Database:
                     for x in sorted(on_s | on_p)]
             if want != r["references"]:
                 bad_refs.append(r["name"])
+            if m.get("premise_rule") == "v3":
+                eqp = self._eqn_parents()
+                eqs = [[x, sd] for x, _, sd in want if eqp[x] is not None]
+                if eqs != r.get("equations") or sorted({eqp[x] for x, sd in eqs if sd & 2}) != r.get("unfolds"):
+                    bad_eqs.append(r["name"])
             if (on_s | on_p) - set(r["premises"]) - set(r["vocabulary"]) - set(r["ambient"]):
                 not_ref.append(r["name"])
             amb_rows += bool(r["ambient"])
         check("references_rederived", not bad_refs, bad=bad_refs[:5], n_bad=len(bad_refs))
+        if m.get("premise_rule") == "v3":
+            check("unfolds_rederived", not bad_eqs, bad=bad_eqs[:5], n_bad=len(bad_eqs))
         check("every_const_node_is_a_reference", not not_ref, bad=not_ref[:5], n_bad=len(not_ref))
         declared = set(m["boundary"]["ambient_constants"])
         undeclared = {self.name(C[x]["name"]) for r in rows for x in r["ambient"]} - declared
@@ -949,7 +1056,7 @@ class Database:
 
         # digests, recomputed from the format definition. scmdb/4 hashes a name by its COMPONENTS;
         # earlier formats hashed the joined string, which is not injective
-        v4 = m["format"] == "scmdb/4"
+        v4 = m["format"] in ("scmdb/4", "scmdb/5")     # scmdb/4's name identity, kept by every later format
 
         def nb(i: int) -> bytes:
             return self.name_key(i) if v4 else self.name(i).encode()
@@ -1015,7 +1122,7 @@ class Database:
         ok &= all(0 <= r < len(C) for c in C for r in c["refs"])
         ok &= all(c[k] is None or 0 <= c[k] < N for c in C for k in ("type", "value"))
         check("constants_well_formed", ok, n=len(C))
-        if m["format"] == "scmdb/4":
+        if m["format"] in ("scmdb/4", "scmdb/5"):
             # const_id order is by name COMPONENTS (a number before a string, strings by code point)
             def sk(i):
                 return tuple((1, p) if k == "s" else (0, int(p)) for k, p in self.parts(C[i]["name"]))
@@ -1113,7 +1220,7 @@ class Database:
                     return set()
                 acc_ = set()
                 for r in C[i]["refs"]:
-                    if C[r]["is_internal"]:
+                    if self._expands(r):
                         acc_ |= expand(r, (*stack, i))
                     else:
                         acc_.add(r)
@@ -1125,7 +1232,7 @@ class Database:
                 i = r["const"]
                 reach = set()
                 for x in C[i]["refs"]:
-                    reach |= expand(x) if C[x]["is_internal"] else {x}
+                    reach |= expand(x) if self._expands(x) else {x}
                 reach.discard(i)
                 P = sorted(x for x in reach if zone[x] != "ambient" and C[x]["is_prop_type"]
                            and not C[x]["is_projection"] and not C[x]["is_instance"])
@@ -1138,6 +1245,15 @@ class Database:
                 self._verify_references(rows, C, expand, m, check)
         if self.has_text:
             self._verify_text(rows, check)
+        if m.get("format") == "scmdb/5":
+            self._verify_relations(check)
+        if (self.path / "RELEASE.json").exists():
+            rel = json.loads((self.path / "RELEASE.json").read_text())
+            bad = [f for f, h in rel.get("files", {}).items()
+                   if not (self.path / f).exists()
+                   or hashlib.sha256((self.path / f).read_bytes()).hexdigest() != h]
+            check("release_files_bound", rel.get("database_id") == m["database_id"] and not bad,
+                  bad=bad[:5], n_files=len(rel.get("files", {})))
         out["_summary"] = {"ok": all(v["ok"] for v in out.values()), "database_id": m["database_id"],
                            "constitutional": bool(m.get("constitutional")),
                            "n_rows": len(rows), "n_exclusions": len(excl)}

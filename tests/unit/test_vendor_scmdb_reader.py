@@ -37,6 +37,15 @@ def test_the_reader_imports_only_the_standard_library():
     assert mods - {"__future__"} <= set(sys.stdlib_module_names), mods
 
 
+def test_the_copy_reads_the_v5e_format():
+    """corpus v5e reads scmdb/5 (premise rule v3, relations, a release that binds what it publishes):
+    the pin moved to scmd-bench `45a8084` (v5e/builder), whose reader reads every format since
+    scmdb/1 and is unchanged for scmdb/4."""
+    from scmd.data.vendor import scmdb_reader as R
+    assert "scmdb/5" in R.FORMATS and "scmdb/4" in R.FORMATS and "v3" in R.PREMISE_RULES
+    assert hasattr(R.Database, "relation_rows")
+
+
 @pytest.mark.measure
 def test_the_copy_is_the_upstream_file_at_its_pinned_commit():
     """Against the scmd-bench repository itself (node1: `PIN["repo"]`), not a copy of a copy."""
