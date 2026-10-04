@@ -30,7 +30,8 @@ export PYTHONNOUSERSITE = 1
         sync-node1 bootstrap-node1 fleet fleet-check fleet-probe \
         cloud-doctor cloud-profiles cloud-ls cloud-reap cloud-push cloud-push-lean \
         s41-measure report-S41 s42-measure report-S42 \
-        s43-measure report-S43 s43c-measure report-S43c s43d-measure report-S43d
+        s43-measure report-S43 s43c-measure report-S43c s43d-measure report-S43d \
+        spec-register spec-check certify-contracts contracts-dashboard
 
 help:  ## show this help
 	@grep -hE '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) \
@@ -234,6 +235,23 @@ lean-probes: ## references/lean/: re-run every probe and record the replies
 
 lean-probes-force: ## as above, accepting a changed reply (the toolchain or a probe moved)
 	$(PY) -m scmd.lean.cli probes --write --force
+
+# ── module contracts: spec/SCMDContracts.lean, doc/module-contracts.md ───────────────────────────
+spec-register: ## regenerate doc/module-contracts-register.md from spec/SCMDContracts.lean's tags
+	$(PY) tools/spec_contracts.py --write
+
+spec-check: ## the contracts' drift guard (unit) and the spec's elaboration + axiom audit (lean, via M1)
+	SCMD_TIERS=unit,lean $(PY) -m pytest -q tests/unit/test_spec_contracts.py \
+	  tests/integration/test_int_lean_spec_contracts.py
+
+# The dashboard's record is committed evidence, like a stage report: re-certify from the host that
+# runs the tiers, and commit from that host. `CERT_TIERS` defaults to what one node1 session has.
+CERT_TIERS ?= unit,cpu,lean
+certify-contracts: ## run every test the contracts cite + the Lean audit; write reports/contracts/certification.json and the dashboard
+	$(PY) tools/contracts_dashboard.py certify --tiers $(CERT_TIERS)
+
+contracts-dashboard: ## re-render doc/module-contracts.html from the spec, the doc and the last certification
+	$(PY) tools/contracts_dashboard.py render
 
 # Needs NOTHING — no GPU, no Lean, no `$data_root`. `references/train/`'s probes are LAYER 1: they
 # recompute a statistic from a frozen, sha256-digested input, so they run in seconds on any host.
