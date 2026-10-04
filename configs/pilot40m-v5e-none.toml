@@ -1,0 +1,10 @@
+# pilot-40M on corpus v5e, D7 arm `none`: no named core: every constant is an index token or a pointer (n_core = 0).
+#
+# Everything else is `pilot40m-v5e.toml`'s, which this file includes; it sets the run tier and the
+# model tier and nothing more. The model tier differs from the other arms' in `n_core` alone.
+
+include = "pilot40m-v5e.toml"
+
+[run]
+tier = "pilot40m-v5e-none"
+model_tier = "pilot_v5e"

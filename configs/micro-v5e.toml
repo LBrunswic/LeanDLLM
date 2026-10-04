@@ -1,0 +1,45 @@
+# The `micro-v5e` tier: the v5e smoke ladder's one-epoch rung (the corpus v5e plan, Phase 6).
+#
+# Model tier `micro_v5e`: `pilot_v5e`'s whole data contract (V, Lt 256, Ly, Lp, k_max 128, H 512,
+# 11 roles, late anchoring) at MICRO's width and depth, so it reads the same view the pilot reads.
+# `n_core = 0`: it smokes the `none` arm's path. The same placeholders as `pilot40m-v5e.toml`
+# (shard, n_examples, tokenizer, host allow-lists), refused the same way.
+
+include = "base.toml"
+
+[run]
+tier = "micro-v5e"
+model_tier = "micro_v5e"
+device = "auto"
+epochs = 1
+
+[data]
+source = "shards"
+shard = "corpus_v5e_ml_view"
+tokenizer = "cst2k"
+# STAND-IN, refused by `run.py` against the view's trainable count (see `pilot40m-v5e.toml`).
+n_examples = 150000
+split = "file,temporal,novel_premises"
+
+[optim]
+# 8 x 8 = 64, the pilot's effective batch. Unmeasured at this geometry on a 16 GB card.
+micro_batch = 8
+accum_steps = 8
+peak_lr = 3e-4
+floor_lr = 3e-5
+warmup_steps = 200
+
+[precision]
+autocast = "bf16"
+
+[perf]
+compile_model = true
+flex_cross_attention = true
+
+[hardware]
+gpu_name = ""
+
+[ckpt]
+every_steps = 500
+retain = 8
+pin_first = 0

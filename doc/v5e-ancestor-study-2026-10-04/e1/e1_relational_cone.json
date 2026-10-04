@@ -1,0 +1,7747 @@
+{
+ "database": "258bae4d (v5d-mathlibonly release)",
+ "n": 20000,
+ "seed": 20261004,
+ "cap_rows": 2000,
+ "kmax": 6,
+ "faithful_print": [
+  "alpha",
+  "alpha_univ",
+  "exact"
+ ],
+ "edge_sets": {
+  "T": {
+   "spec": {},
+   "depths": [
+    {
+     "depth": 0,
+     "rows": [
+      1,
+      1,
+      1,
+      1
+     ],
+     "term": [
+      93,
+      295,
+      764,
+      2471
+     ],
+     "hybrid": [
+      57,
+      149,
+      570,
+      2471
+     ],
+     "rows_gt": {
+      "32": 0.0,
+      "64": 0.0
+     },
+     "term_gt": {
+      "512": 0.0296,
+      "1024": 0.0034,
+      "2048": 0.00015
+     },
+     "hybrid_gt": {
+      "512": 0.01265,
+      "1024": 0.0017,
+      "2048": 5e-05
+     },
+     "exhausted": 0.0001,
+     "capped": 0.0
+    },
+    {
+     "depth": 1,
+     "rows": [
+      17,
+      39,
+      73,
+      155
+     ],
+     "term": [
+      274,
+      1086,
+      3062,
+      7286
+     ],
+     "hybrid": [
+      335,
+      985,
+      2292,
+      5719
+     ],
+     "rows_gt": {
+      "32": 0.1612,
+      "64": 0.0194
+     },
+     "term_gt": {
+      "512": 0.28355,
+      "1024": 0.1104,
+      "2048": 0.02915
+     },
+     "hybrid_gt": {
+      "512": 0.30605,
+      "1024": 0.09285,
+      "2048": 0.01495
+     },
+     "exhausted": 0.07615,
+     "capped": 0.0
+    },
+    {
+     "depth": 2,
+     "rows": [
+      24,
+      66,
+      134,
+      275
+     ],
+     "term": [
+      308,
+      1266,
+      3594,
+      8861
+     ],
+     "hybrid": [
+      425,
+      1331,
+      3054,
+      7159
+     ],
+     "rows_gt": {
+      "32": 0.34925,
+      "64": 0.10535
+     },
+     "term_gt": {
+      "512": 0.32235,
+      "1024": 0.1372,
+      "2048": 0.0406
+     },
+     "hybrid_gt": {
+      "512": 0.4164,
+      "1024": 0.1605,
+      "2048": 0.03595
+     },
+     "exhausted": 0.77835,
+     "capped": 0.0
+    },
+    {
+     "depth": 3,
+     "rows": [
+      24,
+      70,
+      143,
+      300
+     ],
+     "term": [
+      308,
+      1277,
+      3642,
+      9226
+     ],
+     "hybrid": [
+      427,
+      1360,
+      3152,
+      7285
+     ],
+     "rows_gt": {
+      "32": 0.35635,
+      "64": 0.11765
+     },
+     "term_gt": {
+      "512": 0.3235,
+      "1024": 0.13895,
+      "2048": 0.04205
+     },
+     "hybrid_gt": {
+      "512": 0.4197,
+      "1024": 0.16475,
+      "2048": 0.03795
+     },
+     "exhausted": 0.98965,
+     "capped": 0.0
+    },
+    {
+     "depth": 4,
+     "rows": [
+      24,
+      70,
+      144,
+      304
+     ],
+     "term": [
+      308,
+      1277,
+      3642,
+      9248
+     ],
+     "hybrid": [
+      427,
+      1361,
+      3173,
+      7285
+     ],
+     "rows_gt": {
+      "32": 0.35635,
+      "64": 0.11785
+     },
+     "term_gt": {
+      "512": 0.32355,
+      "1024": 0.13915,
+      "2048": 0.04205
+     },
+     "hybrid_gt": {
+      "512": 0.4197,
+      "1024": 0.1648,
+      "2048": 0.0382
+     },
+     "exhausted": 0.99995,
+     "capped": 0.0
+    },
+    {
+     "depth": 5,
+     "rows": [
+      24,
+      70,
+      144,
+      304
+     ],
+     "term": [
+      308,
+      1277,
+      3642,
+      9248
+     ],
+     "hybrid": [
+      427,
+      1361,
+      3173,
+      7285
+     ],
+     "rows_gt": {
+      "32": 0.35635,
+      "64": 0.11785
+     },
+     "term_gt": {
+      "512": 0.32355,
+      "1024": 0.13915,
+      "2048": 0.04205
+     },
+     "hybrid_gt": {
+      "512": 0.4197,
+      "1024": 0.1648,
+      "2048": 0.0382
+     },
+     "exhausted": 1.0,
+     "capped": 0.0
+    },
+    {
+     "depth": 6,
+     "rows": [
+      24,
+      70,
+      144,
+      304
+     ],
+     "term": [
+      308,
+      1277,
+      3642,
+      9248
+     ],
+     "hybrid": [
+      427,
+      1361,
+      3173,
+      7285
+     ],
+     "rows_gt": {
+      "32": 0.35635,
+      "64": 0.11785
+     },
+     "term_gt": {
+      "512": 0.32355,
+      "1024": 0.13915,
+      "2048": 0.04205
+     },
+     "hybrid_gt": {
+      "512": 0.4197,
+      "1024": 0.1648,
+      "2048": 0.0382
+     },
+     "exhausted": 1.0,
+     "capped": 0.0
+    },
+    {
+     "depth": "cone",
+     "rows": [
+      24,
+      70,
+      144,
+      304
+     ],
+     "term": [
+      308,
+      1277,
+      3642,
+      9248
+     ],
+     "hybrid": [
+      427,
+      1361,
+      3173,
+      7285
+     ],
+     "rows_gt": {
+      "32": 0.35635,
+      "64": 0.11785
+     },
+     "term_gt": {
+      "512": 0.32355,
+      "1024": 0.13915,
+      "2048": 0.04205
+     },
+     "hybrid_gt": {
+      "512": 0.4197,
+      "1024": 0.1648,
+      "2048": 0.0382
+     },
+     "cone_depth": [
+      2,
+      3,
+      4,
+      5
+     ],
+     "capped": 0.0
+    }
+   ],
+   "rows_added_by_relation": {
+    "T": 646812
+   },
+   "lean_namespace_rows": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "share_with_lean_namespace_rows": 0.0365,
+   "share_holding_Lean.Syntax": 0.0365,
+   "hubs": [
+    {
+     "const": 164643,
+     "name": "DFunLike.coe",
+     "role": "projection",
+     "rows": 8427,
+     "statements": 4422,
+     "by_relation": {
+      "T": 8427
+     }
+    },
+    {
+     "const": 400578,
+     "name": "OfNat.ofNat",
+     "role": "projection",
+     "rows": 8419,
+     "statements": 5392,
+     "by_relation": {
+      "T": 8419
+     }
+    },
+    {
+     "const": 363148,
+     "name": "Membership.mem",
+     "role": "projection",
+     "rows": 5228,
+     "statements": 3498,
+     "by_relation": {
+      "T": 5228
+     }
+    },
+    {
+     "const": 169964,
+     "name": "DistribMulAction.toDistribSMul",
+     "role": "instance",
+     "rows": 4068,
+     "statements": 1616,
+     "by_relation": {
+      "T": 4068
+     }
+    },
+    {
+     "const": 14558,
+     "name": "AddZero.toZero",
+     "role": "instance",
+     "rows": 3852,
+     "statements": 2158,
+     "by_relation": {
+      "T": 3852
+     }
+    },
+    {
+     "const": 3137,
+     "name": "AddCommGroup.toAddCommMonoid",
+     "role": "instance",
+     "rows": 3806,
+     "statements": 2584,
+     "by_relation": {
+      "T": 3806
+     }
+    },
+    {
+     "const": 216128,
+     "name": "HAdd.hAdd",
+     "role": "projection",
+     "rows": 3543,
+     "statements": 2117,
+     "by_relation": {
+      "T": 3543
+     }
+    },
+    {
+     "const": 182537,
+     "name": "Field.toSemifield",
+     "role": "instance",
+     "rows": 3441,
+     "statements": 2271,
+     "by_relation": {
+      "T": 3441
+     }
+    },
+    {
+     "const": 7798,
+     "name": "AddMonoid.toAddZeroClass",
+     "role": "instance",
+     "rows": 3260,
+     "statements": 2383,
+     "by_relation": {
+      "T": 3260
+     }
+    },
+    {
+     "const": 414831,
+     "name": "PartialOrder.toPreorder",
+     "role": "instance",
+     "rows": 3257,
+     "statements": 2426,
+     "by_relation": {
+      "T": 3257
+     }
+    },
+    {
+     "const": 170887,
+     "name": "DivisionSemiring.toSemiring",
+     "role": "instance",
+     "rows": 3099,
+     "statements": 2286,
+     "by_relation": {
+      "T": 3099
+     }
+    },
+    {
+     "const": 216222,
+     "name": "HMul.hMul",
+     "role": "projection",
+     "rows": 2999,
+     "statements": 1980,
+     "by_relation": {
+      "T": 2999
+     }
+    },
+    {
+     "const": 437627,
+     "name": "PseudoMetricSpace.toUniformSpace",
+     "role": "instance",
+     "rows": 2950,
+     "statements": 1784,
+     "by_relation": {
+      "T": 2950
+     }
+    },
+    {
+     "const": 378257,
+     "name": "MulZeroClass.toZero",
+     "role": "instance",
+     "rows": 2696,
+     "statements": 1871,
+     "by_relation": {
+      "T": 2696
+     }
+    },
+    {
+     "const": 169885,
+     "name": "Distrib.toMul",
+     "role": "instance",
+     "rows": 2623,
+     "statements": 1512,
+     "by_relation": {
+      "T": 2623
+     }
+    },
+    {
+     "const": 253892,
+     "name": "LE.le",
+     "role": "projection",
+     "rows": 2567,
+     "statements": 2567,
+     "by_relation": {
+      "T": 2567
+     }
+    },
+    {
+     "const": 397681,
+     "name": "NormedSpace.toModule",
+     "role": "instance",
+     "rows": 2313,
+     "statements": 757,
+     "by_relation": {
+      "T": 2313
+     }
+    },
+    {
+     "const": 397144,
+     "name": "NormedCommRing.toSeminormedCommRing",
+     "role": "instance",
+     "rows": 2062,
+     "statements": 1103,
+     "by_relation": {
+      "T": 2062
+     }
+    },
+    {
+     "const": 64494,
+     "name": "CategoryTheory.Category.toCategoryStruct",
+     "role": "instance",
+     "rows": 1997,
+     "statements": 1796,
+     "by_relation": {
+      "T": 1997
+     }
+    },
+    {
+     "const": 143363,
+     "name": "CommSemiring.toSemiring",
+     "role": "instance",
+     "rows": 1885,
+     "statements": 1700,
+     "by_relation": {
+      "T": 1885
+     }
+    }
+   ]
+  },
+  "T+I_rel2": {
+   "spec": {
+    "I": 2
+   },
+   "depths": [
+    {
+     "depth": 0,
+     "rows": [
+      1,
+      1,
+      1,
+      1
+     ],
+     "term": [
+      93,
+      295,
+      764,
+      2471
+     ],
+     "hybrid": [
+      57,
+      149,
+      570,
+      2471
+     ],
+     "rows_gt": {
+      "32": 0.0,
+      "64": 0.0
+     },
+     "term_gt": {
+      "512": 0.0296,
+      "1024": 0.0034,
+      "2048": 0.00015
+     },
+     "hybrid_gt": {
+      "512": 0.01265,
+      "1024": 0.0017,
+      "2048": 5e-05
+     },
+     "exhausted": 0.0001,
+     "capped": 0.0
+    },
+    {
+     "depth": 1,
+     "rows": [
+      17,
+      39,
+      73,
+      155
+     ],
+     "term": [
+      274,
+      1086,
+      3062,
+      7286
+     ],
+     "hybrid": [
+      335,
+      985,
+      2292,
+      5719
+     ],
+     "rows_gt": {
+      "32": 0.1612,
+      "64": 0.0194
+     },
+     "term_gt": {
+      "512": 0.28355,
+      "1024": 0.1104,
+      "2048": 0.02915
+     },
+     "hybrid_gt": {
+      "512": 0.30605,
+      "1024": 0.09285,
+      "2048": 0.01495
+     },
+     "exhausted": 0.00955,
+     "capped": 0.0
+    },
+    {
+     "depth": 2,
+     "rows": [
+      1617,
+      2000,
+      2000,
+      2000
+     ],
+     "term": [
+      171813,
+      294928,
+      349569,
+      403922
+     ],
+     "hybrid": [
+      102416,
+      155751,
+      174544,
+      189928
+     ],
+     "rows_gt": {
+      "32": 0.9414,
+      "64": 0.91005
+     },
+     "term_gt": {
+      "512": 0.96295,
+      "1024": 0.951,
+      "2048": 0.93645
+     },
+     "hybrid_gt": {
+      "512": 0.96375,
+      "1024": 0.94865,
+      "2048": 0.9297
+     },
+     "exhausted": 0.0107,
+     "capped": 0.429
+    },
+    {
+     "depth": 3,
+     "rows": [
+      2000,
+      2000,
+      2000,
+      2000
+     ],
+     "term": [
+      181067,
+      295030,
+      349569,
+      403922
+     ],
+     "hybrid": [
+      111877,
+      155832,
+      174544,
+      189928
+     ],
+     "rows_gt": {
+      "32": 0.97385,
+      "64": 0.962
+     },
+     "term_gt": {
+      "512": 0.97505,
+      "1024": 0.9663,
+      "2048": 0.95715
+     },
+     "hybrid_gt": {
+      "512": 0.9771,
+      "1024": 0.96835,
+      "2048": 0.95785
+     },
+     "exhausted": 0.011,
+     "capped": 0.7493
+    },
+    {
+     "depth": 4,
+     "rows": [
+      2000,
+      2000,
+      2000,
+      2000
+     ],
+     "term": [
+      186036,
+      295030,
+      349569,
+      403922
+     ],
+     "hybrid": [
+      115298,
+      155832,
+      174544,
+      189928
+     ],
+     "rows_gt": {
+      "32": 0.986,
+      "64": 0.98375
+     },
+     "term_gt": {
+      "512": 0.9867,
+      "1024": 0.98585,
+      "2048": 0.9841
+     },
+     "hybrid_gt": {
+      "512": 0.98705,
+      "1024": 0.9859,
+      "2048": 0.98425
+     },
+     "exhausted": 0.011,
+     "capped": 0.96505
+    },
+    {
+     "depth": 5,
+     "rows": [
+      2000,
+      2000,
+      2000,
+      2000
+     ],
+     "term": [
+      186213,
+      295030,
+      349569,
+      403922
+     ],
+     "hybrid": [
+      115369,
+      155832,
+      174544,
+      189928
+     ],
+     "rows_gt": {
+      "32": 0.988,
+      "64": 0.987
+     },
+     "term_gt": {
+      "512": 0.9879,
+      "1024": 0.98735,
+      "2048": 0.98655
+     },
+     "hybrid_gt": {
+      "512": 0.9882,
+      "1024": 0.98765,
+      "2048": 0.98685
+     },
+     "exhausted": 0.0113,
+     "capped": 0.9772
+    },
+    {
+     "depth": 6,
+     "rows": [
+      2000,
+      2000,
+      2000,
+      2000
+     ],
+     "term": [
+      186333,
+      295030,
+      349569,
+      403922
+     ],
+     "hybrid": [
+      115412,
+      155832,
+      174544,
+      189928
+     ],
+     "rows_gt": {
+      "32": 0.98845,
+      "64": 0.98825
+     },
+     "term_gt": {
+      "512": 0.98855,
+      "1024": 0.98835,
+      "2048": 0.9882
+     },
+     "hybrid_gt": {
+      "512": 0.98855,
+      "1024": 0.98845,
+      "2048": 0.98825
+     },
+     "exhausted": 0.0113,
+     "capped": 0.98625
+    },
+    {
+     "depth": "cone",
+     "rows": [
+      2000,
+      2000,
+      2000,
+      2000
+     ],
+     "term": [
+      186338,
+      295030,
+      349569,
+      403922
+     ],
+     "hybrid": [
+      115438,
+      155832,
+      174544,
+      189928
+     ],
+     "rows_gt": {
+      "32": 0.98855,
+      "64": 0.98855
+     },
+     "term_gt": {
+      "512": 0.98865,
+      "1024": 0.98855,
+      "2048": 0.98855
+     },
+     "hybrid_gt": {
+      "512": 0.98865,
+      "1024": 0.98855,
+      "2048": 0.98855
+     },
+     "cone_depth": [
+      3,
+      4,
+      6,
+      10
+     ],
+     "capped": 0.98855
+    }
+   ],
+   "rows_added_by_relation": {
+    "T": 9045549,
+    "I": 30477593
+   },
+   "lean_namespace_rows": [
+    0,
+    102,
+    159,
+    255
+   ],
+   "share_with_lean_namespace_rows": 0.34415,
+   "share_holding_Lean.Syntax": 0.0281,
+   "hubs": [
+    {
+     "const": 64643,
+     "name": "CategoryTheory.CategoryStruct.toQuiver",
+     "role": "instance",
+     "rows": 885354,
+     "statements": 4259,
+     "by_relation": {
+      "T": 4245,
+      "I": 881109
+     }
+    },
+    {
+     "const": 571030,
+     "name": "Zero.toOfNat0",
+     "role": "instance",
+     "rows": 851117,
+     "statements": 2615,
+     "by_relation": {
+      "T": 42,
+      "I": 851075
+     }
+    },
+    {
+     "const": 725053,
+     "name": "instOfNatNat",
+     "role": "instance",
+     "rows": 766464,
+     "statements": 1712,
+     "by_relation": {
+      "I": 766464
+     }
+    },
+    {
+     "const": 474288,
+     "name": "SetLike.instMembership",
+     "role": "instance",
+     "rows": 742058,
+     "statements": 1878,
+     "by_relation": {
+      "T": 1404,
+      "I": 740654
+     }
+    },
+    {
+     "const": 427839,
+     "name": "Preorder.toLE",
+     "role": "instance",
+     "rows": 655845,
+     "statements": 1371,
+     "by_relation": {
+      "T": 156,
+      "I": 655689
+     }
+    },
+    {
+     "const": 253892,
+     "name": "LE.le",
+     "role": "projection",
+     "rows": 496762,
+     "statements": 3787,
+     "by_relation": {
+      "T": 3343,
+      "I": 493419
+     }
+    },
+    {
+     "const": 176023,
+     "name": "Eq",
+     "role": "inductive",
+     "rows": 489123,
+     "statements": 11006,
+     "by_relation": {
+      "I": 489123
+     }
+    },
+    {
+     "const": 470378,
+     "name": "Set.instMembership",
+     "role": "instance",
+     "rows": 446649,
+     "statements": 1755,
+     "by_relation": {
+      "T": 7,
+      "I": 446642
+     }
+    },
+    {
+     "const": 465457,
+     "name": "Set",
+     "role": "definition",
+     "rows": 395141,
+     "statements": 3294,
+     "by_relation": {
+      "I": 395141
+     }
+    },
+    {
+     "const": 216128,
+     "name": "HAdd.hAdd",
+     "role": "projection",
+     "rows": 390977,
+     "statements": 4814,
+     "by_relation": {
+      "T": 6496,
+      "I": 384481
+     }
+    },
+    {
+     "const": 164643,
+     "name": "DFunLike.coe",
+     "role": "projection",
+     "rows": 378632,
+     "statements": 7500,
+     "by_relation": {
+      "T": 11751,
+      "I": 366881
+     }
+    },
+    {
+     "const": 143312,
+     "name": "CommSemiring",
+     "role": "class",
+     "rows": 371321,
+     "statements": 636,
+     "by_relation": {
+      "I": 371321
+     }
+    },
+    {
+     "const": 354061,
+     "name": "MeasureTheory.Measure",
+     "role": "inductive",
+     "rows": 361814,
+     "statements": 1032,
+     "by_relation": {
+      "T": 53,
+      "I": 361761
+     }
+    },
+    {
+     "const": 400837,
+     "name": "One.toOfNat1",
+     "role": "instance",
+     "rows": 351043,
+     "statements": 2212,
+     "by_relation": {
+      "T": 1051,
+      "I": 349992
+     }
+    },
+    {
+     "const": 437627,
+     "name": "PseudoMetricSpace.toUniformSpace",
+     "role": "instance",
+     "rows": 329795,
+     "statements": 4169,
+     "by_relation": {
+      "T": 5964,
+      "I": 323831
+     }
+    },
+    {
+     "const": 77838,
+     "name": "CategoryTheory.Functor.obj",
+     "role": "projection",
+     "rows": 321006,
+     "statements": 868,
+     "by_relation": {
+      "T": 427,
+      "I": 320579
+     }
+    },
+    {
+     "const": 142409,
+     "name": "CommRing.toCommSemiring",
+     "role": "instance",
+     "rows": 313943,
+     "statements": 1551,
+     "by_relation": {
+      "T": 1616,
+      "I": 312327
+     }
+    },
+    {
+     "const": 724765,
+     "name": "instMulZeroClassOfSemiring",
+     "role": "instance",
+     "rows": 282535,
+     "statements": 935,
+     "by_relation": {
+      "I": 282535
+     }
+    },
+    {
+     "const": 722676,
+     "name": "instDistribOfSemiring",
+     "role": "instance",
+     "rows": 279487,
+     "statements": 869,
+     "by_relation": {
+      "I": 279487
+     }
+    },
+    {
+     "const": 722657,
+     "name": "instDistribLatticeOfLinearOrder",
+     "role": "instance",
+     "rows": 276725,
+     "statements": 875,
+     "by_relation": {
+      "T": 96,
+      "I": 276629
+     }
+    }
+   ]
+  },
+  "T+I_raw": {
+   "spec": {
+    "I": 1
+   },
+   "depths": [
+    {
+     "depth": 0,
+     "rows": [
+      1,
+      1,
+      1,
+      1
+     ],
+     "term": [
+      93,
+      295,
+      764,
+      2471
+     ],
+     "hybrid": [
+      57,
+      149,
+      570,
+      2471
+     ],
+     "rows_gt": {
+      "32": 0.0,
+      "64": 0.0
+     },
+     "term_gt": {
+      "512": 0.0296,
+      "1024": 0.0034,
+      "2048": 0.00015
+     },
+     "hybrid_gt": {
+      "512": 0.01265,
+      "1024": 0.0017,
+      "2048": 5e-05
+     },
+     "exhausted": 0.0001,
+     "capped": 0.0
+    },
+    {
+     "depth": 1,
+     "rows": [
+      17,
+      39,
+      73,
+      155
+     ],
+     "term": [
+      274,
+      1086,
+      3062,
+      7286
+     ],
+     "hybrid": [
+      335,
+      985,
+      2292,
+      5719
+     ],
+     "rows_gt": {
+      "32": 0.1612,
+      "64": 0.0194
+     },
+     "term_gt": {
+      "512": 0.28365,
+      "1024": 0.1104,
+      "2048": 0.02915
+     },
+     "hybrid_gt": {
+      "512": 0.3061,
+      "1024": 0.09285,
+      "2048": 0.01495
+     },
+     "exhausted": 0.0002,
+     "capped": 0.0
+    },
+    {
+     "depth": 2,
+     "rows": [
+      2000,
+      2000,
+      2000,
+      2000
+     ],
+     "term": [
+      186562,
+      273220,
+      324393,
+      394592
+     ],
+     "hybrid": [
+      118932,
+      152356,
+      172651,
+      189984
+     ],
+     "rows_gt": {
+      "32": 0.99635,
+      "64": 0.9946
+     },
+     "term_gt": {
+      "512": 0.99715,
+      "1024": 0.9963,
+      "2048": 0.9945
+     },
+     "hybrid_gt": {
+      "512": 0.9975,
+      "1024": 0.9961,
+      "2048": 0.9942
+     },
+     "exhausted": 0.0002,
+     "capped": 0.84635
+    },
+    {
+     "depth": 3,
+     "rows": [
+      2000,
+      2000,
+      2000,
+      2000
+     ],
+     "term": [
+      186793,
+      273365,
+      324393,
+      394592
+     ],
+     "hybrid": [
+      119162,
+      152456,
+      172651,
+      189984
+     ],
+     "rows_gt": {
+      "32": 0.9994,
+      "64": 0.9978
+     },
+     "term_gt": {
+      "512": 0.9984,
+      "1024": 0.99765,
+      "2048": 0.99675
+     },
+     "hybrid_gt": {
+      "512": 0.99945,
+      "1024": 0.998,
+      "2048": 0.9973
+     },
+     "exhausted": 0.0002,
+     "capped": 0.96455
+    },
+    {
+     "depth": 4,
+     "rows": [
+      2000,
+      2000,
+      2000,
+      2000
+     ],
+     "term": [
+      186890,
+      273365,
+      324393,
+      394592
+     ],
+     "hybrid": [
+      119182,
+      152456,
+      172651,
+      189984
+     ],
+     "rows_gt": {
+      "32": 0.9998,
+      "64": 0.9998
+     },
+     "term_gt": {
+      "512": 0.9998,
+      "1024": 0.9998,
+      "2048": 0.99975
+     },
+     "hybrid_gt": {
+      "512": 0.9998,
+      "1024": 0.9998,
+      "2048": 0.99975
+     },
+     "exhausted": 0.0002,
+     "capped": 0.9994
+    },
+    {
+     "depth": 5,
+     "rows": [
+      2000,
+      2000,
+      2000,
+      2000
+     ],
+     "term": [
+      186890,
+      273365,
+      324393,
+      394592
+     ],
+     "hybrid": [
+      119182,
+      152456,
+      172651,
+      189984
+     ],
+     "rows_gt": {
+      "32": 0.9998,
+      "64": 0.9998
+     },
+     "term_gt": {
+      "512": 0.9998,
+      "1024": 0.9998,
+      "2048": 0.9998
+     },
+     "hybrid_gt": {
+      "512": 0.9998,
+      "1024": 0.9998,
+      "2048": 0.9998
+     },
+     "exhausted": 0.0002,
+     "capped": 0.99975
+    },
+    {
+     "depth": 6,
+     "rows": [
+      2000,
+      2000,
+      2000,
+      2000
+     ],
+     "term": [
+      186890,
+      273365,
+      324393,
+      394592
+     ],
+     "hybrid": [
+      119182,
+      152456,
+      172651,
+      189984
+     ],
+     "rows_gt": {
+      "32": 0.9998,
+      "64": 0.9998
+     },
+     "term_gt": {
+      "512": 0.9998,
+      "1024": 0.9998,
+      "2048": 0.9998
+     },
+     "hybrid_gt": {
+      "512": 0.9998,
+      "1024": 0.9998,
+      "2048": 0.9998
+     },
+     "exhausted": 0.0002,
+     "capped": 0.9998
+    },
+    {
+     "depth": "cone",
+     "rows": [
+      2000,
+      2000,
+      2000,
+      2000
+     ],
+     "term": [
+      186890,
+      273365,
+      324393,
+      394592
+     ],
+     "hybrid": [
+      119182,
+      152456,
+      172651,
+      189984
+     ],
+     "rows_gt": {
+      "32": 0.9998,
+      "64": 0.9998
+     },
+     "term_gt": {
+      "512": 0.9998,
+      "1024": 0.9998,
+      "2048": 0.9998
+     },
+     "hybrid_gt": {
+      "512": 0.9998,
+      "1024": 0.9998,
+      "2048": 0.9998
+     },
+     "cone_depth": [
+      2,
+      3,
+      4,
+      6
+     ],
+     "capped": 0.9998
+    }
+   ],
+   "rows_added_by_relation": {
+    "T": 2739321,
+    "I": 37232688
+   },
+   "lean_namespace_rows": [
+    0,
+    111,
+    180,
+    849
+   ],
+   "share_with_lean_namespace_rows": 0.4223,
+   "share_holding_Lean.Syntax": 0.01625,
+   "hubs": [
+    {
+     "const": 176023,
+     "name": "Eq",
+     "role": "inductive",
+     "rows": 2111689,
+     "statements": 11370,
+     "by_relation": {
+      "I": 2111689
+     }
+    },
+    {
+     "const": 465457,
+     "name": "Set",
+     "role": "definition",
+     "rows": 1929879,
+     "statements": 2911,
+     "by_relation": {
+      "I": 1929879
+     }
+    },
+    {
+     "const": 253892,
+     "name": "LE.le",
+     "role": "projection",
+     "rows": 1267720,
+     "statements": 2965,
+     "by_relation": {
+      "T": 2553,
+      "I": 1265167
+     }
+    },
+    {
+     "const": 164643,
+     "name": "DFunLike.coe",
+     "role": "projection",
+     "rows": 1197543,
+     "statements": 4930,
+     "by_relation": {
+      "T": 8991,
+      "I": 1188552
+     }
+    },
+    {
+     "const": 571030,
+     "name": "Zero.toOfNat0",
+     "role": "instance",
+     "rows": 761312,
+     "statements": 2349,
+     "by_relation": {
+      "T": 36,
+      "I": 761276
+     }
+    },
+    {
+     "const": 385346,
+     "name": "Nat",
+     "role": "inductive",
+     "rows": 731949,
+     "statements": 911,
+     "by_relation": {
+      "I": 731949
+     }
+    },
+    {
+     "const": 400578,
+     "name": "OfNat.ofNat",
+     "role": "projection",
+     "rows": 670979,
+     "statements": 5857,
+     "by_relation": {
+      "T": 8776,
+      "I": 662203
+     }
+    },
+    {
+     "const": 444841,
+     "name": "Real",
+     "role": "inductive",
+     "rows": 657592,
+     "statements": 1203,
+     "by_relation": {
+      "I": 657592
+     }
+    },
+    {
+     "const": 542137,
+     "name": "TopologicalSpace",
+     "role": "class",
+     "rows": 616730,
+     "statements": 608,
+     "by_relation": {
+      "I": 616730
+     }
+    },
+    {
+     "const": 725053,
+     "name": "instOfNatNat",
+     "role": "instance",
+     "rows": 598763,
+     "statements": 1372,
+     "by_relation": {
+      "I": 598763
+     }
+    },
+    {
+     "const": 64643,
+     "name": "CategoryTheory.CategoryStruct.toQuiver",
+     "role": "instance",
+     "rows": 591820,
+     "statements": 1923,
+     "by_relation": {
+      "T": 1913,
+      "I": 589907
+     }
+    },
+    {
+     "const": 433422,
+     "name": "Prod",
+     "role": "inductive",
+     "rows": 460123,
+     "statements": 652,
+     "by_relation": {
+      "I": 460123
+     }
+    },
+    {
+     "const": 363148,
+     "name": "Membership.mem",
+     "role": "projection",
+     "rows": 450731,
+     "statements": 3870,
+     "by_relation": {
+      "T": 5622,
+      "I": 445109
+     }
+    },
+    {
+     "const": 470378,
+     "name": "Set.instMembership",
+     "role": "instance",
+     "rows": 401903,
+     "statements": 1545,
+     "by_relation": {
+      "T": 6,
+      "I": 401897
+     }
+    },
+    {
+     "const": 164826,
+     "name": "DecidableEq",
+     "role": "definition",
+     "rows": 388315,
+     "statements": 540,
+     "by_relation": {
+      "I": 388315
+     }
+    },
+    {
+     "const": 254153,
+     "name": "LT.lt",
+     "role": "projection",
+     "rows": 359534,
+     "statements": 1489,
+     "by_relation": {
+      "T": 1385,
+      "I": 358149
+     }
+    },
+    {
+     "const": 216128,
+     "name": "HAdd.hAdd",
+     "role": "projection",
+     "rows": 356871,
+     "statements": 2183,
+     "by_relation": {
+      "T": 3558,
+      "I": 353313
+     }
+    },
+    {
+     "const": 427839,
+     "name": "Preorder.toLE",
+     "role": "instance",
+     "rows": 345839,
+     "statements": 731,
+     "by_relation": {
+      "T": 75,
+      "I": 345764
+     }
+    },
+    {
+     "const": 354061,
+     "name": "MeasureTheory.Measure",
+     "role": "inductive",
+     "rows": 340592,
+     "statements": 916,
+     "by_relation": {
+      "T": 36,
+      "I": 340556
+     }
+    },
+    {
+     "const": 427674,
+     "name": "Preorder",
+     "role": "class",
+     "rows": 335292,
+     "statements": 470,
+     "by_relation": {
+      "I": 335292
+     }
+    }
+   ]
+  },
+  "T+I_rel2+E_eq": {
+   "spec": {
+    "I": 2,
+    "E": "eq"
+   },
+   "depths": [
+    {
+     "depth": 0,
+     "rows": [
+      1,
+      1,
+      1,
+      1
+     ],
+     "term": [
+      93,
+      295,
+      764,
+      2471
+     ],
+     "hybrid": [
+      57,
+      149,
+      570,
+      2471
+     ],
+     "rows_gt": {
+      "32": 0.0,
+      "64": 0.0
+     },
+     "term_gt": {
+      "512": 0.0296,
+      "1024": 0.0034,
+      "2048": 0.00015
+     },
+     "hybrid_gt": {
+      "512": 0.01265,
+      "1024": 0.0017,
+      "2048": 5e-05
+     },
+     "exhausted": 0.0001,
+     "capped": 0.0
+    },
+    {
+     "depth": 1,
+     "rows": [
+      17,
+      39,
+      73,
+      155
+     ],
+     "term": [
+      274,
+      1086,
+      3062,
+      7286
+     ],
+     "hybrid": [
+      335,
+      985,
+      2292,
+      5719
+     ],
+     "rows_gt": {
+      "32": 0.1612,
+      "64": 0.0194
+     },
+     "term_gt": {
+      "512": 0.28355,
+      "1024": 0.1104,
+      "2048": 0.02915
+     },
+     "hybrid_gt": {
+      "512": 0.30605,
+      "1024": 0.09285,
+      "2048": 0.01495
+     },
+     "exhausted": 0.0028,
+     "capped": 0.0
+    },
+    {
+     "depth": 2,
+     "rows": [
+      1618,
+      2000,
+      2000,
+      2000
+     ],
+     "term": [
+      171877,
+      294941,
+      349541,
+      403834
+     ],
+     "hybrid": [
+      102545,
+      155800,
+      174690,
+      189920
+     ],
+     "rows_gt": {
+      "32": 0.94315,
+      "64": 0.9114
+     },
+     "term_gt": {
+      "512": 0.96485,
+      "1024": 0.9522,
+      "2048": 0.9372
+     },
+     "hybrid_gt": {
+      "512": 0.9657,
+      "1024": 0.95005,
+      "2048": 0.9307
+     },
+     "exhausted": 0.00355,
+     "capped": 0.4291
+    },
+    {
+     "depth": 3,
+     "rows": [
+      2000,
+      2000,
+      2000,
+      2000
+     ],
+     "term": [
+      181050,
+      295005,
+      349541,
+      403834
+     ],
+     "hybrid": [
+      111924,
+      155899,
+      174690,
+      189920
+     ],
+     "rows_gt": {
+      "32": 0.97525,
+      "64": 0.96335
+     },
+     "term_gt": {
+      "512": 0.97715,
+      "1024": 0.96795,
+      "2048": 0.9582
+     },
+     "hybrid_gt": {
+      "512": 0.98005,
+      "1024": 0.9707,
+      "2048": 0.9597
+     },
+     "exhausted": 0.00435,
+     "capped": 0.74955
+    },
+    {
+     "depth": 4,
+     "rows": [
+      2000,
+      2000,
+      2000,
+      2000
+     ],
+     "term": [
+      186064,
+      295005,
+      349541,
+      403834
+     ],
+     "hybrid": [
+      115404,
+      155902,
+      174690,
+      189920
+     ],
+     "rows_gt": {
+      "32": 0.9915,
+      "64": 0.98865
+     },
+     "term_gt": {
+      "512": 0.9934,
+      "1024": 0.99245,
+      "2048": 0.9903
+     },
+     "hybrid_gt": {
+      "512": 0.99355,
+      "1024": 0.99205,
+      "2048": 0.9902
+     },
+     "exhausted": 0.00445,
+     "capped": 0.96625
+    },
+    {
+     "depth": 5,
+     "rows": [
+      2000,
+      2000,
+      2000,
+      2000
+     ],
+     "term": [
+      186092,
+      295005,
+      349541,
+      403834
+     ],
+     "hybrid": [
+      115449,
+      155902,
+      174690,
+      189920
+     ],
+     "rows_gt": {
+      "32": 0.99425,
+      "64": 0.99325
+     },
+     "term_gt": {
+      "512": 0.9942,
+      "1024": 0.99385,
+      "2048": 0.99305
+     },
+     "hybrid_gt": {
+      "512": 0.9946,
+      "1024": 0.99405,
+      "2048": 0.99305
+     },
+     "exhausted": 0.0047,
+     "capped": 0.98025
+    },
+    {
+     "depth": 6,
+     "rows": [
+      2000,
+      2000,
+      2000,
+      2000
+     ],
+     "term": [
+      186373,
+      295005,
+      349541,
+      403834
+     ],
+     "hybrid": [
+      115600,
+      155902,
+      174690,
+      189920
+     ],
+     "rows_gt": {
+      "32": 0.99495,
+      "64": 0.99465
+     },
+     "term_gt": {
+      "512": 0.99495,
+      "1024": 0.9949,
+      "2048": 0.99465
+     },
+     "hybrid_gt": {
+      "512": 0.99515,
+      "1024": 0.9949,
+      "2048": 0.99475
+     },
+     "exhausted": 0.0047,
+     "capped": 0.99285
+    },
+    {
+     "depth": "cone",
+     "rows": [
+      2000,
+      2000,
+      2000,
+      2000
+     ],
+     "term": [
+      186427,
+      295005,
+      349541,
+      403834
+     ],
+     "hybrid": [
+      115608,
+      155902,
+      174690,
+      189920
+     ],
+     "rows_gt": {
+      "32": 0.99525,
+      "64": 0.99525
+     },
+     "term_gt": {
+      "512": 0.9953,
+      "1024": 0.99525,
+      "2048": 0.99525
+     },
+     "hybrid_gt": {
+      "512": 0.9953,
+      "1024": 0.99525,
+      "2048": 0.99525
+     },
+     "cone_depth": [
+      3,
+      4,
+      6,
+      12
+     ],
+     "capped": 0.99525
+    }
+   ],
+   "rows_added_by_relation": {
+    "T": 9137996,
+    "E": 174586,
+    "I": 30477967
+   },
+   "lean_namespace_rows": [
+    0,
+    102,
+    159,
+    255
+   ],
+   "share_with_lean_namespace_rows": 0.3459,
+   "share_holding_Lean.Syntax": 0.02905,
+   "hubs": [
+    {
+     "const": 64643,
+     "name": "CategoryTheory.CategoryStruct.toQuiver",
+     "role": "instance",
+     "rows": 883484,
+     "statements": 4322,
+     "by_relation": {
+      "T": 4309,
+      "I": 879175
+     }
+    },
+    {
+     "const": 571030,
+     "name": "Zero.toOfNat0",
+     "role": "instance",
+     "rows": 852867,
+     "statements": 2617,
+     "by_relation": {
+      "T": 41,
+      "I": 852826
+     }
+    },
+    {
+     "const": 725053,
+     "name": "instOfNatNat",
+     "role": "instance",
+     "rows": 783910,
+     "statements": 1749,
+     "by_relation": {
+      "I": 783910
+     }
+    },
+    {
+     "const": 474288,
+     "name": "SetLike.instMembership",
+     "role": "instance",
+     "rows": 749121,
+     "statements": 1883,
+     "by_relation": {
+      "T": 1403,
+      "I": 747718
+     }
+    },
+    {
+     "const": 427839,
+     "name": "Preorder.toLE",
+     "role": "instance",
+     "rows": 663040,
+     "statements": 1389,
+     "by_relation": {
+      "T": 160,
+      "I": 662880
+     }
+    },
+    {
+     "const": 176023,
+     "name": "Eq",
+     "role": "inductive",
+     "rows": 511963,
+     "statements": 11480,
+     "by_relation": {
+      "I": 511963
+     }
+    },
+    {
+     "const": 253892,
+     "name": "LE.le",
+     "role": "projection",
+     "rows": 505106,
+     "statements": 3930,
+     "by_relation": {
+      "T": 3479,
+      "I": 501627
+     }
+    },
+    {
+     "const": 470378,
+     "name": "Set.instMembership",
+     "role": "instance",
+     "rows": 449880,
+     "statements": 1766,
+     "by_relation": {
+      "T": 7,
+      "I": 449873
+     }
+    },
+    {
+     "const": 465457,
+     "name": "Set",
+     "role": "definition",
+     "rows": 398166,
+     "statements": 3313,
+     "by_relation": {
+      "I": 398166
+     }
+    },
+    {
+     "const": 216128,
+     "name": "HAdd.hAdd",
+     "role": "projection",
+     "rows": 394715,
+     "statements": 4915,
+     "by_relation": {
+      "T": 6615,
+      "I": 388100
+     }
+    },
+    {
+     "const": 164643,
+     "name": "DFunLike.coe",
+     "role": "projection",
+     "rows": 378618,
+     "statements": 7609,
+     "by_relation": {
+      "T": 11893,
+      "I": 366725
+     }
+    },
+    {
+     "const": 143312,
+     "name": "CommSemiring",
+     "role": "class",
+     "rows": 371019,
+     "statements": 637,
+     "by_relation": {
+      "I": 371019
+     }
+    },
+    {
+     "const": 354061,
+     "name": "MeasureTheory.Measure",
+     "role": "inductive",
+     "rows": 361298,
+     "statements": 1032,
+     "by_relation": {
+      "T": 53,
+      "I": 361245
+     }
+    },
+    {
+     "const": 400837,
+     "name": "One.toOfNat1",
+     "role": "instance",
+     "rows": 351805,
+     "statements": 2236,
+     "by_relation": {
+      "T": 1074,
+      "I": 350731
+     }
+    },
+    {
+     "const": 437627,
+     "name": "PseudoMetricSpace.toUniformSpace",
+     "role": "instance",
+     "rows": 328042,
+     "statements": 4202,
+     "by_relation": {
+      "T": 6026,
+      "I": 322016
+     }
+    },
+    {
+     "const": 77838,
+     "name": "CategoryTheory.Functor.obj",
+     "role": "projection",
+     "rows": 320382,
+     "statements": 867,
+     "by_relation": {
+      "T": 429,
+      "I": 319953
+     }
+    },
+    {
+     "const": 142409,
+     "name": "CommRing.toCommSemiring",
+     "role": "instance",
+     "rows": 313188,
+     "statements": 1564,
+     "by_relation": {
+      "T": 1630,
+      "I": 311558
+     }
+    },
+    {
+     "const": 724765,
+     "name": "instMulZeroClassOfSemiring",
+     "role": "instance",
+     "rows": 282498,
+     "statements": 936,
+     "by_relation": {
+      "I": 282498
+     }
+    },
+    {
+     "const": 722676,
+     "name": "instDistribOfSemiring",
+     "role": "instance",
+     "rows": 279028,
+     "statements": 867,
+     "by_relation": {
+      "I": 279028
+     }
+    },
+    {
+     "const": 722657,
+     "name": "instDistribLatticeOfLinearOrder",
+     "role": "instance",
+     "rows": 275223,
+     "statements": 871,
+     "by_relation": {
+      "T": 96,
+      "I": 275127
+     }
+    }
+   ]
+  },
+  "T+I_rel2+E_eqbody": {
+   "spec": {
+    "I": 2,
+    "E": "eqbody"
+   },
+   "depths": [
+    {
+     "depth": 0,
+     "rows": [
+      1,
+      1,
+      1,
+      1
+     ],
+     "term": [
+      93,
+      295,
+      764,
+      2471
+     ],
+     "hybrid": [
+      57,
+      149,
+      570,
+      2471
+     ],
+     "rows_gt": {
+      "32": 0.0,
+      "64": 0.0
+     },
+     "term_gt": {
+      "512": 0.0296,
+      "1024": 0.0034,
+      "2048": 0.00015
+     },
+     "hybrid_gt": {
+      "512": 0.01265,
+      "1024": 0.0017,
+      "2048": 5e-05
+     },
+     "exhausted": 0.0001,
+     "capped": 0.0
+    },
+    {
+     "depth": 1,
+     "rows": [
+      17,
+      39,
+      73,
+      155
+     ],
+     "term": [
+      274,
+      1086,
+      3062,
+      7286
+     ],
+     "hybrid": [
+      335,
+      985,
+      2292,
+      5719
+     ],
+     "rows_gt": {
+      "32": 0.1612,
+      "64": 0.0194
+     },
+     "term_gt": {
+      "512": 0.28355,
+      "1024": 0.1104,
+      "2048": 0.02915
+     },
+     "hybrid_gt": {
+      "512": 0.30605,
+      "1024": 0.09285,
+      "2048": 0.01495
+     },
+     "exhausted": 0.0015,
+     "capped": 0.0
+    },
+    {
+     "depth": 2,
+     "rows": [
+      1624,
+      2000,
+      2000,
+      2000
+     ],
+     "term": [
+      171840,
+      294397,
+      348887,
+      401845
+     ],
+     "hybrid": [
+      102697,
+      155847,
+      174974,
+      201239
+     ],
+     "rows_gt": {
+      "32": 0.94715,
+      "64": 0.91465
+     },
+     "term_gt": {
+      "512": 0.96735,
+      "1024": 0.95315,
+      "2048": 0.9377
+     },
+     "hybrid_gt": {
+      "512": 0.969,
+      "1024": 0.95155,
+      "2048": 0.93245
+     },
+     "exhausted": 0.00205,
+     "capped": 0.43005
+    },
+    {
+     "depth": 3,
+     "rows": [
+      2000,
+      2000,
+      2000,
+      2000
+     ],
+     "term": [
+      182346,
+      294656,
+      348887,
+      401845
+     ],
+     "hybrid": [
+      112676,
+      155971,
+      174974,
+      201239
+     ],
+     "rows_gt": {
+      "32": 0.98255,
+      "64": 0.9713
+     },
+     "term_gt": {
+      "512": 0.98425,
+      "1024": 0.97645,
+      "2048": 0.96735
+     },
+     "hybrid_gt": {
+      "512": 0.9871,
+      "1024": 0.97905,
+      "2048": 0.9684
+     },
+     "exhausted": 0.00255,
+     "capped": 0.7679
+    },
+    {
+     "depth": 4,
+     "rows": [
+      2000,
+      2000,
+      2000,
+      2000
+     ],
+     "term": [
+      186022,
+      294656,
+      348887,
+      401845
+     ],
+     "hybrid": [
+      115463,
+      155987,
+      174974,
+      201239
+     ],
+     "rows_gt": {
+      "32": 0.9945,
+      "64": 0.9922
+     },
+     "term_gt": {
+      "512": 0.9961,
+      "1024": 0.9953,
+      "2048": 0.9935
+     },
+     "hybrid_gt": {
+      "512": 0.99615,
+      "1024": 0.99515,
+      "2048": 0.99355
+     },
+     "exhausted": 0.00265,
+     "capped": 0.9701
+    },
+    {
+     "depth": 5,
+     "rows": [
+      2000,
+      2000,
+      2000,
+      2000
+     ],
+     "term": [
+      186122,
+      294656,
+      348887,
+      401845
+     ],
+     "hybrid": [
+      115558,
+      155987,
+      174974,
+      201239
+     ],
+     "rows_gt": {
+      "32": 0.9968,
+      "64": 0.99625
+     },
+     "term_gt": {
+      "512": 0.9968,
+      "1024": 0.9966,
+      "2048": 0.99595
+     },
+     "hybrid_gt": {
+      "512": 0.99695,
+      "1024": 0.99665,
+      "2048": 0.99595
+     },
+     "exhausted": 0.0027,
+     "capped": 0.9861
+    },
+    {
+     "depth": 6,
+     "rows": [
+      2000,
+      2000,
+      2000,
+      2000
+     ],
+     "term": [
+      186348,
+      294656,
+      348887,
+      401845
+     ],
+     "hybrid": [
+      115682,
+      155987,
+      174974,
+      201239
+     ],
+     "rows_gt": {
+      "32": 0.99715,
+      "64": 0.99695
+     },
+     "term_gt": {
+      "512": 0.9972,
+      "1024": 0.9971,
+      "2048": 0.9969
+     },
+     "hybrid_gt": {
+      "512": 0.99725,
+      "1024": 0.99715,
+      "2048": 0.997
+     },
+     "exhausted": 0.0027,
+     "capped": 0.9958
+    },
+    {
+     "depth": "cone",
+     "rows": [
+      2000,
+      2000,
+      2000,
+      2000
+     ],
+     "term": [
+      186348,
+      294656,
+      348887,
+      401845
+     ],
+     "hybrid": [
+      115698,
+      155987,
+      174974,
+      201239
+     ],
+     "rows_gt": {
+      "32": 0.99725,
+      "64": 0.99725
+     },
+     "term_gt": {
+      "512": 0.9973,
+      "1024": 0.99725,
+      "2048": 0.99725
+     },
+     "hybrid_gt": {
+      "512": 0.9973,
+      "1024": 0.99725,
+      "2048": 0.99725
+     },
+     "cone_depth": [
+      3,
+      4,
+      6,
+      10
+     ],
+     "capped": 0.99725
+    }
+   ],
+   "rows_added_by_relation": {
+    "T": 9279503,
+    "E": 607042,
+    "I": 29983740
+   },
+   "lean_namespace_rows": [
+    0,
+    102,
+    159,
+    255
+   ],
+   "share_with_lean_namespace_rows": 0.3422,
+   "share_holding_Lean.Syntax": 0.03695,
+   "hubs": [
+    {
+     "const": 571030,
+     "name": "Zero.toOfNat0",
+     "role": "instance",
+     "rows": 887022,
+     "statements": 2727,
+     "by_relation": {
+      "T": 42,
+      "I": 886980
+     }
+    },
+    {
+     "const": 64643,
+     "name": "CategoryTheory.CategoryStruct.toQuiver",
+     "role": "instance",
+     "rows": 883379,
+     "statements": 4144,
+     "by_relation": {
+      "T": 4129,
+      "I": 879250
+     }
+    },
+    {
+     "const": 725053,
+     "name": "instOfNatNat",
+     "role": "instance",
+     "rows": 810916,
+     "statements": 1804,
+     "by_relation": {
+      "I": 810916
+     }
+    },
+    {
+     "const": 474288,
+     "name": "SetLike.instMembership",
+     "role": "instance",
+     "rows": 759959,
+     "statements": 1907,
+     "by_relation": {
+      "T": 1418,
+      "I": 758541
+     }
+    },
+    {
+     "const": 427839,
+     "name": "Preorder.toLE",
+     "role": "instance",
+     "rows": 677808,
+     "statements": 1410,
+     "by_relation": {
+      "T": 145,
+      "I": 677663
+     }
+    },
+    {
+     "const": 253892,
+     "name": "LE.le",
+     "role": "projection",
+     "rows": 536243,
+     "statements": 4285,
+     "by_relation": {
+      "T": 3801,
+      "I": 532442
+     }
+    },
+    {
+     "const": 176023,
+     "name": "Eq",
+     "role": "inductive",
+     "rows": 513744,
+     "statements": 11529,
+     "by_relation": {
+      "I": 513744
+     }
+    },
+    {
+     "const": 470378,
+     "name": "Set.instMembership",
+     "role": "instance",
+     "rows": 495308,
+     "statements": 1971,
+     "by_relation": {
+      "T": 6,
+      "I": 495302
+     }
+    },
+    {
+     "const": 465457,
+     "name": "Set",
+     "role": "definition",
+     "rows": 401233,
+     "statements": 3368,
+     "by_relation": {
+      "I": 401233
+     }
+    },
+    {
+     "const": 216128,
+     "name": "HAdd.hAdd",
+     "role": "projection",
+     "rows": 397861,
+     "statements": 4721,
+     "by_relation": {
+      "T": 6444,
+      "I": 391417
+     }
+    },
+    {
+     "const": 164643,
+     "name": "DFunLike.coe",
+     "role": "projection",
+     "rows": 386270,
+     "statements": 7562,
+     "by_relation": {
+      "T": 11984,
+      "I": 374286
+     }
+    },
+    {
+     "const": 143312,
+     "name": "CommSemiring",
+     "role": "class",
+     "rows": 367661,
+     "statements": 626,
+     "by_relation": {
+      "I": 367661
+     }
+    },
+    {
+     "const": 354061,
+     "name": "MeasureTheory.Measure",
+     "role": "inductive",
+     "rows": 364361,
+     "statements": 1040,
+     "by_relation": {
+      "T": 53,
+      "I": 364308
+     }
+    },
+    {
+     "const": 400837,
+     "name": "One.toOfNat1",
+     "role": "instance",
+     "rows": 354311,
+     "statements": 2295,
+     "by_relation": {
+      "T": 1130,
+      "I": 353181
+     }
+    },
+    {
+     "const": 437627,
+     "name": "PseudoMetricSpace.toUniformSpace",
+     "role": "instance",
+     "rows": 329179,
+     "statements": 4081,
+     "by_relation": {
+      "T": 5908,
+      "I": 323271
+     }
+    },
+    {
+     "const": 77838,
+     "name": "CategoryTheory.Functor.obj",
+     "role": "projection",
+     "rows": 319278,
+     "statements": 831,
+     "by_relation": {
+      "T": 394,
+      "I": 318884
+     }
+    },
+    {
+     "const": 142409,
+     "name": "CommRing.toCommSemiring",
+     "role": "instance",
+     "rows": 300958,
+     "statements": 1567,
+     "by_relation": {
+      "T": 1635,
+      "I": 299323
+     }
+    },
+    {
+     "const": 722676,
+     "name": "instDistribOfSemiring",
+     "role": "instance",
+     "rows": 279530,
+     "statements": 864,
+     "by_relation": {
+      "I": 279530
+     }
+    },
+    {
+     "const": 724765,
+     "name": "instMulZeroClassOfSemiring",
+     "role": "instance",
+     "rows": 278778,
+     "statements": 925,
+     "by_relation": {
+      "I": 278778
+     }
+    },
+    {
+     "const": 722657,
+     "name": "instDistribLatticeOfLinearOrder",
+     "role": "instance",
+     "rows": 275052,
+     "statements": 873,
+     "by_relation": {
+      "T": 92,
+      "I": 274960
+     }
+    }
+   ]
+  },
+  "T+I_rel2+E_eq+C": {
+   "spec": {
+    "I": 2,
+    "E": "eq",
+    "C": true
+   },
+   "depths": [
+    {
+     "depth": 0,
+     "rows": [
+      1,
+      1,
+      1,
+      1
+     ],
+     "term": [
+      93,
+      295,
+      764,
+      2471
+     ],
+     "hybrid": [
+      57,
+      149,
+      570,
+      2471
+     ],
+     "rows_gt": {
+      "32": 0.0,
+      "64": 0.0
+     },
+     "term_gt": {
+      "512": 0.0296,
+      "1024": 0.0034,
+      "2048": 0.00015
+     },
+     "hybrid_gt": {
+      "512": 0.01265,
+      "1024": 0.0017,
+      "2048": 5e-05
+     },
+     "exhausted": 0.0001,
+     "capped": 0.0
+    },
+    {
+     "depth": 1,
+     "rows": [
+      17,
+      39,
+      73,
+      155
+     ],
+     "term": [
+      274,
+      1086,
+      3062,
+      7286
+     ],
+     "hybrid": [
+      335,
+      985,
+      2292,
+      5719
+     ],
+     "rows_gt": {
+      "32": 0.1612,
+      "64": 0.0194
+     },
+     "term_gt": {
+      "512": 0.28355,
+      "1024": 0.1104,
+      "2048": 0.02915
+     },
+     "hybrid_gt": {
+      "512": 0.30605,
+      "1024": 0.09285,
+      "2048": 0.01495
+     },
+     "exhausted": 0.00015,
+     "capped": 0.0
+    },
+    {
+     "depth": 2,
+     "rows": [
+      1632,
+      2000,
+      2000,
+      2000
+     ],
+     "term": [
+      171988,
+      293665,
+      348690,
+      402460
+     ],
+     "hybrid": [
+      102994,
+      155804,
+      174734,
+      190732
+     ],
+     "rows_gt": {
+      "32": 0.9518,
+      "64": 0.91845
+     },
+     "term_gt": {
+      "512": 0.9714,
+      "1024": 0.956,
+      "2048": 0.93945
+     },
+     "hybrid_gt": {
+      "512": 0.9737,
+      "1024": 0.9549,
+      "2048": 0.9351
+     },
+     "exhausted": 0.0016,
+     "capped": 0.4328
+    },
+    {
+     "depth": 3,
+     "rows": [
+      2000,
+      2000,
+      2000,
+      2000
+     ],
+     "term": [
+      180950,
+      293722,
+      348690,
+      402460
+     ],
+     "hybrid": [
+      112111,
+      155820,
+      174734,
+      190732
+     ],
+     "rows_gt": {
+      "32": 0.9835,
+      "64": 0.97395
+     },
+     "term_gt": {
+      "512": 0.98575,
+      "1024": 0.97875,
+      "2048": 0.96885
+     },
+     "hybrid_gt": {
+      "512": 0.9886,
+      "1024": 0.98105,
+      "2048": 0.9703
+     },
+     "exhausted": 0.0018,
+     "capped": 0.75885
+    },
+    {
+     "depth": 4,
+     "rows": [
+      2000,
+      2000,
+      2000,
+      2000
+     ],
+     "term": [
+      184735,
+      293722,
+      348690,
+      402460
+     ],
+     "hybrid": [
+      115113,
+      155835,
+      174734,
+      190732
+     ],
+     "rows_gt": {
+      "32": 0.99485,
+      "64": 0.99215
+     },
+     "term_gt": {
+      "512": 0.996,
+      "1024": 0.995,
+      "2048": 0.99345
+     },
+     "hybrid_gt": {
+      "512": 0.9965,
+      "1024": 0.9951,
+      "2048": 0.99335
+     },
+     "exhausted": 0.00235,
+     "capped": 0.96945
+    },
+    {
+     "depth": 5,
+     "rows": [
+      2000,
+      2000,
+      2000,
+      2000
+     ],
+     "term": [
+      184810,
+      293722,
+      348690,
+      402460
+     ],
+     "hybrid": [
+      115172,
+      155841,
+      174734,
+      190732
+     ],
+     "rows_gt": {
+      "32": 0.9968,
+      "64": 0.99585
+     },
+     "term_gt": {
+      "512": 0.99685,
+      "1024": 0.9963,
+      "2048": 0.9957
+     },
+     "hybrid_gt": {
+      "512": 0.99715,
+      "1024": 0.9965,
+      "2048": 0.996
+     },
+     "exhausted": 0.00235,
+     "capped": 0.9871
+    },
+    {
+     "depth": 6,
+     "rows": [
+      2000,
+      2000,
+      2000,
+      2000
+     ],
+     "term": [
+      184988,
+      293722,
+      348690,
+      402460
+     ],
+     "hybrid": [
+      115322,
+      155841,
+      174734,
+      190732
+     ],
+     "rows_gt": {
+      "32": 0.99735,
+      "64": 0.997
+     },
+     "term_gt": {
+      "512": 0.99745,
+      "1024": 0.9973,
+      "2048": 0.9969
+     },
+     "hybrid_gt": {
+      "512": 0.9977,
+      "1024": 0.9973,
+      "2048": 0.99705
+     },
+     "exhausted": 0.00235,
+     "capped": 0.9953
+    },
+    {
+     "depth": "cone",
+     "rows": [
+      2000,
+      2000,
+      2000,
+      2000
+     ],
+     "term": [
+      184996,
+      293722,
+      348690,
+      402460
+     ],
+     "hybrid": [
+      115337,
+      155841,
+      174734,
+      190732
+     ],
+     "rows_gt": {
+      "32": 0.99765,
+      "64": 0.9976
+     },
+     "term_gt": {
+      "512": 0.99765,
+      "1024": 0.9976,
+      "2048": 0.9976
+     },
+     "hybrid_gt": {
+      "512": 0.9977,
+      "1024": 0.9976,
+      "2048": 0.9976
+     },
+     "cone_depth": [
+      3,
+      4,
+      6,
+      11
+     ],
+     "capped": 0.9976
+    }
+   ],
+   "rows_added_by_relation": {
+    "T": 9262480,
+    "C": 1387458,
+    "E": 97353,
+    "I": 29137097
+   },
+   "lean_namespace_rows": [
+    0,
+    102,
+    159,
+    288
+   ],
+   "share_with_lean_namespace_rows": 0.3571,
+   "share_holding_Lean.Syntax": 0.08965,
+   "hubs": [
+    {
+     "const": 64643,
+     "name": "CategoryTheory.CategoryStruct.toQuiver",
+     "role": "instance",
+     "rows": 872480,
+     "statements": 4186,
+     "by_relation": {
+      "T": 4171,
+      "I": 868309
+     }
+    },
+    {
+     "const": 571030,
+     "name": "Zero.toOfNat0",
+     "role": "instance",
+     "rows": 849707,
+     "statements": 2612,
+     "by_relation": {
+      "T": 41,
+      "I": 849666
+     }
+    },
+    {
+     "const": 725053,
+     "name": "instOfNatNat",
+     "role": "instance",
+     "rows": 779746,
+     "statements": 1749,
+     "by_relation": {
+      "I": 779746
+     }
+    },
+    {
+     "const": 474288,
+     "name": "SetLike.instMembership",
+     "role": "instance",
+     "rows": 732631,
+     "statements": 1833,
+     "by_relation": {
+      "T": 1361,
+      "I": 731270
+     }
+    },
+    {
+     "const": 427839,
+     "name": "Preorder.toLE",
+     "role": "instance",
+     "rows": 715781,
+     "statements": 1525,
+     "by_relation": {
+      "T": 140,
+      "I": 715641
+     }
+    },
+    {
+     "const": 176023,
+     "name": "Eq",
+     "role": "inductive",
+     "rows": 525105,
+     "statements": 13081,
+     "by_relation": {
+      "C": 13056,
+      "I": 512049
+     }
+    },
+    {
+     "const": 253892,
+     "name": "LE.le",
+     "role": "projection",
+     "rows": 514626,
+     "statements": 4141,
+     "by_relation": {
+      "T": 3643,
+      "I": 510983
+     }
+    },
+    {
+     "const": 470378,
+     "name": "Set.instMembership",
+     "role": "instance",
+     "rows": 472719,
+     "statements": 1859,
+     "by_relation": {
+      "T": 7,
+      "I": 472712
+     }
+    },
+    {
+     "const": 465457,
+     "name": "Set",
+     "role": "definition",
+     "rows": 399054,
+     "statements": 3342,
+     "by_relation": {
+      "I": 399054
+     }
+    },
+    {
+     "const": 216128,
+     "name": "HAdd.hAdd",
+     "role": "projection",
+     "rows": 394474,
+     "statements": 4806,
+     "by_relation": {
+      "T": 6515,
+      "I": 387959
+     }
+    },
+    {
+     "const": 164643,
+     "name": "DFunLike.coe",
+     "role": "projection",
+     "rows": 375458,
+     "statements": 7488,
+     "by_relation": {
+      "T": 11771,
+      "I": 363687
+     }
+    },
+    {
+     "const": 143312,
+     "name": "CommSemiring",
+     "role": "class",
+     "rows": 369785,
+     "statements": 2733,
+     "by_relation": {
+      "C": 5570,
+      "I": 364215
+     }
+    },
+    {
+     "const": 354061,
+     "name": "MeasureTheory.Measure",
+     "role": "inductive",
+     "rows": 369090,
+     "statements": 2793,
+     "by_relation": {
+      "T": 53,
+      "C": 11085,
+      "I": 357952
+     }
+    },
+    {
+     "const": 400837,
+     "name": "One.toOfNat1",
+     "role": "instance",
+     "rows": 355395,
+     "statements": 2244,
+     "by_relation": {
+      "T": 1090,
+      "I": 354305
+     }
+    },
+    {
+     "const": 437627,
+     "name": "PseudoMetricSpace.toUniformSpace",
+     "role": "instance",
+     "rows": 328009,
+     "statements": 4094,
+     "by_relation": {
+      "T": 5849,
+      "I": 322160
+     }
+    },
+    {
+     "const": 77838,
+     "name": "CategoryTheory.Functor.obj",
+     "role": "projection",
+     "rows": 316686,
+     "statements": 838,
+     "by_relation": {
+      "T": 406,
+      "I": 316280
+     }
+    },
+    {
+     "const": 142409,
+     "name": "CommRing.toCommSemiring",
+     "role": "instance",
+     "rows": 303485,
+     "statements": 1538,
+     "by_relation": {
+      "T": 1605,
+      "I": 301880
+     }
+    },
+    {
+     "const": 722676,
+     "name": "instDistribOfSemiring",
+     "role": "instance",
+     "rows": 275106,
+     "statements": 854,
+     "by_relation": {
+      "I": 275106
+     }
+    },
+    {
+     "const": 724765,
+     "name": "instMulZeroClassOfSemiring",
+     "role": "instance",
+     "rows": 273111,
+     "statements": 911,
+     "by_relation": {
+      "I": 273111
+     }
+    },
+    {
+     "const": 722657,
+     "name": "instDistribLatticeOfLinearOrder",
+     "role": "instance",
+     "rows": 271236,
+     "statements": 862,
+     "by_relation": {
+      "T": 94,
+      "I": 271142
+     }
+    }
+   ]
+  },
+  "T+I_rel2+E_eq+C+P_rel2": {
+   "spec": {
+    "I": 2,
+    "E": "eq",
+    "C": true,
+    "P": true
+   },
+   "depths": [
+    {
+     "depth": 0,
+     "rows": [
+      1,
+      1,
+      1,
+      1
+     ],
+     "term": [
+      93,
+      295,
+      764,
+      2471
+     ],
+     "hybrid": [
+      57,
+      149,
+      570,
+      2471
+     ],
+     "rows_gt": {
+      "32": 0.0,
+      "64": 0.0
+     },
+     "term_gt": {
+      "512": 0.0296,
+      "1024": 0.0034,
+      "2048": 0.00015
+     },
+     "hybrid_gt": {
+      "512": 0.01265,
+      "1024": 0.0017,
+      "2048": 5e-05
+     },
+     "exhausted": 0.0001,
+     "capped": 0.0
+    },
+    {
+     "depth": 1,
+     "rows": [
+      17,
+      39,
+      73,
+      155
+     ],
+     "term": [
+      274,
+      1086,
+      3062,
+      7286
+     ],
+     "hybrid": [
+      335,
+      985,
+      2292,
+      5719
+     ],
+     "rows_gt": {
+      "32": 0.1612,
+      "64": 0.0194
+     },
+     "term_gt": {
+      "512": 0.28355,
+      "1024": 0.1104,
+      "2048": 0.02915
+     },
+     "hybrid_gt": {
+      "512": 0.30605,
+      "1024": 0.09285,
+      "2048": 0.01495
+     },
+     "exhausted": 0.00015,
+     "capped": 0.0
+    },
+    {
+     "depth": 2,
+     "rows": [
+      2000,
+      2000,
+      2000,
+      2000
+     ],
+     "term": [
+      268110,
+      376060,
+      544326,
+      961429
+     ],
+     "hybrid": [
+      154901,
+      241434,
+      372984,
+      577141
+     ],
+     "rows_gt": {
+      "32": 0.99535,
+      "64": 0.9926
+     },
+     "term_gt": {
+      "512": 0.99745,
+      "1024": 0.99635,
+      "2048": 0.9944
+     },
+     "hybrid_gt": {
+      "512": 0.99735,
+      "1024": 0.9962,
+      "2048": 0.99435
+     },
+     "exhausted": 0.0003,
+     "capped": 0.9587
+    },
+    {
+     "depth": 3,
+     "rows": [
+      2000,
+      2000,
+      2000,
+      2000
+     ],
+     "term": [
+      268298,
+      376060,
+      544326,
+      961429
+     ],
+     "hybrid": [
+      155022,
+      241441,
+      373250,
+      577141
+     ],
+     "rows_gt": {
+      "32": 0.99805,
+      "64": 0.9969
+     },
+     "term_gt": {
+      "512": 0.99815,
+      "1024": 0.9976,
+      "2048": 0.99635
+     },
+     "hybrid_gt": {
+      "512": 0.9983,
+      "1024": 0.9978,
+      "2048": 0.99665
+     },
+     "exhausted": 0.00035,
+     "capped": 0.97415
+    },
+    {
+     "depth": 4,
+     "rows": [
+      2000,
+      2000,
+      2000,
+      2000
+     ],
+     "term": [
+      268353,
+      376060,
+      544326,
+      961429
+     ],
+     "hybrid": [
+      155061,
+      241441,
+      373250,
+      577141
+     ],
+     "rows_gt": {
+      "32": 0.999,
+      "64": 0.99855
+     },
+     "term_gt": {
+      "512": 0.9992,
+      "1024": 0.99905,
+      "2048": 0.9986
+     },
+     "hybrid_gt": {
+      "512": 0.99935,
+      "1024": 0.99895,
+      "2048": 0.9986
+     },
+     "exhausted": 0.00055,
+     "capped": 0.99615
+    },
+    {
+     "depth": 5,
+     "rows": [
+      2000,
+      2000,
+      2000,
+      2000
+     ],
+     "term": [
+      268353,
+      376060,
+      544326,
+      961429
+     ],
+     "hybrid": [
+      155061,
+      241441,
+      373250,
+      577141
+     ],
+     "rows_gt": {
+      "32": 0.9992,
+      "64": 0.9991
+     },
+     "term_gt": {
+      "512": 0.99925,
+      "1024": 0.9991,
+      "2048": 0.99905
+     },
+     "hybrid_gt": {
+      "512": 0.99935,
+      "1024": 0.9992,
+      "2048": 0.99905
+     },
+     "exhausted": 0.00055,
+     "capped": 0.99775
+    },
+    {
+     "depth": 6,
+     "rows": [
+      2000,
+      2000,
+      2000,
+      2000
+     ],
+     "term": [
+      268353,
+      376060,
+      544326,
+      961429
+     ],
+     "hybrid": [
+      155061,
+      241441,
+      373250,
+      577141
+     ],
+     "rows_gt": {
+      "32": 0.9994,
+      "64": 0.9992
+     },
+     "term_gt": {
+      "512": 0.99945,
+      "1024": 0.9994,
+      "2048": 0.9993
+     },
+     "hybrid_gt": {
+      "512": 0.99945,
+      "1024": 0.9994,
+      "2048": 0.9993
+     },
+     "exhausted": 0.00055,
+     "capped": 0.99915
+    },
+    {
+     "depth": "cone",
+     "rows": [
+      2000,
+      2000,
+      2000,
+      2000
+     ],
+     "term": [
+      268353,
+      376060,
+      544326,
+      961429
+     ],
+     "hybrid": [
+      155061,
+      241441,
+      373250,
+      577141
+     ],
+     "rows_gt": {
+      "32": 0.99945,
+      "64": 0.9994
+     },
+     "term_gt": {
+      "512": 0.99945,
+      "1024": 0.99945,
+      "2048": 0.9994
+     },
+     "hybrid_gt": {
+      "512": 0.99945,
+      "1024": 0.99945,
+      "2048": 0.9994
+     },
+     "cone_depth": [
+      2,
+      2,
+      4,
+      9
+     ],
+     "capped": 0.9994
+    }
+   ],
+   "rows_added_by_relation": {
+    "T": 1137105,
+    "C": 377493,
+    "E": 59765,
+    "I": 25430504,
+    "P": 12951249
+   },
+   "lean_namespace_rows": [
+    0,
+    48,
+    128,
+    844
+   ],
+   "share_with_lean_namespace_rows": 0.25785,
+   "share_holding_Lean.Syntax": 0.01795,
+   "hubs": [
+    {
+     "const": 571030,
+     "name": "Zero.toOfNat0",
+     "role": "instance",
+     "rows": 872223,
+     "statements": 2554,
+     "by_relation": {
+      "T": 36,
+      "I": 833710,
+      "P": 38477
+     }
+    },
+    {
+     "const": 64643,
+     "name": "CategoryTheory.CategoryStruct.toQuiver",
+     "role": "instance",
+     "rows": 854730,
+     "statements": 1620,
+     "by_relation": {
+      "T": 1609,
+      "I": 852943,
+      "P": 178
+     }
+    },
+    {
+     "const": 725053,
+     "name": "instOfNatNat",
+     "role": "instance",
+     "rows": 778876,
+     "statements": 1630,
+     "by_relation": {
+      "I": 726442,
+      "P": 52434
+     }
+    },
+    {
+     "const": 474288,
+     "name": "SetLike.instMembership",
+     "role": "instance",
+     "rows": 720679,
+     "statements": 1344,
+     "by_relation": {
+      "T": 890,
+      "I": 718522,
+      "P": 1267
+     }
+    },
+    {
+     "const": 427839,
+     "name": "Preorder.toLE",
+     "role": "instance",
+     "rows": 686369,
+     "statements": 1290,
+     "by_relation": {
+      "T": 76,
+      "I": 641546,
+      "P": 44747
+     }
+    },
+    {
+     "const": 470378,
+     "name": "Set.instMembership",
+     "role": "instance",
+     "rows": 614586,
+     "statements": 1606,
+     "by_relation": {
+      "T": 6,
+      "I": 415224,
+      "P": 199356
+     }
+    },
+    {
+     "const": 253892,
+     "name": "LE.le",
+     "role": "projection",
+     "rows": 518031,
+     "statements": 3152,
+     "by_relation": {
+      "T": 2711,
+      "I": 482184,
+      "P": 33136
+     }
+    },
+    {
+     "const": 176023,
+     "name": "Eq",
+     "role": "inductive",
+     "rows": 500040,
+     "statements": 11644,
+     "by_relation": {
+      "C": 11611,
+      "I": 488429
+     }
+    },
+    {
+     "const": 354061,
+     "name": "MeasureTheory.Measure",
+     "role": "inductive",
+     "rows": 446902,
+     "statements": 1171,
+     "by_relation": {
+      "T": 38,
+      "C": 4673,
+      "I": 349244,
+      "P": 92947
+     }
+    },
+    {
+     "const": 465457,
+     "name": "Set",
+     "role": "definition",
+     "rows": 443046,
+     "statements": 3070,
+     "by_relation": {
+      "I": 355162,
+      "P": 87884
+     }
+    },
+    {
+     "const": 164643,
+     "name": "DFunLike.coe",
+     "role": "projection",
+     "rows": 432604,
+     "statements": 4829,
+     "by_relation": {
+      "T": 8887,
+      "I": 355290,
+      "P": 68427
+     }
+    },
+    {
+     "const": 216128,
+     "name": "HAdd.hAdd",
+     "role": "projection",
+     "rows": 413908,
+     "statements": 2088,
+     "by_relation": {
+      "T": 3498,
+      "I": 375532,
+      "P": 34878
+     }
+    },
+    {
+     "const": 143312,
+     "name": "CommSemiring",
+     "role": "class",
+     "rows": 389919,
+     "statements": 1155,
+     "by_relation": {
+      "C": 2409,
+      "I": 362792,
+      "P": 24718
+     }
+    },
+    {
+     "const": 400837,
+     "name": "One.toOfNat1",
+     "role": "instance",
+     "rows": 376565,
+     "statements": 1635,
+     "by_relation": {
+      "T": 515,
+      "I": 320379,
+      "P": 55671
+     }
+    },
+    {
+     "const": 437627,
+     "name": "PseudoMetricSpace.toUniformSpace",
+     "role": "instance",
+     "rows": 317341,
+     "statements": 1926,
+     "by_relation": {
+      "T": 3131,
+      "I": 311494,
+      "P": 2716
+     }
+    },
+    {
+     "const": 77838,
+     "name": "CategoryTheory.Functor.obj",
+     "role": "projection",
+     "rows": 317109,
+     "statements": 673,
+     "by_relation": {
+      "T": 209,
+      "I": 315531,
+      "P": 1369
+     }
+    },
+    {
+     "const": 142409,
+     "name": "CommRing.toCommSemiring",
+     "role": "instance",
+     "rows": 297520,
+     "statements": 1221,
+     "by_relation": {
+      "T": 1251,
+      "I": 296269
+     }
+    },
+    {
+     "const": 722676,
+     "name": "instDistribOfSemiring",
+     "role": "instance",
+     "rows": 293556,
+     "statements": 850,
+     "by_relation": {
+      "I": 274457,
+      "P": 19099
+     }
+    },
+    {
+     "const": 187199,
+     "name": "Fin",
+     "role": "inductive",
+     "rows": 287903,
+     "statements": 995,
+     "by_relation": {
+      "T": 11,
+      "C": 2794,
+      "I": 199940,
+      "P": 85158
+     }
+    },
+    {
+     "const": 724765,
+     "name": "instMulZeroClassOfSemiring",
+     "role": "instance",
+     "rows": 275105,
+     "statements": 889,
+     "by_relation": {
+      "I": 266176,
+      "P": 8929
+     }
+    }
+   ]
+  },
+  "T+E_eq": {
+   "spec": {
+    "E": "eq"
+   },
+   "depths": [
+    {
+     "depth": 0,
+     "rows": [
+      1,
+      1,
+      1,
+      1
+     ],
+     "term": [
+      93,
+      295,
+      764,
+      2471
+     ],
+     "hybrid": [
+      57,
+      149,
+      570,
+      2471
+     ],
+     "rows_gt": {
+      "32": 0.0,
+      "64": 0.0
+     },
+     "term_gt": {
+      "512": 0.0296,
+      "1024": 0.0034,
+      "2048": 0.00015
+     },
+     "hybrid_gt": {
+      "512": 0.01265,
+      "1024": 0.0017,
+      "2048": 5e-05
+     },
+     "exhausted": 0.0001,
+     "capped": 0.0
+    },
+    {
+     "depth": 1,
+     "rows": [
+      17,
+      39,
+      73,
+      155
+     ],
+     "term": [
+      274,
+      1086,
+      3062,
+      7286
+     ],
+     "hybrid": [
+      335,
+      985,
+      2292,
+      5719
+     ],
+     "rows_gt": {
+      "32": 0.1612,
+      "64": 0.0194
+     },
+     "term_gt": {
+      "512": 0.28355,
+      "1024": 0.1104,
+      "2048": 0.02915
+     },
+     "hybrid_gt": {
+      "512": 0.30605,
+      "1024": 0.09285,
+      "2048": 0.01495
+     },
+     "exhausted": 0.02375,
+     "capped": 0.0
+    },
+    {
+     "depth": 2,
+     "rows": [
+      26,
+      69,
+      137,
+      275
+     ],
+     "term": [
+      402,
+      1521,
+      4105,
+      9667
+     ],
+     "hybrid": [
+      516,
+      1595,
+      3574,
+      8184
+     ],
+     "rows_gt": {
+      "32": 0.3766,
+      "64": 0.11575
+     },
+     "term_gt": {
+      "512": 0.409,
+      "1024": 0.18715,
+      "2048": 0.0586
+     },
+     "hybrid_gt": {
+      "512": 0.5037,
+      "1024": 0.2176,
+      "2048": 0.05705
+     },
+     "exhausted": 0.2189,
+     "capped": 0.0
+    },
+    {
+     "depth": 3,
+     "rows": [
+      33,
+      90,
+      174,
+      330
+     ],
+     "term": [
+      504,
+      2242,
+      5828,
+      20917
+     ],
+     "hybrid": [
+      653,
+      2307,
+      5288,
+      18348
+     ],
+     "rows_gt": {
+      "32": 0.504,
+      "64": 0.20005
+     },
+     "term_gt": {
+      "512": 0.4941,
+      "1024": 0.27075,
+      "2048": 0.11475
+     },
+     "hybrid_gt": {
+      "512": 0.60625,
+      "1024": 0.32085,
+      "2048": 0.1247
+     },
+     "exhausted": 0.32005,
+     "capped": 0.0
+    },
+    {
+     "depth": 4,
+     "rows": [
+      37,
+      111,
+      204,
+      388
+     ],
+     "term": [
+      572,
+      2652,
+      6831,
+      25428
+     ],
+     "hybrid": [
+      742,
+      2846,
+      6338,
+      22646
+     ],
+     "rows_gt": {
+      "32": 0.56095,
+      "64": 0.26795
+     },
+     "term_gt": {
+      "512": 0.54105,
+      "1024": 0.31895,
+      "2048": 0.149
+     },
+     "hybrid_gt": {
+      "512": 0.6506,
+      "1024": 0.38085,
+      "2048": 0.174
+     },
+     "exhausted": 0.45775,
+     "capped": 0.0
+    },
+    {
+     "depth": 5,
+     "rows": [
+      41,
+      128,
+      233,
+      438
+     ],
+     "term": [
+      625,
+      3165,
+      8188,
+      33145
+     ],
+     "hybrid": [
+      814,
+      3330,
+      7697,
+      29250
+     ],
+     "rows_gt": {
+      "32": 0.5969,
+      "64": 0.32105
+     },
+     "term_gt": {
+      "512": 0.5682,
+      "1024": 0.354,
+      "2048": 0.1872
+     },
+     "hybrid_gt": {
+      "512": 0.6719,
+      "1024": 0.4169,
+      "2048": 0.21915
+     },
+     "exhausted": 0.5586,
+     "capped": 0.0
+    },
+    {
+     "depth": 6,
+     "rows": [
+      43,
+      140,
+      254,
+      502
+     ],
+     "term": [
+      658,
+      3537,
+      8798,
+      36112
+     ],
+     "hybrid": [
+      848,
+      3749,
+      8466,
+      31872
+     ],
+     "rows_gt": {
+      "32": 0.60895,
+      "64": 0.34915
+     },
+     "term_gt": {
+      "512": 0.57985,
+      "1024": 0.37075,
+      "2048": 0.20715
+     },
+     "hybrid_gt": {
+      "512": 0.6799,
+      "1024": 0.4371,
+      "2048": 0.2438
+     },
+     "exhausted": 0.67765,
+     "capped": 0.0
+    },
+    {
+     "depth": "cone",
+     "rows": [
+      45,
+      184,
+      379,
+      818
+     ],
+     "term": [
+      692,
+      4970,
+      14189,
+      58547
+     ],
+     "hybrid": [
+      886,
+      5175,
+      14321,
+      54364
+     ],
+     "rows_gt": {
+      "32": 0.62035,
+      "64": 0.3822
+     },
+     "term_gt": {
+      "512": 0.5897,
+      "1024": 0.39315,
+      "2048": 0.24295
+     },
+     "hybrid_gt": {
+      "512": 0.6843,
+      "1024": 0.45525,
+      "2048": 0.27785
+     },
+     "cone_depth": [
+      5,
+      11,
+      19,
+      29
+     ],
+     "capped": 0.0
+    }
+   ],
+   "rows_added_by_relation": {
+    "T": 1400241,
+    "E": 108742
+   },
+   "lean_namespace_rows": [
+    0,
+    1,
+    1,
+    1
+   ],
+   "share_with_lean_namespace_rows": 0.1156,
+   "share_holding_Lean.Syntax": 0.1156,
+   "hubs": [
+    {
+     "const": 454841,
+     "name": "RingHom.id.eq_1",
+     "role": "premise",
+     "rows": 34403,
+     "statements": 3283,
+     "by_relation": {
+      "T": 34403
+     }
+    },
+    {
+     "const": 373188,
+     "name": "MonoidHom.mk",
+     "role": "constructor",
+     "rows": 20319,
+     "statements": 3520,
+     "by_relation": {
+      "T": 20319
+     }
+    },
+    {
+     "const": 400578,
+     "name": "OfNat.ofNat",
+     "role": "projection",
+     "rows": 15957,
+     "statements": 9914,
+     "by_relation": {
+      "T": 15957
+     }
+    },
+    {
+     "const": 164643,
+     "name": "DFunLike.coe",
+     "role": "projection",
+     "rows": 12245,
+     "statements": 7435,
+     "by_relation": {
+      "T": 12245
+     }
+    },
+    {
+     "const": 454839,
+     "name": "RingHom.id._proof_3",
+     "role": "premise",
+     "rows": 11964,
+     "statements": 3004,
+     "by_relation": {
+      "T": 11964
+     }
+    },
+    {
+     "const": 363148,
+     "name": "Membership.mem",
+     "role": "projection",
+     "rows": 10378,
+     "statements": 7683,
+     "by_relation": {
+      "T": 10378
+     }
+    },
+    {
+     "const": 216128,
+     "name": "HAdd.hAdd",
+     "role": "projection",
+     "rows": 8405,
+     "statements": 6521,
+     "by_relation": {
+      "T": 8405
+     }
+    },
+    {
+     "const": 169964,
+     "name": "DistribMulAction.toDistribSMul",
+     "role": "instance",
+     "rows": 8378,
+     "statements": 3300,
+     "by_relation": {
+      "T": 8378
+     }
+    },
+    {
+     "const": 216222,
+     "name": "HMul.hMul",
+     "role": "projection",
+     "rows": 7954,
+     "statements": 6532,
+     "by_relation": {
+      "T": 7954
+     }
+    },
+    {
+     "const": 7798,
+     "name": "AddMonoid.toAddZeroClass",
+     "role": "instance",
+     "rows": 7575,
+     "statements": 5263,
+     "by_relation": {
+      "T": 7575
+     }
+    },
+    {
+     "const": 14558,
+     "name": "AddZero.toZero",
+     "role": "instance",
+     "rows": 7564,
+     "statements": 4721,
+     "by_relation": {
+      "T": 7564
+     }
+    },
+    {
+     "const": 4022,
+     "name": "AddCommMonoidWithOne.toAddMonoidWithOne",
+     "role": "instance",
+     "rows": 7502,
+     "statements": 4029,
+     "by_relation": {
+      "T": 7502
+     }
+    },
+    {
+     "const": 200124,
+     "name": "Finsupp.single.eq_1",
+     "role": "premise",
+     "rows": 7030,
+     "statements": 748,
+     "by_relation": {
+      "T": 7030
+     }
+    },
+    {
+     "const": 317877,
+     "name": "LinearMap.mk",
+     "role": "constructor",
+     "rows": 6492,
+     "statements": 1346,
+     "by_relation": {
+      "T": 6492
+     }
+    },
+    {
+     "const": 454840,
+     "name": "RingHom.id._proof_4",
+     "role": "premise",
+     "rows": 6375,
+     "statements": 2878,
+     "by_relation": {
+      "T": 6375
+     }
+    },
+    {
+     "const": 471683,
+     "name": "Set.ofPred",
+     "role": "definition",
+     "rows": 5825,
+     "statements": 5732,
+     "by_relation": {
+      "T": 93,
+      "E": 5732
+     }
+    },
+    {
+     "const": 454836,
+     "name": "RingHom.id",
+     "role": "definition",
+     "rows": 5804,
+     "statements": 3283,
+     "by_relation": {
+      "T": 2521,
+      "E": 3283
+     }
+    },
+    {
+     "const": 392738,
+     "name": "Ne",
+     "role": "definition",
+     "rows": 5540,
+     "statements": 2770,
+     "by_relation": {
+      "E": 5540
+     }
+    },
+    {
+     "const": 414831,
+     "name": "PartialOrder.toPreorder",
+     "role": "instance",
+     "rows": 5335,
+     "statements": 4126,
+     "by_relation": {
+      "T": 5335
+     }
+    },
+    {
+     "const": 380773,
+     "name": "Multiset.sum.eq_1",
+     "role": "premise",
+     "rows": 5324,
+     "statements": 953,
+     "by_relation": {
+      "T": 5324
+     }
+    }
+   ]
+  },
+  "T+E_eqbody": {
+   "spec": {
+    "E": "eqbody"
+   },
+   "depths": [
+    {
+     "depth": 0,
+     "rows": [
+      1,
+      1,
+      1,
+      1
+     ],
+     "term": [
+      93,
+      295,
+      764,
+      2471
+     ],
+     "hybrid": [
+      57,
+      149,
+      570,
+      2471
+     ],
+     "rows_gt": {
+      "32": 0.0,
+      "64": 0.0
+     },
+     "term_gt": {
+      "512": 0.0296,
+      "1024": 0.0034,
+      "2048": 0.00015
+     },
+     "hybrid_gt": {
+      "512": 0.01265,
+      "1024": 0.0017,
+      "2048": 5e-05
+     },
+     "exhausted": 0.0001,
+     "capped": 0.0
+    },
+    {
+     "depth": 1,
+     "rows": [
+      17,
+      39,
+      73,
+      155
+     ],
+     "term": [
+      274,
+      1086,
+      3062,
+      7286
+     ],
+     "hybrid": [
+      335,
+      985,
+      2292,
+      5719
+     ],
+     "rows_gt": {
+      "32": 0.1612,
+      "64": 0.0194
+     },
+     "term_gt": {
+      "512": 0.28355,
+      "1024": 0.1104,
+      "2048": 0.02915
+     },
+     "hybrid_gt": {
+      "512": 0.30605,
+      "1024": 0.09285,
+      "2048": 0.01495
+     },
+     "exhausted": 0.0109,
+     "capped": 0.0
+    },
+    {
+     "depth": 2,
+     "rows": [
+      30,
+      82,
+      159,
+      321
+     ],
+     "term": [
+      483,
+      2381,
+      7180,
+      25397
+     ],
+     "hybrid": [
+      621,
+      2369,
+      6202,
+      25167
+     ],
+     "rows_gt": {
+      "32": 0.4617,
+      "64": 0.16585
+     },
+     "term_gt": {
+      "512": 0.4786,
+      "1024": 0.2664,
+      "2048": 0.125
+     },
+     "hybrid_gt": {
+      "512": 0.5827,
+      "1024": 0.30425,
+      "2048": 0.12595
+     },
+     "exhausted": 0.09895,
+     "capped": 0.0
+    },
+    {
+     "depth": 3,
+     "rows": [
+      43,
+      125,
+      239,
+      478
+     ],
+     "term": [
+      683,
+      4121,
+      13461,
+      33913
+     ],
+     "hybrid": [
+      879,
+      4113,
+      12050,
+      33627
+     ],
+     "rows_gt": {
+      "32": 0.63205,
+      "64": 0.317
+     },
+     "term_gt": {
+      "512": 0.5929,
+      "1024": 0.3791,
+      "2048": 0.21565
+     },
+     "hybrid_gt": {
+      "512": 0.71265,
+      "1024": 0.4428,
+      "2048": 0.236
+     },
+     "exhausted": 0.1626,
+     "capped": 0.0
+    },
+    {
+     "depth": 4,
+     "rows": [
+      55,
+      171,
+      335,
+      677
+     ],
+     "term": [
+      909,
+      5889,
+      20902,
+      56174
+     ],
+     "hybrid": [
+      1163,
+      5930,
+      18932,
+      47363
+     ],
+     "rows_gt": {
+      "32": 0.7178,
+      "64": 0.432
+     },
+     "term_gt": {
+      "512": 0.67105,
+      "1024": 0.4663,
+      "2048": 0.2886
+     },
+     "hybrid_gt": {
+      "512": 0.7723,
+      "1024": 0.542,
+      "2048": 0.32965
+     },
+     "exhausted": 0.25435,
+     "capped": 0.0
+    },
+    {
+     "depth": 5,
+     "rows": [
+      66,
+      214,
+      432,
+      909
+     ],
+     "term": [
+      1113,
+      7701,
+      28281,
+      84376
+     ],
+     "hybrid": [
+      1417,
+      7844,
+      25693,
+      74836
+     ],
+     "rows_gt": {
+      "32": 0.7582,
+      "64": 0.5066
+     },
+     "term_gt": {
+      "512": 0.70795,
+      "1024": 0.52435,
+      "2048": 0.3456
+     },
+     "hybrid_gt": {
+      "512": 0.7944,
+      "1024": 0.59925,
+      "2048": 0.39405
+     },
+     "exhausted": 0.31245,
+     "capped": 0.0
+    },
+    {
+     "depth": 6,
+     "rows": [
+      75,
+      257,
+      521,
+      1123
+     ],
+     "term": [
+      1264,
+      9588,
+      35415,
+      110642
+     ],
+     "hybrid": [
+      1613,
+      9738,
+      31719,
+      98437
+     ],
+     "rows_gt": {
+      "32": 0.7723,
+      "64": 0.5522
+     },
+     "term_gt": {
+      "512": 0.72615,
+      "1024": 0.5583,
+      "2048": 0.3863
+     },
+     "hybrid_gt": {
+      "512": 0.8039,
+      "1024": 0.6314,
+      "2048": 0.43665
+     },
+     "exhausted": 0.37685,
+     "capped": 0.0
+    },
+    {
+     "depth": "cone",
+     "rows": [
+      92,
+      494,
+      1182,
+      2000
+     ],
+     "term": [
+      1624,
+      20977,
+      79916,
+      230968
+     ],
+     "hybrid": [
+      2051,
+      21158,
+      76782,
+      207970
+     ],
+     "rows_gt": {
+      "32": 0.78315,
+      "64": 0.6071
+     },
+     "term_gt": {
+      "512": 0.74205,
+      "1024": 0.6056,
+      "2048": 0.45775
+     },
+     "hybrid_gt": {
+      "512": 0.80845,
+      "1024": 0.66425,
+      "2048": 0.5003
+     },
+     "cone_depth": [
+      8,
+      19,
+      28,
+      43
+     ],
+     "capped": 0.0002
+    }
+   ],
+   "rows_added_by_relation": {
+    "T": 2511129,
+    "E": 1305887
+   },
+   "lean_namespace_rows": [
+    0,
+    10,
+    12,
+    15
+   ],
+   "share_with_lean_namespace_rows": 0.326,
+   "share_holding_Lean.Syntax": 0.32595,
+   "hubs": [
+    {
+     "const": 454841,
+     "name": "RingHom.id.eq_1",
+     "role": "premise",
+     "rows": 41732,
+     "statements": 4541,
+     "by_relation": {
+      "T": 41732
+     }
+    },
+    {
+     "const": 178224,
+     "name": "Equiv.left_inv._autoParam",
+     "role": "definition",
+     "rows": 27854,
+     "statements": 3958,
+     "by_relation": {
+      "T": 2987,
+      "E": 24867
+     }
+    },
+    {
+     "const": 373188,
+     "name": "MonoidHom.mk",
+     "role": "constructor",
+     "rows": 27237,
+     "statements": 5266,
+     "by_relation": {
+      "T": 27237
+     }
+    },
+    {
+     "const": 380106,
+     "name": "Multiset.map",
+     "role": "definition",
+     "rows": 26873,
+     "statements": 4534,
+     "by_relation": {
+      "E": 26873
+     }
+    },
+    {
+     "const": 400578,
+     "name": "OfNat.ofNat",
+     "role": "projection",
+     "rows": 19574,
+     "statements": 12291,
+     "by_relation": {
+      "T": 19574
+     }
+    },
+    {
+     "const": 41914,
+     "name": "Array.push.eq_1",
+     "role": "premise",
+     "rows": 19567,
+     "statements": 6517,
+     "by_relation": {
+      "T": 19567
+     }
+    },
+    {
+     "const": 322151,
+     "name": "List.concat",
+     "role": "definition",
+     "rows": 19566,
+     "statements": 6522,
+     "by_relation": {
+      "E": 19566
+     }
+    },
+    {
+     "const": 186490,
+     "name": "Filter.principal",
+     "role": "definition",
+     "rows": 15181,
+     "statements": 3196,
+     "by_relation": {
+      "T": 193,
+      "E": 14988
+     }
+    },
+    {
+     "const": 326072,
+     "name": "List.map",
+     "role": "definition",
+     "rows": 14764,
+     "statements": 4921,
+     "by_relation": {
+      "T": 1,
+      "E": 14763
+     }
+    },
+    {
+     "const": 164643,
+     "name": "DFunLike.coe",
+     "role": "projection",
+     "rows": 14434,
+     "statements": 9184,
+     "by_relation": {
+      "T": 14434
+     }
+    },
+    {
+     "const": 363148,
+     "name": "Membership.mem",
+     "role": "projection",
+     "rows": 14266,
+     "statements": 10883,
+     "by_relation": {
+      "T": 14266
+     }
+    },
+    {
+     "const": 380773,
+     "name": "Multiset.sum.eq_1",
+     "role": "premise",
+     "rows": 13540,
+     "statements": 3677,
+     "by_relation": {
+      "T": 13540
+     }
+    },
+    {
+     "const": 314317,
+     "name": "LinearEquiv.symm",
+     "role": "definition",
+     "rows": 13486,
+     "statements": 1056,
+     "by_relation": {
+      "T": 452,
+      "E": 13034
+     }
+    },
+    {
+     "const": 323898,
+     "name": "List.foldr",
+     "role": "definition",
+     "rows": 13374,
+     "statements": 4458,
+     "by_relation": {
+      "E": 13374
+     }
+    },
+    {
+     "const": 169964,
+     "name": "DistribMulAction.toDistribSMul",
+     "role": "instance",
+     "rows": 13200,
+     "statements": 5222,
+     "by_relation": {
+      "T": 13200
+     }
+    },
+    {
+     "const": 295739,
+     "name": "Lean.Name.mkStr1",
+     "role": "definition",
+     "rows": 13022,
+     "statements": 6511,
+     "by_relation": {
+      "T": 13022
+     }
+    },
+    {
+     "const": 379870,
+     "name": "Multiset.foldr",
+     "role": "definition",
+     "rows": 12935,
+     "statements": 4312,
+     "by_relation": {
+      "T": 4312,
+      "E": 8623
+     }
+    },
+    {
+     "const": 178285,
+     "name": "Equiv.mk",
+     "role": "constructor",
+     "rows": 12296,
+     "statements": 2816,
+     "by_relation": {
+      "T": 12296
+     }
+    },
+    {
+     "const": 200124,
+     "name": "Finsupp.single.eq_1",
+     "role": "premise",
+     "rows": 11919,
+     "statements": 1375,
+     "by_relation": {
+      "T": 11919
+     }
+    },
+    {
+     "const": 216128,
+     "name": "HAdd.hAdd",
+     "role": "projection",
+     "rows": 11567,
+     "statements": 9518,
+     "by_relation": {
+      "T": 11567
+     }
+    }
+   ]
+  },
+  "T+C": {
+   "spec": {
+    "C": true
+   },
+   "depths": [
+    {
+     "depth": 0,
+     "rows": [
+      1,
+      1,
+      1,
+      1
+     ],
+     "term": [
+      93,
+      295,
+      764,
+      2471
+     ],
+     "hybrid": [
+      57,
+      149,
+      570,
+      2471
+     ],
+     "rows_gt": {
+      "32": 0.0,
+      "64": 0.0
+     },
+     "term_gt": {
+      "512": 0.0296,
+      "1024": 0.0034,
+      "2048": 0.00015
+     },
+     "hybrid_gt": {
+      "512": 0.01265,
+      "1024": 0.0017,
+      "2048": 5e-05
+     },
+     "exhausted": 0.0001,
+     "capped": 0.0
+    },
+    {
+     "depth": 1,
+     "rows": [
+      17,
+      39,
+      73,
+      155
+     ],
+     "term": [
+      274,
+      1086,
+      3062,
+      7286
+     ],
+     "hybrid": [
+      335,
+      985,
+      2292,
+      5719
+     ],
+     "rows_gt": {
+      "32": 0.1612,
+      "64": 0.0194
+     },
+     "term_gt": {
+      "512": 0.28355,
+      "1024": 0.1104,
+      "2048": 0.02915
+     },
+     "hybrid_gt": {
+      "512": 0.30605,
+      "1024": 0.09285,
+      "2048": 0.01495
+     },
+     "exhausted": 0.00295,
+     "capped": 0.0
+    },
+    {
+     "depth": 2,
+     "rows": [
+      38,
+      92,
+      163,
+      303
+     ],
+     "term": [
+      865,
+      3303,
+      7056,
+      17507
+     ],
+     "hybrid": [
+      963,
+      3035,
+      5908,
+      15840
+     ],
+     "rows_gt": {
+      "32": 0.5877,
+      "64": 0.2275
+     },
+     "term_gt": {
+      "512": 0.66485,
+      "1024": 0.4452,
+      "2048": 0.23715
+     },
+     "hybrid_gt": {
+      "512": 0.73445,
+      "1024": 0.4761,
+      "2048": 0.23185
+     },
+     "exhausted": 0.02575,
+     "capped": 0.0
+    },
+    {
+     "depth": 3,
+     "rows": [
+      80,
+      237,
+      423,
+      709
+     ],
+     "term": [
+      1993,
+      8605,
+      17255,
+      39724
+     ],
+     "hybrid": [
+      2203,
+      8615,
+      16809,
+      35965
+     ],
+     "rows_gt": {
+      "32": 0.80535,
+      "64": 0.5887
+     },
+     "term_gt": {
+      "512": 0.803,
+      "1024": 0.67855,
+      "2048": 0.49135
+     },
+     "hybrid_gt": {
+      "512": 0.8554,
+      "1024": 0.71765,
+      "2048": 0.5233
+     },
+     "exhausted": 0.0806,
+     "capped": 0.0
+    },
+    {
+     "depth": 4,
+     "rows": [
+      116,
+      356,
+      620,
+      980
+     ],
+     "term": [
+      2493,
+      10677,
+      21053,
+      47767
+     ],
+     "hybrid": [
+      2808,
+      11022,
+      20992,
+      43545
+     ],
+     "rows_gt": {
+      "32": 0.85345,
+      "64": 0.68865
+     },
+     "term_gt": {
+      "512": 0.83125,
+      "1024": 0.71745,
+      "2048": 0.5593
+     },
+     "hybrid_gt": {
+      "512": 0.8846,
+      "1024": 0.75925,
+      "2048": 0.6019
+     },
+     "exhausted": 0.10035,
+     "capped": 0.0
+    },
+    {
+     "depth": 5,
+     "rows": [
+      163,
+      504,
+      808,
+      1166
+     ],
+     "term": [
+      4051,
+      15569,
+      26753,
+      53544
+     ],
+     "hybrid": [
+      4441,
+      16149,
+      27031,
+      49043
+     ],
+     "rows_gt": {
+      "32": 0.8742,
+      "64": 0.73545
+     },
+     "term_gt": {
+      "512": 0.8453,
+      "1024": 0.7537,
+      "2048": 0.6511
+     },
+     "hybrid_gt": {
+      "512": 0.8947,
+      "1024": 0.788,
+      "2048": 0.679
+     },
+     "exhausted": 0.148,
+     "capped": 0.0
+    },
+    {
+     "depth": 6,
+     "rows": [
+      199,
+      618,
+      954,
+      1311
+     ],
+     "term": [
+      4735,
+      17894,
+      30151,
+      56772
+     ],
+     "hybrid": [
+      5159,
+      18732,
+      30946,
+      52218
+     ],
+     "rows_gt": {
+      "32": 0.8832,
+      "64": 0.75965
+     },
+     "term_gt": {
+      "512": 0.84895,
+      "1024": 0.759,
+      "2048": 0.6662
+     },
+     "hybrid_gt": {
+      "512": 0.8975,
+      "1024": 0.7959,
+      "2048": 0.6945
+     },
+     "exhausted": 0.15755,
+     "capped": 0.0
+    },
+    {
+     "depth": "cone",
+     "rows": [
+      283,
+      841,
+      1123,
+      1431
+     ],
+     "term": [
+      5725,
+      22573,
+      34233,
+      59573
+     ],
+     "hybrid": [
+      6270,
+      23992,
+      35100,
+      55016
+     ],
+     "rows_gt": {
+      "32": 0.8854,
+      "64": 0.8372
+     },
+     "term_gt": {
+      "512": 0.87175,
+      "1024": 0.81675,
+      "2048": 0.7109
+     },
+     "hybrid_gt": {
+      "512": 0.9022,
+      "1024": 0.84745,
+      "2048": 0.7471
+     },
+     "cone_depth": [
+      17,
+      19,
+      20,
+      23
+     ],
+     "capped": 0.0
+    }
+   ],
+   "rows_added_by_relation": {
+    "T": 3376305,
+    "C": 3872881
+   },
+   "lean_namespace_rows": [
+    17,
+    17,
+    17,
+    17
+   ],
+   "share_with_lean_namespace_rows": 0.83365,
+   "share_holding_Lean.Syntax": 0.83365,
+   "hubs": [
+    {
+     "const": 182455,
+     "name": "Field.mk",
+     "role": "constructor",
+     "rows": 99512,
+     "statements": 4621,
+     "by_relation": {
+      "T": 99512
+     }
+    },
+    {
+     "const": 182237,
+     "name": "Field",
+     "role": "class",
+     "rows": 95501,
+     "statements": 4873,
+     "by_relation": {
+      "C": 95501
+     }
+    },
+    {
+     "const": 170801,
+     "name": "DivisionRing",
+     "role": "class",
+     "rows": 88268,
+     "statements": 4641,
+     "by_relation": {
+      "C": 88268
+     }
+    },
+    {
+     "const": 452099,
+     "name": "Ring",
+     "role": "class",
+     "rows": 84302,
+     "statements": 7360,
+     "by_relation": {
+      "C": 84302
+     }
+    },
+    {
+     "const": 463310,
+     "name": "Semifield",
+     "role": "class",
+     "rows": 76946,
+     "statements": 4887,
+     "by_relation": {
+      "C": 76946
+     }
+    },
+    {
+     "const": 452434,
+     "name": "Ring.mk",
+     "role": "constructor",
+     "rows": 76922,
+     "statements": 6854,
+     "by_relation": {
+      "T": 76922
+     }
+    },
+    {
+     "const": 464634,
+     "name": "Semiring",
+     "role": "class",
+     "rows": 75847,
+     "statements": 9512,
+     "by_relation": {
+      "C": 75847
+     }
+    },
+    {
+     "const": 170857,
+     "name": "DivisionSemiring",
+     "role": "class",
+     "rows": 74497,
+     "statements": 4966,
+     "by_relation": {
+      "C": 74497
+     }
+    },
+    {
+     "const": 7407,
+     "name": "AddMonoid",
+     "role": "class",
+     "rows": 69462,
+     "statements": 11045,
+     "by_relation": {
+      "C": 69462
+     }
+    },
+    {
+     "const": 370954,
+     "name": "Monoid",
+     "role": "class",
+     "rows": 68312,
+     "statements": 10980,
+     "by_relation": {
+      "C": 68312
+     }
+    },
+    {
+     "const": 304951,
+     "name": "Lean.Syntax",
+     "role": "inductive",
+     "rows": 66692,
+     "statements": 16673,
+     "by_relation": {
+      "C": 66692
+     }
+    },
+    {
+     "const": 533392,
+     "name": "Substring.Raw",
+     "role": "inductive",
+     "rows": 66692,
+     "statements": 16673,
+     "by_relation": {
+      "C": 66692
+     }
+    },
+    {
+     "const": 305202,
+     "name": "Lean.Syntax.ident",
+     "role": "constructor",
+     "rows": 66473,
+     "statements": 16673,
+     "by_relation": {
+      "T": 66473
+     }
+    },
+    {
+     "const": 6265,
+     "name": "AddGroupWithOne",
+     "role": "class",
+     "rows": 65796,
+     "statements": 5141,
+     "by_relation": {
+      "C": 65796
+     }
+    },
+    {
+     "const": 371730,
+     "name": "Monoid.mk",
+     "role": "constructor",
+     "rows": 64417,
+     "statements": 10980,
+     "by_relation": {
+      "T": 64417
+     }
+    },
+    {
+     "const": 392976,
+     "name": "NonAssocSemiring",
+     "role": "class",
+     "rows": 61996,
+     "statements": 7877,
+     "by_relation": {
+      "C": 61996
+     }
+    },
+    {
+     "const": 319059,
+     "name": "LinearOrder",
+     "role": "class",
+     "rows": 60864,
+     "statements": 5087,
+     "by_relation": {
+      "C": 60864
+     }
+    },
+    {
+     "const": 47851,
+     "name": "BitVec.ofFin",
+     "role": "constructor",
+     "rows": 60044,
+     "statements": 16672,
+     "by_relation": {
+      "T": 60044
+     }
+    },
+    {
+     "const": 464648,
+     "name": "Semiring.mk",
+     "role": "constructor",
+     "rows": 55472,
+     "statements": 8984,
+     "by_relation": {
+      "T": 55472
+     }
+    },
+    {
+     "const": 7774,
+     "name": "AddMonoid.mk",
+     "role": "constructor",
+     "rows": 55465,
+     "statements": 11045,
+     "by_relation": {
+      "T": 55465
+     }
+    }
+   ]
+  },
+  "T+E_eq+C": {
+   "spec": {
+    "E": "eq",
+    "C": true
+   },
+   "depths": [
+    {
+     "depth": 0,
+     "rows": [
+      1,
+      1,
+      1,
+      1
+     ],
+     "term": [
+      93,
+      295,
+      764,
+      2471
+     ],
+     "hybrid": [
+      57,
+      149,
+      570,
+      2471
+     ],
+     "rows_gt": {
+      "32": 0.0,
+      "64": 0.0
+     },
+     "term_gt": {
+      "512": 0.0296,
+      "1024": 0.0034,
+      "2048": 0.00015
+     },
+     "hybrid_gt": {
+      "512": 0.01265,
+      "1024": 0.0017,
+      "2048": 5e-05
+     },
+     "exhausted": 0.0001,
+     "capped": 0.0
+    },
+    {
+     "depth": 1,
+     "rows": [
+      17,
+      39,
+      73,
+      155
+     ],
+     "term": [
+      274,
+      1086,
+      3062,
+      7286
+     ],
+     "hybrid": [
+      335,
+      985,
+      2292,
+      5719
+     ],
+     "rows_gt": {
+      "32": 0.1612,
+      "64": 0.0194
+     },
+     "term_gt": {
+      "512": 0.28355,
+      "1024": 0.1104,
+      "2048": 0.02915
+     },
+     "hybrid_gt": {
+      "512": 0.30605,
+      "1024": 0.09285,
+      "2048": 0.01495
+     },
+     "exhausted": 0.0003,
+     "capped": 0.0
+    },
+    {
+     "depth": 2,
+     "rows": [
+      40,
+      94,
+      166,
+      311
+     ],
+     "term": [
+      973,
+      3529,
+      7630,
+      18242
+     ],
+     "hybrid": [
+      1070,
+      3272,
+      6424,
+      16575
+     ],
+     "rows_gt": {
+      "32": 0.61255,
+      "64": 0.24205
+     },
+     "term_gt": {
+      "512": 0.71235,
+      "1024": 0.48165,
+      "2048": 0.26185
+     },
+     "hybrid_gt": {
+      "512": 0.78005,
+      "1024": 0.5181,
+      "2048": 0.2612
+     },
+     "exhausted": 0.00735,
+     "capped": 0.0
+    },
+    {
+     "depth": 3,
+     "rows": [
+      87,
+      253,
+      441,
+      733
+     ],
+     "term": [
+      2211,
+      9398,
+      18628,
+      41582
+     ],
+     "hybrid": [
+      2441,
+      9332,
+      17886,
+      37601
+     ],
+     "rows_gt": {
+      "32": 0.85065,
+      "64": 0.6249
+     },
+     "term_gt": {
+      "512": 0.8489,
+      "1024": 0.71035,
+      "2048": 0.52335
+     },
+     "hybrid_gt": {
+      "512": 0.90035,
+      "1024": 0.7517,
+      "2048": 0.55985
+     },
+     "exhausted": 0.02775,
+     "capped": 0.0
+    },
+    {
+     "depth": 4,
+     "rows": [
+      129,
+      384,
+      655,
+      1014
+     ],
+     "term": [
+      2895,
+      11881,
+      23187,
+      51178
+     ],
+     "hybrid": [
+      3274,
+      12221,
+      22898,
+      46748
+     ],
+     "rows_gt": {
+      "32": 0.90135,
+      "64": 0.7278
+     },
+     "term_gt": {
+      "512": 0.8884,
+      "1024": 0.7607,
+      "2048": 0.60545
+     },
+     "hybrid_gt": {
+      "512": 0.92895,
+      "1024": 0.8111,
+      "2048": 0.65015
+     },
+     "exhausted": 0.04445,
+     "capped": 0.0
+    },
+    {
+     "depth": 5,
+     "rows": [
+      188,
+      561,
+      884,
+      1245
+     ],
+     "term": [
+      4925,
+      17720,
+      30809,
+      58892
+     ],
+     "hybrid": [
+      5349,
+      18325,
+      30769,
+      54208
+     ],
+     "rows_gt": {
+      "32": 0.9194,
+      "64": 0.7794
+     },
+     "term_gt": {
+      "512": 0.9046,
+      "1024": 0.80035,
+      "2048": 0.69395
+     },
+     "hybrid_gt": {
+      "512": 0.93865,
+      "1024": 0.84365,
+      "2048": 0.72215
+     },
+     "exhausted": 0.0859,
+     "capped": 0.0
+    },
+    {
+     "depth": 6,
+     "rows": [
+      228,
+      690,
+      1060,
+      1436
+     ],
+     "term": [
+      5638,
+      20849,
+      35528,
+      66018
+     ],
+     "hybrid": [
+      6194,
+      21789,
+      35784,
+      59933
+     ],
+     "rows_gt": {
+      "32": 0.928,
+      "64": 0.8072
+     },
+     "term_gt": {
+      "512": 0.9107,
+      "1024": 0.8108,
+      "2048": 0.7107
+     },
+     "hybrid_gt": {
+      "512": 0.9422,
+      "1024": 0.85735,
+      "2048": 0.73745
+     },
+     "exhausted": 0.102,
+     "capped": 0.0
+    },
+    {
+     "depth": "cone",
+     "rows": [
+      399,
+      1070,
+      1512,
+      2000
+     ],
+     "term": [
+      8980,
+      31185,
+      54086,
+      87987
+     ],
+     "hybrid": [
+      9787,
+      32421,
+      52718,
+      78971
+     ],
+     "rows_gt": {
+      "32": 0.93135,
+      "64": 0.87255
+     },
+     "term_gt": {
+      "512": 0.92195,
+      "1024": 0.8761,
+      "2048": 0.8585
+     },
+     "hybrid_gt": {
+      "512": 0.9455,
+      "1024": 0.89475,
+      "2048": 0.8622
+     },
+     "cone_depth": [
+      18,
+      20,
+      25,
+      32
+     ],
+     "capped": 5e-05
+    }
+   ],
+   "rows_added_by_relation": {
+    "T": 4755808,
+    "C": 4447008,
+    "E": 636923
+   },
+   "lean_namespace_rows": [
+    17,
+    17,
+    17,
+    17
+   ],
+   "share_with_lean_namespace_rows": 0.8552,
+   "share_holding_Lean.Syntax": 0.8552,
+   "hubs": [
+    {
+     "const": 522135,
+     "name": "String.utf8EncodeChar.eq_1",
+     "role": "premise",
+     "rows": 185338,
+     "statements": 17103,
+     "by_relation": {
+      "T": 185338
+     }
+    },
+    {
+     "const": 182455,
+     "name": "Field.mk",
+     "role": "constructor",
+     "rows": 99722,
+     "statements": 4713,
+     "by_relation": {
+      "T": 99722
+     }
+    },
+    {
+     "const": 182237,
+     "name": "Field",
+     "role": "class",
+     "rows": 97908,
+     "statements": 4995,
+     "by_relation": {
+      "C": 97908
+     }
+    },
+    {
+     "const": 170801,
+     "name": "DivisionRing",
+     "role": "class",
+     "rows": 91113,
+     "statements": 4791,
+     "by_relation": {
+      "C": 91113
+     }
+    },
+    {
+     "const": 452099,
+     "name": "Ring",
+     "role": "class",
+     "rows": 85694,
+     "statements": 7474,
+     "by_relation": {
+      "C": 85694
+     }
+    },
+    {
+     "const": 463310,
+     "name": "Semifield",
+     "role": "class",
+     "rows": 78807,
+     "statements": 5006,
+     "by_relation": {
+      "C": 78807
+     }
+    },
+    {
+     "const": 464634,
+     "name": "Semiring",
+     "role": "class",
+     "rows": 78714,
+     "statements": 9837,
+     "by_relation": {
+      "C": 78714
+     }
+    },
+    {
+     "const": 170857,
+     "name": "DivisionSemiring",
+     "role": "class",
+     "rows": 76371,
+     "statements": 5091,
+     "by_relation": {
+      "C": 76371
+     }
+    },
+    {
+     "const": 452434,
+     "name": "Ring.mk",
+     "role": "constructor",
+     "rows": 75376,
+     "statements": 6895,
+     "by_relation": {
+      "T": 75376
+     }
+    },
+    {
+     "const": 7407,
+     "name": "AddMonoid",
+     "role": "class",
+     "rows": 70892,
+     "statements": 11286,
+     "by_relation": {
+      "C": 70892
+     }
+    },
+    {
+     "const": 370954,
+     "name": "Monoid",
+     "role": "class",
+     "rows": 69933,
+     "statements": 11287,
+     "by_relation": {
+      "C": 69933
+     }
+    },
+    {
+     "const": 6265,
+     "name": "AddGroupWithOne",
+     "role": "class",
+     "rows": 69785,
+     "statements": 5480,
+     "by_relation": {
+      "C": 69785
+     }
+    },
+    {
+     "const": 304951,
+     "name": "Lean.Syntax",
+     "role": "inductive",
+     "rows": 68416,
+     "statements": 17104,
+     "by_relation": {
+      "C": 68416
+     }
+    },
+    {
+     "const": 533392,
+     "name": "Substring.Raw",
+     "role": "inductive",
+     "rows": 68416,
+     "statements": 17104,
+     "by_relation": {
+      "C": 68416
+     }
+    },
+    {
+     "const": 305202,
+     "name": "Lean.Syntax.ident",
+     "role": "constructor",
+     "rows": 67987,
+     "statements": 17104,
+     "by_relation": {
+      "T": 67987
+     }
+    },
+    {
+     "const": 392976,
+     "name": "NonAssocSemiring",
+     "role": "class",
+     "rows": 67765,
+     "statements": 8604,
+     "by_relation": {
+      "C": 67765
+     }
+    },
+    {
+     "const": 319059,
+     "name": "LinearOrder",
+     "role": "class",
+     "rows": 66979,
+     "statements": 5613,
+     "by_relation": {
+      "C": 66979
+     }
+    },
+    {
+     "const": 371730,
+     "name": "Monoid.mk",
+     "role": "constructor",
+     "rows": 64056,
+     "statements": 11287,
+     "by_relation": {
+      "T": 64056
+     }
+    },
+    {
+     "const": 47851,
+     "name": "BitVec.ofFin",
+     "role": "constructor",
+     "rows": 60708,
+     "statements": 17101,
+     "by_relation": {
+      "T": 60708
+     }
+    },
+    {
+     "const": 7774,
+     "name": "AddMonoid.mk",
+     "role": "constructor",
+     "rows": 56054,
+     "statements": 11286,
+     "by_relation": {
+      "T": 56054
+     }
+    }
+   ]
+  },
+  "T+P_rel2": {
+   "spec": {
+    "P": true
+   },
+   "depths": [
+    {
+     "depth": 0,
+     "rows": [
+      1,
+      1,
+      1,
+      1
+     ],
+     "term": [
+      93,
+      295,
+      764,
+      2471
+     ],
+     "hybrid": [
+      57,
+      149,
+      570,
+      2471
+     ],
+     "rows_gt": {
+      "32": 0.0,
+      "64": 0.0
+     },
+     "term_gt": {
+      "512": 0.0296,
+      "1024": 0.0034,
+      "2048": 0.00015
+     },
+     "hybrid_gt": {
+      "512": 0.01265,
+      "1024": 0.0017,
+      "2048": 5e-05
+     },
+     "exhausted": 0.0001,
+     "capped": 0.0
+    },
+    {
+     "depth": 1,
+     "rows": [
+      17,
+      39,
+      73,
+      155
+     ],
+     "term": [
+      274,
+      1086,
+      3062,
+      7286
+     ],
+     "hybrid": [
+      335,
+      985,
+      2292,
+      5719
+     ],
+     "rows_gt": {
+      "32": 0.1612,
+      "64": 0.0194
+     },
+     "term_gt": {
+      "512": 0.28355,
+      "1024": 0.1104,
+      "2048": 0.02915
+     },
+     "hybrid_gt": {
+      "512": 0.30605,
+      "1024": 0.09285,
+      "2048": 0.01495
+     },
+     "exhausted": 0.00055,
+     "capped": 0.0
+    },
+    {
+     "depth": 2,
+     "rows": [
+      2000,
+      2000,
+      2000,
+      2000
+     ],
+     "term": [
+      470286,
+      932464,
+      1382101,
+      1544697
+     ],
+     "hybrid": [
+      303419,
+      549760,
+      674971,
+      830014
+     ],
+     "rows_gt": {
+      "32": 0.99485,
+      "64": 0.99185
+     },
+     "term_gt": {
+      "512": 0.99705,
+      "1024": 0.996,
+      "2048": 0.99405
+     },
+     "hybrid_gt": {
+      "512": 0.99705,
+      "1024": 0.9958,
+      "2048": 0.9937
+     },
+     "exhausted": 0.001,
+     "capped": 0.9582
+    },
+    {
+     "depth": 3,
+     "rows": [
+      2000,
+      2000,
+      2000,
+      2000
+     ],
+     "term": [
+      470286,
+      932464,
+      1382101,
+      1544697
+     ],
+     "hybrid": [
+      303457,
+      549760,
+      674971,
+      830014
+     ],
+     "rows_gt": {
+      "32": 0.9974,
+      "64": 0.9962
+     },
+     "term_gt": {
+      "512": 0.99755,
+      "1024": 0.99675,
+      "2048": 0.99535
+     },
+     "hybrid_gt": {
+      "512": 0.9977,
+      "1024": 0.9972,
+      "2048": 0.99595
+     },
+     "exhausted": 0.0022,
+     "capped": 0.97125
+    },
+    {
+     "depth": 4,
+     "rows": [
+      2000,
+      2000,
+      2000,
+      2000
+     ],
+     "term": [
+      470286,
+      932464,
+      1382101,
+      1544697
+     ],
+     "hybrid": [
+      303457,
+      549760,
+      674971,
+      830014
+     ],
+     "rows_gt": {
+      "32": 0.99745,
+      "64": 0.99645
+     },
+     "term_gt": {
+      "512": 0.99755,
+      "1024": 0.9969,
+      "2048": 0.99545
+     },
+     "hybrid_gt": {
+      "512": 0.9977,
+      "1024": 0.9972,
+      "2048": 0.99605
+     },
+     "exhausted": 0.01095,
+     "capped": 0.9729
+    },
+    {
+     "depth": 5,
+     "rows": [
+      2000,
+      2000,
+      2000,
+      2000
+     ],
+     "term": [
+      470286,
+      932464,
+      1382101,
+      1544697
+     ],
+     "hybrid": [
+      303457,
+      549760,
+      674971,
+      830014
+     ],
+     "rows_gt": {
+      "32": 0.99745,
+      "64": 0.99645
+     },
+     "term_gt": {
+      "512": 0.99755,
+      "1024": 0.9969,
+      "2048": 0.99545
+     },
+     "hybrid_gt": {
+      "512": 0.9977,
+      "1024": 0.9972,
+      "2048": 0.99605
+     },
+     "exhausted": 0.0258,
+     "capped": 0.9729
+    },
+    {
+     "depth": 6,
+     "rows": [
+      2000,
+      2000,
+      2000,
+      2000
+     ],
+     "term": [
+      470286,
+      932464,
+      1382101,
+      1544697
+     ],
+     "hybrid": [
+      303457,
+      549760,
+      674971,
+      830014
+     ],
+     "rows_gt": {
+      "32": 0.99745,
+      "64": 0.99645
+     },
+     "term_gt": {
+      "512": 0.99755,
+      "1024": 0.9969,
+      "2048": 0.99545
+     },
+     "hybrid_gt": {
+      "512": 0.9977,
+      "1024": 0.9972,
+      "2048": 0.99605
+     },
+     "exhausted": 0.0271,
+     "capped": 0.9729
+    },
+    {
+     "depth": "cone",
+     "rows": [
+      2000,
+      2000,
+      2000,
+      2000
+     ],
+     "term": [
+      470286,
+      932464,
+      1382101,
+      1544697
+     ],
+     "hybrid": [
+      303457,
+      549760,
+      674971,
+      830014
+     ],
+     "rows_gt": {
+      "32": 0.99745,
+      "64": 0.99645
+     },
+     "term_gt": {
+      "512": 0.99755,
+      "1024": 0.9969,
+      "2048": 0.99545
+     },
+     "hybrid_gt": {
+      "512": 0.9977,
+      "1024": 0.9972,
+      "2048": 0.99605
+     },
+     "cone_depth": [
+      2,
+      2,
+      5,
+      6
+     ],
+     "capped": 0.9729
+    }
+   ],
+   "rows_added_by_relation": {
+    "T": 1089107,
+    "P": 38210771
+   },
+   "lean_namespace_rows": [
+    0,
+    1,
+    57,
+    844
+   ],
+   "share_with_lean_namespace_rows": 0.1015,
+   "share_holding_Lean.Syntax": 0.01835,
+   "hubs": [
+    {
+     "const": 319059,
+     "name": "LinearOrder",
+     "role": "class",
+     "rows": 538887,
+     "statements": 733,
+     "by_relation": {
+      "P": 538887
+     }
+    },
+    {
+     "const": 470378,
+     "name": "Set.instMembership",
+     "role": "instance",
+     "rows": 411146,
+     "statements": 738,
+     "by_relation": {
+      "T": 6,
+      "P": 411140
+     }
+    },
+    {
+     "const": 371760,
+     "name": "Monoid.toNPow",
+     "role": "instance",
+     "rows": 364944,
+     "statements": 970,
+     "by_relation": {
+      "T": 1597,
+      "P": 363347
+     }
+    },
+    {
+     "const": 470370,
+     "name": "Set.instLE",
+     "role": "instance",
+     "rows": 329412,
+     "statements": 570,
+     "by_relation": {
+      "P": 329412
+     }
+    },
+    {
+     "const": 195115,
+     "name": "Finset.instSetLike",
+     "role": "instance",
+     "rows": 325666,
+     "statements": 641,
+     "by_relation": {
+      "T": 636,
+      "P": 325030
+     }
+    },
+    {
+     "const": 178167,
+     "name": "Equiv.instEquivLike",
+     "role": "instance",
+     "rows": 296231,
+     "statements": 705,
+     "by_relation": {
+      "T": 739,
+      "P": 295492
+     }
+    },
+    {
+     "const": 317317,
+     "name": "LinearMap.instFunLike",
+     "role": "instance",
+     "rows": 281771,
+     "statements": 671,
+     "by_relation": {
+      "T": 519,
+      "P": 281252
+     }
+    },
+    {
+     "const": 181172,
+     "name": "Exists",
+     "role": "inductive",
+     "rows": 270148,
+     "statements": 703,
+     "by_relation": {
+      "P": 270148
+     }
+    },
+    {
+     "const": 723123,
+     "name": "instHSMul",
+     "role": "instance",
+     "rows": 268368,
+     "statements": 788,
+     "by_relation": {
+      "T": 11,
+      "P": 268357
+     }
+    },
+    {
+     "const": 187199,
+     "name": "Fin",
+     "role": "inductive",
+     "rows": 257604,
+     "statements": 617,
+     "by_relation": {
+      "T": 11,
+      "P": 257593
+     }
+    },
+    {
+     "const": 377230,
+     "name": "MulOne.toMul",
+     "role": "instance",
+     "rows": 250361,
+     "statements": 621,
+     "by_relation": {
+      "T": 814,
+      "P": 249547
+     }
+    },
+    {
+     "const": 392855,
+     "name": "NegZeroClass.toZero",
+     "role": "instance",
+     "rows": 237463,
+     "statements": 754,
+     "by_relation": {
+      "T": 942,
+      "P": 236521
+     }
+    },
+    {
+     "const": 427839,
+     "name": "Preorder.toLE",
+     "role": "instance",
+     "rows": 236451,
+     "statements": 551,
+     "by_relation": {
+      "T": 75,
+      "P": 236376
+     }
+    },
+    {
+     "const": 454851,
+     "name": "RingHom.instFunLike",
+     "role": "instance",
+     "rows": 228239,
+     "statements": 637,
+     "by_relation": {
+      "T": 403,
+      "P": 227836
+     }
+    },
+    {
+     "const": 427843,
+     "name": "Preorder.toLT",
+     "role": "instance",
+     "rows": 214720,
+     "statements": 618,
+     "by_relation": {
+      "T": 58,
+      "P": 214662
+     }
+    },
+    {
+     "const": 396480,
+     "name": "NontriviallyNormedField",
+     "role": "class",
+     "rows": 213037,
+     "statements": 479,
+     "by_relation": {
+      "P": 213037
+     }
+    },
+    {
+     "const": 164826,
+     "name": "DecidableEq",
+     "role": "definition",
+     "rows": 212091,
+     "statements": 739,
+     "by_relation": {
+      "P": 212091
+     }
+    },
+    {
+     "const": 542137,
+     "name": "TopologicalSpace",
+     "role": "class",
+     "rows": 210758,
+     "statements": 388,
+     "by_relation": {
+      "P": 210758
+     }
+    },
+    {
+     "const": 3980,
+     "name": "AddCommMonoid.toAddCommSemigroup",
+     "role": "instance",
+     "rows": 208350,
+     "statements": 538,
+     "by_relation": {
+      "T": 564,
+      "P": 207786
+     }
+    },
+    {
+     "const": 3943,
+     "name": "AddCommMonoid",
+     "role": "class",
+     "rows": 198036,
+     "statements": 533,
+     "by_relation": {
+      "P": 198036
+     }
+    }
+   ]
+  },
+  "T+C [noAP]": {
+   "spec": {
+    "C": true,
+    "noAP": true
+   },
+   "depths": [
+    {
+     "depth": 0,
+     "rows": [
+      1,
+      1,
+      1,
+      1
+     ],
+     "term": [
+      93,
+      295,
+      764,
+      2471
+     ],
+     "hybrid": [
+      57,
+      149,
+      570,
+      2471
+     ],
+     "rows_gt": {
+      "32": 0.0,
+      "64": 0.0
+     },
+     "term_gt": {
+      "512": 0.0296,
+      "1024": 0.0034,
+      "2048": 0.00015
+     },
+     "hybrid_gt": {
+      "512": 0.01265,
+      "1024": 0.0017,
+      "2048": 5e-05
+     },
+     "exhausted": 0.0001,
+     "capped": 0.0
+    },
+    {
+     "depth": 1,
+     "rows": [
+      17,
+      39,
+      73,
+      155
+     ],
+     "term": [
+      274,
+      1086,
+      3062,
+      7286
+     ],
+     "hybrid": [
+      335,
+      985,
+      2292,
+      5719
+     ],
+     "rows_gt": {
+      "32": 0.1612,
+      "64": 0.0194
+     },
+     "term_gt": {
+      "512": 0.28355,
+      "1024": 0.1104,
+      "2048": 0.02915
+     },
+     "hybrid_gt": {
+      "512": 0.30605,
+      "1024": 0.09285,
+      "2048": 0.01495
+     },
+     "exhausted": 0.00295,
+     "capped": 0.0
+    },
+    {
+     "depth": 2,
+     "rows": [
+      38,
+      92,
+      163,
+      303
+     ],
+     "term": [
+      865,
+      3303,
+      7056,
+      17507
+     ],
+     "hybrid": [
+      963,
+      3035,
+      5908,
+      15840
+     ],
+     "rows_gt": {
+      "32": 0.5876,
+      "64": 0.2274
+     },
+     "term_gt": {
+      "512": 0.66485,
+      "1024": 0.4452,
+      "2048": 0.23715
+     },
+     "hybrid_gt": {
+      "512": 0.73445,
+      "1024": 0.4761,
+      "2048": 0.23185
+     },
+     "exhausted": 0.02575,
+     "capped": 0.0
+    },
+    {
+     "depth": 3,
+     "rows": [
+      78,
+      234,
+      420,
+      708
+     ],
+     "term": [
+      1992,
+      8604,
+      17251,
+      39720
+     ],
+     "hybrid": [
+      2201,
+      8611,
+      16807,
+      35961
+     ],
+     "rows_gt": {
+      "32": 0.79735,
+      "64": 0.5799
+     },
+     "term_gt": {
+      "512": 0.80285,
+      "1024": 0.67825,
+      "2048": 0.4912
+     },
+     "hybrid_gt": {
+      "512": 0.85505,
+      "1024": 0.7175,
+      "2048": 0.523
+     },
+     "exhausted": 0.09415,
+     "capped": 0.0
+    },
+    {
+     "depth": 4,
+     "rows": [
+      111,
+      341,
+      596,
+      953
+     ],
+     "term": [
+      2488,
+      10657,
+      21039,
+      47736
+     ],
+     "hybrid": [
+      2802,
+      10999,
+      20964,
+      43513
+     ],
+     "rows_gt": {
+      "32": 0.84395,
+      "64": 0.6743
+     },
+     "term_gt": {
+      "512": 0.83065,
+      "1024": 0.717,
+      "2048": 0.5586
+     },
+     "hybrid_gt": {
+      "512": 0.88425,
+      "1024": 0.7587,
+      "2048": 0.60115
+     },
+     "exhausted": 0.1422,
+     "capped": 0.0
+    },
+    {
+     "depth": 5,
+     "rows": [
+      157,
+      481,
+      773,
+      1131
+     ],
+     "term": [
+      4027,
+      15531,
+      26697,
+      53486
+     ],
+     "hybrid": [
+      4407,
+      16111,
+      26943,
+      48962
+     ],
+     "rows_gt": {
+      "32": 0.85935,
+      "64": 0.71425
+     },
+     "term_gt": {
+      "512": 0.84315,
+      "1024": 0.7518,
+      "2048": 0.64955
+     },
+     "hybrid_gt": {
+      "512": 0.8921,
+      "1024": 0.7853,
+      "2048": 0.67655
+     },
+     "exhausted": 0.2767,
+     "capped": 0.0
+    },
+    {
+     "depth": 6,
+     "rows": [
+      182,
+      579,
+      898,
+      1263
+     ],
+     "term": [
+      4696,
+      17823,
+      30054,
+      56699
+     ],
+     "hybrid": [
+      5096,
+      18628,
+      30798,
+      52106
+     ],
+     "rows_gt": {
+      "32": 0.8608,
+      "64": 0.72375
+     },
+     "term_gt": {
+      "512": 0.8454,
+      "1024": 0.7557,
+      "2048": 0.66275
+     },
+     "hybrid_gt": {
+      "512": 0.89365,
+      "1024": 0.78945,
+      "2048": 0.6903
+     },
+     "exhausted": 0.3622,
+     "capped": 0.0
+    },
+    {
+     "depth": "cone",
+     "rows": [
+      201,
+      740,
+      1019,
+      1326
+     ],
+     "term": [
+      5247,
+      22143,
+      33806,
+      59131
+     ],
+     "hybrid": [
+      5679,
+      23451,
+      34566,
+      54477
+     ],
+     "rows_gt": {
+      "32": 0.86125,
+      "64": 0.7297
+     },
+     "term_gt": {
+      "512": 0.8464,
+      "1024": 0.75955,
+      "2048": 0.6724
+     },
+     "hybrid_gt": {
+      "512": 0.89405,
+      "1024": 0.7924,
+      "2048": 0.69805
+     },
+     "cone_depth": [
+      8,
+      11,
+      12,
+      18
+     ],
+     "capped": 0.0
+    }
+   ],
+   "rows_added_by_relation": {
+    "T": 2640572,
+    "C": 3126567
+   },
+   "lean_namespace_rows": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "share_with_lean_namespace_rows": 0.0,
+   "share_holding_Lean.Syntax": 0.0,
+   "hubs": [
+    {
+     "const": 182237,
+     "name": "Field",
+     "role": "class",
+     "rows": 95501,
+     "statements": 4873,
+     "by_relation": {
+      "C": 95501
+     }
+    },
+    {
+     "const": 170801,
+     "name": "DivisionRing",
+     "role": "class",
+     "rows": 88268,
+     "statements": 4641,
+     "by_relation": {
+      "C": 88268
+     }
+    },
+    {
+     "const": 452099,
+     "name": "Ring",
+     "role": "class",
+     "rows": 84302,
+     "statements": 7360,
+     "by_relation": {
+      "C": 84302
+     }
+    },
+    {
+     "const": 463310,
+     "name": "Semifield",
+     "role": "class",
+     "rows": 76946,
+     "statements": 4887,
+     "by_relation": {
+      "C": 76946
+     }
+    },
+    {
+     "const": 464634,
+     "name": "Semiring",
+     "role": "class",
+     "rows": 75847,
+     "statements": 9512,
+     "by_relation": {
+      "C": 75847
+     }
+    },
+    {
+     "const": 170857,
+     "name": "DivisionSemiring",
+     "role": "class",
+     "rows": 74497,
+     "statements": 4966,
+     "by_relation": {
+      "C": 74497
+     }
+    },
+    {
+     "const": 182455,
+     "name": "Field.mk",
+     "role": "constructor",
+     "rows": 71334,
+     "statements": 4621,
+     "by_relation": {
+      "T": 71334
+     }
+    },
+    {
+     "const": 7407,
+     "name": "AddMonoid",
+     "role": "class",
+     "rows": 69462,
+     "statements": 11045,
+     "by_relation": {
+      "C": 69462
+     }
+    },
+    {
+     "const": 370954,
+     "name": "Monoid",
+     "role": "class",
+     "rows": 68312,
+     "statements": 10980,
+     "by_relation": {
+      "C": 68312
+     }
+    },
+    {
+     "const": 6265,
+     "name": "AddGroupWithOne",
+     "role": "class",
+     "rows": 65796,
+     "statements": 5141,
+     "by_relation": {
+      "C": 65796
+     }
+    },
+    {
+     "const": 392976,
+     "name": "NonAssocSemiring",
+     "role": "class",
+     "rows": 61996,
+     "statements": 7877,
+     "by_relation": {
+      "C": 61996
+     }
+    },
+    {
+     "const": 319059,
+     "name": "LinearOrder",
+     "role": "class",
+     "rows": 60864,
+     "statements": 5087,
+     "by_relation": {
+      "C": 60864
+     }
+    },
+    {
+     "const": 523135,
+     "name": "SubNegMonoid",
+     "role": "class",
+     "rows": 44703,
+     "statements": 6326,
+     "by_relation": {
+      "C": 44703
+     }
+    },
+    {
+     "const": 452434,
+     "name": "Ring.mk",
+     "role": "constructor",
+     "rows": 44411,
+     "statements": 5762,
+     "by_relation": {
+      "T": 44411
+     }
+    },
+    {
+     "const": 445520,
+     "name": "Real.cauchy",
+     "role": "projection",
+     "rows": 44229,
+     "statements": 4161,
+     "by_relation": {
+      "T": 44229
+     }
+    },
+    {
+     "const": 427674,
+     "name": "Preorder",
+     "role": "class",
+     "rows": 44112,
+     "statements": 9343,
+     "by_relation": {
+      "C": 44112
+     }
+    },
+    {
+     "const": 371730,
+     "name": "Monoid.mk",
+     "role": "constructor",
+     "rows": 42457,
+     "statements": 10076,
+     "by_relation": {
+      "T": 42457
+     }
+    },
+    {
+     "const": 454999,
+     "name": "RingHom.map_add'",
+     "role": "projection",
+     "rows": 41591,
+     "statements": 4800,
+     "by_relation": {
+      "T": 41591
+     }
+    },
+    {
+     "const": 393535,
+     "name": "NonUnitalNonAssocSemiring",
+     "role": "class",
+     "rows": 41545,
+     "statements": 8122,
+     "by_relation": {
+      "C": 41545
+     }
+    },
+    {
+     "const": 134572,
+     "name": "CauSeq.Completion.Cauchy",
+     "role": "definition",
+     "rows": 41070,
+     "statements": 4164,
+     "by_relation": {
+      "T": 41070
+     }
+    }
+   ]
+  },
+  "T+E_eq+C [noAP]": {
+   "spec": {
+    "E": "eq",
+    "C": true,
+    "noAP": true
+   },
+   "depths": [
+    {
+     "depth": 0,
+     "rows": [
+      1,
+      1,
+      1,
+      1
+     ],
+     "term": [
+      93,
+      295,
+      764,
+      2471
+     ],
+     "hybrid": [
+      57,
+      149,
+      570,
+      2471
+     ],
+     "rows_gt": {
+      "32": 0.0,
+      "64": 0.0
+     },
+     "term_gt": {
+      "512": 0.0296,
+      "1024": 0.0034,
+      "2048": 0.00015
+     },
+     "hybrid_gt": {
+      "512": 0.01265,
+      "1024": 0.0017,
+      "2048": 5e-05
+     },
+     "exhausted": 0.0001,
+     "capped": 0.0
+    },
+    {
+     "depth": 1,
+     "rows": [
+      17,
+      39,
+      73,
+      155
+     ],
+     "term": [
+      274,
+      1086,
+      3062,
+      7286
+     ],
+     "hybrid": [
+      335,
+      985,
+      2292,
+      5719
+     ],
+     "rows_gt": {
+      "32": 0.1612,
+      "64": 0.0194
+     },
+     "term_gt": {
+      "512": 0.28355,
+      "1024": 0.1104,
+      "2048": 0.02915
+     },
+     "hybrid_gt": {
+      "512": 0.30605,
+      "1024": 0.09285,
+      "2048": 0.01495
+     },
+     "exhausted": 0.0003,
+     "capped": 0.0
+    },
+    {
+     "depth": 2,
+     "rows": [
+      40,
+      94,
+      166,
+      311
+     ],
+     "term": [
+      973,
+      3529,
+      7630,
+      18242
+     ],
+     "hybrid": [
+      1070,
+      3272,
+      6422,
+      16575
+     ],
+     "rows_gt": {
+      "32": 0.6124,
+      "64": 0.24195
+     },
+     "term_gt": {
+      "512": 0.71235,
+      "1024": 0.48165,
+      "2048": 0.26185
+     },
+     "hybrid_gt": {
+      "512": 0.78005,
+      "1024": 0.51805,
+      "2048": 0.2612
+     },
+     "exhausted": 0.00735,
+     "capped": 0.0
+    },
+    {
+     "depth": 3,
+     "rows": [
+      85,
+      248,
+      438,
+      732
+     ],
+     "term": [
+      2209,
+      9389,
+      18627,
+      41578
+     ],
+     "hybrid": [
+      2440,
+      9325,
+      17880,
+      37597
+     ],
+     "rows_gt": {
+      "32": 0.8446,
+      "64": 0.61595
+     },
+     "term_gt": {
+      "512": 0.8488,
+      "1024": 0.7103,
+      "2048": 0.52305
+     },
+     "hybrid_gt": {
+      "512": 0.9002,
+      "1024": 0.7516,
+      "2048": 0.5596
+     },
+     "exhausted": 0.0361,
+     "capped": 0.0
+    },
+    {
+     "depth": 4,
+     "rows": [
+      124,
+      367,
+      630,
+      987
+     ],
+     "term": [
+      2889,
+      11863,
+      23165,
+      51147
+     ],
+     "hybrid": [
+      3265,
+      12210,
+      22868,
+      46716
+     ],
+     "rows_gt": {
+      "32": 0.89625,
+      "64": 0.7146
+     },
+     "term_gt": {
+      "512": 0.8878,
+      "1024": 0.76055,
+      "2048": 0.60495
+     },
+     "hybrid_gt": {
+      "512": 0.92885,
+      "1024": 0.81065,
+      "2048": 0.64965
+     },
+     "exhausted": 0.0661,
+     "capped": 0.0
+    },
+    {
+     "depth": 5,
+     "rows": [
+      180,
+      541,
+      852,
+      1199
+     ],
+     "term": [
+      4905,
+      17695,
+      30756,
+      58834
+     ],
+     "hybrid": [
+      5315,
+      18267,
+      30698,
+      54127
+     ],
+     "rows_gt": {
+      "32": 0.9123,
+      "64": 0.7595
+     },
+     "term_gt": {
+      "512": 0.903,
+      "1024": 0.79885,
+      "2048": 0.6925
+     },
+     "hybrid_gt": {
+      "512": 0.9375,
+      "1024": 0.84085,
+      "2048": 0.7204
+     },
+     "exhausted": 0.16725,
+     "capped": 0.0
+    },
+    {
+     "depth": 6,
+     "rows": [
+      210,
+      650,
+      1004,
+      1362
+     ],
+     "term": [
+      5605,
+      20765,
+      35383,
+      65844
+     ],
+     "hybrid": [
+      6122,
+      21688,
+      35602,
+      59692
+     ],
+     "rows_gt": {
+      "32": 0.91695,
+      "64": 0.77425
+     },
+     "term_gt": {
+      "512": 0.9086,
+      "1024": 0.80795,
+      "2048": 0.708
+     },
+     "hybrid_gt": {
+      "512": 0.94075,
+      "1024": 0.85105,
+      "2048": 0.7341
+     },
+     "exhausted": 0.22565,
+     "capped": 0.0
+    },
+    {
+     "depth": "cone",
+     "rows": [
+      253,
+      917,
+      1358,
+      2000
+     ],
+     "term": [
+      7125,
+      29449,
+      52427,
+      86319
+     ],
+     "hybrid": [
+      7672,
+      30554,
+      50840,
+      79695
+     ],
+     "rows_gt": {
+      "32": 0.92025,
+      "64": 0.79305
+     },
+     "term_gt": {
+      "512": 0.91185,
+      "1024": 0.8217,
+      "2048": 0.7277
+     },
+     "hybrid_gt": {
+      "512": 0.943,
+      "1024": 0.8607,
+      "2048": 0.7551
+     },
+     "cone_depth": [
+      9,
+      15,
+      25,
+      32
+     ],
+     "capped": 5e-05
+    }
+   ],
+   "rows_added_by_relation": {
+    "T": 3420395,
+    "C": 3564976,
+    "E": 312371
+   },
+   "lean_namespace_rows": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "share_with_lean_namespace_rows": 0.0,
+   "share_holding_Lean.Syntax": 0.0,
+   "hubs": [
+    {
+     "const": 182237,
+     "name": "Field",
+     "role": "class",
+     "rows": 97908,
+     "statements": 4995,
+     "by_relation": {
+      "C": 97908
+     }
+    },
+    {
+     "const": 170801,
+     "name": "DivisionRing",
+     "role": "class",
+     "rows": 91113,
+     "statements": 4791,
+     "by_relation": {
+      "C": 91113
+     }
+    },
+    {
+     "const": 452099,
+     "name": "Ring",
+     "role": "class",
+     "rows": 85694,
+     "statements": 7474,
+     "by_relation": {
+      "C": 85694
+     }
+    },
+    {
+     "const": 463310,
+     "name": "Semifield",
+     "role": "class",
+     "rows": 78807,
+     "statements": 5006,
+     "by_relation": {
+      "C": 78807
+     }
+    },
+    {
+     "const": 464634,
+     "name": "Semiring",
+     "role": "class",
+     "rows": 78714,
+     "statements": 9837,
+     "by_relation": {
+      "C": 78714
+     }
+    },
+    {
+     "const": 170857,
+     "name": "DivisionSemiring",
+     "role": "class",
+     "rows": 76371,
+     "statements": 5091,
+     "by_relation": {
+      "C": 76371
+     }
+    },
+    {
+     "const": 182455,
+     "name": "Field.mk",
+     "role": "constructor",
+     "rows": 71137,
+     "statements": 4713,
+     "by_relation": {
+      "T": 71137
+     }
+    },
+    {
+     "const": 7407,
+     "name": "AddMonoid",
+     "role": "class",
+     "rows": 70892,
+     "statements": 11286,
+     "by_relation": {
+      "C": 70892
+     }
+    },
+    {
+     "const": 370954,
+     "name": "Monoid",
+     "role": "class",
+     "rows": 69933,
+     "statements": 11287,
+     "by_relation": {
+      "C": 69933
+     }
+    },
+    {
+     "const": 6265,
+     "name": "AddGroupWithOne",
+     "role": "class",
+     "rows": 69785,
+     "statements": 5480,
+     "by_relation": {
+      "C": 69785
+     }
+    },
+    {
+     "const": 392976,
+     "name": "NonAssocSemiring",
+     "role": "class",
+     "rows": 67765,
+     "statements": 8604,
+     "by_relation": {
+      "C": 67765
+     }
+    },
+    {
+     "const": 319059,
+     "name": "LinearOrder",
+     "role": "class",
+     "rows": 66979,
+     "statements": 5613,
+     "by_relation": {
+      "C": 66979
+     }
+    },
+    {
+     "const": 427674,
+     "name": "Preorder",
+     "role": "class",
+     "rows": 49173,
+     "statements": 10426,
+     "by_relation": {
+      "C": 49173
+     }
+    },
+    {
+     "const": 523135,
+     "name": "SubNegMonoid",
+     "role": "class",
+     "rows": 46688,
+     "statements": 6645,
+     "by_relation": {
+      "C": 46688
+     }
+    },
+    {
+     "const": 445520,
+     "name": "Real.cauchy",
+     "role": "projection",
+     "rows": 45189,
+     "statements": 4261,
+     "by_relation": {
+      "T": 45189
+     }
+    },
+    {
+     "const": 393535,
+     "name": "NonUnitalNonAssocSemiring",
+     "role": "class",
+     "rows": 45015,
+     "statements": 8847,
+     "by_relation": {
+      "C": 45015
+     }
+    },
+    {
+     "const": 452434,
+     "name": "Ring.mk",
+     "role": "constructor",
+     "rows": 42529,
+     "statements": 5815,
+     "by_relation": {
+      "T": 42529
+     }
+    },
+    {
+     "const": 134572,
+     "name": "CauSeq.Completion.Cauchy",
+     "role": "definition",
+     "rows": 41858,
+     "statements": 4264,
+     "by_relation": {
+      "T": 41858
+     }
+    },
+    {
+     "const": 371730,
+     "name": "Monoid.mk",
+     "role": "constructor",
+     "rows": 41501,
+     "statements": 10055,
+     "by_relation": {
+      "T": 41501
+     }
+    },
+    {
+     "const": 230857,
+     "name": "Iff",
+     "role": "inductive",
+     "rows": 39479,
+     "statements": 13176,
+     "by_relation": {
+      "C": 39479
+     }
+    }
+   ]
+  }
+ },
+ "relation_sizes": {
+  "definitions": 141441,
+  "definitions_with_realised_equations": 12743,
+  "definitions_with_body": 72426,
+  "definitions_with_equations_or_body": 74543,
+  "equation_lemmas_by_parent_role": {
+   "definition": 15356,
+   "instance": 2596,
+   "projection": 10
+  },
+  "inductives_with_ctors_or_projections": 6429,
+  "ctor_and_projection_edges": 23012,
+  "instances": 42369,
+  "reverse_instance_edges": 331940,
+  "theorems": 288827,
+  "reverse_theorem_edges": 5229316,
+  "d10_faithful_l0_prints": 266666
+ },
+ "readset_step": {
+  "note": "rows related to R = type_refs(target) in one step, uncapped: instances / theorems whose type_refs contain >= 1 (raw) or >= 2 (rel2) constants of R",
+  "I_raw_count": [
+   4629,
+   8620,
+   11699,
+   15222
+  ],
+  "I_rel2_count": [
+   1586,
+   4694,
+   6631,
+   10420
+  ],
+  "I_rel2_count_gt": {
+   "0": 0.98775,
+   "32": 0.9332,
+   "64": 0.9,
+   "2000": 0.42355
+  },
+  "P_raw_count": [
+   197746,
+   239913,
+   258337,
+   272204
+  ],
+  "P_rel2_count": [
+   56851,
+   119011,
+   161432,
+   204653
+  ],
+  "P_rel2_count_gt": {
+   "0": 0.99895,
+   "32": 0.99425,
+   "64": 0.99135,
+   "2000": 0.9582
+  }
+ },
+ "P": {
+  "P_raw_count": [
+   197746,
+   239913,
+   258337,
+   272204
+  ],
+  "P_rel2_count": [
+   56851,
+   119011,
+   161432,
+   204653
+  ],
+  "P_rel2_count_gt": {
+   "0": 0.99895,
+   "32": 0.99425,
+   "64": 0.99135,
+   "2000": 0.9582
+  },
+  "P_rel2_multi_credit_hubs": [
+   {
+    "const": 176023,
+    "name": "Eq",
+    "role": "inductive",
+    "relating_premises": 693427754
+   },
+   {
+    "const": 400578,
+    "name": "OfNat.ofNat",
+    "role": "projection",
+    "relating_premises": 329342375
+   },
+   {
+    "const": 385346,
+    "name": "Nat",
+    "role": "inductive",
+    "relating_premises": 208604506
+   },
+   {
+    "const": 164643,
+    "name": "DFunLike.coe",
+    "role": "projection",
+    "relating_premises": 176729986
+   },
+   {
+    "const": 465457,
+    "name": "Set",
+    "role": "definition",
+    "relating_premises": 126013802
+   },
+   {
+    "const": 363148,
+    "name": "Membership.mem",
+    "role": "projection",
+    "relating_premises": 115883602
+   },
+   {
+    "const": 143363,
+    "name": "CommSemiring.toSemiring",
+    "role": "instance",
+    "relating_premises": 79254328
+   },
+   {
+    "const": 571030,
+    "name": "Zero.toOfNat0",
+    "role": "instance",
+    "relating_premises": 78127682
+   },
+   {
+    "const": 464691,
+    "name": "Semiring.toNonAssocSemiring",
+    "role": "instance",
+    "relating_premises": 76543814
+   },
+   {
+    "const": 414831,
+    "name": "PartialOrder.toPreorder",
+    "role": "instance",
+    "relating_premises": 68721234
+   },
+   {
+    "const": 253892,
+    "name": "LE.le",
+    "role": "projection",
+    "relating_premises": 67505186
+   },
+   {
+    "const": 725053,
+    "name": "instOfNatNat",
+    "role": "instance",
+    "relating_premises": 66776944
+   },
+   {
+    "const": 230857,
+    "name": "Iff",
+    "role": "inductive",
+    "relating_premises": 57504913
+   },
+   {
+    "const": 444841,
+    "name": "Real",
+    "role": "inductive",
+    "relating_premises": 49761990
+   },
+   {
+    "const": 64494,
+    "name": "CategoryTheory.Category.toCategoryStruct",
+    "role": "instance",
+    "relating_premises": 49439958
+   },
+   {
+    "const": 216128,
+    "name": "HAdd.hAdd",
+    "role": "projection",
+    "relating_premises": 49056825
+   },
+   {
+    "const": 723108,
+    "name": "instHAdd",
+    "role": "instance",
+    "relating_premises": 49048587
+   },
+   {
+    "const": 3137,
+    "name": "AddCommGroup.toAddCommMonoid",
+    "role": "instance",
+    "relating_premises": 48862766
+   },
+   {
+    "const": 440408,
+    "name": "Quiver.Hom",
+    "role": "projection",
+    "relating_premises": 44169441
+   },
+   {
+    "const": 64643,
+    "name": "CategoryTheory.CategoryStruct.toQuiver",
+    "role": "instance",
+    "relating_premises": 44034078
+   }
+  ]
+ },
+ "shown_definitions": {
+  "T": {
+   "shown_definitions": 88966,
+   "with_realised_equations": 32614,
+   "body_only": 32908,
+   "neither": 23444,
+   "distinct": 10472,
+   "distinct_with_realised_equations": 4424,
+   "distinct_body_only": 5913
+  },
+  "T+I_rel2+E_eq": {
+   "shown_definitions": 1737976,
+   "with_realised_equations": 615761,
+   "body_only": 987750,
+   "neither": 134465,
+   "distinct": 13202,
+   "distinct_with_realised_equations": 5153,
+   "distinct_body_only": 7674
+  },
+  "T_neither_top": [
+   {
+    "name": "outParam",
+    "pairs": 11818
+   },
+   {
+    "name": "Set",
+    "pairs": 5444
+   },
+   {
+    "name": "DecidableEq",
+    "pairs": 1251
+   },
+   {
+    "name": "autoParam",
+    "pairs": 730
+   },
+   {
+    "name": "semiOutParam",
+    "pairs": 712
+   },
+   {
+    "name": "Nat.cast",
+    "pairs": 616
+   },
+   {
+    "name": "Not",
+    "pairs": 543
+   },
+   {
+    "name": "Matrix",
+    "pairs": 431
+   },
+   {
+    "name": "optParam",
+    "pairs": 225
+   },
+   {
+    "name": "CategoryTheory.ObjectProperty",
+    "pairs": 185
+   },
+   {
+    "name": "Int.cast",
+    "pairs": 168
+   },
+   {
+    "name": "DecidablePred",
+    "pairs": 161
+   },
+   {
+    "name": "Unit",
+    "pairs": 122
+   },
+   {
+    "name": "ite",
+    "pairs": 113
+   },
+   {
+    "name": "Multiplicative",
+    "pairs": 89
+   }
+  ]
+ },
+ "term_views_computed": 378863
+}

@@ -1,0 +1,4960 @@
+{
+ "database": "258bae4d (v5d-mathlibonly release)",
+ "constants": 749141,
+ "rounds": 4,
+ "population": {
+  "constants": 41683,
+  "references": 3657410,
+  "capped_in_population": 31
+ },
+ "capped_all": 2491,
+ "skeleton_cap_nodes": 50000,
+ "m3_check": {
+  "distinct_skeletons_population_m3_capping": 26557,
+  "reference_share_collapsed_m3_capping": 0.7964,
+  "constant_share_collapsed_m3_capping": 0.4489,
+  "m3_published": {
+   "distinct_type_skeletons": 26557,
+   "occurrence_share_collapsed_type_only": 0.7964,
+   "constant_share_collapsed_type_only": 0.4489
+  }
+ },
+ "relation_sizes": {
+  "ctor": {
+   "edges": 8817,
+   "constants_with_any": 6351
+  },
+  "proj": {
+   "edges": 14195,
+   "constants_with_any": 5461
+  },
+  "inst": {
+   "edges": 331940,
+   "constants_with_any": 17734
+  },
+  "eq": {
+   "edges": 17962,
+   "constants_with_any": 15341
+  },
+  "body": {
+   "edges": 1130528,
+   "constants_with_any": 95942
+  },
+  "prem": {
+   "edges": 5229316,
+   "constants_with_any": 74479
+  }
+ },
+ "variants": {
+  "V0": {
+   "classes": [],
+   "rounds": [
+    {
+     "k": 0,
+     "classes_all": 456330,
+     "classes_population": 26528,
+     "ref_share_unique_population": 0.2036,
+     "ref_share_unique_all": 0.1793,
+     "const_share_unique_population": 0.5504,
+     "by_role": {
+      "instance": {
+       "references": 1774171,
+       "constants": 9641,
+       "ref_share_unique": 0.1705,
+       "const_share_unique": 0.4139
+      },
+      "definition": {
+       "references": 609682,
+       "constants": 23110,
+       "ref_share_unique": 0.3172,
+       "const_share_unique": 0.6084
+      },
+      "inductive": {
+       "references": 463400,
+       "constants": 1463,
+       "ref_share_unique": 0.0902,
+       "const_share_unique": 0.3356
+      },
+      "projection": {
+       "references": 403958,
+       "constants": 1794,
+       "ref_share_unique": 0.4353,
+       "const_share_unique": 0.534
+      },
+      "class": {
+       "references": 378803,
+       "constants": 1781,
+       "ref_share_unique": 0.0492,
+       "const_share_unique": 0.1948
+      },
+      "premise": {
+       "references": 10915,
+       "constants": 3315,
+       "ref_share_unique": 0.6946,
+       "const_share_unique": 0.8281
+      },
+      "constructor": {
+       "references": 16040,
+       "constants": 558,
+       "ref_share_unique": 0.2786,
+       "const_share_unique": 0.5914
+      },
+      "recursor": {
+       "references": 238,
+       "constants": 17,
+       "ref_share_unique": 1.0,
+       "const_share_unique": 1.0
+      },
+      "quot": {
+       "references": 193,
+       "constants": 3,
+       "ref_share_unique": 1.0,
+       "const_share_unique": 1.0
+      },
+      "axiom": {
+       "references": 10,
+       "constants": 1,
+       "ref_share_unique": 0.0,
+       "const_share_unique": 0.0
+      }
+     }
+    },
+    {
+     "k": 1,
+     "classes_all": 466965,
+     "classes_population": 27415,
+     "ref_share_unique_population": 0.2204,
+     "ref_share_unique_all": 0.1984,
+     "const_share_unique_population": 0.571,
+     "by_role": {
+      "instance": {
+       "references": 1774171,
+       "constants": 9641,
+       "ref_share_unique": 0.1845,
+       "const_share_unique": 0.448
+      },
+      "definition": {
+       "references": 609682,
+       "constants": 23110,
+       "ref_share_unique": 0.3337,
+       "const_share_unique": 0.625
+      },
+      "inductive": {
+       "references": 463400,
+       "constants": 1463,
+       "ref_share_unique": 0.0908,
+       "const_share_unique": 0.3459
+      },
+      "projection": {
+       "references": 403958,
+       "constants": 1794,
+       "ref_share_unique": 0.4843,
+       "const_share_unique": 0.5652
+      },
+      "class": {
+       "references": 378803,
+       "constants": 1781,
+       "ref_share_unique": 0.0626,
+       "const_share_unique": 0.2117
+      },
+      "premise": {
+       "references": 10915,
+       "constants": 3315,
+       "ref_share_unique": 0.7199,
+       "const_share_unique": 0.8389
+      },
+      "constructor": {
+       "references": 16040,
+       "constants": 558,
+       "ref_share_unique": 0.3582,
+       "const_share_unique": 0.6075
+      },
+      "recursor": {
+       "references": 238,
+       "constants": 17,
+       "ref_share_unique": 1.0,
+       "const_share_unique": 1.0
+      },
+      "quot": {
+       "references": 193,
+       "constants": 3,
+       "ref_share_unique": 1.0,
+       "const_share_unique": 1.0
+      },
+      "axiom": {
+       "references": 10,
+       "constants": 1,
+       "ref_share_unique": 0.0,
+       "const_share_unique": 0.0
+      }
+     }
+    },
+    {
+     "k": 2,
+     "classes_all": 467056,
+     "classes_population": 27425,
+     "ref_share_unique_population": 0.2205,
+     "ref_share_unique_all": 0.1985,
+     "const_share_unique_population": 0.5713,
+     "by_role": {
+      "instance": {
+       "references": 1774171,
+       "constants": 9641,
+       "ref_share_unique": 0.1846,
+       "const_share_unique": 0.4486
+      },
+      "definition": {
+       "references": 609682,
+       "constants": 23110,
+       "ref_share_unique": 0.3337,
+       "const_share_unique": 0.6251
+      },
+      "inductive": {
+       "references": 463400,
+       "constants": 1463,
+       "ref_share_unique": 0.0908,
+       "const_share_unique": 0.3479
+      },
+      "projection": {
+       "references": 403958,
+       "constants": 1794,
+       "ref_share_unique": 0.4843,
+       "const_share_unique": 0.5652
+      },
+      "class": {
+       "references": 378803,
+       "constants": 1781,
+       "ref_share_unique": 0.0626,
+       "const_share_unique": 0.2117
+      },
+      "premise": {
+       "references": 10915,
+       "constants": 3315,
+       "ref_share_unique": 0.72,
+       "const_share_unique": 0.8392
+      },
+      "constructor": {
+       "references": 16040,
+       "constants": 558,
+       "ref_share_unique": 0.3582,
+       "const_share_unique": 0.6075
+      },
+      "recursor": {
+       "references": 238,
+       "constants": 17,
+       "ref_share_unique": 1.0,
+       "const_share_unique": 1.0
+      },
+      "quot": {
+       "references": 193,
+       "constants": 3,
+       "ref_share_unique": 1.0,
+       "const_share_unique": 1.0
+      },
+      "axiom": {
+       "references": 10,
+       "constants": 1,
+       "ref_share_unique": 0.0,
+       "const_share_unique": 0.0
+      }
+     }
+    },
+    {
+     "k": 3,
+     "classes_all": 467056,
+     "classes_population": 27425,
+     "ref_share_unique_population": 0.2205,
+     "ref_share_unique_all": 0.1985,
+     "const_share_unique_population": 0.5713,
+     "by_role": {
+      "instance": {
+       "references": 1774171,
+       "constants": 9641,
+       "ref_share_unique": 0.1846,
+       "const_share_unique": 0.4486
+      },
+      "definition": {
+       "references": 609682,
+       "constants": 23110,
+       "ref_share_unique": 0.3337,
+       "const_share_unique": 0.6251
+      },
+      "inductive": {
+       "references": 463400,
+       "constants": 1463,
+       "ref_share_unique": 0.0908,
+       "const_share_unique": 0.3479
+      },
+      "projection": {
+       "references": 403958,
+       "constants": 1794,
+       "ref_share_unique": 0.4843,
+       "const_share_unique": 0.5652
+      },
+      "class": {
+       "references": 378803,
+       "constants": 1781,
+       "ref_share_unique": 0.0626,
+       "const_share_unique": 0.2117
+      },
+      "premise": {
+       "references": 10915,
+       "constants": 3315,
+       "ref_share_unique": 0.72,
+       "const_share_unique": 0.8392
+      },
+      "constructor": {
+       "references": 16040,
+       "constants": 558,
+       "ref_share_unique": 0.3582,
+       "const_share_unique": 0.6075
+      },
+      "recursor": {
+       "references": 238,
+       "constants": 17,
+       "ref_share_unique": 1.0,
+       "const_share_unique": 1.0
+      },
+      "quot": {
+       "references": 193,
+       "constants": 3,
+       "ref_share_unique": 1.0,
+       "const_share_unique": 1.0
+      },
+      "axiom": {
+       "references": 10,
+       "constants": 1,
+       "ref_share_unique": 0.0,
+       "const_share_unique": 0.0
+      }
+     }
+    },
+    {
+     "k": 4,
+     "classes_all": 467056,
+     "classes_population": 27425,
+     "ref_share_unique_population": 0.2205,
+     "ref_share_unique_all": 0.1985,
+     "const_share_unique_population": 0.5713,
+     "by_role": {
+      "instance": {
+       "references": 1774171,
+       "constants": 9641,
+       "ref_share_unique": 0.1846,
+       "const_share_unique": 0.4486
+      },
+      "definition": {
+       "references": 609682,
+       "constants": 23110,
+       "ref_share_unique": 0.3337,
+       "const_share_unique": 0.6251
+      },
+      "inductive": {
+       "references": 463400,
+       "constants": 1463,
+       "ref_share_unique": 0.0908,
+       "const_share_unique": 0.3479
+      },
+      "projection": {
+       "references": 403958,
+       "constants": 1794,
+       "ref_share_unique": 0.4843,
+       "const_share_unique": 0.5652
+      },
+      "class": {
+       "references": 378803,
+       "constants": 1781,
+       "ref_share_unique": 0.0626,
+       "const_share_unique": 0.2117
+      },
+      "premise": {
+       "references": 10915,
+       "constants": 3315,
+       "ref_share_unique": 0.72,
+       "const_share_unique": 0.8392
+      },
+      "constructor": {
+       "references": 16040,
+       "constants": 558,
+       "ref_share_unique": 0.3582,
+       "const_share_unique": 0.6075
+      },
+      "recursor": {
+       "references": 238,
+       "constants": 17,
+       "ref_share_unique": 1.0,
+       "const_share_unique": 1.0
+      },
+      "quot": {
+       "references": 193,
+       "constants": 3,
+       "ref_share_unique": 1.0,
+       "const_share_unique": 1.0
+      },
+      "axiom": {
+       "references": 10,
+       "constants": 1,
+       "ref_share_unique": 0.0,
+       "const_share_unique": 0.0
+      }
+     }
+    }
+   ]
+  },
+  "Vcp": {
+   "classes": [
+    "ctor",
+    "proj"
+   ],
+   "rounds": [
+    {
+     "k": 0,
+     "classes_all": 456330,
+     "classes_population": 26528,
+     "ref_share_unique_population": 0.2036,
+     "ref_share_unique_all": 0.1793,
+     "const_share_unique_population": 0.5504,
+     "by_role": {
+      "instance": {
+       "references": 1774171,
+       "constants": 9641,
+       "ref_share_unique": 0.1705,
+       "const_share_unique": 0.4139
+      },
+      "definition": {
+       "references": 609682,
+       "constants": 23110,
+       "ref_share_unique": 0.3172,
+       "const_share_unique": 0.6084
+      },
+      "inductive": {
+       "references": 463400,
+       "constants": 1463,
+       "ref_share_unique": 0.0902,
+       "const_share_unique": 0.3356
+      },
+      "projection": {
+       "references": 403958,
+       "constants": 1794,
+       "ref_share_unique": 0.4353,
+       "const_share_unique": 0.534
+      },
+      "class": {
+       "references": 378803,
+       "constants": 1781,
+       "ref_share_unique": 0.0492,
+       "const_share_unique": 0.1948
+      },
+      "premise": {
+       "references": 10915,
+       "constants": 3315,
+       "ref_share_unique": 0.6946,
+       "const_share_unique": 0.8281
+      },
+      "constructor": {
+       "references": 16040,
+       "constants": 558,
+       "ref_share_unique": 0.2786,
+       "const_share_unique": 0.5914
+      },
+      "recursor": {
+       "references": 238,
+       "constants": 17,
+       "ref_share_unique": 1.0,
+       "const_share_unique": 1.0
+      },
+      "quot": {
+       "references": 193,
+       "constants": 3,
+       "ref_share_unique": 1.0,
+       "const_share_unique": 1.0
+      },
+      "axiom": {
+       "references": 10,
+       "constants": 1,
+       "ref_share_unique": 0.0,
+       "const_share_unique": 0.0
+      }
+     }
+    },
+    {
+     "k": 1,
+     "classes_all": 470111,
+     "classes_population": 29105,
+     "ref_share_unique_population": 0.3998,
+     "ref_share_unique_all": 0.3736,
+     "const_share_unique_population": 0.613,
+     "by_role": {
+      "instance": {
+       "references": 1774171,
+       "constants": 9641,
+       "ref_share_unique": 0.1845,
+       "const_share_unique": 0.448
+      },
+      "definition": {
+       "references": 609682,
+       "constants": 23110,
+       "ref_share_unique": 0.3499,
+       "const_share_unique": 0.6285
+      },
+      "inductive": {
+       "references": 463400,
+       "constants": 1463,
+       "ref_share_unique": 0.9099,
+       "const_share_unique": 0.8558
+      },
+      "projection": {
+       "references": 403958,
+       "constants": 1794,
+       "ref_share_unique": 0.5185,
+       "const_share_unique": 0.5658
+      },
+      "class": {
+       "references": 378803,
+       "constants": 1781,
+       "ref_share_unique": 0.73,
+       "const_share_unique": 0.7305
+      },
+      "premise": {
+       "references": 10915,
+       "constants": 3315,
+       "ref_share_unique": 0.7199,
+       "const_share_unique": 0.8389
+      },
+      "constructor": {
+       "references": 16040,
+       "constants": 558,
+       "ref_share_unique": 0.3582,
+       "const_share_unique": 0.6075
+      },
+      "recursor": {
+       "references": 238,
+       "constants": 17,
+       "ref_share_unique": 1.0,
+       "const_share_unique": 1.0
+      },
+      "quot": {
+       "references": 193,
+       "constants": 3,
+       "ref_share_unique": 1.0,
+       "const_share_unique": 1.0
+      },
+      "axiom": {
+       "references": 10,
+       "constants": 1,
+       "ref_share_unique": 0.0,
+       "const_share_unique": 0.0
+      }
+     }
+    },
+    {
+     "k": 2,
+     "classes_all": 545104,
+     "classes_population": 34651,
+     "ref_share_unique_population": 0.7191,
+     "ref_share_unique_all": 0.6932,
+     "const_share_unique_population": 0.7598,
+     "by_role": {
+      "instance": {
+       "references": 1774171,
+       "constants": 9641,
+       "ref_share_unique": 0.7544,
+       "const_share_unique": 0.7785
+      },
+      "definition": {
+       "references": 609682,
+       "constants": 23110,
+       "ref_share_unique": 0.5295,
+       "const_share_unique": 0.7277
+      },
+      "inductive": {
+       "references": 463400,
+       "constants": 1463,
+       "ref_share_unique": 0.9238,
+       "const_share_unique": 0.877
+      },
+      "projection": {
+       "references": 403958,
+       "constants": 1794,
+       "ref_share_unique": 0.597,
+       "const_share_unique": 0.7793
+      },
+      "class": {
+       "references": 378803,
+       "constants": 1781,
+       "ref_share_unique": 0.744,
+       "const_share_unique": 0.7518
+      },
+      "premise": {
+       "references": 10915,
+       "constants": 3315,
+       "ref_share_unique": 0.7914,
+       "const_share_unique": 0.8709
+      },
+      "constructor": {
+       "references": 16040,
+       "constants": 558,
+       "ref_share_unique": 0.5344,
+       "const_share_unique": 0.7545
+      },
+      "recursor": {
+       "references": 238,
+       "constants": 17,
+       "ref_share_unique": 1.0,
+       "const_share_unique": 1.0
+      },
+      "quot": {
+       "references": 193,
+       "constants": 3,
+       "ref_share_unique": 1.0,
+       "const_share_unique": 1.0
+      },
+      "axiom": {
+       "references": 10,
+       "constants": 1,
+       "ref_share_unique": 0.0,
+       "const_share_unique": 0.0
+      }
+     }
+    },
+    {
+     "k": 3,
+     "classes_all": 550471,
+     "classes_population": 34845,
+     "ref_share_unique_population": 0.7363,
+     "ref_share_unique_all": 0.7138,
+     "const_share_unique_population": 0.7672,
+     "by_role": {
+      "instance": {
+       "references": 1774171,
+       "constants": 9641,
+       "ref_share_unique": 0.7549,
+       "const_share_unique": 0.7846
+      },
+      "definition": {
+       "references": 609682,
+       "constants": 23110,
+       "ref_share_unique": 0.53,
+       "const_share_unique": 0.7293
+      },
+      "inductive": {
+       "references": 463400,
+       "constants": 1463,
+       "ref_share_unique": 0.941,
+       "const_share_unique": 0.9289
+      },
+      "projection": {
+       "references": 403958,
+       "constants": 1794,
+       "ref_share_unique": 0.5971,
+       "const_share_unique": 0.7821
+      },
+      "class": {
+       "references": 378803,
+       "constants": 1781,
+       "ref_share_unique": 0.8857,
+       "const_share_unique": 0.8175
+      },
+      "premise": {
+       "references": 10915,
+       "constants": 3315,
+       "ref_share_unique": 0.7944,
+       "const_share_unique": 0.8751
+      },
+      "constructor": {
+       "references": 16040,
+       "constants": 558,
+       "ref_share_unique": 0.5344,
+       "const_share_unique": 0.7545
+      },
+      "recursor": {
+       "references": 238,
+       "constants": 17,
+       "ref_share_unique": 1.0,
+       "const_share_unique": 1.0
+      },
+      "quot": {
+       "references": 193,
+       "constants": 3,
+       "ref_share_unique": 1.0,
+       "const_share_unique": 1.0
+      },
+      "axiom": {
+       "references": 10,
+       "constants": 1,
+       "ref_share_unique": 0.0,
+       "const_share_unique": 0.0
+      }
+     }
+    },
+    {
+     "k": 4,
+     "classes_all": 561175,
+     "classes_population": 35197,
+     "ref_share_unique_population": 0.7726,
+     "ref_share_unique_all": 0.7494,
+     "const_share_unique_population": 0.7803,
+     "by_role": {
+      "instance": {
+       "references": 1774171,
+       "constants": 9641,
+       "ref_share_unique": 0.8131,
+       "const_share_unique": 0.8188
+      },
+      "definition": {
+       "references": 609682,
+       "constants": 23110,
+       "ref_share_unique": 0.5457,
+       "const_share_unique": 0.7357
+      },
+      "inductive": {
+       "references": 463400,
+       "constants": 1463,
+       "ref_share_unique": 0.9411,
+       "const_share_unique": 0.933
+      },
+      "projection": {
+       "references": 403958,
+       "constants": 1794,
+       "ref_share_unique": 0.6051,
+       "const_share_unique": 0.8071
+      },
+      "class": {
+       "references": 378803,
+       "constants": 1781,
+       "ref_share_unique": 0.9296,
+       "const_share_unique": 0.8243
+      },
+      "premise": {
+       "references": 10915,
+       "constants": 3315,
+       "ref_share_unique": 0.7954,
+       "const_share_unique": 0.8763
+      },
+      "constructor": {
+       "references": 16040,
+       "constants": 558,
+       "ref_share_unique": 0.5471,
+       "const_share_unique": 0.7599
+      },
+      "recursor": {
+       "references": 238,
+       "constants": 17,
+       "ref_share_unique": 1.0,
+       "const_share_unique": 1.0
+      },
+      "quot": {
+       "references": 193,
+       "constants": 3,
+       "ref_share_unique": 1.0,
+       "const_share_unique": 1.0
+      },
+      "axiom": {
+       "references": 10,
+       "constants": 1,
+       "ref_share_unique": 0.0,
+       "const_share_unique": 0.0
+      }
+     }
+    }
+   ]
+  },
+  "Vfwd": {
+   "classes": [
+    "ctor",
+    "proj",
+    "eq"
+   ],
+   "rounds": [
+    {
+     "k": 0,
+     "classes_all": 456330,
+     "classes_population": 26528,
+     "ref_share_unique_population": 0.2036,
+     "ref_share_unique_all": 0.1793,
+     "const_share_unique_population": 0.5504,
+     "by_role": {
+      "instance": {
+       "references": 1774171,
+       "constants": 9641,
+       "ref_share_unique": 0.1705,
+       "const_share_unique": 0.4139
+      },
+      "definition": {
+       "references": 609682,
+       "constants": 23110,
+       "ref_share_unique": 0.3172,
+       "const_share_unique": 0.6084
+      },
+      "inductive": {
+       "references": 463400,
+       "constants": 1463,
+       "ref_share_unique": 0.0902,
+       "const_share_unique": 0.3356
+      },
+      "projection": {
+       "references": 403958,
+       "constants": 1794,
+       "ref_share_unique": 0.4353,
+       "const_share_unique": 0.534
+      },
+      "class": {
+       "references": 378803,
+       "constants": 1781,
+       "ref_share_unique": 0.0492,
+       "const_share_unique": 0.1948
+      },
+      "premise": {
+       "references": 10915,
+       "constants": 3315,
+       "ref_share_unique": 0.6946,
+       "const_share_unique": 0.8281
+      },
+      "constructor": {
+       "references": 16040,
+       "constants": 558,
+       "ref_share_unique": 0.2786,
+       "const_share_unique": 0.5914
+      },
+      "recursor": {
+       "references": 238,
+       "constants": 17,
+       "ref_share_unique": 1.0,
+       "const_share_unique": 1.0
+      },
+      "quot": {
+       "references": 193,
+       "constants": 3,
+       "ref_share_unique": 1.0,
+       "const_share_unique": 1.0
+      },
+      "axiom": {
+       "references": 10,
+       "constants": 1,
+       "ref_share_unique": 0.0,
+       "const_share_unique": 0.0
+      }
+     }
+    },
+    {
+     "k": 1,
+     "classes_all": 475018,
+     "classes_population": 31587,
+     "ref_share_unique_population": 0.4513,
+     "ref_share_unique_all": 0.4297,
+     "const_share_unique_population": 0.682,
+     "by_role": {
+      "instance": {
+       "references": 1774171,
+       "constants": 9641,
+       "ref_share_unique": 0.1937,
+       "const_share_unique": 0.4782
+      },
+      "definition": {
+       "references": 609682,
+       "constants": 23110,
+       "ref_share_unique": 0.5809,
+       "const_share_unique": 0.7393
+      },
+      "inductive": {
+       "references": 463400,
+       "constants": 1463,
+       "ref_share_unique": 0.9099,
+       "const_share_unique": 0.8558
+      },
+      "projection": {
+       "references": 403958,
+       "constants": 1794,
+       "ref_share_unique": 0.5935,
+       "const_share_unique": 0.5725
+      },
+      "class": {
+       "references": 378803,
+       "constants": 1781,
+       "ref_share_unique": 0.73,
+       "const_share_unique": 0.731
+      },
+      "premise": {
+       "references": 10915,
+       "constants": 3315,
+       "ref_share_unique": 0.7199,
+       "const_share_unique": 0.8389
+      },
+      "constructor": {
+       "references": 16040,
+       "constants": 558,
+       "ref_share_unique": 0.4072,
+       "const_share_unique": 0.629
+      },
+      "recursor": {
+       "references": 238,
+       "constants": 17,
+       "ref_share_unique": 1.0,
+       "const_share_unique": 1.0
+      },
+      "quot": {
+       "references": 193,
+       "constants": 3,
+       "ref_share_unique": 1.0,
+       "const_share_unique": 1.0
+      },
+      "axiom": {
+       "references": 10,
+       "constants": 1,
+       "ref_share_unique": 0.0,
+       "const_share_unique": 0.0
+      }
+     }
+    },
+    {
+     "k": 2,
+     "classes_all": 563724,
+     "classes_population": 36184,
+     "ref_share_unique_population": 0.7574,
+     "ref_share_unique_all": 0.7339,
+     "const_share_unique_population": 0.812,
+     "by_role": {
+      "instance": {
+       "references": 1774171,
+       "constants": 9641,
+       "ref_share_unique": 0.7633,
+       "const_share_unique": 0.798
+      },
+      "definition": {
+       "references": 609682,
+       "constants": 23110,
+       "ref_share_unique": 0.6835,
+       "const_share_unique": 0.8091
+      },
+      "inductive": {
+       "references": 463400,
+       "constants": 1463,
+       "ref_share_unique": 0.9238,
+       "const_share_unique": 0.877
+      },
+      "projection": {
+       "references": 403958,
+       "constants": 1794,
+       "ref_share_unique": 0.6693,
+       "const_share_unique": 0.7848
+      },
+      "class": {
+       "references": 378803,
+       "constants": 1781,
+       "ref_share_unique": 0.7461,
+       "const_share_unique": 0.7529
+      },
+      "premise": {
+       "references": 10915,
+       "constants": 3315,
+       "ref_share_unique": 0.8095,
+       "const_share_unique": 0.8965
+      },
+      "constructor": {
+       "references": 16040,
+       "constants": 558,
+       "ref_share_unique": 0.553,
+       "const_share_unique": 0.7742
+      },
+      "recursor": {
+       "references": 238,
+       "constants": 17,
+       "ref_share_unique": 1.0,
+       "const_share_unique": 1.0
+      },
+      "quot": {
+       "references": 193,
+       "constants": 3,
+       "ref_share_unique": 1.0,
+       "const_share_unique": 1.0
+      },
+      "axiom": {
+       "references": 10,
+       "constants": 1,
+       "ref_share_unique": 0.0,
+       "const_share_unique": 0.0
+      }
+     }
+    },
+    {
+     "k": 3,
+     "classes_all": 568737,
+     "classes_population": 36556,
+     "ref_share_unique_population": 0.7953,
+     "ref_share_unique_all": 0.7737,
+     "const_share_unique_population": 0.8266,
+     "by_role": {
+      "instance": {
+       "references": 1774171,
+       "constants": 9641,
+       "ref_share_unique": 0.7902,
+       "const_share_unique": 0.8082
+      },
+      "definition": {
+       "references": 609682,
+       "constants": 23110,
+       "ref_share_unique": 0.721,
+       "const_share_unique": 0.819
+      },
+      "inductive": {
+       "references": 463400,
+       "constants": 1463,
+       "ref_share_unique": 0.9461,
+       "const_share_unique": 0.9433
+      },
+      "projection": {
+       "references": 403958,
+       "constants": 1794,
+       "ref_share_unique": 0.6695,
+       "const_share_unique": 0.7876
+      },
+      "class": {
+       "references": 378803,
+       "constants": 1781,
+       "ref_share_unique": 0.8984,
+       "const_share_unique": 0.8467
+      },
+      "premise": {
+       "references": 10915,
+       "constants": 3315,
+       "ref_share_unique": 0.8122,
+       "const_share_unique": 0.9002
+      },
+      "constructor": {
+       "references": 16040,
+       "constants": 558,
+       "ref_share_unique": 0.553,
+       "const_share_unique": 0.7742
+      },
+      "recursor": {
+       "references": 238,
+       "constants": 17,
+       "ref_share_unique": 1.0,
+       "const_share_unique": 1.0
+      },
+      "quot": {
+       "references": 193,
+       "constants": 3,
+       "ref_share_unique": 1.0,
+       "const_share_unique": 1.0
+      },
+      "axiom": {
+       "references": 10,
+       "constants": 1,
+       "ref_share_unique": 0.0,
+       "const_share_unique": 0.0
+      }
+     }
+    },
+    {
+     "k": 4,
+     "classes_all": 581944,
+     "classes_population": 36928,
+     "ref_share_unique_population": 0.8303,
+     "ref_share_unique_all": 0.8086,
+     "const_share_unique_population": 0.8409,
+     "by_role": {
+      "instance": {
+       "references": 1774171,
+       "constants": 9641,
+       "ref_share_unique": 0.8488,
+       "const_share_unique": 0.85
+      },
+      "definition": {
+       "references": 609682,
+       "constants": 23110,
+       "ref_share_unique": 0.7274,
+       "const_share_unique": 0.8241
+      },
+      "inductive": {
+       "references": 463400,
+       "constants": 1463,
+       "ref_share_unique": 0.9461,
+       "const_share_unique": 0.9446
+      },
+      "projection": {
+       "references": 403958,
+       "constants": 1794,
+       "ref_share_unique": 0.6777,
+       "const_share_unique": 0.8166
+      },
+      "class": {
+       "references": 378803,
+       "constants": 1781,
+       "ref_share_unique": 0.9424,
+       "const_share_unique": 0.8546
+      },
+      "premise": {
+       "references": 10915,
+       "constants": 3315,
+       "ref_share_unique": 0.8132,
+       "const_share_unique": 0.9014
+      },
+      "constructor": {
+       "references": 16040,
+       "constants": 558,
+       "ref_share_unique": 0.5531,
+       "const_share_unique": 0.7778
+      },
+      "recursor": {
+       "references": 238,
+       "constants": 17,
+       "ref_share_unique": 1.0,
+       "const_share_unique": 1.0
+      },
+      "quot": {
+       "references": 193,
+       "constants": 3,
+       "ref_share_unique": 1.0,
+       "const_share_unique": 1.0
+      },
+      "axiom": {
+       "references": 10,
+       "constants": 1,
+       "ref_share_unique": 0.0,
+       "const_share_unique": 0.0
+      }
+     }
+    }
+   ]
+  },
+  "V1": {
+   "classes": [
+    "ctor",
+    "proj",
+    "inst"
+   ],
+   "rounds": [
+    {
+     "k": 0,
+     "classes_all": 456330,
+     "classes_population": 26528,
+     "ref_share_unique_population": 0.2036,
+     "ref_share_unique_all": 0.1793,
+     "const_share_unique_population": 0.5504,
+     "by_role": {
+      "instance": {
+       "references": 1774171,
+       "constants": 9641,
+       "ref_share_unique": 0.1705,
+       "const_share_unique": 0.4139
+      },
+      "definition": {
+       "references": 609682,
+       "constants": 23110,
+       "ref_share_unique": 0.3172,
+       "const_share_unique": 0.6084
+      },
+      "inductive": {
+       "references": 463400,
+       "constants": 1463,
+       "ref_share_unique": 0.0902,
+       "const_share_unique": 0.3356
+      },
+      "projection": {
+       "references": 403958,
+       "constants": 1794,
+       "ref_share_unique": 0.4353,
+       "const_share_unique": 0.534
+      },
+      "class": {
+       "references": 378803,
+       "constants": 1781,
+       "ref_share_unique": 0.0492,
+       "const_share_unique": 0.1948
+      },
+      "premise": {
+       "references": 10915,
+       "constants": 3315,
+       "ref_share_unique": 0.6946,
+       "const_share_unique": 0.8281
+      },
+      "constructor": {
+       "references": 16040,
+       "constants": 558,
+       "ref_share_unique": 0.2786,
+       "const_share_unique": 0.5914
+      },
+      "recursor": {
+       "references": 238,
+       "constants": 17,
+       "ref_share_unique": 1.0,
+       "const_share_unique": 1.0
+      },
+      "quot": {
+       "references": 193,
+       "constants": 3,
+       "ref_share_unique": 1.0,
+       "const_share_unique": 1.0
+      },
+      "axiom": {
+       "references": 10,
+       "constants": 1,
+       "ref_share_unique": 0.0,
+       "const_share_unique": 0.0
+      }
+     }
+    },
+    {
+     "k": 1,
+     "classes_all": 476214,
+     "classes_population": 33224,
+     "ref_share_unique_population": 0.947,
+     "ref_share_unique_all": 0.9408,
+     "const_share_unique_population": 0.7303,
+     "by_role": {
+      "instance": {
+       "references": 1774171,
+       "constants": 9641,
+       "ref_share_unique": 0.9588,
+       "const_share_unique": 0.6986
+      },
+      "definition": {
+       "references": 609682,
+       "constants": 23110,
+       "ref_share_unique": 0.8364,
+       "const_share_unique": 0.6968
+      },
+      "inductive": {
+       "references": 463400,
+       "constants": 1463,
+       "ref_share_unique": 0.9963,
+       "const_share_unique": 0.9542
+      },
+      "projection": {
+       "references": 403958,
+       "constants": 1794,
+       "ref_share_unique": 0.9662,
+       "const_share_unique": 0.7146
+      },
+      "class": {
+       "references": 378803,
+       "constants": 1781,
+       "ref_share_unique": 0.9989,
+       "const_share_unique": 0.9708
+      },
+      "premise": {
+       "references": 10915,
+       "constants": 3315,
+       "ref_share_unique": 0.7689,
+       "const_share_unique": 0.8474
+      },
+      "constructor": {
+       "references": 16040,
+       "constants": 558,
+       "ref_share_unique": 0.8236,
+       "const_share_unique": 0.6595
+      },
+      "recursor": {
+       "references": 238,
+       "constants": 17,
+       "ref_share_unique": 1.0,
+       "const_share_unique": 1.0
+      },
+      "quot": {
+       "references": 193,
+       "constants": 3,
+       "ref_share_unique": 1.0,
+       "const_share_unique": 1.0
+      },
+      "axiom": {
+       "references": 10,
+       "constants": 1,
+       "ref_share_unique": 0.0,
+       "const_share_unique": 0.0
+      }
+     }
+    },
+    {
+     "k": 2,
+     "classes_all": 595757,
+     "classes_population": 38026,
+     "ref_share_unique_population": 0.9827,
+     "ref_share_unique_all": 0.9775,
+     "const_share_unique_population": 0.8828,
+     "by_role": {
+      "instance": {
+       "references": 1774171,
+       "constants": 9641,
+       "ref_share_unique": 0.9997,
+       "const_share_unique": 0.9939
+      },
+      "definition": {
+       "references": 609682,
+       "constants": 23110,
+       "ref_share_unique": 0.9077,
+       "const_share_unique": 0.8155
+      },
+      "inductive": {
+       "references": 463400,
+       "constants": 1463,
+       "ref_share_unique": 0.9989,
+       "const_share_unique": 0.9795
+      },
+      "projection": {
+       "references": 403958,
+       "constants": 1794,
+       "ref_share_unique": 0.9907,
+       "const_share_unique": 0.9125
+      },
+      "class": {
+       "references": 378803,
+       "constants": 1781,
+       "ref_share_unique": 0.9995,
+       "const_share_unique": 0.9809
+      },
+      "premise": {
+       "references": 10915,
+       "constants": 3315,
+       "ref_share_unique": 0.8595,
+       "const_share_unique": 0.9213
+      },
+      "constructor": {
+       "references": 16040,
+       "constants": 558,
+       "ref_share_unique": 0.9701,
+       "const_share_unique": 0.8566
+      },
+      "recursor": {
+       "references": 238,
+       "constants": 17,
+       "ref_share_unique": 1.0,
+       "const_share_unique": 1.0
+      },
+      "quot": {
+       "references": 193,
+       "constants": 3,
+       "ref_share_unique": 1.0,
+       "const_share_unique": 1.0
+      },
+      "axiom": {
+       "references": 10,
+       "constants": 1,
+       "ref_share_unique": 0.0,
+       "const_share_unique": 0.0
+      }
+     }
+    },
+    {
+     "k": 3,
+     "classes_all": 598371,
+     "classes_population": 38095,
+     "ref_share_unique_population": 0.9832,
+     "ref_share_unique_all": 0.9781,
+     "const_share_unique_population": 0.8858,
+     "by_role": {
+      "instance": {
+       "references": 1774171,
+       "constants": 9641,
+       "ref_share_unique": 0.9997,
+       "const_share_unique": 0.9955
+      },
+      "definition": {
+       "references": 609682,
+       "constants": 23110,
+       "ref_share_unique": 0.9098,
+       "const_share_unique": 0.8181
+      },
+      "inductive": {
+       "references": 463400,
+       "constants": 1463,
+       "ref_share_unique": 0.9998,
+       "const_share_unique": 0.9932
+      },
+      "projection": {
+       "references": 403958,
+       "constants": 1794,
+       "ref_share_unique": 0.9909,
+       "const_share_unique": 0.9147
+      },
+      "class": {
+       "references": 378803,
+       "constants": 1781,
+       "ref_share_unique": 0.9999,
+       "const_share_unique": 0.9944
+      },
+      "premise": {
+       "references": 10915,
+       "constants": 3315,
+       "ref_share_unique": 0.8595,
+       "const_share_unique": 0.9213
+      },
+      "constructor": {
+       "references": 16040,
+       "constants": 558,
+       "ref_share_unique": 0.9701,
+       "const_share_unique": 0.8566
+      },
+      "recursor": {
+       "references": 238,
+       "constants": 17,
+       "ref_share_unique": 1.0,
+       "const_share_unique": 1.0
+      },
+      "quot": {
+       "references": 193,
+       "constants": 3,
+       "ref_share_unique": 1.0,
+       "const_share_unique": 1.0
+      },
+      "axiom": {
+       "references": 10,
+       "constants": 1,
+       "ref_share_unique": 0.0,
+       "const_share_unique": 0.0
+      }
+     }
+    },
+    {
+     "k": 4,
+     "classes_all": 602945,
+     "classes_population": 38107,
+     "ref_share_unique_population": 0.9833,
+     "ref_share_unique_all": 0.9782,
+     "const_share_unique_population": 0.8864,
+     "by_role": {
+      "instance": {
+       "references": 1774171,
+       "constants": 9641,
+       "ref_share_unique": 0.9997,
+       "const_share_unique": 0.9957
+      },
+      "definition": {
+       "references": 609682,
+       "constants": 23110,
+       "ref_share_unique": 0.91,
+       "const_share_unique": 0.8189
+      },
+      "inductive": {
+       "references": 463400,
+       "constants": 1463,
+       "ref_share_unique": 0.9998,
+       "const_share_unique": 0.9932
+      },
+      "projection": {
+       "references": 403958,
+       "constants": 1794,
+       "ref_share_unique": 0.9914,
+       "const_share_unique": 0.9169
+      },
+      "class": {
+       "references": 378803,
+       "constants": 1781,
+       "ref_share_unique": 0.9999,
+       "const_share_unique": 0.9944
+      },
+      "premise": {
+       "references": 10915,
+       "constants": 3315,
+       "ref_share_unique": 0.8595,
+       "const_share_unique": 0.9213
+      },
+      "constructor": {
+       "references": 16040,
+       "constants": 558,
+       "ref_share_unique": 0.9701,
+       "const_share_unique": 0.8566
+      },
+      "recursor": {
+       "references": 238,
+       "constants": 17,
+       "ref_share_unique": 1.0,
+       "const_share_unique": 1.0
+      },
+      "quot": {
+       "references": 193,
+       "constants": 3,
+       "ref_share_unique": 1.0,
+       "const_share_unique": 1.0
+      },
+      "axiom": {
+       "references": 10,
+       "constants": 1,
+       "ref_share_unique": 0.0,
+       "const_share_unique": 0.0
+      }
+     }
+    }
+   ]
+  },
+  "V2eq": {
+   "classes": [
+    "ctor",
+    "proj",
+    "inst",
+    "eq",
+    "prem"
+   ],
+   "rounds": [
+    {
+     "k": 0,
+     "classes_all": 456330,
+     "classes_population": 26528,
+     "ref_share_unique_population": 0.2036,
+     "ref_share_unique_all": 0.1793,
+     "const_share_unique_population": 0.5504,
+     "by_role": {
+      "instance": {
+       "references": 1774171,
+       "constants": 9641,
+       "ref_share_unique": 0.1705,
+       "const_share_unique": 0.4139
+      },
+      "definition": {
+       "references": 609682,
+       "constants": 23110,
+       "ref_share_unique": 0.3172,
+       "const_share_unique": 0.6084
+      },
+      "inductive": {
+       "references": 463400,
+       "constants": 1463,
+       "ref_share_unique": 0.0902,
+       "const_share_unique": 0.3356
+      },
+      "projection": {
+       "references": 403958,
+       "constants": 1794,
+       "ref_share_unique": 0.4353,
+       "const_share_unique": 0.534
+      },
+      "class": {
+       "references": 378803,
+       "constants": 1781,
+       "ref_share_unique": 0.0492,
+       "const_share_unique": 0.1948
+      },
+      "premise": {
+       "references": 10915,
+       "constants": 3315,
+       "ref_share_unique": 0.6946,
+       "const_share_unique": 0.8281
+      },
+      "constructor": {
+       "references": 16040,
+       "constants": 558,
+       "ref_share_unique": 0.2786,
+       "const_share_unique": 0.5914
+      },
+      "recursor": {
+       "references": 238,
+       "constants": 17,
+       "ref_share_unique": 1.0,
+       "const_share_unique": 1.0
+      },
+      "quot": {
+       "references": 193,
+       "constants": 3,
+       "ref_share_unique": 1.0,
+       "const_share_unique": 1.0
+      },
+      "axiom": {
+       "references": 10,
+       "constants": 1,
+       "ref_share_unique": 0.0,
+       "const_share_unique": 0.0
+      }
+     }
+    },
+    {
+     "k": 1,
+     "classes_all": 498228,
+     "classes_population": 40526,
+     "ref_share_unique_population": 0.9991,
+     "ref_share_unique_all": 0.9985,
+     "const_share_unique_population": 0.9523,
+     "by_role": {
+      "instance": {
+       "references": 1774171,
+       "constants": 9641,
+       "ref_share_unique": 0.9995,
+       "const_share_unique": 0.957
+      },
+      "definition": {
+       "references": 609682,
+       "constants": 23110,
+       "ref_share_unique": 0.9971,
+       "const_share_unique": 0.9403
+      },
+      "inductive": {
+       "references": 463400,
+       "constants": 1463,
+       "ref_share_unique": 0.9999,
+       "const_share_unique": 0.9932
+      },
+      "projection": {
+       "references": 403958,
+       "constants": 1794,
+       "ref_share_unique": 0.9998,
+       "const_share_unique": 0.9732
+      },
+      "class": {
+       "references": 378803,
+       "constants": 1781,
+       "ref_share_unique": 0.9999,
+       "const_share_unique": 0.9933
+      },
+      "premise": {
+       "references": 10915,
+       "constants": 3315,
+       "ref_share_unique": 0.9722,
+       "const_share_unique": 0.9704
+      },
+      "constructor": {
+       "references": 16040,
+       "constants": 558,
+       "ref_share_unique": 0.9979,
+       "const_share_unique": 0.9516
+      },
+      "recursor": {
+       "references": 238,
+       "constants": 17,
+       "ref_share_unique": 1.0,
+       "const_share_unique": 1.0
+      },
+      "quot": {
+       "references": 193,
+       "constants": 3,
+       "ref_share_unique": 1.0,
+       "const_share_unique": 1.0
+      },
+      "axiom": {
+       "references": 10,
+       "constants": 1,
+       "ref_share_unique": 1.0,
+       "const_share_unique": 1.0
+      }
+     }
+    },
+    {
+     "k": 2,
+     "classes_all": 624591,
+     "classes_population": 40952,
+     "ref_share_unique_population": 0.9996,
+     "ref_share_unique_all": 0.9995,
+     "const_share_unique_population": 0.9708,
+     "by_role": {
+      "instance": {
+       "references": 1774171,
+       "constants": 9641,
+       "ref_share_unique": 1.0,
+       "const_share_unique": 0.9996
+      },
+      "definition": {
+       "references": 609682,
+       "constants": 23110,
+       "ref_share_unique": 0.9978,
+       "const_share_unique": 0.9496
+      },
+      "inductive": {
+       "references": 463400,
+       "constants": 1463,
+       "ref_share_unique": 1.0,
+       "const_share_unique": 0.9973
+      },
+      "projection": {
+       "references": 403958,
+       "constants": 1794,
+       "ref_share_unique": 0.9998,
+       "const_share_unique": 0.9877
+      },
+      "class": {
+       "references": 378803,
+       "constants": 1781,
+       "ref_share_unique": 0.9999,
+       "const_share_unique": 0.9955
+      },
+      "premise": {
+       "references": 10915,
+       "constants": 3315,
+       "ref_share_unique": 0.9989,
+       "const_share_unique": 0.9982
+      },
+      "constructor": {
+       "references": 16040,
+       "constants": 558,
+       "ref_share_unique": 0.9993,
+       "const_share_unique": 0.9857
+      },
+      "recursor": {
+       "references": 238,
+       "constants": 17,
+       "ref_share_unique": 1.0,
+       "const_share_unique": 1.0
+      },
+      "quot": {
+       "references": 193,
+       "constants": 3,
+       "ref_share_unique": 1.0,
+       "const_share_unique": 1.0
+      },
+      "axiom": {
+       "references": 10,
+       "constants": 1,
+       "ref_share_unique": 1.0,
+       "const_share_unique": 1.0
+      }
+     }
+    },
+    {
+     "k": 3,
+     "classes_all": 625609,
+     "classes_population": 41065,
+     "ref_share_unique_population": 0.9997,
+     "ref_share_unique_all": 0.9997,
+     "const_share_unique_population": 0.9747,
+     "by_role": {
+      "instance": {
+       "references": 1774171,
+       "constants": 9641,
+       "ref_share_unique": 1.0,
+       "const_share_unique": 1.0
+      },
+      "definition": {
+       "references": 609682,
+       "constants": 23110,
+       "ref_share_unique": 0.9983,
+       "const_share_unique": 0.9554
+      },
+      "inductive": {
+       "references": 463400,
+       "constants": 1463,
+       "ref_share_unique": 1.0,
+       "const_share_unique": 1.0
+      },
+      "projection": {
+       "references": 403958,
+       "constants": 1794,
+       "ref_share_unique": 0.9999,
+       "const_share_unique": 0.99
+      },
+      "class": {
+       "references": 378803,
+       "constants": 1781,
+       "ref_share_unique": 1.0,
+       "const_share_unique": 1.0
+      },
+      "premise": {
+       "references": 10915,
+       "constants": 3315,
+       "ref_share_unique": 0.9993,
+       "const_share_unique": 0.9994
+      },
+      "constructor": {
+       "references": 16040,
+       "constants": 558,
+       "ref_share_unique": 0.9995,
+       "const_share_unique": 0.9928
+      },
+      "recursor": {
+       "references": 238,
+       "constants": 17,
+       "ref_share_unique": 1.0,
+       "const_share_unique": 1.0
+      },
+      "quot": {
+       "references": 193,
+       "constants": 3,
+       "ref_share_unique": 1.0,
+       "const_share_unique": 1.0
+      },
+      "axiom": {
+       "references": 10,
+       "constants": 1,
+       "ref_share_unique": 1.0,
+       "const_share_unique": 1.0
+      }
+     }
+    },
+    {
+     "k": 4,
+     "classes_all": 626863,
+     "classes_population": 41065,
+     "ref_share_unique_population": 0.9997,
+     "ref_share_unique_all": 0.9997,
+     "const_share_unique_population": 0.9747,
+     "by_role": {
+      "instance": {
+       "references": 1774171,
+       "constants": 9641,
+       "ref_share_unique": 1.0,
+       "const_share_unique": 1.0
+      },
+      "definition": {
+       "references": 609682,
+       "constants": 23110,
+       "ref_share_unique": 0.9983,
+       "const_share_unique": 0.9554
+      },
+      "inductive": {
+       "references": 463400,
+       "constants": 1463,
+       "ref_share_unique": 1.0,
+       "const_share_unique": 1.0
+      },
+      "projection": {
+       "references": 403958,
+       "constants": 1794,
+       "ref_share_unique": 0.9999,
+       "const_share_unique": 0.99
+      },
+      "class": {
+       "references": 378803,
+       "constants": 1781,
+       "ref_share_unique": 1.0,
+       "const_share_unique": 1.0
+      },
+      "premise": {
+       "references": 10915,
+       "constants": 3315,
+       "ref_share_unique": 0.9993,
+       "const_share_unique": 0.9994
+      },
+      "constructor": {
+       "references": 16040,
+       "constants": 558,
+       "ref_share_unique": 0.9995,
+       "const_share_unique": 0.9928
+      },
+      "recursor": {
+       "references": 238,
+       "constants": 17,
+       "ref_share_unique": 1.0,
+       "const_share_unique": 1.0
+      },
+      "quot": {
+       "references": 193,
+       "constants": 3,
+       "ref_share_unique": 1.0,
+       "const_share_unique": 1.0
+      },
+      "axiom": {
+       "references": 10,
+       "constants": 1,
+       "ref_share_unique": 1.0,
+       "const_share_unique": 1.0
+      }
+     }
+    }
+   ]
+  },
+  "V2body": {
+   "classes": [
+    "ctor",
+    "proj",
+    "inst",
+    "body",
+    "prem"
+   ],
+   "rounds": [
+    {
+     "k": 0,
+     "classes_all": 456330,
+     "classes_population": 26528,
+     "ref_share_unique_population": 0.2036,
+     "ref_share_unique_all": 0.1793,
+     "const_share_unique_population": 0.5504,
+     "by_role": {
+      "instance": {
+       "references": 1774171,
+       "constants": 9641,
+       "ref_share_unique": 0.1705,
+       "const_share_unique": 0.4139
+      },
+      "definition": {
+       "references": 609682,
+       "constants": 23110,
+       "ref_share_unique": 0.3172,
+       "const_share_unique": 0.6084
+      },
+      "inductive": {
+       "references": 463400,
+       "constants": 1463,
+       "ref_share_unique": 0.0902,
+       "const_share_unique": 0.3356
+      },
+      "projection": {
+       "references": 403958,
+       "constants": 1794,
+       "ref_share_unique": 0.4353,
+       "const_share_unique": 0.534
+      },
+      "class": {
+       "references": 378803,
+       "constants": 1781,
+       "ref_share_unique": 0.0492,
+       "const_share_unique": 0.1948
+      },
+      "premise": {
+       "references": 10915,
+       "constants": 3315,
+       "ref_share_unique": 0.6946,
+       "const_share_unique": 0.8281
+      },
+      "constructor": {
+       "references": 16040,
+       "constants": 558,
+       "ref_share_unique": 0.2786,
+       "const_share_unique": 0.5914
+      },
+      "recursor": {
+       "references": 238,
+       "constants": 17,
+       "ref_share_unique": 1.0,
+       "const_share_unique": 1.0
+      },
+      "quot": {
+       "references": 193,
+       "constants": 3,
+       "ref_share_unique": 1.0,
+       "const_share_unique": 1.0
+      },
+      "axiom": {
+       "references": 10,
+       "constants": 1,
+       "ref_share_unique": 0.0,
+       "const_share_unique": 0.0
+      }
+     }
+    },
+    {
+     "k": 1,
+     "classes_all": 510445,
+     "classes_population": 40652,
+     "ref_share_unique_population": 0.9992,
+     "ref_share_unique_all": 0.9987,
+     "const_share_unique_population": 0.9572,
+     "by_role": {
+      "instance": {
+       "references": 1774171,
+       "constants": 9641,
+       "ref_share_unique": 0.9995,
+       "const_share_unique": 0.9641
+      },
+      "definition": {
+       "references": 609682,
+       "constants": 23110,
+       "ref_share_unique": 0.9975,
+       "const_share_unique": 0.9462
+      },
+      "inductive": {
+       "references": 463400,
+       "constants": 1463,
+       "ref_share_unique": 0.9999,
+       "const_share_unique": 0.9932
+      },
+      "projection": {
+       "references": 403958,
+       "constants": 1794,
+       "ref_share_unique": 0.9998,
+       "const_share_unique": 0.9732
+      },
+      "class": {
+       "references": 378803,
+       "constants": 1781,
+       "ref_share_unique": 0.9999,
+       "const_share_unique": 0.9933
+      },
+      "premise": {
+       "references": 10915,
+       "constants": 3315,
+       "ref_share_unique": 0.9722,
+       "const_share_unique": 0.9704
+      },
+      "constructor": {
+       "references": 16040,
+       "constants": 558,
+       "ref_share_unique": 0.9979,
+       "const_share_unique": 0.9516
+      },
+      "recursor": {
+       "references": 238,
+       "constants": 17,
+       "ref_share_unique": 1.0,
+       "const_share_unique": 1.0
+      },
+      "quot": {
+       "references": 193,
+       "constants": 3,
+       "ref_share_unique": 1.0,
+       "const_share_unique": 1.0
+      },
+      "axiom": {
+       "references": 10,
+       "constants": 1,
+       "ref_share_unique": 1.0,
+       "const_share_unique": 1.0
+      }
+     }
+    },
+    {
+     "k": 2,
+     "classes_all": 630669,
+     "classes_population": 41005,
+     "ref_share_unique_population": 0.9997,
+     "ref_share_unique_all": 0.9996,
+     "const_share_unique_population": 0.973,
+     "by_role": {
+      "instance": {
+       "references": 1774171,
+       "constants": 9641,
+       "ref_share_unique": 1.0,
+       "const_share_unique": 0.9998
+      },
+      "definition": {
+       "references": 609682,
+       "constants": 23110,
+       "ref_share_unique": 0.9982,
+       "const_share_unique": 0.9534
+      },
+      "inductive": {
+       "references": 463400,
+       "constants": 1463,
+       "ref_share_unique": 1.0,
+       "const_share_unique": 0.9973
+      },
+      "projection": {
+       "references": 403958,
+       "constants": 1794,
+       "ref_share_unique": 0.9998,
+       "const_share_unique": 0.9877
+      },
+      "class": {
+       "references": 378803,
+       "constants": 1781,
+       "ref_share_unique": 0.9999,
+       "const_share_unique": 0.9955
+      },
+      "premise": {
+       "references": 10915,
+       "constants": 3315,
+       "ref_share_unique": 0.9989,
+       "const_share_unique": 0.9982
+      },
+      "constructor": {
+       "references": 16040,
+       "constants": 558,
+       "ref_share_unique": 0.9993,
+       "const_share_unique": 0.9857
+      },
+      "recursor": {
+       "references": 238,
+       "constants": 17,
+       "ref_share_unique": 1.0,
+       "const_share_unique": 1.0
+      },
+      "quot": {
+       "references": 193,
+       "constants": 3,
+       "ref_share_unique": 1.0,
+       "const_share_unique": 1.0
+      },
+      "axiom": {
+       "references": 10,
+       "constants": 1,
+       "ref_share_unique": 1.0,
+       "const_share_unique": 1.0
+      }
+     }
+    },
+    {
+     "k": 3,
+     "classes_all": 631752,
+     "classes_population": 41091,
+     "ref_share_unique_population": 0.9997,
+     "ref_share_unique_all": 0.9997,
+     "const_share_unique_population": 0.9756,
+     "by_role": {
+      "instance": {
+       "references": 1774171,
+       "constants": 9641,
+       "ref_share_unique": 1.0,
+       "const_share_unique": 1.0
+      },
+      "definition": {
+       "references": 609682,
+       "constants": 23110,
+       "ref_share_unique": 0.9983,
+       "const_share_unique": 0.9571
+      },
+      "inductive": {
+       "references": 463400,
+       "constants": 1463,
+       "ref_share_unique": 1.0,
+       "const_share_unique": 1.0
+      },
+      "projection": {
+       "references": 403958,
+       "constants": 1794,
+       "ref_share_unique": 0.9999,
+       "const_share_unique": 0.99
+      },
+      "class": {
+       "references": 378803,
+       "constants": 1781,
+       "ref_share_unique": 1.0,
+       "const_share_unique": 1.0
+      },
+      "premise": {
+       "references": 10915,
+       "constants": 3315,
+       "ref_share_unique": 0.9993,
+       "const_share_unique": 0.9994
+      },
+      "constructor": {
+       "references": 16040,
+       "constants": 558,
+       "ref_share_unique": 0.9995,
+       "const_share_unique": 0.9928
+      },
+      "recursor": {
+       "references": 238,
+       "constants": 17,
+       "ref_share_unique": 1.0,
+       "const_share_unique": 1.0
+      },
+      "quot": {
+       "references": 193,
+       "constants": 3,
+       "ref_share_unique": 1.0,
+       "const_share_unique": 1.0
+      },
+      "axiom": {
+       "references": 10,
+       "constants": 1,
+       "ref_share_unique": 1.0,
+       "const_share_unique": 1.0
+      }
+     }
+    },
+    {
+     "k": 4,
+     "classes_all": 632795,
+     "classes_population": 41091,
+     "ref_share_unique_population": 0.9997,
+     "ref_share_unique_all": 0.9997,
+     "const_share_unique_population": 0.9756,
+     "by_role": {
+      "instance": {
+       "references": 1774171,
+       "constants": 9641,
+       "ref_share_unique": 1.0,
+       "const_share_unique": 1.0
+      },
+      "definition": {
+       "references": 609682,
+       "constants": 23110,
+       "ref_share_unique": 0.9983,
+       "const_share_unique": 0.9571
+      },
+      "inductive": {
+       "references": 463400,
+       "constants": 1463,
+       "ref_share_unique": 1.0,
+       "const_share_unique": 1.0
+      },
+      "projection": {
+       "references": 403958,
+       "constants": 1794,
+       "ref_share_unique": 0.9999,
+       "const_share_unique": 0.99
+      },
+      "class": {
+       "references": 378803,
+       "constants": 1781,
+       "ref_share_unique": 1.0,
+       "const_share_unique": 1.0
+      },
+      "premise": {
+       "references": 10915,
+       "constants": 3315,
+       "ref_share_unique": 0.9993,
+       "const_share_unique": 0.9994
+      },
+      "constructor": {
+       "references": 16040,
+       "constants": 558,
+       "ref_share_unique": 0.9995,
+       "const_share_unique": 0.9928
+      },
+      "recursor": {
+       "references": 238,
+       "constants": 17,
+       "ref_share_unique": 1.0,
+       "const_share_unique": 1.0
+      },
+      "quot": {
+       "references": 193,
+       "constants": 3,
+       "ref_share_unique": 1.0,
+       "const_share_unique": 1.0
+      },
+      "axiom": {
+       "references": 10,
+       "constants": 1,
+       "ref_share_unique": 1.0,
+       "const_share_unique": 1.0
+      }
+     }
+    }
+   ]
+  }
+ },
+ "pairs": {
+  "V0": {
+   "Real / Complex": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   "Nat / Int": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   "ENNReal / NNReal": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   "AddCommGroup / CommGroup": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   "AddGroup / Group": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   "AddMonoid / Monoid": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   "AddCommMonoid / CommMonoid": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   "Add / Mul": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   "Zero / One": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   "Neg / Inv": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   "HAdd.hAdd / HMul.hMul": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   "HSub.hSub / HDiv.hDiv": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   "Add.add / Mul.mul": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   "instHAdd / instHMul": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   "AddSubgroup / Subgroup": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   "AddMonoidHom / MonoidHom": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   "NormedAddCommGroup / NormedCommGroup": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   "LE.le / LT.lt": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   "Max.max / Min.min": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   "And / Or": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   "True / False": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   "Bool.true / Bool.false": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   "add_comm / mul_comm": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   "add_assoc / mul_assoc": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   "Nat.add_comm / Nat.mul_comm": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   "Finset.sum / Finset.prod": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   "Real.sin / Real.cos": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   "Real.exp / Real.log": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   "Real.instAdd / Real.instMul": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   "instAddNat / instMulNat": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   "CommRing / CommSemiring": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   "CommRing / AddCommGroup": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   "Opposite / Inhabited": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   "Ideal / Subring": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   "Set.union / Set.inter": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   "Nat.gcd / Nat.lcm": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   "Function.Injective / Function.Surjective": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   "Real.sqrt / Real.exp": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   "List.map / List.filter": [
+    true,
+    true,
+    true,
+    true,
+    true
+   ]
+  },
+  "Vcp": {
+   "Real / Complex": [
+    false,
+    true,
+    true,
+    true,
+    true
+   ],
+   "Nat / Int": [
+    false,
+    true,
+    true,
+    true,
+    true
+   ],
+   "ENNReal / NNReal": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   "AddCommGroup / CommGroup": [
+    false,
+    false,
+    false,
+    true,
+    true
+   ],
+   "AddGroup / Group": [
+    false,
+    true,
+    true,
+    true,
+    true
+   ],
+   "AddMonoid / Monoid": [
+    false,
+    true,
+    true,
+    true,
+    true
+   ],
+   "AddCommMonoid / CommMonoid": [
+    false,
+    false,
+    false,
+    true,
+    true
+   ],
+   "Add / Mul": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   "Zero / One": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   "Neg / Inv": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   "HAdd.hAdd / HMul.hMul": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   "HSub.hSub / HDiv.hDiv": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   "Add.add / Mul.mul": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   "instHAdd / instHMul": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   "AddSubgroup / Subgroup": [
+    false,
+    false,
+    true,
+    true,
+    true
+   ],
+   "AddMonoidHom / MonoidHom": [
+    false,
+    false,
+    false,
+    true,
+    true
+   ],
+   "NormedAddCommGroup / NormedCommGroup": [
+    false,
+    false,
+    false,
+    false,
+    true
+   ],
+   "LE.le / LT.lt": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   "Max.max / Min.min": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   "And / Or": [
+    false,
+    true,
+    true,
+    true,
+    true
+   ],
+   "True / False": [
+    false,
+    true,
+    true,
+    true,
+    true
+   ],
+   "Bool.true / Bool.false": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   "add_comm / mul_comm": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   "add_assoc / mul_assoc": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   "Nat.add_comm / Nat.mul_comm": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   "Finset.sum / Finset.prod": [
+    false,
+    false,
+    false,
+    false,
+    true
+   ],
+   "Real.sin / Real.cos": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   "Real.exp / Real.log": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   "Real.instAdd / Real.instMul": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   "instAddNat / instMulNat": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   "CommRing / CommSemiring": [
+    false,
+    true,
+    true,
+    true,
+    true
+   ],
+   "CommRing / AddCommGroup": [
+    false,
+    false,
+    false,
+    true,
+    true
+   ],
+   "Opposite / Inhabited": [
+    false,
+    true,
+    true,
+    true,
+    true
+   ],
+   "Ideal / Subring": [
+    false,
+    true,
+    true,
+    true,
+    true
+   ],
+   "Set.union / Set.inter": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   "Nat.gcd / Nat.lcm": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   "Function.Injective / Function.Surjective": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   "Real.sqrt / Real.exp": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   "List.map / List.filter": [
+    true,
+    true,
+    true,
+    true,
+    true
+   ]
+  },
+  "Vfwd": {
+   "Real / Complex": [
+    false,
+    true,
+    true,
+    true,
+    true
+   ],
+   "Nat / Int": [
+    false,
+    true,
+    true,
+    true,
+    true
+   ],
+   "ENNReal / NNReal": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   "AddCommGroup / CommGroup": [
+    false,
+    false,
+    false,
+    true,
+    true
+   ],
+   "AddGroup / Group": [
+    false,
+    true,
+    true,
+    true,
+    true
+   ],
+   "AddMonoid / Monoid": [
+    false,
+    true,
+    true,
+    true,
+    true
+   ],
+   "AddCommMonoid / CommMonoid": [
+    false,
+    false,
+    false,
+    true,
+    true
+   ],
+   "Add / Mul": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   "Zero / One": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   "Neg / Inv": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   "HAdd.hAdd / HMul.hMul": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   "HSub.hSub / HDiv.hDiv": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   "Add.add / Mul.mul": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   "instHAdd / instHMul": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   "AddSubgroup / Subgroup": [
+    false,
+    false,
+    true,
+    true,
+    true
+   ],
+   "AddMonoidHom / MonoidHom": [
+    false,
+    false,
+    false,
+    true,
+    true
+   ],
+   "NormedAddCommGroup / NormedCommGroup": [
+    false,
+    false,
+    false,
+    false,
+    true
+   ],
+   "LE.le / LT.lt": [
+    false,
+    true,
+    true,
+    true,
+    true
+   ],
+   "Max.max / Min.min": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   "And / Or": [
+    false,
+    true,
+    true,
+    true,
+    true
+   ],
+   "True / False": [
+    false,
+    true,
+    true,
+    true,
+    true
+   ],
+   "Bool.true / Bool.false": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   "add_comm / mul_comm": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   "add_assoc / mul_assoc": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   "Nat.add_comm / Nat.mul_comm": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   "Finset.sum / Finset.prod": [
+    false,
+    false,
+    false,
+    true,
+    true
+   ],
+   "Real.sin / Real.cos": [
+    false,
+    false,
+    false,
+    true,
+    true
+   ],
+   "Real.exp / Real.log": [
+    false,
+    true,
+    true,
+    true,
+    true
+   ],
+   "Real.instAdd / Real.instMul": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   "instAddNat / instMulNat": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   "CommRing / CommSemiring": [
+    false,
+    true,
+    true,
+    true,
+    true
+   ],
+   "CommRing / AddCommGroup": [
+    false,
+    false,
+    false,
+    true,
+    true
+   ],
+   "Opposite / Inhabited": [
+    false,
+    true,
+    true,
+    true,
+    true
+   ],
+   "Ideal / Subring": [
+    false,
+    true,
+    true,
+    true,
+    true
+   ],
+   "Set.union / Set.inter": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   "Nat.gcd / Nat.lcm": [
+    false,
+    true,
+    true,
+    true,
+    true
+   ],
+   "Function.Injective / Function.Surjective": [
+    false,
+    true,
+    true,
+    true,
+    true
+   ],
+   "Real.sqrt / Real.exp": [
+    false,
+    true,
+    true,
+    true,
+    true
+   ],
+   "List.map / List.filter": [
+    true,
+    true,
+    true,
+    true,
+    true
+   ]
+  },
+  "V1": {
+   "Real / Complex": [
+    false,
+    true,
+    true,
+    true,
+    true
+   ],
+   "Nat / Int": [
+    false,
+    true,
+    true,
+    true,
+    true
+   ],
+   "ENNReal / NNReal": [
+    false,
+    true,
+    true,
+    true,
+    true
+   ],
+   "AddCommGroup / CommGroup": [
+    false,
+    true,
+    true,
+    true,
+    true
+   ],
+   "AddGroup / Group": [
+    false,
+    true,
+    true,
+    true,
+    true
+   ],
+   "AddMonoid / Monoid": [
+    false,
+    true,
+    true,
+    true,
+    true
+   ],
+   "AddCommMonoid / CommMonoid": [
+    false,
+    true,
+    true,
+    true,
+    true
+   ],
+   "Add / Mul": [
+    false,
+    true,
+    true,
+    true,
+    true
+   ],
+   "Zero / One": [
+    false,
+    true,
+    true,
+    true,
+    true
+   ],
+   "Neg / Inv": [
+    false,
+    true,
+    true,
+    true,
+    true
+   ],
+   "HAdd.hAdd / HMul.hMul": [
+    false,
+    true,
+    true,
+    true,
+    true
+   ],
+   "HSub.hSub / HDiv.hDiv": [
+    false,
+    true,
+    true,
+    true,
+    true
+   ],
+   "Add.add / Mul.mul": [
+    false,
+    false,
+    true,
+    true,
+    true
+   ],
+   "instHAdd / instHMul": [
+    false,
+    true,
+    true,
+    true,
+    true
+   ],
+   "AddSubgroup / Subgroup": [
+    false,
+    true,
+    true,
+    true,
+    true
+   ],
+   "AddMonoidHom / MonoidHom": [
+    false,
+    true,
+    true,
+    true,
+    true
+   ],
+   "NormedAddCommGroup / NormedCommGroup": [
+    false,
+    true,
+    true,
+    true,
+    true
+   ],
+   "LE.le / LT.lt": [
+    false,
+    true,
+    true,
+    true,
+    true
+   ],
+   "Max.max / Min.min": [
+    false,
+    true,
+    true,
+    true,
+    true
+   ],
+   "And / Or": [
+    false,
+    true,
+    true,
+    true,
+    true
+   ],
+   "True / False": [
+    false,
+    true,
+    true,
+    true,
+    true
+   ],
+   "Bool.true / Bool.false": [
+    false,
+    true,
+    true,
+    true,
+    true
+   ],
+   "add_comm / mul_comm": [
+    false,
+    false,
+    true,
+    true,
+    true
+   ],
+   "add_assoc / mul_assoc": [
+    false,
+    false,
+    true,
+    true,
+    true
+   ],
+   "Nat.add_comm / Nat.mul_comm": [
+    false,
+    false,
+    true,
+    true,
+    true
+   ],
+   "Finset.sum / Finset.prod": [
+    false,
+    true,
+    true,
+    true,
+    true
+   ],
+   "Real.sin / Real.cos": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   "Real.exp / Real.log": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   "Real.instAdd / Real.instMul": [
+    false,
+    true,
+    true,
+    true,
+    true
+   ],
+   "instAddNat / instMulNat": [
+    false,
+    true,
+    true,
+    true,
+    true
+   ],
+   "CommRing / CommSemiring": [
+    false,
+    true,
+    true,
+    true,
+    true
+   ],
+   "CommRing / AddCommGroup": [
+    false,
+    true,
+    true,
+    true,
+    true
+   ],
+   "Opposite / Inhabited": [
+    false,
+    true,
+    true,
+    true,
+    true
+   ],
+   "Ideal / Subring": [
+    false,
+    true,
+    true,
+    true,
+    true
+   ],
+   "Set.union / Set.inter": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   "Nat.gcd / Nat.lcm": [
+    false,
+    true,
+    true,
+    true,
+    true
+   ],
+   "Function.Injective / Function.Surjective": [
+    false,
+    true,
+    true,
+    true,
+    true
+   ],
+   "Real.sqrt / Real.exp": [
+    false,
+    true,
+    true,
+    true,
+    true
+   ],
+   "List.map / List.filter": [
+    true,
+    true,
+    true,
+    true,
+    true
+   ]
+  },
+  "V2eq": {
+   "Real / Complex": [
+    false,
+    true,
+    true,
+    true,
+    true
+   ],
+   "Nat / Int": [
+    false,
+    true,
+    true,
+    true,
+    true
+   ],
+   "ENNReal / NNReal": [
+    false,
+    true,
+    true,
+    true,
+    true
+   ],
+   "AddCommGroup / CommGroup": [
+    false,
+    true,
+    true,
+    true,
+    true
+   ],
+   "AddGroup / Group": [
+    false,
+    true,
+    true,
+    true,
+    true
+   ],
+   "AddMonoid / Monoid": [
+    false,
+    true,
+    true,
+    true,
+    true
+   ],
+   "AddCommMonoid / CommMonoid": [
+    false,
+    true,
+    true,
+    true,
+    true
+   ],
+   "Add / Mul": [
+    false,
+    true,
+    true,
+    true,
+    true
+   ],
+   "Zero / One": [
+    false,
+    true,
+    true,
+    true,
+    true
+   ],
+   "Neg / Inv": [
+    false,
+    true,
+    true,
+    true,
+    true
+   ],
+   "HAdd.hAdd / HMul.hMul": [
+    false,
+    true,
+    true,
+    true,
+    true
+   ],
+   "HSub.hSub / HDiv.hDiv": [
+    false,
+    true,
+    true,
+    true,
+    true
+   ],
+   "Add.add / Mul.mul": [
+    false,
+    true,
+    true,
+    true,
+    true
+   ],
+   "instHAdd / instHMul": [
+    false,
+    true,
+    true,
+    true,
+    true
+   ],
+   "AddSubgroup / Subgroup": [
+    false,
+    true,
+    true,
+    true,
+    true
+   ],
+   "AddMonoidHom / MonoidHom": [
+    false,
+    true,
+    true,
+    true,
+    true
+   ],
+   "NormedAddCommGroup / NormedCommGroup": [
+    false,
+    true,
+    true,
+    true,
+    true
+   ],
+   "LE.le / LT.lt": [
+    false,
+    true,
+    true,
+    true,
+    true
+   ],
+   "Max.max / Min.min": [
+    false,
+    true,
+    true,
+    true,
+    true
+   ],
+   "And / Or": [
+    false,
+    true,
+    true,
+    true,
+    true
+   ],
+   "True / False": [
+    false,
+    true,
+    true,
+    true,
+    true
+   ],
+   "Bool.true / Bool.false": [
+    false,
+    true,
+    true,
+    true,
+    true
+   ],
+   "add_comm / mul_comm": [
+    false,
+    true,
+    true,
+    true,
+    true
+   ],
+   "add_assoc / mul_assoc": [
+    false,
+    true,
+    true,
+    true,
+    true
+   ],
+   "Nat.add_comm / Nat.mul_comm": [
+    false,
+    true,
+    true,
+    true,
+    true
+   ],
+   "Finset.sum / Finset.prod": [
+    false,
+    true,
+    true,
+    true,
+    true
+   ],
+   "Real.sin / Real.cos": [
+    false,
+    true,
+    true,
+    true,
+    true
+   ],
+   "Real.exp / Real.log": [
+    false,
+    true,
+    true,
+    true,
+    true
+   ],
+   "Real.instAdd / Real.instMul": [
+    false,
+    true,
+    true,
+    true,
+    true
+   ],
+   "instAddNat / instMulNat": [
+    false,
+    true,
+    true,
+    true,
+    true
+   ],
+   "CommRing / CommSemiring": [
+    false,
+    true,
+    true,
+    true,
+    true
+   ],
+   "CommRing / AddCommGroup": [
+    false,
+    true,
+    true,
+    true,
+    true
+   ],
+   "Opposite / Inhabited": [
+    false,
+    true,
+    true,
+    true,
+    true
+   ],
+   "Ideal / Subring": [
+    false,
+    true,
+    true,
+    true,
+    true
+   ],
+   "Set.union / Set.inter": [
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   "Nat.gcd / Nat.lcm": [
+    false,
+    true,
+    true,
+    true,
+    true
+   ],
+   "Function.Injective / Function.Surjective": [
+    false,
+    true,
+    true,
+    true,
+    true
+   ],
+   "Real.sqrt / Real.exp": [
+    false,
+    true,
+    true,
+    true,
+    true
+   ],
+   "List.map / List.filter": [
+    true,
+    true,
+    true,
+    true,
+    true
+   ]
+  },
+  "V2body": {
+   "Real / Complex": [
+    false,
+    true,
+    true,
+    true,
+    true
+   ],
+   "Nat / Int": [
+    false,
+    true,
+    true,
+    true,
+    true
+   ],
+   "ENNReal / NNReal": [
+    false,
+    true,
+    true,
+    true,
+    true
+   ],
+   "AddCommGroup / CommGroup": [
+    false,
+    true,
+    true,
+    true,
+    true
+   ],
+   "AddGroup / Group": [
+    false,
+    true,
+    true,
+    true,
+    true
+   ],
+   "AddMonoid / Monoid": [
+    false,
+    true,
+    true,
+    true,
+    true
+   ],
+   "AddCommMonoid / CommMonoid": [
+    false,
+    true,
+    true,
+    true,
+    true
+   ],
+   "Add / Mul": [
+    false,
+    true,
+    true,
+    true,
+    true
+   ],
+   "Zero / One": [
+    false,
+    true,
+    true,
+    true,
+    true
+   ],
+   "Neg / Inv": [
+    false,
+    true,
+    true,
+    true,
+    true
+   ],
+   "HAdd.hAdd / HMul.hMul": [
+    false,
+    true,
+    true,
+    true,
+    true
+   ],
+   "HSub.hSub / HDiv.hDiv": [
+    false,
+    true,
+    true,
+    true,
+    true
+   ],
+   "Add.add / Mul.mul": [
+    false,
+    true,
+    true,
+    true,
+    true
+   ],
+   "instHAdd / instHMul": [
+    false,
+    true,
+    true,
+    true,
+    true
+   ],
+   "AddSubgroup / Subgroup": [
+    false,
+    true,
+    true,
+    true,
+    true
+   ],
+   "AddMonoidHom / MonoidHom": [
+    false,
+    true,
+    true,
+    true,
+    true
+   ],
+   "NormedAddCommGroup / NormedCommGroup": [
+    false,
+    true,
+    true,
+    true,
+    true
+   ],
+   "LE.le / LT.lt": [
+    false,
+    true,
+    true,
+    true,
+    true
+   ],
+   "Max.max / Min.min": [
+    false,
+    true,
+    true,
+    true,
+    true
+   ],
+   "And / Or": [
+    false,
+    true,
+    true,
+    true,
+    true
+   ],
+   "True / False": [
+    false,
+    true,
+    true,
+    true,
+    true
+   ],
+   "Bool.true / Bool.false": [
+    false,
+    true,
+    true,
+    true,
+    true
+   ],
+   "add_comm / mul_comm": [
+    false,
+    true,
+    true,
+    true,
+    true
+   ],
+   "add_assoc / mul_assoc": [
+    false,
+    true,
+    true,
+    true,
+    true
+   ],
+   "Nat.add_comm / Nat.mul_comm": [
+    false,
+    true,
+    true,
+    true,
+    true
+   ],
+   "Finset.sum / Finset.prod": [
+    false,
+    true,
+    true,
+    true,
+    true
+   ],
+   "Real.sin / Real.cos": [
+    false,
+    true,
+    true,
+    true,
+    true
+   ],
+   "Real.exp / Real.log": [
+    false,
+    true,
+    true,
+    true,
+    true
+   ],
+   "Real.instAdd / Real.instMul": [
+    false,
+    true,
+    true,
+    true,
+    true
+   ],
+   "instAddNat / instMulNat": [
+    false,
+    true,
+    true,
+    true,
+    true
+   ],
+   "CommRing / CommSemiring": [
+    false,
+    true,
+    true,
+    true,
+    true
+   ],
+   "CommRing / AddCommGroup": [
+    false,
+    true,
+    true,
+    true,
+    true
+   ],
+   "Opposite / Inhabited": [
+    false,
+    true,
+    true,
+    true,
+    true
+   ],
+   "Ideal / Subring": [
+    false,
+    true,
+    true,
+    true,
+    true
+   ],
+   "Set.union / Set.inter": [
+    false,
+    false,
+    true,
+    true,
+    true
+   ],
+   "Nat.gcd / Nat.lcm": [
+    false,
+    true,
+    true,
+    true,
+    true
+   ],
+   "Function.Injective / Function.Surjective": [
+    false,
+    true,
+    true,
+    true,
+    true
+   ],
+   "Real.sqrt / Real.exp": [
+    false,
+    true,
+    true,
+    true,
+    true
+   ],
+   "List.map / List.filter": [
+    true,
+    true,
+    true,
+    true,
+    true
+   ]
+  }
+ },
+ "pairs_missing": [],
+ "largest_merged_final": {
+  "V0": [
+   {
+    "constants": 411,
+    "references": 882037,
+    "roles": {
+     "instance": 402,
+     "definition": 6,
+     "projection": 3
+    },
+    "examples": [
+     "PartialOrder.toPreorder",
+     "CommSemiring.toSemiring",
+     "Semiring.toNonAssocSemiring",
+     "AddCommGroup.toAddCommMonoid",
+     "Preorder.toLE",
+     "UniformSpace.toTopologicalSpace"
+    ]
+   },
+   {
+    "constants": 342,
+    "references": 292922,
+    "roles": {
+     "class": 203,
+     "definition": 82,
+     "inductive": 57
+    },
+    "examples": [
+     "Set",
+     "TopologicalSpace",
+     "CategoryTheory.Category",
+     "CommRing",
+     "NormedAddCommGroup",
+     "MeasurableSpace"
+    ]
+   },
+   {
+    "constants": 527,
+    "references": 170850,
+    "roles": {
+     "instance": 510,
+     "definition": 17
+    },
+    "examples": [
+     "Real.instZero",
+     "instAddNat",
+     "Real.normedField",
+     "Real.pseudoMetricSpace",
+     "Real.instLE",
+     "Real.semiring"
+    ]
+   },
+   {
+    "constants": 3,
+    "references": 116557,
+    "roles": {
+     "definition": 2,
+     "inductive": 1
+    },
+    "examples": [
+     "Eq",
+     "Ne",
+     "emptyRelation"
+    ]
+   },
+   {
+    "constants": 170,
+    "references": 115083,
+    "roles": {
+     "inductive": 111,
+     "definition": 58,
+     "class": 1
+    },
+    "examples": [
+     "Nat",
+     "Real",
+     "ENNReal",
+     "Int",
+     "Complex",
+     "ENat"
+    ]
+   },
+   {
+    "constants": 16,
+    "references": 67426,
+    "roles": {
+     "projection": 16
+    },
+    "examples": [
+     "HMul.hMul",
+     "HAdd.hAdd",
+     "HPow.hPow",
+     "HSMul.hSMul",
+     "HSub.hSub",
+     "HDiv.hDiv"
+    ]
+   },
+   {
+    "constants": 12,
+    "references": 46872,
+    "roles": {
+     "instance": 12
+    },
+    "examples": [
+     "instHMul",
+     "instHAdd",
+     "instHSub",
+     "instHDiv",
+     "instHMod",
+     "instHAppendOfAppend"
+    ]
+   },
+   {
+    "constants": 28,
+    "references": 45668,
+    "roles": {
+     "definition": 22,
+     "projection": 6
+    },
+    "examples": [
+     "LE.le",
+     "LT.lt",
+     "Dvd.dvd",
+     "Commute",
+     "GT.gt",
+     "GE.ge"
+    ]
+   },
+   {
+    "constants": 200,
+    "references": 44485,
+    "roles": {
+     "inductive": 84,
+     "definition": 78,
+     "class": 38
+    },
+    "examples": [
+     "MeasureTheory.Measure",
+     "Polynomial",
+     "Ideal",
+     "Subgroup",
+     "Submonoid",
+     "Units"
+    ]
+   },
+   {
+    "constants": 18,
+    "references": 43480,
+    "roles": {
+     "class": 13,
+     "inductive": 4,
+     "definition": 1
+    },
+    "examples": [
+     "Module",
+     "NormedSpace",
+     "Algebra",
+     "LieAlgebra",
+     "NormedAlgebra",
+     "CategoryTheory.HasShift"
+    ]
+   },
+   {
+    "constants": 4,
+    "references": 40443,
+    "roles": {
+     "inductive": 3,
+     "definition": 1
+    },
+    "examples": [
+     "Iff",
+     "And",
+     "Or",
+     "Xor"
+    ]
+   },
+   {
+    "constants": 51,
+    "references": 22020,
+    "roles": {
+     "inductive": 44,
+     "class": 5,
+     "definition": 2
+    },
+    "examples": [
+     "RingHom",
+     "MonoidHom",
+     "ContinuousMap",
+     "AddMonoidHom",
+     "ProbabilityTheory.Kernel",
+     "OrderHom"
+    ]
+   }
+  ],
+  "Vcp": [
+   {
+    "constants": 16,
+    "references": 67426,
+    "roles": {
+     "projection": 16
+    },
+    "examples": [
+     "HMul.hMul",
+     "HAdd.hAdd",
+     "HPow.hPow",
+     "HSMul.hSMul",
+     "HSub.hSub",
+     "HDiv.hDiv"
+    ]
+   },
+   {
+    "constants": 82,
+    "references": 54158,
+    "roles": {
+     "definition": 82
+    },
+    "examples": [
+     "Set",
+     "WithTop",
+     "Multiset",
+     "WithBot",
+     "MulOpposite",
+     "Multiplicative"
+    ]
+   },
+   {
+    "constants": 11,
+    "references": 46863,
+    "roles": {
+     "instance": 11
+    },
+    "examples": [
+     "instHMul",
+     "instHAdd",
+     "instHSub",
+     "instHDiv",
+     "instHMod",
+     "instHAppendOfAppend"
+    ]
+   },
+   {
+    "constants": 8,
+    "references": 43812,
+    "roles": {
+     "projection": 5,
+     "definition": 3
+    },
+    "examples": [
+     "LE.le",
+     "LT.lt",
+     "Dvd.dvd",
+     "GT.gt",
+     "GE.ge",
+     "CovBy"
+    ]
+   },
+   {
+    "constants": 2,
+    "references": 26876,
+    "roles": {
+     "instance": 2
+    },
+    "examples": [
+     "Preorder.toLE",
+     "Preorder.toLT"
+    ]
+   },
+   {
+    "constants": 59,
+    "references": 26302,
+    "roles": {
+     "definition": 58,
+     "inductive": 1
+    },
+    "examples": [
+     "ENNReal",
+     "ENat",
+     "NNReal",
+     "Cardinal",
+     "Ordinal",
+     "Unit"
+    ]
+   },
+   {
+    "constants": 2,
+    "references": 15152,
+    "roles": {
+     "instance": 2
+    },
+    "examples": [
+     "NormedAddCommGroup.toSeminormedAddCommGroup",
+     "NormedCommGroup.toSeminormedCommGroup"
+    ]
+   },
+   {
+    "constants": 8,
+    "references": 15149,
+    "roles": {
+     "instance": 8
+    },
+    "examples": [
+     "Set.instMembership",
+     "Multiset.instMembership",
+     "Computation.instMembership",
+     "Stream'.WSeq.membership",
+     "Cycle.instMembership",
+     "Stream'.Seq.instMembership"
+    ]
+   },
+   {
+    "constants": 2,
+    "references": 14268,
+    "roles": {
+     "instance": 2
+    },
+    "examples": [
+     "AddZero.toZero",
+     "MulOne.toOne"
+    ]
+   },
+   {
+    "constants": 2,
+    "references": 14141,
+    "roles": {
+     "instance": 2
+    },
+    "examples": [
+     "Distrib.toMul",
+     "Distrib.toAdd"
+    ]
+   },
+   {
+    "constants": 2,
+    "references": 12066,
+    "roles": {
+     "definition": 2
+    },
+    "examples": [
+     "Ne",
+     "emptyRelation"
+    ]
+   },
+   {
+    "constants": 10,
+    "references": 11197,
+    "roles": {
+     "projection": 10
+    },
+    "examples": [
+     "Neg.neg",
+     "Inv.inv",
+     "Compl.compl",
+     "Star.star",
+     "PosPart.posPart",
+     "KStar.kstar"
+    ]
+   }
+  ],
+  "Vfwd": [
+   {
+    "constants": 16,
+    "references": 67426,
+    "roles": {
+     "projection": 16
+    },
+    "examples": [
+     "HMul.hMul",
+     "HAdd.hAdd",
+     "HPow.hPow",
+     "HSMul.hSMul",
+     "HSub.hSub",
+     "HDiv.hDiv"
+    ]
+   },
+   {
+    "constants": 66,
+    "references": 48091,
+    "roles": {
+     "definition": 66
+    },
+    "examples": [
+     "Set",
+     "Multiset",
+     "Multiplicative",
+     "Sym2",
+     "OrderDual",
+     "Lex"
+    ]
+   },
+   {
+    "constants": 11,
+    "references": 46863,
+    "roles": {
+     "instance": 11
+    },
+    "examples": [
+     "instHMul",
+     "instHAdd",
+     "instHSub",
+     "instHDiv",
+     "instHMod",
+     "instHAppendOfAppend"
+    ]
+   },
+   {
+    "constants": 58,
+    "references": 26106,
+    "roles": {
+     "definition": 57,
+     "inductive": 1
+    },
+    "examples": [
+     "ENNReal",
+     "ENat",
+     "NNReal",
+     "Cardinal",
+     "Ordinal",
+     "Unit"
+    ]
+   },
+   {
+    "constants": 5,
+    "references": 15547,
+    "roles": {
+     "projection": 4,
+     "definition": 1
+    },
+    "examples": [
+     "LT.lt",
+     "Dvd.dvd",
+     "GT.gt",
+     "HasSubset.Subset",
+     "HasSSubset.SSubset"
+    ]
+   },
+   {
+    "constants": 2,
+    "references": 15152,
+    "roles": {
+     "instance": 2
+    },
+    "examples": [
+     "NormedAddCommGroup.toSeminormedAddCommGroup",
+     "NormedCommGroup.toSeminormedCommGroup"
+    ]
+   },
+   {
+    "constants": 7,
+    "references": 15143,
+    "roles": {
+     "instance": 7
+    },
+    "examples": [
+     "Set.instMembership",
+     "Multiset.instMembership",
+     "Computation.instMembership",
+     "Stream'.WSeq.membership",
+     "Cycle.instMembership",
+     "Stream'.Seq.instMembership"
+    ]
+   },
+   {
+    "constants": 2,
+    "references": 14268,
+    "roles": {
+     "instance": 2
+    },
+    "examples": [
+     "AddZero.toZero",
+     "MulOne.toOne"
+    ]
+   },
+   {
+    "constants": 2,
+    "references": 14141,
+    "roles": {
+     "instance": 2
+    },
+    "examples": [
+     "Distrib.toMul",
+     "Distrib.toAdd"
+    ]
+   },
+   {
+    "constants": 10,
+    "references": 11197,
+    "roles": {
+     "projection": 10
+    },
+    "examples": [
+     "Neg.neg",
+     "Inv.inv",
+     "Compl.compl",
+     "Star.star",
+     "PosPart.posPart",
+     "KStar.kstar"
+    ]
+   },
+   {
+    "constants": 5,
+    "references": 10857,
+    "roles": {
+     "definition": 5
+    },
+    "examples": [
+     "DecidableEq",
+     "Equiv.Perm",
+     "outParam",
+     "Trunc",
+     "Erased"
+    ]
+   },
+   {
+    "constants": 5,
+    "references": 10662,
+    "roles": {
+     "projection": 5
+    },
+    "examples": [
+     "Top.top",
+     "Bot.bot",
+     "EmptyCollection.emptyCollection",
+     "One.one",
+     "Zero.zero"
+    ]
+   }
+  ],
+  "V1": [
+   {
+    "constants": 34,
+    "references": 3073,
+    "roles": {
+     "definition": 34
+    },
+    "examples": [
+     "Real.log",
+     "Real.exp",
+     "Real.cos",
+     "Real.sin",
+     "Real.sinh",
+     "Real.cosh"
+    ]
+   },
+   {
+    "constants": 1752,
+    "references": 1752,
+    "roles": {
+     "definition": 1752
+    },
+    "examples": [
+     "AddGroupSeminormClass.isUltrametricDist._auto_1",
+     "Antitone.map_ciInf_of_continuousAt._auto_1",
+     "Antitone.map_ciSup_of_continuousAt._auto_1",
+     "Antitone.map_csInf_of_continuousAt._auto_1",
+     "Antitone.map_csSup_of_continuousAt._auto_1",
+     "Antitone.map_liminf_of_continuousAt._auto_1"
+    ]
+   },
+   {
+    "constants": 8,
+    "references": 1486,
+    "roles": {
+     "definition": 8
+    },
+    "examples": [
+     "closure",
+     "interior",
+     "frontier",
+     "nhdsKer",
+     "coborder",
+     "derivedSet"
+    ]
+   },
+   {
+    "constants": 4,
+    "references": 1482,
+    "roles": {
+     "definition": 4
+    },
+    "examples": [
+     "Real.pi",
+     "Real.eulerMascheroniConstant",
+     "Real.goldenRatio",
+     "Real.goldenConj"
+    ]
+   },
+   {
+    "constants": 23,
+    "references": 1433,
+    "roles": {
+     "definition": 23
+    },
+    "examples": [
+     "Complex.exp",
+     "Complex.cos",
+     "Complex.sin",
+     "Complex.log",
+     "Complex.cosh",
+     "Complex.sinh"
+    ]
+   },
+   {
+    "constants": 2,
+    "references": 1147,
+    "roles": {
+     "definition": 2
+    },
+    "examples": [
+     "ContinuousOn",
+     "IsLocalHomeomorphOn"
+    ]
+   },
+   {
+    "constants": 7,
+    "references": 1064,
+    "roles": {
+     "definition": 7
+    },
+    "examples": [
+     "Finset.range",
+     "Nat.divisors",
+     "Nat.primeFactors",
+     "Nat.primesBelow",
+     "Nat.properDivisors",
+     "Nat.primesLE"
+    ]
+   },
+   {
+    "constants": 30,
+    "references": 1039,
+    "roles": {
+     "definition": 29,
+     "projection": 1
+    },
+    "examples": [
+     "IsPreconnected",
+     "IsClopen",
+     "IsConnected",
+     "IsLindelof",
+     "IsPathConnected",
+     "IsGδ"
+    ]
+   },
+   {
+    "constants": 4,
+    "references": 981,
+    "roles": {
+     "definition": 4
+    },
+    "examples": [
+     "Finset.Ico",
+     "Finset.Icc",
+     "Finset.Ioc",
+     "Finset.Ioo"
+    ]
+   },
+   {
+    "constants": 36,
+    "references": 911,
+    "roles": {
+     "definition": 36
+    },
+    "examples": [
+     "Nat.choose",
+     "padicValNat",
+     "Nat.log",
+     "Nat.descFactorial",
+     "ack",
+     "Nat.ascFactorial"
+    ]
+   },
+   {
+    "constants": 31,
+    "references": 894,
+    "roles": {
+     "definition": 31
+    },
+    "examples": [
+     "Nat.factorial",
+     "Nat.fib",
+     "Nat.minFac",
+     "Nat.sqrt",
+     "Nat.centralBinom",
+     "primorial"
+    ]
+   },
+   {
+    "constants": 4,
+    "references": 859,
+    "roles": {
+     "definition": 4
+    },
+    "examples": [
+     "BddAbove",
+     "BddBelow",
+     "IsUpperSet",
+     "IsLowerSet"
+    ]
+   }
+  ],
+  "V2eq": [
+   {
+    "constants": 2,
+    "references": 24,
+    "roles": {
+     "projection": 2
+    },
+    "examples": [
+     "Coalgebra.Repr.left",
+     "Coalgebra.Repr.right"
+    ]
+   },
+   {
+    "constants": 2,
+    "references": 12,
+    "roles": {
+     "projection": 2
+    },
+    "examples": [
+     "_private.Mathlib.NumberTheory.FLT.Three.0.FermatLastTheoremForThreeGen.Solution'.a",
+     "_private.Mathlib.NumberTheory.FLT.Three.0.FermatLastTheoremForThreeGen.Solution'.b"
+    ]
+   },
+   {
+    "constants": 2,
+    "references": 10,
+    "roles": {
+     "definition": 2
+    },
+    "examples": [
+     "CategoryTheory.MorphismProperty.LeftFraction₂.fst",
+     "CategoryTheory.MorphismProperty.LeftFraction₂.snd"
+    ]
+   },
+   {
+    "constants": 2,
+    "references": 8,
+    "roles": {
+     "premise": 2
+    },
+    "examples": [
+     "CategoryTheory.Abelian.SpectralObject.shortComplexMap._proof_6",
+     "CategoryTheory.Abelian.SpectralObject.shortComplexMap._proof_8"
+    ]
+   },
+   {
+    "constants": 2,
+    "references": 8,
+    "roles": {
+     "definition": 2
+    },
+    "examples": [
+     "Digraph.toSimpleGraphInclusive",
+     "Digraph.toSimpleGraphStrict"
+    ]
+   },
+   {
+    "constants": 6,
+    "references": 6,
+    "roles": {
+     "definition": 6
+    },
+    "examples": [
+     "CategoryTheory.Abelian.SpectralObject.epi_map._auto_1",
+     "CategoryTheory.Abelian.SpectralObject.epi_map._auto_11",
+     "CategoryTheory.Abelian.SpectralObject.epi_map._auto_3",
+     "CategoryTheory.Abelian.SpectralObject.epi_map._auto_5",
+     "CategoryTheory.Abelian.SpectralObject.epi_map._auto_7",
+     "CategoryTheory.Abelian.SpectralObject.epi_map._auto_9"
+    ]
+   },
+   {
+    "constants": 6,
+    "references": 6,
+    "roles": {
+     "definition": 6
+    },
+    "examples": [
+     "CategoryTheory.Abelian.SpectralObject.mono_map._auto_1",
+     "CategoryTheory.Abelian.SpectralObject.mono_map._auto_11",
+     "CategoryTheory.Abelian.SpectralObject.mono_map._auto_3",
+     "CategoryTheory.Abelian.SpectralObject.mono_map._auto_5",
+     "CategoryTheory.Abelian.SpectralObject.mono_map._auto_7",
+     "CategoryTheory.Abelian.SpectralObject.mono_map._auto_9"
+    ]
+   },
+   {
+    "constants": 2,
+    "references": 6,
+    "roles": {
+     "definition": 2
+    },
+    "examples": [
+     "CategoryTheory.IsRegularEpi.left",
+     "CategoryTheory.IsRegularEpi.right"
+    ]
+   },
+   {
+    "constants": 2,
+    "references": 6,
+    "roles": {
+     "definition": 2
+    },
+    "examples": [
+     "CategoryTheory.IsRegularMono.left",
+     "CategoryTheory.IsRegularMono.right"
+    ]
+   },
+   {
+    "constants": 2,
+    "references": 6,
+    "roles": {
+     "definition": 2
+    },
+    "examples": [
+     "bipointedToPointedFst",
+     "bipointedToPointedSnd"
+    ]
+   },
+   {
+    "constants": 5,
+    "references": 5,
+    "roles": {
+     "definition": 5
+    },
+    "examples": [
+     "NonUnitalStarAlgHom.map_cfcₙ._auto_1",
+     "NonUnitalStarAlgHom.map_cfcₙ._auto_3",
+     "NonUnitalStarAlgHom.map_cfcₙ._auto_5",
+     "NonUnitalStarAlgHom.map_cfcₙ._auto_7",
+     "NonUnitalStarAlgHom.map_cfcₙ._auto_9"
+    ]
+   },
+   {
+    "constants": 5,
+    "references": 5,
+    "roles": {
+     "definition": 5
+    },
+    "examples": [
+     "NonUnitalStarAlgHomClass.map_cfcₙ._auto_1",
+     "NonUnitalStarAlgHomClass.map_cfcₙ._auto_3",
+     "NonUnitalStarAlgHomClass.map_cfcₙ._auto_5",
+     "NonUnitalStarAlgHomClass.map_cfcₙ._auto_7",
+     "NonUnitalStarAlgHomClass.map_cfcₙ._auto_9"
+    ]
+   }
+  ],
+  "V2body": [
+   {
+    "constants": 2,
+    "references": 24,
+    "roles": {
+     "projection": 2
+    },
+    "examples": [
+     "Coalgebra.Repr.left",
+     "Coalgebra.Repr.right"
+    ]
+   },
+   {
+    "constants": 2,
+    "references": 12,
+    "roles": {
+     "projection": 2
+    },
+    "examples": [
+     "_private.Mathlib.NumberTheory.FLT.Three.0.FermatLastTheoremForThreeGen.Solution'.a",
+     "_private.Mathlib.NumberTheory.FLT.Three.0.FermatLastTheoremForThreeGen.Solution'.b"
+    ]
+   },
+   {
+    "constants": 2,
+    "references": 10,
+    "roles": {
+     "definition": 2
+    },
+    "examples": [
+     "CategoryTheory.MorphismProperty.LeftFraction₂.fst",
+     "CategoryTheory.MorphismProperty.LeftFraction₂.snd"
+    ]
+   },
+   {
+    "constants": 2,
+    "references": 8,
+    "roles": {
+     "premise": 2
+    },
+    "examples": [
+     "CategoryTheory.Abelian.SpectralObject.shortComplexMap._proof_6",
+     "CategoryTheory.Abelian.SpectralObject.shortComplexMap._proof_8"
+    ]
+   },
+   {
+    "constants": 2,
+    "references": 8,
+    "roles": {
+     "definition": 2
+    },
+    "examples": [
+     "FormalGroup.Xzero",
+     "FormalGroup.zeroX"
+    ]
+   },
+   {
+    "constants": 2,
+    "references": 6,
+    "roles": {
+     "definition": 2
+    },
+    "examples": [
+     "CategoryTheory.IsRegularMono.left",
+     "CategoryTheory.IsRegularMono.right"
+    ]
+   },
+   {
+    "constants": 5,
+    "references": 5,
+    "roles": {
+     "definition": 5
+    },
+    "examples": [
+     "NonUnitalStarAlgHom.map_cfcₙ._auto_1",
+     "NonUnitalStarAlgHom.map_cfcₙ._auto_3",
+     "NonUnitalStarAlgHom.map_cfcₙ._auto_5",
+     "NonUnitalStarAlgHom.map_cfcₙ._auto_7",
+     "NonUnitalStarAlgHom.map_cfcₙ._auto_9"
+    ]
+   },
+   {
+    "constants": 5,
+    "references": 5,
+    "roles": {
+     "definition": 5
+    },
+    "examples": [
+     "NonUnitalStarAlgHomClass.map_cfcₙ._auto_1",
+     "NonUnitalStarAlgHomClass.map_cfcₙ._auto_3",
+     "NonUnitalStarAlgHomClass.map_cfcₙ._auto_5",
+     "NonUnitalStarAlgHomClass.map_cfcₙ._auto_7",
+     "NonUnitalStarAlgHomClass.map_cfcₙ._auto_9"
+    ]
+   },
+   {
+    "constants": 5,
+    "references": 5,
+    "roles": {
+     "definition": 5
+    },
+    "examples": [
+     "_private.Mathlib.CategoryTheory.ComposableArrows.Basic.0._auto_458",
+     "_private.Mathlib.CategoryTheory.ComposableArrows.Basic.0._auto_460",
+     "_private.Mathlib.CategoryTheory.ComposableArrows.Basic.0._auto_462",
+     "_private.Mathlib.CategoryTheory.ComposableArrows.Basic.0._auto_464",
+     "_private.Mathlib.CategoryTheory.ComposableArrows.Basic.0._auto_466"
+    ]
+   },
+   {
+    "constants": 5,
+    "references": 5,
+    "roles": {
+     "definition": 5
+    },
+    "examples": [
+     "_private.Mathlib.CategoryTheory.ComposableArrows.Basic.0._auto_469",
+     "_private.Mathlib.CategoryTheory.ComposableArrows.Basic.0._auto_471",
+     "_private.Mathlib.CategoryTheory.ComposableArrows.Basic.0._auto_473",
+     "_private.Mathlib.CategoryTheory.ComposableArrows.Basic.0._auto_475",
+     "_private.Mathlib.CategoryTheory.ComposableArrows.Basic.0._auto_477"
+    ]
+   },
+   {
+    "constants": 5,
+    "references": 5,
+    "roles": {
+     "definition": 5
+    },
+    "examples": [
+     "_private.Mathlib.CategoryTheory.ComposableArrows.Basic.0._auto_480",
+     "_private.Mathlib.CategoryTheory.ComposableArrows.Basic.0._auto_482",
+     "_private.Mathlib.CategoryTheory.ComposableArrows.Basic.0._auto_484",
+     "_private.Mathlib.CategoryTheory.ComposableArrows.Basic.0._auto_486",
+     "_private.Mathlib.CategoryTheory.ComposableArrows.Basic.0._auto_488"
+    ]
+   },
+   {
+    "constants": 5,
+    "references": 5,
+    "roles": {
+     "definition": 5
+    },
+    "examples": [
+     "_private.Mathlib.CategoryTheory.ComposableArrows.Basic.0._auto_491",
+     "_private.Mathlib.CategoryTheory.ComposableArrows.Basic.0._auto_493",
+     "_private.Mathlib.CategoryTheory.ComposableArrows.Basic.0._auto_495",
+     "_private.Mathlib.CategoryTheory.ComposableArrows.Basic.0._auto_497",
+     "_private.Mathlib.CategoryTheory.ComposableArrows.Basic.0._auto_499"
+    ]
+   }
+  ]
+ },
+ "multisets_over_256_distinct_colours": {
+  "V0": {},
+  "Vcp": {
+   "ctor": {
+    "constants_over_256": 0,
+    "max_distinct": 26,
+    "population_over_256": 0
+   },
+   "proj": {
+    "constants_over_256": 0,
+    "max_distinct": 21,
+    "population_over_256": 0
+   }
+  },
+  "Vfwd": {
+   "ctor": {
+    "constants_over_256": 0,
+    "max_distinct": 26,
+    "population_over_256": 0
+   },
+   "proj": {
+    "constants_over_256": 0,
+    "max_distinct": 21,
+    "population_over_256": 0
+   },
+   "eq": {
+    "constants_over_256": 0,
+    "max_distinct": 12,
+    "population_over_256": 0
+   }
+  },
+  "V1": {
+   "ctor": {
+    "constants_over_256": 0,
+    "max_distinct": 26,
+    "population_over_256": 0
+   },
+   "proj": {
+    "constants_over_256": 0,
+    "max_distinct": 21,
+    "population_over_256": 0
+   },
+   "inst": {
+    "constants_over_256": 211,
+    "max_distinct": 6525,
+    "population_over_256": 209
+   }
+  },
+  "V2eq": {
+   "ctor": {
+    "constants_over_256": 0,
+    "max_distinct": 27,
+    "population_over_256": 0
+   },
+   "proj": {
+    "constants_over_256": 0,
+    "max_distinct": 22,
+    "population_over_256": 0
+   },
+   "inst": {
+    "constants_over_256": 213,
+    "max_distinct": 6586,
+    "population_over_256": 211
+   },
+   "eq": {
+    "constants_over_256": 0,
+    "max_distinct": 14,
+    "population_over_256": 0
+   },
+   "prem": {
+    "constants_over_256": 1889,
+    "max_distinct": 185232,
+    "population_over_256": 1789
+   }
+  },
+  "V2body": {
+   "ctor": {
+    "constants_over_256": 0,
+    "max_distinct": 27,
+    "population_over_256": 0
+   },
+   "proj": {
+    "constants_over_256": 0,
+    "max_distinct": 22,
+    "population_over_256": 0
+   },
+   "inst": {
+    "constants_over_256": 213,
+    "max_distinct": 6603,
+    "population_over_256": 211
+   },
+   "body": {
+    "constants_over_256": 0,
+    "max_distinct": 245,
+    "population_over_256": 0
+   },
+   "prem": {
+    "constants_over_256": 1890,
+    "max_distinct": 185266,
+    "population_over_256": 1790
+   }
+  }
+ }
+}

@@ -1,0 +1,26 @@
+opaque: run 0: 1997 rows, 742.3s, maxrss 36990 MB
+{"n_rows": 1997, "errors": {}, "baseline_refused": 0, "suff_refused": 0, "suff_rescued_by_one": 0, "statement_refused": 430, "opaque_refused": {"all": 1337, "noabbrev": 1244, "nocore": 1171, "neither": 1079}, "with_candidates": 1892, "needs_body_rows": 1337, "needs_body_outside_unfolds": 1317, "ddmin_incomplete": 155, "budget_exhausted": 6, "wall_s": 742.4, "probe": "/home/jiaming/scmd/v5e-ml/scmd-bench-probe/lean/scmd-probe/.lake/build/bin/scmd-probe", "threads": 12, "heartbeats": 400000, "budget": 96, "row_seconds": 300}
+	Command being timed: "nice -n 12 ionice -c2 -n7 python3 -u -m scmdb opaque ../spec.toml --database /home/jiaming/scmd/v5e-ml/builds/v5e-mathlibonly/database-7a37d07553fbddda --select ../e4/select.jsonl --out ../e4/e4.jsonl --threads 12 --heartbeats 400000 --budget 96 --row-seconds 300 --cap-gb 48"
+	User time (seconds): 3687.79
+	System time (seconds): 11.27
+	Percent of CPU this job got: 486%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 12:39.71
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 37878664
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 3573558
+	Voluntary context switches: 438
+	Involuntary context switches: 23094
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 31592
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+rc 0

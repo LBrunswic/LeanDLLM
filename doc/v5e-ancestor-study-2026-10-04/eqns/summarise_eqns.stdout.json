@@ -1,0 +1,25 @@
+{
+ "n_definitions": 31096,
+ "statuses": {
+  "eqns": 31096
+ },
+ "with_lemmas": 31091,
+ "without_lemmas": [
+  "Fin2.elim0",
+  "List.Pi.nil",
+  "Multiset.Pi.empty",
+  "PEmpty.elim",
+  "Vector3.nil"
+ ],
+ "pre_existing_with_lemmas": 10001,
+ "generating_definitions": 21090,
+ "generated_lemmas": 21471,
+ "ms_all_median": 2.0,
+ "ms_generated_quartiles": [
+  2,
+  3,
+  4
+ ],
+ "ms_generated_p95": 10,
+ "ms_max": 2153
+}

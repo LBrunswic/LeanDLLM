@@ -1,0 +1,1 @@
+{"database_id": "b0e240dc80c9457c0deb95f7c4285680c47981a6ac70d810d11572d57f08f57c", "premise_rule": "v3", "pool_sizes": {"definitional": 21204, "equation_users": 6415, "uniform": 254161}, "drawn": {"definitional": 600, "equation_users": 600, "uniform": 800}, "distinct_rows": 1997, "seed": 20261004}
