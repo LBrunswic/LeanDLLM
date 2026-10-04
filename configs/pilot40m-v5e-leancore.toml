@@ -1,0 +1,10 @@
+# pilot-40M on corpus v5e, D7 arm `leancore`: the Lean core — one vocabulary row per constant of the lean4 package's list, config/views/cores/lean_core.json. Its length is a PLACEHOLDER (256) until that list is committed; see scmd.model.scmd.V5E_LEAN_CORE_N_CORE_PLACEHOLDER.
+#
+# Everything else is `pilot40m-v5e.toml`'s, which this file includes; it sets the run tier and the
+# model tier and nothing more. The model tier differs from the other arms' in `n_core` alone.
+
+include = "pilot40m-v5e.toml"
+
+[run]
+tier = "pilot40m-v5e-leancore"
+model_tier = "pilot_v5e_leancore"

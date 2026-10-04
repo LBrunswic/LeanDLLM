@@ -1,0 +1,35 @@
+# The `tiny-v5e` tier: the v5e smoke ladder's first rung (the corpus v5e plan, Phase 6) — "loss
+# falls, gold pointer share > 0" on the compliance-subset view built with cst2k.
+#
+# Model tier `small_v5e`: `pilot_v5e`'s whole data contract at SMALL's width and depth (d 48, 2+2
+# layers), so it reads a real v5e view at the pilot's geometry. Unlike `tiny.toml` it cannot run on
+# `source = "synthetic"`: `SyntheticSource` builds no `slot_handle` / `premise_role`, and a v5e model
+# refuses a batch without them. The shard and its count are PLACEHOLDERS — 8,355 is the compliance
+# subset's row count, not the view's trainable count, and `run.py` refuses a mismatch.
+
+include = "base.toml"
+
+[run]
+tier = "tiny-v5e"
+model_tier = "small_v5e"
+device = "auto"
+epochs = 4
+
+[data]
+source = "shards"
+shard = "corpus_v5e_compliance_view"
+tokenizer = "cst2k"
+n_examples = 8355
+split = ""
+
+[optim]
+micro_batch = 8
+accum_steps = 4
+warmup_steps = 50
+
+[hardware]
+gpu_name = ""
+
+[ckpt]
+every_steps = 128
+retain = 3

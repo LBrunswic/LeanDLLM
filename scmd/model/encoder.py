@@ -47,13 +47,31 @@ throughput/VRAM keys in `[S9.thresholds]` are marked stale by construction.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any, Callable
+from typing import Any, Callable, Final
 
 import torch
 from torch import Tensor, nn
 
 from scmd.common.schemas import PREMISE_ID
 from scmd.model.layers import EncoderLayer, lengths_to_mask, masked_mean
+
+# ══ corpus v5e: the role table's fixed rows, and the anchoring modes ═════════════════════════════
+#: With `ScmdConfig.n_roles > 0` the segment embedding becomes a ROLE table and these rows are
+#: fixed. A padded slot carries `ROLE_PAD` (it is masked everywhere, so the row is never read into
+#: an output, but the lookup must be valid); the target stream reads `ROLE_TARGET`; a real slot's
+#: `premise_role` is its ROW KIND in `[ROLE_FIRST_KIND, n_roles)` — theorem, definition, structure,
+#: constructor, instance, equation, … — and never its gold / distractor / context status, which
+#: would be a gold tell. The data side owns the enumeration of kinds — the v5e view's nine take
+#: 2..10, a table agreed on 2026-10-04 (`scmd.model.scmd.V5E_N_ROLES`); the model owns these three.
+#: Literals rather than a `scmd.common.schemas` import because the collate that writes them must
+#: stay torch-free and `scmd.data` does not import `scmd.model`; the data side mirrors them.
+ROLE_PAD: Final[int] = 0
+ROLE_TARGET: Final[int] = 1
+ROLE_FIRST_KIND: Final[int] = 2
+#: `"none"`: an index token reads `IDX[h]` alone. `"late"`: the handle table anchors it after the
+#: slot pass (`SetEncoder`'s docstring). Late is the only anchoring there is: an EARLY one would
+#: need a slot's pooled vector before the slot pass that produces it.
+ANCHORS: Final[tuple[str, ...]] = ("none", "late")
 
 
 @dataclass(frozen=True)
@@ -83,6 +101,17 @@ class Encoded:
     #: denoising step. Typed `Any` because `torch.nn.attention.flex_attention.BlockMask` does not
     #: exist before torch 2.5 and this module must import on the bare interpreter.
     mem_block_mask: Any | None = None
+    #: corpus v5e. `(B, K)` int64, each slot's own handle `h` (−1 for padding), carried to the
+    #: decoder because a proof pointer read as an input adds `IDX[slot_handle[b, j]]`. `None` when
+    #: the model has no index tokens.
+    slot_handle: Tensor | None = None
+    #: corpus v5e diagnostics, `(B,)` int64 device tensors — reading them is the caller's sync, so
+    #: nothing here costs the training step one. `n_unanchored`: the DISTINCT handles an example
+    #: mentions (in its target or in a real slot's tokens) that no real slot carries — constants
+    #: named but not shown, each of which read `U`. `n_overflow`: the `<c>` positions it reads.
+    #: `None` when the model has no index tokens.
+    n_unanchored: Tensor | None = None
+    n_overflow: Tensor | None = None
 
     @property
     def batch(self) -> int:
@@ -107,24 +136,77 @@ class SetEncoder(nn.Module):
     A *within-premise* position table is fine and necessary; a *per-slot* one is not, and
     `Scmd.k_axis_offenders` refuses any parameter with a `K`-sized axis so the mistake cannot be made
     silently (`plan/P4-model/caveats.md` §3: it is invisible until `K` changes).
+
+    CORPUS V5E: A RANGE-SPLIT INPUT, ROLES, AND INDEX TOKENS (`doc/v5e-model-2026-10-04.md`)
+    ─────────────────────────────────────────────────────────────────────────────────────────
+    Every switch below is STATIC, set at construction from `ScmdConfig`, and at its default the
+    module is the pre-v5e one bit for bit — the same parameters, and the same ops in the same order
+    (`tests/unit/test_model_v5e_defaults.py`). Under `torch.compile` none of them is a graph break.
+
+      * `n_core` rows follow the tokenizer's `V_tok` rows inside `emb`, which is the tied output
+        table, so a core constant is written and read through one row.
+      * `index_pool = H > 0` adds `index`, a READ-ONLY table of `H + 1` rows: `IDX[0..H-1]` for the
+        index tokens `η_h` (ids `index_base + h`) and the last row for `<c>` (the overflow index).
+        It sits outside the tied table, so nothing can be written through it. `_embed` is the
+        range split: ids below `V_out` read `emb`, ids at or above `index_base` read `index`, and a
+        pointer id in between is legal only as a target pointer — anywhere else it reaches `emb`
+        out of range and raises, which is the loud failure an off-by-one upstream deserves.
+      * `n_roles > 0` turns `seg` into the ROLE table (`ROLE_PAD`, `ROLE_TARGET`, then the slot row
+        kinds), read per slot from the batch's `premise_role`.
+
+    LATE ANCHORING (`anchor = "late"`). An index token says "this constant" without saying which
+    slot, if any, shows it; anchoring says it. After the slot pass, the HANDLE TABLE gives handle
+    `h` the vector `T[b, h] = ptr_in(pooled[b, j])` of the slot `j` whose handle it is — the same
+    projection a pointer read as an input goes through — and a handle no slot carries gets the
+    learned `U` instead (the constant is named but not shown). Write `A[b, h]` for that anchor.
+    Then:
+
+      * the slot pass itself can only read `IDX[h]`: no pooled vector exists before it runs;
+      * the pooled pointer keys are taken from that first pass, so a slot's own handle token can
+        never feed `pooled_j` back into `pooled_j`;
+      * `A` is added to the SLOT MEMORY at every index-token position, after pooling, so the
+        decoder's cross-attention reads anchored slot memory;
+      * the target stack runs after the slot pass and embeds `η_h` as `IDX[h] + A[b, h]` directly.
+
+    `<c>` reads its own row and is never anchored: it stands for no particular constant. The
+    anchor is computed as a one-hot match of each position's handle against `slot_handle` and a
+    `bmm` with `ptr_in(pooled)` — no scatter and no data-dependent shape, so it is deterministic
+    under `use_deterministic_algorithms` and traces whole under `torch.compile`. The slots' handles
+    must be DISTINCT within an example (the data side's injection); a duplicate would sum two
+    slots into one anchor, and nothing here can see it without a sync — the collate checks it.
     """
 
     def __init__(self, *, vocab_size: int, d: int, h: int, n_layers: int, lt: int, lp: int,
                  final_norm: bool = True, sig_split_id: int | None = None,
-                 null_channel: bool = False, target_pointers: bool = False) -> None:
+                 null_channel: bool = False, target_pointers: bool = False,
+                 n_core: int = 0, k_max: int = 0, index_pool: int = 0, n_roles: int = 0,
+                 anchor: str = "none") -> None:
         super().__init__()
         #: corpus_v5c: embed `V + slot` target ids through the pointer head (`ScmdConfig`).
         self.target_pointers = bool(target_pointers)
         self.d, self.lt, self.lp = d, lt, lp
+        #: corpus v5e, all static. `vocab_size` is the TOKENIZER's `V_tok`; the tied table is
+        #: `V_out = V_tok + n_core` rows; index ids start at `V_out + k_max` whatever a batch's `K`.
+        if anchor not in ANCHORS:
+            raise ValueError(f"anchor {anchor!r} must be one of {ANCHORS}")
+        if anchor != "none" and not index_pool:
+            raise ValueError(f"anchor={anchor!r} needs index tokens to anchor (index_pool > 0)")
+        if index_pool and k_max < 1:
+            raise ValueError("index_pool > 0 needs k_max: index ids start at V_out + k_max")
+        self.n_core, self.k_max = int(n_core), int(k_max)
+        self.index_pool, self.n_roles, self.anchor = int(index_pool), int(n_roles), anchor
+        self.v_out = vocab_size + self.n_core
+        self.index_base = self.v_out + self.k_max
         #: `None` is the shipped model, bit for bit — no extra parameter, no extra tensor op, and
         #: `pooled` stays `(B, K, d)`. An id splits every slot there and pools the halves apart.
         self.sig_split_id = sig_split_id
         #: The attribution control: split at a marker that is treated as never present, so stream A
         #: is the flat masked mean and stream B is `no_sig` everywhere. See `ScmdConfig`.
         self.null_channel = bool(null_channel)
-        self.emb = nn.Embedding(vocab_size, d)
+        self.emb = nn.Embedding(self.v_out, d)
         self.pos_enc = nn.Embedding(max(lt, lp), d)
-        self.seg = nn.Embedding(2, d)          # 0 = TARGET, 1 = BASE premise
+        #: 0 = TARGET, 1 = BASE premise; or, under `n_roles`, the role table (`ROLE_*` above).
+        self.seg = nn.Embedding(self.n_roles or 2, d)
         self.layers = nn.ModuleList([EncoderLayer(d, h) for _ in range(n_layers)])
         # Disclosed deviation from the skeleton (2·d parameters). Pre-norm stacks leave their output
         # unnormalised; the decoder can absorb that through its own pre-norms, but the POOLED vector
@@ -146,10 +228,102 @@ class SetEncoder(nn.Module):
             #: supposed to carry STRUCTURE, which is the confound the null-channel arm exists to
             #: catch. One `d`-vector costs 512 parameters at pilot width and is nameable in a report.
             self.no_sig = nn.Parameter(torch.zeros(d))
+        if self.index_pool:
+            #: `IDX[0..H-1]`, then `<c>`. Registered LAST, so a pre-v5e module's `state_dict` order
+            #: is untouched; the seeded draw walks names in sorted order, so placement here cannot
+            #: move anyone else's numbers either way.
+            self.index = nn.Embedding(self.index_pool + 1, d)
+        if self.anchor == "late":
+            #: `U`, the anchor of a handle no slot carries. One `d`-vector, zero at init (as
+            #: `no_sig`): an unanchored index token starts as `IDX[h]` alone and learns what "named
+            #: but not shown" should add. 1-D, so the seeded draw does not touch it.
+            self.unanchored = nn.Parameter(torch.zeros(d))
+
+    # ── corpus v5e: the range split, the roles and the handle's own row ─────────────────────────
+    def _embed(self, ids: Tensor) -> Tensor:
+        """Any id tensor -> `(..., d)`: `emb` below `V_out`, `index` from `index_base` on.
+
+        Without index tokens this IS `self.emb(ids)`, the pre-v5e lookup. With them, two lookups
+        and a `where`: no branch, no sync. Ids past `<c>` index `index` out of range and pointer ids
+        reach `emb` out of range — both raise, neither is clamped into a plausible row.
+        """
+        if not self.index_pool:
+            return self.emb(ids)
+        ix = ids - self.index_base
+        is_ix = ix >= 0
+        tok = torch.where(is_ix, torch.zeros_like(ids), ids)
+        return torch.where(is_ix.unsqueeze(-1), self.index(ix.clamp(min=0)), self.emb(tok))
+
+    def _slot_roles(self, premise_role: Tensor | None, n: int) -> Tensor:
+        """The term every slot token adds: `seg[1]` (today), or `seg[premise_role]` per slot."""
+        if not self.n_roles:
+            return self.seg.weight[1]
+        assert premise_role is not None        # checked in `forward`, before any compute
+        return self.seg(premise_role.reshape(n)).unsqueeze(1)
+
+    def _target_role(self) -> Tensor:
+        return self.seg.weight[ROLE_TARGET if self.n_roles else 0]
+
+    def handle_embedding(self, slot_handle: Tensor, slot: Tensor) -> Tensor:
+        """`IDX[slot_handle[b, slot[b, t]]]`, `(B, T, d)` — what a POINTER read as an input adds.
+
+        A pointer names slot `j`; the slot's own handle names the same constant inside every view
+        that mentions it. Adding the handle's row is what lets a proof pointer and an index token
+        for the same constant meet in one vector space. A gather, so slot-permutation-safe; the
+        clamp only serves positions the caller multiplies by zero (a padded slot's −1).
+        """
+        return self.index(slot_handle.gather(1, slot).clamp(min=0))
+
+    def _index_positions(self, ids: Tensor, shown: Tensor) -> tuple[Tensor, Tensor, Tensor,
+                                                                     Tensor]:
+        """For `(B, L)` ids against the REAL slots' handles `shown` `(B, K)` (−1 where padded):
+        `(ix, is_ref, match, anchored)` — the handle offset, "is an index token" (not `<c>`), the
+        `(B, L, K)` one-hot "slot j shows this constant", and its row-wise `any`. Comparisons only:
+        a non-index position compares as −2, which no handle and no padded slot (−1) can equal."""
+        ix = ids - self.index_base
+        is_ref = (ix >= 0) & (ix < self.index_pool)
+        h = torch.where(is_ref, ix, torch.full_like(ix, -2))
+        match = h.unsqueeze(-1) == shown.unsqueeze(1)
+        return ix, is_ref, match, match.any(-1)
+
+    def _anchor(self, x: Tensor, pos: tuple[Tensor, Tensor, Tensor, Tensor], vec: Tensor,
+                live: Tensor | None = None) -> Tensor:
+        """`x + A[b, h]` at every (live) index-token position of `x` `(B, L, d)`, `x` elsewhere.
+
+        `A` is `vec[b, j]` — `ptr_in(pooled[b, j])` — for the slot `j` showing the constant, read
+        as `match @ vec`, which is exactly that row because `match` is one-hot; and `U` where no
+        slot does. `torch.where`, not a multiply-add, so a position that is not an index token
+        keeps `x` bit for bit."""
+        _, is_ref, match, anchored = pos
+        if live is not None:
+            is_ref = is_ref & live
+        a = torch.bmm(match.to(vec.dtype), vec)
+        a = torch.where(anchored.unsqueeze(-1), a, self.unanchored)
+        return torch.where(is_ref.unsqueeze(-1), x + a, x)
+
+    def _index_counts(self, streams: list[tuple[tuple[Tensor, Tensor, Tensor, Tensor], Tensor]]
+                      ) -> tuple[Tensor, Tensor]:
+        """`(n_unanchored, n_overflow)`, both `(B,)`, over `(positions, live)` streams.
+
+        Distinct unanchored handles without a scatter or a data-dependent shape: every live
+        unanchored position keeps its handle and every other position becomes `H` (which no handle
+        is); a sort brings equal handles together, and a handle is counted at its first position.
+        """
+        hh = self.index_pool
+        ix = torch.cat([p[0] for p, _ in streams], dim=1)
+        live = torch.cat([lv for _, lv in streams], dim=1)
+        unanchored = torch.cat([p[1] & ~p[3] for p, _ in streams], dim=1) & live
+        s = torch.sort(torch.where(unanchored, ix, torch.full_like(ix, hh)), dim=1).values
+        first = torch.cat([torch.ones_like(s[:, :1], dtype=torch.bool), s[:, 1:] != s[:, :-1]],
+                          dim=1)
+        return (first & (s < hh)).sum(dim=1), ((ix == hh) & live).sum(dim=1)
 
     def forward(self, target: Tensor, target_mask: Tensor, premise: Tensor,
                 premise_len: Tensor, premise_mask: Tensor,
-                target_ptr_embed: Callable[[Tensor, Tensor], Tensor] | None = None) -> Encoded:
+                target_ptr_embed: Callable[[Tensor, Tensor], Tensor] | None = None, *,
+                slot_handle: Tensor | None = None,
+                premise_role: Tensor | None = None,
+                slot_in: Callable[[Tensor], Tensor] | None = None) -> Encoded:
         """`(B, Lt)`, `(B, Lt)`, `(B, K, Lp)`, `(B, K)`, `(B, K)` -> `Encoded`.
 
         Every argument is required. `target_mask` and `premise_mask` are bool with `True == real`;
@@ -172,6 +346,18 @@ class SetEncoder(nn.Module):
         the adopted `torch.compile`. `scmd.data.dataset.collate(vocab_size=...)` refuses, on the CPU,
         a target pointer past its OWN example's `K` (not merely the batch's), and the run guard
         refuses a model whose switch disagrees with the shard manifest.
+
+        CORPUS V5E. `slot_handle` (`(B, K)` int64, each slot's own handle, −1 for padding) is
+        required exactly when the encoder has index tokens, and `premise_role` (`(B, K)` int64,
+        `ROLE_PAD` for padding) exactly when it has a role table. Both refusals run both ways and
+        are on PRESENCE and SHAPE only — Python-level facts, never a value read off the device. The
+        value contract (a handle per real slot, distinct within an example, inside `[0, H)`; a
+        role inside `[ROLE_FIRST_KIND, n_roles)`) is the collate's to check on the CPU, as the
+        target-pointer range already is. With index tokens a target pointer also adds its slot's
+        handle row, exactly as a proof pointer does in the decoder. `slot_in` is the pointer head's
+        `ptr_in` projection, which late anchoring builds the handle table with (the class
+        docstring); the encoder owns no copy of it, so there is one projection for "this slot, read
+        as an input" whichever stream reads it.
         """
         b, k, lp = premise.shape
         if premise_len.shape != (b, k) or premise_mask.shape != (b, k):
@@ -183,6 +369,24 @@ class SetEncoder(nn.Module):
             raise ValueError(f"target {tuple(target.shape)} vs mask {tuple(target_mask.shape)}")
         if lp != self.lp:
             raise ValueError(f"premise slot width {lp} != Lp {self.lp}")
+        for name, given, needed in (("slot_handle", slot_handle, bool(self.index_pool)),
+                                    ("premise_role", premise_role, bool(self.n_roles))):
+            if needed and given is None:
+                raise ValueError(
+                    f"this encoder reads {name} (index_pool={self.index_pool}, "
+                    f"n_roles={self.n_roles}) and none was given: a v5e model without its handles "
+                    "or roles trains and is not the pre-registered arm (GAP-M3-001's rule: nothing "
+                    "here takes a default)")
+            if not needed and given is not None:
+                raise ValueError(
+                    f"this encoder has no use for {name} (index_pool={self.index_pool}, "
+                    f"n_roles={self.n_roles}) and was given one — the batch was collated for a v5e "
+                    "arm, and a model that silently ignores the channel is a mislabeled arm")
+            if given is not None and tuple(given.shape) != (b, k):
+                raise ValueError(f"{name} is {tuple(given.shape)} but the batch has {(b, k)} slots")
+        if self.anchor == "late" and slot_in is None:
+            raise ValueError("anchor='late' builds the handle table through the pointer head's "
+                             "ptr_in, and no slot_in was given")
         tok_mask = lengths_to_mask(premise_len, lp) & premise_mask.unsqueeze(-1)
         sep_at: Tensor | None = None
         bad = (premise_len > 0) != premise_mask
@@ -244,8 +448,12 @@ class SetEncoder(nn.Module):
                 "this encoder was built with target_pointers=True and no target_ptr_embed was "
                 "given — a target-pointer shard needs the pointer head's input embedding")
         pos_p = torch.arange(lp, device=premise.device)
-        xp = (self.emb(premise.reshape(b * k, lp))
-              + self.pos_enc(pos_p) + self.seg.weight[1])
+        if self.index_pool or self.n_roles:
+            xp = (self._embed(premise.reshape(b * k, lp))
+                  + self.pos_enc(pos_p) + self._slot_roles(premise_role, b * k))
+        else:
+            xp = (self.emb(premise.reshape(b * k, lp))
+                  + self.pos_enc(pos_p) + self.seg.weight[1])
 
         flat_tok_mask = tok_mask.reshape(b * k, lp)
         for layer in self.layers:
@@ -277,15 +485,43 @@ class SetEncoder(nn.Module):
             # Taken unconditionally when the switch is on — no sync, no branch on the data. A
             # position holding an ordinary token gathers slot 0 and multiplies it by zero.
             is_ptr = target >= vocab
+            if self.index_pool:
+                # Index ids sit above the pointer range; they are read by `_embed`, not as pointers.
+                is_ptr = is_ptr & (target < self.index_base)
             tok = torch.where(is_ptr, torch.full_like(target, PREMISE_ID), target)
             slot = torch.where(is_ptr, target - vocab, torch.zeros_like(target))
-            xt = self.emb(tok) + is_ptr.unsqueeze(-1).to(xp.dtype) * target_ptr_embed(pooled, slot)
+            ptr = target_ptr_embed(pooled, slot)
+            if self.index_pool:
+                assert slot_handle is not None       # checked above, before any compute
+                ptr = ptr + self.handle_embedding(slot_handle, slot)
+            xt = self._embed(tok) + is_ptr.unsqueeze(-1).to(xp.dtype) * ptr
         else:
-            xt = self.emb(target)
-        xt = xt + self.pos_enc(pos) + self.seg.weight[0]
+            xt = self._embed(target)
+        xm = xp.view(b, k * lp, self.d)
+        mem_tok_mask = flat_tok_mask.view(b, k * lp)
+        n_unanchored = n_overflow = None
+        if self.index_pool:
+            # Which index-token positions name a SHOWN constant. A padded slot's handle is masked
+            # to −1 here whatever the batch wrote, so padding can never anchor anything.
+            assert slot_handle is not None           # checked above, before any compute
+            shown = torch.where(premise_mask, slot_handle, torch.full_like(slot_handle, -1))
+            at_t = self._index_positions(target, shown)
+            at_p = self._index_positions(premise.reshape(b, k * lp), shown)
+            if self.anchor == "late":
+                # The handle table, read through the slot pass's own pooled keys (never a
+                # refiner's: that reads the target summary, and the target reads these anchors).
+                assert slot_in is not None           # checked above, before any compute
+                vec = slot_in(pooled)
+                xt = self._anchor(xt, at_t, vec)
+                xm = self._anchor(xm, at_p, vec, live=mem_tok_mask)
+            n_unanchored, n_overflow = self._index_counts([(at_t, target_mask),
+                                                           (at_p, mem_tok_mask)])
+        xt = xt + self.pos_enc(pos) + self._target_role()
         for layer in self.layers:
             xt = layer(xt, key_padding_mask=target_mask)
         xt = self.final_norm(xt)
-        mem = torch.cat([xt, xp.view(b, k * lp, self.d)], dim=1)
-        mem_mask = torch.cat([target_mask, flat_tok_mask.view(b, k * lp)], dim=1)
-        return Encoded(mem=mem, mem_mask=mem_mask, pooled=pooled, slot_mask=premise_mask)
+        mem = torch.cat([xt, xm], dim=1)
+        mem_mask = torch.cat([target_mask, mem_tok_mask], dim=1)
+        return Encoded(mem=mem, mem_mask=mem_mask, pooled=pooled, slot_mask=premise_mask,
+                       slot_handle=slot_handle, n_unanchored=n_unanchored,
+                       n_overflow=n_overflow)
