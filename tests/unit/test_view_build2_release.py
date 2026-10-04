@@ -164,3 +164,62 @@ def test_companions_are_a_definitions_numbered_equations_and_an_inductives_const
     assert [layer.name(c) for c in layer.ctors(by_name["Prod"])] == ["Prod.mk"]
     assert sorted(layer.name(c) for c in layer.ctors(by_name["Nat"])) == ["Nat.succ", "Nat.zero"]
     assert sorted(layer.name(c) for c in layer.ctors(by_name["Or"])) == ["Or.inl", "Or.inr"]
+
+
+@pytest.fixture(scope="module")
+def built_cst(tmp_path_factory):
+    """The same 1,500 rows through cst2k's base (`Cst2k.base()`), as `cli2 build` loads it."""
+    if not (REL / "MANIFEST.json").is_file():
+        pytest.fail(f"{REL} is absent: the measure tier runs where the v5e release is")
+    from scmd.data.view.build2 import ViewBuilder2
+    from scmd.data.view.cli2 import load_tokenizer
+    from scmd.data.view.shard2 import Shard2
+    from scmd.data.view.source2 import Scmdb5Layer
+    from scmd.data.view.spec2 import ViewSpec2
+    spec = ViewSpec2.load(SPEC.parent / "v5e-mathlibonly-4a-cst2k.toml")
+    layer = Scmdb5Layer(REL, expect_database_id=DB)
+    out = tmp_path_factory.mktemp("v5e_cst") / "view"
+    man = ViewBuilder2(layer, spec, load_tokenizer(spec), log=lambda *a: None).build(out, limit=1500)
+    return spec, layer, Shard2(out, verify=True), man
+
+
+def test_cst2k_base_builds_the_print_family_and_names_every_refusal(built_cst):
+    """cst2k (design §3's interface) symbolises every print and proof with the inputs its note §6
+    asks for. A text it refuses is a cut row, by reason; a term stream is refused until cst2k has
+    rows for the term family's symbols (its O1); every emitted row's target and proof decode, with
+    each hole written as the database wrote it, to the database's text byte for byte."""
+    from scmd.data.view.build import _disjoint, written_span
+    from scmd.data.view.source import ScmdbTextLayer
+    spec, layer, shard, man = built_cst
+    st = man["stats"]
+    assert st["identity"] and st["n_emitted"] == len(shard) > 300
+    assert man["tokenizer"]["name"] == "cst2k" and man["tokenizer"]["stage"] == "base"
+    assert set(st["families"]) == {"print"}
+    assert st["refusals"].get("tokenizer:term_family_unsupported", 0) > 0
+    assert all(k.startswith(("status:", "tokenizer:", "gold_unencodable", "spelled_", "duplicate",
+                             "w_over_k_max", "written_out")) for k in st["refusals"])
+    tok = shard.tokenizer()
+    pos = {int(c): i for i, c in enumerate(shard.const.tolist())}
+    texts = layer.db.text_rows()
+    n = 0
+    for kr in layer.db.rows():
+        t = next(texts)
+        i = pos.get(int(t["c"]))
+        if i is None:
+            if int(kr["row"] if "row" in kr else 0) > 1500:
+                break
+            continue
+        recs = layer.db.proof_records_of(t, ("occ", "tactic"))
+        proof, _ = ScmdbTextLayer._proof(layer, t, recs)
+        ids = [int(x) for x in shard.ex("proof", i)]
+        holes = [int(x) for x in shard.ex("proof_holes", i)]
+        cuts = _disjoint([(*written_span(proof.text, r), r.const_id) for r in proof.refs if r.denotes])
+        assert holes == [c for _, _, c in cuts]
+        # cst2k keeps an explicit `@` and a leading `.` as syntax: the hole is the name after them
+        written = [proof.text[a:b].lstrip("@") for a, b, _ in cuts]
+        written = [w[1:] if w.startswith(".") else w for w in written]
+        assert tok.decode(ids, written) == proof.text
+        n += 1
+        if n == 200:
+            break
+    assert n == 200

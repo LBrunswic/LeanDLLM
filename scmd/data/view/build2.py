@@ -106,6 +106,12 @@ def token_ranges(offsets: list[tuple[int, int]], spans: list[tuple[int, int]]) -
     return sorted(out)
 
 
+def vocab_size(tok: Any) -> int:
+    """V: the stand-in's `vocab_size`, cst2k's `V`."""
+    v = getattr(tok, "vocab_size", None)
+    return int(v if v is not None else tok.V)
+
+
 class ViewBuilder2:
     def __init__(self, layer: Scmdb5Layer, spec: ViewSpec2, tok: Any, *, log=print):
         if layer.database_id != spec.database_id:
@@ -127,6 +133,20 @@ class ViewBuilder2:
         # the view code as it is when the build STARTS: the view_id folds the code that ran
         from scmd.data.view.spec import code_sha
         self.code_sha = code_sha()
+        # the tokenizer's refusals (the stand-in's, and cst2k's symbol and base refusals), each with a
+        # `reason`; a refused text is a cut row or an absent view, counted by reason, never served
+        refusals: list[type] = [SymboliseError]
+        try:
+            from scmd.tok.cst.encode import EncodeRefusal
+            from scmd.tok.cst.symbols import SymbolRefusal
+            refusals += [SymbolRefusal, EncodeRefusal]
+        except ImportError:
+            pass
+        self.refusals = tuple(refusals)
+        #: cst2k has no entry for the term family yet (its O1): a term stream is then refused
+        self.term_ok = hasattr(tok, "symbolise_term")
+        #: constant -> its own packed view `(ids, holes, family)`, or None when no view encodes
+        self.views: dict[int, Any] = {}
 
     # ---- helpers -------------------------------------------------------------------------------
     def _name_id(self, s: str) -> int | None:
@@ -192,14 +212,25 @@ class ViewBuilder2:
                            drop_auto=self.spec.drop_autoparam, budget=self.spec.term_budget)
 
     def print_symbols(self, r: dict):
-        from scmd.data.view.source import _render_refs
-        tw = _render_refs(r)
-        cuts = _disjoint([(*written_span(tw.text, x), x.const_id) for x in tw.refs if x.denotes])
-        locs = [(int(a), int(b)) for a, b, *_ in r.get("locals") or ()]
-        return self.tok.symbolise(tw.text, cuts, locs)
+        """A render as the tokenizer reads it (cst2k's note §6): every span with a constant and its raw
+        kind (`head`/`head_abbrev` denote; `notation`, `label` are read as positions), the binder
+        table's `(start, end, name)` occurrences, and `kind="print"` (the root scope)."""
+        refs = [(int(s), int(e), int(c), str(kind)) for s, e, kind, c, _p in r["spans"] if c is not None]
+        locs = [(int(s), int(e), "".join(str(p) for _k, p in name))
+                for s, e, _i, name, _pr in r.get("locals") or ()]
+        return self.tok.symbolise(r["text"], refs, locs, kind="print")
 
-    def view(self, c: int) -> tuple[list[int], list[int], int]:
-        """`(ids, hole consts, family)` of constant `c`'s own view (no handle, no companions)."""
+    def term_stream(self, symbols):
+        """A term-family stream through the tokenizer's term entry, or a refusal when it has none
+        (cst2k's O1: the s-expression symbols are not rows of its base yet)."""
+        if not self.term_ok:
+            raise SymboliseError("term_family_unsupported", "the tokenizer has no term-family entry")
+        return self.tok.symbolise_term(symbols)
+
+    def view(self, c: int) -> tuple[list[int], list[int], int] | None:
+        """`(ids, hole consts, family)` of constant `c`'s own view (no handle, no companions): its
+        print when faithful, spelling no name and accepted by the tokenizer, else its kernel term;
+        None when neither encodes (counted)."""
         r = self.layer.render(c)
         st = self.stats.universe
         if self.layer.faithful(r) and "print" in self.spec.families:
@@ -209,38 +240,56 @@ class ViewBuilder2:
                 st.update(f"view_print_spelled_shape:{h.shape or 'unrecorded'}" for h in spelled)
             else:
                 try:
-                    sym = self.print_symbols(r)
-                    ids, holes = self.tok.encode(sym)
+                    ids, holes = self.tok.encode(self.print_symbols(r))
                     st["view_print"] += 1
                     return ids, [h for _, h in holes], 0
-                except SymboliseError as ex:
-                    st[f"view_print_refused:{ex.reason}"] += 1
+                except self.refusals as ex:
+                    st[f"view_print_refused:{getattr(ex, 'reason', type(ex).__name__)}"] += 1
         try:
             tv = self.term_symbols(c)
+            ids, holes = self.tok.encode(self.term_stream(tv.symbols))
         except T.TooLarge:
             st["view_term_too_large"] += 1
-            return [], [], 1
+            return None
+        except self.refusals as ex:
+            st[f"view_term_refused:{getattr(ex, 'reason', type(ex).__name__)}"] += 1
+            return None
         st["view_term"] += 1
         st["term_mdata_stripped"] += tv.n_mdata
         st["term_autoparam_dropped"] += tv.n_autoparam
-        ids, holes = self.tok.encode(self.tok.symbolise_term(tv.symbols))
         return ids, [h for _, h in holes], 1
+
+    def own_view(self, c: int):
+        """`view(c)`, packed and cached (gold views are made during the row pass, the rest after)."""
+        if c not in self.views:
+            v = self.view(c)
+            self.views[c] = None if v is None else self._packed(v)
+        return self.views[c]
 
     @staticmethod
     def _packed(v):
         from array import array
         return array("i", v[0]), array("i", v[1]), v[2]
 
-    def slot(self, c: int, cache: dict) -> UniverseRec:
+    def marker(self, m: str) -> list[int] | None:
+        """A companion marker's ids (`%eqn`, `%ctor`: term-family symbols), or None when the
+        tokenizer has no term entry: cst2k's base has no row for them yet (its O1), so a slot then
+        carries no companion, and each one left out is counted (`companions_without_marker_row`)."""
+        if self.term_ok:
+            return self.tok.encode(self.tok.symbolise_term([m]))[0]
+        return None
+
+    def slot(self, c: int, cache: dict | None = None) -> UniverseRec | None:
         """Constant `c`'s ONE slot stream (a function of the constant: row 12(ii)): its own handle,
-        its view, then its companions, each `marker, handle, view`."""
+        its view, then its companions, each `marker, handle, view`. None when its own view does not
+        encode; a companion that does not encode is left out and counted."""
         from array import array
         from scmd.data.view.shard2 import HOLE_ID
         st = self.stats.universe
         role = self.role(c)
-        own = cache.get(c)
+        own = self.own_view(c)
         if own is None:
-            own = cache[c] = self._packed(self.view(c))
+            return None
         stream = [HOLE_ID] + list(own[0])
         hole_c = [c] + list(own[1])
         segs = [1, len(stream), own[2], c]
@@ -250,10 +299,7 @@ class ViewBuilder2:
         if self.spec.equations and role == RL.DEFINITION:
             eqs = self.layer.defining_equations(c)
             st["definitions"] += 1
-            if eqs:
-                comp |= 1
-                st["definitions_with_equations"] += 1
-            elif "eqns" not in self.layer.features:
+            if not eqs and "eqns" not in self.layer.features:
                 self.fallbacks.use("eqns")
             comps += [(EQN, e) for e in eqs]
         if kind == "induct":
@@ -261,22 +307,28 @@ class ViewBuilder2:
             st["inductives"] += 1
             if not self.layer.consts.has_ctors_field:
                 self.fallbacks.use("structures")
-            if cs:
-                comp |= 2
-                st["inductives_with_ctors"] += 1
             if len(cs) > self.spec.ctors_max:
                 st["ctors_cut"] += len(cs) - self.spec.ctors_max
             comps += [(CTOR, e) for e in cs[:self.spec.ctors_max]]
         for marker, e in comps:
-            v = cache.get(e)
+            mk = self.marker(marker)
+            if mk is None:
+                st["companions_without_marker_row"] += 1
+                continue
+            v = self.own_view(e)
             if v is None:
-                v = cache[e] = self._packed(self.view(e))
-            stream += self.tok.encode(self.tok.symbolise_term([marker]))[0] + [HOLE_ID]
+                st["companions_unencodable"] += 1
+                continue
+            stream += mk + [HOLE_ID]
             start = len(stream)
             stream += list(v[0])
             segs += [start, len(stream), v[2], e]
             hole_c += [e] + list(v[1])
             ncomp += 1
+            comp |= 1 if marker == EQN else 2
+        # what the slot CARRIES (bit 0 equations, bit 1 constructors), not what the database holds
+        st["definitions_with_equations"] += bool(comp & 1)
+        st["inductives_with_ctors"] += bool(comp & 2)
         return UniverseRec(c, array("i", stream), array("i", hole_c), role, own[2], ncomp, comp,
                            array("i", self.d1(c)), array("i", self.k.type_refs(c).tolist()),
                            array("i", segs))
@@ -315,15 +367,13 @@ class ViewBuilder2:
         den = [r for r in row.proof.refs if r.denotes]
         cuts = _disjoint([(*written_span(row.proof.text, r), r.const_id) for r in den])
         st_nested = len(den) - len(cuts)
-        w = sorted({x for _, _, x in cuts} - {c})
-        if len(w) > sp.k_max:
+        if len({x for _, _, x in cuts} - {c}) > sp.k_max:
             st.refusals["w_over_k_max"] += 1
             return None
         try:
             if family == "print":
                 tsym = self.print_symbols(row.render)
             else:
-                from scmd.data.view.source2 import FALLBACKS  # noqa: F401
                 txt, locs = row.render.get("text"), row.render.get("locals") or ()
                 header = T.header_names_from_render(txt, locs) if txt else None
                 binders = T.header_binders_from_render(txt, locs) if txt else None
@@ -338,13 +388,25 @@ class ViewBuilder2:
                 st.term["targets_mdata_stripped"] += bool(tv.n_mdata)
                 st.term["targets_autoparam_dropped"] += bool(tv.n_autoparam)
                 st.term["targets_binders_numbered_here"] += tv.n_approx
-                tsym = self.tok.symbolise_term(tv.symbols)
-            psym = self.tok.symbolise(row.proof.text, cuts)
-        except SymboliseError as ex:
-            st.refusals[f"tokenizer:{ex.reason}"] += 1
+                tsym = self.term_stream(tv.symbols)
+            # the proof as the tokenizer reads it: every reference with its kind (the denoting ones
+            # become holes), the binder table, the declaration's scopes and its tactic records
+            psym = self.tok.symbolise(row.proof.text, row.proof.refs, row.proof_locals or None,
+                                      scopes=row.scopes, tactics=list(row.tactics), kind="proof")
+            t_ids, t_holes = self.tok.encode(tsym)
+            p_ids, p_holes = self.tok.encode(psym)
+        except self.refusals as ex:
+            st.refusals[f"tokenizer:{getattr(ex, 'reason', type(ex).__name__)}"] += 1
             return None
-        t_ids, t_holes = self.tok.encode(tsym)
-        p_ids, p_holes = self.tok.encode(psym)
+        # W, the write-set: the constants the proof's holes name (the tokenizer's own reading of its
+        # denoting spans), the target itself aside (`⟨self⟩`)
+        w = sorted({x for _, x in p_holes} - {c})
+        if sorted({x for _, _, x in cuts} - {c}) != w:
+            st.refusals["tokenizer:holes_differ_from_spans"] += 1
+            return None
+        if any(self.own_view(x) is None for x in w):
+            st.refusals["gold_unencodable"] += 1
+            return None
         if sp.refuse_geometry and len(t_ids) > sp.lt:
             st.refusals["target_over_lt"] += 1
             return None
@@ -352,7 +414,14 @@ class ViewBuilder2:
             st.refusals["proof_over_ly"] += 1
             return None
         steps = outermost([(a, b) for a, b, kd in row.tactics if kd not in TACTIC_CONTAINERS])
-        spans = token_ranges(psym.offsets or [], steps) if steps and psym.offsets else []
+        offs = getattr(psym, "offsets", None) or getattr(psym, "offs", None) or []
+        if steps and len(offs) == len(p_ids):
+            spans = token_ranges(offs, steps)
+        else:
+            # one id per symbol is what maps a tactic's span onto ids; a merged encoding needs the
+            # tokenizer's own per-id offsets, which the interface does not give yet
+            spans = []
+            st.term["tactic_spans_unmapped"] += len(steps) if steps else 0
         if family == "term" and "row_check_kernel" not in self.layer.features:
             self.fallbacks.use("row_check_kernel")
         st.n_emitted += 1
@@ -377,7 +446,9 @@ class ViewBuilder2:
         gold: set[int] = set()
         targets: list[int] = []
         holes_seen: set[int] = set()
-        it = rows if rows is not None else self.layer.rows()
+        table = getattr(self.tok, "table", None)
+        it = rows if rows is not None else self.layer.rows(
+            cst_inputs=table is not None, scoped_known=None if table is None else frozenset(table.scoped))
         for n, row in enumerate(it):
             if limit is not None and n >= limit:
                 break
@@ -398,10 +469,12 @@ class ViewBuilder2:
             uni_ids.update(self.d1(c))
         for c in sorted(gold):
             uni_ids.update(self.d1(c))
-        cache: dict = {}
         universe = []
         for j, c in enumerate(sorted(uni_ids)):
-            u = self.slot(c, cache)
+            u = self.slot(c)
+            if u is None:
+                self.stats.universe["universe_unencodable"] += 1
+                continue
             universe.append(u)
             holes_seen.update(u.view_holes)
             if (j + 1) % 20000 == 0:
@@ -425,7 +498,9 @@ class ViewBuilder2:
                         "code_sha": self.code_sha, "database_id": self.layer.database_id,
                         "spec": self.spec.raw},
                "tokenizer": {"name": getattr(self.tok, "name", "?"), "tokenizer_id": self.tok.tokenizer_id,
-                             "vocab_size": self.tok.vocab_size,
+                             "vocab_size": vocab_size(self.tok),
+                             "artifact": str(getattr(self.tok, "artifact_dir", "")) or None,
+                             "stage": (getattr(self.tok, "card", None) or {}).get("stage"),
                              "self_id": getattr(self.tok, "self_id", None)},
                "stage": self.spec.stage, "features": sorted(self.layer.features),
                "fallbacks": self.fallbacks.as_dict(), "stats": self.stats.as_dict()}

@@ -118,6 +118,25 @@ def lex(text: str, start: int = 0, end: int | None = None) -> Iterable[tuple[int
             i += 1
 
 
+_HOLE_KINDS = frozenset({"term", "field_notation", "leading_dot", "alias", "head", "head_abbrev"})
+
+
+def _cuts(text: str, refs: Sequence[Any]) -> list[tuple[int, int, int]]:
+    """`(start, end, const_id)` cuts from references given as cuts, 4-tuples or `Ref`s."""
+    from scmd.data.view.build import _disjoint, written_span
+    from scmd.data.view.source import Ref
+    out, spans = [], []
+    for r in refs:
+        if hasattr(r, "start"):
+            spans.append(Ref(int(r.start), int(r.end), int(r.const_id), str(r.kind)))
+        elif len(r) == 4:
+            spans.append(Ref(int(r[0]), int(r[1]), int(r[2]), str(r[3])))
+        else:
+            out.append((int(r[0]), int(r[1]), int(r[2])))
+    out += [(*written_span(text, x), x.const_id) for x in spans if x.kind in _HOLE_KINDS]
+    return _disjoint(out)
+
+
 class StandinTokenizer:
     """The stand-in (module docstring). `frozen` = no new symbol may be interned."""
 
@@ -185,16 +204,24 @@ class StandinTokenizer:
     def unk_id(self) -> int:
         return self._id["<unk>"]
 
-    def symbolise(self, text: str, refs: Sequence[tuple[int, int, int]] = (),
-                  locals_: Sequence[tuple[int, int]] = ()) -> Symbols:
-        """Text with each `(start, end, const_id)` of `refs` (disjoint, code points) a hole."""
+    def symbolise(self, text: str, refs: Sequence[Any] = (), locals_: Sequence[Any] | None = (), *,
+                  scopes: Any = (), tactics: Any = None, kind: str = "print") -> Symbols:
+        """Text with each DENOTING reference a hole, called as cst2k is (`scmd.tok.cst.tokenizer.
+        Cst2k.symbolise`): `refs` are `(start, end, const_id)` cuts, or `(start, end, const_id, kind)`
+        spans / the view's `Ref`s of every kind, of which the denoting ones (and a render's
+        `head`/`head_abbrev`) become holes, trimmed to the name (`build.written_span`), outermost
+        first; `locals_` are `(start, end)` / `(start, end, name)` occurrences or bound names.
+        `scopes`, `tactics` and `kind` are cst2k's lexing inputs, which this lexer does not read."""
         if "\t" in text or "\r" in text:
             raise SymboliseError("whitespace_unsupported", "a tab or a carriage return")
-        for s, e in locals_:
-            nm = text[s:e]
+        for x in locals_ or ():
+            if isinstance(x, str):
+                continue
+            nm = text[x[0]:x[1]]
             if not (nm[:1] in ("x", "h", "u") and nm[1:] and all("₀" <= c <= "₉" for c in nm[1:])) \
                     and not (nm.startswith("x_scmdb") and nm[7:].isdigit()):
                 raise SymboliseError("noncanonical_local", nm)
+        refs = _cuts(text, refs)
         items: list = []
         offs: list[tuple[int, int]] = []
         pos = 0

@@ -32,7 +32,7 @@ import json
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Iterator, Mapping, Sequence
+from typing import Any, Iterable, Iterator, Mapping, Sequence
 
 from scmd.data.view import term as T
 from scmd.data.view.source import Constant, Ref, ScmdbTextLayer, TextWithRefs, _render_refs
@@ -90,6 +90,11 @@ class Row5:
     references: tuple = ()
     equations: tuple = ()
     unfolds: tuple = ()
+    #: what cst2k reads beside a proof (its note §6; `rows(cst_inputs=True)` only): the binder table
+    #: (`local` records and `fvar` occurrences as `(start, end, name)`, then the names the statement
+    #: binds and the rename's canonical names), and the namespaces the declaration opens
+    proof_locals: tuple = ()
+    scopes: frozenset = frozenset()
 
     @property
     def family(self) -> str:
@@ -400,23 +405,60 @@ class Scmdb5Layer:
                 and r.get("status") in FAITHFUL)
 
     # ---- rows ----------------------------------------------------------------------------------
-    def rows(self) -> Iterator[Row5]:
+    def rows(self, *, cst_inputs: bool = False, scoped_known: Iterable[str] | None = None) -> Iterator[Row5]:
+        """Every row, aligned with its text row. With `cst_inputs`, an `ok` row also carries its
+        proof's binder table and the namespaces its declaration opens (`scoped_known`: the
+        namespaces the tokenizer's table has scoped tokens for), as cst2k reads a proof."""
         texts = self.db.text_rows()
+        kinds = ("occ", "tactic", "local") if cst_inputs else ("occ", "tactic")
         for i, k in enumerate(self.db.rows()):
             t = next(texts)
             if t["row"] != i or t["c"] != k["const"]:
                 raise ValueError(f"text row {i} is not aligned with its kernel row")
-            recs = self.db.proof_records_of(t, ("occ", "tactic")) if t["status"] == "ok" else None
-            proof, tactics = ScmdbTextLayer._proof(self, t, recs) if recs is not None else (None, ())
-            wo = ScmdbTextLayer._written_out(self, t, recs) if recs is not None else 0
+            recs = self.db.proof_records_of(t, kinds) if t["status"] == "ok" else None
+            occ_tac = None if recs is None else [o for o in recs if o["t"] != "local"]
+            proof, tactics = ScmdbTextLayer._proof(self, t, occ_tac) if recs is not None else (None, ())
+            wo = ScmdbTextLayer._written_out(self, t, occ_tac) if recs is not None else 0
             r = self.render(t["c"], t["stmt"]) if t.get("stmt") else None
             st = None if r is None or r.get("text") is None else _render_refs(r)
+            plocs: tuple = ()
+            scopes: frozenset = frozenset()
+            if cst_inputs and recs is not None:
+                plocs, scopes = self._cst_inputs(t, recs, r, scoped_known)
             yield Row5(row=i, const_id=int(k["const"]), module=t["module"], status=t["status"],
                        check=t.get("check"), after_colon=int(t.get("after_colon", -1)), render=r,
                        statement=st, proof=proof, tactics=tactics, written_out=wo,
                        references=tuple(tuple(x) for x in (k.get("references") or ())),
                        equations=tuple(tuple(x) for x in (k.get("equations") or ())),
-                       unfolds=tuple(k.get("unfolds") or ()))
+                       unfolds=tuple(k.get("unfolds") or ()), proof_locals=plocs, scopes=scopes)
+
+    def _cst_inputs(self, t: Mapping[str, Any], recs: Sequence[Mapping[str, Any]], r: Mapping[str, Any] | None,
+                    known: Iterable[str] | None) -> tuple[tuple, frozenset]:
+        """cst2k's proof inputs (its note §6; `tools/measure/cst2k_release.py: proof_inputs` is the
+        reference): the binder table, and the namespaces the declaration opens."""
+        from scmd.tok.cst.scopes import active_namespaces, inner_opens
+        text = t["proof"]
+        locs: list = []
+        for o in recs:
+            if o["t"] == "local" or (o["t"] == "occ" and o.get("prov") == "fvar"):
+                locs.append((int(o["s"]), int(o["e"]), text[o["s"]:o["e"]]))
+        bound = {"".join(str(p) for _k, p in name) for _s, _e, _i, name, _pr in (r or {}).get("locals") or ()}
+        bound |= {b for _a, b in t.get("renamed") or ()}
+        locs.extend(sorted(bound))
+        _al, _s0, _e0, m, d = self.db.proof_alignment(t)
+        cache = getattr(self, "_blanked", None)
+        if cache is None or cache[0] != t["module"]:
+            chars = list(m["src"])
+            for a, b in m["comments"]:
+                for q in range(a, min(b, len(chars))):
+                    if chars[q] != "\n":
+                        chars[q] = " "
+            cache = self._blanked = (t["module"], "".join(chars))
+        did = d["regions"].get("declId")
+        dname = cache[1][did[0]:did[1]].strip() if did else ""
+        kn = frozenset(known) if known is not None else None
+        ns = active_namespaces(cache[1], d["s"], dname, known=kn) | inner_opens(text, known=kn)
+        return tuple(locs), frozenset(ns)
 
 
 def _jsonl(p: Path):
