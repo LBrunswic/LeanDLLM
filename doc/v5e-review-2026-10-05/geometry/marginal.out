@@ -1,0 +1,3 @@
+P0: +1 encoder layer 117.9 GFLOP/ex (+3.15M params) · +1 decoder layer 42.8 GFLOP/ex (+4.20M params) · decoder layer is 2.8x cheaper
+P3: +1 encoder layer 72.7 GFLOP/ex (+3.15M params) · +1 decoder layer 13.9 GFLOP/ex (+4.20M params) · decoder layer is 5.2x cheaper
+old pilot: content was 5.12% of the masked positions at Ly 384 [m] (doc/vocab-2k-conclusions-2026-09-28.md N5, CAN:14-22) -> ~95% of the decoder's proof positions were <pad>
