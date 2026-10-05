@@ -1,6 +1,6 @@
 """corpus v5e's tiers and configs: the first v5e pilot, its three D7 arms, and the two smoke rungs.
 
-The plan fixes the pilot's geometry (`V = V_tok + N_core`, `Lt` 256, `k_max` 128, `H` 512, late
+The plan fixes the pilot's geometry (`V = V_tok + N_core`, `Lt` 256, `k_max` 128, `H` 1,024 — the training view's, D1's rule — late
 anchoring) and the arms (no named core, the Lean core, the top 100); the role table is 11 rows, as
 agreed with the view side (pad, target, nine slot kinds). What is asserted here is
 that the registry says exactly that and nothing else: the arms differ in `n_core` alone, their
@@ -47,7 +47,7 @@ def _differing(a, b) -> list[str]:
 def test_the_v5e_pilot_is_the_plans_geometry_at_the_pilots_width():
     c = PILOT_V5E
     assert (c.vocab_size, c.lt, c.k_max, c.index_pool, c.n_roles, c.anchor, c.n_core) == (
-        V5E_V_TOK, 256, 128, 512, V5E_N_ROLES, "late", 0)
+        V5E_V_TOK, 256, 128, 1024, V5E_N_ROLES, "late", 0)
     assert V5E_V_TOK == 2560, "cst2k's V by the pre-registered rule: its base measured 1,846 > 1,536"
     assert (c.d, c.h, c.n_enc, c.n_dec, c.ly, c.lp) == (PILOT.d, PILOT.h, PILOT.n_enc, PILOT.n_dec,
                                                          PILOT.ly, PILOT.lp)
@@ -161,7 +161,7 @@ def test_every_v5e_config_resolves_into_a_runspec_on_a_v5e_model_tier(name):
 
     spec = R.RunSpec.load(CONFIGS / f"{name}.toml")
     assert spec.tier == name
-    assert TIERS[spec.model_tier].index_pool == 512 and TIERS[spec.model_tier].anchor == "late"
+    assert TIERS[spec.model_tier].index_pool == 1024 and TIERS[spec.model_tier].anchor == "late"
     assert spec.tokenizer == "cst2k" and spec.source == "shards"
 
 

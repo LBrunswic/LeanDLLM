@@ -649,8 +649,15 @@ V5E_TOP100_N_CORE: Final[int] = 100
 V5E_LEAN_CORE_N_CORE_PLACEHOLDER: Final[int] = 256
 #: `ROLE_PAD`, `ROLE_TARGET` and the view's nine slot row kinds (the table above).
 V5E_N_ROLES: Final[int] = 11
+#: `H`, the per-load index-token pool, is the training view's (`config/views/
+#: v5e-mathlibonly-b5-cst2k-encode.toml`, view `a2f70ec`): D1's rule takes the smallest power of two
+#: >= 400 whose overflow is <= 0.1%, and build 5's stand-in view overflows 5.2% of examples at 512
+#: and none at 1,024. The 512 this tier carried was the design's placeholder. `scmd.train.v5e.contract`
+#: refuses a view whose `index_pool` differs, so the two cannot drift apart silently.
+V5E_INDEX_POOL: Final[int] = 1024
 PILOT_V5E: Final[ScmdConfig] = replace(PILOT, vocab_size=V5E_V_TOK, lt=256, k_max=128,
-                                       index_pool=512, n_roles=V5E_N_ROLES, anchor="late")
+                                       index_pool=V5E_INDEX_POOL, n_roles=V5E_N_ROLES,
+                                       anchor="late")
 PILOT_V5E_LEANCORE: Final[ScmdConfig] = replace(PILOT_V5E,
                                                 n_core=V5E_LEAN_CORE_N_CORE_PLACEHOLDER)
 PILOT_V5E_TOP100: Final[ScmdConfig] = replace(PILOT_V5E, n_core=V5E_TOP100_N_CORE)
