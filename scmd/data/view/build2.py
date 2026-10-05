@@ -446,12 +446,15 @@ class ViewBuilder2:
             st.refusals["proof_over_ly"] += 1
             return None
         steps = outermost([(a, b) for a, b, kd in row.tactics if kd not in TACTIC_CONTAINERS])
-        offs = getattr(psym, "offsets", None) or getattr(psym, "offs", None) or []
+        if hasattr(self.tok, "id_offsets"):
+            # cst2k: its own per-id ranges (a merged token covers its symbols; a template's names
+            # belong to it), so a fitted encoding maps tactic spans as a base one does
+            offs = self.tok.id_offsets(psym)
+        else:
+            offs = getattr(psym, "offsets", None) or getattr(psym, "offs", None) or []
         if steps and len(offs) == len(p_ids):
             spans = token_ranges(offs, steps)
         else:
-            # one id per symbol is what maps a tactic's span onto ids; a merged encoding needs the
-            # tokenizer's own per-id offsets, which the interface does not give yet
             spans = []
             st.term["tactic_spans_unmapped"] += len(steps) if steps else 0
         if family == "term" and "row_check_kernel" not in self.layer.features:

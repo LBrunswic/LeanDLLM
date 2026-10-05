@@ -143,3 +143,27 @@ def test_the_term_family_round_trips_through_merges(tmp_path):
         assert tok.decode_term(ids, _holes(t)) == t
         assert len(ids) < len(sym.keys)
         assert tok.merge_view(sym) == v
+
+
+def test_id_offsets_give_each_merged_token_its_text_and_each_template_its_names(tmp_path):
+    """`Cst2k.id_offsets`: one `[start, end)` per id of `encode(sym)`, non-decreasing, a template's
+    names inside its range, so `build2.token_ranges` maps a tactic span onto merged ids."""
+    from scmd.data.view.build2 import token_ranges
+    from scmd.tok.cst.lex import TokenTable
+    from scmd.tok.cst.symbols import symbolise
+    base = _artifact(tmp_path / "base")
+    text = "(x₀ : Type) → x₀"
+    s0 = symbolise(text, [], ["x₀"], matcher=TokenTable(GLOBAL).matcher())
+    ch = base.alphabet.char
+    i = base.alphabet.id_of
+    merges = [(ch[i["s("]], "P"), (ch[i["s("]] + "P", ch[i["_"]])]
+    tok = _artifact(tmp_path / "fitted", merges=merges)
+    sym = tok.symbolise(text, [], ["x₀"])
+    ids, _h = tok.encode(sym)
+    offs = tok.id_offsets(sym)
+    assert len(offs) == len(ids) < len(s0.keys)
+    assert all(a <= b for a, b in offs)
+    assert [a for a, _ in offs] == sorted(a for a, _ in offs) and [b for _, b in offs] == sorted(b for _, b in offs)
+    assert offs[0] == (0, 4) and offs[1] == (3, 4)          # `(x₀␣` holds `x₀`: its filler is inside it
+    assert token_ranges(offs, [(0, 4)]) == [(0, 2)]          # a span over `(x₀␣` takes the template and its name
+    assert tok.id_offsets(s0) and len(base.id_offsets(s0)) == len(s0.keys)

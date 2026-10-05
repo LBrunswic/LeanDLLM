@@ -210,6 +210,37 @@ class Cst2k:
         ids, toks = encode_view(view, fill, self.alphabet, self.merges, self.token_id)
         return ids, holes_of(ids, toks, sym)
 
+    def id_offsets(self, sym: Symbols) -> list[tuple[int, int]]:
+        """Each id of `encode(sym)` as a `[start, end)` range of `sym`'s text (code points), so a text
+        span (a tactic's) maps onto ids (the view's `token_ranges`). A token covers its symbols, from
+        the first one's start to the last one's end. A template's fillers follow it and belong to it:
+        each is `[end - 1, end)` of its template, so starts and ends stay non-decreasing and a span
+        that holds the template holds its names. A lone name is its own symbol's range. Base ids
+        (no merges) are the symbols' own ranges."""
+        if not sym.offs:
+            raise ValueError("id_offsets needs a text's symbols (a term stream has no text offsets)")
+        view, fill = merge_view(sym, self.alphabet)
+        _ids, toks = encode_view(view, fill, self.alphabet, self.merges, self.token_id)
+        out: list[tuple[int, int]] = []
+        pos = 0                     # the next symbol a token starts at
+        owed = 0                    # fillers still owed to the last template
+        end = 0                     # that template's end
+        for t in toks:
+            if t == NAME_CHAR and owed:
+                out.append((end - 1, end))
+                owed -= 1
+                continue
+            if t == NAME_CHAR:      # a lone name: its own symbol
+                out.append(tuple(sym.offs[pos]))
+                pos += 1
+                continue
+            a0, b0 = sym.offs[pos][0], sym.offs[pos + len(t) - 1][1]
+            end = max(a0 + 1, b0)
+            out.append((a0, end))
+            owed = t.count(NAME_CHAR)
+            pos += len(t)
+        return out
+
     def decode(self, ids: Sequence[int], filled: Sequence[str] | Mapping[int, str], *,
                strip_specials: bool = True) -> str:
         """The text of `ids`; `filled` names each name slot (a constant's position: `HOLE_ID`, an
