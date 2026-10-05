@@ -5378,3 +5378,212 @@ role_composition_report_only = true
 machine_generated_proof_token_frac_report_only = true   # A10: disclosed, never gated
 collapsed_concepts_per_row_report_only = true
 theorem_shim_share_report_only = true            # bounded by the A3 ruling when it is taken
+
+# ════════════════════════════════════════════════════════════════════════════════════════════════
+[S43e]
+module = "M2"
+title = "corpus v5e — the Phase B database, its view, and the cst2k tokenizer"
+required_tiers = ["unit", "cpu", "lean", "measure"]
+# SIGNED by the maintainer on 2026-10-04, in session, and recorded in the program doc (Claude doc
+# `Lr2hvvDT5MxfMtSg8ev5qF`, rev 24). That was BEFORE the view was measured on the Phase B release.
+# Drafted as doc/v5e-S43e-draft-2026-10-04.md, with one correction made at signing:
+# `shown_definitions_with_equations_frac` counts only the shown definitions that HAVE lemmas. Lean
+# gives none to an empty-match definition (5 on v5e-mathlibonly); those are counted in
+# `v5e.shown_definitions_without_lemmas` and reported.
+# ASSUMES these drafts, which are not yet ruled into the constitution (that happens after the pilot):
+#   - DRAFT rows 8-12 (doc/v5d-rulings-DRAFT-2026-10-03.md);
+#   - the D1-D13 and Q3-Q7 provisional defaults (2026-10-04);
+#   - the 2026-10-04 rulings: G3, the kernel row check; G5, the Phase B gates (amended); G7,
+#     transparent (settled); and cutoff_v1, the symmetric 64-row context with popularity-matched
+#     distractors (settled; re-measured here by `surface_probe_auc_folded_max`).
+required_measurements = [
+  # the database (scmd-bench scmdb/5 Phase B, read through the vendored reader)
+  "v5e.database_id", "v5e.db_verify_ok", "v5e.db_row_check_kernel", "v5e.db_after_colon_frac",
+  "v5e.db_referenced_definitions_with_equations_frac", "v5e.db_structures_rederived",
+  # identity (Q1, D10)
+  "v5e.target_identity_frac", "v5e.slot_identity_frac",
+  # Article 14, per arm
+  "v5e.write_set_in_base_frac.none", "v5e.write_set_in_base_frac.lean_core", "v5e.write_set_in_base_frac.top100",
+  "v5e.cutoff_proof_independent",
+  # names never served (Q2)
+  "v5e.spelled_names", "v5e.reference_violations", "v5e.anon_on_shown_constant",
+  # Lean
+  "v5e.gold_oracle_whole_view_frac",
+  # hygiene and context
+  "v5e.view_comment_rows", "v5e.unk_rows", "v5e.shown_definitions_with_equations_frac",
+  "v5e.index_overflow_frac",
+  # tells
+  "v5e.surface_probe_auc_folded_max",
+  # splits
+  "v5e.alpha_dups_within_train", "v5e.cross_split_alpha_twins", "v5e.novel_premises_auc_deviation",
+  # the tokenizer (cst2k certification)
+  "v5e.cst2k_round_trip_frac", "v5e.cst2k_unk", "v5e.cst2k_spelled_constants",
+  "v5e.cst2k_span_alignment_frac", "v5e.cst2k_pure_parity", "v5e.cst2k_fit_text_certified",
+  # report-only
+  "v5e.family_shares", "v5e.out_of_context_indices", "v5e.context_rows_by_role", "v5e.definitional_share",
+  "v5e.retrieval_hard_tier_tell", "v5e.shown_definitions_without_lemmas", "v5e.H", "v5e.V"]
+do_not_proceed_if = """
+Any of the following says the view does not serve what the database states:
+- The database does not verify (`db_verify_ok`), or is not the Phase B release this block pins.
+- Any identity row misses 1.0 (`target_identity_frac`, `slot_identity_frac`).
+- The proof's write set is not within BASE, core and A for every row of every arm
+  (`write_set_in_base_frac`).
+- The context depends on the proof (`cutoff_proof_independent`).
+- A name is spelled anywhere (`spelled_names_max`), or the overflow index stands for a shown constant
+  (`anon_on_shown_constant_max`).
+- The kernel-mode gold oracle on the whole decoded view misses 1.0 (`gold_oracle_whole_view_frac`).
+"""
+[S43e.thresholds]
+# ── the database
+db_verify_ok = true
+db_row_check_kernel = true                   # G3: every ok row checked against the stored kernel type
+db_after_colon_frac = 1.0                    # every text row's colon split recorded
+db_referenced_definitions_with_equations_frac_min = 0.99   # D4; build 5 measured 0.999 (30 of 31,205 missing)
+db_structures_rederived = true
+# ── identity (Q1, D10)
+target_identity_frac = 1.0                   # print family by identity verdict; term family by alpha digest
+slot_identity_frac = 1.0                     # a slot's content is a function of its constant
+# ── Article 14, per arm
+write_set_in_base_frac = 1.0
+cutoff_proof_independent = true              # the context is byte-identical with the proof and W withheld (NC-20)
+# ── names never served (Q2)
+spelled_names_max = 0
+reference_violations_max = 0
+anon_on_shown_constant_max = 0               # NC-18
+# ── Lean
+gold_oracle_whole_view_frac = 1.0            # kernel-mode rowcheck of the decoded proof, pinned sample
+# ── hygiene and context
+view_comment_rows_max = 0
+unk_rows_max = 0
+# Companions travel with every shown definition THAT HAS LEMMAS (the correction made at signing). A
+# definition Lean gives no lemma, such as an empty-match one, is counted in
+# `v5e.shown_definitions_without_lemmas`.
+shown_definitions_with_equations_frac = 1.0
+index_overflow_frac_max = 0.001              # D1's rule, which sets H
+# ── tells: the folded within-example AUC of gold vs distractor slots, per pre-registered probe, on the
+#    default (popularity-matched) draw, at the curriculum endpoint, seed 0, 20,000 rows
+surface_probe_auc_folded_max = 0.55
+# ── splits
+alpha_dups_within_train_max = 0
+cross_split_alpha_twins_max = 0
+# Q5: an effect-size bound adopted 2026-10-04, and disclosed as set after v5d's measurement
+novel_premises_auc_deviation_max = 0.05
+# ── the tokenizer: cst2k's certification gates (doc/v5d-tokenizer-proposal-2026-09-29.md §8)
+cst2k_round_trip_frac = 1.0                  # byte-exact text -> symbols -> ids -> text
+cst2k_unk_max = 0
+cst2k_spelled_constants_max = 0
+cst2k_span_alignment_frac_min = 0.995
+cst2k_pure_parity = true
+cst2k_fit_text_certified = true              # Article 13: the fit text is comment-free and certified
+# (the seventh gate, "decoded gold re-elaborates", is `gold_oracle_whole_view_frac` above)
+# ── REPORT-ONLY
+family_shares_report_only = true
+out_of_context_indices_report_only = true
+context_rows_by_role_report_only = true
+definitional_share_report_only = true        # D5's bucket (G7: needs recorded per row from 4C)
+retrieval_hard_tier_tell_report_only = true  # it keeps a popularity tell (~0.73) until it is popularity-weighted
+shown_definitions_without_lemmas_report_only = true
+H_report_only = true                         # measured by D1's rule
+V_report_only = true                         # measured by cst2k's rule: 2,048, or 2,560 if the base exceeds 1,536
+
+# ════════════════════════════════════════════════════════════════════════════════════════════════
+[S43f]
+module = "runs"
+title = "the first v5e pilot — D7's named core settled by three arms, 2 seeds x 100 epochs each, verified pass@32 at v4.33.1"
+required_tiers = ["unit", "cpu", "lean", "measure"]
+# SIGNED by the maintainer on 2026-10-04, in session, before any arm launched (Claude doc
+# `Lr2hvvDT5MxfMtSg8ev5qF`, rev 25). Drafted as doc/v5e-S43f-draft-2026-10-04.md. Three choices were
+# made at signing:
+#   - the headline population is 1,000 seeded rows of v5e's test split; heldout600 ∩ test is
+#     reported for continuity;
+#   - the gold-removed control (`deps_removed`) is REPORT-ONLY, as in [S38];
+#   - a STOP CLAUSE at the epoch-16 checkpoint on pointer emission
+#     (`pointer_emission_ratio_epoch16_min`). It was added after the CPU smoke on 2026-10-04 saw
+#     pointer emission collapse (doc/v5e-pipeline-2026-10-04.md), and it is a review trigger, not a
+#     bound on a science result.
+# A change to the model or the objective (for instance, to fix that collapse) changes the arms, and
+# re-opens this block.
+# AMENDED 2026-10-05 by the maintainer, before any draw exists: "I want a pass@128". The unbiased
+# estimator needs n > k, so the headline (epoch-100) checkpoints now draw `draws_per_target` = 160
+# per target, and pass@128 needs `draws_min_pass128` valid draws. The epoch-16 and epoch-50
+# checkpoints keep `draws_per_target_interim` = 64. The decision rule stays on pass@32.
+# ASSUMES: [S43e] green on the Phase B view the arms train on, and the drafts [S43e] assumes.
+required_measurements = [
+  # validity: can the campaign be read at all
+  "eval.s43f_runs_complete", "eval.s43f_draw_host", "eval.s43f_population_sha", "eval.s43f_draws_min",
+  "eval.s43f_unverified_frac", "eval.s43f_verdict_conflicts",
+  "eval.s43f_r9_in_band.none", "eval.s43f_r9_in_band.lean_core", "eval.s43f_r9_in_band.top100",
+  # the stop clause at epoch 16: predicted pointer share over gold pointer share, held-out real positions
+  "eval.s43f_pointer_emission_ratio_epoch16.none.seed1", "eval.s43f_pointer_emission_ratio_epoch16.none.seed2",
+  "eval.s43f_pointer_emission_ratio_epoch16.lean_core.seed1", "eval.s43f_pointer_emission_ratio_epoch16.lean_core.seed2",
+  "eval.s43f_pointer_emission_ratio_epoch16.top100.seed1", "eval.s43f_pointer_emission_ratio_epoch16.top100.seed2",
+  # the floor, and the headline on its complement (EMA weights, last epoch)
+  "eval.ambient_floor_v5e_test1000",
+  "eval.pass32_v5e_complement.none.seed1", "eval.pass32_v5e_complement.none.seed2",
+  "eval.pass32_v5e_complement.lean_core.seed1", "eval.pass32_v5e_complement.lean_core.seed2",
+  "eval.pass32_v5e_complement.top100.seed1", "eval.pass32_v5e_complement.top100.seed2",
+  # the decision
+  "eval.s43f_paired_gain.lean_core.seed1", "eval.s43f_paired_gain.lean_core.seed2",
+  "eval.s43f_paired_gain.top100.seed1", "eval.s43f_paired_gain.top100.seed2",
+  "eval.s43f_paired_gain_ci95.lean_core", "eval.s43f_paired_gain_ci95.top100",
+  "eval.s43f_d7",
+  # report-only
+  "eval.s43f_deps_removed_ratio.none", "eval.s43f_deps_removed_ratio.lean_core", "eval.s43f_deps_removed_ratio.top100",
+  "eval.s43f_pass32_epoch16", "eval.s43f_pass32_epoch50", "eval.s43f_pass1", "eval.s43f_pass128",
+  "eval.s43f_heldout600_continuity", "train.s43f_nelbo_final", "train.s43f_unanchored_rate",
+  "train.s43f_placement", "train.s43f_days_per_run"]
+do_not_proceed_if = """
+THIS BLOCK WAS SIGNED BEFORE ANY ARM LAUNCHED. Its decision rule is fixed here. A rule changed after
+any draw exists is not this block's rule, and nothing below may be refitted to the pilot's own numbers.
+
+STOP AND RETURN TO THE MAINTAINER (a review trigger) if, at the epoch-16 checkpoint, any arm's
+predicted pointer share on held-out real proof positions is below
+`pointer_emission_ratio_epoch16_min` of the gold pointer share. A model that does not cite premises
+cannot be scored on choosing them, and the remaining two thirds of the GPU budget is not spent on it.
+
+THE PILOT IS UNREAD, and D7 stays `none`, if any of the following holds:
+- a run is missing, or short of its last epoch;
+- draws were made on more than one host or card (GAP-M7-008);
+- the population's sha is not `test1000_population_sha`, committed before launch;
+- a scored target has fewer than `draws_min` valid draws (`draws_min_pass128` for pass@128);
+- unverified candidates exceed `unverified_frac_max` (each counts as a failure);
+- any verdict conflicts (`verdict_conflicts_max`);
+- R9 at construction is outside its arm's band.
+"""
+[S43f.thresholds]
+# ── the design
+arms = ["none", "lean_core", "top100"]
+seeds = [1, 2]
+epochs = 100
+# Pre-registered fallback: if the smoke ladder's throughput probe measures more than this per run on an
+# RTX 5080, every arm runs `epochs_fallback` epochs with the full cosine. Chosen once, before launch.
+fallback_if_days_per_run_gt = 2.4
+epochs_fallback = 60
+checkpoint_epochs = [16, 50, 100]      # the last is the headline; 16 and 50 are report-only
+# ── the population, pinned by its committed draw
+population_fixture = "tests/fixtures/eval_populations_v5e.json"
+test1000_population_sha = ""           # filled by the draw, committed before launch
+population_seed = 20261004
+# ── validity
+draws_per_target = 160                # the headline (epoch-100) checkpoints; amended 2026-10-05 for pass@128
+draws_per_target_interim = 64          # the epoch-16 and epoch-50 checkpoints
+draws_min = 33                         # k + 1 at k = 32
+draws_min_pass128 = 129                # k + 1 at k = 128
+unverified_frac_max = 0.01
+verdict_conflicts_max = 0
+# ── the stop clause (a review trigger, not a science bound)
+pointer_emission_ratio_epoch16_min = 0.5
+# ── the decision rule
+# gain_c,s(t) = arm c's pass@32 at seed s on target t, minus none's at the same seed. It is taken over
+# the complement of the ambient floor on the population, from 64 draws each (the unbiased estimator).
+# Arm c QUALIFIES iff mean_t gain_c,s(t) > 0 for s = 1 AND s = 2, and the 95% bootstrap interval of
+# the two-seed mean gain excludes 0. The interval resamples targets with replacement,
+# `decision_resamples` times, with `decision_seed`.
+# D7 = none if no arm qualifies, the qualifying arm if one does, and the larger two-seed mean gain if
+# both do (lean_core on an exact tie: the smaller core).
+decision_resamples = 10000
+decision_ci = 0.95
+decision_seed = 20261004
+# ── REPORT-ONLY
+deps_removed_ratio_report_only = true  # signed report-only, as in [S38]
+nelbo_report_only = true               # the arms' output spaces differ (V_out = V_tok + n_core)

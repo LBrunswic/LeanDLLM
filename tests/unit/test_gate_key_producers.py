@@ -120,6 +120,44 @@ KNOWN_UNSATISFIABLE: frozenset[tuple[str, str]] = frozenset({
     #         (2026-10-01; `scmd/data/view/splits.py`). The last, `gold_render_oracle_frac`, the Lean
     #         oracle, is DELETED the same day: `scmd/data/view/oracle.py` decodes the pinned pairs from
     #         a view and `scmd/lean/v5d_oracle.py` has scmd-bench's `scmdb rowcheck` check them.
+    # ── corpus v5e, added 2026-10-04 with [S43e] and [S43f], both signed before their measurement ──
+    #   [S43e] TWENTY-SEVEN — the view's rows. OWNER: the v5e view builder (`scmd/data/view/*2.py`,
+    #         branch corpus/v5e-view2, not yet merged here), whose audit, probes, splits and
+    #         kernel-mode oracle are being written against the Phase B release now. The database
+    #         rows `v5e.database_id` and `v5e.db_verify_ok`, the hygiene rows `v5e.view_comment_rows`
+    #         and `v5e.unk_rows`, and the cst2k rows already clear: on the v5d emitters' literals (the
+    #         looseness the [S43] correction names) and on `tools/measure/cst2k_release.py`. Each entry
+    #         closes, and is deleted, in the commit that lands its producer.
+    #         TWENTY-THREE CLOSED 2026-10-05, when corpus/v5e (this block) was merged into
+    #         corpus/v5e-view2: the view's audit, probes and splits (`scmd/data/view/audit2.py`,
+    #         `probes2.py`, `splits2.py`) already produce them, so their entries are DELETED in the
+    #         merge commit. FOUR stay open: the three per-arm Article 14 keys, which the audit writes
+    #         through an f-string the scan cannot read, and `shown_definitions_without_lemmas`, which
+    #         the signed correction added and no producer wrote yet. OWNER: the same builder.
+    ("S43e", "v5e.shown_definitions_without_lemmas"),
+    ("S43e", "v5e.write_set_in_base_frac.lean_core"),
+    ("S43e", "v5e.write_set_in_base_frac.none"),
+    ("S43e", "v5e.write_set_in_base_frac.top100"),
+    #   [S43f] SEVENTEEN — the pilot's campaign rows. OWNER: the v5e eval harness (draws,
+    #         kernel-mode verification, floor, scoring; NOT YET BUILT as this lands) and the launch's
+    #         run records. The stage has not run; this is the pre-spend moment the list exists for.
+    ("S43f", "eval.ambient_floor_v5e_test1000"),
+    ("S43f", "eval.s43f_d7"),
+    ("S43f", "eval.s43f_draw_host"),
+    ("S43f", "eval.s43f_draws_min"),
+    ("S43f", "eval.s43f_heldout600_continuity"),
+    ("S43f", "eval.s43f_pass1"),
+    ("S43f", "eval.s43f_pass128"),
+    ("S43f", "eval.s43f_pass32_epoch16"),
+    ("S43f", "eval.s43f_pass32_epoch50"),
+    ("S43f", "eval.s43f_population_sha"),
+    ("S43f", "eval.s43f_runs_complete"),
+    ("S43f", "eval.s43f_unverified_frac"),
+    ("S43f", "eval.s43f_verdict_conflicts"),
+    ("S43f", "train.s43f_days_per_run"),
+    ("S43f", "train.s43f_nelbo_final"),
+    ("S43f", "train.s43f_placement"),
+    ("S43f", "train.s43f_unanchored_rate"),
 })
 
 
