@@ -1,0 +1,21 @@
+view /data/scmd/scratch/v5e/view/v5e-ml-b5-cst2k-encode  sampled loads 4000
+K mix {16: 0.009, 32: 0.169, 64: 0.595, 128: 0.227} slots p50/p90 50.0 74.0
+slot own p50/p90/p99 11 45 127 | with companions 45 201 557
+P0 shipped: Lt256 · Lp80 padded · Ly384              512/4+6:     733 GFLOP/ex   11.36 ms/ex  x1.00  slots: own whole 0.971, with companions whole 0.731
+P0 shipped: Lt256 · Lp80 padded · Ly384              512/6+6:     968 GFLOP/ex   15.00 ms/ex  x1.32  slots: own whole 0.971, with companions whole 0.731
+P0 shipped: Lt256 · Lp80 padded · Ly384              512/8+8:    1290 GFLOP/ex   19.98 ms/ex  x1.76  slots: own whole 0.971, with companions whole 0.731
+P1 buckets: Lt p2≤256 · Lp80 padded · Ly p2≤512      512/4+6:     587 GFLOP/ex    9.07 ms/ex  x0.80  slots: own whole 0.971, with companions whole 0.731
+P1 buckets: Lt p2≤256 · Lp80 padded · Ly p2≤512      512/6+6:     816 GFLOP/ex   12.60 ms/ex  x1.11  slots: own whole 0.971, with companions whole 0.731
+P1 buckets: Lt p2≤256 · Lp80 padded · Ly p2≤512      512/8+8:    1087 GFLOP/ex   16.80 ms/ex  x1.48  slots: own whole 0.971, with companions whole 0.731
+P2 packed cap128 · Lt p2≤256 · Ly p2≤512             512/4+6:     302 GFLOP/ex    4.66 ms/ex  x0.41  slots: own whole 0.990, with companions whole 0.835
+P2 packed cap128 · Lt p2≤256 · Ly p2≤512             512/6+6:     418 GFLOP/ex    6.46 ms/ex  x0.57  slots: own whole 0.990, with companions whole 0.835
+P2 packed cap128 · Lt p2≤256 · Ly p2≤512             512/8+8:     558 GFLOP/ex    8.61 ms/ex  x0.76  slots: own whole 0.990, with companions whole 0.835
+P5 slot p2-buckets 16..256 · Lt p2≤1024 · Ly p2≤512  512/4+6:     490 GFLOP/ex    7.55 ms/ex  x0.66  slots: own whole 0.997, with companions whole 0.939
+P5 slot p2-buckets 16..256 · Lt p2≤1024 · Ly p2≤512  512/6+6:     681 GFLOP/ex   10.49 ms/ex  x0.92  slots: own whole 0.997, with companions whole 0.939
+P5 slot p2-buckets 16..256 · Lt p2≤1024 · Ly p2≤512  512/8+8:     908 GFLOP/ex   13.99 ms/ex  x1.23  slots: own whole 0.997, with companions whole 0.939
+P3 packed cap256 · Lt p2≤256 · Ly p2≤512             512/4+6:     375 GFLOP/ex    5.77 ms/ex  x0.51  slots: own whole 0.997, with companions whole 0.939
+P3 packed cap256 · Lt p2≤256 · Ly p2≤512             512/6+6:     520 GFLOP/ex    8.01 ms/ex  x0.71  slots: own whole 0.997, with companions whole 0.939
+P3 packed cap256 · Lt p2≤256 · Ly p2≤512             512/8+8:     693 GFLOP/ex   10.68 ms/ex  x0.94  slots: own whole 0.997, with companions whole 0.939
+P4 packed cap256 · Lt p2≤1024 · Ly p2≤512            512/4+6:     375 GFLOP/ex    5.77 ms/ex  x0.51  slots: own whole 0.997, with companions whole 0.939
+P4 packed cap256 · Lt p2≤1024 · Ly p2≤512            512/6+6:     520 GFLOP/ex    8.01 ms/ex  x0.71  slots: own whole 0.997, with companions whole 0.939
+P4 packed cap256 · Lt p2≤1024 · Ly p2≤512            512/8+8:     693 GFLOP/ex   10.68 ms/ex  x0.94  slots: own whole 0.997, with companions whole 0.939
