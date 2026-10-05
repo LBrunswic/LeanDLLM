@@ -2,10 +2,12 @@
 # falls, gold pointer share > 0" on the compliance-subset view built with cst2k.
 #
 # Model tier `small_v5e`: `pilot_v5e`'s whole data contract at SMALL's width and depth (d 48, 2+2
-# layers), so it reads a real v5e view at the pilot's geometry. Unlike `tiny.toml` it cannot run on
-# `source = "synthetic"`: `SyntheticSource` builds no `slot_handle` / `premise_role`, and a v5e model
-# refuses a batch without them. The shard and its count are PLACEHOLDERS — 8,355 is the compliance
-# subset's row count, not the view's trainable count, and `run.py` refuses a mismatch.
+# layers), so it reads a real v5e view at the pilot's geometry. `source = "synthetic"` also runs it
+# (`--set data.source=synthetic --set data.k_bucket=false`; a synthetic batch has no K draw to bucket
+# by): `SyntheticSource` now draws the v5e slot format (handles, roles, index tokens), which smokes
+# the entrypoint and nothing about a view. The shard, its view_id and
+# its count are PLACEHOLDERS — 8,355 is the compliance subset's row count, not a view's trainable
+# count — and `run.py` refuses each until a view is named.
 
 include = "base.toml"
 
@@ -19,8 +21,11 @@ epochs = 4
 source = "shards"
 shard = "corpus_v5e_compliance_view"
 tokenizer = "cst2k"
+view_id = "placeholder:a-compliance-subset-view"
 n_examples = 8355
 split = ""
+k_bucket = true
+len_bucket = true
 
 [optim]
 micro_batch = 8

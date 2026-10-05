@@ -107,7 +107,8 @@ def tier_key(cfg: Any) -> tuple:
     # keying on `vocab_size` would make them collide (and miss every core arm's real weights).
     return (cfg.vocab_size + getattr(cfg, "n_core", 0), cfg.d, cfg.n_enc, cfg.n_dec,
             max(cfg.lt, cfg.lp), cfg.ly, cfg.encoder_kind != "set",
-            cfg.sig_vocab if cfg.sig_bag else 0, 2 * cfg.d if cfg.dual_key else cfg.d)
+            cfg.sig_vocab if cfg.sig_bag else 0, 2 * cfg.d if cfg.dual_key else cfg.d,
+            bool(getattr(cfg, "ptr_gate", False)))
 
 
 def tier_of_checkpoint(tensors: Any) -> str | None:
@@ -171,7 +172,10 @@ def tier_of_checkpoint(tensors: Any) -> str | None:
             int(pos_e.shape[0]), int(pos_d.shape[0]),
             any(k.startswith("refiner.") for k in keys),
             0 if sig is None else int(sig.shape[0]),
-            int(ptr_k.shape[1]) if ptr_k is not None else int(emb.shape[1]))
+            int(ptr_k.shape[1]) if ptr_k is not None else int(emb.shape[1]),
+            # THE TENTH, the same lesson a fourth time: RV-07(c)'s gated arm is its base plus one
+            # `d -> 1` linear, so the bytes tell them apart only by that tensor's presence.
+            "model/ptr.gate.weight" in tensors)
     hits = [n for n, c in TIERS.items() if tier_key(c) == seen]
     return hits[0] if len(hits) == 1 else None
 

@@ -132,9 +132,27 @@ D_MAX: Final[int] = 208
 #: overfitting one arity.
 K_CHOICES: Final[tuple[int, ...]] = (8, 16, 32, 64)
 
+#: ── `LT`, `K_MAX` AND `K_CHOICES` ARE THE PRE-v5e SHARD GEOMETRY, AND STAY SO (2026-10-04) ────────
+#: corpus v5e's tiers read `Lt` 256, `k_max` 128 and K buckets {16, 32, 64, 128}
+#: (`scmd.model.scmd.PILOT_V5E`; `doc/v5e-model-2026-10-04.md` §7 lists the contradiction). They are
+#: NOT raised here, because every pre-v5e artifact is pinned by these values: a v1-v5d shard records
+#: `lt`/`k_max` in its manifest and `scmd.data.shard` refuses it at any other value, `collate`'s
+#: defaults pad every pre-v5e batch to them, and the model's defaults golden is taken at them. A v5e
+#: run never reads them: its geometry is the MODEL TIER's, checked equal to the geometry the view
+#: was built at (the view's manifest records its spec) by `scmd.train.v5e.contract`, and its
+#: collate is handed that geometry explicitly. A v5e example's `K` is not drawn from `K_CHOICES`
+#: either: it is the bucket of its own slot count (`scmd.data.view.assemble2.k_bucket`).
+
 # ══ vocabulary ═══════════════════════════════════════════════════════════════════════════════════
-#: The two trained vocab sizes: 16,384 for pilot-40M (§8.2), 32,768 for main-150M (§8.1).
-VOCAB_SIZES: Final[tuple[int, ...]] = (16384, 32768)
+#: The trained vocab sizes: 16,384 for pilot-40M (§8.2), 32,768 for main-150M (§8.1), and — since
+#: corpus v5e, 2026-10-04 — 2,560, cst2k's V. WHY 2,560 AND NOT 2,048: the plan pre-registered
+#: cst2k's rule as "2,048, or 2,560 if the base exceeds 1,536 rows", and the base measured 1,846 rows
+#: on the v5e-mathlibonly 4A release (`doc/v5e-cst2k-adaptation-2026-10-04.md`; the artifact's
+#: `CARD.json` says `V = 2560`). Only the measured branch is admitted: a 2,048-row table is the
+#: rule's other branch, which the measurement did not take, so it stays refused. Both readers of
+#: this tuple (`scmd.data.shard.ShardGeometry`, `scmd.tok.artifacts.check_vocab_layout`) keep
+#: refusing every other size; `V + K_MAX` and `V + D_MAX` still fit uint16.
+VOCAB_SIZES: Final[tuple[int, ...]] = (2560, 16384, 32768)
 
 #: The eight special tokens occupy ids 0..7 INSIDE the vocabulary — verified against the shipped
 #: artifact, whose `model.vocab` is exactly 32,768 entries spanning ids 0..32767 with these eight

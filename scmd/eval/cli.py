@@ -1706,6 +1706,10 @@ def build_parser() -> argparse.ArgumentParser:
                   help="GAP-RUNS-016: acknowledge a deliberate model/shard vocabulary mismatch; see `ShardSource.check_contract`. Refused otherwise.")
     dt.set_defaults(func=cmd_denoise_trace)
 
+    # corpus v5e, `[S43f]`: population, draw, verify, floor, pointer emission, score.
+    from scmd.eval.v5e_cli import register as _register_v5e
+    _register_v5e(sub)
+
     dp = sub.add_parser("data-path", help="resolve the pass directory (the Makefile uses this)")
     dp.add_argument("--file", default="")
     dp.add_argument("--stage", default="S14", choices=sorted(_STAGE_DIR),

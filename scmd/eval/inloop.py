@@ -87,7 +87,8 @@ class InLoopEval:
     @classmethod
     def build(cls, *, eval_spec: EvalSpec, run_spec: Any, source: Any, decls: Sequence[str],
               assignment: Mapping[str, Mapping[str, str]], device: str,
-              shard: str = "", corpus_id: str = "") -> InLoopEval:
+              shard: str = "", corpus_id: str = "",
+              splits: Sequence[str] | None = None) -> InLoopEval:
         """Assemble the population, the batches and the corruptions. Restores `source`'s epoch."""
         import torch
 
@@ -105,6 +106,8 @@ class InLoopEval:
             run_seed=int(getattr(run_spec, "seed", 0)),
             limit=eval_spec.limit, limit_seed=eval_spec.limit_seed,
             micro_batch=eval_spec.micro_batch, shard=shard, corpus_id=corpus_id,
+            # corpus v5e: the view's own splits (no temporal side); `schemas.SPLITS` otherwise.
+            splits=splits,
         )
         # DEFAULT weights always — the held-out estimator must not move with the arm's training
         # weights — but the arm's TARGET: an `<eos>` arm is scored on the sequence it learns.
@@ -153,8 +156,8 @@ class InLoopEval:
         """One checkpoint's held-out loss over every population. Leaves `model` as it found it."""
         import torch
 
-        from scmd.common.schemas import SPLITS
         from scmd.eval.heldout import UNION, Scored, aggregate
+        from scmd.model.heads import output_vocab
 
         sc = Scored(step=int(step))
         sc.ensure(len(self.design.chunks), self.design.m)
@@ -188,8 +191,10 @@ class InLoopEval:
                         for c in corr[n_grid:]:
                             spos = self.objective.score_positions(model, dev_batch,
                                                                   corruption=self._to_device(c))
+                            # `V_out`, the first pointer id: a D7 core arm's core rows are
+                            # vocabulary, and `vocab_size` would score them as pointers.
                             _add_ptr_t1(ptr_acc, spos, dev_batch["proof"],
-                                        int(model.cfg.vocab_size))
+                                        output_vocab(model.cfg))
                     else:
                         lt = self.objective.terms(model, dev_batch)
                         sc.add(ci, 0, loss_sum=float(lt.loss_sum), denom=float(lt.denom),
@@ -206,7 +211,7 @@ class InLoopEval:
             "design_sha": self.design.design_sha,
             "estimator": self.design.estimator,
             "populations": {(p or "union"): aggregate(sc, self.design, p)
-                            for p in (UNION, *SPLITS)},
+                            for p in (UNION, *self.design.splits)},
         }
         if self.arm == "scmd":
             out["classes"] = _class_rows(cls_acc, ptr_acc)
@@ -218,7 +223,7 @@ class InLoopEval:
             # because the sd of a DIFFERENCE is not recoverable from two marginal aggregates, and
             # that is the whole quantity a cross-card control is trying to bound.
             out["per_chunk"] = {(p or "union"): sc.per_chunk(self.design.chunks_in(p))
-                                for p in (UNION, *SPLITS)}
+                                for p in (UNION, *self.design.splits)}
         return out
 
     def _to_device(self, obj: Any) -> Any:

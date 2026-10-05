@@ -137,10 +137,21 @@ _OPTIONAL: Final[dict[str, tuple[str, ...]]] = {
               "schedule_shape", "decay_frac", "decay_shape", "cooldown_beta2", "optimizer",
               "muon_momentum", "sam_rho", "sam_adaptive", "lr_spread", "lr_spread_ratio",
               "lr_spread_block"),
-    "data": ("k_choices",),
+    "data": ("k_choices",
+             # K-bucketed batching (ported by hand from 13dfd81's bucketing half). Inert at its
+             # default, so every config in the tree resolves and hashes as before.
+             "k_bucket",
+             # corpus v5e geometry (review 2026-10-05 §5): pad the target, proof and slot axes
+             # to the batch's own power-of-two bucket under the model's caps. Inert by default.
+             "len_bucket",
+             # corpus v5e: the view a run is pinned to (constitution row 7(iv), CF-34's run half).
+             # "" for every pre-v5e config, whose hash does not move.
+             "view_id"),
     # P17: the pad / terminator / context-adaptive weighting knobs. Every default is the shipped
     # `MdlmObjective` bit for bit (`tests/unit/test_objective_pad_eos.py`).
     "objective": ("pad_weight", "pad_norm", "eos_terminator", "t_weight", "cart_p", "cart_prefix"),
+    # corpus v5e, `[S43f]`: epochs whose end-of-epoch checkpoint is never pruned. Absent = none.
+    "ckpt": ("keep_epochs",),
 }
 
 #: Defaults for `_OPTIONAL`, and each one is the value the code already hardcoded.
@@ -154,7 +165,7 @@ _OPTIONAL: Final[dict[str, tuple[str, ...]]] = {
 #: silently redefine S16.
 _OPTIONAL_DEFAULTS: Final[dict[str, Any]] = {
     "beta1": 0.9, "beta2": 0.95, "eps": 1e-8, "schedule_total_steps": 0,
-    "dropout_dec": 0.0, "k_choices": "",
+    "dropout_dec": 0.0, "k_choices": "", "k_bucket": False, "len_bucket": False, "view_id": "", "keep_epochs": (),
     "pad_weight": 1.0, "pad_norm": "base", "eos_terminator": False, "t_weight": "inv_t",
     "cart_p": 0.0, "cart_prefix": True,
     "schedule_shape": "cosine", "decay_frac": 0.0, "decay_shape": "linear", "cooldown_beta2": 0.0,
@@ -223,6 +234,12 @@ MATCHED_FIELDS: Final[tuple[str, ...]] = (
     "ptr_aux_weight",
     # P17: the same reasoning, and equal at their defaults, so every existing pair still diffs {}.
     "pad_weight", "pad_norm", "eos_terminator", "t_weight", "cart_p", "cart_prefix",
+    # K-bucketing: how a micro-batch is composed. Equal at its default.
+    "k_bucket",
+    # Length bucketing: the canvases a micro-batch is padded to. Equal at its default.
+    "len_bucket",
+    # corpus v5e: which view. Two runs pinned to different views did not see the same data.
+    "view_id",
 )
 
 
@@ -261,8 +278,12 @@ class FlopCount:
     #: `4·Ly·(Lt + K·Lp)·d·n_dec` — every proof position attends to every premise token, which is
     #: §5.3's "the only route to the right slot is through the type", priced.
     dec_cross_attn: float
-    #: Tied vocab logits `2·d·V·Ly`, `PointerHead`'s three `d×d` (`ptr_q`/`ptr_in` at `Ly`, `ptr_k`
-    #: at `K`) and the bilinear `2·Ly·K·d`.
+    #: Tied vocab logits `2·d·V_out·Ly`, `PointerHead`'s three `d×d` (`ptr_q`/`ptr_in` at `Ly`,
+    #: `ptr_k` at `K`) and the bilinear `2·Ly·K·d`. `V_out = V_tok + n_core` (corpus v5e): a D7
+    #: core arm's core constants are rows of the tied table, scored at every position like any
+    #: token, and `vocab_size` alone undercounted that arm by `2·d·n_core·Ly`. Equal to
+    #: `vocab_size` for every pre-v5e tier. (Late anchoring's one-hot `bmm`, ~1.3 GFLOP forward
+    #: per pilot example by the model note, is a gather written as a matmul and is not counted.)
     out_head: float
     backward_multiple: float = 2.0
 
@@ -283,14 +304,20 @@ class FlopCount:
         return d
 
 
-def flops_per_example(cfg: Any, *, backward_multiple: float = 2.0) -> FlopCount:
-    """`ScmdConfig` -> the six terms. Pure arithmetic; imports nothing and allocates nothing."""
+def flops_per_example(cfg: Any, *, backward_multiple: float = 2.0,
+                      k: int | None = None) -> FlopCount:
+    """`ScmdConfig` -> the six terms. Pure arithmetic; imports nothing and allocates nothing.
+
+    `k` is the batch's premise axis: `k_max` unless the batch is K-bucketed, whose premise axis is
+    its own bucket (`data.k_bucket`) — the encoder, the cross-attention and the pointer head all
+    scale with it, so a K = 16 batch counted at K = 128 is a 5x overcount (`Runner.step_row`)."""
     d = int(cfg.d)
     dd = d * d
-    lt, ly, lp, k = int(cfg.lt), int(cfg.ly), int(cfg.lp), int(cfg.k_max)
+    lt, ly, lp = int(cfg.lt), int(cfg.ly), int(cfg.lp)
+    k = int(cfg.k_max) if k is None else int(k)
     mem = lt + k * lp
     n_enc, n_dec = int(cfg.n_enc), int(cfg.n_dec)
-    v = int(cfg.vocab_size)
+    v = int(cfg.vocab_size) + int(getattr(cfg, "n_core", 0))        # `heads.output_vocab`: V_out
     return FlopCount(
         enc_proj=2.0 * 12 * dd * mem * n_enc,
         enc_attn=4.0 * d * (lt * lt + k * lp * lp) * n_enc,
@@ -416,6 +443,31 @@ class RunSpec:
     #: held-out view and every evaluation tool keep the headline distribution, so an arm trained on
     #: few slots is scored on the same slates as its control unless an eval asks for fixed K.
     k_choices: str = ""
+    #: `_OPTIONAL`, in `[data]` (ported by hand from 13dfd81's bucketing half). Pad each
+    #: micro-batch's premise axis to its largest `K` rather than to `k_max`, with the epoch's
+    #: permutation reordered into single-K micro-batches (`scmd.train.loop.IndexStream`). Same
+    #: examples, same `K` draws, same loss function — the pointer columns it drops are `-inf` — and a
+    #: different batch composition, so it is a `MATCHED_FIELDS` member and folds into the stream's
+    #: digest. The corpus v5e pilot buckets over `K in {16, 32, 64, 128}` (`scmd.train.v5e`).
+    k_bucket: bool = False
+    #: `_OPTIONAL`, in `[data]` — corpus v5e geometry. Pad each micro-batch's target, proof and
+    #: premise axes to the batch's own power-of-two bucket (target >= 32, proof >= 16 with room for
+    #: `<eos>`, slots >= 16), capped at the model's `Lt`/`Ly`/`Lp`, instead of to the caps. Same
+    #: examples, same loss on the real positions; fewer `<pad>` positions scored and computed. A
+    #: `MATCHED_FIELDS` member. `scmd.train.v5e.V5eSource.collate` implements it.
+    len_bucket: bool = False
+    #: `_OPTIONAL`, in `[data]` — corpus v5e. The `view_id` of the `scmd-view/2` shard this run
+    #: trains on, which must equal the shard manifest's (`scmd.train.v5e.check_view_id`; constitution
+    #: row 7(iv), CF-34's run half). A v5e view refuses a run that names none; "" for every pre-v5e
+    #: config. A v5d view is compared when a config names one.
+    view_id: str = ""
+    #: `_OPTIONAL`, in `[ckpt]` — corpus v5e, `[S43f]`'s checkpoint policy. Epochs whose
+    #: end-of-epoch checkpoint `prune` never deletes, on top of `retain` (the newest) and `pin_first`
+    #: (the earliest). `[S43f]` reads epochs 16, 50 and 100: 100 is the last and `retain` keeps it,
+    #: 16 is inside `pin_first = 16`, and 50 is kept by nothing else — which is why this exists.
+    #: Named by EPOCH and resolved to steps against the realised `steps_per_epoch`, as
+    #: `ckpt.every_steps = 0` is; refused unless every named epoch's end IS a checkpoint step.
+    ckpt_keep_epochs: tuple[int, ...] = ()
     #: `_OPTIONAL`, in `[objective]` — P17. See `scmd.model.objective.T_WEIGHTS` / `PAD_NORMS`.
     #: `pad_weight` multiplies the `<pad>` tail's loss; `pad_norm` says whether the denominator
     #: follows it; `eos_terminator` writes `<eos>` at each proof's end; `t_weight` is `inv_t`
@@ -487,6 +539,9 @@ class RunSpec:
             **{k: type(_OPTIONAL_DEFAULTS[k])(opt.get(k, _OPTIONAL_DEFAULTS[k]))
                for k in OPTIM_ARM_KNOBS},
             k_choices=str(dat.get("k_choices", _OPTIONAL_DEFAULTS["k_choices"])),
+            k_bucket=bool(dat.get("k_bucket", _OPTIONAL_DEFAULTS["k_bucket"])),
+            len_bucket=bool(dat.get("len_bucket", _OPTIONAL_DEFAULTS["len_bucket"])),
+            view_id=str(dat.get("view_id", _OPTIONAL_DEFAULTS["view_id"])),
             eval_spec=EvalSpec.from_mapping(cfg.get("eval")),
             p_tac=float(cfg["objective"]["p_tac"]),
             ptr_aux_weight=float(cfg["objective"]["ptr_aux_weight"]),
@@ -505,6 +560,8 @@ class RunSpec:
             peak_tflops=float(cfg["hardware"]["peak_tflops"]),
             ckpt_every_steps=int(cfg["ckpt"]["every_steps"]), ckpt_retain=int(cfg["ckpt"]["retain"]),
             ckpt_pin_first=int(cfg["ckpt"]["pin_first"]),
+            ckpt_keep_epochs=tuple(int(e) for e in cfg["ckpt"].get(
+                "keep_epochs", _OPTIONAL_DEFAULTS["keep_epochs"])),
             heartbeat_s=float(cfg["supervise"]["heartbeat_s"]),
             intruder_poll_s=float(cfg["supervise"]["intruder_poll_s"]),
             trainer_cpus=str(cfg["supervise"]["trainer_cpus"]),
@@ -559,12 +616,31 @@ class RunSpec:
                 "'adopt the two together, not separately … there is no measurement of flex without "
                 "compile'. The unfused path is still correct and the unit tests exercise it "
                 "directly; it is a training configuration this file will not start.")
+        self.check_keep_epochs()
         if self.warmup_steps >= self.total_steps:
             raise RunError(
                 f"optim.warmup_steps ({self.warmup_steps}) is not shorter than the run "
                 f"({self.total_steps} steps), so the cosine never runs and the floor is never "
                 "reached")
         self.check_gate(self.gate)
+
+    def check_keep_epochs(self) -> None:
+        """`ckpt.keep_epochs`: each named epoch in `[1, epochs]`, and its end a checkpoint step —
+        otherwise the policy keeps nothing and says it kept something."""
+        for e in self.ckpt_keep_epochs:
+            if not 1 <= e <= self.epochs:
+                raise RunError(f"ckpt.keep_epochs names epoch {e}; the run has epochs 1..{self.epochs}")
+            if self.ckpt_every_steps > 0 and (e * self.steps_per_epoch) % self.ckpt_every_steps:
+                raise RunError(
+                    f"ckpt.keep_epochs names epoch {e}, whose end (step {e * self.steps_per_epoch}) "
+                    f"is not a checkpoint step at ckpt.every_steps = {self.ckpt_every_steps}: no "
+                    "checkpoint would exist to keep. Use every_steps = 0 (once per epoch).")
+
+    @property
+    def ckpt_keep_steps(self) -> tuple[int, ...]:
+        """`ckpt.keep_epochs` as the steps their checkpoints are written at: epoch `e` ends at step
+        `e * steps_per_epoch` (an optimizer step never straddles two epochs)."""
+        return tuple(int(e) * self.steps_per_epoch for e in self.ckpt_keep_epochs)
 
     def objective_knobs(self) -> dict[str, Any]:
         """The P17 knobs that are OFF their default — `{}` for every config shipped before P17."""
@@ -716,7 +792,7 @@ class RunSpec:
         d = {k: v for k, v in dataclasses.asdict(self).items() if k != "resolved"}
         d.update(effective_batch=self.effective_batch, steps_per_epoch=self.steps_per_epoch,
                  total_steps=self.total_steps, ckpt_interval=self.ckpt_interval,
-                 config_hash=self.config_hash())
+                 ckpt_keep_steps=list(self.ckpt_keep_steps), config_hash=self.config_hash())
         return d
 
 
@@ -845,6 +921,11 @@ class SyntheticSource:
     Determinism is per EXAMPLE INDEX, not per call: `IndexStream` hands out a permutation, so a
     generator seeded once per batch would make example 7 depend on which batch it landed in, and the
     bitwise-resume property S11 paid for would stop being testable through this source.
+
+    corpus v5e: the written vocabulary is `[0, V_out)` and pointers start at `V_out` (a D7 core
+    arm's core rows are tokens), and a v5e tier's examples carry the slot format its model refuses
+    to run without (`_v5e`). Both reduce to the pre-v5e draw, bit for bit, at `n_core = 0` and
+    `index_pool = 0` (`tests/unit/test_train_v5e_vout.py`).
     """
 
     def __init__(self, model_cfg: Any, *, n_examples: int, seed: int = 0,
@@ -861,32 +942,78 @@ class SyntheticSource:
     def _example(self, i: int) -> dict[str, Any]:
         import torch
 
+        from scmd.model.heads import output_vocab
+
         c = self.cfg
+        # `V_out`: the written vocabulary, tokens then a D7 core arm's core rows, and so the first
+        # pointer id (corpus v5e). `vocab_size` for every pre-v5e tier, so every pre-v5e draw below
+        # is the same draw bit for bit.
+        v = output_vocab(c)
         g = torch.Generator().manual_seed((self.seed * 1_000_003 + int(i)) & 0x7FFF_FFFF)
         k = int(torch.randint(1, c.k_max + 1, (1,), generator=g).item())
         n_t = int(torch.randint(c.lt // 2, c.lt + 1, (1,), generator=g).item())
         n_y = int(torch.randint(c.ly // 2, c.ly + 1, (1,), generator=g).item())
         target = torch.zeros(c.lt, dtype=torch.long)
-        target[:n_t] = torch.randint(8, c.vocab_size, (n_t,), generator=g)
+        target[:n_t] = torch.randint(8, v, (n_t,), generator=g)
         tmask = torch.zeros(c.lt, dtype=torch.bool)
         tmask[:n_t] = True
         proof = torch.zeros(c.ly, dtype=torch.long)
-        proof[:n_y] = torch.randint(8, c.vocab_size, (n_y,), generator=g)
-        # ~8% of proof positions are POINTERS (`V + j`, j < k). Without them the pointer half of the
-        # output space never receives a gradient and a smoke run would train a model that cannot
-        # express the one thing §5.3 is about.
+        proof[:n_y] = torch.randint(8, v, (n_y,), generator=g)
+        # ~8% of proof positions are POINTERS (`V_out + j`, j < k). Without them the pointer half of
+        # the output space never receives a gradient and a smoke run would train a model that
+        # cannot express the one thing §5.3 is about.
         ptr = torch.rand(n_y, generator=g) < 0.08
-        proof[:n_y][ptr] = c.vocab_size + torch.randint(0, k, (int(ptr.sum()),), generator=g)
+        proof[:n_y][ptr] = v + torch.randint(0, k, (int(ptr.sum()),), generator=g)
         prem = torch.zeros(c.k_max, c.lp, dtype=torch.long)
         plen = torch.zeros(c.k_max, dtype=torch.long)
         pmask = torch.zeros(c.k_max, dtype=torch.bool)
+        lens = []
         for s in range(k):
             n_p = int(torch.randint(max(1, c.lp // 4), c.lp + 1, (1,), generator=g).item())
-            prem[s, :n_p] = torch.randint(8, c.vocab_size, (n_p,), generator=g)
+            prem[s, :n_p] = torch.randint(8, v, (n_p,), generator=g)
             plen[s] = n_p
             pmask[s] = True
-        return {"target": target, "target_mask": tmask, "proof": proof, "premise": prem,
-                "premise_len": plen, "premise_mask": pmask}
+            lens.append(n_p)
+        out = {"target": target, "target_mask": tmask, "proof": proof, "premise": prem,
+               "premise_len": plen, "premise_mask": pmask}
+        if getattr(c, "index_pool", 0):
+            out.update(self._v5e(g, k, n_t, lens, target, prem))
+        return out
+
+    def _v5e(self, g: Any, k: int, n_t: int, lens: Sequence[int], target: Any,
+             prem: Any) -> dict[str, Any]:
+        """corpus v5e's slot format, synthetically (the model's contract, `doc/v5e-model-2026-10-04.md`
+        §7), drawn AFTER every pre-v5e draw so a pre-v5e batch is untouched: `k` distinct handles out
+        of `H`, each slot's view opening with its own; a quarter of the target's and of every view's
+        other positions an index token (a handle drawn from `[0, H)`: anchored when a slot carries
+        it, unanchored otherwise, as the view writes constants it does not show); and, with a role
+        table, each real slot's row kind. A v5e model refuses a batch without them."""
+        import torch
+
+        from scmd.model.encoder import ROLE_FIRST_KIND, ROLE_PAD
+
+        c = self.cfg
+        h, base = int(c.index_pool), int(c.index_base)
+        handles = torch.randperm(h, generator=g)[:k]
+        slot_handle = torch.full((c.k_max,), -1, dtype=torch.long)
+        slot_handle[:k] = handles
+        sel = torch.rand(n_t, generator=g) < 0.25
+        target[:n_t][sel] = base + torch.randint(0, h, (int(sel.sum()),), generator=g)
+        for s, n_p in enumerate(lens):
+            sel = torch.rand(n_p, generator=g) < 0.25
+            prem[s, :n_p][sel] = base + torch.randint(0, h, (int(sel.sum()),), generator=g)
+            prem[s, 0] = base + handles[s]
+        out = {"slot_handle": slot_handle}
+        if getattr(c, "n_roles", 0):
+            role = torch.full((c.k_max,), ROLE_PAD, dtype=torch.long)
+            role[:k] = torch.randint(ROLE_FIRST_KIND, c.n_roles, (k,), generator=g)
+            out["premise_role"] = role
+        if getattr(c, "pool_own", False):
+            # A synthetic slot has no companions: its own statement is the whole slot.
+            own = torch.zeros((c.k_max,), dtype=torch.long)
+            own[:k] = torch.tensor([int(n) for n in lens][:k], dtype=torch.long)
+            out["premise_own_len"] = own
+        return out
 
     def __call__(self, indices: Sequence[int]) -> dict[str, Any]:
         import torch
@@ -913,8 +1040,13 @@ class ShardSource:
     def __init__(self, dataset: Any, *, pad_id: int = 0, device: str = "cpu",
                  universe: Sequence[int] | None = None,
                  dep_index: Any = None, sig_index: Any = None,
-                 vocab_size: int | None = None) -> None:
+                 vocab_size: int | None = None, k_bucket: bool = False) -> None:
         self.base = dataset
+        #: Pad the premise axis to the batch's largest drawn `K`. See `RunSpec.k_bucket`.
+        self.k_bucket = bool(k_bucket)
+        #: `(K, examples)` of each batch served since `drain_shapes` last ran — recorded only when
+        #: bucketed, the one case where a batch's `K` is not `k_max` (`Runner.step_row`'s FLOPs).
+        self.shapes: list[tuple[int, int]] = []
         #: The shard's vocabulary size, for `collate`'s per-example pointer-slot refusal
         #: (corpus_v5c); `None` for a source built without a shard (the check is then skipped).
         self.vocab_size = vocab_size
@@ -951,10 +1083,12 @@ class ShardSource:
 
         batch = torch_collate([self.ds[int(i)] for i in indices], pad_id=self.pad_id,
                               dep_index=self.dep_index, sig_index=self.sig_index,
-                              vocab_size=self.vocab_size)
+                              vocab_size=self.vocab_size, k_bucket=self.k_bucket)
         keep = ("target", "target_mask", "proof", "proof_mask", "premise", "premise_len",
                 "premise_mask")
         out = {k: batch[k].to(self.device) for k in keep}
+        if self.k_bucket:
+            self.shapes.append((int(out["premise"].shape[1]), int(out["premise"].shape[0])))
         for ch in ("slot_adj", "slot_sig"):
             if ch in batch:
                 out[ch] = batch[ch].to(self.device)
@@ -967,6 +1101,33 @@ class ShardSource:
         if "spans" in batch:
             out["spans"] = batch["spans"]
         return out
+
+    def drain_shapes(self) -> list[tuple[int, int]]:
+        """The `(K, examples)` of the batches served since the last call, and forget them."""
+        out, self.shapes = self.shapes, []
+        return out
+
+    def final_k(self, epoch: int, row: int) -> int:
+        """Row `row`'s `K` at `epoch`, without assembling it — what the K-bucketed stream keys on.
+
+        The same two steps `ScmdDataset.__getitem__` and `assemble` take, through the same two
+        functions (`choose_k`, `raised_k`) and the dataset's own `deps_of`, so the stream and the
+        collate cannot disagree about which bucket an example is in. An ablation that overrides the
+        arity is refused: its `K` is a function of the rewritten example, which this cannot see
+        without assembling it. (Ported by hand from 13dfd81's bucketing half.)
+        """
+        from scmd.common.schemas import K_CHOICES
+        from scmd.data.assemble import choose_k, raised_k
+
+        ds = self.base
+        if getattr(ds, "ablation", None) is not None:
+            raise RunError("k_bucket is not defined under an ablation; its K depends on the rewrite")
+        k = choose_k(ds.spec.run_seed, int(epoch), int(row), ds.k_choices or K_CHOICES)
+        n = len(ds.deps_of(ds.reader.example(int(row))))
+        got = raised_k(k, n)
+        if got is None:
+            raise RunError(f"row {row}: {n} gold premises exceed every K choice")
+        return got
 
     @classmethod
     def check_contract(cls, cfg: HostConfig, spec: RunSpec, *,
@@ -1033,13 +1194,31 @@ class ShardSource:
     @classmethod
     def from_host(cls, cfg: HostConfig, spec: RunSpec, *, device: str = "cuda",
                   decode_contract: str = "", ablation: Any = None,
-                  k_choices: Sequence[int] | None = None) -> ShardSource:
+                  k_choices: Sequence[int] | None = None, v5e_ok: bool = False) -> Any:
         """Build the pipeline exactly as `scmd.data.cli.cmd_assemble` does. Minutes, and node1-only.
 
         Kept as one call sequence rather than reimplemented: `premise_universe`, `_modules_of` and
         `_name_pool` are the pass that S8b's figures were measured through, and a second copy of any
         of them is a second thing that can disagree with the corpus.
+
+        corpus v5e: an `scmd-view/2` shard is read by `scmd.train.v5e.V5eSource`
+        (`_from_view_v5e`), and only for a caller that says it reads v5e batches (`v5e_ok`, which
+        `build_runner` passes). Every other caller — the eval CLI, the probe and measure tools —
+        decodes `ScmdDataset`'s pre-v5e examples through an HF tokenizer and a base-name list, so a
+        v5e view is refused there rather than handed over to fail somewhere less legible.
         """
+        from scmd.train import v5e as v5e_mod
+
+        if v5e_mod.is_view_v5e(Path(cfg.shard_root) / spec.shard):
+            if not v5e_ok:
+                raise RunError(
+                    f"data.shard {spec.shard!r} is a corpus v5e view ({v5e_mod.VIEW_FORMAT}). It is "
+                    "read by scmd.train.v5e.V5eSource for training; this caller reads pre-v5e "
+                    "examples (ScmdDataset) and decodes them through an HF tokenizer, which a v5e "
+                    "id sequence is not. The v5e evaluation harness (sampling, the view's decode2, "
+                    "kernel-mode rowcheck through scmd/lean) is not built yet.")
+            return cls._from_view_v5e(cfg, spec, device=device, ablation=ablation,
+                                      k_choices=k_choices)
         cls.check_contract(cfg, spec, decode_contract=decode_contract)
         from scmd.data.cli import (_corpus_inputs, _modules_of, _name_pool,  # noqa: PLC2701
                                    premise_universe)
@@ -1186,7 +1365,7 @@ class ShardSource:
             _vocab, sig_index = load_sig_index(sig_path, vocab_size=mcfg.sig_vocab)
         src = cls(ds, device=device, universe=cls.universe_for(cfg, spec, reader),
                   dep_index=dep_index, sig_index=sig_index,
-                  vocab_size=int(reader.manifest.geometry.vocab_size))
+                  vocab_size=int(reader.manifest.geometry.vocab_size), k_bucket=spec.k_bucket)
         #: On the record rather than in a log line: a run whose `retrieval_hard` tier was thinned,
         #: even by 0.02%, should be able to say so from its own `start` event.
         src.hard_drop = hard_drop
@@ -1236,10 +1415,24 @@ class ShardSource:
                          spec=EpochSpec(spec.seed, 0, spec.epochs), k_choices=k_choices)
         src = cls(ds, device=device, universe=cls.universe_for(cfg, spec, reader),
                   dep_index=None, sig_index=None,
-                  vocab_size=int(reader.manifest.geometry.vocab_size))
+                  vocab_size=int(reader.manifest.geometry.vocab_size), k_bucket=spec.k_bucket)
         src.hard_drop = {"n_dropped": 0, "view": "no retrieval_hard cache exists for a view: the "
                          "tier's share redistributes over sibling and random, and says so here"}
         return src
+
+    @classmethod
+    def _from_view_v5e(cls, cfg: HostConfig, spec: RunSpec, *, device: str, ablation: Any,
+                       k_choices: Sequence[int] | None) -> Any:
+        """A corpus v5e view (`scmd-view/2`): assembled per load into the model tier's D7 arm by
+        the view's own assembly. Every refusal (`scmd.train.v5e.V5eError`) reaches the caller as a
+        `RunError`, so `main` prints it without a traceback."""
+        from scmd.train import v5e as v5e_mod
+
+        try:
+            return v5e_mod.V5eSource.from_host(cfg, spec, device=device, ablation=ablation,
+                                               k_choices=k_choices)
+        except v5e_mod.V5eError as exc:
+            raise RunError(f"data.shard {spec.shard!r}: {exc}") from exc
 
     @staticmethod
     def universe_for(cfg: HostConfig, spec: RunSpec, reader: Any) -> tuple[int, ...] | None:
@@ -1383,6 +1576,16 @@ def shard_identity(cfg: HostConfig, spec: RunSpec, *, gate: bool = False) -> dic
                              "model_tier": spec.model_tier})
         return {"corpus_id": f"synthetic:{digest[:16]}",
                 "shard_manifest_sha": f"synthetic:{digest[:16]}", "n_examples": spec.n_examples}
+    from scmd.train import v5e as v5e_mod
+
+    if v5e_mod.is_view_v5e(cfg.shard_root / spec.shard):
+        # corpus v5e: `corpus_id` is the `view_id` (database, tokenizer, spec and view code), the
+        # trainable count is keyed by const id through the view's `assignment_by_id`, and the
+        # config's `data.view_id` must be the manifest's (CF-34). See `scmd.train.v5e.identity`.
+        try:
+            return v5e_mod.identity(cfg, spec, gate=gate)
+        except v5e_mod.V5eError as exc:
+            raise RunError(f"data.shard {spec.shard!r}: {exc}") from exc
     manifest = cfg.shard_root / spec.shard / "manifest.json"
     if not manifest.is_file():
         raise RunError(f"no shard manifest at {manifest}. Run `make shards` on node1, or use "
@@ -1407,6 +1610,10 @@ def shard_identity(cfg: HostConfig, spec: RunSpec, *, gate: bool = False) -> dic
                 f"data.split = {spec.split!r} but there is no {splits_json}. It is written beside "
                 "the shard by `scmd.data.cli build`; a shard without one cannot be held out from.")
         ident["splits_sha"] = sha256_file(splits_json)
+    v5d_view = (meta.get("extra") or {}).get("view") or {}
+    if spec.view_id and spec.view_id != v5d_view.get("view_id"):
+        raise RunError(f"data.view_id {spec.view_id[:16]}… is not shard {spec.shard!r}'s view_id "
+                       f"{str(v5d_view.get('view_id'))[:16]}… (CF-34)")
     if spec.split_names and (meta.get("extra") or {}).get("view"):
         # a v5d view counts its train rows by const_id, not through decls.txt (`scmd.data.view.splits`)
         from scmd.data.view.splits import train_rows
@@ -1569,6 +1776,12 @@ def tokenizer_identity(spec: RunSpec) -> str:
     a second spelling here — WR-21 is what a second copy of an artifact path costs."""
     from scmd.tok.artifacts import artifact_path
 
+    if spec.tokenizer == "cst2k":
+        # corpus v5e's tokenizer is not an HF artifact under `ARTIFACTS`: its identity is the
+        # card's `tokenizer_id`, re-derived from the artifact's files (`scmd.tok.cst.tokenizer`).
+        from scmd.train.v5e import repo_cst2k_id
+
+        return f"cst2k:{repo_cst2k_id()[:16]}"
     try:
         art = artifact_path(spec.tokenizer)
     except KeyError as exc:
@@ -1600,6 +1813,29 @@ def check_shard_vocab_contract(spec: RunSpec, cfg: HostConfig, model_cfg: Any) -
     """
     if spec.source == "synthetic":
         return {"checked": False, "reason": "synthetic source"}
+    from scmd.train import v5e as v5e_mod
+
+    root = Path(cfg.shard_root) / spec.shard
+    if v5e_mod.is_view_v5e(root):
+        # corpus v5e: the two meanings `vocab_size` carried here split. The tokenizer half compares
+        # the shard's cst2k (its `tokenizer_id`, and its V inside the model's V_tok); the pointer
+        # half is the model's V_out = V_tok + n_core, which the source's assembly is built at and
+        # checked equal to (`V5eSource._check_layout`) once the arm's core list is resolved.
+        man = v5e_mod.read_manifest(root) or {}
+        try:
+            v5e_mod.check_view_id(spec.view_id, man, shard=spec.shard)
+        except v5e_mod.V5eError as exc:
+            raise RunError(f"data.shard {spec.shard!r}: {exc}") from exc
+        info, problems = v5e_mod.contract(man, model_cfg, tokenizer_key=spec.tokenizer,
+                                          tier_label=spec.model_tier)
+        if problems:
+            raise RunError("REFUSED — the run and its v5e view disagree: " + " · ".join(problems))
+        return {"checked": True, **info}
+    if int(getattr(model_cfg, "index_pool", 0) or 0) and (root / "manifest.json").is_file():
+        raise RunError(
+            f"model tier {spec.model_tier!r} is a corpus v5e tier (index tokens, roles, slot "
+            f"handles) and data.shard {spec.shard!r} is not an {v5e_mod.VIEW_FORMAT} view: its "
+            "batches carry no handles, which the model refuses, and its ids are another layout")
     from scmd.data.shard import ShardError, vocab_contract
 
     try:
@@ -1671,6 +1907,10 @@ class Runner:
     flops: FlopCount
     device: str
     lease: Any = None
+    #: The config `flops` was computed from (the matched-AR twin for the AR arm). With it, a step's
+    #: FLOPs are counted at each batch's own premise axis when the source reports one
+    #: (`drain_shapes`: a K-bucketed batch's `K` is its bucket, not `k_max`).
+    flops_cfg: Any = None
     supervisor: Any = None
     t0: float = field(default_factory=time.time)
     n_logged: int = 0
@@ -1717,13 +1957,14 @@ class Runner:
         is the one line that stops a 100-epoch run dying at step 3,014 (GAP-M5-005).
         """
         step_s = max(out.step_ms / 1e3, 1e-9)
-        tokens = out.n_examples * self.trainer.cfg.tokens_per_example
+        per_example, tokens_per = self._per_example_cost()
+        tokens = out.n_examples * tokens_per
         return metrics_mod.StepRow(
             step=out.step, epoch=out.epoch, wall_s=time.time() - self.t0, loss=out.loss,
             loss_by_t=list(out.loss_by_t),
             grad_norm_preclip=out.grad_norm_preclip, grad_norm_postclip=out.grad_norm_postclip,
             lr=out.lr,
-            mfu=metrics_mod.mfu(model_flops_per_step=self.flops.total * out.n_examples,
+            mfu=metrics_mod.mfu(model_flops_per_step=per_example * out.n_examples,
                                 step_s=step_s, peak_flops=self.spec.peak_flops),
             tokens=tokens, step_ms=out.step_ms, tok_per_s=tokens / step_s,
             vram_peak_gb=self._vram_peak_gb(),
@@ -1732,6 +1973,29 @@ class Runner:
             # ever wrote the number — `metrics.synthetic_run` was its only producer in the repo.
             ptr_frac_pred=getattr(out, "ptr_frac_pred", None),
             ptr_frac_gold=getattr(out, "ptr_frac_gold", None))
+
+    def _drain_shapes(self) -> list[tuple[int, int]]:
+        fn = getattr(self.source, "drain_shapes", None)
+        return list(fn()) if fn is not None else []
+
+    def _per_example_cost(self) -> tuple[float, float]:
+        """`(FLOPs, tokens)` per example for the step just run.
+
+        Without bucketing every batch is padded to `k_max`, and this is `flops.total` and the
+        loop's `tokens_per_example` exactly as before. A K-bucketed step's batches are padded to
+        their own buckets, so both are the example-weighted mean over the step's batches at each
+        batch's `K` — the dense count would put a K = 16 step 5x too high at the v5e pilot's
+        geometry and raise `MfuAboveOne` on a card running it at a fifth of its peak. Weighted to
+        the examples the step carried, as `out.n_examples` is (a SAM step's second pass re-serves
+        the same batches, and is counted once, as before)."""
+        pairs = self._drain_shapes()
+        if not pairs or self.flops_cfg is None:
+            return self.flops.total, float(self.trainer.cfg.tokens_per_example)
+        c = self.flops_cfg
+        n = sum(b for _k, b in pairs)
+        fl = sum(flops_per_example(c, k=k).total * b for k, b in pairs) / n
+        tok = sum((int(c.lt) + k * int(c.lp) + int(c.ly)) * b for k, b in pairs) / n
+        return fl, tok
 
     # ── the loop ─────────────────────────────────────────────────────────────────────────────────
     def fit(self, n_steps: int) -> int:
@@ -1750,6 +2014,7 @@ class Runner:
                 # `Trainer._abort` writes this through its sink, and this file gives it none — so
                 # the event has to be written here or "a NaN loss aborts the step" leaves no trace.
                 self.n_skipped += 1
+                self._drain_shapes()                # the skipped step's batches price nothing
                 self.handle.event("nonfinite_step", {"step": out.step, "epoch": out.epoch,
                                                      "reason": out.reason})
                 continue
@@ -1866,9 +2131,15 @@ class Runner:
                                  git_dirty=bool(prov.git_dirty) if prov else False,
                                  host=self.host.name)
         dropped = ckpt_mod.prune(self.paths.ckpt, keep_last=self.spec.ckpt_retain,
+                                 keep_steps=self.spec.ckpt_keep_steps,
                                  pin_first=self.spec.ckpt_pin_first)
-        self.handle.event("checkpoint", {"step": self.trainer.step, "stem": stem.name,
-                                         "pruned": len(dropped)})
+        payload: dict[str, Any] = {"step": self.trainer.step, "stem": stem.name,
+                                   "pruned": len(dropped)}
+        if getattr(self.source, "stats", None):
+            # corpus v5e: what the data source counted so far — batches per K bucket and every cut
+            # at collate (a symbols-stage view, or slot views over `Lp` at any stage).
+            payload["data"] = dict(self.source.stats)
+        self.handle.event("checkpoint", payload)
         return stem
 
     def resume_latest(self) -> int | None:
@@ -1941,7 +2212,8 @@ def build_runner(spec: RunSpec, cfg: HostConfig, *, store: metrics_mod.MetricSto
     if spec.model_tier not in TIERS:
         raise RunError(f"run.model_tier {spec.model_tier!r} is not one of {sorted(TIERS)}")
     model_cfg = TIERS[spec.model_tier]
-    flops = flops_per_example(model_cfg.matched_ar() if spec.arm == "ar" else model_cfg)
+    flops_cfg = model_cfg.matched_ar() if spec.arm == "ar" else model_cfg
+    flops = flops_per_example(flops_cfg)
     # GAP-RUNS-016, before the lease and before any store row: a run whose tokenizer or model vocab
     # is not the shard's does not start.
     check_shard_vocab_contract(spec, cfg, model_cfg)
@@ -1996,7 +2268,7 @@ def build_runner(spec: RunSpec, cfg: HostConfig, *, store: metrics_mod.MetricSto
                                   device=device)
                   if spec.source == "synthetic"
                   else ShardSource.from_host(cfg, spec, device=device,
-                                             k_choices=spec.train_k_choices))
+                                             k_choices=spec.train_k_choices, v5e_ok=True))
         loss_fn = _objective_for(spec)
         tcfg = spec.train_config(tokens_per_example=model_cfg.mem_len + model_cfg.ly,
                                  corpus_id=prov.corpus_id)
@@ -2007,8 +2279,14 @@ def build_runner(spec: RunSpec, cfg: HostConfig, *, store: metrics_mod.MetricSto
         # source has no splits and answers `None`, which reproduces `list(range(n))` bitwise.
         # Shuffling the universe rather than a position range also makes `sampler_index_sha256`
         # depend on WHICH rows — see `IndexStream.universe`.
+        # K-bucketing (`data.k_bucket`): the permutation is reordered into single-K micro-batches,
+        # keyed by the source's own `final_k` — the same rule its batches are assembled with.
+        if spec.k_bucket and not hasattr(source, "final_k"):
+            raise RunError("data.k_bucket needs a shard source: a synthetic batch has no K draw")
+        bucket = ({"bucket_of": source.final_k, "micro_batch": spec.micro_batch}
+                  if spec.k_bucket else {})
         stream = IndexStream(source.n_examples, run_seed=spec.seed, epoch=0,
-                             universe=getattr(source, "universe", None))
+                             universe=getattr(source, "universe", None), **bucket)
         # Ordering rule 1, wired: the source learns the new epoch AT the moment the permutation is
         # built, before `take()` can hand out an index from it.
         stream.on_epoch_start.append(source.set_epoch)
@@ -2020,13 +2298,17 @@ def build_runner(spec: RunSpec, cfg: HostConfig, *, store: metrics_mod.MetricSto
                             else None))
 
         runner = Runner(spec=spec, host=cfg, store=store, handle=handle, trainer=trainer,
-                        source=source, paths=paths, flops=flops, device=device, lease=lease)
+                        source=source, paths=paths, flops=flops, device=device, lease=lease,
+                        flops_cfg=flops_cfg)
         runner.evaluator = _build_evaluator(spec, cfg, source, device)
+        runner._drain_shapes()                      # the eval's batches are not a training step
         handle.event("start", {
             "spec": spec.as_dict(), "device": device, "card": card, "n_params": n_params,
             "eval": (runner.evaluator.as_dict() if runner.evaluator is not None
                      else {"enabled": False}),
             "hard_negatives_dropped": getattr(source, "hard_drop", {}),
+            # corpus v5e: the view, the arm, its core list and the id layout, on the record.
+            "data": source.describe() if hasattr(source, "describe") else {},
             "flops_per_example": flops.as_dict(),
             "cpu_affinity": list(daemon_mod.pin_cpus(spec.trainer_cpus)),
             "cpu_affinity_requested": spec.trainer_cpus,
@@ -2064,8 +2346,25 @@ def _build_evaluator(spec: RunSpec, cfg: HostConfig, source: Any, device: str) -
     from scmd.data.shard import ShardReader
     from scmd.data.splits import load_assignment
     from scmd.eval.inloop import InLoopEval
+    from scmd.train import v5e as v5e_mod
 
     shard_dir = cfg.shard_root / spec.shard
+    if isinstance(source, v5e_mod.V5eSource):
+        # corpus v5e: the held-out population keyed by const id through the view's
+        # `assignment_by_id` (`decls` are the shard's const ids as strings, which `split_indices`
+        # reads positionally), over the VIEW's splits — it has no temporal side. A run that trains
+        # on a split the eval does not hold out would score rows it trained on: refused.
+        doc = source.splits_doc or v5e_mod.load_splits(shard_dir)
+        splits = tuple(doc.get("splits") or ())
+        if set(spec.split_names) != set(splits):
+            raise RunError(
+                f"[eval] on a v5e view holds out the view's splits {list(splits)}; data.split = "
+                f"{spec.split!r} trains on rows that population would score")
+        return InLoopEval.build(
+            eval_spec=es, run_spec=spec, source=source,
+            decls=[str(int(c)) for c in source.shard.const.tolist()],
+            assignment=doc["assignment_by_id"], device=device, shard=spec.shard,
+            corpus_id=str(source.info.get("view_id") or ""), splits=splits)
     reader = ShardReader(shard_dir)
     return InLoopEval.build(
         eval_spec=es, run_spec=spec, source=source, decls=reader.decls,

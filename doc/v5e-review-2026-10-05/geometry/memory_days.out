@@ -1,0 +1,8 @@
+cap 128: slot memory per example, padded K x Lp80 = 5816 keys vs packed 2913
+cap 256: slot memory per example, padded K x Lp80 = 5816 keys vs packed 3602
+real share of the padded Lp80 slot memory: 0.408
+shipped 512/4+6: 2.00 days per 100 epochs on one RTX 5080 [d]
+P5 512/6+6: 1.85 days per 100 epochs on one RTX 5080 [d]
+P3 512/4+6: 1.02 days per 100 epochs on one RTX 5080 [d]
+P3 512/6+6: 1.41 days per 100 epochs on one RTX 5080 [d]
+P3 512/8+8: 1.88 days per 100 epochs on one RTX 5080 [d]

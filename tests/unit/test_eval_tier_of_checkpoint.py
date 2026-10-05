@@ -61,6 +61,9 @@ def _weights(cfg) -> dict[str, _T]:
     # counts, same positional tables, no refiner, no bag), so this is the only thing on the bytes
     # that tells them apart, and a stub that omitted it would make the registry collide again.
     t["model/ptr.ptr_k.weight"] = _T(cfg.d, 2 * cfg.d if cfg.dual_key else cfg.d)
+    # RV-07(c)'s pointer gate: the gated arm is its base plus this one tensor.
+    if getattr(cfg, "ptr_gate", False):
+        t["model/ptr.gate.weight"] = _T(1, cfg.d)
     t["ema/encoder.emb.weight"] = _T(cfg.vocab_size + cfg.n_core, cfg.d)   # ignored: not `model/`
     return t
 

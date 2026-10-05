@@ -138,19 +138,16 @@ KNOWN_UNSATISFIABLE: frozenset[tuple[str, str]] = frozenset({
     #   [S43f] SEVENTEEN — the pilot's campaign rows. OWNER: the v5e eval harness (draws,
     #         kernel-mode verification, floor, scoring; NOT YET BUILT as this lands) and the launch's
     #         run records. The stage has not run; this is the pre-spend moment the list exists for.
-    ("S43f", "eval.ambient_floor_v5e_test1000"),
-    ("S43f", "eval.s43f_d7"),
-    ("S43f", "eval.s43f_draw_host"),
-    ("S43f", "eval.s43f_draws_min"),
-    ("S43f", "eval.s43f_heldout600_continuity"),
-    ("S43f", "eval.s43f_pass1"),
-    ("S43f", "eval.s43f_pass128"),
-    ("S43f", "eval.s43f_pass32_epoch16"),
-    ("S43f", "eval.s43f_pass32_epoch50"),
-    ("S43f", "eval.s43f_population_sha"),
-    ("S43f", "eval.s43f_runs_complete"),
-    ("S43f", "eval.s43f_unverified_frac"),
-    ("S43f", "eval.s43f_verdict_conflicts"),
+    #         THIRTEEN are DELETED 2026-10-04 (corpus/v5e-eval): `scmd/eval/v5e_score.py`'s
+    #         `s43f_measurements`, through `python -m scmd.eval.cli v5e-score`, emits every `eval.*`
+    #         row but the two below the list cannot see (`eval.s43f_r9_in_band.*`, the launch's R9 at
+    #         construction, and `eval.s43f_deps_removed_ratio.*`, which needs a `deps_removed`
+    #         ablation on a v5e view — `V5eSource` refuses every ablation today). Both clear on the
+    #         over-broad template `eval.{rv.run.run_id}.{name}` in `scmd/report/render.py`, which
+    #         is no producer: the looseness the [S43] correction names. `eval.s43f_pass128` is
+    #         emitted only when every headline target carries more than 128 draws; at the signed
+    #         `draws_per_target = 64` it cannot be (`pass_at_k` refuses n <= k). The four `train.*`
+    #         rows are the launch's run records.
     ("S43f", "train.s43f_days_per_run"),
     ("S43f", "train.s43f_nelbo_final"),
     ("S43f", "train.s43f_placement"),

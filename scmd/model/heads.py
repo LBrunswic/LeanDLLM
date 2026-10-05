@@ -109,6 +109,7 @@ from typing import Any
 
 import torch
 from torch import Tensor, nn
+from torch.nn import functional as F
 
 from scmd.common.schemas import MASK_ID, PREMISE_ID, PTR_IN_VOCAB
 
@@ -142,9 +143,12 @@ class PointerHead(nn.Module):
     mean and a dual arm needs no second calibration band.
     """
 
-    def __init__(self, d: int, *, key_dim: int | None = None) -> None:
+    def __init__(self, d: int, *, key_dim: int | None = None, gate: bool = False) -> None:
         super().__init__()
         self.d = d
+        #: RV-07(c)'s factorised output (`ScmdConfig.ptr_gate`): `g = sigmoid(gate(x))` is the
+        #: probability that a position is a pointer at all. `None` is the shipped head, bit for bit.
+        self.gate = nn.Linear(d, 1) if gate else None
         #: What `logits` and `input_embedding` expect `pooled`'s last axis to be. `d` unless the
         #: readout is dual, in which case the key is `[text ; signature]`.
         self.key_dim = d if key_dim is None else key_dim
@@ -179,6 +183,34 @@ class PointerHead(nn.Module):
         """
         idx = slot.unsqueeze(-1).expand(-1, -1, pooled.shape[-1])
         return self.ptr_in(torch.gather(pooled, 1, idx))
+
+
+def gated_output(vocab_logits: Tensor, ptr_logits: Tensor, gate_logit: Tensor) -> Tensor:
+    """RV-07(c): `(B, T, V)`, `(B, T, K)`, `(B, T, 1)` -> `(B, T, V + K)` LOG-PROBABILITIES.
+
+    `log P(token v) = log(1 - g) + log_softmax(vocab)[v]` and
+    `log P(slot k) = log g + log_softmax(slots)[k]`, with `g = sigmoid(gate_logit)`. The pointer
+    half is normalised among the SLOTS only, so its mass is set by one learned gate per position
+    rather than by a scalar `balance` that must out-shout every vocabulary row (RV-08).
+
+    Returned in the joint space the shipped head uses, so nothing downstream changes: a log-prob
+    vector is its own `log_softmax`, so the objective's cross-entropy reads `-log P(gold)`, and a
+    sampler's softmax, argmax or temperature reads the same distribution. `<mask>` is forbidden
+    exactly as in `apply_output_constraints`; an example with no real slot puts all mass on the
+    vocabulary (`log(1 - g)` replaced by 0) instead of producing a NaN.
+    """
+    forbidden = torch.zeros(vocab_logits.shape[-1], dtype=torch.bool, device=vocab_logits.device)
+    forbidden[MASK_ID] = True
+    log_v = torch.log_softmax(vocab_logits.float().masked_fill(forbidden, NEG_INF), dim=-1)
+    absent = torch.isneginf(ptr_logits)
+    has = (~absent).any(dim=-1, keepdim=True)
+    log_p = torch.log_softmax(ptr_logits.float().masked_fill(~has, 0.0), dim=-1)
+    log_p = log_p.masked_fill(absent, NEG_INF)
+    g = gate_logit.float()
+    log_on = torch.where(has, F.logsigmoid(g), torch.full_like(g, NEG_INF))
+    log_off = torch.where(has, F.logsigmoid(-g), torch.zeros_like(g))
+    out = torch.cat([log_v + log_off, log_p + log_on], dim=-1)
+    return out.to(vocab_logits.dtype)
 
 
 def output_vocab(cfg: Any) -> int:

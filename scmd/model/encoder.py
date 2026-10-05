@@ -180,8 +180,11 @@ class SetEncoder(nn.Module):
                  final_norm: bool = True, sig_split_id: int | None = None,
                  null_channel: bool = False, target_pointers: bool = False,
                  n_core: int = 0, k_max: int = 0, index_pool: int = 0, n_roles: int = 0,
-                 anchor: str = "none") -> None:
+                 anchor: str = "none", slot_pack: bool = False, pool_own: bool = False) -> None:
         super().__init__()
+        #: corpus v5e geometry (`ScmdConfig.slot_pack` / `pool_own`). Both off is the shipped
+        #: encoder, bit for bit: neither adds a parameter, and off they add no tensor op.
+        self.slot_pack, self.pool_own = bool(slot_pack), bool(pool_own)
         #: corpus_v5c: embed `V + slot` target ids through the pointer head (`ScmdConfig`).
         self.target_pointers = bool(target_pointers)
         self.d, self.lt, self.lp = d, lt, lp
@@ -318,12 +321,61 @@ class SetEncoder(nn.Module):
                           dim=1)
         return (first & (s < hh)).sum(dim=1), ((ix == hh) & live).sum(dim=1)
 
+    def _packed_slot_pass(self, xp: Tensor, mask: Tensor, lens: Tensor) -> Tensor:
+        """`slot_pack`'s encoder pass: `(B·K, Lp, d)` in, the same shape out, but each slot is run
+        only over its first `w` positions, `w` the power of two (16 … Lp) that holds its length.
+
+        A slot's real tokens are a prefix and attend only to real keys (`key_padding_mask`), so
+        cutting its padding changes no real position's value beyond float reordering — what
+        `test_model_v5e_geometry.py` checks against the padded pass. Padded slots (length 0) are
+        never computed and come out exactly zero; their positions are masked everywhere downstream.
+        The grouping is data-dependent (one sync per width), which is the price of computing ~15%
+        of a `K x 256` canvas instead of all of it.
+        """
+        out = torch.zeros_like(xp)
+        lp = xp.shape[1]
+        widths, w = [], 16
+        while True:
+            widths.append(min(w, lp))
+            if w >= lp:
+                break
+            w *= 2
+        lo = 0
+        for w in widths:
+            sel = ((lens > lo) & (lens <= w)).nonzero(as_tuple=True)[0]
+            lo = w
+            if sel.numel() == 0:
+                continue
+            x = xp.index_select(0, sel)[:, :w]
+            m = mask.index_select(0, sel)[:, :w]
+            for layer in self.layers:
+                x = layer(x, key_padding_mask=m)
+            x = self.final_norm(x)
+            out = out.index_put((sel,), torch.nn.functional.pad(x, (0, 0, 0, lp - w)))
+        return out
+
+    @staticmethod
+    def _compact_memory(xm: Tensor, mask: Tensor, *, multiple: int = 128) -> tuple[Tensor, Tensor]:
+        """`slot_pack`'s memory: keep each example's REAL slot tokens, in order, padded to the
+        batch's longest (rounded up to `multiple`, a FlexAttention block, so a handful of lengths
+        recur). Real tokens keep their relative order; nothing reads a memory position by index
+        except the target prefix, which is not touched."""
+        b, n, d = xm.shape
+        m = int(mask.sum(dim=1).max().item()) if n else 0
+        m = max(multiple, -(-m // multiple) * multiple)
+        if m >= n:
+            return xm, mask
+        order = torch.argsort((~mask).to(torch.int8), dim=1, stable=True)[:, :m]
+        xm = torch.gather(xm, 1, order.unsqueeze(-1).expand(b, m, d))
+        return xm, torch.gather(mask, 1, order)
+
     def forward(self, target: Tensor, target_mask: Tensor, premise: Tensor,
                 premise_len: Tensor, premise_mask: Tensor,
                 target_ptr_embed: Callable[[Tensor, Tensor], Tensor] | None = None, *,
                 slot_handle: Tensor | None = None,
                 premise_role: Tensor | None = None,
-                slot_in: Callable[[Tensor], Tensor] | None = None) -> Encoded:
+                slot_in: Callable[[Tensor], Tensor] | None = None,
+                premise_own_len: Tensor | None = None) -> Encoded:
         """`(B, Lt)`, `(B, Lt)`, `(B, K, Lp)`, `(B, K)`, `(B, K)` -> `Encoded`.
 
         Every argument is required. `target_mask` and `premise_mask` are bool with `True == real`;
@@ -367,8 +419,16 @@ class SetEncoder(nn.Module):
             )
         if target_mask.shape != target.shape:
             raise ValueError(f"target {tuple(target.shape)} vs mask {tuple(target_mask.shape)}")
-        if lp != self.lp:
+        if lp != self.lp and not (self.slot_pack and lp <= self.lp):
+            # A packed encoder reads slots of ANY width up to Lp: a length-bucketed batch trims its
+            # premise axis to its own longest slot, and only real tokens are computed either way.
             raise ValueError(f"premise slot width {lp} != Lp {self.lp}")
+        if self.pool_own and premise_own_len is None:
+            raise ValueError("pool_own pools each slot's OWN statement and needs premise_own_len; "
+                             "a batch without it would pool the companions in and report the arm")
+        if not self.pool_own and premise_own_len is not None:
+            raise ValueError("premise_own_len given to an encoder without pool_own: a model that "
+                             "silently ignores the channel is a mislabeled arm")
         for name, given, needed in (("slot_handle", slot_handle, bool(self.index_pool)),
                                     ("premise_role", premise_role, bool(self.n_roles))):
             if needed and given is None:
@@ -456,14 +516,23 @@ class SetEncoder(nn.Module):
                   + self.pos_enc(pos_p) + self.seg.weight[1])
 
         flat_tok_mask = tok_mask.reshape(b * k, lp)
-        for layer in self.layers:
-            # The premise pass is a SEPARATE call on a tensor whose batch axis is `B·K`: nothing in
-            # the layer can see across slots, so slot order cannot enter. That is §5.1, and it is a
-            # property of this reshape rather than of any symmetrisation.
-            xp = layer(xp, key_padding_mask=flat_tok_mask)
-        xp = self.final_norm(xp)
+        if self.slot_pack:
+            xp = self._packed_slot_pass(xp, flat_tok_mask, premise_len.reshape(b * k))
+        else:
+            for layer in self.layers:
+                # The premise pass is a SEPARATE call on a tensor whose batch axis is `B·K`: nothing
+                # in the layer can see across slots, so slot order cannot enter. That is §5.1, and
+                # it is a property of this reshape rather than of any symmetrisation.
+                xp = layer(xp, key_padding_mask=flat_tok_mask)
+            xp = self.final_norm(xp)
 
-        if sep_at is None:
+        if sep_at is None and self.pool_own:
+            # The pointer key reads the slot's OWN statement (its handle and own view); companions
+            # still reach the decoder's memory below. `min` keeps the mask inside the real tokens.
+            own = torch.minimum(premise_own_len, premise_len)
+            own_mask = lengths_to_mask(own, lp) & premise_mask.unsqueeze(-1)
+            pooled = masked_mean(xp, own_mask.reshape(b * k, lp), dim=1).view(b, k, self.d)
+        elif sep_at is None:
             pooled = masked_mean(xp, flat_tok_mask, dim=1).view(b, k, self.d)
         else:
             flat_sep = sep_at.reshape(b * k, 1)
@@ -520,6 +589,8 @@ class SetEncoder(nn.Module):
         for layer in self.layers:
             xt = layer(xt, key_padding_mask=target_mask)
         xt = self.final_norm(xt)
+        if self.slot_pack:
+            xm, mem_tok_mask = self._compact_memory(xm, mem_tok_mask)
         mem = torch.cat([xt, xm], dim=1)
         mem_mask = torch.cat([target_mask, mem_tok_mask], dim=1)
         return Encoded(mem=mem, mem_mask=mem_mask, pooled=pooled, slot_mask=premise_mask,

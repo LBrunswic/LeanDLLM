@@ -153,20 +153,26 @@ class ScmdDataset:
                            ablation=self.ablation, lp=self.lp, vocab_size=self.vocab_size,
                            tokenizer=self.tokenizer, k_choices=None)
 
+    def deps_of(self, ex: Mapping[str, Any]) -> list[str]:
+        """An example's gold BASE, the one definition `__getitem__` and a K-bucketed stream's
+        `final_k` both read (a second copy would group a stream by one `K` and pad to another).
+
+        A v5d VIEW carries its gold BASE by database id in the shard (`gold.u16`), and its target's
+        id in `prov`. Those are the keys, as strings, everywhere the name-keyed machinery meets
+        them: the deps, the distractor ban set and the sibling lookup. No live artifact is joined
+        by name, which is corpus_v5c's FR-1 (a duplicated name handing a row another
+        declaration's deps) made impossible rather than detected."""
+        if ex.get("gold") is not None:
+            return [str(c) for c in ex["gold"]]
+        return list(self.deps_by_decl.get(ex["decl"], ()))
+
     def __getitem__(self, i: int) -> Assembled:
         ex = self.reader.example(i)
         decl = ex["decl"]
-        # A v5d VIEW carries its gold BASE by database id in the shard (`gold.u16`), and its target's
-        # id in `prov`. Those are the keys, as strings, everywhere the name-keyed machinery meets
-        # them: the deps, the distractor ban set and the sibling lookup. No live artifact is joined
-        # by name, which is corpus_v5c's FR-1 (a duplicated name handing a row another
-        # declaration's deps) made impossible rather than detected.
         target_key = None
+        ex["deps"] = self.deps_of(ex)
         if ex.get("gold") is not None:
-            ex["deps"] = [str(c) for c in ex["gold"]]
             target_key = str(ex["const_id"])
-        else:
-            ex["deps"] = list(self.deps_by_decl.get(decl, ()))
         k: int | None = None
         if self.ablation is not None:
             from scmd.data.shard import Example
@@ -249,17 +255,33 @@ def build_slot_tokens(premise_rests: Mapping[str, str], tokenizer: Any, *,
 def collate(batch: Sequence[Assembled], *, pad_id: int, k_max: int = K_MAX, lp: int = LP,
             lt: int = LT, ly: int = LY, dep_index: Mapping[str, Any] | None = None,
             sig_index: Mapping[str, Any] | None = None,
-            vocab_size: int | None = None) -> dict[str, Any]:
+            vocab_size: int | None = None, k_bucket: bool = False) -> dict[str, Any]:
     """Pad a batch to the fixed geometry and mark what is real.
 
     Five arrays and two masks. `premise_mask` is the one GAP-M3-001 is about: slots past this
     example's `K` are padding, and a mean-pool that includes them is pooling noise — at `K = 8`,
     87% of the slots. `premise_len` is kept beside the mask because a masked mean needs the count
     and recomputing it from the mask is the kind of thing that silently disagrees.
+
+    THE DEFAULTS ARE THE PRE-v5e SHARD GEOMETRY (`schemas.K_MAX = 64`, `LT = 128`) and they stay
+    so: every pre-v5e batch is pinned by them bit for bit. A corpus v5e batch never comes through
+    here — `scmd.train.v5e` collates through the view's `collate_v5e` AT THE MODEL TIER'S geometry
+    (`Lt` 256, `k_max` 128), passed explicitly, never defaulted.
+
+    `k_bucket` (ported from 13dfd81's bucketing half): the premise axis is the batch's largest
+    DRAWN `K`, not `k_max`. Every slot past an example's own `K` is masked and its pointer logit is
+    `-inf`, so the columns dropped carry exactly zero softmax mass — the loss is the same function
+    over fewer `<pad>` slots.
     """
     import numpy as np
 
     n = len(batch)
+    if k_bucket:
+        # The two channels are indexed at `k_max + 1` and are not bucketed; refusing is cheaper than
+        # a shape the GNN/sig tiers were never measured at.
+        if dep_index is not None or sig_index is not None:
+            raise ValueError("k_bucket is not defined for the slot_adj / slot_sig channels")
+        k_max = max([int(a.k) for a in batch] + [1])
     target = np.full((n, lt), pad_id, dtype=np.int32)
     proof = np.full((n, ly), pad_id, dtype=np.int32)
     prem = np.full((n, k_max, lp), pad_id, dtype=np.int32)
