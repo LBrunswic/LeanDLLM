@@ -25,7 +25,8 @@ def _audit(**over):
          "v5e.index_overflow_frac": 0.0, "v5e.alpha_dups_within_train": 0, "v5e.cross_split_alpha_twins": 0,
          "v5e.novel_premises_auc_deviation": 0.01, "v5e.family_shares": {}, "v5e.out_of_context_indices": [1],
          "v5e.context_rows_by_role": {}, "v5e.definitional_share": 0.5,
-         "v5e.shown_definitions_without_lemmas": 5, "v5e.H": 512}
+         "v5e.shown_definitions_without_lemmas": 5, "v5e.shown_definitions_unencodable_lemmas": 8,
+         "v5e.H": 512}
     a.update(over)
     return a
 

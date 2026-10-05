@@ -12,7 +12,9 @@ WHAT ONE ROW GOES THROUGH, the way a harness decodes a model's output:
 1. the example is ASSEMBLED (arm `none`, load seed 0, epoch 0): distractors, context, slot order, π;
 2. its assembled proof (pointers into the slots, core tokens, `⟨self⟩`) is decoded to Lean text by
    `decode2.decode_proof`, through the tokenizer's own `decode`, each pointer written as its slot's
-   constant's name; names exist only in this text;
+   constant's name, bare where the bare name resolves to itself in the declaration's scope
+   (`decode2.bare_resolver` over the namespaces it has active), else `_root_.`-qualified; names exist
+   only in this text;
 3. (reported, not required) whether the text is the database's proof byte for byte: a pointer is
    written as its constant's name by `render_pointer`'s rule, which can differ from how the source
    wrote it (a short name under an `open`), so Lean, not the bytes, is the judge;
@@ -49,12 +51,29 @@ def draw_sample(layer, *, n: int, seed: int) -> dict[str, Any]:
             "rows": rows}
 
 
-def decode_gold(shard, tok, asm, i: int, layer) -> tuple[str, int]:
+def row_namespaces(layer, t) -> frozenset:
+    """The namespaces text row `t`'s declaration has active (enclosing namespaces, its own name's
+    prefix, its opens, and the `open … in` inside its proof), read off its module's source as cst2k
+    reads it (`source2.Scmdb5Layer._cst_inputs`), unrestricted."""
+    from scmd.tok.cst.scopes import active_namespaces, inner_opens
+    _al, _s0, _e0, m, d = layer.db.proof_alignment(t)
+    chars = list(m["src"])
+    for a, b in m["comments"]:
+        for q in range(a, min(b, len(chars))):
+            if chars[q] != "\n":
+                chars[q] = " "
+    src = "".join(chars)
+    did = d["regions"].get("declId")
+    dname = src[did[0]:did[1]].strip() if did else ""
+    return frozenset(active_namespaces(src, d["s"], dname) | inner_opens(t.get("proof") or ""))
+
+
+def decode_gold(shard, tok, asm, i: int, layer, bare=None) -> tuple[str, int]:
     """Example `i`'s gold proof, assembled and decoded to Lean text; and its number of name slots."""
     from scmd.data.view.decode2 import decode_proof
     a = asm.assemble(i, seed=0, epoch=0)
     d = decode_proof(a.proof, layout=asm.layout, tok=tok, slot_consts=a.slot_consts,
-                     core=list(asm.arm.core), target=a.const_id, name_parts=layer.parts)
+                     core=list(asm.arm.core), target=a.const_id, name_parts=layer.parts, bare=bare)
     return d.text, len(d.names)
 
 
@@ -88,12 +107,16 @@ def run(view: str, release: str, sample: dict[str, Any], *, check: Callable | No
     status = {int(t["c"]): t["status"] for t in layer.db.text_rows()}
     proofs: dict[int, str] = {}
     want = {int(r["c"]) for r in sample["rows"]}
+    from scmd.data.view.decode2 import bare_resolver
+    names = layer.by_display()
+    bares: dict[int, Any] = {}
     texts = layer.db.text_rows()
     for t in texts:
         c = int(t["c"])
         if c in want and t["status"] == "ok" and c in pos_of:
             recs = layer.db.proof_records_of(t, ("occ", "tactic"))
             proofs[c] = ScmdbTextLayer._proof(layer, t, recs)[0].text
+            bares[c] = bare_resolver(names.__contains__, row_namespaces(layer, t))
     from scmd.lean import v5e_verify as VV
     outcome: dict[int, str] = {}
     cands = []
@@ -106,7 +129,7 @@ def run(view: str, release: str, sample: dict[str, Any], *, check: Callable | No
             outcome[c] = "not_in_view" if status.get(c) == "ok" else f"row_status:{status.get(c)}"
             continue
         try:
-            text, k = decode_gold(shard, tok, asm, i, layer)
+            text, k = decode_gold(shard, tok, asm, i, layer, bare=bares.get(c))
         except Exception as e:  # noqa: BLE001 — a row that does not decode is counted, never dropped
             outcome[c] = f"decode_error:{type(e).__name__}"
             continue

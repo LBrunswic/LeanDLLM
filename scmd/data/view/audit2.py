@@ -63,8 +63,41 @@ def parse_back(tok, ids, holes, layer, lparams) -> T.Store:
     return st2, r2
 
 
+def definitional_share(opaque_path: str, shard) -> dict[str, Any]:
+    """D5's bucket (`v5e.definitional_share`): the share of the view's rows whose proof NEEDS A BODY,
+    i.e. fails with every candidate definition made opaque (the 4C stage's `opaque.all` is not
+    `ok`; scmd-bench `scmdb/opaque.py`), over every row the view serves, and per family."""
+    import hashlib
+    raw = Path(opaque_path).read_bytes()
+    needs: dict[int, bool] = {}
+    for line in raw.splitlines():
+        if line.strip():
+            o = json.loads(line)
+            needs[int(o["const"])] = str((o.get("opaque") or {}).get("all", "")) != "ok"
+    fam = shard.family
+    out: dict[str, Any] = {"path": str(opaque_path), "sha256": hashlib.sha256(raw).hexdigest(),
+                           "level": "all (every candidate opaque)", "n_opaque_rows": len(needs)}
+    counts = {"print": [0, 0], "term": [0, 0]}
+    missing = 0
+    for i, c in enumerate(shard.const.tolist()):
+        v = needs.get(int(c))
+        if v is None:
+            missing += 1
+            continue
+        f = "print" if int(fam[i]) == 0 else "term"
+        counts[f][0] += 1
+        counts[f][1] += v
+    n = sum(a for a, _ in counts.values())
+    out.update({"rows": n, "rows_without_a_record": missing,
+                "all": round(sum(b for _, b in counts.values()) / n, 6) if n else None,
+                **{f: round(b / a, 6) if a else None for f, (a, b) in counts.items()},
+                "needs_body_rows": {f: b for f, (_a, b) in counts.items()}})
+    return out
+
+
 def audit(spec_path: str, view: str, database: str, *, n_rows: int = 20000, module_frac: float = 0.05,
-          cores_dir: str | None = None, seed: int = 20261004, log=print) -> dict[str, Any]:
+          cores_dir: str | None = None, seed: int = 20261004, log=print,
+          opaque: str | None = None) -> dict[str, Any]:
     import numpy as np
     from scmd.data.compliance import RowView, comment_spans, unreferenced_occurrences
     from scmd.data.view import core as C
@@ -96,12 +129,20 @@ def audit(spec_path: str, view: str, database: str, *, n_rows: int = 20000, modu
     out["v5e.database_id"] = layer.database_id
     out["v5e.db_verify_ok"] = bool(val.get("_summary", {}).get("ok"))
     out["v5e.db_row_check_kernel"] = "row_check_kernel" in layer.features
-    n_seen = n_ac = 0
+    n_seen = n_ac = n_ok = n_ok_ac = 0
     for t in layer.db.text_rows():
         if t["status"] in ("ok", "refused"):
             n_seen += 1
             n_ac += int(t.get("after_colon", -1)) >= 0
-    out["v5e.db_after_colon_frac"] = round(n_ac / n_seen, 6) if n_seen else None
+        if t["status"] == "ok":
+            n_ok += 1
+            n_ok_ac += int(t.get("after_colon", -1)) >= 0
+    # over the SERVED rows (`ok`, the only ones a view can serve; ruled 2026-10-05). The reading over
+    # `ok` and `refused` rows is kept beside it: a row refused `no_split` has no split by definition
+    out["v5e.db_after_colon_frac"] = round(n_ok_ac / n_ok, 6) if n_ok else None
+    out["db_after_colon_frac_ok_and_refused"] = round(n_ac / n_seen, 6) if n_seen else None
+    out["db_after_colon_rows"] = {"ok": n_ok, "ok_with_split": n_ok_ac, "ok_and_refused": n_seen,
+                                  "ok_and_refused_with_split": n_ac}
     k = layer.consts
     # D4's population, as scmd-bench's reader counts it (`referenced_definitions_have_equations`,
     # 248efc6) and the gate's "31,091 of 31,096" reads it: the showable definitions any row references
@@ -320,6 +361,34 @@ def audit(spec_path: str, view: str, database: str, *, n_rows: int = 20000, modu
         if c not in _lemmas:
             _lemmas[c] = bool(layer.defining_equations(int(c)))
         return _lemmas[c]
+
+    # a definition that has lemmas but carries none: are its lemmas encodable at all? Each lemma's
+    # view is re-made by the builder's own path (print if faithful, else the kernel term); a lemma
+    # neither encodes is UNENCODABLE (a string literal, a payload that spells names, a word under
+    # the floor), counted and reported, not failed (ruling of 2026-10-05)
+    _unenc: dict[int, list | None] = {}
+    _builder: list = []
+
+    def unencodable_lemmas(c: int) -> list | None:
+        """None when some lemma of `c` encodes; else each lemma with why it does not."""
+        if c in _unenc:
+            return _unenc[c]
+        if not _builder:
+            from scmd.data.view.build2 import ViewBuilder2
+            _builder.append(ViewBuilder2(layer, spec, tok, log=lambda *a: None))
+        b = _builder[0]
+        why = []
+        for e in layer.defining_equations(int(c)):
+            if b.view(int(e)) is not None:
+                _unenc[c] = None
+                return None
+            try:
+                b.tok.encode(b.term_stream(b.term_symbols(int(e)).symbols))
+                why.append((layer.name(int(e)), "encodes?"))
+            except Exception as ex:  # noqa: BLE001 — the reason is the record
+                why.append((layer.name(int(e)), str(getattr(ex, "reason", type(ex).__name__))))
+        _unenc[c] = why
+        return why
     for arm_name, (arm, _) in arms.items():
         asm = V5eAssembler(shard, arm, vocab_size=V, self_id=tok.self_id, pool_rows=train,
                            H=spec.index_pool, k_max=spec.k_max, buckets=spec.k_buckets, c_max=spec.c_max,
@@ -334,6 +403,7 @@ def audit(spec_path: str, view: str, database: str, *, n_rows: int = 20000, modu
         shown_asked = shown_asked_eq = 0
         shown_lemmas = shown_lemmas_eq = 0
         no_lemmas: collections.Counter = collections.Counter()
+        unenc_slots: collections.Counter = collections.Counter()
         indep_bad = 0
         for i in sample:
             a = asm.assemble(i, seed=0, epoch=0)
@@ -378,8 +448,11 @@ def audit(spec_path: str, view: str, database: str, *, n_rows: int = 20000, modu
                         shown_asked += 1
                         shown_asked_eq += has_eq
                     if has_lemmas(c):
-                        shown_lemmas += 1
-                        shown_lemmas_eq += has_eq
+                        if not has_eq and unencodable_lemmas(c) is not None:
+                            unenc_slots[c] += 1
+                        else:
+                            shown_lemmas += 1
+                            shown_lemmas_eq += has_eq
                     else:
                         no_lemmas[c] += 1
             if arm_name == "none" and spec.cutoff == "sym_total":
@@ -417,9 +490,17 @@ def audit(spec_path: str, view: str, database: str, *, n_rows: int = 20000, modu
             # the signed reading (2026-10-04): over the shown definitions that HAVE lemmas (Lean gave
             # the definition at least one, `defining_equations`); the ones Lean gives none are
             # counted apart, as distinct constants, in `v5e.shown_definitions_without_lemmas`
+            # over the shown definitions whose lemmas are ENCODABLE (ruled 2026-10-05); those whose
+            # every lemma is unencodable are `v5e.shown_definitions_unencodable_lemmas`
             out["v5e.shown_definitions_with_equations_frac"] = round(shown_lemmas_eq / shown_lemmas, 6) \
                 if shown_lemmas else None
-            out["shown_definitions_with_lemmas"] = {"slots": shown_lemmas, "carrying_equations": shown_lemmas_eq}
+            out["shown_definitions_with_lemmas"] = {"slots": shown_lemmas, "carrying_equations": shown_lemmas_eq,
+                                                    "population": "shown definitions whose lemmas are encodable"}
+            out["v5e.shown_definitions_unencodable_lemmas"] = len(unenc_slots)
+            out["shown_definitions_unencodable_lemmas"] = {
+                "constants": len(unenc_slots), "slots": sum(unenc_slots.values()),
+                "by_reason": dict(collections.Counter(w for c in unenc_slots for _n, w in (_unenc[c] or ()))),
+                "each": {layer.name(c): _unenc[c] for c in sorted(unenc_slots)}}
             out["v5e.shown_definitions_without_lemmas"] = len(no_lemmas)
             in_d4 = [c for c in no_lemmas if layer.consts.asks_equations(c)]
             out["shown_definitions_without_lemmas"] = {
@@ -523,6 +604,11 @@ def audit(spec_path: str, view: str, database: str, *, n_rows: int = 20000, modu
         "kernel-mode rowcheck (ae1a1b8+, scmd-oracle built at v4.33.1), a workspace that elaborates "
         "v5e-mathlibonly's modules on node1, and a Lean slot free of B-7; and on 4A a term-family "
         "target's proof was checked against its print, not its kernel type (no row_check_kernel)")
-    out["v5e.definitional_share"] = None
+    if opaque:
+        ds = definitional_share(opaque, shard)
+        out["v5e.definitional_share"] = {"all": ds["all"], "print": ds["print"], "term": ds["term"]}
+        out["definitional_share"] = ds
+    else:
+        out["v5e.definitional_share"] = None
     log("database re-derivation done", n_db)
     return out

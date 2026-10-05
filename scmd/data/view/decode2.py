@@ -26,7 +26,7 @@ header (`scmd_ty%`, scmd-bench ae1a1b8), so a view's statement is never re-elabo
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Callable, Sequence
+from typing import Callable, Iterable, Sequence
 
 from scmd.data.view.decode import render_pointer, token_before_dot, user_parts, display
 from scmd.tok.render import DROPPED, PointerError, split_at_eos
@@ -59,10 +59,28 @@ def _sentinel(k: int) -> str:
     return chr(_SENTINEL0 + k)
 
 
+def bare_resolver(names: Callable[[str], bool], namespaces: Iterable[str]) -> Callable[[str], bool]:
+    """Whether a full name `N` written bare resolves to itself in a declaration's scope: no constant
+    `ns.N` exists for any namespace `ns` the declaration has active (its enclosing namespaces, the
+    prefix of its own name, the namespaces it opens: `scmd.tok.cst.scopes.active_namespaces`), so
+    Lean's resolution can only reach the root `N`. `names(s)` says whether a constant is named `s`."""
+    nss = tuple(sorted({n for n in namespaces if n}))
+
+    def ok(full: str) -> bool:
+        return not any(names(f"{ns}.{full}") for ns in nss)
+    return ok
+
+
 def decode_proof(ids: Sequence[int], *, layout, tok, slot_consts: Sequence[int], core: Sequence[int | None],
-                 target: int, name_parts: Callable[[int], tuple]) -> Decoded2:
+                 target: int, name_parts: Callable[[int], tuple],
+                 bare: Callable[[str], bool] | None = None) -> Decoded2:
     """`ids`: an assembled proof (or a sampler's), cut at `<eos>` with `<pad>` dropped. `core[j]`
-    is core token `V + j`'s constant; `slot_consts[j]` is pointer `V_out + j`'s."""
+    is core token `V + j`'s constant; `slot_consts[j]` is pointer `V_out + j`'s.
+
+    `bare` (`bare_resolver`): a name `render_pointer` would write `_root_.N` is written `N` when `N`
+    resolves to itself in the declaration's scope. `_root_.N` is not a name in every position: in a
+    binder pattern (`intro rfl`, `fun ⟨x, rfl⟩`) it is read as a fresh binder, so the gold proof
+    `intro rfl` decoded as `intro _root_.rfl` did not elaborate ([S43e] oracle, 2026-10-05)."""
     V, v_out = layout.vocab_size, layout.v_out
     self_id = tok.self_id
     seq = [x for x in split_at_eos([int(v) for v in ids]) if x not in DROPPED]
@@ -97,6 +115,8 @@ def decode_proof(ids: Sequence[int], *, layout, tok, slot_consts: Sequence[int],
         chunks.append(sent[at:p])
         prev = "".join(chunks)
         rep = display(user_parts(name_parts(c))[-1:]) if how == "self" else _name(name_parts(c), prev)
+        if bare is not None and rep.startswith("_root_.") and bare(rep[len("_root_."):]):
+            rep = rep[len("_root_."):]
         names.append((len(prev), len(prev) + len(rep), c, how))
         chunks.append(rep)
         at = p + 1

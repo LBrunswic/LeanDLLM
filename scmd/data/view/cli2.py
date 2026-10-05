@@ -271,7 +271,8 @@ def cmd_cores(args) -> int:
 
 def cmd_audit(args) -> int:
     from scmd.data.view.audit2 import audit
-    doc = audit(args.spec, args.view, args.database, n_rows=args.rows, cores_dir=args.cores, log=_log)
+    doc = audit(args.spec, args.view, args.database, n_rows=args.rows, cores_dir=args.cores, log=_log,
+                opaque=args.opaque or None)
     p = Path(args.view) / "audit.json"
     p.write_text(json.dumps(doc, indent=1, sort_keys=True, ensure_ascii=False) + "\n", encoding="utf-8")
     _log("wrote", p)
@@ -363,6 +364,7 @@ def main(argv=None) -> int:
     a.add_argument("--database", required=True)
     a.add_argument("--rows", type=int, default=20000)
     a.add_argument("--cores", default=str(REPO / "config" / "views" / "cores"))
+    a.add_argument("--opaque", default="", help="the 4C stage's OPAQUE.jsonl (v5e.definitional_share)")
     a.set_defaults(func=cmd_audit)
     p = sub.add_parser("probes")
     p.add_argument("--spec", required=True)

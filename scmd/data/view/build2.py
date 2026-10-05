@@ -237,7 +237,13 @@ class ViewBuilder2:
         (cst2k's O1: the s-expression symbols are not rows of its base yet)."""
         if not self.term_ok:
             raise SymboliseError("term_family_unsupported", "the tokenizer has no term-family entry")
-        return self.tok.symbolise_term(symbols)
+        # per-scope binder numbering (ruling A, 2026-10-05): a binder past the 64-row cap takes the
+        # smallest index free in its scope; the kernel term (its alpha digest) does not move
+        from scmd.tok.cst.term import fold_binders
+        folded = fold_binders(symbols)
+        if folded != list(symbols):
+            self.stats.term["streams_binders_folded"] += 1
+        return self.tok.symbolise_term(folded)
 
     def view(self, c: int) -> tuple[list[int], list[int], int] | None:
         """`(ids, hole consts, family)` of constant `c`'s own view (no handle, no companions): its

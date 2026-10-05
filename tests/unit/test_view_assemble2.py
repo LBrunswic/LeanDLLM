@@ -284,3 +284,27 @@ def test_every_cut_stream_is_marked_per_example_and_counted(tmp_path):
     assert b["truncated"].get("target", 0) == int(b["target_cut"].sum())
     assert b["truncated"].get("proof", 0) == int(b["proof_cut"].sum())
     assert b["premise_cut"].dtype == np.bool_ and b["premise_full_len"].dtype == np.int64
+
+
+def test_a_name_that_resolves_to_itself_is_written_bare_and_an_ambiguous_one_keeps_root(tmp_path):
+    """`decode2.bare_resolver`: `_root_.N` becomes `N` only where no active namespace `ns` has a
+    constant `ns.N` (the [S43e] oracle's `intro _root_.rfl`, 2026-10-05)."""
+    from scmd.data.view.decode2 import bare_resolver, decode_proof
+    from scmd.data.view.standin import StandinTokenizer
+    tok = StandinTokenizer([f"s{i}" for i in range(V - 9)])
+    s = _shard(tmp_path)
+    asm = _asm(s, Arm("one", (4,)))
+    parts = lambda c: (("s", "Ns"), ("s", f"c{c}"))
+    a = asm.assemble(3, seed=0, epoch=0)
+    holes = [int(x) for x in s.ex("proof_holes", 3)]
+    shadowed = f"Ns.c{holes[0]}"
+    names = {f"Open.{shadowed}"}                    # `Open.Ns.c…` exists: `Ns.c…` is ambiguous under `open Open`
+    bare = bare_resolver(names.__contains__, ["Open", "Other"])
+    assert not bare(shadowed) and bare("Ns.c999")
+    d = decode_proof(a.proof, layout=asm.layout, tok=tok, slot_consts=a.slot_consts, core=(4,),
+                     target=a.const_id, name_parts=parts, bare=bare)
+    for st, en, c, how in d.names:
+        if how != "self":
+            want = f"_root_.Ns.c{c}" if f"Ns.c{c}" == shadowed else f"Ns.c{c}"
+            assert d.text[st:en] == want
+    assert bare_resolver(names.__contains__, [])(shadowed)      # no active namespace: bare is safe

@@ -66,8 +66,11 @@ def audit_rows(a: Mapping[str, Any], gate: Mapping[str, Any], src: str, *,
         rows.append(_eq("v5e.db_row_check_kernel", a["v5e.db_row_check_kernel"], bool(gate["db_row_check_kernel"]),
                         src + "; the release's features"))
     if a.get("v5e.db_after_colon_frac") is not None:
+        ac = a.get("db_after_colon_rows") or {}
         rows.append(_ge("v5e.db_after_colon_frac", a["v5e.db_after_colon_frac"], gate["db_after_colon_frac"],
-                        src + "; over every ok and refused text row", "every text row's colon split recorded"))
+                        f"{src}; over the SERVED (ok) text rows, {ac.get('ok_with_split')} of {ac.get('ok')} "
+                        f"(ruled 2026-10-05); over ok and refused rows "
+                        f"{a.get('db_after_colon_frac_ok_and_refused')}", "every served row's colon split recorded"))
     if a.get("v5e.db_referenced_definitions_with_equations_frac") is not None:
         d = a.get("db_referenced_definitions") or {}
         rows.append(_ge("v5e.db_referenced_definitions_with_equations_frac",
@@ -112,7 +115,7 @@ def audit_rows(a: Mapping[str, Any], gate: Mapping[str, Any], src: str, *,
         sl = a.get("shown_definitions_with_lemmas") or {}
         rows.append(_ge("v5e.shown_definitions_with_equations_frac", a["v5e.shown_definitions_with_equations_frac"],
                         gate["shown_definitions_with_equations_frac"],
-                        f"{src}; over the shown definitions that HAVE lemmas (the signed reading): "
+                        f"{src}; over the shown definitions whose lemmas are ENCODABLE (ruled 2026-10-05): "
                         f"{sl.get('carrying_equations')} of {sl.get('slots')} shown slots, arm none"))
     if a.get("v5e.index_overflow_frac") is not None:
         rows.append(_le("v5e.index_overflow_frac", a["v5e.index_overflow_frac"], gate["index_overflow_frac_max"],
@@ -131,6 +134,8 @@ def audit_rows(a: Mapping[str, Any], gate: Mapping[str, Any], src: str, *,
                       ("v5e.definitional_share", "D5's bucket (needs the database's per-row needs, 4C)"),
                       ("v5e.shown_definitions_without_lemmas",
                        "distinct shown definitions Lean gives no lemma"),
+                      ("v5e.shown_definitions_unencodable_lemmas",
+                       "distinct shown definitions whose every lemma cst2k cannot encode"),
                       ("v5e.H", "D1's rule over what assembly injects")):
         if a.get(key) is not None:
             v = a[key]
@@ -138,6 +143,13 @@ def audit_rows(a: Mapping[str, Any], gate: Mapping[str, Any], src: str, *,
                 d = a.get("shown_definitions_without_lemmas") or {}
                 what += (f": {d.get('slots')} shown slots; in D4's population {d.get('constants_in_d4_population')} "
                          f"{d.get('d4_population')}")
+            if key == "v5e.shown_definitions_unencodable_lemmas":
+                d = a.get("shown_definitions_unencodable_lemmas") or {}
+                what += f": {d.get('slots')} shown slots, by reason {d.get('by_reason')}"
+            if key == "v5e.definitional_share":
+                d = a.get("definitional_share") or {}
+                what += (f": rows whose proof needs a body (all-opaque level), {d.get('needs_body_rows')} of "
+                         f"{d.get('rows')}; OPAQUE.jsonl sha256 {str(d.get('sha256', ''))[:16]}")
             rows.append(_rpt(key, v, what, src))
     return rows
 
