@@ -147,6 +147,147 @@ def symbolise_term(symbols: Sequence[Any]) -> Symbols:
     return Symbols(keys, holes, hole_text, word_class, [])
 
 
+_BINDER_HEADS: Final[frozenset[str]] = frozenset({"%pi", "%lam"})
+_SUBS = str.maketrans("0123456789", "₀₁₂₃₄₅₆₇₈₉")
+
+
+def fold_binders(symbols: Sequence[Any], cap: int = LOCAL_CAP) -> list[Any]:
+    """Per-scope binder numbering (the maintainer's ruling A, 2026-10-05): a binder named `xᵢ`/`hᵢ`
+    with `i >= cap` is renamed to the smallest index of its kind that no binder IN SCOPE uses, and
+    every variable reference (`%v name [%^ k]`) is re-pointed, its shadow count recomputed. A name
+    only has to be unique among the binders in scope, so a statement that numbers all its binders
+    past 64 (the term family numbers every binder of the statement) fits Q11's cap with the same
+    kernel term: the stream parses back to the same alpha digest, binder names being erased.
+
+    Binders under the cap keep their names, so the header binders a proof refers to never move and a
+    stream with no over-cap binder comes back unchanged (the same list). A stream this walk cannot
+    read (it is the view's own grammar, so that would be a defect) is returned unchanged, and the
+    tokenizer then refuses it as before (`local_overflow`)."""
+    syms = list(symbols)
+    if not any(isinstance(x, str) and _BINDER.fullmatch(x) and local_index(x) >= cap for x in syms):
+        return syms if isinstance(symbols, list) else list(symbols)
+    try:
+        return _fold(syms, cap)
+    except (IndexError, ValueError, KeyError):
+        return syms
+
+
+def _fold(syms: list, cap: int) -> list:
+    out: list = []
+    active: list[list[str]] = []        # in-scope binders, innermost last: [original, new]
+    frames: list[list] = []             # [kind, children done, binder or None, activated]
+    n = len(syms)
+
+    def new_name(orig: str) -> str:
+        if not _BINDER.fullmatch(orig) or local_index(orig) < cap:
+            return orig
+        used = {local_index(b[1]) for b in active if b[1][:1] == orig[0] and _BINDER.fullmatch(b[1])}
+        i = 0
+        while i in used:
+            i += 1
+        return orig[0] + str(i).translate(_SUBS) if i < cap else orig
+
+    def child_done() -> None:
+        if not frames:
+            return
+        fr = frames[-1]
+        fr[1] += 1
+        need = 1 if fr[0] == "bind" else 2 if fr[0] == "let" else None
+        if need is not None and fr[1] == need and not fr[3]:
+            active.append(fr[2])
+            fr[3] = True
+
+    i = 0
+    while i < n:
+        x = syms[i]
+        if not isinstance(x, str):                  # a hole
+            out.append(x)
+            child_done()
+            i += 1
+            continue
+        if x == "(":
+            head = syms[i + 1]
+            if head in _BINDER_HEADS:
+                b = [syms[i + 3], new_name(syms[i + 3])]
+                out += ["(", head, syms[i + 2], b[1]]
+                frames.append(["bind", 0, b, False])
+                i += 4
+            elif head == "%let":
+                b = [syms[i + 2], new_name(syms[i + 2])]
+                out += ["(", head, b[1]]
+                frames.append(["let", 0, b, False])
+                i += 3
+            elif head == "%mdata":
+                out += ["(", head, syms[i + 2]]
+                frames.append(["other", 0, None, False])
+                i += 3
+            elif head == "%proj":
+                out += ["(", head, syms[i + 2], syms[i + 3]]
+                frames.append(["other", 0, None, False])
+                i += 4
+            elif head in ("%sort", "%univ"):
+                out += ["(", head]
+                frames.append(["other", 0, None, False])
+                i += 2
+            else:
+                out.append("(")
+                frames.append(["other", 0, None, False])
+                i += 1
+            continue
+        if x == ")":
+            fr = frames.pop()
+            if fr[3]:
+                active.pop()
+            out.append(")")
+            child_done()
+            i += 1
+            continue
+        if x in ("%=",):
+            out += [x, syms[i + 1]]
+            i += 2
+            continue
+        if x == "%^=":
+            out += [x, syms[i + 1]]
+            child_done()
+            i += 2
+            continue
+        if x == "%v":
+            name = syms[i + 1]
+            k, step = 0, 2
+            if i + 2 < n and syms[i + 2] == "%^":
+                k, step = int(syms[i + 3]), 4
+            seen, t = -1, None
+            for d in range(len(active) - 1, -1, -1):
+                if active[d][0] == name:
+                    seen += 1
+                    if seen == k:
+                        t = d
+                        break
+            if t is None:
+                raise ValueError(f"unbound variable {name!r}")
+            nn = active[t][1]
+            k2 = sum(1 for b in active[t + 1:] if b[1] == nn)
+            out += ["%v", nn] + (["%^", str(k2)] if k2 else [])
+            child_done()
+            i += step
+            continue
+        if x in ("%nat", "%str"):
+            out += [x, syms[i + 1]]
+            child_done()
+            i += 2
+            continue
+        if x in ("%colon", "%nd0", "%nd1") or (frames and frames[-1][0] == "other" and x.startswith("%l")):
+            out.append(x)                             # markers, and level symbols inside a sort/univ
+            i += 1
+            continue
+        out.append(x)
+        child_done()
+        i += 1
+    if frames:
+        raise ValueError("unbalanced stream")
+    return out
+
+
 def keys_to_term(keys: Sequence[str]) -> list[str]:
     """The inverse on keys: each hole is `P`, a run of digits is one numeral."""
     out: list[str] = []
@@ -185,5 +326,5 @@ def census_parts(sym: Symbols) -> dict[str, list[str]]:
             "T": sorted({k[1:] for k in sym.keys if k[0] == TERM})}
 
 
-__all__ = ["ANNOTATION", "annotation_keys", "TERM", "MARKERS", "TERM_REFUSALS", "LITERAL_UNSUPPORTED", "TERM_SYMBOL_UNSUPPORTED",
+__all__ = ["fold_binders", "ANNOTATION", "annotation_keys", "TERM", "MARKERS", "TERM_REFUSALS", "LITERAL_UNSUPPORTED", "TERM_SYMBOL_UNSUPPORTED",
            "ADJACENT_NUMERALS", "symbolise_term", "keys_to_term", "census_parts"]

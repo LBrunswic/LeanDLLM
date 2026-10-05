@@ -186,3 +186,60 @@ def test_id_offsets_give_each_merged_token_its_text_and_each_template_its_names(
     assert offs[0] == (0, 4) and offs[1] == (3, 4)          # `(x₀␣` holds `x₀`: its filler is inside it
     assert token_ranges(offs, [(0, 4)]) == [(0, 2)]          # a span over `(x₀␣` takes the template and its name
     assert tok.id_offsets(s0) and len(base.id_offsets(s0)) == len(s0.keys)
+
+
+# ── per-scope binder numbering (ruling A, 2026-10-05) ─────────────────────────────────────────────
+
+def _x(i: int) -> str:
+    return "x" + str(i).translate(str.maketrans("0123456789", "₀₁₂₃₄₅₆₇₈₉"))
+
+
+def _alpha(stream) -> bytes:
+    from scmd.data.view.term import SExpr, Store
+    st = Store(None)
+    r = SExpr().parse(stream, st, name_of_hole=lambda c: f"C{c}")
+    return st.alpha(r)
+
+
+def _chain(names, body):
+    """`(%lam %d n₁ C0 (%lam %d n₂ C0 … body))`."""
+    out = []
+    for nm in names:
+        out += ["(", "%lam", "%d", nm, Hole(0)]
+    return out + body + [")"] * len(names)
+
+
+def test_fold_renames_only_over_cap_binders_and_keeps_the_kernel_term():
+    from scmd.tok.cst.term import fold_binders
+    a = _chain([_x(i) for i in range(2, 40)], ["%v", _x(39)])
+    b = _chain([_x(i) for i in range(40, 80)], ["(", Hole(1), "%v", _x(79), "%v", _x(41), ")"])
+    t = ["(", "%pi", "%i", _x(0), Hole(2), "(", "%pi", "%d", _x(1), Hole(3), "%colon",
+         "(", Hole(4)] + a + b + [")", ")", ")"]
+    with pytest.raises(SymbolRefusal):
+        symbolise_term(t)
+    f = fold_binders(t)
+    assert _alpha(f) == _alpha(t)
+    assert all(not (isinstance(s, str) and s[:1] in "xh" and s[1:] and local_index_ok(s) >= 64) for s in f)
+    assert f[:10] == t[:10]                                    # the header binders keep their names
+    symbolise_term(f)                                          # under the cap: encodes
+    assert fold_binders(T1) == T1 and fold_binders(T2) == T2   # nothing over the cap: unchanged
+
+
+def local_index_ok(s: str) -> int:
+    from scmd.tok.cst.symbols import local_index
+    try:
+        return local_index(s)
+    except ValueError:
+        return -1
+
+
+def test_fold_recomputes_shadowing_when_a_renamed_binder_meets_a_kept_one():
+    """`x₇₀` becomes `x₁` (the smallest index free in its scope), and an inner binder that kept the
+    name `x₁` then shadows it: a reference to the outer one must read `%v x₁ %^ 1`."""
+    from scmd.tok.cst.term import fold_binders
+    t = ["(", "%pi", "%d", _x(0), Hole(0),
+         "(", "%lam", "%d", _x(70), Hole(0), "(", "%lam", "%d", _x(1), Hole(0),
+         "(", Hole(5), "%v", _x(70), "%v", _x(1), "%v", _x(0), ")", ")", ")", ")"]
+    f = fold_binders(t)
+    assert "%^" in f and _x(70) not in f
+    assert _alpha(f) == _alpha(t)
