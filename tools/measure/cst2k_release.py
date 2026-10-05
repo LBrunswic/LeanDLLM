@@ -846,16 +846,23 @@ def _measure_term(tok, where: str, split: str, syms: list[str]) -> dict[str, Any
     # `%` (the resolver's lexer would read `%lam`'s `lam` as an identifier; a keyword is grammar, and
     # the 23 of them are the closed class `scmd.tok.cst.term` admits); each hit is attributed to the
     # term symbol it lands on
+    from scmd.tok.cst.term import annotation_keys
     pieces, spans, pos = [], [], 0
-    for x in syms:
+    hits_ann = []
+    for k, x in enumerate(syms):
         t = POINTER_SENTINEL if x == "P" else "%" if x.startswith("%") else x
+        if k and syms[k - 1] == "%mdata":
+            # an annotation payload is one row; its words are annotation keys, each checked against
+            # every constant's name here, and the payload is written as `%` for the resolver
+            hits_ann += [(key, key, "annotation") for key in (annotation_keys(x) or ()) if key in _G["name_set"]]
+            t = "%"
         spans.append((pos, pos + len(t)))
         pieces.append(t)
         pos += len(t) + 1
     v = RowView(row=-1, name="", module="", source_name="", target=" ".join(pieces), proof="",
                 n_pointers=len(holes))
     th, ph, _self = compliance._spelled(v, _G["universe"], frozenset(), (None, None))
-    hits = []
+    hits = list(hits_ann)
     import bisect
     starts = [a for a, _b in spans]
     for tok_text, const, start in th + ph:
@@ -927,6 +934,7 @@ def _measure_init(a) -> None:
     _G["measure_one"] = _measure_one
     _G["opens_of"] = _opens_of
     _G["scoped_words"] = tok.table.scoped_words()
+    _G["name_set"] = frozenset(_G["names"])
 
 
 def cmd_measure(a) -> int:

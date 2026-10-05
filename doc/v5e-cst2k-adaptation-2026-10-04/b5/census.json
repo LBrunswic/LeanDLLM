@@ -16,7 +16,7 @@
   "--view-splits",
   "/data/scmd/scratch/v5e/view/v5e-ml-b5/splits.json"
  ],
- "elapsed_s": 102.6,
+ "elapsed_s": 91.7,
  "database": "/data/scmd/scratch/v5e/ml/release-b5",
  "token_table": {
   "path": "/data/scmd/scratch/v5e/tokens/tokens-mathlib.json",
@@ -51,8 +51,8 @@
   "proof.train": 6516369,
   "render.held": 1686952,
   "render.train": 29802883,
-  "term.held": 3150522,
-  "term.train": 64604834
+  "term.held": 3169061,
+  "term.train": 64838867
  },
  "holes": {
   "proof.held": 158756,
@@ -60,8 +60,8 @@
   "proof.train": 777962,
   "render.held": 132240,
   "render.train": 2308682,
-  "term.held": 206544,
-  "term.train": 3898593
+  "term.held": 208287,
+  "term.train": 3917732
  },
  "refusals": {
   "proof:local_overflow": 2,
@@ -72,8 +72,8 @@
   "render:local_overflow": 58,
   "render:span_misaligned": 2,
   "render:unresolved_identifier": 889,
-  "term:literal_unsupported": 844,
-  "term:local_overflow": 48
+  "term:literal_unsupported": 52,
+  "term:local_overflow": 49
  },
  "refusal_examples": {
   "proof:local_overflow": [
@@ -162,14 +162,14 @@
     "context": ":= by\n  constructor <;> refine fun h₀ ↦ ⟨by simpa using h₀.zero_eq, ?_, by simpa using h₀.cont⟩\n  · simpa using h₀.fder"
    },
    {
-    "where": "row223792",
-    "detail": "two denoting spans on one name",
-    "context": ">\n      simp [simpleFuncAux, Set.piecewise_eq_of_notMem, h₁.symm, simpleFuncAux_eq_of_lt _ h₀]"
-   },
-   {
     "where": "row71540",
     "detail": "two denoting spans on one name",
     "context": ":= by\n  rcases x₁.even_or_odd with h₁ | h₁ <;>\n  rw [h₁.gammaFactor_def]\n  · exact LFunction_eq_completed_div_gammaF"
+   },
+   {
+    "where": "row223792",
+    "detail": "two denoting spans on one name",
+    "context": ">\n      simp [simpleFuncAux, Set.piecewise_eq_of_notMem, h₁.symm, simpleFuncAux_eq_of_lt _ h₀]"
    },
    {
     "where": "row244394",
@@ -207,9 +207,9 @@
     "context": "₉ 1 x₁₀ x₁₁ x₁₂ (by simp) h₀ h₁ h₂ (fun x₁₃ ↦ ?_) h₃ (fun | .unit => ⟨0, rfl⟩) h₄ h₅\n  simp only [Set.mem_range, one_app"
    },
    {
-    "where": "row63636",
+    "where": "row92150",
     "detail": "two denoting spans on one name",
-    "context": " image_subset_iff]\n  constructor <;> exact fun x₄ h₁ => (h₁.preimage h₀).powerset_vietoris"
+    "context": "₁ : _) : x₁ → x₁) = Neg.neg by rfl,\n    ← List.map_ofFn, h₀.neg_one_pow]"
    }
   ],
   "proof:unresolved_identifier": [
@@ -244,34 +244,34 @@
     "context": ":= by\n  rw [CircleIntegrable, (by aesop : (fun θ ↦ (∑ i ∈ x₄, x₅ i) (circleMap x₁ x₂ θ))\n    = ∑ i ∈ x₄, fu"
    },
    {
+    "where": "row122845",
+    "detail": "eraseIdx",
+    "context": ":= by\n  rw [← prod_insertIdx (by grind : x₂ ≤ (x₁.eraseIdx x₂).length) (fun x₄ h₂ =>\n      h₁ x₄ (by rwa [take"
+   },
+   {
+    "where": "row129304",
+    "detail": "hj",
+    "context": "⟩)\n    rw [disjoint_iff_forall_ne]\n    rintro _ h₁₁ _ ⟨x₁₇, hj, rfl⟩ rfl\n    obtain rfl : x₁₇ = x₁₅ := h₄ h₁₁.1\n    simp"
+   },
+   {
+    "where": "row63445",
+    "detail": "reverse",
+    "context": "ut _\n  | _, _, @cons _ _ _ x₆ x₇ x₈ h₀ => by simpa using h₀.reverse.append_right _"
+   },
+   {
+    "where": "row75195",
+    "detail": "a",
+    "context": "rGroup_apply, denom, num]\n  rw [(by intros; field_simp : ∀ {a b c d f e : ℂ} (he : e ≠ 0), a / b =\n    c / d * (e ^ (2 :"
+   },
+   {
+    "where": "row103068",
+    "detail": "hn",
+    "context": "ebraMap_iff (Submonoid.powers x₂)] at h₃\n  obtain ⟨x₇, ⟨x₈, hn, rfl⟩, h₄⟩ := h₃\n  dsimp at h₄\n  induction x₈ with\n  | ze"
+   },
+   {
     "where": "row119797",
     "detail": "ha",
     "context": "₁₀, by simpa, x₁₂ * x₁₁, by simp⟩\n  · rintro ⟨x₁₃, h₂, x₁₀, ha, rfl⟩\n    simp [IsLocalizedModule.map_mk', h₂]"
-   },
-   {
-    "where": "row129098",
-    "detail": "Indep",
-    "context": " | h₄ := eq_or_ne x₃ x₂\n  · simpa [h₁]\n  have ⟨h₅, h₆⟩ : x₁.Indep (insert x₃ (x₄ \\ {x₂})) ∧ x₃ ∉ x₄ := by\n    simpa [(h₀"
-   },
-   {
-    "where": "row126719",
-    "detail": "n",
-    "context": "| (n : ℕ) => by rw [zpow_natCast, zpow_natCast, Units.val_pow_e"
-   },
-   {
-    "where": "row80864",
-    "detail": "h₂",
-    "context": "ongr\n  ext ⟨x₇, x₈⟩\n  constructor\n  · rintro ⟨⟨x₉, x₁₀⟩, _, h₂, h₃⟩\n    simp\n  · rintro ⟨h₀, _⟩\n    use (x₃, x₈)\n    sim"
-   },
-   {
-    "where": "row106630",
-    "detail": "Prime",
-    "context": "one]⟩⟩\n  · rcases exists_separable_of_irreducible x₁ h₁ ‹x₁.Prime›.ne_zero with ⟨x₃, x₄, h₂, h₃⟩\n    exact ⟨x₄, h₂, x₃, "
-   },
-   {
-    "where": "row64247",
-    "detail": "hF",
-    "context": ":= by\n  wlog hF : T2Space x₂ generalizing x₂\n  · rw [(isUniformInducing_p"
    }
   ],
   "render:literal_unsupported": [
@@ -442,11 +442,6 @@
     "context": " : x₀) [h₀ : Fact (0 < x₁)] :\n  ↑(Set.Icc x₂ (x₂ + x₁)) → ↑(Set.Icc x₂ (x₂ + x₁)) → Prop"
    },
    {
-    "where": "c66349:sig",
-    "detail": "CategoryTheory.Bicone",
-    "context": "[CategoryTheory.Category x₀] :\n  CategoryTheory.Bicone x₀ → CategoryTheory.Bicone x₀ → Type (max u₁ v₁)"
-   },
-   {
     "where": "c56965:stmt",
     "detail": "_x₂",
     "context": "₅ : C⋆ᵐᵒᵈ(x₂, x₀ → x₂)} :\n  ⟪(CStarMatrix.toCLM x₃ᴴ) x₄, x₅⟫_x₂ = ⟪x₄, (CStarMatrix.toCLM x₃) x₅⟫_x₂"
@@ -467,6 +462,11 @@
     "context": " C⋆ᵐᵒᵈ(x₂, x₁ → x₂)),\n      ‖⟪x₆, (CStarMatrix.toCLM x₃) x₅⟫_x₂‖ ≤ ↑x₄ * ‖x₅‖ * ‖x₆‖) :\n  ‖x₃‖ ≤ ↑x₄"
    },
    {
+    "where": "c66349:sig",
+    "detail": "CategoryTheory.Bicone",
+    "context": "[CategoryTheory.Category x₀] :\n  CategoryTheory.Bicone x₀ → CategoryTheory.Bicone x₀ → Type (max u₁ v₁)"
+   },
+   {
     "where": "c40924:sig",
     "detail": "ArchimedeanClass",
     "context": "lass.mk x₆ → x₂ x₃ x₅ = x₂ x₄ x₆) :\n  ArchimedeanClass x₀ → ArchimedeanClass x₀ → x₁"
@@ -474,64 +474,64 @@
   ],
   "term:literal_unsupported": [
    {
-    "where": "target:5020",
-    "detail": "%mdata",
-    "context": "( %univ P %lp u₁ ) %v x₁ ( ( %univ P %lp u₁ ) %v x₁ ( ( %univ P %lp u₁ ) %v x₁ %v _ %^ 1 ) ) ) ( ( %univ P %lp u₂ ) %v x"
-   },
-   {
-    "where": "target:5021",
-    "detail": "%mdata",
-    "context": " ( %univ P %lp u₀ %lp u₁ %lp u₂ ) %v x₀ %v x₁ %v x₂ ( ( %univ P %lp u₁ ) %v x₁ ( ( %univ P %lp u₁ ) %v x₁ ( ( %univ P %l"
-   },
-   {
-    "where": "target:5035",
-    "detail": "%mdata",
-    "context": " ) ( %pi %c _ ( ( %univ P %lp u₀ %lp u₁ %lp u₂ ) %v x₀ %v x₁ %v x₂ ( ( %univ P %lp u₁ ) %v x₁ ( ( %univ P %lp u₁ ) %v x₁"
-   },
-   {
-    "where": "target:5036",
-    "detail": "%mdata",
-    "context": "%lp u₁ ) %v x₁ ) ( %pi %c _ ( ( %univ P %lp u₂ ) %v x₂ ) ( %pi %c _ ( ( %univ P %lp u₀ %lp u₁ %lp u₂ ) %v x₀ %v x₁ %v x₂"
-   },
-   {
-    "where": "target:5037",
-    "detail": "%mdata",
-    "context": " %univ P %lp u₁ ) %v x₁ ( ( %univ P %lp u₁ ) %v x₁ ( ( %univ P %lp u₁ ) %v x₁ %v _ %^ 1 ) ) ) ) ( ( %univ P %lp u₂ ) %v "
-   },
-   {
-    "where": "target:5038",
-    "detail": "%mdata",
-    "context": " u₂ ) %v x₀ %v x₁ %v x₂ ( ( %univ P %lp u₁ ) %v x₁ ( ( %univ P %lp u₁ ) %v x₁ ( ( %univ P %lp u₁ ) %v x₁ ( ( %univ P %lp"
-   },
-   {
-    "where": "target:5046",
-    "detail": "%mdata",
-    "context": "₂ ) %v x₀ %v x₁ %v x₂ ( ( %univ P %lp u₁ ) %v x₁ ( ( %univ P %lp u₁ ) %v x₁ ( ( %univ P %lp u₁ ) %v x₁ %= 0 ( ( %univ P "
-   },
-   {
-    "where": "target:8007",
-    "detail": "%mdata",
-    "context": "₁ P ( %pi %c _ ( P %v x₁ ) ( %pi %d x₂ %v x₀ %colon ( ( %univ P %ls %lp u₀ ) %v x₀ ( ( %univ P %ls %lp u₀ %ls %lp u₀ %ls"
-   },
-   {
-    "where": "target:9114",
-    "detail": "%mdata",
-    "context": " u₀ ) %v x₀ ) ( %pi %c _ ( ( %univ P %lp u₀ ) %v x₀ ) ( %pi %c _ ( ( %univ P %lp u₁ ) %v x₁ ) ( %pi %d x₂ P ( %pi %c _ ("
-   },
-   {
     "where": "target:33079",
-    "detail": "%mdata",
-    "context": "%lp u₀ ) %v x₁ ) ) ) ) ) ( %= 8 ( %= 9 ( ( %univ P %lp u₀ %ls %lp u₀ %lp u₀ ) ( %univ P %lp u₀ ) ( %univ P %lp u₀ ) ) %^"
+    "detail": "an mdata payload that is not an annotation",
+    "context": "lp u₀ ) %v x₁ ) ) ) ) ) ( %= 8 ( %= 9 ( ( %univ P %lp u₀ %ls %lp u₀ %lp u₀ ) ( %univ P %lp u₀ ) ( %univ P %lp u₀ ) ) %^="
    },
    {
-    "where": "target:40986",
-    "detail": "%mdata",
-    "context": "%univ P %lp u₀ ) %v x₀ ( ( %univ P %lp u₀ ) %v x₀ ( ( %univ P %lp u₀ ) %v x₀ %v _ %^ 1 ) ) ) ) ) ( %pi %i x₁ P ( %pi %c "
+    "where": "target:67460",
+    "detail": "an mdata payload that is not an annotation",
+    "context": "( ( %univ P %lmax %ls %lp u₁ %ls %lp u₀ ) ( ( %univ P %lmax %lp u₁ %lp u₀ %lmax %lp u₁ %lp u₀ ) %= 1 ( ( %univ P %lp u₀ "
    },
    {
-    "where": "target:41046",
-    "detail": "%mdata",
-    "context": "( %pi %c _ ( ( %univ P %lp u₀ ) %v x₀ ( ( %univ P %lp u₀ ) %v x₀ ( ( %univ P %lp u₀ ) %v x₀ ( ( %univ P %lp u₀ ) %v x₀ %"
+    "where": "target:67524",
+    "detail": "an mdata payload that is not an annotation",
+    "context": "%= 1 ( %= 2 ( ( %univ P %lp u₁ %lmax %lp u₁ %ls %lp u₀ ) ( %univ P %lp u₀ %lp u₁ ) ) %v x₀ ) %colon ( ( %univ P %ls %lp "
+   },
+   {
+    "where": "target:182855",
+    "detail": "an mdata payload that is not an annotation",
+    "context": " %lp u₁ ) %v x₁ ) ( %pi %c _ ( ( %univ P %ls %lp u₃ ) %v x₅ ) ( %pi %i x₆ ( ( %univ P %ls %lp u₁ %ls %lp u₃ ) %v x₁ %v x"
+   },
+   {
+    "where": "target:228645",
+    "detail": "an mdata payload that is not an annotation",
+    "context": "₀ ( %pi %i x₅ ( ( %univ P %lp u₀ ) %v x₀ %v _ %v x₁ %v x₂ ) ( %pi %d h₀ ( ( %univ P %ls %lp u₀ ) %v x₀ %v x₃ %v x₁ ) ( %"
+   },
+   {
+    "where": "target:228649",
+    "detail": "an mdata payload that is not an annotation",
+    "context": " %pi %i x₂ %v x₀ ( %pi %d h₀ ( ( %univ P %ls %lp u₀ ) %v x₀ %v x₁ %v x₂ ) %colon ( ( %univ P %ls %lp u₀ ) ( ( %univ P %l"
+   },
+   {
+    "where": "target:233534",
+    "detail": "an mdata payload that is not an annotation",
+    "context": " %v x₀ ) ( %pi %c _ ( ( %univ P %lp u₀ ) %v x₀ ) ( %pi %c _ ( ( %univ P %lp u₀ ) %v x₀ %v _ %^ 1 ( ( %univ P %lp u₀ ) %v"
+   },
+   {
+    "where": "target:233535",
+    "detail": "an mdata payload that is not an annotation",
+    "context": "%lp u₂ ) %v x₂ ) ( %pi %c _ ( ( %univ P %lp u₂ %lp u₃ ) %v x₂ %v x₃ ( ( %univ P %lp u₂ ) %v x₂ ( ( %univ P %lp u₂ ) %v x"
+   },
+   {
+    "where": "target:265841",
+    "detail": "an mdata payload that is not an annotation",
+    "context": " %lp u₀ ) %v x₀ ( ( %univ P %lp u₀ ) %v x₀ ( ( %univ P %lp u₀ ) %v x₀ %v _ ) ) ) ) ( %pi %i x₂ ( %sort %ls %lp u₁ ) ( %p"
+   },
+   {
+    "where": "target:426722",
+    "detail": "an mdata payload that is not an annotation",
+    "context": "( %pi %d x₀ ( %sort %ls %lp u₀ ) ( %pi %c _ ( ( %univ P %lp u₀ ) %v x₀ ) %colon ( ( %univ P %lp u₀ ) %= 0 ( "
+   },
+   {
+    "where": "target:444349",
+    "detail": "an mdata payload that is not an annotation",
+    "context": "%ls %lp u₀ ) %v x₀ %v x₅ %v x₂ ) ( %pi %i h₁ ( ( %univ P %ls %lp u₀ ) %v x₀ %v x₆ %v x₃ ) ( %pi %i x₇ ( ( %univ P %lp u₀"
+   },
+   {
+    "where": "target:463092",
+    "detail": "an mdata payload that is not an annotation",
+    "context": "%colon ( ( %univ P %lz %lz ) %= 0 ( ( %univ P %lz %lz ) %= 1 ( %mdata [[[[\"s\",\"_p"
    }
   ],
   "term:local_overflow": [
@@ -615,21 +615,21 @@
    "max": 4746
   },
   "term": {
-   "n": 95079,
-   "p50": 420,
-   "p90": 1665,
-   "p99": 4187,
+   "n": 95870,
+   "p50": 417,
+   "p90": 1659,
+   "p99": 4185,
    "max": 22969
   }
  },
  "inventory_by_class": {
-  "s": 7394,
+  "s": 7399,
   "x": 204,
   "_": 1,
   "l": 65,
   "P": 1,
   "n": 11,
-  "t": 23
+  "t": 24
  },
  "scoped_namespaces_opened": {
   "Function": 56818,
@@ -831,8 +831,8 @@
   "CategoryTheory.CartesianClosed": 10,
   "CategoryTheory.MonoidalCategory.DayFunctor": 10,
   "CategoryTheory.HopfObj": 10,
-  "CategoryTheory.Pseudofunctor.CoGrothendieck": 9,
   "CategoryTheory.BasedFunctor": 9,
+  "CategoryTheory.Pseudofunctor.CoGrothendieck": 9,
   "Quantale": 8,
   "VertexOperator": 7,
   "BitVec": 7,
@@ -843,8 +843,8 @@
   "Mathlib.Tactic.GCongr": 4,
   "HeckeCosetModule": 2,
   "Isocrystal": 2,
-  "NzsNum": 2,
   "SNum": 2,
+  "NzsNum": 2,
   "Vector": 1,
   "CategoryTheory.SimplicialObject.Truncated": 1,
   "nonZeroSMulDivisors": 1

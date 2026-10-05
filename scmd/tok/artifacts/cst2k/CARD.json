@@ -40,9 +40,9 @@
   },
   "served": 550380,
   "served_train": 512989,
-  "refused_train": 2665,
+  "refused_train": 1927,
   "census": {
-   "texts_sha256": "ab589edde40850bee66295dc0e06d2345cdab659429d5b093f4a9260176b3881",
+   "texts_sha256": "7cb3f67cf0d843421bb4808930e2c2328fb254ed30c51b5106d4de394accaded",
    "argv": [
     "tools/measure/cst2k_release.py",
     "census",
@@ -77,7 +77,8 @@
    "case",
    "notation",
    "namespace",
-   "simpset"
+   "simpset",
+   "annotation"
   ],
   "never_words": [
    "auxlocal"
@@ -91,8 +92,9 @@
   ]
  },
  "base": {
-  "n": 1903,
+  "n": 1908,
   "by_class": {
+   "annotation": 4,
    "case": 16,
    "glue": 1,
    "keyword": 7,
@@ -110,7 +112,7 @@
    "space": 1,
    "special": 8,
    "tactic": 255,
-   "term_keyword": 23,
+   "term_keyword": 24,
    "term_marker": 2,
    "token": 816,
    "universe": 107
@@ -118,7 +120,7 @@
  },
  "V_rule": "2048, or 2560 if the base exceeds 1536 rows (plan, Phase 5; pre-registered)",
  "V": 2560,
- "n_merges": 657,
+ "n_merges": 652,
  "specials": [
   "<pad>",
   "<mask>",
@@ -137,5 +139,5 @@
   "max_token_length": 16,
   "pre_tokenizer": "T2L: a name next to a name, and every layout symbol, isolated"
  },
- "tokenizer_id": "b465c051bbd757483c47a0c0621b1f5fd4e5681fafbe6713d03db41fd30c8152"
+ "tokenizer_id": "6bedefb6be1469c0db3cbc38ed4e95dd0f3bdde9837adcc9024d4b0d65e851aa"
 }

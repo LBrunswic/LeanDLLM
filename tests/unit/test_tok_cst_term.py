@@ -18,7 +18,8 @@ from scmd.tok.cst.encode import HOLE_ID, EncodeRefusal, merge_view
 from scmd.tok.cst.fit import BaseRule, Census, base_symbols
 from scmd.tok.cst.symbols import LOCAL, SymbolRefusal
 from scmd.tok.cst.term import (ADJACENT_NUMERALS, LITERAL_UNSUPPORTED, MARKERS, TERM,
-                               TERM_SYMBOL_UNSUPPORTED, census_parts, keys_to_term, symbolise_term)
+                               TERM_SYMBOL_UNSUPPORTED, annotation_keys, census_parts, keys_to_term,
+                               symbolise_term)
 from scmd.tok.cst.tokenizer import SYMBOLS_FILE, TOKENS_FILE, Cst2k, tokenizer_id_of
 
 GLOBAL = ["(", ")", ":", "→", "_", "Type"]
@@ -29,7 +30,11 @@ T1 = ["(", "%pi", "%i", "x₀", "(", "%sort", "%lp", "u₀", ")", "(", "%pi", "%
       "%=", "12", "(", Hole(7), "%v", "x₁", ")", "%^=", "12", ")", ")", ")"]
 T2 = ["%colon", "(", "%pi", "%c", "_", "(", Hole(3), "%v", "x₀", ")", "(", "%proj", Hole(9), "0",
       "(", "%v", "h₀", "%^", "1", ")", ")", ")", "%nat", "1024"]
-STREAMS = [T1, T2]
+NOINDEX = '[[[["s","noindex"]],"bool",true]]'
+# an equation lemma's pattern: an `_inaccessible` annotation, and a `noindex` one
+T3 = ["%colon", "(", "%mdata", '[[[["s","_inaccessible"]],"bool",true]]', "(", Hole(4), "%v", "x₀", ")", ")",
+      "(", "%mdata", NOINDEX, Hole(2), ")"]
+STREAMS = [T1, T2, T3]
 
 
 def _artifact(d: Path, *, merges=None) -> Cst2k:
@@ -106,11 +111,25 @@ def test_a_term_stream_spells_no_constant(tok):
         sym = tok.symbolise_term(stream)
         for k in sym.keys:
             assert k == "P" or k[0] in (TERM, "n", "x") or k in ("s(", "s)", "s_") or \
-                (k[0] == "s" and sym.word_class.get(sym.keys.index(k)) == "universe"), k
+                (k[0] == "s" and sym.word_class.get(sym.keys.index(k)) in ("universe", "annotation")), k
+
+
+def test_an_annotation_payload_is_one_word_of_its_class_and_any_other_payload_refuses():
+    sym = symbolise_term(T3)
+    i = sym.keys.index("s" + NOINDEX)
+    assert sym.word_class[i] == "annotation"
+    assert annotation_keys(NOINDEX) == ("noindex",)
+    for bad in ('[[[["s","_patWithRef"]],"syntax",["ident","Prod",[["s","Prod"]],[]]]]',
+                '[[[["s","a"],["s","b"]],"bool",true]]', '[[[["s","k"]],"nat",3]]', "[]", "not json"):
+        assert annotation_keys(bad) is None
+        with pytest.raises(SymbolRefusal) as e:
+            symbolise_term(["(", "%mdata", bad, Hole(1), ")"])
+        assert e.value.reason == LITERAL_UNSUPPORTED
 
 
 @pytest.mark.parametrize("bad, reason", [
-    (["(", "%mdata", "[[[[\"s\",\"noindex\"]],\"bool\",true]]", Hole(1), ")"], LITERAL_UNSUPPORTED),
+    (["(", "%mdata", "[[[[\"s\",\"_patWithRef\"]],\"syntax\",[\"ident\",\"Prod\",[[\"s\",\"Prod\"]],[]]]]]",
+      Hole(1), ")"], LITERAL_UNSUPPORTED),
     (["%str", "\"Nat.add\""], LITERAL_UNSUPPORTED),
     (["(", "%lam", "%d", "x₆₄", Hole(1), ")"], "local_overflow"),
     (["(", "Nat.add", ")"], TERM_SYMBOL_UNSUPPORTED),          # a constant by name, not a hole
@@ -141,7 +160,7 @@ def test_the_term_family_round_trips_through_merges(tmp_path):
         sym = tok.symbolise_term(t)
         ids, holes = tok.encode(sym)
         assert tok.decode_term(ids, _holes(t)) == t
-        assert len(ids) < len(sym.keys)
+        assert len(ids) < len(sym.keys) or t is T3          # T3 holds none of the three merges
         assert tok.merge_view(sym) == v
 
 

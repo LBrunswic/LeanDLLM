@@ -13,7 +13,8 @@ The base is every symbol the FIT TEXT uses, class by class:
   streams use, a closed class, plus the view's companion markers `%eqn`/`%ctor`, rows by construction;
 - OPEN classes, which name things rather than being Lean's syntax: universe names, named
   arguments' labels, field and alternative labels, goal tags, notation words the table does not
-  hold, namespaces an `open` names, simp-set names, and the render pass's machine locals. D6 makes them "a declared label vocabulary": a word of
+  hold, namespaces an `open` names, simp-set names, the term family's annotation payloads (O1), and the
+  render pass's machine locals. D6 makes them "a declared label vocabulary": a word of
   these classes is a row when at least `word_floor` fit texts use it, and a text using one that is
   not is refused (`undeclared_word`), never spelled. A `where` helper's name (`auxlocal`) is never
   a row: it names a definition the proof itself makes, which only a rename could make canonical.
@@ -38,7 +39,7 @@ from typing import Any, Final, Iterable, Mapping, Sequence
 from scmd.common.schemas import SPECIAL_TOKENS
 from scmd.tok.cst.encode import (CUT_AFTER_KEYS, ISOLATE_KEYS, MAX_TOKEN_LENGTH, NAME_CHAR, Alphabet,
                                  cut_pattern, split_pattern)
-from scmd.tok.cst.term import MARKERS, TERM
+from scmd.tok.cst.term import ANNOTATION, MARKERS, TERM
 from scmd.tok.cst.symbols import (AUXLOCAL, CANONICAL_LOCAL, CASE, GLUE, KEYWORD, LABEL, LAYOUT,
                                   LOCAL, LOCAL_CAP, MAX_LAYOUT, NAMED_ARG, NAMESPACE, NOTATION,
                                   NUMERAL, OPTION, PATTERN, SIMPSET, SPACE, SPECIAL_LOCALS, SYNTAX,
@@ -51,7 +52,8 @@ CLOSED_WORDS: Final[tuple[str, ...]] = (TACTIC, KEYWORD, PATTERN, OPTION)
 #: A simp-set name is open: a name in a simp list that no reference explains is a simp set or a
 #: simproc only by elimination, and the rare ones (`sqrt`, `im_eq_zero` on the 4A release) are the
 #: database's unrecorded references, not simp sets.
-OPEN_WORDS: Final[tuple[str, ...]] = (UNIVERSE, NAMED_ARG, LABEL, CASE, NOTATION, NAMESPACE, SIMPSET)
+OPEN_WORDS: Final[tuple[str, ...]] = (UNIVERSE, NAMED_ARG, LABEL, CASE, NOTATION, NAMESPACE, SIMPSET,
+                                      ANNOTATION)
 NEVER_WORDS: Final[tuple[str, ...]] = (AUXLOCAL,)
 
 

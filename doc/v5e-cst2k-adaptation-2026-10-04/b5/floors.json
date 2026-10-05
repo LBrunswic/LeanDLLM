@@ -17,12 +17,12 @@
   "render:local_overflow": 16,
   "render:literal_unsupported": 118,
   "render:span_misaligned": 1,
-  "term:literal_unsupported": 844,
-  "term:local_overflow": 48
+  "term:local_overflow": 49,
+  "term:literal_unsupported": 52
  },
  "floors": {
   "1": {
-   "base": 5748,
+   "base": 5754,
    "V": 2560,
    "merges": null,
    "refused_texts": {
@@ -56,7 +56,7 @@
    }
   },
   "3": {
-   "base": 5128,
+   "base": 5134,
    "V": 2560,
    "merges": null,
    "refused_texts": {
@@ -104,7 +104,7 @@
    }
   },
   "5": {
-   "base": 2723,
+   "base": 2729,
    "V": 2560,
    "merges": null,
    "refused_texts": {
@@ -153,9 +153,9 @@
    }
   },
   "8": {
-   "base": 2072,
+   "base": 2077,
    "V": 2560,
-   "merges": 488,
+   "merges": 483,
    "refused_texts": {
     "proof.held": 474,
     "proof.none": 20,
@@ -163,7 +163,7 @@
     "render.held": 49,
     "render.train": 5620,
     "term.held": 3,
-    "term.train": 7
+    "term.train": 13
    },
    "refused_by_class": {
     "proof.held.auxlocal": 59,
@@ -200,13 +200,14 @@
     "render.train.notation": 28,
     "render.train.universe": 75,
     "term.held.universe": 3,
+    "term.train.annotation": 6,
     "term.train.universe": 7
    }
   },
   "10": {
-   "base": 1903,
+   "base": 1908,
    "V": 2560,
-   "merges": 657,
+   "merges": 652,
    "refused_texts": {
     "proof.held": 511,
     "proof.none": 20,
@@ -214,7 +215,7 @@
     "render.held": 54,
     "render.train": 6083,
     "term.held": 3,
-    "term.train": 8
+    "term.train": 14
    },
    "refused_by_class": {
     "proof.held.auxlocal": 59,
@@ -251,13 +252,14 @@
     "render.train.notation": 28,
     "render.train.universe": 139,
     "term.held.universe": 3,
+    "term.train.annotation": 6,
     "term.train.universe": 8
    }
   },
   "15": {
-   "base": 1728,
+   "base": 1733,
    "V": 2560,
-   "merges": 832,
+   "merges": 827,
    "refused_texts": {
     "proof.held": 564,
     "proof.none": 20,
@@ -265,7 +267,7 @@
     "render.held": 70,
     "render.train": 6608,
     "term.held": 3,
-    "term.train": 14
+    "term.train": 20
    },
    "refused_by_class": {
     "proof.held.auxlocal": 59,
@@ -302,13 +304,14 @@
     "render.train.notation": 67,
     "render.train.universe": 207,
     "term.held.universe": 3,
+    "term.train.annotation": 6,
     "term.train.universe": 14
    }
   },
   "20": {
-   "base": 1637,
+   "base": 1642,
    "V": 2560,
-   "merges": 923,
+   "merges": 918,
    "refused_texts": {
     "proof.held": 604,
     "proof.none": 22,
@@ -316,7 +319,7 @@
     "render.held": 78,
     "render.train": 6967,
     "term.held": 3,
-    "term.train": 14
+    "term.train": 20
    },
    "refused_by_class": {
     "proof.held.auxlocal": 59,
@@ -354,13 +357,14 @@
     "render.train.notation": 96,
     "render.train.universe": 251,
     "term.held.universe": 3,
+    "term.train.annotation": 6,
     "term.train.universe": 14
    }
   },
   "30": {
-   "base": 1564,
+   "base": 1568,
    "V": 2560,
-   "merges": 996,
+   "merges": 992,
    "refused_texts": {
     "proof.held": 676,
     "proof.none": 22,
@@ -368,7 +372,7 @@
     "render.held": 83,
     "render.train": 7381,
     "term.held": 3,
-    "term.train": 14
+    "term.train": 45
    },
    "refused_by_class": {
     "proof.held.auxlocal": 59,
@@ -406,13 +410,14 @@
     "render.train.notation": 151,
     "render.train.universe": 344,
     "term.held.universe": 3,
+    "term.train.annotation": 31,
     "term.train.universe": 14
    }
   },
   "50": {
-   "base": 1499,
+   "base": 1503,
    "V": 2048,
-   "merges": 549,
+   "merges": 545,
    "refused_texts": {
     "proof.held": 787,
     "proof.none": 23,
@@ -420,7 +425,7 @@
     "render.held": 147,
     "render.train": 8081,
     "term.held": 13,
-    "term.train": 40
+    "term.train": 71
    },
    "refused_by_class": {
     "proof.held.auxlocal": 59,
@@ -458,6 +463,7 @@
     "render.train.notation": 205,
     "render.train.universe": 588,
     "term.held.universe": 13,
+    "term.train.annotation": 31,
     "term.train.universe": 40
    }
   }

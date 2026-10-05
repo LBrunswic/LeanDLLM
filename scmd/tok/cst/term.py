@@ -16,21 +16,24 @@ WHAT EACH TERM SYMBOL BECOMES
 | `x₀…`, `h₀…` (canonical binder names) | `x` + name | local | Article 4's rows, the print family's; an index of 64 or more refuses (`local_overflow`, Q11) |
 | `u₀…` (universe parameters, renamed `uᵢ`) | `s` + name | universe word | the print family's universe class (`su₀` is already one of its words); open, at the word floor |
 | a numeral (a backref label, a `%nat`, a projection index, a de Bruijn rank) | `n` + digit, per digit | numeral | cst2k spells numerals digit by digit; the term grammar never puts two numerals side by side, so a run of digits is one numeral (checked: `adjacent_numerals` refuses) |
-| `%mdata`'s payload, `%str`'s literal | — | refused, `literal_unsupported` | a payload is JSON that can spell a constant (`_patWithRef` carries syntax idents) and a string literal can be a name; prints refuse literals the same way (Q8) |
+| an ANNOTATION payload of `%mdata`: a KVMap whose every entry is `[name, "bool", true/false]` with a one-component name (`[[[["s","noindex"]],"bool",true]]`, `_inaccessible`, `borrowed`, …) | `s` + payload | annotation word | the elaborator's term annotations (Lean's option keys, never a constant); an open class at the word floor, like D6's words |
+| any other `%mdata` payload, `%str`'s literal | — | refused, `literal_unsupported` | such a payload can spell a constant (`_patWithRef` carries syntax idents) and a string literal can be a name; prints refuse literals the same way (Q8) |
 
 Anything else (a constant written by name rather than as a hole, `%n` escapes, which canonical names
 never need) refuses the stream under `term_symbol_unsupported`. Every refusal is a `SymbolRefusal`
 with a reason, so the view counts it as it counts a print's.
 
 A TERM STREAM SPELLS NO CONSTANT. Its rows are keywords, brackets, `_`, canonical binder and universe
-names, and digits; the only names are holes. Literals, the one place a name could be written, are
-refused.
+names, digits and annotation payloads, whose only words are annotation keys (the certification checks
+that no key is a constant's name); the only names are holes. Every other literal, the one place a
+name could be written, is refused.
 
 THE TEXT OF A TERM STREAM is its symbols joined by single spaces (the stand-in's convention, and what
 `term.SExpr.parse` reads after a split on spaces); `decode_term` returns the symbols themselves.
 """
 from __future__ import annotations
 
+import json
 import re
 from typing import Any, Final, Sequence
 
@@ -42,8 +45,11 @@ TERM: Final[str] = "t"
 #: The view's companion markers (`scmd.data.view.build2.EQN`, `CTOR`): rows by construction, since no
 #: fit text holds them before the view that writes them exists.
 MARKERS: Final[tuple[str, ...]] = ("%eqn", "%ctor")
-#: Keywords whose next symbol is a literal payload (refused).
+#: Keywords whose next symbol is a literal payload: `%str`'s is refused, `%mdata`'s is admitted only
+#: as an annotation (`annotation_keys`).
 LITERAL_HEADS: Final[frozenset[str]] = frozenset({"%mdata", "%str"})
+#: The word class of an admitted `%mdata` payload (open, at the word floor: `fit.OPEN_WORDS`).
+ANNOTATION: Final[str] = "annotation"
 BRACKETS: Final[frozenset[str]] = frozenset({"(", ")"})
 HIDDEN: Final[str] = "_"
 
@@ -56,6 +62,28 @@ TERM_REFUSALS: Final[tuple[str, ...]] = (LITERAL_UNSUPPORTED, TERM_SYMBOL_UNSUPP
 _BINDER: Final[re.Pattern[str]] = re.compile(r"[xh][₀₁₂₃₄₅₆₇₈₉]+")
 _UNIV: Final[re.Pattern[str]] = re.compile(r"u[₀₁₂₃₄₅₆₇₈₉]+")
 _NUM: Final[re.Pattern[str]] = re.compile(r"[0-9]+")
+
+
+def annotation_keys(payload: str) -> tuple[str, ...] | None:
+    """The keys of an ANNOTATION payload, or None: the view writes a `%mdata` node's KVMap as JSON
+    (`[[name, type, value], …]`, a name as `[[kind, part], …]`); an annotation is a KVMap whose every
+    entry is a boolean under a one-component string name (`noindex`, `_inaccessible`, `borrowed`)."""
+    try:
+        d = json.loads(payload)
+    except ValueError:
+        return None
+    if not isinstance(d, list) or not d:
+        return None
+    keys = []
+    for e in d:
+        if not (isinstance(e, list) and len(e) == 3 and e[1] == "bool" and isinstance(e[2], bool)):
+            return None
+        nm = e[0]
+        if not (isinstance(nm, list) and len(nm) == 1 and isinstance(nm[0], list) and len(nm[0]) == 2
+                and nm[0][0] == "s" and isinstance(nm[0][1], str)):
+            return None
+        keys.append(nm[0][1])
+    return tuple(keys)
 
 
 def _hole_const(x: Any) -> int | None:
@@ -73,7 +101,15 @@ def symbolise_term(symbols: Sequence[Any]) -> Symbols:
     hole_text: list[str] = []
     word_class: dict[int, str] = {}
     prev_num = False
+    payload_at = -1
     for pos, x in enumerate(symbols):
+        if pos == payload_at:                     # the payload after `%mdata`
+            if not isinstance(x, str) or annotation_keys(x) is None:
+                raise SymbolRefusal(LITERAL_UNSUPPORTED, pos, "an mdata payload that is not an annotation")
+            word_class[len(keys)] = ANNOTATION
+            keys.append(SYNTAX + x)
+            prev_num = False
+            continue
         c = _hole_const(x)
         if c is not None:
             holes.append((len(keys), c))
@@ -83,8 +119,10 @@ def symbolise_term(symbols: Sequence[Any]) -> Symbols:
             continue
         if not isinstance(x, str) or not x:
             raise SymbolRefusal(TERM_SYMBOL_UNSUPPORTED, pos, repr(x)[:40])
-        if x in LITERAL_HEADS:
+        if x == "%str":
             raise SymbolRefusal(LITERAL_UNSUPPORTED, pos, x)
+        if x == "%mdata":
+            payload_at = pos + 1
         num = bool(_NUM.fullmatch(x))
         if num:
             if prev_num:
@@ -147,5 +185,5 @@ def census_parts(sym: Symbols) -> dict[str, list[str]]:
             "T": sorted({k[1:] for k in sym.keys if k[0] == TERM})}
 
 
-__all__ = ["TERM", "MARKERS", "TERM_REFUSALS", "LITERAL_UNSUPPORTED", "TERM_SYMBOL_UNSUPPORTED",
+__all__ = ["ANNOTATION", "annotation_keys", "TERM", "MARKERS", "TERM_REFUSALS", "LITERAL_UNSUPPORTED", "TERM_SYMBOL_UNSUPPORTED",
            "ADJACENT_NUMERALS", "symbolise_term", "keys_to_term", "census_parts"]
