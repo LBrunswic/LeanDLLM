@@ -1,0 +1,3 @@
+12:13:45 oracle: 2000 pinned rows, 1816 decoded (212 byte-identical to the database's text; the rest write a name differently, e.g. fully qualified)
+12:13:45 rowcheck call 1/1: 1816 requests, 1348 modules
+12:32:17 wrote /data/scmd/scratch/v5e/view/v5e-ml-b5-cst2k-encode/oracle.json {"outcomes": {"accepted": 1815, "not_in_view": 184, "rejected": 1}, "v5e.gold_oracle_whole_view_frac": 0.999449}

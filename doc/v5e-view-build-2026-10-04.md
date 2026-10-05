@@ -7,17 +7,16 @@
 (`~/LeanDLLM-v5e/doc/v5e-S43e-draft-2026-10-04.md`, not registered). The v5d builder (`build.py`,
 `source.py`, `encode.py`, `decode.py`, `splits.py`, …) is untouched; v5e is new modules beside it.
 
-**Status.** Everything below runs end to end on the v5e-mathlibonly **Phase B** release, **build 5**
-(`0b031c70…`, `/data/scmd/scratch/v5e/ml/release-b5`), at the `symbols` stage, and nothing here is
-trained on. Build 5 is the release the `[S43e]` figures pin (§3B). There are two builds of it:
-- with the **stand-in** tokenizer, which carries the term family. The `[S43e]` figures are this
-  view's;
-- with **cst2k's base**, whose term entry is still owed (its O1). It measures cst2k's refusals and
-  writes the fit text of the merges (§3B).
+**Status (2026-10-05).** The training view of build 5 is built: `v5e-ml-b5-cst2k-encode`, view
+`851facd3…`, with cst2k FITTED (`tokenizer_id` `e0e67e4c…`, V = 2,560) after its O1 (the term
+family). Its `[S43e]` figures are §3C, and the report is `reports/S43e-M2-*.md`. Two development views
+of build 5 came before it, at the `symbols` stage:
+- the **stand-in**, which carried the term family before cst2k could (§3B; its figures were the
+  `[S43e]` figures until 2026-10-05);
+- **cst2k's base** before O1 (§3B, end), and after it (§3C), whose train streams are cst2k's fit text.
 
 The same code was first measured on the **4A** release (`b0e240dc…`, §3). Those figures are kept
-with their provenance and are not the `[S43e]` figures. What still stands between this view and
-training data is cst2k's O1 and its fit (§4, §7). Build 5's two gaps for the view are in §5.
+with their provenance.
 
 ## 1. What is built
 
@@ -123,6 +122,17 @@ stand-in's base symbols, the cut is counted in the batch's `truncated`:
   line break either. One marker is enough, because a definition's companions are its equations and an
   inductive's are its constructors, never both. Until this was added, a cst2k build served no
   companion at all; the coordinator found it.
+
+- **Added 2026-10-05, for the training view (§3C):**
+  - **H = 1,024, by D1's rule**, in the encode spec. The design's 512 was a placeholder "until set".
+  - **Geometry refusals at the encode stage**: a target over Lt or a proof over Ly cuts the row
+    (counted by family), because the training source refuses such a cut at collate.
+  - **The D7 lists are rebuilt from the training view's own `file` train split.**
+  - **`v5e.shown_definitions_with_equations_frac` takes the signed reading**: over the shown
+    definitions that HAVE lemmas. Those Lean gives none are `v5e.shown_definitions_without_lemmas`.
+  - **The gold oracle's 2,000 rows were drawn from the DATABASE** (seed 20261005) and committed
+    before the training view was built. A row the view does not serve is reported by why.
+  - **`deps_removed`** exists in the assembler for evaluation only (§3C).
 
 ## 3. Measured on the 4A release (superseded for the `[S43e]` keys by §3B)
 
@@ -320,7 +330,7 @@ fallback is accepted or used, the constructors come in declaration order, and a 
 equations exactly when its definition has some. cst2k's base builds the Phase B rows, and its fit
 text goes through `scmd.tok.cst.fit`.
 
-## 3B. Measured on the Phase B release, build 5: the `[S43e]` figures
+## 3B. Measured on the Phase B release, build 5, with the stand-in (the `[S43e]` figures until 2026-10-05; superseded by §3C)
 
 All figures are `[m]`: node1, 2026-10-04, on build 5 (`0b031c70…`), with the stand-in at the
 `symbols` stage. Every step ran at `605b547`, as one pipeline (`doc/v5e-view-build-2026-10-04/b5/`:
@@ -503,6 +513,248 @@ split (`splits --reuse`). Its accounting closes (`identity: true`) [m]:
 This is the state cst2k's O1 changes: a term entry removes the first two rows of the table and the
 universe's term-only slots (§4).
 
+## 3C. The training view: build 5 with cst2k fitted (the `[S43e]` figures)
+
+All figures are `[m]`: node1, 2026-10-05, on build 5 (`0b031c70…`). The two pipelines and their logs
+are in `doc/v5e-view-build-2026-10-04/b5-encode/` (`base_pipeline.sh`, `final_pipeline.sh`,
+`pipeline.log`). Lengths are in FITTED cst2k tokens.
+
+**What changed to get here** (each its own commit, in order):
+1. cst2k gained its term-family entry (O1, `scmd/tok/cst/term.py`). Boolean mdata annotations became
+   words of their own class. The base was re-censused on build 5 with the term streams and the
+   view's split: 1,908 rows, V = 2,560 (`doc/v5e-cst2k-adaptation-2026-10-04.md` §9).
+2. The cst2k-base view of build 5 was rebuilt with the term family: view `c8275a07…`, 180,837 rows
+   (print 144,641, term 36,196), 38 min 57 s. Its train streams at the endpoint load are the fit
+   text: 15,879,042 lines, both families. The merges were fit on it: 652 merges, `tokenizer_id`
+   `e0e67e4c…`, all six cst2k gates PASS (the note's §10).
+3. The encode-stage spec (`config/views/v5e-mathlibonly-b5-cst2k-encode.toml`) adds two settings:
+   - **H = 1,024 by D1's rule.** The base specs' 512 was the design's placeholder. On the stand-in
+     view, examples overflowed at 0.052 with H = 512 and at 0 with H = 1,024.
+   - **Geometry refusals on**, as the training source requires (pipeline note §8.1). A row whose
+     target exceeds Lt = 256 or whose proof exceeds Ly = 384, in fitted tokens, is cut and counted.
+     A slot over Lp is cut at collate and marked, never refused.
+4. The encode-stage view: 1 h 08 min, 8.05 GiB RSS, 259 MiB on disk. Its split is the stand-in
+   view's (`splits --reuse`). Its D7 lists were rebuilt from its own train split.
+
+**The view.** `/data/scmd/scratch/v5e/view/v5e-ml-b5-cst2k-encode`:
+- `view_id` **`851facd33641d7377625af00a67ce6994fd6f1601dbca0ee0cc4b1faa191bcc6`**;
+- `tokenizer_id` **`e0e67e4c7047112ce8df5a546e83afadb7b5ab041bd1a90e9cd1e30f52315b5d`**;
+- V = 2,560, `self_id` 8, H = 1,024, k_max 128, Lt / Ly / Lp = 256 / 384 / 80;
+- companion markers `%eqn` = 1882 and `%ctor` = 1883, one row each.
+
+**Article 7, rows, per family.** The counts close per family and in total (`identity: true`):
+
+| outcome | print | term | total |
+|---|---:|---:|---:|
+| **emitted** | **143,311** | **24,905** | **168,216** |
+| `status:not_written` | 40,739 | 26,598 | 67,337 |
+| `target_over_lt` (geometry, encode stage) | 206 | 11,171 | 11,377 |
+| `tokenizer:undeclared_word` | 2,570 | 624 | 3,194 |
+| `proof_over_ly` (geometry, encode stage) | 1,124 | 120 | 1,244 |
+| `tokenizer:noncanonical_local` | 783 | 156 | 939 |
+| `status:refused` (the kernel-type check) | 498 | 314 | 812 |
+| `tokenizer:unresolved_identifier` | 379 | 59 | 438 |
+| `spelled_outside_reference` (NC-11) | 333 | 17 | 350 |
+| `duplicate` | 69 | 30 | 99 |
+| `tokenizer:unseen_token` | 41 | 8 | 49 |
+| `gold_unencodable` | 23 | 9 | 32 |
+| `tokenizer:literal_unsupported` | 8 | 17 | 25 |
+| `tokenizer:local_overflow` | 0 | 18 | 18 |
+| `target_header_unaligned` | 0 | 15 | 15 |
+| `tokenizer:span_misaligned` | 13 | 0 | 13 |
+| `tokenizer:unseen_local` | 2 | 0 | 2 |
+| `w_over_k_max` | 1 | 0 | 1 |
+| rows | 190,100 | 64,061 | 254,161 |
+
+- Of the 186,012 `ok` rows, 168,216 are emitted (90.4%). The stand-in view emitted 185,547.
+- **The largest cut is the term family's target length:** 11,171 term targets are longer than
+  Lt = 256 fitted tokens (30.9% of the 36,196 that encode). After the cut, term targets are
+  98 / 207 / 250 tokens (q50 / q90 / q99) and print targets 42 / 85 / 153.
+- cst2k's own refusals (`tokenizer:*`) total 4,678 rows. `undeclared_word` (D6's floor) leads; the rest are named
+  in the cst2k note §4 and §9.
+- **Splits** (the stand-in view's, restricted to these rows): `file` holds out 8,711 test rows and
+  `novel_premises` 8,308. **Trainable `n_examples`: 159,505 over `file`, and 152,256 train-side in
+  both splits** (`data.n_examples` for `split = ["file", "novel_premises"]`).
+- **D7 lists**, rebuilt from this view's `file` train split (`config/views/cores/`): `lean_core`
+  holds **156** constants (the 4A list held 171; the model's placeholder is 256) and `top100` holds
+  100. All resolve by name and `decl_uid`.
+
+**The universe and companions.**
+- 141,233 slots: print 0.821, term 0.179. Targets are print 0.852, term 0.148.
+- 24,537 slots have the role `definition`. 23,176 of them carry equations, and 3,401 of 3,410
+  inductives carry constructors (75 constructors cut past 8).
+- 28 companions do not encode. 21 definitions that HAVE lemmas carry none, because their only lemma
+  does not encode:
+  - 13 term statements bind more than 64 `x`s (`local_overflow`, Q11's cap), e.g.
+    `DFinsupp.sigmaCurry.eq_1` and `WriterT.monad.eq_1`;
+  - 5 carry a string literal (`%str`): `eqComm`, `iffComm`, `norm_det`, `Matrix.cons_val`,
+    `ExistsAndEq.existsAndEq`;
+  - 2 carry a `_patWithRef` mdata payload, which spells syntax idents (`Ordinal.veblenWith`,
+    `SSet.stdSimplex.nonDegenerateEquiv'`);
+  - 1 carries an annotation under the word floor (`Nat.maxPowDvdDiv.go`).
+
+**Lengths in fitted tokens, and Lp** (`b5-encode/shape.json`; q50 / q90 / q99 / max):
+
+| stream | q50 / q90 / q99 / max | over its bound |
+|---|---|---:|
+| targets | 46 / 110 / 224 / 256 | 0 over Lt (the build refuses longer ones) |
+| proofs | 13 / 73 / 247 / 384 | 0 over Ly (likewise) |
+| universe slots, handle and own view only | 43 / 116 / 489 / 4,890 | **18.5%** over Lp = 80 (print 10.3%, term 56.4%) |
+| universe slots with companions | 53 / 231 / 949 / 10,327 | **30.8%** over Lp (print 23.7%, term 63.5%); 14.8% over 2·Lp |
+| slots as assembled (2,048 train rows, epoch 5) | arm `none` 45 / 202 / 557 / 5,381 | **27.1%** over Lp; `lean_core` 33.3%, `top100` 30.2% |
+
+- Before the merges, the pipeline's cst2k-base smoke view cut 9.7% of its slots at Lp. That view was
+  print family only and served nearly no companions. After the merges and with both families, 27-33%
+  of assembled slots are cut. The cut falls on the term family's own views and on the companions
+  that follow a slot's own view.
+- Every cut is marked per example (`premise_cut`) and counted (`truncated`). In every arm all batches
+  pass `check_v5e_batch` at the pilot geometry (67 / 67 / 66 batches of 32).
+
+**K and the index tokens** (the audit's 20,000 assembled rows, epoch 0, seed 0):
+- **K mix, arm `none`:** 16: 112; 32: 3,203; 64: 12,007; 128: 4,678 (0.6% / 16.0% / 60.0% / 23.4%).
+  `lean_core`: 11 / 2,580 / 14,366 / 3,043. `top100`: 0 / 789 / 14,512 / 4,699.
+- Per example (q50 / q90 / q99 / max), arm `none`: slots 50 / 75 / 110 / 128, gold 2 / 8 / 23 / 65,
+  distractors 8 / 8 / 23 / 63, context 39 / 64 / 64 / 64. 400 context rows were cut past 128 (D8).
+- **Index overflow:** 0 examples at H = 1,024 in every arm. Over whole streams the shares by H are
+  0.487 / 0.169 / 0.144 / **0.0288** / 0 at 256 / 384 / 400 / **512** / 1,024. Within Lt/Lp they are
+  0.222 / 0.008 / 0.005 / 0 / 0. Distinct constants per example are 252 / 429 / 579 / 913 over whole
+  streams and 191 / 298 / 376 / 507 within Lt/Lp.
+
+### The `[S43e]` keys on the training view
+
+The audit (`cli2 audit --rows 20000`, 4 min 09 s), the probes (`cli2 probes`, 4 min 01 s), the
+kernel-mode oracle (`cli2 oracle`) and cst2k's certification. The emitter is `make s43e-measure`
+(`scmd/report/s43e.py`), and the report is `make report-S43e`.
+
+`make s43e-measure` emits 36 of the 37 required keys. **Four rows FAIL, and `v5e.definitional_share`
+is not emitted**, so the stage is **RED** (the report's own status is in §3C, "The report").
+
+| key | measured | gate | verdict | note |
+|---|---|---|---|---|
+| `v5e.database_id` | `0b031c70…` | the pinned release | PASS | build 5 |
+| `v5e.db_verify_ok` | true | true | PASS | `VALIDATE.json` |
+| `v5e.db_row_check_kernel` | true | true | PASS | |
+| `v5e.db_after_colon_frac` | **0.999946** | 1.0 | **FAIL** | over `ok` and `refused` text rows; the 10 refused `no_split` have none by definition. Over `ok` rows, 1.0 (§6, 11) |
+| `v5e.db_referenced_definitions_with_equations_frac` | 0.999039 | ≥ 0.99 | PASS | 30 of 31,205 missing |
+| `v5e.db_structures_rederived` | true | true | PASS | |
+| `v5e.target_identity_frac` | **1.0** (168,216) | 1.0 | PASS | print byte for byte; term parsed back to `dag/alpha.b16` through `decode_term` |
+| `v5e.slot_identity_frac` | **1.0** (141,233 slots, 169,419 segments: print 120,403, term 49,016) | 1.0 | PASS | companions included |
+| `v5e.write_set_in_base_frac.none` / `.lean_core` / `.top100` | **1.0 / 1.0 / 1.0** | 1.0 | PASS | 20,000 assembled rows per arm; 1.0 also with W re-derived from the database (9,080 rows, 351 modules), and statically on every row |
+| `v5e.cutoff_proof_independent` | true (0 of 20,000 differ) | true | PASS | |
+| `v5e.spelled_names` | 0 | 0 | PASS | every print segment of the universe and the sampled rows' targets and proofs |
+| `v5e.reference_violations` | 0 | 0 | PASS | 9,080 rows; every decoded proof is the database's text with the holes written as written |
+| `v5e.anon_on_shown_constant` | 0 | 0 | PASS | all three arms |
+| `v5e.gold_oracle_whole_view_frac` | **0.999449** (1,815 of 1,816) | 1.0 | **FAIL** | kernel mode; one decoded proof writes `intro _root_.rfl` (below) |
+| `v5e.view_comment_rows` | 0 | 0 | PASS | |
+| `v5e.unk_rows` | 0 | 0 | PASS | |
+| `v5e.shown_definitions_with_equations_frac` | **0.999862** (362,989 of 363,039 shown slots) | 1.0 | **FAIL** | the signed reading; 21 definitions whose only lemma does not encode (§3C, companions) |
+| `v5e.index_overflow_frac` | 0.0 | ≤ 0.001 | PASS | H = 1,024 by D1's rule (0.0288 at 512) |
+| `v5e.surface_probe_auc_folded_max` | **0.5587** (`n_reference_tokens`) | ≤ 0.55 | **FAIL** | default draw F, role × length; combined 0.5871 (below) |
+| `v5e.alpha_dups_within_train` | 0 | 0 | PASS | |
+| `v5e.cross_split_alpha_twins` | 0 | 0 | PASS | |
+| `v5e.novel_premises_auc_deviation` | 0.009282 | ≤ 0.05 | PASS | |
+| `v5e.cst2k_round_trip_frac` | 1.0 | 1.0 | PASS | cst2k note §10 |
+| `v5e.cst2k_unk` | 0 | 0 | PASS | |
+| `v5e.cst2k_spelled_constants` | 0 | 0 | PASS | |
+| `v5e.cst2k_span_alignment_frac` | 0.997988 | ≥ 0.995 | PASS | |
+| `v5e.cst2k_pure_parity` | true | true | PASS | |
+| `v5e.cst2k_fit_text_certified` | true | true | PASS | |
+| `v5e.family_shares` | targets 0.852 / 0.148; slots 0.821 / 0.179 | report | — | |
+| `v5e.out_of_context_indices` | 202 / 353 / 491 / 797 | report | — | q50 / q90 / q99 / max |
+| `v5e.context_rows_by_role` | definition 320,756; class 235,845; structure/inductive 211,200; constructor 7,757; theorem 4,074; other 388; axiom/opaque 7 | report | — | arm `none` |
+| `v5e.definitional_share` | **not emitted** | report | — | needs the database's per-row opaque needs (4C, `OPAQUE.jsonl`), which build 5 lacks |
+| `v5e.retrieval_hard_tier_tell` | 0.6671 | report | — | combined; largest single 0.5810 |
+| `v5e.shown_definitions_without_lemmas` | 596 constants (5,710 shown slots) | report | — | 16 in D4's population (simprocs, `Rat.div`, the empty-match definitions); the rest `rfl`, `_auto` constants, matchers |
+| `v5e.H` | 1,024 | report | — | D1's rule |
+| `v5e.V` | 2,560 | report | — | base 1,908, 652 merges |
+
+**The four failures, their causes, and the fix each would need** (the gate is not moved):
+1. `db_after_colon_frac` is a reading question, not a defect. The fix is a ruling on the
+   population: the rows a view can serve (`ok`), which gives 1.0.
+2. `gold_oracle_whole_view_frac`: one row. `NumberField.Embeddings.pow_eq_one_of_norm_eq_one`
+   writes `intro rfl`. The database records `rfl` there as a denoting reference (a `fun` binder that
+   resolves to a `[match_pattern]` constant is a pattern). `decode2` writes a pointer outside field
+   position as `_root_.rfl`, and Lean then elaborates `intro _root_.rfl` differently (`simp` made no
+   progress later). The fix: write a name bare where it resolves to itself in the declaration's
+   scope, or as the source wrote it in a binder pattern.
+3. `shown_definitions_with_equations_frac`: 21 definitions with lemmas carry none, because the lemma
+   does not encode. 13 exceed Q11's binder cap in the term family; 5 hold a string literal, 2 a
+   `_patWithRef` payload, 1 an annotation under the floor. The fixes: number term binders per scope
+   (§6, 13); for literals, a ruling.
+4. `surface_probe_auc_folded_max`: the tells sit at 0.55-0.56 under every F stratification measured
+   (below). The fixes are maintainer decisions (§6, questions 1 and 12): Prop-typed `def`s as
+   theorems, and density strata on coarser length buckets.
+
+### The tells on the training view
+
+Arm `none`, epoch 99, seed 0, a seeded 20,000 of the `file` split's train rows: 74,434 gold slots
+against 173,373 distractors (the retrieval-hard tier: a seeded 5,000). Each figure is the
+within-example AUC, folded `max(a, 1 − a)` [m]:
+
+| draw | bank_regex | slot_len | n_reference_tokens | n_shown_relations | carries_equations | n_companions | rest_begins_colon | family | role | largest single | combined |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| **F, role × length (the default)** | 0.501 | 0.554 | **0.559** | 0.540 | 0.556 | 0.556 | 0.546 | 0.504 | 0.500 | **0.5587** | 0.5871 |
+| F, + family | 0.504 | 0.553 | 0.556 | 0.539 | 0.557 | 0.556 | 0.547 | 0.500 | 0.500 | 0.5566 | 0.5863 |
+| F, + constant density (`role_len_refs`) | 0.510 | 0.557 | 0.546 | 0.526 | 0.543 | 0.543 | 0.535 | 0.503 | 0.500 | 0.5574 | 0.5703 |
+| U (uniform) | 0.515 | 0.572 | 0.629 | 0.560 | 0.554 | 0.554 | 0.546 | 0.505 | 0.500 | 0.6290 | 0.6540 |
+| H_match (retrieval-hard, reported) | 0.537 | 0.563 | 0.581 | 0.566 | 0.559 | 0.558 | 0.563 | 0.518 | 0.500 | 0.5810 | 0.6671 |
+
+- **The default draw misses the bound: 0.5587 against ≤ 0.55.** Three tells sit near 0.55:
+  - `n_reference_tokens`: gold slots name fewer constants per token than the popularity-matched
+    distractors of their role and length, as on the stand-in views;
+  - `carries_equations` and `n_companions`: `rfl` and the other Prop-typed `def`s have the role
+    `definition` but no lemmas, and they are the gold slots proofs write most (§6, question 12);
+  - `slot_len`: lengths are now fitted tokens, and the term family's slots are long.
+- **On this view the density strata no longer pass.** On the stand-in view they gave 0.5254. Here
+  they give 0.5574, with `slot_len` now the largest: 19,172 nearest-bucket fallbacks, because the
+  density refinement leaves strata too thin in fitted-token lengths.
+- The retrieval-hard tier's tell is 0.6671 combined (largest single probe 0.5810), report-only.
+
+### The gold oracle (kernel mode)
+
+`cli2 oracle` (`scmd/data/view/oracle2.py`, 19 min 04 s wall, 4,514 CPU-s in the workers' slice):
+- **The sample.** 2,000 `ok` rows of the DATABASE, drawn by a keyed hash (seed 20261005) and
+  committed before the training view existed (`tests/fixtures/v5e_gold_oracle_sample.json`, 1,474
+  modules). 1,816 are view rows; 184 are not, cut by the view's own counted refusals, mostly
+  `target_over_lt`.
+- **The path.** Each view row is assembled (arm `none`, load 0) and its proof decoded by `decode2`
+  through the fitted tokenizer: 7,490 names written, from pointers, core tokens and `⟨self⟩`. It is
+  then checked by scmd-bench's rowcheck in KERNEL mode, through `scmd.lean.v5e_verify` (cherry-picked
+  from corpus/v5e-eval): the stored type injected, exact or alpha only, the text guard and the axiom
+  audit.
+- **The pins.** scmd-bench `1ca1aef`, `corpora/v5e-mathlibonly.toml` (sha256 `bc74b25f…`),
+  workspace `/data/scmd/lean/library-v4.33.1/flt` at v4.33.1, Mathlib `db584cd6`.
+- 212 decoded texts are byte-identical to the database's. The rest write a name differently: a
+  pointer is written fully qualified, `_root_.`, outside field position.
+
+**Result: 1,815 of 1,816 accepted, 0.999449.** The one rejection is the `intro _root_.rfl` row
+(the table above, failure 2).
+
+**The first run found a verifier bug.** It accepted 1,780 and rejected 36. In 35 of the 36, Lean
+rejected the AUDIT's own text: `let some n := …` in a module that opens `Finsupp`, `WithTop`, `Part`
+or `OnePoint` is an ambiguous pattern. The audit now writes `.some n` (`7b64239`), and the real
+oracle re-checks it on `Polynomial.C_1`. The first run's outputs are kept as
+`oracle-run1.*` in `/data/scmd/scratch/v5e/view/logs/b5-o1/`. The bug is the evaluation branch's
+too: there it would reject correct model proofs in those modules.
+
+### `deps_removed`, for evaluation
+
+`V5eAssembler(..., ablation="deps_removed", acknowledged=True, strict=False)` builds `[S43f]`'s
+report-only control (`eval.s43f_deps_removed_ratio.<arm>`):
+- **What it does.** It deletes the gold write set from BASE and keeps the slot count. Each gold slot
+  is replaced by a distractor from the same pool, draw and stratum (matched to that gold slot), on
+  an RNG stream of its own, so the load's other distractors and its context draw do not move. A
+  removed gold constant the context would deal back is kept out, and counted.
+- **It cannot reach training.**
+  - It needs the acknowledgement, as v5d's `DepsRemoved` did.
+  - It needs `strict=False`; the training source assembles with `strict=True` (Article 14
+    enforced), and so cannot build it.
+  - `collate_v5e` refuses an ablated example unless `allow_ablation="deps_removed"` names it.
+- **The proof.** The ablated example's gold proof points at slots that no longer exist. Collate
+  therefore serves no proof for it (all pad, mask off), and the control scores the model's own
+  draws.
+- Each guard has a negative control (`tests/unit/test_view_deps_removed2.py`, sabotaged copies).
+
 ## 4. The tokenizer: what the view calls, and what cst2k still owes
 
 cst2k's base stage is merged here (`corpus/v5e` `6c87da4`). The builder takes the tokenizer as a
@@ -523,34 +775,16 @@ so either one can build a view.
 - the holes `encode` returns are W;
 - a base encoding is one id per symbol, so the symbol offsets map tactic spans onto ids.
 
-**What cst2k still owes the view** (none of these is in the view's code):
-1. **A term-family entry (O1).** On build 5, its census is
-   `/data/scmd/scratch/v5e/view/o1-b5/term_streams.jsonl.census.json`: 95,971 streams, 1,429
-   distinct symbols (4A: 78,515 and 684). The streams themselves, with holes as `P`, are in
-   `term_streams.jsonl` beside it. The classes are:
-   - 25 keywords (`%v %lp %univ %^= %^ %= %pi %ls %lmax %lz %d %c %i %sort %lam %colon %nat %s %mdata
-     %limax %let %nd1 %proj %nd0 %str`);
-   - the parentheses;
-   - 404 canonical binder and universe names: `x₀` to `x₃₀₃`, far past cst2k's 64 local rows, and
-     `h₀…`, `_`, `u₀…`;
-   - 891 numerals, 881 of them multi-digit, each written as one symbol (cst2k spells digits). Most
-     are `dag_backref` indices (`%= 388`, `%^= 88`): build 5's generated equation lemmas are large
-     terms that share subterms;
-   - 38 distinct `mdata` payloads (1,269 occurrences) and 69 distinct string literals (86).
-
-   Without O1, a cst2k view also leaves out 93% of D4's equation lemmas, which are term family on
-   build 5 (§3B). The companion marker no longer waits for O1: a width-0 line break opens a companion
-   when the tokenizer has no term entry (§2).
-2. **Offsets per id once merges exist**, so tactic spans map onto a merged stream. `token_ranges`
-   needs `[start, end)` per id; the base gives it per symbol.
-3. **Universe names** (O4). The print family keeps `u_1`, `v` as written, and the term family names
-   them `uᵢ`.
-4. **The fit.** `cli2 fit-text` writes the merge views of a cst2k-base view's train streams (rows
-   train-side in both splits; endpoint load; arm `none`), with the comment check in the sidecar.
-   §3B measures it on build 5. The term family joins the fit text once O1 lands. The sidecar is where
-   `python -m scmd.tok.cst.fit` reads it, and a measure-tier test fits 64 merges through that CLI
-   on a 1,500-row fit text. The fit itself writes `scmd/tok/artifacts/cst2k`, which this branch does
-   not touch, so it is the tokenizer branch's step.
+**What cst2k owed the view, and where each stands (2026-10-05):**
+1. **A term-family entry (O1): done.** `Cst2k.symbolise_term` / `decode_term` / `term_text`
+   (`scmd/tok/cst/term.py`). The view calls it as it called the stand-in's. A cst2k view serves both
+   families, and its companions are opened by the `%eqn`/`%ctor` rows (§3C).
+2. **Offsets per id once merges exist: done.** `Cst2k.id_offsets`: a merged token covers its symbols,
+   and a template's names belong to it. The encode view maps 226,703 tactic spans with 0 unmapped.
+3. **Universe names (O4): open.** The print family keeps `u_1`, `v` as written, and the term family
+   writes `uᵢ`. Both are words of one class at the floor, so no row is lost to it.
+4. **The fit: done.** It ran on the O1 base view's fit text, both families. The committed artifact is
+   fitted, `e0e67e4c…`, V = 2,560 (cst2k note §10).
 
 ## 5. The Phase B database: what build 5 provides, and what it still lacks
 
@@ -580,46 +814,60 @@ What it still lacks, for the view:
 
 ## 6. Open questions for the maintainer
 
-1. **The tell bound under the default draw** (§3 and §3B, "The tells").
-   - On 4A the default F passed `[S43d]`'s single-probe definition at 0.544, but not the combined
-     logistic, at 0.577. On build 5 it fails both: 0.5565 and 0.5876.
-   - F matched on constant density as well (`strata = "role_len_refs"`, a switch of the assembly)
-     passes both: 0.534 and 0.504 on 4A, 0.5254 and 0.5212 on build 5. **Proposed as the default.**
-   - The gate draft does not say which definition it gates.
-2. **H, against what the model reads** (§3, §3B). Overflow is measured two ways: over whole slot
-   streams, which is what assembly injects today, and within Lt/Lp. Drawing π only over the
-   constants inside the collated geometry would make overflow a function of Lp. That is a model-side
-   question.
-   - On build 5, Phase B's equations make the whole streams long: overflow at H = 512 is 5.2%
-     (1.7% on 4A), so D1's rule gives 1,024.
-   - Within Lt/Lp, overflow is 0 from H = 384 up, so 512 holds there.
-3. **Lp, and long slots.** Companions make slots long (§3B, lengths): on build 5, 67.3% of slots
-   exceed Lp = 80 in base symbols (62% on 4A). The options are to cap companions (as constructors
-   are capped at 8), to raise Lp, or to accept the truncation, which is counted.
-4. **`mdata` payloads and string literals in term streams.** They are kept for identity, so a term
-   stream can carry a JSON payload or a string as one symbol. The alternatives are to strip them
-   (losing identity 1.0 on those terms) or to have cst2k tokenize them (O1).
-5. **Universe names in the print family** (`u_1`, `v`). They stay as printed; canonical names are
-   O4 / Phase B.
+Updated 2026-10-05 for the training view (§3C). Where a question was answered or changed, the old
+reading is kept in a sentence.
+
+1. **The tell bound under the default draw** (§3C, "The tells"). On the training view the default F
+   gives **0.5587** (single probe) and 0.5871 (combined), against ≤ 0.55. The density strata, which
+   passed on the stand-in view (0.5254), give 0.5574 here. Their strata are too thin in fitted-token
+   lengths: 19,172 nearest-bucket fallbacks. Two causes can be removed at their source:
+   - `rfl` and the other Prop-typed `def`s are shown as definitions without lemmas (question 12);
+   - gold slots are less dense in constants than distractors of their role and length. Density
+     strata on coarser length buckets are the instrument.
+   Neither is a ruling this branch can make. The gate stays where it was signed.
+2. **H: answered by D1's rule.** The training view takes H = 1,024: 0 overflow, against 0.0288 at
+   512. The rule was applied, not chosen; the 512 of the base specs was the design's placeholder
+   "until set". Drawing π over the collated window instead (0 overflow from 512 up) remains a
+   model-side alternative.
+3. **Lp, and long slots** (§3C, lengths). After the merges, 27-33% of assembled slots exceed Lp = 80
+   fitted tokens: 18.5% of own views (print 10.3%, term 56.4%) and 30.8% with companions. The
+   options stand: cap companions, raise Lp, or accept the cut, which is marked per example.
+4. **mdata payloads and string literals.** Partly answered by cst2k's O1. A boolean annotation is a
+   word (`noindex`, `_inaccessible`, `borrowed`, `noImplicitLambda`). Any other payload and every
+   string literal refuses, because it can spell a name. On the training view that leaves 25 rows,
+   18 slots and 7 equation lemmas (§3C, companions).
+5. **Universe names in the print family** (`u_1`, `v`). They stay as printed, as words of the
+   universe class beside the term family's `uᵢ` (cst2k's O4).
 6. **The K policy.** K is the smallest bucket that holds BASE ∪ context, not a uniform draw (§2).
 7. **Distractors and context per load, not stored** (§2). This was decided here; the design doc
    leaves it implicit.
 8. **`⟨self⟩` is decoded as the target's last name component**, which resolves inside its own
-   body. The oracle should confirm it on the recursive rows. No emitted row's proof names its own
-   target, on 4A or on build 5 (`n_self_holes` 0).
-9. **D4's population against what the view shows** (§3B, companions). The database asks Lean for the
-   equations of the definitions the proof TERMS reference. The view shows the constants the proof
-   TEXT names, so 16 simprocs and `Rat.div` are shown without equations, and
-   `v5e.shown_definitions_with_equations_frac` is 0.9971, not 1.0. The 5 empty-match definitions
-   account for the rest. Either the gate's population leaves out simprocs (and whatever Lean gives
-   no lemma for), or the `eqns` stage also asks about the text's references.
+   body. No emitted row's proof names its own target (`n_self_holes` 0), so the oracle cannot test it.
+9. **D4's population against what the view shows**, now under the signed reading. The equations gate
+   counts the shown definitions that HAVE lemmas: 0.999862 on the training view (§3C, the `[S43e]`
+   keys). The 50 shown slots short of 1.0 are 21 definitions whose only lemma does not encode
+   (questions 13 and 4). `v5e.shown_definitions_without_lemmas` is 596 distinct constants:
+   - 16 are in D4's population: simprocs, `Rat.div`, and the empty-match definitions this view shows;
+   - the rest are `def`s outside it: `rfl`, autoParam `_auto` constants, matchers.
 10. **The 15 term-family targets whose print groups the header differently** (`target_header_unaligned`,
     §5). Accept the cut, or have the database record a DAG node per render span.
 11. **`v5e.db_after_colon_frac` over which rows.** It is 1.0 over `ok` rows. Over `ok` and `refused`
-    rows it is 0.999946, because the 10 rows refused `no_split` have no split by definition.
+    rows it is 0.999946: the 10 rows refused `no_split` have no split by definition. The emitter reads
+    `ok` and `refused` rows, the literal "every text row", so the row is RED. Over the rows a view can
+    serve it would be 1.0.
 12. **A Prop-typed `def` (`rfl`, `HEq.rfl`, `Iff.eq`, …) has the role `definition`** (kind `def`),
-    while its database role is `premise`. On build 5 that is a gold tell in arm `none` (§3B, the
-    tells). The proposal is the role `theorem` for them; it needs a rebuild of the view.
+    while its database role is `premise`. It is a gold tell in arm `none` (`carries_equations`
+    0.556 on the training view). The proposal is the role `theorem` for them; it needs a rebuild.
+13. **The term family's binder cap.** Q11 caps locals at 64 per kind, and a term stream numbers
+    every binder of the statement. 18 targets, 24 slots and 13 equation lemmas exceed it (§3C).
+    Numbering binders per scope (a name need only be unique among the binders in scope) would keep
+    them under the cap with identity intact. It is a change to `term.py` and a rebuild.
+14. **Term targets and Lt.** 11,171 term-family targets (30.9%) are longer than Lt = 256 fitted
+    tokens and are refused at the encode stage, which the training source requires. A larger Lt, or
+    universe instantiations written more compactly, would keep them.
+15. **The fit text's weighting** (cst2k note §10). The endpoint load's slot segments dominate it, so
+    the merges went to term-family slot views, and proofs compress only to 0.86 of base (0.62 on
+    4A's print-only provisional fit). A proof is what the model writes.
 
 ## 7. What the training pipeline reads
 
@@ -648,15 +896,37 @@ and after, and they assemble 2-3 times faster (2.4-3.5 ms to 0.8-2.0 ms an examp
   tokenizer is refused when its `tokenizer_id` is not the shard's. `splits2.restrict` and
   `cli2 splits --reuse` are new.
 
+**What the launch takes from this branch (2026-10-05):**
+
+| what | value |
+|---|---|
+| the view | `/data/scmd/scratch/v5e/view/v5e-ml-b5-cst2k-encode`, its spec `config/views/v5e-mathlibonly-b5-cst2k-encode.toml` |
+| `data.view_id` | `851facd33641d7377625af00a67ce6994fd6f1601dbca0ee0cc4b1faa191bcc6` |
+| the tokenizer | cst2k fitted, `tokenizer_id` `e0e67e4c7047112ce8df5a546e83afadb7b5ab041bd1a90e9cd1e30f52315b5d`, **V = 2,560**, `self_id` 8 |
+| `data.n_examples` | **152,256** for `split = ["file", "novel_premises"]`; 159,505 for `["file"]` |
+| geometry | Lt 256, Ly 384, Lp 80, k_max 128, buckets 16/32/64/128, **H (`index_pool`) = 1,024** |
+| D7 lists | `config/views/cores/`, from this view's `file` train split: `lean_core` **156**, `top100` 100, `none` 0 |
+| id layout per arm | V_out = 2,560 / 2,716 / 2,660 and index_base = 2,688 / 2,844 / 2,788 (`none` / `lean_core` / `top100`); overflow_id = index_base + 1,024 |
+| K mix (arm `none`, the audit's 20,000) | 16: 0.6%, 32: 16.0%, 64: 60.0%, 128: 23.4% |
+
+- **The model configs must move.** The source refuses a mismatch, so none of this passes silently:
+  - `index_pool` 512 → **1,024** (D1's rule, §3C);
+  - the Lean-core tier's `n_core` 256 → **156**;
+  - V stays 2,560.
+- **Collate.** At the encode stage the view refused every target over Lt and every proof over Ly, so
+  collate cuts none. 27-33% of slots are cut at Lp, each marked in `premise_cut` (§3C).
+- **Evaluation.** The eval harness renders a sampled proof with `decode2.decode_proof` through the
+  fitted tokenizer, and checks it with `scmd.lean.v5e_verify` (the oracle path, §3C). The
+  `deps_removed` control is
+  `V5eAssembler(..., ablation="deps_removed", acknowledged=True, strict=False)`, collated with
+  `allow_ablation="deps_removed"`.
+
 **One example per load:**
-1. `shard = Shard2(view)`. The build-5 stand-in view is `/data/scmd/scratch/v5e/view/v5e-ml-b5`,
-   and `splits.json` sits beside it.
-2. `train = splits2.train_rows(json.load(splits.json), shard, ["file"])`. Add `"novel_premises"` for
-   the rows that are train-side in both splits.
+1. `shard = Shard2(view, verify=True)`, the view above, with `splits.json` beside it.
+2. `train = splits2.train_rows(json.load(splits.json), shard, ["file", "novel_premises"])`.
 3. `ids, _ = core.load_arm(arm).resolve(by_name, uid)`. The lists are
-   `config/views/cores/{none,lean_core,top100}.json`, built from build 5's train split: `lean_core`
-   holds 171 constants (the model's placeholder is 256), `top100` holds 100. `by_name` maps a
-   constant's name to its id and `uid` maps an id to its `decl_uid`, both from `shard.consts`.
+   `config/views/cores/{none,lean_core,top100}.json`. `by_name` maps a constant's name to its id and
+   `uid` maps an id to its `decl_uid`, both from `shard.consts`.
 4. Build the assembler:
    ```
    asm = V5eAssembler(shard, Arm(arm, tuple(ids)), vocab_size=man["tokenizer"]["vocab_size"],
@@ -671,21 +941,13 @@ and after, and they assemble 2-3 times faster (2.4-3.5 ms to 0.8-2.0 ms an examp
    context, K, the slot order and π are all drawn per load.
 
 **Batches.** Call `collate_v5e(batch, lt=, ly=, lp=, k=bucket, layout=asm.layout)` on each bucket. It
-raises `BatchContractError` on any breach of the model's contract. `torch_collate_v5e` takes the
-same arguments and returns tensors.
+raises `BatchContractError` on any breach of the model's contract, and on an ablated example unless
+`allow_ablation` names it. `torch_collate_v5e` takes the same arguments and returns tensors.
 
 **The id space is the arm's** (`asm.layout`): `V`, `V_out = V + n_core`, the pointers, then
 `index_base`, then `overflow_id`. So the model's `vocab_size`, `n_core`, `k_max` and `H` must match
 the shard's manifest, the arm's list and the spec.
 
-**What is not training data yet.**
-- The stand-in view is measured, never trained on. Its V is the stand-in's base symbol count (5,416
-  on build 5), not cst2k's 2,560. Its lengths are base symbols, about twice what cst2k's merges will
-  give. At the pilot's geometry it cuts most slots (§3B, lengths).
-- Training data needs cst2k at the `encode` stage: its O1 (the term family), then the fit on this
-  view's fit text, then a rebuild with `Cst2k.load()` (spec `stage = "encode"`). The split must be
-  `--reuse`d from the stand-in view, so that the fit text stays train-only.
-- Without O1, a cst2k view serves the print family only, and so few of D4's companions: 93% of
-  build 5's equation-lemma companions are term family (§3B).
-- Decisions the spec leaves open (§6): the distractor strata (`role_len`, or `role_len_refs`, which
-  passes the combined tell), H (512 or 1,024), and companions against Lp.
+**What is still open for training** (§6): the tell bound (question 1), Lp against long slots (3),
+term targets against Lt (14), and the fit text's weighting (15). None of them blocks a build; each
+changes what the pilot reads.

@@ -1,0 +1,33 @@
+7b64239a7012ff92b1b2b6705b62ef8e853b6827
+ M config/views/cores/lean_core.json
+ M config/views/cores/none.json
+ M config/views/cores/top100.json
+ M doc/v5e-view-build-2026-10-04.md
+ M doc/v5e-view-build-2026-10-04/README.md
+?? doc/v5e-view-build-2026-10-04/b5-encode/audit-encode.log
+?? doc/v5e-view-build-2026-10-04/b5-encode/audit-encode.time
+?? doc/v5e-view-build-2026-10-04/b5-encode/base.fit_text.json
+?? doc/v5e-view-build-2026-10-04/b5-encode/base.head
+?? doc/v5e-view-build-2026-10-04/b5-encode/base.manifest.json
+?? doc/v5e-view-build-2026-10-04/b5-encode/base_pipeline.sh
+?? doc/v5e-view-build-2026-10-04/b5-encode/build-base.log
+?? doc/v5e-view-build-2026-10-04/b5-encode/build-base.time
+?? doc/v5e-view-build-2026-10-04/b5-encode/build-encode.log
+?? doc/v5e-view-build-2026-10-04/b5-encode/build-encode.time
+?? doc/v5e-view-build-2026-10-04/b5-encode/cores-encode.time
+?? doc/v5e-view-build-2026-10-04/b5-encode/encode.audit.json
+?? doc/v5e-view-build-2026-10-04/b5-encode/encode.manifest.json
+?? doc/v5e-view-build-2026-10-04/b5-encode/encode.probes.json
+?? doc/v5e-view-build-2026-10-04/b5-encode/encode.splits.json
+?? doc/v5e-view-build-2026-10-04/b5-encode/final.head
+?? doc/v5e-view-build-2026-10-04/b5-encode/final_pipeline.sh
+?? doc/v5e-view-build-2026-10-04/b5-encode/fit-text.time
+?? doc/v5e-view-build-2026-10-04/b5-encode/fit.time
+?? doc/v5e-view-build-2026-10-04/b5-encode/measure.time
+?? doc/v5e-view-build-2026-10-04/b5-encode/probes-encode.log
+?? doc/v5e-view-build-2026-10-04/b5-encode/probes-encode.time
+?? doc/v5e-view-build-2026-10-04/b5-encode/shape.json
+?? doc/v5e-view-build-2026-10-04/b5-encode/shape.time
+?? doc/v5e-view-build-2026-10-04/b5-encode/splits-base.time
+?? doc/v5e-view-build-2026-10-04/b5-encode/splits-encode.time
+?? doc/v5e-view-build-2026-10-04/b5-encode/term-symbols-base.time

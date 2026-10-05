@@ -4,511 +4,511 @@
  "recipe": "the 100 constants the most train rows' proofs write (row frequency over each train row's write-set W), ties by name",
  "source": {
   "database_id": "0b031c70b0ae2a672cf2dfcaa2d08dba827eb858b5475e24741334b4cddaed0a",
-  "view_id": "9503e695a6ca8b0d5a9f6cb46462a14498df7ec6895d1305287320bc0d1a0ef7",
+  "view_id": "851facd33641d7377625af00a67ce6994fd6f1601dbca0ee0cc4b1faa191bcc6",
   "split": "file",
   "side": "train"
  },
- "n_train_rows": 175828,
+ "n_train_rows": 159505,
  "constants": [
   {
    "name": "rfl",
    "decl_uid": "0910169a6f9372faee6bc54bc15891bc",
-   "rows": 24958
+   "rows": 21641
   },
   {
    "name": "Iff.mpr",
    "decl_uid": "9ace40de36899e45096b24ac5fc55cbe",
-   "rows": 12463
+   "rows": 10648
   },
   {
    "name": "Iff.mp",
    "decl_uid": "206dc0c862eff5e574e04a6c86533dc0",
-   "rows": 10139
+   "rows": 8389
   },
   {
    "name": "Eq.symm",
    "decl_uid": "81f0dd7295383505af1f77f6127e0765",
-   "rows": 5868
+   "rows": 4716
   },
   {
    "name": "And.left",
    "decl_uid": "4f0011cd050c0a93721e86b8a0e9d961",
-   "rows": 4698
+   "rows": 3760
   },
   {
    "name": "And.right",
    "decl_uid": "4b4f650f76bf059d911178359b2dd20b",
-   "rows": 4654
+   "rows": 3685
   },
   {
    "name": "LE.le.trans",
    "decl_uid": "76e6fccecf4fe8532fcde602843002ca",
-   "rows": 2680
-  },
-  {
-   "name": "mul_comm",
-   "decl_uid": "a954a262b39245b7df0b80ebdf34082c",
-   "rows": 2160
-  },
-  {
-   "name": "LT.lt.le",
-   "decl_uid": "152c385177fcf871f743161a83881f23",
-   "rows": 1985
+   "rows": 2172
   },
   {
    "name": "Iff.rfl",
    "decl_uid": "2ea3a1918de1dd80b6f35c3b255a5b52",
-   "rows": 1890
+   "rows": 1837
+  },
+  {
+   "name": "mul_comm",
+   "decl_uid": "a954a262b39245b7df0b80ebdf34082c",
+   "rows": 1687
   },
   {
    "name": "le_antisymm",
    "decl_uid": "b5bf1c9e1dd11550590daf508b1d1671",
-   "rows": 1840
+   "rows": 1549
+  },
+  {
+   "name": "LT.lt.le",
+   "decl_uid": "152c385177fcf871f743161a83881f23",
+   "rows": 1486
   },
   {
    "name": "mul_assoc",
    "decl_uid": "9633d12aaf3b4d0dd197f5e456e59172",
-   "rows": 1792
-  },
-  {
-   "name": "Eq.trans",
-   "decl_uid": "43ad7ff8fc71a827aba7aaef30457b51",
-   "rows": 1556
-  },
-  {
-   "name": "mul_one",
-   "decl_uid": "444e698d4171463095fea48e7c692615",
-   "rows": 1460
-  },
-  {
-   "name": "congr_arg",
-   "decl_uid": "32445298e056e5d41cec33db7b787f90",
-   "rows": 1449
-  },
-  {
-   "name": "Subtype.property",
-   "decl_uid": "2519f68446cb5ebbe00cd0a68dbfacd5",
-   "rows": 1425
+   "rows": 1329
   },
   {
    "name": "Iff.trans",
    "decl_uid": "76d1f908a76e404ee440284e67ffc947",
-   "rows": 1389
+   "rows": 1313
+  },
+  {
+   "name": "Eq.trans",
+   "decl_uid": "43ad7ff8fc71a827aba7aaef30457b51",
+   "rows": 1249
+  },
+  {
+   "name": "congr_arg",
+   "decl_uid": "32445298e056e5d41cec33db7b787f90",
+   "rows": 1175
+  },
+  {
+   "name": "mul_one",
+   "decl_uid": "444e698d4171463095fea48e7c692615",
+   "rows": 1139
   },
   {
    "name": "le_rfl",
    "decl_uid": "c56c81e8ebd008e7e85af6b9e5dddd32",
-   "rows": 1298
-  },
-  {
-   "name": "inferInstance",
-   "decl_uid": "87d014afe4d011a49c31c7bad0e6dd90",
-   "rows": 1294
-  },
-  {
-   "name": "LT.lt.ne'",
-   "decl_uid": "0118380cdca5411de2c8a01f9bfbde0f",
-   "rows": 1287
+   "rows": 1044
   },
   {
    "name": "add_comm",
    "decl_uid": "8ef89119a3d7bf4c9e423b11e9a4a8e3",
-   "rows": 1287
+   "rows": 1041
+  },
+  {
+   "name": "LT.lt.ne'",
+   "decl_uid": "0118380cdca5411de2c8a01f9bfbde0f",
+   "rows": 1003
+  },
+  {
+   "name": "inferInstance",
+   "decl_uid": "87d014afe4d011a49c31c7bad0e6dd90",
+   "rows": 999
+  },
+  {
+   "name": "Subtype.property",
+   "decl_uid": "2519f68446cb5ebbe00cd0a68dbfacd5",
+   "rows": 964
   },
   {
    "name": "one_mul",
    "decl_uid": "6612f37f0801211678317ac22c596f2d",
-   "rows": 1222
-  },
-  {
-   "name": "Subtype.val",
-   "decl_uid": "2f0ef7b5412f126795eb6820eb485bb5",
-   "rows": 1128
-  },
-  {
-   "name": "eq_comm",
-   "decl_uid": "1092c432cd14617557fc15fcafbb1dfb",
-   "rows": 1077
+   "rows": 953
   },
   {
    "name": "eq_or_ne",
    "decl_uid": "09fcd0da18dbb4ebecec826d9c752a77",
-   "rows": 1053
-  },
-  {
-   "name": "Set",
-   "decl_uid": "a4f8d2a05aa1f69647dddb0f9f42937a",
-   "rows": 1030
-  },
-  {
-   "name": "CategoryTheory.Category.assoc",
-   "decl_uid": "b402eb4546a8ef6ed75edf0d8f049b7b",
-   "rows": 1008
-  },
-  {
-   "name": "Algebra.algebraMap",
-   "decl_uid": "1b25269ff59c7f52b13121b865ba5202",
-   "rows": 995
+   "rows": 899
   },
   {
    "name": "Iff.symm",
    "decl_uid": "607739065504cbefe2a281d5fa65fc21",
-   "rows": 967
+   "rows": 889
   },
   {
-   "name": "Ne.symm",
-   "decl_uid": "550157af1d9b3011b1d6bc6a7f47b07e",
-   "rows": 950
-  },
-  {
-   "name": "Function.comp_apply",
-   "decl_uid": "0edfcc20e4ccf05ca70897ccbc0663fd",
-   "rows": 915
-  },
-  {
-   "name": "le_trans",
-   "decl_uid": "84460aa90e93bc9592e30d0cd2ac9761",
+   "name": "eq_comm",
+   "decl_uid": "1092c432cd14617557fc15fcafbb1dfb",
    "rows": 885
-  },
-  {
-   "name": "smul_eq_mul",
-   "decl_uid": "83f4ba49d0f966283ebc26f25afe867f",
-   "rows": 861
-  },
-  {
-   "name": "id",
-   "decl_uid": "da1cda23d8da03fd19b750df614a6c4d",
-   "rows": 830
-  },
-  {
-   "name": "Equiv.symm",
-   "decl_uid": "89992fd77095aaa08d488213951b1976",
-   "rows": 824
-  },
-  {
-   "name": "Or.inl",
-   "decl_uid": "144a16658454ad007ac8ef0862e7053a",
-   "rows": 822
   },
   {
    "name": "funext",
    "decl_uid": "4462a31d43c57c7df6f044bea76531ca",
-   "rows": 818
+   "rows": 720
+  },
+  {
+   "name": "Ne.symm",
+   "decl_uid": "550157af1d9b3011b1d6bc6a7f47b07e",
+   "rows": 707
+  },
+  {
+   "name": "Subtype.val",
+   "decl_uid": "2f0ef7b5412f126795eb6820eb485bb5",
+   "rows": 696
+  },
+  {
+   "name": "le_trans",
+   "decl_uid": "84460aa90e93bc9592e30d0cd2ac9761",
+   "rows": 692
+  },
+  {
+   "name": "Algebra.algebraMap",
+   "decl_uid": "1b25269ff59c7f52b13121b865ba5202",
+   "rows": 687
+  },
+  {
+   "name": "id",
+   "decl_uid": "da1cda23d8da03fd19b750df614a6c4d",
+   "rows": 683
   },
   {
    "name": "sub_eq_add_neg",
    "decl_uid": "d6147c4ac6aa81874050ef98d2848565",
-   "rows": 811
+   "rows": 683
+  },
+  {
+   "name": "CategoryTheory.Category.assoc",
+   "decl_uid": "b402eb4546a8ef6ed75edf0d8f049b7b",
+   "rows": 675
+  },
+  {
+   "name": "Or.inl",
+   "decl_uid": "144a16658454ad007ac8ef0862e7053a",
+   "rows": 664
+  },
+  {
+   "name": "Set",
+   "decl_uid": "a4f8d2a05aa1f69647dddb0f9f42937a",
+   "rows": 650
+  },
+  {
+   "name": "Equiv.symm",
+   "decl_uid": "89992fd77095aaa08d488213951b1976",
+   "rows": 648
+  },
+  {
+   "name": "Function.comp_apply",
+   "decl_uid": "0edfcc20e4ccf05ca70897ccbc0663fd",
+   "rows": 645
+  },
+  {
+   "name": "smul_eq_mul",
+   "decl_uid": "83f4ba49d0f966283ebc26f25afe867f",
+   "rows": 638
   },
   {
    "name": "Or.inr",
    "decl_uid": "cd67ed7903e886f835a3607c9cce0902",
-   "rows": 786
+   "rows": 627
   },
   {
    "name": "LT.lt.ne",
    "decl_uid": "a08f58f3335d54fbc056db4ff3f6404f",
-   "rows": 777
-  },
-  {
-   "name": "map_mul",
-   "decl_uid": "7430c75936cdda5bab7da083e3a0041f",
-   "rows": 767
-  },
-  {
-   "name": "Prod.fst",
-   "decl_uid": "4c8c9e70c7a2dfc43e93127650dc5cde",
-   "rows": 760
-  },
-  {
-   "name": "zero_add",
-   "decl_uid": "b99bb95dfc718155d709f12237e11935",
-   "rows": 756
-  },
-  {
-   "name": "add_zero",
-   "decl_uid": "85d2436e2b424dab413d6c520e6e2328",
-   "rows": 746
-  },
-  {
-   "name": "MulZeroClass.mul_zero",
-   "decl_uid": "a73ce25fe240369bd73916ffa3f2775d",
-   "rows": 745
-  },
-  {
-   "name": "Prod.snd",
-   "decl_uid": "ca4924d32e93a25e9c835e98487af86a",
-   "rows": 720
-  },
-  {
-   "name": "LE.le.trans_lt",
-   "decl_uid": "0ba4759456d1ce117eb9344bbfe0f9c3",
-   "rows": 714
-  },
-  {
-   "name": "ne_eq",
-   "decl_uid": "b35d28da8fcd88a23b74c6b1075ee280",
-   "rows": 673
-  },
-  {
-   "name": "Set.range",
-   "decl_uid": "7dec293f0aa3fffe7cd9467f35ea8d0d",
-   "rows": 669
-  },
-  {
-   "name": "map_zero",
-   "decl_uid": "558e1789aa01047a4fbc8cd3616f2c6e",
-   "rows": 665
-  },
-  {
-   "name": "CategoryTheory.Functor.map",
-   "decl_uid": "bafd04022235c9cf678e9dfd5d67aa62",
-   "rows": 660
+   "rows": 619
   },
   {
    "name": "Function.Injective.eq_iff",
    "decl_uid": "70859136b83fd3b3ebcbc04f5e7aa1da",
-   "rows": 659
+   "rows": 580
   },
   {
-   "name": "Set.mem_ofPred_eq",
-   "decl_uid": "36b55a06bb0c9aec94aba686b4f4e602",
-   "rows": 655
-  },
-  {
-   "name": "Set.univ",
-   "decl_uid": "af8b81da5aea8487ae688a0134d60ad6",
-   "rows": 652
-  },
-  {
-   "name": "LT.lt.trans_le",
-   "decl_uid": "32ffbd8d5b74f223f30388d83b0cb724",
-   "rows": 635
+   "name": "zero_add",
+   "decl_uid": "b99bb95dfc718155d709f12237e11935",
+   "rows": 574
   },
   {
    "name": "div_eq_mul_inv",
    "decl_uid": "6d0018e6815f28bf2a06566ef0df010c",
-   "rows": 630
+   "rows": 564
   },
   {
-   "name": "MulZeroClass.zero_mul",
-   "decl_uid": "1f097beb7dc795054298551beb79ea2c",
-   "rows": 625
+   "name": "add_zero",
+   "decl_uid": "85d2436e2b424dab413d6c520e6e2328",
+   "rows": 558
   },
   {
-   "name": "CategoryTheory.Iso.hom",
-   "decl_uid": "2b8901d056f3799b603ed6f570646303",
-   "rows": 620
+   "name": "MulZeroClass.mul_zero",
+   "decl_uid": "a73ce25fe240369bd73916ffa3f2775d",
+   "rows": 551
+  },
+  {
+   "name": "LE.le.trans_lt",
+   "decl_uid": "0ba4759456d1ce117eb9344bbfe0f9c3",
+   "rows": 537
+  },
+  {
+   "name": "map_mul",
+   "decl_uid": "7430c75936cdda5bab7da083e3a0041f",
+   "rows": 525
   },
   {
    "name": "mt",
    "decl_uid": "1eb6f675a1012961bbd11232afedcd00",
-   "rows": 612
+   "rows": 521
   },
   {
-   "name": "False.elim",
-   "decl_uid": "595d1d558c246e543482ac2788f3ad67",
-   "rows": 609
+   "name": "Prod.fst",
+   "decl_uid": "4c8c9e70c7a2dfc43e93127650dc5cde",
+   "rows": 519
   },
   {
-   "name": "Function.comp_def",
-   "decl_uid": "22c7370ee89d22e6ac3389bfc0be9662",
-   "rows": 605
+   "name": "Set.univ",
+   "decl_uid": "af8b81da5aea8487ae688a0134d60ad6",
+   "rows": 514
   },
   {
    "name": "Filter.Eventually.mono",
    "decl_uid": "a896d0368596115a0e0f1708583ce138",
-   "rows": 596
+   "rows": 511
   },
   {
-   "name": "one_smul",
-   "decl_uid": "41e50912ca378b8a2f55f48ce80e2e4c",
-   "rows": 566
+   "name": "Function.comp_def",
+   "decl_uid": "22c7370ee89d22e6ac3389bfc0be9662",
+   "rows": 507
   },
   {
-   "name": "Fin",
-   "decl_uid": "64ce6af3ccc6679be40f7f3b339725d4",
-   "rows": 564
+   "name": "LT.lt.trans_le",
+   "decl_uid": "32ffbd8d5b74f223f30388d83b0cb724",
+   "rows": 499
   },
   {
-   "name": "CategoryTheory.Functor.map_comp",
-   "decl_uid": "db87f99acded08fbcebaa521e2c9ac6f",
-   "rows": 562
+   "name": "ne_eq",
+   "decl_uid": "b35d28da8fcd88a23b74c6b1075ee280",
+   "rows": 496
+  },
+  {
+   "name": "False.elim",
+   "decl_uid": "595d1d558c246e543482ac2788f3ad67",
+   "rows": 486
+  },
+  {
+   "name": "map_zero",
+   "decl_uid": "558e1789aa01047a4fbc8cd3616f2c6e",
+   "rows": 478
+  },
+  {
+   "name": "MulZeroClass.zero_mul",
+   "decl_uid": "1f097beb7dc795054298551beb79ea2c",
+   "rows": 476
+  },
+  {
+   "name": "Prod.snd",
+   "decl_uid": "ca4924d32e93a25e9c835e98487af86a",
+   "rows": 476
+  },
+  {
+   "name": "Set.mem_ofPred_eq",
+   "decl_uid": "36b55a06bb0c9aec94aba686b4f4e602",
+   "rows": 459
+  },
+  {
+   "name": "Set.range",
+   "decl_uid": "7dec293f0aa3fffe7cd9467f35ea8d0d",
+   "rows": 458
   },
   {
    "name": "Exists.choose_spec",
    "decl_uid": "52f772f290fc71f33c7385d113ac602b",
-   "rows": 559
+   "rows": 448
   },
   {
    "name": "zero_lt_one",
    "decl_uid": "775f5e9ffa50f6a5323f14ec8bc72d35",
-   "rows": 559
-  },
-  {
-   "name": "CategoryTheory.Functor.obj",
-   "decl_uid": "ab4de1a30a2ae1993dcd537caf828def",
-   "rows": 555
-  },
-  {
-   "name": "le_of_lt",
-   "decl_uid": "db6f34162df9280c5fa27d3a03974076",
-   "rows": 542
-  },
-  {
-   "name": "sub_eq_zero",
-   "decl_uid": "c2760cacdcc10d9b579a0701563a99d7",
-   "rows": 542
-  },
-  {
-   "name": "CategoryTheory.Category.comp_id",
-   "decl_uid": "b3eaaaafd8fcacfea2775540d5ffdee3",
-   "rows": 540
-  },
-  {
-   "name": "add_assoc",
-   "decl_uid": "ceaf6c8a0f3f5032416fa704335a2db9",
-   "rows": 539
+   "rows": 445
   },
   {
    "name": "Eq.le",
    "decl_uid": "9c4d0841f663a6f4c535c9ca97e44608",
-   "rows": 534
+   "rows": 443
   },
   {
-   "name": "Filter.Tendsto",
-   "decl_uid": "28e2693518763608633f69bb3d7a3587",
-   "rows": 523
-  },
-  {
-   "name": "one_ne_zero",
-   "decl_uid": "11d42dfcf931c1a090219647bc19b741",
-   "rows": 508
-  },
-  {
-   "name": "Filter.Tendsto.comp",
-   "decl_uid": "e7ef5cc82f0b65c39143b72012c6624c",
-   "rows": 507
-  },
-  {
-   "name": "Ne",
-   "decl_uid": "d3dfe34c0016263b6d264afc1ce6e1ea",
-   "rows": 502
-  },
-  {
-   "name": "CategoryTheory.Iso.inv",
-   "decl_uid": "027c515ab467185b8626a731df53171e",
-   "rows": 495
-  },
-  {
-   "name": "Subsingleton.elim",
-   "decl_uid": "c5fb3363fb348aeea03f82d8fcd08d72",
-   "rows": 490
-  },
-  {
-   "name": "map_add",
-   "decl_uid": "8f1a95f95fd8bdb6c0c55c7588b21526",
-   "rows": 488
-  },
-  {
-   "name": "Set.mem_univ",
-   "decl_uid": "c362f0ca5793f84013aefeb21db1108a",
-   "rows": 479
-  },
-  {
-   "name": "Filter.Eventually.of_forall",
-   "decl_uid": "57476ca538c4e528d17820430d718b74",
-   "rows": 475
-  },
-  {
-   "name": "CategoryTheory.Iso.symm",
-   "decl_uid": "38bf801a22faac9f6af4945a7cf967a7",
-   "rows": 469
-  },
-  {
-   "name": "if_neg",
-   "decl_uid": "25cfd47452d7ee4a371af8057ddc7666",
-   "rows": 466
+   "name": "one_smul",
+   "decl_uid": "41e50912ca378b8a2f55f48ce80e2e4c",
+   "rows": 435
   },
   {
    "name": "LE.le.antisymm",
    "decl_uid": "dc1324d59a5f5843718f74bdcc7202af",
-   "rows": 462
+   "rows": 429
   },
   {
-   "name": "pow_succ",
-   "decl_uid": "921d2657d73d094059e4b6b612647e0e",
-   "rows": 452
-  },
-  {
-   "name": "Filter.atTop",
-   "decl_uid": "e097069fb86cd805055733f067c02fed",
-   "rows": 446
-  },
-  {
-   "name": "mul_add",
-   "decl_uid": "78a68fcc023df3ce0319cb4023f3d470",
-   "rows": 441
-  },
-  {
-   "name": "norm_nonneg",
-   "decl_uid": "f84214a12afcb49824788f6cc09ab72f",
-   "rows": 439
-  },
-  {
-   "name": "IsOpen.mem_nhds",
-   "decl_uid": "6ab41704a79f867d2d60b0c99cab9643",
-   "rows": 434
-  },
-  {
-   "name": "if_pos",
-   "decl_uid": "ce5b31cd7ff102ce46bfd276a9a3c1ab",
-   "rows": 434
-  },
-  {
-   "name": "Subtype.prop",
-   "decl_uid": "1db73fe7409f67005c3a5ea7df1540ea",
-   "rows": 427
-  },
-  {
-   "name": "CategoryTheory.Category.id_comp",
-   "decl_uid": "0e2780c741f8c2bf8bcee06423f9ca3b",
-   "rows": 421
-  },
-  {
-   "name": "true_and",
-   "decl_uid": "9372157c7ca78d85997d0320fa8ddab3",
+   "name": "Subsingleton.elim",
+   "decl_uid": "c5fb3363fb348aeea03f82d8fcd08d72",
    "rows": 420
   },
   {
-   "name": "Subtype.ext",
-   "decl_uid": "7c75b969a90511e4afd33f349c797433",
-   "rows": 416
+   "name": "le_of_lt",
+   "decl_uid": "db6f34162df9280c5fa27d3a03974076",
+   "rows": 418
+  },
+  {
+   "name": "one_ne_zero",
+   "decl_uid": "11d42dfcf931c1a090219647bc19b741",
+   "rows": 418
+  },
+  {
+   "name": "Ne",
+   "decl_uid": "d3dfe34c0016263b6d264afc1ce6e1ea",
+   "rows": 410
   },
   {
    "name": "Set.ext",
    "decl_uid": "9a316bf97415038e1694134cb09e8688",
-   "rows": 414
+   "rows": 404
   },
   {
-   "name": "Nonempty",
-   "decl_uid": "57c48e332e46c647e2ebbe451dd3f764",
-   "rows": 413
+   "name": "Filter.Tendsto.comp",
+   "decl_uid": "e7ef5cc82f0b65c39143b72012c6624c",
+   "rows": 399
+  },
+  {
+   "name": "CategoryTheory.Category.comp_id",
+   "decl_uid": "b3eaaaafd8fcacfea2775540d5ffdee3",
+   "rows": 398
+  },
+  {
+   "name": "add_assoc",
+   "decl_uid": "ceaf6c8a0f3f5032416fa704335a2db9",
+   "rows": 387
+  },
+  {
+   "name": "CategoryTheory.Iso.hom",
+   "decl_uid": "2b8901d056f3799b603ed6f570646303",
+   "rows": 382
+  },
+  {
+   "name": "sub_eq_zero",
+   "decl_uid": "c2760cacdcc10d9b579a0701563a99d7",
+   "rows": 381
+  },
+  {
+   "name": "Set.mem_univ",
+   "decl_uid": "c362f0ca5793f84013aefeb21db1108a",
+   "rows": 374
+  },
+  {
+   "name": "CategoryTheory.Iso.symm",
+   "decl_uid": "38bf801a22faac9f6af4945a7cf967a7",
+   "rows": 373
+  },
+  {
+   "name": "CategoryTheory.Functor.map",
+   "decl_uid": "bafd04022235c9cf678e9dfd5d67aa62",
+   "rows": 372
+  },
+  {
+   "name": "Filter.Eventually.of_forall",
+   "decl_uid": "57476ca538c4e528d17820430d718b74",
+   "rows": 372
+  },
+  {
+   "name": "if_neg",
+   "decl_uid": "25cfd47452d7ee4a371af8057ddc7666",
+   "rows": 365
+  },
+  {
+   "name": "Iff.not",
+   "decl_uid": "0f93a5381e5b6de3e47179fed85b3828",
+   "rows": 362
+  },
+  {
+   "name": "Fin",
+   "decl_uid": "64ce6af3ccc6679be40f7f3b339725d4",
+   "rows": 359
+  },
+  {
+   "name": "Filter.Tendsto",
+   "decl_uid": "28e2693518763608633f69bb3d7a3587",
+   "rows": 346
+  },
+  {
+   "name": "if_pos",
+   "decl_uid": "ce5b31cd7ff102ce46bfd276a9a3c1ab",
+   "rows": 344
+  },
+  {
+   "name": "Or.elim",
+   "decl_uid": "805d7bcd0d03869bfec39a53df4beca6",
+   "rows": 338
+  },
+  {
+   "name": "map_add",
+   "decl_uid": "8f1a95f95fd8bdb6c0c55c7588b21526",
+   "rows": 331
+  },
+  {
+   "name": "CategoryTheory.Functor.map_comp",
+   "decl_uid": "db87f99acded08fbcebaa521e2c9ac6f",
+   "rows": 330
+  },
+  {
+   "name": "dif_pos",
+   "decl_uid": "6a4ccfeeb40ae5cb3f7f59b8ea12d416",
+   "rows": 329
+  },
+  {
+   "name": "IsOpen.mem_nhds",
+   "decl_uid": "6ab41704a79f867d2d60b0c99cab9643",
+   "rows": 327
+  },
+  {
+   "name": "CategoryTheory.Functor.obj",
+   "decl_uid": "ab4de1a30a2ae1993dcd537caf828def",
+   "rows": 326
+  },
+  {
+   "name": "mul_add",
+   "decl_uid": "78a68fcc023df3ce0319cb4023f3d470",
+   "rows": 324
+  },
+  {
+   "name": "Subtype.ext",
+   "decl_uid": "7c75b969a90511e4afd33f349c797433",
+   "rows": 321
+  },
+  {
+   "name": "CategoryTheory.Category.id_comp",
+   "decl_uid": "0e2780c741f8c2bf8bcee06423f9ca3b",
+   "rows": 317
+  },
+  {
+   "name": "norm_nonneg",
+   "decl_uid": "f84214a12afcb49824788f6cc09ab72f",
+   "rows": 317
+  },
+  {
+   "name": "CategoryTheory.Iso.inv",
+   "decl_uid": "027c515ab467185b8626a731df53171e",
+   "rows": 315
   },
   {
    "name": "CategoryTheory.cancel_mono",
    "decl_uid": "118559667f2b930dbb337ae0ec915608",
-   "rows": 408
+   "rows": 315
   },
   {
-   "name": "SetLike.mem_coe",
-   "decl_uid": "129a7dabd23a746de9901237d8145b1b",
-   "rows": 404
+   "name": "true_and",
+   "decl_uid": "9372157c7ca78d85997d0320fa8ddab3",
+   "rows": 314
   },
   {
-   "name": "CategoryTheory.NatTrans.app",
-   "decl_uid": "7bc401b7ef5efdbc80b02c413998210e",
-   "rows": 403
+   "name": "Filter.EventuallyEq.symm",
+   "decl_uid": "85057a2c5dcbac8f8d81f9b0c2ffd1b1",
+   "rows": 310
+  },
+  {
+   "name": "Equiv.injective",
+   "decl_uid": "9d363c63226bc513a79ff07391bb65ab",
+   "rows": 309
+  },
+  {
+   "name": "SetLike.coe_injective",
+   "decl_uid": "9c1287b8e41936b832335a88e8d07811",
+   "rows": 309
   }
  ]
 }

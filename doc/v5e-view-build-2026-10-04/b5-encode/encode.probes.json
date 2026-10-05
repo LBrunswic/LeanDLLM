@@ -1,0 +1,296 @@
+{
+ "arm": "none",
+ "draws": {
+  "F": {
+   "draw": "F",
+   "fallbacks": {
+    "F:nearest_bucket": 116,
+    "F:universe": 24
+   },
+   "max_folded": 0.5871,
+   "max_folded_s43d_four_and_equations": 0.5587,
+   "n_examples": 20000,
+   "n_gold": 74434,
+   "n_rows": 20000,
+   "n_slots": 247807,
+   "probes": {
+    "bank_regex": {
+     "auc_within": 0.4986,
+     "folded": 0.5014
+    },
+    "carries_equations": {
+     "auc_within": 0.4438,
+     "folded": 0.5562
+    },
+    "combined": {
+     "auc_within": 0.5871,
+     "folded": 0.5871
+    },
+    "family": {
+     "auc_within": 0.4959,
+     "folded": 0.5041
+    },
+    "n_companions": {
+     "auc_within": 0.4441,
+     "folded": 0.5559
+    },
+    "n_reference_tokens": {
+     "auc_within": 0.4413,
+     "folded": 0.5587
+    },
+    "n_shown_relations": {
+     "auc_within": 0.5397,
+     "folded": 0.5397
+    },
+    "rest_begins_colon": {
+     "auc_within": 0.4538,
+     "folded": 0.5462
+    },
+    "role": {
+     "auc_within": 0.5001,
+     "folded": 0.5001
+    },
+    "slot_len": {
+     "auc_within": 0.4458,
+     "folded": 0.5542
+    }
+   },
+   "strata": "role_len"
+  },
+  "F+family": {
+   "draw": "F",
+   "fallbacks": {
+    "F:nearest_bucket": 133,
+    "F:universe": 24
+   },
+   "max_folded": 0.5863,
+   "max_folded_s43d_four_and_equations": 0.5566,
+   "n_examples": 20000,
+   "n_gold": 74434,
+   "n_rows": 20000,
+   "n_slots": 247807,
+   "probes": {
+    "bank_regex": {
+     "auc_within": 0.4959,
+     "folded": 0.5041
+    },
+    "carries_equations": {
+     "auc_within": 0.4434,
+     "folded": 0.5566
+    },
+    "combined": {
+     "auc_within": 0.5863,
+     "folded": 0.5863
+    },
+    "family": {
+     "auc_within": 0.5003,
+     "folded": 0.5003
+    },
+    "n_companions": {
+     "auc_within": 0.4437,
+     "folded": 0.5563
+    },
+    "n_reference_tokens": {
+     "auc_within": 0.4438,
+     "folded": 0.5562
+    },
+    "n_shown_relations": {
+     "auc_within": 0.5391,
+     "folded": 0.5391
+    },
+    "rest_begins_colon": {
+     "auc_within": 0.4535,
+     "folded": 0.5465
+    },
+    "role": {
+     "auc_within": 0.5001,
+     "folded": 0.5001
+    },
+    "slot_len": {
+     "auc_within": 0.4474,
+     "folded": 0.5526
+    }
+   },
+   "strata": "role_family_len"
+  },
+  "F+refs": {
+   "draw": "F",
+   "fallbacks": {
+    "F:nearest_bucket": 19172,
+    "F:role": 12,
+    "F:universe": 24
+   },
+   "max_folded": 0.5703,
+   "max_folded_s43d_four_and_equations": 0.5574,
+   "n_examples": 20000,
+   "n_gold": 74434,
+   "n_rows": 20000,
+   "n_slots": 247807,
+   "probes": {
+    "bank_regex": {
+     "auc_within": 0.4903,
+     "folded": 0.5097
+    },
+    "carries_equations": {
+     "auc_within": 0.4573,
+     "folded": 0.5427
+    },
+    "combined": {
+     "auc_within": 0.5703,
+     "folded": 0.5703
+    },
+    "family": {
+     "auc_within": 0.4973,
+     "folded": 0.5027
+    },
+    "n_companions": {
+     "auc_within": 0.4575,
+     "folded": 0.5425
+    },
+    "n_reference_tokens": {
+     "auc_within": 0.4544,
+     "folded": 0.5456
+    },
+    "n_shown_relations": {
+     "auc_within": 0.526,
+     "folded": 0.526
+    },
+    "rest_begins_colon": {
+     "auc_within": 0.465,
+     "folded": 0.535
+    },
+    "role": {
+     "auc_within": 0.5001,
+     "folded": 0.5001
+    },
+    "slot_len": {
+     "auc_within": 0.4426,
+     "folded": 0.5574
+    }
+   },
+   "strata": "role_len_refs"
+  },
+  "H_match": {
+   "draw": "H_match",
+   "fallbacks": {
+    "H:nearest_bucket": 27,
+    "H:universe": 5
+   },
+   "max_folded": 0.6671,
+   "max_folded_s43d_four_and_equations": 0.581,
+   "n_examples": 5000,
+   "n_gold": 18796,
+   "n_rows": 5000,
+   "n_slots": 62269,
+   "probes": {
+    "bank_regex": {
+     "auc_within": 0.537,
+     "folded": 0.537
+    },
+    "carries_equations": {
+     "auc_within": 0.4408,
+     "folded": 0.5592
+    },
+    "combined": {
+     "auc_within": 0.6671,
+     "folded": 0.6671
+    },
+    "family": {
+     "auc_within": 0.5177,
+     "folded": 0.5177
+    },
+    "n_companions": {
+     "auc_within": 0.4416,
+     "folded": 0.5584
+    },
+    "n_reference_tokens": {
+     "auc_within": 0.419,
+     "folded": 0.581
+    },
+    "n_shown_relations": {
+     "auc_within": 0.4341,
+     "folded": 0.5659
+    },
+    "rest_begins_colon": {
+     "auc_within": 0.4372,
+     "folded": 0.5628
+    },
+    "role": {
+     "auc_within": 0.5001,
+     "folded": 0.5001
+    },
+    "slot_len": {
+     "auc_within": 0.4369,
+     "folded": 0.5631
+    }
+   },
+   "strata": "role_len"
+  },
+  "U": {
+   "draw": "U",
+   "fallbacks": {
+    "U:nearest_bucket": 116,
+    "U:universe": 24
+   },
+   "max_folded": 0.654,
+   "max_folded_s43d_four_and_equations": 0.629,
+   "n_examples": 20000,
+   "n_gold": 74434,
+   "n_rows": 20000,
+   "n_slots": 247807,
+   "probes": {
+    "bank_regex": {
+     "auc_within": 0.485,
+     "folded": 0.515
+    },
+    "carries_equations": {
+     "auc_within": 0.4456,
+     "folded": 0.5544
+    },
+    "combined": {
+     "auc_within": 0.654,
+     "folded": 0.654
+    },
+    "family": {
+     "auc_within": 0.5046,
+     "folded": 0.5046
+    },
+    "n_companions": {
+     "auc_within": 0.4456,
+     "folded": 0.5544
+    },
+    "n_reference_tokens": {
+     "auc_within": 0.371,
+     "folded": 0.629
+    },
+    "n_shown_relations": {
+     "auc_within": 0.4401,
+     "folded": 0.5599
+    },
+    "rest_begins_colon": {
+     "auc_within": 0.4541,
+     "folded": 0.5459
+    },
+    "role": {
+     "auc_within": 0.5001,
+     "folded": 0.5001
+    },
+    "slot_len": {
+     "auc_within": 0.4277,
+     "folded": 0.5723
+    }
+   },
+   "strata": "role_len"
+  }
+ },
+ "epoch": 99,
+ "h_rows": 5000,
+ "n_rows": 20000,
+ "sample": "seeded (seed) sample of the file split's train rows",
+ "seed": 0,
+ "split": "file/train",
+ "surface_probe_combined_folded": 0.5871,
+ "v5e.retrieval_hard_tier_tell": 0.6671,
+ "v5e.surface_probe_auc_folded_max": 0.5587,
+ "view_id": "851facd33641d7377625af00a67ce6994fd6f1601dbca0ee0cc4b1faa191bcc6"
+}
