@@ -1,63 +1,63 @@
 {
-  "evidence_id": "7d8b8ab48985b307",
+  "evidence_id": "4bfe7f9e5dae0bff",
   "gaps": [
     {
       "blocks": [],
-      "evidence": "[m] node1 2026-10-05, the training view v5e-ml-b5-cst2k-encode2 (22d64a79\u2026, the 2026-10-05 geometry; build 5 0b031c70\u2026, cst2k e0e67e4c\u2026); /data/scmd/data/s43e_v1/measurements.json; doc/v5e-view-build-2026-10-04.md \u00a73D (and \u00a73C for the Lt-256 view 851facd3\u2026, which measured the same four rows)",
-      "fix": "A ruling on the population (the rows a view can serve, giving 1.0), or the database recording a split for a refused row. The threshold does not move here.",
+      "evidence": "[m] node1 2026-10-05, view v5e-ml-b5-cst2k-encode3 (545a1e67\u2026), /data/scmd/data/s43e_v1/measurements.json; doc/v5e-view-build-2026-10-04.md \u00a73E (closing); was: [m] node1 2026-10-05, the training view v5e-ml-b5-cst2k-encode2 (22d64a79\u2026, the 2026-10-05 geometry; build 5 0b031c70\u2026, cst2k e0e67e4c\u2026); /data/scmd/data/s43e_v1/measurements.json; doc/v5e-view-build-2026-10-04.md \u00a73D (and \u00a73C for the Lt-256 view 851facd3\u2026, which measured the same four rows)",
+      "fix": "CLOSED 2026-10-05 by the maintainer's amendment: the row reads over SERVED (ok) rows, 186,012 of 186,012 = 1.0 (audit2 `db_after_colon_rows`; the ok+refused reading 0.999946 is kept beside it). Was: A ruling on the population (the rows a view can serve, giving 1.0), or the database recording a split for a refused row. The threshold does not move here.",
       "found_at": "S43e",
       "found_by": "scmd/data/view/audit2.py (the database keys), re-keyed by scmd/report/s43e.py",
       "id": "GAP-M2-039",
       "severity": "minor",
-      "state": "open-measured-at-S43e",
+      "state": "closed-at-S43e",
       "summary": "db_after_colon_frac reads 0.999946 against 1.0: the 10 text rows the database REFUSED with check `no_split` have no colon split, by the definition of that refusal. The emitter counts `ok` and `refused` rows (\"every text row\"); over the `ok` rows, the only ones a view can serve, it is 1.0. A reading question, not a defect of any served row.",
       "test": "tests/unit/test_report_s43e.py::test_each_bound_fails_where_the_signed_threshold_says"
     },
     {
       "blocks": [],
-      "evidence": "[m] node1 2026-10-05, the training view v5e-ml-b5-cst2k-encode2 (22d64a79\u2026, the 2026-10-05 geometry; build 5 0b031c70\u2026, cst2k e0e67e4c\u2026); /data/scmd/data/s43e_v1/measurements.json; doc/v5e-view-build-2026-10-04.md \u00a73D (and \u00a73C for the Lt-256 view 851facd3\u2026, which measured the same four rows); encode2 oracle.json",
-      "fix": "decode2 writes a name bare where it resolves to itself in the declaration's scope, or as the source wrote it inside a binder pattern; then the oracle is re-run on the same pinned sample.",
+      "evidence": "[m] node1 2026-10-05, view v5e-ml-b5-cst2k-encode3 (545a1e67\u2026), /data/scmd/data/s43e_v1/measurements.json; doc/v5e-view-build-2026-10-04.md \u00a73E (closing); was: [m] node1 2026-10-05, the training view v5e-ml-b5-cst2k-encode2 (22d64a79\u2026, the 2026-10-05 geometry; build 5 0b031c70\u2026, cst2k e0e67e4c\u2026); /data/scmd/data/s43e_v1/measurements.json; doc/v5e-view-build-2026-10-04.md \u00a73D (and \u00a73C for the Lt-256 view 851facd3\u2026, which measured the same four rows); encode2 oracle.json",
+      "fix": "CLOSED 2026-10-05: decode2 writes a name bare where no active namespace holds `ns.N` (`bare_resolver`, d81bf3a); the oracle re-run on the same pinned 2,000 accepts 1,930 of 1,930 view rows (1.0). Was: decode2 writes a name bare where it resolves to itself in the declaration's scope, or as the source wrote it inside a binder pattern; then the oracle is re-run on the same pinned sample.",
       "found_at": "S43e",
       "found_by": "scmd/data/view/oracle2.py through scmd.lean.v5e_verify (kernel mode)",
       "id": "GAP-M2-040",
       "severity": "major",
-      "state": "open-measured-at-S43e",
+      "state": "closed-at-S43e",
       "summary": "gold_oracle_whole_view_frac reads 0.999482 (1,929 of the 1,930 pinned view rows; 0.999449, 1,815 of 1,816, on the Lt-256 view) against 1.0. The one rejection is NumberField.Embeddings.pow_eq_one_of_norm_eq_one, whose proof writes `intro rfl`: the database records `rfl` there as a denoting reference (a binder resolving to a [match_pattern] constant is a pattern), and decode2 writes a pointer outside field position as `_root_.rfl`, which Lean elaborates differently (`simp` made no progress further on). A first run lost 35 more rows to the verifier's own axiom audit (a bare `some` pattern, fixed in 7b64239).",
       "test": "tests/unit/test_lean_v5e_verify_oracle.py (the audit fix); none yet for the naming rule"
     },
     {
       "blocks": [],
-      "evidence": "[m] node1 2026-10-05, the training view v5e-ml-b5-cst2k-encode2 (22d64a79\u2026, the 2026-10-05 geometry; build 5 0b031c70\u2026, cst2k e0e67e4c\u2026); /data/scmd/data/s43e_v1/measurements.json; doc/v5e-view-build-2026-10-04.md \u00a73D (and \u00a73C for the Lt-256 view 851facd3\u2026, which measured the same four rows)",
-      "fix": "Number term-family binders per scope (a name need only be unique among the binders in scope), which keeps every statement under the cap with identity intact; a ruling for literal-bearing lemmas.",
+      "evidence": "[m] node1 2026-10-05, view v5e-ml-b5-cst2k-encode3 (545a1e67\u2026), /data/scmd/data/s43e_v1/measurements.json; doc/v5e-view-build-2026-10-04.md \u00a73E (closing); was: [m] node1 2026-10-05, the training view v5e-ml-b5-cst2k-encode2 (22d64a79\u2026, the 2026-10-05 geometry; build 5 0b031c70\u2026, cst2k e0e67e4c\u2026); /data/scmd/data/s43e_v1/measurements.json; doc/v5e-view-build-2026-10-04.md \u00a73D (and \u00a73C for the Lt-256 view 851facd3\u2026, which measured the same four rows)",
+      "fix": "CLOSED 2026-10-05 (ruling A): term-family binders are numbered per scope (`fold_binders`, 37acebd; 45 streams folded, 0 local_overflow), and the fraction reads over definitions whose lemmas are encodable: 1.0 (373,028 of 373,028 shown slots). The 5 definitions whose only lemma holds a string literal or a `_patWithRef` payload are `v5e.shown_definitions_unencodable_lemmas` (report-only). Was: Number term-family binders per scope (a name need only be unique among the binders in scope), which keeps every statement under the cap with identity intact; a ruling for literal-bearing lemmas.",
       "found_at": "S43e",
       "found_by": "scmd/data/view/audit2.py, the signed reading (shown definitions that HAVE lemmas)",
       "id": "GAP-M2-041",
       "severity": "major",
-      "state": "open-measured-at-S43e",
+      "state": "closed-at-S43e",
       "summary": "shown_definitions_with_equations_frac reads 0.999839 (372,330 of 372,390 shown slots of definitions that have lemmas) against 1.0 (0.999862 on the Lt-256 view). 24 definitions carry no equation because their only lemma does not encode in cst2k: 16 term statements bind more than 64 `x`s (Q11's local cap; the term family numbers every binder of the statement), 5 hold a string literal, 2 a `_patWithRef` mdata payload that spells syntax idents, 1 an annotation under the word floor.",
       "test": "tests/unit/test_tok_cst_term.py (the refusals are named)"
     },
     {
       "blocks": [],
-      "evidence": "[m] node1 2026-10-05, the training view v5e-ml-b5-cst2k-encode2 (22d64a79\u2026, the 2026-10-05 geometry; build 5 0b031c70\u2026, cst2k e0e67e4c\u2026); /data/scmd/data/s43e_v1/measurements.json; doc/v5e-view-build-2026-10-04.md \u00a73D (and \u00a73C for the Lt-256 view 851facd3\u2026, which measured the same four rows); encode2 probes.json",
-      "fix": "Maintainer decisions: the role `theorem` for Prop-typed defs, and distractor strata matched on density over coarser length buckets; the bound stays where it was signed.",
+      "evidence": "[m] node1 2026-10-05, view v5e-ml-b5-cst2k-encode3 (545a1e67\u2026), /data/scmd/data/s43e_v1/measurements.json; doc/v5e-view-build-2026-10-04.md \u00a73E (closing); was: [m] node1 2026-10-05, the training view v5e-ml-b5-cst2k-encode2 (22d64a79\u2026, the 2026-10-05 geometry; build 5 0b031c70\u2026, cst2k e0e67e4c\u2026); /data/scmd/data/s43e_v1/measurements.json; doc/v5e-view-build-2026-10-04.md \u00a73D (and \u00a73C for the Lt-256 view 851facd3\u2026, which measured the same four rows); encode2 probes.json",
+      "fix": "CLOSED 2026-10-05 by the maintainer's amendment (ruling B): the bound is 0.60, a post-hoc sanity bound; re-measured 0.5602 (n_reference_tokens; combined 0.5949) on view 545a1e67, nothing in the view changed for it. Was: Maintainer decisions: the role `theorem` for Prop-typed defs, and distractor strata matched on density over coarser length buckets; the bound stays where it was signed.",
       "found_at": "S43e",
       "found_by": "scmd/data/view/probes2.py (20,000 rows, epoch 99, seed 0)",
       "id": "GAP-M2-042",
       "severity": "major",
-      "state": "open-measured-at-S43e",
+      "state": "closed-at-S43e",
       "summary": "surface_probe_auc_folded_max reads 0.5609 (n_reference_tokens) against 0.55 on the default draw (F, role x length), combined logistic 0.5896 (0.5587 and 0.5871 on the Lt-256 view). The tells near 0.55: gold slots are less dense in constants than distractors of their role and length; rfl and other Prop-typed defs are shown as definitions without lemmas and are the gold proofs write most (carries_equations 0.556); slot_len 0.554 in fitted tokens. The density strata that passed on the stand-in view (0.5254) give 0.5613 here (19,768 nearest-bucket fallbacks).",
       "test": "tests/unit/test_view_probes2.py"
     },
     {
       "blocks": [],
-      "evidence": "[m] node1 2026-10-05, the training view v5e-ml-b5-cst2k-encode2 (22d64a79\u2026, the 2026-10-05 geometry; build 5 0b031c70\u2026, cst2k e0e67e4c\u2026); /data/scmd/data/s43e_v1/measurements.json; doc/v5e-view-build-2026-10-04.md \u00a73D (and \u00a73C for the Lt-256 view 851facd3\u2026, which measured the same four rows)",
-      "fix": "A Phase B release with the 4C stage's OPAQUE.jsonl; then audit2 computes the share.",
+      "evidence": "[m] node1 2026-10-05, view v5e-ml-b5-cst2k-encode3 (545a1e67\u2026), /data/scmd/data/s43e_v1/measurements.json; doc/v5e-view-build-2026-10-04.md \u00a73E (closing); was: [m] node1 2026-10-05, the training view v5e-ml-b5-cst2k-encode2 (22d64a79\u2026, the 2026-10-05 geometry; build 5 0b031c70\u2026, cst2k e0e67e4c\u2026); /data/scmd/data/s43e_v1/measurements.json; doc/v5e-view-build-2026-10-04.md \u00a73D (and \u00a73C for the Lt-256 view 851facd3\u2026, which measured the same four rows)",
+      "fix": "CLOSED 2026-10-05: emitted from the 4C stage's OPAQUE.jsonl (sha256 499d1807\u2026): 0.628944 of the view's rows need a body at the all-opaque level (print 0.622427, term 0.656023). Was: A Phase B release with the 4C stage's OPAQUE.jsonl; then audit2 computes the share.",
       "found_at": "S43e",
       "found_by": "scmd/report/s43e.py",
       "id": "GAP-M2-043",
       "severity": "minor",
-      "state": "open-measured-at-S43e",
+      "state": "closed-at-S43e",
       "summary": "definitional_share (report-only) is not emitted: D5's bucket needs the database's per-row opaque needs (4C, OPAQUE.jsonl), which build 5 does not carry. The emitter drops an unmeasured key rather than reporting a default, so [S43e] is INCOMPLETE on it as well as RED on the four rows above.",
       "test": "tests/unit/test_report_s43e.py::test_an_unmeasured_key_is_dropped_not_passed"
     }
@@ -101,6 +101,7 @@
       "v5e.definitional_share",
       "v5e.retrieval_hard_tier_tell",
       "v5e.shown_definitions_without_lemmas",
+      "v5e.shown_definitions_unencodable_lemmas",
       "v5e.H",
       "v5e.V"
     ],
@@ -137,11 +138,12 @@
       "out_of_context_indices_report_only": true,
       "reference_violations_max": 0,
       "retrieval_hard_tier_tell_report_only": true,
+      "shown_definitions_unencodable_lemmas_report_only": true,
       "shown_definitions_with_equations_frac": 1.0,
       "shown_definitions_without_lemmas_report_only": true,
       "slot_identity_frac": 1.0,
       "spelled_names_max": 0,
-      "surface_probe_auc_folded_max": 0.55,
+      "surface_probe_auc_folded_max": 0.6,
       "target_identity_frac": 1.0,
       "unk_rows_max": 0,
       "view_comment_rows_max": 0,
@@ -152,7 +154,7 @@
     {
       "key": "v5e.database_id",
       "measured": "0b031c70b0ae2a672cf2dfcaa2d08dba827eb858b5475e24741334b4cddaed0a",
-      "source": "s43e-gate [m] node1-v5; /data/scmd/scratch/v5e/view/v5e-ml-b5-cst2k-encode2/audit.json",
+      "source": "s43e-gate [m] node1-v5; /data/scmd/scratch/v5e/view/v5e-ml-b5-cst2k-encode3/audit.json",
       "target": "== 0b031c70b0ae2a672cf2dfcaa2d08dba827eb858b5475e24741334b4cddaed0a (the Phase B release this block pins)",
       "tol": "exact",
       "verdict": "pass"
@@ -160,7 +162,7 @@
     {
       "key": "v5e.db_verify_ok",
       "measured": true,
-      "source": "s43e-gate [m] node1-v5; /data/scmd/scratch/v5e/view/v5e-ml-b5-cst2k-encode2/audit.json; the release's VALIDATE.json",
+      "source": "s43e-gate [m] node1-v5; /data/scmd/scratch/v5e/view/v5e-ml-b5-cst2k-encode3/audit.json; the release's VALIDATE.json",
       "target": "== true",
       "tol": "exact",
       "verdict": "pass"
@@ -168,23 +170,23 @@
     {
       "key": "v5e.db_row_check_kernel",
       "measured": true,
-      "source": "s43e-gate [m] node1-v5; /data/scmd/scratch/v5e/view/v5e-ml-b5-cst2k-encode2/audit.json; the release's features",
+      "source": "s43e-gate [m] node1-v5; /data/scmd/scratch/v5e/view/v5e-ml-b5-cst2k-encode3/audit.json; the release's features",
       "target": "== true",
       "tol": "exact",
       "verdict": "pass"
     },
     {
       "key": "v5e.db_after_colon_frac",
-      "measured": 0.999946,
-      "source": "s43e-gate [m] node1-v5; /data/scmd/scratch/v5e/view/v5e-ml-b5-cst2k-encode2/audit.json; over every ok and refused text row",
-      "target": ">= 1.0 (every text row's colon split recorded)",
+      "measured": 1.0,
+      "source": "s43e-gate [m] node1-v5; /data/scmd/scratch/v5e/view/v5e-ml-b5-cst2k-encode3/audit.json; over the SERVED (ok) text rows, 186012 of 186012 (ruled 2026-10-05); over ok and refused rows 0.999946",
+      "target": ">= 1.0 (every served row's colon split recorded)",
       "tol": "exact",
-      "verdict": "fail"
+      "verdict": "pass"
     },
     {
       "key": "v5e.db_referenced_definitions_with_equations_frac",
       "measured": 0.999039,
-      "source": "s43e-gate [m] node1-v5; /data/scmd/scratch/v5e/view/v5e-ml-b5-cst2k-encode2/audit.json; the reader's population, 30 missing of 31205",
+      "source": "s43e-gate [m] node1-v5; /data/scmd/scratch/v5e/view/v5e-ml-b5-cst2k-encode3/audit.json; the reader's population, 30 missing of 31205",
       "target": ">= 0.99",
       "tol": "exact",
       "verdict": "pass"
@@ -192,7 +194,7 @@
     {
       "key": "v5e.db_structures_rederived",
       "measured": true,
-      "source": "s43e-gate [m] node1-v5; /data/scmd/scratch/v5e/view/v5e-ml-b5-cst2k-encode2/audit.json; the release's verify",
+      "source": "s43e-gate [m] node1-v5; /data/scmd/scratch/v5e/view/v5e-ml-b5-cst2k-encode3/audit.json; the release's verify",
       "target": "== true",
       "tol": "exact",
       "verdict": "pass"
@@ -200,7 +202,7 @@
     {
       "key": "v5e.target_identity_frac",
       "measured": 1.0,
-      "source": "s43e-gate [m] node1-v5; /data/scmd/scratch/v5e/view/v5e-ml-b5-cst2k-encode2/audit.json; print: decodes byte for byte to its faithful print; term: parses back to dag/alpha.b16",
+      "source": "s43e-gate [m] node1-v5; /data/scmd/scratch/v5e/view/v5e-ml-b5-cst2k-encode3/audit.json; print: decodes byte for byte to its faithful print; term: parses back to dag/alpha.b16",
       "target": ">= 1.0",
       "tol": "exact",
       "verdict": "pass"
@@ -208,7 +210,7 @@
     {
       "key": "v5e.slot_identity_frac",
       "measured": 1.0,
-      "source": "s43e-gate [m] node1-v5; /data/scmd/scratch/v5e/view/v5e-ml-b5-cst2k-encode2/audit.json; 150627 slots, 180129 segments {'print': 124415, 'term': 55714}, companions included",
+      "source": "s43e-gate [m] node1-v5; /data/scmd/scratch/v5e/view/v5e-ml-b5-cst2k-encode3/audit.json; 150644 slots, 180173 segments {'print': 124424, 'term': 55749}, companions included",
       "target": ">= 1.0",
       "tol": "exact",
       "verdict": "pass"
@@ -216,7 +218,7 @@
     {
       "key": "v5e.write_set_in_base_frac.none",
       "measured": 1.0,
-      "source": "s43e-gate [m] node1-v5; /data/scmd/scratch/v5e/view/v5e-ml-b5-cst2k-encode2/audit.json; 20000 assembled rows of arm none; with W re-derived from the database 1.0",
+      "source": "s43e-gate [m] node1-v5; /data/scmd/scratch/v5e/view/v5e-ml-b5-cst2k-encode3/audit.json; 20000 assembled rows of arm none; with W re-derived from the database 1.0",
       "target": ">= 1.0",
       "tol": "exact",
       "verdict": "pass"
@@ -224,7 +226,7 @@
     {
       "key": "v5e.write_set_in_base_frac.lean_core",
       "measured": 1.0,
-      "source": "s43e-gate [m] node1-v5; /data/scmd/scratch/v5e/view/v5e-ml-b5-cst2k-encode2/audit.json; 20000 assembled rows of arm lean_core; with W re-derived from the database 1.0",
+      "source": "s43e-gate [m] node1-v5; /data/scmd/scratch/v5e/view/v5e-ml-b5-cst2k-encode3/audit.json; 20000 assembled rows of arm lean_core; with W re-derived from the database 1.0",
       "target": ">= 1.0",
       "tol": "exact",
       "verdict": "pass"
@@ -232,7 +234,7 @@
     {
       "key": "v5e.write_set_in_base_frac.top100",
       "measured": 1.0,
-      "source": "s43e-gate [m] node1-v5; /data/scmd/scratch/v5e/view/v5e-ml-b5-cst2k-encode2/audit.json; 20000 assembled rows of arm top100; with W re-derived from the database 1.0",
+      "source": "s43e-gate [m] node1-v5; /data/scmd/scratch/v5e/view/v5e-ml-b5-cst2k-encode3/audit.json; 20000 assembled rows of arm top100; with W re-derived from the database 1.0",
       "target": ">= 1.0",
       "tol": "exact",
       "verdict": "pass"
@@ -240,7 +242,7 @@
     {
       "key": "v5e.cutoff_proof_independent",
       "measured": true,
-      "source": "s43e-gate [m] node1-v5; /data/scmd/scratch/v5e/view/v5e-ml-b5-cst2k-encode2/audit.json; 0 of 20000 differ with the proof and W withheld",
+      "source": "s43e-gate [m] node1-v5; /data/scmd/scratch/v5e/view/v5e-ml-b5-cst2k-encode3/audit.json; 0 of 20000 differ with the proof and W withheld",
       "target": "== true",
       "tol": "exact",
       "verdict": "pass"
@@ -248,7 +250,7 @@
     {
       "key": "v5e.spelled_names",
       "measured": 0,
-      "source": "s43e-gate [m] node1-v5; /data/scmd/scratch/v5e/view/v5e-ml-b5-cst2k-encode2/audit.json",
+      "source": "s43e-gate [m] node1-v5; /data/scmd/scratch/v5e/view/v5e-ml-b5-cst2k-encode3/audit.json",
       "target": "<= 0",
       "tol": "exact",
       "verdict": "pass"
@@ -256,7 +258,7 @@
     {
       "key": "v5e.reference_violations",
       "measured": 0,
-      "source": "s43e-gate [m] node1-v5; /data/scmd/scratch/v5e/view/v5e-ml-b5-cst2k-encode2/audit.json",
+      "source": "s43e-gate [m] node1-v5; /data/scmd/scratch/v5e/view/v5e-ml-b5-cst2k-encode3/audit.json",
       "target": "<= 0",
       "tol": "exact",
       "verdict": "pass"
@@ -264,7 +266,7 @@
     {
       "key": "v5e.anon_on_shown_constant",
       "measured": 0,
-      "source": "s43e-gate [m] node1-v5; /data/scmd/scratch/v5e/view/v5e-ml-b5-cst2k-encode2/audit.json",
+      "source": "s43e-gate [m] node1-v5; /data/scmd/scratch/v5e/view/v5e-ml-b5-cst2k-encode3/audit.json",
       "target": "<= 0",
       "tol": "exact",
       "verdict": "pass"
@@ -272,7 +274,7 @@
     {
       "key": "v5e.view_comment_rows",
       "measured": 0,
-      "source": "s43e-gate [m] node1-v5; /data/scmd/scratch/v5e/view/v5e-ml-b5-cst2k-encode2/audit.json",
+      "source": "s43e-gate [m] node1-v5; /data/scmd/scratch/v5e/view/v5e-ml-b5-cst2k-encode3/audit.json",
       "target": "<= 0",
       "tol": "exact",
       "verdict": "pass"
@@ -280,23 +282,23 @@
     {
       "key": "v5e.unk_rows",
       "measured": 0,
-      "source": "s43e-gate [m] node1-v5; /data/scmd/scratch/v5e/view/v5e-ml-b5-cst2k-encode2/audit.json",
+      "source": "s43e-gate [m] node1-v5; /data/scmd/scratch/v5e/view/v5e-ml-b5-cst2k-encode3/audit.json",
       "target": "<= 0",
       "tol": "exact",
       "verdict": "pass"
     },
     {
       "key": "v5e.shown_definitions_with_equations_frac",
-      "measured": 0.999839,
-      "source": "s43e-gate [m] node1-v5; /data/scmd/scratch/v5e/view/v5e-ml-b5-cst2k-encode2/audit.json; over the shown definitions that HAVE lemmas (the signed reading): 372330 of 372390 shown slots, arm none",
+      "measured": 1.0,
+      "source": "s43e-gate [m] node1-v5; /data/scmd/scratch/v5e/view/v5e-ml-b5-cst2k-encode3/audit.json; over the shown definitions whose lemmas are ENCODABLE (ruled 2026-10-05): 373028 of 373028 shown slots, arm none",
       "target": ">= 1.0",
       "tol": "exact",
-      "verdict": "fail"
+      "verdict": "pass"
     },
     {
       "key": "v5e.index_overflow_frac",
       "measured": 0.0,
-      "source": "s43e-gate [m] node1-v5; /data/scmd/scratch/v5e/view/v5e-ml-b5-cst2k-encode2/audit.json; examples with an overflowed constant at the spec's H; by H {'256': 0.50925, '384': 0.2025, '400': 0.17425, '512': 0.04475, '1024': 0.0}, within Lt/Lp {'128': 0.8469, '256': 0.47205, '384': 0.1438, '400': 0.11525, '512': 0.01185, '1024': 0.0}",
+      "source": "s43e-gate [m] node1-v5; /data/scmd/scratch/v5e/view/v5e-ml-b5-cst2k-encode3/audit.json; examples with an overflowed constant at the spec's H; by H {'256': 0.50885, '384': 0.2071, '400': 0.1782, '512': 0.04625, '1024': 0.0}, within Lt/Lp {'128': 0.8462, '256': 0.4711, '384': 0.1503, '400': 0.11855, '512': 0.0124, '1024': 0.0}",
       "target": "<= 0.001 (D1's rule, which sets H)",
       "tol": "exact",
       "verdict": "pass"
@@ -304,7 +306,7 @@
     {
       "key": "v5e.alpha_dups_within_train",
       "measured": 0,
-      "source": "s43e-gate [m] node1-v5; /data/scmd/scratch/v5e/view/v5e-ml-b5-cst2k-encode2/audit.json; the view's splits.json audit",
+      "source": "s43e-gate [m] node1-v5; /data/scmd/scratch/v5e/view/v5e-ml-b5-cst2k-encode3/audit.json; the view's splits.json audit",
       "target": "<= 0",
       "tol": "exact",
       "verdict": "pass"
@@ -312,7 +314,7 @@
     {
       "key": "v5e.cross_split_alpha_twins",
       "measured": 0,
-      "source": "s43e-gate [m] node1-v5; /data/scmd/scratch/v5e/view/v5e-ml-b5-cst2k-encode2/audit.json; the view's splits.json audit",
+      "source": "s43e-gate [m] node1-v5; /data/scmd/scratch/v5e/view/v5e-ml-b5-cst2k-encode3/audit.json; the view's splits.json audit",
       "target": "<= 0",
       "tol": "exact",
       "verdict": "pass"
@@ -320,7 +322,7 @@
     {
       "key": "v5e.novel_premises_auc_deviation",
       "measured": 0.009282,
-      "source": "s43e-gate [m] node1-v5; /data/scmd/scratch/v5e/view/v5e-ml-b5-cst2k-encode2/audit.json; the view's splits.json audit",
+      "source": "s43e-gate [m] node1-v5; /data/scmd/scratch/v5e/view/v5e-ml-b5-cst2k-encode3/audit.json; the view's splits.json audit",
       "target": "<= 0.05",
       "tol": "exact",
       "verdict": "pass"
@@ -329,15 +331,15 @@
       "key": "v5e.family_shares",
       "measured": {
         "slots_universe": {
-          "print": 0.796205,
-          "term": 0.203795
+          "print": 0.796175,
+          "term": 0.203825
         },
         "targets": {
-          "print": 0.806023,
-          "term": 0.193977
+          "print": 0.806017,
+          "term": 0.193983
         }
       },
-      "source": "s43e-gate [m] node1-v5; /data/scmd/scratch/v5e/view/v5e-ml-b5-cst2k-encode2/audit.json",
+      "source": "s43e-gate [m] node1-v5; /data/scmd/scratch/v5e/view/v5e-ml-b5-cst2k-encode3/audit.json",
       "target": "report-only: targets and universe slots by family",
       "tol": "\u2014",
       "verdict": "pass"
@@ -346,11 +348,11 @@
       "key": "v5e.out_of_context_indices",
       "measured": [
         208,
-        374,
-        531,
-        792
+        376,
+        527,
+        820
       ],
-      "source": "s43e-gate [m] node1-v5; /data/scmd/scratch/v5e/view/v5e-ml-b5-cst2k-encode2/audit.json",
+      "source": "s43e-gate [m] node1-v5; /data/scmd/scratch/v5e/view/v5e-ml-b5-cst2k-encode3/audit.json",
       "target": "report-only: per example q50/q90/q99/max: distinct constants no row shows",
       "tol": "\u2014",
       "verdict": "pass"
@@ -358,58 +360,78 @@
     {
       "key": "v5e.context_rows_by_role",
       "measured": {
-        "axiom_or_opaque": 11,
-        "class": 239962,
-        "constructor": 8228,
-        "definition": 328122,
-        "other": 376,
-        "structure_or_inductive": 214924,
-        "theorem": 4962
+        "axiom_or_opaque": 7,
+        "class": 239826,
+        "constructor": 8289,
+        "definition": 328278,
+        "other": 414,
+        "structure_or_inductive": 214642,
+        "theorem": 4843
       },
-      "source": "s43e-gate [m] node1-v5; /data/scmd/scratch/v5e/view/v5e-ml-b5-cst2k-encode2/audit.json",
+      "source": "s43e-gate [m] node1-v5; /data/scmd/scratch/v5e/view/v5e-ml-b5-cst2k-encode3/audit.json",
       "target": "report-only: context rows by role, arm none",
       "tol": "\u2014",
       "verdict": "pass"
     },
     {
+      "key": "v5e.definitional_share",
+      "measured": {
+        "all": 0.628944,
+        "print": 0.622427,
+        "term": 0.656023
+      },
+      "source": "s43e-gate [m] node1-v5; /data/scmd/scratch/v5e/view/v5e-ml-b5-cst2k-encode3/audit.json",
+      "target": "report-only: D5's bucket (needs the database's per-row needs, 4C): rows whose proof needs a body (all-opaque level), {'print': 89660, 'term': 22743} of 178717; OPAQUE.jsonl sha256 499d1807f60e9a74",
+      "tol": "\u2014",
+      "verdict": "pass"
+    },
+    {
       "key": "v5e.shown_definitions_without_lemmas",
-      "measured": 901,
-      "source": "s43e-gate [m] node1-v5; /data/scmd/scratch/v5e/view/v5e-ml-b5-cst2k-encode2/audit.json",
-      "target": "report-only: distinct shown definitions Lean gives no lemma: 6501 shown slots; in D4's population 18 ['Fin.isValue', 'Fin.reduceFinMk', 'Int.reduceAdd', 'Int.reduceNeg', 'Int.reducePow', 'Nat.reduceAdd', 'Nat.reduceDiv', 'Nat.reduceEqDiff', 'Nat.reduceLeDiff', 'Nat.reduceMul', 'Nat.reduceSub', 'Nat.reduceSubDiff', 'PEmpty.elim', 'Rat.div', 'Vector3.nil', 'reduceCtorEq', 'reduceDIte', 'reduceIte']",
+      "measured": 887,
+      "source": "s43e-gate [m] node1-v5; /data/scmd/scratch/v5e/view/v5e-ml-b5-cst2k-encode3/audit.json",
+      "target": "report-only: distinct shown definitions Lean gives no lemma: 6549 shown slots; in D4's population 19 ['Fin.isValue', 'Fin.reduceFinMk', 'Fin2.elim0', 'Int.reduceAdd', 'Int.reduceNeg', 'Multiset.Pi.empty', 'Nat.reduceAdd', 'Nat.reduceDiv', 'Nat.reduceEqDiff', 'Nat.reduceLeDiff', 'Nat.reduceMul', 'Nat.reduceSub', 'Nat.reduceSubDiff', 'PEmpty.elim', 'Rat.div', 'Vector3.nil', 'reduceCtorEq', 'reduceDIte', 'reduceIte']",
+      "tol": "\u2014",
+      "verdict": "pass"
+    },
+    {
+      "key": "v5e.shown_definitions_unencodable_lemmas",
+      "measured": 5,
+      "source": "s43e-gate [m] node1-v5; /data/scmd/scratch/v5e/view/v5e-ml-b5-cst2k-encode3/audit.json",
+      "target": "report-only: distinct shown definitions whose every lemma cst2k cannot encode: 40 shown slots, by reason {'literal_unsupported': 5}",
       "tol": "\u2014",
       "verdict": "pass"
     },
     {
       "key": "v5e.H",
       "measured": 1024,
-      "source": "s43e-gate [m] node1-v5; /data/scmd/scratch/v5e/view/v5e-ml-b5-cst2k-encode2/audit.json",
+      "source": "s43e-gate [m] node1-v5; /data/scmd/scratch/v5e/view/v5e-ml-b5-cst2k-encode3/audit.json",
       "target": "report-only: D1's rule over what assembly injects",
       "tol": "\u2014",
       "verdict": "pass"
     },
     {
       "key": "v5e.surface_probe_auc_folded_max",
-      "measured": 0.5609,
-      "source": "s43e-gate [m] node1-v5; /data/scmd/scratch/v5e/view/v5e-ml-b5-cst2k-encode2/probes.json; the largest folded within-example AUC of a single probe, default draw, epoch 99, seed 0, 20000 rows; combined logistic 0.5896; by probe bank_regex 0.5034, carries_equations 0.5572, combined 0.5896, family 0.5042, n_companions 0.5567, n_reference_tokens 0.5609, n_shown_relations 0.5417, rest_begins_colon 0.5465, role 0.5004, slot_len 0.5557",
-      "target": "<= 0.55",
+      "measured": 0.5602,
+      "source": "s43e-gate [m] node1-v5; /data/scmd/scratch/v5e/view/v5e-ml-b5-cst2k-encode3/probes.json; the largest folded within-example AUC of a single probe, default draw, epoch 99, seed 0, 20000 rows; combined logistic 0.5949; by probe bank_regex 0.5014, carries_equations 0.5579, combined 0.5949, family 0.5045, n_companions 0.5575, n_reference_tokens 0.5602, n_shown_relations 0.5472, rest_begins_colon 0.547, role 0.5001, slot_len 0.5551",
+      "target": "<= 0.6",
       "tol": "exact",
-      "verdict": "fail"
+      "verdict": "pass"
     },
     {
       "key": "v5e.retrieval_hard_tier_tell",
-      "measured": 0.6633,
-      "source": "s43e-gate [m] node1-v5; /data/scmd/scratch/v5e/view/v5e-ml-b5-cst2k-encode2/probes.json",
+      "measured": 0.6629,
+      "source": "s43e-gate [m] node1-v5; /data/scmd/scratch/v5e/view/v5e-ml-b5-cst2k-encode3/probes.json",
       "target": "report-only: the retrieval-hard tier's largest folded tell",
       "tol": "\u2014",
       "verdict": "pass"
     },
     {
       "key": "v5e.gold_oracle_whole_view_frac",
-      "measured": 0.999482,
-      "source": "s43e-gate [m] node1-v5; /data/scmd/scratch/v5e/view/v5e-ml-b5-cst2k-encode2/oracle.json; kernel mode, scmd-bench 9491050a752c, toolchain leanprover/lean4:v4.33.1; 1929 of 1930 pinned view rows accepted; pinned 2000 (seed 20261005): accepted 1929, not_in_view 70, rejected 1",
+      "measured": 1.0,
+      "source": "s43e-gate [m] node1-v5; /data/scmd/scratch/v5e/view/v5e-ml-b5-cst2k-encode3/oracle.json; kernel mode, scmd-bench 9491050a752c, toolchain leanprover/lean4:v4.33.1; 1930 of 1930 pinned view rows accepted; pinned 2000 (seed 20261005): accepted 1930, not_in_view 70",
       "target": ">= 1.0 (decoded gold proofs accepted, exact or alpha, with the axiom audit)",
       "tol": "exact",
-      "verdict": "fail"
+      "verdict": "pass"
     },
     {
       "key": "v5e.cst2k_round_trip_frac",
@@ -472,9 +494,9 @@
   "module_name": "dataset",
   "plan_item": "corpus v5e \u2014 the Phase B database, its view, and the cst2k tokenizer",
   "provenance": {
-    "generated_at": "2026-10-05T18:41:26Z",
+    "generated_at": "2026-10-05T23:19:32Z",
     "git_dirty": false,
-    "git_head": "a9be8b34dd7d28350428a5ff5549f6956c5d374e",
+    "git_head": "84d7d2831d15f66f77ab4f3c5f361a4e6e1fcdc0",
     "runs": [
       {
         "attestation": {
@@ -494,7 +516,7 @@
               "tests/fixtures/hypo_sample.jsonl": "362806c23b4c61117723c49ae14730dde522a066d7ed19b2389ccabc2dafec0e",
               "tests/fixtures/model_defaults_golden.json": "77b38aa2944170117e149de8d0cbe66bc3ad86ea75ed9e39974810e0698ddb91",
               "tests/fixtures/oracle_regressions.jsonl": "51af4c18e6d2e32288e1c7afb45cf336b448b2a97592915dafaa98e72f7f9698",
-              "tests/fixtures/schemas_golden.json": "ff91e815a2cffd01b93dc3c5d47a3a6fa97d2e8613486c56c63ad6f11bdf317b"
+              "tests/fixtures/schemas_golden.json": "57c31b5c3f41346245e78cef95e36c19b5a241932e2e32273fa756ea782942ab"
             }
           },
           "host": {
@@ -510,7 +532,7 @@
           },
           "lean": {
             "canary_goal": "x : \u211d\n\u22a2 0 \u2264 |x|",
-            "import_wall_s": 41.72,
+            "import_wall_s": 706.83,
             "mathlib_rev": "fabf563a7c95a166b8d7b6efca11c8b4dc9d911f",
             "repl_commit_expected": "0cc6026",
             "repl_rev": "0cc6026"
@@ -526,7 +548,7 @@
             "host": "node1"
           }
         },
-        "duration_s": 4141.42,
+        "duration_s": 3041.58,
         "host": "node1",
         "platform": "Linux-7.0.0-34-generic-x86_64-with-glibc2.43",
         "pytest_argv": [
@@ -536,7 +558,7 @@
           "--ignore=tests/integration/test_int_lean_verify.py"
         ],
         "python": "3.13.14",
-        "started_at": "2026-10-05T17:32:23Z",
+        "started_at": "2026-10-05T22:28:48Z",
         "tiers_declared": [
           "unit",
           "cpu",
@@ -556,45 +578,40 @@
   "stage": "S43e",
   "status": "RED",
   "status_reasons": [
-    "30 test(s) failed",
-    "65 collection/setup error(s)",
-    "measurement v5e.db_after_colon_frac failed: 0.999946 vs >= 1.0 (every text row's colon split recorded) (tol exact)",
-    "measurement v5e.shown_definitions_with_equations_frac failed: 0.999839 vs >= 1.0 (tol exact)",
-    "measurement v5e.surface_probe_auc_folded_max failed: 0.5609 vs <= 0.55 (tol exact)",
-    "measurement v5e.gold_oracle_whole_view_frac failed: 0.999482 vs >= 1.0 (decoded gold proofs accepted, exact or alpha, with the axiom audit) (tol exact)",
-    "1 required measurement(s) not reported: ['v5e.definitional_share']. gates.toml declares them for this stage, so the stage is INCOMPLETE until they are measured."
+    "28 test(s) failed",
+    "`lean` attestation import_wall_s=706.83 is outside 0.5-300 s \u2014 measured 13.78 s cold and ~2 s warm, so this is not a real mathlib import"
   ],
   "tests": {
     "budget_violations": [
-      "unit: 146.0s > 90s budget",
-      "lean: 2201.5s > 720s budget"
+      "unit: 227.7s > 90s budget",
+      "lean: 927.0s > 720s budget"
     ],
     "by_tier": {
       "cpu": {
-        "duration_s": 232.066,
+        "duration_s": 248.961,
         "failed": 0,
-        "passed": 435,
+        "passed": 445,
         "xfailed": 0,
         "xpassed": 0
       },
       "lean": {
-        "duration_s": 1301.314,
+        "duration_s": 926.959,
         "failed": 0,
-        "passed": 69,
+        "passed": 134,
         "xfailed": 1,
         "xpassed": 0
       },
       "measure": {
-        "duration_s": 474.246,
+        "duration_s": 489.158,
         "failed": 28,
-        "passed": 59,
+        "passed": 60,
         "xfailed": 1,
         "xpassed": 0
       },
       "unit": {
-        "duration_s": 145.695,
-        "failed": 2,
-        "passed": 4735,
+        "duration_s": 227.331,
+        "failed": 0,
+        "passed": 4895,
         "xfailed": 5,
         "xpassed": 0
       }
@@ -606,7 +623,7 @@
         "tier": "measure"
       },
       {
-        "message": "record_property = <function record_property.<locals>.append_property at 0x7fc6895d3e20>\n\n    def test_article3_named_vocabulary_is_in_base(record_property):\n        \"\"\"Amendment row 3: the vocabulary a row's text names is depth 1 \u2014 in BASE or declared ambient.\"\"\"\n        per_role: Counter = Counter()\n        bad = []\n>       for row, rec in _joined():\n                        ^^^^^^^^^\n\ntests/compliance/test_article3_terms.py:120: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \ntests/compliance/test_article3_terms.py:80: in _joined\n    rec = records()\n         ",
+        "message": "record_property = <function record_property.<locals>.append_property at 0x7cd3b5fa4360>\n\n    def test_article3_named_vocabulary_is_in_base(record_property):\n        \"\"\"Amendment row 3: the vocabulary a row's text names is depth 1 \u2014 in BASE or declared ambient.\"\"\"\n        per_role: Counter = Counter()\n        bad = []\n>       for row, rec in _joined():\n                        ^^^^^^^^^\n\ntests/compliance/test_article3_terms.py:120: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \ntests/compliance/test_article3_terms.py:80: in _joined\n    rec = records()\n         ",
         "nodeid": "tests/compliance/test_article3_terms.py::test_article3_named_vocabulary_is_in_base",
         "tier": "measure"
       },
@@ -616,7 +633,7 @@
         "tier": "measure"
       },
       {
-        "message": "record_property = <function record_property.<locals>.append_property at 0x7fc6895d3920>\n\n    def test_article3_term_boundary_coverage_is_reported(record_property):\n        \"\"\"Term half, REPORTED: the share of term references BASE carries, by role. Never a gate: the\n        surplus is recorded, not mandatory (amendment row 4).\"\"\"\n        have_by_role, all_by_role = Counter(), Counter()\n>       for row, rec in _joined():\n                        ^^^^^^^^^\n\ntests/compliance/test_article3_terms.py:148: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \ntests/complianc",
+        "message": "record_property = <function record_property.<locals>.append_property at 0x7cd3b5109ee0>\n\n    def test_article3_term_boundary_coverage_is_reported(record_property):\n        \"\"\"Term half, REPORTED: the share of term references BASE carries, by role. Never a gate: the\n        surplus is recorded, not mandatory (amendment row 4).\"\"\"\n        have_by_role, all_by_role = Counter(), Counter()\n>       for row, rec in _joined():\n                        ^^^^^^^^^\n\ntests/compliance/test_article3_terms.py:148: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \ntests/complianc",
         "nodeid": "tests/compliance/test_article3_terms.py::test_article3_term_boundary_coverage_is_reported",
         "tier": "measure"
       },
@@ -736,342 +753,7 @@
         "tier": "measure"
       },
       {
-        "message": "host_cfg = HostConfig(name='node1', role='train', source=PosixPath('/home/maxbrain/LeanDLLM-v5e-view/config/hosts/node1.toml'), d...ser='maxbrain'), cpu_p_cores='0-15', cpu_e_cores='16-31', ram_gb=94.0, dashboard_bind='127.0.0.1', dashboard_port=8787)\n\n    @pytest.fixture(scope=\"session\")\n    def lean_session(host_cfg):\n        \"\"\"ONE REPL session for the whole `lean` tier.\n    \n        `import Mathlib` costs ~13.8 s. Paying it per test would put the tier an order of magnitude over\n        its 12-minute budget, so the session is shared and tests must not leave declarations behind \u2014\n        `sc",
-        "nodeid": "tests/integration/test_int_eval_oracle.py::test_the_corruption_name_is_absent_from_the_pinned_environment",
-        "tier": "lean"
-      },
-      {
-        "message": "host_cfg = HostConfig(name='node1', role='train', source=PosixPath('/home/maxbrain/LeanDLLM-v5e-view/config/hosts/node1.toml'), d...ser='maxbrain'), cpu_p_cores='0-15', cpu_e_cores='16-31', ram_gb=94.0, dashboard_bind='127.0.0.1', dashboard_port=8787)\n\n    @pytest.fixture(scope=\"session\")\n    def lean_session(host_cfg):\n        \"\"\"ONE REPL session for the whole `lean` tier.\n    \n        `import Mathlib` costs ~13.8 s. Paying it per test would put the tier an order of magnitude over\n        its 12-minute budget, so the session is shared and tests must not leave declarations behind \u2014\n        `sc",
-        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[E-constantinfo-variants]",
-        "tier": "lean"
-      },
-      {
-        "message": "host_cfg = HostConfig(name='node1', role='train', source=PosixPath('/home/maxbrain/LeanDLLM-v5e-view/config/hosts/node1.toml'), d...ser='maxbrain'), cpu_p_cores='0-15', cpu_e_cores='16-31', ram_gb=94.0, dashboard_bind='127.0.0.1', dashboard_port=8787)\n\n    @pytest.fixture(scope=\"session\")\n    def lean_session(host_cfg):\n        \"\"\"ONE REPL session for the whole `lean` tier.\n    \n        `import Mathlib` costs ~13.8 s. Paying it per test would put the tier an order of magnitude over\n        its 12-minute budget, so the session is shared and tests must not leave declarations behind \u2014\n        `sc",
-        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[E-constantinfo-census]",
-        "tier": "lean"
-      },
-      {
-        "message": "host_cfg = HostConfig(name='node1', role='train', source=PosixPath('/home/maxbrain/LeanDLLM-v5e-view/config/hosts/node1.toml'), d...ser='maxbrain'), cpu_p_cores='0-15', cpu_e_cores='16-31', ram_gb=94.0, dashboard_bind='127.0.0.1', dashboard_port=8787)\n\n    @pytest.fixture(scope=\"session\")\n    def lean_session(host_cfg):\n        \"\"\"ONE REPL session for the whole `lean` tier.\n    \n        `import Mathlib` costs ~13.8 s. Paying it per test would put the tier an order of magnitude over\n        its 12-minute budget, so the session is shared and tests must not leave declarations behind \u2014\n        `sc",
-        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[E-generated-recursor-has-no-source]",
-        "tier": "lean"
-      },
-      {
-        "message": "host_cfg = HostConfig(name='node1', role='train', source=PosixPath('/home/maxbrain/LeanDLLM-v5e-view/config/hosts/node1.toml'), d...ser='maxbrain'), cpu_p_cores='0-15', cpu_e_cores='16-31', ram_gb=94.0, dashboard_bind='127.0.0.1', dashboard_port=8787)\n\n    @pytest.fixture(scope=\"session\")\n    def lean_session(host_cfg):\n        \"\"\"ONE REPL session for the whole `lean` tier.\n    \n        `import Mathlib` costs ~13.8 s. Paying it per test would put the tier an order of magnitude over\n        its 12-minute budget, so the session is shared and tests must not leave declarations behind \u2014\n        `sc",
-        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[E-equation-lemmas-are-lazy]",
-        "tier": "lean"
-      },
-      {
-        "message": "host_cfg = HostConfig(name='node1', role='train', source=PosixPath('/home/maxbrain/LeanDLLM-v5e-view/config/hosts/node1.toml'), d...ser='maxbrain'), cpu_p_cores='0-15', cpu_e_cores='16-31', ram_gb=94.0, dashboard_bind='127.0.0.1', dashboard_port=8787)\n\n    @pytest.fixture(scope=\"session\")\n    def lean_session(host_cfg):\n        \"\"\"ONE REPL session for the whole `lean` tier.\n    \n        `import Mathlib` costs ~13.8 s. Paying it per test would put the tier an order of magnitude over\n        its 12-minute budget, so the session is shared and tests must not leave declarations behind \u2014\n        `sc",
-        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[E-private-name-mangling]",
-        "tier": "lean"
-      },
-      {
-        "message": "host_cfg = HostConfig(name='node1', role='train', source=PosixPath('/home/maxbrain/LeanDLLM-v5e-view/config/hosts/node1.toml'), d...ser='maxbrain'), cpu_p_cores='0-15', cpu_e_cores='16-31', ram_gb=94.0, dashboard_bind='127.0.0.1', dashboard_port=8787)\n\n    @pytest.fixture(scope=\"session\")\n    def lean_session(host_cfg):\n        \"\"\"ONE REPL session for the whole `lean` tier.\n    \n        `import Mathlib` costs ~13.8 s. Paying it per test would put the tier an order of magnitude over\n        its 12-minute budget, so the session is shared and tests must not leave declarations behind \u2014\n        `sc",
-        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[E-to-additive-pair]",
-        "tier": "lean"
-      },
-      {
-        "message": "host_cfg = HostConfig(name='node1', role='train', source=PosixPath('/home/maxbrain/LeanDLLM-v5e-view/config/hosts/node1.toml'), d...ser='maxbrain'), cpu_p_cores='0-15', cpu_e_cores='16-31', ram_gb=94.0, dashboard_bind='127.0.0.1', dashboard_port=8787)\n\n    @pytest.fixture(scope=\"session\")\n    def lean_session(host_cfg):\n        \"\"\"ONE REPL session for the whole `lean` tier.\n    \n        `import Mathlib` costs ~13.8 s. Paying it per test would put the tier an order of magnitude over\n        its 12-minute budget, so the session is shared and tests must not leave declarations behind \u2014\n        `sc",
-        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[E-discr-tree-key-is-conclusion-only]",
-        "tier": "lean"
-      },
-      {
-        "message": "host_cfg = HostConfig(name='node1', role='train', source=PosixPath('/home/maxbrain/LeanDLLM-v5e-view/config/hosts/node1.toml'), d...ser='maxbrain'), cpu_p_cores='0-15', cpu_e_cores='16-31', ram_gb=94.0, dashboard_bind='127.0.0.1', dashboard_port=8787)\n\n    @pytest.fixture(scope=\"session\")\n    def lean_session(host_cfg):\n        \"\"\"ONE REPL session for the whole `lean` tier.\n    \n        `import Mathlib` costs ~13.8 s. Paying it per test would put the tier an order of magnitude over\n        its 12-minute budget, so the session is shared and tests must not leave declarations behind \u2014\n        `sc",
-        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[E-discr-tree-key-is-mostly-wildcard]",
-        "tier": "lean"
-      },
-      {
-        "message": "host_cfg = HostConfig(name='node1', role='train', source=PosixPath('/home/maxbrain/LeanDLLM-v5e-view/config/hosts/node1.toml'), d...ser='maxbrain'), cpu_p_cores='0-15', cpu_e_cores='16-31', ram_gb=94.0, dashboard_bind='127.0.0.1', dashboard_port=8787)\n\n    @pytest.fixture(scope=\"session\")\n    def lean_session(host_cfg):\n        \"\"\"ONE REPL session for the whole `lean` tier.\n    \n        `import Mathlib` costs ~13.8 s. Paying it per test would put the tier an order of magnitude over\n        its 12-minute budget, so the session is shared and tests must not leave declarations behind \u2014\n        `sc",
-        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[E-discr-tree-key-drops-universes-but-the-rendering-shows-them]",
-        "tier": "lean"
-      },
-      {
-        "message": "host_cfg = HostConfig(name='node1', role='train', source=PosixPath('/home/maxbrain/LeanDLLM-v5e-view/config/hosts/node1.toml'), d...ser='maxbrain'), cpu_p_cores='0-15', cpu_e_cores='16-31', ram_gb=94.0, dashboard_bind='127.0.0.1', dashboard_port=8787)\n\n    @pytest.fixture(scope=\"session\")\n    def lean_session(host_cfg):\n        \"\"\"ONE REPL session for the whole `lean` tier.\n    \n        `import Mathlib` costs ~13.8 s. Paying it per test would put the tier an order of magnitude over\n        its 12-minute budget, so the session is shared and tests must not leave declarations behind \u2014\n        `sc",
-        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[E-protected-open]",
-        "tier": "lean"
-      },
-      {
-        "message": "host_cfg = HostConfig(name='node1', role='train', source=PosixPath('/home/maxbrain/LeanDLLM-v5e-view/config/hosts/node1.toml'), d...ser='maxbrain'), cpu_p_cores='0-15', cpu_e_cores='16-31', ram_gb=94.0, dashboard_bind='127.0.0.1', dashboard_port=8787)\n\n    @pytest.fixture(scope=\"session\")\n    def lean_session(host_cfg):\n        \"\"\"ONE REPL session for the whole `lean` tier.\n    \n        `import Mathlib` costs ~13.8 s. Paying it per test would put the tier an order of magnitude over\n        its 12-minute budget, so the session is shared and tests must not leave declarations behind \u2014\n        `sc",
-        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[E-resolution-is-relative-to-the-import-closure]",
-        "tier": "lean"
-      },
-      {
-        "message": "host_cfg = HostConfig(name='node1', role='train', source=PosixPath('/home/maxbrain/LeanDLLM-v5e-view/config/hosts/node1.toml'), d...ser='maxbrain'), cpu_p_cores='0-15', cpu_e_cores='16-31', ram_gb=94.0, dashboard_bind='127.0.0.1', dashboard_port=8787)\n\n    @pytest.fixture(scope=\"session\")\n    def lean_session(host_cfg):\n        \"\"\"ONE REPL session for the whole `lean` tier.\n    \n        `import Mathlib` costs ~13.8 s. Paying it per test would put the tier an order of magnitude over\n        its 12-minute budget, so the session is shared and tests must not leave declarations behind \u2014\n        `sc",
-        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[E-import-mathlib-offers-a-nearer-namespace-match]",
-        "tier": "lean"
-      },
-      {
-        "message": "host_cfg = HostConfig(name='node1', role='train', source=PosixPath('/home/maxbrain/LeanDLLM-v5e-view/config/hosts/node1.toml'), d...ser='maxbrain'), cpu_p_cores='0-15', cpu_e_cores='16-31', ram_gb=94.0, dashboard_bind='127.0.0.1', dashboard_port=8787)\n\n    @pytest.fixture(scope=\"session\")\n    def lean_session(host_cfg):\n        \"\"\"ONE REPL session for the whole `lean` tier.\n    \n        `import Mathlib` costs ~13.8 s. Paying it per test would put the tier an order of magnitude over\n        its 12-minute budget, so the session is shared and tests must not leave declarations behind \u2014\n        `sc",
-        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[E-open-ambiguity-is-resolved-by-elaboration]",
-        "tier": "lean"
-      },
-      {
-        "message": "host_cfg = HostConfig(name='node1', role='train', source=PosixPath('/home/maxbrain/LeanDLLM-v5e-view/config/hosts/node1.toml'), d...ser='maxbrain'), cpu_p_cores='0-15', cpu_e_cores='16-31', ram_gb=94.0, dashboard_bind='127.0.0.1', dashboard_port=8787)\n\n    @pytest.fixture(scope=\"session\")\n    def lean_session(host_cfg):\n        \"\"\"ONE REPL session for the whole `lean` tier.\n    \n        `import Mathlib` costs ~13.8 s. Paying it per test would put the tier an order of magnitude over\n        its 12-minute budget, so the session is shared and tests must not leave declarations behind \u2014\n        `sc",
-        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[E-dotted-decl-opens-namespace]",
-        "tier": "lean"
-      },
-      {
-        "message": "host_cfg = HostConfig(name='node1', role='train', source=PosixPath('/home/maxbrain/LeanDLLM-v5e-view/config/hosts/node1.toml'), d...ser='maxbrain'), cpu_p_cores='0-15', cpu_e_cores='16-31', ram_gb=94.0, dashboard_bind='127.0.0.1', dashboard_port=8787)\n\n    @pytest.fixture(scope=\"session\")\n    def lean_session(host_cfg):\n        \"\"\"ONE REPL session for the whole `lean` tier.\n    \n        `import Mathlib` costs ~13.8 s. Paying it per test would put the tier an order of magnitude over\n        its 12-minute budget, so the session is shared and tests must not leave declarations behind \u2014\n        `sc",
-        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[T-infotree-original-drops-roots]",
-        "tier": "lean"
-      },
-      {
-        "message": "host_cfg = HostConfig(name='node1', role='train', source=PosixPath('/home/maxbrain/LeanDLLM-v5e-view/config/hosts/node1.toml'), d...ser='maxbrain'), cpu_p_cores='0-15', cpu_e_cores='16-31', ram_gb=94.0, dashboard_bind='127.0.0.1', dashboard_port=8787)\n\n    @pytest.fixture(scope=\"session\")\n    def lean_session(host_cfg):\n        \"\"\"ONE REPL session for the whole `lean` tier.\n    \n        `import Mathlib` costs ~13.8 s. Paying it per test would put the tier an order of magnitude over\n        its 12-minute budget, so the session is shared and tests must not leave declarations behind \u2014\n        `sc",
-        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[T-infotree-full-keeps-roots]",
-        "tier": "lean"
-      },
-      {
-        "message": "host_cfg = HostConfig(name='node1', role='train', source=PosixPath('/home/maxbrain/LeanDLLM-v5e-view/config/hosts/node1.toml'), d...ser='maxbrain'), cpu_p_cores='0-15', cpu_e_cores='16-31', ram_gb=94.0, dashboard_bind='127.0.0.1', dashboard_port=8787)\n\n    @pytest.fixture(scope=\"session\")\n    def lean_session(host_cfg):\n        \"\"\"ONE REPL session for the whole `lean` tier.\n    \n        `import Mathlib` costs ~13.8 s. Paying it per test would put the tier an order of magnitude over\n        its 12-minute budget, so the session is shared and tests must not leave declarations behind \u2014\n        `sc",
-        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[T-first-commits-on-progress]",
-        "tier": "lean"
-      },
-      {
-        "message": "host_cfg = HostConfig(name='node1', role='train', source=PosixPath('/home/maxbrain/LeanDLLM-v5e-view/config/hosts/node1.toml'), d...ser='maxbrain'), cpu_p_cores='0-15', cpu_e_cores='16-31', ram_gb=94.0, dashboard_bind='127.0.0.1', dashboard_port=8787)\n\n    @pytest.fixture(scope=\"session\")\n    def lean_session(host_cfg):\n        \"\"\"ONE REPL session for the whole `lean` tier.\n    \n        `import Mathlib` costs ~13.8 s. Paying it per test would put the tier an order of magnitude over\n        its 12-minute budget, so the session is shared and tests must not leave declarations behind \u2014\n        `sc",
-        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[T-simp-alone-cannot-close-it]",
-        "tier": "lean"
-      },
-      {
-        "message": "host_cfg = HostConfig(name='node1', role='train', source=PosixPath('/home/maxbrain/LeanDLLM-v5e-view/config/hosts/node1.toml'), d...ser='maxbrain'), cpu_p_cores='0-15', cpu_e_cores='16-31', ram_gb=94.0, dashboard_bind='127.0.0.1', dashboard_port=8787)\n\n    @pytest.fixture(scope=\"session\")\n    def lean_session(host_cfg):\n        \"\"\"ONE REPL session for the whole `lean` tier.\n    \n        `import Mathlib` costs ~13.8 s. Paying it per test would put the tier an order of magnitude over\n        its 12-minute budget, so the session is shared and tests must not leave declarations behind \u2014\n        `sc",
-        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[T-first-with-done-backtracks]",
-        "tier": "lean"
-      },
-      {
-        "message": "host_cfg = HostConfig(name='node1', role='train', source=PosixPath('/home/maxbrain/LeanDLLM-v5e-view/config/hosts/node1.toml'), d...ser='maxbrain'), cpu_p_cores='0-15', cpu_e_cores='16-31', ram_gb=94.0, dashboard_bind='127.0.0.1', dashboard_port=8787)\n\n    @pytest.fixture(scope=\"session\")\n    def lean_session(host_cfg):\n        \"\"\"ONE REPL session for the whole `lean` tier.\n    \n        `import Mathlib` costs ~13.8 s. Paying it per test would put the tier an order of magnitude over\n        its 12-minute budget, so the session is shared and tests must not leave declarations behind \u2014\n        `sc",
-        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[T-unknown-tactic-is-a-parse-error]",
-        "tier": "lean"
-      },
-      {
-        "message": "host_cfg = HostConfig(name='node1', role='train', source=PosixPath('/home/maxbrain/LeanDLLM-v5e-view/config/hosts/node1.toml'), d...ser='maxbrain'), cpu_p_cores='0-15', cpu_e_cores='16-31', ram_gb=94.0, dashboard_bind='127.0.0.1', dashboard_port=8787)\n\n    @pytest.fixture(scope=\"session\")\n    def lean_session(host_cfg):\n        \"\"\"ONE REPL session for the whole `lean` tier.\n    \n        `import Mathlib` costs ~13.8 s. Paying it per test would put the tier an order of magnitude over\n        its 12-minute budget, so the session is shared and tests must not leave declarations behind \u2014\n        `sc",
-        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[T-tactic-spans-are-nested]",
-        "tier": "lean"
-      },
-      {
-        "message": "host_cfg = HostConfig(name='node1', role='train', source=PosixPath('/home/maxbrain/LeanDLLM-v5e-view/config/hosts/node1.toml'), d...ser='maxbrain'), cpu_p_cores='0-15', cpu_e_cores='16-31', ram_gb=94.0, dashboard_bind='127.0.0.1', dashboard_port=8787)\n\n    @pytest.fixture(scope=\"session\")\n    def lean_session(host_cfg):\n        \"\"\"ONE REPL session for the whole `lean` tier.\n    \n        `import Mathlib` costs ~13.8 s. Paying it per test would put the tier an order of magnitude over\n        its 12-minute budget, so the session is shared and tests must not leave declarations behind \u2014\n        `sc",
-        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[K-native-decide-axioms]",
-        "tier": "lean"
-      },
-      {
-        "message": "host_cfg = HostConfig(name='node1', role='train', source=PosixPath('/home/maxbrain/LeanDLLM-v5e-view/config/hosts/node1.toml'), d...ser='maxbrain'), cpu_p_cores='0-15', cpu_e_cores='16-31', ram_gb=94.0, dashboard_bind='127.0.0.1', dashboard_port=8787)\n\n    @pytest.fixture(scope=\"session\")\n    def lean_session(host_cfg):\n        \"\"\"ONE REPL session for the whole `lean` tier.\n    \n        `import Mathlib` costs ~13.8 s. Paying it per test would put the tier an order of magnitude over\n        its 12-minute budget, so the session is shared and tests must not leave declarations behind \u2014\n        `sc",
-        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[K-sorry-axioms]",
-        "tier": "lean"
-      },
-      {
-        "message": "host_cfg = HostConfig(name='node1', role='train', source=PosixPath('/home/maxbrain/LeanDLLM-v5e-view/config/hosts/node1.toml'), d...ser='maxbrain'), cpu_p_cores='0-15', cpu_e_cores='16-31', ram_gb=94.0, dashboard_bind='127.0.0.1', dashboard_port=8787)\n\n    @pytest.fixture(scope=\"session\")\n    def lean_session(host_cfg):\n        \"\"\"ONE REPL session for the whole `lean` tier.\n    \n        `import Mathlib` costs ~13.8 s. Paying it per test would put the tier an order of magnitude over\n        its 12-minute budget, so the session is shared and tests must not leave declarations behind \u2014\n        `sc",
-        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[K-print-axioms-is-not-a-constant-closure]",
-        "tier": "lean"
-      },
-      {
-        "message": "host_cfg = HostConfig(name='node1', role='train', source=PosixPath('/home/maxbrain/LeanDLLM-v5e-view/config/hosts/node1.toml'), d...ser='maxbrain'), cpu_p_cores='0-15', cpu_e_cores='16-31', ram_gb=94.0, dashboard_bind='127.0.0.1', dashboard_port=8787)\n\n    @pytest.fixture(scope=\"session\")\n    def lean_session(host_cfg):\n        \"\"\"ONE REPL session for the whole `lean` tier.\n    \n        `import Mathlib` costs ~13.8 s. Paying it per test would put the tier an order of magnitude over\n        its 12-minute budget, so the session is shared and tests must not leave declarations behind \u2014\n        `sc",
-        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[K-default-simp-set-size]",
-        "tier": "lean"
-      },
-      {
-        "message": "host_cfg = HostConfig(name='node1', role='train', source=PosixPath('/home/maxbrain/LeanDLLM-v5e-view/config/hosts/node1.toml'), d...ser='maxbrain'), cpu_p_cores='0-15', cpu_e_cores='16-31', ram_gb=94.0, dashboard_bind='127.0.0.1', dashboard_port=8787)\n\n    @pytest.fixture(scope=\"session\")\n    def lean_session(host_cfg):\n        \"\"\"ONE REPL session for the whole `lean` tier.\n    \n        `import Mathlib` costs ~13.8 s. Paying it per test would put the tier an order of magnitude over\n        its 12-minute budget, so the session is shared and tests must not leave declarations behind \u2014\n        `sc",
-        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[K-decide-constant-use]",
-        "tier": "lean"
-      },
-      {
-        "message": "host_cfg = HostConfig(name='node1', role='train', source=PosixPath('/home/maxbrain/LeanDLLM-v5e-view/config/hosts/node1.toml'), d...ser='maxbrain'), cpu_p_cores='0-15', cpu_e_cores='16-31', ram_gb=94.0, dashboard_bind='127.0.0.1', dashboard_port=8787)\n\n    @pytest.fixture(scope=\"session\")\n    def lean_session(host_cfg):\n        \"\"\"ONE REPL session for the whole `lean` tier.\n    \n        `import Mathlib` costs ~13.8 s. Paying it per test would put the tier an order of magnitude over\n        its 12-minute budget, so the session is shared and tests must not leave declarations behind \u2014\n        `sc",
-        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[K-theorem-values-are-opaque-by-default]",
-        "tier": "lean"
-      },
-      {
-        "message": "host_cfg = HostConfig(name='node1', role='train', source=PosixPath('/home/maxbrain/LeanDLLM-v5e-view/config/hosts/node1.toml'), d...ser='maxbrain'), cpu_p_cores='0-15', cpu_e_cores='16-31', ram_gb=94.0, dashboard_bind='127.0.0.1', dashboard_port=8787)\n\n    @pytest.fixture(scope=\"session\")\n    def lean_session(host_cfg):\n        \"\"\"ONE REPL session for the whole `lean` tier.\n    \n        `import Mathlib` costs ~13.8 s. Paying it per test would put the tier an order of magnitude over\n        its 12-minute budget, so the session is shared and tests must not leave declarations behind \u2014\n        `sc",
-        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[K-elaborator-introduces-unwritten-constants]",
-        "tier": "lean"
-      },
-      {
-        "message": "host_cfg = HostConfig(name='node1', role='train', source=PosixPath('/home/maxbrain/LeanDLLM-v5e-view/config/hosts/node1.toml'), d...ser='maxbrain'), cpu_p_cores='0-15', cpu_e_cores='16-31', ram_gb=94.0, dashboard_bind='127.0.0.1', dashboard_port=8787)\n\n    @pytest.fixture(scope=\"session\")\n    def lean_session(host_cfg):\n        \"\"\"ONE REPL session for the whole `lean` tier.\n    \n        `import Mathlib` costs ~13.8 s. Paying it per test would put the tier an order of magnitude over\n        its 12-minute budget, so the session is shared and tests must not leave declarations behind \u2014\n        `sc",
-        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[T-pp-is-namespace-relative]",
-        "tier": "lean"
-      },
-      {
-        "message": "host_cfg = HostConfig(name='node1', role='train', source=PosixPath('/home/maxbrain/LeanDLLM-v5e-view/config/hosts/node1.toml'), d...ser='maxbrain'), cpu_p_cores='0-15', cpu_e_cores='16-31', ram_gb=94.0, dashboard_bind='127.0.0.1', dashboard_port=8787)\n\n    @pytest.fixture(scope=\"session\")\n    def lean_session(host_cfg):\n        \"\"\"ONE REPL session for the whole `lean` tier.\n    \n        `import Mathlib` costs ~13.8 s. Paying it per test would put the tier an order of magnitude over\n        its 12-minute budget, so the session is shared and tests must not leave declarations behind \u2014\n        `sc",
-        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[T-pp-proofs-elides-to-an-unparseable-marker]",
-        "tier": "lean"
-      },
-      {
-        "message": "host_cfg = HostConfig(name='node1', role='train', source=PosixPath('/home/maxbrain/LeanDLLM-v5e-view/config/hosts/node1.toml'), d...ser='maxbrain'), cpu_p_cores='0-15', cpu_e_cores='16-31', ram_gb=94.0, dashboard_bind='127.0.0.1', dashboard_port=8787)\n\n    @pytest.fixture(scope=\"session\")\n    def lean_session(host_cfg):\n        \"\"\"ONE REPL session for the whole `lean` tier.\n    \n        `import Mathlib` costs ~13.8 s. Paying it per test would put the tier an order of magnitude over\n        its 12-minute budget, so the session is shared and tests must not leave declarations behind \u2014\n        `sc",
-        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[T-pp-omits-binder-types-it-thinks-are-inferable]",
-        "tier": "lean"
-      },
-      {
-        "message": "host_cfg = HostConfig(name='node1', role='train', source=PosixPath('/home/maxbrain/LeanDLLM-v5e-view/config/hosts/node1.toml'), d...ser='maxbrain'), cpu_p_cores='0-15', cpu_e_cores='16-31', ram_gb=94.0, dashboard_bind='127.0.0.1', dashboard_port=8787)\n\n    @pytest.fixture(scope=\"session\")\n    def lean_session(host_cfg):\n        \"\"\"ONE REPL session for the whole `lean` tier.\n    \n        `import Mathlib` costs ~13.8 s. Paying it per test would put the tier an order of magnitude over\n        its 12-minute budget, so the session is shared and tests must not leave declarations behind \u2014\n        `sc",
-        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[K-hypothesis-universes-are-rigid]",
-        "tier": "lean"
-      },
-      {
-        "message": "host_cfg = HostConfig(name='node1', role='train', source=PosixPath('/home/maxbrain/LeanDLLM-v5e-view/config/hosts/node1.toml'), d...ser='maxbrain'), cpu_p_cores='0-15', cpu_e_cores='16-31', ram_gb=94.0, dashboard_bind='127.0.0.1', dashboard_port=8787)\n\n    @pytest.fixture(scope=\"session\")\n    def lean_session(host_cfg):\n        \"\"\"ONE REPL session for the whole `lean` tier.\n    \n        `import Mathlib` costs ~13.8 s. Paying it per test would put the tier an order of magnitude over\n        its 12-minute budget, so the session is shared and tests must not leave declarations behind \u2014\n        `sc",
-        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[K-a-global-premise-is-polymorphic]",
-        "tier": "lean"
-      },
-      {
-        "message": "host_cfg = HostConfig(name='node1', role='train', source=PosixPath('/home/maxbrain/LeanDLLM-v5e-view/config/hosts/node1.toml'), d...ser='maxbrain'), cpu_p_cores='0-15', cpu_e_cores='16-31', ram_gb=94.0, dashboard_bind='127.0.0.1', dashboard_port=8787)\n\n    @pytest.fixture(scope=\"session\")\n    def lean_session(host_cfg):\n        \"\"\"ONE REPL session for the whole `lean` tier.\n    \n        `import Mathlib` costs ~13.8 s. Paying it per test would put the tier an order of magnitude over\n        its 12-minute budget, so the session is shared and tests must not leave declarations behind \u2014\n        `sc",
-        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[K-mathlib-is-in-scope-so-admissibility-is-not-structural]",
-        "tier": "lean"
-      },
-      {
-        "message": "host_cfg = HostConfig(name='node1', role='train', source=PosixPath('/home/maxbrain/LeanDLLM-v5e-view/config/hosts/node1.toml'), d...ser='maxbrain'), cpu_p_cores='0-15', cpu_e_cores='16-31', ram_gb=94.0, dashboard_bind='127.0.0.1', dashboard_port=8787)\n\n    @pytest.fixture(scope=\"session\")\n    def lean_session(host_cfg):\n        \"\"\"ONE REPL session for the whole `lean` tier.\n    \n        `import Mathlib` costs ~13.8 s. Paying it per test would put the tier an order of magnitude over\n        its 12-minute budget, so the session is shared and tests must not leave declarations behind \u2014\n        `sc",
-        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[T-pp-sanitizes-shadowed-names-with-a-dagger]",
-        "tier": "lean"
-      },
-      {
-        "message": "host_cfg = HostConfig(name='node1', role='train', source=PosixPath('/home/maxbrain/LeanDLLM-v5e-view/config/hosts/node1.toml'), d...ser='maxbrain'), cpu_p_cores='0-15', cpu_e_cores='16-31', ram_gb=94.0, dashboard_bind='127.0.0.1', dashboard_port=8787)\n\n    @pytest.fixture(scope=\"session\")\n    def lean_session(host_cfg):\n        \"\"\"ONE REPL session for the whole `lean` tier.\n    \n        `import Mathlib` costs ~13.8 s. Paying it per test would put the tier an order of magnitude over\n        its 12-minute budget, so the session is shared and tests must not leave declarations behind \u2014\n        `sc",
-        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[T-a-dotted-name-is-not-a-binder]",
-        "tier": "lean"
-      },
-      {
-        "message": "host_cfg = HostConfig(name='node1', role='train', source=PosixPath('/home/maxbrain/LeanDLLM-v5e-view/config/hosts/node1.toml'), d...ser='maxbrain'), cpu_p_cores='0-15', cpu_e_cores='16-31', ram_gb=94.0, dashboard_bind='127.0.0.1', dashboard_port=8787)\n\n    @pytest.fixture(scope=\"session\")\n    def lean_session(host_cfg):\n        \"\"\"ONE REPL session for the whole `lean` tier.\n    \n        `import Mathlib` costs ~13.8 s. Paying it per test would put the tier an order of magnitude over\n        its 12-minute budget, so the session is shared and tests must not leave declarations behind \u2014\n        `sc",
-        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[T-a-keyword-is-not-a-binder]",
-        "tier": "lean"
-      },
-      {
-        "message": "host_cfg = HostConfig(name='node1', role='train', source=PosixPath('/home/maxbrain/LeanDLLM-v5e-view/config/hosts/node1.toml'), d...ser='maxbrain'), cpu_p_cores='0-15', cpu_e_cores='16-31', ram_gb=94.0, dashboard_bind='127.0.0.1', dashboard_port=8787)\n\n    @pytest.fixture(scope=\"session\")\n    def lean_session(host_cfg):\n        \"\"\"ONE REPL session for the whole `lean` tier.\n    \n        `import Mathlib` costs ~13.8 s. Paying it per test would put the tier an order of magnitude over\n        its 12-minute budget, so the session is shared and tests must not leave declarations behind \u2014\n        `sc",
-        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[T-a-binder-shadows-the-global-lemma]",
-        "tier": "lean"
-      },
-      {
-        "message": "host_cfg = HostConfig(name='node1', role='train', source=PosixPath('/home/maxbrain/LeanDLLM-v5e-view/config/hosts/node1.toml'), d...ser='maxbrain'), cpu_p_cores='0-15', cpu_e_cores='16-31', ram_gb=94.0, dashboard_bind='127.0.0.1', dashboard_port=8787)\n\n    @pytest.fixture(scope=\"session\")\n    def lean_session(host_cfg):\n        \"\"\"ONE REPL session for the whole `lean` tier.\n    \n        `import Mathlib` costs ~13.8 s. Paying it per test would put the tier an order of magnitude over\n        its 12-minute budget, so the session is shared and tests must not leave declarations behind \u2014\n        `sc",
-        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[T-shadowing-under-open-is-not-ambiguous]",
-        "tier": "lean"
-      },
-      {
-        "message": "host_cfg = HostConfig(name='node1', role='train', source=PosixPath('/home/maxbrain/LeanDLLM-v5e-view/config/hosts/node1.toml'), d...ser='maxbrain'), cpu_p_cores='0-15', cpu_e_cores='16-31', ram_gb=94.0, dashboard_bind='127.0.0.1', dashboard_port=8787)\n\n    @pytest.fixture(scope=\"session\")\n    def lean_session(host_cfg):\n        \"\"\"ONE REPL session for the whole `lean` tier.\n    \n        `import Mathlib` costs ~13.8 s. Paying it per test would put the tier an order of magnitude over\n        its 12-minute budget, so the session is shared and tests must not leave declarations behind \u2014\n        `sc",
-        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[K-an-explicit-class-binder-is-a-local-instance]",
-        "tier": "lean"
-      },
-      {
-        "message": "host_cfg = HostConfig(name='node1', role='train', source=PosixPath('/home/maxbrain/LeanDLLM-v5e-view/config/hosts/node1.toml'), d...ser='maxbrain'), cpu_p_cores='0-15', cpu_e_cores='16-31', ram_gb=94.0, dashboard_bind='127.0.0.1', dashboard_port=8787)\n\n    @pytest.fixture(scope=\"session\")\n    def lean_session(host_cfg):\n        \"\"\"ONE REPL session for the whole `lean` tier.\n    \n        `import Mathlib` costs ~13.8 s. Paying it per test would put the tier an order of magnitude over\n        its 12-minute budget, so the session is shared and tests must not leave declarations behind \u2014\n        `sc",
-        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[K-sixty-four-unused-binders-are-warnings-only]",
-        "tier": "lean"
-      },
-      {
-        "message": "host_cfg = HostConfig(name='node1', role='train', source=PosixPath('/home/maxbrain/LeanDLLM-v5e-view/config/hosts/node1.toml'), d...ser='maxbrain'), cpu_p_cores='0-15', cpu_e_cores='16-31', ram_gb=94.0, dashboard_bind='127.0.0.1', dashboard_port=8787)\n\n    @pytest.fixture(scope=\"session\")\n    def lean_session(host_cfg):\n        \"\"\"ONE REPL session for the whole `lean` tier.\n    \n        `import Mathlib` costs ~13.8 s. Paying it per test would put the tier an order of magnitude over\n        its 12-minute budget, so the session is shared and tests must not leave declarations behind \u2014\n        `sc",
-        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[K-a-minted-private-theorem-is-polymorphic]",
-        "tier": "lean"
-      },
-      {
-        "message": "host_cfg = HostConfig(name='node1', role='train', source=PosixPath('/home/maxbrain/LeanDLLM-v5e-view/config/hosts/node1.toml'), d...ser='maxbrain'), cpu_p_cores='0-15', cpu_e_cores='16-31', ram_gb=94.0, dashboard_bind='127.0.0.1', dashboard_port=8787)\n\n    @pytest.fixture(scope=\"session\")\n    def lean_session(host_cfg):\n        \"\"\"ONE REPL session for the whole `lean` tier.\n    \n        `import Mathlib` costs ~13.8 s. Paying it per test would put the tier an order of magnitude over\n        its 12-minute budget, so the session is shared and tests must not leave declarations behind \u2014\n        `sc",
-        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[K-a-minted-def-premise-is-polymorphic]",
-        "tier": "lean"
-      },
-      {
-        "message": "host_cfg = HostConfig(name='node1', role='train', source=PosixPath('/home/maxbrain/LeanDLLM-v5e-view/config/hosts/node1.toml'), d...ser='maxbrain'), cpu_p_cores='0-15', cpu_e_cores='16-31', ram_gb=94.0, dashboard_bind='127.0.0.1', dashboard_port=8787)\n\n    @pytest.fixture(scope=\"session\")\n    def lean_session(host_cfg):\n        \"\"\"ONE REPL session for the whole `lean` tier.\n    \n        `import Mathlib` costs ~13.8 s. Paying it per test would put the tier an order of magnitude over\n        its 12-minute budget, so the session is shared and tests must not leave declarations behind \u2014\n        `sc",
-        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[K-a-section-variable-is-a-binder-and-as-rigid]",
-        "tier": "lean"
-      },
-      {
-        "message": "host_cfg = HostConfig(name='node1', role='train', source=PosixPath('/home/maxbrain/LeanDLLM-v5e-view/config/hosts/node1.toml'), d...ser='maxbrain'), cpu_p_cores='0-15', cpu_e_cores='16-31', ram_gb=94.0, dashboard_bind='127.0.0.1', dashboard_port=8787)\n\n    @pytest.fixture(scope=\"session\")\n    def lean_session(host_cfg):\n        \"\"\"ONE REPL session for the whole `lean` tier.\n    \n        `import Mathlib` costs ~13.8 s. Paying it per test would put the tier an order of magnitude over\n        its 12-minute budget, so the session is shared and tests must not leave declarations behind \u2014\n        `sc",
-        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[K-a-minted-def-is-the-def-not-an-opaque-variable]",
-        "tier": "lean"
-      },
-      {
-        "message": "host_cfg = HostConfig(name='node1', role='train', source=PosixPath('/home/maxbrain/LeanDLLM-v5e-view/config/hosts/node1.toml'), d...ser='maxbrain'), cpu_p_cores='0-15', cpu_e_cores='16-31', ram_gb=94.0, dashboard_bind='127.0.0.1', dashboard_port=8787)\n\n    @pytest.fixture(scope=\"session\")\n    def lean_session(host_cfg):\n        \"\"\"ONE REPL session for the whole `lean` tier.\n    \n        `import Mathlib` costs ~13.8 s. Paying it per test would put the tier an order of magnitude over\n        its 12-minute budget, so the session is shared and tests must not leave declarations behind \u2014\n        `sc",
-        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[K-the-minted-name-does-not-reach-the-real-name-in-a-goal]",
-        "tier": "lean"
-      },
-      {
-        "message": "host_cfg = HostConfig(name='node1', role='train', source=PosixPath('/home/maxbrain/LeanDLLM-v5e-view/config/hosts/node1.toml'), d...ser='maxbrain'), cpu_p_cores='0-15', cpu_e_cores='16-31', ram_gb=94.0, dashboard_bind='127.0.0.1', dashboard_port=8787)\n\n    @pytest.fixture(scope=\"session\")\n    def lean_session(host_cfg):\n        \"\"\"ONE REPL session for the whole `lean` tier.\n    \n        `import Mathlib` costs ~13.8 s. Paying it per test would put the tier an order of magnitude over\n        its 12-minute budget, so the session is shared and tests must not leave declarations behind \u2014\n        `sc",
-        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[K-a-paraphrase-minted-theorem-carries-the-paraphrase-form]",
-        "tier": "lean"
-      },
-      {
-        "message": "host_cfg = HostConfig(name='node1', role='train', source=PosixPath('/home/maxbrain/LeanDLLM-v5e-view/config/hosts/node1.toml'), d...ser='maxbrain'), cpu_p_cores='0-15', cpu_e_cores='16-31', ram_gb=94.0, dashboard_bind='127.0.0.1', dashboard_port=8787)\n\n    @pytest.fixture(scope=\"session\")\n    def lean_session(host_cfg):\n        \"\"\"ONE REPL session for the whole `lean` tier.\n    \n        `import Mathlib` costs ~13.8 s. Paying it per test would put the tier an order of magnitude over\n        its 12-minute budget, so the session is shared and tests must not leave declarations behind \u2014\n        `sc",
-        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[K-minted-universes-must-be-declared-under-autoimplicit-false]",
-        "tier": "lean"
-      },
-      {
-        "message": "host_cfg = HostConfig(name='node1', role='train', source=PosixPath('/home/maxbrain/LeanDLLM-v5e-view/config/hosts/node1.toml'), d...ser='maxbrain'), cpu_p_cores='0-15', cpu_e_cores='16-31', ram_gb=94.0, dashboard_bind='127.0.0.1', dashboard_port=8787)\n\n    @pytest.fixture(scope=\"session\")\n    def lean_session(host_cfg):\n        \"\"\"ONE REPL session for the whole `lean` tier.\n    \n        `import Mathlib` costs ~13.8 s. Paying it per test would put the tier an order of magnitude over\n        its 12-minute budget, so the session is shared and tests must not leave declarations behind \u2014\n        `sc",
-        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[K-a-minted-slot-may-always-be-a-def-and-not-always-a-theorem]",
-        "tier": "lean"
-      },
-      {
-        "message": "host_cfg = HostConfig(name='node1', role='train', source=PosixPath('/home/maxbrain/LeanDLLM-v5e-view/config/hosts/node1.toml'), d...ser='maxbrain'), cpu_p_cores='0-15', cpu_e_cores='16-31', ram_gb=94.0, dashboard_bind='127.0.0.1', dashboard_port=8787)\n\n    @pytest.fixture(scope=\"session\")\n    def lean_session(host_cfg):\n        \"\"\"ONE REPL session for the whole `lean` tier.\n    \n        `import Mathlib` costs ~13.8 s. Paying it per test would put the tier an order of magnitude over\n        its 12-minute budget, so the session is shared and tests must not leave declarations behind \u2014\n        `sc",
-        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[K-a-minted-def-of-class-type-is-not-an-instance]",
-        "tier": "lean"
-      },
-      {
-        "message": "host_cfg = HostConfig(name='node1', role='train', source=PosixPath('/home/maxbrain/LeanDLLM-v5e-view/config/hosts/node1.toml'), d...ser='maxbrain'), cpu_p_cores='0-15', cpu_e_cores='16-31', ram_gb=94.0, dashboard_bind='127.0.0.1', dashboard_port=8787)\n\n    @pytest.fixture(scope=\"session\")\n    def lean_session(host_cfg):\n        \"\"\"ONE REPL session for the whole `lean` tier.\n    \n        `import Mathlib` costs ~13.8 s. Paying it per test would put the tier an order of magnitude over\n        its 12-minute budget, so the session is shared and tests must not leave declarations behind \u2014\n        `sc",
-        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[K-a-let-slot-in-the-statement-is-simp-unfoldable]",
-        "tier": "lean"
-      },
-      {
-        "message": "host_cfg = HostConfig(name='node1', role='train', source=PosixPath('/home/maxbrain/LeanDLLM-v5e-view/config/hosts/node1.toml'), d...ser='maxbrain'), cpu_p_cores='0-15', cpu_e_cores='16-31', ram_gb=94.0, dashboard_bind='127.0.0.1', dashboard_port=8787)\n\n    @pytest.fixture(scope=\"session\")\n    def lean_session(host_cfg):\n        \"\"\"ONE REPL session for the whole `lean` tier.\n    \n        `import Mathlib` costs ~13.8 s. Paying it per test would put the tier an order of magnitude over\n        its 12-minute budget, so the session is shared and tests must not leave declarations behind \u2014\n        `sc",
-        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[K-a-sixty-four-declaration-minted-prelude-is-warning-free]",
-        "tier": "lean"
-      },
-      {
-        "message": "host_cfg = HostConfig(name='node1', role='train', source=PosixPath('/home/maxbrain/LeanDLLM-v5e-view/config/hosts/node1.toml'), d...ser='maxbrain'), cpu_p_cores='0-15', cpu_e_cores='16-31', ram_gb=94.0, dashboard_bind='127.0.0.1', dashboard_port=8787)\n\n    @pytest.fixture(scope=\"session\")\n    def lean_session(host_cfg):\n        \"\"\"ONE REPL session for the whole `lean` tier.\n    \n        `import Mathlib` costs ~13.8 s. Paying it per test would put the tier an order of magnitude over\n        its 12-minute budget, so the session is shared and tests must not leave declarations behind \u2014\n        `sc",
-        "nodeid": "tests/integration/test_int_lean_repl.py::test_a_true_theorem_is_clean",
-        "tier": "lean"
-      },
-      {
-        "message": "host_cfg = HostConfig(name='node1', role='train', source=PosixPath('/home/maxbrain/LeanDLLM-v5e-view/config/hosts/node1.toml'), d...ser='maxbrain'), cpu_p_cores='0-15', cpu_e_cores='16-31', ram_gb=94.0, dashboard_bind='127.0.0.1', dashboard_port=8787)\n\n    @pytest.fixture(scope=\"session\")\n    def lean_session(host_cfg):\n        \"\"\"ONE REPL session for the whole `lean` tier.\n    \n        `import Mathlib` costs ~13.8 s. Paying it per test would put the tier an order of magnitude over\n        its 12-minute budget, so the session is shared and tests must not leave declarations behind \u2014\n        `sc",
-        "nodeid": "tests/integration/test_int_lean_repl.py::test_a_false_goal_is_never_reported_clean",
-        "tier": "lean"
-      },
-      {
-        "message": "host_cfg = HostConfig(name='node1', role='train', source=PosixPath('/home/maxbrain/LeanDLLM-v5e-view/config/hosts/node1.toml'), d...ser='maxbrain'), cpu_p_cores='0-15', cpu_e_cores='16-31', ram_gb=94.0, dashboard_bind='127.0.0.1', dashboard_port=8787)\n\n    @pytest.fixture(scope=\"session\")\n    def lean_session(host_cfg):\n        \"\"\"ONE REPL session for the whole `lean` tier.\n    \n        `import Mathlib` costs ~13.8 s. Paying it per test would put the tier an order of magnitude over\n        its 12-minute budget, so the session is shared and tests must not leave declarations behind \u2014\n        `sc",
-        "nodeid": "tests/integration/test_int_lean_repl.py::test_a_nonsense_proof_is_not_clean",
-        "tier": "lean"
-      },
-      {
-        "message": "host_cfg = HostConfig(name='node1', role='train', source=PosixPath('/home/maxbrain/LeanDLLM-v5e-view/config/hosts/node1.toml'), d...ser='maxbrain'), cpu_p_cores='0-15', cpu_e_cores='16-31', ram_gb=94.0, dashboard_bind='127.0.0.1', dashboard_port=8787)\n\n    @pytest.fixture(scope=\"session\")\n    def lean_session(host_cfg):\n        \"\"\"ONE REPL session for the whole `lean` tier.\n    \n        `import Mathlib` costs ~13.8 s. Paying it per test would put the tier an order of magnitude over\n        its 12-minute budget, so the session is shared and tests must not leave declarations behind \u2014\n        `sc",
-        "nodeid": "tests/integration/test_int_lean_repl.py::test_a_sorry_is_visible_as_a_hole",
-        "tier": "lean"
-      },
-      {
-        "message": "host_cfg = HostConfig(name='node1', role='train', source=PosixPath('/home/maxbrain/LeanDLLM-v5e-view/config/hosts/node1.toml'), d...ser='maxbrain'), cpu_p_cores='0-15', cpu_e_cores='16-31', ram_gb=94.0, dashboard_bind='127.0.0.1', dashboard_port=8787)\n\n    @pytest.fixture(scope=\"session\")\n    def lean_session(host_cfg):\n        \"\"\"ONE REPL session for the whole `lean` tier.\n    \n        `import Mathlib` costs ~13.8 s. Paying it per test would put the tier an order of magnitude over\n        its 12-minute budget, so the session is shared and tests must not leave declarations behind \u2014\n        `sc",
-        "nodeid": "tests/integration/test_int_lean_repl.py::test_a_sorry_nested_inside_a_have_is_also_visible",
-        "tier": "lean"
-      },
-      {
-        "message": "host_cfg = HostConfig(name='node1', role='train', source=PosixPath('/home/maxbrain/LeanDLLM-v5e-view/config/hosts/node1.toml'), d...ser='maxbrain'), cpu_p_cores='0-15', cpu_e_cores='16-31', ram_gb=94.0, dashboard_bind='127.0.0.1', dashboard_port=8787)\n\n    @pytest.fixture(scope=\"session\")\n    def lean_session(host_cfg):\n        \"\"\"ONE REPL session for the whole `lean` tier.\n    \n        `import Mathlib` costs ~13.8 s. Paying it per test would put the tier an order of magnitude over\n        its 12-minute budget, so the session is shared and tests must not leave declarations behind \u2014\n        `sc",
-        "nodeid": "tests/integration/test_int_lean_repl.py::test_an_unknown_identifier_is_an_error_with_a_position",
-        "tier": "lean"
-      },
-      {
-        "message": "host_cfg = HostConfig(name='node1', role='train', source=PosixPath('/home/maxbrain/LeanDLLM-v5e-view/config/hosts/node1.toml'), d...ser='maxbrain'), cpu_p_cores='0-15', cpu_e_cores='16-31', ram_gb=94.0, dashboard_bind='127.0.0.1', dashboard_port=8787)\n\n    @pytest.fixture(scope=\"session\")\n    def lean_session(host_cfg):\n        \"\"\"ONE REPL session for the whole `lean` tier.\n    \n        `import Mathlib` costs ~13.8 s. Paying it per test would put the tier an order of magnitude over\n        its 12-minute budget, so the session is shared and tests must not leave declarations behind \u2014\n        `sc",
-        "nodeid": "tests/integration/test_int_lean_repl.py::test_all_tactics_returns_spans_and_used_constants",
-        "tier": "lean"
-      },
-      {
-        "message": "host_cfg = HostConfig(name='node1', role='train', source=PosixPath('/home/maxbrain/LeanDLLM-v5e-view/config/hosts/node1.toml'), d...ser='maxbrain'), cpu_p_cores='0-15', cpu_e_cores='16-31', ram_gb=94.0, dashboard_bind='127.0.0.1', dashboard_port=8787)\n\n    @pytest.fixture(scope=\"session\")\n    def lean_session(host_cfg):\n        \"\"\"ONE REPL session for the whole `lean` tier.\n    \n        `import Mathlib` costs ~13.8 s. Paying it per test would put the tier an order of magnitude over\n        its 12-minute budget, so the session is shared and tests must not leave declarations behind \u2014\n        `sc",
-        "nodeid": "tests/integration/test_int_lean_spec_contracts.py::test_the_spec_elaborates_with_no_message_at_all",
-        "tier": "lean"
-      },
-      {
-        "message": "host_cfg = HostConfig(name='node1', role='train', source=PosixPath('/home/maxbrain/LeanDLLM-v5e-view/config/hosts/node1.toml'), d...ser='maxbrain'), cpu_p_cores='0-15', cpu_e_cores='16-31', ram_gb=94.0, dashboard_bind='127.0.0.1', dashboard_port=8787)\n\n    @pytest.fixture(scope=\"session\")\n    def lean_session(host_cfg):\n        \"\"\"ONE REPL session for the whole `lean` tier.\n    \n        `import Mathlib` costs ~13.8 s. Paying it per test would put the tier an order of magnitude over\n        its 12-minute budget, so the session is shared and tests must not leave declarations behind \u2014\n        `sc",
-        "nodeid": "tests/integration/test_int_lean_spec_contracts.py::test_every_theorem_rests_only_on_the_standard_axioms",
-        "tier": "lean"
-      },
-      {
-        "message": "host_cfg = HostConfig(name='node1', role='train', source=PosixPath('/home/maxbrain/LeanDLLM-v5e-view/config/hosts/node1.toml'), d...ser='maxbrain'), cpu_p_cores='0-15', cpu_e_cores='16-31', ram_gb=94.0, dashboard_bind='127.0.0.1', dashboard_port=8787)\n\n    @pytest.fixture(scope=\"session\")\n    def lean_session(host_cfg):\n        \"\"\"ONE REPL session for the whole `lean` tier.\n    \n        `import Mathlib` costs ~13.8 s. Paying it per test would put the tier an order of magnitude over\n        its 12-minute budget, so the session is shared and tests must not leave declarations behind \u2014\n        `sc",
-        "nodeid": "tests/integration/test_int_lean_spec_contracts.py::test_every_clause_names_a_declaration_lean_knows",
-        "tier": "lean"
-      },
-      {
-        "message": "host_cfg = HostConfig(name='node1', role='train', source=PosixPath('/home/maxbrain/LeanDLLM-v5e-view/config/hosts/node1.toml'), d...ser='maxbrain'), cpu_p_cores='0-15', cpu_e_cores='16-31', ram_gb=94.0, dashboard_bind='127.0.0.1', dashboard_port=8787)\n\n    @pytest.fixture(scope=\"session\")\n    def lean_session(host_cfg):\n        \"\"\"ONE REPL session for the whole `lean` tier.\n    \n        `import Mathlib` costs ~13.8 s. Paying it per test would put the tier an order of magnitude over\n        its 12-minute budget, so the session is shared and tests must not leave declarations behind \u2014\n        `sc",
-        "nodeid": "tests/integration/test_int_lean_spec_contracts.py::test_the_file_was_elaborated_by_the_pinned_toolchain",
-        "tier": "lean"
-      },
-      {
-        "message": "host_cfg = HostConfig(name='node1', role='train', source=PosixPath('/home/maxbrain/LeanDLLM-v5e-view/config/hosts/node1.toml'), d...ser='maxbrain'), cpu_p_cores='0-15', cpu_e_cores='16-31', ram_gb=94.0, dashboard_bind='127.0.0.1', dashboard_port=8787)\n\n    @pytest.fixture(scope=\"session\")\n    def lean_session(host_cfg):\n        \"\"\"ONE REPL session for the whole `lean` tier.\n    \n        `import Mathlib` costs ~13.8 s. Paying it per test would put the tier an order of magnitude over\n        its 12-minute budget, so the session is shared and tests must not leave declarations behind \u2014\n        `sc",
-        "nodeid": "tests/integration/test_int_lean_spec_contracts.py::test_a_planted_sorry_is_caught",
-        "tier": "lean"
-      },
-      {
-        "message": "def test_a_ledger_whose_stage_has_no_report_is_allowed_but_named() -> None:\n        \"\"\"The orphan case, which is what made this whole file necessary.\n    \n        A ledger with no report is legitimate \u2014 the stage is mid-flight \u2014 but it is exactly the state in\n        which every other check stops reaching it, so the set is pinned rather than tolerated silently.\n        \"\"\"\n        reported = {p.name.split(\"-\")[0] for p in REPORTS.glob(\"S*.json\")}\n        orphans = set(_ledgers()) - reported\n>       assert orphans == ORPHAN_LEDGERS, (\n            f\"orphan ledgers moved: {sorted(orphans)} vs {so",
-        "nodeid": "tests/unit/test_gap_ledgers.py::test_a_ledger_whose_stage_has_no_report_is_allowed_but_named",
-        "tier": "unit"
-      },
-      {
-        "message": "def test_the_legacy_artifact_is_read_only_on_disk():\n        \"\"\"`chmod 444`. Not a security control \u2014 a tripwire against `train --which legacy`.\"\"\"\n        import os\n        mode = artifact_path(\"legacy\").stat().st_mode\n>       assert not (mode & 0o222), \"the exhibit must not be writable; \u00a74's 4.809 is its only copy\"\nE       AssertionError: the exhibit must not be writable; \u00a74's 4.809 is its only copy\nE       assert not (33204 & 146)\n\ntests/unit/test_tok_artifacts.py:98: AssertionError",
-        "nodeid": "tests/unit/test_tok_artifacts.py::test_the_legacy_artifact_is_read_only_on_disk",
-        "tier": "unit"
-      },
-      {
-        "message": "tmp_path = PosixPath('/tmp/pytest-of-maxbrain/pytest-306/test_the_oracle_on_scmd_bench_0')\n\n    @pytest.mark.measure\n    def test_the_oracle_on_scmd_bench_s_mini_release(tmp_path):\n        \"\"\"The real round trip: a view of scmd-bench's mini release, decoded and checked by Lean\n        through `scmdb rowcheck`. The subject is named by SCMD_V5D_ORACLE_MINI=<release>:<checkout>:<spec>.\n        With no subject the test FAILS rather than skips (Article 10).\"\"\"\n        subj = os.environ.get(\"SCMD_V5D_ORACLE_MINI\")\n>       assert subj, \"SCMD_V5D_ORACLE_MINI=<mini release>:<scmd-bench checkout>:<mini ",
+        "message": "tmp_path = PosixPath('/tmp/pytest-of-maxbrain/pytest-322/test_the_oracle_on_scmd_bench_0')\n\n    @pytest.mark.measure\n    def test_the_oracle_on_scmd_bench_s_mini_release(tmp_path):\n        \"\"\"The real round trip: a view of scmd-bench's mini release, decoded and checked by Lean\n        through `scmdb rowcheck`. The subject is named by SCMD_V5D_ORACLE_MINI=<release>:<checkout>:<spec>.\n        With no subject the test FAILS rather than skips (Article 10).\"\"\"\n        subj = os.environ.get(\"SCMD_V5D_ORACLE_MINI\")\n>       assert subj, \"SCMD_V5D_ORACLE_MINI=<mini release>:<scmd-bench checkout>:<mini ",
         "nodeid": "tests/unit/test_view_oracle.py::test_the_oracle_on_scmd_bench_s_mini_release",
         "tier": "measure"
       }
@@ -1181,10 +863,10 @@
       }
     ],
     "totals": {
-      "errors": 65,
-      "failed": 30,
+      "errors": 0,
+      "failed": 28,
       "not_run": 17,
-      "passed": 5298,
+      "passed": 5534,
       "xfailed": 7,
       "xpassed": 0
     },

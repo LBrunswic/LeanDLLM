@@ -45,4 +45,4 @@ A number in `dev` counts the `DEVIATION` blocks `config/gates.toml` discloses fo
 | S42 | M2 dataset | green | — | 3917p 5x 150nr | `unit,cpu,measure` | node1 | `181e2b512102a27c` | [S42-M2-dataset.md](S42-M2-dataset.md) |
 | S43 | M2 dataset | RED | — | 4003p 5x 150nr | `unit,cpu,measure` | node1 | `2d9874a3b2d4eb89` | [S43-M2-dataset.md](S43-M2-dataset.md) |
 | S43c | M2 dataset | green | — | 4589p 5x 161nr | `unit,cpu,measure` | node1 | `33a8529702c76859` | [S43c-M2-dataset.md](S43c-M2-dataset.md) |
-| S43e | M2 dataset | RED | — | 5298p **30f** 7x 17nr | `unit,cpu,lean,measure` | node1 | `7d8b8ab48985b307` | [S43e-M2-dataset.md](S43e-M2-dataset.md) |
+| S43e | M2 dataset | RED | — | 5534p **28f** 7x 17nr | `unit,cpu,lean,measure` | node1 | `4bfe7f9e5dae0bff` | [S43e-M2-dataset.md](S43e-M2-dataset.md) |
