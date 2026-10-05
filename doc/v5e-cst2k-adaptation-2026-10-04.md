@@ -1,6 +1,12 @@
 # cst2k for corpus v5e: what changed from the proposal, and what the 4A release measures (2026-10-04)
 
-**Status.**
+**Status on 2026-10-05 (§9, §10 supersede the 4A figures below for everything they cover).** O1 is
+closed: cst2k has a term-family entry (`scmd/tok/cst/term.py`). The base was re-censused on the Phase
+B release, build 5 (`0b031c70…`), over print, proof AND term texts, on the view's own split. It is
+1,903 rows, so **V stays 2,560** by the pre-registered rule (657 merges). The merges are fit on the
+view's train-split fit text, print and term family (§10).
+
+**Status on 2026-10-04.**
 - **The base stage is committed** (`scmd/tok/artifacts/cst2k/`, card `stage: "base"`). The view can
   build on `Cst2k.base()` now (`build --stage symbols`).
 - **The merges wait for the view's train-split symbol streams**, as the plan has it. To make the
@@ -310,3 +316,78 @@ lengths and the refusals), with a `SHA256SUMS`.
 The committed base artifact's `tokenizer_id` is `2f87e9eba4680547…` (`CARD.json`). It re-derives at
 every load, and `tests/unit/test_tok_cst_release.py` (the `measure` tier) re-derives the base from
 the census, a sample round trip, and the six rows from the per-text evidence.
+
+## 9. O1: the term family, and the base on build 5 (2026-10-05)
+
+**What a term stream becomes** (`scmd/tok/cst/term.py`). The view writes a kernel statement as a
+`dag_backref` S-expression: symbol strings, with a `Hole(c)` where a constant stands
+(`scmd.data.view.term`). There is no Lean text to lex, so each symbol maps to a class directly:
+
+| term symbol | key | class |
+|---|---|---|
+| a `Hole(c)` | `P` | hole, filled at assembly as in a print |
+| `%v`, `%pi`, `%lp`, `%colon`, … | `t` + symbol | **term keyword**, new and closed: every keyword the fit text uses |
+| the view's companion markers `%eqn`, `%ctor` | `t` + symbol | **term marker**, new, two rows by construction |
+| `(`, `)`, `_` | `s(`, `s)`, `s_` | the print family's token rows |
+| `x₀…x₆₃`, `h₀…h₆₃` | `x` + name | Article 4's local rows; an index of 64 or more refuses (`local_overflow`, Q11 unchanged) |
+| `u₀…` | `s` + name | the print family's universe word class (`su₀` was already one of its words), at the floor |
+| a numeral | `n` + digit, per digit | numeral characters; the grammar never puts two numerals side by side, and `adjacent_numerals` refuses one that does |
+| `%mdata`'s payload, `%str`'s literal | — | refused, `literal_unsupported` (Q8, as for prints) |
+
+- **No term stream spells a constant.** Its rows are keywords, brackets, `_`, canonical names and
+  digits. The only place a name could be written is a literal, and literals are refused. Measured
+  build 5's term streams carry `mdata` payloads that do spell names (`_patWithRef` holds `Prod`,
+  `Lean.Parser.Term.hole`), and string literals that are names (`"propext"`).
+- **A term stream's text** is its symbols joined by single spaces. `Cst2k.decode_term(ids, fills)`
+  gives the symbols back, and `term_text` gives the text.
+- **`Cst2k.symbolise_term`** is the entry the view calls (`build2.term_stream`). The stand-in has had
+  the same entry from the start.
+
+**The census** (`tools/measure/cst2k_release.py census --term-streams --view-splits`, node1,
+2026-10-05, 1 min 46 s, 2.0 GiB RSS) [m]:
+- **Texts.** Every render with text (361,188), every `ok` proof (186,012), and the term streams the
+  stand-in view of build 5 writes (95,971: 37,087 targets and 58,884 slot segments,
+  `/data/scmd/scratch/v5e/view/o1-b5/term_streams.jsonl`).
+- **The split is the view's** (`v5e-ml-b5/splits.json`), replacing the provisional module split of
+  §1:
+  - a row is train when it is train-side in both splits;
+  - a target's print or term stream goes with its row;
+  - a slot's print or term stream is train;
+  - 465 `ok` proofs whose row no view emits are `none`.
+- **Symbol round trip:** 0 failures, term streams included.
+- **Refusals before the base**, by stream:
+  - term: `literal_unsupported` 844, `local_overflow` 48;
+  - render: `unresolved_identifier` 889, `literal_unsupported` 155, `local_overflow` 58,
+    `span_misaligned` 2;
+  - proof: `noncanonical_local` 948, `unresolved_identifier` 348, `span_misaligned` 13,
+    `local_overflow` 2.
+- **Lengths in base symbols** (p50 / p90 / p99): renders 72 / 159 / 352, proofs 15 / 97 / 447, term
+  streams 420 / 1,665 / 4,187. A term stream's multi-digit numerals are spelled digit by digit.
+
+**The base at the word floor of 10** (`base`, the pre-registered rule): **1,903 rows**, so
+**V = 2,560** and **657 merges**. The rows by class:
+
+| class | rows | | class | rows |
+|---|---:|---|---|---:|
+| specials, `⟨self⟩`, space, glue | 11 | | tokens of the table | 816 |
+| layout `↵0…↵64` | 65 | | tactic words | 255 |
+| numeral characters | 11 | | labels (D6) | 367 |
+| locals and `this` | 129 | | universe names | 107 |
+| machine locals | 13 | | named arguments (D6) | 43 |
+| **term keywords** | **23** | | options | 21 |
+| **term markers** | **2** | | notation words, goal tags | 15 + 16 |
+| | | | keywords, simp sets, namespaces | 7 + 1 + 1 |
+
+- Against 4A's base of 1,846 rows: the term family adds 25 rows and 16 universe names (`u₀…u₁₉`).
+  The rest moves with the release and the view's split.
+- The floors (`floors.json`, same census): a floor of 8 gives 2,072 rows and 30 gives 1,564, both
+  V = 2,560; 50 gives 1,499 and V = 2,048. The floor stays 10, as pre-registered.
+- **Served train texts the base refuses at floor 10:** 2,525 proofs, 6,083 renders and 8 term streams
+  (`undeclared_word` and its kin). Labels lead (1,251 proofs, 5,907 renders), then `where` helpers
+  (544 proofs).
+- The card records the census's sha256, the view split's path and sha256, and the term-streams file
+  (`CARD.json` `population`). The base's `tokenizer_id` is `b465c051bbd75748…`.
+
+Evidence: `/data/scmd/tok/cst2k_v2/census/` (`texts.jsonl` and the rest). The summaries `census.json`,
+`floors.json` and `words.json`, the run's `census.time` and `census.head`, and a `SHA256SUMS` are in
+`doc/v5e-cst2k-adaptation-2026-10-04/b5/`.
