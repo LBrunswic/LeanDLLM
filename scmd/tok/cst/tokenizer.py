@@ -126,6 +126,12 @@ class Cst2k:
         m = None
         if merges:
             m = Merges(merges_of(json.loads(files[TOKENIZER_FILE])))
+        if not merges and card.get("stage") == "fitted":
+            # the BASE of a fitted artifact: the same symbols and token table, no merges. It is the
+            # tokenizer the fitted card names as its base (`base_tokenizer_id`), so it presents that
+            # id and stage `base`: a view built on it is the base view, whatever artifact it came from
+            card = {**card, "stage": "base", "tokenizer_id": card.get("base_tokenizer_id"),
+                    "V": None, "base_of": card.get("tokenizer_id")}
         tok = cls(alphabet, table, m, card)
         if merges and card.get("V") is not None and tok.V != card["V"]:
             raise ValueError(f"{d}: {tok.V} ids, the card says V = {card['V']}")

@@ -175,7 +175,7 @@ s43e-measure: ## S43e's rows from the view's audit, probes and kernel-mode oracl
 
 report-S43e: ## S43e's report. Run `make s43e-measure` FIRST — this only emits
 	$(MAKE) report STAGE=S43e MODULE=M2 TIERS=unit,cpu,lean,measure \
-	  MEASUREMENTS=/data/scmd/data/s43e_v1/measurements.json
+	  MEASUREMENTS=/data/scmd/data/s43e_v1/measurements.json GAPS=reports/gaps/S43e.json
 
 report-S2: ## the full S2 evidence chain: corpus measurement, then the suite, then the report
 	$(MAKE) corpus
