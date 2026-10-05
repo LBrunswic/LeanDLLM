@@ -5503,6 +5503,10 @@ required_tiers = ["unit", "cpu", "lean", "measure"]
 #     bound on a science result.
 # A change to the model or the objective (for instance, to fix that collapse) changes the arms, and
 # re-opens this block.
+# AMENDED 2026-10-05 by the maintainer, before any draw exists: "I want a pass@128". The unbiased
+# estimator needs n > k, so the headline (epoch-100) checkpoints now draw `draws_per_target` = 160
+# per target, and pass@128 needs `draws_min_pass128` valid draws. The epoch-16 and epoch-50
+# checkpoints keep `draws_per_target_interim` = 64. The decision rule stays on pass@32.
 # ASSUMES: [S43e] green on the Phase B view the arms train on, and the drafts [S43e] assumes.
 required_measurements = [
   # validity: can the campaign be read at all
@@ -5541,7 +5545,7 @@ THE PILOT IS UNREAD, and D7 stays `none`, if any of the following holds:
 - a run is missing, or short of its last epoch;
 - draws were made on more than one host or card (GAP-M7-008);
 - the population's sha is not `test1000_population_sha`, committed before launch;
-- a scored target has fewer than `draws_min` valid draws;
+- a scored target has fewer than `draws_min` valid draws (`draws_min_pass128` for pass@128);
 - unverified candidates exceed `unverified_frac_max` (each counts as a failure);
 - any verdict conflicts (`verdict_conflicts_max`);
 - R9 at construction is outside its arm's band.
@@ -5561,8 +5565,10 @@ population_fixture = "tests/fixtures/eval_populations_v5e.json"
 test1000_population_sha = ""           # filled by the draw, committed before launch
 population_seed = 20261004
 # ── validity
-draws_per_target = 64
+draws_per_target = 160                # the headline (epoch-100) checkpoints; amended 2026-10-05 for pass@128
+draws_per_target_interim = 64          # the epoch-16 and epoch-50 checkpoints
 draws_min = 33                         # k + 1 at k = 32
+draws_min_pass128 = 129                # k + 1 at k = 128
 unverified_frac_max = 0.01
 verdict_conflicts_max = 0
 # ── the stop clause (a review trigger, not a science bound)
