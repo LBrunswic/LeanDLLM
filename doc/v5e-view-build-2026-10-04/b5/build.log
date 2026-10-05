@@ -1,0 +1,34 @@
+19:42:20 name universe: 786987 names in 11s
+19:43:34 rows 10000: emitted 4163 refused {'status:not_written': 5814, 'status:refused': 20, 'duplicate': 2, 'target_header_unaligned': 1} 87s
+19:45:24 rows 20000: emitted 10915 refused {'status:not_written': 9003, 'status:refused': 72, 'duplicate': 6, 'target_header_unaligned': 1, 'spelled_outside_reference': 3} 197s
+19:46:49 rows 30000: emitted 15603 refused {'status:not_written': 14254, 'status:refused': 131, 'duplicate': 8, 'target_header_unaligned': 1, 'spelled_outside_reference': 3} 282s
+19:48:04 rows 40000: emitted 20005 refused {'status:not_written': 19812, 'status:refused': 166, 'duplicate': 9, 'target_header_unaligned': 5, 'spelled_outside_reference': 3} 356s
+19:49:10 rows 50000: emitted 24409 refused {'status:not_written': 25385, 'status:refused': 185, 'duplicate': 13, 'target_header_unaligned': 5, 'spelled_outside_reference': 3} 423s
+19:50:31 rows 60000: emitted 30059 refused {'status:not_written': 29703, 'status:refused': 210, 'duplicate': 17, 'target_header_unaligned': 5, 'spelled_outside_reference': 6} 503s
+19:54:21 rows 70000: emitted 38040 refused {'status:not_written': 31668, 'status:refused': 247, 'duplicate': 22, 'target_header_unaligned': 6, 'spelled_outside_reference': 17} 733s
+19:57:02 rows 80000: emitted 46143 refused {'status:not_written': 33538, 'status:refused': 256, 'duplicate': 27, 'target_header_unaligned': 6, 'spelled_outside_reference': 30} 895s
+20:00:17 rows 90000: emitted 54198 refused {'status:not_written': 35457, 'status:refused': 272, 'duplicate': 30, 'target_header_unaligned': 6, 'spelled_outside_reference': 37} 1090s
+20:03:20 rows 100000: emitted 61680 refused {'status:not_written': 37920, 'status:refused': 290, 'duplicate': 31, 'target_header_unaligned': 6, 'spelled_outside_reference': 73} 1273s
+20:06:18 rows 110000: emitted 69213 refused {'status:not_written': 40332, 'status:refused': 337, 'duplicate': 32, 'target_header_unaligned': 7, 'spelled_outside_reference': 79} 1451s
+20:10:10 rows 120000: emitted 77195 refused {'status:not_written': 42312, 'status:refused': 363, 'duplicate': 38, 'target_header_unaligned': 8, 'spelled_outside_reference': 84} 1683s
+20:13:38 rows 130000: emitted 85946 refused {'status:not_written': 43488, 'status:refused': 397, 'duplicate': 53, 'target_header_unaligned': 13, 'spelled_outside_reference': 103} 1891s
+20:18:25 rows 140000: emitted 94362 refused {'status:not_written': 45037, 'status:refused': 427, 'duplicate': 58, 'target_header_unaligned': 13, 'spelled_outside_reference': 103} 2178s
+20:21:23 rows 150000: emitted 102425 refused {'status:not_written': 46941, 'status:refused': 450, 'duplicate': 64, 'target_header_unaligned': 13, 'spelled_outside_reference': 107} 2356s
+20:23:38 rows 160000: emitted 110709 refused {'status:not_written': 48613, 'status:refused': 472, 'duplicate': 68, 'target_header_unaligned': 13, 'spelled_outside_reference': 125} 2491s
+20:26:39 rows 170000: emitted 119361 refused {'status:not_written': 49895, 'status:refused': 520, 'duplicate': 71, 'target_header_unaligned': 13, 'spelled_outside_reference': 139, 'w_over_k_max': 1} 2672s
+20:29:14 rows 180000: emitted 127502 refused {'status:not_written': 51725, 'status:refused': 531, 'duplicate': 73, 'target_header_unaligned': 13, 'spelled_outside_reference': 155, 'w_over_k_max': 1} 2827s
+20:31:56 rows 190000: emitted 135237 refused {'status:not_written': 53955, 'status:refused': 559, 'duplicate': 78, 'target_header_unaligned': 14, 'spelled_outside_reference': 156, 'w_over_k_max': 1} 2989s
+20:35:47 rows 200000: emitted 143278 refused {'status:not_written': 55892, 'status:refused': 576, 'duplicate': 82, 'target_header_unaligned': 14, 'spelled_outside_reference': 157, 'w_over_k_max': 1} 3219s
+20:39:18 rows 210000: emitted 151497 refused {'status:not_written': 57643, 'status:refused': 592, 'duplicate': 87, 'target_header_unaligned': 14, 'spelled_outside_reference': 166, 'w_over_k_max': 1} 3431s
+20:42:19 rows 220000: emitted 159242 refused {'status:not_written': 59819, 'status:refused': 618, 'duplicate': 95, 'target_header_unaligned': 14, 'spelled_outside_reference': 211, 'w_over_k_max': 1} 3611s
+20:46:32 rows 230000: emitted 167296 refused {'status:not_written': 61587, 'status:refused': 750, 'duplicate': 96, 'target_header_unaligned': 15, 'spelled_outside_reference': 255, 'w_over_k_max': 1} 3865s
+20:50:14 rows 240000: emitted 174273 refused {'status:not_written': 64553, 'status:refused': 772, 'duplicate': 97, 'target_header_unaligned': 15, 'spelled_outside_reference': 289, 'w_over_k_max': 1} 4086s
+20:54:04 rows 250000: emitted 182261 refused {'status:not_written': 66482, 'status:refused': 795, 'duplicate': 98, 'target_header_unaligned': 15, 'spelled_outside_reference': 348, 'w_over_k_max': 1} 4317s
+20:55:58 universe 20000/158497 26s
+20:56:14 universe 40000/158497 42s
+20:56:23 universe 60000/158497 51s
+20:56:32 universe 80000/158497 60s
+20:56:38 universe 100000/158497 66s
+20:56:45 universe 120000/158497 73s
+20:56:53 universe 140000/158497 81s
+20:57:04 {"view_id": "9503e695a6ca8b0d5a9f6cb46462a14498df7ec6895d1305287320bc0d1a0ef7", "n_examples": 185547, "n_universe": 158497, "stats": {"n_rows": 254161, "n_emitted": 185547, "refusals": {"duplicate": 99, "spelled_outside_reference": 350, "status:not_written": 67337, "status:refused": 812, "target_header_unaligned": 15, "w_over_k_max": 1}, "identity": true, "families": {"print": 148460, "term": 37087}, "n_nested_denoting": 17, "n_self_holes": 0, "n_tactic_spans": 280048, "term": {"tactic_spans_unmapped": 0, "targets_autoparam_dropped": 0, "targets_binders_numbered_here": 100720, "targets_mdata_stripped": 0}, "universe": {"ctors_cut": 93, "definitions": 27415, "definitions_asked": 25174, "definitions_asked_with_equations": 25152, "definitions_with_equations": 25152, "gold_pool": 142473, "inductives": 3500, "inductives_with_ctors": 3497, "n": 158497, "term_autoparam_dropped": 0, "term_mdata_stripped": 0, "view_print": 129104, "view_print_spelled_shape:notation_front": 188, "view_print_spelled_shape:unrecorded": 202, "view_print_spells_a_name": 301, "view_term": 58659}, "spelled_shapes": {"aesop_rule": 3, "by_ascription": 1, "notation_front": 394, "unrecorded": 137}, "seconds": {"rows": 4404.8, "universe": 83.3}, "by_family": {"print": {"emitted": 148460, "status:not_written": 40739, "status:refused": 498, "spelled_outside_reference": 333, "duplicate": 69, "w_over_k_max": 1}, "term": {"emitted": 37087, "status:not_written": 26598, "status:refused": 314, "duplicate": 30, "spelled_outside_reference": 17, "target_header_unaligned": 15}}}}

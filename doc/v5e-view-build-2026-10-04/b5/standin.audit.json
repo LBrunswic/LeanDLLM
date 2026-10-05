@@ -1,0 +1,504 @@
+{
+ "accounting": {
+  "emitted": 185547,
+  "identity": true,
+  "refusals": {
+   "duplicate": 99,
+   "spelled_outside_reference": 350,
+   "status:not_written": 67337,
+   "status:refused": 812,
+   "target_header_unaligned": 15,
+   "w_over_k_max": 1
+  },
+  "rows_read": 254161
+ },
+ "arm.lean_core": {
+  "anon_on_shown_constant": 0,
+  "constants_per_example_q50_q90_q99_max": [
+   248,
+   422,
+   613,
+   882
+  ],
+  "constants_per_example_within_lt_lp_q50_q90_q99_max": [
+   114,
+   175,
+   265,
+   346
+  ],
+  "context_cut": 3784,
+  "context_rows_by_role": {
+   "axiom_or_opaque": 12,
+   "class": 265519,
+   "constructor": 5415,
+   "definition": 337226,
+   "other": 466,
+   "structure_or_inductive": 147858,
+   "theorem": 5660
+  },
+  "examples_with_overflow": 707,
+  "k_buckets": {
+   "16": 16,
+   "32": 2501,
+   "64": 13908,
+   "128": 3575
+  },
+  "out_of_context_indices_q50_q90_q99_max": [
+   199,
+   346,
+   523,
+   754
+  ],
+  "per_example_q50_q90_q99_max": {
+   "context": [
+    37,
+    61,
+    64,
+    64
+   ],
+   "distractors": [
+    8,
+    9,
+    28,
+    63
+   ],
+   "gold": [
+    2,
+    9,
+    28,
+    102
+   ],
+   "slots": [
+    47,
+    74,
+    120,
+    128
+   ]
+  },
+  "pool_fallbacks": {
+   "F:nearest_bucket": 49,
+   "F:universe": 29
+  },
+  "shown_definitions": 371981,
+  "shown_definitions_asked": 369428,
+  "shown_definitions_asked_with_equations": 369329,
+  "shown_definitions_with_equations": 369329,
+  "slot_not_function_of_constant": 0
+ },
+ "arm.none": {
+  "anon_on_shown_constant": 0,
+  "constants_per_example_q50_q90_q99_max": [
+   264,
+   455,
+   642,
+   965
+  ],
+  "constants_per_example_within_lt_lp_q50_q90_q99_max": [
+   130,
+   196,
+   292,
+   380
+  ],
+  "context_cut": 5030,
+  "context_rows_by_role": {
+   "axiom_or_opaque": 11,
+   "class": 240329,
+   "constructor": 8794,
+   "definition": 328499,
+   "other": 374,
+   "structure_or_inductive": 217979,
+   "theorem": 5103
+  },
+  "examples_with_overflow": 1035,
+  "k_buckets": {
+   "16": 27,
+   "32": 3291,
+   "64": 11333,
+   "128": 5349
+  },
+  "out_of_context_indices_q50_q90_q99_max": [
+   212,
+   375,
+   553,
+   837
+  ],
+  "per_example_q50_q90_q99_max": {
+   "context": [
+    40,
+    64,
+    64,
+    64
+   ],
+   "distractors": [
+    8,
+    10,
+    32,
+    64
+   ],
+   "gold": [
+    2,
+    10,
+    32,
+    114
+   ],
+   "slots": [
+    52,
+    77,
+    128,
+    128
+   ]
+  },
+  "pool_fallbacks": {
+   "F:nearest_bucket": 43,
+   "F:universe": 22
+  },
+  "shown_definitions": 382520,
+  "shown_definitions_asked": 375629,
+  "shown_definitions_asked_with_equations": 374543,
+  "shown_definitions_with_equations": 374543,
+  "slot_not_function_of_constant": 0
+ },
+ "arm.top100": {
+  "anon_on_shown_constant": 0,
+  "constants_per_example_q50_q90_q99_max": [
+   293,
+   458,
+   639,
+   1021
+  ],
+  "constants_per_example_within_lt_lp_q50_q90_q99_max": [
+   137,
+   192,
+   280,
+   382
+  ],
+  "context_cut": 2948,
+  "context_rows_by_role": {
+   "axiom_or_opaque": 18,
+   "class": 277253,
+   "constructor": 10407,
+   "definition": 352789,
+   "other": 453,
+   "structure_or_inductive": 237873,
+   "theorem": 5344
+  },
+  "examples_with_overflow": 1026,
+  "k_buckets": {
+   "16": 4,
+   "32": 749,
+   "64": 13862,
+   "128": 5385
+  },
+  "out_of_context_indices_q50_q90_q99_max": [
+   238,
+   382,
+   551,
+   893
+  ],
+  "per_example_q50_q90_q99_max": {
+   "context": [
+    44,
+    64,
+    64,
+    64
+   ],
+   "distractors": [
+    8,
+    8,
+    27,
+    64
+   ],
+   "gold": [
+    2,
+    8,
+    27,
+    99
+   ],
+   "slots": [
+    54,
+    75,
+    118,
+    128
+   ]
+  },
+  "pool_fallbacks": {
+   "F:nearest_bucket": 49,
+   "F:universe": 30
+  },
+  "shown_definitions": 387317,
+  "shown_definitions_asked": 384701,
+  "shown_definitions_asked_with_equations": 384606,
+  "shown_definitions_with_equations": 384606,
+  "slot_not_function_of_constant": 0
+ },
+ "article14_static": {
+  "rows": 185547,
+  "rows_with_W_over_k_max": 0,
+  "rows_with_a_W_member_without_a_slot_view": 0
+ },
+ "assembled_sample": {
+  "epoch": 0,
+  "load_seed": 0,
+  "n_rows": 20000,
+  "seed": 20261004
+ },
+ "cores": {
+  "lean_core": {
+   "n": 171,
+   "n_unresolved": 0,
+   "unresolved": []
+  },
+  "none": {
+   "n": 0,
+   "n_unresolved": 0,
+   "unresolved": []
+  },
+  "top100": {
+   "n": 100,
+   "n_unresolved": 0,
+   "unresolved": []
+  }
+ },
+ "cutoff_proof_independent_mismatches": 0,
+ "database_id": "0b031c70b0ae2a672cf2dfcaa2d08dba827eb858b5475e24741334b4cddaed0a",
+ "database_sample": {
+  "modules": 363,
+  "of_modules": 7277,
+  "rows": 9536,
+  "seed": 20261005
+ },
+ "db_referenced_definitions": {
+  "missing": 30,
+  "missing_first": [
+   "Fin2.elim0",
+   "List.Pi.nil",
+   "Multiset.Pi.empty",
+   "PEmpty.elim",
+   "Vector3.nil",
+   "Option.getD.match_1.splitter",
+   "LieAlgebra.derivedAbelianOfIdeal.match_1.splitter",
+   "CategoryTheory.NatTrans.mapElements.match_1.splitter",
+   "CategoryTheory.WithTerminal.map.match_1.splitter",
+   "CategoryTheory.Limits.WidePullbackShape.mkCone.match_1.splitter",
+   "CategoryTheory.Limits.WidePushoutShape.mkCocone.match_1.splitter",
+   "SimpleGraph.Walk.takeUntil.match_1.splitter"
+  ],
+  "referenced": 31024,
+  "statement_step": 181,
+  "validate": {
+   "missing": [
+    "Fin2.elim0",
+    "List.Pi.nil",
+    "Multiset.Pi.empty",
+    "PEmpty.elim",
+    "Vector3.nil",
+    "_private.Mathlib.Algebra.ContinuedFractions.Computation.Translations.0.Option.getD.match_1.splitter",
+    "_private.Mathlib.Algebra.Lie.Solvable.0.LieAlgebra.derivedAbelianOfIdeal.match_1.splitter",
+    "_private.Mathlib.CategoryTheory.Elements.0.CategoryTheory.NatTrans.mapElements.match_1.splitter",
+    "_private.Mathlib.CategoryTheory.Limits.Shapes.Pullback.EquifiberedLimits.0.CategoryTheory.WithTerminal.map.match_1.splitter",
+    "_private.Mathlib.CategoryTheory.Limits.Shapes.WidePullbacks.0.CategoryTheory.Limits.WidePullbackShape.mkCone.match_1.splitter"
+   ],
+   "n_missing": 30,
+   "n_referenced": 31024,
+   "n_statement_step": 181,
+   "ok": true
+  },
+  "with_an_eqns_record": 31175
+ },
+ "db_refused_rows_by_check": {
+  "aux_proof_not_standalone": 27,
+  "defeq_inst": 20,
+  "elab_error": 521,
+  "no_split": 10,
+  "uses_local_notation": 234
+ },
+ "db_statement_referenced_definitions_with_equations_frac": 0.99975,
+ "fallbacks": {
+  "accepted": {},
+  "uses": {}
+ },
+ "gold_oracle_missing": "not run: needs scmd/lean/v5e_verify.py (only scmd/lean/ talks to Lean) wrapping scmd-bench's kernel-mode rowcheck (ae1a1b8+, scmd-oracle built at v4.33.1), a workspace that elaborates v5e-mathlibonly's modules on node1, and a Lean slot free of B-7; and on 4A a term-family target's proof was checked against its print, not its kernel type (no row_check_kernel)",
+ "index_overflow_share_by_H": {
+  "256": 0.5205,
+  "384": 0.2063,
+  "400": 0.17755,
+  "512": 0.05175,
+  "1024": 0.0
+ },
+ "index_overflow_share_by_H_within_lt_lp": {
+  "128": 0.5085,
+  "256": 0.0227,
+  "384": 0.0,
+  "400": 0.0,
+  "512": 0.0,
+  "1024": 0.0
+ },
+ "lengths_symbols": {
+  "geometry": {
+   "lp": 80,
+   "lt": 256,
+   "ly": 384
+  },
+  "proof": {
+   "q50_q90_q99_max": [
+    19,
+    115,
+    515,
+    3969
+   ],
+   "share_over_ly": 0.017295
+  },
+  "slot": {
+   "print": [
+    98,
+    422,
+    2099,
+    19261
+   ],
+   "q50_q90_q99_max": [
+    113,
+    820,
+    3081,
+    46048
+   ],
+   "share_over_lp": 0.67323,
+   "term": [
+    410,
+    1793,
+    4930,
+    46048
+   ]
+  },
+  "target": {
+   "print": [
+    86,
+    169,
+    304,
+    1085
+   ],
+   "q50_q90_q99_max": [
+    100,
+    454,
+    2305,
+    16078
+   ],
+   "share_over_lt": 0.159022,
+   "term": [
+    446,
+    1671,
+    4048,
+    16078
+   ]
+  }
+ },
+ "proof_text_mismatch": 0,
+ "reference_violation_examples": [],
+ "shown_view_definitions_with_equations_frac": 0.979146,
+ "slot_identity": {
+  "failures": [],
+  "segment_families": {
+   "print": 130020,
+   "term": 58884
+  },
+  "segments": 188904,
+  "slots": 158497
+ },
+ "slot_print_segments_spelling_a_name": 0,
+ "slot_print_segments_with_a_comment": 0,
+ "slot_spelled_examples": [],
+ "spelled_name_examples": [],
+ "spelled_names_rows_sampled": 0,
+ "splits": {
+  "novel_premises_auc": 0.490718,
+  "stats": {
+   "closed_by_alpha_class": 15,
+   "frozen_rows": 752,
+   "n_alpha_classes_shared": 146,
+   "n_candidate_premises": 119171,
+   "n_families": 7277,
+   "n_held_families": 364,
+   "n_held_premises": 9882,
+   "n_rows": 185547,
+   "novel_premises_auc": 0.490718,
+   "novel_premises_auc_deviation": 0.009282,
+   "novel_premises_auc_max": 0.05,
+   "novel_premises_passes": true,
+   "test_rows": {
+    "file": 9719,
+    "novel_premises": 9979
+   },
+   "train_rows": 167084
+  },
+  "v5e.alpha_dups_within_train": 0,
+  "v5e.cross_split_alpha_twins": 0,
+  "v5e.novel_premises_auc_deviation": 0.009282
+ },
+ "stage": "symbols",
+ "target_identity_failures": [],
+ "tokenizer": {
+  "artifact": null,
+  "name": "standin-base",
+  "self_id": 8,
+  "stage": null,
+  "tokenizer_id": "e162d26f7764c6c9ab526e52753848aac8b0e8a1faabc966bf01d908525b88dc",
+  "vocab_size": 5416
+ },
+ "universe_definitions_with_equations_frac": 0.917454,
+ "universe_inductives_with_ctors_frac": 0.999143,
+ "v5e.H": 1024,
+ "v5e.V": 5416,
+ "v5e.alpha_dups_within_train": 0,
+ "v5e.anon_on_shown_constant": 0,
+ "v5e.context_rows_by_role": {
+  "axiom_or_opaque": 11,
+  "class": 240329,
+  "constructor": 8794,
+  "definition": 328499,
+  "other": 374,
+  "structure_or_inductive": 217979,
+  "theorem": 5103
+ },
+ "v5e.cross_split_alpha_twins": 0,
+ "v5e.cutoff_proof_independent": true,
+ "v5e.database_id": "0b031c70b0ae2a672cf2dfcaa2d08dba827eb858b5475e24741334b4cddaed0a",
+ "v5e.db_after_colon_frac": 0.999946,
+ "v5e.db_referenced_definitions_with_equations_frac": 0.999039,
+ "v5e.db_row_check_kernel": true,
+ "v5e.db_structures_rederived": true,
+ "v5e.db_verify_ok": true,
+ "v5e.definitional_share": null,
+ "v5e.family_shares": {
+  "slots_universe": {
+   "print": 0.791315,
+   "term": 0.208685
+  },
+  "targets": {
+   "print": 0.800121,
+   "term": 0.199879
+  }
+ },
+ "v5e.gold_oracle_whole_view_frac": null,
+ "v5e.index_overflow_frac": 0.05175,
+ "v5e.novel_premises_auc_deviation": 0.009282,
+ "v5e.out_of_context_indices": [
+  212,
+  375,
+  553,
+  837
+ ],
+ "v5e.reference_violations": 0,
+ "v5e.shown_definitions_with_equations_frac": 0.997109,
+ "v5e.slot_identity_frac": 1.0,
+ "v5e.spelled_names": 0,
+ "v5e.target_identity_frac": 1.0,
+ "v5e.unk_rows": 0,
+ "v5e.view_comment_rows": 0,
+ "v5e.write_set_in_base_frac.lean_core": 1.0,
+ "v5e.write_set_in_base_frac.none": 1.0,
+ "v5e.write_set_in_base_frac.top100": 1.0,
+ "view_comment_rows_sampled": 0,
+ "view_id": "9503e695a6ca8b0d5a9f6cb46462a14498df7ec6895d1305287320bc0d1a0ef7",
+ "write_set_in_base_frac_db.lean_core": 1.0,
+ "write_set_in_base_frac_db.none": 1.0,
+ "write_set_in_base_frac_db.top100": 1.0
+}

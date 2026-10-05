@@ -1,0 +1,228 @@
+{
+ "fallbacks": {
+  "accepted": {},
+  "uses": {}
+ },
+ "features": [
+  "eqns",
+  "premise_rule_v3",
+  "relations",
+  "row_check_kernel",
+  "structures",
+  "text_layer"
+ ],
+ "files": {
+  "consts.jsonl": "43c6f191a252b53f21bdce2b12c4a474d2be467e0deba51cf70fc6f623a05b6d",
+  "examples/alpha.b16": "8b3f29e00edfe3a5bc512345706fd7c3313ac9e3142a3115c43c5d4b42605ad4",
+  "examples/const.i64": "cd2b040b4bb61dcdd9512bfe1378f404196c4056f93dbd3af884c1e9e771196f",
+  "examples/d1.i32": "6d51793e4d898174c86d2e07de2bc9bc2e07d053d8f6cc561919b387207c83e1",
+  "examples/d1.off": "f36680873054a0af34a737caa4ddff67a6c8ccca502a5142810878877658d7fe",
+  "examples/family.u8": "16b02eb144bb25593641e8146b73e88a81c26bd9a90f9181dd89cdced308af98",
+  "examples/module.i32": "9b43ed95db271eac3cf93fbbfba08c89c06b65ba20ff03d95043fc661344edb5",
+  "examples/proof.i32": "04bfe4efd7c524f405fb547d662e63c9b336e58541d57b1e3dbe8f16140d5a14",
+  "examples/proof.off": "910368245019153511a6961af3356aaffac12814a8804087ea848bcbfa9b8ed2",
+  "examples/proof_holes.i32": "706009e495ce3cd89ae91e589240f38a1504f081fba38736c5f5eeda1434d446",
+  "examples/proof_holes.off": "c74693640e6d634bc8280a564831953a5c733cf2e9c02bee51a176fb80e58b52",
+  "examples/row.i64": "5cb39b802e473777ef2df817d6746c429f477702c333496c4b1c3de8425fdf24",
+  "examples/spans.i32": "c03f7478c92fe72d799388209cfdbab349308b660d76e265efd030c2cbd350cf",
+  "examples/spans.off": "28b7aa4ee21935ca9f2aa8a970fe5c9cef6dbef346fc88620bbb41729dbafae1",
+  "examples/target.i32": "baa96eb004c7490d53eba5e39464f19b5a03a2187d6251eba0920096b9ef7ce6",
+  "examples/target.off": "dfc5577445b2b511e79c097d1fcb4ef07ac080be3ff029e0de0fc253458712e6",
+  "examples/target_holes.i32": "4a3f740d164e59c1123be1f506ecd6749ea35b6bc7375880dbc53d2a2b76dec8",
+  "examples/target_holes.off": "1280234f2f79fbafb87328c0a64665551bdec1f8f77d3e257d66406e7510691b",
+  "examples/trefs.i32": "dc86adbb95585fbdd3da436148eb828fcb4e42a5882fe9c34f2d0d57d56b4443",
+  "examples/trefs.off": "0a0597d284e46aa38d35ce0858e41eaa55161a56765e469e5884090b9ffd75dd",
+  "examples/w.i32": "4720ec4416f976bd637f590fd4adc4a7e84bdb18c7f232cc75e851e459e849fa",
+  "examples/w.off": "87b316f7d97fc2854546348a1ebc755dc99334834a47ceccc569c5de7390bc92",
+  "modules.txt": "1199efee8bd0b8be30d33832dd407675272cd882a6de5fc62d967f135e9eab8f",
+  "universe/comp.u8": "fcbb8276168b5ff94b521e2ac26d9fa965e65e15e541e5ee181df42daec2ef18",
+  "universe/d1.i32": "3fdbbaacbfea1ee6f53cdf02b97d27e9c8997c7642eed176d055135e163430f1",
+  "universe/d1.off": "765ef69521c78899876c16d5ff8c3eed6af4441a90700c31a94756694cb91afb",
+  "universe/family.u8": "fcd8ffe7c349709e079f9a1d0e1c5b0b187c22058ae62d95996fa7548589da80",
+  "universe/ids.i64": "be0c15c1546e5341efadc32c7dbdaa897325a807b9ada7857f4bab0e90966647",
+  "universe/ncomp.i32": "962d5d3eb3e4b58f88d8de40115fd678ead49aeb9bf53dc5ab62f8e18014a399",
+  "universe/role.u8": "234cca55720f510d73b36cc267dd8b943491e7930a1b843c9379e1d65c60d7a7",
+  "universe/segs.i32": "dd123667b169402881a400594a6f01399ac7cb57b176fb11034f8c2db1cf2f31",
+  "universe/segs.off": "ff619940e931de001a1ec9b1ffd948bf86bc220e1bfdd865dba88a0048ae5413",
+  "universe/trefs.i32": "031f86da02b5b0c4ccdd218a12db3bbc75d915131400a468d61a29ff1637546f",
+  "universe/trefs.off": "479d5036e9f30667aefa1638070f5116041bdc8dc5ad8e7bc7f1f62d48f60e82",
+  "universe/view.i32": "422f31609fd98e62f61632e79a0dd8baeb7d393ee9fdf9bb94a5c35a6ddd77e6",
+  "universe/view.off": "1c96eeb5cf511bf144350989b387c330b20bff046a76e03f7a0ba52c1445bfcc",
+  "universe/view_holes.i32": "515f978f56669b9a497be523d3cb4d1cec2925f3744a52ee6c9dfa93727bf8e6",
+  "universe/view_holes.off": "bf90bd98a462aea4d9f209c67ae006ec7093311c784fa7f2ef8867f4bb8ae1b7"
+ },
+ "format": "scmd-view/2",
+ "hole_id": -1,
+ "n_examples": 185547,
+ "n_universe": 158497,
+ "stage": "symbols",
+ "stats": {
+  "by_family": {
+   "print": {
+    "duplicate": 69,
+    "emitted": 148460,
+    "spelled_outside_reference": 333,
+    "status:not_written": 40739,
+    "status:refused": 498,
+    "w_over_k_max": 1
+   },
+   "term": {
+    "duplicate": 30,
+    "emitted": 37087,
+    "spelled_outside_reference": 17,
+    "status:not_written": 26598,
+    "status:refused": 314,
+    "target_header_unaligned": 15
+   }
+  },
+  "families": {
+   "print": 148460,
+   "term": 37087
+  },
+  "identity": true,
+  "n_emitted": 185547,
+  "n_nested_denoting": 17,
+  "n_rows": 254161,
+  "n_self_holes": 0,
+  "n_tactic_spans": 280048,
+  "refusals": {
+   "duplicate": 99,
+   "spelled_outside_reference": 350,
+   "status:not_written": 67337,
+   "status:refused": 812,
+   "target_header_unaligned": 15,
+   "w_over_k_max": 1
+  },
+  "seconds": {
+   "rows": 4404.8,
+   "universe": 83.3
+  },
+  "spelled_shapes": {
+   "aesop_rule": 3,
+   "by_ascription": 1,
+   "notation_front": 394,
+   "unrecorded": 137
+  },
+  "term": {
+   "tactic_spans_unmapped": 0,
+   "targets_autoparam_dropped": 0,
+   "targets_binders_numbered_here": 100720,
+   "targets_mdata_stripped": 0
+  },
+  "universe": {
+   "ctors_cut": 93,
+   "definitions": 27415,
+   "definitions_asked": 25174,
+   "definitions_asked_with_equations": 25152,
+   "definitions_with_equations": 25152,
+   "gold_pool": 142473,
+   "inductives": 3500,
+   "inductives_with_ctors": 3497,
+   "n": 158497,
+   "term_autoparam_dropped": 0,
+   "term_mdata_stripped": 0,
+   "view_print": 129104,
+   "view_print_spelled_shape:notation_front": 188,
+   "view_print_spelled_shape:unrecorded": 202,
+   "view_print_spells_a_name": 301,
+   "view_term": 58659
+  }
+ },
+ "tokenizer": {
+  "artifact": null,
+  "name": "standin-base",
+  "self_id": 8,
+  "stage": null,
+  "tokenizer_id": "e162d26f7764c6c9ab526e52753848aac8b0e8a1faabc966bf01d908525b88dc",
+  "vocab_size": 5416
+ },
+ "view": {
+  "code_sha": "b938cf077258dab1ac52f13aff4713dd479590c1038a8b1b818eec5a62752b7e",
+  "database_id": "0b031c70b0ae2a672cf2dfcaa2d08dba827eb858b5475e24741334b4cddaed0a",
+  "name": "v5e-mathlibonly-b5",
+  "spec": {
+   "companions": {
+    "ctors_max": 8,
+    "equations": true
+   },
+   "cores": {
+    "arms": [
+     "none",
+     "lean_core",
+     "top100"
+    ]
+   },
+   "cutoff": {
+    "budget": 64,
+    "policy": "sym_total"
+   },
+   "database": {
+    "needs": [
+     "premise_rule_v3",
+     "relations",
+     "text_layer",
+     "row_check_kernel",
+     "eqns",
+     "structures"
+    ]
+   },
+   "distractors": {
+    "draw": "F",
+    "report": [
+     "H_match",
+     "U"
+    ]
+   },
+   "filters": {
+    "dedup": "alpha",
+    "statuses": [
+     "ok"
+    ]
+   },
+   "geometry": {
+    "index_pool": 512,
+    "k_buckets": [
+     16,
+     32,
+     64,
+     128
+    ],
+    "k_max": 128,
+    "lp": 80,
+    "lt": 256,
+    "ly": 384,
+    "refuse": false
+   },
+   "splits": {
+    "file_frac": 0.05,
+    "frozen": "tests/fixtures/eval_populations.json",
+    "frozen_exclude": [
+     "train400"
+    ],
+    "novel_auc_max": 0.05,
+    "novel_frac": 0.05,
+    "seed": 20261004
+   },
+   "target": {
+    "families": [
+     "print",
+     "term"
+    ]
+   },
+   "term": {
+    "budget": 50000,
+    "drop_autoparam": false,
+    "strip_mdata": false
+   },
+   "tokenizer": {
+    "key": "standin-base",
+    "stage": "symbols"
+   },
+   "view": {
+    "database_id": "0b031c70b0ae2a672cf2dfcaa2d08dba827eb858b5475e24741334b4cddaed0a",
+    "name": "v5e-mathlibonly-b5"
+   }
+  },
+  "view_id": "9503e695a6ca8b0d5a9f6cb46462a14498df7ec6895d1305287320bc0d1a0ef7"
+ }
+}

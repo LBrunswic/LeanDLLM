@@ -1,0 +1,13 @@
+build rc 0 2026-10-04T20:57:06Z
+splits rc 0 2026-10-04T20:57:14Z
+cores rc 0 2026-10-04T20:57:17Z
+audit rc 0 2026-10-04T21:12:45Z
+stopped 2026-10-04T21:55:21Z: the coordinator found the cst2k build serves no companion (no marker row in cst2k's base); the cst2k build is redone after the fix
+probes rc 0 2026-10-04T22:17:26Z
+term-symbols rc 0 2026-10-04T22:17:47Z
+build-cst2k rc 0 2026-10-04T23:17:17Z
+splits-cst2k rc 0 2026-10-04T23:17:19Z
+fit-text rc 0 2026-10-04T23:25:04Z
+measure-tier rc 0 2026-10-04T23:26:07Z
+suite rc 1 2026-10-04T23:29:47Z
+pipeline done 2026-10-04T23:29:47Z
