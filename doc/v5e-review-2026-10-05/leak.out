@@ -1,0 +1,2 @@
+print n_with_W 142266 mean frac of W in target_holes 0.056 all-of-W-in-target 0.019 | W in trefs mean 0.061 | target mentions itself 0
+term n_with_W 35110 mean frac of W in target_holes 0.071 all-of-W-in-target 0.023 | W in trefs mean 0.071 | target mentions itself 0

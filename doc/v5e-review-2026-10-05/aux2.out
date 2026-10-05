@@ -1,0 +1,4 @@
+rows whose TARGET mentions a constant derived from itself: 2127
+  by suffix: [('_auto_N', 1759), ('_proof_N', 1210), ('match_N', 26), ('aux', 5), ('zero_le', 1), ('le_one', 1)]
+  of those mentions, also cited by the proof: 2 [('aux', 2)]
+rows whose BASE (W) holds a constant derived from the target: 28 kinds: {'def': 26, 'thm': 39}
