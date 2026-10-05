@@ -7,10 +7,12 @@
 (`~/LeanDLLM-v5e/doc/v5e-S43e-draft-2026-10-04.md`, not registered). The v5d builder (`build.py`,
 `source.py`, `encode.py`, `decode.py`, `splits.py`, …) is untouched; v5e is new modules beside it.
 
-**Status (2026-10-05).** The training view of build 5 is built: `v5e-ml-b5-cst2k-encode`, view
-`851facd3…`, with cst2k FITTED (`tokenizer_id` `e0e67e4c…`, V = 2,560) after its O1 (the term
-family). Its `[S43e]` figures are §3C, and the report is `reports/S43e-M2-*.md`. Two development views
-of build 5 came before it, at the `symbols` stage:
+**Status (2026-10-05).** The training view of build 5 is built: `v5e-ml-b5-cst2k-encode2`, view
+`22d64a79…`, with cst2k FITTED (`tokenizer_id` `e0e67e4c…`, V = 2,560) after its O1 (the term
+family), at the maintainer's geometry of 2026-10-05 (Lt 1,024, Ly 512, Lp 256, H 1,024). Its
+`[S43e]` figures are §3D, and the report is `reports/S43e-M2-dataset.md`. The first training view, at
+Lt 256 (`851facd3…`, §3C), was superseded the same day. Two development views of build 5 came before
+them, at the `symbols` stage:
 - the **stand-in**, which carried the term family before cst2k could (§3B; its figures were the
   `[S43e]` figures until 2026-10-05);
 - **cst2k's base** before O1 (§3B, end), and after it (§3C), whose train streams are cst2k's fit text.
@@ -513,7 +515,12 @@ split (`splits --reuse`). Its accounting closes (`identity: true`) [m]:
 This is the state cst2k's O1 changes: a term entry removes the first two rows of the table and the
 universe's term-only slots (§4).
 
-## 3C. The training view: build 5 with cst2k fitted (the `[S43e]` figures)
+## 3C. The first training view: build 5 with cst2k fitted, at Lt 256 (superseded by §3D)
+
+**Superseded the same day.** The maintainer's geometry rulings of 2026-10-05 (Lt 1,024, Ly 512, the
+slot read at 256) moved the spec, and the view was rebuilt (§3D). Everything below is the Lt-256 view
+`851facd3…` as measured. It is kept because it is the record of what that geometry cut, and because
+§3D measures the same code and differs only in the geometry.
 
 All figures are `[m]`: node1, 2026-10-05, on build 5 (`0b031c70…`). The two pipelines and their logs
 are in `doc/v5e-view-build-2026-10-04/b5-encode/` (`base_pipeline.sh`, `final_pipeline.sh`,
@@ -620,7 +627,7 @@ are in `doc/v5e-view-build-2026-10-04/b5-encode/` (`base_pipeline.sh`, `final_pi
   0.222 / 0.008 / 0.005 / 0 / 0. Distinct constants per example are 252 / 429 / 579 / 913 over whole
   streams and 191 / 298 / 376 / 507 within Lt/Lp.
 
-### The `[S43e]` keys on the training view
+### The `[S43e]` keys on the Lt-256 view
 
 The audit (`cli2 audit --rows 20000`, 4 min 09 s), the probes (`cli2 probes`, 4 min 01 s), the
 kernel-mode oracle (`cli2 oracle`) and cst2k's certification. The emitter is `make s43e-measure`
@@ -685,7 +692,7 @@ is not emitted**, so the stage is **RED** (the report's own status is in §3C, "
    (below). The fixes are maintainer decisions (§6, questions 1 and 12): Prop-typed `def`s as
    theorems, and density strata on coarser length buckets.
 
-### The tells on the training view
+### The tells on the Lt-256 view
 
 Arm `none`, epoch 99, seed 0, a seeded 20,000 of the `file` split's train rows: 74,434 gold slots
 against 173,373 distractors (the retrieval-hard tier: a seeded 5,000). Each figure is the
@@ -755,6 +762,142 @@ report-only control (`eval.s43f_deps_removed_ratio.<arm>`):
   draws.
 - Each guard has a negative control (`tests/unit/test_view_deps_removed2.py`, sabotaged copies).
 
+## 3D. The training view: build 5, cst2k fitted, at the 2026-10-05 geometry (the `[S43e]` figures)
+
+**Why it was rebuilt.** The maintainer ruled the pilot's geometry on 2026-10-05; the coordinator
+relayed the rulings from corpus/v5e-train (`doc/v5e-review-2026-10-05.md` §5-§9 there):
+- Lt is capped at 1,024 and Ly at 512, both refused at build;
+- a slot is read up to 256 tokens (Lp = 256), its own view first and its companions after; training
+  counts the cut;
+- proofs get an explicit `<eos>`, so the spec's new `proof_eos` refuses a proof that would not leave
+  it a position.
+The training side's contract check (`scmd.train.v5e.contract`) compares `lt`, `ly`, `lp`, `k_max`
+and `index_pool` with the model tier and refuses a mismatch. Nothing else changed: the same code,
+tokenizer, split and D7 recipe as §3C. The method and the causes of each failing row are as there.
+
+All figures are `[m]`: node1, 2026-10-05 (`rebuild_pipeline.sh`; logs and outputs in
+`doc/v5e-view-build-2026-10-04/b5-encode/rebuild/`).
+
+**The view.** `/data/scmd/scratch/v5e/view/v5e-ml-b5-cst2k-encode2` (1 h 17 min, 8.2 GiB RSS,
+306 MiB on disk):
+- `view_id` **`22d64a796c9ae7984700ad602bb4a81e6883430899a726cb3685739cb1aa4333`**;
+- `tokenizer_id` **`e0e67e4c7047112ce8df5a546e83afadb7b5ab041bd1a90e9cd1e30f52315b5d`**, V = 2,560;
+- the manifest's `view.spec.geometry`: **`lt` 1024, `ly` 512, `lp` 256, `k_max` 128, `k_buckets`
+  [16, 32, 64, 128], `index_pool` 1024, `refuse` true, `proof_eos` true**.
+- **Segment table:** every one of the 150,627 universe entries has one, and its first segment is the
+  slot's own view (handle + own view), as `Shard2.segments(c)[0]`. **0 fallbacks.**
+
+**Article 7, rows, per family** (`identity: true`):
+
+| outcome | print | term | total |
+|---|---:|---:|---:|
+| **emitted** | **144,046** | **34,666** | **178,712** |
+| `status:not_written` | 40,739 | 26,598 | 67,337 |
+| `tokenizer:undeclared_word` | 2,570 | 624 | 3,194 |
+| `target_over_lt` (Lt 1,024) | 0 | 1,350 | 1,350 |
+| `tokenizer:noncanonical_local` | 783 | 156 | 939 |
+| `status:refused` (the kernel-type check) | 498 | 314 | 812 |
+| `proof_over_ly` (Ly 512, with its `<eos>`) | 595 | 180 | 775 |
+| `tokenizer:unresolved_identifier` | 379 | 59 | 438 |
+| `spelled_outside_reference` (NC-11) | 333 | 17 | 350 |
+| `duplicate` | 69 | 30 | 99 |
+| `tokenizer:unseen_token` | 41 | 8 | 49 |
+| `gold_unencodable` | 23 | 9 | 32 |
+| `tokenizer:literal_unsupported` | 8 | 17 | 25 |
+| `tokenizer:local_overflow` | 0 | 18 | 18 |
+| `target_header_unaligned` | 0 | 15 | 15 |
+| `tokenizer:span_misaligned` | 13 | 0 | 13 |
+| `tokenizer:unseen_local` | 2 | 0 | 2 |
+| `w_over_k_max` | 1 | 0 | 1 |
+| rows | 190,100 | 64,061 | 254,161 |
+
+- 178,712 of the 186,012 `ok` rows (96.1%) are emitted, against 168,216 at Lt 256. The term
+  family's length cut falls from 11,171 to 1,350 rows: 96.3% of the 36,196 encodable term rows are
+  kept.
+- **Trainable `n_examples`:** 169,404 over `file` (9,308 test), 169,617 over `novel_premises`
+  (9,095 test), and **161,458 train-side in both** (`split = ["file", "novel_premises"]`).
+- **D7 lists**, rebuilt from this view's `file` train split: `lean_core` **164**, `top100` 100,
+  `none` 0.
+
+**Lengths in fitted tokens** (q50 / q90 / q99 / max; `b5-encode/rebuild/shape.json`):
+- targets 48 / 152 / 674 / 1,024 (print 42 / 86 / 159 / 586, term 139 / 511 / 923 / 1,024);
+- proofs 13 / 77 / 288 / 511 (none over Ly with its `<eos>`);
+- **slots against the 256 cap:**
+  - own view with its handle: 44 / 135 / 668 / 4,890, of which **4.7%** are over 256 (print 0.1%,
+    term 22.7%);
+  - with companions: 54 / 277 / 1,068 / 10,327, of which **10.8%** are over 256 (print 6.2%, term
+    28.8%) and 4.5% over 512;
+  - as assembled (2,048 train rows, epoch 5): 7.1% / 8.8% / 8.0% over 256 in the three arms.
+- The shard cuts no slot: each stream holds its full own view and every companion that encodes.
+  `collate_v5e` cuts at `lp` and marks each cut (`premise_cut`), and training does its own packing.
+
+**K, H and the index tokens** (the audit's 20,000 rows, arm `none`):
+- K mix 16: 117, 32: 3,174, 64: 11,486, 128: 5,223 (0.6 / 15.9 / 57.4 / 26.1%). `lean_core`:
+  11 / 2,601 / 13,792 / 3,596. `top100`: 3 / 747 / 13,896 / 5,354.
+- **Index overflow at H = 1,024: 0** in every arm. The shares by H over whole streams are
+  0.509 / 0.203 / 0.174 / 0.045 / 0 at 256 / 384 / 400 / 512 / 1,024; within Lt/Lp (1,024 / 256)
+  they are 0.472 / 0.144 / 0.115 / 0.012 / 0. **D1's rule gives H = 1,024** at the new geometry,
+  over whole streams and within it.
+- Distinct constants per example: 260 / 451 / 620 / 905 over whole streams, 248 / 410 / 520 / 726
+  within Lt/Lp.
+- Per example: slots 51 / 76 / 116 / 128, gold 2 / 9 / 26 / 67, distractors 8 / 9 / 26 / 64,
+  context 40 / 64 / 64 / 64; 1,444 context rows were cut past 128 (D8).
+- The id layout per arm (`none` / `lean_core` / `top100`): V_out 2,560 / 2,724 / 2,660;
+  index_base 2,688 / 2,852 / 2,788; overflow_id = index_base + 1,024. All 66 batches per arm pass
+  `check_v5e_batch` at Lt 1,024, Ly 512, Lp 256.
+
+### The `[S43e]` keys on the training view
+
+`make s43e-measure` (`V5E_VIEW` = the rebuilt view) emits 36 of the 37 required keys. **Four rows
+FAIL**, the same four as on the Lt-256 view, **and `v5e.definitional_share` is not emitted**. Each
+failure is recorded with its cause and fix in `reports/gaps/S43e.json` (GAP-M2-039..043).
+
+| key | measured | gate | verdict |
+|---|---|---|---|
+| `v5e.database_id` | `0b031c70…` | the pinned release | PASS |
+| `v5e.db_verify_ok` / `v5e.db_row_check_kernel` / `v5e.db_structures_rederived` | true / true / true | true | PASS |
+| `v5e.db_after_colon_frac` | **0.999946** | 1.0 | **FAIL** (GAP-M2-039: the 10 rows refused `no_split`) |
+| `v5e.db_referenced_definitions_with_equations_frac` | 0.999039 | ≥ 0.99 | PASS |
+| `v5e.target_identity_frac` | **1.0** (178,712) | 1.0 | PASS |
+| `v5e.slot_identity_frac` | **1.0** (150,627 slots, 180,129 segments: print 124,415, term 55,714) | 1.0 | PASS |
+| `v5e.write_set_in_base_frac.none` / `.lean_core` / `.top100` | **1.0 / 1.0 / 1.0** | 1.0 | PASS (also with W from the database: 9,022 rows, 359 modules) |
+| `v5e.cutoff_proof_independent` | true | true | PASS |
+| `v5e.spelled_names` / `v5e.reference_violations` / `v5e.anon_on_shown_constant` | 0 / 0 / 0 | 0 | PASS |
+| `v5e.gold_oracle_whole_view_frac` | **0.999482** (1,929 of 1,930) | 1.0 | **FAIL** (GAP-M2-040: `intro _root_.rfl`) |
+| `v5e.view_comment_rows` / `v5e.unk_rows` | 0 / 0 | 0 | PASS |
+| `v5e.shown_definitions_with_equations_frac` | **0.999839** (372,330 of 372,390) | 1.0 | **FAIL** (GAP-M2-041: 24 definitions; 16 over the binder cap, 5 string literals, 2 `_patWithRef`, 1 under the floor) |
+| `v5e.index_overflow_frac` | 0.0 | ≤ 0.001 | PASS (H 1,024) |
+| `v5e.surface_probe_auc_folded_max` | **0.5609** | ≤ 0.55 | **FAIL** (GAP-M2-042) |
+| `v5e.alpha_dups_within_train` / `v5e.cross_split_alpha_twins` | 0 / 0 | 0 | PASS |
+| `v5e.novel_premises_auc_deviation` | 0.009282 | ≤ 0.05 | PASS |
+| the six `v5e.cst2k_*` rows | 1.0, 0, 0, 0.997988, true, true | as signed | PASS (cst2k note §10) |
+| `v5e.family_shares` | targets 0.806 / 0.194; slots 0.796 / 0.204 | report | — |
+| `v5e.out_of_context_indices` | 208 / 374 / 531 / 792 | report | — |
+| `v5e.context_rows_by_role` | definition 328,122; class 239,962; structure/inductive 214,924; constructor 8,228; theorem 4,962; other 376; axiom/opaque 11 | report | — |
+| `v5e.definitional_share` | **not emitted** | report | — (GAP-M2-043: needs 4C) |
+| `v5e.retrieval_hard_tier_tell` | 0.6633 | report | — |
+| `v5e.shown_definitions_without_lemmas` | 901 constants (18 in D4's population: simprocs, `Rat.div`, `PEmpty.elim`, `Vector3.nil`) | report | — |
+| `v5e.H` / `v5e.V` | 1,024 / 2,560 | report | — |
+
+### The tells
+
+The default draw gives **0.5609** (`n_reference_tokens`) and 0.5896 combined, on 78,216 gold slots
+against 176,066 distractors. By probe: `bank_regex` 0.503, `slot_len` 0.556, `n_reference_tokens`
+0.561, `n_shown_relations` 0.542, `carries_equations` 0.557, `n_companions` 0.557,
+`rest_begins_colon` 0.547, `family` 0.504, `role` 0.500. The density strata give 0.5613
+(`slot_len`, 19,768 fallbacks) and 0.5732 combined. U gives 0.6304 and the retrieval-hard tier
+0.6633 combined. The picture is §3C's, and so are the causes.
+
+### The gold oracle
+
+The same pinned 2,000 rows (`tests/fixtures/v5e_gold_oracle_sample.json`), the same path and pins as
+§3C (kernel mode, scmd-bench `1ca1aef`, the audit fixed at `7b64239`). 21 min 44 s wall, 4,508
+CPU-s. Of the 2,000 pinned rows, 1,930 are view rows (70 are cut by the view's own counted
+refusals); 8,392 names were written, and 222 texts are byte-identical to the database's.
+
+**1,929 of 1,930 accepted: 0.999482.** The one rejection is the same row as at Lt 256,
+`NumberField.Embeddings.pow_eq_one_of_norm_eq_one` (`intro _root_.rfl`, GAP-M2-040).
+
 ## 4. The tokenizer: what the view calls, and what cst2k still owes
 
 cst2k's base stage is merged here (`corpus/v5e` `6c87da4`). The builder takes the tokenizer as a
@@ -817,8 +960,9 @@ What it still lacks, for the view:
 Updated 2026-10-05 for the training view (§3C). Where a question was answered or changed, the old
 reading is kept in a sentence.
 
-1. **The tell bound under the default draw** (§3C, "The tells"). On the training view the default F
-   gives **0.5587** (single probe) and 0.5871 (combined), against ≤ 0.55. The density strata, which
+1. **The tell bound under the default draw** (§3C and §3D, "The tells"). On the training view the
+   default F gives **0.5609** (single probe) and 0.5896 (combined), against ≤ 0.55 (0.5587 and
+   0.5871 at Lt 256). The density strata, which
    passed on the stand-in view (0.5254), give 0.5574 here. Their strata are too thin in fitted-token
    lengths: 19,172 nearest-bucket fallbacks. Two causes can be removed at their source:
    - `rfl` and the other Prop-typed `def`s are shown as definitions without lemmas (question 12);
@@ -829,9 +973,9 @@ reading is kept in a sentence.
    512. The rule was applied, not chosen; the 512 of the base specs was the design's placeholder
    "until set". Drawing π over the collated window instead (0 overflow from 512 up) remains a
    model-side alternative.
-3. **Lp, and long slots** (§3C, lengths). After the merges, 27-33% of assembled slots exceed Lp = 80
-   fitted tokens: 18.5% of own views (print 10.3%, term 56.4%) and 30.8% with companions. The
-   options stand: cap companions, raise Lp, or accept the cut, which is marked per example.
+3. **Lp, and long slots: answered by the 2026-10-05 ruling.** Training reads a slot up to 256 tokens,
+   its own view first, and counts the cut itself. At 256, 4.7% of own views and 10.8% of slots with
+   companions are over (§3D); at the old Lp = 80 it was 18.5% and 30.8% (§3C).
 4. **mdata payloads and string literals.** Partly answered by cst2k's O1. A boolean annotation is a
    word (`noindex`, `_inaccessible`, `borrowed`, `noImplicitLambda`). Any other payload and every
    string literal refuses, because it can spell a name. On the training view that leaves 25 rows,
@@ -844,9 +988,10 @@ reading is kept in a sentence.
 8. **`⟨self⟩` is decoded as the target's last name component**, which resolves inside its own
    body. No emitted row's proof names its own target (`n_self_holes` 0), so the oracle cannot test it.
 9. **D4's population against what the view shows**, now under the signed reading. The equations gate
-   counts the shown definitions that HAVE lemmas: 0.999862 on the training view (§3C, the `[S43e]`
-   keys). The 50 shown slots short of 1.0 are 21 definitions whose only lemma does not encode
-   (questions 13 and 4). `v5e.shown_definitions_without_lemmas` is 596 distinct constants:
+   counts the shown definitions that HAVE lemmas: 0.999839 on the training view (§3D; 0.999862 at
+   Lt 256). The 60 shown slots short of 1.0 are 24 definitions whose only lemma does not encode
+   (questions 13 and 4). `v5e.shown_definitions_without_lemmas` is 901 distinct constants (596 at
+   Lt 256):
    - 16 are in D4's population: simprocs, `Rat.div`, and the empty-match definitions this view shows;
    - the rest are `def`s outside it: `rfl`, autoParam `_auto` constants, matchers.
 10. **The 15 term-family targets whose print groups the header differently** (`target_header_unaligned`,
@@ -859,12 +1004,13 @@ reading is kept in a sentence.
     while its database role is `premise`. It is a gold tell in arm `none` (`carries_equations`
     0.556 on the training view). The proposal is the role `theorem` for them; it needs a rebuild.
 13. **The term family's binder cap.** Q11 caps locals at 64 per kind, and a term stream numbers
-    every binder of the statement. 18 targets, 24 slots and 13 equation lemmas exceed it (§3C).
+    every binder of the statement. On the training view (§3D) 18 targets exceed it, and so do 27
+    term views of constants (slots and companions alike); for 16 definitions, the view that exceeds it
+    is their only equation lemma.
     Numbering binders per scope (a name need only be unique among the binders in scope) would keep
     them under the cap with identity intact. It is a change to `term.py` and a rebuild.
-14. **Term targets and Lt.** 11,171 term-family targets (30.9%) are longer than Lt = 256 fitted
-    tokens and are refused at the encode stage, which the training source requires. A larger Lt, or
-    universe instantiations written more compactly, would keep them.
+14. **Term targets and Lt: answered by the 2026-10-05 ruling.** At Lt 256, 11,171 term-family targets
+    (30.9%) were refused (§3C). At Lt 1,024, 1,350 are (3.7%, §3D).
 15. **The fit text's weighting** (cst2k note §10). The endpoint load's slot segments dominate it, so
     the merges went to term-family slot views, and proofs compress only to 0.86 of base (0.62 on
     4A's print-only provisional fit). A proof is what the model writes.
@@ -896,33 +1042,33 @@ and after, and they assemble 2-3 times faster (2.4-3.5 ms to 0.8-2.0 ms an examp
   tokenizer is refused when its `tokenizer_id` is not the shard's. `splits2.restrict` and
   `cli2 splits --reuse` are new.
 
-**What the launch takes from this branch (2026-10-05):**
+**What the launch takes from this branch (2026-10-05, the rebuilt view of §3D):**
 
 | what | value |
 |---|---|
-| the view | `/data/scmd/scratch/v5e/view/v5e-ml-b5-cst2k-encode`, its spec `config/views/v5e-mathlibonly-b5-cst2k-encode.toml` |
-| `data.view_id` | `851facd33641d7377625af00a67ce6994fd6f1601dbca0ee0cc4b1faa191bcc6` |
+| the view | `/data/scmd/scratch/v5e/view/v5e-ml-b5-cst2k-encode2`, its spec `config/views/v5e-mathlibonly-b5-cst2k-encode.toml` |
+| `data.view_id` | `22d64a796c9ae7984700ad602bb4a81e6883430899a726cb3685739cb1aa4333` |
 | the tokenizer | cst2k fitted, `tokenizer_id` `e0e67e4c7047112ce8df5a546e83afadb7b5ab041bd1a90e9cd1e30f52315b5d`, **V = 2,560**, `self_id` 8 |
-| `data.n_examples` | **152,256** for `split = ["file", "novel_premises"]`; 159,505 for `["file"]` |
-| geometry | Lt 256, Ly 384, Lp 80, k_max 128, buckets 16/32/64/128, **H (`index_pool`) = 1,024** |
-| D7 lists | `config/views/cores/`, from this view's `file` train split: `lean_core` **156**, `top100` 100, `none` 0 |
-| id layout per arm | V_out = 2,560 / 2,716 / 2,660 and index_base = 2,688 / 2,844 / 2,788 (`none` / `lean_core` / `top100`); overflow_id = index_base + 1,024 |
-| K mix (arm `none`, the audit's 20,000) | 16: 0.6%, 32: 16.0%, 64: 60.0%, 128: 23.4% |
+| `data.n_examples` | **161,458** for `split = ["file", "novel_premises"]`; 169,404 for `["file"]` |
+| the manifest's `view.spec.geometry` | `lt` **1024**, `ly` **512**, `lp` **256**, `k_max` 128, `k_buckets` [16, 32, 64, 128], `index_pool` **1024**, `refuse` true, `proof_eos` true |
+| segment table | present for all 150,627 universe entries, the first segment the slot's own view: **0 fallbacks** |
+| D7 lists | `config/views/cores/`, from this view's `file` train split: `lean_core` **164**, `top100` 100, `none` 0 |
+| id layout per arm | V_out = 2,560 / 2,724 / 2,660 and index_base = 2,688 / 2,852 / 2,788 (`none` / `lean_core` / `top100`); overflow_id = index_base + 1,024 |
+| K mix (arm `none`, the audit's 20,000) | 16: 0.6%, 32: 15.9%, 64: 57.4%, 128: 26.1% |
 
-- **The model configs must move.** The source refuses a mismatch, so none of this passes silently:
-  - `index_pool` 512 → **1,024** (D1's rule, §3C);
-  - the Lean-core tier's `n_core` 256 → **156**;
-  - V stays 2,560.
-- **Collate.** At the encode stage the view refused every target over Lt and every proof over Ly, so
-  collate cuts none. 27-33% of slots are cut at Lp, each marked in `premise_cut` (§3C).
+- **The model configs must match** (the source refuses a mismatch): `index_pool` 1,024; the
+  Lean-core tier's `n_core` **164**; V 2,560; `lt`/`ly`/`lp` 1,024 / 512 / 256.
+- **Collate.** The view refused every target over Lt and every proof that would not fit Ly with its
+  `<eos>`. The shard keeps every slot whole (own view, then each companion, each opened by a
+  `%eqn`/`%ctor` row and the companion's handle). The training side packs and cuts at 256 and counts.
 - **Evaluation.** The eval harness renders a sampled proof with `decode2.decode_proof` through the
-  fitted tokenizer, and checks it with `scmd.lean.v5e_verify` (the oracle path, §3C). The
-  `deps_removed` control is
+  fitted tokenizer, and checks it with `scmd.lean.v5e_verify` (fixed at `7b64239`: the audit's `.some`
+  pattern). The `deps_removed` control is
   `V5eAssembler(..., ablation="deps_removed", acknowledged=True, strict=False)`, collated with
   `allow_ablation="deps_removed"`.
 
 **One example per load:**
-1. `shard = Shard2(view, verify=True)`, the view above, with `splits.json` beside it.
+1. `shard = Shard2(view, verify=True)`, the view above (`v5e-ml-b5-cst2k-encode2`), with `splits.json` beside it.
 2. `train = splits2.train_rows(json.load(splits.json), shard, ["file", "novel_premises"])`.
 3. `ids, _ = core.load_arm(arm).resolve(by_name, uid)`. The lists are
    `config/views/cores/{none,lean_core,top100}.json`. `by_name` maps a constant's name to its id and
@@ -948,6 +1094,5 @@ raises `BatchContractError` on any breach of the model's contract, and on an abl
 `index_base`, then `overflow_id`. So the model's `vocab_size`, `n_core`, `k_max` and `H` must match
 the shard's manifest, the arm's list and the spec.
 
-**What is still open for training** (§6): the tell bound (question 1), Lp against long slots (3),
-term targets against Lt (14), and the fit text's weighting (15). None of them blocks a build; each
-changes what the pilot reads.
+**What is still open for training** (§6): the tell bound (question 1) and the fit text's weighting
+(15). Neither blocks a build; each changes what the pilot reads.

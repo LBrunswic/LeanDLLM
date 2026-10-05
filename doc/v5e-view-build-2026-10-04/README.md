@@ -104,3 +104,11 @@ text, certifies it, builds the encode view and measures it), then
 `python -m scmd.data.view.cli2 oracle --spec config/views/v5e-mathlibonly-b5-cst2k-encode.toml
 --view /data/scmd/scratch/v5e/view/v5e-ml-b5-cst2k-encode --database /data/scmd/scratch/v5e/ml/release-b5`
 and `make s43e-measure report-S43e`.
+
+### `b5-encode/rebuild/`: the training view at the 2026-10-05 geometry
+
+`v5e-ml-b5-cst2k-encode2` (§3D): the same spec with Lt 1,024, Ly 512, Lp 256 and `proof_eos`,
+rebuilt by `rebuild_pipeline.sh` (build, `splits --reuse`, `cores`, audit, probes, `shape.py`,
+oracle). The files are named as above: `head`, `pipeline.log`, `encode.manifest.json`,
+`encode.splits.json`, `encode.audit.json`, `encode.probes.json`, `shape.json`, `encode.oracle.json`
+and `encode.oracle.verdicts.meta.json`, `s43e.measurements.json`, the logs and `*.time`.
