@@ -5,7 +5,7 @@
 # text stayed train-only. Phase B carries eqns, structures and row_check_kernel; no weaker source is
 # accepted. The [S43e] measurement is this view's.
 # Format and keys: scmd/data/view/spec2.py. Decisions: doc/v5e-view-design-2026-10-04.md and the
-# provisional defaults of 2026-10-04 (cutoff_v1 = SYM-total@64, draw F, companions D4, H 512).
+# provisional defaults of 2026-10-04 (cutoff_v1 = SYM-total@64, draw F, companions D4); H by D1's rule.
 [view]
 name = "v5e-mathlibonly-b5-cst2k"
 database_id = "0b031c70b0ae2a672cf2dfcaa2d08dba827eb858b5475e24741334b4cddaed0a"
@@ -24,7 +24,12 @@ ly = 384
 lp = 80
 k_max = 128
 k_buckets = [16, 32, 64, 128]
-index_pool = 512
+# H by D1's rule (design §8, `[S43e]` "index_overflow_frac_max = 0.001 # D1's rule, which sets H"): the
+# smallest power of two >= 400 whose overflow is <= 0.1% of examples, over what assembly injects. On
+# build 5's stand-in view [m] (doc/v5e-view-build-2026-10-04.md §3B): 0.052 at 512, 0 at 1,024, so
+# H = 1,024; the 512 of the base specs was the design's placeholder "until set". The model's
+# `index_pool` must match.
+index_pool = 1024
 # lengths are in fitted tokens; no row is refused for length (collate counts every cut)
 refuse = false
 
