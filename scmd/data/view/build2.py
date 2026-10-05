@@ -21,7 +21,8 @@ dropped (Article 7: rows read = emitted + every refusal, `Stats2.identity`):
   hole names) equal an earlier row's (`[filters] dedup = "alpha"`): what the model would see twice;
 - `gold_unencodable`: a constant the proof writes has no view the tokenizer encodes, so it could
   not be a slot;
-- `target_over_lt`, `proof_over_ly`: only when `[geometry] refuse` is set (the `encode` stage). The
+- `target_over_lt`, `proof_over_ly`: only when `[geometry] refuse` is set (the `encode` stage); with
+  `proof_eos`, a proof is refused when it and the `<eos>` appended to it exceed Ly. The
   `symbols` stage measures lengths in base symbols and refuses none for length.
 
 THE STREAMS. The target is the L0 print when its verdict is faithful (D10), with each `head`/
@@ -442,7 +443,7 @@ class ViewBuilder2:
         if sp.refuse_geometry and len(t_ids) > sp.lt:
             st.refusals["target_over_lt"] += 1
             return None
-        if sp.refuse_geometry and len(p_ids) > sp.ly:
+        if sp.refuse_geometry and len(p_ids) + (1 if sp.proof_eos else 0) > sp.ly:
             st.refusals["proof_over_ly"] += 1
             return None
         steps = outermost([(a, b) for a, b, kd in row.tactics if kd not in TACTIC_CONTAINERS])

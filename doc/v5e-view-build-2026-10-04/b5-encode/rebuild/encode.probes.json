@@ -1,0 +1,296 @@
+{
+ "arm": "none",
+ "draws": {
+  "F": {
+   "draw": "F",
+   "fallbacks": {
+    "F:nearest_bucket": 172,
+    "F:universe": 25
+   },
+   "max_folded": 0.5896,
+   "max_folded_s43d_four_and_equations": 0.5609,
+   "n_examples": 20000,
+   "n_gold": 78216,
+   "n_rows": 20000,
+   "n_slots": 254282,
+   "probes": {
+    "bank_regex": {
+     "auc_within": 0.4966,
+     "folded": 0.5034
+    },
+    "carries_equations": {
+     "auc_within": 0.4428,
+     "folded": 0.5572
+    },
+    "combined": {
+     "auc_within": 0.5896,
+     "folded": 0.5896
+    },
+    "family": {
+     "auc_within": 0.4958,
+     "folded": 0.5042
+    },
+    "n_companions": {
+     "auc_within": 0.4433,
+     "folded": 0.5567
+    },
+    "n_reference_tokens": {
+     "auc_within": 0.4391,
+     "folded": 0.5609
+    },
+    "n_shown_relations": {
+     "auc_within": 0.5417,
+     "folded": 0.5417
+    },
+    "rest_begins_colon": {
+     "auc_within": 0.4535,
+     "folded": 0.5465
+    },
+    "role": {
+     "auc_within": 0.4996,
+     "folded": 0.5004
+    },
+    "slot_len": {
+     "auc_within": 0.4443,
+     "folded": 0.5557
+    }
+   },
+   "strata": "role_len"
+  },
+  "F+family": {
+   "draw": "F",
+   "fallbacks": {
+    "F:nearest_bucket": 189,
+    "F:universe": 25
+   },
+   "max_folded": 0.589,
+   "max_folded_s43d_four_and_equations": 0.5575,
+   "n_examples": 20000,
+   "n_gold": 78216,
+   "n_rows": 20000,
+   "n_slots": 254282,
+   "probes": {
+    "bank_regex": {
+     "auc_within": 0.4951,
+     "folded": 0.5049
+    },
+    "carries_equations": {
+     "auc_within": 0.4425,
+     "folded": 0.5575
+    },
+    "combined": {
+     "auc_within": 0.589,
+     "folded": 0.589
+    },
+    "family": {
+     "auc_within": 0.4998,
+     "folded": 0.5002
+    },
+    "n_companions": {
+     "auc_within": 0.4431,
+     "folded": 0.5569
+    },
+    "n_reference_tokens": {
+     "auc_within": 0.4425,
+     "folded": 0.5575
+    },
+    "n_shown_relations": {
+     "auc_within": 0.5411,
+     "folded": 0.5411
+    },
+    "rest_begins_colon": {
+     "auc_within": 0.453,
+     "folded": 0.547
+    },
+    "role": {
+     "auc_within": 0.4996,
+     "folded": 0.5004
+    },
+    "slot_len": {
+     "auc_within": 0.4447,
+     "folded": 0.5553
+    }
+   },
+   "strata": "role_family_len"
+  },
+  "F+refs": {
+   "draw": "F",
+   "fallbacks": {
+    "F:nearest_bucket": 19768,
+    "F:role": 12,
+    "F:universe": 25
+   },
+   "max_folded": 0.5732,
+   "max_folded_s43d_four_and_equations": 0.5613,
+   "n_examples": 20000,
+   "n_gold": 78216,
+   "n_rows": 20000,
+   "n_slots": 254282,
+   "probes": {
+    "bank_regex": {
+     "auc_within": 0.4898,
+     "folded": 0.5102
+    },
+    "carries_equations": {
+     "auc_within": 0.4562,
+     "folded": 0.5438
+    },
+    "combined": {
+     "auc_within": 0.5732,
+     "folded": 0.5732
+    },
+    "family": {
+     "auc_within": 0.497,
+     "folded": 0.503
+    },
+    "n_companions": {
+     "auc_within": 0.4567,
+     "folded": 0.5433
+    },
+    "n_reference_tokens": {
+     "auc_within": 0.4517,
+     "folded": 0.5483
+    },
+    "n_shown_relations": {
+     "auc_within": 0.5277,
+     "folded": 0.5277
+    },
+    "rest_begins_colon": {
+     "auc_within": 0.4639,
+     "folded": 0.5361
+    },
+    "role": {
+     "auc_within": 0.4996,
+     "folded": 0.5004
+    },
+    "slot_len": {
+     "auc_within": 0.4387,
+     "folded": 0.5613
+    }
+   },
+   "strata": "role_len_refs"
+  },
+  "H_match": {
+   "draw": "H_match",
+   "fallbacks": {
+    "H:nearest_bucket": 47,
+    "H:universe": 5
+   },
+   "max_folded": 0.6633,
+   "max_folded_s43d_four_and_equations": 0.5844,
+   "n_examples": 5000,
+   "n_gold": 19643,
+   "n_rows": 5000,
+   "n_slots": 63733,
+   "probes": {
+    "bank_regex": {
+     "auc_within": 0.5308,
+     "folded": 0.5308
+    },
+    "carries_equations": {
+     "auc_within": 0.4419,
+     "folded": 0.5581
+    },
+    "combined": {
+     "auc_within": 0.6633,
+     "folded": 0.6633
+    },
+    "family": {
+     "auc_within": 0.518,
+     "folded": 0.518
+    },
+    "n_companions": {
+     "auc_within": 0.4424,
+     "folded": 0.5576
+    },
+    "n_reference_tokens": {
+     "auc_within": 0.4156,
+     "folded": 0.5844
+    },
+    "n_shown_relations": {
+     "auc_within": 0.4346,
+     "folded": 0.5654
+    },
+    "rest_begins_colon": {
+     "auc_within": 0.4396,
+     "folded": 0.5604
+    },
+    "role": {
+     "auc_within": 0.4996,
+     "folded": 0.5004
+    },
+    "slot_len": {
+     "auc_within": 0.4347,
+     "folded": 0.5653
+    }
+   },
+   "strata": "role_len"
+  },
+  "U": {
+   "draw": "U",
+   "fallbacks": {
+    "U:nearest_bucket": 172,
+    "U:universe": 25
+   },
+   "max_folded": 0.6538,
+   "max_folded_s43d_four_and_equations": 0.6304,
+   "n_examples": 20000,
+   "n_gold": 78216,
+   "n_rows": 20000,
+   "n_slots": 254282,
+   "probes": {
+    "bank_regex": {
+     "auc_within": 0.4822,
+     "folded": 0.5178
+    },
+    "carries_equations": {
+     "auc_within": 0.444,
+     "folded": 0.556
+    },
+    "combined": {
+     "auc_within": 0.6538,
+     "folded": 0.6538
+    },
+    "family": {
+     "auc_within": 0.5042,
+     "folded": 0.5042
+    },
+    "n_companions": {
+     "auc_within": 0.4443,
+     "folded": 0.5557
+    },
+    "n_reference_tokens": {
+     "auc_within": 0.3696,
+     "folded": 0.6304
+    },
+    "n_shown_relations": {
+     "auc_within": 0.4473,
+     "folded": 0.5527
+    },
+    "rest_begins_colon": {
+     "auc_within": 0.4523,
+     "folded": 0.5477
+    },
+    "role": {
+     "auc_within": 0.4996,
+     "folded": 0.5004
+    },
+    "slot_len": {
+     "auc_within": 0.4281,
+     "folded": 0.5719
+    }
+   },
+   "strata": "role_len"
+  }
+ },
+ "epoch": 99,
+ "h_rows": 5000,
+ "n_rows": 20000,
+ "sample": "seeded (seed) sample of the file split's train rows",
+ "seed": 0,
+ "split": "file/train",
+ "surface_probe_combined_folded": 0.5896,
+ "v5e.retrieval_hard_tier_tell": 0.6633,
+ "v5e.surface_probe_auc_folded_max": 0.5609,
+ "view_id": "22d64a796c9ae7984700ad602bb4a81e6883430899a726cb3685739cb1aa4333"
+}

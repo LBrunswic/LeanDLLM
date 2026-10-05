@@ -72,3 +72,43 @@ doc/v5e-view-build-2026-10-04/b5/measure_phaseb.sh b5 /data/scmd/scratch/v5e/ml/
 The script runs, one job at a time: `build`, `splits`, `cores --out <scratch>`, `audit`, the cst2k
 `build`, `splits --reuse`, `fit-text`, `probes`, `term-symbols`. The fit text is
 `/data/scmd/scratch/v5e/view/fit-b5/fit_text.txt`, with its record `fit_text.json` beside it.
+
+## `b5-encode/`: the training view of build 5, cst2k fitted (2026-10-05)
+
+Two views of build 5 with cst2k after its O1 (the term family), under `/data/scmd/scratch/v5e/view/`:
+- `v5e-ml-b5-cst2k-o1`: cst2k's 1,908-row base (`v5e-mathlibonly-b5-cst2k.toml`). Its train streams
+  are the fit text, `fit-b5-o1/fit_text.txt`.
+- `v5e-ml-b5-cst2k-encode`: cst2k fitted (`v5e-mathlibonly-b5-cst2k-encode.toml`, stage `encode`,
+  H 1,024, rows over Lt/Ly refused). This is the view the `[S43e]` figures and the pilot are.
+
+Both take the stand-in view's split (`cli2 splits --reuse`). The D7 lists are rebuilt from the
+encode view's train split into `config/views/cores/`.
+
+| file | what | made by |
+|---|---|---|
+| `base_pipeline.sh`, `final_pipeline.sh`, `*.head` | the two pipelines and the commit and tree each ran at | — |
+| `pipeline.log` | each step's exit status and time | the pipelines |
+| `base.manifest.json`, `encode.manifest.json` | each shard's manifest (view_id, tokenizer, the Article 7 accounting by family, universe counts) | `cli2 build` |
+| `build-base.log`, `build-encode.log` | the builds' logs | the same |
+| `encode.splits.json` | the split's statistics and audit, as the encode view restricts it | `cli2 splits --reuse` |
+| `encode.audit.json`, `encode.probes.json` | the `[S43e]` keys and the tells per draw | `cli2 audit --rows 20000`, `cli2 probes --rows 20000 --h-rows 5000` |
+| `encode.oracle.json`, `encode.oracle.verdicts.meta.json`, `oracle.log`, `oracle.head` | the kernel-mode gold oracle over the pinned 2,000 rows, and its pins | `cli2 oracle` |
+| `encode.oracle-run1.json` | the first oracle run, before the verifier's audit bug was fixed (35 of its 36 rejections) | the same, at `38bba04` |
+| `s43e.measurements.json` | the `[S43e]` rows as emitted | `make s43e-measure` |
+| `shape.py`, `shape.json` | lengths in fitted tokens against Lt/Lp/Ly, the K mix and real batches per arm | `shape.py` |
+| `base.fit_text.json` | the fit text's record | `cli2 fit-text` |
+| `*.time` | `/usr/bin/time -v` of each step | — |
+
+Reproduce on node1: `base_pipeline.sh`, then `final_pipeline.sh` (it fits cst2k on the base view's fit
+text, certifies it, builds the encode view and measures it), then
+`python -m scmd.data.view.cli2 oracle --spec config/views/v5e-mathlibonly-b5-cst2k-encode.toml
+--view /data/scmd/scratch/v5e/view/v5e-ml-b5-cst2k-encode --database /data/scmd/scratch/v5e/ml/release-b5`
+and `make s43e-measure report-S43e`.
+
+### `b5-encode/rebuild/`: the training view at the 2026-10-05 geometry
+
+`v5e-ml-b5-cst2k-encode2` (§3D): the same spec with Lt 1,024, Ly 512, Lp 256 and `proof_eos`,
+rebuilt by `rebuild_pipeline.sh` (build, `splits --reuse`, `cores`, audit, probes, `shape.py`,
+oracle). The files are named as above: `head`, `pipeline.log`, `encode.manifest.json`,
+`encode.splits.json`, `encode.audit.json`, `encode.probes.json`, `shape.json`, `encode.oracle.json`
+and `encode.oracle.verdicts.meta.json`, `s43e.measurements.json`, the logs and `*.time`.

@@ -162,13 +162,19 @@ def audit_command(parts: Sequence[Sequence[Any]]) -> str:
     """The command appended after a candidate: refuse, with `AUDIT_TAG`, any axiom outside
     `STANDARD_AXIOMS` the declared constant reaches. Under the module system (Mathlib at v4.33.1)
     the oracle's row is declared PRIVATE (`_private.<module>.0.<name>`, measured), so the constant
-    is looked up both ways; not finding it is itself a refusal, never a silent pass."""
+    is looked up both ways; not finding it is itself a refusal, never a silent pass.
+
+    The pattern is `.some n`, resolved by the discriminant's type, never a bare `some`: the command
+    runs in the declaration's own scope, and a module that opens `Finsupp`, `WithTop`, `Part` or
+    `OnePoint` makes `some` ambiguous ("ambiguous pattern ... [@Finsupp.some, @Option.some]"). With the
+    bare `some`, 35 of the view's 1,816 pinned gold proofs were rejected for the audit's own text
+    (node1, 2026-10-05, the [S43e] oracle)."""
     u = name_literal(user_parts(parts))
     std = ", ".join(f"``{a}" for a in STANDARD_AXIOMS)
     return ("\n\n#eval show Lean.Elab.Command.CommandElabM Unit from do\n"
             "  let env ← Lean.getEnv\n"
             f"  let u : Lean.Name := {u}\n"
-            "  let some n := [u, Lean.mkPrivateName env u].find? env.contains\n"
+            "  let .some n := [u, Lean.mkPrivateName env u].find? env.contains\n"
             f"    | throwError m!\"{AUDIT_TAG} no constant {{u}} was declared\"\n"
             "  let axs ← Lean.Elab.Command.liftCoreM (Lean.collectAxioms n)\n"
             f"  let bad := axs.filter (fun a => !([{std}].contains a))\n"

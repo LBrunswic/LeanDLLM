@@ -1,0 +1,80 @@
+{
+ "accepted_statuses": [
+  "alpha",
+  "exact"
+ ],
+ "bisect_calls": 0,
+ "counts": {
+  "accepted": 1929,
+  "rejected": 1
+ },
+ "cpu_s": {
+  "descendants_s": 4516.9,
+  "workers_s": 4507.6
+ },
+ "forbidden_tokens": [
+  "#eval",
+  "#exit",
+  "admit",
+  "axiom",
+  "elab",
+  "elab_rules",
+  "extern",
+  "implemented_by",
+  "macro",
+  "macro_rules",
+  "native",
+  "native_decide",
+  "ofReduceBool",
+  "ofReduceNat",
+  "opaque",
+  "run_cmd",
+  "run_elab",
+  "run_meta",
+  "run_tac",
+  "skipKernelTC",
+  "sorry",
+  "sorryAx",
+  "syntax",
+  "trustCompiler"
+ ],
+ "format": "scmd-v5e-verdicts/1",
+ "n_candidates": 1930,
+ "n_unique": 1930,
+ "pins": {
+  "database_id": "0b031c70b0ae2a672cf2dfcaa2d08dba827eb858b5475e24741334b4cddaed0a",
+  "mathlib_rev": "db584cd6d46c92f209a44c0f1c829460d327499d",
+  "release": "/data/scmd/scratch/v5e/ml/release-b5",
+  "scmd_bench": "/home/maxbrain/scmd-bench-probe",
+  "scmd_bench_commit": "9491050a752c471f15a439d74b928492c5501a27",
+  "spec": "/home/maxbrain/scmd-bench-probe/corpora/v5e-mathlibonly.toml",
+  "spec_sha256": "bc74b25f37ead5ab1c645666af16819d5408420c7eb1d80fe20fe69652a089a3",
+  "toolchain": "leanprover/lean4:v4.33.1",
+  "workspace": "/data/scmd/lean/library-v4.33.1/flt"
+ },
+ "rowcheck_calls": 1,
+ "rowcheck_raised": 0,
+ "standard_axioms": [
+  "propext",
+  "Classical.choice",
+  "Quot.sound"
+ ],
+ "summaries": [
+  {
+   "modules_failed": [],
+   "modules_retried": [],
+   "n_modules": 1426,
+   "n_requests": 1930,
+   "scmd_bench_commit": "9491050a752c471f15a439d74b928492c5501a27",
+   "spec": "/home/maxbrain/scmd-bench-probe/corpora/v5e-mathlibonly.toml",
+   "status": {
+    "alpha": 1906,
+    "elab_error": 1,
+    "exact": 23
+   },
+   "wall_s": 1289.5
+  }
+ ],
+ "view_id": "22d64a796c9ae7984700ad602bb4a81e6883430899a726cb3685739cb1aa4333",
+ "wall_s": 1304.1
+}

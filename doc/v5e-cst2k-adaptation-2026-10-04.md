@@ -402,3 +402,70 @@ the census, a sample round trip, and the six rows from the per-text evidence.
 Evidence: `/data/scmd/tok/cst2k_v2/census/` (`texts.jsonl` and the rest). The summaries `census.json`,
 `floors.json` and `words.json`, the run's `census.time` and `census.head`, and a `SHA256SUMS` are in
 `doc/v5e-cst2k-adaptation-2026-10-04/b5/`.
+
+## 10. The merge fit on the view's fit text, and the certification (2026-10-05)
+
+**The fit text** is the cst2k-base view of build 5 at the O1 base: `v5e-mathlibonly-b5-cst2k.toml`,
+view `c8275a07…`, at `/data/scmd/scratch/v5e/view/v5e-ml-b5-cst2k-o1`. That view emits 180,837 rows
+(print 144,641, term 36,196) and serves a universe of 154,222 slots.
+- **Population.** It takes the rows train-side in both splits, 163,172 of them, at the curriculum
+  endpoint (epoch 99, seed 0, arm `none`). Each contributes its target, its proof and every slot
+  segment its endpoint load shows, print and term family.
+- **Size.** 15,879,042 lines, 7.1 GB: 163,172 targets (32,558 term), 163,172 proofs and 15,552,698
+  slot segments (4,688,648 term).
+- **Comments.** Every text was checked comment-free, so `comment_free_checked` equals the line count.
+- The record is `b5/fit_text.json`; the text's sha256 is `a8cb7f56…`.
+
+**The fit** (`python -m scmd.tok.cst.fit`, node1, 1 min 53 s, 3.0 GiB RSS) [m]: 652 merges over the
+1,908-row base, so **V = 2,560**. 398 merges are templates: by arity, 216 hold 1 name, 127 hold 2,
+45 hold 3, 8 hold 4 and 2 hold 5. The other 254 are pure syntax. The fitted artifact is
+`scmd/tok/artifacts/cst2k/` at stage `fitted`. Its **`tokenizer_id` is
+`e0e67e4c7047112ce8df5a546e83afadb7b5ab041bd1a90e9cd1e30f52315b5d`**, its base `6bedefb6…`.
+
+**The certification** (`cst2k_release.py measure`, node1, 8 min 14 s, 8.8 GiB RSS) [m]. It covers
+every render with text, every `ok` proof, and the 95,079 term streams the base view writes (targets
+and every slot segment). Of these 640,940 texts, 620,672 encode; the refusals are counted by reason
+in `b5/measurements.json`.
+
+| key | measured | gate | verdict |
+|---|---:|---|---|
+| `v5e.cst2k_round_trip_frac` | **1.0** (renders 345,290, proofs 181,642, term streams 93,740) | 1.0 | PASS |
+| `v5e.cst2k_unk` | **0** | 0 | PASS |
+| `v5e.cst2k_spelled_constants` | **0** (hits only on exempt classes: tokens 1,297, scoped notation tokens 390, labels 488, tactic heads 6, canonical locals 9; no annotation key is a constant's name) | 0 | PASS |
+| `v5e.cst2k_span_alignment_frac` | **0.997988** (255,975 spans; separable 0.999984) | ≥ 0.995 | PASS |
+| `v5e.cst2k_pure_parity` | **true** (1.0, token for token) | true | PASS |
+| `v5e.cst2k_fit_text_certified` | **true** (sha256 re-derived, 15,879,042 of 15,879,042 checked comment-free) | true | PASS |
+| `v5e.V` | **2,560** (base 1,908, 652 merges) | report | — |
+
+**Lengths in fitted tokens** (served texts; p50 / p90 / p99; and the ratios to the base and to ms16k):
+
+| stream | texts | fitted | base | fitted / base | fitted / ms16k |
+|---|---:|---|---|---:|---:|
+| statements (`stmt` prints) | 148,939 | 43 / 87 / 162 | 76 / 150 / 269 | 0.569 | 0.727 |
+| signatures (`sig` prints) | 112,563 | 29 / 74 / 162 | 54 / 127 / 262 | 0.565 | 0.665 |
+| proofs | 181,642 | 14 / 80 / 353 | 15 / 92 / 420 | **0.863** | **1.013** |
+| term targets | 36,196 | 147 / 622 / 1,732 | 446 / 1,731 / 4,237 | 0.357 | — |
+| term slot segments | 57,544 | 133 / 570 / 1,648 | 399 / 1,592 / 4,088 | 0.358 | — |
+
+- **The merges went to what the fit text holds most, the term family's slot segments.** Those
+  segments are long and are repeated in every load that shows them. Term streams shrink to 0.36 of
+  their base length.
+- **Proofs barely compress.** They are 0.86 of their base length and about ms16k's length. On 4A's
+  provisional print-only fit they were 0.62 of base.
+- This follows from the pre-registered fit population (the view's train streams at the endpoint load,
+  weighted toward slot views), and it is reported, not changed. A proof is what the model writes, so
+  this is a question for the maintainer: the fit text could be counted once per distinct text, or
+  the merges split between the families.
+- The ms16k ratio is not given for the term family: ms16k spells names, and a term stream has none.
+
+Evidence: `/data/scmd/tok/cst2k_v2/{census,measure,term_streams.jsonl,fitted}`. The summaries are in
+`doc/v5e-cst2k-adaptation-2026-10-04/b5/`: `fit_text.json`, `fit.log`, `fit.time`, `CARD.fitted.json`,
+`measurements.json`, `measure.time`, and `inputs.sha256` (the fit text's and the term streams'), with
+a `SHA256SUMS`. `tests/unit/test_tok_cst_release.py` (the `measure` tier) re-derives the committed
+base from the census, round-trips a sample of build 5 through it, and re-derives the six rows from
+the per-text evidence.
+
+**What stays open.** O2 (the word floor, a maintainer's ruling), O3 (`where` helpers), O4 (universe
+names: the print family keeps `u_1`, `v`; the term family writes `uᵢ`, and both are words of one
+class), O5 (the locals the rename missed) and O6 (the module token table) stand as in §7. O1 is closed
+(§9). The per-id offsets the view needed for tactic spans are `Cst2k.id_offsets`.

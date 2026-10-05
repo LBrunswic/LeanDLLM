@@ -175,8 +175,8 @@ def test_a_template_short_of_its_filler_does_not_decode(tmp_path):
 # ── the committed artifact ────────────────────────────────────────────────────────────────────────
 
 def test_the_committed_artifact_loads_and_its_id_re_derives():
-    tok = Cst2k.base(DEFAULT_DIR)
     card = json.loads((DEFAULT_DIR / CARD_FILE).read_text(encoding="utf-8"))
+    tok = Cst2k.load(DEFAULT_DIR) if card.get("stage") == "fitted" else Cst2k.base(DEFAULT_DIR)
     assert tok.tokenizer_id == card["tokenizer_id"] and len(tok.tokenizer_id) == 64
     assert tok.alphabet.keys[:8] == list(SPECIAL_TOKENS)
     assert card["V"] == v_rule(card["base"]["n"]) and card["base"]["n"] == len(tok.alphabet)
@@ -189,3 +189,15 @@ def test_the_v_rule_is_the_pre_registered_one():
 
 def test_render_is_the_decoder_of_symbols():
     assert render([HOLE, LOCAL + "x₀"], ["f"]) == "f x₀"
+
+
+def test_the_base_of_the_fitted_artifact_presents_itself_as_the_base():
+    """`Cst2k.base()` on the committed (fitted) artifact is the base its card names: stage `base`,
+    the card's `base_tokenizer_id`, one id per base symbol. A view built at the symbols stage records
+    that, not the fitted tokenizer's identity."""
+    card = json.loads((DEFAULT_DIR / CARD_FILE).read_text(encoding="utf-8"))
+    base = Cst2k.base()
+    if card.get("stage") == "fitted":
+        assert base.card["stage"] == "base" and base.tokenizer_id == card["base_tokenizer_id"]
+        assert base.V == len(base.alphabet) < Cst2k.load().V
+        assert Cst2k.load().tokenizer_id == card["tokenizer_id"] != base.tokenizer_id

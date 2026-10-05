@@ -1,0 +1,13 @@
+16:57:11 database keys done
+16:57:35 target identity 50000/178712
+16:57:49 target identity 100000/178712
+16:58:03 target identity 150000/178712
+16:58:52 slot identity 50000/150627
+16:59:24 slot identity 100000/150627
+16:59:55 slot identity 150000/150627
+16:59:55 identity done 1.0 1.0
+17:00:22 arm none done: W in base 1.0
+17:00:43 arm lean_core done: W in base 1.0
+17:01:05 arm top100 done: W in base 1.0
+17:02:13 database re-derivation done 9022
+17:02:13 wrote /data/scmd/scratch/v5e/view/v5e-ml-b5-cst2k-encode2/audit.json

@@ -4,7 +4,8 @@ in one committed file, folded into its `view_id` with the code and the tokenizer
     [view]        name, database_id (64 hex; NC-14)
     [database]    needs = [features]; [database.fallbacks] feature = "<weaker source>" (source2.FALLBACKS)
     [tokenizer]   key ("standin-base" or a cst2k card dir), stage ("symbols" | "encode")
-    [geometry]    lt, ly, lp, k_max, k_buckets, index_pool (H), refuse (geometry refusals at build)
+    [geometry]    lt, ly, lp, k_max, k_buckets, index_pool (H), refuse (geometry refusals at build),
+                  proof_eos (refuse a proof at ly - 1: the training side appends an `<eos>`)
     [target]      families: ["print", "term"] (D9's hybrid) or ["term"]
     [term]        strip_mdata, drop_autoparam (named lossy transforms; off keeps identity), budget
     [cutoff]      policy ("sym_total" | "p5"), budget (c_max)
@@ -50,6 +51,8 @@ class ViewSpec2:
     k_buckets: tuple[int, ...]
     index_pool: int
     refuse_geometry: bool
+    #: a proof's stream is refused at `ly - 1`, so the `<eos>` the training side appends still fits
+    proof_eos: bool
     families: tuple[str, ...]
     strip_mdata: bool
     drop_autoparam: bool
@@ -119,6 +122,7 @@ class ViewSpec2:
                    tokenizer=str(t.get("key", "standin-base")), stage=stage,
                    lt=int(g.get("lt", 256)), ly=int(g.get("ly", 384)), lp=int(g.get("lp", 80)),
                    k_max=k_max, k_buckets=k_buckets, index_pool=H, refuse_geometry=bool(g.get("refuse", True)),
+                   proof_eos=bool(g.get("proof_eos", False)),
                    families=fams, strip_mdata=bool(tm.get("strip_mdata", False)),
                    drop_autoparam=bool(tm.get("drop_autoparam", False)),
                    term_budget=int(tm.get("budget", 50_000)), cutoff=str(cu.get("policy", "sym_total")),

@@ -1,0 +1,62 @@
+[
+ {
+  "id": "GAP-M2-039",
+  "severity": "minor",
+  "state": "open-measured-at-S43e",
+  "blocks": [],
+  "summary": "db_after_colon_frac reads 0.999946 against 1.0: the 10 text rows the database REFUSED with check `no_split` have no colon split, by the definition of that refusal. The emitter counts `ok` and `refused` rows (\"every text row\"); over the `ok` rows, the only ones a view can serve, it is 1.0. A reading question, not a defect of any served row.",
+  "found_at": "S43e",
+  "found_by": "scmd/data/view/audit2.py (the database keys), re-keyed by scmd/report/s43e.py",
+  "evidence": "[m] node1 2026-10-05, the training view v5e-ml-b5-cst2k-encode2 (22d64a79…, the 2026-10-05 geometry; build 5 0b031c70…, cst2k e0e67e4c…); /data/scmd/data/s43e_v1/measurements.json; doc/v5e-view-build-2026-10-04.md §3D (and §3C for the Lt-256 view 851facd3…, which measured the same four rows)",
+  "test": "tests/unit/test_report_s43e.py::test_each_bound_fails_where_the_signed_threshold_says",
+  "fix": "A ruling on the population (the rows a view can serve, giving 1.0), or the database recording a split for a refused row. The threshold does not move here."
+ },
+ {
+  "id": "GAP-M2-040",
+  "severity": "major",
+  "state": "open-measured-at-S43e",
+  "blocks": [],
+  "summary": "gold_oracle_whole_view_frac reads 0.999482 (1,929 of the 1,930 pinned view rows; 0.999449, 1,815 of 1,816, on the Lt-256 view) against 1.0. The one rejection is NumberField.Embeddings.pow_eq_one_of_norm_eq_one, whose proof writes `intro rfl`: the database records `rfl` there as a denoting reference (a binder resolving to a [match_pattern] constant is a pattern), and decode2 writes a pointer outside field position as `_root_.rfl`, which Lean elaborates differently (`simp` made no progress further on). A first run lost 35 more rows to the verifier's own axiom audit (a bare `some` pattern, fixed in 7b64239).",
+  "found_at": "S43e",
+  "found_by": "scmd/data/view/oracle2.py through scmd.lean.v5e_verify (kernel mode)",
+  "evidence": "[m] node1 2026-10-05, the training view v5e-ml-b5-cst2k-encode2 (22d64a79…, the 2026-10-05 geometry; build 5 0b031c70…, cst2k e0e67e4c…); /data/scmd/data/s43e_v1/measurements.json; doc/v5e-view-build-2026-10-04.md §3D (and §3C for the Lt-256 view 851facd3…, which measured the same four rows); encode2 oracle.json",
+  "test": "tests/unit/test_lean_v5e_verify_oracle.py (the audit fix); none yet for the naming rule",
+  "fix": "decode2 writes a name bare where it resolves to itself in the declaration's scope, or as the source wrote it inside a binder pattern; then the oracle is re-run on the same pinned sample."
+ },
+ {
+  "id": "GAP-M2-041",
+  "severity": "major",
+  "state": "open-measured-at-S43e",
+  "blocks": [],
+  "summary": "shown_definitions_with_equations_frac reads 0.999839 (372,330 of 372,390 shown slots of definitions that have lemmas) against 1.0 (0.999862 on the Lt-256 view). 24 definitions carry no equation because their only lemma does not encode in cst2k: 16 term statements bind more than 64 `x`s (Q11's local cap; the term family numbers every binder of the statement), 5 hold a string literal, 2 a `_patWithRef` mdata payload that spells syntax idents, 1 an annotation under the word floor.",
+  "found_at": "S43e",
+  "found_by": "scmd/data/view/audit2.py, the signed reading (shown definitions that HAVE lemmas)",
+  "evidence": "[m] node1 2026-10-05, the training view v5e-ml-b5-cst2k-encode2 (22d64a79…, the 2026-10-05 geometry; build 5 0b031c70…, cst2k e0e67e4c…); /data/scmd/data/s43e_v1/measurements.json; doc/v5e-view-build-2026-10-04.md §3D (and §3C for the Lt-256 view 851facd3…, which measured the same four rows)",
+  "test": "tests/unit/test_tok_cst_term.py (the refusals are named)",
+  "fix": "Number term-family binders per scope (a name need only be unique among the binders in scope), which keeps every statement under the cap with identity intact; a ruling for literal-bearing lemmas."
+ },
+ {
+  "id": "GAP-M2-042",
+  "severity": "major",
+  "state": "open-measured-at-S43e",
+  "blocks": [],
+  "summary": "surface_probe_auc_folded_max reads 0.5609 (n_reference_tokens) against 0.55 on the default draw (F, role x length), combined logistic 0.5896 (0.5587 and 0.5871 on the Lt-256 view). The tells near 0.55: gold slots are less dense in constants than distractors of their role and length; rfl and other Prop-typed defs are shown as definitions without lemmas and are the gold proofs write most (carries_equations 0.556); slot_len 0.554 in fitted tokens. The density strata that passed on the stand-in view (0.5254) give 0.5613 here (19,768 nearest-bucket fallbacks).",
+  "found_at": "S43e",
+  "found_by": "scmd/data/view/probes2.py (20,000 rows, epoch 99, seed 0)",
+  "evidence": "[m] node1 2026-10-05, the training view v5e-ml-b5-cst2k-encode2 (22d64a79…, the 2026-10-05 geometry; build 5 0b031c70…, cst2k e0e67e4c…); /data/scmd/data/s43e_v1/measurements.json; doc/v5e-view-build-2026-10-04.md §3D (and §3C for the Lt-256 view 851facd3…, which measured the same four rows); encode2 probes.json",
+  "test": "tests/unit/test_view_probes2.py",
+  "fix": "Maintainer decisions: the role `theorem` for Prop-typed defs, and distractor strata matched on density over coarser length buckets; the bound stays where it was signed."
+ },
+ {
+  "id": "GAP-M2-043",
+  "severity": "minor",
+  "state": "open-measured-at-S43e",
+  "blocks": [],
+  "summary": "definitional_share (report-only) is not emitted: D5's bucket needs the database's per-row opaque needs (4C, OPAQUE.jsonl), which build 5 does not carry. The emitter drops an unmeasured key rather than reporting a default, so [S43e] is INCOMPLETE on it as well as RED on the four rows above.",
+  "found_at": "S43e",
+  "found_by": "scmd/report/s43e.py",
+  "evidence": "[m] node1 2026-10-05, the training view v5e-ml-b5-cst2k-encode2 (22d64a79…, the 2026-10-05 geometry; build 5 0b031c70…, cst2k e0e67e4c…); /data/scmd/data/s43e_v1/measurements.json; doc/v5e-view-build-2026-10-04.md §3D (and §3C for the Lt-256 view 851facd3…, which measured the same four rows)",
+  "test": "tests/unit/test_report_s43e.py::test_an_unmeasured_key_is_dropped_not_passed",
+  "fix": "A Phase B release with the 4C stage's OPAQUE.jsonl; then audit2 computes the share."
+ }
+]

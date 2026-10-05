@@ -4,10 +4,10 @@
  "recipe": "the empty list",
  "source": {
   "database_id": "0b031c70b0ae2a672cf2dfcaa2d08dba827eb858b5475e24741334b4cddaed0a",
-  "view_id": "9503e695a6ca8b0d5a9f6cb46462a14498df7ec6895d1305287320bc0d1a0ef7",
+  "view_id": "22d64a796c9ae7984700ad602bb4a81e6883430899a726cb3685739cb1aa4333",
   "split": "file",
   "side": "train"
  },
- "n_train_rows": 175828,
+ "n_train_rows": 169404,
  "constants": []
 }

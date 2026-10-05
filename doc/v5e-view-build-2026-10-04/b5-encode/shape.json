@@ -1,0 +1,173 @@
+{
+ "view_id": "851facd33641d7377625af00a67ce6994fd6f1601dbca0ee0cc4b1faa191bcc6",
+ "tokenizer_id": "e0e67e4c7047112ce8df5a546e83afadb7b5ab041bd1a90e9cd1e30f52315b5d",
+ "V": 2560,
+ "geometry": {
+  "lt": 256,
+  "ly": 384,
+  "lp": 80,
+  "H": 1024,
+  "k_max": 128
+ },
+ "n_examples": 168216,
+ "train_file": 159505,
+ "train_file_and_novel_premises": 152256,
+ "lengths": {
+  "target": {
+   "n": 168216,
+   "q50": 46,
+   "q90": 110,
+   "q99": 224,
+   "max": 256,
+   "over_lt": 0.0,
+   "print": {
+    "n": 143311,
+    "q50": 42,
+    "q90": 85,
+    "q99": 153,
+    "max": 256
+   },
+   "term": {
+    "n": 24905,
+    "q50": 98,
+    "q90": 207,
+    "q99": 250,
+    "max": 256
+   },
+   "over_lt_print": 0.0,
+   "over_lt_term": 0.0
+  },
+  "proof": {
+   "n": 168216,
+   "q50": 13,
+   "q90": 73,
+   "q99": 247,
+   "max": 384,
+   "over_ly": 0.0
+  },
+  "universe_slot_with_companions": {
+   "n": 141233,
+   "q50": 53,
+   "q90": 231,
+   "q99": 949,
+   "max": 10327,
+   "over_lp": 0.308469,
+   "over_2lp": 0.148329,
+   "print": {
+    "n": 115936,
+    "q50": 48,
+    "q90": 161,
+    "q99": 778,
+    "max": 10327
+   },
+   "term": {
+    "n": 25297,
+    "q50": 115,
+    "q90": 468,
+    "q99": 1459,
+    "max": 6667
+   },
+   "over_lp_print": 0.237183,
+   "over_lp_term": 0.635174
+  },
+  "universe_slot_own_view_with_handle": {
+   "n": 141233,
+   "q50": 43,
+   "q90": 116,
+   "q99": 489,
+   "max": 4890,
+   "over_lp": 0.185304,
+   "over_lp_print": 0.10266,
+   "over_lp_term": 0.564059
+  }
+ },
+ "arms": {
+  "none": {
+   "batches_checked": 67,
+   "k_buckets": {
+    "16": 11,
+    "32": 360,
+    "64": 1195,
+    "128": 482
+   },
+   "examples_with_index_overflow": 0,
+   "slots": 104496,
+   "assembled_slot_len": {
+    "n": 104496,
+    "q50": 45,
+    "q90": 202,
+    "q99": 557,
+    "max": 5381,
+    "over_lp": 0.271312
+   },
+   "truncated": {
+    "target": 0,
+    "proof": 0,
+    "slot": 28351
+   },
+   "premise_cut_marked": 28351,
+   "v_out": 2560,
+   "index_base": 2688,
+   "overflow_id": 3712,
+   "n_core": 0
+  },
+  "lean_core": {
+   "batches_checked": 67,
+   "k_buckets": {
+    "16": 1,
+    "32": 269,
+    "64": 1475,
+    "128": 303
+   },
+   "examples_with_index_overflow": 0,
+   "slots": 99429,
+   "assembled_slot_len": {
+    "n": 99429,
+    "q50": 55,
+    "q90": 214,
+    "q99": 600,
+    "max": 5381,
+    "over_lp": 0.333394
+   },
+   "truncated": {
+    "target": 0,
+    "proof": 0,
+    "slot": 33149
+   },
+   "premise_cut_marked": 33149,
+   "v_out": 2716,
+   "index_base": 2844,
+   "overflow_id": 3868,
+   "n_core": 156
+  },
+  "top100": {
+   "batches_checked": 66,
+   "k_buckets": {
+    "16": 1,
+    "32": 89,
+    "64": 1481,
+    "128": 477
+   },
+   "examples_with_index_overflow": 0,
+   "slots": 111352,
+   "assembled_slot_len": {
+    "n": 111352,
+    "q50": 51,
+    "q90": 211,
+    "q99": 573,
+    "max": 5381,
+    "over_lp": 0.30233
+   },
+   "truncated": {
+    "target": 0,
+    "proof": 0,
+    "slot": 33665
+   },
+   "premise_cut_marked": 33665,
+   "v_out": 2660,
+   "index_base": 2788,
+   "overflow_id": 3812,
+   "n_core": 100
+  }
+ }
+}

@@ -65,3 +65,22 @@ def test_the_real_oracle_and_both_guards_on_one_row(oracle):
     neither = _verdicts(oracle, [sorry, native], guard=False, audit=False)
     assert neither == {sorry: VV.V_ACCEPTED, native: VV.V_ACCEPTED}, (
         "the oracle now refuses sorry/native_decide on its own: update the guards' docstring")
+
+
+C_POLYNOMIAL_C_1 = 449474          # Mathlib.Algebra.Polynomial.Basic, which opens Finsupp
+
+
+def test_the_axiom_audit_resolves_in_a_module_where_some_is_ambiguous(oracle):
+    """`Polynomial.C_1`'s gold `:= rfl` is accepted with the audit appended. The audit's pattern was
+    a bare `some`, which a module opening `Finsupp` reads as ambiguous (`[@Finsupp.some,
+    @Option.some]`): the [S43e] oracle of 2026-10-05 lost 35 of 1,816 gold proofs to it. The pattern
+    is `.some` now; without the audit the same row was always accepted."""
+    from scmd.data.view.source2 import Scmdb5Layer
+    _tgt, check = oracle
+    release = os.environ.get("SCMD_V5E_VERIFY_SUBJECT", DEFAULT).split(":")[0]
+    layer = Scmdb5Layer(release)
+    c = C_POLYNOMIAL_C_1
+    tgt = VV.Target("Polynomial.C_1", c, layer.module_of(c), tuple(layer.parts(c)))
+    assert tgt.module == "Mathlib.Algebra.Polynomial.Basic"
+    res = VV.verify([(tgt, ":=\n  _root_.rfl"), (tgt, ":=\n  rfl")], check=check)
+    assert res.counts() == {VV.V_ACCEPTED: 2}, [c_.as_dict() for c_ in res.checked]

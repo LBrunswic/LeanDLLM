@@ -19,9 +19,13 @@ artifact = "scmd/tok/artifacts/cst2k"
 stage = "encode"
 
 [geometry]
-lt = 256
-ly = 384
-lp = 80
+# The maintainer's geometry rulings of 2026-10-05 (relayed from corpus/v5e-train,
+# doc/v5e-review-2026-10-05.md §5-§8 there): Lt is capped at 1,024 and Ly at 512, both refused at
+# build; a slot is read up to 256 tokens (its own view first, companions after; training counts the
+# cut), so Lp = 256 is the length the training side reads and compares. The shard never cuts a slot.
+lt = 1024
+ly = 512
+lp = 256
 k_max = 128
 k_buckets = [16, 32, 64, 128]
 # H by D1's rule (design §8, `[S43e]` "index_overflow_frac_max = 0.001 # D1's rule, which sets H"): the
@@ -32,9 +36,11 @@ k_buckets = [16, 32, 64, 128]
 index_pool = 1024
 # the encode stage REFUSES a row whose target exceeds Lt or whose proof exceeds Ly, in fitted tokens
 # (counted per family as target_over_lt / proof_over_ly): the training source refuses a target or
-# proof cut at collate (doc/v5e-pipeline-2026-10-04.md §8.1). A slot view over Lp is cut at collate
-# and counted per example (`premise_cut`), never refused.
+# proof cut at collate. A slot is never refused for length.
 refuse = true
+# proofs get an explicit <eos> on the training side: a proof is refused when it and its <eos> exceed
+# Ly, so every served proof is at most 511 tokens
+proof_eos = true
 
 [target]
 families = ["print", "term"]
