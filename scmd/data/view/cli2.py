@@ -89,9 +89,8 @@ def write_fit_text(shard, spec, train, out: str | Path, *, epoch: int, seed: int
                    population: dict | None = None) -> dict:
     """cst2k's fit text (its note §6) from a shard `Cst2k.base()` encoded: the merge view of every
     text the curriculum's endpoint load serves from the rows `train`, one per line: each example's
-    target and proof, and every slot segment that load shows (arm `none`), in example order. A
-    term-family stream has no merge view until cst2k has rows for its symbols (O1): those are
-    counted, and written apart (`term-symbols`).
+    target and proof, and every slot segment that load shows (arm `none`), in example order, print
+    and term family alike (cst2k's O1: a term stream's merge view is its symbols', as for a print).
 
     Its record goes where `scmd.tok.cst.fit` reads it (`fit_text_sidecar`): `comment_free_checked`
     is the number of texts `scmd.data.compliance.comment_spans` finds comment-free. Every text is
@@ -109,17 +108,21 @@ def write_fit_text(shard, spec, train, out: str | Path, *, epoch: int, seed: int
                        H=spec.index_pool, k_max=spec.k_max, buckets=spec.k_buckets, c_max=spec.c_max,
                        draw=spec.draw, strict=False, cutoff=spec.cutoff)
 
-    def text_of(ids) -> str:
-        names = ["x"] * len(tok.name_slots([int(x) for x in ids]))
-        return tok.decode([int(x) for x in ids], names)
+    def text_of(ids, family: int) -> str:
+        ids = [int(x) for x in ids]
+        names = ["x"] * len(tok.name_slots(ids))
+        return tok.decode(ids, names) if family == 0 else tok.term_text(ids, names)
     out.parent.mkdir(parents=True, exist_ok=True)
     h = hashlib.sha256()
-    n = {"targets": 0, "proofs": 0, "slot_segments": 0, "term_streams_left_out": 0, "with_a_comment": 0}
+    if not hasattr(tok, "term_text"):
+        raise SystemExit("fit-text needs a tokenizer with a term-family entry (cst2k's O1)")
+    n = {"targets": 0, "targets_term": 0, "proofs": 0, "slot_segments": 0, "slot_segments_term": 0,
+         "with_a_comment": 0}
     lines = comment_free = 0
     with open(out, "w", encoding="utf-8") as fh:
-        def put(ids) -> None:
+        def put(ids, family: int = 0) -> None:
             nonlocal lines, comment_free
-            if comment_spans(text_of(ids)):
+            if comment_spans(text_of(ids, family)):
                 n["with_a_comment"] += 1
             else:
                 comment_free += 1
@@ -128,30 +131,27 @@ def write_fit_text(shard, spec, train, out: str | Path, *, epoch: int, seed: int
             h.update(line.encode("utf-8") + b"\n")
             lines += 1
         for i in train:
-            if int(shard.family[i]) == 0:
-                put(shard.ex("target", i))
-                n["targets"] += 1
-            else:
-                n["term_streams_left_out"] += 1
+            fam = int(shard.family[i])
+            put(shard.ex("target", i), fam)
+            n["targets"] += 1
+            n["targets_term"] += fam
             put(shard.ex("proof", i))
             n["proofs"] += 1
             a = asm.assemble(i, seed=seed, epoch=epoch)
             for c in a.slot_consts:
                 ids = shard.u("view", c)
                 for s_, e_, _h0, f, _cc in shard.segments(c):
-                    if f == 0:
-                        put(ids[s_:e_])
-                        n["slot_segments"] += 1
-                    else:
-                        n["term_streams_left_out"] += 1
+                    put(ids[s_:e_], int(f))
+                    n["slot_segments"] += 1
+                    n["slot_segments_term"] += int(f)
     side = {"comment_free_checked": comment_free, "n_texts": lines, "sha256": h.hexdigest(), "counts": n,
             "base_tokenizer_id": tok.tokenizer_id,
             "population": {"view_id": shard.manifest["view"]["view_id"],
                            "database_id": shard.manifest["view"]["database_id"],
                            **(population or {}), "n_rows": len(train), "epoch": epoch, "seed": seed,
                            "arm": "none", "texts": "each train example's target and proof, and every "
-                                                   "slot segment its endpoint load shows; term-family "
-                                                   "streams left out (cst2k O1)"}}
+                                                   "slot segment its endpoint load shows, print and "
+                                                   "term family"}}
     side_path.write_text(json.dumps(side, indent=1) + "\n", encoding="utf-8")
     return side
 
@@ -181,8 +181,8 @@ def cmd_term_symbols(args) -> int:
     from scmd.data.view.shard2 import HOLE_ID, Shard2
     shard = Shard2(args.view)
     tok = shard.tokenizer()
-    if not hasattr(tok, "id_to_symbol"):
-        raise SystemExit("term-symbols reads a stand-in view, which carries the term family")
+    if not (hasattr(tok, "id_to_symbol") or hasattr(tok, "decode_term")):
+        raise SystemExit("term-symbols reads a view whose tokenizer carries the term family")
     census: collections.Counter = collections.Counter()
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -190,7 +190,10 @@ def cmd_term_symbols(args) -> int:
     with open(out, "w", encoding="utf-8") as fh:
         def put(ids, where):
             nonlocal n
-            syms = ["P" if int(x) == HOLE_ID else tok.id_to_symbol(int(x)) for x in ids]
+            if hasattr(tok, "decode_term"):
+                syms = [str(x) for x in tok.decode_term([int(x) for x in ids])]
+            else:
+                syms = ["P" if int(x) == HOLE_ID else tok.id_to_symbol(int(x)) for x in ids]
             census.update(x for x in syms if x != "P")
             fh.write(json.dumps({"where": where, "symbols": syms}, ensure_ascii=False) + "\n")
             n += 1
@@ -285,6 +288,41 @@ def cmd_probes(args) -> int:
     return 0
 
 
+def cmd_oracle_sample(args) -> int:
+    """`[S43e]`'s gold-oracle sample, drawn from the DATABASE before the view it will check
+    (`oracle2.draw_sample`); commit the file before running `oracle`."""
+    from scmd.data.view.oracle2 import draw_sample
+    from scmd.data.view.source2 import Scmdb5Layer
+    layer = Scmdb5Layer(args.database)
+    doc = draw_sample(layer, n=args.n, seed=args.seed)
+    Path(args.out).write_text(json.dumps(doc, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+    _log("wrote", args.out, doc["n"], "of", doc["of_ok_rows"])
+    return 0
+
+
+def cmd_oracle(args) -> int:
+    """The kernel-mode gold oracle over the pinned sample (`oracle2.run`): writes `<view>/oracle.json`
+    and the verdicts beside it. `--no-lean` decodes only."""
+    from scmd.data.view.oracle2 import run
+    sample = json.loads(Path(args.sample).read_text(encoding="utf-8"))
+    check = pins = None
+    if not args.no_lean:
+        from scmd.lean import v5e_verify as VV
+        p = VV.check_pins(args.scmd_bench, args.bench_spec, args.database,
+                          expect_database_id=sample["database_id"])
+        pins = p.as_dict()
+        check = VV.bound_rowcheck(p, jobs=args.jobs, cap_gb=args.cap_gb, heavy_cap_gb=args.heavy_cap_gb,
+                                  slice_cap_gb=args.slice_cap_gb, python=sys.executable,
+                                  timeout_s=args.timeout_s)
+    out = Path(args.view) / "oracle.json"
+    doc = run(args.view, args.database, sample, check=check, pins=pins, spec_path=args.spec, log=_log,
+              out=None if args.no_lean else str(Path(args.view) / "oracle.verdicts.jsonl"))
+    doc["sample"]["path"] = str(args.sample)
+    out.write_text(json.dumps(doc, indent=1, sort_keys=True, ensure_ascii=False) + "\n", encoding="utf-8")
+    _log("wrote", out, json.dumps({k: doc[k] for k in ("outcomes", "v5e.gold_oracle_whole_view_frac")}))
+    return 0
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="scmd.data.view.cli2")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -335,6 +373,26 @@ def main(argv=None) -> int:
     p.add_argument("--out-name", default="", help="file name under the view (default probes.json)")
     p.add_argument("--cores", default=str(REPO / "config" / "views" / "cores"))
     p.set_defaults(func=cmd_probes)
+    os_ = sub.add_parser("oracle-sample")
+    os_.add_argument("--database", required=True)
+    os_.add_argument("--out", required=True)
+    os_.add_argument("--n", type=int, default=2000)
+    os_.add_argument("--seed", type=int, default=20261005)
+    os_.set_defaults(func=cmd_oracle_sample)
+    o = sub.add_parser("oracle")
+    o.add_argument("--spec", required=True)
+    o.add_argument("--view", required=True)
+    o.add_argument("--database", required=True)
+    o.add_argument("--sample", default=str(REPO / "tests" / "fixtures" / "v5e_gold_oracle_sample.json"))
+    o.add_argument("--scmd-bench", default="/home/maxbrain/scmd-bench-probe")
+    o.add_argument("--bench-spec", default="/home/maxbrain/scmd-bench-probe/corpora/v5e-mathlibonly.toml")
+    o.add_argument("--jobs", type=int, default=2)
+    o.add_argument("--cap-gb", type=int, default=8)
+    o.add_argument("--heavy-cap-gb", type=int, default=12)
+    o.add_argument("--slice-cap-gb", type=int, default=20)
+    o.add_argument("--timeout-s", type=float, default=None)
+    o.add_argument("--no-lean", action="store_true")
+    o.set_defaults(func=cmd_oracle)
     args = ap.parse_args(argv)
     return args.func(args)
 
