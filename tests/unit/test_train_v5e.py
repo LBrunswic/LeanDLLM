@@ -387,15 +387,16 @@ def test_every_v5e_model_tier_names_its_arm_and_an_unknown_tier_is_refused():
         V.arm_of("pilot")
 
 
-def test_the_committed_lean_core_placeholder_refuses_until_its_list_lands():
-    """`V5E_LEAN_CORE_N_CORE_PLACEHOLDER` is 256 and no list of that length is committed, so the
-    Lean-core arm cannot launch on a placeholder (the list on the view's branch has 171 names)."""
-    from scmd.model.scmd import V5E_LEAN_CORE_N_CORE_PLACEHOLDER
+def test_the_committed_lean_core_list_is_the_lean_core_tiers_length():
+    """The Lean-core list rebuilt from the training view (164 names, view 22d64a79…) is the
+    Lean-core arm's `n_core`; `resolve_arm` refuses any other length. (Until 2026-10-05 the tier
+    carried a placeholder of 256 that no committed list matched.)"""
+    from scmd.model.scmd import V5E_LEAN_CORE_N_CORE
 
     p = V.committed_cores_root() / "lean_core.json"
     if p.is_file():
         n = len(json.loads(p.read_text())["constants"])
-        assert n != V5E_LEAN_CORE_N_CORE_PLACEHOLDER or TIERS["pilot_v5e_leancore"].n_core == n
+        assert n != V5E_LEAN_CORE_N_CORE or TIERS["pilot_v5e_leancore"].n_core == n
     else:
         with pytest.raises(V.V5eError, match="no core list"):
             V.resolve_arm("lean_core", None, TIERS["pilot_v5e_leancore"], database_id=DB)

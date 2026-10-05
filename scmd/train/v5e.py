@@ -143,10 +143,15 @@ def check_view_id(declared: str, manifest: Mapping[str, Any], *, shard: str = ""
 # ══ the contract: tokenizer, ids and geometry ════════════════════════════════════════════════════
 def repo_cst2k_id() -> str:
     """This repo's cst2k `tokenizer_id`, re-derived from the artifact's files (it refuses one that
-    does not re-derive). The base and the fitted stage are the same call: the id folds whatever
-    files the artifact holds."""
-    from scmd.tok.cst.tokenizer import DEFAULT_DIR, Cst2k
+    does not re-derive): the FITTED artifact's id when the merges are committed, the base's before.
 
+    `Cst2k.base()` on a fitted artifact presents the BASE id (view `406d648`: the base of a fitted
+    artifact is the base tokenizer), so asking it here would compare an encode-stage view against
+    the base and refuse every fitted view — the seam this function used to sit on."""
+    from scmd.tok.cst.tokenizer import DEFAULT_DIR, TOKENIZER_FILE, Cst2k
+
+    if (DEFAULT_DIR / TOKENIZER_FILE).is_file():
+        return Cst2k.load(DEFAULT_DIR, verify=True).tokenizer_id
     return Cst2k.base(DEFAULT_DIR, verify=True).tokenizer_id
 
 

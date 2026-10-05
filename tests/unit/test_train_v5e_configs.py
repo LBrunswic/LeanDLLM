@@ -34,13 +34,25 @@ def test_every_v5e_config_carries_the_v5e_data_contract(name):
     assert "temporal" not in spec.split_names
 
 
+#: The rebuilt training view at the 2026-10-05 geometry (view branch 439347a), pinned in the pilot
+#: and micro configs; any other view refuses them. tiny-v5e keeps its compliance-subset placeholder.
+TRAINING_VIEW_ID = "22d64a796c9ae7984700ad602bb4a81e6883430899a726cb3685739cb1aa4333"
+
+
 @pytest.mark.parametrize("name", V5E_CONFIGS)
-def test_every_v5e_configs_view_id_is_a_placeholder_that_refuses(name):
+def test_every_v5e_config_pins_the_training_view_or_a_placeholder_that_refuses(name):
     from scmd.train.v5e import V5eError, check_view_id
 
     spec = _spec(name)
-    with pytest.raises(V5eError, match="is not a view_id"):
+    if name == "tiny-v5e":
+        with pytest.raises(V5eError, match="is not a view_id"):
+            check_view_id(spec.view_id, {"view": {"view_id": "a" * 64}}, shard=spec.shard)
+        return
+    assert spec.view_id == TRAINING_VIEW_ID
+    check_view_id(spec.view_id, {"view": {"view_id": TRAINING_VIEW_ID}}, shard=spec.shard)
+    with pytest.raises(V5eError):
         check_view_id(spec.view_id, {"view": {"view_id": "a" * 64}}, shard=spec.shard)
+    assert spec.n_examples == 161_458, "the view's rows train-side in both splits"
 
 
 @pytest.mark.parametrize("name", PILOT_ARMS)

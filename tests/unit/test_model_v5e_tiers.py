@@ -30,7 +30,7 @@ from scmd.model.scmd import (  # noqa: E402
     SMALL,
     SMALL_V5E,
     TIERS,
-    V5E_LEAN_CORE_N_CORE_PLACEHOLDER,
+    V5E_LEAN_CORE_N_CORE,
     V5E_N_ROLES,
     V5E_TOP100_N_CORE,
     V5E_V_TOK,
@@ -114,7 +114,7 @@ def test_the_role_table_reads_the_views_last_kind_and_refuses_one_past_it():
 
 
 def test_the_three_d7_arms_differ_in_n_core_alone():
-    for arm, n_core in ((PILOT_V5E_LEANCORE, V5E_LEAN_CORE_N_CORE_PLACEHOLDER),
+    for arm, n_core in ((PILOT_V5E_LEANCORE, V5E_LEAN_CORE_N_CORE),
                         (PILOT_V5E_TOP100, V5E_TOP100_N_CORE)):
         assert _differing(PILOT_V5E, arm) == ["n_core"]
         assert arm.n_core == n_core and arm.vocab_size == PILOT_V5E.vocab_size
@@ -125,8 +125,8 @@ def test_the_three_d7_arms_differ_in_n_core_alone():
 @pytest.mark.parametrize("arm,v_out,mass", [
     ("pilot_v5e", 2560, 128 / 2688),
     ("pilot_v5e_top100", 2660, 128 / 2788),
-    ("pilot_v5e_leancore", 2560 + V5E_LEAN_CORE_N_CORE_PLACEHOLDER,
-     128 / (2560 + V5E_LEAN_CORE_N_CORE_PLACEHOLDER + 128)),
+    ("pilot_v5e_leancore", 2560 + V5E_LEAN_CORE_N_CORE,
+     128 / (2560 + V5E_LEAN_CORE_N_CORE + 128)),
 ])
 def test_r9s_exchangeable_mass_is_each_arms_own_k_over_v_out_plus_k(arm, v_out, mass):
     """R9 per arm: `[S9]`'s band is `[0.5, 2.0]` times `K/(V+K)`, and on the v5e layout `V` is the

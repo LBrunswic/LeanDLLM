@@ -667,25 +667,25 @@ PILOT_V5: Final[ScmdConfig] = replace(PILOT, k_max=32, lt=384, ly=1024)
 #:     1 target       4 structure or inductive   7 projection   10 other
 #:     2 theorem      5 class                    8 instance
 #:
-#: ONE PLACEHOLDER LEFT, NAMED SO IT CANNOT BE MISTAKEN FOR A MEASUREMENT. Replacing it moves the
+#: NO PLACEHOLDER LEFT (2026-10-05); the history is kept below. Replacing it moves the
 #: tied table's row count, so a checkpoint trained on a placeholder can never load into the
 #: corrected tier — which is the point of a placeholder that is honest about itself.
 #:   * `V5E_V_TOK` is 2,560, NO LONGER A PLACEHOLDER (2026-10-04, the pipeline half of Phase 6):
 #:     cst2k's pre-registered rule is 2,048, or 2,560 if its base exceeds 1,536 rows, and the base
 #:     measured 1,846 rows on the 4A release (`doc/v5e-cst2k-adaptation-2026-10-04.md`; the
 #:     artifact's `CARD.json`, `V = 2560`). It was 2,048 before; no checkpoint was trained at it.
-#:   * `V5E_LEAN_CORE_N_CORE_PLACEHOLDER` — the Lean-core list is committed later under
-#:     `config/views/cores/lean_core.json`; 256 stands in for its length, and
-#:     `scmd.train.v5e.resolve_arm` refuses a list of any other length, so the placeholder cannot
-#:     launch.
+#:   * `V5E_LEAN_CORE_N_CORE` is 164, NO LONGER A PLACEHOLDER (2026-10-05): the list committed at
+#:     `config/views/cores/lean_core.json` was rebuilt from the training view's `file` train split
+#:     (view 22d64a79…). It stood at 256 before; `scmd.train.v5e.resolve_arm` refuses a list of
+#:     any other length, so no run could launch on the placeholder.
 #:
 #: The three arms differ in `n_core` ALONE (`vocab_size` is the tokenizer's in all three), so the
 #: D7 comparison varies the named core and nothing else; their exchangeable pointer mass at
 #: `k_max = 128` is `128 / (V_out + 128)`: 0.04762 (none, V_out 2,560), 0.04591 (top100, 2,660),
-#: 0.04348 (placeholder Lean core, 2,816). R9's band is `[0.5, 2.0]` times each arm's OWN figure.
+#: 0.04488 (Lean core, 2,724). R9's band is `[0.5, 2.0]` times each arm's OWN figure.
 V5E_V_TOK: Final[int] = 2560
 V5E_TOP100_N_CORE: Final[int] = 100
-V5E_LEAN_CORE_N_CORE_PLACEHOLDER: Final[int] = 256
+V5E_LEAN_CORE_N_CORE: Final[int] = 164
 #: `ROLE_PAD`, `ROLE_TARGET` and the view's nine slot row kinds (the table above).
 V5E_N_ROLES: Final[int] = 11
 #: `H`, the per-load index-token pool, is the training view's (`config/views/
@@ -713,7 +713,7 @@ PILOT_V5E: Final[ScmdConfig] = replace(PILOT, vocab_size=V5E_V_TOK, lt=1024, ly=
                                        index_pool=V5E_INDEX_POOL, n_roles=V5E_N_ROLES,
                                        anchor="late", slot_pack=True, pool_own=True)
 PILOT_V5E_LEANCORE: Final[ScmdConfig] = replace(PILOT_V5E,
-                                                n_core=V5E_LEAN_CORE_N_CORE_PLACEHOLDER)
+                                                n_core=V5E_LEAN_CORE_N_CORE)
 PILOT_V5E_TOP100: Final[ScmdConfig] = replace(PILOT_V5E, n_core=V5E_TOP100_N_CORE)
 #: The smoke rungs: `PILOT_V5E`'s whole data contract (`V`, `Lt`, `Ly`, `Lp`, `k_max`, `H`, roles,
 #: anchoring) at `MICRO`'s and `SMALL`'s width and depth, so `micro-v5e` and `tiny-v5e` read the

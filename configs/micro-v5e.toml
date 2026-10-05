@@ -18,10 +18,9 @@ epochs = 1
 source = "shards"
 shard = "corpus_v5e_ml_view"
 tokenizer = "cst2k"
-# PLACEHOLDER, refused until the final view's view_id is entered (see `pilot40m-v5e.toml`).
-view_id = "placeholder:the-phase-b-encode-stage-view"
-# STAND-IN, refused by `run.py` against the view's trainable count (see `pilot40m-v5e.toml`).
-n_examples = 150000
+# The rebuilt training view (see `pilot40m-v5e.toml`).
+view_id = "22d64a796c9ae7984700ad602bb4a81e6883430899a726cb3685739cb1aa4333"
+n_examples = 161458
 split = "file,novel_premises"
 k_bucket = true
 len_bucket = true
