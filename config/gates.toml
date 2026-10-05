@@ -5421,7 +5421,8 @@ required_measurements = [
   "v5e.cst2k_span_alignment_frac", "v5e.cst2k_pure_parity", "v5e.cst2k_fit_text_certified",
   # report-only
   "v5e.family_shares", "v5e.out_of_context_indices", "v5e.context_rows_by_role", "v5e.definitional_share",
-  "v5e.retrieval_hard_tier_tell", "v5e.shown_definitions_without_lemmas", "v5e.H", "v5e.V"]
+  "v5e.retrieval_hard_tier_tell", "v5e.shown_definitions_without_lemmas", "v5e.shown_definitions_unencodable_lemmas",
+  "v5e.H", "v5e.V"]
 do_not_proceed_if = """
 Any of the following says the view does not serve what the database states:
 - The database does not verify (`db_verify_ok`), or is not the Phase B release this block pins.
@@ -5437,7 +5438,8 @@ Any of the following says the view does not serve what the database states:
 # ── the database
 db_verify_ok = true
 db_row_check_kernel = true                   # G3: every ok row checked against the stored kernel type
-db_after_colon_frac = 1.0                    # every text row's colon split recorded
+db_after_colon_frac = 1.0                    # every SERVED (ok) text row's colon split recorded (ruled 2026-10-05:
+                                             # a row refused `no_split` has none by definition and is never served)
 db_referenced_definitions_with_equations_frac_min = 0.99   # D4; build 5 measured 0.999 (30 of 31,205 missing)
 db_structures_rederived = true
 # ── identity (Q1, D10)
@@ -5457,12 +5459,19 @@ view_comment_rows_max = 0
 unk_rows_max = 0
 # Companions travel with every shown definition THAT HAS LEMMAS (the correction made at signing). A
 # definition Lean gives no lemma, such as an empty-match one, is counted in
-# `v5e.shown_definitions_without_lemmas`.
+# `v5e.shown_definitions_without_lemmas`. AMENDED 2026-10-05 (maintainer, after the first measurement):
+# the fraction is over shown definitions whose lemmas cst2k can ENCODE. A lemma holding a string literal
+# (which can spell a name), a `_patWithRef` payload or an annotation under the word floor is counted in
+# `v5e.shown_definitions_unencodable_lemmas` and reported (8 on build 5's first encode view), never
+# served spelled.
 shown_definitions_with_equations_frac = 1.0
 index_overflow_frac_max = 0.001              # D1's rule, which sets H
 # ── tells: the folded within-example AUC of gold vs distractor slots, per pre-registered probe, on the
-#    default (popularity-matched) draw, at the curriculum endpoint, seed 0, 20,000 rows
-surface_probe_auc_folded_max = 0.55
+#    default (popularity-matched) draw, at the curriculum endpoint, seed 0, 20,000 rows.
+#    AMENDED 2026-10-05, AFTER measuring 0.5609 (`n_reference_tokens`; 0.5896 combined) on view 22d64a79:
+#    the maintainer ruled the bound loosened and called its exact value arbitrary ("whether it's 0.55 or
+#    0.6 means little"). It is a sanity bound against a gross tell, not a calibrated one; set at 0.60.
+surface_probe_auc_folded_max = 0.60
 # ── splits
 alpha_dups_within_train_max = 0
 cross_split_alpha_twins_max = 0
@@ -5483,6 +5492,7 @@ context_rows_by_role_report_only = true
 definitional_share_report_only = true        # D5's bucket (G7: needs recorded per row from 4C)
 retrieval_hard_tier_tell_report_only = true  # it keeps a popularity tell (~0.73) until it is popularity-weighted
 shown_definitions_without_lemmas_report_only = true
+shown_definitions_unencodable_lemmas_report_only = true
 H_report_only = true                         # measured by D1's rule
 V_report_only = true                         # measured by cst2k's rule: 2,048, or 2,560 if the base exceeds 1,536
 

@@ -49,6 +49,7 @@ def test_every_required_key_is_emitted_and_passes_on_passing_inputs():
     rows = s43e_measurements(_all(), GATE)
     keys = {r["key"] for r in rows}
     assert set(GATES["S43e"]["required_measurements"]) <= keys
+    assert "v5e.shown_definitions_unencodable_lemmas" in GATES["S43e"]["required_measurements"]
     assert all(r["verdict"] == "pass" for r in rows), [r for r in rows if r["verdict"] != "pass"]
 
 
@@ -62,8 +63,10 @@ def test_each_bound_fails_where_the_signed_threshold_says():
     rows = {r["key"]: r for r in s43e_measurements(_all(**{"v5e.database_id": "other"}), GATE)}
     assert rows["v5e.database_id"]["verdict"] == "fail"
     d = _all()
-    d["probes"]["v5e.surface_probe_auc_folded_max"] = 0.5565
+    d["probes"]["v5e.surface_probe_auc_folded_max"] = 0.6012               # over the amended 0.60
     assert {r["key"]: r for r in s43e_measurements(d, GATE)}["v5e.surface_probe_auc_folded_max"]["verdict"] == "fail"
+    d["probes"]["v5e.surface_probe_auc_folded_max"] = 0.5609               # the measurement the amendment followed
+    assert {r["key"]: r for r in s43e_measurements(d, GATE)}["v5e.surface_probe_auc_folded_max"]["verdict"] == "pass"
 
 
 def test_an_unmeasured_key_is_dropped_not_passed():

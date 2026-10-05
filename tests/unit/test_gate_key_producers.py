@@ -135,6 +135,10 @@ KNOWN_UNSATISFIABLE: frozenset[tuple[str, str]] = frozenset({
     #         through an f-string the scan cannot read, and `shown_definitions_without_lemmas`, the
     #         signed correction's) CLOSED the same day: `scmd/report/s43e.py` + `scmd.report.cli
     #         s43e-gate` emit every [S43e] key by its literal name, and their entries are DELETED.
+    #         ONE REOPENED 2026-10-05 by the amendment that counts unencodable lemmas apart:
+    #         `v5e.shown_definitions_unencodable_lemmas`. OWNER: the view builder's rebuild after the
+    #         rulings (corpus/v5e-view2); deleted in the commit that emits it. CLOSED the same day:
+    #         `scmd/report/s43e.py` emits it (corpus/v5e-view2 d81bf3a); the entry is DELETED.
     #   [S43f] SEVENTEEN — the pilot's campaign rows. OWNER: the v5e eval harness (draws,
     #         kernel-mode verification, floor, scoring; NOT YET BUILT as this lands) and the launch's
     #         run records. The stage has not run; this is the pre-spend moment the list exists for.
