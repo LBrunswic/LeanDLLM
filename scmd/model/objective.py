@@ -222,7 +222,9 @@ _REQUIRED: Final[tuple[str, ...]] = ("target", "target_mask", "premise", "premis
 #: corpus v5e's two per-slot channels (`doc/v5e-model-2026-10-04.md` §7): `slot_handle` `(B, K)`
 #: int64, each slot's own handle (−1 for padding), and `premise_role` `(B, K)` int64, each slot's
 #: row kind (`ROLE_PAD` for padding). Shipped on capability, like `slot_adj`.
-V5E_KEYS: Final[tuple[str, ...]] = ("slot_handle", "premise_role")
+#: `premise_own_len` `(B, K)` int64 is the corpus v5e geometry's third (`ScmdConfig.pool_own`): each
+#: slot's own-statement length; shipped only to a `pool_own` model, refused by any other.
+V5E_KEYS: Final[tuple[str, ...]] = ("slot_handle", "premise_role", "premise_own_len")
 
 
 def encode_batch(model: Any, batch: Mapping[str, Any]) -> Any:
@@ -237,6 +239,9 @@ def encode_batch(model: Any, batch: Mapping[str, Any]) -> Any:
     # pre-v5e batch reaches `encode` with exactly the arguments it always did; a v5e model handed
     # such a batch refuses it for want of them (`SetEncoder.forward`).
     v5e = {key: batch[key] for key in V5E_KEYS if key in batch}
+    if getattr(getattr(model, "cfg", None), "slot_pack", False) and "proof" in batch:
+        # A length-bucketed batch: build the cross-attention BlockMask at its own proof canvas.
+        v5e["q_len"] = int(batch["proof"].shape[1])
     return model.encode(batch["target"], batch["premise"], target_mask=batch["target_mask"],
                         premise_len=batch["premise_len"], premise_mask=batch["premise_mask"],
                         slot_adj=batch.get("slot_adj"), slot_sig=batch.get("slot_sig"), **v5e)

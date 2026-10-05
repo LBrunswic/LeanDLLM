@@ -25,6 +25,7 @@ view_id = "placeholder:a-compliance-subset-view"
 n_examples = 8355
 split = ""
 k_bucket = true
+len_bucket = true
 
 [optim]
 micro_batch = 8

@@ -44,16 +44,32 @@ def _differing(a, b) -> list[str]:
     return [f.name for f in fields(a) if getattr(a, f.name) != getattr(b, f.name)]
 
 
-def test_the_v5e_pilot_is_the_plans_geometry_at_the_pilots_width():
+def test_the_v5e_pilot_is_the_ruled_geometry_at_the_pilots_width():
+    """The maintainer's rulings of 2026-10-05 (`doc/v5e-review-2026-10-05.md` §5–§8): the decoder
+    gets the depth (2 + 9 at the pilot's width), the canvases are re-sized for cst2k's fitted lengths
+    (Lt 1,024, Ly 512, slots up to 256 packed, the pointer key over the own statement)."""
     c = PILOT_V5E
-    assert (c.vocab_size, c.lt, c.k_max, c.index_pool, c.n_roles, c.anchor, c.n_core) == (
-        V5E_V_TOK, 256, 128, 1024, V5E_N_ROLES, "late", 0)
+    assert (c.vocab_size, c.lt, c.ly, c.lp, c.k_max, c.index_pool, c.n_roles, c.anchor,
+            c.n_core) == (V5E_V_TOK, 1024, 512, 256, 128, 1024, V5E_N_ROLES, "late", 0)
     assert V5E_V_TOK == 2560, "cst2k's V by the pre-registered rule: its base measured 1,846 > 1,536"
-    assert (c.d, c.h, c.n_enc, c.n_dec, c.ly, c.lp) == (PILOT.d, PILOT.h, PILOT.n_enc, PILOT.n_dec,
-                                                         PILOT.ly, PILOT.lp)
-    assert c.mem_len == 256 + 128 * 80 == 10_496
+    assert (c.d, c.h) == (PILOT.d, PILOT.h)
+    assert (c.n_enc, c.n_dec) == (2, 9), "the decoder gets the depth (review §8)"
+    assert (c.slot_pack, c.pool_own, c.ptr_gate) == (True, True, False)
     assert sorted(_differing(PILOT, c)) == sorted(
-        ["vocab_size", "lt", "k_max", "index_pool", "n_roles", "anchor"])
+        ["vocab_size", "lt", "ly", "lp", "k_max", "n_enc", "n_dec", "index_pool", "n_roles",
+         "anchor", "slot_pack", "pool_own"])
+
+
+def test_the_v5e_pilot_parameter_count_is_the_ruled_body_plus_its_position_tables():
+    """47,029,761 is the 2 + 9 body at V 2,560 and H 1,024 (iso with every earlier pilot); the
+    position tables at Lt 1,024 / Ly 512 add 458,752 rows' worth. Stated, not measured, so a stray
+    parameter fails here rather than widening the pilot."""
+    from dataclasses import replace
+    c = PILOT_V5E
+    assert c.expected_params() == 47_488_513
+    body = replace(c, lt=256, ly=384, lp=80)
+    assert body.expected_params() == 47_029_761
+    assert c.expected_params() - body.expected_params() == c.d * ((1024 - 256) + (512 - 384))
 
 
 def test_the_role_table_is_pad_target_and_the_views_nine_slot_kinds_on_every_v5e_tier():
@@ -65,7 +81,7 @@ def test_the_role_table_is_pad_target_and_the_views_nine_slot_kinds_on_every_v5e
     assert (ROLE_PAD, ROLE_TARGET, ROLE_FIRST_KIND) == (0, 1, 2)
     assert V5E_N_ROLES == 11 and V5E_N_ROLES - ROLE_FIRST_KIND == 9
     for name in ("pilot_v5e", "pilot_v5e_leancore", "pilot_v5e_top100", "micro_v5e",
-                 "small_v5e"):
+                 "small_v5e", "micro_v5e_gate"):
         assert TIERS[name].n_roles == V5E_N_ROLES, name
 
 
@@ -125,14 +141,25 @@ def test_r9s_exchangeable_mass_is_each_arms_own_k_over_v_out_plus_k(arm, v_out, 
 
 
 def test_the_smoke_rungs_carry_the_pilots_data_contract_at_micro_and_small_width():
-    for rung, base in ((MICRO_V5E, MICRO), (SMALL_V5E, SMALL)):
+    """The rungs differ from the pilot in width and depth only. MICRO's width with the pilot's
+    decoder-heavy proportion (1 + 5, the emission probe's rung); SMALL's width and depth as before."""
+    for rung, base, depth in ((MICRO_V5E, MICRO, (1, 5)), (SMALL_V5E, SMALL, (SMALL.n_enc,
+                                                                              SMALL.n_dec))):
         assert sorted(_differing(PILOT_V5E, rung)) == sorted(
-            f for f in ("d", "h", "n_enc", "n_dec") if getattr(PILOT_V5E, f) != getattr(base, f))
-        assert (rung.d, rung.h, rung.n_enc, rung.n_dec) == (base.d, base.h, base.n_enc, base.n_dec)
+            f for f in ("d", "h", "n_enc", "n_dec")
+            if getattr(PILOT_V5E, f) != getattr(rung, f))
+        assert (rung.d, rung.h) == (base.d, base.h)
+        assert (rung.n_enc, rung.n_dec) == depth
+
+
+def test_the_gated_micro_rung_is_the_micro_rung_plus_the_pointer_gate_alone():
+    from scmd.model.scmd import MICRO_V5E_GATE
+    assert _differing(MICRO_V5E, MICRO_V5E_GATE) == ["ptr_gate"]
+    assert MICRO_V5E_GATE.expected_params() - MICRO_V5E.expected_params() == MICRO_V5E.d + 1
 
 
 @pytest.mark.parametrize("name", ["pilot_v5e", "pilot_v5e_leancore", "pilot_v5e_top100",
-                                  "micro_v5e", "small_v5e"])
+                                  "micro_v5e", "small_v5e", "micro_v5e_gate"])
 def test_every_v5e_tier_is_recoverable_from_its_own_weights_and_the_arms_do_not_collide(name):
     """The arms share every field but `n_core`, so a key on `vocab_size` would make them one tier.
     The key reads the tied table's rows, `V_tok + n_core`, as `tier_of_checkpoint` reads them off
@@ -149,13 +176,17 @@ def test_every_v5e_tier_is_recoverable_from_its_own_weights_and_the_arms_do_not_
          "model/ptr.ptr_k.weight": _T(c.d, c.d)}
     w.update({f"model/encoder.layers.{i}.n1.weight": _T(c.d) for i in range(c.n_enc)})
     w.update({f"model/dec.{i}.n1.weight": _T(c.d) for i in range(c.n_dec)})
+    if c.ptr_gate:
+        w["model/ptr.gate.weight"] = _T(1, c.d)
     assert tier_of_checkpoint(w) == name
     keys = {tier_key(TIERS[a]) for a in ARMS.values()}
     assert len(keys) == 3
 
 
 @pytest.mark.parametrize("name", ["pilot40m-v5e", "pilot40m-v5e-none", "pilot40m-v5e-leancore",
-                                  "pilot40m-v5e-top100", "micro-v5e", "tiny-v5e"])
+                                  "pilot40m-v5e-top100", "micro-v5e", "tiny-v5e",
+                                  "micro-v5e-emit-base", "micro-v5e-emit-eos",
+                                  "micro-v5e-emit-gate", "micro-v5e-emit-eosgate"])
 def test_every_v5e_config_resolves_into_a_runspec_on_a_v5e_model_tier(name):
     from scmd.train import run as R
 

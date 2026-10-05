@@ -49,6 +49,10 @@ k_choices = ""
 # `_OPTIONAL`: K-bucketed batching (single-K micro-batches, the premise axis padded to the batch's
 # largest K). false is today's dense padding to K_MAX; declared here as every optional key is.
 k_bucket = false
+# `_OPTIONAL`: length-bucketed canvases (corpus v5e geometry, review 2026-10-05 §5): each batch's
+# target, proof and slot axes padded to its own power-of-two bucket under the caps. false pads to
+# the caps, as today; declared here as every optional key is.
+len_bucket = false
 # `_OPTIONAL`: the view a run is pinned to (corpus v5e, CF-34). "" names none, which a pre-v5e
 # shard does not need and a v5e view refuses; declared here as every optional key is.
 view_id = ""

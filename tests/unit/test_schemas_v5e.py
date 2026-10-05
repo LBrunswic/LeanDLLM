@@ -71,5 +71,6 @@ def test_the_pre_v5e_geometry_is_unchanged_and_the_v5e_geometry_is_the_model_tie
     from scmd.model.scmd import PILOT_V5E
 
     assert (S.LT, S.K_MAX, S.K_CHOICES) == (128, 64, (8, 16, 32, 64))
-    assert (PILOT_V5E.lt, PILOT_V5E.k_max) == (256, 128)
+    # Lt 1,024 by the 2026-10-05 ruling (doc/v5e-review-2026-10-05.md §5, §8); was 256.
+    assert (PILOT_V5E.lt, PILOT_V5E.k_max) == (1024, 128)
     assert PILOT_V5E.k_max not in S.K_CHOICES, "a v5e K is a bucket of its slot count, not a draw"

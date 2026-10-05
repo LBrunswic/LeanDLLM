@@ -777,3 +777,97 @@ def test_a_mixed_tail_step_is_the_example_weighted_mean_and_no_shapes_is_the_old
     dense = _step_runner([], PILOT_V5E).step_row(_outcome(32, 1e5))
     assert dense.mfu == pytest.approx(flops_per_example(PILOT_V5E).total * 32 / (1e2 * 100e12))
     assert dense.tokens == 32 * (PILOT_V5E.mem_len + PILOT_V5E.ly)
+
+
+# ── the corpus v5e geometry (review 2026-10-05 §5–§8): length buckets, own lengths ──────────────
+
+T_PACK = replace(T_NONE, slot_pack=True, pool_own=True)
+
+
+def _pack_source(view, monkeypatch, **kw):
+    monkeypatch.setitem(TIERS, "t_v5e_pack", T_PACK)
+    monkeypatch.setitem(V.ARM_OF_TIER, "t_v5e_pack", "none")
+    return _source(view, model_tier="t_v5e_pack", **kw)
+
+
+def test_length_buckets_trim_only_padding_and_keep_room_for_eos(view, monkeypatch):
+    src = _pack_source(view, monkeypatch, len_bucket=True)
+    full = _pack_source(view, monkeypatch, len_bucket=False)
+    rows = list(src.universe[:8])
+    asm = [src.assemble(r) for r in rows]
+    a, b = src.collate(asm), full.collate(asm)
+    for key, mask in (("target", "target_mask"), ("proof", "proof_mask")):
+        width = a[key].shape[1]
+        assert width <= b[key].shape[1] and width & (width - 1) == 0 or width == b[key].shape[1]
+        real = b[mask].sum(axis=1)
+        assert width >= real.max(), f"{key}: a real token was cut"
+        assert np.array_equal(a[key], b[key][:, :width]), f"{key}: only padding may be dropped"
+        assert not b[mask][:, width:].any()
+    ly = a["proof"].shape[1]
+    assert ly == T_PACK.ly or ly > int(b["proof_mask"].sum(axis=1).max()), "room for <eos>"
+    lp = a["premise"].shape[2]
+    assert lp >= int(b["premise_len"].max()) and np.array_equal(a["premise"], b["premise"][:, :, :lp])
+
+
+def test_a_sampling_batch_keeps_the_full_proof_canvas(view, monkeypatch):
+    """A sampler reads its canvas off `batch["proof"]`; sized from the gold proof it would carry the
+    answer's length. So a sampling batch keeps `Ly` whatever the gold proof's length."""
+    src = _pack_source(view, monkeypatch, len_bucket=True)
+    asm = [src.assemble(r) for r in list(src.universe[:4])]
+    assert src.collate(asm, sampling=True)["proof"].shape[1] == T_PACK.ly
+    assert src.collate(asm)["proof"].shape[1] <= T_PACK.ly
+
+
+def test_a_pool_own_batch_carries_each_slots_own_length_from_the_segment_table(view, monkeypatch):
+    src = _pack_source(view, monkeypatch)
+    rows = list(src.universe[:8])
+    b = src(rows)
+    assert "premise_own_len" in b
+    own, plen, real = b["premise_own_len"], b["premise_len"], b["premise_mask"]
+    assert bool((own[~real] == 0).all()) and bool((own[real] >= 1).all())
+    assert bool((own <= plen).all())
+    for i, r in enumerate(rows):
+        a = src.assemble(r)
+        for j, c in enumerate(a.slot_consts):
+            assert int(own[i, j]) == min(src.own_len(c), int(plen[i, j]))
+
+
+def test_the_packed_tier_trains_on_bucketed_view_batches(view, monkeypatch):
+    from scmd.model.objective import MdlmObjective
+    from scmd.model.scmd import Scmd
+
+    src = _pack_source(view, monkeypatch, len_bucket=True)
+    torch.manual_seed(0)
+    model = Scmd(T_PACK)
+    out = MdlmObjective(p_tac=0.0, seed=0, eos_terminator=True)(model, src(list(src.universe[:8])))
+    assert math.isfinite(float(out.loss_sum)) and out.ptr_gold_n and out.ptr_gold_n > 0
+
+
+def test_build_runner_trains_the_packed_tier_on_bucketed_batches_and_the_loss_falls(runbox,
+                                                                                   monkeypatch):
+    """The ruled geometry end to end at unit size: packed slots, own-statement pooling, length
+    buckets and an explicit <eos> through a real `build_runner` — the loss falls and every step
+    scores gold pointers."""
+    from scmd.train import metrics as M
+
+    cfg, R, n = runbox
+    monkeypatch.setitem(TIERS, "t_v5e_pack", T_PACK)
+    monkeypatch.setitem(V.ARM_OF_TIER, "t_v5e_pack", "none")
+    spec = _run_spec(n, k_bucket=True, len_bucket=True)
+    spec = replace(spec, model_tier="t_v5e_pack", eos_terminator=True, pad_weight=0.1)
+    store = M.MetricStore.for_host(cfg)
+    try:
+        runner = R.build_runner(spec, cfg, store=store, take_lease=False, supervise=False)
+        assert runner.source.len_bucket and runner.source.cfg.slot_pack
+        losses, gold = [], []
+        for _ in range(spec.total_steps):
+            out = runner.trainer.run_step()
+            losses.append(out.loss)
+            gold.append(out.ptr_frac_gold)
+        assert all(math.isfinite(x) for x in losses)
+        assert min(gold) > 0.0
+        k = len(losses) // 3
+        assert np.mean(losses[-k:]) < np.mean(losses[:k]), losses
+        assert runner.source.stats["own_len_without_segments"] > 0   # the hand view has no segs
+    finally:
+        store.close()

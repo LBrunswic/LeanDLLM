@@ -141,6 +141,9 @@ _OPTIONAL: Final[dict[str, tuple[str, ...]]] = {
              # K-bucketed batching (ported by hand from 13dfd81's bucketing half). Inert at its
              # default, so every config in the tree resolves and hashes as before.
              "k_bucket",
+             # corpus v5e geometry (review 2026-10-05 §5): pad the target, proof and slot axes
+             # to the batch's own power-of-two bucket under the model's caps. Inert by default.
+             "len_bucket",
              # corpus v5e: the view a run is pinned to (constitution row 7(iv), CF-34's run half).
              # "" for every pre-v5e config, whose hash does not move.
              "view_id"),
@@ -162,7 +165,7 @@ _OPTIONAL: Final[dict[str, tuple[str, ...]]] = {
 #: silently redefine S16.
 _OPTIONAL_DEFAULTS: Final[dict[str, Any]] = {
     "beta1": 0.9, "beta2": 0.95, "eps": 1e-8, "schedule_total_steps": 0,
-    "dropout_dec": 0.0, "k_choices": "", "k_bucket": False, "view_id": "", "keep_epochs": (),
+    "dropout_dec": 0.0, "k_choices": "", "k_bucket": False, "len_bucket": False, "view_id": "", "keep_epochs": (),
     "pad_weight": 1.0, "pad_norm": "base", "eos_terminator": False, "t_weight": "inv_t",
     "cart_p": 0.0, "cart_prefix": True,
     "schedule_shape": "cosine", "decay_frac": 0.0, "decay_shape": "linear", "cooldown_beta2": 0.0,
@@ -233,6 +236,8 @@ MATCHED_FIELDS: Final[tuple[str, ...]] = (
     "pad_weight", "pad_norm", "eos_terminator", "t_weight", "cart_p", "cart_prefix",
     # K-bucketing: how a micro-batch is composed. Equal at its default.
     "k_bucket",
+    # Length bucketing: the canvases a micro-batch is padded to. Equal at its default.
+    "len_bucket",
     # corpus v5e: which view. Two runs pinned to different views did not see the same data.
     "view_id",
 )
@@ -445,6 +450,12 @@ class RunSpec:
     #: different batch composition, so it is a `MATCHED_FIELDS` member and folds into the stream's
     #: digest. The corpus v5e pilot buckets over `K in {16, 32, 64, 128}` (`scmd.train.v5e`).
     k_bucket: bool = False
+    #: `_OPTIONAL`, in `[data]` — corpus v5e geometry. Pad each micro-batch's target, proof and
+    #: premise axes to the batch's own power-of-two bucket (target >= 32, proof >= 16 with room for
+    #: `<eos>`, slots >= 16), capped at the model's `Lt`/`Ly`/`Lp`, instead of to the caps. Same
+    #: examples, same loss on the real positions; fewer `<pad>` positions scored and computed. A
+    #: `MATCHED_FIELDS` member. `scmd.train.v5e.V5eSource.collate` implements it.
+    len_bucket: bool = False
     #: `_OPTIONAL`, in `[data]` — corpus v5e. The `view_id` of the `scmd-view/2` shard this run
     #: trains on, which must equal the shard manifest's (`scmd.train.v5e.check_view_id`; constitution
     #: row 7(iv), CF-34's run half). A v5e view refuses a run that names none; "" for every pre-v5e
@@ -529,6 +540,7 @@ class RunSpec:
                for k in OPTIM_ARM_KNOBS},
             k_choices=str(dat.get("k_choices", _OPTIONAL_DEFAULTS["k_choices"])),
             k_bucket=bool(dat.get("k_bucket", _OPTIONAL_DEFAULTS["k_bucket"])),
+            len_bucket=bool(dat.get("len_bucket", _OPTIONAL_DEFAULTS["len_bucket"])),
             view_id=str(dat.get("view_id", _OPTIONAL_DEFAULTS["view_id"])),
             eval_spec=EvalSpec.from_mapping(cfg.get("eval")),
             p_tac=float(cfg["objective"]["p_tac"]),
@@ -996,6 +1008,11 @@ class SyntheticSource:
             role = torch.full((c.k_max,), ROLE_PAD, dtype=torch.long)
             role[:k] = torch.randint(ROLE_FIRST_KIND, c.n_roles, (k,), generator=g)
             out["premise_role"] = role
+        if getattr(c, "pool_own", False):
+            # A synthetic slot has no companions: its own statement is the whole slot.
+            own = torch.zeros((c.k_max,), dtype=torch.long)
+            own[:k] = torch.tensor([int(n) for n in lens][:k], dtype=torch.long)
+            out["premise_own_len"] = own
         return out
 
     def __call__(self, indices: Sequence[int]) -> dict[str, Any]:

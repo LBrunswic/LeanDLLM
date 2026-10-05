@@ -103,6 +103,7 @@ statement about Inductor.
 
 from __future__ import annotations
 
+import math
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
 from typing import Any, Final
@@ -117,6 +118,7 @@ from scmd.model.heads import (
     PointerHead,
     apply_output_constraints,
     exchangeable_pointer_mass,
+    gated_output,
     pointer_argmax_rate,
     pointer_mass,
     r9_calibrate,
@@ -281,6 +283,31 @@ class ScmdConfig:
     #: learned `U` for a handle no slot carries) is added at every index-token position of the slot
     #: memory and embedded into the target. See `scmd.model.encoder.SetEncoder`.
     anchor: str = "none"
+    # ── corpus v5e geometry (doc/v5e-review-2026-10-05.md §5–§8; maintainer rulings 2026-10-05) ──
+    #: Three ADDITIVE switches, each off by default so every model built before them is built again
+    #: bit for bit. None changes a parameter shape except `ptr_gate` (one `d -> 1` linear).
+    #:
+    #: `slot_pack`: the encoder runs each slot only over its REAL tokens, grouped by power-of-two
+    #: length (16 … Lp), and the decoder's cross-attention memory keeps only real slot tokens
+    #: (`[target ; packed slots]`, padded to the batch's longest). The function is the padded
+    #: path's up to float reordering: a key-padded slot's real positions never read its padding.
+    #: On the encode-stage view only 40.8% of a padded `K x Lp80` memory is real (§5 [m]), and at
+    #: `Lp = 256` it would be ~15%; this is what makes `Lp = 256` affordable.
+    slot_pack: bool = False
+    #: `pool_own`: the pointer key (`pooled`) is the masked mean over the slot's OWN statement —
+    #: its handle and own view — and not over its companions (equation lemmas, constructors), which
+    #: still enter the decoder's memory. S34's measurement is the reason: a channel appended inside
+    #: the slot and pooled with it LOSES, read on its own it wins. Needs `premise_own_len` in the
+    #: batch (`scmd.train.v5e.V5eSource.collate`); refused without it.
+    pool_own: bool = False
+    #: `ptr_gate`: the factorised output head of review RV-07(c). A per-position gate
+    #: `g = sigmoid(w . x + b)` splits the output into `(1 - g) * softmax(vocab)` and
+    #: `g * softmax(slots)`, so the pointer half no longer competes logit-for-logit with every
+    #: vocabulary row through one scalar `balance` (RV-08). The output is returned as LOG-PROBS
+    #: over the same `[0, V_out + K)` space, so the objective's cross-entropy and every sampler's
+    #: softmax read it unchanged (`log_softmax` of a log-prob vector is itself). R9 calibrates the
+    #: gate's bias to the exchangeable mass instead of solving `balance`.
+    ptr_gate: bool = False
 
     def __post_init__(self) -> None:
         if self.d % self.h:
@@ -354,6 +381,15 @@ class ScmdConfig:
             raise ValueError(
                 f"n_roles={self.n_roles}: the role table needs the pad row, the target row and at "
                 f"least one slot row kind ({_MIN_ROLES}); 0 keeps today's 2-row segment embedding")
+        if (self.slot_pack or self.pool_own) and (self.dual_key or self.sig_bag
+                                                  or self.encoder_kind != "set"):
+            raise ValueError(
+                "slot_pack / pool_own are defined for the plain set encoder's single pooled key; "
+                "dual_key, sig_bag and gnn_mp read the padded (B·K, Lp) layout and are not v5e arms")
+        if self.pool_own and not self.index_pool:
+            raise ValueError(
+                "pool_own needs the v5e batch's per-slot own-statement length (premise_own_len), "
+                "which only an index-token (v5e) model is fed; off a v5e model it would do nothing")
         if self.n_roles == self.k_max:
             raise ValueError(
                 f"n_roles == k_max ({self.k_max}) would give the role table a K-sized axis and "
@@ -431,6 +467,9 @@ class ScmdConfig:
         #: `ptr_q` is always `d x d`; `ptr_k` and `ptr_in` read the POOLED key, which `dual_key`
         #: doubles. `+ 1` is `PointerHead.balance`, R9's scalar vocab-vs-pointer balance term.
         key_d = 2 * d if self.dual_key else d
+        if self.ptr_gate:
+            #: `PointerHead.gate`: `d -> 1` with a bias, the RV-07(c) pointer gate.
+            extra += d + 1
         return emb + enc + dec + norms + dd + 2 * (d * key_d) + 1 + extra
 
 
@@ -655,17 +694,35 @@ V5E_N_ROLES: Final[int] = 11
 #: and none at 1,024. The 512 this tier carried was the design's placeholder. `scmd.train.v5e.contract`
 #: refuses a view whose `index_pool` differs, so the two cannot drift apart silently.
 V5E_INDEX_POOL: Final[int] = 1024
-PILOT_V5E: Final[ScmdConfig] = replace(PILOT, vocab_size=V5E_V_TOK, lt=256, k_max=128,
+#: THE GEOMETRY, RULED 2026-10-05 (`doc/v5e-review-2026-10-05.md` §5–§8). The vocabulary fell 6.4x
+#: from ms16k and a constant became one token, so the ms16k pilot's canvases no longer fit v5e:
+#:   * `Lt = 1,024`: fitted term-family targets are 147 / 622 / 1,732 tokens (p50/p90/p99); Lt 256
+#:     refused 11,171 of them (31%), 1,024 keeps ~96%. Batches are length-bucketed, so the cap
+#:     costs only the rows that use it (`scmd.train.v5e.V5eSource.collate`).
+#:   * `Ly = 512`: fitted proofs are 14 / 80 / 353; 99.55% fit, and a fixed canvas would be ~93%
+#:     padding — buckets again.
+#:   * `Lp = 256` with `slot_pack`: a slot is its own statement then its companions; 99.7% of own
+#:     statements and 93.9% of companion sets fit whole at 256, against 97.1% / 73.1% at Lp 80.
+#:   * `n_enc = 2, n_dec = 9`: the decoder gets the depth (maintainer: Lean CODE, ITERATIVE
+#:     decoding, REASONING; `literature/enc-dec-depth/SYNTHESIS.md`). 47,488,513 parameters [m]:
+#:     47,029,761 for the 2+9 body at V 2,560 and H 1,024 — iso with every earlier pilot — plus
+#:     458,752 for the position tables at Lt 1,024 / Ly 512. A decoder layer costs ~5.2x less than
+#:     an encoder layer once proofs are bucketed (§6).
+PILOT_V5E: Final[ScmdConfig] = replace(PILOT, vocab_size=V5E_V_TOK, lt=1024, ly=512, lp=256,
+                                       k_max=128, n_enc=2, n_dec=9,
                                        index_pool=V5E_INDEX_POOL, n_roles=V5E_N_ROLES,
-                                       anchor="late")
+                                       anchor="late", slot_pack=True, pool_own=True)
 PILOT_V5E_LEANCORE: Final[ScmdConfig] = replace(PILOT_V5E,
                                                 n_core=V5E_LEAN_CORE_N_CORE_PLACEHOLDER)
 PILOT_V5E_TOP100: Final[ScmdConfig] = replace(PILOT_V5E, n_core=V5E_TOP100_N_CORE)
 #: The smoke rungs: `PILOT_V5E`'s whole data contract (`V`, `Lt`, `Ly`, `Lp`, `k_max`, `H`, roles,
 #: anchoring) at `MICRO`'s and `SMALL`'s width and depth, so `micro-v5e` and `tiny-v5e` read the
 #: same view the pilot reads. `n_core = 0`: a smoke test of the `none` arm's path.
-MICRO_V5E: Final[ScmdConfig] = replace(PILOT_V5E, d=MICRO.d, h=MICRO.h, n_enc=MICRO.n_enc,
-                                       n_dec=MICRO.n_dec)
+#: The micro rung keeps the pilot's decoder-heavy proportion (1 + 5 at MICRO's width) rather than
+#: MICRO's 3 + 4, because it is the rung the pointer-emission probe (RV-07) runs on.
+MICRO_V5E: Final[ScmdConfig] = replace(PILOT_V5E, d=MICRO.d, h=MICRO.h, n_enc=1, n_dec=5)
+#: RV-07(c)'s arm of the emission probe: MICRO_V5E with the factorised pointer gate.
+MICRO_V5E_GATE: Final[ScmdConfig] = replace(MICRO_V5E, ptr_gate=True)
 SMALL_V5E: Final[ScmdConfig] = replace(PILOT_V5E, d=SMALL.d, h=SMALL.h, n_enc=SMALL.n_enc,
                                        n_dec=SMALL.n_dec)
 
@@ -684,7 +741,8 @@ TIERS: Final[Mapping[str, ScmdConfig]] = {"pilot": PILOT, "main": MAIN, "micro":
                                           "pilot_v5e": PILOT_V5E,
                                           "pilot_v5e_leancore": PILOT_V5E_LEANCORE,
                                           "pilot_v5e_top100": PILOT_V5E_TOP100,
-                                          "micro_v5e": MICRO_V5E, "small_v5e": SMALL_V5E}
+                                          "micro_v5e": MICRO_V5E, "small_v5e": SMALL_V5E,
+                                          "micro_v5e_gate": MICRO_V5E_GATE}
 
 
 class Scmd(nn.Module):
@@ -706,13 +764,15 @@ class Scmd(nn.Module):
                                   target_pointers=cfg.target_pointers,
                                   n_core=cfg.n_core, k_max=cfg.k_max,
                                   index_pool=cfg.index_pool, n_roles=cfg.n_roles,
-                                  anchor=cfg.anchor)
+                                  anchor=cfg.anchor, slot_pack=cfg.slot_pack,
+                                  pool_own=cfg.pool_own)
         self.pos_dec = nn.Embedding(cfg.ly, cfg.d)
         self.dec = nn.ModuleList([DecoderLayer(cfg.d, cfg.h, causal=cfg.causal,
                                                dropout=cfg.dropout_dec)
                                   for _ in range(cfg.n_dec)])
         self.nf = nn.LayerNorm(cfg.d)
-        self.ptr = PointerHead(cfg.d, key_dim=2 * cfg.d if cfg.dual_key else cfg.d)
+        self.ptr = PointerHead(cfg.d, key_dim=2 * cfg.d if cfg.dual_key else cfg.d,
+                               gate=cfg.ptr_gate)
         #: S30's two refinement channels, or None — `"set"` builds neither and is bit-for-bit the
         #: pre-S30 model. Both refine `Encoded.pooled` only; `mem` is never touched.
         builder = resolve_encoder(cfg.encoder_kind)
@@ -785,6 +845,9 @@ class Scmd(nn.Module):
             "premise_mask": torch.ones(b, k, dtype=torch.bool),
             "y_noisy": torch.full((b, ly), MASK_ID, dtype=torch.long),
         }
+        if cfg.pool_own:
+            # A synthetic slot has no companions, so its own statement is the whole slot.
+            out["premise_own_len"] = lens.to(torch.long)
         if cfg.encoder_kind == "gnn_mp":
             # Seeded Erdős–Rényi at `R9_CAL_EDGE_DENSITY` — R9 must calibrate against a refiner
             # state real batches visit, and an empty graph calibrates a model that never runs. The
@@ -883,7 +946,8 @@ class Scmd(nn.Module):
                               slot_adj=batch.get("slot_adj"),
                               slot_sig=batch.get("slot_sig"),
                               slot_handle=batch.get("slot_handle"),
-                              premise_role=batch.get("premise_role"))
+                              premise_role=batch.get("premise_role"),
+                              premise_own_len=batch.get("premise_own_len"))
             x = self._decoder_hidden(enc, batch["y_noisy"])
             vocab_logits = F.linear(x, self.encoder.emb.weight)
             ptr_logits = self.ptr.logits(x, enc.pooled, enc.slot_mask)
@@ -894,7 +958,15 @@ class Scmd(nn.Module):
             before = float(pointer_mass(apply_output_constraints(vocab_logits, ptr_logits),
                                         cfg.v_out).mean())
             scale, balance, bracketed = 1.0, 0.0, False
-            if cfg.r9_calibrate:
+            if cfg.r9_calibrate and self.ptr.gate is not None:
+                # RV-07(c): the gate IS the pointer mass, so R9 sets its bias to the exchangeable
+                # point (times the pre-registered ratio) and leaves `ptr_q` and `balance` alone —
+                # `balance` cancels inside the slot softmax and is inert under the gate.
+                m = min(max(cfg.r9_target_ratio * exch, 1e-6), 1.0 - 1e-6)
+                self.ptr.gate.weight.zero_()
+                self.ptr.gate.bias.fill_(math.log(m / (1.0 - m)))
+                bracketed = True
+            elif cfg.r9_calibrate:
                 sol = r9_calibrate(vocab_logits, ptr_logits,
                                    target_mass=cfg.r9_target_ratio * exch,
                                    target_argmax=cfg.r9_target_argmax_ratio * exch)
@@ -902,7 +974,10 @@ class Scmd(nn.Module):
                 self.ptr.ptr_q.weight.mul_(scale)
                 self.ptr.balance.fill_(balance)
                 ptr_logits = self.ptr.logits(x, enc.pooled, enc.slot_mask)
-            joint = apply_output_constraints(vocab_logits, ptr_logits)
+            if self.ptr.gate is not None:
+                joint = gated_output(vocab_logits, ptr_logits, self.ptr.gate(x))
+            else:
+                joint = apply_output_constraints(vocab_logits, ptr_logits)
             after = float(pointer_mass(joint, cfg.v_out).mean())
             argmax = float(pointer_argmax_rate(joint, cfg.v_out))
         rec_density = R9_CAL_EDGE_DENSITY if cfg.encoder_kind == "gnn_mp" else 0.0
@@ -942,8 +1017,14 @@ class Scmd(nn.Module):
     def encode(self, target: Tensor, premise: Tensor, *, target_mask: Tensor,
                premise_len: Tensor, premise_mask: Tensor, slot_adj: Tensor | None = None,
                slot_sig: Tensor | None = None, slot_handle: Tensor | None = None,
-               premise_role: Tensor | None = None) -> Encoded:
+               premise_role: Tensor | None = None, premise_own_len: Tensor | None = None,
+               q_len: int | None = None) -> Encoded:
         """The half that does not change between denoising steps. Call it once per repair loop.
+
+        corpus v5e geometry: `premise_own_len` is each slot's own-statement length, read only by a
+        `pool_own` model (and refused by any other); `q_len` is the proof canvas the decoder will
+        run at, so a length-bucketed batch builds its `BlockMask` once at its own length rather than
+        at `Ly` and again in the decoder.
 
         The `BlockMask` is built HERE, once, and reaches every one of the `n_dec` decoder layers as
         the same object. That is what `tools/measure/arch_bench.py` measured — it builds one per
@@ -978,13 +1059,13 @@ class Scmd(nn.Module):
         enc = self.encoder(target, target_mask, premise, premise_len, premise_mask,
                            target_ptr_embed=self.ptr.input_embedding,
                            slot_handle=slot_handle, premise_role=premise_role,
-                           slot_in=self.ptr.ptr_in)
+                           slot_in=self.ptr.ptr_in, premise_own_len=premise_own_len)
         if self.refiner is not None or self.sigbag is not None:
             pooled = enc.pooled
             # The target summary: masked mean over the target's own encoder states — arithmetic on
             # `mem`, zero new parameters. Node 0's seat in the graph, and the bag's row 0 consumer.
             tmask = target_mask.unsqueeze(-1).to(pooled.dtype)
-            tsum = (enc.mem[:, : self.cfg.lt] * tmask).sum(1) / tmask.sum(1).clamp(min=1.0)
+            tsum = (enc.mem[:, : target.shape[1]] * tmask).sum(1) / tmask.sum(1).clamp(min=1.0)
             if self.sigbag is not None:
                 bag = self.sigbag(slot_sig)
                 # Pad slots stay EXACTLY zero: their `slot_sig` rows are all-pad by collate, so
@@ -996,7 +1077,7 @@ class Scmd(nn.Module):
             enc = replace(enc, pooled=pooled)
         if self.flex_cross_attention:
             enc = replace(enc, mem_block_mask=cross_attention_block_mask(
-                enc.mem_mask, q_len=self.cfg.ly))
+                enc.mem_mask, q_len=self.cfg.ly if q_len is None else int(q_len)))
         return enc
 
     def decoder_input(self, enc: Encoded, y_noisy: Tensor) -> Tensor:
@@ -1075,6 +1156,8 @@ class Scmd(nn.Module):
         # `head.weight` in `named_parameters()` that a reader has to know is not really there.
         vocab_logits = F.linear(x, self.encoder.emb.weight)
         ptr_logits = self.ptr.logits(x, enc.pooled, enc.slot_mask)
+        if self.ptr.gate is not None:
+            return gated_output(vocab_logits, ptr_logits, self.ptr.gate(x))
         return apply_output_constraints(vocab_logits, ptr_logits)
 
     def forward(self, target: Tensor, premise: Tensor, y_noisy: Tensor, *,

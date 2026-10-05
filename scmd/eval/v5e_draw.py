@@ -126,14 +126,10 @@ def rows_for(shard: Any, splits_doc: Mapping[str, Any], keys: Sequence[str]) -> 
 
 # ══ the draws ════════════════════════════════════════════════════════════════════════════════════
 def _batch_on(src: Any, a: Any, b: int, device: str) -> dict[str, Any]:
-    import torch
-
-    from scmd.train.v5e import BATCH_KEYS
-
-    out = src.collate([a] * b)
-    dev = {k: torch.from_numpy(out[k]).to(device) for k in BATCH_KEYS}
-    dev["spans"] = out["spans"]
-    return dev
+    # `sampling=True`: the proof canvas stays at the model's full `Ly` under length bucketing, so
+    # the draw's canvas never carries the gold proof's length (`V5eSource._bucket`).
+    out = src.collate([a] * b, sampling=True)
+    return src.device_batch(out, device)
 
 
 def draw_target(model: Any, src: Any, key: str, row: int, cfg: DrawConfig, *, sampler: Any,
@@ -286,9 +282,7 @@ def pointer_emission(model: Any, ema: Any, src: Any, rows: Sequence[int], *, see
             batch_rows = rows[lo:lo + micro]
             assembled = [src.asm.assemble(int(r), seed=load_seed, epoch=load_epoch) for r in batch_rows]
             out = src.collate(assembled)
-            from scmd.train.v5e import BATCH_KEYS
-            b = {k: torch.from_numpy(out[k]).to(device) for k in BATCH_KEYS}
-            b["spans"] = out["spans"]
+            b = src.device_batch(out, device)
             s = obj.score_positions(model, b)
             is_real = (s.classes == CLASS_CONTENT) | (s.classes == CLASS_POINTER)
             arg = s.flat.argmax(-1)

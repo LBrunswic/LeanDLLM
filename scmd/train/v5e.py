@@ -69,6 +69,7 @@ ARM_OF_TIER: Final[Mapping[str, str]] = {
     "pilot_v5e_leancore": "lean_core",
     "micro_v5e": "none",
     "small_v5e": "none",
+    "micro_v5e_gate": "none",
 }
 
 #: The keys a v5e batch carries to the device. `k` and `truncated` are the collate's diagnostics and
@@ -294,8 +295,14 @@ class V5eSource:
                  universe: Sequence[int] | None = None, device: str = "cpu",
                  k_bucket: bool = False, check: bool = True, refuse_truncation: bool = False,
                  info: Mapping[str, Any] | None = None, splits_doc: Mapping[str, Any] | None = None,
-                 split_names: Sequence[str] = ()) -> None:
+                 split_names: Sequence[str] = (), len_bucket: bool = False) -> None:
         self.shard = shard
+        #: `RunSpec.len_bucket`: trim each batch's target / proof / premise axes to the batch's own
+        #: power-of-two bucket under the model's caps (`_bucket`).
+        self.len_bucket = bool(len_bucket)
+        #: constant id -> its slot's own-statement length (handle + own view), read once from the
+        #: shard's segment table; what a `pool_own` model pools (`ScmdConfig.pool_own`).
+        self._own_len: dict[int, int] = {}
         self.asm = assembler
         self.cfg = model_cfg
         self.layout = assembler.layout
@@ -361,7 +368,7 @@ class V5eSource:
         distractor draw and cutoff, so no cheaper copy of the rule could be the same rule."""
         return int(self.assemble(row, epoch=epoch).k)
 
-    def collate(self, batch: Sequence[Any]) -> dict[str, Any]:
+    def collate(self, batch: Sequence[Any], *, sampling: bool = False) -> dict[str, Any]:
         """`collate_v5e` at the MODEL's geometry, passed explicitly. With `k_bucket` the premise
         axis is the batch's largest bucket; without, the model's `k_max`."""
         from scmd.data.view.assemble2 import collate_v5e
@@ -382,14 +389,83 @@ class V5eSource:
                 1 for a in batch if any(len(p) > int(c.lp) for p in a.premises))
         self.stats["examples"] += len(batch)
         self.stats[f"batches_k{int(out['premise'].shape[1])}"] += 1
+        if getattr(c, "pool_own", False):
+            out["premise_own_len"] = self._own_lengths(batch, out["premise_len"])
+        if self.len_bucket:
+            out = self._bucket(out, keep_proof=sampling)
+        return out
+
+    def device_batch(self, out: Mapping[str, Any], device: str) -> dict[str, Any]:
+        """A collated batch on `device`: `BATCH_KEYS`, plus `premise_own_len` when the model pools
+        own statements, plus `spans` as pair lists. The one place every consumer builds it."""
+        import torch
+        keys = BATCH_KEYS + (("premise_own_len",) if "premise_own_len" in out else ())
+        dev = {k: torch.from_numpy(out[k]).to(device) for k in keys}
+        dev["spans"] = out["spans"]
+        return dev
+
+    def own_len(self, const: int) -> int:
+        """Constant `const`'s own-statement length in its slot stream: its handle plus its own
+        view, i.e. where its first companion's marker would begin (`Shard2.segments`)."""
+        c = int(const)
+        if c not in self._own_len:
+            segs = self.shard.segments(c)
+            if segs:
+                self._own_len[c] = int(segs[0][1])
+            else:
+                # No segment table for this constant: no companion was recorded, so the whole
+                # slot is its own statement. Counted, because a real view writes one for every
+                # entry and a run full of these is reading a view built without it.
+                self._own_len[c] = int(len(self.shard.u("view", c)))
+                self.stats["own_len_without_segments"] += 1
+        return self._own_len[c]
+
+    def _own_lengths(self, batch: Sequence[Any], premise_len: Any) -> Any:
+        """`(B, K)` int64: each real slot's own-statement length, capped at its (cut) length;
+        0 for padding."""
+        import numpy as np
+        own = np.zeros(premise_len.shape, dtype=np.int64)
+        for b, a in enumerate(batch):
+            for j, c in enumerate(a.slot_consts):
+                own[b, j] = min(self.own_len(c), int(premise_len[b, j]))
+        return own
+
+    @staticmethod
+    def _pow2(n: int, lo: int, hi: int) -> int:
+        w = lo
+        while w < n:
+            w *= 2
+        return min(w, hi)
+
+    def _bucket(self, out: dict[str, Any], *, keep_proof: bool = False) -> dict[str, Any]:
+        """`len_bucket`: trim the three canvases to this batch's power-of-two bucket. Only padding
+        is dropped — every trimmed axis is cut at or beyond the batch's longest real content, and
+        the proof keeps one position for `<eos>` (`MdlmObjective.eos_terminator`) when it fits.
+
+        `keep_proof` (a SAMPLING batch): the proof axis stays at the model's full `Ly`. A sampler
+        reads its canvas length off `batch["proof"]`, and a canvas sized from the gold proof would
+        hand the draw the answer's length — a label leak, however coarse the bucket."""
+        c = self.cfg
+        tl = int(out["target_mask"].sum(axis=1).max()) if len(out["target_mask"]) else 1
+        yl = int(out["proof_mask"].sum(axis=1).max()) if len(out["proof_mask"]) else 1
+        pl = int(out["premise_len"].max()) if out["premise_len"].size else 1
+        lt = self._pow2(max(tl, 1), 32, int(c.lt))
+        ly = int(c.ly) if keep_proof else self._pow2(min(yl + 1, int(c.ly)), 16, int(c.ly))
+        lp = self._pow2(max(pl, 1), 16, int(c.lp)) if getattr(c, "slot_pack", False) else int(c.lp)
+        out = dict(out)
+        out["target"], out["target_mask"] = out["target"][:, :lt], out["target_mask"][:, :lt]
+        out["proof"], out["proof_mask"] = out["proof"][:, :ly], out["proof_mask"][:, :ly]
+        out["premise"] = out["premise"][:, :, :lp]
+        out["spans"] = [[(s_, e) for s_, e in sp if e <= ly] for sp in out["spans"]]
+        self.stats[f"canvas_lt{lt}"] += 1
+        self.stats[f"canvas_ly{ly}"] += 1
         return out
 
     def __call__(self, indices: Sequence[int]) -> dict[str, Any]:
         import torch
 
         out = self.collate([self.assemble(int(i)) for i in indices])
-        dev = {k: torch.from_numpy(out[k]).to(self.device) for k in BATCH_KEYS}
-        dev["spans"] = out["spans"]
+        dev = self.device_batch(out, self.device)
         self.shapes.append((int(out["premise"].shape[1]), len(indices)))
         return dev
 
@@ -466,7 +542,8 @@ class V5eSource:
         return cls(shard, asm, model_cfg=mcfg, seed=int(spec.seed), universe=universe,
                    device=device, k_bucket=bool(getattr(spec, "k_bucket", False)),
                    refuse_truncation=bool(vspec.refuse_geometry), info=info, splits_doc=doc,
-                   split_names=spec.split_names)
+                   split_names=spec.split_names,
+                   len_bucket=bool(getattr(spec, "len_bucket", False)))
 
 
 # ══ splits, keyed by assignment_by_id ════════════════════════════════════════════════════════════
