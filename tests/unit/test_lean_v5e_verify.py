@@ -221,3 +221,11 @@ def test_the_pins_refuse_a_workspace_or_release_the_database_was_not_built_at(tm
         VV.check_pins(*_pinned(tmp_path / "rev", rev="r2"))
     with pytest.raises(VV.VerifyError, match="disagree"):
         VV.check_pins(*_pinned(tmp_path / "db", rel_db="f" * 64))
+
+
+def test_the_audit_never_writes_a_bare_constructor_pattern():
+    """The audit runs in the declaration's scope, where an `open` can make `some` ambiguous
+    (`Finsupp.some`, `WithTop.some`): its pattern is `.some`, resolved by the discriminant's type."""
+    cmd = VV.audit_command(PRIV.parts)
+    assert "let .some n :=" in cmd
+    assert " some " not in cmd.replace(".some", "")
