@@ -1,0 +1,28 @@
+{
+ "comment_free_checked": 15879042,
+ "n_texts": 15879042,
+ "sha256": "a8cb7f565980afcedbf3212f1a549348fefbb3da7223a8b5cbdd4a924fb3294c",
+ "counts": {
+  "targets": 163172,
+  "targets_term": 32558,
+  "proofs": 163172,
+  "slot_segments": 15552698,
+  "slot_segments_term": 4688648,
+  "with_a_comment": 0
+ },
+ "base_tokenizer_id": "6bedefb6be1469c0db3cbc38ed4e95dd0f3bdde9837adcc9024d4b0d65e851aa",
+ "population": {
+  "view_id": "c8275a075bdd33214a8d8a9d9c5a976473e773f3bae689fac3253f34e71a3e9d",
+  "database_id": "0b031c70b0ae2a672cf2dfcaa2d08dba827eb858b5475e24741334b4cddaed0a",
+  "splits": [
+   "file",
+   "novel_premises"
+  ],
+  "side": "train in every one",
+  "n_rows": 163172,
+  "epoch": 99,
+  "seed": 0,
+  "arm": "none",
+  "texts": "each train example's target and proof, and every slot segment its endpoint load shows, print and term family"
+ }
+}
