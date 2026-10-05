@@ -47,3 +47,17 @@ def test_the_view_id_moves_with_every_input():
     ids = {view_id2(a, "tok", code="c"), view_id2(b, "tok", code="c"), view_id2(a, "tok2", code="c"),
            view_id2(a, "tok", code="c2")}
     assert len(ids) == 4
+
+
+def test_the_training_view_spec_reads_the_ruled_geometry_and_reserves_the_proofs_eos():
+    """The encode spec carries the 2026-10-05 geometry (Lt 1,024, Ly 512, Lp 256, H 1,024) with
+    refusals on, and `proof_eos`, so a served proof leaves its `<eos>` a position; a spec without the
+    key reserves nothing."""
+    from pathlib import Path
+    from scmd.data.view.spec2 import ViewSpec2
+    views = Path(__file__).resolve().parents[2] / "config" / "views"
+    s = ViewSpec2.load(views / "v5e-mathlibonly-b5-cst2k-encode.toml")
+    assert (s.lt, s.ly, s.lp, s.index_pool, s.k_max) == (1024, 512, 256, 1024, 128)
+    assert s.refuse_geometry and s.proof_eos and s.stage == "encode"
+    base = ViewSpec2.load(views / "v5e-mathlibonly-b5-cst2k.toml")
+    assert not base.proof_eos and not base.refuse_geometry
