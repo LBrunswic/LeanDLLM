@@ -1,0 +1,4613 @@
+Which Transformer architecture fits my data?
+A vocabulary bottleneck in self-attention
+
+Noam Wies 1 Yoav Levine 1 Daniel Jannai 1 Amnon Shashua 1
+
+arXiv:2105.03928v2 [cs.LG] 9 Jun 2021
+
+Abstract
+After their successful debut in natural language
+processing, Transformer architectures are now becoming the de-facto standard in many domains.
+An obstacle for their deployment over new modalities is the architectural configuration: the optimal
+depth-to-width ratio has been shown to dramatically vary across data types (e.g., 10x larger over
+images than over language). We theoretically predict the existence of an embedding rank bottleneck that limits the contribution of self-attention
+width to the Transformer expressivity. We thus directly tie the input vocabulary size and rank to the
+optimal depth-to-width ratio, since a small vocabulary size or rank dictates an added advantage of
+depth over width. We empirically demonstrate the
+existence of this bottleneck and its implications
+on the depth-to-width interplay of Transformer
+architectures, linking the architecture variability
+across domains to the often glossed-over usage of
+different vocabulary sizes or embedding ranks in
+different domains. As an additional benefit, our
+rank bottlenecking framework allows us to identify size redundancies of 25% − 50% in leading
+NLP models such as ALBERT and T5.
+
+1. Introduction
+Since the introduction of the Transformer as a sequence-tosequence model for machine translation, its variants have
+achieved state-of-the-art results in various domains, such
+as text (Devlin et al., 2019), images (Chen et al., 2020;
+Dosovitskiy et al., 2021; Jun et al., 2020), audio (Dhariwal et al., 2020; Baevski et al., 2020), video (Weissenborn
+et al., 2020), mathematical problem solving (Saxton et al.,
+2019), reinforcement learning (Vinyals et al., 2019; Chen
+et al., 2021) and bioinformatics (Rives et al., 2019; Rao
+1
+The Hebrew University of Jerusalem. Correspondence to:
+Noam Wies <noam.wies@cs.huji.ac.il>.
+
+Published in the proceedings of the 38 th International Conference
+on Machine Learning (ICML), PMLR 139, 2021. Copyright 2021
+by the authors.
+
+et al., 2021). While the architecture’s operation is mostly
+unchanged, the chosen ratio between the number of selfattention layers (depth) and the dimension of the internal
+representation (width) varies greatly across different applications. For example, for a fixed BERT-Base size of 110M
+parameters, popular architectures range from 12-layered
+networks to much narrower 128-layered networks.
+In language applications, the depth-to-width ratio of Transformer models is relatively consistent: increase in model
+size is mainly done via widening (Levine et al., 2020), so
+that the largest self-attention architectures are very wide
+relative to their depths (Raffel et al., 2020; Brown et al.,
+2020). In other domains this aspect seems unresolved, even
+when comparing leading models within the same field. In
+computer vision, for example, the Vision Transformer (ViT)
+(Dosovitskiy et al., 2021) sets the state-of-the-art on ImageNet in a transfer learning setup with depth-to-width ratios
+corresponding to common language models. Conversely,
+Image GPT (Chen et al., 2020) and Sparse Transformer
+(Jun et al., 2020) achieve state-of-the-art results in unsupervised learning and density estimation, respectively, by using
+significantly deeper and narrower models.
+Recently, Henighan et al. (2020) perform an ablation study
+which includes data from different domains, and report empirical evidence for the existence of different “ideal” depthto-width ratios per data modality. Figure 4 in that study
+leads the authors to conclude that the depth-to-width ratio
+of image and math models should be 10x larger than that
+of language models. A possible take-away can be that the
+representations of the different data types require different
+depth-to-width specifications from the architecture. In a contemporary study, Levine et al. (2020) quantify the optimal
+depth-to-width ratio per self-attention network size. Their
+results justify the relative shallowness of current attentionbased language models, and moreover suggest that further
+deepening should be logarithmic in widening. Importantly,
+their theoretical framework pertains to the self-attention architecture expressivity and is agnostic to the input modality.
+The two different views above give rise to the following
+question: does the optimal depth-to-width ratio depend
+on the data modality, or is it a consequence of architecture expressivity considerations? In this paper, we es-
+
+Which transformer architecture fits my data? A vocabulary bottleneck in self-attention
+
+1.05
+1.00
+0.95
+
+(a) 0.0
+
+shallow width = 224
+L = 24
+L = 48
+Depth
+
+efficiency
+
+0.5
+1.0
+Network Size
+
+1.5
+×108
+
+“V > dx”
+
+Vocabulary Size = 500
+
+1.8
+
+shallow width = 408
+
+1.7
+Depth
+inefficiency
+
+(b) 0.0
+
+Depth
+efficiency
+0.5
+1.0
+Network Size
+
+L = 24
+L = 48
+
+1.5
+×108
+
+V = 2000 Test Loss
+
+“V < dx”
+V = 500 Test Loss
+
+V = 257 Test Loss
+
+“V << dx”
+Vocabulary Size = 257
+
+Vocabulary Size = 2000
+
+2.6
+2.4
+
+Depth
+inefficiency
+0.5
+1.0
+(c) 0.0
+Network Size
+
+L = 24
+L = 48
+
+1.5
+×108
+
+Figure 1. An experimental validation of the effect of vocabulary size on the depth-to-width tradeoff in transformers (full details in
+section 5.2). The experiments were performed over text, but demonstrate that similarly to images, when using a byte level vocabulary to
+represent text, deeper networks outperform shallower ones in practical network sizes (BERT-Base is of size ∼ 100M). Figures (a) and (b)
+use similar vocabulary sizes to those used by Henighan et al. (2020) and Jun et al. (2020) over images, respectively. Both studies operated
+with significantly deeper transformers than commonly used over text. Figure (c) uses a vocabulary size that is larger than the network
+width, as commonly done for language models, and the advantage of the deeper networks disappears. Note that the loss value depends on
+the vocabulary size, and thus loss values between figures (a)-(c) are not directly comparable.
+
+tablish architecture expressivity results that explain the observed variability in the architecture configurations across
+domains. By identifying expressivity bottlenecks that have
+manifested themselves mainly in non-linguistic data modalities, we provide simple domain independent practical guidelines for Transformer architecture selection.
+Specifically, we identify a vocabulary bottleneck in selfattention, proving that the rank of the input embedding
+matrix caps the network width’s contribution to expressivity. Furthermore, we show that when the width exceeds
+the input embedding rank, deepening is exponentially favorable over widening. We empirically demonstrate the
+predicted effects of the vocabulary bottleneck. Figure 1
+shows experiments in the language domain, demonstrating
+that when decreasing the vocabulary size below the value
+of the network width, depth becomes more important than
+width also in this data modality. This provides empirical
+support for our expressivity-based interpretation of the variation in the depth-to-width ratio, and counters the modality
+based interpretation.
+As the use of Transformer architectures was extended to
+different modalities, the effect of this architectural element
+was overlooked. For example, in the bioinformatics domain,
+Rives et al. (2019) lead the RaptorX benchmark for protein long-range contact precision (Wang et al., 2017) with
+a Transformer model that has width 1280, but a vocabulary
+size 33, equivalent to a character-level model. Our theoretical results, backed by targeted experiments, indicate that
+this is very sub-optimal, as the width is severely capped by
+the low rank of the embedding matrix. In vision, the abovementioned depth-to-width ratio inconsistency across models
+is commensurate with our findings – the depth-128 Sparse
+Transformer model has a pixel-intensity vocabulary size of
+256, while the depth-12 ViT-Base model enjoys full-rank
+
+embedding and can utilize its width of 768.
+The above vocabulary bottleneck rarely comes into play
+when considering language-related applications – the input
+embedding matrix is commonly a fully-ranked matrix with
+dimensions of the words vocabulary size (∼ 30K) times
+the network width (∼ 1K). However, the popular ALBERT
+model of Lan et al. (2020) has deliberately reduced the rank
+of the embedding matrix for space efficiency reasons. Our
+results formalize the negative impact of this approach on
+model expressivity, and our experiments quantify the performance degradation – the ALBERT approach leads to 25%
+redundancy in network size, i.e., a low rank network is surpassed by a full rank network with 75% of the parameters.
+Another consequence of our framework that applies to leading language models, has to do with the method used in
+Raffel et al. (2020) for scaling up to their 11B parameter
+language model, referred to as T5-11B (which holds the
+state-of-the-art in many NLP benchmarks). Due to hardware related considerations, they elected to keep the representation dimension between layers relatively small, and
+to invest most of the parameters in the self-attention operation itself. Beyond the vocabulary bottleneck, our rank
+bottlenecking proof technique applies to bottlenecks created mid-architecture, and specifically we show that a low
+representation dimension caps the ability to enjoy an excessive parameter increase in the self-attention operation. We
+validate this prediction empirically, and project T5-11B to
+be ∼ 45% redundant, i.e., it could achieve its performance
+with roughly half its size if trained with a regular architecture. Notably, a modified version of T5-11B, dubbed T51.1
+XXL (Shazeer, 2020), fixed the above bottleneck in a manner which completely accords with our recommendation.
+We expand on this modification in section 5.3.
+
+Which transformer architecture fits my data? A vocabulary bottleneck in self-attention
+
+The remainder of this paper is organized as follows. In section 2 we present the analyzed input embedding methods
+and Transformer architecture. In section 3 we present a
+measure referred to as a function’s separation rank, with
+which, in section 4, we establish our main results regarding
+functions realized by Transformer architectures. In section 5, we empirically demonstrate the predicted bottleneck
+phenomena, summarized by:
+1. A degradation when the input embedding rank is
+smaller than the network width (section 5.1);
+2. An advantage of depth over width when the input embedding rank is smaller than the network width (section 5.2);
+3. A degradation when the network width is smaller than
+the internal attention representation (section 5.3).
+
+2. The analyzed Transformer architecture
+While the original encoder-decoder based Transformer architecture of Vaswani et al. (2017) is still widely used, variants
+based solely on its encoder (e.g., BERT (Devlin et al., 2019))
+or decoder (e.g., GPT (Radford et al., 2018)) have gained
+popularity in various domains. For the sake of simplicity,
+we will analyze such variants. The analyzed Transformer architecture is comprised of an input embedding layer, which
+we present in section 2.1, followed by L Transformer layers,
+which we present subsequently in section 2.2.
+
+can surpass 1M, and therefore sub-word based encodings
+such as WordPiece (Schuster & Nakajima, 2012), SentencePiece (Kudo & Richardson, 2018) or BPE (Sennrich et al.,
+2016) are used to reduce the number of vocabulary tokens
+to V ∼ 30K. In computer vision, for ImageGPT, Chen et al.
+(2020) pre-compute 512 clusters over 3-dimentional RGB
+pixel values, along with a mapping of each pixel to one of
+corresponding V = 512 vocabulary tokens.
+
+N
+Translating the input sequence wi ∈ [V ] i=1 into indica
+N
+tors: ŵi = êwi i=1 , where ∀i : ŵi ∈ V := RV , the
+output of the embedding layer at position i ∈ [N ] is:
+y0,i = MV ŵi + pi ,
+
+(1)
+
+where MV ∈ Rdx ×V is a learned matrix referred to as the
+vocabulary matrix (or the embedding matrix). Accordingly,
+y0,i is a vector in Rdx , i.e., per location, the input to the first
+Transformer layer is of dimension dx , the network width.
+The added learned position dependent term pi ∈ Rdx is
+referred to as the positional embedding.
+In the second, convolution based, input embedding method,
+in order to fit M real valued input vectors into a Transformer
+layer with an input sequence of size N (such that M is a
+multiple integer of N ), a convolutional kernel W conv ∈
+M
+R N ×dx ×dinput is used for computing the ith output of the
+embedding layer:
+
+2.1. The input embedding layer
+We will analyze two common methods for translating raw
+data into an embedding. The first method, vocabulary based,
+is employed when the input is a sequence of N variables that
+can have one of V discrete values, referred to as vocabulary
+
+N
+tokens, i.e., wi i=1 where ∀i : wi ∈ [V ]. Naturally, this
+method is prevalent in language applications of Transformers (hence the name), but it appears also in other domains
+such as bioinformatics (Rives et al., 2019) or computer vision (Chen et al., 2020). The second embedding method that
+we analyze is convolution based, used for example over images (Vision Transformer (Dosovitskiy et al., 2021)). This
+method is applied when the raw input sequence is of real
+
+M
+valued vectors xi i=1 , where ∀i : xi ∈ Rdinput , and downsampling is required in order to reduce the sequence length
+related computation costs.
+When using the vocabulary based embedding, since the size
+of the vocabulary affects storage and runtime, it is common
+for V to reflect a precomputed compression of the “raw
+vocabulary” of all possible symbols in the raw data. For example, in language, while character level vocabularies could
+be used with manageable costs (though as we prove below, these incur severe underutilization of the Transformer’s
+expressive power), when aiming for word-level vocabularies, the number of unique words in web based sources
+
+M
+N
+
+y
+
+0,i
+
+=
+
+X
+
+M
+
+Wjconv x N ·(i−1)+j + pi ,
+
+(2)
+
+j=1
+
+where pi is the added positional embedding.
+In section 4, we will show an expressivity bottlenecking
+result that depends on r, a measure of rank that corresponds
+to the employed embedding method. For the vocabulary
+embedding method, r ≤ min{dx , V } is the rank of the
+vocabulary matrix:
+r = rank (MV ) .
+
+(3)
+
+For the convolution method, by defining the effective vocabulary dimension to be V := M/N · dinput , we reshape the
+convolutional kernel W conv into a matrix W̃ conv ∈ Rdx ×V
+and define r ≤ min{dx , V } as:
+
+
+r = rank W̃ conv .
+(4)
+Importantly, though the data modality influences embedding considerations, there is relative freedom in choosing
+the embedding method (e.g., both the above methods were
+employed over images) and controlling the corresponding
+embedding rank r (via choosing the vocabulary size/rank
+
+Which transformer architecture fits my data? A vocabulary bottleneck in self-attention
+
+or the convolution kernel size). Therefore, we will argue
+that by noticing the rank related expressivity bottleneck,
+suited input embeddings that allow for full utilization of the
+Transformer expressivity can be used in different domains.
+2.2. The self-attention architecture
+Following (Levine et al., 2020), our theoretical analysis
+will focus on a variant of self-attention in which the attention scores are unnormalized, and which compounds
+self-attention layers without mixing in element-wise feedforward layers in between. Accordingly, given an embedding output sequence {y0,i }N
+i=1 (see previous subsection),
+the function realized by the analyzed H-headed depth-L
+width-dx Transformer architecture is recursively written:
+
+H
+N
+X
+X
+
+yl+1,i yl,1 , ..., yl,N :=
+W O,l,h
+aihj W V,l,h yl,j
+h=1
+
+j=1
+
+(5)
+aihj :=
+
+W
+
+Q,l,h l,i
+
+y ,W
+
+K,l,h l,j
+
+y
+
+where ∀l ∈ [L], h ∈ [H], W K,l,h , W Q,l,h , W V,l,h ,
+>
+W O,l,h
+∈ Rda ×dx are the Key, Query, Value and
+Output self-attention learned weights matrices introduced
+in Vaswani et al. (2017). The attention dimension is usually chosen as da = dx/H , but in section 4.2.3 we analyze
+a bottleneck related to relaxing this constraint, and in section 5.3 we project that due to this bottleneck the leading
+T5 architecture of Raffel et al. (2020) could be almost half
+of its current size and reach the same performance.
+The above relaxations are justified by noting that:
+1. Press et al. (2020) train a “self-attention first” network that first performs all of the self-attention operations consecutively, and only then performs all of
+the position-wise feed-forward operations. This network achieves comparable language modeling performance relatively to the regular approach of interleaving
+these functionalities. Since the feed-forward operation
+does not mix different locations, this outcome directly
+implies that the self-attention mechanism itself provides all of the elaborate input integration, and that the
+interleaved feed-forward layer is just a performance
+booster.
+2. While removing the attention score normalization via
+softmax is not in line with an intuitive interpretation
+of attention as distributing “fractions” of an overall attention budget among inputs, a growing body of work
+shows that the attention weights distribution does not
+directly correlate with predictions (Jain & Wallace,
+2019; Pruthi et al., 2020; Brunner et al., 2020). Moreover, (Richter & Wattenhofer, 2020) recently point out
+
+undesirable traits of the softmax operation, demonstrating that its property of confining the outcome to
+the convex hull of its inputs unnecessarily limits the
+expressibility of the self-attention mechanism. The
+analyzed unnormalized variant retains the actual operation of dynamically linking input and output locations
+via the Key/Query/Value connectivity of self-attention.
+The goal of the above points is not to advocate modifications in the Transformer’s non-linearity or normalization
+operations, but to note that while these are under examination and are susceptible to alteration, the connectivity
+of self-attention, manifested by eq. (5), is the core mechanism driving its functionality. A reinforcing signal to the
+above argument is the relevance of conclusions drawn by
+directly analyzing the self-attention mechanism to experiments in commonly employed self-attention networks, as
+presented in Levine et al. (2020) regarding depth efficiency
+regimes as well by us later in section 5 regarding the effects
+of the embedding rank. These experiments are consistently
+compatible with theoretical predictions that arise from our
+framework.
+
+3. A capacity for modeling input
+dependencies
+In this section, we introduce the separation rank of the function realized by a Transformer as a measure that quantifies
+its ability to model dependencies between subsets of its inputs. We will use this measure in section 4 in order to establish the embedding bottleneck in Transformer architectures.
+The separation rank, introduced in Beylkin & Mohlenkamp
+(2002) for high-dimensional numerical analysis, was employed for various applications, e.g., chemistry (Harrison
+et al., 2003), particle engineering (Hackbusch, 2006), and
+machine learning (Beylkin et al., 2009). More recently, the
+separation rank has been established as a measure of dependencies modeled by deep convolutional and recurrent
+networks w.r.t. their inputs (Cohen & Shashua, 2017; Cohen et al., 2017; Levine et al., 2018a), and tied to quantum
+entanglement measures for proving that these deep learning
+architectures can model elaborate many-body quantum particle correlations (Levine et al., 2018b; 2019; Sharir et al.,
+2020). Our usage of the separation rank directly follows
+that in Levine et al. (2020), who employed this measure
+for studying the depth-to-width interplay in self-attention
+networks.
+Let (A, B) be a balanced partition of the input locations,
+i.e., A and B are equal sized disjoint subsets of [N ]
+whose union gives [N ]. The separation rank of a function y(x1 , . . . , xN ) w.r.t. a partition (A, B), is the minimal
+number of summands that together sum up to equal y, where
+each summand is multiplicatively separable w.r.t. (A, B),
+
+Which transformer architecture fits my data? A vocabulary bottleneck in self-attention
+
+i.e., is equal to a product of two functions – one that intakes
+only inputs from one subset {xi : i ∈ A}, and another that
+intakes only inputs from the other subset {xi : i ∈ B}.
+Formally, the separation rank of y : VN → R w.r.t. the
+partition (A, B) is defined as follows:
+sep (y, A, B) := min{R ∈ N ∪ {0} :
+
+0
+∃g1 , . . . , gR : VN/2 → R, g10 , . . . , gR
+: VN/2 → R
+
+y x1 , . . . , xN =
+XR
+
+
+gr {xi : i ∈ A} gr0 {xi : i ∈ B} }
+r=1
+
+We will use the separation rank as a quantifier of correlations that can be expressed by the model. If the separation
+rank of a function w.r.t. an input partition is 1, the function
+is separable, meaning it cannot take into account consistency between {xi }i∈A and {xi }i∈B . In a statistical setting,
+if y is a probability density function such as in Radford
+et al. (2018), this would mean that {xi }i∈A and {xi }i∈B
+are statistically independent. The higher sep(y; A, B) is,
+the farther y is from this situation, i.e. the more it models
+dependency between {xi }i∈A and {xi }i∈B , or equivalently,
+the stronger the correlation it induces between the inputs
+indexed by A and those indexed by B.
+
+4. The Vocabulary Bottleneck
+In this section, we theoretically establish the vocabulary bottleneck phenomenon in Transformer architectures, and its
+effect on the depth-to-width interplay. Specifically, we prove
+an upper bound on the separation rank of the analyzed Transformer architecture that grows exponentially with depth L
+times the minimum between the network width dx and the
+embedding rank r, and show it is tight for L > log3 dx .
+Without considering the embedding rank bottleneck, Levine
+et al. (2020) have shown that for L > log3 dx , both depth
+and width contribute exponentially to the separation rank,
+and have provided extensive empirical corroboration of
+this prediction for a “depth-inefficiency” regime of selfattention. For the complementary regime of L < log3 dx
+they prove a “depth-efficiency” result, by which deepening is favorable over widening. Our results imply that
+when the embedding rank is lower than the network width,
+the width related parameters are underutilized and “depthefficiency” kicks in immediately, even within the more practical L > log3 dx regime. We formalize these notions below,
+and validate them empirically in the next section.
+The following theorems states that the network’s capacity
+to model dependencies is harmed by a low rank embedding:
+Theorem 1. (upper bound on the separation rank) Let
+ypi,L,dx ,H,r be the scalar function computing the pth entry
+of an output vector at position i ∈ [N ] of the H-headed
+
+depth-L width-dx Transformer network1 defined in eq. (5),
+where the embedding rank r is defined by eq. (3) (vocabulary embedding) or eq. (4) (convolution embedding). Let
+sep ypi,L,dx ,H,r denote its separation rank (section 3).
+Then the following holds:
+
+log sep(ypi,L,dx ,H,r ) = Õ (L · min{r, dx })
+(6)
+The theorem below simply states that under additional assumptions, the upper bound in the above theorem is asymptotically tight:
+Theorem 2. (lower bound on the separation rank) For
+ypi,L,dx ,H,r as defined in in theorem 1, assume that L >
+log3 dx , H < r. Furthermore, for the vocabulary embedding case, assume that N → ∞. Then for all values of the
+network weights but a set of Lebesgue measure zero, the
+following holds:
+
+log sep(ypi,L,dx ,H,r ) = Ω̃ (L · (min{r, dx } − H)) (7)
+Note that the architectural assumptions that are added for
+the lower bound are practically reasonable. (1) L > log3 dx :
+for typical width dx of 1000s, the log implies that the bound
+holds for networks of practical depths ∼ 8 and above; (2)
+H < r: the number of attention heads per layer H is typically in the order of 10s, while the width and rank are
+typically 100s and above.
+Note that while the N → ∞ assumption in the vocabulary
+embedding are not practically reasonable, Our proof usage
+of N is clearly wastefully, and we conjecture the lower
+bound holds for N = Ω (r·L/log3 r) (see the appendix for
+detailed discussion). Moreover, (Bhojanapalli et al., 2020)
+showed that dx < N limits self-attention expressivity, thus
+it is unlikely that huge N contribute significantly to the
+network’s capacity to model dependencies.
+In the following, we outline the proof sketch for theorem 1
+(section 4.1) and then discuss three practical implications of
+the established vocabulary rank bottleneck (section 4.2).
+4.1. Proof sketch for theorem 1
+We present below the proof outline for the upper bound in
+eq. 6, which establishes that the contribution of width to
+the separation rank is bottlenecked by the input embedding
+rank. We defer the full proof to the appendix, along with the
+proof of the lower bound in theorem. 2, which establishes
+the tightness of the upper bound.
+First, notice that each self-attention layer, as defined in
+eq. (5), is a degree 3 polynomial over its N · dx scalar
+inputs. Since both the vocabulary embedding and the convolution embedding are linear mappings (eqs. (1) and (2)),
+1
+For simplicity, in this theorem we ignored the positional embedding dependencies and defer the full theorem to the appendix.
+
+Which transformer architecture fits my data? A vocabulary bottleneck in self-attention
+
+in both cases the whole network is a composition of L
+degree-3 polynomials. Therefore ypi,L,dx ,H,r is a degree
+3L polynomial over N · dx variables. By definition, the
+separation rank of any monomial is 1. In addition, the separation rank of sum of functions is upper bounded by the
+sum of theirs separation ranks. Thus, we upper bounded
+sep(ypi,L,dx ,H,r ) by the number of its monomials, which is
+
+N ·dx 
+at most O 3L + N · dx
+(a simple combinatorial
+bound detailed in the appendix).
+The above analysis is agnostic to the first linear embedding
+layer. However, when r < dx this layer is important since
+the N · dx variables have only N · r degrees of freedom: we
+can define a set of N · r variables which are a linear combinations of the original variables. Importantly ypi,L,dx ,H,r
+is still a degree 3L polynomial over the new variables, and
+each monomial of this polynomial has separation rank of 1.
+By noticing that the summation over monomials is not tight,
+a more careful analysis, as done in the appendix, shows
+that for separation rank purposes, the effective degree of
+freedom is only O (r), independent of N , thus concluding
+r 
+that sep(ypi,L,dx ,H,r ) is upper bounded by O 3L + r .
+4.2. Practical implications
+Beyond quantifying the vocabulary bottleneck’s effect on
+the network’s ability to model dependencies (via separation
+rank), theorems 1 and 2 have direct implications on Transformer architecture design. We detail them in the following.
+4.2.1. T HE LOW RANK EXPRESSIVITY BOTTLENECK
+Since two functions can be equal only if they have the
+same separation rank, a network with a low rank embedding
+r < dx cannot express the operation of a full rank r = dx
+network. As we demonstrate in section 5.1 (figure 2), this result translates into an empirical degradation in performance
+when r < dx .
+A popular low vocabulary rank method is ALBERT, suggested in (Lan et al., 2020); we show in section 5.1 that
+the low r/dx = 128/4096 ratio implemented in their network
+yields a 25% redundancy in network size, i.e., a low rank
+network is surpassed by a full rank network with 75% of the
+parameters. The above vocabulary bottleneck is even more
+common in non-linguistic domains. For example, Rives
+et al. (2019) train a Transformer model with r/dx = 33/1280.
+The result in theorems 1 and 2 formalizes the sub-optimality
+of these settings.
+4.2.2. E FFECT ON THE DEPTH - TO - WIDTH INTERPLAY
+Beyond establishing a degradation in performance for low
+embedding rank Transformers, theorems 1 and 2 imply an
+advantage of deepening versus widening beyond the point
+of dx = r, as deepening contributes exponentially more to
+the separation rank in this case. As we demonstrate in sec-
+
+tion 5.2 (figures 1 and 3), when comparing two Transformer
+architectures of depths Lshallow < Ldeep with the same embedding rank r and the same number of parameters, the two
+networks perform comparably when dshallow
+≤ r, and the
+x
+deeper network is better when dshallow
+> r.
+x
+This implication directly explains the observed depth-towidth ratio differences between language models and vision
+models. The Sparse Transformer (Child et al., 2019) over
+images, which is 128 layers deep at the same parameter
+count of the 12-layered BERT-Base in language, has a small
+pixel-intensity vocabulary (each pixel is translated into 3
+input tokens corresponding to its color channels), which
+caps the contribution of width. The same vocabulary is used
+in the ablation of Henighan et al. (2020), which attributes the
+difference in optimal depth-to-width ratio to the difference
+in data modalities. The result in theorems 1 and 2, along
+with the corroborating experiments in section 5.2, implies
+that this phenomenon is modality independent, and is in fact
+related to architecture expressivity.
+4.2.3. A MID - ARCHITECTURE BOTTLENECK – WIDTH
+CAPS THE INTERNAL ATTENTION DIMENSION
+
+The above implications relate to the vocabulary bottleneck
+caused by a low input embedding rank. By observing that
+the upper bound on the separation rank does not depend
+on the number of attention heads H, we establish a midarchitecture bottleneck related to this architectural aspect,
+which affects leading Transformer architectures.
+Specifically, following the original implementation of
+Vaswani et al. (2017), most common Transformer architectures set the number of heads to be H = dx/da , i.e., the
+network width divided by the internal attention dimension
+(see text below eq. (5)). However, in their effort to drastically increase network size under hardware restrictions, Raffel et al. (2020) trained their unprecedentedly-sized 11B
+parameter T5 model by decoupling the above: They train a
+width dx = 1K network but increase the number of attention heads per layer to H = 128 while keeping the attention
+dimension fixed at da = 128. Thus, T5-11B achieves an
+internal attention embedding of H · da = 16K before projecting back down to the width value of 1K between layers.
+However, since the bounds in theorems 1 and 2 are capped
+at dx , our theoretical framework predicts that this form of
+parameter increase is suboptimal, i.e., adding parameters to
+the internal attention representation beyond H · da = dx is
+inferior to simply increasing the width dx . We verify this
+conclusion in section 5.3 (figure 4), where we establish that
+the architectural configuration presented in T5 is indeed
+highly parameter redundant.
+
+5. Experiments
+In the previous sections, we analyzed a simplified version
+
+Which transformer architecture fits my data? A vocabulary bottleneck in self-attention
+
+2.44
+
+ESM-1b (Rives et al., 2019)
+
+2.43
+
+r
+16
+dx = /680
+
+ALBERT (Lan et al., 2020)
+
+Test Loss
+
+r
+32
+dx = /680
+
+2.42
+
+r
+64
+dx = /680
+r
+128/680
+dx =
+
+2.41
+
+r
+256/680
+dx =
+
+2.40
+2.39
+2.38
+70%
+
+±2 Std
+±2 Std
+embedding rank = dx
+fixed dx, decreasing vocab rank
+
+75%
+
+80%
+
+85%
+90%
+Network Size
+
+r
+512/680
+dx =
+
+95%
+
+r = dx = 680
+
+100%
+
+105%
+
+Figure 2. An experimental validation of the low-rank embedding
+bottleneck. We reduce the network size by decreasing either the
+width of all layers (green), or by only decreasing the input embedding rank (orange). A rapid degradation is observed when the input
+embedding rank is decreased. This degradation affects leading
+models in NLP (ALBERT) and in other domains (ESM-1b).
+
+of Transformer networks (described in section 2). For this
+class, we proved the existence of a low-rank embedding
+bottleneck that limits the contribution of network width to
+the Transformer expressivity. In this section, we demonstrate that our theoretical predictions are manifested in
+common Transformer networks; the experiments below
+were conducted over common architectures which include
+all operations that were omitted in our theoretical analysis.
+Since unidirectional models are more stable to vocabulary
+variations than bidirectional models (Levine et al., 2021),
+we trained decoder-only language models, by optimizing
+the autoregressive log-likelihood of the training examples
+for 1M steps. We perform our experiments over language
+in order to establish that architecture expressivity causes the
+variation in the optimal depth-to-width ratio: we demonstrate that the vocabulary bottleneck causes the examined
+language modality to exhibit the same trends that were attributed to other modalities by Henighan et al. (2020).
+Our training set was English Wikipedia, BookCorpus and
+OpenWebText, with a total size of 60G. We report the loss
+on a held out test set of 40K sequences. Notably, we estimated the variance of the pretraining and evaluation procedure by rerunning 7 of the trained architectures five times
+each, and found it to be very low – the reported test loss is
+stable up to 10−3 . The remainder of the training details are
+given in the appendix.
+5.1. Rank bottleneck degrades performance
+Theorems 1 and 2 reveal a low-rank embedding-bottleneck
+
+phenomenon in Transformer architectures. In this subsection, we demonstrate this phenomenon by factoring the input
+embedding matrix into two matrices of dimensions dx × r,
+r × V , while incrementally decreasing the rank r. This is
+similar to the approach suggested in ALBERT (Lan et al.,
+2020) for reducing the parameter count. Specifically, we
+trained depth-12 networks with embedding ranks that range
+between 16 and the full rank of dx = 680. Additionally, we
+trained a baseline of full input embedding rank depth-12 networks of sizes varying between 50M and 75M parameters
+(full details on the widths are given in the appendix).
+In common language model implementations, the input
+embedding weights are shared with the final classification
+weights (referred to as weight tying (Press & Wolf, 2017)).
+In our experiment, we wanted ensure that the performance
+degradation is caused by the embedding bottleneck and not
+by the softmax bottleneck that Yang et al. (2018) establish
+regarding the final classification operation. Therefore, we
+did not perform the above weight tying, and kept the classification weights matrix a fully ranked V × dx matrix, even
+when we decreased the rank of the input embedding matrix.
+Figure 2 shows that when decreasing the input embedding
+rank, the loss increases much more rapidly than when reducing the network size by decreasing the width dx . A network
+with ∼ 70 million parameters and an “embedding-rank to
+width” ratio of r/dx = 16/680, is comparable in performance
+to a non-bottlenecked network that is 25% smaller. This
+low-rank ratio is close the the ratio of ALBERT-xxlarge
+r/dx = 128/4096 as well as to the ratio caused by the V = 33
+and dx = 1280 of the leading 650M parameter ESM-1b
+(Rives et al., 2019) protein model, implying that their network could have been strengthened by constructing a larger
+vocabulary (perhaps a “word-level” equivalent).
+5.2. Vocabulary affects the depth-to-width interplay
+The results of the previous section directly imply that by
+limiting the embedding rank, a small vocabulary can harm
+performance. In this section we verify the second conclusion
+of theorems 1 and 2, which states that for either V < dx or
+r < dx , it is better to use narrower and deeper models.
+5.2.1. S MALL VOCABULARY SIZE V < dx
+We compared networks of depths Lshallow = 24, Ldeep = 48,
+of sizes ranging between 5M and 110M, when three different BPE (Sennrich et al., 2016) vocabularies of sizes
+V = 257, 500, 2000 are used (full details on the vocabularies and trained architectures are given in the appendix).
+Figures 1(a)-(c) show a clear trend: the smaller the vocabulary, the sooner the deeper networks begin outperforming
+the shallow ones. Moreover, at the “depth-efficiency” point,
+for which the deeper network starts outperforming the shallow one, the width of the shallower network is around the
+vocabulary size.
+
+Which transformer architecture fits my data? A vocabulary bottleneck in self-attention
+
+2.60
+
+V = 2000 Test Loss
+
+2.55
+
+Embedding Rank = 500
+
+2.50
+L = 24
+L = 48
+
+2.45
+2.40
+
+rank of 500, at dshallow
+= 504, while in the V = 500
+x
+setting of figure 1b the transition occurs earlier, around
+dshallow
+= 408. We conjecture that when the vocabulary
+x
+itself is small, not all tokens are equally utilized, whereas
+for a low rank vocabulary matrix with a larger vocabulary, a
+better utilization of the rank is achieved. Either way, we see
+that the advantage of depth is indeed an implication of the
+embedding rank bottleneck.
+5.3. Width bottlenecks the attention dimension
+
+shallow width = 504
+2.35
+2.30 Depth
+inefficiency
+0.0
+
+Depth
+efficiency
+
+0.5
+
+Network Size
+
+1.0
+
+1.5
+×108
+
+Figure 3. An experiment with the same V = 2000 vocabulary of
+figure 1(c), when the rank of the input embedding matrix is restricted to 500. Deeper networks gain an advantage over shallower
+ones due to the rank bottleneck.
+
+In addition, we show in the appendix that this does not occur
+when the vocabulary size exceeds the network width and
+does not constitute a bottleneck. In this case, the vocabulary
+size has negligible effect on the “depth-efficiency” point.
+For example, we show that the “depth-efficiency” point of
+GPT-2’s vocabulary (Radford et al., 2019) remains very
+close to that of our V = 2000 vocabulary, even though the
+GPT-2 vocabulary is ∼ 25X larger. This is directly in line
+with our prediction when there is no vocabulary bottleneck.
+Overall, figure 1 clearly shows that the same phenomenon
+that occurred over images and mathematical data, of tilting
+the depth-to-width ratio towards depth, occurs also in the
+case of language when the vocabulary bottleneck is present.
+This phenomenon was attributed by Henighan et al. (2020)
+to the difference in data modalities, but the above outcomes
+reinforce the network expressivity related interpretation for
+its origin.
+5.2.2. L OW INPUT RANK r < dx
+Notably, since the input sequence length N is fixed, using
+a smaller vocabulary implies that the model sees less text.
+Therefore, the above differences in the depth-to-width tradeoffs could be attributed to the variation in training data rather
+than to the effect of the rank bottleneck. Figure 3 establishes
+the rank bottleneck as the influencing factor by comparing
+Lshallow = 24, Ldeep = 48 networks with the same vocabulary size of 2000, while limiting the embedding rank to 500.
+Similarly to the vocabulary varying experiments in figure 1,
+the deeper network surpassed the shallower one when the
+latter’s width reached its rank.
+Interestingly, in this case the transition is very close to the
+
+In this section, we demonstrate the effect of the midarchitecture bottleneck identified in section 4.2.3, and show
+that performance is degraded when the internal attention
+representation dimension exceeds network width, i.e., when
+H · da > dx .
+We trained networks of sizes ranging between 30M and
+70M, while varying the bottleneck ratio of H·da/dx within
+{1, 2, 4, 8, 16}, where 1 is the baseline value. For each bottleneck ratio and network size, we chose the best depth in
+{12, 18, 24}. We provide the results of all the depths per
+bottleneck ratio in the appendix, showing that the performance difference between values of the bottleneck ratio is
+much larger than the variation between different depths per
+bottleneck ratio.
+Figure 4 shows that by fixing da and increasing H, performance is indeed degraded for dx < H · da . Importantly, the
+degradation is monotone with the H·da/dx bottleneck ratio.
+The second largest T5 model of Raffel et al. (2020) has distributed its 3B parameters by using width of dx = 1K and
+a bottleneck ratio of H·da/dx = 4, corresponding to the yellow line in figure 4. The figure shows that the performance
+of a network with this ratio can be achieved by a baseline
+network with ∼ 75% of the parameters (green). The largest
+T5 model has a width of dx = 1K and a bottleneck ratio
+H·da/dx = 16, corresponding to the red line in figure 4. The
+performance of a network with this ratio can be achieved by
+a baseline network with ∼ 55% of the parameters, implying
+that T5-11B could have been trained with ∼ 6B parameters
+with no degradation.
+It is noteworthy that T5.1.1 XL and T5.1.1 XXL (Shazeer,
+2020; Xue et al., 2021b;a), more recent, modified, versions
+of T5-3B and T5-11B, have increased widths of 2K and
+4K, respectively, with corresponding number of heads such
+that H·da/dx = 1. Our theoretical analysis and its empirical
+corroboration in figure 4 highlight the importance of this
+architectural aspect.
+
+6. Discussion
+After observing a variation in the optimal depth-to-width
+ratios of Transformers when applied to different domains,
+previous works have concluded that this architectural design
+aspect depends on the input data modality. Our theoretical
+
+Which transformer architecture fits my data? A vocabulary bottleneck in self-attention
+
+2.55
+±2 Std
+
+T5-11B
+
+Test Loss
+
+2.50
+T5-3B
+2.45
+
+2.40
+
+2.35
+40%
+
+H · da = dx
+H · da = 2 · dx
+H · da = 4 · dx
+H · da = 8 · dx
+H · da = 16 · dx
+
+50%
+
+60%
+
+70%
+80%
+Network Size
+
+90%
+
+100%
+
+Figure 4. The dx < H · da bottleneck of the T5 architecture degrades performance. As the bottleneck ratio increases, smaller
+baseline architectures outperform variants that invest parameters
+in the internal attention representation. T5-11B was trained with
+H · da = 16dx , implying a ∼ 45% parameter redundancy.
+
+framework, reinforced by supporting experiments, indicates
+the variation in common vocabulary sizes across domains as
+the root of the observed depth-to-width variability. Specifically, we prove and validate empirically that when the vocabulary size or rank is smaller than the network width, the
+contribution of depth to expressivity is boosted and the optimal depth-to-width ratio per Transformer architecture size
+increases.
+Our results provide practical domain independent guidelines
+for Transformer architecture design. If possible, it is good to
+increase the input embedding rank such that it surpasses the
+network width. For example, the largest Vision Transformer,
+ViT-Huge (Dosovitskiy et al., 2021), has width of 1280
+but an input rank of 768, which constitute a bottleneck.
+This can easily be alleviated if noticed, for example via an
+additional convolutional layer over the inputs (see eq. (4)).
+Alternatively, the network depth can be increased at the
+expense of its width, as previous works propose (without
+noting the input rank origins).
+However, it is important to note the vocabulary independent depth-to-width Transformer expressivity considerations given in (Levine et al., 2020): for a given parameter
+budget, a network can be too deep. More generally, from
+either expressivity, optimization, or even engineering considerations, a large width is beneficial (e.g., allows for a more
+effective parallelization). Therefore, methods for increasing
+the vocabulary rank, such as an elaborate convolutional embedding, or alternatively, different coding methods, should
+be considered for training a large width Transformer that
+does not suffer from the identified vocabulary bottleneck.
+
+Regarding impact on NLP (still the major consumer of
+Transformers), while the vocabulary size is commonly larger
+than network width in this field, and does not therefore
+constitute a bottleneck, Levine et al. (2020) predict that
+scaling up to 1-Trillion parameter networks and beyond,
+would require massive widening of dx = 30K and more.
+This reaches standard vocabulary sizes, so the vocabulary
+bottleneck should be noted. Moreover, Xue et al. (2021a)
+concurrently demonstrate that a byte-level vocabulary can
+work well in Transformer-based LMs. As we show, when
+proposing architectural modifications or vocabulary size reductions, our theoretically established bottlenecks should
+be considered, as they translate into practically manifested
+redundancies (see figures 2 and 4). Overall, our work aims
+to provide timely theoretical interpretations, to help guide
+the rapid empirical advances of our field.
+
+Acknowledgments
+This research was supported by the ERC (European Research Council) and the ISF (Israel Science Foundation). Experiments were performed with Cloud TPUs and supported
+by Google’s TPU Research Cloud (TRC). Experiments results management done using Neptune and supported by
+Neptune.ai’s research program. Yoav Levine was supported
+by the Israel Academy of Sciences Adams fellowship.
+
+References
+Baevski, A., Zhou, Y., Mohamed, A., and Auli, M.
+wav2vec 2.0: A framework for self-supervised learning
+of speech representations. In Larochelle, H., Ranzato,
+M., Hadsell, R., Balcan, M. F., and Lin, H. (eds.),
+Advances in Neural Information Processing Systems,
+volume 33, pp. 12435–12446. Curran Associates,
+Inc., 2020.
+URL https://proceedings.
+neurips.cc/paper/2020/file/
+92d1e1eb1cd6f9fba3227870bb6d7f07-Paper.
+pdf.
+Beylkin, G. and Mohlenkamp, M. J. Numerical operator calculus in higher dimensions. Proceedings of the National
+Academy of Sciences, 99(16):10246–10251, 2002.
+Beylkin, G., Garcke, J., and Mohlenkamp, M. J. Multivariate regression and machine learning with sums of
+separable functions. SIAM Journal on Scientific Computing, 31(3):1840–1857, 2009.
+Bhojanapalli, S., Yun, C., Rawat, A. S., Reddi, S., and
+Kumar, S. Low-rank bottleneck in multi-head attention
+models. In International Conference on Machine Learning, pp. 864–873. PMLR, 2020.
+Brown, T., Mann, B., Ryder, N., Subbiah, M., Kaplan,
+J. D., Dhariwal, P., Neelakantan, A., Shyam, P., Sastry,
+
+Which transformer architecture fits my data? A vocabulary bottleneck in self-attention
+
+G., Askell, A., Agarwal, S., Herbert-Voss, A., Krueger,
+10.18653/v1/n19-1423. URL https://doi.org/
+G., Henighan, T., Child, R., Ramesh, A., Ziegler, D.,
+10.18653/v1/n19-1423.
+Wu, J., Winter, C., Hesse, C., Chen, M., Sigler, E.,
+Dhariwal, P., Jun, H., Payne, C., Kim, J. W., Radford, A.,
+Litwin, M., Gray, S., Chess, B., Clark, J., Berner, C.,
+and Sutskever, I. Jukebox: A generative model for music.
+McCandlish, S., Radford, A., Sutskever, I., and Amodei,
+arXiv preprint arXiv:2005.00341, 2020.
+D. Language models are few-shot learners. In Larochelle,
+H., Ranzato, M., Hadsell, R., Balcan, M. F., and Lin,
+Dosovitskiy, A., Beyer, L., Kolesnikov, A., Weissenborn,
+H. (eds.), Advances in Neural Information Processing
+D., Zhai, X., Unterthiner, T., Dehghani, M., Minderer,
+Systems, volume 33, pp. 1876–1900. Curran AssoM., Heigold, G., Gelly, S., Uszkoreit, J., and Houlsby,
+ciates, Inc., 2020. URL https://proceedings.
+N. An image is worth 16x16 words: Transformers for
+neurips.cc/paper/2020/file/
+image recognition at scale. In International Conference
+1457c0d6bfcb4967418bfb8ac142f64a-Paper.
+on Learning Representations, 2021. URL https://
+pdf.
+openreview.net/forum?id=YicbFdNTTy.
+Brunner, G., Liu, Y., Pascual, D., Richter, O., Ciaramita, M.,
+Hackbusch, W. On the efficient evaluation of coalescence
+and Wattenhofer, R. On identifiability in transformers. In
+integrals in population balance models. Computing, 78
+International Conference on Learning Representations,
+(2):145–159, 2006.
+2020. URL https://openreview.net/forum?
+id=BJg1f6EFDB.
+Harrison, R. J., Fann, G. I., Yanai, T., and Beylkin, G. Multiresolution quantum chemistry in multiwavelet bases.
+Chen, L., Lu, K., Rajeswaran, A., Lee, K., Grover, A.,
+In Computational Science-ICCS 2003, pp. 103–110.
+Laskin, M., Abbeel, P., Srinivas, A., and Mordatch, I. DeSpringer, 2003.
+cision transformer: Reinforcement learning via sequence
+modeling. arXiv preprint arXiv:2106.01345, 2021.
+Henighan, T., Kaplan, J., Katz, M., Chen, M., Hesse, C.,
+Chen, M., Radford, A., Child, R., Wu, J., Jun, H., Luan,
+Jackson, J., Jun, H., Brown, T. B., Dhariwal, P., Gray, S.,
+D., and Sutskever, I. Generative pretraining from pixet al. Scaling laws for autoregressive generative modeling.
+els. In III, H. D. and Singh, A. (eds.), Proceedings of
+arXiv preprint arXiv:2010.14701, 2020.
+the 37th International Conference on Machine LearnJain, S. and Wallace, B. C. Attention is not Explanation. In
+ing, volume 119 of Proceedings of Machine LearnProceedings of the 2019 Conference of the North Amering Research, pp. 1691–1703. PMLR, 13–18 Jul 2020.
+ican Chapter of the Association for Computational LinURL http://proceedings.mlr.press/v119/
+guistics: Human Language Technologies, Volume 1 (Long
+chen20s.html.
+and Short Papers), pp. 3543–3556, Minneapolis, MinChild, R., Gray, S., Radford, A., and Sutskever, I. Gennesota, June 2019. Association for Computational Linerating long sequences with sparse transformers. URL
+guistics. doi: 10.18653/v1/N19-1357. URL https:
+https://openai.com/blog/sparse-transformers, 2019.
+//www.aclweb.org/anthology/N19-1357.
+Cohen, N. and Shashua, A. Inductive bias of deep convolutional networks through pooling geometry. In 5th
+International Conference on Learning Representations
+(ICLR), 2017.
+Cohen, N., Sharir, O., Levine, Y., Tamari, R., Yakira, D.,
+and Shashua, A. Analysis and design of convolutional
+networks via hierarchical tensor decompositions. arXiv
+preprint arXiv:1705.02302, 2017.
+
+Jun, H., Child, R., Chen, M., Schulman, J., Ramesh, A.,
+Radford, A., and Sutskever, I. Distribution augmentation
+for generative modeling. In III, H. D. and Singh, A. (eds.),
+Proceedings of the 37th International Conference on Machine Learning, volume 119 of Proceedings of Machine
+Learning Research, pp. 5006–5019. PMLR, 13–18 Jul
+2020. URL http://proceedings.mlr.press/
+v119/jun20a.html.
+
+Devlin, J., Chang, M., Lee, K., and Toutanova, K. BERT:
+pre-training of deep bidirectional transformers for language understanding. In Burstein, J., Doran, C., and
+Solorio, T. (eds.), Proceedings of the 2019 Conference of
+the North American Chapter of the Association for Computational Linguistics: Human Language Technologies,
+NAACL-HLT 2019, Minneapolis, MN, USA, June 2-7,
+2019, Volume 1 (Long and Short Papers), pp. 4171–4186.
+Association for Computational Linguistics, 2019. doi:
+
+Kudo, T. and Richardson, J. SentencePiece: A simple
+and language independent subword tokenizer and detokenizer for neural text processing. In Proceedings of
+the 2018 Conference on Empirical Methods in Natural Language Processing: System Demonstrations, pp.
+66–71, Brussels, Belgium, November 2018. Association for Computational Linguistics. doi: 10.18653/
+v1/D18-2012. URL https://www.aclweb.org/
+anthology/D18-2012.
+
+Which transformer architecture fits my data? A vocabulary bottleneck in self-attention
+
+Lan, Z., Chen, M., Goodman, S., Gimpel, K., Sharma,
+P., and Soricut, R. Albert: A lite bert for selfsupervised learning of language representations. In
+International Conference on Learning Representations,
+2020. URL https://openreview.net/forum?
+id=H1eA7AEtvS.
+Levine, Y., Sharir, O., Ziv, A., and Shashua, A. Benefits
+of depth for long-term memory of recurrent networks.
+(ICLR 2018) International Conference on Learning Representations workshop, 2018a.
+Levine, Y., Yakira, D., Cohen, N., and Shashua, A. Deep
+learning and quantum entanglement: Fundamental connections with implications to network design. In International Conference on Learning Representations,
+2018b. URL https://openreview.net/forum?
+id=SywXXwJAb.
+Levine, Y., Sharir, O., Cohen, N., and Shashua, A. Quantum
+entanglement in deep learning architectures. Physical
+review letters, 122(6):065301, 2019.
+
+Pruthi, D., Gupta, M., Dhingra, B., Neubig, G., and Lipton, Z. C. Learning to deceive with attention-based explanations. In Proceedings of the 58th Annual Meeting of the Association for Computational Linguistics,
+pp. 4782–4793, Online, July 2020. Association for
+Computational Linguistics. doi: 10.18653/v1/2020.
+acl-main.432. URL https://www.aclweb.org/
+anthology/2020.acl-main.432.
+Radford, A., Narasimhan, K., Salimans, T., and Sutskever,
+I. Improving language understanding by generative pretraining. 2018.
+Radford, A., Wu, J., Child, R., Luan, D., Amodei, D., and
+Sutskever, I. Language models are unsupervised multitask
+learners. 2019.
+Raffel, C., Shazeer, N., Roberts, A., Lee, K., Narang,
+S., Matena, M., Zhou, Y., Li, W., and Liu, P. J. Exploring the limits of transfer learning with a unified
+text-to-text transformer. Journal of Machine Learning
+Research, 21(140):1–67, 2020. URL http://jmlr.
+org/papers/v21/20-074.html.
+
+Levine, Y., Wies, N., Sharir, O., Bata, H., and
+Rao, R., Liu, J., Verkuil, R., Meier, J., Canny, J. F., Abbeel,
+Shashua, A. Limits to depth efficiencies of selfP., Sercu, T., and Rives, A. Msa transformer. bioRxiv,
+attention. In Larochelle, H., Ranzato, M., Hadsell,
+2021.
+R., Balcan, M. F., and Lin, H. (eds.), Advances
+in Neural Information Processing Systems, volRichter, O. and Wattenhofer, R. Normalized attention withume 33, pp. 22640–22651. Curran Associates,
+out probability cage. arXiv preprint arXiv:2005.09561,
+Inc., 2020.
+URL https://proceedings.
+2020.
+neurips.cc/paper/2020/file/
+ff4dfdf5904e920ce52b48c1cef97829-Paper. Rives, A., Meier, J., Sercu, T., Goyal, S., Lin, Z.,
+pdf.
+Liu, J., Guo, D., Ott, M., Zitnick, C. L., Ma, J.,
+and Fergus, R. Biological structure and function
+Levine, Y., Lenz, B., Lieber, O., Abend, O., Leytonemerge from scaling unsupervised learning to 250 milBrown, K., Tennenholtz, M., and Shoham, Y. {PMI}lion protein sequences. bioRxiv, 2019. doi: 10.
+masking: Principled masking of correlated spans. In
+1101/622803. URL https://www.biorxiv.org/
+International Conference on Learning Representations,
+content/10.1101/622803v4.
+2021. URL https://openreview.net/forum?
+id=3Aoft6NWFej.
+Saxton, D., Grefenstette, E., Hill, F., and Kohli, P. Analysing
+mathematical reasoning abilities of neural models. In
+Press, O. and Wolf, L. Using the output embedding to
+International Conference on Learning Representations,
+improve language models. In Proceedings of the 15th
+2019. URL https://openreview.net/forum?
+Conference of the European Chapter of the Association
+id=H1gR5iR5FX.
+for Computational Linguistics: Volume 2, Short Papers,
+pp. 157–163, Valencia, Spain, April 2017. Association
+Schuster, M. and Nakajima, K. Japanese and korean voice
+for Computational Linguistics. URL https://www.
+search. In 2012 IEEE International Conference on Acousaclweb.org/anthology/E17-2025.
+tics, Speech and Signal Processing (ICASSP), pp. 5149–
+5152, 2012. doi: 10.1109/ICASSP.2012.6289079.
+Press, O., Smith, N. A., and Levy, O. Improving transformer
+models by reordering their sublayers. In Proceedings of
+Sennrich, R., Haddow, B., and Birch, A. Neural machine
+the 58th Annual Meeting of the Association for Computatranslation of rare words with subword units. In Protional Linguistics, pp. 2996–3005, Online, July 2020. Asceedings of the 54th Annual Meeting of the Association
+sociation for Computational Linguistics. doi: 10.18653/
+for Computational Linguistics (Volume 1: Long Papers),
+v1/2020.acl-main.270. URL https://www.aclweb.
+pp. 1715–1725, Berlin, Germany, August 2016. Assoorg/anthology/2020.acl-main.270.
+ciation for Computational Linguistics. doi: 10.18653/
+
+Which transformer architecture fits my data? A vocabulary bottleneck in self-attention
+
+v1/P16-1162. URL https://www.aclweb.org/
+anthology/P16-1162.
+Sharir, O., Levine, Y., Wies, N., Carleo, G., and Shashua, A.
+Deep autoregressive models for the efficient variational
+simulation of many-body quantum systems. Physical
+review letters, 124(2):020503, 2020.
+Shazeer, N. Experimental t5 pre-trained model checkpoints.
+https://github.com/google-research/
+text-to-text-transfer-transformer/
+blob/master/released_checkpoints.md, 4
+2020. (Accessed on 06/06/2021).
+Vaswani, A., Shazeer, N., Parmar, N., Uszkoreit, J., Jones,
+L., Gomez, A. N., Kaiser, L., and Polosukhin, I. Attention is all you need. In Guyon, I., von Luxburg, U.,
+Bengio, S., Wallach, H. M., Fergus, R., Vishwanathan,
+S. V. N., and Garnett, R. (eds.), Advances in Neural Information Processing Systems 30: Annual Conference
+on Neural Information Processing Systems 2017, 4-9 December 2017, Long Beach, CA, USA, pp. 5998–6008,
+2017. URL http://papers.nips.cc/paper/
+7181-attention-is-all-you-need.
+Vinyals, O., Babuschkin, I., Czarnecki, W. M., Mathieu, M.,
+Dudzik, A., Chung, J., Choi, D. H., Powell, R., Ewalds,
+T., Georgiev, P., et al. Grandmaster level in starcraft ii
+using multi-agent reinforcement learning. Nature, 575
+(7782):350–354, 2019.
+Wang, S., Sun, S., Li, Z., Zhang, R., and Xu, J. Accurate de novo prediction of protein contact map by
+ultra-deep learning model. PLOS Computational Biology, 13(1):1–34, 01 2017. doi: 10.1371/journal.
+pcbi.1005324. URL https://doi.org/10.1371/
+journal.pcbi.1005324.
+Weissenborn, D., Täckström, O., and Uszkoreit, J. Scaling
+autoregressive video models. In International Conference
+on Learning Representations, 2020. URL https://
+openreview.net/forum?id=rJgsskrFwH.
+Xue, L., Barua, A., Constant, N., Al-Rfou, R., Narang, S.,
+Kale, M., Roberts, A., and Raffel, C. Byt5: Towards a
+token-free future with pre-trained byte-to-byte models.
+arXiv preprint arXiv:2105.13626, 2021a.
+Xue, L., Constant, N., Roberts, A., Kale, M., Al-Rfou,
+R., Siddhant, A., Barua, A., and Raffel, C. mT5:
+A massively multilingual pre-trained text-to-text transformer. In Proceedings of the 2021 Conference of the
+North American Chapter of the Association for Computational Linguistics: Human Language Technologies,
+pp. 483–498, Online, June 2021b. Association for Computational Linguistics. URL https://www.aclweb.
+org/anthology/2021.naacl-main.41.
+
+Yang, Z., Dai, Z., Salakhutdinov, R., and Cohen, W. W.
+Breaking the softmax bottleneck: A high-rank RNN language model. In International Conference on Learning
+Representations, 2018. URL https://openreview.
+net/forum?id=HkwZSG-CZ.
+
+Which transformer architecture fits my data? A vocabulary bottleneck in self-attention
+
+Contents
+A Upper bounds on the separation rank
+
+13
+
+A.1 Preliminaries . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+13
+
+A.2 Vocabulary based embedding . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+14
+
+A.3 Convolution based embedding . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+17
+
+B Lower bounds on the separation rank
+
+20
+
+B.1 Preliminaries . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+20
+
+B.1.1
+
+Tensors and their matricization . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+20
+
+B.1.2
+
+Grid tensors provide lower bounds for the separation rank . . . . . . . . . . . . . . . . . . . . .
+
+20
+
+B.2 Proof of the lower bounds . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+20
+
+B.2.1
+
+Convolution based embedding . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+21
+
+B.2.2
+
+Vocabulary based embedding . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+22
+
+B.3 Technical lemmas . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+25
+
+C Experimental details
+
+26
+
+C.1 Rank bottleneck degrades performance . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+27
+
+C.2 Vocabulary affects the depth-to-width interplay . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+27
+
+C.3 Width bottlenecks the attention dimension . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+28
+
+C.4 Low-rank positional embedding . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+28
+
+A. Upper bounds on the separation rank
+In the following section, we show how an upper bound on the separation rank is implied by the rank of embedding.
+A.1. Preliminaries
+
+
+n+k−1
+We will use the notation of nk – the multiset
+coefficient,
+given
+in
+the
+binomial
+form
+by
+. We will use the identity
+k
+
+Pn
+n
+|{a1 . . . an ∈ Z ≥ 0 : r=1 ar = k}| = k . In addition, we will use the following two lemmas from (Levine et al., 2020)
+regarding the composition of L self-attention layers, and inequality of arithmetic and geometric multiset coefficient means.
+L
+
+Lemma 1. Defining C (L) := 3 2−1 , any depth L composition of self-attention layers defined in eq. 5 of the main text can
+be written as:
+
+
+
+C(L)+1 D
+C(L) D
+da
+N
+E
+E
+X
+X
+X
+Y
+Y
+
+
+y i,L,dx ,H y 0,1 , ..., y 0,N =
+Br(0,h)
+Ar(c,h) , y0,jc  
+Br(c,h) , y0,jc 
+,p
+1
+
+c
+
+j1 ,...,jC(L) =1 h∈[H][C(L)] r1 ,...,rC(L)+1 =1
+
+c=1
+
+c+1
+
+c=1
+
+(8)
+[C(L)]
+
+A(c,h) , B (c,h) ∈ Rda ×dx and for convenient jC(L)+1 := i.
+Qk  
+Lemma 2. Let n, k ∈ N and φ : Nk → N := r1 , . . . rk ` j=1 rnj then:
+
+Where ∀h ∈ [H]
+
+1 ≤ c ≤ C (L) + 1
+
+Q
+∀rz , . . . rk ∈ N
+where M :=
+
+Pk
+
+j=1 rj
+
+φ (r1 , . . . rk ) ≤
+
+n−1
+t=1
+
+M
+k +t
+k
+
+((n − 1)!)
+
+ k
+
+Which transformer architecture fits my data? A vocabulary bottleneck in self-attention
+
+Finally, we will use the following lemma to upper bound the multiset coefficient:
+n
+ 
+Lemma 3. nk ≤ 2e(n+k)
+n
+
+Proof. : by using the inequality
+
+n
+k
+
+
+
+≤
+
+
+en k
+we have
+k
+
+n
+  
+ 
+n
+n+k−1
+2e (n + k)
+=
+≤
+n
+k
+n−1
+
+A.2. Vocabulary based embedding
+In the following theorem, we show how an upper bound on the separation rank is implied by the rank of vocabulary matrix.
+Theorem 3. Let ypi,L,dx ,H,r be the scalar function computing the pth entry of an output vector at position i ∈ [N ] of the
+H-headed depth-L width-dx Transformer network defined in eqs. 1 and 5 of the main text, where the embedding
+ rank r is
+defined by eq. 3 of the main text. Let re denote the rank of the positional embedding matrix and sep ypi,L,dx ,H,r denote its
+separation rank w.r.t. any partition P ·∪ Q = [N ]. Then the following holds:
+sep(ypi,L,dx ,H,r ) ≤
+
+
+
+r + re
+·3L
+
+ 
+
+4
+3L
+
+
+
+3L + 1
+
+r+re
+
+(9)
+
+Proof. By the embedding low-rank assumptions, there exists M vocab ∈ Rr×V , M pos ∈ Rre ×N and M low-rank ∈
+Rdx ×r , P low-rank ∈ Rdx ×re such that
+y0,i = M low-rank M vocab ŵi + P low-rank Mipos
+
+(10)
+
+So we begin by substituting y0,i in eq 8 (for convenience, we denote jC(L)+1 := i):
+
+y i,L,dx ,H,r w0 , ..., w
+
+
+N
+
+=
+
+N
+X
+
+j1 ,...,jC(L) =1 h∈[H]
+
+
+
+
+
+C(L)+1 D
+
+d
+a
+X
+
+X
+
+
+Br(0,h)
+1 ,p
+
+Y
+
+low-rank
+A(c,h)
+M vocab ŵjc + P low-rank Mjpos
+rc , M
+c
+
+E
+
+
+c=1
+
+[C(L)] r1 ,...,rC(L)+1 =1
+
+
+
+C(L)
+
+Y
+
+
+
+D
+E
+
+Br(c,h)
+, M low-rank M vocab ŵjc + P low-rank Mjpos
+c+1
+c
+
+c=1
+
+And separating between the tokens and the positional embeddings:
+N
+X
+
+X
+
+=
+
+X
+
+
+
+da
+X
+
+Y
+
+
+IA ⊆[C(L)+1] j1 ,...,jC(L) =1 h∈[H]
+IB ⊆[C(L)]
+
+|
+
+{z
+
+[C(L)] r1 ,...,rC(L)+1 =1
+
+
+D
+E
+pos
+low-rank
+A(c,h)
+Mj c  
+rc , P
+
+c∈[C(L)+1]\IA
+
+Y
+
+D
+
+Br(c,h)
+, P low-rank Mjpos
+c+1
+c
+
+c∈[C(L)]\IB
+
+{z
+
+|
+
+}
+
+The positional embeddings
+
+}
+
+
+E
+
+
+the indices of tokens
+
+Br(0,h)
+1 ,p
+|
+
+!
+E
+Y D
+(c,h)
+low-rank
+vocab
+jc
+Ar c , M
+M
+ŵ
+
+Y D
+
+c∈IA
+
+c∈IB
+
+{z
+
+The tokens
+
+Br(c,h)
+, M low-rank M vocab ŵjc
+c+1
+
+!
+E
+}
+
+Which transformer architecture fits my data? A vocabulary bottleneck in self-attention
+
+Now we can open the inner products, explicitly writing the indices:
+re
+X
+
+r
+X
+
+X
+
+=
+
+N
+X
+
+da
+X
+
+X
+
+Br(0,h)
+1 ,p
+
+σ1 ,...,σC(L)+1
+[C(L)] r1 ,...,rC(L)+1 =1
+IA ⊆[C(L)+1] α1 ,...,αC(L)+1
+=1 j1 ,...,jC(L) =1 h∈[H]
+β1 ,...,βC(L) =1 µ1 ,...,µC(L)
+IB ⊆[C(L)]
+
+
+
+
+
+dx
+X
+
+
+
+
+
+
+Y
+
+γ1 ,...,γC(L)+1
+δ1 ,...,δC(L) =1
+
+Y
+
+pos  
+low-rank
+A(c,h)
+rc ,γc Pγc ,σc Mσc ,jc
+
+
+c∈[C(L)+1]\IA
+
+c∈[C(L)]\IB
+
+dx
+X
+
+!
+
+
+!
+Y (c,h)
+
+
+Brc+1 ,δc Mδlow-rank
+Mβvocab
+jc
+,w
+c ,βc
+
+c
+
+
+
+
+
+
+Y
+
+γ1 ,...,γC(L)+1
+δ1 ,...,δC(L) =1
+
+
+
+
+(c,h)
+
+Brc+1 ,δc Pδlow-rank
+Mµpos
+c ,µc
+c ,jc
+
+
+Mγlow-rank
+Mαvocab
+Ar(c,h)
+j
+c ,γc
+c ,αc
+c ,w c
+
+c∈IB
+
+c∈IA
+
+And separating between coefficients and w’s:
+
+=
+
+r
+e
+X
+
+r
+X
+
+X
+
+
+
+N
+X
+
+τIA ,IB ,α1 ,...,µC(L) 
+
+σ1 ,...,σC(L)+1
+IA ⊆[C(L)+1] α1 ,...,αC(L)+1
+=1 j1 ,...,jC(L) =1
+β1 ,...,βC(L) =1 µ1 ,...,µC(L)
+IB ⊆[C(L)]
+
+
+Y
+
+
+Y
+
+
+Mσpos
+c ,jc
+
+c∈[C(L)+1]\IA
+
+
+Mµpos
+c ,jc
+
+c∈[C(L)]\IB
+
+!
+Y
+
+!
+Y
+
+Mαvocab
+j
+c ,w c
+
+c∈IA
+
+Mβvocab
+j
+c ,w c
+
+c∈IB
+
+Where the coefficients are equals to:
+
+!
+Y (c,h)
+
+
+Brc+1 ,δc Mδlow-rank
+c ,βc
+
+
+
+τIA ,IB ,α1 ,...,µC(L) :=
+
+X
+
+da
+X
+
+[C(L)] r1 ,...,rC(L)+1 =1
+
+h∈[H]
+
+
+
+Br(0,h)
+1 ,p 
+
+
+d
+x
+X
+
+
+
+
+
+!
+
+dx
+X
+
+Y
+
+γ1 ,...,γC(L)+1
+δ1 ,...,δC(L) =1
+
+low-rank
+A(c,h)
+rc ,γc Mγc ,αc
+
+c∈IA
+
+c∈IB
+
+
+
+
+Y
+
+
+
+γ1 ,...,γC(L)+1
+δ1 ,...,δC(L) =1
+
+Y
+
+Ar(c,h)
+P low-rank  
+c ,γc γc ,σc
+
+c∈[C(L)+1]\IA
+
+c∈[C(L)]\IB
+
+
+
+
+(c,h)
+
+Brc+1 ,δc Pδlow-rank
+c ,µc
+
+
+Now we can group monomials by the powers n1 , . . . , nr , p1 , . . . , pre of each coordinate:
+C(L)+1
+
+C(L)
+
+X
+
+X
+
+=
+
+NA a B =0 NA∩B =0
+
+|
+
+{z
+
+How many jc indices
+are token indices
+
+X
+
+X
+
+X
+
+n1 +···+nr =NA a B +2NA∩B
+
+m1 +···+mN =NA a B +2NA∩B
+
+0≤n1,1 ,...,nr,N ≤NA a B +2NA∩B
+PN
+∀α∈[r]
+n
+=nα
+Prj=1 α,j
+∀j∈[N ]
+α=1 nα,j =mj
+
+a −2N
+} p1 +···+pre =2C(L)+1−NA a B −2NA∩B z1 +···+zN =2C(L)+1−N
+A∩B
+A
+B
+
+|
+{z
+}
+1 mod 2 j = i
+
+The powers
+
+∀j∈[N ] mj +zj ≡
+
+0 mod 2
+
+|
+
+{z
+
+How many indices
+are equal to each j∈[N ]
+
+
+X
+
+λNA a B NA∩B ,n1 ,...,nr ,p1 ,...,pre 
+
+0≤p1,1 ,...,pre ,N ≤2C(L)+1−NA a B −2NA∩B
+PN
+∀σ∈[re ]
+pσ,j =pσ
+Prj=1
+e
+∀j∈[N ]
+σ=1 pσ,j =zj
+
+|
+
+{z
+
+How to distribute the pos powers between [N ]
+
+}
+
+j 6= i
+
+re
+N Y
+Y
+
+j=1 σ=1
+
+|
+
+{z
+
+}
+
+How to distribute the token powers between [N ]
+
+}
+
+pos pσ,j
+
+Mσ,j
+
+N Y
+r 
+Y
+
+
+j=1 α=1
+
+
+vocab
+Mα,w
+j
+
+nα,j
+
+
+Which transformer architecture fits my data? A vocabulary bottleneck in self-attention
+
+Where
+r
+X
+
+X
+
+λNA a B NA∩B ,n1 ,...,nr ,p1 ,...,pre :=
+
+α1 ,...,αC(L)+1
+IA ⊆[C(L)+1]
+β1 ,...,βC(L) =1
+IB ⊆[C(L)]
+a
+|IA IB |=NA a B ∀δ∈[r] |{c∈IA |αc =δ }|+|{c∈IB |βc =δ }|=nδ
+|IA ∩IB |=NA∩B
+re
+X
+
+τIA ,IB ,α1 ,...,µC(L)
+
+σ1 ,...,σC(L)+1
+µ1 ,...,µC(L) =1
+∀δ∈[re ] |{c∈[C(L)+1]\IA |σc =δ }|+|{c∈[C(L)]\IB |µc =δ }|=pδ
+
+Now we can divide the powers between P, Q in the following way:
+=
+
+C(L)+1
+
+C(L)
+
+X
+
+X
+
+X
+
+X
+
+NA a B =0 NA∩B =0
+
+n1 +···+nr =NA a B +2NA∩B
+p1 +···+pre =2C(L)+1−NA a B −2NA∩B
+
+X
+
+mP +mQ =NA a B +2NA∩B
+0≤n1,P ,...,nr,Q ,p1,P ,...,pr,Q ≤2C(L)+1
+∀α∈[r]
+=nα
+zP +zQ =2C(L)+1−NA a B −2NA∩B
+Pr nα,P +nα,QP
+
+re
+∀j∈{P,Q}
+
+σ=1 pσ,j =zj
+α=1 nα,j =mj ∧
+1 mod 2 i ∈ j
+∀σ∈[r
+]
+p
++p
+=p
+e
+σ
+σ,P
+σ,Q
+∀j∈{P,Q} mj +zj ≡
+{z
+}
+
+0 mod 2 i ∈
+/ j | How to distribute the powers
+between P and in Q
+
+|
+
+{z
+
+}
+
+How many indices
+are in P and in Q
+
+λNA a B NA∩B ,n1 ,...,nr ,p1 ,...,pre χP χQ
+Where χP , χQ are functions of P, Q that defined as:
+χT :=
+
+Y
+
+X
+
+X
+
+(nα,j )α,j∈T ×[r] ,(pα,j )α,j∈T ×[re ] ∈[2C(L)+1]∪{0} j∈T
+(mj )j∈T ∈[mT ]∪{0}
+P
+(zj )j∈T ∈[zT ]∪{0}
+∀α∈[r]
+n
+=nα,T
+P
+Pj∈T α,j
+∀α∈[re ]
+pα,j =pα,T
+T∧
+j∈T zj =zT
+j∈T mj =m
+j∈T
+Pre
+Pr
+∀j∈T
+
+α=1 pα,j =zj,T
+α=1 nα,j =mj,T ∧
+1 mod 2 i = j
+∀j∈T mj +zj ≡
+
+0 mod 2 i 6= j
+
+r 
+Y
+
+vocab
+Mα,w
+j
+
+nm,j
+
+!
+
+α=1
+
+re
+Y
+
+!
+pos pσ,j
+Mσ,j
+
+σ=1
+
+P
+
+Thus, since each summand is of separation rank 1 , the separation rank of ypi,L,dx ,H,r is bounded by the number of summands:
+C(L)+1
+
+C(L)
+
+X
+
+X
+
+NA a B =0 NA∩B =0
+
+X
+
+!
+r 
+Y
+2
+
+X
+
+n1 +···+nr =NA a B +2NA∩B
+p1 +···+pre =2C(L)+1−NA a B −2NA∩B
+
+
+re 
+Y
+2
+
+!
+
+nα
+pσ
+α=1
+σ=1
+mP +mQ =NA a B +2NA∩B
+{z
+}
+|
+zP +zQ =2C(L)+1−NA a B −2NA∩B
+
+How to distribute the powers between P and in Q
+
+1 mod 2 i ∈ j
+∀j∈{P,Q} mj +zj ≡
+
+0 mod 2 i ∈
+/j
+
+|
+
+{z
+
+How many indices
+are in P and in Q
+
+}
+
+ 
+ 
+r 
+re
+r + re
+4
+2C (L) + 1
+2C (L) + 1
+≤
++1
++1
+2C (L) + 1
+2C (L) + 1
+r
+re
+|
+{z
+}|
+{z
+}|
+{z
+}
+
+
+ways to divide the powers ways to divide the indices
+between the coordinates
+between P and in Q
+
+How to distribute the powers between P and in Q
+
+where the inequality followed from lemma 2.
+From here, the upper bound in theorem 1 of the main text for vocabulary based embedding follows by lemma 3 with an
+additional assumption that re = 1. This assumption is reasonable since successful models such as T5 (Raffel et al., 2020)
+use rank 1 positional embeddings. Moreover, in order to verify the validly of this assumption for our setting in practice, in
+subsection C.4 we show that the degradation in performance of models with a low rank positional embedding matrix is
+much smaller than the degradation caused by the analyzed bottleneck effects.
+
+Which transformer architecture fits my data? A vocabulary bottleneck in self-attention
+
+A.3. Convolution based embedding
+In the following theorem, we show how an upper bound on the separation rank is implied by the rank of convolution based
+embedding. The proof uses similar techniques to the ones used in the previous subsection with some modifications due to
+the first convolutional layer.
+Theorem 4. Let ypi,L,dx ,H,r be the scalar function computing the pth entry of an output vector at position i ∈ [N ] of the
+H-headed depth-L width-dx Transformer network defined in eq. 2 and 5 of the main text, where the embedding
+ rank r is
+defined by eq. 4 of the main text. Let re denote the rank of the positional embedding matrix and sep ypi,L,dx ,H,r denote its
+separation rank w.r.t. any partition P ·∪ Q = [M ] that does not split any patch. Then the following holds:
+
+  
+r+re
+r + re
+4
+sep(ypi,L,dx ,H,r ) ≤
+3L + 1
+(11)
+L
+L
+·3
+3
+M
+
+Proof. By the embedding low-rank assumptions, there exists M conv ∈ R N ×r×dinput , M low-rank ∈ Rdx ×r , M pos ∈ RN ×re
+and P low-rank ∈ Rdx ×re such that:
+M
+
+y
+
+0,i
+
+=
+
+N
+X
+
+M
+
+M low-rank Mkconv x N ·(i−1)+k + P low-rank Mipos
+
+(12)
+
+k=1
+
+We can begin by substituting y0,i in eq 8 (for convenience, we denote jC(L)+1 := i):
+
++
+*
+M
+C(L)+1
+da
+N
+N
+X
+X
+X
+X
+Y
+M
+
+
+M low-rank Mkconv x N ·(jc −1)+k + P low-rank Mjpos
+ypi,L,dx ,H,Θ =
+Br(0,h)
+A(c,h)
+rc ,
+1 ,p
+c
+j1 ,...,jC(L) =1 h∈[H][C(L)] r1 ,...,rC(L)+1 =1
+
+c=1
+
+k=1
+
++
+*
+M
+C(L)
+N
+Y
+X
+M
+
+Br(c,h) ,
+M low-rank Mkconv x N ·(jc −1)+k + P low-rank Mjpos 
+
+
+c+1
+
+c=1
+
+c
+
+k=1
+
+And separating between the tokens and the positional embeddings:
+
+da
+N
+X
+X
+X
+Y
+X
+
+=
+
+
+D
+E
+pos
+low-rank
+A(c,h)
+Mj c  
+rc , P
+
+IA ⊆[C(L)+1] j1 ,...,jC(L) =1 h∈[H][C(L)] r1 ,...,rC(L)+1 =1 c∈[C(L)+1]\IA
+|
+IB ⊆[C(L)]
+
+|
+
+{z
+
+Y
+
+D
+
+Br(c,h)
+, P low-rank Mjpos
+c+1
+c
+
+
+E
+
+
+c∈[C(L)]\IB
+
+{z
+
+}
+
+The positional embeddings
+
+}
+
+the indices of tokens
+
+
+
+Br(0,h)
+1 ,p
+
++ 
+
+M
+
+*
+Y
+
+A(c,h)
+rc ,
+
+c∈IA
+
+N
+X
+
+M low-rank Mkconv x
+
+M
+N ·(jc −1)+k
+
+
+
+Br(c,h)
+,
+c+1
+
+c∈IB
+
+k=1
+
++
+
+M
+
+*
+Y
+
+N
+X
+
+M low-rank Mkconv x
+
+M
+N ·(jc −1)+k
+
+{z
+
+|
+
+}
+
+The tokens
+
+Now we can open the inner products, explicitly writing the indices:
+=
+
+M
+
+r
+X
+
+X
+
+re
+X
+
+N
+X
+
+N
+X
+
+X
+
+da
+X
+
+Br(0,h)
+1 ,p
+
+κ1 ,...,κC(L)+1
+σ1 ,...,σC(L)+1
+[C(L)] r1 ,...,rC(L)+1 =1
+IA ⊆[C(L)+1] α1 ,...,αC(L)+1
+=1 µ1 ,...,µC(L) =1 j1 ,...,jC(L) =1 h∈[H]
+β1 ,...,βC(L) =1 η1 ,...,ηC(L)
+IB ⊆[C(L)]
+
+
+
+
+
+
+dx
+X
+
+γ1 ,...,γC(L)+1
+δ1 ,...,δC(L) =1
+
+
+
+
+Y
+
+
+
+pos  
+low-rank
+A(c,h)
+rc ,γc Pγc ,σc Mσc ,jc
+
+c∈[C(L)+1]\IA
+
+c∈[C(L)]\IB
+
+
+
+
+
+
+dx
+X
+
+γ1 ,...,γC(L)+1
+δ1 ,...,δC(L) =1
+
+Y
+c∈IA
+
+
+
+M
+low-rank
+A(c,h)
+Mκconv
+x N ·(jc −1)+κc
+rc ,γc Mγc ,αc
+c
+
+
+Y
+
+!
+αc
+
+
+
+
+(c,h)
+
+Brc+1 ,δc Pδlow-rank
+Mµpos
+c ,µc
+c ,jc
+
+
+
+!
+
+
+Y (c,h)
+
+M
+
+Brc+1 ,δc Mδlow-rank
+Mηconv
+x N ·(jc −1)+ηc
+c ,βc
+c
+βc 
+
+c∈IB
+
+
+
+k=1
+
+Which transformer architecture fits my data? A vocabulary bottleneck in self-attention
+
+And separating between coefficients and embeddings:
+
+=
+
+M
+
+r
+X
+
+X
+
+re
+X
+
+N
+X
+
+N
+X
+
+τIA ,IB ,α1 ,...,µC(L)
+
+σ1 ,...,σC(L)+1
+κ1 ,...,κC(L)+1
+IA ⊆[C(L)+1] α1 ,...,αC(L)+1
+=1 µ1 ,...,µC(L) =1 j1 ,...,jC(L) =1
+β1 ,...,βC(L) =1 η1 ,...,ηC(L)
+IB ⊆[C(L)]
+
+
+
+
+Y
+
+
+Y 
+
+Y
+
+
+
+
+Mσpos
+Mµpos
+c ,jc
+c ,jc
+c∈[C(L)+1]\IA
+c∈[C(L)]\IB
+
+M
+Mκconv
+x N ·(jc −1)+κc
+c
+
+!
+
+
+
+c∈IA
+
+αc
+
+Y 
+
+M
+Mηconv
+x N ·(jc −1)+ηc
+c
+
+c∈IB
+
+!
+
+
+βc
+
+Where the coefficients are equal to:
+
+
+
+da
+X
+
+X
+
+τIA ,IB ,α1 ,...,µC(L) :=
+
+h∈[H][C(L)] r1 ,...,rC(L)+1 =1
+
+
+
+Ar(c,h)
+Mγlow-rank
+c ,γc
+c ,αc
+
+Y
+
+
+(c,h)
+
+Brc+1 ,δc Mδlow-rank
+c ,βc
+
+
+c∈IB
+
+Y
+
+
+
+
+(c,h)
+
+Brc+1 ,δc Pδlow-rank
+c ,µc
+
+
+low-rank  
+A(c,h)
+rc ,γc Pγc ,σc
+
+c∈[C(L)+1]\IA
+
+Y
+
+c∈IA
+
+
+
+
+
+γ1 ,...,γC(L+1)
+δ1 ,...,δC(L) =1
+
+Y
+
+γ1 ,...,γC(L)+1
+δ1 ,...,δC(L) =1
+
+
+
+dx
+X
+
+
+
+
+
+
+
+Br(0,h)
+1 ,p 
+
+!
+
+!
+
+dx
+X
+
+c∈[C(L)]\IB
+
+Now we can group monomials by the powers n1 , . . . , nr , p1 , . . . , pre of each coordinate:
+C(L)+1
+
+C(L)
+
+X
+
+X
+
+=
+
+X
+
+NA a B =0 NA∩B =0
+
+|
+
+X
+
+n1 +···+nr =NA a B +2NA∩B
+
+m1,1 +···+m
+
+M =NA
+
+a
+
+B +2NA∩B
+
+N,
+N
+} p1 +···+pre =2C(L)+1−NA a B −2NA∩B z +···+z
+=2C(L)+1−NA a B −2NA∩B
+N, M
+|
+{z
+} 1,1
+N
+
+
+The powers
+1 mod 2 i = j
+PM
+N
+∀j∈[N ]
+k=1 (mj,k +zj,k )≡
+0 mod 2 i 6= j
+|
+{z
+}
+
+{z
+
+How many jc indices
+are token indices
+
+How many indices
+are equal to each (j,k)∈[N ]×[ M
+N ]
+
+X
+
+X
+
+0≤n1,1,1 ,...,nr,N, M ≤NA a B +2NA∩B
+
+0≤p1,1,1 ,...,pr ,N, M ≤2C(L)+1−NA a B −2NA∩B
+
+N
+
+∀α∈[r]
+
+PN
+
+j=1
+∀(j,k)∈[N ]× M
+N
+
+e
+
+PM
+N
+
+nα,j,k =nα
+Pk=1
+r
+α=1 nα,j,k =mj,k
+
+∀σ∈[re ]
+
+N
+
+PN
+
+j=1
+∀(j,k)∈[N ]× M
+N
+
+PM
+N
+Pk=1
+
+pσ,j,k =pσ
+
+e
+pσ,j,k =zj,k
+[ ] rσ=1
+|
+{z
+} |
+{z
+}
+How to distribute the pixel powers between [N ]×[ M
+How to distribute the pos powers between [N ]×[ M
+N ]
+N ]
+
+
+
+M
+M
+re
+N N
+N N
+r 
+ nα,j,k
+Y
+YY
+Y
+YY
+pσ,j,k
+M
+pos
+
+
+Mkconv x N ·(j−1)+k
+Γz1,1 ,...,zN, M ,p1,1,1 ,...,pr,N, M λNA a B NA∩B ,n1 ,...,nr ,p1 ,...,pre 
+Mσ,j
+
+[ ]
+
+N
+
+N
+
+α
+
+j=1 k=1 α=1
+
+j=1 k=1 σ=1
+
+where
+λNA a B NA∩B ,n1 ,...,nr ,p1 ,...,pre :=
+
+X
+
+M
+
+r
+X
+
+N
+X
+
+α1 ,...,αC(L)+1
+κ1 ,...,κC(L)+1
+IA ⊆[C(L)+1]
+η1 ,...,ηC(L) =1
+β1 ,...,βC(L) =1
+IB ⊆[C(L)]
+a
+M
+a
+|IA IB |=NA B ∀δ∈[r] |{c∈IA |αc =δ }|+|{c∈IB |βc =δ }|=nδ ∀δ∈[ N ] |{c∈IA |κc =δ }|+|{c∈IB |ηc =δ }|=nδ
+|IA ∩IB |=NA∩B
+re
+X
+σ1 ,...,σC(L)+1
+µ1 ,...,µC(L) =1
+∀δ∈[re ] |{c∈[C(L)+1]\IA |σc =δ }|+|{c∈[C(L)]\IB |µc =δ }|=pδ
+
+τIA ,IB ,α1 ,...,µC(L)
+
+Which transformer architecture fits my data? A vocabulary bottleneck in self-attention
+
+and
+
+Γz1,1 ,...,zN, M ,p1,1,1 ,...,pr,N, M := 
+N
+
+N
+
+N
+Y
+
+"
+
+!!
+
+M
+N
+
+zj,1 + . . . + zj, M
+
+j=1
+
+N
+
+·
+
+!!#−1
+
+re
+Y
+
+M
+N
+
+σ=1
+
+pσ,j,1 + . . . + pσ,j, M
+
+Note that the positional powers are actually independent of the indices in
+multiplicative factor that is used in order to cancel out double counting.
+
+
+
+N
+
+M 
+N
+
+, so Γz1,1 ,...,zN, M ,p1,1,1 ,...,pr,N, M is a
+N
+
+N
+
+ 
+For convenience, we will treat (P, Q) as a partition of the Cartesian product [N ] × M
+N (as there is a one-to-one corresponM 
+dence between [N ] × N and [M ]). Now we can divide the powers between P, Q in the following way:
+=
+
+C(L)+1
+
+C(L)
+
+X
+
+X
+
+NA a B =0 NA∩B =0
+
+X
+
+X
+
+n1 +···+nr =NA a B +2NA∩B
+p1 +···+pre =2C(L)+1−NA a B −2NA∩B
+
+mP +mQ =NA a B +2NA∩B
+zP +zQ =2C(L)+1−NA a B −2NA∩B
+
+ 
+
+1 mod 2 ∃k ∈ M (i, k) ∈ j
+n
+∀j∈{P,Q} mj +zj =
+
+0 mod 2 else
+
+|
+X
+
+{z
+
+How to distribute the powers between P and in Q
+
+}
+
+Γz1,1 ,...,zN, M ,p1,1,1 ,...,pr,N, M λNA a B NA∩B ,n1 ,...,nr ,p1 ,...,pre χP χQ
+N
+
+0≤n1,P ,...,nr,Q ,p1,P ,...,pr,Q ≤2C(L)+1
+∀α∈[r]
+nα,P +nα,Q =n
+Pr
+Prαe
+∀T ∈{P,Q}
+σ=1 pσ,T =zT
+α=1 nα,T =mT ∧
+∀σ∈[re ] pσ,P +pσ,Q =pσ
+
+|
+
+{z
+
+How many indices
+are in P and in Q
+
+N
+
+}
+
+Where χP , χQ are functions of P, Q that defined as:
+X
+χT :=
+
+X
+
+(mj,k )(j,k)∈T ∈[mT ]∪{0}
+(zj,k )(j,k)∈T ∈[zT ]∪{0}
+P
+P
+T
+(j,k)∈T zj,k =z
+(j,k)∈T mj,k =mT ∧
+
+
+
+1 mod 2
+PM
+N
+∀j∈{j∈[N ]:∃k∈[ M
+n ] (j,k)∈T }
+k=1 (mj,k +zj,k )≡
+0 mod 2
+
+Y
+(j,k)∈T
+
+i=j
+i 6= j
+
+(nα,j,k )(j,k),α∈T ×[r] ,(pα,j,k )(j,k),α∈T ×[r ] ∈[2C(L)+1]∪{0}
+e
+P
+n
+=nα,T
+∀α∈[r]
+P(j,k)∈T α,j,k
+∀α∈[re ]
+(j,k)∈T pα,j,k =pα,T
+Pre
+Pr
+∀(j,k)∈T
+α=1 pα,j,k =zj,k
+α=1 nα,j,k =mj,k ∧
+
+r 
+Y
+
+M
+Mkconv x N ·(j−1)+k
+
+α=1
+
+ nα,j,k
+
+!
+
+re
+Y
+
+α
+
+!
+pos pσ,j,k
+Mσ,j
+
+σ=1
+
+Thus, since each summand is of separation rank 1 , the separation rank of ypi,L,dx ,H,r is bounded by the number of summands:
+! Y
+!
+C(L)+1
+C(L)
+re 
+r 
+X
+X
+X
+X
+Y
+2
+2
+NA a B =0 NA∩B =0
+
+n1 +···+nr =NA a B +2NA∩B
+p1 +···+pre =2C(L)+1−NA a B −2NA∩B
+
+nα
+pσ
+α=1
+σ=1
+mP +mQ =NA a B +2NA∩B
+|
+{z
+}
+zP +zQ =2C(L)+1−NA a B −2NA∩B
+
+How to distribute the powers between P and in Q
+
+
+
+1 mod 2 ∃k ∈ M (i, k) ∈ j
+n
+∀j∈{P,Q} mj +zj =
+
+0 mod 2 else
+|
+
+{z
+
+How many indices
+are in P and in Q
+
+}
+
+ 
+r 
+ re
+ 
+r + re
+2C (L) + 1
+4
+2C (L) + 1
+≤
++1
++1
+r
+re
+2C (L) + 1
+2C (L) + 1
+|
+{z
+}|
+{z
+}|
+{z
+}
+
+
+ways to divide the powers ways to divide the indices
+between the coordinates
+between P and in Q
+
+How to distribute the powers between P and in Q
+
+Similarly to the vocabulary embedding case from here, the upper bound in theorem 1 of the main text for convolution based
+embedding follows by lemma 3 with an additional assumption that re = 1.
+
+Which transformer architecture fits my data? A vocabulary bottleneck in self-attention
+
+B. Lower bounds on the separation rank
+B.1. Preliminaries
+B.1.1. T ENSORS AND THEIR MATRICIZATION
+We begin by laying out basic concepts in tensor theory required for the upcoming analysis. The core concept of a tensor
+may be thought of as a multi-dimensional array. The order of a tensor is defined to be the number of indexing entries in the
+array, referred to as modes. The dimension of a tensor in a particular mode is defined as the number of values taken by the
+index in that mode. If A is a tensor of order N and dimension Mi in each mode i ∈ [N ], its entries are denoted Ad1 ...dN ,
+where the index in each mode takes values di ∈ [Mi ].
+We will make use of the concept of the matricization of A w.r.t. the balanced partition (P, Q), denoted JAKP,Q ∈
+N/2
+
+N/2
+
+RM ×M , which is essentially the arrangement of the tensor elements as a matrix whose rows correspond to P and
+columns to Q. Suppose A ∈ RM ×···×M is a tensor of order N , and let (P, Q) be a balanced partition of [N ], i.e. P and Q are
+disjoint size N/2 subsets of [N ] whose union gives [N ]. The matricization of A w.r.t. the partition (P, Q), denoted JAKP,Q ,
+PN/2
+is the M N/2 -by-M N/2 matrix holding the entries of A such that Ad1 ...dN is placed in row index 1 + t=1 (dpt − 1)M N/2−t
+PN/2
+and column index 1 + t=1 (dqt − 1)M N/2−t .
+B.1.2. G RID TENSORS PROVIDE LOWER BOUNDS FOR THE SEPARATION RANK
+
+We now present the concept of grid tensors, which are a form of function discretization (?). Essentially, the function is
+evaluated for a set of points on an exponentially large grid in the input space and the outcomes are stored in a tensor.
+Formally, fixing a set of template vectors x(1) , . . . , x(Z) , either in Rdinput for the convolutional embedding method or in [V ]
+for the vocabulary embedding method, the points on the grid are the set {(x(d1 ) , . . . , x(dN ) )}Z
+d1 ,...,dN =1 . Given a function
+y(x1 , . . . , xN ), the set of its values on the grid arranged in the form of a tensor are called the grid tensor induced by y,
+denoted A(y)d1 ,...,dN ≡ y(x1 = x(d1 ) , . . . , xN = x(dN ) ).
+Let T denote the number of raw inputs to the network. In the notation of section 2.1 of the main text, T is either equal to N
+in the case of the vocabulary input embedding or M in the case of the convolution input embedding. The following claim
+from (Levine et al., 2020) establishes a fundamental relation between a function’s separation rank (see section 3 of the main
+text) and the rank of the matrix obtained by the corresponding grid tensor matricization. This relation, which holds for all
+functions, is formulated below for functions realized by the analyzed Transformer network:
+Claim 1. Let ypi,L,dx ,H,r be the scalar function computing the pth entry of an output vector at position i ∈ [N ] of the H
+headed depth-L width-dx Transformer network defined in eq. 5 and either eq 1 or eq 2 of the main text. Let sep ypi,L,dx ,H,r
+denote its separation rank w.r.t. any partition P ∪· Q = [T ]. Then, for any integer Z and any set of template vectors
+x(1) , . . . , x(Z) ∈ Rdx it holds that:
+
+
+sep(P,Q) ypi,L,dx ,H,r ≥ rank JA(ypi,L,dx ,H,r )KP,Q ,
+(13)
+where A(ypi,L,dx ,H,r ) is the grid tensor of ypi,L,dx ,H,r with respect to the above template vectors.
+
+In the next subsection we will show a corollary from (Levine et al., 2020) that uses this claim to prove the lower bound in
+theorem 2 of the main text.
+B.2. Proof of the lower bounds
+In this subsection we prove the lower bound in theorem 2 of the main text. We will use a direct corollary of the proof in
+Levine et al. (2020) regarding composition of the self-attention separation rank. Essentially, though the required form of
+y0,j in corollary below looks complex, Levine et al. (2020) prove that for this form of inputs to the self-attention block, the
+rank of the grid tensor is with probability 1 lower bounded by the multiset term in eq 14 below. The corollary below simply
+states that if the input embedding is able to produce vectors that do not change the analysis in (Levine et al., 2020), their
+bound on the grid tensor rank can be used, and together with claim 1 this implies a lower bound on the separation rank.
+Denote by ypi,L,dx ,H,r the scalar function computing the pth entry of an output vector at position i ∈ [N ] of the H-headed
+depth-L width-dx Transformer network defined in eq. 5 and either eq 1 or eq 2 of the main text, then:
+
+
+Corollary 1. Assume that for any matrix A ∈ R
+
+(r−H)/2
+3L−2
+
+
+×(r−H)/2
+
+with rows that are l2 normalized, there exists a choice
+
+Which transformer architecture fits my data? A vocabulary bottleneck in self-attention
+(1)
+(Z)
+of templateh vectors
+ x ,. . . , xi , as well as an assignment to the embedding layer weights, such that for any sequence
+(r−H)/2
+N
+(ij )j=1 ∈ 2 ·
++ 1 there exists a sequence of T x’s for which the output of the embedding layer is:
+3L−2
+
+∀j ∈ [N ]
+
+
+
+Aij ,φ(α)
+
+
+
+A
+ij −V /2,φ(α− da2−1 )
+(0,j)
+yα
+=
+
+1
+
+
+
+0
+
+ij ≤ V /2 ∧ (α − 1) mod da < da2−1 ∧ φ(α) ≤ (r−H)/2
+V /2 < i ≤ V ∧ da −1 ≤ (α − 1) mod d < d − 1 ∧ φ(α − da −1 ) ≤ (r−H)/2
+j
+a
+a
+2
+2
+
+(α − 1) mod da = da − 1
+Otherwise
+
+where φ(j) ≡ bj−1/da c · (da − 1) + (j − 1 mod da ) + 1 and V := 2
+
+
+
+
+
+(r−H)/2
+
+3L−2
+
+.
+
+Further in the convolutional embedding case assume the partition P ·∪ Q = [T ] does not split any patch. Then for all values
+of the network weights but a set of Lebesgue measure zero, the following holds:
+
+
+(r−H)/2
+i,L,dx ,H,r
+(14)
+sep(yp
+)≥
+3L−2
+Now we will prove that both for the convolutional embedding method and the vocabulary embedding method the assumptionof corollary
+ 1 holds. We will thus prove the lower bound in theorem 2, since the following lemma 4 shows that
+(r−H)/2
+log
+= Ω̃ (L · (min{r, dx } − H)).
+3L−2
+n
+ 
+Lemma 4. nk ≥ 2e(n+k)
+n
+Proof. : by using the inequality
+
+n
+k
+
+
+
+≥
+
+
+n k
+we have
+k
+
+n
+k
+
+
+
+=
+
+n+k−1
+n−1
+
+
+
+≥
+
+
+
+(n+k−1)
+n−1
+
+n−1
+
+B.2.1. C ONVOLUTION BASED EMBEDDING
+We start with the convolutional embedding method. The lemma below shows that the assumption of corollary 1 holds, by
+dividing the desired vector coordinates into chunks of size dinput , and using a convolutional kernel to unify these chunks.
+
+
+(r−H)/2
+3L−2
+
+
+×(r−H)/2
+
+be a matrix with rows that are l2 normalized, then there exists a choice of
+Lemma 5. Let A ∈ R
+template vectors x(1)h, . . 
+., x(Z) , aswell as
+an
+assignment to the convolutional embedding layer weights, such that for any
+i
+(r−H)/2
+N
+sequence (ij )j=1 ∈ 2 ·
++ 1 there exists a sequence of M x’s for which the output of the embedding layer is:
+3L−2
+
+∀j ∈ [N ]
+
+
+
+Aij ,φ(α)
+
+
+
+A
+ij −V /2,φ(α− da2−1 )
+(0,j)
+yα
+=
+
+1
+
+
+
+0
+
+ij ≤ V /2 ∧ (α − 1) mod da < da2−1 ∧ φ(α) ≤ (r−H)/2
+V /2 < i ≤ V ∧ da −1 ≤ (α − 1) mod d < d − 1 ∧ φ(α − da −1 ) ≤ (r−H)/2
+a
+a
+j
+2
+2
+
+(α − 1) mod da = da − 1
+Otherwise
+
+(15)
+where φ(j) ≡ bj−1/da c · (da − 1) + (j − 1 mod da ) + 1 and V := 2
+
+
+
+
+
+(r−H)/2
+
+3L−2
+
+.
+
+conv
+Proof. Denote the convolutional kernel’s width by k := M
+∈ Rk×dx ×dinput , a
+N . We will define a convolutional kernel, W
+positional embedding matrix P ∈ RN ×dx , and a set k template vectors, x(j,1) , . . . , x(j,k) for each j ∈ [N ], such that:
+
+y
+
+(0,j)
+
+=
+
+k
+X
+l=1
+
+!
+Wlconv x(j,l) + Pi
+α
+
+We will assign weights for the convolutional kernel that will ”read” only the non zeros coordinates of eq 15:
+
+Which transformer architecture fits my data? A vocabulary bottleneck in self-attention
+
+
+1
+
+
+
+1
+conv
+Wl,α,λ
+=
+
+1
+
+
+
+0
+
+k · (λ − 1) + l = α ∧ (α − 1) mod da < da2−1 ∧ φ (α) ≤ (r−H)/2
+
+k · (λ − 1) + l = α ∧ da2−1 ≤ (α − 1) mod da < da − 1 ∧ φ α − da2−1 ≤ (r−H)/2
+k · (λ − 1) + l = α ∧ (α − 1) mod da = da − 1
+Otherwise
+
+where ψ (l, λ) ≡ φ (k · (λ − 1) + l). Clearly, the rank of the chosen convolutional kernel is (at most) r and thus satisfy the
+assumption regarding the embedding rank in theorem 2 of the main text. We will set the positional embedding matrix to be:
+P ≡ 0, and the template vectors will be defined as follows:
+
+
+Aij ,ψ(l,λ)
+ij ≤ V /2 ∧ (k · (λ − 1) + l − 1) mod da < da2−1 ∧ ψ (l, λ) ≤ (r−H)/2
+
+
+ da −1  
+
+A
+V /2<ij ≤V ∧ da −1 ≤(k·(λ−1)+l−1) mod da <da −1 ∧ ψ l −
+, λ ≤ (r−H)/2
+2
+(j,l)
+ij −V /2,ψ (l−b da2−1 c,λ)
+2
+∀j ∈ [N ] , l ∈ [k] xλ =
+
+1
+(k · (λ − 1) + l − 1) mod da = da − 1
+
+
+
+0
+Otherwise
+Now, for each j ∈ [N ] , α ∈ [dx ] we have:
+(0,j)
+yα
+=
+
+k
+X
+l=1
+
+!
+Wlconv x(j,l)
+
+=
+
+input
+k d
+X
+X
+
+(j,l)
+
+conv
+Wl,α,λ
+xλ
+
+l=1 λ=1
+
+α
+
+((α−1) mod da < da2−1 ∧φ(α)≤(r−H)/2)∨
+
+x(j,(α−1 mod k)+1)
+da −1
+(1)
+( 2 ≤(α−1) mod da <da −1∧φ(α− da2−1 )≤(r−H)/2)∨
+b α−1
+=
+k c+1
+((α−1) mod da =da −1)
+
+
+0
+Otherwise
+
+Aij ,φ(α)
+α ≤ r ∧ ij ≤ V /2 ∧ (α − 1) mod da < da2−1 ∧ φ (α) ≤ (r−H)/2
+
+
+
+
+
+(2)
+Aij −M/2,φ(α) α ≤ r ∧ V /2 < ij ≤ V ∧ da2−1 ≤ (α − 1) mod da < da − 1 ∧ φ α − da2−1 ≤ (r−H)/2
+=
+
+1
+α ≤ r ∧ (α − 1) mod da = da − 1
+
+
+
+0
+Otherwise
+
+Where (1) due to the fact that there there’s a single combination of l ∈ [k] , λ ∈ [dinput ] that satisfies α = k · (λ − 1) + l (for
+conv
+all other value of l and λ, Wl,α,λ
+= 0), and (2) is since:
+
+α=k·
+
+
+α−1
++ (α − 1
+k
+
+mod k) + 1
+
+B.2.2. VOCABULARY BASED EMBEDDING
+Now we move to the vocabulary embedding method, in this case we will use A to create an assignment for MV ∈ Rdx ×V ,
+since the input is no longer continuous the number of
+is limited to only V N . To overcome this issue we
+unique inputs
+
+(r−H)/2
+will add an additional assumption that either V ≥ 2 ·
++ 1 or N is very large. Importantly, the upper bound for
+3L−2
+the small vocabulary size holds with small V and N , so the bottleneck phenomenon is theoretically established for the
+vocabulary embedding method also in cases that neither of the additional assumptions hold.
+
+
+(r−H)/2
+We start with the V ≥ 2 ·
++ 1 assumption that overcomes the unique inputs issue by enlarging the number of
+3L−2
+unique tokens (while keeping the rank r constraint of MV ).
+
+
+(r−H)/2
+
+
+×(r−H)/2
+(r−H)/2
+3L−2
+Lemma 6. Assume V ≥ 2 ·
++ 1 and let A ∈ R
+be a matrix with rows that are l2 normalized,
+3L−2
+then there exists a choice of template vectors ŵh(1) , 
+.. . , ŵ(Z),as well
+i as an assignment to the vocabulary embedding layer
+(r−H)/2
+N
+weights, such that for any sequence (ij )j=1 ∈ 2 ·
++ 1 there exists a sequence of T ŵ’s for which the output
+3L−2
+
+Which transformer architecture fits my data? A vocabulary bottleneck in self-attention
+
+of the embedding layer is:
+
+
+Aij ,φ(α)
+
+
+
+A
+ij −E/2,φ(α− da2−1 )
+(0,j)
+∀j ∈ [N ] yα
+=
+
+1
+
+
+
+0
+
+ij ≤ E/2 ∧ (α − 1) mod da < da2−1 ∧ φ(α) ≤ (r−H)/2
+E/2 < i ≤ E ∧ da −1 ≤ (α − 1) mod d < d − 1 ∧ φ(α − da −1 ) ≤ (r−H)/2
+j
+a
+a
+2
+2
+
+(α − 1) mod da = da − 1
+Otherwise
+
+
+(r−H)/2
+where φ(j) ≡ bj−1/da c · (da − 1) + (j − 1 mod da ) + 1 and E := 2
+.
+L−2
+3
+
+Proof. Our templates vectors will be: ∀i ∈ [E + 1] wi := i. We will ignore the positional embedding by choosing
+pi := 0 (by the terms of corollary 1 it suffices to find any assignment of the learned weights). Now we can use A to create
+an assignment for MV ∈ Rdx ×V :
+
+
+
+(r−H)/2
+
+A
+i
+≤
+∧ (α − 1) mod da < da2−1
+
+j
+L−2
+i
+,φ(α)
+j
+
+3
+
+
+
+
+
+(r−H)/2
+(r−H)/2
+
+A  (r−H) 
+< ij ≤ 2
+∧ da2−1 ≤ (α − 1) mod da < da − 1
+L−2
+L−2
+/2
+da −1
+3
+3
+i
+−
+,φ
+α−
+(
+)
+j
+(MV )α,i :=
+2
+3L−2
+
+
+
+1
+(α − 1) mod da = da − 1
+
+
+
+0
+Otherwise
+Clearly, the rank of MV ∈ Rdx ×V is (at most) r, since it has at most r non zero rows, and thus satisfy the assumption
+regarding hthe 
+embedding
+
+ ranki in theorem 2 of the main text. Now by eq 1 of the main text, for any given sequence
+(r−H)/2
+N
+(ij )j=1 ∈ 2 ·
++ 1 we get:
+3L−2
+
+(0,j)
+yα
+= MV ŵij α + piαj = (MV )α,ij
+
+Now, we prove a lower bound with V = r for the infinite N limit. Note that while our proof technique requires unpractical
+N values, its usage of N is clearly wasteful, and we conjecture (and empirically demonstrate in section 5) that the upper
+bound in theorem 1 of the main text is tight for N = Ω (r·L/log3 r)2 .
+In this case, the input embedding is unable to produce vectors that do not change the analysis in (Levine et al., 2020), and
+therefore the assumption of corollary 1 does not holds. Instead we will use the first self-attention layer of the network to take
+advantage of the larger N , and apply corollary 2 below to prove a lower bound on the separation rank. This corollary which
+is direct results of the proof in (Levine et al., 2020) and lemma 8, simply states that if the output of the first self-attention
+layer is able to produce vectors that do not change the analysis in (Levine et al., 2020), their bound on the grid tensor rank
+can be used, and together with claim 1 this implies a lower bound on the separation rank.
+d
+Corollary 2. Let d > 0, assume that for any balanced partition of [T ], denoted (P, Q), for any matrix A ∈ N( 3L−2 ) ×d
+with rows that have equal l2 norm, there exists a choice of template vectors x(1) , . . . , x(Z)h
+,
+an assignment
+to the embedding
+i
+d
+layer and the first self-attention layer key and query weights, as well as a mapping πJ :
+→
+(i
+j )j∈J , such that
+3L−2
+h
+i
+d
+for any j1 , j2 ∈
+the output of the first self-attention layer on the sequence defined by πP (j1 ) , πQ (j2 ) is:
+3L−2
+!
+H
+X
+O,1,h
+V,1,h
+(1,j)
+y
+=
+W
+W
+u
+h=1
+
+for
+
+∀α ∈ [dx ]
+
+2
+
+
+
+Aj1 ,φ(α)
+
+
+
+A
+j2 ,φ(α− da2−1 )
+uα =
+
+N
+
+
+
+0
+
+(α − 1) mod da < da2−1 ∧ φ(α) ≤ d
+da −1
+≤ (α − 1) mod da < da − 1 ∧ φ(α − da2−1 ) ≤ d
+2
+
+(α − 1) mod da = da − 1
+Otherwise
+
+Since for N that is larger than this bound, the limitation of V N unique vectors does not constitutes a bottleneck anymore.
+
+Which transformer architecture fits my data? A vocabulary bottleneck in self-attention
+
+where φ(j) ≡ bj−1/da c · (da − 1) + (j − 1 mod da ) + 1.
+Then for all values of the network weights but a set of Lebesgue measure zero, the following holds:
+
+
+d
+i,L,dx ,H,r
+sep(yp
+)≥
+3L−2
+
+(16)
+
+The lemma below shows that the assumption of corollary 2 holds for d := (r−1−H)/23 , by choosing an assignment to the
+first self-attention layer that utilize the large N for summing it’s inputs embedding, and use π to construct sequences that
+repeat the one-hot embedding vectors amount of times that depends on A.
+
+
+(r−1−H)/2
+3L−2
+
+
+×(r−1−H)/2
+
+Lemma 7. Assume V ≥ r and let A ∈ N
+be a matrix with rows that have equal l2 norm, then there
+(1)
+(Z)
+exists a choice of template vectors ŵ , . . . , ŵ , large enough N , an assignment
+vocabulary
+embedding layer and
+h to the 
+i
+(r−1−H)/2
+the first self-attention layer key and query weights, as well as a mapping πJ :
+→
+(i
+)
+j j∈J , such that for any
+3L−2
+h
+i
+(r−1−H)/2
+j1 , j2 ∈
+the output of the first self-attention layer on the sequence defined by πP (j1 ) , πQ (j2 ) is:
+3L−2
+y
+
+(1,j)
+
+=
+
+H
+X
+
+!
+W
+
+O,1,h
+
+W
+
+V,1,h
+
+u
+
+h=1
+
+for
+
+∀α ∈ [dx ]
+
+
+
+Aj1 ,φ(α)
+
+
+
+A
+j2 ,φ(α− da2−1 )
+uα =
+
+N
+
+
+
+0
+
+(α − 1) mod da < da2−1 ∧ φ(α) ≤ (r−1−H)/2
+da −1
+≤ (α − 1) mod da < da − 1 ∧ φ(α − da2−1 ) ≤ (r−1−H)/2
+2
+
+(α − 1) mod da = da − 1
+Otherwise
+
+where φ(j) ≡ bj−1/da c · (da − 1) + (j − 1 mod da ) + 1.
+Proof. Our templates vectors will be: ∀i ∈ [r] wi := i. We will ignore the positional embedding by choosing pi := 0 (by
+the terms of corollary 2 it suffices to find any assignment of the learned weights).
+To implement summation of the inputs embedding in the first self-attention layer we will follow (Levine et al., 2020) and set
+the inputs embedding matrix and the first layer self-attention key and query weights to:
+
+
+1 (α − 1) mod da = da − 1
+(MV )α,i = 1 1 < i ≤ r − H ∧ φ(α) = i − 1
+
+
+0 Otherwise
+K,1,h
+Q,1,h
+Wi,j
+= Wi,j
+= 1i=1∧j=da
+
+Clearly, the rank of MV ∈ Rdx ×V is (at most) r, since it has less than r non zero rows, and thus satisfy the assumption
+regarding the embedding rank in theorem 2 of the main text. This assignment implements summation of the inputs
+embedding in the first self-attention layer since:
+y(1,i) (ŵ(d1 ) , . . . , ŵ(dN ) )α =
+
+N
+X H
+XD
+
+E
+W Q,1,h MV ŵ(di ) , W K,1,h MV ŵ(dj ) W O,1,h W V,1,h MV ŵ(dj )
+
+(17)
+
+j=1 h=1
+=1
+
+=1
+
+N X
+H z
+}| { z }| {
+X
+=
+(MV )da ,di · (MV )da ,dj W O,1,h W V,1,h MV ŵ(dj )
+1
+
+(18)
+
+j=1 h=1
+
+2
+
+=
+
+H
+X
+h=1
+
+3
+
+
+! N
+X
+W O,1,h W V,1,h 
+MV ŵ(dj ) 
+j=1
+
+For simplicity we assume that r − H is odd i.e. d ∈ N, otherwise we can use bdc.
+
+(19)
+
+Which transformer architecture fits my data? A vocabulary bottleneck in self-attention
+
+where (1) is because W Q,1,h = W K,1,h
+h are matrices
+i that are zero everywhere except for entry (1, da ), and (2) because of
+linearity. Therefore, for any j1 , j2 ∈
+
+(r−1−H)/2
+
+the output of the first self-attention layer on the sequence defined by
+
+3L−2
+
+πP (j1 ) , πQ (j2 ) is:
+
+y
+
+(1,j)
+
+=
+
+H
+X
+
+W
+
+O,1,h
+
+W
+
+V,1,h
+
+! N/2
+X
+
+MV ŵ(πP (j1 )t ) + MV ŵ(πQ (j2 )t )
+
+(20)
+
+t=1
+
+h=1
+
+|
+N/2
+
+
+
+{z
+
+=:u
+
+}
+
+N/2
+
+where (pt )t=1 ∈ P ,(qt )t=1 ∈ Q is some ordering of P and Q.
+Denote by E := maxj,α (Aj,α ) the maximum entry of A and let N ≥ E · (r − 1 − H). Conceptually the mappings πP , πQ
+will divide P, Q into (r−1−H)/2 length E non-overlapping segments, where the α‘th segment will repeat ŵ(α+1) Aj,α
+times and fill the rest with the ”zero” template vector ŵ(1) . Thus after the first self-attention layer summation we will get
+the relevant A’s rows.
+Formally, we define the mappings πP , πQ as:
+
+∀j ∈
+
+
+, t ∈ [N/2]
+
+3L−2
+
+
+∀j ∈
+
+(r−1−H)/2
+
+(r−1−H)/2
+
+3L−2
+
+
+, t ∈ [N/2]
+
+(
+bt/E c + 2 (t − 1) mod E < Aj,bt/Ec+1
+(πP (j))pt =
+1
+Otherwise
+(
+bt/E c + 2 + (r−1−H)/2 (t − 1) mod E < Aj,bt/Ec+1
+(πQ (j))qt =
+1
+Otherwise
+
+(21)
+
+(22)
+
+Finally, substituting πP , πQ and MV in eq 20 give the desired u:
+
+∀α ∈ [dx ]
+
+
+
+Aj1 ,φ(α)
+
+
+
+A
+j2 ,φ(α− da2−1 )
+uα =
+
+N
+
+
+
+0
+
+(α − 1) mod da < da2−1 ∧ φ(α) ≤ (r−1−H)/2
+da −1
+≤ (α − 1) mod da < da − 1 ∧ φ(α − da2−1 ) ≤ (r−1−H)/2
+2
+
+(α − 1) mod da = da − 1
+Otherwise
+
+B.3. Technical lemmas
+d
+The lemma below prove the existence of matrix A ∈ N( λ ) ×d with constant l2 row norms, such that the operation of taking
+the rank d matrix AA> to the Hadamard power of λ would result in a fully ranked matrix. Together with corollary 2, this
+lemma is used in lemma 7 to prove theorem 2 of the main text for the vocabulary based embedding when assuming large N .
+Note that above lemma is an extension of a direct corollary of the proof in Levine et al. (2020) regarding composition of the
+self-attention separation rank.
+d
+Lemma 8. For any d, λ ∈ N there exist A ∈ N( λ ) ×d with constant l2 rows norm c ∈ N such that:
+
+rank
+
+
+
+AA>
+
+ 
+d
+λ
+
+(23)
+
+a(k) ⊗ b(k)
+
+(24)
+
+ λ
+
+=
+
+Proof. We will use the fact that
+AA
+
+>
+
+ λ
+
+=
+
+d
+(X
+λ)
+
+k=1
+
+( λd )
+( λd )
+is of full rank for {a(k) }k=1
+and {b(k) }k=1
+which are two sets of linearly independent vectors.
+
+Which transformer architecture fits my data? A vocabulary bottleneck in self-attention
+
+ 
+ λ
+For α, β ∈ [ λd ], observing an entry of AA>
+:
+
+
+AA
+
+>
+
+ λ
+
+=
+αβ
+
+X
+k1 +···+kd =λ
+
+
+
+λ
+k1 , . . . , k d
+
+d
+X
+
+λ
+AA> αβ =
+
+!λ
+vr(α) vr(β)
+
+=
+
+(25)
+
+r=1
+
+ "Y
+d 
+
+vr(α)
+
+r=1
+
+kr
+
+#" d
+Y
+
+vr(β)
+
+kr
+
+#
+(26)
+
+r=1
+(α)
+
+(β)
+
+where the first equality follows from the definition of the Hadamard power, in the section we denoted vr , vr
+entries in rows α and β of A, and in the second line we expanded the power with the multinomial identity.
+
+as the rth
+
+( λd ) ×d
+Identifying the form of eq. (26) with the schematic form
+ of
+ eq. (24), it remains to find a specific matrix A ∈ N
+with constant l2 row norms c ∈ N for which the size λd set a(k1 ,...,kd ) k1 +···+k =λ is linearly independent, where
+d
+Qd  (α) kr
+(k1 ,...,kd )
+aα
+= r=1 vr
+.
+d
+
+Levine et al. (2020) proved there exists such B ∈ R( λ ) ×d with ∀α, β [B]α,β > 0. Therefore, it is enough to prove that we
+
+can approximate B with non-negative rational4 matrix with normalized rows, while keeping the set a(k1 ,...,kd ) k1 +···+k =λ
+d
+linearly independent.
+
+To prove this we will arrange the set as the columns of the matrix C, than a(k1 ,...,kd ) k1 +···+k =λ is linearly independent
+d
+if and only if C’s determinant is not zero. Now, C’s determinant is polynomial in B entries and therefore from continuity
+arguments non-zero at neighborhood of B. Finally, this neighborhood contains row normalized rational matrix, since the
+unit sphere has a dense set of points with rational coordinates (?).
+
+C. Experimental details
+We conducted the network training described in section 5 of the main text with AdamW optimizer with β1 = 0.9, β2 = 0.999
+and weight decay of 0.01 for 1M steps and a batch size of 512 sequences of 128 tokens. All experiments used a learning
+rate schedule with a 12000 step linear warm-up into 1.6 · 10−3 followed by a cosine decay to zero and dropout rate of 0.1.
+In order to increase width without changing other architectural parameters, for all the experiments except of section 5.3 of
+the main text we kept the number of heads per layer constant at 2 (experimental evidence indicates that many heads per
+layer are not crucial (??), as does (Levine et al., 2020) theoretical analysis which shows that the number of heads per layer
+affects the separation rank logarithmically).
+To verify that our training recipe works, and the model differences are mainly due to expressiveness rather than optimization
+issues, we constructed a held out test-set of 100 documents from OpenWebText and compare ourselves to GPT-2 (Radford
+et al., 2019) published models. Table 1 shows our models are on par with the GPT-2 models. Note that our models use
+shorter context of 128 and that GPT-2 might have trained on our test set, which might explain it’s superior perplexity.
+Nevertheless, this results shows that our training recipe is competitive, and that the model comparisons in the paper are
+indeed meaningful.
+
+M ODEL S IZE
+117M
+345M
+378M
+
+GPT-2 P ERPLEXITY
+
+O UR P ERPLEXITY
+
+21.11
+16.03
+-
+
+22.78
+17.95
+
+Table 1. OpenWebText test set perplexity where total number of tokens (98538 tokens) is according to gpt-2 standard vocabulary, and
+evaluation done with stride 1 i.e.for each token predication, the model use full context of the previous N tokens.
+4
+
+Given such non-negative rational matrix with normalized rows, we can multiply it by the common denominator and get the required
+d
+A ∈ N( λ ) ×d with constant l2 rows norm.
+
+Which transformer architecture fits my data? A vocabulary bottleneck in self-attention
+
+C.1. Rank bottleneck degrades performance
+We conducted the network training described in subsection 5.1 of the main text width depth L = 12 models. The baselines
+widths are: 576, 592, 640, 668, 670, 672, 674, 676, 678, 680, 688. For the low-rank models we factorize the tokens and
+positional embedding into two matrices of dimensions dx × r, r × V , as described in the main text. The width in all of this
+model was set to 680 and the r’s were: 16, 32, 64, 96, 128, 256, 344, 400, 456, 512, 600, 680, 880, 1080. Table 2 show the
+estimated the standard deviation of the test loss of this experiment by repeating the training 5 times. For r ∈ {16, 32, 64} we
+also trained variant with full-rank positional embedding and achieve losses that are within 2-std of the factorized positional
+embedding ones.
+Table 2. The standard deviation of the test loss for several experiments of subsection 5.1 in the main text, when repeating the training and
+evaluation experiment 5 times per point.
+dx
+
+r
+
+STD
+
+680
+576
+680
+
+680
+576
+128
+
+8 · 10−4
+1.5 · 10−3
+2.1 · 10−3
+
+C.2. Vocabulary affects the depth-to-width interplay
+We tokenized the training and test corpus the with the GPT-2 (Radford et al., 2019) vocabulary, and additional 3 BPE
+vocabularies of sizes V = 257, 500, 2000 trained on our training corpus using to huggingface tokenizers5 library.
+We conducted the network training described in section 5.2 of the main text width depth L ∈ {24, 48} models with width
+detailed in table 3.
+Table 3. The widths dx of the different trained networks.
+V
+
+L
+
+257
+257
+500
+500
+2000
+2000
+2000
+2000
+50257
+50257
+
+24
+48
+24
+48
+24
+48
+24
+48
+24
+48
+
+r
+
+WIDTHS
+
+500
+500
+
+144, 160, 168, 184, 192, 200, 224, 248, 264, 280, 336, 408, 480
+104, 112, 120, 128, 136, 142, 144, 160, 176, 184, 200, 240, 288, 336
+280, 336, 360, 384, 408, 424, 440, 480, 504, 528, 544, 576, 600
+200, 240, 272, 288, 296, 312, 336, 352, 376, 384, 408, 424
+280, 336, 408, 448, 480, 504, 528, 544, 576, 600, 628
+200, 240, 288, 320, 336, 352, 376, 384, 408, 424, 440
+200, 224, 248, 280, 336, 408, 480, 544, 704, 744, 792, 848, 1064
+144, 160, 176, 200, 240, 288, 336, 384, 496, 528, 560, 600, 752
+408, 480, 544, 592, 656, 704, 744, 792, 848, 1064
+336, 384, 432, 480, 512, 544, 576, 616, 768
+
+Table 4. The standard deviation of the test loss for several experiments of subsection 5.2 in the main text, when repeating the training and
+evaluation experiment 5 times per point.
+V
+
+L
+
+dx
+
+257
+257
+500
+2000
+50257
+
+24
+48
+24
+24
+48
+
+264
+184
+504
+528
+480
+
+r
+
+500
+
+STD
+
+5.1 · 10−4
+6.8 · 10−4
+1.7 · 10−3
+1.5 · 10−3
+3.1 · 10−3
+
+Beyond the experiments described in subsection 5.2 of the main text, we conduct additional experiment to verify that
+when the vocabulary size exceed the network width and does not constitutes a bottleneck, it has negligible effect on the
+“depth-efficiency” point.
+5
+
+https://huggingface.co/docs/tokenizers/python/latest/
+
+V = 50257 Test Loss
+
+Which transformer architecture fits my data? A vocabulary bottleneck in self-attention
+
+V = 2000 Test Loss
+
+Vocabulary Size = 2000
+
+3.4
+
+2.4
+shallow width = 704
+
+2.2
+
+(a)
+
+0
+
+Vocabulary Size = 50257
+
+3.2
+
+L = 24
+L = 48
+
+1
+
+shallow width = 704
+
+2
+3
+Network Size
+
+×10
+
+4
+
+8
+
+(b)
+
+0
+
+L = 24
+L = 48
+
+1
+
+2
+3
+Network Size
+
+×10
+
+4
+
+8
+
+Figure 5. Unlike figure 1 of the main text, when the vocabulary size exceed the network width and does not constitutes a bottleneck, the
+vocabulary size has negligible effect on the “depth-efficiency” point . Note that the “depth-efficiency” point of V = 50257 occur at larger
+network size since when V grows the embedding matrix size become non negligible and correspond to 20% of the network parameters.
+Nevertheless, the shallow network width at the “depth-efficiency” point is very similar to the V = 2000 case.
+
+Figure 5 shows that when repeating subsection 5.2 experiment with GPT-2 (Radford et al., 2019) vocabulary that is ∼ 25
+times larger, the “depth-efficiency” point are very similar to the V = 2000 case. This is directly in line with the vocabulary
+bottleneck prediction since the largest network width in this experiment is 1064, and clearly the V = 2000 vocabulary does
+not constitutes a width bottleneck.
+C.3. Width bottlenecks the attention dimension
+Unlike the rest of the experiments in this paper, the experiments described in subsection 5.3 of the main text done with larger
+amount of heads, mostly H = 12 to avoid low-rank Key, Query, Value and Output matrices when increasing the H·da/dx
+ratio. Since the and the optimal depth per network might vary when changing H·da/dx ratio we choose for each ratio the best
+depth in {12, 18, 24}. Table 5 give the exact details of the networks that appear in figure 4 of the main text. Figure 6 shows
+that the performance difference between values of the bottleneck ratio is larger than the variation between different depths
+per bottleneck ratio.
+Table 5. Details of all architecture for each H·da/dx ratio in figure 6, the bold depth are the ones showed in figure 4 of the main text.
+H·da/d
+
+L
+
+H
+
+WIDTHS
+
+1
+1
+2
+2
+2
+4
+4
+4
+8
+8
+8
+16
+
+18
+24
+12
+18
+24
+12
+18
+24
+12
+18
+24
+12
+
+12
+12
+12
+18
+24
+12
+12
+12
+12
+12
+12
+24
+
+360, 384, 420, 456
+420, 456, 480
+408, 480
+396
+336
+288, 336
+240, 276
+204, 240
+204, 240
+168, 192
+144, 168
+144, 168
+
+x
+
+C.4. Low-rank positional embedding
+In this subsection, we show that a low rank positional embedding matrix has a negligible effect on the model loss, when
+compared with the effect of decreasing the vocabulary rank. This justifies both the practical use of rank-1 positional
+
+Which transformer architecture fits my data? A vocabulary bottleneck in self-attention
+
+2.55
+±2 Std
+
+T5-11B
+
+Test Loss
+
+2.50
+T5-3B
+2.45
+
+2.40
+
+2.35
+40%
+
+H · da = dx
+H · da = 2 · dx
+H · da = 4 · dx
+H · da = 8 · dx
+H · da = 16 · dx
+
+50%
+
+60%
+
+70%
+80%
+Network Size
+
+90%
+
+100%
+
+Figure 6. The performance difference between values of the bottleneck ratio is larger than the variation between different depths per
+bottleneck ratio. The lines are the points of figure 4 in the main text, and the circles are another depths detailed in table 5.
+
+embedding matrices in leading models such as T5 (Raffel et al., 2020), and the assumption in theorems 3 and 4.
+We trained depth L = 12 width dx = 512 networks with vocabulary size V = 2000, sequences of 512 tokens and positional
+embedding ranks of {1, 2, 4, 8, 16, 32, 64, 128, 256, 512}, In addition, we compared to baseline networks of vocabulary
+ranks6 {2, 4, 8, 16, 32, 64, 128, 256, 512} with full-rank positional embedding.
+
+Positional rank
+Vocabulary rank
+±2 Std
+±2 Std
+
+2.42
+
+Test Loss
+
+2.40
+2.38
+2.36
+2.34
+2.32
+100
+
+101
+
+Rank
+
+102
+
+Figure 7. Low-rank positional embedding as assumed in theorem 3 when compared to low-rank due to vocabulary size has negligible
+effect on the model. For example even positional rank of 16 perform on par with full positional embedding.
+
+Figure 7 shows that when decreasing the positional embedding rank down to 16, performance is on par with full-rank
+positional embedding (within 2 std). Moreover, even the extreme low-rank positional embedding of rank-1 reaches a loss
+of much higher vocabulary rank (between 64 and 128), thus justifying the assumption in theorems 3 and 4. Note that we
+have shown in section 5.1 of the main text that the practical effect of the predicted vocabulary bottlenecking phenomenon is
+comparable to a substantial reduction in model size.
+6
+We did not compare to rank 1 vocabulary network, since we observed dramatic performance degradation in this case that are probably
+due to unrelated bottleneck.
+
+

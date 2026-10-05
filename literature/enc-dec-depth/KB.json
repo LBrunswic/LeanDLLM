@@ -1,0 +1,12 @@
+{
+  "topic": "Encoder vs decoder depth allocation in encoder-decoder transformers, by task",
+  "questions": [
+    "Q1: For which task types does a shallow-encoder/deep-decoder, deep-encoder/shallow-decoder, or balanced split win at matched parameters or compute, and by how much?",
+    "Q2: When the input is many independently encoded passages or slots and the output is short (fusion-in-decoder, retrieval-augmented, multi-document), where should capacity go, and what does decoder cross-attention cost?",
+    "Q3: For code generation, math or multi-step reasoning and theorem proving, does depth in the generating stack matter more than encoder depth or than width, especially at small scale (roughly 40-100M parameters)?",
+    "Q4: In encoder-decoder discrete or masked diffusion language models, which encoder/decoder splits have been tested, on which tasks, with what result?"
+  ],
+  "created": "2026-10-05",
+  "inclusion": "Empirical comparisons that vary encoder vs decoder depth/size (or encoder-decoder vs decoder-only at matched budget) and report task metrics; theory or controlled studies on depth vs reasoning/composition; encoder-decoder diffusion LMs",
+  "exclusion": "Papers that only use an encoder-decoder without varying the split; pure vision unless the split is studied with a generation task; efficiency-only papers without quality measurements"
+}

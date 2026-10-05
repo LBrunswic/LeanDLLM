@@ -1,0 +1,1391 @@
+E2S2: Encoding-Enhanced Sequence-to-Sequence Pretraining for
+Language Understanding and Generation
+Qihuang Zhong1,4∗, Liang Ding2,5 , Juhua Liu3,4 , Bo Du1,4 , Dacheng Tao2,5
+1
+School of Computer Science, Wuhan University 2 JD Explore Academy
+3
+Research Center for Graphic Communication, Printing and Packaging, Wuhan University
+4
+Institute of Artificial Intelligence, Wuhan University 5 The University of Sydney
+zhongqihuang@whu.edu.cn, dingliang1@jd.com
+Abstract
+
+arXiv:2205.14912v1 [cs.CL] 30 May 2022
+
+Sequence-to-sequence (seq2seq) learning has
+become a popular trend for pretraining language models, due to its succinct and universal framework. However, the prior seq2seq
+pretraining models generally focus on reconstructive objectives on the decoder side and neglect the effect of encoder-side supervisions,
+which may lead to sub-optimal performance.
+To this end, we propose an encoding-enhanced
+seq2seq pretraining strategy, namely E2S2,
+which improves the seq2seq models via integrating more efficient self-supervised information into the encoders. Specifically, E2S2 contains two self-supervised objectives upon the
+encoder, which are from two perspectives: 1)
+denoising the corrupted sentence (denoising
+objective); 2) learning robust sentence representations (contrastive objective). With these
+two objectives, the encoder can effectively distinguish the noise tokens and capture more syntactic and semantic knowledge, thus strengthening the ability of seq2seq model to comprehend the input sentence and conditionally
+generate the target. We conduct extensive
+experiments spanning language understanding
+and generation tasks upon the state-of-the-art
+seq2seq pretrained language model BART. We
+show that E2S2 can consistently boost the performance, including 1.0% averaged gain on
+GLUE benchmark and 1.75% F0.5 score improvement on CoNLL2014 dataset, validating
+the effectiveness and robustness of our E2S21 .
+
+1
+
+Introduction
+
+Sequence-to-sequence (seq2seq) pretraining (Ramachandran et al., 2017) is widely used in the
+community of natural language processing and
+has achieved remarkable success in numerous
+downstream tasks of both language understanding and generation, such as machine translation
+∗
+Work was done when Qihuang was interning at JD
+Explore Academy.
+1
+The code and pretrained models will be released upon
+acceptance.
+
+(Liu et al., 2020; Song et al., 2019), summarization (Wang et al., 2019), grammatical error correction (Zhou et al., 2021) and other discriminative
+tasks (Lewis et al., 2020; Raffel et al., 2020). The
+large-scale seq2seq pretrained language models are
+basically trained with denoising auto-encoding selfsupervisions. Concretely, the encoder receives the
+perturbed input with different token- and sentencelevel noising functions (Song et al., 2019; Raffel
+et al., 2020; Lewis et al., 2020), e.g. text infilling, token deletion, token masking, and sentence
+permutation. Then the decoder reconstructs the
+perturbed text. Although the remarkable success
+of seq2seq pretraining has been witnessed, we find
+that most current seq2seq models tend to achieve
+sub-optimal performance on downstream language
+understanding tasks2 . We argue that the shortcomings of seq2seq models come from neglecting the
+impact of self-supervised information in the encoder side, as most seq2seq model are trained via
+optimizing a reconstruction loss on top of the decoder, i.e. minimizing the cross-entropy between
+the output of decoder and the ground truth.
+In response to this problem, we propose an
+encoding-enhanced seq2seq pertaining strategy, denoted as E2S2, to provide richer supervision for the
+seq2seq models via integrating two self-supervised
+objectives on the encoder. Specifically, we introduce the self-supervised information from two perspectives: 1) denoising the corrupted sentence; 2)
+learning better sentence representations. Firstly,
+we corrupt the input text with various noising
+functions and feed the corrupted text into the encoder of seq2seq model. Inspired by ELECTRA
+(Clark et al., 2019), we design a denoising selfsupervised objective that enables the encoder to
+2
+An obvious evidence is that the top ranked systems of the
+General Language Understanding Evaluation (GLUE) leaderboard, which is widely used to evaluate the performance of
+pretrained language models on language understanding, are
+almost masked language models, i.e. BERT (Devlin et al.,
+2019) and its variants (Liu et al., 2019b; He et al., 2020)
+
+efficiently distinguish the corrupted tokens. By
+doing so, E2S2 could boost the performance of
+seq2seq models on several tasks, especially those
+require abilities of noise detection and correction,
+e.g. CoLA (Warstadt et al., 2019) and grammatical
+error correction (Ng et al., 2014). On the other
+hand, we further present a contrastive objective to
+improve the sentence representations learned by
+the encoder. In practice, the same original sentence
+with different noising functions are fed into the
+seq2seq model twice and we respectively obtain
+the sentence representations via performing basic
+pooling operation on the hidden representations.
+Then, a contrastive objective is used to encourage
+the encoder to generate the similar sentence representations. Furthermore, since it is suboptimal to
+derive sentence representations from the output of
+encoder based on basic pooling operations (Montero et al., 2021), we follow Jiang et al. (2022a) to
+employ a simple but effective prompt-based sentence construction approach to obtain better sentence representation. More specifically, we first
+design a prompt template and infill the input slot
+with the perturbed sentence, and then use the output
+slot embedding on the side of encoder as the sentence representations. In the end, the encoder can
+learn better sentence representations with our carefully designed richer supervision, thus facilitating
+the decoder to reconstruct the sequence accurately.
+
+spectively. These results demonstrate the effectiveness and universality of our E2S2. Additionally,
+in-depth discussions in Sec. 3.6 prove that E2S2 is
+robust to the hyper-parameters and indeed enables
+the encoder learn better linguistic representations.
+Contributions The main contributions are:
+• We present an encoding-enhanced learning
+strategy to recast the vanilla seq2seq pretraining scheme via integrating more selfsupervised information on the side of encoder,
+namely E2S2. To the best of our knowledge,
+this is one of the earliest works that focus on
+the self-supervised learning on the encoder
+side in seq2seq pretraining scenario.
+• E2S2 design two self-supervised pretraining
+objectives from two meaningful perspectives,
+i.e. denoising the perturbed text and learning better sentence representations, which are
+easy-to-implement and model-agnostic.
+• We empirically validate the effectiveness of
+E2S2 with extensive experiments upon both
+language understanding and generation tasks.
+Quantitative analysis and in-depth discussion
+are also presented to provide some insight into
+where the improvements come from.
+
+2
+To validate the effectiveness and generalizability of our E2S2 strategy, we conduct extensive experiments on several downstream tasks, including
+both language understanding (discriminative tasks,
+i.e. GLUE benchmark (Wang et al., 2018)) and
+language generation (text summarization and grammatical error correction tasks) upon the competitive
+seq2seq pretrained language model BART (Lewis
+et al., 2020). Experiments show that E2S2 consistently outperforms the vanilla seq2seq pretraining schemes. With the help of E2S2, BART can
+outperform the other powerful counterparts with
+the comparable model size. To be more specific,
+for GLUE benchmark, E2S2 achieves 1.0% averaged performance improvement, especially 2.3%
+improvement on the CoLA task that is highly related to the grammatical error detection. In addition
+to the positive effect on language understanding
+tasks, we also observe the consistent improvements
+on the generative tasks. As for grammatical error
+correction and summarization tasks, we achieve
++1.75% F0.5 score and +0.27 Rouge-L gains, re-
+
+Methodology
+
+In this section, we firstly present the background.
+Then, we describe our E2S2 strategy in detail.
+2.1
+
+Background
+
+Sequence-to-Sequence Learning Suppose we
+have a source sentence x, the goal of sequenceto-sequence (seq2seq) learning is to train a seq2seq
+model that can generate its corresponding target
+sentence y (Sutskever et al., 2014; Liu et al., 2021b).
+In particular, a seq2seq model consists of an encoder enc and an decoder dec. The sentence x is
+first fed into the encoder enc to obtain the hidden
+representations h, i.e. h = enc(x). Then, the representations h is sequentially fed into the decoder
+to generate the output auto-regressively. Lastly, we
+can optimize the seq2seq model via maximizing
+the training objective, which is generally the loglikelihood of the source-target pairs {x, y}. In practice, after assuming the parameters of the encoder
+and full model (the combination of the encoder and
+the decoder) as θenc and θall respectively, we can
+
+formulate the training objective as:
+Lnll (θall ) = argmaxθ logP (y|x; θall )
+
+(1)
+
+Contrastive Learning Contrastive learning
+aims to obtain the effective representations via
+mapping similar input sentences to nearby points
+in the output representation space, while mapping
+dissimilar input sentences to distant points (Chen
+et al., 2020; Wang et al., 2022). Mathematically,
+D
+given a set of paired samples {(xi , x+
+i )}i ,
+where (xi , x+
+i ) is a pair of semantically similar
+samples and D is the number of pairs, we can
+obtain the corresponding hidden representations
+{(hi , h+
+i )}Di , where hi = enc(xi ) in the seq2seq
+models. Notably, for ease of illustration, we follow
+the study (Chen et al., 2017; Henderson et al.,
+2017) and assume the samples from different
+pairs are negatives, i.e. (xi , xj ), (xi , x+
+j ) and
++
+(x+
+,
+x
+)
+are
+negative
+pairs,
+where
+i
+is
+not
+equal
+i
+j
+to j. For a mini-batch of n pairs samples, the
+training objective for contrastive learning can be
+formulated as follows:
+Lcl = −
+
+n
+X
+i
+
++
+
+log P
+
+esim(hi ,hi )/τ
+
+n
+sim(hi ,h+
+j )/τ
+j=1 e
+
+(2)
+
+where sim(·) denotes the cosine similarity function, τ is the temperature factor.
+Prompt-based Learning Prompt-based learning
+attempts to integrate extra information (carefully
+designed instruction words) for the model to condition on during its generation of target output
+(Lester et al., 2021). In other words, the promptbased learning can bridge the gap between the pretraining objectives and downstream tasks with the
+help of a textual prompt. Such simple prompt has
+been shown to obtain better sentence representations (Jiang et al., 2022b).
+Specifically, one critical question in promptbased learning is how to design the prompt template. In the majority of prior works (Brown et al.,
+2020; Schick and Schütze, 2020, 2021a,b), the
+prompt is created based on human introspection
+and is normally a hard template, which is a textual string that has two main slots: one is the input
+slot [X] for input x and the other is the representation slot [Z] for x representation. Taking the
+sentiment analysis task as an example, given a sentence x=”The food is delicious.” and a prompt ”[X]
+Overall, it is [Z].”, we first fill slot [X] with the
+
+input x and then obtain the corresponding representations of x, which can be further used to predict
+the target polarity.
+2.2
+
+Encoding-Enhanced Seq2Seq Pretraining
+
+As stated in Sec. 1, we proposed an encodingenhanced strategy to improve the vanilla seq2seq
+pretrained models. To have a close look, we show
+a schematic comparison of our E2S2 with the original seq2seq pretraining scheme in Fig. 1. In particular, the major difference between E2S2 and other
+schemes is the adding of several self-supervisions
+on the encoder side. More specifically, the introduced self-supervisions work from two aspects,
+i.e. denoising the perturbed text (denoising objective) and learning better sentence embeddings
+(contrastive objective). Taking the representative
+seq2seq model BART as an example, we introduce
+the processes of both perspectives as follows:
+Denoising the Perturbed Text Following previous works (Lewis et al., 2020; Luo et al., 2021;
+Yamaguchi et al., 2021), we firstly corrupt the input sentence x with arbitrary noising functions. In
+addition to the token infilling3 that is the main effective noising function introduced in the original
+BART (Lewis et al., 2020), we introduce two extra
+simple noising alternatives, i.e. Shuffle and Random. Notably, Shuffle refers to randomly selecting
+some trigrams from unmasked tokens and shuffling the three words within each of trigrmas, and
+Random refers to randomly replacing tokens with
+out-of-sequence tokens from the vocabulary.
+After corrupting the sentence, we feed the corrupted sentence (denoted as x̃∗ ) into the encoder
+and obtain the hidden representations h̃∗ . Then,
+motivated by the success of ELECTRA (Clark
+et al., 2019), we employ a separate softmax classifier to distinguish whether each token of x is
+shuffled or replaced, instead of directly predicting
+the original tokens. Such process has been demonstrated more computationally cheaper and simpleefficient in other prior works (Nijkamp et al., 2021;
+Yamaguchi et al., 2021). A training objective is
+lastly built by minimizing the cross-entropy loss as
+formulated as:
+Lde (θenc ) = −
+
+n
+m X
+c
+XX
+i
+
+3
+
+j
+
+ŷtkj log(pktj )
+
+(3)
+
+k
+
+Although Lewis et al. (2020) designed five noising functions in their original paper, for simplification we only keep
+the most effective one – token infilling.
+
+...
+
+encoder
+
+...
+
+decoder
+
+...
+
+...
+
+A mini-batch of n sentences
+with masking noise
+
+0
+
+0
+
+1
+
+1
+
+1
+
+0
+
+2
+
+0
+
+Noise Classifier
+
+MLP Layer
+
+Adding
+noises
+
+Similar
+Distant
+Sentence
+Representations
+
+encoder
+
+encoder
+Token
+Sequence
+
+...
+
+A mini-batch of n sentences A mini-batch of n sentences
+with masking noise
+with extr a noises
+Pretraining Objective
+(b) proposed E2S2
+
+Pretraining Objective
+
+(a) vanilla seq2seq pretraining
+
+Noise Type
+
+decoder
+
+encoder
+
+A mini-batch
+of sentences
+
+__
+(c) denoising objective
+
+Adding
+noises
+
+(d) contrastive objective
+
+Figure 1: The schematic comparison of our E2S2 with the vanilla seq2seq pretraining scheme. (a) is the original
+seq2seq pretraining scheme. (b) is our proposed E2S2 strategy, which integrates two self-supervised objectives on
+the encoder side, i.e. denoising objective Lde and contrastive objective Lcl . (c) and (d) provide a more detailed
+illustration for each objective. Notably, x̃ is the sentence corrupted with text infilling noise, x̃∗ is corrupted with
+extra noises (e.g. shuffling and randomly replacement), n is the number of sentence in a mini-batch, θenc and
+θall denote the parameters of the encoder and full model (i.e. the combination of the encoder and the decoder)
+respectively. In fig (c), the boxes in blue denote the shuffled tokens, while that in yellow denotes the randomly
+replaced token. The m and c are the length of the token sequence and the classes of noise type (1 for shuffle, 2 for
+randomly replacement and 0 for others) respectively.
+
+where ŷ and p denote the ground-truths and predictions of the noise type (e.g. 1 for shuffle, 2 for
+randomly replacement and 0 for others in Fig. 1(c))
+respectively. m and c are the length of the xi and
+the classes of noise type.
+With the training progresses, the encoder is
+forced to acquire both syntactic and semantic
+knowledge by distinguishing shuffled and replaced
+tokens in context. By doing so, the pretrained
+seq2seq model could effectively detect the noises
+from the input sentence and perform better on
+downstream sequence rewriting tasks, e.g grammatical error correction. This training objective
+performs in a denoising manner and enhances the
+encoder with more syntactic knowledge, thus we
+denote it as the denoising objective.
+Learning Better Sentence Embeddings Despite the objective of denoising the perturbed text,
+we also focus on the problem of poor performance
+in sentence embeddings on the encoder side. In particular, common wisdom in representation learning
+states that the contextualized language models, e.g.
+BERT (Devlin et al., 2019), underperforms in sentence embeddings (Reimers and Gurevych, 2019;
+Li et al., 2020), due to the issue of representation
+
+collapse, i.e anisotropy. In seq2seq learning, such
+poor sentence representations that are learned by
+the encoder and subsequently fed into the decoder,
+greatly hinder the performance on various language
+understanding and generation tasks.
+To address the problem, we design a contrastive
+pretraining objective, which improves the sentence
+embeddings with contrastive learning. There are
+two main questions about the implementation of
+our contrastive objective: 1) how to construct positive instances; and 2) how to obtain sentence embeddings from the output of encoder.
+Regrading the first question, we follow Yan et al.
+(2021) and apply the different noising functions on
+the input tokens to construct positive instances. In
+practice, given a sequence x, we feed it into the
+encoder twice, where one sequence is augmented
+with the introduced noising functions (i.e. Shuffle
+and Random, obtaining x̃∗ ), and the other is augmented with the original token infilling (denoted
+as x̃), where {x̃, x̃∗ } is a pair of positive instances.
+As for the second question, we provide two approaches to obtain sentence embeddings. One approach is to use basic pooling operations, e.g. mean
+pooling, to process the hidden representations on
+
+the encoder side. On the other hand, motivated
+by recent prompt-based studies, we introduce the
+prompt-based learning into our second approach.
+Specifically, we first create a manual prompt template, e.g. “[MASK] is the representation of the
+sentence : [X].”, where [X] denotes the input slot.
+Sequentially, we fill the slot [X] with the input
+sentence x and feed the filled template into the
+encoder. Lastly, the hidden vector of [MASK] token on the encoder side is used to represent the
+sentence embeddings. Notably, while the promptbased learning are proved more efficient than the
+first approach, the performance of prompt-based
+method is unstable and depends on the quality of
+the manual prompt template. The in-depth discussions on the impact of prompt-based methods can
+be referred to Sec. 3.5.2.
+In the end, we can construct the positive pairs
+{x̃, x̃∗ } and obtain the sentence representations of
+the encoder {(h̃i , h̃∗i )}, respectively. Then, we can
+achieve the contrastive objective as Eq. 2.
+In general, the overall pretraining objective of
+the E2S2 can be formulated as follows:
+Lall = L∗nll (θall ) + Lnll (θall )
++ λde Lde (θenc ) + λcl Lcl (θenc ),
+
+(4)
+
+where L∗nll and Lnll are the original reconstruct loss
+on the perturbed x̃∗ and x̃, respectively. {λde , λcl }
+are hyper-parameters used to balance the weights
+of different objectives. Note that we empirically
+set them as {0.05, 0.1}, respectively. The analysis
+of hyper-parameter can be seen in Sec. 3.6.2.
+
+3
+
+Experiments
+
+3.1
+
+Tasks and Datasets
+
+Discriminative Tasks The discriminative tasks
+refer to making the corresponding predictions towards single-sentence or sentence-pair inputs. To
+provide a comprehensive comparison with the baselines, we report the results on the popular benchmark, i.e. General Language Understanding Evaluation (GLUE) (Wang et al., 2018), which consists
+of several language understanding tasks including
+sentiment analysis, question answering and textual
+entailment. For fair comparison, we respectively
+report the results on development and test sets of
+single-task, i.e. without multi-task or ensemble
+training. In practice, we evaluate the performance
+with Accuracy (“Acc”) metric for most tasks, except the F1 scores for QQP and MRPC, the Pearson-
+
+Spearman correlations (“Pcor/Scor”) for STS-B
+and the Matthew correlations (“Mcc”) for CoLA.
+Abstractive Summarization Given a long document, this task aims to convert it into a short and
+adequate summary in the same language. For this
+task, we employ two widely-used summarization
+datasets, i.e. CNN/DM4 and XSum. The CNN/DM
+(Hermann et al., 2015) contains 287K documentsummary pairs, while the XSum (Narayan et al.,
+2018) consists of 204K pairs. We follow (Ott et al.,
+2019; Rothe et al., 2020; Zhang et al., 2022) to preprocess the data. During testing, for the CNN/DM,
+the minimum and maximum length were respectively set to 55 and 140, which were tuned on the
+development data. Similarly, we empirically set
+the minimum and maximum length of the XSum
+dataset as 10 and 60. We also follow (Paulus et al.,
+2018) to disallow repeating the same trigram. Notably, the target summaries are closely related to
+source documents in CNN/DM, while the target
+summaries in XSum are more abstractive. Following the recent works, we report evaluation results in
+terms of the standard ROUGE metric (Lin, 2004),
+i.e. Rouge-1, Rouge-2 and Rouge-L, respectively.
+Grammatical Error Correction The grammatical error correction (GEC) task aims to rewrite
+the input sentence with grammatical errors into the
+corresponding correct sentence, where the original and target sentences have the similar sentence
+lengths (Ng et al., 2014). We conduct contrastive
+experiments on the representative GEC benchmark,
+i.e. CoNLL20145 , which contains 1.4M, 5K and
+1K training, validation and test samples, respectively. We closely follow Chollampatt and Ng
+2018 to preprocess the data. The MaxMatch (M2 )
+scores (Dahlmeier and Ng, 2012) were used for
+evaluation with Precision, Recall, and F0.5 values.
+3.2
+
+Implementation
+
+As mentioned above, E2S2 is proposed for
+sequence-to-sequence transformer models. To validate the effectiveness of E2S2, we implement it
+on a representative seq2seq model, i.e. BART. For
+ease of illustration, we denote the BART trained
+with our E2S2 strategy as E2S2-BART. Sequentially, we describe details of the pretraining and
+finetuning of E2S2-BART, respectively.
+4
+https://huggingface.co/datasets/cnn_
+dailymail
+5
+https://www.comp.nus.edu.sg/˜nlp/
+conll14st.html
+
+3.2.1
+
+Pretraining Details
+
+As the E2S2 is implemented based on BART model,
+we initialize our E2S2-BART model with the corresponding pretrained BART model of the same size
+and continue pretrain the model for 50K updates.
+In practice, our model is based on the BART-large6
+in the open-source toolkit fairseq7 , with 24 transformer layers, a hidden size of 1024, a maximum
+sequence length of 2048 and a learning rate of
+1.5e-6. Following BART, we employ BookCorpus,
+Wiki, Stories, OpenWebText and CC-News, totally
+160GB corpora for training. All models are trained
+on NVIDIA DGX SuperPOD cluster, in which each
+machine contains 8 * 40GB A100 GPUs.
+3.2.2
+
+Finetuning Details
+
+For the discriminative task, i.e. GLUE benchmark,
+we follow the original BART and employ the final hidden state of the last decoder token as the
+final sentence representation and feed the hidden
+state into a multi-class linear classifier to obtain
+the final predictions. In particular, for RTE, STS-B
+and MRPC of GLUE benchmark, we first finetune
+the pretrained E2S2-BART model on the MNLI
+dataset and continue finetuning the E2S2-BARTMNLI model on the corresponding single-task corpus for better performance, as many prior works
+did (Liu et al., 2019b; He et al., 2020). As for the
+abstractive summarization and GEC tasks, we input
+the source sentence, i.e. long document for summarization or grammatical-error sentence for GEC,
+into the encoder and generate the corresponding
+outputs on the decoder side auto-regressively8 .
+3.3
+
+Compared Models
+
+We compare E2S2-BART with following models:
+• BART-re: since the published paper of BART
+did not report the results on the GLUE leadboard and GEC task, we reproduce the results
+of the original BART.
+• BART-cont: we initialize the model with
+original BART and continually pretrain it with
+additional training steps, where the number of
+the additional training steps is equal to that of
+our E2S2-BART. This setting is to eliminate
+6
+https://dl.fbaipublicfiles.com/
+fairseq/models/bart.large.tar.gz
+7
+https://github.com/pytorch/fairseq
+8
+The detailed hyper-parameters of finetuning on these
+downstream tasks can be seen in the code.
+
+the doubt that the better performance of our
+E2S2 comes from more training steps.
+• E2S2-BART-denoising: one of E2S2-BART
+variant models trained with the proposed
+E2S2 strategy upon the single denoising objective. More specifically, we use the shuffle
+(denoted as SF), random (denoted as RA) replacement and their combination (denoted as
+SF RA) as the noising functions, respectively.
+• E2S2-BART-joint-basic: we combine the denoising and pure contrastive objectives, i.e.
+performing basic pooling operations to obtain
+sentence representations, and apply it to pretrain the E2S2-BART models.
+• E2S2-BART-joint-prompt: the combination
+of denoising and prompt-based contrastive objectives is adopted to guide the pretraining
+of E2S2-BART. Notably, prompt-based contrastive objective means that we use prompts
+to obtain the sentence representations.
+Moreover, for reference, we also compare
+against other competitive pretrained model, including BERT (Devlin et al., 2019), UniLM (Dong
+et al., 2019), Snorkel MeTa (Ratner et al., 2017)
+and MT-DNN++ (Liu et al., 2019a). Note that
+the models with larger capabilities could always
+achieve higher performance, and thus we only compare our E2S2-BART models with the pretrained
+models of comparable size for a fair comparison.
+3.4
+
+Main Results
+
+In this section, we first present the detailed results of our E2S2-BART variant models and other
+cutting-edge pretrained models on the GLUE
+benchmarks. Then, we compare our models with
+the baselines on the generative summarization and
+GEC tasks for further analysis.
+GLUE Results We follow the prior works (Luo
+et al., 2021; Liu et al., 2019b) and report results
+on the test sets of GLUE benchmark. The entire
+results of our models are shown in Tab. 1.
+Firstly, compared with the powerful pretrained
+models and baseline models, we can observe that
+our E2S2-BART models consistently achieve better performance on all tasks of GLUE benchmark,
+indicating the effectiveness of our E2S2 method. In
+particular, when only using the denoising objective,
+it can be seen that Shuffle+Random (“w/ SF RA”)
+
+Table 1: Results of test sets from GLUE leadboard. For models in the first group, we report the results from the
+published papers. “SF” and “RA” denote the shuffle and random noising functions, respectively, while “SF RA”
+is the combination of both functions. Similarly, “CL” denotes the contrastive objective based on the basic pooling
+operation, while “CL PT” denotes the one based on the prompt. Additionally, “SCORE” means the average score
+in terms of the reported metrics. Best results are in the bold and the results in parentheses are relative improvements
+compared to the baseline BART-re.
+Model
+BERT
+UniLM
+SpanBERT
+Snorkel MeTa
+MT-DNN++
+BART-re
+BART-cont
+E2S2-BART-denoising
+w/ SF
+w/ RA
+w/ SF RA
+E2S2-BART-joint-basic
+w/ SF+CL
+w/ RA+CL
+w/ SF RA+CL
+E2S2-BART-joint-prompt
+w/ SF+CL PT
+w/ RA+CL PT
+w/ SF RA+CL PT
+
+CoLA
+Mcc
+
+SST MRPC
+STS-B
+QQP
+MNLI
+QNLI RTE SCORE
+Acc
+F1/Acc
+Pcor/Scor
+F1/Acc
+m/mm
+Acc
+Acc
+Avg.
+Performance of cutting-edge pretrained models with comparable size
+60.5
+94.9 89.3/85.4 87.6/86.5 72.1/89.3 86.7/85.9 92.7
+70.1
+83.4
+61.1
+94.5
+90.0/-/87.7
+71.7/87.0/85.9 92.7
+70.9
+83.7
+64.3
+94.8 90.9/87.6 89.9/89.1 71.8/89.5 88.1/87.7 94.3
+79.0
+85.6
+63.8
+96.2 91.5/88.5 90.1/89.7 73.1/89.9 87.6/87.2 93.9
+80.8
+86.0
+65.4
+95.6 91.1/88.2 89.6/89.0 72.7/89.6 87.9/87.4 95.8
+85.1
+86.5
+Performance of baseline models
+61.7
+96.4 91.1/88.4 87.7/87.0 73.0/89.9 89.8/89.0 94.6
+86.5
+86.2
+60.9
+96.8 91.1/88.5 88.6/88.4 73.0/89.9 89.9/89.1 95.2
+86.2
+86.4
+Performance of E2S2-BART variants on the denoising objective
+60.1
+96.5 91.5/88.7 88.7/88.5 74.4/90.4 89.9/89
+95.1
+86.7 86.6(+0.4)
+63.6
+96.7 91.9/89.1 88.8/88.8 73.2/89.8 90.0/89.2 95.0
+86.1 86.9(+0.7)
+62.2
+96.9 92.1/89.4 88.7/88.6 73.8/90.3 90.0/89.2 95.3
+87.2 87.0(+0.8)
+E2S2-BART variants on the denoising and vanilla contrastive objectives
+62.5
+96.9 92.0/89.3 89.5/89.2 73.8/90.2 89.9/89.2 95.0
+86.9 87.1(+0.9)
+64.0
+96.9 92.2/89.5 89.5/89.2 73.9/90.2 90.1/89.3 95.0
+86.3 87.2(+1.0)
+62.2
+96.7 92.1/89.3 89.2/89.0 73.6/90.1 90.1/89.1 95.1
+87.3 87.0(+0.8)
+E2S2-BART variants on the denoising and prompt-based contrastive objectives
+62.2
+96.7 92.3/89.7 89.9/89.8 73.3/89.9 90.0/89.1 95.1
+86.6 87.1(+0.9)
+62.9
+96.8 91.8/89.1 89.8/89.5 73.5/90.0 90.2/89.1 95.0
+87.8 87.1(+0.9)
+62.4
+96.7 91.9/89.2 89.8/89.5 73.7/90.1 90.2/89.1 95.0
+87.1 87.1(+0.9)
+
+objective generally performs better than the single Shuffle or Random objective, and achieves an
+average of 87.0% performance.
+Moreover, with the help of both designed objectives, E2S2-BART-RA CL outperforms all models
+and achieves 1.0% averaged improvement, compared to the original BART. These results prove that
+more self-supervised information in the encoder
+side can improve the ability of language understanding, confirming our claim. More specifically,
+for the CoLA task, the Random objective significantly outperforms the shuffle objective, indicating
+that denoising the random replacement could be
+more beneficial to the correction of grammatical
+errors in CoLA dataset.
+On the other hand, from the results of our E2S2
+variants, we find that the models with contrastive
+learning can achieve higher performance on STS-B
+task, which is widely used to evaluate the performance of sentence representations (Reimers and
+Gurevych, 2019; Gao et al., 2021; Yan et al., 2021).
+This result show that the contrastive learning could
+alleviate the problem of anisotropy and make the
+encoder output more efficient sentence representations, thus benefiting the understanding of sen-
+
+tences. Additionally, the prompt-based contrastive
+learning can achieve further improvements, indicating that converting the sentence embedding task
+into the mask language task can effectively bridge
+the gap between pretraining and finetuning.
+Abstractive Summarization Results Tab. 2 reports the results of both CNN/DM and XSum
+datasets. Similar to the setting of Tab. 1, we also
+divide the results into several groups. Especially,
+regarding the variants of our E2S2-BART, we only
+present the best results among the different denoising objectives for ease of illustration. It is
+observed that with the help of our proposed pretraining strategy, E2S2-BART models outperform
+the other cutting-edge models and substantially improve the original BART model and its continual
+pretrained version on both abstractive summarization tasks. These results continue validating the
+effectiveness of our E2S2 and further prove that
+encoding-enhanced sequence-to-sequence models
+can also perform better on the tasks of language
+generation. Notably, the improvement of our
+E2S2 on abstractive summarization tasks is slightly
+smaller than that on GLUE benchmark. One possi-
+
+Table 2: Experimental results on both abstractive summarization and GEC tasks. Best results are in the bold.
+Model
+BART-re
+BART-cont
+E2S2-BART-denoising
+E2S2-BART-joint-basic
+E2S2-BART-joint-prompt
+
+CNN/DM
+XSum
+CoNLL2014
+R2
+RL
+R1
+R2
+RL
+P
+R
+F0.5
+Performance of baseline models
+43.88 21.09 40.64 44.49 21.81 36.69 60.74 43.89 56.41
+43.90 21.00 40.63 45.19 21.80 36.63 60.64 42.66 55.93
+Performance of our E2S2-BART variant models
+44.12 21.23 40.84 45.22 21.85 36.91 63.56 43.41 58.16
+44.11 21.23 40.87 44.87 21.84 36.88 63.51 43.39 58.12
+44.18 21.32 40.91 44.96 21.96 36.95 64.09 41.14 57.66
+R1
+
+ble reason is that the text summarization tasks are
+insensitive to the noise of input sentence and more
+independent on the syntactic and semantic knowledge of pretrained models, as the study in (Krishna
+et al., 2021) shows that the models pretrained with
+nonsense words could achieve comparable performance with the carefully pretrained models.
+GEC Results We also report the results of
+CoNLL2014 dataset in Tab. 2. We can find that
+with the denoising self-supervision, our E2S2
+method achieves the performance improvement
+2.82% and 1.75% in terms of precision and F0.5
+score, respectively. This is because that the denoising pretraining objectives are strongly relative
+to the task of grammatical error correction. Interestingly, different from the other two tasks, i.e.
+GLUE benchmark and abstractive summarization,
+the prompt-based contrastive learning performs
+poorly on the GEC task. This is because that the
+prompt template itself could introduce some noise
+and thus affect the ability of model on the noise
+detection. Additionally, compared to the original
+BART, the continual pretrained BART achieves the
+suboptimal performance on all metrics, indicating
+that a longer pretraining could not always better
+and continues proving the universality of our E2S2.
+3.5
+
+Ablation Study
+
+In this section, we conduct extensive ablation studies to investigate the effect of multiple pretraining
+objectives in E2S2. Also, we analyze the influence of different designed prompt templates used
+in the prompt-based contrastive learning. Notably,
+some representative tasks of GLUE benchmark, e.g.
+CoLA, MRPC and STS-B, with their original training and test sets are used for our analysis. We apply
+the Random noise as the denoising self-supervision
+for all experiments.
+
+Table 3: Experimental results of E2S2 on some representative tasks. {L∗nll , Lnll , Lde , Lcl } is a set of pretraining objectives used in E2S2. Note that we use the
+L∗nll in all settings and we do not mark it for ease of
+illustration. Best results are in bold.
+Lnll
+M1
+M2
+M3
+M4
+M5
+
+3.5.1
+
+Lde
+X
+X
+
+X
+X
+
+X
+
+Lcl
+
+X
+X
+X
+
+CoLA
+60.4
+63.6
+61.6
+61.1
+64.0
+
+MRPC
+90.3/87.7
+91.9/89.1
+90.6/88.1
+91.1/88.5
+92.2/89.5
+
+STS-B
+87.4/87.0
+88.8/88.8
+89.0/88.7
+89.5/88.9
+89.5/89.2
+
+Influence of the Pretraining Objectives
+
+As mentioned in Sec. 2.2 and Eq. 4, we operate
+the E2S2 with the combination of multiple training objectives, i.e. {L∗nll , Lnll , Lde , Lcl }. To investigate the impact of these objectives, we report
+the results of different objective combinations in
+Tab. 3. For clarity, the models are marked as M1 to
+M5. We show that model with all pretraining objectives (M5) performs best and all objectives are
+of benefit to our E2S2 model consistently. Specifically, with the help of Lde , M2 can greatly improve
+over the pure seq2seq model M1, especially on
+the CoLA task where the improvement is 3.2%.
+Also, when using the full contrastive objective,
+i.e. {L∗nll , Lnll , Lcl }, M4 outperforms M1 consistently and achieves 2.0% averaged gains in terms
+of Pearson-Spearman correlations on STS-B task.
+These results prove the significance of integrating
+more self-supervised information in the encoder of
+seq2seq pretrained models, confirming our claim.
+3.5.2
+
+Effect of the Prompt
+
+As aforementioned, the prompt design is the key
+challenge of prompt-based learning (Liu et al.,
+2021a). To further analyze the influence of different prompts for our E2S2 models, we conduct
+contrastive experiments on six manual templates.
+The prompt templates and their corresponding results are shown in Tab. 4 and Tab. 5, respectively.
+
+Table 4: Six manual prompt templates.
+Index
+T1
+T2
+T3
+T4
+T5
+T6
+
+Table 6: Results on 10 probing tasks of evaluating sentence representations obtained by the encoder.
+
+Template
+[MASK] means [X].
+[MASK] represents [X].
+[MASK] means the sentence : ”[X]”.
+[MASK] represents the sentence : ”[X]”.
+[MASK] is the meaning of the sentence : ”[X]”.
+[MASK] is the representation of the sentence : ”[X]”.
+
+Task
+Surface
+Syntactic
+
+Table 5: Corresponding results of different prompt
+templates. In addition to the representative tasks of
+GLUE, we also evaluate the models on GEC task, i.e.
+CoNLL2014 dataset.
+Index
+T1
+T2
+T3
+T4
+T5
+T6
+
+CoLA
+Mcc
+57.4
+59.7
+61.9
+60.9
+62.8
+62.9
+
+MRPC
+F1/Acc
+91.2/88.2
+91.8/89.3
+91.4/88.8
+92.0/89.2
+91.8/89.0
+91.9/89.1
+
+STS-B
+Pcor/Scor
+88.4/78.9
+89.4/89.2
+89.3/89.2
+88.9/88.8
+89.2/89.0
+89.8/89.5
+
+CoNLL2014
+P
+R
+F0.5
+59.57 44.79 55.88
+59.18 45.89 55.94
+59.23 43.75 55.32
+58.92 44.31 55.28
+61.23 44.28 56.88
+64.09 41.14 57.66
+
+The different prompt templates achieve the varied performance, which is similar to the prior
+works (Jiang et al., 2022a). In particular, we can
+observe that the simple templates, e.g “[MASK]
+means [X].”, perform worse than the other sophisticated templates, indicating the importance of manual template engineering. More specifically, the
+last prompt T6 performs best among all designed
+prompts, thus leaving as the default setting. It is
+also noteworthy that the manual template engineering is usually time-consuming and may fail to discover optimal prompts, as the above prompts consistently fall short in the GEC task. The automated
+template learning, which can create the actual text
+prompts or continuous soft prompts automatically,
+could address the above problems efficiently (Li
+and Liang, 2021; Lester et al., 2021; Shin et al.,
+2020). More potential prompt engineering will be
+explored in our future works.
+3.6
+
+Discussion and Analysis
+
+3.6.1 Are the Encoders Indeed Enhanced?
+As stated in Sec. 1, the goal of E2S2 is to enhance
+the encoders of seq2seq models, so that the encoders can provide more efficient representations
+and be beneficial to the understanding and generation of nature language. To explore whether
+the goal is achieved, we employ the probing tasks
+(Conneau and Kiela, 2018) to evaluate the linguistic knowledge of representations learned by the
+encoder. The probing tasks aims to study the simple linguistic properties of sentence, which can be
+
+Semantic
+
+SeLen
+WC
+TrDep
+ToCo
+BShif
+Tense
+SubN
+ObjN
+SoMo
+CoIn
+
+vanilla
+93.3
+77.5
+44.6
+79.6
+78.6
+88.9
+86.2
+85.3
+53.4
+67.8
+
+E2S2
+94.2
+79.4
+45.7
+82.5
+82.1
+89.3
+88.0
+86.1
+57.6
+69.1
+
+classified into three groups: 1) “Surface”: used
+to evaluate the simple surface properties; 2)“Syntactic”: used to quantify the syntactic reservation
+ability; 3)“Semantic”: used to analyze the deeper
+semantic representation ability. More specifically,
+following (Hao et al., 2019; Ding et al., 2020),
+we introduce a MLP classifier on the encoder side
+and train the classifier on the train sets of probing
+tasks. The results on dev sets of these probing tasks
+are listed in Tab. 6. It can be seen that our E2S2
+method achieves better performance on all probing tasks, i.e. +1.88 averaged gains, compared to
+the vanilla seq2seq pretraining. Takeaway: Our
+E2S2 strategy enables the encoder learn better sentence representations that preserve more surface,
+syntactic and semantic knowledge.
+3.6.2
+
+Analysis on Hyper-Parameters
+
+In the Eq. 4, we employed two factors to adjust
+the importance the denoising and contrastive objectives. To validate the influence of these hyperparameters, we vary them in the range of [0.01,
+0.05, 0.1, 0.5,1], respectively, and evaluate the performance of different models on several related
+tasks, e.g. CoLA for denoising objective and STSB for contrastive objective. Fig. 2 shows the comparative results. From the results, we observe that
+the E2S2 with various hyper-parameters can boost
+the performance of BART promisingly, which validates the effectiveness of our proposed method.
+Specifically, E2S2 is insensitive to the contrastive
+objective, as the slight difference between various
+values of λcl on STS-B task. In contrast, the results upon λde are more different, indicating the
+significance of balancing different objectives. Recall that the setting “λde = 0.05, λcl = 0.1” performs best among all settings, thus leaving as the
+
+89.5
+89.0
+88.5
+88.0
+87.5
+87.0
+
+64.5
+
+ (  6   % $ 5 7
+ 2 U L J L Q D O  % $ 5 7
+
+ (  6   % $ 5 7
+ 2 U L J L Q D O  % $ 5 7
+
+64.0
+
+ 3 H U I R U P D Q F H  R Q  & R / $
+
+ 3 H U I R U P D Q F H  R Q  6 7 6  %
+
+90.0
+
+63.5
+63.0
+62.5
+62.0
+61.5
+
+0.01
+
+0.05
+
+0.1
+
+  D   H I I H F W  R I  cl
+
+0.5
+
+1
+
+61.0
+
+0.01
+
+0.05
+
+0.1
+
+  E   H I I H F W  R I  de
+
+0.5
+
+1
+
+Figure 2: Parameter analysis of the weight factors λcl
+and λde on STS-B and CoLA, respectively. (a): we
+keep the λde = 0.05 and report the results on different
+λcl in terms of Pearson correlations. (b): we set the
+λcl = 0.1 and analyze the effect of different λde
+
+default setting. Takeaway: Our E2S2 is robust to
+the hyper-parameters and improves the original
+seq2seq models consistently..
+
+4
+
+Related Works
+
+In recent years, we have witnessed numerous pretrained language models (PLMs) that achieved
+tremendous success in the community of NLP.
+These PLMs can be classified into three main
+categories: Left-to-right(L2R) LMs, Masked
+LMs(MLMs) and Sequence-to-sequence(seq2seq)
+LMs. L2R LMs refer to the auto-regressive language models that predict the future words towards
+a sequence of words, such as GPT-3 (Brown et al.,
+2020) and PanGu (Zeng et al., 2021). Such autoregressive models are well suitable for the language
+generation, but they usually fail short in the representation learning for understanding the sentence
+(Liu et al., 2021a). Thus, the researchers turn to
+focus on MLMs that introduce a bidirectional objective to predict the masked text token based on
+the context. The representative MLMs are BERT
+(Devlin et al., 2019) and its variants, e.g. RoBERTa
+(Liu et al., 2019b), DeBERTa (He et al., 2020) and
+ERNIE (Zhang et al., 2019).
+To take full advantage of the capability of L2R
+LMs and MLMs, seq2seq LMs are sequentially
+proposed, which firstly employ a separate encoder
+to model the source text and then use a left-to-right
+LM to decode the conditional target text. For example, as the typical seq2seq LMs, BART (Lewis
+et al., 2020) and T5 (Raffel et al., 2020) first corrupt the text with various noising function on the
+encoder side and then train the models to reconstruct the original text in an auto-regressive manner.
+The encoder-decoder paradigm makes the seq2seq
+LMs not only generally suitable for text generation,
+but also well for text understanding tasks. Specifi-
+
+cally, BART employs the final hidden state of the
+final decoder token as the sentence representation
+and introduce a additional MLP layer to output
+the prediction, while T5 converts the classification
+tasks as “text-to-text” generation tasks and directly
+generates the target texts, e.g. sentiment polarity
+for sentiment analysis task.
+The above seq2seq LMs have achieved remarkable performance in various NLP tasks, but there
+are still some limitations to be improved. In particular, while seq2seq LMs are able to tackle the
+language understanding tasks, their performance
+is usually worse than that of MLMs. One possible reason is that the encoder of seq2seq LMs is
+not studies well and the representations given by
+the encoder are suboptimal. Therefore, we claim
+that enhancing the encoder is beneficial to the pretraining of seq2seq LMs. To the best of our knowledge, our E2S2 is one of rare works that propose
+to integrate more self-supervised objectives into
+the optimization of encoder in the encoder-decoder
+paradigm. With the help of encoding-enhanced
+strategy, E2S2 models experimentally outperform
+the original seq2seq models on language understating tasks. Additionally, owing to the powerful representations of encoder, E2S2 also achieve sightly
+improvements on text generation tasks.
+
+5
+
+Conclusion
+
+We propose an encoding-enhanced seq2seq pretraining strategy (E2S2) to improve the vanilla
+seq2seq pretrained models. Instead of only optimizing the text infilling objective on the decoder
+side, E2S2 presents two self-supervised pretraining
+objectives, i.e. denoising and contrastive objectives,
+on the encoder side to provide richer supervisions.
+With the help of these self-supervised information,
+the encoder is able to learn better sentence representations that capture more syntactic and semantic
+knowledge, thus boosting the performance of the
+seq2seq model on both language understanding
+and generation tasks. Experiments show that E2S2
+improves the seq2seq models on several tasks consistently, especially on the GLUE benchmarks and
+grammatical error correction, demonstrating the
+effectiveness and robustness of our E2S2 strategy.
+Future work includes validating the E2S2 on
+other advanced seq2seq models, e.g. T5, and integrating the automated prompt template learning to
+our E2S2 method.
+
+References
+Tom Brown, Benjamin Mann, Nick Ryder, Melanie
+Subbiah, Jared D Kaplan, Prafulla Dhariwal, Arvind
+Neelakantan, Pranav Shyam, Girish Sastry, Amanda
+Askell, et al. 2020. Language models are few-shot
+learners. In NeurIPS.
+
+Ting Jiang, Shaohan Huang, Zihan Zhang, Deqing
+Wang, Fuzhen Zhuang, Furu Wei, Haizhen Huang,
+Liangjie Zhang, and Qi Zhang. 2022a. Promptbert:
+Improving bert sentence embeddings with prompts.
+arXiv.
+
+Ting Chen, Simon Kornblith, Mohammad Norouzi,
+and Geoffrey Hinton. 2020. A simple framework
+for contrastive learning of visual representations. In
+ICML.
+
+Tingsong Jiang, Shaohan Huang, Zihan Zhang, Deqing
+Wang, Fuzhen Zhuang, Furu Wei, Haizhen Huang,
+Liangjie Zhang, and Qi Zhang. 2022b. Promptbert:
+Improving bert sentence embeddings with prompts.
+In arXiv preprint.
+
+Ting Chen, Yizhou Sun, Yue Shi, and Liangjie Hong.
+2017. On sampling strategies for neural networkbased collaborative filtering. In KDD.
+
+Kundan Krishna, Jeffrey P Bigham, and Zachary C Lipton. 2021. Does pretraining for summarization require knowledge transfer? In Findings of EMNLP.
+
+Shamil Chollampatt and Hwee Tou Ng. 2018. A multilayer convolutional encoder-decoder neural network
+for grammatical error correction. In AAAI.
+
+Brian Lester, Rami Al-Rfou, and Noah Constant. 2021.
+The power of scale for parameter-efficient prompt
+tuning. In EMNLP.
+
+Kevin Clark, Minh-Thang Luong, Quoc V Le, and
+Christopher D Manning. 2019. Electra: Pre-training
+text encoders as discriminators rather than generators. In ICLR.
+
+Mike Lewis, Yinhan Liu, Naman Goyal, Marjan Ghazvininejad, Abdelrahman Mohamed, Omer
+Levy, Veselin Stoyanov, and Luke Zettlemoyer.
+2020. Bart: Denoising sequence-to-sequence pretraining for natural language generation, translation,
+and comprehension. In ACL.
+
+Alexis Conneau and Douwe Kiela. 2018. Senteval: An
+evaluation toolkit for universal sentence representations. In LREC.
+Daniel Dahlmeier and Hwee Tou Ng. 2012. Better evaluation for grammatical error correction. In NAACL.
+
+Bohan Li, Hao Zhou, Junxian He, Mingxuan Wang,
+Yiming Yang, and Lei Li. 2020. On the sentence
+embeddings from bert for semantic textual similarity. In EMNLP, pages 9119–9130.
+
+Jacob Devlin, Ming-Wei Chang, Kenton Lee, and
+Kristina Toutanova. 2019. Bert: Pre-training of deep
+bidirectional transformers for language understanding. In NAACL.
+
+Xiang Lisa Li and Percy Liang. 2021. Prefix-tuning:
+Optimizing continuous prompts for generation. In
+ACL.
+
+Liang Ding, Longyue Wang, Di Wu, Dacheng Tao, and
+Zhaopeng Tu. 2020. Context-aware cross-attention
+for non-autoregressive translation. In COLING.
+
+Chin-Yew Lin. 2004. Rouge: A package for automatic
+evaluation of summaries. In Text summarization
+branches out, pages 74–81.
+
+Li Dong, Nan Yang, Wenhui Wang, Furu Wei, Xiaodong Liu, Yu Wang, Jianfeng Gao, Ming Zhou,
+and Hsiao-Wuen Hon. 2019. Unified language
+model pre-training for natural language understanding and generation. In NeurIPS.
+
+Pengfei Liu, Weizhe Yuan, Jinlan Fu, Zhengbao Jiang,
+Hiroaki Hayashi, and Graham Neubig. 2021a. Pretrain, prompt, and predict: A systematic survey of
+prompting methods in natural language processing.
+arXiv.
+
+Tianyu Gao, Xingcheng Yao, and Danqi Chen. 2021.
+Simcse: Simple contrastive learning of sentence embeddings. In EMNLP.
+
+Xiaodong Liu, Pengcheng He, Weizhu Chen, and Jianfeng Gao. 2019a. Multi-task deep neural networks
+for natural language understanding. In ACL.
+
+Jie Hao, Xing Wang, Baosong Yang, Longyue Wang,
+Jinfeng Zhang, and Zhaopeng Tu. 2019. Modeling
+recurrence for transformer. In NAACL.
+
+Xuebo Liu, Longyue Wang, Derek F. Wong, Liang
+Ding, Lidia S. Chao, and Zhaopeng Tu. 2021b. Understanding and improving encoder layer fusion in
+sequence-to-sequence learning. In ICLR.
+
+Pengcheng He, Xiaodong Liu, Jianfeng Gao, and
+Weizhu Chen. 2020. Deberta: Decoding-enhanced
+bert with disentangled attention. In ICLR.
+Matthew Henderson, Rami Al-Rfou, Brian Strope, and
+et al. 2017. Efficient natural language response suggestion for smart reply. arXiv.
+Karl Moritz Hermann, Tomas Kocisky, Edward Grefenstette, Lasse Espeholt, Will Kay, Mustafa Suleyman,
+and Phil Blunsom. 2015. Teaching machines to read
+and comprehend. In NeurIPS.
+
+Yinhan Liu, Jiatao Gu, Naman Goyal, Xian Li, Sergey
+Edunov, Marjan Ghazvininejad, Mike Lewis, and
+Luke Zettlemoyer. 2020. Multilingual denoising
+pre-training for neural machine translation. TACL.
+Yinhan Liu, Myle Ott, Naman Goyal, Jingfei Du, Mandar Joshi, Danqi Chen, Omer Levy, Mike Lewis,
+Luke Zettlemoyer, and Veselin Stoyanov. 2019b.
+Roberta: A robustly optimized bert pretraining approach. arXiv.
+
+Fuli Luo, Pengcheng Yang, Shicheng Li, Xuancheng
+Ren, Xu Sun, Songfang Huang, and Fei Huang.
+2021. Rethinking denoised auto-encoding in language pre-training. In EMNLP.
+
+Taylor Shin, Yasaman Razeghi, Robert L Logan IV,
+Eric Wallace, and Sameer Singh. 2020. Autoprompt:
+Eliciting knowledge from language models with automatically generated prompts. In EMNLP.
+
+Ivan Montero, Nikolaos Pappas, and Noah A Smith.
+2021. Sentence bottleneck autoencoders from transformer language models. In EMNLP.
+
+Kaitao Song, Xu Tan, Tao Qin, Jianfeng Lu, and TieYan Liu. 2019. Mass: Masked sequence to sequence
+pre-training for language generation. In ICML.
+
+Shashi Narayan, Shay B Cohen, and Mirella Lapata.
+2018. Don’t give me the details, just the summary!
+topic-aware convolutional neural networks for extreme summarization. In EMNLP.
+
+Ilya Sutskever, Oriol Vinyals, and Quoc V Le. 2014.
+Sequence to sequence learning with neural networks.
+In NeurIPS.
+
+Hwee Tou Ng, Siew Mei Wu, Ted Briscoe, Christian
+Hadiwinoto, Raymond Hendy Susanto, and Christopher Bryant. 2014. The conll-2014 shared task on
+grammatical error correction. CoNLL-2014.
+Erik Nijkamp, Bo Pang, Ying Nian Wu, and Caiming
+Xiong. 2021. Script: Self-critic pretraining of transformers. In NAACL.
+Myle Ott, Sergey Edunov, Alexei Baevski, Angela
+Fan, Sam Gross, Nathan Ng, David Grangier, and
+Michael Auli. 2019. fairseq: A fast, extensible
+toolkit for sequence modeling. In NAACL-HLT.
+Romain Paulus, Caiming Xiong, and Richard Socher.
+2018. A deep reinforced model for abstractive summarization. In ICLR.
+Colin Raffel, Noam Shazeer, Adam Roberts, Katherine
+Lee, Sharan Narang, Michael Matena, Yanqi Zhou,
+Wei Li, and Peter J Liu. 2020. Exploring the limits
+of transfer learning with a unified text-to-text transformer. JMLR.
+Prajit Ramachandran, Peter J Liu, and Quoc Le. 2017.
+Unsupervised pretraining for sequence to sequence
+learning. In EMNLP.
+Alexander Ratner, Stephen H Bach, Henry Ehrenberg,
+Jason Fries, Sen Wu, and Christopher Ré. 2017.
+Snorkel: Rapid training data creation with weak supervision. In VLDB.
+Nils Reimers and Iryna Gurevych. 2019. Sentencebert: Sentence embeddings using siamese bertnetworks. In EMNLP.
+Sascha Rothe, Shashi Narayan, and Aliaksei Severyn.
+2020. Leveraging pre-trained checkpoints for sequence generation tasks. TACL.
+Timo Schick and Hinrich Schütze. 2020. Few-shot text
+generation with pattern-exploiting training. arXiv.
+Timo Schick and Hinrich Schütze. 2021a. Exploiting
+cloze-questions for few-shot text classification and
+natural language inference. In ACL.
+Timo Schick and Hinrich Schütze. 2021b. It’s not just
+size that matters: Small language models are also
+few-shot learners. In ACL.
+
+Alex Wang, Amanpreet Singh, Julian Michael, Felix
+Hill, Omer Levy, and Samuel Bowman. 2018. Glue:
+A multi-task benchmark and analysis platform for
+natural language understanding. In EMNLP.
+Bing Wang, Liang Ding, Qihuang Zhong, Ximing
+Li, and Dacheng Tao. 2022. A contrastive crosschannel data augmentation framework for aspectbased sentiment analysis. ArXiv.
+Liang Wang, Wei Zhao, Ruoyu Jia, Sujian Li, and
+Jingming Liu. 2019. Denoising based sequenceto-sequence pre-training for text generation. In
+EMNLP.
+Alex Warstadt, Amanpreet Singh, and Samuel R Bowman. 2019. Neural network acceptability judgments.
+TACL.
+Atsuki Yamaguchi, George Chrysostomou, Katerina
+Margatina, and Nikolaos Aletras. 2021. Frustratingly simple pretraining alternatives to masked language modeling. In EMNLP.
+Yuanmeng Yan, Rumei Li, Sirui Wang, Fuzheng Zhang,
+Wei Wu, and Weiran Xu. 2021. Consert: A contrastive framework for self-supervised sentence representation transfer. In ACL.
+Wei Zeng, Xiaozhe Ren, Teng Su, Hui Wang,
+Yi Liao, Zhiwei Wang, Xin Jiang, ZhenZhang Yang,
+Kaisheng Wang, Xiaoda Zhang, et al. 2021. Pangu\α: Large-scale autoregressive pretrained chinese
+language models with auto-parallel computation.
+arXiv.
+Zheng Zhang, Liang Ding, Dazhao Cheng, Xuebo Liu,
+Min Zhang, and Dacheng Tao. 2022. Bliss: Robust
+sequence-to-sequence learning via self-supervised
+input representation. ArXiv.
+Zhengyan Zhang, Xu Han, Zhiyuan Liu, Xin Jiang,
+Maosong Sun, and Qun Liu. 2019. Ernie: Enhanced
+language representation with informative entities. In
+ACL.
+Wangchunshu Zhou, Tao Ge, Canwen Xu, Ke Xu,
+and Furu Wei. 2021.
+Improving sequence-tosequence pre-training via sequence span rewriting.
+In EMNLP.
+
+
