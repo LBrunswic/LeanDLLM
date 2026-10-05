@@ -212,32 +212,33 @@ def built_cst(tmp_path_factory):
     return _build(tmp_path_factory, "phase_b", cst2k=True)
 
 
-def test_cst2k_base_builds_the_print_family_and_names_every_refusal(built_cst):
+def test_cst2k_base_builds_both_families_and_names_every_refusal(built_cst):
     """cst2k (design §3's interface) symbolises every print and proof with the inputs its note §6
-    asks for. A text it refuses is a cut row, by reason; a term stream is refused until cst2k has
-    rows for the term family's symbols (its O1); every emitted row's target and proof decode, with
-    each hole written as the database wrote it, to the database's text byte for byte."""
+    asks for, and every term stream through its term entry (O1, 2026-10-05). A text it refuses is a
+    cut row, by reason; companions are opened by the term family's markers, one row each; every
+    emitted row's proof decodes, with each hole written as the database wrote it, to the database's
+    text byte for byte."""
     from scmd.data.view.build import _disjoint, written_span
     from scmd.data.view.source import ScmdbTextLayer
     spec, layer, shard, man = built_cst
     st = man["stats"]
     assert st["identity"] and st["n_emitted"] == len(shard) > 300
     assert man["tokenizer"]["name"] == "cst2k" and man["tokenizer"]["stage"] == "base"
-    assert set(st["families"]) == {"print"}
-    assert st["refusals"].get("tokenizer:term_family_unsupported", 0) > 0
-    # companions are served without a term entry: a width-0 line break opens each one
-    assert man["companions"]["marker"] == "newline"
-    nl = man["companions"]["marker_ids"]["%eqn"]
-    assert nl == man["companions"]["marker_ids"]["%ctor"] and len(nl) == 1
+    assert set(st["families"]) == {"print", "term"}
+    assert "tokenizer:term_family_unsupported" not in st["refusals"]
+    # companions are opened by the term family's markers, one row each
+    assert man["companions"]["marker"] == "term"
+    eq, ct = man["companions"]["marker_ids"]["%eqn"], man["companions"]["marker_ids"]["%ctor"]
+    assert len(eq) == len(ct) == 1 and eq != ct
     assert st["universe"]["definitions_with_equations"] > 0 and st["universe"]["inductives_with_ctors"] > 0
     tok_ = shard.tokenizer()
-    assert tok_.decode(nl, []) == "\n"
+    assert tok_.decode_term(eq) == ["%eqn"] and tok_.decode_term(ct) == ["%ctor"]
     n_comp = 0
     for c in shard.u_ids.tolist():
         ids, segs = shard.u("view", c), shard.segments(c)
-        for (a0, b0, _h, f, _cc), (a1, _b1, _h1, _f1, _c1) in zip(segs, segs[1:]):
-            # between two segments: the marker, then the companion's handle
-            assert [int(x) for x in ids[b0:a1]] == nl + [-1] and f == 0
+        for (a0, b0, _h, _f, _cc), (a1, _b1, _h1, _f1, _c1) in zip(segs, segs[1:]):
+            # between two segments: a marker, then the companion's handle
+            assert [int(x) for x in ids[b0:a1]] in (eq + [-1], ct + [-1])
             n_comp += 1
     assert n_comp > 0
     assert all(k.startswith(("status:", "tokenizer:", "gold_unencodable", "spelled_", "duplicate",
@@ -267,6 +268,62 @@ def test_cst2k_base_builds_the_print_family_and_names_every_refusal(built_cst):
         if n == 200:
             break
     assert n == 200
+
+
+def test_cst2k_term_targets_and_segments_parse_back_to_the_stored_kernel_type(built_cst):
+    """Identity for the term family through cst2k (O1): a term-family target and every term slot
+    segment, read back with `Cst2k.decode_term` and parsed, give the stored `dag/alpha.b16`."""
+    from scmd.data.view.audit2 import parse_back
+    spec, layer, shard, man = built_cst
+    tok = shard.tokenizer()
+    k = layer.consts
+    n_t = n_s = 0
+    for i in range(len(shard)):
+        if int(shard.family[i]) != 1:
+            continue
+        c = int(shard.const[i])
+        st, r = parse_back(tok, shard.ex("target", i), shard.ex("target_holes", i), layer, k.lparams[c])
+        assert st.alpha(r) == layer.dag.alpha_of(int(k.type_root[c])), layer.name(c)
+        n_t += 1
+    for c in shard.u_ids.tolist():
+        ids, holes = shard.u("view", c), shard.u("view_holes", c)
+        for a, b, h0, f, cc in shard.segments(c):
+            if f != 1:
+                continue
+            seg = ids[a:b]
+            nh = sum(1 for x in seg if int(x) == -1)
+            st, r = parse_back(tok, seg, holes[h0:h0 + nh], layer, k.lparams[cc])
+            assert st.alpha(r) == layer.dag.alpha_of(int(k.type_root[cc])), layer.name(cc)
+            n_s += 1
+    assert n_t > 50 and n_s > 200
+
+
+def test_the_gold_oracle_decodes_every_pinned_view_row_and_scores_lean_s_verdicts(built_cst):
+    """`oracle2.run` on the cst2k view, Lean replaced by a stub (the real oracle is the lean tier's):
+    every pinned row the view serves is assembled, decoded and sent; a row the view does not serve is
+    reported by why, never replaced; the figure is the accepted share of the served rows."""
+    from scmd.data.view import oracle2
+    spec, layer, shard, man = built_cst
+    view = str(shard.dir)
+    served = [int(c) for c in shard.const.tolist()][:40]
+    rows = [{"c": c, "name": layer.name(c), "module": layer.module_of(c)} for c in served] + \
+        [{"c": 1, "name": "absent", "module": "M"}]
+    sample = {"format": oracle2.SAMPLE_FORMAT, "database_id": layer.database_id, "seed": 0, "n": len(rows),
+              "rule": "test", "rows": rows}
+    sent: list = []
+
+    def accept(reqs):
+        sent.extend(reqs)
+        assert all(r["mode"] == "kernel" and "stmt" not in r for r in reqs)
+        return [{"id": r["id"], "module": r["module"], "status": "alpha"} for r in reqs], {}
+
+    def reject(reqs):
+        return [{"id": r["id"], "module": r["module"], "status": "mismatch"} for r in reqs], {}
+    doc = oracle2.run(view, str(layer.path), sample, check=accept, spec_path=str(VIEWS / RELEASES["phase_b"][3]))
+    assert doc["n_view_rows"] == 40 and len(sent) == 40 and doc["v5e.gold_oracle_whole_view_frac"] == 1.0
+    assert doc["outcomes"].get("row_status:None", 0) + doc["outcomes"].get("not_in_view", 0) == 1
+    bad = oracle2.run(view, str(layer.path), sample, check=reject, spec_path=str(VIEWS / RELEASES["phase_b"][3]))
+    assert bad["v5e.gold_oracle_whole_view_frac"] == 0.0 and len(bad["failures"]) == 40
 
 
 def test_the_fit_texts_lines_are_cst2ks_own_merge_views(built_cst):
@@ -309,6 +366,7 @@ def test_the_fit_text_is_what_cst2ks_fit_reads_and_fits(built_cst, tmp_path, cap
     assert (side["sha256"], side["n_texts"], side["comment_free_checked"]) == (sha, n, n)
     c = side["counts"]
     assert c["with_a_comment"] == 0 and c["proofs"] == len(rows) and c["slot_segments"] > len(rows)
+    assert c["targets_term"] > 0 and c["slot_segments_term"] > 0          # the term family is in it (O1)
     assert n == c["targets"] + c["proofs"] + c["slot_segments"]
     assert fit_main(["--fit-text", str(out), "--base", man["tokenizer"]["artifact"],
                      "--out", str(tmp_path / "fit"), "--merges", "64"]) == 0

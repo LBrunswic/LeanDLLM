@@ -9,9 +9,12 @@ The base is every symbol the FIT TEXT uses, class by class:
 - closed classes the fit text samples: every numeral character, every token of the table, and every
   tactic word, non-reserved keyword, rcases pattern word and configuration option the fit text uses
   (a rare one stays a row: Q20's default; a character fallback would spell syntax);
+- the term family's keywords (its O1, `scmd.tok.cst.term`): every `%` keyword the fit text's term
+  streams use, a closed class, plus the view's companion markers `%eqn`/`%ctor`, rows by construction;
 - OPEN classes, which name things rather than being Lean's syntax: universe names, named
   arguments' labels, field and alternative labels, goal tags, notation words the table does not
-  hold, namespaces an `open` names, simp-set names, and the render pass's machine locals. D6 makes them "a declared label vocabulary": a word of
+  hold, namespaces an `open` names, simp-set names, the term family's annotation payloads (O1), and the
+  render pass's machine locals. D6 makes them "a declared label vocabulary": a word of
   these classes is a row when at least `word_floor` fit texts use it, and a text using one that is
   not is refused (`undeclared_word`), never spelled. A `where` helper's name (`auxlocal`) is never
   a row: it names a definition the proof itself makes, which only a rename could make canonical.
@@ -36,6 +39,7 @@ from typing import Any, Final, Iterable, Mapping, Sequence
 from scmd.common.schemas import SPECIAL_TOKENS
 from scmd.tok.cst.encode import (CUT_AFTER_KEYS, ISOLATE_KEYS, MAX_TOKEN_LENGTH, NAME_CHAR, Alphabet,
                                  cut_pattern, split_pattern)
+from scmd.tok.cst.term import ANNOTATION, MARKERS, TERM
 from scmd.tok.cst.symbols import (AUXLOCAL, CANONICAL_LOCAL, CASE, GLUE, KEYWORD, LABEL, LAYOUT,
                                   LOCAL, LOCAL_CAP, MAX_LAYOUT, NAMED_ARG, NAMESPACE, NOTATION,
                                   NUMERAL, OPTION, PATTERN, SIMPSET, SPACE, SPECIAL_LOCALS, SYNTAX,
@@ -48,7 +52,8 @@ CLOSED_WORDS: Final[tuple[str, ...]] = (TACTIC, KEYWORD, PATTERN, OPTION)
 #: A simp-set name is open: a name in a simp list that no reference explains is a simp set or a
 #: simproc only by elimination, and the rare ones (`sqrt`, `im_eq_zero` on the 4A release) are the
 #: database's unrecorded references, not simp sets.
-OPEN_WORDS: Final[tuple[str, ...]] = (UNIVERSE, NAMED_ARG, LABEL, CASE, NOTATION, NAMESPACE, SIMPSET)
+OPEN_WORDS: Final[tuple[str, ...]] = (UNIVERSE, NAMED_ARG, LABEL, CASE, NOTATION, NAMESPACE, SIMPSET,
+                                      ANNOTATION)
 NEVER_WORDS: Final[tuple[str, ...]] = (AUXLOCAL,)
 
 
@@ -64,6 +69,8 @@ class BaseRule:
     max_layout: int = MAX_LAYOUT
     local_cap: int = LOCAL_CAP
     ambient: tuple[str, ...] = ()
+    #: the term family's companion markers, rows by construction (the term keywords are closed)
+    term_markers: tuple[str, ...] = MARKERS
 
     def as_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -78,17 +85,20 @@ def canonical_locals(cap: int = LOCAL_CAP) -> list[str]:
 class Census:
     """Per-symbol counts of the fit text: in how many texts each symbol occurs.
     `syntax[t]`: texts with `t` as a token (or an unmatched character); `words[cls][w]`: texts with
-    `w` as a word of class `cls`; `locals_[x]`, `numerals[c]`: likewise."""
+    `w` as a word of class `cls`; `locals_[x]`, `numerals[c]`, `term[k]` (a term keyword): likewise."""
 
     syntax: dict[str, int] = field(default_factory=dict)
     words: dict[str, dict[str, int]] = field(default_factory=dict)
     locals_: dict[str, int] = field(default_factory=dict)
     numerals: dict[str, int] = field(default_factory=dict)
+    term: dict[str, int] = field(default_factory=dict)
     n_texts: int = 0
 
     def add(self, syntax: Iterable[str], words: Mapping[str, Iterable[str]], locals_: Iterable[str],
-            numerals: Iterable[str]) -> None:
+            numerals: Iterable[str], term: Iterable[str] = ()) -> None:
         self.n_texts += 1
+        for k in set(term):
+            self.term[k] = self.term.get(k, 0) + 1
         for t in set(syntax):
             self.syntax[t] = self.syntax.get(t, 0) + 1
         for cls, ws in words.items():
@@ -140,6 +150,10 @@ def base_symbols(census: Census, rule: BaseRule = BaseRule()) -> tuple[list[str]
                 syntax.setdefault(w, c)
     for t in sorted(syntax):
         put(SYNTAX + t, syntax[t])
+    for k in rule.term_markers:
+        put(TERM + k, "term_marker")
+    for k in sorted(k for k, n in census.term.items() if n >= 1):
+        put(TERM + k, "term_keyword")
     return keys, cls_of
 
 

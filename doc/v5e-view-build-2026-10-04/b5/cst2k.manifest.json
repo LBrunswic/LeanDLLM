@@ -1,0 +1,260 @@
+{
+ "companions": {
+  "marker": "newline",
+  "marker_ids": {
+   "%ctor": [
+    11
+   ],
+   "%eqn": [
+    11
+   ]
+  }
+ },
+ "fallbacks": {
+  "accepted": {},
+  "uses": {}
+ },
+ "features": [
+  "eqns",
+  "premise_rule_v3",
+  "relations",
+  "row_check_kernel",
+  "structures",
+  "text_layer"
+ ],
+ "files": {
+  "consts.jsonl": "11c175fa4ee652863eff56505dda1c73bc4e85c60d950eb8f4047c7e072c3417",
+  "examples/alpha.b16": "7b2cd35eda94930d279f3dc42893f93f64b7864160c69ed9a488ff33df093f36",
+  "examples/const.i64": "d7281b7b24717a9e4450d15dc48cfcba83ed952cfae9b4f0941b3b3f1bd22b2e",
+  "examples/d1.i32": "8bd51af3bff02587f632270d5d3ca88cc538902bd3bbabe76f02201b602fe02d",
+  "examples/d1.off": "0b9c05cf9753c3a50b225c8e06a8f067cb5078a0d7275aebb2d9fa96d71cdcdf",
+  "examples/family.u8": "c92285138207f54ca219205679e6e70efc2d8b162889040e6a90c5855b2303d5",
+  "examples/module.i32": "793bd7e6bf24d31a2cd62031da7f5a8dfee93b3060168bab86b324ac433a5011",
+  "examples/proof.i32": "19cda996ee93c3331541fec095d07fa5a8c25a0ea8b890490a75c502e6da7b91",
+  "examples/proof.off": "88569df69b52420d694d5871554e9adccf87d95023ea3c47061b401bf111414c",
+  "examples/proof_holes.i32": "c0fc2d29fe89b7d6cf5ce1ed6e441423dd575395ddda8f45d3bd6f514b347fe7",
+  "examples/proof_holes.off": "ba26e76f0db740887b33e19edf0a9d40a184585559615004d46563e2ace46097",
+  "examples/row.i64": "bc7125a4b7577be835e0e38e54ea8783b3760c2234fd4e4021f0de5ce00121d6",
+  "examples/spans.i32": "805380ff7936f552ecdf86aeb541950a21c6e438a1e5de5cd5b44270a857bdfc",
+  "examples/spans.off": "9e47ba0d3c52a92d5b4b13330bc05af53cffb1cb0fa8c751c94b8736ad51bbe8",
+  "examples/target.i32": "be2fc205a96d5572d27f5a89e53cafb21e02d3cccb8e202636c783bdc302dc3e",
+  "examples/target.off": "c6fc19514835395a4ccca6d512fe9b0260cc0002930138922309de0a68c9d711",
+  "examples/target_holes.i32": "c0babf15880357bb135d6c9f7d3e1dd0340ac2f6d6586b979efb927c3fd22cb7",
+  "examples/target_holes.off": "580d1914f051cedc82d16f0803eb7c9b24af422687ac3e512088f95f18e89e44",
+  "examples/trefs.i32": "55f8d4b1ac17880ddf9143104e77946782294f767c965ed2f83c6bf882ebee58",
+  "examples/trefs.off": "877c2b22027f06cc7eba96214920742471dfb97bc53e6a893ff9a1da21366d60",
+  "examples/w.i32": "d0fb40be9b9cf958c5a2ba1f8074a39a7cc721b5c3e20e5d0fd9b891fe900bcf",
+  "examples/w.off": "cd4d01740352f0d935ccce2ad5f03e2e9250f7603c9f33e491d2d6b07e54d4b8",
+  "modules.txt": "1199efee8bd0b8be30d33832dd407675272cd882a6de5fc62d967f135e9eab8f",
+  "universe/comp.u8": "f19f79f1f9f09a82430ed6e004dae82227caa055af0eaf19d84515d60c6094af",
+  "universe/d1.i32": "05bf3868f548f83241ef4abe04e6e6db8ea64107818c87ce7c0b1f88af159679",
+  "universe/d1.off": "71c7344d25bddff797c699c4b1d9b3f37ae1b135f86d62fe799b1188d91524b3",
+  "universe/family.u8": "0603b48888ecc246cce28a7cbabbfd35b1d3c4826a7b22aa70654928cd63b7f0",
+  "universe/ids.i64": "2e289c882de2da1e4c1c08ef82e9cbad2ccb6fb1b794480a0d2e21d4a62616f2",
+  "universe/ncomp.i32": "208212bdec926ca2522b1e244d9a86bf55c1ec7124a4eda442c61dafa1164e37",
+  "universe/role.u8": "48fbdb3b46ba81aacd8785ca01c4a87133333a8ae4babbb7ed4868f73ce61886",
+  "universe/segs.i32": "b8a7f2d3bcb13668c222b2a61550b3d2b0d9e26d5bf845430db96aeb3070c25e",
+  "universe/segs.off": "5a191532972ff9069ed3ae853bd045c230f255147c9452a052f8b3f47121723d",
+  "universe/trefs.i32": "05a3f009332d97b20ca50566d1085444c39f45c5fcfbcfd1d0c0ee11d22c77e9",
+  "universe/trefs.off": "7398598aadb3fb318b7d5d9b74e549ab37d75c37e1c10cf30f8b35bc8765ffce",
+  "universe/view.i32": "20bcea0523c76198ffdc23a5c06ab0adf5345cf426bdf57c390ff65f1d438d91",
+  "universe/view.off": "bf45ea2ac186557eab0c70d79c6c810b5196c2931a6e5993e7bc4d2839ef9b12",
+  "universe/view_holes.i32": "7f352b22ab9e850a824a6b66de54c4246a02de69f24760aa22d4889cbd7cb55f",
+  "universe/view_holes.off": "c22abc6c576ed7ce7bc05b114b7c6b271d08a70be0bc351c093ebeabc62e9fb4"
+ },
+ "format": "scmd-view/2",
+ "hole_id": -1,
+ "n_examples": 110170,
+ "n_universe": 90132,
+ "stage": "symbols",
+ "stats": {
+  "by_family": {
+   "print": {
+    "duplicate": 69,
+    "emitted": 110170,
+    "gold_unencodable": 34262,
+    "spelled_outside_reference": 333,
+    "status:not_written": 40739,
+    "status:refused": 498,
+    "tokenizer:literal_unsupported": 8,
+    "tokenizer:noncanonical_local": 783,
+    "tokenizer:span_misaligned": 13,
+    "tokenizer:undeclared_word": 2741,
+    "tokenizer:unresolved_identifier": 379,
+    "tokenizer:unseen_local": 2,
+    "tokenizer:unseen_token": 102,
+    "w_over_k_max": 1
+   },
+   "term": {
+    "spelled_outside_reference": 17,
+    "status:not_written": 26598,
+    "status:refused": 314,
+    "target_header_unaligned": 15,
+    "tokenizer:term_family_unsupported": 37117
+   }
+  },
+  "families": {
+   "print": 110170
+  },
+  "identity": true,
+  "n_emitted": 110170,
+  "n_nested_denoting": 0,
+  "n_rows": 254161,
+  "n_self_holes": 0,
+  "n_tactic_spans": 115499,
+  "refusals": {
+   "duplicate": 69,
+   "gold_unencodable": 34262,
+   "spelled_outside_reference": 350,
+   "status:not_written": 67337,
+   "status:refused": 812,
+   "target_header_unaligned": 15,
+   "tokenizer:literal_unsupported": 8,
+   "tokenizer:noncanonical_local": 783,
+   "tokenizer:span_misaligned": 13,
+   "tokenizer:term_family_unsupported": 37117,
+   "tokenizer:undeclared_word": 2741,
+   "tokenizer:unresolved_identifier": 379,
+   "tokenizer:unseen_local": 2,
+   "tokenizer:unseen_token": 102,
+   "w_over_k_max": 1
+  },
+  "seconds": {
+   "rows": 3538.5,
+   "universe": 21.1
+  },
+  "spelled_shapes": {
+   "aesop_rule": 3,
+   "by_ascription": 1,
+   "notation_front": 394,
+   "unrecorded": 137
+  },
+  "term": {
+   "tactic_spans_unmapped": 0,
+   "targets_autoparam_dropped": 0,
+   "targets_binders_numbered_here": 100720,
+   "targets_mdata_stripped": 0
+  },
+  "universe": {
+   "companions_unencodable": 16934,
+   "ctors_cut": 2,
+   "definitions": 17068,
+   "definitions_asked": 17045,
+   "definitions_asked_with_equations": 1441,
+   "definitions_with_equations": 1441,
+   "gold_pool": 79394,
+   "inductives": 2249,
+   "inductives_with_ctors": 1715,
+   "n": 90132,
+   "universe_unencodable": 3462,
+   "view_print": 104169,
+   "view_print_refused:literal_unsupported": 2,
+   "view_print_refused:span_misaligned": 1,
+   "view_print_refused:undeclared_word": 89,
+   "view_print_refused:unresolved_identifier": 26,
+   "view_print_refused:unseen_token": 16,
+   "view_print_spelled_shape:notation_front": 97,
+   "view_print_spelled_shape:unrecorded": 139,
+   "view_print_spells_a_name": 181,
+   "view_term_refused:term_family_unsupported": 30352
+  }
+ },
+ "tokenizer": {
+  "artifact": "/home/maxbrain/LeanDLLM-v5e-view/scmd/tok/artifacts/cst2k",
+  "name": "cst2k",
+  "self_id": 8,
+  "stage": "base",
+  "tokenizer_id": "2f87e9eba468054728572ad31fc4e8a24f842044ca8ca4408cc432cd9407ff9f",
+  "vocab_size": 1846
+ },
+ "view": {
+  "code_sha": "0f420d27979d3da652c003a953745fc1a08f997c382d8afc2c9d7925ea505e7d",
+  "database_id": "0b031c70b0ae2a672cf2dfcaa2d08dba827eb858b5475e24741334b4cddaed0a",
+  "name": "v5e-mathlibonly-b5-cst2k-base",
+  "spec": {
+   "companions": {
+    "ctors_max": 8,
+    "equations": true
+   },
+   "cores": {
+    "arms": [
+     "none",
+     "lean_core",
+     "top100"
+    ]
+   },
+   "cutoff": {
+    "budget": 64,
+    "policy": "sym_total"
+   },
+   "database": {
+    "needs": [
+     "premise_rule_v3",
+     "relations",
+     "text_layer",
+     "row_check_kernel",
+     "eqns",
+     "structures"
+    ]
+   },
+   "distractors": {
+    "draw": "F",
+    "report": [
+     "H_match",
+     "U"
+    ]
+   },
+   "filters": {
+    "dedup": "alpha",
+    "statuses": [
+     "ok"
+    ]
+   },
+   "geometry": {
+    "index_pool": 512,
+    "k_buckets": [
+     16,
+     32,
+     64,
+     128
+    ],
+    "k_max": 128,
+    "lp": 80,
+    "lt": 256,
+    "ly": 384,
+    "refuse": false
+   },
+   "splits": {
+    "file_frac": 0.05,
+    "frozen": "tests/fixtures/eval_populations.json",
+    "frozen_exclude": [
+     "train400"
+    ],
+    "novel_auc_max": 0.05,
+    "novel_frac": 0.05,
+    "seed": 20261004
+   },
+   "target": {
+    "families": [
+     "print",
+     "term"
+    ]
+   },
+   "term": {
+    "budget": 50000,
+    "drop_autoparam": false,
+    "strip_mdata": false
+   },
+   "tokenizer": {
+    "artifact": "scmd/tok/artifacts/cst2k",
+    "key": "cst2k",
+    "stage": "symbols"
+   },
+   "view": {
+    "database_id": "0b031c70b0ae2a672cf2dfcaa2d08dba827eb858b5475e24741334b4cddaed0a",
+    "name": "v5e-mathlibonly-b5-cst2k-base"
+   }
+  },
+  "view_id": "b66f791c351bc81433d69a204d7b05b3c9212b3084a479ff82c1b66757ca15a3"
+ }
+}

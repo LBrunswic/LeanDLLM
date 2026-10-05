@@ -1,0 +1,296 @@
+{
+ "arm": "none",
+ "draws": {
+  "F": {
+   "draw": "F",
+   "fallbacks": {
+    "F:nearest_bucket": 33,
+    "F:universe": 17
+   },
+   "max_folded": 0.5876,
+   "max_folded_s43d_four_and_equations": 0.5565,
+   "n_examples": 20000,
+   "n_gold": 85775,
+   "n_rows": 20000,
+   "n_slots": 266945,
+   "probes": {
+    "bank_regex": {
+     "auc_within": 0.4976,
+     "folded": 0.5024
+    },
+    "carries_equations": {
+     "auc_within": 0.449,
+     "folded": 0.551
+    },
+    "combined": {
+     "auc_within": 0.5876,
+     "folded": 0.5876
+    },
+    "family": {
+     "auc_within": 0.4962,
+     "folded": 0.5038
+    },
+    "n_companions": {
+     "auc_within": 0.4493,
+     "folded": 0.5507
+    },
+    "n_reference_tokens": {
+     "auc_within": 0.4435,
+     "folded": 0.5565
+    },
+    "n_shown_relations": {
+     "auc_within": 0.5289,
+     "folded": 0.5289
+    },
+    "rest_begins_colon": {
+     "auc_within": 0.4529,
+     "folded": 0.5471
+    },
+    "role": {
+     "auc_within": 0.5,
+     "folded": 0.5
+    },
+    "slot_len": {
+     "auc_within": 0.5138,
+     "folded": 0.5138
+    }
+   },
+   "strata": "role_len"
+  },
+  "F+family": {
+   "draw": "F",
+   "fallbacks": {
+    "F:nearest_bucket": 29,
+    "F:universe": 23
+   },
+   "max_folded": 0.5859,
+   "max_folded_s43d_four_and_equations": 0.5554,
+   "n_examples": 20000,
+   "n_gold": 85775,
+   "n_rows": 20000,
+   "n_slots": 266945,
+   "probes": {
+    "bank_regex": {
+     "auc_within": 0.4941,
+     "folded": 0.5059
+    },
+    "carries_equations": {
+     "auc_within": 0.449,
+     "folded": 0.551
+    },
+    "combined": {
+     "auc_within": 0.5859,
+     "folded": 0.5859
+    },
+    "family": {
+     "auc_within": 0.4998,
+     "folded": 0.5002
+    },
+    "n_companions": {
+     "auc_within": 0.4491,
+     "folded": 0.5509
+    },
+    "n_reference_tokens": {
+     "auc_within": 0.4446,
+     "folded": 0.5554
+    },
+    "n_shown_relations": {
+     "auc_within": 0.5269,
+     "folded": 0.5269
+    },
+    "rest_begins_colon": {
+     "auc_within": 0.4528,
+     "folded": 0.5472
+    },
+    "role": {
+     "auc_within": 0.5001,
+     "folded": 0.5001
+    },
+    "slot_len": {
+     "auc_within": 0.5143,
+     "folded": 0.5143
+    }
+   },
+   "strata": "role_family_len"
+  },
+  "F+refs": {
+   "draw": "F",
+   "fallbacks": {
+    "F:nearest_bucket": 10070,
+    "F:role": 14,
+    "F:universe": 17
+   },
+   "max_folded": 0.5254,
+   "max_folded_s43d_four_and_equations": 0.5254,
+   "n_examples": 20000,
+   "n_gold": 85775,
+   "n_rows": 20000,
+   "n_slots": 266945,
+   "probes": {
+    "bank_regex": {
+     "auc_within": 0.4921,
+     "folded": 0.5079
+    },
+    "carries_equations": {
+     "auc_within": 0.4932,
+     "folded": 0.5068
+    },
+    "combined": {
+     "auc_within": 0.5212,
+     "folded": 0.5212
+    },
+    "family": {
+     "auc_within": 0.4908,
+     "folded": 0.5092
+    },
+    "n_companions": {
+     "auc_within": 0.4934,
+     "folded": 0.5066
+    },
+    "n_reference_tokens": {
+     "auc_within": 0.4746,
+     "folded": 0.5254
+    },
+    "n_shown_relations": {
+     "auc_within": 0.5034,
+     "folded": 0.5034
+    },
+    "rest_begins_colon": {
+     "auc_within": 0.4859,
+     "folded": 0.5141
+    },
+    "role": {
+     "auc_within": 0.5001,
+     "folded": 0.5001
+    },
+    "slot_len": {
+     "auc_within": 0.5126,
+     "folded": 0.5126
+    }
+   },
+   "strata": "role_len_refs"
+  },
+  "H_match": {
+   "draw": "H_match",
+   "fallbacks": {
+    "H:nearest_bucket": 12,
+    "H:universe": 11
+   },
+   "max_folded": 0.649,
+   "max_folded_s43d_four_and_equations": 0.6198,
+   "n_examples": 5000,
+   "n_gold": 21256,
+   "n_rows": 5000,
+   "n_slots": 66510,
+   "probes": {
+    "bank_regex": {
+     "auc_within": 0.5228,
+     "folded": 0.5228
+    },
+    "carries_equations": {
+     "auc_within": 0.4412,
+     "folded": 0.5588
+    },
+    "combined": {
+     "auc_within": 0.649,
+     "folded": 0.649
+    },
+    "family": {
+     "auc_within": 0.508,
+     "folded": 0.508
+    },
+    "n_companions": {
+     "auc_within": 0.4411,
+     "folded": 0.5589
+    },
+    "n_reference_tokens": {
+     "auc_within": 0.3802,
+     "folded": 0.6198
+    },
+    "n_shown_relations": {
+     "auc_within": 0.3951,
+     "folded": 0.6049
+    },
+    "rest_begins_colon": {
+     "auc_within": 0.4486,
+     "folded": 0.5514
+    },
+    "role": {
+     "auc_within": 0.5001,
+     "folded": 0.5001
+    },
+    "slot_len": {
+     "auc_within": 0.5346,
+     "folded": 0.5346
+    }
+   },
+   "strata": "role_len"
+  },
+  "U": {
+   "draw": "U",
+   "fallbacks": {
+    "U:nearest_bucket": 33,
+    "U:universe": 17
+   },
+   "max_folded": 0.6678,
+   "max_folded_s43d_four_and_equations": 0.6402,
+   "n_examples": 20000,
+   "n_gold": 85775,
+   "n_rows": 20000,
+   "n_slots": 266945,
+   "probes": {
+    "bank_regex": {
+     "auc_within": 0.4845,
+     "folded": 0.5155
+    },
+    "carries_equations": {
+     "auc_within": 0.4484,
+     "folded": 0.5516
+    },
+    "combined": {
+     "auc_within": 0.6678,
+     "folded": 0.6678
+    },
+    "family": {
+     "auc_within": 0.5079,
+     "folded": 0.5079
+    },
+    "n_companions": {
+     "auc_within": 0.4483,
+     "folded": 0.5517
+    },
+    "n_reference_tokens": {
+     "auc_within": 0.3598,
+     "folded": 0.6402
+    },
+    "n_shown_relations": {
+     "auc_within": 0.4214,
+     "folded": 0.5786
+    },
+    "rest_begins_colon": {
+     "auc_within": 0.4489,
+     "folded": 0.5511
+    },
+    "role": {
+     "auc_within": 0.5001,
+     "folded": 0.5001
+    },
+    "slot_len": {
+     "auc_within": 0.5088,
+     "folded": 0.5088
+    }
+   },
+   "strata": "role_len"
+  }
+ },
+ "epoch": 99,
+ "h_rows": 5000,
+ "n_rows": 20000,
+ "sample": "seeded (seed) sample of the file split's train rows",
+ "seed": 0,
+ "split": "file/train",
+ "surface_probe_combined_folded": 0.5876,
+ "v5e.retrieval_hard_tier_tell": 0.649,
+ "v5e.surface_probe_auc_folded_max": 0.5565,
+ "view_id": "9503e695a6ca8b0d5a9f6cb46462a14498df7ec6895d1305287320bc0d1a0ef7"
+}

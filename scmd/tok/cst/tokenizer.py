@@ -5,6 +5,8 @@
     ids, holes = tok.encode(sym)               # ids in [0, V), HOLE_ID at each constant;
                                                # holes = [(position, const_id)], filled at assembly
     text = tok.decode(ids, filled)             # the inverse; `filled` names each name slot
+    sym = tok.symbolise_term(symbols)          # a kernel-term S-expression (the term family, O1)
+    syms = tok.decode_term(ids, fills)         # its inverse: the term symbols, holes filled in order
 
 `Cst2k.base()` is the same tokenizer before the merges are fit: one id per base symbol. The view
 builds on it end to end (`build --stage symbols`); the merges are then fit on the train split's
@@ -41,6 +43,8 @@ from scmd.tok.cst.encode import (HOLE_ID, NAME_CHAR, Alphabet, EncodeRefusal, Me
                                  holes_of, merge_view)
 from scmd.tok.cst.lex import TokenTable
 from scmd.tok.cst.symbols import Symbols, symbolise
+from scmd.tok.cst.term import keys_to_term
+from scmd.tok.cst.term import symbolise_term as _symbolise_term
 
 KEY: Final[str] = "cst2k"
 DEFAULT_DIR: Final[Path] = ARTIFACT_ROOT / KEY
@@ -170,6 +174,30 @@ class Cst2k:
         return symbolise(text, refs, locals, matcher=self.table.matcher(scopes), tactics=tactics,
                          notation_words=words)
 
+    def symbolise_term(self, symbols: Sequence[Any]) -> Symbols:
+        """A term-family stream (the view's kernel-term S-expression: symbol strings, a `Hole` where a
+        constant stands) as base symbols (`scmd.tok.cst.term`). Raises `SymbolRefusal` (literals,
+        a 65th binder of a kind, a symbol of no class), never spells a name."""
+        return _symbolise_term(symbols)
+
+    def decode_term(self, ids: Sequence[int], fills: Sequence[Any] | None = None) -> list[Any]:
+        """The term symbols `ids` encode: `P` at each name slot, or the next of `fills` when given
+        (a `Hole`, a name). The inverse of `encode(symbolise_term(s))` up to the holes' fillers."""
+        keys, slots = ids_to_symbols(ids, self.alphabet, self.token_view, self.self_id)
+        out = keys_to_term(keys)
+        if fills is not None:
+            fills = list(fills)
+            if len(fills) != len(slots):
+                raise ValueError(f"{len(fills)} fills for {len(slots)} name slots")
+            it = iter(fills)
+            out = [next(it) if x == "P" else x for x in out]
+        return out
+
+    def term_text(self, ids: Sequence[int], filled: Sequence[str]) -> str:
+        """A term stream's text: its symbols joined by single spaces, each name slot written by
+        `filled` in order."""
+        return " ".join(str(x) for x in self.decode_term(ids, filled))
+
     def merge_view(self, sym: Symbols) -> str:
         """`sym` as the merges see it: one character per base symbol, `P` per name. A file of these,
         one text per line over the train split, is the fit text (`fit.fit_artifact`)."""
@@ -181,6 +209,37 @@ class Cst2k:
         view, fill = merge_view(sym, self.alphabet)
         ids, toks = encode_view(view, fill, self.alphabet, self.merges, self.token_id)
         return ids, holes_of(ids, toks, sym)
+
+    def id_offsets(self, sym: Symbols) -> list[tuple[int, int]]:
+        """Each id of `encode(sym)` as a `[start, end)` range of `sym`'s text (code points), so a text
+        span (a tactic's) maps onto ids (the view's `token_ranges`). A token covers its symbols, from
+        the first one's start to the last one's end. A template's fillers follow it and belong to it:
+        each is `[end - 1, end)` of its template, so starts and ends stay non-decreasing and a span
+        that holds the template holds its names. A lone name is its own symbol's range. Base ids
+        (no merges) are the symbols' own ranges."""
+        if not sym.offs:
+            raise ValueError("id_offsets needs a text's symbols (a term stream has no text offsets)")
+        view, fill = merge_view(sym, self.alphabet)
+        _ids, toks = encode_view(view, fill, self.alphabet, self.merges, self.token_id)
+        out: list[tuple[int, int]] = []
+        pos = 0                     # the next symbol a token starts at
+        owed = 0                    # fillers still owed to the last template
+        end = 0                     # that template's end
+        for t in toks:
+            if t == NAME_CHAR and owed:
+                out.append((end - 1, end))
+                owed -= 1
+                continue
+            if t == NAME_CHAR:      # a lone name: its own symbol
+                out.append(tuple(sym.offs[pos]))
+                pos += 1
+                continue
+            a0, b0 = sym.offs[pos][0], sym.offs[pos + len(t) - 1][1]
+            end = max(a0 + 1, b0)
+            out.append((a0, end))
+            owed = t.count(NAME_CHAR)
+            pos += len(t)
+        return out
 
     def decode(self, ids: Sequence[int], filled: Sequence[str] | Mapping[int, str], *,
                strip_specials: bool = True) -> str:

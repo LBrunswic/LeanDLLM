@@ -1,4 +1,5 @@
-"""Real batches of the 4A stand-in view against the v5e model's collate contract, per D7 arm.
+"""Real batches of a v5e view (the 4A stand-in view, then build 5's two) against the v5e model's
+collate contract, per D7 arm (the lists in config/views/cores/).
 
 A seeded 2,048 of the `file` split's train rows, assembled (epoch 5, seed 0), bucketed by K, and
 collated at the pilot geometry (Lt 256, Ly 384, Lp 80) in batches of 32 with `check_v5e_batch` on.
@@ -20,15 +21,18 @@ out = {"view_id": s.manifest["view"]["view_id"], "rows": len(sample), "geometry"
        "batch": 32, "epoch": 5, "seed": 0, "arms": {}}
 for arm in ("none", "lean_core", "top100"):
     ids, _ = C.load_arm(arm).resolve(by_name, uid)
-    a = V5eAssembler(s, Arm(arm, tuple(ids)), vocab_size=tok.vocab_size, self_id=tok.self_id, pool_rows=train)
-    trunc = collections.Counter(); n = 0; by_k = collections.defaultdict(list); slots = 0
+    a = V5eAssembler(s, Arm(arm, tuple(ids)), vocab_size=s.manifest["tokenizer"]["vocab_size"],
+                     self_id=tok.self_id, pool_rows=train)
+    trunc = collections.Counter(); n = 0; by_k = collections.defaultdict(list); slots = 0; cut_slots = 0
     for i in sample:
         x = a.assemble(i, seed=0, epoch=5); by_k[x.k].append(x); slots += len(x.slot_consts)
     for k, xs in by_k.items():
         for j in range(0, len(xs), 32):
             b = collate_v5e(xs[j:j + 32], lt=256, ly=384, lp=80, k=k, layout=a.layout)   # raises on a breach
             trunc.update(b["truncated"]); n += 1
+            cut_slots += int(b["premise_cut"].sum()) if "premise_cut" in b else 0
     out["arms"][arm] = {"batches_checked": n, "k_buckets": {str(k): len(v) for k, v in sorted(by_k.items())},
-                        "slots": slots, "truncated": dict(trunc), "v_out": a.layout.v_out,
+                        "slots": slots, "truncated": dict(trunc), "premise_cut_marked": cut_slots,
+                        "v_out": a.layout.v_out,
                         "index_base": a.layout.index_base, "overflow_id": a.layout.overflow_id}
 print(json.dumps(out, indent=1))

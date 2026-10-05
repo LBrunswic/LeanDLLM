@@ -1,0 +1,13 @@
+....................                                                     [100%]
+============================= slowest 10 durations =============================
+16.05s setup    tests/unit/test_view_build2_release.py::test_cst2k_base_builds_the_print_family_and_names_every_refusal
+15.64s setup    tests/unit/test_view_build2_release.py::test_the_accounting_closes_and_each_missing_feature_is_a_named_fallback[phase_b]
+14.69s setup    tests/unit/test_view_build2_release.py::test_the_accounting_closes_and_each_missing_feature_is_a_named_fallback[4a]
+3.48s call     tests/unit/test_view_build2_release.py::test_a_gold_proof_decodes_to_the_database_text_with_each_reference_written_by_name[4a]
+3.41s call     tests/unit/test_view_build2_release.py::test_a_gold_proof_decodes_to_the_database_text_with_each_reference_written_by_name[phase_b]
+2.20s call     tests/unit/test_view_build2_release.py::test_the_fit_text_is_what_cst2ks_fit_reads_and_fits
+1.59s call     tests/unit/test_view_build2_release.py::test_every_target_and_slot_segment_is_its_statement_of_record[phase_b]
+1.35s call     tests/unit/test_view_build2_release.py::test_cst2k_base_builds_the_print_family_and_names_every_refusal
+1.24s call     tests/unit/test_view_build2_release.py::test_a_cst2k_gold_proof_decodes_to_the_database_text_by_name
+1.22s call     tests/unit/test_view_build2_release.py::test_the_fit_texts_lines_are_cst2ks_own_merge_views
+20 passed in 63.27s (0:01:03)

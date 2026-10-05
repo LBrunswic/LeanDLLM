@@ -46,13 +46,16 @@ def _q(xs, ps=(0.5, 0.9, 0.99, 1.0)):
 def parse_back(tok, ids, holes, layer, lparams) -> T.Store:
     """A term-family stream read back into a store, its universe names renamed back (`term`)."""
     syms, k = [], 0
-    for x in ids:
-        x = int(x)
-        if x == -1:
-            syms.append(T.Hole(int(holes[k])))
-            k += 1
-        else:
-            syms.append(tok.id_to_symbol(x))
+    if hasattr(tok, "decode_term"):                 # cst2k: merged ids, its own inverse (O1)
+        syms = tok.decode_term([int(x) for x in ids], [T.Hole(int(h)) for h in holes])
+    else:
+        for x in ids:
+            x = int(x)
+            if x == -1:
+                syms.append(T.Hole(int(holes[k])))
+                k += 1
+            else:
+                syms.append(tok.id_to_symbol(x))
     st = T.Store(layer.dag.names)
     r = T.SExpr().parse(syms, st, name_of_hole=lambda c: int(layer.consts.name[c]))
     inv = {T.universe_name(i): int(p) for i, p in enumerate(lparams)}
@@ -81,7 +84,10 @@ def audit(spec_path: str, view: str, database: str, *, n_rows: int = 20000, modu
     man = shard.manifest
     layer = Scmdb5Layer(database, expect_database_id=man["view"]["database_id"])
     tok = shard.tokenizer()
-    V = tok.vocab_size
+    from scmd.data.view.build2 import vocab_size
+    V = vocab_size(tok)
+    from scmd.common.schemas import SPECIAL_TOKENS
+    unk_id = getattr(tok, "unk_id", SPECIAL_TOKENS.index("<unk>"))
     out: dict[str, Any] = {"view_id": man["view"]["view_id"], "database_id": layer.database_id,
                            "tokenizer": man["tokenizer"], "stage": man["stage"],
                            "fallbacks": man["fallbacks"]}
@@ -145,6 +151,14 @@ def audit(spec_path: str, view: str, database: str, *, n_rows: int = 20000, modu
 
     def decoded(ids, holes):
         """A stream as text, every hole written as its constant's name, with the spans it stands at."""
+        if hasattr(tok, "alphabet"):                # cst2k: render with each name, spans by symbol
+            from scmd.tok.cst.decode import ids_to_symbols
+            from scmd.tok.cst.symbols import render_spans
+            keys, _slots = ids_to_symbols([int(x) for x in ids], tok.alphabet, tok.token_view, tok.self_id)
+            names = [layer.name(int(h)) for h in holes]
+            text, sp = render_spans(keys, names)
+            hole_at = [sp[j] for j, k_ in enumerate(keys) if k_ == "P"]
+            return text, tuple(CRef(a, b, int(h), "term") for (a, b), h in zip(hole_at, holes))
         text_, spans_, at, kk = [], [], 0, 0
         for x in ids:
             x = int(x)
@@ -263,8 +277,8 @@ def audit(spec_path: str, view: str, database: str, *, n_rows: int = 20000, modu
         "slots_universe": {"print": round(float((shard.u_family == 0).mean()), 6),
                            "term": round(float((shard.u_family == 1).mean()), 6)}}
     out["v5e.V"] = V
-    out["v5e.unk_rows"] = int(sum(1 for i in range(n) if (shard.ex("target", i) == tok.unk_id).any()
-                                  or (shard.ex("proof", i) == tok.unk_id).any()))
+    out["v5e.unk_rows"] = int(sum(1 for i in range(n) if (shard.ex("target", i) == unk_id).any()
+                                  or (shard.ex("proof", i) == unk_id).any()))
     roles = shard.u_role
     defs = roles == RL.DEFINITION
     out["universe_definitions_with_equations_frac"] = round(float((shard.u_comp[defs] & 1).astype(bool).mean()), 6) \
@@ -299,6 +313,13 @@ def audit(spec_path: str, view: str, database: str, *, n_rows: int = 20000, modu
     rng = random.Random(seed)
     sample = sorted(rng.sample(range(n), min(n_rows, n)))
     out["assembled_sample"] = {"n_rows": len(sample), "seed": seed, "epoch": 0, "load_seed": 0}
+    _lemmas: dict[int, bool] = {}
+
+    def has_lemmas(c: int) -> bool:
+        """Lean gave definition `c` at least one equation lemma (its companions' source)."""
+        if c not in _lemmas:
+            _lemmas[c] = bool(layer.defining_equations(int(c)))
+        return _lemmas[c]
     for arm_name, (arm, _) in arms.items():
         asm = V5eAssembler(shard, arm, vocab_size=V, self_id=tok.self_id, pool_rows=train,
                            H=spec.index_pool, k_max=spec.k_max, buckets=spec.k_buckets, c_max=spec.c_max,
@@ -311,6 +332,8 @@ def audit(spec_path: str, view: str, database: str, *, n_rows: int = 20000, modu
         sizes: dict[str, list[int]] = {"slots": [], "gold": [], "distractors": [], "context": []}
         shown_defs = shown_defs_eq = 0
         shown_asked = shown_asked_eq = 0
+        shown_lemmas = shown_lemmas_eq = 0
+        no_lemmas: collections.Counter = collections.Counter()
         indep_bad = 0
         for i in sample:
             a = asm.assemble(i, seed=0, epoch=0)
@@ -354,6 +377,11 @@ def audit(spec_path: str, view: str, database: str, *, n_rows: int = 20000, modu
                     if layer.consts.asks_equations(c):
                         shown_asked += 1
                         shown_asked_eq += has_eq
+                    if has_lemmas(c):
+                        shown_lemmas += 1
+                        shown_lemmas_eq += has_eq
+                    else:
+                        no_lemmas[c] += 1
             if arm_name == "none" and spec.cutoff == "sym_total":
                 # NC-20: the context from the target and BASE alone, proof and W withheld, BASE shuffled
                 base = [c for c, t in zip(a.slot_consts, a.tiers) if t != "context"]
@@ -386,7 +414,22 @@ def audit(spec_path: str, view: str, database: str, *, n_rows: int = 20000, modu
             out["v5e.context_rows_by_role"] = dict(ctx_roles.most_common())
             # D4's population (`Constants.asks_equations`): what the database's equations rule asks
             # Lean about; every slot whose role is `definition` is reported beside it
-            out["v5e.shown_definitions_with_equations_frac"] = round(shown_asked_eq / shown_asked, 6) \
+            # the signed reading (2026-10-04): over the shown definitions that HAVE lemmas (Lean gave
+            # the definition at least one, `defining_equations`); the ones Lean gives none are
+            # counted apart, as distinct constants, in `v5e.shown_definitions_without_lemmas`
+            out["v5e.shown_definitions_with_equations_frac"] = round(shown_lemmas_eq / shown_lemmas, 6) \
+                if shown_lemmas else None
+            out["shown_definitions_with_lemmas"] = {"slots": shown_lemmas, "carrying_equations": shown_lemmas_eq}
+            out["v5e.shown_definitions_without_lemmas"] = len(no_lemmas)
+            in_d4 = [c for c in no_lemmas if layer.consts.asks_equations(c)]
+            out["shown_definitions_without_lemmas"] = {
+                "constants": len(no_lemmas), "slots": sum(no_lemmas.values()),
+                "constants_in_d4_population": len(in_d4),
+                "d4_population": sorted(layer.name(c) for c in in_d4)[:40],
+                "outside_d4_first": [layer.name(c) for c, _n in no_lemmas.most_common(20)
+                                     if not layer.consts.asks_equations(c)]}
+            # the 4A/build-5 stand-in reading, kept for continuity: D4's population as the denominator
+            out["shown_d4_definitions_with_equations_frac"] = round(shown_asked_eq / shown_asked, 6) \
                 if shown_asked else None
             out["shown_view_definitions_with_equations_frac"] = round(shown_defs_eq / shown_defs, 6) \
                 if shown_defs else None

@@ -14,6 +14,14 @@ Subcommands (all CPU; run them capped, one at a time, on node1):
   base     the base symbol list from a census (the artifact's `symbols` stage).
   floors   the open-class word floor's trade-off: base size, V and refused texts per floor.
   streams  the fit text: the train split's served texts as merge views (`fit.py` reads them).
+  measure  the certification figures over every text, with a FITTED artifact.
+
+The term family (cst2k's O1, `scmd.tok.cst.term`) has no text in the database: a view writes its
+kernel-term S-expressions (`python -m scmd.data.view.cli2 term-symbols`, one JSON line per stream,
+holes as `P`). `census` and `measure` take that file (`--term-streams`), and with `--view-splits`
+(the view's `splits.json`) every text's split is the view's: a row is train when it is train-side in
+every split, a target's print or term stream goes with its row, and a slot's (a constant the
+universe shows, whatever row it serves) is train. Without it, the provisional module split applies.
 """
 from __future__ import annotations
 
@@ -33,6 +41,7 @@ from scmd.tok.cst.lex import TokenTable  # noqa: E402
 from scmd.tok.cst.scopes import active_namespaces, inner_opens  # noqa: E402
 from scmd.tok.cst.symbols import (LAYOUT, LOCAL, NUMERAL, SYNTAX, SymbolRefusal,  # noqa: E402
                                   render, symbolise)
+from scmd.tok.cst.term import TERM, keys_to_term, symbolise_term  # noqa: E402
 
 #: The provisional split (the plan's Phase 5): 10% of MODULES held out by a seeded hash, until the
 #: v5e view's own split exists. Recorded in the card so the fit can be redone on the view's.
@@ -46,9 +55,42 @@ def held_out(module: str) -> bool:
 
 
 def split_spec() -> dict[str, Any]:
+    if _G.get("view_splits") is not None:
+        return {"rule": "the view's splits.json: a row is train when it is train-side in every split; "
+                        "a constant's print goes with its row when it is a target, else train; a term "
+                        "stream likewise (a slot segment is train)",
+                "source": _G["view_splits_path"], "sha256": _G["view_splits_sha"],
+                "splits": _G["view_splits_names"], "status": "the view's split (O1 re-census, 2026-10-05)"}
     return {"rule": "sha256(f'{seed}:{module}')[:4] little-endian % 1000 < per_mille -> held",
             "seed": SPLIT_SEED, "held_per_mille": HELD_PER_MILLE, "unit": "module",
             "status": "provisional: replace with the v5e view's train split when it exists"}
+
+
+def load_view_splits(path: str | None) -> None:
+    """`_G["view_splits"]`: const id -> train (bool), from a view's `splits.json`."""
+    if not path:
+        _G["view_splits"] = None
+        return
+    raw = Path(path).read_bytes()
+    doc = json.loads(raw)
+    names = list(doc["splits"])
+    _G["view_splits"] = {int(c): all(v.get(k) == "train" for k in names)
+                         for c, v in doc["assignment_by_id"].items()}
+    _G.update(view_splits_path=str(path), view_splits_sha=hashlib.sha256(raw).hexdigest(),
+              view_splits_names=names)
+
+
+def split_of_const(c: int, *, row: bool) -> str:
+    """A text's split. With the view's split: a row (`row=True`) is train when every split puts it
+    train-side, and is not in the view (`none`) when the view emitted no example for it; a print or
+    term stream of constant `c` is held only when `c` is a held-out row's target."""
+    vs = _G.get("view_splits")
+    if vs is None:
+        return "held" if held_out(_G["mods"][c]) else "train"
+    side = vs.get(int(c))
+    if side is None:
+        return "none" if row else "train"
+    return "train" if side else "held"
 
 
 # ══ the release ═══════════════════════════════════════════════════════════════════════════════════
@@ -62,6 +104,13 @@ def _reader():
         # the text layer is read by code identical at 3fe533f and at v5e/builder; see the docstring
         R.FORMATS = tuple(R.FORMATS) + ("scmdb/5",)
     return R
+
+
+def _reader_pin() -> str:
+    """The vendored reader as its pin names it (`scmd/data/vendor/SCMDB_READER.json`)."""
+    pin = json.loads((Path(__file__).resolve().parents[2] / "scmd" / "data" / "vendor" /
+                      "SCMDB_READER.json").read_text(encoding="utf-8"))
+    return f"scmd/data/vendor/scmdb_reader.py @ scmd-bench {pin['branch']} {pin['commit'][:7]}"
 
 
 def _open(path: str):
@@ -127,7 +176,7 @@ def _render_items(lo: int, hi: int) -> Iterator[tuple[str, dict[str, Any]]]:
 def symbolise_render(r: dict[str, Any], table: TokenTable):
     """A render: printed in the root scope, so the global table only; its spans and locals."""
     refs = [(s, e, c, kind) for s, e, kind, c, _p in r["spans"] if c is not None]
-    locals_ = [(s, e, "".join(p for _k, p in name)) for s, e, _i, name, _prop in r["locals"]]
+    locals_ = [(s, e, "".join(str(p) for _k, p in name)) for s, e, _i, name, _prop in r["locals"]]
     return symbolise(r["text"], refs, locals_, matcher=table.matcher(),
                      notation_words=table.scoped_words())
 
@@ -219,6 +268,8 @@ def _text_record(tl, stream: str, split: str, where: str, meta: dict[str, Any], 
         rec["num"] = sorted({k[1:] for k in sym.keys if k[0] == NUMERAL})
         rec["n"] = len(sym.keys)
         rec["h"] = len(sym.holes)
+        if stream == "term":
+            rec["T"] = sorted({k[1:] for k in sym.keys if k[0] == TERM})
     tl["texts"].append(rec)
 
 
@@ -240,7 +291,8 @@ def _tally(tl, stream: str, split: str, text: str, sym=None, err: SymbolRefusal 
     tl["symbols"][(stream, split)] += len(sym.keys)
     tl["holes"][(stream, split)] += len(sym.holes)
     tl["lengths"][stream].append(len(sym.keys))
-    if render(sym.keys, sym.hole_text) != text:
+    back = " ".join(keys_to_term(sym.keys)) if stream == "term" else render(sym.keys, sym.hole_text)
+    if back != text:
         tl["roundtrip_bad"][stream] += 1
         if len(tl["roundtrip_examples"]) < 10:
             tl["roundtrip_examples"].append({"where": where, "text": text[:200]})
@@ -255,7 +307,7 @@ def _census_renders(args) -> dict[str, Any]:
         if r.get("text") is None:
             tl["n"][("render_no_text", r["status"])] += 1
             continue
-        split = "held" if held_out(mods[r["c"]]) else "train"
+        split = split_of_const(r["c"], row=False)
         where = f"c{r['c']}:{r['form']}"
         meta = {"L": r["level"], "v": r["status"]}
         try:
@@ -267,7 +319,7 @@ def _census_renders(args) -> dict[str, Any]:
             continue
         _tally(tl, "render", split, r["text"], sym, where=where, meta=meta)
         if r["form"] == "stmt":
-            locs = tuple(sorted({"".join(p for _k, p in name) for _s, _e, _i, name, _pp in r["locals"]}))
+            locs = tuple(sorted({"".join(str(p) for _k, p in name) for _s, _e, _i, name, _pp in r["locals"]}))
             tl["stmt"][r["c"]] = (locs, len(sym.keys), len(sym.holes), None)
     return tl
 
@@ -280,7 +332,8 @@ def _census_proofs(modules: list[str]) -> dict[str, Any]:
     want = set(modules)
     tl = _new_tally()
     for t in _rows_of(db, want):
-        split = "held" if held_out(t["module"]) else "train"
+        split = split_of_const(t["c"], row=True) if _G.get("view_splits") is not None else \
+            ("held" if held_out(t["module"]) else "train")
         where = f"row{t['row']}"
         try:
             text, refs, locs, tactics, ns = proof_inputs(db, t, names, stmt_locals, table)
@@ -295,6 +348,33 @@ def _census_proofs(modules: list[str]) -> dict[str, Any]:
             _tally(tl, "proof", split, text, err=e, where=where, meta={"c": t["c"]})
             continue
         _tally(tl, "proof", split, text, sym, where=where, meta={"c": t["c"]})
+    return tl
+
+
+def term_items(path: str) -> Iterator[tuple[str, str, list[str]]]:
+    """`(where, split, symbols)` per stream of a view's `term-symbols` file (holes are `P`): a
+    target's stream goes with its row's split, a slot segment's is train."""
+    with open(path, encoding="utf-8") as fh:
+        for line in fh:
+            d = json.loads(line)
+            kind, _, rest = d["where"].partition(":")
+            if kind == "target":
+                split = split_of_const(int(rest), row=True) if _G.get("view_splits") is not None else "train"
+            else:
+                split = "train"
+            yield d["where"], split, d["symbols"]
+
+
+def _census_terms(path: str) -> dict[str, Any]:
+    tl = _new_tally()
+    for where, split, syms in term_items(path):
+        text = " ".join(syms)
+        try:
+            sym = symbolise_term(syms)
+        except SymbolRefusal as e:
+            _tally(tl, "term", split, text, err=e, where=where)
+            continue
+        _tally(tl, "term", split, text, sym, where=where)
     return tl
 
 
@@ -352,6 +432,7 @@ def _pct(xs: list[int], q: float) -> int:
 
 def cmd_census(a) -> int:
     t0 = time.time()
+    load_view_splits(a.view_splits)
     table = TokenTable.load(a.tokens)
     _G.update(db_path=a.db, table=table, texts=a.texts)
     print("names…", flush=True)
@@ -384,6 +465,9 @@ def cmd_census(a) -> int:
             if k % 8 == 0:
                 print(f"  proofs {k + 1}/{len(groups)} {time.time() - t0:.0f}s", flush=True)
     print(f"proofs done {time.time() - t0:.0f}s", flush=True)
+    if a.term_streams:
+        _merge(total, _census_terms(a.term_streams))
+        print(f"term streams done {time.time() - t0:.0f}s", flush=True)
     _write_census(total, a, time.time() - t0)
     return 0
 
@@ -405,6 +489,9 @@ def _write_census(tl: dict[str, Any], a, elapsed: float) -> None:
         "argv": sys.argv, "elapsed_s": round(elapsed, 1), "database": a.db,
         "token_table": {"path": a.tokens, "sha256": hashlib.sha256(Path(a.tokens).read_bytes()).hexdigest()},
         "split": split_spec(),
+        "term_streams": ({"path": a.term_streams,
+                          "sha256": hashlib.sha256(Path(a.term_streams).read_bytes()).hexdigest()}
+                         if getattr(a, "term_streams", "") else None),
         "n": {f"{s}.{p}": v for (s, p), v in sorted(tl["n"].items())},
         "symbols": {f"{s}.{p}": v for (s, p), v in sorted(tl["symbols"].items())},
         "holes": {f"{s}.{p}": v for (s, p), v in sorted(tl["holes"].items())},
@@ -439,7 +526,7 @@ IDENTITY = ("exact", "alpha", "alpha_univ")
 
 
 def served(rec: dict[str, Any]) -> bool:
-    return rec["s"] == "proof" or (rec.get("L") == 0 and rec.get("v") in IDENTITY)
+    return rec["s"] in ("proof", "term") or (rec.get("L") == 0 and rec.get("v") in IDENTITY)
 
 
 def cmd_base(a) -> int:
@@ -466,7 +553,7 @@ def cmd_base(a) -> int:
             if "r" in r:
                 n["refused_train"] += 1
                 continue
-            cen.add(r["S"], r["W"], r["X"], r["num"])
+            cen.add(r["S"], r["W"], r["X"], r["num"], r.get("T", ()))
     rule = BaseRule(word_floor=a.word_floor)
     keys, cls_of = base_symbols(cen, rule)
     V = v_rule(len(keys))
@@ -486,14 +573,16 @@ def cmd_base(a) -> int:
                  "doc/v5e-cst2k-adaptation-2026-10-04.md"],
         "database": {"database_id": json.loads((Path(a.db) / "MANIFEST.json").read_text())["database_id"],
                      "corpus": "v5e-mathlibonly", "release": a.db, "format": "scmdb/5",
-                     "reader": "scmd/data/vendor/scmdb_reader.py @ scmd-bench 3fe533f, admitted for scmdb/5's text layer"},
+                     "reader": _reader_pin()},
         "token_table": {"file": TOKENS_FILE, "sha256": hashlib.sha256(tokens_bytes).hexdigest(),
                         "lean_githash": tt.get("lean_githash"), "n_global": len(tt["global"]),
                         "n_scoped_namespaces": len(tt.get("scoped") or {}),
                         "made_by": "scmd-probe tokens (scmd-bench 4b5e7cf), import Mathlib, v4.33.1"},
-        "population": {"texts": "every ok row's proof, and every L0 render whose verdict is exact, alpha "
-                                "or alpha_univ (D10); train split only; refused texts excluded",
-                       "split": split_spec(), **n, "census": {"texts_sha256": hashlib.sha256(texts.read_bytes()).hexdigest(),
+        "population": {"texts": "every ok row's proof, every L0 render whose verdict is exact, alpha "
+                                "or alpha_univ (D10), and every term-family stream the view writes "
+                                "(targets and slot segments, O1) when the census read them; train split "
+                                "only; refused texts excluded",
+                       "split": cdoc.get("split"), "term_streams": cdoc.get("term_streams"), **n, "census": {"texts_sha256": hashlib.sha256(texts.read_bytes()).hexdigest(),
                                                               "argv": cdoc.get("argv")}},
         "rule": rule.as_dict(),
         "base": {"n": len(keys), "by_class": class_counts(cls_of)},
@@ -527,12 +616,12 @@ def _stream_renders(args) -> list[tuple[str, str, Any]]:
     for _kind, r in _render_items(lo, hi):
         if r.get("text") is None:
             continue
-        split = "held" if held_out(mods[r["c"]]) else "train"
+        split = split_of_const(r["c"], row=False)
         rec = {"s": "render", "L": r["level"], "v": r["status"], "p": split}
         if job == "streams" and not (split == "train" and served(rec)):
             continue
         refs = [(s0, e0, c, k) for s0, e0, k, c, _p in r["spans"] if c is not None]
-        locs = [(s0, e0, "".join(p for _k, p in name)) for s0, e0, _i, name, _pp in r["locals"]]
+        locs = [(s0, e0, "".join(str(p) for _k, p in name)) for s0, e0, _i, name, _pp in r["locals"]]
         out.append(_one(tok, job, f"c{r['c']}:{r['form']}", split, rec, r["text"], refs, locs, (), None, "print"))
     return [x for x in out if x is not None]
 
@@ -545,7 +634,8 @@ def _stream_proofs(modules: list[str]) -> list[tuple[str, str, Any]]:
     job = _G["job"]
     out = []
     for t in _rows_of(db, set(modules)):
-        split = "held" if held_out(t["module"]) else "train"
+        split = split_of_const(t["c"], row=True) if _G.get("view_splits") is not None else \
+            ("held" if held_out(t["module"]) else "train")
         if job == "streams" and split != "train":
             continue
         rec = {"s": "proof", "p": split, "c": t["c"], "m": t["module"]}
@@ -727,6 +817,80 @@ def _measure_one(tok, rec: dict[str, Any], text: str, sym, tactics) -> dict[str,
     return out
 
 
+def _measure_term(tok, where: str, split: str, syms: list[str]) -> dict[str, Any]:
+    """Every certification figure for one term-family stream (O1): the round trip is symbols -> ids
+    -> symbols (a term stream has no Lean text; its text is its symbols spaced), and the spelled-name
+    check reads that text with every hole a sentinel."""
+    from scmd.common.schemas import UNK_ID
+    from scmd.data import compliance
+    from scmd.data.compliance import POINTER_SENTINEL, RowView
+    from scmd.tok.cst.encode import EncodeRefusal, merge_parts
+    rec: dict[str, Any] = {"s": "term", "p": split}
+    try:
+        sym = tok.symbolise_term(syms)
+        ids, holes = tok.encode(sym)
+    except SymbolRefusal as e:
+        return {**rec, "r": e.reason}
+    except EncodeRefusal as e:
+        return {**rec, "r": e.reason, "d": e.detail}
+    view = tok.merge_view(sym)
+    parts = merge_parts(view, tok.alphabet, tok.merges)
+    hf = _G["hf"].encode(view).tokens
+    back = tok.decode_term(ids)
+    text = " ".join(syms)
+    out = dict(rec)
+    out.update(n_base=len(sym.keys), n_fit=len(ids), n_holes=len(holes),
+               unk=sum(1 for i in ids if i == UNK_ID), rt=back == list(syms), parity=list(hf) == parts,
+               n_ms16k=len(_G["ms16k"].encode(text)))
+    # Article 1(c)'s resolver over the stream's text, every hole a sentinel and every keyword its bare
+    # `%` (the resolver's lexer would read `%lam`'s `lam` as an identifier; a keyword is grammar, and
+    # the 23 of them are the closed class `scmd.tok.cst.term` admits); each hit is attributed to the
+    # term symbol it lands on
+    from scmd.tok.cst.term import annotation_keys
+    pieces, spans, pos = [], [], 0
+    hits_ann = []
+    for k, x in enumerate(syms):
+        t = POINTER_SENTINEL if x == "P" else "%" if x.startswith("%") else x
+        if k and syms[k - 1] == "%mdata":
+            # an annotation payload is one row; its words are annotation keys, each checked against
+            # every constant's name here, and the payload is written as `%` for the resolver
+            hits_ann += [(key, key, "annotation") for key in (annotation_keys(x) or ()) if key in _G["name_set"]]
+            t = "%"
+        spans.append((pos, pos + len(t)))
+        pieces.append(t)
+        pos += len(t) + 1
+    v = RowView(row=-1, name="", module="", source_name="", target=" ".join(pieces), proof="",
+                n_pointers=len(holes))
+    th, ph, _self = compliance._spelled(v, _G["universe"], frozenset(), (None, None))
+    hits = list(hits_ann)
+    import bisect
+    starts = [a for a, _b in spans]
+    for tok_text, const, start in th + ph:
+        k = bisect.bisect_right(starts, start) - 1
+        x = syms[k] if 0 <= k < len(syms) and spans[k][0] <= start < spans[k][1] else None
+        cls = ("space" if x is None else "hole" if x == "P" else "term_keyword" if x.startswith("%")
+               else "local" if x[:1] in ("x", "h") else "numeral" if x.isdigit() else
+               "universe" if x[:1] == "u" else "token")
+        hits.append((tok_text, const, cls))
+    if hits:
+        out["spelled"] = hits[:8]
+        out["n_spelled"] = dict(collections.Counter(c for _t, _k, c in hits))
+    return out
+
+
+def _measure_terms(args) -> list[tuple[str, str, dict[str, Any]]]:
+    lines, = args
+    tok = _G["tok"]
+    out = []
+    for line in lines:
+        d = json.loads(line)
+        kind, _, rest = d["where"].partition(":")
+        split = (split_of_const(int(rest), row=True) if (kind == "target" and _G.get("view_splits") is not None)
+                 else "train")
+        out.append((d["where"], split, _measure_term(tok, d["where"], split, d["symbols"])))
+    return out
+
+
 #: A spelled-name hit on one of these is not a constant in the stream: a token of Lean's table
 #: (Article 1(c)'s lexer has no table and splits `[X]` or `log⁺`), a tactic name at a tactic head
 #: (Article 1(a): "only tactic names … may be memorised"), and D6's declared label vocabulary
@@ -770,14 +934,17 @@ def _measure_init(a) -> None:
     _G["measure_one"] = _measure_one
     _G["opens_of"] = _opens_of
     _G["scoped_words"] = tok.table.scoped_words()
+    _G["name_set"] = frozenset(_G["names"])
 
 
 def cmd_measure(a) -> int:
-    """Every text of the release (every render with text, every `ok` proof) through the FITTED
+    """Every text of the release (every render with text, every `ok` proof), and with
+    `--term-streams` every term-family stream a view writes, through the FITTED
     tokenizer: refusals by reason, the byte-exact round trip text -> symbols -> ids -> text,
     `<unk>`, HF/pure parity, span alignment, spelled constants (NC-11), and lengths against the base
     and against ms16k. Writes `texts.jsonl` (one record per text) and `measurements.json`."""
     t0 = time.time()
+    load_view_splits(a.view_splits)
     _measure_init(a)
     stmt = json.loads((Path(a.census) / "stmt_locals.json").read_text())
     _G["stmt_locals"] = {int(k): tuple(v) for k, v in stmt.items()}
@@ -791,8 +958,25 @@ def cmd_measure(a) -> int:
     groups = [modules[i::a.workers * 8] for i in range(a.workers * 8)]
     if a.limit:
         chunks, groups = chunks[:a.limit], groups[:a.limit]
+    term_chunks: list[tuple[list[str]]] = []
+    if a.term_streams:
+        with open(a.term_streams, encoding="utf-8") as fh:
+            buf: list[str] = []
+            for line in fh:
+                buf.append(line)
+                if len(buf) == 2000:
+                    term_chunks.append((buf,))
+                    buf = []
+            if buf:
+                term_chunks.append((buf,))
+        if a.limit:
+            term_chunks = term_chunks[:a.limit]
     got: list[tuple[str, str, dict[str, Any]]] = []
     with ctx.Pool(a.workers) as pool:
+        for k, part in enumerate(pool.imap_unordered(_measure_terms, term_chunks)):
+            got.extend(part)
+            if k % 8 == 0:
+                print(f"  term streams {k + 1}/{len(term_chunks)} {time.time() - t0:.0f}s", flush=True)
         for k, part in enumerate(pool.imap_unordered(_stream_renders, chunks)):
             got.extend(part)
             if k % 32 == 0:
@@ -810,6 +994,9 @@ def cmd_measure(a) -> int:
     doc = summarise_measure([{"w": w, **r} for w, _sp, r in got], a)
     doc["elapsed_s"] = round(time.time() - t0, 1)
     doc["argv"] = sys.argv
+    doc["fit_text"] = a.fit_text
+    doc["term_streams"] = a.term_streams or None
+    doc["split"] = split_spec()
     (out / "measurements.json").write_text(json.dumps(doc, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
     print(json.dumps(doc["rows"], indent=1, ensure_ascii=False))
     return 0
@@ -854,7 +1041,9 @@ def summarise_measure(recs: list[dict[str, Any]], a) -> dict[str, Any]:
     lengths: dict[str, Any] = {}
     for name, pick in (("statement", lambda r: r["s"] == "render" and r["w"].endswith(":stmt")),
                        ("signature", lambda r: r["s"] == "render" and r["w"].endswith(":sig")),
-                       ("proof", lambda r: r["s"] == "proof")):
+                       ("proof", lambda r: r["s"] == "proof"),
+                       ("term_target", lambda r: r["s"] == "term" and r["w"].startswith("target:")),
+                       ("term_slot", lambda r: r["s"] == "term" and r["w"].startswith("slot:"))):
         for pop in ("served", "held_served"):
             xs = [r for r in enc if pick(r) and served(r) and (pop == "served" or r["p"] == "held")]
             if not xs:
@@ -873,7 +1062,11 @@ def summarise_measure(recs: list[dict[str, Any]], a) -> dict[str, Any]:
         {"key": "v5e.cst2k_round_trip_frac", "measured": n_rt / len(enc) if enc else 0.0, "target": 1.0,
          "op": "==", "n": len(enc), "source": src,
          "detail": "byte-exact text -> symbols -> ids -> text, every text the tokenizer encodes "
-                   "(every render with text, every ok proof; refusals counted apart)"},
+                   "(every render with text, every ok proof; refusals counted apart); a term-family "
+                   "stream: symbols -> ids -> symbols, identical",
+         "by_stream": {st: {"n": sum(1 for r in enc if r["s"] == st),
+                            "round_trip": sum(1 for r in enc if r["s"] == st and r["rt"])}
+                       for st in sorted({r["s"] for r in enc})}},
         {"key": "v5e.cst2k_unk", "measured": unk, "target": 0, "op": "==", "source": src,
          "detail": "<unk> ids emitted; a symbol outside the base refuses its text instead",
          "refusals": {f"{s}:{r}": n for (s, r), n in sorted(ref.items())}},
@@ -926,7 +1119,7 @@ def cmd_floors(a) -> int:
     cen = Census()
     for r in recs:
         if r["p"] == "train" and "r" not in r:
-            cen.add(r["S"], r["W"], r["X"], r["num"])
+            cen.add(r["S"], r["W"], r["X"], r["num"], r.get("T", ()))
     out = {}
     for F in a.floors:
         keys, cls_of = base_symbols(cen, BaseRule(word_floor=F))
@@ -975,6 +1168,8 @@ def main() -> int:
     c.add_argument("--limit-renders", type=int, default=0, help="first N chunks only (a smoke run)")
     c.add_argument("--limit-modules", type=int, default=0)
     c.add_argument("--texts", action="store_true", help="also write texts.jsonl, one line per text")
+    c.add_argument("--term-streams", default="", help="a view's term-symbols file (the term family, O1)")
+    c.add_argument("--view-splits", default="", help="a view's splits.json: the split of every text")
     b = sub.add_parser("base")
     b.add_argument("--census", required=True, help="a census directory with texts.jsonl")
     b.add_argument("--db", required=True)
@@ -1002,6 +1197,8 @@ def main() -> int:
     me.add_argument("--out", required=True)
     me.add_argument("--workers", type=int, default=8)
     me.add_argument("--limit", type=int, default=0)
+    me.add_argument("--term-streams", default="", help="a view's term-symbols file (the term family, O1)")
+    me.add_argument("--view-splits", default="", help="a view's splits.json: the split of every text")
     a = ap.parse_args()
     return {"census": cmd_census, "base": cmd_base, "floors": cmd_floors, "streams": cmd_streams,
             "fit": cmd_fit, "measure": cmd_measure}[a.cmd](a)

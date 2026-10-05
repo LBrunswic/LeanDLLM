@@ -78,6 +78,30 @@ def _logit_score(m, X):
     return np.column_stack([np.ones(len(X)), (X - mu) / sd]) @ w
 
 
+def slot_text(tok, ids, V: int, family: int) -> str:
+    """A slot's stream after its handle, as text, every name `⟨·⟩`: what `bank_regex` reads. The
+    stand-in joins its symbols (a print's are its text, a term's are spaced); cst2k decodes its merged
+    ids to base symbols and renders them (a print byte for byte, a term's symbols spaced)."""
+    ids = [int(t) for t in ids]
+    if not hasattr(tok, "alphabet"):
+        sym = [tok.id_to_symbol(t) if t < V else "⟨·⟩" for t in ids]
+        return "".join(sym) if family == 0 else " ".join(sym)
+    from scmd.tok.cst.decode import ids_to_symbols
+    from scmd.tok.cst.symbols import render
+    keys, slots = ids_to_symbols(ids, tok.alphabet, tok.token_view, tok.self_id)
+    if family == 0:
+        return render(keys, ["⟨·⟩"] * len(slots))
+    out = []
+    for k in keys:
+        if k == "P":
+            out.append("⟨·⟩")
+        elif k[0] == "n" and out and out[-1].isdigit():
+            out[-1] += k[1:]
+        else:
+            out.append(k[1:] if len(k) > 1 else k)
+    return " ".join(out)
+
+
 def slot_rows(a, asm, shard, tok) -> list[dict[str, Any]]:
     """One feature row per gold or distractor slot of assembled example `a`."""
     V = asm.V
@@ -92,8 +116,7 @@ def slot_rows(a, asm, shard, tok) -> list[dict[str, Any]]:
         pos = shard.u_pos[c]
         toks = a.premises[j]
         rest = [t for t in toks[1:]]
-        text = "".join(tok.id_to_symbol(t) if t < V else "⟨·⟩" for t in rest) if shard.u_family[pos] == 0 \
-            else " ".join(tok.id_to_symbol(t) if t < V else "⟨·⟩" for t in rest)
+        text = slot_text(tok, rest, V, int(shard.u_family[pos]))
         n_rel = sum(1 for x in trefs[c] if x in shown and x != c) + \
             sum(1 for y in shown if y != c and c in trefs.get(y, ()))
         out.append({"ex": a.i, "gold": tier == "gold", "bank_regex": float(bool(BANK_REGEX.search(" " + text))),
@@ -185,7 +208,8 @@ def run(spec_path: str, view: str, *, n_rows: int = 20000, cores_dir: str | None
         # the BM25 tier is slow: a seeded subset of the sample, not its first rows (database order)
         rows_here = sample if not how.startswith("H") else \
             sorted(random.Random(seed + 1).sample(sample, min(h_rows, len(sample))))
-        asm = V5eAssembler(shard, Arm("none", ()), vocab_size=tok.vocab_size, self_id=tok.self_id,
+        from scmd.data.view.build2 import vocab_size
+        asm = V5eAssembler(shard, Arm("none", ()), vocab_size=vocab_size(tok), self_id=tok.self_id,
                            pool_rows=train, H=spec.index_pool, k_max=spec.k_max, buckets=spec.k_buckets,
                            c_max=spec.c_max, draw=how, strict=False, strata=strata, cutoff=spec.cutoff)
         rows: list[dict] = []

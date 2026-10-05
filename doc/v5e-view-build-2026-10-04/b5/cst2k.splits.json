@@ -1,0 +1,40 @@
+{
+ "assigned_on": "v5e-mathlibonly-b5 9503e695a6ca8b0d5a9f6cb46462a14498df7ec6895d1305287320bc0d1a0ef7",
+ "audit": {
+  "novel_premises_auc": 0.490718,
+  "v5e.alpha_dups_within_train": 0,
+  "v5e.cross_split_alpha_twins": 0,
+  "v5e.novel_premises_auc_deviation": 0.009282
+ },
+ "format": "scmd-view-splits/2",
+ "frac": {
+  "file": 0.05,
+  "novel_premises": 0.05
+ },
+ "seed": 20261004,
+ "splits": [
+  "file",
+  "novel_premises"
+ ],
+ "stats": {
+  "closed_by_alpha_class": 15,
+  "frozen_rows": 752,
+  "n_alpha_classes_shared": 146,
+  "n_candidate_premises": 119171,
+  "n_families": 7277,
+  "n_held_families": 364,
+  "n_held_premises": 9882,
+  "n_rows": 110170,
+  "novel_premises_auc": 0.490718,
+  "novel_premises_auc_deviation": 0.009282,
+  "novel_premises_auc_max": 0.05,
+  "novel_premises_passes": true,
+  "reference_n_rows": 185547,
+  "test_rows": {
+   "file": 5598,
+   "novel_premises": 4615
+  },
+  "train_rows": 100604
+ },
+ "n_held_out_families": 364
+}

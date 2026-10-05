@@ -31,6 +31,7 @@ export PYTHONNOUSERSITE = 1
         cloud-doctor cloud-profiles cloud-ls cloud-reap cloud-push cloud-push-lean \
         s41-measure report-S41 s42-measure report-S42 \
         s43-measure report-S43 s43c-measure report-S43c s43d-measure report-S43d \
+        s43e-measure report-S43e \
         spec-register spec-check certify-contracts contracts-dashboard
 
 help:  ## show this help
@@ -162,6 +163,19 @@ s43d-measure: ## S43d's rows: audit a released v5d database; with V5D_VIEW, its 
 report-S43d: ## S43d's report. Run `make s43d-measure` FIRST — this only emits
 	$(MAKE) report STAGE=S43d MODULE=M2 TIERS=unit,cpu,lean,measure \
 	  MEASUREMENTS=/data/scmd/data/s43d_v1/measurements.json
+
+# ── S43e: corpus v5e — the view of the Phase B database (build 5), and cst2k ─────────────────────
+V5E_VIEW      ?= /data/scmd/scratch/v5e/view/v5e-ml-b5-cst2k-encode
+V5E_VIEW_SPEC ?= config/views/v5e-mathlibonly-b5-cst2k-encode.toml
+V5E_CST2K     ?= /data/scmd/tok/cst2k_v2/measure/measurements.json
+s43e-measure: ## S43e's rows from the view's audit, probes and kernel-mode oracle and cst2k's measure (node1). READ ITS EXIT CODE.
+	$(PY) -m scmd.report.cli s43e-gate --host node1-v5 --view-spec $(V5E_VIEW_SPEC) \
+	  --audit $(V5E_VIEW)/audit.json --probes $(V5E_VIEW)/probes.json --oracle $(V5E_VIEW)/oracle.json \
+	  --cst2k $(V5E_CST2K) --out /data/scmd/data/s43e_v1
+
+report-S43e: ## S43e's report. Run `make s43e-measure` FIRST — this only emits
+	$(MAKE) report STAGE=S43e MODULE=M2 TIERS=unit,cpu,lean,measure \
+	  MEASUREMENTS=/data/scmd/data/s43e_v1/measurements.json
 
 report-S2: ## the full S2 evidence chain: corpus measurement, then the suite, then the report
 	$(MAKE) corpus

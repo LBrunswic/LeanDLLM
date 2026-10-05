@@ -772,6 +772,51 @@ def cmd_s43d_gate(args: argparse.Namespace) -> int:
     return 1 if any(m["verdict"] == "fail" for m in rows) else 0
 
 
+def cmd_s43e_gate(args: argparse.Namespace) -> int:
+    """`[S43e]`'s rows — the v5e view of the Phase B database and cst2k; see `scmd/report/s43e.py`.
+
+    Reads the view's audit, probes and kernel-mode oracle JSON and cst2k's measurements; each missing
+    input drops its rows by name, so the stage renders INCOMPLETE rather than green on a default."""
+    import tomllib
+    from scmd.report.s43e import S43E_DIR, s43e_measurements
+
+    cfg = load_host_config(args.host or None)
+    gate = thresholds(load_gates(), "S43e")
+    detail: dict[str, Any] = {"host": cfg.name, "source": f"s43e-gate [m] {cfg.name}"}
+    if args.view_spec:
+        detail["pinned_database_id"] = tomllib.loads(Path(args.view_spec).read_text())["view"]["database_id"]
+        detail["view_spec"] = args.view_spec
+    for name, path in (("audit", args.audit), ("probes", args.probes), ("oracle", args.oracle),
+                       ("cst2k", args.cst2k)):
+        if path:
+            doc = json.loads(Path(path).read_text(encoding="utf-8"))
+            if name == "oracle":
+                doc = {k: v for k, v in doc.items() if k != "failures"} | {"failures_first": doc.get("failures", [])[:10]}
+            detail[name] = doc
+            detail[f"{name}_path"] = path
+    rows = s43e_measurements(detail, gate)
+    for m in rows:
+        val = m["measured"]
+        shown = f"{val:.6g}" if isinstance(val, float) else json.dumps(val)[:40]
+        tgt = str(m.get("target", ""))
+        label = "RPT " if "report-only" in tgt else m["verdict"].upper()
+        print(f"  {label:4s} {m['key']:50s} {shown:>40s}")
+    required = set(load_gates().get("S43e", {}).get("required_measurements", []))
+    missing = sorted(required - {m["key"] for m in rows})
+    if missing:
+        print(f"  required but NOT emitted ({len(missing)}): {missing}", file=sys.stderr, flush=True)
+    out_dir = Path(args.out) if args.out else Path(cfg.data_root) / "data" / S43E_DIR
+    out_dir.mkdir(parents=True, exist_ok=True)
+    (out_dir / "measurements.json").write_text(json.dumps(rows, indent=2, sort_keys=True) + "\n",
+                                               encoding="utf-8")
+    (out_dir / "SUMMARY.json").write_text(json.dumps({"stage": "S43e", "detail": detail,
+                                                      "measurements": rows}, indent=2,
+                                                     sort_keys=True, default=str) + "\n",
+                                          encoding="utf-8")
+    print(f"wrote {out_dir / 'measurements.json'}")
+    return 1 if any(m["verdict"] == "fail" for m in rows) else 0
+
+
 def cmd_s40_gate(args: argparse.Namespace) -> int:
     """`[S40]`'s rows — the v4.33.1 world exists, and the v4.31 world did not move.
 
@@ -1724,6 +1769,16 @@ def build_parser() -> argparse.ArgumentParser:
     s43d.add_argument("--oracle", default="", help="python -m scmd.data.view.cli oracle JSON")
     s43d.add_argument("--out", default="")
     s43d.set_defaults(func=cmd_s43d_gate)
+
+    s43e = sub.add_parser("s43e-gate", help="[S43e]: the v5e view of the Phase B database, and cst2k")
+    s43e.add_argument("--host", default="")
+    s43e.add_argument("--view-spec", default="", help="the view's spec toml (the pinned database_id)")
+    s43e.add_argument("--audit", default="", help="python -m scmd.data.view.cli2 audit JSON")
+    s43e.add_argument("--probes", default="", help="python -m scmd.data.view.cli2 probes JSON")
+    s43e.add_argument("--oracle", default="", help="python -m scmd.data.view.cli2 oracle JSON")
+    s43e.add_argument("--cst2k", default="", help="tools/measure/cst2k_release.py measure's measurements.json")
+    s43e.add_argument("--out", default="")
+    s43e.set_defaults(func=cmd_s43e_gate)
 
     s42 = sub.add_parser("s42-gate", help="[S42]: corpus_v5 extraction rows from the producers' artifacts")
     s42.add_argument("--host", default="")

@@ -50,6 +50,17 @@ class AssemblyError(ValueError):
 #: `role_family_len` (and the slot's family: a print or a term view).
 STRATA = ("role_len", "role_len_refs", "role_family_len")
 
+#: The evaluation controls an assembler may build (`[S43f]`'s report-only `eval.s43f_deps_removed_ratio`).
+#: `deps_removed`: the gold write set is DELETED from BASE and the slot count is kept, each gold slot
+#: replaced by a distractor drawn by the same rule (the same pool, draw and strata, matched to that
+#: gold slot); no gold constant re-enters through the context. It breaks Article 14 by construction,
+#: so it is an EVALUATION control only:
+#: - it needs `acknowledged=True` (as v5d's `scmd.data.ablate.DepsRemoved` did);
+#: - it needs `strict=False`: the training path assembles with `strict=True` (Article 14 enforced)
+#:   and so cannot build it;
+#: - `collate_v5e` refuses an ablated example unless `allow_ablation` names it.
+ABLATIONS = ("deps_removed",)
+
 
 @dataclass(frozen=True)
 class Arm:
@@ -82,6 +93,8 @@ class AssembledV5e:
     slot_consts: list[int]
     tiers: list[str]
     diag: dict[str, int] = field(default_factory=dict)
+    #: the evaluation control this load was built under (`ABLATIONS`), or None
+    ablation: str | None = None
 
 
 @dataclass(frozen=True)
@@ -102,6 +115,12 @@ class PlanV5e:
     n_context: int
     context_cut: int
     context_unshowable: int
+    #: an evaluation control (`ABLATIONS`): which, how many gold slots it removed, how many
+    #: replacements it drew, and how many removed gold constants the context would have dealt back
+    ablation: str | None = None
+    gold_removed: int = 0
+    replacements: int = 0
+    gold_kept_out_of_context: int = 0
 
 
 def k_bucket(n: int, buckets: Sequence[int]) -> int:
@@ -115,8 +134,20 @@ class V5eAssembler:
     def __init__(self, shard: Shard2, arm: Arm, *, vocab_size: int, self_id: int,
                  pool_rows: Sequence[int] | None = None, H: int = 512, k_max: int = 128,
                  buckets: Sequence[int] = (16, 32, 64, 128), c_max: int = 64, draw: str = "F",
-                 strict: bool = True, strata: str = "role_len", cutoff: str = "sym_total"):
+                 strict: bool = True, strata: str = "role_len", cutoff: str = "sym_total",
+                 ablation: str | None = None, acknowledged: bool = False):
         import numpy as np
+        if ablation is not None:
+            if ablation not in ABLATIONS:
+                raise AssemblyError(f"ablation {ablation!r}: one of {ABLATIONS}")
+            if not acknowledged:
+                raise AssemblyError(f"{ablation} needs acknowledged=True: it is the R1 control, and a "
+                                    "training run built on it learns to ignore BASE. Ask for it in words.")
+            if strict:
+                raise AssemblyError(f"{ablation} deletes the gold write set from BASE, which Article 14 "
+                                    "forbids: it is an evaluation control (strict=False); the training "
+                                    "path assembles with strict=True and cannot build it")
+        self.ablation = ablation
         self.s, self.arm, self.V, self.self_id = shard, arm, int(vocab_size), int(self_id)
         self.H, self.k_max, self.buckets, self.c_max, self.draw_how = H, k_max, tuple(buckets), c_max, draw
         self.strict = strict
@@ -225,7 +256,19 @@ class V5eAssembler:
         dists = self.pool.draw(c_t, gold, rng=rd, how=how, exclude=self.core,
                                limit=self.k_max - len(gold))
         dists = [x for x in dists if x in s.u_pos]
-        base = set(gold) | set(dists)
+        removed = 0
+        repl: list[int] = []
+        if self.ablation == "deps_removed":
+            # each gold slot replaced by a distractor matched to it (its stratum), from the same pool
+            # and draw, on a stream of its own so the load's other draws do not move
+            rr = random.Random(derive("v5e/deps_removed", seed, epoch, i))
+            repl = [x for x in self.pool.draw(c_t, gold, rng=rr, how=how,
+                                              exclude=self.core | set(dists), limit=len(gold))
+                    if x in s.u_pos]
+            removed = len(gold)
+            gold_removed = frozenset(gold)
+            gold = []
+        base = set(gold) | set(dists) | set(repl)
         if self.cutoff == "sym_total":
             ctx = sym_total(c_t, base, d1=self.d1_of(i), core=self.core, budget=self.c_max,
                             seed=derive("v5e/cutoff", seed, epoch, i))
@@ -233,19 +276,26 @@ class V5eAssembler:
             ctx = self._p5(i, c_t, base)
         n_unshowable = sum(1 for x in ctx if x not in s.u_pos)
         ctx = [x for x in ctx if x in s.u_pos and x != c_t]
+        n_ctx_gold = 0
+        if removed:
+            n_ctx_gold = sum(1 for x in ctx if x in gold_removed)
+            ctx = [x for x in ctx if x not in gold_removed]
         room = self.k_max - len(base)
         n_cut = max(0, len(ctx) - room)
         if n_cut:
             ctx = ctx[:room]
-        slots = sorted(gold) + sorted(dists) + ctx
+        slots = sorted(gold) + sorted(repl) + sorted(dists) + ctx
         tiers = {x: "gold" for x in gold}
+        tiers.update({x: "replacement" for x in repl})
         tiers.update({x: "distractor" for x in dists})
         tiers.update({x: "context" for x in ctx})
         random.Random(derive("v5e/perm", seed, epoch, i)).shuffle(slots)
         return PlanV5e(i=int(i), seed=seed, epoch=int(epoch), draw=how, const_id=c_t,
                        k=k_bucket(len(slots), self.buckets), slots=tuple(slots),
                        tiers=tuple(tiers[c] for c in slots), n_gold=len(gold), n_distractors=len(dists),
-                       n_context=len(ctx), context_cut=n_cut, context_unshowable=n_unshowable)
+                       n_context=len(ctx), context_cut=n_cut, context_unshowable=n_unshowable,
+                       ablation=self.ablation, gold_removed=removed, replacements=len(repl),
+                       gold_kept_out_of_context=n_ctx_gold)
 
     def k_of(self, i: int, *, seed: int | str = 0, epoch: int = 0, draw: str | None = None) -> int:
         """The load's K bucket: its plan's, with no stream filled."""
@@ -329,6 +379,12 @@ class V5eAssembler:
         if len(pos) != len(p_holes):
             raise AssemblyError(f"example {i}: {len(pos)} proof hole positions for {len(p_holes)} holes")
         for j, c in zip(pos, p_holes):
+            if self.ablation == "deps_removed" and c != c_t and c not in self.core_id and c not in slot_of:
+                # the gold constant was deleted from BASE: no pointer exists, and the proof stream
+                # is not a label here (the control scores the model's own drawn proofs)
+                p_ids[j] = self.overflow_id
+                diag["gold_removed_in_proof"] += 1
+                continue
             if c == c_t:
                 p_ids[j] = self.self_id
                 diag["self"] += 1
@@ -354,6 +410,10 @@ class V5eAssembler:
         diag["distractors"] = plan.n_distractors
         diag["gold"] = plan.n_gold
         diag["overflow_consts"] = len(pi.overflow)
+        if plan.ablation:
+            diag["gold_removed"] = plan.gold_removed
+            diag["replacements"] = plan.replacements
+            diag["gold_kept_out_of_context"] = plan.gold_kept_out_of_context
         self.stats.update({"examples": 1, "context_cut": plan.context_cut,
                            "examples_with_overflow": int(bool(pi.overflow)),
                            "write_set_missing": diag["write_set_missing"],
@@ -361,7 +421,8 @@ class V5eAssembler:
         return AssembledV5e(i=i, const_id=c_t, k=plan.k, target=target, proof=p_ids, premises=premises,
                             premise_role=[s.role_of(c) for c in slots],
                             slot_handle=[pi.handle[c] for c in slots], spans=spans,
-                            slot_consts=list(slots), tiers=list(plan.tiers), diag=dict(diag))
+                            slot_consts=list(slots), tiers=list(plan.tiers), diag=dict(diag),
+                            ablation=plan.ablation)
 
 
 @dataclass(frozen=True)
@@ -440,7 +501,8 @@ def check_v5e_batch(b: dict[str, Any], lay: IdLayout) -> None:
 
 
 def collate_v5e(batch: Sequence[AssembledV5e], *, pad_id: int = 0, lt: int = 256, ly: int = 384,
-                lp: int = 80, k: int | None = None, layout: IdLayout | None = None) -> dict[str, Any]:
+                lp: int = 80, k: int | None = None, layout: IdLayout | None = None,
+                allow_ablation: str | None = None) -> dict[str, Any]:
     """Pad a batch to `(B, Lt)`, `(B, K, Lp)`, `(B, Ly)` (design §6; model note §7), int64 ids.
     `K` is the batch's bucket (the largest example's, or `k`). Over-long streams are cut and COUNTED,
     never silently: `truncated` counts the batch's cut targets, proofs and slots, and per example
@@ -449,6 +511,11 @@ def collate_v5e(batch: Sequence[AssembledV5e], *, pad_id: int = 0, lt: int = 256
     length, so a view built on it is measured, not trained on. With `layout`, the batch is checked
     against the model's contract (`check_v5e_batch`) and a cut that breaks it raises."""
     import numpy as np
+    for a in batch:
+        if getattr(a, "ablation", None) is not None and a.ablation != allow_ablation:
+            raise BatchContractError(f"example {a.i} was assembled under the evaluation control "
+                                     f"{a.ablation!r}; a training batch refuses it (pass "
+                                     f"allow_ablation={a.ablation!r} to collate an evaluation batch)")
     n = len(batch)
     K = k if k is not None else max(a.k for a in batch)
     target = np.full((n, lt), pad_id, dtype=np.int64)
@@ -469,10 +536,16 @@ def collate_v5e(batch: Sequence[AssembledV5e], *, pad_id: int = 0, lt: int = 256
     for b, a in enumerate(batch):
         if len(a.premises) > K:
             raise AssemblyError(f"example {a.i}: {len(a.premises)} slots in a batch padded to K = {K}")
-        t, p = a.target[:lt], a.proof[:ly]
+        a_proof = a.proof
+        if getattr(a, "ablation", None) == "deps_removed":
+            # the control's gold proof points at slots that were deleted: it is no label, and the
+            # batch carries no proof (all pad, mask off); the control scores the model's own draws
+            a_proof = []
+            cut["proof_withheld_by_ablation"] += 1
+        t, p = a.target[:lt], a_proof[:ly]
         cut["target"] += len(a.target) > lt
-        cut["proof"] += len(a.proof) > ly
-        t_cut[b], p_cut[b] = len(a.target) > lt, len(a.proof) > ly
+        cut["proof"] += len(a_proof) > ly
+        t_cut[b], p_cut[b] = len(a.target) > lt, len(a_proof) > ly
         target[b, :len(t)] = t
         tmask[b, :len(t)] = True
         proof[b, :len(p)] = p

@@ -128,14 +128,13 @@ KNOWN_UNSATISFIABLE: frozenset[tuple[str, str]] = frozenset({
     #         and `v5e.unk_rows`, and the cst2k rows already clear: on the v5d emitters' literals (the
     #         looseness the [S43] correction names) and on `tools/measure/cst2k_release.py`. Each entry
     #         closes, and is deleted, in the commit that lands its producer.
-    #         TWENTY-THREE are DELETED on corpus/v5e-eval (2026-10-04), which carries the view branch
-    #         (2f565a7 through corpus/v5e-pipe, and c1b89d2 merged directly): its `audit2.py`,
-    #         `probes2.py`, `splits2.py` and `build2.py` write them. The FOUR left are the ones the
-    #         view branch does not yet write as literals.
-    ("S43e", "v5e.shown_definitions_without_lemmas"),
-    ("S43e", "v5e.write_set_in_base_frac.lean_core"),
-    ("S43e", "v5e.write_set_in_base_frac.none"),
-    ("S43e", "v5e.write_set_in_base_frac.top100"),
+    #         TWENTY-THREE CLOSED 2026-10-05, when corpus/v5e (this block) was merged into
+    #         corpus/v5e-view2: the view's audit, probes and splits (`scmd/data/view/audit2.py`,
+    #         `probes2.py`, `splits2.py`) already produce them, so their entries are DELETED in the
+    #         merge commit. The last FOUR (the three per-arm Article 14 keys, which the audit writes
+    #         through an f-string the scan cannot read, and `shown_definitions_without_lemmas`, the
+    #         signed correction's) CLOSED the same day: `scmd/report/s43e.py` + `scmd.report.cli
+    #         s43e-gate` emit every [S43e] key by its literal name, and their entries are DELETED.
     #   [S43f] SEVENTEEN — the pilot's campaign rows. OWNER: the v5e eval harness (draws,
     #         kernel-mode verification, floor, scoring; NOT YET BUILT as this lands) and the launch's
     #         run records. The stage has not run; this is the pre-spend moment the list exists for.
