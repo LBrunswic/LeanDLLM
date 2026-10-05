@@ -150,6 +150,8 @@ def cmd_v5e_draw(args: argparse.Namespace) -> int:
     tok, tok_where = D.view_tokenizer(src.shard)
     vman = src.shard.manifest["view"]
     layer = _layer(args.release, vman["database_id"])
+    # Names decoded as the view's gold oracle decodes them (bare where they resolve; view a45193d).
+    bare_of = D.bare_resolvers(layer)
     dcfg = D.DrawConfig(n=1 if args.gold else int(args.n), steps=int(args.steps),
                         temperature=float(args.temperature), batch=int(args.batch),
                         draw_seed=int(args.draw_seed), load_seed=int(args.load_seed),
@@ -170,10 +172,11 @@ def cmd_v5e_draw(args: argparse.Namespace) -> int:
             for key, row in targets:
                 a = src.asm.assemble(int(row), seed=dcfg.load_seed, epoch=dcfg.load_epoch)
                 try:
-                    texts = ([D.gold_text(src, row, dcfg, tok=tok, name_parts=layer.parts)]
+                    texts = ([D.gold_text(src, row, dcfg, tok=tok, name_parts=layer.parts,
+                                          bare_of=bare_of)]
                              if args.gold else
                              D.corrupted_gold(src, row, dcfg, int(args.gold_corrupt), tok=tok,
-                                              name_parts=layer.parts))
+                                              name_parts=layer.parts, bare_of=bare_of))
                     errs = [None] * len(texts)
                 except Exception as e:  # noqa: BLE001
                     texts, errs = [None], [f"{type(e).__name__}: {str(e)[:200]}"]
@@ -198,7 +201,7 @@ def cmd_v5e_draw(args: argparse.Namespace) -> int:
                       manifest={**common, "checkpoint": ck, "ema": True,
                                 "sampler": {"class": "ConfidenceSampler", "steps": dcfg.steps,
                                             "temperature": dcfg.temperature}},
-                      progress=_log if args.verbose else None)
+                      progress=_log if args.verbose else None, bare_of=bare_of)
     _log(f"{man['n_candidates']} candidates ({man['n_targets']} targets x {dcfg.n}), "
          f"{man['decode_errors']} undecodable, {man['wall_s']} s ({man['s_per_candidate']} s each) "
          f"on {man['draw_identity']} -> {out}")

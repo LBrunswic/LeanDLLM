@@ -132,8 +132,37 @@ def _batch_on(src: Any, a: Any, b: int, device: str) -> dict[str, Any]:
     return src.device_batch(out, device)
 
 
+def bare_resolvers(layer: Any) -> Callable[[int], Any]:
+    """`const -> decode2.bare_resolver` for that constant's declaration scope, built as the view's
+    gold oracle builds it (`oracle2.row_namespaces` over the database's text row): a name the
+    decoder would write `_root_.N` is written `N` when `N` resolves to itself there. Without it a
+    model proof that cites, say, `rfl` decodes to `intro _root_.rfl` and fails for the decoder's
+    sake (view a45193d). Cached per constant; `None` for a constant with no `ok` text row."""
+    from scmd.data.view.decode2 import bare_resolver
+    from scmd.data.view.oracle2 import row_namespaces
+
+    rows: dict[int, Any] = {}
+    names: dict[str, int] | None = None
+    cache: dict[int, Any] = {}
+
+    def of(c: int) -> Any:
+        nonlocal names
+        c = int(c)
+        if c not in cache:
+            if not rows:
+                rows.update({int(t["c"]): t for t in layer.db.text_rows() if t["status"] == "ok"})
+            if names is None:
+                names = layer.by_display()
+            t = rows.get(c)
+            cache[c] = None if t is None else bare_resolver(names.__contains__,
+                                                            row_namespaces(layer, t))
+        return cache[c]
+    return of
+
+
 def draw_target(model: Any, src: Any, key: str, row: int, cfg: DrawConfig, *, sampler: Any,
-                tok: Any, name_parts: Callable[[int], tuple], device: str) -> list[dict[str, Any]]:
+                tok: Any, name_parts: Callable[[int], tuple], device: str,
+                bare_of: Callable[[int], Any] | None = None) -> list[dict[str, Any]]:
     """`cfg.n` draws for one target, each a record (see the module docstring)."""
     import torch
 
@@ -141,6 +170,7 @@ def draw_target(model: Any, src: Any, key: str, row: int, cfg: DrawConfig, *, sa
     from scmd.tok.render import split_at_eos
 
     a = src.asm.assemble(int(row), seed=cfg.load_seed, epoch=cfg.load_epoch)
+    bare = bare_of(a.const_id) if bare_of else None
     lay = src.layout
     gen = torch.Generator(device=torch.device(device))
     gen.manual_seed(target_seed(cfg.draw_seed, key))
@@ -158,7 +188,7 @@ def draw_target(model: Any, src: Any, key: str, row: int, cfg: DrawConfig, *, sa
                    "n_core": sum(1 for x in real if lay.vocab_size <= x < lay.v_out),
                    "text": None, "proof_sha": None, "decode_error": None}
             try:
-                d = src.decode(ids, a, tok=tok, name_parts=name_parts)
+                d = src.decode(ids, a, tok=tok, name_parts=name_parts, bare=bare)
                 rec["text"] = d.text
                 rec["proof_sha"] = proof_sha(d.text)
             except Exception as e:  # noqa: BLE001 — an undecodable draw is a failure, recorded
@@ -169,15 +199,18 @@ def draw_target(model: Any, src: Any, key: str, row: int, cfg: DrawConfig, *, sa
 
 
 def gold_text(src: Any, row: int, cfg: DrawConfig, *, tok: Any,
-              name_parts: Callable[[int], tuple]) -> str:
+              name_parts: Callable[[int], tuple],
+              bare_of: Callable[[int], Any] | None = None) -> str:
     """The row's GOLD proof at the eval load, decoded exactly as a draw is: the positive control
     (a gold proof the verifier does not accept is a fault of the decode or of the verifier)."""
     a = src.asm.assemble(int(row), seed=cfg.load_seed, epoch=cfg.load_epoch)
-    return src.decode(a.proof, a, tok=tok, name_parts=name_parts).text
+    bare = bare_of(a.const_id) if bare_of else None
+    return src.decode(a.proof, a, tok=tok, name_parts=name_parts, bare=bare).text
 
 
 def corrupted_gold(src: Any, row: int, cfg: DrawConfig, k: int, *, tok: Any,
-                   name_parts: Callable[[int], tuple]) -> list[str]:
+                   name_parts: Callable[[int], tuple],
+                   bare_of: Callable[[int], Any] | None = None) -> list[str]:
     """`k` NEAR MISSES of the row's gold proof: each pointer the gold writes is moved to another of
     the example's slots, uniformly, seeded by `(draw_seed, row, variant)`. The negative control the
     gold is the positive one for, and a realistic candidate for timing the verifier: the text is a
@@ -185,6 +218,7 @@ def corrupted_gold(src: Any, row: int, cfg: DrawConfig, k: int, *, tok: Any,
     import random
 
     a = src.asm.assemble(int(row), seed=cfg.load_seed, epoch=cfg.load_epoch)
+    bare = bare_of(a.const_id) if bare_of else None
     lay = src.layout
     k_real = len(a.slot_consts)
     out = []
@@ -195,7 +229,7 @@ def corrupted_gold(src: Any, row: int, cfg: DrawConfig, k: int, *, tok: Any,
             if lay.v_out <= x < lay.v_out + k_real and k_real > 1:
                 j = x - lay.v_out
                 ids[i] = lay.v_out + rng.choice([s for s in range(k_real) if s != j])
-        out.append(src.decode(ids, a, tok=tok, name_parts=name_parts).text)
+        out.append(src.decode(ids, a, tok=tok, name_parts=name_parts, bare=bare).text)
     return out
 
 
@@ -223,7 +257,8 @@ def draw_identity(ident: Mapping[str, Any]) -> str:
 def run_draws(model: Any, ema: Any, src: Any, targets: Sequence[tuple[str, int]], cfg: DrawConfig, *,
               sampler: Any, tok: Any, name_parts: Callable[[int], tuple], device: str,
               out: str | Path, manifest: Mapping[str, Any],
-              progress: Callable[[str], None] | None = None) -> dict[str, Any]:
+              progress: Callable[[str], None] | None = None,
+              bare_of: Callable[[int], Any] | None = None) -> dict[str, Any]:
     """Every target's draws under EMA weights to `out/draws.jsonl`, and `out/manifest.json`. Write-once:
     an existing `draws.jsonl` is refused (GAP-M7-005's rule for a pass@k payload)."""
     out = Path(out)
@@ -236,7 +271,7 @@ def run_draws(model: Any, ema: Any, src: Any, targets: Sequence[tuple[str, int]]
     with ema.average_parameters(model), open(f, "w", encoding="utf-8") as fh:
         for i, (key, row) in enumerate(targets):
             recs = draw_target(model, src, key, row, cfg, sampler=sampler, tok=tok,
-                               name_parts=name_parts, device=device)
+                               name_parts=name_parts, device=device, bare_of=bare_of)
             for r in recs:
                 fh.write(json.dumps(r, ensure_ascii=False, sort_keys=True) + "\n")
                 n_dec += r["decode_error"] is not None

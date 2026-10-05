@@ -479,7 +479,8 @@ class V5eSource:
         out, self.shapes = self.shapes, []
         return out
 
-    def decode(self, ids: Sequence[int], assembled: Any, *, tok: Any, name_parts: Any) -> Any:
+    def decode(self, ids: Sequence[int], assembled: Any, *, tok: Any, name_parts: Any,
+               bare: Any = None) -> Any:
         """A proof id sequence (gold or sampled) back to Lean text, by the view's own decoder
         (`scmd.data.view.decode2.decode_proof`) at this source's layout and arm: a pointer
         `V_out + j` is the example's slot `j`'s constant, a core id `V_tok + j` is the arm's `j`-th
@@ -490,7 +491,7 @@ class V5eSource:
 
         return decode_proof(ids, layout=self.layout, tok=tok, slot_consts=assembled.slot_consts,
                             core=self.asm.arm.core, target=assembled.const_id,
-                            name_parts=name_parts)
+                            name_parts=name_parts, bare=bare)
 
     def describe(self) -> dict[str, Any]:
         """What the run's `start` event records about its data, beside `hard_drop`."""

@@ -388,7 +388,7 @@ def test_every_v5e_model_tier_names_its_arm_and_an_unknown_tier_is_refused():
 
 
 def test_the_committed_lean_core_list_is_the_lean_core_tiers_length():
-    """The Lean-core list rebuilt from the training view (164 names, view 22d64a79…) is the
+    """The Lean-core list rebuilt from the training view (164 names; the same size on the final view 545a1e67…) is the
     Lean-core arm's `n_core`; `resolve_arm` refuses any other length. (Until 2026-10-05 the tier
     carried a placeholder of 256 that no committed list matched.)"""
     from scmd.model.scmd import V5E_LEAN_CORE_N_CORE

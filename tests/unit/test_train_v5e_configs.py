@@ -34,9 +34,9 @@ def test_every_v5e_config_carries_the_v5e_data_contract(name):
     assert "temporal" not in spec.split_names
 
 
-#: The rebuilt training view at the 2026-10-05 geometry (view branch 439347a), pinned in the pilot
+#: The FINAL training view (after the [S43e] rulings, view branch a45193d), pinned in the pilot
 #: and micro configs; any other view refuses them. tiny-v5e keeps its compliance-subset placeholder.
-TRAINING_VIEW_ID = "22d64a796c9ae7984700ad602bb4a81e6883430899a726cb3685739cb1aa4333"
+TRAINING_VIEW_ID = "545a1e673ea1b6fbf3cba6a522b9341627db8cf2fd2f6f44d4f4c518377b38b3"
 
 
 @pytest.mark.parametrize("name", V5E_CONFIGS)
@@ -52,7 +52,7 @@ def test_every_v5e_config_pins_the_training_view_or_a_placeholder_that_refuses(n
     check_view_id(spec.view_id, {"view": {"view_id": TRAINING_VIEW_ID}}, shard=spec.shard)
     with pytest.raises(V5eError):
         check_view_id(spec.view_id, {"view": {"view_id": "a" * 64}}, shard=spec.shard)
-    assert spec.n_examples == 161_458, "the view's rows train-side in both splits"
+    assert spec.n_examples == 161_461, "the view's rows train-side in both splits"
 
 
 @pytest.mark.parametrize("name", PILOT_ARMS)

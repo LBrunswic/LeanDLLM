@@ -676,7 +676,7 @@ PILOT_V5: Final[ScmdConfig] = replace(PILOT, k_max=32, lt=384, ly=1024)
 #:     artifact's `CARD.json`, `V = 2560`). It was 2,048 before; no checkpoint was trained at it.
 #:   * `V5E_LEAN_CORE_N_CORE` is 164, NO LONGER A PLACEHOLDER (2026-10-05): the list committed at
 #:     `config/views/cores/lean_core.json` was rebuilt from the training view's `file` train split
-#:     (view 22d64a79…). It stood at 256 before; `scmd.train.v5e.resolve_arm` refuses a list of
+#:     (views 22d64a79… and the final 545a1e67…). It stood at 256 before; `scmd.train.v5e.resolve_arm` refuses a list of
 #:     any other length, so no run could launch on the placeholder.
 #:
 #: The three arms differ in `n_core` ALONE (`vocab_size` is the tokenizer's in all three), so the

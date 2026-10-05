@@ -43,14 +43,15 @@ epochs = 100
 source = "shards"
 shard = "corpus_v5e_ml_view"
 tokenizer = "cst2k"
-# The rebuilt training view at the 2026-10-05 geometry (view branch 439347a; shard
-# /data/scmd/scratch/v5e/view/v5e-ml-b5-cst2k-encode2, which `data.shard` must resolve to under the
-# host's shard root at launch): 178,712 rows (print 144,046, term 34,666), cst2k fitted
+# THE FINAL training view, after the maintainer's [S43e] rulings of 2026-10-05 (view branch
+# a45193d; every one of [S43e]'s 39 measurement rows passes): shard
+# /data/scmd/scratch/v5e/view/v5e-ml-b5-cst2k-encode3, which `data.shard` must resolve to under the
+# host's shard root at launch. 178,717 rows (print 144,049, term 34,668), cst2k fitted
 # (tokenizer_id e0e67e4c…, V 2,560), Lt 1,024 / Ly 512 / Lp 256 / k_max 128 / H 1,024.
-view_id = "22d64a796c9ae7984700ad602bb4a81e6883430899a726cb3685739cb1aa4333"
+view_id = "545a1e673ea1b6fbf3cba6a522b9341627db8cf2fd2f6f44d4f4c518377b38b3"
 # The view's rows train-side in BOTH splits (`file` and `novel_premises`, by const id); the run
 # re-derives it and refuses a mismatch.
-n_examples = 161458
+n_examples = 161461
 # The v5e split has two sides, `file` and `novel_premises` (`scmd.data.view.splits2`): no temporal
 # one. A row trains when it is train-side in both, by const id (`assignment_by_id`).
 split = "file,novel_premises"
