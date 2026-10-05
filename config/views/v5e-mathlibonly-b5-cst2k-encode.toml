@@ -30,8 +30,11 @@ k_buckets = [16, 32, 64, 128]
 # H = 1,024; the 512 of the base specs was the design's placeholder "until set". The model's
 # `index_pool` must match.
 index_pool = 1024
-# lengths are in fitted tokens; no row is refused for length (collate counts every cut)
-refuse = false
+# the encode stage REFUSES a row whose target exceeds Lt or whose proof exceeds Ly, in fitted tokens
+# (counted per family as target_over_lt / proof_over_ly): the training source refuses a target or
+# proof cut at collate (doc/v5e-pipeline-2026-10-04.md §8.1). A slot view over Lp is cut at collate
+# and counted per example (`premise_cut`), never refused.
+refuse = true
 
 [target]
 families = ["print", "term"]
