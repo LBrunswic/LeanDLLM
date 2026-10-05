@@ -112,3 +112,9 @@ rebuilt by `rebuild_pipeline.sh` (build, `splits --reuse`, `cores`, audit, probe
 oracle). The files are named as above: `head`, `pipeline.log`, `encode.manifest.json`,
 `encode.splits.json`, `encode.audit.json`, `encode.probes.json`, `shape.json`, `encode.oracle.json`
 and `encode.oracle.verdicts.meta.json`, `s43e.measurements.json`, the logs and `*.time`.
+
+### `b5-encode/rebuild3/`: the training view after the rulings of 2026-10-05
+
+`v5e-ml-b5-cst2k-encode3` (§3E): per-scope binder numbering, bare names, after_colon over served rows,
+unencodable lemmas apart, definitional_share from 4C's OPAQUE.jsonl. Built by `rebuild3_pipeline.sh`
+(audit with `--opaque`); the files are named as in `rebuild/`.

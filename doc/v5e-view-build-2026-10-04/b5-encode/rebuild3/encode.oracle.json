@@ -1,0 +1,53 @@
+{
+ "accepted": 1930,
+ "arm": "none",
+ "database_id": "0b031c70b0ae2a672cf2dfcaa2d08dba827eb858b5475e24741334b4cddaed0a",
+ "failures": [],
+ "format": "scmd-v5e-gold-oracle/1",
+ "load": {
+  "epoch": 0,
+  "seed": 0
+ },
+ "mode": "kernel",
+ "n_decoded": 1930,
+ "n_decoded_byte_identical_to_database": 804,
+ "n_names_written": 8392,
+ "n_view_rows": 1930,
+ "outcomes": {
+  "accepted": 1930,
+  "not_in_view": 70
+ },
+ "pins": {
+  "database_id": "0b031c70b0ae2a672cf2dfcaa2d08dba827eb858b5475e24741334b4cddaed0a",
+  "mathlib_rev": "db584cd6d46c92f209a44c0f1c829460d327499d",
+  "release": "/data/scmd/scratch/v5e/ml/release-b5",
+  "scmd_bench": "/home/maxbrain/scmd-bench-probe",
+  "scmd_bench_commit": "9491050a752c471f15a439d74b928492c5501a27",
+  "spec": "/home/maxbrain/scmd-bench-probe/corpora/v5e-mathlibonly.toml",
+  "spec_sha256": "bc74b25f37ead5ab1c645666af16819d5408420c7eb1d80fe20fe69652a089a3",
+  "toolchain": "leanprover/lean4:v4.33.1",
+  "workspace": "/data/scmd/lean/library-v4.33.1/flt"
+ },
+ "sample": {
+  "n": 2000,
+  "path": "/home/maxbrain/LeanDLLM-v5e-view/tests/fixtures/v5e_gold_oracle_sample.json",
+  "rule": "the n ok text rows of the database whose blake2b-64(f'{seed}\\0{const_id}') is smallest; drawn from the database, before and independently of any view",
+  "seed": 20261005,
+  "sha256": "745095448a268373bae15fb818d79343d4112bf9b90a7243cc766e841114ac95"
+ },
+ "tokenizer_id": "e0e67e4c7047112ce8df5a546e83afadb7b5ab041bd1a90e9cd1e30f52315b5d",
+ "v5e.gold_oracle_whole_view_frac": 1.0,
+ "verify": {
+  "bisect_calls": 0,
+  "counts": {
+   "accepted": 1930
+  },
+  "cpu_s": {
+   "descendants_s": 6695.4,
+   "workers_s": 6684.6
+  },
+  "rowcheck_calls": 1,
+  "wall_s": 1813.5
+ },
+ "view_id": "545a1e673ea1b6fbf3cba6a522b9341627db8cf2fd2f6f44d4f4c518377b38b3"
+}

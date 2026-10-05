@@ -4,11 +4,11 @@
  "recipe": "the 100 constants the most train rows' proofs write (row frequency over each train row's write-set W), ties by name",
  "source": {
   "database_id": "0b031c70b0ae2a672cf2dfcaa2d08dba827eb858b5475e24741334b4cddaed0a",
-  "view_id": "22d64a796c9ae7984700ad602bb4a81e6883430899a726cb3685739cb1aa4333",
+  "view_id": "545a1e673ea1b6fbf3cba6a522b9341627db8cf2fd2f6f44d4f4c518377b38b3",
   "split": "file",
   "side": "train"
  },
- "n_train_rows": 169404,
+ "n_train_rows": 169408,
  "constants": [
   {
    "name": "rfl",
@@ -28,7 +28,7 @@
   {
    "name": "Eq.symm",
    "decl_uid": "81f0dd7295383505af1f77f6127e0765",
-   "rows": 5212
+   "rows": 5213
   },
   {
    "name": "And.left",
@@ -73,7 +73,7 @@
   {
    "name": "Eq.trans",
    "decl_uid": "43ad7ff8fc71a827aba7aaef30457b51",
-   "rows": 1400
+   "rows": 1401
   },
   {
    "name": "Iff.trans",
@@ -83,17 +83,17 @@
   {
    "name": "congr_arg",
    "decl_uid": "32445298e056e5d41cec33db7b787f90",
-   "rows": 1290
+   "rows": 1291
   },
   {
    "name": "mul_one",
    "decl_uid": "444e698d4171463095fea48e7c692615",
-   "rows": 1271
+   "rows": 1272
   },
   {
    "name": "Subtype.property",
    "decl_uid": "2519f68446cb5ebbe00cd0a68dbfacd5",
-   "rows": 1202
+   "rows": 1203
   },
   {
    "name": "add_comm",
@@ -128,7 +128,7 @@
   {
    "name": "eq_or_ne",
    "decl_uid": "09fcd0da18dbb4ebecec826d9c752a77",
-   "rows": 949
+   "rows": 951
   },
   {
    "name": "Iff.symm",
@@ -181,14 +181,14 @@
    "rows": 750
   },
   {
-   "name": "sub_eq_add_neg",
-   "decl_uid": "d6147c4ac6aa81874050ef98d2848565",
+   "name": "smul_eq_mul",
+   "decl_uid": "83f4ba49d0f966283ebc26f25afe867f",
    "rows": 741
   },
   {
-   "name": "smul_eq_mul",
-   "decl_uid": "83f4ba49d0f966283ebc26f25afe867f",
-   "rows": 740
+   "name": "sub_eq_add_neg",
+   "decl_uid": "d6147c4ac6aa81874050ef98d2848565",
+   "rows": 741
   },
   {
    "name": "Equiv.symm",
@@ -253,7 +253,7 @@
   {
    "name": "ne_eq",
    "decl_uid": "b35d28da8fcd88a23b74c6b1075ee280",
-   "rows": 582
+   "rows": 583
   },
   {
    "name": "Prod.snd",

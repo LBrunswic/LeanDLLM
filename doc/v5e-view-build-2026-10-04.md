@@ -7,8 +7,9 @@
 (`~/LeanDLLM-v5e/doc/v5e-S43e-draft-2026-10-04.md`, not registered). The v5d builder (`build.py`,
 `source.py`, `encode.py`, `decode.py`, `splits.py`, …) is untouched; v5e is new modules beside it.
 
-**Status (2026-10-05).** The training view of build 5 is built: `v5e-ml-b5-cst2k-encode2`, view
-`22d64a79…`, with cst2k FITTED (`tokenizer_id` `e0e67e4c…`, V = 2,560) after its O1 (the term
+**Status (2026-10-05, late).** The training view of build 5 is `v5e-ml-b5-cst2k-encode3`, view
+`545a1e67…`, after the maintainer's rulings on the `[S43e]` rows (§3E), and every gated row passes.
+Before it came `v5e-ml-b5-cst2k-encode2`, view `22d64a79…`, with cst2k FITTED (`tokenizer_id` `e0e67e4c…`, V = 2,560) after its O1 (the term
 family), at the maintainer's geometry of 2026-10-05 (Lt 1,024, Ly 512, Lp 256, H 1,024). Its
 `[S43e]` figures are §3D, and the report is `reports/S43e-M2-dataset.md`. The first training view, at
 Lt 256 (`851facd3…`, §3C), was superseded the same day. Two development views of build 5 came before
@@ -762,7 +763,7 @@ report-only control (`eval.s43f_deps_removed_ratio.<arm>`):
   draws.
 - Each guard has a negative control (`tests/unit/test_view_deps_removed2.py`, sabotaged copies).
 
-## 3D. The training view: build 5, cst2k fitted, at the 2026-10-05 geometry (the `[S43e]` figures)
+## 3D. The training view at the 2026-10-05 geometry, before the rulings (superseded by §3E)
 
 **Why it was rebuilt.** The maintainer ruled the pilot's geometry on 2026-10-05; the coordinator
 relayed the rulings from corpus/v5e-train (`doc/v5e-review-2026-10-05.md` §5-§9 there):
@@ -897,6 +898,99 @@ refusals); 8,392 names were written, and 222 texts are byte-identical to the dat
 
 **1,929 of 1,930 accepted: 0.999482.** The one rejection is the same row as at Lt 256,
 `NumberField.Embeddings.pow_eq_one_of_norm_eq_one` (`intro _root_.rfl`, GAP-M2-040).
+
+## 3E. The training view after the rulings of 2026-10-05 (the `[S43e]` figures)
+
+**What changed** from §3D, each by a ruling the coordinator relayed, and the amendment applied in
+`a25ce6e`. The tokenizer did not change: `tokenizer_id` `e0e67e4c…`, V 2,560, no new base row and no
+refit (fit weighting ruled B).
+- **Equations (ruled A).** Term-family binders are numbered per scope (`scmd.tok.cst.term.fold_binders`,
+  `37acebd`). A binder past the 64-row cap takes the smallest index free in its scope, and references
+  and shadow counts are recomputed. 45 streams were folded, and no stream is refused `local_overflow`
+  any more. `shown_definitions_with_equations_frac` reads over definitions whose lemmas are
+  encodable. The rest are `v5e.shown_definitions_unencodable_lemmas`, report-only.
+- **Bare names** (`decode2.bare_resolver`, `d81bf3a`). A pointer is written `N`, not `_root_.N`,
+  where no namespace active for the declaration holds `ns.N`. `intro _root_.rfl` was a fresh binder
+  pattern.
+- **`db_after_colon_frac`** reads over the served (`ok`) rows.
+- **The tell bound** is 0.60, ruled B, post-hoc. Nothing in the view changed for it.
+- **`v5e.definitional_share`** comes from 4C's per-row needs:
+  `/data/scmd/scratch/v5e/ml/opaque-b5/OPAQUE.jsonl`, sha256 `499d1807…`, release `0b031c70`.
+
+All figures are `[m]`: node1, 2026-10-05 (`rebuild3_pipeline.sh`; evidence in
+`doc/v5e-view-build-2026-10-04/b5-encode/rebuild3/`).
+
+**The view.** `/data/scmd/scratch/v5e/view/v5e-ml-b5-cst2k-encode3` (1 h 40 min, 7.8 GiB RSS):
+- `view_id` **`545a1e673ea1b6fbf3cba6a522b9341627db8cf2fd2f6f44d4f4c518377b38b3`**;
+- `tokenizer_id` `e0e67e4c7047112ce8df5a546e83afadb7b5ab041bd1a90e9cd1e30f52315b5d` (unchanged);
+- the manifest's geometry: lt 1024, ly 512, lp 256, k_max 128, k_buckets [16, 32, 64, 128],
+  index_pool 1024, refuse true, proof_eos true;
+- the segment table is present for all 150,644 universe entries, each starting with the slot's own
+  view: **0 fallbacks**.
+
+**Article 7 per family** (`identity: true`):
+
+| outcome | print | term | total |
+|---|---:|---:|---:|
+| **emitted** | **144,049** | **34,668** | **178,717** |
+| `status:not_written` | 40,739 | 26,598 | 67,337 |
+| `tokenizer:undeclared_word` | 2,570 | 624 | 3,194 |
+| `target_over_lt` | 0 | 1,369 | 1,369 |
+| `tokenizer:noncanonical_local` | 783 | 156 | 939 |
+| `status:refused` | 498 | 314 | 812 |
+| `proof_over_ly` | 595 | 181 | 776 |
+| `tokenizer:unresolved_identifier` | 379 | 59 | 438 |
+| `spelled_outside_reference` | 333 | 17 | 350 |
+| `duplicate` | 69 | 30 | 99 |
+| `tokenizer:unseen_token` | 41 | 8 | 49 |
+| `gold_unencodable` | 20 | 5 | 25 |
+| `tokenizer:literal_unsupported` | 8 | 17 | 25 |
+| `target_header_unaligned` | 0 | 15 | 15 |
+| `tokenizer:span_misaligned` | 13 | 0 | 13 |
+| `tokenizer:unseen_local` | 2 | 0 | 2 |
+| `w_over_k_max` | 1 | 0 | 1 |
+
+- `tokenizer:local_overflow` is gone: it was 18 rows in §3D.
+- 19 more term targets now encode, but are over Lt.
+- **Trainable `n_examples`:** 161,461 train-side in both splits, 169,408 over `file`, 169,621 over
+  `novel_premises`.
+- **D7 lists** (`config/views/cores/`, from this view's `file` train split): `lean_core` 164,
+  `top100` 100.
+- **Shape:**
+  - 4.7% of own views and 10.8% of slots with companions exceed 256 tokens. The shard cuts none.
+  - Targets and proofs are within Lt and Ly; the longest proof is 511 tokens.
+  - Index overflow at H 1,024 is 0 (0.046 at 512).
+  - K mix in arm `none`: 127 / 3,248 / 11,302 / 5,323.
+  - All batches pass the model's contract in every arm.
+
+### The `[S43e]` keys: every gated row passes
+
+| key | measured | gate |
+|---|---|---|
+| `v5e.database_id`, `db_verify_ok`, `db_row_check_kernel`, `db_structures_rederived` | `0b031c70…`, true, true, true | as signed |
+| `v5e.db_after_colon_frac` | **1.0** (186,012 of 186,012 served rows; 0.999946 over ok + refused) | 1.0 |
+| `v5e.db_referenced_definitions_with_equations_frac` | 0.999039 | ≥ 0.99 |
+| `v5e.target_identity_frac` / `v5e.slot_identity_frac` | 1.0 (178,717) / 1.0 (150,644 slots, 180,173 segments) | 1.0 |
+| `v5e.write_set_in_base_frac.none` / `.lean_core` / `.top100` | 1.0 / 1.0 / 1.0 | 1.0 |
+| `v5e.cutoff_proof_independent` | true | true |
+| `v5e.spelled_names` / `reference_violations` / `anon_on_shown_constant` | 0 / 0 / 0 | 0 |
+| `v5e.gold_oracle_whole_view_frac` | **1.0** (1,930 of 1,930 pinned view rows, kernel mode; 804 decoded texts byte-identical to the database's) | 1.0 |
+| `v5e.view_comment_rows` / `v5e.unk_rows` | 0 / 0 | 0 |
+| `v5e.shown_definitions_with_equations_frac` | **1.0** (373,028 of 373,028 shown slots whose lemmas are encodable) | 1.0 |
+| `v5e.index_overflow_frac` | 0.0 | ≤ 0.001 |
+| `v5e.surface_probe_auc_folded_max` | **0.5602** (`n_reference_tokens`; combined 0.5949) | ≤ 0.60 (amended) |
+| `v5e.alpha_dups_within_train` / `cross_split_alpha_twins` | 0 / 0 | 0 |
+| `v5e.novel_premises_auc_deviation` | 0.009282 | ≤ 0.05 |
+| the six `v5e.cst2k_*` | 1.0, 0, 0, 0.997988, true, true | as signed |
+| `v5e.shown_definitions_unencodable_lemmas` | 5 constants (40 shown slots), all `literal_unsupported`: `eqComm`, `ExistsAndEq.existsAndEq`, `Matrix.cons_val` (a `%str`), `Ordinal.veblenWith`, `SSet.stdSimplex.nonDegenerateEquiv'` (a `_patWithRef` payload) | report |
+| `v5e.definitional_share` | **0.628944** of 178,717 rows need a body (print 0.622427, term 0.656023) | report |
+| `v5e.shown_definitions_without_lemmas` | 887 (19 in D4's population) | report |
+| `v5e.family_shares`, `out_of_context_indices`, `context_rows_by_role`, `retrieval_hard_tier_tell`, `H`, `V` | targets 0.806 / 0.194; 208 / 376 / 527 / 820; …; 0.6629; 1,024; 2,560 | report |
+
+GAP-M2-039..043 are closed in `reports/gaps/S43e.json`, each with what closed it.
+
+**The oracle.** The same pinned 2,000 rows, 1,930 of them view rows. 32 min 10 s, 6,685 CPU-s in the
+workers' slice. 8,392 names were written.
 
 ## 4. The tokenizer: what the view calls, and what cst2k still owes
 
@@ -1042,19 +1136,19 @@ and after, and they assemble 2-3 times faster (2.4-3.5 ms to 0.8-2.0 ms an examp
   tokenizer is refused when its `tokenizer_id` is not the shard's. `splits2.restrict` and
   `cli2 splits --reuse` are new.
 
-**What the launch takes from this branch (2026-10-05, the rebuilt view of §3D):**
+**What the launch takes from this branch (2026-10-05, the view of §3E):**
 
 | what | value |
 |---|---|
-| the view | `/data/scmd/scratch/v5e/view/v5e-ml-b5-cst2k-encode2`, its spec `config/views/v5e-mathlibonly-b5-cst2k-encode.toml` |
-| `data.view_id` | `22d64a796c9ae7984700ad602bb4a81e6883430899a726cb3685739cb1aa4333` |
+| the view | `/data/scmd/scratch/v5e/view/v5e-ml-b5-cst2k-encode3`, its spec `config/views/v5e-mathlibonly-b5-cst2k-encode.toml` |
+| `data.view_id` | `545a1e673ea1b6fbf3cba6a522b9341627db8cf2fd2f6f44d4f4c518377b38b3` |
 | the tokenizer | cst2k fitted, `tokenizer_id` `e0e67e4c7047112ce8df5a546e83afadb7b5ab041bd1a90e9cd1e30f52315b5d`, **V = 2,560**, `self_id` 8 |
-| `data.n_examples` | **161,458** for `split = ["file", "novel_premises"]`; 169,404 for `["file"]` |
+| `data.n_examples` | **161,461** for `split = ["file", "novel_premises"]`; 169,408 for `["file"]` |
 | the manifest's `view.spec.geometry` | `lt` **1024**, `ly` **512**, `lp` **256**, `k_max` 128, `k_buckets` [16, 32, 64, 128], `index_pool` **1024**, `refuse` true, `proof_eos` true |
-| segment table | present for all 150,627 universe entries, the first segment the slot's own view: **0 fallbacks** |
+| segment table | present for all 150,644 universe entries, the first segment the slot's own view: **0 fallbacks** |
 | D7 lists | `config/views/cores/`, from this view's `file` train split: `lean_core` **164**, `top100` 100, `none` 0 |
 | id layout per arm | V_out = 2,560 / 2,724 / 2,660 and index_base = 2,688 / 2,852 / 2,788 (`none` / `lean_core` / `top100`); overflow_id = index_base + 1,024 |
-| K mix (arm `none`, the audit's 20,000) | 16: 0.6%, 32: 15.9%, 64: 57.4%, 128: 26.1% |
+| K mix (arm `none`, the audit's 20,000) | 16: 0.6%, 32: 16.2%, 64: 56.5%, 128: 26.6% |
 
 - **The model configs must match** (the source refuses a mismatch): `index_pool` 1,024; the
   Lean-core tier's `n_core` **164**; V 2,560; `lt`/`ly`/`lp` 1,024 / 512 / 256.
@@ -1062,13 +1156,14 @@ and after, and they assemble 2-3 times faster (2.4-3.5 ms to 0.8-2.0 ms an examp
   `<eos>`. The shard keeps every slot whole (own view, then each companion, each opened by a
   `%eqn`/`%ctor` row and the companion's handle). The training side packs and cuts at 256 and counts.
 - **Evaluation.** The eval harness renders a sampled proof with `decode2.decode_proof` through the
-  fitted tokenizer, and checks it with `scmd.lean.v5e_verify` (fixed at `7b64239`: the audit's `.some`
-  pattern). The `deps_removed` control is
+  fitted tokenizer, passing `bare=decode2.bare_resolver(...)` over the row's active namespaces as
+  the oracle does (`oracle2.row_namespaces`), and checks it with `scmd.lean.v5e_verify` (fixed at
+  `7b64239`: the audit's `.some` pattern). The `deps_removed` control is
   `V5eAssembler(..., ablation="deps_removed", acknowledged=True, strict=False)`, collated with
   `allow_ablation="deps_removed"`.
 
 **One example per load:**
-1. `shard = Shard2(view, verify=True)`, the view above (`v5e-ml-b5-cst2k-encode2`), with `splits.json` beside it.
+1. `shard = Shard2(view, verify=True)`, the view above (`v5e-ml-b5-cst2k-encode3`), with `splits.json` beside it.
 2. `train = splits2.train_rows(json.load(splits.json), shard, ["file", "novel_premises"])`.
 3. `ids, _ = core.load_arm(arm).resolve(by_name, uid)`. The lists are
    `config/views/cores/{none,lean_core,top100}.json`. `by_name` maps a constant's name to its id and

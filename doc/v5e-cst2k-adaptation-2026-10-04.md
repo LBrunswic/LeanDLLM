@@ -469,3 +469,25 @@ the per-text evidence.
 names: the print family keeps `u_1`, `v`; the term family writes `uᵢ`, and both are words of one
 class), O5 (the locals the rename missed) and O6 (the module token table) stand as in §7. O1 is closed
 (§9). The per-id offsets the view needed for tactic spans are `Cst2k.id_offsets`.
+
+## 11. Per-scope binder numbering (ruling A, 2026-10-05)
+
+`scmd.tok.cst.term.fold_binders` renumbers a term stream's binders per scope:
+- A binder named past the 64-row cap (Q11, unchanged) takes the smallest index of its kind that no
+  binder in scope uses.
+- Every `%v` reference is re-pointed and its shadow count recomputed.
+- The kernel term, and so its alpha digest, does not change, and binders under the cap keep their
+  names.
+
+The view calls it before `symbolise_term`.
+
+**What it touches, and what it does not.** Locals are `P` in the merge view, so neither the base nor
+the merges see the names:
+- base rows: unchanged;
+- V: 2,560;
+- `tokenizer_id`: `e0e67e4c…`, unchanged;
+- no refit (the fit weighting is ruled B).
+
+On build 5's training view it folded 45 streams, and no stream is refused `local_overflow` any more
+(`doc/v5e-view-build-2026-10-04.md` §3E). The certification of §10 stands: the 49 term streams it
+counted as `local_overflow` are now folded by the view before they reach the tokenizer.

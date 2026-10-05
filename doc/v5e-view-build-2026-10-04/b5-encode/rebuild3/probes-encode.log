@@ -1,0 +1,23 @@
+21:48:34 probes F: 5000/20000
+21:48:44 probes F: 10000/20000
+21:48:54 probes F: 15000/20000
+21:49:05 probes F: 20000/20000
+21:49:07 probes F: max folded 0.5949 {"bank_regex": {"auc_within": 0.4986, "folded": 0.5014}, "rest_begins_colon": {"auc_within": 0.453, "folded": 0.547}, "slot_len": {"auc_within": 0.4449, "folded": 0.5551}, "n_reference_tokens": {"auc_within": 0.4398, "folded": 0.5602}, "carries_equations": {"auc_within": 0.4421, "folded": 0.5579}, "n_companions": {"auc_within": 0.4425, "folded": 0.5575}, "n_shown_relations": {"auc_within": 0.5472, "folded": 0.5472}, "family": {"auc_within": 0.4955, "folded": 0.5045}, "role": {"auc_within": 0.5001, "folded": 0.5001}, "combined": {"auc_within": 0.5949, "folded": 0.5949}}
+21:51:47 probes H_match: 5000/5000
+21:51:48 probes H_match: max folded 0.6629 {"bank_regex": {"auc_within": 0.5308, "folded": 0.5308}, "rest_begins_colon": {"auc_within": 0.4361, "folded": 0.5639}, "slot_len": {"auc_within": 0.4384, "folded": 0.5616}, "n_reference_tokens": {"auc_within": 0.4166, "folded": 0.5834}, "carries_equations": {"auc_within": 0.4392, "folded": 0.5608}, "n_companions": {"auc_within": 0.4393, "folded": 0.5607}, "n_shown_relations": {"auc_within": 0.4409, "folded": 0.5591}, "family": {"auc_within": 0.5162, "folded": 0.5162}, "role": {"auc_within": 0.5, "folded": 0.5}, "combined": {"auc_within": 0.6629, "folded": 0.6629}}
+21:52:00 probes U: 5000/20000
+21:52:11 probes U: 10000/20000
+21:52:20 probes U: 15000/20000
+21:52:30 probes U: 20000/20000
+21:52:32 probes U: max folded 0.6542 {"bank_regex": {"auc_within": 0.4844, "folded": 0.5156}, "rest_begins_colon": {"auc_within": 0.4519, "folded": 0.5481}, "slot_len": {"auc_within": 0.4275, "folded": 0.5725}, "n_reference_tokens": {"auc_within": 0.37, "folded": 0.63}, "carries_equations": {"auc_within": 0.4434, "folded": 0.5566}, "n_companions": {"auc_within": 0.4435, "folded": 0.5565}, "n_shown_relations": {"auc_within": 0.4509, "folded": 0.5491}, "family": {"auc_within": 0.5038, "folded": 0.5038}, "role": {"auc_within": 0.5001, "folded": 0.5001}, "combined": {"auc_within": 0.6542, "folded": 0.6542}}
+21:52:44 probes F+refs: 5000/20000
+21:52:55 probes F+refs: 10000/20000
+21:53:04 probes F+refs: 15000/20000
+21:53:14 probes F+refs: 20000/20000
+21:53:16 probes F+refs: max folded 0.5742 {"bank_regex": {"auc_within": 0.4928, "folded": 0.5072}, "rest_begins_colon": {"auc_within": 0.4633, "folded": 0.5367}, "slot_len": {"auc_within": 0.4387, "folded": 0.5613}, "n_reference_tokens": {"auc_within": 0.4525, "folded": 0.5475}, "carries_equations": {"auc_within": 0.4557, "folded": 0.5443}, "n_companions": {"auc_within": 0.456, "folded": 0.544}, "n_shown_relations": {"auc_within": 0.5326, "folded": 0.5326}, "family": {"auc_within": 0.4961, "folded": 0.5039}, "role": {"auc_within": 0.5001, "folded": 0.5001}, "combined": {"auc_within": 0.5742, "folded": 0.5742}}
+21:53:28 probes F+family: 5000/20000
+21:53:45 probes F+family: 10000/20000
+21:54:00 probes F+family: 15000/20000
+21:54:12 probes F+family: 20000/20000
+21:54:14 probes F+family: max folded 0.5953 {"bank_regex": {"auc_within": 0.4959, "folded": 0.5041}, "rest_begins_colon": {"auc_within": 0.4528, "folded": 0.5472}, "slot_len": {"auc_within": 0.4457, "folded": 0.5543}, "n_reference_tokens": {"auc_within": 0.4433, "folded": 0.5567}, "carries_equations": {"auc_within": 0.4418, "folded": 0.5582}, "n_companions": {"auc_within": 0.4421, "folded": 0.5579}, "n_shown_relations": {"auc_within": 0.546, "folded": 0.546}, "family": {"auc_within": 0.4999, "folded": 0.5001}, "role": {"auc_within": 0.5001, "folded": 0.5001}, "combined": {"auc_within": 0.5953, "folded": 0.5953}}
+21:54:14 wrote /data/scmd/scratch/v5e/view/v5e-ml-b5-cst2k-encode3/probes.json
