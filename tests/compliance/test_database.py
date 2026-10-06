@@ -106,7 +106,26 @@ def test_database_every_constant_spelled_outside_a_reference_is_a_recorded_gap()
                      f"shape: {bad[:SHOW]}")
 
 
-@pytest.mark.xfail(strict=True, reason=(
+def _subject_database_id() -> str | None:
+    """The subject bundle's `database_id`, read at collection for the condition below (None when no
+    subject is set: the tests then fail on the missing subject, Article 10)."""
+    v = os.environ.get("SCMD_COMPLIANCE_DATABASE_BUNDLE")
+    try:
+        return json.loads(Path(v).read_text(encoding="utf-8")).get("database_id") if v else None
+    except (OSError, ValueError):
+        return None
+
+
+#: The databases on which GAP-M2-036/037/038's hits were MEASURED on the compliance subset. The
+#: v5e Phase B release (build 5, `0b031c70…`, scmd-bench 1ca1aef) carries scmd-bench 4c7f449's
+#: syntax-provenance occurrences: the same subset rows (`Polynomial.homogenize_monomial_of_lt`,
+#: `PowerSeries.derivative_subst`, `SkewMonoidAlgebra.support_update`) spell nothing outside a
+#: reference there (measured 2026-10-06), so on that subject the check is ASSERTED, not expected
+#: to fail.
+GAP_036_DATABASES = frozenset({"cdba51ab8e0c2090cd36ec9b3305cef8925db19ae52e7afcfbb873fc599f4144"})
+
+
+@pytest.mark.xfail(condition=_subject_database_id() in GAP_036_DATABASES, strict=True, reason=(
     "GAP-M2-036: Lean records no reference for an aesop rule name, a simp discharger's argument, the "
     "type of `(by tac : T)` or `‹T›`, a pattern's type ascription, or a `first` alternative it never ran; "
     "GAP-M2-037: "

@@ -81,18 +81,36 @@ TACTIC_WORDS: Final[frozenset[str]] = frozenset(STRUCTURAL_TACTICS | AUTOMATION_
 #: of anonymous instance binders — `[RingHomClass F R S]` — which is a violation this module must SEE.
 _GROUP: Final[re.Pattern[str]] = re.compile(r"[({⦃\[]\s*([^:(){}\[\]⦃⦄⟨⟩,:=]+?)\s*:(?!=)")
 _TERM_BINDER: Final[re.Pattern[str]] = re.compile(
-    r"(?:\bfun\b|λ|∀|∃!?|\bintro\b|\bintros\b|\brintro\b|\bobtain\b|\brcases\b[^\n]*?\bwith\b|"
+    r"(?:\bfun\b|λ|∀[ᶠᵐ]?|∃[!ᶠᵐ]?|\bintro\b|\bintros\b|\brintro\b|\bobtain\b|\brcases\b[^\n]*?\bwith\b|"
     r"\bwith\b|\bhave\b|\bhaveI\b|\blet\b|\bset\b|\bgeneralize\b|\bchoose\b|\bcase\b|\bnext\b)"
     r"([^:=,↦\n]*)")
 _NAME: Final[re.Pattern[str]] = re.compile(r"(?<![\w.'])([^\W\d][\w'₀-₉!?]*)(?![\w.])")
+#: An alternative's tag: the word right after a `|` (`@` allowed), when a `=>` closes it on its line.
+_ALT_TAG: Final[re.Pattern[str]] = re.compile(r"\|\s*@?([^\W\d][\w'₀-₉!?]*)(?=[^|\n]*=>)")
+#: A `case`'s first tag: the first word of its segment.
+_FIRST_WORD: Final[re.Pattern[str]] = re.compile(r"^\s*([^\W\d][\w'₀-₉!?]*)")
 
 
 def binder_names(*texts: str) -> frozenset[str]:
     """The local names a statement or proof BINDS — undotted identifiers in binder position only."""
     out: set[str] = set()
     for text in texts:
-        for seg in _GROUP.findall(text) + _TERM_BINDER.findall(text):
+        for seg in _GROUP.findall(text):
             out.update(m for m in _NAME.findall(seg) if m != "_")
+        for m in _TERM_BINDER.finditer(text):
+            seg = m.group(1)
+            # a GOAL TAG is no local: the word after `case` (`case neg h₀ =>`), and the word after a
+            # `|` that opens an ALTERNATIVE, which a `=>` closes on its line (`with | nil => …`,
+            # `| cons x₀ h₀ =>`); the names after a tag are the locals it binds. A `|` with no `=>`
+            # (`rcases h with h₀ | h₁`) separates patterns, whose words ARE locals.
+            eol = text.find("\n", m.start(1))
+            line = text[m.start(1):eol if eol >= 0 else len(text)]
+            tags = set(_ALT_TAG.findall(line))
+            if m.group(0).startswith("case"):
+                first = _FIRST_WORD.match(seg)
+                if first:
+                    tags.add(first.group(1))
+            out.update(n for n in _NAME.findall(seg) if n != "_" and n not in tags)
     return frozenset(out) - NON_IDENTIFIER_TOKENS - TACTIC_WORDS
 
 
@@ -148,6 +166,14 @@ class RowView:
     slot_refs: tuple[tuple[Ref, ...], ...] | None = None
     #: The database a row was read from (row 7(iv)); None for a shard bundle's row.
     database_id: str | None = None
+    #: A VIEW row (corpus v5e): `(target spans, proof spans)`, each `(start, end)` a symbol the view's
+    #: own tokenizer (cst2k) read as SYNTAX that may hold identifier characters: a token of Lean's
+    #: table (`[X]` in `R[X]`, `⟦X⟧`, `log⁺`), a tactic name at a tactic head, or one of D6's declared
+    #: words (a label, a named argument, a case tag, an option). The tokenizer lexed the text with
+    #: Lean's token table, which `lean_atoms` does not have, so a name read inside such a span is
+    #: syntax, not a constant (cst2k's own spelled-constant certification, the same classes). None
+    #: (every shard and database row) changes nothing.
+    syntax_spans: tuple[tuple[tuple[int, int], ...], tuple[tuple[int, int], ...]] | None = None
 
 
 @dataclass
@@ -466,9 +492,15 @@ class _Written:
         return o + (i - s)
 
 
+def _in_spans(spans: Sequence[tuple[int, int]], s: int) -> bool:
+    i = bisect.bisect_right(spans, (s, 1 << 62)) - 1
+    return i >= 0 and spans[i][0] <= s < spans[i][1]
+
+
 def _spelled_at(text: str, scopes: Scopes, universe: NameUniverse,
                 blocked: frozenset[str], ambient: frozenset[str],
-                written: _Written | None = None, offset: int = 0) -> list[tuple[str, str, int]]:
+                written: _Written | None = None, offset: int = 0,
+                syntax: Sequence[tuple[int, int]] = ()) -> list[tuple[str, str, int]]:
     """The constants `text` spells, as `(token, constant, start)`. `written` is the text before its
     spans were replaced, which the syntax shapes read and `start` indexes; `offset` is where `text`
     starts in the replaced text (after a stripped self-name). Without `written`, `start` indexes
@@ -489,6 +521,8 @@ def _spelled_at(text: str, scopes: Scopes, universe: NameUniverse,
         s = a.char_start if written is None else written.at(a.char_start + offset)
         if _is_syntax_name(src, s, s + len(tok)):
             continue                                  # syntax a lexer reads as a name
+        if syntax and _in_spans(syntax, a.char_start + offset if written is None else s):
+            continue                                  # syntax the view's tokenizer read (RowView.syntax_spans)
         out.append((tok, r.name, s))
     return out
 
@@ -505,8 +539,10 @@ def _spelled(v: RowView, universe: NameUniverse, ambient: frozenset[str],
     if self_name:
         cut = len(target) - len(head) + len(v.name)
         target = target[cut:]
-    return (_spelled_at(target, s, universe, blocked, ambient, written[0], cut),
-            _spelled_at(v.proof, s, universe, blocked, ambient, written[1]), self_name)
+    ts, ps = v.syntax_spans or ((), ())
+    return (_spelled_at(target, s, universe, blocked, ambient, written[0], cut, syntax=tuple(sorted(ts))),
+            _spelled_at(v.proof, s, universe, blocked, ambient, written[1], syntax=tuple(sorted(ps))),
+            self_name)
 
 
 def spelled_constants(v: RowView, universe: NameUniverse, ambient: frozenset[str] = frozenset(),
