@@ -440,3 +440,30 @@ def test_article13_comment_body_drops_the_markers_of_every_kind():
     for text, body in (("-- a  b", "a b"), ("/- a\n b -/", "a b"), ("/-- a b -/", "a b"),
                        ("/-! a b -/", "a b"), ("/- never closed", "never closed")):
         assert comment_body(text, comment_spans(text)[0]) == body
+
+
+# ── v5e view rows: the tokenizer's syntax spans, and goal tags (2026-10-06) ──────────────────────
+
+def test_a_name_inside_a_syntax_span_the_view_records_is_not_spelled_and_its_twin_is():
+    """`RowView.syntax_spans`: a v5e view's tokenizer (cst2k) read `[add_comm]` here as one token of
+    Lean's table, so the name inside is syntax. Without the span it is a spelled constant."""
+    proof = "by exact x₀[add_comm]"
+    at = proof.index("[add_comm]")
+    spans = ((), ((at, at + len("[add_comm]")),))
+    from dataclasses import replace
+    v = view(proof)
+    assert spelled_constants(v, U).proof == [("add_comm", "add_comm")]
+    assert spelled_constants(replace(v, syntax_spans=spans), U).proof == []
+    elsewhere = ((), ((0, 2),))
+    assert spelled_constants(replace(v, syntax_spans=elsewhere), U).proof == [("add_comm", "add_comm")]
+
+
+def test_a_goal_tag_is_no_local_and_the_locals_it_binds_still_are():
+    from scmd.data.compliance import binder_names
+    assert binder_names("  case neg h₀ =>\n  simp") == {"h₀"}
+    assert noncanonical_locals(view("by\n  case neg h₀ =>\n  simp")) == []
+    assert noncanonical_locals(view("by\n  case neg h =>\n  simp")) == ["h"]      # its twin
+    assert binder_names("induction l with\n  | nil => rfl") == frozenset()
+    assert binder_names("rcases h with h₀ | h'") == {"h₀", "h'"}               # a pattern, no `=>`
+    assert binder_names("(h₁ : ∀ᶠ (x₃ : ℕ) in f, p x₃)") == {"h₁", "x₃"}
+    assert noncanonical_locals(view("by\n  filter_upwards [h₀] with x hx", target="∀ᶠ (x₀ : ℕ) in f, p x₀")) == ["hx", "x"]

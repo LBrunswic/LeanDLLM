@@ -31,7 +31,7 @@ export PYTHONNOUSERSITE = 1
         cloud-doctor cloud-profiles cloud-ls cloud-reap cloud-push cloud-push-lean \
         s41-measure report-S41 s42-measure report-S42 \
         s43-measure report-S43 s43c-measure report-S43c s43d-measure report-S43d \
-        s43e-measure report-S43e \
+        s43e-measure s43e-compliance report-S43e \
         spec-register spec-check certify-contracts contracts-dashboard
 
 help:  ## show this help
@@ -63,7 +63,8 @@ report: ## STAGE=S1 MODULE=M1 [MEASUREMENTS=path.json] — run the suite and emi
 	@test -n "$(STAGE)" || (echo "usage: make report STAGE=S1 MODULE=M1 [TIERS=...] [MEASUREMENTS=...]"; exit 2)
 	@test -n "$(MODULE)" || (echo "usage: make report STAGE=S1 MODULE=M1 [TIERS=...] [MEASUREMENTS=...]"; exit 2)
 	$(PY) tools/scoreboard.py emit --stage $(STAGE) --module $(MODULE) --tiers $(TIERS) \
-	  $(if $(MEASUREMENTS),--measurements $(MEASUREMENTS)) $(if $(GAPS),--gaps $(GAPS))
+	  $(if $(MEASUREMENTS),--measurements $(MEASUREMENTS)) $(if $(GAPS),--gaps $(GAPS)) \
+	  $(if $(PYTEST_ARGS),-- $(PYTEST_ARGS))
 
 # `required_measurements` in gates.toml are produced by a MEASUREMENT command, not by the test suite:
 # they take minutes to hours and write outside the repo. Each one gets a target here so the exact
@@ -173,9 +174,33 @@ s43e-measure: ## S43e's rows from the view's audit, probes and kernel-mode oracl
 	  --audit $(V5E_VIEW)/audit.json --probes $(V5E_VIEW)/probes.json --oracle $(V5E_VIEW)/oracle.json \
 	  --cst2k $(V5E_CST2K) --out /data/scmd/data/s43e_v1
 
-report-S43e: ## S43e's report. Run `make s43e-measure` FIRST — this only emits
+# The compliance suite's v5e subject (tests/compliance/): the frozen subset (77ce3837) as the training
+# view serves it and as its Phase B release stores it, the v5 mathlib name table, and scmd-bench-v2's
+# kernel-term report for the same subset and mathlib (db584cd6). `make s43e-compliance` builds the two
+# bundles; report-S43e exports the four paths, so the suite runs on the data the pilot trains on.
+V5E_COMPLIANCE ?= /data/scmd/compliance/v5e-545a1e67
+s43e-compliance: ## S43e's compliance subject: the subset as the v5e view and its release hold it (node1)
+	$(PY) tools/corpus/compliance_bundle.py --view $(V5E_VIEW) --database /data/scmd/scratch/v5e/ml/release-b5 \
+	  --subset tests/fixtures/compliance_subset.json --ambient /data/scmd/compliance/declared_ambient_none.json \
+	  --out $(V5E_COMPLIANCE)/view_bundle.json
+	$(PY) tools/corpus/compliance_bundle.py --database /data/scmd/scratch/v5e/ml/release-b5 \
+	  --subset tests/fixtures/compliance_subset.json --out $(V5E_COMPLIANCE)/database_bundle.json
+
+report-S43e: export SCMD_COMPLIANCE_BUNDLE := $(V5E_COMPLIANCE)/view_bundle.json
+report-S43e: export SCMD_COMPLIANCE_DATABASE_BUNDLE := $(V5E_COMPLIANCE)/database_bundle.json
+report-S43e: export SCMD_COMPLIANCE_NAMES := /data/scmd/lean/env_names_v5_mathlib.tsv
+report-S43e: export SCMD_COMPLIANCE_TERMS := /data/scmd-bench/reports/mathlib-compliance-77ce3837.terms.json
+# Two tests are EXCLUDED from [S43e]'s session, each by name, and the exclusion is recorded in the
+# report's pytest argv:
+#  - test_view_oracle.py's v5d mini-release test is [S43d]'s instrument (the v5d view of scmd-bench's
+#    scmdb/4 mini release, `scmd.lean.v5d_oracle`); [S43e]'s gold oracle is the v5e kernel-mode one
+#    (`scmd/data/view/oracle2.py`, `v5e.gold_oracle_whole_view_frac`). It has no role in this stage.
+#  - test_int_lean_verify.py (the v4.31 REPL verifier's integration tests): its SessionCycler tests ran
+#    for over an hour with the REPL idle in two full sessions on a loaded node1; GAP-M1-018.
+report-S43e: ## S43e's report. Run `make s43e-measure` and `make s43e-compliance` FIRST — this only emits
 	$(MAKE) report STAGE=S43e MODULE=M2 TIERS=unit,cpu,lean,measure \
-	  MEASUREMENTS=/data/scmd/data/s43e_v1/measurements.json GAPS=reports/gaps/S43e.json
+	  MEASUREMENTS=/data/scmd/data/s43e_v1/measurements.json GAPS=reports/gaps/S43e.json \
+	  PYTEST_ARGS="-p no:cacheprovider --ignore=tests/integration/test_int_lean_verify.py --deselect tests/unit/test_view_oracle.py::test_the_oracle_on_scmd_bench_s_mini_release"
 
 report-S2: ## the full S2 evidence chain: corpus measurement, then the suite, then the report
 	$(MAKE) corpus

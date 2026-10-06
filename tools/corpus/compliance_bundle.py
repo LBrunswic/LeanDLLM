@@ -191,11 +191,17 @@ def database_bundle(database: str, members: dict[tuple[str, str], list[str]] | N
     from scmd.data.view.source import ScmdbTextLayer
     from scmd.lean.deps import lean_atoms
 
-    layer = ScmdbTextLayer(database)
+    fmt = json.loads((Path(database) / "MANIFEST.json").read_text(encoding="utf-8")).get("format")
+    if fmt == "scmdb/5":
+        # the Phase B release (v5e): the same text layer, read by the scmdb/5 layer the view reads
+        from scmd.data.view.source2 import Scmdb5Layer
+        layer = Scmdb5Layer(database)
+    else:
+        layer = ScmdbTextLayer(database)
     db = layer.db
     trows = {t["row"]: t for t in db.text_rows()}
     rows, found, atoms = [], set(), set()
-    for r in layer.rows():
+    for r in (_rows5(layer, members) if fmt == "scmdb/5" else layer.rows()):
         name = layer.constant(r.const_id).name
         key = (r.module, name)
         if members is not None and key not in members:
@@ -219,17 +225,166 @@ def database_bundle(database: str, members: dict[tuple[str, str], list[str]] | N
         rows.append(rec)
     # the slice of the name table these texts could spell: a name equal to an atom, or ending in one
     table: dict[str, str] = {}
-    for i, c in enumerate(db.constants):
+    n_consts = layer.consts.n if fmt == "scmdb/5" else len(db.constants)
+    for i in range(n_consts):
         n = layer.name(i)
         parts = n.split(".")
         if any(".".join(parts[k:]) in atoms for k in range(len(parts))):
-            table[n] = c["module"]
+            table[n] = layer.module_of(i) if fmt == "scmdb/5" else db.constants[i]["module"]
     m = db.manifest
     return {"kind": "database", "database_id": db.database_id, "format": m.get("format"),
             "subset_sha256": subset_sha, "database": str(database),
-            "declared_ambient": sorted((m.get("boundary") or {}).get("ambient_constants") or []),
+            "declared_ambient": sorted((m.get("boundary") or {}).get("ambient_constants")
+                                       or (list(layer.declared_ambient()) if fmt == "scmdb/5" else [])),
             "rows": rows, "absent": sorted(f"{mod}:{n}" for mod, n in set(members or ()) - found),
             "name_table": dict(sorted(table.items()))}
+
+
+def _term_text(tok, ids) -> str:
+    """A term-family stream as the checks read it: its symbols spaced, each name slot the sentinel,
+    each S-expression keyword and each annotation payload written `%`. The keywords are a closed
+    grammar class of 24 and an annotation payload's only words are option keys (`scmd.tok.cst.term`;
+    `cst2k_spelled_constants` checks those keys against every constant's name), so neither can spell a
+    constant; written out, Article 1's lexer would read `%lam` as the identifier `lam`."""
+    syms = tok.decode_term([int(x) for x in ids])
+    out = []
+    for k, x in enumerate(syms):
+        if x == "P":
+            out.append(POINTER_SENTINEL)
+        elif str(x).startswith("%") or (k and syms[k - 1] == "%mdata"):
+            out.append("%")
+        else:
+            out.append(str(x))
+    return " ".join(out)
+
+
+#: The syntax classes a v5e view row's `syntax_spans` covers: those cst2k's spelled-constant
+#: certification exempts (`tools/measure/cst2k_release.py` SPELLED_EXEMPT, minus `local`): a token of
+#: Lean's table, a tactic name at a tactic head, and D6's declared words.
+EXEMPT_CLASSES = frozenset({"token", "tactic", "label", "named_arg", "case", "option"})
+
+
+def view_bundle(view: str, database: str, members: dict[tuple[str, str], list[str]],
+                subset_sha: str, ambient: list[str], ambient_source: str) -> dict[str, Any]:
+    """A v5e VIEW bundle (kind `view`): every subset member the view serves, as the MODEL reads it.
+
+    - target and proof: the shard's streams decoded by the view's own tokenizer (cst2k), every name
+      slot (pointer, core token, index token, `⟨self⟩`) the sentinel; a term-family target per
+      `_term_text`;
+    - slots: the example's slots at the reference load (arm `none`, seed 0, epoch 0; BASE and the
+      context), each decoded segment by segment (its own view, then each companion), handles and
+      markers as sentinels;
+    - deps: the names of the constants the load shows as slots, which is what a v5e example carries
+      as BASE (W, the distractors and the context); the arm `none` has no core;
+    - deps_boundary_digest: the database the view reads, whose premise rule set the boundary
+      (`database:<database_id>:<premise rule>`);
+    - opens: the namespaces the declaration has active (`oracle2.row_namespaces`), for Article 1's
+      resolver. Members the view does not serve are `absent`, by their database status."""
+    import json as _json
+    from scmd.data.view import splits2 as S
+    from scmd.data.view.assemble2 import Arm, V5eAssembler
+    from scmd.data.view.build2 import vocab_size
+    from scmd.data.view.oracle2 import row_namespaces
+    from scmd.data.view.shard2 import Shard2
+    from scmd.data.view.source2 import Scmdb5Layer
+    shard = Shard2(view, verify=True)
+    man = shard.manifest
+    layer = Scmdb5Layer(database, expect_database_id=man["view"]["database_id"])
+    tok = shard.tokenizer()
+    g = man["view"]["spec"].get("geometry", {})
+    train = S.train_rows(_json.loads((Path(view) / "splits.json").read_text(encoding="utf-8")), shard, ["file"])
+    asm = V5eAssembler(shard, Arm("none", ()), vocab_size=vocab_size(tok), self_id=tok.self_id,
+                       pool_rows=train, strict=False, H=int(g.get("index_pool", 512)),
+                       k_max=int(g.get("k_max", 128)))
+    pos = {int(c): i for i, c in enumerate(shard.const.tolist())}
+    by_key = {(layer.module_of(c), layer.name(c)): c for c in pos}
+    status = {int(t["c"]): t for t in layer.db.text_rows()}
+
+    from scmd.tok.cst.decode import ids_to_symbols
+    from scmd.tok.cst.symbols import render_spans
+    from scmd.tok.cst.tokenizer import DEFAULT_DIR
+    from scmd.data.vendor.scmdb_reader import display_parts
+    art = Path(man["tokenizer"].get("artifact") or DEFAULT_DIR)
+    sym = _json.loads((art / "symbols.json").read_text(encoding="utf-8"))
+    cls_of = dict(zip(sym.get("keys", []), sym.get("classes", [])))
+    if tok.alphabet.keys != sym.get("keys"):
+        raise SystemExit("the committed cst2k symbols are not the view's tokenizer's")
+
+    def text_spans(ids, family: int) -> tuple[str, list]:
+        """The text, and the spans of the syntax symbols cst2k's certification exempts
+        (`cst2k_release.SPELLED_EXEMPT`'s classes): `RowView.syntax_spans`."""
+        ids = [int(x) for x in ids]
+        if family == 1:
+            return _term_text(tok, ids), []
+        keys, slots = ids_to_symbols(ids, tok.alphabet, tok.token_view, tok.self_id)
+        out, spans = render_spans(keys, [POINTER_SENTINEL] * len(slots))
+        assert out == tok.decode(ids, [POINTER_SENTINEL] * len(slots))
+        syn = [list(sp) for k, sp in zip(keys, spans)
+               if k[0] == "s" and cls_of.get(k) in EXEMPT_CLASSES and any(ch.isalpha() for ch in k[1:])]
+        return out, syn
+
+    def text(ids, family: int) -> str:
+        return text_spans(ids, family)[0]
+
+    def slot_text(c: int) -> str:
+        ids = shard.u("view", c)
+        return " ".join(text(ids[a:b], int(f)) for a, b, _h, f, _cc in shard.segments(c))
+
+    prule = "premise_rule_v3" if "premise_rule_v3" in layer.features else "premise_rule"
+    rows, absent, absent_why = [], [], {}
+    for (mod, name), classes in sorted(members.items()):
+        c = by_key.get((mod, name))
+        if c is None:
+            cc = layer.by_display().get(name)
+            st = status.get(cc, {}).get("status") if cc is not None else None
+            absent.append(name)
+            absent_why[name] = f"{mod}: " + (f"database status {st}" if st else "no database row")
+            if st == "ok":
+                absent_why[name] += " (refused by the view, counted in its accounting)"
+            continue
+        i = pos[c]
+        a = asm.assemble(i, seed=0, epoch=0)
+        proof_ids = [int(x) for x in shard.ex("proof", i)]
+        t_text, t_syn = text_spans(shard.ex("target", i), int(shard.family[i]))
+        p_text, p_syn = text_spans(proof_ids, 0)
+        rows.append({
+            "row": int(shard.row[i]), "name": name, "classes": classes, "module": mod,
+            "source_name": name.rpartition(".")[2],
+            "opens": sorted(row_namespaces(layer, status[c])), "prefix_source": "",
+            "family": "print" if int(shard.family[i]) == 0 else "term",
+            "target": t_text, "proof": p_text, "n_pointers": len(tok.name_slots(proof_ids)),
+            "syntax_spans": {"target": t_syn, "proof": p_syn},
+            "slots": [slot_text(x) for x in a.slot_consts],
+            # each shown constant by its printed name and, for a private one, its kernel name too
+            # (`_private.<module>.0.<name>`), the form an elaborator-side report keys it by
+            "deps": sorted({layer.name(x) for x in a.slot_consts}
+                           | {display_parts(layer.parts(x)) for x in a.slot_consts}),
+            "deps_boundary_digest": f"database:{layer.database_id}:{prule}"})
+    return {"kind": "view", "subset_sha256": subset_sha, "view": str(view),
+            "view_id": man["view"]["view_id"], "database": str(database), "database_id": layer.database_id,
+            "tokenizer_id": man["tokenizer"]["tokenizer_id"], "tokenizer_key": "cst2k",
+            "load": {"arm": "none", "seed": 0, "epoch": 0},
+            "declared_ambient": sorted(set(ambient)), "declared_ambient_source": ambient_source,
+            "join": "(module, name) against the view's database", "rows": rows, "absent": sorted(absent),
+            "absent_why": absent_why, "no_record_found": []}
+
+
+def _rows5(layer, members):
+    """The scmdb/5 rows of `members` only (`Scmdb5Layer.rows` builds every row of the release,
+    an hour on Phase B): each member's statement and proof with their reference spans."""
+    from types import SimpleNamespace
+    from scmd.data.view.source import ScmdbTextLayer, _render_refs
+    db = layer.db
+    for t in db.text_rows():
+        c = int(t["c"])
+        if members is not None and (t["module"], layer.name(c)) not in members:
+            continue
+        recs = db.proof_records_of(t, ("occ", "tactic")) if t["status"] == "ok" else None
+        proof = ScmdbTextLayer._proof(layer, t, recs)[0] if recs is not None else None
+        r = layer.render(c, t["stmt"]) if t.get("stmt") else None
+        st = None if r is None or r.get("text") is None else _render_refs(r)
+        yield SimpleNamespace(row=int(t["row"]), const_id=c, module=t["module"], status=t["status"],
+                              statement=st, proof=proof)
 
 
 def _display(parts: Any) -> str:
@@ -255,6 +410,28 @@ def refuse_kind(body: dict[str, Any]) -> str | None:
 
 
 def main() -> int:
+    if "--view" in sys.argv:
+        ap = argparse.ArgumentParser(description="a v5e view bundle (kind `view`)")
+        ap.add_argument("--view", required=True)
+        ap.add_argument("--database", required=True)
+        ap.add_argument("--subset", required=True)
+        ap.add_argument("--ambient", required=True, help="a JSON list of exact names ([] for none)")
+        ap.add_argument("--out", required=True)
+        a = ap.parse_args()
+        subset = json.loads(Path(a.subset).read_text(encoding="utf-8"))
+        members: dict[tuple[str, str], list[str]] = {}
+        for cls, c in subset["classes"].items():
+            for mm in c["members"]:
+                members.setdefault((mm["module"], mm["full_name"]), []).append(cls)
+        declared = json.loads(Path(a.ambient).read_text(encoding="utf-8"))
+        body = view_bundle(a.view, a.database, members, subset["sha256"], declared, str(a.ambient))
+        why = refuse_kind(body)
+        if why:
+            raise SystemExit(why)
+        Path(a.out).parent.mkdir(parents=True, exist_ok=True)
+        Path(a.out).write_text(json.dumps(body, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+        print(f"view bundle: rows={len(body['rows'])} absent={len(body['absent'])} -> {a.out}")
+        return 0
     if "--database" in sys.argv:
         ap = argparse.ArgumentParser(description="a database bundle (amendment row 7)")
         ap.add_argument("--database", required=True)

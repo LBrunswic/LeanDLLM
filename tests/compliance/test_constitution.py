@@ -78,7 +78,10 @@ def views() -> tuple[RowView, ...]:
                          prefix_source=r["prefix_source"],
                          deps=None if r["deps"] is None else tuple(r["deps"]),
                          deps_boundary_digest=r["deps_boundary_digest"],
-                         slots=None if r.get("slots") is None else tuple(r["slots"]))
+                         slots=None if r.get("slots") is None else tuple(r["slots"]),
+                         syntax_spans=None if r.get("syntax_spans") is None else (
+                             tuple(tuple(x) for x in r["syntax_spans"]["target"]),
+                             tuple(tuple(x) for x in r["syntax_spans"]["proof"])))
                  for r in bundle()["rows"])
 
 
@@ -211,11 +214,20 @@ def test_article13_no_comment_in_a_slot():
 def test_article13_the_tokenizer_is_fit_to_comment_free_text():
     """Article 13(a)2: the text that chose the vocabulary passes the row check too, and the
     tokenizer's card certifies it."""
-    from scmd.tok.artifacts import artifact
+    from scmd.tok.artifacts import CARD_FILE, artifact
     key = bundle().get("tokenizer_key")
     if not key:
         pytest.fail("the bundle records no tokenizer_key: rebuild it (amendment row 5)")
-    card = json.loads(artifact(key).card_path.read_text(encoding="utf-8"))
+    if key == "cst2k":
+        # corpus v5e's tokenizer is a directory artifact (`scmd/tok/cst/`), not a registered HF
+        # file: its card is the committed one, and it must be the card of the tokenizer the view
+        # was built with
+        from scmd.tok.cst.tokenizer import DEFAULT_DIR
+        card = json.loads((DEFAULT_DIR / CARD_FILE).read_text(encoding="utf-8"))
+        assert card.get("tokenizer_id") == bundle().get("tokenizer_id"), (
+            "the committed cst2k card is not the tokenizer the bundle's view was built with")
+    else:
+        card = json.loads(artifact(key).card_path.read_text(encoding="utf-8"))
     why = tokenizer_fit_violation(card)
     assert why is None, f"Article 13: tokenizer {key!r} — {why}"
 
