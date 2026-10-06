@@ -46,11 +46,15 @@ card. `[S37c]` is what that rule looks like when it fires the third way: see
 
 ## What is still owed
 
-`[S37]` has **no stanza, no emitter and no `reports/` entry** — the round's own decision instrument
-is the largest campaign without one, and until it has them the screen's verdict is prose. The same
-is true of `[S37c]`, `[S38b]` and `[S38c]` as separately-keyed stages; `[S38]`'s emitter covers the
-dose curves' rows under `[S38]`'s own name, which is a choice recorded in that module's docstring
-rather than an omission.
+**Updated — `[S37]` has since emitted** (`reports/S37-runs-runs.md`, evidence_id
+`366a1b4b2b685817`); the round's decision instrument is no longer prose. `[S37c]` is a document
+(`doc/s37c-ptraux-conversion-2026-09-11.md`) rather than a keyed stage, by the same choice recorded
+for `[S38b]`/`[S38c]` under `[S38]`'s own name. What is still owed is downstream of the screen, not
+the screen itself: the two arms promoted on held-out NELBO (`w2000b999`, `w40b999`, the same beta2
+fix from two directions) have no confirmed held-out complement pass@32 delta — `[S30]`'s rule's
+third stage has only been exercised for `ptraux` (`[S37c]`, inconclusive) — and the 100-epoch
+confirmation arms that would supply one are 54–92% through their step budgets with no progress
+since 2026-09-24. `doc/round-2026-09-13.md` is the synthesis and states this precisely.
 
 **Zero threshold VALUE moves in this phase** unless a pre-registered rule says to. That streak is
 the project's strongest audit result and it is worth more than any row this phase could add.

@@ -52,10 +52,13 @@ attribution: §9's ablations against a trained model, and the |BASE| dose curve 
 
 ## State
 
-**In flight.** The screen has run at three seeds (0, 3, 4 — two seeds lost to `ws-rtx5080-bottom`'s
-withdrawal, which is a hardware loss and is reported as one). `[S38]` has emitted. `[S37]`'s own
-emitter is owed. The synthesis, `doc/round-2026-09-13.md`, is the phase's deliverable and is not
-written.
+**Synthesis written; confirmation campaign unfinished.** The screen has run at three seeds (0, 3, 4
+— two seeds lost to `ws-rtx5080-bottom`'s withdrawal, which is a hardware loss and is reported as
+one). `[S38]` and `[S37]` have both emitted. The synthesis, `doc/round-2026-09-13.md`, is written
+and is the place to read what the round found. What it is honest about owing: the beta2 correction
+`[S37]` promoted on held-out NELBO has no confirmed pass@32 delta, because the 100-epoch
+confirmation arms (seed-1 replicates, the corpus_v3 2×2, the `K`-dose replication) are 54–92%
+through their step budgets and have not progressed since 2026-09-24.
 
 See [gates.md](gates.md) for what this phase may and may not claim, [caveats.md](caveats.md) for the
 four constraints that shape the design rather than only the reporting, and
