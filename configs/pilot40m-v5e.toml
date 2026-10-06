@@ -12,21 +12,14 @@
 # the three are one experiment with one varying axis — D7's named core — as `[S43f]` pre-registers
 # it (3 arms x 2 seeds x 100 epochs; the seed is the top-level `seed`, set per launch).
 #
-# WHAT IS A PLACEHOLDER, AND WHAT REFUSES IT. Four values cannot be known before the final Phase B
-# view (encoded with the fitted cst2k) exists. Each is written so that no run can start on it by
-# accident (`scmd.train.v5e`; `doc/v5e-pipeline-2026-10-04.md`):
-#   * `data.shard` names the view the Phase 5 build will write; until it exists, the run refuses
-#     (no manifest).
-#   * `data.view_id` is a PLACEHOLDER, not a view_id (64 hex): the run refuses it outright, and once
-#     a real one is entered, any view whose `view_id` differs (constitution row 7(iv), CF-34).
-#   * `data.n_examples` is a STAND-IN, not a count. The run re-derives the trainable count (the view's
-#     rows train-side in `file` and `novel_premises`, by const id) and refuses a mismatch.
-#   * no host's `gpu.tiers_allowed` names a v5e tier yet; `check_host_allows` refuses until the
-#     launch commit adds them (the plan's "new tier strings in the host files").
+# WHAT WAS A PLACEHOLDER, AND WHAT STILL REFUSES. `data.shard`, `data.view_id` (545a1e67…) and
+# `data.n_examples` (161,461) are filled from the final view; the run still re-derives each and refuses
+# a mismatch (`scmd.train.v5e`; `doc/v5e-pipeline-2026-10-04.md`; constitution row 7(iv), CF-34). A host
+# runs a v5e tier only if its `gpu.tiers_allowed` names it (`check_host_allows`).
 # NO LONGER PLACEHOLDERS: `data.tokenizer = "cst2k"` resolves to the repo's cst2k card, and the run
 # checks the view was encoded with it (`tokenizer_id`); the tier's V_tok is 2,560, cst2k's V by the
-# pre-registered rule. The Lean-core arm's n_core (256) still is one: the run refuses any core list
-# whose length differs. The v5e data path — `_from_view_v5e`, `slot_handle` and `premise_role` in the
+# pre-registered rule. The Lean-core arm's n_core is 164 (`config/views/cores/lean_core.json`); the run
+# refuses any core list whose length differs from its tier's n_core. The v5e data path — `_from_view_v5e`, `slot_handle` and `premise_role` in the
 # batch, K-bucketing over the view's {16, 32, 64, 128} — is `scmd.train.v5e`.
 
 include = "base.toml"
@@ -63,9 +56,8 @@ len_bucket = true
 
 [optim]
 # The plan's split for the six-card launch: micro 8 x accumulation 8 = 64, the pilot's effective
-# batch, sized for the 16 GB cards. The encoder reads Lt + K·Lp = 256 + 128·80 = 10,496 keys at
-# the largest K bucket, twice the pilot's 5,248, so micro 8 is UNMEASURED here: the smoke ladder's
-# throughput-and-VRAM probe per K bucket is what confirms or moves it.
+# batch, sized for the 16 GB cards. MEASURED 2026-10-06 (`tools/measure/v5e_throughput.py`, RTX 5080,
+# compile + flex): peak allocated 7.40 GB at the K=128 bucket, so micro 8 fits a 16 GB card with room.
 micro_batch = 8
 accum_steps = 8
 peak_lr = 3e-4

@@ -15,7 +15,7 @@ second copy of either. What this module adds is the seam:
     (`config/views/cores/<arm>.json`) is resolved against the shard's constants by name and
     `decl_uid`. Its length must be the tier's `n_core` — the core rows are the tied table's rows
     `[V_tok, V_out)`, so a list of another length writes ids the model does not have, or leaves rows
-    the data never names. The Lean-core placeholder (256) refuses here until its list lands.
+    the data never names.
   * the ID LAYOUT. Assembly is built at the MODEL's `V_tok`, `n_core`, `k_max` and `H`, and the
     assembler's `IdLayout` is checked equal to the model's (`v_out`, `index_base`, `overflow_id`).
     The shard's tokenizer `V` is compared separately: `[0, V_shard)` must sit inside `[0, V_tok)`
@@ -260,7 +260,7 @@ def resolve_arm(arm: str, shard: Any, model_cfg: Any, *, database_id: str,
         raise V5eError(
             f"arm {arm!r}'s core list has {len(core)} constants and the model tier has n_core = "
             f"{n_core}: the core ids are the tied table's rows [V_tok, V_tok + n_core), so the two "
-            "must be one number. (The Lean-core tier's 256 is a placeholder until its list lands.)")
+            "must be one number.")
     src_db = str((doc.get("source") or {}).get("database_id", ""))
     if len(core) and src_db != database_id:
         raise V5eError(
