@@ -58,5 +58,41 @@
   "evidence": "[m] node1 2026-10-05, view v5e-ml-b5-cst2k-encode3 (545a1e67…), /data/scmd/data/s43e_v1/measurements.json; doc/v5e-view-build-2026-10-04.md §3E (closing); was: [m] node1 2026-10-05, the training view v5e-ml-b5-cst2k-encode2 (22d64a79…, the 2026-10-05 geometry; build 5 0b031c70…, cst2k e0e67e4c…); /data/scmd/data/s43e_v1/measurements.json; doc/v5e-view-build-2026-10-04.md §3D (and §3C for the Lt-256 view 851facd3…, which measured the same four rows)",
   "test": "tests/unit/test_report_s43e.py::test_an_unmeasured_key_is_dropped_not_passed",
   "fix": "CLOSED 2026-10-05: emitted from the 4C stage's OPAQUE.jsonl (sha256 499d1807…): 0.628944 of the view's rows need a body at the all-opaque level (print 0.622427, term 0.656023). Was: A Phase B release with the 4C stage's OPAQUE.jsonl; then audit2 computes the share."
+ },
+ {
+  "id": "GAP-M2-044",
+  "severity": "minor",
+  "state": "open-measured-at-S43e",
+  "blocks": [],
+  "summary": "Article 3's named-vocabulary assertion (amendment row 3: a constant the statement names is depth 1, in BASE or declared ambient) fails on the v5e view by design: a v5e example's BASE is its write set, its popularity-matched distractors and cutoff_v1's symmetric 64-row context (settled 2026-10-04), and a constant the statement names beyond those rows is an unanchored index token (design §4). 19 of 102 joined subset rows name such vocabulary (class 24, definition 9, inductive 5, instance 8).",
+  "found_at": "S43e",
+  "found_by": "tests/compliance/test_article3_terms.py on the v5e view bundle",
+  "evidence": "[m] node1 2026-10-06, the compliance subset (77ce3837) as view v5e-ml-b5-cst2k-encode3 (545a1e67…) serves it, /data/scmd/compliance/v5e-545a1e67/view_bundle.json, against scmd-bench-v2's terms report /data/scmd-bench/reports/mathlib-compliance-77ce3837.terms.json",
+  "test": "tests/compliance/test_article3_terms.py::test_article3_named_vocabulary_is_in_base (xfail strict on a v5e view subject)",
+  "fix": "A ruling that reconciles amendment row 3 with cutoff_v1 (the constitution's depth-1 BASE against the view's 64-row context), or a larger context; until then the assertion is recorded as failing on v5e."
+ },
+ {
+  "id": "GAP-M2-045",
+  "severity": "minor",
+  "state": "open-measured-at-S43e",
+  "blocks": [],
+  "summary": "Article 3's named-premise and source-only assertions fail on the v5e view for two shapes the terms report counts as named premises: (a) a constructor of an inductive Prop named as a case alternative (`| inl h =>`, `| refl =>`, `| cons … =>`), which the v5e database tags `label` and D6 reads as syntax, never a reference (3 rows: NumberField.InfinitePlace.mk_eq_iff, GenContFract.convs'Aux_stable_of_terminated, List.zipWith_congr); (b) instances the declaration's SECTION names (`named_in_scope`), in no text a v5e view serves (1 row: PresheafOfModules.ModuleColimit.jointly_surjective₃'). No proof-text reference is missing from BASE: the write set is in BASE for every row (`v5e.write_set_in_base_frac` 1.0).",
+  "found_at": "S43e",
+  "found_by": "tests/compliance/test_article3_terms.py on the v5e view bundle",
+  "evidence": "[m] node1 2026-10-06, the compliance subset (77ce3837) as view v5e-ml-b5-cst2k-encode3 (545a1e67…) serves it, /data/scmd/compliance/v5e-545a1e67/view_bundle.json, against scmd-bench-v2's terms report /data/scmd-bench/reports/mathlib-compliance-77ce3837.terms.json",
+  "test": "tests/compliance/test_article3_terms.py::test_article3_every_named_premise_is_in_base, ::test_article3_source_only_references_are_labels_or_boundary (xfail strict on a v5e view subject)",
+  "fix": "The terms report reading a case alternative as a label (the database's own tag), and a ruling on whether section-scope instances belong to BASE."
+ },
+ {
+  "id": "GAP-M1-018",
+  "severity": "minor",
+  "state": "open-measured-at-S43e",
+  "blocks": [],
+  "summary": "tests/integration/test_int_lean_verify.py (the v4.31 REPL verifier `scmd.lean.verify` and its SessionCycler) ran for over an hour with its REPL idle and pytest in a futex wait, in two full unit+cpu+lean+measure sessions on a loaded node1 (2026-10-05, 13:46Z and 14:12Z), so [S43e]'s emission excludes the file by name. Measured since: the file's cycler tests PASS when run alone, but slowly: `test_a_false_goal_is_never_accepted`, 2 s on its own, took 306.7 s after `test_the_gold_proof_oracle_is_one` (478.5 s), whose 54 mathlib file prefixes leave the cycler's session over its 4 GB RSS bound, so `fresh()` recycles it and the next target pays a fresh `import Mathlib` under node1's load (B-7). The full-session hang itself (no CPU on either side) was not reproduced in isolation; a pipe or lock deadlock in the recycle path under memory pressure is not excluded.",
+  "found_at": "S43e",
+  "found_by": "the [S43e] report sessions; then pytest -o faulthandler_timeout=900 on the two tests alone",
+  "evidence": "[m] node1 2026-10-06 00:01-00:14Z: 2 passed in 786.4 s (gold oracle 478.5 s, false goal 306.7 s); the earlier sessions' process states (REPL idle, pytest in futex_do_wait) at 13:04Z and 14:44Z on 2026-10-05",
+  "test": "tests/integration/test_int_lean_verify.py (excluded from [S43e]'s session by name, Makefile report-S43e)",
+  "fix": "A faulthandler dump of the hang in a full session (faulthandler_timeout), then a bounded wait in SessionCycler.close()/ReplSession teardown; or run the file in its own session on a quiet node1. The file is the v4.31 verifier's, not [S43e]'s (whose oracle is scmd/data/view/oracle2.py)."
  }
 ]

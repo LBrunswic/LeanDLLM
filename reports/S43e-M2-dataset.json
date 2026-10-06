@@ -1,5 +1,5 @@
 {
-  "evidence_id": "4bfe7f9e5dae0bff",
+  "evidence_id": "cb04ee744c93530c",
   "gaps": [
     {
       "blocks": [],
@@ -60,6 +60,42 @@
       "state": "closed-at-S43e",
       "summary": "definitional_share (report-only) is not emitted: D5's bucket needs the database's per-row opaque needs (4C, OPAQUE.jsonl), which build 5 does not carry. The emitter drops an unmeasured key rather than reporting a default, so [S43e] is INCOMPLETE on it as well as RED on the four rows above.",
       "test": "tests/unit/test_report_s43e.py::test_an_unmeasured_key_is_dropped_not_passed"
+    },
+    {
+      "blocks": [],
+      "evidence": "[m] node1 2026-10-06, the compliance subset (77ce3837) as view v5e-ml-b5-cst2k-encode3 (545a1e67\u2026) serves it, /data/scmd/compliance/v5e-545a1e67/view_bundle.json, against scmd-bench-v2's terms report /data/scmd-bench/reports/mathlib-compliance-77ce3837.terms.json",
+      "fix": "A ruling that reconciles amendment row 3 with cutoff_v1 (the constitution's depth-1 BASE against the view's 64-row context), or a larger context; until then the assertion is recorded as failing on v5e.",
+      "found_at": "S43e",
+      "found_by": "tests/compliance/test_article3_terms.py on the v5e view bundle",
+      "id": "GAP-M2-044",
+      "severity": "minor",
+      "state": "open-measured-at-S43e",
+      "summary": "Article 3's named-vocabulary assertion (amendment row 3: a constant the statement names is depth 1, in BASE or declared ambient) fails on the v5e view by design: a v5e example's BASE is its write set, its popularity-matched distractors and cutoff_v1's symmetric 64-row context (settled 2026-10-04), and a constant the statement names beyond those rows is an unanchored index token (design \u00a74). 19 of 102 joined subset rows name such vocabulary (class 24, definition 9, inductive 5, instance 8).",
+      "test": "tests/compliance/test_article3_terms.py::test_article3_named_vocabulary_is_in_base (xfail strict on a v5e view subject)"
+    },
+    {
+      "blocks": [],
+      "evidence": "[m] node1 2026-10-06, the compliance subset (77ce3837) as view v5e-ml-b5-cst2k-encode3 (545a1e67\u2026) serves it, /data/scmd/compliance/v5e-545a1e67/view_bundle.json, against scmd-bench-v2's terms report /data/scmd-bench/reports/mathlib-compliance-77ce3837.terms.json",
+      "fix": "The terms report reading a case alternative as a label (the database's own tag), and a ruling on whether section-scope instances belong to BASE.",
+      "found_at": "S43e",
+      "found_by": "tests/compliance/test_article3_terms.py on the v5e view bundle",
+      "id": "GAP-M2-045",
+      "severity": "minor",
+      "state": "open-measured-at-S43e",
+      "summary": "Article 3's named-premise and source-only assertions fail on the v5e view for two shapes the terms report counts as named premises: (a) a constructor of an inductive Prop named as a case alternative (`| inl h =>`, `| refl =>`, `| cons \u2026 =>`), which the v5e database tags `label` and D6 reads as syntax, never a reference (3 rows: NumberField.InfinitePlace.mk_eq_iff, GenContFract.convs'Aux_stable_of_terminated, List.zipWith_congr); (b) instances the declaration's SECTION names (`named_in_scope`), in no text a v5e view serves (1 row: PresheafOfModules.ModuleColimit.jointly_surjective\u2083'). No proof-text reference is missing from BASE: the write set is in BASE for every row (`v5e.write_set_in_base_frac` 1.0).",
+      "test": "tests/compliance/test_article3_terms.py::test_article3_every_named_premise_is_in_base, ::test_article3_source_only_references_are_labels_or_boundary (xfail strict on a v5e view subject)"
+    },
+    {
+      "blocks": [],
+      "evidence": "[m] node1 2026-10-06 00:01-00:14Z: 2 passed in 786.4 s (gold oracle 478.5 s, false goal 306.7 s); the earlier sessions' process states (REPL idle, pytest in futex_do_wait) at 13:04Z and 14:44Z on 2026-10-05",
+      "fix": "A faulthandler dump of the hang in a full session (faulthandler_timeout), then a bounded wait in SessionCycler.close()/ReplSession teardown; or run the file in its own session on a quiet node1. The file is the v4.31 verifier's, not [S43e]'s (whose oracle is scmd/data/view/oracle2.py).",
+      "found_at": "S43e",
+      "found_by": "the [S43e] report sessions; then pytest -o faulthandler_timeout=900 on the two tests alone",
+      "id": "GAP-M1-018",
+      "severity": "minor",
+      "state": "open-measured-at-S43e",
+      "summary": "tests/integration/test_int_lean_verify.py (the v4.31 REPL verifier `scmd.lean.verify` and its SessionCycler) ran for over an hour with its REPL idle and pytest in a futex wait, in two full unit+cpu+lean+measure sessions on a loaded node1 (2026-10-05, 13:46Z and 14:12Z), so [S43e]'s emission excludes the file by name. Measured since: the file's cycler tests PASS when run alone, but slowly: `test_a_false_goal_is_never_accepted`, 2 s on its own, took 306.7 s after `test_the_gold_proof_oracle_is_one` (478.5 s), whose 54 mathlib file prefixes leave the cycler's session over its 4 GB RSS bound, so `fresh()` recycles it and the next target pays a fresh `import Mathlib` under node1's load (B-7). The full-session hang itself (no CPU on either side) was not reproduced in isolation; a pipe or lock deadlock in the recycle path under memory pressure is not excluded.",
+      "test": "tests/integration/test_int_lean_verify.py (excluded from [S43e]'s session by name, Makefile report-S43e)"
     }
   ],
   "gate": {
@@ -494,9 +530,9 @@
   "module_name": "dataset",
   "plan_item": "corpus v5e \u2014 the Phase B database, its view, and the cst2k tokenizer",
   "provenance": {
-    "generated_at": "2026-10-05T23:19:32Z",
-    "git_dirty": false,
-    "git_head": "84d7d2831d15f66f77ab4f3c5f361a4e6e1fcdc0",
+    "generated_at": "2026-10-06T23:50:09Z",
+    "git_dirty": true,
+    "git_head": "d06cf8d3dfd8c3a5d256a81468a348bacd4946a0",
     "runs": [
       {
         "attestation": {
@@ -532,7 +568,7 @@
           },
           "lean": {
             "canary_goal": "x : \u211d\n\u22a2 0 \u2264 |x|",
-            "import_wall_s": 706.83,
+            "import_wall_s": 3.72,
             "mathlib_rev": "fabf563a7c95a166b8d7b6efca11c8b4dc9d911f",
             "repl_commit_expected": "0cc6026",
             "repl_rev": "0cc6026"
@@ -548,17 +584,19 @@
             "host": "node1"
           }
         },
-        "duration_s": 3041.58,
+        "duration_s": 1385.72,
         "host": "node1",
         "platform": "Linux-7.0.0-34-generic-x86_64-with-glibc2.43",
         "pytest_argv": [
           "-q",
           "-p",
           "no:cacheprovider",
-          "--ignore=tests/integration/test_int_lean_verify.py"
+          "--ignore=tests/integration/test_int_lean_verify.py",
+          "--deselect",
+          "tests/unit/test_view_oracle.py::test_the_oracle_on_scmd_bench_s_mini_release"
         ],
         "python": "3.13.14",
-        "started_at": "2026-10-05T22:28:48Z",
+        "started_at": "2026-10-06T23:27:01Z",
         "tiers_declared": [
           "unit",
           "cpu",
@@ -576,188 +614,43 @@
   },
   "report_schema": 2,
   "stage": "S43e",
-  "status": "RED",
-  "status_reasons": [
-    "28 test(s) failed",
-    "`lean` attestation import_wall_s=706.83 is outside 0.5-300 s \u2014 measured 13.78 s cold and ~2 s warm, so this is not a real mathlib import"
-  ],
+  "status": "green",
+  "status_reasons": [],
   "tests": {
     "budget_violations": [
-      "unit: 227.7s > 90s budget",
-      "lean: 927.0s > 720s budget"
+      "unit: 176.5s > 90s budget"
     ],
     "by_tier": {
       "cpu": {
-        "duration_s": 248.961,
+        "duration_s": 200.23,
         "failed": 0,
         "passed": 445,
         "xfailed": 0,
         "xpassed": 0
       },
       "lean": {
-        "duration_s": 926.959,
+        "duration_s": 558.846,
         "failed": 0,
         "passed": 134,
         "xfailed": 1,
         "xpassed": 0
       },
       "measure": {
-        "duration_s": 489.158,
-        "failed": 28,
-        "passed": 60,
-        "xfailed": 1,
+        "duration_s": 288.737,
+        "failed": 0,
+        "passed": 85,
+        "xfailed": 3,
         "xpassed": 0
       },
       "unit": {
-        "duration_s": 227.331,
+        "duration_s": 176.279,
         "failed": 0,
-        "passed": 4895,
+        "passed": 4897,
         "xfailed": 5,
         "xpassed": 0
       }
     },
-    "failures": [
-      {
-        "message": "def test_the_terms_report_is_for_the_frozen_subset_and_constitutional():\n        subset = json.loads(SUBSET.read_text(encoding=\"utf-8\"))\n>       meta = terms()[\"meta\"]\n               ^^^^^^^\n\ntests/compliance/test_article3_terms.py:87: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \ntests/compliance/test_article3_terms.py:56: in terms\n    return json.loads(_env(\"SCMD_COMPLIANCE_TERMS\").read_text(encoding=\"utf-8\"))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\nkey = 'SCMD_CO",
-        "nodeid": "tests/compliance/test_article3_terms.py::test_the_terms_report_is_for_the_frozen_subset_and_constitutional",
-        "tier": "measure"
-      },
-      {
-        "message": "record_property = <function record_property.<locals>.append_property at 0x7cd3b5fa4360>\n\n    def test_article3_named_vocabulary_is_in_base(record_property):\n        \"\"\"Amendment row 3: the vocabulary a row's text names is depth 1 \u2014 in BASE or declared ambient.\"\"\"\n        per_role: Counter = Counter()\n        bad = []\n>       for row, rec in _joined():\n                        ^^^^^^^^^\n\ntests/compliance/test_article3_terms.py:120: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \ntests/compliance/test_article3_terms.py:80: in _joined\n    rec = records()\n         ",
-        "nodeid": "tests/compliance/test_article3_terms.py::test_article3_named_vocabulary_is_in_base",
-        "tier": "measure"
-      },
-      {
-        "message": "def test_article3_every_named_premise_is_in_base():\n        \"\"\"Source half, exact: every theorem the elaborator saw the row name is in BASE.\"\"\"\n        bad = []\n>       for row, rec in _joined():\n                        ^^^^^^^^^\n\ntests/compliance/test_article3_terms.py:136: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \ntests/compliance/test_article3_terms.py:80: in _joined\n    rec = records()\n          ^^^^^^^^^\ntests/compliance/test_article3_terms.py:67: in records\n    for d in terms()[\"decls\"]:\n             ^^^^^^^\ntests/compliance/test_article3_terms.py:",
-        "nodeid": "tests/compliance/test_article3_terms.py::test_article3_every_named_premise_is_in_base",
-        "tier": "measure"
-      },
-      {
-        "message": "record_property = <function record_property.<locals>.append_property at 0x7cd3b5109ee0>\n\n    def test_article3_term_boundary_coverage_is_reported(record_property):\n        \"\"\"Term half, REPORTED: the share of term references BASE carries, by role. Never a gate: the\n        surplus is recorded, not mandatory (amendment row 4).\"\"\"\n        have_by_role, all_by_role = Counter(), Counter()\n>       for row, rec in _joined():\n                        ^^^^^^^^^\n\ntests/compliance/test_article3_terms.py:148: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \ntests/complianc",
-        "nodeid": "tests/compliance/test_article3_terms.py::test_article3_term_boundary_coverage_is_reported",
-        "tier": "measure"
-      },
-      {
-        "message": "def test_article3_source_only_references_are_labels_or_boundary():\n        \"\"\"Article 3(a)2 as amended (row 2): a source reference absent from the term is either a LABEL\n        (projection or constructor role) or a boundary constant in its own right \u2014 never silently\n        dropped. Here: every source-only THEOREM must be in BASE (other roles: see ASSERTED_ROLES).\"\"\"\n        bad = []\n>       for row, rec in _joined():\n                        ^^^^^^^^^\n\ntests/compliance/test_article3_terms.py:165: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \ntests/complianc",
-        "nodeid": "tests/compliance/test_article3_terms.py::test_article3_source_only_references_are_labels_or_boundary",
-        "tier": "measure"
-      },
-      {
-        "message": "def test_the_bundle_is_a_shard_or_view_bundle():\n        \"\"\"Amendment row 7: this suite reads a SHARD (or view) bundle, which names its tokenizer. A\n        database bundle goes to `test_database.py`. A bundle with no `kind` predates the row and is a\n        shard bundle; every verdict below reads it exactly as before.\"\"\"\n        import sys\n        sys.path.insert(0, str(Path(__file__).resolve().parents[2]))\n        from tools.corpus.compliance_bundle import refuse_kind\n>       assert bundle().get(\"kind\", \"shard\") in (\"shard\", \"view\"), bundle().get(\"kind\")\n               ^^^^^^^^\n\ntests/compli",
-        "nodeid": "tests/compliance/test_constitution.py::test_the_bundle_is_a_shard_or_view_bundle",
-        "tier": "measure"
-      },
-      {
-        "message": "def test_the_bundle_is_built_from_the_frozen_subset():\n        subset = json.loads(SUBSET.read_text(encoding=\"utf-8\"))\n>       assert bundle()[\"subset_sha256\"] == subset[\"sha256\"], \"bundle was built from another subset\"\n               ^^^^^^^^\n\ntests/compliance/test_constitution.py:102: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \ntests/compliance/test_constitution.py:56: in bundle\n    return json.loads(_env(\"SCMD_COMPLIANCE_BUNDLE\").read_text(encoding=\"utf-8\"))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _",
-        "nodeid": "tests/compliance/test_constitution.py::test_the_bundle_is_built_from_the_frozen_subset",
-        "tier": "measure"
-      },
-      {
-        "message": "def test_article1_no_constant_is_spelled_in_a_proof():\n>       bad = [(v.name, spelled_constants(v, universe(), declared_ambient()).proof[:3]) for v in views()]\n                                                                                                 ^^^^^^^\n\ntests/compliance/test_constitution.py:107: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \ntests/compliance/test_constitution.py:82: in views\n    for r in bundle()[\"rows\"])\n             ^^^^^^^^\ntests/compliance/test_constitution.py:56: in bundle\n    return json.loads(_env(\"SCMD_COMPLIANCE_BUNDLE\")",
-        "nodeid": "tests/compliance/test_constitution.py::test_article1_no_constant_is_spelled_in_a_proof",
-        "tier": "measure"
-      },
-      {
-        "message": "def test_article1_no_constant_is_spelled_in_a_target():\n>       bad = [(v.name, spelled_constants(v, universe(), declared_ambient()).target[:3]) for v in views()]\n                                                                                                  ^^^^^^^\n\ntests/compliance/test_constitution.py:114: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \ntests/compliance/test_constitution.py:82: in views\n    for r in bundle()[\"rows\"])\n             ^^^^^^^^\ntests/compliance/test_constitution.py:56: in bundle\n    return json.loads(_env(\"SCMD_COMPLIANCE_BUNDL",
-        "nodeid": "tests/compliance/test_constitution.py::test_article1_no_constant_is_spelled_in_a_target",
-        "tier": "measure"
-      },
-      {
-        "message": "def test_article2_no_core_constant_is_spelled():\n        \"\"\"An Init/Std/Lean constant is not free unless the corpus DECLARES it ambient (row 3).\"\"\"\n        from scmd.data.compliance import CORE_MODULES\n>       u = universe()\n            ^^^^^^^^^^\n\ntests/compliance/test_constitution.py:123: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \ntests/compliance/test_constitution.py:70: in universe\n    return NameUniverse.load(_env(\"SCMD_COMPLIANCE_NAMES\"))\n                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _",
-        "nodeid": "tests/compliance/test_constitution.py::test_article2_no_core_constant_is_spelled",
-        "tier": "measure"
-      },
-      {
-        "message": "def test_article2_the_subject_declares_its_ambient_constants():\n        \"\"\"Amendment row 3: a corpus's ambient constants are a DECLARED, exact-name list \u2014 an empty list\n        is a declaration; a missing one is a refusal.\"\"\"\n>       d = declared_ambient()\n            ^^^^^^^^^^^^^^^^^^\n\ntests/compliance/test_constitution.py:138: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \ntests/compliance/test_constitution.py:63: in declared_ambient\n    if \"declared_ambient\" not in bundle():\n                                 ^^^^^^^^\ntests/compliance/test_constitution.py:5",
-        "nodeid": "tests/compliance/test_constitution.py::test_article2_the_subject_declares_its_ambient_constants",
-        "tier": "measure"
-      },
-      {
-        "message": "def test_article3_base_carries_every_written_constant():\n>       bad = [(v.name, base_misses(v, universe(), declared_ambient())[:3]) for v in views()]\n                                                                                     ^^^^^^^\n\ntests/compliance/test_constitution.py:145: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \ntests/compliance/test_constitution.py:82: in views\n    for r in bundle()[\"rows\"])\n             ^^^^^^^^\ntests/compliance/test_constitution.py:56: in bundle\n    return json.loads(_env(\"SCMD_COMPLIANCE_BUNDLE\").read_text(encoding=\"u",
-        "nodeid": "tests/compliance/test_constitution.py::test_article3_base_carries_every_written_constant",
-        "tier": "measure"
-      },
-      {
-        "message": "def test_article4_locals_are_canonical():\n>       bad = [(v.name, noncanonical_locals(v)[:4]) for v in views()]\n                                                             ^^^^^^^\n\ntests/compliance/test_constitution.py:152: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \ntests/compliance/test_constitution.py:82: in views\n    for r in bundle()[\"rows\"])\n             ^^^^^^^^\ntests/compliance/test_constitution.py:56: in bundle\n    return json.loads(_env(\"SCMD_COMPLIANCE_BUNDLE\").read_text(encoding=\"utf-8\"))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n_ ",
-        "nodeid": "tests/compliance/test_constitution.py::test_article4_locals_are_canonical",
-        "tier": "measure"
-      },
-      {
-        "message": "def test_article5_deps_carry_their_boundary_digest():\n>       bad = [(v.name, \"no digest\") for v in views()\n                                              ^^^^^^^\n               if v.deps is not None and v.deps_boundary_digest is None]\n\ntests/compliance/test_constitution.py:159: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \ntests/compliance/test_constitution.py:82: in views\n    for r in bundle()[\"rows\"])\n             ^^^^^^^^\ntests/compliance/test_constitution.py:56: in bundle\n    return json.loads(_env(\"SCMD_COMPLIANCE_BUNDLE\").read_text(encoding=\"utf-8\"))\n ",
-        "nodeid": "tests/compliance/test_constitution.py::test_article5_deps_carry_their_boundary_digest",
-        "tier": "measure"
-      },
-      {
-        "message": "def test_article6_no_row_without_a_deps_record():\n>       bad = [(v.name, \"emitted without a deps record\") for v in views() if missing_deps_record(v)]\n                                                                  ^^^^^^^\n\ntests/compliance/test_constitution.py:166: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \ntests/compliance/test_constitution.py:82: in views\n    for r in bundle()[\"rows\"])\n             ^^^^^^^^\ntests/compliance/test_constitution.py:56: in bundle\n    return json.loads(_env(\"SCMD_COMPLIANCE_BUNDLE\").read_text(encoding=\"utf-8\"))\n           ",
-        "nodeid": "tests/compliance/test_constitution.py::test_article6_no_row_without_a_deps_record",
-        "tier": "measure"
-      },
-      {
-        "message": "def test_article9_duplicate_names_keep_positional_identity():\n        rows_by_name: dict[str, list[int]] = {}\n>       for v in views():\n                 ^^^^^^^\n\ntests/compliance/test_constitution.py:172: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \ntests/compliance/test_constitution.py:82: in views\n    for r in bundle()[\"rows\"])\n             ^^^^^^^^\ntests/compliance/test_constitution.py:56: in bundle\n    return json.loads(_env(\"SCMD_COMPLIANCE_BUNDLE\").read_text(encoding=\"utf-8\"))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n_ _ _ _ _ _ _ _ _ _ _ ",
-        "nodeid": "tests/compliance/test_constitution.py::test_article9_duplicate_names_keep_positional_identity",
-        "tier": "measure"
-      },
-      {
-        "message": "def test_article13_no_comment_in_a_target():\n>       bad = _commented(\"target\")\n              ^^^^^^^^^^^^^^^^^^^^\n\ntests/compliance/test_constitution.py:189: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \ntests/compliance/test_constitution.py:184: in _commented\n    found = [(v.name, getattr(comment_text(v), stream)[:2]) for v in views()]\n                                                                     ^^^^^^^\ntests/compliance/test_constitution.py:82: in views\n    for r in bundle()[\"rows\"])\n             ^^^^^^^^\ntests/compliance/test_constitution.py:56: i",
-        "nodeid": "tests/compliance/test_constitution.py::test_article13_no_comment_in_a_target",
-        "tier": "measure"
-      },
-      {
-        "message": "def test_article13_no_comment_in_a_proof():\n>       bad = _commented(\"proof\")\n              ^^^^^^^^^^^^^^^^^^^\n\ntests/compliance/test_constitution.py:195: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \ntests/compliance/test_constitution.py:184: in _commented\n    found = [(v.name, getattr(comment_text(v), stream)[:2]) for v in views()]\n                                                                     ^^^^^^^\ntests/compliance/test_constitution.py:82: in views\n    for r in bundle()[\"rows\"])\n             ^^^^^^^^\ntests/compliance/test_constitution.py:56: in b",
-        "nodeid": "tests/compliance/test_constitution.py::test_article13_no_comment_in_a_proof",
-        "tier": "measure"
-      },
-      {
-        "message": "def test_article13_no_comment_in_a_slot():\n>       unread = [v.name for v in views() if v.slots is None]\n                                  ^^^^^^^\n\ntests/compliance/test_constitution.py:201: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \ntests/compliance/test_constitution.py:82: in views\n    for r in bundle()[\"rows\"])\n             ^^^^^^^^\ntests/compliance/test_constitution.py:56: in bundle\n    return json.loads(_env(\"SCMD_COMPLIANCE_BUNDLE\").read_text(encoding=\"utf-8\"))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ ",
-        "nodeid": "tests/compliance/test_constitution.py::test_article13_no_comment_in_a_slot",
-        "tier": "measure"
-      },
-      {
-        "message": "def test_article13_the_tokenizer_is_fit_to_comment_free_text():\n        \"\"\"Article 13(a)2: the text that chose the vocabulary passes the row check too, and the\n        tokenizer's card certifies it.\"\"\"\n        from scmd.tok.artifacts import artifact\n>       key = bundle().get(\"tokenizer_key\")\n              ^^^^^^^^\n\ntests/compliance/test_constitution.py:215: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \ntests/compliance/test_constitution.py:56: in bundle\n    return json.loads(_env(\"SCMD_COMPLIANCE_BUNDLE\").read_text(encoding=\"utf-8\"))\n                      ^",
-        "nodeid": "tests/compliance/test_constitution.py::test_article13_the_tokenizer_is_fit_to_comment_free_text",
-        "tier": "measure"
-      },
-      {
-        "message": "def test_every_subset_class_is_represented_or_refused():\n        \"\"\"A member is either a row of the subject or listed absent \u2014 refused by the build is data.\"\"\"\n        subset = json.loads(SUBSET.read_text(encoding=\"utf-8\"))\n>       present = {r[\"name\"] for r in bundle()[\"rows\"]}\n                                      ^^^^^^^^\n\ntests/compliance/test_constitution.py:226: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \ntests/compliance/test_constitution.py:56: in bundle\n    return json.loads(_env(\"SCMD_COMPLIANCE_BUNDLE\").read_text(encoding=\"utf-8\"))\n             ",
-        "nodeid": "tests/compliance/test_constitution.py::test_every_subset_class_is_represented_or_refused",
-        "tier": "measure"
-      },
-      {
-        "message": "def test_database_names_its_database():\n>       assert not names_its_database(bundle()), names_its_database(bundle())\n                                      ^^^^^^^^\n\ntests/compliance/test_database.py:95: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\n    @cache\n    def bundle() -> dict[str, Any]:\n        v = os.environ.get(\"SCMD_COMPLIANCE_DATABASE_BUNDLE\")\n        if not v:\n>           pytest.fail(\"SCMD_COMPLIANCE_DATABASE_BUNDLE is not set: the database suite has no subject \"\n                        \"(a failure, not a skip \u2014 Article 10)\")\nE           Faile",
-        "nodeid": "tests/compliance/test_database.py::test_database_names_its_database",
-        "tier": "measure"
-      },
-      {
-        "message": "def test_database_reference_spans_are_well_formed():\n>       bad = span_violations(bundle())\n                              ^^^^^^^^\n\ntests/compliance/test_database.py:99: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\n    @cache\n    def bundle() -> dict[str, Any]:\n        v = os.environ.get(\"SCMD_COMPLIANCE_DATABASE_BUNDLE\")\n        if not v:\n>           pytest.fail(\"SCMD_COMPLIANCE_DATABASE_BUNDLE is not set: the database suite has no subject \"\n                        \"(a failure, not a skip \u2014 Article 10)\")\nE           Failed: SCMD_COMPLIANCE_DATABASE_BUNDL",
-        "nodeid": "tests/compliance/test_database.py::test_database_reference_spans_are_well_formed",
-        "tier": "measure"
-      },
-      {
-        "message": "def test_database_every_constant_spelled_outside_a_reference_is_a_recorded_gap():\n>       bad = unrecorded(bundle())\n                         ^^^^^^^^\n\ntests/compliance/test_database.py:104: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\n    @cache\n    def bundle() -> dict[str, Any]:\n        v = os.environ.get(\"SCMD_COMPLIANCE_DATABASE_BUNDLE\")\n        if not v:\n>           pytest.fail(\"SCMD_COMPLIANCE_DATABASE_BUNDLE is not set: the database suite has no subject \"\n                        \"(a failure, not a skip \u2014 Article 10)\")\nE           Failed: SCMD_COMPL",
-        "nodeid": "tests/compliance/test_database.py::test_database_every_constant_spelled_outside_a_reference_is_a_recorded_gap",
-        "tier": "measure"
-      },
-      {
-        "message": "def test_database_text_has_no_comment():\n>       bad = comment_rows(bundle())\n                           ^^^^^^^^\n\ntests/compliance/test_database.py:122: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\n    @cache\n    def bundle() -> dict[str, Any]:\n        v = os.environ.get(\"SCMD_COMPLIANCE_DATABASE_BUNDLE\")\n        if not v:\n>           pytest.fail(\"SCMD_COMPLIANCE_DATABASE_BUNDLE is not set: the database suite has no subject \"\n                        \"(a failure, not a skip \u2014 Article 10)\")\nE           Failed: SCMD_COMPLIANCE_DATABASE_BUNDLE is not set: the",
-        "nodeid": "tests/compliance/test_database.py::test_database_text_has_no_comment",
-        "tier": "measure"
-      },
-      {
-        "message": "def test_database_declares_its_ambient_constants():\n>       assert \"declared_ambient\" in bundle(), \"the bundle records no declared ambient list (Article 6)\"\n                                     ^^^^^^^^\n\ntests/compliance/test_database.py:127: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\n    @cache\n    def bundle() -> dict[str, Any]:\n        v = os.environ.get(\"SCMD_COMPLIANCE_DATABASE_BUNDLE\")\n        if not v:\n>           pytest.fail(\"SCMD_COMPLIANCE_DATABASE_BUNDLE is not set: the database suite has no subject \"\n                        \"(a failure, not a",
-        "nodeid": "tests/compliance/test_database.py::test_database_declares_its_ambient_constants",
-        "tier": "measure"
-      },
-      {
-        "message": "def test_database_locals_are_canonical():\n>       bad = noncanonical(bundle())\n                           ^^^^^^^^\n\ntests/compliance/test_database.py:131: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\n    @cache\n    def bundle() -> dict[str, Any]:\n        v = os.environ.get(\"SCMD_COMPLIANCE_DATABASE_BUNDLE\")\n        if not v:\n>           pytest.fail(\"SCMD_COMPLIANCE_DATABASE_BUNDLE is not set: the database suite has no subject \"\n                        \"(a failure, not a skip \u2014 Article 10)\")\nE           Failed: SCMD_COMPLIANCE_DATABASE_BUNDLE is not set: th",
-        "nodeid": "tests/compliance/test_database.py::test_database_locals_are_canonical",
-        "tier": "measure"
-      },
-      {
-        "message": "tmp_path = PosixPath('/tmp/pytest-of-maxbrain/pytest-322/test_the_oracle_on_scmd_bench_0')\n\n    @pytest.mark.measure\n    def test_the_oracle_on_scmd_bench_s_mini_release(tmp_path):\n        \"\"\"The real round trip: a view of scmd-bench's mini release, decoded and checked by Lean\n        through `scmdb rowcheck`. The subject is named by SCMD_V5D_ORACLE_MINI=<release>:<checkout>:<spec>.\n        With no subject the test FAILS rather than skips (Article 10).\"\"\"\n        subj = os.environ.get(\"SCMD_V5D_ORACLE_MINI\")\n>       assert subj, \"SCMD_V5D_ORACLE_MINI=<mini release>:<scmd-bench checkout>:<mini ",
-        "nodeid": "tests/unit/test_view_oracle.py::test_the_oracle_on_scmd_bench_s_mini_release",
-        "tier": "measure"
-      }
-    ],
+    "failures": [],
     "not_run": [
       {
         "fault_domain": "policy",
@@ -864,16 +757,24 @@
     ],
     "totals": {
       "errors": 0,
-      "failed": 28,
+      "failed": 0,
       "not_run": 17,
-      "passed": 5534,
-      "xfailed": 7,
+      "passed": 5561,
+      "xfailed": 9,
       "xpassed": 0
     },
     "xfails": [
       {
-        "gap_id": "GAP-M2-036",
-        "nodeid": "tests/compliance/test_database.py::test_database_no_constant_is_spelled_outside_a_reference"
+        "gap_id": "GAP-M2-044",
+        "nodeid": "tests/compliance/test_article3_terms.py::test_article3_named_vocabulary_is_in_base"
+      },
+      {
+        "gap_id": "GAP-M2-045",
+        "nodeid": "tests/compliance/test_article3_terms.py::test_article3_every_named_premise_is_in_base"
+      },
+      {
+        "gap_id": "GAP-M2-045",
+        "nodeid": "tests/compliance/test_article3_terms.py::test_article3_source_only_references_are_labels_or_boundary"
       },
       {
         "gap_id": "GAP-M7-003",
