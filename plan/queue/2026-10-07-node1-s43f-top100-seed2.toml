@@ -1,0 +1,32 @@
+schema = 1
+name = "2026-10-07-node1-s43f-top100-seed2"
+created_at = "2026-10-06T23:59:00.000Z"
+until = "2026-10-14T00:00:00.000Z"
+host_id = "node1"
+cuda_visible_devices = "0"
+
+note = """
+DRAFT — NOT STARTED. [S43f], the corpus v5e pilot: pilot-40M at the 2026-10-05 geometry (2+9, Lt 1,024,
+Ly 512, packed slots 256, K 128, H 1,024; 47,488,513 params), arm `top100`, seed 2, 100 epochs on view
+545a1e67… (161,461 train rows). Placement per `doc/v5e-S43f-draft-2026-10-04.md` (seed 1 on top x2 + third
+card 0; seed 2 on third card 1, ws-rtx4090, node1).
+
+NO SUPERVISOR RUNS THIS FILE until (1) the RV-07 emission 2x2 has an arm that passes the pre-registered
+rule — base and gate both FAIL it (0.055 at step 672, ~0.23 at 2,520; eos/eosgate not yet run) — and the
+config named below is the chosen arm's, and (2) the maintainer re-signs [S43f] for the ruled geometry.
+
+~1.5 d per 100 epochs on this card [d] (2026-10-06 per-K probe: ~696 ms/step on a 5080, x0.735 on a 4090);
+checkpoints at epochs 16 / 50 / 100 (`keep_epochs`), `--resume` continues after a crash.
+"""
+
+[[job]]
+id = "s43f-top100-s2"
+title = "[S43f] pilot-40M v5e, arm top100, seed 2, 100 epochs"
+needs_gpu = false
+timeout_s = 168480
+on_fail = "continue"
+argv = ["/home/maxbrain/miniconda3/envs/scmd/bin/python", "-m", "scmd.train.run",
+        "--config", "configs/pilot40m-v5e-top100.toml",
+        "--run-id", "s43f-top100-s2",
+        "--set", "seed=2",
+        "--resume"]

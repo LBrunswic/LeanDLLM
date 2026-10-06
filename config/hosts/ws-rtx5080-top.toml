@@ -107,7 +107,11 @@ vram_gb = 16
 # 115.1 ms is **0.735x**, so a 100-epoch pilot arm is **1.92 days here against 1.41 on a 4090**.
 # The 5080 is the newer part and the SLOWER one for this workload. Any throughput or VRAM row
 # emitted from this host takes a `_ws5080` disclosure suffix, per `[S34.promotion]`'s `_ws4090`.
-tiers_allowed = ["micro", "pilot40m", "pilot40m-v3", "pilot40m-screen"]
+tiers_allowed = ["micro", "pilot40m", "pilot40m-v3", "pilot40m-screen",
+                 # 2026-10-06, [S43f]'s RV-07 emission 2x2 on the v5e view; the pilot40m-v5e tiers
+                 # arrive in the launch commit (test_no_host_allows_a_v5e_pilot_tier_yet)
+                 "micro-v5e", "micro-v5e-emit-base", "micro-v5e-emit-eos",
+                 "micro-v5e-emit-gate", "micro-v5e-emit-eosgate"]
 
 # The lease excludes concurrent GPU work, and on this box that matters twice over: thirteen login
 # sessions AND a second card in the same chassis. `GpuLease.for_host` refuses outright when no path
