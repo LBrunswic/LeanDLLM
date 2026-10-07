@@ -106,6 +106,21 @@ def test_the_bootstrap_is_seeded_and_brackets_the_mean():
     assert a != S.bootstrap_ci(v, resamples=10000, seed=1, ci=0.95)
 
 
+def test_a_seed_group_on_another_permitted_card_is_valid_but_a_split_group_or_an_outside_card_is_not():
+    """AMENDED 2026-10-07: one card per (checkpoint epoch, seed), any of `draw_hosts`."""
+    assert "node1" in GATE["draw_hosts"] and len(GATE["draw_hosts"]) > 1
+    other = next(h for h in GATE["draw_hosts"] if h != "node1")
+    jobs = _campaign(gain_lc=(4, 4))
+    for j in jobs:
+        if j.seed == SEEDS[1]:
+            j.identity = f"{other}|cuda:0|NVIDIA GeForce RTX 4090"
+    assert _rows(_detail(jobs))["eval.s43f_draw_host"]["verdict"] == "pass"
+    jobs[-1].identity = "node1|cuda:0|NVIDIA GeForce RTX 4090"           # splits seed 2's group
+    assert _rows(_detail(jobs))["eval.s43f_draw_host"]["verdict"] == "fail"
+    jobs = _campaign(gain_lc=(4, 4), ident="hyperlolipop|cuda:0|NVIDIA GeForce RTX 4090 Laptop GPU")
+    assert _rows(_detail(jobs))["eval.s43f_draw_host"]["verdict"] == "fail"
+
+
 # ══ validity: each one leaves the pilot UNREAD ═══════════════════════════════════════════════════
 @pytest.mark.parametrize("break_it", ["missing_run", "two_cards", "sha", "short", "unverified",
                                       "conflict", "r9", "not_final"])

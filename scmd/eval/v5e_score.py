@@ -188,13 +188,35 @@ def s43f_measurements(detail: Mapping[str, Any], gate: Mapping[str, Any]) -> lis
                      f"run at one epoch count {run_epochs} (100, or the pre-registered fallback, "
                      f"chosen once for all six).", ok))
 
-    idents = sorted({j.identity for j in jobs})
-    ok = len(idents) == 1
-    valid["draw_host"] = ok
-    rows.append(_row("eval.s43f_draw_host", idents[0] if ok else idents, 1, "== 1 distinct",
-                     f"[m] host|device|card of every draw job ({len(jobs)} jobs). GAP-M7-008: an "
-                     f"identical checkpoint flipped 11 of 200 targets across machines, so every "
-                     f"draw of every arm is ONE card's.", ok))
+    hosts = [str(h) for h in (gate.get("draw_hosts") or ())]
+    if hosts:
+        # AMENDED 2026-10-07 (the maintainer: draws may run on other cards). The decision rule pairs
+        # arm c with `none` AT THE SAME SEED, so the unit that must be one card's is a (checkpoint
+        # epoch, seed) group: its three arms on one card, every pairing the rule makes card-internal.
+        # Different groups may use different cards among `draw_hosts`.
+        groups: dict[tuple[Any, int], set[str]] = {}
+        for j in jobs:
+            groups.setdefault((j.epochs_completed, j.seed), set()).add(j.identity)
+        split = {f"epoch{e}.seed{s}": sorted(v) for (e, s), v in sorted(groups.items(), key=str)
+                 if len(v) > 1}
+        outside = sorted({j.identity for j in jobs if j.identity.split("|")[0] not in hosts})
+        worst = max((len(v) for v in groups.values()), default=0)
+        ok = bool(jobs) and not split and not outside
+        valid["draw_host"] = ok
+        rows.append(_row("eval.s43f_draw_host", worst if ok else {"split": split, "outside": outside},
+                         1, "== 1 distinct per (epoch, seed)",
+                         f"[m] host|device|card per (checkpoint epoch, seed) group ({len(jobs)} jobs, "
+                         f"{len(groups)} groups), each on one of {hosts}. GAP-M7-008: an identical "
+                         f"checkpoint flipped 11 of 200 targets across machines, so every paired "
+                         f"comparison the decision rule makes is drawn on ONE card.", ok))
+    else:
+        idents = sorted({j.identity for j in jobs})
+        ok = len(idents) == 1
+        valid["draw_host"] = ok
+        rows.append(_row("eval.s43f_draw_host", idents[0] if ok else idents, 1, "== 1 distinct",
+                         f"[m] host|device|card of every draw job ({len(jobs)} jobs). GAP-M7-008: an "
+                         f"identical checkpoint flipped 11 of 200 targets across machines, so every "
+                         f"draw of every arm is ONE card's.", ok))
 
     want_sha = str(gate.get("test1000_population_sha") or "")
     shas = sorted({j.population_sha for j in jobs} | ({pop.get("sha")} if pop.get("sha") else set()))

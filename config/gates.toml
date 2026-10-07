@@ -5517,6 +5517,23 @@ required_tiers = ["unit", "cpu", "lean", "measure"]
 # estimator needs n > k, so the headline (epoch-100) checkpoints now draw `draws_per_target` = 160
 # per target, and pass@128 needs `draws_min_pass128` valid draws. The epoch-16 and epoch-50
 # checkpoints keep `draws_per_target_interim` = 64. The decision rule stays on pass@32.
+# AMENDED 2026-10-07 and RE-SIGNED by the maintainer, before any arm launched ("Signed, pins as
+# proposed"; plan/DECISIONS.md BD-033; doc/v5e-S43f-amendment-2026-10-07.md). The model and the
+# objective changed since the 2026-10-04 signature, by rulings, which re-opened this block:
+#   A1 geometry: `pilot_v5e`, 2 encoder + 9 decoder layers, Lt 1,024 / Ly 512 / slot 256 packed,
+#      K 128, H 1,024, V_tok 2,560 (+ n_core 0 / 164 / 100), 47,488,513 params (ruling 2026-10-05);
+#   A2 objective: `eos_terminator = true`, `pad_weight = 0.1` (ruling 2026-10-07; review §10-§11);
+#   A3 days: ~2.0 d / 100 epochs on an RTX 5080, ~1.5 d on the 4090 [d], under
+#      `fallback_if_days_per_run_gt`, so `epochs = 100` stands;
+#   A4 population: `test1000_population_sha` drawn FINAL on the training view;
+#   A5 the view: 545a1e67… (`v5e-ml-b5-cst2k-encode3`), 161,461 train rows, [S43e] GREEN.
+# The sampler is pinned below (new keys). The draw host was then AMENDED by the maintainer before
+# any draw ("Amend: allow other cards"): one card per (checkpoint epoch, seed) group, on `draw_hosts`
+# — a loosening of the 2026-10-04 "one card for every draw", made before any data, which keeps every
+# paired comparison of the decision rule on one card. Headline draws pass `--n 160`. UNCHANGED from 2026-10-04: the arms, the seeds, the decision rule, the stop clause's
+# value and the validity bounds. `locals_dense` and the D1–D7 vocabulary redesign land AFTER the
+# pilot (BD-019, BD-020). RV-07's own 2x2 rule failed for every arm at 672 / 2,520 micro steps; that
+# failure stays recorded and is not read as a pass.
 # ASSUMES: [S43e] green on the Phase B view the arms train on, and the drafts [S43e] assumes.
 required_measurements = [
   # validity: can the campaign be read at all
@@ -5553,7 +5570,8 @@ cannot be scored on choosing them, and the remaining two thirds of the GPU budge
 
 THE PILOT IS UNREAD, and D7 stays `none`, if any of the following holds:
 - a run is missing, or short of its last epoch;
-- draws were made on more than one host or card (GAP-M7-008);
+- a (checkpoint epoch, seed) group's draws span more than one card, or any draw ran outside
+  `draw_hosts` (GAP-M7-008; amended 2026-10-07 from "more than one host or card");
 - the population's sha is not `test1000_population_sha`, committed before launch;
 - a scored target has fewer than `draws_min` valid draws (`draws_min_pass128` for pass@128);
 - unverified candidates exceed `unverified_frac_max` (each counts as a failure);
@@ -5579,6 +5597,15 @@ draws_per_target = 160                # the headline (epoch-100) checkpoints; am
 draws_per_target_interim = 64          # the epoch-16 and epoch-50 checkpoints
 draws_min = 33                         # k + 1 at k = 32
 draws_min_pass128 = 129                # k + 1 at k = 128
+# ── the sampler and the draw hosts, pinned at the 2026-10-07 re-signature (the sampler values both
+#    dry runs used; held fixed across the three arms)
+sampler = "ConfidenceSampler"
+sampler_steps = 32
+sampler_temperature = 0.7
+# AMENDED the same day, before any draw (the maintainer: "Amend: allow other cards"): draws may run on
+# any of these hosts, ONE CARD PER (checkpoint epoch, seed) GROUP — a seed's three arms at one epoch
+# on one card, so every arm-vs-none pairing the decision rule makes is card-internal (GAP-M7-008).
+draw_hosts = ["node1", "jiaming-US-Desktop-Infinite-RS", "ws-rtx5080-top"]
 unverified_frac_max = 0.01
 verdict_conflicts_max = 0
 # ── the stop clause (a review trigger, not a science bound)

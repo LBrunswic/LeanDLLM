@@ -21,7 +21,7 @@ decision rule, the arms, the seeds, the stop clause's value and the validity bou
 | key | proposed | why |
 |---|---|---|
 | `sampler` | `ConfidenceSampler`, `sampler_steps = 32`, `sampler_temperature = 0.7` | the `v5e-draw` defaults, used in both dry runs; pinned nowhere today, so a later edit could move the headline silently |
-| `draw_host` | node1, RTX 4090, every draw of every arm and checkpoint | already the GAP-M7-008 validity row; stated so the placement cannot drift |
+| `draw_hosts` | ~~node1 only~~ → **AMENDED 2026-10-07 before any draw** ("Amend: allow other cards"): node1, ws-rtx4090, ws-rtx5080-top, **one card per (checkpoint epoch, seed) group** | the decision rule pairs each arm with `none` at the same seed, so a seed's three arms on one card keeps every paired comparison card-internal (GAP-M7-008); measured draw cost 140 ms/candidate on a 4090 (~67 h on one card, ~34 h spread over two) |
 | `draws` CLI | headline draws pass `--n 160` explicitly; the default stays 64 (= `draws_per_target_interim`) | the 64 default is right for epochs 16 and 50 |
 
 ## C. Measured and recorded, no change to the block
@@ -43,7 +43,7 @@ decision rule, the arms, the seeds, the stop clause's value and the validity bou
 | ws-rtx5080-top GPU0 / GPU1 | none seed 1 / lean_core seed 1 |
 | ws-rtx5080-third GPU0 / GPU1 | top100 seed 1 / none seed 2 |
 | ws-rtx4090 | lean_core seed 2 |
-| node1 (RTX 4090) | top100 seed 2; then every draw and every verification |
+| node1 (RTX 4090) | top100 seed 2; then draws (per group) and every Lean verification |
 
 ## E. Open before launch (the maintainer's)
 
@@ -58,3 +58,10 @@ decision rule, the arms, the seeds, the stop clause's value and the validity bou
 When you reply "signed" (with any changes to B), one commit lands three things: the block's comment
 header (A1–A5 and B as an AMENDED 2026-10-07 paragraph), B's keys in `[S43f.thresholds]`, and the
 launch commit's host-file tiers (with the guard test flipped). The supervisors start after that.
+
+## G. Signed — 2026-10-07
+
+The maintainer: "Signed, pins as proposed" (plan/DECISIONS.md BD-033, via the board pass), confirmed
+in this session ("Yes, launch"). One pin was then changed before any draw: `draw_host` became
+`draw_hosts` with the per-(epoch, seed) group rule (B above). Bottom was not reinstated; the sixth
+run stays on node1 (the maintainer: "We have node1, ws-rtx4090 and ws-rtx5080-top").

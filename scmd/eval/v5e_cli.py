@@ -97,9 +97,10 @@ def _keys(args: argparse.Namespace, src: Any) -> tuple[list[str], dict[str, Any]
 
 def _device(args: argparse.Namespace) -> str:
     dev = str(args.device)
-    if dev.startswith("cuda") and socket.gethostname() != DRAW_HOST:
-        raise SystemExit(f"--device {dev} on {socket.gethostname()}: [S43f]'s draws are {DRAW_HOST}'s "
-                         "RTX 4090's and no other card's (GAP-M7-008)")
+    hosts = [str(h) for h in (_gate().get("draw_hosts") or (DRAW_HOST,))]
+    if dev.startswith("cuda") and socket.gethostname() not in hosts:
+        raise SystemExit(f"--device {dev} on {socket.gethostname()}: [S43f]'s draws run on {hosts} "
+                         "only, one card per (checkpoint epoch, seed) group (GAP-M7-008)")
     return dev
 
 

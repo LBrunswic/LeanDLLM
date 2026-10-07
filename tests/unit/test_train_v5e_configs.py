@@ -55,16 +55,31 @@ def test_every_v5e_config_pins_the_training_view_or_a_placeholder_that_refuses(n
     assert spec.n_examples == 161_461, "the view's rows train-side in both splits"
 
 
-@pytest.mark.parametrize("name", PILOT_ARMS)
-def test_no_host_allows_a_v5e_pilot_tier_yet(name):
-    """The launch commit adds the tier strings to the host files; until then CUDA refuses."""
+#: [S43f]'s placement as re-signed 2026-10-07 (BD-033; `plan/queue/2026-10-07-*-s43f-*.toml`): each
+#: card's host file admits exactly the arm placed on it, so a supervisor on the wrong card refuses.
+PLACEMENT = {"ws-rtx5080-top": "pilot40m-v5e-none", "ws-rtx5080-top-gpu1": "pilot40m-v5e-leancore",
+             "ws-rtx5080-third": "pilot40m-v5e-top100", "ws-rtx5080-third-gpu1": "pilot40m-v5e-none",
+             "jiaming-US-Desktop-Infinite-RS": "pilot40m-v5e-leancore", "node1": "pilot40m-v5e-top100"}
+
+
+def test_each_host_admits_exactly_its_placed_pilot_arm_and_the_queues_agree():
+    """The launch commit: the tier strings enter the host files with the placement, and nothing else."""
     import tomllib
 
-    tier = _spec(name).tier
+    tiers = {_spec(n).tier for n in PILOT_ARMS}
     for host in (CONFIGS.parent / "config" / "hosts").glob("*.toml"):
         allowed = tomllib.loads(host.read_text(encoding="utf-8")).get("gpu", {}).get(
             "tiers_allowed", [])
-        assert tier not in allowed, f"{host.name} allows {tier}"
+        got = sorted(t for t in allowed if t in tiers)
+        want = [PLACEMENT[host.stem]] if host.stem in PLACEMENT else []
+        assert got == want, f"{host.name} admits {got}, placement says {want}"
+    queues = sorted((CONFIGS.parent / "plan" / "queue").glob("2026-10-07-*-s43f-*.toml"))
+    assert len(queues) == 6
+    for q in queues:
+        doc = tomllib.loads(q.read_text(encoding="utf-8"))
+        text = q.read_text(encoding="utf-8")
+        cfg = next(a for a in text.split('"') if a.startswith("configs/pilot40m-v5e-"))
+        assert _spec(Path(cfg).stem).tier == PLACEMENT[doc["host_id"]], q.name
 
 
 # ── the checkpoint policy ────────────────────────────────────────────────────────────────────────
