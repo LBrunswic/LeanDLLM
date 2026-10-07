@@ -15,12 +15,16 @@
 #   tools/v5e_fleet_sync.sh push  <host_id> [<rev>]   # code at <rev> (default corpus/v5e) + view + cfg check
 #   tools/v5e_fleet_sync.sh pull  <host_id>           # runs/s43f-* and runs/micro-v5e-* -> node1 /data/scmd/runs
 #   tools/v5e_fleet_sync.sh check <host_id>           # what is there, moving nothing
+#   tools/v5e_fleet_sync.sh ckpt  <host_id> <epoch>   # node1's s43f-* checkpoints at <epoch> -> that host,
+#                                                     #   for a draw group run there (`v5e_draw_group.sh`)
+#
+# `pull` also brings back `data/s43f_v1/draws/` (draw groups run on that host) into node1's campaign.
 #
 # <host_id> is a `config/fleet.toml` card id; ssh alias, user, data_root and python come from there.
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
-CMD="${1:-}"; HOST_ID="${2:-}"; REV="${3:-corpus/v5e}"
-[ -n "$CMD" ] && [ -n "$HOST_ID" ] || { echo "usage: $0 {push|pull|check} <host_id> [<rev>]" >&2; exit 2; }
+CMD="${1:-}"; HOST_ID="${2:-}"; REV="${3:-corpus/v5e}"; EPOCH="${3:-}"
+[ -n "$CMD" ] && [ -n "$HOST_ID" ] || { echo "usage: $0 {push|pull|check|ckpt} <host_id> [<rev>|<epoch>]" >&2; exit 2; }
 
 VIEW_LOCAL=/data/scmd/scratch/v5e/view/v5e-ml-b5-cst2k-encode3
 SHARD=corpus_v5e_ml_view
@@ -77,7 +81,29 @@ cmd_pull() {
   # the writer, and the .done sidecar is written last, so a pull mid-write copies a torn .pt with no
   # .done, which `ckpt.is_valid` refuses — and the next pull completes it.
   rsync -a --partial "${inc[@]}" --exclude '*' "$SSH:$DATA/runs/" "$LDATA/runs/"
+  # Draw groups run on that host. Write-once job dirs: never --delete, never overwrite a file node1
+  # already has (`--ignore-existing`), so a group drawn twice cannot silently replace the first.
+  if rsh "test -d $DATA/data/s43f_v1/draws"; then
+    mkdir -p "$LDATA/data/s43f_v1/draws"
+    rsync -a --partial --ignore-existing "$SSH:$DATA/data/s43f_v1/draws/" "$LDATA/data/s43f_v1/draws/"
+  fi
   echo "pulled; the node1 index lags these records until \`metrics.reindex\` (records are the truth)"
+}
+
+cmd_ckpt() {
+  [ -n "$EPOCH" ] || { echo "usage: $0 ckpt <host_id> <epoch>" >&2; exit 2; }
+  [ $LOCAL = 1 ] && { echo "node1 reads $LDATA/runs directly"; return; }
+  local step; step=$(printf 'step_%08d' $((EPOCH * 2523)))
+  echo "== ckpt $HOST_ID ($SSH): s43f-*/ckpt/$step -> $DATA/runs/"
+  for r in "$LDATA"/runs/s43f-*; do
+    local id; id=$(basename "$r")
+    [ -f "$r/ckpt/$step.done" ] || { echo "   $id: no valid $step on node1 (not yet pulled?)"; continue; }
+    rsh "mkdir -p $DATA/runs/$id/ckpt"
+    # the .done sidecar LAST, so a torn copy is never read as valid (`ckpt.is_valid`)
+    rsync -a --partial "$r/ckpt/$step.pt" "$r/ckpt/$step.meta.json" "$SSH:$DATA/runs/$id/ckpt/"
+    rsync -a "$r/ckpt/$step.done" "$SSH:$DATA/runs/$id/ckpt/"
+    echo "   $id: $step"
+  done
 }
 
 cmd_check() {
@@ -90,6 +116,6 @@ cmd_check() {
 }
 
 case "$CMD" in
-  push) cmd_push ;; pull) cmd_pull ;; check) cmd_check ;;
+  push) cmd_push ;; pull) cmd_pull ;; check) cmd_check ;; ckpt) cmd_ckpt ;;
   *) echo "usage: $0 {push|pull|check} <host_id> [<rev>]" >&2; exit 2 ;;
 esac
