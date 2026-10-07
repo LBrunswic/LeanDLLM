@@ -329,6 +329,36 @@ def flops_per_example(cfg: Any, *, backward_multiple: float = 2.0,
     )
 
 
+def real_flops_per_example(cfg: Any, *, t: int, s1: int, s2: int, k: int, ly: int,
+                           backward_multiple: float = 2.0) -> FlopCount:
+    """`flops_per_example` at ONE example's real encoder lengths: `t` target tokens, `s1 = Σ` and
+    `s2 = Σ²` of its slots' token counts, `k` real slots; the decoder at its `ly` canvas (every
+    canvas position is computed — the `<pad>` tail is part of the objective).
+
+    Why not the caps or the bucket canvas: the encoder's padded keys are masked, flex skips masked
+    blocks, and a packed slot row (`slot_pack`, up to 256) is mostly padding, so a dense count over
+    any padded length exceeds the work done — `s43f-top100-s2` read mfu 1.008 on node1's 4090 at
+    its canvas. Counted at real tokens this is PaLM's own convention (`chowdhery2022palm`: FLOPs
+    per token actually processed) and a LOWER bound on the kernel's work, so it can under-read and
+    cannot over-read. `flops_per_example(cfg, k=k)` with `lt = t`, `K·Lp = s1` and `K·Lp² = s2`
+    is this exactly."""
+    d = int(cfg.d)
+    dd = d * d
+    mem = int(t) + int(s1)
+    n_enc, n_dec = int(cfg.n_enc), int(cfg.n_dec)
+    v = int(cfg.vocab_size) + int(getattr(cfg, "n_core", 0))
+    ly, k = int(ly), int(k)
+    return FlopCount(
+        enc_proj=2.0 * 12 * dd * mem * n_enc,
+        enc_attn=4.0 * d * (int(t) * int(t) + int(s2)) * n_enc,
+        dec_proj=2.0 * (14 * dd * ly + 2 * dd * mem) * n_dec,
+        dec_self_attn=4.0 * ly * ly * d * n_dec,
+        dec_cross_attn=4.0 * ly * mem * d * n_dec,
+        out_head=2.0 * d * v * ly + 2.0 * dd * (2 * ly + k) + 2.0 * ly * k * d,
+        backward_multiple=float(backward_multiple),
+    )
+
+
 # ══ the resolved run ═════════════════════════════════════════════════════════════════════════════
 def _require_exact(where: str, got: Mapping[str, Any], allowed: Sequence[str], *,
                    required: Sequence[str] | None = None) -> None:
@@ -1995,21 +2025,17 @@ class Runner:
         canv = self._drain_canvases()
         pairs = self._drain_shapes()
         if canv and self.flops_cfg is not None:
-            # A length-bucketed batch (`data.len_bucket`, `slot_pack`) is priced at the canvas it
-            # was cut to, every length as well as `K`. Only the four lengths and `K` move; widths,
-            # depths and the output vocabulary are the model's.
-            from types import SimpleNamespace
-
+            # The v5e source reports each example's REAL encoder lengths and the decoder's canvas:
+            # priced at those (`real_flops_per_example`), the tokens §2.2's definition counts.
             c = self.flops_cfg
-            n = sum(r[4] for r in canv)
             fl = tok = 0.0
-            for k, lt, ly, lp, b in canv:
-                g = SimpleNamespace(d=c.d, lt=lt, ly=ly, lp=lp, k_max=c.k_max, n_enc=c.n_enc,
-                                    n_dec=c.n_dec, vocab_size=c.vocab_size,
-                                    n_core=getattr(c, "n_core", 0))
-                fl += flops_per_example(g, k=k).total * b
-                tok += (lt + k * lp + ly) * b
-            return fl / n, tok / n
+            n = 0
+            for ly, ex in canv:
+                for t, s1, s2, kr in ex:
+                    fl += real_flops_per_example(c, t=t, s1=s1, s2=s2, k=kr, ly=ly).total
+                    tok += t + s1 + ly
+                    n += 1
+            return fl / max(n, 1), tok / max(n, 1)
         if not pairs or self.flops_cfg is None:
             return self.flops.total, float(self.trainer.cfg.tokens_per_example)
         c = self.flops_cfg

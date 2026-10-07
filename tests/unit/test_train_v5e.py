@@ -780,29 +780,45 @@ def test_a_mixed_tail_step_is_the_example_weighted_mean_and_no_shapes_is_the_old
     assert dense.tokens == 32 * (PILOT_V5E.mem_len + PILOT_V5E.ly)
 
 
-def test_a_length_bucketed_step_is_priced_at_its_own_canvas_not_the_caps():
-    """`s43f-none-s1` died at step 3 on `MfuAboveOne` (1.02 on a 5080): its batches were cut to
-    power-of-two canvases under the caps and priced at the caps. With `drain_canvases` the step is
-    priced at the canvas, and the cap count is what raises."""
-    from types import SimpleNamespace
-
+def test_a_v5e_step_is_priced_at_its_real_encoder_tokens_and_its_decoder_canvas():
+    """`s43f-none-s1` died at step 3 on `MfuAboveOne` (1.02 on a 5080, priced at the caps), and
+    `s43f-top100-s2` at 1.008 on node1's 4090 priced at its canvas: masked encoder keys are skipped
+    and packed slot rows are mostly padding. Real tokens are the count; the caps' count raises."""
     from scmd.model.scmd import PILOT_V5E
     from scmd.train import metrics as M
     from scmd.train import run as R
 
-    g = SimpleNamespace(d=PILOT_V5E.d, lt=256, ly=128, lp=64, k_max=PILOT_V5E.k_max,
-                        n_enc=PILOT_V5E.n_enc, n_dec=PILOT_V5E.n_dec, vocab_size=PILOT_V5E.vocab_size,
-                        n_core=getattr(PILOT_V5E, "n_core", 0))
+    ex = [(200, 3000, 3000 * 60, 50)] * 32                   # 50 slots of 60 real tokens each
     n = 64
-    true = R.flops_per_example(g, k=64).total * n
-    step_ms = true / (0.5 * 100e12) * 1e3                     # an honest MFU of 0.5
+    one = R.real_flops_per_example(PILOT_V5E, t=200, s1=3000, s2=180000, k=50, ly=128)
+    # exactly flops_per_example at lt = t, K = 50, Lp = 60, Ly = 128
+    from types import SimpleNamespace
+    g = SimpleNamespace(d=PILOT_V5E.d, lt=200, ly=128, lp=60, k_max=128, n_enc=PILOT_V5E.n_enc,
+                        n_dec=PILOT_V5E.n_dec, vocab_size=PILOT_V5E.vocab_size,
+                        n_core=getattr(PILOT_V5E, "n_core", 0))
+    assert one.total == pytest.approx(R.flops_per_example(g, k=50).total)
+    step_ms = one.total * n / (0.5 * 100e12) * 1e3           # an honest MFU of 0.5
     runner = _step_runner([(64, 32), (64, 32)], PILOT_V5E)
-    runner.source.drain_canvases = lambda: [(64, 256, 128, 64, 32), (64, 256, 128, 64, 32)]
+    runner.source.drain_canvases = lambda: [(128, ex), (128, ex)]
     row = runner.step_row(_outcome(n, step_ms))
     assert row.mfu == pytest.approx(0.5)
-    assert row.tokens == n * (256 + 64 * 64 + 128)
+    assert row.tokens == n * (200 + 3000 + 128)
     with pytest.raises(M.MfuAboveOne):                        # the caps' count, as before the fix
         _step_runner([(64, 32), (64, 32)], PILOT_V5E).step_row(_outcome(n, step_ms))
+
+
+def test_the_v5e_source_reports_real_lengths_per_example_and_forgets_them_when_drained(view):
+    src = _source(view)
+    rows = list(src.universe[:6])
+    b = src(rows)
+    [(ly, ex)] = src.drain_canvases()
+    assert src.drain_canvases() == []
+    assert ly == int(b["proof"].shape[1]) and len(ex) == len(rows)
+    tm, pl = b["target_mask"].cpu(), b["premise_len"].cpu()
+    for i, (t, s1, s2, kr) in enumerate(ex):
+        assert t == int(tm[i].sum()) and s1 == int(pl[i].sum())
+        assert s2 == int((pl[i] ** 2).sum()) and kr == int((pl[i] > 0).sum())
+        assert 0 < t <= tm.shape[1] and kr <= pl.shape[1]
 
 
 # ── the corpus v5e geometry (review 2026-10-05 §5–§8): length buckets, own lengths ──────────────

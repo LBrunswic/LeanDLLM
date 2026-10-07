@@ -1,5 +1,8 @@
 schema = 1
-name = "2026-10-07-node1-s43f-top100-seed2"
+name = "2026-10-07-node1-s43f-top100-seed2-r2"
+# -r2, 2026-10-07: the first launch died at steps 3-13 on `MfuAboveOne` (FLOPs priced at padded lengths;
+# fixed by pricing real tokens). The supervisor keys terminal jobs by queue NAME in its append-only log,
+# so the relaunch takes a new name rather than editing that record.
 created_at = "2026-10-06T23:59:00.000Z"
 until = "2026-10-14T00:00:00.000Z"
 host_id = "node1"
@@ -19,13 +22,18 @@ re-signed for the ruled geometry (BD-033).
 checkpoints at epochs 16 / 50 / 100 (`keep_epochs`), `--resume` continues after a crash.
 """
 
+# TORCH 2.11.0+cu128 (env `scmd-t211`, a clone of `scmd` with torch upgraded; the pinned `scmd` env
+# keeps 2.10.0): torch 2.10's Inductor fails on the v5e bucketed graphs — an AssertionError in
+# `tiling_utils.analyze_memory_coalescing`, and with that analysis off a CUDA illegal access — reproduced
+# on node1 for the none and lean_core arms. The four 5080s run 2.11.0, so all six arms share one torch.
+
 [[job]]
 id = "s43f-top100-s2"
 title = "[S43f] pilot-40M v5e, arm top100, seed 2, 100 epochs"
 needs_gpu = false
 timeout_s = 168480
 on_fail = "continue"
-argv = ["/home/maxbrain/miniconda3/envs/scmd/bin/python", "-m", "scmd.train.run",
+argv = ["/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.train.run",
         "--config", "configs/pilot40m-v5e-top100.toml",
         "--run-id", "s43f-top100-s2",
         "--set", "seed=2",

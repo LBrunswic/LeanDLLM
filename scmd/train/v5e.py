@@ -332,11 +332,12 @@ class V5eSource:
         #: `(K, examples)` of each batch served since `drain_shapes` last ran: `Runner.step_row`
         #: counts a step's FLOPs at each batch's own premise axis (a bucket, not `k_max`).
         self.shapes: list[tuple[int, int]] = []
-        #: `(K, Lt, Ly, Lp, examples)` per batch: the canvas the batch was cut to. `Runner.step_row`
-        #: prices a step at these when present — a length-bucketed batch priced at the caps
-        #: (Lt 1,024 / Ly 512 / Lp 256) overcounts its FLOPs and raised `MfuAboveOne` at step 3 of
-        #: `s43f-none-s1` (mfu 1.02 on a 5080 against the 161.4 TFLOPS denominator).
-        self.canvases: list[tuple[int, int, int, int, int]] = []
+        #: Per batch, the decoder's `Ly` canvas and each example's REAL encoder lengths (target
+        #: tokens, Σ and Σ² of slot tokens, real slots). `Runner.step_row` prices a step at these
+        #: when present: the caps overcount (`MfuAboveOne` at step 3 of `s43f-none-s1`, 1.02 on a
+        #: 5080), and so does the length-bucket canvas (1.008 on node1's 4090), because flex skips
+        #: masked key blocks and a packed slot row is mostly padding.
+        self.canvases: list[tuple[int, list[tuple[int, int, int, int]]]] = []
         #: `ShardSource`'s field, so `build_runner`'s start event reads both sources alike.
         self.hard_drop: dict[str, Any] = {"n_dropped": 0, "view": "a v5e view has no BM25 cache: "
                                           "distractors are the view's own draw (`draw` in its spec)"}
@@ -477,8 +478,10 @@ class V5eSource:
         out = self.collate([self.assemble(int(i)) for i in indices])
         dev = self.device_batch(out, self.device)
         self.shapes.append((int(out["premise"].shape[1]), len(indices)))
-        self.canvases.append((int(out["premise"].shape[1]), int(out["target"].shape[1]),
-                              int(out["proof"].shape[1]), int(out["premise"].shape[2]), len(indices)))
+        pl = out["premise_len"]
+        self.canvases.append((int(out["proof"].shape[1]), [
+            (int(out["target_mask"][i].sum()), int(pl[i].sum()), int((pl[i] ** 2).sum()),
+             int((pl[i] > 0).sum())) for i in range(len(indices))]))
         return dev
 
     def drain_shapes(self) -> list[tuple[int, int]]:
@@ -486,9 +489,9 @@ class V5eSource:
         out, self.shapes = self.shapes, []
         return out
 
-    def drain_canvases(self) -> list[tuple[int, int, int, int, int]]:
-        """`(K, Lt, Ly, Lp, examples)` of the batches served since the last call — the canvas each
-        batch was actually cut to (`len_bucket`, `slot_pack`), not the caps — and forget them."""
+    def drain_canvases(self) -> list[tuple[int, list[tuple[int, int, int, int]]]]:
+        """Per batch served since the last call, `(Ly canvas, [(target tokens, Σ slot tokens,
+        Σ slot tokens², real slots) per example])`, and forget them (`run.real_flops_per_example`)."""
         out, self.canvases = self.canvases, []
         return out
 

@@ -1,5 +1,8 @@
 schema = 1
-name = "2026-10-07-top-gpu1-s43f-leancore-seed1"
+name = "2026-10-07-top-gpu1-s43f-leancore-seed1-r2"
+# -r2, 2026-10-07: the first launch died at steps 3-13 on `MfuAboveOne` (FLOPs priced at padded lengths;
+# fixed by pricing real tokens). The supervisor keys terminal jobs by queue NAME in its append-only log,
+# so the relaunch takes a new name rather than editing that record.
 created_at = "2026-10-06T23:59:00.000Z"
 until = "2026-10-14T00:00:00.000Z"
 host_id = "ws-rtx5080-top-gpu1"
