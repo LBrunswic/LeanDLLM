@@ -65,3 +65,16 @@ The maintainer: "Signed, pins as proposed" (plan/DECISIONS.md BD-033, via the bo
 in this session ("Yes, launch"). One pin was then changed before any draw: `draw_host` became
 `draw_hosts` with the per-(epoch, seed) group rule (B above). Bottom was not reinstated; the sixth
 run stays on node1 (the maintainer: "We have node1, ws-rtx4090 and ws-rtx5080-top").
+
+## H. After launch, 2026-10-07 (measured, changes nothing above)
+
+- **Cross-card draw identity, the two 4090s.** Seed-2 group, epoch-9 checkpoints, 5 targets × 4
+  draws × 3 arms. node1 and ws-rtx4090 drew **60 / 60 identical** `(target, draw)` records: the same
+  `proof_sha` and the same decode error. Both used env `scmd-t211`, torch 2.11.0+cu128. This is a
+  small sample and is not GAP-M7-008's 200-target test, but it is the first measurement on this
+  pair at a pinned torch. The per-group rule stands regardless.
+- **Sampling under-emits pointers at epoch 9.** The teacher-forced `v5e-ptr` ratio is 0.668
+  (top100 s2). In sampled draws the pointer share is 0.038 against a gold share of 0.12, and 9–13
+  of every 20 draws are undecodable: each one is a cst2k template hole filled with a non-name
+  token. The sampler is pinned and shared by all arms. This is recorded for the epoch-16 and
+  epoch-50 readings and is not acted on.
