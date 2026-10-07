@@ -780,6 +780,31 @@ def test_a_mixed_tail_step_is_the_example_weighted_mean_and_no_shapes_is_the_old
     assert dense.tokens == 32 * (PILOT_V5E.mem_len + PILOT_V5E.ly)
 
 
+def test_a_length_bucketed_step_is_priced_at_its_own_canvas_not_the_caps():
+    """`s43f-none-s1` died at step 3 on `MfuAboveOne` (1.02 on a 5080): its batches were cut to
+    power-of-two canvases under the caps and priced at the caps. With `drain_canvases` the step is
+    priced at the canvas, and the cap count is what raises."""
+    from types import SimpleNamespace
+
+    from scmd.model.scmd import PILOT_V5E
+    from scmd.train import metrics as M
+    from scmd.train import run as R
+
+    g = SimpleNamespace(d=PILOT_V5E.d, lt=256, ly=128, lp=64, k_max=PILOT_V5E.k_max,
+                        n_enc=PILOT_V5E.n_enc, n_dec=PILOT_V5E.n_dec, vocab_size=PILOT_V5E.vocab_size,
+                        n_core=getattr(PILOT_V5E, "n_core", 0))
+    n = 64
+    true = R.flops_per_example(g, k=64).total * n
+    step_ms = true / (0.5 * 100e12) * 1e3                     # an honest MFU of 0.5
+    runner = _step_runner([(64, 32), (64, 32)], PILOT_V5E)
+    runner.source.drain_canvases = lambda: [(64, 256, 128, 64, 32), (64, 256, 128, 64, 32)]
+    row = runner.step_row(_outcome(n, step_ms))
+    assert row.mfu == pytest.approx(0.5)
+    assert row.tokens == n * (256 + 64 * 64 + 128)
+    with pytest.raises(M.MfuAboveOne):                        # the caps' count, as before the fix
+        _step_runner([(64, 32), (64, 32)], PILOT_V5E).step_row(_outcome(n, step_ms))
+
+
 # ── the corpus v5e geometry (review 2026-10-05 §5–§8): length buckets, own lengths ──────────────
 
 T_PACK = replace(T_NONE, slot_pack=True, pool_own=True)

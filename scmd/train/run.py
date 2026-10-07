@@ -1978,6 +1978,10 @@ class Runner:
         fn = getattr(self.source, "drain_shapes", None)
         return list(fn()) if fn is not None else []
 
+    def _drain_canvases(self) -> list[tuple[int, int, int, int, int]]:
+        fn = getattr(self.source, "drain_canvases", None)
+        return list(fn()) if fn is not None else []
+
     def _per_example_cost(self) -> tuple[float, float]:
         """`(FLOPs, tokens)` per example for the step just run.
 
@@ -1988,7 +1992,24 @@ class Runner:
         geometry and raise `MfuAboveOne` on a card running it at a fifth of its peak. Weighted to
         the examples the step carried, as `out.n_examples` is (a SAM step's second pass re-serves
         the same batches, and is counted once, as before)."""
+        canv = self._drain_canvases()
         pairs = self._drain_shapes()
+        if canv and self.flops_cfg is not None:
+            # A length-bucketed batch (`data.len_bucket`, `slot_pack`) is priced at the canvas it
+            # was cut to, every length as well as `K`. Only the four lengths and `K` move; widths,
+            # depths and the output vocabulary are the model's.
+            from types import SimpleNamespace
+
+            c = self.flops_cfg
+            n = sum(r[4] for r in canv)
+            fl = tok = 0.0
+            for k, lt, ly, lp, b in canv:
+                g = SimpleNamespace(d=c.d, lt=lt, ly=ly, lp=lp, k_max=c.k_max, n_enc=c.n_enc,
+                                    n_dec=c.n_dec, vocab_size=c.vocab_size,
+                                    n_core=getattr(c, "n_core", 0))
+                fl += flops_per_example(g, k=k).total * b
+                tok += (lt + k * lp + ly) * b
+            return fl / n, tok / n
         if not pairs or self.flops_cfg is None:
             return self.flops.total, float(self.trainer.cfg.tokens_per_example)
         c = self.flops_cfg
@@ -2015,6 +2036,7 @@ class Runner:
                 # the event has to be written here or "a NaN loss aborts the step" leaves no trace.
                 self.n_skipped += 1
                 self._drain_shapes()                # the skipped step's batches price nothing
+                self._drain_canvases()
                 self.handle.event("nonfinite_step", {"step": out.step, "epoch": out.epoch,
                                                      "reason": out.reason})
                 continue
