@@ -137,6 +137,23 @@ def test_the_corrupted_gold_moves_pointers_and_nothing_else(box):
     pytest.fail("no held-out row with a pointer and two slots")
 
 
+def test_a_gold_with_no_pointer_to_move_is_excluded_not_corrupted(box):
+    """The 2026-10-07 dry run's one accepted corruption was a pointer-free gold: moving nothing
+    returns the gold, which verifies. Such a row yields no near miss at all."""
+    src, _m, _e = box
+    cfg = D.DrawConfig()
+    seen = 0
+    for _key, row in _held(src):
+        a = src.asm.assemble(row, seed=cfg.load_seed, epoch=cfg.load_epoch)
+        lay = src.layout
+        movable = len(a.slot_consts) >= 2 and any(
+            lay.v_out <= x < lay.v_out + len(a.slot_consts) for x in a.proof)
+        bad = D.corrupted_gold(src, row, cfg, 2, tok=TV._Tok(), name_parts=NAMES)
+        assert (len(bad) == 2) if movable else (bad == [])
+        seen += 1
+    assert seen
+
+
 def test_pointer_emission_reads_real_positions_only(box):
     src, model, ema = box
     rows = [r for _k, r in _held(src)]

@@ -29,6 +29,10 @@ S43F_DIR = "s43f_v1"
 DRAW_HOST = "node1"
 
 
+#: A `--gold-corrupt` record for a target whose gold has no pointer to move (`corrupted_gold`).
+EXCLUDED_NO_POINTER = "no_pointer_to_move"
+
+
 def _log(msg: str) -> None:
     print(msg, file=sys.stderr, flush=True)
 
@@ -168,6 +172,7 @@ def cmd_v5e_draw(args: argparse.Namespace) -> int:
         if f.exists():
             raise SystemExit(f"{f} exists; write-once")
         t0 = time.time()
+        n_excluded = 0
         with open(f, "w", encoding="utf-8") as fh:
             for key, row in targets:
                 a = src.asm.assemble(int(row), seed=dcfg.load_seed, epoch=dcfg.load_epoch)
@@ -180,16 +185,25 @@ def cmd_v5e_draw(args: argparse.Namespace) -> int:
                     errs = [None] * len(texts)
                 except Exception as e:  # noqa: BLE001
                     texts, errs = [None], [f"{type(e).__name__}: {str(e)[:200]}"]
+                if not texts:
+                    # Nothing to corrupt (no gold pointer, or one slot): recorded as EXCLUDED so the
+                    # control's denominator is explicit, and never counted as a decode error.
+                    n_excluded += 1
+                    fh.write(json.dumps({"target": key, "row": int(row), "c": int(a.const_id), "draw": 0,
+                                         "text": None, "proof_sha": None, "decode_error": None,
+                                         "excluded": EXCLUDED_NO_POINTER},
+                                        ensure_ascii=False, sort_keys=True) + "\n")
                 for j, (t, err) in enumerate(zip(texts, errs)):
                     fh.write(json.dumps({"target": key, "row": int(row), "c": int(a.const_id), "draw": j,
                                          "text": t, "proof_sha": None if t is None else D.proof_sha(t),
                                          "decode_error": err}, ensure_ascii=False, sort_keys=True) + "\n")
         kind = "gold" if args.gold else f"corrupted_gold x{int(args.gold_corrupt)}"
         man = {"format": D.FORMAT, "gold": kind, **common, "draw": dcfg.as_dict(),
-               "n_targets": len(targets), "wall_s": round(time.time() - t0, 1),
+               "n_targets": len(targets), "n_excluded_no_pointer": n_excluded,
+               "wall_s": round(time.time() - t0, 1),
                "identity": {"host": socket.gethostname()}}
         (out / "manifest.json").write_text(json.dumps(man, indent=1, sort_keys=True) + "\n", "utf-8")
-        _log(f"{kind.upper()}: {len(targets)} targets -> {f}")
+        _log(f"{kind.upper()}: {len(targets)} targets ({n_excluded} excluded, no pointer to move) -> {f}")
         return 0
     model, ema, meta, ck = _checkpoint(cfg, args, spec, device)
     if ck["corpus_id"] and ck["corpus_id"] != vman["view_id"]:
@@ -239,7 +253,9 @@ def cmd_v5e_verify(args: argparse.Namespace) -> int:
                     max_per_module=int(args.max_per_module), progress=_log)
     VV.write_verdicts(args.out, res, pins.as_dict(),
                       extra={"draws": [str(p) for p in args.draws], "n_draw_records": len(draws),
-                             "n_decode_errors": sum(1 for d in draws if d.get("text") is None),
+                             "n_decode_errors": sum(1 for d in draws
+                                                    if d.get("text") is None and not d.get("excluded")),
+                             "n_excluded": sum(1 for d in draws if d.get("excluded")),
                              "host": socket.gethostname(), "audit": not args.no_audit,
                              "guard": not args.no_guard,
                              "s_per_unique": round(res.wall_s / max(1, res.n_unique), 4),

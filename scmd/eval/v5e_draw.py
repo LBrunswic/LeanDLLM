@@ -214,13 +214,20 @@ def corrupted_gold(src: Any, row: int, cfg: DrawConfig, k: int, *, tok: Any,
     """`k` NEAR MISSES of the row's gold proof: each pointer the gold writes is moved to another of
     the example's slots, uniformly, seeded by `(draw_seed, row, variant)`. The negative control the
     gold is the positive one for, and a realistic candidate for timing the verifier: the text is a
-    Lean proof of the right shape that cites the wrong premises."""
+    Lean proof of the right shape that cites the wrong premises.
+
+    A gold that writes NO pointer, or a row with fewer than two slots, has nothing to move: its
+    "near miss" would be the gold itself, which verifies, and reads as the control failing (the
+    2026-10-07 dry run's one accepted corruption, `Composition.reverse_ones`, gold `by ext1; simp`).
+    Such a row returns `[]` — excluded from the negative control, never scored as a near miss."""
     import random
 
     a = src.asm.assemble(int(row), seed=cfg.load_seed, epoch=cfg.load_epoch)
     bare = bare_of(a.const_id) if bare_of else None
     lay = src.layout
     k_real = len(a.slot_consts)
+    if k_real < 2 or not any(lay.v_out <= x < lay.v_out + k_real for x in a.proof):
+        return []
     out = []
     for v in range(int(k)):
         rng = random.Random(target_seed(cfg.draw_seed, f"corrupt:{row}:{v}"))
