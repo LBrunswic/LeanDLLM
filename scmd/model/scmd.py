@@ -135,6 +135,11 @@ _MIN_ROLES: Final[int] = ROLE_FIRST_KIND + 1
 #: (unanchored), plus a rare `<c>`. R9's rule is that the solve must see a state real batches visit
 #: (`R9_CAL_EDGE_DENSITY`'s); these put every index path in the batch, and the bands are re-derived
 #: on the cst2k view before any run anyway (the tokenizer proposal's Q24).
+#: MEASURED 2026-10-07 on view 545a1e67 (RV-03, `tools/measure/v5e_r9_shares.py`, 4,000 train rows per
+#: arm): index share 0.176 / 0.142 / 0.171 (none / lean_core / top100), anchored:unanchored ~1:2,
+#: `<c>` 0.0. KEPT at 0.25: re-solving R9 at the measured shares moves `scale` 1-2% and `balance`
+#: by < 0.007 and lands every arm on the same targets (mass and argmax at the exchangeable point,
+#: bracketed) — review §12. Changing it would re-seed every v5e init for no change in the bands.
 _CAL_INDEX_SHARE: Final[float] = 0.25
 _CAL_OVERFLOW_SHARE: Final[float] = 0.005
 
