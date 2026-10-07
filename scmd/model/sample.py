@@ -70,7 +70,7 @@ from typing import Any, Final, Protocol, runtime_checkable
 import torch
 from torch import Tensor
 
-from scmd.common.schemas import MASK_ID, PAD_ID, PROOF_ID
+from scmd.common.schemas import EOS_ID, MASK_ID, PAD_ID, PROOF_ID
 from scmd.model.heads import carry_over_unmask
 from scmd.model.noise import Span
 from scmd.model.objective import LossTerms, MdlmObjective, encode_batch, require_arm
@@ -139,6 +139,32 @@ class DenoisePolicy(Protocol):
     """
 
     def rank(self, obs: PolicyObs) -> Tensor: ...
+
+
+#: P17's terminator modes; see `SamplerConfig.eos_mode`.
+EOS_MODES: Final[tuple[str, ...]] = ("off", "cut", "void")
+
+
+def _first_index(mask: Tensor) -> Tensor:
+    """Per row, the index of the first True, or `Ly` where there is none."""
+    ly = mask.shape[1]
+    pos = torch.arange(ly, device=mask.device).expand_as(mask)
+    return torch.where(mask, pos, torch.full_like(pos, ly)).min(dim=1).values
+
+
+def _eos_ban_pad(logits: Tensor, y: Tensor, masked: Tensor, cfg: SamplerConfig) -> Tensor:
+    """`<pad>` -> `-inf` at masked positions left of the terminator (see `SamplerConfig.eos_mode`)."""
+    committed = (~masked) & (y == cfg.eos_id)
+    if cfg.eos_mode == "cut":
+        committed = committed | (masked & (logits.argmax(dim=-1) == cfg.eos_id))
+    first = _first_index(committed)
+    left = torch.arange(y.shape[1], device=y.device).unsqueeze(0) < first.unsqueeze(1)
+    ban = masked & left
+    if not bool(ban.any()):
+        return logits
+    out = logits.clone()
+    out[..., cfg.pad_id] = out[..., cfg.pad_id].masked_fill(ban, float("-inf"))
+    return out
 
 
 @dataclass(frozen=True)
@@ -225,6 +251,17 @@ class SamplerConfig:
     #: `harness.py` states that rule one layer up and it applies one layer down.
     guidance_scale: float = 1.0
 
+    # ── G: the `<eos>` terminator (P17) ──────────────────────────────────────────────────────────
+    #: For a checkpoint trained with `objective.eos_terminator`, where `<eos>` marks the proof's end
+    #: and `<pad>` is filler only. `"off"` is today. `"cut"`: at masked positions LEFT of the
+    #: leftmost committed-or-predicted `<eos>` the `<pad>` logit is `-inf` (no interior pad, so no
+    #: splice), and once an `<eos>` is committed every masked position right of it is forced to
+    #: `<pad>`. `"void"` (VoidPadding 2606.17999's reading): `<pad>` is banned left of the leftmost
+    #: COMMITTED `<eos>` only, so before any `<eos>` exists the whole canvas is rankable content.
+    #: `render_proof` already cuts at the first `<eos>`.
+    eos_mode: str = "off"
+    eos_id: int = EOS_ID
+
     def __post_init__(self) -> None:
         if self.steps < 1:
             raise SampleError(f"steps must be >= 1, got {self.steps}")
@@ -251,6 +288,8 @@ class SamplerConfig:
                               f"got {self.seq_prefix_order!r}")
         if self.guidance_scale <= 0.0:
             raise SampleError(f"guidance_scale must be > 0, got {self.guidance_scale}")
+        if self.eos_mode not in EOS_MODES:
+            raise SampleError(f"eos_mode must be one of {EOS_MODES}, got {self.eos_mode!r}")
 
     @property
     def is_shipped_default(self) -> bool:
@@ -263,7 +302,8 @@ class SamplerConfig:
         return (self.pad_draw_policy == "commit" and self.top_p is None and self.top_k == 0
                 and self.pad_logit_bias == 0.0 and self.schedule_domain == "block"
                 and self.max_take_per_step == 0 and self.conf_threshold is None
-                and self.seq_prefix_frac == 0.0 and self.guidance_scale == 1.0)
+                and self.seq_prefix_frac == 0.0 and self.guidance_scale == 1.0
+                and self.eos_mode == "off")
 
 
 @dataclass(frozen=True)
@@ -541,6 +581,8 @@ class ConfidenceSampler:
                     # because R10 keys on `greedy` and a bias that only moved the draw would leave
                     # every unreachable position exactly as unreachable as it was.
                     logits = _bias_pad(logits, masked, cfg.pad_logit_bias, pad_id=cfg.pad_id)
+                if cfg.eos_mode != "off":
+                    logits = _eos_ban_pad(logits, y, masked, cfg)
                 probs = torch.softmax(logits, dim=-1)
                 conf, pred = probs.max(dim=-1)
                 #: The ARGMAX, kept whatever the temperature does to `pred`. R10 is a statement
@@ -675,6 +717,20 @@ class ConfidenceSampler:
                 resolved_at = torch.where(take, torch.full_like(resolved_at, step), resolved_at)
                 argmax_pad = torch.where(take, greedy == cfg.pad_id, argmax_pad)
                 masked = masked & ~take
+                if cfg.eos_mode != "off":
+                    # Everything masked right of the leftmost COMMITTED `<eos>` is filler: forced
+                    # to `<pad>` now, counted as forced, never ranked.
+                    first = _first_index((~masked) & (y == cfg.eos_id))
+                    right = (torch.arange(y.shape[1], device=y.device).unsqueeze(0)
+                             > first.unsqueeze(1))
+                    fill = masked & right
+                    if bool(fill.any()):
+                        y = torch.where(fill, torch.full_like(y, cfg.pad_id), y)
+                        resolved_at = torch.where(fill, torch.full_like(resolved_at, step),
+                                                  resolved_at)
+                        forced += int(fill.sum())
+                        pad_takes += int(fill.sum())
+                        masked = masked & ~fill
                 if conf_at is not None:
                     conf_at = torch.where(take, conf.float(), conf_at)
                     n_take = take.sum(dim=1)
@@ -714,6 +770,8 @@ class ConfidenceSampler:
                 logits = constrained.float()
                 if cfg.pad_logit_bias != 0.0:
                     logits = _bias_pad(logits, masked, cfg.pad_logit_bias, pad_id=cfg.pad_id)
+                if cfg.eos_mode != "off":
+                    logits = _eos_ban_pad(logits, y, masked, cfg)
                 pred = logits.argmax(dim=-1)
                 forced += int(masked.sum())
                 # This branch commits the argmax by construction, so BOTH `*_argmax` counters take

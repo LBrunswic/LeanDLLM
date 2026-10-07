@@ -229,7 +229,7 @@ def load_eval_model(cfg: Any, run_id: str, *, model_tier: str, device: str = "cu
 
 
 def contexts_for(decls: Sequence[str], *, records: Path, mathlib_root: Path,
-                 subdirs: Sequence[str] = ("Mathlib",)) -> dict[str, Any]:
+                 subdirs: Sequence[str] = ("Mathlib",), sources: Sequence[Any] = ()) -> dict[str, Any]:
     """`full_name -> the Lean context `lean_verifier` needs`, for an arbitrary set of declarations.
 
     Seven of the eight keys are in S2's `records.jsonl`; `header` is not, and is built by
@@ -288,7 +288,7 @@ def contexts_for(decls: Sequence[str], *, records: Path, mathlib_root: Path,
                     "wins the join and reads that host's tree.") from None
             rel = Path(*parts[len(parts) - 1 - parts[::-1].index(hit):])
         rows.append({**d, "file": str(rel)})
-    prepared = prepare_targets(rows, mathlib_root)
+    prepared = prepare_targets(rows, mathlib_root, sources=sources)
     keys = ("full_name", "source_name", "module", "stmt_source", "header", "prefix_source",
             "opens", "value_sep")
     # **A KEY PRESENT WITH VALUE `None` DEFEATS EVERY `.get(key, default)` DOWNSTREAM**, and
@@ -501,6 +501,16 @@ def structural_row(ids: Sequence[int], *, vocab_size: int,
     #: `live_after_first_pad` is the same fact from the other side; this counts them.
     interior = [i for i in pads if 0 <= i < last_live]
     row["n_pad_interior"] = len(interior)
+    #: P17: present ONLY when the block holds an `<eos>`, so every artifact written before the
+    #: terminator existed stays byte-identical. `content_after_eos` counts live tokens past the first
+    #: `<eos>` — what `render_proof` cuts, and the termination guard's quantity.
+    from scmd.common.schemas import EOS_ID
+
+    if EOS_ID in ids:
+        first_eos = ids.index(EOS_ID)
+        row["first_eos"] = first_eos
+        row["n_eos"] = sum(1 for x in ids if x == EOS_ID)
+        row["content_after_eos"] = sum(1 for i in live if i > first_eos and ids[i] != EOS_ID)
     if argmax_was_pad is not None:
         was = [bool(x) for x in argmax_was_pad]
         row["pad_interior_against_argmax"] = sum(1 for i in interior if i < len(was) and not was[i])

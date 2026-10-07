@@ -63,6 +63,7 @@ the two from drifting.
 
 from __future__ import annotations
 
+import math
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from typing import Any, Final
@@ -71,7 +72,7 @@ import torch
 import torch.nn.functional as F
 from torch import Tensor
 
-from scmd.common.schemas import MASK_ID, PROOF_ID
+from scmd.common.schemas import EOS_ID, MASK_ID, PAD_ID, PROOF_ID
 from scmd.model.noise import LINEAR, P_TAC, Corruption, Schedule, Span, corrupt
 
 #: `t` buckets for the per-bucket loss decomposition. Ten, matching `scmd.train.metrics.N_T_BUCKETS`
@@ -79,6 +80,38 @@ from scmd.model.noise import LINEAR, P_TAC, Corruption, Schedule, Span, corrupt
 #: the dependency runs M3 -> M5 and not back. Bucket 0 is `t < 0.1`, where `1/t` weights hardest and
 #: where R8's signature (bucket 0 diverging while the aggregate stays flat) would appear.
 N_T_BUCKETS: Final[int] = 10
+
+
+#: P17's per-position weighting knobs. Each default is today's objective, bit for bit.
+#:
+#:   `inv_t`  §6's `1/t` NELBO weight — the only weight `[S10]` checks.
+#:   `flat`   weight 1 at every masked position (`shi2025reweighted`'s "simple" loss).
+#:   `cart`   `ye2025dream` §4.2 Eq. 5, CONTEXT-ADAPTIVE: a masked position is weighted by how much
+#:            unmasked context sits near it, `½ Σ_i 1[x_t^i unmasked] · Geo(p, |n−i|−1)`. It
+#:            re-weights the `<pad>` tail IMPLICITLY, and that is why it is here: at high noise the
+#:            tail pads far to the right of the proof have no unmasked neighbour and are
+#:            down-weighted exactly where the loss is bloated, while content near the clean
+#:            conditioning keeps its weight. At low noise a tail pad surrounded by unmasked pads is
+#:            weighted UP — where its cross-entropy is ~0.003 and contributes nothing.
+T_WEIGHTS: Final[tuple[str, ...]] = ("inv_t", "flat", "cart")
+#: What a class weight does to the denominator. `base` keeps `denom = Σ base_w`, so down-weighting
+#: the tail changes the gradient's DIRECTION and not its scale — the pre-clip norm, and therefore
+#: whether `clip_norm` fires, stays where the control has it. `weighted` divides by the reweighted
+#: sum (the literature's form), which at `pad_weight = 0.1` shrinks the denominator ~5x and would
+#: re-enable clipping: a silent learning-rate change wearing a loss-weight's name.
+PAD_NORMS: Final[tuple[str, ...]] = ("base", "weighted")
+
+#: Position classes over the decoder canvas. `tail` is every position past the proof's end that is
+#: not the `<eos>` terminator; `pointer` is a gold id `>= V` inside the proof.
+CLASS_CONTENT: Final[int] = 0
+CLASS_POINTER: Final[int] = 1
+CLASS_EOS: Final[int] = 2
+CLASS_TAIL: Final[int] = 3
+CLASS_NAMES: Final[tuple[str, ...]] = ("content", "pointer", "eos", "tail")
+
+#: CART's kernel is truncated where `(1-p)^d` falls below this; the dropped mass is < 1e-6 of a
+#: position's weight, far below bf16/fp32 noise in the loss.
+_CART_TAIL_EPS: Final[float] = 1e-6
 
 
 class ObjectiveError(ValueError):
@@ -144,16 +177,24 @@ def t_bucket(t: Tensor) -> Tensor:
 
 def _terms_from_positions(losses: Tensor, weights: Tensor, t_of_position: Tensor | None,
                           *, n_examples: int,
-                          ptr_counts: tuple[int, int] | None = None) -> LossTerms:
+                          ptr_counts: tuple[int, int] | None = None,
+                          denom_weights: Tensor | None = None) -> LossTerms:
     """Assemble `LossTerms` from per-masked-position losses. `losses` is FLAT, never a padded grid.
 
     Flat because the gather has already happened: a padded grid would need the mask re-derived here,
     and a second derivation of "which positions count" is a second thing that can disagree with the
     first.
+
+    `denom_weights`, when given, is what the denominator sums instead of `weights` — the seam
+    `pad_norm = "base"` uses to re-weight the numerator's classes without rescaling the step.
     """
     if losses.dim() != 1 or weights.shape != losses.shape:
         raise ObjectiveError(f"losses {tuple(losses.shape)} and weights {tuple(weights.shape)} must "
                              "both be flat vectors over the masked positions")
+    dw = weights if denom_weights is None else denom_weights
+    if dw.shape != losses.shape:
+        raise ObjectiveError(f"denom_weights {tuple(dw.shape)} must match losses "
+                             f"{tuple(losses.shape)}")
     terms = losses * weights
     sums = [0.0] * N_T_BUCKETS
     denoms = [0.0] * N_T_BUCKETS
@@ -162,9 +203,9 @@ def _terms_from_positions(losses: Tensor, weights: Tensor, t_of_position: Tensor
         bs = torch.zeros(N_T_BUCKETS, dtype=torch.float64)
         bd = torch.zeros(N_T_BUCKETS, dtype=torch.float64)
         bs.index_add_(0, idx.cpu(), terms.detach().double().cpu())
-        bd.index_add_(0, idx.cpu(), weights.detach().double().cpu())
+        bd.index_add_(0, idx.cpu(), dw.detach().double().cpu())
         sums, denoms = bs.tolist(), bd.tolist()
-    return LossTerms(loss_sum=terms.sum(), denom=float(weights.detach().double().sum()),
+    return LossTerms(loss_sum=terms.sum(), denom=float(dw.detach().double().sum()),
                      n_masked=int(losses.numel()), bucket_sums=tuple(sums),
                      bucket_denoms=tuple(denoms),
                      ptr_pred_n=None if ptr_counts is None else int(ptr_counts[0]),
@@ -258,6 +299,106 @@ def _pointer_counts(flat: Tensor, gold: Tensor, vocab_size: int) -> tuple[int, i
     return int(pred_n), int(gold_n)
 
 
+# ══ P17: position classes, the `<eos>` terminator, context-adaptive weights ═══════════════════════
+def _tail_mask(proof: Tensor, proof_mask: Tensor | None) -> Tensor:
+    """Positions past the proof's end. `proof_mask` when the collate shipped it (the real path);
+    `proof == PAD_ID` otherwise (synthetic sources, which never write an interior pad)."""
+    if proof_mask is None:
+        return proof == PAD_ID
+    return ~proof_mask.to(device=proof.device, dtype=torch.bool)
+
+
+def with_eos(proof: Tensor, proof_mask: Tensor, *, eos_id: int = EOS_ID) -> Tensor:
+    """`proof` with `<eos>` written at each row's first tail position `L`, where `L < Ly`.
+
+    A row whose proof fills the canvas (`L == Ly`) is unchanged: the canvas end is its end. Pointer
+    ids and every position before `L` are untouched, so the transform commutes with the labels.
+    Applied in the OBJECTIVE, not in `collate`, so `batch_golden.npz` and every eval tool that reads
+    a batch see the corpus exactly as before, and the one function below is the only definition of
+    where the terminator goes.
+    """
+    if proof_mask is None:
+        raise ObjectiveError("eos_terminator needs `proof_mask` in the batch — it is what says "
+                             "where each proof ends; `scmd.data.dataset.collate` ships it")
+    pm = proof_mask.to(device=proof.device, dtype=torch.bool)
+    lengths = pm.sum(dim=1)
+    ly = int(proof.shape[1])
+    rows = torch.nonzero(lengths < ly, as_tuple=True)[0]
+    out = proof.clone()
+    if rows.numel():
+        out[rows, lengths[rows]] = int(eos_id)
+    return out
+
+
+def position_classes(y0: Tensor, proof_mask: Tensor | None, vocab_size: int, *,
+                     eos_id: int = EOS_ID) -> Tensor:
+    """`(B, Ly)` long: CLASS_CONTENT / CLASS_POINTER / CLASS_EOS / CLASS_TAIL per position.
+
+    `y0` is the TRAINING target (after `with_eos` when the terminator is on). An `<eos>` is only
+    recognised past the proof's end, so a corpus that never writes one — every corpus to date —
+    has an empty eos class and the tail is exactly `~proof_mask`.
+    """
+    tail = _tail_mask(y0, proof_mask)
+    eos = tail & (y0 == int(eos_id))
+    tail = tail & ~eos
+    pointer = ~tail & ~eos & (y0 >= int(vocab_size))
+    cls = torch.full_like(y0, CLASS_CONTENT, dtype=torch.long)
+    cls[pointer] = CLASS_POINTER
+    cls[eos] = CLASS_EOS
+    cls[tail] = CLASS_TAIL
+    return cls
+
+
+def cart_weights(masked: Tensor, p: float, *, prefix: bool = True) -> Tensor:
+    """`(B, Ly)` float32: `ye2025dream` Eq. 5 at every position, `½ Σ_i 1[i unmasked] Geo(p, |n−i|−1)`.
+
+    `Geo(p, k) = p (1−p)^k`. Computed as ONE 1-D convolution of the unmasked indicator with the
+    kernel `p (1−p)^{|d|−1}` (`d ≠ 0`), truncated where the kernel falls below `_CART_TAIL_EPS`,
+    which is `O(B · Ly · kernel)` and negligible beside the decoder.
+
+    `prefix` counts a virtual CLEAN token at position −1. SCMD's canvas has no clean left context of
+    its own — TARGET and BASE reach the decoder only through cross-attention, whereas Dream's prompt
+    sits in the sequence — so without it every position is context-free at `t → 1` and CART cannot
+    tell the head of the canvas from its tail. With it, position `n` gains `½ p (1−p)^n`: early
+    content keeps weight at high noise, and the far `<pad>` tail does not.
+    """
+    if not 0.0 < p < 1.0:
+        raise ObjectiveError(f"cart_p must be in (0, 1), got {p}")
+    b, ly = masked.shape
+    unmasked = (~masked).to(torch.float32)
+    reach = int(math.ceil(math.log(_CART_TAIL_EPS / p) / math.log(1.0 - p))) + 1
+    d_max = max(1, min(ly - 1, reach))
+    d = torch.arange(-d_max, d_max + 1, device=masked.device, dtype=torch.float32)
+    kernel = p * (1.0 - p) ** (d.abs() - 1.0)
+    kernel[d_max] = 0.0
+    w = 0.5 * F.conv1d(unmasked.unsqueeze(1), kernel.view(1, 1, -1), padding=d_max).squeeze(1)
+    if prefix:
+        n = torch.arange(ly, device=masked.device, dtype=torch.float32)
+        w = w + 0.5 * p * (1.0 - p) ** n
+    return w
+
+
+@dataclass(frozen=True)
+class ScoredPositions:
+    """Everything `terms` computes before folding, flat over the masked positions in mask order.
+
+    The seam P17's diagnostics and the in-loop class split read, so a class loss or a class
+    gradient is taken on the SAME gather, weights and classes the training loss uses — never a
+    re-derivation of "which positions count".
+    """
+
+    losses: Tensor
+    base_weights: Tensor
+    classes: Tensor
+    t_pos: Tensor
+    flat: Tensor
+    gold: Tensor
+    corruption: Corruption
+    enc: Any
+    ptr_counts: tuple[int, int]
+    n_examples: int
+
+
 # ══ §6's objective ═══════════════════════════════════════════════════════════════════════════════
 class MdlmObjective:
     """§6's `1/t` masked cross-entropy over the augmented `[vocab ; pointer]` output space.
@@ -272,11 +413,38 @@ class MdlmObjective:
     """
 
     def __init__(self, *, schedule: Schedule = LINEAR, p_tac: float = P_TAC, seed: int = 0,
-                 mask_id: int = MASK_ID, ptr_aux_weight: float = 0.0) -> None:
+                 mask_id: int = MASK_ID, ptr_aux_weight: float = 0.0,
+                 pad_weight: float = 1.0, pad_norm: str = "base", eos_terminator: bool = False,
+                 t_weight: str = "inv_t", cart_p: float = 0.0, cart_prefix: bool = True,
+                 eos_id: int = EOS_ID) -> None:
         if not 0.0 <= p_tac <= 1.0:
             raise ObjectiveError(f"p_tac must be in [0, 1], got {p_tac}")
         if ptr_aux_weight < 0.0:
             raise ObjectiveError(f"ptr_aux_weight must be >= 0, got {ptr_aux_weight}")
+        if not pad_weight > 0.0:
+            raise ObjectiveError(
+                f"pad_weight must be > 0, got {pad_weight}. Zero is refused, not merely "
+                "discouraged: length is expressed ONLY by the tail, and a model with no pad loss "
+                "cannot decide where a proof ends (VSR-DLLM 2605.28456: WER 17.8% at oracle length, "
+                "275% when the model chose it).")
+        if pad_norm not in PAD_NORMS:
+            raise ObjectiveError(f"pad_norm {pad_norm!r} must be one of {PAD_NORMS}")
+        if t_weight not in T_WEIGHTS:
+            raise ObjectiveError(f"t_weight {t_weight!r} must be one of {T_WEIGHTS}")
+        if t_weight == "cart" and not 0.0 < cart_p < 1.0:
+            raise ObjectiveError(f"t_weight = 'cart' needs cart_p in (0, 1), got {cart_p}")
+        if t_weight != "cart" and cart_p != 0.0:
+            raise ObjectiveError(f"cart_p = {cart_p} is set but t_weight = {t_weight!r}; a knob "
+                                 "that does nothing is refused rather than ignored")
+        #: P17. Each at its default reproduces today's objective bitwise
+        #: (`test_objective_pad_eos.py`); `reweighted` is False exactly then.
+        self.pad_weight = float(pad_weight)
+        self.pad_norm = str(pad_norm)
+        self.eos_terminator = bool(eos_terminator)
+        self.t_weight = str(t_weight)
+        self.cart_p = float(cart_p)
+        self.cart_prefix = bool(cart_prefix)
+        self.eos_id = int(eos_id)
         self.schedule = schedule
         self.p_tac = float(p_tac)
         self.mask_id = int(mask_id)
@@ -292,7 +460,7 @@ class MdlmObjective:
     def draw(self, batch: Mapping[str, Any], *, t: Tensor | None = None) -> Corruption:
         """One draw of `q(y_t | y_0)` for this batch. Separated from `terms` so a test — or a
         preservation-bias probe — can hold the corruption fixed while varying the model."""
-        y0 = batch["proof"]
+        y0 = self.target(batch)
         if t is None:
             t = self.schedule.sample_t(int(y0.shape[0]), generator=self.generator,
                                        device=y0.device)
@@ -313,26 +481,74 @@ class MdlmObjective:
                        generator=self.generator, mask_id=self.mask_id)
 
     # ── the loss ─────────────────────────────────────────────────────────────────────────────────
-    def terms(self, model: Any, batch: Mapping[str, Any], *,
-              corruption: Corruption | None = None) -> LossTerms:
-        """`(model, batch) -> LossTerms`. The corruption is drawn here unless one is supplied."""
+    @property
+    def reweighted(self) -> bool:
+        """True iff any P17 weighting knob is off its default — the only case `terms` leaves the
+        shipped arithmetic."""
+        return self.t_weight != "inv_t" or self.pad_weight != 1.0 or self.pad_norm != "base"
+
+    def target(self, batch: Mapping[str, Any]) -> Tensor:
+        """The training target: `batch["proof"]`, with `<eos>` written at each proof's end when
+        `eos_terminator` is on. The corruption, the gold labels and the classes all read this."""
+        y0 = batch["proof"]
+        if not self.eos_terminator:
+            return y0
+        return with_eos(y0, batch.get("proof_mask"), eos_id=self.eos_id)
+
+    def score_positions(self, model: Any, batch: Mapping[str, Any], *,
+                        corruption: Corruption | None = None) -> ScoredPositions:
+        """The unfolded half of `terms`: per-masked-position losses, base weights and classes."""
         require_arm(model, causal=False, who="MdlmObjective")
         c = self.draw(batch) if corruption is None else corruption
+        y0 = self.target(batch)
         enc = encode_batch(model, batch)
         logits = model.decode(enc, c.y_noisy)
-        flat, gold = _gather_masked(logits, batch["proof"], c.masked)
+        flat, gold = _gather_masked(logits, y0, c.masked)
         losses = _ce_from_gathered(flat, gold)
         ptr = _pointer_counts(flat, gold, int(model.cfg.vocab_size))
         # `t` is per EXAMPLE and the weight is constant across that example's masked positions, so
         # the broadcast is an expand-and-select rather than a per-position draw. Selecting with the
         # same flat mask keeps the three vectors index-aligned by construction.
-        t_pos = c.t.to(logits.device).unsqueeze(1).expand_as(c.masked).reshape(-1)[
-            c.masked.reshape(-1)]
-        weights = self.schedule.weight(t_pos).to(losses.dtype)
-        out = _terms_from_positions(losses, weights, t_pos, ptr_counts=ptr,
-                                    n_examples=int(batch["proof"].shape[0]))
+        sel = c.masked.reshape(-1)
+        t_pos = c.t.to(logits.device).unsqueeze(1).expand_as(c.masked).reshape(-1)[sel]
+        if self.t_weight == "inv_t":
+            weights = self.schedule.weight(t_pos).to(losses.dtype)
+        elif self.t_weight == "flat":
+            weights = torch.ones_like(losses)
+        else:
+            weights = cart_weights(c.masked.to(logits.device), self.cart_p,
+                                   prefix=self.cart_prefix).reshape(-1)[sel].to(losses.dtype)
+        classes = position_classes(y0, batch.get("proof_mask"), int(model.cfg.vocab_size),
+                                   eos_id=self.eos_id).reshape(-1)[sel]
+        return ScoredPositions(losses=losses, base_weights=weights, classes=classes, t_pos=t_pos,
+                               flat=flat, gold=gold, corruption=c, enc=enc, ptr_counts=ptr,
+                               n_examples=int(y0.shape[0]))
+
+    def class_weights(self, classes: Tensor, dtype: torch.dtype) -> Tensor:
+        """Per-position multiplier: `pad_weight` on the tail, 1 elsewhere (`<eos>` included)."""
+        w = torch.ones(classes.shape, dtype=dtype, device=classes.device)
+        if self.pad_weight != 1.0:
+            w = torch.where(classes == CLASS_TAIL, torch.full_like(w, self.pad_weight), w)
+        return w
+
+    def fold(self, s: ScoredPositions) -> LossTerms:
+        """`ScoredPositions -> LossTerms`. At defaults this is exactly the shipped fold."""
+        if not self.reweighted:
+            return _terms_from_positions(s.losses, s.base_weights, s.t_pos,
+                                         ptr_counts=s.ptr_counts, n_examples=s.n_examples)
+        cw = self.class_weights(s.classes, s.losses.dtype)
+        loss_w = s.base_weights * cw
+        denom_w = s.base_weights if self.pad_norm == "base" else loss_w
+        return _terms_from_positions(s.losses, loss_w, s.t_pos, ptr_counts=s.ptr_counts,
+                                     n_examples=s.n_examples, denom_weights=denom_w)
+
+    def terms(self, model: Any, batch: Mapping[str, Any], *,
+              corruption: Corruption | None = None) -> LossTerms:
+        """`(model, batch) -> LossTerms`. The corruption is drawn here unless one is supplied."""
+        s = self.score_positions(model, batch, corruption=corruption)
+        out = self.fold(s)
         if self.ptr_aux_weight > 0.0:
-            aux = self._ptr_aux(model, batch, enc)
+            aux = self._ptr_aux(model, batch, s.enc)
             # Folded as `+ w · aux_mean · denom`, so each micro-batch's ratio reads
             # `main_mean + w · aux_mean`. Across micro-batches with unequal masked counts this is
             # approximate where the main term is exact — acceptable for a REPORT-ONLY probe and
@@ -533,6 +749,8 @@ def batch_spans(rows: Sequence[Sequence[tuple[int, int]]]) -> list[list[Span]]:
     return [[Span(int(a), int(b)) for a, b in row] for row in rows]
 
 
-__all__ = ["N_T_BUCKETS", "ArObjective", "LossTerms", "MdlmObjective", "NelboCheck",
-           "ObjectiveError", "batch_spans", "encode_batch", "hand_written_weights",
-           "nelbo_monte_carlo", "per_position_ce", "require_arm", "t_bucket"]
+__all__ = ["CLASS_CONTENT", "CLASS_EOS", "CLASS_NAMES", "CLASS_POINTER", "CLASS_TAIL",
+           "N_T_BUCKETS", "PAD_NORMS", "T_WEIGHTS", "ArObjective", "LossTerms", "MdlmObjective",
+           "NelboCheck", "ObjectiveError", "ScoredPositions", "batch_spans", "cart_weights",
+           "encode_batch", "hand_written_weights", "nelbo_monte_carlo", "per_position_ce",
+           "position_classes", "require_arm", "t_bucket", "with_eos"]

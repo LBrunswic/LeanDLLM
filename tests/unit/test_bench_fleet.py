@@ -18,6 +18,8 @@ import pytest
 
 from scmd.bench.fleet import (
     FLEET_SCHEMA,
+    card_host_files,
+    declares_a_card,
     PERF_CLASSES,
     Fleet,
     FleetError,
@@ -35,10 +37,12 @@ def fleet() -> Fleet:
 
 
 def test_the_committed_manifest_parses_and_declares_the_hardware_that_exists(fleet: Fleet):
-    """7 GPUs on 5 machines, surveyed 2026-09-06. A card added without a survey is a card the
-    dispatcher will place work on and the network will not find."""
-    assert len(fleet.machines) == 5
-    assert len(fleet.cards) == 7
+    """9 GPUs on 6 machines: the 7 surveyed 2026-09-06, plus `ws-rtx5080-third`'s two, surveyed by
+    the orchestrator on 2026-09-21 (both empty RTX 5080s, driver 580.126.09). `ws-rtx5080-bottom`
+    stays in the count although it is retired — it is declared, not scheduled. A card added without
+    a survey is a card the dispatcher will place work on and the network will not find."""
+    assert len(fleet.machines) == 6
+    assert len(fleet.cards) == 9
     assert {c.perf_class for c in fleet.cards} <= PERF_CLASSES
 
 
@@ -56,8 +60,28 @@ def test_exactly_one_machine_is_the_hub(fleet: Fleet):
 
 
 def test_every_provisioned_card_has_a_host_file_and_every_host_file_has_a_card(fleet: Fleet):
-    stems = {p.stem for p in (repo_root() / "config" / "hosts").glob("*.toml")}
-    assert {c.host_id for c in fleet.provisioned_cards()} == stems
+    """The bijection is over host files that CLAIM A CARD, which is not every host file.
+
+    `config/hosts/node1-v5.toml` is node1's card pointed at the v4.33.1 Lean world for corpus_v5's
+    CPU/REPL extraction — a second toolchain, not a second GPU. It declares no `[gpu]` and nothing
+    can schedule onto it; `node1-v3.toml` had the same shape and retired before this manifest
+    existed. `declares_a_card` is the predicate and it is the absence of `[gpu]` rather than a
+    name, so a variant that grew a card would be held to the bijection again.
+    """
+    assert {c.host_id for c in fleet.provisioned_cards()} == set(card_host_files())
+
+
+def test_a_lean_world_variant_is_not_mistaken_for_a_card_and_a_card_is_not_mistaken_for_one():
+    """The predicate, asserted in both directions — a rule that only ever says yes is not a rule."""
+    hosts = repo_root() / "config" / "hosts"
+    assert not declares_a_card(hosts / "node1-v5.toml"), "node1-v5 declares no [gpu] and is not a card"
+    for cloud in ("gcp-cpu", "gcp-lean", "gcp-l4"):
+        assert not declares_a_card(hosts / f"{cloud}.toml"), (
+            f"{cloud} is `[host].ephemeral` — created by `scmd.cloud.cli up`, deleted by `down` — "
+            "and is not a fleet card whatever its [gpu] says")
+    assert declares_a_card(hosts / "node1.toml"), "node1 declares [gpu] and IS a card"
+    assert "node1-v5" not in card_host_files()
+    assert "node1" in card_host_files()
 
 
 def test_every_card_in_the_manifest_is_provisioned(fleet: Fleet):
@@ -77,7 +101,14 @@ def test_every_card_in_the_manifest_is_provisioned(fleet: Fleet):
     the same service the old test gave, without pinning the answer to one afternoon's inventory.
     """
     unprov = [c.host_id for c in fleet.cards if c not in fleet.provisioned_cards()]
-    assert unprov == [], (
+    # UPDATED 2026-09-21, deliberately, in the commits that introduced these states — which is what
+    # the message below asks for.
+    #   ws-rtx5080-bottom — RETIRED by the maintainer ("Bottom should not be used anymore, jiaming
+    #     takes over on it") after seven reboots that day and two foreign GPU tenants (X-042).
+    #     Declared, never again scheduled.
+    #   ws-rtx5080-third  — its replacement. Unprovisioned for one commit (66b3966), then flipped
+    #     once tools/setup_ws5080_third.sh ran green on the box: 5 provisioned cards became 7.
+    assert unprov == ["ws-rtx5080-bottom", "ws-rtx5080-gpu1"], (
         f"{unprov} are declared in the manifest but not provisioned. That is a legitimate state — "
         "it is how idle capacity gets reported instead of forgotten — but it must be a deliberate "
         "one, so update this test in the commit that introduces it.")
@@ -89,7 +120,11 @@ def test_only_lean_capable_cards_are_offered_for_verification(fleet: Fleet):
     campaign placed there fails hours in, after the sampling has already been paid for."""
     lean = {c.host_id for c in fleet.lean_cards()}
     assert "jiaming-US-Desktop-Infinite-RS" not in lean
-    assert {"node1", "ws-rtx5080-bottom", "ws-rtx5080-gpu1"} <= lean
+    assert "node1" in lean
+    # bottom carried a full Lean install (acceptance ladder R0-R6 green 2026-08-28) and is RETIRED,
+    # so it may no longer be offered for verification however capable it is. Retirement removes
+    # capacity: after 2026-09-21 only node1 and hyperlolipop can verify.
+    assert not ({"ws-rtx5080-bottom", "ws-rtx5080-gpu1"} & lean)
 
 
 def test_a_masked_card_selects_itself_with_both_variables(fleet: Fleet):

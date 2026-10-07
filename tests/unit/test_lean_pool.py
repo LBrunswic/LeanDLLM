@@ -519,3 +519,43 @@ def test_a_failing_worker_still_hits_the_cap():
     assert all(not r.ok for r in res)
     assert any("FAILURE restarts" in r.error for r in res), [r.error for r in res][:2]
     assert len(MockSession.created) <= 4
+
+
+# ══ timeout policy + a capped worker must not drain the queue (v5x, 2026-09-13) ════════════════════
+def test_a_capped_worker_hands_its_jobs_back_instead_of_failing_them():
+    """One broken worker answered "unavailable" instantly and drained 14,951 files as failures."""
+    cfg = PoolConfig(n_workers=3, warm="none", max_restarts_per_worker=1)
+    with ReplPool(cfg, session_factory=MockSession) as p:
+        p._restarts[0] = 1          # worker 0 has spent its failure budget
+        res = p.map_ordered(jobs(30))
+    assert all(r.ok for r in res), [r.error for r in res if not r.ok][:3]
+    assert all(r.worker_id != 0 for r in res)
+
+
+def test_when_every_worker_is_capped_the_jobs_still_return():
+    cfg = PoolConfig(n_workers=3, warm="none", max_restarts_per_worker=1)
+    with ReplPool(cfg, session_factory=MockSession) as p:
+        for w in range(3):
+            p._restarts[w] = 1
+        res = p.map_ordered(jobs(12))
+    assert len(res) == 12 and all(not r.ok for r in res)
+
+
+def test_timeout_policy_no_retry_and_not_a_failure_restart():
+    MockSession.fail_plan = {"j1": "timeout", "j2": "timeout", "j3": "timeout"}
+    cfg = PoolConfig(n_workers=1, warm="none", max_restarts_per_worker=1,
+                     retry_timeouts=False, timeouts_count_as_failures=False)
+    with ReplPool(cfg, session_factory=MockSession) as p:
+        res = p.map_ordered(jobs(6))
+    by = {r.key: r for r in res}
+    assert all(by[k].timed_out and by[k].attempts == 1 for k in ("j1", "j2", "j3"))
+    assert all(by[k].ok for k in ("j0", "j4", "j5")), "timeouts must not cap the worker"
+    assert p.stats.retries == 0
+
+
+def test_the_default_timeout_policy_is_unchanged():
+    MockSession.fail_plan = {"j1": "timeout"}
+    with pool(n_workers=1) as p:
+        res = p.map_ordered(jobs(3))
+    assert next(r for r in res if r.key == "j1").attempts == 2
+    assert p.stats.retries == 1

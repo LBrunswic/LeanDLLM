@@ -1,0 +1,43 @@
+# pilot40m-p17-screen — P17's Phase-1 screen: the <pad> tail's weight, an <eos> terminator, and CART.
+#
+# `pilot40m-screen.toml` (the [S37] screen tier: 8 pilot epochs, a completed cosine per arm via
+# `optim.schedule_total_steps`, in-loop held-out every 1,000 steps) with P17's `_OPTIONAL`
+# objective keys DECLARED AT THEIR DEFAULTS, so `tools/sweep.py` can turn them with `--set` and this
+# file's own control arm is the shipped objective bit for bit. `beta2` stays 0.95: Phase 0's
+# reference checkpoints (s17, s37-v2-control) are 0.95 trajectories, and the arms are read against
+# the gradients measured there.
+#
+# THE RANKING KEYS ARE NOT `heldout_loss`. It is ~91% <pad> positions and dilutes a content
+# difference ~11.5x; `tests/fixtures/p17_prereg.json` ranks on `heldout_content_loss` and
+# `heldout_ptr_top1_t1`, which `scmd/eval/inloop.py` logs beside it (893cd54). The realised pad
+# weights, CART p, pad_norm, eps and peak LR are NOT in this file: Phase 0's rules choose them and
+# the prereg's `phase1_realised` block records them before any arm launches (`tools/sweep.py`
+# builds the `p17_screen_*` batches from that block and refuses to build them without it).
+
+include = "pilot40m-screen.toml"
+
+[optim]
+# ── P17 `_OPTIONAL` schedule / optimiser arm keys, at the shipped values. `schedule_shape = "wsd"`
+# with `decay_frac` holds peak LR then decays over the last fraction (`decay_shape` linear / sqrt /
+# cosine); `cooldown_beta2` switches AdamW's beta2 at the decay's start; `optimizer = "muon_hybrid"`
+# puts the layer-stack matrices on Muon (`match_rms_adamw`) and the rest on AdamW; `sam_rho` > 0 is
+# SAM (2x compute per step), `sam_adaptive` ASAM.
+schedule_shape = "cosine"
+decay_frac = 0.0
+decay_shape = "linear"
+cooldown_beta2 = 0.0
+optimizer = "adamw"
+muon_momentum = 0.95
+sam_rho = 0.0
+sam_adaptive = false
+lr_spread = "none"
+lr_spread_ratio = 1.0
+lr_spread_block = 0
+
+[objective]
+pad_weight = 1.0
+pad_norm = "base"
+eos_terminator = false
+t_weight = "inv_t"
+cart_p = 0.0
+cart_prefix = true

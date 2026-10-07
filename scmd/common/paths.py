@@ -171,6 +171,15 @@ class CorpusSource:
     #: which linglib holds only 173 — so these closers delete ORDINARY LEMMAS in an ordinary
     #: mathematics library and are per-source evidence-based decisions, never a cohort default.
     degenerate_closers: tuple[str, ...] = ()
+    #: The package's lakefile `leanOptions`, as `set_option` bodies (`"maxHeartbeats 4000000"`).
+    #: THE REPL DOES NOT APPLY THEM: it is handed a file path, not a lake target, so every file of a
+    #: package whose lakefile sets options elaborates under Lean's defaults. For mathlib that was
+    #: S2's 177 non-elaborating files; for FLT (20× heartbeats, 20× synth heartbeats,
+    #: `backward.isDefEq.respectTransparency.types false`) it was 19 of the first 79 P2M files on
+    #: the 2026-09-13 GCP run — instance-synthesis and `rw` failures on files `lake build` accepts —
+    #: and 4 of 4 re-elaborated with zero errors once applied. `scmd.lean.corpus.elaboration_path`
+    #: applies them without moving a single line.
+    lean_options: tuple[str, ...] = ()
 
     @property
     def prefixes(self) -> tuple[str, ...]:
@@ -204,6 +213,15 @@ class LeanConfig:
     repl_dir: Path | None
     repl_commit: str | None
     repl_import_timeout_s: int = 900
+    #: sha256 of the REPL BINARY. `repl_commit` names a source tree, and two binaries can share
+    #: one: the v5 REPL is `bbeedf3` plus a toolchain bump, a skeleton build is `bbeedf3` plus a
+    #: patch, and a binary shipped without `.git` (the GCP box) reports its revision as `?`, which
+    #: `available()` has always let through. When set, a binary with a different digest is refused.
+    repl_binary_sha256: str | None = None
+    #: Send `"skeleton": true` with every infotree `run_file`: a patched REPL
+    #: (`repl-bbeedf3-skeleton.patch`) then emits only the infotree/tactic fields the corpus reads.
+    #: Refused at load without `repl_binary_sha256`, so a stock binary can never run under it.
+    repl_skeleton: bool = False
     repl_cmd_timeout_s: int = 300
     repl_pool_train: int = 4
     repl_pool_solo: int = 8
@@ -248,6 +266,37 @@ class GpuConfig:
 
 
 @dataclass(frozen=True)
+class DbConfig:
+    """The denoising-state Postgres, if this host has one. M10.
+
+    `enabled` defaults False and there is NO default host, port or database name, deliberately:
+    the whole point of this file is that a host declares what it has, and a fallback DSN would let
+    a pass on the wrong machine write into the wrong database and say nothing. A host without a
+    `[db]` block has no database, and a selected `db` tier there is a session error rather than a
+    silent skip — the same rule the `lean` tier runs under.
+
+    The cluster is NOT on 5432 on node1. Postgres 18 sits on 5434 there (17 is down on 5436), and
+    probing the default port answers "no server" in a way that reads exactly like "not installed".
+    """
+
+    enabled: bool = False
+    host: str = ""
+    port: int = 0
+    dbname: str = ""
+    user: str = ""
+
+    @property
+    def dsn(self) -> str:
+        """A libpq connection string. No password: the cluster is local and peer/trust-scoped, and
+        a password in a repo-read config is a secret in the repo."""
+        if not self.enabled:
+            raise ValueError(
+                "this host declares no [db] block, so it has no denoising-state database. Add one "
+                "to config/hosts/<host>.toml, or run the pass on a host that has one.")
+        return f"host={self.host} port={self.port} dbname={self.dbname} user={self.user}"
+
+
+@dataclass(frozen=True)
 class HostConfig:
     """The resolved, validated view of one host. Frozen — nothing mutates it after load."""
 
@@ -257,6 +306,7 @@ class HostConfig:
     data_root: Path
     lean: LeanConfig
     gpu: GpuConfig
+    db: DbConfig = field(default_factory=DbConfig)
     cpu_p_cores: str = ""
     cpu_e_cores: str = ""
     ram_gb: float = 0.0
@@ -415,6 +465,7 @@ def _parse_sources(
             exclude_paths=tuple(str(x) for x in s.get("exclude_paths", ())),
             drop_degenerate_proofs=bool(s.get("drop_degenerate_proofs", False)),
             degenerate_closers=tuple(str(x) for x in s.get("degenerate_closers", ())),
+            lean_options=tuple(str(x) for x in s.get("lean_options", ())),
         ))
 
     names = [s.name for s in out]
@@ -476,6 +527,7 @@ def _parse(path: Path, host: str) -> HostConfig:
     ln = raw.get("lean", {})
     gp = raw.get("gpu", {})
     dash = raw.get("dashboard", {})
+    dbc = raw.get("db", {})
 
     declared = h.get("name", host)
     if declared != host:
@@ -499,11 +551,24 @@ def _parse(path: Path, host: str) -> HostConfig:
         toolchain=ln.get("toolchain"),
         repl_dir=_as_path(ln["repl_dir"], home) if "repl_dir" in ln else None,
         repl_commit=ln.get("repl_commit"),
+        repl_binary_sha256=(str(ln["repl_binary_sha256"]).lower()
+                            if ln.get("repl_binary_sha256") else None),
+        repl_skeleton=bool(ln.get("repl_skeleton", False)),
         repl_import_timeout_s=int(ln.get("repl_import_timeout_s", 900)),
         repl_cmd_timeout_s=int(ln.get("repl_cmd_timeout_s", 300)),
         repl_pool_train=int(ln.get("repl_pool_train", 4)),
         repl_pool_solo=int(ln.get("repl_pool_solo", 8)),
         sources=_parse_sources(path, ln, home, library_root, mathlib_root),
+    )
+    if lean.repl_skeleton and not lean.repl_binary_sha256:
+        raise ValueError(f"{path}: [lean].repl_skeleton = true requires repl_binary_sha256 — the "
+                         "skeleton flag must be bound to the patched binary it was validated on")
+    db = DbConfig(
+        enabled=bool(dbc.get("enabled", False)),
+        host=str(dbc.get("host", "")),
+        port=int(dbc.get("port", 0)),
+        dbname=str(dbc.get("dbname", "")),
+        user=str(dbc.get("user", "")),
     )
     gpu = GpuConfig(
         index=int(gp.get("index", 0)),
@@ -520,6 +585,7 @@ def _parse(path: Path, host: str) -> HostConfig:
         data_root=_as_path(paths["data_root"], home),
         lean=lean,
         gpu=gpu,
+        db=db,
         cpu_p_cores=str(h.get("cpu_p_cores", "")),
         cpu_e_cores=str(h.get("cpu_e_cores", "")),
         ram_gb=float(h.get("ram_gb", 0.0)),

@@ -245,6 +245,7 @@ def test_the_parser_exposes_every_documented_subcommand():
 # throughput pass had exactly this defect and was fixed in the same commit that flipped the
 # defaults; these tests exist so the other two cannot regress into it.
 
+@pytest.mark.needs_accelerator
 def test_the_invariance_pass_can_be_taken_under_the_adopted_stack():
     """`impl_must_pass_s9_invariance` asks for "the WHOLE suite under the new path, not a subset".
 

@@ -96,6 +96,39 @@ schedule_total_steps = 0
 # CANNOT rank it. It needs the C2 miniature.
 dropout_dec = 0.0
 
+# ── P17 `_OPTIONAL` schedule / optimiser arm keys, at the shipped values. `schedule_shape = "wsd"`
+# with `decay_frac` holds peak LR then decays over the last fraction (`decay_shape` linear / sqrt /
+# cosine); `cooldown_beta2` switches AdamW's beta2 at the decay's start; `optimizer = "muon_hybrid"`
+# puts the layer-stack matrices on Muon (`match_rms_adamw`) and the rest on AdamW; `sam_rho` > 0 is
+# SAM (2x compute per step), `sam_adaptive` ASAM.
+schedule_shape = "cosine"
+decay_frac = 0.0
+decay_shape = "linear"
+cooldown_beta2 = 0.0
+optimizer = "adamw"
+muon_momentum = 0.95
+sam_rho = 0.0
+sam_adaptive = false
+lr_spread = "none"
+lr_spread_ratio = 1.0
+lr_spread_block = 0
+
+[objective]
+# ── `_OPTIONAL` P17 KEYS, declared here so a sweep can turn them with `--set`. Each value is the
+# shipped objective: `scmd.model.objective.MdlmObjective` at these defaults is bitwise today's loss.
+# `pad_weight` multiplies the `<pad>` tail (never 0: length lives there); `pad_norm = "base"` keeps
+# the denominator, so the knob moves the gradient's direction and not the step size; `eos_terminator`
+# writes `<eos>` at each proof's end; `t_weight` is `inv_t` (§6), `flat`, or `cart`
+# (`ye2025dream` Eq. 5, context-adaptive — it down-weights the far tail at high noise by itself),
+# with `cart_p` its geometric parameter (0 unless cart) and `cart_prefix` a virtual clean token at
+# position -1 standing in for the conditioning the decoder reads through cross-attention.
+pad_weight = 1.0
+pad_norm = "base"
+eos_terminator = false
+t_weight = "inv_t"
+cart_p = 0.0
+cart_prefix = true
+
 [precision]
 autocast = "bf16"
 

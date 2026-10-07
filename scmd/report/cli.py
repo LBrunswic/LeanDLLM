@@ -542,6 +542,182 @@ def _ladder_run_detail(view: Any, rid: str, win: int) -> dict[str, Any]:
     return arm
 
 
+
+def cmd_s42_gate(args: argparse.Namespace) -> int:
+    """`[S42]`'s rows, assembled from the producers' artifacts — see `scmd/report/s42.py`."""
+    from scmd.lean.corpus import summarise_deps
+    from scmd.report.s42 import S42_DIR, _by_key, s42_measurements
+
+    cfg = load_host_config(args.host or None)
+    gate = thresholds(load_gates(), "S42")
+    t0 = time.time()
+    detail: dict[str, Any] = {"host": cfg.name, "source": f"s42-gate [m] {cfg.name}",
+                              "arm_k": int(args.arm_k)}
+    if args.resolver:
+        detail["resolver"] = _by_key(args.resolver)
+        detail["resolver_path"] = args.resolver
+    if args.cross_revision:
+        detail["cross_revision"] = _by_key(args.cross_revision)
+        detail["cross_revision_path"] = args.cross_revision
+    if args.shard_measurements:
+        detail["shard"] = _by_key(args.shard_measurements)
+        detail["shard_path"] = args.shard_measurements
+    if args.deps:
+        summary = summarise_deps(args.deps)
+        detail["k_coverage"] = {str(k): float(v) for k, v in summary.k_coverage.items()}
+        detail["deps_path"] = args.deps
+        detail["deps_n_declarations"] = int(getattr(summary, "n_declarations", 0) or 0)
+    detail["wall_s"] = round(time.time() - t0, 1)
+    rows = s42_measurements(detail, gate)
+    for m in rows:
+        val = m["measured"]
+        shown = f"{val:.6g}" if isinstance(val, float) else json.dumps(val)[:40]
+        print(f"  {m['verdict'].upper():4s} {m['key']:46s} {shown:>40s}")
+    out_dir = Path(args.out) if args.out else Path(cfg.data_root) / "data" / S42_DIR
+    out_dir.mkdir(parents=True, exist_ok=True)
+    (out_dir / "measurements.json").write_text(json.dumps(rows, indent=2, sort_keys=True) + "\n",
+                                               encoding="utf-8")
+    (out_dir / "SUMMARY.json").write_text(json.dumps({"stage": "S42", "detail": detail,
+                                                      "measurements": rows}, indent=2,
+                                                     sort_keys=True, default=str) + "\n",
+                                          encoding="utf-8")
+    print(f"wrote {out_dir / 'measurements.json'}")
+    return 1 if any(m["verdict"] == "fail" for m in rows) else 0
+
+def cmd_s43_gate(args: argparse.Namespace) -> int:
+    """`[S43]`'s rows — the corpus_v5 freeze; see `scmd/report/s43.py`.
+
+    THE AMBIENT VERSION IS COMPUTED HERE, AT THE CALL SITE, AND NEVER READ FROM A FILE. `[S43]`'s
+    stop clause refuses a value "obtained by editing the AMBIENT_V1 constant rather than computed
+    at the call site", so this calls `ambient_version_of(cfg.lean.premise_prefixes)` — the same
+    expression `cmd_build` folds into `corpus_id` — and the row is whatever that returns. It
+    returns 1 or 2 by construction and cannot return the pre-registered 3, which is
+    `ambient_version_required_decision`'s open question rather than a defect in this pass.
+    """
+    from scmd.lean.ambient import ambient_version_of
+    from scmd.report.s43 import S43_DIR, _by_key, s43_measurements
+
+    cfg = load_host_config(args.host or None)
+    gate = thresholds(load_gates(), "S43")
+    t0 = time.time()
+    detail: dict[str, Any] = {"host": cfg.name, "source": f"s43-gate [m] {cfg.name}"}
+    if args.shard_measurements:
+        detail["shard"] = _by_key(args.shard_measurements)
+        detail["shard_path"] = args.shard_measurements
+    if not args.no_ambient:
+        pp = tuple(cfg.lean.premise_prefixes)
+        detail["ambient_version"] = ambient_version_of(pp)
+        detail["premise_prefixes"] = list(pp)
+    detail["wall_s"] = round(time.time() - t0, 1)
+    rows = s43_measurements(detail, gate)
+    for m in rows:
+        val = m["measured"]
+        shown = f"{val:.6g}" if isinstance(val, float) else json.dumps(val)[:40]
+        # A report-only row stores `verdict == "pass"` by the project's row convention, and
+        # printing that word beside `near_dup_frac 0.269114` would read as a green on a number
+        # another gate FAILS. The stored row is unchanged; the LOG distinguishes the three states,
+        # and marks with `*` a companion whose owning gate judged it fail.
+        tgt = str(m.get("target", ""))
+        if "report-only" in tgt:
+            label = "RPT*" if "judged it fail" in tgt else "RPT "
+        else:
+            label = m["verdict"].upper()
+        print(f"  {label:4s} {m['key']:46s} {shown:>40s}")
+    foreign = [m["key"] for m in rows if "judged it fail" in str(m.get("target", ""))]
+    if foreign:
+        print(f"  report-only companions their own gate FAILS: {foreign}", file=sys.stderr,
+              flush=True)
+    required = set(load_gates().get("S43", {}).get("required_measurements", []))
+    missing = sorted(required - {m["key"] for m in rows})
+    if missing:
+        # Named rather than silently absent: an absent required key renders the stage INCOMPLETE,
+        # and a reader of the log should learn which one from the pass that could have emitted it.
+        print(f"  required but NOT emitted: {missing}", file=sys.stderr, flush=True)
+    out_dir = Path(args.out) if args.out else Path(cfg.data_root) / "data" / S43_DIR
+    out_dir.mkdir(parents=True, exist_ok=True)
+    (out_dir / "measurements.json").write_text(json.dumps(rows, indent=2, sort_keys=True) + "\n",
+                                               encoding="utf-8")
+    (out_dir / "SUMMARY.json").write_text(json.dumps({"stage": "S43", "detail": detail,
+                                                      "measurements": rows}, indent=2,
+                                                     sort_keys=True, default=str) + "\n",
+                                          encoding="utf-8")
+    print(f"wrote {out_dir / 'measurements.json'}")
+    return 1 if any(m["verdict"] == "fail" for m in rows) else 0
+
+
+def cmd_s40_gate(args: argparse.Namespace) -> int:
+    """`[S40]`'s rows — the v4.33.1 world exists, and the v4.31 world did not move.
+
+    THE INERT ROWS ARE RE-DERIVED IN THIS PROCESS, NOT READ FROM A FILE. `corpus_id` for v2 and v3
+    is recomputed from `LEGACY_CORPORA`'s frozen input vector with the tokenizer hashed LIVE off
+    the committed artifact, and `AMBIENT_V1.digest` is read from the constructed constant. The
+    failure this stage guards against is a FUTURE edit to the v4.31 world, and an edit would not
+    update a stale probe file — so an attestation of what some earlier process saw would be the
+    one form of the claim that cannot fail for the right reason.
+
+    The REPL half arrives as a file (`--probe`) because M6 may not spawn Lean. Absent, its rows
+    DROP and the stage renders INCOMPLETE naming the key, which is `s16-gate --pass1-from`'s
+    designed behaviour.
+    """
+    from scmd.common.ids import corpus_id, tokenizer_id
+    from scmd.data.build import LEGACY_CORPORA
+    from scmd.lean.ambient import AMBIENT_V1
+    from scmd.report.s40 import S40_DIR, _node1_toml_sha, _olean_count, load_probe, s40_measurements
+
+    cfg = load_host_config(args.host or None)
+    gate = thresholds(load_gates(), "S40")
+    repo = Path(__file__).resolve().parents[2]
+    t0 = time.time()
+
+    def _rederive(published: str) -> str:
+        v = LEGACY_CORPORA[published]
+        from scmd.tok.artifacts import artifact_path
+        art = artifact_path(v["tokenizer_key"])
+        return corpus_id(mathlib_rev=v["mathlib_rev"], repl_commit=v["repl_commit"],
+                         ambient_version=v["ambient_version"], tokenizer_id_=tokenizer_id(art),
+                         build_config=v["build_config"], sources=v.get("sources"))[:16]
+
+    v5_root = Path(args.v5_library_root) if args.v5_library_root else \
+        Path(cfg.data_root) / "lean" / "library-v4.33.1" / "flt"
+    detail: dict[str, Any] = {
+        "host": cfg.name,
+        "source": f"s40-gate [m] {cfg.name}",
+        "v5_library_root": str(v5_root),
+        "v5_mathlib_oleans": _olean_count(v5_root),
+        "v2_corpus_id": _rederive(str(gate["v2_corpus_id_unmoved"])),
+        "v3_corpus_id": _rederive(str(gate["v3_corpus_id_unmoved"])),
+        "ambient_v1_digest": AMBIENT_V1.digest,
+        "node1_toml_sha256_16": _node1_toml_sha(repo),
+        "node1_toml_sha256_16_pinned": args.node1_toml_sha or None,
+    }
+    if args.probe:
+        detail["repl_probe"] = load_probe(args.probe)
+    if args.verify_exit is not None:
+        detail["verify_exit"] = args.verify_exit
+    detail["wall_s"] = round(time.time() - t0, 1)
+
+    rows = s40_measurements(detail, gate)
+    for m in rows:
+        val = m["measured"]
+        shown = f"{val:.6g}" if isinstance(val, float) else str(val)
+        print(f"  {m['verdict'].upper():4s} {m['key']:38s} {shown[:24]:>24s} "
+              f"{m['tol']} {m['target']}")
+    absent = [k for k in load_gates()["S40"]["required_measurements"]
+              if k not in {m["key"] for m in rows}]
+    if absent:
+        print(f"NOT MEASURED: {absent}", file=sys.stderr)
+
+    out_dir = Path(args.out) if args.out else Path(cfg.data_root) / "data" / S40_DIR
+    out_dir.mkdir(parents=True, exist_ok=True)
+    (out_dir / "measurements.json").write_text(json.dumps(rows, indent=2, sort_keys=True) + "\n",
+                                               encoding="utf-8")
+    (out_dir / "SUMMARY.json").write_text(
+        json.dumps({"measurements": rows, "detail": detail, "stage": "S40"}, indent=2,
+                   sort_keys=True, default=str) + "\n", encoding="utf-8")
+    print(f"wrote {out_dir / 'measurements.json'}", file=sys.stderr)
+    return 1 if any(m["verdict"] == "fail" for m in rows) else 0
+
+
 def cmd_s27_gate(args: argparse.Namespace) -> int:
     """`[S27]`'s rows — the correction ladder's smoke pair, from the store and the campaign files.
 
@@ -1378,6 +1554,42 @@ def build_parser() -> argparse.ArgumentParser:
                      help="`s16-pass1 --gold-control` payload under configs/main150m.toml")
     s18.add_argument("--out", default="")
     s18.set_defaults(func=cmd_s18_gate)
+
+    s40 = sub.add_parser("s40-gate",
+                         help="[S40] corpus_v5's second toolchain — v4.33.1 exists, v4.31 unmoved")
+    s40.add_argument("--host", default="")
+    s40.add_argument("--v5-library-root", default="",
+                     help="the v4.33.1 workspace; default $data_root/lean/library-v4.33.1/flt")
+    s40.add_argument("--probe", default="",
+                     help="tools/measure/v5_toolchain.py payload. ABSENT DROPS the REPL rows "
+                          "rather than defaulting them — M6 may not spawn Lean")
+    s40.add_argument("--node1-toml-sha", default="",
+                     help="the pinned sha16 of config/hosts/node1.toml. Absent makes the row "
+                          "REPORT-ONLY rather than passing on a comparison it did not make")
+    s40.add_argument("--verify-exit", type=int, default=None,
+                     help="exit code of `tools/scoreboard.py verify`")
+    s40.add_argument("--out", default="")
+    s40.set_defaults(func=cmd_s40_gate)
+
+    s43 = sub.add_parser("s43-gate", help="[S43]: the corpus_v5 freeze rows")
+    s43.add_argument("--host", default="")
+    s43.add_argument("--shard-measurements", default="",
+                     help="the v5 shard build's measurements.json (the five re-keyed rows)")
+    s43.add_argument("--no-ambient", action="store_true",
+                     help="skip the ambient-version row (it DROPS rather than defaulting, so the "
+                          "stage renders INCOMPLETE naming the key)")
+    s43.add_argument("--out", default="")
+    s43.set_defaults(func=cmd_s43_gate)
+
+    s42 = sub.add_parser("s42-gate", help="[S42]: corpus_v5 extraction rows from the producers' artifacts")
+    s42.add_argument("--host", default="")
+    s42.add_argument("--deps", default="", help="canonical deps.jsonl (K coverage via summarise_deps)")
+    s42.add_argument("--resolver", default="", help="tools/measure/v5_resolver_control.py output")
+    s42.add_argument("--cross-revision", default="", help="tools/measure/v5_cross_revision.py output")
+    s42.add_argument("--shard-measurements", default="", help="the v5 shard build's measurements.json")
+    s42.add_argument("--arm-k", type=int, default=64, help="the arm's K_MAX (k_coverage_min_at_arm_k)")
+    s42.add_argument("--out", default="")
+    s42.set_defaults(func=cmd_s42_gate)
 
     s27 = sub.add_parser("s27-gate",
                          help="[S27]: the GAP-RUNS-016 correction ladder's smoke pair — pointer "

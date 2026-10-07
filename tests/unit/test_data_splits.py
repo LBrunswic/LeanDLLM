@@ -746,3 +746,115 @@ def test_the_anchor_the_code_uses_is_the_anchor_gates_toml_pins():
     assert pinned == TEMPORAL_ANCHOR, (
         f"gates.toml pins temporal_anchor={pinned!r} and splits.py uses {TEMPORAL_ANCHOR!r}; the "
         "temporal split would be cut at a calendar the pre-registration does not name")
+
+
+# ══ [S43]'s per-source temporal rule ════════════════════════════════════════════════════════════
+def test_the_per_source_rule_declares_a_single_date_source_unavailable(tmp_path, monkeypatch):
+    """corpus_v5's shape: FLT is one commit, so every file carries one date. Under the anchor rule
+    all of it postdates mathlib's cut and is held out (degenerate); under `[S43]`'s rule it is
+    declared UNAVAILABLE and every FLT file stays train-side, while mathlib keeps its own cut."""
+    from scmd.data.splits import temporal_split_multi, temporal_split_per_source
+
+    mathlib, flt = _src(tmp_path, "mathlib", "Mathlib"), _src(tmp_path, "flt", "P2M")
+    _dated(monkeypatch, {
+        "mathlib": {f"Mathlib/M{i:02d}.lean": f"2026-01-{i + 1:02d}T00:00:00Z" for i in range(20)},
+        "flt": {f"P2M/F{i:02d}.lean": "2026-09-03T19:12:20Z" for i in range(20)}})
+    decls = _decl_files(*[(mathlib, f"Mathlib/M{i:02d}.lean", 1) for i in range(20)],
+                        *[(flt, f"P2M/F{i:02d}.lean", 1) for i in range(20)])
+
+    degenerate = temporal_split_multi(decls, [mathlib, flt], divisor=20)
+    assert len({d for d in degenerate.test if d.startswith("flt.")}) == 20, "the anchor rule's shape"
+
+    sp, info = temporal_split_per_source(decls, [mathlib, flt], divisor=20)
+    assert info["per_source"]["flt"]["status"] == "unavailable"
+    assert "one date" in info["per_source"]["flt"]["reason"]
+    assert not {d for d in sp.test if d.startswith("flt.")}, "unavailable means train-side, not held"
+    assert {d for d in sp.test if d.startswith("mathlib.")} == {d for d in degenerate.test
+                                                                if d.startswith("mathlib.")}, \
+        "the anchor's own selection is the positional slice, byte-identical to the anchor rule"
+    assert info["per_source"]["mathlib"]["status"] == "cut"
+
+
+def test_the_per_source_rule_cuts_a_dated_source_on_its_own_calendar_inside_the_band(tmp_path, monkeypatch):
+    """A second library with a real history is cut at ITS newest 1/divisor, not at mathlib's date —
+    and a cut whose ties push the held fraction out of the band is refused, not widened."""
+    from scmd.data.splits import temporal_split_per_source
+
+    mathlib, lib = _src(tmp_path, "mathlib", "Mathlib"), _src(tmp_path, "lib", "Lib")
+    _dated(monkeypatch, {
+        "mathlib": {f"Mathlib/M{i:02d}.lean": f"2026-01-{i + 1:02d}T00:00:00Z" for i in range(20)},
+        "lib": {f"Lib/L{i:02d}.lean": f"2020-01-{i + 1:02d}T00:00:00Z" for i in range(20)}})
+    decls = _decl_files(*[(mathlib, f"Mathlib/M{i:02d}.lean", 1) for i in range(20)],
+                        *[(lib, f"Lib/L{i:02d}.lean", 1) for i in range(20)])
+    sp, info = temporal_split_per_source(decls, [mathlib, lib], divisor=20)
+    assert info["per_source"]["lib"]["status"] == "cut"
+    assert "lib.Lib.L19.d0" in sp.test, "a 2020 library is cut on its OWN newest file"
+    assert info["per_source"]["lib"]["held_frac"] == 0.05
+
+    # ties at the cut stamp: 10 of 20 files share the newest date -> 0.5, outside [0.03, 0.12]
+    _dated(monkeypatch, {
+        "mathlib": {f"Mathlib/M{i:02d}.lean": f"2026-01-{i + 1:02d}T00:00:00Z" for i in range(20)},
+        "lib": {f"Lib/L{i:02d}.lean": ("2020-02-01T00:00:00Z" if i >= 10 else f"2020-01-{i + 1:02d}T00:00:00Z")
+                for i in range(20)}})
+    sp2, info2 = temporal_split_per_source(decls, [mathlib, lib], divisor=20)
+    assert info2["per_source"]["lib"]["status"] == "unavailable"
+    assert "outside" in info2["per_source"]["lib"]["reason"]
+    assert not {d for d in sp2.test if d.startswith("lib.")}
+
+
+def _three(names_by_split):
+    from scmd.data.splits import Split
+    return [Split(name=n, train=frozenset(tr), test=frozenset(te), basis="b")
+            for n, (tr, te) in names_by_split.items()]
+
+
+def test_force_holdout_disturbs_only_the_file_split_and_that_is_enough_to_exclude_a_name():
+    """[S43]: the frozen eval populations cannot be trainable on a corpus that did not construct
+    them — corpus_v5's probe had 186 of heldout600 trainable. TRAINABLE means train-side in ALL
+    THREE, so one split suffices, and only `file` may be disturbed: its membership is a seeded
+    random partition, while `temporal` and `novel_premises` membership is a PROPERTY."""
+    from scmd.data.splits import assert_no_leakage, force_holdout
+
+    sp = _three({"file": ({"x", "y", "z"}, {"w"}),
+                 "temporal": ({"x", "w", "z"}, {"y"}),
+                 "novel_premises": ({"y", "w", "z"}, {"x"})})
+    out, info = force_holdout(sp, ["x", "y", "ghost"])
+    assert_no_leakage(out)
+    byname = {s.name: s for s in out}
+    assert {"x", "y"} <= byname["file"].test, "the file split holds them out"
+    assert byname["temporal"].train == {"x", "w", "z"}, "temporal is untouched — its membership is a date"
+    assert byname["novel_premises"].train == {"y", "w", "z"}, "novel_premises is untouched — a property"
+    trainable = set.intersection(*[set(s.train) for s in out])
+    assert not ({"x", "y"} & trainable), "and one split is enough: the trainable set is the intersection"
+    assert "z" in trainable, "an unrelated name still trains"
+    assert info["n_present"] == 2 and info["n_absent"] == 1 and info["absent_names"] == ["ghost"]
+    assert info["moved_per_split"] == {"file": 2, "temporal": 0, "novel_premises": 0}
+    assert info["forced_into"] == "file"
+    assert "forced test-side" in byname["file"].basis
+    assert "forced test-side" not in byname["novel_premises"].basis
+
+
+def test_forcing_into_novel_premises_is_what_broke_the_first_build_and_is_still_expressible():
+    """The regression this restraint exists for: forcing a name into a property-defined split made
+    `shard.novel_premise_violations` read 20 on corpus_v5 where the probe read 0. `into` stays a
+    parameter so the wrong thing is SAYABLE and therefore testable, never the default."""
+    from scmd.data.splits import force_holdout
+
+    sp = _three({"file": ({"x", "q"}, {"w"}), "temporal": ({"x", "q"}, {"w"}),
+                 "novel_premises": ({"x", "q"}, {"w"})})
+    out, info = force_holdout(sp, ["x"], into="novel_premises")
+    byname = {s.name: s for s in out}
+    assert "x" in byname["novel_premises"].test and "x" in byname["file"].train
+    assert info["moved_per_split"] == {"file": 0, "temporal": 0, "novel_premises": 1}
+
+
+def test_force_holdout_refuses_a_split_name_that_is_not_there():
+    """A typo would silently hold out nothing and the leak row would read the number it was
+    supposed to make zero."""
+    import pytest as _pytest
+
+    from scmd.data.splits import SplitError, force_holdout
+
+    sp = _three({"file": ({"x", "q"}, {"w"})})
+    with _pytest.raises(SplitError, match="no split named"):
+        force_holdout(sp, ["x"], into="flie")

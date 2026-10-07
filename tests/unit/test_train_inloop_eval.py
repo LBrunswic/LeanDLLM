@@ -187,5 +187,17 @@ def test_the_eval_scores_the_real_shard_and_disturbs_neither_the_source_nor_the_
     assert again["design_sha"] == scored["design_sha"]
 
     names = [n for n, _, _ in ev.rows(scored)]
-    assert names == ["heldout_loss", "heldout_loss/file", "heldout_loss/temporal",
-                     "heldout_loss/novel_premises"]
+    assert names[:4] == ["heldout_loss", "heldout_loss/file", "heldout_loss/temporal",
+                         "heldout_loss/novel_premises"]
+    # P17's class split rides after the headline, on the SAME scored positions: content and tail
+    # recombine to the union loss by their weights, and the eos class is empty on a corpus with none.
+    from scmd.eval.inloop import CLASS_METRICS, PTR_T1_METRICS
+
+    got = dict((n, v) for n, v, _ in ev.rows(scored))
+    for k in ("heldout_content_loss", "heldout_tail_loss", "heldout_ptr_loss", *PTR_T1_METRICS):
+        assert k in got, k
+    assert "heldout_eos_loss" not in got
+    assert set(names[4:]) <= set(CLASS_METRICS) | set(PTR_T1_METRICS)
+    assert got["heldout_tail_loss"] < pops["union"]["loss"] < got["heldout_content_loss"]
+    for k in PTR_T1_METRICS:
+        assert 0.0 <= got[k] <= 1.0

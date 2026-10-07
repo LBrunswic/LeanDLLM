@@ -1,0 +1,80 @@
+# ar40m-neg-branch — THE VEHICLE FOR THE MID-TRAJECTORY REGULARISER EXPERIMENT.
+#
+# `ar40m.toml` (hence `pilot40m.toml`) with a per-epoch checkpoint policy, a per-epoch in-loop
+# held-out curve, and nothing else. Every arm of the experiment is a `--set` on this one file, so
+# "the arms differ in one key" is a property of the launch rather than a claim about six configs.
+#
+# WHY THE AR ARM AND NOT THE SCMD ONE. `doc/heldout-curves.md`: the SCMD arm sits 0.71% above its
+# own best at epoch 100 with a train/held-out ratio of 2.05x, while the AR arm turns at EPOCH 8 and
+# ends 108.5% above its minimum at 317x. A regulariser can only be measured where there is
+# something to mitigate, and the AR arm is where it is by two orders of magnitude.
+#
+# WHY IT BRANCHES RATHER THAN RETRAINS. `s17-pilot40m-ar` kept a checkpoint at EVERY epoch 1-72
+# (the SCMD arm's 17-84 were deleted by `retain = 16`), and epochs 1-16 and 85-100 are already
+# scored. `tools/measure/negate_ckpt.py --preserve-step` forks step 21,104 — epoch 8, the measured
+# held-out minimum — carrying the source's optimizer moments, EMA shadow, RNG and data cursor, so
+# the schedule continues and the data order is the control's. At that step the cosine is still at
+# 98.8% of peak (2.9647e-04 against 3e-4), so no schedule restart is needed and the LR confound
+# that would otherwise dominate a mid-run intervention does not exist.
+#
+# RUN IT ON node1 AND NOWHERE ELSE. `plan/queue/2026-09-07-ws4090-corpus-contrast.toml` records why
+# a control may not be quoted across boxes: "two arms trained on different cards differ by arm AND
+# by card", bf16 accumulation order and kernel selection both moving numbers. The source checkpoint
+# was written on node1 under torch 2.10.0+cu128 and node1 is still an RTX 4090 on torch
+# 2.10.0+cu128 — checked, not assumed. A borrowed card would void the pairing.
+#
+# THE ARMS, each a `--set` on this file, all branching from the same seed:
+#   ar-e8-ctl      (nothing)                      the control; epochs 9-16 already measured
+#   ar-e8-neg      negate enc0-ff-f1 every 2 ep   the hypothesis, via repeated --preserve-step
+#   ar-e8-wd08     optim.weight_decay=0.8         kim2026infinitecompute, xu2026dataconstrained
+#   ar-e8-drop01   optim.dropout_dec=0.1          xue2023repeat's LATE-introduced dropout
+#
+# The last two are on the board because the result is unreadable without them.
+# `xu2026dataconstrained` reports that tuned weight decay takes AR loss 3.88 -> 3.42 and that "the
+# previously reported AR-dLLM gap is largely explained by insufficient AR regularization" — so a
+# negation result read against SCMD's shipped `wd = 0.1` would reproduce, on this corpus, the exact
+# confound that paper was written to expose. `xue2023repeat` (T5 encoder-decoder, masked LM,
+# repeated data — this project's own cell) finds dropout is the ONE regulariser that survives
+# multi-epoch degradation, and that introducing it AFTER a few epochs is comparable or better; the
+# `[S37]` screen tested constant dropout only, at 8 epochs, and its own note calls that "a lead
+# against dropout, not a verdict". Branching at epoch 8 IS the late-introduction schedule.
+
+include = "ar40m.toml"
+
+[run]
+tier = "ar40m"
+
+# DECLARED AT ITS DEFAULT SO THE ARM IS REACHABLE AT ALL. `dropout_dec` is an OPTIONAL `[optim]`
+# key: `apply_overrides(strict=True)` refuses to CREATE a key the resolved config has not got, so
+# `--set optim.dropout_dec=0.1` fails with "no such key" until the table declares it. That refusal
+# is the right one -- a typo'd override that silently does nothing is worse than an error -- and
+# `configs/micro.toml` and `configs/pilot40m-screen.toml` declare the same key for the same reason.
+# At 0.0 the module is a bitwise identity that draws no RNG, so declaring it moves nothing.
+# Found by dry-running the arm before queueing it, which is the only reason it is not a 03:00
+# failure in the middle of an 11-hour queue.
+[optim]
+dropout_dec = 0.0
+
+# ONE CHECKPOINT PER EPOCH, ALL RETAINED. The branch is 8 epochs, so this is 8 x 940 MB = 7.5 GB
+# against 47 TB free on node1. `retain`/`pin_first` are set well above the arm's length so that
+# nothing is pruned: the whole point of the experiment is the shape of the curve BETWEEN the branch
+# point and the end, and `retain = 16` is precisely what destroyed that shape for the SCMD arm.
+[ckpt]
+every_steps = 2638
+retain = 32
+pin_first = 32
+
+# THE IN-LOOP CURVE. `scmd/eval/inloop.py` pins the design's `epoch = 0` for the whole run, so this
+# curve has its own `design_sha` and is INTERNALLY comparable across arms — which is what ranks
+# them. It is NOT joinable to `s17-pilot40m-ar.json`: that artifact was scored offline at
+# `--epoch 99 --limit 0` over all 24,029 rows, a different design. Both are wanted and they must
+# never share an axis. The offline join is the one that reaches the already-measured control, and
+# it is a separate `heldout_loss.py` pass with `--config configs/ar40m.toml --epoch 99 --limit 0`.
+[eval]
+enabled = true
+every_steps = 2638
+limit = 2048
+limit_seed = 0
+draws = 2
+micro_batch = 32
+at_step_zero = true

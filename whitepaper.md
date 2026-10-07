@@ -2272,6 +2272,60 @@ is `doc/integration-candidates.md`.
 | *TranX: A Transition-based Neural Abstract Syntax Parser* (1810.02720) | `yin2018tranx` | §6 — grammar as action space: the target syntax constrains the output space, supplied as external knowledge |
 | *Program Synthesis by Type-Guided Abstraction Refinement* (1911.04091) | `guo2019hoogleplus` | §5.2, C1 — type-directed component synthesis; polymorphic components explode the search graph, and abstraction refinement is the answer |
 | *Learning Rules Explaining Interactive Theorem Proving Tactic Prediction* (2411.01188) | `zhang2024tacticrules` | §7.1 — AST-path features and their pre-computation cost, used to filter an existing selector rather than replace it |
+
+**The P17 pad-overweight / measured-LR / optimiser surface (added 2026-09-16)** — the library half
+of `doc/p16-literature.md`: `<pad>`/`<eos>` handling in diffusion LMs, schedules under repetition,
+curvature and gradient-noise measurement, and Muon/SAM as optimiser candidates. 19 entries, none
+adopted, none supplying a figure to this document.
+
+| work | key | relation |
+|---|---|---|
+| *Gradient Descent on Neural Networks Typically Occurs at the Edge of Stability* (2103.00065) | `cohen2021eos` | §8.1 — full-batch GD sharpness rises to and hovers at 2/η; the vocabulary for reading a step against its stability threshold |
+| *Adaptive Gradient Methods at the Edge of Stability* (2207.14484) | `cohen2022adaptive` | §8.1 — Adam's preconditioned sharpness equilibrates at 38/η (β1 = 0.9); below it in minibatch, further below at small batch |
+| *Heavy-Tailed Class Imbalance and Why Adam Outperforms Gradient Descent on Language Models* (2402.19449) | `kunstner2024heavytail` | §6/§8.1 — GD is slow on infrequent classes, Adam much less so; the rare-pointer-class reading |
+| *Muon Outperforms Adam in Tail-End Associative Memory Learning* (2509.26030) | `wang2025muontail` | §8.1 — Muon learns tail classes better than Adam, localised to V/O and FFN matrices |
+| *Understanding Why Neural Networks Generalize Well Through GSNR of Parameters* (2001.07384) | `liu2020gsnr` | §8.1 — the gradient signal-to-noise ratio of a parameter, defined |
+| *Dissecting Adam: The Sign, Magnitude and Variance of Stochastic Gradients* (1705.07774) | `balles2018dissecting` | §8.1 — Adam as sign times a variance adaptation factor; low-GSNR coordinates take shorter steps |
+| *What is the Effect of Importance Weighting in Deep Learning?* (1812.03372) | `byrd2019importance` | §6 — a per-class loss weight's effect fades once the training data are separated; the prior against a pad-weight sweep |
+| *Sharpness-Aware Minimization for Efficiently Improving Generalization* (2010.01412) | `foret2021sam` | §8.1 — SAM: loss and sharpness minimised together, one hyperparameter ρ, two backprops per step |
+| *ASAM: Adaptive Sharpness-Aware Minimization* (2102.11600) | `kwon2021asam` | §8.1 — scale-invariant sharpness for SAM |
+| *Sharpness-Aware Minimization Improves Language Model Generalization* (2110.08529) | `bahri2022samlm` | §8.1 — SAM on T5 fine-tuning, gains largest when training data are limited |
+| *Surge Phenomenon in Optimal Learning Rate and Batch Size Scaling* (2405.14578) | `li2024surge` | §8.1 — Adam's optimal LR peaks at B = B_noise and scales as √B below it |
+| *On the SDEs and Scaling Rules for Adaptive Gradient Algorithms* (2205.10287) | `malladi2022adamsde` | §8.1 — Adam's square-root batch scaling rule, with β and ε adjustments |
+| *Understanding Warmup-Stable-Decay Learning Rates: A River Valley Loss Landscape Perspective* (2410.05192) | `wen2024rivervalley` | §8.1 schedule — WSD's stable phase progresses along the river, the decay removes oscillation |
+| *Training Dynamics of the Cooldown Stage in WSD Learning Rate Scheduler* (2508.01483) | `dremov2025cooldown` | §8.1 schedule — higher β2 during the cooldown helps, as much as cooldown shape |
+| *Why Warmup the Learning Rate? Underlying Mechanisms and Improvements* (2406.09405) | `kalra2024warmup` | §8.1 — warmup moves Adam to lower preconditioned sharpness so a larger target LR is tolerated |
+| *PyHessian: Neural Networks Through the Lens of the Hessian* (1912.07145) | `yao2020pyhessian` | §8.1 — power iteration, Hutchinson and SLQ on Hessian-vector products |
+| *Dream-Coder 7B: An Open Diffusion Language Model for Code* (2509.01142) | `xie2025dreamcoder` | §6, R10 — excessive padding loss in diffusion-LM SFT; random truncation and a decaying PAD penalty |
+| *VoidPadding: Let [VOID] Handle Padding in Masked Diffusion LMs* (2606.17999) | `liu2026voidpadding` | §6, R10 — a single EOS terminator plus a separate never-sampled pad symbol; stop at the leftmost EOS |
+| *Diffusion Large Language Models for Visual Speech Recognition* (2605.28456) | `yeo2026dllmvsr` | §6, R10 — zero pad loss breaks model-chosen length (WER 275%); pad supervision restores it |
+
+**The stochastic-to-classical LR phase-transition surface (added 2026-09-17)** — the P17 Phase 0c
+follow-up literature review: Langevin/SDE models of SGD, discretization-stability /
+edge-of-stability extended to mini-batch, and the noisy-quadratic-model precedent for the
+drift-plus-diffusion split `doc/p17-langevin-eos-literature.md` reads Phase 0b/0c's numbers
+against. 7 entries, none adopted, none supplying a figure to this document.
+
+| work | key | relation |
+|---|---|---|
+| *Stochastic Gradient Descent as Approximate Bayesian Inference* (1704.04289) | `mandt2017sgdbayes` | §8.1 — constant-LR SGD as a Markov chain with a stationary distribution; the noise-floor mechanism behind Phase 0b's held-out-loss ordering |
+| *On the Validity of Modeling SGD with Stochastic Differential Equations (SDEs)* (2102.12470) | `li2021sdevalidity` | §8.1 — the SDE approximation is formally justified only for tiny LR; direct experimental verification is computationally infeasible, which Phase 0c's branch grid substitutes for |
+| *Three Factors Influencing Minima in SGD* (1711.04623) | `jastrzebski2018three` | §8.1 — the LR/batch ratio as the SDE regime's temperature; the precedent for reading Phase 0c's multiplier m as that ratio |
+| *Which Algorithmic Choices Matter at Which Batch Sizes? Insights From a Noisy Quadratic Model* (1907.04164) | `zhang2019nqm` | §8.1 — the exactly-solvable model of the drift-plus-diffusion decomposition Phase 0c estimates empirically as drift² = D − S/2 |
+| *Edge of Stochastic Stability: Revisiting the Edge of Stability for SGD* (2412.20553) | `andreyev2024eoss` | §8.1 — mini-batch SGD stabilizes Batch Sharpness at 2/η, not the full Hessian's λmax, which is generally smaller |
+| *The Origin of Edge of Stability* (2604.20446) | `litman2026originofeos` | §8.1 — a forcing derivation for why curvature is driven toward 2/η from arbitrary initialization |
+| *Spectral Edge Dynamics: An Analytical-Empirical Study of Phase Transitions in Neural Network Training* (2603.28964) | `xu2026spectraledge` | §8.1 — a dimensionless adiabatic-parameter pattern for classifying a training regime, structurally analogous to gammaD(m, n) |
+
+**The catapult / large-learning-rate phase surface (added 2026-09-18)** — P17 Phase 0e: whether the
+SDE-collapse breakdown between m=10 and m=30 is the catapult phase rather than a novel SCMD
+phenomenon. 3 entries, none adopted, none supplying a figure to this document.
+
+| work | key | relation |
+|---|---|---|
+| *The Large Learning Rate Phase of Deep Learning: The Catapult Mechanism* (2003.02218) | `lewkowycz2020catapult` | §8.1 — loss grows while curvature drops, then converges; distinct from a divergent phase where loss and parameters diverge together |
+| *Quadratic Models for Understanding Catapult Dynamics of Neural Networks* (2205.11787) | `zhu2023quadraticcatapult` | §8.1 — the phases as ordered thresholds, and the catapult as a non-linear effect absent from linear models |
+| *Catapults in SGD: Spikes in the Training Loss and Their Impact on Generalization Through Feature Learning* (2306.04815) | `zhu2024catapultssgd` | §8.1 — SGD's training-loss spikes are catapults; they occupy a low-dimensional top-eigenvector subspace, and smaller batches produce more |
+
 ---
 
 

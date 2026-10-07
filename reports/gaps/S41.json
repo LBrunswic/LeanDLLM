@@ -1,0 +1,16 @@
+[
+ {
+  "id": "GAP-M1-017",
+  "severity": "minor",
+  "state": "open-measured-at-S41",
+  "blocks": [],
+  "summary": "THE FULL FLT BUILD PEAKED AT 76 GB OF `free` USED AGAINST `[S41.thresholds].build_peak_mem_gb_max = 70.0`, so `flt.build_peak_rss_gb` (short key build_peak_rss_gb) FAILS. The bound was written on 2026-09-11 when the two subset phases (mathlib from source, `Definitions`) had each measured 41 GB; the Theorems-and-P2M pass \u2014 29,511 + 29,513 modules on `nproc = 32` with no jobs cap, because Lake 5 has no `-j` \u2014 recorded `peak_mem_used_gb = 76` in its own `theorems.json` (`$data_root/lean/flt-stage-b/`). The instrument is the one the block names (`free_used`, never a sum of RSS). The build itself completed: 60,475/60,475 modules, 0 errors, 47,574 s.",
+  "found_at": "S41",
+  "found_by": "tools/measure/v5_flt_audit.py reading flt-stage-b/theorems.json and theorems.rss.csv (max mem_used_gb 76) on 2026-09-20",
+  "evidence": "[m] node1 2026-09-12 (the build) / 2026-09-20 (the row): flt-stage-b/theorems.json {wall_s: 47574, peak_mem_used_gb: 76, max_workers: 41, nproc: 32, error_lines: 0, oleans: 29511}; theorems.rss.csv 787 samples, max mem_used_gb 76; definitions.rss.csv max mem_used_gb 41.",
+  "fix": "Not a repair \u2014 the number is the measurement and the build succeeded on a 93 GB machine with 17 GB of headroom. The pre-registered bound stays as written; if the maintainer moves `build_peak_mem_gb_max` it moves in a commit that says the 76 was measured first (the WR-20 discipline). Anyone rebuilding FLT on a box under ~80 GB needs a `taskset` wrapper to cap concurrency, since Lake 5 exposes no jobs flag.",
+  "rows": [
+   "flt.build_peak_rss_gb"
+  ]
+ }
+]

@@ -111,6 +111,7 @@ term after all", and that must be reportable rather than survivable.
 | **D** guidance | `pad_logit_bias`; classifier-free guidance against a BASE-dropped pass | P4, P5 |
 | **E** redraw | structural rejection and redraw at fixed budget | P0–P7 — as a budget, not a mechanism |
 | **F** render | truncate at the first `<pad>` instead of deleting it | P1 only, and it *scores* it rather than rescuing it |
+| **G** eos-terminator | **added 2026-09-16 (P17, `tests/fixtures/p17_prereg.json`), before any G draw** — on a checkpoint trained with `objective.eos_terminator`, `<eos>` ends the proof and `<pad>` is filler; ban `<pad>` left of the terminator | P1 at its source — only on an eos-trained checkpoint |
 
 > **AMENDED 2026-08-09, after Stage 0's counts existed and BEFORE any variant was screened.** Two
 > changes, both recorded in §3.1 with the original rule's verdict preserved. **No family may claim
@@ -156,6 +157,7 @@ the same function.
 | `D1a_pad_bias_1`, `D1b_pad_bias_2` | D | `pad_logit_bias` of −1 / −2 nats at masked positions |
 | `D2_cfg_base_dropped` | D | classifier-free guidance against a BASE-dropped unconditional pass |
 | `E3_seq_prefix_pos_10`, `E4_seq_prefix_pos_20` | E | **added 2026-08-22, same day as E1/E2 and still before any E draw** — the same sequential prefix committed LEFT-TO-RIGHT rather than by confidence. The maintainer's superposition model: the per-position marginal of a well-trained MDLM is the mixture over acceptable proofs, so mode-DECIDING positions have flat marginals and a confidence-ordered prefix defers exactly them; a positional prefix spends the sequential budget at the proof's head, where variants diverge. E1/E2-vs-E3/E4 separates "sequentialise early" from "sequentialise where the mode is chosen". |
+| `G1_eos_cut`, `G2_eos_void` | G | **added 2026-09-16 for P17, before any G draw exists.** On the C1 eligible domain. `G1`: `<pad>` is `-inf` at masked positions left of the leftmost committed-or-predicted `<eos>`, and once an `<eos>` is committed the masked tail after it is forced to `<pad>`. `G2` (VoidPadding 2606.17999's reading): `<pad>` banned left of the leftmost COMMITTED `<eos>` only. Refused by `sampler_screen.py` on a checkpoint not trained with `objective.eos_terminator` (dropped from `all`). No AR analogue: P17's AR arm has no terminator. |
 | `E1_seq_prefix_10`, `E2_seq_prefix_20` | E | **added 2026-08-22 by maintainer directive, before any E draw existed** — sequential-prefix schedule on the eligible domain: one token per step in confidence order while the first 10% / 20% of the proof's estimated content is being finalised, the C1 quota after. The maintainer's reading from the ceiling review (`doc/ceiling-review-2026-08.md`): the shipped schedule finalises a short proof in effectively one step while the rest is pad, mangling proof variations at birth; this is the proposed repair. No AR analogue, as for family C. |
 
 AR-side screen: `baseline`, `A1_greedy_on_pad_draw`, `B1_topk50`, `B2_topp95`, `B3_topp90`,

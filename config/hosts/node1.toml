@@ -21,6 +21,23 @@ ram_gb = 94
 # bypassed with `git add -f`; a path that is not under the repo root cannot be committed at all.
 data_root = "/data/scmd"
 
+# ── the denoising-state database (M10) ───────────────────────────────────────────────────────────
+# PostgreSQL 18, and NOT on 5432. `pg_lsclusters` on node1: `18 main 5434 online`, with 17 down on
+# 5436. Probing the default port answers "no server" in a way that reads exactly like "Postgres is
+# not installed here", which cost one diagnosis already.
+#
+# It sits BESIDE the shard and never in front of it: the corpus is ragged uint16 memmaps, the
+# training path does not go through SQL, and `corpus_row` here is a MIRROR bound to `corpus_id`.
+# What the server is for is the workload sqlite is worst at — a sampler on one host and an
+# eight-worker Lean pool on another, both appending, plus recursive queries over a parent-pointer
+# tree. No other host declares a `[db]`, so a selected `db` tier elsewhere is a session error.
+[db]
+enabled = true
+host = "/var/run/postgresql"     # the unix socket directory; no TCP, no password
+port = 5434
+dbname = "scmd_denoise"
+user = "maxbrain"
+
 [lean]
 enabled = true
 # elan/lake/lean are NOT on node1's non-interactive PATH. Every systemd unit and every

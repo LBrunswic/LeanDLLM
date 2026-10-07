@@ -27,7 +27,10 @@ export PYTHONNOUSERSITE = 1
         s11-measure report-S11 s12-measure report-S12 s13-measure report-S13 serve freeze \
         s14-gate report-S14 s15-measure s15-lean s15-oracle report-S15 \
         s23-measure s23-lean report-S23 s21-measure report-S21 s22-preflight \
-        sync-node1 bootstrap-node1 fleet fleet-check fleet-probe
+        sync-node1 bootstrap-node1 fleet fleet-check fleet-probe \
+        cloud-doctor cloud-profiles cloud-ls cloud-reap cloud-push cloud-push-lean \
+        s41-measure report-S41 s42-measure report-S42 \
+        s43-measure report-S43
 
 help:  ## show this help
 	@grep -hE '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) \
@@ -71,6 +74,65 @@ report-S0b: ## re-take node1's environment measurements and emit S0b
 	$(PY) tools/measure/s0b_env.py --out $(or $(OUT),/tmp/s0b_env.json)
 	$(MAKE) report STAGE=S0b MODULE=M0 TIERS=unit \
 	  MEASUREMENTS=$(or $(OUT),/tmp/s0b_env.json)
+
+v5-probe: ## S40's REPL probe: the v4.33.1 binary answers, and imports Mathlib + P2M.Util
+	$(PY) tools/measure/v5_toolchain.py \
+	  --repl-dir $(or $(REPL),/data/scmd/tools/repl-v4.33.1) \
+	  --workspace $(or $(WORKSPACE),/data/scmd/lean/library-v4.33.1/flt) \
+	  --out $(or $(OUT),/data/scmd/lean/flt-stage-a/v5_toolchain_probe.json)
+
+# THE MEASUREMENT AND THE REPORT ARE SEPARATE TARGETS, and that is WR-45 rather than tidiness.
+# `s40-gate` ends `return 1 if any(m["verdict"] == "fail" ...)`, which is right — a failing row must
+# not be scripted past — and make stops a recipe at its first non-zero line. Chaining it into
+# `report-S40` would make the report unreachable at exactly the moment there was something to
+# report, which is how S8b measured two failing rows and produced no report at all.
+# `test_a_report_recipe_only_merges_and_emits` is the structural form of that rule and it caught
+# this recipe; the first version chained both the probe and the gate.
+s40-measure: ## S40's measurement pass: the REPL probe, then the rows. READ ITS EXIT CODE.
+	$(MAKE) v5-probe
+	$(PY) -m scmd.report.cli s40-gate \
+	  --probe $(or $(OUT),/data/scmd/lean/flt-stage-a/v5_toolchain_probe.json) \
+	  --node1-toml-sha $$($(PY) -c "import tomllib;print(tomllib.load(open('config/gates.toml','rb'))['S40']['thresholds']['node1_toml_sha256_16'])") \
+	  --verify-exit $$($(PY) tools/scoreboard.py verify reports >/dev/null 2>&1; echo $$?)
+
+report-S40: ## S40's report. Run `make s40-measure` FIRST — this only emits, so a RED can be reported
+	$(MAKE) report STAGE=S40 MODULE=M6 TIERS=unit,cpu \
+	  MEASUREMENTS=/data/scmd/data/s40_v1/measurements.json
+
+# ── S41 / S42: corpus_v5's audit and extraction rows, each from artifacts, no Lean ──────────────
+V5_FLT   ?= /data/scmd/lean/library-v4.33.1/flt
+V5_CANON ?= /data/scmd/corpus/v5_p2m_gcp/canon
+s41-measure: ## S41's rows from the build's and the extraction's artifacts (node1). READ ITS EXIT CODE.
+	$(PY) tools/measure/v5_flt_audit.py --package-root $(V5_FLT) \
+	  --records $(V5_CANON)/records.jsonl --deps $(V5_CANON)/deps.jsonl \
+	  --out /data/scmd/data/s41_v1/measurements.json
+
+report-S41: ## S41's report. Run `make s41-measure` FIRST — this only emits
+	$(MAKE) report STAGE=S41 MODULE=M1 TIERS=unit,cpu,measure \
+	  MEASUREMENTS=/data/scmd/data/s41_v1/measurements.json GAPS=reports/gaps/S41.json
+
+s42-measure: ## S42's three producers, then the rows. V5_OLD names mathlib@fabf563a's records for the cross-revision axis.
+	$(PY) tools/measure/v5_resolver_control.py --deps $(V5_CANON)/deps.jsonl --package-root $(V5_FLT) \
+	  --names /data/scmd/lean/env_names_v1.flt_p2m.tsv --out /data/scmd/data/s42_v1/resolver_control.json
+	$(PY) tools/measure/v5_cross_revision.py --new $(V5_CANON)/records.jsonl \
+	  --old $(or $(V5_OLD),/data/scmd/corpus/extract_v3/records.jsonl) --out /data/scmd/data/s42_v1/cross_revision.json
+	$(PY) -m scmd.report.cli s42-gate --host node1-v5 --deps $(V5_CANON)/deps.jsonl \
+	  --resolver /data/scmd/data/s42_v1/resolver_control.json \
+	  --cross-revision /data/scmd/data/s42_v1/cross_revision.json \
+	  $(if $(V5_SHARD),--shard-measurements $(V5_SHARD)/measurements.json) --arm-k $(or $(ARM_K),64)
+
+report-S42: ## S42's report. Run `make s42-measure` FIRST — this only emits
+	$(MAKE) report STAGE=S42 MODULE=M2 TIERS=unit,cpu,measure \
+	  MEASUREMENTS=/data/scmd/data/s42_v1/measurements.json
+
+s43-measure: ## S43's rows from the freeze shard's own measurements (node1). READ ITS EXIT CODE.
+	@test -n "$(V5_SHARD)" || { echo "set V5_SHARD=/data/scmd/shards/corpus_v5b"; exit 2; }
+	$(PY) -m scmd.report.cli s43-gate --host node1-v5 \
+	  --shard-measurements $(V5_SHARD)/measurements.json
+
+report-S43: ## S43's report. Run `make s43-measure` FIRST — this only emits
+	$(MAKE) report STAGE=S43 MODULE=M2 TIERS=unit,cpu,measure \
+	  MEASUREMENTS=/data/scmd/data/s43_v1/measurements.json GAPS=reports/gaps/S43.json
 
 report-S2: ## the full S2 evidence chain: corpus measurement, then the suite, then the report
 	$(MAKE) corpus
@@ -193,6 +255,30 @@ fmt: ## ruff format, if available
 	  || echo "ruff not installed; skipping"
 
 # ── node1 ────────────────────────────────────────────────────────────────────────────────────────
+# ── GCP compute offload ──────────────────────────────────────────────────────────────────────────
+# The SDK is an unpacked tarball in $$HOME and is NOT on node1's non-interactive PATH — the same
+# trap as elan/lake, and for the same reason it is prepended here rather than left to whoever
+# remembers. `doc/gcloud-ops.md` is the companion; read "The GPU blocker" before planning a GPU run.
+CLOUD = PATH=$$HOME/google-cloud-sdk/bin:$$PATH $(PY) -m scmd.cloud.cli
+
+cloud-doctor: ## GCP: auth, LIVE quota, pending quota requests, instances, budget
+	$(CLOUD) doctor
+
+cloud-profiles: ## GCP: the committed machine shapes, hourly rate, whole-credit runtime
+	$(CLOUD) profiles
+
+cloud-ls: ## GCP: what is running right now and roughly what it has cost
+	$(CLOUD) ls
+
+cloud-reap: ## GCP: delete every instance past its TTL and every halted one. Safe on a timer
+	$(CLOUD) reap
+
+cloud-push: ## GCP: stage the tracked tree (~10 MB) — re-run after every change a VM must see
+	$(CLOUD) push-repo
+
+cloud-push-lean: ## GCP: stage the frozen mathlib + pinned REPL (~8 GB). Once, from node1
+	$(CLOUD) push-lean
+
 sync-node1: ## push main and fast-forward node1's working clone
 	git push origin main
 	ssh node1 'cd ~/LeanDLLM && git pull --ff-only && git log --oneline -1'
@@ -781,3 +867,36 @@ report-S38: ## S38's evidence chain. No gpu24: every draw is node1's but no thro
 report-S31: ## S31's evidence chain: the suite and the report. The queue's s31-emit job runs first
 	$(MAKE) report STAGE=S31 MODULE=runs TIERS=unit,cpu,lean,gpu,gpu24,measure \
 	  MEASUREMENTS=$$($(PY) -m scmd.report.cli data-path --stage S31 --file measurements.json)
+
+# ══ NEGATION AS A REGULARISER — priced before it is launched ══════════════════════════════════════
+# `khalil2025not`'s perturbation, applied to the question the paper did NOT ask: does perturb-then-
+# finetune MITIGATE OVERFITTING in a data-scarce regime? Three rungs, cheapest first, and the order
+# is the point: `neg-screen` is 25 s and rules out the arms that are exact no-ops in a bias-free
+# transformer; `neg-c1` ranks what is left by how far it moves held-out loss; `neg-branch` forks a
+# real trajectory. NONE is a gate — no `config/gates.toml` threshold is read or written.
+# See `doc/negation-restart.md`.
+neg-screen: ## negation stage 0: exact identities + logit movement. RUN=<id> for trained weights
+	$(PY) tools/measure/negation_probe.py screen \
+	  $(if $(RUN),--run $(RUN) --config $(or $(CONFIG),configs/pilot40m.toml) --device cpu,\
+	  --tier $(or $(TIER),pilot))
+
+neg-c1: ## negation stage 1: the held-out loss jump per arm. RUN=<id> [LIMIT=2000] [DRAWS=4]. gpu
+	@test -n "$(RUN)" || (echo "usage: make neg-c1 RUN=s17-pilot40m-ar CONFIG=configs/ar40m.toml"; exit 2)
+	$(PY) tools/measure/negation_probe.py c1 --run $(RUN) \
+	  --config $(or $(CONFIG),configs/pilot40m.toml) \
+	  --limit $(or $(LIMIT),2000) --draws $(or $(DRAWS),4)
+
+neg-seed: ## write a negated seed ckpt at step 0. FROM=<run> ARM=<arm> RUN=<new id> [DRY=1]
+	@test -n "$(FROM)$(ARM)$(RUN)" || (echo "usage: make neg-seed FROM=<run> ARM=<arm> RUN=<new>"; exit 2)
+	$(PY) tools/measure/negate_ckpt.py --from-run $(FROM) --spec $(ARM) \
+	  --config $(or $(CONFIG),configs/pilot40m.toml) --run-id $(RUN) $(if $(DRY),--dry-run)
+
+neg-branch: ## fork a trajectory mid-run. FROM=<run> AT=<step> RUN=<new> [ARM=<arm>|NULL=1] [DRY=1]
+	@test -n "$(FROM)" || (echo "usage: make neg-branch FROM=s17-pilot40m-ar AT=21104 RUN=<new> [ARM=enc0-ff-f1|NULL=1]"; exit 2)
+	@test -n "$(AT)"   || (echo "usage: make neg-branch FROM=s17-pilot40m-ar AT=21104 RUN=<new> [ARM=enc0-ff-f1|NULL=1]"; exit 2)
+	@test -n "$(RUN)"  || (echo "usage: make neg-branch FROM=s17-pilot40m-ar AT=21104 RUN=<new> [ARM=enc0-ff-f1|NULL=1]"; exit 2)
+	$(PY) tools/measure/negate_ckpt.py --from-run $(FROM) --from-step $(AT) \
+	  --preserve-step --keep-optimizer --from raw \
+	  $(if $(NULL),--no-negate,--spec $(or $(ARM),enc0-ff-f1)) \
+	  --config $(or $(CONFIG),configs/ar40m-neg-branch.toml) --run-id $(RUN) \
+	  $(foreach s,$(SET),--set $(s)) $(if $(DRY),--dry-run)

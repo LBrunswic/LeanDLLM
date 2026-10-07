@@ -1,0 +1,181 @@
+# SCMD on GCP — the account this project may spend on, and the shapes it may spend it in.
+#
+# WHY THIS FILE EXISTS RATHER THAN A SHELL ALIAS
+# ──────────────────────────────────────────────
+# The credit is FIXED and SHARED. Several Claude sessions run on node1 concurrently, none of them
+# can see the others' shell history, and an instance nobody remembers creating bills by the hour
+# until someone notices. So every fact that decides what gets created — project, zone, machine
+# shape, disk size, TTL — is a committed value in this file rather than a flag someone types, and
+# `scmd.cloud.cli` refuses to create anything whose shape is not named here. A typo then produces
+# "unknown profile", not a 16-vCPU instance that runs until the credit is gone.
+#
+# NO SECRETS LIVE HERE. Credentials are gcloud's own (`~/.config/gcloud`, written by
+# `gcloud auth login`) and the VM's identity is the attached service account below, which gets its
+# token from the metadata server. There is deliberately NO downloaded service-account key anywhere
+# in this project: a key is a file that can be committed by accident, and attaching an identity to
+# an instance is strictly better than handing it a secret.
+#
+# THE HARD RULE ABOUT MEASUREMENTS. A cloud VM is a COMPUTE host, never an evidence host. No `[m]`
+# figure, no throughput/MFU/peak-VRAM row and no committed stage report may come from here — those
+# are pinned to node1 by whitepaper §2.2/§5.4 and by `conftest.py`'s attestation. See
+# `doc/gcloud-ops.md` § "What a cloud host may not do" for the one case that is not self-enforcing.
+
+[account]
+# Created 2026-09-12 for this project alone, so quota, budget and teardown are isolated from the
+# account's pre-existing "My First Project".
+project        = "scmd-leandllm-2609"
+project_number = "184585209366"
+billing_account = "016772-DB65C4-0779B7"
+# The billing account is denominated in GBP, NOT USD, and every price in [prices] below is a USD
+# list price. They are planning estimates that an FX rate moves; the authoritative spend is what
+# `scmd.cloud.cli cost` reads back from the budget.
+billing_currency = "GBP"
+budget_id      = "73352257-061d-4fde-8d7c-bf1db1afdb21"
+budget_amount  = 300
+
+# us-central1 is chosen for GPU availability and price, not latency: every job here is batch, and
+# the operator being in Europe costs nothing when nothing is interactive.
+region = "us-central1"
+zone   = "us-central1-a"
+
+bucket = "scmd-leandllm-2609-artifacts"
+
+# Attached to every instance. Holds storage.objectAdmin + logging/monitoring writer and NOTHING
+# that can create or delete compute — a runaway job on a VM must not be able to start more VMs.
+vm_service_account = "scmd-vm@scmd-leandllm-2609.iam.gserviceaccount.com"
+
+[limits]
+# Refused by the CLI, not by good intentions. `max_live_instances` is the one that protects the
+# credit against the actual observed failure mode: not one expensive instance, but four cheap ones
+# left running over a weekend.
+max_live_instances = 2
+default_ttl_hours  = 6
+max_ttl_hours      = 72
+# Below this remaining balance the CLI refuses to create anything. A hard floor beats an alert,
+# because the alert arrives by email to a human who is asleep.
+min_balance_to_launch = 20
+
+[quota]
+# MEASURED 2026-09-12, and the reason the gpu profiles below cannot be used yet. This is the
+# free-trial posture: the per-region NVIDIA_L4_GPUS = 1 is NOT the binding limit — the global
+# GPUS_ALL_REGIONS = 0 is, and it vetoes a GPU in every region at once.
+#   GPUS_ALL_REGIONS  = 0   -> no GPU attachable anywhere
+#   PREEMPTIBLE_CPUS  = 0   -> no Spot VMs, so no 60-80% discount
+#   CPUS_ALL_REGIONS  = 12  -> at most 12 on-demand vCPUs in total
+# Increase requests for the first two were submitted 2026-09-12 (quota preferences
+# `scmd-gpus-all-regions`, `scmd-preempt-cpus-usc1`). `scmd.cloud.cli doctor` re-reads the LIVE
+# values, so this block is provenance, not a source of truth.
+measured_on       = "2026-09-12"
+gpus_all_regions  = 0
+preemptible_cpus  = 0
+cpus_all_regions  = 12
+
+# ── machine profiles ─────────────────────────────────────────────────────────────────────────────
+# `vcpu` and `ram_gb` are the shape's real figures and are used for the cost estimate and for the
+# CPUS_ALL_REGIONS pre-flight. `host_config` names the committed `config/hosts/<name>.toml` the VM
+# exports as SCMD_HOST — the project's one environment variable that may only SELECT a file.
+
+[profiles.lean8]
+# The Track B shape: Lean/REPL corpus work, which is CPU-bound and is exactly what competes with a
+# GPU run for node1. highmem rather than standard because a VERIFICATION worker retains every
+# header environment it elaborates (S15: 8 workers peaked 10 GB of anonymous memory, and 16 OOMed
+# node1), so 64 GB buys the pool headroom that 32 GB does not.
+machine_type = "n2-highmem-8"
+vcpu         = 8
+ram_gb       = 64
+disk_gb      = 150          # 7.8 GB frozen mathlib + 227 MB REPL + corpus artifacts + room
+disk_type    = "pd-balanced"
+image_family = "ubuntu-2404-lts-amd64"
+image_project = "ubuntu-os-cloud"
+accelerator  = ""
+host_config  = "gcp-lean"
+needs_lean   = true
+# torch is NOT installed here. The Lean tier is stdlib + tokenizers, and the cu128 wheel is 2.5 GB
+# of download and ~2 minutes of billed boot to serve a pool that never imports it. MEASURED
+# CONSEQUENCE, found by running it rather than reasoning about it: the `unit` tier cannot COLLECT
+# without torch (5 test modules import it at module scope), so a profile meant for the test suite
+# needs `--with-torch`, which installs the CPU wheel. That flag exists for exactly this.
+needs_torch  = false
+usable_now   = true
+
+[profiles.cpu8]
+# A plain worker for anything CPU-shaped that is not Lean — BM25 sweeps, shard assembly, analysis.
+# Skips the 7.8 GB mathlib pull entirely, so it boots in about a minute.
+machine_type = "n2-standard-8"
+vcpu         = 8
+ram_gb       = 32
+disk_gb      = 100
+disk_type    = "pd-balanced"
+image_family = "ubuntu-2404-lts-amd64"
+image_project = "ubuntu-os-cloud"
+accelerator  = ""
+host_config  = "gcp-cpu"
+needs_lean   = false
+needs_torch  = false   # see lean8's note; pass `up --with-torch` for the test suite
+usable_now   = true
+
+[profiles.l4]
+# BLOCKED on GPUS_ALL_REGIONS. Kept here so the shape is decided before the quota lands rather
+# than in a hurry afterwards.
+#
+# The L4 is AD104 at compute capability 8.9 — the SAME capability as node1's AD102 4090 — so
+# `torch.compile`'s kernel selection and the FlexAttention path behave as they do on node1, which
+# is why this is the right cloud part for SCMD even though it is slower (~121 vs 161 TFLOPS bf16).
+# It is also 23.0 GB as torch reports it, which is BELOW `conftest.py`'s 23.5 GB floor, so the
+# `gpu24` tier refuses it by construction. That refusal is a feature: see doc/gcloud-ops.md.
+machine_type = "g2-standard-8"
+vcpu         = 8
+ram_gb       = 32
+disk_gb      = 200
+disk_type    = "pd-balanced"
+image_family = "common-cu128-ubuntu-2204-py310"
+image_project = "deeplearning-platform-release"
+accelerator  = "type=nvidia-l4,count=1"
+host_config  = "gcp-l4"
+needs_lean   = false
+needs_torch  = true    # cu128 wheel, pinned to constraints.txt's torch==2.10.0
+usable_now   = false
+
+[profiles.a100]
+# BLOCKED on GPUS_ALL_REGIONS, and on price: at the on-demand rate below, the whole credit is
+# 82 hours. Only ever worth it on Spot, which needs PREEMPTIBLE_CPUS as well.
+#
+# WARNING, and it is the one real hazard in this file: the A100-40GB reports ~42.9 GB, which CLEARS
+# `conftest.py`'s 23.5 GB floor. So unlike the L4, this part CAN satisfy a `gpu24` attestation and
+# a report emitted here would carry node1's tier while being a different device. The backstop is
+# the `Host:` commit trailer plus the recorded `device_name`; the rule is in doc/gcloud-ops.md.
+machine_type = "a2-highgpu-1g"
+vcpu         = 12
+ram_gb       = 85
+disk_gb      = 200
+disk_type    = "pd-balanced"
+image_family = "common-cu128-ubuntu-2204-py310"
+image_project = "deeplearning-platform-release"
+accelerator  = "type=nvidia-tesla-a100,count=1"
+host_config  = "gcp-l4"
+needs_lean   = false
+needs_torch  = true
+usable_now   = false
+
+# ── prices ───────────────────────────────────────────────────────────────────────────────────────
+# ESTIMATES FOR PLANNING, NOT MEASUREMENTS. USD list prices for us-central1 from GCP's public price
+# list, read 2026-09-12. They exist so `cli up` can print "this will cost about X before its TTL
+# fires" BEFORE creating anything, which is the number that actually changes a decision. They are
+# not billing figures: the account bills GBP, sustained-use discounts are not modelled, and the
+# authoritative spend is `cli cost`.
+[prices]
+priced_on = "2026-09-12"
+currency  = "USD"
+[prices.on_demand_usd_hr]
+"n2-highmem-8"  = 0.5236
+"n2-standard-8" = 0.3880
+"g2-standard-8" = 0.8556
+"a2-highgpu-1g" = 3.6733
+[prices.spot_usd_hr]
+"n2-highmem-8"  = 0.1267
+"n2-standard-8" = 0.0939
+"g2-standard-8" = 0.2896
+"a2-highgpu-1g" = 1.1020
+[prices.storage_usd_gb_month]
+"pd-balanced" = 0.10
+"gcs-standard" = 0.020

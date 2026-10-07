@@ -137,7 +137,34 @@ _WRAPPER_KEYWORDS: frozenset[str] = frozenset({
 })
 
 
-def declaration_context(source: str, char_start: int, prefix_source: str = "") -> str:
+def lean_options_block(src: Any = None) -> str:
+    """The `set_option` lines a declaration context carries: its SOURCE's lakefile `leanOptions`.
+
+    `MATHLIB_LEAN_OPTIONS` when `src` is `None` or sets none — every pre-v5 caller, byte-identical.
+    A source with `lean_options` gets exactly those and NOT mathlib's: FLT's lakefile sets 20x
+    heartbeats and `backward.isDefEq.respectTransparency.types false`, and does not set
+    `maxSynthPendingDepth`, so mathlib's block would be the wrong elaborator for FLT's own files —
+    the per-target twin of the extraction defect `scmd.lean.corpus.elaboration_path` fixed.
+    """
+    opts = tuple(getattr(src, "lean_options", ()) or ())
+    if not opts:
+        return MATHLIB_LEAN_OPTIONS
+    return "".join(f"set_option {o}\n" for o in opts)
+
+
+def insert_after_imports(text: str, block: str) -> str:
+    """`block` inserted as lines after the last `import` line of `text` (at the top if none)."""
+    lines = text.splitlines(keepends=True)
+    last_import = 0
+    for i, line in enumerate(lines):
+        if _command_keyword(line.strip()) == "import":
+            last_import = i + 1
+    lines[last_import:last_import] = [block]
+    return "".join(lines)
+
+
+def declaration_context(source: str, char_start: int, prefix_source: str = "",
+                        src: Any = None) -> str:
     """The scope a declaration at `char_start` is written in: imports plus every scope command above it.
 
     WHY THE IMPORT BLOCK IS NOT ENOUGH, MEASURED
@@ -179,13 +206,7 @@ def declaration_context(source: str, char_start: int, prefix_source: str = "") -
     it is proving.
     """
     prefix = _cut_dangling_wrapper(source[:char_start], prefix_source)
-    lines = prefix.splitlines(keepends=True)
-    last_import = 0
-    for i, line in enumerate(lines):
-        if _command_keyword(line.strip()) == "import":
-            last_import = i + 1
-    lines[last_import:last_import] = [MATHLIB_LEAN_OPTIONS]
-    return "".join(lines)
+    return insert_after_imports(prefix, lean_options_block(src))
 
 
 @dataclass

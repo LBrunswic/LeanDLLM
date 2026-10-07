@@ -162,6 +162,15 @@ TOTAL_STEPS_V2: Final[int] = total_steps(CORPUS_V2_EXAMPLES)                  # 
 
 
 # ══ learning rate ════════════════════════════════════════════════════════════════════════════════
+def _unit_hash(step: int) -> float:
+    """splitmix64 of the step, in [0, 1). Deterministic, platform-independent, no RNG state."""
+    z = (int(step) + 0x9E3779B97F4A7C15) & 0xFFFFFFFFFFFFFFFF
+    z = ((z ^ (z >> 30)) * 0xBF58476D1CE4E5B9) & 0xFFFFFFFFFFFFFFFF
+    z = ((z ^ (z >> 27)) * 0x94D049BB133111EB) & 0xFFFFFFFFFFFFFFFF
+    z ^= z >> 31
+    return (z >> 11) / float(1 << 53)
+
+
 @dataclass(frozen=True)
 class LrSchedule:
     """§8.1's warmup + cosine, as a pure function of the step index.
@@ -181,8 +190,36 @@ class LrSchedule:
     floor: float
     warmup_steps: int
     total_steps: int
+    #: P17. `"cosine"` is §8.1's schedule, bitwise. `"wsd"` is warmup-stable-decay
+    #: (`hu2024minicpm`, `hagele2024cooldown`): hold `peak` until `total · (1 − decay_frac)`, then
+    #: decay to `floor` over the last `decay_frac` of the run with `decay_shape` ∈ {linear, sqrt
+    #: (hagele's 1−sqrt), cosine}. Both keys are dropped from `as_dict()` at their defaults.
+    shape: str = "cosine"
+    decay_frac: float = 0.0
+    decay_shape: str = "linear"
+    #: P17 Phase 0b · D — a SPREAD of learning rates along the descent, after warmup, multiplying the
+    #: base schedule: `"loguniform"` draws a per-step multiplier `ratio ** h(step)` with `h` a hash of
+    #: the step in [0, 1) (so it is a pure function of the step and bitwise resume holds);
+    #: `"cycle"` alternates `block` steps at `ratio` and `block` steps at 1. Low-LR stretches let the
+    #: directions whose preconditioned curvature sits above 38/η at full LR relax (ODE-like), high ones
+    #: keep the diffusive progress; PEAK-matched, so Σ η is below the control's and that is disclosed.
+    spread: str = "none"
+    spread_ratio: float = 1.0
+    spread_block: int = 0
 
     def __post_init__(self) -> None:
+        if self.spread not in ("none", "loguniform", "cycle"):
+            raise ValueError(f"spread must be none/loguniform/cycle, got {self.spread!r}")
+        if self.spread != "none" and not 0.0 < self.spread_ratio < 1.0:
+            raise ValueError(f"spread needs spread_ratio in (0, 1), got {self.spread_ratio}")
+        if self.spread == "cycle" and self.spread_block <= 0:
+            raise ValueError("spread = cycle needs spread_block > 0")
+        if self.shape not in ("cosine", "wsd"):
+            raise ValueError(f"shape must be 'cosine' or 'wsd', got {self.shape!r}")
+        if self.decay_shape not in ("linear", "sqrt", "cosine"):
+            raise ValueError(f"decay_shape must be linear/sqrt/cosine, got {self.decay_shape!r}")
+        if self.shape == "wsd" and not 0.0 < self.decay_frac <= 1.0:
+            raise ValueError(f"wsd needs decay_frac in (0, 1], got {self.decay_frac}")
         if self.warmup_steps < 0 or self.total_steps <= 0:
             raise ValueError(f"warmup_steps >= 0 and total_steps > 0 required, got "
                              f"{self.warmup_steps}, {self.total_steps}")
@@ -194,17 +231,57 @@ class LrSchedule:
             raise ValueError(f"require 0 < floor <= peak, got floor={self.floor}, peak={self.peak}")
 
     def lr(self, step: int) -> float:
+        base = self._base_lr(step)
+        if self.spread == "none" or int(step) < self.warmup_steps:
+            return base
+        return base * self.spread_multiplier(int(step))
+
+    def spread_multiplier(self, step: int) -> float:
+        if self.spread == "loguniform":
+            return self.spread_ratio ** _unit_hash(step)
+        if self.spread == "cycle":
+            k = (step - self.warmup_steps) // self.spread_block
+            return self.spread_ratio if k % 2 == 0 else 1.0
+        return 1.0
+
+    def _base_lr(self, step: int) -> float:
         s = int(step)
         if s < 0:
             raise ValueError(f"step must be non-negative, got {s}")
         if s < self.warmup_steps:
             return self.peak * (s + 1) / self.warmup_steps
+        if self.shape == "wsd":
+            start = self.decay_start
+            if s < start:
+                return self.peak
+            p = min(1.0, (s - start) / max(1, self.total_steps - start))
+            if self.decay_shape == "linear":
+                f = 1.0 - p
+            elif self.decay_shape == "sqrt":
+                f = 1.0 - math.sqrt(p)
+            else:
+                f = 0.5 * (1.0 + math.cos(math.pi * p))
+            return self.floor + (self.peak - self.floor) * f
         progress = (s - self.warmup_steps) / max(1, self.total_steps - self.warmup_steps)
         progress = min(1.0, progress)
         return self.floor + 0.5 * (self.peak - self.floor) * (1.0 + math.cos(math.pi * progress))
 
+    @property
+    def decay_start(self) -> int:
+        """First step of the decay phase: `total` for cosine (it has no stable phase)."""
+        if self.shape != "wsd":
+            return self.warmup_steps
+        return max(self.warmup_steps, int(round(self.total_steps * (1.0 - self.decay_frac))))
+
     def as_dict(self) -> dict[str, Any]:
-        return dataclasses.asdict(self)
+        d = dataclasses.asdict(self)
+        if self.shape == "cosine":
+            for k in ("shape", "decay_frac", "decay_shape"):
+                d.pop(k, None)
+        if self.spread == "none":
+            for k in ("spread", "spread_ratio", "spread_block"):
+                d.pop(k, None)
+        return d
 
 
 # ══ optimizer ════════════════════════════════════════════════════════════════════════════════════
@@ -243,6 +320,12 @@ def build_optimizer(model: nn.Module, cfg: TrainConfig, *,
     hard-coded `fused=True` would make this function unusable in exactly the tier the unit tests run
     in. It changes throughput, not arithmetic.
     """
+    if getattr(cfg, "optimizer", "adamw") != "adamw":
+        from scmd.train import optim as optim_mod
+
+        return optim_mod.build(model, optimizer=cfg.optimizer, lr=cfg.peak_lr,
+                               weight_decay=cfg.weight_decay, betas=tuple(cfg.betas), eps=cfg.eps,
+                               momentum=cfg.muon_momentum, fused=fused)
     groups = param_groups(model, weight_decay=cfg.weight_decay)
     if fused is None:
         fused = torch.cuda.is_available() and all(p.is_cuda for p in model.parameters())
@@ -251,6 +334,14 @@ def build_optimizer(model: nn.Module, cfg: TrainConfig, *,
 
 
 # ══ config ═══════════════════════════════════════════════════════════════════════════════════════
+#: P17's TrainConfig fields and their inert defaults — omitted from `resolved()` when at them.
+_P17_TRAIN_DEFAULTS: Final[dict[str, Any]] = {
+    "schedule_shape": "cosine", "decay_frac": 0.0, "decay_shape": "linear", "cooldown_beta2": 0.0,
+    "optimizer": "adamw", "muon_momentum": 0.95, "sam_rho": 0.0, "sam_adaptive": False,
+    "lr_spread": "none", "lr_spread_ratio": 1.0, "lr_spread_block": 0,
+}
+
+
 @dataclass(frozen=True)
 class TrainConfig:
     """Everything a step depends on, resolved. Frozen, hashable, and stored inline in every meta.
@@ -293,6 +384,30 @@ class TrainConfig:
     #: still RECORDING the value for any run that sets it, so a sweep arm resumed under a different
     #: schedule is still caught. See GAP-RUNS-019 and `RunSpec.schedule_steps`.
     schedule_total_steps: int = 0
+    #: P17's objective knobs that are OFF their default, as sorted `(name, value)` pairs. Recorded
+    #: so resuming under a different objective is a `ConfigDrift` rather than a silent change of
+    #: loss mid-run, and so an eval can tell from a checkpoint whether it was trained with `<eos>`.
+    #: OMITTED from `resolved()` when empty, for `schedule_total_steps`' reason: every checkpoint
+    #: written before P17 must still resume.
+    objective: tuple[tuple[str, Any], ...] = ()
+    #: P17's optimiser and schedule arms. Every default is today's run and is OMITTED from
+    #: `resolved()` (the `schedule_total_steps` rule), so every existing checkpoint still resumes.
+    #:   schedule_shape / decay_frac / decay_shape   — `LrSchedule`'s WSD (see there);
+    #:   cooldown_beta2 > 0                           — AdamW's beta2 switched to this value from the
+    #:                                                  decay's first step (2508.01483);
+    #:   optimizer = "muon_hybrid", muon_momentum     — `scmd.train.optim.HybridMuonAdamW`;
+    #:   sam_rho > 0, sam_adaptive                    — `foret2021sam` / ASAM in `run_step`.
+    schedule_shape: str = "cosine"
+    decay_frac: float = 0.0
+    decay_shape: str = "linear"
+    cooldown_beta2: float = 0.0
+    optimizer: str = "adamw"
+    muon_momentum: float = 0.95
+    sam_rho: float = 0.0
+    sam_adaptive: bool = False
+    lr_spread: str = "none"
+    lr_spread_ratio: float = 1.0
+    lr_spread_block: int = 0
 
     def __post_init__(self) -> None:
         if self.micro_batch <= 0 or self.accum_steps <= 0:
@@ -320,7 +435,10 @@ class TrainConfig:
 
     def schedule(self) -> LrSchedule:
         return LrSchedule(peak=self.peak_lr, floor=self.floor_lr,
-                          warmup_steps=self.warmup_steps, total_steps=self.schedule_steps)
+                          warmup_steps=self.warmup_steps, total_steps=self.schedule_steps,
+                          shape=self.schedule_shape, decay_frac=self.decay_frac,
+                          decay_shape=self.decay_shape, spread=self.lr_spread,
+                          spread_ratio=self.lr_spread_ratio, spread_block=self.lr_spread_block)
 
     def resolved(self) -> dict[str, Any]:
         d = dataclasses.asdict(self)
@@ -330,6 +448,13 @@ class TrainConfig:
         # something `total_steps` does not.
         if not self.schedule_total_steps:
             d.pop("schedule_total_steps", None)
+        if self.objective:
+            d["objective"] = {k: v for k, v in self.objective}
+        else:
+            d.pop("objective", None)
+        for k, default in _P17_TRAIN_DEFAULTS.items():
+            if d.get(k) == default:
+                d.pop(k, None)
         d["derived"] = {"effective_batch": self.effective_batch,
                         "steps_per_epoch": self.steps_per_epoch,
                         "total_steps": self.total_steps}
@@ -798,10 +923,15 @@ class Trainer:
 
         self.opt.zero_grad(set_to_none=True)
         acc = Accumulator()
+        sam = self.cfg.sam_rho > 0.0
+        taken: list[tuple[int, ...]] = []
+        gen = getattr(self.loss_fn, "generator", None)
+        gen_state = gen.get_state() if (sam and gen is not None) else None
         for _ in range(self.cfg.accum_steps):
             idx = self.stream.take(self.cfg.micro_batch)
             if not idx:
                 break                                   # epoch boundary: this step is a short one
+            taken.append(idx)
             ml = self._micro_loss(idx)
             ml.check()
             if not math.isfinite(float(ml.loss_sum.detach())):
@@ -828,9 +958,58 @@ class Trainer:
         if not math.isfinite(preclip):
             return self._abort(acc, epoch, lr, t_start, "non-finite gradient")
 
-        clip = clip_grads_(self._params, self.cfg.clip_norm, preclip=preclip)
+        if sam:
+            # `foret2021sam`: ascend to θ + ε̂ on the FULL step gradient, recompute the gradient
+            # there on the SAME micro-batches and the SAME corruptions (the objective's generator is
+            # rewound, so it ends where a plain step leaves it and bitwise resume holds), step from
+            # θ with that gradient. The logged loss is the first pass's (the loss AT θ).
+            from scmd.train.optim import sam_perturbation
+
+            eps = sam_perturbation(self._params, self.cfg.sam_rho, adaptive=self.cfg.sam_adaptive)
+            with torch.no_grad():
+                for p, e in zip(self._params, eps, strict=True):
+                    if e is not None:
+                        p.add_(e)
+            self.opt.zero_grad(set_to_none=True)
+            if gen is not None and gen_state is not None:
+                gen.set_state(gen_state)
+            acc2 = Accumulator()
+            ok = True
+            for idx in taken:
+                ml2 = self._micro_loss(idx)
+                if not math.isfinite(float(ml2.loss_sum.detach())):
+                    ok = False
+                    break
+                self._backward(ml2.loss_sum)
+                acc2.add(ml2, n_examples=len(idx))
+            with torch.no_grad():
+                for p, e in zip(self._params, eps, strict=True):
+                    if e is not None:
+                        p.sub_(e)
+            if not ok or acc2.denom <= 0:
+                return self._abort(acc, epoch, lr, t_start, "non-finite SAM loss")
+            if self.scaler is not None:
+                self.scaler.unscale_(self.opt)
+            inv2 = 1.0 / acc2.denom
+            with torch.no_grad():
+                for p in self._params:
+                    if p.grad is not None:
+                        p.grad.mul_(inv2)
+            sam_pre = grad_global_norm(self._params)
+            if not math.isfinite(sam_pre):
+                return self._abort(acc, epoch, lr, t_start, "non-finite SAM gradient")
+            # The LOGGED norms are the SAM pass's — the gradient actually stepped with — because the
+            # store checks `postclip == min(preclip, clip)` on one gradient, not across two.
+            clip = clip_grads_(self._params, self.cfg.clip_norm, preclip=sam_pre)
+        else:
+            clip = clip_grads_(self._params, self.cfg.clip_norm, preclip=preclip)
+        beta2_now = (self.cfg.cooldown_beta2 if self.cfg.cooldown_beta2 > 0.0
+                     and self.step >= self.schedule.decay_start
+                     and self.schedule.shape == "wsd" else None)
         for group in self.opt.param_groups:
             group["lr"] = lr
+            if beta2_now is not None and "betas" in group:
+                group["betas"] = (group["betas"][0], beta2_now)
         if self.scaler is not None:
             self.scaler.step(self.opt)
             self.scaler.update()

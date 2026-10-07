@@ -168,3 +168,19 @@ def test_the_input_shas_are_read_from_the_files_and_the_bank_alone_is_optional(t
     assert "hyp_bank_sha" not in corpus_input_shas(
         records=tmp_path / "records.jsonl", deps=tmp_path / "deps.jsonl",
         hyp_bank=tmp_path / "nope.jsonl")
+
+
+def test_the_repl_binary_digest_is_folded_only_when_a_host_pins_one():
+    """WR-128: `repl_commit` names a tree, not a binary — corpus_v5 was written by two binaries at
+    one commit. A pinned digest must move the id; an unpinned host must hash exactly what the
+    published ids hashed, or `6776fcb5c8fd4521` and `9831f3a0501bc66a` would move with this line."""
+    geom = ShardGeometry(vocab_size=V)
+    kw = dict(mathlib_rev="rev", repl_commit="repl", ambient_version=1, tokenizer_id_="tok",
+              build_config=build_config_of(geom))
+    plain = corpus_id(**kw)
+    assert corpus_id(repl_binary_sha256=None, **kw) == plain
+    assert corpus_id(repl_binary_sha256="", **kw) == plain
+    skel = corpus_id(repl_binary_sha256="c0e00824" + "0" * 56, **kw)
+    stock = corpus_id(repl_binary_sha256="559dfbb1" + "0" * 56, **kw)
+    assert plain != skel != stock and plain != stock
+    assert corpus_id(repl_binary_sha256=("C0E00824" + "0" * 56), **kw) == skel, "case-insensitive"

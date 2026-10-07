@@ -488,6 +488,7 @@ def _forward(model, batch):
 
 
 @pytest.mark.skipif(not flex_attention_available(), reason="torch has no flex_attention")
+@pytest.mark.needs_accelerator
 def test_flex_cross_attention_changes_no_value_the_model_computes(gates):
     """O-14 end to end, against the PRE-REGISTERED `[S9.thresholds].impl_equiv_rel_err_max`.
 
@@ -522,6 +523,7 @@ def test_flex_cross_attention_changes_no_value_the_model_computes(gates):
 
 
 @pytest.mark.skipif(not flex_attention_available(), reason="torch has no flex_attention")
+@pytest.mark.needs_accelerator
 def test_the_block_mask_is_built_ONCE_PER_ENCODE_and_shared_by_every_decoder_layer():
     """The one thing a port of this can get wrong without any test noticing.
 
@@ -576,6 +578,7 @@ def test_enabling_flex_moves_no_parameter_and_no_checkpoint_key():
 
 
 @pytest.mark.skipif(not flex_attention_available(), reason="torch has no flex_attention")
+@pytest.mark.needs_accelerator
 def test_a_short_proof_block_rebuilds_the_block_mask_rather_than_falling_back_to_dense(gates):
     """A `BlockMask` is keyed by QUERY length and `encode` builds the one for the full `Ly`.
 
@@ -636,6 +639,7 @@ def test_torch_compile_of_the_module_would_not_reach_the_training_path():
 
 
 @pytest.mark.cpu_int
+@pytest.mark.needs_accelerator
 def test_compile_model_really_compiles_and_moves_no_value_and_no_checkpoint_key(gates):
     """O-1, actually run rather than stubbed — the only test here that pays Inductor.
 

@@ -271,8 +271,17 @@ def main() -> int:
         row("sources.admitted_count", len(admitted), "—", "report-only",
             f"of {audit['audited']} audited, by `usable_proof_decls >= "
             f"{gate['source_usable_proof_decls_min']}`. {total_usable:,} usable proof declarations "
-            f"in all, {nonml_usable:,} of them outside mathlib — {100.0 * nonml_usable / (total_usable - nonml_usable):.1f}% "
-            "of mathlib's own count. Lexical declaration heads, not verified proofs: a FLOOR, since "
+            f"in all, {nonml_usable:,} of them outside mathlib"
+            # A COHORT NEED NOT CONTAIN MATHLIB, and this line assumed it did (2026-09-20). At the
+            # corpus_v5 pin `leanprover/lean4:v4.33.1` mathlib's own Reservoir entry is built at
+            # v4.33.0-rc2, so it is not in the cohort, `total_usable - nonml_usable` is 0 and the
+            # ratio raised ZeroDivisionError — crashing the admission pass over a cohort that is
+            # otherwise perfectly well formed. The comparison is a courtesy; its absence is not a
+            # reason to refuse to admit anything.
+            + (f" — {100.0 * nonml_usable / (total_usable - nonml_usable):.1f}% of mathlib's own "
+               "count" if total_usable > nonml_usable else " (this cohort carries no mathlib entry, "
+               "so there is no mathlib count to compare against)")
+            + ". Lexical declaration heads, not verified proofs: a FLOOR, since "
             "declarations produced by elaboration are invisible to it (the GAP-M2-001 blind spot)"),
         row("sources.rejected_count", len(rejected), int(gate["rejected_count_min"]), ">=",
             f"of {audit['audited']}. THE COUNT IS NOT THE CONTROL and this row is not evidence the "

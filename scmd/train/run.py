@@ -132,8 +132,15 @@ _SCHEMA: Final[dict[str, tuple[str, ...]]] = {
 #: a config that declares none of them resolves exactly as before. Every default here is inert by
 #: construction and `tests/unit/test_train_optional_schema.py` is what says so.
 _OPTIONAL: Final[dict[str, tuple[str, ...]]] = {
-    "optim": ("beta1", "beta2", "eps", "schedule_total_steps", "dropout_dec"),
+    "optim": ("beta1", "beta2", "eps", "schedule_total_steps", "dropout_dec",
+              # P17's schedule and optimiser arms (see `scmd.train.loop.TrainConfig`).
+              "schedule_shape", "decay_frac", "decay_shape", "cooldown_beta2", "optimizer",
+              "muon_momentum", "sam_rho", "sam_adaptive", "lr_spread", "lr_spread_ratio",
+              "lr_spread_block"),
     "data": ("k_choices",),
+    # P17: the pad / terminator / context-adaptive weighting knobs. Every default is the shipped
+    # `MdlmObjective` bit for bit (`tests/unit/test_objective_pad_eos.py`).
+    "objective": ("pad_weight", "pad_norm", "eos_terminator", "t_weight", "cart_p", "cart_prefix"),
 }
 
 #: Defaults for `_OPTIONAL`, and each one is the value the code already hardcoded.
@@ -148,7 +155,21 @@ _OPTIONAL: Final[dict[str, tuple[str, ...]]] = {
 _OPTIONAL_DEFAULTS: Final[dict[str, Any]] = {
     "beta1": 0.9, "beta2": 0.95, "eps": 1e-8, "schedule_total_steps": 0,
     "dropout_dec": 0.0, "k_choices": "",
+    "pad_weight": 1.0, "pad_norm": "base", "eos_terminator": False, "t_weight": "inv_t",
+    "cart_p": 0.0, "cart_prefix": True,
+    "schedule_shape": "cosine", "decay_frac": 0.0, "decay_shape": "linear", "cooldown_beta2": 0.0,
+    "optimizer": "adamw", "muon_momentum": 0.95, "sam_rho": 0.0, "sam_adaptive": False,
+    "lr_spread": "none", "lr_spread_ratio": 1.0, "lr_spread_block": 0,
 }
+
+#: P17's `[optim]` arm keys, in the order `RunSpec` and `TrainConfig` carry them.
+OPTIM_ARM_KNOBS: Final[tuple[str, ...]] = ("schedule_shape", "decay_frac", "decay_shape",
+                                           "cooldown_beta2", "optimizer", "muon_momentum",
+                                           "sam_rho", "sam_adaptive", "lr_spread",
+                                           "lr_spread_ratio", "lr_spread_block")
+
+#: The P17 objective knobs, in the order `RunSpec`, `MATCHED_FIELDS` and `TrainConfig` read them.
+OBJECTIVE_KNOBS: Final[tuple[str, ...]] = _OPTIONAL["objective"]
 
 #: Tables a config may declare and `base.toml` deliberately does NOT.
 #:
@@ -200,6 +221,8 @@ MATCHED_FIELDS: Final[tuple[str, ...]] = (
     # S30: an objective knob is exactly the thing a matched pair must not differ in silently —
     # the ptraux probe is a different OBJECTIVE wearing the same architecture.
     "ptr_aux_weight",
+    # P17: the same reasoning, and equal at their defaults, so every existing pair still diffs {}.
+    "pad_weight", "pad_norm", "eos_terminator", "t_weight", "cart_p", "cart_prefix",
 )
 
 
@@ -393,6 +416,28 @@ class RunSpec:
     #: held-out view and every evaluation tool keep the headline distribution, so an arm trained on
     #: few slots is scored on the same slates as its control unless an eval asks for fixed K.
     k_choices: str = ""
+    #: `_OPTIONAL`, in `[objective]` — P17. See `scmd.model.objective.T_WEIGHTS` / `PAD_NORMS`.
+    #: `pad_weight` multiplies the `<pad>` tail's loss; `pad_norm` says whether the denominator
+    #: follows it; `eos_terminator` writes `<eos>` at each proof's end; `t_weight` is `inv_t`
+    #: (§6), `flat`, or `cart` (`ye2025dream` Eq. 5, with `cart_p` and a virtual clean prefix).
+    pad_weight: float = 1.0
+    pad_norm: str = "base"
+    eos_terminator: bool = False
+    t_weight: str = "inv_t"
+    cart_p: float = 0.0
+    cart_prefix: bool = True
+    #: `_OPTIONAL`, in `[optim]` — P17's schedule / optimiser arms. Inert at their defaults.
+    schedule_shape: str = "cosine"
+    decay_frac: float = 0.0
+    decay_shape: str = "linear"
+    cooldown_beta2: float = 0.0
+    optimizer: str = "adamw"
+    muon_momentum: float = 0.95
+    sam_rho: float = 0.0
+    sam_adaptive: bool = False
+    lr_spread: str = "none"
+    lr_spread_ratio: float = 1.0
+    lr_spread_block: int = 0
 
     #: `_OPTIONAL_TABLES`. The in-loop held-out schedule. Absent `[eval]` -> `EvalSpec()` ->
     #: `enabled = False`, which is every config in the tree today and is why this lands inert.
@@ -439,10 +484,20 @@ class RunSpec:
             schedule_total_steps=int(
                 opt.get("schedule_total_steps", _OPTIONAL_DEFAULTS["schedule_total_steps"])),
             dropout_dec=float(opt.get("dropout_dec", _OPTIONAL_DEFAULTS["dropout_dec"])),
+            **{k: type(_OPTIONAL_DEFAULTS[k])(opt.get(k, _OPTIONAL_DEFAULTS[k]))
+               for k in OPTIM_ARM_KNOBS},
             k_choices=str(dat.get("k_choices", _OPTIONAL_DEFAULTS["k_choices"])),
             eval_spec=EvalSpec.from_mapping(cfg.get("eval")),
             p_tac=float(cfg["objective"]["p_tac"]),
             ptr_aux_weight=float(cfg["objective"]["ptr_aux_weight"]),
+            pad_weight=float(cfg["objective"].get("pad_weight", _OPTIONAL_DEFAULTS["pad_weight"])),
+            pad_norm=str(cfg["objective"].get("pad_norm", _OPTIONAL_DEFAULTS["pad_norm"])),
+            eos_terminator=bool(cfg["objective"].get("eos_terminator",
+                                                     _OPTIONAL_DEFAULTS["eos_terminator"])),
+            t_weight=str(cfg["objective"].get("t_weight", _OPTIONAL_DEFAULTS["t_weight"])),
+            cart_p=float(cfg["objective"].get("cart_p", _OPTIONAL_DEFAULTS["cart_p"])),
+            cart_prefix=bool(cfg["objective"].get("cart_prefix",
+                                                  _OPTIONAL_DEFAULTS["cart_prefix"])),
             autocast=str(cfg["precision"]["autocast"]),
             compile_model=bool(cfg["perf"]["compile_model"]),
             flex_cross_attention=bool(cfg["perf"]["flex_cross_attention"]),
@@ -492,6 +547,8 @@ class RunSpec:
             raise RunError(f"objective.p_tac must be in [0, 1], got {self.p_tac}")
         if self.ptr_aux_weight < 0.0:
             raise RunError(f"objective.ptr_aux_weight must be >= 0, got {self.ptr_aux_weight}")
+        self.check_objective_knobs()
+        self.check_optim_arm_knobs()
         if self.flex_cross_attention and not self.compile_model:
             raise RunError(
                 "perf.flex_cross_attention = true needs perf.compile_model = true. FlexAttention "
@@ -508,6 +565,55 @@ class RunSpec:
                 f"({self.total_steps} steps), so the cosine never runs and the floor is never "
                 "reached")
         self.check_gate(self.gate)
+
+    def objective_knobs(self) -> dict[str, Any]:
+        """The P17 knobs that are OFF their default — `{}` for every config shipped before P17."""
+        return {k: getattr(self, k) for k in OBJECTIVE_KNOBS
+                if getattr(self, k) != _OPTIONAL_DEFAULTS[k]}
+
+    def check_objective_knobs(self) -> None:
+        from scmd.model.objective import PAD_NORMS, T_WEIGHTS
+
+        if not self.pad_weight > 0.0:
+            raise RunError(f"objective.pad_weight must be > 0, got {self.pad_weight}: length is "
+                           "expressed only by the <pad> tail, and zero pad loss cannot place it")
+        if self.pad_norm not in PAD_NORMS:
+            raise RunError(f"objective.pad_norm {self.pad_norm!r} must be one of {PAD_NORMS}")
+        if self.t_weight not in T_WEIGHTS:
+            raise RunError(f"objective.t_weight {self.t_weight!r} must be one of {T_WEIGHTS}")
+        if (self.t_weight == "cart") != (0.0 < self.cart_p < 1.0):
+            raise RunError(f"objective.cart_p = {self.cart_p} with t_weight = {self.t_weight!r}: "
+                           "cart needs cart_p in (0, 1), and any other weighting needs 0")
+        knobs = self.objective_knobs()
+        if self.arm == "ar" and knobs:
+            raise RunError(f"objective knobs {sorted(knobs)} are set on the AR arm, which has no "
+                           "analogue for them (ArObjective scores every position at weight 1); a "
+                           "matched pair must change the diffusion arm's objective and say so")
+
+    def check_optim_arm_knobs(self) -> None:
+        from scmd.train.optim import OPTIMIZERS
+
+        if self.schedule_shape not in ("cosine", "wsd"):
+            raise RunError(f"optim.schedule_shape {self.schedule_shape!r} must be cosine or wsd")
+        if self.decay_shape not in ("linear", "sqrt", "cosine"):
+            raise RunError(f"optim.decay_shape {self.decay_shape!r} must be linear/sqrt/cosine")
+        if (self.schedule_shape == "wsd") != (0.0 < self.decay_frac <= 1.0):
+            raise RunError(f"optim.decay_frac = {self.decay_frac} with schedule_shape = "
+                           f"{self.schedule_shape!r}: wsd needs (0, 1], cosine needs 0")
+        if self.cooldown_beta2 and not (self.schedule_shape == "wsd" and 0.0 < self.cooldown_beta2 < 1.0):
+            raise RunError("optim.cooldown_beta2 needs schedule_shape = wsd and a value in (0, 1)")
+        if self.optimizer not in OPTIMIZERS:
+            raise RunError(f"optim.optimizer {self.optimizer!r} must be one of {OPTIMIZERS}")
+        if not 0.0 <= self.sam_rho < 1.0:
+            raise RunError(f"optim.sam_rho must be in [0, 1), got {self.sam_rho}")
+        if self.sam_adaptive and self.sam_rho == 0.0:
+            raise RunError("optim.sam_adaptive is set but sam_rho is 0: a knob that does nothing")
+        if self.lr_spread not in ("none", "loguniform", "cycle"):
+            raise RunError(f"optim.lr_spread {self.lr_spread!r} must be none/loguniform/cycle")
+        if self.lr_spread != "none" and not 0.0 < self.lr_spread_ratio < 1.0:
+            raise RunError("optim.lr_spread needs lr_spread_ratio in (0, 1)")
+        if (self.lr_spread == "cycle") != (self.lr_spread_block > 0):
+            raise RunError("optim.lr_spread_block must be > 0 exactly when lr_spread = cycle")
 
     def check_gate(self, gate: bool) -> None:
         """The R4-grade refusals, as a function of the EFFECTIVE gate flag.
@@ -603,7 +709,8 @@ class RunSpec:
             betas=(self.beta1, self.beta2), eps=self.eps,
             schedule_total_steps=self.schedule_total_steps,
             tokens_per_example=tokens_per_example, corpus_id=corpus_id, arm=self.arm,
-            tier=self.tier)
+            tier=self.tier, objective=tuple(sorted(self.objective_knobs().items())),
+            **{k: getattr(self, k) for k in OPTIM_ARM_KNOBS})
 
     def as_dict(self) -> dict[str, Any]:
         d = {k: v for k, v in dataclasses.asdict(self).items() if k != "resolved"}
@@ -1869,7 +1976,10 @@ def _objective_for(spec: RunSpec) -> Any:
     if spec.arm == "ar":
         return ArObjective()
     return MdlmObjective(p_tac=spec.p_tac, seed=spec.seed,
-                         ptr_aux_weight=spec.ptr_aux_weight)
+                         ptr_aux_weight=spec.ptr_aux_weight, pad_weight=spec.pad_weight,
+                         pad_norm=spec.pad_norm, eos_terminator=spec.eos_terminator,
+                         t_weight=spec.t_weight, cart_p=spec.cart_p,
+                         cart_prefix=spec.cart_prefix)
 
 
 # ══ `[S12]`'s three declared measurements ════════════════════════════════════════════════════════

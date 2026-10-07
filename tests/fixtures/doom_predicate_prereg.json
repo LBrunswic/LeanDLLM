@@ -1,0 +1,213 @@
+{
+ "_amendment_1_2026_09_22": {
+  "amended_at_commit": "0acaa4d29515b8bf041f1b18d552e8b9163fa801",
+  "cost_of_the_amendment": "Unmeasured and expected to be large. Family A now needs a fully-resolved enclosing tactic, and the measured `mean_prefix_frac_of_source` is 0.369 at baseline \u2014 most frames will produce no sound label at all. That is the honest yield of the instrument and it is better read as such than recovered by a rule that labels gold proofs doomed.",
+  "how_it_was_found": "By the control this file pre-registered, run on GOLD proofs \u2014 where a verifying completion exists BY CONSTRUCTION, so any `doomed` is a false positive. `tests/integration/test_int_lean_partial.py::test_no_frame_of_a_GOLD_proof_is_ever_labelled_doomed` failed on its FIRST real run: 6 of 36 frames over 12 mathlib targets.",
+  "stop_rule_unchanged": true,
+  "the_objection_to_amending_after_seeing_data": "A rule amended once its own data exists can be suspected of having been amended BECAUSE of that data, and this one was. Against the objection: the amendment STRICTENS the rule and labels strictly fewer rows; the control that refuted it was designed and committed BEFORE any frame had been checked, and its stop rule was stated in advance; no campaign row had been written, so nothing was re-scored; and the defect is describable without reference to which rows it frees \u2014 it is a fact about where Lean puts an error position, exhibited on gold proofs whose completions verify. What cannot be claimed is that the flaw would have been noticed without the control.",
+  "the_six_false_positives": [
+   "Submonoid.exists_finsupp_of_mem_closure_range seed=0: elab, error at 17, prefix_end 26, prefix 'by\\n  classical\\n  induction' \u2014 the `using` clause runs into the hole.",
+   "Submonoid.exists_finsupp_of_mem_closure_range seed=1: elab, error at 36, prefix_end 43.",
+   "CochainComplex.mappingCocone.inl_v_fst_f seed=1: parse, error at 11, prefix_end 13, prefix 'by\\n  simp [in' \u2014 the bracket list closes AFTER the hole.",
+   "CochainComplex.mappingCocone.inl_v_snd_v seed=1: parse, error at 5, prefix 'by\\n  obtain rfl' \u2014 `obtain`'s pattern continues into the hole.",
+   "CochainComplex.mappingCocone.inr_v_fst_f seed=1: parse, error at 11, prefix 'by\\n  simp [in'.",
+   "CochainComplex.mappingCocone.inr_v_snd_v seed=1: parse, error at 11, prefix 'by\\n  simp [in'."
+  ],
+  "what_changed": [
+   "Family B (parse error strictly left of the first hole) is WITHDRAWN. Not narrowed \u2014 removed. There is no parse branch in `classify` at all.",
+   "Family A's boundary is no longer 'the error is left of `prefix_end`'. It is now 'the first error lies inside a TACTIC SPAN whose own end is left of `prefix_end`' \u2014 `scmd.lean.partial.enclosing_resolved_tactic`."
+  ],
+  "why": "Both limbs rested on an assumption that is false: that a Lean error's REPORTED POSITION bounds the text responsible for it. Lean reports an error at the START of the construct that failed, and that construct can extend into or past the hole. The general statement is that A PREFIX OF A VALID LEAN PROOF IS USUALLY NOT ITSELF A VALID LEAN PROOF, so neither syntax nor elaboration is monotone under extension in the way the original rule needed.",
+  "why_no_repaired_parse_family": "A parse failure produces no tactic spans at all, so there is nothing to localise it against. The information is not merely hard to extract \u2014 the reply does not contain it.",
+  "why_the_replacement_is_sound": "If a tactic's whole text is resolved then its text is identical in every completion, and every tactic before it is also resolved, so the goal state it runs on is fixed by the prefix. An error inside such a tactic is therefore a property of the completion set rather than of this rendering. Nesting is harmless: ANY enclosing span that is fully resolved carries the argument."
+ },
+ "_amendment_2_2026_09_22": {
+  "amended_at_commit": "0acaa4d29515b8bf041f1b18d552e8b9163fa801",
+  "how_it_was_found": "`tools/measure/partial_label_yield.py` over 160 gold frames from 40 plain `:=` tactic theorems. Family C \u2014 the one needing no Lean at all, and the one amendment 1 left standing \u2014 fired on 4 of them, a 2.5% false-positive rate. Every gold frame has a verifying completion, so all four are false.",
+  "stop_rule_unchanged": true,
+  "the_four_false_positives": [
+   "Submonoid.mem_closure_range_iff_of_fintype seed=3 inadmissible-prefix err=23 prefix_end=16 spans=[(5, 79)] prefix='by\\n  rw [Finsupp'",
+   "CochainComplex.mappingCocone.inl_v_fst_f seed=3 inadmissible-prefix err=168 prefix_end=28 spans=[(5, 168)] prefix='by\\n  simp [inl, fst, Cochain'",
+   "CategoryTheory.Limits.IsInitial.strict_hom_ext seed=1 inadmissible-prefix err=120 prefix_end=63 spans=[(5, 27), (30, 52), (55, 120)] prefix=' hI.isIso_to f\\n  haveI := hI.isIso_to g\\n  exact eq'",
+   "Matrix.mul\u1d63_eq seed=3 inadmissible-prefix err=40 prefix_end=29 spans=[(5, 40)] prefix='by\\n  simp [mul\u1d63, Matrix.trans'"
+  ],
+  "the_general_lesson_both_amendments_share": "A PREFIX OF A VALID LEAN PROOF IS NOT A VALID LEAN PROOF, and a prefix of an identifier is a different identifier. Amendment 1 is that statement about syntax and elaboration; amendment 2 is the same statement about names. Anything added to this predicate later should be checked against it first.",
+  "the_objection_to_amending_after_seeing_data": "Same objection as amendment 1 and the same answer: the change strictens the rule, it was found by a control designed before any frame was checked, no campaign row had been written, and the defect is stated without reference to which rows it frees. The measurement that found it is committed beside this file.",
+  "what_changed": "`PartialRender.prefix_end` is backed off over a trailing identifier FRAGMENT \u2014 `scmd.tok.render.completion_safe_end`. Applied in the RENDERER, so every family inherits it rather than each patching itself.",
+  "what_they_have_in_common": "Every prefix ends mid-identifier: `Finsupp`, `Cochain`, `eq`, `Matrix.trans` are truncations of longer names.",
+  "why": "A hole begins exactly where the model's committed text stops, and that is NOT a token boundary. The masked run can continue the identifier the prefix ends in, so the prefix's final non-whitespace run is a FRAGMENT of a name rather than a name \u2014 and a fragment is a different identifier, which can resolve to a premise outside BASE while the complete name is inside it.",
+  "why_it_cannot_make_anything_unsound": "It can only SHORTEN the prefix, and a shorter prefix is still a prefix of every completion. It costs coverage and buys nothing back."
+ },
+ "_amendment_3_2026_09_22": {
+  "DIRECTION": "WIDENING. Amendments 1 and 2 strictened the rule; this one relaxes it, which is the direction that needs the most justification and a re-run control.",
+  "amended_at_commit": "0acaa4d29515b8bf041f1b18d552e8b9163fa801",
+  "control_rerun_after_this_amendment": "see `preconditions_measured_before_the_campaign.yield_after_amendments`",
+  "stop_rule_unchanged": true,
+  "the_combinator_hazard_closed_in_the_same_change": "The span test used `any`. The REPL reports containers as well as children, and a container can RECOVER from its child's failure: inside `first | rfl | <HOLE>` the `rfl` span ends early and fails while the `first` span reaches into the hole and may succeed once filled. `any` would call that doom. Every enclosing span must now end before the hole.",
+  "what_changed": [
+   "Family A no longer requires `n_sorries_reported >= 1`.",
+   "`error_kind` returns `parse` when NOTHING ELABORATED (no tactic spans AND no holes), not when no hole was reported.",
+   "`enclosing_resolved_tactic` now requires EVERY enclosing span to end before the hole, not some \u2014 which is a STRICTENING shipped in the same change."
+  ],
+  "what_it_was_refusing": "`by\\n  rfl\\n  <HOLE>` on a goal `rfl` cannot close: Lean reports the error at `rfl` with a span (5,8) that ends before the hole, and reports ZERO holes \u2014 because the failing tactic ABORTS the block before the `sorry` is reached. A fully-committed tactic that definitively failed is the strongest doom signal available, and the conjunct classed it as a parse failure.",
+  "why_the_conjunct_went": "It was pre-registered to exclude parse-recovery artifacts, and amendment 1's span requirement already excludes them strictly better: a parse failure produces no tactic spans, so `enclosing_resolved_tactic is not None` subsumes it. The conjunct was redundant against amendment 1 and, kept, it REFUSED the clearest evidence the instrument can produce.",
+  "why_widening_is_defensible_here": "The removed conjunct is shown redundant by a mechanism, not by its effect on a number; the widening was found by the POSITIVE control (`test_family_A_STILL_FIRES_on_real_lean`), which exists precisely because a predicate that never fires passes the negative control trivially; and the falsification control was RE-RUN at the pre-registered n after the change rather than being inherited from before it."
+ },
+ "_doc": "THE DOOM PREDICATE, pre-registered. Written BEFORE `verify_partial` exists and before any partial state has been shown to Lean, so that what counts as evidence is fixed independently of what the evidence turns out to say.",
+ "code_state_when_written": {
+  "does_not_exist": [
+   "verify_partial",
+   "the structured-error half of scmd.lean.verify.Verdict",
+   "tools/measure/partial_verify.py",
+   "any partial-state label"
+  ],
+  "exists": [
+   "scmd.tok.render.render_partial",
+   "scmd.tok.codec.LayoutCodec.decode_with_map",
+   "tools/measure/partial_render_audit.py"
+  ]
+ },
+ "error_kind_is_structural_never_prose": {
+  "discriminator": "parse: n_sorries_reported == 0 despite n_holes >= 1, with a near-empty `tactics` array. elaboration: sorries and tactics both present.",
+  "rule": "`error_kind` is derived from position and the reply's SHAPE. Lean's message text changes between toolchains, so matching on it would silently re-classify every row the next time the pin moves."
+ },
+ "explicitly_not_claimed": {
+  "Verdict_status": "UNUSABLE as a partial-state label. `scmd/lean/verify.py`'s status ladder puts `n_sorries` above `correct`, so a partial state that BOTH errors and holds holes reports status='sorry' and hides the error.",
+  "a_clean_elaboration_is_not_an_ALIVE_label": "The tail is still masked and may resolve to content that breaks the proof. `doomed = false` on a clean partial check means 'not shown doomed', never 'will complete'.",
+  "any_error_at_or_right_of_the_first_hole": "Recorded with `feedback_valid = false`. The mechanism is worse than 'the goal state changes': in tactic mode a `sorry` CLOSES the current goal, so every tactic after it runs on the NEXT goal. A sorry-substituted block is not a weakened completion \u2014 it is a structurally different tactic script.",
+  "n_sorries_reported_lt_n_holes": "Either the block failed to parse, or a hole was a type-less term sorry that the REPL drops. Routed to the truncation fallback, not labelled."
+ },
+ "falsification": {
+  "n_min": 200,
+  "run_before": "any label is written to the database",
+  "stop_rule": "One verified completion from a doomed state STOPS the campaign. The predicate is a sufficient condition or it is nothing; a 'mostly sound' label pollutes every downstream number and cannot be subtracted back out afterwards.",
+  "the_control": "Draw N states labelled `doomed AND feedback_valid` and attempt completion from them. A single completion that VERIFIES refutes the family it came from."
+ },
+ "preconditions_measured_before_the_campaign": {
+  "artifact": "/data/scmd/data/ceiling_v1/partial-render-audit.json",
+  "measured": {
+   "C1_quota_over_eligible": {
+    "draws": 1600,
+    "frac_frames_with_a_layout_hole": 0.640881,
+    "frac_holes_containing_a_layout_token": 0.289142,
+    "frac_trailing_hole": 1.0,
+    "frames_per_draw": 14.325,
+    "holes_per_frame": 2.6223,
+    "mean_prefix_frac_of_source": 0.461008,
+    "refused_empty": 0,
+    "refused_pointer": 0,
+    "rendered": 22920
+   },
+   "E2_seq_prefix_20": {
+    "draws": 1600,
+    "frac_frames_with_a_layout_hole": 0.642387,
+    "frac_holes_containing_a_layout_token": 0.299705,
+    "frac_trailing_hole": 1.0,
+    "frames_per_draw": 14.3294,
+    "holes_per_frame": 2.4362,
+    "mean_prefix_frac_of_source": 0.498574,
+    "refused_empty": 0,
+    "refused_pointer": 0,
+    "rendered": 22927
+   },
+   "E4_seq_prefix_pos_20": {
+    "draws": 1600,
+    "frac_frames_with_a_layout_hole": 0.625266,
+    "frac_holes_containing_a_layout_token": 0.319328,
+    "frac_trailing_hole": 1.0,
+    "frames_per_draw": 13.5312,
+    "holes_per_frame": 2.1964,
+    "mean_prefix_frac_of_source": 0.547944,
+    "refused_empty": 0,
+    "refused_pointer": 0,
+    "rendered": 21650
+   },
+   "baseline": {
+    "draws": 1600,
+    "frac_frames_with_a_layout_hole": 0.670679,
+    "frac_holes_containing_a_layout_token": 0.254142,
+    "frac_trailing_hole": 1.0,
+    "frames_per_draw": 2.5962,
+    "holes_per_frame": 4.9398,
+    "mean_prefix_frac_of_source": 0.369372,
+    "refused_empty": 0,
+    "refused_pointer": 0,
+    "rendered": 4154
+   }
+  },
+  "note_on_the_run": "s29-main150m is POINTER-BLIND (GAP-RUNS-016) and that does not matter here: both quantities are properties of the RENDERER and the trajectory geometry, and neither reads a premise's spelling or a pointer's correctness.",
+  "readings": {
+   "frac_holes_containing_a_layout_token": "baseline 0.2541; C1 0.2891; E2 0.2997; E4 0.3193. One hole in four to one in three swallowed a newline marker, so its substitution JOINS TWO LINES and any indentation error that follows is the renderer's artifact. It cannot produce a false `doomed` \u2014 the predicate refuses everything at or right of the first hole \u2014 so what this bounds is how much of a frame is advisory rather than claimable.",
+   "frac_trailing_hole": "1.0 on every variant, and it is correct rather than suspicious: at any step before the last, the unresolved pad tail is genuinely undecided, so the frame ends in a hole. It means every partial render ends `sorry`, which in tactic mode reads as 'this goal is unproved' \u2014 exactly what a partial state is.",
+   "frames_per_draw": "baseline 2.5962; C1 14.325; E2 14.3294; E4 13.5312. Reproduced here through the renderer, independently of the analysis that first reported 2.60/14.32/14.33/13.53. CONSEQUENCE: a 1M-state budget under the SHIPPED sampler needs ~385,000 draws, so it must be bought with more TARGETS (~6,000) and not more steps.",
+   "mean_prefix_frac_of_source": "baseline 0.3694; C1 0.4610; E2 0.4986; E4 0.5479. The share of each rendered frame that can carry a sound label. This is the honest ceiling on the instrument."
+  },
+  "source": "tools/measure/partial_render_audit.py over /data/scmd/data/ceiling_v1/entropy-s29.jsonl",
+  "trajectories": "6400 draws, 200 targets, 4 sampler variants, s29-main150m @ step 264400",
+  "yield_after_amendments": {
+   "artifact": "/data/scmd/data/ceiling_v1/partial-label-yield.json",
+   "doom_reason": {
+    "none": 300
+   },
+   "error_kind": {
+    "elab": 252,
+    "none": 4,
+    "parse": 44
+   },
+   "false_positive_rate": 0.0,
+   "population": "300 frames over 60 plain `:=` tactic theorems from the gold fixture",
+   "reading": "FALSE-POSITIVE RATE 0.0 over 300 gold frames, against the pre-registered n_min of 200 \u2014 the falsification control is clear, RE-RUN after amendment 3 rather than inherited from before it. Two coverage numbers bound the instrument honestly: `no_tactic_spans` 47/300 (0.157) is the share of frames Lean could not get into at all, and `holes_reported` 163/300 (0.543) is the share where the elaborator reached the holes. Amendment 3's effect is visible in `error_kind`: `parse` fell 137 -> 44 and `elab` rose 159 -> 252 over the identical population, i.e. 93 frames that a failing tactic had aborted were being mis-read as parse failures.",
+   "shape": {
+    "has_tactic_spans": 253,
+    "holes_reported": 163,
+    "no_holes_reported": 137,
+    "no_tactic_spans": 47
+   },
+   "source": "tools/measure/partial_label_yield.py --targets 60 --frames 5 --plain-theorems-only",
+   "what_this_does_NOT_measure": "The fire rate on MODEL frames. Every frame here is gold, so 0 doomed is the correct answer and carries no information about yield in a campaign. That `enclosing_resolved_tactic` can fire at all is established separately, by the POSITIVE control `test_int_lean_partial.py::test_family_A_STILL_FIRES_on_real_lean` \u2014 which exists because a predicate that never fires passes the negative control trivially."
+  }
+ },
+ "sound_families": {
+  "A_elab_error_left_of_the_first_hole": {
+   "AMENDED": "Amendment 1, 2026-09-22. The boundary is now an enclosing RESOLVED TACTIC SPAN, not the error position. Refuted as originally written by the control on gold proofs.",
+   "argument": "Tactic elaboration is left-to-right. A tactic at a position before the first hole runs on a goal state determined entirely by the prefix, and no tactic inside a later hole can retroactively change it.",
+   "predicate": "first_error_char < prefix_end AND n_sorries_reported >= 1 AND the proof is in TACTIC mode",
+   "why_n_sorries_at_least_1": "It rules out the case where the block failed to PARSE and the reported elaboration error is a recovery artifact. A parse failure never reaches the holes, so it reports no sorries.",
+   "why_term_mode_is_excluded": "Term elaboration is bidirectional. `f x sorry` can report 'don't know how to synthesize implicit argument' AT `x`, because the hole's metavariable left the unifier under-determined \u2014 an error caused BY the hole and left of it. That would be a false doom. The exclusion is nearly free: holes sit in tactic blocks in the overwhelming majority of frames."
+  },
+  "B_parse_error_left_of_the_first_hole": {
+   "WITHDRAWN": "Amendment 1, 2026-09-22. Refuted by the control on gold proofs \u2014 see `_amendment_1_2026_09_22`.",
+   "argument": "The parser is deterministic and consumed only the prefix, which is identical in every completion. It also cannot have been poisoned by the hole substitution, since it never reached the hole.",
+   "predicate": "first_error_char < prefix_end AND error_kind == 'parse'",
+   "sound_in_term_mode_too": true
+  },
+  "C_inadmissible_prefix": {
+   "AMENDED": "Amendment 2, 2026-09-22. Reads a COMPLETION-SAFE prefix. As originally written it fired on 2.5% of gold frames, every one a truncated identifier.",
+   "argument": "A library name written in a resolved position is written in every completion, and `verified = admissible AND correct AND axioms_ok`. Running the check on `prefix` rather than on `source` closes both known leaks \u2014 a masked `--` or `/-` commenting the citation out, and `foo` becoming `x.foo` \u2014 because by construction no hole exists left of the prefix.",
+   "costs_no_repl": true,
+   "note": "Ship this one first: it is `scmd/lean/verify.py`'s existing stage-1 admissibility with one argument changed, it costs microseconds, and every row it decides is a free sound label.",
+   "predicate": "admissibility(prefix, target, base, universe).admissible is False"
+  }
+ },
+ "the_object": {
+  "decidable": false,
+  "doomed_means": "for all y' in C(frame): not verify(render_proof(y')).verified",
+  "what_is_claimed_instead": "A SUFFICIENT condition, deliberately conservative. `feedback_valid` marks the rows where a claim is made at all; `doomed` is only ever asserted on those. A row with `feedback_valid = false` is kept and is informative, but carries no claim.",
+  "why_soundness_is_possible_at_all": "The reverse process is ABSORBING: `take subset-of masked`, so a resolved position is never rewritten. Every completion of a frame therefore agrees with it on every resolved position, and the completion set is C(frame) = { y' : y'[i] = y[i] at every resolved i }. Without that property no statement about a partial state could bound its completions and this whole instrument would be a heuristic."
+ },
+ "the_prefix_lemma": {
+  "claim": "`render_partial(frame).prefix` is a prefix of `render_proof(y')` for every y' in C(frame).",
+  "correction_it_already_forced": "The first implementation returned `source[:first_hole_char]` and the test failed on its first run: a hole must be its own whitespace-delimited word, so the renderer INJECTS a separator space in front of it, and that space is in no completion. `by sorry` gave the prefix 'by ' where every completion reads 'by\\n  constructor'. `prefix_end` now stops before the injected character. This is recorded because it is the exact class of defect the lemma exists to catch, and it was caught by the lemma rather than by review.",
+  "status": "TESTED, not assumed",
+  "test": "tests/unit/test_tok_render_partial.py::test_the_prefix_survives_ARBITRARY_completions_not_just_the_gold_one \u2014 5 real proofs x 120 random masks, holes filled with random vocabulary ids, pointers, <pad> (a hole resolving to NOTHING) and <eos>.",
+  "why_it_is_load_bearing": "Every sound family below is an argument about the prefix. If the lemma is false, each one collapses to a statement about one rendering rather than about the completion set."
+ },
+ "what_would_make_this_unreadable": [
+  "The prefix lemma failing on real trajectories rather than the synthetic proofs it is tested on.",
+  "A verified completion from a doomed state (see `falsification`).",
+  "`verifier_sha` not recorded per row: a change to verify.py silently invalidates old labels.",
+  "Pooling labels rendered with a different hole text. `render_partial` refuses a second one."
+ ],
+ "written_at_commit": "6fa570ae4adf631326e056b250f9bbacc77d5cb9",
+ "written_on": "2026-09-22"
+}

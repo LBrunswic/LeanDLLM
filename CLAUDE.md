@@ -127,7 +127,19 @@ first six editions of `WORK_REVIEW.md` audited against, so rewriting it would in
 findings; where the two disagree, **`plan/` is current** and the divergence is recorded rather than
 silently resolved.
 
-**`WORK_REVIEW.md` audits the built work against that plan.** **Seventeenth edition, 2026-08-22 11:05
+**`WORK_REVIEW.md` audits the built work against that plan.** **Eighteenth edition, 2026-09-19 23:20
+UTC**, at `e05f9b7` on `corpus/v5-build` — **scoped to P16 / corpus_v5 (S40–S42)** and re-running
+none of the seventeenth edition's findings. Standing **133 findings · 88 closed · 45 open** (WR-126/127/129/130 closed 2026-09-20; **WR-131**
+MAJOR filed from the first full corpus_v5 build — 328 frozen eval names trainable, 215 absent — with
+its repair `build --hold-out-names` unapplied; WR-132 MINOR, near_dup 0.238 with no freeze rule), nothing
+BLOCKER. Four new: **WR-126** (S40 measured green on 2026-09-11, never emitted), **WR-127** (the P16
+plan cell still says no gate block exists), **WR-128** (MAJOR — `records.jsonl` is an append log with
+8,095 superseded lines, two REPL binaries and no provenance marker; `node1-v5.toml` pins the stock
+binary while v6 ran the skeleton; the 13 record-only modules are the 217–261 KB flagships including
+`S_FLT_fermatLastTheorem`), **WR-129** (MAJOR — four eval entry points pass no `sources`, so no FLT
+gold control can run). Everything the S42 commit counts re-derives to the unit from the artifact,
+the skeleton equivalence re-tallies 39/2/0, spans reproduce the original sources 4,979/4,979, and
+the `.ilean` census is exact. **The seventeenth edition's paragraph follows.** **Seventeenth edition, 2026-08-22 11:05
 UTC**, at `3ac2bd3` — the 45 commits since the sixteenth edition's audit point: the **corpus_v3
 FREEZE** (257,349 examples at ×1.3345, all 13 required rows pass), the S27/S29/S18 emission batch,
 the S26 signature instruments, the **WL-channel campaign** pre-registered as `[S30]`/`[S31]`, and the
@@ -989,6 +1001,35 @@ property of the tier, not of where you happen to be sitting:
   `config/hosts/<hostname>.toml`. An unknown host is a hard error, deliberately, because a fallback
   would silently point at the wrong mathlib. Run `make doctor` first when anything looks wrong.
 
+### Rented compute — GCP
+
+**`doc/gcloud-ops.md` is the companion; read "The GPU blocker" before planning anything GPU-shaped.**
+Set up 2026-09-12 on a ~300-unit research credit (project `scmd-leandllm-2609`, billed in **GBP**).
+`make cloud-doctor` is the first command; `python -m scmd.cloud.cli` is the whole surface.
+
+**There is no GPU on that account and no code change produces one.** `GPUS_ALL_REGIONS = 0` and
+`PREEMPTIBLE_CPUS = 0` — the free-trial posture — so no GPU attaches in any region and Spot is
+unavailable. The per-region `NVIDIA_L4_GPUS = 1` reads like "you have one L4" and is **not** the
+binding limit; debugging a GPU creation failure against that number will not find the cause. Two
+increase requests are pending, and the unblock is a **billing-account upgrade**, which is a human
+action in the Console. The `l4`/`a100` profiles are committed with `usable_now = false`.
+
+**What is usable is the right half anyway.** Lean/REPL work is CPU-bound and is exactly what
+competes with a GPU run for node1, so `lean8` (~0.54/h, ~550 h of credit) buys node1's card back at
+**no comparability cost** — a REPL result is a fact about Lean and mathlib, not about the machine.
+Validated: `selfcheck --with-lean` is **15/15 green** on a cloud VM, REPL at the pinned `0cc6026`.
+Cold boot to READY is 82 s (`cpu8`) / 2 min 9 s (`lean8`, including the 8 GB frozen mathlib).
+
+**A cloud host may not carry an `[m]` figure, MFU, ms/step, peak-VRAM row or a committed stage
+report.** All three cloud host configs declare `role = "dev"`, the `Host:` trailer cannot read
+`node1` from a GCE box, and the L4 is refused by `conftest.py`'s 23.5 GB floor at 23.0 GB. **The
+`a100` profile is NOT protected** — 42.9 GB clears that floor — and that is recorded as the live
+hazard rather than fixed.
+
+Two traps that cost real time: **`push-repo` ships `git ls-files`**, so an un-added file is absent
+on the VM while present in every local test (it warns by name now); and **editing `startup.sh` does
+not change a running instance**, because the script is copied into instance metadata at creation.
+
 ### Repo map
 
 | path | what |
@@ -1253,7 +1294,7 @@ criterion), and whether the 9,328 typeless premises are even present in a fresh 
 
 ## Reference library
 
-`references/` is the archived evidence for every external claim in the whitepaper — **353 entries, 341
+`references/` is the archived evidence for every external claim in the whitepaper — **382 entries, 370
 archived PDFs**. Read `references/INDEX.md` first — it has the full table, a coverage-by-claim
 matrix, and provenance.
 
@@ -1261,7 +1302,7 @@ matrix, and provenance.
 |---|---|
 | Full index + coverage matrix | `references/INDEX.md` |
 | Per-paper notes (verbatim quotes, caveats) | `references/notes/<key>.md` |
-| Archived PDFs | `references/pdf/<arxiv-id>.pdf` — 341 of 353 |
+| Archived PDFs | `references/pdf/<arxiv-id>.pdf` — 370 of 382 |
 | BibTeX | `references/scmd.bib` |
 | **Citation audit** | `references/DISCREPANCIES.md` |
 | **Open problems → does anything solve them?** | `references/SOLUTIONS.md` |

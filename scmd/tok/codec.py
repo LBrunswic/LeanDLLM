@@ -277,8 +277,7 @@ class LayoutCodec:
         """
         if codec.startswith(LEAD):
             codec = codec[len(LEAD):]
-        parts = _MARKER_RE.split(codec) if self.newline_mark == NEWLINE_MARK else \
-            self._split_custom(codec)
+        parts = self._marker_re().split(codec)
         out = [parts[0]]
         for i in range(1, len(parts), 2):
             # `min` rather than a raise: see MAX_INDENT. A sampled marker can carry arbitrarily many
@@ -289,10 +288,57 @@ class LayoutCodec:
             out.append("\n" + " " * n + parts[i + 1])
         return "".join(out)
 
-    def _split_custom(self, codec: str) -> list[str]:
+    def _marker_re(self) -> re.Pattern[str]:
+        """The one pattern `decode` splits on. Shared with `decode_with_map` so the two cannot
+        disagree about where a marker starts — `test_decode_with_map_agrees_with_decode` pins it."""
+        if self.newline_mark == NEWLINE_MARK:
+            return _MARKER_RE
         nl = re.escape(self.newline_mark)
-        pat = re.compile(r" " + nl + r"([0-9]+)(?: (?=[^" + nl + r"]|$))?")
-        return pat.split(codec)
+        return re.compile(r" " + nl + r"([0-9]+)(?: (?=[^" + nl + r"]|$))?")
+
+    def _split_custom(self, codec: str) -> list[str]:
+        return self._marker_re().split(codec)
+
+    def decode_with_map(self, codec: str) -> tuple[str, PosMap]:
+        """`decode`, plus the offset map a partial render needs to place its holes.
+
+        The mirror of `encode_with_map`, and it exists for the same reason: `render_partial` knows
+        where a hole sits in the CODEC string, and the doom predicate compares Lean's error position
+        against the hole's position in the DECODED source. Deriving one from the other by re-running
+        the split at the call site would be a second copy of `decode`'s rule, and the two would drift
+        the first time a marker's shape changed.
+
+        Copied runs map character-for-character; a ` ↵n ` run is rewritten and has no counterpart, so
+        `PosMap`'s convention applies unchanged — an offset inside one maps to the content after it.
+        """
+        lead = len(LEAD) if codec.startswith(LEAD) else 0
+        body = codec[lead:]
+        src_starts: list[int] = []
+        codec_starts: list[int] = []
+        lengths: list[int] = []
+        out: list[str] = []
+        src_at = 0
+        prev = 0
+
+        def emit_copied(seg: str, codec_off: int) -> None:
+            nonlocal src_at
+            src_starts.append(src_at)
+            codec_starts.append(codec_off)
+            lengths.append(len(seg))
+            out.append(seg)
+            src_at += len(seg)
+
+        for m in self._marker_re().finditer(body):
+            emit_copied(body[prev:m.start()], lead + prev)
+            digits = m.group(1)
+            n = MAX_INDENT if len(digits) > 6 else min(int(digits), MAX_INDENT)
+            out.append("\n" + " " * n)
+            src_at += 1 + n
+            prev = m.end()
+        emit_copied(body[prev:], lead + prev)
+
+        text = "".join(out)
+        return text, PosMap(src_starts, codec_starts, lengths, len(text), len(codec))
 
 
 #: The configuration every artifact is trained under. One instance, so no caller can pick markers.

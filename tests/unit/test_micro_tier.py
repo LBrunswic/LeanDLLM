@@ -159,7 +159,16 @@ def test_the_sweep_plans_equal_compute_per_arm_and_refuses_an_unknown_batch():
                                 # times, which is why this pin matters more than usual: it is the
                                 # only place the expansion's result is asserted.
                                 "s37_screen", "s37_screen_s1", "s37_screen_s2",
-                                "s37_screen_s3", "s37_screen_s4"}
+                                "s37_screen_s3", "s37_screen_s4",
+                                # [S38]/P17, 2026-09-18: the pad/eos/CART screen. These four exist
+                                # only once `phase1_realised` is in tests/fixtures/p17_prereg.json
+                                # — `_p17_batches` returns {} without it, which is the rule that an
+                                # arm cannot launch on a value nobody measured. So this pin is
+                                # load-bearing in BOTH directions: it catches the block landing
+                                # without this test moving (how it was caught), and it catches the
+                                # block being deleted out from under four registered batches.
+                                "p17_screen", "p17_screen_s1",
+                                "p17_screen_s2a", "p17_screen_s2b"}
 
     # The tele-bag follow-up is TWO arms, not seven: the contrast is a model change on the control's
     # own shard, so `ctl` is the only companion it needs, and the other five would cost 8 h to

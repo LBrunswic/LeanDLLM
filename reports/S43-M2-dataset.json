@@ -1,0 +1,1337 @@
+{
+  "evidence_id": "2d9874a3b2d4eb89",
+  "gaps": [
+    {
+      "blocks": [],
+      "evidence": "[m] node1 2026-09-21, /data/scmd/shards/corpus_v5a/SUMMARY.json. near_dup: 7,624 of 28,330 `file`-split held-out declarations have a training near-twin at token-trigram Jaccard >= 0.9 over the SOURCE signature (corpus_v2 reads 0.002648, corpus_v3 0.003920 on the same instrument); by split it is 0.134 on novel_premises and 0.002346 on temporal, whose held-out side is almost all mathlib. cross_source: n_name_collision_pairs 0 (the name half is zero by construction, as `[S21]` predicted), n_statement_pairs 9,227, n_dup_decls 14,464, n_names 555,673, wall_s 20,045.7. corpus_v5b ([m] node1 2026-09-22, /data/scmd/shards/corpus_v5b/SUMMARY.json): near_dup 12,239 of 35,444 `file`-split held-out declarations (0.345305), the offender family unchanged \u2014 mathlib `X.y.z` held out against `P2MW.S_X_y_z.solution` in train; by split 0.444467 on novel_premises (15,459 of 34,781) and 0.002305 on temporal. cross_source: n_name_collision_pairs 0, n_statement_pairs 46,483, n_dup_decls 61,693, n_names 695,636, wall_s 108,319.8 (30.1 h of a 33.3 h build).",
+      "fix": "TWO DISTINCT REPAIRS, AND THEY ARE NOT INTERCHANGEABLE. (1) near_dup is a LEAKAGE defect wearing a duplication number's clothes: the offenders are a name-derivable family, mathlib `X.y.z` held out in `file` against `P2MW.S_X_y_z.solution` in train, and a `Theorems` shim's statement IS the theorem its `P2M/Sol` sibling proves while living in a different file, so a per-FILE shuffle routinely splits them. `scmd.data.atlas.solution_key_of` is the family key that would close it, and a `family_split_multi` that is the IDENTITY on mathlib preserves `[S20].holdout_file_count = 408` by construction. The rule and its arbiter band must be pre-registered BEFORE the family-split figure is read, or it is WR-20's move; that figure is deliberately NOT measured here. (2) cross_library CANNOT be moved by any split rule \u2014 `cross_source_duplicates` never takes a `Split` \u2014 and what it is currently measuring is FLT against ITSELF: `flt_p2m`, `flt_definitions` and `flt_theorems` are three `subdir`s of ONE repository at ONE revision (`aa2d8b34`), configured as three `[[lean.sources]]` entries so that per-source pass@32 stays separable. Whether that is a duplication finding or a mis-specified axis is the maintainer's call. `[S21]`'s own comment binds either way: a build reading above the bound 'is a finding about the corpus and not an invitation to re-cut this line.'",
+      "found_at": "S43",
+      "found_by": "the shard build's own `[S21]` judgement, re-keyed by `scmd/report/s43.py`",
+      "id": "GAP-M2-029",
+      "rows": [
+        "shard.near_dup_frac",
+        "shard.cross_library_dup_frac"
+      ],
+      "severity": "major",
+      "state": "open-measured-at-S43",
+      "summary": "THE FREEZE'S TWO DUPLICATION ROWS FAIL AND NEITHER HAS A RULE. Built under `[S21]` (a four-source corpus derives that block, and `--stage` accepts nothing else), corpus_v5a read `shard.near_dup_frac` 0.269114 against `near_dup_frac_max = 0.005` and `shard.cross_library_dup_frac` 0.02603 against `cross_library_dup_frac_max = 0.005`; corpus_v5b, the shard this report is emitted from, reads 0.345305 and 0.088686 \u2014 the same two failures, larger, because the wide geometry keeps the long FLT rows the narrow one dropped. Both are carried into `[S43]`'s report as REPORT-ONLY companions with `[S21]`'s verdict in their target string, because a freeze that omitted them would hide its own failing measurements and a freeze that inherited their verdicts would be RED on rows `[S43]` never pre-registered."
+    },
+    {
+      "blocks": [],
+      "evidence": "[m] node1 2026-09-21: `cfg.lean.premise_prefixes` for node1-v5 resolves to ('Mathlib.', 'P2M.', 'Definitions.', 'Theorems.') against DEFAULT_PREMISE_PREFIXES ('Mathlib.',), so `ambient_version_of` returns 2. Before this stage the string `shard.ambient_version` occurred in `config/gates.toml` and NOWHERE ELSE in the tree \u2014 it was a required measurement with no producer, and `tests/unit/test_gate_key_producers.py` did not catch it because the key cleared on that scanner's loose suffix rule (the bare token `ambient_version` appears in `scmd/common/ids.py`, `scmd/data/build.py` and `scmd/train/cli.py`, none of which emits a row).",
+      "fix": "The decision is the maintainer's and `[S43]` already writes out its three branches: (a) extend `ambient_version_of` to take the source revisions and return 3, keeping the integer's meaning 'a different A' \u2014 which is the case v5 actually makes, since its ambient theory is a different mathlib REVISION at a different TOOLCHAIN and the function cannot see either; (b) keep 2 and let `corpus_id` carry the incomparability alone, on the docstring's own argument that identity is already covered; (c) a third value with a stated meaning. Whichever is taken lands in the freeze commit with its reason, and `ambient_v1_digest` does not move under any of them. NOT taken here, and the bar is not moved to clear it: the row reads what the code computes.",
+      "found_at": "S43",
+      "found_by": "scmd/report/cli.py cmd_s43_gate, computing the row at the call site the gate names",
+      "id": "GAP-M2-030",
+      "rows": [
+        "shard.ambient_version"
+      ],
+      "severity": "major",
+      "state": "open-measured-at-S43",
+      "summary": "`shard.ambient_version` READS 2 AGAINST A PRE-REGISTERED 3, BECAUSE ITS NAMED PRODUCER CANNOT RETURN 3. `[S43.thresholds]` sets `ambient_version = 3` marked PROVISIONAL beside `ambient_version_required_decision = \"open-2026-09-12\"`, and the stop clause requires the value be 'computed at the call site' rather than obtained by editing the AMBIENT_V1 constant. The call site is `ambient_version_of(cfg.lean.premise_prefixes)`, whose whole body returns 1 for the corpus_v1/v2 boundary and 2 for any widening. corpus_v5's boundary is widened, so it computes 2 and the row FAILS. This is the open decision arriving as a measurement, not a defect in the emitter."
+    },
+    {
+      "blocks": [],
+      "evidence": "[m] node1 2026-09-21, /data/scmd/shards/corpus_v5a/measurements.json: `shard.eval_source_pin` measured {rule: per_source, pins: {mathlib: db584cd6..., flt_p2m: aa2d8b34..., flt_definitions: aa2d8b34..., flt_theorems: aa2d8b34...}}, verdict `pass` against the BUILD's own weaker target 'rule per_source, every source pinned'. The gate's stricter target is 'mathlib fabf563a, every other source db584cd6'. corpus_v5b ([m] node1 2026-09-22, /data/scmd/shards/corpus_v5b/measurements.json) reports the identical pins \u2014 mathlib `db584cd6`, all three FLT sources `aa2d8b34` \u2014 so the S43 row is FAIL on the same limbs.",
+      "fix": "A SPECIFICATION QUESTION, NOT A CORPUS DEFECT, AND THIS MODULE DOES NOT DECIDE IT. Two readings, and the evidence favours the second. (i) The build is wrong and should emit the eval environment rather than source provenance. (ii) The RULE is wrong: corpus_v5 EXTRACTS mathlib at `db584cd6`, so pinning its mathlib targets to `fabf563a` would verify them against an environment that need not contain them \u2014 which is the exact failure the block's own next sentence refuses in the other direction ('keeping FLT's at fabf563a would verify against an environment that does not contain the target'). Separately, `eval_source_pin_flt = db584cd6` is a MATHLIB revision, while the build reports FLT's own repo commit `aa2d8b34`: the two are not the same kind of thing, which is the clearest sign the key carries two meanings. Resolve in the freeze commit, with whichever side moves saying why.",
+      "found_at": "S43",
+      "found_by": "scmd/report/s43.py `_eval_pin_ok`, the first code ever to evaluate this specification",
+      "id": "GAP-M2-031",
+      "rows": [
+        "shard.eval_source_pin"
+      ],
+      "severity": "major",
+      "state": "open-measured-at-S43",
+      "summary": "`[S43]`'s EVAL-PIN SPECIFICATION AND THE BUILD'S ROW DESCRIBE DIFFERENT THINGS, AND THE ROW FAILS THE RULE AS WRITTEN. The gate names two literal revisions \u2014 `eval_source_pin_mathlib = fabf563a` ('so every prior mathlib figure stays comparable') and `eval_source_pin_flt = db584cd6` ('FLT targets verify at v4.33.1'). The build emits each source's OWN `rev`: mathlib `db584cd6`, and all three FLT sources `aa2d8b34`. So under the rule as pre-registered every limb disagrees, and the row is emitted FAIL naming which."
+    }
+  ],
+  "gate": {
+    "do_not_proceed_if": "`frozen_eval_population_leak_max` is exceeded \u2014 v5's splits put any member of the frozen eval\npopulations train-side in all three splits. Or `hard_negative_coverage` is below its floor. Or\n`temporal_cut_rule` or `eval_source_pin` is absent from the freeze commit, or either was chosen\nafter its measurement rather than by the rule written here. Or `ambient_version` is not 3, or it\nwas obtained by editing the AMBIENT_V1 constant rather than computed at the call site \u2014 the\nconstant's digest `ambient_v1_digest` is frozen by test and baked into S15's oracle and both R4\narms. Or the `[S44]` throughput re-pin is not in this same commit: `epochs_per_day` moving in a\nlater commit than the corpus it describes is WR-53 and WR-66's shape, twice observed.",
+    "required_measurements": [
+      "shard.n_examples",
+      "shard.corpus_id",
+      "shard.ambient_version",
+      "shard.source_count",
+      "shard.temporal_cut",
+      "shard.eval_source_pin"
+    ],
+    "required_tiers": [
+      "unit",
+      "cpu",
+      "measure"
+    ],
+    "thresholds": {
+      "ambient_v1_digest": "0d7206a64be4000c",
+      "ambient_version": 3,
+      "ambient_version_required_decision": "open-2026-09-12",
+      "eval_source_pin_flt": "db584cd6d46c92f209a44c0f1c829460d327499d",
+      "eval_source_pin_mathlib": "fabf563a7c95a166b8d7b6efca11c8b4dc9d911f",
+      "eval_source_pin_rule": "per_source",
+      "frozen_eval_population_fixture": "tests/fixtures/eval_populations.json",
+      "frozen_eval_population_leak_max": 0,
+      "frozen_eval_population_source_shard": "corpus_v2_ms32k",
+      "frozen_eval_populations": [
+        "ceiling_v1/pop/heldout600.jsonl",
+        "ceiling_v1/pop/train400.jsonl",
+        "s17_v1/stageA-names.jsonl"
+      ],
+      "hard_negative_cache_is_v5_own": true,
+      "hard_negative_coverage_min": 1.0,
+      "source_accounting": true,
+      "temporal_cut_holdout_frac_hi": 0.12,
+      "temporal_cut_holdout_frac_lo": 0.03,
+      "temporal_cut_rule": "per_source",
+      "temporal_cut_unavailable_is_reportable": true
+    }
+  },
+  "measurements": [
+    {
+      "key": "shard.n_examples",
+      "measured": 698736,
+      "source": "the shard build's measurements (/data/scmd/shards/corpus_v5b/measurements.json) [m] node1-v5",
+      "target": "report-only ([S43] pins no size, deliberately)",
+      "tol": "count",
+      "verdict": "pass"
+    },
+    {
+      "key": "shard.corpus_id",
+      "measured": "51d33d31fb7f2b5e",
+      "source": "the shard build's measurements (/data/scmd/shards/corpus_v5b/measurements.json) [m] node1-v5",
+      "target": "report-only (an identity, not a target)",
+      "tol": "sha16",
+      "verdict": "pass"
+    },
+    {
+      "key": "shard.ambient_version",
+      "measured": 2,
+      "source": "ambient_version_of(premise_prefixes) at the call site [m] node1-v5",
+      "target": "== 3 (decision open-2026-09-12; the producer returns 1|2 and cannot return 3)",
+      "tol": "exact",
+      "verdict": "fail"
+    },
+    {
+      "key": "shard.source_count",
+      "measured": 4,
+      "source": "the shard build's measurements (/data/scmd/shards/corpus_v5b/measurements.json) [m] node1-v5",
+      "target": "n_sources + |exclusions| == the declared count",
+      "tol": "==",
+      "verdict": "pass"
+    },
+    {
+      "key": "shard.temporal_cut",
+      "measured": {
+        "band": [
+          0.03,
+          0.12
+        ],
+        "held_files": 372,
+        "n_files": 66717,
+        "per_source": {
+          "flt_definitions": "unavailable",
+          "flt_p2m": "unavailable",
+          "flt_theorems": "unavailable",
+          "mathlib": "cut"
+        },
+        "rule": "per_source"
+      },
+      "source": "the shard build's measurements (/data/scmd/shards/corpus_v5b/measurements.json) [m] node1-v5",
+      "target": "rule 'per_source', each source's held fraction in [0.03, 0.12] or declared unavailable",
+      "tol": "spec",
+      "verdict": "pass"
+    },
+    {
+      "key": "shard.eval_source_pin",
+      "measured": {
+        "pins": {
+          "flt_definitions": "aa2d8b34692b16c70f699536de0d8e75b9a3e9ef",
+          "flt_p2m": "aa2d8b34692b16c70f699536de0d8e75b9a3e9ef",
+          "flt_theorems": "aa2d8b34692b16c70f699536de0d8e75b9a3e9ef",
+          "mathlib": "db584cd6d46c92f209a44c0f1c829460d327499d"
+        },
+        "rule": "per_source"
+      },
+      "source": "the shard build's measurements (/data/scmd/shards/corpus_v5b/measurements.json) [m] node1-v5",
+      "target": {
+        "disagrees": {
+          "flt_definitions": {
+            "pinned": "aa2d8b34",
+            "rule_wants": "db584cd6"
+          },
+          "flt_p2m": {
+            "pinned": "aa2d8b34",
+            "rule_wants": "db584cd6"
+          },
+          "flt_theorems": {
+            "pinned": "aa2d8b34",
+            "rule_wants": "db584cd6"
+          },
+          "mathlib": {
+            "pinned": "db584cd6",
+            "rule_wants": "fabf563a"
+          }
+        },
+        "target": "rule 'per_source', mathlib fabf563a, every other source db584cd6, every source pinned"
+      },
+      "tol": "spec",
+      "verdict": "fail"
+    },
+    {
+      "key": "shard.sufficiency_frac",
+      "measured": 1.0,
+      "source": "the shard build's measurements (/data/scmd/shards/corpus_v5b/measurements.json) [m] node1-v5",
+      "target": "report-only here; [S21] judged it pass against 1.0",
+      "tol": ">=",
+      "verdict": "pass"
+    },
+    {
+      "key": "shard.leakage_count",
+      "measured": 0,
+      "source": "the shard build's measurements (/data/scmd/shards/corpus_v5b/measurements.json) [m] node1-v5",
+      "target": "report-only here; [S21] judged it pass against 0",
+      "tol": "<=",
+      "verdict": "pass"
+    },
+    {
+      "key": "shard.novel_premise_violations",
+      "measured": 0,
+      "source": "the shard build's measurements (/data/scmd/shards/corpus_v5b/measurements.json) [m] node1-v5",
+      "target": "report-only here; [S21] judged it pass against 0",
+      "tol": "== 0",
+      "verdict": "pass"
+    },
+    {
+      "key": "shard.emitted_sorry_count",
+      "measured": 0,
+      "source": "the shard build's measurements (/data/scmd/shards/corpus_v5b/measurements.json) [m] node1-v5",
+      "target": "report-only here; [S21] judged it pass against 0",
+      "tol": "<=",
+      "verdict": "pass"
+    },
+    {
+      "key": "shard.near_dup_frac",
+      "measured": 0.345305,
+      "source": "the shard build's measurements (/data/scmd/shards/corpus_v5b/measurements.json) [m] node1-v5",
+      "target": "report-only here; [S21] judged it fail against 0.005",
+      "tol": "<=",
+      "verdict": "pass"
+    },
+    {
+      "key": "shard.cross_library_dup_frac",
+      "measured": 0.088686,
+      "source": "the shard build's measurements (/data/scmd/shards/corpus_v5b/measurements.json) [m] node1-v5",
+      "target": "report-only here; [S21] judged it fail against 0.005",
+      "tol": "<=",
+      "verdict": "pass"
+    },
+    {
+      "key": "shard.cross_library_dup_count",
+      "measured": 46483,
+      "source": "the shard build's measurements (/data/scmd/shards/corpus_v5b/measurements.json) [m] node1-v5",
+      "target": "report-only here; [S21] judged it pass against \u2014",
+      "tol": "report-only",
+      "verdict": "pass"
+    },
+    {
+      "key": "shard.yield_vs_v2",
+      "measured": 3.623473,
+      "source": "the shard build's measurements (/data/scmd/shards/corpus_v5b/measurements.json) [m] node1-v5",
+      "target": "report-only here; [S21] judged it pass against 1.25",
+      "tol": ">=",
+      "verdict": "pass"
+    },
+    {
+      "key": "shard.forced_holdout",
+      "measured": {
+        "moved_per_split": {
+          "file": 732,
+          "novel_premises": 0,
+          "temporal": 0
+        },
+        "n_absent": 25,
+        "n_present": 775,
+        "n_requested": 800
+      },
+      "source": "the shard build's measurements (/data/scmd/shards/corpus_v5b/measurements.json) [m] node1-v5",
+      "target": "report-only here; [S21] judged it pass against every present frozen eval name test-side in every split",
+      "tol": "exact",
+      "verdict": "pass"
+    },
+    {
+      "key": "shard.holdout_file_count",
+      "measured": 35444,
+      "source": "the shard build's measurements (/data/scmd/shards/corpus_v5b/measurements.json) [m] node1-v5",
+      "target": "report-only here; [S21] judged it pass against \u2014",
+      "tol": "report-only",
+      "verdict": "pass"
+    },
+    {
+      "key": "shard.zero_gold_frac",
+      "measured": 0.179052,
+      "source": "the shard build's measurements (/data/scmd/shards/corpus_v5b/measurements.json) [m] node1-v5",
+      "target": "report-only here; [S21] judged it pass against \u2014",
+      "tol": "report-only",
+      "verdict": "pass"
+    },
+    {
+      "key": "shard.unpointed_gold_frac",
+      "measured": 0.07771,
+      "source": "the shard build's measurements (/data/scmd/shards/corpus_v5b/measurements.json) [m] node1-v5",
+      "target": "report-only here; [S21] judged it pass against \u2014",
+      "tol": "report-only",
+      "verdict": "pass"
+    }
+  ],
+  "module": "M2",
+  "module_name": "dataset",
+  "plan_item": "the corpus_v5 freeze \u2014 and the two specifications it must not default",
+  "provenance": {
+    "generated_at": "2026-09-22T08:55:16Z",
+    "git_dirty": true,
+    "git_head": "33cdfda7ecfcabcb42f19b7afaf6091702246c50",
+    "runs": [
+      {
+        "attestation": {
+          "accelerator_contention": {
+            "reason": "only 0.52 GB of VRAM free, under the 1.50 GB a compile needs \u2014 pid 1201675 /home/maxbrain/miniconda3/envs/scmd/bin/python (24056 MiB)",
+            "skipped": [
+              "tests/unit/test_model_cli.py::test_the_invariance_pass_can_be_taken_under_the_adopted_stack",
+              "tests/unit/test_model_layers.py::test_the_flex_path_and_the_dense_path_compute_the_same_cross_attention",
+              "tests/unit/test_model_layers.py::test_the_flex_path_zeroes_a_dead_row_exactly_as_the_dense_path_does",
+              "tests/unit/test_model_layers.py::test_the_eager_cpu_flex_path_materialises_the_matrix_this_change_exists_to_avoid",
+              "tests/unit/test_model_scmd.py::test_flex_cross_attention_changes_no_value_the_model_computes",
+              "tests/unit/test_model_scmd.py::test_the_block_mask_is_built_ONCE_PER_ENCODE_and_shared_by_every_decoder_layer",
+              "tests/unit/test_model_scmd.py::test_a_short_proof_block_rebuilds_the_block_mask_rather_than_falling_back_to_dense",
+              "tests/unit/test_model_scmd.py::test_compile_model_really_compiles_and_moves_no_value_and_no_checkpoint_key",
+              "tests/unit/test_train_cli.py::test_the_resume_probe_can_be_taken_under_the_adopted_stack"
+            ]
+          },
+          "cpu": {
+            "fixture_sha256": {
+              "tests/fixtures/batch_golden.npz": "dc3d84b47adb7182d0423fb9ff0740f93800f363cf133b52e2052efd07e06b54",
+              "tests/fixtures/corpus_mini/MANIFEST.json": "74104b78454039f18163e22ba1ceb4a67255ef90132d9f5e62fcd70ede3bfe57",
+              "tests/fixtures/corpus_mini/decls.jsonl": "e30d73479145a7648fec6a82b3bd5928783435f22190a69dbeeff5571cde205d",
+              "tests/fixtures/corpus_mini/sources/Archive.Imo.Imo1977Q6.lean": "c5d3aa7eef4af12b92a90e8fc02d6a6f013a384679e8dd37e7bbbfd971c28639",
+              "tests/fixtures/corpus_mini/sources/Mathlib.Analysis.Calculus.DifferentialForm.Basic.lean": "132161cc84bacbcda47a12190eedff378f86d21e71f9173d82985741c1b0c60d",
+              "tests/fixtures/corpus_mini/sources/Mathlib.Data.Finset.Interval.lean": "727441ff1f0d303cb0601b47bb094229751d06f9b0731dae44aa307fabaa95a3",
+              "tests/fixtures/corpus_mini/sources/Mathlib.Data.Real.Embedding.lean": "49e67d60216724739bef9502b429681d81f9a23d9bf9adae262abec427c8f260",
+              "tests/fixtures/corpus_mini/sources/Mathlib.Probability.Kernel.RadonNikodym.lean": "eec375a129fab2238b4041096b7d5a7f40784a93f4f40a14580b4dfa9204caac",
+              "tests/fixtures/corpus_mini/sources/Mathlib.Probability.Moments.Tilted.lean": "e3b7e74d9e558da680222fbb296fa82918f82c5399fc968502bb7e05775ca6c3",
+              "tests/fixtures/corpus_mini/sources/Mathlib.RingTheory.TwoSidedIdeal.Operations.lean": "b6c77ea970ad4ed942dc8323f8173f988bb2226b82959931f0784b1a279f7abd",
+              "tests/fixtures/gold_oracle.jsonl": "c5984a6e3ca19872047c784470747a32d5e72e7fcda84f678d3087871834f22c",
+              "tests/fixtures/hypo_sample.jsonl": "362806c23b4c61117723c49ae14730dde522a066d7ed19b2389ccabc2dafec0e",
+              "tests/fixtures/oracle_regressions.jsonl": "51af4c18e6d2e32288e1c7afb45cf336b448b2a97592915dafaa98e72f7f9698",
+              "tests/fixtures/schemas_golden.json": "ff91e815a2cffd01b93dc3c5d47a3a6fa97d2e8613486c56c63ad6f11bdf317b"
+            }
+          },
+          "host": {
+            "hostname": "node1",
+            "platform": "Linux-7.0.0-31-generic-x86_64-with-glibc2.43",
+            "python": "3.13.14",
+            "tiers_declared": [
+              "unit",
+              "cpu",
+              "measure"
+            ]
+          },
+          "measure": {
+            "artifact_sha256": {
+              "/data/scmd/corpus/deps_v3/deps.jsonl": "f6902cf131d296c2a3dbba10660ccdf1d85e95e267419a5f0ee44b4bfa2d6325",
+              "/data/scmd/corpus/extract_v2/records.jsonl": "eeabdb5eb38a9fb4c011c01a03fdd4cc5736d1e008272738d487737cc3abab2c",
+              "/data/scmd/shards/corpus_v2/manifest.json": "097cc57878f72668bb960094f396cddb80c8beff085b774abcd76966ffeeebda",
+              "/data/scmd/tok/roundtrip_v1/SUMMARY.json": "7a6ee91392b36eb27537c7ad0dbf3e50c8c7902d4535daadec4e202d4448f0e3",
+              "/data/scmd/tok/roundtrip_v1/measurements.json": "866d9bccc13b642cdaa392a461eb324ee2c4347db2f488b07d0189ff7a281bc3"
+            },
+            "host": "node1"
+          }
+        },
+        "duration_s": 198.06,
+        "host": "node1",
+        "platform": "Linux-7.0.0-31-generic-x86_64-with-glibc2.43",
+        "pytest_argv": [
+          "-q"
+        ],
+        "python": "3.13.14",
+        "started_at": "2026-09-22T08:51:57Z",
+        "tiers_declared": [
+          "unit",
+          "cpu",
+          "measure"
+        ],
+        "tiers_executed": [
+          "unit",
+          "cpu",
+          "measure"
+        ]
+      }
+    ]
+  },
+  "report_schema": 2,
+  "stage": "S43",
+  "status": "RED",
+  "status_reasons": [
+    "measurement shard.ambient_version failed: 2 vs == 3 (decision open-2026-09-12; the producer returns 1|2 and cannot return 3) (tol exact)",
+    "measurement shard.eval_source_pin failed: {'pins': {'flt_definitions': 'aa2d8b34692b16c70f699536de0d8e75b9a3e9ef', 'flt_p2m': 'aa2d8b34692b16c70f699536de0d8e75b9a3e9ef', 'flt_theorems': 'aa2d8b34692b16c70f699536de0d8e75b9a3e9ef', 'mathlib': 'db584cd6d46c92f209a44c0f1c829460d327499d'}, 'rule': 'per_source'} vs {'disagrees': {'flt_definitions': {'pinned': 'aa2d8b34', 'rule_wants': 'db584cd6'}, 'flt_p2m': {'pinned': 'aa2d8b34', 'rule_wants': 'db584cd6'}, 'flt_theorems': {'pinned': 'aa2d8b34', 'rule_wants': 'db584cd6'}, 'mathlib': {'pinned': 'db584cd6', 'rule_wants': 'fabf563a'}}, 'target': \"rule 'per_source', mathlib fabf563a, every other source db584cd6, every source pinned\"} (tol spec)"
+  ],
+  "tests": {
+    "budget_violations": [
+      "unit: 96.4s > 90s budget"
+    ],
+    "by_tier": {
+      "cpu": {
+        "duration_s": 39.268,
+        "failed": 0,
+        "passed": 253,
+        "xfailed": 0,
+        "xpassed": 0
+      },
+      "measure": {
+        "duration_s": 39.108,
+        "failed": 0,
+        "passed": 32,
+        "xfailed": 0,
+        "xpassed": 0
+      },
+      "unit": {
+        "duration_s": 96.195,
+        "failed": 0,
+        "passed": 3718,
+        "xfailed": 5,
+        "xpassed": 0
+      }
+    },
+    "failures": [],
+    "not_run": [
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_data_nearmiss.py::test_every_battery_member_parses_in_a_file_with_a_SMALL_IMPORT_CLOSURE",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_data_nearmiss.py::test_the_outcome_is_read_from_counts_and_not_from_lean_message_text",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_data_nearmiss.py::test_simp_does_not_truncate_the_battery",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_data_nearmiss.py::test_a_genuine_near_miss_survives_all_three_sides",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_data_nearmiss.py::test_a_planted_equivalent_mutant_is_rejected",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_data_nearmiss.py::test_a_planted_equivalent_that_is_not_PROVABLE_is_caught_by_side_three",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_data_nearmiss.py::test_a_mutant_that_is_not_a_statement_is_rejected_at_side_one",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_data_nearmiss.py::test_a_mutated_definition_is_rejected_because_theorem_requires_a_prop",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_data_nearmiss.py::test_side_three_is_skipped_when_the_conclusion_did_not_change",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_data_nearmiss.py::test_a_dropped_hypothesis_that_was_REDUNDANT_is_rejected_by_side_two",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_data_nearmiss.py::test_a_mutant_carrying_a_real_name_is_refused_before_any_command",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_data_nearmiss.py::test_every_mutant_name_the_pass_produces_is_absent_from_the_environment",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_data_nearmiss.py::test_the_context_chain_makes_a_real_file_s_premises_elaborate",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_data_nearmiss.py::test_observe_record_reads_the_jsonl_and_not_the_run",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_eval_oracle.py::test_the_gold_proof_oracle_is_one_through_the_pointer_path",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_eval_oracle.py::test_the_four_historic_defects_stay_repaired_on_their_original_targets",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_eval_oracle.py::test_a_corrupted_gold_proof_scores_zero_through_the_same_path",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_eval_oracle.py::test_the_corruption_name_is_absent_from_the_pinned_environment",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_eval_oracle.py::test_deps_removed_on_gold_is_inadmissible_on_every_candidate",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_eval_oracle.py::test_a_correct_proof_that_reaches_outside_base_is_refused_by_the_harnesss_verifier",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_eval_oracle.py::test_a_localising_verifier_reports_a_position_inside_the_candidate",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_eval_oracle.py::test_the_default_verifier_localises_nothing_and_that_is_a_named_state",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_eval_oracle.py::test_the_environment_cache_is_what_makes_a_second_verification_cheap",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_corpus.py::test_a_real_file_extracts_declarations_through_one_session",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_corpus.py::test_infotree_original_yields_no_declarations",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_corpus.py::test_the_corpus_pass_writes_records_summarises_and_resumes",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_corpus.py::test_the_decl_dump_survives_a_hostile_file_scope",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_corpus.py::test_private_theorems_reach_the_corpus_with_their_user_facing_name",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_corpus.py::test_the_parser_sees_every_header_the_source_regex_does",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_hypo.py::test_the_root_scope_is_what_makes_a_printed_type_re_parse",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_hypo.py::test_the_check_rejects_a_type_that_is_not_this_premises_type",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_hypo.py::test_noncomputable_is_load_bearing_because_a_premise_may_be_a_def",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_hypo.py::test_every_spread_premise_renders_and_the_first_rung_carries_most",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_hypo.py::test_a_rendering_that_needed_a_later_rung_still_elaborates",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_hypo.py::test_dropping_instance_names_does_not_change_what_elaborates",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_hypo.py::test_an_accepted_rendering_never_carries_an_elision_or_a_dagger",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_hypo.py::test_k_premises_from_k_files_elaborate_in_one_scope",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_hypo.py::test_two_slots_printing_the_same_universe_name_stay_two_universes",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_the_recorded_replies_were_produced_by_this_registry",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[E-constantinfo-variants]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[E-constantinfo-census]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[E-generated-recursor-has-no-source]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[E-equation-lemmas-are-lazy]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[E-private-name-mangling]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[E-to-additive-pair]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[E-discr-tree-key-is-conclusion-only]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[E-discr-tree-key-is-mostly-wildcard]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[E-discr-tree-key-drops-universes-but-the-rendering-shows-them]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[E-protected-open]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[E-resolution-is-relative-to-the-import-closure]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[E-import-mathlib-offers-a-nearer-namespace-match]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[E-open-ambiguity-is-resolved-by-elaboration]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[E-dotted-decl-opens-namespace]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[T-infotree-original-drops-roots]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[T-infotree-full-keeps-roots]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[T-first-commits-on-progress]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[T-simp-alone-cannot-close-it]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[T-first-with-done-backtracks]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[T-unknown-tactic-is-a-parse-error]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[T-tactic-spans-are-nested]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[K-native-decide-axioms]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[K-sorry-axioms]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[K-print-axioms-is-not-a-constant-closure]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[K-default-simp-set-size]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[K-decide-constant-use]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[K-theorem-values-are-opaque-by-default]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[K-elaborator-introduces-unwritten-constants]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[T-pp-is-namespace-relative]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[T-pp-proofs-elides-to-an-unparseable-marker]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[T-pp-omits-binder-types-it-thinks-are-inferable]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[K-hypothesis-universes-are-rigid]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[K-a-global-premise-is-polymorphic]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[K-mathlib-is-in-scope-so-admissibility-is-not-structural]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[T-pp-sanitizes-shadowed-names-with-a-dagger]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[T-a-dotted-name-is-not-a-binder]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[T-a-keyword-is-not-a-binder]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[T-a-binder-shadows-the-global-lemma]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[T-shadowing-under-open-is-not-ambiguous]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[K-an-explicit-class-binder-is-a-local-instance]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[K-sixty-four-unused-binders-are-warnings-only]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[K-a-minted-private-theorem-is-polymorphic]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[K-a-minted-def-premise-is-polymorphic]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[K-a-section-variable-is-a-binder-and-as-rigid]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[K-a-minted-def-is-the-def-not-an-opaque-variable]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[K-the-minted-name-does-not-reach-the-real-name-in-a-goal]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[K-a-paraphrase-minted-theorem-carries-the-paraphrase-form]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[K-minted-universes-must-be-declared-under-autoimplicit-false]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[K-a-minted-slot-may-always-be-a-def-and-not-always-a-theorem]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[K-a-minted-def-of-class-type-is-not-an-instance]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[K-a-let-slot-in-the-statement-is-simp-unfoldable]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[K-a-sixty-four-declaration-minted-prelude-is-warning-free]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_repl.py::test_pins_verify_against_the_real_checkout",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_repl.py::test_lean_path_comes_from_lake_and_points_at_the_pinned_library",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_repl.py::test_a_true_theorem_is_clean",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_repl.py::test_a_false_goal_is_never_reported_clean",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_repl.py::test_a_nonsense_proof_is_not_clean",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_repl.py::test_a_sorry_is_visible_as_a_hole",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_repl.py::test_a_sorry_nested_inside_a_have_is_also_visible",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_repl.py::test_an_unknown_identifier_is_an_error_with_a_position",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_repl.py::test_a_timeout_is_classified_as_a_timeout",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_repl.py::test_a_timeout_poisons_the_session",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_repl.py::test_the_pool_transparently_replaces_a_timed_out_worker",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_repl.py::test_env_reuse_actually_skips_the_import",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_repl.py::test_declarations_do_not_leak_between_sibling_environments",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_repl.py::test_pss_is_measured_and_is_not_absurd",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_repl.py::test_all_tactics_returns_spans_and_used_constants",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_repl.py::test_a_header_only_environment_does_not_contain_the_target",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_repl.py::test_pool_speedup_and_no_orphans",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_repl.py::test_probe_worker_pss_reports_the_numbers_that_size_the_pool",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_repl.py::test_the_session_drains_stderr_and_exposes_it",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_verify.py::test_a_header_environment_does_not_contain_the_target",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_verify.py::test_the_cache_makes_the_second_verification_cheap",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_verify.py::test_the_gold_proof_oracle_is_one",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_verify.py::test_the_oracle_set_covers_both_proof_styles",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_verify.py::test_a_corrupted_gold_proof_does_not_verify",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_verify.py::test_a_sorry_never_verifies",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_verify.py::test_a_correct_proof_that_reaches_outside_base_is_refused",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_verify.py::test_a_false_goal_is_never_accepted",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_verify.py::test_a_wrong_simp_only_rewrite_is_rejected",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_verify.py::test_a_native_decide_proof_is_correct_and_not_verified",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_verify.py::test_an_ordinary_proof_rests_only_on_the_declared_axioms",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_verify.py::test_canonicalisation_makes_a_simp_proofs_premises_explicit",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_verify.py::test_canonicalisation_is_idempotent_against_the_real_elaborator",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_verify.py::test_the_name_table_matches_the_pinned_environment",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_tok_lean.py::test_a_detokenised_proof_still_verifies[ms16k]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_tok_lean.py::test_a_gold_label_sequence_renders_to_exactly_the_canonical_text[ms16k]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_tok_lean.py::test_a_detokenised_proof_still_verifies[ms32k]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_tok_lean.py::test_a_gold_label_sequence_renders_to_exactly_the_canonical_text[ms32k]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_tok_lean.py::test_expanding_a_premise_name_is_safe_because_the_filter_keeps_it_in_term_position",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_tok_lean.py::test_the_legacy_artifact_destroys_most_multi_line_proofs",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_corpus_screens.py::test_the_cli_hands_the_cap_to_the_extraction_rather_than_only_printing_it",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_corpus_screens.py::test_the_cli_default_reads_the_S19_pin_rather_than_repeating_it",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_corpus_screens.py::test_the_cli_writes_the_screen_into_SUMMARY_json",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_model_objective.py::test_the_noise_is_bitwise_identical_on_cuda_because_the_generator_stays_on_the_cpu",
+        "reason_code": "tier-not-selected",
+        "tier": "gpu"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_model_objective.py::test_the_loss_agrees_between_cpu_and_cuda_to_float32_tolerance",
+        "reason_code": "tier-not-selected",
+        "tier": "gpu"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_model_sample.py::test_the_sampler_decodes_the_same_proof_on_cuda_as_on_the_cpu",
+        "reason_code": "tier-not-selected",
+        "tier": "gpu"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_model_sample.py::test_the_r10_rule_holds_on_cuda_too",
+        "reason_code": "tier-not-selected",
+        "tier": "gpu"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_model_scmd.py::test_permutation_invariance_at_the_shipped_tier_in_fp32[pilot]",
+        "reason_code": "tier-not-selected",
+        "tier": "gpu"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_model_scmd.py::test_permutation_invariance_at_the_shipped_tier_in_fp32[main]",
+        "reason_code": "tier-not-selected",
+        "tier": "gpu"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_model_scmd.py::test_bf16_joint_argmax_agreement_at_the_shipped_tier[pilot]",
+        "reason_code": "tier-not-selected",
+        "tier": "gpu"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_model_scmd.py::test_bf16_joint_argmax_agreement_at_the_shipped_tier[main]",
+        "reason_code": "tier-not-selected",
+        "tier": "gpu"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_model_scmd.py::test_the_r9_init_bands_hold_at_the_shipped_tier",
+        "reason_code": "tier-not-selected",
+        "tier": "gpu"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_model_scmd.py::test_step_time_and_peak_vram_at_the_re_pinned_Lp[pilot]",
+        "reason_code": "tier-not-selected",
+        "tier": "gpu24"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_model_scmd.py::test_step_time_and_peak_vram_at_the_re_pinned_Lp[main]",
+        "reason_code": "tier-not-selected",
+        "tier": "gpu24"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_train_loop.py::test_accumulation_in_bf16_on_the_card",
+        "reason_code": "tier-not-selected",
+        "tier": "gpu"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_train_loop.py::test_resume_is_bitwise_across_a_new_process_on_the_card",
+        "reason_code": "tier-not-selected",
+        "tier": "gpu"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_train_loop.py::test_resume_is_bitwise_at_the_pilot_tier",
+        "reason_code": "tier-not-selected",
+        "tier": "gpu24"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_train_run.py::test_the_pilot_at_micro_16_fits_the_card_with_room_for_an_intruder",
+        "reason_code": "tier-not-selected",
+        "tier": "gpu24"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_train_run.py::test_the_measured_mfu_is_at_most_one_and_in_the_hand_written_band",
+        "reason_code": "tier-not-selected",
+        "tier": "gpu24"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_train_run.py::test_the_logged_grad_norm_series_reads_as_preclip",
+        "reason_code": "tier-not-selected",
+        "tier": "gpu24"
+      }
+    ],
+    "totals": {
+      "errors": 0,
+      "failed": 0,
+      "not_run": 150,
+      "passed": 4003,
+      "xfailed": 5,
+      "xpassed": 0
+    },
+    "xfails": [
+      {
+        "gap_id": "GAP-M2-013",
+        "nodeid": "tests/unit/test_data_splits.py::test_a_duplicate_names_twin_in_a_held_out_file_must_not_train"
+      },
+      {
+        "gap_id": "GAP-M1-005",
+        "nodeid": "tests/unit/test_lean_corpus.py::test_a_record_whose_stmt_source_does_not_match_the_local_bytes_is_refused"
+      },
+      {
+        "gap_id": "GAP-M3-005",
+        "nodeid": "tests/unit/test_model_sample_temperature.py::test_no_drawn_pad_is_committed_where_the_diffusion_models_own_argmax_is_content"
+      },
+      {
+        "gap_id": "GAP-M3-005",
+        "nodeid": "tests/unit/test_model_sample_temperature.py::test_no_drawn_pad_is_committed_where_the_ar_models_own_argmax_is_content"
+      },
+      {
+        "gap_id": "GAP-RUNS-020",
+        "nodeid": "tests/unit/test_train_optional_schema.py::test_the_finished_arms_hash_exactly_as_their_pre_registration_records"
+      }
+    ]
+  },
+  "title": "the corpus_v5 freeze \u2014 and the two specifications it must not default"
+}
