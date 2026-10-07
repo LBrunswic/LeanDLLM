@@ -5572,7 +5572,7 @@ epochs_fallback = 60
 checkpoint_epochs = [16, 50, 100]      # the last is the headline; 16 and 50 are report-only
 # ── the population, pinned by its committed draw
 population_fixture = "tests/fixtures/eval_populations_v5e.json"
-test1000_population_sha = ""           # filled by the draw, committed before launch
+test1000_population_sha = "6d09b412fe4ad3ac2a2317cc31de2eb6dc1abf0f33c8d30e84d4c7b10b5c4fc5"  # FILLED 2026-10-07 by `v5e-population --final` on view 545a1e67 (encode stage), seed 20261004: 1,000 rows (print 802, term 198); committed before launch
 population_seed = 20261004
 # ── validity
 draws_per_target = 160                # the headline (epoch-100) checkpoints; amended 2026-10-05 for pass@128
