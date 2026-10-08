@@ -1,12 +1,12 @@
-# SCMD fleet — the week ahead · 2026-09-22
+# SCMD fleet — the week ahead · 2026-10-08
 
 > *Analysis deck. Nothing here moves a `config/gates.toml` threshold, edits an `[m]` figure, or
 > emits a report. Every figure names the artifact it was reduced from.*
 
 Four sections, always in this order: **the week ahead** (what each GPU does for the next seven days) ·
-**decisions that fill the gaps** · **what changed** · **what is not claimed**. What each experiment
-*is* and what it found is in the companion document, **`experiments-overview.html`** — one slide per
-experiment.
+**decisions that fill the gaps** · **what changed** · **what is not claimed**. Written 2026-10-08
+00:40Z on node1. The previous deck is 2026-09-22; the sixteen days between are only partly
+reconciled here (section 3 says which part).
 
 ---
 
@@ -15,77 +15,76 @@ experiment.
 <!--GANTT-->
 
 **How to read it.** Colour is the campaign. **Solid** = running now. **Tinted** = will start by
-itself (queued, no decision needed). **Outlined** = proposed — designed work the orchestrator would
-place there, which needs your OK. **Grey** = unfilled, and the reason is on hover. Hover any block
-for its dates and the basis of its times; the table under the chart lists every block.
+itself. **Outlined** = proposed — designed work that needs an OK before it launches. **Grey** =
+unfilled, and the reason is on hover. Every end time is derived from the run's own metrics:
+mean `step_ms` over its last 2,000 steps × the steps left of 252,300.
 
 **What the chart says.**
 
-- **Through Wednesday the fleet is full.** 6 of 7 cards are working; the 4090 picked up noise-curriculum
-  seed 2 at 11:23Z today, by its launcher, the moment its held-out pass completed.
-- **From Wednesday 23 the fleet empties.** third GPU1 frees ~02:25Z Wed, top GPU1 ~06:10Z Wed (if the
-  X-053 gate runs there, otherwise ~21:45Z tonight), third GPU0 ~23:15Z Wed, top GPU0 ~06:25Z Thu.
-  **By Thursday morning four 5080s have nothing designed and unblocked to run** — section 2 is what
-  would fill them.
-- **node1 is booked to Friday night** by the schedule round (sequential by design) and could take
-  the noise curriculum's 100-epoch pair from Saturday.
-- **hyperlolipop is dark all week.**
+- **Through Friday the fleet is full.** 6 of 6 training cards run the [S43f] pilot (3 arms × 2
+  seeds × 100 epochs, launched 2026-10-07 from `corpus/v5e` `85c2523`). The runs are 13–17% done.
+  hyperlolipop is dark.
+- **Every end has slipped since yesterday's plan**, by 0 to 8 h. Five of the six cards now take
+  6–13% longer per step than they measured at 15:30Z yesterday. The last run, top100 seed 1 on
+  third GPU0, now ends **Sat 10 Oct 14:50Z** instead of 06:30Z. The ws-rtx4090 is the only card
+  that has not slowed.
+- **From Saturday the fleet empties.** The four 5080s free between Sat 00:05Z and 14:50Z, and
+  nothing designed is placed after them. node1 and ws-rtx4090 carry the draws until about Sun
+  11 Oct 10:30Z, then go dark too. **By Sunday midday no card has anything placed.**
+- **The headline is the epoch-100 draws plus Lean verification on node1.** The draws (pass@32,
+  the decision metric) end about **Sun 11 Oct 10:30Z**. That time is bound by the slowest training
+  run, not by draw capacity. How long verification then takes has not been measured.
 
 ---
 
 ## 2 · Decisions that fill the gaps
 
-Ordered by how much card-time each one fills. Each is designed work; what it needs is a placement
-decision, because its design named a different card or needs a result first.
-
 | # | decision | fills | cost | why it is yours |
 |---|---|---|---|---|
-| 1 | **Score each schedule-round arm on the 4090 as it finishes** (X-029 Wed, X-031 Thu, X-030 Sat) | 4090, ~8 h each | a 47 GB copy + 7.7 h per arm | same basis as your 22 Sep OK for `sched-ep50`; the queue names node1 |
-| 2 | **Run the X-053 gate on top GPU1 tonight** | top:1, ≤ 8 h | 2 checkpoints copied from node1 | its queue names node1, busy to Fri; held-out loss is card-independent |
-| 3 | **Place X-052's 100-epoch pair** once the screen reads (~Thu 06:25Z) — node1 from Sat, or two 5080s from Thu | node1 Sat–Mon, or 2 × 5080 | ~2 × 1.6 d | which pair runs is the pre-registered rule's; where it runs is yours |
-| 4 | **If the X-053 gate passes: its three 100-epoch arms** on the three free 5080s from Thu | third:0, third:1, top:0 | ~2 d each | the gate decides whether they run; the card choice is yours |
-| 5 | **The schedule round's secondary key** (verified pass@32 on the complement) | hyperlolipop (verification) + a GPU (draws) | no queue exists | the round calls it required; nobody has designed its draw |
-| 6 | X-027's fork, X-048's voided trigger, X-035's deferral | hyperlolipop / none | — | unchanged from earlier decks |
+| 1 | **Approve the [S43f] draw plan, and say who launches it.** epoch 16 + epoch 100 seed 1 on node1; epoch 50 + epoch 100 seed 2 on ws-rtx4090 | node1 Fri 21:45Z → Sun 10:30Z · 4090 Fri 16:30Z → Sun 02:10Z | ~67 h of 4090 time at the measured 140 ms/candidate | The v5e session placed these blocks and owns [S43f]. It may intend to launch them itself, and two launchers filling one card is the failure this role exists to prevent. |
+| 2 | **What the four 5080s do from Saturday** | top:0/1 from Sat ~03:30Z · third:1 from Sat 00:05Z · third:0 from Sat 14:50Z — ~4 card-days each to the horizon | — | Nothing designed and unblocked exists. v6a and D1–D7 are ruled in *after* the pilot (BD-020), and their design is not written. Extra [S43f] seeds would be a design change. |
+| 3 | **Moving a draw group to a top 5080** (a permitted draw host) | top:0/1 Saturday | a fit and rate measurement first (18.3 GB peak at batch 64 against 16 GB) | It would **not** bring the headline forward, because the headline waits on top100 seed 1's training. Listed so it isn't proposed again for that reason. |
+| 4 | **The experiment register** | — | — | Ids X-001…X-061 are spread over several branches, and [S43f] has no X row on this branch. Merging the registers is a decision about which schema wins. |
 
-**Recommendation:** 1 and 2 now (cheap, designed, the same kind of move you already approved), and
-decide 3 and 4 together on Thursday morning when the screen and the gate have both read.
+**Recommendation:** answer 1 before Friday 16:30Z, when ws-rtx4090 frees. Decide 2 before
+Saturday, or four 5080s go dark for most of the week.
 
 ---
 
-## 3 · What changed since the last deck
+## 3 · What changed since the last deck (2026-09-22)
 
-**11:35Z pass** (the 09:30Z plan held; every ETA moved by under 25 minutes):
-
-- **Completed:** `s37-v3-pilot-s1`'s held-out scoring on the 4090, 50/50 at 11:22Z (X-054). The box
-  has been up 26 days, so this is a completion, not a stop.
-- **Started by itself:** the noise-curriculum screen's seed 2 on the 4090 at 11:23Z. Its one-shot
-  launcher fired as designed. This block has gone from *tinted* to *solid*.
-- **No decision recorded yet** on section 2's items 1 and 2. They stay outlined.
-- **The orchestrator role was re-registered with `--force`** after a context clear. The worktree is
-  the same and the session id is new; the log records the handover.
-
-**09:30Z pass:**
-
-- **ws-rtx5080-bottom is retired** (your decision, 21 Sep: "jiaming takes over on it"); **ws-rtx5080-third
-  is provisioned** in its place (setup green on both cards, `edbd0f6`).
-- **Completed:** the v2 half of the held-out family, all 8 arms (`s37-k16-pilot-s1` finished 02:45Z on
-  third after being moved off bottom).
-- **Launched on your "Both" (09:00Z):** `sched-ep50`'s scoring on top GPU0 — its first launch drew the
-  wrong evaluation slate (`--epoch` defaults to the run's last epoch, and epoch is in the design);
-  caught from the printed design line and relaunched with `--epoch 99`, now paired with its control.
-  The noise-curriculum screen: seed 0 running on third GPU0, seeds 1 and 2 queued behind the passes
-  on top GPU0 and the 4090.
-- **The two-register collision is resolved** (`main` merged the negation campaign); the held-out family
-  is **X-054** in the shared register.
+- **[S43f] launched 2026-10-07.** The first launch (~14:20Z, launch commit `8d89663`) died at steps 3/13
+  on `MfuAboveOne`. It was fixed in `e6af650` and relaunched ~14:45Z. A second relaunch from
+  `85c2523` priced MFU at real encoder tokens and moved node1 and ws-rtx4090 to the `scmd-t211`
+  env (torch 2.11.0+cu128), because torch 2.10's Inductor failed on the v5e graphs; its queues are
+  renamed `-r2`. The third 5080's runs resumed from `e6af650` checkpoints at step 2,523.
+- **The epoch-16 stop clause has read seed 2.** `pointer_emission_ratio_epoch16_min = 0.5`:
+  none **0.676**, lean_core **0.712**, top100 **0.715**. Source: the pre-registered reader
+  `s43f-e16-ptr` → `/data/scmd/data/s43f_v1/ptr/*.seed2.json`, 00:18–00:19Z. The seed-1 arms
+  reach epoch 16 at about 01:00Z (none, lean_core) and 02:10Z (top100).
+- **The fleet is node1, ws-rtx4090, top (2 GPUs) and third (2 GPUs).** ws-rtx5080-bottom stays
+  retired, and [S43f]'s draw hosts are node1, ws-rtx4090 and top.
+- **The orchestrator role was unheld from 2026-09-24 until this pass**, and this pass did **not**
+  register it (that step is waiting on the maintainer's go-ahead). The 22 Sep schedule (schedule
+  round X-029…X-032, noise curriculum X-049…X-053) is replaced by the [S43f] plan the v5e session
+  wrote at `corpus/v5e` `4295cef`.
+- **Housekeeping:** `main` merged into `p15/round` (`3359d1a`, 4,319 passed / 0 failed). 28 idle,
+  clean agent worktrees removed (`.claude/worktrees` 36 → 9.8 GB; branches kept).
+- **Not reconciled this pass:** what the schedule round, the noise curriculum and X-056's pass@k
+  draws produced between 09-22 and 10-07. Their write-ups are *not located* here.
 
 ---
 
 ## 4 · What is not claimed
 
-- **No result is read here.** Six completed artifacts wait for their campaigns: `sched-ep50` (being
-  scored), `s37-k8-pilot`, `s37-tuned-pilot-s1`, `s37-k16-pilot`, `s37-v2-control-s1`, `s37-k16-pilot-s1`.
-- **Every "proposed" block is a proposal.** Nothing outlined in the chart runs until you say so.
-- **Times more than a day out are derived.** Each block's basis says whether it is measured on the
-  card, taken from a sibling job, or the design's own estimate.
-- **The noise-curriculum screen runs from an unmerged branch** (`800988a`). Its own node1 queue for
-  seed 0 must not also be drained, or seed 0 runs twice. GAP-M5-014 (no bitwise resume) applies.
+- **No [S43f] pass@k exists yet.** The training store's per-step `ptr_frac_*` was not read: a
+  per-step rate over a rare class is noise.
+- **Seed 1's epoch-16 reads have not landed.** The stop clause is not cleared for that seed.
+- **Every end time is derived**, from a 2,000-step mean. The slowdown since launch is unexplained
+  (bucket mix, thermals, or contention). If it continues, the ends slip again, and the headline
+  with them.
+- **The draw blocks are proposed, not committed.** A draw's fit and rate on a 16 GB 5080 is
+  unmeasured.
+- **Verification time after the draws is unmeasured**, so "the headline result" has no ETA.
+- **Not published:** no Dropbox copy, no calendar events, and `experiments-overview.html` was not
+  refreshed this pass.
