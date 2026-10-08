@@ -58,10 +58,12 @@ Saturday, or four 5080s go dark for most of the week.
   `85c2523` priced MFU at real encoder tokens and moved node1 and ws-rtx4090 to the `scmd-t211`
   env (torch 2.11.0+cu128), because torch 2.10's Inductor failed on the v5e graphs; its queues are
   renamed `-r2`. The third 5080's runs resumed from `e6af650` checkpoints at step 2,523.
-- **The epoch-16 stop clause has read seed 2.** `pointer_emission_ratio_epoch16_min = 0.5`:
-  none **0.676**, lean_core **0.712**, top100 **0.715**. Source: the pre-registered reader
-  `s43f-e16-ptr` → `/data/scmd/data/s43f_v1/ptr/*.seed2.json`, 00:18–00:19Z. The seed-1 arms
-  reach epoch 16 at about 01:00Z (none, lean_core) and 02:10Z (top100).
+- **The epoch-16 stop clause has read all six runs, and none fires.** The bar is
+  `pointer_emission_ratio_epoch16_min = 0.5`. Seed 1: none **0.666**, lean_core **0.698**, top100
+  **0.705**. Seed 2: none **0.676**, lean_core **0.712**, top100 **0.715**. Each is EMA weights at
+  step 40,368 on the final 1,000-row population (sha `6d09b412…`). Source: the pre-registered reader
+  `s43f-e16-ptr` → `/data/scmd/data/s43f_v1/ptr/*.json`, 00:18–02:21Z 8 Oct; the unit logged
+  "all six read" at 02:36:51Z and exited.
 - **The fleet is node1, ws-rtx4090, top (2 GPUs) and third (2 GPUs).** ws-rtx5080-bottom stays
   retired, and [S43f]'s draw hosts are node1, ws-rtx4090 and top.
 - **The orchestrator role was unheld from 2026-09-24 until this pass**, and this pass did **not**
@@ -79,7 +81,12 @@ Saturday, or four 5080s go dark for most of the week.
 
 - **No [S43f] pass@k exists yet.** The training store's per-step `ptr_frac_*` was not read: a
   per-step rate over a rare class is noise.
-- **Seed 1's epoch-16 reads have not landed.** The stop clause is not cleared for that seed.
+- **The epoch-16 ratios rank no arm.** In both seeds they run none < lean_core < top100, but this
+  is a pointer-emission rate, not pass@k.
+- **A provenance question for the v5e session:** all six epoch-16 records give the checkpoint's
+  `git_sha` as `8d89663` (the first launch commit). The runs were relaunched from `85c2523`, and
+  third's two runs resumed from `e6af650` checkpoints. Whether that field records the first launch
+  or the code that trained the weights has not been checked.
 - **Every end time is derived**, from a 2,000-step mean. The slowdown since launch is unexplained
   (bucket mix, thermals, or contention). If it continues, the ends slip again, and the headline
   with them.
