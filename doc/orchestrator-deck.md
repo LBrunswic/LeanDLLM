@@ -86,5 +86,6 @@ Saturday, or four 5080s go dark for most of the week.
 - **The draw blocks are proposed, not committed.** A draw's fit and rate on a 16 GB 5080 is
   unmeasured.
 - **Verification time after the draws is unmeasured**, so "the headline result" has no ETA.
-- **Not published:** no Dropbox copy, no calendar events, and `experiments-overview.html` was not
-  refreshed this pass.
+- **The six training ETAs are on the calendar**, one event each, at the derived ends above. The
+  proposed draws have no event because nothing has launched them. `experiments-overview.html` was
+  not refreshed this pass.
