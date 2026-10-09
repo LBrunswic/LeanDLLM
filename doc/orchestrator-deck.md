@@ -1,4 +1,4 @@
-# SCMD fleet — the week ahead · 2026-10-09
+# SCMD fleet — the week ahead · 2026-10-09 (17:45Z)
 
 > *Analysis deck. Nothing here moves a `config/gates.toml` threshold, edits an `[m]` figure, or
 > emits a report. Every figure names the artifact it was reduced from.*
@@ -23,20 +23,23 @@ lean_core seed 2 2.5 h early.
 
 **What the chart says.**
 
-- **All six runs are 66–87% done, and they finish between tonight and Saturday morning.**
-  lean_core s2 (ws-rtx4090) ends ~19:00Z today; top100 s2 (node1) ~21:05Z; none s2 (third:1)
-  ~23:35Z; none s1 and lean_core s1 (top:0/1) ~02:55Z Sat; and top100 s1 (third:0) — the last —
-  **~09:55Z Sat**, five hours earlier than the 8 Oct deck said. Its step rate recovered from 1,031
-  to ~922 ms. hyperlolipop is dark.
-- **The first card to free is ws-rtx4090, ~19:00Z tonight, and nothing is set to start on it.**
-  The v5e session built the draw driver (`tools/v5e_draw_group.sh`, `88f150a`) but no queue or
-  launcher. That makes decision 1 below due today.
-- **From Saturday morning the four 5080s have nothing placed.** node1 and ws-rtx4090 carry the
-  draws until ~04:40Z (4090) and ~06:45Z (node1) on **Sun 11 Oct**, then go dark too.
-- **The epoch-100 draws end ~06:45Z Sun**, 3¾ h earlier than the 8 Oct deck said. They are now
-  bound by node1's draw queue, not by training: top100 s1's checkpoint is on node1 ~10:55Z Sat, and
-  node1 is busy with the epoch-16 draws until 12:05Z. How long Lean verification takes afterwards
-  has not been measured.
+- **Two of the six runs were killed today by their own queue timeouts, and both are resumed.** At
+  14:08Z the 24 GB cards' `-r2` queues hit `timeout_s = 168480` (46.8 h). That limit was set from a
+  design estimate of ~512 ms/step on a 4090, while the cards measure 737–765. top100 s2 (node1)
+  stopped on its epoch-87 checkpoint and lost nothing. lean_core s2 (ws-rtx4090) lost 1,567 steps.
+  Both were dark for 2.6 h, until this pass found them, and both resumed at 16:44–16:45Z under
+  `-r3` queues (stepping again from 16:51Z). They now end ~23:50Z and ~22:00Z tonight.
+- **The 5080s carry the same defect, and it is guarded.** Their `-r2` timeout (62.4 h) fires
+  ~05:43Z Sat. none s2, none s1 and lean_core s1 finish before it. **top100 s1 does not** (it needs
+  until ~09:55Z), so a resume guard on each 5080 restarts a run from its last epoch checkpoint if
+  the timeout cuts it short. top100 s1 is now expected ~10:45Z Sat.
+- **The draws are committed** (maintainer, 2026-10-09: the orchestrator launches them). ws-rtx4090
+  draws epoch 50, then the epoch-100 seed-2 headline group, from ~22:00Z tonight to ~07:40Z Sun.
+  node1 draws epoch 16, then the epoch-100 seed-1 headline group, from ~23:50Z to **~09:30Z Sun**.
+  Each chain runs a 2-target smoke test into a scratch directory first.
+- **From Saturday morning the four 5080s have nothing placed**, and from Sunday morning neither do
+  node1's and the 4090's GPUs. Lean verification and scoring of the draws run on node1's CPU, and
+  **nobody has launched them yet** (decision 1).
 
 ---
 
@@ -44,13 +47,11 @@ lean_core seed 2 2.5 h early.
 
 | # | decision | fills | cost | why it is yours |
 |---|---|---|---|---|
-| 1 | **Approve the [S43f] draw plan, and say who launches it — due ~19:00Z TODAY.** Epoch 16 + epoch 100 seed 1 on node1; epoch 50 + epoch 100 seed 2 on ws-rtx4090 | 4090 Fri 19:00Z → Sun 04:40Z · node1 Fri 21:05Z → Sun 06:45Z | ~67 h of 4090 time at the measured 140 ms/candidate | The v5e session placed these blocks and owns [S43f]. It may intend to launch them itself, and two launchers on one card is the failure this role exists to prevent. Ready to go: `tools/v5e_fleet_sync.sh ckpt ws-rtx4090 50`, then `tools/v5e_draw_group.sh 50 1` and `… 50 2` on the box. |
-| 2 | **What the four 5080s do from Saturday** | third:1 from Fri 23:35Z · top:0/1 from Sat 02:55Z · third:0 from Sat 09:55Z — ~4–5 card-days each to the horizon | — | Nothing designed and unblocked exists. v6a and D1–D7 are ruled in *after* the pilot (BD-020), and their design is not written. Extra [S43f] seeds would be a design change. |
-| 3 | **Move the epoch-16 draws to a top 5080** (a permitted draw host) | top:0/1 from Sat 02:55Z | a fit and rate measurement first (18.3 GB peak at batch 64 against 16 GB) | It now **would** bring the seed-1 headline forward, but only by ~70 min (node1 could start it at 10:55Z instead of 12:05Z). Probably not worth the measurement. |
-| 4 | **The experiment register** | — | — | Ids X-001…X-061 are spread over several branches, and [S43f] has no X row on this branch. Merging the registers is a decision about which schema wins. |
+| 1 | **Who launches Lean verification and `v5e-score`** for each draw group as it lands | node1 CPU, from ~13:00Z Sat (first groups) | 8 workers; duration and memory unmeasured for v5e kernel mode | It is the [S43f] verdict pipeline. The draw decision did not cover it, and the v5e session owns it. |
+| 2 | **What the four 5080s do from Saturday** | third:1 from Fri 23:35Z · top:0/1 from Sat 02:55Z · third:0 from Sat ~10:45Z | — | Nothing designed and unblocked exists. v6a and D1–D7 are ruled in *after* the pilot (BD-020). |
+| 3 | **The experiment register** | — | — | Ids X-001…X-061 are spread over several branches, and [S43f] has no X row here. |
 
-**Recommendation:** answer 1 before 19:00Z today, or ws-rtx4090 sits idle from tonight. Decide 2
-before Saturday, or four 5080s go dark for most of the week.
+**Recommendation:** decide 1 before Saturday 13:00Z, when the first draw groups land.
 
 ---
 
@@ -69,12 +70,25 @@ before Saturday, or four 5080s go dark for most of the week.
   "all six read" at 02:36:51Z and exited.
 - **The fleet is node1, ws-rtx4090, top (2 GPUs) and third (2 GPUs).** ws-rtx5080-bottom stays
   retired, and [S43f]'s draw hosts are node1, ws-rtx4090 and top.
-- **The orchestrator role was unheld from 2026-09-24 until this pass**, and this pass did **not**
-  register it (that step is waiting on the maintainer's go-ahead). The 22 Sep schedule (schedule
+- **The orchestrator role was unheld from 2026-09-24 until 9 Oct 16:41Z.** The 22 Sep schedule (schedule
   round X-029…X-032, noise curriculum X-049…X-053) is replaced by the [S43f] plan the v5e session
   wrote at `corpus/v5e` `4295cef`.
 - **Housekeeping:** `main` merged into `p15/round` (`3359d1a`, 4,319 passed / 0 failed). 28 idle,
   clean agent worktrees removed (`.claude/worktrees` 36 → 9.8 GB; branches kept).
+- **9 Oct 14:08Z — two runs killed by their queues' own timeouts; both resumed 16:44Z.**
+  `s43f-top100-s2` (node1) and `s43f-leancore-s2` (ws-rtx4090) logged `timeout — exceeded
+  timeout_s = 168480`. The `-r3` resume queues are `/data/scmd/pm/queues/2026-10-09-node1-…-r3.toml`
+  and `~/scmd/pm/queues/2026-10-09-ws4090-…-r3.toml` on the box. `scmd/` and `configs/` are
+  identical between the launch commit `85c2523` and the checkouts' `4e68c2c`.
+- **9 Oct 17:38Z — resume guards on the 5080s** (maintainer's OK): `~/scmd/pm/orch-s43f-resume-guard.sh`,
+  one per run, each watching its `-r2` supervisor pid and holding a `-r3` queue. Each logs to
+  `~/scmd/pm/orch-s43f-resume-guard-<run>.log`. A run that completes is left alone.
+- **9 Oct 16:58Z — the draw launchers** are systemd --user units on node1: `s43f-draws-node1` and
+  `s43f-draws-ws4090` (scripts and logs in `/data/scmd/pm/orch-s43f-draws-*`). Epoch-50
+  checkpoints were staged on ws-rtx4090 at ~16:55Z.
+- **The orchestrator role is registered** to this session (`/data/scmd/pm/ORCHESTRATOR.json`).
+- **node1 is shared with scmd-lead's v6a rehearsal**: jobs ≤ 4, MemoryMax 24G, ionice -c2 -n7,
+  until Sat 18:00Z. The full v6a build waits for this role's "node1 free" after verification.
 - **9 Oct 12:17Z — a false alarm, recorded.** `fleet.py scan` showed ws-rtx4090 at 0% with its
   trainer resident. It was the epoch-87 checkpoint save (`step_00219501`, written that minute).
   Utilisation was back to 80–89% within 20 s, and the box has been up 43 days.
@@ -95,8 +109,7 @@ before Saturday, or four 5080s go dark for most of the week.
   or the code that trained the weights has not been checked.
 - **Every end time is derived**, from 36 h of wall-clock progress. Per-step rates moved by up to
   13% in both directions over the first two days for reasons not established.
-- **The draw blocks are proposed, not committed.** A draw's fit and rate on a 16 GB 5080 is
-  unmeasured.
+- **The draw launchers have not fired yet.** Each has a smoke step, but neither has run a draw.
 - **Verification time after the draws is unmeasured**, so "the headline result" has no ETA.
 - **The six training ETAs are on the calendar**, one event each. Events whose ETA moved by more
   than 30 min were re-timed on 9 Oct. The
