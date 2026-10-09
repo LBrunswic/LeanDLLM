@@ -38,8 +38,8 @@ lean_core seed 2 2.5 h early.
   node1 draws epoch 16, then the epoch-100 seed-1 headline group, from ~23:50Z to **~09:30Z Sun**.
   Each chain runs a 2-target smoke test into a scratch directory first.
 - **From Saturday morning the four 5080s have nothing placed**, and from Sunday morning neither do
-  node1's and the 4090's GPUs. Lean verification and scoring of the draws run on node1's CPU, and
-  **nobody has launched them yet** (decision 1).
+  node1's and the 4090's GPUs. Lean verification and scoring of the draws run on node1's CPU,
+  launched by `s43f-verify` as each group completes.
 
 ---
 
@@ -47,11 +47,11 @@ lean_core seed 2 2.5 h early.
 
 | # | decision | fills | cost | why it is yours |
 |---|---|---|---|---|
-| 1 | **Who launches Lean verification and `v5e-score`** for each draw group as it lands | node1 CPU, from ~13:00Z Sat (first groups) | 8 workers; duration and memory unmeasured for v5e kernel mode | It is the [S43f] verdict pipeline. The draw decision did not cover it, and the v5e session owns it. |
+| 1 | ~~Who launches Lean verification and `v5e-score`~~ — **taken 9 Oct**: the orchestrator does (`s43f-verify`); the floor and controls have run | node1 CPU, as each group lands | measured ~0.04 s/check (tactics) and ~0.35 s/check (gold proofs), wall, 4 jobs | — |
 | 2 | **What the four 5080s do from Saturday** | third:1 from Fri 23:35Z · top:0/1 from Sat 02:55Z · third:0 from Sat ~10:45Z | — | Nothing designed and unblocked exists. v6a and D1–D7 are ruled in *after* the pilot (BD-020). |
 | 3 | **The experiment register** | — | — | Ids X-001…X-061 are spread over several branches, and [S43f] has no X row here. |
 
-**Recommendation:** decide 1 before Saturday 13:00Z, when the first draw groups land.
+**Recommendation:** decide 2 before Saturday morning, or four 5080s go dark for the week.
 
 ---
 
@@ -75,6 +75,19 @@ lean_core seed 2 2.5 h early.
   wrote at `corpus/v5e` `4295cef`.
 - **Housekeeping:** `main` merged into `p15/round` (`3359d1a`, 4,319 passed / 0 failed). 28 idle,
   clean agent worktrees removed (`.claude/worktrees` 36 → 9.8 GB; branches kept).
+- **9 Oct 17:42–20:56Z — the evaluation's draw-independent passes have run on node1** (CPU, kernel
+  mode, the dry run's settings: 4 jobs, 8/16/32 GB caps). Each figure is quoted from its own instrument.
+  - **Ambient floor** (`v5e-floor`, `floor/floor.json`): the 15-tactic battery closes **119 / 1,000**
+    targets, so the headline is scored on the other 881. 15,000 checks in 10 min 20 s, 1.9 GB peak.
+  - **Verifier controls** (`controls/<arm>/{gold,corrupt}.verdicts.jsonl`, not read by `v5e-score`):
+    gold is accepted on **997 / 1,000** targets in every arm, and corrupted gold is rejected on
+    **3,870 / 3,648 / 3,647 of 3,870 / 3,648 / 3,647** distinct near misses (none / lean_core / top100).
+    The same 3 gold proofs fail in all three arms, each a rendering defect, not a verifier fault:
+    an ambiguous bare `trans` (`mul_inv_le_one_iff`), a `let` layout error
+    (`LinearIsometry.im_apply_eq_im_or_neg_of_re_apply_eq_re`), and an unknown universe name
+    (`CategoryTheory.Presheaf.isSheaf_iff_of_isGeneratedByOneHypercovers`). The gold ceiling is 0.997.
+  - **The verification launcher** `s43f-verify` (`/data/scmd/pm/orch-s43f-verify.sh`) verifies each
+    draw group once it is complete (manifest + line count), then runs `v5e-score` when all 18 exist.
 - **9 Oct 14:08Z — two runs killed by their queues' own timeouts; both resumed 16:44Z.**
   `s43f-top100-s2` (node1) and `s43f-leancore-s2` (ws-rtx4090) logged `timeout — exceeded
   timeout_s = 168480`. The `-r3` resume queues are `/data/scmd/pm/queues/2026-10-09-node1-…-r3.toml`

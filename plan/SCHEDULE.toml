@@ -198,7 +198,7 @@ why = "after the headline draws"
 [[gap]]
 lane = "node1:0"
 start = "2026-10-11T09:30:00Z"
-why = "after the headline draws. Lean verification + v5e-score then run on node1 CPU (8 workers; duration unmeasured) and are NOT yet launched by anyone"
+why = "after the headline draws. Lean verification (s43f-verify, CPU, already running per group) then v5e-score; no GPU work designed"
 [[gap]]
 lane = "hyperlolipop:0"
 start = "2026-10-09T12:00:00Z"
