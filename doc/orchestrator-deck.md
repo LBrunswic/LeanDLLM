@@ -1,12 +1,12 @@
-# SCMD fleet — the week ahead · 2026-10-08
+# SCMD fleet — the week ahead · 2026-10-09
 
 > *Analysis deck. Nothing here moves a `config/gates.toml` threshold, edits an `[m]` figure, or
 > emits a report. Every figure names the artifact it was reduced from.*
 
 Four sections, always in this order: **the week ahead** (what each GPU does for the next seven days) ·
-**decisions that fill the gaps** · **what changed** · **what is not claimed**. Written 2026-10-08
-00:40Z on node1. The previous deck is 2026-09-22; the sixteen days between are only partly
-reconciled here (section 3 says which part).
+**decisions that fill the gaps** · **what changed** · **what is not claimed**. Re-timed 2026-10-09
+12:40Z on node1; first written 2026-10-08 00:40Z. The previous deck is 2026-09-22, and the sixteen
+days between are only partly reconciled here (section 3 says which part).
 
 ---
 
@@ -16,24 +16,27 @@ reconciled here (section 3 says which part).
 
 **How to read it.** Colour is the campaign. **Solid** = running now. **Tinted** = will start by
 itself. **Outlined** = proposed — designed work that needs an OK before it launches. **Grey** =
-unfilled, and the reason is on hover. Every end time is derived from the run's own metrics:
-mean `step_ms` over its last 2,000 steps × the steps left of 252,300.
+unfilled, and the reason is on hover. Every training end is derived from **wall-clock** progress:
+the steps each run advanced between the 8 Oct ~00:05Z and 9 Oct ~12:10Z observations of its
+`metrics.jsonl`. The 8 Oct deck used `step_ms` alone, which leaves out checkpoint pauses and put
+lean_core seed 2 2.5 h early.
 
 **What the chart says.**
 
-- **Through Friday the fleet is full.** 6 of 6 training cards run the [S43f] pilot (3 arms × 2
-  seeds × 100 epochs, launched 2026-10-07 from `corpus/v5e` `85c2523`). The runs are 13–17% done.
-  hyperlolipop is dark.
-- **Every end has slipped since yesterday's plan**, by 0 to 8 h. Five of the six cards now take
-  6–13% longer per step than they measured at 15:30Z yesterday. The last run, top100 seed 1 on
-  third GPU0, now ends **Sat 10 Oct 14:50Z** instead of 06:30Z. The ws-rtx4090 is the only card
-  that has not slowed.
-- **From Saturday the fleet empties.** The four 5080s free between Sat 00:05Z and 14:50Z, and
-  nothing designed is placed after them. node1 and ws-rtx4090 carry the draws until about Sun
-  11 Oct 10:30Z, then go dark too. **By Sunday midday no card has anything placed.**
-- **The headline is the epoch-100 draws plus Lean verification on node1.** The draws (pass@32,
-  the decision metric) end about **Sun 11 Oct 10:30Z**. That time is bound by the slowest training
-  run, not by draw capacity. How long verification then takes has not been measured.
+- **All six runs are 66–87% done, and they finish between tonight and Saturday morning.**
+  lean_core s2 (ws-rtx4090) ends ~19:00Z today; top100 s2 (node1) ~21:05Z; none s2 (third:1)
+  ~23:35Z; none s1 and lean_core s1 (top:0/1) ~02:55Z Sat; and top100 s1 (third:0) — the last —
+  **~09:55Z Sat**, five hours earlier than the 8 Oct deck said. Its step rate recovered from 1,031
+  to ~922 ms. hyperlolipop is dark.
+- **The first card to free is ws-rtx4090, ~19:00Z tonight, and nothing is set to start on it.**
+  The v5e session built the draw driver (`tools/v5e_draw_group.sh`, `88f150a`) but no queue or
+  launcher. That makes decision 1 below due today.
+- **From Saturday morning the four 5080s have nothing placed.** node1 and ws-rtx4090 carry the
+  draws until ~04:40Z (4090) and ~06:45Z (node1) on **Sun 11 Oct**, then go dark too.
+- **The epoch-100 draws end ~06:45Z Sun**, 3¾ h earlier than the 8 Oct deck said. They are now
+  bound by node1's draw queue, not by training: top100 s1's checkpoint is on node1 ~10:55Z Sat, and
+  node1 is busy with the epoch-16 draws until 12:05Z. How long Lean verification takes afterwards
+  has not been measured.
 
 ---
 
@@ -41,13 +44,13 @@ mean `step_ms` over its last 2,000 steps × the steps left of 252,300.
 
 | # | decision | fills | cost | why it is yours |
 |---|---|---|---|---|
-| 1 | **Approve the [S43f] draw plan, and say who launches it.** epoch 16 + epoch 100 seed 1 on node1; epoch 50 + epoch 100 seed 2 on ws-rtx4090 | node1 Fri 21:45Z → Sun 10:30Z · 4090 Fri 16:30Z → Sun 02:10Z | ~67 h of 4090 time at the measured 140 ms/candidate | The v5e session placed these blocks and owns [S43f]. It may intend to launch them itself, and two launchers filling one card is the failure this role exists to prevent. |
-| 2 | **What the four 5080s do from Saturday** | top:0/1 from Sat ~03:30Z · third:1 from Sat 00:05Z · third:0 from Sat 14:50Z — ~4 card-days each to the horizon | — | Nothing designed and unblocked exists. v6a and D1–D7 are ruled in *after* the pilot (BD-020), and their design is not written. Extra [S43f] seeds would be a design change. |
-| 3 | **Moving a draw group to a top 5080** (a permitted draw host) | top:0/1 Saturday | a fit and rate measurement first (18.3 GB peak at batch 64 against 16 GB) | It would **not** bring the headline forward, because the headline waits on top100 seed 1's training. Listed so it isn't proposed again for that reason. |
+| 1 | **Approve the [S43f] draw plan, and say who launches it — due ~19:00Z TODAY.** Epoch 16 + epoch 100 seed 1 on node1; epoch 50 + epoch 100 seed 2 on ws-rtx4090 | 4090 Fri 19:00Z → Sun 04:40Z · node1 Fri 21:05Z → Sun 06:45Z | ~67 h of 4090 time at the measured 140 ms/candidate | The v5e session placed these blocks and owns [S43f]. It may intend to launch them itself, and two launchers on one card is the failure this role exists to prevent. Ready to go: `tools/v5e_fleet_sync.sh ckpt ws-rtx4090 50`, then `tools/v5e_draw_group.sh 50 1` and `… 50 2` on the box. |
+| 2 | **What the four 5080s do from Saturday** | third:1 from Fri 23:35Z · top:0/1 from Sat 02:55Z · third:0 from Sat 09:55Z — ~4–5 card-days each to the horizon | — | Nothing designed and unblocked exists. v6a and D1–D7 are ruled in *after* the pilot (BD-020), and their design is not written. Extra [S43f] seeds would be a design change. |
+| 3 | **Move the epoch-16 draws to a top 5080** (a permitted draw host) | top:0/1 from Sat 02:55Z | a fit and rate measurement first (18.3 GB peak at batch 64 against 16 GB) | It now **would** bring the seed-1 headline forward, but only by ~70 min (node1 could start it at 10:55Z instead of 12:05Z). Probably not worth the measurement. |
 | 4 | **The experiment register** | — | — | Ids X-001…X-061 are spread over several branches, and [S43f] has no X row on this branch. Merging the registers is a decision about which schema wins. |
 
-**Recommendation:** answer 1 before Friday 16:30Z, when ws-rtx4090 frees. Decide 2 before
-Saturday, or four 5080s go dark for most of the week.
+**Recommendation:** answer 1 before 19:00Z today, or ws-rtx4090 sits idle from tonight. Decide 2
+before Saturday, or four 5080s go dark for most of the week.
 
 ---
 
@@ -72,6 +75,9 @@ Saturday, or four 5080s go dark for most of the week.
   wrote at `corpus/v5e` `4295cef`.
 - **Housekeeping:** `main` merged into `p15/round` (`3359d1a`, 4,319 passed / 0 failed). 28 idle,
   clean agent worktrees removed (`.claude/worktrees` 36 → 9.8 GB; branches kept).
+- **9 Oct 12:17Z — a false alarm, recorded.** `fleet.py scan` showed ws-rtx4090 at 0% with its
+  trainer resident. It was the epoch-87 checkpoint save (`step_00219501`, written that minute).
+  Utilisation was back to 80–89% within 20 s, and the box has been up 43 days.
 - **Not reconciled this pass:** what the schedule round, the noise curriculum and X-056's pass@k
   draws produced between 09-22 and 10-07. Their write-ups are *not located* here.
 
@@ -87,12 +93,12 @@ Saturday, or four 5080s go dark for most of the week.
   `git_sha` as `8d89663` (the first launch commit). The runs were relaunched from `85c2523`, and
   third's two runs resumed from `e6af650` checkpoints. Whether that field records the first launch
   or the code that trained the weights has not been checked.
-- **Every end time is derived**, from a 2,000-step mean. The slowdown since launch is unexplained
-  (bucket mix, thermals, or contention). If it continues, the ends slip again, and the headline
-  with them.
+- **Every end time is derived**, from 36 h of wall-clock progress. Per-step rates moved by up to
+  13% in both directions over the first two days for reasons not established.
 - **The draw blocks are proposed, not committed.** A draw's fit and rate on a 16 GB 5080 is
   unmeasured.
 - **Verification time after the draws is unmeasured**, so "the headline result" has no ETA.
-- **The six training ETAs are on the calendar**, one event each, at the derived ends above. The
+- **The six training ETAs are on the calendar**, one event each. Events whose ETA moved by more
+  than 30 min were re-timed on 9 Oct. The
   proposed draws have no event because nothing has launched them. `experiments-overview.html` was
   not refreshed this pass.

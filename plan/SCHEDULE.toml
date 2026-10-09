@@ -18,10 +18,10 @@
 # Times are UTC ISO-8601. `basis` is mandatory: measured / sibling / design estimate / derived.
 
 [meta]
-generated_at = "2026-10-08T00:40:00Z"
-horizon_start = "2026-10-08T00:00:00Z"
-horizon_end   = "2026-10-15T00:00:00Z"
-now           = "2026-10-08T00:40:00Z"
+generated_at = "2026-10-09T12:40:00Z"
+horizon_start = "2026-10-09T12:00:00Z"
+horizon_end   = "2026-10-16T12:00:00Z"
+now           = "2026-10-09T12:40:00Z"
 
 [[campaign]]
 key = "s43f"
@@ -61,7 +61,9 @@ id = "hyperlolipop:0"
 label = "hyperlolipop · laptop 4090"
 note = "16 GB laptop; can verify in Lean"
 
-# ── training: six runs, one per card, launched 2026-10-07 from corpus/v5e 85c2523 (plan/queue/
+# ── training: six runs (ends re-derived 2026-10-09 12:40Z from WALL-CLOCK progress between two
+#    observations — step_ms alone omits checkpoint pauses and put lean_core s2 2.5 h early)
+# ── six runs, one per card, launched 2026-10-07 from corpus/v5e 85c2523 (plan/queue/
 #    2026-10-07-*-s43f-*-r2.toml). Ends re-derived 2026-10-08 00:40Z from each run's own
 #    $data_root/runs/<run>/metrics.jsonl (pulled hourly by v5e-fleet-pull.timer): mean step_ms over
 #    the last 2,000 steps x the steps remaining of 252,300, from the file's sync time.
@@ -73,8 +75,8 @@ exp = "[S43f]"
 what = "train arm none, seed 1 (100 epochs)"
 state = "running"
 start = "2026-10-07T14:52:00Z"
-end   = "2026-10-10T03:30:00Z"
-basis = "measured: step 36,885 at 00:03Z, 859.5 ms/step over the last 2,000 (was 815 at 15:30Z, end then 10-10 00:30Z)"
+end   = "2026-10-10T02:55:00Z"
+basis = "measured (wall clock, includes checkpoint pauses): steps advanced between the 8 Oct ~00:05Z and 9 Oct ~12:10Z observations of $data_root/runs/s43f-none-s1/metrics.jsonl, 850.4 ms/step, step 189,429 at 12:05Z 9 Oct"
 [[block]]
 lane = "ws-rtx5080-top:1"
 campaign = "s43f"
@@ -83,8 +85,8 @@ exp = "[S43f]"
 what = "train arm lean_core, seed 1 (100 epochs)"
 state = "running"
 start = "2026-10-07T14:52:00Z"
-end   = "2026-10-10T03:20:00Z"
-basis = "measured: step 36,949 at 00:04Z, 857.7 ms/step over the last 2,000 (was 811 at 15:30Z, end then 10-10 00:15Z)"
+end   = "2026-10-10T02:55:00Z"
+basis = "measured (wall clock, includes checkpoint pauses): steps advanced between the 8 Oct ~00:05Z and 9 Oct ~12:10Z observations of $data_root/runs/s43f-leancore-s1/metrics.jsonl, 850.0 ms/step, step 189,493 at 12:05Z 9 Oct"
 [[block]]
 lane = "ws-rtx5080-third:0"
 campaign = "s43f"
@@ -93,8 +95,8 @@ exp = "[S43f]"
 what = "train arm top100, seed 1 (100 epochs) — the last run to finish"
 state = "running"
 start = "2026-10-07T14:33:00Z"
-end   = "2026-10-10T14:50:00Z"
-basis = "measured: step 33,315 at 00:06Z, 1,030.6 ms/step over the last 2,000 (was 913 at 15:30Z, end then 10-10 06:30Z)"
+end   = "2026-10-10T09:55:00Z"
+basis = "measured (wall clock, includes checkpoint pauses): steps advanced between the 8 Oct ~00:05Z and 9 Oct ~12:10Z observations of $data_root/runs/s43f-top100-s1/metrics.jsonl, 949.9 ms/step, step 165,893 at 11:05Z 9 Oct"
 [[block]]
 lane = "ws-rtx5080-third:1"
 campaign = "s43f"
@@ -103,8 +105,8 @@ exp = "[S43f]"
 what = "train arm none, seed 2 (100 epochs)"
 state = "running"
 start = "2026-10-07T14:33:00Z"
-end   = "2026-10-10T00:05:00Z"
-basis = "measured: step 41,205 at 00:06Z, 818.1 ms/step over the last 2,000 (was 756 at 15:30Z, end then 10-09 19:45Z)"
+end   = "2026-10-09T23:35:00Z"
+basis = "measured (wall clock, includes checkpoint pauses): steps advanced between the 8 Oct ~00:05Z and 9 Oct ~12:10Z observations of $data_root/runs/s43f-none-s2/metrics.jsonl, 809.8 ms/step, step 202,135 at 12:18Z 9 Oct"
 [[block]]
 lane = "ws-rtx4090:0"
 campaign = "s43f"
@@ -113,8 +115,8 @@ exp = "[S43f]"
 what = "train arm lean_core, seed 2 (100 epochs)"
 state = "running"
 start = "2026-10-07T14:52:00Z"
-end   = "2026-10-09T16:30:00Z"
-basis = "measured: step 42,891 at 00:09Z, 693.4 ms/step over the last 2,000 (unchanged from 694 at 15:30Z)"
+end   = "2026-10-09T19:00:00Z"
+basis = "measured (wall clock, includes checkpoint pauses): steps advanced between the 8 Oct ~00:05Z and 9 Oct ~12:10Z observations of $data_root/runs/s43f-leancore-s2/metrics.jsonl, 736.7 ms/step, step 219,555 at 12:18Z 9 Oct (live on the box)"
 [[block]]
 lane = "node1:0"
 campaign = "s43f"
@@ -123,8 +125,8 @@ exp = "[S43f]"
 what = "train arm top100, seed 2 (100 epochs)"
 state = "running"
 start = "2026-10-07T14:52:00Z"
-end   = "2026-10-09T21:45:00Z"
-basis = "measured: step 43,950 at 00:51Z, 775.9 ms/step over the last 2,000 (was 721 at 15:30Z, end then 10-09 17:15Z)"
+end   = "2026-10-09T21:05:00Z"
+basis = "measured (wall clock, includes checkpoint pauses): steps advanced between the 8 Oct ~00:05Z and 9 Oct ~12:10Z observations of $data_root/runs/s43f-top100-s2/metrics.jsonl, 765.0 ms/step, step 210,780 at 12:18Z 9 Oct"
 
 # ── evaluation, as the v5e session placed it (corpus/v5e 4295cef), re-timed to the new ends.
 #    Rate measured 2026-10-07 on node1's 4090: 140 ms/candidate (pilot_v5e, 32 steps, batch 64,
@@ -138,8 +140,8 @@ job = "draws e16 seed1 + seed2"
 exp = "[S43f]"
 what = "epoch-16 draws, both seed groups (report-only pass@32)"
 state = "proposed"
-start = "2026-10-09T21:45:00Z"
-end   = "2026-10-10T12:45:00Z"
+start = "2026-10-09T21:05:00Z"
+end   = "2026-10-10T12:05:00Z"
 basis = "measured rate: 2 x 192,000 candidates x 140 ms = 15.0 h; checkpoints already exist"
 [[block]]
 lane = "node1:0"
@@ -148,9 +150,9 @@ job = "draws e100 seed1 (headline)"
 exp = "[S43f]"
 what = "epoch-100 draws, seed-1 group, 160 per target: pass@32 (the decision) and pass@128"
 state = "proposed"
-start = "2026-10-10T15:50:00Z"
-end   = "2026-10-11T10:30:00Z"
-basis = "derived: starts after top100-s1 ends (10-10 14:50Z) + 1 h sync; measured rate 18.7 h"
+start = "2026-10-10T12:05:00Z"
+end   = "2026-10-11T06:45:00Z"
+basis = "derived: top100-s1 ends ~09:55Z Sat + 1 h sync = 10:55Z, but node1 is busy with the epoch-16 draws until 12:05Z, so it starts then; measured rate 18.7 h"
 [[block]]
 lane = "ws-rtx4090:0"
 campaign = "s43f-eval"
@@ -158,8 +160,8 @@ job = "draws e50 seed1 + seed2"
 exp = "[S43f]"
 what = "epoch-50 draws, both seed groups (report-only)"
 state = "proposed"
-start = "2026-10-09T16:30:00Z"
-end   = "2026-10-10T07:30:00Z"
+start = "2026-10-09T19:00:00Z"
+end   = "2026-10-10T10:00:00Z"
 basis = "measured rate on node1's 4090 (same part): 15.0 h; every epoch-50 checkpoint exists by ~10-09 03:00Z (derived)"
 [[block]]
 lane = "ws-rtx4090:0"
@@ -168,36 +170,36 @@ job = "draws e100 seed2 (headline)"
 exp = "[S43f]"
 what = "epoch-100 draws, seed-2 group, 160 per target"
 state = "proposed"
-start = "2026-10-10T07:30:00Z"
-end   = "2026-10-11T02:10:00Z"
+start = "2026-10-10T10:00:00Z"
+end   = "2026-10-11T04:40:00Z"
 basis = "measured rate on node1's 4090 (same part): 18.7 h; seed-2 runs all end by 10-10 00:05Z"
 
 # ── gaps
 [[gap]]
 lane = "ws-rtx5080-top:0"
-start = "2026-10-10T03:30:00Z"
+start = "2026-10-10T02:55:00Z"
 why = "after the pilot. A permitted draw host, but a draw at batch 64 peaked 18.3 GB on a 24 GB card and this card has 16 GB — unmeasured here. v6a / D1-D7 work is not designed yet (BD-020)"
 [[gap]]
 lane = "ws-rtx5080-top:1"
-start = "2026-10-10T03:20:00Z"
+start = "2026-10-10T02:55:00Z"
 why = "as top GPU0"
 [[gap]]
 lane = "ws-rtx5080-third:1"
-start = "2026-10-10T00:05:00Z"
+start = "2026-10-09T23:35:00Z"
 why = "after the pilot; not a draw host; nothing designed (v6a / D1-D7 rule in after the pilot)"
 [[gap]]
 lane = "ws-rtx5080-third:0"
-start = "2026-10-10T14:50:00Z"
+start = "2026-10-10T09:55:00Z"
 why = "as third GPU1"
 [[gap]]
 lane = "ws-rtx4090:0"
-start = "2026-10-11T02:10:00Z"
+start = "2026-10-11T04:40:00Z"
 why = "after the headline draws"
 [[gap]]
 lane = "node1:0"
-start = "2026-10-11T10:30:00Z"
+start = "2026-10-11T06:45:00Z"
 why = "after the headline draws; node1 then verifies on CPU (8 workers) — no GPU work designed"
 [[gap]]
 lane = "hyperlolipop:0"
-start = "2026-10-08T00:00:00Z"
+start = "2026-10-09T12:00:00Z"
 why = "nothing in [S43f] is placed on the laptop"
