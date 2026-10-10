@@ -1,0 +1,378 @@
+<!doctype html><html lang="en" data-theme="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>[S43f] training and evaluation report — 10 Oct 2026</title><style>
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:#0d1117;color:#e6edf3;
+ font:15px/1.55 system-ui,-apple-system,"Segoe UI",Helvetica,Arial,sans-serif}
+#deck{max-width:1280px;margin:0 auto;padding:16px}
+header.top{padding:8px 4px 2px}
+h1{font-size:28px;line-height:1.25;margin:4px 0 10px;color:#fff;letter-spacing:-.3px}
+section.level2{background:#161b22;border:1px solid #30363d;border-radius:10px;margin:0 0 18px;padding:26px 34px 24px}
+h2{font-size:21px;line-height:1.3;margin:0 0 14px;color:#fff;border-bottom:2px solid #30363d;padding-bottom:8px}
+h3{font-size:16px;margin:18px 0 8px;color:#7ee787}
+p{margin:0 0 10px} ul,ol{margin:0 0 12px;padding-left:22px} li{margin:0 0 5px}
+code{background:#21262d;border:1px solid #30363d;border-radius:4px;padding:.05em .32em;
+ font:12.5px/1.4 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:#ffa657}
+strong{color:#fff;font-weight:650} em{color:#c9d1d9} a{color:#58a6ff}
+blockquote{margin:12px 0;padding:10px 16px;background:#1c2128;border-left:4px solid #d29922;border-radius:0 7px 7px 0;color:#c9d1d9}
+blockquote p{margin:0}
+table{border-collapse:collapse;width:100%;margin:10px 0 14px;font-size:13.2px}
+th,td{border:1px solid #30363d;padding:6px 10px;text-align:left;vertical-align:top}
+th{background:#21262d;color:#fff;font-weight:650} tbody tr:nth-child(even){background:#1b2129}
+td code{white-space:normal}
+hr{display:none}
+p.part{display:grid;grid-template-columns:190px 1fr;gap:14px;margin:0;padding:8px 0;border-top:1px solid #262c36}
+p.part:first-of-type{border-top:none}
+p.part > .k{color:#8b949e;font-size:12px;font-weight:650;text-transform:uppercase;letter-spacing:.06em;padding-top:2px}
+p.part.result{background:#0f2417;margin:4px -12px;padding:10px 12px;border-radius:7px;border-top:none}
+p.part.result > .k{color:#7ee787}
+p.part.status > span:last-child{color:#d2a8ff;font-weight:600}
+nav.toc{columns:3;font-size:13px;margin:8px 0 0} nav.toc a{color:#9ecbff;text-decoration:none}
+.gantt-wrap{margin:6px -10px 4px}
+</style></head><body><div id="deck"><section id="s43f--training-and-evaluation-report--sat-10-oct-2026-0930z--held-out-1620z--first-pass128-1640z" class="level1">
+<h1>[S43f] — training and evaluation report · Sat 10 Oct 2026 (09:30Z · held-out 16:20Z · first pass@128 16:40Z)</h1><nav class="toc"><div><a href="#0--bottom-line-as-of-sat-1620z">0 · Bottom line (as of Sat 16:20Z)</a></div><div><a href="#1--training">1 · Training</a></div><div><a href="#2--evaluation--what-has-run">2 · Evaluation — what has run</a></div><div><a href="#3--evaluation--what-is-running-and-when-it-lands">3 · Evaluation — what is running, and when it lands</a></div><div><a href="#4--what-is-not-claimed">4 · What is not claimed</a></div><div><a href="#5--open-decisions">5 · Open decisions</a></div></nav>
+<blockquote>
+<p><em>Analysis report. Nothing here moves a <code>config/gates.toml</code> threshold, edits an <code>[m]</code> figure, or emits a stage report. Every figure names the artifact it was reduced from. One arm's pass@k is in (§3.1). It is NOT the decision, which is the paired gain over <code>none</code> at the same seed.</em></p>
+</blockquote>
+<section id="0--bottom-line-as-of-sat-1620z" class="level2">
+<h2>0 · Bottom line (as of Sat 16:20Z)</h2>
+<ul>
+<li><strong>Training is complete: all 6 runs reached 100 epochs</strong>, between Fri 21:57Z and Sat ~10:12Z. Three runs were cut short by their own queue time limits and resumed. None crashed, and the longest dark gap was 2.6 h (§1.1).</li>
+<li><strong>No run overfits at 100 epochs.</strong> Held-out loss reaches its minimum at epochs 90–95 and ends at epoch 100 within 0.0004 of it, and seeds agree to ~0.001 (§1.2).</li>
+<li><strong>Every pre-registered check so far passes.</strong> The epoch-16 stop clause passed on all six runs. The verifier accepts gold proofs on 997/1,000 targets in every arm and rejects every near miss. The ambient floor is 119/1,000 (§2).</li>
+<li><strong>The first pass@128 is in: <code>none</code> seed 2, epoch 100. It reads 0.1411 on the floor's 881-target complement</strong> (pass@32 0.1102, pass@1 0.0345), and 0.2106 over all 1,000 targets (§3.1). This is the no-core baseline arm, not the decision.</li>
+<li><strong>Verification is cheap.</strong> 72,597 distinct candidates took 29.9 min at 4 workers (~0.025 s each). The headline <strong><code>score-headline/</code> (the paired gains and D7) is due Sun ~12:00–12:30Z</strong>, right after the last epoch-100 draws end (Sun ~10:25Z / ~11:30Z). The first paired reading, seed 2's <code>lean_core</code> against <code>none</code>, is due Sun ~01:30Z.</li>
+</ul>
+<hr />
+</section>
+<section id="1--training" class="level2">
+<h2>1 · Training</h2>
+<p>Every figure in this table is taken from <code>/data/scmd/runs/&lt;run&gt;/metrics.jsonl</code>, using the mean of each run's last 2,000 logged steps, plus the mtime of its <code>ckpt/step_00252300.done</code> marker. Loss is <strong>training</strong> loss. The arms present <code>BASE</code> differently, so loss levels are <strong>not</strong> comparable across arms and rank nothing.</p>
+<table>
+<thead>
+<tr>
+<th>run</th>
+<th>card</th>
+<th>finished (UTC)</th>
+<th>days</th>
+<th>train loss, first 2k → last 2k steps</th>
+<th>ptr share pred / gold (last 2k)</th>
+<th>ms/step (last 2k)</th>
+<th>peak VRAM</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>none s1</td>
+<td>top GPU0</td>
+<td>Sat 03:04</td>
+<td>2.51</td>
+<td>1.0013 → 0.2135</td>
+<td>0.0295 / 0.0340</td>
+<td>819</td>
+<td>10.14 GB</td>
+</tr>
+<tr>
+<td>lean_core s1</td>
+<td>top GPU1</td>
+<td>Sat 02:53</td>
+<td>2.50</td>
+<td>0.9978 → 0.2095</td>
+<td>0.0244 / 0.0280</td>
+<td>814</td>
+<td>10.11 GB</td>
+</tr>
+<tr>
+<td>top100 s1</td>
+<td>third GPU0</td>
+<td>Sat ~10:12</td>
+<td>~2.81</td>
+<td>0.9734 → 0.2046</td>
+<td>0.0225 / 0.0256</td>
+<td>897</td>
+<td>9.71 GB</td>
+</tr>
+<tr>
+<td>none s2</td>
+<td>third GPU1</td>
+<td>Fri 23:32</td>
+<td>2.37</td>
+<td>1.0052 → 0.2082</td>
+<td>0.0295 / 0.0338</td>
+<td>771</td>
+<td>10.03 GB</td>
+</tr>
+<tr>
+<td>lean_core s2</td>
+<td>ws-rtx4090</td>
+<td>Fri 21:57</td>
+<td>2.30</td>
+<td>0.9882 → 0.2065</td>
+<td>0.0247 / 0.0281</td>
+<td>684</td>
+<td>10.28 GB</td>
+</tr>
+<tr>
+<td>top100 s2</td>
+<td>node1</td>
+<td>Fri 23:59</td>
+<td>2.38</td>
+<td>0.9712 → 0.2020</td>
+<td>0.0225 / 0.0254</td>
+<td>734</td>
+<td>10.11 GB</td>
+</tr>
+</tbody>
+</table>
+<p><code>days</code> counts from the 2026-10-07 relaunch (<code>corpus/v5e</code> <code>85c2523</code>) to the final checkpoint, and includes the resume gaps below. All six runs share one torch (2.11.0+cu128). Two seeds of the same arm agree to within about 0.005 in final training loss and to the third decimal in pointer share.</p>
+<section id="11--what-interrupted-training-and-what-it-cost" class="level3">
+<h3>1.1 · What interrupted training, and what it cost</h3>
+<table>
+<thead>
+<tr>
+<th>run</th>
+<th>what happened</th>
+<th>cost</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>top100 s2 (node1)</td>
+<td>killed Fri 14:08Z by its <code>-r2</code> queue's <code>timeout_s = 168480</code> (46.8 h); resumed 16:44Z under a <code>-r3</code> queue</td>
+<td>0 steps (it stopped on its epoch-87 checkpoint); 2.6 h dark</td>
+</tr>
+<tr>
+<td>lean_core s2 (ws-rtx4090)</td>
+<td>same limit, same minute; resumed 16:45Z</td>
+<td>1,567 steps (~20 min) back to epoch 90; 2.6 h dark</td>
+</tr>
+<tr>
+<td>top100 s1 (third GPU0)</td>
+<td>its 62.4 h limit fired Sat 05:43Z; the <strong>resume guard</strong> (installed Fri 17:38Z with your OK) restarted it at 05:44Z</td>
+<td>resumed from step 234,639; ~1 min dark</td>
+</tr>
+<tr>
+<td>the other three</td>
+<td>finished before their limits; their guards logged "completed — nothing to do"</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Why the limits were wrong.</strong> Each queue set <code>timeout_s</code> from a design estimate of "~1.5 d per 100 epochs" (~512 ms/step on a 4090). The cards measured 684–897 ms/step. <code>scmd/</code> and <code>configs/</code> are identical between the launch commit and the resume checkouts, so the resumed runs trained the same model. Resume is not bitwise (GAP-M5-014). Third's runs had already resumed once at launch.</p>
+</section>
+<section id="12--held-out-loss-added-sat-1620z" class="level3">
+<h3>1.2 · Held-out loss (added Sat 16:20Z)</h3>
+<p>The maintainer asked for held-out loss to run on the 5080s. <code>tools/measure/heldout_loss.py</code> refuses the v5e view (shard schema), so the orchestrator ported it to the v5e source as <code>/data/scmd/pm/v5e_heldout_loss.py</code>. The port uses the 1,000 test targets and EMA weights, and the run's <strong>own</strong> training objective (eos terminator, pad weight 0.1, 1/t). Each checkpoint is scored on 4 corruption draws. The corruptions are <strong>identical across checkpoints</strong>: the denominator is the same at every epoch, which is the check. All six runs share one design (<code>fd0008d6b81ea963</code>) and 33 common epochs. Results are in <code>/data/scmd/data/s43f_v1/heldout/&lt;arm&gt;.seed&lt;s&gt;.json</code> (third, 09:45–14:02Z).</p>
+<table>
+<thead>
+<tr>
+<th>run</th>
+<th>epoch 1</th>
+<th>16</th>
+<th>50</th>
+<th>85</th>
+<th>100</th>
+<th>minimum (epoch)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>none s1</td>
+<td>0.55535</td>
+<td>0.23692</td>
+<td>0.20291</td>
+<td>0.19000</td>
+<td>0.18905</td>
+<td>0.18903 (95)</td>
+</tr>
+<tr>
+<td>none s2</td>
+<td>0.55975</td>
+<td>0.23607</td>
+<td>0.20330</td>
+<td>0.18926</td>
+<td>0.18834</td>
+<td>0.18834 (91)</td>
+</tr>
+<tr>
+<td>lean_core s1</td>
+<td>0.56154</td>
+<td>0.24040</td>
+<td>0.20672</td>
+<td>0.19403</td>
+<td>0.19369</td>
+<td>0.19337 (90)</td>
+</tr>
+<tr>
+<td>lean_core s2</td>
+<td>0.56187</td>
+<td>0.23996</td>
+<td>0.20666</td>
+<td>0.19331</td>
+<td>0.19255</td>
+<td>0.19228 (94)</td>
+</tr>
+<tr>
+<td>top100 s1</td>
+<td>0.56111</td>
+<td>0.24135</td>
+<td>0.20720</td>
+<td>0.19531</td>
+<td>0.19511</td>
+<td>0.19469 (94)</td>
+</tr>
+<tr>
+<td>top100 s2</td>
+<td>0.56352</td>
+<td>0.24179</td>
+<td>0.20873</td>
+<td>0.19605</td>
+<td>0.19612</td>
+<td>0.19576 (94)</td>
+</tr>
+</tbody>
+</table>
+<p><strong>What it shows.</strong> No run overfits at 100 epochs. Held-out loss falls to a minimum between epochs 90 and 95 and ends at epoch 100 within 0.0004 of it. This is the repetition tolerance C2 claims, observed on held-out data for v5e at pilot scale. Seeds of one arm agree to within ~0.001. <strong>Levels are not compared across arms</strong>: each arm presents <code>BASE</code> differently, so the same target is a different prediction problem under each arm. Only verified pass@k ranks the arms. This is not an <code>[m]</code> figure, and nothing gated reads it.</p>
+<hr />
+</section>
+</section>
+<section id="2--evaluation--what-has-run" class="level2">
+<h2>2 · Evaluation — what has run</h2>
+<p>All of these were run on node1 in kernel mode (release <code>release-b5</code>, database <code>0b031c70…</code>, scmd-bench <code>9491050</code>, 4 jobs, caps 8/16/32 GB). Each figure is quoted from its own instrument.</p>
+<table>
+<thead>
+<tr>
+<th>pass</th>
+<th>result</th>
+<th>source</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Epoch-16 stop clause</strong> (<code>pointer_emission_ratio_epoch16_min = 0.5</code>)</td>
+<td>seed 1: none <strong>0.666</strong>, lean_core <strong>0.698</strong>, top100 <strong>0.705</strong> · seed 2: <strong>0.676 / 0.712 / 0.715</strong>; none fires</td>
+<td><code>data/s43f_v1/ptr/*.json</code> (<code>s43f-e16-ptr</code>, 8 Oct)</td>
+</tr>
+<tr>
+<td><strong>Ambient floor</strong>, 15 tactics × 1,000 targets</td>
+<td><strong>119 / 1,000</strong> targets closed, so the headline is scored on the other <strong>881</strong>; aesop 108, tauto 68, trivial 65</td>
+<td><code>data/s43f_v1/floor/floor.json</code></td>
+</tr>
+<tr>
+<td><strong>Gold control</strong> (true proof, per arm)</td>
+<td><strong>997 / 1,000</strong> accepted in every arm</td>
+<td><code>controls/&lt;arm&gt;/gold.verdicts.jsonl</code></td>
+</tr>
+<tr>
+<td><strong>Corrupted-gold control</strong> (4 near misses per target)</td>
+<td><strong>every</strong> distinct near miss rejected: 3,870 / 3,648 / 3,647</td>
+<td><code>controls/&lt;arm&gt;/corrupt.verdicts.jsonl</code></td>
+</tr>
+</tbody>
+</table>
+<p><strong>The gold ceiling is 0.997.</strong> The same three targets fail in every arm, and each failure is a rendering defect, not a verifier fault: an ambiguous bare <code>trans</code> (<code>mul_inv_le_one_iff</code>), a <code>let</code> layout error (<code>LinearIsometry.im_apply_eq_im_or_neg_of_re_apply_eq_re</code>), and a lost universe name (<code>CategoryTheory.Presheaf.isSheaf_iff_of_isGeneratedByOneHypercovers</code>). No model can solve them. They cancel in the paired gains the decision rule reads.</p>
+<hr />
+</section>
+<section id="3--evaluation--what-is-running-and-when-it-lands" class="level2">
+<h2>3 · Evaluation — what is running, and when it lands</h2>
+<p><strong>A protocol change you made (Sat ~09:05Z):</strong> every draw group runs at <strong>batch 32</strong>, not the default 64. On ws-rtx4090, batch 64 ran out of memory at target 11 of <code>none</code> seed 1 epoch 50: 21.67 GB was allocated and 2.16 GB more requested, on a 23.5 GB card. Batch 32 measured a 20.4 GB peak and 0.19–0.20 s/candidate over the first 30 targets × 3 arms. Batch is not a <code>gates.toml</code> pin. It is recorded in every manifest, and it changes the order the random stream is consumed, not the distribution. The OOM'd partial file was quarantined at <code>ws-rtx4090:~/scmd/quarantine/s43f-none-seed1-epoch50-PARTIAL-640lines-OOM-at-target11-…</code>.</p>
+<p><strong>Order: headline first</strong> (also your call). Rates are measured: 0.172–0.194 s/candidate at batch 32 on a 4090, and 0.27–0.28 at batch 16 on a 5080.</p>
+<table>
+<thead>
+<tr>
+<th>card</th>
+<th>group</th>
+<th>candidates</th>
+<th>started</th>
+<th>ETA</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ws-rtx4090</td>
+<td><strong>epoch 100 seed 2</strong> (pass@32 + pass@128), batch 32</td>
+<td>480,000</td>
+<td>Sat 09:11Z</td>
+<td>Sun ~10:25Z (<code>none</code> done 16:06Z)</td>
+</tr>
+<tr>
+<td>node1</td>
+<td><strong>epoch 100 seed 1</strong>, batch 32</td>
+<td>480,000</td>
+<td>Sat 10:18Z</td>
+<td>Sun ~11:30Z</td>
+</tr>
+<tr>
+<td>ws-rtx4090</td>
+<td>epoch 50 seed 2 (interim), batch 32</td>
+<td>192,000</td>
+<td>after the above</td>
+<td>Sun ~20:30Z</td>
+</tr>
+<tr>
+<td>top GPU0</td>
+<td>epoch 50 seed 1, then epoch 16 seed 2 (interim), batch 16</td>
+<td>2 × 192,000</td>
+<td>Sat 10:14Z</td>
+<td>Sun ~01:00Z, then ~15:40Z</td>
+</tr>
+<tr>
+<td>top GPU1</td>
+<td>epoch 16 seed 1 (interim), batch 16</td>
+<td>192,000</td>
+<td>Sat 10:14Z</td>
+<td>Sun ~01:00Z</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Verification and scoring</strong> (<code>s43f-verify</code>, node1 CPU) take each group as soon as it is complete, epoch 100 first. Once all six epoch-100 verdict files exist, it writes <strong><code>score-headline/</code></strong>, which holds the decision rule, pass@32 and pass@128 on the complement, and D7. A full <code>score/</code> follows after all 18 groups. <strong>The verification time is the unknown.</strong> About 40% of draws are undecodable and cost nothing. The rest have been measured at 0.04 s/check on tactics and 0.35 s on gold proofs, but a trained model's automation-heavy proofs can cost seconds each. The first headline group's verification will give the number, and I will re-time from it.</p>
+<section id="31--the-first-arm-read-sat-1640z--none-seed-2-epoch-100" class="level3">
+<h3>3.1 · The first arm read (Sat 16:40Z) — <code>none</code> seed 2, epoch 100</h3>
+<p>From <code>score-arm/none.seed2.epoch100.json</code>, which uses <code>v5e-score</code>'s own <code>join</code> / <code>pass_table</code> / <code>mean</code> (Codex estimator, n = 160 per target, undecodable draws counted as failures):</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>complement (881 targets)</th>
+<th>all 1,000 targets</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>pass@1</td>
+<td>0.0345</td>
+<td>0.0927</td>
+</tr>
+<tr>
+<td>pass@32</td>
+<td><strong>0.1102</strong></td>
+<td>0.1777</td>
+</tr>
+<tr>
+<td>pass@128</td>
+<td><strong>0.1411</strong></td>
+<td>0.2106</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Draws:</strong> 160,000, of which 61,640 (38.5%) are undecodable. Of the 98,360 decodable, 72,597 are distinct. <strong>Verdicts:</strong> 532 accepted, 72,065 rejected (<code>verdicts/none/seed2/epoch100.jsonl</code>; 29.9 min, 4 workers, 59 rowcheck calls). pass@k keeps rising from k=32 to k=128 on the complement. <strong>This reads one arm.</strong> <code>[S43f]</code>'s decision is each named-core arm's paired gain over <code>none</code> at the same seed, from <code>v5e-score</code> once all six arms are verified.</p>
+<hr />
+</section>
+</section>
+<section id="4--what-is-not-claimed" class="level2">
+<h2>4 · What is not claimed</h2>
+<ul>
+<li><strong>No paired gain and no D7 yet</strong>, only one arm's pass@k (§3.1). The smoke draws' undecodable counts are not a result.</li>
+<li><strong>The training-loss table ranks nothing</strong>: the arms see different presentations.</li>
+<li><strong>Every ETA in §3 is derived</strong> from a 30-target measurement at batch 32.</li>
+<li><strong><code>eval.s43f_deps_removed_ratio.*</code></strong> (report-only) needs a deps-removed draw that no queue carries. It will read as missing in <code>score/</code>.</li>
+<li><strong><code>v5e-floor</code> and the controls used the dry run's verify settings (jobs 4), not a pinned value</strong>: <code>[S43f]</code> pins no verifier concurrency.</li>
+</ul>
+</section>
+<section id="5--open-decisions" class="level2">
+<h2>5 · Open decisions</h2>
+<ol type="1">
+<li><strong>What the fleet does after [S43f].</strong> third has been dark since 14:02Z (held-out done). The top 5080s empty from Sun ~01:00Z / ~15:40Z, and the 4090s from Sun ~11:30Z / ~20:30Z. Nothing designed is placed after them. v6a and D1–D7 are ruled in after the pilot (BD-020).</li>
+<li><strong>Pushing.</strong> The orchestrator's commits on <code>p15/round</code> are local only.</li>
+</ol>
+</section>
+</section>
+</div></body></html>
