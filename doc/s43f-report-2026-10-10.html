@@ -35,8 +35,8 @@ nav.toc{columns:3;font-size:13px;margin:8px 0 0} nav.toc a{color:#9ecbff;text-de
 <section id="0--bottom-line-as-of-sat-1620z" class="level2">
 <h2>0 · Bottom line (as of Sat 16:20Z)</h2>
 <ul>
-<li><strong>Training is complete: all 6 runs reached 100 epochs</strong>, between Fri 21:57Z and Sat ~10:12Z. Three runs were cut short by their own queue time limits and resumed. None crashed, and the longest dark gap was 2.6 h (§1.1).</li>
-<li><strong>No run overfits at 100 epochs.</strong> Held-out loss reaches its minimum at epochs 90–95 and ends at epoch 100 within 0.0004 of it, and seeds agree to ~0.001 (§1.2).</li>
+<li><strong>Training is complete: all 6 runs reached 100 epochs</strong>, between Fri 21:57Z and Sat ~10:12Z. Three runs were cut short by their own queue time limits and resumed. None crashed, and the longest dark gap was 2.6 h (§1.2).</li>
+<li><strong>No run overfits at 100 epochs.</strong> Held-out loss reaches its minimum at epochs 90–95 and ends at epoch 100 within 0.0004 of it, and seeds agree to ~0.001 (§1.3).</li>
 <li><strong>Every pre-registered check so far passes.</strong> The epoch-16 stop clause passed on all six runs. The verifier accepts gold proofs on 997/1,000 targets in every arm and rejects every near miss. The ambient floor is 119/1,000 (§2).</li>
 <li><strong>The first pass@128 is in: <code>none</code> seed 2, epoch 100. It reads 0.1411 on the floor's 881-target complement</strong> (pass@32 0.1102, pass@1 0.0345), and 0.2106 over all 1,000 targets (§3.1). This is the no-core baseline arm, not the decision.</li>
 <li><strong>Verification is cheap.</strong> 72,597 distinct candidates took 29.9 min at 4 workers (~0.025 s each). The headline <strong><code>score-headline/</code> (the paired gains and D7) is due Sun ~12:00–12:30Z</strong>, right after the last epoch-100 draws end (Sun ~10:25Z / ~11:30Z). The first paired reading, seed 2's <code>lean_core</code> against <code>none</code>, is due Sun ~01:30Z.</li>
@@ -45,6 +45,130 @@ nav.toc{columns:3;font-size:13px;margin:8px 0 0} nav.toc a{color:#9ecbff;text-de
 </section>
 <section id="1--training" class="level2">
 <h2>1 · Training</h2>
+<section id="10--what-distinguishes-the-six-runs" class="level3">
+<h3>1.0 · What distinguishes the six runs</h3>
+<p>The pilot is <strong>3 arms × 2 seeds</strong>. By design, the arms differ in <strong>one field only</strong>, and everything else is shared. Sources: <code>configs/pilot40m-v5e{,-none,-leancore,-top100}.toml</code>, <code>scmd/model/scmd.py</code> (<code>n_core</code>), <code>config/views/cores/{lean_core,top100}.json</code>, and <code>[S43f]</code> in <code>config/gates.toml</code>.</p>
+<p><strong>Shared by all six.</strong></p>
+<table>
+<thead>
+<tr>
+<th>setting</th>
+<th>value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>model size</td>
+<td>pilot-40M (2+9 layers, <code>K</code> 128 slots, <code>H</code> 1,024 index tokens; 47,488,513 parameters before the core rows)</td>
+</tr>
+<tr>
+<td>corpus</td>
+<td>the v5e view <code>corpus_v5e_ml_view</code> (<code>545a1e67…</code>), cst2k tokenizer (<code>V_tok</code> 2,560)</td>
+</tr>
+<tr>
+<td>objective</td>
+<td>MDLM with an <code>&lt;eos&gt;</code> terminator, <code>&lt;pad&gt;</code> weight 0.1, 1/t weighting</td>
+</tr>
+<tr>
+<td>training length</td>
+<td>100 epochs × 2,523 steps = 252,300 steps, one schedule, EMA</td>
+</tr>
+<tr>
+<td>code and software</td>
+<td>launch code <code>85c2523</code> (identical <code>scmd/</code> and <code>configs/</code> in every resume checkout), torch 2.11.0+cu128</td>
+</tr>
+</tbody>
+</table>
+<p><strong>The designed difference: the named core (D7, <code>n_core</code>).</strong> A <em>core</em> constant gets its own row in the model's vocabulary. The model can write it by name anywhere in a proof, and it is never presented as a <code>BASE</code> slot. Every other constant can only be reached through a slot pointer. The question D7 asks is whether giving the most common constants a fixed name helps proving more than it costs.</p>
+<table>
+<thead>
+<tr>
+<th>arm</th>
+<th><code>n_core</code></th>
+<th>which constants</th>
+<th>output vocabulary (<code>V_out</code>)</th>
+<th>pointer share of the output at K=128</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>none</strong></td>
+<td>0</td>
+<td>none: every constant goes through <code>BASE</code> (the default a core arm must beat)</td>
+<td>2,560</td>
+<td>0.04762</td>
+</tr>
+<tr>
+<td><strong>top100</strong></td>
+<td>100</td>
+<td>the 100 constants that the most training proofs <em>write</em>, ranked by row frequency (<code>rfl</code>, <code>Iff.mpr</code>, <code>Iff.mp</code>, <code>Eq.symm</code>, <code>And.left</code>, … <code>mul_comm</code>, <code>CategoryTheory.Category.assoc</code>, …)</td>
+<td>2,660</td>
+<td>0.04591</td>
+</tr>
+<tr>
+<td><strong>lean_core</strong></td>
+<td>164</td>
+<td>the constants of the <strong>lean4 package</strong> referenced by ≥ 0.1% of training rows (in the target or the proof), most frequent first (<code>rfl</code>, <code>Eq</code>, <code>Iff.mpr</code>, <code>OfNat.ofNat</code>, <code>DecidableEq</code>, <code>Nat</code>, …)</td>
+<td>2,724</td>
+<td>0.04488</td>
+</tr>
+</tbody>
+</table>
+<p>The two cores share <strong>37</strong> constants. top100 has 63 that lean_core lacks, mostly <strong>Mathlib lemmas</strong> such as <code>mul_comm</code>, <code>le_antisymm</code> and the <code>CategoryTheory.Category</code>/<code>Functor</code> laws. lean_core has 127 that top100 lacks, mostly <strong>core logic and types</strong> (<code>And</code>, <code>Bool</code>, <code>Decidable</code>, <code>Classical.not_not</code>, …), several of which appear in statements more than in proofs. Both lists were built from the training split only (169,408 rows). A core arm also adds <code>n_core</code> tied embedding rows of width 512: <strong>+51,200 parameters (top100) and +83,968 (lean_core)</strong>, 0.11% and 0.18% of 47.5M.</p>
+<p><strong>The seed.</strong> Seeds 1 and 2 differ in the initial weights and in the training data order (the top-level <code>seed</code>). The same seed is reused across arms, so each <code>(arm, seed)</code> pairs with <code>none</code> at the same seed: that pairing is what the decision reads.</p>
+<p><strong>Incidental differences, not designed.</strong> These are recorded so they aren't mistaken for effects:</p>
+<table>
+<thead>
+<tr>
+<th>run</th>
+<th>card</th>
+<th>wall ms/step (last 2k)</th>
+<th>interruptions</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>none s1</td>
+<td>ws-rtx5080-top GPU0</td>
+<td>819</td>
+<td>none</td>
+</tr>
+<tr>
+<td>lean_core s1</td>
+<td>ws-rtx5080-top GPU1</td>
+<td>814</td>
+<td>none</td>
+</tr>
+<tr>
+<td>top100 s1</td>
+<td>ws-rtx5080-third GPU0</td>
+<td>897</td>
+<td>queue timeout Sat 05:43Z, guarded resume from step 234,639</td>
+</tr>
+<tr>
+<td>none s2</td>
+<td>ws-rtx5080-third GPU1</td>
+<td>771</td>
+<td>none</td>
+</tr>
+<tr>
+<td>lean_core s2</td>
+<td>ws-rtx4090</td>
+<td>684</td>
+<td>queue timeout Fri 14:08Z, resumed from step 227,070 (1,567 steps redone)</td>
+</tr>
+<tr>
+<td>top100 s2</td>
+<td>node1 (RTX 4090)</td>
+<td>734</td>
+<td>queue timeout Fri 14:08Z, resumed from step 219,501 (nothing redone)</td>
+</tr>
+</tbody>
+</table>
+<p>The card affects speed, not what is learned, beyond floating-point non-determinism and the non-bitwise resume (GAP-M5-014). Draws are a different matter: GAP-M7-008 puts every arm of one (epoch, seed) group on the same card. So <strong>seed 1's three arms were trained on three different cards, but are compared on one</strong>.</p>
+</section>
+<section id="11--run-by-run-training-figures" class="level3">
+<h3>1.1 · Run-by-run training figures</h3>
 <p>Every figure in this table is taken from <code>/data/scmd/runs/&lt;run&gt;/metrics.jsonl</code>, using the mean of each run's last 2,000 logged steps, plus the mtime of its <code>ckpt/step_00252300.done</code> marker. Loss is <strong>training</strong> loss. The arms present <code>BASE</code> differently, so loss levels are <strong>not</strong> comparable across arms and rank nothing.</p>
 <table>
 <thead>
@@ -123,8 +247,9 @@ nav.toc{columns:3;font-size:13px;margin:8px 0 0} nav.toc a{color:#9ecbff;text-de
 </tbody>
 </table>
 <p><code>days</code> counts from the 2026-10-07 relaunch (<code>corpus/v5e</code> <code>85c2523</code>) to the final checkpoint, and includes the resume gaps below. All six runs share one torch (2.11.0+cu128). Two seeds of the same arm agree to within about 0.005 in final training loss and to the third decimal in pointer share.</p>
-<section id="11--what-interrupted-training-and-what-it-cost" class="level3">
-<h3>1.1 · What interrupted training, and what it cost</h3>
+</section>
+<section id="12--what-interrupted-training-and-what-it-cost" class="level3">
+<h3>1.2 · What interrupted training, and what it cost</h3>
 <table>
 <thead>
 <tr>
@@ -158,8 +283,8 @@ nav.toc{columns:3;font-size:13px;margin:8px 0 0} nav.toc a{color:#9ecbff;text-de
 </table>
 <p><strong>Why the limits were wrong.</strong> Each queue set <code>timeout_s</code> from a design estimate of "~1.5 d per 100 epochs" (~512 ms/step on a 4090). The cards measured 684–897 ms/step. <code>scmd/</code> and <code>configs/</code> are identical between the launch commit and the resume checkouts, so the resumed runs trained the same model. Resume is not bitwise (GAP-M5-014). Third's runs had already resumed once at launch.</p>
 </section>
-<section id="12--held-out-loss-added-sat-1620z" class="level3">
-<h3>1.2 · Held-out loss (added Sat 16:20Z)</h3>
+<section id="13--held-out-loss-added-sat-1620z" class="level3">
+<h3>1.3 · Held-out loss (added Sat 16:20Z)</h3>
 <p>The maintainer asked for held-out loss to run on the 5080s. <code>tools/measure/heldout_loss.py</code> refuses the v5e view (shard schema), so the orchestrator ported it to the v5e source as <code>/data/scmd/pm/v5e_heldout_loss.py</code>. The port uses the 1,000 test targets and EMA weights, and the run's <strong>own</strong> training objective (eos terminator, pad weight 0.1, 1/t). Each checkpoint is scored on 4 corruption draws. The corruptions are <strong>identical across checkpoints</strong>: the denominator is the same at every epoch, which is the check. All six runs share one design (<code>fd0008d6b81ea963</code>) and 33 common epochs. Results are in <code>/data/scmd/data/s43f_v1/heldout/&lt;arm&gt;.seed&lt;s&gt;.json</code> (third, 09:45–14:02Z).</p>
 <table>
 <thead>
