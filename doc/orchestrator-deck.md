@@ -1,4 +1,4 @@
-# SCMD fleet — the week ahead · 2026-10-09 (17:45Z)
+# SCMD fleet — the week ahead · 2026-10-10 (10:30Z)
 
 > *Analysis deck. Nothing here moves a `config/gates.toml` threshold, edits an `[m]` figure, or
 > emits a report. Every figure names the artifact it was reduced from.*
@@ -23,23 +23,17 @@ lean_core seed 2 2.5 h early.
 
 **What the chart says.**
 
-- **Two of the six runs were killed today by their own queue timeouts, and both are resumed.** At
-  14:08Z the 24 GB cards' `-r2` queues hit `timeout_s = 168480` (46.8 h). That limit was set from a
-  design estimate of ~512 ms/step on a 4090, while the cards measure 737–765. top100 s2 (node1)
-  stopped on its epoch-87 checkpoint and lost nothing. lean_core s2 (ws-rtx4090) lost 1,567 steps.
-  Both were dark for 2.6 h, until this pass found them, and both resumed at 16:44–16:45Z under
-  `-r3` queues (stepping again from 16:51Z). They now end ~23:50Z and ~22:00Z tonight.
-- **The 5080s carry the same defect, and it is guarded.** Their `-r2` timeout (62.4 h) fires
-  ~05:43Z Sat. none s2, none s1 and lean_core s1 finish before it. **top100 s1 does not** (it needs
-  until ~09:55Z), so a resume guard on each 5080 restarts a run from its last epoch checkpoint if
-  the timeout cuts it short. top100 s1 is now expected ~10:45Z Sat.
-- **The draws are committed** (maintainer, 2026-10-09: the orchestrator launches them). ws-rtx4090
-  draws epoch 50, then the epoch-100 seed-2 headline group, from ~22:00Z tonight to ~07:40Z Sun.
-  node1 draws epoch 16, then the epoch-100 seed-1 headline group, from ~23:50Z to **~09:30Z Sun**.
-  Each chain runs a 2-target smoke test into a scratch directory first.
-- **From Saturday morning the four 5080s have nothing placed**, and from Sunday morning neither do
-  node1's and the 4090's GPUs. Lean verification and scoring of the draws run on node1's CPU,
-  launched by `s43f-verify` as each group completes.
+- **Training is complete: 6 of 6 runs reached 100 epochs**, the last (top100 s1) at ~10:12Z today
+  after its guarded resume. Per-run figures are in `doc/s43f-report-2026-10-10.md`.
+- **Every card is working.** The two headline groups (epoch 100, 160 per target: pass@32 and
+  pass@128) are on the two 4090s at batch 32: seed 2 on ws-rtx4090 (09:11Z → Sun ~10:25Z) and
+  seed 1 on node1 (10:18Z → Sun ~11:30Z). Three interim groups run on the top 5080s at batch 16. The
+  held-out loss curves run on third, which cannot draw.
+- **pass@128 lands between Sun ~14:00Z and Mon ~06:00Z.** Draws finish Sun ~10:25Z / ~11:30Z. The
+  verifier takes each arm as it completes (the first, none s2, ~17:35Z tonight), and verification
+  goes to 8 workers at 18:00Z. The unknown is the per-check cost on trained proofs.
+- **From Sunday the cards empty**: third from ~12:40Z today, top from Sun 01:00Z / 15:40Z, the 4090s
+  from Sun ~11:30Z / ~20:30Z. Nothing designed is placed after them (decision 1).
 
 ---
 
@@ -47,11 +41,10 @@ lean_core seed 2 2.5 h early.
 
 | # | decision | fills | cost | why it is yours |
 |---|---|---|---|---|
-| 1 | ~~Who launches Lean verification and `v5e-score`~~ — **taken 9 Oct**: the orchestrator does (`s43f-verify`); the floor and controls have run | node1 CPU, as each group lands | measured ~0.04 s/check (tactics) and ~0.35 s/check (gold proofs), wall, 4 jobs | — |
-| 2 | **What the four 5080s do from Saturday** | third:1 from Fri 23:35Z · top:0/1 from Sat 02:55Z · third:0 from Sat ~10:45Z | — | Nothing designed and unblocked exists. v6a and D1–D7 are ruled in *after* the pilot (BD-020). |
-| 3 | **The experiment register** | — | — | Ids X-001…X-061 are spread over several branches, and [S43f] has no X row here. |
+| 1 | **What the fleet does after [S43f]** | third from today ~12:40Z; top and both 4090s from Sunday | — | v6a and D1–D7 are ruled in *after* the pilot (BD-020), and their design is not written. |
+| 2 | **The experiment register** | — | — | Ids X-001…X-061 are spread over several branches, and [S43f] has no X row here. |
 
-**Recommendation:** decide 2 before Saturday morning, or four 5080s go dark for the week.
+**Recommendation:** decide 1 once the headline is read, Sunday evening at the earliest.
 
 ---
 
@@ -75,6 +68,21 @@ lean_core seed 2 2.5 h early.
   wrote at `corpus/v5e` `4295cef`.
 - **Housekeeping:** `main` merged into `p15/round` (`3359d1a`, 4,319 passed / 0 failed). 28 idle,
   clean agent worktrees removed (`.claude/worktrees` 36 → 9.8 GB; branches kept).
+- **10 Oct — four protocol and placement decisions (maintainer), all recorded in `doc/s43f-report-2026-10-10.md` §3:**
+  1. **Batch 32** for draw groups on the 24 GB 4090s. Batch 64 ran out of memory at target 11 of
+     `none` s1 e50, and the partial file was quarantined on ws-rtx4090.
+  2. **Headline groups first.**
+  3. **Batch 16 on the 5080s**, for the interim groups (0.27–0.28 s/candidate, 10.2 GB peak).
+  4. **Held-out loss on the 5080s**, via a v5e port of the held-out pass
+     (`/data/scmd/pm/v5e_heldout_loss.py`), because `heldout_loss.py` refuses the v5e view. It uses
+     the run's own training objective and EMA weights, 4 draws × 1,000 test rows, and scores 33
+     common epochs (1–16, 50, 85–100) against identical corruptions. Verification goes to 8 workers
+     after 18:00Z Sat.
+- **10 Oct ~00:00–09:07Z — both draw cards dark** while the batch question waited for an answer.
+  Before that, ws-rtx4090 sat dark for 37 min (21:57–22:34Z Fri): the orchestrator's driver checked
+  for the trainer with a `pgrep` that matched its own ssh command line. Fixed with `[s]43f`.
+- **10 Oct 05:43Z — the 5080 guard fired as designed** on top100 s1 (resumed at step 234,639). The
+  other three guards logged "completed — nothing to do".
 - **9 Oct 17:42–20:56Z — the evaluation's draw-independent passes have run on node1** (CPU, kernel
   mode, the dry run's settings: 4 jobs, 8/16/32 GB caps). Each figure is quoted from its own instrument.
   - **Ambient floor** (`v5e-floor`, `floor/floor.json`): the 15-tactic battery closes **119 / 1,000**
