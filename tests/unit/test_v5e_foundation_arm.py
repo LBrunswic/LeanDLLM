@@ -115,3 +115,46 @@ def test_no_host_admits_the_foundation_tier_until_the_orchestrator_places_it():
         allowed = tomllib.loads(host.read_text(encoding="utf-8")).get("gpu", {}).get(
             "tiers_allowed", [])
         assert "pilot40m-v5e-foundation" not in allowed, host.name
+
+
+# ── commit 3: a v5e pass can read a stage other than [S43f] ─────────────────────────────────────
+
+def test_the_default_stage_reads_s43f_exactly_as_before():
+    from scmd.eval import v5e_cli as C
+    from scmd.report.queries import load_gates, thresholds
+
+    assert C.DEFAULT_STAGE == "S43f"
+    assert C._gate() == dict(thresholds(load_gates(None), "S43f"))
+    assert C._gate(stage="S43f") == C._gate()
+
+
+def test_a_stage_with_no_stanza_is_refused_rather_than_read_as_empty():
+    from scmd.eval import v5e_cli as C
+
+    with pytest.raises(SystemExit, match=r"no \[S99z\.thresholds\]"):
+        C._gate(stage="S99z")
+
+
+def test_stage_keys_is_identity_for_s43f_and_renames_both_families_otherwise():
+    from scmd.eval import v5e_cli as C
+
+    rows = [{"key": "eval.s43f_d7", "measured": 1},
+            {"key": "train.s43f_nelbo_final", "measured": 2},
+            {"key": "eval.ambient_floor_v5e_test1000", "measured": 3}]
+    assert C.stage_keys(rows, "S43f") is rows
+    got = [m["key"] for m in C.stage_keys(rows, "S43g")]
+    assert got == ["eval.s43g_d7", "train.s43g_nelbo_final", "eval.ambient_floor_v5e_test1000"]
+    assert [m["measured"] for m in C.stage_keys(rows, "S43g")] == [1, 2, 3]
+
+
+def test_the_draw_and_score_commands_take_a_stage_defaulting_to_s43f():
+    import argparse
+
+    from scmd.eval import v5e_cli as C
+
+    ap = argparse.ArgumentParser()
+    C.register(ap.add_subparsers(dest="cmd"))
+    for cmd in (["v5e-draw", "--config", "c", "--release", "r", "--out", "o"],
+                ["v5e-ptr", "--config", "c", "--run", "x", "--out", "o"], ["v5e-score"]):
+        assert ap.parse_args(cmd).stage == "S43f"
+        assert ap.parse_args([*cmd, "--stage", "S43g"]).stage == "S43g"
