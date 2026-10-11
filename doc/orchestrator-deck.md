@@ -1,11 +1,10 @@
-# SCMD fleet — the week ahead · 2026-10-10 (10:30Z)
+# SCMD fleet — the week ahead · 2026-10-11 (00:45Z)
 
 > *Analysis deck. Nothing here moves a `config/gates.toml` threshold, edits an `[m]` figure, or
 > emits a report. Every figure names the artifact it was reduced from.*
 
 Four sections, always in this order: **the week ahead** (what each GPU does for the next seven days) ·
-**decisions that fill the gaps** · **what changed** · **what is not claimed**. Re-timed 2026-10-09
-12:40Z on node1; first written 2026-10-08 00:40Z. The previous deck is 2026-09-22, and the sixteen
+**decisions that fill the gaps** · **what changed** · **what is not claimed**. Re-planned 2026-10-11 00:45Z on node1; first written 2026-10-08 00:40Z. The previous deck is 2026-09-22, and the sixteen
 days between are only partly reconciled here (section 3 says which part).
 
 ---
@@ -23,17 +22,18 @@ lean_core seed 2 2.5 h early.
 
 **What the chart says.**
 
-- **Training is complete: 6 of 6 runs reached 100 epochs**, the last (top100 s1) at ~10:12Z today
-  after its guarded resume. Per-run figures are in `doc/s43f-report-2026-10-10.md`.
-- **Every card is working.** The two headline groups (epoch 100, 160 per target: pass@32 and
-  pass@128) are on the two 4090s at batch 32: seed 2 on ws-rtx4090 (09:11Z → Sun ~10:25Z) and
-  seed 1 on node1 (10:18Z → Sun ~11:30Z). Three interim groups run on the top 5080s at batch 16. The
-  held-out loss curves run on third, which cannot draw.
-- **pass@128 lands between Sun ~14:00Z and Mon ~06:00Z.** Draws finish Sun ~10:25Z / ~11:30Z. The
-  verifier takes each arm as it completes (the first, none s2, ~17:35Z tonight), and verification
-  goes to 8 workers at 18:00Z. The unknown is the per-check cost on trained proofs.
-- **From Sunday the cards empty**: third from ~12:40Z today, top from Sun 01:00Z / 15:40Z, the 4090s
-  from Sun ~11:30Z / ~20:30Z. Nothing designed is placed after them (decision 1).
+- **[S43f] is in its last arm of headline draws.** top100 runs on ws-rtx4090 (seed 2, ETA ~07:35Z)
+  and on node1 (seed 1, ETA ~08:40Z), measured at 0.189 / 0.194 s per draw. Four of the six
+  epoch-100 arms are already drawn. **`score-headline/` (paired gains, CI, D7) is due ~09:30Z**,
+  after ~40 min of verification per arm.
+- **4 of 7 cards work.** **third (both GPUs) and top GPU1 are dark.** third finished its held-out
+  loss pass at 14:02Z Sat and cannot draw; top GPU1's interim group finished early. The only
+  designed work that targets them is **X-062** (below), and it is held.
+- **node1's CPU is shared through Sunday.** The [S43f] verify pool runs to ~18:00Z (8 workers,
+  32 GB slice). scmd-lead's v6a rehearsal runs beside it at ≤ 4 jobs / 24 GB / no swap, and pauses
+  on `/tmp/lead-scmd-HOLD`. scmd-lead's **P5 build** (~44 h, peak ~57 GB, never beside a verify pool)
+  then takes node1 from ~Sun 18:00Z to ~Tue 14:00Z, on this role's signal.
+- **From Sunday evening every GPU is dark** unless X-062 is approved.
 
 ---
 
@@ -41,10 +41,12 @@ lean_core seed 2 2.5 h early.
 
 | # | decision | fills | cost | why it is yours |
 |---|---|---|---|---|
-| 1 | **What the fleet does after [S43f]** | third from today ~12:40Z; top and both 4090s from Sunday | — | v6a and D1–D7 are ruled in *after* the pilot (BD-020), and their design is not written. |
-| 2 | **The experiment register** | — | — | Ids X-001…X-061 are spread over several branches, and [S43f] has no X row here. |
+| 1 | **X-062's launch: before or after [S43f]'s D7, and whether to draw its interim groups.** You have told the Ambiant analysis session to implement it (`orch/v5e-foundation-pilot`, `doc/v5e-foundation-pilot-2026-10-10.md`): a static core chosen for **identifiability**, paired against [S43f]'s `none` | third GPU0/1 for ~2.5 d (training), then node1 + ws-rtx4090 for ~9 h (draws) | 2 runs; earliest result ~4 days after the core list is frozen | Its list (≤ ~500 constants) is V5f's to freeze, and its queues are held by a signature guard (`s43g-foundation.signed`). This role launches it once the code is in, the list is frozen and the marker is signed. |
+| 2 | **Sequence P5 and X-062 on node1** | node1, Mon–Thu | P5 ~44 h at ~57 GB; X-062 needs node1's GPU and a verify pool | They cannot share node1 (scmd-lead, 11 Oct). With P5 from Sun ~18:00Z it ends ~Tue 14:00Z, before X-062 could draw (Thu at the earliest), so no conflict yet. |
+| 3 | **The experiment register** | — | — | Ids X-001…X-063 are spread over several branches (X-062 on `orch/v5e-foundation-pilot`, X-063 here). |
 
-**Recommendation:** decide 1 once the headline is read, Sunday evening at the earliest.
+**Recommendation:** D7 lands ~09:30Z, before X-062 can launch anyway (its list is not frozen), so
+"after D7" costs nothing. X-062 was designed *before* D7 is read.
 
 ---
 
@@ -68,6 +70,16 @@ lean_core seed 2 2.5 h early.
   wrote at `corpus/v5e` `4295cef`.
 - **Housekeeping:** `main` merged into `p15/round` (`3359d1a`, 4,319 passed / 0 failed). 28 idle,
   clean agent worktrees removed (`.claude/worktrees` 36 → 9.8 GB; branches kept).
+- **11 Oct 00:28Z — the verifier spent 1 h on an interim group** (`top100` s1 e50) while a finished
+  headline arm waited. Two causes:
+  1. The launcher finished all available interim groups before rescanning for headline ones. It now
+     rescans from epoch 100 after every job.
+  2. A single straggler held one oracle worker (node1 load 3.6 with 8 jobs).
+  The interim group was interrupted and reruns later; no partial verdict was left.
+- **10 Oct 16:40–17:50Z — the first pass@k reads**, `none` s2 and s1 (`score-arm/`); in the report.
+- **10 Oct 14:02Z — held-out loss complete** on all six runs (third). No run overfits at 100 epochs.
+- **[S43f]'s evaluation is registered as X-063** (this branch). X-062 is a separate designed arm on
+  another branch.
 - **10 Oct — four protocol and placement decisions (maintainer), all recorded in `doc/s43f-report-2026-10-10.md` §3:**
   1. **Batch 32** for draw groups on the 24 GB 4090s. Batch 64 ran out of memory at target 11 of
      `none` s1 e50, and the partial file was quarantined on ws-rtx4090.
