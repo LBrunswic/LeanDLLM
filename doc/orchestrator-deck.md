@@ -41,7 +41,7 @@ lean_core seed 2 2.5 h early.
 
 | # | decision | fills | cost | why it is yours |
 |---|---|---|---|---|
-| 1 | **X-062's launch: before or after [S43f]'s D7, and whether to draw its interim groups.** You have told the Ambiant analysis session to implement it (`orch/v5e-foundation-pilot`, `doc/v5e-foundation-pilot-2026-10-10.md`): a static core chosen for **identifiability**, paired against [S43f]'s `none` | third GPU0/1 for ~2.5 d (training), then node1 + ws-rtx4090 for ~9 h (draws) | 2 runs; earliest result ~4 days after the core list is frozen | Its list (≤ ~500 constants) is V5f's to freeze, and its queues are held by a signature guard (`s43g-foundation.signed`). This role launches it once the code is in, the list is frozen and the marker is signed. |
+| 1 | **Sign [S43g] and create X-062's marker** (`ws-rtx5080-third:~/scmd/pm/s43g-foundation.signed`). The foundation arm is **ready and installed**: core list frozen (401 constants, sha `75d181d1…`), code in, placed on third, both supervisors running and **held on the marker** | third GPU0/1 for ~2.5 d (training), then node1 + ws-rtx4090 for ~9 h (draws) | 2 runs | The marker releases training within a minute. The [S43g] draft (spec §10) differs from [S43f] on purpose: no 60-epoch fallback, and draws pinned to batch 32 on node1/ws-rtx4090. Also yours: whether to draw interim groups. **Reading note:** the list is the Lean 4 foundation you ruled. It names 10.1% of training-hole uses and grounds 46.3% through types; under v5e's type-only slots, Mathlib classes stay anonymous. A null therefore doesn't refute anchoring in general (spec §11). |
 | 2 | **Sequence P5 and X-062 on node1** | node1, Mon–Thu | P5 ~44 h at ~57 GB; X-062 needs node1's GPU and a verify pool | They cannot share node1 (scmd-lead, 11 Oct). With P5 from Sun ~18:00Z it ends ~Tue 14:00Z, before X-062 could draw (Thu at the earliest), so no conflict yet. |
 | 3 | **The experiment register** | — | — | Ids X-001…X-063 are spread over several branches (X-062 on `orch/v5e-foundation-pilot`, X-063 here). |
 
@@ -70,6 +70,12 @@ lean_core seed 2 2.5 h early.
   wrote at `corpus/v5e` `4295cef`.
 - **Housekeeping:** `main` merged into `p15/round` (`3359d1a`, 4,319 passed / 0 failed). 28 idle,
   clean agent worktrees removed (`.claude/worktrees` 36 → 9.8 GB; branches kept).
+- **11 Oct 01:45Z — X-062 placed and held.** The foundation tier is admitted on third GPU0/1 only
+  (`a83e501`, `orch/x062-placement`, unit 4,918 passed). third's checkout was pushed to it. Both
+  queues pass `supervisor check` and resolve their configs, and both supervisors are installed,
+  **blocked on the maintainer's marker**.
+- **11 Oct 01:15Z — `lean_core` seed 1, epoch 100:** −0.0130 at pass@32 and −0.0182 at pass@128
+  against `none` (one seed; see the report).
 - **11 Oct 00:28Z — the verifier spent 1 h on an interim group** (`top100` s1 e50) while a finished
   headline arm waited. Two causes:
   1. The launcher finished all available interim groups before rescanning for headline ones. It now
