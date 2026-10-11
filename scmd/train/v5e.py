@@ -67,6 +67,7 @@ ARM_OF_TIER: Final[Mapping[str, str]] = {
     "pilot_v5e": "none",
     "pilot_v5e_top100": "top100",
     "pilot_v5e_leancore": "lean_core",
+    "pilot_v5e_foundation": "foundation",  # X-062; list committed by the v5e program session
     "micro_v5e": "none",
     "small_v5e": "none",
     "micro_v5e_gate": "none",

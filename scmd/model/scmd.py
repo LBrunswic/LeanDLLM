@@ -691,6 +691,13 @@ PILOT_V5: Final[ScmdConfig] = replace(PILOT, k_max=32, lt=384, ly=1024)
 V5E_V_TOK: Final[int] = 2560
 V5E_TOP100_N_CORE: Final[int] = 100
 V5E_LEAN_CORE_N_CORE: Final[int] = 164
+#: X-062 (`doc/v5e-foundation-pilot-2026-10-10.md`): the `foundation` arm's static core, at most
+#: ~500 constants chosen for IDENTIFIABILITY (the maintainer's ruling, 2026-10-10), selected by the
+#: v5e program session and committed as `config/views/cores/foundation.json`. 500 is a PLACEHOLDER,
+#: exactly as `V5E_LEAN_CORE_N_CORE` stood at 256 before its list existed: `resolve_arm` refuses a
+#: list of any other length, so no run can launch on it. Set it to the frozen list's length in the
+#: commit that freezes the list.
+V5E_FOUNDATION_N_CORE: Final[int] = 500
 #: `ROLE_PAD`, `ROLE_TARGET` and the view's nine slot row kinds (the table above).
 V5E_N_ROLES: Final[int] = 11
 #: `H`, the per-load index-token pool, is the training view's (`config/views/
@@ -720,6 +727,8 @@ PILOT_V5E: Final[ScmdConfig] = replace(PILOT, vocab_size=V5E_V_TOK, lt=1024, ly=
 PILOT_V5E_LEANCORE: Final[ScmdConfig] = replace(PILOT_V5E,
                                                 n_core=V5E_LEAN_CORE_N_CORE)
 PILOT_V5E_TOP100: Final[ScmdConfig] = replace(PILOT_V5E, n_core=V5E_TOP100_N_CORE)
+#: X-062's arm: differs from `PILOT_V5E` in `n_core` alone, like the three [S43f] arms.
+PILOT_V5E_FOUNDATION: Final[ScmdConfig] = replace(PILOT_V5E, n_core=V5E_FOUNDATION_N_CORE)
 #: The smoke rungs: `PILOT_V5E`'s whole data contract (`V`, `Lt`, `Ly`, `Lp`, `k_max`, `H`, roles,
 #: anchoring) at `MICRO`'s and `SMALL`'s width and depth, so `micro-v5e` and `tiny-v5e` read the
 #: same view the pilot reads. `n_core = 0`: a smoke test of the `none` arm's path.
@@ -746,6 +755,7 @@ TIERS: Final[Mapping[str, ScmdConfig]] = {"pilot": PILOT, "main": MAIN, "micro":
                                           "pilot_v5e": PILOT_V5E,
                                           "pilot_v5e_leancore": PILOT_V5E_LEANCORE,
                                           "pilot_v5e_top100": PILOT_V5E_TOP100,
+                                          "pilot_v5e_foundation": PILOT_V5E_FOUNDATION,
                                           "micro_v5e": MICRO_V5E, "small_v5e": SMALL_V5E,
                                           "micro_v5e_gate": MICRO_V5E_GATE}
 
@@ -1332,5 +1342,6 @@ def compile_model(model: Scmd, *, mode: str = "default") -> Scmd:
 
 
 __all__ = ["COMPILE_MODES", "MAIN", "MICRO_DUAL", "MICRO_V5E", "PERM", "PILOT", "PILOT_DUAL",
-           "PILOT_V5E", "PILOT_V5E_LEANCORE", "PILOT_V5E_TOP100", "SMALL", "SMALL_V5E", "TIERS",
+           "PILOT_V5E", "PILOT_V5E_FOUNDATION",
+           "PILOT_V5E_LEANCORE", "PILOT_V5E_TOP100", "SMALL", "SMALL_V5E", "TIERS",
            "V5E_N_ROLES", "Encoded", "Scmd", "ScmdConfig", "build", "compile_model"]
