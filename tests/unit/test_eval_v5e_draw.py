@@ -240,3 +240,34 @@ def test_oom_halve_redraws_the_target_at_half_the_batch_and_records_it(box):
     with pytest.raises(torch.OutOfMemoryError):
         go(Tight(cap=2))
     assert "oom_halve" not in D.DrawConfig().as_dict() and D.DrawConfig(oom_halve=True).as_dict()["oom_halve"]
+
+
+def test_shared_memory_and_compact_draw_the_same_proofs(box):
+    """X-064: `SharedMemDecoder` is `Scmd.decode` for a replicated example (same function; on this
+    CPU model, the same numbers), refuses a batch whose rows differ, and a sequential draw with
+    `early_exit`, `compact` and `shared_memory` gives the plain sequential draw's texts."""
+    from scmd.model.objective import encode_batch
+    from scmd.model.shared_mem import SharedMemDecoder, SharedMemError
+
+    src, model, _ema = box
+    key, row = _held(src)[0]
+    a = src.asm.assemble(int(row), seed=D.LOAD_SEED, epoch=0)
+    b = D._batch_on(src, a, 3, "cpu")
+    with torch.no_grad():
+        enc = encode_batch(model, b)
+        y = torch.randint(2, 20, b["proof"].shape)
+        assert torch.allclose(SharedMemDecoder(model, enc).decode(enc, y), model.decode(enc, y),
+                              atol=1e-5, rtol=0, equal_nan=True)
+        other = src.asm.assemble(int(_held(src)[1][1]), seed=D.LOAD_SEED, epoch=0)
+        mixed = src.collate([a, other], sampling=True)
+        with pytest.raises(SharedMemError):
+            SharedMemDecoder(model, encode_batch(model, src.device_batch(mixed, "cpu")))
+    ly = int(b["proof"].shape[1])
+
+    def go(**kw):
+        s = ConfidenceSampler(SamplerConfig(steps=ly, temperature=1.0, max_take_per_step=1, **kw))
+        cfg = D.DrawConfig(n=6, batch=3, steps=ly, temperature=1.0, draw_seed=5)
+        return [d["text"] for d in D.draw_target(model, src, key, row, cfg, sampler=s, tok=TV._Tok(),
+                                                 name_parts=NAMES, device="cpu")]
+
+    assert go(early_exit=True, compact=True, shared_memory=True) == go()

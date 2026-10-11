@@ -99,3 +99,31 @@ The c00 chunk is the honest number for a heavy-tailed population: its last targe
 real slots) took ~1,650 s of the 2,883 without compaction, because most of its draws run the
 whole canvas and there is nothing to compact. Unit tests: `test_compact_*` in
 `tests/unit/test_model_sample_early_exit.py`.
+
+## `--shared-memory` — one encoding, projected once
+
+A draw replicates ONE assembled example across the batch, so every row's memory (`TARGET ; BASE`,
+18,944 positions for a K = 128 target) is the same tensor, yet `Scmd.decode` re-projects it into
+each of the 9 decoder layers' cross-attention K/V for every row at every step and builds a dense
+`(B, 1, Ly, S)` mask per layer. `scmd.model.shared_mem.SharedMemDecoder` (sampler flag
+`shared_memory`, CLI `--shared-memory`) projects each layer's K/V once from row 0 (after checking
+the rows' memories are bitwise identical — anything else is refused) and folds the batch into the
+query axis against a `(1, 1, 1, S)` mask; self-attention, the MLP, the pointer head and the output
+constraints are the model's own modules. Same function, different kernel launch — so measured:
+
+| comparison (ws-rtx5080-top GPU1, `s43f-none-s1`) | identical | s/candidate |
+|---|---|---|
+| decoder logits, K = 128 target, B = 4 and B = 8, random partial canvases | **bitwise** (max abs diff 0.0) | 174 → 134 ms (B=4), 324 → 218 ms (B=8) per decode |
+| l1+seq+early+compact+shared, 4 targets × 32 vs no early exit | **128 / 128** | 0.329 (vs 3.295) |
+| seq+early+compact+shared, 4 targets × 32 vs no early exit | **128 / 128** | 0.329 (vs 3.240) |
+| l1+seq+early+compact+shared, the heavy c00 target × 160 vs GPU0's plain early-exit draw | **160 / 160** | 7.19 (1,150 s vs ~1,650 s) |
+| the ORIGINAL [S43f] sampler (32 steps), 4 targets × 32, shared vs not | **128 / 128** | 0.237 (vs 0.300) |
+
+The original sampler's own draws are card-sensitive too: the same 4 × 32 on ws-rtx5080-top vs
+[S43f]'s node1 headline draws (same seed, batch 32, so the first batch is the same draw) agree on
+**19 / 128** only.
+
+(Dropping the mask by gathering only the real keys was also tried: the memory is already packed
+— 18,852 of 18,944 keys real — so it buys ~6% and is not bitwise; not shipped.) The heavy target
+is the residual cost: nearly every one of its draws runs the whole 512-position canvas, and a
+step at K = 128 is fp32 cross-attention over ~19k keys.

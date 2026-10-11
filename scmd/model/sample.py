@@ -310,6 +310,11 @@ class SamplerConfig:
     #: `temperature > 0` it needs `early_exit`'s regime (`max_take_per_step == 1`, no `"remask"`),
     #: where a row's per-step take count — and so the loop's length — does not read its logits.
     compact: bool = False
+    #: X-064: decode through `scmd.model.shared_mem.SharedMemDecoder` — every row of the batch
+    #: shares one encoding (the draw's replicated example), so each decoder layer's cross-attention
+    #: K/V is projected ONCE and the batch is folded into the query axis. The same function, not
+    #: the same kernel launch: NOT promised bitwise, measured before use. Refused with guidance.
+    shared_memory: bool = False
 
     def __post_init__(self) -> None:
         if self.steps < 1:
@@ -339,6 +344,8 @@ class SamplerConfig:
             raise SampleError(f"guidance_scale must be > 0, got {self.guidance_scale}")
         if self.eos_mode not in EOS_MODES:
             raise SampleError(f"eos_mode must be one of {EOS_MODES}, got {self.eos_mode!r}")
+        if self.shared_memory and self.guidance_scale != 1.0:
+            raise SampleError("shared_memory decodes the conditional encoding only; refused with guidance")
         if self.compact and self.guidance_scale != 1.0:
             raise SampleError("compact does not slice the unconditional decoder; refused with guidance")
         if (self.early_exit or self.compact) and self.temperature > 0.0 and (
@@ -635,6 +642,13 @@ class ConfidenceSampler:
         burned = 0
         n_cls = 0
         step = 0
+        if cfg.shared_memory:
+            from scmd.model.shared_mem import SharedMemDecoder
+
+            _smd = SharedMemDecoder(model, enc)
+            _decode = _smd.decode
+        else:
+            _decode = model.decode
         done_rows = torch.zeros(y.shape[0], dtype=torch.bool, device=y.device)
         decoded_rows = 0
         if cfg.compact and getattr(enc, "mem_block_mask", None) is not None:
@@ -645,7 +659,7 @@ class ConfidenceSampler:
                 if cfg.compact and bool(done_rows.any()):
                     live = (~done_rows).nonzero().squeeze(1)
                     if live.numel():
-                        part = model.decode(_rows_of(enc, live, y.shape[0]), y.index_select(0, live))
+                        part = _decode(_rows_of(enc, live, y.shape[0]), y.index_select(0, live))
                         shape, dt = tuple(part.shape[1:]), part.dtype
                     else:
                         part, shape, dt = None, n_shape, n_dtype
@@ -655,7 +669,7 @@ class ConfidenceSampler:
                         joint[live] = part
                     decoded_rows += int(live.numel())
                 else:
-                    joint = model.decode(enc, y)
+                    joint = _decode(enc, y)
                     decoded_rows += int(y.shape[0])
                 n_shape, n_dtype = tuple(joint.shape[1:]), joint.dtype
                 if guided:
@@ -902,7 +916,7 @@ class ConfidenceSampler:
                 # pad-argmax positions masked falls through to here. Resolve the remainder rather
                 # than returning a proof with `<mask>` in it, which nothing downstream can verify
                 # or render.
-                joint = model.decode(enc, y)
+                joint = _decode(enc, y)
                 if guided:
                     uncond = model.decode(enc_u, y)
                     joint = uncond + cfg.guidance_scale * (joint - uncond)
