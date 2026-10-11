@@ -200,3 +200,84 @@ check.
 
 **Open decisions (§8):** the list (V5f), who implements §5, launch before or after `[S43f]`'s D7,
 and whether to draw the interim groups.
+
+## 10 · Implementation status (2026-10-11) and the draft `[S43g]`
+
+Branch `orch/v5e-foundation-pilot`. Each commit ran the full `unit` tier green:
+
+| commit | what | `unit` |
+|---|---|---|
+| `64094b4` | **1 inert**: `PILOT_V5E_FOUNDATION` (differs from `PILOT_V5E` in `n_core` alone), `ARM_OF_TIER["pilot_v5e_foundation"] = "foundation"`, its throughput pin. `n_core = 500` is a **placeholder** that `resolve_arm` refuses for any other list length (the `lean_core` precedent). `core.ARMS` is untouched, because it is the set of lists *built* from the train split. The test pins **all six `[S43f]` run hashes** to their recorded values. | 4,911 passed |
+| `0b548e5` | **2 reachable**: `configs/pilot40m-v5e-foundation.toml`. Its resolved config equals `none`'s except `run.tier` and `run.model_tier`. It pins view `545a1e67…` (161,461 rows) and is admitted by **no host**, because placement is the orchestrator's. | 4,914 passed |
+| `89a3d66` | **3 readable**: `v5e-draw`/`v5e-ptr`/`v5e-score` take `--stage` (default `S43f`). An absent stanza is **refused**, where it would otherwise fall back to node1 alone and score against no rule. Under a non-default stage the scorer's `eval.s43f_*`/`train.s43f_*` keys are renamed to that stage's. | 4,918 passed |
+| (this commit) | **4 measured inert**: see below | — |
+
+**Measured inert (2026-10-11).** `v5e-score` ran on the live `[S43f]` campaign
+(`/data/scmd/data/s43f_v1`, 2 of 6 epoch-100 arms verified at the time) with the **old** code
+(`4e68c2c`, `~/LeanDLLM-v5e-train`) and the **new** code (commit 3, default stage). The outputs are
+**byte-identical**: `measurements.json` (9,290 bytes, sha256 `0c4ed3b57aecaafe…`), `per_target.jsonl`
+(368,248 bytes) and `SUMMARY.json`. Both exited 1 for the same reason: the campaign is incomplete,
+so its validity rows fail by design. Artifacts are in `/data/scmd/scratch/v5e/x062-inert/{old,new}/`.
+
+**Owed at the list freeze, not before** (each needs the frozen list, which the placeholder refuses
+by design):
+1. Set `V5E_FOUNDATION_N_CORE` to the list's length.
+2. `resolve_arm` against the real view with zero misses.
+3. A 2-step training smoke on third.
+4. R9 at construction for the new tier.
+5. Admit `pilot40m-v5e-foundation` in third's host files. This is placement, so it's the
+   orchestrator's act.
+
+### The draft `[S43g]`, for the maintainer's signature (NOT in `config/gates.toml`)
+
+`[S43f]` was signed by the maintainer, so `[S43g]` is drafted here and lands only when signed, with
+the list sha filled in. It copies `[S43f]`'s keys **except where copying would break the pairing**:
+
+```toml
+[S43g]
+title = "X-062: the v5e foundation arm — a static core chosen for identifiability, paired against [S43f]'s reused none runs"
+required_tiers = ["unit", "cpu", "lean", "measure"]
+required_measurements = [ "<[S43f]'s list, renamed eval.s43g_* / train.s43g_*, arms none+foundation>" ]
+
+[S43g.thresholds]
+arms = ["none", "foundation"]          # none is [S43f]'s runs, REUSED (hashes pinned by test)
+seeds = [1, 2]
+epochs = 100                           # FIXED: no fallback (see the note below)
+checkpoint_epochs = [16, 50, 100]
+foundation_list = "config/views/cores/foundation.json"
+foundation_list_sha256 = "<filled at the freeze, before the first training step>"
+foundation_n_core_max = 500
+comparator_runs = ["s43f-none-s1", "s43f-none-s2"]
+comparator_config_hashes = ["9b093f6cf1e2369f…", "2a5adb6e35b32cb1…"]
+# copied from [S43f] unchanged:
+population_fixture = "tests/fixtures/eval_populations_v5e.json"
+test1000_population_sha = "6d09b412fe4ad3ac2a2317cc31de2eb6dc1abf0f33c8d30e84d4c7b10b5c4fc5"
+population_seed = 20261004
+draws_per_target = 160
+draws_per_target_interim = 64
+draws_min = 33
+draws_min_pass128 = 129
+sampler = "ConfidenceSampler"
+sampler_steps = 32
+sampler_temperature = 0.7
+draw_batch = 32                        # NEW: the batch [S43f]'s none groups were drawn at (ruled 2026-10-10)
+draw_hosts = ["node1", "jiaming-US-Desktop-Infinite-RS"]   # NARROWED: none's epoch-100 groups' cards
+unverified_frac_max = 0.01
+verdict_conflicts_max = 0
+pointer_emission_ratio_epoch16_min = 0.5
+decision_resamples = 10000
+decision_ci = 0.95
+decision_seed = 20261004
+deps_removed_ratio_report_only = true
+nelbo_report_only = true
+```
+
+**Three deliberate departures from `[S43f]`:**
+1. **No `fallback_if_days_per_run_gt` / `epochs_fallback`.** `[S43f]`'s rule (more than 2.4 days on
+   a 5080 → 60 epochs) would fire on third, whose `[S43f]` runs measured 2.37–2.82 days. The
+   foundation arm would then train 60 epochs against a 100-epoch comparator, and the pairing would
+   be void. Epochs are fixed at 100.
+2. **`draw_batch = 32` is pinned, and `draw_hosts` narrows to the two 4090s that drew `none`'s
+   epoch-100 groups.** Both keep the comparison card-internal (GAP-M7-008).
+3. **`arms` has two entries.** `lean_core`/`top100` are read from `[S43f]` for context only, never
+   re-scored here.
