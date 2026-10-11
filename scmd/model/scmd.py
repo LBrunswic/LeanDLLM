@@ -691,13 +691,12 @@ PILOT_V5: Final[ScmdConfig] = replace(PILOT, k_max=32, lt=384, ly=1024)
 V5E_V_TOK: Final[int] = 2560
 V5E_TOP100_N_CORE: Final[int] = 100
 V5E_LEAN_CORE_N_CORE: Final[int] = 164
-#: X-062 (`doc/v5e-foundation-pilot-2026-10-10.md`): the `foundation` arm's static core, at most
-#: ~500 constants chosen for IDENTIFIABILITY (the maintainer's ruling, 2026-10-10), selected by the
-#: v5e program session and committed as `config/views/cores/foundation.json`. 500 is a PLACEHOLDER,
-#: exactly as `V5E_LEAN_CORE_N_CORE` stood at 256 before its list existed: `resolve_arm` refuses a
-#: list of any other length, so no run can launch on it. Set it to the frozen list's length in the
-#: commit that freezes the list.
-V5E_FOUNDATION_N_CORE: Final[int] = 500
+#: X-062 (`doc/v5e-foundation-pilot-2026-10-10.md`): the `foundation` arm's static core. 401, NO
+#: LONGER A PLACEHOLDER (2026-10-11): the list frozen by the v5e program session at
+#: `config/views/cores/foundation.json` (sha256 75d181d1be4346c4…, 5410604) is the v6a ambient list
+#: ambient-v3-lean4 (500 lean4 non-theorem constants) restricted to the 401 this view knows.
+#: `resolve_arm` refuses a list of any other length (it stood at a placeholder of 500 until then).
+V5E_FOUNDATION_N_CORE: Final[int] = 401
 #: `ROLE_PAD`, `ROLE_TARGET` and the view's nine slot row kinds (the table above).
 V5E_N_ROLES: Final[int] = 11
 #: `H`, the per-load index-token pool, is the training view's (`config/views/
