@@ -89,6 +89,22 @@ def _keys(args: argparse.Namespace, src: Any) -> tuple[list[str], dict[str, Any]
     else:
         raise SystemExit("name the targets: --population <fixture> (a campaign) or --dev-n N "
                          "(a development run on the checkpoint's own view)")
+    tf = str(getattr(args, "targets_file", "") or "")
+    if tf:
+        # X-064 M0: a SUBSET of the population, kept in POPULATION order (a target's draws depend
+        # only on (draw_seed, key) — `target_seed` — so a subset re-draws each target exactly as the
+        # full job did). A name outside the population is refused rather than silently dropped.
+        import hashlib
+        want = [ln.strip() for ln in Path(tf).read_text("utf-8").splitlines() if ln.strip()]
+        missing = sorted(set(want) - set(keys))
+        if missing:
+            raise SystemExit(f"--targets-file {tf}: {len(missing)} names not in the population, "
+                             f"e.g. {missing[:3]}")
+        ws = set(want)
+        keys = [k for k in keys if k in ws]
+        info["targets_file"] = tf
+        info["targets_file_sha256"] = hashlib.sha256("\n".join(keys).encode("utf-8")).hexdigest()
+        info["targets_file_n"] = len(keys)
     if args.limit:
         keys = keys[:int(args.limit)]
         info["limit"] = int(args.limit)
@@ -210,14 +226,22 @@ def cmd_v5e_draw(args: argparse.Namespace) -> int:
     if ck["corpus_id"] and ck["corpus_id"] != vman["view_id"]:
         raise SystemExit(f"run {args.run} trained on {str(ck['corpus_id'])[:16]}; this view is "
                          f"{vman['view_id'][:16]}")
-    sampler = ConfidenceSampler(SamplerConfig(steps=dcfg.steps, temperature=dcfg.temperature))
+    # X-064 M0: the schedule knobs. Each defaults to SamplerConfig's own default, and a knob is
+    # recorded in the manifest only when it differs, so a default job's manifest is the shape every
+    # [S43f] manifest has and its draws are bitwise the campaign's.
+    knobs = {k: v for k, v in (("max_take_per_step", int(args.max_take_per_step)),
+                               ("seq_prefix_frac", float(args.seq_prefix_frac)),
+                               ("seq_prefix_order", str(args.seq_prefix_order)),
+                               ("schedule_domain", str(args.schedule_domain)))
+             if v != getattr(SamplerConfig, k)}
+    sampler = ConfidenceSampler(SamplerConfig(steps=dcfg.steps, temperature=dcfg.temperature, **knobs))
     man = D.run_draws(model, ema, src, targets, dcfg, sampler=sampler, tok=tok,
                       name_parts=layer.parts, device=device, out=out,
                       manifest={**common, "checkpoint": ck, "ema": True,
                                 "sampler": {"class": "ConfidenceSampler", "steps": dcfg.steps,
                                             "temperature": dcfg.temperature,
                                             **({"syntax": dcfg.syntax} if dcfg.syntax != "off"
-                                               else {})}},
+                                               else {}), **knobs}},
                       progress=_log if args.verbose else None, bare_of=bare_of)
     _log(f"{man['n_candidates']} candidates ({man['n_targets']} targets x {dcfg.n}), "
          f"{man['decode_errors']} undecodable, {man['wall_s']} s ({man['s_per_candidate']} s each) "
@@ -441,6 +465,8 @@ def _run_args(p: argparse.ArgumentParser) -> None:
     p.add_argument("--dev-n", type=int, default=0, help="DEVELOPMENT: the population rule on the view, n rows")
     p.add_argument("--dev-seed", type=int, default=20261004)
     p.add_argument("--limit", type=int, default=0, help="first N targets only (a diagnostic)")
+    p.add_argument("--targets-file", default="",
+                   help="X-064: only these population names (one per line), in population order")
     p.add_argument("--device", default="cpu")
     p.add_argument("--threads", type=int, default=0)
 
@@ -486,6 +512,14 @@ def register(sub: Any) -> None:
     p.add_argument("--syntax", choices=("off", "l1"), default="off",
                    help="X-063: 'l1' constrains the sampler by the view decoder's hole grammar "
                         "(scmd.model.syntax); 'off' is every [S43f] draw, bitwise")
+    p.add_argument("--max-take-per-step", type=int, default=0,
+                   help="X-064 M0: cap on positions finalised per example per step (0 = off, the "
+                        "campaign). The loop still runs exactly --steps steps and the last step takes "
+                        "everything left, so a genuinely sequential draw needs --steps >= Ly")
+    p.add_argument("--seq-prefix-frac", type=float, default=0.0,
+                   help="X-064 M0: SamplerConfig.seq_prefix_frac (0.0 = off, the campaign)")
+    p.add_argument("--seq-prefix-order", choices=("confidence", "position"), default="confidence")
+    p.add_argument("--schedule-domain", choices=("block", "eligible"), default="block")
     p.add_argument("--gold", action="store_true", help="the positive control: each target's gold proof")
     p.add_argument("--gold-corrupt", type=int, default=0,
                    help="the negative control: K near misses per target (gold pointers moved)")
