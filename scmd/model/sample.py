@@ -262,6 +262,38 @@ class SamplerConfig:
     eos_mode: str = "off"
     eos_id: int = EOS_ID
 
+    # ── X-064: early exit, an EXACT shortcut (a cost knob, never a behaviour knob) ───────────────
+    #: End the reverse loop once EVERY row of the batch has (a) a committed `<eos>` and (b) every
+    #: position left of its first committed `<eos>` committed. WHY NOTHING DECODED CAN CHANGE:
+    #:   1. The process is absorbing: `take ⊆ masked`, `settle` rewrites only takes, and the
+    #:      `eos_mode` fill writes only masked positions — a committed position is never written
+    #:      again. So the prefix `[0, f)` and the `<eos>` at `f` are final at the moment of exit.
+    #:   2. No later commit can put an `<eos>` LEFT of `f`: every position there is committed.
+    #:      So `f` stays the row's first `<eos>` in the final canvas.
+    #:   3. Every consumer cuts at the first `<eos>` (`split_at_eos`; `decode2.decode_proof` cuts
+    #:      before it parses), so positions right of `f` — the only ones later steps could write —
+    #:      are discarded. Under `grammar` they are not even constrained (`ViewGrammar.scan`'s
+    #:      `live` is False right of the first committed `<eos>`), so `settle` never re-draws there.
+    #:   4. Rows of one batch never read each other (one `decode` per row), so stopping the batch
+    #:      changes no row's computation before the exit.
+    #: Hence the decoded text (and `n_real`/`n_ptr`/`n_core`, which also read the cut stream) is
+    #: identical to the full loop's. What DOES differ: `y` right of `f` (filled with `<pad>`
+    #: without a model call instead of being sampled), `resolved_at` there, `steps_taken`, the
+    #: counters and the trace — none of which a draw records.
+    #:
+    #: THE GENERATOR IS LEFT EXACTLY WHERE THE FULL LOOP WOULD LEAVE IT, so a target's LATER
+    #: batches (which share the generator in `v5e_draw.draw_target`) are also identical. That is
+    #: computable, and therefore done, only when each remaining step's RNG use is known without the
+    #: model: at `temperature > 0` with `max_take_per_step == 1` (and no `"remask"`, which can
+    #: withdraw a take) every step < `steps` takes exactly one position per row with anything
+    #: masked, so the full loop would run `min(max_row_masked, steps - step)` more steps, each one
+    #: `torch.multinomial` over the same `(B·Ly, C)` shape and no `settle` re-draw (point 3); the
+    #: post-loop fill is an argmax. Those draws are replayed on a dummy tensor of that shape (the
+    #: CUDA/CPU kernel's consumption is a function of the shape). At `temperature == 0` there is
+    #: no RNG and any schedule is allowed. Any other combination is REFUSED rather than allowed to
+    #: drift the generator silently.
+    early_exit: bool = False
+
     def __post_init__(self) -> None:
         if self.steps < 1:
             raise SampleError(f"steps must be >= 1, got {self.steps}")
@@ -290,6 +322,12 @@ class SamplerConfig:
             raise SampleError(f"guidance_scale must be > 0, got {self.guidance_scale}")
         if self.eos_mode not in EOS_MODES:
             raise SampleError(f"eos_mode must be one of {EOS_MODES}, got {self.eos_mode!r}")
+        if self.early_exit and self.temperature > 0.0 and (
+                self.max_take_per_step != 1 or self.pad_draw_policy == "remask"):
+            raise SampleError(
+                "early_exit at temperature > 0 needs max_take_per_step == 1 and a pad_draw_policy "
+                "other than 'remask': only then is the generator's remaining consumption known "
+                "without the model, and without it a target's later batches would silently differ")
 
     @property
     def is_shipped_default(self) -> bool:
@@ -438,6 +476,10 @@ class Sampled:
     #: X-063: takes RE-DRAWN by `ViewGrammar.settle` because an earlier commit of the same step
     #: made them illegal. 0 whenever `sample(grammar=None)`, which is the default.
     grammar_redrawn: int = 0
+    #: X-064: `early_exit` ended the loop at `steps_taken`; `burned_steps` is how many steps' draws
+    #: were replayed on the generator to leave it where the full loop would.
+    early_exited: bool = False
+    burned_steps: int = 0
 
     @property
     def batch(self) -> int:
@@ -568,6 +610,9 @@ class ConfidenceSampler:
         pad_takes = 0
         remasked_total = 0
         grammar_redrawn = 0
+        exited = False
+        burned = 0
+        n_cls = 0
         step = 0
         with torch.no_grad():
             while bool(masked.any()) and step < cfg.steps:
@@ -779,6 +824,34 @@ class ConfidenceSampler:
                             (take & is_pad & (greedy != cfg.pad_id)).sum(dim=1).tolist()),
                         content_taken=tuple((take & ~is_pad).sum(dim=1).tolist()),
                         pad_taken=tuple((take & is_pad).sum(dim=1).tolist())))
+                if cfg.early_exit and bool(masked.any()):
+                    # X-064 (see `SamplerConfig.early_exit` for why this is exact).
+                    first = _first_index((~masked) & (y == cfg.eos_id))
+                    left = (torch.arange(y.shape[1], device=y.device).unsqueeze(0)
+                            < first.unsqueeze(1))
+                    done = (first < y.shape[1]) & ~(masked & left).any(dim=1)
+                    if bool(done.all()):
+                        exited = True
+                        n_cls = int(logits.shape[-1])
+                        break
+
+            if exited:
+                if cfg.temperature > 0.0:
+                    burned = min(int(masked.sum(dim=1).max()), cfg.steps - step)
+                    gdev = torch.device("cpu") if generator is None else generator.device
+                    dummy = torch.ones((y.shape[0] * y.shape[1], n_cls), dtype=torch.float32,
+                                       device=gdev)
+                    for _ in range(burned):
+                        torch.multinomial(dummy, num_samples=1, generator=generator)
+                # Everything still masked is right of the row's first committed `<eos>`: discarded
+                # by every decoder, so `<pad>` without a model call. Counted as forced pad.
+                n_fill = int(masked.sum())
+                forced += n_fill
+                pad_takes += n_fill
+                y = torch.where(masked, torch.full_like(y, cfg.pad_id), y)
+                resolved_at = torch.where(masked, torch.full_like(resolved_at, step), resolved_at)
+                argmax_pad = torch.where(masked, torch.ones_like(argmax_pad), argmax_pad)
+                masked = torch.zeros_like(masked)
 
             if bool(masked.any()):
                 # Reachable ROUTINELY, not only via tie-starved quotas (as an earlier edition of
@@ -852,7 +925,8 @@ class ConfidenceSampler:
                        n_eligible=n_eligible, quota_bound_steps=quota_bound_steps,
                        content_takes=content_takes, pad_takes=pad_takes,
                        remasked=remasked_total, argmax_was_pad=argmax_pad,
-                       grammar_redrawn=grammar_redrawn)
+                       grammar_redrawn=grammar_redrawn, early_exited=exited,
+                       burned_steps=burned)
 
 
 class ArSampler:

@@ -232,7 +232,8 @@ def cmd_v5e_draw(args: argparse.Namespace) -> int:
     knobs = {k: v for k, v in (("max_take_per_step", int(args.max_take_per_step)),
                                ("seq_prefix_frac", float(args.seq_prefix_frac)),
                                ("seq_prefix_order", str(args.seq_prefix_order)),
-                               ("schedule_domain", str(args.schedule_domain)))
+                               ("schedule_domain", str(args.schedule_domain)),
+                               ("early_exit", bool(args.early_exit)))
              if v != getattr(SamplerConfig, k)}
     sampler = ConfidenceSampler(SamplerConfig(steps=dcfg.steps, temperature=dcfg.temperature, **knobs))
     man = D.run_draws(model, ema, src, targets, dcfg, sampler=sampler, tok=tok,
@@ -520,6 +521,10 @@ def register(sub: Any) -> None:
                    help="X-064 M0: SamplerConfig.seq_prefix_frac (0.0 = off, the campaign)")
     p.add_argument("--seq-prefix-order", choices=("confidence", "position"), default="confidence")
     p.add_argument("--schedule-domain", choices=("block", "eligible"), default="block")
+    p.add_argument("--early-exit", action="store_true",
+                   help="X-064: SamplerConfig.early_exit — stop a batch once every row's text up to "
+                        "its first committed <eos> is final. EXACT (identical decoded draws and "
+                        "generator state); at temperature > 0 needs --max-take-per-step 1")
     p.add_argument("--gold", action="store_true", help="the positive control: each target's gold proof")
     p.add_argument("--gold-corrupt", type=int, default=0,
                    help="the negative control: K near misses per target (gold pointers moved)")
