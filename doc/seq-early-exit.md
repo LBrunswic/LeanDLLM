@@ -74,3 +74,28 @@ memory at batch 32 (4.31 GiB requested with 2.82 free), killing the job. `DrawCo
 (CLI `--oom-halve`, default off) re-draws such a target WHOLE at half the batch from a fresh
 generator with the same seed — so its draws are exactly that batch's draws — and records the batch
 used on every record (`batch`). Off, the manifest and the records keep their [S43f] shape.
+
+## `--compact` — the per-row half
+
+`early_exit` stops a batch only when its LAST row is done, so a target where a few draws never
+emit `<eos>` (a runaway to the full 512-position canvas) pays 512 steps for the whole batch of 32.
+`SamplerConfig.compact` (CLI `--compact`) runs the decoder on the not-yet-done rows only; a done
+row's logits are a constant stand-in and EVERYTHING ELSE in the step still runs over the full batch
+— the categorical draw over the same `(B·Ly, C)` shape (so the generator is consumed exactly as
+before and each live row reads the same random numbers), `settle` over the full batch (it can never
+re-draw in a done row: its masked positions are right of its first committed `<eos>`), the loop's
+length (at `temperature > 0` it needs `max_take_per_step == 1`, where a row's take count does not
+read its logits). A live row's trajectory is therefore bitwise the uncompacted one iff
+`decode(enc[rows], y[rows]) == decode(enc, y)[rows]` — true mathematically, a fact about kernels
+for the bits — and that was measured rather than assumed:
+
+| comparison (ws-rtx5080-top, `s43f-none-s1`) | identical | s/candidate |
+|---|---|---|
+| l1+seq+early, 4 targets × 32, compact (GPU1) vs no early exit, no compact (GPU1) | **128 / 128** | 0.407 (vs 3.295) |
+| seq+early, 4 targets × 32, compact (GPU1) vs no early exit (GPU1) | **128 / 128** | 0.400 (vs 3.240) |
+| l1+seq+early, chunk c00 (10 targets × 160, batch 32), compact (GPU1) vs not (GPU0) | **1600 / 1600** | 1.294 vs 1.802 |
+
+The c00 chunk is the honest number for a heavy-tailed population: its last target (K = 128, 102
+real slots) took ~1,650 s of the 2,883 without compaction, because most of its draws run the
+whole canvas and there is nothing to compact. Unit tests: `test_compact_*` in
+`tests/unit/test_model_sample_early_exit.py`.

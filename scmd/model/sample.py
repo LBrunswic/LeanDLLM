@@ -293,6 +293,23 @@ class SamplerConfig:
     #: no RNG and any schedule is allowed. Any other combination is REFUSED rather than allowed to
     #: drift the generator silently.
     early_exit: bool = False
+    #: X-064: COMPACTION, the per-row half of `early_exit`. A row that is DONE in `early_exit`'s
+    #: sense (an `<eos>` committed, everything left of it committed) stays done — the process is
+    #: absorbing — and nothing later steps write in it is ever decoded. With `compact`, the decoder
+    #: runs on the not-yet-done rows only; a done row's logits are a constant stand-in (`<mask>`
+    #: excluded), and EVERYTHING ELSE in the step still runs over the full batch: the categorical
+    #: draw is over the same `(B·Ly, C)` shape (so the generator is consumed exactly as without it,
+    #: and each live row draws the same random numbers), `settle` sees the full batch and can never
+    #: re-draw in a done row (its positions are right of the row's first committed `<eos>`, where
+    #: the grammar is not live), and the loop's length is unchanged. What decides whether a live row's
+    #: trajectory is BITWISE the uncompacted one is therefore one property of the model: that
+    #: `decode(enc[rows], y[rows]) == decode(enc, y)[rows]` — row independence holds mathematically
+    #: and is a fact about the kernels for the bits. It is measured on the real checkpoint before
+    #: use (`doc/seq-early-exit.md`); the draws are samples of the same per-row process either way.
+    #: Refused with guidance (a second decoder this does not slice) and with a flex `BlockMask`; at
+    #: `temperature > 0` it needs `early_exit`'s regime (`max_take_per_step == 1`, no `"remask"`),
+    #: where a row's per-step take count — and so the loop's length — does not read its logits.
+    compact: bool = False
 
     def __post_init__(self) -> None:
         if self.steps < 1:
@@ -322,10 +339,12 @@ class SamplerConfig:
             raise SampleError(f"guidance_scale must be > 0, got {self.guidance_scale}")
         if self.eos_mode not in EOS_MODES:
             raise SampleError(f"eos_mode must be one of {EOS_MODES}, got {self.eos_mode!r}")
-        if self.early_exit and self.temperature > 0.0 and (
+        if self.compact and self.guidance_scale != 1.0:
+            raise SampleError("compact does not slice the unconditional decoder; refused with guidance")
+        if (self.early_exit or self.compact) and self.temperature > 0.0 and (
                 self.max_take_per_step != 1 or self.pad_draw_policy == "remask"):
             raise SampleError(
-                "early_exit at temperature > 0 needs max_take_per_step == 1 and a pad_draw_policy "
+                "early_exit/compact at temperature > 0 need max_take_per_step == 1 and a pad_draw_policy "
                 "other than 'remask': only then is the generator's remaining consumption known "
                 "without the model, and without it a target's later batches would silently differ")
 
@@ -480,6 +499,8 @@ class Sampled:
     #: were replayed on the generator to leave it where the full loop would.
     early_exited: bool = False
     burned_steps: int = 0
+    #: Σ over steps of the rows the decoder actually ran on (`compact` lowers it; the cost measure).
+    decoded_rows: int = 0
 
     @property
     def batch(self) -> int:
@@ -614,10 +635,29 @@ class ConfidenceSampler:
         burned = 0
         n_cls = 0
         step = 0
+        done_rows = torch.zeros(y.shape[0], dtype=torch.bool, device=y.device)
+        decoded_rows = 0
+        if cfg.compact and getattr(enc, "mem_block_mask", None) is not None:
+            raise SampleError("compact cannot slice a flex BlockMask; run without flex cross-attention")
         with torch.no_grad():
             while bool(masked.any()) and step < cfg.steps:
                 step += 1
-                joint = model.decode(enc, y)
+                if cfg.compact and bool(done_rows.any()):
+                    live = (~done_rows).nonzero().squeeze(1)
+                    if live.numel():
+                        part = model.decode(_rows_of(enc, live, y.shape[0]), y.index_select(0, live))
+                        shape, dt = tuple(part.shape[1:]), part.dtype
+                    else:
+                        part, shape, dt = None, n_shape, n_dtype
+                    joint = torch.zeros((y.shape[0],) + shape, dtype=dt, device=y.device)
+                    joint[..., cfg.mask_id] = float("-inf")
+                    if part is not None:
+                        joint[live] = part
+                    decoded_rows += int(live.numel())
+                else:
+                    joint = model.decode(enc, y)
+                    decoded_rows += int(y.shape[0])
+                n_shape, n_dtype = tuple(joint.shape[1:]), joint.dtype
                 if guided:
                     # BEFORE `carry_over_unmask`, or a resolved position computes `-inf - (-inf)`
                     # and the whole row goes NaN. The constraint is applied to the guided logits,
@@ -824,13 +864,14 @@ class ConfidenceSampler:
                             (take & is_pad & (greedy != cfg.pad_id)).sum(dim=1).tolist()),
                         content_taken=tuple((take & ~is_pad).sum(dim=1).tolist()),
                         pad_taken=tuple((take & is_pad).sum(dim=1).tolist())))
-                if cfg.early_exit and bool(masked.any()):
+                if (cfg.early_exit or cfg.compact) and bool(masked.any()):
                     # X-064 (see `SamplerConfig.early_exit` for why this is exact).
                     first = _first_index((~masked) & (y == cfg.eos_id))
                     left = (torch.arange(y.shape[1], device=y.device).unsqueeze(0)
                             < first.unsqueeze(1))
                     done = (first < y.shape[1]) & ~(masked & left).any(dim=1)
-                    if bool(done.all()):
+                    done_rows = done
+                    if cfg.early_exit and bool(done.all()):
                         exited = True
                         n_cls = int(logits.shape[-1])
                         break
@@ -926,7 +967,7 @@ class ConfidenceSampler:
                        content_takes=content_takes, pad_takes=pad_takes,
                        remasked=remasked_total, argmax_was_pad=argmax_pad,
                        grammar_redrawn=grammar_redrawn, early_exited=exited,
-                       burned_steps=burned)
+                       burned_steps=burned, decoded_rows=decoded_rows)
 
 
 class ArSampler:
@@ -1303,6 +1344,22 @@ def _threshold_take(take: Tensor, rank: Tensor, threshold: float) -> Tensor:
         keep = keep | (empty.unsqueeze(1)
                        & torch.zeros_like(keep).scatter_(1, best, True))
     return keep
+
+
+def _rows_of(enc: Any, rows: Tensor, b: int) -> Any:
+    """`enc` restricted to batch rows `rows`: every tensor field whose leading dim is the batch."""
+    import dataclasses
+
+    if enc is None:
+        return None
+    if not dataclasses.is_dataclass(enc):
+        raise SampleError(f"compact needs a dataclass encoding, got {type(enc).__name__}")
+    upd = {}
+    for f in dataclasses.fields(enc):
+        v = getattr(enc, f.name)
+        if isinstance(v, torch.Tensor) and v.dim() > 0 and v.shape[0] == b:
+            upd[f.name] = v.index_select(0, rows)
+    return dataclasses.replace(enc, **upd)
 
 
 def _categorical(logits: Tensor, *, generator: torch.Generator | None) -> Tensor:

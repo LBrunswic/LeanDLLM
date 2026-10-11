@@ -91,7 +91,7 @@ def test_at_temperature_zero_any_schedule_is_exact():
 
 def test_an_unreplayable_schedule_is_refused_at_temperature():
     for kw in ({}, {"max_take_per_step": 2}, {"max_take_per_step": 1, "pad_draw_policy": "remask"}):
-        with pytest.raises(SampleError, match="early_exit"):
+        with pytest.raises(SampleError, match="early_exit/compact"):
             SamplerConfig(steps=8, temperature=0.7, early_exit=True, **kw)
     SamplerConfig(steps=8, temperature=0.7, early_exit=True, max_take_per_step=1)
 
@@ -103,3 +103,31 @@ def test_off_is_bitwise_the_shipped_sampler():
     b = s.sample(DetModel(3), batch(16), generator=gen, grammar=GRAMMAR)
     assert torch.equal(a[0].y, b.y) and torch.equal(sa, gen.get_state())
     assert not b.early_exited and b.burned_steps == 0
+
+
+@pytest.mark.parametrize("grammar", [None, GRAMMAR], ids=["seq", "l1seq"])
+@pytest.mark.parametrize("early", [False, True])
+def test_compact_decodes_fewer_rows_and_draws_the_same_text(grammar, early):
+    """`compact`: the decoder runs on live rows only; with a row-independent model the cut streams
+    and the generator state are those of the uncompacted sampler."""
+    saved = 0
+    for seed in range(4):
+        full, st_full, _ = run(seed, early=False, grammar=grammar, max_take_per_step=1, n_batches=2)
+        s = ConfidenceSampler(SamplerConfig(steps=LY, temperature=0.8, early_exit=early, compact=True,
+                                            max_take_per_step=1))
+        gen = torch.Generator().manual_seed(seed)
+        m = DetModel(seed)
+        comp = [s.sample(m, batch(16), generator=gen, grammar=grammar) for _ in range(2)]
+        for a, b in zip(full, comp):
+            assert cut(a) == cut(b)
+            assert not bool((b.y == MASK_ID).any()) or not early
+            saved += 16 * a.steps_taken - b.decoded_rows
+        assert torch.equal(st_full, gen.get_state())
+    assert saved > 0
+
+
+def test_compact_is_refused_with_guidance():
+    with pytest.raises(SampleError, match="compact"):
+        SamplerConfig(compact=True, guidance_scale=2.0)
+    with pytest.raises(SampleError, match="compact"):
+        SamplerConfig(compact=True, temperature=0.7, steps=8)
