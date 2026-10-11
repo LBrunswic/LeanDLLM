@@ -245,8 +245,8 @@ seeds = [1, 2]
 epochs = 100                           # FIXED: no fallback (see the note below)
 checkpoint_epochs = [16, 50, 100]
 foundation_list = "config/views/cores/foundation.json"
-foundation_list_sha256 = "<filled at the freeze, before the first training step>"
-foundation_n_core_max = 500
+foundation_list_sha256 = "75d181d1be4346c486b5eb73a1282f2d10d16fbc0ede9b6618c39d0de2f1d1fc"  # 5410604
+foundation_n_core = 401                # the list's length = V5E_FOUNDATION_N_CORE (c3b4fe8)
 comparator_runs = ["s43f-none-s1", "s43f-none-s2"]
 comparator_config_hashes = ["9b093f6cf1e2369f…", "2a5adb6e35b32cb1…"]
 # copied from [S43f] unchanged:
@@ -281,3 +281,43 @@ nelbo_report_only = true
    epoch-100 groups.** Both keep the comparison card-internal (GAP-M7-008).
 3. **`arms` has two entries.** `lean_core`/`top100` are read from `[S43f]` for context only, never
    re-scored here.
+
+
+## 11 · The freeze (2026-10-11)
+
+**The list.** V5f froze `config/views/cores/foundation.json` at `5410604`
+(sha256 `75d181d1be4346c486b5eb73a1282f2d10d16fbc0ede9b6618c39d0de2f1d1fc`). It is v6a's ambient list
+`ambient-v3-lean4`: 500 lean4 constants, no theorems, no `Lean.*` meta, constructors and recursors
+included, closed under type references. It is restricted to the **401** this view knows. The 99
+dropped constants occur in no row and are listed in
+`/data/scmd/scratch/v5e/init-feas/ambient/foundation.dropped.txt`. 71 of the 401 occur only on the
+test or context side, never as a train hole: their rows are carried and never trained on.
+
+**The freeze commit `c3b4fe8`:** `V5E_FOUNDATION_N_CORE` 500 → 401; the full `unit` tier passed
+(4,918).
+
+**Measured after the freeze:**
+
+| check | result |
+|---|---|
+| `resolve_arm` against view `545a1e67…` (eval/train source path, node1) | **0 unresolved** of 401, `n_core` 401, `V_out` 2,961, `core_sha256` = the frozen file's, `view_code_same` True |
+| 2-step training smoke (ws-rtx5080-third GPU1, scratch clone `~/scmd/scratch/x062-smoke` at `c3b4fe8`, host file admitting the tier **in the clone only**) | rc 0, 2 steps logged, 300 s wall (compile included). The start event records `arm = foundation` and the frozen sha. `ptr_frac_gold` 0.030 → 0.040 from step 1, so the pointer labels are read |
+| R9 at construction (seed 1, the tier's own calibration) | pointer mass **0.04146** vs exchangeable **0.04144** (1.000×), band [0.02072, 0.08287]: **in band**. `none` at the same seed: 0.04765 vs 0.04762 (1.001×) |
+
+**What this list can test, measured.** It is a **Lean 4 foundation** (kernel, core logic, Init
+types), as the maintainer ruled ("the ambient must contain Core"). Against the train holes it:
+- names **10.1%** of uses directly;
+- grounds **46.3%** through a constant's own type (50.0% via the whole type cone);
+- grounds **96.6%** once definitions and constructor fields are followed.
+
+A v5e slot shows types only, and a core token shows nothing, so at training time this arm anchors
+roughly the Lean 4 half of what the model handles. Mathlib's class forest (`Set`, `CommRing`,
+`TopologicalSpace`…) stays anonymous handles. So:
+- **a gain** reads as "fixed identity for the Lean 4 foundation helps";
+- **a null** does not refute anchoring in general, only this anchor set under type-only
+  presentation.
+
+The ~99% types-only list in §2 included Mathlib's roots, and is a different arm.
+
+**What remains:** the maintainer's signature on `[S43g]` (now carrying the sha and `n_core`), the
+orchestrator's host admission and push to third (it waits for this commit), and the sign-off marker.
