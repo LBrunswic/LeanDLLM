@@ -170,3 +170,33 @@ needs new assembly code: today a core constant has no slot and no rendering. Arm
    question (e.g. foundation ∪ the winner).
 4. **Interim draws:** whether the epoch-16/50 groups are drawn at all. They are report-only, and
    they cost the top 5080s about 10 h per group.
+
+## 9 · Handoff to the main orchestrator (2026-10-11)
+
+This session's only remaining concern is this design. It is handed off whole; the orchestrator owns
+placement and launch, and V5f owns the list. What exists:
+
+| artifact | state |
+|---|---|
+| this spec | committed on `orch/v5e-foundation-pilot` (from `corpus/v5e` `4e68c2c`) |
+| register row | **X-062**, `plan/EXPERIMENTS.md` "Other campaigns", **CODE PARTIAL**; `backlog.py` invariants hold |
+| training queues | `plan/queue/2026-10-11-third-gpu{0,1}-s43g-foundation-seed{1,2}.toml`, **HELD by guard** `file_exists:/home/jiaming/scmd/pm/s43g-foundation.signed`; `scmd.pm.supervisor check` reports `BLOCK … (absent)` and "nothing would start right now" (verified 2026-10-11) |
+
+**A trap found while writing them:** `scmd.pm.supervisor check` does **not** refuse a queue whose
+`--config` file is missing. It reported "first to start" for a config that does not exist, so a
+config-less queue would launch and fail at run time. HELD therefore lives in the guard, not in the
+check.
+
+**The order of operations for whoever picks this up:**
+1. V5f freezes `config/views/cores/foundation.json` (≤ ~500, `source.database_id = 0b031c70…`).
+2. Commits 1–4 of §5 land (inert → reachable → readable → measured inert), and `[S43g]` carries the
+   list sha.
+3. Push that code to `ws-rtx5080-third`'s `~/LeanDLLM-v5e` (`tools/v5e_fleet_sync.sh push`), only
+   while no run trains from that checkout.
+4. Create the sign-off marker on the box. The queues start, at 4 days `timeout_s` each, with a
+   resume guard beside them.
+5. At each run's end, draw the epoch-100 group on **node1** (seed 1) or **ws-rtx4090** (seed 2) at
+   batch 32 in `scmd-t211`, then verify and score `[S43g]` against `none`'s reused groups (§4).
+
+**Open decisions (§8):** the list (V5f), who implements §5, launch before or after `[S43f]`'s D7,
+and whether to draw the interim groups.

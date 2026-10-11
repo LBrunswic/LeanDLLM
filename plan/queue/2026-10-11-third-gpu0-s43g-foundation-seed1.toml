@@ -1,0 +1,39 @@
+schema = 1
+name = "2026-10-11-third-gpu0-s43g-foundation-seed1"
+created_at = "2026-10-11T00:00:00.000Z"
+until = "2026-10-25T00:00:00.000Z"
+host_id = "ws-rtx5080-third"
+cuda_visible_devices = "0"
+
+note = """
+HELD — NOT LAUNCHABLE YET. X-062 / [S43g], the foundation arm (doc/v5e-foundation-pilot-2026-10-10.md).
+This file checks clean only after (a) V5f (bridge-1173ca) has frozen config/views/cores/foundation.json
+(<= ~500 constants; its sha written into [S43g] BEFORE the first step), and (b) the spec's commits 1-2
+have landed (arm + tier registration, configs/pilot40m-v5e-foundation.toml). `scmd.pm.supervisor
+check` does NOT refuse a queue whose config is missing (verified 2026-10-11: it reported "first to
+start"), so HELD is enforced by the job's GUARD instead: it starts only once the sign-off marker
+/home/jiaming/scmd/pm/s43g-foundation.signed exists on the box. Create that marker only after the list
+sha is in [S43g] and commits 1-2 are in the box's checkout — never earlier.
+
+pilot-40M v5e, arm `foundation`, seed 1, 100 epochs on view 545a1e67..., the same recipe as [S43f]; it
+differs from [S43f]'s `none` (the REUSED comparator, s43f-none-s1) in n_core alone.
+Training may go on any card (a loss is not card-bound); the EPOCH-100 DRAWS may not: seed 1 draws on
+node1, seed 2 on ws-rtx4090, at batch 32 in scmd-t211, to pair card-internally with none's groups (GAP-M7-008).
+
+timeout_s = 4 days, priced from [S43f]'s MEASURED wall-clock (2.30-2.82 d per run incl. resumes), not
+from ms/step: the 46.8 h / 62.4 h limits [S43f] shipped killed three runs (X-043). Run the -r3-style
+resume guard beside it all the same.
+"""
+
+[[job]]
+id = "s43g-foundation-s1"
+title = "[S43g] pilot-40M v5e, arm foundation, seed 1, 100 epochs"
+guard = "file_exists:/home/jiaming/scmd/pm/s43g-foundation.signed"
+needs_gpu = false
+timeout_s = 345600
+on_fail = "continue"
+argv = ["/home/jiaming/miniconda3/envs/scmd/bin/python", "-m", "scmd.train.run",
+        "--config", "configs/pilot40m-v5e-foundation.toml",
+        "--run-id", "s43g-foundation-s1",
+        "--set", "seed=1",
+        "--resume"]
