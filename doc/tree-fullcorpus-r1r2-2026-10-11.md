@@ -185,3 +185,110 @@ to represent the proof: the gold tree was always parsed and always elaborated.
           --out /data/scmd/data/x064/full/summary.json
 
   The reducer's classifiers are tested in `tests/unit/test_measure_tree_fullcorpus.py`.
+
+## v2: printer fixed (2026-10-11, later the same day)
+
+Everything above is **v1** and is kept as measured. v2 changes only the printer
+(scmd-bench-tree `exp/proof-syntax` **`7121862`**, `lean/scmd-oracle/ScmdOracle/Print.lean`;
+`docs/proof-syntax.md` there has the mechanism-by-mechanism description) and re-runs the same 186,012
+requests. **The Lean runs executed on hyperlolipop** (the laptop), not on node1; the outputs were
+copied to node1 under `/data/scmd/data/x064/full-v2/` (a symlink target on `~/ssd-scmd`).
+
+**The print now depends on the tree alone.** Request member `strip` (default on) removes every
+`SourceInfo` before printing. Lean's formatter otherwise reads the original whitespace and comments
+from an atom's `SourceInfo`, and a tree a model builds has none. The stripped print is the version
+that counts; it is the one the full-corpus run used.
+
+### What was fixed
+
+| v1 mechanism | v1 rows | repair (all on the tree; no Lean or Mathlib parser or formatter changed) |
+|---|---|---|
+| `semicolon_linebreak` | 553 | a tactic list whose separators are all `;` is laid out as one group: flat when it fits, otherwise broken as a whole with every tactic at one column, as Lean's formatter already does for a newline-separated list |
+| `print_failed:antiquotation` | 400 | the formatter table gets an entry for every category's `cat.antiquot` / `cat.pseudo.antiquot` kind (`mkAntiquot.formatter'`). The cause was a trailing node (`_ + _`) formatting its leading term under the placeholder category `foo`, so `$h` missed `term`'s antiquotation formatter |
+| `ident_escape` | 26 | an identifier prints its raw spelling when that spelling re-tokenizes alone to the same name (`Prop.top_eq_true`, not `«Prop».top_eq_true`). `structEq` stays strict; comparing resolved names instead was not adopted |
+| `trailing_separator_dropped` | 6 | the line break the gold list ends with is printed: after the last tactic, before a structure instance's `}`, undedented before a bracketed `}` and before `termination_by` |
+| `where_decl_same_line` | 2 | after `where` with one declaration, the declaration starts on its own line |
+| `by_cdot_same_line` | 1 | after `by` whose one tactic is a bullet, the bullet starts on its own line |
+| `struct_ellipsis_after_by` | 1 | the same as the trailing separator: `..` on its own line at the fields' column (the gold list ends in a line-break separator) |
+
+### Before and after
+
+| run | rows | R1 | R2 | joint | failures |
+|---|---|---|---|---|---|
+| v1, whole corpus (above) | 186,012 | 0.994683 | 0.994855 | 0.994683 | 989 |
+| **v2, whole corpus, `strip` on** | 186,012 | **1.0** (186,012) | **1.0** (186,012) | **1.0** | **0** |
+| v2, the 989 v1 failures, `strip` on | 989 | 1.0 | 1.0 | 1.0 | 0 |
+| v2, the 989 v1 failures, `strip` off | 989 | 1.0 | 1.0 | 1.0 | 0 |
+
+| v1 mechanism | v1 rows | fixed in v2 | still failing |
+|---|---|---|---|
+| `semicolon_linebreak` | 553 | 553 | 0 |
+| `print_failed:antiquotation` | 400 | 400 | 0 |
+| `ident_escape` | 26 | 26 | 0 |
+| `trailing_separator_dropped` | 6 | 6 | 0 |
+| `where_decl_same_line` | 2 | 2 | 0 |
+| `by_cdot_same_line` | 1 | 1 | 0 |
+| `struct_ellipsis_after_by` | 1 | 1 | 0 |
+| **total** | **989** | **989** | **0** |
+
+- **Regressions: none.** No row that passed v1 fails v2 (`v2_vs_v1.regressions` = 0).
+- **Stripped vs unstripped.** On the 989 rows both versions pass, and the print is the same string
+  with and without `SourceInfo` in all 989. The whole corpus was run stripped only.
+- **What changed in the prints.** 1,278 prints differ from v1: the 989 fixed rows, and 289 rows that
+  passed v1 and still pass. Of those 289, 286 are a `;` list that no longer fits on its line and now
+  opens on the line after `by` (`:=⏎  by t₁; t₂` or `by⏎  t₁;⏎  t₂`), and 3 are an `align`. The print
+  is byte-identical to the stored row in 113,450 rows (v1: 113,300). Byte identity is still not a
+  requirement.
+- **Repairs applied over the corpus** (`print_fixes_totals`): 10,413 `;` lists in 8,780 rows (none
+  left unrepaired), 61 identifiers in 51 rows, 7 line breaks, 7 aligns. Most `;` lists fit on their
+  line and print exactly as before.
+
+### How v2 was run
+
+- **Host: hyperlolipop** (i9-13980HX, 32 threads, 45 GB). It had the pinned toolchain v4.33.1. The
+  workspace (`~/ssd-scmd/lean/library-v4.33.1/flt`, 15 GB) was copied with
+  `rsync -az --compress-choice=zstd` to the same absolute path, so no `*.setup.json` was rewritten. The
+  oracle was built there with `lake build`. Spec: `v5e-mathlibonly` as in v1
+  (`full-v2/req/spec.laptop.toml`).
+- **Host check first.** A v1 binary (`4f271cc`) built on the laptop reproduces node1's v1 output on
+  the 6-module smoke (429 rows): every field identical (status, detail, rt_*, printed, syntax, goals,
+  holes). The v2 binary changes 2 of those 429 rows, both in `printed`: one is a v1 failure, now
+  fixed, and the other still passes.
+- **Order.** The 989 failing rows (659 modules; `--ids-file`) were run with `strip` on, then off.
+  Then all 186,012 rows were run with `strip` on. Driver: `scmdb.syntax_shard`, 12 jobs on CPUs 0–31,
+  user slice capped at 26 GB, 12 GB per worker (16 GB on retry).
+- **Cost.**
+
+  | run | CPU-h | wall |
+  |---|---|---|
+  | 989 rows, strip on | 2.03 | 0.17 h |
+  | 989 rows, strip off | 1.99 | 0.17 h |
+  | whole corpus, strip on | 18.75 | 1.57 h |
+
+  CPU-hours are the sum of per-module worker wall times, as in v1. The laptop's per-unit cost is
+  higher than the v1 remotes' (12.85 CPU-h for the same work), since the laptop runs at a lower
+  sustained clock.
+- **Laptop stability.** No reboot (uptime monotone across the run; `laptop-home/mon.log`, one sample
+  every 30 s). The CPU package read 73–99 °C (10th–90th percentile 78–89 °C; 7 of 238 samples ≥ 95 °C, peak 99 °C against a 100 °C critical). Free
+  memory never fell below ~26 GB. No module failed, and none needed the heavy-cap retry.
+- **Artifacts** (node1, `/data/scmd/data/x064/full-v2/`):
+  - `laptop/full-stripon/` (raw; `raw/hyperlolipop` → it);
+  - `laptop/fail989-strip{on,off}/`, `laptop/smoke-{v1,v2-stripon,v2-stripoff}/`;
+  - `req/fail989.{json,ids.txt,modules.txt}`;
+  - `summary.json`, `summary.fail989.strip{on,off}.json`;
+  - `laptop-home/` (run scripts, driver logs, thermal log).
+- **Reduce.** `--v1-raw` adds `v2_vs_v1` (fixed counts per v1 mechanism, regressions, changed prints),
+  and `--ids-file` restricts the reduction to a request-id list:
+
+      python tools/measure/tree_fullcorpus.py --raw /data/scmd/data/x064/full-v2/raw \
+          --requests /data/scmd/data/x064/full/req/gold.all.requests.jsonl \
+          --rows /home/maxbrain/ssd-scmd/scratch/v5e/ml/release-b5/text/rows.jsonl \
+          --out /data/scmd/data/x064/full-v2/summary.json --v1-raw /data/scmd/data/x064/full/raw
+
+### What v2 says about M2
+
+On every gold proof of the v5e corpus, a printer that reads only the tree satisfies both rules. Tree →
+text → tree is the identity under strict `structEq`, and every print is accepted by the kernel-mode
+row check. The v1 shortfall was entirely in the printer, and each of its seven mechanisms has a
+general repair rather than a per-row one. What remains open is unchanged: R1 on trees that never came
+from text (mutants, wrapper-free trees, the parenthesizer) is B1's measurement.

@@ -99,3 +99,47 @@ def test_reduce_end_to_end(tmp_path):
     assert s["R1"] == {"identity": 1, "of": 2, "rate": 0.5}
     assert s["mechanism_totals"] == {"semicolon_linebreak": 1}
     assert s["R2_failure_categories"] == {"R2:elab_error:unsolved_goals": 1}
+
+
+def _write_run(root, rows):
+    raw = root / "h1"
+    raw.mkdir(parents=True)
+    with open(raw / "M.jsonl", "w") as fh:
+        fh.write(json.dumps({"_module": "M", "status": "ok", "n_requests": len(rows), "wall_s": 1.0,
+                             "driver_wall_s": 1.5}) + "\n")
+        for r in rows:
+            fh.write(json.dumps({**r, "module": "M", "const": [["s", "c" + r["id"][-1]]], "c": 1}) + "\n")
+
+
+def test_v2_against_v1_counts_fixes_by_v1_mechanism_and_regressions(tmp_path):
+    """v2 (printer fixed): every row is compared with its v1 verdict. gold:1 failed v1 on the `;` break
+    and passes v2 (fixed); gold:2 passed v1 and fails v2 (a regression); gold:3 is outside `--ids-file`."""
+    t = _mod()
+    ok = {"status": "alpha", "rt_status": "alpha", "rt_syntax_equal": True, "syntax": _seq("a", "b")}
+    bad = {"status": "alpha", "rt_status": "elab_error", "rt_detail": "unsolved goals", "rt_syntax_equal": False,
+           "syntax": _seq("a", "b"), "rt_syntax": _seq("a"), "printed": ":=\n  f <| by a;\n    b"}
+    _write_run(tmp_path / "v1", [{**bad, "id": "gold:1"}, {**ok, "id": "gold:2", "printed": ":= by a; b"},
+                                 {**ok, "id": "gold:3", "printed": ":= by a"}])
+    _write_run(tmp_path / "v2", [
+        {**ok, "id": "gold:1", "printed": ":=\n  f <|\n    by a; b", "print_strip": True,
+         "print_fixes": {"seqs": 1, "idents": 0}},
+        {**bad, "id": "gold:2", "print_strip": True, "print_fixes": {"seqs": 0, "idents": 0}},
+        {**ok, "id": "gold:3", "printed": ":= by a", "print_strip": True}])
+    req = tmp_path / "req.jsonl"
+    req.write_text("".join(json.dumps({"id": f"gold:{i}", "module": "M"}) + "\n" for i in (1, 2, 3)))
+    ids = tmp_path / "ids.txt"
+    ids.write_text("gold:1\ngold:2\n")
+    rel = tmp_path / "rows.jsonl"
+    rel.write_text(json.dumps({"status": "ok"}) + "\n")
+    out = tmp_path / "s.json"
+    assert t.main(["--raw", str(tmp_path / "v2"), "--requests", str(req), "--rows", str(rel), "--out", str(out),
+                   "--v1-raw", str(tmp_path / "v1"), "--ids-file", str(ids)]) == 0
+    s = json.loads(out.read_text())
+    assert s["n_requests"] == 2 and s["n_rows_returned"] == 2
+    v = s["v2_vs_v1"]
+    assert v["rows_compared"] == 2 and v["v1_failures_compared"] == 1 and v["fixed"] == 1
+    assert v["by_v1_mechanism"] == {"semicolon_linebreak": {"v1_rows": 1, "fixed": 1}}
+    assert v["regressions"] == 1 and v["regression_mechanisms"] == {"semicolon_linebreak": 1}
+    assert v["printed_changed"] == 2
+    assert s["print_fixes_totals"]["seqs"] == 1 and s["print_fixes_totals"]["rows_with_seqs"] == 1
+    assert s["print_strip_on_gold_accepted"] == {"True": 2}

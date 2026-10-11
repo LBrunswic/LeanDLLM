@@ -15,6 +15,12 @@ NOT A GATED MEASUREMENT. Nothing here moves a `config/gates.toml` threshold or e
 - **R1** — tree -> text -> tree is the identity on parsed gold trees: `rt_syntax_equal`
   (`Syntax.structEq`, i.e. modulo `SourceInfo`).
 
+**v2 (printer fixed, 2026-10-11).** `--v1-raw` names an earlier run's raw directory; every row is then
+also compared with its v1 verdict (`v2_vs_v1`: per v1 mechanism, how many rows are fixed and what the
+rest fail on; the REGRESSIONS, rows v1 passed and v2 fails; how many prints changed). `--ids-file`
+restricts the reduction to the listed request ids (the 989 v1 failures). The oracle's `print_fixes`
+(what `ScmdOracle.Print` repaired in each print) and `print_strip` are totalled.
+
 Rows whose gold proof itself is not accepted on first elaboration are reported SEPARATELY and are
 neither R1 nor R2 failures; the headline rates are over gold-accepted rows. Input: one directory per
 host under `--raw`, one `<module>.jsonl` per module (`scmdb.syntax_shard`): a module record line
@@ -188,6 +194,29 @@ def mechanism(o) -> str:
     return "other"
 
 
+def row_verdicts(raw: Path, ids: set[str] | None = None) -> dict[str, dict]:
+    """id -> {r1, r2, mech, printed} for every gold-accepted row of a run under `raw` (one directory per
+    host, one `<module>.jsonl` per module; a file is used only if it is whole; the first file seen wins)."""
+    out: dict[str, dict] = {}
+    for hd in sorted(p for p in raw.iterdir() if p.is_dir()):
+        for f in sorted(hd.glob("*.jsonl")):
+            lines = f.read_text(encoding="utf-8").splitlines()
+            try:
+                if len(lines) != json.loads(lines[0])["n_requests"] + 1:
+                    continue
+            except (ValueError, KeyError, IndexError):
+                continue
+            for line in lines[1:]:
+                o = json.loads(line)
+                if o["id"] in out or (ids is not None and o["id"] not in ids) or o.get("status") not in ACCEPTED:
+                    continue
+                r1 = o.get("syntax") is not None and o.get("rt_syntax_equal") is True
+                r2 = o.get("rt_status") in ACCEPTED
+                out[o["id"]] = {"r1": r1, "r2": r2, "mech": None if (r1 and r2) else mechanism(o),
+                                "printed": o.get("printed")}
+    return out
+
+
 def cname(o) -> str:
     c = o.get("const")
     return ".".join(str(p[1]) if isinstance(p, list) else str(p) for p in c) if isinstance(c, list) else str(c)
@@ -199,7 +228,12 @@ def main(argv=None) -> int:
     ap.add_argument("--requests", required=True)
     ap.add_argument("--rows", required=True, help="the release's text/rows.jsonl (all statuses)")
     ap.add_argument("--out", required=True)
+    ap.add_argument("--v1-raw", help="an earlier run's raw directory: compare every row with its v1 verdict")
+    ap.add_argument("--ids-file", help="reduce only these request ids (one per line)")
     a = ap.parse_args(argv)
+    ids = ({l.strip() for l in Path(a.ids_file).read_text().splitlines() if l.strip()}
+           if a.ids_file else None)
+    v1 = row_verdicts(Path(a.v1_raw), ids) if a.v1_raw else None
 
     row_status = collections.Counter()
     for line in open(a.rows, encoding="utf-8"):
@@ -208,6 +242,8 @@ def main(argv=None) -> int:
     want_ids = set()
     for line in open(a.requests, encoding="utf-8"):
         r = json.loads(line)
+        if ids is not None and r["id"] not in ids:
+            continue
         want[r["module"]] += 1
         want_ids.add(r["id"])
 
@@ -242,6 +278,12 @@ def main(argv=None) -> int:
     per_mod_fail = collections.Counter()
     gold_fail_ex: dict[str, list] = collections.defaultdict(list)
     shape_nodes_acc = []
+    fix_tot = collections.Counter()
+    strip_seen = collections.Counter()
+    cmp = collections.Counter()
+    by_v1: dict[str, collections.Counter] = collections.defaultdict(collections.Counter)
+    regress = collections.Counter()
+    regress_ex: list[dict] = []
 
     def add_ex(cat, o, extra):
         if len(ex[cat]) < N_EX:
@@ -304,7 +346,7 @@ def main(argv=None) -> int:
             fh.readline()
             for line in fh:
                 o = json.loads(line)
-                if o["id"] in seen:
+                if o["id"] in seen or (ids is not None and o["id"] not in ids):
                     continue
                 seen.add(o["id"])
                 n_rows += 1
@@ -327,6 +369,10 @@ def main(argv=None) -> int:
                     shape_nodes_acc.append(o["shape"].get("nodes", 0))
                 if o.get("printed_identical"):
                     printed_identical += 1
+                strip_seen[str(o.get("print_strip"))] += 1
+                for k, v in (o.get("print_fixes") or {}).items():
+                    fix_tot[k] += v
+                    fix_tot["rows_with_" + k] += v > 0
                 rts = o.get("rt_status")
                 rt_status_on_acc[str(rts)] += 1
                 r2 = rts in ACCEPTED
@@ -361,6 +407,28 @@ def main(argv=None) -> int:
                 else:
                     c2 = "R2:" + err_class(str(rts), o.get("rt_detail"))
                 r1_x_r2[(r1, r2)] += 1
+                if v1 is not None and o["id"] in v1:
+                    w = v1[o["id"]]
+                    cmp["rows_compared"] += 1
+                    ok2 = r1 and r2
+                    cmp["printed_changed"] += o.get("printed") != w["printed"]
+                    if w["mech"] is not None:
+                        b = by_v1[w["mech"]]
+                        b["v1_rows"] += 1
+                        if ok2:
+                            b["fixed"] += 1
+                        else:
+                            b["still_failing:" + mechanism(o)] += 1
+                    elif not ok2:
+                        mk2 = mechanism(o)
+                        regress[mk2] += 1
+                        if len(regress_ex) < N_EX:
+                            regress_ex.append({"module": o["module"], "const": cname(o), "c": o.get("c"),
+                                               "mechanism": mk2, "R1": r1, "R2": r2,
+                                               "printed": (o.get("printed") or "")[:400],
+                                               "v1_printed": (w["printed"] or "")[:400],
+                                               "rt_status": o.get("rt_status"),
+                                               "rt_detail": (o.get("rt_detail") or "")[:200]})
                 if not (r1 and r2):
                     mk = mechanism(o)
                     mech[(mk, r1, r2)] += 1
@@ -437,9 +505,21 @@ def main(argv=None) -> int:
                            "single-threaded), first failed attempt included; wall_hours = first worker start "
                            "to last module file written"},
     }
+    summary["print_strip_on_gold_accepted"] = dict(strip_seen)
+    summary["print_fixes_totals"] = dict(sorted(fix_tot.items()))
+    if v1 is not None:
+        summary["v2_vs_v1"] = {
+            "v1_raw": str(a.v1_raw), "rows_compared": cmp["rows_compared"],
+            "v1_failures_compared": sum(b["v1_rows"] for b in by_v1.values()),
+            "fixed": sum(b["fixed"] for b in by_v1.values()),
+            "by_v1_mechanism": {k: dict(v) for k, v in sorted(by_v1.items(), key=lambda kv: -kv[1]["v1_rows"])},
+            "regressions": sum(regress.values()), "regression_mechanisms": dict(regress.most_common()),
+            "regression_examples": regress_ex, "printed_changed": cmp["printed_changed"]}
     Path(a.out).write_text(json.dumps(summary, indent=1, ensure_ascii=False) + "\n")
     print(json.dumps({k: summary[k] for k in ("n_requests", "n_rows_returned", "n_rows_missing", "n_gold_accepted",
-                                             "R2", "R1", "joint")}, indent=1))
+                                             "R2", "R1", "joint")} | ({"v2_vs_v1": {k: v for k, v in summary["v2_vs_v1"].items()
+                                     if k not in ("regression_examples", "by_v1_mechanism")}}
+                                     if "v2_vs_v1" in summary else {}), indent=1, ensure_ascii=False))
     return 0
 
 
