@@ -1,0 +1,242 @@
+"""X-064 M0: is the syntax failure linearisation, or one-step commitment? -- the final per-seed table.
+
+REPORT-ONLY. No gate reads this file, and it moves no `[m]` figure.
+
+For each seed (1 = node1's card, 2 = ws-rtx4090's card; the [S43f] `none` epoch-100 draws of that seed were drawn on
+the same card, so every comparison is within card, GAP-M7-008) and each sampler setting:
+
+* ``off``          -- the [S43f] campaign draws themselves (default ConfidenceSampler, steps 32, n = 160/target);
+* ``seqprefix``    -- ``--seq-prefix-frac 0.5``                                       (200 targets x 32);
+* ``seq``          -- ``--steps 512 --max-take-per-step 1``: one token committed per step (200 x 32);
+* ``l1seq``        -- ``--syntax l1`` + the ``seq`` schedule                          (200 x 32);
+* ``l1``           -- ``--syntax l1`` at the default schedule                         (1,000 x 64).
+
+it reports the per-draw failure mix (decode error / Lean parse error / other rejection / accepted / never verified),
+the syntax-error rate (decode + parse) and its paired per-target change against ``off`` on the SAME targets, and
+verified pass@k (Codex's unbiased estimator; k < n: 1/8/16, and 32 for l1) paired per target against ``off``, with a
+percentile bootstrap over targets (10,000 resamples, seed 20261004, 95%). Decode errors and never-verified draws are
+failures, exactly as ``scmd.eval.v5e_score.join`` counts them; a parse error is a rejection whose reason matches
+``PARSE`` -- the same regex ``/data/scmd/pm/x064_passk.py`` uses, so the two files agree on seed 1.
+
+``off`` uses all 160 draws per target (the lower-variance unbiased estimate); the mix of ``off`` restricted to the
+same draw indices (draw < n, which ARE the default sampler's draws at that n) is reported beside it as a check.
+
+Usage: python tools/measure/x064_m0.py [--out /data/scmd/data/x064/m0.json]
+"""
+from __future__ import annotations
+
+import argparse
+import collections
+import json
+import re
+import sys
+from math import comb
+from pathlib import Path
+
+import numpy as np
+
+D = Path("/data/scmd/data/x064_draws")
+S43F = Path("/home/maxbrain/ssd-scmd/data/s43f_v1")  # SSD read copy, byte-identical to /data/scmd/data/s43f_v1
+SEED, RESAMPLES, CI = 20261004, 10000, 0.95
+PARSE = re.compile(r"unexpected token|expected |unexpected end|unknown tactic")
+SETTINGS = {  # name -> draw-directory name under D
+    "seqprefix": "m0-seqprefix",
+    "seq": "m0-seq",
+    "l1seq": "m0-l1seq",
+    "l1": "l1",
+}
+ACCEPTED = "accepted"
+CLASSES = ("decode_error", "parse_error", "other_rejection", "accepted", "unverified")
+
+
+def pass_at_k(n: int, c: int, k: int) -> float:
+    """Codex's unbiased estimator 1 - C(n-c, k) / C(n, k); requires n > k (as `scmd.eval.passk` does)."""
+    if not (0 <= c <= n) or k < 1 or n <= k:
+        raise ValueError(f"pass@{k} undefined at n={n}, c={c}")
+    if n - c < k:
+        return 1.0
+    return 1.0 - comb(n - c, k) / comb(n, k)
+
+
+def bootstrap_ci(values, *, resamples=RESAMPLES, seed=SEED, ci=CI):
+    """Percentile interval of the mean under resampling targets with replacement (= `v5e_score.bootstrap_ci`)."""
+    v = np.asarray(values, dtype=np.float64)
+    rng = np.random.default_rng(int(seed))
+    idx = rng.integers(0, v.size, size=(int(resamples), v.size))
+    lo, hi = np.quantile(v[idx].mean(axis=1), [(1.0 - ci) / 2.0, (1.0 + ci) / 2.0])
+    return [round(float(lo), 6), round(float(hi), 6)]
+
+
+def load_jsonl(p: Path):
+    with open(p, encoding="utf-8") as f:
+        return [json.loads(line) for line in f]
+
+
+def classify(draw: dict, ver: dict) -> str:
+    if draw.get("decode_error") is not None or draw.get("text") is None:
+        return "decode_error"
+    r = ver.get((draw["target"], draw["proof_sha"]))
+    if r is None:
+        return "unverified"
+    if r["verdict"] == ACCEPTED:
+        return "accepted"
+    return "parse_error" if PARSE.search(r.get("reason") or "") else "other_rejection"
+
+
+def per_target(draws, ver, targets=None, nmax=None):
+    """target -> list of classes in draw order (a repeated draw index raises: two jobs were concatenated)."""
+    by = collections.defaultdict(dict)
+    for d in draws:
+        t = d["target"]
+        if targets is not None and t not in targets:
+            continue
+        i = int(d["draw"])
+        if nmax is not None and i >= nmax:
+            continue
+        if i in by[t]:
+            raise ValueError(f"target {t!r}: draw index {i} repeats")
+        by[t][i] = classify(d, ver)
+    return {t: [v[i] for i in sorted(v)] for t, v in by.items()}
+
+
+def mix(pt: dict, names) -> dict:
+    c = collections.Counter(x for t in names for x in pt[t])
+    n = sum(c.values())
+    out = {"n_draws": n, **{f"{k}_rate": round(c[k] / n, 6) for k in CLASSES}}
+    out["syntax_error_rate"] = round((c["decode_error"] + c["parse_error"]) / n, 6)
+    return out
+
+
+def rate(xs, cls) -> float:
+    return sum(1 for x in xs if x in cls) / len(xs)
+
+
+def compare(var: dict, off: dict, names, ks) -> dict:
+    res = {"n_targets": len(names)}
+    syn = ("decode_error", "parse_error")
+    for label, cls in (("syntax_error", syn), ("decode_error", ("decode_error",)), ("parse_error", ("parse_error",))):
+        dv = [rate(var[t], cls) for t in names]
+        do = [rate(off[t], cls) for t in names]
+        diff = [a - b for a, b in zip(dv, do)]
+        mv, mo = float(np.mean(dv)), float(np.mean(do))
+        res[f"{label}_rate"] = {"variant": round(mv, 6), "off": round(mo, 6), "diff": round(mv - mo, 6),
+                                "ci95": bootstrap_ci(diff),
+                                "relative_reduction": round(1 - mv / mo, 6) if mo else None}
+    for k in ks:
+        pv = [pass_at_k(len(var[t]), var[t].count(ACCEPTED), k) for t in names]
+        po = [pass_at_k(len(off[t]), off[t].count(ACCEPTED), k) for t in names]
+        diff = [a - b for a, b in zip(pv, po)]
+        res[f"pass@{k}"] = {"variant": round(float(np.mean(pv)), 6), "off": round(float(np.mean(po)), 6),
+                            "diff": round(float(np.mean(diff)), 6), "ci95": bootstrap_ci(diff)}
+    cv = {t: var[t].count(ACCEPTED) for t in names}
+    co = {t: off[t].count(ACCEPTED) for t in names}
+    res["n_solved_variant"] = sum(1 for t in names if cv[t])
+    res["n_solved_off"] = sum(1 for t in names if co[t])
+    res["solved_variant_never_off"] = sorted(t for t in names if cv[t] and not co[t])
+    res["solved_off_never_variant"] = sorted(t for t in names if co[t] and not cv[t])
+    return res
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("--out", default="/data/scmd/data/x064/m0.json")
+    ap.add_argument("--seeds", default="1,2")
+    a = ap.parse_args(argv)
+    floor = {r["target"]: bool(r["floor"]) for r in load_jsonl(S43F / "score-headline/per_target.jsonl")}
+    out = {"note": __doc__.split("\n\n")[0] + " REPORT-ONLY.",
+           "protocol": {"bootstrap": {"resamples": RESAMPLES, "seed": SEED, "ci": CI, "unit": "target, paired"},
+                        "parse_regex": PARSE.pattern, "estimator": "Codex unbiased pass@k, n > k",
+                        "off": "[S43f] none seed<S> epoch100, all 160 draws/target, same card as the variant"},
+           "seeds": {}, "missing": []}
+    for s in [int(x) for x in a.seeds.split(",")]:
+        od = S43F / f"draws/none/seed{s}/epoch100/draws.jsonl"
+        ov = S43F / f"verdicts/none/seed{s}/epoch100.jsonl"
+        off_draws = load_jsonl(od)
+        off_ver = {(r["target"], r["proof_sha"]): r for r in load_jsonl(ov)}
+        off = per_target(off_draws, off_ver)
+        off_ident = json.loads((od.parent / "manifest.json").read_text()).get("draw_identity")
+        seed_out = {"off": {"draws": str(od), "verdicts": str(ov), "draw_identity": off_ident,
+                            "n_targets": len(off), "mix_all_targets": mix(off, sorted(off))},
+                    "settings": {}}
+        for name, dname in SETTINGS.items():
+            dd, vf = D / dname / f"seed{s}", D / dname / "verdicts" / f"seed{s}.jsonl"
+            mf = dd / "manifest.json"
+            if not (mf.exists() and (dd / "draws.jsonl").exists() and vf.exists()):
+                out["missing"].append(f"{name}.seed{s}: " + ", ".join(
+                    w for w, p in (("manifest", mf), ("draws", dd / "draws.jsonl"), ("verdicts", vf)) if not p.exists()))
+                continue
+            man = json.loads(mf.read_text())
+            n = int(man["draw"]["n"])
+            draws = load_jsonl(dd / "draws.jsonl")
+            if len(draws) != int(man["n_targets"]) * n:
+                out["missing"].append(f"{name}.seed{s}: draws incomplete ({len(draws)} lines)")
+                continue
+            ver = {(r["target"], r["proof_sha"]): r for r in load_jsonl(vf)}
+            var = per_target(draws, ver)
+            names = sorted(t for t, v in var.items() if len(v) == n and t in off)
+            if len(names) != len(var):
+                raise ValueError(f"{name}.seed{s}: {len(var) - len(names)} targets incomplete or not in off")
+            n_unver = sum(x.count("unverified") for x in var.values())
+            off_same_n = per_target(off_draws, off_ver, set(names), n)
+            ks = [k for k in (1, 8, 16, 32) if k < n]
+            comp = [t for t in names if floor.get(t) is False]
+            seed_out["settings"][name] = {
+                "draws": str(dd), "verdicts": str(vf), "draw_identity": man.get("draw_identity"),
+                "sampler": man.get("sampler"), "syntax": man.get("syntax", (man.get("draw") or {}).get("syntax")),
+                "n_targets": len(names), "n_per_target": n, "n_unverified_draws": n_unver,
+                "mix_variant": mix(var, names), "mix_off_same_targets": mix(off, names),
+                "mix_off_same_targets_draw_lt_n": mix(off_same_n, names),
+                "all": compare(var, off, names, ks),
+                "complement": compare(var, off, comp, ks),
+            }
+            if man.get("draw_identity") != off_ident:
+                seed_out["settings"][name]["WARNING"] = "draw_identity differs from off: not within card"
+        out["seeds"][str(s)] = seed_out
+    # seed-averaged paired difference, where both seeds have the setting (per target: mean over seeds of the diff)
+    both = {}
+    for name in SETTINGS:
+        if all(name in out["seeds"].get(str(s), {}).get("settings", {}) for s in (1, 2)):
+            both[name] = {}
+            for key in ("syntax_error_rate", "pass@1", "pass@8", "pass@16", "pass@32"):
+                e1 = out["seeds"]["1"]["settings"][name]["all"].get(key)
+                e2 = out["seeds"]["2"]["settings"][name]["all"].get(key)
+                if e1 and e2:
+                    both[name][key] = {f: round((e1[f] + e2[f]) / 2, 6) for f in ("variant", "off", "diff")}
+    out["seed_mean"] = both
+    Path(a.out).parent.mkdir(parents=True, exist_ok=True)
+    Path(a.out).write_text(json.dumps(out, indent=1, sort_keys=True, ensure_ascii=False) + "\n", encoding="utf-8")
+    print_table(out)
+    print(f"-> {a.out}", file=sys.stderr)
+    return 0
+
+
+def print_table(out: dict) -> None:
+    for s, so in out["seeds"].items():
+        print(f"\nseed {s}  (off: {so['off']['draw_identity']})")
+        print(f"{'setting':10s} {'T':>5s} {'n':>4s} {'decode':>7s} {'parse':>7s} {'other':>7s} {'acc':>7s} "
+              f"{'syn(off)':>16s} {'dSyn [95%]':>26s}  pass@k variant/off diff [95%]")
+        seen = set()
+        for name, e in so["settings"].items():  # one `off` row per target population
+            mo = e["mix_off_same_targets"]
+            if e["n_targets"] in seen:
+                continue
+            seen.add(e["n_targets"])
+            pk = "  ".join(f"@{k[5:]} {v['off']:.4f}" for k, v in e["all"].items() if k.startswith("pass@"))
+            print(f"{'off':10s} {e['n_targets']:5d} {160:4d} {mo['decode_error_rate']:7.4f} {mo['parse_error_rate']:7.4f} "
+                  f"{mo['other_rejection_rate']:7.4f} {mo['accepted_rate']:7.4f} {mo['syntax_error_rate']:.4f}"
+                  f"{'':34s}{pk}")
+        for name, e in so["settings"].items():
+            m, mo, al = e["mix_variant"], e["mix_off_same_targets"], e["all"]
+            sy = al["syntax_error_rate"]
+            pk = "  ".join(f"@{k[5:]} {v['variant']:.4f}/{v['off']:.4f} {v['diff']:+.4f} [{v['ci95'][0]:+.4f},{v['ci95'][1]:+.4f}]"
+                           for k, v in al.items() if k.startswith("pass@"))
+            print(f"{name:10s} {e['n_targets']:5d} {e['n_per_target']:4d} {m['decode_error_rate']:7.4f} "
+                  f"{m['parse_error_rate']:7.4f} {m['other_rejection_rate']:7.4f} {m['accepted_rate']:7.4f} "
+                  f"{m['syntax_error_rate']:.4f}({mo['syntax_error_rate']:.4f}) "
+                  f"{sy['diff']:+.4f} [{sy['ci95'][0]:+.4f},{sy['ci95'][1]:+.4f}]  {pk}")
+    if out["missing"]:
+        print("missing:", *out["missing"], sep="\n  ")
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
