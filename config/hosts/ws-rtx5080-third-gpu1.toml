@@ -43,7 +43,10 @@ tiers_allowed = ["micro", "pilot40m", "pilot40m-v3", "pilot40m-screen",
                  "micro-v5e", "micro-v5e-emit-base", "micro-v5e-emit-eos",
                  "micro-v5e-emit-gate", "micro-v5e-emit-eosgate",
                  # [S43f], re-signed 2026-10-07 (BD-033): this card runs its placed arm only
-                 "pilot40m-v5e-none"]
+                 "pilot40m-v5e-none",
+                 # X-062 / [S43g] draft (2026-10-11, orchestrator): the foundation arm is placed here,
+                 # one seed per card (spec §6); its queues are HELD on the maintainer's sign-off marker
+                 "pilot40m-v5e-foundation"]
 lock_path = "/home/jiaming/scmd/locks/gpu1.lock"
 intruder_poll_s = 60
 

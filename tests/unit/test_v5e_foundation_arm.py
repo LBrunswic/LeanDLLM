@@ -108,13 +108,18 @@ def test_the_foundation_config_carries_the_v5e_data_contract_and_pins_the_traini
     assert V.arm_of(spec.model_tier) == "foundation"
 
 
-def test_no_host_admits_the_foundation_tier_until_the_orchestrator_places_it():
+def test_the_foundation_tier_is_admitted_exactly_where_the_orchestrator_placed_it():
+    """Placement (2026-10-11, orchestrator): X-062's two runs train on ws-rtx5080-third GPU0 and GPU1
+    (spec §6), and no other host admits the tier. Its queues stay HELD on the maintainer's marker."""
     import tomllib
 
+    admitted = set()
     for host in (CONFIGS.parent / "config" / "hosts").glob("*.toml"):
         allowed = tomllib.loads(host.read_text(encoding="utf-8")).get("gpu", {}).get(
             "tiers_allowed", [])
-        assert "pilot40m-v5e-foundation" not in allowed, host.name
+        if "pilot40m-v5e-foundation" in allowed:
+            admitted.add(host.stem)
+    assert admitted == {"ws-rtx5080-third", "ws-rtx5080-third-gpu1"}
 
 
 # ── commit 3: a v5e pass can read a stage other than [S43f] ─────────────────────────────────────
