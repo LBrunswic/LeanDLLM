@@ -16,7 +16,9 @@ the syntax-error rate (decode + parse) and its paired per-target change against 
 verified pass@k (Codex's unbiased estimator; k < n: 1/8/16, and 32 for l1) paired per target against ``off``, with a
 percentile bootstrap over targets (10,000 resamples, seed 20261004, 95%). Decode errors and never-verified draws are
 failures, exactly as ``scmd.eval.v5e_score.join`` counts them; a parse error is a rejection whose reason matches
-``PARSE`` -- the same regex ``/data/scmd/pm/x064_passk.py`` uses, so the two files agree on seed 1.
+``PARSE`` (a Lean parser message at the head of the reason). ``/data/scmd/pm/x064_passk.py``'s looser regex also
+counts elaboration errors containing "expected"; its rate is reported as ``parse_error_rate_legacy_regex``.
+pass@k does not depend on the classification, and re-derives passk_variants.json's seed-1 figures exactly.
 
 ``off`` uses all 160 draws per target (the lower-variance unbiased estimate); the mix of ``off`` restricted to the
 same draw indices (draw < n, which ARE the default sampler's draws at that n) is reported beside it as a check.
@@ -38,7 +40,13 @@ import numpy as np
 D = Path("/data/scmd/data/x064_draws")
 S43F = Path("/home/maxbrain/ssd-scmd/data/s43f_v1")  # SSD read copy, byte-identical to /data/scmd/data/s43f_v1
 SEED, RESAMPLES, CI = 20261004, 10000, 0.95
-PARSE = re.compile(r"unexpected token|expected |unexpected end|unknown tactic")
+# A Lean PARSER error: the verifier's reason is the first error message, and a parser error reads
+# "unexpected token/identifier/end of input ...; expected ...", "unknown tactic" or "expected ...".
+PARSE = re.compile(r"^elab_error: (?:unexpected |unknown tactic|expected )")
+# The regex /data/scmd/pm/x064_passk.py uses. It also matches ELABORATION errors that merely contain the word
+# "expected" ("... but is expected to have type", "Function expected at", "`obtain` requires either an expected
+# type"), so it over-counts parse errors; its rate is reported beside the strict one for reconciliation only.
+PARSE_LEGACY = re.compile(r"unexpected token|expected |unexpected end|unknown tactic")
 SETTINGS = {  # name -> draw-directory name under D
     "seqprefix": "m0-seqprefix",
     "seq": "m0-seq",
@@ -99,12 +107,58 @@ def per_target(draws, ver, targets=None, nmax=None):
     return {t: [v[i] for i in sorted(v)] for t, v in by.items()}
 
 
+TACTIC_AS_TERM = re.compile(r"^elab_error: Unknown identifier `(?:rw|rwa|apply|exact|simp|simpa|refine|intro|intros|"
+                            r"obtain|rcases|cases|induction|constructor|use|aesop|linarith|omega|norm_num|ring|"
+                            r"field_simp|positivity|ext|funext|congr|calc|have|show|by_contra|exists|left|right)`")
+
+
+def tactic_as_term_rate(draws, ver, names) -> float:
+    """Report-only sub-class of `other_rejection`: a tactic keyword elaborated as a term identifier (a syntactic
+    position error the parser accepts). Not included in syntax_error_rate."""
+    names = set(names)
+    n = k = 0
+    for d in draws:
+        if d["target"] not in names:
+            continue
+        n += 1
+        if d.get("decode_error") is None and d.get("text") is not None:
+            r = ver.get((d["target"], d["proof_sha"]))
+            k += bool(r and r["verdict"] != ACCEPTED and TACTIC_AS_TERM.search(r.get("reason") or ""))
+    return round(k / n, 6)
+
+
+def legacy_parse_rate(draws, ver, names) -> float:
+    names = set(names)
+    n = k = 0
+    for d in draws:
+        if d["target"] not in names:
+            continue
+        n += 1
+        if d.get("decode_error") is None and d.get("text") is not None:
+            r = ver.get((d["target"], d["proof_sha"]))
+            k += bool(r and r["verdict"] != ACCEPTED and PARSE_LEGACY.search(r.get("reason") or ""))
+    return round(k / n, 6)
+
+
 def mix(pt: dict, names) -> dict:
     c = collections.Counter(x for t in names for x in pt[t])
     n = sum(c.values())
     out = {"n_draws": n, **{f"{k}_rate": round(c[k] / n, 6) for k in CLASSES}}
     out["syntax_error_rate"] = round((c["decode_error"] + c["parse_error"]) / n, 6)
     return out
+
+
+def top_reasons(draws, ver, names, nmax=None, top=10) -> dict:
+    """The most common rejection reasons among draws classified parse_error, digits normalised, first 70 chars."""
+    names = set(names)
+    c = collections.Counter()
+    for d in draws:
+        if d["target"] not in names or (nmax is not None and int(d["draw"]) >= nmax):
+            continue
+        if classify(d, ver) == "parse_error":
+            r = ver[(d["target"], d["proof_sha"])].get("reason") or ""
+            c[re.sub(r"\d+", "N", r.replace("\n", " "))[:70]] += 1
+    return dict(c.most_common(top))
 
 
 def rate(xs, cls) -> float:
@@ -186,6 +240,12 @@ def main(argv=None) -> int:
                 "n_targets": len(names), "n_per_target": n, "n_unverified_draws": n_unver,
                 "mix_variant": mix(var, names), "mix_off_same_targets": mix(off, names),
                 "mix_off_same_targets_draw_lt_n": mix(off_same_n, names),
+                "parse_error_rate_legacy_regex": {"variant": legacy_parse_rate(draws, ver, names),
+                                                  "off": legacy_parse_rate(off_draws, off_ver, names)},
+                "tactic_as_term_rate": {"variant": tactic_as_term_rate(draws, ver, names),
+                                        "off": tactic_as_term_rate(off_draws, off_ver, names)},
+                "parse_reasons_top_variant": top_reasons(draws, ver, names),
+                "parse_reasons_top_off": top_reasons(off_draws, off_ver, names),
                 "all": compare(var, off, names, ks),
                 "complement": compare(var, off, comp, ks),
             }

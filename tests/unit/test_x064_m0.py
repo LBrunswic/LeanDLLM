@@ -46,3 +46,17 @@ def test_bootstrap_is_seeded_and_brackets_the_mean():
     v = [0.0, 1.0, 0.5, 0.25] * 10
     lo, hi = M.bootstrap_ci(v)
     assert M.bootstrap_ci(v) == [lo, hi] and lo <= sum(v) / len(v) <= hi
+
+
+@pytest.mark.parametrize("reason,parse", [
+    ("elab_error: unexpected token ')'; expected ']'", True),
+    ("elab_error: unexpected identifier; expected '['", True),
+    ("elab_error: unknown tactic", True),
+    ("elab_error: Application type mismatch: The argument\n  h has type\n  A\nbut is expected to have type\n  B", False),
+    ("elab_error: `obtain` requires either an expected type or a value.", False),
+    ("elab_error: Function expected at\n  rfl", False),
+])
+def test_parse_class_is_a_parser_message_not_the_word_expected(reason, parse):
+    ver = {("t", "a"): {"verdict": "rejected", "reason": reason}}
+    d = {"target": "t", "draw": 0, "proof_sha": "a", "text": "x", "decode_error": None}
+    assert (M.classify(d, ver) == "parse_error") is parse
