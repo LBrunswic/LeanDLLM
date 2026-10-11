@@ -176,7 +176,8 @@ def cmd_v5e_draw(args: argparse.Namespace) -> int:
     dcfg = D.DrawConfig(n=1 if args.gold else int(args.n), steps=int(args.steps),
                         temperature=float(args.temperature), batch=int(args.batch),
                         draw_seed=int(args.draw_seed), load_seed=int(args.load_seed),
-                        load_epoch=int(args.load_epoch), syntax=str(args.syntax))
+                        load_epoch=int(args.load_epoch), syntax=str(args.syntax),
+                        oom_halve=bool(getattr(args, "oom_halve", False)))
     common = {"arm": src.info.get("arm"), "seed": int(spec.seed), "view_id": vman["view_id"], "database_id": vman["database_id"],
               "view_stage": src.shard.manifest.get("stage"), "tokenizer": tok_where,
               "core_sha256": src.info.get("core_sha256"), **pinfo, "argv": sys.argv[1:]}
@@ -521,6 +522,8 @@ def register(sub: Any) -> None:
                    help="X-064 M0: SamplerConfig.seq_prefix_frac (0.0 = off, the campaign)")
     p.add_argument("--seq-prefix-order", choices=("confidence", "position"), default="confidence")
     p.add_argument("--schedule-domain", choices=("block", "eligible"), default="block")
+    p.add_argument("--oom-halve", action="store_true",
+                   help="X-064: on CUDA OOM re-draw the target at half the batch (recorded per draw)")
     p.add_argument("--early-exit", action="store_true",
                    help="X-064: SamplerConfig.early_exit — stop a batch once every row's text up to "
                         "its first committed <eos> is final. EXACT (identical decoded draws and "

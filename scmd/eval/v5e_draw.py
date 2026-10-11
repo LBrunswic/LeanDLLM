@@ -35,7 +35,7 @@ import json
 import platform
 import socket
 import time
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 from typing import Any, Callable, Iterable, Mapping, Sequence
 
@@ -63,6 +63,11 @@ class DrawConfig:
     #: constraint (`scmd.model.syntax`). Recorded in `as_dict` only when not `"off"`, so an off
     #: job's manifest is the shape every existing [S43f] manifest has.
     syntax: str = "off"
+    #: X-064: on CUDA out-of-memory, re-draw the WHOLE target at half the batch (fresh generator,
+    #: same seed), down to 1; the batch a target was drawn at is recorded per draw (`batch`).
+    #: Deterministic per (target, card): the encoder's memory is a function of the example's shape
+    #: (K, Lp) and the batch. Off (every [S43f] draw) keeps the manifest shape and the records.
+    oom_halve: bool = False
 
     def __post_init__(self) -> None:
         from scmd.model.syntax import MODES
@@ -73,6 +78,8 @@ class DrawConfig:
         d = asdict(self)
         if d["syntax"] == "off":
             del d["syntax"]
+        if not d["oom_halve"]:
+            del d["oom_halve"]
         return d
 
 
@@ -227,6 +234,22 @@ def draw_target(model: Any, src: Any, key: str, row: int, cfg: DrawConfig, *, sa
     extra: dict[str, Any] = {}
     if cfg.syntax == "l1":
         extra["grammar"] = view_grammar(tok, lay, a.slot_consts, src.asm.arm.core).to(device)
+    if cfg.oom_halve:
+        bsz = int(cfg.batch)
+        while True:
+            try:
+                recs = draw_target(model, src, key, row, replace(cfg, batch=bsz, oom_halve=False),
+                                   sampler=sampler, tok=tok, name_parts=name_parts, device=device,
+                                   bare_of=bare_of)
+                break
+            except torch.OutOfMemoryError:
+                if bsz <= 1:
+                    raise
+                torch.cuda.empty_cache()
+                bsz //= 2
+        for r in recs:
+            r["batch"] = bsz
+        return recs
     gen = torch.Generator(device=torch.device(device))
     gen.manual_seed(target_seed(cfg.draw_seed, key))
     recs: list[dict[str, Any]] = []

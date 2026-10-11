@@ -207,3 +207,36 @@ def test_the_cli_battery_is_gap_m7_007_s_and_cuda_is_node1_s(monkeypatch):
     from scmd.eval.cli import build_parser
     sub = build_parser()._subparsers._group_actions[0].choices
     assert {"v5e-population", "v5e-draw", "v5e-verify", "v5e-floor", "v5e-ptr", "v5e-score"} <= set(sub)
+
+
+def test_oom_halve_redraws_the_target_at_half_the_batch_and_records_it(box):
+    """X-064: `oom_halve` re-draws a target whose batch does not fit at half the batch, from a fresh
+    generator — so the result IS the half-batch draw — and records the batch per draw. Off keeps
+    the records' shape."""
+    src, model, _ema = box
+    key, row = _held(src)[0]
+
+    class Tight:
+        def __init__(self, cap):
+            self.cap, self.calls = cap, []
+
+        def sample(self, model, batch, **kw):
+            b = int(batch["target"].shape[0])
+            self.calls.append(b)
+            if b > self.cap:
+                raise torch.OutOfMemoryError("synthetic")
+            return SAMPLER.sample(model, batch, **kw)
+
+    def go(sampler, **kw):
+        cfg = D.DrawConfig(**{"n": 8, "batch": 8, "steps": 4, "temperature": 1.0, "draw_seed": 5, **kw})
+        return D.draw_target(model, src, key, row, cfg, sampler=sampler, tok=TV._Tok(),
+                             name_parts=NAMES, device="cpu")
+
+    t = Tight(cap=2)
+    got = go(t, oom_halve=True)
+    assert t.calls[:3] == [8, 4, 2] and all(d["batch"] == 2 for d in got)
+    ref = go(SAMPLER, batch=2)
+    assert [d["text"] for d in got] == [d["text"] for d in ref] and "batch" not in ref[0]
+    with pytest.raises(torch.OutOfMemoryError):
+        go(Tight(cap=2))
+    assert "oom_halve" not in D.DrawConfig().as_dict() and D.DrawConfig(oom_halve=True).as_dict()["oom_halve"]

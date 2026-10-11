@@ -51,8 +51,9 @@ Speed (seconds per candidate, same card, wall including model load):
 | l1+seq | 32 | 3.295 | 0.636 | 5.2× |
 | l1+seq | 16 | 3.609 | 0.956 | 3.8× |
 
-At batch 16 the per-step decoder pass is less efficient and the gain is smaller; batch 32 fits a
-16 GB card at K = 128 (batch 64 does not: OOM on a K = 128 target).
+At batch 16 the per-step decoder pass is less efficient and the gain is smaller. Batch 32 fits a
+16 GB card for these four targets (K = 64 and 128) but not for every target — see `--oom-halve`
+below; batch 64 OOMs on a K = 128 target.
 
 **Card equivalence (GAP-M7-008).** The same seq draws on node1's RTX 4090 (`m0-seq`, torch 2.11)
 agree with ws-rtx5080-top's on **64 / 128** only (GPU0 and GPU1 alike; l1+seq: also 64 / 128 against
@@ -64,3 +65,12 @@ cards.
 
 Artifacts: `$data_root/data/x064_draws/l1seq160/ee/` on node1 (each job's `draws.jsonl` +
 `manifest.json`), compared with `compare_draws.py` beside it. REPORT-ONLY: no gate reads this.
+
+## `--oom-halve` (added for the l1seq160 job)
+
+Batch 32 fits a 16 GB RTX 5080 for most targets but not all: the encoder's memory grows with the
+example's shape (K up to 128, the premise length bucket), and one target of chunk c00 ran out of
+memory at batch 32 (4.31 GiB requested with 2.82 free), killing the job. `DrawConfig.oom_halve`
+(CLI `--oom-halve`, default off) re-draws such a target WHOLE at half the batch from a fresh
+generator with the same seed — so its draws are exactly that batch's draws — and records the batch
+used on every record (`batch`). Off, the manifest and the records keep their [S43f] shape.
