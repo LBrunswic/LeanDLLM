@@ -82,6 +82,17 @@ def test_a_target_s_draws_reproduce_and_do_not_depend_on_their_neighbours(box):
             assert d["proof_sha"] == D.proof_sha(d["text"])
 
 
+def test_syntax_off_is_the_default_draw_and_l1_draws_all_decode(box):
+    """X-063: `syntax="off"` is the shipped draw, bitwise; `"l1"` is a different draw whose every
+    candidate decodes."""
+    src, model, _ema = box
+    key, row = _held(src)[0]
+    a = _draw(src, model, key, row)
+    assert [d["text"] for d in _draw(src, model, key, row, syntax="off")] == [d["text"] for d in a]
+    on = _draw(src, model, key, row, syntax="l1")
+    assert len(on) == 6 and all(d["decode_error"] is None and d["text"] is not None for d in on)
+
+
 def test_an_undecodable_draw_is_recorded_as_a_failure_not_dropped(box, monkeypatch):
     src, model, _ema = box
     key, row = _held(src)[0]

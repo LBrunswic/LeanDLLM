@@ -435,6 +435,9 @@ class Sampled:
     #: Always on: it is one `torch.where` on `(B, Ly)` per step against a full decoder pass, and the
     #: whole campaign exists because this was not recorded the first time.
     argmax_was_pad: Tensor | None = None
+    #: X-063: takes RE-DRAWN by `ViewGrammar.settle` because an earlier commit of the same step
+    #: made them illegal. 0 whenever `sample(grammar=None)`, which is the default.
+    grammar_redrawn: int = 0
 
     @property
     def batch(self) -> int:
@@ -504,7 +507,8 @@ class ConfidenceSampler:
     # ── the trajectory ───────────────────────────────────────────────────────────────────────────
     def sample(self, model: Any, batch: Mapping[str, Any], *, y_init: Tensor | None = None,
                batch_uncond: Mapping[str, Any] | None = None,
-               generator: torch.Generator | None = None, trace: bool = False) -> Sampled:
+               generator: torch.Generator | None = None, trace: bool = False,
+               grammar: Any = None) -> Sampled:
         """One reverse trajectory. `trace=True` additionally records WHY each position won its slot.
 
         The trace is opt-in and adds one `torch.where` and a handful of `.sum(dim=1)` per step, all
@@ -517,6 +521,12 @@ class ConfidenceSampler:
         build — `scmd.data.ablate` through `scmd.eval.ablations` — because a sampler that knew how
         to drop `BASE` would be M3 deciding an M2 question, and `EvalHarness`'s own docstring makes
         exactly that argument one layer up.
+
+        `grammar` (X-063, `scmd.model.syntax.ViewGrammar`) makes the view decoder's hole grammar a
+        constraint of the draw: illegal ids are `-inf` at masked positions before anything reads
+        the logits, and each step's takes are committed one at a time (`ViewGrammar.settle`), so
+        no completed proof can fail the decoder's hole checks. `None` — the default — never enters
+        either branch, so every existing draw is bitwise what it was.
         """
         require_arm(model, causal=False, who="ConfidenceSampler")
         cfg = self.cfg
@@ -557,6 +567,7 @@ class ConfidenceSampler:
         content_takes = 0
         pad_takes = 0
         remasked_total = 0
+        grammar_redrawn = 0
         step = 0
         with torch.no_grad():
             while bool(masked.any()) and step < cfg.steps:
@@ -583,6 +594,10 @@ class ConfidenceSampler:
                     logits = _bias_pad(logits, masked, cfg.pad_logit_bias, pad_id=cfg.pad_id)
                 if cfg.eos_mode != "off":
                     logits = _eos_ban_pad(logits, y, masked, cfg)
+                if grammar is not None:
+                    # X-063: out of place (`logits` may alias `constrained`, see `_bias_pad`).
+                    logits = logits.masked_fill(~grammar.allowed(y, masked, logits.shape[-1]),
+                                                float("-inf"))
                 probs = torch.softmax(logits, dim=-1)
                 conf, pred = probs.max(dim=-1)
                 #: The ARGMAX, kept whatever the temperature does to `pred`. R10 is a statement
@@ -702,6 +717,17 @@ class ConfidenceSampler:
                 commit = torch.where(rankable.unsqueeze(1), pred, greedy)
                 if cfg.pad_draw_policy == "greedy":
                     commit = torch.where(pad_drawn, greedy, commit)
+                if grammar is not None:
+                    greedy_at = ~rankable.unsqueeze(1).expand_as(take)
+                    if cfg.pad_draw_policy == "greedy":
+                        greedy_at = greedy_at | pad_drawn
+                    if cfg.temperature == 0.0:
+                        greedy_at = torch.ones_like(take)
+                    commit, rd = grammar.settle(
+                        y, masked, take, commit, rank, logits=logits,
+                        temperature=cfg.temperature, greedy_at=greedy_at, top_k=cfg.top_k,
+                        top_p=cfg.top_p, generator=generator)
+                    grammar_redrawn += rd
                 # Both directions of `[S17.thresholds].sampler_pad_commit_both_directions_report_only`,
                 # counted where they happen rather than reconstructed from a dump afterwards. The
                 # second is what tells the 194 spliced draws apart from the fallback's own interior
@@ -772,7 +798,16 @@ class ConfidenceSampler:
                     logits = _bias_pad(logits, masked, cfg.pad_logit_bias, pad_id=cfg.pad_id)
                 if cfg.eos_mode != "off":
                     logits = _eos_ban_pad(logits, y, masked, cfg)
+                if grammar is not None:
+                    logits = logits.masked_fill(~grammar.allowed(y, masked, logits.shape[-1]),
+                                                float("-inf"))
                 pred = logits.argmax(dim=-1)
+                if grammar is not None:
+                    tail_conf = torch.softmax(logits, dim=-1).gather(-1, pred.unsqueeze(-1))[..., 0]
+                    pred, rd = grammar.settle(
+                        y, masked, masked, pred, tail_conf, logits=logits, temperature=0.0,
+                        greedy_at=torch.ones_like(masked), generator=generator)
+                    grammar_redrawn += rd
                 forced += int(masked.sum())
                 # This branch commits the argmax by construction, so BOTH `*_argmax` counters take
                 # zero from it — recorded here rather than left implicit, because "the counter did
@@ -816,7 +851,8 @@ class ConfidenceSampler:
                        against_argmax=against_argmax, pad_against_argmax=pad_against_argmax,
                        n_eligible=n_eligible, quota_bound_steps=quota_bound_steps,
                        content_takes=content_takes, pad_takes=pad_takes,
-                       remasked=remasked_total, argmax_was_pad=argmax_pad)
+                       remasked=remasked_total, argmax_was_pad=argmax_pad,
+                       grammar_redrawn=grammar_redrawn)
 
 
 class ArSampler:

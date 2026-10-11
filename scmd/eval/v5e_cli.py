@@ -160,7 +160,7 @@ def cmd_v5e_draw(args: argparse.Namespace) -> int:
     dcfg = D.DrawConfig(n=1 if args.gold else int(args.n), steps=int(args.steps),
                         temperature=float(args.temperature), batch=int(args.batch),
                         draw_seed=int(args.draw_seed), load_seed=int(args.load_seed),
-                        load_epoch=int(args.load_epoch))
+                        load_epoch=int(args.load_epoch), syntax=str(args.syntax))
     common = {"arm": src.info.get("arm"), "seed": int(spec.seed), "view_id": vman["view_id"], "database_id": vman["database_id"],
               "view_stage": src.shard.manifest.get("stage"), "tokenizer": tok_where,
               "core_sha256": src.info.get("core_sha256"), **pinfo, "argv": sys.argv[1:]}
@@ -215,7 +215,9 @@ def cmd_v5e_draw(args: argparse.Namespace) -> int:
                       name_parts=layer.parts, device=device, out=out,
                       manifest={**common, "checkpoint": ck, "ema": True,
                                 "sampler": {"class": "ConfidenceSampler", "steps": dcfg.steps,
-                                            "temperature": dcfg.temperature}},
+                                            "temperature": dcfg.temperature,
+                                            **({"syntax": dcfg.syntax} if dcfg.syntax != "off"
+                                               else {})}},
                       progress=_log if args.verbose else None, bare_of=bare_of)
     _log(f"{man['n_candidates']} candidates ({man['n_targets']} targets x {dcfg.n}), "
          f"{man['decode_errors']} undecodable, {man['wall_s']} s ({man['s_per_candidate']} s each) "
@@ -481,6 +483,9 @@ def register(sub: Any) -> None:
     p.add_argument("--draw-seed", type=int, default=1)
     p.add_argument("--load-seed", type=int, default=20261004)
     p.add_argument("--load-epoch", type=int, default=0)
+    p.add_argument("--syntax", choices=("off", "l1"), default="off",
+                   help="X-063: 'l1' constrains the sampler by the view decoder's hole grammar "
+                        "(scmd.model.syntax); 'off' is every [S43f] draw, bitwise")
     p.add_argument("--gold", action="store_true", help="the positive control: each target's gold proof")
     p.add_argument("--gold-corrupt", type=int, default=0,
                    help="the negative control: K near misses per target (gold pointers moved)")

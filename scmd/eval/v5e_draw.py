@@ -59,9 +59,61 @@ class DrawConfig:
     draw_seed: int = 1
     load_seed: int = LOAD_SEED
     load_epoch: int = LOAD_EPOCH
+    #: X-063: `"off"` (every [S43f] draw) or `"l1"`, the view decoder's hole grammar as a sampler
+    #: constraint (`scmd.model.syntax`). Recorded in `as_dict` only when not `"off"`, so an off
+    #: job's manifest is the shape every existing [S43f] manifest has.
+    syntax: str = "off"
+
+    def __post_init__(self) -> None:
+        from scmd.model.syntax import MODES
+        if self.syntax not in MODES:
+            raise DrawError(f"syntax must be one of {MODES}, got {self.syntax!r}")
 
     def as_dict(self) -> dict[str, Any]:
-        return asdict(self)
+        d = asdict(self)
+        if d["syntax"] == "off":
+            del d["syntax"]
+        return d
+
+
+def view_grammar(tok: Any, layout: Any, slot_consts: Sequence[int], core: Sequence[Any]) -> Any:
+    """X-063: `scmd.model.syntax.ViewGrammar` for one assembled example — every output id's class
+    as `decode2.decode_proof` reads it, through `scmd.tok.cst.decode.ids_to_symbols`:
+      * `<pad>` transparent (dropped), `<eos>` the end, `<mask>` and every other special BAD;
+      * `⟨self⟩`, a local's row (key class `LOCAL`), a core id whose constant the arm has, and a
+        pointer to one of the example's REAL slots are NAMES; any other core or pointer id is BAD
+        (`decode_proof.named` raises on it);
+      * every other id in `[0, V)` is a TEMPLATE whose arity is its merge view's count of `P`.
+    A tokenizer without a merge view (the stand-in) has no holes: its non-special ids are arity 0."""
+    from scmd.common.schemas import EOS_ID, PAD_ID
+    from scmd.model.syntax import BAD, EOS, NAME, TEMPLATE, TRANSPARENT, ViewGrammar
+
+    V, v_out = int(layout.vocab_size), int(layout.v_out)
+    n = v_out + len(slot_consts)
+    kind = [BAD] * n
+    arity = [0] * n
+    self_id = getattr(tok, "self_id", None)
+    alpha = getattr(tok, "alphabet", None)
+    view = getattr(tok, "token_view", None)
+    n_special = int(alpha.n_special) if alpha is not None else 8
+    if alpha is not None:
+        from scmd.tok.cst.encode import NAME_CHAR
+        from scmd.tok.cst.symbols import LOCAL
+    for x in range(V):
+        if x < n_special:
+            kind[x] = TRANSPARENT if x == PAD_ID else EOS if x == EOS_ID else BAD
+        elif x == self_id:
+            kind[x] = NAME
+        elif alpha is not None and x < len(alpha) and alpha.keys[x][0] == LOCAL:
+            kind[x] = NAME
+        else:
+            kind[x] = TEMPLATE
+            arity[x] = view[x].count(NAME_CHAR) if view is not None else 0
+    for j in range(v_out - V):
+        kind[V + j] = NAME if j < len(core) and core[j] is not None else BAD
+    for j in range(len(slot_consts)):
+        kind[v_out + j] = NAME
+    return ViewGrammar.of(kind, arity)
 
 
 def target_seed(draw_seed: int, key: str) -> int:
@@ -172,6 +224,9 @@ def draw_target(model: Any, src: Any, key: str, row: int, cfg: DrawConfig, *, sa
     a = src.asm.assemble(int(row), seed=cfg.load_seed, epoch=cfg.load_epoch)
     bare = bare_of(a.const_id) if bare_of else None
     lay = src.layout
+    extra: dict[str, Any] = {}
+    if cfg.syntax == "l1":
+        extra["grammar"] = view_grammar(tok, lay, a.slot_consts, src.asm.arm.core).to(device)
     gen = torch.Generator(device=torch.device(device))
     gen.manual_seed(target_seed(cfg.draw_seed, key))
     recs: list[dict[str, Any]] = []
@@ -180,7 +235,7 @@ def draw_target(model: Any, src: Any, key: str, row: int, cfg: DrawConfig, *, sa
         b = min(cfg.batch, cfg.n - j)
         batch = _batch_on(src, a, b, device)
         with torch.no_grad():
-            res = sampler.sample(model, batch, generator=gen)
+            res = sampler.sample(model, batch, generator=gen, **extra)
         for ids in res.y.tolist():
             real = [x for x in split_at_eos(ids) if x != PAD_ID]
             rec = {"target": key, "row": int(row), "c": int(a.const_id), "draw": j,
@@ -343,6 +398,6 @@ def pointer_emission(model: Any, ema: Any, src: Any, rows: Sequence[int], *, see
                     "pointer); EMA weights"}
 
 
-__all__ = ["DRAW_STEPS", "DRAW_TEMPERATURE", "DrawConfig", "DrawError", "FORMAT", "LOAD_EPOCH",
+__all__ = ["view_grammar", "DRAW_STEPS", "DRAW_TEMPERATURE", "DrawConfig", "DrawError", "FORMAT", "LOAD_EPOCH",
            "LOAD_SEED", "device_identity", "draw_identity", "draw_target", "gold_text",
            "pointer_emission", "proof_sha", "read_draws", "rows_for", "run_draws", "target_seed"]
