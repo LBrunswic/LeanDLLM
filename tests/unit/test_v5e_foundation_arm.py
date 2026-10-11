@@ -79,3 +79,39 @@ def test_a_list_whose_length_is_not_the_tiers_n_core_is_refused(tmp_path):
     with pytest.raises(V.V5eError, match="n_core"):
         V.resolve_arm("foundation", None, PILOT_V5E_FOUNDATION, database_id=DB,
                       cores_root=tmp_path)
+
+
+# ── commit 2: the arm is reachable from a config ────────────────────────────────────────────────
+
+TRAINING_VIEW_ID = "545a1e673ea1b6fbf3cba6a522b9341627db8cf2fd2f6f44d4f4c518377b38b3"
+
+
+def _resolved(name: str) -> dict:
+    from scmd.common.config import resolve
+
+    return resolve(str(CONFIGS / f"{name}.toml"))
+
+
+def test_the_foundation_config_differs_from_none_in_the_two_run_tiers_alone():
+    a, b = _resolved("pilot40m-v5e-none"), _resolved("pilot40m-v5e-foundation")
+    assert {k: v for k, v in a.items() if k != "run"} == {k: v for k, v in b.items() if k != "run"}
+    diff = {k for k in set(a["run"]) | set(b["run"]) if a["run"].get(k) != b["run"].get(k)}
+    assert diff == {"tier", "model_tier"}
+    assert b["run"]["model_tier"] == "pilot_v5e_foundation"
+
+
+def test_the_foundation_config_carries_the_v5e_data_contract_and_pins_the_training_view():
+    spec = R.RunSpec.load(CONFIGS / "pilot40m-v5e-foundation.toml", ["seed=1"])
+    assert spec.tokenizer == "cst2k" and spec.k_bucket is True
+    assert spec.split == "file,novel_premises"
+    assert spec.view_id == TRAINING_VIEW_ID and spec.n_examples == 161_461
+    assert V.arm_of(spec.model_tier) == "foundation"
+
+
+def test_no_host_admits_the_foundation_tier_until_the_orchestrator_places_it():
+    import tomllib
+
+    for host in (CONFIGS.parent / "config" / "hosts").glob("*.toml"):
+        allowed = tomllib.loads(host.read_text(encoding="utf-8")).get("gpu", {}).get(
+            "tiers_allowed", [])
+        assert "pilot40m-v5e-foundation" not in allowed, host.name
