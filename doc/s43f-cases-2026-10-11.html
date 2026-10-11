@@ -1,0 +1,670 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>[S43f] success and failure cases — 2026-10-11</title><style>
+:root{--fg:#1f2328;--mut:#59636e;--bd:#d1d9e0;--bg:#fff;--pan:#f6f8fa}
+@media (prefers-color-scheme:dark){:root{--fg:#e6edf3;--mut:#9198a1;--bd:#3d444d;--bg:#0d1117;--pan:#151b23}}
+*{box-sizing:border-box}body{font:14px/1.45 -apple-system,Segoe UI,Helvetica,Arial,sans-serif;color:var(--fg);background:var(--bg);margin:0}
+.wrap{max-width:1500px;margin:0 auto;padding:20px 28px}
+h1{font-size:24px;margin:0 0 4px}h2{font-size:18px;margin:28px 0 10px;border-bottom:1px solid var(--bd);padding-bottom:4px}
+.banner{font-style:italic;color:var(--mut);font-size:12.5px;margin-bottom:14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:14px}
+.panel{background:var(--pan);border:1px solid var(--bd);border-radius:8px;padding:12px 14px}
+.panel h4{margin:0 0 8px;font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+table{border-collapse:collapse}td,th{padding:3px 8px;text-align:right;font-variant-numeric:tabular-nums}
+td:first-child,th:first-child{text-align:left}th{color:var(--mut);font-weight:600;font-size:12px}
+.big{font-size:26px;font-weight:700}.mut{color:var(--mut)}
+.stack{display:flex;height:16px;border-radius:3px;overflow:hidden;background:var(--bd)}.stack span{display:block;height:100%}
+.legend{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;color:var(--mut);margin:6px 0}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+.hist{display:flex;gap:4px;align-items:flex-end;height:90px}.hb{flex:1;height:100%;display:flex;align-items:flex-end}
+.hb span{display:block;width:100%;border-radius:2px 2px 0 0}.hl{display:flex;gap:4px;font-size:10.5px;color:var(--mut)}.hl span{flex:1;text-align:center}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:start}
+@media (max-width:1100px){.cols{grid-template-columns:1fr}}
+.card{border:1px solid var(--bd);border-radius:8px;padding:12px 14px;margin-bottom:14px;background:var(--bg)}
+.card.success{border-left:5px solid #1a7f37}.card.failure{border-left:5px solid #cf222e}
+.card h3{margin:2px 0;font-size:15px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;word-break:break-all}
+.sub{color:var(--mut);font-size:12px}.tag{font-size:11px;font-weight:700;padding:1px 6px;border-radius:10px;color:#fff}
+.tag.success{background:#1a7f37}.tag.failure{background:#cf222e}
+.heat{margin:8px 0;width:100%;table-layout:fixed}.heat th{font-size:11px;text-align:center}.heat td.h{text-align:center;border:1px solid var(--bd);font-size:12px}
+.lbl{font-size:11.5px;font-weight:600;color:var(--mut);text-transform:uppercase;letter-spacing:.03em;margin:8px 0 3px}
+.row .lbl{margin-top:2px}
+pre{margin:0;padding:6px 8px;background:var(--pan);border:1px solid var(--bd);border-radius:5px;white-space:pre-wrap;word-break:break-word;
+ font:12px/1.4 ui-monospace,SFMono-Regular,Menlo,"DejaVu Sans Mono",monospace;max-height:260px;overflow:auto}
+pre.gold{border-color:#1a7f3766}.att{margin:4px 0}.att.ok pre{border-color:#1a7f37aa}.att.bad pre{border-color:#cf222e55}
+.meta{font-size:12px;margin:2px 0}.err{color:var(--mut);font-family:ui-monospace,monospace;font-size:11.5px}
+.b{display:inline-block;font-size:11px;padding:0 6px;border-radius:8px;color:#fff}.b.g{background:#1a7f37}.b.n{background:#0969da}
+details{margin-top:8px}summary{cursor:pointer;color:var(--mut);font-size:12px}.base{font-family:ui-monospace,monospace;font-size:11.5px;color:var(--mut)}
+.base b{color:var(--fg)}ul.tight{margin:4px 0;padding-left:18px}ul.tight li{margin:2px 0}
+nav a{margin-right:10px;font-size:12.5px;color:#4493f8}
+</style></head><body><div class="wrap">
+<h1>[S43f] v5e pilot — 10 successes, 10 failures</h1>
+<div class="banner">Analysis deck. Nothing here moves a <code>config/gates.toml</code> threshold, edits an <code>[m]</code> figure, or emits a report.
+Every figure names the artifact it was reduced from: draws <code>/data/scmd/data/s43f_v1/draws/*/*/epoch100</code>, verdicts
+<code>verdicts/*/*/epoch100.jsonl</code>, scores <code>score-headline/</code> and <code>score-arm/</code>, cases <code>cases/cases.json</code>
+(<code>/data/scmd/pm/s43f_cases.py</code>). Generated 2026-10-11.</div>
+
+<div class="grid">
+ <div class="panel"><h4>Headline (epoch 100, 881-target floor complement)</h4>
+  <table><tr><th>run</th><th>pass@32</th><th>pass@128</th><th>accepted</th><th>decode err.</th></tr><tr><td>none seed 1</td><td>0.1025</td><td>0.1352</td><td>0.092</td><td>0.353</td></tr><tr><td>none seed 2</td><td>0.1102</td><td>0.1411</td><td>0.093</td><td>0.385</td></tr><tr><td>lean_core seed 1</td><td>0.0895</td><td>0.1170</td><td>0.082</td><td>0.384</td></tr><tr><td>lean_core seed 2</td><td>0.0780</td><td>0.1098</td><td>0.083</td><td>0.376</td></tr><tr><td>top100 seed 1</td><td>0.0808</td><td>0.1059</td><td>0.083</td><td>0.409</td></tr><tr><td>top100 seed 2</td><td>0.0828</td><td>0.1137</td><td>0.084</td><td>0.366</td></tr></table>
+  <p class="mut" style="margin:6px 0 0;font-size:12px">accepted / decode-error columns are shares of all 160,000 draws of the run (all 1,000 targets).
+  Paired two-seed gain over <code>none</code> at pass@32, 95% CI: lean_core [-0.0331, -0.0122],
+  top100 [-0.0347, -0.0144]. D7 = <b>none</b>: the score marks it unread because the validity rows
+  (population fixture not final; R9 rows) are not met, and none is also the rule's default.</p></div>
+ <div class="panel"><h4>Where the 881 complement targets stand</h4>
+  <div class="big">182 <span class="mut" style="font-size:15px">solved by ≥ 1 of 6 runs</span></div>
+  <div class="big" style="color:#cf222e">699 <span class="mut" style="font-size:15px">never solved in 960 draws</span></div>
+  <p class="mut" style="font-size:12px;margin:6px 0 0">Of the solved: 48 by all six runs,
+  95 by 2–5, 39 by one.
+  Of the never-solved, the gold proof verifies on 697, so those targets can be proved as rendered.</p></div>
+ <div class="panel"><h4>Gold-proof length: what gets solved</h4>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+   <div><div class="mut" style="font-size:12px">solved (n=182), median <b>4</b> words</div>
+    <div class="hist"><div class="hb"><span style="height:18.1%;background:#1a7f37" title="33 of 182"></span></div><div class="hb"><span style="height:36.8%;background:#1a7f37" title="67 of 182"></span></div><div class="hb"><span style="height:40.7%;background:#1a7f37" title="74 of 182"></span></div><div class="hb"><span style="height:3.3%;background:#1a7f37" title="6 of 182"></span></div><div class="hb"><span style="height:0.5%;background:#1a7f37" title="1 of 182"></span></div><div class="hb"><span style="height:0.5%;background:#1a7f37" title="1 of 182"></span></div><div class="hb"><span style="height:0.0%;background:#1a7f37" title="0 of 182"></span></div><div class="hb"><span style="height:0.0%;background:#1a7f37" title="0 of 182"></span></div></div><div class="hl"><span>1–2</span><span>3–4</span><span>5–7</span><span>8–11</span><span>12–19</span><span>20–34</span><span>35–59</span><span>60+</span></div></div>
+   <div><div class="mut" style="font-size:12px">never solved (n=699), median <b>15</b> words</div>
+    <div class="hist"><div class="hb"><span style="height:0.0%;background:#cf222e" title="0 of 699"></span></div><div class="hb"><span style="height:4.9%;background:#cf222e" title="34 of 699"></span></div><div class="hb"><span style="height:17.3%;background:#cf222e" title="121 of 699"></span></div><div class="hb"><span style="height:20.0%;background:#cf222e" title="140 of 699"></span></div><div class="hb"><span style="height:14.7%;background:#cf222e" title="103 of 699"></span></div><div class="hb"><span style="height:15.3%;background:#cf222e" title="107 of 699"></span></div><div class="hb"><span style="height:12.3%;background:#cf222e" title="86 of 699"></span></div><div class="hb"><span style="height:15.5%;background:#cf222e" title="108 of 699"></span></div></div><div class="hl"><span>1–2</span><span>3–4</span><span>5–7</span><span>8–11</span><span>12–19</span><span>20–34</span><span>35–59</span><span>60+</span></div></div>
+  </div><p class="mut" style="font-size:12px;margin:6px 0 0">Bars are shares of each group. Words = whitespace-separated pieces of the decoded gold proof.</p></div>
+</div>
+
+<h2>How the draws fail</h2>
+<div class="panel">
+ <div class="lbl">targets solved by some run — 174,720 draws</div><div class="stack" style="width:100%"><span style="width:14.571%;background:#1a7f37" title="accepted: 25,458 (14.6%)"></span><span style="width:21.006%;background:#8250df" title="decode error: 36,701 (21.0%)"></span><span style="width:14.971%;background:#cf222e" title="parse error: 26,157 (15.0%)"></span><span style="width:21.845%;background:#d4a72c" title="type mismatch: 38,167 (21.8%)"></span><span style="width:6.916%;background:#e16f24" title="name used as a tactic: 12,083 (6.9%)"></span><span style="width:5.893%;background:#bf3989" title="unknown name: 10,297 (5.9%)"></span><span style="width:4.431%;background:#0969da" title="unsolved goals: 7,742 (4.4%)"></span><span style="width:3.486%;background:#54aeff" title="tactic failed: 6,091 (3.5%)"></span><span style="width:3.712%;background:#a475f9" title="wrong shape: 6,485 (3.7%)"></span><span style="width:3.130%;background:#8c959f" title="other: 5,468 (3.1%)"></span><span style="width:0.041%;background:#24292f" title="timeout: 71 (0.0%)"></span></div>
+ <div class="lbl">targets never solved — 671,040 draws</div><div class="stack" style="width:100%"><span style="width:46.226%;background:#8250df" title="decode error: 310,196 (46.2%)"></span><span style="width:21.795%;background:#cf222e" title="parse error: 146,251 (21.8%)"></span><span style="width:8.798%;background:#d4a72c" title="type mismatch: 59,040 (8.8%)"></span><span style="width:6.226%;background:#e16f24" title="name used as a tactic: 41,779 (6.2%)"></span><span style="width:4.640%;background:#bf3989" title="unknown name: 31,135 (4.6%)"></span><span style="width:3.834%;background:#0969da" title="unsolved goals: 25,729 (3.8%)"></span><span style="width:3.377%;background:#54aeff" title="tactic failed: 22,660 (3.4%)"></span><span style="width:1.734%;background:#a475f9" title="wrong shape: 11,637 (1.7%)"></span><span style="width:3.355%;background:#8c959f" title="other: 22,516 (3.4%)"></span><span style="width:0.014%;background:#24292f" title="timeout: 97 (0.0%)"></span></div>
+ <div class="legend"><span><i style="background:#1a7f37"></i>accepted</span><span><i style="background:#8250df"></i>decode error</span><span><i style="background:#cf222e"></i>parse error</span><span><i style="background:#d4a72c"></i>type mismatch</span><span><i style="background:#e16f24"></i>name used as a tactic</span><span><i style="background:#bf3989"></i>unknown name</span><span><i style="background:#0969da"></i>unsolved goals</span><span><i style="background:#54aeff"></i>tactic failed</span><span><i style="background:#a475f9"></i>wrong shape</span><span><i style="background:#8c959f"></i>other</span></div>
+ <ul class="tight mut" style="font-size:12.5px">
+ <li><b>decode error</b> (41% of complement draws, 46% on never-solved targets): the sampled
+  token sequence is not a well-formed proof in the view's template grammar (a hole filled by a non-name, a template short of a filler), so it never reaches Lean.</li>
+ <li><b>parse error</b>: the text reaches Lean and stops parsing, usually because the proof ends mid-term (<code>:= by rw</code>, an unclosed <code>[</code> or <code>⟨</code>);
+  "unexpected token '#eval'" is the verifier's next command arriving inside an unfinished proof.</li>
+ <li><b>name used as a tactic</b>: a premise name written where a tactic belongs (<code>by Ideal.absNorm_eq_one_iff</code>).</li>
+ <li>Classes come from regular expressions over the verifier's reason text (<code>s43f_cases.py:fail_class</code>). They are coarse, and a reason that matches no pattern counts as <b>other</b>.</li>
+ </ul>
+</div>
+
+<h2>Selection rule</h2>
+<div class="panel" style="font-size:13px">Every case is a target in the 881-target floor complement, meaning no single-tactic baseline closes it.
+<b>Successes</b>: targets that ≥ 1 run solved at epoch 100. They are stratified so the page does not show only the easy ones: 4 solved by all six runs, 3 by 2–5 runs, 3 by exactly one run.
+<b>Failures</b>: targets that no run solved in its 6 × 160 draws and whose gold proof the verifier accepts.
+Targets are drawn uniformly within each stratum with <code>random.Random(20261011)</code>.
+The heat strip on each card shows how many of a run's 160 draws were accepted. Rejected attempts are grouped by exact text; the most frequent are shown, with at most one decode error.
+Within the successes, 11 of the accepted proofs shown are the gold proof up to whitespace.
+<nav style="margin-top:8px"><a href="#s1">S1</a><a href="#s2">S2</a><a href="#s3">S3</a><a href="#s4">S4</a><a href="#s5">S5</a><a href="#s6">S6</a><a href="#s7">S7</a><a href="#s8">S8</a><a href="#s9">S9</a><a href="#s10">S10</a> · <a href="#f1">F1</a><a href="#f2">F2</a><a href="#f3">F3</a><a href="#f4">F4</a><a href="#f5">F5</a><a href="#f6">F6</a><a href="#f7">F7</a><a href="#f8">F8</a><a href="#f9">F9</a><a href="#f10">F10</a></nav></div>
+
+<div class="cols"><div><h2 style="color:#1a7f37">Successes</h2>
+<section class="card success" id="s1">
+ <header><span class="tag success">SUCCESS 1</span>
+  <h3>Set.sized_singleton</h3><div class="sub">Mathlib.Data.Finset.Slice · stratum: robust (all 6 runs) ·
+  78 of 960 draws accepted · gold proof 4 words · BASE 33 premises</div></header>
+ <table class="heat"><tr><th>none s1</th><th>none s2</th><th>lean_core s1</th><th>lean_core s2</th><th>top100 s1</th><th>top100 s2</th></tr><tr><td class="h" style="background:rgba(26,127,55,0.41666666666666663)">16</td><td class="h" style="background:rgba(26,127,55,0.55)">24</td><td class="h" style="background:rgba(26,127,55,0.3833333333333333)">14</td><td class="h" style="background:rgba(26,127,55,0.3666666666666667)">13</td><td class="h" style="background:rgba(26,127,55,0.26666666666666666)">7</td><td class="h" style="background:rgba(26,127,55,0.21666666666666667)">4</td></tr></table>
+ <div class="row"><div class="lbl">failure mix over its 960 draws</div><div class="stack" style="width:100%"><span style="width:8.125%;background:#1a7f37" title="accepted: 78 (8.1%)"></span><span style="width:22.188%;background:#8250df" title="decode error: 213 (22.2%)"></span><span style="width:17.604%;background:#cf222e" title="parse error: 169 (17.6%)"></span><span style="width:1.979%;background:#d4a72c" title="type mismatch: 19 (2.0%)"></span><span style="width:4.167%;background:#e16f24" title="name used as a tactic: 40 (4.2%)"></span><span style="width:0.208%;background:#bf3989" title="unknown name: 2 (0.2%)"></span><span style="width:11.042%;background:#0969da" title="unsolved goals: 106 (11.0%)"></span><span style="width:28.542%;background:#54aeff" title="tactic failed: 274 (28.5%)"></span><span style="width:6.146%;background:#8c959f" title="other: 59 (6.1%)"></span></div></div>
+ <div class="lbl">Statement</div><pre class="stmt">theorem sized_singleton {x₀ : Type u_1} {x₁ : Finset x₀} {x₂ : ℕ} : Set.Sized x₂ {x₁} ↔ #x₁ = x₂</pre>
+ <div class="lbl">Gold proof (verifier: accepted)</div><pre class="gold">:= by simp [Set.Sized]</pre>
+ <div class='lbl'>Model proofs Lean accepted (most frequent)</div><div class="att ok"><div class="meta">38× accepted · <span class="b g">= gold</span> · lean_core.seed1, none.seed1, none.seed2, top100.seed1</div><pre>:= by
+  simp [Set.Sized]</pre></div><div class="att ok"><div class="meta">14× accepted · <span class="b g">= gold</span> · lean_core.seed1, lean_core.seed2, none.seed1, none.seed2, top100.seed1, top100.seed2</div><pre>:= by simp  [Set.Sized]</pre></div><div class="att ok"><div class="meta">10× accepted · <span class="b g">= gold</span> · lean_core.seed1, lean_core.seed2</div><pre>:= by simp [Set.Sized]</pre></div><div class="att ok"><div class="meta">7× accepted · <span class="b n">differs from gold</span> · none.seed1, none.seed2</div><pre>:= by
+  grind [Set.Sized]</pre></div>
+ <div class="lbl">Most frequent rejected attempts</div><div class="att bad"><div class="meta"><span class="b" style="background:#8250df">decode error</span> 186× · <span class="err">DecodeError: template 2355 is short of a filler at the end</span></div></div><div class="att bad"><div class="meta"><span class="b" style="background:#cf222e">parse error</span> 25× · <span class="err">elab_error: unexpected token &#x27;#eval&#x27;; expected &#x27;]&#x27;</span></div><pre>:= by
+  simp [Set.Sized</pre></div><div class="att bad"><div class="meta"><span class="b" style="background:#54aeff">tactic failed</span> 23× · <span class="err">elab_error: `simp` made no progress</span></div><pre>:= by
+  simp  Set.Sized Set.Sized]</pre></div>
+ <details><summary>BASE (33 premises; bold = cited by the gold proof)</summary><p class="base">CategoryTheory.Discrete.eqToHom&#x27;, IsUnit, MeasureTheory.Measure, Iff, MeasurableSpace, CategoryTheory.Category, Monoid, Finset, CategoryTheory.Equivalence, DiffeologicalSpace, <b>Set</b>, Multiset, Diffeology.DSmooth, IsUnit.unit, CategoryTheory.Adjunction, GaloisConnection, <b>Set.Sized</b>, Units, CategoryTheory.Equivalence.toAdjunction, MeasureTheory.HasFiniteIntegral, ENorm, Preorder, Multiset.map, Finset.card, MeasureTheory.HasFiniteIntegral._auto_1, Nat, Field, Eq, autoParam, CategoryTheory.Discrete.mk, CategoryTheory.Discrete, Field.Emb, Algebra</p></details>
+</section>
+<section class="card success" id="s2">
+ <header><span class="tag success">SUCCESS 2</span>
+  <h3>OrderHom.prevFixed_le</h3><div class="sub">Mathlib.Order.FixedPoints · stratum: robust (all 6 runs) ·
+  71 of 960 draws accepted · gold proof 3 words · BASE 38 premises</div></header>
+ <table class="heat"><tr><th>none s1</th><th>none s2</th><th>lean_core s1</th><th>lean_core s2</th><th>top100 s1</th><th>top100 s2</th></tr><tr><td class="h" style="background:rgba(26,127,55,0.2)">3</td><td class="h" style="background:rgba(26,127,55,0.3833333333333333)">14</td><td class="h" style="background:rgba(26,127,55,0.3)">9</td><td class="h" style="background:rgba(26,127,55,0.2833333333333333)">8</td><td class="h" style="background:rgba(26,127,55,0.21666666666666667)">4</td><td class="h" style="background:rgba(26,127,55,0.7000000000000001)">33</td></tr></table>
+ <div class="row"><div class="lbl">failure mix over its 960 draws</div><div class="stack" style="width:100%"><span style="width:7.396%;background:#1a7f37" title="accepted: 71 (7.4%)"></span><span style="width:5.312%;background:#8250df" title="decode error: 51 (5.3%)"></span><span style="width:5.000%;background:#cf222e" title="parse error: 48 (5.0%)"></span><span style="width:65.729%;background:#d4a72c" title="type mismatch: 631 (65.7%)"></span><span style="width:1.875%;background:#e16f24" title="name used as a tactic: 18 (1.9%)"></span><span style="width:10.104%;background:#bf3989" title="unknown name: 97 (10.1%)"></span><span style="width:0.208%;background:#0969da" title="unsolved goals: 2 (0.2%)"></span><span style="width:2.917%;background:#a475f9" title="wrong shape: 28 (2.9%)"></span><span style="width:1.458%;background:#8c959f" title="other: 14 (1.5%)"></span></div></div>
+ <div class="lbl">Statement</div><pre class="stmt">theorem prevFixed_le {x₀ : Type u} [CompleteLattice x₀] (x₁ : x₀ →o x₀) {x₂ : x₀}
+  (h₀ : x₁ x₂ ≤ x₂) : ↑(OrderHom.prevFixed x₁ x₂ h₀) ≤ x₂</pre>
+ <div class="lbl">Gold proof (verifier: accepted)</div><pre class="gold">:=
+  x₁.gfp_const_inf_le x₂</pre>
+ <div class='lbl'>Model proofs Lean accepted (most frequent)</div><div class="att ok"><div class="meta">31× accepted · <span class="b n">differs from gold</span> · lean_core.seed1, lean_core.seed2, none.seed1, none.seed2, top100.seed2</div><pre>:=
+  OrderHom.gfp_const_inf_le x₁ _</pre></div><div class="att ok"><div class="meta">14× accepted · <span class="b n">differs from gold</span> · lean_core.seed1, lean_core.seed2, none.seed1, none.seed2, top100.seed2</div><pre>:=
+  OrderHom.gfp_const_inf_le x₁ x₂</pre></div><div class="att ok"><div class="meta">6× accepted · <span class="b n">differs from gold</span> · lean_core.seed1, lean_core.seed2, none.seed1, none.seed2</div><pre>:=
+  OrderHom.gfp_const_inf_le _ x₂</pre></div><div class="att ok"><div class="meta">6× accepted · <span class="b n">differs from gold</span> · lean_core.seed1, none.seed2, top100.seed2</div><pre>:=
+  OrderHom.gfp_const_inf_le _ _</pre></div>
+ <div class="lbl">Most frequent rejected attempts</div><div class="att bad"><div class="meta"><span class="b" style="background:#d4a72c">type mismatch</span> 27× · <span class="err">elab_error: Function expected at
+  gfp_const_inf_le x₁ ?m.3
+but this term has type
+  gfp ((const x₀) ?m.3 ⊓ x₁) ≤ ?m.3
+
+Note: Expected a function because this term is being applied to the argument
+  x₂</span></div><pre>:=
+  OrderHom.gfp_const_inf_le x₁ _ x₂</pre></div><div class="att bad"><div class="meta"><span class="b" style="background:#d4a72c">type mismatch</span> 18× · <span class="err">elab_error: Application type mismatch: The argument
+  gfp_const_inf_le
+has type
+  ∀ (f : ?m.3 →o ?m.3) (x : ?m.3), gfp ((const ?m.3) x ⊓ f) ≤ x
+of sort `Prop` but is expected to have type
+  x₀
+of sort `Type u` in</span></div><pre>:=
+  OrderHom.gfp_const_inf_le x₁ OrderHom.gfp_const_inf_le</pre></div><div class="att bad"><div class="meta"><span class="b" style="background:#d4a72c">type mismatch</span> 15× · <span class="err">elab_error: Type mismatch
+  sup_le ?m.6 ?m.9
+has type
+  ?m.3 ⊔ ?m.4 ≤ ?m.5
+but is expected to have type
+  ↑(x₁.prevFixed x₂ h₀) ≤ x₂</span></div><pre>:=
+  sup_le x₁ OrderHom.gfp_const_inf_le</pre></div>
+ <details><summary>BASE (38 premises; bold = cited by the gold proof)</summary><p class="base">Ne, Nat, Semiring, Function.fixedPoints, Zero, OrderHom.const, Iff, Function.support, Relation.transGen_eq_self, OrderHom, Continuous.continuousOn, Int, OrderHom.gfp_const_inf_le, Polynomial.degree_add_le, Disjoint, OrderBot, CommMagma, ContinuousOn, ZMod.neg_one_pow_div_two_of_three_mod_four, Eq, TopologicalSpace, Relation.TransGen, IsTrans, SemilatticeSup, Polynomial, Continuous, WithBot, Polynomial.degree, OrderHom.gfp, mul_comm, CompleteLattice, sup_eq_left, OrderHom.prevFixed, Set.Nonempty, Disjoint.symm, Function.support_nonempty_iff, Set, PartialOrder</p></details>
+</section>
+<section class="card success" id="s3">
+ <header><span class="tag success">SUCCESS 3</span>
+  <h3>Nat.digits_inj_iff</h3><div class="sub">Mathlib.Data.Nat.Digits.Defs · stratum: robust (all 6 runs) ·
+  394 of 960 draws accepted · gold proof 3 words · BASE 27 premises</div></header>
+ <table class="heat"><tr><th>none s1</th><th>none s2</th><th>lean_core s1</th><th>lean_core s2</th><th>top100 s1</th><th>top100 s2</th></tr><tr><td class="h" style="background:rgba(26,127,55,1)">130</td><td class="h" style="background:rgba(26,127,55,1)">114</td><td class="h" style="background:rgba(26,127,55,1)">55</td><td class="h" style="background:rgba(26,127,55,0.6333333333333333)">29</td><td class="h" style="background:rgba(26,127,55,1)">51</td><td class="h" style="background:rgba(26,127,55,0.4)">15</td></tr></table>
+ <div class="row"><div class="lbl">failure mix over its 960 draws</div><div class="stack" style="width:100%"><span style="width:41.042%;background:#1a7f37" title="accepted: 394 (41.0%)"></span><span style="width:1.875%;background:#8250df" title="decode error: 18 (1.9%)"></span><span style="width:7.083%;background:#cf222e" title="parse error: 68 (7.1%)"></span><span style="width:41.667%;background:#d4a72c" title="type mismatch: 400 (41.7%)"></span><span style="width:1.250%;background:#e16f24" title="name used as a tactic: 12 (1.2%)"></span><span style="width:0.312%;background:#bf3989" title="unknown name: 3 (0.3%)"></span><span style="width:5.938%;background:#a475f9" title="wrong shape: 57 (5.9%)"></span><span style="width:0.833%;background:#8c959f" title="other: 8 (0.8%)"></span></div></div>
+ <div class="lbl">Statement</div><pre class="stmt">theorem digits_inj_iff {x₀ x₁ x₂ : ℕ} : Nat.digits x₀ x₁ = Nat.digits x₀ x₂ ↔ x₁ = x₂</pre>
+ <div class="lbl">Gold proof (verifier: accepted)</div><pre class="gold">:=
+  (Nat.digits.injective x₀).eq_iff</pre>
+ <div class='lbl'>Model proofs Lean accepted (most frequent)</div><div class="att ok"><div class="meta">374× accepted · <span class="b g">= gold</span> · lean_core.seed1, lean_core.seed2, none.seed1, none.seed2, top100.seed1, top100.seed2</div><pre>:=
+  (Nat.digits.injective x₀).eq_iff</pre></div><div class="att ok"><div class="meta">13× accepted · <span class="b n">differs from gold</span> · lean_core.seed1, lean_core.seed2, top100.seed1</div><pre>:=
+  (Nat.digits.injective _).eq_iff</pre></div><div class="att ok"><div class="meta">5× accepted · <span class="b g">= gold</span> · lean_core.seed1, top100.seed1</div><pre>:= 
+  (Nat.digits.injective x₀).eq_iff</pre></div><div class="att ok"><div class="meta">1× accepted · <span class="b g">= gold</span> · none.seed1</div><pre>:=
+    (Nat.digits.injective x₀).eq_iff</pre></div>
+ <div class="lbl">Most frequent rejected attempts</div><div class="att bad"><div class="meta"><span class="b" style="background:#d4a72c">type mismatch</span> 59× · <span class="err">elab_error: Type mismatch
+  digits.injective x₀
+has type
+  Function.Injective x₀.digits
+but is expected to have type
+  x₀.digits x₁ = x₀.digits x₂ ↔ x₁ = x₂</span></div><pre>:=
+  (Nat.digits.injective x₀)..</pre></div><div class="att bad"><div class="meta"><span class="b" style="background:#d4a72c">type mismatch</span> 57× · <span class="err">elab_error: Function expected at
+  Function.Injective.eq_iff (digits.injective x₀)
+but this term has type
+  x₀.digits ?m.4 = x₀.digits ?m.5 ↔ ?m.4 = ?m.5
+
+Note: Expected a function because this term is being appl</span></div><pre>:=
+  (Nat.digits.injective x₀).eq_iff Function.Injective.eq_iff</pre></div><div class="att bad"><div class="meta"><span class="b" style="background:#d4a72c">type mismatch</span> 46× · <span class="err">elab_error: Type mismatch
+  digits.injective x₀
+has type
+  Function.Injective x₀.digits
+but is expected to have type
+  x₀.digits x₁ = x₀.digits x₂ ↔ x₁ = x₂</span></div><pre>:=
+  (Nat.digits.injective x₀)Function.Injective.eq_iff Function.Injective.eq_iff</pre></div>
+ <details><summary>BASE (27 premises; bold = cited by the gold proof)</summary><p class="base">AddZeroClass, Function.injective_id, id, Nat.add_comm, <b>Nat.digits.injective</b>, Associated, Nat.sqrt, Function.Injective, Iff, List, inv_inv, Function.Injective.eq_iff, sub_add_cancel, AddGroup, UniqueFactorizationMonoid.factors, Eq, add_zero, UniqueFactorizationMonoid.factors_rel_of_associated, UniqueFactorizationMonoid, Nat.lt_succ_sqrt&#x27;, Multiset.Rel, Iff.rfl, Nat.succ, <b>Nat.digits</b>, <b>Nat</b>, InvolutiveInv, CommMonoidWithZero</p></details>
+</section>
+<section class="card success" id="s4">
+ <header><span class="tag success">SUCCESS 4</span>
+  <h3>LTSeries.length_withLength</h3><div class="sub">Mathlib.Order.RelSeries · stratum: robust (all 6 runs) ·
+  299 of 960 draws accepted · gold proof 4 words · BASE 34 premises</div></header>
+ <table class="heat"><tr><th>none s1</th><th>none s2</th><th>lean_core s1</th><th>lean_core s2</th><th>top100 s1</th><th>top100 s2</th></tr><tr><td class="h" style="background:rgba(26,127,55,0.6666666666666667)">31</td><td class="h" style="background:rgba(26,127,55,0.4)">15</td><td class="h" style="background:rgba(26,127,55,1)">93</td><td class="h" style="background:rgba(26,127,55,0.21666666666666667)">4</td><td class="h" style="background:rgba(26,127,55,0.9500000000000001)">48</td><td class="h" style="background:rgba(26,127,55,1)">108</td></tr></table>
+ <div class="row"><div class="lbl">failure mix over its 960 draws</div><div class="stack" style="width:100%"><span style="width:31.146%;background:#1a7f37" title="accepted: 299 (31.1%)"></span><span style="width:9.062%;background:#8250df" title="decode error: 87 (9.1%)"></span><span style="width:1.562%;background:#cf222e" title="parse error: 15 (1.6%)"></span><span style="width:38.958%;background:#d4a72c" title="type mismatch: 374 (39.0%)"></span><span style="width:3.646%;background:#e16f24" title="name used as a tactic: 35 (3.6%)"></span><span style="width:11.979%;background:#bf3989" title="unknown name: 115 (12.0%)"></span><span style="width:0.625%;background:#0969da" title="unsolved goals: 6 (0.6%)"></span><span style="width:0.312%;background:#a475f9" title="wrong shape: 3 (0.3%)"></span><span style="width:2.708%;background:#8c959f" title="other: 26 (2.7%)"></span></div></div>
+ <div class="lbl">Statement</div><pre class="stmt">theorem length_withLength (x₀ : Type u_1) [Preorder x₀] [InfiniteDimensionalOrder x₀]
+  (x₁ : ℕ) : RelSeries.length (LTSeries.withLength x₀ x₁) = x₁</pre>
+ <div class="lbl">Gold proof (verifier: accepted)</div><pre class="gold">:=
+  RelSeries.length_withLength _ _</pre>
+ <div class='lbl'>Model proofs Lean accepted (most frequent)</div><div class="att ok"><div class="meta">271× accepted · <span class="b g">= gold</span> · lean_core.seed1, lean_core.seed2, none.seed1, none.seed2, top100.seed1, top100.seed2</div><pre>:=
+  RelSeries.length_withLength _ _</pre></div><div class="att ok"><div class="meta">17× accepted · <span class="b n">differs from gold</span> · lean_core.seed1, none.seed2, top100.seed1, top100.seed2</div><pre>:=
+  RelSeries.length_withLength _ x₁</pre></div><div class="att ok"><div class="meta">5× accepted · <span class="b g">= gold</span> · lean_core.seed1, none.seed1, top100.seed1, top100.seed2</div><pre>:= RelSeries.length_withLength _ _</pre></div><div class="att ok"><div class="meta">4× accepted · <span class="b g">= gold</span> · lean_core.seed1, lean_core.seed2, none.seed1, top100.seed1</div><pre>:= 
+  RelSeries.length_withLength _ _</pre></div>
+ <div class="lbl">Most frequent rejected attempts</div><div class="att bad"><div class="meta"><span class="b" style="background:#d4a72c">type mismatch</span> 96× · <span class="err">elab_error: Type mismatch
+  RelSeries.length_withLength ?m.2
+has type
+  ∀ (n : ℕ), (RelSeries.withLength ?m.2 n).length = n
+but is expected to have type
+  (LTSeries.withLength x₀ x₁).length = x₁</span></div><pre>:=
+  RelSeries.length_withLength _</pre></div><div class="att bad"><div class="meta"><span class="b" style="background:#8250df">decode error</span> 49× · <span class="err">DecodeError: id 448 at 3 fills a hole but is not a name</span></div></div><div class="att bad"><div class="meta"><span class="b" style="background:#bf3989">unknown name</span> 32× · <span class="err">elab_error: Unknown identifier `ext`</span></div><pre>:=
+  RelSeries.length_withLength ext _</pre></div>
+ <details><summary>BASE (34 premises; bold = cited by the gold proof)</summary><p class="base">Exists, mul_one, Iff, InfiniteDimensionalOrder, FiniteDimensionalOrder.match_1, Eq, LTSeries.withLength, Not, And, List.length, MulOneClass, Eq.symm, Prod, NormalizedGCDMonoid, Associated.gcd_eq_left, lt_of_not_ge, List.length_ofFn, Set.ofPred, Nat, and_imp, SetRel.InfiniteDimensional, Fin, CommMonoidWithZero, Or, exists_eq_right, Set.mem_union, Preorder, SetRel, Associated, RelSeries.withLength, LinearOrder, Set, List.ofFn, <b>RelSeries.length_withLength</b></p></details>
+</section>
+<section class="card success" id="s5">
+ <header><span class="tag success">SUCCESS 5</span>
+  <h3>CategoryTheory.Presheaf.isSheaf_iff_extensiveSheaf_of_projective</h3><div class="sub">Mathlib.CategoryTheory.Sites.Coherent.SheafComparison · stratum: partial (2-5 runs) ·
+  7 of 960 draws accepted · gold proof 5 words · BASE 54 premises</div></header>
+ <table class="heat"><tr><th>none s1</th><th>none s2</th><th>lean_core s1</th><th>lean_core s2</th><th>top100 s1</th><th>top100 s2</th></tr><tr><td class="h" style="background:rgba(26,127,55,0)">0</td><td class="h" style="background:rgba(26,127,55,0)">0</td><td class="h" style="background:rgba(26,127,55,0.23333333333333334)">5</td><td class="h" style="background:rgba(26,127,55,0)">0</td><td class="h" style="background:rgba(26,127,55,0.16666666666666666)">1</td><td class="h" style="background:rgba(26,127,55,0.16666666666666666)">1</td></tr></table>
+ <div class="row"><div class="lbl">failure mix over its 960 draws</div><div class="stack" style="width:100%"><span style="width:0.729%;background:#1a7f37" title="accepted: 7 (0.7%)"></span><span style="width:28.021%;background:#8250df" title="decode error: 269 (28.0%)"></span><span style="width:36.667%;background:#cf222e" title="parse error: 352 (36.7%)"></span><span style="width:2.812%;background:#d4a72c" title="type mismatch: 27 (2.8%)"></span><span style="width:3.646%;background:#e16f24" title="name used as a tactic: 35 (3.6%)"></span><span style="width:2.292%;background:#bf3989" title="unknown name: 22 (2.3%)"></span><span style="width:14.062%;background:#0969da" title="unsolved goals: 135 (14.1%)"></span><span style="width:7.292%;background:#54aeff" title="tactic failed: 70 (7.3%)"></span><span style="width:0.104%;background:#a475f9" title="wrong shape: 1 (0.1%)"></span><span style="width:4.375%;background:#8c959f" title="other: 42 (4.4%)"></span></div></div>
+ <div class="lbl">Statement</div><pre class="stmt">theorem isSheaf_iff_extensiveSheaf_of_projective {x₀ : Type u_1}
+  [CategoryTheory.Category x₀] {x₁ : Type u₃} [CategoryTheory.Category x₁]
+  (x₂ : CategoryTheory.Functor x₀ᵒᵖ x₁) [CategoryTheory.Preregular x₀]
+  [CategoryTheory.FinitaryExtensive x₀] [∀ (x₃ : x₀), CategoryTheory.Projective x₃] :
+  CategoryTheory.Presheaf.IsSheaf (CategoryTheory.coherentTopology x₀) x₂ ↔
+    CategoryTheory.Presheaf.IsSheaf (CategoryTheory.extensiveTopology x₀) x₂</pre>
+ <div class="lbl">Gold proof (verifier: accepted)</div><pre class="gold">:= by
+  rw [CategoryTheory.Presheaf.isSheaf_iff_preservesFiniteProducts_of_projective, CategoryTheory.Presheaf.isSheaf_iff_preservesFiniteProducts]</pre>
+ <div class='lbl'>Model proofs Lean accepted (most frequent)</div><div class="att ok"><div class="meta">3× accepted · <span class="b n">differs from gold</span> · lean_core.seed1, top100.seed2</div><pre>:= by
+  rw [CategoryTheory.Presheaf.isSheaf_iff_preservesFiniteProducts, CategoryTheory.Presheaf.isSheaf_iff_preservesFiniteProducts_of_projective]</pre></div><div class="att ok"><div class="meta">1× accepted · <span class="b g">= gold</span> · lean_core.seed1</div><pre>:= by
+  rw [CategoryTheory.Presheaf.isSheaf_iff_preservesFiniteProducts_of_projective, CategoryTheory.Presheaf.isSheaf_iff_preservesFiniteProducts]
+  </pre></div><div class="att ok"><div class="meta">1× accepted · <span class="b n">differs from gold</span> · lean_core.seed1</div><pre>:= by
+  rw [CategoryTheory.Presheaf.isSheaf_iff_preservesFiniteProducts,CategoryTheory.Presheaf.isSheaf_iff_preservesFiniteProducts_of_projective]</pre></div><div class="att ok"><div class="meta">1× accepted · <span class="b n">differs from gold</span> · lean_core.seed1</div><pre>:= by
+  rw [CategoryTheory.Presheaf.isSheaf_iff_preservesFiniteProducts_of_projective,CategoryTheory.Presheaf.isSheaf_iff_preservesFiniteProducts]</pre></div>
+ <div class="lbl">Most frequent rejected attempts</div><div class="att bad"><div class="meta"><span class="b" style="background:#8250df">decode error</span> 45× · <span class="err">DecodeError: template 2355 is short of a filler at the end</span></div></div><div class="att bad"><div class="meta"><span class="b" style="background:#cf222e">parse error</span> 18× · <span class="err">elab_error: unexpected token &#x27;#eval&#x27;; expected &#x27;[&#x27;</span></div><pre>:= by
+  rw</pre></div><div class="att bad"><div class="meta"><span class="b" style="background:#0969da">unsolved goals</span> 13× · <span class="err">elab_error: unsolved goals
+x₀ : Type u_1
+inst✝⁴ : Category.{v_1, u_1} x₀
+x₁ : Type u₃
+inst✝³ : Category.{v₃, u₃} x₁
+x₂ : x₀ᵒᵖ ⥤ x₁
+inst✝² : Preregular x₀
+inst✝¹ : FinitaryExtensive x₀
+inst✝ : ∀ (x₃ : x₀), Project</span></div><pre>:= by
+  _</pre></div>
+ <details><summary>BASE (54 premises; bold = cited by the gold proof)</summary><p class="base">DivisionCommMonoid, Set, segment, mul_right_inj&#x27;, And, CategoryTheory.Limits.PreservesFiniteProducts, Finset.filter, Real.rpow_natCast, CategoryTheory.Functor, Filter, Iff, CategoryTheory.Preregular, Filter.Tendsto, IsTopologicallyNilpotent.exists_pow_mem_of_mem_nhds, Finset.filter_true_of_mem, CategoryTheory.FinitaryPreExtensive, CategoryTheory.Category, PartialOrder, Set.image, nhds, <b>CategoryTheory.Presheaf.isSheaf_iff_preservesFiniteProducts_of_projective</b>, IsLeftCancelMulZero, AddRightMono, Exists.intro, TopologicalSpace, Mul, tendsto_nhdsWithin_iff, IsTopologicallyNilpotent, Opposite, DecidablePred, CategoryTheory.extensiveTopology, AddCommGroup, Nat, Filter.Eventually, MonoidWithZero, Module, nhdsWithin, CategoryTheory.FinitaryExtensive, <b>CategoryTheory.Presheaf.isSheaf_iff_preservesFiniteProducts</b>, CategoryTheory.coherentTopology, Set.Icc, Eq, Nat.cast, Exists, segment_eq_image&#x27;, Zero, Ring, Real, forall_exists_index, div_mul_div_comm, CategoryTheory.Projective, Finset, CategoryTheory.Presheaf.IsSheaf, Ne</p></details>
+</section>
+<section class="card success" id="s6">
+ <header><span class="tag success">SUCCESS 6</span>
+  <h3>CategoryTheory.GrpObj.tensorHom_inv_inv_mul</h3><div class="sub">Mathlib.CategoryTheory.Monoidal.Grp · stratum: partial (2-5 runs) ·
+  19 of 960 draws accepted · gold proof 6 words · BASE 52 premises</div></header>
+ <table class="heat"><tr><th>none s1</th><th>none s2</th><th>lean_core s1</th><th>lean_core s2</th><th>top100 s1</th><th>top100 s2</th></tr><tr><td class="h" style="background:rgba(26,127,55,0.3666666666666667)">13</td><td class="h" style="background:rgba(26,127,55,0.2)">3</td><td class="h" style="background:rgba(26,127,55,0)">0</td><td class="h" style="background:rgba(26,127,55,0)">0</td><td class="h" style="background:rgba(26,127,55,0.18333333333333332)">2</td><td class="h" style="background:rgba(26,127,55,0.16666666666666666)">1</td></tr></table>
+ <div class="row"><div class="lbl">failure mix over its 960 draws</div><div class="stack" style="width:100%"><span style="width:1.979%;background:#1a7f37" title="accepted: 19 (2.0%)"></span><span style="width:31.875%;background:#8250df" title="decode error: 306 (31.9%)"></span><span style="width:30.104%;background:#cf222e" title="parse error: 289 (30.1%)"></span><span style="width:2.292%;background:#d4a72c" title="type mismatch: 22 (2.3%)"></span><span style="width:13.646%;background:#e16f24" title="name used as a tactic: 131 (13.6%)"></span><span style="width:2.396%;background:#bf3989" title="unknown name: 23 (2.4%)"></span><span style="width:5.625%;background:#0969da" title="unsolved goals: 54 (5.6%)"></span><span style="width:8.854%;background:#54aeff" title="tactic failed: 85 (8.9%)"></span><span style="width:3.229%;background:#8c959f" title="other: 31 (3.2%)"></span></div></div>
+ <div class="lbl">Statement</div><pre class="stmt">theorem tensorHom_inv_inv_mul {x₀ : Type u₁} [CategoryTheory.Category x₀]
+  [CategoryTheory.CartesianMonoidalCategory x₀] [CategoryTheory.BraidedCategory x₀] (x₁ : x₀)
+  [CategoryTheory.GrpObj x₁] : (ι ⊗ₘ ι) ≫ μ = CategoryTheory.Iso.hom (β_ x₁ x₁) ≫ μ ≫ ι</pre>
+ <div class="lbl">Gold proof (verifier: accepted)</div><pre class="gold">:= by
+  rw [CategoryTheory.GrpObj.mul_inv x₁, CategoryTheory.SymmetricCategory.symmetry_assoc]</pre>
+ <div class='lbl'>Model proofs Lean accepted (most frequent)</div><div class="att ok"><div class="meta">10× accepted · <span class="b n">differs from gold</span> · none.seed1</div><pre>:= by
+  rw [CategoryTheory.GrpObj.mul_inv, CategoryTheory.SymmetricCategory.symmetry_assoc]</pre></div><div class="att ok"><div class="meta">3× accepted · <span class="b n">differs from gold</span> · none.seed1, none.seed2</div><pre>:= by
+  simp [CategoryTheory.GrpObj.mul_inv, CategoryTheory.SymmetricCategory.symmetry_assoc]</pre></div><div class="att ok"><div class="meta">1× accepted · <span class="b n">differs from gold</span> · none.seed1</div><pre>:= by
+  rw [CategoryTheory.GrpObj.mul_inv, CategoryTheory.SymmetricCategory.symmetry_assoc]
+  </pre></div><div class="att ok"><div class="meta">1× accepted · <span class="b n">differs from gold</span> · none.seed2</div><pre>:= by
+  simp [CategoryTheory.GrpObj.mul_inv, CategoryTheory.GrpObj.mul_inv   ]</pre></div>
+ <div class="lbl">Most frequent rejected attempts</div><div class="att bad"><div class="meta"><span class="b" style="background:#8250df">decode error</span> 86× · <span class="err">DecodeError: id 13 at 8 fills a hole but is not a name</span></div></div><div class="att bad"><div class="meta"><span class="b" style="background:#cf222e">parse error</span> 37× · <span class="err">elab_error: unexpected token &#x27;#eval&#x27;; expected &#x27;[&#x27;</span></div><pre>:= by
+  rw</pre></div><div class="att bad"><div class="meta"><span class="b" style="background:#e16f24">name used as a tactic</span> 32× · <span class="err">elab_error: unknown tactic</span></div><pre>:= by CategoryTheory.GrpObj.mul_inv rw</pre></div>
+ <details><summary>BASE (52 premises; bold = cited by the gold proof)</summary><p class="base">Nat, Derivation, HasDerivWithinAt, IsStrictOrderedRing, AffineMap.hasDerivWithinAt_lineMap, mul_le_mul_of_nonneg_left, Set.Iic, Complex.ofReal_pow, PosMulReflectLT, Preorder, LowerSet, Set.Icc, Set.mem_singleton_iff, AddCommMonoid, AffineMap.lineMap, NormedAddCommGroup, NontriviallyNormedField, CategoryTheory.BraidedCategory, LowerSet.Iic_top, Derivation.map_algebraMap, Eq, AntitoneOn, Complex, PartialOrder, Module, Complex.ofReal, RingHom, <b>CategoryTheory.SymmetricCategory</b>, <b>CategoryTheory.GrpObj</b>, Real, NormedSpace, IsMaxOn, LinearOrder, isMaxOn_Iic_of_mono_anti, AffineMap, Iff, <b>CategoryTheory.SymmetricCategory.symmetry_assoc</b>, Algebra, LowerSet.Iic, CategoryTheory.CartesianMonoidalCategory, Set, MonotoneOn, le_div_iff_of_neg, Field, Mul, Zero, <b>CategoryTheory.GrpObj.mul_inv</b>, CategoryTheory.MonoidalCategory, PosMulMono, OrderTop, CommSemiring, CategoryTheory.Category</p></details>
+</section>
+<section class="card success" id="s7">
+ <header><span class="tag success">SUCCESS 7</span>
+  <h3>MeasureTheory.VectorMeasure.norm_apply_le_bound</h3><div class="sub">Mathlib.MeasureTheory.VectorMeasure.Variation.Semivariation · stratum: partial (2-5 runs) ·
+  3 of 960 draws accepted · gold proof 7 words · BASE 46 premises</div></header>
+ <table class="heat"><tr><th>none s1</th><th>none s2</th><th>lean_core s1</th><th>lean_core s2</th><th>top100 s1</th><th>top100 s2</th></tr><tr><td class="h" style="background:rgba(26,127,55,0)">0</td><td class="h" style="background:rgba(26,127,55,0)">0</td><td class="h" style="background:rgba(26,127,55,0.16666666666666666)">1</td><td class="h" style="background:rgba(26,127,55,0)">0</td><td class="h" style="background:rgba(26,127,55,0)">0</td><td class="h" style="background:rgba(26,127,55,0.18333333333333332)">2</td></tr></table>
+ <div class="row"><div class="lbl">failure mix over its 960 draws</div><div class="stack" style="width:100%"><span style="width:0.312%;background:#1a7f37" title="accepted: 3 (0.3%)"></span><span style="width:40.104%;background:#8250df" title="decode error: 385 (40.1%)"></span><span style="width:19.271%;background:#cf222e" title="parse error: 185 (19.3%)"></span><span style="width:18.750%;background:#d4a72c" title="type mismatch: 180 (18.8%)"></span><span style="width:6.667%;background:#e16f24" title="name used as a tactic: 64 (6.7%)"></span><span style="width:8.646%;background:#bf3989" title="unknown name: 83 (8.6%)"></span><span style="width:1.667%;background:#0969da" title="unsolved goals: 16 (1.7%)"></span><span style="width:0.833%;background:#54aeff" title="tactic failed: 8 (0.8%)"></span><span style="width:2.083%;background:#a475f9" title="wrong shape: 20 (2.1%)"></span><span style="width:1.667%;background:#8c959f" title="other: 16 (1.7%)"></span></div></div>
+ <div class="lbl">Statement</div><pre class="stmt">theorem norm_apply_le_bound {x₀ : Type u_1} {x₁ : Type u_2}
+  [NormedAddCommGroup x₁] [NormedSpace ℝ x₁] {x₂ : MeasurableSpace x₀}
+  {x₃ : MeasureTheory.VectorMeasure x₀ x₁} {x₄ : Set x₀} :
+  ‖x₃ x₄‖ ≤ ↑(MeasureTheory.VectorMeasure.bound x₃)</pre>
+ <div class="lbl">Gold proof (verifier: accepted)</div><pre class="gold">:= by
+  simpa [← coe_nnnorm] using MeasureTheory.VectorMeasure.nnnorm_apply_le_bound</pre>
+ <div class='lbl'>Model proofs Lean accepted (most frequent)</div><div class="att ok"><div class="meta">2× accepted · <span class="b n">differs from gold</span> · top100.seed2</div><pre>:= 
+  
+  MeasureTheory.VectorMeasure.nnnorm_apply_le_bound </pre></div><div class="att ok"><div class="meta">1× accepted · <span class="b n">differs from gold</span> · lean_core.seed1</div><pre>:=
+  
+  
+    MeasureTheory.VectorMeasure.nnnorm_apply_le_bound </pre></div>
+ <div class="lbl">Most frequent rejected attempts</div><div class="att bad"><div class="meta"><span class="b" style="background:#8250df">decode error</span> 44× · <span class="err">DecodeError: id 416 at 5 fills a hole but is not a name</span></div></div><div class="att bad"><div class="meta"><span class="b" style="background:#d4a72c">type mismatch</span> 11× · <span class="err">elab_error: Function expected at
+  tendsto_iff_comap
+but this term has type
+  Tendsto ?m.3 ?m.4 ?m.5 ↔ ?m.4 ≤ comap ?m.3 ?m.5
+
+Note: Expected a function because this term is being applied to the argument
+  Measur</span></div><pre>:=
+  Filter.tendsto_iff_comap MeasureTheory.VectorMeasure.nnnorm_apply_le_bound Iff.mp MeasureTheory.VectorMeasure.nnnorm_apply_le_bound</pre></div><div class="att bad"><div class="meta"><span class="b" style="background:#d4a72c">type mismatch</span> 4× · <span class="err">elab_error: Function expected at
+  nnnorm_apply_le_bound
+but this term has type
+  ‖?m.6 ?m.7‖₊ ≤ VectorMeasure.bound ?m.6
+
+Note: Expected a function because this term is being applied to the argument
+  Iff.mp</span></div><pre>:=
+  
+  MeasureTheory.VectorMeasure.nnnorm_apply_le_bound Iff.mp MeasureTheory.VectorMeasure.nnnorm_apply_le_bound</pre></div>
+ <details><summary>BASE (46 premises; bold = cited by the gold proof)</summary><p class="base">Polynomial.trailingDegree, Iff, OrderClosedTopology, LinearOrder, Fin.forall_iff, MeasurableEmbedding.subtype_coe, SeminormedAddGroup, NormedSpace, Nat, <b>MeasureTheory.VectorMeasure</b>, Polynomial, MeasureTheory.VectorMeasure.bound, Subtype, MeasurableSpace, Polynomial.coeff_eq_zero_of_lt_trailingDegree, Set, SummationFilter.unconditional, Eq, Semiring, ENNReal, ENat, isOpen_Ioo, tsum, <b>MeasureTheory.VectorMeasure.nnnorm_apply_le_bound</b>, AddMonoidWithOne, Set.Ioo, Nat.cast_add, <b>coe_nnnorm</b>, Nat.cast, MeasurableSet, Polynomial.coeff, OrderBot, ENNReal.tsum_comm, Real, Fin.mk, TopologicalSpace, NormedAddCommGroup, LE, NNReal, Not, Set.eq_empty_iff_forall_notMem, IsOpen, NNReal.toReal, bot_le, Fin, MeasurableEmbedding</p></details>
+</section>
+<section class="card success" id="s8">
+ <header><span class="tag success">SUCCESS 8</span>
+  <h3>WithVal.strictMono_valueGroupOrderIso₀_symm</h3><div class="sub">Mathlib.Topology.Algebra.Valued.WithVal · stratum: rare (1 run) ·
+  1 of 960 draws accepted · gold proof 4 words · BASE 73 premises</div></header>
+ <table class="heat"><tr><th>none s1</th><th>none s2</th><th>lean_core s1</th><th>lean_core s2</th><th>top100 s1</th><th>top100 s2</th></tr><tr><td class="h" style="background:rgba(26,127,55,0)">0</td><td class="h" style="background:rgba(26,127,55,0)">0</td><td class="h" style="background:rgba(26,127,55,0)">0</td><td class="h" style="background:rgba(26,127,55,0)">0</td><td class="h" style="background:rgba(26,127,55,0)">0</td><td class="h" style="background:rgba(26,127,55,0.16666666666666666)">1</td></tr></table>
+ <div class="row"><div class="lbl">failure mix over its 960 draws</div><div class="stack" style="width:100%"><span style="width:0.104%;background:#1a7f37" title="accepted: 1 (0.1%)"></span><span style="width:14.792%;background:#8250df" title="decode error: 142 (14.8%)"></span><span style="width:26.771%;background:#cf222e" title="parse error: 257 (26.8%)"></span><span style="width:33.021%;background:#d4a72c" title="type mismatch: 317 (33.0%)"></span><span style="width:3.438%;background:#e16f24" title="name used as a tactic: 33 (3.4%)"></span><span style="width:9.896%;background:#bf3989" title="unknown name: 95 (9.9%)"></span><span style="width:8.333%;background:#a475f9" title="wrong shape: 80 (8.3%)"></span><span style="width:3.646%;background:#8c959f" title="other: 35 (3.6%)"></span></div></div>
+ <div class="lbl">Statement</div><pre class="stmt">theorem strictMono_valueGroupOrderIso₀_symm {x₀ : Type u_2}
+  [LinearOrderedCommGroupWithZero x₀] {x₁ : Type u_3} [Ring x₁] (x₂ : Valuation x₁ x₀) :
+  StrictMono ⇑(OrderMonoidIso.symm (WithVal.valueGroupOrderIso₀ x₂))</pre>
+ <div class="lbl">Gold proof (verifier: accepted)</div><pre class="gold">:=
+  WithZero.map&#x27;_strictMono (WithVal.strictMono_valueGroupEquiv_symm x₂)</pre>
+ <div class='lbl'>Model proofs Lean accepted (most frequent)</div><div class="att ok"><div class="meta">1× accepted · <span class="b g">= gold</span> · top100.seed2</div><pre>:=
+  WithZero.map&#x27;_strictMono (WithVal.strictMono_valueGroupEquiv_symm x₂)</pre></div>
+ <div class="lbl">Most frequent rejected attempts</div><div class="att bad"><div class="meta"><span class="b" style="background:#8250df">decode error</span> 40× · <span class="err">DecodeError: id 262 at 3 fills a hole but is not a name</span></div></div><div class="att bad"><div class="meta"><span class="b" style="background:#d4a72c">type mismatch</span> 19× · <span class="err">elab_error: Application type mismatch: The argument
+  WithZero.map&#x27;_strictMono
+has type
+  StrictMono ⇑?m.14 → StrictMono ⇑(WithZero.map&#x27; ?m.14)
+but is expected to have type
+  StrictMono ⇑↑(valueGroupEquiv x₂).sym</span></div><pre>:=
+  WithZero.map&#x27;_strictMono WithZero.map&#x27;_strictMono</pre></div><div class="att bad"><div class="meta"><span class="b" style="background:#cf222e">parse error</span> 12× · <span class="err">elab_error: unexpected token &#x27;#eval&#x27;; expected &#x27;)&#x27;, &#x27;↑&#x27;, &#x27;↥&#x27;, &#x27;⇑&#x27; or term</span></div><pre>:=
+  WithZero.map&#x27;_strictMono (</pre></div>
+ <details><summary>BASE (73 premises; bold = cited by the gold proof)</summary><p class="base">One, Rat, MonoidHomClass, Submodule, Set.Finite.toFinset, Iff, WithVal.valueGroupEquiv, MulOneClass, <b>WithZero.map&#x27;</b>, Valuation, <b>Eq</b>, Cardinal, IsSemisimpleModule, MonoidWithZeroHom.ofClass, LinearOrder, Field, WithVal.valueGroupOrderIso₀, Fintype, Int.cast, MonoidHom, Nat, OrderMonoidIso, Set.toFinite_toFinset, Finset, <b>Zero</b>, Or, Ordinal.nat_le_card, MulEquiv, PartialOrder, <b>WithZero.map&#x27;_strictMono</b>, map_pow, Module, NeZero, Int, Units, StrictMono, MonoidWithZeroHom.ValueGroup₀, DivisionRing, MonoidWithZeroHom, Subgroup, Ordinal.card, CauSeq.const_lt, CauSeq.const, Set, Set.Elem, <b>WithVal</b>, zero_lt_one, IsStrictOrderedRing, Nat.cast, Ring, FunLike, Set.toFinite, Ordinal, CauSeq, Eq.trans, IsIsotypic, AddCommGroup, Submodule.IsFullyInvariant, LinearOrderedCommGroupWithZero, abs, Rat.cast_intCast, ZeroLEOneClass, MulEquiv.symm, Monoid, isIsotypic_iff_isFullyInvariant_imp_bot_or_top, MonoidWithZeroHom.valueGroup, Preorder, <b>WithVal.strictMono_valueGroupEquiv_symm</b>, Subtype, Rat.cast, Set.toFinset, OrderMonoidIso.symm, <b>WithZero</b></p></details>
+</section>
+<section class="card success" id="s9">
+ <header><span class="tag success">SUCCESS 9</span>
+  <h3>CategoryTheory.Limits.cokernel_not_iso_of_nonzero</h3><div class="sub">Mathlib.CategoryTheory.Limits.Shapes.Kernels · stratum: rare (1 run) ·
+  1 of 960 draws accepted · gold proof 7 words · BASE 43 premises</div></header>
+ <table class="heat"><tr><th>none s1</th><th>none s2</th><th>lean_core s1</th><th>lean_core s2</th><th>top100 s1</th><th>top100 s2</th></tr><tr><td class="h" style="background:rgba(26,127,55,0.16666666666666666)">1</td><td class="h" style="background:rgba(26,127,55,0)">0</td><td class="h" style="background:rgba(26,127,55,0)">0</td><td class="h" style="background:rgba(26,127,55,0)">0</td><td class="h" style="background:rgba(26,127,55,0)">0</td><td class="h" style="background:rgba(26,127,55,0)">0</td></tr></table>
+ <div class="row"><div class="lbl">failure mix over its 960 draws</div><div class="stack" style="width:100%"><span style="width:0.104%;background:#1a7f37" title="accepted: 1 (0.1%)"></span><span style="width:10.625%;background:#8250df" title="decode error: 102 (10.6%)"></span><span style="width:25.312%;background:#cf222e" title="parse error: 243 (25.3%)"></span><span style="width:31.146%;background:#d4a72c" title="type mismatch: 299 (31.1%)"></span><span style="width:8.438%;background:#e16f24" title="name used as a tactic: 81 (8.4%)"></span><span style="width:9.583%;background:#bf3989" title="unknown name: 92 (9.6%)"></span><span style="width:7.500%;background:#0969da" title="unsolved goals: 72 (7.5%)"></span><span style="width:7.292%;background:#8c959f" title="other: 70 (7.3%)"></span></div></div>
+ <div class="lbl">Statement</div><pre class="stmt">theorem cokernel_not_iso_of_nonzero {x₀ : Type u} [CategoryTheory.Category x₀]
+  [CategoryTheory.Limits.HasZeroMorphisms x₀] {x₁ x₂ : x₀} {x₃ : x₁ ⟶ x₂}
+  [CategoryTheory.Limits.HasCokernel x₃] (h₀ : x₃ ≠ 0) :
+  CategoryTheory.IsIso (CategoryTheory.Limits.cokernel.π x₃) → False</pre>
+ <div class="lbl">Gold proof (verifier: accepted)</div><pre class="gold">:= fun _ =&gt;
+  CategoryTheory.Limits.cokernel_not_mono_of_nonzero h₀ inferInstance</pre>
+ <div class='lbl'>Model proofs Lean accepted (most frequent)</div><div class="att ok"><div class="meta">1× accepted · <span class="b n">differs from gold</span> · none.seed1</div><pre>:=
+  fun intro=&gt;
+  CategoryTheory.Limits.cokernel_not_mono_of_nonzero h₀ inferInstance</pre></div>
+ <div class="lbl">Most frequent rejected attempts</div><div class="att bad"><div class="meta"><span class="b" style="background:#8250df">decode error</span> 36× · <span class="err">DecodeError: id 9 at 3 fills a hole but is not a name</span></div></div><div class="att bad"><div class="meta"><span class="b" style="background:#cf222e">parse error</span> 12× · <span class="err">elab_error: unexpected token &#x27;#eval&#x27;; expected term</span></div><pre>:=
+  
+  </pre></div><div class="att bad"><div class="meta"><span class="b" style="background:#d4a72c">type mismatch</span> 6× · <span class="err">elab_error: Type mismatch
+  h₀
+has type
+  x₃ ≠ 0
+but is expected to have type
+  IsIso (cokernel.π x₃) → False</span></div><pre>:=
+  h₀</pre></div>
+ <details><summary>BASE (43 premises; bold = cited by the gold proof)</summary><p class="base">Finsupp.mem_support_iff, Set.univ, AddGroup, nhds, <b>CategoryTheory.Limits.cokernel_not_mono_of_nonzero</b>, NNReal, Nat.cast, Filter.Tendsto.isCompact_insert_range, IncompRel, Not, ENNReal.toNNReal, CategoryTheory.Category, Iff, CategoryTheory.Limits.cokernel.π, Filter.Tendsto, IncompRel.not_lt, <b>inferInstance</b>, Nat.Prime, IsCompact, Finsupp, CategoryTheory.Limits.HasZeroMorphisms, ENNReal, Preorder, CategoryTheory.IsIso, Filter.atTop, emultiplicity, False, Zero, add_sub_cancel_right, Nat.Prime.emultiplicity_choose_prime_pow, CategoryTheory.Limits.HasCokernel, Ne, <b>CategoryTheory.Limits.cokernel</b>, Nat, Eq, TopologicalSpace, Nat.choose, Set, CategoryTheory.Mono, Set.range, Finset, ENat, multiplicity</p></details>
+</section>
+<section class="card success" id="s10">
+ <header><span class="tag success">SUCCESS 10</span>
+  <h3>AlgebraicGeometry.StructureSheaf.const_mul_cancel&#x27;</h3><div class="sub">Mathlib.AlgebraicGeometry.StructureSheaf · stratum: rare (1 run) ·
+  2 of 960 draws accepted · gold proof 5 words · BASE 53 premises</div></header>
+ <table class="heat"><tr><th>none s1</th><th>none s2</th><th>lean_core s1</th><th>lean_core s2</th><th>top100 s1</th><th>top100 s2</th></tr><tr><td class="h" style="background:rgba(26,127,55,0)">0</td><td class="h" style="background:rgba(26,127,55,0)">0</td><td class="h" style="background:rgba(26,127,55,0.18333333333333332)">2</td><td class="h" style="background:rgba(26,127,55,0)">0</td><td class="h" style="background:rgba(26,127,55,0)">0</td><td class="h" style="background:rgba(26,127,55,0)">0</td></tr></table>
+ <div class="row"><div class="lbl">failure mix over its 960 draws</div><div class="stack" style="width:100%"><span style="width:0.208%;background:#1a7f37" title="accepted: 2 (0.2%)"></span><span style="width:37.500%;background:#8250df" title="decode error: 360 (37.5%)"></span><span style="width:14.479%;background:#cf222e" title="parse error: 139 (14.5%)"></span><span style="width:11.458%;background:#d4a72c" title="type mismatch: 110 (11.5%)"></span><span style="width:12.188%;background:#e16f24" title="name used as a tactic: 117 (12.2%)"></span><span style="width:19.792%;background:#bf3989" title="unknown name: 190 (19.8%)"></span><span style="width:0.417%;background:#0969da" title="unsolved goals: 4 (0.4%)"></span><span style="width:2.604%;background:#54aeff" title="tactic failed: 25 (2.6%)"></span><span style="width:0.104%;background:#a475f9" title="wrong shape: 1 (0.1%)"></span><span style="width:1.250%;background:#8c959f" title="other: 12 (1.2%)"></span></div></div>
+ <div class="lbl">Statement</div><pre class="stmt">theorem const_mul_cancel&#x27; {x₀ : Type u} [CommRing x₀] (x₁ x₂ x₃ : x₀)
+  (x₄ : TopologicalSpace.Opens ↑(AlgebraicGeometry.PrimeSpectrum.Top x₀))
+  (h₀ : x₄ ≤ PrimeSpectrum.basicOpen x₂) (h₁ : x₄ ≤ PrimeSpectrum.basicOpen x₃) :
+  AlgebraicGeometry.StructureSheaf.const x₂ x₃ x₄ h₁ *
+      AlgebraicGeometry.StructureSheaf.const x₁ x₂ x₄ h₀ =
+    AlgebraicGeometry.StructureSheaf.const x₁ x₃ x₄ h₁</pre>
+ <div class="lbl">Gold proof (verifier: accepted)</div><pre class="gold">:= by
+  rw [mul_comm, AlgebraicGeometry.StructureSheaf.const_mul_cancel]</pre>
+ <div class='lbl'>Model proofs Lean accepted (most frequent)</div><div class="att ok"><div class="meta">1× accepted · <span class="b n">differs from gold</span> · lean_core.seed1</div><pre>:= by
+  simp [mul_comm, AlgebraicGeometry.StructureSheaf.const_mul_cancel, mul_comm]</pre></div><div class="att ok"><div class="meta">1× accepted · <span class="b n">differs from gold</span> · lean_core.seed1</div><pre>:= by
+  rw [mul_comm, AlgebraicGeometry.StructureSheaf.const_mul_cancel _]</pre></div>
+ <div class="lbl">Most frequent rejected attempts</div><div class="att bad"><div class="meta"><span class="b" style="background:#8250df">decode error</span> 106× · <span class="err">DecodeError: id 485 at 3 fills a hole but is not a name</span></div></div><div class="att bad"><div class="meta"><span class="b" style="background:#bf3989">unknown name</span> 1× · <span class="err">elab_error: Unknown identifier `apply`</span></div><pre>:=
+  
+  apply AlgebraicGeometry.StructureSheaf.const_mul_cancel  AlgebraicGeometry.StructureSheaf.const_mul_cancel  _ _</pre></div><div class="att bad"><div class="meta"><span class="b" style="background:#bf3989">unknown name</span> 1× · <span class="err">elab_error: Unknown identifier `Computation.destruct_eq_think`</span></div><pre>:=
+  
+  Computation.destruct_eq_think mul_comm;x₃ x₃ _
+   h₁ </pre></div>
+ <details><summary>BASE (53 premises; bold = cited by the gold proof)</summary><p class="base">Int.ofNat_mul_negSucc, IsClosed.closure_eq, <b>AlgebraicGeometry.StructureSheaf.const</b>, Computation.destruct_eq_think, CommRing, DecidableEq, CategoryTheory.Category, PrimeSpectrum.basicOpen, CategoryTheory.IsPullback.flip, Opposite, AlgebraicGeometry.structureSheafInType, Finset, CovBy, Opens.grothendieckTopology, Computation, AlgebraicGeometry.PrimeSpectrum.Top, isLUB_le_iff, Iff, upperBounds, Nat.succ, Int, PrimeSpectrum, Computation.LiftRel.imp, Nat.cast, <b>mul_comm</b>, CategoryTheory.Functor, CategoryTheory.Presheaf.IsSheaf, Preorder, closure, Nat, Computation.think, TopologicalSpace, IsLUB, TopologicalSpace.Opens, Computation.destruct, CommSemiring, TopologicalSpace.IsTopologicalBasis, Sum, Finset.covBy_iff_card_sdiff_eq_one, CategoryTheory.IsPullback, Int.negSucc, Opposite.op, Set.range, IsClosed, PrimeSpectrum.isTopologicalBasis_basic_opens, Eq, Finset.card, Sum.inr, Computation.LiftRel, <b>AlgebraicGeometry.StructureSheaf.const_mul_cancel</b>, CommMagma, Set, And</p></details>
+</section></div>
+<div><h2 style="color:#cf222e">Failures</h2>
+<section class="card failure" id="f1">
+ <header><span class="tag failure">FAILURE 1</span>
+  <h3>tendsto_pow_atTop_nhds_zero_iff</h3><div class="sub">Mathlib.Analysis.SpecificLimits.Basic · stratum: never solved ·
+  0 of 960 draws accepted · gold proof 120 words · BASE 104 premises</div></header>
+ <table class="heat"><tr><th>none s1</th><th>none s2</th><th>lean_core s1</th><th>lean_core s2</th><th>top100 s1</th><th>top100 s2</th></tr><tr><td class="h" style="background:rgba(26,127,55,0)">0</td><td class="h" style="background:rgba(26,127,55,0)">0</td><td class="h" style="background:rgba(26,127,55,0)">0</td><td class="h" style="background:rgba(26,127,55,0)">0</td><td class="h" style="background:rgba(26,127,55,0)">0</td><td class="h" style="background:rgba(26,127,55,0)">0</td></tr></table>
+ <div class="row"><div class="lbl">failure mix over its 960 draws</div><div class="stack" style="width:100%"><span style="width:44.792%;background:#8250df" title="decode error: 430 (44.8%)"></span><span style="width:32.500%;background:#cf222e" title="parse error: 312 (32.5%)"></span><span style="width:1.146%;background:#d4a72c" title="type mismatch: 11 (1.1%)"></span><span style="width:3.229%;background:#e16f24" title="name used as a tactic: 31 (3.2%)"></span><span style="width:7.292%;background:#bf3989" title="unknown name: 70 (7.3%)"></span><span style="width:2.604%;background:#0969da" title="unsolved goals: 25 (2.6%)"></span><span style="width:0.104%;background:#54aeff" title="tactic failed: 1 (0.1%)"></span><span style="width:1.875%;background:#a475f9" title="wrong shape: 18 (1.9%)"></span><span style="width:6.458%;background:#8c959f" title="other: 62 (6.5%)"></span></div></div>
+ <div class="lbl">Statement</div><pre class="stmt">theorem tendsto_pow_atTop_nhds_zero_iff {x₀ : Type u_4} [Field x₀] [LinearOrder x₀]
+  [IsStrictOrderedRing x₀] [Archimedean x₀] [TopologicalSpace x₀] [OrderTopology x₀] {x₁ : x₀} :
+  Filter.Tendsto (fun (x₂ : ℕ) ↦ x₁ ^ x₂) Filter.atTop (𝓝 0) ↔ |x₁| &lt; 1</pre>
+ <div class="lbl">Gold proof (verifier: accepted)</div><pre class="gold">:= by
+  rw [tendsto_zero_iff_abs_tendsto_zero]
+  refine ⟨fun h₀ ↦ by_contra (fun h₁ ↦ ?_), fun h₀ ↦ ?_⟩
+  · by_cases h₂ : 1 = |x₁|
+    · replace h₀ : Filter.Tendsto (fun x₃ : ℕ ↦ |x₁| ^ x₃) Filter.atTop (𝓝 0) := by simpa only [← abs_pow, h₀]
+      simp only [h₂.symm, _root_.one_pow] at h₀
+      exact _root_.zero_ne_one &lt;| tendsto_nhds_unique h₀ tendsto_const_nhds
+    · apply @not_tendsto_nhds_of_tendsto_atTop x₀ ℕ _ _ _ _ Filter.atTop _ (fun x₃ ↦ |x₁| ^ x₃) _ 0 _
+      · refine (pow_right_strictMono₀ &lt;| _root_.lt_of_le_of_ne (_root_.le_of_not_gt h₁)
+          h₂).monotone.tendsto_atTop_atTop (fun x₄ ↦ ?_)
+        obtain ⟨x₃, h₃⟩ := (pow_unbounded_of_one_lt x₄ (_root_.lt_of_le_of_ne (_root_.le_of_not_gt h₁) h₂))
+        exact ⟨x₃, _root_.le_of_lt h₃⟩
+      · simpa only [← abs_pow]
+  · simpa only [← abs_pow] using! (_root_.tendsto_pow_atTop_nhds_zero_of_lt_one (abs_nonneg x₁)) h₀</pre>
+ 
+ <div class="lbl">Most frequent rejected attempts</div><div class="att bad"><div class="meta"><span class="b" style="background:#8250df">decode error</span> 85× · <span class="err">DecodeError: id 1795 at 5 fills a hole but is not a name</span></div></div><div class="att bad"><div class="meta"><span class="b" style="background:#cf222e">parse error</span> 1× · <span class="err">elab_error: unexpected token &#x27;)&#x27;; expected &#x27;⟩&#x27;</span></div><pre>:= 
+  
+  refine ⟨fun h₀ =&gt; ?_,                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            _root_.tendsto_pow_atTop_nhds_zero_of_lt_one
+  tendsto_nhds_unique                exact tendsto_const_nhds tendsto_const_nhds)</pre></div><div class="att bad"><div class="meta"><span class="b" style="background:#bf3989">unknown name</span> 1× · <span class="err">elab_error: Unknown identifier `h₁`</span></div><pre>:= by
+  rcases h₀ : fun h₀ =&gt;                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 h₁
+    tendsto_const_nhds h₀</pre></div>
+ <details><summary>BASE (104 premises; bold = cited by the gold proof)</summary><p class="base"><b>Filter</b>, Iff, SeminormedAddGroup, <b>Filter.Tendsto</b>, IsNilpotent.smul, <b>tendsto_pow_atTop_nhds_zero_of_lt_one</b>, Finset.univ, <b>not_tendsto_nhds_of_tendsto_atTop</b>, Filter.NeBot, Monotone.tendsto_atTop_atTop, Set.iUnion, Add, Group, PosMulStrictMono, Nat.prod_divisorsAntidiagonal, Nat, Nat.divisorsAntidiagonal, StrictMono.monotone, MeasureTheory.NullMeasurableSet._auto_1, <b>abs_pow</b>, IsOrderedRing, Subgroup, MonoidHomClass, <b>zero_ne_one</b>, <b>nhds</b>, Exists, <b>le_of_lt</b>, False, Finite, Nat.divisors, <b>pow_right_strictMono₀</b>, Subgroup.comap, <b>abs_nonneg</b>, ENat.card_lt_top, Subgroup.mem_comap, DirectedOn.exists_mem_subset_of_finset_subset_biUnion, <b>abs</b>, <b>one_pow</b>, Field, ClosedIciTopology, IsOrderedAddMonoid, IsStrictOrderedRing, One, <b>le_of_not_gt</b>, <b>lt_of_le_of_ne</b>, Set.Ioc, PartialOrder, ContinuousOn, Set.uIoc_of_le, ContDiffOn, Eq.symm, <b>Filter.atTop</b>, Set.uIoc, <b>tendsto_nhds_unique</b>, contDiffOn_zero, WellFounded, StrictMono, ExistsAddOfLE, SubNegMonoid, DirectedOn, <b>by_contra</b>, MulActionWithZero, MeasureTheory.NullMeasurableSet, Fintype, Eq, IsEmpty, LinearMap.BilinForm.isCompl_orthogonal_of_restrict_nondegenerate, Subgroup.exists_isComplement_right, sub_eq_add_neg, abs_le_iff_mul_self_le, Semifield, Archimedean, Preorder, IsNilpotent, Finset, ENat.card, Monoid, <b>tendsto_const_nhds</b>, Subgroup.IsComplement, Ring, Monotone, LinearOrder, <b>pow_unbounded_of_one_lt</b>, ZeroLEOneClass, le_add_self, Ne, CanonicallyOrderedAdd, OrderTopology, map_inv, Cardinal.lift, DivisionMonoid, AddLeftMono, T2Space, <b>tendsto_zero_iff_abs_tendsto_zero</b>, AddRightMono, NoTopOrder, LinearMap.BilinForm.restrict, Cardinal.lift_mk_le_lift_mk_of_surjective, Finset.inv_smul_mem_iff, min_eq_right, wellFounded_iff_isEmpty_descending_chain, MulAction, TopologicalSpace, abs_norm</p></details>
+</section>
+<section class="card failure" id="f2">
+ <header><span class="tag failure">FAILURE 2</span>
+  <h3>Multiset.stronglyMeasurable_fun_prod</h3><div class="sub">Mathlib.MeasureTheory.Function.StronglyMeasurable.Basic · stratum: never solved ·
+  0 of 960 draws accepted · gold proof 9 words · BASE 70 premises</div></header>
+ <table class="heat"><tr><th>none s1</th><th>none s2</th><th>lean_core s1</th><th>lean_core s2</th><th>top100 s1</th><th>top100 s2</th></tr><tr><td class="h" style="background:rgba(26,127,55,0)">0</td><td class="h" style="background:rgba(26,127,55,0)">0</td><td class="h" style="background:rgba(26,127,55,0)">0</td><td class="h" style="background:rgba(26,127,55,0)">0</td><td class="h" style="background:rgba(26,127,55,0)">0</td><td class="h" style="background:rgba(26,127,55,0)">0</td></tr></table>
+ <div class="row"><div class="lbl">failure mix over its 960 draws</div><div class="stack" style="width:100%"><span style="width:31.771%;background:#8250df" title="decode error: 305 (31.8%)"></span><span style="width:22.292%;background:#cf222e" title="parse error: 214 (22.3%)"></span><span style="width:3.854%;background:#d4a72c" title="type mismatch: 37 (3.9%)"></span><span style="width:10.104%;background:#e16f24" title="name used as a tactic: 97 (10.1%)"></span><span style="width:3.854%;background:#bf3989" title="unknown name: 37 (3.9%)"></span><span style="width:2.396%;background:#0969da" title="unsolved goals: 23 (2.4%)"></span><span style="width:24.271%;background:#54aeff" title="tactic failed: 233 (24.3%)"></span><span style="width:0.208%;background:#a475f9" title="wrong shape: 2 (0.2%)"></span><span style="width:1.250%;background:#8c959f" title="other: 12 (1.2%)"></span></div></div>
+ <div class="lbl">Statement</div><pre class="stmt">theorem stronglyMeasurable_fun_prod {x₀ : Type u_1} {x₁ : Type u_5} [CommMonoid x₁]
+  [TopologicalSpace x₁] [ContinuousMul x₁] {x₂ : MeasurableSpace x₀} (x₃ : Multiset (x₀ → x₁))
+  (h₀ : ∀ x₄ ∈ x₃, MeasureTheory.StronglyMeasurable x₄) :
+  MeasureTheory.StronglyMeasurable fun (x₅ : x₀) ↦
+    Multiset.prod (Multiset.map (fun (x₆ : x₀ → x₁) ↦ x₆ x₅) x₃)</pre>
+ <div class="lbl">Gold proof (verifier: accepted)</div><pre class="gold">:= by
+  simpa only [← Pi.multiset_prod_apply] using x₃.stronglyMeasurable_prod h₀</pre>
+ 
+ <div class="lbl">Most frequent rejected attempts</div><div class="att bad"><div class="meta"><span class="b" style="background:#8250df">decode error</span> 72× · <span class="err">DecodeError: id 1945 at 8 fills a hole but is not a name</span></div></div><div class="att bad"><div class="meta"><span class="b" style="background:#54aeff">tactic failed</span> 1× · <span class="err">elab_error: Tactic `assumption` failed
+
+x₀ : Type u_1
+x₁ : Type u_5
+inst✝² : CommMonoid x₁
+inst✝¹ : TopologicalSpace x₁
+inst✝ : ContinuousMul x₁
+x₂ : MeasurableSpace x₀
+x₃ : Multiset (x₀ → x₁)
+h₀ : ∀ x₄ ∈ x₃, Str</span></div><pre>:= by
+  simpa only with[  Pi.multiset_prod_apply, x₃.univ.stronglyMeasurable_prod using using   .h₀]</pre></div><div class="att bad"><div class="meta"><span class="b" style="background:#54aeff">tactic failed</span> 1× · <span class="err">elab_error: Tactic `assumption` failed
+
+x₀ : Type u_1
+x₁ : Type u_5
+inst✝² : CommMonoid x₁
+inst✝¹ : TopologicalSpace x₁
+inst✝ : ContinuousMul x₁
+x₂ : MeasurableSpace x₀
+x₃ : Multiset (x₀ → x₁)
+h₀ : ∀ x₄ ∈ x₃, Str</span></div><pre>:= by
+  simpa only with← Pi.multiset_prod_apply using
+    using x₃..Multiset.stronglyMeasurable_prod.stronglyMeasurable_prod h₀</pre></div>
+ <details><summary>BASE (70 premises; bold = cited by the gold proof)</summary><p class="base">ContinuousMul, Finset.univ, CommRing, RingHom, NNReal.toReal, AddMonoidWithOne, Finset.sum, AddLeftMono, NNReal.smul_def, LinearMap, Affine.Simplex.touchpointWeights, Finset, Multiset.stronglyMeasurable_prod, NormedAddTorsor, Iff, PowerSeries.coeff, <b>Pi.multiset_prod_apply</b>, LinearMap.BilinForm, InnerProductSpace, Multiset, CommMonoid, Affine.Simplex, forall_exists_index, PowerSeries.order, Multiset.prod, AffineMap, MeasureTheory.StronglyMeasurable, Eq, Nat.cast_le, PowerSeries, RingHom.id, Fin, PowerSeries.IsWeierstrassDivisorAt.seq, Finset.affineCombination, NeZero, PartialOrder, sdiff_sup, CharZero, NNReal, GE.ge, Real, Subtype, GeneralizedBooleanAlgebra, Exists, Algebra.traceForm, PowerSeries.IsWeierstrassDivisorAt, NormedAddCommGroup, Nat, TopologicalSpace, PowerSeries.IsWeierstrassDivisorAt.coeff_seq_mem, MeasurableSpace, Algebra, LinearMap.mk₂._proof_1, Affine.Simplex.touchpoint, Ideal, MetricSpace, Algebra.traceMatrix, Unit, Affine.Simplex.affineCombination_eq_touchpoint_iff, Subtype.forall, ZeroLEOneClass, Ideal.Quotient.mk, Multiset.map, ENat.toNat, Nat.cast, SMul, Algebra.traceMatrix_apply, Subtype.mk, Exists.intro, PowerSeries.map</p></details>
+</section>
+<section class="card failure" id="f3">
+ <header><span class="tag failure">FAILURE 3</span>
+  <h3>IsFiniteLength.of_injective</h3><div class="sub">Mathlib.RingTheory.FiniteLength · stratum: never solved ·
+  0 of 960 draws accepted · gold proof 16 words · BASE 64 premises</div></header>
+ <table class="heat"><tr><th>none s1</th><th>none s2</th><th>lean_core s1</th><th>lean_core s2</th><th>top100 s1</th><th>top100 s2</th></tr><tr><td class="h" style="background:rgba(26,127,55,0)">0</td><td class="h" style="background:rgba(26,127,55,0)">0</td><td class="h" style="background:rgba(26,127,55,0)">0</td><td class="h" style="background:rgba(26,127,55,0)">0</td><td class="h" style="background:rgba(26,127,55,0)">0</td><td class="h" style="background:rgba(26,127,55,0)">0</td></tr></table>
+ <div class="row"><div class="lbl">failure mix over its 960 draws</div><div class="stack" style="width:100%"><span style="width:38.646%;background:#8250df" title="decode error: 371 (38.6%)"></span><span style="width:29.792%;background:#cf222e" title="parse error: 286 (29.8%)"></span><span style="width:4.271%;background:#d4a72c" title="type mismatch: 41 (4.3%)"></span><span style="width:7.188%;background:#e16f24" title="name used as a tactic: 69 (7.2%)"></span><span style="width:2.604%;background:#bf3989" title="unknown name: 25 (2.6%)"></span><span style="width:10.208%;background:#0969da" title="unsolved goals: 98 (10.2%)"></span><span style="width:4.167%;background:#54aeff" title="tactic failed: 40 (4.2%)"></span><span style="width:0.417%;background:#a475f9" title="wrong shape: 4 (0.4%)"></span><span style="width:2.708%;background:#8c959f" title="other: 26 (2.7%)"></span></div></div>
+ <div class="lbl">Statement</div><pre class="stmt">theorem of_injective {x₀ : Type u_1} [Ring x₀] {x₁ : Type u_2}
+  {x₂ : Type u_3} [AddCommGroup x₁] [Module x₀ x₁] [AddCommGroup x₂] [Module x₀ x₂]
+  {x₃ : x₁ →ₗ[x₀] x₂} (h₀ : IsFiniteLength x₀ x₂) (h₁ : Function.Injective ⇑x₃) :
+  IsFiniteLength x₀ x₁</pre>
+ <div class="lbl">Gold proof (verifier: accepted)</div><pre class="gold">:= by
+  rw [isFiniteLength_iff_isNoetherian_isArtinian] at h₀ ⊢
+  cases h₀
+  exact ⟨isNoetherian_of_injective x₃ h₁, isArtinian_of_injective x₃ h₁⟩</pre>
+ 
+ <div class="lbl">Most frequent rejected attempts</div><div class="att bad"><div class="meta"><span class="b" style="background:#8250df">decode error</span> 89× · <span class="err">DecodeError: id 435 at 7 fills a hole but is not a name</span></div></div><div class="att bad"><div class="meta"><span class="b" style="background:#cf222e">parse error</span> 1× · <span class="err">elab_error: unexpected token &#x27;at&#x27;; expected &#x27;]&#x27;</span></div><pre>:= by
+  rw [isFiniteLength_iff_isNoetherian_isArtinian isFiniteLength_iff_isNoetherian_isArtinian at exact ⟨h₀, isNoetherian_of_injective x₃
+  have .x₄]R    h₁ ⟩ 
+   h₁ x₄</pre></div><div class="att bad"><div class="meta"><span class="b" style="background:#0969da">unsolved goals</span> 1× · <span class="err">elab_error: unsolved goals
+x₀ : Type u_1
+inst✝⁴ : Ring x₀
+x₁ : Type u_2
+x₂ : Type u_3
+inst✝³ : AddCommGroup x₁
+inst✝² : Module x₀ x₁
+inst✝¹ : AddCommGroup x₂
+inst✝ : Module x₀ x₂
+x₃ : x₁ →ₗ[x₀] x₂
+h₀ : IsFiniteLe</span></div><pre>:= by
+  rw [isFiniteLength_iff_isNoetherian_isArtinian] isFiniteLength_iff_isNoetherian_isArtinian] 
+                                                                 
+  ⟨
+  · ⟨isArtinian_of_injective x₃ h₀, 
+  have :=isNoetherian_of_injective          </pre></div>
+ <details><summary>BASE (64 premises; bold = cited by the gold proof)</summary><p class="base"><b>isNoetherian_of_injective</b>, Finset.disjSum_subset, <b>isArtinian_of_injective</b>, RootPairing.posRootForm_eq, RingHomInvPair, Ne, IsFiniteLength, IsScalarTower, LinearMap, <b>isFiniteLength_iff_isNoetherian_isArtinian</b>, AddCommMonoid, Ring, RingHom.id, RootPairing.RootFormIn, IsArtinian, Algebra, Sum, Finset.disjSum, Eq, LinearOrder, Finset.univ, LinearMap.BilinForm, Set.iInter, And, CompleteLattice, Sum.inr, IsStrictOrderedRing, Finset.toLeft, CommRing, Set.iInter₂_subset, Int, StrictMono.le_apply, RootPairing.IsValuedIn, Fintype, iInf, RingHom, Set.univ, FaithfulSMul, Preorder, le_trans, Submodule.span, Finset, AddCommGroup, Set, Subtype, Function.Injective, Fintype.sum_sum_type, Submodule, RootPairing, RootPairing.RootPositiveForm.posForm, StrictMono, Iff, Finset.toRight, Set.range, Finset.sum, Function.Embedding, WellFoundedLT, Sum.inl, RootPairing.posRootForm, Module, Int.ne_of_gt, Semiring, iInf_univ, IsNoetherian</p></details>
+</section>
+<section class="card failure" id="f4">
+ <header><span class="tag failure">FAILURE 4</span>
+  <h3>setOfPred_liouville_eq_irrational_inter_iInter_iUnion</h3><div class="sub">Mathlib.NumberTheory.Transcendental.Liouville.Residual · stratum: never solved ·
+  0 of 960 draws accepted · gold proof 64 words · BASE 92 premises</div></header>
+ <table class="heat"><tr><th>none s1</th><th>none s2</th><th>lean_core s1</th><th>lean_core s2</th><th>top100 s1</th><th>top100 s2</th></tr><tr><td class="h" style="background:rgba(26,127,55,0)">0</td><td class="h" style="background:rgba(26,127,55,0)">0</td><td class="h" style="background:rgba(26,127,55,0)">0</td><td class="h" style="background:rgba(26,127,55,0)">0</td><td class="h" style="background:rgba(26,127,55,0)">0</td><td class="h" style="background:rgba(26,127,55,0)">0</td></tr></table>
+ <div class="row"><div class="lbl">failure mix over its 960 draws</div><div class="stack" style="width:100%"><span style="width:47.812%;background:#8250df" title="decode error: 459 (47.8%)"></span><span style="width:25.938%;background:#cf222e" title="parse error: 249 (25.9%)"></span><span style="width:7.708%;background:#d4a72c" title="type mismatch: 74 (7.7%)"></span><span style="width:3.542%;background:#e16f24" title="name used as a tactic: 34 (3.5%)"></span><span style="width:2.500%;background:#bf3989" title="unknown name: 24 (2.5%)"></span><span style="width:2.083%;background:#0969da" title="unsolved goals: 20 (2.1%)"></span><span style="width:5.729%;background:#54aeff" title="tactic failed: 55 (5.7%)"></span><span style="width:4.688%;background:#8c959f" title="other: 45 (4.7%)"></span></div></div>
+ <div class="lbl">Statement</div><pre class="stmt">theorem setOfPred_liouville_eq_irrational_inter_iInter_iUnion :
+  {x₀ : ℝ | Liouville x₀} =
+    {x₁ : ℝ | Irrational x₁} ∩
+      ⋂ (x₂ : ℕ), ⋃ (x₃ : ℤ), ⋃ (x₄ : ℤ), ⋃ (_ : 1 &lt; x₄), Metric.ball (↑x₃ / ↑x₄) (1 / ↑x₄ ^ x₂)</pre>
+ <div class="lbl">Gold proof (verifier: accepted)</div><pre class="gold">:= by
+  refine Set.Subset.antisymm ?_ ?_
+  · refine Set.subset_inter (fun x₅ h₁ =&gt; h₁.irrational) ?_
+    rw [setOfPred_liouville_eq_iInter_iUnion]
+    exact Set.iInter_mono fun x₆ =&gt; Set.iUnion₂_mono fun x₇ x₈ =&gt; Set.iUnion_mono fun h₂ =&gt; Set.sdiff_subset
+  · simp only [Set.inter_iInter, Set.inter_iUnion, setOfPred_liouville_eq_iInter_iUnion]
+    refine Set.iInter_mono fun x₆ =&gt; Set.iUnion₂_mono fun x₇ x₈ =&gt; Set.iUnion_mono fun h₃ =&gt; ?_
+    rw [Set.inter_comm]
+    exact Set.sdiff_subset_sdiff Set.Subset.rfl (Set.singleton_subset_iff.mpr ⟨x₇ / x₈, by norm_cast⟩)</pre>
+ 
+ <div class="lbl">Most frequent rejected attempts</div><div class="att bad"><div class="meta"><span class="b" style="background:#8250df">decode error</span> 74× · <span class="err">DecodeError: id 13 at 5 fills a hole but is not a name</span></div></div><div class="att bad"><div class="meta"><span class="b" style="background:#cf222e">parse error</span> 1× · <span class="err">elab_error: unexpected identifier; expected &#x27;[&#x27;</span></div><pre>:= by
+  rw Set.Subset.antisymm ← Set.inter_iUnion, setOfPred_liouville_eq_iInter_iUnion]
+                                                                                                                           
+  refine Set.iUnion₂_mono fun x₆ h₁ ↦ ?_
+  refine (Set.iInter_mono fun ↦ Set.sdiff_subset_sdiff (Set.singleton_subset_iff.mpr ?_
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                   apply                  
+  
+   </pre></div><div class="att bad"><div class="meta"><span class="b" style="background:#54aeff">tactic failed</span> 1× · <span class="err">elab_error: Tactic `rewrite` failed: Did not find an occurrence of the pattern
+  ⋂ n, ⋃ a, ⋃ b, ⋃ (_ : 1 &lt; b), ball (↑a / ↑b) (1 / ↑b ^ n) \ {↑a / ↑b}
+in the target expression
+  {x₀ | Liouville x₀} = {x₁ | Irrati</span></div><pre>:= by
+  rw [← setOfPred_liouville_eq_iInter_iUnion, Set.inter_comm]Set.inter_iUnion                                                                                                         refine    refine                                                                                                                                                                                                                                                                                                                                                                                                   using Set.Subset.rfl Set.Subset.rfl</pre></div>
+ <details><summary>BASE (92 premises; bold = cited by the gold proof)</summary><p class="base">Algebra, Subtype, Graph.Inc, Eq.ge, <b>Set.singleton_subset_iff</b>, Eq, sigma_mk_injective, Part.bind, <b>Set.Subset.rfl</b>, Cardinal.lift, Function.updateFinset, DivisionCommMonoid, Prod, Nat.cast, div_mul_eq_mul_div, Nonempty, WithBot.map_coe, ENNReal, Int.natCast_dvd_natCast, FaithfulSMul, Sigma.mk, List.length, Filter, edist_mem_uniformity, RingHom, Finset, Finset.sigma_preimage_mk, WithBot, DecidableEq, Ring.DirectLimit.of, Nat, <b>Set.subset_inter</b>, Finset.filter, measurable_updateFinset, <b>Set.sdiff_subset_sdiff</b>, And.left, WithBot.map, uniformity, And, IsDirectedOrder, Function.Injective, List.reverse_nil, Ring.DirectLimit.exists_of, Liouville.irrational, Graph.IsLink.inc_left, Iff, Exists, <b>Set.iInter</b>, <b>Set.iUnion_mono</b>, Part.bind_eq_bind, Measurable, List.nil, Int.cast, Finset.sigma, <b>Set</b>, Metric.ball, Cardinal, Sigma, <b>Int</b>, List.length_range, Part, <b>Set.sdiff_subset</b>, Cardinal.lift_id&#x27;, <b>setOfPred_liouville_eq_iInter_iUnion</b>, CommSemiring, Irrational, List.range, List.reverse, <b>Set.iUnion</b>, MeasurableSpace, <b>Set.inter_comm</b>, Set.ofPred, Preorder, Semiring, CommRing, FaithfulSMul.algebraMap_injective, Liouville, WithBot.some, <b>Set.Subset.antisymm</b>, Real, <b>Set.iUnion₂_mono</b>, <b>Set.inter_iUnion</b>, Function.Injective.injOn, Iff.mpr, PseudoEMetricSpace, Ring.DirectLimit, Graph, List, <b>Set.iInter_mono</b>, Finset.preimage, <b>Set.inter_iInter</b>, Set.preimage</p></details>
+</section>
+<section class="card failure" id="f5">
+ <header><span class="tag failure">FAILURE 5</span>
+  <h3>exists_signed_sum</h3><div class="sub">Mathlib.Data.Sign.Basic · stratum: never solved ·
+  0 of 960 draws accepted · gold proof 56 words · BASE 60 premises</div></header>
+ <table class="heat"><tr><th>none s1</th><th>none s2</th><th>lean_core s1</th><th>lean_core s2</th><th>top100 s1</th><th>top100 s2</th></tr><tr><td class="h" style="background:rgba(26,127,55,0)">0</td><td class="h" style="background:rgba(26,127,55,0)">0</td><td class="h" style="background:rgba(26,127,55,0)">0</td><td class="h" style="background:rgba(26,127,55,0)">0</td><td class="h" style="background:rgba(26,127,55,0)">0</td><td class="h" style="background:rgba(26,127,55,0)">0</td></tr></table>
+ <div class="row"><div class="lbl">failure mix over its 960 draws</div><div class="stack" style="width:100%"><span style="width:52.500%;background:#8250df" title="decode error: 504 (52.5%)"></span><span style="width:18.958%;background:#cf222e" title="parse error: 182 (19.0%)"></span><span style="width:11.146%;background:#d4a72c" title="type mismatch: 107 (11.1%)"></span><span style="width:4.375%;background:#e16f24" title="name used as a tactic: 42 (4.4%)"></span><span style="width:1.146%;background:#bf3989" title="unknown name: 11 (1.1%)"></span><span style="width:0.417%;background:#0969da" title="unsolved goals: 4 (0.4%)"></span><span style="width:4.792%;background:#54aeff" title="tactic failed: 46 (4.8%)"></span><span style="width:0.104%;background:#a475f9" title="wrong shape: 1 (0.1%)"></span><span style="width:6.562%;background:#8c959f" title="other: 63 (6.6%)"></span></div></div>
+ <div class="lbl">Statement</div><pre class="stmt">theorem exists_signed_sum {x₀ : Type u} [DecidableEq x₀] (x₁ : Finset x₀) (x₂ : x₀ → ℤ) :
+  ∃ (x₃ : Type u) (x₄ : Fintype x₃) (x₅ : x₃ → SignType) (x₆ : x₃ → x₀),
+    (∀ (x₇ : x₃), x₆ x₇ ∈ x₁) ∧
+      Fintype.card x₃ = ∑ x₈ ∈ x₁, Int.natAbs (x₂ x₈) ∧
+        ∀ x₉ ∈ x₁, (∑ x₁₀ : x₃, if x₆ x₁₀ = x₉ then ↑(x₅ x₁₀) else 0) = x₂ x₉</pre>
+ <div class="lbl">Gold proof (verifier: accepted)</div><pre class="gold">:=
+  let ⟨x₁₁, x₁₂, x₁₃, x₁₄, h₀, h₁, h₂⟩ := exists_signed_sum_aux x₁ x₂
+  ⟨x₁₂, inferInstance, fun x₁₅ =&gt; x₁₃ x₁₅, fun x₁₅ =&gt; x₁₄ x₁₅, fun x₁₅ =&gt; h₀ x₁₅, by simp [h₁], fun x₁₆ h₃ =&gt;
+    (Finset.sum_attach x₁₂ fun x₁₅ ↦ ite (x₁₄ x₁₅ = x₁₆) (x₁₃ x₁₅ : ℤ) 0).trans &lt;| h₂ _ h₃⟩</pre>
+ 
+ <div class="lbl">Most frequent rejected attempts</div><div class="att bad"><div class="meta"><span class="b" style="background:#8250df">decode error</span> 56× · <span class="err">DecodeError: id 2355 at 10 fills a hole but is not a name</span></div></div><div class="att bad"><div class="meta"><span class="b" style="background:#cf222e">parse error</span> 2× · <span class="err">elab_error: unexpected token &#x27;]&#x27;; expected &#x27;[&#x27; or tactic</span></div><pre>:= by
+  obtain ⟨x₁₁, x₁₂, h₀, h₁, h₂⟩ := exists_signed_sum_aux x₁ x₁ x₂
+  refine ⟨x₁₁, x₁₂, h₀, h₁, ?_, ?_⟩ &lt;;&gt;                                                                                                                                                                                                                                                                                                                                                                                                                                                                
+                   
+    ]</pre></div><div class="att bad"><div class="meta"><span class="b" style="background:#8c959f">other</span> 1× · <span class="err">elab_error: `obtain` requires either an expected type or a value.
+usage: `obtain ⟨patt⟩? : type (:= val)?` or `obtain ⟨patt⟩? (: type)? := val`</span></div><pre>:= by
+  obtain ⟨x₁₁, x₁₂, h₀, h₁⟩ ⟩ := exists_signed_sum_aux x₁ x₂
+  
+  refine ⟨x₁₁, x₁₂, h₀, h₁, ?_, ?_⟩
+                                                                                                                                                                                                                                                                                                          
+  ·                                                                                                                                                                                                             
+                               
+   
+  ]</pre></div>
+ <details><summary>BASE (60 premises; bold = cited by the gold proof)</summary><p class="base">AddCommMonoid, MeasureTheory.Integrable, MeasureTheory.integral_add, _private.Mathlib.Data.Sign.Basic.0.exists_signed_sum_aux, ENNReal.toReal, <b>Finset.sum</b>, Fintype, ENNReal.trichotomy, CategoryTheory.Limits.HasEqualizer, Subtype, Ne, CategoryTheory.IsIso, CategoryTheory.Limits.equalizer, Semiring, Matrix, Matrix.col, CommMonoid, Finset.card, MeasureTheory.Measure, isRelPrime_comm, Real, <b>Finset.sum_attach</b>, Fintype.card, SignType, Set, Function.Injective, Set.univ, SignType.cast, Int.natAbs, NNReal, <b>Finset</b>, Polynomial, Finset.attach, DecidableEq, ENNReal, AddMonoidAlgebra, CategoryTheory.Limits.equalizer.ι, IsRelPrime, And, CategoryTheory.Limits.equalizer.ι_of_eq, Similar, Or, similar_iff_exists_nndist_eq, PseudoMetricSpace, Exists, CategoryTheory.Category, Finset.univ, Polynomial.toFinsupp_injective, <b>inferInstance</b>, Eq, MeasurableSpace, Decidable, Eq.trans, Int, MeasureTheory.integral, NormedAddCommGroup, <b>ite</b>, Iff, NormedSpace, Nat</p></details>
+</section>
+<section class="card failure" id="f6">
+ <header><span class="tag failure">FAILURE 6</span>
+  <h3>Subgroup.FG.biSup_finset</h3><div class="sub">Mathlib.GroupTheory.Finiteness · stratum: never solved ·
+  0 of 960 draws accepted · gold proof 10 words · BASE 39 premises</div></header>
+ <table class="heat"><tr><th>none s1</th><th>none s2</th><th>lean_core s1</th><th>lean_core s2</th><th>top100 s1</th><th>top100 s2</th></tr><tr><td class="h" style="background:rgba(26,127,55,0)">0</td><td class="h" style="background:rgba(26,127,55,0)">0</td><td class="h" style="background:rgba(26,127,55,0)">0</td><td class="h" style="background:rgba(26,127,55,0)">0</td><td class="h" style="background:rgba(26,127,55,0)">0</td><td class="h" style="background:rgba(26,127,55,0)">0</td></tr></table>
+ <div class="row"><div class="lbl">failure mix over its 960 draws</div><div class="stack" style="width:100%"><span style="width:21.562%;background:#8250df" title="decode error: 207 (21.6%)"></span><span style="width:39.271%;background:#cf222e" title="parse error: 377 (39.3%)"></span><span style="width:5.312%;background:#d4a72c" title="type mismatch: 51 (5.3%)"></span><span style="width:9.062%;background:#e16f24" title="name used as a tactic: 87 (9.1%)"></span><span style="width:2.292%;background:#bf3989" title="unknown name: 22 (2.3%)"></span><span style="width:5.000%;background:#0969da" title="unsolved goals: 48 (5.0%)"></span><span style="width:15.312%;background:#54aeff" title="tactic failed: 147 (15.3%)"></span><span style="width:0.208%;background:#a475f9" title="wrong shape: 2 (0.2%)"></span><span style="width:1.979%;background:#8c959f" title="other: 19 (2.0%)"></span></div></div>
+ <div class="lbl">Statement</div><pre class="stmt">theorem biSup_finset {x₀ : Type u_3} [Group x₀] {x₁ : Type u_5} (x₂ : Finset x₁)
+  (x₃ : x₁ → Subgroup x₀) (h₀ : ∀ x₄ ∈ x₂, Subgroup.FG (x₃ x₄)) : Subgroup.FG (⨆ x₅ ∈ x₂, x₃ x₅)</pre>
+ <div class="lbl">Gold proof (verifier: accepted)</div><pre class="gold">:= by
+  simpa only [Finset.sup_eq_iSup] using Subgroup.FG.finset_sup x₂ x₃ h₀</pre>
+ 
+ <div class="lbl">Most frequent rejected attempts</div><div class="att bad"><div class="meta"><span class="b" style="background:#8250df">decode error</span> 41× · <span class="err">DecodeError: id 13 at 8 fills a hole but is not a name</span></div></div><div class="att bad"><div class="meta"><span class="b" style="background:#e16f24">name used as a tactic</span> 1× · <span class="err">elab_error: unknown tactic</span></div><pre>:= by
+  x₂ only[Finset.sup_eq_iSup  Finset.sup_eq_iSup exact
+  Subgroup.FG.finset_sup x₃ x₂ x₃ h₀</pre></div><div class="att bad"><div class="meta"><span class="b" style="background:#e16f24">name used as a tactic</span> 1× · <span class="err">elab_error: unknown tactic</span></div><pre>:= by
+  x₂ [Finset.sup_eq_iSup  Finset.sup_eq_iSup exact Subgroup.FG.finset_sup x₃ h₀ h₀]</pre></div>
+ <details><summary>BASE (39 premises; bold = cited by the gold proof)</summary><p class="base">ContDiff, <b>Finset</b>, NormedAddCommGroup, <b>iSup</b>, Iff, ENNReal, LT.lt.trans, Preorder, Filter.tendsto_map, Filter.map, <b>Subgroup.FG</b>, NormedSpace, Dvd.dvd.trans, CategoryTheory.Category, ENNReal.ofReal_toReal, ENNReal.ofReal, Not, SchwartzMap.smooth, Group, <b>Finset.sup</b>, Filter, ENat, CategoryTheory.Epi, WithTop.some, SchwartzMap, CompleteLattice, CategoryTheory.cancel_epi, <b>Finset.sup_eq_iSup</b>, Eq, <b>Subgroup</b>, Real, Semigroup, Ne, mul_one, MulOneClass, mt, <b>Subgroup.FG.finset_sup</b>, Filter.Tendsto, ENNReal.toReal</p></details>
+</section>
+<section class="card failure" id="f7">
+ <header><span class="tag failure">FAILURE 7</span>
+  <h3>DirichletCharacter.mem_annihilator_iff_mem_closure</h3><div class="sub">Mathlib.NumberTheory.DirichletCharacter.Basic · stratum: never solved ·
+  0 of 960 draws accepted · gold proof 55 words · BASE 88 premises</div></header>
+ <table class="heat"><tr><th>none s1</th><th>none s2</th><th>lean_core s1</th><th>lean_core s2</th><th>top100 s1</th><th>top100 s2</th></tr><tr><td class="h" style="background:rgba(26,127,55,0)">0</td><td class="h" style="background:rgba(26,127,55,0)">0</td><td class="h" style="background:rgba(26,127,55,0)">0</td><td class="h" style="background:rgba(26,127,55,0)">0</td><td class="h" style="background:rgba(26,127,55,0)">0</td><td class="h" style="background:rgba(26,127,55,0)">0</td></tr></table>
+ <div class="row"><div class="lbl">failure mix over its 960 draws</div><div class="stack" style="width:100%"><span style="width:42.396%;background:#8250df" title="decode error: 407 (42.4%)"></span><span style="width:27.708%;background:#cf222e" title="parse error: 266 (27.7%)"></span><span style="width:3.646%;background:#d4a72c" title="type mismatch: 35 (3.6%)"></span><span style="width:2.917%;background:#e16f24" title="name used as a tactic: 28 (2.9%)"></span><span style="width:2.083%;background:#bf3989" title="unknown name: 20 (2.1%)"></span><span style="width:5.729%;background:#0969da" title="unsolved goals: 55 (5.7%)"></span><span style="width:14.688%;background:#54aeff" title="tactic failed: 141 (14.7%)"></span><span style="width:0.833%;background:#8c959f" title="other: 8 (0.8%)"></span></div></div>
+ <div class="lbl">Statement</div><pre class="stmt">theorem mem_annihilator_iff_mem_closure {x₀ : Type u_1} [CommMonoidWithZero x₀]
+  {x₁ : ℕ} {x₂ : Set (ZMod x₁)ˣ} {x₃ : DirichletCharacter x₀ x₁} :
+  x₃ ∈ DirichletCharacter.annihilator x₀ x₂ ↔ ∀ x₄ ∈ Submonoid.closure x₂, x₃ ↑x₄ = 1</pre>
+ <div class="lbl">Gold proof (verifier: accepted)</div><pre class="gold">:= by
+  simp only [DirichletCharacter.annihilator, MonoidHom.mem_ker, MulChar.domRestrictHom_apply,
+    MulChar.domRestrict_eq_one_iff]
+  refine ⟨fun h₀ x₅ h₁ ↦ ?_, fun h₂ x₆ ↦ ?_⟩
+  · exact h₀ &lt;| (Submonoid.unitsEquivUnitsType _) &lt;|
+      ⟨x₅, Submonoid.mem_units_of_val_mem_inv_val_mem _ ⟨x₅, h₁, rfl⟩
+        ⟨x₅⁻¹, by simpa [← Subgroup.closure_toSubmonoid_of_finite] using h₁, rfl⟩⟩
+  · obtain ⟨x₇, h₃, h₄⟩ := Submonoid.mem_map.mp x₆.val.prop
+    exact h₄ ▸ h₂ _ h₃</pre>
+ 
+ <div class="lbl">Most frequent rejected attempts</div><div class="att bad"><div class="meta"><span class="b" style="background:#8250df">decode error</span> 120× · <span class="err">DecodeError: id 2355 at 8 fills a hole but is not a name</span></div></div><div class="att bad"><div class="meta"><span class="b" style="background:#54aeff">tactic failed</span> 2× · <span class="err">elab_error: Tactic `rewrite` failed: Did not find an occurrence of the pattern
+  ?m.16 ∈ Submonoid.map ?m.14 ?m.15
+in the target expression
+  x₃ ∈ (domRestrictHom (Submonoid.map (Units.coeHom (ZMod x₁)) (Submonoi</span></div><pre>:= by
+  rw [DirichletCharacter.annihilator, Submonoid.mem_map]
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                MulChar.domRestrict_eq_one_iff</pre></div><div class="att bad"><div class="meta"><span class="b" style="background:#54aeff">tactic failed</span> 1× · <span class="err">elab_error: Tactic `rewrite` failed: Did not find an occurrence of the pattern
+  ?m.11 ∈ Submonoid.map ?m.9 ?m.10
+in the target expression
+  x₃ ∈ annihilator x₀ x₂ ↔ ∀ x₄ ∈ Submonoid.closure x₂, x₃ ↑x₄ = 1
+
+x₀ : </span></div><pre>:= by
+  rw [Submonoid.mem_map, h₀]
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               x₄                
+  </pre></div>
+ <details><summary>BASE (88 premises; bold = cited by the gold proof)</summary><p class="base"><b>Subgroup</b>, LinearMap, ContinuousAlgEquiv.symm, Submodule.isTorsion&#x27;_iff_torsion&#x27;_eq_top, LinearMap.comp_assoc, CommMonoid, <b>MulChar.domRestrictHom_apply</b>, <b>MonoidHom</b>, <b>Eq</b>, Finite, Circle.exp, <b>MulChar.domRestrict_eq_one_iff</b>, And, MulEquiv, Prod, <b>DirichletCharacter.annihilator</b>, <b>Submonoid.unitsEquivUnitsType</b>, Submonoid.closure, Submodule.torsion&#x27;, Function.comp, <b>Equiv</b>, <b>Subgroup.closure</b>, MonoidHom.ker, LinearIndependent, CategoryTheory.Abelian.coimage, SetLike, CategoryTheory.Limits.kernel.ι, CategoryTheory.Limits.HasCokernel, FunLike, CommSemiring, Exists, LinearMap.submoduleMap, Subtype.prop, Real.probChar, IsCancelSMul, <b>Units</b>, Iff.mp, <b>Submonoid.mem_units_of_val_mem_inv_val_mem</b>, linearIndependent_equiv&#x27;, Prod.snd, ContinuousAlgEquiv.symm_symm, <b>MulChar.domRestrict</b>, Algebra, Real.probChar_apply&#x27;, <b>Submonoid.units</b>, RingHomCompTriple, ZMod, CategoryTheory.Abelian.PreservesCoimage.iso, <b>Subgroup.closure_toSubmonoid_of_finite</b>, IsUniformInducing, UniformSpace, LinearMap.comp, And.left, Submodule, Submodule.map, MulOneClass, Nat, Iff, CategoryTheory.Limits.HasKernel, RingHomSurjective, AddChar, Subtype, ContinuousAlgEquiv, AddCommMonoid, SubmonoidClass, <b>rfl</b>, IsUniformEmbedding.isUniformInducing, <b>MulChar</b>, SMulCommClass, Submonoid.map, Units.val, <b>Submonoid</b>, <b>MulChar.domRestrictHom</b>, CommMonoidWithZero, DistribMulAction, Group, <b>MonoidHom.mem_ker</b>, SMul, MonoidHomClass, IsUniformEmbedding, <b>Submonoid.mem_map</b>, <b>Monoid</b>, Circle, Module.IsTorsion&#x27;, <b>DirichletCharacter</b>, Set, OrderDual, IsCancelSMul.left_cancel</p></details>
+</section>
+<section class="card failure" id="f8">
+ <header><span class="tag failure">FAILURE 8</span>
+  <h3>RingOfIntegers.exponent_eq_one_iff</h3><div class="sub">Mathlib.NumberTheory.NumberField.Ideal.KummerDedekind · stratum: never solved ·
+  0 of 960 draws accepted · gold proof 7 words · BASE 54 premises</div></header>
+ <table class="heat"><tr><th>none s1</th><th>none s2</th><th>lean_core s1</th><th>lean_core s2</th><th>top100 s1</th><th>top100 s2</th></tr><tr><td class="h" style="background:rgba(26,127,55,0)">0</td><td class="h" style="background:rgba(26,127,55,0)">0</td><td class="h" style="background:rgba(26,127,55,0)">0</td><td class="h" style="background:rgba(26,127,55,0)">0</td><td class="h" style="background:rgba(26,127,55,0)">0</td><td class="h" style="background:rgba(26,127,55,0)">0</td></tr></table>
+ <div class="row"><div class="lbl">failure mix over its 960 draws</div><div class="stack" style="width:100%"><span style="width:43.958%;background:#8250df" title="decode error: 422 (44.0%)"></span><span style="width:21.667%;background:#cf222e" title="parse error: 208 (21.7%)"></span><span style="width:7.917%;background:#d4a72c" title="type mismatch: 76 (7.9%)"></span><span style="width:9.375%;background:#e16f24" title="name used as a tactic: 90 (9.4%)"></span><span style="width:1.250%;background:#bf3989" title="unknown name: 12 (1.2%)"></span><span style="width:6.458%;background:#0969da" title="unsolved goals: 62 (6.5%)"></span><span style="width:8.125%;background:#54aeff" title="tactic failed: 78 (8.1%)"></span><span style="width:1.250%;background:#8c959f" title="other: 12 (1.2%)"></span></div></div>
+ <div class="lbl">Statement</div><pre class="stmt">theorem exponent_eq_one_iff {x₀ : Type u_1} [Field x₀] {x₁ : 𝓞 x₀} :
+  RingOfIntegers.exponent x₁ = 1 ↔ ℤ[x₁] = ⊤</pre>
+ <div class="lbl">Gold proof (verifier: accepted)</div><pre class="gold">:= by
+  rw [RingOfIntegers.exponent, Ideal.absNorm_eq_one_iff, Ideal.comap_eq_top_iff, conductor_eq_top_iff_adjoin_eq_top]</pre>
+ 
+ <div class="lbl">Most frequent rejected attempts</div><div class="att bad"><div class="meta"><span class="b" style="background:#8250df">decode error</span> 88× · <span class="err">DecodeError: template 2355 is short of a filler at the end</span></div></div><div class="att bad"><div class="meta"><span class="b" style="background:#0969da">unsolved goals</span> 14× · <span class="err">elab_error: unsolved goals
+x₀ : Type u_1
+inst✝ : Field x₀
+x₁ : 𝓞 x₀
+⊢ exponent x₁ = 1 ↔ ℤ[x₁] = ⊤</span></div><pre>:= by
+  </pre></div><div class="att bad"><div class="meta"><span class="b" style="background:#e16f24">name used as a tactic</span> 8× · <span class="err">elab_error: unknown tactic</span></div><pre>:=by Ideal.absNorm_eq_one_iff</pre></div>
+ <details><summary>BASE (54 premises; bold = cited by the gold proof)</summary><p class="base">Eq, apply_ite, Option, Module.Free, Function.comp, <b>RingOfIntegers.exponent</b>, AddCommGroup, ite, MonoidWithZeroHom, Iff, Subalgebra, Monoid.CoprodI.Word.cons, Eq.ge, Preorder, <b>Int</b>, <b>Ideal.comap</b>, map_ratCast, Algebra, AddTorsor, Decidable, Monoid.CoprodI.Word.fstIdx, IsDedekindDomain, affineSpan, NumberField.RingOfIntegers, CommRing, <b>Ideal.absNorm_eq_one_iff</b>, <b>Ring</b>, <b>conductor</b>, RingHomClass, <b>Ideal.comap_eq_top_iff</b>, Eq.symm, Rat.cast, Field, Subtype, <b>Ideal.absNorm</b>, DivisionRing, Algebra.adjoin, Function.Injective, Function.comp_apply, Monoid, Nat, Module, Ne, Semiring, Option.some, Rat, affineSpan_le, Set, Monoid.CoprodI.Word, AffineSubspace, <b>conductor_eq_top_iff_adjoin_eq_top</b>, <b>Ideal</b>, Subtype.coe_injective, FunLike</p></details>
+</section>
+<section class="card failure" id="f9">
+ <header><span class="tag failure">FAILURE 9</span>
+  <h3>ArithmeticFunction.IsMultiplicative.prodPrimeFactors</h3><div class="sub">Mathlib.NumberTheory.ArithmeticFunction.Misc · stratum: never solved ·
+  0 of 960 draws accepted · gold proof 44 words · BASE 88 premises</div></header>
+ <table class="heat"><tr><th>none s1</th><th>none s2</th><th>lean_core s1</th><th>lean_core s2</th><th>top100 s1</th><th>top100 s2</th></tr><tr><td class="h" style="background:rgba(26,127,55,0)">0</td><td class="h" style="background:rgba(26,127,55,0)">0</td><td class="h" style="background:rgba(26,127,55,0)">0</td><td class="h" style="background:rgba(26,127,55,0)">0</td><td class="h" style="background:rgba(26,127,55,0)">0</td><td class="h" style="background:rgba(26,127,55,0)">0</td></tr></table>
+ <div class="row"><div class="lbl">failure mix over its 960 draws</div><div class="stack" style="width:100%"><span style="width:48.333%;background:#8250df" title="decode error: 464 (48.3%)"></span><span style="width:20.104%;background:#cf222e" title="parse error: 193 (20.1%)"></span><span style="width:5.104%;background:#d4a72c" title="type mismatch: 49 (5.1%)"></span><span style="width:11.771%;background:#e16f24" title="name used as a tactic: 113 (11.8%)"></span><span style="width:4.896%;background:#bf3989" title="unknown name: 47 (4.9%)"></span><span style="width:5.729%;background:#0969da" title="unsolved goals: 55 (5.7%)"></span><span style="width:1.458%;background:#54aeff" title="tactic failed: 14 (1.5%)"></span><span style="width:0.208%;background:#a475f9" title="wrong shape: 2 (0.2%)"></span><span style="width:2.396%;background:#8c959f" title="other: 23 (2.4%)"></span></div></div>
+ <div class="lbl">Statement</div><pre class="stmt">theorem prodPrimeFactors {x₀ : Type u_1} [CommMonoidWithZero x₀]
+  (x₁ : ℕ → x₀) : ArithmeticFunction.IsMultiplicative (ArithmeticFunction.prodPrimeFactors x₁)</pre>
+ <div class="lbl">Gold proof (verifier: accepted)</div><pre class="gold">:= by
+  rw [ArithmeticFunction.IsMultiplicative.iff_ne_zero]
+  simp only [ne_eq, _root_.one_ne_zero, not_false_eq_true, ArithmeticFunction.prodPrimeFactors_apply, Nat.primeFactors_one,
+    Finset.prod_empty, true_and]
+  intro x₂ x₃ h₀ h₁ h₂
+  have h₃ : x₂ * x₃ ≠ 0 := _root_.mul_ne_zero h₀ h₁
+  rw [ArithmeticFunction.prodPrimeFactors_apply h₃, ArithmeticFunction.prodPrimeFactors_apply h₀, ArithmeticFunction.prodPrimeFactors_apply h₁,
+    Nat.primeFactors_mul h₀ h₁, ← Finset.prod_union h₂.disjoint_primeFactors]</pre>
+ 
+ <div class="lbl">Most frequent rejected attempts</div><div class="att bad"><div class="meta"><span class="b" style="background:#8250df">decode error</span> 110× · <span class="err">DecodeError: id 435 at 7 fills a hole but is not a name</span></div></div><div class="att bad"><div class="meta"><span class="b" style="background:#0969da">unsolved goals</span> 3× · <span class="err">elab_error: unsolved goals
+x₀ : Type u_1
+inst✝ : CommMonoidWithZero x₀
+x₁ : ℕ → x₀
+⊢ (ArithmeticFunction.prodPrimeFactors x₁) 1 = 1 ∧
+    ∀ {m n : ℕ},
+      m ≠ 0 →
+        n ≠ 0 →
+          m.Coprime n →
+       </span></div><pre>:= by
+  rw [ArithmeticFunction.IsMultiplicative.iff_ne_zero]=                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       </pre></div><div class="att bad"><div class="meta"><span class="b" style="background:#e16f24">name used as a tactic</span> 1× · <span class="err">elab_error: unknown tactic</span></div><pre>:= by
+  classical
+   ArithmeticFunction.IsMultiplicative.iff_ne_zero fun x₂ h₀ =&gt; ?_
+  rw [ArithmeticFunction.prodPrimeFactors, ArithmeticFunction.prodPrimeFactors_apply, ArithmeticFunction.prodPrimeFactors_apply]
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 
+  exact Nat.lt_of_lt_of_le
+    </pre></div>
+ <details><summary>BASE (88 premises; bold = cited by the gold proof)</summary><p class="base">Not, <b>true_and</b>, Real.HolderConjugate, Nat.Coprime.disjoint_primeFactors, Real.HolderConjugate.symm, Ne, Function.Periodic.sub_eq, Function.Periodic, False, Set.univ, Nat.Coprime, Fin.last, Fin.ne_of_lt, <b>Finset.prod_empty</b>, Irreducible, AffineSubspace, <b>ArithmeticFunction.prodPrimeFactors_apply</b>, <b>Finset</b>, AffineSubspace.map, <b>Mul</b>, Ring, True, DecidableEq, Fin.succAbove_castPred_of_lt, IsCancelMulZero, Nat.totient, Nat.cast_ne_zero, AddGroup, Nat.lt_of_lt_of_le, <b>ArithmeticFunction</b>, One, And, AffineSubspace.gc_map_comap, AffineMap, <b>Finset.prod_union</b>, IsUnit.neg, Filter, CommMonoid, CommMonoidWithZero, Set, Nat.cast, MonoidWithZero, NoZeroDivisors, <b>not_false_eq_true</b>, <b>Nat.primeFactors_mul</b>, Nat.totient_one, HasDistribNeg, Fin.succAbove, Monoid, <b>Nat.primeFactors</b>, Fin.castPred, AddTorsor, Set.range, zero_lt_one, Function.Injective, NeZero, <b>Finset.prod</b>, IsUnit, Set.preimage_image_eq, <b>mul_ne_zero</b>, <b>Prime</b>, <b>ArithmeticFunction.IsMultiplicative.iff_ne_zero</b>, Filter.univ_mem, GaloisConnection, Fin.le_last, Zero, PartialOrder, Disjoint, <b>ArithmeticFunction.IsMultiplicative</b>, Function.comp, <b>ne_eq</b>, AffineSubspace.comap, Iff, Set.preimage, Function.Surjective.range_comp, AddMonoidWithOne, <b>Fin</b>, <b>Nat</b>, <b>one_ne_zero</b>, CharZero, ZeroLEOneClass, Real, Function.Surjective, Prime.irreducible, Eq, <b>Nat.primeFactors_one</b>, Set.image, <b>ArithmeticFunction.prodPrimeFactors</b></p></details>
+</section>
+<section class="card failure" id="f10">
+ <header><span class="tag failure">FAILURE 10</span>
+  <h3>AffineSubspace.perpBisector_nonempty</h3><div class="sub">Mathlib.Geometry.Euclidean.PerpBisector · stratum: never solved ·
+  0 of 960 draws accepted · gold proof 5 words · BASE 54 premises</div></header>
+ <table class="heat"><tr><th>none s1</th><th>none s2</th><th>lean_core s1</th><th>lean_core s2</th><th>top100 s1</th><th>top100 s2</th></tr><tr><td class="h" style="background:rgba(26,127,55,0)">0</td><td class="h" style="background:rgba(26,127,55,0)">0</td><td class="h" style="background:rgba(26,127,55,0)">0</td><td class="h" style="background:rgba(26,127,55,0)">0</td><td class="h" style="background:rgba(26,127,55,0)">0</td><td class="h" style="background:rgba(26,127,55,0)">0</td></tr></table>
+ <div class="row"><div class="lbl">failure mix over its 960 draws</div><div class="stack" style="width:100%"><span style="width:28.542%;background:#8250df" title="decode error: 274 (28.5%)"></span><span style="width:25.938%;background:#cf222e" title="parse error: 249 (25.9%)"></span><span style="width:14.688%;background:#d4a72c" title="type mismatch: 141 (14.7%)"></span><span style="width:5.729%;background:#e16f24" title="name used as a tactic: 55 (5.7%)"></span><span style="width:2.500%;background:#bf3989" title="unknown name: 24 (2.5%)"></span><span style="width:4.167%;background:#0969da" title="unsolved goals: 40 (4.2%)"></span><span style="width:1.146%;background:#54aeff" title="tactic failed: 11 (1.1%)"></span><span style="width:1.875%;background:#a475f9" title="wrong shape: 18 (1.9%)"></span><span style="width:15.417%;background:#8c959f" title="other: 148 (15.4%)"></span></div></div>
+ <div class="lbl">Statement</div><pre class="stmt">theorem perpBisector_nonempty {x₀ : Type u_1} {x₁ : Type u_2}
+  [NormedAddCommGroup x₀] [InnerProductSpace ℝ x₀] [MetricSpace x₁] [NormedAddTorsor x₀ x₁]
+  {x₂ x₃ : x₁} : Set.Nonempty ↑(AffineSubspace.perpBisector x₂ x₃)</pre>
+ <div class="lbl">Gold proof (verifier: accepted)</div><pre class="gold">:=
+  ⟨_, AffineSubspace.midpoint_mem_perpBisector _ _⟩</pre>
+ 
+ <div class="lbl">Most frequent rejected attempts</div><div class="att bad"><div class="meta"><span class="b" style="background:#d4a72c">type mismatch</span> 50× · <span class="err">elab_error: Type mismatch
+  Metric.mem_cocompact_of_closedBall_compl_subset ?m.5 ?m.6
+has type
+  ?m.2 ∈ Filter.cocompact ?m.1
+but is expected to have type
+  (↑(perpBisector x₂ x₃)).Nonempty</span></div><pre>:=
+  Metric.mem_cocompact_of_closedBall_compl_subset _ _</pre></div><div class="att bad"><div class="meta"><span class="b" style="background:#8250df">decode error</span> 29× · <span class="err">DecodeError: id 1795 at 5 fills a hole but is not a name</span></div></div><div class="att bad"><div class="meta"><span class="b" style="background:#e16f24">name used as a tactic</span> 15× · <span class="err">elab_error: unknown tactic</span></div><pre>:=by Metric.mem_cocompact_of_closedBall_compl_subset _ _</pre></div>
+ <details><summary>BASE (54 premises; bold = cited by the gold proof)</summary><p class="base">AlgebraicGeometry.Scheme.Hom.app_eq_appLE, Opposite, CommRing, AffineSubspace.perpBisector, toAlgebra_algebraMap, mem_segment_iff_wbtw, TopologicalSpace.Opens, AlgebraicGeometry.Scheme.Opens, Submodule, Module.End, Module.End.mem_genEigenspace_one, <b>AffineSubspace</b>, NormedAddTorsor, congr, InnerProductSpace, Filter.EventuallyEq, Iff, Filter.Tendsto, Filter.tendsto_congr&#x27;, IsOrderedRing, <b>midpoint</b>, Eq, Filter.Eventually, OrderHom, Real, AlgebraicGeometry.Scheme, AlgebraicGeometry.Scheme.Hom.app, Wbtw, Set, le_rfl, Set.Nonempty, ENat, AddCommGroup, AlgebraicGeometry.Scheme.Hom.appLE, CommRingCat, RingHom.toAlgebra, Algebra, TopologicalSpace.Opens.map, Filter, CommSemiring, Module, Opposite.op, Filter.Tendsto.eventually, segment, Ring, <b>AffineSubspace.midpoint_mem_perpBisector</b>, Module.End.genEigenspace, Asymptotics.isBigOWith_iff, Norm, Asymptotics.IsBigOWith, NormedAddCommGroup, PartialOrder, RingHom.id, MetricSpace</p></details>
+</section></div></div>
+</div></body></html>
