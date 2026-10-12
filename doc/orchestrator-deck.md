@@ -1,4 +1,4 @@
-# SCMD fleet — the week ahead · 2026-10-12 (17:45Z)
+# SCMD fleet — the week ahead · 2026-10-12 (23:45Z)
 
 > *Analysis deck. Nothing here moves a `config/gates.toml` threshold, edits an `[m]` figure, or
 > emits a report. Every figure names the artifact it was reduced from.*
@@ -23,7 +23,7 @@ unfilled, and the reason is on hover.
 - **4 of 7 cards are working, all on one job: `l1seq160`.** It is X-064's pass@128 re-read: the
   sequential sampler with its exact early stop, drawn on all 1,000 [S43f] test targets, seed 1, three
   arms. It runs as a claim queue of 100 chunks on node1, ws-rtx4090 and top GPU0/1. **26 of 100
-  chunks were done at 12:40Z**. Re-derived at 15:43Z (35 of 100 done, 9 in the last 3 h) the end is **Tue 13 Oct ~10:00–16:00Z**
+  chunks were done at 12:40Z**. Re-derived at 23:43Z (67 of 100 done, 32 in the last 8 h) the end is **Tue 13 Oct ~07:00–09:00Z**; verification has caught up (0 pending)
   (basis below). After that, top's CPU verifies the tail and node1 merges and scores.
 - **third (both GPUs) has been dark since Sat 10 Oct 14:02Z, on purpose.** It is reserved for X-062.
   Both of X-062's supervisors are installed there and have been **waiting on your [S43g] marker for
@@ -98,6 +98,7 @@ nothing to approve before `l1seq160` ends. If 1 waits, take 2 for today only.
 - **X-064's fork role changed hands at 13:15Z** (your request): session `bridge-cse-01w1x2hvvc3rmrvws4959v56` now holds it and is writing a v5e ([S43f]) post-mortem that reads `score-headline/` (CPU only, nothing launched). `l1seq160` results go to it. The orchestrator is not writing up `score-headline/`.
 - **The orchestrator role changed hands** at 12:49Z. The previous heartbeat was 35 h stale, so this
   session took the role without `--force`. The log records the handover.
+- **Evening (17:45–23:45Z).** v6b finished (its pilot is complete, its gtok test passed) and holds nothing. Its NVMe scratch `/home/maxbrain/nvme/scmd-bench/v6b/` waits for your word. scmd-lead's v6a heavy steps twice took node1 below 25 GB available (~17:30Z, and 23:42Z with `scmdb build` at 45.8 GB). Each time, the code-tree build froze itself in its 24 GB `treetrain.slice` and thawed on its rule. Its stage 1 is merged (`exp/tree-train` 01d3d35). **The two owed actions are still not executed** (no marker on third at 23:43Z, `score/` unchanged).
 - **17:03Z: `l1seq160`'s 200-target scores landed.** Only 2 of 97,057 candidates are unverified. The
   post-mortem session read them (report-only, one seed) as §4b of `doc/v5e-postmortem-2026-10-12.md`
   (`750d952`). Quoted: under the sequential sampler, complement pass@32 for `none` goes
