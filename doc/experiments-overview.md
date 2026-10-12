@@ -66,7 +66,7 @@ as the binding constraint and which **no experiment on this list touches**.
 | X-049…X-053 | noise curriculum *(unmerged)* | objective | **running** (screen) | — |
 | X-012, X-013, X-048 | P17 Phase 2 optimiser arms, Phase 3 | optimiser | designed, blocked | one admitted arm rests on a voided quantity |
 | X-033…X-035 | weight negation | regularisation | designed (X-035 deferred by you) | — |
-| [S43f] / X-063 | the first v5e pilot | named core | **measured** | headline write-up owed |
+| [S43f] / X-063 | the first v5e pilot | named core | **measured** — D7 = none | replace `score/`? |
 | X-064 | tree-structured proofs | sampler / representation | M0–M5 **measured**; `l1seq160` **running** | tree vs sampler is yours |
 | X-062 | v5e foundation arm | named core | **built, held** on [S43g] | — |
 | X-040…X-047 | proposals and infrastructure | — | proposed / superseded | see the last slide |
@@ -413,11 +413,13 @@ on the 881-target complement, and the three-arm rule D7 (`[S43f]` in `config/gat
 **Result.** Quoted from `doc/s43f-report-2026-10-10.md` §3: `none` s2 pass@128 **0.1411** on the
 complement; `lean_core` trails `none` by **0.013–0.032 at pass@32** across the two seeds;
 `top100` s2 trails by **0.0274**. The report calls these arm-level differences of means, "not the
-decision". The decision, `score-headline/` (written 11 Oct 10:33Z), is **not located** in a
-committed write-up.
+decision". The decision, quoted from `doc/v5e-postmortem-2026-10-12.md` §0 (`2b5321a`): **"D7 = `none`"**, with
+paired gains `lean_core` **−0.0226 [−0.0331, −0.0122]** and `top100` **−0.0245 [−0.0347, −0.0144]**.
+The committed `score/` reads "UNREAD" because of a scorer-invocation defect (no `--population`, no
+`--r9`); a scratch rescore moves no number.
 **What it adds.** The verifier and floor controls (gold accepted 997/1,000, floor 119/1,000), and
 the motivation for X-064: about two thirds of complement draws fail on syntax.
-**Status.** MEASURED (draws, verification, score complete); headline write-up owed.
+**Status.** MEASURED; written up in the v5e post-mortem. Replacing `score/` is proposed to you.
 
 ---
 

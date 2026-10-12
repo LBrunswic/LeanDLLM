@@ -51,7 +51,8 @@ than c00–c19 did. 74 remaining → 15–24 h. Source: the claim directory's `w
 | 1 | **Sign [S43g] and create X-062's marker** (`ws-rtx5080-third:~/scmd/pm/s43g-foundation.signed`). Unchanged since the 11 Oct deck: the core list is frozen (401 constants, sha `75d181d1…`), the code is in, and both supervisors are installed and pass `supervisor check` | third GPU0/1 now → ~Thu 04:00Z; then node1 + ws-rtx4090 Thu ~05:00–14:00Z for draws | 2 pilot runs (~2.3–2.8 d each, measured on [S43f]'s runs on these cards) | It is a signature on a pre-registration. The [S43g] draft differs from [S43f] on purpose (no 60-epoch fallback; draws pinned to batch 32 on node1/ws-rtx4090). The 11 Oct reading note still applies: a null does not refute anchoring in general (spec §11). |
 | 2 | **If you will not sign [S43g] today: lend third to `l1seq160`** until you do. Two more workers on the same claim queue, each set to stop between chunks once the marker exists | third GPU0/1, now → Tue morning | none beyond the cards; would pull the end forward by roughly a third | It reverses the previous orchestrator's explicit "third stays held for X-062". A draw in flight when the marker lands could still collide with the trainer's start on a 16 GB card. |
 | 3 | **What follows `l1seq160` on four cards from Tuesday.** Nothing on the v5e line is designed for them. The natural candidates are `l1seq160` at seed 2 (the [S43f] pairs have two seeds), or whatever X-064 §6 decides (tree vs sampler) | node1, ws-rtx4090, top GPU0/1, Tue → | — | X-064 §6 is explicitly your decision, and a seed-2 re-read is a design the campaign has not written. |
-| 4 | **The experiment register is split across branches.** This deck's branch carries X-063/X-064. X-062 is on `orch/v5e-foundation-pilot`, and X-056…X-061 are on three other worktree branches | — | — | A merge decides which register is canonical. |
+| 4 | **Replace [S43f]'s `score/` with the rescore** (post-mortem action 1) | — | none | It rewrites a campaign's committed evaluation record. |
+| 5 | **The experiment register is split across branches.** This deck's branch carries X-063/X-064. X-062 is on `orch/v5e-foundation-pilot`, and X-056…X-061 are on three other worktree branches | — | — | A merge decides which register is canonical. |
 
 **Recommendation:** 1. It is the only designed work that fills cards beyond Tuesday, and it costs
 nothing to approve before `l1seq160` ends. If 1 waits, take 2 for today only.
@@ -60,9 +61,17 @@ nothing to approve before `l1seq160` ends. If 1 waits, take 2 for today only.
 
 ## 3 · What changed since the last deck (2026-10-11 00:45Z)
 
-- **[S43f]'s headline was scored.** `score-headline/` was written 11 Oct 10:33Z on node1
-  (`/data/scmd/data/s43f_v1/score-headline/`). The committed report
-  (`doc/s43f-report-2026-10-10.md`) does not yet carry it; see section 4.
+- **[S43f]'s headline is scored and now has a committed write-up**: the v5e post-mortem,
+  `doc/v5e-postmortem-2026-10-12.md` (`2b5321a`, `pm/v5e-postmortem`, local), Dropbox
+  `scmd-v5e-postmortem-2026-10-12.html`. Quoted from its §0: **"D7 = `none`"**, with
+  `lean_core` **−0.0226 [−0.0331, −0.0122]** and `top100` **−0.0245 [−0.0347, −0.0144]**.
+- **An orchestrator defect, found by the post-mortem.** The previous orchestrator's launcher
+  `/data/scmd/pm/orch-s43f-verify-v2.sh` (lines 62 and 67) ran `v5e-score` **without `--population`
+  and `--r9`**. So the committed record `score/` reads D7 as "UNREAD", and its rc=1, logged
+  11 Oct 15:28:47Z, was never read. The post-mortem's scratch rescore, with both inputs, passes
+  every validity row and moves no number (`/data/scmd/data/s43f_v1/postmortem/score-rescored/`).
+  `score/` and `score-headline/` are untouched. **Replacing `score/` is the post-mortem's
+  action 1 and is yours.** The lesson for this role: a launcher that logs an rc must also be read.
 - **X-064 (tree-structured proofs, M0–M5) ran and reported.** The report and spec are committed on
   `exp/tree-fullcorpus` (`33630c7`), with an adversarial check (`29e11cf`, `7a6f54f`: 152 of 169
   figures reproduce, 7 refuted, 10 unverifiable) and an erratum (`1b89808`). Its morning report is
@@ -101,7 +110,6 @@ nothing to approve before `l1seq160` ends. If 1 waits, take 2 for today only.
 ## 4 · What is not claimed
 
 - **No result is read here.** These are in hand but not read:
-  - [S43f]'s `score-headline/` (paired gains, D7), which is not in a committed write-up yet;
   - `l1seq160`'s partial verdicts (`verdicts/v001.jsonl`);
   - X-064's figures, which are quoted only in `experiments-overview` from its own report.
 - **The `l1seq160` end time is derived** from 6.5 h of chunk completions whose per-chunk time

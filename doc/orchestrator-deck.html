@@ -127,6 +127,13 @@ document.querySelectorAll('.gantt [data-tip]').forEach(g=>{
 </tr>
 <tr>
 <td>4</td>
+<td><strong>Replace [S43f]'s <code>score/</code> with the rescore</strong> (post-mortem action 1)</td>
+<td>—</td>
+<td>none</td>
+<td>It rewrites a campaign's committed evaluation record.</td>
+</tr>
+<tr>
+<td>5</td>
 <td><strong>The experiment register is split across branches.</strong> This deck's branch carries X-063/X-064. X-062 is on <code>orch/v5e-foundation-pilot</code>, and X-056…X-061 are on three other worktree branches</td>
 <td>—</td>
 <td>—</td>
@@ -140,7 +147,8 @@ document.querySelectorAll('.gantt [data-tip]').forEach(g=>{
 <section id="3--what-changed-since-the-last-deck-2026-10-11-0045z" class="level2">
 <h2>3 · What changed since the last deck (2026-10-11 00:45Z)</h2>
 <ul>
-<li><strong>[S43f]'s headline was scored.</strong> <code>score-headline/</code> was written 11 Oct 10:33Z on node1 (<code>/data/scmd/data/s43f_v1/score-headline/</code>). The committed report (<code>doc/s43f-report-2026-10-10.md</code>) does not yet carry it; see section 4.</li>
+<li><strong>[S43f]'s headline is scored and now has a committed write-up</strong>: the v5e post-mortem, <code>doc/v5e-postmortem-2026-10-12.md</code> (<code>2b5321a</code>, <code>pm/v5e-postmortem</code>, local), Dropbox <code>scmd-v5e-postmortem-2026-10-12.html</code>. Quoted from its §0: <strong>"D7 = <code>none</code>"</strong>, with <code>lean_core</code> <strong>−0.0226 [−0.0331, −0.0122]</strong> and <code>top100</code> <strong>−0.0245 [−0.0347, −0.0144]</strong>.</li>
+<li><strong>An orchestrator defect, found by the post-mortem.</strong> The previous orchestrator's launcher <code>/data/scmd/pm/orch-s43f-verify-v2.sh</code> (lines 62 and 67) ran <code>v5e-score</code> <strong>without <code>--population</code> and <code>--r9</code></strong>. So the committed record <code>score/</code> reads D7 as "UNREAD", and its rc=1, logged 11 Oct 15:28:47Z, was never read. The post-mortem's scratch rescore, with both inputs, passes every validity row and moves no number (<code>/data/scmd/data/s43f_v1/postmortem/score-rescored/</code>). <code>score/</code> and <code>score-headline/</code> are untouched. <strong>Replacing <code>score/</code> is the post-mortem's action 1 and is yours.</strong> The lesson for this role: a launcher that logs an rc must also be read.</li>
 <li><strong>X-064 (tree-structured proofs, M0–M5) ran and reported.</strong> The report and spec are committed on <code>exp/tree-fullcorpus</code> (<code>33630c7</code>), with an adversarial check (<code>29e11cf</code>, <code>7a6f54f</code>: 152 of 169 figures reproduce, 7 refuted, 10 unverifiable) and an erratum (<code>1b89808</code>). Its morning report is <code>doc/x064-morning-2026-10-12.md</code> on that branch. None of these is merged into the register branch yet.</li>
 <li><strong>The previous orchestrator launched <code>l1seq160</code> on four cards (11 Oct ~23:50Z).</strong> top GPU0/1 started on c00–c19, the 200 M0 targets. node1 and ws-rtx4090 joined at 06:10Z today. <code>watch_step6.sh</code> then appended c20–c99, the other 800 targets, and keeps all four workers alive. Verification shares one lock on top (<code>verify.lock</code>), and <code>l1seq160</code> has precedence there.</li>
 <li><strong>The X-064 M0 seed-2 chain finished</strong> at 04:28Z today. Its verdict keys cover every decoded draw (54,366 = 54,366; <code>/data/scmd/pm/x064_seed2_watch.log</code>).</li>
@@ -159,7 +167,6 @@ document.querySelectorAll('.gantt [data-tip]').forEach(g=>{
 <ul>
 <li><strong>No result is read here.</strong> These are in hand but not read:
 <ul>
-<li>[S43f]'s <code>score-headline/</code> (paired gains, D7), which is not in a committed write-up yet;</li>
 <li><code>l1seq160</code>'s partial verdicts (<code>verdicts/v001.jsonl</code>);</li>
 <li>X-064's figures, which are quoted only in <code>experiments-overview</code> from its own report.</li>
 </ul></li>

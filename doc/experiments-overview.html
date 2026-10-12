@@ -258,8 +258,8 @@ nav.toc{columns:3;font-size:13px;margin:8px 0 0} nav.toc a{color:#9ecbff;text-de
 <td>[S43f] / X-063</td>
 <td>the first v5e pilot</td>
 <td>named core</td>
-<td><strong>measured</strong></td>
-<td>headline write-up owed</td>
+<td><strong>measured</strong> — D7 = none</td>
+<td>replace <code>score/</code>?</td>
 </tr>
 <tr>
 <td>X-064</td>
@@ -503,9 +503,9 @@ nav.toc{columns:3;font-size:13px;margin:8px 0 0} nav.toc a{color:#9ecbff;text-de
 <p class="part"><span class="k">Question</span><span>On the v5e view, does naming a core of constants (<code>lean_core</code>, <code>top100</code>) raise verified pass@32 over the no-core arm <code>none</code>, on the ambient floor's complement?</span></p>
 <p class="part"><span class="k">What is varied</span><span>The named core (none / lean_core / top100) × seed (1, 2); pilot-40M, 100 epochs. X-063 registers the orchestrator-run evaluation (draws, Lean verification, scoring).</span></p>
 <p class="part"><span class="k">Pre-registered metric</span><span>Each named-core arm's paired gain over <code>none</code> at the same seed, pass@32 on the 881-target complement, and the three-arm rule D7 (<code>[S43f]</code> in <code>config/gates.toml</code>).</span></p>
-<p class="part result"><span class="k">Result</span><span>Quoted from <code>doc/s43f-report-2026-10-10.md</code> §3: <code>none</code> s2 pass@128 <strong>0.1411</strong> on the complement; <code>lean_core</code> trails <code>none</code> by <strong>0.013–0.032 at pass@32</strong> across the two seeds; <code>top100</code> s2 trails by <strong>0.0274</strong>. The report calls these arm-level differences of means, "not the decision". The decision, <code>score-headline/</code> (written 11 Oct 10:33Z), is <strong>not located</strong> in a committed write-up.</span></p>
+<p class="part result"><span class="k">Result</span><span>Quoted from <code>doc/s43f-report-2026-10-10.md</code> §3: <code>none</code> s2 pass@128 <strong>0.1411</strong> on the complement; <code>lean_core</code> trails <code>none</code> by <strong>0.013–0.032 at pass@32</strong> across the two seeds; <code>top100</code> s2 trails by <strong>0.0274</strong>. The report calls these arm-level differences of means, "not the decision". The decision, quoted from <code>doc/v5e-postmortem-2026-10-12.md</code> §0 (<code>2b5321a</code>): <strong>"D7 = <code>none</code>"</strong>, with paired gains <code>lean_core</code> <strong>−0.0226 [−0.0331, −0.0122]</strong> and <code>top100</code> <strong>−0.0245 [−0.0347, −0.0144]</strong>. The committed <code>score/</code> reads "UNREAD" because of a scorer-invocation defect (no <code>--population</code>, no <code>--r9</code>); a scratch rescore moves no number.</span></p>
 <p class="part"><span class="k">What it adds</span><span>The verifier and floor controls (gold accepted 997/1,000, floor 119/1,000), and the motivation for X-064: about two thirds of complement draws fail on syntax.</span></p>
-<p class="part status"><span class="k">Status</span><span>MEASURED (draws, verification, score complete); headline write-up owed.</span></p>
+<p class="part status"><span class="k">Status</span><span>MEASURED; written up in the v5e post-mortem. Replacing <code>score/</code> is proposed to you.</span></p>
 <hr />
 </section>
 <section id="x-064--tree-structured-proofs--feasibility-m0m5-and-the-l1seq160-re-read" class="level2">
