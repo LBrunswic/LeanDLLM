@@ -28,7 +28,9 @@ SOURCES.
 - `sidecar`: the data builder's `scmd-tree/1` sidecar and renderer (`scmd.data.tree.shard`,
   `scmd.data.tree.render`), i.e. the gold tree the model is trained to emit, stripped and rendered the
   way a sampled tree is. This is THE control (workload §5 "gold control >= 0.99 (run in Step 6)").
-  `sidecar_items` is the one adapter to change if the merged modules' signatures differ.
+  `sidecar_items` is the one adapter, and it must be rewritten at integration against tt/data's real
+  interfaces (its docstring says how); a gold tree's ESCAPES (2% of rows, 33 of test1000) are parsed by
+  the oracle (`ScmdOracle/TreeEscape.lean`), so they print rather than fail.
 
 NOT A GATED MEASUREMENT. Nothing here moves a `config/gates.toml` threshold or edits an `[m]` figure.
 """
@@ -106,9 +108,17 @@ def raw_items(pop: Sequence[tuple[str, int]], idx: Mapping[int, tuple[str, dict]
 
 def sidecar_items(pop: Sequence[tuple[str, int]], *, sidecar: Path, view: Path, layer: Any,
                   bare_of: Callable[[int], Any], target_of: Callable[[str, int, str, Sequence], Any]) -> list[GoldItem]:
-    """The gold trees as the model's would be rendered. Written against the data builder's
-    documented interfaces (workload §2: sidecar `scmd-tree/1` read by `scmd.data.tree.shard`, the
-    positionless-JSON render in `scmd.data.tree.render`); this function is the adapter."""
+    """The gold trees as the model's would be rendered. THIS ADAPTER DOES NOT RUN YET: it was written
+    against interfaces tt/data does not have (`TreeShard.index_of_const`, `.holes`, `render.to_json`;
+    the adversarial review of tt/lean confirmed it). tt/data 36eb446 has `TreeShard(path, view=,
+    population_sha=)` indexed by the VIEW's example index (`.example(i)`, `.tok_ranges(i)`), a gold
+    `LEAF_CONST` holding a HOLE ORDINAL that the view assembler resolves per load, and
+    `render.to_plain(tree, vocab, tok=, names=, leaf_ids=)` with `names` a `render.NameResolver` over
+    the assembled ids. Integration writes it as: view index from `const`, the assembler's per-load leaf
+    ids and resolver, then `scmd.lean.tree_print.oracle_json(render.to_plain(...))` — `oracle_json`,
+    not `render.to_lean_json`, whose `[anonymous]` costs `eq_p` (`oracle_json`'s docstring). Escapes
+    (`["escape", category, text]`) need nothing here: the oracle parses them
+    (`tools/measure/tree_escape_gold.py` measures that path on gold)."""
     try:
         from scmd.data.tree import render, shard
     except ImportError as e:

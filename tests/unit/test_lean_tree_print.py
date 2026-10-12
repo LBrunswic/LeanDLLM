@@ -8,6 +8,7 @@ import importlib.util
 import json
 import subprocess
 import sys
+from collections import Counter
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -79,6 +80,44 @@ def test_tree_sha_is_content_identity():
 
 
 # ── the request and the classifier ───────────────────────────────────────────────────────────────
+#: the escape node exactly as the data builder writes it (LeanDLLM tt/data 36eb446,
+#: `scmd/data/tree/render.py` `to_lean_json`, `["escape", category, text]` -> this); the oracle reads it
+#: (`ScmdOracle/TreeIn.lean` `escapeKind`, `ScmdOracle/TreeEscape.lean`)
+ESCAPE_WIRE = ["node", [["s", "scmd"], ["s", "escape"]], [["atom", "term"], ["atom", "a + b"]]]
+
+
+def test_escape_node_is_the_data_builder_s_contract():
+    assert TP.ESCAPE_KIND == ("scmd", "escape") and TP.ROOT_ESCAPE == "proof"
+    assert TP.escape("term", "a + b") == ESCAPE_WIRE
+    assert TP.oracle_json(["escape", "term", "a + b"]) == ESCAPE_WIRE
+    try:
+        from scmd.data.tree import render
+    except ImportError:          # the data builder's module (tt/data); the literal above is its output
+        render = None
+    if render is not None:       # merged: the two sides must be one contract, not two copies of it
+        assert tuple(render.ESCAPE_KIND) == TP.ESCAPE_KIND
+        for cat, text in (("term", "a + b"), ("proof", ":= by\n  simp"), ("Lean.Parser.Attr.grindMod#0", "→")):
+            assert render.to_lean_json(["escape", cat, text]) == TP.escape(cat, text)
+
+
+def test_oracle_json_reads_names_as_lean_prints_them():
+    plain = ["node", "Lean.Parser.Term.paren",
+             [["node", "Lean.Parser.Term.hygienicLParen",
+               [["atom", "("], ["node", "hygieneInfo", [["ident", "", "[anonymous]"]]]]],
+              ["node", "«term_+_»", [["ident", "x₀", "x₀"], ["atom", "+"],
+                                      ["escape", "Lean.«term∃__,_»#2", "≠ 0"]]],
+              ["atom", ")"]]]
+    j = TP.oracle_json(plain)
+    assert j[1] == TP.PAREN
+    hyg = j[2][0][2][1]
+    assert hyg == ["node", [["s", "hygieneInfo"]], [["ident", "", [], []]]]    # the parser's empty name
+    plus = j[2][1]
+    assert plus[1] == [["s", "term_+_"]] and plus[2][0] == ["ident", "x₀", [["s", "x₀"]], []]
+    assert plus[2][2] == TP.escape("Lean.«term∃__,_»#2", "≠ 0")
+    with pytest.raises(ValueError):
+        TP.oracle_json(["bogus"])
+
+
 def test_request_shape_is_sampler_eval_s_contract():
     r = TP.build_request(7, "M", (("s", "Foo"), ("s", "bar")), ["atom", ":="])
     assert r == {"id": 7, "module": "M", "const": [["s", "Foo"], ["s", "bar"]], "mode": "tree_print",
@@ -87,7 +126,8 @@ def test_request_shape_is_sampler_eval_s_contract():
 
 def test_every_non_print_is_a_named_failure():
     assert TP.classify_print({"status": "printed", "printed": ":= rfl", "eq_p": False}) is None
-    for st in ("bad_tree", "print_error", "parse_back_error", "timeout", "module_failed"):
+    assert set(TP.STATUSES) == {"printed", "bad_tree", "escape_parse_error", "print_error", "parse_back_error"}
+    for st in ("bad_tree", "escape_parse_error", "print_error", "parse_back_error", "timeout", "module_failed"):
         assert TP.classify_print({"status": st, "printed": None}) == f"tree_print_failed:{st}"
     assert TP.classify_print({"status": "printed", "printed": None}) == "tree_print_failed:printed"
 
@@ -113,6 +153,11 @@ class StubOracle:
                 out.append({"id": r["id"], "status": "module_failed", "detail": "signal_9"})
             elif r["tree"] == ["atom", "FAIL"]:
                 out.append({"id": r["id"], "status": "bad_tree", "printed": None, "unknown_kinds": ["X"]})
+            elif r["tree"] == TP.escape("term", "?!"):
+                out.append({"id": r["id"], "status": "escape_parse_error", "printed": None, "escapes": 1,
+                            "escape_error": {"index": 0, "category": "term", "text": "?!", "error": "1:0: x"}})
+            elif r["tree"] == ["atom", "NOENV"]:
+                out.append({"id": r["id"], "status": "print_error", "printed": None, "env_error": "why"})
             else:
                 out.append({"id": r["id"], "status": "printed", "printed": ":= " + json.dumps(r["tree"]),
                             "eq_p": True, "guards": 0, "print_ms": 1, "eq_exact": True})
@@ -136,6 +181,15 @@ def test_identical_trees_print_once_per_target_and_map_back():
     s = TP.summarize(res)
     assert s["status"] == {"bad_tree": 1, "printed": 3} and s["eq_p_true"] == 3
     assert s["failures"] == {"tree_print_failed:bad_tree": 1}
+
+
+def test_escape_and_env_failures_keep_their_reason():
+    res = TP.print_trees([TP.PrintItem(0, _target("t1"), TP.escape("term", "?!")),
+                          TP.PrintItem(1, _target("t2"), ["atom", "NOENV"])], check=StubOracle())
+    e, v = res.for_item(0), res.for_item(1)
+    assert e.failure == "tree_print_failed:escape_parse_error" and e.printed is None
+    assert e.extra["escape_error"]["category"] == "term" and e.extra["escapes"] == 1
+    assert v.failure == "tree_print_failed:print_error" and v.extra["env_error"] == "why"
 
 
 def test_a_failed_worker_is_bisected_never_scored():
@@ -231,7 +285,7 @@ def test_k6_reduction_kills_below_the_bar(tmp_path):
     assert bad["R1"]["k"] == len(items) - 1 and bad["kill"] is True
     assert bad["failures"] == {"tree_print_failed:parse_back_error": 1}
     # an arm that loses more than parens fails the Python identity whatever Lean says
-    lossy = k6.k6_items(rows, lambda g: ["node", g[1], g[2][:1]])
+    lossy = k6.k6_items(rows, lambda x: (lambda g: ["node", g[1], g[2][:1]])(TP.positionless(x)))
     assert k6.reduce(lossy, [pr() for _ in lossy])["failures"] == {"reinflate_not_identity": len(lossy)}
 
 
@@ -270,3 +324,33 @@ def test_population_reader_refuses_a_malformed_population(tmp_path):
     p.write_text(json.dumps({"populations": {"x": {"names": ["a"], "const_ids": [1, 2], "n": 2}}}))
     with pytest.raises(SystemExit):
         gc.population(p, "x")
+
+
+# ── tools/measure/tree_escape_gold.py (its pure parts; the run needs tt/data and Lean) ──────────
+def test_escape_gold_selection_takes_every_test_row_and_covers_each_category():
+    eg = _tool("tree_escape_gold")
+    rows = {0: ["term"], 1: ["tactic"], 2: ["term"], 3: ["Lean.Parser.Attr.grindMod#0"], 4: ["proof"],
+            5: ["term"], 6: ["conv"], 7: ["term"]}
+    const = [100 + i for i in range(8)]
+    sel = eg.select(rows, const, {101, 105}, others=2)
+    assert sel[:2] == [1, 5]                                         # every test1000 row first
+    cats = {c for i in sel for c in rows[i]}
+    assert cats == {c for r in rows.values() for c in r}             # every category covered
+    assert len(sel) == len(set(sel)) and sel == eg.select(rows, const, {101, 105}, others=2)
+    assert len(sel) - len(eg.select(rows, const, {101, 105}, others=0)) == 2
+
+
+def test_escape_gold_reads_field_position_off_the_text_not_render_s_flag():
+    eg = _tool("tree_escape_gold")
+    text = "(Fin.le_castSucc_iff).2 h.symm"       # holes: `Fin.le_castSucc_iff` [1, 20), `symm` [26, 30)
+    vs = SimpleNamespace(keys=["H", "x", "H"])
+    spans = [(1, 20), (24, 25), (26, 30)]
+    refs = [["R", 1, 1, 20, "term", [["s", "Fin"], ["s", "le_castSucc_iff"]]],
+            ["R", 1, 26, 30, "term", [["s", "Eq"], ["s", "symm"]]]]
+    stats: Counter = Counter()
+    names = eg.gold_names(None, SimpleNamespace(HOLE="H"), {"proof_off": 0, "refs": refs}, vs, spans, text,
+                          lambda b: b, stats)
+    # render calls a proj's projected term "field position": the full name must survive
+    assert names(0, True) == "Fin.le_castSucc_iff"
+    assert names(1, True) == "symm" and names(1, False) == "symm"    # after a `.`: the last component
+    assert stats["render_field_flag_disagrees"] == 2

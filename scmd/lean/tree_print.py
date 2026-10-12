@@ -12,7 +12,9 @@ to kernel-mode verification (`scmd.lean.v5e_verify`), which is R2's path.
 
 WHAT THIS MODULE DOES.
 - The request/response contract (`build_request`, `classify_print`) and the tree JSON
-  (`name_parts`, `positionless`, `ident`, `strip_paren`, `tree_sha`).
+  (`name_parts`, `positionless`, `ident`, `strip_paren`, `tree_sha`), including the ESCAPE node the
+  data builder writes for a subtree the vocabulary does not cover (`ESCAPE_KIND`, `escape`: its text,
+  parsed by the oracle in scope) and `oracle_json`, the data builder's plain tree in this encoding.
 - `print_trees`: every distinct (target, tree) printed ONCE (identical-tree dedup by `tree_sha`, the
   same rule `v5e_verify.verify` applies to texts), packed into `scmdb rowcheck` calls by module as
   `verify` packs them, each `module_failed` bisected by `v5e_verify.check_bisect`.
@@ -38,7 +40,7 @@ from typing import Any, Callable, Hashable, Iterable, Mapping, Sequence
 
 FORMAT = "scmd-tree-print/1"
 #: the oracle's `tree_print` statuses (`ScmdOracle/TreePrint.lean`); only `printed` yields a text
-STATUSES: tuple[str, ...] = ("printed", "bad_tree", "print_error", "parse_back_error")
+STATUSES: tuple[str, ...] = ("printed", "bad_tree", "escape_parse_error", "print_error", "parse_back_error")
 PRINTED = "printed"
 #: the classifier prefix a failed print carries into a draw record's `decode_error`
 FAIL_PREFIX = "tree_print_failed:"
@@ -112,6 +114,43 @@ def ident(raw: str) -> list:
 
 PAREN = [["s", "Lean"], ["s", "Parser"], ["s", "Term"], ["s", "paren"]]
 
+#: the ESCAPE node's kind — the data builder's contract point (`scmd.data.tree.render.ESCAPE_KIND`,
+#: "CONTRACT POINT THE LEAN READER MUST HONOUR") and the oracle's `TreeIn.escapeKind`. An escape is a
+#: subtree the tree vocabulary does not cover, handed over as its Lean TEXT and parsed by the oracle in
+#: the declaration's scope (`ScmdOracle/TreeEscape.lean`).
+ESCAPE_KIND: tuple[str, str] = ("scmd", "escape")
+#: an escape's category when it is the whole proof (a refused row, D6): the text from `:=` on
+ROOT_ESCAPE = "proof"
+
+
+def escape(category: str, text: str) -> list:
+    """An escape node: `["node", [["s","scmd"],["s","escape"]], [["atom", category], ["atom", text]]]`.
+    `category` is `term` / `tactic` / `conv`, `proof` (a root escape) or the slot key
+    (`<owner kind>#<child path>`) when the slot has no category; the oracle parses `text` in it."""
+    return ["node", [["s", c] for c in ESCAPE_KIND], [["atom", str(category)], ["atom", str(text)]]]
+
+
+def oracle_json(plain: Sequence) -> list:
+    """The data builder's PLAIN tree (`scmd.data.tree.render.to_plain`: `["node", kind, kids]`,
+    `["atom", v]`, `["ident", raw, val]`, `["escape", category, text]`, kinds and values as
+    `Name.toString` strings or raw spellings) as the JSON `tree_print` reads, names through
+    `name_parts`. It is `render.to_lean_json` with one difference that matters to `eq_p`: a name is
+    read as Lean prints it, so the `[anonymous]` of a re-inflated `hygieneInfo` is the EMPTY name (what
+    the parser builds), where `render.name_json` makes it a one-component name `«[anonymous]»` and the
+    print can never come back `structEq` to it."""
+    tag = plain[0]
+    if tag == "node":
+        return ["node", name_parts(str(plain[1])), [oracle_json(c) for c in plain[2]]]
+    if tag == "atom":
+        return ["atom", plain[1]]
+    if tag == "ident":
+        return ["ident", plain[1], name_parts(str(plain[2])), []]
+    if tag == "escape":
+        return escape(plain[1], plain[2])
+    if tag == "missing":
+        return ["missing"]
+    raise ValueError(f"not a plain tree node: {tag!r}")
+
 
 def strip_paren(t: Sequence) -> list:
     """The positionless tree with every `Term.paren` (3 children) replaced by its term: the
@@ -140,7 +179,7 @@ def build_request(rid: Any, module: str, const: Sequence[Sequence[Any]], tree: A
 
 def classify_print(res: Mapping[str, Any]) -> str | None:
     """None when the oracle printed a text; else the failure class `tree_print_failed:<status>`
-    (`bad_tree`, `print_error`, `parse_back_error`, and the driver's own `timeout` /
+    (`bad_tree`, `escape_parse_error`, `print_error`, `parse_back_error`, and the driver's own `timeout` /
     `module_failed`, which say the tree was never judged)."""
     st = str(res.get("status", ""))
     if st == PRINTED and isinstance(res.get("printed"), str):
@@ -184,9 +223,10 @@ class Printed:
 
 
 #: oracle members kept in `Printed.extra` (the rest — `src`, `refs`, `tactics` — is the header's)
-_EXTRA = ("paren_changed", "paren_error", "eq_p_noguard", "eq_exact", "cdot_parens_in", "cdot_parens_out",
-          "p_print_error", "p_parse_error", "p_diff", "unknown_kinds", "missing", "tree_error", "detail",
-          "request_ms")
+_EXTRA = ("paren_changed", "paren_error", "paren_hyg_fixed", "paren_tacseq_fixed", "eq_p_noguard", "eq_exact",
+          "cdot_parens_in", "cdot_parens_out", "p_print_error", "p_parse_error", "p_diff", "unknown_kinds",
+          "missing", "tree_error", "env_error", "escapes", "escape_via", "escape_alts", "escape_groups",
+          "escape_combos", "escape_error", "detail", "request_ms")
 
 
 @dataclass
@@ -332,7 +372,7 @@ def write_prints(path: str | Path, res: PrintResult, *, pins: Mapping[str, Any] 
     return path
 
 
-__all__ = ["FAIL_PREFIX", "FORMAT", "MODE_SOURCE", "PRINTED", "PrintItem", "PrintResult", "Printed", "STATUSES",
-           "TreePrintError", "bound_tree_rowcheck", "build_request", "classify_print", "ident", "name_parts",
-           "plan_calls", "positionless", "print_trees", "require_mode", "strip_paren", "summarize", "tree_sha",
-           "write_prints"]
+__all__ = ["ESCAPE_KIND", "FAIL_PREFIX", "FORMAT", "MODE_SOURCE", "PRINTED", "PrintItem", "PrintResult", "Printed",
+           "ROOT_ESCAPE", "STATUSES", "TreePrintError", "bound_tree_rowcheck", "build_request", "classify_print",
+           "escape", "ident", "name_parts", "oracle_json", "plan_calls", "positionless", "print_trees",
+           "require_mode", "strip_paren", "summarize", "tree_sha", "write_prints"]

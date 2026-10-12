@@ -30,9 +30,12 @@ THE DRAW is `draw_rows`: files in sorted order shuffled by `random.Random(seed)`
 `--per-file` rows each, until `--n`, as the view proposal drew its sample (`proposal-view.md` §0).
 
 NOT A GATED MEASUREMENT. Nothing here moves a `config/gates.toml` threshold or edits an `[m]` figure.
-`canon`'s interface is the data builder's (workload §2): `strip(tree) -> tree` and
-`reinflate(tree) -> tree` on positionless trees; `canon_fns` is the one adapter to change if the
-merged module's signatures differ.
+`canon` is the data builder's `scmd.data.tree.canon` (tt/data 36eb446) as `scmd.data.tree.build.encode_row`
+calls it: `canonical(rewrite(<positioned record>), tables)` strips, `reinflate(<CNode>, tables)` puts
+back, with `tables` the built sidecar's (`--sidecar`: `vocab.tables_of(TreeShard(sidecar).vocab)`);
+the PLAIN tree that gives is handed over through `scmd.lean.tree_print.oracle_json`. `canon_fns` is
+that adapter. (Its first version called `canon.strip`/`canon.reinflate` on positionless trees, an
+interface tt/data never had; the adversarial review of tt/lean found it.)
 """
 from __future__ import annotations
 
@@ -79,19 +82,25 @@ def draw_rows(raw: Path, n: int, seed: int, per_file: int = 5) -> list[tuple[str
     return out
 
 
-def canon_fns(arm: str) -> Callable[[Any], Any]:
-    """The arm's tree map, positionless → positionless."""
+def canon_fns(arm: str, sidecar: str | Path | None = None) -> Callable[[Any], Any]:
+    """The arm's tree map: a POSITIONED syntax-mode record (X-064's stored `syntax`) → the positionless
+    tree `tree_print` reads."""
     if arm == "identity":
-        return lambda g: g
+        return positionless
     if arm == "strip_paren":
-        return strip_paren
+        return lambda x: strip_paren(positionless(x))
     if arm == "canon":
-        try:
-            from scmd.data.tree import canon  # the data builder's (workload §5 row "data")
+        try:  # the data builder's (workload §5 row "data")
+            from scmd.data.tree import canon, vocab
+            from scmd.data.tree.shard import TreeShard
         except ImportError as e:
-            raise SystemExit(f"--arm canon needs scmd.data.tree.canon (the data builder's; merged at "
+            raise SystemExit(f"--arm canon needs scmd.data.tree (the data builder's, tt/data; merged at "
                              f"integration): {e}")
-        return lambda g: canon.reinflate(canon.strip(g))
+        if not sidecar:
+            raise SystemExit("--arm canon needs --sidecar (its re-inflation tables)")
+        from scmd.lean.tree_print import oracle_json
+        tables = vocab.tables_of(TreeShard(sidecar).vocab)
+        return lambda x: oracle_json(canon.reinflate(canon.canonical(canon.rewrite(x), tables), tables))
     raise ValueError(f"unknown arm {arm!r}")
 
 
@@ -111,7 +120,7 @@ def k6_items(rows: Iterable[tuple[str, dict]], arm_fn: Callable[[Any], Any]) -> 
     for module, r in rows:
         g = positionless(r["syntax"])
         try:
-            t = arm_fn(g)
+            t = arm_fn(r["syntax"])
             err = None
         except Exception as e:  # noqa: BLE001 — a row the arm cannot map is a counted failure
             t, err = None, f"{type(e).__name__}: {str(e)[:200]}"
@@ -164,6 +173,7 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="tree_k6")
     ap.add_argument("--raw", required=True, help="X-064 syntax-mode output dir (one <module>.jsonl per module)")
     ap.add_argument("--arm", choices=ARMS, default="canon")
+    ap.add_argument("--sidecar", default="", help="--arm canon: the built scmd-tree/1 sidecar (its tables)")
     ap.add_argument("--n", type=int, default=2000)
     ap.add_argument("--seed", type=int, default=20261012)
     ap.add_argument("--per-file", type=int, default=5)
@@ -182,7 +192,7 @@ def main(argv: list[str] | None = None) -> int:
     pins = VV.check_pins(a.scmd_bench, a.spec, a.release)
     check = TP.bound_tree_rowcheck(pins, jobs=a.jobs, request_timeout_s=a.request_timeout_s,
                                    python=a.python or sys.executable)
-    items = k6_items(draw_rows(Path(a.raw), a.n, a.seed, a.per_file), canon_fns(a.arm))
+    items = k6_items(draw_rows(Path(a.raw), a.n, a.seed, a.per_file), canon_fns(a.arm, a.sidecar or None))
     todo = [i for i, it in enumerate(items) if it["tree"] is not None]
     res = print_trees([PrintItem(i, _Target(f"{items[i]['module']}:{items[i]['id']}", items[i]["module"],
                                             items[i]["const"]), items[i]["tree"]) for i in todo],
@@ -193,7 +203,8 @@ def main(argv: list[str] | None = None) -> int:
     out = {"what": "K6: strip -> re-inflate -> Lean tree_print (parenthesizer, printer v2, parse back) on gold "
                    "trees; R1 = Python re-inflation identity AND printed AND eq_p",
            "not_gated": "Analysis only: nothing here moves a config/gates.toml threshold or edits an [m] figure.",
-           "arm": a.arm, "raw": a.raw, "n_requested": a.n, "seed": a.seed, "per_file": a.per_file,
+           "arm": a.arm, "sidecar": a.sidecar or None, "raw": a.raw, "n_requested": a.n, "seed": a.seed,
+           "per_file": a.per_file,
            "rows_sha": tree_sha([[it["module"], it["id"]] for it in items]),
            **reduce(items, printed), "print_pass": summarize(res), "pins": pins.as_dict(),
            "host": socket.gethostname(), "wall_s": round(time.time() - t0, 1)}
