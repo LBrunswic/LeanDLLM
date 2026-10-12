@@ -18,8 +18,9 @@ the gold control (`tree_gold_control.py`) at ~0.967. This measures the escape pa
   gold text, `gold_names` says why), anywhere else the hole's
   source spelling, as `scmd.data.tree.build.encode_row`'s own round-trip check spells it;
 - two encodings of the same plain tree, printed in one call per module: `oracle` =
-  `scmd.lean.tree_print.oracle_json` and `render` = `render.to_lean_json`, which differ only in how a
-  name is read (`[anonymous]`), so the `render` arm's `eq_p` is the price of that difference;
+  `scmd.lean.tree_print.oracle_json` and `render` = `render.to_lean_json`. At tt/data 36eb446 they
+  differed in how a name is read (`[anonymous]`: `render` eq_p 59/110 against 106/110); since
+  tt2/render `render.to_lean_json` IS `oracle_json`, so the two arms must now agree row for row;
 - every `oracle` print verified by the UNCHANGED kernel-mode verifier (`scmd.lean.v5e_verify`).
 
 It imports the data builder's modules (`scmd.data.tree`, branch tt/data); before the merge, run it with
@@ -106,10 +107,12 @@ def tree_rows(src_dir: Path, want: set[int]) -> dict[int, tuple[str, dict]]:
 def gold_names(B, L, r: dict, vs, spans, text: str, cp, stats: collections.Counter):
     """Hole x -> its text: in field position the referenced constant's last component (the
     `NameResolver` rule), else the hole's own spelling. FIELD POSITION is read off the gold text (the
-    hole follows a `.`), not off render's `field` flag: render marks EVERY child of a `proj` /
+    hole follows a `.`), not off render's `field` flag, and the two are compared
+    (`render_field_flag_disagrees`). At tt/data 36eb446 render marked EVERY child of a `proj` /
     `dotIdent` / `pipeProj` node as field position, the projected term included, so
-    `(Fin.le_castSucc_iff).2` would be written `(le_castSucc_iff).2` (counted as
-    `render_field_flag_disagrees`; a defect of tt/data's `render._cnodes`, reported, not fixed here)."""
+    `(Fin.le_castSucc_iff).2` was written `(le_castSucc_iff).2`: 18 disagreements in the 110 rows.
+    tt2/render keys field position by slot (`render.FIELD_SLOTS`) and the same rows count 0
+    (`tests/unit/test_tree_render.py`)."""
     from scmd.data.view.decode import display, user_parts
     holes = [(a, b) for (a, b), k in zip(spans, vs.keys) if k == L.HOLE]
     off = r["proof_off"]

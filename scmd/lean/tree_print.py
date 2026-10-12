@@ -134,10 +134,12 @@ def oracle_json(plain: Sequence) -> list:
     """The data builder's PLAIN tree (`scmd.data.tree.render.to_plain`: `["node", kind, kids]`,
     `["atom", v]`, `["ident", raw, val]`, `["escape", category, text]`, kinds and values as
     `Name.toString` strings or raw spellings) as the JSON `tree_print` reads, names through
-    `name_parts`. It is `render.to_lean_json` with one difference that matters to `eq_p`: a name is
-    read as Lean prints it, so the `[anonymous]` of a re-inflated `hygieneInfo` is the EMPTY name (what
-    the parser builds), where `render.name_json` makes it a one-component name `«[anonymous]»` and the
-    print can never come back `structEq` to it."""
+    `name_parts`. It is THE encoding: `scmd.data.tree.render.to_lean_json` calls it (one code path,
+    tt2/render). A name is read as Lean prints it, so the `[anonymous]` of a re-inflated `hygieneInfo` is
+    the EMPTY name (what the parser builds) and `_private.M.0.x`'s `0` is numeric; the data builder's
+    first encoder made both one-component STRING names (`«[anonymous]»`), and a print can never come
+    back `structEq` to those (eq_p 59/110 against 106/110 on tt/lean's gold escape rows; 16,738 of the
+    sidecar's 178,717 rows encoded differently)."""
     tag = plain[0]
     if tag == "node":
         return ["node", name_parts(str(plain[1])), [oracle_json(c) for c in plain[2]]]
@@ -166,6 +168,115 @@ def tree_sha(tree: Any) -> str:
     """The identity of a tree for dedup and records: sha256 of its canonical JSON, 32 hex."""
     b = json.dumps(tree, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")
     return hashlib.sha256(b).hexdigest()[:32]
+
+
+# ══ D24: equality modulo D12's choice collapse ═══════════════════════════════════════════════════
+CHOICE = [["s", "choice"]]
+
+
+def collapse_choice(t: Sequence) -> list:
+    """The positionless tree with every `choice` node replaced by its FIRST alternative: D12's collapse
+    (`scmd.data.tree.canon.rewrite`), applied to a tree in this module's encoding."""
+    if t[0] != "node":
+        return list(t)
+    if t[1] == CHOICE and t[2]:
+        return collapse_choice(t[2][0])
+    return ["node", t[1], [collapse_choice(c) for c in t[2]]]
+
+
+def is_escape(t: Sequence) -> bool:
+    return t[0] == "node" and t[1] == [["s", c] for c in ESCAPE_KIND]
+
+
+def eq_modulo_choice(sent: Sequence, parsed: Sequence) -> bool:
+    """D24: `sent` and `parsed` equal modulo `paren` (what `eq_p` compares) AND modulo D12's choice
+    collapse, a `choice` on either side counting as its first alternative. The tree model never emits a
+    `choice` (D12), and the parser builds one again when it reads the print back, so `eq_p` is false on
+    such a tree for a reason that is not a defect of the print (tt/lean's escape run: 3 of 4 `eq_p` false
+    were Aesop's `choice`). An ESCAPE node in `sent` matches whatever subtree `parsed` has there: its text
+    was parsed by Lean itself, in its category, in the declaration's scope (`ScmdOracle/TreeEscape.lean`),
+    and the oracle already chose the escape parse that comes back `eq_p` where one does (`escape_combos`).
+    Kernel acceptance of the printed text stays the binding criterion (R2); this is a diagnostic."""
+    def go(a, b) -> bool:
+        if is_escape(a):
+            return True
+        if a[0] != b[0]:
+            return False
+        if a[0] != "node":
+            return list(a) == list(b)
+        if a[1] != b[1] or len(a[2]) != len(b[2]):
+            return False
+        return all(go(x, y) for x, y in zip(a[2], b[2]))
+    return go(strip_paren(collapse_choice(sent)), strip_paren(collapse_choice(parsed)))
+
+
+def reparse_request(rid: Any, module: str, const: Sequence[Sequence[Any]], text: str, *,
+                    sep: str = SEP) -> dict[str, Any]:
+    """`"mode": "syntax"` on a PRINTED text (scmd-bench `ScmdOracle/RowCheck.lean` `syntaxProbe`): the
+    declaration elaborated with `text` as its proof, and the proof's parse tree returned as `syntax`
+    (`posSyntaxJson`). No goals and no round trip: only the tree is read. Its verdict is NOT a kernel
+    verdict of record — `v5e_verify` judges texts."""
+    return {"id": rid, "module": module, "const": [[k, p] for k, p in const], "mode": "syntax", "sep": sep,
+            "proof": text, "goals": "none", "roundtrip": False}
+
+
+@dataclass(frozen=True)
+class Reparsed:
+    """A printed text read back by Lean: its tree in this module's encoding (`positionless`), or None
+    with the reason."""
+
+    target: str
+    proof_sha: str
+    tree: Any
+    why: str | None
+
+
+def reparse_texts(items: Iterable[tuple[Any, str]], *, check: CheckFn, sep: str = SEP,
+                  max_requests: int = 20000, max_per_module: int = 256,
+                  progress: Callable[[str], None] | None = None) -> dict[tuple[str, str], Reparsed]:
+    """`(target key, proof_sha) -> Reparsed` for each distinct (target, text), through `check` (a
+    rowcheck bound to the tree-print checkout), packed and bisected as `print_trees` packs them."""
+    from scmd.lean.v5e_verify import CheckLog, check_bisect, proof_sha
+
+    uniq: dict[tuple[str, str], int] = {}
+    reqs: list[dict] = []
+    keys: list[tuple[str, str]] = []
+    for target, text in items:
+        k = (str(target.key), proof_sha(text))
+        if k not in uniq:
+            uniq[k] = len(keys)
+            keys.append(k)
+            reqs.append(reparse_request(len(reqs), target.module, target.const_json(), text, sep=sep))
+    out: dict[tuple[str, str], Reparsed] = {}
+    log = CheckLog()
+    calls = plan_calls(reqs, max_requests=max_requests, max_per_module=max_per_module)
+    for i, call in enumerate(calls):
+        if progress:
+            progress(f"reparse call {i + 1}/{len(calls)}: {len(call)} texts")
+        for o in check_bisect(call, check, log=log):
+            k = keys[int(o["id"])]
+            syn = o.get("syntax")
+            out[k] = Reparsed(k[0], k[1], positionless(syn) if syn else None,
+                              None if syn else str(o.get("syntax_why") or o.get("status") or "no_syntax"))
+    return out
+
+
+def oracle_binary(scmd_bench: str | Path) -> dict[str, Any]:
+    """WHICH BINARY a step ran: the checkout's `scmd-oracle` executable (`scmdb/rowcheck.py`
+    `build_oracle`: `lean/scmd-oracle/.lake/build/bin/scmd-oracle`, rebuilt by `lake build` at each
+    call, a no-op on a clean built checkout), its sha256 and the checkout's commit."""
+    from scmd.lean.v5d_oracle import scmd_bench_commit
+
+    exe = Path(scmd_bench) / "lean" / "scmd-oracle" / ".lake" / "build" / "bin" / "scmd-oracle"
+    out: dict[str, Any] = {"scmd_bench": str(scmd_bench), "commit": scmd_bench_commit(scmd_bench),
+                           "binary": str(exe), "sha256": None}
+    if exe.is_file():
+        h = hashlib.sha256()
+        with open(exe, "rb") as fh:
+            for chunk in iter(lambda: fh.read(1 << 20), b""):
+                h.update(chunk)
+        out["sha256"] = h.hexdigest()
+    return out
 
 
 # ══ the request and the classifier ═══════════════════════════════════════════════════════════════
@@ -372,7 +483,8 @@ def write_prints(path: str | Path, res: PrintResult, *, pins: Mapping[str, Any] 
     return path
 
 
-__all__ = ["ESCAPE_KIND", "FAIL_PREFIX", "FORMAT", "MODE_SOURCE", "PRINTED", "PrintItem", "PrintResult", "Printed",
-           "ROOT_ESCAPE", "STATUSES", "TreePrintError", "bound_tree_rowcheck", "build_request", "classify_print",
-           "escape", "ident", "name_parts", "oracle_json", "plan_calls", "positionless", "print_trees",
-           "require_mode", "strip_paren", "summarize", "tree_sha", "write_prints"]
+__all__ = ["CHOICE", "ESCAPE_KIND", "FAIL_PREFIX", "FORMAT", "MODE_SOURCE", "PRINTED", "PrintItem", "PrintResult",
+           "Printed", "ROOT_ESCAPE", "Reparsed", "STATUSES", "TreePrintError", "bound_tree_rowcheck", "build_request",
+           "classify_print", "collapse_choice", "eq_modulo_choice", "escape", "ident", "is_escape", "name_parts",
+           "oracle_binary", "oracle_json", "plan_calls", "positionless", "print_trees", "reparse_request",
+           "reparse_texts", "require_mode", "strip_paren", "summarize", "tree_sha", "write_prints"]
