@@ -4,7 +4,7 @@
 > emits a report. Every result is QUOTED from the campaign's own write-up, which is named on the
 > slide; this deck re-derives nothing and reads no result its campaign has not read.*
 
-**2026-09-22 · orchestrator · node1.** One slide per experiment, always in the same five parts —
+**2026-09-22 · orchestrator · node1; v5e slides ([S43f], X-064, X-062) added 2026-10-12.** Slides older than 2026-09-22 are not re-reconciled. One slide per experiment, always in the same five parts —
 **Question** · **What is varied** · **Metric that was pre-registered to matter** · **Result** ·
 **What it adds to the picture** — plus its **status**. Experiment ids are the shared register's
 (`plan/EXPERIMENTS.md`); X-049…X-053 are on an unmerged branch and are marked so.
@@ -66,6 +66,9 @@ as the binding constraint and which **no experiment on this list touches**.
 | X-049…X-053 | noise curriculum *(unmerged)* | objective | **running** (screen) | — |
 | X-012, X-013, X-048 | P17 Phase 2 optimiser arms, Phase 3 | optimiser | designed, blocked | one admitted arm rests on a voided quantity |
 | X-033…X-035 | weight negation | regularisation | designed (X-035 deferred by you) | — |
+| [S43f] / X-063 | the first v5e pilot | named core | **measured** | headline write-up owed |
+| X-064 | tree-structured proofs | sampler / representation | M0–M5 **measured**; `l1seq160` **running** | tree vs sampler is yours |
+| X-062 | v5e foundation arm | named core | **built, held** on [S43g] | — |
 | X-040…X-047 | proposals and infrastructure | — | proposed / superseded | see the last slide |
 
 ---
@@ -396,6 +399,57 @@ screen promotes nothing** — X-052's 100-epoch pair decides (`tests/fixtures/tc
 **Result.** None yet.
 **What it adds.** The only running experiment on the objective since P5 closed its line.
 **Status.** Screen running: seed 0 on third:0 (since 07:41Z), seed 2 on the 4090 (since 11:23Z); seed 1 starts on top:0 ~14:25Z today.
+
+---
+
+## [S43f] / X-063 · The first v5e pilot — does a named core beat `none`?
+
+**Question.** On the v5e view, does naming a core of constants (`lean_core`, `top100`) raise verified
+pass@32 over the no-core arm `none`, on the ambient floor's complement?
+**What is varied.** The named core (none / lean_core / top100) × seed (1, 2); pilot-40M, 100 epochs.
+X-063 registers the orchestrator-run evaluation (draws, Lean verification, scoring).
+**Pre-registered metric.** Each named-core arm's paired gain over `none` at the same seed, pass@32
+on the 881-target complement, and the three-arm rule D7 (`[S43f]` in `config/gates.toml`).
+**Result.** Quoted from `doc/s43f-report-2026-10-10.md` §3: `none` s2 pass@128 **0.1411** on the
+complement; `lean_core` trails `none` by **0.013–0.032 at pass@32** across the two seeds;
+`top100` s2 trails by **0.0274**. The report calls these arm-level differences of means, "not the
+decision". The decision, `score-headline/` (written 11 Oct 10:33Z), is **not located** in a
+committed write-up.
+**What it adds.** The verifier and floor controls (gold accepted 997/1,000, floor 119/1,000), and
+the motivation for X-064: about two thirds of complement draws fail on syntax.
+**Status.** MEASURED (draws, verification, score complete); headline write-up owed.
+
+---
+
+## X-064 · Tree-structured proofs — feasibility (M0–M5), and the `l1seq160` re-read
+
+**Question.** Is generating proofs as Lean `Syntax` trees worth building, given that most [S43f]
+draws fail on syntax?
+**What is varied.** M0: the sampler (off / seqprefix / seq / l1seq / l1) on `none` e100, within card.
+M1–M4: census, round trip, goals at tactics and holes. `l1seq160`: seq+early stop vs default at
+pass@128, all 1,000 targets, three arms.
+**Pre-registered metric.** Report-only guide values in the plan; no `gates.toml` row.
+**Result.** Quoted from `doc/x064-morning-2026-10-12.md` (`exp/tree-fullcorpus`): the tree is
+exact (R1 = R2 = 1.0 over 186,012 rows); sequential commitment cuts syntax failures **0.64 → 0.125**
+(seed 1) and **0.68 → 0.154** (seed 2), and pass@1 roughly triples. The erratum (`1b89808`) adds
+that seq costs **14.8–17.9×** per draw, and at matched compute its gain is **not significant**.
+`l1seq160` is running; nothing from it is quoted.
+**What it adds.** It weakens the tree's main motivation, and makes the sampler the cheaper lever.
+Tree vs sampler is the maintainer's decision (§6 of the report).
+**Status.** M0–M5 MEASURED; `l1seq160` RUNNING on 4 cards (ETA Tue 13 Oct, derived).
+
+---
+
+## X-062 · The v5e foundation arm
+
+**Question.** Does a static foundation core (401 Lean 4 core constants, chosen for
+identifiability) raise verified pass@32 over [S43f] `none` at the same seed?
+**What is varied.** The core: `foundation` vs [S43f]'s `none`, seeds 1 and 2.
+**Pre-registered metric.** The [S43g] draft (spec §10, `orch/v5e-foundation-pilot`).
+**Result.** None. Not run.
+**What it adds.** —
+**Status.** BUILT and placed on third GPU0/1. Both supervisors are installed and **held on the
+maintainer's [S43g] marker since 11 Oct 01:45Z**.
 
 ---
 

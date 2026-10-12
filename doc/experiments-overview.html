@@ -28,11 +28,11 @@ p.part.status > span:last-child{color:#d2a8ff;font-weight:600}
 nav.toc{columns:3;font-size:13px;margin:8px 0 0} nav.toc a{color:#9ecbff;text-decoration:none}
 .gantt-wrap{margin:6px -10px 4px}
 </style></head><body><div id="deck"><section id="scmd--every-experiment-to-date-and-what-each-one-adds" class="level1">
-<h1>SCMD — every experiment to date, and what each one adds</h1><nav class="toc"><div><a href="#0--the-picture-in-one-slide">0 · The picture in one slide</a></div><div><a href="#index--all-experiments-by-the-question-they-serve">Index — all experiments, by the question they serve</a></div><div><a href="#a1--r4--pilot-scmd-against-a-matched-autoregressive-arm">A1 · R4 — pilot SCMD against a matched autoregressive arm</a></div><div><a href="#a2--pass256-saturation-x-025">A2 · pass@256 saturation (X-025)</a></div><div><a href="#a3--the-sampler-screen-x-024-and-the-sampler-branch">A3 · The sampler screen (X-024) and the sampler branch</a></div><div><a href="#a3b--accuracy-by-model-and-denoising-steps">A3b · Accuracy by model and denoising steps</a></div><div><a href="#a4--main-150m-x-023-s18-s29">A4 · main-150M (X-023; S18, S29)</a></div><div><a href="#a5--encoder-kinds--the-signature-channel-x-028-s30-s34">A5 · Encoder kinds — the signature channel (X-028; S30, S34)</a></div><div><a href="#a6--the-depth-ladder-x-027">A6 · The depth ladder (X-027)</a></div><div><a href="#a7--s37--the-twelve-arm-training-recipe-screen">A7 · S37 — the twelve-arm training-recipe screen</a></div><div><a href="#p1--p17-phase-0--diagnostics-x-001">P1 · P17 Phase 0 — diagnostics (X-001)</a></div><div><a href="#p2--p17-lr-branch-ladder--0b--0c--0d--0j-x-002-x-003-x-004-x-010">P2 · P17 LR branch ladder — 0b / 0c / 0d / 0j (X-002, X-003, X-004, X-010)</a></div><div><a href="#p3--p17-stability--the-catapult-and-the-repeats-x-005x-009">P3 · P17 stability — the catapult and the repeats (X-005…X-009)</a></div><div><a href="#p4--p17-phase-0k--does-the-lr-gain-survive-ema-x-014">P4 · P17 Phase 0k — does the LR gain survive EMA? (X-014)</a></div><div><a href="#p5--p17-phase-1--the-objective-screen-x-011">P5 · P17 Phase 1 — the objective screen (X-011)</a></div><div><a href="#p6--p17-phase-2--the-d2-gate-does-held-out-loss-select-the-proving-checkpoint">P6 · P17 Phase 2 — the D2 gate: does held-out loss select the proving checkpoint?</a></div><div><a href="#x-020--fixed-k-capacity-re-score">X-020 · Fixed-K capacity re-score</a></div><div><a href="#x-021--k-capacity-training-arms-k8-k16">X-021 · K-capacity training arms (K8, K16)</a></div><div><a href="#x-054--the-held-out-re-scoring-family">X-054 · The held-out re-scoring family</a></div><div><a href="#x-029x-032--the-schedule-round--four-arms-one-knob-each">X-029…X-032 · The schedule round — four arms, one knob each</a></div><div><a href="#x-049x-053--the-noise-curriculum-unmerged-branch">X-049…X-053 · The noise curriculum (unmerged branch)</a></div><div><a href="#designed-not-run--and-proposals">Designed, not run — and proposals</a></div></nav>
+<h1>SCMD — every experiment to date, and what each one adds</h1><nav class="toc"><div><a href="#0--the-picture-in-one-slide">0 · The picture in one slide</a></div><div><a href="#index--all-experiments-by-the-question-they-serve">Index — all experiments, by the question they serve</a></div><div><a href="#a1--r4--pilot-scmd-against-a-matched-autoregressive-arm">A1 · R4 — pilot SCMD against a matched autoregressive arm</a></div><div><a href="#a2--pass256-saturation-x-025">A2 · pass@256 saturation (X-025)</a></div><div><a href="#a3--the-sampler-screen-x-024-and-the-sampler-branch">A3 · The sampler screen (X-024) and the sampler branch</a></div><div><a href="#a3b--accuracy-by-model-and-denoising-steps">A3b · Accuracy by model and denoising steps</a></div><div><a href="#a4--main-150m-x-023-s18-s29">A4 · main-150M (X-023; S18, S29)</a></div><div><a href="#a5--encoder-kinds--the-signature-channel-x-028-s30-s34">A5 · Encoder kinds — the signature channel (X-028; S30, S34)</a></div><div><a href="#a6--the-depth-ladder-x-027">A6 · The depth ladder (X-027)</a></div><div><a href="#a7--s37--the-twelve-arm-training-recipe-screen">A7 · S37 — the twelve-arm training-recipe screen</a></div><div><a href="#p1--p17-phase-0--diagnostics-x-001">P1 · P17 Phase 0 — diagnostics (X-001)</a></div><div><a href="#p2--p17-lr-branch-ladder--0b--0c--0d--0j-x-002-x-003-x-004-x-010">P2 · P17 LR branch ladder — 0b / 0c / 0d / 0j (X-002, X-003, X-004, X-010)</a></div><div><a href="#p3--p17-stability--the-catapult-and-the-repeats-x-005x-009">P3 · P17 stability — the catapult and the repeats (X-005…X-009)</a></div><div><a href="#p4--p17-phase-0k--does-the-lr-gain-survive-ema-x-014">P4 · P17 Phase 0k — does the LR gain survive EMA? (X-014)</a></div><div><a href="#p5--p17-phase-1--the-objective-screen-x-011">P5 · P17 Phase 1 — the objective screen (X-011)</a></div><div><a href="#p6--p17-phase-2--the-d2-gate-does-held-out-loss-select-the-proving-checkpoint">P6 · P17 Phase 2 — the D2 gate: does held-out loss select the proving checkpoint?</a></div><div><a href="#x-020--fixed-k-capacity-re-score">X-020 · Fixed-K capacity re-score</a></div><div><a href="#x-021--k-capacity-training-arms-k8-k16">X-021 · K-capacity training arms (K8, K16)</a></div><div><a href="#x-054--the-held-out-re-scoring-family">X-054 · The held-out re-scoring family</a></div><div><a href="#x-029x-032--the-schedule-round--four-arms-one-knob-each">X-029…X-032 · The schedule round — four arms, one knob each</a></div><div><a href="#x-049x-053--the-noise-curriculum-unmerged-branch">X-049…X-053 · The noise curriculum (unmerged branch)</a></div><div><a href="#s43f--x-063--the-first-v5e-pilot--does-a-named-core-beat-none">[S43f] / X-063 · The first v5e pilot — does a named core beat none?</a></div><div><a href="#x-064--tree-structured-proofs--feasibility-m0m5-and-the-l1seq160-re-read">X-064 · Tree-structured proofs — feasibility (M0–M5), and the l1seq160 re-read</a></div><div><a href="#x-062--the-v5e-foundation-arm">X-062 · The v5e foundation arm</a></div><div><a href="#designed-not-run--and-proposals">Designed, not run — and proposals</a></div></nav>
 <blockquote>
 <p><em>Analysis deck. Nothing here moves a <code>config/gates.toml</code> threshold, edits an <code>[m]</code> figure, or emits a report. Every result is QUOTED from the campaign's own write-up, which is named on the slide; this deck re-derives nothing and reads no result its campaign has not read.</em></p>
 </blockquote>
-<p><strong>2026-09-22 · orchestrator · node1.</strong> One slide per experiment, always in the same five parts — <strong>Question</strong> · <strong>What is varied</strong> · <strong>Metric that was pre-registered to matter</strong> · <strong>Result</strong> · <strong>What it adds to the picture</strong> — plus its <strong>status</strong>. Experiment ids are the shared register's (<code>plan/EXPERIMENTS.md</code>); X-049…X-053 are on an unmerged branch and are marked so.</p>
+<p><strong>2026-09-22 · orchestrator · node1; v5e slides ([S43f], X-064, X-062) added 2026-10-12.</strong> Slides older than 2026-09-22 are not re-reconciled. One slide per experiment, always in the same five parts — <strong>Question</strong> · <strong>What is varied</strong> · <strong>Metric that was pre-registered to matter</strong> · <strong>Result</strong> · <strong>What it adds to the picture</strong> — plus its <strong>status</strong>. Experiment ids are the shared register's (<code>plan/EXPERIMENTS.md</code>); X-049…X-053 are on an unmerged branch and are marked so.</p>
 <hr />
 <section id="0--the-picture-in-one-slide" class="level2">
 <h2>0 · The picture in one slide</h2>
@@ -252,6 +252,27 @@ nav.toc{columns:3;font-size:13px;margin:8px 0 0} nav.toc a{color:#9ecbff;text-de
 <td>weight negation</td>
 <td>regularisation</td>
 <td>designed (X-035 deferred by you)</td>
+<td>—</td>
+</tr>
+<tr>
+<td>[S43f] / X-063</td>
+<td>the first v5e pilot</td>
+<td>named core</td>
+<td><strong>measured</strong></td>
+<td>headline write-up owed</td>
+</tr>
+<tr>
+<td>X-064</td>
+<td>tree-structured proofs</td>
+<td>sampler / representation</td>
+<td>M0–M5 <strong>measured</strong>; <code>l1seq160</code> <strong>running</strong></td>
+<td>tree vs sampler is yours</td>
+</tr>
+<tr>
+<td>X-062</td>
+<td>v5e foundation arm</td>
+<td>named core</td>
+<td><strong>built, held</strong> on [S43g]</td>
 <td>—</td>
 </tr>
 <tr>
@@ -475,6 +496,36 @@ nav.toc{columns:3;font-size:13px;margin:8px 0 0} nav.toc a{color:#9ecbff;text-de
 <p class="part result"><span class="k">Result</span><span>None yet.</span></p>
 <p class="part"><span class="k">What it adds</span><span>The only running experiment on the objective since P5 closed its line.</span></p>
 <p class="part status"><span class="k">Status</span><span>Screen running: seed 0 on third:0 (since 07:41Z), seed 2 on the 4090 (since 11:23Z); seed 1 starts on top:0 ~14:25Z today.</span></p>
+<hr />
+</section>
+<section id="s43f--x-063--the-first-v5e-pilot--does-a-named-core-beat-none" class="level2">
+<h2>[S43f] / X-063 · The first v5e pilot — does a named core beat <code>none</code>?</h2>
+<p class="part"><span class="k">Question</span><span>On the v5e view, does naming a core of constants (<code>lean_core</code>, <code>top100</code>) raise verified pass@32 over the no-core arm <code>none</code>, on the ambient floor's complement?</span></p>
+<p class="part"><span class="k">What is varied</span><span>The named core (none / lean_core / top100) × seed (1, 2); pilot-40M, 100 epochs. X-063 registers the orchestrator-run evaluation (draws, Lean verification, scoring).</span></p>
+<p class="part"><span class="k">Pre-registered metric</span><span>Each named-core arm's paired gain over <code>none</code> at the same seed, pass@32 on the 881-target complement, and the three-arm rule D7 (<code>[S43f]</code> in <code>config/gates.toml</code>).</span></p>
+<p class="part result"><span class="k">Result</span><span>Quoted from <code>doc/s43f-report-2026-10-10.md</code> §3: <code>none</code> s2 pass@128 <strong>0.1411</strong> on the complement; <code>lean_core</code> trails <code>none</code> by <strong>0.013–0.032 at pass@32</strong> across the two seeds; <code>top100</code> s2 trails by <strong>0.0274</strong>. The report calls these arm-level differences of means, "not the decision". The decision, <code>score-headline/</code> (written 11 Oct 10:33Z), is <strong>not located</strong> in a committed write-up.</span></p>
+<p class="part"><span class="k">What it adds</span><span>The verifier and floor controls (gold accepted 997/1,000, floor 119/1,000), and the motivation for X-064: about two thirds of complement draws fail on syntax.</span></p>
+<p class="part status"><span class="k">Status</span><span>MEASURED (draws, verification, score complete); headline write-up owed.</span></p>
+<hr />
+</section>
+<section id="x-064--tree-structured-proofs--feasibility-m0m5-and-the-l1seq160-re-read" class="level2">
+<h2>X-064 · Tree-structured proofs — feasibility (M0–M5), and the <code>l1seq160</code> re-read</h2>
+<p class="part"><span class="k">Question</span><span>Is generating proofs as Lean <code>Syntax</code> trees worth building, given that most [S43f] draws fail on syntax?</span></p>
+<p class="part"><span class="k">What is varied</span><span>M0: the sampler (off / seqprefix / seq / l1seq / l1) on <code>none</code> e100, within card. M1–M4: census, round trip, goals at tactics and holes. <code>l1seq160</code>: seq+early stop vs default at pass@128, all 1,000 targets, three arms.</span></p>
+<p class="part"><span class="k">Pre-registered metric</span><span>Report-only guide values in the plan; no <code>gates.toml</code> row.</span></p>
+<p class="part result"><span class="k">Result</span><span>Quoted from <code>doc/x064-morning-2026-10-12.md</code> (<code>exp/tree-fullcorpus</code>): the tree is exact (R1 = R2 = 1.0 over 186,012 rows); sequential commitment cuts syntax failures <strong>0.64 → 0.125</strong> (seed 1) and <strong>0.68 → 0.154</strong> (seed 2), and pass@1 roughly triples. The erratum (<code>1b89808</code>) adds that seq costs <strong>14.8–17.9×</strong> per draw, and at matched compute its gain is <strong>not significant</strong>. <code>l1seq160</code> is running; nothing from it is quoted.</span></p>
+<p class="part"><span class="k">What it adds</span><span>It weakens the tree's main motivation, and makes the sampler the cheaper lever. Tree vs sampler is the maintainer's decision (§6 of the report).</span></p>
+<p class="part status"><span class="k">Status</span><span>M0–M5 MEASURED; <code>l1seq160</code> RUNNING on 4 cards (ETA Tue 13 Oct, derived).</span></p>
+<hr />
+</section>
+<section id="x-062--the-v5e-foundation-arm" class="level2">
+<h2>X-062 · The v5e foundation arm</h2>
+<p class="part"><span class="k">Question</span><span>Does a static foundation core (401 Lean 4 core constants, chosen for identifiability) raise verified pass@32 over [S43f] <code>none</code> at the same seed?</span></p>
+<p class="part"><span class="k">What is varied</span><span>The core: <code>foundation</code> vs [S43f]'s <code>none</code>, seeds 1 and 2.</span></p>
+<p class="part"><span class="k">Pre-registered metric</span><span>The [S43g] draft (spec §10, <code>orch/v5e-foundation-pilot</code>).</span></p>
+<p class="part result"><span class="k">Result</span><span>None. Not run.</span></p>
+<p class="part"><span class="k">What it adds</span><span>—</span></p>
+<p class="part status"><span class="k">Status</span><span>BUILT and placed on third GPU0/1. Both supervisors are installed and <strong>held on the maintainer's [S43g] marker since 11 Oct 01:45Z</strong>.</span></p>
 <hr />
 </section>
 <section id="designed-not-run--and-proposals" class="level2">

@@ -18,20 +18,15 @@
 # Times are UTC ISO-8601. `basis` is mandatory: measured / sibling / design estimate / derived.
 
 [meta]
-generated_at = "2026-10-11T00:40:00Z"
-horizon_start = "2026-10-11T00:00:00Z"
-horizon_end   = "2026-10-18T00:00:00Z"
-now           = "2026-10-11T00:40:00Z"
+generated_at = "2026-10-12T13:05:00Z"
+horizon_start = "2026-10-12T00:00:00Z"
+horizon_end   = "2026-10-19T00:00:00Z"
+now           = "2026-10-12T13:05:00Z"
 
 [[campaign]]
-key = "s43f"
-name = "[S43f] — the first v5e pilot: 3 arms x 2 seeds x 100 epochs"
-question = "Does a named core (lean_core, top100) beat none on verified pass@32 over the ambient floor's complement?"
-[[campaign]]
-key = "s43f-eval"
-name = "[S43f] evaluation — draws (one card per epoch x seed group) and Lean verification on node1"
-question = "The epoch-16 stop clause, then pass@32 / pass@128 at epochs 16, 50 and 100."
-
+key = "l1seq160"
+name = "X-064 l1seq160 — pass@128 draws with the sequential sampler's exact early stop, all 1,000 [S43f] test targets"
+question = "Re-read X-064 M0's equal-compute comparison (sequential vs default sampler) once the early stop cuts the 15-18x cost."
 [[campaign]]
 key = "x062"
 name = "X-062 — the v5e foundation arm (static core chosen for identifiability)"
@@ -40,81 +35,82 @@ question = "Does a static foundation core raise verified pass@32 over [S43f] non
 [[lane]]
 id = "node1:0"
 label = "node1 · RTX 4090"
-note = "trains top100 seed 2; then draws and every Lean verification"
+note = "l1seq160 worker; CPU 0-15 is scmd-lead's v6a P5 build, CPU 16-31 the X-064 finalize"
 [[lane]]
 id = "ws-rtx4090:0"
 label = "ws-rtx4090 · RTX 4090"
-note = "draw host"
+note = "l1seq160 worker; standing OK for evaluation work"
 [[lane]]
 id = "ws-rtx5080-top:0"
 label = "top · 5080 GPU0"
-note = "permitted draw host; 16 GB"
+note = "l1seq160 worker; top's CPU runs the l1seq160 verify loop"
 [[lane]]
 id = "ws-rtx5080-top:1"
 label = "top · 5080 GPU1"
-note = "permitted draw host; 16 GB"
+note = "l1seq160 worker"
 [[lane]]
 id = "ws-rtx5080-third:0"
 label = "third · 5080 GPU0"
-note = "not a draw host; X-062 training placed here by its spec"
+note = "X-062 seed 1 supervisor installed, HELD on the maintainer's [S43g] marker since 11 Oct 01:45Z"
 [[lane]]
 id = "ws-rtx5080-third:1"
 label = "third · 5080 GPU1"
-note = "not a draw host; X-062 training placed here by its spec"
+note = "X-062 seed 2 supervisor installed, HELD on the marker"
 [[lane]]
 id = "hyperlolipop:0"
 label = "hyperlolipop · laptop 4090"
-note = "16 GB laptop; can verify in Lean"
+note = "the maintainer's workstation; 16 GB; nothing staged for v5e"
 
-# ── training: six runs (ends re-derived 2026-10-09 12:40Z from WALL-CLOCK progress between two
-#    observations — step_ms alone omits checkpoint pauses and put lean_core s2 2.5 h early)
-# ── six runs, one per card, launched 2026-10-07 from corpus/v5e 85c2523 (plan/queue/
-#    2026-10-07-*-s43f-*-r2.toml). Ends re-derived 2026-10-08 00:40Z from each run's own
-#    $data_root/runs/<run>/metrics.jsonl (pulled hourly by v5e-fleet-pull.timer): mean step_ms over
-#    the last 2,000 steps x the steps remaining of 252,300, from the file's sync time.
-# ── re-planned 2026-10-10 ~10:30Z: training complete (6/6); draws headline-first at batch 32 (4090s)
-#    and batch 16 (5080 top); held-out loss on third. See doc/s43f-report-2026-10-10.md.
-# ── re-planned 2026-10-11 00:40Z: [S43f] headline draws finishing; X-062 (orch/v5e-foundation-pilot) proposed on third.
-[[block]]
-lane = "ws-rtx4090:0"
-campaign = "s43f-eval"
-job = "draws e100 s2 top100"
-exp = "[S43f]"
-what = "epoch-100 seed-2, arm top100 (the group's last arm), batch 32"
-state = "running"
-start = "2026-10-10T23:10:00Z"
-end   = "2026-10-11T07:35:00Z"
-basis = "measured on this arm: 26,698 draws in 84 min (0.189 s) at 00:34Z"
-[[block]]
-lane = "ws-rtx4090:0"
-campaign = "s43f-eval"
-job = "draws e50 seed2"
-exp = "[S43f]"
-what = "epoch-50 seed-2 group (interim), batch 32 — same remote chain"
-state = "committed"
-start = "2026-10-11T07:35:00Z"
-end   = "2026-10-11T16:45:00Z"
-basis = "sibling: 192,000 x 0.17 s = 9.1 h"
-[[block]]
-lane = "node1:0"
-campaign = "s43f-eval"
-job = "draws e100 s1 top100"
-exp = "[S43f]"
-what = "epoch-100 seed-1, arm top100 (the group's last arm), batch 32"
-state = "running"
-start = "2026-10-11T00:04:00Z"
-end   = "2026-10-11T08:40:00Z"
-basis = "measured on this arm: 9,257 draws in 30 min (0.194 s) at 00:34Z"
+# ── re-planned 2026-10-12 13:05Z by a new orchestrator session (took the stale role, no --force).
+#    [S43f]'s draws and verification are complete (score-headline/ written 11 Oct 10:33Z). The four
+#    working cards run the l1seq160 chunk queue: 100 chunks x 10 targets x {l1seq, orig} x 3 arms, seed 1,
+#    claimed by mkdir on top (/home/ladmin/x064verify/seqdata/claim), kept alive by node1's
+#    /data/scmd/data/x064_draws/l1seq160/watch_step6.sh. A dead worker loses at most its chunk.
+#    ETA basis (derived, all four lanes): 26 of 100 chunks done at 12:40Z; 20 completed 06:10-12:40Z
+#    with four cards (3.1/h), 10 in the last two hours (5/h); 74 remaining -> 15-24 h -> Tue 13 Oct
+#    04:00-13:00Z. Plotted at the midpoint.
 [[block]]
 lane = "ws-rtx5080-top:0"
-campaign = "s43f-eval"
-job = "draws e16 seed2"
-exp = "[S43f]"
-what = "epoch-16 seed-2 group (interim), batch 16"
+campaign = "l1seq160"
+job = "l1seq160 worker top-g0"
+exp = "X-064"
+what = "chunk queue worker, seed 1, both samplers x 3 arms per chunk, batch 32"
 state = "running"
-start = "2026-10-10T22:57:00Z"
-end   = "2026-10-11T11:20:00Z"
-basis = "measured: none arm 24,957 draws in 97 min (0.233 s); 192,000 = 12.4 h"
+start = "2026-10-11T23:57:00Z"
+end   = "2026-10-13T08:30:00Z"
+basis = "derived from the queue's completion rate (above); range Tue 04:00-13:00Z"
+[[block]]
+lane = "ws-rtx5080-top:1"
+campaign = "l1seq160"
+job = "l1seq160 worker top-g1"
+exp = "X-064"
+what = "chunk queue worker, seed 1, batch 32"
+state = "running"
+start = "2026-10-11T23:52:00Z"
+end   = "2026-10-13T08:30:00Z"
+basis = "derived from the queue's completion rate; range Tue 04:00-13:00Z"
+[[block]]
+lane = "node1:0"
+campaign = "l1seq160"
+job = "l1seq160 worker node1-4090"
+exp = "X-064"
+what = "rworker2.sh, takes the highest chunk first; halts between chunks on ~/ssd-scmd/x064seq/data/STOP"
+state = "running"
+start = "2026-10-12T06:11:00Z"
+end   = "2026-10-13T08:30:00Z"
+basis = "derived from the queue's completion rate; range Tue 04:00-13:00Z"
+[[block]]
+lane = "ws-rtx4090:0"
+campaign = "l1seq160"
+job = "l1seq160 worker ws4090"
+exp = "X-064"
+what = "rworker2.sh, takes the highest chunk first"
+state = "running"
+start = "2026-10-12T06:09:00Z"
+end   = "2026-10-13T08:30:00Z"
+basis = "derived from the queue's completion rate; range Tue 04:00-13:00Z"
+
+# ── X-062: proposed exactly as the 11 Oct deck placed it, shifted to "marker today ~14:00Z".
 [[block]]
 lane = "ws-rtx5080-third:0"
 campaign = "x062"
@@ -122,9 +118,9 @@ job = "X-062 foundation seed 1 (train)"
 exp = "X-062"
 what = "pilot-40M, foundation core (401), seed 1, 100 epochs — supervisor INSTALLED, held on the maintainer marker"
 state = "proposed"
-start = "2026-10-11T09:30:00Z"
-end   = "2026-10-14T00:00:00Z"
-basis = "measured sibling: [S43f] runs took 2.30-2.82 d on these cards; starts when the marker is created (shown from ~09:30Z, after D7)"
+start = "2026-10-12T14:00:00Z"
+end   = "2026-10-15T04:00:00Z"
+basis = "measured sibling: [S43f] runs took 2.30-2.82 d on these cards; starts within a minute of the marker"
 [[block]]
 lane = "ws-rtx5080-third:1"
 campaign = "x062"
@@ -132,56 +128,76 @@ job = "X-062 foundation seed 2 (train)"
 exp = "X-062"
 what = "foundation core (401), seed 2 — supervisor INSTALLED, held on the marker"
 state = "proposed"
-start = "2026-10-11T09:30:00Z"
-end   = "2026-10-14T00:00:00Z"
+start = "2026-10-12T14:00:00Z"
+end   = "2026-10-15T04:00:00Z"
 basis = "as seed 1"
 [[block]]
 lane = "node1:0"
 campaign = "x062"
 job = "X-062 draws e100 s1"
 exp = "X-062"
-what = "epoch-100 seed-1 draws on none's card (spec §4 rule 2)"
+what = "epoch-100 seed-1 draws on none's card (spec §4 rule 2), batch 32"
 state = "proposed"
-start = "2026-10-14T01:00:00Z"
-end   = "2026-10-14T10:00:00Z"
+start = "2026-10-15T05:00:00Z"
+end   = "2026-10-15T14:00:00Z"
 basis = "spec §6: ~8 h + verification"
 [[block]]
 lane = "ws-rtx4090:0"
 campaign = "x062"
 job = "X-062 draws e100 s2"
 exp = "X-062"
-what = "epoch-100 seed-2 draws on none's card"
+what = "epoch-100 seed-2 draws on none's card, batch 32"
 state = "proposed"
-start = "2026-10-14T01:00:00Z"
-end   = "2026-10-14T10:00:00Z"
+start = "2026-10-15T05:00:00Z"
+end   = "2026-10-15T14:00:00Z"
 basis = "spec §6"
 
 # ── gaps
 [[gap]]
-lane = "ws-rtx4090:0"
-start = "2026-10-11T16:45:00Z"
-why = "after [S43f]; X-062 draws only if X-062 runs (list not frozen)"
+lane = "node1:0"
+start = "2026-10-13T08:30:00Z"
+end   = "2026-10-15T05:00:00Z"
+why = "after l1seq160: nothing designed and unblocked on the v5e line; X-062's draws come Thu only if it is signed today"
 [[gap]]
 lane = "node1:0"
-start = "2026-10-11T08:40:00Z"
-why = "after [S43f]'s last draw; node1 CPU does [S43f] verification to ~18:00Z, then scmd-lead's P5 build (CPU); X-062 draws mid-week if approved"
+start = "2026-10-15T14:00:00Z"
+why = "after X-062's draws: nothing designed"
 [[gap]]
-lane = "ws-rtx5080-top:1"
-start = "2026-10-10T22:57:00Z"
-why = "its interim group finished early; nothing designed and unblocked"
+lane = "ws-rtx4090:0"
+start = "2026-10-13T08:30:00Z"
+end   = "2026-10-15T05:00:00Z"
+why = "after l1seq160: nothing designed; X-062 draws Thu only if signed"
+[[gap]]
+lane = "ws-rtx4090:0"
+start = "2026-10-15T14:00:00Z"
+why = "after X-062's draws: nothing designed"
 [[gap]]
 lane = "ws-rtx5080-top:0"
-start = "2026-10-11T11:20:00Z"
-why = "after the interim group; X-062 interim draws only if X-062 runs"
+start = "2026-10-13T08:30:00Z"
+why = "after l1seq160: nothing designed for a 16 GB card on the v5e line"
+[[gap]]
+lane = "ws-rtx5080-top:1"
+start = "2026-10-13T08:30:00Z"
+why = "after l1seq160: nothing designed for a 16 GB card on the v5e line"
 [[gap]]
 lane = "ws-rtx5080-third:0"
-start = "2026-10-10T14:02:00Z"
-why = "held-out done; X-062 training is placed here but HELD (core list not frozen, code partial, unsigned)"
+start = "2026-10-12T00:00:00Z"
+end   = "2026-10-12T14:00:00Z"
+why = "dark since 10 Oct 14:02Z: reserved for X-062, whose supervisor waits on the maintainer's [S43g] marker"
+[[gap]]
+lane = "ws-rtx5080-third:0"
+start = "2026-10-15T04:00:00Z"
+why = "after X-062 training (if signed): nothing designed"
 [[gap]]
 lane = "ws-rtx5080-third:1"
-start = "2026-10-10T14:02:00Z"
+start = "2026-10-12T00:00:00Z"
+end   = "2026-10-12T14:00:00Z"
 why = "as third GPU0"
 [[gap]]
+lane = "ws-rtx5080-third:1"
+start = "2026-10-15T04:00:00Z"
+why = "after X-062 training (if signed): nothing designed"
+[[gap]]
 lane = "hyperlolipop:0"
-start = "2026-10-11T00:00:00Z"
-why = "nothing placed on the laptop"
+start = "2026-10-12T00:00:00Z"
+why = "the maintainer's workstation; reboots thermally under sustained load; no v5e release or checkpoints staged"
