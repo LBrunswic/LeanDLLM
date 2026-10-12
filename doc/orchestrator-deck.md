@@ -80,10 +80,21 @@ nothing to approve before `l1seq160` ends. If 1 waits, take 2 for today only.
 - **X-064's fork role changed hands at 13:15Z** (your request): session `bridge-cse-01w1x2hvvc3rmrvws4959v56` now holds it and is writing a v5e ([S43f]) post-mortem that reads `score-headline/` (CPU only, nothing launched). `l1seq160` results go to it. The orchestrator is not writing up `score-headline/`.
 - **The orchestrator role changed hands** at 12:49Z. The previous heartbeat was 35 h stale, so this
   session took the role without `--force`. The log records the handover.
-- **To watch:** `l1seq160`'s verify batch `p002` (6,000 candidates) had been running 65 min at
-  12:53Z. Batch `p001` took 5 min. One `scmd-oracle rowcheck` call is grinding at a single core. It
-  is still progressing (calls restart) and is not stuck, but the verify tail could lag the draws.
-  Next pass checks it.
+- **To watch — top's verifier is stalled on one module.** Verify batch `p002` has been on
+  `Mathlib.CategoryTheory.Abelian.SerreClass.Localization` since 11:48Z, bisecting 256 candidates
+  at ~10 min per attempt. The 200-target scoring watcher (`wait200.sh` on node1) has read
+  `pending 35741` unchanged since 12:12Z. The previous orchestrator estimated the stall clears
+  14:30–15:30Z and the **200-target pass@128 scores land ~15:00–16:00Z** in
+  `/data/scmd/data/x064/passk_variants.json`. Hanging candidates end "unverified" and count as
+  failures, so the stall costs time, not correctness.
+- **A second verifier is staged but not active.** Copies of the flt workspace, release-b5 and the
+  oracle sit on third (`~/x064seqv`) and hyperlolipop (`~/x064verify`), ~30 GB each. They were made
+  by the previous orchestrator and nothing executes. This session will activate the copy on third's
+  CPU only if the 1,000-target tail stalls the same way. hyperlolipop's copy stays inert because it
+  is your workstation.
+- **node1 cores 16–31 are shared three ways:** the X-064 fork (≤24 GB), v6b (≤16 GB, granted by
+  the previous orchestrator 12:55Z, freezes on pressure) and `l1seq160`'s finalize. 69 GB was
+  available at 13:05Z.
 
 ---
 
@@ -97,5 +108,6 @@ nothing to approve before `l1seq160` ends. If 1 waits, take 2 for today only.
   varies 4× between chunk ranges. It is a range, not a measurement.
 - **Every outlined block is a proposal.** X-062's times assume a marker at ~14:00Z today.
 - **Nothing was launched, stopped or moved this pass.**
-- **The agenda was not updated this pass.** The calendar connector is not available in this
-  session, so `l1seq160`'s ETA has no event yet.
+- **The agenda was not updated by this session.** Its calendar connector does not load mid-session.
+  The previous orchestrator's event for the 200-target scores (15:30Z today, revised 12:40Z) stands.
+  It has no event for the 1,000-target end (Tue 13 Oct ~08:30Z).

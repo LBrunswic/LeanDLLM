@@ -148,7 +148,9 @@ document.querySelectorAll('.gantt [data-tip]').forEach(g=>{
 <li><strong>No reboot on any host.</strong> Uptimes: node1 8 d, ws-rtx4090 46 d, top 62 d, third 19 d.</li>
 <li><strong>X-064's fork role changed hands at 13:15Z</strong> (your request): session <code>bridge-cse-01w1x2hvvc3rmrvws4959v56</code> now holds it and is writing a v5e ([S43f]) post-mortem that reads <code>score-headline/</code> (CPU only, nothing launched). <code>l1seq160</code> results go to it. The orchestrator is not writing up <code>score-headline/</code>.</li>
 <li><strong>The orchestrator role changed hands</strong> at 12:49Z. The previous heartbeat was 35 h stale, so this session took the role without <code>--force</code>. The log records the handover.</li>
-<li><strong>To watch:</strong> <code>l1seq160</code>'s verify batch <code>p002</code> (6,000 candidates) had been running 65 min at 12:53Z. Batch <code>p001</code> took 5 min. One <code>scmd-oracle rowcheck</code> call is grinding at a single core. It is still progressing (calls restart) and is not stuck, but the verify tail could lag the draws. Next pass checks it.</li>
+<li><strong>To watch — top's verifier is stalled on one module.</strong> Verify batch <code>p002</code> has been on <code>Mathlib.CategoryTheory.Abelian.SerreClass.Localization</code> since 11:48Z, bisecting 256 candidates at ~10 min per attempt. The 200-target scoring watcher (<code>wait200.sh</code> on node1) has read <code>pending 35741</code> unchanged since 12:12Z. The previous orchestrator estimated the stall clears 14:30–15:30Z and the <strong>200-target pass@128 scores land ~15:00–16:00Z</strong> in <code>/data/scmd/data/x064/passk_variants.json</code>. Hanging candidates end "unverified" and count as failures, so the stall costs time, not correctness.</li>
+<li><strong>A second verifier is staged but not active.</strong> Copies of the flt workspace, release-b5 and the oracle sit on third (<code>~/x064seqv</code>) and hyperlolipop (<code>~/x064verify</code>), ~30 GB each. They were made by the previous orchestrator and nothing executes. This session will activate the copy on third's CPU only if the 1,000-target tail stalls the same way. hyperlolipop's copy stays inert because it is your workstation.</li>
+<li><strong>node1 cores 16–31 are shared three ways:</strong> the X-064 fork (≤24 GB), v6b (≤16 GB, granted by the previous orchestrator 12:55Z, freezes on pressure) and <code>l1seq160</code>'s finalize. 69 GB was available at 13:05Z.</li>
 </ul>
 <hr />
 </section>
@@ -164,7 +166,7 @@ document.querySelectorAll('.gantt [data-tip]').forEach(g=>{
 <li><strong>The <code>l1seq160</code> end time is derived</strong> from 6.5 h of chunk completions whose per-chunk time varies 4× between chunk ranges. It is a range, not a measurement.</li>
 <li><strong>Every outlined block is a proposal.</strong> X-062's times assume a marker at ~14:00Z today.</li>
 <li><strong>Nothing was launched, stopped or moved this pass.</strong></li>
-<li><strong>The agenda was not updated this pass.</strong> The calendar connector is not available in this session, so <code>l1seq160</code>'s ETA has no event yet.</li>
+<li><strong>The agenda was not updated by this session.</strong> Its calendar connector does not load mid-session. The previous orchestrator's event for the 200-target scores (15:30Z today, revised 12:40Z) stands. It has no event for the 1,000-target end (Tue 13 Oct ~08:30Z).</li>
 </ul>
 </section>
 </section>
