@@ -18,8 +18,9 @@ the gold control (`tree_gold_control.py`) at ~0.967. This measures the escape pa
   gold text, `gold_names` says why), anywhere else the hole's
   source spelling, as `scmd.data.tree.build.encode_row`'s own round-trip check spells it;
 - two encodings of the same plain tree, printed in one call per module: `oracle` =
-  `scmd.lean.tree_print.oracle_json` and `render` = `render.to_lean_json`, which differ only in how a
-  name is read (`[anonymous]`), so the `render` arm's `eq_p` is the price of that difference;
+  `scmd.lean.tree_print.oracle_json` and `render` = `render.to_lean_json`. At tt/data 36eb446 they
+  differed in how a name is read (`[anonymous]`: `render` eq_p 59/110 against 106/110); since
+  tt2/render `render.to_lean_json` IS `oracle_json`, so the two arms must now agree row for row;
 - every `oracle` print verified by the UNCHANGED kernel-mode verifier (`scmd.lean.v5e_verify`).
 
 It imports the data builder's modules (`scmd.data.tree`, branch tt/data); before the merge, run it with

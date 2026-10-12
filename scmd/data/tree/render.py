@@ -3,13 +3,13 @@
 The output is the format scmd-export's `syntaxOfJson` reads (`lean/scmd-export/ScmdExport/Verify.lean:49`,
 copied into scmd-bench-tree's `TreeIn.lean` by the lean builder):
 
-    ["node", <nameJson>, [kids]]     a node; nameJson = [["s", component], …] (`nameOfJson`)
+    ["node", <nameJson>, [kids]]     a node; nameJson = [["s", component] | ["n", k], …] (`nameOfJson`)
     ["atom", <val>]
     ["ident", <raw>, <nameJson>, []] no pre-resolutions (a parsed ident has none)
     ["missing"]
 
-Kinds are written as NAME COMPONENTS (`vocab.kind_components`), never through `Name.toString`, which
-does not round-trip `«…»` (sampler §2). Lean receives exactly a `strip_paren` mutant: the Python side
+Kinds are written as NAME COMPONENTS, never as one `Name.toString` string, which does not round-trip
+`«…»` (sampler §2); the components are `tree_print.name_parts`'s (ONE JSON PATH below). Lean receives exactly a `strip_paren` mutant: the Python side
 re-inflates every stripped child (`hygieneInfo`, determined atoms, empty `optConfig`, determined
 `null`s: `canon.reinflate`) and writes `⟨cdot-paren⟩` back as `Term.paren`; it does NOT write the
 grouping parens, which Lean's parenthesizer restores.
@@ -30,6 +30,13 @@ or a `pipeProj` argument), a resolved `fieldIdx` — and `⟨self⟩` always is;
 `_root_.<full name>`, or `<full name>` when `bare_resolver` says it resolves to itself in the
 declaration's scope (`decode2.decode_proof`'s `bare`). Inside an escape the text decides, as
 `decode2.decode_proof` does.
+
+ONE JSON PATH (D20): `to_lean_json` IS `scmd.lean.tree_print.oracle_json`, the encoding the oracle's
+reader is pinned to (`name_parts`, the inverse of `Name.toString`). Names and kinds are read as Lean
+prints them, so `[anonymous]` (a re-inflated `hygieneInfo`) is the EMPTY name and an unescaped digit
+component (`_private.….0.termZ`) is numeric. The two-path version this replaces wrote both as
+one-component STRING names, which no re-parse is `structEq` to (eq_p 59/110 against 106/110 on the
+same gold escape rows, tt/lean 6383356) and which names a private notation kind Lean does not have.
 """
 from __future__ import annotations
 
@@ -38,7 +45,7 @@ from typing import Any, Callable, Mapping, Sequence
 
 from scmd.data.tree import vocab as VB
 from scmd.data.tree.canon import CDOT_PAREN, CNode, CanonTables, reinflate
-from scmd.data.tree.syntax import LITERAL_KINDS, split_name
+from scmd.data.tree.syntax import LITERAL_KINDS
 from scmd.data.tree.types import LEAF_CONST, TreeVocab
 
 ESCAPE_KIND = ("scmd", "escape")
@@ -105,7 +112,12 @@ class NameResolver:
 
 
 def name_json(text: str) -> list:
-    return [["s", c] for c in split_name(text)]
+    """A `Name.toString` as `nameJson` components: `scmd.lean.tree_print.name_parts`, the one reading
+    (`[anonymous]` is the empty name, an unescaped digit component is numeric, `«…»` is one component).
+    Imported at call time, so importing this module never loads `scmd.lean` (M3 imports `scmd.data.tree`
+    and must never import M1: `tests/unit/test_model_repair.py`)."""
+    from scmd.lean.tree_print import name_parts
+    return name_parts(text)
 
 
 # ── arrays → canonical nodes ───────────────────────────────────────────────────────────────────────
@@ -293,19 +305,11 @@ def to_plain(tree: Any, vocab: TreeVocab, *, tok: Any, names: Callable[[int, boo
 
 
 def to_lean_json(plain: list) -> list:
-    """PLAIN form → `syntaxOfJson`'s format (kinds and identifiers as name components)."""
-    k = plain[0]
-    if k == "node":
-        kind = plain[1]
-        comps = VB.kind_components(kind) if kind != "null" else ["null"]
-        return ["node", [["s", c] for c in comps], [to_lean_json(c) for c in plain[2]]]
-    if k == "atom":
-        return ["atom", plain[1]]
-    if k == "ident":
-        return ["ident", plain[1], name_json(plain[2]), []]
-    if k == "escape":
-        return ["node", [["s", c] for c in ESCAPE_KIND], [["atom", plain[1]], ["atom", plain[2]]]]
-    return ["missing"]
+    """PLAIN form → `syntaxOfJson`'s format: `scmd.lean.tree_print.oracle_json`, the ONE path (module
+    docstring). Kinds and identifier values are read with `name_parts`; an escape is
+    `tree_print.escape(category, text)`, the shape `ESCAPE_KIND` names."""
+    from scmd.lean.tree_print import oracle_json
+    return oracle_json(plain)
 
 
 def to_syntax_json(tree: Any, vocab: TreeVocab, *, tok: Any, names: Callable[[int, bool], str],

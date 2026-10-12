@@ -134,10 +134,12 @@ def oracle_json(plain: Sequence) -> list:
     """The data builder's PLAIN tree (`scmd.data.tree.render.to_plain`: `["node", kind, kids]`,
     `["atom", v]`, `["ident", raw, val]`, `["escape", category, text]`, kinds and values as
     `Name.toString` strings or raw spellings) as the JSON `tree_print` reads, names through
-    `name_parts`. It is `render.to_lean_json` with one difference that matters to `eq_p`: a name is
-    read as Lean prints it, so the `[anonymous]` of a re-inflated `hygieneInfo` is the EMPTY name (what
-    the parser builds), where `render.name_json` makes it a one-component name `«[anonymous]»` and the
-    print can never come back `structEq` to it."""
+    `name_parts`. It is THE encoding: `scmd.data.tree.render.to_lean_json` calls it (one code path,
+    tt2/render). A name is read as Lean prints it, so the `[anonymous]` of a re-inflated `hygieneInfo` is
+    the EMPTY name (what the parser builds) and `_private.M.0.x`'s `0` is numeric; the data builder's
+    first encoder made both one-component STRING names (`«[anonymous]»`), and a print can never come
+    back `structEq` to those (eq_p 59/110 against 106/110 on tt/lean's gold escape rows; 16,738 of the
+    sidecar's 178,717 rows encoded differently)."""
     tag = plain[0]
     if tag == "node":
         return ["node", name_parts(str(plain[1])), [oracle_json(c) for c in plain[2]]]

@@ -1,12 +1,15 @@
-"""`scmd.data.tree.render` (code-tree training D20): field position by SLOT.
+"""`scmd.data.tree.render` (code-tree training D20): field position by SLOT, and the one JSON path.
 
-A defect tt/lean's gold escape run found in tt/data's renderer (tt/lean 6383356's commit body):
+Two defects tt/lean's gold escape run found in tt/data's renderer (tt/lean 6383356's commit body):
 
 (a) `_cnodes` passed the parent's kind to every child, so the PROJECTED TERM of a `proj` and the
     arguments of a `pipeProj` were written as fields: `(Fin.le_castSucc_iff).2` as
     `(le_castSucc_iff).2`. 18 holes in the 110 gold escape rows; `tests/fixtures/tree_render_field_rows.json`
     holds the 10 rows that carry them. The check is the escape tool's (`tools/measure/tree_escape_gold.py`
     `gold_names`): a hole is in field position exactly when the gold text writes a `.` before it.
+(b) `name_json` wrote `[anonymous]` (and a numeric component) as a one-component STRING name, which
+    no re-parse is `structEq` to (eq_p 59/110 against 106/110). `to_lean_json` is now
+    `scmd.lean.tree_print.oracle_json`, one code path.
 
 No `$data_root`, no Lean, no torch: the fixtures and the committed cst2k artifact only.
 """
@@ -127,3 +130,53 @@ def test_444027_renders_the_projected_lemma_by_its_full_name(field_rows, tok):
 def test_field_slots_are_the_lean_grammar_s():
     assert R.FIELD_SLOTS == {"Lean.Parser.Term.proj#2", "Lean.Parser.Term.dotIdent#1",
                              "Lean.Parser.Term.pipeProj#2"}
+
+
+# ── (b) one JSON path ────────────────────────────────────────────────────────────────────────────
+
+
+def _plains(doc, vocab, exs, tok):
+    return [R.to_plain(ex, vocab, tok=tok, names=lambda x, field: f"c{x}") for ex in exs]
+
+
+def _idents(t, out):
+    if t[0] == "node":
+        for c in t[2]:
+            _idents(c, out)
+    elif t[0] == "ident":
+        out.append(t)
+    return out
+
+
+def test_to_lean_json_is_oracle_json(train_rows, field_rows, tok):
+    from scmd.lean.tree_print import oracle_json
+    n_anon = 0
+    for built in (train_rows, field_rows):
+        for plain in _plains(*built, tok):
+            lean = R.to_lean_json(plain)
+            assert lean == oracle_json(plain)
+            for i in _idents(lean, []):
+                assert i[2] != [["s", "[anonymous]"]]          # the two-path version's one-component name
+                n_anon += i[2] == []
+    assert n_anon > 0                                         # a re-inflated hygieneInfo is on the fixtures
+
+
+def test_name_json_reads_names_as_lean_prints_them():
+    assert R.name_json("[anonymous]") == []
+    assert R.name_json("Nat.succ") == [["s", "Nat"], ["s", "succ"]]
+    assert R.name_json("_private.Mathlib.X.0.termZ") == [["s", "_private"], ["s", "Mathlib"], ["s", "X"],
+                                                         ["n", 0], ["s", "termZ"]]
+    assert R.name_json("Mathlib.«term_+_»") == [["s", "Mathlib"], ["s", "term_+_"]]
+    assert R.to_lean_json(["node", "_private.M.0.termZ", []]) == \
+        ["node", [["s", "_private"], ["s", "M"], ["n", 0], ["s", "termZ"]], []]
+
+
+def test_importing_render_does_not_load_scmd_lean():
+    """M3 imports `scmd.data.tree` and must never import M1 (`test_model_repair.py`): the one path is
+    imported at call time."""
+    import subprocess
+    import sys
+    out = subprocess.run([sys.executable, "-c", "import sys, scmd.data.tree.render; "
+                          "print([m for m in sys.modules if m.startswith('scmd.lean')])"],
+                         capture_output=True, text=True, cwd=str(REPO), check=True).stdout.strip()
+    assert out == "[]"
