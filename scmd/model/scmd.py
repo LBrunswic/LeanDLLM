@@ -46,6 +46,19 @@ a seeded synthetic batch and solves for two knobs — a scale on `ptr_q` and the
 same config give bitwise identical parameters, and `Scmd.r9_calibration` records what the solve did,
 including whether it bracketed at all.
 
+**"Bitwise" holds only at a fixed intra-op thread configuration.** The solve reads a float32 forward
+pass whose reductions follow the PROCESS's intra-op pool (`torch.set_num_threads`, or the lazily
+initialised default). So the solved knobs, and every init built on them, depend on that pool as well
+as on `init_seed`. The same `init_seed` is therefore not bitwise across hosts with different core
+counts, or across thread settings on one host. Measured for `pilot_v5e` on node1 2026-10-12
+(`taskset -c 20-23`, one process, the same seeded build): `balance` -0.0314660191 on the default
+pool, -0.0314660319 / -0.0314658652 / -0.0314659754 on 4 / 3 / 2 threads, and -0.0314659216 on one
+thread every time **[m]**. That spread is rel ~1e-5, the size of `[S9]`'s fp32 tolerance. This is
+why `tests/unit/test_model_tree_inert.py` builds both fingerprints on one thread (`ab3e272`). Its
+`pilot_v5e` golden was captured on a multi-thread pool, so the test spends rel 3.5e-6 of its 1e-5
+tolerance permanently. A cross-host comparison of a fresh init must pin the thread count on both
+sides.
+
 `heads.py` carries the two measurements that shaped it. This file carries the third, which is about
 the calibration BATCH rather than about the head: **the argmax rate is an example-level property at
 init.** Over 32 fresh pilot examples, the per-example rate has median 0.0000 and maximum 0.1198
