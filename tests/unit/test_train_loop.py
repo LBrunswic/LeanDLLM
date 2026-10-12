@@ -740,6 +740,59 @@ def _assert_bitwise(a: Path, b: Path) -> None:
 
 
 @pytest.mark.cpu_int
+class _PrivateGenLoss:
+    """`_linear_loss` with per-row weights drawn from a PRIVATE generator — `MdlmObjective`'s shape
+    (`self.generator`), which no global RNG snapshot can see (CF-18)."""
+
+    def __init__(self, seed: int = 7) -> None:
+        self.generator = torch.Generator().manual_seed(seed)
+
+    def __call__(self, model, batch):
+        x, n = batch
+        w = torch.rand(n, generator=self.generator) + 0.1
+        return MicroLoss.from_positions(model(x).pow(2).sum(-1), weights=w)
+
+
+def test_the_objective_s_private_generator_survives_a_checkpoint(tmp_path):
+    """CF-18, measured by the Step 6 smoke on `configs/micro-v5e-blockar.toml`: the flat objective
+    draws its masks from `MdlmObjective.generator`, which `RngSnapshot.capture` cannot see, so a
+    resume re-drew the masks from the seed. `Trainer.save` now stores it and `resume` restores it:
+    3 + checkpoint + a FRESH objective + 3 equals 6 uninterrupted, bitwise. The negative control is a
+    checkpoint without the field (every pre-fix checkpoint): it loads, says so, and diverges."""
+    import dataclasses
+
+    from scmd.model.objective import MdlmObjective
+
+    assert isinstance(MdlmObjective(seed=0).generator, torch.Generator)   # the shape this relies on
+    cfg = _tiny_cfg()
+    straight = Trainer(model=_linear(), cfg=cfg, loss_fn=_PrivateGenLoss(), make_batch=_make_batch)
+    straight.fit(3)
+    stem = straight.save(tmp_path / "ck")
+    assert C.load(stem).meta.rng.objective is not None
+    straight.fit(3)
+
+    resumed = Trainer(model=_linear(), cfg=cfg, loss_fn=_PrivateGenLoss(), make_batch=_make_batch)
+    resumed.resume(stem)
+    assert resumed.objective_rng_restored is True
+    resumed.fit(3)
+    assert all(torch.equal(a, b) for a, b in zip(straight.model.parameters(), resumed.model.parameters()))
+
+    old = C.load(stem)                                  # a pre-fix checkpoint has no `objective`
+    meta = json.loads(C._paths(stem)[1].read_text())
+    meta["rng"].pop("objective")
+    assert C.CheckpointMeta.from_dict(meta).rng.objective is None
+    stale = Trainer(model=_linear(), cfg=cfg, loss_fn=_PrivateGenLoss(), make_batch=_make_batch)
+    stale.resume(stem)
+    assert stale._objective_generator() is not None
+    assert old.meta.rng.restore_objective(None) is None
+    assert dataclasses.replace(old.meta.rng, objective=None).restore_objective(
+        stale.loss_fn.generator) is False
+    stale.loss_fn.generator.manual_seed(7)               # what a pre-fix resume did: the seed
+    stale.fit(3)
+    assert not all(torch.equal(a, b) for a, b in zip(straight.model.parameters(),
+                                                      stale.model.parameters()))
+
+
 def test_resume_is_bitwise_across_a_new_process(tmp_path):
     """40 steps, against 20 + checkpoint + A NEW INTERPRETER + 20. `[S11].resume_bitwise`.
 

@@ -155,6 +155,13 @@ class RngSnapshot:
     torch_cpu: str
     torch_cuda: tuple[str, ...] = ()
     numpy: dict[str, Any] | None = None
+    #: The OBJECTIVE's private corruption generator (`MdlmObjective.generator`, CF-18), as hex — the
+    #: fourth stream, and the one the masks of a flat MDLM run are drawn from. It is not global, so
+    #: `capture` cannot see it: `Trainer.save` adds it (`with_objective`) and `Trainer.resume` puts it
+    #: back (`restore_objective`). `None` when the loss has no such generator (the tree objectives
+    #: draw their states from `state_rng(seed, epoch, row)`) and in every checkpoint written before
+    #: 2026-10-12, whose resume therefore restarts the masking stream exactly as it always did.
+    objective: str | None = None
 
     @staticmethod
     def capture() -> RngSnapshot:
@@ -188,6 +195,23 @@ class RngSnapshot:
         if self.numpy is not None:
             _restore_numpy(self.numpy)
 
+    def with_objective(self, generator: torch.Generator | None) -> RngSnapshot:
+        """This snapshot plus `generator`'s state (`objective`); unchanged for `None`."""
+        if generator is None:
+            return self
+        return dataclasses.replace(self, objective=_tensor_hex(generator.get_state()))
+
+    def restore_objective(self, generator: torch.Generator | None) -> bool | None:
+        """Put the objective's generator back. `True` restored; `False` the loss has a generator and
+        this snapshot carries none (a pre-CF-18 checkpoint: the masking stream restarts from its
+        seed, as every resume did before); `None` the loss has no generator to restore."""
+        if generator is None:
+            return None
+        if self.objective is None:
+            return False
+        generator.set_state(_hex_tensor(self.objective))
+        return True
+
     def as_dict(self) -> dict[str, Any]:
         d = dataclasses.asdict(self)
         d["torch_cuda"] = list(self.torch_cuda)
@@ -198,7 +222,7 @@ class RngSnapshot:
         return RngSnapshot(python=d["python"], python_gauss=d["python_gauss"],
                            torch_cpu=d["torch_cpu"],
                            torch_cuda=tuple(d.get("torch_cuda") or ()),
-                           numpy=d.get("numpy"))
+                           numpy=d.get("numpy"), objective=d.get("objective"))
 
 
 def _tensor_hex(t: Tensor) -> str:
