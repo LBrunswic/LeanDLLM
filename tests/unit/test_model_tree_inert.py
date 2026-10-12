@@ -30,9 +30,10 @@ WHAT IS PINNED
     `7f2c6d9e…`). That is what makes it the right pin for "new modules exist only when enabled" —
     one extra module built with `tree` off moves it even if every number above survived.
 
-`pilot_v5e`: `keys`, `n_params`, `rng_params_sha256` and the R9 record (the calibrated hash is left
-out: a pilot solve on one thread is ~1 min, and `rng_params_sha256` plus the R9 record already pin
-both the draw and the solve's outcome).
+`pilot_v5e`, also built on one thread (`pilot_fingerprint` says why): `keys`, `n_params`,
+`rng_params_sha256` and the R9 record (the calibrated hash is left out: a pilot solve on one thread
+is ~1 min, and `rng_params_sha256` plus the R9 record already pin both the draw and the solve's
+outcome).
 
 Both are `cpu`-tier: a `micro_v5e` construction is 12.2 s on one thread **[m]** node1 2026-10-12,
 which is a bug in a `unit` test by `conftest.TIER_BUDGET_S`'s rule.
@@ -173,13 +174,29 @@ def micro_fingerprint(cfg: ScmdConfig = MICRO_V5E) -> dict[str, Any]:
 
 
 def pilot_fingerprint(cfg: ScmdConfig = PILOT_V5E) -> dict[str, Any]:
+    """ON ONE THREAD, like `micro_fingerprint`, and that is the order-dependence fix.
+
+    The R9 solve reads a float32 forward pass, whose reductions follow the process's intra-op
+    thread configuration — which is PROCESS state, not this function's. Built on whatever pool the
+    process happened to hold, the solve was a function of what ran before it: `test_model_tree.py`
+    first, then this test, read `balance` -0.0314656531 against the golden's -0.0314660319 (rel
+    1.2e-5 against `_same_r9`'s 1e-5; tt/model 1d0c2b8). Measured on node1 2026-10-12 (4 cores,
+    `taskset -c 20-23`), one process, the same seeded build each time: the lazily-initialised
+    default pool -0.0314660191, `set_num_threads(4)` -0.0314660319, (3) -0.0314658652, (2)
+    -0.0314659754 — and `set_num_threads(1)` -0.0314659216 every time, whatever ran first (after
+    a `pilot_tree` build, after 2, 3 and 4 threads, after the default pool). `_one_thread`'s own
+    restore is one of the writers: it leaves an EXPLICIT pool where the default one was. One thread
+    is the one reduction order no earlier test can move; it sits rel 3.5e-6 from the golden, which
+    was captured on a multi-thread pool, inside the unchanged 1e-5.
+    """
     torch.manual_seed(GLOBAL_SEED)
-    m = Scmd(cfg)
-    sd = m.state_dict()
-    return {"keys": _keys(sd), "n_params": m.n_params(),
-            "rng_params_sha256": _sha_tensors(sd, skip=CALIBRATED),
-            "r9": {f: float(m.r9_calibration[f]) for f in R9_FIELDS},
-            "rng_after_sha256": _sha(torch.get_rng_state())}
+    with _one_thread():
+        m = Scmd(cfg)
+        sd = m.state_dict()
+        return {"keys": _keys(sd), "n_params": m.n_params(),
+                "rng_params_sha256": _sha_tensors(sd, skip=CALIBRATED),
+                "r9": {f: float(m.r9_calibration[f]) for f in R9_FIELDS},
+                "rng_after_sha256": _sha(torch.get_rng_state())}
 
 
 def _write_golden() -> None:
