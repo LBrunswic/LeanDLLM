@@ -1,0 +1,17 @@
+# X-069, THE ORDER-POLICY ARM (`doc/tree-train/workload-2026-10-12.md` §4, D14): the tree pilot
+# (`pilot40m-tree.toml`, X-067) with the state drawn and weighted under `extension` — the uniform
+# linear extension's first-element law, π(v|S) = Π unit/rem over v's ancestors (h(v)/N on a forest;
+# `scmd.data.tree.canvas`) — instead of `frontier` (1/|A(S)|). `extension` needs the gold tree's
+# remaining sizes, so it is a TRAINING policy only: the sampler cannot run it, and the loss it
+# weights is not a bound on the sampler's own likelihood the way `frontier`'s is. Read against X-067
+# after X-067 reads (workload §4 priority 4); `matched_pair_diff(X-067, X-069)` is `tree_policy`.
+#
+# Not placed on any host (`gpu.tiers_allowed`); that is the orchestrator's.
+
+include = "pilot40m-tree.toml"
+
+[run]
+tier = "pilot40m-tree-ext"
+
+[objective]
+tree_policy = "extension"

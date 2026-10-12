@@ -19,7 +19,8 @@ REPO = Path(__file__).resolve().parents[2]
 CONFIGS = REPO / "configs"
 HASHES = REPO / "tests" / "fixtures" / "tree_train_config_hashes.json"
 
-TREE_CONFIGS = ("micro-tree.toml",)
+TREE_CONFIGS = ("micro-tree.toml", "pilot40m-tree.toml", "pilot40m-tree-ar.toml",
+                "pilot40m-tree-ext.toml", "pilot40m-tree-pe.toml", "pilot40m-tree-anc.toml")
 
 
 def _spec(name: str, *over: str) -> R.RunSpec:
@@ -102,6 +103,30 @@ def test_every_tree_config_resolves_to_a_tree_run(name):
     assert not spec.eval_spec.enabled
 
 
+def test_the_tree_arms_differ_from_x067_in_their_own_knob_alone():
+    base = _spec("pilot40m-tree.toml")
+    assert (base.model_tier, base.tree_policy, base.arm) == ("pilot_tree", "frontier", "scmd")
+    assert R.matched_pair_diff(base, _spec("pilot40m-tree-ar.toml")) == {
+        "tree_policy": ("frontier", "preorder")}
+    assert _spec("pilot40m-tree-ar.toml").arm == "ar"
+    assert R.matched_pair_diff(base, _spec("pilot40m-tree-ext.toml")) == {
+        "tree_policy": ("frontier", "extension")}
+    assert R.matched_pair_diff(base, _spec("pilot40m-tree-pe.toml")) == {
+        "model_tier": ("pilot_tree", "pilot_tree_pe")}
+    assert R.matched_pair_diff(base, _spec("pilot40m-tree-anc.toml")) == {
+        "model_tier": ("pilot_tree", "pilot_tree_anc")}
+
+
+def test_the_tree_pilot_is_the_flat_controls_run_but_for_the_tree():
+    """X-067 against X-066 (`pilot40m-v5e-ctl.toml`, D23): the model tier, the source, the sidecar
+    and the two flat-objective knobs the tree objective does not read (reset to their defaults,
+    since a set-but-unread knob is refused) — and nothing else."""
+    diff = R.matched_pair_diff(_spec("pilot40m-v5e-ctl.toml"), _spec("pilot40m-tree.toml"))
+    assert diff == {"model_tier": ("pilot_v5e", "pilot_tree"), "source": ("shards", "tree"),
+                    "tree_sidecar": ("", "scratch/tree-train/sidecar"),
+                    "eos_terminator": (True, False), "pad_weight": (0.1, 1.0)}
+
+
 # ── the refusals ─────────────────────────────────────────────────────────────────────────────────
 @pytest.mark.parametrize("over,match", [
     (("data.source=shards",), "tree tier"),
@@ -125,6 +150,13 @@ def test_a_tree_run_refuses_what_it_cannot_mean(over, match):
 def test_a_flat_run_refuses_a_tree_knob(over, match):
     with pytest.raises(R.RunError, match=match):
         _spec("micro-v5e.toml", *over)
+
+
+def test_the_tree_ar_arm_is_preorder_and_only_preorder():
+    ar = _spec("pilot40m-tree-ar.toml")
+    assert ar.objective_knobs() == {"tree_policy": "preorder"}
+    with pytest.raises(R.RunError, match="K8"):
+        _spec("pilot40m-tree-ar.toml", "objective.tree_policy=frontier")
 
 
 def test_a_tree_objective_is_never_built_without_its_source():
