@@ -1,0 +1,343 @@
+"""The code-tree path's Lean drivers without Lean (stage 2, D20/D24): `tools/measure/tree_gold_control.py`
+and `tools/measure/tree_k6.py` over a STUBBED oracle, and the D24 helpers they share in
+`scmd.lean.tree_print` (`collapse_choice`, `eq_modulo_choice`, `reparse_texts`).
+
+`LeanStub` answers the three request modes the drivers send — `tree_print` (a print and its `eq_p`),
+`syntax` (the D24 re-parse of a print) and `kernel` (the verifier's verdict) — so each driver runs end to
+end: the sidecar adapter over a real (fixture-built) `scmd-tree/1` sidecar and `TreeAssembler`, the
+reduction, and `main` writing its artifacts. No `$data_root`, no Lean, no torch.
+"""
+from __future__ import annotations
+
+import importlib
+import importlib.util
+import json
+import sys
+from pathlib import Path
+from types import SimpleNamespace
+
+import numpy as np
+import pytest
+
+from scmd.lean import tree_print as TP
+from scmd.lean import v5e_verify as VV
+
+REPO = Path(__file__).resolve().parents[2]
+if str(REPO) not in sys.path:
+    sys.path.insert(0, str(REPO))
+
+
+def _tool(name: str):
+    spec = importlib.util.spec_from_file_location(f"_{name}_drivers_under_test", REPO / "tools" / "measure" / f"{name}.py")
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = mod
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def node(kind, *kids):
+    return ["node", TP.name_parts(kind), list(kids)]
+
+
+def pos(t):
+    """A positionless tree back to the positioned syntax-mode shape `positionless` reads."""
+    if t[0] == "node":
+        k = ".".join(p[1] if p[0] == "s" else str(p[1]) for p in t[1]) if t[1] else "[anonymous]"
+        return ["node", k, None, None, [pos(c) for c in t[2]]]
+    if t[0] == "atom":
+        return ["atom", t[1], None, None]
+    if t[0] == "ident":
+        v = ".".join(p[1] if p[0] == "s" else str(p[1]) for p in t[2]) if t[2] else "[anonymous]"
+        return ["ident", t[1], v, None, None]
+    return ["missing"]
+
+
+SENT = node("Lean.Parser.Command.declValSimple", ["atom", ":="], TP.ident("rfl"))
+#: what the parser gives back for SENT when the print is ambiguous: a `choice` whose first alternative
+#: is the sent term (D12 collapsed it), inside a paren the parenthesizer added
+CHOICE_BACK = node("Lean.Parser.Command.declValSimple", ["atom", ":="],
+                   node("choice", node("Lean.Parser.Term.paren", ["atom", "("], TP.ident("rfl"), ["atom", ")"]),
+                        TP.ident("Eq.refl")))
+OTHER_BACK = node("Lean.Parser.Command.declValSimple", ["atom", ":="], TP.ident("trivial"))
+
+
+class LeanStub:
+    """`tree_print`: printed = `:= <tree sha>`, `eq_p` False for a tree in `eq_false`; `syntax`: the
+    positioned tree `reparse[text]` (absent: `syntax: null`); `kernel`: `alpha`, or `type_mismatch` for a
+    text in `reject`."""
+
+    def __init__(self, eq_false=(), reparse=None, reject=()):
+        self.eq_false = {TP.tree_sha(t) for t in eq_false}
+        self.reparse = dict(reparse or {})
+        self.reject = set(reject)
+        self.modes: list[str] = []
+
+    @staticmethod
+    def text_of(tree):
+        return ":= " + TP.tree_sha(tree)
+
+    def __call__(self, reqs):
+        out = []
+        for r in reqs:
+            self.modes.append(r["mode"])
+            if r["mode"] == "tree_print":
+                eq = TP.tree_sha(r["tree"]) not in self.eq_false
+                out.append({"id": r["id"], "status": "printed", "printed": self.text_of(r["tree"]), "eq_p": eq,
+                            "guards": 0, "print_ms": 1, "eq_exact": eq, **({} if eq else {"p_diff": "under x"})})
+            elif r["mode"] == "syntax":
+                assert r["goals"] == "none" and r["roundtrip"] is False and "tree" not in r
+                t = self.reparse.get(r["proof"])
+                out.append({"id": r["id"], "status": "alpha", "syntax": pos(t) if t is not None else None,
+                            **({} if t is not None else {"syntax_why": "no node at or after proof_off"})})
+            else:
+                assert r["mode"] == "kernel"
+                text = r["proof"].split("\n")[0]
+                out.append({"id": r["id"], "status": "type_mismatch" if text in self.reject else "alpha",
+                            "detail": ""})
+        return out, {"n_requests": len(reqs)}
+
+
+# ── D24 in scmd.lean.tree_print ──────────────────────────────────────────────────────────────────
+def test_collapse_choice_takes_the_first_alternative_everywhere():
+    t = node("a", node("choice", node("choice", TP.ident("x"), TP.ident("y")), TP.ident("z")), ["atom", "k"])
+    assert TP.collapse_choice(t) == node("a", TP.ident("x"), ["atom", "k"])
+    assert TP.collapse_choice(SENT) == SENT
+
+
+def test_eq_modulo_choice_is_paren_and_choice_blind_and_nothing_else():
+    assert TP.strip_paren(SENT) != TP.strip_paren(CHOICE_BACK)          # the oracle's eq_p: false
+    assert TP.eq_modulo_choice(SENT, CHOICE_BACK)                       # D24: equal
+    assert not TP.eq_modulo_choice(SENT, OTHER_BACK)
+    # an escape in the sent tree matches whatever its text parsed to, and only there
+    esc = node("Lean.Parser.Command.declValSimple", ["atom", ":="], TP.escape("term", "rfl"))
+    assert TP.eq_modulo_choice(esc, OTHER_BACK) and TP.eq_modulo_choice(esc, CHOICE_BACK)
+    esc2 = node("Lean.Parser.Command.declValSimple", ["atom", "=>"], TP.escape("term", "rfl"))
+    assert not TP.eq_modulo_choice(esc2, OTHER_BACK)
+    assert TP.eq_modulo_choice(TP.escape(TP.ROOT_ESCAPE, ":= rfl"), OTHER_BACK)
+
+
+def test_reparse_texts_dedups_and_says_why_a_text_has_no_tree():
+    stub = LeanStub(reparse={":= a": CHOICE_BACK})
+    t1, t2 = VV.Target("t1", 1, "M", (("s", "t1"),)), VV.Target("t2", 2, "N", (("s", "t2"),))
+    got = TP.reparse_texts([(t1, ":= a"), (t1, ":= a"), (t2, ":= a"), (t1, ":= b")], check=stub)
+    assert stub.modes == ["syntax"] * 3
+    assert got[("t1", VV.proof_sha(":= a"))].tree == CHOICE_BACK and got[("t2", VV.proof_sha(":= a"))].why is None
+    b = got[("t1", VV.proof_sha(":= b"))]
+    assert b.tree is None and b.why == "no node at or after proof_off"
+    req = TP.reparse_request(0, "M", [["s", "x"]], ":= rfl")
+    assert req["mode"] == "syntax" and req["proof"] == ":= rfl" and req["const"] == [["s", "x"]]
+
+
+# ── tree_gold_control.control: D24 beside the oracle's eq_p ─────────────────────────────────────
+def test_gold_control_reports_eq_p_uncollapsed_and_modulo_choice():
+    gc = _tool("tree_gold_control")
+    a, b2, c3 = SENT, node("Lean.Parser.Command.declValSimple", ["atom", ":="], TP.ident("Iff.rfl")), \
+        node("Lean.Parser.Command.declValSimple", ["atom", ":="], TP.ident("le_rfl"))
+    stub = LeanStub(eq_false=[a, b2], reparse={LeanStub.text_of(a): CHOICE_BACK, LeanStub.text_of(b2): OTHER_BACK},
+                    reject={LeanStub.text_of(c3)})
+    tg = [VV.Target(f"t{i}", i, f"M{i}", (("s", f"t{i}"),)) for i in range(4)]
+    items = [gc.GoldItem(tg[0], a), gc.GoldItem(tg[1], b2), gc.GoldItem(tg[2], c3),
+             gc.GoldItem(tg[3], None, None, "render_error:RenderError: x")]
+    res = gc.control(items, print_check=stub, verify_fn=lambda cands: VV.verify(cands, check=stub),
+                     reparse_fn=lambda xs: TP.reparse_texts(xs, check=stub))
+    assert res["eq_p"]["uncollapsed"] == {"true": 1, "false": 2, "rate": round(1 / 3, 6)}
+    assert res["eq_p"]["mod_choice"]["true"] == 2 and res["eq_p"]["mod_choice"]["unknown"] == 0
+    assert res["accepted"] == 2 and res["render_error"] == 1 and res["no_gold_tree"] == 0
+    assert res["classes"] == {"accepted": 2, "rejected": 1, "render_error:RenderError: x": 1}
+    rows = {r["target"]: r for r in res["rows"]}
+    assert rows["t0"]["eq_p_mod_choice"] is True and rows["t1"]["eq_p_mod_choice"] is False
+    assert rows["t2"]["eq_p_mod_choice"] is True and rows["t0"]["reparse"] == "ok"
+    # without the re-parse D24 is unmeasured, never guessed
+    res0 = gc.control(items, print_check=stub, verify_fn=lambda cands: VV.verify(cands, check=stub))
+    assert res0["eq_p"]["mod_choice"]["measured"] is False and res0["eq_p"]["mod_choice"]["unknown"] == 2
+
+
+def test_spread_takes_one_target_per_module_first():
+    gc = _tool("tree_gold_control")
+    pop = [(f"n{i}", i) for i in range(12)]
+    mod = {i: f"M{i // 4}" for i in range(12)}                         # three modules of four
+    s = gc.spread(pop, 3, mod.__getitem__, seed=1)
+    assert len(s) == 3 and len({mod[c] for _, c in s}) == 3 and s == sorted(s, key=pop.index)
+    assert gc.spread(pop, 3, mod.__getitem__, seed=1) == s
+    assert len(gc.spread(pop, 5, mod.__getitem__, seed=1)) == 5 and gc.spread(pop, 99, mod.__getitem__, 1) == pop
+
+
+# ── tree_gold_control.sidecar_items over a fixture-built sidecar and the real TreeAssembler ──────
+class _FakeView:
+    def __init__(self, d: Path, const, proofs):
+        self.dir = d
+        self.const = np.asarray(const, dtype=np.int64)
+        self._proofs = proofs
+        (d / "manifest.json").write_text('{"x": 1}')
+        (d / "splits.json").write_text('{"s": 1}')
+        self.manifest = {"view": {"view_id": "V" * 64}, "tokenizer": {"tokenizer_id": "T" * 64},
+                         "files": {"examples/const.i64": "a" * 64, "examples/proof_holes.i32": "b" * 64}}
+
+    def ex(self, key, i):
+        assert key == "proof"
+        return np.asarray(self._proofs[i], dtype=np.int32)
+
+
+class _FakeAsm:
+    """The view assembler's surface `TreeAssembler` and `sidecar_items` read: each hole is injected as
+    the pointer `V_out + j` of its constant's slot `j` (the `none` arm: no core, V_out = V)."""
+
+    def __init__(self, view, holes, vocab_size):
+        self.s = view
+        self.holes = holes
+        self.self_id = 8
+        self.layout = SimpleNamespace(vocab_size=vocab_size, v_out=vocab_size)
+        self.arm = SimpleNamespace(core=[])
+
+    def assemble(self, i, *, seed=0, epoch=0, draw=None, plan=None):
+        consts = sorted(set(self.holes[i]))
+        it = iter(self.holes[i])
+        proof = [self.layout.v_out + consts.index(next(it)) if x == -1 else int(x) for x in self.s.ex("proof", i)]
+        return SimpleNamespace(proof=proof, slot_consts=consts, const_id=int(self.s.const[i]))
+
+
+@pytest.fixture(scope="module")
+def fixture_sidecar(tmp_path_factory):
+    from scmd.data.tree import build as B
+    from scmd.data.tree import vocab as VB
+    from scmd.data.tree.assemble import TreeAssembler
+    from scmd.data.tree.shard import TreeShard
+    from scmd.tok.cst.tokenizer import Cst2k
+
+    doc = json.loads((REPO / "tests" / "fixtures" / "tree_train_rows.json").read_text(encoding="utf-8"))
+    tok = Cst2k.load()
+    vocab, _, results = B.build_in_memory(doc["rows"], tok, train=lambda c: True)
+    tmp = tmp_path_factory.mktemp("sidecar")
+    consts = [r["tree"]["c"] for r in doc["rows"]]
+    view = _FakeView(tmp, consts, [r["proof"] for r in doc["rows"]])
+    out = tmp / "side"
+    vsha, _, _ = B.write_sidecar(out, [r[0] for r in results], [r[1] for r in results], consts, vocab)
+    B.write_manifest(out, {"format": "scmd-tree/1", "view_id": "V" * 64, "vocab_sha": vsha,
+                           "vocab_doc_sha": VB.grammar_sha(vocab),
+                           "view_manifest_sha256": B.sha256_file(tmp / "manifest.json"),
+                           "view_const_sha256": "a" * 64, "view_proof_holes_sha256": "b" * 64,
+                           "tokenizer_id": "T" * 64, "splits_sha256": B.sha256_file(tmp / "splits.json"),
+                           "population_sha": "P" * 64})
+    sh = TreeShard(out, view=view, population_sha="P" * 64)
+    asm = _FakeAsm(view, [r["proof_holes"] for r in doc["rows"]], len(tok.alphabet.keys))
+    return doc, tok, TreeAssembler(asm, sh)
+
+
+def test_sidecar_items_render_every_fixture_row_through_the_assembler(fixture_sidecar):
+    gc = _tool("tree_gold_control")
+    doc, tok, ta = fixture_sidecar
+    layer = SimpleNamespace(module_of=lambda c: f"M{int(c) % 3}", parts=lambda c: (("s", "Ns"), ("s", f"c{int(c)}")))
+    rows = [(f"k{r['tree']['c']}", j) for j, r in enumerate(doc["rows"])]
+    flat = []
+    items = gc.sidecar_items(rows, tree_asm=ta, tok=tok, layer=layer, bare_of=lambda c: None,
+                             target_of=lambda name, c, m, parts: VV.Target(name, c, m, tuple(parts)),
+                             load_seed=20261004, load_epoch=0,
+                             flat_text=lambda a, bare: flat.append(a.const_id) or "FLAT")
+    assert [it.why for it in items] == [None] * len(rows) and ta.unresolved == 0
+    assert flat == [int(r["tree"]["c"]) for r in doc["rows"]]
+    blob = json.dumps([it.tree for it in items], ensure_ascii=False)
+    # a pointer outside field position is written `_root_.<full name>`, in field position by its last
+    # component, `⟨self⟩` by its own; every name is in tree_print's encoding (no `[anonymous]` string)
+    assert '["s", "_root_"], ["s", "Ns"]' in blob and '"[anonymous]"' not in blob
+    j = next(j for j, r in enumerate(doc["rows"]) if r["feature"] == "fieldidx_const")
+    assert any(i[2] == [["s", f"c{h}"]] for i in TP_idents(items[j].tree) for h in doc["rows"][j]["proof_holes"])
+    # and the control runs on them end to end
+    stub = LeanStub()
+    res = gc.control(items, print_check=stub, verify_fn=lambda cands: VV.verify(cands, check=stub),
+                     reparse_fn=lambda xs: TP.reparse_texts(xs, check=stub))
+    assert res["accepted"] == len(rows) and res["pass"] is True and res["tree_print_failed"] == 0
+
+
+def TP_idents(t, out=None):
+    out = [] if out is None else out
+    if t[0] == "node":
+        for c in t[2]:
+            TP_idents(c, out)
+    elif t[0] == "ident":
+        out.append(t)
+    return out
+
+
+# ── the two mains, end to end over the stub ──────────────────────────────────────────────────────
+def _raw(tmp_path: Path) -> Path:
+    raw = tmp_path / "raw"
+    raw.mkdir()
+    for m in range(3):
+        lines = [json.dumps({"_module": f"M{m}"})]
+        for j in range(3):
+            c = 100 * m + j
+            lines.append(json.dumps({"id": f"gold:{c}", "c": c, "const": [["s", f"t{c}"]],
+                                     "syntax": pos(SENT if j else CHOICE_BACK), "printed": ":= rfl"}))
+        (raw / f"M{m}.jsonl").write_text("\n".join(lines) + "\n")
+    return raw
+
+
+@pytest.fixture()
+def stubbed(monkeypatch):
+    gcm = importlib.import_module("tools.measure.tree_gold_control")
+    stub = LeanStub()
+    pins = SimpleNamespace(as_dict=lambda: {"scmd_bench": "stub"}, scmd_bench="stub", scmd_bench_commit="0" * 40)
+    b = {"tp_pins": pins, "v_pins": pins, "print_check": stub,
+         "verify_fn": lambda cands: VV.verify(cands, check=stub),
+         "reparse_fn": lambda xs: TP.reparse_texts(xs, check=stub), "log": lambda m: None,
+         "caps": {"jobs": 2, "slice_name": "treetrain.slice"}}
+    seen = {}
+
+    def bind(a):
+        seen["jobs"] = a.jobs
+        if not 1 <= a.jobs <= gcm.MAX_JOBS:
+            raise SystemExit("jobs")
+        return b
+    monkeypatch.setattr(gcm, "bind_oracles", bind)
+    monkeypatch.setattr(gcm, "binaries", lambda b: {"tree_print": {"binary": "stub"}, "verify": {"binary": "stub"}})
+    return gcm, stub, seen
+
+
+def test_gold_control_main_raw_dry_run(stubbed, tmp_path):
+    gcm, stub, seen = stubbed
+    pop = tmp_path / "pop.json"
+    pop.write_text(json.dumps({"populations": {"test1000": {
+        "names": ["a", "b", "c", "d"], "const_ids": [0, 1, 100, 999], "n": 4}}}))
+    out = tmp_path / "gc"
+    assert gcm.main(["--source", "raw", "--raw", str(_raw(tmp_path)), "--population", str(pop),
+                     "--limit", "3", "--out", str(out)]) == 0
+    doc = json.loads((out / "control.json").read_text())
+    assert doc["n_targets"] == 3 and seen["jobs"] == 2 and doc["binaries"]["verify"]["binary"] == "stub"
+    assert doc["accepted"] == 2 and doc["no_gold_tree"] == 1          # one per module: 0, 100 and the absent 999
+    assert {p.name for p in out.iterdir()} >= {"control.json", "rows.jsonl", "prints.jsonl", "prints.jsonl.meta.json",
+                                                "verdicts.jsonl", "verdicts.jsonl.meta.json"}
+    assert json.loads((out / "verdicts.jsonl.meta.json").read_text())["cpu_s"]["workers_s"] is None
+    assert set(stub.modes) <= {"tree_print", "kernel", "syntax"}
+    with pytest.raises(SystemExit):
+        gcm.main(["--source", "raw", "--raw", str(tmp_path / "raw"), "--population", str(pop), "--jobs", "5",
+                  "--out", str(out)])
+
+
+def test_k6_main_dry_run_reports_r1_both_ways_and_kernel_acceptance(stubbed, tmp_path):
+    gcm, stub, _ = stubbed
+    k6 = _tool("tree_k6")
+    out = tmp_path / "k6"
+    assert k6.main(["--raw", str(_raw(tmp_path)), "--arm", "strip_paren", "--limit", "9", "--out", str(out)]) == 0
+    doc = json.loads((out / "k6.json").read_text())
+    assert doc["n"] == 9 and doc["R1"]["rate"] == 1.0 and doc["kill"] is False
+    assert doc["kernel_accepted"] == {"k": 9, "n": 9, "rate": 1.0}
+    # the three CHOICE_BACK gold rows: strip_paren keeps the choice, so both identities hold uncollapsed too
+    assert doc["R1_uncollapsed"]["rate"] == 1.0 and doc["reinflate_identity_mod_choice"] == 1.0
+
+
+def test_k6_canon_arm_collapses_choice_and_d24_restores_r1(tmp_path):
+    """D12 in the canon arm drops a `choice`; the plain identity fails on such a row and D24's holds."""
+    k6 = _tool("tree_k6")
+    rows = [("M0", {"id": "g0", "c": 0, "const": [["s", "t0"]], "syntax": pos(CHOICE_BACK), "printed": ":= rfl"})]
+    collapse = lambda x: TP.strip_paren(TP.collapse_choice(TP.positionless(x)))  # noqa: E731
+    items = k6.k6_items(rows, collapse)
+    assert items[0]["reinflate_identity"] is False and items[0]["reinflate_identity_mod_choice"] is True
+    p = TP.Printed("M0:g0", "s", "printed", ":= rfl", False, 0, 1, None, {"p_diff": "choice"})
+    key = ("M0:g0", VV.proof_sha(":= rfl"))
+    r = k6.reduce(items, [p], reparsed={key: TP.Reparsed(*key, CHOICE_BACK, None)},
+                  verdicts={key: VV.Checked("M0:g0", 0, "M0", key[1], VV.V_ACCEPTED, "alpha")})
+    assert r["R1"]["k"] == 1 and r["R1_uncollapsed"]["k"] == 0 and r["kill"] is False and r["kill_uncollapsed"] is True
+    assert r["failures"] == {} and r["failures_uncollapsed"] == {"reinflate_not_identity": 1}
+    assert r["eq_p_false_mod_choice_equal"] == 1 and r["kernel_accepted"]["k"] == 1
+    unknown = k6.reduce(items, [p], reparsed={})
+    assert unknown["R1"]["k"] == 0 and unknown["failures"] == {"eq_p_false_reparse_unknown": 1}
