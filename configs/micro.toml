@@ -33,6 +33,9 @@ model_tier = "micro"
 device = "auto"
 # Nominal only — a sweep caps the run with `--steps` and never reaches this.
 epochs = 100
+# `_OPTIONAL` (code-tree training): feed the run seed into the model's init seed. Off = the shipped
+# `init_seed = 0`. Declared here because the search tier declares every optional key.
+init_seed_from_run = false
 
 [data]
 source = "shards"

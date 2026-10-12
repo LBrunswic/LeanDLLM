@@ -152,6 +152,11 @@ _OPTIONAL: Final[dict[str, tuple[str, ...]]] = {
     "objective": ("pad_weight", "pad_norm", "eos_terminator", "t_weight", "cart_p", "cart_prefix"),
     # corpus v5e, `[S43f]`: epochs whose end-of-epoch checkpoint is never pruned. Absent = none.
     "ckpt": ("keep_epochs",),
+    # code-tree training (X-065..): feed the run seed into `ScmdConfig.init_seed`. The [S43f]
+    # post-mortem (`pm/v5e-postmortem`, §2.3) found that seeds 1 and 2 of every arm started from
+    # IDENTICAL weights, because `init_seed = 0` was never fed by the run seed — so a two-seed
+    # campaign sampled data order and noise only. Absent = False = today's behaviour, bit for bit.
+    "run": ("init_seed_from_run",),
 }
 
 #: Defaults for `_OPTIONAL`, and each one is the value the code already hardcoded.
@@ -171,6 +176,7 @@ _OPTIONAL_DEFAULTS: Final[dict[str, Any]] = {
     "schedule_shape": "cosine", "decay_frac": 0.0, "decay_shape": "linear", "cooldown_beta2": 0.0,
     "optimizer": "adamw", "muon_momentum": 0.95, "sam_rho": 0.0, "sam_adaptive": False,
     "lr_spread": "none", "lr_spread_ratio": 1.0, "lr_spread_block": 0,
+    "init_seed_from_run": False,
 }
 
 #: P17's `[optim]` arm keys, in the order `RunSpec` and `TrainConfig` carry them.
@@ -462,6 +468,9 @@ class RunSpec:
     #: `--steps`: that flag caps how many steps RUN, `make s16-smoke` passes `--steps 60280`, and
     #: joining the two would silently redefine S16.
     schedule_total_steps: int = 0
+    #: `_OPTIONAL`, in `[run]`. When true, `ScmdConfig.init_seed = seed`, so two seeds of one arm
+    #: differ in their initial weights as well as in data order. False keeps `init_seed = 0`.
+    init_seed_from_run: bool = False
     #: `_OPTIONAL`, in `[optim]` beside `weight_decay` because it is regularisation and there is
     #: no `[model]` table in `_SCHEMA`. Residual dropout in each DECODER layer. Specified at 0.1 by
     #: §8.1 and never implemented — there was no `nn.Dropout` anywhere in `scmd/` until 2026-08-09,
@@ -597,6 +606,8 @@ class RunSpec:
             trainer_cpus=str(cfg["supervise"]["trainer_cpus"]),
             loader_cpus=str(cfg["supervise"]["loader_cpus"]),
             loader_workers=int(cfg["supervise"]["loader_workers"]),
+            init_seed_from_run=bool(r.get("init_seed_from_run",
+                                          _OPTIONAL_DEFAULTS["init_seed_from_run"])),
             resolved=dict(cfg))
         spec.check()
         return spec
@@ -2272,8 +2283,11 @@ def build_runner(spec: RunSpec, cfg: HostConfig, *, store: metrics_mod.MetricSto
                                              store=store)
         lease.acquire()
     try:
+        # `run.init_seed_from_run`: the override is passed ONLY when the key is on, so every
+        # existing config builds through exactly the call it always made.
+        seed_kw = {"init_seed": int(spec.seed)} if spec.init_seed_from_run else {}
         model = build_model(spec.model_tier, causal=(spec.arm == "ar"),
-                            dropout_dec=spec.dropout_dec).to(device)
+                            dropout_dec=spec.dropout_dec, **seed_kw).to(device)
         n_params = sum(p.numel() for p in model.parameters())
         # `[perf]`, in this order and after `.to(device)`. The `BlockMask` is built on the device the
         # memory mask lives on, and `torch.compile` should see the parameters where they will be

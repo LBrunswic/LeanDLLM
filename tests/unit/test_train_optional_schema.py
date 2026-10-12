@@ -247,3 +247,15 @@ def test_an_arm_without_per_chunk_vectors_says_so_rather_than_reporting_a_number
     ranked = [_arm("new", [0.4] * 8, 0.01), old]
     _pair_against_best(ranked)
     assert "note" in old["paired_vs_best"] and "delta" not in old["paired_vs_best"]
+
+
+# ── run.init_seed_from_run (the [S43f] post-mortem's shared-init defect) ────────────────────────
+
+def test_init_seed_from_run_defaults_off_and_is_read_when_declared():
+    """Off by default (every shipped config builds with `init_seed = 0` exactly as before), and a
+    config that turns it on is read — the post-mortem's §2.3 found two seeds sharing one init."""
+    assert _spec("configs/pilot40m.toml").init_seed_from_run is False
+    cfg = dict(_spec("configs/micro.toml").resolved)
+    assert cfg["run"]["init_seed_from_run"] is False
+    cfg["run"] = {**cfg["run"], "init_seed_from_run": True}
+    assert RunSpec.from_resolved(cfg).init_seed_from_run is True

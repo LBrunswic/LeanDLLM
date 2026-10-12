@@ -1,0 +1,486 @@
+{
+"id": "gold:212191",
+"c": 212191,
+"module": "Mathlib.Algebra.BigOperators.Intervals",
+"status": "alpha",
+"src": "universe u_1\ntheorem Finset.prod_fin_Icc_eq_prod_nat_Icc  {x₀ : scmd_ty% 1 0 0} [scmd_ty% 1 1 0] {x₁ : scmd_ty% 1 2 0} (x₂ : scmd_ty% 1 3 0) (x₃ : scmd_ty% 1 4 0) (x₄ : scmd_ty% 1 5 0) : scmd_ty% 1 6 1\n:= by\n  rw [← prod_ite_mem_eq, prod_fin_eq_prod_range]\n  apply prod_congr_of_eq_on_inter <;> grind",
+"proof_off": 212,
+"syntax": [
+"node",
+"Lean.Parser.Command.declValSimple",
+212,
+312,
+[
+[
+"atom",
+":=",
+212,
+214
+],
+[
+"node",
+"Lean.Parser.Term.byTactic",
+215,
+312,
+[
+[
+"atom",
+"by",
+215,
+217
+],
+[
+"node",
+"Lean.Parser.Tactic.tacticSeq",
+220,
+312,
+[
+[
+"node",
+"Lean.Parser.Tactic.tacticSeq1Indented",
+220,
+312,
+[
+[
+"node",
+"null",
+220,
+312,
+[
+[
+"node",
+"Lean.Parser.Tactic.rwSeq",
+220,
+268,
+[
+[
+"atom",
+"rw",
+220,
+222
+],
+[
+"node",
+"Lean.Parser.Tactic.optConfig",
+null,
+null,
+[
+[
+"node",
+"null",
+null,
+null,
+[]
+]
+]
+],
+[
+"node",
+"Lean.Parser.Tactic.rwRuleSeq",
+223,
+268,
+[
+[
+"atom",
+"[",
+223,
+224
+],
+[
+"node",
+"null",
+224,
+267,
+[
+[
+"node",
+"Lean.Parser.Tactic.rwRule",
+224,
+243,
+[
+[
+"node",
+"null",
+224,
+227,
+[
+[
+"atom",
+"←",
+224,
+227
+]
+]
+],
+[
+"ident",
+"prod_ite_mem_eq",
+"prod_ite_mem_eq",
+228,
+243
+]
+]
+],
+[
+"atom",
+",",
+243,
+244
+],
+[
+"node",
+"Lean.Parser.Tactic.rwRule",
+245,
+267,
+[
+[
+"node",
+"null",
+null,
+null,
+[]
+],
+[
+"ident",
+"prod_fin_eq_prod_range",
+"prod_fin_eq_prod_range",
+245,
+267
+]
+]
+]
+]
+],
+[
+"atom",
+"]",
+267,
+268
+]
+]
+],
+[
+"node",
+"null",
+null,
+null,
+[]
+]
+]
+],
+[
+"node",
+"null",
+null,
+null,
+[]
+],
+[
+"node",
+"Lean.Parser.Tactic.«tactic_<;>_»",
+271,
+312,
+[
+[
+"node",
+"Lean.Parser.Tactic.apply",
+271,
+302,
+[
+[
+"atom",
+"apply",
+271,
+276
+],
+[
+"ident",
+"prod_congr_of_eq_on_inter",
+"prod_congr_of_eq_on_inter",
+277,
+302
+]
+]
+],
+[
+"atom",
+"<;>",
+303,
+306
+],
+[
+"node",
+"Lean.Parser.Tactic.grind",
+307,
+312,
+[
+[
+"atom",
+"grind",
+307,
+312
+],
+[
+"node",
+"Lean.Parser.Tactic.optConfig",
+null,
+null,
+[
+[
+"node",
+"null",
+null,
+null,
+[]
+]
+]
+],
+[
+"node",
+"null",
+null,
+null,
+[]
+],
+[
+"node",
+"null",
+null,
+null,
+[]
+],
+[
+"node",
+"null",
+null,
+null,
+[]
+]
+]
+]
+]
+]
+]
+]
+]
+]
+]
+]
+]
+],
+[
+"node",
+"Lean.Parser.Termination.suffix",
+null,
+null,
+[
+[
+"node",
+"null",
+null,
+null,
+[]
+],
+[
+"node",
+"null",
+null,
+null,
+[]
+]
+]
+],
+[
+"node",
+"null",
+null,
+null,
+[]
+]
+]
+],
+"goals": [
+{
+"k": "Lean.Parser.Term.byTactic",
+"s": 215,
+"e": 312,
+"orig": true,
+"before": [
+"x₀ : Type u_1\ninst✝ : CommMonoid x₀\nx₁ : ℕ\nx₂ x₃ : Fin x₁\nx₄ : Fin x₁ → x₀\n⊢ ∏ x₅ ∈ Icc x₂ x₃, x₄ x₅ = ∏ x₆ ∈ Icc ↑x₂ ↑x₃, if h₀ : x₆ < x₁ then x₄ ⟨x₆, h₀⟩ else 1"
+],
+"after": []
+},
+{
+"k": "by",
+"s": 215,
+"e": 217,
+"orig": true,
+"before": [
+"x₀ : Type u_1\ninst✝ : CommMonoid x₀\nx₁ : ℕ\nx₂ x₃ : Fin x₁\nx₄ : Fin x₁ → x₀\n⊢ ∏ x₅ ∈ Icc x₂ x₃, x₄ x₅ = ∏ x₆ ∈ Icc ↑x₂ ↑x₃, if h₀ : x₆ < x₁ then x₄ ⟨x₆, h₀⟩ else 1"
+],
+"after": []
+},
+{
+"k": "Lean.Parser.Tactic.tacticSeq",
+"s": 220,
+"e": 312,
+"orig": true,
+"before": [
+"x₀ : Type u_1\ninst✝ : CommMonoid x₀\nx₁ : ℕ\nx₂ x₃ : Fin x₁\nx₄ : Fin x₁ → x₀\n⊢ ∏ x₅ ∈ Icc x₂ x₃, x₄ x₅ = ∏ x₆ ∈ Icc ↑x₂ ↑x₃, if h₀ : x₆ < x₁ then x₄ ⟨x₆, h₀⟩ else 1"
+],
+"after": []
+},
+{
+"k": "Lean.Parser.Tactic.tacticSeq1Indented",
+"s": 220,
+"e": 312,
+"orig": true,
+"before": [
+"x₀ : Type u_1\ninst✝ : CommMonoid x₀\nx₁ : ℕ\nx₂ x₃ : Fin x₁\nx₄ : Fin x₁ → x₀\n⊢ ∏ x₅ ∈ Icc x₂ x₃, x₄ x₅ = ∏ x₆ ∈ Icc ↑x₂ ↑x₃, if h₀ : x₆ < x₁ then x₄ ⟨x₆, h₀⟩ else 1"
+],
+"after": []
+},
+{
+"k": "Lean.Parser.Tactic.rwSeq",
+"s": 220,
+"e": 268,
+"orig": true,
+"before": [
+"x₀ : Type u_1\ninst✝ : CommMonoid x₀\nx₁ : ℕ\nx₂ x₃ : Fin x₁\nx₄ : Fin x₁ → x₀\n⊢ ∏ x₅ ∈ Icc x₂ x₃, x₄ x₅ = ∏ x₆ ∈ Icc ↑x₂ ↑x₃, if h₀ : x₆ < x₁ then x₄ ⟨x₆, h₀⟩ else 1"
+],
+"after": [
+"x₀ : Type u_1\ninst✝ : CommMonoid x₀\nx₁ : ℕ\nx₂ x₃ : Fin x₁\nx₄ : Fin x₁ → x₀\n⊢ (∏ i ∈ range x₁, if h : i < x₁ then if ⟨i, h⟩ ∈ Icc x₂ x₃ then x₄ ⟨i, h⟩ else 1 else 1) =\n    ∏ x₆ ∈ Icc ↑x₂ ↑x₃, if h₀ : x₆ < x₁ then x₄ ⟨x₆, h₀⟩ else 1"
+]
+},
+{
+"k": "null",
+"s": 224,
+"e": 244,
+"orig": true,
+"before": [
+"x₀ : Type u_1\ninst✝ : CommMonoid x₀\nx₁ : ℕ\nx₂ x₃ : Fin x₁\nx₄ : Fin x₁ → x₀\n⊢ ∏ x₅ ∈ Icc x₂ x₃, x₄ x₅ = ∏ x₆ ∈ Icc ↑x₂ ↑x₃, if h₀ : x₆ < x₁ then x₄ ⟨x₆, h₀⟩ else 1"
+],
+"after": [
+"x₀ : Type u_1\ninst✝ : CommMonoid x₀\nx₁ : ℕ\nx₂ x₃ : Fin x₁\nx₄ : Fin x₁ → x₀\n⊢ (∏ i, if i ∈ Icc x₂ x₃ then x₄ i else 1) = ∏ x₆ ∈ Icc ↑x₂ ↑x₃, if h₀ : x₆ < x₁ then x₄ ⟨x₆, h₀⟩ else 1"
+]
+},
+{
+"k": "null",
+"s": 245,
+"e": 267,
+"orig": true,
+"before": [
+"x₀ : Type u_1\ninst✝ : CommMonoid x₀\nx₁ : ℕ\nx₂ x₃ : Fin x₁\nx₄ : Fin x₁ → x₀\n⊢ (∏ i, if i ∈ Icc x₂ x₃ then x₄ i else 1) = ∏ x₆ ∈ Icc ↑x₂ ↑x₃, if h₀ : x₆ < x₁ then x₄ ⟨x₆, h₀⟩ else 1"
+],
+"after": [
+"x₀ : Type u_1\ninst✝ : CommMonoid x₀\nx₁ : ℕ\nx₂ x₃ : Fin x₁\nx₄ : Fin x₁ → x₀\n⊢ (∏ i ∈ range x₁, if h : i < x₁ then if ⟨i, h⟩ ∈ Icc x₂ x₃ then x₄ ⟨i, h⟩ else 1 else 1) =\n    ∏ x₆ ∈ Icc ↑x₂ ↑x₃, if h₀ : x₆ < x₁ then x₄ ⟨x₆, h₀⟩ else 1"
+]
+},
+{
+"k": "«]»",
+"s": 267,
+"e": 268,
+"orig": true,
+"before": [
+"x₀ : Type u_1\ninst✝ : CommMonoid x₀\nx₁ : ℕ\nx₂ x₃ : Fin x₁\nx₄ : Fin x₁ → x₀\n⊢ (∏ i ∈ range x₁, if h : i < x₁ then if ⟨i, h⟩ ∈ Icc x₂ x₃ then x₄ ⟨i, h⟩ else 1 else 1) =\n    ∏ x₆ ∈ Icc ↑x₂ ↑x₃, if h₀ : x₆ < x₁ then x₄ ⟨x₆, h₀⟩ else 1"
+],
+"after": [
+"x₀ : Type u_1\ninst✝ : CommMonoid x₀\nx₁ : ℕ\nx₂ x₃ : Fin x₁\nx₄ : Fin x₁ → x₀\n⊢ (∏ i ∈ range x₁, if h : i < x₁ then if ⟨i, h⟩ ∈ Icc x₂ x₃ then x₄ ⟨i, h⟩ else 1 else 1) =\n    ∏ x₆ ∈ Icc ↑x₂ ↑x₃, if h₀ : x₆ < x₁ then x₄ ⟨x₆, h₀⟩ else 1"
+]
+},
+{
+"k": "Lean.Parser.Tactic.«tactic_<;>_»",
+"s": 271,
+"e": 312,
+"orig": true,
+"before": [
+"x₀ : Type u_1\ninst✝ : CommMonoid x₀\nx₁ : ℕ\nx₂ x₃ : Fin x₁\nx₄ : Fin x₁ → x₀\n⊢ (∏ i ∈ range x₁, if h : i < x₁ then if ⟨i, h⟩ ∈ Icc x₂ x₃ then x₄ ⟨i, h⟩ else 1 else 1) =\n    ∏ x₆ ∈ Icc ↑x₂ ↑x₃, if h₀ : x₆ < x₁ then x₄ ⟨x₆, h₀⟩ else 1"
+],
+"after": []
+},
+{
+"k": "Lean.Parser.Tactic.apply",
+"s": 271,
+"e": 302,
+"orig": true,
+"before": [
+"x₀ : Type u_1\ninst✝ : CommMonoid x₀\nx₁ : ℕ\nx₂ x₃ : Fin x₁\nx₄ : Fin x₁ → x₀\n⊢ (∏ i ∈ range x₁, if h : i < x₁ then if ⟨i, h⟩ ∈ Icc x₂ x₃ then x₄ ⟨i, h⟩ else 1 else 1) =\n    ∏ x₆ ∈ Icc ↑x₂ ↑x₃, if h₀ : x₆ < x₁ then x₄ ⟨x₆, h₀⟩ else 1"
+],
+"after": [
+"case h₁\nx₀ : Type u_1\ninst✝ : CommMonoid x₀\nx₁ : ℕ\nx₂ x₃ : Fin x₁\nx₄ : Fin x₁ → x₀\n⊢ ∀ a ∈ range x₁, a ∉ Icc ↑x₂ ↑x₃ → (if h : a < x₁ then if ⟨a, h⟩ ∈ Icc x₂ x₃ then x₄ ⟨a, h⟩ else 1 else 1) = 1",
+"case h₂\nx₀ : Type u_1\ninst✝ : CommMonoid x₀\nx₁ : ℕ\nx₂ x₃ : Fin x₁\nx₄ : Fin x₁ → x₀\n⊢ ∀ a ∈ Icc ↑x₂ ↑x₃, a ∉ range x₁ → (if h₀ : a < x₁ then x₄ ⟨a, h₀⟩ else 1) = 1",
+"case h\nx₀ : Type u_1\ninst✝ : CommMonoid x₀\nx₁ : ℕ\nx₂ x₃ : Fin x₁\nx₄ : Fin x₁ → x₀\n⊢ ∀ a ∈ range x₁,\n    a ∈ Icc ↑x₂ ↑x₃ →\n      (if h : a < x₁ then if ⟨a, h⟩ ∈ Icc x₂ x₃ then x₄ ⟨a, h⟩ else 1 else 1) = if h₀ : a < x₁ then x₄ ⟨a, h₀⟩ else 1"
+]
+},
+{
+"k": "«<;>»",
+"s": 303,
+"e": 306,
+"orig": true,
+"before": [
+"case h₁\nx₀ : Type u_1\ninst✝ : CommMonoid x₀\nx₁ : ℕ\nx₂ x₃ : Fin x₁\nx₄ : Fin x₁ → x₀\n⊢ ∀ a ∈ range x₁, a ∉ Icc ↑x₂ ↑x₃ → (if h : a < x₁ then if ⟨a, h⟩ ∈ Icc x₂ x₃ then x₄ ⟨a, h⟩ else 1 else 1) = 1",
+"case h₂\nx₀ : Type u_1\ninst✝ : CommMonoid x₀\nx₁ : ℕ\nx₂ x₃ : Fin x₁\nx₄ : Fin x₁ → x₀\n⊢ ∀ a ∈ Icc ↑x₂ ↑x₃, a ∉ range x₁ → (if h₀ : a < x₁ then x₄ ⟨a, h₀⟩ else 1) = 1",
+"case h\nx₀ : Type u_1\ninst✝ : CommMonoid x₀\nx₁ : ℕ\nx₂ x₃ : Fin x₁\nx₄ : Fin x₁ → x₀\n⊢ ∀ a ∈ range x₁,\n    a ∈ Icc ↑x₂ ↑x₃ →\n      (if h : a < x₁ then if ⟨a, h⟩ ∈ Icc x₂ x₃ then x₄ ⟨a, h⟩ else 1 else 1) = if h₀ : a < x₁ then x₄ ⟨a, h₀⟩ else 1"
+],
+"after": [
+"case h₁\nx₀ : Type u_1\ninst✝ : CommMonoid x₀\nx₁ : ℕ\nx₂ x₃ : Fin x₁\nx₄ : Fin x₁ → x₀\n⊢ ∀ a ∈ range x₁, a ∉ Icc ↑x₂ ↑x₃ → (if h : a < x₁ then if ⟨a, h⟩ ∈ Icc x₂ x₃ then x₄ ⟨a, h⟩ else 1 else 1) = 1",
+"case h₂\nx₀ : Type u_1\ninst✝ : CommMonoid x₀\nx₁ : ℕ\nx₂ x₃ : Fin x₁\nx₄ : Fin x₁ → x₀\n⊢ ∀ a ∈ Icc ↑x₂ ↑x₃, a ∉ range x₁ → (if h₀ : a < x₁ then x₄ ⟨a, h₀⟩ else 1) = 1",
+"case h\nx₀ : Type u_1\ninst✝ : CommMonoid x₀\nx₁ : ℕ\nx₂ x₃ : Fin x₁\nx₄ : Fin x₁ → x₀\n⊢ ∀ a ∈ range x₁,\n    a ∈ Icc ↑x₂ ↑x₃ →\n      (if h : a < x₁ then if ⟨a, h⟩ ∈ Icc x₂ x₃ then x₄ ⟨a, h⟩ else 1 else 1) = if h₀ : a < x₁ then x₄ ⟨a, h₀⟩ else 1"
+]
+},
+{
+"k": "Lean.Parser.Tactic.grind",
+"s": 307,
+"e": 312,
+"orig": true,
+"before": [
+"case h₁\nx₀ : Type u_1\ninst✝ : CommMonoid x₀\nx₁ : ℕ\nx₂ x₃ : Fin x₁\nx₄ : Fin x₁ → x₀\n⊢ ∀ a ∈ range x₁, a ∉ Icc ↑x₂ ↑x₃ → (if h : a < x₁ then if ⟨a, h⟩ ∈ Icc x₂ x₃ then x₄ ⟨a, h⟩ else 1 else 1) = 1"
+],
+"after": []
+},
+{
+"k": "Lean.Parser.Tactic.grind",
+"s": 307,
+"e": 312,
+"orig": true,
+"before": [
+"case h₂\nx₀ : Type u_1\ninst✝ : CommMonoid x₀\nx₁ : ℕ\nx₂ x₃ : Fin x₁\nx₄ : Fin x₁ → x₀\n⊢ ∀ a ∈ Icc ↑x₂ ↑x₃, a ∉ range x₁ → (if h₀ : a < x₁ then x₄ ⟨a, h₀⟩ else 1) = 1"
+],
+"after": []
+},
+{
+"k": "Lean.Parser.Tactic.grind",
+"s": 307,
+"e": 312,
+"orig": true,
+"before": [
+"case h\nx₀ : Type u_1\ninst✝ : CommMonoid x₀\nx₁ : ℕ\nx₂ x₃ : Fin x₁\nx₄ : Fin x₁ → x₀\n⊢ ∀ a ∈ range x₁,\n    a ∈ Icc ↑x₂ ↑x₃ →\n      (if h : a < x₁ then if ⟨a, h⟩ ∈ Icc x₂ x₃ then x₄ ⟨a, h⟩ else 1 else 1) = if h₀ : a < x₁ then x₄ ⟨a, h₀⟩ else 1"
+],
+"after": []
+}
+],
+"term_ranges": [
+[
+228,
+243,
+"ident"
+],
+[
+245,
+267,
+"ident"
+],
+[
+277,
+302,
+"ident"
+]
+],
+"shape": {
+"nodes": 41,
+"depth": 11,
+"atoms": 10,
+"idents": 3,
+"missing": 0
+}
+}
