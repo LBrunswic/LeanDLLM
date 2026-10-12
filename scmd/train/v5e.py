@@ -70,6 +70,10 @@ ARM_OF_TIER: Final[Mapping[str, str]] = {
     "micro_v5e": "none",
     "small_v5e": "none",
     "micro_v5e_gate": "none",
+    # The tree tiers (scmd.model.scmd.MICRO_TREE / PILOT_TREE) are their v5e base plus the tree
+    # fields; the index pool and the core arm are the base's, `none`.
+    "micro_tree": "none",
+    "pilot_tree": "none",
 }
 
 #: The keys a v5e batch carries to the device. `k` and `truncated` are the collate's diagnostics and

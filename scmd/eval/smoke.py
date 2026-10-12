@@ -108,7 +108,8 @@ def tier_key(cfg: Any) -> tuple:
     return (cfg.vocab_size + getattr(cfg, "n_core", 0), cfg.d, cfg.n_enc, cfg.n_dec,
             max(cfg.lt, cfg.lp), cfg.ly, cfg.encoder_kind != "set",
             cfg.sig_vocab if cfg.sig_bag else 0, 2 * cfg.d if cfg.dual_key else cfg.d,
-            bool(getattr(cfg, "ptr_gate", False)))
+            bool(getattr(cfg, "ptr_gate", False)),
+            int(cfg.n_cons) if getattr(cfg, "tree", False) else 0)
 
 
 def tier_of_checkpoint(tensors: Any) -> str | None:
@@ -175,7 +176,12 @@ def tier_of_checkpoint(tensors: Any) -> str | None:
             int(ptr_k.shape[1]) if ptr_k is not None else int(emb.shape[1]),
             # THE TENTH, the same lesson a fourth time: RV-07(c)'s gated arm is its base plus one
             # `d -> 1` linear, so the bytes tell them apart only by that tensor's presence.
-            "model/ptr.gate.weight" in tensors)
+            "model/ptr.gate.weight" in tensors,
+            # THE ELEVENTH, a fifth time: a code-tree tier (`ScmdConfig.tree`) is its v5e base plus
+            # the `tree_*` tables, every shared shape identical by D15's design. The constructor
+            # table's row count is `n_cons`, read off the bytes.
+            int(tensors["model/tree_cons.weight"].shape[0])
+            if "model/tree_cons.weight" in tensors else 0)
     hits = [n for n, c in TIERS.items() if tier_key(c) == seen]
     return hits[0] if len(hits) == 1 else None
 
