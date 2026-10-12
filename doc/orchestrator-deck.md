@@ -89,6 +89,8 @@ nothing to approve before `l1seq160` ends. If 1 waits, take 2 for today only.
 - **X-064's fork role changed hands at 13:15Z** (your request): session `bridge-cse-01w1x2hvvc3rmrvws4959v56` now holds it and is writing a v5e ([S43f]) post-mortem that reads `score-headline/` (CPU only, nothing launched). `l1seq160` results go to it. The orchestrator is not writing up `score-headline/`.
 - **The orchestrator role changed hands** at 12:49Z. The previous heartbeat was 35 h stale, so this
   session took the role without `--force`. The log records the handover.
+- **16:40Z: a second verifier stall**, on `Mathlib.MeasureTheory.SpecificCodomains.ContinuousMapZero` (batch `p006`, since 15:42Z). The 200-target count has been stuck at 11,741 since 16:19Z, and its scores slip to **~19:00–20:30Z** (derived from the first stall's ~3.7 h). No verifier parameter is changed mid-campaign, because the per-call timeout decides which candidates end "unverified". The staged third-CPU verifier is still held: the draws run to Tuesday, so the verifier has slack.
+- **node1 cores 16–31 gained a fourth tenant**: the code-tree training session's build workflow (5 builders, CPU only). It is granted ≤24 GB summed and must pause on PSI > 10% or < 25 GB available. Its two Lean passes need notice and must be done by Tue ~13:00Z, before `l1seq160`'s finalize. v6b resumed at 15:52Z after 10 min of PSI 0.
 - **15:43Z: the stall cleared.** The 200-target pending count fell 35,741 → 17,741, and top is on batch `p006`. node1's v6b stays paused until memory pressure holds low for 10 min.
 - **To watch (13:05Z) — top's verifier is stalled on one module.** Verify batch `p002` has been on
   `Mathlib.CategoryTheory.Abelian.SerreClass.Localization` since 11:48Z, bisecting 256 candidates
