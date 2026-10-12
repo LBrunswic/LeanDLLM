@@ -16,7 +16,7 @@ from __future__ import annotations
 from typing import Iterator, Mapping, Sequence
 
 from scmd.tok.cst.encode import HOLE_ID, NAME_CHAR, Alphabet
-from scmd.tok.cst.symbols import HOLE, LOCAL, render
+from scmd.tok.cst.symbols import HOLE, LOCAL, render, render_spans
 
 
 class DecodeError(ValueError):
@@ -26,9 +26,24 @@ class DecodeError(ValueError):
 
 def ids_to_symbols(ids: Sequence[int], alphabet: Alphabet, token_view: Sequence[str],
                    self_id: int | None, *, special_stop: int | None = None,
-                   special_skip: frozenset[int] = frozenset()) -> tuple[list[str], list[int]]:
+                   special_skip: frozenset[int] = frozenset(),
+                   owners: list[int] | None = None,
+                   groups: list[int] | None = None) -> tuple[list[str], list[int]]:
     """The symbol keys an id stream spells, and the index in `ids` of each name slot (each `P` key
-    that a fill will name). `token_view[i]` is id i's merge-view string (`""` for a special)."""
+    that a fill will name). `token_view[i]` is id i's merge-view string (`""` for a special).
+
+    `owners`, when given, receives one entry per key: the index in `ids` of the id that spelled it
+    (a template's own symbols are the template's, each filler's name is the filler's). It is the
+    per-id offset map's input (`decode_spans`) and changes nothing else. `groups` receives the
+    same but with a filler's name credited to its TEMPLATE, the convention `Cst2k.id_offsets`
+    states on the encode side ("a template's fillers follow it and belong to it")."""
+    _o = owners.append if owners is not None else (lambda _j: None)
+    _g = groups.append if groups is not None else (lambda _j: None)
+    tmpl = [-1]                 # the template whose fillers are being taken, or -1
+
+    def own(j: int) -> None:
+        _o(j)
+        _g(tmpl[0] if tmpl[0] >= 0 else j)
     V = len(token_view)
     keys: list[str] = []
     slots: list[int] = []
@@ -45,6 +60,7 @@ def ids_to_symbols(ids: Sequence[int], alphabet: Alphabet, token_view: Sequence[
         else:
             keys.append(HOLE)
             slots.append(j)
+        own(j)
 
     while i < n:
         x = ids[i]
@@ -61,18 +77,23 @@ def ids_to_symbols(ids: Sequence[int], alphabet: Alphabet, token_view: Sequence[
             continue
         if x < len(alphabet) and alphabet.keys[x][0] == LOCAL:
             keys.append(alphabet.keys[x])
+            own(i)
             i += 1
             continue
         view = token_view[x]
+        at = i
         i += 1
         for c in view:
             if c == NAME_CHAR:
                 if i >= n:
                     raise DecodeError(f"template {x} is short of a filler at the end")
+                tmpl[0] = at
                 take_name(i)
+                tmpl[0] = -1
                 i += 1
             else:
                 keys.append(alphabet.key_of_char[c])
+                own(at)
     return keys, slots
 
 
@@ -93,10 +114,39 @@ def decode(ids: Sequence[int], filled: Sequence[str] | Mapping[int, str], alphab
     return render(keys, fills)
 
 
+def decode_spans(ids: Sequence[int], filled: Sequence[str], alphabet: Alphabet,
+                 token_view: Sequence[str], self_id: int | None,
+                 **kw) -> tuple[str, list[tuple[int, int] | None]]:
+    """`decode`'s text (`filled` in order), and each id's `[start, end)` in it: the hull of the
+    symbols that id spelled (`render_spans`), `None` for an id that spelled none (a skipped
+    `<pad>`, anything after a stopping `<eos>`). A template's range covers its fillers' names, as
+    `Cst2k.id_offsets` has it on the encode side, so a range that holds the template holds its
+    names; a filler's range is its own name's. The text is `decode`'s by construction (same keys,
+    same fills, same `render`)."""
+    owners: list[int] = []
+    groups: list[int] = []
+    keys, slots = ids_to_symbols(ids, alphabet, token_view, self_id, owners=owners, groups=groups,
+                                 **kw)
+    fills = list(filled)
+    if len(fills) != len(slots):
+        raise DecodeError(f"{len(fills)} fills for {len(slots)} name slots")
+    text, spans = render_spans(keys, fills)
+    out: list[tuple[int, int] | None] = [None] * len(ids)
+
+    def hull(j: int, a: int, b: int) -> None:
+        cur = out[j]
+        out[j] = (a, b) if cur is None else (min(cur[0], a), max(cur[1], b))
+    for j, g, (a, b) in zip(owners, groups, spans):
+        hull(j, a, b)
+        if g != j:
+            hull(g, a, b)
+    return text, out
+
+
 def name_slots(ids: Sequence[int], alphabet: Alphabet, token_view: Sequence[str],
                self_id: int | None) -> Iterator[int]:
     """The position in `ids` of every name slot (what `filled` must name), in order."""
     yield from ids_to_symbols(ids, alphabet, token_view, self_id)[1]
 
 
-__all__ = ["DecodeError", "decode", "ids_to_symbols", "name_slots", "HOLE_ID"]
+__all__ = ["DecodeError", "decode", "decode_spans", "ids_to_symbols", "name_slots", "HOLE_ID"]

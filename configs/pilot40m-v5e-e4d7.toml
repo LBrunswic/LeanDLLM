@@ -1,0 +1,14 @@
+# X-075, the encoder/decoder ladder's first rung (proposal-arch §2): the X-066 control at 4 encoder
+# + 7 decoder layers, model tier `pilot_v5e_e4d7` (45,389,313 parameters [d], 4.4% under 2+9; 388.5
+# GFLOP/example, 1.43x [d]; ~2.91-3.03 days on a 4090 [est, scaled from the measured 2+9 runs]).
+# A sequential draw costs ~7/9 of 2+9's [est]. Everything else is the control's.
+#
+# micro 8 x accum 8 is inherited UNMEASURED at this depth: 2+9 peaked at 7.40 GB on a 5080 [m]
+# (`configs/pilot40m-v5e.toml`); the encoder-heavy rungs' VRAM is proposal-arch §4's open question 5,
+# so a full-shape memory pre-flight precedes the launch.
+
+include = "pilot40m-v5e-ctl.toml"
+
+[run]
+tier = "pilot40m-v5e-e4d7"
+model_tier = "pilot_v5e_e4d7"

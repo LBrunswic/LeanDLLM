@@ -260,6 +260,23 @@ class StandinTokenizer:
             ids.append(i)
         return ids, holes
 
+    def decode_spans(self, ids: Sequence[int], filled: Sequence[str] = ()
+                     ) -> tuple[str, list[tuple[int, int] | None]]:
+        """`decode(ids, filled)` (text family) and each id's `[start, end)` in it: one symbol per
+        id, so the spans are the running lengths."""
+        spans: list[tuple[int, int] | None] = []
+        at = 0
+        k = 0
+        for i in ids:
+            if int(i) == HOLE_ID:
+                piece = filled[k] if k < len(filled) else "⟨?⟩"
+                k += 1
+            else:
+                piece = self._sym[int(i)]
+            spans.append((at, at + len(piece)))
+            at += len(piece)
+        return self.decode(ids, filled), spans
+
     def decode(self, ids: Sequence[int], filled: Sequence[str] = (), *, family: str = "text") -> str:
         out: list[str] = []
         k = 0

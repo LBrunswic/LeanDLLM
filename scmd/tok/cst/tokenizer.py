@@ -258,6 +258,16 @@ class Cst2k:
                   "special_skip": frozenset({SPECIAL_TOKENS.index("<pad>")})}
         return _decode(ids, filled, self.alphabet, self.token_view, self.self_id, **kw)
 
+    def decode_spans(self, ids: Sequence[int], filled: Sequence[str]
+                     ) -> tuple[str, list[tuple[int, int] | None]]:
+        """`decode`'s text with `strip_specials`, and each id's `[start, end)` in it (`None` for an
+        id that writes nothing): the per-id offset map a tactic-boundary repair cuts with
+        (`scmd.data.view.decode2.decode_proof(offsets=True)`)."""
+        from scmd.tok.cst.decode import decode_spans
+        return decode_spans(ids, filled, self.alphabet, self.token_view, self.self_id,
+                            special_stop=SPECIAL_TOKENS.index("<eos>"),
+                            special_skip=frozenset({SPECIAL_TOKENS.index("<pad>")}))
+
     def name_slots(self, ids: Sequence[int]) -> list[int]:
         """Where in `ids` the names go, in order: what `decode`'s `filled` must cover."""
         return ids_to_symbols(ids, self.alphabet, self.token_view, self.self_id)[1]

@@ -48,11 +48,22 @@ def _name(parts, prev: str) -> str:
     return render_pointer(parts, prev)
 
 
+#: `Decoded2.id_spans`' entry for an id that writes no text: a dropped `<pad>`/`<mask>`, the `<eos>`
+#: and everything after it.
+NO_SPAN: tuple[int, int] = (-1, -1)
+
+
 @dataclass(frozen=True)
 class Decoded2:
     text: str
     #: each written name's `(start, end, const_id, how)` in `text`; how: pointer, core or self
     names: tuple[tuple[int, int, int, str], ...]
+    #: `decode_proof(offsets=True)` only, else `None` (so every existing result is unchanged): for
+    #: EACH position of the `ids` passed in, its `[start, end)` in `text`, or `NO_SPAN`. A name slot's
+    #: span is its written name's; a template's is the hull of its own symbols (its fillers inside).
+    #: The flat repair driver maps a tactic boundary's character offset to a token index with it
+    #: (`token_at_char`).
+    id_spans: tuple[tuple[int, int], ...] | None = None
 
 
 def _sentinel(k: int) -> str:
@@ -73,17 +84,24 @@ def bare_resolver(names: Callable[[str], bool], namespaces: Iterable[str]) -> Ca
 
 def decode_proof(ids: Sequence[int], *, layout, tok, slot_consts: Sequence[int], core: Sequence[int | None],
                  target: int, name_parts: Callable[[int], tuple],
-                 bare: Callable[[str], bool] | None = None) -> Decoded2:
+                 bare: Callable[[str], bool] | None = None, offsets: bool = False) -> Decoded2:
     """`ids`: an assembled proof (or a sampler's), cut at `<eos>` with `<pad>` dropped. `core[j]`
     is core token `V + j`'s constant; `slot_consts[j]` is pointer `V_out + j`'s.
 
     `bare` (`bare_resolver`): a name `render_pointer` would write `_root_.N` is written `N` when `N`
     resolves to itself in the declaration's scope. `_root_.N` is not a name in every position: in a
     binder pattern (`intro rfl`, `fun ⟨x, rfl⟩`) it is read as a fresh binder, so the gold proof
-    `intro rfl` decoded as `intro _root_.rfl` did not elaborate ([S43e] oracle, 2026-10-05)."""
+    `intro rfl` decoded as `intro _root_.rfl` did not elaborate ([S43e] oracle, 2026-10-05).
+
+    `offsets` (default False, which returns exactly what this function always returned): also
+    compute `Decoded2.id_spans`, each input position's character range in the final text — the
+    sentinel text's per-id ranges (`tok.decode_spans`) shifted past each name written in place of a
+    one-character sentinel. The text itself is computed the same way either way."""
     V, v_out = layout.vocab_size, layout.v_out
     self_id = tok.self_id
-    seq = [x for x in split_at_eos([int(v) for v in ids]) if x not in DROPPED]
+    cut = split_at_eos([int(v) for v in ids])
+    pos = [j for j, x in enumerate(cut) if x not in DROPPED]
+    seq = [cut[j] for j in pos]
 
     def named(x: int) -> tuple[int, str]:
         if x == self_id:
@@ -100,18 +118,21 @@ def decode_proof(ids: Sequence[int], *, layout, tok, slot_consts: Sequence[int],
     if hasattr(tok, "name_slots"):
         slots = list(tok.name_slots(seq))
         consts = [named(seq[j]) for j in slots]
-        sent = tok.decode(seq, [_sentinel(k) for k in range(len(slots))])
+        dec_ids = seq
     else:
         slots = [j for j, x in enumerate(seq) if x == self_id or not 0 <= x < V]
         consts = [named(seq[j]) for j in slots]
         at_slot = set(slots)
-        sent = tok.decode([HOLE_ID if j in at_slot else x for j, x in enumerate(seq)],
-                          [_sentinel(k) for k in range(len(slots))])
+        dec_ids = [HOLE_ID if j in at_slot else x for j, x in enumerate(seq)]
+    fills = [_sentinel(k) for k in range(len(slots))]
+    sent = tok.decode(dec_ids, fills)
     chunks: list[str] = []
     names: list[tuple[int, int, int, str]] = []
+    sent_at: list[int] = []
     at = 0
     for k, (c, how) in enumerate(consts):
         p = sent.index(_sentinel(k), at)
+        sent_at.append(p)
         chunks.append(sent[at:p])
         prev = "".join(chunks)
         rep = display(user_parts(name_parts(c))[-1:]) if how == "self" else _name(name_parts(c), prev)
@@ -121,4 +142,55 @@ def decode_proof(ids: Sequence[int], *, layout, tok, slot_consts: Sequence[int],
         chunks.append(rep)
         at = p + 1
     chunks.append(sent[at:])
-    return Decoded2("".join(chunks), tuple(names))
+    text = "".join(chunks)
+    if not offsets:
+        return Decoded2(text, tuple(names))
+    return Decoded2(text, tuple(names), _id_spans(tok, dec_ids, fills, sent, sent_at, names,
+                                                  slots, pos, len(ids)))
+
+
+def _id_spans(tok, dec_ids, fills, sent, sent_at, names, slots, pos, n_ids):
+    """`Decoded2.id_spans`: per-id ranges in `sent` (`tok.decode_spans`), moved to the final text.
+
+    Each sentinel is one character of `sent` replaced by a name of `len(rep)`; a position `x` of
+    `sent` that is not a sentinel moves by the growth of every sentinel left of it. A name slot's
+    own id takes its written name's range outright."""
+    import bisect
+
+    if not hasattr(tok, "decode_spans"):
+        raise TypeError(f"{type(tok).__name__} has no decode_spans; offsets need it")
+    again, spans = tok.decode_spans(dec_ids, fills)
+    if again != sent:
+        raise AssertionError("decode_spans wrote a different text from decode")
+    growth = [0]
+    for (s_, e_, _c, _h) in names:
+        growth.append(growth[-1] + (e_ - s_) - 1)
+
+    def move(x: int) -> int:
+        return x + growth[bisect.bisect_left(sent_at, x)]
+
+    out = [NO_SPAN] * n_ids
+    slot_of = {j: k for k, j in enumerate(slots)}
+    for j, sp in enumerate(spans):
+        if j in slot_of:
+            s_, e_ = names[slot_of[j]][:2]
+            out[pos[j]] = (s_, e_)
+        elif sp is not None:
+            a, b = sp
+            out[pos[j]] = (move(a), move(b) if b > a else move(a))
+    return tuple(out)
+
+
+def token_at_char(id_spans: Sequence[tuple[int, int]], char: int) -> int:
+    """The first position whose text ENDS after `char` — so every earlier position's text lies
+    wholly before `char`, and a token straddling `char` (a merged layout + tactic token) is on the
+    cut's far side, never kept. A `char` past every written id gives the first position after the
+    last written one (where a proof's `<eos>` sits)."""
+    last = -1
+    for j, (a, b) in enumerate(id_spans):
+        if (a, b) == NO_SPAN:
+            continue
+        if b > char:
+            return j
+        last = j
+    return last + 1

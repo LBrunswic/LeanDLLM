@@ -1,0 +1,21 @@
+# X-066, THE SHARED FLAT CONTROL (`doc/tree-train/workload-2026-10-12.md` D22/D23, §4): [S43f]'s arm
+# `none` at the 2+9 geometry, rerun with a DISTINCT INIT per seed. Nothing else differs from
+# `pilot40m-v5e-none.toml`, which this file includes.
+#
+# WHY A RERUN. The [S43f] post-mortem (`pm/v5e-postmortem` §2.3) found that seeds 1 and 2 of every
+# arm started from IDENTICAL weights: `ScmdConfig.init_seed = 0` was never fed by the run seed, so a
+# two-seed campaign sampled data order and noise only and its seed spread UNDERSTATES run-to-run
+# variance (proposal-arch §3). `run.init_seed_from_run = true` sets `init_seed = seed` (`run.py`,
+# `build(tier, init_seed=spec.seed)`); the seed is the top-level `seed`, set per launch with
+# `--set seed=1` / `--set seed=2`, as the [S43f] queues set it.
+#
+# The comparator for every path-B arm (X-071, X-072, X-075) and for the tree pilot's flat reading
+# (X-067). Every one of those configs includes THIS file, so each differs from it in its own knob
+# alone (`matched_pair_diff`). `run.tier` is new: no host's `gpu.tiers_allowed` admits it until the
+# orchestrator places it, and `check_host_allows` refuses a launch before then.
+
+include = "pilot40m-v5e-none.toml"
+
+[run]
+tier = "pilot40m-v5e-ctl"
+init_seed_from_run = true
