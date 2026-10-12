@@ -1,0 +1,798 @@
+"""Build the `scmd-tree/1` sidecar beside a scmd-view/2 shard (view §1.1, workload §5 row 1).
+
+    python -m scmd.data.tree.build --view /data/scmd/shards/corpus_v5e_ml_view \
+        --trees /data/scmd/data/x064/full-v2/laptop/full-stripon \
+        --out /data/scmd/scratch/tree-train/sidecar --jobs 4
+
+THREE PASSES over the tree rows (one `<module>.jsonl` per module, `posSyntaxJson` trees):
+1. every row (186,012): `canon.rewrite`, then per-slot constructor sets and subtree signatures →
+   `canon.CanonTables` (strip / re-inflation, determined slots, arities);
+2. the train-side rows (train in BOTH splits): the canonical trees' kind counts → the top-K kinds
+   (D1), and each kind's category (where it stands) for the legality closure (D10);
+3. every VIEW row (178,717), joined on the const id `c`: align the view's proof symbols to the tree
+   row's text (`leaves.align`), encode (`leaves.RowEncoder`), flatten to a `TreeExample`, and check
+   the row: `canon.identity_ok` (strip∘reinflate = id), the encode round trip (`render.to_plain`
+   with the source's own spellings = the rewritten tree), the grammar contract (`vocab.expand`
+   reproduces every node's children), `TreeExample.validate`, and the `Ln` cap (D8). A row that
+   fails any of them is a ROOT ESCAPE (D6) with its ledger class; a view row with no tree row is one
+   too (`no_tree_row`). Then legality is fitted on the train rows and checked on every row.
+
+THE SIDECAR (`<out>/`):
+    tree/nodes.off                  int64, n_examples + 1: each example's node range
+    tree/cons.i32 leaf_kind.u8 leaf_val.i32 parent.i32 child.u16 slot.u16 after.i32 auto.u8
+         rule.u8 tok.i32            per node, pre-order (`tok`: [first, last) in the view's proof
+                                    ids, two int32 per node, -1 where a node covers no symbol;
+                                    `rule`: `leaves.RULES` for a LEAF_CONST, 255 otherwise)
+    tree/const.i64                  the view's `examples/const.i64`, copied and checked equal
+    tree/ledger.u8                  per example: `leaves.LEDGER` index (0 = ok)
+    vocab.json                      the `TreeVocab` (`vocab.save`), sha in the manifest
+    manifest.json                   provenance, shas, counts, ledger, canvas statistics, checks
+One offsets array serves every per-node array (they share their ragged shape); shard2's own
+convention is one `.off` per array, kept here as `nodes.off`.
+"""
+from __future__ import annotations
+
+import argparse
+import collections
+import hashlib
+import json
+import resource
+import sys
+import time
+from multiprocessing import Pool
+from pathlib import Path
+from typing import Any, Callable, Mapping, Sequence
+
+import numpy as np
+
+from scmd.data.tree import canon as C
+from scmd.data.tree import leaves as L
+from scmd.data.tree import vocab as VB
+from scmd.data.tree.syntax import SEQ_KINDS
+from scmd.data.tree.types import FORMAT, LEAF_CONST, TreeContractError, TreeExample
+
+LN_CAP = 1024
+FIELDS = ("cons", "leaf_kind", "leaf_val", "parent", "child", "slot", "after", "auto", "rule",
+          "tok0", "tok1")
+DTYPES = {"cons": "i32", "leaf_kind": "u8", "leaf_val": "i32", "parent": "i32", "child": "u16",
+          "slot": "u16", "after": "i32", "auto": "u8", "rule": "u8"}
+NP = {"i32": np.int32, "u8": np.uint8, "u16": np.uint16, "i64": np.int64}
+CODE_FILES = ("syntax.py", "canon.py", "vocab.py", "leaves.py", "build.py", "render.py", "types.py")
+
+
+def code_sha() -> str:
+    h = hashlib.sha256()
+    d = Path(__file__).resolve().parent
+    for n in CODE_FILES:
+        h.update(n.encode() + b"\0" + (d / n).read_bytes())
+    return h.hexdigest()
+
+
+def sha256_file(p: Path) -> str:
+    h = hashlib.sha256()
+    with open(p, "rb") as fh:
+        for chunk in iter(lambda: fh.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def iter_rows(path: Path):
+    with open(path, encoding="utf-8") as f:
+        for line in f:
+            r = json.loads(line)
+            if "c" not in r or "id" not in r:
+                continue
+            yield r
+
+
+def train_both(assignment: dict, c: int) -> bool:
+    a = assignment.get(str(int(c)))
+    return a is not None and all(v == "train" for v in a.values())
+
+
+def test_side(assignment: dict, c: int) -> bool:
+    a = assignment.get(str(int(c)))
+    return a is not None and any(v != "train" for v in a.values())
+
+
+# ── pass 1 ─────────────────────────────────────────────────────────────────────────────────────────
+
+
+def p1_file(path: str) -> C.SlotStats:
+    st = C.SlotStats()
+    for r in iter_rows(Path(path)):
+        st.counts["rows"] += 1
+        if r.get("syntax") is None:
+            st.counts["no_syntax"] += 1
+            continue
+        st.add_tree(C.rewrite(r["syntax"], st.counts))
+    return st
+
+
+# ── pass 2 ─────────────────────────────────────────────────────────────────────────────────────────
+
+_G: dict[str, Any] = {}
+
+
+def _init(state: dict) -> None:
+    _G.update(state)
+
+
+def tree_category_evidence(rw: list, term_ranges, counts: collections.Counter,
+                           cat: collections.Counter, tables: C.CanonTables) -> None:
+    """Kind counts over a canonical tree (kept nodes) and where each kind stands."""
+    tr = {(a, b, k) for a, b, k in (term_ranges or [])}
+    c = C.canonical(rw, tables)
+    stack = [(c, None)]
+    while stack:
+        n, parent = stack.pop()
+        if not n.is_leaf and not n.cons.startswith("null/") and n.cons != C.OPT_EMPTY:
+            counts[n.cons] += 1
+            if (n.s, n.e, n.cons) in tr:
+                cat[(n.cons, "term")] += 1
+            if parent is not None and parent.cons.startswith("null/"):
+                anchor, path = C.split_slot(parent.slot)
+                if anchor in SEQ_KINDS and len(path) == 1 and n.idx % 2 == 0:
+                    cat[(n.cons, SEQ_KINDS[anchor])] += 1
+        for k in n.kids:
+            stack.append((k, n))
+
+
+def p2_file(path: str):
+    tables, assign = _G["tables"], _G["assign"]
+    counts: collections.Counter = collections.Counter()
+    cat: collections.Counter = collections.Counter()
+    for r in iter_rows(Path(path)):
+        if r.get("syntax") is None or not train_both(assign, r["c"]):
+            continue
+        tree_category_evidence(C.rewrite(r["syntax"]), r.get("term_ranges"), counts, cat, tables)
+    return counts, cat
+
+
+# ── pass 3: encode ─────────────────────────────────────────────────────────────────────────────────
+
+
+def _cp_map(src_bytes: bytes, off: int):
+    """byte offset (absolute in src) → code-point offset in the proof text src[off:]."""
+    text = src_bytes[off:].decode("utf-8")
+    pos = np.zeros(len(src_bytes) - off + 1, dtype=np.int64)
+    b = 0
+    for i, ch in enumerate(text):
+        n = len(ch.encode("utf-8"))
+        pos[b:b + n] = i
+        b += n
+    pos[b] = len(text)
+
+    def cp(x):
+        return int(pos[x - off]) if x >= off else 0
+    return text, cp
+
+
+def _ref_ends(r: dict, cp) -> dict:
+    out: dict[int, set] = collections.defaultdict(set)
+    off = r["proof_off"]
+    for x in r.get("refs") or []:
+        if x[0] != "R" or x[2] is None or x[3] is None or x[2] < off:
+            continue
+        out[cp(x[2])].add(cp(x[3]))
+    return out
+
+
+def _leaf_spans(t: list, cp, out: list) -> None:
+    stack = [t]
+    while stack:
+        x = stack.pop()
+        if x[0] == "node":
+            stack.extend(x[4])
+        elif x[0] == "atom" and x[2] is not None:
+            out.append((cp(x[2]), cp(x[3])))
+        elif x[0] == "ident" and x[3] is not None:
+            out.append((cp(x[3]), cp(x[4])))
+
+
+def flatten_example(root: L.ENode, vocab):
+    """Pre-order flattening with `after` = the previous sibling's index for a chained child."""
+    sid = VB._rt(vocab)["slot_id"]
+    cid = VB._rt(vocab)["cons_id"]
+    cols = {f: [] for f in FIELDS[:-2]}
+    spans = []
+
+    def visit(n, parent, child, after):
+        v = len(cols["cons"])
+        if n.slot not in sid:
+            raise L.Refusal("missing_node", f"slot {n.slot} is not in the vocabulary")
+        cols["cons"].append(cid[n.cons] if n.cons is not None else -1)
+        cols["leaf_kind"].append(n.leaf_kind)
+        cols["leaf_val"].append(n.leaf_val if n.cons is None else 0)
+        cols["parent"].append(parent)
+        cols["child"].append(child)
+        cols["slot"].append(sid[n.slot])
+        cols["after"].append(after)
+        cols["auto"].append(int(bool(n.auto)))
+        cols["rule"].append(n.rule if (n.cons is None and n.leaf_kind == LEAF_CONST) else 255)
+        spans.append(n.span)
+        prev = -1
+        for j, k in enumerate(n.kids):
+            u = visit(k, v, j, prev if k.chained else -1)
+            prev = u
+        return v
+
+    sys.setrecursionlimit(max(sys.getrecursionlimit(), 10000))
+    visit(root, -1, 0, -1)
+    return cols, spans
+
+
+def to_example(cols, i: int, const_id: int) -> TreeExample:
+    return TreeExample(i=i, const_id=const_id, cons=cols["cons"], leaf_kind=cols["leaf_kind"],
+                       leaf_val=cols["leaf_val"], parent=cols["parent"], child=cols["child"],
+                       slot=cols["slot"], after=cols["after"],
+                       auto=[bool(a) for a in cols["auto"]])
+
+
+def grammar_check(ex: TreeExample, vocab) -> str | None:
+    """None when `expand` reproduces every constructor node's children, else what differed."""
+    kids = [[] for _ in range(ex.n_nodes)]
+    for v in range(1, ex.n_nodes):
+        kids[ex.parent[v]].append(v)
+    for v in range(ex.n_nodes):
+        c = ex.cons[v]
+        if c < 0:
+            continue
+        try:
+            spec = vocab.expand(c, ex.slot[v])
+        except VB.GrammarError as e:
+            return f"expand: {e}"
+        got = [(ex.slot[u], ex.cons[u] if ex.auto[u] else -1, ex.after[u] != -1) for u in kids[v]]
+        want = [(s.slot, s.auto, s.chained) for s in spec]
+        if got != want:
+            return f"node {v} {vocab.kinds[c]} at {vocab.slot_keys[ex.slot[v]]}"
+        for u in kids[v]:
+            if ex.auto[u] and ex.cons[u] < 0:
+                return f"leaf {u} auto"
+    return None
+
+
+def _spell_names(vs: L.ViewSymbols, spans, text: str):
+    holes = [text[a:b] for (a, b), k in zip(spans, vs.keys) if k == L.HOLE]
+
+    def names(x, field):
+        return holes[x]
+    return names
+
+
+def _reinflate_marked(n: C.CNode, tables: C.CanonTables, leaf, esc: dict) -> list:
+    if id(n) in esc or n.is_leaf:
+        return leaf(n)
+    if n.cons == C.OPT_EMPTY or (n.cons == "null/0" and n.slot in tables.marker_slots):
+        return ["node", C.OPTCONFIG, [["node", "null", []]]]
+    slots = C.child_slots(n.cons, n.slot, tables)
+    it = iter(n.kids)
+    kids = []
+    for s in slots:
+        kids.append(tables.parsed_strip(s) if s in tables.strip else _reinflate_marked(next(it), tables, leaf, esc))
+    kind = "null" if n.cons.startswith("null/") else (C.PAREN if n.cons == C.CDOT_PAREN else C.base_kind(n.cons))
+    return ["node", kind, kids]
+
+
+def _norm(t: list) -> list:
+    """Comparison form: identifiers by spelling, escapes by text, a literal kind holding a resolved
+    identifier as that identifier (render's D5 rule)."""
+    if t[0] == "node":
+        kids = [_norm(c) for c in t[2]]
+        from scmd.data.tree.syntax import LITERAL_KINDS
+        if t[1] in LITERAL_KINDS and len(kids) == 1 and kids[0][0] in ("ident", "atom"):
+            return ["ident", kids[0][1]]
+        return ["node", t[1], kids]
+    if t[0] == "ident":
+        return ["ident", t[1]]
+    if t[0] == "escape":
+        return ["escape", t[2]]
+    return list(t)
+
+
+def encode_row(r: dict, ids, tok, vocab, tables: C.CanonTables, kinds: frozenset, ln_cap: int,
+               check: bool = True):
+    """One view row's tree: `(ENode root, cols, spans, ledger class, stats)`. Raises `L.Refusal`."""
+    from scmd.data.tree.render import to_plain
+    if r.get("syntax") is None:
+        raise L.Refusal("no_syntax")
+    tree = r["syntax"]
+    ok, why = C.identity_ok(tree, tables)
+    if not ok:
+        raise L.Refusal("variable_arity" if "no arity" in why else "reinflate_not_identity", why)
+    src_b = r["src"].encode("utf-8")
+    text, cp = _cp_map(src_b, r["proof_off"])
+    vs = L.view_symbols(ids, tok)
+    spans = L.align(vs, text, _ref_ends(r, cp))
+    rw = C.rewrite(tree)
+    c = C.canonical(rw, tables)
+    all_leaves: list = []
+    _leaf_spans(tree, cp, all_leaves)
+    enc = L.RowEncoder(tok, kinds)
+    esc: dict = {}
+    orig_escape = enc._escape
+
+    def escape_spy(n, slot, span):
+        e = orig_escape(n, slot, span)
+        esc[id(n)] = e.span
+        return e
+    enc._escape = escape_spy
+    root = enc.encode(c, vs, spans, cp, all_leaves)
+    cols, nspans = flatten_example(root, vocab)
+    if len(cols["cons"]) > ln_cap:
+        raise L.Refusal("canvas_over_cap", str(len(cols["cons"])))
+    ex = to_example(cols, -1, int(r["c"]))
+    try:
+        ex.validate()
+    except TreeContractError as e:
+        raise L.Refusal("reinflate_not_identity", f"validate: {e}") from None
+    if check:
+        g = grammar_check(ex, vocab)
+        if g is not None:
+            raise L.Refusal("reinflate_not_identity", f"grammar: {g}")
+        got = _norm(to_plain(ex, vocab, tok=tok, names=_spell_names(vs, spans, text)))
+        want = _norm(_reinflate_marked(c, tables, lambda n: (
+            ["escape", None, text[esc[id(n)][0]:esc[id(n)][1]]] if id(n) in esc else
+            (["atom", n.rec[1]] if n.rec[0] == "atom" else ["ident", n.rec[1], n.rec[1]])), esc))
+        if got != want:
+            raise L.Refusal("reinflate_not_identity", "encode round trip")
+    stats = dict(enc.counts)
+    return root, cols, nspans, vs, spans, stats
+
+
+def _tok_cols(nspans, vs, spans):
+    from scmd.data.view.build2 import token_ranges
+    offs = L.token_offsets(vs, spans)
+    t0, t1 = [], []
+    for sp in nspans:
+        if sp is None or not offs:
+            t0.append(-1)
+            t1.append(-1)
+            continue
+        rr = token_ranges(offs, [sp])
+        if rr:
+            t0.append(rr[0][0])
+            t1.append(rr[0][1])
+        else:
+            t0.append(-1)
+            t1.append(-1)
+    return t0, t1
+
+
+def _pack(cols, t0, t1) -> np.ndarray:
+    return np.stack([np.asarray(cols[f], dtype=np.int64) for f in FIELDS[:-2]]
+                    + [np.asarray(t0, dtype=np.int64), np.asarray(t1, dtype=np.int64)], axis=1)
+
+
+def encode_or_escape(r, i, ids, tok, vocab, tables, kinds, ln_cap):
+    """`(packed arrays, ledger class, stats, detail)` for one view row; a refusal is a root escape."""
+    cls, detail, stats = "ok", "", {}
+    try:
+        _root, cols, nspans, vs, spans, stats = encode_row(r, ids, tok, vocab, tables, kinds, ln_cap)
+        t0, t1 = _tok_cols(nspans, vs, spans)
+    except L.Refusal as e:
+        cls, detail = e.cls, e.detail
+    if cls != "ok":
+        cols, t0, t1 = root_escape_cols(ids, tok, vocab)
+        stats = {}
+    return _pack(cols, t0, t1), cls, stats, detail
+
+
+def root_escape_cols(ids, tok, vocab):
+    """A root escape's arrays (D6). Its leaves ARE the view's ids in order, so leaf k covers view
+    token `[k, k + 1)` and each chunk node the range of its leaves."""
+    cols, _ = flatten_example(L.root_escape(ids, tok), vocab)
+    n = len(cols["cons"])
+    t0, t1 = [-1] * n, [-1] * n
+    k = 0
+    for v in range(n):
+        if cols["cons"][v] < 0:
+            t0[v], t1[v] = k, k + 1
+            k += 1
+    for v in range(n - 1, 0, -1):
+        p = cols["parent"][v]
+        if t0[v] >= 0:
+            t0[p] = t0[v] if t0[p] < 0 else min(t0[p], t0[v])
+            t1[p] = max(t1[p], t1[v])
+    return cols, t0, t1
+
+
+def view_tokenizer(sh, artifact: str | None = None):
+    """The cst2k the view was encoded with, refused unless its `tokenizer_id` is the view's. The view
+    manifest names an artifact DIRECTORY (another checkout's, for corpus_v5e_ml_view); `artifact`
+    overrides it, and when neither is readable the repository's own `scmd/tok/artifacts/cst2k` is
+    tried — the id check, not the path, is what makes it the same tokenizer."""
+    from scmd.tok.cst.tokenizer import DEFAULT_DIR, Cst2k
+    want = sh.manifest["tokenizer"]["tokenizer_id"]
+    tried = []
+    for d in ([artifact] if artifact else []) + [sh.manifest["tokenizer"].get("artifact"), str(DEFAULT_DIR)]:
+        if not d:
+            continue
+        try:
+            tok = Cst2k.load(d)
+        except (FileNotFoundError, ValueError) as e:
+            tried.append(f"{d}: {e}")
+            continue
+        if tok.tokenizer_id == want:
+            return tok
+        tried.append(f"{d}: tokenizer_id {tok.tokenizer_id[:16]}")
+    raise SystemExit(f"no cst2k artifact with the view's tokenizer_id {want[:16]}: {tried}")
+
+
+def p3_file(path: str):
+    from scmd.data.view.shard2 import Shard2
+    g = _G
+    if "shard" not in g:
+        g["shard"] = Shard2(g["view"])
+        g["tok"] = view_tokenizer(g["shard"], g.get("tokenizer"))
+    sh, tok = g["shard"], g["tok"]
+    vocab, tables, kinds, c2i = g["vocab"], g["tables"], g["kinds"], g["c2i"]
+    out = []
+    obs_cons: collections.Counter = collections.Counter()
+    obs_leaf: collections.Counter = collections.Counter()
+    for r in iter_rows(Path(path)):
+        i = c2i.get(int(r["c"]))
+        if i is None:
+            continue
+        ids = np.asarray(sh.ex("proof", i))
+        packed, cls, stats, detail = encode_or_escape(r, i, ids, tok, vocab, tables, kinds, g["ln_cap"])
+        if g["train"][i]:
+            observe(packed, obs_cons, obs_leaf)
+        out.append((i, packed, cls, stats, detail[:200]))
+    return out, obs_cons, obs_leaf
+
+
+# ── the driver ─────────────────────────────────────────────────────────────────────────────────────
+
+
+def pct(xs, qs=(0.5, 0.9, 0.99, 0.999)):
+    a = np.asarray(xs)
+    if not len(a):
+        return {}
+    d = {f"p{int(q * 1000) / 10:g}".replace(".0", ""): float(np.quantile(a, q, method="lower")) for q in qs}
+    d.update({"max": int(a.max()), "mean": round(float(a.mean()), 4), "n": int(len(a))})
+    return d
+
+
+def leaf_tables(st: C.SlotStats) -> tuple[dict, list]:
+    atoms = collections.defaultdict(set)
+    idents = set()
+    for s, c in st.cons.items():
+        for x in c:
+            if x.startswith("atom:") and x != "atom:<lit>":
+                atoms[s].add(x[5:])
+            elif x == "ident":
+                idents.add(s)
+    return {s: sorted(v) for s, v in sorted(atoms.items())}, sorted(idents)
+
+
+def slot_categories(st: C.SlotStats, kind_cat) -> dict:
+    """Each slot's majority category over the kinds the corpus shows there (an escape is re-parsed
+    in it, `render.ESCAPE_KIND`)."""
+    out = {}
+    for s, c in st.cons.items():
+        cats = collections.Counter()
+        for x, n in c.items():
+            if kind_cat.get(x):
+                cats[kind_cat[x]] += n
+        if cats:
+            out[s] = cats.most_common(1)[0][0]
+    return out
+
+
+def kind_categories(kcount: Mapping[str, int], catev: Mapping[tuple, int]) -> dict:
+    """Each kind's positional category: the majority of its `term`/`tactic`/`conv` evidence."""
+    out: dict[str, str | None] = {}
+    for k in kcount:
+        ev = {c: catev.get((k, c), 0) for c in VB.CATEGORIES if catev.get((k, c), 0)}
+        out[k] = max(sorted(ev), key=lambda c: ev[c]) if ev else None
+    return out
+
+
+def provisional_vocab(st: C.SlotStats, tables: C.CanonTables, kcount: Mapping[str, int],
+                      kind_cat: Mapping[str, str | None], k: int):
+    """The top-K kinds, the slot table and a vocabulary with no legality yet — all `expand`,
+    `flatten_example` and `render` need — for pass 3."""
+    kinds = VB.rank_kinds(kcount, k)
+    slot_keys = VB.all_slot_keys(st.cons)
+    atoms_at, ident_slots = leaf_tables(st)
+    grammar_extra = {"leaf_atoms": atoms_at, "leaf_ident_slots": ident_slots,
+                     "slot_category": slot_categories(st, kind_cat),
+                     "kind_category": {x: kind_cat.get(x) for x in kinds}}
+    v = VB.make_vocab(kinds, tables, slot_keys, [()] * len(slot_keys), [()] * len(slot_keys),
+                      grammar_extra, {})
+    return kinds, slot_keys, grammar_extra, v
+
+
+def observe(packed: np.ndarray, obs_cons: collections.Counter, obs_leaf: collections.Counter) -> None:
+    """Add one TRAIN tree's (slot, constructor) and (slot, leaf kind) pairs."""
+    for c, lk, s in zip(packed[:, 0].tolist(), packed[:, 1].tolist(), packed[:, 5].tolist()):
+        if c >= 0:
+            obs_cons[(s, c)] += 1
+        else:
+            obs_leaf[(s, lk)] += 1
+
+
+def final_vocab(kinds, tables, slot_keys, st, grammar_extra, kind_cat, provisional, obs_cons, obs_leaf,
+                meta: Mapping[str, Any]):
+    """Legality fitted on the train observations (D10) and the finished `TreeVocab`."""
+    oc_by: dict = collections.defaultdict(dict)
+    for (s_, c_), n_ in obs_cons.items():
+        oc_by[s_][c_] = n_
+    ol_by: dict = collections.defaultdict(dict)
+    for (s_, lk), n_ in obs_leaf.items():
+        ol_by[s_][lk] = n_
+    auto = {int(x): int(y) for x, y in provisional.grammar["auto"].items()}
+    slot_kinds: dict = collections.defaultdict(collections.Counter)
+    for (s_, c_), n_ in obs_cons.items():
+        if c_ < len(kinds):
+            slot_kinds[s_][kinds[c_]] += n_
+    kind_cat_full, n_filled = VB.cooccurrence_categories(kind_cat, slot_kinds)
+    g = dict(grammar_extra)
+    g["kind_category"] = {x: kind_cat_full.get(x) for x in kinds}
+    g["slot_category"] = slot_categories(st, kind_cat_full)
+    allowed_cons, allowed_leaf, lsum = VB.legality(kinds, slot_keys, oc_by, ol_by, kind_cat_full, auto)
+    lsum["categories_by_cooccurrence"] = n_filled
+    vocab = VB.make_vocab(kinds, tables, slot_keys, allowed_cons, allowed_leaf, g,
+                          {**dict(meta), "legality": lsum, "reinflate_sha": tables.sha()})
+    return vocab, lsum
+
+
+def write_sidecar(out: Path, packed: Sequence[np.ndarray], classes: Sequence[str], const: Sequence[int],
+                  vocab) -> tuple[str, np.ndarray, np.ndarray]:
+    """Write `tree/*` and `vocab.json`; returns `(vocab_sha, all nodes (n, 11), node counts)`."""
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "tree").mkdir(exist_ok=True)
+    vocab_sha = VB.save(vocab, out / "vocab.json")
+    lens = np.array([p.shape[0] for p in packed], dtype=np.int64)
+    off = np.concatenate([[0], np.cumsum(lens)]).astype(np.int64)
+    big = np.concatenate(list(packed), axis=0) if len(packed) else np.zeros((0, len(FIELDS)), np.int64)
+    off.tofile(out / "tree" / "nodes.off")
+    for j, f in enumerate(FIELDS[:-2]):
+        big[:, j].astype(NP[DTYPES[f]]).tofile(out / "tree" / f"{f}.{DTYPES[f]}")
+    np.stack([big[:, -2], big[:, -1]], axis=1).astype(np.int32).tofile(out / "tree" / "tok.i32")
+    np.asarray(const, dtype=np.int64).tofile(out / "tree" / "const.i64")
+    np.array([L.LEDGER.index(c) for c in classes], dtype=np.uint8).tofile(out / "tree" / "ledger.u8")
+    return vocab_sha, big, lens
+
+
+def write_manifest(out: Path, manifest: dict) -> dict:
+    files_sha = {f"tree/{p.name}": sha256_file(p) for p in sorted((out / "tree").iterdir())}
+    files_sha["vocab.json"] = sha256_file(out / "vocab.json")
+    manifest = {**manifest, "files": files_sha}
+    (out / "manifest.json").write_text(json.dumps(manifest, indent=1, sort_keys=True, ensure_ascii=False)
+                                       + "\n", encoding="utf-8")
+    return manifest
+
+
+def build_in_memory(rows: Sequence[dict], tok, *, train: Callable[[int], bool], k: int = VB.K_DEFAULT,
+                    ln_cap: int = LN_CAP, meta: Mapping[str, Any] | None = None):
+    """The three passes over rows held in memory (`{"tree": <tree row>, "proof": [ids]}`), in one
+    process: what the tests and small fixtures use. Returns `(vocab, tables, results)` with
+    `results[j] = (packed, ledger class, stats, detail)`."""
+    st = C.SlotStats()
+    for r in rows:
+        if r["tree"].get("syntax") is not None:
+            st.add_tree(C.rewrite(r["tree"]["syntax"], st.counts))
+    tables, _ = C.build_tables(st)
+    kcount: collections.Counter = collections.Counter()
+    catev: collections.Counter = collections.Counter()
+    for r in rows:
+        t = r["tree"]
+        if t.get("syntax") is not None and train(int(t["c"])):
+            tree_category_evidence(C.rewrite(t["syntax"]), t.get("term_ranges"), kcount, catev, tables)
+    kind_cat = kind_categories(kcount, catev)
+    kinds, slot_keys, gx, prov = provisional_vocab(st, tables, kcount, kind_cat, k)
+    results = []
+    oc: collections.Counter = collections.Counter()
+    ol: collections.Counter = collections.Counter()
+    for j, r in enumerate(rows):
+        res = encode_or_escape(r["tree"], j, np.asarray(r["proof"]), tok, prov, tables, frozenset(kinds), ln_cap)
+        results.append(res)
+        if train(int(r["tree"]["c"])):
+            observe(res[0], oc, ol)
+    vocab, _ = final_vocab(kinds, tables, slot_keys, st, gx, kind_cat, prov, oc, ol,
+                           {"K": k, **dict(meta or {})})
+    return vocab, tables, results
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap.add_argument("--view", required=True)
+    ap.add_argument("--trees", required=True)
+    ap.add_argument("--out", required=True)
+    ap.add_argument("--k", type=int, default=VB.K_DEFAULT)
+    ap.add_argument("--ln-cap", type=int, default=LN_CAP)
+    ap.add_argument("--jobs", type=int, default=4)
+    ap.add_argument("--populations", default=str(Path(__file__).resolve().parents[3] / "tests" / "fixtures"
+                                                 / "eval_populations_v5e.json"))
+    ap.add_argument("--limit-files", type=int, default=0, help="development: the first N files only")
+    ap.add_argument("--printer-commit", default="7121862")
+    ap.add_argument("--tokenizer", default=None, help="a cst2k artifact dir (checked against the view's id)")
+    a = ap.parse_args(argv)
+    t_start = time.time()
+    view, out = Path(a.view), Path(a.out)
+    from scmd.data.view.shard2 import Shard2
+    sh = Shard2(view)
+    tok = view_tokenizer(sh, a.tokenizer)
+    splits = json.loads((view / "splits.json").read_text(encoding="utf-8"))
+    assign = splits["assignment_by_id"]
+    pops = json.loads(Path(a.populations).read_text(encoding="utf-8"))
+    t1000 = pops["populations"]["test1000"]
+    view_id = sh.manifest["view"]["view_id"]
+    if t1000["view_id"] != view_id:
+        raise SystemExit(f"population drawn on view {t1000['view_id'][:16]}, this view is {view_id[:16]}")
+    test1000 = {int(c) for c in t1000["const_ids"]}
+    files = sorted(str(p) for p in Path(a.trees).glob("*.jsonl"))
+    if a.limit_files:
+        files = files[:a.limit_files]
+    const = sh.const.tolist()
+    c2i = {int(c): i for i, c in enumerate(const)}
+    n_ex = len(const)
+    train = np.array([train_both(assign, c) for c in const], dtype=bool)
+    pool_side = np.array([test_side(assign, c) for c in const], dtype=bool)
+    in_t1000 = np.array([c in test1000 for c in const], dtype=bool)
+    log = lambda *x: print(f"[{time.time() - t_start:7.1f}s]", *x, flush=True)  # noqa: E731
+
+    # pass 1
+    st = C.SlotStats()
+    with Pool(a.jobs) as pool:
+        for part in pool.imap_unordered(p1_file, files, chunksize=8):
+            st.merge(part)
+    tables, tsum = C.build_tables(st)
+    log("pass 1:", dict(st.counts), {k: v for k, v in tsum.items() if k != "slot_varying_arity"})
+
+    # pass 2
+    kcount: collections.Counter = collections.Counter()
+    catev: collections.Counter = collections.Counter()
+    with Pool(a.jobs, initializer=_init, initargs=({"tables": tables, "assign": assign},)) as pool:
+        for kc, ce in pool.imap_unordered(p2_file, files, chunksize=8):
+            kcount.update(kc)
+            catev.update(ce)
+    kind_cat = kind_categories(kcount, catev)
+    kinds, slot_keys, grammar_extra, provisional = provisional_vocab(st, tables, kcount, kind_cat, a.k)
+    log(f"pass 2: {len(kcount)} kinds on train rows, K={a.k}, the K-th kind has {kcount[kinds[-1]]} "
+        f"occurrences; {len(slot_keys)} slots; n_cons {provisional.n_cons}")
+
+    # pass 3
+    results: list = [None] * n_ex
+    obs_cons: collections.Counter = collections.Counter()
+    obs_leaf: collections.Counter = collections.Counter()
+    state = {"tables": tables, "vocab": provisional, "kinds": frozenset(kinds), "c2i": c2i,
+             "view": str(view), "ln_cap": a.ln_cap, "train": train, "tokenizer": a.tokenizer}
+    dup = 0
+    with Pool(a.jobs, initializer=_init, initargs=(state,)) as pool:
+        for rows, oc, ol in pool.imap_unordered(p3_file, files, chunksize=4):
+            for i, packed, cls, stats, detail in rows:
+                if results[i] is not None:
+                    dup += 1
+                    continue
+                results[i] = (packed, cls, stats, detail)
+            obs_cons.update(oc)
+            obs_leaf.update(ol)
+    log("pass 3: encoded", sum(r is not None for r in results), "of", n_ex, "view rows")
+    _G.update({"tables": tables, "vocab": provisional})
+    for i in range(n_ex):
+        if results[i] is None:
+            cols, t0, t1 = root_escape_cols(np.asarray(sh.ex("proof", i)), tok, provisional)
+            results[i] = (_pack(cols, t0, t1), "no_tree_row", {}, "")
+            if train[i]:
+                observe(results[i][0], obs_cons, obs_leaf)
+
+    # legality, fitted on the train rows
+    meta = {"K": a.k, "n_kinds_train": len(kcount), "kth_kind_train_occurrences": int(kcount[kinds[-1]]),
+            "ranking": "train-side in both splits", "splits_sha": sha256_file(view / "splits.json"),
+            "view_id": view_id}
+    vocab, lsum = final_vocab(kinds, tables, slot_keys, st, grammar_extra, kind_cat, provisional,
+                              obs_cons, obs_leaf, meta)
+    allowed_cons, allowed_leaf = vocab.allowed_cons, vocab.allowed_leaf
+
+    # write the arrays
+    vocab_sha, big, lens = write_sidecar(out, [results[i][0] for i in range(n_ex)],
+                                         [results[i][1] for i in range(n_ex)], const, vocab)
+    ledger = np.fromfile(out / "tree" / "ledger.u8", dtype=np.uint8)
+    if (np.fromfile(out / "tree" / "const.i64", dtype=np.int64) != sh.const).any():
+        raise SystemExit("const.i64 differs from the view's")
+
+    # checks over the written arrays
+    cons_a, lk_a, slot_a, auto_a = big[:, 0], big[:, 1], big[:, 5], big[:, 7]
+    n_slots, n_cons = len(slot_keys), vocab.n_cons
+    AC = np.zeros((n_slots, n_cons), dtype=bool)
+    for s, a_ in enumerate(allowed_cons):
+        AC[s, list(a_)] = True
+    AL = np.zeros((n_slots, 3), dtype=bool)
+    for s, a_ in enumerate(allowed_leaf):
+        AL[s, list(a_)] = True
+    isc = cons_a >= 0
+    bad = np.where(isc, AC[slot_a, np.where(isc, cons_a, 0)] == False,  # noqa: E712
+                   AL[slot_a, np.clip(lk_a, 0, 2)] == False)  # noqa: E712
+    ex_of = np.repeat(np.arange(n_ex), lens)
+    bad_rows = np.zeros(n_ex, dtype=bool)
+    bad_rows[np.unique(ex_of[bad])] = True
+    escape_ids = {VB._rt(vocab)["cons_id"][x] for x in vocab.kinds if x.startswith("⟨other/")}
+    is_esc = np.isin(cons_a, list(escape_ids))
+    esc_rows = np.zeros(n_ex, dtype=bool)
+    esc_rows[np.unique(ex_of[is_esc])] = True
+    ok_rows = ledger == 0
+    dec = np.bincount(ex_of, weights=(auto_a == 0).astype(np.float64), minlength=n_ex)
+    led = collections.Counter(results[i][1] for i in range(n_ex))
+    t1000_rows = in_t1000
+    sample_detail = collections.defaultdict(list)
+    for i in range(n_ex):
+        if results[i][1] != "ok" and len(sample_detail[results[i][1]]) < 5:
+            sample_detail[results[i][1]].append({"i": i, "c": int(const[i]), "detail": results[i][3]})
+    escape_pos = int(np.isin(cons_a, list(escape_ids)).sum())
+    agg = collections.Counter()
+    for i in range(n_ex):
+        agg.update(results[i][2])
+    rule_counts = collections.Counter(int(x) for x in big[:, 8][big[:, 8] != 255])
+    report = {
+        "n_view_rows": n_ex, "tree_files": len(files), "duplicate_tree_rows": dup,
+        "join": {"with_tree_row": int(n_ex - led["no_tree_row"]),
+                 "coverage": round((n_ex - led["no_tree_row"]) / n_ex, 6)},
+        "ledger": dict(sorted(led.items(), key=lambda kv: -kv[1])),
+        "ledger_examples": sample_detail,
+        "aligned_fraction_of_joined": round(led["ok"] / max(1, n_ex - led["no_tree_row"]), 6),
+        "root_escape_share": round(1 - led["ok"] / n_ex, 6),
+        "test1000": {"n": int(t1000_rows.sum()), "ok": int((ok_rows & t1000_rows).sum()),
+                     "root_escapes": [[int(const[i]), results[i][1]]
+                                      for i in np.where(~ok_rows & t1000_rows)[0]][:50],
+                     "with_escape": int((esc_rows & ok_rows & t1000_rows).sum())},
+        "escape_rows_ok": int((esc_rows & ok_rows).sum()),
+        "escape_rows_ok_frac": round(float((esc_rows & ok_rows).sum()) / max(1, ok_rows.sum()), 6),
+        "escape_positions_ok_rows": int((is_esc & ok_rows[ex_of]).sum()),
+        "escape_positions": escape_pos,
+        "encode_counts": dict(agg),
+        "const_leaf_rules": {L.RULES[k]: v for k, v in sorted(rule_counts.items())},
+        "canvas": {"positions": pct(lens), "positions_ok_rows": pct(lens[ok_rows]),
+                   "decisions_ok_rows": pct(dec[ok_rows]), "positions_test1000": pct(lens[t1000_rows]),
+                   "over_cap": int((lens > a.ln_cap).sum()),
+                   "rows_over": {str(c): int((lens > c).sum()) for c in (512, 640, 768, 1024)},
+                   "null0_positions": int((cons_a == VB._rt(vocab)["cons_id"]["null/0"]).sum()),
+                   "total_positions": int(len(cons_a)), "auto_positions": int(auto_a.sum())},
+        "legality": {"forbidden_rows_train": int((bad_rows & train).sum()),
+                     "forbidden_rows_pool": int((bad_rows & pool_side).sum()),
+                     "pool_rows": int(pool_side.sum()),
+                     "forbidden_rows_pool_frac": round(float((bad_rows & pool_side).sum()) / max(1, pool_side.sum()), 6),
+                     "forbidden_rows_test1000": int((bad_rows & t1000_rows).sum()),
+                     "forbidden_nodes_all": int(bad.sum()), **lsum},
+        "pass1": {**dict(st.counts), **{k: v for k, v in tsum.items() if k != "slot_varying_arity"},
+                  "slot_varying_arity": tsum["slot_varying_arity"][:20]},
+    }
+    ru = resource.getrusage(resource.RUSAGE_SELF)
+    rc = resource.getrusage(resource.RUSAGE_CHILDREN)
+    report["cost"] = {"wall_s": round(time.time() - t_start, 1),
+                      "cpu_s": round(ru.ru_utime + ru.ru_stime + rc.ru_utime + rc.ru_stime, 1),
+                      "max_rss_mb_parent": round(ru.ru_maxrss / 1024, 1),
+                      "max_rss_mb_child": round(rc.ru_maxrss / 1024, 1), "jobs": a.jobs}
+    tree_files = sorted(Path(a.trees).glob("*.jsonl"))
+    tsha = hashlib.sha256()
+    for p in tree_files if not a.limit_files else tree_files[:a.limit_files]:
+        tsha.update(p.name.encode() + b"\0" + bytes.fromhex(sha256_file(p)))
+    view_files = sh.manifest["files"]
+    manifest = {
+        "format": FORMAT, "view_id": view_id, "view_dir": str(view),
+        "view_manifest_sha256": sha256_file(view / "manifest.json"),
+        "view_const_sha256": view_files["examples/const.i64"],
+        "view_proof_holes_sha256": view_files["examples/proof_holes.i32"],
+        "splits_sha256": sha256_file(view / "splits.json"),
+        "population_sha": t1000["names_sha256"], "population_fixture_sha256": sha256_file(Path(a.populations)),
+        "tokenizer_id": sh.manifest["tokenizer"]["tokenizer_id"],
+        "tree_source": str(a.trees), "tree_source_sha": tsha.hexdigest(), "tree_files": len(files),
+        "printer_commit": a.printer_commit, "vocab_sha": vocab_sha, "vocab_doc_sha": VB.grammar_sha(vocab),
+        "K": a.k, "n_cons": vocab.n_cons, "n_slots": vocab.n_slots, "reinflate_sha": tables.sha(),
+        "determined_slots_sha": hashlib.sha256(json.dumps(sorted(tables.determined.items()),
+                                                          ensure_ascii=False).encode()).hexdigest(),
+        "Ln_cap": a.ln_cap, "code_sha": code_sha(), "n_examples": n_ex, "n_nodes": int(len(cons_a)),
+        "fields": {f: DTYPES[f] for f in FIELDS[:-2]}, "limit_files": a.limit_files,
+        "report": report,
+    }
+    write_manifest(out, manifest)
+    log("done", json.dumps({k: report[k] for k in ("join", "ledger", "root_escape_share", "test1000",
+                                                    "escape_rows_ok", "legality", "cost")},
+                           ensure_ascii=False))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
