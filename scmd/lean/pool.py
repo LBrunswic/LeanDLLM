@@ -118,6 +118,17 @@ class Job:
     #: replacement and the one retry all behave exactly as for a plain payload. `value` is opaque and
     #: travels to `JobResult.value` untouched.
     work: Callable[[Any, int], tuple[ReplResult, Any]] | None = None
+    #: Jobs sharing an `affinity` run on ONE worker, one after another, in input order. `None` (the
+    #: default, and every caller before X-055) is a bundle of one, so scheduling is unchanged.
+    #:
+    #: WHY IT EXISTS. A verification worker's header environment is the expensive thing it holds,
+    #: and `EnvCache` keeps two. A target split into several jobs — `partial_verify.py`'s frame
+    #: chunks — must land on the worker that already elaborated its header, or two targets
+    #: interleaving on one worker evict each other and the ~64x amortisation that makes
+    #: verification affordable is gone. A static `hash % n` assignment would do it too, but loads
+    #: unevenly and has no answer when its worker hits the restart cap; a bundle is simply handed
+    #: back, remainder and all, like any other job.
+    affinity: str | None = None
 
 
 @dataclass
@@ -446,21 +457,34 @@ class ReplPool:
         if not job_list:
             return
         t0 = time.perf_counter()
-        inbox: queue.Queue[tuple[int, Job] | None] = queue.Queue()
-        outbox: queue.Queue[JobResult] = queue.Queue()
+        # BUNDLES: jobs sharing an `affinity` travel together, in input order, first occurrence
+        # first; a job without one is a bundle of one — exactly the pre-affinity queue.
+        bundles: list[list[tuple[int, Job]]] = []
+        by_affinity: dict[str, list[tuple[int, Job]]] = {}
         for i, j in enumerate(job_list):
-            inbox.put((i, j))
+            if j.affinity is None:
+                bundles.append([(i, j)])
+            elif j.affinity in by_affinity:
+                by_affinity[j.affinity].append((i, j))
+            else:
+                by_affinity[j.affinity] = [(i, j)]
+                bundles.append(by_affinity[j.affinity])
+        inbox: queue.Queue[list[tuple[int, Job]] | None] = queue.Queue()
+        outbox: queue.Queue[JobResult] = queue.Queue()
+        for b in bundles:
+            inbox.put(b)
 
-        n = min(self.cfg.n_workers, len(job_list))
+        n = min(self.cfg.n_workers, len(bundles))
         fatal: list[BaseException] = []
         alive = [n]
         alive_lock = threading.Lock()
 
         def worker(wid: int) -> None:
             busy = 0.0
-            while True:
+            leaving = False
+            while not leaving:
                 try:
-                    item = inbox.get_nowait()
+                    bundle = inbox.get_nowait()
                 except queue.Empty:
                     # Leaving on an empty queue is decided UNDER `alive_lock`, the same lock a capped
                     # worker holds while handing a job back: otherwise the last healthy worker could
@@ -470,32 +494,35 @@ class ReplPool:
                             alive[0] -= 1
                             break
                     continue
-                if item is None:
+                if bundle is None:
                     break
-                _, job = item
-                t = time.perf_counter()
-                try:
-                    res = self._run_one(wid, job)
-                    # A worker past its restart cap answers "unavailable" INSTANTLY, so left in the
-                    # loop it drains the whole queue as failures while its healthy siblings are
-                    # mid-file — v5x lost 14,951 of 29,306 files that way in minutes. It hands the
-                    # job back and leaves instead, unless it is the last worker standing, in which
-                    # case the remaining jobs must still be answered or `map` would block forever.
-                    if (not res.ok and res.error.startswith(f"worker {wid} unavailable")):
-                        with alive_lock:
-                            if alive[0] > 1:
-                                alive[0] -= 1
-                                inbox.put(item)
-                                busy += time.perf_counter() - t
-                                break
-                    outbox.put(res)
-                except BaseException as exc:  # noqa: BLE001
-                    # A worker must never die holding a job: the queue would silently lose it and
-                    # `map_ordered` would return a short list that looks complete.
-                    fatal.append(exc)
-                    outbox.put(JobResult(job.key, False, None, f"worker {wid} died: {exc}",
-                                         wid, 1, 0.0, crashed=True))
-                busy += time.perf_counter() - t
+                for pos, (_, job) in enumerate(bundle):
+                    t = time.perf_counter()
+                    try:
+                        res = self._run_one(wid, job)
+                        # A worker past its restart cap answers "unavailable" INSTANTLY, so left in
+                        # the loop it drains the whole queue as failures while its healthy siblings
+                        # are mid-file — v5x lost 14,951 of 29,306 files that way in minutes. It
+                        # hands the job back — with the rest of its bundle, so the affinity holds on
+                        # whichever worker takes it — and leaves, unless it is the last worker
+                        # standing, in which case the remaining jobs must still be answered or `map`
+                        # would block forever.
+                        if (not res.ok and res.error.startswith(f"worker {wid} unavailable")):
+                            with alive_lock:
+                                if alive[0] > 1:
+                                    alive[0] -= 1
+                                    inbox.put(bundle[pos:])
+                                    busy += time.perf_counter() - t
+                                    leaving = True
+                                    break
+                        outbox.put(res)
+                    except BaseException as exc:  # noqa: BLE001
+                        # A worker must never die holding a job: the queue would silently lose it
+                        # and `map_ordered` would return a short list that looks complete.
+                        fatal.append(exc)
+                        outbox.put(JobResult(job.key, False, None, f"worker {wid} died: {exc}",
+                                             wid, 1, 0.0, crashed=True))
+                    busy += time.perf_counter() - t
             self.stats.worker_busy_s[wid] = self.stats.worker_busy_s.get(wid, 0.0) + busy
 
         threads = [threading.Thread(target=worker, args=(i,), daemon=True,
@@ -633,7 +660,8 @@ def recommend_workers(marginal_pss_gb: float, ram_gb: float, *, first_worker_gb:
 # ══ GAP-RUNS-014 — the in-job memory bound ═══════════════════════════════════════════════════════
 def guarded_candidates(session: Any, items: Iterable[Any], check: Callable[[Any], Any],
                        mark_unverified: Callable[[Any, float], Any], *,
-                       limit_gb: float | None = DEFAULT_WORKER_RSS_GB
+                       limit_gb: float | None = DEFAULT_WORKER_RSS_GB,
+                       resume_if_dead: bool = False
                        ) -> tuple[list[Any], list[Any], float | None]:
     """Run `check(item)` per candidate with an RSS sample BETWEEN candidates. GAP-RUNS-014's fix.
 
@@ -668,6 +696,13 @@ def guarded_candidates(session: Any, items: Iterable[Any], check: Callable[[Any]
     Returns `(results, remaining, tripped_gb)`; `remaining` is empty and `tripped_gb` is `None`
     when nothing tripped. STRICT PROGRESS: `remaining` is always at least one item shorter than
     `items`, which is what makes `map_rounds` terminate.
+
+    `resume_if_dead` (off by default, so both existing callers are unchanged) stops at the first
+    candidate after which the session is no longer `alive` — a timeout poisons it — keeps that
+    candidate's own result, and returns the rest as `remaining` with `tripped_gb` still `None`.
+    Without it every later candidate on a dead session fails instantly into its caller's exception
+    branch; with it they run on a fresh session next round. `partial_verify.py` turns it on, because
+    a timeout there is a 60 s label on one frame and must not cost the chunk behind it.
     """
     todo = list(items)
     results: list[Any] = []
@@ -683,6 +718,8 @@ def guarded_candidates(session: Any, items: Iterable[Any], check: Callable[[Any]
             else:  # a session without `retire` still must not be handed back holding the memory
                 session.close()
             return results, todo[i + 1:], gb
+        if resume_if_dead and not getattr(session, "alive", True) and i + 1 < len(todo):
+            return results, todo[i + 1:], None
     return results, [], None
 
 

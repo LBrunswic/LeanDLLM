@@ -184,9 +184,10 @@ def main() -> int:                                                  # noqa: C901
     from scmd.train.run import RunSpec, ShardSource                 # noqa: PLC0415
 
     cfg = load_host_config()
-    if args.device.startswith("cuda") and cfg.name != "node1" and not args.force_local_gpu:
+    if args.device.startswith("cuda") and not cfg.is_gpu_host() and not args.force_local_gpu:
         raise SystemExit(
-            f"refusing --device {args.device} on host {cfg.name!r}: GPU work belongs on node1.\n"
+            f"refusing --device {args.device} on host {cfg.name!r}: role {cfg.role!r} is not a "
+            f"GPU host.\n"
             f"  --device cpu       runs here, slower, and cannot cook the machine\n"
             f"  --force-local-gpu  if you mean it")
 

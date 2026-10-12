@@ -39,7 +39,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from scmd.common.schemas import K_MAX, MASK_ID  # noqa: E402
+from scmd.common.schemas import K_MAX  # noqa: E402
+from scmd.db.frames import frames_of  # noqa: E402
 from scmd.tok.codec import NEWLINE_MARK  # noqa: E402
 from scmd.tok.hf import LeanTokenizer  # noqa: E402
 from scmd.tok.render import EmptyFrame, PointerError, render_partial  # noqa: E402
@@ -53,36 +54,6 @@ def layout_ids(tok: LeanTokenizer) -> set[int]:
     and no heuristic is involved.
     """
     return {i for t, i in tok.raw.get_vocab().items() if NEWLINE_MARK in t}
-
-
-def frames(ids: list[int], resolved_at: list[int],
-           live: int | None = None) -> list[tuple[list[int], list[bool]]]:
-    """Every distinct intermediate state, from the absorbing-process identity.
-
-    `frame(s)[i] = y[i] if 0 < resolved_at[i] <= s else <mask>` (`scmd.model.sample`). A step at
-    which nothing in the live region resolved produces the same frame as the step before it, so the
-    states are the distinct values of `resolved_at` over the live region — the FINAL state excluded,
-    since it is a finished proof and `render_proof` already covers it.
-    """
-    live = _live_len(ids) if live is None else live
-    steps = sorted({r for r in resolved_at[:live] if r > 0})[:-1]
-    out = []
-    for s in steps:
-        mask_at = [not (0 < resolved_at[i] <= s) for i in range(len(ids))]
-        out.append(([MASK_ID if m else t for t, m in zip(ids, mask_at)], mask_at))
-    return out
-
-
-def _live_len(ids: list[int]) -> int:
-    """`scmd.eval.trace._live_len` over a FINALISED sequence — the region a proof occupies."""
-    from scmd.common.schemas import EOS_ID, PAD_ID
-    for i, t in enumerate(ids):
-        if t == EOS_ID:
-            return i
-    for i in range(len(ids) - 1, -1, -1):
-        if ids[i] not in (PAD_ID, MASK_ID):
-            return i + 1
-    return 0
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -126,10 +97,11 @@ def main(argv: list[str] | None = None) -> int:
             names = [f"P{k}" for k in range(K_MAX)]
             # `n_live` comes from the producing tool, so the live region has ONE definition here
             # rather than a local re-derivation that could disagree with the artifact it reads.
-            for frame, mask_at in frames(ids, ra, row.get("n_live")):
+            for fr in frames_of(ids, ra, row.get("n_live")):
                 c["frames"] += 1
                 try:
-                    r = render_partial(frame, names, v, mask_at=mask_at, tokenizer=tok)
+                    r = render_partial(list(fr.ids), names, v, mask_at=list(fr.mask_at),
+                                       tokenizer=tok)
                 except EmptyFrame:
                     c["refused_empty"] += 1
                     reasons["empty-frame"] += 1

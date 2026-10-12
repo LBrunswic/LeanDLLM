@@ -86,7 +86,8 @@ def screen_one(model: Any, src: Any, ds: Any, rows: list[int], *, variant: str, 
                steps: int, temperature: float, draws: int, chunk: int, seed: int, device: str,
                vocab_size: int, tokenizer: Any, universe: Any = None,
                per_draw_seed: bool = False, skip: frozenset[tuple[str, int]] = frozenset(),
-               sink: Any = None, policy: Any = None) -> dict[str, Any]:
+               sink: Any = None, policy: Any = None,
+               record_trajectories: bool = False) -> dict[str, Any]:
     """One variant, every target, `draws` trajectories each. Returns per-candidate rows.
 
     `per_draw_seed` RESEEDS THE GENERATOR AT EVERY DRAW instead of once per variant, and it is off by
@@ -96,6 +97,11 @@ def screen_one(model: Any, src: Any, ds: Any, rows: list[int], *, variant: str, 
     that took `Xid 79` through a 32.6-hour run. And the common-random-number coupling gets *stronger*:
     under one stream a variant and the baseline share draws only until their trajectories diverge,
     while under per-draw seeding they re-couple at every draw index.
+
+    `record_trajectories` (X-055) adds the TRAJECTORY to each row — `corpus_row`, `ids`,
+    `resolved_at`, `draw_seed`, `steps_taken`, `k` — so every frame the draw passed through is
+    re-derivable (`frame(s)[i] = y[i] if 0 < resolved_at[i] <= s else <mask>`) and the row can be
+    loaded into the denoising database. Off, the row is byte-identical to every committed dump.
 
     `skip` is the set of `(decl, draw)` pairs already on disk and `sink` is called with each new row
     as it is produced. Both are inert when omitted. Passing `skip` without `per_draw_seed` would be a
@@ -179,6 +185,18 @@ def screen_one(model: Any, src: Any, ds: Any, rows: list[int], *, variant: str, 
                     **{k: v for k, v in st.items() if k != "resolved_at"},
                 }
                 rec["bucket"] = tax.classify(rec)
+                if record_trajectories:
+                    if res_at is None:
+                        raise SystemExit(f"{variant}: this sampler returns no `resolved_at`, so "
+                                         "its frames cannot be reconstructed")
+                    # `corpus_row` is POSITIONAL — the name is not a key on a corpus with
+                    # duplicated declarations — and `draw_seed` is only meaningful because
+                    # `main` refuses this without --per-draw-seed.
+                    rec.update({"corpus_row": int(i), "ids": ids,
+                                "resolved_at": [int(t) for t in res_at[j].tolist()],
+                                "draw_seed": int(seed) * PER_DRAW_SEED_STRIDE + draw,
+                                "steps_taken": int(sampled.steps_taken),
+                                "k": len(row.names)})
                 out.append(rec)
                 if sink is not None:
                     sink(rec)
@@ -354,6 +372,86 @@ def _summarise_only(out_dir: Path, *, arm: str, dead_buckets: set[str], tax_fix:
     return 0
 
 
+# ── X-055: what a trajectory dump must say about itself ──────────────────────────────────────────
+
+PROVENANCE_SCHEMA = "screen-provenance-v1"
+_REPO = Path(__file__).resolve().parents[2]
+
+
+def _write_provenance(out_dir: Path, arm: str, prov: dict[str, Any]) -> Path:
+    path = out_dir / f"screen-{arm}-provenance.json"
+    tmp = path.with_suffix(".json.tmp")
+    tmp.write_text(json.dumps(prov, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    tmp.replace(path)
+    return path
+
+
+def variant_provenance(variant: str, arm: str, *, steps: int, temperature: float, ly: int,
+                       policy: Any, jsonl: str, prior: dict[str, Any] | None) -> dict[str, Any]:
+    """One variant's run identity. `run_uuid` is chosen HERE, by the producer, so a shipped dump
+    names its run before any database has seen it — and a resumed variant keeps its uuid, because
+    it is the same run continued, not a second one."""
+    import dataclasses
+    import uuid
+
+    from scmd.eval.variants import sampler_for
+
+    smp = sampler_for(variant, arm, steps=steps, temperature=temperature, ly=ly, policy=policy)
+    cfg = getattr(smp, "cfg", None)
+    sampler = (dataclasses.asdict(cfg) if dataclasses.is_dataclass(cfg) else
+               {"class": type(smp).__name__, "temperature": getattr(smp, "temperature", None)})
+    sampler["class"] = type(smp).__name__
+    return {"run_uuid": (prior or {}).get("run_uuid") or str(uuid.uuid4()), "jsonl": jsonl,
+            "sampler": sampler}
+
+
+def trajectory_provenance(args: Any, *, cfg: Any, spec: Any, meta: Any, model: Any, src: Any,
+                          seed: int, n_targets: int) -> dict[str, Any]:
+    """Everything `tools/db/ingest_dump.py` needs to write `checkpoint` and `denoise_run`, and to
+    re-derive BASE: the assembly is `ShardSource.from_host` -> `EpochSpec(spec.seed, 0, …)`
+    (`scmd/train/run.py`), so `(spec.seed, epoch 0, corpus_row)` reconstructs every slot."""
+    from scmd.common.ids import git_dirty, git_sha, sha256_file
+
+    man = src.base.reader.manifest
+    shard_dir = Path(src.base.reader.dir)
+    names_sha = sha256_file(args.names_from) if args.names_from else None
+    try:
+        config_path = str(Path(args.config).resolve().relative_to(_REPO))
+    except ValueError:
+        config_path = str(args.config)
+    return {
+        "_doc": ("X-055 trajectory provenance for a sampler_screen dump. NOT A GATED MEASUREMENT. "
+                 "Read by tools/db/ingest_dump.py; written before the first draw."),
+        "schema": PROVENANCE_SCHEMA,
+        "host": cfg.name, "git_head": git_sha(_REPO), "git_dirty": git_dirty(_REPO),
+        "checkpoint": {"run": args.run, "step": int(meta.step), "config_path": config_path,
+                       "arm": args.arm,
+                       "objective": dict(meta.config_resolved.get("objective") or {}),
+                       "vocab_size": int(model.cfg.vocab_size),
+                       # The MODEL's tokenizer: its vocab_size is where pointer ids begin, and for
+                       # s29 it is ms32k over an ms16k shard (GAP-RUNS-016). The ingest renders
+                       # frames with it.
+                       "tokenizer": str(spec.tokenizer),
+                       "params": int(sum(p.numel() for p in model.parameters()))},
+        "corpus": {"corpus_id": man.corpus_id, "shard": shard_dir.name,
+                   "manifest_sha256": sha256_file(shard_dir / "manifest.json"),
+                   "seed": int(man.seed)},
+        # The population. No geometry SELECTION is applied by this driver yet — that seam is the
+        # arch-family plan's `data.selection` — so the shard's own geometry is the population and
+        # `selection` says so rather than being absent.
+        "geometry": {"shard": man.geometry.as_dict(), "selection": None},
+        "assembly": {"seed": int(spec.seed), "epoch": 0, "example_id": "corpus_row"},
+        "sampling": {"seed": int(seed), "per_draw_seed": bool(args.per_draw_seed),
+                     "per_draw_seed_stride": PER_DRAW_SEED_STRIDE, "steps": args.steps,
+                     "temperature": args.temperature, "chunk": args.chunk, "draws": args.draws,
+                     "policy": args.policy or None, "ablation": args.ablation,
+                     "fixed_k": args.fixed_k, "decode_contract": args.decode_contract or None,
+                     "split": args.split, "names_from": args.names_from or None,
+                     "names_from_sha256": names_sha, "n_targets": n_targets},
+        "variants": {},
+    }
+
+
 def main() -> int:
     import torch
 
@@ -393,6 +491,12 @@ def main() -> int:
                          "variant. OFF BY DEFAULT so every committed campaign still reproduces "
                          "bitwise. Required by --resume, because only under it is draw d a function "
                          "of (seed, d) rather than of how far into one stream the run got.")
+    ap.add_argument("--record-trajectories", action="store_true",
+                    help="X-055: add `corpus_row`, `ids`, `resolved_at`, `draw_seed`, "
+                         "`steps_taken` and `k` to every row, and write "
+                         "`screen-<arm>-provenance.json` before the first draw, so the dump can be "
+                         "loaded into the denoising database. Requires --per-draw-seed. Off by "
+                         "default, so every committed dump stays byte-identical.")
     ap.add_argument("--resume", action="store_true",
                     help="skip (decl, draw) pairs already in the per-variant JSONL and APPEND. "
                          "Refused without --per-draw-seed.")
@@ -457,10 +561,20 @@ def main() -> int:
             "so draw d is a function of how far into one stream the process got, not of (seed, d) — "
             "and a resumed run would silently label early-stream draws with late indices.")
 
-    cfg = load_host_config()
-    if args.device.startswith("cuda") and cfg.name != "node1" and not args.force_local_gpu:
+    if args.record_trajectories and not args.per_draw_seed:
+        # A trajectory row carries ITS OWN seed (`denoise_traj.seed` is NOT NULL), and under one
+        # stream per variant a draw has none — its tokens depend on every draw before it.
         raise SystemExit(
-            f"refusing --device {args.device} on host {cfg.name!r}: GPU work belongs on node1.\n"
+            "--record-trajectories requires --per-draw-seed: only under it is a draw a function of "
+            "(seed, draw), which is the seed a trajectory row records.")
+
+    cfg = load_host_config()
+    # A dev host is refused, not a borrowed card (`HostConfig.is_gpu_host`). The summary records
+    # the host: a (model, seed) draw set reproduces only on the card that drew it (GAP-M7-008).
+    if args.device.startswith("cuda") and not cfg.is_gpu_host() and not args.force_local_gpu:
+        raise SystemExit(
+            f"refusing --device {args.device} on host {cfg.name!r}: role {cfg.role!r} is not a "
+            f"GPU host.\n"
             f"  --device cpu       runs here, slower, and cannot cook the machine\n"
             f"  --force-local-gpu  if you mean it")
 
@@ -611,6 +725,12 @@ def main() -> int:
     out_dir = Path(args.out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
 
+    prov: dict[str, Any] | None = None
+    if args.record_trajectories:
+        prov = trajectory_provenance(args, cfg=cfg, spec=spec, meta=meta, model=model, src=src,
+                                     seed=seed, n_targets=len(rows))
+        _write_provenance(out_dir, args.arm, prov)
+
     base_sha: dict[str, dict[str, Any]] | None = None
     summary: dict[str, Any] = {
         "_doc": "Stage 1 of the sampler-mitigation campaign. NOT A GATED MEASUREMENT.",
@@ -630,6 +750,13 @@ def main() -> int:
         for variant in wanted:
             t0 = time.time()
             jl = out_dir / f"screen-{args.arm}-{variant}.jsonl"
+            if prov is not None:
+                # Written BEFORE the variant draws: a killed run still names every variant it began.
+                prov["variants"][variant] = variant_provenance(
+                    variant, args.arm, steps=args.steps, temperature=args.temperature,
+                    ly=len(ds[rows[0]].proof), policy=policy, jsonl=jl.name,
+                    prior=prov["variants"].get(variant))
+                _write_provenance(out_dir, args.arm, prov)
             # RESUME READS WHAT IS ALREADY THERE AND APPENDS; a fresh run truncates. The two must not
             # be the same code path, or a re-run at a different --draws silently concatenates two
             # campaigns into one file and `score_passk` reports the union as though it were one n.
@@ -672,7 +799,7 @@ def main() -> int:
                                  chunk=args.chunk, seed=seed, device=args.device,
                                  vocab_size=tok.vocab_size, tokenizer=tok,
                                  per_draw_seed=args.per_draw_seed, skip=skip, sink=_sink,
-                                 policy=policy)
+                                 policy=policy, record_trajectories=args.record_trajectories)
                 got["rows"] = prior + got["rows"]
             except SystemExit as exc:
                 # A VARIANT THAT REFUSES MUST NOT COST THE OTHER TWELVE THEIR SUMMARY. `D2` refuses

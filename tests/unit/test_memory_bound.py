@@ -115,6 +115,31 @@ def test_a_healthy_run_never_trips_and_returns_no_remainder():
     assert not session.spent, "guarded_candidates itself must not retire a healthy session"
 
 
+def test_resume_if_dead_hands_the_rest_to_a_fresh_session_and_keeps_the_timed_out_verdict():
+    """X-055: a timeout poisons the session. With `resume_if_dead` the timed-out candidate keeps its
+    own result and the remainder comes back un-attempted; without it (both existing callers) every
+    later candidate runs against the dead session exactly as before."""
+    def run(flag):
+        session = MockSession(pss_gb=2.0)
+        seen = []
+
+        def check(item):
+            seen.append(item)
+            if item == "b":
+                session.poisoned = "timed out after 60s"
+            return f"v-{item}"
+
+        out = guarded_candidates(session, list("abcd"), check, lambda it, gb: "WRONG",
+                                 resume_if_dead=flag)
+        return out, seen
+
+    (results, remaining, gb), seen = run(True)
+    assert results == ["v-a", "v-b"] and remaining == ["c", "d"] and gb is None
+    assert seen == ["a", "b"]
+    (results, remaining, gb), seen = run(False)
+    assert results == ["v-a", "v-b", "v-c", "v-d"] and remaining == [] and seen == list("abcd")
+
+
 # ══ verify_pool.py — the verdict-file caller ═════════════════════════════════════════════════════
 def test_a_runaway_mid_job_retires_the_session_and_records_the_candidate_unverified():
     """The ledger's own sentence: retire the session, record the candidate as UNVERIFIED — a

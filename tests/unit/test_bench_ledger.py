@@ -6,9 +6,9 @@ to each box — which `HANDOFF.md` §2 records the cost of: 23 commits of drift 
 100-epoch arms stranded on a machine nobody had looked at.
 
 What these tests protect is not the value. It is that a row cannot exist without saying which card
-made it (GAP-M7-008 makes that part of whether a delta means anything), that merging twice is
-merging once, and that two rows claiming one identity with different values are a conflict a person
-sees rather than a silent overwrite.
+made it (GAP-M7-008: one model at one seed reproduces only on the card that drew it), that merging
+twice is merging once, and that two rows claiming one identity with different values are a conflict
+a person sees rather than a silent overwrite.
 """
 
 from __future__ import annotations
@@ -24,9 +24,9 @@ from scmd.bench.ledger import (
     append,
     campaign_rows,
     cards_used,
+    cross_card_seeds,
     ledger_path,
     merge,
-    one_card_per_contrast,
     read,
     reindex,
 )
@@ -62,7 +62,8 @@ def test_the_row_id_is_the_identity_and_not_the_value():
     assert _row(seed=1).row_id != a.row_id
     assert _row(metric="pass@32").row_id != a.row_id
     # ...and NOT the host: the same arm re-run on another card is the same identity, so the
-    # conflict check catches exactly the cross-card re-run R-4 forbids.
+    # conflict check catches exactly what GAP-M7-008 is about — one model at one seed scored on
+    # a second card, which does not reproduce the first.
     assert _row(host_id="ws-rtx5080-top").row_id == a.row_id
 
 
@@ -130,40 +131,50 @@ def test_merging_a_conflicting_row_is_loud(tmp_path):
         merge(hub, worker)
 
 
-# ══ R-4, evaluated over the ledger ═══════════════════════════════════════════════════════════════
-def test_one_arm_across_several_cards_at_different_seeds_is_LEGAL(tmp_path):
-    """AND THE FIRST VERSION OF THE CHECKER SAID OTHERWISE, which is how this test found a real
-    bug. R-4 forbids a CONTRAST crossing cards, and a contrast is arms compared at a fixed seed.
-    One arm appearing on three cards at three seeds is not a contrast crossing anything — it is
-    the unavoidable consequence of the recommended one-seed-per-card design, and a checker that
-    rejected it would reject the only shape that satisfies R-4 on a fleet.
-
-    `cards_used` still reports the spread, because it is worth stating in a write-up. It is
-    information, not a violation."""
+# ══ the card spread — disclosed, not refused (maintainer decision 2026-09-23) ════════════════════
+# Until 2026-09-23 this section tested R-4: a seed whose arms sat on two cards had every delta at
+# that seed declared void. The maintainer narrowed GAP-M7-008 to what it measured — ONE model at
+# ONE seed does not reproduce its draws on another card — and ruled that splitting seeds across
+# cards is fine and that two models drawn on two cards at one seed may be compared. The one case
+# GAP-M7-008 still covers is `test_the_row_id_is_the_identity_and_not_the_value`'s.
+def test_one_arm_across_several_cards_at_different_seeds_is_not_even_disclosed(tmp_path):
+    """A model's seeds split across cards — the shape the old checker's first version wrongly
+    rejected, and the one the maintainer called "perfectly fine". `cards_used` names the cards."""
     rows = [_row(arm="a", seed=0, host_id="node1"),
             _row(arm="a", seed=1, run_id="r1", host_id="ws-rtx5080-top")]
-    assert one_card_per_contrast(rows) == []
+    assert cross_card_seeds(rows) == []
     assert cards_used(rows)["a"] == {"node1", "ws-rtx5080-top"}
 
 
-def test_one_seed_per_card_passes_R4(tmp_path):
-    """THE DESIGN THIS IS BUILT TO CERTIFY. All arms of one seed on one card: every arm-vs-arm
-    contrast is then within a card, and card is confounded with seed — a nuisance factor the
-    between-seed statistic already integrates over."""
+def test_one_seed_per_card_has_no_spread_to_disclose(tmp_path):
     rows = [_row(arm=a, seed=s, run_id=f"{a}{s}", host_id=h)
             for s, h in ((0, "node1"), (1, "ws-rtx4090"), (2, "ws-rtx5080-top"))
             for a in ("ctl", "x", "y")]
-    assert one_card_per_contrast(rows) == []
+    assert cross_card_seeds(rows) == []
 
 
-def test_arms_spread_across_cards_within_one_seed_is_the_confound_that_is_caught(tmp_path):
-    """The failure mode: a seed whose arms were dealt out across cards. Every arm is on one card,
-    so the per-arm check passes — and the contrast still crosses cards."""
+def test_two_models_on_two_cards_at_one_seed_are_disclosed_and_not_called_void(tmp_path):
+    """The shape R-4 refused and the maintainer accepted. The spread is still stated, because the
+    delta then carries a host term (`doc/xhost-control.md` measures it), but nothing voids it."""
     rows = [_row(arm="ctl", seed=0, run_id="c0", host_id="node1"),
             _row(arm="x", seed=0, run_id="x0", host_id="ws-rtx5080-top")]
     assert cards_used(rows) == {"ctl": {"node1"}, "x": {"ws-rtx5080-top"}}
-    problems = one_card_per_contrast(rows)
-    assert any("seed 0 has arms on 2 cards" in p for p in problems), problems
+    notes = cross_card_seeds(rows)
+    assert notes == ["seed 0 has arms on 2 cards: {'node1': ['ctl'], 'ws-rtx5080-top': ['x']}"]
+    assert not any("void" in n for n in notes)
+
+
+def test_show_passes_a_complete_campaign_whose_seeds_cross_cards(tmp_path, capsys):
+    """`ledger show` exited 1 on the spread above until 2026-09-23. Only COMPLETENESS fails it."""
+    from scmd.bench.ledger import main
+
+    rows = [_row(arm=a, seed=s, run_id=f"{a}{s}",
+                 host_id="ws-rtx4090" if (a, s) == ("x", 0) else "node1")
+            for s in (0, 1, 2, 3) for a in ("ctl", "x")]
+    append(tmp_path, rows)
+    assert main(["--data-root", str(tmp_path), "show", "--campaign", "s37"]) == 0
+    out = capsys.readouterr().out
+    assert "seed 0 has arms on 2 cards" in out and "COMPLETENESS: OK" in out
 
 
 def test_campaign_rows_filters_by_campaign_and_metric(tmp_path):

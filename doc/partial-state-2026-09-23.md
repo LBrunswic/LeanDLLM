@@ -1,8 +1,9 @@
 # Partial denoising states, Lean feedback, and the database that will hold them
 
-**2026-09-23, node1. Report-only.** `git diff config/gates.toml` over the two commits carrying this
+**2026-09-23, node1. Report-only.** `git diff config/gates.toml` over every commit carrying this
 work is empty. Nothing here is a gated measurement, no `SCOREBOARD.md` row moves, and no campaign
-has been run. The stage is prepared; that is all it is.
+has been run: no GPU-hours were spent, and the only Lean spend is a ~5-minute CPU pilot over
+trajectories already on disk (§8). The stage is prepared; that is all it is.
 
 **Read this if** you are picking up the denoising-state / Lean-feedback work. The authority for the
 labelling rule is `tests/fixtures/doom_predicate_prereg.json`, not this file; where the two
@@ -33,9 +34,18 @@ built and tested and **no GPU-hours and no 1M states were spent.**
 | the database | `scmd/db/`, `tools/db/init_denoise_db.py`, `doc/denoise-database.md` | live and **empty** |
 | preconditions | `tools/measure/partial_render_audit.py` | measured |
 | label yield / control | `tools/measure/partial_label_yield.py` | measured |
-| the register row | `plan/EXPERIMENTS.md` **X-055** | `CODE PARTIAL`, gaps named |
+| the corpus mirror | `corpus` / `corpus_row` / `corpus_code` / `corpus_lookup`, `tools/db/load_corpus_mirror.py` | **corpus_v5b loaded**: 698,736 rows |
+| trajectory recording | `tools/measure/sampler_screen.py --record-trajectories` | built; off = byte-identical |
+| the ingest | `scmd/db/frames.py`, `scmd/db/ingest.py`, `tools/db/ingest_dump.py` | built; dump, checks, branches |
+| worker affinity | `scmd/lean/pool.py` — `Job.affinity` | built; `None` = unchanged |
+| the pooled verifier | `tools/measure/partial_verify.py` | built; piloted (§8) |
+| the branching driver | `tools/measure/branch_resample.py` | built; CPU-tested only |
+| the pilot | `tests/fixtures/partial_pilot_s29.json` | measured |
+| the register row | `plan/EXPERIMENTS.md` **X-055** | `CODE READY` |
 
-Commits: `0acaa4d` (renderer) and `3bad8f2` (verifier, predicate, database).
+Commits: `0acaa4d` (renderer) and `3bad8f2` (verifier, predicate, database); then `5de14f9`
+(mirror), `9c56185` (trajectory recording), `65afe96` (ingest), `fcd833d` (pooled verifier),
+`1615ff6` (branching), `315daa2` (the pilot's fixes) and the commit carrying this section.
 
 ## 3 · The four things that must not be rediscovered
 
@@ -106,18 +116,39 @@ undocumented column raises at DDL time — which caught seven on its first run.
 
 The table currently holds **0 rows**. The smoke data used to prove the tree was truncated.
 
-## 6 · What is NOT done — X-055's named gaps
+## 6 · X-055's three named gaps — closed — and what still is not done
 
-1. **`tools/measure/sampler_screen.py:161-179` stores `ids_sha` and drops `ids` and `resolved_at`.**
-   One line. Until it lands, no existing dump can be replayed into frames. `entropy_probe.py` does
-   persist both, which is why 6,400 draws were available to build against.
-2. **No pooled `partial_verify.py`.** It needs frame-chunked jobs (`(decl, chunk <= 128)`) AND
-   **worker affinity by `decl`** — `ReplPool.map` is an unordered queue and `EnvCache(max_envs=2)`
-   evicts a header the moment two targets interleave, which destroys the 64× amortisation lever that
-   is the whole reason verification is affordable. Run partial checks at `--timeout-s 60`, not 300.
-   Eight workers, never sixteen.
-3. **The `corpus_row` mirror ETL** needs `corpus/v5-build` merged; at the time of writing it is 69
-   ahead / 73 behind `main` and the merge-versus-branch decision is the maintainer's.
+The three gaps this section named on the morning of 2026-09-23 are closed:
+
+1. **Trajectories are recorded.** `sampler_screen.py --record-trajectories` adds `corpus_row`
+   (positional), `ids`, `resolved_at`, `draw_seed`, `steps_taken` and `k` to every row and writes
+   `screen-<arm>-provenance.json` before the first draw. It REQUIRES `--per-draw-seed` (a trajectory
+   row records its own seed, and under one stream a draw has none). Off, the dump is byte-identical.
+2. **The pooled verifier exists**, with `(decl, chunk <= 128)` jobs and `Job.affinity` — and with the
+   half affinity alone does not buy: the `EnvCache` is attached to the session and outlives a chunk,
+   and the session retires after the target's LAST chunk. Measured: exactly one header build per
+   target over 365 targets (§8).
+3. **The corpus mirror is loaded** — corpus_v5b, 698,736 rows, verified against the shard's own
+   bytes row by row. `corpus/v5-build` had in fact already been merged; the blocker was stale.
+
+**The decision taken the same day: mirror corpus_v5b ONLY.** No checkpoint trained on v5b exists yet
+— the P17 arms trained on corpus_v2 and s29 on corpus_v2_ms32k — so every dump sampled today is
+REFUSED by the ingest (`denoise_run.corpus_id` is a foreign key into `corpus`). The pilot therefore
+wrote JSONL and loaded nothing. And the approved arch-family plan rebuilds as `corpus_v5b_fam`, a
+different corpus_id: the loader is generic over any atlas-bearing shard for that reason.
+
+**Still not done**, each for a stated reason:
+
+- **A v5b-trained checkpoint to sample from.** The campaign cannot start without one.
+- **Row selection over a geometry selection.** `sampler_screen` draws rows by split or pinned name;
+  sampling over a `select_*.u32` waits on the arch-family plan's `data.selection` seam
+  (`Runner.universe_for`). The recorded `corpus_row` is positional, so the rows are right either way.
+- **`base_slots`** is left NULL: nothing interns premise names yet. The four seeds that reproduce
+  BASE are stored.
+- **`_localise`** (`scmd/eval/harness.py`) is still redundant with GAP-M7-003's fix. Deleting it
+  changes what the eval harness computes, so it stays a separate decision.
+- **The fallback's default.** It is ON because it was pre-registered; §8 measures it as nearly
+  worthless on model frames. Turning it off (`--no-fallback`) is a cost decision for the campaign.
 
 ## 7 · Cautions for whoever runs the campaign
 
@@ -134,3 +165,49 @@ The table currently holds **0 rows**. The smoke data used to prove the tree was 
   manufacture an `outside_base` the model did not write.
 - **The stop rule stands:** one verified completion from a `doomed ∧ feedback_valid` state stops the
   campaign. It is a sufficient condition or it is nothing.
+
+## 8 · The pilot — the first measurement on MODEL frames
+
+`tools/measure/partial_verify.py` over the committed `entropy-s29.jsonl` (s29-main150m, 200
+targets), BASE joined from the s29 screen dump by declaration — and every draw of a target was
+asserted to carry the same BASE, since it is a function of `(seed, epoch, row)` and not of the draw.
+Two arms: `baseline`, all 8 draws; `C1_quota_over_eligible`, 2 draws. node1, 8 workers, 60 s,
+fallback ON, from a CLEAN tree at `315daa2`. JSONL only (§6). Every figure below is in
+`tests/fixtures/partial_pilot_s29.json`, generated from the run's own summaries by
+`tools/measure/partial_pilot_fixture.py`; a test checks this section against it.
+
+| | baseline | C1 |
+|---|---|---|
+| draws / targets with a frame | 1,600 / 180 | 400 / 185 |
+| frames (per draw) | 4,154 (2.60) | 5,559 (13.90) |
+| Lean round trips, wall | 5,102 in 140 s | 5,023 in 143 s |
+| p50 / p95 / p99 latency | 95 / 519 / 3,239 ms | 95 / 326 / 2,486 ms |
+| header builds per target | exactly 1 | exactly 1 |
+| timeouts, RSS trips, failed jobs | 0, 0, 0 | 0, 0, 0 |
+| **frames labelled `doomed ∧ feedback_valid`** | **0.234852** | **0.126129** |
+| — elab-in-resolved-tactic / inadmissible-prefix | 658 / 311 | 665 / 33 |
+| draws with a doomed frame whose FINAL proof verifies | **0 of 178** | **0 of 97** |
+| finals verified among the OTHER draws (the control's power) | 163 / 1,422 = 0.1146 | 60 / 303 = 0.1980 |
+| P(zero verified \| the label carried no information) | 3.9e-10 | 5.1e-10 |
+
+**The predicate fires on model frames, and nothing it labelled was refuted.** This is the first
+measurement of the fire rate on frames a model produced — until now only gold frames (false-positive
+rate 0.0) and a positive control existed. The soundness control has POWER here: had the label been
+uninformative, about 20 of the 178 baseline draws and 19 of the 97 C1 draws would have verified.
+Soundness remains a universal claim that no finite control proves; what this rules out is a
+predicate that is wrong often.
+
+**The fallback is nearly worthless on model frames.** It fired on 0.977 (baseline) and 0.835 (C1) of
+frames, because an elaboration error aborts the tactic block before the later holes, so the
+elaborator "reaches fewer holes than were injected" almost always. It added 0.000243 and 0.003253 to
+the labelled fraction at roughly one extra Lean check per frame.
+
+**What the first run found, and what was fixed before the recorded one.** One target
+(`Finset.truncatedInf_union_left`) has a header that does not elaborate on the pinned toolchain; the
+first run rebuilt it on every one of its 28 frames, which caused all 23 infra errors, all five RSS
+trips, and a wall time of 202 s against 140 s now. A failed header is remembered per target since
+`315daa2`. That run's figures are kept in the fixture under `first_run_before_fixes`.
+
+**The cost model holds.** 29.7–38.8 frames/s on node1's 8 workers is **7.16–9.35 hours per million
+frames** with the fallback ON — the plan's "~9 h" estimate, now measured rather than projected.
+

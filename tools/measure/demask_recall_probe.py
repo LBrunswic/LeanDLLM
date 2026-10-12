@@ -188,9 +188,10 @@ def main() -> int:
     args = ap.parse_args()
 
     cfg = load_host_config()
-    if args.device.startswith("cuda") and cfg.name != "node1" and not args.force_local_gpu:
-        raise SystemExit(f"refusing --device {args.device} on host {cfg.name!r}: GPU work "
-                         f"belongs on node1. Use --device cpu, or --force-local-gpu if you mean it.")
+    if args.device.startswith("cuda") and not cfg.is_gpu_host() and not args.force_local_gpu:
+        raise SystemExit(f"refusing --device {args.device} on host {cfg.name!r}: role "
+                         f"{cfg.role!r} is not a GPU host. Use --device cpu, or "
+                         f"--force-local-gpu if you mean it.")
 
     spec = RunSpec.load(Path(args.config))
     src = ShardSource.from_host(cfg, spec, device=args.device)

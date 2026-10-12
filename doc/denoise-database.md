@@ -2,7 +2,55 @@
 
 Generated from `scmd/db/schema.py`. Do not edit — a test compares the two.
 
-Doc version 1. Text columns are capped at 2000 characters.
+Doc version 2. Text columns are capped at 2000 characters.
+
+## `corpus`
+
+One mirrored corpus. A `denoise_run` can only name a corpus that is here — the foreign key is what refuses an unmirrored one, rather than a join that silently returns nothing.
+
+| column | type | unit | derived from | meaning |
+|---|---|---|---|---|
+| `corpus_id` | `text PRIMARY KEY` | — | — | the shard manifest's `corpus_id`, in full |
+| `shard_name` | `text NOT NULL` | — | — | the shard directory's name, e.g. `corpus_v5b` |
+| `n_rows` | `integer NOT NULL` | rows | — | `manifest.n_examples`; the load asserts the mirror holds exactly this many rows |
+| `decls_sha256` | `text NOT NULL` | — | — | sha256 of `decls.txt`, COMPUTED at load — the manifest does not carry it — and compared with the atlas's own `_meta.decls_sha256` |
+| `manifest_json` | `jsonb NOT NULL` | — | — | the shard's `manifest.json`, verbatim |
+| `atlas_meta` | `jsonb NOT NULL` | — | — | `atlas.sqlite`'s `_meta`: the join witness, records/deps hashes, the commit that exported it |
+| `loaded_by` | `text NOT NULL` | — | — | commit of the loader that wrote this mirror |
+| `loaded_at` | `timestamptz NOT NULL DEFAULT now()` | utc | — |  |
+
+## `corpus_row`
+
+One row of a mirrored corpus, in `decls.txt` order — a copy of `atlas.sqlite`'s `rows`. `row` is the POSITIONAL key `denoise_example.corpus_row` joins on; quote it (`"row"`), it is an SQL keyword.
+
+| column | type | unit | derived from | meaning |
+|---|---|---|---|---|
+| `corpus_id` | `text NOT NULL REFERENCES corpus` | — | — | which mirrored corpus this row belongs to |
+| `row` | `integer NOT NULL` | index | — | Shard row index, 0-based, in `decls.txt` order. PRIMARY KEY. The same integer indexes `metrics.u16`, `atlas.npz` and every shard array. |
+| `decl` | `text NOT NULL` | text | — | The declaration's full Lean name. NOT unique: a name declared in several places appears once per row (see `row_dup_rank`, `n_rows_same_name`). |
+
+…plus 109 columns GENERATED from `scmd.data.corpus_db` — documented in `doc/corpus-database.md` and, inside the database, in `_columns WHERE table_name = 'corpus_row'`.
+
+## `corpus_code`
+
+Every integer code in `corpus_row` that is not a dictionary index — role, subject_kind, charge_basis, join_mode, the splits, every bool. Written from `scmd.data.corpus_db.CODES`, which reads the codes from `scmd.data.atlas`, the module that computes them.
+
+| column | type | unit | derived from | meaning |
+|---|---|---|---|---|
+| `column_name` | `text NOT NULL` | — | — | the `corpus_row` column |
+| `code` | `integer NOT NULL` | — | — | the stored value |
+| `label` | `text NOT NULL` | — | — | what it means |
+
+## `corpus_lookup`
+
+Every dictionary-coded `corpus_row` column decoded: library, module, keyword, theory, topic, subject, solution_key. PER CORPUS, because a dictionary index means nothing outside the atlas that assigned it.
+
+| column | type | unit | derived from | meaning |
+|---|---|---|---|---|
+| `corpus_id` | `text NOT NULL REFERENCES corpus` | — | — | which corpus's dictionary |
+| `column_name` | `text NOT NULL` | — | — | the `corpus_row` column |
+| `code` | `integer NOT NULL` | — | — | the stored index |
+| `value` | `text NOT NULL` | — | — | the string it stands for |
 
 ## `checkpoint`
 
@@ -27,7 +75,7 @@ One campaign arm: a checkpoint, a sampler configuration and a corpus selection. 
 |---|---|---|---|---|
 | `run_uuid` | `uuid PRIMARY KEY` | — | — | chosen by the producer, so a shipped JSONL names its own run before the database has seen it |
 | `checkpoint_id` | `bigint NOT NULL REFERENCES checkpoint` | — | — | which model sampled |
-| `corpus_id` | `text NOT NULL` | — | — | the shard's own `corpus_id`. A run whose corpus_id is not in `corpus_row`'s `_meta` cannot be joined and must be refused at load. |
+| `corpus_id` | `text NOT NULL REFERENCES corpus` | — | — | the shard's own `corpus_id`. A FOREIGN KEY into the mirror: a run over a corpus nobody mirrored cannot be joined to what its examples are, so the load refuses it instead of storing states that answer no question. |
 | `geometry_json` | `jsonb NOT NULL` | — | — | the lt/ly/lp/k_max SELECTION this run sampled over. corpus_v5b is a WIDE superset (ly=16384) and the checkpoints were trained at ly=384, so the selection — not the shard — is the population. |
 | `sampler_json` | `jsonb NOT NULL` | — | — | the frozen `SamplerConfig` |
 | `variant` | `text` | — | — | a name from `scmd.eval.variants.VARIANTS`, when one applies |

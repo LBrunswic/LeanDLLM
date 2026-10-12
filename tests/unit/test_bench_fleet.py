@@ -2,8 +2,9 @@
 
 Every refusal here is a failure mode this fleet has already produced or is one edit away from:
 two cards of one machine disagreeing about the RAM they share, a masked card whose host file names
-an index that does not exist under its own mask, an orphan host file for a card nothing schedules,
-and a metric fanned out across cards before any control said it could be.
+an index that does not exist under its own mask, and an orphan host file for a card nothing
+schedules. (A fourth — a metric fanned out across cards before a control said it could be — was
+withdrawn on 2026-09-23: the maintainer ruled that evaluation may split across cards.)
 
 These tests ssh nowhere and read no `$data_root`. They compare two files in the repo, so they run
 in the `unit` tier on a machine that owns none of these cards — which is the point: the check must
@@ -135,13 +136,14 @@ def test_a_masked_card_selects_itself_with_both_variables(fleet: Fleet):
     assert fleet.card("node1").env() == {"SCMD_HOST": "node1"}
 
 
-def test_fanout_is_refused_until_a_control_earns_it(fleet: Fleet):
-    """R-5. Default NO for every metric and every class. A default of yes would void every delta
-    it touched without anything saying so."""
-    assert fleet.fanout_ok == ()
-    for metric in ("heldout_loss", "pointer_mrr", "pass32"):
-        for pc in sorted(PERF_CLASSES):
-            assert not fleet.fanout_allowed(metric, pc)
+def test_a_recorded_cross_card_agreement_names_its_class_and_its_artifact(fleet: Fleet):
+    """`[fanout] ok` was R-5, the permission to split a campaign across cards, refused by default.
+    The maintainer's 2026-09-23 decision made evaluation need no permission (GAP-M7-008 is about
+    one model at one seed), so the list survives only as MEASURED agreement — and an entry that
+    names no class or no artifact is an assertion wearing a measurement's key."""
+    for e in fleet.fanout_ok:
+        assert e.get("perf_class") in PERF_CLASSES, e
+        assert e.get("metric") and e.get("evidence"), e
 
 
 def test_cards_on_one_machine_cannot_disagree_about_shared_ram(fleet: Fleet):

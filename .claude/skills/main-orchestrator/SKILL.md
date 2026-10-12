@@ -112,16 +112,30 @@ held-out scoring pass, placed at the arm's ETA).
 Rank candidates by: *does a validated design exist* → *is it unblocked* → *is it resumable* →
 *cost*. Then obey the placement rules, which are correctness constraints and not preferences:
 
-- **A design's own card choice wins.** If a queue says node1-only and explains why — a paired
-  control on that card, a bitwise-comparable torch build — do not spread it for throughput. The LR
-  schedule round is sequential on one card by choice; `doc/xhost-control.md` measures cross-host
-  statistics agreeing to ~1%, which is *inside* the effects those arms look for.
-- **GAP-M7-008 forbids comparing a sampled level across cards** — 11 of 200 targets flip on an
-  identical checkpoint. Within-card deltas only, for anything that draws.
+- **A design's card choice binds only when it gives a reason that still holds** — a resume that
+  must continue on the stack that started it, a tier that does not fit elsewhere, a Lean pool.
+  *"On THIS card"* with no reason is a statement, not a justification (maintainer, 2026-09-23),
+  and *"its control was drawn on that card"* stopped being one the same day (next rule). Moving a
+  TRAINING arm is still a `proposed` block for the maintainer; the pairing argument for keeping one
+  on node1 is simply no longer part of the case.
+- **GAP-M7-008 is about ONE model at ONE seed** (maintainer, 2026-09-23): its draws do not
+  reproduce on another card, so a (model, seed) set is re-derived or audited on the card that drew
+  it, and a re-draw elsewhere is a new sample, never a replication. It does NOT restrict
+  comparisons: split a model's seeds across cards and pool them; evaluate two models on two cards
+  at one seed and compare them, with the host term stated (`doc/xhost-control.md`, node1 vs the
+  4090 at pass@32: +0.0039, CI [−0.008, +0.016]). Until that day this rule read "within-card
+  deltas only, for anything that draws".
 - **A held-out loss is a property of weights and data, not of the card** (`heldout_loss.py`'s own
   banner). Those passes may go anywhere — but `micro_batch`, `draws`, `shard`, `corpus_id`, `arm`
   and `epoch` are all in the `design_sha`, so **check the printed design line matches the family you
   want to join** before letting it run for eight hours.
+- **The 4090 takes evaluation work — standing maintainer decision, 2026-09-23**, made with node1
+  booked a week: *"we should allow jiaming's 4090 to also take evaluation work."* Scoring a design
+  names node1 for — held-out loss passes and sampled draws alike — goes to `ws-rtx4090` **without
+  a per-item OK**, read against its node1-drawn comparators under the rule above. It cannot verify:
+  candidates rsync to node1's CPU pool (`verify_pool.py --workers 8`, `needs_gpu = false`), which
+  runs beside node1's training. 31 GB of RAM, so one job at a time. Report each placement in the
+  deck; it needs no decision row.
 - **Put resumable work on unstable hosts.** `heldout_loss.py` rewrites its artifact after every
   checkpoint; after the 08:31Z reboot the K16 pass resumed from the 2 checkpoints it had kept.
 - **hyperlolipop cannot join the pilot held-out family**: 16 GB means micro-batch 16, and

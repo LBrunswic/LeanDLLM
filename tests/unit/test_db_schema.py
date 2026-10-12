@@ -114,9 +114,14 @@ def test_a_run_records_the_geometry_SELECTION_not_just_the_corpus():
 
 
 def test_the_markdown_renders_every_table_and_column():
+    """Every column of every table this schema OWNS. A mirrored table's generated columns are
+    documented where they are defined (`doc/corpus-database.md`) and the markdown says so."""
     md = S.markdown()
     for tname, tab in S.TABLES.items():
         assert f"## `{tname}`" in md
+        if tab.mirror_of:
+            assert f"GENERATED from `{tab.mirror_of}`" in md
+            continue
         for cname in tab.cols:
             assert f"| `{cname}` |" in md
 
