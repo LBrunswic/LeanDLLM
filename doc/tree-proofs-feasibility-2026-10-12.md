@@ -22,6 +22,14 @@ with the committed artifact (`rederive-2026-10-12/compare.txt`, with the outputs
 | `m3.json` | `tools/measure/tree_goals.py m3` | **0** |
 | `m4.json` | `tools/measure/tree_goals.py m4` | **0** |
 
+**Adversarial check (2026-10-12).** `doc/tree-proofs-feasibility-check-2026-10-12.md` recomputed every
+figure here from the raw artifacts without the reducers (scripts in
+`/data/scmd/data/x064/feascheck-2026-10-12/`): 152 of 169 reproduce, 10 are unverifiable without
+re-implementing a classifier, and 7 were refuted and are corrected in place below (the M1 test
+reading, the scoped-tree count, the targets-file hash, the train latency, the node1/laptop latency
+ratio, and the l1seq/seq agreement). The one that changes a reading is M1: the guide is missed on
+the test population too.
+
 Where a committed **doc** disagrees with these artifacts, the artifact wins, and the disagreement is
 stated where it occurs. There are three, all about M0's equal-compute reading in
 `doc/x064-morning-2026-10-12.md` §1 (see §1.3 below). No other figure in the morning report or in the
@@ -36,7 +44,7 @@ Read against the plan's guide values (report-only; plan "Measurements" table):
 | id | question | guide | measured | reading |
 |---|---|---|---|---|
 | **M0** | linearisation, or one-step commitment? | if sequential commitment removes most syntax errors, the tree loses its main motivation | syntax failures **0.644 → 0.125** (seed 1) and **0.676 → 0.154** (seed 2), relative reduction **0.806 / 0.772**; pass@1 ×3.1 / ×3.8 (`m0.json`) | **the guide fires**: the failure was mostly one-step commitment |
-| **M1** | grammar size | ≤ ~500 kinds at 99.9% of nodes | **610** on the whole corpus, **351** on the 1,000 test targets; top-500 covers 0.975 of proofs (`m1.json`) | missed on the corpus, met on test; bounded with an escape |
+| **M1** | grammar size | ≤ ~500 kinds at 99.9% of nodes | **610** on the whole corpus; **619** on the 1,000 test targets with the corpus ranking (351 only if the vocabulary is ranked on the test set itself); top-500 covers 0.975 of proofs (`m1.json`; check doc row 73) | **missed** on the corpus and on test; bounded with an escape |
 | **M2** | linear ↔ tree bijection | ≥ 0.99 | **R1 = R2 = 1.0** on all 186,012 gold trees (printer v2); mutants 0.994–1.0 with the parenthesizer (`full-v2/summary.json`, `m2_mutants.json`) | **met**, on the whole corpus |
 | **M3** | can the proof status be extracted? | coverage ≥ 0.99 | **1.0** over 11,361 tactic proofs; goal p50 82 / p99 345 cst2k ids (`m3.json`) | **met**; 46% of proofs are term-mode and have no intermediate goals |
 | **M4** | goals at holes, and how fast? | ≥ 0.95 elaborate | tactic tail **0.992**, two tails 0.951; **term 0.474**; median check 31 ms (`m4.json`) | **met at tactic granularity, missed at term granularity** |
@@ -71,7 +79,7 @@ claim is credited (spec §8.2, K7/K8). §7 lists the decisions.
 
 ## 1. M0: linearisation or one-step commitment? (within card, both seeds)
 
-**Population.** 200 targets (`/data/scmd/data/x064_draws/m0_targets_200.txt`, sha256 `4236bd8f…`),
+**Population.** 200 targets (`/data/scmd/data/x064_draws/m0_targets_200.txt`, file sha256 `140f2ee8…`; the manifests' `targets_file_sha256` `4236bd8f…` hashes the newline-joined names without the trailing newline),
 all in the 881-target floor complement of `[S43f]`. **Checkpoints:** `[S43f]` `none` arm, epoch 100
 (step 252,300), seed 1 drawn on node1's RTX 4090 and seed 2 on ws-rtx4090's, each against the
 `[S43f]` draws of the same seed on the same card (`draw_identity` matches; GAP-M7-008). **Off** is
@@ -127,7 +135,7 @@ Source: `m0.json`, `settings.<s>.all.pass@k` (Codex's unbiased estimator, n > k)
 | 2 | seqprefix | 0.0316 → 0.0770 | +0.0454 [+0.0252, +0.0680] | +0.0661 [+0.0340, +0.1017] | +0.0726 [+0.0366, +0.1124] |
 | 2 | **seq** | 0.0316 → **0.1194** | **+0.0878 [+0.0553, +0.1234]** | +0.0998 [+0.0607, +0.1411] | +0.1098 [+0.0657, +0.1567] |
 
-`l1seq` equals `seq` to the third decimal on every row. **Level 1 alone, all 1,000 targets:** pass@32
+`l1seq` equals `seq` to within 0.0002 on every row (seed 1 pass@1 0.1427 against 0.1425; seed 2 identical). **Level 1 alone, all 1,000 targets:** pass@32
 +0.0101 [+0.0043, +0.0162] (seed 1) and +0.0133 [+0.0073, +0.0199] (seed 2); on the 881-target
 complement +0.0088 [+0.0029, +0.0152] (seed 1) and +0.0121 [+0.0059, +0.0189] (seed 2)
 (`settings.l1.all` / `.complement`). Small but significant.
@@ -252,7 +260,7 @@ gold trees of `full-v2/raw`; no Lean run.
 | | corpus | test 1,000 |
 |---|---|---|
 | distinct node kinds | **1,348** | 384 |
-| kinds for 90 / 99 / **99.9** / 99.99% of occurrences | 56 / 252 / **610** / 1,063 | 50 / 210 / **351** / 381 |
+| kinds for 90 / 99 / **99.9** / 99.99% of occurrences | 56 / 252 / **610** / 1,063 | 50 / 238 / **619** / 942 (corpus ranking); 50 / 210 / 351 / 381 if ranked on the test set itself |
 | whole proofs fully covered by the top-300 / **500** / 1,000 kinds | 0.9257 / **0.9755** / 0.9970 | 0.907 / **0.968** / 0.998 |
 | node occurrences covered by the top-300 / 500 / 1,000 kinds | 0.9933 / 0.9982 / 0.9999 | — |
 | per proof, p50: nodes / depth / cst2k tokens | 21 / 10 / 13 | 25 / 11 / 17 |
@@ -260,10 +268,15 @@ gold trees of `full-v2/raw`; no Lean run.
 | **decisions per cst2k token** (pruned / naive) | **1.2944** / 1.5736 | 1.2559 / 1.5392 |
 
 The node-occurrence row is a cumulative sum over `m1.json`'s `all_kinds_ranked`, computed for this
-report. The test column ranks kinds by corpus frequency.
+report. The test column ranks kinds by corpus frequency, except where it says otherwise: `m1.json`'s
+`test1000_rows.coverage_kinds_for_occurrence_frac` (50 / 210 / 351 / 381) ranks them by the test set's
+own frequency, i.e. a vocabulary fitted to the evaluation set, so it is not the figure to read against
+the guide. Under the corpus ranking the test needs 619 kinds for 99.9% (corrected 2026-10-12 by
+`doc/tree-proofs-feasibility-check-2026-10-12.md`, row 73).
 
 - **The tail is mathlib notation**: 889 mathlib kinds carry 2.47% of occurrences; 473 kinds are
-  `scoped`/`local` (19,578 occurrences in 8,738 trees), so a tree exists only in its module's context.
+  `scoped`/`local` (19,578 occurrences in 6,727 distinct trees; `m1.json`'s `scoped_summary.rows` 8,738
+  sums each kind's tree count), so a tree exists only in its module's context.
 - **Arity**: only `group` and `inferInstanceAs` have a variable arity; every other variable length is
   a `null` list, in **328** list slots. Application argument lists: 1 argument in 305,000 of 504,330,
   max 35; tactic sequences up to 40 tactics.
@@ -302,7 +315,7 @@ scmd-bench-tree `7121862`, `goals: "orig"`. All 21,000 gold proofs are accepted.
 - **Goals are about definitions, not about BASE lemmas** (0.12% name a BASE premise in full, 2.6% by
   dotted suffix). A goal channel complements BASE pointers; it does not replace them.
 - 7.2% of goal strings elide a proof term as `⋯`, so a goal string is not always the full goal.
-- Gold-proof latency with the module loaded: p50 45 ms (test), 30 ms (train).
+- Gold-proof latency with the module loaded: p50 45 ms (test), 31 ms (train).
 
 ---
 
@@ -375,7 +388,8 @@ draw. Per-step feedback at about one round per tactic (~10 rounds per draw) woul
 - **No tree model was trained**, so nothing here says whether a tree decoder would beat the flat
   model, the sequential sampler or AR. The spec's forward criteria (K6–K10) say how that would be
   read.
-- **M4's latencies on node1 were taken beside the v6a P5 build** and run 15–25% above the laptop's.
+- **M4's latencies on node1 were taken beside the v6a P5 build** and run above the laptop's by 16% at
+  the mean and 23% at the median of `request_ms`, but only 13% at p90 and 8% at p99 (headline 1,531 cuts).
 - The **adversarial re-derivation** asked for by the plan (Phase C2) is this report's re-run of all
   six reducers against their committed inputs (§ "How the figures were checked"). Spot checks of 20
   trees and 20 hole goals rendered in an appendix were not done.

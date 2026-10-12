@@ -66,8 +66,8 @@ is taken **at the declaration's own token table**, because Lean's token table is
 (`doc/integration-candidates.md` B3, `:165`). So the tree, and the constructor set it is written in,
 are facts about the pin (mathlib at v4.33.1, library `/data/scmd/lean/library-v4.33.1`) and about the
 scopes the declaration opens. They are not facts about "Lean". M1 measures how much this matters:
-**473 node kinds are declared `scoped`/`local`**, with 19,578 occurrences in 8,738 of the 186,012
-gold trees (`m1.json`, `scoped_summary`). A tree exists only in its module's context.
+**473 node kinds are declared `scoped`/`local`**, with 19,578 occurrences in 6,727 of the 186,012
+gold trees (`m1.json`, `scoped_kinds`; its `scoped_summary.rows` 8,738 sums each kind's tree count). A tree exists only in its module's context.
 
 Lean's `Syntax` has four shapes (`syntaxJson`, `~/scmd-bench-probe/lean/scmd-export/ScmdExport/Dag.lean:118`):
 `node kind args`, `atom val`, `ident raw val preresolved`, `missing`. The oracle's syntax mode
@@ -94,8 +94,11 @@ Lean message to a node of the printed text.
 - **Vocabulary size (M1).** 1,348 distinct kinds over all 186,012 gold trees (`all.n_distinct_kinds`).
   Coverage of node occurrences: **56 / 252 / 610 / 1,063 kinds for 90 / 99 / 99.9 / 99.99%**
   (`all.coverage_kinds_for_occurrence_frac`). On the 1,000 `[S43f]` test targets alone, 384 kinds
-  occur and 351 cover 99.9% (`test1000_rows`). **The guide (≤ ~500 kinds at 99.9%) is missed on the
-  whole corpus (610) and met on the test population (351).** Coverage by vocabulary size:
+  occur. Ranked by corpus frequency, 619 kinds cover 99.9% of the test targets' node occurrences; the
+  351 in `test1000_rows.coverage_kinds_for_occurrence_frac` ranks kinds by the test set's own
+  frequency, a vocabulary fitted to the evaluation set. **The guide (≤ ~500 kinds at 99.9%) is missed on
+  the whole corpus (610) and on the test population (619)** (corrected 2026-10-12 by
+  `doc/tree-proofs-feasibility-check-2026-10-12.md`, row 73). Coverage by vocabulary size:
 
   | top-K kinds (corpus ranking) | node occurrences covered, corpus | whole proofs fully covered, corpus | whole proofs fully covered, test 1,000 |
   |---|---|---|---|
@@ -646,7 +649,7 @@ to the named cheaper path.
 | id | measurement | kill if | measured | reading | routes to |
 |---|---|---|---|---|---|
 | **K0** | M0, within card | sequential commitment removes **most** syntax errors and name-as-tactic errors | syntax failures 0.644 → 0.125 (s1) and 0.676 → 0.154 (s2), relative reduction 0.806 / 0.772; tactic-as-term 0.021 → 0.0003 and 0.025 → 0.0009 (`m0.json`) | **FIRES for the syntax motivation.** The failure was mostly one-step commitment, not linearisation | adopt sequential commitment (with the early stop) in the sampler; motivate any tree by feedback (C3) |
-| **K1** | M1 census | more than ~500 kinds for 99.9% node coverage, or an unbounded variadic tail | 610 kinds on the corpus, 351 on test; top-500 covers 0.9982 of nodes and 0.9755 of proofs; 328 list slots, longest list 79 children (`m1.json`) | **borderline**: missed on the corpus, met on test; bounded by an escape | top-K + escape (§1.2); not a kill |
+| **K1** | M1 census | more than ~500 kinds for 99.9% node coverage, or an unbounded variadic tail | 610 kinds on the corpus, 619 on test (corpus ranking); top-500 covers 0.9982 of nodes and 0.9755 of proofs; 328 list slots, longest list 79 children (`m1.json`) | **borderline**: missed on the corpus and on test; bounded by an escape | top-K + escape (§1.2); not a kill |
 | **K2** | M2 R1/R2 | < 0.99 of gold proofs both round-trip and verify | R1 = R2 = 1.0 on 186,012 (`full-v2/summary.json`); mutants 0.994–1.0 with the parenthesizer (`m2_mutants.json`) | **does not fire** | — |
 | **K3** | M3 goals | coverage < 0.99, or goals that cannot sit beside `Ly` | coverage 1.0; one goal p99 345 ids; sum per proof p99 5,292 (`m3.json`) | **does not fire** with per-hole attachment. 46% of proofs are term-mode and get no intermediate goal | per-hole goal memory (§3) |
 | **K4** | M4 holes | < 0.95 of gold cuts elaborate with only hole diagnostics, or the cost model exceeds the eval budget | tactic tail 0.9923, two tails 0.9508; term 0.4742; 1.63 h for 1,000 × 32 × 4 rounds on node1's spare CPUs (`m4.json`) | **fires at term granularity; does not fire at tactic granularity** | holes and feedback at tactic level only (§4.2, §5) |
