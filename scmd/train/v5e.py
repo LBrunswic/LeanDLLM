@@ -77,6 +77,9 @@ ARM_OF_TIER: Final[Mapping[str, str]] = {
     # fields; the index pool and the core arm are the base's, `none`.
     "micro_tree": "none",
     "pilot_tree": "none",
+    # X-070's PE arms (`PILOT_TREE` with one tree field moved).
+    "pilot_tree_pe": "none",
+    "pilot_tree_anc": "none",
 }
 
 #: The keys a v5e batch carries to the device. `k` and `truncated` are the collate's diagnostics and
