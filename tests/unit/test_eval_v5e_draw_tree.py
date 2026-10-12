@@ -204,3 +204,29 @@ def test_tree_shapes_reads_the_checkpoint_s_own_tables():
     assert tree_shapes(t, SimpleNamespace(n_slots=4674)) == {"n_cons": 587, "n_slots": 4674}
     t["model/tree_slot.weight"] = torch.zeros(4675, 2)
     assert tree_shapes(t, SimpleNamespace(n_slots=9)) == {"n_cons": 587, "n_slots": 4674}
+
+
+class _NoEma:
+    @staticmethod
+    def average_parameters(model):
+        import contextlib
+        return contextlib.nullcontext()
+
+
+def test_a_tree_job_manifest_counts_its_statuses_and_a_flat_one_has_no_such_key(box, tmp_path):
+    """`illegal` / `canvas_overflow` are the sampler's bug states, refused on read (workload §4); the
+    job manifest carries every status's count so the refusal needs no re-read of the draws. A flat
+    job's manifest keeps exactly its old keys."""
+    src, model = box
+    targets = _held(src)[:2]
+    cfg = D.DrawConfig(n=6, batch=4, steps=4, temperature=0.7, draw_seed=5)
+    man = D.run_draws(model, _NoEma(), src, targets, cfg, sampler=StubTreeSampler(src.layout),
+                      tok=TV._Tok(), name_parts=NAMES, device="cpu", out=tmp_path / "tree",
+                      manifest={})
+    assert man["tree_statuses"] == {"ok": 10, "step_cap": 2}       # draw 3 of each target
+    assert json.loads((tmp_path / "tree" / "manifest.json").read_text())["tree_statuses"] == \
+        man["tree_statuses"]
+    flat = D.run_draws(model, _NoEma(), src, targets[:1], D.DrawConfig(n=2, batch=2, steps=4),
+                       sampler=ConfidenceSampler(SamplerConfig(steps=4)), tok=TV._Tok(),
+                       name_parts=NAMES, device="cpu", out=tmp_path / "flat", manifest={})
+    assert "tree_statuses" not in flat

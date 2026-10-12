@@ -38,6 +38,7 @@ import json
 import platform
 import socket
 import time
+from collections import Counter
 from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 from typing import Any, Callable, Iterable, Mapping, Sequence
@@ -158,8 +159,6 @@ def view_tokenizer(shard: Any) -> tuple[Any, str]:
 def rows_for(shard: Any, splits_doc: Mapping[str, Any], keys: Sequence[str]) -> list[tuple[str, int]]:
     """`(key, view row)` for each population key, in the given order. REFUSES a key the view does
     not have and a row train-side in every split (a target the arms trained on)."""
-    from collections import Counter
-
     consts = shard.consts
     names = [str(consts[int(c)]["name"]) for c in shard.const.tolist()]
     dup = Counter(names)
@@ -389,6 +388,10 @@ def run_draws(model: Any, ema: Any, src: Any, targets: Sequence[tuple[str, int]]
         raise DrawError(f"{f} exists; a draw is write-once — name a new directory for a re-take")
     t0 = time.time()
     n_dec = n_real = n_ptr = 0
+    #: a TREE job's per-draw statuses (`tree_record`); empty for a flat job, whose manifest is then
+    #: exactly what it always was. `illegal` / `canvas_overflow` are the sampler's bug states, and a
+    #: non-zero count refuses the job's reading (workload §4), so the job says it without a re-read.
+    tree_statuses: Counter = Counter()
     with ema.average_parameters(model), open(f, "w", encoding="utf-8") as fh:
         for i, (key, row) in enumerate(targets):
             recs = draw_target(model, src, key, row, cfg, sampler=sampler, tok=tok,
@@ -398,6 +401,8 @@ def run_draws(model: Any, ema: Any, src: Any, targets: Sequence[tuple[str, int]]
                 n_dec += r["decode_error"] is not None
                 n_real += r["n_real"]
                 n_ptr += r["n_ptr"]
+                if "tree_status" in r:
+                    tree_statuses[r["tree_status"]] += 1
             if progress:
                 progress(f"  {i + 1}/{len(targets)} targets drawn ({time.time() - t0:.0f}s)")
     wall = time.time() - t0
@@ -407,6 +412,8 @@ def run_draws(model: Any, ema: Any, src: Any, targets: Sequence[tuple[str, int]]
            "identity": device_identity(device), "wall_s": round(wall, 1),
            "s_per_candidate": round(wall / max(1, len(targets) * cfg.n), 4),
            "draws_sha256": hashlib.sha256(f.read_bytes()).hexdigest()}
+    if tree_statuses:
+        man["tree_statuses"] = dict(sorted(tree_statuses.items()))
     man["draw_identity"] = draw_identity(man["identity"])
     (out / "manifest.json").write_text(json.dumps(man, indent=1, sort_keys=True) + "\n",
                                        encoding="utf-8")
