@@ -154,3 +154,36 @@ def test_a_random_micro_tree_draws_legal_trees_on_real_targets(real, policy):
                     assert tr["leaf_kind"][n] == LEAF_CONST
                     assert x == tok.self_id or lay.vocab_size <= x < lay.v_out + min(k, real_k)
 
+
+def test_draw_target_records_real_tree_draws(real):
+    """End to end through `v5e_draw.draw_target`: a random `micro_tree` and a `TreeSampler` on one
+    real test1000 target give `n` tree records, each a valid status with its tree's sha."""
+    from scmd.data.tree.types import TreeLayout
+    from scmd.data.view.assemble2 import Arm, V5eAssembler
+    from scmd.eval import v5e_draw as D
+    from scmd.model import tree_sample as TS
+    from scmd.model.scmd import TIERS, build
+    from scmd.train.v5e import V5eSource, view_spec
+    ts, sh, tok = real
+    cfg = TIERS["micro_tree"]
+    vs = view_spec(sh.manifest)
+    asm = V5eAssembler(sh, Arm("none", ()), vocab_size=int(cfg.vocab_size), self_id=tok.self_id,
+                       H=int(cfg.index_pool), k_max=int(cfg.k_max), buckets=tuple(vs.k_buckets),
+                       c_max=int(vs.c_max), draw=str(vs.draw), strict=False, cutoff=str(vs.cutoff))
+    src = V5eSource(sh, asm, model_cfg=cfg, seed=0)
+    pop = json.loads((REPO / "tests" / "fixtures" / "eval_populations_v5e.json").read_text())
+    key = pop["populations"]["test1000"]["names"][1]
+    row = {int(c): i for i, c in enumerate(sh.const.tolist())}[
+        int(pop["populations"]["test1000"]["const_ids"][1])]
+    torch.manual_seed(0)
+    model = build("micro_tree", n_cons=ts.vocab.n_cons, n_slots=ts.vocab.n_slots).eval()
+    lay = TreeLayout(vocab_size=asm.layout.vocab_size, n_core=asm.layout.n_core,
+                     k_max=asm.layout.k_max, H=asm.layout.H, n_cons=ts.vocab.n_cons)
+    smp = TS.TreeSampler(ts.vocab, lay, policy="parallel", self_id=tok.self_id, max_steps=100)
+    recs = D.draw_target(model, src, key, row, D.DrawConfig(n=3, batch=2), sampler=smp, tok=tok,
+                         name_parts=lambda c: (("s", "x"),), device="cpu")
+    assert [r["draw"] for r in recs] == [0, 1, 2]
+    for r in recs:
+        assert r["tree_status"] in ("ok", "step_cap") and r["text"] is None
+        assert r["tree_sha"] == TS.tree_sha(r["tree"]) and r["n_real"] == len(r["tree"]["cons"])
+    assert json.dumps(recs)

@@ -1,0 +1,206 @@
+"""The tree branch of `[S43f]`'s draw path (`scmd.eval.v5e_draw.tree_record`, `v5e-draw --sampler tree`)
+and the proof that the FLAT path did not move.
+
+* FLAT, BITWISE: 12 draw records on `test_train_v5e.py`'s hand-built view are pinned by sha256 to the
+  value `draw_target` produced at `01d3d35`, before the tree branch existed — a flat sampler's
+  records are byte-identical with the branch in place;
+* TREE: a sampler that says `is_tree` receives each row's draw index (`j + i`, so a target's draw j
+  is the same at any batch size, D19) and its `.trees` become records with the tree, its sha and
+  status, `text`/`proof_sha` null and an unfinished draw a failure;
+* CLI: tree flags on a flat job, flat knobs on a tree job, and a tree job without a sidecar are
+  refused; the parser's defaults are the flat job's;
+* D25: `smoke.tree_shapes` reads `n_cons` / `n_slots` off a checkpoint's own tables, `{}` for a flat one.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import sys
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+
+torch = pytest.importorskip("torch")
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import test_train_v5e as TV  # noqa: E402
+from scmd.eval import v5e_draw as D  # noqa: E402
+from scmd.model.sample import ConfidenceSampler, SamplerConfig  # noqa: E402
+from scmd.model.scmd import TIERS  # noqa: E402
+from scmd.model.tree_sample import TreeSampled, tree_sha  # noqa: E402
+from scmd.train import v5e as V  # noqa: E402
+
+pytestmark = pytest.mark.cpu_int
+
+#: `draw_target` at 01d3d35 (before the tree branch): the first two held-out targets of the box view,
+#: n=6, batch=4, steps=4, temperature 1.0, draw_seed 5, a `build("t_v5e")` model after
+#: `torch.manual_seed(0)`; the records joined by "\n", each `json.dumps(sort_keys=True,
+#: ensure_ascii=False)`. 12 records.
+FLAT_SHA_01D3D35 = "c38a5d3b7cb52005d20330c311ee8d6203429b458cda760d38e5fb69b00f67f3"
+
+
+@pytest.fixture(autouse=True)
+def _tiers(monkeypatch):
+    monkeypatch.setitem(TIERS, "t_v5e", TV.T_NONE)
+    monkeypatch.setitem(V.ARM_OF_TIER, "t_v5e", "none")
+    torch.set_num_threads(1)
+
+
+@pytest.fixture
+def box(tmp_path):
+    from scmd.model.scmd import build
+
+    TV.build_view(tmp_path / "v")
+    TV.write_cores(tmp_path / "cores")
+    src = V.V5eSource.from_host(TV._Host(tmp_path), TV._Spec(), cores_root=tmp_path / "cores")
+    torch.manual_seed(0)
+    return src, build("t_v5e").eval()
+
+
+def _held(src):
+    side = src.splits_doc["assignment_by_id"]
+    return [(src.shard.consts[int(c)]["name"], i) for i, c in enumerate(src.shard.const.tolist())
+            if any(v == "test" for v in side[str(int(c))].values())]
+
+
+NAMES = lambda c: (("s", f"C{c}"),)  # noqa: E731
+
+
+def test_flat_draw_records_are_bitwise_the_pre_tree_records(box):
+    src, model = box
+    recs = []
+    for key, row in _held(src)[:2]:
+        cfg = D.DrawConfig(n=6, batch=4, steps=4, temperature=1.0, draw_seed=5)
+        recs += D.draw_target(model, src, key, row, cfg,
+                              sampler=ConfidenceSampler(SamplerConfig(steps=4, temperature=1.0)),
+                              tok=TV._Tok(), name_parts=NAMES, device="cpu")
+    s = "\n".join(json.dumps(r, sort_keys=True, ensure_ascii=False) for r in recs)
+    assert len(recs) == 12
+    assert hashlib.sha256(s.encode("utf-8")).hexdigest() == FLAT_SHA_01D3D35
+    assert all("tree" not in r and "tree_status" not in r for r in recs)
+
+
+class StubTreeSampler:
+    """Returns a one-leaf tree per row whose leaf is a function of the row's DRAW INDEX, and a
+    `step_cap` for draw index 3 — so the records show which index each row was drawn under."""
+
+    is_tree = True
+
+    def __init__(self, lay):
+        self.lay = lay
+        self.calls = []
+
+    def sample(self, model, batch, generator=None, *, draw_index, **extra):
+        assert not extra
+        self.calls.append((list(draw_index), generator.initial_seed()))
+        b = int(batch["target"].shape[0])
+        assert len(draw_index) == b
+        trees = []
+        for d in draw_index:
+            leaf = self.lay.v_out + d % 2 if d % 3 else 20 + d
+            tree = {"cons": [5, -1], "leaf_kind": [0, 2 if d % 3 else 1], "leaf_val": [0, leaf],
+                    "parent": [-1, 0], "child": [0, 0], "slot": [1, 2], "after": [-1, -1],
+                    "auto": [False, False]}
+            trees.append({"tree": tree, "status": "step_cap" if d == 3 else "ok", "n_nodes": 2,
+                          "n_steps": 1 + d})
+        return TreeSampled(y=torch.zeros((b, 4), dtype=torch.long), trees=trees, steps_taken=1)
+
+
+@pytest.mark.parametrize("batch", [1, 4, 6])
+def test_tree_records_carry_the_tree_and_the_draw_index_whatever_the_batch(box, batch):
+    src, model = box
+    key, row = _held(src)[0]
+    smp = StubTreeSampler(src.layout)
+    cfg = D.DrawConfig(n=6, batch=batch, steps=4, temperature=0.7, draw_seed=5)
+    recs = D.draw_target(model, src, key, row, cfg, sampler=smp, tok=TV._Tok(), name_parts=NAMES,
+                         device="cpu")
+    assert [r["draw"] for r in recs] == list(range(6))
+    assert sum((c[0] for c in smp.calls), []) == list(range(6))
+    assert {c[1] for c in smp.calls} == {D.target_seed(5, key)}
+    lay = src.layout
+    for r in recs:
+        d = r["draw"]
+        assert set(r) == {"target", "row", "c", "draw", "n_real", "n_ptr", "n_core", "tree_status",
+                          "tree_sha", "tree", "tree_steps", "text", "proof_sha", "decode_error"}
+        assert r["text"] is None and r["proof_sha"] is None
+        assert r["tree_sha"] == tree_sha(r["tree"]) and r["n_real"] == 2
+        assert r["tree"]["leaf_val"][1] == (lay.v_out + d % 2 if d % 3 else 20 + d)
+        assert r["n_ptr"] == (1 if d % 3 else 0) and r["n_core"] == 0
+        assert r["tree_steps"] == 1 + d
+        assert (r["tree_status"], r["decode_error"]) == (("step_cap", "step_cap") if d == 3
+                                                         else ("ok", None))
+    assert json.dumps(recs)                                       # serialisable as a draws.jsonl
+
+
+def test_a_tree_sampler_refuses_a_flat_extra(box):
+    """`syntax = "l1"` is the flat view grammar; the tree sampler takes no `grammar` and says so."""
+    from scmd.model.tree_sample import TreeSampleError, TreeSampler
+    smp = TreeSampler.__new__(TreeSampler)
+    with pytest.raises(TreeSampleError, match="grammar"):
+        TreeSampler.sample(smp, SimpleNamespace(cfg=SimpleNamespace(causal=False)),
+                           {"target": torch.zeros(1, 1)}, grammar=object())
+
+
+# ── the CLI ─────────────────────────────────────────────────────────────────────────────────────
+def _ns(*extra):
+    from scmd.eval.cli import build_parser
+    return build_parser().parse_args(["v5e-draw", "--config", "c", "--release", "r", "--out", "o",
+                                      *extra])
+
+
+def test_the_parser_defaults_are_the_flat_job():
+    from scmd.eval import v5e_cli as C
+    ns = _ns()
+    assert ns.sampler == "confidence" and ns.tree_sidecar == "" and ns.tree_max_steps == 0
+    assert C.check_sampler_args(ns) is False
+
+
+def test_sampler_flag_combinations_are_refused():
+    from scmd.eval import v5e_cli as C
+    for extra in (["--tree-sidecar", "x"], ["--tree-policy", "parallel"], ["--tree-max-steps", "9"],
+                  ["--tree-ln", "64"]):
+        with pytest.raises(SystemExit, match="without --sampler tree"):
+            C.check_sampler_args(_ns(*extra))
+    with pytest.raises(SystemExit, match="--tree-sidecar"):
+        C.check_sampler_args(_ns("--sampler", "tree"))
+    for extra in (["--syntax", "l1"], ["--compact"], ["--early-exit"], ["--max-take-per-step", "1"]):
+        with pytest.raises(SystemExit, match="flat-sampler knob"):
+            C.check_sampler_args(_ns("--sampler", "tree", "--tree-sidecar", "x", *extra))
+    with pytest.raises(SystemExit, match="gold"):
+        C.check_sampler_args(_ns("--sampler", "tree", "--tree-sidecar", "x", "--gold"))
+    assert C.check_sampler_args(_ns("--sampler", "tree", "--tree-sidecar", "x",
+                                    "--tree-policy", "preorder")) is True
+
+
+def test_tree_sampler_entry_takes_n_cons_from_the_vocabulary():
+    from scmd.data.tree import synth
+    from scmd.data.view.assemble2 import IdLayout
+    from scmd.eval import v5e_cli as C
+    lay = IdLayout(vocab_size=10, n_core=2, k_max=4, H=4)
+    voc = synth.VOCAB
+    # synth's vocabulary has no grammar; give every slot a leaf so `min_sizes` needs no `expand`
+    voc = type(voc)(kinds=voc.kinds, slot_keys=voc.slot_keys + ("<root>#",),
+                    allowed_cons=(frozenset(),) * 5, allowed_leaf=voc.allowed_leaf[:3] + (
+                        frozenset({1}), frozenset({1, 2})))
+    args = _ns("--sampler", "tree", "--tree-sidecar", "side", "--tree-policy", "sequential",
+               "--tree-max-steps", "7")
+    model = SimpleNamespace(cfg=SimpleNamespace(tree_ln=64))
+    smp, entry = C.tree_sampler(args, SimpleNamespace(layout=lay), model, voc,
+                                SimpleNamespace(temperature=0.7), SimpleNamespace(self_id=8))
+    assert smp.layout.n_cons == voc.n_cons and smp.ln == 64 and smp.max_steps == 7
+    assert entry == {"class": "TreeSampler", "policy": "sequential", "temperature": 0.7, "ln": 64,
+                     "max_steps": 7, "sidecar": "side", "n_cons": voc.n_cons, "n_slots": voc.n_slots}
+
+
+# ── D25 ─────────────────────────────────────────────────────────────────────────────────────────
+def test_tree_shapes_reads_the_checkpoint_s_own_tables():
+    from scmd.eval.smoke import tree_shapes
+    t = {"model/encoder.emb.weight": torch.zeros(3, 2)}
+    assert tree_shapes(t) == {}
+    t["model/tree_cons.weight"] = torch.zeros(587, 2)
+    assert tree_shapes(t) == {"n_cons": 587}
+    assert tree_shapes(t, SimpleNamespace(n_slots=4674)) == {"n_cons": 587, "n_slots": 4674}
+    t["model/tree_slot.weight"] = torch.zeros(4675, 2)
+    assert tree_shapes(t, SimpleNamespace(n_slots=9)) == {"n_cons": 587, "n_slots": 4674}

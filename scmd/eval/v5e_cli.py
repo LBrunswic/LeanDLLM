@@ -120,11 +120,14 @@ def _device(args: argparse.Namespace) -> str:
     return dev
 
 
-def _checkpoint(cfg: Any, args: argparse.Namespace, spec: Any, device: str) -> tuple[Any, Any, Any, dict]:
+def _checkpoint(cfg: Any, args: argparse.Namespace, spec: Any, device: str,
+                tree_vocab: Any = None) -> tuple[Any, Any, Any, dict]:
     from scmd.eval.smoke import load_eval_model
 
     model, ema, meta = load_eval_model(cfg, args.run, model_tier=spec.model_tier,
-                                       step=(int(args.step) or None), device=device)
+                                       step=(int(args.step) or None), device=device,
+                                       **({"tree_vocab": tree_vocab} if tree_vocab is not None
+                                          else {}))
     cr = meta.config_resolved
     spe = int((cr.get("derived") or {}).get("steps_per_epoch") or 0)
     rec = {"run": args.run, "step": int(meta.step), "steps_per_epoch": spe,
@@ -155,6 +158,65 @@ def cmd_v5e_population(args: argparse.Namespace) -> int:
 
 
 # ══ v5e-draw ═════════════════════════════════════════════════════════════════════════════════════
+#: `--sampler`: the flat `ConfidenceSampler` (every [S43f] draw) or code-tree training's `TreeSampler`.
+SAMPLERS = ("confidence", "tree")
+#: the flat-only knobs and their off values: under `--sampler tree` a non-default one is refused,
+#: because `TreeSampler` has no such knob and an ignored flag would mislabel the job.
+_FLAT_KNOBS = (("syntax", "off"), ("max_take_per_step", 0), ("seq_prefix_frac", 0.0),
+               ("seq_prefix_order", "confidence"), ("schedule_domain", "block"), ("compact", False),
+               ("shared_memory", False), ("early_exit", False))
+
+
+def check_sampler_args(args: argparse.Namespace) -> bool:
+    """`True` for a tree job. Refuses a tree flag on a flat job, a flat knob on a tree job, a tree job
+    without its sidecar, and the text controls (`--gold`, `--gold-corrupt`) on a tree job — the
+    tree's positive control is `tools/measure/tree_gold_control.py`, through `tree_print`."""
+    from scmd.model.tree_sample import DEFAULT_POLICY
+
+    tree = str(getattr(args, "sampler", "confidence")) == "tree"
+    tflags = {"--tree-sidecar": str(getattr(args, "tree_sidecar", "") or ""),
+              "--tree-policy": "" if getattr(args, "tree_policy", DEFAULT_POLICY) == DEFAULT_POLICY
+              else str(args.tree_policy),
+              "--tree-max-steps": int(getattr(args, "tree_max_steps", 0) or 0),
+              "--tree-ln": int(getattr(args, "tree_ln", 0) or 0)}
+    if not tree:
+        bad = [f for f, v in tflags.items() if v]
+        if bad:
+            raise SystemExit(f"{', '.join(bad)} without --sampler tree does nothing; refused")
+        return False
+    if not tflags["--tree-sidecar"]:
+        raise SystemExit("--sampler tree needs --tree-sidecar <scmd-tree/1 dir>: the vocabulary, "
+                         "grammar and legality the trees are grown with (D25)")
+    if getattr(args, "gold", False) or int(getattr(args, "gold_corrupt", 0) or 0):
+        raise SystemExit("--gold / --gold-corrupt are the flat TEXT controls; a tree job's positive "
+                         "control is tools/measure/tree_gold_control.py")
+    bad = [k for k, off in _FLAT_KNOBS if getattr(args, k, off) != off]
+    if bad:
+        raise SystemExit(f"flat-sampler knob(s) {bad} with --sampler tree: TreeSampler has none of "
+                         "them; refused rather than ignored")
+    return True
+
+
+def tree_sampler(args: argparse.Namespace, src: Any, model: Any, vocab: Any,
+                 dcfg: Any, tok: Any) -> tuple[Any, dict[str, Any]]:
+    """`(TreeSampler, its manifest entry)` for a tree job. The layout is the source's (`IdLayout`)
+    with the sidecar vocabulary's `n_cons` (D25); `ln` defaults to the model's `tree_ln`."""
+    from scmd.data.tree.types import TreeLayout
+    from scmd.model.tree_sample import TreeSampler
+
+    lay = src.layout
+    tl = TreeLayout(vocab_size=int(lay.vocab_size), n_core=int(lay.n_core), k_max=int(lay.k_max),
+                    H=int(lay.H), n_cons=int(vocab.n_cons))
+    ln = int(args.tree_ln or 0) or int(model.cfg.tree_ln)
+    smp = TreeSampler(vocab, tl, policy=str(args.tree_policy), temperature=float(dcfg.temperature),
+                      max_steps=int(args.tree_max_steps or 0) or None, ln=ln,
+                      self_id=int(tok.self_id))
+    entry = {"class": "TreeSampler", "policy": smp.policy, "temperature": smp.temperature,
+             "ln": smp.ln, "max_steps": smp.max_steps, "sidecar": str(args.tree_sidecar),
+             "n_cons": int(vocab.n_cons), "n_slots": int(vocab.n_slots)}
+    return smp, entry
+
+
 def cmd_v5e_draw(args: argparse.Namespace) -> int:
     import torch
 
@@ -163,6 +225,7 @@ def cmd_v5e_draw(args: argparse.Namespace) -> int:
 
     if args.threads:
         torch.set_num_threads(int(args.threads))
+    is_tree = check_sampler_args(args)
     device = _device(args)
     cfg, spec, src = _source(args)
     keys, pinfo = _keys(args, src)
@@ -223,10 +286,29 @@ def cmd_v5e_draw(args: argparse.Namespace) -> int:
         (out / "manifest.json").write_text(json.dumps(man, indent=1, sort_keys=True) + "\n", "utf-8")
         _log(f"{kind.upper()}: {len(targets)} targets ({n_excluded} excluded, no pointer to move) -> {f}")
         return 0
-    model, ema, meta, ck = _checkpoint(cfg, args, spec, device)
+    shard = None
+    if is_tree:
+        from scmd.data.tree.shard import TreeShard
+        # The load guard (view §1.6): the sidecar must be the one built on THIS view, its splits
+        # and — for a campaign population — this population.
+        shard = TreeShard(args.tree_sidecar, view=src.shard,
+                          population_sha=None if pinfo.get("development") else pinfo["population_sha"])
+    model, ema, meta, ck = _checkpoint(cfg, args, spec, device,
+                                       tree_vocab=shard.vocab if shard is not None else None)
     if ck["corpus_id"] and ck["corpus_id"] != vman["view_id"]:
         raise SystemExit(f"run {args.run} trained on {str(ck['corpus_id'])[:16]}; this view is "
                          f"{vman['view_id'][:16]}")
+    if is_tree:
+        sampler, entry = tree_sampler(args, src, model, shard.vocab, dcfg, tok)
+        entry["vocab_sha"] = shard.manifest["vocab_sha"]
+        man = D.run_draws(model, ema, src, targets, dcfg, sampler=sampler, tok=tok,
+                          name_parts=layer.parts, device=device, out=out,
+                          manifest={**common, "checkpoint": ck, "ema": True, "sampler": entry},
+                          progress=_log if args.verbose else None, bare_of=bare_of)
+        _log(f"{man['n_candidates']} TREE candidates ({man['n_targets']} targets x {dcfg.n}, "
+             f"{entry['policy']}), {man['decode_errors']} unfinished, {man['wall_s']} s "
+             f"({man['s_per_candidate']} s each) on {man['draw_identity']} -> {out}")
+        return 0
     # X-064 M0: the schedule knobs. Each defaults to SamplerConfig's own default, and a knob is
     # recorded in the manifest only when it differs, so a default job's manifest is the shape every
     # [S43f] manifest has and its draws are bitwise the campaign's.
@@ -363,6 +445,7 @@ def cmd_v5e_ptr(args: argparse.Namespace) -> int:
 
     if args.threads:
         torch.set_num_threads(int(args.threads))
+    is_tree = check_sampler_args(args)
     device = _device(args)
     cfg, spec, src = _source(args)
     keys, pinfo = _keys(args, src)
@@ -539,6 +622,20 @@ def register(sub: Any) -> None:
     p.add_argument("--gold", action="store_true", help="the positive control: each target's gold proof")
     p.add_argument("--gold-corrupt", type=int, default=0,
                    help="the negative control: K near misses per target (gold pointers moved)")
+    from scmd.model.tree_sample import DEFAULT_POLICY, POLICIES
+    p.add_argument("--sampler", choices=SAMPLERS, default="confidence",
+                   help="code-tree training: 'tree' grows proof trees (scmd.model.tree_sample) and "
+                        "records them undecoded; 'confidence' is every [S43f] draw, bitwise")
+    p.add_argument("--tree-sidecar", default="",
+                   help="--sampler tree: the scmd-tree/1 sidecar built on this view (its TreeVocab, "
+                        "grammar and legality)")
+    p.add_argument("--tree-policy", choices=POLICIES, default=DEFAULT_POLICY,
+                   help="--sampler tree: which available holes a step fills (proposal-sampler-eval §1)")
+    p.add_argument("--tree-max-steps", type=int, default=0,
+                   help="--sampler tree: the step cap (0 = the canvas cap ln); a draw reaching it is "
+                        "recorded step_cap, a failure")
+    p.add_argument("--tree-ln", type=int, default=0,
+                   help="--sampler tree: the canvas cap (0 = the model's tree_ln)")
     p.add_argument("--verbose", action="store_true")
     p.set_defaults(func=cmd_v5e_draw)
 

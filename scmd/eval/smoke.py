@@ -186,8 +186,25 @@ def tier_of_checkpoint(tensors: Any) -> str | None:
     return hits[0] if len(hits) == 1 else None
 
 
+def tree_shapes(tensors: Any, vocab: Any = None) -> dict[str, int]:
+    """D25: a code-tree checkpoint's `n_cons` / `n_slots`, read off its own `tree_cons` /
+    `tree_slot` tables (`n_slots + 1` rows), as `build` overrides. `{}` for a checkpoint with no
+    tree tables, so a flat load is untouched. A `tree_pe = "preorder"` model has no slot table; its
+    `n_slots` is then the sidecar vocabulary's when one is given (it shapes nothing in that model)."""
+    cons = tensors.get("model/tree_cons.weight") if hasattr(tensors, "get") else None
+    if cons is None:
+        return {}
+    out = {"n_cons": int(cons.shape[0])}
+    slot = tensors.get("model/tree_slot.weight")
+    if slot is not None:
+        out["n_slots"] = int(slot.shape[0]) - 1
+    elif vocab is not None:
+        out["n_slots"] = int(vocab.n_slots)
+    return out
+
+
 def load_eval_model(cfg: Any, run_id: str, *, model_tier: str, device: str = "cuda",
-                    step: int | None = None) -> Any:
+                    step: int | None = None, tree_vocab: Any = None) -> Any:
     """`(model, ema, meta)` from a run's checkpoint, ready to sample under EMA weights.
 
     §8.1 evaluates the EMA weights, so the caller must sample inside `ema.average_parameters(model)`
@@ -235,7 +252,13 @@ def load_eval_model(cfg: Any, run_id: str, *, model_tier: str, device: str = "cu
               f"are {seen!r} — using the checkpoint. A config cannot know the shape of a run whose "
               f"tier was overridden per-arm (GAP-RUNS-021).", file=sys.stderr)
         model_tier = seen
-    model = build_model(model_tier, causal=(arm == "ar")).to(device)
+    # D25: a tree tier's constructor and slot tables are the SIDECAR's size, not the registry's
+    # placeholder, so the shape is rebuilt from the checkpoint's own tables and, when the caller
+    # names the vocabulary it will sample with, checked against it before any weight is read.
+    model = build_model(model_tier, causal=(arm == "ar"),
+                        **tree_shapes(loaded.tensors, tree_vocab)).to(device)
+    if tree_vocab is not None:
+        model.cfg.require_tree_vocab(n_cons=tree_vocab.n_cons, n_slots=tree_vocab.n_slots)
     ema = Ema(model, decay=float(loaded.meta.ema_decay))
     ckpt_mod.restore(loaded, model=model, ema=ema, optimizer=None, rng=False)
     model.eval()
@@ -611,4 +634,4 @@ def candidate_rows(result: Any, specs: Sequence[Any], assembled: Sequence[Any], 
 
 
 __all__ = ["CHUNK", "FAILURE_ROWS", "STRATA", "candidate_rows", "contexts_for", "load_eval_model",
-           "pass1_payload", "probe_targets", "structural_row"]
+           "pass1_payload", "probe_targets", "structural_row", "tree_shapes"]

@@ -14,7 +14,10 @@ and `⟨self⟩` become NAMES here and only here — the model never sees one (d
 
 WHAT IS RECORDED PER DRAW: the target key, its view row and constant, the draw index, the decoded
 text and its sha, or the decode error (a candidate that does not decode is a FAILURE in scoring and
-is never sent to Lean), and the emitted counts (real positions, pointers, core tokens). Per JOB
+is never sent to Lean), and the emitted counts (real positions, pointers, core tokens). A TREE draw
+(`scmd.model.tree_sample.TreeSampler`, code-tree training) records its tree and status instead of a
+text (`tree_record`): the flat branch is untouched, and a flat sampler's records are bitwise what
+they were (`tests/unit/test_eval_v5e_draw_tree.py` pins them). Per JOB
 (`manifest.json`): the checkpoint (run, step, epochs completed), EMA, the arm, the model tier, the
 view (view_id, database_id), the population sha, the sampler, the seeds, the host and the card
 (GAP-M7-008: every [S43f] draw must come from ONE host and card, and this is where that is read).
@@ -257,8 +260,17 @@ def draw_target(model: Any, src: Any, key: str, row: int, cfg: DrawConfig, *, sa
     while j < cfg.n:
         b = min(cfg.batch, cfg.n - j)
         batch = _batch_on(src, a, b, device)
+        # Code-tree training: a `TreeSampler` draws row i from (target seed, draw index j + i) —
+        # its counter-based RNG (D19) — so the draw index rides along. The flat call is untouched.
+        call = ({**extra, "draw_index": list(range(j, j + b))} if getattr(sampler, "is_tree", False)
+                else extra)
         with torch.no_grad():
-            res = sampler.sample(model, batch, generator=gen, **extra)
+            res = sampler.sample(model, batch, generator=gen, **call)
+        if getattr(res, "trees", None) is not None:
+            for tr in res.trees:
+                recs.append(tree_record(tr, key=key, row=row, c=a.const_id, draw=j, layout=lay))
+                j += 1
+            continue
         for ids in res.y.tolist():
             real = [x for x in split_at_eos(ids) if x != PAD_ID]
             rec = {"target": key, "row": int(row), "c": int(a.const_id), "draw": j,
@@ -274,6 +286,30 @@ def draw_target(model: Any, src: Any, key: str, row: int, cfg: DrawConfig, *, sa
             recs.append(rec)
             j += 1
     return recs
+
+
+def tree_record(tr: Mapping[str, Any], *, key: str, row: int, c: int, draw: int,
+                layout: Any) -> dict[str, Any]:
+    """One TREE draw's record (`scmd.model.tree_sample.TreeSampled.trees[i]`;
+    proposal-sampler-eval §1 "Plug-in"). Nothing is decoded here: a tree becomes Lean text through
+    the renderer and `tree_print` (D20), a later pass, so `text` and `proof_sha` are null and the
+    tree itself, with its sha, is the candidate. `n_real` is the node count; `n_ptr` / `n_core` count
+    the leaves on a pointer / core row, as the flat record counts positions. A draw that did not
+    finish (`step_cap`, or a bug status) carries its status as `decode_error` — a FAILURE in scoring,
+    exactly as an undecodable flat draw is. `tree_steps` is the decoder calls the draw took."""
+    from scmd.model.tree_sample import tree_sha
+
+    t = tr["tree"]
+    leaves = [x for x, kd in zip(t["leaf_val"], t["leaf_kind"]) if kd]
+    status = str(tr["status"])
+    return {"target": key, "row": int(row), "c": int(c), "draw": int(draw),
+            "n_real": int(tr["n_nodes"]),
+            "n_ptr": sum(1 for x in leaves if x >= layout.v_out),
+            "n_core": sum(1 for x in leaves if layout.vocab_size <= x < layout.v_out),
+            "tree_status": status, "tree_sha": tree_sha(t),
+            "tree": {k: [int(x) for x in v] for k, v in t.items()},
+            "tree_steps": int(tr["n_steps"]), "text": None, "proof_sha": None,
+            "decode_error": None if status == "ok" else status}
 
 
 def gold_text(src: Any, row: int, cfg: DrawConfig, *, tok: Any,
@@ -423,4 +459,5 @@ def pointer_emission(model: Any, ema: Any, src: Any, rows: Sequence[int], *, see
 
 __all__ = ["view_grammar", "DRAW_STEPS", "DRAW_TEMPERATURE", "DrawConfig", "DrawError", "FORMAT", "LOAD_EPOCH",
            "LOAD_SEED", "device_identity", "draw_identity", "draw_target", "gold_text",
-           "pointer_emission", "proof_sha", "read_draws", "rows_for", "run_draws", "target_seed"]
+           "pointer_emission", "proof_sha", "read_draws", "rows_for", "run_draws", "target_seed",
+           "tree_record"]
