@@ -443,7 +443,11 @@ class _FakeAssembled:
 
 
 class _FakeViewAsm:
-    """Stands in for `V5eAssembler`: `.s` and an `assemble` that injects pointers `1000 + h`."""
+    """Stands in for `V5eAssembler`: `.s`, `.overflow_id` and an `assemble` that injects pointers
+    `1000 + h`."""
+
+    #: `⟨c⟩` — what the real assembler writes at a proof hole it cannot resolve
+    overflow_id = 999_999
 
     def __init__(self, view):
         self.s = view
@@ -487,23 +491,39 @@ def test_tree_assembler_refuses_another_shard(sidecar):
 
 
 class _HoleyViewAsm(_FakeViewAsm):
-    """`V5eAssembler(strict=False)` leaving every hole unfilled (`HOLE_ID`)."""
+    """`V5eAssembler(strict=False)` on a load whose proof constants are in no slot: every hole is
+    written `overflow_id` (`⟨c⟩`, counted `write_set_missing`) — what the real assembler does
+    (assemble2.py `assemble`), NOT `HOLE_ID`, which it never leaves in a proof."""
+
+    def assemble(self, i, *, seed=0, epoch=0, draw=None, plan=None):
+        self.last = _FakeAssembled([self.overflow_id if x == -1 else x
+                                    for x in self.s.ex("proof", i).tolist()])
+        return self.last
+
+
+class _UnfilledViewAsm(_FakeViewAsm):
+    """A broken assembler that leaves a hole as `HOLE_ID` — refused too."""
 
     def assemble(self, i, *, seed=0, epoch=0, draw=None, plan=None):
         self.last = _FakeAssembled(self.s.ex("proof", i).tolist())
         return self.last
 
 
-def test_tree_assembler_refuses_or_counts_an_unfilled_hole(sidecar, doc):
+def test_tree_assembler_refuses_or_counts_an_unresolved_hole(sidecar, doc):
+    """The stage-2 fix: the guard reads the `⟨c⟩` the view writes (`write_set_missing`,
+    `gold_removed_in_proof`). Stage 1 compared against `HOLE_ID` only, which a real load never
+    contains, so the guard could not fire."""
     out, view = sidecar
     ts = TreeShard(out, view=view)
     j = next(j for j in range(len(doc["rows"])) if LEAF_CONST in ts.example(j).leaf_kind)
-    with pytest.raises(ValueError, match="unfilled"):
+    with pytest.raises(ValueError, match="unresolved"):
         TreeAssembler(_HoleyViewAsm(view), ts).assemble(j)
+    with pytest.raises(ValueError, match="unfilled"):
+        TreeAssembler(_UnfilledViewAsm(view), ts).assemble(j)
     ta = TreeAssembler(_HoleyViewAsm(view), ts, strict=False)
     _, ex, ids = ta.assemble(j)
     n = sum(k == LEAF_CONST for k in ex.leaf_kind)
-    assert ta.unresolved == n > 0 and sum(x == -1 for x in ids) >= n
+    assert ta.unresolved == n > 0 and sum(x == _FakeViewAsm.overflow_id for x in ids) == n
 
 
 # ── legality is sound for a sampler: every legal pair expands, every child it opens has an option ──
