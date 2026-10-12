@@ -246,7 +246,17 @@ def _sdpa_mask(key_padding_mask: Tensor | None, *, causal: bool, q_len: int, k_l
     if causal:
         tri = torch.ones(q_len, k_len, dtype=torch.bool, device=device).tril(
             diagonal=k_len - q_len)
-        m = tri[None, None] if m is None else (m & tri[None, None])
+        if m is None:
+            m = tri[None, None]
+        else:
+            m = m & tri[None, None]
+            # CAUSAL + PADDING is reached only by the tree decoder's AR control (`ScmdConfig.tree`
+            # with `causal`; every shipped path passes one or the other, never both). There a query
+            # whose every EARLIER key is padding — a pad row stored before the real ones — would be
+            # fully masked, its softmax `0/0`, and the `NaN` would reach real rows through its value
+            # (`0 * NaN = NaN`). Such a row is made permissive, the dead-row rule above restated
+            # per query: its output is meaningless but finite, and it is never scored.
+            m = m | ~m.any(dim=-1, keepdim=True)
     return m, alive
 
 
@@ -321,7 +331,8 @@ class MultiHeadAttention(nn.Module):
         self.o = nn.Linear(d, d, bias=False)
 
     def forward(self, x: Tensor, *, mem: Tensor | None = None,
-                key_padding_mask: Tensor | None, block_mask: Any | None = None) -> Tensor:
+                key_padding_mask: Tensor | None, block_mask: Any | None = None,
+                attn_bias: Tensor | None = None) -> Tensor:
         """`x` is `(B, T, C)`; `key_padding_mask` is `(B, S)` bool, `True == real key`.
 
         `key_padding_mask` has NO DEFAULT. That is GAP-M3-001's fix at the level where the defect
@@ -335,6 +346,13 @@ class MultiHeadAttention(nn.Module):
         required with it: the block mask decides which scores the kernel computes, the padding mask
         decides which rows are dead, and only the second can be answered without reading the mask
         back off the kernel. Cross-attention only — the encoder's is measured at 0.964x, i.e. a loss.
+
+        `attn_bias` (`(B, h, T, S)` float, SELF-attention only) is the tree decoder's ancestor-
+        relation bias (`ScmdConfig.anc_bias`). `None` — every shipped path — takes exactly the code
+        it always did. With it, the boolean mask (padding, causality) is folded into the bias as
+        `-inf`, which is what SDPA's float `attn_mask` means, and the dead-row zeroing is unchanged.
+        A float mask leaves the flash kernel; `doc/tree-train/proposal-graph.md` §1 prices that as
+        the arm's own cost (X-070b's ms/step check), so it is never on by default.
         """
         if self.cross and mem is None:
             raise ValueError("cross-attention needs `mem`")
@@ -346,6 +364,9 @@ class MultiHeadAttention(nn.Module):
                 "no block-diagonal to skip (references/gpu/notes/attention.md §1). Refusing rather "
                 "than accepting: a fast kernel on the wrong call site reads as a speedup in a diff."
             )
+        if attn_bias is not None and (self.cross or block_mask is not None):
+            raise ValueError("attn_bias is the tree decoder's SELF-attention relation bias; the "
+                             "cross-attention reads an unordered memory and has no relation to bias")
         src = mem if self.cross else x
         b, t, c = x.shape
         s = src.shape[1]
@@ -360,7 +381,12 @@ class MultiHeadAttention(nn.Module):
         k, v = self.kv(src).split(c, dim=2)
         k = k.view(b, s, self.h, c // self.h).transpose(1, 2)
         v = v.view(b, s, self.h, c // self.h).transpose(1, 2)
-        if block_mask is None:
+        if attn_bias is not None:
+            bias = attn_bias.to(q.dtype)
+            if m is not None:
+                bias = bias.masked_fill(~m, float("-inf"))
+            y = F.scaled_dot_product_attention(q, k, v, attn_mask=bias)
+        elif block_mask is None:
             y = F.scaled_dot_product_attention(q, k, v, attn_mask=m)
         else:
             _, flex_attention = flex_attention_ops()
@@ -440,12 +466,21 @@ class DecoderLayer(nn.Module):
         self.drop = nn.Dropout(dropout)
 
     def forward(self, x: Tensor, *, mem: Tensor, mem_mask: Tensor,
-                mem_block_mask: Any | None = None) -> Tensor:
-        # No key-padding mask on the SELF-attention, deliberately: every one of the `Ly` proof
-        # positions is a position the model must produce a token for, and `<pad>` past the proof's
-        # end is one of the tokens it must produce (§6; R10 is about not letting the sampler finalise
-        # those early, which is `scmd.model.sample`'s problem, not this layer's).
-        x = x + self.drop(self.self_att(self.n1(x), key_padding_mask=None))
+                mem_block_mask: Any | None = None, self_mask: Tensor | None = None,
+                self_bias: Tensor | None = None) -> Tensor:
+        # No key-padding mask on the FLAT path's self-attention, deliberately: every one of the `Ly`
+        # proof positions is a position the model must produce a token for, and `<pad>` past the
+        # proof's end is one of the tokens it must produce (§6; R10 is about not letting the sampler
+        # finalise those early, which is `scmd.model.sample`'s problem, not this layer's).
+        #
+        # THE TREE CANVAS IS THE OTHER CASE, and only it passes `self_mask` (`Scmd.decode_tree`):
+        # canvas rows past the tree are not tokens to predict, they are absent, so they are hidden
+        # as keys. The flat path keeps passing `None` and NOT an all-True mask — a boolean mask
+        # changes SDPA's backend, and every bitwise fixture would move for a mask that hides
+        # nothing (`doc/tree-train/proposal-graph.md` §1). `self_bias` is the tree's optional
+        # ancestor-relation bias, `None` everywhere else.
+        x = x + self.drop(self.self_att(self.n1(x), key_padding_mask=self_mask,
+                                        attn_bias=self_bias))
         # GAP-M3-001 lives HERE as much as in the pooling: without `mem_mask` the decoder cross-
         # attends to `K_MAX - K` slots of pure padding, so `K ~ U{8, 16, 32, 64}` is not a curriculum
         # over BASE sizes but a curriculum over how much padding to ignore.

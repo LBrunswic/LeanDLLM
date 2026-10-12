@@ -99,6 +99,28 @@ turned on afterwards. That is correct rather than merely convenient: the two pat
 than `[S9]`'s own `perm_rel_err_fp32_max = 1e-5`, and a calibration that depended on which kernel
 was compiled would make `test_two_constructions_of_the_same_config_are_bitwise_identical` a
 statement about Inductor.
+
+THE TREE DECODER (`ScmdConfig.tree`; `doc/tree-train/workload-2026-10-12.md` D9, D15-D18)
+─────────────────────────────────────────────────────────────────────────────────────────
+Code-tree training reads the proof as a node CANVAS (`scmd.data.tree.types`'s `TREE_BATCH_KEYS`)
+instead of a token block, through `Scmd.decode_tree`. It is a minimal delta on this model, and it is
+inert in the strong sense: with `tree = False` (the default) no tree module exists, no RNG is drawn
+for one, and `tests/unit/test_model_tree_inert.py` pins `micro_v5e`/`pilot_v5e` against a golden
+taken before any of it existed. With it on:
+
+  * `tree_cons` is ONE table, the constructor input row and its tied output row (D16);
+    `[V_out + K, V_out + K + n_cons)` are its logits. The structural PE (D17, `tree_pe = "struct"`)
+    is `tree_depth` + `tree_child` + the parent's constructor row read through `tree_cons` (0
+    parameters) + `tree_slot` + `tree_path`; the comparator `"preorder"` is `pos_dec` at the node's
+    pre-order index, clamped at `ly - 1` (D9). `anc_bias` adds a zero-initialised per-layer,
+    per-head bias over ancestor-relation buckets.
+  * **Every shared parameter is the flat model's, bit for bit, at the same `init_seed`** (D15).
+    The tree modules are BUILT after `_init_parameters` and its R9 solve have run, so the sorted-
+    name draw and the calibration batch never see them, and they are drawn from their own
+    generator, `derive(init_seed, "tree")`. `pos_dec` is always built (D9): it sorts between `nf.*`
+    and `ptr.*`, so dropping it would shift every pointer draw. R9 is solved on the flat path as
+    before; D18 states R9 for the tree as a report-only figure at legal global-leaf positions,
+    which is the objective's measurement and not a construction-time solve.
 """
 
 from __future__ import annotations
@@ -123,6 +145,7 @@ from scmd.model.heads import (
     pointer_mass,
     r9_calibrate,
     split_ptr_in_ids,
+    tree_output,
 )
 from scmd.model.layers import DecoderLayer, cross_attention_block_mask, flex_attention_ops
 from scmd.model.premise_graph import R9_CAL_EDGE_DENSITY, SigBag, resolve as resolve_encoder
@@ -142,6 +165,34 @@ _MIN_ROLES: Final[int] = ROLE_FIRST_KIND + 1
 #: bracketed) — review §12. Changing it would re-seed every v5e init for no change in the bands.
 _CAL_INDEX_SHARE: Final[float] = 0.25
 _CAL_OVERFLOW_SHARE: Final[float] = 0.005
+
+
+#: ══ the tree decoder's constants (workload D2, D8, D17) ═════════════════════════════════════
+#: `MAX_DEPTH`, `MAX_CHILD` and `PATH_LEN` are `scmd.data.tree.types`' — the batch is clamped to
+#: them — restated as literals because M3 does not import M2 (the `SIG_ATOMS_MAX` rule above);
+#: `tests/unit/test_model_tree.py` pins the two copies equal.
+TREE_MAX_DEPTH: Final[int] = 64
+TREE_MAX_CHILD: Final[int] = 80
+TREE_PATH_LEN: Final[int] = 16
+#: The path code's per-level alphabet: child index 0…6 each its own code and 7+ one overflow code
+#: (a path entry of 0 is "no ancestor at this level" and contributes nothing). A DESIGN CHOICE, not
+#: a measurement: `tree_child` already carries the node's own index exactly up to 79, and the path
+#: is the coarse shape of the route from the root (`shiv2019treepe`'s stacked branch choices,
+#: proposal-arch §1's `8·16 -> d` budget). Stored as a `(PATH_LEN, CODES, d)` table and summed over
+#: levels, which IS a bias-free `Linear` over the 16 stacked one-hots, without materialising them —
+#: and without a `16·8 = 128`-wide axis, which would equal the v5e `k_max` and trip fix 5.
+TREE_PATH_CODES: Final[int] = 8
+#: The two decoder PEs of D17: the structural one, and the pre-order comparator.
+TREE_PE: Final[tuple[str, ...]] = ("struct", "preorder")
+#: `anc_bias`'s relation buckets, computable from the batch's `parent_pos` and `child`:
+#: 0 other · 1 self · 2..9 ancestor at distance 1..8 (2 = parent) · 10 ancestor > 8 ·
+#: 11..18 descendant at distance 1..8 (11 = child) · 19 descendant > 8 · 20 earlier sibling ·
+#: 21 later sibling. proposal-graph §1 lists a 24th, the tactic-chain predecessor, which needs
+#: `TreeExample.after` — not in `TREE_BATCH_KEYS`, so not here (reported, not invented).
+TREE_N_REL: Final[int] = 22
+#: The batch keys `decode_tree` reads (`TREE_BATCH_KEYS` minus the objective's `target_id`/`weight`).
+TREE_INPUT_KEYS: Final[tuple[str, ...]] = ("canvas", "canvas_mask", "depth", "child", "parent_cons",
+                                           "slot", "path", "parent_pos")
 
 
 @dataclass(frozen=True)
@@ -313,6 +364,27 @@ class ScmdConfig:
     #: softmax read it unchanged (`log_softmax` of a log-prob vector is itself). R9 calibrates the
     #: gate's bias to the exchangeable mass instead of solving `balance`.
     ptr_gate: bool = False
+    # ── code-tree training (`doc/tree-train/workload-2026-10-12.md` D9, D15-D18) ────────────────
+    #: All OFF by default, and at the defaults every model is built again bit for bit — no module,
+    #: no draw, no RNG advance (`tests/unit/test_model_tree_inert.py`, a golden taken before them).
+    #: `tree`: the decoder can run over a node canvas (`Scmd.decode_tree`). Needs the v5e id layout
+    #: (`index_pool > 0`), because the constructor input ids sit after `<c>` (`TreeLayout.cons_base`).
+    tree: bool = False
+    #: Constructor rows (D2: 586 = 500 kinds + `null/k` buckets + `⟨other/L⟩` + `⟨dotted/k⟩` +
+    #: `⟨num/k⟩`). One tied table, input row = output row (D16). Refused without `tree`.
+    n_cons: int = 0
+    #: Slot ids in the batch's `slot` key (`TreeVocab.n_slots`); `tree_slot` has `n_slots + 1` rows,
+    #: row 0 for a position with no slot (pad). Set from the sidecar's vocabulary — see `TREE_TIERS`.
+    n_slots: int = 0
+    #: The node-canvas cap; 0 means `ly`. D8 rules 1,024 (0 rows over, p99 387).
+    ln: int = 0
+    #: D17: `"struct"` (depth, child, parent kind, slot, path code) or `"preorder"` (`pos_dec` at the
+    #: pre-order index, clamped at `ly - 1` — D9: 651 rows have a node at index >= 512). Read only
+    #: under `tree`; another value without it is refused.
+    tree_pe: str = "struct"
+    #: A per-layer, per-head bias over `TREE_N_REL` ancestor relations on the decoder's
+    #: SELF-attention, zero-initialised (so the model at init is the no-bias model's function).
+    anc_bias: bool = False
 
     def __post_init__(self) -> None:
         if self.d % self.h:
@@ -399,6 +471,50 @@ class ScmdConfig:
             raise ValueError(
                 f"n_roles == k_max ({self.k_max}) would give the role table a K-sized axis and "
                 "`k_axis_offenders` would rightly flag it — SMALL's d=48 lesson, same rule")
+        # ── the tree decoder: the same three rules once more ─────────────────────────────────────
+        for f in ("n_cons", "n_slots", "ln"):
+            if getattr(self, f) < 0:
+                raise ValueError(f"{f} must be >= 0, got {getattr(self, f)}")
+        if self.tree_pe not in TREE_PE:
+            raise ValueError(f"tree_pe {self.tree_pe!r} must be one of {TREE_PE}")
+        if not self.tree:
+            idle = [f"{f}={getattr(self, f)!r}" for f, off in
+                    (("n_cons", 0), ("n_slots", 0), ("ln", 0), ("anc_bias", False),
+                     ("tree_pe", "struct")) if getattr(self, f) != off]
+            if idle:
+                raise ValueError(
+                    f"{', '.join(idle)} without tree=True is a knob that does nothing; a mislabeled "
+                    "arm is worse than a refused one (the mp_rounds rule)")
+        else:
+            if self.n_cons < 1 or self.n_slots < 1:
+                raise ValueError(
+                    f"tree=True needs n_cons >= 1 and n_slots >= 1 (got {self.n_cons}, "
+                    f"{self.n_slots}): both come from the sidecar's TreeVocab, and there is no "
+                    "default to take")
+            if not self.index_pool:
+                raise ValueError(
+                    "tree=True needs the v5e id layout (index_pool > 0): constructor input ids sit "
+                    "at cons_base = <c> + 1 (scmd.data.tree.types.TreeLayout), and a global leaf is "
+                    "resolved per load by the v5e assembler")
+            if self.ptr_gate:
+                raise ValueError(
+                    "tree with ptr_gate: the gated head returns LOG-PROBS over [V_out + K], and a raw "
+                    "constructor block concatenated to them is not one distribution. The tree's "
+                    "output is raw logits; a gated tree head is a second design")
+            axes = {"tree_depth rows (MAX_DEPTH)": TREE_MAX_DEPTH,
+                    "tree_child rows (MAX_CHILD)": TREE_MAX_CHILD,
+                    "tree_cons rows (n_cons)": self.n_cons,
+                    "tree_slot rows (n_slots + 1)": self.n_slots + 1,
+                    "tree_path levels (PATH_LEN)": TREE_PATH_LEN,
+                    "tree_path codes": TREE_PATH_CODES}
+            if self.anc_bias:
+                axes.update({"tree_anc relations": TREE_N_REL, "tree_anc layers": self.n_dec,
+                             "tree_anc heads": self.h})
+            hit = [n for n, v in axes.items() if v == self.k_max]
+            if hit:
+                raise ValueError(
+                    f"{hit} == k_max ({self.k_max}) would give a tree table a K-sized axis and "
+                    "`k_axis_offenders` would rightly flag it — SMALL's d=48 lesson, same rule")
 
     @property
     def v_out(self) -> int:
@@ -432,6 +548,30 @@ class ScmdConfig:
     def mem_len(self) -> int:
         """`Lt + K·Lp` cross-attention keys per example. 5,248 at the shipped geometry."""
         return self.lt + self.k_max * self.lp
+
+    @property
+    def tree_ln(self) -> int:
+        """The node-canvas cap: `ln`, or `ly` when `ln` is 0."""
+        return self.ln or self.ly
+
+    @property
+    def cons_base(self) -> int:
+        """The first constructor INPUT id, `<c> + 1` — `scmd.data.tree.types.TreeLayout.cons_base`
+        for this model's `(vocab_size, n_core, k_max, H)`. Meaningful only under `tree`."""
+        return self.overflow_id + 1
+
+    def require_tree_vocab(self, *, n_cons: int, n_slots: int) -> None:
+        """Refuse a tree model whose constructor or slot tables do not match the sidecar's
+        `TreeVocab` (`.n_cons`, `.n_slots`). The run wiring calls this before a step: `n_slots` in
+        the registered tree tiers is a PLACEHOLDER (`TREE_N_SLOTS_PLACEHOLDER`), and a model trained
+        against the wrong table embeds every slot id at an unrelated row with nothing raised."""
+        if not self.tree:
+            raise ValueError("require_tree_vocab on a model with tree=False")
+        if (self.n_cons, self.n_slots) != (int(n_cons), int(n_slots)):
+            raise ValueError(
+                f"the model's tree tables are n_cons={self.n_cons}, n_slots={self.n_slots}; the "
+                f"sidecar's vocabulary is n_cons={n_cons}, n_slots={n_slots}. Build the tier with "
+                "`build(tier, n_cons=vocab.n_cons, n_slots=vocab.n_slots)`")
 
     def matched_ar(self) -> ScmdConfig:
         """§9's baseline: the same model with a causal decoder. The ONLY permitted difference."""
@@ -475,6 +615,15 @@ class ScmdConfig:
         if self.ptr_gate:
             #: `PointerHead.gate`: `d -> 1` with a bias, the RV-07(c) pointer gate.
             extra += d + 1
+        if self.tree:
+            #: `tree_cons`, tied input/output (D16); the parent-kind term reads it (0 parameters).
+            extra += d * self.n_cons
+            if self.tree_pe == "struct":
+                #: `tree_depth`, `tree_child`, `tree_slot` (+1: the no-slot row), `tree_path`.
+                extra += d * (TREE_MAX_DEPTH + TREE_MAX_CHILD + self.n_slots + 1
+                              + TREE_PATH_LEN * TREE_PATH_CODES)
+            if self.anc_bias:
+                extra += self.n_dec * self.h * TREE_N_REL
         return emb + enc + dec + norms + dd + 2 * (d * key_d) + 1 + extra
 
 
@@ -731,6 +880,29 @@ MICRO_V5E_GATE: Final[ScmdConfig] = replace(MICRO_V5E, ptr_gate=True)
 SMALL_V5E: Final[ScmdConfig] = replace(PILOT_V5E, d=SMALL.d, h=SMALL.h, n_enc=SMALL.n_enc,
                                        n_dec=SMALL.n_dec)
 
+#: ══ code-tree training (`doc/tree-train/workload-2026-10-12.md`): the tree tiers ══════════════
+#:
+#: `MICRO_V5E` / `PILOT_V5E` with the tree decoder on, and nothing else moved: the same encoder, the
+#: same decoder stack, the same `ly = 512` `pos_dec` (D9), so a tree arm and its flat control share
+#: every common parameter bitwise at one `init_seed` (D15) and differ in what the decoder READS.
+#:
+#: `n_cons = 586` is D2's alphabet, counted in proposal-vocab §1.7. `ln = 1,024` is D8.
+#:
+#: **`n_slots` IS A PLACEHOLDER.** The slot table is the data builder's (`TreeVocab.slot_keys`,
+#: built with the sidecar), and the only count on record is the vocab probe's: 2,024 slots at
+#: K = 500 (proposal-vocab §1.5, "probe"), which the shipped sidecar may not reproduce. It is set
+#: from the sidecar's vocabulary at integration — `build("pilot_tree", n_slots=vocab.n_slots)` —
+#: and `ScmdConfig.require_tree_vocab` is the guard that refuses a run whose model and sidecar
+#: disagree. The tier is registered at the probe's figure so the geometry can be priced and the
+#: checkpoint key recovered (`scmd.eval.smoke.tier_key`), not so a run can take it as given.
+TREE_N_CONS: Final[int] = 586
+TREE_N_SLOTS_PLACEHOLDER: Final[int] = 2024
+TREE_LN: Final[int] = 1024
+MICRO_TREE: Final[ScmdConfig] = replace(MICRO_V5E, tree=True, n_cons=TREE_N_CONS,
+                                        n_slots=TREE_N_SLOTS_PLACEHOLDER, ln=TREE_LN)
+PILOT_TREE: Final[ScmdConfig] = replace(PILOT_V5E, tree=True, n_cons=TREE_N_CONS,
+                                        n_slots=TREE_N_SLOTS_PLACEHOLDER, ln=TREE_LN)
+
 TIERS: Final[Mapping[str, ScmdConfig]] = {"pilot": PILOT, "main": MAIN, "micro": MICRO,
                                           "small": SMALL, "perm": PERM,
                                           "micro_l5": MICRO_L5, "micro_l14": MICRO_L14,
@@ -747,7 +919,76 @@ TIERS: Final[Mapping[str, ScmdConfig]] = {"pilot": PILOT, "main": MAIN, "micro":
                                           "pilot_v5e_leancore": PILOT_V5E_LEANCORE,
                                           "pilot_v5e_top100": PILOT_V5E_TOP100,
                                           "micro_v5e": MICRO_V5E, "small_v5e": SMALL_V5E,
-                                          "micro_v5e_gate": MICRO_V5E_GATE}
+                                          "micro_v5e_gate": MICRO_V5E_GATE,
+                                          "micro_tree": MICRO_TREE, "pilot_tree": PILOT_TREE}
+
+
+def tree_structure(parent_pos: Tensor, child: Tensor, canvas_mask: Tensor, *, rank: bool = False,
+                   relations: bool = False) -> dict[str, Tensor]:
+    """The canvas's tree, read off `parent_pos` and `child` alone: pre-order ranks and relations.
+
+    `parent_pos` `(B, L)` is each position's parent's canvas position (-1 for the root), `child` its
+    index among its siblings, `canvas_mask` True at real positions. Pad positions are treated as
+    absent whatever they hold.
+
+    WHY NOTHING HERE READS THE STORAGE ORDER. `scmd.data.tree.canvas.features` writes the canvas in
+    pre-order, so `arange(L)` would be the pre-order index today; computing it from the structure
+    instead makes `decode_tree` EQUIVARIANT to how the canvas is stored under both PEs (the property
+    `test_model_tree.py` checks), so a collate that reorders, buckets or packs a canvas cannot move
+    a logit. The cost is `O(L²)` booleans and one ancestor walk of the tree's depth, paid only when
+    an arm needs it (`tree_pe = "preorder"` or `anc_bias`).
+
+    * `rank` `(B, L)`: the node's index in a pre-order walk of the canvas's (partial) tree — a hole
+      is one node. `rank(v) = Σ_{w anc-or-self of v} (1 + Σ_{s earlier sibling of w} |subtree(s)|)
+      - 1`. Sibling order is `child`, which the batch clamps at `MAX_CHILD - 1`: siblings beyond
+      index 79 tie and their ranks are then not a permutation (a contract limit, reported).
+    * `rel` `(B, L, L)`: `TREE_N_REL` buckets of key `j` relative to query `i` (see `TREE_N_REL`).
+
+    Integer sums are taken in float32 and are exact: every partial sum is at most `L²` <= 2^20.
+    """
+    b, n = parent_pos.shape
+    if child.shape != (b, n) or canvas_mask.shape != (b, n):
+        raise ValueError(f"parent_pos {tuple(parent_pos.shape)}, child {tuple(child.shape)} and "
+                         f"canvas_mask {tuple(canvas_mask.shape)} must all be (B, L)")
+    real = canvas_mask
+    neg = torch.full_like(parent_pos, -1)
+    par = torch.where(real, parent_pos, neg)
+    # dist[b, i, j] = k iff j is the k-th ancestor of i; column `n` absorbs finished walks.
+    dist = torch.zeros(b, n, n + 1, dtype=torch.int32, device=parent_pos.device)
+    cur, k = par, 0
+    while bool((cur >= 0).any()):
+        k += 1
+        if k > n:
+            raise ValueError("parent_pos contains a cycle: an ancestor walk exceeded the canvas")
+        has = cur >= 0
+        idx = torch.where(has, cur, torch.full_like(cur, n))
+        dist.scatter_(2, idx.unsqueeze(-1), torch.full_like(idx, k, dtype=torch.int32).unsqueeze(-1))
+        cur = torch.where(has, par.gather(1, cur.clamp(min=0)), neg)
+    dist = dist[..., :n]
+    eye = torch.eye(n, dtype=torch.bool, device=parent_pos.device).unsqueeze(0) & real.unsqueeze(-1)
+    pair = real.unsqueeze(-1) & real.unsqueeze(-2)
+    sib = (par.unsqueeze(-1) == par.unsqueeze(-2)) & (par.unsqueeze(-1) >= 0) & pair
+    earlier = sib & (child.unsqueeze(-2) < child.unsqueeze(-1))     # [i, j]: j is an earlier sibling
+    out: dict[str, Tensor] = {}
+    if rank:
+        anc_self = (dist > 0) | eye
+        size = anc_self.sum(dim=1).to(torch.float32)                 # |subtree(j)| on the canvas
+        before = torch.bmm(earlier.to(torch.float32), size.unsqueeze(-1)).squeeze(-1)
+        r = torch.bmm(anc_self.to(torch.float32), (before + 1.0).unsqueeze(-1)).squeeze(-1) - 1.0
+        out["rank"] = torch.where(real, r.round().to(torch.long), torch.zeros_like(parent_pos))
+    if relations:
+        later = sib & (child.unsqueeze(-2) > child.unsqueeze(-1))
+        up, down = dist.to(torch.long), dist.transpose(1, 2).to(torch.long)
+        rel = torch.zeros(b, n, n, dtype=torch.long, device=parent_pos.device)
+        rel = torch.where((up >= 1) & (up <= 8), 1 + up, rel)
+        rel = torch.where(up > 8, torch.full_like(rel, 10), rel)
+        rel = torch.where((down >= 1) & (down <= 8), 10 + down, rel)
+        rel = torch.where(down > 8, torch.full_like(rel, 19), rel)
+        rel = torch.where(earlier, torch.full_like(rel, 20), rel)
+        rel = torch.where(later, torch.full_like(rel, 21), rel)
+        rel = torch.where(eye, torch.ones_like(rel), rel)
+        out["rel"] = torch.where(pair, rel, torch.zeros_like(rel))
+    return out
 
 
 class Scmd(nn.Module):
@@ -790,6 +1031,13 @@ class Scmd(nn.Module):
         #: can actually provide the kernel before it says yes.
         self.flex_cross_attention: bool = False
         self._init_parameters()
+        if cfg.tree:
+            # AFTER `_init_parameters` and its R9 solve, deliberately (D15): built earlier, the
+            # tree tables would join the sorted-name draw — `tree_*` sorts last, so the existing
+            # draws would survive, but the calibration batch is drawn from the SAME generator next
+            # and it, and with it `ptr.balance`, would not. Built here, every shared parameter is
+            # the flat model's bit for bit (`test_model_tree.py`'s pairing test).
+            self._build_tree()
 
     # ── construction ─────────────────────────────────────────────────────────────────────────────
     def _init_parameters(self) -> None:
@@ -812,6 +1060,34 @@ class Scmd(nn.Module):
             with torch.no_grad():
                 self.sigbag.emb.weight[0].zero_()
         self.r9_calibration = self._calibrate_pointer(gen)
+
+    def _build_tree(self) -> None:
+        """The tree tables (D15-D17), built and drawn AFTER the shared init and its R9 solve.
+
+        `skip_init` constructs each table without running torch's default init, which would draw
+        from the GLOBAL generator — every value is then written from `derive(init_seed, "tree")`
+        alone, so building a tree model consumes no global RNG beyond what its flat twin does, and
+        two constructions are bitwise identical. N(0, `init_std`) on every table, the shared rule,
+        in sorted-name order; `tree_anc` is zero, so at init the biased model computes the
+        unbiased one's function.
+        """
+        from scmd.common.rng import derive
+
+        cfg, d = self.cfg, self.cfg.d
+        skip = torch.nn.utils.skip_init
+        self.tree_cons = skip(nn.Embedding, cfg.n_cons, d)
+        if cfg.tree_pe == "struct":
+            self.tree_depth = skip(nn.Embedding, TREE_MAX_DEPTH, d)
+            self.tree_child = skip(nn.Embedding, TREE_MAX_CHILD, d)
+            self.tree_slot = skip(nn.Embedding, cfg.n_slots + 1, d)
+            self.tree_path = nn.Parameter(torch.empty(TREE_PATH_LEN, TREE_PATH_CODES, d))
+        if cfg.anc_bias:
+            self.tree_anc = nn.Parameter(torch.zeros(cfg.n_dec, cfg.h, TREE_N_REL))
+        gen = torch.Generator(device="cpu").manual_seed(derive(int(cfg.init_seed), "tree"))
+        with torch.no_grad():
+            for name, p in sorted(self.named_parameters(), key=lambda kv: kv[0]):
+                if name.startswith("tree_") and name != "tree_anc":
+                    p.normal_(0.0, cfg.init_std, generator=gen)
 
     def _calibration_batch(self, gen: torch.Generator) -> dict[str, Tensor]:
         """A seeded synthetic batch at the SHIPPED `K`, `Lt` and `Lp`, over `r9_cal_examples`.
@@ -1165,6 +1441,122 @@ class Scmd(nn.Module):
             return gated_output(vocab_logits, ptr_logits, self.ptr.gate(x))
         return apply_output_constraints(vocab_logits, ptr_logits)
 
+    # ── the tree decoder (`ScmdConfig.tree`) ─────────────────────────────────────────────────────
+    def _check_tree_batch(self, tb: Mapping[str, Tensor]) -> None:
+        """Presence, dtype and shape — never a device value, so no sync and no graph break."""
+        if not self.cfg.tree:
+            raise ValueError("decode_tree on a model built with tree=False: there are no "
+                             "constructor rows to read a canvas with")
+        missing = [k for k in TREE_INPUT_KEYS if k not in tb]
+        if missing:
+            raise ValueError(f"the tree batch is missing {missing}; `collate_tree` ships every "
+                             "key in TREE_BATCH_KEYS and nothing here takes a default (GAP-M3-001)")
+        canvas, real = tb["canvas"], tb["canvas_mask"]
+        if real.dtype != torch.bool:
+            raise TypeError(f"canvas_mask must be bool (True == real position), got {real.dtype}")
+        if canvas.dim() != 2 or real.shape != canvas.shape:
+            raise ValueError(f"canvas {tuple(canvas.shape)} and canvas_mask {tuple(real.shape)} "
+                             "must both be (B, Ln)")
+        b, n = canvas.shape
+        if n > self.cfg.tree_ln:
+            raise ValueError(f"the canvas is {n} positions but the model's cap is "
+                             f"{self.cfg.tree_ln}")
+        for k in ("depth", "child", "parent_cons", "slot", "parent_pos"):
+            if tb[k].shape != canvas.shape:
+                raise ValueError(f"{k} is {tuple(tb[k].shape)}, the canvas is {tuple(canvas.shape)}")
+        if tb["path"].shape != (b, n, TREE_PATH_LEN):
+            raise ValueError(f"path is {tuple(tb['path'].shape)}, expected {(b, n, TREE_PATH_LEN)}")
+
+    def tree_decoder_input(self, enc: Encoded, tb: Mapping[str, Tensor], *,
+                           rank: Tensor | None = None) -> Tensor:
+        """What the decoder reads at each canvas position, `(B, Ln, d)`.
+
+        The INPUT id is read by range (`scmd.data.tree.types`, `canvas`): `[0, V_out)` a token or
+        core row (`<mask>` at a hole, `⟨self⟩`, `<pad>` past the tree — all `encoder.emb`, tied),
+        `[V_out, V_out + k_max)` a resolved pointer (`emb(<premise>) + pointer_input`, exactly the
+        flat path's), `[cons_base, cons_base + n_cons)` a constructor (`tree_cons`, the row its
+        logit is read against). An index id is not a canvas id and reaches `emb` out of range,
+        which raises, as in `decoder_input`.
+
+        Plus the decoder PE (D17): `"struct"` adds depth + child + the parent's constructor row +
+        slot + path code; `"preorder"` adds `pos_dec` at the node's pre-order index, clamped at
+        `ly - 1` (D9) — computed from the structure, never from where the node is stored.
+        `rank` lets `decode_tree` pass the ranks it already computed alongside the relations.
+        """
+        cfg = self.cfg
+        self._check_tree_batch(tb)
+        canvas, real = tb["canvas"], tb["canvas_mask"]
+        zero = torch.zeros_like(canvas)
+        is_cons = canvas >= cfg.cons_base
+        leaf = torch.where(is_cons, zero, canvas)
+        tok, slot, is_ptr = split_ptr_in_ids(leaf, cfg.v_out, cfg.k_max)
+        is_ptr = is_ptr & (leaf < cfg.index_base)
+        tok = torch.where(is_ptr, tok, leaf)
+        x = self.encoder.emb(tok)
+        cons = self.tree_cons(torch.where(is_cons, canvas - cfg.cons_base, zero))
+        x = torch.where(is_cons.unsqueeze(-1), cons, x)
+        if bool(is_ptr.any()):
+            x = x + is_ptr.unsqueeze(-1).to(x.dtype) * self.pointer_input(enc, slot)
+        if cfg.tree_pe == "struct":
+            # Pad positions read row 0 of every table, whatever the collate left there: they are
+            # hidden as keys and never scored, so only an index error could come from them.
+            def at(key: str) -> Tensor:
+                return torch.where(real, tb[key], zero)
+
+            pc = at("parent_cons")
+            pe = (self.tree_depth(at("depth")) + self.tree_child(at("child"))
+                  + (pc > 0).unsqueeze(-1).to(x.dtype) * self.tree_cons((pc - 1).clamp(min=0))
+                  + self.tree_slot(torch.where(real, tb["slot"] + 1, zero)))
+            code = torch.where(real.unsqueeze(-1), tb["path"], 0).clamp(max=TREE_PATH_CODES)
+            lvl = torch.arange(TREE_PATH_LEN, device=canvas.device) * TREE_PATH_CODES
+            rows = F.embedding(lvl + (code - 1).clamp(min=0),
+                               self.tree_path.reshape(-1, cfg.d))      # (B, Ln, PATH_LEN, d)
+            pe = pe + ((code > 0).unsqueeze(-1).to(x.dtype) * rows).sum(dim=-2)
+            x = x + pe
+        else:
+            if rank is None:
+                rank = tree_structure(tb["parent_pos"], tb["child"], real, rank=True)["rank"]
+            x = x + self.pos_dec(rank.clamp(max=cfg.ly - 1))
+        return x
+
+    def decode_tree(self, enc: Encoded, tb: Mapping[str, Tensor]) -> Tensor:
+        """`Encoded` + a tree batch (`TREE_INPUT_KEYS`) -> `(B, Ln, V_out + K + n_cons)` logits.
+
+        The flat path's decoder stack, run over the node canvas: the SELF-attention hides pad rows
+        through `canvas_mask` (tree mode only — `DecoderLayer.forward` says why the flat path keeps
+        `None`), optionally adds the ancestor-relation bias, and cross-attends to the encoded
+        TARGET and `BASE` exactly as `decode` does. `causal` (the TreeAr control) masks by storage
+        order, which `collate_tree` makes pre-order.
+
+        RAW logits in `[vocab | pointers | constructors]` (`heads.tree_output`): fix 3 and the absent
+        slots' `-inf` as on the flat path, and NO legality mask — that is
+        `scmd.data.tree.canvas.legal_mask`'s, applied by the objective and the sampler (D10).
+        """
+        cfg = self.cfg
+        self._check_tree_batch(tb)
+        st: dict[str, Tensor] = {}
+        if cfg.anc_bias:
+            # Once per call, shared by the PE (ranks) and every layer's bias (relations).
+            st = tree_structure(tb["parent_pos"], tb["child"], tb["canvas_mask"],
+                                rank=cfg.tree_pe == "preorder", relations=True)
+        x = self.tree_decoder_input(enc, tb, rank=st.get("rank"))
+        real = tb["canvas_mask"]
+        rel = st.get("rel")
+        bm = enc.mem_block_mask
+        if bm is not None and int(bm.shape[-2]) != x.shape[1]:
+            # As in `_decoder_hidden`: the BlockMask is keyed by query length, and a canvas is
+            # length-bucketed on its own axis. Rebuild rather than fall through to dense silently.
+            bm = cross_attention_block_mask(enc.mem_mask, q_len=x.shape[1])
+        for i, layer in enumerate(self.dec):
+            bias = (None if rel is None
+                    else F.embedding(rel, self.tree_anc[i].t()).permute(0, 3, 1, 2))
+            x = layer(x, mem=enc.mem, mem_mask=enc.mem_mask, mem_block_mask=bm, self_mask=real,
+                      self_bias=bias)
+        x = self.nf(x)
+        return tree_output(F.linear(x, self.encoder.emb.weight),
+                           self.ptr.logits(x, enc.pooled, enc.slot_mask),
+                           F.linear(x, self.tree_cons.weight))
+
     def forward(self, target: Tensor, premise: Tensor, y_noisy: Tensor, *,
                 target_mask: Tensor, premise_len: Tensor, premise_mask: Tensor,
                 y_perturb: Tensor | None = None, slot_adj: Tensor | None = None,
@@ -1243,6 +1635,11 @@ class Scmd(nn.Module):
             "flex_cross_attention": bool(self.flex_cross_attention),
             "compiled": bool(getattr(self, "_compiled_mode", "")),
             "compile_mode": str(getattr(self, "_compiled_mode", "")),
+            # Present only on a tree model, so a flat model's summary is the dict it always was.
+            **({"tree": {"n_cons": self.cfg.n_cons, "n_slots": self.cfg.n_slots,
+                         "ln": self.cfg.tree_ln, "tree_pe": self.cfg.tree_pe,
+                         "anc_bias": self.cfg.anc_bias, "cons_base": self.cfg.cons_base}}
+               if self.cfg.tree else {}),
         }
 
 
@@ -1331,6 +1728,8 @@ def compile_model(model: Scmd, *, mode: str = "default") -> Scmd:
     return model
 
 
-__all__ = ["COMPILE_MODES", "MAIN", "MICRO_DUAL", "MICRO_V5E", "PERM", "PILOT", "PILOT_DUAL",
-           "PILOT_V5E", "PILOT_V5E_LEANCORE", "PILOT_V5E_TOP100", "SMALL", "SMALL_V5E", "TIERS",
-           "V5E_N_ROLES", "Encoded", "Scmd", "ScmdConfig", "build", "compile_model"]
+__all__ = ["COMPILE_MODES", "MAIN", "MICRO_DUAL", "MICRO_TREE", "MICRO_V5E", "PERM", "PILOT",
+           "PILOT_DUAL", "PILOT_TREE", "PILOT_V5E", "PILOT_V5E_LEANCORE", "PILOT_V5E_TOP100",
+           "SMALL", "SMALL_V5E", "TIERS", "TREE_INPUT_KEYS", "TREE_N_REL", "TREE_PE",
+           "V5E_N_ROLES", "Encoded", "Scmd", "ScmdConfig", "build", "compile_model",
+           "tree_structure"]

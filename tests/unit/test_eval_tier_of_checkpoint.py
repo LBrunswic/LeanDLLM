@@ -64,6 +64,9 @@ def _weights(cfg) -> dict[str, _T]:
     # RV-07(c)'s pointer gate: the gated arm is its base plus this one tensor.
     if getattr(cfg, "ptr_gate", False):
         t["model/ptr.gate.weight"] = _T(1, cfg.d)
+    # The code-tree tiers: their v5e base plus the constructor table (`n_cons` rows).
+    if getattr(cfg, "tree", False):
+        t["model/tree_cons.weight"] = _T(cfg.n_cons, cfg.d)
     t["ema/encoder.emb.weight"] = _T(cfg.vocab_size + cfg.n_core, cfg.d)   # ignored: not `model/`
     return t
 

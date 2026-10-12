@@ -1,0 +1,517 @@
+"""The tree decoder (`ScmdConfig.tree`, `Scmd.decode_tree`): pairing, equivariance, the batch contract.
+
+`doc/tree-train/workload-2026-10-12.md` §5 gates the model row's merge on three properties, and this
+file carries the two that are about the TREE model (the third — the flat tiers unchanged with
+`tree` off — is `test_model_tree_inert.py`, against a golden taken before the code existed):
+
+  * **PAIRING (D15).** At one `init_seed` every parameter the tree model shares with its flat twin,
+    and `ptr.balance`, is bitwise the flat model's, and building it consumes the same global RNG.
+  * **EQUIVARIANCE.** Permuting the canvas's STORAGE order (with `parent_pos` remapped) permutes
+    `decode_tree`'s logits, fp32 relative error < 1e-5 (`[S9]`'s `perm_rel_err_fp32_max`), under both
+    PEs and with the ancestor bias — the negative control (every sibling order reversed: a
+    different tree in the same storage) moves the logits, so the check is not vacuous.
+
+plus the shape/dtype contract and a backward pass reaching every tree table. They run at a width
+that builds in milliseconds; `micro_tree` itself is checked in the `cpu` tier at the bottom.
+
+Every size below is chosen away from `K = 11`, because `k_axis_offenders` flags any axis of length
+`K`, and away from each other.
+"""
+
+from __future__ import annotations
+
+import random
+from dataclasses import replace
+from typing import Any
+
+import pytest
+
+torch = pytest.importorskip("torch")
+
+from scmd.common.schemas import MASK_ID, N_SPECIAL  # noqa: E402
+from scmd.model.encoder import ROLE_FIRST_KIND, ROLE_PAD  # noqa: E402
+from scmd.model.scmd import (  # noqa: E402
+    MICRO_TREE,
+    MICRO_V5E,
+    PILOT_TREE,
+    PILOT_V5E,
+    TIERS,
+    TREE_INPUT_KEYS,
+    TREE_MAX_CHILD,
+    TREE_MAX_DEPTH,
+    TREE_N_REL,
+    TREE_PATH_LEN,
+    Scmd,
+    ScmdConfig,
+    tree_structure,
+)
+
+V, K, H, ROLES, N_CONS, N_SLOTS = 64, 11, 16, 5, 9, 5
+
+
+def cfg(**kw: Any) -> ScmdConfig:
+    base: dict[str, Any] = {"vocab_size": V, "d": 24, "h": 2, "n_enc": 1, "n_dec": 2,
+                            "lt": 12, "ly": 10, "lp": 6, "k_max": K, "index_pool": H,
+                            "n_roles": ROLES, "init_seed": 3, "tree": True, "n_cons": N_CONS,
+                            "n_slots": N_SLOTS, "ln": 20}
+    base.update(kw)
+    return ScmdConfig(**base)
+
+
+def flat_of(c: ScmdConfig) -> ScmdConfig:
+    return replace(c, tree=False, n_cons=0, n_slots=0, ln=0, tree_pe="struct", anc_bias=False)
+
+
+def enc_batch(c: ScmdConfig, *, b: int = 2, real: int = 5, seed: int = 0) -> dict[str, Any]:
+    """The encoder half of a v5e batch: `real` slots each opening with its own handle."""
+    g = torch.Generator().manual_seed(seed)
+    lens = torch.zeros(b, c.k_max, dtype=torch.long)
+    lens[:, :real] = torch.randint(3, c.lp + 1, (b, real), generator=g)
+    prem = torch.randint(N_SPECIAL, c.v_out, (b, c.k_max, c.lp), generator=g)
+    target = torch.randint(N_SPECIAL, c.v_out, (b, c.lt), generator=g)
+    perm = torch.argsort(torch.rand(b, c.index_pool, generator=g), dim=1)
+    handle = torch.full((b, c.k_max), -1, dtype=torch.long)
+    handle[:, :real] = perm[:, :real]
+    prem[:, :real, 0] = c.index_base + perm[:, :real]
+    prem = torch.where(torch.arange(c.lp) < lens.unsqueeze(-1), prem, torch.zeros_like(prem))
+    role = torch.full((b, c.k_max), ROLE_PAD, dtype=torch.long)
+    role[:, :real] = torch.randint(ROLE_FIRST_KIND, c.n_roles, (b, real), generator=g)
+    out = {"target": target, "target_mask": torch.ones(b, c.lt, dtype=torch.bool),
+           "premise": prem, "premise_len": lens, "premise_mask": lens > 0,
+           "slot_handle": handle, "premise_role": role}
+    if c.pool_own:
+        out["premise_own_len"] = lens.clone()
+    return out
+
+
+def encode(m: Scmd, bt: dict[str, Any], q_len: int | None = None):
+    return m.encode(bt["target"], bt["premise"], target_mask=bt["target_mask"],
+                    premise_len=bt["premise_len"], premise_mask=bt["premise_mask"],
+                    slot_handle=bt["slot_handle"], premise_role=bt["premise_role"],
+                    premise_own_len=bt.get("premise_own_len"), q_len=q_len)
+
+
+def random_tree(rng: random.Random, n: int) -> list[int]:
+    """Parent pointers of a random tree in PRE-ORDER: node v's parent is on the rightmost path of
+    nodes `0..v-1`, which is exactly the set of nodes a pre-order walk can still be inside."""
+    parent, stack = [-1], [0]
+    for v in range(1, n):
+        cut = rng.randint(1, len(stack))
+        del stack[cut:]
+        parent.append(stack[-1])
+        stack.append(v)
+    return parent
+
+
+def tree_batch(c: ScmdConfig, *, b: int = 2, n: int = 14, ln: int = 18, real_slots: int = 5,
+               seed: int = 0) -> dict[str, Any]:
+    """A `TREE_INPUT_KEYS` batch over random pre-order trees, pads at the tail as `collate_tree`
+    writes them. Inner nodes are constructors; leaves mix tokens, pointers, holes and childless
+    constructors, so every input range is read."""
+    rng = random.Random(seed)
+    out = {k: torch.zeros(b, ln, dtype=torch.long) for k in TREE_INPUT_KEYS if k != "path"}
+    out["canvas_mask"] = torch.zeros(b, ln, dtype=torch.bool)
+    out["parent_pos"].fill_(-1)
+    out["path"] = torch.zeros(b, ln, TREE_PATH_LEN, dtype=torch.long)
+    for e in range(b):
+        par = random_tree(rng, n - e)                       # unequal lengths: real padding
+        kids: dict[int, int] = {}
+        child, depth = [], []
+        for v, p in enumerate(par):
+            child.append(0 if p < 0 else kids.get(p, 0))
+            if p >= 0:
+                kids[p] = kids.get(p, 0) + 1
+            depth.append(0 if p < 0 else depth[p] + 1)
+        cons_of: dict[int, int] = {}
+        for v, p in enumerate(par):
+            out["canvas_mask"][e, v] = True
+            out["parent_pos"][e, v] = p
+            out["child"][e, v] = min(child[v], TREE_MAX_CHILD - 1)
+            out["depth"][e, v] = min(depth[v], TREE_MAX_DEPTH - 1)
+            out["slot"][e, v] = rng.randrange(c.n_slots)
+            if v in kids or rng.random() < 0.2:
+                cons_of[v] = rng.randrange(c.n_cons)
+                out["canvas"][e, v] = c.cons_base + cons_of[v]
+            else:
+                out["canvas"][e, v] = rng.choice(
+                    [MASK_ID, rng.randrange(N_SPECIAL, c.v_out),
+                     c.v_out + rng.randrange(real_slots)])
+            out["parent_cons"][e, v] = 0 if p < 0 else cons_of[p] + 1
+            u, lvl = v, 0
+            while par[u] >= 0 and lvl < TREE_PATH_LEN:
+                out["path"][e, v, lvl] = child[u] + 1
+                u, lvl = par[u], lvl + 1
+    return out
+
+
+def permute_storage(tb: dict[str, Any], perm: Any) -> dict[str, Any]:
+    """Store position `perm[i]` at `i`, and remap `parent_pos` through the inverse permutation."""
+    inv = torch.empty_like(perm)
+    inv[perm] = torch.arange(perm.numel())
+    out = {k: v[:, perm] for k, v in tb.items()}
+    pp = out["parent_pos"]
+    out["parent_pos"] = torch.where(pp >= 0, inv[pp.clamp(min=0)], pp)
+    return out
+
+
+def logits_of(m: Scmd, bt: dict[str, Any], tb: dict[str, Any]) -> Any:
+    return m.decode_tree(encode(m, bt), tb)
+
+
+# ── constants and contract ──────────────────────────────────────────────────────────────────────
+def test_the_model_copies_of_the_tree_contract_equal_the_contract():
+    """M3 does not import M2, so the caps are literals in `scmd.model.scmd`; this pins them."""
+    from scmd.data.tree import types as T
+
+    assert (TREE_MAX_DEPTH, TREE_MAX_CHILD, TREE_PATH_LEN) == (T.MAX_DEPTH, T.MAX_CHILD, T.PATH_LEN)
+    assert set(TREE_INPUT_KEYS) == set(T.TREE_BATCH_KEYS) - {"target_id", "weight"}
+    c = cfg()
+    lay = T.TreeLayout(vocab_size=c.vocab_size, n_core=c.n_core, k_max=c.k_max, H=c.index_pool,
+                       n_cons=c.n_cons)
+    assert c.cons_base == lay.cons_base and c.v_out == lay.v_out
+    m = Scmd(c)
+    out = logits_of(m, enc_batch(c), tree_batch(c))
+    kb = 3                                               # any batch pointer width
+    assert lay.cons_output(4, kb) == c.v_out + kb + 4
+    assert out.shape[-1] == c.v_out + c.k_max + c.n_cons
+
+
+@pytest.mark.parametrize("bad,match", [
+    ({"tree": False, "n_cons": 9, "n_slots": 0, "ln": 0}, "does nothing"),
+    ({"tree": False, "n_cons": 0, "n_slots": 0, "ln": 0, "tree_pe": "preorder"}, "does nothing"),
+    ({"tree": False, "n_cons": 0, "n_slots": 0, "ln": 0, "anc_bias": True}, "does nothing"),
+    ({"tree": False, "n_cons": 0, "n_slots": 0, "ln": 30}, "does nothing"),
+    ({"n_cons": 0}, "n_cons >= 1"),
+    ({"n_slots": 0}, "n_slots >= 1"),
+    ({"index_pool": 0, "n_roles": 0}, "index_pool > 0"),
+    ({"ptr_gate": True}, "ptr_gate"),
+    ({"tree_pe": "bfs"}, "must be one of"),
+    ({"n_cons": K}, "K-sized axis"),
+    ({"n_slots": K - 1}, "K-sized axis"),
+    ({"ln": -1}, ">= 0"),
+])
+def test_the_config_refuses_a_tree_knob_that_does_nothing_or_cannot_work(bad, match):
+    with pytest.raises(ValueError, match=match):
+        cfg(**bad)
+
+
+def test_the_tree_fields_default_off_and_a_flat_model_has_no_tree_table():
+    c = ScmdConfig(vocab_size=V, d=24, h=2, n_enc=1, n_dec=1)
+    assert (c.tree, c.n_cons, c.n_slots, c.ln, c.tree_pe, c.anc_bias) == (
+        False, 0, 0, 0, "struct", False)
+    m = Scmd(flat_of(cfg()))
+    assert not [k for k in m.state_dict() if k.startswith("tree_")]
+    assert "tree" not in m.summary()
+    with pytest.raises(ValueError, match="tree=False"):
+        logits_of(m, enc_batch(m.cfg), tree_batch(cfg()))
+
+
+@pytest.mark.parametrize("over", [{}, {"tree_pe": "preorder"}, {"anc_bias": True},
+                                  {"tree_pe": "preorder", "anc_bias": True}, {"causal": True}])
+def test_the_parameter_count_matches_the_formula_in_every_tree_mode(over):
+    m = Scmd(cfg(**over))
+    assert m.n_params() == m.cfg.expected_params()
+    m.assert_no_k_axis()
+    names = {k.split(".")[0] for k in m.state_dict() if k.startswith("tree_")}
+    want = {"tree_cons"} | ({"tree_depth", "tree_child", "tree_slot", "tree_path"}
+                            if m.cfg.tree_pe == "struct" else set())
+    assert names == want | ({"tree_anc"} if m.cfg.anc_bias else set())
+
+
+def test_the_registered_tree_tiers_are_their_v5e_base_plus_the_tree_fields_only():
+    for tree, base in ((MICRO_TREE, MICRO_V5E), (PILOT_TREE, PILOT_V5E)):
+        assert flat_of(tree) == base
+        assert (tree.n_cons, tree.tree_ln, tree.tree_pe) == (586, 1024, "struct")
+    assert TIERS["micro_tree"] is MICRO_TREE and TIERS["pilot_tree"] is PILOT_TREE
+    # D2 / D16-D17 priced: 586 x 512 constructor rows plus the struct tables, n_slots a placeholder.
+    assert PILOT_TREE.expected_params() - PILOT_V5E.expected_params() == 512 * (
+        586 + 64 + 80 + PILOT_TREE.n_slots + 1 + 16 * 8)
+
+
+def test_require_tree_vocab_refuses_a_sidecar_that_disagrees():
+    c = cfg()
+    c.require_tree_vocab(n_cons=N_CONS, n_slots=N_SLOTS)
+    with pytest.raises(ValueError, match="sidecar"):
+        c.require_tree_vocab(n_cons=N_CONS, n_slots=N_SLOTS + 1)
+    with pytest.raises(ValueError, match="tree=False"):
+        flat_of(c).require_tree_vocab(n_cons=1, n_slots=1)
+
+
+# ── (b) pairing ──────────────────────────────────────────────────────────────────────────────────
+def _assert_paired(c: ScmdConfig) -> tuple[Scmd, Scmd]:
+    torch.manual_seed(11)
+    flat = Scmd(flat_of(c))
+    after_flat = torch.get_rng_state()
+    torch.manual_seed(11)
+    tree = Scmd(c)
+    after_tree = torch.get_rng_state()
+    assert torch.equal(after_flat, after_tree), "building the tree tables drew from the global RNG"
+    fs, ts = flat.state_dict(), tree.state_dict()
+    assert set(fs) <= set(ts) and all(k.startswith("tree_") for k in set(ts) - set(fs))
+    for k, v in fs.items():
+        assert torch.equal(v, ts[k]), f"{k} differs between the flat and tree model"
+    assert torch.equal(flat.ptr.balance, tree.ptr.balance)
+    assert flat.r9_calibration == tree.r9_calibration
+    return flat, tree
+
+
+@pytest.mark.parametrize("over", [{}, {"tree_pe": "preorder", "anc_bias": True}])
+def test_every_shared_parameter_and_the_r9_balance_equal_the_flat_models_bitwise(over):
+    _assert_paired(cfg(**over))
+
+
+def test_the_flat_decode_of_a_tree_model_is_the_flat_models_decode_bitwise():
+    flat, tree = _assert_paired(cfg())
+    bt = enc_batch(cfg())
+    y = torch.randint(N_SPECIAL, V, (2, 10))
+    y[:, 3] = MASK_ID
+    y[:, 5] = V + 2
+    assert torch.equal(flat.decode(encode(flat, bt), y), tree.decode(encode(tree, bt), y))
+
+
+def test_the_tree_tables_come_from_their_own_derived_seed_and_tree_anc_starts_at_zero():
+    from scmd.common.rng import derive
+
+    a, b, c3 = Scmd(cfg(anc_bias=True)), Scmd(cfg(anc_bias=True)), Scmd(cfg(anc_bias=True,
+                                                                              init_seed=4))
+    for k, v in a.state_dict().items():
+        assert torch.equal(v, b.state_dict()[k]), k            # two constructions, one model
+    assert not torch.equal(a.tree_cons.weight, c3.tree_cons.weight)
+    assert torch.count_nonzero(a.tree_anc) == 0
+    # the first drawn table, in sorted-name order, is exactly derive(init_seed, "tree")'s stream
+    g = torch.Generator().manual_seed(derive(3, "tree"))
+    want = torch.empty_like(a.tree_child.weight).normal_(0.0, a.cfg.init_std, generator=g)
+    assert torch.equal(a.tree_child.weight, want)
+
+
+# ── (c) equivariance ─────────────────────────────────────────────────────────────────────────────
+@pytest.mark.parametrize("over", [{}, {"tree_pe": "preorder"}, {"anc_bias": True},
+                                  {"tree_pe": "preorder", "anc_bias": True}])
+def test_permuting_the_canvas_storage_permutes_the_logits(over):
+    c = cfg(**over)
+    m = Scmd(c).eval()
+    if c.anc_bias:
+        with torch.no_grad():                                # a zero bias would test nothing
+            m.tree_anc.normal_(0.0, 0.5, generator=torch.Generator().manual_seed(1))
+    bt, tb = enc_batch(c), tree_batch(c)
+    perm = torch.randperm(tb["canvas"].shape[1], generator=torch.Generator().manual_seed(5))
+    with torch.no_grad():
+        base = logits_of(m, bt, tb)
+        moved = logits_of(m, bt, permute_storage(tb, perm))
+    real = permute_storage(tb, perm)["canvas_mask"]
+    want = base[:, perm][real]
+    got = moved[real]
+    fin = torch.isfinite(want)
+    assert torch.equal(fin, torch.isfinite(got))
+    rel = ((got[fin] - want[fin]).abs().max() / want[fin].abs().max()).item()
+    assert rel < 1e-5, rel
+    # NEGATIVE CONTROL: the same storage with every sibling order REVERSED is a different tree
+    # (ranks and earlier/later relations change), and the logits must move — or the check above
+    # would pass for a model that ignored the structure. (Leaving `parent_pos` un-remapped is not
+    # usable as the control: it usually makes a cycle, which `tree_structure` refuses.)
+    broken = permute_storage(tb, perm)
+    broken["child"] = torch.where(real, (TREE_MAX_CHILD - 1) - broken["child"], broken["child"])
+    with torch.no_grad():
+        wrong = logits_of(m, bt, broken)[real]
+    assert ((wrong[fin] - want[fin]).abs().max() / want[fin].abs().max()).item() > 1e-3
+
+
+def test_pad_positions_reach_no_real_position():
+    c = cfg(anc_bias=True)
+    m = Scmd(c).eval()
+    bt, tb = enc_batch(c), tree_batch(c)
+    junk = {k: v.clone() for k, v in tb.items()}
+    pad = ~tb["canvas_mask"]
+    junk["canvas"][pad] = c.cons_base + 1
+    junk["depth"][pad] = 7
+    junk["slot"][pad] = 2
+    junk["path"][pad] = 3
+    with torch.no_grad():
+        a, b = logits_of(m, bt, tb), logits_of(m, bt, junk)
+    assert torch.allclose(a[tb["canvas_mask"]], b[tb["canvas_mask"]], rtol=0, atol=1e-6)
+
+
+# ── the structure the PE and the bias read ───────────────────────────────────────────────────────
+def test_the_preorder_rank_of_a_preorder_canvas_is_its_storage_index_and_clamps_at_ly():
+    rng = random.Random(0)
+    par = torch.tensor([random_tree(rng, 40)])
+    child = torch.zeros_like(par)
+    seen: dict[int, int] = {}
+    for v, p in enumerate(par[0].tolist()):
+        if p >= 0:
+            child[0, v] = seen.get(p, 0)
+            seen[p] = seen.get(p, 0) + 1
+    mask = torch.ones_like(par, dtype=torch.bool)
+    rank = tree_structure(par, child, mask, rank=True)["rank"]
+    assert rank.tolist() == [list(range(40))]
+    # stored in a shuffled order, the ranks follow the nodes, not the positions
+    perm = torch.randperm(40, generator=torch.Generator().manual_seed(2))
+    tb = permute_storage({"parent_pos": par, "child": child, "m": mask}, perm)
+    assert torch.equal(tree_structure(tb["parent_pos"], tb["child"], tb["m"], rank=True)["rank"],
+                       perm.unsqueeze(0))
+    # D9: a canvas longer than ly is allowed under preorder and reads pos_dec at ly - 1
+    c = cfg(tree_pe="preorder", ln=20)
+    assert c.tree_ln > c.ly
+    m = Scmd(c).eval()
+    t = tree_batch(c, n=16, ln=18)
+    with torch.no_grad():
+        x = m.tree_decoder_input(encode(m, enc_batch(c)), t)
+    assert x.shape == (2, 18, c.d) and torch.isfinite(x).all()
+
+
+def test_the_relation_buckets_on_a_hand_tree():
+    #     0
+    #    / \\
+    #   1   4          chain 0-1-2-3, 4 a later sibling of 1; position 5 is padding
+    #   |
+    #   2
+    #   |
+    #   3
+    par = torch.tensor([[-1, 0, 1, 2, 0, 0]])
+    child = torch.tensor([[0, 0, 0, 0, 1, 0]])
+    mask = torch.tensor([[True] * 5 + [False]])
+    st = tree_structure(par, child, mask, rank=True, relations=True)
+    rel = st["rel"][0]
+    assert rel[0, 0] == 1                       # self
+    assert rel[1, 0] == 2 and rel[3, 0] == 4    # parent; ancestor at distance 3
+    assert rel[0, 1] == 11 and rel[0, 3] == 13  # child; descendant at distance 3
+    assert rel[4, 1] == 20 and rel[1, 4] == 21  # earlier / later sibling
+    assert rel[2, 4] == 0                       # other
+    assert (rel[5] == 0).all() and (rel[:, 5] == 0).all()
+    assert st["rank"][0, :5].tolist() == [0, 1, 2, 3, 4]
+    deep = torch.tensor([[-1] + list(range(11))])
+    rel_d = tree_structure(deep, torch.zeros_like(deep), torch.ones_like(deep, dtype=torch.bool),
+                           relations=True)["rel"][0]
+    assert rel_d[9, 0] == 10 and rel_d[0, 9] == 19 and rel_d[8, 0] == 9
+    assert int(rel_d.max()) < TREE_N_REL
+    with pytest.raises(ValueError, match="cycle"):
+        tree_structure(torch.tensor([[1, 0]]), torch.zeros(1, 2, dtype=torch.long),
+                       torch.ones(1, 2, dtype=torch.bool))
+
+
+# ── (d) the shape / dtype contract and a backward pass ──────────────────────────────────────────
+def test_decode_tree_shape_dtype_and_the_hard_rules_of_the_output():
+    c = cfg()
+    m = Scmd(c).eval()
+    tb = tree_batch(c)
+    with torch.no_grad():
+        out = logits_of(m, enc_batch(c, real=5), tb)
+    assert out.shape == (2, 18, c.v_out + c.k_max + c.n_cons) and out.dtype == torch.float32
+    assert torch.isneginf(out[..., MASK_ID]).all()                         # fix 3
+    assert torch.isneginf(out[..., c.v_out + 5: c.v_out + c.k_max]).all()  # absent slots
+    assert torch.isfinite(out[..., c.v_out + c.k_max:]).all()              # constructors: raw
+    assert torch.isfinite(out[..., c.v_out: c.v_out + 5]).all()
+
+
+@pytest.mark.parametrize("over", [{}, {"tree_pe": "preorder", "anc_bias": True}])
+def test_a_backward_pass_reaches_every_tree_table_and_only_the_pe_in_use(over):
+    c = cfg(**over)
+    m = Scmd(c).train()
+    tb = tree_batch(c)
+    out = logits_of(m, enc_batch(c), tb)
+    g = torch.Generator().manual_seed(0)
+    real = tb["canvas_mask"]
+    tgt = torch.randint(0, c.v_out + 5 + c.n_cons, real.shape, generator=g)
+    tgt = torch.where(tgt >= c.v_out + 5, tgt + (c.k_max - 5), tgt)        # skip absent slots
+    tgt = torch.where(tgt == MASK_ID, torch.full_like(tgt, N_SPECIAL), tgt)
+    tgt = torch.where(real, tgt, torch.full_like(tgt, -100))
+    loss = torch.nn.functional.cross_entropy(out.reshape(-1, out.shape[-1]), tgt.reshape(-1))
+    assert torch.isfinite(loss)
+    loss.backward()
+    for name, p in m.named_parameters():
+        if name.startswith("tree_") and name != "tree_anc":
+            assert p.grad is not None and torch.count_nonzero(p.grad) > 0, name
+    if c.anc_bias:
+        assert torch.count_nonzero(m.tree_anc.grad) > 0     # zero-init, and still learns
+    pos = m.pos_dec.weight.grad
+    if c.tree_pe == "struct":
+        assert pos is None or torch.count_nonzero(pos) == 0  # D9: built, gradient-free
+    else:
+        assert pos is not None and torch.count_nonzero(pos) > 0
+
+
+def test_decode_tree_refuses_a_batch_it_cannot_read():
+    c = cfg()
+    m = Scmd(c)
+    enc = encode(m, enc_batch(c))
+    tb = tree_batch(c)
+    with pytest.raises(ValueError, match="missing"):
+        m.decode_tree(enc, {k: v for k, v in tb.items() if k != "path"})
+    with pytest.raises(TypeError, match="bool"):
+        m.decode_tree(enc, {**tb, "canvas_mask": tb["canvas_mask"].long()})
+    big = tree_batch(c, ln=c.tree_ln + 1)
+    with pytest.raises(ValueError, match="cap"):
+        m.decode_tree(enc, big)
+    with pytest.raises(ValueError, match="path"):
+        m.decode_tree(enc, {**tb, "path": tb["path"][..., :3]})
+    bad = {k: v.clone() for k, v in tb.items()}
+    bad["canvas"][0, 0] = c.index_base                    # an index id is not a canvas id
+    with pytest.raises(IndexError):
+        m.decode_tree(enc, bad)
+
+
+def test_the_tree_ar_control_is_causal_in_storage_order_and_survives_a_pad_first_row():
+    c = cfg(causal=True)
+    m = Scmd(c).eval()
+    assert m.n_params() == Scmd(cfg()).n_params()
+    bt, tb = enc_batch(c), tree_batch(c)
+    alt = {k: v.clone() for k, v in tb.items()}
+    alt["canvas"][:, 6:] = MASK_ID
+    with torch.no_grad():
+        a, b = logits_of(m, bt, tb), logits_of(m, bt, alt)
+    assert torch.equal(a[:, :6], b[:, :6])                     # nothing later reaches earlier
+    # a pad row stored FIRST has no real key at or before it under causality; it must stay finite
+    perm = torch.cat([torch.tensor([17]), torch.arange(17)])
+    with torch.no_grad():
+        moved = logits_of(m, bt, permute_storage(tb, perm))
+    assert torch.isfinite(moved[..., c.v_out + c.k_max:]).all()
+
+
+def test_attn_bias_is_refused_on_the_cross_attention():
+    from scmd.model.layers import MultiHeadAttention
+
+    att = MultiHeadAttention(8, 2, cross=True)
+    x = torch.zeros(1, 3, 8)
+    with pytest.raises(ValueError, match="SELF-attention"):
+        att(x, mem=x, key_padding_mask=None, attn_bias=torch.zeros(1, 2, 3, 3))
+
+
+def test_a_tree_checkpoint_is_recovered_as_its_tier_from_its_weights():
+    """`tier_of_checkpoint` separates a tree tier from its v5e base by `tree_cons`'s row count;
+    a real tree model's `state_dict` carries that key at that shape (the seam the stub relies on)."""
+    sd = Scmd(cfg()).state_dict()
+    assert tuple(sd["tree_cons.weight"].shape) == (N_CONS, 24)
+
+
+# ── the registered tier itself (cpu tier: a micro_v5e-shaped build is ~12 s on one thread) ───────
+@pytest.mark.cpu_int
+def test_micro_tree_pairs_with_micro_v5e_permutes_and_backpropagates():
+    flat, tree = _assert_paired(MICRO_TREE)
+    assert tree.n_params() == MICRO_TREE.expected_params()
+    tree.assert_no_k_axis()
+    c = MICRO_TREE
+    bt = enc_batch(c, real=6)
+    tb = tree_batch(c, n=40, ln=48, real_slots=6)
+    tree.eval()
+    perm = torch.randperm(48, generator=torch.Generator().manual_seed(9))
+    with torch.no_grad():
+        base = tree.decode_tree(encode(tree, bt, q_len=48), tb)
+        moved = tree.decode_tree(encode(tree, bt, q_len=48), permute_storage(tb, perm))
+    real = permute_storage(tb, perm)["canvas_mask"]
+    want, got = base[:, perm][real], moved[real]
+    fin = torch.isfinite(want)
+    assert ((got[fin] - want[fin]).abs().max() / want[fin].abs().max()).item() < 1e-5
+    assert base.shape == (2, 48, c.v_out + c.k_max + c.n_cons)
+    tree.train()
+    out = tree.decode_tree(encode(tree, bt, q_len=48), tb)
+    tgt = torch.where(tb["canvas_mask"], torch.full_like(tb["canvas"], c.v_out + c.k_max + 3),
+                      torch.full_like(tb["canvas"], -100))
+    torch.nn.functional.cross_entropy(out.reshape(-1, out.shape[-1]), tgt.reshape(-1)).backward()
+    assert torch.count_nonzero(tree.tree_cons.weight.grad) > 0
+
+
+@pytest.mark.cpu_int
+def test_pilot_tree_builds_at_its_formula_and_has_no_K_axis():
+    m = Scmd(replace(PILOT_TREE, r9_calibrate=False))
+    assert m.n_params() == PILOT_TREE.expected_params()
+    m.assert_no_k_axis()

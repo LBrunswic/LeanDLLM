@@ -257,6 +257,19 @@ def apply_output_constraints(vocab_logits: Tensor, ptr_logits: Tensor) -> Tensor
     return joint.masked_fill(forbidden, NEG_INF)
 
 
+def tree_output(vocab_logits: Tensor, ptr_logits: Tensor, cons_logits: Tensor) -> Tensor:
+    """The tree canvas's output space: `[vocab V_out | pointers K | constructors n_cons]`.
+
+    `scmd.data.tree.types` fixes the order (`TreeLayout.cons_output(c, k) = V_out + k + c`), so the
+    first `V_out + K` columns are EXACTLY the flat head's — `apply_output_constraints` on the same
+    two blocks, `<mask>` forbidden (fix 3, a property of every forward) and absent slots `-inf` —
+    and the constructor block is appended raw. Nothing here knows the grammar: which of these
+    columns a given hole may take is `scmd.data.tree.canvas.legal_mask`'s, applied by the objective
+    and the sampler (workload D10), so the model's numbers do not depend on the legality table.
+    """
+    return torch.cat([apply_output_constraints(vocab_logits, ptr_logits), cons_logits], dim=-1)
+
+
 def carry_over_unmask(joint: Tensor, y: Tensor, *, mask_id: int = MASK_ID) -> Tensor:
     """§6's carry-over unmasking as a constraint on the logits, not as a copy after the fact.
 
