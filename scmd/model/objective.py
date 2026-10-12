@@ -74,7 +74,8 @@ from torch import Tensor
 
 from scmd.common.schemas import EOS_ID, MASK_ID, PAD_ID, PROOF_ID
 from scmd.model.heads import output_vocab
-from scmd.model.noise import LINEAR, P_TAC, Corruption, Schedule, Span, corrupt
+from scmd.model.noise import (BLOCK_LEN, BLOCK_UNITS, LINEAR, P_TAC, Corruption, Schedule, Span,
+                              block_ar, corrupt)
 
 #: `t` buckets for the per-bucket loss decomposition. Ten, matching `scmd.train.metrics.N_T_BUCKETS`
 #: which owns the ten column names — asserted equal by a unit test rather than by an import, because
@@ -430,7 +431,8 @@ class MdlmObjective:
                  mask_id: int = MASK_ID, ptr_aux_weight: float = 0.0,
                  pad_weight: float = 1.0, pad_norm: str = "base", eos_terminator: bool = False,
                  t_weight: str = "inv_t", cart_p: float = 0.0, cart_prefix: bool = True,
-                 eos_id: int = EOS_ID) -> None:
+                 eos_id: int = EOS_ID, p_block: float = 0.0, block_len: int = BLOCK_LEN,
+                 block_unit: str = "fixed") -> None:
         if not 0.0 <= p_tac <= 1.0:
             raise ObjectiveError(f"p_tac must be in [0, 1], got {p_tac}")
         if ptr_aux_weight < 0.0:
@@ -450,6 +452,28 @@ class MdlmObjective:
         if t_weight != "cart" and cart_p != 0.0:
             raise ObjectiveError(f"cart_p = {cart_p} is set but t_weight = {t_weight!r}; a knob "
                                  "that does nothing is refused rather than ignored")
+        if not 0.0 <= p_block <= 1.0:
+            raise ObjectiveError(f"p_block must be in [0, 1], got {p_block}")
+        if int(block_len) < 1:
+            raise ObjectiveError(f"block_len must be >= 1, got {block_len}")
+        if block_unit not in BLOCK_UNITS:
+            raise ObjectiveError(f"block_unit {block_unit!r} must be one of {BLOCK_UNITS}")
+        if p_block == 0.0 and (int(block_len) != BLOCK_LEN or block_unit != "fixed"):
+            raise ObjectiveError(f"block_len = {block_len} / block_unit = {block_unit!r} are set but "
+                                 "p_block = 0; a knob that does nothing is refused rather than "
+                                 "ignored")
+        if p_block > 0.0 and t_weight == "cart":
+            raise ObjectiveError(
+                "p_block > 0 with t_weight = 'cart' is refused: CART weights a masked position by "
+                "its unmasked neighbours, and a block row's later blocks are masked by construction "
+                "rather than by `t`, so CART would read the block cut as noise and the block-AR "
+                "estimator's `n · w(t)` would no longer be the weight it is exact for")
+        #: X-071's block-AR masking (`scmd.model.noise.block_ar`). `p_block = 0` — the default and
+        #: every config before X-071 — never calls `block_ar`, so nothing is drawn from the
+        #: generator and the corruption is the object `corrupt` returns (`test_model_block_ar.py`).
+        self.p_block = float(p_block)
+        self.block_len = int(block_len)
+        self.block_unit = str(block_unit)
         #: P17. Each at its default reproduces today's objective bitwise
         #: (`test_objective_pad_eos.py`); `reweighted` is False exactly then.
         self.pad_weight = float(pad_weight)
@@ -484,15 +508,27 @@ class MdlmObjective:
                 f"p_tac = {self.p_tac} but the batch carries no `spans`. §6's tactic granularity "
                 "comes from the REPL's syntax tree, not from a regex, and M3 cannot recover it — "
                 "the tokeniser-side spans must be collated in. Set p_tac = 0 to train token-wise.")
+        tactic_blocks = self.p_block > 0.0 and self.block_unit == "tactic"
+        if tactic_blocks and batch.get("spans") is None:
+            raise ObjectiveError(
+                "block_unit = 'tactic' but the batch carries no `spans`; the block cut reads the "
+                "same REPL spans `p_tac` does. Use block_unit = 'fixed' to cut token blocks.")
         # `batch_spans` HERE, not at a call site: the batch carries plain pairs (the collate
         # contract — a frozen dataclass does not survive a DataLoader), and until S25's seam test
         # no batch had ever carried the key, so this line's absence was invisible: the raw pairs
         # went straight to `corrupt`, which wants `Span`s, and the first real spans-bearing batch
         # died on `.start`. The named test said "rebuilt at the objective" and checked the adapter
         # in isolation — the S16 lesson, one module further down than S16 found it.
-        return corrupt(y0, t=t, schedule=self.schedule,
-                       spans=batch_spans(spans) if spans is not None else None, p_tac=self.p_tac,
-                       generator=self.generator, mask_id=self.mask_id)
+        c = corrupt(y0, t=t, schedule=self.schedule,
+                    spans=batch_spans(spans) if spans is not None else None, p_tac=self.p_tac,
+                    generator=self.generator, mask_id=self.mask_id)
+        if self.p_block == 0.0:
+            return c
+        # X-071. After `corrupt`'s draws, so the token rows are corrupted exactly as at p_block = 0.
+        return block_ar(c, y0, proof_lengths(batch), p_block=self.p_block,
+                        block_len=self.block_len, unit=self.block_unit,
+                        spans=batch_spans(batch["spans"]) if tactic_blocks else None,
+                        generator=self.generator, mask_id=self.mask_id)
 
     # ── the loss ─────────────────────────────────────────────────────────────────────────────────
     @property
@@ -525,7 +561,16 @@ class MdlmObjective:
         # same flat mask keeps the three vectors index-aligned by construction.
         sel = c.masked.reshape(-1)
         t_pos = c.t.to(logits.device).unsqueeze(1).expand_as(c.masked).reshape(-1)[sel]
-        if self.t_weight == "inv_t":
+        if c.row_scale is not None:
+            # X-071: a block row's positions carry `n · w(t)` (`noise.block_ar`). Multiplied in
+            # float64 before the cast, as the `1/t` weight itself is. `row_scale` is None on every
+            # corruption a `p_block = 0` objective makes, so this branch is never entered there.
+            scale_pos = c.row_scale.to(device=logits.device, dtype=torch.float64).unsqueeze(1) \
+                .expand_as(c.masked).reshape(-1)[sel]
+            base = (self.schedule.weight(t_pos) if self.t_weight == "inv_t"
+                    else torch.ones_like(scale_pos))
+            weights = (base * scale_pos).to(losses.dtype)
+        elif self.t_weight == "inv_t":
             weights = self.schedule.weight(t_pos).to(losses.dtype)
         elif self.t_weight == "flat":
             weights = torch.ones_like(losses)
@@ -728,6 +773,9 @@ def nelbo_monte_carlo(objective: MdlmObjective, model: Any, batch: Mapping[str, 
             ce = F.cross_entropy(logits.float().reshape(-1, logits.shape[-1]),
                                  rep["proof"].reshape(-1), reduction="none").reshape(c.masked.shape)
             w = objective.schedule.weight(c.t).to(ce.device).unsqueeze(1)
+            if c.row_scale is not None:
+                # X-071: a block row's estimator carries its block count (`noise.block_ar`).
+                w = w * c.row_scale.to(device=ce.device, dtype=w.dtype).unsqueeze(1)
             # Per-DRAW totals, not a batch mean: the variance of the estimator is what `stderr`
             # reports, and a mean over the chunk would hide it.
             per_draw = (ce * c.masked.to(ce.dtype) * w).sum(dim=1).double()
@@ -759,6 +807,19 @@ def hand_written_weights() -> Mapping[float, float]:
     }
 
 
+def proof_lengths(batch: Mapping[str, Any]) -> Tensor:
+    """`(B,)` long: each row's proof length, before any `<eos>` the objective writes.
+
+    `proof_mask` when the collate shipped it (the real path, a prefix mask); the count of non-pad
+    ids otherwise (synthetic sources, which never write an interior pad) — `_tail_mask`'s rule.
+    """
+    proof = batch["proof"]
+    pm = batch.get("proof_mask")
+    if pm is None:
+        return (proof != PAD_ID).sum(dim=1)
+    return pm.to(device=proof.device, dtype=torch.bool).sum(dim=1)
+
+
 def batch_spans(rows: Sequence[Sequence[tuple[int, int]]]) -> list[list[Span]]:
     """`[[(s, e), …], …] -> [[Span, …], …]`. The one adapter between a collated batch and `noise`.
 
@@ -773,4 +834,4 @@ __all__ = ["CLASS_CONTENT", "CLASS_EOS", "CLASS_NAMES", "CLASS_POINTER", "CLASS_
            "N_T_BUCKETS", "PAD_NORMS", "T_WEIGHTS", "ArObjective", "LossTerms", "MdlmObjective",
            "NelboCheck", "ObjectiveError", "ScoredPositions", "batch_spans", "cart_weights",
            "encode_batch", "hand_written_weights", "nelbo_monte_carlo", "per_position_ce",
-           "position_classes", "require_arm", "t_bucket", "with_eos"]
+           "position_classes", "proof_lengths", "require_arm", "t_bucket", "with_eos"]

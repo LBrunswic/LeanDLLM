@@ -149,7 +149,10 @@ _OPTIONAL: Final[dict[str, tuple[str, ...]]] = {
              "view_id"),
     # P17: the pad / terminator / context-adaptive weighting knobs. Every default is the shipped
     # `MdlmObjective` bit for bit (`tests/unit/test_objective_pad_eos.py`).
-    "objective": ("pad_weight", "pad_norm", "eos_terminator", "t_weight", "cart_p", "cart_prefix"),
+    "objective": ("pad_weight", "pad_norm", "eos_terminator", "t_weight", "cart_p", "cart_prefix",
+                  # X-071: block-AR masking (`scmd.model.noise.block_ar`). `p_block = 0` never
+                  # calls it, so the objective is bitwise today's (`tests/unit/test_flat_inert.py`).
+                  "p_block", "block_len", "block_unit"),
     # corpus v5e, `[S43f]`: epochs whose end-of-epoch checkpoint is never pruned. Absent = none.
     "ckpt": ("keep_epochs",),
     # code-tree training (X-065..): feed the run seed into `ScmdConfig.init_seed`. The [S43f]
@@ -172,7 +175,7 @@ _OPTIONAL_DEFAULTS: Final[dict[str, Any]] = {
     "beta1": 0.9, "beta2": 0.95, "eps": 1e-8, "schedule_total_steps": 0,
     "dropout_dec": 0.0, "k_choices": "", "k_bucket": False, "len_bucket": False, "view_id": "", "keep_epochs": (),
     "pad_weight": 1.0, "pad_norm": "base", "eos_terminator": False, "t_weight": "inv_t",
-    "cart_p": 0.0, "cart_prefix": True,
+    "cart_p": 0.0, "cart_prefix": True, "p_block": 0.0, "block_len": 32, "block_unit": "fixed",
     "schedule_shape": "cosine", "decay_frac": 0.0, "decay_shape": "linear", "cooldown_beta2": 0.0,
     "optimizer": "adamw", "muon_momentum": 0.95, "sam_rho": 0.0, "sam_adaptive": False,
     "lr_spread": "none", "lr_spread_ratio": 1.0, "lr_spread_block": 0,
@@ -240,6 +243,8 @@ MATCHED_FIELDS: Final[tuple[str, ...]] = (
     "ptr_aux_weight",
     # P17: the same reasoning, and equal at their defaults, so every existing pair still diffs {}.
     "pad_weight", "pad_norm", "eos_terminator", "t_weight", "cart_p", "cart_prefix",
+    # X-071: block-AR masking is an objective knob like the rest. Equal at its defaults.
+    "p_block", "block_len", "block_unit",
     # K-bucketing: how a micro-batch is composed. Equal at its default.
     "k_bucket",
     # Length bucketing: the canvases a micro-batch is padded to. Equal at its default.
@@ -517,6 +522,12 @@ class RunSpec:
     t_weight: str = "inv_t"
     cart_p: float = 0.0
     cart_prefix: bool = True
+    #: `_OPTIONAL`, in `[objective]` — X-071. With probability `p_block` a row is masked
+    #: block-autoregressively (`scmd.model.noise.block_ar`): `block_len`-token blocks, or tactic
+    #: spans under `block_unit = "tactic"`. 0.0 is today's objective, and draws nothing.
+    p_block: float = 0.0
+    block_len: int = 32
+    block_unit: str = "fixed"
     #: `_OPTIONAL`, in `[optim]` — P17's schedule / optimiser arms. Inert at their defaults.
     schedule_shape: str = "cosine"
     decay_frac: float = 0.0
@@ -592,6 +603,9 @@ class RunSpec:
             cart_p=float(cfg["objective"].get("cart_p", _OPTIONAL_DEFAULTS["cart_p"])),
             cart_prefix=bool(cfg["objective"].get("cart_prefix",
                                                   _OPTIONAL_DEFAULTS["cart_prefix"])),
+            p_block=float(cfg["objective"].get("p_block", _OPTIONAL_DEFAULTS["p_block"])),
+            block_len=int(cfg["objective"].get("block_len", _OPTIONAL_DEFAULTS["block_len"])),
+            block_unit=str(cfg["objective"].get("block_unit", _OPTIONAL_DEFAULTS["block_unit"])),
             autocast=str(cfg["precision"]["autocast"]),
             compile_model=bool(cfg["perf"]["compile_model"]),
             flex_cross_attention=bool(cfg["perf"]["flex_cross_attention"]),
@@ -701,6 +715,22 @@ class RunSpec:
         if (self.t_weight == "cart") != (0.0 < self.cart_p < 1.0):
             raise RunError(f"objective.cart_p = {self.cart_p} with t_weight = {self.t_weight!r}: "
                            "cart needs cart_p in (0, 1), and any other weighting needs 0")
+        from scmd.model.noise import BLOCK_LEN, BLOCK_UNITS
+
+        if _OPTIONAL_DEFAULTS["block_len"] != BLOCK_LEN:
+            raise RunError("objective.block_len's default has drifted from noise.BLOCK_LEN")
+        if not 0.0 <= self.p_block <= 1.0:
+            raise RunError(f"objective.p_block must be in [0, 1], got {self.p_block}")
+        if self.block_len < 1:
+            raise RunError(f"objective.block_len must be >= 1, got {self.block_len}")
+        if self.block_unit not in BLOCK_UNITS:
+            raise RunError(f"objective.block_unit {self.block_unit!r} must be one of {BLOCK_UNITS}")
+        if self.p_block == 0.0 and (self.block_len != BLOCK_LEN or self.block_unit != "fixed"):
+            raise RunError("objective.block_len / block_unit are set but p_block = 0: a knob that "
+                           "does nothing is refused rather than ignored")
+        if self.p_block > 0.0 and self.t_weight == "cart":
+            raise RunError("objective.p_block > 0 with t_weight = 'cart' is refused (see "
+                           "`MdlmObjective`): CART reads the block cut's masked suffix as noise")
         knobs = self.objective_knobs()
         if self.arm == "ar" and knobs:
             raise RunError(f"objective knobs {sorted(knobs)} are set on the AR arm, which has no "
@@ -2443,7 +2473,8 @@ def _objective_for(spec: RunSpec) -> Any:
                          ptr_aux_weight=spec.ptr_aux_weight, pad_weight=spec.pad_weight,
                          pad_norm=spec.pad_norm, eos_terminator=spec.eos_terminator,
                          t_weight=spec.t_weight, cart_p=spec.cart_p,
-                         cart_prefix=spec.cart_prefix)
+                         cart_prefix=spec.cart_prefix, p_block=spec.p_block,
+                         block_len=spec.block_len, block_unit=spec.block_unit)
 
 
 # ══ `[S12]`'s three declared measurements ════════════════════════════════════════════════════════

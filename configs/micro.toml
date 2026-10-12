@@ -141,6 +141,14 @@ eos_terminator = false
 t_weight = "inv_t"
 cart_p = 0.0
 cart_prefix = true
+# ── X-071 `_OPTIONAL` keys, at the shipped values: `p_block` is the per-row probability of
+# block-autoregressive masking (`scmd.model.noise.block_ar`: blocks before a uniformly drawn block
+# clean, the block masked at `t`, later blocks masked and unscored, weight x the block count);
+# `block_len` the fixed block in tokens; `block_unit = "tactic"` cuts at outermost tactic spans
+# instead. `p_block = 0` draws nothing, so the objective is bitwise the shipped one.
+p_block = 0.0
+block_len = 32
+block_unit = "fixed"
 
 [precision]
 autocast = "bf16"
