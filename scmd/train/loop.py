@@ -777,6 +777,13 @@ class MakeBatch(Protocol):
     def __call__(self, indices: tuple[int, ...]) -> Any: ...
 
 
+def _empty_micro(ml: MicroLoss) -> bool:
+    """A micro-batch that scored no position: `denom == 0` and `n_masked == 0`, with a finite zero
+    `loss_sum`. Anything else with `denom <= 0` is still refused by `MicroLoss.check`."""
+    return (float(ml.denom) == 0.0 and int(ml.n_masked) == 0
+            and float(ml.loss_sum.detach()) == 0.0)
+
+
 class Accumulator:
     """Adds micro-batches up. Holds floats, not graph nodes — `backward` already happened."""
 
@@ -980,6 +987,18 @@ class Trainer:
                 break                                   # epoch boundary: this step is a short one
             taken.append(idx)
             ml = self._micro_loss(idx)
+            if _empty_micro(ml):
+                # A micro-batch with NO scored position — every row's draw left nothing masked
+                # (an all-unmasked draw at small `t`; under X-071's block-AR masking, a block row
+                # scores only its own block, so two block rows of a 2-row micro-batch can both
+                # come up empty). It adds 0 to `Σ loss_sum` and 0 to `Σ denom`, so dropping it
+                # from the backward is EXACT: the step's estimate `Σ loss_sum / Σ denom` is the
+                # same number with or without it, and nothing is divided by its own zero. Its
+                # examples still count (the per-example NELBO counts an empty draw as a 0
+                # contribution — `LossTerms.mean`), so it is added, never backward-ed. A step
+                # whose micro-batches are ALL empty has no gradient and is skipped below.
+                acc.add(ml, n_examples=len(idx))
+                continue
             ml.check()
             if not math.isfinite(float(ml.loss_sum.detach())):
                 return self._abort(acc, epoch, lr, t_start, "non-finite loss")
@@ -988,6 +1007,11 @@ class Trainer:
 
         if acc.n_micro == 0:
             raise RuntimeError("the epoch yielded no examples; `IndexStream` should have rolled it")
+        if acc.denom <= 0:
+            # Every micro-batch was empty (`_empty_micro`): `1 / Σ denom` is undefined and there is
+            # no gradient to take. The step updates nothing, exactly as a non-finite one.
+            return self._abort(acc, epoch, lr, t_start, "no scored position in any micro-batch",
+                               event="empty_step")
 
         if self.scaler is not None:
             # Ordering rule 2, first half: unscale before anything reads or rescales a gradient.
@@ -1103,7 +1127,7 @@ class Trainer:
         (self.scaler.scale(loss_sum) if self.scaler is not None else loss_sum).backward()
 
     def _abort(self, acc: Accumulator, epoch: int, lr: float, t_start: float,
-               reason: str) -> StepOutcome:
+               reason: str, *, event: str = "nonfinite_step") -> StepOutcome:
         """A non-finite step updates NOTHING: no parameters, no moments, no EMA, no step counter.
 
         The gradients are dropped rather than clipped into range — a NaN that reaches `opt.step()`
@@ -1126,7 +1150,7 @@ class Trainer:
             step_ms=(time.perf_counter() - t_start) * 1e3, clipped=False, skipped=True,
             reason=reason)
         if self.sink is not None:
-            self.sink.event("nonfinite_step", {"step": self.step, "reason": reason,
+            self.sink.event(event, {"step": self.step, "reason": reason,
                                                "epoch": epoch})
         return out
 

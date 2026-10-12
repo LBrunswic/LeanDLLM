@@ -317,6 +317,54 @@ def test_a_micro_batch_with_no_masked_position_is_refused():
         MicroLoss(loss_sum=torch.tensor(0.0), denom=0.0, n_masked=0).check()
 
 
+def _empty_on(calls: set[int]):
+    """A `make_batch` that scores NO position on the given call numbers (0-based) — the all-unmasked
+    micro-batch X-071's block-AR rows produce at a 2-row micro-batch — and is `_make_batch` otherwise."""
+    seen = [0]
+
+    def make(indices):
+        x, n = _make_batch(indices)
+        k = seen[0]
+        seen[0] += 1
+        return x, (0 if k in calls else n)
+    return make
+
+
+def test_an_empty_micro_batch_is_dropped_from_the_backward_and_the_step_is_exact():
+    """`Σ loss_sum / Σ denom` with a (0, 0) term is the same number without it, so the step's
+    gradient is the non-empty micro-batches' alone; the empty one's examples still count. Before
+    this, `ml.check()` raised mid-step (configs/micro-v5e-blockar.toml, tools/smoke/tree_micro.py)."""
+    cfg = _tiny_cfg(accum_steps=3)
+    tr = Trainer(model=_linear(), cfg=cfg, loss_fn=_linear_loss, make_batch=_empty_on({1}))
+    out = tr.run_step()
+    assert not out.skipped and out.micro_batches == 3 and out.n_examples == 6
+    model2 = _linear()
+    stream = IndexStream(cfg.n_examples, run_seed=cfg.seed, epoch=0)
+    denom = 0.0
+    for k in range(3):
+        idx = stream.take(cfg.micro_batch)
+        if k == 1:
+            continue
+        ml = _linear_loss(model2, _make_batch(idx))
+        ml.loss_sum.backward()
+        denom += ml.denom
+    assert out.denom == denom and out.n_masked == 4
+    with torch.no_grad():
+        for p in model2.parameters():
+            p.grad.mul_(1.0 / denom)
+    assert out.grad_norm_preclip == pytest.approx(grad_global_norm(model2.parameters()), rel=1e-6)
+
+
+def test_a_step_whose_micro_batches_are_all_empty_is_skipped_not_divided_by_zero():
+    tr = Trainer(model=_linear(), cfg=_tiny_cfg(), loss_fn=_linear_loss, make_batch=_empty_on({0, 1}))
+    before = [p.detach().clone() for p in tr.model.parameters()]
+    out = tr.run_step()
+    assert out.skipped and out.reason == "no scored position in any micro-batch"
+    assert tr.step == 0 and tr.n_skipped == 1
+    assert all(torch.equal(a, b) for a, b in zip(before, tr.model.parameters()))
+    assert not tr.run_step().skipped                     # the next step trains
+
+
 def test_a_non_scalar_loss_is_refused():
     with pytest.raises(ValueError, match="0-dim"):
         MicroLoss(loss_sum=torch.zeros(3), denom=1.0, n_masked=3).check()
