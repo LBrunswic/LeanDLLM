@@ -359,6 +359,40 @@ def test_the_preorder_rank_of_a_preorder_canvas_is_its_storage_index_and_clamps_
     assert x.shape == (2, 18, c.d) and torch.isfinite(x).all()
 
 
+@pytest.mark.parametrize("n", [300, 1000])
+def test_the_preorder_rank_is_exact_under_bf16_autocast_on_a_canvas_past_256_nodes(n):
+    """Training and eval run under bf16 autocast (§8.1), where `bmm` is a lower-precision op on
+    CPU and CUDA alike; bf16 rounds integers above 256, so a rank computed there is wrong for deep
+    nodes with nothing raised (adversarial review of c581d2c: 34/259/559 wrong ranks at
+    n = 300/600/1000). `tree_structure` takes the sums with autocast off."""
+    rng = random.Random(n)
+    # a pre-order tree of arity <= 3: a stack of (node, children still owed); when every owed
+    # child is placed before n nodes exist, the last node is owed one more
+    parent, stack = [-1], [[0, rng.randint(1, 3)]]
+    for v in range(1, n):
+        while stack and stack[-1][1] == 0:
+            stack.pop()
+        if not stack:
+            stack.append([v - 1, 1])
+        stack[-1][1] -= 1
+        parent.append(stack[-1][0])
+        stack.append([v, rng.randint(0, 3)])
+    par = torch.tensor([parent])
+    child = torch.zeros_like(par)
+    seen: dict[int, int] = {}
+    for v, p in enumerate(parent):
+        if p >= 0:
+            child[0, v] = seen.get(p, 0)
+            seen[p] = seen.get(p, 0) + 1
+    assert max(seen.values()) < 80              # below the child clamp: ranks must be a permutation
+    assert tree_structure(par, child, torch.ones_like(par, dtype=torch.bool),
+                          rank=True)["rank"].tolist() == [list(range(n))]      # fp32 reference
+    mask = torch.ones_like(par, dtype=torch.bool)
+    with torch.autocast("cpu", dtype=torch.bfloat16):
+        rank = tree_structure(par, child, mask, rank=True)["rank"]
+    assert rank.tolist() == [list(range(n))]
+
+
 def test_the_relation_buckets_on_a_hand_tree():
     #     0
     #    / \\

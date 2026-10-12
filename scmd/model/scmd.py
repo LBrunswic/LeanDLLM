@@ -944,7 +944,9 @@ def tree_structure(parent_pos: Tensor, child: Tensor, canvas_mask: Tensor, *, ra
       index 79 tie and their ranks are then not a permutation (a contract limit, reported).
     * `rel` `(B, L, L)`: `TREE_N_REL` buckets of key `j` relative to query `i` (see `TREE_N_REL`).
 
-    Integer sums are taken in float32 and are exact: every partial sum is at most `L²` <= 2^20.
+    Integer sums are taken in float32 with autocast disabled, and are then exact: every partial
+    sum is at most `L²` <= 2^20 < 2^24. (Under bf16 autocast they were not — ranks above 256
+    rounded; `test_model_tree.py` pins the 300+-node canvas under autocast.)
     """
     b, n = parent_pos.shape
     if child.shape != (b, n) or canvas_mask.shape != (b, n):
@@ -973,8 +975,13 @@ def tree_structure(parent_pos: Tensor, child: Tensor, canvas_mask: Tensor, *, ra
     if rank:
         anc_self = (dist > 0) | eye
         size = anc_self.sum(dim=1).to(torch.float32)                 # |subtree(j)| on the canvas
-        before = torch.bmm(earlier.to(torch.float32), size.unsqueeze(-1)).squeeze(-1)
-        r = torch.bmm(anc_self.to(torch.float32), (before + 1.0).unsqueeze(-1)).squeeze(-1) - 1.0
+        # Autocast OFF: under the training/eval bf16 autocast (§8.1) `bmm` is a lower-precision op
+        # on CPU and CUDA alike, and bf16's 8-bit mantissa rounds every rank above 256 — a deep
+        # node would read another node's `pos_dec` row with nothing raised.
+        with torch.autocast(device_type=parent_pos.device.type, enabled=False):
+            before = torch.bmm(earlier.to(torch.float32), size.unsqueeze(-1)).squeeze(-1)
+            r = torch.bmm(anc_self.to(torch.float32),
+                          (before + 1.0).unsqueeze(-1)).squeeze(-1) - 1.0
         out["rank"] = torch.where(real, r.round().to(torch.long), torch.zeros_like(parent_pos))
     if relations:
         later = sib & (child.unsqueeze(-2) > child.unsqueeze(-1))

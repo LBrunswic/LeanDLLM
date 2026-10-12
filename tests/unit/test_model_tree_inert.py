@@ -244,3 +244,27 @@ def test_pilot_v5e_with_tree_off_keeps_its_keys_its_draw_and_its_r9_solve(golden
     assert got["rng_params_sha256"] == want["rng_params_sha256"]
     assert got["rng_after_sha256"] == want["rng_after_sha256"]
     _same_r9(got["r9"], want["r9"], "pilot_v5e")
+
+
+@pytest.mark.parametrize("causal", [False, True])
+def test_the_flat_decoder_self_attention_is_called_with_no_mask_and_no_bias(causal):
+    """The flat path must keep passing `key_padding_mask=None` (and `attn_bias=None`) to the
+    decoder's self-attention. On CPU an all-True bool mask is bitwise identical to no mask, so the
+    golden above cannot see that change; on GPU it changes SDPA's backend. A spy pins it here
+    (adversarial review of c581d2c, mutation M2)."""
+    from dataclasses import replace
+    cfg = replace(MICRO_V5E, causal=causal)
+    torch.manual_seed(GLOBAL_SEED)
+    m = Scmd(cfg).eval()
+    seen: list[tuple[Any, Any]] = []
+    for layer in m.dec:
+        orig = layer.self_att.forward
+
+        def spy(x, *a, _orig=orig, **kw):
+            seen.append((kw.get("key_padding_mask", "absent"), kw.get("attn_bias", "absent")))
+            return _orig(x, *a, **kw)
+        layer.self_att.forward = spy
+    bt = v5e_batch(cfg)
+    with torch.no_grad():
+        m.decode(encode_batch(m, bt), bt["y_noisy"])
+    assert len(seen) == len(m.dec) and seen == [(None, None)] * len(m.dec)
