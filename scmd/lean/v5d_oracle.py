@@ -37,12 +37,16 @@ def rowcheck(requests: Sequence[dict], *, scmd_bench: str | Path, spec: str | Pa
              cap_gb: int | None = None, heavy_cap_gb: int | None = None, slice_cap_gb: int | None = None,
              reserve_gb: int = 12, python: str | None = None,
              timeout_s: float | None = None,
-             slice_name: str | None = None) -> tuple[list[dict], dict[str, Any]]:
+             slice_name: str | None = None, request_timeout_s: float | None = None,
+             max_respawns: int | None = None) -> tuple[list[dict], dict[str, Any]]:
     """Every request's `scmdb rowcheck` result, in request order, and the run's summary (with the
     checkout's commit and the spec it ran under). A cap left None is the spec's own elab cap, so a
     module that needed the heavy cap to build gets it here too. `slice_name` names the user slice
     every worker joins (scmd-bench's default, `scmdoracle.slice`, when None), so a caller can read
-    its workers' CPU from that slice's own cgroup."""
+    its workers' CPU from that slice's own cgroup. `request_timeout_s` is scmd-bench's per-request
+    wall-clock limit (K10, `--request-timeout-s`, branch exp/tree-print): a request with no verdict
+    after that long is answered `timeout` and its module's other requests keep theirs. None (the
+    default) passes no flag, so the command line is exactly what it was before the flag existed."""
     scmd_bench = Path(scmd_bench)
     if not (scmd_bench / "scmdb" / "rowcheck.py").exists():
         raise OracleError(f"{scmd_bench}: no scmdb/rowcheck.py (an scmd-bench checkout with the oracle)")
@@ -54,7 +58,8 @@ def rowcheck(requests: Sequence[dict], *, scmd_bench: str | Path, spec: str | Pa
         argv = [python or sys.executable, "-m", "scmdb", "rowcheck", str(Path(spec).resolve()),
                 "--requests", str(req), "--out", str(out), "--jobs", str(jobs), "--reserve-gb", str(reserve_gb)]
         for flag, v in (("--cap-gb", cap_gb), ("--heavy-cap-gb", heavy_cap_gb), ("--slice-cap-gb", slice_cap_gb),
-                        ("--slice", slice_name)):
+                        ("--slice", slice_name), ("--request-timeout-s", request_timeout_s),
+                        ("--max-respawns", max_respawns)):
             if v is not None:
                 argv += [flag, str(v)]
         p = subprocess.run(argv, cwd=str(scmd_bench), env=env, capture_output=True, text=True,

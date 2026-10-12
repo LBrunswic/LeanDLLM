@@ -1,0 +1,272 @@
+"""`scmd.lean.tree_print` (the code-tree renderer's Lean client, D20/D21) and its two drivers,
+`tools/measure/tree_k6.py` and `tools/measure/tree_gold_control.py`, without Lean: the tree JSON, the
+request and failure contract, identical-tree dedup and module packing over a stub oracle, the inert
+K10 flag on the spawn path, and each driver's pure reduction over fixture rows."""
+from __future__ import annotations
+
+import importlib.util
+import json
+import subprocess
+import sys
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+
+from scmd.lean import tree_print as TP
+from scmd.lean import v5d_oracle
+from scmd.lean import v5e_verify as VV
+
+REPO = Path(__file__).resolve().parents[2]
+
+
+def _tool(name: str):
+    spec = importlib.util.spec_from_file_location(f"_{name}_under_test", REPO / "tools" / "measure" / f"{name}.py")
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = mod                  # its dataclasses resolve their module through it
+    spec.loader.exec_module(mod)
+    return mod
+
+
+# ── the tree JSON ────────────────────────────────────────────────────────────────────────────────
+@pytest.mark.parametrize("s,parts", [
+    ("Lean.Parser.Term.paren", [["s", "Lean"], ["s", "Parser"], ["s", "Term"], ["s", "paren"]]),
+    ("«term_+_»", [["s", "term_+_"]]),
+    ("Mathlib.Tactic.«tactic_<;>_»", [["s", "Mathlib"], ["s", "Tactic"], ["s", "tactic_<;>_"]]),
+    ("«term_∘_».«x.y»", [["s", "term_∘_"], ["s", "x.y"]]),
+    ("x.1", [["s", "x"], ["n", 1]]),
+    ("x²", [["s", "x²"]]),
+    ("[anonymous]", []),
+])
+def test_name_parts_inverts_name_to_string(s, parts):
+    assert TP.name_parts(s) == parts
+
+
+@pytest.mark.parametrize("bad", ["a..b", "a.", "«x", "«x»y"])
+def test_name_parts_refuses_what_name_to_string_cannot_print(bad):
+    with pytest.raises(ValueError):
+        TP.name_parts(bad)
+
+
+POS = ["node", "Lean.Parser.Command.declValSimple", 5, 14,
+       [["atom", ":=", 5, 7],
+        ["node", "Lean.Parser.Term.paren", 8, 14,
+         [["node", "Lean.Parser.Term.hygienicLParen", 8, 9,
+           [["atom", "(", 8, 9], ["node", "hygieneInfo", None, None, [["ident", "", "[anonymous]", None, None]]]]],
+          ["ident", "rfl", "rfl", 9, 12], ["atom", ")", 13, 14]]],
+        ["node", "null", None, None, []]]]
+
+
+def test_positionless_and_strip_paren():
+    t = TP.positionless(POS)
+    assert t[1] == [["s", "Lean"], ["s", "Parser"], ["s", "Command"], ["s", "declValSimple"]]
+    assert t[2][1][2][1] == ["ident", "rfl", [["s", "rfl"]], []]
+    assert t[2][1][2][0][2][1] == ["node", [["s", "hygieneInfo"]], [["ident", "", [], []]]]
+    s = TP.strip_paren(t)
+    assert s[2][1] == TP.ident("rfl") and s[2][0] == ["atom", ":="] and len(s[2]) == 3
+    assert TP.strip_paren(s) == s
+
+
+def test_ident_is_the_parser_s_leaf_for_a_rendered_name():
+    assert TP.ident("_root_.Nat.succ") == ["ident", "_root_.Nat.succ",
+                                           [["s", "_root_"], ["s", "Nat"], ["s", "succ"]], []]
+
+
+def test_tree_sha_is_content_identity():
+    a = TP.positionless(POS)
+    assert TP.tree_sha(a) == TP.tree_sha(json.loads(json.dumps(a)))
+    assert TP.tree_sha(a) != TP.tree_sha(TP.strip_paren(a)) and len(TP.tree_sha(a)) == 32
+
+
+# ── the request and the classifier ───────────────────────────────────────────────────────────────
+def test_request_shape_is_sampler_eval_s_contract():
+    r = TP.build_request(7, "M", (("s", "Foo"), ("s", "bar")), ["atom", ":="])
+    assert r == {"id": 7, "module": "M", "const": [["s", "Foo"], ["s", "bar"]], "mode": "tree_print",
+                 "sep": "\n", "tree": ["atom", ":="], "width": 100}
+
+
+def test_every_non_print_is_a_named_failure():
+    assert TP.classify_print({"status": "printed", "printed": ":= rfl", "eq_p": False}) is None
+    for st in ("bad_tree", "print_error", "parse_back_error", "timeout", "module_failed"):
+        assert TP.classify_print({"status": st, "printed": None}) == f"tree_print_failed:{st}"
+    assert TP.classify_print({"status": "printed", "printed": None}) == "tree_print_failed:printed"
+
+
+# ── the pass over a stub oracle ──────────────────────────────────────────────────────────────────
+def _target(key, module="M", c=1):
+    return VV.Target(key, c, module, (("s", key),))
+
+
+class StubOracle:
+    """Prints a tree as its JSON; a tree whose first atom is `FAIL` is `bad_tree`; a module named
+    `DIES` fails its worker for any batch of more than one request (the bisect must isolate)."""
+
+    def __init__(self):
+        self.calls: list[list[dict]] = []
+
+    def __call__(self, reqs):
+        self.calls.append(reqs)
+        out = []
+        for r in reqs:
+            assert r["mode"] == "tree_print" and "proof" not in r
+            if r["module"] == "DIES" and len(reqs) > 1:
+                out.append({"id": r["id"], "status": "module_failed", "detail": "signal_9"})
+            elif r["tree"] == ["atom", "FAIL"]:
+                out.append({"id": r["id"], "status": "bad_tree", "printed": None, "unknown_kinds": ["X"]})
+            else:
+                out.append({"id": r["id"], "status": "printed", "printed": ":= " + json.dumps(r["tree"]),
+                            "eq_p": True, "guards": 0, "print_ms": 1, "eq_exact": True})
+        return out, {"n_requests": len(reqs)}
+
+
+def test_identical_trees_print_once_per_target_and_map_back():
+    o = StubOracle()
+    a, b = ["atom", "a"], ["atom", "b"]
+    items = [TP.PrintItem(0, _target("t1"), a), TP.PrintItem(1, _target("t1"), json.loads(json.dumps(a))),
+             TP.PrintItem(2, _target("t2"), a), TP.PrintItem(3, _target("t1"), b),
+             TP.PrintItem(4, _target("t3", "N"), ["atom", "FAIL"])]
+    res = TP.print_trees(items, check=o)
+    assert res.n_items == 5 and res.n_unique == 4
+    assert sum(len(c) for c in o.calls) == 4
+    assert res.for_item(0) is res.for_item(1) and res.for_item(0).printed == ':= ["atom", "a"]'
+    assert res.for_item(2).target == "t2" and res.for_item(3).printed == ':= ["atom", "b"]'
+    f = res.for_item(4)
+    assert f.status == "bad_tree" and f.failure == "tree_print_failed:bad_tree" and f.printed is None
+    assert f.extra["unknown_kinds"] == ["X"]
+    s = TP.summarize(res)
+    assert s["status"] == {"bad_tree": 1, "printed": 3} and s["eq_p_true"] == 3
+    assert s["failures"] == {"tree_print_failed:bad_tree": 1}
+
+
+def test_a_failed_worker_is_bisected_never_scored():
+    o = StubOracle()
+    items = [TP.PrintItem(i, _target(f"t{i}", "DIES"), ["atom", str(i)]) for i in range(3)]
+    res = TP.print_trees(items, check=o)
+    assert [res.for_item(i).status for i in range(3)] == ["printed"] * 3
+    assert res.bisect_calls > 0
+
+
+def test_calls_are_packed_by_module_as_the_verifier_packs_them():
+    reqs = [{"id": i, "module": m} for i, m in enumerate(["A"] * 5 + ["B"] * 3 + ["C"])]
+    calls = TP.plan_calls(reqs, max_requests=6, max_per_module=4)
+    assert [[r["id"] for r in c] for c in calls] == [[0, 1, 2, 3], [4, 5, 6, 7, 8]]
+    for c in calls:                                # never two groups of one module in one call
+        mods = [r["module"] for r in c]
+        assert all(mods.count(m) <= 4 for m in set(mods))
+
+
+# ── the spawn path: K10's flag is inert unless asked for ────────────────────────────────────────
+def test_v5d_oracle_passes_the_request_timeout_only_when_asked(tmp_path, monkeypatch):
+    bench = tmp_path / "bench"
+    (bench / "scmdb").mkdir(parents=True)
+    (bench / "scmdb" / "rowcheck.py").write_text("")
+    seen: list[list[str]] = []
+
+    def fake_run(argv, **kw):
+        if argv[:2] == ["git", "rev-parse"]:
+            return SimpleNamespace(returncode=0, stdout="abc\n", stderr="")
+        seen.append(list(argv))
+        reqs = [json.loads(l) for l in Path(argv[argv.index("--requests") + 1]).read_text().splitlines()]
+        Path(argv[argv.index("--out") + 1]).write_text(
+            "".join(json.dumps({"id": r["id"], "status": "alpha"}) + "\n" for r in reqs))
+        return SimpleNamespace(returncode=0, stdout="{}", stderr="")
+
+    monkeypatch.setattr(subprocess, "run", fake_run)
+    reqs = [{"id": 0, "module": "M", "const": [["s", "x"]], "sep": "\n", "proof": ":= rfl"}]
+    v5d_oracle.rowcheck(reqs, scmd_bench=bench, spec=tmp_path / "s.toml")
+    v5d_oracle.rowcheck(reqs, scmd_bench=bench, spec=tmp_path / "s.toml", request_timeout_s=30, max_respawns=2)
+    off, on = seen
+    assert "--request-timeout-s" not in off and "--max-respawns" not in off
+    assert on[on.index("--request-timeout-s") + 1] == "30" and on[on.index("--max-respawns") + 1] == "2"
+    tmp = lambda argv: [Path(x).name if "v5d-oracle-" in x else x for x in argv]  # noqa: E731
+    assert tmp([a for a in on if a not in ("--request-timeout-s", "30", "--max-respawns", "2")]) == tmp(off)
+
+
+def test_a_checkout_without_the_mode_is_refused(tmp_path):
+    pins = SimpleNamespace(scmd_bench=str(tmp_path), spec="s", scmd_bench_commit="x")
+    with pytest.raises(TP.TreePrintError, match="tree_print"):
+        TP.bound_tree_rowcheck(pins)
+    (tmp_path / TP.MODE_SOURCE).parent.mkdir(parents=True)
+    (tmp_path / TP.MODE_SOURCE).write_text("")
+    assert callable(TP.bound_tree_rowcheck(pins))
+
+
+# ── tools/measure/tree_k6.py ─────────────────────────────────────────────────────────────────────
+def _raw(tmp_path: Path, n_mod: int = 4, per: int = 3) -> Path:
+    raw = tmp_path / "raw"
+    raw.mkdir()
+    for m in range(n_mod):
+        lines = [json.dumps({"_module": f"M{m}"})]
+        for j in range(per):
+            c = 100 * m + j
+            lines.append(json.dumps({"id": f"gold:{c}", "c": str(c), "const": [["s", f"t{c}"]],
+                                     "syntax": POS, "printed": ":=\n  (rfl)"}))
+        lines.append(json.dumps({"id": "gold:x", "c": "999999", "const": [["s", "x"]], "syntax": None}))
+        (raw / f"M{m}.jsonl").write_text("\n".join(lines) + "\n")
+    return raw
+
+
+def test_k6_draw_is_seeded_and_bounded(tmp_path):
+    k6 = _tool("tree_k6")
+    raw = _raw(tmp_path)
+    a = k6.draw_rows(raw, 7, seed=1, per_file=2)
+    assert len(a) == 7 and a == k6.draw_rows(raw, 7, seed=1, per_file=2)
+    assert all(r["syntax"] for _, r in a) and max(sum(m == x for x, _ in a) for m, _ in a) <= 2
+    assert [r["id"] for _, r in a] != [r["id"] for _, r in k6.draw_rows(raw, 7, seed=2, per_file=2)]
+
+
+def test_k6_reduction_kills_below_the_bar(tmp_path):
+    k6 = _tool("tree_k6")
+    rows = k6.draw_rows(_raw(tmp_path), 10, seed=0)
+    items = k6.k6_items(rows, k6.canon_fns("strip_paren"))
+    assert all(it["reinflate_identity"] for it in items)
+
+    def pr(status="printed", eq_p=True, printed=":=\n  (rfl)"):
+        return TP.Printed("t", "s", status, printed if status == "printed" else None, eq_p, 0, 1,
+                          TP.classify_print({"status": status, "printed": printed if status == "printed" else None}),
+                          {"eq_exact": True, "cdot_parens_in": 0, "cdot_parens_out": 0})
+    good = k6.reduce(items, [pr() for _ in items])
+    assert good["R1"]["rate"] == 1.0 and good["kill"] is False and good["printed_identical"] == 1.0
+    bad = k6.reduce(items, [pr("parse_back_error")] + [pr()] * (len(items) - 1))
+    assert bad["R1"]["k"] == len(items) - 1 and bad["kill"] is True
+    assert bad["failures"] == {"tree_print_failed:parse_back_error": 1}
+    # an arm that loses more than parens fails the Python identity whatever Lean says
+    lossy = k6.k6_items(rows, lambda g: ["node", g[1], g[2][:1]])
+    assert k6.reduce(lossy, [pr() for _ in lossy])["failures"] == {"reinflate_not_identity": len(lossy)}
+
+
+# ── tools/measure/tree_gold_control.py ───────────────────────────────────────────────────────────
+def test_gold_control_over_stubs(tmp_path):
+    gc = _tool("tree_gold_control")
+    raw = _raw(tmp_path, n_mod=2, per=2)
+    pop = [("t0", 0), ("t1", 1), ("t100", 100), ("missing", 424242)]
+    idx = gc.raw_index(raw, {c for _, c in pop})
+    assert set(idx) == {0, 1, 100} and idx[100][0] == "M1"
+
+    def target_of(name, c, module, parts):
+        return VV.Target(name, c, module, tuple((k, p) for k, p in parts))
+    items = gc.raw_items(pop, idx, target_of)
+    assert [it.why for it in items] == [None, None, None, "no_gold_tree"]
+    items[1] = gc.GoldItem(items[1].target, ["atom", "FAIL"], items[1].gold_printed)
+
+    def verify_fn(cands):
+        checked = [VV.Checked(t.key, t.const_id, t.module, VV.proof_sha(text),
+                              VV.V_ACCEPTED if t.key != "t100" else VV.V_REJECTED, "x") for t, text in cands]
+        return SimpleNamespace(checked=checked, counts=lambda: {})
+    res = gc.control(items, print_check=StubOracle(), verify_fn=verify_fn)
+    assert res["n_targets"] == 4 and res["accepted"] == 1 and res["accepted_rate"] == 0.25
+    assert res["pass"] is False and res["tree_print_failed"] == 1 and res["refuse_tree_comparisons"] is True
+    assert res["classes"] == {"accepted": 1, "no_gold_tree": 1, "rejected": 1,
+                              "tree_print_failed:bad_tree": 1}
+    assert [r["class"] for r in res["rows"]] == ["accepted", "tree_print_failed:bad_tree", "rejected",
+                                                 "no_gold_tree"]
+
+
+def test_population_reader_refuses_a_malformed_population(tmp_path):
+    gc = _tool("tree_gold_control")
+    pop = gc.population(REPO / "tests" / "fixtures" / "eval_populations_v5e.json", "test1000")
+    assert len(pop) == 1000 and len({c for _, c in pop}) == 1000
+    p = tmp_path / "p.json"
+    p.write_text(json.dumps({"populations": {"x": {"names": ["a"], "const_ids": [1, 2], "n": 2}}}))
+    with pytest.raises(SystemExit):
+        gc.population(p, "x")

@@ -1,0 +1,338 @@
+"""The code-tree path's renderer, Lean half: a proof TREE to Lean text, through scmd-bench's
+`"mode": "tree_print"` (D20; `doc/tree-train/proposal-sampler-eval.md` §2).
+
+WHY LEAN PRINTS THE TREE. A tree model (`scmd.model.tree_sample`) emits a `Syntax` tree without the
+grouping parens Lean restores itself. A Python printer measured R1 = 0.014 on such trees (X-064 M2b,
+`strip_paren` printer-alone; `/data/scmd/data/x064/m2_mutants.json`), Lean's own parenthesizer then
+printer v2 0.998607 (same file). So the text is Lean's: scmd-bench's oracle reads the positionless
+tree (`ScmdOracle/TreeIn.lean`, the exporter's own JSON→`Syntax` reader, copied), runs the
+parenthesizer, prints with printer v2, parses the print back in the declaration's scope and compares
+the two trees modulo `paren` (`ScmdOracle/TreePrint.lean`). The printed text then goes, unchanged,
+to kernel-mode verification (`scmd.lean.v5e_verify`), which is R2's path.
+
+WHAT THIS MODULE DOES.
+- The request/response contract (`build_request`, `classify_print`) and the tree JSON
+  (`name_parts`, `positionless`, `ident`, `strip_paren`, `tree_sha`).
+- `print_trees`: every distinct (target, tree) printed ONCE (identical-tree dedup by `tree_sha`, the
+  same rule `v5e_verify.verify` applies to texts), packed into `scmdb rowcheck` calls by module as
+  `verify` packs them, each `module_failed` bisected by `v5e_verify.check_bisect`.
+- `bound_tree_rowcheck`: `scmd.lean.v5d_oracle.rowcheck` — the same spawn path the verifier uses —
+  bound to the pinned checkout (`v5e_verify.check_pins`), refusing a checkout without the mode, and
+  passing K10's per-request wall-clock limit (D21, `--request-timeout-s`) when one is asked for.
+
+Nothing here decides a proof's verdict: a print is a TEXT, and `v5e_verify` judges texts. A print
+with `eq_p = false` is still a text (its share is reported; sampler-eval §6 Q6 is open), and a tree
+the oracle could not print is a FAILURE class of its own, `tree_print_failed:<status>`
+(`classify_print`), never silently dropped.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import re
+import time
+from collections import Counter, defaultdict
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, Callable, Hashable, Iterable, Mapping, Sequence
+
+FORMAT = "scmd-tree-print/1"
+#: the oracle's `tree_print` statuses (`ScmdOracle/TreePrint.lean`); only `printed` yields a text
+STATUSES: tuple[str, ...] = ("printed", "bad_tree", "print_error", "parse_back_error")
+PRINTED = "printed"
+#: the classifier prefix a failed print carries into a draw record's `decode_error`
+FAIL_PREFIX = "tree_print_failed:"
+#: the request members `tree_print` reads (`scmdb/rowcheck.py` `REQUEST_KEYS`)
+SEP = "\n"
+WIDTH = 100
+#: the file whose presence says a scmd-bench checkout has the mode (branch `exp/tree-print`)
+MODE_SOURCE = Path("lean/scmd-oracle/ScmdOracle/TreePrint.lean")
+
+_NUM = re.compile(r"[0-9]+")
+
+
+class TreePrintError(RuntimeError):
+    pass
+
+
+# ══ the tree JSON ════════════════════════════════════════════════════════════════════════════════
+def name_parts(s: str) -> list[list]:
+    """`Name.toString`'s output back to `nameJson` parts (`[["s", "Nat"], ["n", 3]]`): `[anonymous]`
+    is the empty name, a `«…»` span is ONE component (Mathlib's `«term_+_»`), an unescaped ASCII-digit
+    component is numeric (`Name.toString` escapes a string component of digits). The same function
+    as scmd-bench `scmdb/tree_json.py`, which its tests pin."""
+    if s == "[anonymous]":
+        return []
+    parts: list[list] = []
+    i, n = 0, len(s)
+    while True:
+        if i < n and s[i] == "«":
+            j = s.find("»", i + 1)
+            if j < 0:
+                raise ValueError(f"unterminated « in {s!r}")
+            parts.append(["s", s[i + 1:j]])
+            i = j + 1
+        else:
+            j = s.find(".", i)
+            j = n if j < 0 else j
+            comp = s[i:j]
+            if not comp:
+                raise ValueError(f"empty name component in {s!r}")
+            parts.append(["n", int(comp)] if _NUM.fullmatch(comp) else ["s", comp])
+            i = j
+        if i == n:
+            return parts
+        if s[i] != ".":
+            raise ValueError(f"unexpected {s[i]!r} after a component in {s!r}")
+        i += 1
+
+
+def positionless(t: Sequence) -> list:
+    """A syntax-mode tree (`["node", kind, s, e, [children]]`, `["atom", v, s, e]`,
+    `["ident", raw, val, s, e]`, `["missing"]`; X-064's stored format) as the positionless JSON
+    `tree_print` reads (`["node", parts, [children]]`, `["atom", v]`, `["ident", raw, parts, []]`)."""
+    tag = t[0]
+    if tag == "node":
+        return ["node", name_parts(t[1]), [positionless(c) for c in t[4]]]
+    if tag == "atom":
+        return ["atom", t[1]]
+    if tag == "ident":
+        return ["ident", t[1], name_parts(t[2]), []]
+    if tag == "missing":
+        return ["missing"]
+    raise ValueError(f"not a syntax node: {tag!r}")
+
+
+def ident(raw: str) -> list:
+    """An identifier leaf as the PARSER builds it from the text `raw` (a rendered global name such as
+    `_root_.Nat.succ`, a local, a field): its value is `raw` read as a name, with no
+    pre-resolutions. This is how a renderer turns a resolved name into a leaf."""
+    return ["ident", raw, name_parts(raw), []]
+
+
+PAREN = [["s", "Lean"], ["s", "Parser"], ["s", "Term"], ["s", "paren"]]
+
+
+def strip_paren(t: Sequence) -> list:
+    """The positionless tree with every `Term.paren` (3 children) replaced by its term: the
+    comparison `tree_print`'s `eq_p` makes (`Mut.stripW { paren := true }`), on the Python side."""
+    if t[0] != "node":
+        return list(t)
+    if t[1] == PAREN and len(t[2]) == 3:
+        return strip_paren(t[2][1])
+    return ["node", t[1], [strip_paren(c) for c in t[2]]]
+
+
+def tree_sha(tree: Any) -> str:
+    """The identity of a tree for dedup and records: sha256 of its canonical JSON, 32 hex."""
+    b = json.dumps(tree, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    return hashlib.sha256(b).hexdigest()[:32]
+
+
+# ══ the request and the classifier ═══════════════════════════════════════════════════════════════
+def build_request(rid: Any, module: str, const: Sequence[Sequence[Any]], tree: Any, *, sep: str = SEP,
+                  width: int = WIDTH) -> dict[str, Any]:
+    """One `"mode": "tree_print"` request (`→ {"id","module","const","mode":"tree_print","sep",
+    "tree","width"}`, sampler-eval §2)."""
+    return {"id": rid, "module": module, "const": [[k, p] for k, p in const], "mode": "tree_print",
+            "sep": sep, "tree": tree, "width": int(width)}
+
+
+def classify_print(res: Mapping[str, Any]) -> str | None:
+    """None when the oracle printed a text; else the failure class `tree_print_failed:<status>`
+    (`bad_tree`, `print_error`, `parse_back_error`, and the driver's own `timeout` /
+    `module_failed`, which say the tree was never judged)."""
+    st = str(res.get("status", ""))
+    if st == PRINTED and isinstance(res.get("printed"), str):
+        return None
+    return FAIL_PREFIX + (st or "no_status")
+
+
+# ══ the pass ═════════════════════════════════════════════════════════════════════════════════════
+CheckFn = Callable[[list[dict]], tuple[list[dict], dict]]
+
+
+@dataclass(frozen=True)
+class PrintItem:
+    """One tree to print. `key` is the caller's (a draw's `(target, draw)`, a gold row's id);
+    `target` is a `v5e_verify.Target` (or anything with `.key`, `.module`, `.const_json()`)."""
+
+    key: Hashable
+    target: Any
+    tree: Any
+
+
+@dataclass(frozen=True)
+class Printed:
+    """One distinct (target, tree): what the oracle made of it."""
+
+    target: str
+    tree_sha: str
+    status: str
+    printed: str | None
+    eq_p: bool | None
+    guards: int | None
+    print_ms: int | None
+    failure: str | None
+    #: the oracle's diagnostics (`paren_changed`, `eq_exact`, `p_parse_error`, `unknown_kinds`, …)
+    extra: Mapping[str, Any] = field(default_factory=dict)
+
+    def as_dict(self) -> dict[str, Any]:
+        return {"target": self.target, "tree_sha": self.tree_sha, "status": self.status,
+                "printed": self.printed, "eq_p": self.eq_p, "guards": self.guards,
+                "print_ms": self.print_ms, "failure": self.failure, **dict(self.extra)}
+
+
+#: oracle members kept in `Printed.extra` (the rest — `src`, `refs`, `tactics` — is the header's)
+_EXTRA = ("paren_changed", "paren_error", "eq_p_noguard", "eq_exact", "cdot_parens_in", "cdot_parens_out",
+          "p_print_error", "p_parse_error", "p_diff", "unknown_kinds", "missing", "tree_error", "detail",
+          "request_ms")
+
+
+@dataclass
+class PrintResult:
+    printed: list[Printed]
+    #: per input item, in input order: its index into `printed`
+    of_item: list[int]
+    n_items: int
+    n_unique: int
+    calls: int
+    bisect_calls: int
+    wall_s: float
+    summaries: list[dict] = field(default_factory=list)
+
+    def for_item(self, i: int) -> Printed:
+        return self.printed[self.of_item[i]]
+
+    def counts(self) -> dict[str, int]:
+        return dict(sorted(Counter(p.status for p in self.printed).items()))
+
+
+def plan_calls(requests: list[dict], *, max_requests: int = 20000, max_per_module: int = 256) -> list[list[dict]]:
+    """Requests packed into `rowcheck` calls exactly as `v5e_verify.verify` packs them: by module,
+    at most `max_per_module` of one module per call, at most `max_requests` per call, and never two
+    groups of one module in one call (so a module is elaborated once per call)."""
+    by_mod: dict[str, list[dict]] = defaultdict(list)
+    for r in requests:
+        by_mod[r["module"]].append(r)
+    groups = [rs[i:i + max_per_module] for m in sorted(by_mod)
+              for rs in [by_mod[m]] for i in range(0, len(rs), max_per_module)]
+    calls: list[list[dict]] = [[]]
+    for g in groups:
+        if calls[-1] and (len(calls[-1]) + len(g) > max_requests
+                          or any(r["module"] == g[0]["module"] for r in calls[-1])):
+            calls.append([])
+        calls[-1].extend(g)
+    return [c for c in calls if c]
+
+
+def print_trees(items: Iterable[PrintItem], *, check: CheckFn, sep: str = SEP, width: int = WIDTH,
+                max_requests: int = 20000, max_per_module: int = 256,
+                progress: Callable[[str], None] | None = None) -> PrintResult:
+    """Print every distinct (target, tree) once; `check` is a `rowcheck` bound to a checkout with
+    the mode (`bound_tree_rowcheck`, or a stub in tests)."""
+    from scmd.lean.v5e_verify import CheckLog, check_bisect
+
+    t0 = time.time()
+    items = list(items)
+    uniq: dict[tuple[str, str], int] = {}
+    reqs: list[dict] = []
+    keys: list[tuple[str, str]] = []
+    of_item: list[int] = []
+    for it in items:
+        k = (str(it.target.key), tree_sha(it.tree))
+        if k not in uniq:
+            uniq[k] = len(keys)
+            keys.append(k)
+            reqs.append(build_request(len(reqs), it.target.module, it.target.const_json(), it.tree,
+                                      sep=sep, width=width))
+        of_item.append(uniq[k])
+    out: list[Printed | None] = [None] * len(keys)
+    log = CheckLog()
+    calls = plan_calls(reqs, max_requests=max_requests, max_per_module=max_per_module)
+    for i, call in enumerate(calls):
+        if progress:
+            progress(f"tree_print call {i + 1}/{len(calls)}: {len(call)} trees, "
+                     f"{len({r['module'] for r in call})} modules")
+        for o in check_bisect(call, check, log=log):
+            rid = int(o["id"])
+            st = str(o.get("status", ""))
+            out[rid] = Printed(keys[rid][0], keys[rid][1], st,
+                               o.get("printed") if isinstance(o.get("printed"), str) else None,
+                               o.get("eq_p") if isinstance(o.get("eq_p"), bool) else None,
+                               o.get("guards"), o.get("print_ms"), classify_print(o),
+                               {k: o[k] for k in _EXTRA if k in o})
+    missing = [i for i, p in enumerate(out) if p is None]
+    if missing:
+        raise TreePrintError(f"{len(missing)} trees got no answer (first request id {missing[0]})")
+    return PrintResult([p for p in out if p is not None], of_item, len(items), len(keys), log.calls,
+                       log.bisect_calls, round(time.time() - t0, 1), log.summaries)
+
+
+def summarize(res: PrintResult) -> dict[str, Any]:
+    """The pass's counts over DISTINCT trees: statuses, failure classes, `eq_p` among printed (and its
+    false share, reported because such a print is still verified), guards fired, print time."""
+    pr = [p for p in res.printed if p.status == PRINTED]
+    ms = sorted(int(p.print_ms) for p in res.printed if isinstance(p.print_ms, int))
+    return {"format": FORMAT, "n_items": res.n_items, "n_unique": res.n_unique,
+            "status": res.counts(),
+            "failures": dict(sorted(Counter(p.failure for p in res.printed if p.failure).items())),
+            "printed": len(pr), "eq_p_true": sum(p.eq_p is True for p in pr),
+            "eq_p_false": sum(p.eq_p is False for p in pr),
+            "guards_fired": sum(1 for p in pr if (p.guards or 0) > 0),
+            "print_ms": {"n": len(ms), "max": ms[-1] if ms else None,
+                         "p50": ms[len(ms) // 2] if ms else None,
+                         "sum": sum(ms)},
+            "calls": res.calls, "bisect_calls": res.bisect_calls, "wall_s": res.wall_s}
+
+
+# ══ the oracle, bound ════════════════════════════════════════════════════════════════════════════
+def require_mode(scmd_bench: str | Path) -> None:
+    """Refuse a checkout whose oracle has no `tree_print` mode (scmd-bench `exp/tree-print`)."""
+    if not (Path(scmd_bench) / MODE_SOURCE).is_file():
+        raise TreePrintError(f"{scmd_bench}: no {MODE_SOURCE} — not a checkout with `\"mode\": \"tree_print\"` "
+                             "(scmd-bench branch exp/tree-print)")
+
+
+def bound_tree_rowcheck(pins: Any, *, jobs: int = 2, cap_gb: int | None = 8, heavy_cap_gb: int | None = 16,
+                        slice_cap_gb: int | None = 24, reserve_gb: int = 12, python: str | None = None,
+                        timeout_s: float | None = None, request_timeout_s: float | None = None,
+                        max_respawns: int | None = None, slice_name: str = "scmdtreeprint.slice") -> CheckFn:
+    """`v5d_oracle.rowcheck` bound to `pins` (`v5e_verify.check_pins`), as `v5e_verify.bound_rowcheck`
+    binds it, plus K10's per-request limit when `request_timeout_s` is given. Its own slice, so its
+    CPU is told apart from the verifier's (`scmdv5everify.slice`)."""
+    from scmd.lean.v5d_oracle import rowcheck
+
+    require_mode(pins.scmd_bench)
+
+    def check(reqs: list[dict]) -> tuple[list[dict], dict]:
+        res, summary = rowcheck(reqs, scmd_bench=pins.scmd_bench, spec=pins.spec, jobs=jobs, cap_gb=cap_gb,
+                                heavy_cap_gb=heavy_cap_gb, slice_cap_gb=slice_cap_gb, reserve_gb=reserve_gb,
+                                python=python, timeout_s=timeout_s, slice_name=slice_name,
+                                request_timeout_s=request_timeout_s, max_respawns=max_respawns)
+        if summary.get("scmd_bench_commit") != pins.scmd_bench_commit:
+            raise TreePrintError(f"the checkout moved during the pass: {summary.get('scmd_bench_commit')} "
+                                 f"!= {pins.scmd_bench_commit}")
+        return res, summary
+    return check
+
+
+def write_prints(path: str | Path, res: PrintResult, *, pins: Mapping[str, Any] | None = None,
+                 extra: Mapping[str, Any] | None = None) -> Path:
+    """`<path>` (JSONL, one distinct (target, tree) per line) and `<path>.meta.json` beside it."""
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with open(path, "w", encoding="utf-8") as fh:
+        for p in res.printed:
+            fh.write(json.dumps(p.as_dict(), ensure_ascii=False, sort_keys=True) + "\n")
+    meta = {"format": FORMAT, "pins": dict(pins or {}), **summarize(res), "summaries": res.summaries,
+            **dict(extra or {})}
+    Path(str(path) + ".meta.json").write_text(json.dumps(meta, indent=1, sort_keys=True, default=str) + "\n",
+                                              encoding="utf-8")
+    return path
+
+
+__all__ = ["FAIL_PREFIX", "FORMAT", "MODE_SOURCE", "PRINTED", "PrintItem", "PrintResult", "Printed", "STATUSES",
+           "TreePrintError", "bound_tree_rowcheck", "build_request", "classify_print", "ident", "name_parts",
+           "plan_calls", "positionless", "print_trees", "require_mode", "strip_paren", "summarize", "tree_sha",
+           "write_prints"]
