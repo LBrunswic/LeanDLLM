@@ -1,0 +1,1174 @@
+<!doctype html><html lang="en" data-theme="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>v5e post-mortem — [S43f] — 2026-10-12</title><style>
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:#0d1117;color:#e6edf3;
+ font:15px/1.55 system-ui,-apple-system,"Segoe UI",Helvetica,Arial,sans-serif}
+#deck{max-width:1280px;margin:0 auto;padding:16px}
+header.top{padding:8px 4px 2px}
+h1{font-size:28px;line-height:1.25;margin:4px 0 10px;color:#fff;letter-spacing:-.3px}
+section.level2{background:#161b22;border:1px solid #30363d;border-radius:10px;margin:0 0 18px;padding:26px 34px 24px}
+h2{font-size:21px;line-height:1.3;margin:0 0 14px;color:#fff;border-bottom:2px solid #30363d;padding-bottom:8px}
+h3{font-size:16px;margin:18px 0 8px;color:#7ee787}
+p{margin:0 0 10px} ul,ol{margin:0 0 12px;padding-left:22px} li{margin:0 0 5px}
+code{background:#21262d;border:1px solid #30363d;border-radius:4px;padding:.05em .32em;
+ font:12.5px/1.4 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:#ffa657}
+strong{color:#fff;font-weight:650} em{color:#c9d1d9} a{color:#58a6ff}
+blockquote{margin:12px 0;padding:10px 16px;background:#1c2128;border-left:4px solid #d29922;border-radius:0 7px 7px 0;color:#c9d1d9}
+blockquote p{margin:0}
+table{border-collapse:collapse;width:100%;margin:10px 0 14px;font-size:13.2px}
+th,td{border:1px solid #30363d;padding:6px 10px;text-align:left;vertical-align:top}
+th{background:#21262d;color:#fff;font-weight:650} tbody tr:nth-child(even){background:#1b2129}
+td code{white-space:normal}
+hr{display:none}
+p.part{display:grid;grid-template-columns:190px 1fr;gap:14px;margin:0;padding:8px 0;border-top:1px solid #262c36}
+p.part:first-of-type{border-top:none}
+p.part > .k{color:#8b949e;font-size:12px;font-weight:650;text-transform:uppercase;letter-spacing:.06em;padding-top:2px}
+p.part.result{background:#0f2417;margin:4px -12px;padding:10px 12px;border-radius:7px;border-top:none}
+p.part.result > .k{color:#7ee787}
+p.part.status > span:last-child{color:#d2a8ff;font-weight:600}
+nav.toc{columns:3;font-size:13px;margin:8px 0 0} nav.toc a{color:#9ecbff;text-decoration:none}
+.gantt-wrap{margin:6px -10px 4px}
+</style></head><body><div id="deck"><section id="v5e-post-mortem--s43f-the-first-v5e-pilot--2026-10-12" class="level1">
+<h1>v5e post-mortem — <code>[S43f]</code>, the first v5e pilot · 2026-10-12</h1><nav class="toc"><div><a href="#0--bottom-line">0 · Bottom line</a></div><div><a href="#1--what-s43f-was-for">1 · What [S43f] was for</a></div><div><a href="#2--the-decision-record">2 · The decision record</a></div><div><a href="#3--why-the-model-scores-what-it-scores">3 · Why the model scores what it scores</a></div><div><a href="#4--why-the-core-arms-lose">4 · Why the core arms lose</a></div><div><a href="#5--what-v5e-can-and-cannot-claim">5 · What v5e can and cannot claim</a></div><div><a href="#6--operations-what-it-cost">6 · Operations: what it cost</a></div><div><a href="#7--lessons-already-on-record-repeated">7 · Lessons already on record, repeated</a></div><div><a href="#8--what-went-right">8 · What went right</a></div><div><a href="#9--corrections-to-existing-records">9 · Corrections to existing records</a></div><div><a href="#10--proposed-actions-cheapest-first">10 · Proposed actions, cheapest first</a></div><div><a href="#11--what-is-not-claimed">11 · What is not claimed</a></div><div><a href="#provenance">Provenance</a></div></nav>
+<blockquote>
+<p><em>Analysis report. Nothing here moves a <code>config/gates.toml</code> threshold, edits an <code>[m]</code> figure, emits a stage report or rewrites a campaign artifact. Every figure names the artifact it was reduced from. All new artifacts are under <code>/data/scmd/data/s43f_v1/postmortem/</code> on node1, and the scripts that produced them are committed beside this file in <code>tools/measure/v5e_postmortem/</code>. Times are UTC.</em></p>
+</blockquote>
+<section id="0--bottom-line" class="level2">
+<h2>0 · Bottom line</h2>
+<ol type="1">
+<li><strong>D7 = <code>none</code>, and the result does not depend on how the campaign is scored.</strong> Both named-core arms lose to <code>none</code> at both seeds. The two-seed mean paired gain in complement pass@32 is <strong>−0.0226 for <code>lean_core</code>, 95% CI [−0.0331, −0.0122]</strong>, and <strong>−0.0245 for <code>top100</code>, CI [−0.0347, −0.0144]</strong>. The signed rule needs a positive gain at both seeds. Both arms are significantly <em>worse</em>, not merely not better (§2).</li>
+<li><strong>The record says something different: <code>score/</code> reads D7 as "UNREAD".</strong> That is a scorer-invocation defect, not a data defect. <code>v5e-score</code> was run without <code>--population</code> and without <code>--r9</code>, so it failed <code>population_sha</code> because the population was rebuilt from the draws with <code>final=False</code>. It also failed every <code>r9.*</code> validity check, because with no file every arm counts as out of band. The draws' population sha equals the committed one exactly. Rescored into a scratch directory with the committed fixture and a re-derived R9 file, every validity row passes, D7 reads "qualifying arms []", and no number moves (§2.2). <strong>The full score's rc=1 was logged Sun 11 Oct 15:28:47Z and nobody acted on it.</strong></li>
+<li><strong>The absolute level is set by the sampler more than by the model.</strong> About <strong>two thirds of complement draws fail on syntax</strong> before Lean judges them: 41.0% do not decode and 26–28% fail to parse. 92% of the decode failures are a cst2k template hole filled by a non-name token (§3.2). X-064 measured that committing one token per step cuts syntax failure to 0.125–0.154 and roughly triples pass@1. At equal compute that gain is not yet significant: +0.036 [−0.00005, +0.072] pooled.</li>
+<li><strong>What the model solves is short.</strong> Gold proofs of solved targets have a median of 4 words, 7 tokens and 2 pointers; never-solved ones 15 words, 30 tokens and 5 pointers. The solve rate is 84% for 1–8 gold tokens, 27% for 9–16 and ≈1% beyond. <strong>92% of accepted complement draws are term proofs citing a BASE pointer.</strong> Automation-only proofs are 4.3% of accepted draws. The model does cite BASE when it succeeds, but no control shows that it <em>selects</em> from BASE (§5).</li>
+<li><strong>Training did its job; evaluation is where the campaign leaked.</strong> All six runs reached 100 epochs, and none overfits: held-out loss is at its minimum by epochs 90–95. Complement pass@32 is still rising at epoch 100, +0.040 from epoch 50 for <code>none</code>. The operational losses were the queue timeouts set from a design estimate (a recorded lesson repeated almost verbatim), the batch-64 OOM (≈19 idle card-hours, ≈+9 h on the headline), a skipped score step, the missing scorer flags, and a headline that sat unread for ≈26.5 h (§6).</li>
+<li><strong>Two records are wrong and should be corrected.</strong>
+<ul>
+<li>Seeds 1 and 2 of each arm started from <strong>identical weights</strong>: <code>init_seed = 0</code> is never fed by the run seed. The [S43f] report §1.0 says the seeds differ in initial weights.</li>
+<li>D7's committed state is "UNREAD" when the substance is a clean <code>none</code> (§9).</li>
+</ul></li>
+</ol>
+<hr />
+</section>
+<section id="1--what-s43f-was-for" class="level2">
+<h2>1 · What <code>[S43f]</code> was for</h2>
+<p><strong>D7, the named core.</strong> A core constant gets its own vocabulary row: it can be written by name anywhere and is never a <code>BASE</code> slot. Every other constant is reachable only through a slot pointer. <code>[S43f]</code> settles D7 with three arms that differ in <code>n_core</code> alone:</p>
+<table>
+<thead>
+<tr>
+<th>arm</th>
+<th><code>n_core</code></th>
+<th>which constants</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>none</code></td>
+<td>0</td>
+<td>none: every constant goes through BASE. This is the default a core arm must beat.</td>
+</tr>
+<tr>
+<td><code>lean_core</code></td>
+<td>164</td>
+<td>lean4-package constants referenced in ≥ 0.1% of training rows</td>
+</tr>
+<tr>
+<td><code>top100</code></td>
+<td>100</td>
+<td>the 100 constants training proofs write most often</td>
+</tr>
+</tbody>
+</table>
+<p>Each arm ran 2 seeds × 100 epochs on pilot-40M at the v5e geometry (2+9, K 128, Lt 1,024 / Ly 512), on view <code>545a1e67…</code> with cst2k (V_tok 2,560). The objective was MDLM with an eos terminator and pad weight 0.1. Draws used the pinned <code>ConfidenceSampler</code> (32 steps, T 0.7), 160 draws per target at epoch 100, on 1,000 seeded test targets. Verification ran in kernel mode at release-b5.</p>
+<p><strong>The signed rule</strong> (<code>[S43f.thresholds]</code> on <code>corpus/v5e</code>, signed 2026-10-04, re-signed 2026-10-07 as BD-033). An arm qualifies iff its mean paired pass@32 gain over <code>none</code> on the ambient floor's complement is &gt; 0 at <strong>both</strong> seeds <strong>and</strong> the 95% target-bootstrap CI of the two-seed mean excludes 0. D7 is <code>none</code> if no arm qualifies.</p>
+<p><strong>Consequences, as recorded before the result.</strong></p>
+<ul>
+<li>A winning core would have ridden into the main-150M scale-up on the v5e full corpus, with a matched AR baseline kept for the pass@32+ successor of R4. It would also have reshaped X-062, for example to "foundation ∪ winner".</li>
+<li><code>none</code> keeps the default. Either way, the D1–D7 dynamic-vocabulary redesign and <code>locals_dense</code> land after the pilot (BD-019, BD-020).</li>
+<li><em>Name collision:</em> that D1–D7 is a different numbering from the provisional defaults D1–D13 of which this D7 is one.</li>
+</ul>
+<p><strong>No prior was recorded.</strong> There was no predicted gain, no MDE and no power statement for <code>[S43f]</code>. The nearest resolution figure is X-056's 0.021 (2 SE of complement pass@32 on heldout600). v5e's realised CI half-width is ≈0.010, and it carries evaluation noise only (see §2.3). The two <code>none</code> seeds differ by 0.008 at pass@32.</p>
+<hr />
+</section>
+<section id="2--the-decision-record" class="level2">
+<h2>2 · The decision record</h2>
+<section id="21--the-headline" class="level3">
+<h3>2.1 · The headline</h3>
+<p>From <code>/data/scmd/data/s43f_v1/score/SUMMARY.json</code> (sha256 <code>20f0da4b…</code>), epoch 100, EMA weights, on the complement of the ambient floor. The floor closes 119/1,000 targets; the complement is the other 881.</p>
+<table>
+<thead>
+<tr>
+<th>arm</th>
+<th>seed</th>
+<th>pass@1</th>
+<th>pass@32</th>
+<th>pass@128</th>
+<th>ever solved</th>
+<th>paired gain vs <code>none</code> (pass@32)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>none</td>
+<td>1</td>
+<td>0.0348</td>
+<td><strong>0.1025</strong></td>
+<td>0.1352</td>
+<td>124</td>
+<td>—</td>
+</tr>
+<tr>
+<td>none</td>
+<td>2</td>
+<td>0.0345</td>
+<td><strong>0.1102</strong></td>
+<td>0.1411</td>
+<td>129</td>
+<td>—</td>
+</tr>
+<tr>
+<td>lean_core</td>
+<td>1</td>
+<td>0.0289</td>
+<td>0.0895</td>
+<td>0.1170</td>
+<td>107</td>
+<td>−0.0130</td>
+</tr>
+<tr>
+<td>lean_core</td>
+<td>2</td>
+<td>0.0274</td>
+<td>0.0780</td>
+<td>0.1098</td>
+<td>101</td>
+<td>−0.0322</td>
+</tr>
+<tr>
+<td>top100</td>
+<td>1</td>
+<td>0.0265</td>
+<td>0.0808</td>
+<td>0.1059</td>
+<td>97</td>
+<td>−0.0217</td>
+</tr>
+<tr>
+<td>top100</td>
+<td>2</td>
+<td>0.0285</td>
+<td>0.0828</td>
+<td>0.1137</td>
+<td>105</td>
+<td>−0.0273</td>
+</tr>
+</tbody>
+</table>
+<table>
+<thead>
+<tr>
+<th>arm</th>
+<th>two-seed mean gain</th>
+<th>95% CI (10,000 target resamples, seed 20261004)</th>
+<th>qualifies</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>lean_core</td>
+<td>−0.0226</td>
+<td>[−0.0331, −0.0122]</td>
+<td>no</td>
+</tr>
+<tr>
+<td>top100</td>
+<td>−0.0245</td>
+<td>[−0.0347, −0.0144]</td>
+<td>no</td>
+</tr>
+</tbody>
+</table>
+<p>Over all 1,000 targets, <code>none</code> seed 2 reads pass@32 0.1777 and pass@128 0.2106.</p>
+</section>
+<section id="22--why-the-record-says-unread-and-the-rescore" class="level3">
+<h3>2.2 · Why the record says "UNREAD", and the rescore</h3>
+<p>Both <code>score/</code> and <code>score-headline/</code> give <code>eval.s43f_d7</code> = <em>"UNREAD — validity not met: ['population_sha', 'r9.lean_core', 'r9.none', 'r9.top100']"</em>. The mechanism, at checkout <code>~/LeanDLLM-v5e-train</code> @ <code>4e68c2c</code>:</p>
+<ul>
+<li><strong>The calls.</strong> <code>/data/scmd/pm/orch-s43f-verify-v2.sh:62</code> (score-headline, re-run by hand at 10:32Z) and <code>:67</code> (score/) pass neither <code>--population</code> nor <code>--r9</code>. Both flags exist at <code>scmd/eval/v5e_cli.py:517-519</code>.</li>
+<li><strong>The population.</strong> With no <code>--population</code>, <code>v5e_cli.py:391-397</code> rebuilds the population from the draws with <code>final: False</code>. <code>v5e_score.py:223</code> then requires <code>final</code>. The rebuilt sha is <code>6d09b412…</code> — <strong>exactly</strong> the committed <code>test1000_population_sha</code>. The committed fixture <code>tests/fixtures/eval_populations_v5e.json</code> is <code>final: true</code> (committed at <code>0144502</code>, before launch).</li>
+<li><strong>R9.</strong> With no <code>--r9</code>, <code>v5e_cli.py:405</code> passes <code>{}</code>, and <code>v5e_score.py:273</code> marks every arm out of band.</li>
+<li><strong>Why nobody noticed.</strong> The printout truncates the sha to 40 characters (<code>v5e_cli.py:414</code>), so the row read <code>6d09b412…bf0f == 6d09b412…c5</code> — a missing flag that looks like a mismatch. The full score's rc=1 (from <code>v5e_cli.py:430</code>) was logged at <code>/data/scmd/pm/orch-s43f-verify.log</code>, 15:28:47Z, and nothing read it.</li>
+</ul>
+<p><strong>R9 at construction was never recorded for the six runs.</strong> It means the pointer-head calibration <code>Scmd._calibrate_pointer</code> performs at build time (<code>scmd/model/scmd.py:795-814, 930-1000</code>), against the band in <code>[S9.thresholds]</code> (<code>config/gates.toml:2131-2134</code>):</p>
+<ul>
+<li>pointer mass in [0.5, 2.0] × K/(V_out+K);</li>
+<li>argmax rate in [2e-4, 0.30].</li>
+</ul>
+<p><code>tests/unit/test_model_v5e_tiers.py:217</code> asserts that band per arm and passed in the launch suites, but it records no numbers. RV-03 gives post-geometry values for two arms, in prose only. The <code>R9_LO/R9_HI = 0.2/5.0</code> in <code>tools/measure/v5e_emission*.py</code> is a different R9: training-time emission measured relative to gold.</p>
+<p>Construction is deterministic (explicit CPU generator, <code>init_seed = 0</code>) and <code>scmd/model</code> is byte-identical between the launch commit <code>8d89663</code> and <code>4e68c2c</code>. So it was re-derived on CPU (<code>tools/measure/v5e_postmortem/r9_at_construction.py</code> → <code>postmortem/r9_at_construction{,.provenance}.json</code>):</p>
+<table>
+<thead>
+<tr>
+<th>arm</th>
+<th>V_out</th>
+<th>mass</th>
+<th>band</th>
+<th>argmax rate</th>
+<th>in band</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>none</td>
+<td>2,560</td>
+<td>0.047652</td>
+<td>[0.0238, 0.0952]</td>
+<td>0.048828</td>
+<td>yes</td>
+</tr>
+<tr>
+<td>lean_core</td>
+<td>2,724</td>
+<td>0.044936</td>
+<td>[0.0224, 0.0898]</td>
+<td>0.044922</td>
+<td>yes</td>
+</tr>
+<tr>
+<td>top100</td>
+<td>2,660</td>
+<td>0.045947</td>
+<td>[0.0230, 0.0918]</td>
+<td>0.046875</td>
+<td>yes</td>
+</tr>
+</tbody>
+</table>
+<p><code>none</code> and <code>lean_core</code> reproduce RV-03's prose to four decimals. Parameter counts match the runs' own records.</p>
+<p><strong>Rescore</strong> into <code>postmortem/score-rescored/</code> (rc = 0; <code>score/</code> and <code>score-headline/</code> untouched):</p>
+<ul>
+<li><code>population_sha</code> changes fail → pass.</li>
+<li>D7's source changes from "UNREAD …" to "qualifying arms []". The value stays <code>none</code>.</li>
+<li><code>eval.s43f_heldout600_continuity</code> is now emitted: 600 held-out, 546 in view, all test-side, 23 inside test1000.</li>
+<li>Every other row is unchanged, and <code>per_target.jsonl</code> is byte-identical.</li>
+</ul>
+<p><strong>Caveat:</strong> the R9 file is a re-derivation, not a launch record.</p>
+</section>
+<section id="23--robustness" class="level3">
+<h3>2.3 · Robustness</h3>
+<ul>
+<li><strong>Draw count.</strong> The rule's comment says "from 64 draws each". It predates the 2026-10-05 pass@128 amendment that raised headline draws to 160, and the scorer used all 160. Recomputed on the first 64, the last 64 and 20 random 64-subsets, D7 is <code>none</code> every time. The best gain of any arm at any seed is −0.0058, and the largest CI upper bound is −0.0088 (<code>postmortem/decision_robustness.json</code>, sha <code>ddba36b1…</code>).</li>
+<li><strong>The CI does not carry training variance.</strong> It resamples targets, not training runs. Worse, the two seeds share initial weights: the run seed never reaches <code>init_seed</code> (<code>scmd/model/scmd.py:243, 803</code>; <code>build_model</code> in <code>scmd/train/run.py</code> passes no seed). So the two-seed design samples data order and noise only. This does not threaten the outcome, since every arm×seed gain is negative and both seed pairs sit beyond <code>none</code>'s own seed spread. But no <code>[S43f]</code> interval should be quoted as a run-to-run interval.</li>
+</ul>
+</section>
+<section id="24--required-measurements-with-no-row-11-of-42" class="level3">
+<h3>2.4 · Required measurements with no row (11 of 42)</h3>
+<table>
+<thead>
+<tr>
+<th>key(s)</th>
+<th>why</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>eval.s43f_r9_in_band.{none,lean_core,top100}</code></td>
+<td><strong>No producer.</strong> <code>--r9</code> is consumed as validity input only and never emitted as a row. The gap is recorded at <code>tests/unit/test_eval_v5e_score.py:218</code> and <code>test_gate_key_producers.py:147</code>.</td>
+</tr>
+<tr>
+<td><code>eval.s43f_deps_removed_ratio.{3 arms}</code></td>
+<td>Never drawn. <code>V5eSource.from_host</code> refuses every ablation (<code>scmd/train/v5e.py:531-532</code>). Signed report-only.</td>
+</tr>
+<tr>
+<td><code>eval.s43f_heldout600_continuity</code></td>
+<td>A producer exists, but it reads the fixture, which <code>score/</code> was not given. The rescore emits it.</td>
+</tr>
+<tr>
+<td><code>train.s43f_{nelbo_final,unanchored_rate,placement,days_per_run}</code></td>
+<td>No producer (<code>KNOWN_UNSATISFIABLE</code>, <code>test_gate_key_producers.py:155-158</code>). The raw material exists in each run's <code>metrics.jsonl</code> and <code>s43f_v1/heldout/</code>.</td>
+</tr>
+</tbody>
+</table>
+<hr />
+</section>
+</section>
+<section id="3--why-the-model-scores-what-it-scores" class="level2">
+<h2>3 · Why the model scores what it scores</h2>
+<p>Everything in this section is from <code>postmortem/anatomy.json</code> (sha <code>aff3451a…</code>, script <code>tools/measure/v5e_postmortem/anatomy.py</code>, which takes ≈4 s). The join reproduces the scorer exactly:</p>
+<ul>
+<li>0 per-target <code>[n,c]</code> mismatches against <code>score/per_target.jsonl</code>;</li>
+<li>all six pass@32 values to 6 decimals;</li>
+<li>the headline counts: accepted 82,592 / decode error 363,618 / rejected 513,788 / unverified 2.</li>
+</ul>
+<section id="31--the-funnel-at-epoch-100" class="level3">
+<h3>3.1 · The funnel at epoch 100</h3>
+<p>Complement (881 targets), both seeds pooled per arm, 281,920 draws per arm:</p>
+<table>
+<thead>
+<tr>
+<th>arm</th>
+<th>decode error</th>
+<th>decodable</th>
+<th>distinct texts</th>
+<th>rejected (share of draws)</th>
+<th>accepted (share of draws)</th>
+<th>distinct accepted</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>none</td>
+<td>0.401</td>
+<td>168,742</td>
+<td>141,024</td>
+<td>0.564</td>
+<td>0.0346</td>
+<td>624</td>
+</tr>
+<tr>
+<td>lean_core</td>
+<td>0.410</td>
+<td>166,433</td>
+<td>139,526</td>
+<td>0.562</td>
+<td>0.0281</td>
+<td>506</td>
+</tr>
+<tr>
+<td>top100</td>
+<td>0.419</td>
+<td>163,688</td>
+<td>138,360</td>
+<td>0.553</td>
+<td>0.0275</td>
+<td>479</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Rejection classes</strong>, as a share of all complement draws over the six runs. Classified by an explicit regex table over Lean's message, kept in <code>anatomy.json</code> → <code>meta.reason_regex_table</code>.</p>
+<table>
+<thead>
+<tr>
+<th>class</th>
+<th>share</th>
+<th>what it is</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>parse_other</td>
+<td>0.149</td>
+<td></td>
+</tr>
+<tr>
+<td>type_mismatch</td>
+<td>0.114</td>
+<td></td>
+</tr>
+<tr>
+<td>unknown_tactic</td>
+<td>0.064</td>
+<td>a name or local written where a tactic belongs</td>
+</tr>
+<tr>
+<td>truncated_proof</td>
+<td>0.058</td>
+<td>the audit <code>#eval</code> lands inside an unfinished proof</td>
+</tr>
+<tr>
+<td>tactic_failed</td>
+<td>0.040</td>
+<td></td>
+</tr>
+<tr>
+<td>unsolved_goals</td>
+<td>0.040</td>
+<td></td>
+</tr>
+<tr>
+<td>unknown_constant_or_field</td>
+<td>0.038</td>
+<td></td>
+</tr>
+<tr>
+<td>tactic_keyword_as_term</td>
+<td>0.023</td>
+<td>e.g. <code>rw</code> in term position</td>
+</tr>
+<tr>
+<td>underdetermined, unknown_local, structure_or_pattern, instance, timeout, other</td>
+<td>0.034 together</td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<p><strong>By group:</strong></p>
+<table>
+<thead>
+<tr>
+<th>group</th>
+<th>share of draws</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>syntax (parse)</td>
+<td>0.26–0.28, i.e. 47% of rejections</td>
+</tr>
+<tr>
+<td>elaboration</td>
+<td>≈0.14</td>
+</tr>
+<tr>
+<td>proof search</td>
+<td>≈0.08</td>
+</tr>
+<tr>
+<td>name resolution</td>
+<td>≈0.05</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Decode plus parse is ≈0.66 of complement draws.</strong> That agrees with X-064's independent 0.644 / 0.676 on 200 targets. Nothing was refused by the text guard or the axiom audit at epoch 100.</p>
+<p>On the 119 floor targets the same model decodes far more often (decode error 0.13–0.16) and accepts 48–52% of draws.</p>
+</section>
+<section id="32--what-a-decode-error-is" class="level3">
+<h3>3.2 · What a decode error is</h3>
+<p>The decoder (<code>scmd/tok/cst/decode.py:ids_to_symbols</code>, via <code>decode2.decode_proof</code> ← <code>V5eSource.decode</code>) expands 540 of the 2,560 cst2k tokens as <strong>templates with holes</strong>. Each hole takes the next id, which must be a name: a pointer, a core token, <code>⟨self⟩</code> or a local. Pooled over the complement at epoch 100:</p>
+<table>
+<thead>
+<tr>
+<th>sub-cause</th>
+<th>share of decode errors</th>
+<th>share of draws</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>a hole filled by an ordinary token</td>
+<td>≈92%</td>
+<td>0.35–0.41</td>
+</tr>
+<tr>
+<td>a template as the last id before <code>&lt;eos&gt;</code></td>
+<td>≈7%</td>
+<td>≈0.029</td>
+</tr>
+<tr>
+<td>a special token in the text</td>
+<td>&lt; 0.01%</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<p>The pointer-error path (a pointer to an empty slot) never fires.</p>
+<p><strong>What fills the hole instead of a name:</strong></p>
+<table>
+<thead>
+<tr>
+<th>filler</th>
+<th>share</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>punctuation or a keyword</td>
+<td>42%</td>
+</tr>
+<tr>
+<td>another template</td>
+<td>24%</td>
+</tr>
+<tr>
+<td>the space key</td>
+<td>18%</td>
+</tr>
+<tr>
+<td>a layout token</td>
+<td>12%</td>
+</tr>
+</tbody>
+</table>
+<p>The single template <code>,␣□</code> (a comma-separated name list) is 17% of the fillers and 52% of the end-of-proof cases. The model writes a list separator and then skips the name.</p>
+<p><strong>Decode error grows with sampled length:</strong></p>
+<table>
+<thead>
+<tr>
+<th>sampled length (tokens)</th>
+<th>1–8</th>
+<th>9–16</th>
+<th>17–32</th>
+<th>33–64</th>
+<th>65–128</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>decode error</td>
+<td>0.105</td>
+<td>0.34</td>
+<td>0.48</td>
+<td>0.61</td>
+<td>0.67</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Draws are far longer than gold.</strong> At epoch 100, 21–30% of complement draws run to 256–511 tokens and up to 4.7% fill the whole 512-token window without <code>&lt;eos&gt;</code>. Only 3.5% of gold proofs are that long: the gold median is 20 tokens and the mean 52.5. The eos terminator ended <em>some</em> runaway generation — 30% of draws never emit <code>&lt;eos&gt;</code> at epoch 16 — but not the long tail.</p>
+<p><strong>Decode error does not fall with training.</strong></p>
+<table>
+<thead>
+<tr>
+<th>arm</th>
+<th>e16</th>
+<th>e50</th>
+<th>e100</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>none</td>
+<td>0.428</td>
+<td>0.337</td>
+<td>0.401</td>
+</tr>
+<tr>
+<td>lean_core</td>
+<td>0.351</td>
+<td>0.339</td>
+<td>0.410</td>
+</tr>
+<tr>
+<td>top100</td>
+<td>0.373</td>
+<td>0.342</td>
+<td>0.419</td>
+</tr>
+</tbody>
+</table>
+<p>It falls from epoch 16 to 50, then rises again to epoch 100 in every arm, while pass@k keeps improving. Epochs 16 and 50 were drawn at 64 per target, so read this as a direction, not a curve.</p>
+<p><strong>Reading.</strong> This is the parallel-commitment failure that X-064 attacked. The 32-step <code>ConfidenceSampler</code> commits several positions per step independently, so a hole and its filler are chosen without seeing each other. The stop clause could not see it, because it reads teacher-forced pointer emission (0.666–0.715, pass). The one sampled reading before the result — pointer share 0.038 against gold 0.12 at epoch 9, with 9–13 of 20 draws undecodable (<code>4e68c2c</code>) — was recorded and, correctly under the pre-registration, not acted on.</p>
+</section>
+<section id="33--what-is-solved" class="level3">
+<h3>3.3 · What is solved</h3>
+<p>Solved means at least one accepted draw in any of the six runs: 182 targets solved, 699 never (gold verifies on 697 of those 699).</p>
+<p><strong>Gold proofs, solved vs never solved:</strong></p>
+<table>
+<thead>
+<tr>
+<th>gold proof</th>
+<th>solved, median</th>
+<th>never solved, median</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>words</td>
+<td>4</td>
+<td>15</td>
+</tr>
+<tr>
+<td>tokens</td>
+<td>7</td>
+<td>30</td>
+</tr>
+<tr>
+<td>pointers</td>
+<td>2</td>
+<td>5</td>
+</tr>
+<tr>
+<td>tactics</td>
+<td>0</td>
+<td>2</td>
+</tr>
+<tr>
+<td>BASE slots</td>
+<td>50</td>
+<td>62</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Solve rate:</strong></p>
+<table>
+<thead>
+<tr>
+<th>by gold length (tokens)</th>
+<th>1–8</th>
+<th>9–16</th>
+<th>17–64</th>
+<th>&gt; 64</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>solve rate</td>
+<td>84%</td>
+<td>27%</td>
+<td>≈1%</td>
+<td>0</td>
+</tr>
+</tbody>
+</table>
+<table>
+<thead>
+<tr>
+<th>by gold pointers</th>
+<th>1</th>
+<th>2–3</th>
+<th>4–7</th>
+<th>8+</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>solve rate</td>
+<td>64%</td>
+<td>31%</td>
+<td>3%</td>
+<td>0</td>
+</tr>
+</tbody>
+</table>
+<table>
+<thead>
+<tr>
+<th>by proof style</th>
+<th>term</th>
+<th>tactic, 1</th>
+<th>tactic, 2</th>
+<th>tactic, 3–5</th>
+<th>tactic, 6+</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>solve rate</td>
+<td>36.9%</td>
+<td>34%</td>
+<td>9.6%</td>
+<td>0.7%</td>
+<td>0</td>
+</tr>
+</tbody>
+</table>
+<p>Tactic proofs overall solve at 10.7%.</p>
+<p><strong>Accepted draws:</strong></p>
+<ul>
+<li>Mean ≈5 tokens, carrying 1.1–1.5 pointers.</li>
+<li>Acceptance is 18% for draws of 1–8 tokens, 0.8% for 9–16, and ≈0 beyond.</li>
+<li>94.2% are term proofs, then <code>simp</code> 4.2%, <code>apply</code> 0.9%, <code>rw</code> 0.5%.</li>
+<li><strong>92% are a term proof citing a BASE pointer.</strong> Automation-only proofs (≤ 2 tactics from simp, aesop, omega, decide, rfl …) are 16.2% of distinct accepted proofs but only 4.3% of accepted draws, and almost all of them still cite a pointer.</li>
+<li>In <code>none</code>, 99.96–99.98% of accepted draws cite at least one BASE pointer.</li>
+<li>≈57% of distinct accepted proofs equal the gold proof up to whitespace (179/315 for <code>none</code> seed 1).</li>
+</ul>
+<p><strong>Reading.</strong> The model is a competent <strong>short-term-proof completer</strong>. Where it succeeds, it names the right one or two premises from a 128-slot BASE — accepted draws carry the gold pointer count in over 99% of cases. It cannot yet sustain a proof past ~16 tokens through the 32-step sampler.</p>
+</section>
+<section id="34--learning-curve" class="level3">
+<h3>3.4 · Learning curve</h3>
+<table>
+<thead>
+<tr>
+<th>run</th>
+<th>pass@32 e16</th>
+<th>e50</th>
+<th>e100</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>none s1</td>
+<td>.019</td>
+<td>.063</td>
+<td>.102</td>
+</tr>
+<tr>
+<td>none s2</td>
+<td>.028</td>
+<td>.069</td>
+<td>.110</td>
+</tr>
+<tr>
+<td>lean_core s1</td>
+<td>.017</td>
+<td>.058</td>
+<td>.089</td>
+</tr>
+<tr>
+<td>lean_core s2</td>
+<td>.023</td>
+<td>.064</td>
+<td>.078</td>
+</tr>
+<tr>
+<td>top100 s1</td>
+<td>.024</td>
+<td>.055</td>
+<td>.081</td>
+</tr>
+<tr>
+<td>top100 s2</td>
+<td>.022</td>
+<td>.058</td>
+<td>.083</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>pass@k has not saturated.</strong> For <code>none</code>, epoch 50 → 100 added ≈+0.040, about the same as 16 → 50 (+0.041/+0.044). The per-epoch gain has roughly halved but not flattened, and pass@1 more than doubled from epoch 50 to 100 (0.015 → 0.035).</li>
+<li><strong>Held-out loss has flattened:</strong> −0.0005 to −0.0008 over the last 10 epochs for <code>none</code>, best epoch 90–95.</li>
+<li>This is the S16-era warning again, in v5e: <strong>held-out NELBO stops ranking checkpoints before verified pass@k does.</strong></li>
+</ul>
+<hr />
+</section>
+</section>
+<section id="4--why-the-core-arms-lose" class="level2">
+<h2>4 · Why the core arms lose</h2>
+<p>Paired per target, pass@32 on the complement (<code>anatomy.json</code> → <code>paired_vs_none</code>, <code>emission</code>).</p>
+<p><strong>Exclusive solves:</strong></p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>lean_core s1</th>
+<th>lean_core s2</th>
+<th>top100 s1</th>
+<th>top100 s2</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>none</code> solves, core does not</td>
+<td>40</td>
+<td>47</td>
+<td>47</td>
+<td>42</td>
+</tr>
+<tr>
+<td>core solves, <code>none</code> does not</td>
+<td>23</td>
+<td>19</td>
+<td>20</td>
+<td>18</td>
+</tr>
+</tbody>
+</table>
+<p>Between the two seeds of one arm, exclusive solves run 22–34 in each direction and are roughly symmetric. The core-vs-<code>none</code> asymmetry is beyond that.</p>
+<p><strong>What the loss is made of:</strong></p>
+<ul>
+<li><strong>It is not concentrated where gold uses a core constant.</strong> That share is the same among <code>none</code>-only targets as among all <code>none</code>-solved ones (≈ 8–11 of 40–47 against 22–27 of 124–129). Split by target, <code>lean_core</code>'s −0.0226 is −0.0162 from 577 targets without a core constant and −0.0064 from 304 with one. In <em>relative</em> terms the core-using targets lose more: −32% against −19%.</li>
+<li><strong>It sits at the short, solvable end:</strong> gold proofs with 1–3 pointers and ≤ 11 words. Targets with 4+ pointers score ≈0 in every arm. Term-proof targets carry −0.0176.</li>
+<li><strong>It is half rate and half breadth.</strong>
+<ul>
+<li>−0.0128 comes from lower rates on targets both arms solve.</li>
+<li>−0.016 comes from <code>none</code>-only targets, offset by +0.006 from core-only ones.</li>
+</ul></li>
+</ul>
+<p><strong>The arm-level rates:</strong></p>
+<ul>
+<li><strong>Decode error does not explain it.</strong> It is inconsistent across seeds: <code>none</code> 0.381/0.422, <code>lean_core</code> 0.412/0.407, <code>top100</code> 0.442/0.397.</li>
+<li><strong>Acceptance among decodable draws does.</strong> It is lower in both core arms: <code>none</code> 0.056/0.060, <code>lean_core</code> 0.049/0.046, <code>top100</code> 0.048/0.047.</li>
+</ul>
+<p><strong>The core tokens themselves:</strong></p>
+<ul>
+<li><strong>Where gold needs a core constant</strong>, the constant is never in the core arm's BASE, by construction.
+<ul>
+<li>Only 30% (<code>lean_core</code>) and 35–40% (<code>top100</code>) of draws on those targets contain any core token.</li>
+<li>Draws without one verify at 0.02–0.06%.</li>
+<li>Draws with one verify at 3.9–5.2%, above <code>none</code>'s 2.4–2.7% on the same targets.</li>
+</ul></li>
+<li><strong>Where gold needs none</strong>, the arm still emits a core token in 8.9% (<code>lean_core</code>) and 14–16% (<code>top100</code>) of draws, and those draws verify at ≈0%.</li>
+<li><strong>Removing those draws does not close the gap:</strong> <code>lean_core</code> seed 1 goes 0.116 → 0.116 against <code>none</code>'s 0.130 on the same no-core targets. The remainder is breadth: the same per-draw success spread over fewer targets.</li>
+<li>The core arms emit ≈4.1–5.2 pointers per draw against 7.7 in gold. Gold pointer share is 14.7% under <code>none</code> against 13.2% / 12.4% under the core arms.</li>
+</ul>
+<p><strong>Two hypotheses.</strong> Neither is tested, and each has a cheap test that needs no sampling:</p>
+<ul>
+<li><strong>H-A — the core-token decision is miscalibrated.</strong> A vocabulary row has no slot statement to condition on, so the model under-produces needed core tokens (≈70% missing) and over-produces unneeded ones (9–16%). It explains the core-constant targets' loss, not the no-core targets'.
+<ul>
+<li><em>Test:</em> teacher-forced core-token precision/recall on the 1,000 held-out rows, with the machinery of <code>v5e_draw.pointer_emission</code>.</li>
+</ul></li>
+<li><strong>H-B — moving frequent constants into the vocabulary weakens the pointer/premise policy as a whole.</strong> It is consistent with the deficit persisting on core-free draws of no-core targets, the lower gold pointer share, and frequent single collapsed wrong modes, e.g. one wrong <code>Ideal.IsTwoSided.mul_mem_of_left x₃</code> repeated in 79 draws. The vocabulary rows compete with the pointer head, which is R9 at training time rather than at construction.
+<ul>
+<li><em>Test:</em> teacher-forced pointer top-1 / MRR at gold pointer positions on no-core held-out rows, epoch 100, across arms. The <code>ptr/*.json</code> records exist for epoch 16 only.</li>
+</ul></li>
+</ul>
+<p>A third candidate — the core arms remove a BASE-presence cue — is weak for <code>lean_core</code>: in <code>none</code> a <code>lean_core</code> constant in BASE is cited 6.6% of the time against 10.9% for others. It is moderate for <code>top100</code>: 23.5% against 9.3%.</p>
+<p><strong>What this means for X-062</strong> (the 401-constant foundation core, [S43g] drafted and unsigned).</p>
+<ul>
+<li>118 of <code>lean_core</code>'s 164 constants are in <code>foundation</code>, and <code>lean_core</code> lost significantly.</li>
+<li>X-062's own document says its prediction is not withdrawn by D7 = <code>none</code>, and the mechanism it argues — grounding — is not what §4 measured.</li>
+<li>But H-A and H-B both predict that a <em>larger</em> static core loses <em>more</em>. Both are testable in an hour of CPU on existing checkpoints, before two pilot runs are spent (§10, action 3).</li>
+</ul>
+<hr />
+</section>
+<section id="5--what-v5e-can-and-cannot-claim" class="level2">
+<h2>5 · What v5e can and cannot claim</h2>
+<ul>
+<li><p><strong>There is no reference arm.</strong> v5e has no matched AR arm (none exists on any v5e branch; <code>matched_ar()</code> was deferred to the post-D7 scale-up) and no <code>deps_removed</code> control (never drawn; the source refuses ablations). The floor is the only reference.</p></li>
+<li><p><strong>C1</strong> (selection over a presented set) <strong>cannot be addressed.</strong> Accepted proofs cite BASE pointers, but that shows the output space works, not that the model chooses among 128 slots better than chance or than an AR model.</p></li>
+<li><p><strong>C2</strong> (repetition tolerance): the non-comparative half is <strong>consistent</strong>. There is no held-out overfit at 100 epochs, and pass@k is still rising. The comparative half — AR saturating sooner — is untested.</p></li>
+<li><p><strong>C3</strong> (repair): not tested.</p></li>
+<li><p><strong>The verifier has no BASE-admissibility check</strong> (<code>doc/v5e-eval-2026-10-04.md</code> §1: a text guard plus an axiom audit). Names reach a proof only through pointer, core or self ids, so a constant outside BASE cannot be <em>written</em>. A tactic such as <code>simp</code> or <code>aesop</code> still reaches the whole environment, exactly as the floor's battery does. Automation-only accepted draws are 4.3%, so this bounds rather than invalidates the headline.</p></li>
+<li><p><strong>The earlier pilots cannot be compared with v5e.</strong> v5e complement pass@32 is 0.10–0.11. The corpus_v2 pilot reads 0.1027 on its 147-target complement (C1 sampler) and 0.0706 on heldout600's 502. They differ in:</p>
+<ul>
+<li>targets (23 of heldout600 are in test1000);</li>
+<li>floor (0.119 against 0.265 / 0.163);</li>
+<li>verifier semantics (no admissibility stage) and Lean pin;</li>
+<li>BASE presentation (types only, randomised locals);</li>
+<li>output space and sampler.</li>
+</ul>
+<p>"Same order of magnitude" is the most that can be said. The only diffusion-vs-AR evidence in the project is still S17's, and it reads against SCMD.</p></li>
+</ul>
+<hr />
+</section>
+<section id="6--operations-what-it-cost" class="level2">
+<h2>6 · Operations: what it cost</h2>
+<p>Launch (07 Oct 15:15Z, relaunch at <code>85c2523</code>) to full score (11 Oct 15:28Z) was <strong>97.3 h</strong>.</p>
+<table>
+<thead>
+<tr>
+<th>phase</th>
+<th>cost</th>
+<th>against estimate</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>preparation (stage ids → launch)</td>
+<td>10-04 11:55 → 10-07 14:08, ≈3.1 d</td>
+<td>—</td>
+</tr>
+<tr>
+<td>training</td>
+<td>≈2.8 d wall, <strong>≈14.9 card-days</strong> (including dark gaps), plus ≈6 card-h lost at first launch</td>
+<td>~12 card-days estimated (BD-033): <strong>+24%</strong></td>
+</tr>
+<tr>
+<td>draws</td>
+<td><strong>≈88 card-h</strong></td>
+<td>~67 h: <strong>+32%</strong></td>
+</tr>
+<tr>
+<td>held-out loss</td>
+<td>4.3 h on third</td>
+<td>—</td>
+</tr>
+<tr>
+<td>verification (node1 CPU)</td>
+<td>12.5 h, of which the headline took 8.2 h; plus ≈1.1 h redone and 3 h 50 m of orphaned workers</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<p>Per-run cost was 2.03–2.11 d on the 4090 against 1.5 d estimated, and 2.21–2.67 d on the 5080 against 2.0 d.</p>
+<section id="defects-in-cost-order" class="level3">
+<h3>Defects, in cost order</h3>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>defect</th>
+<th>evidence</th>
+<th>cost</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td><strong>Batch-64 OOM during draws.</strong> Target 11 of e50 <code>none</code> s1 on ws-rtx4090 allocated 21.67 GB and asked for 2.16 GB more. The dry run was CPU-only and the draw smoke was 5 targets × n=4, so batch 64 never ran at full shape. It recurred in X-064 (<code>--oom-halve</code>, <code>d0b51c7</code>).</td>
+<td><code>orch-s43f-draws-node1.log</code> 23:21 Fri → 09:07 Sat</td>
+<td><strong>≈19 idle card-h; headline ≈+9 h</strong></td>
+</tr>
+<tr>
+<td>2</td>
+<td><strong>Two headline arms verified slowly</strong> (2.9 h and 3.0 h, 12 bisects each, against ≈0.5 h for the others). The ETA basis "~0.025 s each" did not hold.</td>
+<td><code>orch-s43f-verify.log</code></td>
+<td>headline ≈+5 h</td>
+</tr>
+<tr>
+<td>3</td>
+<td><strong>Queue <code>timeout_s</code> set from a design estimate.</strong> It used ≈512 ms/step on a 4090, from a 5080 × 0.735 factor; the measured factor is ≈0.89. The measured 694–913 ms/step was committed at <code>4295cef</code> 47 h before the first kill, and no timeout was re-derived. Three kills.</td>
+<td><code>d06cf8d</code>, <code>4295cef</code>, queue <code>-r2</code> files</td>
+<td>≈5.5 card-h, 2 × 2.6 h dark; off the critical path (absorbed by #1)</td>
+</tr>
+<tr>
+<td>4</td>
+<td><strong>First-launch failures.</strong> <code>MfuAboveOne</code> fired twice (the third fix to the same FLOP counter), and torch 2.10 Inductor failed on the bucketed graphs. The 4090 production env was never exercised before launch.</td>
+<td><code>e6af650</code>, <code>85c2523</code></td>
+<td>≈1.4 h × 4 cards</td>
+</tr>
+<tr>
+<td>5</td>
+<td><strong>Orphaned oracle scopes</strong>: restarting the unit does not stop them.</td>
+<td><code>orch-s43f-verify.log</code> 04:12 Sun</td>
+<td>3 h 50 m CPU</td>
+</tr>
+<tr>
+<td>6</td>
+<td><strong>The verifier's <code>continue 4</code> skipped the score step.</strong> It was added at 00:28 Sun as the headline-first fix.</td>
+<td><code>orch-s43f-verify.sh:55</code></td>
+<td>23 min, caught by hand</td>
+</tr>
+<tr>
+<td>7</td>
+<td><strong><code>v5e-score</code> run without <code>--population</code> / <code>--r9</code></strong>, and rc=1 unread (§2.2).</td>
+<td><code>orch-s43f-verify-v2.sh:62,67</code>; log 15:28:47Z</td>
+<td>2 CPU-min to fix; ≈22 h unfixed</td>
+</tr>
+<tr>
+<td>8</td>
+<td><strong>The headline sat unread ≈26.5 h.</strong> It was written 10:33Z Sun. The report's last update was 09:41Z (<code>1a636cc</code>), the holder moved to the case dashboard and X-064, and the role heartbeat was 35 h stale at 12:49Z Mon.</td>
+<td><code>doc/s43f-report-2026-10-10.md</code> still says "as of Sat 16:20Z"</td>
+<td>a decision ≈1 day late</td>
+</tr>
+<tr>
+<td>9</td>
+<td><strong>The draw launcher's trainer check matched its own ssh command line.</strong></td>
+<td><code>orch-s43f-draws-ws4090.log</code> 22:34 Fri</td>
+<td>≈37 min, net 0</td>
+</tr>
+<tr>
+<td>10</td>
+<td><strong>Uncommitted code produced reported figures.</strong> <code>/data/scmd/pm/v5e_heldout_loss.py</code> and <code>s43f_arm_passk.py</code> are in no git history.</td>
+<td>—</td>
+<td>reproducibility</td>
+</tr>
+<tr>
+<td>11</td>
+<td><strong>Provenance and register.</strong> Epoch-16 ptr records name <code>8d89663</code>, not <code>85c2523</code>, flagged at <code>93f2a28</code> and never investigated. Campaign commits read <code>S38(runs)</code> because the hook caps the stage regex. The register is split across five branches, and <strong>X-063 means two things</strong> (the register's "[S43f] evaluation" against commit <code>0285070</code>'s "syntax-aware decoder").</td>
+<td><code>93f2a28</code>, <code>48c27af</code></td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<hr />
+</section>
+</section>
+<section id="7--lessons-already-on-record-repeated" class="level2">
+<h2>7 · Lessons already on record, repeated</h2>
+<table>
+<thead>
+<tr>
+<th>defect</th>
+<th>the earlier record</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>timeouts (#3)</td>
+<td><strong>X-043</strong> (<code>plan/EXPERIMENTS.md:170</code>): "amended the schedule from the measured rate and left the timeout in the same file untouched" — exactly <code>4295cef</code>. Also <code>doc/negation-restart.md:709</code> (P17 Phase 0k: "never from ms/step"). <strong>X-043's guard is still CODE NONE</strong>; the guard that would have caught this was specified and never built.</td>
+</tr>
+<tr>
+<td>a rate taken from another card (#3)</td>
+<td>memory <code>fleet-gpu-rates</code> (the ws-rtx4090 rate was "ASSUMED"); the GPU KB's transfer warning</td>
+</tr>
+<tr>
+<td>OOM, first launch (#1, #4)</td>
+<td>CLAUDE.md S16 pre-flight: <em>run a short REAL run before a long one</em>; where a module has a synthetic and a real source, one test must cross the seam</td>
+</tr>
+<tr>
+<td>skipped step, missing flags, rc ignored (#6, #7)</td>
+<td>CLAUDE.md: <em>a guard that SKIPS is indistinguishable from one that succeeded</em> (<code>EvalHarness._draw</code>); WR-71; WR-105 (failed commands recorded nowhere)</td>
+</tr>
+<tr>
+<td>unread result (#8)</td>
+<td>GAP-RUNS-016: <code>ptr_frac_gold = 0.0</code> for 263,800 steps that nobody read; a 21,287-minute gap already in <code>ORCHESTRATOR.log</code></td>
+</tr>
+<tr>
+<td>uncommitted producer (#10)</td>
+<td>WR-98</td>
+</tr>
+<tr>
+<td>provenance sha (#11)</td>
+<td>WR-123, WR-78</td>
+</tr>
+<tr>
+<td>register split (#11)</td>
+<td>WR-108…113 renumbering; WR-111</td>
+</tr>
+</tbody>
+</table>
+<p><strong>The pattern is the one CLAUDE.md names for S16:</strong> each defect was a default nobody checked against a contract — a timeout against a measured rate, a batch against a full-shape run, a scorer call against its validity inputs, an exit code against a reader.</p>
+<hr />
+</section>
+<section id="8--what-went-right" class="level2">
+<h2>8 · What went right</h2>
+<ul>
+<li><strong>The pre-registration held, and it is why this post-mortem can be short on doubt.</strong>
+<ul>
+<li>Signed before launch and re-signed before relaunch, with the population sha committed ≈4 h before launch.</li>
+<li>The 2.4-day fallback was not re-read when one run projected 2.67 d.</li>
+<li>The RV-07 2×2 failure was recorded rather than reinterpreted.</li>
+<li>No threshold moved.</li>
+<li>Because the decision rule was fixed, a negative result reads as a negative result.</li>
+</ul></li>
+<li><strong>The pairing discipline worked.</strong> Every (epoch, seed) group was drawn on one card (validated 60/60 across the 4090s). Across all 18 verdict files there are 0 verdict conflicts, and the unverified fraction is 2e-6.</li>
+<li><strong>The verifier controls are clean.</strong>
+<ul>
+<li>Gold is accepted on 997/1,000 in every arm. The same three rendering defects fail every time, and they cancel in paired gains.</li>
+<li>Every near miss is rejected (3,870 / 3,648 / 3,647).</li>
+</ul></li>
+<li><strong>No run crashed.</strong> The guarded resume fired correctly, with ≈1 min dark.</li>
+<li><strong>Held-out loss was measured with identical corruptions across checkpoints</strong>, so its curve is comparable within a run.</li>
+<li><strong>The follow-ups were fast and self-auditing.</strong> X-064 ran an adversarial check on its own report (152/169 figures reproduced, 7 refuted, errata committed). X-062 landed inert first, and <code>v5e-score</code> was byte-identical on the live campaign (<code>fc5231b</code>).</li>
+</ul>
+<hr />
+</section>
+<section id="9--corrections-to-existing-records" class="level2">
+<h2>9 · Corrections to existing records</h2>
+<table>
+<thead>
+<tr>
+<th>record</th>
+<th>says</th>
+<th>should say</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>[S43f]</code> <code>score/SUMMARY.json</code>, <code>score-headline/</code></td>
+<td>D7 UNREAD (population_sha, r9.*)</td>
+<td>D7 <code>none</code>, no arm qualifying; validity met on rescore (<code>postmortem/score-rescored/</code>)</td>
+</tr>
+<tr>
+<td><code>doc/s43f-report-2026-10-10.md</code> §1.0</td>
+<td>"Seeds 1 and 2 differ in the initial weights and in the training data order"</td>
+<td>They differ in data order and sampling noise only. Initial weights are identical (<code>init_seed = 0</code>, <code>scmd/model/scmd.py:243, 803</code>).</td>
+</tr>
+<tr>
+<td>same, §1.0 / X-062 doc §2</td>
+<td>169,408 training rows</td>
+<td>the view's <code>n_examples</code> is <strong>161,461</strong> (config, amendment A5); 169,408 is the training <em>split</em> the core lists were counted on. Both documents should say which.</td>
+</tr>
+<tr>
+<td>same, whole</td>
+<td>"as of Sat 16:20Z", no headline</td>
+<td>the headline (§2.1 here)</td>
+</tr>
+<tr>
+<td><code>score-headline/SUMMARY.json</code></td>
+<td>epoch-16 pass@32 for 3 runs (<code>none</code> s1 0.0166)</td>
+<td>superseded by <code>score/</code> (0.0188); score-headline was scored before the interim groups finished</td>
+</tr>
+<tr>
+<td>orchestrator message, 12 Oct</td>
+<td>5080 vs 4090 draws "match only 35/64"</td>
+<td>no source found. The recorded figure is <strong>64/128</strong> for X-064's 512-step sequential sampler (<code>exp/seq-early-exit:doc/seq-early-exit.md:59</code>).</td>
+</tr>
+<tr>
+<td><code>plan/EXPERIMENTS.md</code></td>
+<td>X-063 = "[S43f] evaluation"</td>
+<td>commit <code>0285070</code> also uses X-063 for the syntax-aware decoder. One of them needs a new id.</td>
+</tr>
+</tbody>
+</table>
+<hr />
+</section>
+<section id="10--proposed-actions-cheapest-first" class="level2">
+<h2>10 · Proposed actions, cheapest first</h2>
+<p>Each is a proposal for the maintainer. None is taken by this document.</p>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>action</th>
+<th>cost</th>
+<th>settles</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td><strong>Rescore <code>[S43f]</code> into <code>score/</code></strong> with <code>--population tests/fixtures/eval_populations_v5e.json --r9 postmortem/r9_at_construction.json</code> (keeping the current <code>score/</code> as <code>score.unread-2026-10-11/</code>), and make <code>orch-s43f-verify-v2.sh</code> pass both flags. <strong>Make <code>--population</code> and <code>--r9</code> required for <code>v5e-score --stage S43f</code></strong>, and emit the three <code>eval.s43f_r9_in_band.*</code> rows from the file.</td>
+<td>2 CPU-min + a small code change</td>
+<td>D7's committed state; defects #7, §2.4 rows 1 and 3</td>
+</tr>
+<tr>
+<td>2</td>
+<td><strong>Correct the [S43f] report</strong> (§9 rows 2–4) and carry §2.1's headline into it</td>
+<td>an hour</td>
+<td>the record</td>
+</tr>
+<tr>
+<td>3</td>
+<td><strong>Run H-A and H-B's teacher-forced tests</strong> on existing epoch-100 checkpoints, CPU or one idle card for minutes</td>
+<td>≈1 h</td>
+<td>whether X-062's larger static core is predicted to lose more; worth having before [S43g] is signed</td>
+</tr>
+<tr>
+<td>4</td>
+<td><strong>Build X-043's guard</strong>: a queue's <code>timeout_s</code> refused unless derived from a measured rate on that card class. Also a draw-launch pre-flight that runs one full-shape batch at the pinned batch size on the target card.</td>
+<td>a day</td>
+<td>defects #1, #3; the third recurrence</td>
+</tr>
+<tr>
+<td>5</td>
+<td><strong>Feed the run seed into <code>init_seed</code></strong> for future multi-seed campaigns, or state in the stanza that seeds vary data order only</td>
+<td>a line + a pre-registration note</td>
+<td>§2.3</td>
+</tr>
+<tr>
+<td>6</td>
+<td><strong>Wait for <code>l1seq160</code></strong> (seed 1, all three arms, 1,000 targets, sequential+early-stop against the original sampler, per card; 200-target scores expected ≈15:00–16:00Z today, 1,000 Tue–Wed). It is the only measurement that says whether the D7 ranking depends on the sampler. Report-only: the signed rule fixes the sampler and cannot be re-read.</td>
+<td>already running</td>
+<td>§3.2's reading at scale</td>
+</tr>
+<tr>
+<td>7</td>
+<td><strong>A reference arm before any further v5e scale-up</strong>: a <code>deps_removed</code> draw (the source must first accept the ablation) and/or <code>matched_ar()</code> at pilot size</td>
+<td>1–2 pilot runs</td>
+<td>C1 on v5e at all</td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="11--what-is-not-claimed" class="level2">
+<h2>11 · What is not claimed</h2>
+<ul>
+<li><strong>No hypothesis in §4 is tested.</strong> H-A and H-B are explanations consistent with the anatomy, each with a named test.</li>
+<li><strong>The R9 values are re-derived</strong>, not a launch record. The re-derivation is deterministic and reproduces RV-03's prose, but it is not what the launch measured.</li>
+<li><strong>The rescore is not the record</strong> until action 1 is taken.</li>
+<li><strong>No cross-pilot number is compared</strong> (§5).</li>
+<li><strong>The rejection classes are a regex reading of Lean's messages</strong>, kept in <code>anatomy.json</code>. The 10 classes the X-064 check could not rebuild are not re-derived here.</li>
+<li><strong>The CI is evaluation noise only</strong> (§2.3).</li>
+</ul>
+</section>
+<section id="provenance" class="level2">
+<h2>Provenance</h2>
+<table>
+<thead>
+<tr>
+<th>artifact</th>
+<th>sha256 (prefix)</th>
+<th>produced by</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>/data/scmd/data/s43f_v1/score/SUMMARY.json</code></td>
+<td><code>20f0da4b</code></td>
+<td><code>v5e-score</code>, 11 Oct 15:28Z</td>
+</tr>
+<tr>
+<td><code>postmortem/anatomy.json</code></td>
+<td><code>aff3451a</code></td>
+<td><code>tools/measure/v5e_postmortem/anatomy.py</code> (+ <code>gold_info.py</code>)</td>
+</tr>
+<tr>
+<td><code>postmortem/decision_robustness.json</code></td>
+<td><code>ddba36b1</code></td>
+<td><code>tools/measure/v5e_postmortem/decision_robustness.py</code></td>
+</tr>
+<tr>
+<td><code>postmortem/r9_at_construction.json</code></td>
+<td><code>bbcebfe2</code></td>
+<td><code>tools/measure/v5e_postmortem/r9_at_construction.py</code></td>
+</tr>
+<tr>
+<td><code>postmortem/score-rescored/</code></td>
+<td>—</td>
+<td><code>v5e-score</code> with <code>--population</code> and <code>--r9</code>, rc 0</td>
+</tr>
+</tbody>
+</table>
+<p>The scripts run from <code>~/LeanDLLM-v5e-train</code> (<code>4e68c2c</code>, branch <code>corpus/v5e-train</code>) with <code>PYTHONPATH=.</code>: they import the v5e code, which this branch does not carry. They are copied here so the figures have a committed producer (§6 defect #10). Host: node1, CPUs 16–31, no GPU.</p>
+</section>
+</section>
+</div></body></html>
