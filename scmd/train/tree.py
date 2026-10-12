@@ -320,6 +320,53 @@ class TreeSource:
                    ar=(spec.arm == "ar"), device=device, sidecar=sidecar_dir(cfg, spec))
 
 
+def tree_corpus_id(view_id: str, sidecar: str | Path) -> str:
+    """The `corpus_id` a tree run on `view_id` with the sidecar at `sidecar` records — THE one
+    definition, used by `identity` (what training writes into `TrainConfig.resolved()`, so into every
+    checkpoint) and by `check_checkpoint_corpus` (what a draw compares a checkpoint against).
+
+    A tree run's `corpus_id` is NOT its `view_id`: it folds the view with the sidecar manifest's
+    sha256 (`identity`'s docstring says why). A consumer that compares a tree checkpoint's
+    `corpus_id` to the bare `view_id` therefore refuses every tree checkpoint — the adversarial
+    review's blocking finding against `v5e-draw` — and one that skipped the comparison would draw
+    with a sidecar the model was never trained on. Recomputing this pins both."""
+    from scmd.common.ids import sha256_file, sha256_obj
+
+    m = Path(sidecar) / "manifest.json"
+    if not m.is_file():
+        raise TreeError(f"no scmd-tree/1 sidecar at {sidecar}")
+    return sha256_obj({"view_id": str(view_id), "tree_sidecar_manifest_sha256": sha256_file(m)})
+
+
+def check_checkpoint_corpus(corpus_id: str | None, *, view_id: str,
+                            sidecar: str | Path | None = None) -> str:
+    """Refuse a checkpoint not trained on this view — and, for a tree draw (`sidecar` given), not
+    trained on THIS sidecar. Returns the `corpus_id` it expected. An unrecorded `corpus_id` (falsy)
+    passes, as the flat draw path always let it.
+
+    Flat (`sidecar` None): the checkpoint's `corpus_id` must be the `view_id` (`scmd.train.v5e`'s
+    identity). A tree checkpoint drawn without its sidecar is refused with that as the reason.
+    Tree: it must be `tree_corpus_id(view_id, sidecar)`. A flat checkpoint drawn as a tree, or a tree
+    checkpoint drawn against a rebuilt sidecar (another vocabulary, another aligner) on the same view,
+    is refused rather than sampled with tables it never learned."""
+    vid = str(view_id)
+    if sidecar:
+        want = tree_corpus_id(vid, sidecar)
+        what = f"view {vid[:16]}… + sidecar {sidecar} (tree corpus_id {want[:16]}…)"
+    else:
+        want, what = vid, f"view {vid[:16]}…"
+    if corpus_id and str(corpus_id) != want:
+        hint = ""
+        if not sidecar and str(corpus_id) != vid:
+            hint = (" — a code-tree checkpoint's corpus_id folds the view with its sidecar "
+                    "(scmd.train.tree.tree_corpus_id); draw it with its sidecar")
+        elif sidecar and str(corpus_id) == vid:
+            hint = " — this is a FLAT checkpoint of the view (corpus_id == view_id)"
+        raise TreeError(f"checkpoint trained on corpus_id {str(corpus_id)[:16]}…; this draw is "
+                        f"{what}{hint}")
+    return want
+
+
 def identity(cfg: Any, spec: Any, *, gate: bool = False) -> dict[str, Any]:
     """`shard_identity` for a tree run: the v5e view's identity (`scmd.train.v5e.identity`, which
     also refuses a declared `n_examples` that is not the trainable count), plus the sidecar's.
@@ -329,7 +376,7 @@ def identity(cfg: Any, spec: Any, *, gate: bool = False) -> dict[str, Any]:
     so resuming into a rebuilt sidecar (another vocabulary, another aligner) on the same view is a
     `ConfigDrift` with a diff rather than a valid-looking run. The two halves are recorded beside it.
     """
-    from scmd.common.ids import sha256_file, sha256_obj
+    from scmd.common.ids import sha256_file
     from scmd.train import v5e as v5e_mod
 
     try:
@@ -344,13 +391,12 @@ def identity(cfg: Any, spec: Any, *, gate: bool = False) -> dict[str, Any]:
         raise TreeError(f"sidecar {d} was built on view {str(m.get('view_id'))[:16]}… and the run "
                         f"reads {str(ident['view_id'])[:16]}…")
     side_sha = sha256_file(d / "manifest.json")
-    ident.update({"corpus_id": sha256_obj({"view_id": ident["view_id"],
-                                           "tree_sidecar_manifest_sha256": side_sha}),
+    ident.update({"corpus_id": tree_corpus_id(ident["view_id"], d),
                   "tree_sidecar": str(d), "tree_sidecar_manifest_sha256": side_sha,
                   "tree_vocab_sha": m.get("vocab_sha"), "tree_format": m.get("format")})
     return ident
 
 
-__all__ = ["ENC_KEYS", "POPULATION_FIXTURE", "TreeError", "TreeSource", "id_classes", "identity",
-           "load_sidecar", "model_config", "population_sha", "sidecar_dir", "sidecar_vocab",
-           "tree_layout"]
+__all__ = ["ENC_KEYS", "POPULATION_FIXTURE", "TreeError", "TreeSource", "check_checkpoint_corpus",
+           "id_classes", "identity", "load_sidecar", "model_config", "population_sha", "sidecar_dir",
+           "sidecar_vocab", "tree_corpus_id", "tree_layout"]

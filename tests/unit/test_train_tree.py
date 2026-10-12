@@ -223,3 +223,67 @@ def test_the_vectorised_legal_tables_are_the_element_wise_definition():
         for lk in range(3):
             assert bool(t["allowed_leaf"][s, lk]) == (lk in synth.VOCAB.allowed_leaf[s])
     assert t["allowed_cons"].dtype == torch.bool
+
+
+# ══ a tree checkpoint against the draw path (the adversarial review's blocking finding) ═══════════
+def _sidecar(tmp_path, name="side", body=None):
+    d = tmp_path / name
+    d.mkdir()
+    (d / "manifest.json").write_text(json.dumps(body or {"format": "scmd-tree/1", "vocab_sha": "v"}),
+                                     encoding="utf-8")
+    return d
+
+
+def test_tree_corpus_id_is_the_view_folded_with_the_sidecar_manifest(tmp_path):
+    from scmd.common.ids import sha256_file, sha256_obj
+    from scmd.train.tree import tree_corpus_id
+
+    d = _sidecar(tmp_path)
+    got = tree_corpus_id("v" * 64, d)
+    assert got == sha256_obj({"view_id": "v" * 64,
+                              "tree_sidecar_manifest_sha256": sha256_file(d / "manifest.json")})
+    assert got != "v" * 64
+
+
+def test_the_draw_check_accepts_a_tree_checkpoint_only_with_the_sidecar_it_trained_on(tmp_path):
+    """`v5e_cli.check_checkpoint_view`: before the fix a tree checkpoint's `corpus_id` was compared to
+    the bare `view_id` and EVERY tree checkpoint was refused. A flat job keeps the old check; a tree
+    job (`args.tree_sidecar`, as `--sampler tree` sets it) recomputes the tree `corpus_id`, so a
+    rebuilt sidecar on the same view, or a flat checkpoint, is refused."""
+    from argparse import Namespace
+
+    from scmd.eval.v5e_cli import check_checkpoint_view
+    from scmd.train.tree import tree_corpus_id
+
+    vid = "a" * 64
+    vman = {"view_id": vid}
+    side = _sidecar(tmp_path)
+    other = _sidecar(tmp_path, "rebuilt", {"format": "scmd-tree/1", "vocab_sha": "w"})
+    tree_ck = {"corpus_id": tree_corpus_id(vid, side)}
+    flat_ck = {"corpus_id": vid}
+    flat, tree = Namespace(run="r"), Namespace(run="r", tree_sidecar=str(side))
+
+    check_checkpoint_view(flat, flat_ck, vman)                       # the flat path, unchanged
+    check_checkpoint_view(Namespace(run="r", tree_sidecar=""), flat_ck, vman)
+    check_checkpoint_view(tree, tree_ck, vman)                       # the finding, fixed
+    check_checkpoint_view(tree, {"corpus_id": None}, vman)           # unrecorded passes, as before
+    with pytest.raises(SystemExit, match="draw it with its sidecar"):
+        check_checkpoint_view(flat, tree_ck, vman)
+    with pytest.raises(SystemExit, match="FLAT checkpoint"):
+        check_checkpoint_view(tree, flat_ck, vman)
+    with pytest.raises(SystemExit, match="trained on corpus_id"):
+        check_checkpoint_view(Namespace(run="r", tree_sidecar=str(other)), tree_ck, vman)
+    with pytest.raises(SystemExit, match="trained on corpus_id"):
+        check_checkpoint_view(tree, tree_ck, {"view_id": "b" * 64})
+    with pytest.raises(SystemExit, match="no scmd-tree/1 sidecar"):
+        check_checkpoint_view(Namespace(run="r", tree_sidecar=str(tmp_path / "absent")),
+                              tree_ck, vman)
+
+
+def test_the_draw_path_has_one_corpus_check_and_it_is_the_helper():
+    """The merge guard: `tt2/sampler`'s `cmd_v5e_draw` carried the inline `!= vman["view_id"]`
+    comparison into its tree branch. Resolving the merge must keep `check_checkpoint_view` and drop
+    the inline form, or the tree branch refuses every tree checkpoint again."""
+    src = (REPO / "scmd" / "eval" / "v5e_cli.py").read_text(encoding="utf-8")
+    assert 'ck["corpus_id"] != vman["view_id"]' not in src
+    assert src.count("check_checkpoint_view(args, ck, vman)") >= 1

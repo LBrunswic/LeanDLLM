@@ -161,3 +161,53 @@ def test_the_other_arms_build_their_objective_and_take_a_real_step(box, arm, pol
             runner.close()
     finally:
         store.close()
+
+
+def test_a_trained_tree_checkpoint_passes_the_draw_path_s_load_and_corpus_check(box):
+    """The adversarial review's blocking finding, on a REAL checkpoint: a tree run records
+    `corpus_id = tree_corpus_id(view_id, sidecar)` (not the `view_id`), and `v5e-draw`'s check
+    compared it to the bare `view_id`, refusing every tree checkpoint. This trains micro-tree two
+    steps, checkpoints, and takes the draw CLI's own path — `_source`, `TreeShard` on the view (as
+    `--sampler tree` builds it), `_checkpoint(tree_vocab=)`, `check_checkpoint_view` — on it.
+
+    OWNERSHIP: the `--sampler tree` branch of `cmd_v5e_draw` is `tt2/sampler`'s. Its merge must call
+    `check_checkpoint_view(args, ck, vman)` (which reads `args.tree_sidecar`) in place of the inline
+    `!= vman["view_id"]` comparison; `test_train_tree.py` fails on the inline form."""
+    from argparse import Namespace
+
+    import torch
+
+    from scmd.data.tree.shard import TreeShard
+    from scmd.eval import v5e_cli as C
+    from scmd.train import metrics as M
+    from scmd.train import run as R
+    from scmd.train.tree import tree_corpus_id
+
+    spec = _spec(**{"ckpt.every_steps": 2})
+    store = M.MetricStore.for_host(box)
+    try:
+        runner = R.build_runner(spec, box, store=store, take_lease=False, supervise=False)
+        run_id = runner.run_id
+        try:
+            runner.fit(2)
+        finally:
+            runner.close()
+    finally:
+        store.close()
+    side = box.data_root / SIDECAR
+    args = Namespace(host="", config=str(REPO / "configs" / "micro-tree.toml"),
+                     set=["data.k_bucket=false"], run=run_id, step=0, tree_sidecar=str(side))
+    cfg, dspec, src = C._source(args)
+    vman = src.shard.manifest["view"]
+    shard = TreeShard(args.tree_sidecar, view=src.shard)
+    model, ema, meta, ck = C._checkpoint(cfg, args, dspec, "cpu", tree_vocab=shard.vocab)
+    assert ck["step"] == 2
+    assert ck["corpus_id"] == R.shard_identity(box, spec)["corpus_id"] \
+        == tree_corpus_id(vman["view_id"], side) != vman["view_id"]
+    C.check_checkpoint_view(args, ck, vman)                           # refused before the fix
+    with pytest.raises(SystemExit, match="draw it with its sidecar"):
+        C.check_checkpoint_view(Namespace(run=run_id), ck, vman)      # a flat job on a tree ckpt
+    assert model.cfg.tree and (model.cfg.n_cons, model.cfg.n_slots) == (shard.vocab.n_cons,
+                                                                       shard.vocab.n_slots)
+    with ema.average_parameters(model):
+        assert all(torch.isfinite(p).all() for p in model.parameters())

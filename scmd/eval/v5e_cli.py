@@ -120,11 +120,14 @@ def _device(args: argparse.Namespace) -> str:
     return dev
 
 
-def _checkpoint(cfg: Any, args: argparse.Namespace, spec: Any, device: str) -> tuple[Any, Any, Any, dict]:
+def _checkpoint(cfg: Any, args: argparse.Namespace, spec: Any, device: str,
+                tree_vocab: Any = None) -> tuple[Any, Any, Any, dict]:
     from scmd.eval.smoke import load_eval_model
 
     model, ema, meta = load_eval_model(cfg, args.run, model_tier=spec.model_tier,
-                                       step=(int(args.step) or None), device=device)
+                                       step=(int(args.step) or None), device=device,
+                                       **({"tree_vocab": tree_vocab} if tree_vocab is not None
+                                          else {}))
     cr = meta.config_resolved
     spe = int((cr.get("derived") or {}).get("steps_per_epoch") or 0)
     rec = {"run": args.run, "step": int(meta.step), "steps_per_epoch": spe,
@@ -134,6 +137,22 @@ def _checkpoint(cfg: Any, args: argparse.Namespace, spec: Any, device: str) -> t
            "ema_n_updates": getattr(meta, "ema_n_updates", None), "model_tier": spec.model_tier,
            "train_host": getattr(meta, "host", None), "git_sha": getattr(meta, "git_sha", None)}
     return model, ema, meta, rec
+
+
+def check_checkpoint_view(args: argparse.Namespace, ck: dict, vman: dict) -> None:
+    """The checkpoint was trained on this view — and, for a `--sampler tree` job, on the sidecar the
+    draw grows its trees with. A flat checkpoint's `corpus_id` is the `view_id`; a code-tree run's
+    folds the view with its sidecar's manifest sha (`scmd.train.tree.identity`), so it is recomputed
+    from `--tree-sidecar` (`scmd.train.tree.check_checkpoint_corpus`), never compared to the bare
+    `view_id` — which refused EVERY tree checkpoint. `args.tree_sidecar` is absent or empty on a flat
+    job (`check_sampler_args` refuses it there), so a flat job's check is the one it always was."""
+    from scmd.train.tree import TreeError, check_checkpoint_corpus
+
+    try:
+        check_checkpoint_corpus(ck.get("corpus_id"), view_id=vman["view_id"],
+                                sidecar=(str(getattr(args, "tree_sidecar", "") or "") or None))
+    except TreeError as exc:
+        raise SystemExit(f"run {args.run}: {exc}") from exc
 
 
 # ══ v5e-population ═══════════════════════════════════════════════════════════════════════════════
@@ -224,9 +243,7 @@ def cmd_v5e_draw(args: argparse.Namespace) -> int:
         _log(f"{kind.upper()}: {len(targets)} targets ({n_excluded} excluded, no pointer to move) -> {f}")
         return 0
     model, ema, meta, ck = _checkpoint(cfg, args, spec, device)
-    if ck["corpus_id"] and ck["corpus_id"] != vman["view_id"]:
-        raise SystemExit(f"run {args.run} trained on {str(ck['corpus_id'])[:16]}; this view is "
-                         f"{vman['view_id'][:16]}")
+    check_checkpoint_view(args, ck, vman)
     # X-064 M0: the schedule knobs. Each defaults to SamplerConfig's own default, and a knob is
     # recorded in the manifest only when it differs, so a default job's manifest is the shape every
     # [S43f] manifest has and its draws are bitwise the campaign's.
