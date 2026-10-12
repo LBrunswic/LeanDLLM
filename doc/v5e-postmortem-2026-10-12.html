@@ -28,7 +28,7 @@ p.part.status > span:last-child{color:#d2a8ff;font-weight:600}
 nav.toc{columns:3;font-size:13px;margin:8px 0 0} nav.toc a{color:#9ecbff;text-decoration:none}
 .gantt-wrap{margin:6px -10px 4px}
 </style></head><body><div id="deck"><section id="v5e-post-mortem--s43f-the-first-v5e-pilot--2026-10-12" class="level1">
-<h1>v5e post-mortem — <code>[S43f]</code>, the first v5e pilot · 2026-10-12</h1><nav class="toc"><div><a href="#0--bottom-line">0 · Bottom line</a></div><div><a href="#1--what-s43f-was-for">1 · What [S43f] was for</a></div><div><a href="#2--the-decision-record">2 · The decision record</a></div><div><a href="#3--why-the-model-scores-what-it-scores">3 · Why the model scores what it scores</a></div><div><a href="#4--why-the-core-arms-lose">4 · Why the core arms lose</a></div><div><a href="#5--what-v5e-can-and-cannot-claim">5 · What v5e can and cannot claim</a></div><div><a href="#6--operations-what-it-cost">6 · Operations: what it cost</a></div><div><a href="#7--lessons-already-on-record-repeated">7 · Lessons already on record, repeated</a></div><div><a href="#8--what-went-right">8 · What went right</a></div><div><a href="#9--corrections-to-existing-records">9 · Corrections to existing records</a></div><div><a href="#10--proposed-actions-cheapest-first">10 · Proposed actions, cheapest first</a></div><div><a href="#11--what-is-not-claimed">11 · What is not claimed</a></div><div><a href="#provenance">Provenance</a></div></nav>
+<h1>v5e post-mortem — <code>[S43f]</code>, the first v5e pilot · 2026-10-12</h1><nav class="toc"><div><a href="#0--bottom-line">0 · Bottom line</a></div><div><a href="#1--what-s43f-was-for">1 · What [S43f] was for</a></div><div><a href="#2--the-decision-record">2 · The decision record</a></div><div><a href="#3--why-the-model-scores-what-it-scores">3 · Why the model scores what it scores</a></div><div><a href="#4--why-the-core-arms-lose">4 · Why the core arms lose</a></div><div><a href="#4b--the-sampler-re-read--l1seq160-first-200-targets-added-1730z">4b · The sampler re-read — l1seq160, first 200 targets (added 17:30Z)</a></div><div><a href="#5--what-v5e-can-and-cannot-claim">5 · What v5e can and cannot claim</a></div><div><a href="#6--operations-what-it-cost">6 · Operations: what it cost</a></div><div><a href="#7--lessons-already-on-record-repeated">7 · Lessons already on record, repeated</a></div><div><a href="#8--what-went-right">8 · What went right</a></div><div><a href="#9--corrections-to-existing-records">9 · Corrections to existing records</a></div><div><a href="#10--proposed-actions-cheapest-first">10 · Proposed actions, cheapest first</a></div><div><a href="#11--what-is-not-claimed">11 · What is not claimed</a></div><div><a href="#provenance">Provenance</a></div></nav>
 <blockquote>
 <p><em>Analysis report. Nothing here moves a <code>config/gates.toml</code> threshold, edits an <code>[m]</code> figure, emits a stage report or rewrites a campaign artifact. Every figure names the artifact it was reduced from. All new artifacts are under <code>/data/scmd/data/s43f_v1/postmortem/</code> on node1, and the scripts that produced them are committed beside this file in <code>tools/measure/v5e_postmortem/</code>. Times are UTC.</em></p>
 </blockquote>
@@ -37,7 +37,12 @@ nav.toc{columns:3;font-size:13px;margin:8px 0 0} nav.toc a{color:#9ecbff;text-de
 <ol type="1">
 <li><strong>D7 = <code>none</code>, and the result does not depend on how the campaign is scored.</strong> Both named-core arms lose to <code>none</code> at both seeds. The two-seed mean paired gain in complement pass@32 is <strong>−0.0226 for <code>lean_core</code>, 95% CI [−0.0331, −0.0122]</strong>, and <strong>−0.0245 for <code>top100</code>, CI [−0.0347, −0.0144]</strong>. The signed rule needs a positive gain at both seeds. Both arms are significantly <em>worse</em>, not merely not better (§2).</li>
 <li><strong>The record says something different: <code>score/</code> reads D7 as "UNREAD".</strong> That is a scorer-invocation defect, not a data defect. <code>v5e-score</code> was run without <code>--population</code> and without <code>--r9</code>, so it failed <code>population_sha</code> because the population was rebuilt from the draws with <code>final=False</code>. It also failed every <code>r9.*</code> validity check, because with no file every arm counts as out of band. The draws' population sha equals the committed one exactly. Rescored into a scratch directory with the committed fixture and a re-derived R9 file, every validity row passes, D7 reads "qualifying arms []", and no number moves (§2.2). <strong>The full score's rc=1 was logged Sun 11 Oct 15:28:47Z and nobody acted on it.</strong></li>
-<li><strong>The absolute level is set by the sampler more than by the model.</strong> About <strong>two thirds of complement draws fail on syntax</strong> before Lean judges them: 41.0% do not decode and 26–28% fail to parse. 92% of the decode failures are a cst2k template hole filled by a non-name token (§3.2). X-064 measured that committing one token per step cuts syntax failure to 0.125–0.154 and roughly triples pass@1. At equal compute that gain is not yet significant: +0.036 [−0.00005, +0.072] pooled.</li>
+<li><strong>The absolute level is set by the sampler more than by the model.</strong> About <strong>two thirds of complement draws fail on syntax</strong> before Lean judges them: 41.0% do not decode and 26–28% fail to parse. 92% of the decode failures are a cst2k template hole filled by a non-name token (§3.2). X-064 measured that committing one token per step cuts syntax failure to 0.125–0.154 and roughly triples pass@1. At equal compute that gain was not significant at M0's 32 draws: +0.036 [−0.00005, +0.072] pooled. <strong>Update 17:30Z — <code>l1seq160</code>'s first 200 targets (§4b).</strong> With early exit, the sequential sampler costs 4–8× per draw, not 15–18×.
+<ul>
+<li>It lifts complement pass@32 for every arm: <code>none</code> 0.122 → 0.215.</li>
+<li>It wins for <code>none</code> at most matched compute budgets.</li>
+<li><strong>The D7 ranking holds under it:</strong> <code>lean_core</code> − <code>none</code> is −0.051 [−0.096, −0.006] at pass@32.</li>
+</ul></li>
 <li><strong>What the model solves is short.</strong> Gold proofs of solved targets have a median of 4 words, 7 tokens and 2 pointers; never-solved ones 15 words, 30 tokens and 5 pointers. The solve rate is 84% for 1–8 gold tokens, 27% for 9–16 and ≈1% beyond. <strong>92% of accepted complement draws are term proofs citing a BASE pointer.</strong> Automation-only proofs are 4.3% of accepted draws. The model does cite BASE when it succeeds, but no control shows that it <em>selects</em> from BASE (§5).</li>
 <li><strong>Training did its job; evaluation is where the campaign leaked.</strong> All six runs reached 100 epochs, and none overfits: held-out loss is at its minimum by epochs 90–95. Complement pass@32 is still rising at epoch 100, +0.040 from epoch 50 for <code>none</code>. The operational losses were the queue timeouts set from a design estimate (a recorded lesson repeated almost verbatim), the batch-64 OOM (≈19 idle card-hours, ≈+9 h on the headline), a skipped score step, the missing scorer flags, and a headline that sat unread for ≈26.5 h (§6).</li>
 <li><strong>Two records are wrong and should be corrected.</strong>
@@ -798,6 +803,110 @@ nav.toc{columns:3;font-size:13px;margin:8px 0 0} nav.toc a{color:#9ecbff;text-de
 </ul>
 <hr />
 </section>
+<section id="4b--the-sampler-re-read--l1seq160-first-200-targets-added-1730z" class="level2">
+<h2>4b · The sampler re-read — <code>l1seq160</code>, first 200 targets (added 17:30Z)</h2>
+<p><code>l1seq160</code> re-draws <code>[S43f]</code>'s seed-1 epoch-100 checkpoints for all three arms, n = 160 per target. It compares two samplers on the <strong>same card</strong>, chunk by chunk:</p>
+<ul>
+<li><strong><code>l1seq</code>:</strong> X-064's sequential sampler with the level-1 syntax constraint — 512 steps, one token per step, early exit;</li>
+<li><strong><code>orig</code>:</strong> <code>[S43f]</code>'s pinned 32-step <code>ConfidenceSampler</code>.</li>
+</ul>
+<p>The first 200 targets (the X-064 M0 set, all on the floor's complement) were scored at <strong>17:03Z today</strong>:</p>
+<ul>
+<li>110 targets were drawn on the RTX 5080s and 90 on the RTX 4090s.</li>
+<li>2 candidates out of 97,057 are unverified. The two verifier stalls cost time, not verdicts.</li>
+</ul>
+<p>Source: <code>/data/scmd/data/x064/passk_variants.json</code> → <code>l1seq160</code> (written by <code>x064_draws/l1seq160/score_l1seq160.py</code>). This is report-only and one seed: the signed rule fixes the sampler, so none of it re-reads D7.</p>
+<p><strong>1. The sampler is worth more than any core arm cost.</strong> Complement, pooled over cards; the gain is the within-card paired difference with a 95% target bootstrap.</p>
+<table>
+<thead>
+<tr>
+<th>arm</th>
+<th>pass@32 <code>orig</code> → <code>l1seq</code></th>
+<th>gain [CI]</th>
+<th>pass@128 <code>orig</code> → <code>l1seq</code></th>
+<th>pass@1 <code>orig</code> → <code>l1seq</code></th>
+<th>ever solved</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>none</td>
+<td>0.122 → <strong>0.215</strong></td>
+<td>+0.093 [+0.050, +0.137]</td>
+<td>0.150 → <strong>0.242</strong></td>
+<td>0.046 → 0.144</td>
+<td>31 → 49</td>
+</tr>
+<tr>
+<td>lean_core</td>
+<td>0.114 → 0.164</td>
+<td>+0.050 [+0.017, +0.086]</td>
+<td>0.149 → 0.199</td>
+<td>0.037 → 0.111</td>
+<td>31 → 41</td>
+</tr>
+<tr>
+<td>top100</td>
+<td>0.105 → 0.180</td>
+<td>+0.075 [+0.033, +0.120]</td>
+<td>0.128 → 0.205</td>
+<td>0.035 → 0.119</td>
+<td>26 → 42</td>
+</tr>
+</tbody>
+</table>
+<p><strong>2. The D7 ranking does not depend on the sampler, and the core penalty is, if anything, larger under <code>l1seq</code>.</strong> Arm minus <code>none</code>, complement, pooled within card:</p>
+<table>
+<thead>
+<tr>
+<th>sampler</th>
+<th>lean_core − none @32</th>
+<th>top100 − none @32</th>
+<th>lean_core − none @128</th>
+<th>top100 − none @128</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>l1seq</code></td>
+<td><strong>−0.051 [−0.096, −0.006]</strong></td>
+<td>−0.034 [−0.083, +0.016]</td>
+<td>−0.043 [−0.094, +0.009]</td>
+<td>−0.037 [−0.090, +0.016]</td>
+</tr>
+<tr>
+<td><code>orig</code> (same card)</td>
+<td>−0.008 [−0.031, +0.014]</td>
+<td>−0.013 [−0.046, +0.019]</td>
+<td>−0.009 [−0.037, +0.019]</td>
+<td>−0.022 [−0.064, +0.020]</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>The <code>orig</code> differences on these 200 targets are smaller than <code>[S43f]</code>'s seed-1 complement figures (−0.013 / −0.022 on 881 targets), and their intervals cover 0. That is expected at a quarter of the targets and one seed.</li>
+<li>Under <code>l1seq</code>, every point estimate is negative, and <code>lean_core</code>'s pass@32 interval excludes 0.</li>
+<li>By card the picture is mixed: the 5080 chunks carry most of the penalty (<code>lean_core</code> −0.070 [−0.133, −0.010]), the 4090 chunks little (−0.026 [−0.092, +0.038]). Per-card intervals are wide at 90–110 targets.</li>
+<li><strong>Reading:</strong> removing the syntax failures does not rescue the named core. Consistent with §4's H-A/H-B, the core arms lose on <em>what</em> they write, not on whether it parses.</li>
+</ul>
+<p><strong>3. Equal compute: sequential now wins for <code>none</code>, which X-064's M0 could not show.</strong></p>
+<ul>
+<li>With early exit and shared memory, <code>l1seq</code> costs <strong>4.2–7.6× per candidate</strong> (<code>none</code> 4.16× on a 4090, 6.06× on a 5080), down from M0's 14.8–17.9×.</li>
+<li>At matched seconds per target, <code>none</code> gains on both card types at small budgets:
+<ul>
+<li><code>l1seq</code>@1 vs <code>orig</code>@4–6: +0.066 [+0.025, +0.116] on the 4090s and +0.065 [+0.030, +0.105] on the 5080s;</li>
+<li><code>l1seq</code>@16 vs <code>orig</code>@97 on the 5080s: +0.079 [+0.023, +0.137].</li>
+<li>At the 4090s' largest budget (<code>l1seq</code>@16 vs <code>orig</code>@67) it is +0.040 [−0.016, +0.099].</li>
+</ul></li>
+<li>For the core arms the matched-compute differences are mostly not significant. Source: <code>passk_variants.json</code> → <code>l1seq160.compute_matched_samecard</code>.</li>
+</ul>
+<p><strong>What this changes.</strong></p>
+<ul>
+<li>§0 item 3's "at equal compute not yet significant" was M0's 200-target, 32-draw figure. For <code>none</code> at n = 160 it is now significant at most matched budgets.</li>
+<li>The 1,000-target result (draws due Tue) is the one to quote. The 200 here are the M0 set, which X-064 also used to choose the sampler, so they are not a fresh sample.</li>
+</ul>
+<hr />
+</section>
 <section id="5--what-v5e-can-and-cannot-claim" class="level2">
 <h2>5 · What v5e can and cannot claim</h2>
 <ul>
@@ -1048,9 +1157,9 @@ nav.toc{columns:3;font-size:13px;margin:8px 0 0} nav.toc a{color:#9ecbff;text-de
 <td>superseded by <code>score/</code> (0.0188); score-headline was scored before the interim groups finished</td>
 </tr>
 <tr>
-<td>orchestrator message, 12 Oct</td>
-<td>5080 vs 4090 draws "match only 35/64"</td>
-<td>no source found. The recorded figure is <strong>64/128</strong> for X-064's 512-step sequential sampler (<code>exp/seq-early-exit:doc/seq-early-exit.md:59</code>).</td>
+<td>orchestrator message, 12 Oct; <code>score_l1seq160.py</code>'s <code>card_rule</code></td>
+<td>5080 vs 4090 sequential draws "agree on only 35/64"</td>
+<td>no measurement artifact for 35/64 was found. The committed figure is <strong>64/128</strong> for X-064's 512-step sequential sampler (<code>exp/seq-early-exit:doc/seq-early-exit.md:59</code>). Both say the same thing — about half the draws differ across card types — and <code>l1seq160</code> keeps every per-target difference within one card, so neither number moves a result.</td>
 </tr>
 <tr>
 <td><code>plan/EXPERIMENTS.md</code></td>
@@ -1106,9 +1215,9 @@ nav.toc{columns:3;font-size:13px;margin:8px 0 0} nav.toc a{color:#9ecbff;text-de
 </tr>
 <tr>
 <td>6</td>
-<td><strong>Wait for <code>l1seq160</code></strong> (seed 1, all three arms, 1,000 targets, sequential+early-stop against the original sampler, per card; 200-target scores expected ≈15:00–16:00Z today, 1,000 Tue–Wed). It is the only measurement that says whether the D7 ranking depends on the sampler. Report-only: the signed rule fixes the sampler and cannot be re-read.</td>
+<td><strong>Read <code>l1seq160</code> at 1,000 targets</strong> (draws due Tue). The 200-target read is in §4b: the ranking holds and the sequential sampler lifts every arm. If the 1,000 agree, <strong>adopt <code>l1seq</code> as the default v5e sampler</strong> for X-062 and later campaigns, pinned in the next stanza before any draw. It is report-only here: the signed rule fixes <code>[S43f]</code>'s sampler and cannot be re-read.</td>
 <td>already running</td>
-<td>§3.2's reading at scale</td>
+<td>§3.2's reading at scale; the sampler for [S43g]</td>
 </tr>
 <tr>
 <td>7</td>
@@ -1160,6 +1269,11 @@ nav.toc{columns:3;font-size:13px;margin:8px 0 0} nav.toc a{color:#9ecbff;text-de
 <td><code>postmortem/r9_at_construction.json</code></td>
 <td><code>bbcebfe2</code></td>
 <td><code>tools/measure/v5e_postmortem/r9_at_construction.py</code></td>
+</tr>
+<tr>
+<td><code>/data/scmd/data/x064/passk_variants.json</code> → <code>l1seq160</code></td>
+<td><code>c0db9a1c</code></td>
+<td><code>x064_draws/l1seq160/score_l1seq160.py</code> via <code>finalize.sh</code>, 12 Oct 17:03Z (§4b)</td>
 </tr>
 <tr>
 <td><code>postmortem/score-rescored/</code></td>

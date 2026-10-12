@@ -24,7 +24,13 @@
    complement draws fail on syntax** before Lean judges them: 41.0% do not decode and 26–28% fail to
    parse. 92% of the decode failures are a cst2k template hole filled by a non-name token (§3.2).
    X-064 measured that committing one token per step cuts syntax failure to 0.125–0.154 and roughly
-   triples pass@1. At equal compute that gain is not yet significant: +0.036 [−0.00005, +0.072] pooled.
+   triples pass@1. At equal compute that gain was not significant at M0's 32 draws: +0.036 [−0.00005,
+   +0.072] pooled.
+   **Update 17:30Z — `l1seq160`'s first 200 targets (§4b).** With early exit, the sequential sampler
+   costs 4–8× per draw, not 15–18×.
+   - It lifts complement pass@32 for every arm: `none` 0.122 → 0.215.
+   - It wins for `none` at most matched compute budgets.
+   - **The D7 ranking holds under it:** `lean_core` − `none` is −0.051 [−0.096, −0.006] at pass@32.
 4. **What the model solves is short.** Gold proofs of solved targets have a median of 4 words, 7
    tokens and 2 pointers; never-solved ones 15 words, 30 tokens and 5 pointers. The solve rate is 84%
    for 1–8 gold tokens, 27% for 9–16 and ≈1% beyond. **92% of accepted complement draws are term
@@ -427,6 +433,71 @@ A third candidate — the core arms remove a BASE-presence cue — is weak for `
 
 ---
 
+## 4b · The sampler re-read — `l1seq160`, first 200 targets (added 17:30Z)
+
+`l1seq160` re-draws `[S43f]`'s seed-1 epoch-100 checkpoints for all three arms, n = 160 per target.
+It compares two samplers on the **same card**, chunk by chunk:
+
+- **`l1seq`:** X-064's sequential sampler with the level-1 syntax constraint — 512 steps, one token
+  per step, early exit;
+- **`orig`:** `[S43f]`'s pinned 32-step `ConfidenceSampler`.
+
+The first 200 targets (the X-064 M0 set, all on the floor's complement) were scored at **17:03Z
+today**:
+
+- 110 targets were drawn on the RTX 5080s and 90 on the RTX 4090s.
+- 2 candidates out of 97,057 are unverified. The two verifier stalls cost time, not verdicts.
+
+Source: `/data/scmd/data/x064/passk_variants.json` → `l1seq160` (written by
+`x064_draws/l1seq160/score_l1seq160.py`). This is report-only and one seed: the signed rule fixes the
+sampler, so none of it re-reads D7.
+
+**1. The sampler is worth more than any core arm cost.** Complement, pooled over cards; the gain is
+the within-card paired difference with a 95% target bootstrap.
+
+| arm | pass@32 `orig` → `l1seq` | gain [CI] | pass@128 `orig` → `l1seq` | pass@1 `orig` → `l1seq` | ever solved |
+|---|---|---|---|---|---|
+| none | 0.122 → **0.215** | +0.093 [+0.050, +0.137] | 0.150 → **0.242** | 0.046 → 0.144 | 31 → 49 |
+| lean_core | 0.114 → 0.164 | +0.050 [+0.017, +0.086] | 0.149 → 0.199 | 0.037 → 0.111 | 31 → 41 |
+| top100 | 0.105 → 0.180 | +0.075 [+0.033, +0.120] | 0.128 → 0.205 | 0.035 → 0.119 | 26 → 42 |
+
+**2. The D7 ranking does not depend on the sampler, and the core penalty is, if anything, larger
+under `l1seq`.** Arm minus `none`, complement, pooled within card:
+
+| sampler | lean_core − none @32 | top100 − none @32 | lean_core − none @128 | top100 − none @128 |
+|---|---|---|---|---|
+| `l1seq` | **−0.051 [−0.096, −0.006]** | −0.034 [−0.083, +0.016] | −0.043 [−0.094, +0.009] | −0.037 [−0.090, +0.016] |
+| `orig` (same card) | −0.008 [−0.031, +0.014] | −0.013 [−0.046, +0.019] | −0.009 [−0.037, +0.019] | −0.022 [−0.064, +0.020] |
+
+- The `orig` differences on these 200 targets are smaller than `[S43f]`'s seed-1 complement figures
+  (−0.013 / −0.022 on 881 targets), and their intervals cover 0. That is expected at a quarter of the
+  targets and one seed.
+- Under `l1seq`, every point estimate is negative, and `lean_core`'s pass@32 interval excludes 0.
+- By card the picture is mixed: the 5080 chunks carry most of the penalty (`lean_core` −0.070
+  [−0.133, −0.010]), the 4090 chunks little (−0.026 [−0.092, +0.038]). Per-card intervals are wide
+  at 90–110 targets.
+- **Reading:** removing the syntax failures does not rescue the named core. Consistent with §4's
+  H-A/H-B, the core arms lose on *what* they write, not on whether it parses.
+
+**3. Equal compute: sequential now wins for `none`, which X-064's M0 could not show.**
+- With early exit and shared memory, `l1seq` costs **4.2–7.6× per candidate** (`none` 4.16× on a
+  4090, 6.06× on a 5080), down from M0's 14.8–17.9×.
+- At matched seconds per target, `none` gains on both card types at small budgets:
+  - `l1seq`@1 vs `orig`@4–6: +0.066 [+0.025, +0.116] on the 4090s and +0.065 [+0.030, +0.105] on the
+    5080s;
+  - `l1seq`@16 vs `orig`@97 on the 5080s: +0.079 [+0.023, +0.137].
+  - At the 4090s' largest budget (`l1seq`@16 vs `orig`@67) it is +0.040 [−0.016, +0.099].
+- For the core arms the matched-compute differences are mostly not significant. Source:
+  `passk_variants.json` → `l1seq160.compute_matched_samecard`.
+
+**What this changes.**
+- §0 item 3's "at equal compute not yet significant" was M0's 200-target, 32-draw figure. For `none`
+  at n = 160 it is now significant at most matched budgets.
+- The 1,000-target result (draws due Tue) is the one to quote. The 200 here are the M0 set, which
+  X-064 also used to choose the sampler, so they are not a fresh sample.
+
+---
+
 ## 5 · What v5e can and cannot claim
 
 - **There is no reference arm.** v5e has no matched AR arm (none exists on any v5e branch;
@@ -544,7 +615,7 @@ against its validity inputs, an exit code against a reader.
 | same, §1.0 / X-062 doc §2 | 169,408 training rows | the view's `n_examples` is **161,461** (config, amendment A5); 169,408 is the training *split* the core lists were counted on. Both documents should say which. |
 | same, whole | "as of Sat 16:20Z", no headline | the headline (§2.1 here) |
 | `score-headline/SUMMARY.json` | epoch-16 pass@32 for 3 runs (`none` s1 0.0166) | superseded by `score/` (0.0188); score-headline was scored before the interim groups finished |
-| orchestrator message, 12 Oct | 5080 vs 4090 draws "match only 35/64" | no source found. The recorded figure is **64/128** for X-064's 512-step sequential sampler (`exp/seq-early-exit:doc/seq-early-exit.md:59`). |
+| orchestrator message, 12 Oct; `score_l1seq160.py`'s `card_rule` | 5080 vs 4090 sequential draws "agree on only 35/64" | no measurement artifact for 35/64 was found. The committed figure is **64/128** for X-064's 512-step sequential sampler (`exp/seq-early-exit:doc/seq-early-exit.md:59`). Both say the same thing — about half the draws differ across card types — and `l1seq160` keeps every per-target difference within one card, so neither number moves a result. |
 | `plan/EXPERIMENTS.md` | X-063 = "[S43f] evaluation" | commit `0285070` also uses X-063 for the syntax-aware decoder. One of them needs a new id. |
 
 ---
@@ -560,7 +631,7 @@ Each is a proposal for the maintainer. None is taken by this document.
 | 3 | **Run H-A and H-B's teacher-forced tests** on existing epoch-100 checkpoints, CPU or one idle card for minutes | ≈1 h | whether X-062's larger static core is predicted to lose more; worth having before [S43g] is signed |
 | 4 | **Build X-043's guard**: a queue's `timeout_s` refused unless derived from a measured rate on that card class. Also a draw-launch pre-flight that runs one full-shape batch at the pinned batch size on the target card. | a day | defects #1, #3; the third recurrence |
 | 5 | **Feed the run seed into `init_seed`** for future multi-seed campaigns, or state in the stanza that seeds vary data order only | a line + a pre-registration note | §2.3 |
-| 6 | **Wait for `l1seq160`** (seed 1, all three arms, 1,000 targets, sequential+early-stop against the original sampler, per card; 200-target scores expected ≈15:00–16:00Z today, 1,000 Tue–Wed). It is the only measurement that says whether the D7 ranking depends on the sampler. Report-only: the signed rule fixes the sampler and cannot be re-read. | already running | §3.2's reading at scale |
+| 6 | **Read `l1seq160` at 1,000 targets** (draws due Tue). The 200-target read is in §4b: the ranking holds and the sequential sampler lifts every arm. If the 1,000 agree, **adopt `l1seq` as the default v5e sampler** for X-062 and later campaigns, pinned in the next stanza before any draw. It is report-only here: the signed rule fixes `[S43f]`'s sampler and cannot be re-read. | already running | §3.2's reading at scale; the sampler for [S43g] |
 | 7 | **A reference arm before any further v5e scale-up**: a `deps_removed` draw (the source must first accept the ablation) and/or `matched_ar()` at pilot size | 1–2 pilot runs | C1 on v5e at all |
 
 ## 11 · What is not claimed
@@ -583,6 +654,7 @@ Each is a proposal for the maintainer. None is taken by this document.
 | `postmortem/anatomy.json` | `aff3451a` | `tools/measure/v5e_postmortem/anatomy.py` (+ `gold_info.py`) |
 | `postmortem/decision_robustness.json` | `ddba36b1` | `tools/measure/v5e_postmortem/decision_robustness.py` |
 | `postmortem/r9_at_construction.json` | `bbcebfe2` | `tools/measure/v5e_postmortem/r9_at_construction.py` |
+| `/data/scmd/data/x064/passk_variants.json` → `l1seq160` | `c0db9a1c` | `x064_draws/l1seq160/score_l1seq160.py` via `finalize.sh`, 12 Oct 17:03Z (§4b) |
 | `postmortem/score-rescored/` | — | `v5e-score` with `--population` and `--r9`, rc 0 |
 
 The scripts run from `~/LeanDLLM-v5e-train` (`4e68c2c`, branch `corpus/v5e-train`) with
