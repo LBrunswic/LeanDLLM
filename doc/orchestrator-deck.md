@@ -77,6 +77,7 @@ nothing to approve before `l1seq160` ends. If 1 waits, take 2 for today only.
 - **scmd-lead's v6a P5 build started on node1** at 08:44Z (`scmd-v6a-p5.service`, CPUs 0–15,
   64 GB cap).
 - **No reboot on any host.** Uptimes: node1 8 d, ws-rtx4090 46 d, top 62 d, third 19 d.
+- **X-064's fork role changed hands at 13:15Z** (your request): session `bridge-cse-01w1x2hvvc3rmrvws4959v56` now holds it and is writing a v5e ([S43f]) post-mortem that reads `score-headline/` (CPU only, nothing launched). `l1seq160` results go to it. The orchestrator is not writing up `score-headline/`.
 - **The orchestrator role changed hands** at 12:49Z. The previous heartbeat was 35 h stale, so this
   session took the role without `--force`. The log records the handover.
 - **To watch:** `l1seq160`'s verify batch `p002` (6,000 candidates) had been running 65 min at

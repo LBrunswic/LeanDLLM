@@ -146,6 +146,7 @@ document.querySelectorAll('.gantt [data-tip]').forEach(g=>{
 <li><strong>The X-064 M0 seed-2 chain finished</strong> at 04:28Z today. Its verdict keys cover every decoded draw (54,366 = 54,366; <code>/data/scmd/pm/x064_seed2_watch.log</code>).</li>
 <li><strong>scmd-lead's v6a P5 build started on node1</strong> at 08:44Z (<code>scmd-v6a-p5.service</code>, CPUs 0–15, 64 GB cap).</li>
 <li><strong>No reboot on any host.</strong> Uptimes: node1 8 d, ws-rtx4090 46 d, top 62 d, third 19 d.</li>
+<li><strong>X-064's fork role changed hands at 13:15Z</strong> (your request): session <code>bridge-cse-01w1x2hvvc3rmrvws4959v56</code> now holds it and is writing a v5e ([S43f]) post-mortem that reads <code>score-headline/</code> (CPU only, nothing launched). <code>l1seq160</code> results go to it. The orchestrator is not writing up <code>score-headline/</code>.</li>
 <li><strong>The orchestrator role changed hands</strong> at 12:49Z. The previous heartbeat was 35 h stale, so this session took the role without <code>--force</code>. The log records the handover.</li>
 <li><strong>To watch:</strong> <code>l1seq160</code>'s verify batch <code>p002</code> (6,000 candidates) had been running 65 min at 12:53Z. Batch <code>p001</code> took 5 min. One <code>scmd-oracle rowcheck</code> call is grinding at a single core. It is still progressing (calls restart) and is not stuck, but the verify tail could lag the draws. Next pass checks it.</li>
 </ul>
