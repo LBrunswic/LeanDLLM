@@ -1000,7 +1000,8 @@ class ArSampler:
                  temperature: float = 0.0, pad_id: int = PAD_ID,
                  honour_pad_argmax: bool = True, pad_draw_policy: str = "commit",
                  top_p: float | None = None, top_k: int = 0,
-                 pad_logit_bias: float = 0.0) -> None:
+                 pad_logit_bias: float = 0.0, early_exit: bool = False,
+                 compact: bool = False) -> None:
         self.bos_id = int(bos_id)
         self.eos_id = eos_id
         self.temperature = float(temperature)
@@ -1034,6 +1035,48 @@ class ArSampler:
         #: decided — so the bias applies to the whole row, which is the same rule the diffusion arm
         #: applies to the only positions that are live for it.
         self.pad_logit_bias = float(pad_logit_bias)
+        #: X-074's instrument: EXACT EARLY EXIT, the AR counterpart of `SamplerConfig.early_exit`
+        #: (`doc/seq-early-exit.md` proved that one for the sequential diffusion sampler). Off by
+        #: default, and off is the loop above bit for bit (`test_model_sample_ar_early_exit.py`).
+        #:
+        #: WHY IT IS EXACT. Once a row commits `eos_id`, `done` absorbs: every later position of that
+        #: row is written `<pad>` whatever the model or the draw says (`y[:, i] = where(done, pad,
+        #: nxt)`), and `y` starts as all `<pad>`. So when EVERY row is done after position `i`,
+        #: positions `i+1 …` are `<pad>` in the full loop and are already `<pad>` here: `y` is
+        #: bitwise the full loop's. The generator is left where the full loop leaves it: at
+        #: `temperature > 0` each remaining position would make one `torch.multinomial` call over a
+        #: `(B, C)` tensor (`_categorical`), and its consumption is a function of that shape alone,
+        #: so the remaining calls are replayed on a dummy of the same shape and dtype — the
+        #: replay `ConfidenceSampler` uses, and the reason a target's LATER batches (one shared
+        #: generator, `v5e_draw.draw_target`) are identical too. At `temperature == 0` no RNG is used.
+        #: What DIFFERS is what no draw records: `steps_taken`, and the per-position counters at the
+        #: skipped positions (`pad_takes` counts them as `<pad>`, as the full loop would;
+        #: `argmax_was_pad` reads True there and `pad_against_argmax` adds nothing, where the full
+        #: loop would have asked the model).
+        #:
+        #: `compact` is the per-row half: the decoder runs on the rows not yet done, and a done row's
+        #: logits are a constant stand-in whose argmax is `<pad>`. The draw is still over the full
+        #: `(B, C)` shape, so every live row draws the same random numbers; whether a live row's
+        #: logits are BITWISE the uncompacted ones is the kernel property `decode(enc[rows],
+        #: y[rows]) == decode(enc, y)[rows]` — exact on the stub, measured on a real checkpoint
+        #: before use, as for `SamplerConfig.compact`.
+        #:
+        #: Both need `eos_id`: without a terminator `done` never fires, which is every corpus before
+        #: v5e's `eos_terminator`. AND THE AR ARM CANNOT TRAIN ONE YET — `RunSpec.check_objective_knobs`
+        #: refuses `eos_terminator`/`pad_weight` on `arm = "ar"`, while `ArObjective` scores the whole
+        #: `<pad>` tail at weight 1 (`objective.py`), whose length is arbitrary under bucketed
+        #: canvases. That refusal awaits the maintainer's ruling, and this knob does not pre-empt it.
+        #: The three options (`doc/tree-train/proposal-arch.md` §1):
+        #:   (a) MIRROR (the proposal's recommendation) — score `<eos>` at 1 and the pads at
+        #:       `pad_weight` with the same `pad_norm`: the scored set is the diffusion arm's;
+        #:   (b) NATURAL AR — score up to `<eos>` and no pads: departs from the matched-task rule;
+        #:   (c) STATUS QUO — an AR config that drops the knobs: the pair is unmatched, and no
+        #:       `<eos>` is learned, so this early exit never fires on it.
+        if (early_exit or compact) and eos_id is None:
+            raise SampleError("ArSampler early_exit/compact need eos_id: without a terminator `done` "
+                              "never fires and there is nothing to exit on")
+        self.early_exit = bool(early_exit)
+        self.compact = bool(compact)
 
     def sample(self, model: Any, batch: Mapping[str, Any], *, ly: int | None = None,
                generator: torch.Generator | None = None) -> Sampled:
@@ -1047,11 +1090,29 @@ class ArSampler:
         done = torch.zeros(b, dtype=torch.bool, device=device)
         against_argmax = pad_against_argmax = content_takes = pad_takes = 0
         argmax_pad = torch.zeros((b, n), dtype=torch.bool, device=device)
+        decoded_rows = 0
+        steps = n
+        exited = False
+        burned = 0
+        n_cls, draw_dtype = 0, torch.float32
         with torch.no_grad():
             for i in range(n):
                 bos = torch.full((b, 1), self.bos_id, dtype=torch.long, device=device)
                 y_in = torch.cat([bos, y[:, :-1]], dim=1)
-                logits = model.decode(enc, y_in)[:, i, :]
+                if self.compact and bool(done.any()):
+                    # X-074 (see `__init__`): decode the live rows only; a done row's logits are a
+                    # stand-in whose argmax is `<pad>`, and its committed id is `<pad>` regardless.
+                    live = (~done).nonzero().squeeze(1)
+                    part = model.decode(_rows_of(enc, live, b), y_in.index_select(0, live))[:, i, :]
+                    logits = torch.zeros((b, part.shape[-1]), dtype=part.dtype, device=part.device)
+                    logits[:, self.pad_id] = 1.0
+                    logits[live] = part
+                    decoded_rows += int(live.numel())
+                else:
+                    logits = model.decode(enc, y_in)[:, i, :]
+                    # Counted only when a knob is on, so the default `Sampled` is the one this
+                    # sampler always returned (`decoded_rows = 0`); off, it is `B · Ly` by definition.
+                    decoded_rows += b if (self.early_exit or self.compact) else 0
                 if self.pad_logit_bias != 0.0:
                     bias = torch.zeros_like(logits)
                     bias[:, self.pad_id] = self.pad_logit_bias
@@ -1064,6 +1125,8 @@ class ArSampler:
                     if self.top_k or self.top_p is not None:
                         draw = _truncate(draw, top_k=self.top_k, top_p=self.top_p)
                     nxt = _categorical(draw.unsqueeze(1), generator=generator).squeeze(1)
+                    # `_categorical`'s softmax keeps the dtype, so this is the dtype it draws over.
+                    n_cls, draw_dtype = int(draw.shape[-1]), draw.dtype
                 # THE COUNTERPART OF GAP-M3-004, AND IT IS ABOUT R4'S HEADLINE. This corpus carries
                 # NO end-of-sequence token — `EOS_ID` occurs 0 times in corpus_v2 and `eos_id` is
                 # `None` at every call site — so `done` never fires and the block's boundary is
@@ -1095,11 +1158,25 @@ class ArSampler:
                 content_takes += int((~is_pad).sum())
                 if self.eos_id is not None:
                     done = done | (y[:, i] == self.eos_id)
+                if self.early_exit and i + 1 < n and bool(done.all()):
+                    # X-074: every later position is `<pad>` in the full loop and already `<pad>`
+                    # here. Replay the generator's remaining consumption, then stop.
+                    exited, steps = True, i + 1
+                    if self.temperature > 0.0:
+                        burned = n - steps
+                        gdev = torch.device("cpu") if generator is None else generator.device
+                        dummy = torch.ones((b, n_cls), dtype=draw_dtype, device=gdev)
+                        for _ in range(burned):
+                            torch.multinomial(dummy, num_samples=1, generator=generator)
+                    pad_takes += b * (n - steps)
+                    argmax_pad[:, steps:] = True
+                    break
         return Sampled(y=y, resolved_at=torch.arange(n, device=device).expand(b, n).contiguous(),
-                       steps_taken=n, against_argmax=against_argmax,
+                       steps_taken=steps, against_argmax=against_argmax,
                        pad_against_argmax=pad_against_argmax,
                        content_takes=content_takes, pad_takes=pad_takes,
-                       argmax_was_pad=argmax_pad)
+                       argmax_was_pad=argmax_pad, early_exited=exited, burned_steps=burned,
+                       decoded_rows=decoded_rows)
 
 
 # ══ the gated probe ══════════════════════════════════════════════════════════════════════════════
