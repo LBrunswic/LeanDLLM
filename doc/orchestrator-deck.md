@@ -23,8 +23,8 @@ unfilled, and the reason is on hover.
 - **4 of 7 cards are working, all on one job: `l1seq160`.** It is X-064's pass@128 re-read: the
   sequential sampler with its exact early stop, drawn on all 1,000 [S43f] test targets, seed 1, three
   arms. It runs as a claim queue of 100 chunks on node1, ws-rtx4090 and top GPU0/1. **26 of 100
-  chunks were done at 12:40Z**. Recent completions put the end at **Tue 13 Oct between 04:00Z and
-  13:00Z** (basis below). After that, top's CPU verifies the tail and node1 merges and scores.
+  chunks were done at 12:40Z**. Re-derived at 15:43Z (35 of 100 done, 9 in the last 3 h) the end is **Tue 13 Oct ~10:00–16:00Z**
+  (basis below). After that, top's CPU verifies the tail and node1 merges and scores.
 - **third (both GPUs) has been dark since Sat 10 Oct 14:02Z, on purpose.** It is reserved for X-062.
   Both of X-062's supervisors are installed there and have been **waiting on your [S43g] marker for
   35 h**.
@@ -37,7 +37,7 @@ unfilled, and the reason is on hover.
 - **hyperlolipop is dark all week.** It is your workstation, it reboots thermally under sustained
   load, and nothing for v5e is staged on it.
 
-**ETA basis (l1seq160, derived).** 20 chunks completed between 06:10Z and 12:40Z with four cards
+**ETA basis (l1seq160, derived; superseded at 15:43Z by 3 chunks/h over 12:40–15:43Z → Tue ~13:30Z).** 20 chunks completed between 06:10Z and 12:40Z with four cards
 (3.1/h), 10 of them in the last two hours (5/h). The chunks numbered from c20 up run faster on top
 than c00–c19 did. 74 remaining → 15–24 h. Source: the claim directory's `who`/`done` timestamps on
 `ws-rtx5080-top:/home/ladmin/x064verify/seqdata/claim/`.
@@ -89,7 +89,8 @@ nothing to approve before `l1seq160` ends. If 1 waits, take 2 for today only.
 - **X-064's fork role changed hands at 13:15Z** (your request): session `bridge-cse-01w1x2hvvc3rmrvws4959v56` now holds it and is writing a v5e ([S43f]) post-mortem that reads `score-headline/` (CPU only, nothing launched). `l1seq160` results go to it. The orchestrator is not writing up `score-headline/`.
 - **The orchestrator role changed hands** at 12:49Z. The previous heartbeat was 35 h stale, so this
   session took the role without `--force`. The log records the handover.
-- **To watch — top's verifier is stalled on one module.** Verify batch `p002` has been on
+- **15:43Z: the stall cleared.** The 200-target pending count fell 35,741 → 17,741, and top is on batch `p006`. node1's v6b stays paused until memory pressure holds low for 10 min.
+- **To watch (13:05Z) — top's verifier is stalled on one module.** Verify batch `p002` has been on
   `Mathlib.CategoryTheory.Abelian.SerreClass.Localization` since 11:48Z, bisecting 256 candidates
   at ~10 min per attempt. The 200-target scoring watcher (`wait200.sh` on node1) has read
   `pending 35741` unchanged since 12:12Z. The previous orchestrator estimated the stall clears

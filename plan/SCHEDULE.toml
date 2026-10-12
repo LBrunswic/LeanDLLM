@@ -18,10 +18,10 @@
 # Times are UTC ISO-8601. `basis` is mandatory: measured / sibling / design estimate / derived.
 
 [meta]
-generated_at = "2026-10-12T13:05:00Z"
+generated_at = "2026-10-12T15:45:00Z"
 horizon_start = "2026-10-12T00:00:00Z"
 horizon_end   = "2026-10-19T00:00:00Z"
-now           = "2026-10-12T13:05:00Z"
+now           = "2026-10-12T15:45:00Z"
 
 [[campaign]]
 key = "l1seq160"
@@ -77,8 +77,8 @@ exp = "X-064"
 what = "chunk queue worker, seed 1, both samplers x 3 arms per chunk, batch 32"
 state = "running"
 start = "2026-10-11T23:57:00Z"
-end   = "2026-10-13T08:30:00Z"
-basis = "derived from the queue's completion rate (above); range Tue 04:00-13:00Z"
+end   = "2026-10-13T13:30:00Z"
+basis = "derived from the queue's completion rate (above); re-derived 15:43Z: 35/100 done, 9 in the last 3 h (3/h) -> Tue ~10:00-16:00Z"
 [[block]]
 lane = "ws-rtx5080-top:1"
 campaign = "l1seq160"
@@ -87,8 +87,8 @@ exp = "X-064"
 what = "chunk queue worker, seed 1, batch 32"
 state = "running"
 start = "2026-10-11T23:52:00Z"
-end   = "2026-10-13T08:30:00Z"
-basis = "derived from the queue's completion rate; range Tue 04:00-13:00Z"
+end   = "2026-10-13T13:30:00Z"
+basis = "derived from the queue's completion rate; re-derived 15:43Z: 35/100 done, 9 in the last 3 h (3/h) -> Tue ~10:00-16:00Z"
 [[block]]
 lane = "node1:0"
 campaign = "l1seq160"
@@ -97,8 +97,8 @@ exp = "X-064"
 what = "rworker2.sh, takes the highest chunk first; halts between chunks on ~/ssd-scmd/x064seq/data/STOP"
 state = "running"
 start = "2026-10-12T06:11:00Z"
-end   = "2026-10-13T08:30:00Z"
-basis = "derived from the queue's completion rate; range Tue 04:00-13:00Z"
+end   = "2026-10-13T13:30:00Z"
+basis = "derived from the queue's completion rate; re-derived 15:43Z: 35/100 done, 9 in the last 3 h (3/h) -> Tue ~10:00-16:00Z"
 [[block]]
 lane = "ws-rtx4090:0"
 campaign = "l1seq160"
@@ -107,8 +107,8 @@ exp = "X-064"
 what = "rworker2.sh, takes the highest chunk first"
 state = "running"
 start = "2026-10-12T06:09:00Z"
-end   = "2026-10-13T08:30:00Z"
-basis = "derived from the queue's completion rate; range Tue 04:00-13:00Z"
+end   = "2026-10-13T13:30:00Z"
+basis = "derived from the queue's completion rate; re-derived 15:43Z: 35/100 done, 9 in the last 3 h (3/h) -> Tue ~10:00-16:00Z"
 
 # ── X-062: proposed exactly as the 11 Oct deck placed it, shifted to "marker today ~14:00Z".
 [[block]]
@@ -155,7 +155,7 @@ basis = "spec §6"
 # ── gaps
 [[gap]]
 lane = "node1:0"
-start = "2026-10-13T08:30:00Z"
+start = "2026-10-13T13:30:00Z"
 end   = "2026-10-15T05:00:00Z"
 why = "after l1seq160: nothing designed and unblocked on the v5e line; X-062's draws come Thu only if it is signed today"
 [[gap]]
@@ -164,7 +164,7 @@ start = "2026-10-15T14:00:00Z"
 why = "after X-062's draws: nothing designed"
 [[gap]]
 lane = "ws-rtx4090:0"
-start = "2026-10-13T08:30:00Z"
+start = "2026-10-13T13:30:00Z"
 end   = "2026-10-15T05:00:00Z"
 why = "after l1seq160: nothing designed; X-062 draws Thu only if signed"
 [[gap]]
@@ -173,11 +173,11 @@ start = "2026-10-15T14:00:00Z"
 why = "after X-062's draws: nothing designed"
 [[gap]]
 lane = "ws-rtx5080-top:0"
-start = "2026-10-13T08:30:00Z"
+start = "2026-10-13T13:30:00Z"
 why = "after l1seq160: nothing designed for a 16 GB card on the v5e line"
 [[gap]]
 lane = "ws-rtx5080-top:1"
-start = "2026-10-13T08:30:00Z"
+start = "2026-10-13T13:30:00Z"
 why = "after l1seq160: nothing designed for a 16 GB card on the v5e line"
 [[gap]]
 lane = "ws-rtx5080-third:0"
