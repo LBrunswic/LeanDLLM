@@ -99,6 +99,22 @@ The flat branch is untouched. `v5e_cli:241` hard-codes `ConfidenceSampler`, so i
 ← {"id","status":"printed"|"bad_tree"|"print_error"|"parse_back_error","printed","eq_p","guards","print_ms"}
 ```
 
+**Escapes (amendment, 2026-10-12, lean builder; the adversarial review of `tt/lean` found the reader refused
+them).** The data builder writes a subtree the K = 500 vocabulary does not cover as
+`["node", [["s","scmd"],["s","escape"]], [["atom", <category>], ["atom", <text>]]]` (`scmd.data.tree.render`,
+`ESCAPE_KIND`; 3,491 of 178,717 sidecar rows, 33 of test1000). The oracle accepts that kind and, before anything
+prints, PARSES each escape's text in the declaration's scope and splices the parse in
+(`ScmdOracle/TreeEscape.lean`): `proof` (a root escape, the text from `:=`) as a declaration's proof,
+`term`/`tactic`/`conv` with the category's parser, and a slot key (`<owner>#<path>`) with the owner's own
+sub-parsers, then the text as a bare token, then every syntax category; a multi-line text is retried with its
+first line re-indented; identical escapes take one parse. `eq_p` then compares against the spliced tree. A text
+nothing parses is a fifth status, **`escape_parse_error`** (never `bad_tree`), with `escape_error` naming the
+escape; a printed line carries `escapes`, `escape_via`, `escape_alts`, `escape_groups`, `escape_combos`. The
+shape is pinned on both sides (`scmd.lean.tree_print.escape`, `test_lean_tree_print.py`; scmd-bench
+`scmdb.tree_json.escape`). `scmd.lean.tree_print.oracle_json` converts the builder's plain tree with
+`name_parts`, which reads a re-inflated `hygieneInfo`'s `[anonymous]` as the empty name; `render.to_lean_json`
+makes it `«[anonymous]»`, which costs `eq_p` (never the text) — integration's choice.
+
 **Before the request is sent, Python** re-inflates `hygieneInfo`, empty `optConfig` and empty `null` (K6), so Lean
 receives exactly a `strip_paren` mutant. It also renders each global leaf: `name_parts`, then `render_pointer`'s
 rule, then `bare_resolver` (`v5e_draw.bare_resolvers`). Field positions are structural in the tree.
@@ -140,7 +156,7 @@ maps an unknown status to `rejected: timeout`, so it needs no code change. Set `
 **Classifier.** `x064_m0.classify` gains new classes, keyed by the prefix of `decode_error`. Precedence:
 
 1. `illegal`, `canvas_overflow` (both bugs), `step_cap`;
-2. `tree_print_failed:{bad_tree,print_error,parse_back_error}`;
+2. `tree_print_failed:{bad_tree,escape_parse_error,print_error,parse_back_error}`;
 3. `decode_error`;
 4. `unverified`, `timeout` (taken from the `reason` prefix), `accepted`, `parse_error`, `other_rejection`.
 
