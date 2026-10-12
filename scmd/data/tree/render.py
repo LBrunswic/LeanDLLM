@@ -24,10 +24,11 @@ TWO CONTRACT POINTS THE LEAN READER MUST HONOUR (`ESCAPE_KIND`):
   projection, D5) is written as the plain `ident` that names it, which is what the flat path writes.
 
 NAMES (`NameResolver`, `scmd.data.view.decode2`'s rule, field position known STRUCTURALLY): a constant
-is written as its last component in field position — a `⟨dotted/k⟩` piece after the head, the
-identifier of a `proj` / `dotIdent` / `pipeProj`, a resolved `fieldIdx` — and `⟨self⟩` always is;
-elsewhere it is `_root_.<full name>`, or `<full name>` when `bare_resolver` says it resolves to itself
-in the declaration's scope (`decode2.decode_proof`'s `bare`). Inside an escape the text decides, as
+is written as its last component in field position — a `⟨dotted/k⟩` piece after the head, the FIELD
+child of a `proj` / `dotIdent` / `pipeProj` (`FIELD_SLOTS`: that one slot, never the projected term
+or a `pipeProj` argument), a resolved `fieldIdx` — and `⟨self⟩` always is; elsewhere it is
+`_root_.<full name>`, or `<full name>` when `bare_resolver` says it resolves to itself in the
+declaration's scope (`decode2.decode_proof`'s `bare`). Inside an escape the text decides, as
 `decode2.decode_proof` does.
 """
 from __future__ import annotations
@@ -41,9 +42,20 @@ from scmd.data.tree.syntax import LITERAL_KINDS, split_name
 from scmd.data.tree.types import LEAF_CONST, TreeVocab
 
 ESCAPE_KIND = ("scmd", "escape")
-#: kinds whose identifier child is in field position
-FIELD_PARENTS = frozenset({"Lean.Parser.Term.proj", "Lean.Parser.Term.dotIdent",
-                           "Lean.Parser.Term.pipeProj"})
+#: the ONE slot of each projection kind that is in field position (Lean v4.31.0 and v4.33.1,
+#: `src/lean/Lean/Parser/Term.lean`: `proj := trailing_parser checkNoWsBefore >> "." >> checkNoWsBefore
+#: >> (fieldIdx <|> rawIdent)`, so `[term, ".", field]`; `dotIdent := "." >> checkNoWsBefore >>
+#: rawIdent`, `[".", field]`; `pipeProj := " |>." >> checkNoWsBefore >> (fieldIdx <|> rawIdent) >>
+#: optional explicitUnivSuffix >> many argument`, `[term, "|>.", field, univ?, args]`). Keyed by SLOT,
+#: not by parent kind: the projected term (`proj#0`, `pipeProj#0`) and a `pipeProj` argument
+#: (`pipeProj#4.k`) are ordinary term positions, and marking them field wrote `(Fin.le_castSucc_iff).2`
+#: as `(le_castSucc_iff).2` — 10,225 constant leaves of the built sidecar (proj#0 10,084, pipeProj#0 13,
+#: pipeProj#4.* 128; 18 holes in tt/lean's 110 gold escape rows).
+FIELD_SLOTS = frozenset({"Lean.Parser.Term.proj#2", "Lean.Parser.Term.dotIdent#1",
+                         "Lean.Parser.Term.pipeProj#2"})
+#: the literal kind whose resolved leaf is a field (D5 `fieldIdx_proj`: `.2` resolved to `And.right`);
+#: it is the only literal kind the built sidecar holds a constant leaf under (`fieldIdx#0`, 31,275)
+FIELD_LITERAL = "fieldIdx"
 
 
 class RenderError(ValueError):
@@ -114,10 +126,12 @@ def _cnodes(cons, leaf_kind, leaf_val, parent, slot, vocab: TreeVocab) -> CNode:
     names = vocab.kinds
     keys = vocab.slot_keys
 
-    def leafrec(v, parent_kind, piece=None):
+    def leafrec(v, parent_kind, piece=None, at=None):
+        # `at`: the slot that decides field position — the leaf's own, or for a `⟨dotted/k⟩` piece
+        # the dotted node's (its head is a field exactly when the whole identifier is one)
         if leaf_kind[v] == LEAF_CONST:
-            field = (parent_kind in FIELD_PARENTS or parent_kind in LITERAL_KINDS
-                     or (piece is not None and piece > 0))
+            field = ((at if at is not None else keys[slot[v]]) in FIELD_SLOTS
+                     or parent_kind == FIELD_LITERAL or (piece is not None and piece > 0))
             return CNode("@const", keys[slot[v]], [], 0, (int(leaf_val[v]), field, parent_kind), None, None)
         return CNode("@token", keys[slot[v]], [], 0, (int(leaf_val[v]), parent_kind), None, None)
 
@@ -130,7 +144,7 @@ def _cnodes(cons, leaf_kind, leaf_val, parent, slot, vocab: TreeVocab) -> CNode:
         if name.startswith("⟨other/"):
             return CNode("@escape", key, [], 0, _flat_escape(v), None, None)
         if name.startswith("⟨dotted/"):
-            return CNode("@dotted", key, [], 0, [leafrec(u, parent_kind, q) for q, u in enumerate(kids[v])],
+            return CNode("@dotted", key, [], 0, [leafrec(u, parent_kind, q, key) for q, u in enumerate(kids[v])],
                          None, None)
         if name.startswith("⟨num/"):
             return CNode("@num", key, [], 0, [int(leaf_val[u]) for u in kids[v]], None, None)

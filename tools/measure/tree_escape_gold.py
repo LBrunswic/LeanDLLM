@@ -106,10 +106,12 @@ def tree_rows(src_dir: Path, want: set[int]) -> dict[int, tuple[str, dict]]:
 def gold_names(B, L, r: dict, vs, spans, text: str, cp, stats: collections.Counter):
     """Hole x -> its text: in field position the referenced constant's last component (the
     `NameResolver` rule), else the hole's own spelling. FIELD POSITION is read off the gold text (the
-    hole follows a `.`), not off render's `field` flag: render marks EVERY child of a `proj` /
+    hole follows a `.`), not off render's `field` flag, and the two are compared
+    (`render_field_flag_disagrees`). At tt/data 36eb446 render marked EVERY child of a `proj` /
     `dotIdent` / `pipeProj` node as field position, the projected term included, so
-    `(Fin.le_castSucc_iff).2` would be written `(le_castSucc_iff).2` (counted as
-    `render_field_flag_disagrees`; a defect of tt/data's `render._cnodes`, reported, not fixed here)."""
+    `(Fin.le_castSucc_iff).2` was written `(le_castSucc_iff).2`: 18 disagreements in the 110 rows.
+    tt2/render keys field position by slot (`render.FIELD_SLOTS`) and the same rows count 0
+    (`tests/unit/test_tree_render.py`)."""
     from scmd.data.view.decode import display, user_parts
     holes = [(a, b) for (a, b), k in zip(spans, vs.keys) if k == L.HOLE]
     off = r["proof_off"]
