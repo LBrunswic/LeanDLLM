@@ -1,0 +1,67 @@
+# The `micro-tree` tier: the code-tree pipeline's CPU smoke rung (workload §5, "Smoke (Step 6), all
+# on CPU"; stage 2 integration). NOT a training run: it exists so `python -m scmd.train.run --config
+# configs/micro-tree.toml --steps N` exercises the whole tree path — the v5e view's load, the
+# scmd-tree/1 sidecar, `collate_tree`, `Scmd.decode_tree` and `TreeMdlmObjective` — on a CPU in
+# minutes.
+#
+# Model tier `micro_tree` (`scmd.model.scmd.MICRO_TREE`): `micro_v5e` (MICRO's width, 1 + 5, the
+# pilot's whole v5e data contract) with the tree decoder on. Its `n_cons` / `n_slots` are NOT in the
+# tier (D25): the run reads them from the sidecar's TreeVocab (587 / 4,674 for the built sidecar).
+#
+# The view, split and count are `micro-v5e.toml`'s — the rebuilt training view, 161,461 rows train-
+# side in both splits — and the run re-derives each and refuses a mismatch. `data.tree_sidecar` is
+# relative to the host's `data_root`; the sidecar's own guard refuses a view, splits or population
+# it was not built on.
+#
+# CPU, small and short: `device = "cpu"`, compile and flex OFF (FlexAttention has no CPU backward,
+# `build_runner` refuses it), one epoch, a 4-example effective batch, warmup 10. `[eval]` is absent:
+# the in-loop held-out eval has no tree path and a tree run that asks for it is refused.
+# No host's `gpu.tiers_allowed` names `micro-tree`; a CPU run is not gated by it (`check_host_allows`
+# reads it for a CUDA device), and placing it anywhere else is the orchestrator's job.
+
+include = "base.toml"
+
+[run]
+arm = "scmd"
+tier = "micro-tree"
+model_tier = "micro_tree"
+device = "cpu"
+epochs = 1
+# D22: two seeds of a tree arm start from distinct weights.
+init_seed_from_run = true
+
+[data]
+source = "tree"
+shard = "corpus_v5e_ml_view"
+tokenizer = "cst2k"
+view_id = "545a1e673ea1b6fbf3cba6a522b9341627db8cf2fd2f6f44d4f4c518377b38b3"
+n_examples = 161461
+split = "file,novel_premises"
+k_bucket = true
+len_bucket = true
+tree_sidecar = "scratch/tree-train/sidecar"
+
+[optim]
+micro_batch = 2
+accum_steps = 2
+peak_lr = 3e-4
+floor_lr = 3e-5
+warmup_steps = 10
+
+[objective]
+tree_policy = "frontier"
+
+[precision]
+autocast = "fp32"
+
+[perf]
+compile_model = false
+flex_cross_attention = false
+
+[hardware]
+gpu_name = ""
+
+[ckpt]
+every_steps = 5
+retain = 4
+pin_first = 0

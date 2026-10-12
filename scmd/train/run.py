@@ -146,13 +146,20 @@ _OPTIONAL: Final[dict[str, tuple[str, ...]]] = {
              "len_bucket",
              # corpus v5e: the view a run is pinned to (constitution row 7(iv), CF-34's run half).
              # "" for every pre-v5e config, whose hash does not move.
-             "view_id"),
+             "view_id",
+             # code-tree training (`data.source = "tree"`, `scmd.train.tree`): the scmd-tree/1
+             # sidecar beside the view, relative to `data_root` or absolute. "" for every other run.
+             "tree_sidecar"),
     # P17: the pad / terminator / context-adaptive weighting knobs. Every default is the shipped
     # `MdlmObjective` bit for bit (`tests/unit/test_objective_pad_eos.py`).
     "objective": ("pad_weight", "pad_norm", "eos_terminator", "t_weight", "cart_p", "cart_prefix",
                   # X-071: block-AR masking (`scmd.model.noise.block_ar`). `p_block = 0` never
                   # calls it, so the objective is bitwise today's (`tests/unit/test_flat_inert.py`).
-                  "p_block", "block_len", "block_unit"),
+                  "p_block", "block_len", "block_unit",
+                  # code-tree training (D14): the frontier policy π a tree tier's state is drawn
+                  # under and weighted by (`scmd.data.tree.types.POLICIES`). Read only by a tree
+                  # tier; any other value on a flat tier is refused as a knob that does nothing.
+                  "tree_policy"),
     # corpus v5e, `[S43f]`: epochs whose end-of-epoch checkpoint is never pruned. Absent = none.
     "ckpt": ("keep_epochs",),
     # code-tree training (X-065..): feed the run seed into `ScmdConfig.init_seed`. The [S43f]
@@ -180,6 +187,7 @@ _OPTIONAL_DEFAULTS: Final[dict[str, Any]] = {
     "optimizer": "adamw", "muon_momentum": 0.95, "sam_rho": 0.0, "sam_adaptive": False,
     "lr_spread": "none", "lr_spread_ratio": 1.0, "lr_spread_block": 0,
     "init_seed_from_run": False,
+    "tree_sidecar": "", "tree_policy": "frontier",
 }
 
 #: P17's `[optim]` arm keys, in the order `RunSpec` and `TrainConfig` carry them.
@@ -209,7 +217,7 @@ _OPTIONAL_TABLES: Final[dict[str, tuple[str, ...]]] = {"eval": EVAL_KEYS}
 
 _TOP_LEVEL: Final[tuple[str, ...]] = ("schema_version", "seed")
 
-SOURCES: Final[tuple[str, ...]] = ("synthetic", "shards")
+SOURCES: Final[tuple[str, ...]] = ("synthetic", "shards", "tree")
 AUTOCASTS: Final[tuple[str, ...]] = ("bf16", "fp32")
 
 #: GAP-RUNS-016's in-loop guard: how many logged real-shard steps must ALL read
@@ -251,6 +259,9 @@ MATCHED_FIELDS: Final[tuple[str, ...]] = (
     "len_bucket",
     # corpus v5e: which view. Two runs pinned to different views did not see the same data.
     "view_id",
+    # code-tree training: which sidecar, and which order policy. Equal at their defaults, so every
+    # existing pair still diffs {}; X-068 (TreeAr) against X-067 reads `tree_policy` and the arm.
+    "tree_sidecar", "tree_policy",
 )
 
 
@@ -325,11 +336,13 @@ def flops_per_example(cfg: Any, *, backward_multiple: float = 2.0,
     d = int(cfg.d)
     dd = d * d
     lt, ly, lp = int(cfg.lt), int(cfg.ly), int(cfg.lp)
+    if getattr(cfg, "tree", False):
+        ly = int(cfg.tree_ln)               # the decoder runs over the node canvas, at its cap
     k = int(cfg.k_max) if k is None else int(k)
     mem = lt + k * lp
     n_enc, n_dec = int(cfg.n_enc), int(cfg.n_dec)
     v = int(cfg.vocab_size) + int(getattr(cfg, "n_core", 0))        # `heads.output_vocab`: V_out
-    return FlopCount(
+    fc = FlopCount(
         enc_proj=2.0 * 12 * dd * mem * n_enc,
         enc_attn=4.0 * d * (lt * lt + k * lp * lp) * n_enc,
         dec_proj=2.0 * (14 * dd * ly + 2 * dd * mem) * n_dec,
@@ -338,6 +351,22 @@ def flops_per_example(cfg: Any, *, backward_multiple: float = 2.0,
         out_head=2.0 * d * v * ly + 2.0 * dd * (2 * ly + k) + 2.0 * ly * k * d,
         backward_multiple=float(backward_multiple),
     )
+    return _with_tree_head(fc, cfg, ly)
+
+
+def _with_tree_head(fc: FlopCount, cfg: Any, ln: int) -> FlopCount:
+    """The tree decoder's one extra matmul: the constructor logits `F.linear(x, tree_cons.weight)`,
+    `2·d·n_cons·Ln` (`Scmd.decode_tree`). Everything else a tree step does is the flat decoder's
+    arithmetic over `Ln` canvas positions instead of `Ly` proof positions — the caller passes the
+    canvas length as `ly`. NOT counted, and stated as an ESTIMATE's limits: the struct PE (four
+    embedding gathers and a 16-level path sum, `O(Ln·d)` adds, no matmul), the ancestor bias
+    (`tree_structure`'s `O(Ln²)` boolean ops and one gather per layer) and the legality mask
+    (`legal_mask` over the scored rows) — gathers and elementwise ops, which PaLM's convention
+    (`chowdhery2022palm`) does not count either. A flat config is returned UNTOUCHED, so every
+    flat FLOP figure is bit for bit what it was."""
+    if not getattr(cfg, "tree", False):
+        return fc
+    return dataclasses.replace(fc, out_head=fc.out_head + 2.0 * int(cfg.d) * int(cfg.n_cons) * ln)
 
 
 def real_flops_per_example(cfg: Any, *, t: int, s1: int, s2: int, k: int, ly: int,
@@ -359,7 +388,7 @@ def real_flops_per_example(cfg: Any, *, t: int, s1: int, s2: int, k: int, ly: in
     n_enc, n_dec = int(cfg.n_enc), int(cfg.n_dec)
     v = int(cfg.vocab_size) + int(getattr(cfg, "n_core", 0))
     ly, k = int(ly), int(k)
-    return FlopCount(
+    fc = FlopCount(
         enc_proj=2.0 * 12 * dd * mem * n_enc,
         enc_attn=4.0 * d * (int(t) * int(t) + int(s2)) * n_enc,
         dec_proj=2.0 * (14 * dd * ly + 2 * dd * mem) * n_dec,
@@ -368,6 +397,8 @@ def real_flops_per_example(cfg: Any, *, t: int, s1: int, s2: int, k: int, ly: in
         out_head=2.0 * d * v * ly + 2.0 * dd * (2 * ly + k) + 2.0 * ly * k * d,
         backward_multiple=float(backward_multiple),
     )
+    # A tree batch reports its node-canvas length as `ly` (`TreeSource.drain_canvases`).
+    return _with_tree_head(fc, cfg, ly)
 
 
 # ══ the resolved run ═════════════════════════════════════════════════════════════════════════════
@@ -528,6 +559,12 @@ class RunSpec:
     p_block: float = 0.0
     block_len: int = 32
     block_unit: str = "fixed"
+    #: `_OPTIONAL`, in `[data]` — code-tree training. The `scmd-tree/1` sidecar a `data.source =
+    #: "tree"` run reads beside its view (`scmd.train.tree.sidecar_dir`). "" for every other run.
+    tree_sidecar: str = ""
+    #: `_OPTIONAL`, in `[objective]` — code-tree training (D14). `frontier` (default), `extension`,
+    #: or `preorder` (the TreeAr control, `run.arm = "ar"` only).
+    tree_policy: str = "frontier"
     #: `_OPTIONAL`, in `[optim]` — P17's schedule / optimiser arms. Inert at their defaults.
     schedule_shape: str = "cosine"
     decay_frac: float = 0.0
@@ -592,6 +629,8 @@ class RunSpec:
             k_bucket=bool(dat.get("k_bucket", _OPTIONAL_DEFAULTS["k_bucket"])),
             len_bucket=bool(dat.get("len_bucket", _OPTIONAL_DEFAULTS["len_bucket"])),
             view_id=str(dat.get("view_id", _OPTIONAL_DEFAULTS["view_id"])),
+            tree_sidecar=str(dat.get("tree_sidecar", _OPTIONAL_DEFAULTS["tree_sidecar"])),
+            tree_policy=str(cfg["objective"].get("tree_policy", _OPTIONAL_DEFAULTS["tree_policy"])),
             eval_spec=EvalSpec.from_mapping(cfg.get("eval")),
             p_tac=float(cfg["objective"]["p_tac"]),
             ptr_aux_weight=float(cfg["objective"]["ptr_aux_weight"]),
@@ -660,6 +699,7 @@ class RunSpec:
         if self.ptr_aux_weight < 0.0:
             raise RunError(f"objective.ptr_aux_weight must be >= 0, got {self.ptr_aux_weight}")
         self.check_objective_knobs()
+        self.check_tree()
         self.check_optim_arm_knobs()
         if self.flex_cross_attention and not self.compile_model:
             raise RunError(
@@ -732,10 +772,54 @@ class RunSpec:
             raise RunError("objective.p_block > 0 with t_weight = 'cart' is refused (see "
                            "`MdlmObjective`): CART reads the block cut's masked suffix as noise")
         knobs = self.objective_knobs()
+        if knobs.get("tree_policy") == "preorder":
+            # The TreeAr control's policy IS its arm (`check_tree`); not a diffusion knob set on AR.
+            knobs = {k: v for k, v in knobs.items() if k != "tree_policy"}
         if self.arm == "ar" and knobs:
             raise RunError(f"objective knobs {sorted(knobs)} are set on the AR arm, which has no "
                            "analogue for them (ArObjective scores every position at weight 1); a "
                            "matched pair must change the diffusion arm's objective and say so")
+
+    def check_tree(self) -> None:
+        """Code-tree training's run-level rules: a tree tier reads a tree source and nothing else,
+        and every tree knob means something where it is set (`scmd.train.tree`)."""
+        from scmd.data.tree.types import POLICIES
+        from scmd.model.scmd import TIERS
+
+        if self.tree_policy not in POLICIES:
+            raise RunError(f"objective.tree_policy {self.tree_policy!r} must be one of {POLICIES}")
+        mcfg = TIERS.get(self.model_tier)
+        tree = bool(getattr(mcfg, "tree", False))
+        if not tree:
+            if self.source == "tree":
+                raise RunError(f"data.source = 'tree' with model tier {self.model_tier!r}, which "
+                               "has no tree decoder (ScmdConfig.tree)")
+            if self.tree_sidecar or self.tree_policy != _OPTIONAL_DEFAULTS["tree_policy"]:
+                raise RunError("data.tree_sidecar / objective.tree_policy are set on a flat tier: "
+                               "a knob that does nothing is refused rather than ignored")
+            return
+        if self.source != "tree":
+            raise RunError(
+                f"model tier {self.model_tier!r} is a tree tier and data.source is "
+                f"{self.source!r}: its batches are node canvases (`scmd.train.tree.TreeSource`), "
+                "which neither a synthetic nor a flat shard source produces")
+        if not self.tree_sidecar:
+            raise RunError("data.source = 'tree' needs data.tree_sidecar (the scmd-tree/1 sidecar)")
+        if (self.arm == "ar") != (self.tree_policy == "preorder"):
+            raise RunError(
+                f"run.arm = {self.arm!r} with objective.tree_policy = {self.tree_policy!r}: the "
+                "TreeAr control (K8) is the AR arm under 'preorder', trained causally in one pass "
+                "(TreeArObjective); a non-causal 'preorder' arm and an AR arm under any other "
+                "policy are refused so K8 means one thing (proposal-arch §1)")
+        flat = sorted(k for k in self.objective_knobs() if k != "tree_policy")
+        flat += [k for k in ("p_tac", "ptr_aux_weight") if getattr(self, k)]
+        if flat:
+            raise RunError(
+                f"flat-objective knobs {flat} are set on a tree tier, whose objective "
+                "(TreeMdlmObjective / TreeArObjective) reads none of them: a knob that does nothing "
+                "is refused rather than ignored")
+        if self.k_choices:
+            raise RunError("data.k_choices draws a pre-v5e arity; a tree tier reads a v5e view")
 
     def check_optim_arm_knobs(self) -> None:
         from scmd.train.optim import OPTIMIZERS
@@ -778,7 +862,8 @@ class RunSpec:
         if self.source != "shards":
             raise RunError(
                 f"a gate run may not use data.source={self.source!r}. A number produced from "
-                "synthetic batches is a number about this file, not about corpus_v2.")
+                "synthetic batches is a number about this file, not about corpus_v2; a code-tree "
+                "run ('tree') reads a sidecar no gates.toml stanza pre-registers yet.")
         if not self.gpu_name:
             raise RunError(
                 "a gate run must declare hardware.gpu_name. An empty name is this repo's way of "
@@ -1649,6 +1734,15 @@ def shard_identity(cfg: HostConfig, spec: RunSpec, *, gate: bool = False) -> dic
                 "shard_manifest_sha": f"synthetic:{digest[:16]}", "n_examples": spec.n_examples}
     from scmd.train import v5e as v5e_mod
 
+    if spec.source == "tree":
+        # code-tree training: the view's identity plus the sidecar's, `corpus_id` folding both
+        # (`scmd.train.tree.identity`).
+        from scmd.train import tree as tree_mod
+
+        try:
+            return tree_mod.identity(cfg, spec, gate=gate)
+        except tree_mod.TreeError as exc:
+            raise RunError(f"data.tree_sidecar {spec.tree_sidecar!r}: {exc}") from exc
     if v5e_mod.is_view_v5e(cfg.shard_root / spec.shard):
         # corpus v5e: `corpus_id` is the `view_id` (database, tokenizer, spec and view code), the
         # trainable count is keyed by const id through the view's `assignment_by_id`, and the
@@ -2187,7 +2281,7 @@ class Runner:
 
     def _ptr_guard(self, out: Any) -> None:
         """Refuse a real-shard run whose first `PTR_GUARD_STEPS` steps saw no gold pointer label."""
-        if self.ptr_guard_done or self.spec.source != "shards":
+        if self.ptr_guard_done or self.spec.source not in ("shards", "tree"):
             return
         g = getattr(out, "ptr_frac_gold", None)
         if g is None:
@@ -2301,6 +2395,11 @@ def build_runner(spec: RunSpec, cfg: HostConfig, *, store: metrics_mod.MetricSto
     if spec.model_tier not in TIERS:
         raise RunError(f"run.model_tier {spec.model_tier!r} is not one of {sorted(TIERS)}")
     model_cfg = TIERS[spec.model_tier]
+    # D25: a tree tier's constructor and slot tables are the sidecar's `TreeVocab`'s, supplied here
+    # before anything is priced or built; nothing reads them from a registered constant.
+    tree_kw: dict[str, int] = {}
+    if model_cfg.tree:
+        model_cfg, tree_kw = _tree_model_config(spec, cfg)
     flops_cfg = model_cfg.matched_ar() if spec.arm == "ar" else model_cfg
     flops = flops_per_example(flops_cfg)
     # GAP-RUNS-016, before the lease and before any store row: a run whose tokenizer or model vocab
@@ -2317,7 +2416,9 @@ def build_runner(spec: RunSpec, cfg: HostConfig, *, store: metrics_mod.MetricSto
         # existing config builds through exactly the call it always made.
         seed_kw = {"init_seed": int(spec.seed)} if spec.init_seed_from_run else {}
         model = build_model(spec.model_tier, causal=(spec.arm == "ar"),
-                            dropout_dec=spec.dropout_dec, **seed_kw).to(device)
+                            dropout_dec=spec.dropout_dec, **seed_kw, **tree_kw).to(device)
+        if tree_kw:
+            model.cfg.require_tree_vocab(**tree_kw)
         n_params = sum(p.numel() for p in model.parameters())
         # `[perf]`, in this order and after `.to(device)`. The `BlockMask` is built on the device the
         # memory mask lives on, and `torch.compile` should see the parameters where they will be
@@ -2356,13 +2457,18 @@ def build_runner(spec: RunSpec, cfg: HostConfig, *, store: metrics_mod.MetricSto
             # `GpuBusy` can name the holder — which is the only thing that message is for.
             lease.attach_run(prov.run_id)
 
-        source = (SyntheticSource(model_cfg, n_examples=spec.n_examples, seed=spec.seed,
-                                  device=device)
-                  if spec.source == "synthetic"
-                  else ShardSource.from_host(cfg, spec, device=device,
-                                             k_choices=spec.train_k_choices, v5e_ok=True))
-        loss_fn = _objective_for(spec)
-        tcfg = spec.train_config(tokens_per_example=model_cfg.mem_len + model_cfg.ly,
+        if spec.source == "synthetic":
+            source = SyntheticSource(model_cfg, n_examples=spec.n_examples, seed=spec.seed,
+                                     device=device)
+        elif spec.source == "tree":
+            source = _tree_source(cfg, spec, device=device, model_cfg=model_cfg)
+        else:
+            source = ShardSource.from_host(cfg, spec, device=device,
+                                           k_choices=spec.train_k_choices, v5e_ok=True)
+        loss_fn = _objective_for(spec, source)
+        # A tree step's decoder positions are the node canvas, capped at `tree_ln` (D8).
+        dec_len = model_cfg.tree_ln if model_cfg.tree else model_cfg.ly
+        tcfg = spec.train_config(tokens_per_example=model_cfg.mem_len + dec_len,
                                  corpus_id=prov.corpus_id)
         from scmd.train.loop import IndexStream, Trainer
 
@@ -2417,6 +2523,30 @@ def build_runner(spec: RunSpec, cfg: HostConfig, *, store: metrics_mod.MetricSto
         raise
 
 
+def _tree_model_config(spec: RunSpec, cfg: HostConfig) -> tuple[Any, dict[str, int]]:
+    """D25: the registered tree tier supplied with the sidecar's `n_cons` / `n_slots`, and the
+    overrides `build` takes. The sidecar's vocab sha and grammar sha are checked on the way in."""
+    from scmd.train import tree as tree_mod
+
+    try:
+        vocab = tree_mod.sidecar_vocab(cfg, spec)
+        mcfg = tree_mod.model_config(spec.model_tier, vocab)
+    except (tree_mod.TreeError, ValueError) as exc:
+        raise RunError(f"data.tree_sidecar {spec.tree_sidecar!r}: {exc}") from exc
+    return mcfg, {"n_cons": int(vocab.n_cons), "n_slots": int(vocab.n_slots)}
+
+
+def _tree_source(cfg: HostConfig, spec: RunSpec, *, device: str, model_cfg: Any) -> Any:
+    """`scmd.train.tree.TreeSource`; every refusal reaches the caller as a `RunError`."""
+    from scmd.train import tree as tree_mod
+
+    try:
+        return tree_mod.TreeSource.from_host(cfg, spec, device=device, model_cfg=model_cfg)
+    except tree_mod.TreeError as exc:
+        raise RunError(f"data.shard {spec.shard!r} / data.tree_sidecar {spec.tree_sidecar!r}: "
+                       f"{exc}") from exc
+
+
 def _build_evaluator(spec: RunSpec, cfg: HostConfig, source: Any, device: str) -> Any:
     """`[eval]` -> an `InLoopEval`, or None. Raises only when the eval was ASKED for and cannot run.
 
@@ -2429,6 +2559,15 @@ def _build_evaluator(spec: RunSpec, cfg: HostConfig, source: Any, device: str) -
     es = spec.eval_spec
     if not es.enabled:
         return None
+    if spec.source == "tree":
+        # REFUSED, never skipped (this function's rule): `InLoopEval` scores FLAT MDLM batches over
+        # the held-out complement — its corruption draw, its loss and its decode are the flat
+        # path's — and nothing builds a tree held-out batch yet. A tree run reads its held-out
+        # curve from the sampler and `tree_print` path (workload §5, smoke step 3-6) instead.
+        raise RunError(
+            "[eval].enabled is true on a code-tree run (data.source = 'tree'). The in-loop held-out "
+            "eval (scmd.eval.inloop.InLoopEval) scores flat MDLM batches and has no tree path; "
+            "set [eval].enabled = false, or build the tree eval before asking for it.")
     if spec.source != "shards":
         raise RunError(
             f"[eval].enabled is true but data.source is {spec.source!r}. The held-out population is "
@@ -2464,9 +2603,18 @@ def _build_evaluator(spec: RunSpec, cfg: HostConfig, source: Any, device: str) -
         shard=spec.shard, corpus_id=str(reader.manifest.corpus_id))
 
 
-def _objective_for(spec: RunSpec) -> Any:
+def _objective_for(spec: RunSpec, source: Any = None) -> Any:
+    """The run's objective. A tree tier's is its source's (`TreeSource.objective`): the tree
+    objectives need the layout and legality tables only the sidecar-backed source holds, so a tree
+    spec without one is refused rather than handed a flat objective it would silently train."""
     from scmd.model.objective import ArObjective, MdlmObjective
+    from scmd.model.scmd import TIERS
 
+    if getattr(TIERS.get(spec.model_tier), "tree", False):
+        if source is None or not hasattr(source, "objective"):
+            raise RunError(f"model tier {spec.model_tier!r} is a tree tier: its objective is built "
+                           "by its TreeSource (scmd.train.tree), which was not passed")
+        return source.objective(seed=spec.seed)
     if spec.arm == "ar":
         return ArObjective()
     return MdlmObjective(p_tac=spec.p_tac, seed=spec.seed,
@@ -2591,10 +2739,17 @@ def cmd_run(args: argparse.Namespace) -> int:
             device: str = resolve_device(spec)
         except RunError as exc:
             device = f"REFUSED: {exc}"
+        flop_cfg = TIERS[spec.model_tier]
+        if flop_cfg.tree:
+            # D25: priced at the sidecar's vocabulary; an unreadable sidecar is REPORTED, as a
+            # missing shard is above, and the count falls back to the tier without the n_cons term.
+            try:
+                flop_cfg, _kw = _tree_model_config(spec, cfg)
+            except RunError as exc:
+                shard = {**shard, "tree_vocab_unavailable": str(exc)}
         print(json.dumps({"spec": spec.as_dict(), "host": cfg.name,
                           "device": device, "shard": shard,
-                          "flops_per_example": flops_per_example(
-                              TIERS[spec.model_tier]).as_dict()},
+                          "flops_per_example": flops_per_example(flop_cfg).as_dict()},
                          indent=2, sort_keys=True, default=str))
         return 0
 

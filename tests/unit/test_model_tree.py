@@ -34,6 +34,8 @@ from scmd.model.scmd import (  # noqa: E402
     MICRO_TREE,
     MICRO_V5E,
     PILOT_TREE,
+    PILOT_TREE_ANC,
+    PILOT_TREE_PE,
     PILOT_V5E,
     TIERS,
     TREE_INPUT_KEYS,
@@ -43,10 +45,21 @@ from scmd.model.scmd import (  # noqa: E402
     TREE_PATH_LEN,
     Scmd,
     ScmdConfig,
+    build,
+    tree_shapes_of,
     tree_structure,
 )
 
 V, K, H, ROLES, N_CONS, N_SLOTS = 64, 11, 16, 5, 9, 5
+#: The built sidecar's vocabulary (`/data/scmd/scratch/tree-train/sidecar/manifest.json`, vocab_sha
+#: f88228ea…): what a registered tree tier is supplied with at a real build (D25). Here only as
+#: OVERRIDES that make the registered tiers buildable in a test; any positive pair would do, and the
+#: model never reads these from a constant.
+SIDECAR_N_CONS, SIDECAR_N_SLOTS = 587, 4674
+
+
+def supplied(tier: ScmdConfig, **kw: Any) -> ScmdConfig:
+    return replace(tier, n_cons=SIDECAR_N_CONS, n_slots=SIDECAR_N_SLOTS, **kw)
 
 
 def cfg(**kw: Any) -> ScmdConfig:
@@ -181,8 +194,8 @@ def test_the_model_copies_of_the_tree_contract_equal_the_contract():
     ({"tree": False, "n_cons": 0, "n_slots": 0, "ln": 0, "tree_pe": "preorder"}, "does nothing"),
     ({"tree": False, "n_cons": 0, "n_slots": 0, "ln": 0, "anc_bias": True}, "does nothing"),
     ({"tree": False, "n_cons": 0, "n_slots": 0, "ln": 30}, "does nothing"),
-    ({"n_cons": 0}, "n_cons >= 1"),
-    ({"n_slots": 0}, "n_slots >= 1"),
+    ({"n_cons": 0}, "supplied together"),
+    ({"n_slots": 0}, "supplied together"),
     ({"index_pool": 0, "n_roles": 0}, "index_pool > 0"),
     ({"ptr_gate": True}, "ptr_gate"),
     ({"tree_pe": "bfs"}, "must be one of"),
@@ -221,11 +234,66 @@ def test_the_parameter_count_matches_the_formula_in_every_tree_mode(over):
 def test_the_registered_tree_tiers_are_their_v5e_base_plus_the_tree_fields_only():
     for tree, base in ((MICRO_TREE, MICRO_V5E), (PILOT_TREE, PILOT_V5E)):
         assert flat_of(tree) == base
-        assert (tree.n_cons, tree.tree_ln, tree.tree_pe) == (586, 1024, "struct")
+        assert (tree.tree_ln, tree.tree_pe, tree.anc_bias) == (1024, "struct", False)
     assert TIERS["micro_tree"] is MICRO_TREE and TIERS["pilot_tree"] is PILOT_TREE
-    # D2 / D16-D17 priced: 586 x 512 constructor rows plus the struct tables, n_slots a placeholder.
-    assert PILOT_TREE.expected_params() - PILOT_V5E.expected_params() == 512 * (
-        586 + 64 + 80 + PILOT_TREE.n_slots + 1 + 16 * 8)
+    # X-070's arms are PILOT_TREE with ONE field moved each.
+    assert TIERS["pilot_tree_pe"] is PILOT_TREE_PE and TIERS["pilot_tree_anc"] is PILOT_TREE_ANC
+    assert replace(PILOT_TREE_PE, tree_pe="struct") == PILOT_TREE
+    assert replace(PILOT_TREE_ANC, anc_bias=False) == PILOT_TREE
+    # D16-D17 priced at the SUPPLIED vocabulary: constructor rows plus the struct tables.
+    assert supplied(PILOT_TREE).expected_params() - PILOT_V5E.expected_params() == 512 * (
+        SIDECAR_N_CONS + 64 + 80 + SIDECAR_N_SLOTS + 1 + 16 * 8)
+
+
+@pytest.mark.parametrize("tier", ["micro_tree", "pilot_tree", "pilot_tree_pe", "pilot_tree_anc"])
+def test_a_registered_tree_tier_carries_no_vocabulary_and_refuses_to_build_without_one(tier):
+    """D25: `n_cons` / `n_slots` come from the sidecar's `TreeVocab`, never from a constant —
+    stage 1's 586 / 2,024 did not match the built sidecar's 587 / 4,674. The registered tier is a
+    valid config that no model is built from until the vocabulary is supplied."""
+    c = TIERS[tier]
+    assert c.tree and (c.n_cons, c.n_slots) == (0, 0) and not c.tree_vocab_supplied
+    with pytest.raises(ValueError, match="MUST BE SUPPLIED"):
+        build(tier)
+    with pytest.raises(ValueError, match="MUST BE SUPPLIED"):
+        c.expected_params()
+    with pytest.raises(ValueError, match="MUST BE SUPPLIED"):
+        c.require_tree_vocab(n_cons=SIDECAR_N_CONS, n_slots=SIDECAR_N_SLOTS)
+    assert supplied(c).tree_vocab_supplied
+    supplied(c).require_tree_vocab(n_cons=SIDECAR_N_CONS, n_slots=SIDECAR_N_SLOTS)
+
+
+def test_tree_shapes_are_read_off_a_state_dict_and_a_flat_one_has_none():
+    sd = Scmd(cfg()).state_dict()
+    assert tree_shapes_of(sd) == {"n_cons": N_CONS, "n_slots": N_SLOTS}
+    pre = Scmd(cfg(tree_pe="preorder")).state_dict()
+    assert tree_shapes_of(pre) == {"n_cons": N_CONS}          # no slot table under preorder PE
+    assert tree_shapes_of({"model/" + k: v for k, v in sd.items()}, prefix="model/") == \
+        {"n_cons": N_CONS, "n_slots": N_SLOTS}
+    assert tree_shapes_of(Scmd(flat_of(cfg())).state_dict()) == {}
+
+
+def test_a_checkpoint_load_rebuilds_at_its_own_shapes_and_checks_them_against_the_vocab(monkeypatch):
+    """`scmd.eval.smoke.tree_overrides`: the shapes are the checkpoint's, and a vocab that
+    disagrees is refused rather than silently re-sized."""
+    from types import SimpleNamespace
+
+    from scmd.eval.smoke import tree_overrides
+
+    monkeypatch.setitem(TIERS, "t_tree", replace(cfg(), n_cons=0, n_slots=0))
+    monkeypatch.setitem(TIERS, "t_tree_pre", replace(cfg(tree_pe="preorder"), n_cons=0, n_slots=0))
+    sd = {"model/" + k: v for k, v in Scmd(cfg()).state_dict().items()}
+    assert tree_overrides(sd, "t_tree") == {"n_cons": N_CONS, "n_slots": N_SLOTS}
+    vocab = SimpleNamespace(n_cons=N_CONS, n_slots=N_SLOTS)
+    assert tree_overrides(sd, "t_tree", vocab) == {"n_cons": N_CONS, "n_slots": N_SLOTS}
+    with pytest.raises(ValueError, match="another vocabulary"):
+        tree_overrides(sd, "t_tree", SimpleNamespace(n_cons=N_CONS + 1, n_slots=N_SLOTS))
+    pre = {"model/" + k: v for k, v in Scmd(cfg(tree_pe="preorder")).state_dict().items()}
+    with pytest.raises(ValueError, match="pass tree_vocab"):
+        tree_overrides(pre, "t_tree_pre")
+    assert tree_overrides(pre, "t_tree_pre", vocab) == {"n_cons": N_CONS, "n_slots": N_SLOTS}
+    assert tree_overrides(sd, "micro_v5e") == {}
+    with pytest.raises(ValueError, match="not a tree checkpoint"):
+        tree_overrides({}, "t_tree")
 
 
 def test_require_tree_vocab_refuses_a_sidecar_that_disagrees():
@@ -511,19 +579,31 @@ def test_attn_bias_is_refused_on_the_cross_attention():
 
 
 def test_a_tree_checkpoint_is_recovered_as_its_tier_from_its_weights():
-    """`tier_of_checkpoint` separates a tree tier from its v5e base by `tree_cons`'s row count;
-    a real tree model's `state_dict` carries that key at that shape (the seam the stub relies on)."""
-    sd = Scmd(cfg()).state_dict()
-    assert tuple(sd["tree_cons.weight"].shape) == (N_CONS, 24)
+    """`tier_of_checkpoint` separates a tree tier from its v5e base by the tree MODE its tables
+    show — `tree_cons` present, `tree_depth` present (struct PE) or absent (preorder), `tree_anc`
+    present — never by `n_cons` (D25). The keys are the ones a real tree model's `state_dict`
+    carries, and `tier_key` gives each registered tree tier the mode its config says."""
+    from scmd.eval.smoke import tier_key
+
+    for over, mode in (({}, (True, "struct", False)), ({"tree_pe": "preorder"},
+                                                         (True, "preorder", False)),
+                       ({"anc_bias": True}, (True, "struct", True))):
+        sd = Scmd(cfg(**over)).state_dict()
+        assert tuple(sd["tree_cons.weight"].shape) == (N_CONS, 24)
+        assert ("tree_depth.weight" in sd) == (mode[1] == "struct")
+        assert ("tree_anc" in sd) == mode[2]
+        assert tier_key(cfg(**over))[-1] == mode
+    assert tier_key(MICRO_V5E)[-1] == ()
+    assert tier_key(PILOT_TREE_PE)[-1] == (True, "preorder", False)
 
 
 # ── the registered tier itself (cpu tier: a micro_v5e-shaped build is ~12 s on one thread) ───────
 @pytest.mark.cpu_int
 def test_micro_tree_pairs_with_micro_v5e_permutes_and_backpropagates():
-    flat, tree = _assert_paired(MICRO_TREE)
-    assert tree.n_params() == MICRO_TREE.expected_params()
+    c = supplied(MICRO_TREE)
+    flat, tree = _assert_paired(c)
+    assert tree.n_params() == c.expected_params()
     tree.assert_no_k_axis()
-    c = MICRO_TREE
     bt = enc_batch(c, real=6)
     tb = tree_batch(c, n=40, ln=48, real_slots=6)
     tree.eval()
@@ -546,6 +626,7 @@ def test_micro_tree_pairs_with_micro_v5e_permutes_and_backpropagates():
 
 @pytest.mark.cpu_int
 def test_pilot_tree_builds_at_its_formula_and_has_no_K_axis():
-    m = Scmd(replace(PILOT_TREE, r9_calibrate=False))
-    assert m.n_params() == PILOT_TREE.expected_params()
+    c = supplied(PILOT_TREE, r9_calibrate=False)
+    m = Scmd(c)
+    assert m.n_params() == c.expected_params()
     m.assert_no_k_axis()

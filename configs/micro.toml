@@ -59,6 +59,10 @@ len_bucket = false
 # `_OPTIONAL`: the view a run is pinned to (corpus v5e, CF-34). "" names none, which a pre-v5e
 # shard does not need and a v5e view refuses; declared here as every optional key is.
 view_id = ""
+# `_OPTIONAL` (code-tree training): the scmd-tree/1 sidecar a `data.source = "tree"` run reads beside
+# its view. "" for every other run (a flat tier refuses anything else); declared as every optional
+# key is.
+tree_sidecar = ""
 
 [optim]
 # 32 x 2 = 64, the pilot's effective batch, because the LR that a sweep is allowed to vary is
@@ -149,6 +153,9 @@ cart_prefix = true
 p_block = 0.0
 block_len = 32
 block_unit = "fixed"
+# `_OPTIONAL` (code-tree training, D14): the order policy a tree tier's state is drawn under. A flat
+# tier refuses any value but the default; declared here as every optional key is.
+tree_policy = "frontier"
 
 [precision]
 autocast = "bf16"

@@ -1,0 +1,15 @@
+# X-070(a), THE PRE-ORDER PE ARM (graph embedding i; `doc/tree-train/workload-2026-10-12.md` §4,
+# D9, D17): the tree pilot (`pilot40m-tree.toml`, X-067) with `tree_pe = "preorder"` — `pos_dec` at
+# each node's pre-order index, clamped at `ly - 1` = 511 (D9: 651 rows have a node at index >= 512)
+# — instead of the struct PE (depth, child, parent kind, slot, 16-level path code). Model tier
+# `pilot_tree_pe` (`scmd.model.scmd.PILOT_TREE_PE`) is `pilot_tree` with that ONE field moved, so
+# `matched_pair_diff(X-067, X-070a)` is `model_tier` alone. A preorder-PE model has no slot table:
+# its checkpoint's `n_slots` is the sidecar's, supplied at load (`scmd.eval.smoke.tree_overrides`).
+#
+# Not placed on any host (`gpu.tiers_allowed`); that is the orchestrator's.
+
+include = "pilot40m-tree.toml"
+
+[run]
+tier = "pilot40m-tree-pe"
+model_tier = "pilot_tree_pe"

@@ -596,14 +596,19 @@ def legal_tables(vocab: TreeVocab, layout: TreeLayout, token_class: Sequence[boo
         raise TreeContractError(f"vocab has {vocab.n_cons} constructors, layout {layout.n_cons}")
     if len(token_class) != layout.v_out or len(const_class) != layout.v_out:
         raise TreeContractError(f"id-class vectors must have V_out = {layout.v_out} entries")
-    ac = torch.zeros((vocab.n_slots, vocab.n_cons), dtype=torch.bool)
-    al = torch.zeros((vocab.n_slots, 3), dtype=torch.bool)
-    for s in range(vocab.n_slots):
-        for c in vocab.allowed_cons[s]:
-            ac[s, int(c)] = True
-        for lk in vocab.allowed_leaf[s]:
-            al[s, int(lk)] = True
-    return {"allowed_cons": ac.to(device), "allowed_leaf": al.to(device),
+    import numpy as np
+
+    # One scatter per table, not one torch `__setitem__` per entry: the element-wise loop took
+    # 13.6 s for the built sidecar's 4,674 slots x 587 constructors [m] node1 2026-10-12 (cProfile of
+    # `build_runner`), every run start. Same tables (`test_tree_canvas.py`).
+    ac = np.zeros((vocab.n_slots, vocab.n_cons), dtype=bool)
+    al = np.zeros((vocab.n_slots, 3), dtype=bool)
+    for table, sets in ((ac, vocab.allowed_cons), (al, vocab.allowed_leaf)):
+        rows = [s for s in range(vocab.n_slots) for _ in sets[s]]
+        cols = [int(x) for s in range(vocab.n_slots) for x in sets[s]]
+        table[rows, cols] = True
+    return {"allowed_cons": torch.from_numpy(ac).to(device),
+            "allowed_leaf": torch.from_numpy(al).to(device),
             "token_class": torch.as_tensor(list(token_class), dtype=torch.bool, device=device),
             "const_class": torch.as_tensor(list(const_class), dtype=torch.bool, device=device)}
 

@@ -46,6 +46,19 @@ a seeded synthetic batch and solves for two knobs — a scale on `ptr_q` and the
 same config give bitwise identical parameters, and `Scmd.r9_calibration` records what the solve did,
 including whether it bracketed at all.
 
+**"Bitwise" holds only at a fixed intra-op thread configuration.** The solve reads a float32 forward
+pass whose reductions follow the PROCESS's intra-op pool (`torch.set_num_threads`, or the lazily
+initialised default). So the solved knobs, and every init built on them, depend on that pool as well
+as on `init_seed`. The same `init_seed` is therefore not bitwise across hosts with different core
+counts, or across thread settings on one host. Measured for `pilot_v5e` on node1 2026-10-12
+(`taskset -c 20-23`, one process, the same seeded build): `balance` -0.0314660191 on the default
+pool, -0.0314660319 / -0.0314658652 / -0.0314659754 on 4 / 3 / 2 threads, and -0.0314659216 on one
+thread every time **[m]**. That spread is rel ~1e-5, the size of `[S9]`'s fp32 tolerance. This is
+why `tests/unit/test_model_tree_inert.py` builds both fingerprints on one thread (`ab3e272`). Its
+`pilot_v5e` golden was captured on a multi-thread pool, so the test spends rel 3.5e-6 of its 1e-5
+tolerance permanently. A cross-host comparison of a fresh init must pin the thread count on both
+sides.
+
 `heads.py` carries the two measurements that shaped it. This file carries the third, which is about
 the calibration BATCH rather than about the head: **the argmax rate is an example-level property at
 init.** Over 32 fresh pilot examples, the per-example rate has median 0.0000 and maximum 0.1198
@@ -370,11 +383,15 @@ class ScmdConfig:
     #: `tree`: the decoder can run over a node canvas (`Scmd.decode_tree`). Needs the v5e id layout
     #: (`index_pool > 0`), because the constructor input ids sit after `<c>` (`TreeLayout.cons_base`).
     tree: bool = False
-    #: Constructor rows (D2: 586 = 500 kinds + `null/k` buckets + `⟨other/L⟩` + `⟨dotted/k⟩` +
-    #: `⟨num/k⟩`). One tied table, input row = output row (D16). Refused without `tree`.
+    #: Constructor rows: the sidecar's `TreeVocab.n_cons` (D2 counted 586 = 500 kinds + `null/k`
+    #: buckets + `⟨other/L⟩` + `⟨dotted/k⟩` + `⟨num/k⟩`; the built sidecar has 587). One tied table,
+    #: input row = output row (D16). Refused without `tree`. D25: SUPPLIED, never a constant — a
+    #: registered tree tier carries 0 here and `Scmd` refuses to build until the caller passes
+    #: `build(tier, n_cons=vocab.n_cons, n_slots=vocab.n_slots)`.
     n_cons: int = 0
-    #: Slot ids in the batch's `slot` key (`TreeVocab.n_slots`); `tree_slot` has `n_slots + 1` rows,
-    #: row 0 for a position with no slot (pad). Set from the sidecar's vocabulary — see `TREE_TIERS`.
+    #: Slot ids in the batch's `slot` key (`TreeVocab.n_slots`; 4,674 in the built sidecar);
+    #: `tree_slot` has `n_slots + 1` rows, row 0 for a position with no slot (pad). Supplied from
+    #: the sidecar's vocabulary with `n_cons` (D25).
     n_slots: int = 0
     #: The node-canvas cap; 0 means `ly`. D8 rules 1,024 (0 rows over, p99 387).
     ln: int = 0
@@ -486,11 +503,15 @@ class ScmdConfig:
                     f"{', '.join(idle)} without tree=True is a knob that does nothing; a mislabeled "
                     "arm is worse than a refused one (the mp_rounds rule)")
         else:
-            if self.n_cons < 1 or self.n_slots < 1:
+            # D25: `(0, 0)` is the registered tier's "not yet supplied" — a config that names the
+            # tree geometry and leaves the vocabulary to the sidecar. It is a valid CONFIG and an
+            # unbuildable MODEL (`Scmd.__init__`, `expected_params`). One supplied and not the other
+            # is neither: half a vocabulary is a typo, not a template.
+            if (self.n_cons < 1) != (self.n_slots < 1):
                 raise ValueError(
-                    f"tree=True needs n_cons >= 1 and n_slots >= 1 (got {self.n_cons}, "
-                    f"{self.n_slots}): both come from the sidecar's TreeVocab, and there is no "
-                    "default to take")
+                    f"tree=True with n_cons={self.n_cons}, n_slots={self.n_slots}: both come from "
+                    "the sidecar's TreeVocab and are supplied together (D25), or both left 0 in a "
+                    "registered tier")
             if not self.index_pool:
                 raise ValueError(
                     "tree=True needs the v5e id layout (index_pool > 0): constructor input ids sit "
@@ -555,6 +576,25 @@ class ScmdConfig:
         return self.ln or self.ly
 
     @property
+    def tree_vocab_supplied(self) -> bool:
+        """D25: has this tree config been given the sidecar's `n_cons` / `n_slots`? A registered
+        tree tier has not (`MICRO_TREE`, `PILOT_TREE`, …); `build(tier, n_cons=…, n_slots=…)`
+        supplies them. Meaningless (False) without `tree`."""
+        return bool(self.tree) and self.n_cons >= 1 and self.n_slots >= 1
+
+    def require_tree_supplied(self) -> None:
+        """Refuse a tree config whose vocabulary was never supplied (D25) — before a parameter is
+        counted or allocated, because a table sized from a stale constant embeds every slot id at an
+        unrelated row and nothing downstream raises."""
+        if self.tree and not self.tree_vocab_supplied:
+            raise ValueError(
+                "a tree tier's n_cons and n_slots MUST BE SUPPLIED from the sidecar's TreeVocab "
+                "(D25): build it with `build(tier, n_cons=vocab.n_cons, n_slots=vocab.n_slots)`, "
+                "or, from a checkpoint, `tree_shapes_of(state_dict)` checked against the vocab. "
+                "There is no default: the stage-1 constants (586 / 2,024) did not match the built "
+                "sidecar (587 / 4,674)")
+
+    @property
     def cons_base(self) -> int:
         """The first constructor INPUT id, `<c> + 1` — `scmd.data.tree.types.TreeLayout.cons_base`
         for this model's `(vocab_size, n_core, k_max, H)`. Meaningful only under `tree`."""
@@ -562,11 +602,12 @@ class ScmdConfig:
 
     def require_tree_vocab(self, *, n_cons: int, n_slots: int) -> None:
         """Refuse a tree model whose constructor or slot tables do not match the sidecar's
-        `TreeVocab` (`.n_cons`, `.n_slots`). The run wiring calls this before a step: `n_slots` in
-        the registered tree tiers is a PLACEHOLDER (`TREE_N_SLOTS_PLACEHOLDER`), and a model trained
-        against the wrong table embeds every slot id at an unrelated row with nothing raised."""
+        `TreeVocab` (`.n_cons`, `.n_slots`). The run wiring calls this before a step (D25): a model
+        trained against the wrong table embeds every slot id at an unrelated row with nothing
+        raised. An unsupplied config (`tree_vocab_supplied` False) is refused here too."""
         if not self.tree:
             raise ValueError("require_tree_vocab on a model with tree=False")
+        self.require_tree_supplied()
         if (self.n_cons, self.n_slots) != (int(n_cons), int(n_slots)):
             raise ValueError(
                 f"the model's tree tables are n_cons={self.n_cons}, n_slots={self.n_slots}; the "
@@ -584,6 +625,7 @@ class ScmdConfig:
         a second positional table — fails a test instead of quietly widening the model that §9's
         "same parameter count" claim is about.
         """
+        self.require_tree_supplied()
         d, dd = self.d, self.d * self.d
         # The tied table holds the core rows after the tokenizer's; `seg` is the role table when
         # `n_roles > 0` and today's 2-row segment embedding otherwise.
@@ -894,22 +936,26 @@ SMALL_V5E: Final[ScmdConfig] = replace(PILOT_V5E, d=SMALL.d, h=SMALL.h, n_enc=SM
 #: same decoder stack, the same `ly = 512` `pos_dec` (D9), so a tree arm and its flat control share
 #: every common parameter bitwise at one `init_seed` (D15) and differ in what the decoder READS.
 #:
-#: `n_cons = 586` is D2's alphabet, counted in proposal-vocab §1.7. `ln = 1,024` is D8.
+#: `ln = 1,024` is D8.
 #:
-#: **`n_slots` IS A PLACEHOLDER.** The slot table is the data builder's (`TreeVocab.slot_keys`,
-#: built with the sidecar), and the only count on record is the vocab probe's: 2,024 slots at
-#: K = 500 (proposal-vocab §1.5, "probe"), which the shipped sidecar may not reproduce. It is set
-#: from the sidecar's vocabulary at integration — `build("pilot_tree", n_slots=vocab.n_slots)` —
-#: and `ScmdConfig.require_tree_vocab` is the guard that refuses a run whose model and sidecar
-#: disagree. The tier is registered at the probe's figure so the geometry can be priced and the
-#: checkpoint key recovered (`scmd.eval.smoke.tier_key`), not so a run can take it as given.
-TREE_N_CONS: Final[int] = 586
-TREE_N_SLOTS_PLACEHOLDER: Final[int] = 2024
+#: **`n_cons` AND `n_slots` ARE NOT HERE, ON PURPOSE (D25).** Stage 1 registered the tiers at
+#: D2's 586 constructors and the vocab probe's 2,024 slots; the built sidecar has 587 and 4,674
+#: (`/data/scmd/scratch/tree-train/sidecar`, vocab_sha f88228ea…), so a constant was already wrong
+#: once and would be wrong again at the next vocabulary rebuild. A registered tree tier carries
+#: `(0, 0)` — "not supplied" — and `Scmd` refuses to build it (`ScmdConfig.require_tree_supplied`).
+#: Every builder supplies the sidecar's numbers: `build(tier, n_cons=vocab.n_cons,
+#: n_slots=vocab.n_slots)` in the run wiring (`scmd.train.tree`), the checkpoint's own shapes
+#: (`tree_shapes_of`) checked against the vocab at a checkpoint load, explicit overrides in tests.
 TREE_LN: Final[int] = 1024
-MICRO_TREE: Final[ScmdConfig] = replace(MICRO_V5E, tree=True, n_cons=TREE_N_CONS,
-                                        n_slots=TREE_N_SLOTS_PLACEHOLDER, ln=TREE_LN)
-PILOT_TREE: Final[ScmdConfig] = replace(PILOT_V5E, tree=True, n_cons=TREE_N_CONS,
-                                        n_slots=TREE_N_SLOTS_PLACEHOLDER, ln=TREE_LN)
+MICRO_TREE: Final[ScmdConfig] = replace(MICRO_V5E, tree=True, ln=TREE_LN)
+PILOT_TREE: Final[ScmdConfig] = replace(PILOT_V5E, tree=True, ln=TREE_LN)
+#: X-070's two PE arms (workload §4, D17): (a) the comparator `tree_pe = "preorder"` (`pos_dec` at
+#: the node's pre-order index, clamped at `ly - 1`, D9), and (b) the struct PE plus the zero-init
+#: ancestor-relation bias. Each is `PILOT_TREE` with ONE field moved, so `matched_pair_diff`
+#: against X-067 reads the model tier alone. A tier rather than a config key because `[run]` has no
+#: `[model]` table and a tier is what `tier_of_checkpoint` reads back off the weights (`tier_key`).
+PILOT_TREE_PE: Final[ScmdConfig] = replace(PILOT_TREE, tree_pe="preorder")
+PILOT_TREE_ANC: Final[ScmdConfig] = replace(PILOT_TREE, anc_bias=True)
 
 TIERS: Final[Mapping[str, ScmdConfig]] = {"pilot": PILOT, "main": MAIN, "micro": MICRO,
                                           "small": SMALL, "perm": PERM,
@@ -930,7 +976,9 @@ TIERS: Final[Mapping[str, ScmdConfig]] = {"pilot": PILOT, "main": MAIN, "micro":
                                           "pilot_v5e_e3d4": PILOT_V5E_E3D4,
                                           "micro_v5e": MICRO_V5E, "small_v5e": SMALL_V5E,
                                           "micro_v5e_gate": MICRO_V5E_GATE,
-                                          "micro_tree": MICRO_TREE, "pilot_tree": PILOT_TREE}
+                                          "micro_tree": MICRO_TREE, "pilot_tree": PILOT_TREE,
+                                          "pilot_tree_pe": PILOT_TREE_PE,
+                                          "pilot_tree_anc": PILOT_TREE_ANC}
 
 
 def tree_structure(parent_pos: Tensor, child: Tensor, canvas_mask: Tensor, *, rank: bool = False,
@@ -1018,6 +1066,9 @@ class Scmd(nn.Module):
 
     def __init__(self, cfg: ScmdConfig) -> None:
         super().__init__()
+        # D25, before anything is allocated or drawn: a tree tier is built from the sidecar's
+        # vocabulary, never from a registered constant.
+        cfg.require_tree_supplied()
         self.cfg = cfg
         self.encoder = SetEncoder(vocab_size=cfg.vocab_size, d=cfg.d, h=cfg.h,
                                   n_layers=cfg.n_enc, lt=cfg.lt, lp=cfg.lp,
@@ -1660,8 +1711,30 @@ class Scmd(nn.Module):
         }
 
 
+def tree_shapes_of(state: Mapping[str, Any], *, prefix: str = "") -> dict[str, int]:
+    """D25 at a checkpoint load: `n_cons` and `n_slots` read off a tree model's OWN tensors.
+
+    `tree_cons.weight` has `n_cons` rows (every tree model has it, D16); `tree_slot.weight` has
+    `n_slots + 1` (the struct PE only — a `tree_pe = "preorder"` model has no slot table, and its
+    `n_slots` is then absent from the result and must come from the sidecar's vocabulary, which the
+    caller checks it against anyway). `prefix` is the key prefix (`"model/"` in a checkpoint's
+    flattened tensors). Returns `{}` for a flat model.
+    """
+    cons = state.get(prefix + "tree_cons.weight")
+    if cons is None:
+        return {}
+    out = {"n_cons": int(cons.shape[0])}
+    slot = state.get(prefix + "tree_slot.weight")
+    if slot is not None:
+        out["n_slots"] = int(slot.shape[0]) - 1
+    return out
+
+
 def build(tier: str, *, causal: bool = False, **overrides: Any) -> Scmd:
     """`build("pilot")` / `build("pilot", causal=True)` — the two arms, from one name.
+
+    A tree tier needs `n_cons=` and `n_slots=` from the sidecar's `TreeVocab` (D25); without them
+    `Scmd` refuses (`ScmdConfig.require_tree_supplied`).
 
     The AR arm goes through `ScmdConfig.matched_ar()` rather than through a keyword on the
     constructor, so "the arms differ in exactly one field" is expressed by the code that builds them
@@ -1746,7 +1819,8 @@ def compile_model(model: Scmd, *, mode: str = "default") -> Scmd:
 
 
 __all__ = ["COMPILE_MODES", "MAIN", "MICRO_DUAL", "MICRO_TREE", "MICRO_V5E", "PERM", "PILOT",
-           "PILOT_DUAL", "PILOT_TREE", "PILOT_V5E", "PILOT_V5E_E3D4", "PILOT_V5E_E4D7",
-           "PILOT_V5E_LEANCORE", "PILOT_V5E_TOP100", "SMALL", "SMALL_V5E", "TIERS",
-           "TREE_INPUT_KEYS", "TREE_N_REL", "TREE_PE", "V5E_N_ROLES", "Encoded", "Scmd",
-           "ScmdConfig", "build", "compile_model", "tree_structure"]
+           "PILOT_DUAL", "PILOT_TREE", "PILOT_TREE_ANC", "PILOT_TREE_PE", "PILOT_V5E",
+           "PILOT_V5E_E3D4", "PILOT_V5E_E4D7", "PILOT_V5E_LEANCORE", "PILOT_V5E_TOP100", "SMALL",
+           "SMALL_V5E", "TIERS", "TREE_INPUT_KEYS", "TREE_LN", "TREE_N_REL", "TREE_PE",
+           "V5E_N_ROLES", "Encoded", "Scmd", "ScmdConfig", "build", "compile_model",
+           "tree_shapes_of", "tree_structure"]

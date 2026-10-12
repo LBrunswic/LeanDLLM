@@ -58,8 +58,12 @@ Encoder keys are exactly `collate_v5e`'s (`target`, `target_mask`, `premise`, `p
                 `V_out + j` pointer, `V_out + K + c` constructor (K = this batch's pointer width); -100
                 elsewhere.
 * `weight`      float32 — the hole's estimator weight `n · π(v | S)` (0 where not scored).
-* `legal`       bool `(B, Ln, V_out + K + n_cons)` is NOT shipped (too large): the model gathers
-                `TreeVocab.legal_table[slot]` on device.
+* `legal`       bool `(B, Ln, V_out + K + n_cons)` is NOT shipped (`legal_mask`: 0.5 GB at B = 32,
+                Ln = 1,024 [d]) and the MODEL never applies it: `Scmd.decode_tree` returns raw
+                logits. Legality (D10) is `scmd.data.tree.canvas.legal_mask`'s, built from
+                `canvas.legal_tables` and the `slot` key, and applied by the objective
+                (`TreeMdlmObjective` / `TreeArObjective`, on the gathered scored rows only) and by
+                the sampler.
 
 Output index space at a tree position: `[0, V_out)` vocabulary · `[V_out, V_out + K)` pointers ·
 `[V_out + K, V_out + K + n_cons)` constructors.

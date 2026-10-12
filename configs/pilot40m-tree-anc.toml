@@ -1,0 +1,16 @@
+# X-070(b), THE ANCESTOR-BIAS ARM (graph embedding i; `doc/tree-train/workload-2026-10-12.md` §4,
+# D17): the tree pilot (`pilot40m-tree.toml`, X-067) plus `anc_bias` — a per-layer, per-head bias
+# over 22 ancestor relations on the decoder's self-attention, zero-initialised (so at init the model
+# computes the struct-PE pilot's function). Model tier `pilot_tree_anc`
+# (`scmd.model.scmd.PILOT_TREE_ANC`) is `pilot_tree` with that ONE field moved, so
+# `matched_pair_diff(X-067, X-070b)` is `model_tier` alone.
+#
+# PRE-LAUNCH CHECK OWED (workload §4): the arm is admissible only at <= 1.15x X-067's ms/step —
+# `tree_structure`'s O(Ln²) relations are computed once per call, and nothing has measured them at
+# Ln 1,024 on a card. Not placed on any host (`gpu.tiers_allowed`); that is the orchestrator's.
+
+include = "pilot40m-tree.toml"
+
+[run]
+tier = "pilot40m-tree-anc"
+model_tier = "pilot_tree_anc"
