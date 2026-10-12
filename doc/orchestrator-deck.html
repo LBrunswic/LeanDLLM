@@ -27,8 +27,8 @@ p.part.result > .k{color:#7ee787}
 p.part.status > span:last-child{color:#d2a8ff;font-weight:600}
 nav.toc{columns:3;font-size:13px;margin:8px 0 0} nav.toc a{color:#9ecbff;text-decoration:none}
 .gantt-wrap{margin:6px -10px 4px}
-</style></head><body><div id="deck"><section id="scmd-fleet--the-week-ahead--2026-10-12-1305z" class="level1">
-<h1>SCMD fleet — the week ahead · 2026-10-12 (13:05Z)</h1>
+</style></head><body><div id="deck"><section id="scmd-fleet--the-week-ahead--2026-10-12-1745z" class="level1">
+<h1>SCMD fleet — the week ahead · 2026-10-12 (17:45Z)</h1>
 <blockquote>
 <p><em>Analysis deck. Nothing here moves a <code>config/gates.toml</code> threshold, edits an <code>[m]</code> figure, or emits a report. Every figure names the artifact it was reduced from.</em></p>
 </blockquote>
@@ -93,6 +93,7 @@ document.querySelectorAll('.gantt [data-tip]').forEach(g=>{
 </section>
 <section id="2--decisions-that-fill-the-gaps" class="level2">
 <h2>2 · Decisions that fill the gaps</h2>
+<p><strong>Your rulings, 2026-10-12 ~17:15Z:</strong> <strong>1 (sign [S43g]) — OK. 4 (replace <code>score/</code>) — OK. 3 — the tree-based DLLM specifications are underway and should land tonight.</strong> Neither OK has been carried out yet: this session's permission guard refused both actions. The refused actions are (a) creating the marker plus a resume guard per run on third, and (b) copying the rescore over <code>score/</code>. Nothing partial was left behind. Section 4 lists exactly what is owed. Both the -r2 resume queues on third exist (<code>~/scmd/pm/queues/2026-10-12-third-gpu{0,1}-s43g-foundation-seed{1,2}-r2.toml</code>, which <code>supervisor check</code> passes). The list sha <code>75d181d1…</code> was re-verified on third's checkout (<code>a83e501</code>, clean).</p>
 <table>
 <thead>
 <tr>
@@ -156,6 +157,9 @@ document.querySelectorAll('.gantt [data-tip]').forEach(g=>{
 <li><strong>No reboot on any host.</strong> Uptimes: node1 8 d, ws-rtx4090 46 d, top 62 d, third 19 d.</li>
 <li><strong>X-064's fork role changed hands at 13:15Z</strong> (your request): session <code>bridge-cse-01w1x2hvvc3rmrvws4959v56</code> now holds it and is writing a v5e ([S43f]) post-mortem that reads <code>score-headline/</code> (CPU only, nothing launched). <code>l1seq160</code> results go to it. The orchestrator is not writing up <code>score-headline/</code>.</li>
 <li><strong>The orchestrator role changed hands</strong> at 12:49Z. The previous heartbeat was 35 h stale, so this session took the role without <code>--force</code>. The log records the handover.</li>
+<li><strong>17:03Z: <code>l1seq160</code>'s 200-target scores landed.</strong> Only 2 of 97,057 candidates are unverified. The post-mortem session read them (report-only, one seed) as §4b of <code>doc/v5e-postmortem-2026-10-12.md</code> (<code>750d952</code>). Quoted: under the sequential sampler, complement pass@32 for <code>none</code> goes 0.122 → 0.215 (+0.093 [+0.050, +0.137]); "the D7 ranking holds"; sequential costs 4.2–7.6× per candidate. <strong>Its proposal (§10.6, yours): if the 1,000-target read agrees, pin the sequential sampler as v5e's default before any [S43g] draw.</strong> That would be an amendment to [S43g], whose draft pins <code>ConfidenceSampler</code>. It does not touch training.</li>
+<li><strong>Merged and pushed (your instruction).</strong> <code>origin/main</code> 9864417 → <strong>188d4f3</strong>. It carries this branch, <code>p15/round</code>'s 26 commits that were not yet on main, and the post-mortem (<code>pm/v5e-postmortem</code> 750d952). The one conflict was <code>plan/EXPERIMENTS.md</code>: main's newer X-055 row is kept beside X-063/X-064. Unit suite on the merged tree: <strong>4,085 passed, 0 failed</strong> after the legacy artifact was made read-only (<code>chmod 444</code>, the known fresh-worktree mode issue). Branches <code>orch/2026-10-12</code> and <code>pm/v5e-postmortem</code> are pushed too.</li>
+<li><strong>Worktrees cleaned (your instruction).</strong> 10 removed, about 9.5 GB, branches kept: constitution, contracts, eval, v5d-view, v5e-{eval,model,tok,view}, x056, and one bridge worktree. Each was clean (no modified or untracked files), idle (no process inside), unreferenced by any script or unit, and at least 2 days old. <strong>Kept:</strong> worktrees with live processes or sessions, uncommitted or untracked work (<code>p17</code>, <code>s29</code>, <code>canvas</code>, <code>v5e</code>, <code>v5e-pipe*</code>, four bridge worktrees), <code>v5e-train</code> (used by the hourly fleet pull), <code>x064seq</code> (<code>l1seq160</code>'s finalize), one locked by a registered agent, and the 1-day-old X-062/X-064 worktrees (next pass).</li>
 <li><strong>16:40Z: a second verifier stall</strong>, on <code>Mathlib.MeasureTheory.SpecificCodomains.ContinuousMapZero</code> (batch <code>p006</code>, since 15:42Z). The 200-target count has been stuck at 11,741 since 16:19Z, and its scores slip to <strong>~19:00–20:30Z</strong> (derived from the first stall's ~3.7 h). No verifier parameter is changed mid-campaign, because the per-call timeout decides which candidates end "unverified". The staged third-CPU verifier is still held: the draws run to Tuesday, so the verifier has slack.</li>
 <li><strong>node1 cores 16–31 gained a fourth tenant</strong>: the code-tree training session's build workflow (5 builders, CPU only). It is granted ≤24 GB summed and must pause on PSI &gt; 10% or &lt; 25 GB available. Its two Lean passes need notice and must be done by Tue ~13:00Z, before <code>l1seq160</code>'s finalize. v6b resumed at 15:52Z after 10 min of PSI 0.</li>
 <li><strong>15:43Z: the stall cleared.</strong> The 200-target pending count fell 35,741 → 17,741, and top is on batch <code>p006</code>. node1's v6b stays paused until memory pressure holds low for 10 min.</li>
@@ -175,7 +179,13 @@ document.querySelectorAll('.gantt [data-tip]').forEach(g=>{
 </ul></li>
 <li><strong>The <code>l1seq160</code> end time is derived</strong> from 6.5 h of chunk completions whose per-chunk time varies 4× between chunk ranges. It is a range, not a measurement.</li>
 <li><strong>Every outlined block is a proposal.</strong> X-062's times assume a marker at ~14:00Z today.</li>
-<li><strong>Nothing was launched, stopped or moved this pass.</strong></li>
+<li><strong>Owed, approved but not executed:</strong>
+<ul>
+<li>(1) <code>ws-rtx5080-third</code>: create <code>/home/jiaming/scmd/pm/s43g-foundation.signed</code>, and start one <code>orch-s43f-resume-guard.sh</code> per run (supervisor pids 1095091 / 1095092, the -r2 queues above).</li>
+<li>(2) node1: copy <code>score/</code> to <code>score.unread-orig-2026-10-11/</code>, then copy <code>postmortem/score-rescored/</code> into <code>score/</code>.</li>
+<li>Both need the permission rule, or you running them. <strong>[S43g] also still has to land in <code>config/gates.toml</code>.</strong> Its draft <code>required_measurements</code> is a placeholder, so a design session must write that block. The orchestrator may not.</li>
+</ul></li>
+<li><strong>Nothing was launched or stopped this pass.</strong></li>
 <li><strong>The agenda was not updated by this session.</strong> Its calendar connector does not load mid-session. The previous orchestrator's event for the 200-target scores (15:30Z today, revised 12:40Z) stands. It has no event for the 1,000-target end (Tue 13 Oct ~08:30Z).</li>
 </ul>
 </section>

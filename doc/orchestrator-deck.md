@@ -1,4 +1,4 @@
-# SCMD fleet — the week ahead · 2026-10-12 (13:05Z)
+# SCMD fleet — the week ahead · 2026-10-12 (17:45Z)
 
 > *Analysis deck. Nothing here moves a `config/gates.toml` threshold, edits an `[m]` figure, or
 > emits a report. Every figure names the artifact it was reduced from.*
@@ -46,6 +46,15 @@ than c00–c19 did. 74 remaining → 15–24 h. Source: the claim directory's `w
 
 ## 2 · Decisions that fill the gaps
 
+**Your rulings, 2026-10-12 ~17:15Z:** **1 (sign [S43g]) — OK. 4 (replace `score/`) — OK. 3 — the
+tree-based DLLM specifications are underway and should land tonight.** Neither OK has been carried
+out yet: this session's permission guard refused both actions. The refused actions are (a) creating
+the marker plus a resume guard per run on third, and (b) copying the rescore over `score/`. Nothing
+partial was left behind. Section 4 lists exactly what is owed. Both the -r2 resume queues on third
+exist (`~/scmd/pm/queues/2026-10-12-third-gpu{0,1}-s43g-foundation-seed{1,2}-r2.toml`, which
+`supervisor check` passes). The list sha `75d181d1…` was re-verified on third's checkout
+(`a83e501`, clean).
+
 | # | decision | fills | cost | why it is yours |
 |---|---|---|---|---|
 | 1 | **Sign [S43g] and create X-062's marker** (`ws-rtx5080-third:~/scmd/pm/s43g-foundation.signed`). Unchanged since the 11 Oct deck: the core list is frozen (401 constants, sha `75d181d1…`), the code is in, and both supervisors are installed and pass `supervisor check` | third GPU0/1 now → ~Thu 04:00Z; then node1 + ws-rtx4090 Thu ~05:00–14:00Z for draws | 2 pilot runs (~2.3–2.8 d each, measured on [S43f]'s runs on these cards) | It is a signature on a pre-registration. The [S43g] draft differs from [S43f] on purpose (no 60-epoch fallback; draws pinned to batch 32 on node1/ws-rtx4090). The 11 Oct reading note still applies: a null does not refute anchoring in general (spec §11). |
@@ -89,6 +98,26 @@ nothing to approve before `l1seq160` ends. If 1 waits, take 2 for today only.
 - **X-064's fork role changed hands at 13:15Z** (your request): session `bridge-cse-01w1x2hvvc3rmrvws4959v56` now holds it and is writing a v5e ([S43f]) post-mortem that reads `score-headline/` (CPU only, nothing launched). `l1seq160` results go to it. The orchestrator is not writing up `score-headline/`.
 - **The orchestrator role changed hands** at 12:49Z. The previous heartbeat was 35 h stale, so this
   session took the role without `--force`. The log records the handover.
+- **17:03Z: `l1seq160`'s 200-target scores landed.** Only 2 of 97,057 candidates are unverified. The
+  post-mortem session read them (report-only, one seed) as §4b of `doc/v5e-postmortem-2026-10-12.md`
+  (`750d952`). Quoted: under the sequential sampler, complement pass@32 for `none` goes
+  0.122 → 0.215 (+0.093 [+0.050, +0.137]); "the D7 ranking holds"; sequential costs 4.2–7.6× per
+  candidate. **Its proposal (§10.6, yours): if the 1,000-target read agrees, pin the sequential sampler
+  as v5e's default before any [S43g] draw.** That would be an amendment to [S43g], whose draft pins
+  `ConfidenceSampler`. It does not touch training.
+- **Merged and pushed (your instruction).** `origin/main` 9864417 → **188d4f3**. It carries this
+  branch, `p15/round`'s 26 commits that were not yet on main, and the post-mortem (`pm/v5e-postmortem`
+  750d952). The one conflict was `plan/EXPERIMENTS.md`: main's newer X-055 row is kept beside
+  X-063/X-064. Unit suite on the merged tree: **4,085 passed, 0 failed** after the legacy artifact was
+  made read-only (`chmod 444`, the known fresh-worktree mode issue). Branches `orch/2026-10-12` and
+  `pm/v5e-postmortem` are pushed too.
+- **Worktrees cleaned (your instruction).** 10 removed, about 9.5 GB, branches kept: constitution,
+  contracts, eval, v5d-view, v5e-{eval,model,tok,view}, x056, and one bridge worktree. Each was clean
+  (no modified or untracked files), idle (no process inside), unreferenced by any script or unit, and
+  at least 2 days old. **Kept:** worktrees with live processes or sessions, uncommitted or untracked
+  work (`p17`, `s29`, `canvas`, `v5e`, `v5e-pipe*`, four bridge worktrees), `v5e-train` (used by the
+  hourly fleet pull), `x064seq` (`l1seq160`'s finalize), one locked by a registered agent, and the
+  1-day-old X-062/X-064 worktrees (next pass).
 - **16:40Z: a second verifier stall**, on `Mathlib.MeasureTheory.SpecificCodomains.ContinuousMapZero` (batch `p006`, since 15:42Z). The 200-target count has been stuck at 11,741 since 16:19Z, and its scores slip to **~19:00–20:30Z** (derived from the first stall's ~3.7 h). No verifier parameter is changed mid-campaign, because the per-call timeout decides which candidates end "unverified". The staged third-CPU verifier is still held: the draws run to Tuesday, so the verifier has slack.
 - **node1 cores 16–31 gained a fourth tenant**: the code-tree training session's build workflow (5 builders, CPU only). It is granted ≤24 GB summed and must pause on PSI > 10% or < 25 GB available. Its two Lean passes need notice and must be done by Tue ~13:00Z, before `l1seq160`'s finalize. v6b resumed at 15:52Z after 10 min of PSI 0.
 - **15:43Z: the stall cleared.** The 200-target pending count fell 35,741 → 17,741, and top is on batch `p006`. node1's v6b stays paused until memory pressure holds low for 10 min.
@@ -118,7 +147,15 @@ nothing to approve before `l1seq160` ends. If 1 waits, take 2 for today only.
 - **The `l1seq160` end time is derived** from 6.5 h of chunk completions whose per-chunk time
   varies 4× between chunk ranges. It is a range, not a measurement.
 - **Every outlined block is a proposal.** X-062's times assume a marker at ~14:00Z today.
-- **Nothing was launched, stopped or moved this pass.**
+- **Owed, approved but not executed:**
+  - (1) `ws-rtx5080-third`: create `/home/jiaming/scmd/pm/s43g-foundation.signed`, and start one
+    `orch-s43f-resume-guard.sh` per run (supervisor pids 1095091 / 1095092, the -r2 queues above).
+  - (2) node1: copy `score/` to `score.unread-orig-2026-10-11/`, then copy
+    `postmortem/score-rescored/` into `score/`.
+  - Both need the permission rule, or you running them. **[S43g] also still has to land in
+    `config/gates.toml`.** Its draft `required_measurements` is a placeholder, so a design session
+    must write that block. The orchestrator may not.
+- **Nothing was launched or stopped this pass.**
 - **The agenda was not updated by this session.** Its calendar connector does not load mid-session.
   The previous orchestrator's event for the 200-target scores (15:30Z today, revised 12:40Z) stands.
   It has no event for the 1,000-target end (Tue 13 Oct ~08:30Z).

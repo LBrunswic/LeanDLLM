@@ -272,7 +272,7 @@ nav.toc{columns:3;font-size:13px;margin:8px 0 0} nav.toc a{color:#9ecbff;text-de
 <td>X-062</td>
 <td>v5e foundation arm</td>
 <td>named core</td>
-<td><strong>built, held</strong> on [S43g]</td>
+<td><strong>approved</strong>; marker owed</td>
 <td>—</td>
 </tr>
 <tr>
@@ -505,7 +505,7 @@ nav.toc{columns:3;font-size:13px;margin:8px 0 0} nav.toc a{color:#9ecbff;text-de
 <p class="part"><span class="k">Pre-registered metric</span><span>Each named-core arm's paired gain over <code>none</code> at the same seed, pass@32 on the 881-target complement, and the three-arm rule D7 (<code>[S43f]</code> in <code>config/gates.toml</code>).</span></p>
 <p class="part result"><span class="k">Result</span><span>Quoted from <code>doc/s43f-report-2026-10-10.md</code> §3: <code>none</code> s2 pass@128 <strong>0.1411</strong> on the complement; <code>lean_core</code> trails <code>none</code> by <strong>0.013–0.032 at pass@32</strong> across the two seeds; <code>top100</code> s2 trails by <strong>0.0274</strong>. The report calls these arm-level differences of means, "not the decision". The decision, quoted from <code>doc/v5e-postmortem-2026-10-12.md</code> §0 (<code>2b5321a</code>): <strong>"D7 = <code>none</code>"</strong>, with paired gains <code>lean_core</code> <strong>−0.0226 [−0.0331, −0.0122]</strong> and <code>top100</code> <strong>−0.0245 [−0.0347, −0.0144]</strong>. The committed <code>score/</code> reads "UNREAD" because of a scorer-invocation defect (no <code>--population</code>, no <code>--r9</code>); a scratch rescore moves no number.</span></p>
 <p class="part"><span class="k">What it adds</span><span>The verifier and floor controls (gold accepted 997/1,000, floor 119/1,000), and the motivation for X-064: about two thirds of complement draws fail on syntax.</span></p>
-<p class="part status"><span class="k">Status</span><span>MEASURED; written up in the v5e post-mortem. Replacing <code>score/</code> is proposed to you.</span></p>
+<p class="part status"><span class="k">Status</span><span>MEASURED; written up in the v5e post-mortem. Replacing <code>score/</code> was approved 2026-10-12 and has not been executed yet.</span></p>
 <hr />
 </section>
 <section id="x-064--tree-structured-proofs--feasibility-m0m5-and-the-l1seq160-re-read" class="level2">
@@ -513,7 +513,7 @@ nav.toc{columns:3;font-size:13px;margin:8px 0 0} nav.toc a{color:#9ecbff;text-de
 <p class="part"><span class="k">Question</span><span>Is generating proofs as Lean <code>Syntax</code> trees worth building, given that most [S43f] draws fail on syntax?</span></p>
 <p class="part"><span class="k">What is varied</span><span>M0: the sampler (off / seqprefix / seq / l1seq / l1) on <code>none</code> e100, within card. M1–M4: census, round trip, goals at tactics and holes. <code>l1seq160</code>: seq+early stop vs default at pass@128, all 1,000 targets, three arms.</span></p>
 <p class="part"><span class="k">Pre-registered metric</span><span>Report-only guide values in the plan; no <code>gates.toml</code> row.</span></p>
-<p class="part result"><span class="k">Result</span><span>Quoted from <code>doc/x064-morning-2026-10-12.md</code> (<code>exp/tree-fullcorpus</code>): the tree is exact (R1 = R2 = 1.0 over 186,012 rows); sequential commitment cuts syntax failures <strong>0.64 → 0.125</strong> (seed 1) and <strong>0.68 → 0.154</strong> (seed 2), and pass@1 roughly triples. The erratum (<code>1b89808</code>) adds that seq costs <strong>14.8–17.9×</strong> per draw, and at matched compute its gain is <strong>not significant</strong>. <code>l1seq160</code> is running; nothing from it is quoted.</span></p>
+<p class="part result"><span class="k">Result</span><span>Quoted from <code>doc/x064-morning-2026-10-12.md</code> (<code>exp/tree-fullcorpus</code>): the tree is exact (R1 = R2 = 1.0 over 186,012 rows); sequential commitment cuts syntax failures <strong>0.64 → 0.125</strong> (seed 1) and <strong>0.68 → 0.154</strong> (seed 2), and pass@1 roughly triples. The erratum (<code>1b89808</code>) adds that seq costs <strong>14.8–17.9×</strong> per draw, and at matched compute its gain is <strong>not significant</strong>. <code>l1seq160</code>'s first 200 targets, quoted from the v5e post-mortem §4b (<code>750d952</code>, report-only, one seed): <code>none</code> complement pass@32 <strong>0.122 → 0.215</strong> under the sequential sampler (+0.093 [+0.050, +0.137]); the core arms still trail <code>none</code>; sequential costs 4.2–7.6× per candidate.</span></p>
 <p class="part"><span class="k">What it adds</span><span>It weakens the tree's main motivation, and makes the sampler the cheaper lever. Tree vs sampler is the maintainer's decision (§6 of the report).</span></p>
 <p class="part status"><span class="k">Status</span><span>M0–M5 MEASURED; <code>l1seq160</code> RUNNING on 4 cards (ETA Tue 13 Oct, derived).</span></p>
 <hr />
@@ -525,7 +525,7 @@ nav.toc{columns:3;font-size:13px;margin:8px 0 0} nav.toc a{color:#9ecbff;text-de
 <p class="part"><span class="k">Pre-registered metric</span><span>The [S43g] draft (spec §10, <code>orch/v5e-foundation-pilot</code>).</span></p>
 <p class="part result"><span class="k">Result</span><span>None. Not run.</span></p>
 <p class="part"><span class="k">What it adds</span><span>—</span></p>
-<p class="part status"><span class="k">Status</span><span>BUILT and placed on third GPU0/1. Both supervisors are installed and <strong>held on the maintainer's [S43g] marker since 11 Oct 01:45Z</strong>.</span></p>
+<p class="part status"><span class="k">Status</span><span>BUILT and placed on third GPU0/1. <strong>[S43g] approved by the maintainer 2026-10-12.</strong> The marker is not yet created (a permission refusal in the orchestrator session), and the block is not yet in <code>config/gates.toml</code>.</span></p>
 <hr />
 </section>
 <section id="designed-not-run--and-proposals" class="level2">

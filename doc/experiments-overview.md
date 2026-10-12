@@ -68,7 +68,7 @@ as the binding constraint and which **no experiment on this list touches**.
 | X-033…X-035 | weight negation | regularisation | designed (X-035 deferred by you) | — |
 | [S43f] / X-063 | the first v5e pilot | named core | **measured** — D7 = none | replace `score/`? |
 | X-064 | tree-structured proofs | sampler / representation | M0–M5 **measured**; `l1seq160` **running** | tree vs sampler is yours |
-| X-062 | v5e foundation arm | named core | **built, held** on [S43g] | — |
+| X-062 | v5e foundation arm | named core | **approved**; marker owed | — |
 | X-040…X-047 | proposals and infrastructure | — | proposed / superseded | see the last slide |
 
 ---
@@ -419,7 +419,7 @@ The committed `score/` reads "UNREAD" because of a scorer-invocation defect (no 
 `--r9`); a scratch rescore moves no number.
 **What it adds.** The verifier and floor controls (gold accepted 997/1,000, floor 119/1,000), and
 the motivation for X-064: about two thirds of complement draws fail on syntax.
-**Status.** MEASURED; written up in the v5e post-mortem. Replacing `score/` is proposed to you.
+**Status.** MEASURED; written up in the v5e post-mortem. Replacing `score/` was approved 2026-10-12 and has not been executed yet.
 
 ---
 
@@ -435,7 +435,7 @@ pass@128, all 1,000 targets, three arms.
 exact (R1 = R2 = 1.0 over 186,012 rows); sequential commitment cuts syntax failures **0.64 → 0.125**
 (seed 1) and **0.68 → 0.154** (seed 2), and pass@1 roughly triples. The erratum (`1b89808`) adds
 that seq costs **14.8–17.9×** per draw, and at matched compute its gain is **not significant**.
-`l1seq160` is running; nothing from it is quoted.
+`l1seq160`'s first 200 targets, quoted from the v5e post-mortem §4b (`750d952`, report-only, one seed): `none` complement pass@32 **0.122 → 0.215** under the sequential sampler (+0.093 [+0.050, +0.137]); the core arms still trail `none`; sequential costs 4.2–7.6× per candidate.
 **What it adds.** It weakens the tree's main motivation, and makes the sampler the cheaper lever.
 Tree vs sampler is the maintainer's decision (§6 of the report).
 **Status.** M0–M5 MEASURED; `l1seq160` RUNNING on 4 cards (ETA Tue 13 Oct, derived).
@@ -450,8 +450,7 @@ identifiability) raise verified pass@32 over [S43f] `none` at the same seed?
 **Pre-registered metric.** The [S43g] draft (spec §10, `orch/v5e-foundation-pilot`).
 **Result.** None. Not run.
 **What it adds.** —
-**Status.** BUILT and placed on third GPU0/1. Both supervisors are installed and **held on the
-maintainer's [S43g] marker since 11 Oct 01:45Z**.
+**Status.** BUILT and placed on third GPU0/1. **[S43g] approved by the maintainer 2026-10-12.** The marker is not yet created (a permission refusal in the orchestrator session), and the block is not yet in `config/gates.toml`.
 
 ---
 
