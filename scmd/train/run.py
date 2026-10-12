@@ -2228,7 +2228,10 @@ class Runner:
             return None
         self.handle.event("checkpoint_loaded", {
             "stem": stem.name, "step": step, "pt_sha256": meta.pt_sha256,
-            "steps_deleted": rolled.steps_deleted, "evals_deleted": rolled.evals_deleted})
+            "steps_deleted": rolled.steps_deleted, "evals_deleted": rolled.evals_deleted,
+            # CF-18: False means the checkpoint predates the objective-generator field, so this
+            # resume re-draws its masks from the seed (not bitwise); None, no private generator
+            "objective_rng_restored": getattr(self.trainer, "objective_rng_restored", None)})
         return step
 
     def close(self) -> None:

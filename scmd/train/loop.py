@@ -945,6 +945,8 @@ class Trainer:
         self.step = 0
         self.nonfinite_streak = 0
         self.n_skipped = 0
+        #: set by `resume` (`RngSnapshot.restore_objective`); `None` until a resume happens
+        self.objective_rng_restored: bool | None = None
         self._t0 = time.time()
         self._params = [p for p in model.parameters() if p.requires_grad]
 
@@ -1149,11 +1151,20 @@ class Trainer:
     # ── checkpoints ──────────────────────────────────────────────────────────────────────────────
     def save(self, directory: str | Path, **provenance: Any) -> Path:
         """Write the checkpoint for the CURRENT state. Named by the step it can be resumed at."""
+        # CF-18: the objective's private corruption generator is training state the global
+        # `RngSnapshot.capture` cannot see; without it a resumed flat run re-draws its masks from
+        # the seed (measured by tools/smoke/tree_micro.py --path flat, 2026-10-12).
         return ckpt_mod.save(
             ckpt_mod.stem_for(directory, self.step), model=self.model, optimizer=self.opt,
             ema=self.ema, step=self.step, epoch=self.stream.epoch,
             lr=self.schedule.lr(self.step), data_position=self.stream.position(),
-            config_resolved=self.cfg.resolved(), **provenance)
+            config_resolved=self.cfg.resolved(),
+            rng=ckpt_mod.RngSnapshot.capture().with_objective(self._objective_generator()),
+            **provenance)
+
+    def _objective_generator(self) -> torch.Generator | None:
+        gen = getattr(self.loss_fn, "generator", None)
+        return gen if isinstance(gen, torch.Generator) else None
 
     def resume(self, stem: str | Path, *, map_location: Any = None) -> ckpt_mod.CheckpointMeta:
         """Restore tensors, RNG and data position, refusing a config that has drifted.
@@ -1165,6 +1176,9 @@ class Trainer:
         ckpt_mod.require_same_config(loaded.meta.config_resolved, self.cfg.resolved())
         meta = ckpt_mod.restore(loaded, model=self.model, optimizer=self.opt, ema=self.ema,
                                 rng=True)
+        # `True` / `False` (a pre-CF-18 checkpoint: the masking stream restarts) / `None` (no
+        # private generator) — `Runner.resume_latest` records it.
+        self.objective_rng_restored = meta.rng.restore_objective(self._objective_generator())
         self.stream.load_position(meta.data_position)
         self.step = int(meta.step)
         self.nonfinite_streak = 0
