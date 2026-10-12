@@ -126,15 +126,21 @@ def id_classes(layout: Any, *, self_id: int) -> tuple[list[bool], list[bool]]:
     target's own name). `[N_SPECIAL, V)` minus `⟨self⟩` are the cst2k ids, TOKEN-class. The core rows
     `[V, V_out)` are CONST-class (a global leaf resolves to a core constant). Pointers
     `[V_out, V_out + K)` are CONST-class in `canvas.legal_mask` itself.
+
+    ONE implementation: this delegates to `scmd.model.tree_sample.id_classes`, the sampler's, so
+    the classes the objective trains under and the ones the sampler grows trees under cannot drift
+    (the two copies were identical at the tt2/sampler merge). M5 may import M3; the reverse is not
+    allowed, which is why the definition lives on the sampler's side. Its refusal is re-raised as
+    `TreeError`, the run's exception.
     """
     from scmd.common.schemas import N_SPECIAL
+    from scmd.model.tree_sample import TreeSampleError
+    from scmd.model.tree_sample import id_classes as _id_classes
 
-    v_tok, v_out = int(layout.vocab_size), int(layout.v_out)
-    if not N_SPECIAL <= int(self_id) < v_tok:
-        raise TreeError(f"⟨self⟩ id {self_id} is not a token of [N_SPECIAL = {N_SPECIAL}, V = {v_tok})")
-    tok = [N_SPECIAL <= x < v_tok and x != int(self_id) for x in range(v_out)]
-    con = [x == int(self_id) or v_tok <= x < v_out for x in range(v_out)]
-    return tok, con
+    try:
+        return _id_classes(layout, self_id=int(self_id), n_special=N_SPECIAL)
+    except TreeSampleError as exc:
+        raise TreeError(f"⟨self⟩ id {self_id}: {exc}") from exc
 
 
 # ══ the source ═══════════════════════════════════════════════════════════════════════════════════
