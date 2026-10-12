@@ -4,8 +4,8 @@ Reads `$data_root/scratch/tree-train/sidecar` (built by `python -m scmd.data.tre
 row 1) and the view `$data_root/shards/corpus_v5e_ml_view`, and RE-DERIVES the manifest's figures
 from the arrays rather than trusting the JSON a build wrote: the ledger, the canvas percentiles, the
 legality counts on train rows, `n_cons`; then checks the merge gates of the row — every example
-validates and `expand` reproduces it (on a seeded sample of 3,000), the global leaves are the
-proof holes, the residual is under view §5's 0.3%, every test1000 target is a non-escape tree, the
+validates and `expand` reproduces it (on a seeded sample of 3,000; the build checks every row),
+every legal (slot, constructor) pair expands, the global leaves are the proof holes, the residual is under view §5's 0.3%, every test1000 target is a non-escape tree, the
 load guard accepts the true pins, and `TreeAssembler` reads the view assembler's load bit for bit.
 """
 from __future__ import annotations
@@ -88,6 +88,30 @@ def test_legality_forbids_no_train_gold(loaded):
     assert int((bad_rows & train).sum()) == 0 == ts.manifest["report"]["legality"]["forbidden_rows_train"]
 
 
+def test_every_legal_pair_expands(loaded):
+    """A sampler drawing from the legal set never hits GrammarError, never opens a child with no
+    option, and an auto child's constructor is legal where it is filled (vocab `prune_unexpandable`)."""
+    from scmd.data.tree.vocab import GrammarError
+    ts, _, _ = loaded
+    v = ts.vocab
+    bad, n = [], 0
+    for s, ac in enumerate(v.allowed_cons):
+        for c in ac:
+            n += 1
+            try:
+                kids = v.expand(c, s)
+            except GrammarError:
+                bad.append((s, c, "grammar"))
+                continue
+            for k in kids:
+                if (k.auto >= 0 and k.auto not in v.allowed_cons[k.slot]) or \
+                        (k.auto < 0 and not v.allowed_cons[k.slot] and not v.allowed_leaf[k.slot]):
+                    bad.append((s, c, "child"))
+    assert bad == []
+    lg = ts.manifest["report"]["legality"]
+    assert n == lg["entries"] == lg["entries_closure"] - sum(lg["pruned_unexpandable"].values())
+
+
 def test_sample_validates_expands_and_holes_match(loaded):
     from scmd.data.tree.build import grammar_check
     from scmd.data.tree.types import LEAF_CONST
@@ -111,7 +135,7 @@ def test_tree_assembler_reads_the_view_load_bit_for_bit(loaded):
 
     def asm():
         return V5eAssembler(sh, Arm("none", ()), vocab_size=tok.V, self_id=tok.self_id, strict=False)
-    ta = TreeAssembler(asm(), ts)
+    ta = TreeAssembler(asm(), ts, strict=False)
     ref = asm()
     for i in np.random.default_rng(7).choice(len(ts), size=20, replace=False).tolist():
         a, ex, ids = ta.assemble(i, seed=11, epoch=3)

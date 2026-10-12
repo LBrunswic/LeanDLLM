@@ -6,7 +6,9 @@ consumer reads the view and the sidecar with the same `i` and the same splits.
 
 THE LOAD GUARD (view §1.6, §5 "refuse to load"): a sidecar is refused unless every pin it recorded
 matches what it is loaded against —
-* its vocabulary (`vocab.json`'s sha = the manifest's `vocab_sha`, re-derived at load);
+* its vocabulary: `vocab.json`'s sha = the manifest's `vocab_sha` (the alphabet and the legality
+  table, re-derived at load) AND the whole document's sha = `vocab_doc_sha` (`vocab.grammar_sha`:
+  the grammar, the re-inflation tables and the auto fills too, which `vocab_sha` does not cover);
 * the view: `view_id`, the sha256 of the view's `manifest.json`, of `examples/const.i64` and of
   `examples/proof_holes.i32` (from the view manifest's own `files`), the tokenizer id, and the view's
   `const.i64` equal to the sidecar's copy element for element;
@@ -54,6 +56,9 @@ class TreeShard:
             if bad:
                 raise SidecarMismatch(f"{path}: files differ from the manifest: {bad[:5]}")
         self.vocab = VB.load(self.dir / "vocab.json", expect_sha=m["vocab_sha"])
+        if VB.grammar_sha(self.vocab) != m.get("vocab_doc_sha"):
+            raise SidecarMismatch(f"{path}: vocab.json's grammar is not the one the build recorded "
+                                  f"(vocab_doc_sha {str(m.get('vocab_doc_sha'))[:16]})")
         t = self.dir / "tree"
         self.off = np.fromfile(t / "nodes.off", dtype=np.int64)
         dt = {"i32": np.int32, "u8": np.uint8, "u16": np.uint16}

@@ -384,6 +384,7 @@ def sidecar(built, doc, tmp_path):
     vsha, _, _ = B.write_sidecar(out, [r[0] for r in results], [r[1] for r in results],
                                  [r["tree"]["c"] for r in doc["rows"]], vocab)
     B.write_manifest(out, {"format": "scmd-tree/1", "view_id": "V" * 64, "vocab_sha": vsha,
+                           "vocab_doc_sha": VB.grammar_sha(vocab),
                            "view_manifest_sha256": B.sha256_file(tmp_path / "manifest.json"),
                            "view_const_sha256": "a" * 64, "view_proof_holes_sha256": "b" * 64,
                            "tokenizer_id": "T" * 64, "splits_sha256": B.sha256_file(tmp_path / "splits.json"),
@@ -416,6 +417,17 @@ def test_sidecar_guard_refuses_mismatches(sidecar):
         TreeShard(out, view=v3)
     (view.dir / "splits.json").write_text('{"s": 2}')
     with pytest.raises(SidecarMismatch):
+        TreeShard(out, view=view)
+    (view.dir / "splits.json").write_text('{"s": 1}')
+    TreeShard(out, view=view)
+    # a grammar edit keeps `vocab_sha` (alphabet + legality) but not `vocab_doc_sha`
+    vj = out / "vocab.json"
+    d = json.loads(vj.read_text(encoding="utf-8"))
+    k0 = next(iter(d["grammar"]["auto"]))
+    d["grammar"]["auto"][k0] = d["grammar"]["auto"][k0] + 1
+    vj.write_text(json.dumps(d, ensure_ascii=False, sort_keys=True) + "\n", encoding="utf-8")
+    VB.load(vj, expect_sha=d["sha"])
+    with pytest.raises(SidecarMismatch, match="vocab_doc_sha"):
         TreeShard(out, view=view)
     p = out / "tree" / "cons.i32"
     b = bytearray(p.read_bytes())
@@ -472,3 +484,72 @@ def test_tree_assembler_refuses_another_shard(sidecar):
     other = _FakeView(view.dir, view.const + 1, [])
     with pytest.raises(SidecarMismatch):
         TreeAssembler(_FakeViewAsm(other), ts)
+
+
+class _HoleyViewAsm(_FakeViewAsm):
+    """`V5eAssembler(strict=False)` leaving every hole unfilled (`HOLE_ID`)."""
+
+    def assemble(self, i, *, seed=0, epoch=0, draw=None, plan=None):
+        self.last = _FakeAssembled(self.s.ex("proof", i).tolist())
+        return self.last
+
+
+def test_tree_assembler_refuses_or_counts_an_unfilled_hole(sidecar, doc):
+    out, view = sidecar
+    ts = TreeShard(out, view=view)
+    j = next(j for j in range(len(doc["rows"])) if LEAF_CONST in ts.example(j).leaf_kind)
+    with pytest.raises(ValueError, match="unfilled"):
+        TreeAssembler(_HoleyViewAsm(view), ts).assemble(j)
+    ta = TreeAssembler(_HoleyViewAsm(view), ts, strict=False)
+    _, ex, ids = ta.assemble(j)
+    n = sum(k == LEAF_CONST for k in ex.leaf_kind)
+    assert ta.unresolved == n > 0 and sum(x == -1 for x in ids) >= n
+
+
+# ── legality is sound for a sampler: every legal pair expands, every child it opens has an option ──
+
+
+def _legal_pairs_expand(vocab) -> list:
+    """Every `(slot, c, reason)` a sampler drawing from the legal set could not complete."""
+    bad = []
+    for s, ac in enumerate(vocab.allowed_cons):
+        for c in ac:
+            try:
+                kids = vocab.expand(c, s)
+            except VB.GrammarError:
+                bad.append((s, c, "grammar"))
+                continue
+            for k in kids:
+                if k.auto >= 0:
+                    if k.auto not in vocab.allowed_cons[k.slot]:
+                        bad.append((s, c, "auto"))
+                elif not vocab.allowed_cons[k.slot] and not vocab.allowed_leaf[k.slot]:
+                    bad.append((s, c, "dead"))
+    return bad
+
+
+def test_every_legal_pair_expands(built):
+    vocab, _, _ = built
+    assert _legal_pairs_expand(vocab) == []
+    lsum = vocab.meta["legality"]
+    # the closure DID admit unexpandable pairs on the fixture (both mechanisms the review named),
+    # and the prune is what removes them
+    assert lsum["pruned_unexpandable"]["no_arity"] > 0 and lsum["pruned_unexpandable"]["missing_child"] > 0
+    assert lsum["entries"] + sum(lsum["pruned_unexpandable"].values()) == lsum["entries_closure"]
+
+
+def test_prune_reaches_a_fixpoint_through_dead_children(built):
+    vocab, _, _ = built
+    # pick a non-auto child slot X opened by some legal pair (s, c); kill X; (s, c) must go
+    for s, ac in enumerate(vocab.allowed_cons):
+        hit = next(((c, k.slot) for c in sorted(ac) for k in vocab.expand(c, s)
+                    if k.auto < 0 and k.slot != s), None)
+        if hit:
+            break
+    c, x = hit
+    ac = [set(a) for a in vocab.allowed_cons]
+    al = [set(a) for a in vocab.allowed_leaf]
+    ac[x], al[x] = set(), set()
+    out, why = VB.prune_unexpandable(vocab, ac, al)
+    assert c not in out[s] and why["dead_child"] >= 1
+    assert why["no_arity"] == why["missing_child"] == 0          # the vocab is already pruned

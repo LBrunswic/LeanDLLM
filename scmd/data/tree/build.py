@@ -57,7 +57,8 @@ FIELDS = ("cons", "leaf_kind", "leaf_val", "parent", "child", "slot", "after", "
 DTYPES = {"cons": "i32", "leaf_kind": "u8", "leaf_val": "i32", "parent": "i32", "child": "u16",
           "slot": "u16", "after": "i32", "auto": "u8", "rule": "u8"}
 NP = {"i32": np.int32, "u8": np.uint8, "u16": np.uint16, "i64": np.int64}
-CODE_FILES = ("syntax.py", "canon.py", "vocab.py", "leaves.py", "build.py", "render.py", "types.py")
+CODE_FILES = ("syntax.py", "canon.py", "vocab.py", "leaves.py", "build.py", "render.py", "types.py",
+              "shard.py", "assemble.py")
 
 
 def code_sha() -> str:
@@ -476,7 +477,7 @@ def slot_categories(st: C.SlotStats, kind_cat) -> dict:
             if kind_cat.get(x):
                 cats[kind_cat[x]] += n
         if cats:
-            out[s] = cats.most_common(1)[0][0]
+            out[s] = min(cats.items(), key=lambda kv: (-kv[1], kv[0]))[0]   # ties by name, not merge order
     return out
 
 
@@ -533,6 +534,11 @@ def final_vocab(kinds, tables, slot_keys, st, grammar_extra, kind_cat, provision
     g["slot_category"] = slot_categories(st, kind_cat_full)
     allowed_cons, allowed_leaf, lsum = VB.legality(kinds, slot_keys, oc_by, ol_by, kind_cat_full, auto)
     lsum["categories_by_cooccurrence"] = n_filled
+    # the closure admits pairs `expand` cannot open (a sampler drawing one hits GrammarError): drop them
+    allowed_cons, pruned = VB.prune_unexpandable(provisional, allowed_cons, allowed_leaf)
+    lsum["entries_closure"] = lsum["entries"]
+    lsum["entries"] = sum(len(a) for a in allowed_cons)
+    lsum["pruned_unexpandable"] = pruned
     vocab = VB.make_vocab(kinds, tables, slot_keys, allowed_cons, allowed_leaf, g,
                           {**dict(meta), "legality": lsum, "reinflate_sha": tables.sha()})
     return vocab, lsum

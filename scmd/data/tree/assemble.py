@@ -21,10 +21,16 @@ HOLE_ID = -1
 
 
 class TreeAssembler:
-    def __init__(self, view_asm: Any, tree: TreeShard):
+    """`strict` (default): a LEAF_CONST whose hole the view left unfilled (`V5eAssembler(strict=False)`
+    keeps a `write_set_missing` hole as `HOLE_ID` = -1, which is also the constructor sentinel) raises.
+    `strict=False` keeps the -1 and counts it in `unresolved`; a collate must refuse or mask it."""
+
+    def __init__(self, view_asm: Any, tree: TreeShard, *, strict: bool = True):
         import numpy as np
         self.view = view_asm
         self.tree = tree
+        self.strict = strict
+        self.unresolved = 0
         s = view_asm.s
         if len(s.const) != len(tree.const) or not np.array_equal(np.asarray(s.const), tree.const):
             raise SidecarMismatch("the sidecar's const ids are not the view assembler's shard's")
@@ -42,7 +48,12 @@ class TreeAssembler:
                 h = ex.leaf_val[v]
                 if not 0 <= h < len(pos):
                     raise ValueError(f"example {i}: hole ordinal {h} of {len(pos)}")
-                out.append(int(proof[pos[h]]))
+                x = int(proof[pos[h]])
+                if x == HOLE_ID:
+                    if self.strict:
+                        raise ValueError(f"example {i}: hole ordinal {h} is unfilled in the view's load")
+                    self.unresolved += 1
+                out.append(x)
             elif k == LEAF_TOKEN:
                 out.append(int(ex.leaf_val[v]))
             else:

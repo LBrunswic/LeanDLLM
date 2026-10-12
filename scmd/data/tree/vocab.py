@@ -32,7 +32,13 @@ LEGALITY (D10, category closure, vocab §1.5), from the TRAIN rows' gold only:
   - FAMILIES: a slot showing an escape, a dotted or a numeral constructor admits all of that family;
 * the ROOT slot also admits every escape: a refused row is a root escape (D6);
 * a slot train never shows (it occurs only in held-out rows, or only under escaped kinds) admits
-  everything (`unseen_slots`): no observation, no mask.
+  everything (`unseen_slots`): no observation, no mask;
+* then every pair a sampler could not complete is REMOVED (`prune_unexpandable`, to a fixpoint): the
+  closure is a superset of what `expand` can open — `group` is a `term` kind with per-slot arities
+  only, so CATEGORY admits it at term slots it never stood at; LISTS admits `null/k` where its k-th
+  child slot does not exist — and a sampler drawing such a pair would hit `GrammarError`. So every
+  `c` in `allowed_cons[s]` expands at `s`, and every child slot it opens has a legal option
+  (asserted on the fixture and over the built sidecar).
 A kind's category is where it stands (a TermInfo range at its span: `term`; an element of a tactic
 or conv sequence: `tactic`/`conv`), the majority over train. A kind with no such evidence takes the
 majority category of the other kinds seen at its slots in train (`⟨cdot-paren⟩`, `Term.cdot`,
@@ -48,6 +54,7 @@ from __future__ import annotations
 import collections
 import hashlib
 import json
+import weakref
 from pathlib import Path
 from typing import Any, Iterable, Mapping, Sequence
 
@@ -162,13 +169,14 @@ _CACHE: dict[int, dict] = {}
 
 def _rt(v: TreeVocab) -> dict:
     rt = _CACHE.get(id(v))
-    if rt is None or rt["vocab"] is not v:
+    if rt is None or rt["vocab"]() is not v:
         g = v.grammar
         tables = g["tables"] if isinstance(g["tables"], CanonTables) else CanonTables.from_json(g["tables"])
-        rt = {"vocab": v, "tables": tables, "cons_id": {n: i for i, n in enumerate(v.kinds)},
+        rt = {"vocab": weakref.ref(v), "tables": tables, "cons_id": {n: i for i, n in enumerate(v.kinds)},
               "slot_id": {s: i for i, s in enumerate(v.slot_keys)},
               "auto": {int(k): int(a) for k, a in g["auto"].items()}, "expand": {}}
         _CACHE[id(v)] = rt
+        weakref.finalize(v, _CACHE.pop, id(v), None)   # the side table never keeps a vocabulary alive
     return rt
 
 
@@ -323,6 +331,43 @@ def legality(v_kinds: Sequence[str], slot_keys: Sequence[str], obs_cons: Mapping
     return allowed_cons, allowed_leaf, {"unseen_slots": unseen,
                                        "entries": sum(len(a) for a in allowed_cons),
                                        "by_category": {c: len(by_cat[c]) for c in CATEGORIES}}
+
+
+def prune_unexpandable(v: TreeVocab, allowed_cons: Sequence[Iterable[int]],
+                       allowed_leaf: Sequence[Iterable[int]]) -> tuple[list[set], dict]:
+    """`allowed_cons` with every pair a sampler could not complete removed (D10's closure is a
+    superset of what the grammar can open), to a fixpoint:
+    * `expand(c, s)` raises — `no_arity` (a kind with only per-slot arities, e.g. `group`, admitted by
+      category closure at a slot it never stood at) or `missing_child` (a `null/k` admitted by the
+      LISTS rule opening a child slot the corpus never shows, e.g. `rwRule#0` showing `null/0..1`);
+    * a child it opens has no legal option at all (`dead_child`; reached only through pruning).
+    `v` must carry the final vocabulary's kinds, slot keys and tables (the provisional vocabulary);
+    its own legality is not read. Gold always expands, so no gold pair is ever removed (the build's
+    `forbidden_rows_train` stays 0). Returns `(allowed_cons, counts by reason)`."""
+    ac = [set(a) for a in allowed_cons]
+    al = [set(a) for a in allowed_leaf]
+    why = {"no_arity": 0, "missing_child": 0, "dead_child": 0}
+    kids: dict[tuple[int, int], tuple[int, ...]] = {}
+    for s, a in enumerate(ac):
+        for c in sorted(a):
+            try:
+                kids[(s, c)] = tuple(sorted({x.slot for x in expand(v, c, s)}))
+            except GrammarError as e:
+                a.discard(c)
+                why["no_arity" if str(e).startswith("no arity") else "missing_child"] += 1
+    _rt(v)["expand"].clear()
+    dead = {s for s in range(len(ac)) if not ac[s] and not al[s]}
+    while dead:
+        new = set()
+        for (s, c), ks in list(kids.items()):
+            if c in ac[s] and any(k in dead for k in ks):
+                ac[s].discard(c)
+                why["dead_child"] += 1
+                del kids[(s, c)]
+                if not ac[s] and not al[s]:
+                    new.add(s)
+        dead = new
+    return ac, why
 
 
 def cooccurrence_categories(kind_cat: Mapping[str, str | None],

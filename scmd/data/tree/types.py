@@ -183,7 +183,8 @@ class TreeVocab:
 
         THE GRAMMAR CONTRACT: for every gold tree, expanding each constructor node with this
         function reproduces exactly that node's children (their slots, auto fills and chaining) —
-        `tests/unit/test_tree_vocab.py` asserts it over the built sidecar. Implemented in
+        `scmd.data.tree.build` asserts it on every row it writes, `tests/unit/test_tree_data.py` on
+        the fixture and `tests/unit/test_tree_sidecar_measure.py` over the built sidecar. Implemented in
         `scmd.data.tree.vocab.expand`.
         """
         from scmd.data.tree.vocab import expand
