@@ -720,6 +720,14 @@ PILOT_V5E: Final[ScmdConfig] = replace(PILOT, vocab_size=V5E_V_TOK, lt=1024, ly=
 PILOT_V5E_LEANCORE: Final[ScmdConfig] = replace(PILOT_V5E,
                                                 n_core=V5E_LEAN_CORE_N_CORE)
 PILOT_V5E_TOP100: Final[ScmdConfig] = replace(PILOT_V5E, n_core=V5E_TOP100_N_CORE)
+#: X-075's encoder/decoder ladder (`doc/tree-train/proposal-arch.md` §2; workload §4): PILOT_V5E's
+#: whole data contract and width, depth moved from the decoder to the encoder. NOT iso-parameter:
+#: 4+7 is 45,389,313 [d] (4.4% under 2+9) and 3+4 is 29,649,409 [d], the iso-COMPUTE rung (274.2
+#: against 270.9 GFLOP/example [d], proposal-arch §2). The sequential sampler pays per DECODER layer,
+#: so a draw costs ~n_dec/9 of 2+9's [est]. The `none` arm (n_core = 0); 6+5 is not registered —
+#: it contradicts the 2026-10-05 ruling unless that is reopened and 4+7 reads no worse than 2+9.
+PILOT_V5E_E4D7: Final[ScmdConfig] = replace(PILOT_V5E, n_enc=4, n_dec=7)
+PILOT_V5E_E3D4: Final[ScmdConfig] = replace(PILOT_V5E, n_enc=3, n_dec=4)
 #: The smoke rungs: `PILOT_V5E`'s whole data contract (`V`, `Lt`, `Ly`, `Lp`, `k_max`, `H`, roles,
 #: anchoring) at `MICRO`'s and `SMALL`'s width and depth, so `micro-v5e` and `tiny-v5e` read the
 #: same view the pilot reads. `n_core = 0`: a smoke test of the `none` arm's path.
@@ -746,6 +754,8 @@ TIERS: Final[Mapping[str, ScmdConfig]] = {"pilot": PILOT, "main": MAIN, "micro":
                                           "pilot_v5e": PILOT_V5E,
                                           "pilot_v5e_leancore": PILOT_V5E_LEANCORE,
                                           "pilot_v5e_top100": PILOT_V5E_TOP100,
+                                          "pilot_v5e_e4d7": PILOT_V5E_E4D7,
+                                          "pilot_v5e_e3d4": PILOT_V5E_E3D4,
                                           "micro_v5e": MICRO_V5E, "small_v5e": SMALL_V5E,
                                           "micro_v5e_gate": MICRO_V5E_GATE}
 
@@ -1332,5 +1342,5 @@ def compile_model(model: Scmd, *, mode: str = "default") -> Scmd:
 
 
 __all__ = ["COMPILE_MODES", "MAIN", "MICRO_DUAL", "MICRO_V5E", "PERM", "PILOT", "PILOT_DUAL",
-           "PILOT_V5E", "PILOT_V5E_LEANCORE", "PILOT_V5E_TOP100", "SMALL", "SMALL_V5E", "TIERS",
+           "PILOT_V5E", "PILOT_V5E_E3D4", "PILOT_V5E_E4D7", "PILOT_V5E_LEANCORE", "PILOT_V5E_TOP100", "SMALL", "SMALL_V5E", "TIERS",
            "V5E_N_ROLES", "Encoded", "Scmd", "ScmdConfig", "build", "compile_model"]

@@ -1,0 +1,11 @@
+# X-075, the ladder's iso-COMPUTE rung (proposal-arch §2): the X-066 control at 3 encoder + 4
+# decoder layers, model tier `pilot_v5e_e3d4` (29,649,409 parameters [d] — not ≈ 22M; 274.2
+# GFLOP/example, 1.01x 2+9 [d]). It asks whether one encoder layer is worth five decoder layers at
+# 2+9's compute; its parameter count also changes, so it is not a pure depth contrast. A sequential
+# draw costs ~4/9 of 2+9's [est]. VRAM unmeasured at this shape (proposal-arch §4 Q5).
+
+include = "pilot40m-v5e-ctl.toml"
+
+[run]
+tier = "pilot40m-v5e-e3d4"
+model_tier = "pilot_v5e_e3d4"

@@ -1,0 +1,18 @@
+# X-072, flat TACTIC-SPAN masking (workload §4): the X-066 control with `objective.p_tac = 0.3`.
+# Config only: `scmd.model.noise.corrupt` masks a row's outermost tactic spans all-or-nothing with
+# probability p_tac (the v5e collate ships `spans`, `scmd.train.v5e.V5eSource.device_batch`).
+#
+# THE VALUE IS A PROPOSAL, NOT A MEASURED OPTIMUM. §6 specifies 0.5; the [S37] screen measured 0.5
+# the WORST arm on corpus_v2 (+0.0303 mean NELBO against its own control, 8 epochs, ms16k;
+# `configs/pilot40m-tuned.toml`), a different corpus, tokenizer and horizon. 0.3 is the build
+# workload's proposal for v5e (`doc/tree-train/workload-2026-10-12.md` §5 row 6), between the two.
+# CAVEAT (proposal-view §1.6): 45.5% of the view's rows carry no span and are masked token-wise
+# whatever the coin says, so the effective tactic-masked share is ~0.545 x 0.3 ≈ 0.16 of rows [d].
+
+include = "pilot40m-v5e-ctl.toml"
+
+[run]
+tier = "pilot40m-v5e-tac"
+
+[objective]
+p_tac = 0.3
