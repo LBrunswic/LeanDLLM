@@ -68,10 +68,18 @@ ARM_OF_TIER: Final[Mapping[str, str]] = {
     "pilot_v5e_top100": "top100",
     "pilot_v5e_leancore": "lean_core",
     "pilot_v5e_foundation": "foundation",  # X-062; list committed by the v5e program session
+    "pilot_v5e_leancore_shown": "lean_core_shown",  # [S43h] arm 1 (CORE_LIST_OF_ARM: lean_core)
+    "pilot_v5e_init_shown": "init_shown",           # [S43h] arm 2 (CORE_LIST_OF_ARM: init_core)
     "micro_v5e": "none",
     "small_v5e": "none",
     "micro_v5e_gate": "none",
 }
+
+#: [S43h]: an arm whose core list is ANOTHER arm's file. The arm's own name is what every record
+#: carries (the run, the draw manifest, the score), so a shown arm is never read as the hidden-core arm
+#: it is compared against; the list it resolves is named here. An arm absent here reads
+#: `config/views/cores/<arm>.json`, as every [S43f] arm and X-062's do.
+CORE_LIST_OF_ARM: Final[Mapping[str, str]] = {"lean_core_shown": "lean_core", "init_shown": "init_core"}
 
 #: The keys a v5e batch carries to the device. `k` and `truncated` are the collate's diagnostics and
 #: stay on the source; `spans` rides as plain pair-lists (the objective rebuilds `Span`s).
@@ -248,15 +256,16 @@ def resolve_arm(arm: str, shard: Any, model_cfg: Any, *, database_id: str,
     from scmd.data.view.assemble2 import Arm
     from scmd.data.view.core import Core
 
-    path = Path(cores_root or committed_cores_root()) / f"{arm}.json"
+    list_name = CORE_LIST_OF_ARM.get(arm, arm)
+    path = Path(cores_root or committed_cores_root()) / f"{list_name}.json"
     if not path.is_file():
         raise V5eError(f"arm {arm!r} has no core list at {path}: the D7 arms' lists are committed "
                        "under config/views/cores/ (the view's), and a run never invents one")
     core = Core.load(path)
     doc = json.loads(path.read_text(encoding="utf-8"))
     n_core = int(getattr(model_cfg, "n_core", 0))
-    if core.arm != arm:
-        raise V5eError(f"{path} is the core list of arm {core.arm!r}, not {arm!r}")
+    if core.arm != list_name:
+        raise V5eError(f"{path} is the core list of arm {core.arm!r}, not {list_name!r}")
     if len(core) != n_core:
         raise V5eError(
             f"arm {arm!r}'s core list has {len(core)} constants and the model tier has n_core = "
@@ -272,7 +281,8 @@ def resolve_arm(arm: str, shard: Any, model_cfg: Any, *, database_id: str,
     by_name = {v["name"]: int(c) for c, v in consts.items()}
     uid_of = {int(c): v.get("uid", "") for c, v in consts.items()}
     ids, missing = core.resolve(by_name, uid_of)
-    info = {"arm": arm, "n_core": len(core), "n_unresolved": len(missing),
+    info = {"arm": arm, "core_list_name": list_name, "n_core": len(core),
+            "n_unresolved": len(missing),
             "unresolved": list(missing[:20]), "core_list": str(path),
             "core_sha256": _sha256_file(Path(path)), "core_source_database_id": src_db or None,
             "core_source_view_id": (doc.get("source") or {}).get("view_id")}
@@ -558,7 +568,8 @@ class V5eSource:
                            self_id=int(man["tokenizer"]["self_id"]), pool_rows=pool,
                            H=int(mcfg.index_pool), k_max=int(mcfg.k_max),
                            buckets=tuple(vspec.k_buckets), c_max=int(vspec.c_max),
-                           draw=str(vspec.draw), strict=True, cutoff=str(vspec.cutoff))
+                           draw=str(vspec.draw), strict=True, cutoff=str(vspec.cutoff),
+                           core_shown=bool(getattr(mcfg, "core_shown", False)))
         info.update(arm_info)
         info.update(view_code_check(man))
         info["pool_rows"] = "train" if pool is not None else "all"

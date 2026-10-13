@@ -135,7 +135,7 @@ class V5eAssembler:
                  pool_rows: Sequence[int] | None = None, H: int = 512, k_max: int = 128,
                  buckets: Sequence[int] = (16, 32, 64, 128), c_max: int = 64, draw: str = "F",
                  strict: bool = True, strata: str = "role_len", cutoff: str = "sym_total",
-                 ablation: str | None = None, acknowledged: bool = False):
+                 ablation: str | None = None, acknowledged: bool = False, core_shown: bool = False):
         import numpy as np
         if ablation is not None:
             if ablation not in ABLATIONS:
@@ -156,6 +156,14 @@ class V5eAssembler:
         self.cutoff = cutoff
         self.core = arm.core_set
         self.core_id = {int(c): self.V + j for j, c in enumerate(arm.core) if c is not None}
+        #: [S43h] `core_shown` (`ScmdConfig.core_shown`; `doc/v5e-d7-arms-2026-10-13.md`): `core` keeps
+        #: its FILL role — a core constant is a core token wherever it is read or written — while
+        #: `hidden`, the set every PRESENTATION decision excludes (gold, distractors, context, the
+        #: pool's weights), is empty. A shown core constant is then gold, distractor and context like
+        #: any other, and its slot opens with its core token. With nothing hidden the plan is the `none`
+        #: arm's plan, load for load. Off, `hidden` is `core` and nothing moves.
+        self.core_shown = bool(core_shown)
+        self.hidden = frozenset() if self.core_shown else self.core
         self.layout = IdLayout(self.V, arm.n_core, k_max, H)
         self.v_out = self.layout.v_out
         self.ptr_base = self.v_out
@@ -186,7 +194,7 @@ class V5eAssembler:
         rows = range(len(shard)) if pool_rows is None else pool_rows
         wt: Counter = Counter()
         for i in rows:
-            wt.update(int(x) for x in shard.ex("w", int(i)) if int(x) not in self.core)
+            wt.update(int(x) for x in shard.ex("w", int(i)) if int(x) not in self.hidden)
         members = [c for c in wt if c in self._stratum]
         self.pool = DrawPool(members, dict(wt), lambda c: self._stratum[c],
                              type_refs=lambda c: shard.u("trefs", c) if c in shard.u_pos else ())
@@ -236,7 +244,7 @@ class V5eAssembler:
 
         def excluded(c):
             return c in s.u_pos and s.role_of(c) in (RL.INSTANCE, RL.PROJECTION)
-        return p5(c_t, base, type_refs=trefs, equations=lambda c: (), excluded=excluded, core=self.core,
+        return p5(c_t, base, type_refs=trefs, equations=lambda c: (), excluded=excluded, core=self.hidden,
                   k=self.c_max)
 
     # ---- one load ----------------------------------------------------------------------------
@@ -245,7 +253,7 @@ class V5eAssembler:
         s = self.s
         c_t = int(s.const[i])
         w = [int(x) for x in s.ex("w", i)]
-        gold = [x for x in w if x not in self.core]
+        gold = [x for x in w if x not in self.hidden]
         if len(gold) > self.k_max:
             raise AssemblyError(f"example {i}: {len(gold)} gold slots exceed k_max {self.k_max}")
         missing_view = [x for x in gold if x not in s.u_pos]
@@ -253,7 +261,7 @@ class V5eAssembler:
             raise AssemblyError(f"example {i}: gold {missing_view[:3]} has no slot view")
         how = draw or self.draw_how
         rd = random.Random(derive("v5e/distractors", seed, epoch, i))
-        dists = self.pool.draw(c_t, gold, rng=rd, how=how, exclude=self.core,
+        dists = self.pool.draw(c_t, gold, rng=rd, how=how, exclude=self.hidden,
                                limit=self.k_max - len(gold))
         dists = [x for x in dists if x in s.u_pos]
         removed = 0
@@ -263,14 +271,14 @@ class V5eAssembler:
             # and draw, on a stream of its own so the load's other draws do not move
             rr = random.Random(derive("v5e/deps_removed", seed, epoch, i))
             repl = [x for x in self.pool.draw(c_t, gold, rng=rr, how=how,
-                                              exclude=self.core | set(dists), limit=len(gold))
+                                              exclude=self.hidden | set(dists), limit=len(gold))
                     if x in s.u_pos]
             removed = len(gold)
             gold_removed = frozenset(gold)
             gold = []
         base = set(gold) | set(dists) | set(repl)
         if self.cutoff == "sym_total":
-            ctx = sym_total(c_t, base, d1=self.d1_of(i), core=self.core, budget=self.c_max,
+            ctx = sym_total(c_t, base, d1=self.d1_of(i), core=self.hidden, budget=self.c_max,
                             seed=derive("v5e/cutoff", seed, epoch, i))
         else:
             ctx = self._p5(i, c_t, base)
@@ -369,7 +377,10 @@ class V5eAssembler:
             others = set(vh.tolist()) - self.core
         else:
             others = set()
-        pi = draw_injection(slots, in_target, others, self.H, derive("v5e/pi", seed, epoch, i))
+        # A shown core constant's slot opens with its core token and carries no handle (−1); off,
+        # no slot is core and this is `slots` itself, so the injection's draw is unmoved.
+        handled = [c for c in slots if c not in self.core]
+        pi = draw_injection(handled, in_target, others, self.H, derive("v5e/pi", seed, epoch, i))
         diag: Counter = Counter()
         filled = self._fill_reads(i, [(s.ex("target", i), t_holes)] + views, pi.handle, slots, diag)
         target, premises = filled[0], filled[1:]
@@ -420,7 +431,8 @@ class V5eAssembler:
                            "anon_on_shown_constant": diag["anon_on_shown_constant"]})
         return AssembledV5e(i=i, const_id=c_t, k=plan.k, target=target, proof=p_ids, premises=premises,
                             premise_role=[s.role_of(c) for c in slots],
-                            slot_handle=[pi.handle[c] for c in slots], spans=spans,
+                            slot_handle=[-1 if c in self.core else pi.handle[c] for c in slots],
+                            spans=spans,
                             slot_consts=list(slots), tiers=list(plan.tiers), diag=dict(diag),
                             ablation=plan.ablation)
 
@@ -456,7 +468,8 @@ class BatchContractError(ValueError):
 def check_v5e_batch(b: dict[str, Any], lay: IdLayout) -> None:
     """The value rules the model leaves to the collate, checked on the CPU (model note §7):
     - `target` and every slot: ids in `[0, V_out)` or `[index_base, overflow_id]`, no pointer ids;
-    - a real slot opens with `index_base + slot_handle`; handles distinct in `[0, H)`, −1 padding;
+    - a real slot opens with `index_base + slot_handle`; handles distinct in `[0, H)`, −1 padding —
+      or, under [S43h]'s `core_shown`, handle −1 on a real slot that opens with a CORE id;
     - `premise_role` in `[2, 11)` for a real slot, 0 for padding; `premise_len > 0` exactly where real;
     - `proof`: ids in `[0, V_out + K)`, pointers only below the example's real slot count, never an
       index id or `⟨c⟩`."""
@@ -479,15 +492,19 @@ def check_v5e_batch(b: dict[str, Any], lay: IdLayout) -> None:
         if not real[r, :n_real].all():
             raise BatchContractError(f"row {r}: real slots are not a prefix")
         h = b["slot_handle"][r]
-        if (h[n_real:] != -1).any() or ((h[:n_real] < 0) | (h[:n_real] >= lay.H)).any() \
-                or len(set(h[:n_real].tolist())) != n_real:
-            raise BatchContractError(f"row {r}: slot handles must be distinct in [0, H), -1 padding")
+        head = prem[r, :n_real, 0]
+        core_slot = (h[:n_real] == -1) & (head >= lay.vocab_size) & (head < lay.v_out)
+        hh = h[:n_real][~core_slot]
+        if (h[n_real:] != -1).any() or ((hh < 0) | (hh >= lay.H)).any() \
+                or len(set(hh.tolist())) != len(hh):
+            raise BatchContractError(f"row {r}: slot handles must be distinct in [0, H), -1 padding "
+                                     "(or -1 on a real slot that opens with a core id)")
         role = b["premise_role"][r]
         if (role[n_real:] != RL.PAD).any() or ((role[:n_real] < RL.THEOREM) | (role[:n_real] >= RL.N_ROLES)).any():
             raise BatchContractError(f"row {r}: premise_role must be in [2, 11) for real slots, 0 for padding")
         for j in range(n_real):
             ids = prem[r, j, :pl[r, j]]
-            if ids[0] != lay.index_base + h[j]:
+            if not core_slot[j] and ids[0] != lay.index_base + h[j]:
                 raise BatchContractError(f"row {r} slot {j}: does not open with its own handle")
             if not readable(ids).all() or (ids < 0).any():
                 raise BatchContractError(f"row {r} slot {j}: an id outside [0, V_out) ∪ [index_base, overflow_id]")
