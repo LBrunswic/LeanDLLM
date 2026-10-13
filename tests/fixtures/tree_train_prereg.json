@@ -135,5 +135,24 @@
     "signed_as_drafted_at": "e10a0c1",
     "also_settles": "scale (g): two full 100-epoch pilots, cut at Thu 2026-10-15 14:30Z and resumed after [S43h]'s draws",
     "rule_text_changed": false
-  }
+  },
+  "amendments": [
+    {
+      "id": "A1",
+      "kind": "implementation only",
+      "status": "proposed — awaits the maintainer's OK (put to them by the orchestrator); X-067 does not relaunch before it",
+      "proposed_at": "2026-10-13",
+      "signed_code_sha": "e10a0c1",
+      "proposed_code_sha": "a0cda85",
+      "what": "compile_model also compiles decode_tree when cfg.tree is set; decode_tree refuses to train eager with the flex BlockMask on CUDA. At e10a0c1 the tree decoder ran eager FlexAttention, which materialises full scores and OOMed X-067's GPU smoke at step 32 (doc/tree-train/a1-oom-2026-10-13.md).",
+      "unchanged": [
+        "every config key and the config hash",
+        "the objective law, the legality tables (D27), the estimator",
+        "the decision rules, samplers, population, validity refusals",
+        "flat models (X-066 compiles exactly what it did)"
+      ],
+      "equivalence_evidence": "compiled vs eager decode_tree within [S9]'s fp32 bar on logits and gradients (tests/unit/test_model_tree.py); gpu-tier: fused kernel equals the eager dense path on node1's 4090; 400-step smoke tt-diag-smoke: vram_peak 10.01 GB, median 689 ms/step, loss finite and falling",
+      "rule_text_changed": false
+    }
+  ]
 }
