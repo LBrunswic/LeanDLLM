@@ -1,4 +1,4 @@
-# SCMD fleet — the week ahead · 2026-10-13 (04:30Z)
+# SCMD fleet — the week ahead · 2026-10-13 (08:30Z)
 
 > *Analysis deck. Nothing here moves a `config/gates.toml` threshold, edits an `[m]` figure, or
 > emits a report. Every figure names the artifact it was reduced from.*
@@ -21,8 +21,9 @@ unfilled, and the reason is on hover.
 **What the chart says.**
 
 - **6 of 7 cards are working.**
-  - **`l1seq160`** is on node1, ws-rtx4090 and top GPU0/1. 67 of 100 chunks were done at 23:43Z,
-    so the end is ~Tue 07:00–09:00Z (derived).
+  - **`l1seq160`** is on node1, ws-rtx4090 and top GPU0/1. 93 of 100 chunks were done at 08:27Z (4 in
+    flight), so the end is ~Tue 10:30–11:00Z (derived). `wait1000.sh` then merges and scores all 1,000
+    targets under key `l1seq160_1000` (the 200-target read is untouched).
   - **[S43h] arm 1 `lean_core_shown`** has trained on third GPU0/1 (seeds 1/2) **since 03:05Z**.
     Both start records read `data.arm = lean_core_shown` and core `lean_core` (sha `0b7e71ab…`, as
     the stanza pins) at code `2653fc8`, clean. Resume guards are on.
@@ -54,6 +55,21 @@ unfilled, and the reason is on hover.
 
 ## 3 · What changed since the 12 Oct 23:45Z pass
 
+- **08:30Z.**
+  - **Tree-train final hand-off: `e10a0c1`**, with D27 merged. Training and sampling share one
+    render-safe mask, and a silent widening back to D10 is fixed. The node1 queue passes
+    `supervisor check` from `~/LeanDLLM-treerun`.
+  - **Not launched**: both 4090s draw `l1seq160` until ~11:00Z, and your signature and scale OK are
+    open. From an ~11:00Z start, X-067 (50–53 h [est]) will very likely be cut at Thu 14:30Z.
+  - **node1 has stayed at PSI full ~22–25% since 04:00Z** (scmd-lead's render steps restart; pid
+    1695381, 62.5 GB). The code-tree slice is still frozen, and the arm-3 view build too.
+  - **The arm-3 view build is placed on third's CPU** under guards: a new checkout (third's run
+    checkout is untouched), 16 GB cap, cores 12–23, nice 19, and a freeze if either arm-1 trainer
+    slows by more than 5%.
+  - **Third's arm-1 runs reached epoch 9 at 08:27Z** (~0.6 h/epoch → ~2.5 d). The 0% read on GPU0 at
+    08:27 was an epoch-end checkpoint.
+  - **The `l1seq160` 1,000-target finalize had no trigger.** `wait1000.sh` is armed: NVMe staging, a
+    16 GB scope, and a start only when node1's PSI is < 10%.
 - **04:00–04:30Z — node1 thrashing.** scmd-lead's v6a `scmd-export render` (pid 1431939) sits at its own
   60 GiB scope cap, at 62.5 GB. At 04:22Z: 5 GB available, swap full, PSI full avg300 82%. No scmd-lead
   session is reachable from here. The orchestrator had the CPU tenants free what they held: the
