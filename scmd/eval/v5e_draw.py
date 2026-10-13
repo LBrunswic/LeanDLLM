@@ -138,21 +138,18 @@ def proof_sha(text: str) -> str:
 
 
 def view_tokenizer(shard: Any) -> tuple[Any, str]:
-    """The tokenizer the view was encoded with, and where it was found. The manifest names the
-    artifact by ABSOLUTE path (a build's worktree, which may be gone); when that path is missing,
-    this repo's cst2k card is used IF its re-derived `tokenizer_id` is the one the view was encoded
-    with — the identical check `Shard2.tokenizer` makes — and refused otherwise."""
-    t = shard.manifest.get("tokenizer") or {}
-    art = t.get("artifact")
-    if t.get("name") != "cst2k" or (art and Path(art, "CARD.json").is_file()):
-        return shard.tokenizer(), str(art or "the view's own")
-    from scmd.tok.cst.tokenizer import DEFAULT_DIR, Cst2k
+    """The tokenizer the view was encoded with, and where it was found:
+    `scmd.data.tree.leafcat.view_tokenizer` (D27: the ONE resolver training's `TreeSource` also
+    calls), its refusal re-raised as `DrawError`. The manifest names the artifact by ABSOLUTE path
+    (a build's worktree, which may be gone); when that path is missing, this repo's cst2k card is
+    used IF its re-derived `tokenizer_id` is the one the view was encoded with, refused otherwise."""
+    from scmd.data.tree.leafcat import LeafCatError
+    from scmd.data.tree.leafcat import view_tokenizer as _view_tokenizer
 
-    tok = (Cst2k.base if t.get("stage") == "base" else Cst2k.load)(DEFAULT_DIR)
-    if tok.tokenizer_id != t.get("tokenizer_id"):
-        raise DrawError(f"the view was encoded with cst2k {str(t.get('tokenizer_id'))[:16]} at {art} "
-                        f"(missing); this repo's card is {tok.tokenizer_id[:16]}")
-    return tok, f"{DEFAULT_DIR} (the manifest's {art} is missing; tokenizer_id matches)"
+    try:
+        return _view_tokenizer(shard)
+    except LeafCatError as exc:
+        raise DrawError(str(exc)) from exc
 
 
 # ══ the population on a source ═══════════════════════════════════════════════════════════════════

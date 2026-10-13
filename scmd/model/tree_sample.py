@@ -80,6 +80,13 @@ A tree every hole of which was drawn under these masks renders (`tests/unit/test
 `tests/unit/test_tree_render_safe_measure.py`). Without `leaf_cats` the sampler is the stage-2 one,
 bit for bit.
 
+D27 — TRAINING READS THE SAME TABLES. `render_safe_tables(vocab, layout, tok, core=…)` builds the
+render-safe `TreeLegality` (tables, id classes, leaf categories); `scmd.eval.v5e_cli.tree_sampler`
+hands it to `TreeSampler(legality=…)` and `scmd.train.tree.TreeSource` builds its objective's tables
+from the same call, so the loss is normalised over exactly the ids the sampler may draw (D14: the
+`frontier` loss bounds the sampler's law only when both read one mask). The escape grammar stays a
+sampling-time constraint: it is per example and not a static table.
+
 TERMINATION, AND THE TWO COUNTERS THAT MUST BE ZERO
 ───────────────────────────────────────────────────
 A row is `ok` when it has no open hole. At `max_steps` (default `ln`: every one-per-step policy
@@ -192,6 +199,67 @@ def id_classes(layout: TreeLayout, *, self_id: int = SELF_ID, n_special: int = N
         named = [j < len(core) and core[j] is not None for j in range(v_out - V)]
         con = [x == self_id or (x >= V and named[x - V]) for x in range(v_out)]
     return tok, con
+
+
+@dataclass(frozen=True, eq=False)
+class TreeLegality:
+    """The legality a tree is trained AND grown under (D27): `tables` (`canvas.legal_tables`'s
+    device tables — `legal_mask` reads them), the id classes they were built from, and the leaf
+    categories that narrowed them (None: D10's wide tables, the stage-2 ruling bit for bit).
+
+    `TreeSampler` and `scmd.train.tree.TreeSource` both take theirs from `tree_legality` /
+    `render_safe_tables`, so the mask the loss is normalised under and the mask the sampler draws
+    under are one object built by one function, never two that happen to agree."""
+
+    tables: dict[str, Any]
+    token_class: tuple[bool, ...]
+    const_class: tuple[bool, ...]
+    leaf_cats: Any
+    self_id: int
+    core_named_only: bool
+
+    @property
+    def render_safe(self) -> bool:
+        return self.leaf_cats is not None
+
+    def summary(self) -> dict[str, Any]:
+        """What a manifest or `describe()` records: the id-class sizes and, render-safe, the leaf
+        categories' summary (`LeafCats.summary`)."""
+        out: dict[str, Any] = {"render_safe": self.render_safe,
+                               "core_named_only": self.core_named_only, "self_id": self.self_id,
+                               "id_classes": {"token": int(sum(self.token_class)),
+                                              "const": int(sum(self.const_class))}}
+        if self.leaf_cats is not None:
+            out["leaf_cats"] = self.leaf_cats.summary()
+        return out
+
+
+def tree_legality(vocab: TreeVocab, layout: TreeLayout, *, self_id: int = SELF_ID,
+                  n_special: int = N_SPECIAL, core: Sequence[Any] | None = None,
+                  leaf_cats: Any = None, device: Any = None) -> TreeLegality:
+    """`id_classes(layout, self_id, n_special, core)` then `canvas.legal_tables(…, leaf_cats)` on
+    `device` — the ONE construction of the legality tables (D27). Without `core` and `leaf_cats` it
+    is D10's mask exactly (the stage-2 ruling)."""
+    tok, con = id_classes(layout, self_id=int(self_id), n_special=int(n_special), core=core)
+    tables = _canvas.legal_tables(vocab, layout, tok, con, device=device, leaf_cats=leaf_cats)
+    return TreeLegality(tables=tables, token_class=tuple(tok), const_class=tuple(con),
+                        leaf_cats=leaf_cats, self_id=int(self_id), core_named_only=core is not None)
+
+
+def render_safe_tables(vocab: TreeVocab, layout: TreeLayout, tok: Any, *, core: Sequence[Any],
+                       n_special: int = N_SPECIAL, device: Any = None) -> TreeLegality:
+    """The RENDER-SAFE legality (module docstring, "WHAT THE RENDERER CAN WRITE") from the view
+    tokenizer `tok` and the arm's core list: `leaf_categories(vocab, tok)`, `⟨self⟩` = `tok.self_id`,
+    core rows naming no constant dropped. D27: training (`TreeSource.legality`) and sampling
+    (`scmd.eval.v5e_cli.tree_sampler`) both call this, so they share one mask. The escape grammar
+    is not a table — it is per example and applied by the sampler (`sample(grammar=…)`)."""
+    from scmd.data.tree.leafcat import leaf_categories
+
+    if core is None:
+        raise TreeSampleError("render_safe_tables needs the arm's core list (core rows naming no "
+                              "constant are not render-safe)")
+    return tree_legality(vocab, layout, self_id=int(tok.self_id), n_special=n_special,
+                         core=list(core), leaf_cats=leaf_categories(vocab, tok), device=device)
 
 
 @dataclass(frozen=True)
@@ -392,10 +460,10 @@ class TreeSampler:
 
     def __init__(self, vocab: TreeVocab, layout: TreeLayout, *, policy: str = DEFAULT_POLICY,
                  temperature: float = DEFAULT_TEMPERATURE, max_steps: int | None = None,
-                 ln: int = 1024, self_id: int = SELF_ID, n_special: int = N_SPECIAL,
+                 ln: int = 1024, self_id: int | None = None, n_special: int = N_SPECIAL,
                  root_slot: int | None = None, bos_id: int = PROOF_ID, mask_id: int = MASK_ID,
                  pad_id: int = PAD_ID, leaf_cats: Any = None,
-                 core: Sequence[Any] | None = None) -> None:
+                 core: Sequence[Any] | None = None, legality: TreeLegality | None = None) -> None:
         if policy not in POLICIES:
             raise TreeSampleError(f"policy {policy!r} must be one of {POLICIES}")
         if not temperature >= 0.0:
@@ -411,7 +479,14 @@ class TreeSampler:
         self.max_steps = int(max_steps) if max_steps else self.ln
         if self.max_steps < 1:
             raise TreeSampleError(f"max_steps {max_steps} must be >= 1")
-        self.self_id = int(self_id)
+        if legality is not None:
+            if leaf_cats is not None or core is not None:
+                raise TreeSampleError("pass `legality` OR `leaf_cats`/`core`, not both: the "
+                                      "legality already carries them (D27)")
+            if self_id is not None and int(self_id) != legality.self_id:
+                raise TreeSampleError(f"self_id {self_id} is not the legality's {legality.self_id}")
+            self_id = legality.self_id
+        self.self_id = SELF_ID if self_id is None else int(self_id)
         self.bos_id, self.mask_id, self.pad_id = int(bos_id), int(mask_id), int(pad_id)
         if root_slot is None:
             from scmd.data.tree.canon import ROOT_SLOT
@@ -419,13 +494,20 @@ class TreeSampler:
                 raise TreeSampleError(f"the vocabulary has no root slot {ROOT_SLOT!r}")
             root_slot = vocab.slot_keys.index(ROOT_SLOT)
         self.root_slot = int(root_slot)
-        tok, con = id_classes(layout, self_id=self.self_id, n_special=n_special, core=core)
+        if legality is None:
+            legality = tree_legality(vocab, layout, self_id=self.self_id, n_special=n_special,
+                                     core=core, leaf_cats=leaf_cats)
+        elif (tuple(legality.tables["allowed_cons"].shape) != (vocab.n_slots, vocab.n_cons)
+              or len(legality.token_class) != layout.v_out):
+            raise TreeSampleError("the legality was built for another vocabulary or layout")
+        #: D27: the tables training's `TreeSource` builds by the same function (`tree_legality`)
+        self.legality = legality
         #: RENDER-SAFE mode (module docstring, "WHAT THE RENDERER CAN WRITE"): per-slot leaf
         #: categories, and the escape grammar each `sample` call must then bring
-        self.leaf_cats = leaf_cats
+        self.leaf_cats = leaf_cats = legality.leaf_cats
         self._grammar = None
         self.escape_slot = -1 if leaf_cats is None else int(leaf_cats.escape_slot)
-        self.tables = _canvas.legal_tables(vocab, layout, tok, con, leaf_cats=leaf_cats)
+        self.tables = legality.tables
         self.sizes = min_sizes(vocab, None if leaf_cats is None else leaf_cats.leaf_possible(vocab))
         root_min = int(self.sizes.hole_min[self.root_slot])
         if root_min > self.ln:
@@ -666,5 +748,6 @@ def tree_sha(tree: Mapping[str, Sequence[Any]]) -> str:
 
 
 __all__ = ["DEFAULT_POLICY", "DEFAULT_TEMPERATURE", "INF", "MinSizes", "POLICIES", "SELF_ID",
-           "STATUSES", "TreeSampleError", "TreeSampled", "TreeSampler", "counter_uniform",
-           "id_classes", "inverse_cdf", "min_sizes", "tree_sha"]
+           "STATUSES", "TreeLegality", "TreeSampleError", "TreeSampled", "TreeSampler",
+           "counter_uniform", "id_classes", "inverse_cdf", "min_sizes", "render_safe_tables",
+           "tree_legality", "tree_sha"]

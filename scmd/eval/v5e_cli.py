@@ -217,20 +217,20 @@ def tree_sampler(args: argparse.Namespace, src: Any, model: Any, vocab: Any,
                  dcfg: Any, tok: Any) -> tuple[Any, dict[str, Any]]:
     """`(TreeSampler, its manifest entry)` for a tree job. The layout is the source's (`IdLayout`)
     with the sidecar vocabulary's `n_cons` (D25); `ln` defaults to the model's `tree_ln`."""
-    from scmd.data.tree.leafcat import leaf_categories
     from scmd.data.tree.types import TreeLayout
-    from scmd.model.tree_sample import TreeSampler
+    from scmd.model.tree_sample import TreeSampler, render_safe_tables
 
     lay = src.layout
     tl = TreeLayout(vocab_size=int(lay.vocab_size), n_core=int(lay.n_core), k_max=int(lay.k_max),
                     H=int(lay.H), n_cons=int(vocab.n_cons))
     ln = int(args.tree_ln or 0) or int(model.cfg.tree_ln)
     # RENDER-SAFE (tree_sample, "WHAT THE RENDERER CAN WRITE"): every leaf narrowed to what the
-    # renderer writes at its slot, core rows naming no constant dropped, escapes under the l1 grammar
-    lc = leaf_categories(vocab, tok)
+    # renderer writes at its slot, core rows naming no constant dropped, escapes under the l1 grammar.
+    # D27: `render_safe_tables` is the call `scmd.train.tree.TreeSource` trains under — one mask.
+    leg = render_safe_tables(vocab, tl, tok, core=list(src.asm.arm.core))
+    lc = leg.leaf_cats
     smp = TreeSampler(vocab, tl, policy=str(args.tree_policy), temperature=float(dcfg.temperature),
-                      max_steps=int(args.tree_max_steps or 0) or None, ln=ln,
-                      self_id=int(tok.self_id), leaf_cats=lc, core=list(src.asm.arm.core))
+                      max_steps=int(args.tree_max_steps or 0) or None, ln=ln, legality=leg)
     entry = {"class": "TreeSampler", "policy": smp.policy, "temperature": smp.temperature,
              "ln": smp.ln, "max_steps": smp.max_steps, "sidecar": str(args.tree_sidecar),
              "n_cons": int(vocab.n_cons), "n_slots": int(vocab.n_slots),
