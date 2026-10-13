@@ -140,7 +140,7 @@
     {
       "id": "A1",
       "kind": "implementation only",
-      "status": "proposed — awaits the maintainer's OK (put to them by the orchestrator); X-067 does not relaunch before it",
+      "status": "approved — the maintainer's OK, 2026-10-13T18:49Z (relayed by the orchestrator); X-067 relaunches at the approved code",
       "proposed_at": "2026-10-13",
       "signed_code_sha": "e10a0c1",
       "proposed_code_sha": "a0cda85",
@@ -152,7 +152,15 @@
         "flat models (X-066 compiles exactly what it did)"
       ],
       "equivalence_evidence": "compiled vs eager decode_tree within [S9]'s fp32 bar on logits and gradients (tests/unit/test_model_tree.py); gpu-tier: fused kernel equals the eager dense path on node1's 4090; 400-step smoke tt-diag-smoke: vram_peak 10.01 GB, median 689 ms/step, loss finite and falling",
-      "rule_text_changed": false
+      "rule_text_changed": false,
+      "approved_by": "maintainer",
+      "approved_at": "2026-10-13T18:49Z",
+      "approval": {
+        "question_put": "X-067 amendment A1 — OK it? Implementation only: compile_model also compiles decode_tree (a0cda85); eager flex training refused on CUDA. Config hash, objective, legality, estimator, rules, samplers, population and flat models unchanged.",
+        "words": "yes",
+        "relayed_by": "the main orchestrator session (2026-10-13 ~18:49Z); the maintainer answered the orchestrator directly, not this session",
+        "approved_code_sha": "a0cda85"
+      }
     }
   ]
 }
