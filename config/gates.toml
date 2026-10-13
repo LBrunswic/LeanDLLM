@@ -5624,3 +5624,103 @@ decision_seed = 20261004
 # ── REPORT-ONLY
 deps_removed_ratio_report_only = true  # signed report-only, as in [S38]
 nelbo_report_only = true               # the arms' output spaces differ (V_out = V_tok + n_core)
+
+[S43h]
+module = "runs"
+title = "the [S43f] follow-up — a named core SHOWN like every other constant and kept static in the vocabulary (lean_core 164 / Init 1,164), each paired against [S43f]'s reused none runs"
+required_tiers = ["unit", "cpu", "lean", "measure"]
+# SIGNED by the maintainer on 2026-10-13 for ARMS 1-2 (lean_core_shown, init_shown), in session: asked
+# whether they sign `[S43h]` as drafted in doc/v5e-S43h-draft-2026-10-13.md and allow the push, they
+# answered "Sign arms 1–2, push" (~02:20Z). The same night they told the orchestrator directly "Arm 1
+# and 2 can already start" (~02:15Z) and "S43h replaces S43g" (X-062 superseded; its supervisors on
+# third stopped, no marker ever created).
+# ARM 3 (`none_deep`, the rebuilt view with structure fields, owners, instances and depth-2 ancestors)
+# is NOT in this block: it enters by an amendment carrying its view id, its gates and its 5080 step
+# time and VRAM, under its own signature. Nothing here may be read as signing it.
+# WHY (doc/v5e-d7-arms-2026-10-13.md): [S43f]'s named-core arms lost because a core constant was named
+# and never shown (assemble2 dropped it from gold, distractors and context). `core_shown`
+# (ScmdConfig, V5eAssembler) presents it like every other constant and anchors its static core token to
+# the slot showing it; with nothing hidden every load's slots are none's (pinned on the 1,000 test
+# targets), so [S43f]'s none pair is the comparator, REUSED. Inert with the switch off: identical plan
+# and batch digests to 4e68c2c (/data/scmd/scratch/v5e/s43h/inert/). Freeze: /data/scmd/scratch/v5e/s43h/freeze.json.
+# ASSUMES: the launch code carries bd0f6dd (CF-18, cherry-picked as 95768cb).
+required_measurements = [
+  # validity: can each arm be read at all (R9 at construction is EMITTED as a row now)
+  "eval.s43h_runs_complete", "eval.s43h_draw_host", "eval.s43h_population_sha",
+  "eval.s43h_draws_min", "eval.s43h_unverified_frac", "eval.s43h_verdict_conflicts",
+  "eval.s43h_r9_in_band.lean_core_shown", "eval.s43h_r9_in_band.init_shown",
+  # the stop clause at epoch 16, per new arm and seed (none's are [S43f]'s)
+  "eval.s43h_pointer_emission_ratio_epoch16.lean_core_shown.seed1",
+  "eval.s43h_pointer_emission_ratio_epoch16.lean_core_shown.seed2",
+  "eval.s43h_pointer_emission_ratio_epoch16.init_shown.seed1",
+  "eval.s43h_pointer_emission_ratio_epoch16.init_shown.seed2",
+  # the floor and the headline on its complement (none = [S43f]'s draws, linked, never redrawn)
+  "eval.ambient_floor_v5e_test1000", "eval.pass32_v5e_complement.none.seed1",
+  "eval.pass32_v5e_complement.none.seed2", "eval.pass32_v5e_complement.lean_core_shown.seed1",
+  "eval.pass32_v5e_complement.lean_core_shown.seed2",
+  "eval.pass32_v5e_complement.init_shown.seed1", "eval.pass32_v5e_complement.init_shown.seed2",
+  # the decision, one question per arm against none
+  "eval.s43h_paired_gain.lean_core_shown.seed1", "eval.s43h_paired_gain.lean_core_shown.seed2",
+  "eval.s43h_paired_gain.init_shown.seed1", "eval.s43h_paired_gain.init_shown.seed2",
+  "eval.s43h_paired_gain_ci95.lean_core_shown", "eval.s43h_paired_gain_ci95.init_shown",
+  "eval.s43h_qualifies.lean_core_shown", "eval.s43h_qualifies.init_shown",
+  # report-only
+  "eval.s43h_deps_removed_ratio.lean_core_shown", "eval.s43h_deps_removed_ratio.init_shown",
+  "eval.s43h_pass32_epoch16", "eval.s43h_pass32_epoch50", "eval.s43h_pass1", "eval.s43h_pass128",
+  "train.s43h_nelbo_final", "train.s43h_placement", "train.s43h_days_per_run"]
+do_not_proceed_if = """
+THIS BLOCK WAS SIGNED BEFORE ANY OF ITS ARMS LAUNCHED. Its decision rule is fixed here and is never
+refitted to the pilot's own numbers.
+
+STOP AND RETURN TO THE MAINTAINER (a review trigger) if, at the epoch-16 checkpoint, any arm's
+predicted pointer share on held-out real proof positions is below
+`pointer_emission_ratio_epoch16_min` of the gold pointer share.
+
+AN ARM IS UNREAD, and does not qualify, if any of the following holds:
+- one of its runs is missing, or short of its last epoch;
+- a (checkpoint epoch, seed) group's draws span more than one card, or any draw ran outside `draw_hosts`;
+- the population's sha is not `test1000_population_sha`;
+- a scored target has fewer than `draws_min` valid draws (`draws_min_pass128` for pass@128);
+- unverified candidates exceed `unverified_frac_max`, or any verdict conflicts;
+- R9 at construction is outside its arm's band;
+- its core list does not hash to the value below;
+- its runs were launched from code without the objective-RNG resume fix (CF-18, bd0f6dd).
+"""
+[S43h.thresholds]
+arms = ["none", "lean_core_shown", "init_shown"]   # none = [S43f]'s runs, REUSED; none_deep by amendment
+seeds = [1, 2]
+epochs = 100                           # FIXED: no fallback (the comparator ran 100)
+checkpoint_epochs = [16, 50, 100]
+comparator_runs = ["s43f-none-s1", "s43f-none-s2"]
+comparator_config_hashes = ["9b093f6cf1e2369f1ed315cac88a8b30e0bd5b579a579b27fc87d5e09fe3f05f",
+                            "2a5adb6e35b32cb1f123b989ffe92d74be4c401636811647ad9b1636d0ddd479"]
+lean_core_list_sha256 = "0b7e71abed09657c6736c5bc2b08b958ccc6b3e6051fb8e0b5e02dfcebbfdb70"
+init_core_list_sha256 = "7c887b15642d21ff82daa0f6dcd9e91169cb324d4583ba8b0a3784742b0e1f1c"
+init_core_n = 1164                     # lean_core's 164, then 1,000 Init by train-row reference frequency (floor 6)
+population_fixture = "tests/fixtures/eval_populations_v5e.json"
+test1000_population_sha = "6d09b412fe4ad3ac2a2317cc31de2eb6dc1abf0f33c8d30e84d4c7b10b5c4fc5"
+population_seed = 20261004
+draws_per_target = 160
+draws_per_target_interim = 64
+draws_min = 33
+draws_min_pass128 = 129
+sampler = "ConfidenceSampler"          # the HEADLINE sampler: [S43f]'s, so none's draws are reused
+sampler_steps = 32
+sampler_temperature = 0.7
+draw_batch = 32
+draw_hosts = ["node1", "jiaming-US-Desktop-Infinite-RS"]   # none's epoch-100 cards: seed 1 node1, seed 2 ws-rtx4090
+unverified_frac_max = 0.01
+verdict_conflicts_max = 0
+pointer_emission_ratio_epoch16_min = 0.5
+# ── the decision rule, ONE PER ARM against none ([S43f]'s shape)
+# gain_a,s(t) = arm a's pass@32 at seed s on complement target t minus none's, on one card. Arm a
+# QUALIFIES iff mean_t gain_a,s(t) > 0 for s = 1 AND s = 2, and the 95% bootstrap interval of the
+# two-seed mean excludes 0 (targets resampled with replacement, `decision_resamples` times,
+# `decision_seed`). The arms are separate questions; no arm is chosen over another here.
+decision_resamples = 10000
+decision_ci = 0.95
+decision_seed = 20261004
+# ── REPORT-ONLY
+sequential_read_report_only = true     # X-064's l1seq sampler, seed 1, read beside the headline
+deps_removed_ratio_report_only = true
+nelbo_report_only = true

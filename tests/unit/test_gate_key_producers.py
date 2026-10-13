@@ -156,6 +156,13 @@ KNOWN_UNSATISFIABLE: frozenset[tuple[str, str]] = frozenset({
     ("S43f", "train.s43f_nelbo_final"),
     ("S43f", "train.s43f_placement"),
     ("S43f", "train.s43f_unanchored_rate"),
+    #   [S43h] THREE — the same three run-record rows as [S43f]'s, for the [S43h] arms (signed
+    #         2026-10-13 for arms 1-2). Every eval.s43h_* row is produced through the v5e scorer's
+    #         stage rename (`v5e_cli.stage_keys`, the scan's fourth rule); the run records have no
+    #         emitter for either stage, and the owner is the same: the launch's run records.
+    ("S43h", "train.s43h_days_per_run"),
+    ("S43h", "train.s43h_nelbo_final"),
+    ("S43h", "train.s43h_placement"),
 })
 
 

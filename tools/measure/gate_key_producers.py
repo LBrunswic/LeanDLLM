@@ -69,6 +69,10 @@ def _template_regex(key: str) -> re.Pattern[str]:
     return re.compile("^" + ".+".join(re.escape(p) for p in parts) + "$")
 
 
+def _via(key0: str, key: str) -> str:
+    return "" if key0 == key else f" (via stage_keys as {key!r})"
+
+
 def scan(repo: Path = REPO) -> dict[str, object]:
     sources = {p: p.read_text(encoding="utf-8", errors="replace")
                for d in ("scmd", "tools") for p in (repo / d).rglob("*.py")}
@@ -78,22 +82,38 @@ def scan(repo: Path = REPO) -> dict[str, object]:
 
     gates = tomllib.loads((repo / "config" / "gates.toml").read_text())
     rows: list[dict[str, str]] = []
+    # THE FOURTH RULE, a RENAME rather than a match: `v5e-score --stage <S>` (`scmd.eval.v5e_cli.
+    # stage_keys`) emits the [S43f] scorer's rows under stage <S>'s prefix — `eval.s43f_x` becomes
+    # `eval.<s>_x`, `train.s43f_x` becomes `train.<s>_x`. A key of a later v5e stanza is therefore
+    # produced iff its [S43f] spelling is, and is checked as that spelling. The map is the scorer's
+    # own: `v5e_cli.py` must still carry `stage_keys` for the rule to apply.
+    renames = "def stage_keys(" in sources.get(repo / "scmd" / "eval" / "v5e_cli.py", "")
     for stage, block in gates.items():
         if not isinstance(block, dict):
             continue
         for key in block.get("required_measurements", []):
+            low = stage.lower()
+            for fam in ("eval", "train"):
+                if renames and stage != "S43f" and low.startswith("s43") and \
+                        key.startswith(f"{fam}.{low}_"):
+                    key0 = key
+                    key = f"{fam}.s43f_" + key[len(f"{fam}.{low}_"):]
+                    break
+            else:
+                key0 = key
             if f'"{key}"' in blob:
-                rows.append({"stage": stage, "key": key, "how": "literal"})
+                rows.append({"stage": stage, "key": key0, "how": "literal" + _via(key0, key)})
                 continue
             suffix = key.split(".", 1)[1] if "." in key else key
             if f'"{suffix}"' in blob:
-                rows.append({"stage": stage, "key": key, "how": f"suffix literal {suffix!r}"})
+                rows.append({"stage": stage, "key": key0, "how": f"suffix literal {suffix!r}" + _via(key0, key)})
                 continue
             hit = next(((t, f) for r, t, f in templates if r.match(key)), None)
             if hit:
-                rows.append({"stage": stage, "key": key, "how": f"template {hit[0]!r} in {hit[1]}"})
+                rows.append({"stage": stage, "key": key0,
+                             "how": f"template {hit[0]!r} in {hit[1]}" + _via(key0, key)})
                 continue
-            rows.append({"stage": stage, "key": key, "how": "NONE"})
+            rows.append({"stage": stage, "key": key0, "how": "NONE"})
     unsat = sorted((r["stage"], r["key"]) for r in rows if r["how"] == "NONE")
     return {"n_keys": len(rows), "n_templates": len(templates),
             "unsatisfiable": [{"stage": s, "key": k} for s, k in unsat], "rows": rows}
