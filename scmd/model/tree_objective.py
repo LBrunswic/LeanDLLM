@@ -38,6 +38,9 @@ The legality mask (D10, `canvas.legal_mask`) is applied to the gathered rows onl
 mask forbids is REFUSED by default: D10 forbids gold in 0 train rows by construction, so one arriving
 here is a data bug, and a silent `-inf` would make the loss infinite or — with the gold unmasked
 quietly — hide the bug. `illegal_gold="unmask"` exists for held-out scoring (0.14% of the pool, D10).
+With render-safe tables (`canvas.legal_tables(leaf_cats=…)`, D27 — what `scmd.train.tree.TreeSource`
+builds, the sampler's own) the leaf-category keys are carried to the mask with the D10 ones, so the
+loss is normalised over the ids the sampler may draw.
 
 THE TWO ARMS
 ────────────
@@ -87,14 +90,24 @@ def _require_tree_keys(batch: Mapping[str, Any]) -> None:
                              "`canvas.ar_arrays` produce every one of `types.TREE_BATCH_KEYS`")
 
 
+#: `canvas.legal_tables`' D10 keys, and the render-safe leaf-category keys it adds with `leaf_cats`
+#: (`canvas.legal_mask` reads the latter when present). The objective carries both (D27).
+D10_KEYS: Final[tuple[str, ...]] = ("allowed_cons", "allowed_leaf", "token_class", "const_class")
+LEAF_CAT_KEYS: Final[tuple[str, ...]] = ("leaf_cat", "cat_token", "cat_const")
+
+
 class _TreeBase:
     def __init__(self, *, layout: TreeLayout, tables: Mapping[str, Any], mask_id: int,
                  illegal_gold: str) -> None:
         if illegal_gold not in ILLEGAL_GOLD:
             raise ObjectiveError(f"illegal_gold {illegal_gold!r} must be one of {ILLEGAL_GOLD}")
-        for key in ("allowed_cons", "allowed_leaf", "token_class", "const_class"):
+        for key in D10_KEYS:
             if key not in tables:
                 raise ObjectiveError(f"legality tables are missing {key!r} (`canvas.legal_tables`)")
+        have = [key for key in LEAF_CAT_KEYS if key in tables]
+        if have and len(have) != len(LEAF_CAT_KEYS):
+            raise ObjectiveError(f"legality tables carry leaf-category keys {have} but not all of "
+                                 f"{LEAF_CAT_KEYS} (`canvas.legal_tables(leaf_cats=…)`)")
         self.layout = layout
         self.tables = tables
         self.mask_id = int(mask_id)
@@ -125,8 +138,10 @@ class _TreeBase:
         gold = target.reshape(-1)[sel]
         ws = w.reshape(-1)[sel].to(torch.float32)
         slot = batch["slot"].to(logits.device).reshape(-1)[sel]
+        # D27: the leaf-category keys travel with the D10 ones. Filtering to the four D10 keys (as
+        # this did before D27) silently trained a render-safe source under D10's WIDE mask.
         tables = {key: val.to(logits.device) for key, val in self.tables.items()
-                  if key in ("allowed_cons", "allowed_leaf", "token_class", "const_class")}
+                  if key in D10_KEYS + LEAF_CAT_KEYS}
         legal = _canvas.legal_mask(slot, tables, lay, k)
         if flat.shape[0]:
             rows = torch.arange(flat.shape[0], device=flat.device)

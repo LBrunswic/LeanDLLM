@@ -230,5 +230,31 @@ def forbidden_leaves(lc: LeafCats, slot: Sequence[int], leaf_kind: Sequence[int]
     return out
 
 
+def view_tokenizer(shard: Any) -> tuple[Any, str]:
+    """The tokenizer the view was encoded with — the one the leaf categories are read from — and
+    where it was found. The manifest names the artifact by ABSOLUTE path (a build's worktree, which
+    may be gone); when that path is missing, this repo's cst2k card is used IF its re-derived
+    `tokenizer_id` is the one the view was encoded with — the identical check `Shard2.tokenizer`
+    makes — and refused (`LeafCatError`) otherwise.
+
+    ONE resolver for training and sampling (D27): `scmd.train.tree.TreeSource` calls it directly and
+    `scmd.eval.v5e_draw.view_tokenizer` (the draw path's) delegates here, so the two sides read their
+    categories off the same tokenizer object by the same rule. It lives in M2 because M5 may not
+    import M7."""
+    from pathlib import Path
+
+    t = shard.manifest.get("tokenizer") or {}
+    art = t.get("artifact")
+    if t.get("name") != "cst2k" or (art and Path(art, "CARD.json").is_file()):
+        return shard.tokenizer(), str(art or "the view's own")
+    from scmd.tok.cst.tokenizer import DEFAULT_DIR, Cst2k
+
+    tok = (Cst2k.base if t.get("stage") == "base" else Cst2k.load)(DEFAULT_DIR)
+    if tok.tokenizer_id != t.get("tokenizer_id"):
+        raise LeafCatError(f"the view was encoded with cst2k {str(t.get('tokenizer_id'))[:16]} at "
+                           f"{art} (missing); this repo's card is {tok.tokenizer_id[:16]}")
+    return tok, f"{DEFAULT_DIR} (the manifest's {art} is missing; tokenizer_id matches)"
+
+
 __all__ = ["CATEGORY_KINDS", "FORMAT", "LeafCatError", "LeafCats", "base_classes",
-           "forbidden_leaves", "leaf_categories"]
+           "forbidden_leaves", "leaf_categories", "view_tokenizer"]

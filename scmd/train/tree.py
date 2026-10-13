@@ -18,9 +18,13 @@ the length buckets. `V5eSource.from_host` builds the inner source, and this modu
   * the VOCABULARY (D25): `n_cons` and `n_slots` are the sidecar's `TreeVocab`'s, never a constant —
     `model_config` supplies them to the registered tree tier and `require_tree_vocab` checks the
     model against them;
-  * the LEGALITY tables (D10), with the stage-2 id classes over `[0, V_out)`: the core rows
-    `[V, V_out)` and `⟨self⟩` are CONST-class, the cst2k ids `[N_SPECIAL + 1, V)` TOKEN-class, the
-    specials `[0, N_SPECIAL)` neither; pointers are CONST-class by construction (`canvas.legal_mask`);
+  * the LEGALITY tables — D27: the RENDER-SAFE tables the sampler draws under, built by the same
+    call (`scmd.model.tree_sample.render_safe_tables`, from the view tokenizer
+    `scmd.data.tree.leafcat.view_tokenizer` resolves and the arm's core list): D10's mask with the
+    stage-2 id classes over `[0, V_out)` (the core rows `[V, V_out)` and `⟨self⟩` CONST-class, the
+    cst2k ids `[N_SPECIAL + 1, V)` TOKEN-class, the specials `[0, N_SPECIAL)` neither; pointers
+    CONST-class by construction, `canvas.legal_mask`), narrowed by the per-slot leaf categories and
+    with the core rows that name no constant dropped. Only the escape grammar is sampling-time;
   * the BATCH: `collate_tree` over `TreeAssembler` loads, the state seeded by
     `canvas.state_rng(run seed, epoch, view row)`;
   * the OBJECTIVE: `TreeMdlmObjective(policy=objective.tree_policy)`, or `TreeArObjective` for
@@ -177,8 +181,19 @@ class TreeSource:
             raise TreeError("the tree layout's cons_base is not the model's")
         self.asm = TreeAssembler(inner.asm, tree, strict=True)
         self.self_id = int(inner.asm.self_id)
-        self.token_class, self.const_class = id_classes(self.layout, self_id=self.self_id)
-        self._tables: dict[str, Any] | None = None
+        # D27: the view tokenizer the leaf categories are read from — the resolver the draw path's
+        # `v5e_draw.view_tokenizer` delegates to — and its `⟨self⟩` must be the assembly's
+        from scmd.data.tree.leafcat import LeafCatError, view_tokenizer
+
+        try:
+            self.tok, self.tok_where = view_tokenizer(inner.shard)
+        except LeafCatError as exc:
+            raise TreeError(f"the view tokenizer: {exc}") from exc
+        if self.tok is None or int(self.tok.self_id) != self.self_id:
+            raise TreeError(f"the view tokenizer's ⟨self⟩ "
+                            f"{getattr(self.tok, 'self_id', None)} is not the assembly's "
+                            f"{self.self_id}")
+        self._legality: Any = None
         #: `V5eSource`'s fields, shared: one Counter of what the data path counted, one universe.
         self.stats = inner.stats
         self.universe = inner.universe
@@ -212,14 +227,35 @@ class TreeSource:
 
     # ── the legality tables and the objective ────────────────────────────────────────────────────
     @property
-    def tables(self) -> dict[str, Any]:
-        """`canvas.legal_tables` on this source's device, built once."""
-        if self._tables is None:
-            from scmd.data.tree.canvas import legal_tables
+    def legality(self) -> Any:
+        """D27: the RENDER-SAFE `TreeLegality` on this source's device, built once by
+        `scmd.model.tree_sample.render_safe_tables` — the call `scmd.eval.v5e_cli.tree_sampler`
+        makes for the sampler — from the view tokenizer and the arm's core list. The loss is
+        normalised over exactly the ids the sampler may draw (D14), and a gold the mask forbids is
+        refused by the objective (`illegal_gold = "raise"`), never silently lifted."""
+        if self._legality is None:
+            from scmd.model.tree_sample import TreeSampleError, render_safe_tables
 
-            self._tables = legal_tables(self.vocab, self.layout, self.token_class,
-                                        self.const_class, device=self.device)
-        return self._tables
+            try:
+                self._legality = render_safe_tables(self.vocab, self.layout, self.tok,
+                                                    core=list(self.inner.asm.arm.core),
+                                                    device=self.device)
+            except TreeSampleError as exc:
+                raise TreeError(f"the render-safe legality: {exc}") from exc
+        return self._legality
+
+    @property
+    def tables(self) -> dict[str, Any]:
+        """The legality's `canvas.legal_tables` (`legality`, D27) on this source's device."""
+        return self.legality.tables
+
+    @property
+    def token_class(self) -> tuple[bool, ...]:
+        return self.legality.token_class
+
+    @property
+    def const_class(self) -> tuple[bool, ...]:
+        return self.legality.const_class
 
     def objective(self, *, seed: int) -> Any:
         """The arm's tree objective: `TreeArObjective` for the AR arm, `TreeMdlmObjective(policy)`
@@ -307,7 +343,10 @@ class TreeSource:
                 "n_slots": self.vocab.n_slots, "tree_policy": self.policy, "tree_ar": self.ar,
                 "tree_ln_cap": int(self.cfg.tree_ln), "self_id": self.self_id,
                 "id_classes": {"token": int(sum(self.token_class)),
-                               "const": int(sum(self.const_class))}}
+                               "const": int(sum(self.const_class))},
+                # D27: the sampler's manifest entry carries the same `leaf_cats` summary
+                "render_safe": {**self.legality.summary(), "tokenizer": self.tok_where,
+                                "escape_grammar": "sampling only (per example)"}}
 
     # ── construction from a host ─────────────────────────────────────────────────────────────────
     @classmethod
