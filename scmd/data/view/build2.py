@@ -40,6 +40,23 @@ distractor pool), and every D1 row of every target and of every such W member (t
 else its kernel type, the full telescope before `%colon`), then its companions (D4): a definition's
 defining equations (`%eqn`, hole, view), an inductive's constructors (`%ctor`, hole, view; at most
 `ctors_max`). Companions travel with every shown row alike, so they are no gold tell.
+
+ARM 3 (`[S43h]` none_deep; every switch off by default, and with all of them off the build is the
+one above, byte for byte but for the manifest's code sha and view_id):
+- `[companions] fields`: a structure or class carries, behind the width-0 line break (`FIELD`),
+  its parent projections (subobject parents first, then the others) and then its fields in
+  declaration order, at most `fields_max`, before its constructor when `fields_first`;
+- `[companions] owner`: a projection carries its structure's own view behind `%proj` (`OWNER`);
+- `[companions] instance_equations`: an instance carries its equation lemmas (`%eqn`), as a
+  definition does, where Lean gave it any;
+- `[universe] depth2 / parents / instances = "referenced"`: one round each of every universe row's
+  D1 rows, every universe structure's parent structures, and the instances and projections the
+  targets and the universe rows' own views reference (D1 leaves both out). Each is counted for
+  Article 7 (`stats.extensions`: candidates = already in + new, new = emitted + unencodable);
+- `[universe] late`: each row's `late` list (`shard2` `deep/`), the instances, projections and
+  parent structures its OWN stream references (an example's from its target stream only, NC-20),
+  ranked as D1 is; `cutoff.sym_deep` deals it in its phase 2. `deep/len0` keeps each slot's length
+  without the new companions, which the distractor strata match on, so no draw moves.
 """
 from __future__ import annotations
 
@@ -66,6 +83,11 @@ TACTIC_CONTAINERS = frozenset({"Lean.Parser.Term.byTactic", "by", "Lean.Parser.T
                                "Lean.Parser.Tactic.tacticSeq1Indented",
                                "Lean.Parser.Tactic.tacticSeqBracketed", "null"})
 EQN, CTOR = "%eqn", "%ctor"
+#: arm 3's companion markers: a field or parent projection behind the width-0 line break, a
+#: projection's owner structure behind the term family's `%proj` (each checked to be ONE id)
+FIELD, OWNER = "%field", "%proj"
+#: the `comp` bits: what a slot carries
+COMP_BIT = {EQN: 1, CTOR: 2, FIELD: 4, OWNER: 8}
 
 
 @dataclass
@@ -85,10 +107,17 @@ class Stats2:
     #: per target family (the family the row's statement takes: `print` when its L0 print is
     #: faithful), the rows emitted and the rows cut by each reason
     by_family: dict = field(default_factory=lambda: collections.defaultdict(collections.Counter))
+    #: arm 3's universe extensions, each `{candidates, already, new, emitted, unencodable}`; empty
+    #: (and absent from the manifest) for a view built without them
+    extensions: dict = field(default_factory=dict)
+    #: arm 3's companion counters; empty (and absent) without them
+    deep: collections.Counter = field(default_factory=collections.Counter)
 
     def identity(self) -> bool:
         return (self.n_rows == self.n_emitted + sum(self.refusals.values())
-                and sum(sum(c.values()) for c in self.by_family.values()) == self.n_rows)
+                and sum(sum(c.values()) for c in self.by_family.values()) == self.n_rows
+                and all(e["candidates"] == e["already"] + e["new"] and e["new"] == e["emitted"] + e["unencodable"]
+                        for e in self.extensions.values()))
 
     def as_dict(self) -> dict[str, Any]:
         return {"n_rows": self.n_rows, "n_emitted": self.n_emitted,
@@ -98,7 +127,10 @@ class Stats2:
                 "term": dict(sorted(self.term.items())), "universe": dict(sorted(self.universe.items())),
                 "spelled_shapes": dict(sorted(self.spelled_shapes.items())), "seconds": self.seconds,
                 "by_family": {f: dict(sorted(c.items(), key=lambda x: -x[1]))
-                              for f, c in sorted(self.by_family.items())}}
+                              for f, c in sorted(self.by_family.items())},
+                **({"extensions": {k: dict(v) for k, v in sorted(self.extensions.items())}}
+                   if self.extensions else {}),
+                **({"deep": dict(sorted(self.deep.items()))} if self.deep else {})}
 
 
 def token_ranges(offsets: list[tuple[int, int]], spans: list[tuple[int, int]]) -> list[tuple[int, int]]:
@@ -159,6 +191,18 @@ class ViewBuilder2:
         self._newline: list[int] | None = None
         #: constant -> its own packed view `(ids, holes, family)`, or None when no view encodes
         self.views: dict[int, Any] = {}
+        # ---- arm 3 (all off unless the spec turns them on) ----
+        self.deep = bool(spec.extensions)
+        self._struct: dict[int, dict] = {}
+        self._owner: dict[int, int] = {}
+        if spec.fields or spec.owner or spec.parents:
+            self._struct = layer.structures()
+            if not self._struct:
+                raise ValueError("arm 3's fields / owner / parents read relations/structures.jsonl, "
+                                 "which this release does not have")
+            for s_, o in sorted(self._struct.items()):
+                for f in o.get("fields") or ():
+                    self._owner.setdefault(int(f), int(s_))
 
     # ---- helpers -------------------------------------------------------------------------------
     def _name_id(self, s: str) -> int | None:
@@ -300,17 +344,59 @@ class ViewBuilder2:
           marker of its kind either: a definition's companions are its equations and an inductive's
           its constructors, never both;
         - `auto` (the default): `term` when the tokenizer has a term entry, else `newline`."""
+        if m == FIELD:
+            return self._line_break()
+        if m == OWNER:
+            # the term family's `%proj`, which must be ONE id of the tokenizer as it is (no new row)
+            if not self.term_ok:
+                return None
+            ids, holes = self.tok.encode(self.tok.symbolise_term([OWNER]))
+            if holes or len(ids) != 1:
+                raise RuntimeError(f"{OWNER} encodes as {ids}: one id is expected (no tokenizer change)")
+            return list(ids)
         how = self.spec.companion_marker
         if how == "term" or (how == "auto" and self.term_ok):
             if not self.term_ok:
                 return None
             return self.tok.encode(self.tok.symbolise_term([m]))[0]
+        return self._line_break()
+
+    def _line_break(self) -> list[int]:
         if self._newline is None:
             ids, holes = self.tok.encode(self.tok.symbolise("\n", (), None, kind="print"))
             if holes or len(ids) != 1:
                 raise RuntimeError(f"a line break encodes as {ids}: one layout symbol is expected")
             self._newline = list(ids)
         return self._newline
+
+    def field_companions(self, c: int) -> list[int]:
+        """A structure's (or class's) arm-3 companions: its parent projections (subobject parents
+        first, then the others), then its fields in declaration order, each once, at most
+        `fields_max` (the rest cut and counted). [] for a constant that is no structure."""
+        o = self._struct.get(int(c))
+        if o is None:
+            return []
+        par = o.get("parents") or []
+        seq: list[int] = []
+        for x in ([int(p[1]) for p in par if p[2]] + [int(p[1]) for p in par if not p[2]]
+                  + [int(f) for f in o.get("fields") or ()]):
+            if x != c and x not in seq:
+                seq.append(x)
+        n = self.spec.fields_max
+        if len(seq) > n:
+            self.stats.deep["fields_cut"] += len(seq) - n
+            self.stats.deep["structures_with_fields_cut"] += 1
+        return seq[:n]
+
+    def late_list(self, c: int, holes) -> list[int]:
+        """`late(c)`: the instances and projections `holes` (the row's OWN stream: a target's target
+        stream, a universe row's own view) name, `c` aside, and with `[universe] parents` a
+        structure's parent structures; ranked as D1 is (fewest constants whose type mentions it,
+        then id), so the most specific is dealt first."""
+        xs = {int(h) for h in holes if int(h) != c and self.ip[int(h)]}
+        if self.spec.parents and int(c) in self._struct:
+            xs |= {int(p[0]) for p in self._struct[int(c)].get("parents") or () if int(p[0]) != c}
+        return sorted(xs, key=lambda x: (int(self.deg[x]), x))
 
     def slot(self, c: int, cache: dict | None = None) -> UniverseRec | None:
         """Constant `c`'s ONE slot stream (a function of the constant: row 12(ii)): its own handle,
@@ -327,30 +413,55 @@ class ViewBuilder2:
         hole_c = [c] + list(own[1])
         segs = [1, len(stream), own[2], c]
         comp, ncomp = 0, 0
+        comp0 = 0                             # the bits the pre-arm-3 companions alone set
+        len0 = len(stream)                    # the length without arm 3's companions
         kind = self.k.kind_of(c)
-        comps: list[tuple[str, int]] = []
-        if self.spec.equations and role == RL.DEFINITION:
+        sp, dp = self.spec, self.stats.deep
+        # (marker, constant, is an arm-3 companion)
+        comps: list[tuple[str, int, bool]] = []
+        if sp.equations and role == RL.DEFINITION:
             eqs = self.layer.defining_equations(c)
             st["definitions"] += 1
             if not eqs and "eqns" not in self.layer.features:
                 self.fallbacks.use("eqns")
-            comps += [(EQN, e) for e in eqs]
+            comps += [(EQN, e, False) for e in eqs]
+        if sp.instance_equations and role == RL.INSTANCE:
+            eqs = self.layer.defining_equations(c)
+            dp["instances"] += 1
+            dp["instances_with_lemmas"] += bool(eqs)
+            comps += [(EQN, e, True) for e in eqs]
+        ctors: list[tuple[str, int, bool]] = []
         if kind == "induct":
             cs = self.layer.ctors(c)
             st["inductives"] += 1
             if not self.layer.consts.has_ctors_field:
                 self.fallbacks.use("structures")
-            if len(cs) > self.spec.ctors_max:
-                st["ctors_cut"] += len(cs) - self.spec.ctors_max
-            comps += [(CTOR, e) for e in cs[:self.spec.ctors_max]]
-        for marker, e in comps:
+            if len(cs) > sp.ctors_max:
+                st["ctors_cut"] += len(cs) - sp.ctors_max
+            ctors = [(CTOR, e, False) for e in cs[:sp.ctors_max]]
+        fields: list[tuple[str, int, bool]] = []
+        if sp.fields and int(c) in self._struct:
+            dp["structures"] += 1
+            fields = [(FIELD, e, True) for e in self.field_companions(c)]
+        comps += (fields + ctors) if sp.fields_first else (ctors + fields)
+        if sp.owner and self.k.is_projection(c):
+            dp["projections"] += 1
+            o = self._owner.get(int(c))
+            if o is None or o == c:
+                dp["projections_without_owner"] += 1
+            else:
+                comps.append((OWNER, o, True))
+        for marker, e, new in comps:
             mk = self.marker(marker)
             if mk is None:
                 st["companions_without_marker_row"] += 1
                 continue
             v = self.own_view(e)
             if v is None:
-                st["companions_unencodable"] += 1
+                if new:
+                    dp[f"companions_unencodable:{marker}"] += 1
+                else:
+                    st["companions_unencodable"] += 1
                 continue
             stream += mk + [HOLE_ID]
             start = len(stream)
@@ -358,16 +469,28 @@ class ViewBuilder2:
             segs += [start, len(stream), v[2], e]
             hole_c += [e] + list(v[1])
             ncomp += 1
-            comp |= 1 if marker == EQN else 2
-        # what the slot CARRIES (bit 0 equations, bit 1 constructors), not what the database holds
-        st["definitions_with_equations"] += bool(comp & 1)
+            comp |= COMP_BIT[marker]
+            if new:
+                dp[f"companions:{marker}"] += 1
+            else:
+                comp0 |= COMP_BIT[marker]
+                len0 += len(mk) + 1 + len(v[0])
+        # what the slot CARRIES (bit 0 equations, bit 1 constructors), not what the database holds;
+        # the pre-arm-3 counters read the pre-arm-3 companions only
+        st["definitions_with_equations"] += bool(comp0 & 1)
         if self.k.asks_equations(c):          # D4's population (the reader's equations check)
             st["definitions_asked"] += 1
-            st["definitions_asked_with_equations"] += bool(comp & 1)
-        st["inductives_with_ctors"] += bool(comp & 2)
+            st["definitions_asked_with_equations"] += bool(comp0 & 1)
+        st["inductives_with_ctors"] += bool(comp0 & 2)
+        if self.deep:
+            dp["instances_with_equations"] += bool(role == RL.INSTANCE and comp & 1)
+            dp["structures_with_fields"] += bool(comp & 4)
+            dp["projections_with_owner"] += bool(comp & 8)
+        late = self.late_list(c, own[1]) if sp.late else None
         return UniverseRec(c, array("i", stream), array("i", hole_c), role, own[2], ncomp, comp,
                            array("i", self.d1(c)), array("i", self.k.type_refs(c).tolist()),
-                           array("i", segs))
+                           array("i", segs), late=None if late is None else array("i", late),
+                           len0=len0 if self.deep else None)
 
     # ---- one row -------------------------------------------------------------------------------
     def example(self, row: Row5) -> ExampleRec | None:
@@ -476,18 +599,21 @@ class ViewBuilder2:
                           target=t_ids, target_holes=[x for _, x in t_holes],
                           proof=p_ids, proof_holes=[x for _, x in p_holes], w=w,
                           spans=[v for s in spans for v in s], d1=self.d1(c),
-                          trefs=self.k.type_refs(c).tolist())
+                          trefs=self.k.type_refs(c).tolist(),
+                          # NC-20: from the TARGET stream only, never the proof
+                          late=self.late_list(c, [x for _, x in t_holes]) if sp.late else None)
 
     # ---- the whole view ------------------------------------------------------------------------
     def build(self, out_dir: str | Path, *, limit: int | None = None, rows: Iterator[Row5] | None = None,
               every: int = 10000) -> dict[str, Any]:
         out = Path(out_dir)
         out.mkdir(parents=True, exist_ok=True)
-        w = ShardWriter(out)
+        w = ShardWriter(out, deep=self.deep)
         t0 = time.time()
         gold: set[int] = set()
         targets: list[int] = []
         holes_seen: set[int] = set()
+        target_holes_seen: set[int] = set()
         table = getattr(self.tok, "table", None)
         it = rows if rows is not None else self.layer.rows(
             cst_inputs=table is not None, scoped_known=None if table is None else frozenset(table.scoped))
@@ -509,6 +635,7 @@ class ViewBuilder2:
                 targets.append(ex.const_id)
                 holes_seen.update(ex.target_holes)
                 holes_seen.update(ex.proof_holes)
+                target_holes_seen.update(ex.target_holes)
             if (n + 1) % every == 0:
                 self.log(f"rows {n + 1}: emitted {self.stats.n_emitted} "
                          f"refused {dict(self.stats.refusals)} {time.time() - t0:.0f}s")
@@ -519,12 +646,18 @@ class ViewBuilder2:
             uni_ids.update(self.d1(c))
         for c in sorted(gold):
             uni_ids.update(self.d1(c))
+        source = self.extend_universe(uni_ids, target_holes_seen) if self.deep else {}
         universe = []
         for j, c in enumerate(sorted(uni_ids)):
             u = self.slot(c)
+            ext = source.get(c)
             if u is None:
                 self.stats.universe["universe_unencodable"] += 1
+                if ext is not None:
+                    self.stats.extensions[ext]["unencodable"] += 1
                 continue
+            if ext is not None:
+                self.stats.extensions[ext]["emitted"] += 1
             universe.append(u)
             holes_seen.update(u.view_holes)
             if (j + 1) % 20000 == 0:
@@ -558,4 +691,50 @@ class ViewBuilder2:
                                          or (self.spec.companion_marker == "auto" and self.term_ok)
                                          else "newline"),
                               "marker_ids": {m: self.marker(m) for m in (EQN, CTOR)}}}
+        if self.deep:
+            man["extensions"] = self.spec.extensions
+            man["companions"]["marker_ids"].update({m: self.marker(m) for m in (FIELD, OWNER)})
         return w.finish(universe, consts, self.k.modules, man)
+
+    def extend_universe(self, uni_ids: set[int], target_holes: set[int]) -> dict[int, str]:
+        """Arm 3's universe extensions, ONE round each, in place on `uni_ids`; returns, for each
+        constant an extension added, the extension that added it (for Article 7's
+        new = emitted + unencodable). `depth2`: every universe row's D1 rows. `parents`: every
+        universe structure's parent structures. `instances = "referenced"`: the instances and
+        projections the targets' streams and the universe rows' OWN views name (never the reverse
+        relation, which E1 measured blowing up). Views made here are cached for `slot`."""
+        sp = self.spec
+        added: dict[int, str] = {}
+
+        def add(name: str, cands) -> None:
+            cands = set(int(x) for x in cands)
+            new = cands - uni_ids
+            self.stats.extensions[name] = {"candidates": len(cands), "already": len(cands) - len(new),
+                                           "new": len(new), "emitted": 0, "unencodable": 0}
+            for x in new:
+                added[x] = name
+            uni_ids.update(new)
+            self.log(f"universe extension {name}: {len(cands)} candidates, {len(new)} new")
+        if sp.depth2:
+            cands: set[int] = set()
+            for c in sorted(uni_ids):
+                cands.update(self.d1(c))
+            add("depth2", cands)
+        if sp.parents:
+            cands = set()
+            for c in sorted(uni_ids):
+                o = self._struct.get(int(c))
+                if o is not None:
+                    cands.update(int(p[0]) for p in o.get("parents") or () if int(p[0]) != c)
+            add("parents", cands)
+        if sp.instances == "referenced":
+            t0 = time.time()
+            cands = {int(h) for h in target_holes if self.ip[int(h)]}
+            for j, c in enumerate(sorted(uni_ids)):
+                v = self.own_view(c)
+                if v is not None:
+                    cands.update(int(h) for h in v[1] if self.ip[int(h)])
+                if (j + 1) % 50000 == 0:
+                    self.log(f"referenced instances: {j + 1}/{len(uni_ids)} views {time.time() - t0:.0f}s")
+            add("instances", cands)
+        return added

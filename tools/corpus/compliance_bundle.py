@@ -291,11 +291,13 @@ def view_bundle(view: str, database: str, members: dict[tuple[str, str], list[st
     man = shard.manifest
     layer = Scmdb5Layer(database, expect_database_id=man["view"]["database_id"])
     tok = shard.tokenizer()
-    g = man["view"]["spec"].get("geometry", {})
+    from scmd.data.view.spec2 import ViewSpec2
+    vspec = ViewSpec2.from_dict(man["view"]["spec"])
     train = S.train_rows(_json.loads((Path(view) / "splits.json").read_text(encoding="utf-8")), shard, ["file"])
-    asm = V5eAssembler(shard, Arm("none", ()), vocab_size=vocab_size(tok), self_id=tok.self_id,
-                       pool_rows=train, strict=False, H=int(g.get("index_pool", 512)),
-                       k_max=int(g.get("k_max", 128)))
+    # the view's own spec: its geometry (H, k_max) as before, and now its cutoff, buckets and draw
+    # too, which on 545a1e67 are exactly the defaults this site used to rely on
+    asm = V5eAssembler.from_spec(shard, Arm("none", ()), vspec, vocab_size=vocab_size(tok),
+                                 self_id=tok.self_id, pool_rows=train, strict=False)
     pos = {int(c): i for i, c in enumerate(shard.const.tolist())}
     by_key = {(layer.module_of(c), layer.name(c)): c for c in pos}
     status = {int(t["c"]): t for t in layer.db.text_rows()}

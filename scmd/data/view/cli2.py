@@ -104,9 +104,8 @@ def write_fit_text(shard, spec, train, out: str | Path, *, epoch: int, seed: int
         raise SystemExit("fit-text reads a shard encoded by Cst2k.base(): one id per base symbol")
     out = Path(out)
     side_path = fit_text_sidecar(out)
-    asm = V5eAssembler(shard, Arm("none", ()), vocab_size=tok.V, self_id=tok.self_id, pool_rows=train,
-                       H=spec.index_pool, k_max=spec.k_max, buckets=spec.k_buckets, c_max=spec.c_max,
-                       draw=spec.draw, strict=False, cutoff=spec.cutoff)
+    asm = V5eAssembler.from_spec(shard, Arm("none", ()), spec, vocab_size=tok.V, self_id=tok.self_id,
+                                 pool_rows=train, strict=False)
 
     def text_of(ids, family: int) -> str:
         ids = [int(x) for x in ids]

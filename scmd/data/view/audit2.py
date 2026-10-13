@@ -43,6 +43,21 @@ def _q(xs, ps=(0.5, 0.9, 0.99, 1.0)):
     return [int(a[min(len(a) - 1, int(p * len(a)))]) if p < 1 else int(a[-1]) for p in ps]
 
 
+def context_mismatch(asm, a, *, seed: int = 0, epoch: int = 0, shuffle_seed: int | None = None) -> bool:
+    """NC-20 for one assembled load `a`, under WHATEVER cutoff policy `asm` runs: the context dealt
+    again through `asm.context` from the target and BASE alone — the proof and W withheld, BASE
+    re-handed as a shuffled set — then filtered and cut as `plan` does, differs from the load's
+    context tier. Computed for every policy (`[S43e]` `cutoff_proof_independent`); before 2026-10-13
+    it ran only under `sym_total` and read `true` for any other policy without checking anything."""
+    s = asm.s
+    base = [c for c, t in zip(a.slot_consts, a.tiers) if t != "context"]
+    random.Random(a.i if shuffle_seed is None else shuffle_seed).shuffle(base)
+    ctx = asm.context(a.i, a.const_id, frozenset(base), seed=seed, epoch=epoch)
+    ctx = [x for x in ctx if x in s.u_pos and x != a.const_id][:asm.k_max - len(base)]
+    got = {c for c, t in zip(a.slot_consts, a.tiers) if t == "context"}
+    return set(ctx) != got
+
+
 def parse_back(tok, ids, holes, layer, lparams) -> T.Store:
     """A term-family stream read back into a store, its universe names renamed back (`term`)."""
     syms, k = [], 0
@@ -104,12 +119,10 @@ def audit(spec_path: str, view: str, database: str, *, n_rows: int = 20000, modu
     from scmd.data.view import splits2 as S
     from scmd.data.view.assemble2 import Arm, V5eAssembler
     from scmd.data.view.build import _disjoint, written_span
-    from scmd.data.view.cutoff import sym_total
     from scmd.data.view.shard2 import Shard2
     from scmd.data.view.source import ScmdbTextLayer, _render_refs
     from scmd.data.view.source2 import FAITHFUL, Scmdb5Layer
     from scmd.data.view.spec2 import ViewSpec2
-    from scmd.common.rng import derive
     from scmd.lean.ambient import NameUniverse
 
     spec = ViewSpec2.load(spec_path)
@@ -390,9 +403,8 @@ def audit(spec_path: str, view: str, database: str, *, n_rows: int = 20000, modu
         _unenc[c] = why
         return why
     for arm_name, (arm, _) in arms.items():
-        asm = V5eAssembler(shard, arm, vocab_size=V, self_id=tok.self_id, pool_rows=train,
-                           H=spec.index_pool, k_max=spec.k_max, buckets=spec.k_buckets, c_max=spec.c_max,
-                           draw=spec.draw, strict=False, cutoff=spec.cutoff)
+        asm = V5eAssembler.from_spec(shard, arm, spec, vocab_size=V, self_id=tok.self_id, pool_rows=train,
+                                     strict=False)
         ok_w = 0
         ks: collections.Counter = collections.Counter()
         ctx_roles: collections.Counter = collections.Counter()
@@ -455,16 +467,10 @@ def audit(spec_path: str, view: str, database: str, *, n_rows: int = 20000, modu
                             shown_lemmas_eq += has_eq
                     else:
                         no_lemmas[c] += 1
-            if arm_name == "none" and spec.cutoff == "sym_total":
-                # NC-20: the context from the target and BASE alone, proof and W withheld, BASE shuffled
-                base = [c for c, t in zip(a.slot_consts, a.tiers) if t != "context"]
-                rng2 = random.Random(i)
-                rng2.shuffle(base)
-                ctx = sym_total(a.const_id, frozenset(base), d1=asm.d1_of(i), core=arm.core_set,
-                                budget=spec.c_max, seed=derive("v5e/cutoff", 0, 0, i))
-                ctx = [x for x in ctx if x in shard.u_pos and x != a.const_id][:spec.k_max - len(base)]
-                got = {c for c, t in zip(a.slot_consts, a.tiers) if t == "context"}
-                indep_bad += set(ctx) != got
+            if arm_name == "none":
+                # NC-20: the context from the target and BASE alone, proof and W withheld, BASE
+                # shuffled, through the assembler's one `context()` — for every cutoff policy
+                indep_bad += context_mismatch(asm, a, seed=0, epoch=0)
         m = len(sample)
         out[f"v5e.write_set_in_base_frac.{arm_name}"] = round(ok_w / m, 6) if m else None
         out[f"arm.{arm_name}"] = {"k_buckets": dict(sorted(ks.items())), "anon_on_shown_constant": anon,
@@ -530,9 +536,8 @@ def audit(spec_path: str, view: str, database: str, *, n_rows: int = 20000, modu
     mods = sorted({shard.modules[int(m)] for m in shard.module.tolist()})
     rngm = random.Random(seed + 1)
     take = set(rngm.sample(mods, max(1, int(module_frac * len(mods)))))
-    asm_by_arm = {a: V5eAssembler(shard, arms[a][0], vocab_size=V, self_id=tok.self_id, pool_rows=train,
-                                  H=spec.index_pool, k_max=spec.k_max, buckets=spec.k_buckets,
-                                  c_max=spec.c_max, draw=spec.draw, strict=False, cutoff=spec.cutoff) for a in arms}
+    asm_by_arm = {a: V5eAssembler.from_spec(shard, arms[a][0], spec, vocab_size=V, self_id=tok.self_id,
+                                            pool_rows=train, strict=False) for a in arms}
     n_db, w_ok = 0, {a: 0 for a in arms}
     ref_bad = spelled = comments = proof_text_mismatch = 0
     ref_examples, spelled_examples = [], []

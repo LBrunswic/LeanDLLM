@@ -99,10 +99,12 @@ def run(view: str, release: str, sample: dict[str, Any], *, check: Callable | No
     sp = Path(view) / "splits.json"
     # the distractor pool is the train rows', as the loader's (a view without a split pools all rows)
     train = S.train_rows(json.loads(sp.read_text(encoding="utf-8")), shard, ["file"]) if sp.is_file() else None
-    kw = {} if spec is None else dict(H=spec.index_pool, k_max=spec.k_max, buckets=spec.k_buckets,
-                                      c_max=spec.c_max, draw=spec.draw, cutoff=spec.cutoff)
-    asm = V5eAssembler(shard, Arm("none", ()), vocab_size=vocab_size(tok), self_id=tok.self_id,
-                       pool_rows=train, strict=False, **kw)
+    if spec is None:
+        asm = V5eAssembler(shard, Arm("none", ()), vocab_size=vocab_size(tok), self_id=tok.self_id,
+                           pool_rows=train, strict=False)
+    else:
+        asm = V5eAssembler.from_spec(shard, Arm("none", ()), spec, vocab_size=vocab_size(tok),
+                                     self_id=tok.self_id, pool_rows=train, strict=False)
     pos_of = {int(c): i for i, c in enumerate(shard.const.tolist())}
     status = {int(t["c"]): t["status"] for t in layer.db.text_rows()}
     proofs: dict[int, str] = {}

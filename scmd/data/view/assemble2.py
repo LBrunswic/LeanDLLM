@@ -4,8 +4,9 @@ Per example and per load `(seed, epoch)`, on separate derived RNG streams so no 
 1. **Gold** `G = W \\ core(arm)`: every constant the proof writes that is not a core token.
 2. **Distractors** (`distract.DrawPool`, popularity-matched `F` by default): `max(8, |G|)` of them,
    at most `k_max − |G|`.
-3. **Context** (`cutoff.sym_total`, cutoff_v1 = SYM-total@64): from the target and BASE = G ∪ D as an
-   unordered set, never from the proof or W (NC-20).
+3. **Context** (`cutoff.sym_total`, cutoff_v1 = SYM-total@64; or `cutoff.sym_deep`, arm 3's
+   SYM-total@64 then a second round-robin to `c_total`): from the target and BASE = G ∪ D as an
+   unordered set, never from the proof or W (NC-20). `context()` is the one place a policy runs.
 4. **Slots** = BASE ∪ context. Over `k_max`, context rows are cut from the end of the deal and
    counted (D8: BASE ≤ K, the rest cut and counted). `K` is the smallest bucket that holds them.
 5. **Slot order**: a uniform permutation.
@@ -35,7 +36,7 @@ from typing import Any, Collection, Sequence
 
 from scmd.common.rng import derive
 from scmd.data.view import roles as RL
-from scmd.data.view.cutoff import sym_total
+from scmd.data.view.cutoff import sym_deep, sym_total
 from scmd.data.view.distract import DrawPool, length_bucket
 from scmd.data.view.index import draw_injection
 from scmd.data.view.shard2 import HOLE_ID, Shard2
@@ -49,6 +50,9 @@ class AssemblyError(ValueError):
 #: `role_len_refs` (and the share of the slot's symbols that are constant mentions), or
 #: `role_family_len` (and the slot's family: a print or a term view).
 STRATA = ("role_len", "role_len_refs", "role_family_len")
+
+#: The cutoff policies (`cutoff`): cutoff_v1, the target-first ablation, and arm 3's deep variant.
+CUTOFFS = ("sym_total", "p5", "sym_deep")
 
 #: The evaluation controls an assembler may build (`[S43f]`'s report-only `eval.s43f_deps_removed_ratio`).
 #: `deps_removed`: the gold write set is DELETED from BASE and the slot count is kept, each gold slot
@@ -121,6 +125,16 @@ class PlanV5e:
     gold_removed: int = 0
     replacements: int = 0
     gold_kept_out_of_context: int = 0
+    #: `sym_deep` only: context rows kept from its phase 2 (the rest of `n_context` is phase 1's)
+    n_context_deep: int = 0
+
+
+class Dealt(list):
+    """A context as the policy dealt it, with `n_phase1`: how many of its first rows are phase 1's."""
+
+    def __init__(self, rows=(), n_phase1: int | None = None):
+        super().__init__(rows)
+        self.n_phase1 = len(self) if n_phase1 is None else int(n_phase1)
 
 
 def k_bucket(n: int, buckets: Sequence[int]) -> int:
@@ -135,7 +149,8 @@ class V5eAssembler:
                  pool_rows: Sequence[int] | None = None, H: int = 512, k_max: int = 128,
                  buckets: Sequence[int] = (16, 32, 64, 128), c_max: int = 64, draw: str = "F",
                  strict: bool = True, strata: str = "role_len", cutoff: str = "sym_total",
-                 ablation: str | None = None, acknowledged: bool = False, core_shown: bool = False):
+                 ablation: str | None = None, acknowledged: bool = False, c_total: int | None = None,
+                 late_target: bool = True, override: bool = False, core_shown: bool = False):
         import numpy as np
         if ablation is not None:
             if ablation not in ABLATIONS:
@@ -151,9 +166,32 @@ class V5eAssembler:
         self.s, self.arm, self.V, self.self_id = shard, arm, int(vocab_size), int(self_id)
         self.H, self.k_max, self.buckets, self.c_max, self.draw_how = H, k_max, tuple(buckets), c_max, draw
         self.strict = strict
-        if cutoff not in ("sym_total", "p5"):
-            raise AssemblyError(f"cutoff {cutoff!r}: 'sym_total' (cutoff_v1) or 'p5' (target-first, ablation)")
+        if cutoff not in CUTOFFS:
+            raise AssemblyError(f"cutoff {cutoff!r}: 'sym_total' (cutoff_v1), 'p5' (target-first, ablation) "
+                                "or 'sym_deep' (arm 3)")
+        if cutoff == "sym_deep":
+            if c_total is None or int(c_total) < c_max:
+                raise AssemblyError(f"sym_deep needs c_total >= c_max ({c_max}), got {c_total!r}")
+            if not getattr(shard, "has_late", False):
+                raise AssemblyError("sym_deep deals each row's late list, and this shard has none "
+                                    "(deep/; a view built with [universe] late)")
+        elif c_total is not None:
+            raise AssemblyError(f"c_total is sym_deep's; cutoff {cutoff!r} takes c_max alone")
         self.cutoff = cutoff
+        self.c_total = None if c_total is None else int(c_total)
+        self.late_target = bool(late_target)
+        # the policy the view was BUILT and measured with (its manifest's spec) is the one it serves:
+        # another is refused unless the caller says, in words, that it is measuring another
+        vs = ((getattr(shard, "manifest", None) or {}).get("view") or {}).get("spec")
+        if vs is not None and not override:
+            cu = vs.get("cutoff") or {}
+            built = (str(cu.get("policy", "sym_total")), int(cu.get("budget", 64)), cu.get("total"),
+                     bool(cu.get("late_target", True)))
+            here = (cutoff, int(c_max), self.c_total, self.late_target)
+            if built != here:
+                raise AssemblyError(f"the view was built with cutoff {built} (policy, budget, total, "
+                                    f"late_target) and this assembler deals {here}; pass override=True "
+                                    "to measure another policy on it")
         self.core = arm.core_set
         self.core_id = {int(c): self.V + j for j, c in enumerate(arm.core) if c is not None}
         #: [S43h] `core_shown` (`ScmdConfig.core_shown`; `doc/v5e-d7-arms-2026-10-13.md`): `core` keeps
@@ -171,7 +209,9 @@ class V5eAssembler:
         self.overflow_id = self.layout.overflow_id
         if k_max > H:
             raise AssemblyError(f"k_max {k_max} > H {H}: a slot would have no handle")
-        ulen = shard.u_len()
+        # the strata match on each slot's length WITHOUT the deep companions (`Shard2.u_len0`; the
+        # whole slot on any other view), so arm 3's companions move no distractor draw
+        ulen = shard.u_len0()
         if strata not in STRATA:
             raise AssemblyError(f"strata {strata!r}: one of {STRATA}")
         if strata == "role_len":
@@ -225,6 +265,32 @@ class V5eAssembler:
             return []
         return d1
 
+    def late_of(self, i: int):
+        """`late(r)` for example `i`'s load (`cutoff.sym_deep`): the target's from its target stream
+        (`deep/late_ex`), a universe row's from its own view (`deep/late_u`), else nothing."""
+        target = int(self.s.const[i])
+
+        def late(c: int):
+            if c == target:
+                return [int(x) for x in self.s.ex_late(i)]
+            if c in self.s.u_pos:
+                return [int(x) for x in self.s.u_late(c)]
+            return []
+        return late
+
+    @classmethod
+    def from_spec(cls, shard: Shard2, arm: Arm, spec: Any, *, vocab_size: int, self_id: int,
+                  **kw: Any) -> "V5eAssembler":
+        """An assembler configured by a view spec (`spec2.ViewSpec2`): H, k_max, the K buckets, the
+        cutoff (policy, c_max, c_total, late_target) and the draw, each overridable by keyword (a
+        model's H and k_max; a probe's draw and strata). Every constructor site goes through here, so
+        a spec key cannot be honoured at one and dropped at another."""
+        base = dict(H=spec.index_pool, k_max=spec.k_max, buckets=tuple(spec.k_buckets), c_max=spec.c_max,
+                    draw=spec.draw, cutoff=spec.cutoff, c_total=getattr(spec, "c_total", None),
+                    late_target=bool(getattr(spec, "late_target", True)))
+        base.update(kw)
+        return cls(shard, arm, vocab_size=vocab_size, self_id=self_id, **base)
+
     def stratum(self, c: int) -> tuple[int, int]:
         return self._stratum[int(c)]
 
@@ -246,6 +312,26 @@ class V5eAssembler:
             return c in s.u_pos and s.role_of(c) in (RL.INSTANCE, RL.PROJECTION)
         return p5(c_t, base, type_refs=trefs, equations=lambda c: (), excluded=excluded, core=self.hidden,
                   k=self.c_max)
+
+    def context(self, i: int, c_t: int, base: Collection[int], *, seed: int | str = 0,
+                epoch: int = 0) -> list[int]:
+        """Step 3 of a load, the ONE place the cutoff policy runs: the context rows as the policy
+        deals them, before the assembler drops a row with no slot view or cuts past `k_max`. Its
+        inputs are the example (for the target's own lists), the target and BASE as an unordered set,
+        and the load: never the proof or the write-set (NC-20). `plan` calls it, and the audit's
+        NC-20 check calls it again with BASE re-handed as a shuffled set, for every policy. The
+        list carries `n_phase1`, how many of its first rows are phase 1's (all of them but under
+        `sym_deep`)."""
+        base = frozenset(int(x) for x in base)
+        if self.cutoff == "sym_total":
+            return Dealt(sym_total(c_t, base, d1=self.d1_of(i), core=self.hidden, budget=self.c_max,
+                                   seed=derive("v5e/cutoff", seed, epoch, i)))
+        if self.cutoff == "sym_deep":
+            ctx, n1 = sym_deep(c_t, base, d1=self.d1_of(i), late=self.late_of(i), core=self.hidden,
+                               budget=self.c_max, total=self.c_total, seed=derive("v5e/cutoff", seed, epoch, i),
+                               seed2=derive("v5e/cutoff2", seed, epoch, i), target_late=self.late_target)
+            return Dealt(ctx, n1)
+        return Dealt(self._p5(i, c_t, base))
 
     # ---- one load ----------------------------------------------------------------------------
     def plan(self, i: int, *, seed: int | str = 0, epoch: int = 0, draw: str | None = None) -> PlanV5e:
@@ -277,11 +363,9 @@ class V5eAssembler:
             gold_removed = frozenset(gold)
             gold = []
         base = set(gold) | set(dists) | set(repl)
-        if self.cutoff == "sym_total":
-            ctx = sym_total(c_t, base, d1=self.d1_of(i), core=self.hidden, budget=self.c_max,
-                            seed=derive("v5e/cutoff", seed, epoch, i))
-        else:
-            ctx = self._p5(i, c_t, base)
+        ctx = self.context(i, c_t, base, seed=seed, epoch=epoch)
+        n1 = getattr(ctx, "n_phase1", len(ctx))
+        phase1 = set(ctx[:n1]) if self.cutoff == "sym_deep" else None
         n_unshowable = sum(1 for x in ctx if x not in s.u_pos)
         ctx = [x for x in ctx if x in s.u_pos and x != c_t]
         n_ctx_gold = 0
@@ -292,6 +376,7 @@ class V5eAssembler:
         n_cut = max(0, len(ctx) - room)
         if n_cut:
             ctx = ctx[:room]
+        n_deep = 0 if phase1 is None else sum(1 for x in ctx if x not in phase1)
         slots = sorted(gold) + sorted(repl) + sorted(dists) + ctx
         tiers = {x: "gold" for x in gold}
         tiers.update({x: "replacement" for x in repl})
@@ -303,7 +388,7 @@ class V5eAssembler:
                        tiers=tuple(tiers[c] for c in slots), n_gold=len(gold), n_distractors=len(dists),
                        n_context=len(ctx), context_cut=n_cut, context_unshowable=n_unshowable,
                        ablation=self.ablation, gold_removed=removed, replacements=len(repl),
-                       gold_kept_out_of_context=n_ctx_gold)
+                       gold_kept_out_of_context=n_ctx_gold, n_context_deep=n_deep)
 
     def k_of(self, i: int, *, seed: int | str = 0, epoch: int = 0, draw: str | None = None) -> int:
         """The load's K bucket: its plan's, with no stream filled."""
@@ -418,6 +503,8 @@ class V5eAssembler:
         diag["context"] = plan.n_context
         diag["context_cut"] = plan.context_cut
         diag["context_unshowable"] = plan.context_unshowable
+        if self.cutoff == "sym_deep":
+            diag["context_deep"] = plan.n_context_deep
         diag["distractors"] = plan.n_distractors
         diag["gold"] = plan.n_gold
         diag["overflow_consts"] = len(pi.overflow)

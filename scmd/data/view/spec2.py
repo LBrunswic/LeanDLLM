@@ -8,11 +8,21 @@ in one committed file, folded into its `view_id` with the code and the tokenizer
                   proof_eos (refuse a proof at ly - 1: the training side appends an `<eos>`)
     [target]      families: ["print", "term"] (D9's hybrid) or ["term"]
     [term]        strip_mdata, drop_autoparam (named lossy transforms; off keeps identity), budget
-    [cutoff]      policy ("sym_total" | "p5"), budget (c_max)
+    [cutoff]      policy ("sym_total" | "p5" | "sym_deep"), budget (c_max); `sym_deep` only: total
+                  (the context's size after phase 2, >= budget), late_target (deal the target's own
+                  `late` list in phase 2; false is the pre-registered fallback 1)
     [distractors] draw ("F" | "U" | "H_match" | "H_top"), report (draws measured beside the default)
     [companions]  equations (bool), ctors_max, marker ("auto" | "term" | "newline": what separates a
                   slot's companions; `auto` is the term family's `%eqn`/`%ctor` when the tokenizer has a
-                  term entry, else a width-0 layout symbol, which no faithful print and no term holds)
+                  term entry, else a width-0 layout symbol, which no faithful print and no term holds);
+                  arm 3, all off by default: fields (a structure's parent projections, subobject first,
+                  then its fields in declaration order, each behind the width-0 line break), fields_max,
+                  fields_first (before the constructor), owner (a projection carries its structure's
+                  view behind `%proj`), instance_equations (an instance carries its equation lemmas)
+    [universe]    arm 3, all off by default: depth2 (every universe row's D1 rows enter), instances
+                  ("none" | "referenced": the instances and projections the targets' and the universe
+                  rows' own views reference enter, one round), parents (a structure's parent structures
+                  enter), late (write each row's `late` list, `deep/`, which `sym_deep` deals)
     [filters]     statuses, dedup ("alpha" | "none")
     [splits]      seed, file_frac, novel_frac, frozen, frozen_exclude, novel_auc_max
     [cores]       arms
@@ -69,6 +79,39 @@ class ViewSpec2:
     splits: Mapping[str, Any]
     arms: tuple[str, ...]
     raw: Mapping[str, Any] = field(default_factory=dict)
+    # ---- arm 3 (`[S43h]` none_deep); every default is OFF, so an older spec reads as before ----
+    c_total: int | None = None
+    late_target: bool = True
+    fields: bool = False
+    fields_max: int = 16
+    fields_first: bool = True
+    owner: bool = False
+    instance_equations: bool = False
+    depth2: bool = False
+    instances: str = "none"
+    parents: bool = False
+    late: bool = False
+
+    @property
+    def extensions(self) -> dict[str, Any]:
+        """The arm-3 switches that are ON (what the manifest lists as `extensions`); {} for a view
+        built before them, whose manifest then carries no such key."""
+        out: dict[str, Any] = {}
+        if self.fields:
+            out["fields"] = {"fields_max": self.fields_max, "fields_first": self.fields_first}
+        if self.owner:
+            out["owner"] = True
+        if self.instance_equations:
+            out["instance_equations"] = True
+        if self.depth2:
+            out["depth2"] = True
+        if self.instances != "none":
+            out["instances"] = self.instances
+        if self.parents:
+            out["parents"] = True
+        if self.late:
+            out["late"] = True
+        return out
 
     @classmethod
     def load(cls, path: str | Path) -> "ViewSpec2":
@@ -107,10 +150,30 @@ class ViewSpec2:
             raise SpecError(f"[target] families must include 'term' (every statement has a kernel term): {fams}")
         tm = raw.get("term") or {}
         cu = raw.get("cutoff") or {}
-        if str(cu.get("policy", "sym_total")) not in ("sym_total", "p5"):
-            raise SpecError("[cutoff] policy must be 'sym_total' or 'p5'")
+        policy = str(cu.get("policy", "sym_total"))
+        if policy not in ("sym_total", "p5", "sym_deep"):
+            raise SpecError("[cutoff] policy must be 'sym_total', 'p5' or 'sym_deep'")
+        c_max = int(cu.get("budget", 64))
+        c_total = cu.get("total")
+        if policy == "sym_deep":
+            if c_total is None or int(c_total) < c_max:
+                raise SpecError(f"[cutoff] sym_deep needs total >= budget ({c_max}), got {c_total!r}")
+            c_total = int(c_total)
+        elif c_total is not None or "late_target" in cu:
+            raise SpecError("[cutoff] total and late_target are sym_deep's keys")
+        un = raw.get("universe") or {}
+        unknown_u = set(un) - {"depth2", "instances", "parents", "late"}
+        if unknown_u:
+            raise SpecError(f"[universe] unknown keys {sorted(unknown_u)}")
+        inst = str(un.get("instances", "none"))
+        if inst not in ("none", "referenced"):
+            raise SpecError(f"[universe] instances must be 'none' or 'referenced', got {inst!r}")
+        if policy == "sym_deep" and not bool(un.get("late", False)):
+            raise SpecError("[cutoff] sym_deep deals each row's late list: it needs [universe] late = true")
         ds = raw.get("distractors") or {}
         cp = raw.get("companions") or {}
+        if int(cp.get("fields_max", 16)) < 1:
+            raise SpecError("[companions] fields_max must be >= 1")
         marker = str(cp.get("marker", "auto"))
         if marker not in ("auto", "term", "newline"):
             raise SpecError(f"[companions] marker must be 'auto', 'term' or 'newline', got {marker!r}")
@@ -125,13 +188,19 @@ class ViewSpec2:
                    proof_eos=bool(g.get("proof_eos", False)),
                    families=fams, strip_mdata=bool(tm.get("strip_mdata", False)),
                    drop_autoparam=bool(tm.get("drop_autoparam", False)),
-                   term_budget=int(tm.get("budget", 50_000)), cutoff=str(cu.get("policy", "sym_total")),
-                   c_max=int(cu.get("budget", 64)), draw=str(ds.get("draw", "F")),
+                   term_budget=int(tm.get("budget", 50_000)), cutoff=policy,
+                   c_max=c_max, draw=str(ds.get("draw", "F")),
                    report_draws=tuple(ds.get("report", ())), equations=bool(cp.get("equations", True)),
                    ctors_max=int(cp.get("ctors_max", 8)), companion_marker=marker,
                    statuses=tuple(fl.get("statuses", ("ok",))),
                    dedup=dedup, splits=dict(raw.get("splits") or {}),
-                   arms=tuple((raw.get("cores") or {}).get("arms", ("none", "lean_core", "top100"))), raw=raw)
+                   arms=tuple((raw.get("cores") or {}).get("arms", ("none", "lean_core", "top100"))), raw=raw,
+                   c_total=c_total, late_target=bool(cu.get("late_target", True)),
+                   fields=bool(cp.get("fields", False)), fields_max=int(cp.get("fields_max", 16)),
+                   fields_first=bool(cp.get("fields_first", True)), owner=bool(cp.get("owner", False)),
+                   instance_equations=bool(cp.get("instance_equations", False)),
+                   depth2=bool(un.get("depth2", False)), instances=inst,
+                   parents=bool(un.get("parents", False)), late=bool(un.get("late", False)))
 
 
 def _canon(o: Any) -> bytes:

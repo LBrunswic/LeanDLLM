@@ -21,6 +21,14 @@ const id is):
                                        own view first, then each companion (after its marker, handle)
                role.u8 family.u8 ncomp.i32 comp.u8 (bit 0: carries equations, bit 1: constructors)
                d1, trefs               its D1 list and type references
+    deep/      late_ex, late_u          OPTIONAL (a view whose spec sets `[universe] late`, arm 3): per
+                                       example and per universe entry, the `late` list `cutoff.sym_deep`
+                                       deals in its phase 2 — the instances, projections and parent
+                                       structures the row's OWN stream references (an example's from
+                                       its target stream only, NC-20). Ragged over examples / universe.
+               len0.i32                per universe entry, its slot length WITHOUT the companions the
+                                       deep extensions added: the length the distractor strata are
+                                       matched on, so the extensions move no draw
     consts.jsonl                       every constant any hole or slot names: name, decl_uid, module,
                                        package, role (decoding, core lists, audits)
     manifest.json                      format, ids, tokenizer, spec, accounting, every file's sha256
@@ -38,6 +46,8 @@ FORMAT = "scmd-view/2"
 HOLE_ID = -1
 EX_RAGGED = ("target", "target_holes", "proof", "proof_holes", "w", "spans", "d1", "trefs")
 U_RAGGED = ("view", "view_holes", "d1", "trefs", "segs")
+#: the optional arm-3 directory (`deep/`); a shard without it reads as before
+DEEP = "deep"
 
 
 class Ragged:
@@ -92,6 +102,8 @@ class ExampleRec:
     spans: Sequence[int]
     d1: Sequence[int]
     trefs: Sequence[int]
+    #: the `late` list (`deep/late_ex`), None when the view keeps none
+    late: Sequence[int] | None = None
 
 
 @dataclass
@@ -107,6 +119,9 @@ class UniverseRec:
     trefs: Sequence[int]
     #: (start, end, family, constant) per segment of `view`: the own view, then each companion
     segs: Sequence[int] = ()
+    #: the `late` list (`deep/late_u`) and the length without the deep companions (`deep/len0`)
+    late: Sequence[int] | None = None
+    len0: int | None = None
 
 
 @dataclass
@@ -118,10 +133,15 @@ class ShardWriter:
     ex_module: array = field(default_factory=lambda: array("i"))
     ex_family: bytearray = field(default_factory=bytearray)
     ex_alpha: bytearray = field(default_factory=bytearray)
+    #: write `deep/` (the arm-3 `late` lists and `len0`); off, the shard is byte-identical to before
+    deep: bool = False
+    ex_late: Ragged = field(default_factory=Ragged)
 
     def add(self, e: ExampleRec) -> None:
         for k in EX_RAGGED:
             self.ex[k].append(getattr(e, k))
+        if self.deep:
+            self.ex_late.append(e.late or ())
         self.ex_const.append(int(e.const_id))
         self.ex_row.append(int(e.row))
         self.ex_module.append(int(e.module))
@@ -161,12 +181,22 @@ class ShardWriter:
         (du / "family.u8").write_bytes(bytes(u.family for u in us))
         np.asarray([u.ncomp for u in us], dtype=np.int32).tofile(du / "ncomp.i32")
         (du / "comp.u8").write_bytes(bytes(u.comp for u in us))
+        if self.deep:
+            dd = out / DEEP
+            dd.mkdir(parents=True, exist_ok=True)
+            self.ex_late.write(dd, "late_ex")
+            ul = Ragged()
+            for u in us:
+                ul.append(u.late or ())
+            ul.write(dd, "late_u")
+            np.asarray([len(u.view) if u.len0 is None else int(u.len0) for u in us],
+                       dtype=np.int32).tofile(dd / "len0.i32")
         (out / "consts.jsonl").write_text("".join(
             json.dumps({"c": int(c), **dict(v)}, ensure_ascii=False, sort_keys=True) + "\n"
             for c, v in sorted(consts.items())), encoding="utf-8")
         (out / "modules.txt").write_text("".join(m + "\n" for m in modules), encoding="utf-8")
         files = sorted(str(p.relative_to(out)) for p in out.rglob("*")
-                       if p.is_file() and p.name != "manifest.json" and p.parent.name in ("examples", "universe")
+                       if p.is_file() and p.name != "manifest.json" and p.parent.name in ("examples", "universe", DEEP)
                        or p.name in ("consts.jsonl", "modules.txt"))
         manifest = dict(manifest)
         manifest.update({"format": FORMAT, "hole_id": HOLE_ID, "n_examples": len(self),
@@ -205,6 +235,17 @@ class Shard2:
         self.u_pos = {int(c): i for i, c in enumerate(self.u_ids.tolist())}
         self.modules = (self.dir / "modules.txt").read_text(encoding="utf-8").split("\n")[:-1]
         self._consts: dict[int, dict] | None = None
+        dd = self.dir / DEEP
+        #: the arm-3 `late` lists are present (`deep/`); an older shard has none and reads as before
+        self.has_late = (dd / "late_ex.off").is_file()
+        self._late = None
+        self._len0 = None
+        if self.has_late:
+            self._late = {"ex": _read_ragged(dd, "late_ex"), "u": _read_ragged(dd, "late_u")}
+            self._len0 = np.fromfile(dd / "len0.i32", dtype=np.int32)
+            if len(self._late["ex"][1]) != len(self.const) + 1 or len(self._late["u"][1]) != len(self.u_ids) + 1 \
+                    or len(self._len0) != len(self.u_ids):
+                raise ValueError(f"{path}: deep/ arrays do not match the examples and the universe")
 
     def __len__(self) -> int:
         return len(self.const)
@@ -222,6 +263,26 @@ class Shard2:
         """Every universe entry's slot length, in universe order."""
         import numpy as np
         return np.diff(self._u["view"][1])
+
+    def u_len0(self):
+        """Every universe entry's slot length WITHOUT the deep companions (`deep/len0`): what the
+        distractor strata match on. An older shard has no deep companions, so it is `u_len()`."""
+        return self.u_len() if self._len0 is None else self._len0
+
+    def ex_late(self, i: int):
+        """Example `i`'s `late` list (from its target stream), empty for a shard without one."""
+        if self._late is None:
+            return ()
+        flat, off = self._late["ex"]
+        return flat[off[i]:off[i + 1]]
+
+    def u_late(self, c: int):
+        """Universe constant `c`'s `late` list, empty for a shard without one."""
+        if self._late is None:
+            return ()
+        flat, off = self._late["u"]
+        j = self.u_pos[int(c)]
+        return flat[off[j]:off[j + 1]]
 
     def role_of(self, c: int) -> int:
         return int(self.u_role[self.u_pos[int(c)]])
