@@ -28,7 +28,7 @@ p.part.status > span:last-child{color:#d2a8ff;font-weight:600}
 nav.toc{columns:3;font-size:13px;margin:8px 0 0} nav.toc a{color:#9ecbff;text-decoration:none}
 .gantt-wrap{margin:6px -10px 4px}
 </style></head><body><div id="deck"><section id="v5e-post-mortem--s43f-the-first-v5e-pilot--2026-10-12" class="level1">
-<h1>v5e post-mortem — <code>[S43f]</code>, the first v5e pilot · 2026-10-12</h1><nav class="toc"><div><a href="#0--bottom-line">0 · Bottom line</a></div><div><a href="#1--what-s43f-was-for">1 · What [S43f] was for</a></div><div><a href="#2--the-decision-record">2 · The decision record</a></div><div><a href="#3--why-the-model-scores-what-it-scores">3 · Why the model scores what it scores</a></div><div><a href="#4--why-the-core-arms-lose">4 · Why the core arms lose</a></div><div><a href="#4b--the-sampler-re-read--l1seq160-first-200-targets-added-1730z">4b · The sampler re-read — l1seq160, first 200 targets (added 17:30Z)</a></div><div><a href="#5--what-v5e-can-and-cannot-claim">5 · What v5e can and cannot claim</a></div><div><a href="#6--operations-what-it-cost">6 · Operations: what it cost</a></div><div><a href="#7--lessons-already-on-record-repeated">7 · Lessons already on record, repeated</a></div><div><a href="#8--what-went-right">8 · What went right</a></div><div><a href="#9--corrections-to-existing-records">9 · Corrections to existing records</a></div><div><a href="#10--proposed-actions-cheapest-first">10 · Proposed actions, cheapest first</a></div><div><a href="#11--what-is-not-claimed">11 · What is not claimed</a></div><div><a href="#provenance">Provenance</a></div></nav>
+<h1>v5e post-mortem — <code>[S43f]</code>, the first v5e pilot · 2026-10-12</h1><nav class="toc"><div><a href="#0--bottom-line">0 · Bottom line</a></div><div><a href="#1--what-s43f-was-for">1 · What [S43f] was for</a></div><div><a href="#2--the-decision-record">2 · The decision record</a></div><div><a href="#3--why-the-model-scores-what-it-scores">3 · Why the model scores what it scores</a></div><div><a href="#4--why-the-core-arms-lose">4 · Why the core arms lose</a></div><div><a href="#4b--the-sampler-re-read--l1seq160-first-200-targets-added-1730z">4b · The sampler re-read — l1seq160, first 200 targets (added 17:30Z)</a></div><div><a href="#5--what-v5e-can-and-cannot-claim">5 · What v5e can and cannot claim</a></div><div><a href="#6--operations-what-it-cost">6 · Operations: what it cost</a></div><div><a href="#7--lessons-already-on-record-repeated">7 · Lessons already on record, repeated</a></div><div><a href="#8--what-went-right">8 · What went right</a></div><div><a href="#9--corrections-to-existing-records">9 · Corrections to existing records</a></div><div><a href="#9b--what-moved-after-this-report-2026-10-13">9b · What moved after this report (2026-10-13)</a></div><div><a href="#10--proposed-actions-cheapest-first">10 · Proposed actions, cheapest first</a></div><div><a href="#11--what-is-not-claimed">11 · What is not claimed</a></div><div><a href="#provenance">Provenance</a></div></nav>
 <blockquote>
 <p><em>Analysis report. Nothing here moves a <code>config/gates.toml</code> threshold, edits an <code>[m]</code> figure, emits a stage report or rewrites a campaign artifact. Every figure names the artifact it was reduced from. All new artifacts are under <code>/data/scmd/data/s43f_v1/postmortem/</code> on node1, and the scripts that produced them are committed beside this file in <code>tools/measure/v5e_postmortem/</code>. Times are UTC.</em></p>
 </blockquote>
@@ -1169,6 +1169,31 @@ nav.toc{columns:3;font-size:13px;margin:8px 0 0} nav.toc a{color:#9ecbff;text-de
 </tbody>
 </table>
 <hr />
+</section>
+<section id="9b--what-moved-after-this-report-2026-10-13" class="level2">
+<h2>9b · What moved after this report (2026-10-13)</h2>
+<ul>
+<li><strong>Action 1 is DONE.</strong> The maintainer approved it manually, 03:15Z, and the orchestrator carried it out.
+<ul>
+<li><code>/data/scmd/data/s43f_v1/score/</code> now holds the rescore (<code>postmortem/score-rescored/</code>, byte-identical by <code>cmp</code>), so D7 reads "qualifying arms []" with every validity row passing.</li>
+<li>The original is kept as <code>score.unread-orig-2026-10-11/</code>, with provenance in <code>score.REPLACED-2026-10-13.txt</code>. <code>score-headline/</code> is untouched.</li>
+</ul></li>
+<li><strong>R9 and per-arm qualification rows are now emitted</strong> by <code>v5e-score</code> (<code>090e94f</code> on <code>v5e/core-shown</code>). <code>--population</code>/<code>--r9</code> are not yet REQUIRED flags: the rest of action 1's code half is still owed.</li>
+<li><strong>CF-18: a caveat on every resumed [S43f] run.</strong>
+<ul>
+<li>Fact: <code>MdlmObjective</code>'s private mask generator was never checkpointed, so a resumed flat run re-drew its masks from the seed. The orchestrator's code-tree smoke measured it: step-6 loss 3.113 resumed against 3.049 uninterrupted.</li>
+<li>Resumed runs: none s2 and top100 s1 (third, at step 2,523); top100 s2 and lean_core s2 (after the queue timeouts); top100 s1 again at step 234,639.</li>
+<li>Reading — reasoning, not a measurement: a replayed mask stream paired with new examples is still an independent draw of the same distribution, and both core arms trail at BOTH seeds, including seed 1, where the comparator never resumed. So it is not expected to move D7.</li>
+<li>The fix is <code>bd0f6dd</code>. [S43h] makes its presence a validity condition.</li>
+</ul></li>
+<li><strong>[S43h] is signed for arms 1–2 and arm 1 is training.</strong>
+<ul>
+<li><code>config/gates.toml</code> on <code>v5e/core-shown</code> (<code>ae7ffc8</code>) carries the block: <code>lean_core_shown</code> and <code>init_shown</code>, the named core SHOWN like every other constant (<code>doc/v5e-d7-arms-2026-10-13.md</code>), against these <code>none</code> runs, reused.</li>
+<li>It replaces X-062.</li>
+<li><code>lean_core_shown</code> has trained on third since 03:05Z; <code>init_shown</code> follows on top.</li>
+<li>Arm 3 (<code>none_deep</code>, a rebuilt view) awaits its view freeze and its own signature.</li>
+</ul></li>
+</ul>
 </section>
 <section id="10--proposed-actions-cheapest-first" class="level2">
 <h2>10 · Proposed actions, cheapest first</h2>
