@@ -34,8 +34,44 @@ def _utc(s: str) -> float:
     return dt.datetime.fromisoformat(s.replace("Z", "+00:00")).timestamp()
 
 
+def _tree_pss_kb(root: int) -> int:
+    """Summed Pss (kB) of `root` and every descendant (`smaps_rollup`): shared pages counted once,
+    in proportion. This is the figure to place a job by. Summed VmRSS over-counts a compiled run's
+    ~33 inductor workers, which share their libraries: on 2026-10-13 the tree smoke read 19.22 GB
+    summed RSS against 5.23 GB PSS and 5.92 GB cgroup memory (tt-diag-smoke)."""
+    total = 0
+    for pid in _tree_pids(root):
+        try:
+            for line in Path(f"/proc/{pid}/smaps_rollup").read_text().splitlines():
+                if line.startswith("Pss:"):
+                    total += int(line.split()[1])
+                    break
+        except OSError:
+            pass
+    return total
+
+
+def _tree_pids(root: int) -> list[int]:
+    kids: dict[int, list[int]] = {}
+    for p in Path("/proc").iterdir():
+        if not p.name.isdigit():
+            continue
+        try:
+            ppid = int((p / "stat").read_text().rsplit(")", 1)[1].split()[1])
+        except (OSError, IndexError, ValueError):
+            continue
+        kids.setdefault(ppid, []).append(int(p.name))
+    out, todo = [], [root]
+    while todo:
+        pid = todo.pop()
+        out.append(pid)
+        todo.extend(kids.get(pid, []))
+    return out
+
+
 def _tree_rss_kb(root: int) -> int:
-    """Summed VmRSS (kB) of `root` and every descendant, from /proc."""
+    """Summed VmRSS (kB) of `root` and every descendant, from /proc. Over-counts shared pages; kept
+    for continuity with the first logs, read `peak_pss_gb` instead."""
     kids: dict[int, list[int]] = {}
     for p in Path("/proc").iterdir():
         if not p.name.isdigit():
@@ -88,7 +124,7 @@ def main(argv: list[str] | None = None) -> int:
 
 
 def _guard(child: subprocess.Popen, a: argparse.Namespace, deadline: float, stop: Path) -> int:
-    peak, why = 0, ""
+    peak, peak_pss, why = 0, 0, ""
     while True:
         try:
             rc = child.wait(timeout=a.poll_s)
@@ -96,14 +132,18 @@ def _guard(child: subprocess.Popen, a: argparse.Namespace, deadline: float, stop
         except subprocess.TimeoutExpired:
             pass
         peak = max(peak, _tree_rss_kb(child.pid))
+        peak_pss = max(peak_pss, _tree_pss_kb(child.pid))
         if a.rss_log:
             # A log that cannot be written must never take the guard down with it: an exception here
             # would end this process and leave the child running unguarded past the deadline (the
             # 2026-10-13 ws-rtx4090 queue pointed at a directory that host does not have).
             try:
                 Path(a.rss_log).parent.mkdir(parents=True, exist_ok=True)
-                Path(a.rss_log).write_text(json.dumps({"peak_rss_gb": round(peak / 1048576, 3),
-                                                       "pid": child.pid, "at": time.time()}))
+                Path(a.rss_log).write_text(json.dumps({
+                    "peak_pss_gb": round(peak_pss / 1048576, 3),
+                    "peak_rss_gb": round(peak / 1048576, 3),
+                    "note": "read peak_pss_gb; summed RSS over-counts shared pages",
+                    "pid": child.pid, "at": time.time()}))
             except OSError as exc:
                 print(f"run_until: rss log not written ({exc}); the guard keeps running", flush=True)
         why = "deadline" if time.time() >= deadline else ("stop_file" if stop.exists() else "")
@@ -117,8 +157,8 @@ def _guard(child: subprocess.Popen, a: argparse.Namespace, deadline: float, stop
                 child.wait()
             rc = EX_STOPPED
             break
-    print(f"run_until: exit {rc} ({why or 'natural end'}); peak host RSS "
-          f"{peak / 1048576:.2f} GB", flush=True)
+    print(f"run_until: exit {rc} ({why or 'natural end'}); peak host PSS "
+          f"{peak_pss / 1048576:.2f} GB (summed RSS {peak / 1048576:.2f} GB)", flush=True)
     return rc
 
 

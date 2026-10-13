@@ -25,7 +25,9 @@ def test_a_stop_file_stops_a_running_child_with_75(tmp_path):
     rc = ru.main(["--deadline", "2099-01-01T00:00:00Z", "--stop-file", str(stop), "--poll-s", "0.2",
                   "--grace-s", "2", "--rss-log", str(tmp_path / "rss.json"), "--", "sleep", "60"])
     assert rc == ru.EX_STOPPED and time.time() - t0 < 10
-    assert (tmp_path / "rss.json").is_file()
+    import json as _j
+    doc = _j.loads((tmp_path / "rss.json").read_text())
+    assert doc["peak_pss_gb"] <= doc["peak_rss_gb"] + 1e-9
 
 
 def test_nothing_starts_after_the_deadline(tmp_path):
