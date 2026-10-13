@@ -39,8 +39,8 @@ itself. **Outlined** = proposed — needs an OK before it launches. **Grey** = u
 | 1 | **X-067's launch** (A1 APPROVED 18:49Z, recorded `51df1bd`; the relaunch was blocked by the permission check). For reference, A1: Implementation only: `compile_model` now also compiles `decode_tree` (`a0cda85`), and eager flex training is refused on CUDA. The 15:05Z OOM was eager FlexAttention materialising full scores. Fixed smoke: **10.01 GB, 689 ms/step**. The config hash, objective, legality tables, estimator, rules, samplers, population and flat models are unchanged (`tests/fixtures/tree_train_prereg.json` `amendments[0]`; write-up `doc/tree-train/a1-oom-2026-10-13.md`). The host-RSS alarm was a summing artifact: 19.22 GB summed VmRSS vs **5.23 GB PSS** (`e4fad85`), so no sidecar change is in A1 | node1, from your OK → Thu 14:30Z (~42 h if OK'd by 20:00Z) | ~1–2 h of A1's window per hour of delay | Your signature covers the code at `e10a0c1`. A code change under a signed run is yours to admit. |
 | 2 | **What fills top GPU1 and third GPU0 from Thu–Fri** | 2 × 5080 | — | Nothing designed targets a 16 GB card after [S43h]. |
 | 3 | **Third GPU0's heat** (86–91 °C; the owner's daemon caps it 12:00–01:00Z) | — | slower s1 | The box owner's. |
-| 4 | **Tree-train's open design rulings**: X-074 eos/pad, X-075 6+5, K = 500, timeout scoring | — | — | Design. |
-| 5 | **The register split**: X-065…X-078 on `exp/tree-train`, X-079 on main | — | — | A merge. |
+| 4 | **Tree-train's four flat pre-flights** (4+7, 3+4, 6+5, AR; ~5–8 min each). Blocked: no host admits their tiers, and `configs/ar40m-v5e.toml` is still being built. Your rulings at ~19:05Z settled the design (K = 500 ratified; timeout counts as rejected, A2; natural AR for X-074; 6+5 runs now) | node1, ~30 min, once admitted | — | The tree-train session adds the admission. |
+| 5 | **The register split**: X-065…X-078 on `exp/tree-train`, X-079 on main. The tree-train session will merge it into main if you say so | — | — | A merge into main. |
 
 **Recommendation:** launch X-067 after the epoch-16 reads (~20:30Z). Then node1 gets ~1.75 days of it before the s1 draws need it.
 
