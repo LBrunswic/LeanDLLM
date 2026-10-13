@@ -83,3 +83,20 @@ batches (8 rows each) per arm. Old code (`~/LeanDLLM-v5e-train`, code_sha 7b301a
 - **Not yet run for 4c**: the full `unit` tier (only the 11 touched test files, 176 passed) and the
   build half of the inert proof (old spec, `--limit 20000`, old vs new code). Both are heavy and
   node1 was frozen for memory from ~04:00Z; see "Resource log".
+
+## 4f · the run config `configs/pilot40m-v5e-nonedeep.toml`
+
+Includes `pilot40m-v5e-none.toml` and sets `run.tier = "pilot40m-v5e-nonedeep"`, `data.shard =
+"corpus_v5e_ml_view_deep"`, `data.view_id`, `data.n_examples = 161461`; model tier `pilot_v5e`
+(arm `none`). `tests/unit/test_v5e_nonedeep_config.py` pins that the resolved config differs from
+`none`'s in `run.tier` and `data.shard / view_id / n_examples` alone, for seeds 1 and 2;
+`test_v5e_foundation_arm.py` still pins the six [S43f] run hashes. The shard link
+`/data/scmd/shards/corpus_v5e_ml_view_deep -> /data/scmd/scratch/v5e/view/v5e-ml-b5-cst2k-deep1`
+exists on node1 (the host's shard root, as `corpus_v5e_ml_view` resolves there); other hosts need
+the view copied and the same link. No host admits the tier (placement is the orchestrator's).
+
+`data.view_id = b47d6f497cc61bbb586427499aac64dada92dec4e6d01e0b6ba1fc01511e7dfd` is DERIVED, not yet
+read off a finished manifest: `view_id2(spec, tokenizer_id e0e67e4c…, code_sha c272af52…)` — the
+code sha of the tree at 62bc555, which the build recorded at its start. The same computation
+reproduces 545a1e67… from the encode spec and code sha 7b301aae…. The run re-derives it from the
+manifest at launch and refuses a mismatch.

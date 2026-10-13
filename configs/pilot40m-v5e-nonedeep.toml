@@ -1,0 +1,24 @@
+# pilot-40M on corpus v5e, [S43h] arm 3 `none_deep`: the `none` arm (no named core, model tier
+# `pilot_v5e` unchanged) on the DEEP view `v5e-ml-b5-cst2k-deep1` (plan cozy-humming-stardust §B):
+# the same rows, splits and test1000 population as the training view 545a1e67, each slot showing
+# more (a structure's fields and parent projections, a projection's owner, an instance's equations)
+# and a context that reaches deeper (SYM-deep: SYM-total@64, then late + depth-2 rows to 96). Data
+# only; no model change. The comparator is [S43f]'s `none` pair, reused, so this file differs from
+# `pilot40m-v5e-none.toml` in run.tier and data.shard / view_id / n_examples ALONE
+# (tests/unit/test_v5e_nonedeep_config.py pins that). Build record: doc/v5e-deep-view-2026-10-13.md.
+#
+# `data.shard` resolves under the host's shard root: on node1 `/data/scmd/shards/corpus_v5e_ml_view_deep`
+# -> /data/scmd/scratch/v5e/view/v5e-ml-b5-cst2k-deep1. A host runs it only if its `gpu.tiers_allowed`
+# names `pilot40m-v5e-nonedeep`; placement is the orchestrator's, so no host admits it in this commit.
+
+include = "pilot40m-v5e-none.toml"
+
+[run]
+tier = "pilot40m-v5e-nonedeep"
+
+[data]
+shard = "corpus_v5e_ml_view_deep"
+view_id = "b47d6f497cc61bbb586427499aac64dada92dec4e6d01e0b6ba1fc01511e7dfd"
+# the deep view's rows train-side in both splits; it shares 545a1e67's examples and splits, so the
+# count is the same and the run still re-derives it
+n_examples = 161461
