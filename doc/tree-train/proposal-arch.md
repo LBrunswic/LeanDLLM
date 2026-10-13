@@ -105,6 +105,21 @@ column is ≈ n_dec/9.
 | 6+5 | 43,290,113 | 506.1 (1.87×) | 0.862 | 3.79–3.94 | 4.13–4.99 | 0.56 |
 | 3+4 (iso-compute) | 29,649,409 | 274.2 (1.01×) | 0.795 | 2.05–2.14 | 2.24–2.70 | 0.44 |
 
+**Measured 2026-10-13 [m]** (node1's 4090, `plan/queue/2026-10-13-node1-flat-preflights.toml` at `bc173f3`,
+400 optimizer steps each at the shipped micro 8 × accum 8, compiled; ms/step is the median of steps
+201–400, days are that × 252,300 steps, so a projection [d] from a short run, not a full-run figure):
+
+| rung | peak VRAM | ms/step (p90) | days, 4090 [d] | host PSS |
+|---|---:|---:|---:|---:|
+| 4+7 | 11.52 GB | 772.5 (926.5) | 2.26 | 4.38 GB |
+| 6+5 | 14.04 GB | 892.4 (1,147.4) | 2.61 | 3.87 GB |
+| 3+4 | 8.30 GB | 633.1 (770.4) | 1.85 | 3.86 GB |
+| X-074 flat AR (2+9, causal, natural) | 9.00 GB | 693.3 (856.0) | 2.02 | 4.25 GB |
+
+Every rung fits the 24 GB card at micro 8, so no micro/accum re-cut is needed. The linear-in-GFLOP column
+above overstates the encoder-heavy rungs by 25–34%: 6+5 costs 1.29× the 2+9's measured 694 ms, not 1.87×.
+That is the fixed-overhead caveat the scaling note states, and it makes 6+5 ~2.6 days, not ~3.9.
+
 **Corrections to the shared context [d]:**
 
 - **4+7 and 6+5 are not iso-parameter.** They have 4.4% and 8.8% fewer parameters than 2+9. The
