@@ -21,7 +21,7 @@ itself. **Outlined** = proposed — needs an OK before it launches. **Grey** = u
 - **5 of 6 cards are working** (ws-rtx5080-bottom is retired, your call of 2026-09-21).
   - **[S43h] arms 1–2** run on all four 5080s: `lean_core_shown` on third, `init_shown` on top.
   - **X-066 (tree-train's flat control)** runs on ws-rtx4090 since 15:05Z.
-- **node1's GPU is idle until ~19:30Z, then takes the `init_shown` epoch-16 reads** (~19:30–20:30Z).
+- **node1 runs tree-train's flat pre-flights (from 19:21Z, ~45 min), then the `init_shown` epoch-16 reads.**
   They moved back from ws-rtx4090, off X-066's card (reader v3, pid 2825370).
 - **X-067 is approved (A1, 18:49Z) but not launched.** The permission check blocked the relaunch. It
   waits on you, and every hour of waiting comes off its window before the Thu 14:30Z cut.
@@ -39,7 +39,6 @@ itself. **Outlined** = proposed — needs an OK before it launches. **Grey** = u
 | 1 | **X-067's launch** (A1 APPROVED 18:49Z, recorded `51df1bd`; the relaunch was blocked by the permission check). For reference, A1: Implementation only: `compile_model` now also compiles `decode_tree` (`a0cda85`), and eager flex training is refused on CUDA. The 15:05Z OOM was eager FlexAttention materialising full scores. Fixed smoke: **10.01 GB, 689 ms/step**. The config hash, objective, legality tables, estimator, rules, samplers, population and flat models are unchanged (`tests/fixtures/tree_train_prereg.json` `amendments[0]`; write-up `doc/tree-train/a1-oom-2026-10-13.md`). The host-RSS alarm was a summing artifact: 19.22 GB summed VmRSS vs **5.23 GB PSS** (`e4fad85`), so no sidecar change is in A1 | node1, from your OK → Thu 14:30Z (~42 h if OK'd by 20:00Z) | ~1–2 h of A1's window per hour of delay | Your signature covers the code at `e10a0c1`. A code change under a signed run is yours to admit. |
 | 2 | **What fills top GPU1 and third GPU0 from Thu–Fri** | 2 × 5080 | — | Nothing designed targets a 16 GB card after [S43h]. |
 | 3 | **Third GPU0's heat** (86–91 °C; the owner's daemon caps it 12:00–01:00Z) | — | slower s1 | The box owner's. |
-| 4 | **Tree-train's four flat pre-flights** (4+7, 3+4, 6+5, AR; ~5–8 min each). Blocked: no host admits their tiers, and `configs/ar40m-v5e.toml` is still being built. Your rulings at ~19:05Z settled the design (K = 500 ratified; timeout counts as rejected, A2; natural AR for X-074; 6+5 runs now) | node1, ~30 min, once admitted | — | The tree-train session adds the admission. |
 | 6 | **[S43h] arm 3's timeout margin.** Its queues set `timeout_s = 432000` (5 d) against a 3.9–4.2 d estimate projected from node1's 4090: about 1.2×, X-043's exact case. If a 5080 runs slow, the supervisor kills the run and the card stays dark until someone resumes it (`--resume` keeps the epochs). Raising the timeout changes no rule, but the queue sits in the signed arm-3 checkouts | third GPU1 / top GPU0, Sun–Mon | a dark card for hours if it fires | A change to a signed launch. |
 | 5 | **The register split**: X-065…X-078 on `exp/tree-train`, X-079 on main. The tree-train session will merge it into main if you say so | — | — | A merge into main. |
 
@@ -61,6 +60,7 @@ itself. **Outlined** = proposed — needs an OK before it launches. **Grey** = u
 - **19:00Z, on your word:** A1 approved and recorded (`51df1bd`, origin/exp/tree-train); the relaunch was
   blocked by the permission check. `pm/v5e-postmortem-followup` (`198622a`, docs and tools) merged: `main` = `5779c07`.
   The `init_shown` epoch-16 reads moved to node1 (v3 armed 19:03Z; v2 stopped by its STOP file, kept as `.v2.sh`).
+- **node1 runs tree-train's four flat pre-flights since 19:21Z** (4+7, 3+4, 6+5, natural AR; 400 steps each), from a new checkout `~/LeanDLLM-tt-preflight` at `bc173f3`, where node1 admits their tiers. They give peak VRAM and ms/step before any of these arms gets a multi-day slot. The `init_shown` epoch-16 reads queue behind them on the card.
 - **Tree-train specification now belongs to the "Tree-based training" session**, briefed 19:00Z.
 - **Your post-mortem rulings (~19:00Z), relayed by its session — off the open list:**
   - (6) `l1seq` is the default sampler for every v5e campaign pre-registered from now on, not v6. [S43h] stays as signed: headline on the original sampler, `l1seq` beside it.
