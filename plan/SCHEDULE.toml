@@ -18,10 +18,10 @@
 # Times are UTC ISO-8601. `basis` is mandatory: measured / sibling / design estimate / derived.
 
 [meta]
-generated_at = "2026-10-13T15:30:00Z"
+generated_at = "2026-10-13T18:50:00Z"
 horizon_start = "2026-10-13T06:00:00Z"
 horizon_end   = "2026-10-20T06:00:00Z"
-now           = "2026-10-13T15:30:00Z"
+now           = "2026-10-13T18:50:00Z"
 
 [[campaign]]
 key = "l1seq160"
@@ -40,7 +40,7 @@ question = "The code-tree session's workload (doc/tree-train/workload-2026-10-12
 [[lane]]
 id = "node1:0"
 label = "node1 · RTX 4090"
-note = "X-067 A1 OOMed 15:05Z (19.9 GB at micro 8); code-tree diagnosis bite (<=90 min) pending; CPU 0-15 scmd-lead v6a"
+note = "DARK since ~17:55Z: X-067 waits on the maintainer's OK of amendment A1 (fix a0cda85, smoke 10.01 GB); CPU 0-15 scmd-lead v6a"
 [[lane]]
 id = "ws-rtx4090:0"
 label = "ws-rtx4090 · RTX 4090"
@@ -182,21 +182,21 @@ basis = "measured: run record exception event"
 [[block]]
 lane = "node1:0"
 campaign = "treetrain"
-job = "code-tree diagnosis bite (tt-diag-*)"
+job = "code-tree diagnosis bite (done)"
 exp = "X-067"
-what = "memory profiler at micro 8, then the fixed build's 400-step smoke; <=90 min; granted 15:20Z"
-state = "committed"
+what = "cause: eager FlexAttention in decode_tree; fix a0cda85 compiles it; fixed smoke 10.01 GB / 689 ms per step; amendment A1 recorded PROPOSED at 04e47c9"
+state = "running"
 start = "2026-10-13T17:00:00Z"
-end   = "2026-10-13T18:30:00Z"
-basis = "the session's estimate: CPU fixes first, GPU start in 1-2 h"
+end   = "2026-10-13T17:55:00Z"
+basis = "measured: commits a0cda85 / 04e47c9 (17:53Z); GPU found idle at 18:44Z"
 [[block]]
 lane = "node1:0"
 campaign = "treetrain"
 job = "X-067 tree pilot s1 (after the fix)"
 exp = "X-067"
-what = "relaunch needs the maintainer's OK of an implementation amendment (compile decode_tree, mmap the sidecar; config unchanged); stops at Thu 14:30Z"
+what = "relaunch at a0cda85 needs the maintainer's OK of amendment A1 (compile decode_tree only; config hash unchanged); stops at Thu 14:30Z; every hour of waiting comes off this window"
 state = "proposed"
-start = "2026-10-13T19:00:00Z"
+start = "2026-10-13T20:00:00Z"
 end   = "2026-10-15T14:30:00Z"
 basis = "window; length is the design's 50-53 h [est], so it will be cut and resume after the draws"
 [[block]]
@@ -247,6 +247,11 @@ lane = "node1:0"
 start = "2026-10-13T15:06:00Z"
 end   = "2026-10-13T17:00:00Z"
 why = "X-067's A1 OOMed; the code-tree session diagnoses on CPU first"
+[[gap]]
+lane = "node1:0"
+start = "2026-10-13T17:55:00Z"
+end   = "2026-10-13T20:00:00Z"
+why = "X-067's fix is in; A1 (implementation-only amendment) awaits the maintainer's OK"
 [[gap]]
 lane = "node1:0"
 start = "2026-10-15T14:30:00Z"
