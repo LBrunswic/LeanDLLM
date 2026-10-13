@@ -41,7 +41,6 @@ itself. **Outlined** = proposed — needs an OK before it launches. **Grey** = u
 | 3 | **Third GPU0's heat** (86–91 °C; the owner's daemon caps it 12:00–01:00Z) | — | slower s1 | The box owner's. |
 | 4 | **Tree-train's four flat pre-flights** (4+7, 3+4, 6+5, AR; ~5–8 min each). Blocked: no host admits their tiers, and `configs/ar40m-v5e.toml` is still being built. Your rulings at ~19:05Z settled the design (K = 500 ratified; timeout counts as rejected, A2; natural AR for X-074; 6+5 runs now) | node1, ~30 min, once admitted | — | The tree-train session adds the admission. |
 | 6 | **[S43h] arm 3's timeout margin.** Its queues set `timeout_s = 432000` (5 d) against a 3.9–4.2 d estimate projected from node1's 4090: about 1.2×, X-043's exact case. If a 5080 runs slow, the supervisor kills the run and the card stays dark until someone resumes it (`--resume` keeps the epochs). Raising the timeout changes no rule, but the queue sits in the signed arm-3 checkouts | third GPU1 / top GPU0, Sun–Mon | a dark card for hours if it fires | A change to a signed launch. |
-| 7 | **Where `pm/v5e-postmortem-actions` (`0763a70`) lands.** It adds the `v5e-score` refusal and `v5e-draw`'s full-shape pre-flight. It is based on `v5e/s43h-arm3`, so merging it into `main` would bring 212 commits and 1,618 files, `gates.toml` and reports included, with conflicts; not merged. [S43h]'s draw hosts need it in their checkouts before Thursday's epoch-100 draws | node1 + ws-rtx4090 draws, Thu | — | A v5e-lineage integration. |
 | 5 | **The register split**: X-065…X-078 on `exp/tree-train`, X-079 on main. The tree-train session will merge it into main if you say so | — | — | A merge into main. |
 
 **Recommendation:** launch X-067 after the epoch-16 reads (~20:30Z). Then node1 gets ~1.75 days of it before the s1 draws need it.
@@ -68,6 +67,7 @@ itself. **Outlined** = proposed — needs an OK before it launches. **Grey** = u
   - (1) `v5e-score` refuses without `--population` and `--r9` (branch `pm/v5e-postmortem-actions`, not merged yet). [S43h]'s R9 file is `/data/scmd/data/s43h_v1/r9/r9_at_construction.json`; the epoch-100 scoring this role writes will pass it.
   - (2) The [S43f] report's Corrections section is merged (`b42e920`).
   - (5) Checked, and the claim holds: every v5e run starts from the `init_seed = 0` draw. No code change.
+  - The post-mortem actions (`0763a70`: the `v5e-score` refusal, `v5e-draw`'s full-shape pre-flight) went onto the v5e lineage, not `main`. `v5e/s43h-arm3` fast-forwarded to `0763a70`; `orch/s43h-arm3-placement` merged it as `ce412a8`, six eval/draw files and 28 unit tests passing. Pushed to origin only; no checkout moved. Thursday's draw checkouts must be at `ce412a8` or later.
   - (4) The X-043 duration guard is merged (`pm/x043-queue-duration`, `ce84319`; 66 queue/supervisor tests pass). Queue schema 2 is required for plan/queue files dated 2026-10-16 or later.
 
 ---
