@@ -66,10 +66,10 @@ as the binding constraint and which **no experiment on this list touches**.
 | X-049…X-053 | noise curriculum *(unmerged)* | objective | **running** (screen) | — |
 | X-012, X-013, X-048 | P17 Phase 2 optimiser arms, Phase 3 | optimiser | designed, blocked | one admitted arm rests on a voided quantity |
 | X-033…X-035 | weight negation | regularisation | designed (X-035 deferred by you) | — |
-| [S43f] / X-063 | the first v5e pilot | named core | **measured** — D7 = none | replace `score/`? |
+| [S43f] / X-063 | the first v5e pilot | named core | **measured** — D7 = none | — |
 | X-064 | tree-structured proofs | sampler / representation | M0–M5 **measured**; `l1seq160` **running** | tree vs sampler is yours |
 | X-062 | v5e foundation arm | named core | **superseded** by [S43h] | — |
-| [S43h] | show the core / deepen the view | named core, view | **drafted**, unsigned | sign; place arm 3 |
+| [S43h] | show the core / deepen the view | named core, view | arms 1–2 **running** | arm 3 amendment |
 | X-040…X-047 | proposals and infrastructure | — | proposed / superseded | see the last slide |
 
 ---
@@ -420,7 +420,7 @@ The committed `score/` reads "UNREAD" because of a scorer-invocation defect (no 
 `--r9`); a scratch rescore moves no number.
 **What it adds.** The verifier and floor controls (gold accepted 997/1,000, floor 119/1,000), and
 the motivation for X-064: about two thirds of complement draws fail on syntax.
-**Status.** MEASURED; written up in the v5e post-mortem. Replacing `score/` was approved 2026-10-12 and has not been executed yet.
+**Status.** MEASURED; written up in the v5e post-mortem. `score/` was replaced by the validity-complete rescore on 2026-10-13 (the original is kept).
 
 ---
 
@@ -459,7 +459,7 @@ supervisors on third were stopped on 2026-10-13.
 
 ---
 
-## [S43h] · The [S43f] follow-up — show the core, or deepen the view *(draft, unsigned)*
+## [S43h] · The [S43f] follow-up — show the core, or deepen the view *(arms 1–2 running)*
 
 **Question.** Three questions, each against [S43f]'s reused `none`:
 (1) Does a static core help once its constants are **shown** like every other constant
@@ -472,9 +472,7 @@ slots, order and K (pinned on 1,000 targets).
 the sequential sampler is report-only. Launch code must carry `bd0f6dd` (CF-18).
 **Result.** None. Not run.
 **What it adds.** The direct test of the post-mortem's mechanism: named but never shown.
-**Status.** Draft `doc/v5e-S43h-draft-2026-10-13.md` (post-mortem session, `v5e/core-shown`).
-Arms 1–2 have code, tests and an inert proof. Arm 3's view, the smoke, the unit suite and the
-signature are pending.
+**Status.** **Arms 1–2 SIGNED** (`ae7ffc8`). `lean_core_shown` has trained on third since 2026-10-13 03:05Z, and `init_shown` starts on top when `l1seq160` ends. Arm 3 is unsigned and pending its view.
 
 ---
 

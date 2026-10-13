@@ -1,4 +1,4 @@
-# SCMD fleet — the week ahead · 2026-10-13 (03:15Z)
+# SCMD fleet — the week ahead · 2026-10-13 (03:25Z)
 
 > *Analysis deck. Nothing here moves a `config/gates.toml` threshold, edits an `[m]` figure, or
 > emits a report. Every figure names the artifact it was reduced from.*
@@ -31,8 +31,9 @@ unfilled, and the reason is on hover.
   names the expected job, so no trainer shares a 16 GB card with a draw.
 - **Arms 1–2 end ~Thu 15 Oct** (derived from [S43f]'s 2.30–2.82 d on these cards). Their epoch-100
   draws then run on node1 (s1) and ws-rtx4090 (s2), the only cards [S43h] allows.
-- **node1 and ws-rtx4090 are open from Tue ~08:00Z to Thu ~15:00Z**: ~2.3 d each. The tree-based
-  DLLM specifications are the candidate fill; work placed there must be finished or resumable by Thu.
+- **node1 and ws-rtx4090 take the tree-based DLLM work from Tue ~08:00Z to Thu ~15:00Z** (approved
+  ~03:15Z: "a bunch of small bites … resumable"). Queues are pending the code-tree session's hand-off,
+  and both cards must be free by Thu 15:00Z for [S43h]'s draws.
 - **Arm 3 (`none_deep`)** is unsigned and enters by amendment. It goes on the 5080s after arms 1–2,
   if it fits 16 GB.
 - **hyperlolipop is dark all week**: your workstation.
@@ -43,18 +44,21 @@ unfilled, and the reason is on hover.
 
 | # | decision | fills | cost | why it is yours |
 |---|---|---|---|---|
-| 1 | **Arm 3 (`none_deep`): its view freeze, the 16 GB measurement (third or top GPU, ~10 min, once arms 1–2 are running there it needs a free 5080: top's GPUs before `init_shown` starts, or a pause), and its amendment** | the 5080s after Thu, if it fits | 2 runs × ~3–4 d (draft estimate) | It is a separate signature. Its placement depends on a measurement nobody has taken. |
-| 2 | **Hold `init_shown` for arm 3's 10-minute measurement?** The top launcher starts `init_shown` the moment `l1seq160` frees top (~08:00Z). If arm 3's view is ready before then, a 10-minute slot on top is free. Otherwise the measurement waits until Thu or needs a paused card | top, 10 min | none, or a ~10 min delay to `init_shown` | Only if you want arm 3 sized before Thu. |
-| 3 | **What runs on node1 and ws-rtx4090 from Tue ~08:00Z to Thu ~15:00Z** (~2.3 d each), before [S43h]'s draws need them | node1 + ws-rtx4090 | — | The tree-based DLLM specs land tonight; work placed there must finish or be resumable by Thu. |
-| 4 | **Replace [S43f]'s `score/` with the rescore.** You approved this on 12 Oct; this session's permissions blocked it | — | none | The command is in section 4. |
+| 1 | **Arm 3 (`none_deep`): view freeze, the 16 GB measurement, and its amendment.** Your OK (~03:15Z): `init_shown` may be HELD on top for the ~10-minute measurement if the view is ready before `l1seq160` ends. The top launcher (v2) honours `/data/scmd/pm/orch-s43h-top-launch.HOLD` | the 5080s after Thu, if it fits | 2 runs × ~3–4 d (draft estimate) | The amendment is a separate signature. |
 | 5 | **The experiment register is split across branches.** X-062's row is now on main too, marked superseded. X-056…X-061 remain on three worktree branches | — | — | A merge decides which is canonical. |
 
-**Recommendation:** 3 is the one with card-days at stake: ~4.6 card-days on the two 4090s, Tue–Thu. 1 and 2 only matter if you want arm 3 sized and started before arms 1–2 finish.
+**Recommendation:** only 1 remains open, and only the amendment is yours. The measurement is arranged.
 
 ---
 
 ## 3 · What changed since the 12 Oct 23:45Z pass
 
+- **03:15Z — your rulings:** (1) the tree-based spec fills node1 and ws-rtx4090 Tue–Thu, with queues
+  requested from the code-tree session; (2) `init_shown` may be held for arm 3's measurement, so the top
+  launcher was re-armed as v2 with HOLD support (the first copy launched nothing); (3) manual approval is
+  on. **[S43f]'s `score/` is now replaced by the rescore**: byte-identical by `cmp`, the original kept at
+  `score.unread-orig-2026-10-11/`, provenance in `score.REPLACED-2026-10-13.txt`, and
+  `score-headline/` untouched.
 - **03:05Z — [S43h] arms 1–2 launched** (your instruction: "Arm 1 and 2 can already start"). The
   maintainer's signature for arms 1–2 is in `config/gates.toml` at `ae7ffc8` (post-mortem session; arm 3
   is explicitly not signed). Placement is `orch/s43h-placement` `243c66e`: each shown tier is admitted
@@ -106,7 +110,5 @@ unfilled, and the reason is on hover.
 - **The [S43h] runs' training store is not read here** beyond the start record. The
   launch checks are the arm and core-list fields, as the post-mortem session asked.
 - **The `l1seq160` end is derived** from 8 h of chunk completions.
-- **Owed (approved 12 Oct, blocked by this session's permissions):** on node1,
-  `cd /data/scmd/data/s43f_v1 && cp -a score score.unread-orig-2026-10-11 && cp -a postmortem/score-rescored/. score/`.
 - **The agenda:** this session's calendar connector does not load. The previous orchestrator's
   events stand, and no new event exists for `l1seq160`'s end or for [S43h].

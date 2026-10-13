@@ -18,10 +18,10 @@
 # Times are UTC ISO-8601. `basis` is mandatory: measured / sibling / design estimate / derived.
 
 [meta]
-generated_at = "2026-10-13T03:15:00Z"
+generated_at = "2026-10-13T03:25:00Z"
 horizon_start = "2026-10-13T00:00:00Z"
 horizon_end   = "2026-10-20T00:00:00Z"
-now           = "2026-10-13T03:15:00Z"
+now           = "2026-10-13T03:25:00Z"
 
 [[campaign]]
 key = "l1seq160"
@@ -31,6 +31,11 @@ question = "Re-read X-064 M0's equal-compute comparison (sequential vs default s
 key = "s43h"
 name = "[S43h] — the [S43f] follow-up: a shown static core (164 / 1,164 Init) and a deeper view, each against [S43f]'s reused none"
 question = "Does lean_core_shown / init_shown / none_deep beat none on verified pass@32 over the floor's complement, at both seeds?"
+
+[[campaign]]
+key = "treetrain"
+name = "Code-tree training — the tree-based DLLM spec (X-064's successor), small resumable bites"
+question = "The code-tree session's workload (doc/tree-train/workload-2026-10-12.md, exp/tree-train)"
 
 [[lane]]
 id = "node1:0"
@@ -174,21 +179,32 @@ start = "2026-10-15T15:00:00Z"
 end   = "2026-10-16T06:00:00Z"
 basis = "as node1"
 
-# ── gaps
-[[gap]]
+[[block]]
 lane = "node1:0"
-start = "2026-10-13T08:00:00Z"
+campaign = "treetrain"
+job = "tree-based DLLM bites (node1)"
+exp = "code-tree (X-065+ pending /experiment-spec)"
+what = "APPROVED by the maintainer 2026-10-13 (~03:15Z); queues pending the code-tree session's hand-off; must free the card by Thu 15:00Z for [S43h]'s draws"
+state = "committed"
+start = "2026-10-13T08:30:00Z"
 end   = "2026-10-15T15:00:00Z"
-why = "after l1seq160: kept for [S43h]'s draws (pinned here) from Thu; open until then — candidates: the tree-based DLLM specs (tonight)"
+basis = "window, not a duration: l1seq160's derived end to [S43h]'s draws; the bites are resumable (maintainer)"
+[[block]]
+lane = "ws-rtx4090:0"
+campaign = "treetrain"
+job = "tree-based DLLM bites (ws-rtx4090)"
+exp = "code-tree (X-065+ pending /experiment-spec)"
+what = "APPROVED 2026-10-13; queues pending hand-off; must free the card by Thu 15:00Z"
+state = "committed"
+start = "2026-10-13T08:30:00Z"
+end   = "2026-10-15T15:00:00Z"
+basis = "window: l1seq160's derived end to [S43h]'s draws"
+
+# ── gaps
 [[gap]]
 lane = "node1:0"
 start = "2026-10-16T06:00:00Z"
 why = "after arms 1-2's draws: arm 3's draws once it is signed and trained"
-[[gap]]
-lane = "ws-rtx4090:0"
-start = "2026-10-13T08:00:00Z"
-end   = "2026-10-15T15:00:00Z"
-why = "as node1: [S43h] seed-2 draws from Thu; open until then"
 [[gap]]
 lane = "ws-rtx4090:0"
 start = "2026-10-16T06:00:00Z"
