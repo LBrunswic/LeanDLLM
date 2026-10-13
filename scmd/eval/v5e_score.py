@@ -61,6 +61,17 @@ class Job:
     population_sha: str
     per_target: dict[str, list[str]] = field(default_factory=dict)
     ablation: str | None = None
+    #: The code-tree scorer's inputs (`scmd.eval.tt_score`), all defaulted so `s43f_measurements`,
+    #: which reads none of them, is unchanged. `run_tier` is the RUN's tier (the manifest's, which
+    #: `v5e-draw` records): `arm` above is the VIEW's D7 core arm and is `none` for X-066, X-067's
+    #: flat reading and X-074 alike. `init_seed` is the seed the run's weights were built with, for
+    #: the `distinct_init` row. `manifest` is the job's whole manifest (checkpoint, sampler entry,
+    #: wall time, `tree_statuses`), and `tree_statuses` the per-draw `tree_status` counts of a tree
+    #: job's records (None for a flat job), which the bug-counter row cross-checks against it.
+    run_tier: str | None = None
+    init_seed: int | None = None
+    manifest: dict[str, Any] = field(default_factory=dict)
+    tree_statuses: dict[str, int] | None = None
 
     def nc(self, key: str) -> tuple[int, int]:
         v = self.per_target.get(key, [])

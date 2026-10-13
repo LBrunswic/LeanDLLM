@@ -6,6 +6,7 @@
     v5e-floor       the zero-parameter tactic battery on the population, kernel mode
     v5e-ptr         the epoch-16 stop clause: pointer emission on held-out real positions
     v5e-score       pass@k, the paired gains, the bootstrap, D7, and `[S43f]`'s measurement rows
+    tt-score        the code-tree campaign's K7/K8 and validity rows (tree_train_prereg.json)
 
 The campaign directory (`--campaign`, by default `$data_root/data/s43f_v1`) is the contract
 between them: `draws/<arm>/seed<s>/epoch<e>/{draws.jsonl,manifest.json}`,
@@ -135,8 +136,25 @@ def _checkpoint(cfg: Any, args: argparse.Namespace, spec: Any, device: str,
            "run_epochs": int(cr.get("epochs")) if cr.get("epochs") is not None else None,
            "corpus_id": cr.get("corpus_id"), "ema_decay": float(meta.ema_decay),
            "ema_n_updates": getattr(meta, "ema_n_updates", None), "model_tier": spec.model_tier,
-           "train_host": getattr(meta, "host", None), "git_sha": getattr(meta, "git_sha", None)}
+           "train_host": getattr(meta, "host", None), "git_sha": getattr(meta, "git_sha", None),
+           # which run this is, from the checkpoint's OWN resolved config (the code-tree scorer
+           # assigns arms by run tier and checks distinct_init; `tt_score`)
+           "run_seed": cr.get("seed"), "run_tier": (cr.get("run") or {}).get("tier"),
+           "init_seed": init_seed_of(cr)}
     return model, ema, meta, rec
+
+
+def init_seed_of(resolved: Any) -> int | None:
+    """The `ScmdConfig.init_seed` a run built its weights with, from its resolved config — exactly
+    `scmd.train.run`'s rule at `build_model(..., **seed_kw)`: `init_seed = seed` when
+    `run.init_seed_from_run` is true, else the override is not passed and `ScmdConfig.init_seed`
+    keeps its default, 0. An absent `init_seed_from_run` is False (`_OPTIONAL_DEFAULTS`), which is
+    what every run before the key existed did. `None` only when the config carries no seed."""
+    if not resolved or resolved.get("seed") is None:
+        return None
+    if bool((resolved.get("run") or {}).get("init_seed_from_run", False)):
+        return int(resolved["seed"])
+    return 0
 
 
 def check_checkpoint_view(args: argparse.Namespace, ck: dict, vman: dict) -> None:
@@ -337,9 +355,15 @@ def cmd_v5e_draw(args: argparse.Namespace) -> int:
                         draw_seed=int(args.draw_seed), load_seed=int(args.load_seed),
                         load_epoch=int(args.load_epoch), syntax=str(args.syntax),
                         oom_halve=bool(getattr(args, "oom_halve", False)))
+    # `run_tier` and `init_seed` say WHICH RUN drew the job — `arm` is the VIEW's D7 core arm, `none`
+    # for every code-tree arm alike — so the code-tree scorer can assign it (`tt_score`). Additive:
+    # `v5e-score` reads neither. `init_seed` is the --config's here (a control loads no weights) and
+    # is replaced below by the CHECKPOINT's own, which is what the weights were built with.
     common = {"arm": src.info.get("arm"), "seed": int(spec.seed), "view_id": vman["view_id"], "database_id": vman["database_id"],
               "view_stage": src.shard.manifest.get("stage"), "tokenizer": tok_where,
-              "core_sha256": src.info.get("core_sha256"), **pinfo, "argv": sys.argv[1:]}
+              "core_sha256": src.info.get("core_sha256"), **pinfo, "argv": sys.argv[1:],
+              "run_tier": spec.tier, "init_seed": init_seed_of(spec.resolved),
+              "init_seed_source": "config"}
     out = Path(args.out)
     if args.gold or args.gold_corrupt:
         # THE CONTROLS: each target's gold proof (positive), or `--gold-corrupt K` near misses of it
@@ -398,6 +422,8 @@ def cmd_v5e_draw(args: argparse.Namespace) -> int:
     # The one corpus check (tt2/integration): a flat job compares the checkpoint to view_id, a tree
     # job to tree_corpus_id(view_id, --tree-sidecar), so the sidecar grown with is the one trained on.
     check_checkpoint_view(args, ck, vman)
+    if ck.get("init_seed") is not None:
+        common.update(init_seed=ck["init_seed"], init_seed_source="checkpoint config_resolved")
     check_sampler_arm(str(args.sampler), causal=bool(model.cfg.causal),
                       tree=bool(getattr(model.cfg, "tree", False)),
                       where=f"checkpoint (run {args.run})")
@@ -585,29 +611,45 @@ def cmd_v5e_ptr(args: argparse.Namespace) -> int:
 
 # ══ v5e-score ════════════════════════════════════════════════════════════════════════════════════
 def load_jobs(campaign: Path, verdicts: dict) -> list[Any]:
-    from scmd.eval.v5e_draw import read_draws
-    from scmd.eval.v5e_score import Job, ScoreError, join, require_text_layer
-
+    """Every non-gold draw job under `<campaign>/draws/`, joined to `verdicts` (`load_job`)."""
     jobs = []
     for man_p in sorted((campaign / "draws").rglob("manifest.json")):
         man = json.loads(man_p.read_text("utf-8"))
         if man.get("gold"):
             continue
-        draws = list(read_draws(man_p.parent / "draws.jsonl"))
-        try:
-            # a code-tree job must be read through its printed layer, never as raw trees
-            require_text_layer(man, draws)
-            per, _cnt = join(draws, verdicts)
-        except ScoreError as exc:
-            raise SystemExit(f"{man_p.parent}: {exc}") from exc
-        ck = man.get("checkpoint") or {}
-        seed = man.get("seed")
-        jobs.append(Job(arm=str(man.get("arm")), seed=int(seed) if seed is not None else _seed_of(man_p),
-                        epochs_completed=ck.get("epochs_completed"), run_epochs=ck.get("run_epochs"),
-                        identity=str(man.get("draw_identity")),
-                        population_sha=str(man.get("population_sha")), per_target=per,
-                        ablation=man.get("ablation")))
+        jobs.append(load_job(man_p.parent, verdicts, manifest=man))
     return jobs
+
+
+def load_job(job_dir: Path, verdicts: dict, *, manifest: dict | None = None) -> Any:
+    """One draw job directory (`manifest.json` + `draws.jsonl`) -> `v5e_score.Job`. A code-tree job
+    must be read through its printed layer, never as raw trees (`require_text_layer`)."""
+    from collections import Counter
+
+    from scmd.eval.v5e_draw import read_draws
+    from scmd.eval.v5e_score import Job, ScoreError, join, require_text_layer
+
+    man_p = Path(job_dir) / "manifest.json"
+    man = manifest if manifest is not None else json.loads(man_p.read_text("utf-8"))
+    draws = list(read_draws(man_p.parent / "draws.jsonl"))
+    try:
+        require_text_layer(man, draws)
+        per, _cnt = join(draws, verdicts)
+    except ScoreError as exc:
+        raise SystemExit(f"{man_p.parent}: {exc}") from exc
+    ck = man.get("checkpoint") or {}
+    seed = man.get("seed")
+    # the code-tree scorer's fields (`Job`): defaulted when a manifest predates them, and read by
+    # nothing `v5e-score` computes
+    st = Counter(str(d["tree_status"]) for d in draws if "tree_status" in d)
+    init = man.get("init_seed")
+    return Job(arm=str(man.get("arm")), seed=int(seed) if seed is not None else _seed_of(man_p),
+               epochs_completed=ck.get("epochs_completed"), run_epochs=ck.get("run_epochs"),
+               identity=str(man.get("draw_identity")),
+               population_sha=str(man.get("population_sha")), per_target=per,
+               ablation=man.get("ablation"), run_tier=man.get("run_tier"),
+               init_seed=None if init is None else int(init), manifest=man,
+               tree_statuses=dict(st) if st else None)
 
 
 def _seed_of(p: Path) -> int:
@@ -663,6 +705,63 @@ def cmd_v5e_score(args: argparse.Namespace) -> int:
     summary = {"measurements": rows, "n_jobs": len(jobs), "verdict_files": [str(p) for p in vfiles],
                "conflicts": conflicts[:50], "population_sha": pop["sha"],
                "population_final": pop["final"], "floor": str(floor_p) if floor else None}
+    (out / "SUMMARY.json").write_text(json.dumps(summary, indent=1, sort_keys=True, default=str) + "\n",
+                                      "utf-8")
+    _log(f"wrote {out / 'measurements.json'}")
+    return 1 if any(m["verdict"] == "fail" for m in rows) else 0
+
+
+# ══ tt-score ═════════════════════════════════════════════════════════════════════════════════════
+def cmd_tt_score(args: argparse.Namespace) -> int:
+    """The code-tree campaign's K7/K8 and validity rows (`scmd.eval.tt_score`) from a campaign laid
+    out as `v5e-score`'s is: `draws/**/{manifest.json,draws.jsonl}` (every non-gold job must record
+    its `run_tier`; a raw tree job is refused — score its printed layer), `verdicts/**/*.jsonl`,
+    `floor/floor.json`. The gold positive control is the tree path's
+    (`tools/measure/tree_gold_control.py`'s control.json, `--gold-control`), never a flat `--gold`
+    job: `v5e-draw` refuses `--gold` on a tree job. `--campaign` has no default: unlike [S43f]'s,
+    this campaign's directory is not fixed anywhere a default could read it from."""
+    from scmd.common.paths import repo_root
+    from scmd.eval import v5e_population as P
+    from scmd.eval.tt_score import PREREG_PATH, tt_measurements
+    from scmd.eval.v5e_score import ScoreError
+    from scmd.lean.v5e_verify import read_verdicts
+
+    camp = Path(args.campaign)
+    prereg_p = Path(args.prereg) if args.prereg else repo_root() / PREREG_PATH
+    prereg = json.loads(prereg_p.read_text("utf-8"))
+    vfiles = sorted((camp / "verdicts").rglob("*.jsonl")) if (camp / "verdicts").is_dir() else []
+    verdicts, n_conf, conflicts = read_verdicts(vfiles)
+    jobs = load_jobs(camp, verdicts)
+    incumbent = [load_job(Path(d), verdicts) for d in (args.incumbent or ())]
+    pname = str(prereg["population"]["name"])
+    doc = P.load_fixture(args.population or str(repo_root() / prereg["population"]["fixture"]))
+    e = doc["populations"][pname]
+    pop = {"names": e["names"], "sha": e["names_sha256"], "final": bool(doc.get("final")), "name": pname}
+    floor_p = Path(args.floor) if args.floor else camp / "floor" / "floor.json"
+    floor = json.loads(floor_p.read_text("utf-8")) if floor_p.is_file() else None
+    gold = None
+    gold_p = Path(args.gold_control) if args.gold_control else camp / "controls" / "tree_gold" / "control.json"
+    if gold_p.is_file():
+        g = json.loads(gold_p.read_text("utf-8"))
+        gold = {"accepted": int(g["accepted"]), "n": int(g["n_targets"]), "source": str(gold_p),
+                "population_key": g.get("population_key"), "view_id": g.get("view_id")}
+    detail = {"population": pop, "floor": floor, "jobs": jobs, "gold": gold,
+              "incumbent": incumbent, **({"conflicts": n_conf} if vfiles else {})}
+    try:
+        rows = tt_measurements(detail, prereg)
+    except ScoreError as exc:
+        raise SystemExit(f"tt-score: {exc}") from exc
+    out = Path(args.out) if args.out else camp / "tt-score"
+    out.mkdir(parents=True, exist_ok=True)
+    for m in rows:
+        v = m["measured"]
+        shown = f"{v:.6g}" if isinstance(v, float) else str(v)
+        _log(f"  {m['verdict'].upper():4s} {m['key']:44s} {shown[:48]:>48s} {m['tol']} {m['target']}")
+    (out / "measurements.json").write_text(json.dumps(rows, indent=2, sort_keys=True) + "\n", "utf-8")
+    summary = {"measurements": rows, "n_jobs": len(jobs), "verdict_files": [str(p) for p in vfiles],
+               "conflicts": conflicts[:50], "prereg": str(prereg_p), "population_sha": pop["sha"],
+               "floor": str(floor_p) if floor else None, "gold_control": str(gold_p) if gold else None,
+               "incumbent": list(args.incumbent or ())}
     (out / "SUMMARY.json").write_text(json.dumps(summary, indent=1, sort_keys=True, default=str) + "\n",
                                       "utf-8")
     _log(f"wrote {out / 'measurements.json'}")
@@ -806,5 +905,22 @@ def register(sub: Any) -> None:
     p.add_argument("--out", default="", help="default <campaign>/score")
     p.set_defaults(func=cmd_v5e_score)
 
+    p = sub.add_parser("tt-score", help="code-tree campaign: K7/K8 and the pre-registration's "
+                                        "validity rows -> measurements.json")
+    p.add_argument("--campaign", required=True, help="the campaign directory (draws/, verdicts/, floor/)")
+    p.add_argument("--prereg", default="", help="default tests/fixtures/tree_train_prereg.json")
+    p.add_argument("--population", default="",
+                   help="the population fixture (default: the pre-registration's)")
+    p.add_argument("--floor", default="", help="default <campaign>/floor/floor.json")
+    p.add_argument("--gold-control", default="",
+                   help="tools/measure/tree_gold_control.py's control.json (default "
+                        "<campaign>/controls/tree_gold/control.json); absent = the row is MISSING")
+    p.add_argument("--incumbent", nargs="*", default=[],
+                   help="REPORT-ONLY: [S43f] none e100 draw job directories drawn with the flat "
+                        "incumbent")
+    p.add_argument("--out", default="", help="default <campaign>/tt-score")
+    p.set_defaults(func=cmd_tt_score)
 
-__all__ = ["BATTERY", "DRAW_HOST", "S43F_DIR", "battery", "load_jobs", "register"]
+
+__all__ = ["BATTERY", "DRAW_HOST", "S43F_DIR", "battery", "init_seed_of", "load_job", "load_jobs",
+           "register"]
