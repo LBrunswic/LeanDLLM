@@ -45,7 +45,10 @@ tiers_allowed = ["micro", "pilot40m", "pilot40m-v3", "pilot40m-screen",
                  "pilot40m-v5e-top100",
                  # X-062 / [S43g] draft (2026-10-11, orchestrator): the foundation arm is placed here,
                  # one seed per card (spec §6); its queues are HELD on the maintainer's sign-off marker
-                 "pilot40m-v5e-foundation"]
+                 "pilot40m-v5e-foundation",
+                 # [S43h] arms 1-2 (maintainer 2026-10-13: "Arm 1 and 2 can already start"; orchestrator
+                 # placement): this card trains leancore-shown seed 1; draws stay on node1/ws-rtx4090
+                 "pilot40m-v5e-leancore-shown"]
 lock_path = "/home/jiaming/scmd/locks/gpu0.lock"
 intruder_poll_s = 60
 

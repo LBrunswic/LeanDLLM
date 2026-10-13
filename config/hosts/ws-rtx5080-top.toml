@@ -113,7 +113,10 @@ tiers_allowed = ["micro", "pilot40m", "pilot40m-v3", "pilot40m-screen",
                  "micro-v5e", "micro-v5e-emit-base", "micro-v5e-emit-eos",
                  "micro-v5e-emit-gate", "micro-v5e-emit-eosgate",
                  # [S43f], re-signed 2026-10-07 (BD-033): this card runs its placed arm only
-                 "pilot40m-v5e-none"]
+                 "pilot40m-v5e-none",
+                 # [S43h] arms 1-2 (maintainer 2026-10-13: "Arm 1 and 2 can already start"; orchestrator
+                 # placement): this card trains init-shown seed 1; draws stay on node1/ws-rtx4090
+                 "pilot40m-v5e-init-shown"]
 
 # The lease excludes concurrent GPU work, and on this box that matters twice over: thirteen login
 # sessions AND a second card in the same chassis. `GpuLease.for_host` refuses outright when no path

@@ -1,0 +1,28 @@
+schema = 1
+name = "2026-10-13-top-gpu1-s43h-init-shown-seed2"
+created_at = "2026-10-13T02:30:00.000Z"
+until = "2026-10-27T00:00:00.000Z"
+host_id = "ws-rtx5080-top-gpu1"
+cuda_visible_devices = "1"
+
+note = """
+[S43h] arm `init_shown`, seed 2: pilot-40M v5e, 100 epochs, paired against [S43f]'s reused `none` s2.
+Arms 1-2 released by the maintainer 2026-10-13 ("Arm 1 and 2 can already start"); arm 3 waits for its view.
+Placement (orchestrator): top GPU1; launch after l1seq160 releases top (~2026-10-13 08:00Z), started by the orchestrator so no trainer shares a 16 GB card with a draw.
+Launch code: v5e/core-shown, which carries the CF-18 resume fix as 95768cb (bd0f6dd), so a resume restores
+the objective's mask RNG. The EPOCH-100 DRAWS may not run here: seed 1 draws on node1, seed 2 on ws-rtx4090,
+at batch 32 (draw_hosts, GAP-M7-008). timeout_s = 4 days, priced from [S43f]'s measured 2.30-2.82 d per run
+on these cards; a resume guard runs beside it.
+"""
+
+[[job]]
+id = "s43h-init-shown-s2"
+title = "[S43h] pilot-40M v5e, arm init_shown, seed 2, 100 epochs"
+needs_gpu = false
+timeout_s = 345600
+on_fail = "continue"
+argv = ["/home/ladmin/miniconda3/envs/scmd/bin/python", "-m", "scmd.train.run",
+        "--config", "configs/pilot40m-v5e-init-shown.toml",
+        "--run-id", "s43h-init-shown-s2",
+        "--set", "seed=2",
+        "--resume"]
