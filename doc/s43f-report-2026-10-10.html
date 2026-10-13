@@ -28,10 +28,111 @@ p.part.status > span:last-child{color:#d2a8ff;font-weight:600}
 nav.toc{columns:3;font-size:13px;margin:8px 0 0} nav.toc a{color:#9ecbff;text-decoration:none}
 .gantt-wrap{margin:6px -10px 4px}
 </style></head><body><div id="deck"><section id="s43f--training-and-evaluation-report--sat-10-oct-2026-0930z--held-out-1620z--first-pass128-1640z" class="level1">
-<h1>[S43f] — training and evaluation report · Sat 10 Oct 2026 (09:30Z · held-out 16:20Z · first pass@128 16:40Z)</h1><nav class="toc"><div><a href="#0--bottom-line-as-of-sat-1620z">0 · Bottom line (as of Sat 16:20Z)</a></div><div><a href="#1--training">1 · Training</a></div><div><a href="#2--evaluation--what-has-run">2 · Evaluation — what has run</a></div><div><a href="#3--evaluation--what-is-running-and-when-it-lands">3 · Evaluation — what is running, and when it lands</a></div><div><a href="#4--what-is-not-claimed">4 · What is not claimed</a></div><div><a href="#5--open-decisions">5 · Open decisions</a></div></nav>
+<h1>[S43f] — training and evaluation report · Sat 10 Oct 2026 (09:30Z · held-out 16:20Z · first pass@128 16:40Z)</h1>
 <blockquote>
 <p><em>Analysis report. Nothing here moves a <code>config/gates.toml</code> threshold, edits an <code>[m]</code> figure, or emits a stage report. Every figure names the artifact it was reduced from. One arm's pass@k is in (§3.1). It is NOT the decision, which is the paired gain over <code>none</code> at the same seed.</em></p>
 </blockquote>
+<section id="corrections--2026-10-13-read-before-0" class="level2">
+<h2>Corrections · 2026-10-13 (read before §0)</h2>
+<p>This report was written on Sat 10 Oct, before the headline was scored. Below are the headline and three corrections from <code>doc/v5e-postmortem-2026-10-12.md</code> (§2.1 and §9), which the maintainer approved on 13 Oct. The text after this section is kept as written, except two sentences in §1.0 that are corrected in place and marked.</p>
+<p><strong>The headline: D7 = <code>none</code>.</strong> Both named-core arms lose to <code>none</code> at both seeds. Source: <code>/data/scmd/data/s43f_v1/score/SUMMARY.json</code>, the valid rescore that replaced the "UNREAD" record on 13 Oct (post-mortem §2.2, §9b). Figures are epoch 100, EMA weights, on the floor's 881-target complement:</p>
+<table>
+<thead>
+<tr>
+<th>arm</th>
+<th>seed</th>
+<th>pass@1</th>
+<th>pass@32</th>
+<th>pass@128</th>
+<th>paired gain vs <code>none</code> (pass@32)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>none</td>
+<td>1</td>
+<td>0.0348</td>
+<td><strong>0.1025</strong></td>
+<td>0.1352</td>
+<td>—</td>
+</tr>
+<tr>
+<td>none</td>
+<td>2</td>
+<td>0.0345</td>
+<td><strong>0.1102</strong></td>
+<td>0.1411</td>
+<td>—</td>
+</tr>
+<tr>
+<td>lean_core</td>
+<td>1</td>
+<td>0.0289</td>
+<td>0.0895</td>
+<td>0.1170</td>
+<td>−0.0130</td>
+</tr>
+<tr>
+<td>lean_core</td>
+<td>2</td>
+<td>0.0274</td>
+<td>0.0780</td>
+<td>0.1098</td>
+<td>−0.0322</td>
+</tr>
+<tr>
+<td>top100</td>
+<td>1</td>
+<td>0.0265</td>
+<td>0.0808</td>
+<td>0.1059</td>
+<td>−0.0217</td>
+</tr>
+<tr>
+<td>top100</td>
+<td>2</td>
+<td>0.0285</td>
+<td>0.0828</td>
+<td>0.1137</td>
+<td>−0.0273</td>
+</tr>
+</tbody>
+</table>
+<table>
+<thead>
+<tr>
+<th>arm</th>
+<th>two-seed mean gain</th>
+<th>95% CI</th>
+<th>qualifies</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>lean_core</td>
+<td>−0.0226</td>
+<td>[−0.0331, −0.0122]</td>
+<td>no</td>
+</tr>
+<tr>
+<td>top100</td>
+<td>−0.0245</td>
+<td>[−0.0347, −0.0144]</td>
+<td>no</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Correction 1: the seeds share their initial weights.</strong> §1.0 said seeds 1 and 2 "differ in the initial weights and in the training data order". They differ in data order and in the mask and sampling streams only.</p>
+<ul>
+<li><code>init_seed</code> defaults to 0 (<code>scmd/model/scmd.py</code>, <code>ScmdConfig</code>).</li>
+<li><code>scmd/train/run.py</code> builds the model without the run seed, so the run seed never reaches it.</li>
+<li>Measured on 13 Oct (<code>tools/measure/v5e_postmortem/init_identity.py</code>): at the first checkpoint (step 2,523), <code>none</code> s1 and s2 each have numel-weighted cosine <strong>0.900</strong> with a fresh build at <code>init_seed = 0</code> and <strong>−0.00005</strong> with one at <code>init_seed = 1</code>.</li>
+<li>Output: <code>/data/scmd/data/s43f_v1/postmortem/init_identity_none.json</code>.</li>
+</ul>
+<p>So the two-seed CI covers data order and evaluation noise, not initialisation.</p>
+<p><strong>Correction 2: the two row counts.</strong> The model trains on the view's <strong>161,461</strong> rows (amendment A5, <code>configs/pilot40m-v5e.toml</code> <code>n_examples</code>). The <strong>169,408</strong> in §1.0 is the training split that the core lists were counted on (<code>n_train_rows</code> in <code>config/views/cores/*.json</code>). Both figures are right; §1.0 now says which is which.</p>
+<p><strong>Correction 3: the record.</strong> §0 and §3 say the headline is "due". It is in: see the table above.</p>
+</section>
 <section id="0--bottom-line-as-of-sat-1620z" class="level2">
 <h2>0 · Bottom line (as of Sat 16:20Z)</h2>
 <ul>
@@ -114,8 +215,8 @@ nav.toc{columns:3;font-size:13px;margin:8px 0 0} nav.toc a{color:#9ecbff;text-de
 </tr>
 </tbody>
 </table>
-<p>The two cores share <strong>37</strong> constants. top100 has 63 that lean_core lacks, mostly <strong>Mathlib lemmas</strong> such as <code>mul_comm</code>, <code>le_antisymm</code> and the <code>CategoryTheory.Category</code>/<code>Functor</code> laws. lean_core has 127 that top100 lacks, mostly <strong>core logic and types</strong> (<code>And</code>, <code>Bool</code>, <code>Decidable</code>, <code>Classical.not_not</code>, …). The recipes differ too: lean_core counts a constant referenced in a row's statement <strong>or</strong> proof, while top100 counts only what proofs <strong>write</strong>. Both lists were built from the training split only (169,408 rows). A core arm also adds <code>n_core</code> tied embedding rows of width 512: <strong>+51,200 parameters (top100) and +83,968 (lean_core)</strong>, 0.11% and 0.18% of 47.5M.</p>
-<p><strong>The seed.</strong> Seeds 1 and 2 differ in the initial weights and in the training data order (the top-level <code>seed</code>). The same seed is reused across arms, so each <code>(arm, seed)</code> pairs with <code>none</code> at the same seed: that pairing is what the decision reads.</p>
+<p>The two cores share <strong>37</strong> constants. top100 has 63 that lean_core lacks, mostly <strong>Mathlib lemmas</strong> such as <code>mul_comm</code>, <code>le_antisymm</code> and the <code>CategoryTheory.Category</code>/<code>Functor</code> laws. lean_core has 127 that top100 lacks, mostly <strong>core logic and types</strong> (<code>And</code>, <code>Bool</code>, <code>Decidable</code>, <code>Classical.not_not</code>, …). The recipes differ too: lean_core counts a constant referenced in a row's statement <strong>or</strong> proof, while top100 counts only what proofs <strong>write</strong>. Both lists were built from the training split only (169,408 rows, the <code>n_train_rows</code> of <code>config/views/cores/*.json</code>; <em>[corrected 2026-10-13]</em> the model trains on the view's 161,461 rows, amendment A5). A core arm also adds <code>n_core</code> tied embedding rows of width 512: <strong>+51,200 parameters (top100) and +83,968 (lean_core)</strong>, 0.11% and 0.18% of 47.5M.</p>
+<p><strong>The seed.</strong> <em>[Corrected 2026-10-13; this sentence first said the seeds also differ in the initial weights, which is wrong: see the Corrections section.]</em> Seeds 1 and 2 differ in the training data order and in the mask and sampling streams (the top-level <code>seed</code>). Every run starts from the same initial weights (<code>init_seed = 0</code>). The same seed is reused across arms, so each <code>(arm, seed)</code> pairs with <code>none</code> at the same seed: that pairing is what the decision reads.</p>
 <p><strong>Incidental differences, not designed.</strong> These are recorded so they aren't mistaken for effects:</p>
 <table>
 <thead>

@@ -1,4 +1,4 @@
-<!doctype html><html lang="en" data-theme="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>v5e post-mortem — [S43f] — 2026-10-12</title><style>
+<!doctype html><html lang="en" data-theme="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>v5e post-mortem — [S43f], 12 Oct 2026</title><style>
 *{box-sizing:border-box}
 html,body{margin:0;padding:0;background:#0d1117;color:#e6edf3;
  font:15px/1.55 system-ui,-apple-system,"Segoe UI",Helvetica,Arial,sans-serif}
@@ -28,7 +28,7 @@ p.part.status > span:last-child{color:#d2a8ff;font-weight:600}
 nav.toc{columns:3;font-size:13px;margin:8px 0 0} nav.toc a{color:#9ecbff;text-decoration:none}
 .gantt-wrap{margin:6px -10px 4px}
 </style></head><body><div id="deck"><section id="v5e-post-mortem--s43f-the-first-v5e-pilot--2026-10-12" class="level1">
-<h1>v5e post-mortem — <code>[S43f]</code>, the first v5e pilot · 2026-10-12</h1><nav class="toc"><div><a href="#0--bottom-line">0 · Bottom line</a></div><div><a href="#1--what-s43f-was-for">1 · What [S43f] was for</a></div><div><a href="#2--the-decision-record">2 · The decision record</a></div><div><a href="#3--why-the-model-scores-what-it-scores">3 · Why the model scores what it scores</a></div><div><a href="#4--why-the-core-arms-lose">4 · Why the core arms lose</a></div><div><a href="#4b--the-sampler-re-read--l1seq160-first-200-targets-added-1730z">4b · The sampler re-read — l1seq160, first 200 targets (added 17:30Z)</a></div><div><a href="#5--what-v5e-can-and-cannot-claim">5 · What v5e can and cannot claim</a></div><div><a href="#6--operations-what-it-cost">6 · Operations: what it cost</a></div><div><a href="#7--lessons-already-on-record-repeated">7 · Lessons already on record, repeated</a></div><div><a href="#8--what-went-right">8 · What went right</a></div><div><a href="#9--corrections-to-existing-records">9 · Corrections to existing records</a></div><div><a href="#9b--what-moved-after-this-report-2026-10-13">9b · What moved after this report (2026-10-13)</a></div><div><a href="#10--proposed-actions-cheapest-first">10 · Proposed actions, cheapest first</a></div><div><a href="#11--what-is-not-claimed">11 · What is not claimed</a></div><div><a href="#provenance">Provenance</a></div></nav>
+<h1>v5e post-mortem — <code>[S43f]</code>, the first v5e pilot · 2026-10-12</h1><nav class="toc"><div><a href="#0--bottom-line">0 · Bottom line</a></div><div><a href="#1--what-s43f-was-for">1 · What [S43f] was for</a></div><div><a href="#2--the-decision-record">2 · The decision record</a></div><div><a href="#3--why-the-model-scores-what-it-scores">3 · Why the model scores what it scores</a></div><div><a href="#4--why-the-core-arms-lose">4 · Why the core arms lose</a></div><div><a href="#4b--the-sampler-re-read--l1seq160-first-200-targets-added-1730z">4b · The sampler re-read — l1seq160, first 200 targets (added 17:30Z)</a></div><div><a href="#5--what-v5e-can-and-cannot-claim">5 · What v5e can and cannot claim</a></div><div><a href="#6--operations-what-it-cost">6 · Operations: what it cost</a></div><div><a href="#7--lessons-already-on-record-repeated">7 · Lessons already on record, repeated</a></div><div><a href="#8--what-went-right">8 · What went right</a></div><div><a href="#9--corrections-to-existing-records">9 · Corrections to existing records</a></div><div><a href="#9b--what-moved-after-this-report-2026-10-13">9b · What moved after this report (2026-10-13)</a></div><div><a href="#9c--the-maintainers-rulings-on-10-2026-10-13-evening">9c · The maintainer's rulings on §10, 2026-10-13 evening</a></div><div><a href="#10--proposed-actions-cheapest-first">10 · Proposed actions, cheapest first</a></div><div><a href="#11--what-is-not-claimed">11 · What is not claimed</a></div><div><a href="#provenance">Provenance</a></div></nav>
 <blockquote>
 <p><em>Analysis report. Nothing here moves a <code>config/gates.toml</code> threshold, edits an <code>[m]</code> figure, emits a stage report or rewrites a campaign artifact. Every figure names the artifact it was reduced from. All new artifacts are under <code>/data/scmd/data/s43f_v1/postmortem/</code> on node1, and the scripts that produced them are committed beside this file in <code>tools/measure/v5e_postmortem/</code>. Times are UTC.</em></p>
 </blockquote>
@@ -1271,6 +1271,90 @@ nav.toc{columns:3;font-size:13px;margin:8px 0 0} nav.toc a{color:#9ecbff;text-de
 <li>Arm 3 (<code>none_deep</code>, a rebuilt view) awaits its view freeze and its own signature.</li>
 </ul></li>
 </ul>
+</section>
+<section id="9c--the-maintainers-rulings-on-10-2026-10-13-evening" class="level2">
+<h2>9c · The maintainer's rulings on §10, 2026-10-13 evening</h2>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>ruling</th>
+<th>status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>6</td>
+<td><strong>Yes for v5e, not for v6.</strong> <code>l1seq</code> (sequential + early exit) is the default sampler for every <strong>v5e</strong> campaign pre-registered from now on, pinned in its stanza before any draw. <strong>v6 campaigns do not inherit it.</strong> <code>[S43h]</code> keeps its signed headline sampler and reads <code>l1seq</code> beside it.</td>
+<td>recorded here; the orchestrator is told</td>
+</tr>
+<tr>
+<td>1 (code half)</td>
+<td>approved</td>
+<td><strong>done</strong> on branch <code>pm/v5e-postmortem-actions</code> (off <code>v5e/s43h-arm3</code>). <code>v5e-score</code> refuses without <code>--population</code> and <code>--r9</code>. <code>--unofficial</code> allows a development read, but only into an explicit <code>--out</code> that is not <code>&lt;campaign&gt;/score</code>.</td>
+</tr>
+<tr>
+<td>2</td>
+<td>approved</td>
+<td><strong>done</strong>: <code>doc/s43f-report-2026-10-10.md</code> carries a Corrections section (the headline, the seeds, the two row counts)</td>
+</tr>
+<tr>
+<td>4</td>
+<td>approved</td>
+<td>in progress: X-043's declared-duration guard, branch <code>pm/x043-queue-duration</code>. The draw pre-flight is not built yet.</td>
+</tr>
+<tr>
+<td>5</td>
+<td><strong>check</strong></td>
+<td><strong>checked, and the claim holds.</strong> Details below. No code change: the ruling asked for a check, not a fix.</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Action 5 in detail.</strong> Measured with <code>tools/measure/v5e_postmortem/init_identity.py</code>, comparing each run's earliest checkpoint with fresh builds at <code>init_seed</code> 0 and 1 (numel-weighted cosine over the 90 shared matrices).</p>
+<table>
+<thead>
+<tr>
+<th>runs</th>
+<th>step</th>
+<th>cos(s1, s2)</th>
+<th>cos(run, init 0)</th>
+<th>cos(run, init 1)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>s43f-none</code> s1/s2</td>
+<td>2,523 (epoch 1)</td>
+<td>0.922</td>
+<td>0.900</td>
+<td>−0.00005</td>
+</tr>
+<tr>
+<td><code>s43h-leancore-shown</code> s1/s2</td>
+<td>40,368 (epoch 16)</td>
+<td>0.182</td>
+<td>0.226</td>
+<td>0.0003</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>Every v5e run starts from the <code>init_seed = 0</code> draw, the running <code>[S43h]</code> arms included.</li>
+<li><code>[S43h]</code>'s stanza does not claim otherwise, and its pairing is within-seed, so it is unaffected as signed. Its two-seed CI, like <code>[S43f]</code>'s, carries no initialisation variance.</li>
+<li>Outputs: <code>/data/scmd/data/s43f_v1/postmortem/init_identity_{none,leancore_shown}.json</code>.</li>
+</ul>
+<p><strong><code>[S43h]</code>'s R9 is recorded before its score.</strong></p>
+<ul>
+<li>No v5e launcher logs R9, and <code>v5e-score</code> now requires the file. So R9 at construction was re-derived on CPU now, before any <code>[S43h]</code> draw is scored. Tool: <code>tools/measure/v5e_postmortem/r9_at_construction.py</code>.</li>
+<li>All four arms are <strong>in band</strong>: <code>none</code>, <code>lean_core_shown</code>, <code>init_shown</code>, <code>none_deep</code>.
+<ul>
+<li>Arms 1–2 launched at <code>2653fc8</code>. The <code>scmd/model</code> diff from there is additive: the <code>pilot_v5e_deep</code> tier only.</li>
+<li>Arm 3 launched at <code>9237d80</code>, with an empty diff.</li>
+<li><code>none</code>'s calibration is byte-identical to the <code>[S43f]</code> re-derivation.</li>
+</ul></li>
+<li>Files: <code>/data/scmd/data/s43h_v1/r9/r9_at_construction{,.provenance}.json</code>. Pass the first to <code>v5e-score --stage S43h --r9</code>.</li>
+</ul>
+<p>§11's "the rescore is not the record until action 1 is taken" is superseded: action 1 was taken on 13 Oct (§9b).</p>
 </section>
 <section id="10--proposed-actions-cheapest-first" class="level2">
 <h2>10 · Proposed actions, cheapest first</h2>
