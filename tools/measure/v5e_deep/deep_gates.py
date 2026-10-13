@@ -61,7 +61,11 @@ def assembler(view: Path, pool):
     from scmd.data.view.spec2 import ViewSpec2
     s = Shard2(view)
     spec = ViewSpec2.from_dict(s.manifest["view"]["spec"])
-    tok = s.tokenizer()
+    # The manifest names the cst2k artifact by the ABSOLUTE path of the build's worktree, which is gone
+    # (on node1 as on third); `view_tokenizer` falls back to this repo's card only when its re-derived
+    # tokenizer_id is the one the view was encoded with, and refuses otherwise.
+    from scmd.eval.v5e_draw import view_tokenizer
+    tok, _where = view_tokenizer(s)
     return s, V5eAssembler.from_spec(s, Arm("none", ()), spec, vocab_size=int(tok.V), self_id=int(tok.self_id),
                                      pool_rows=pool, strict=True), spec
 
