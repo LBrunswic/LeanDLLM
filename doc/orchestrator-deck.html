@@ -137,6 +137,20 @@ document.querySelectorAll('.gantt [data-tip]').forEach(g=>{
 <td>The tree-train session adds the admission.</td>
 </tr>
 <tr>
+<td>6</td>
+<td><strong>[S43h] arm 3's timeout margin.</strong> Its queues set <code>timeout_s = 432000</code> (5 d) against a 3.9–4.2 d estimate projected from node1's 4090: about 1.2×, X-043's exact case. If a 5080 runs slow, the supervisor kills the run and the card stays dark until someone resumes it (<code>--resume</code> keeps the epochs). Raising the timeout changes no rule, but the queue sits in the signed arm-3 checkouts</td>
+<td>third GPU1 / top GPU0, Sun–Mon</td>
+<td>a dark card for hours if it fires</td>
+<td>A change to a signed launch.</td>
+</tr>
+<tr>
+<td>7</td>
+<td><strong>Where <code>pm/v5e-postmortem-actions</code> (<code>0763a70</code>) lands.</strong> It adds the <code>v5e-score</code> refusal and <code>v5e-draw</code>'s full-shape pre-flight. It is based on <code>v5e/s43h-arm3</code>, so merging it into <code>main</code> would bring 212 commits and 1,618 files, <code>gates.toml</code> and reports included, with conflicts; not merged. [S43h]'s draw hosts need it in their checkouts before Thursday's epoch-100 draws</td>
+<td>node1 + ws-rtx4090 draws, Thu</td>
+<td>—</td>
+<td>A v5e-lineage integration.</td>
+</tr>
+<tr>
 <td>5</td>
 <td><strong>The register split</strong>: X-065…X-078 on <code>exp/tree-train</code>, X-079 on main. The tree-train session will merge it into main if you say so</td>
 <td>—</td>
@@ -169,7 +183,7 @@ document.querySelectorAll('.gantt [data-tip]').forEach(g=>{
 <li>(1) <code>v5e-score</code> refuses without <code>--population</code> and <code>--r9</code> (branch <code>pm/v5e-postmortem-actions</code>, not merged yet). [S43h]'s R9 file is <code>/data/scmd/data/s43h_v1/r9/r9_at_construction.json</code>; the epoch-100 scoring this role writes will pass it.</li>
 <li>(2) The [S43f] report's Corrections section is merged (<code>b42e920</code>).</li>
 <li>(5) Checked, and the claim holds: every v5e run starts from the <code>init_seed = 0</code> draw. No code change.</li>
-<li>(4) The X-043 duration guard is in progress on <code>pm/x043-queue-duration</code>.</li>
+<li>(4) The X-043 duration guard is merged (<code>pm/x043-queue-duration</code>, <code>ce84319</code>; 66 queue/supervisor tests pass). Queue schema 2 is required for plan/queue files dated 2026-10-16 or later.</li>
 </ul></li>
 </ul>
 <hr />
