@@ -62,7 +62,7 @@ work.
   - **v6b's parity on third, full v6a scale against P5's own outputs**: merge 14/14 files
     byte-identical (1,398 s, anon peak 49.2 GB, scope peak 65.7 GB with cache, min available 67.3 GB);
     ambient and relations also at parity. `examples`, the last stage, is running.
-    - **Its `AllowedCPUs=2-11` was not enforced**: user@1000 delegates no cpuset controller, so its
+    - **Its `AllowedCPUs=2-11` was not enforced**: third's user@1003 delegates only `cpu memory pids`, no cpuset, so its
       process ran on core 15. It now runs under `taskset` (every task 2–11), one heavy process at a
       time.
   - **The arm-3 pipeline's CPU part on third finished at 11:22Z**: build, splits, audit and probes ok;
