@@ -1,10 +1,10 @@
-# SCMD fleet — the week ahead · 2026-10-13 (20:50Z)
+# SCMD fleet — the week ahead · 2026-10-13 (21:00Z)
 
 > *Analysis deck. Nothing here moves a `config/gates.toml` threshold, edits an `[m]` figure, or
 > emits a report. Every figure names the artifact it was reduced from.*
 
 Four sections, always in this order: **the week ahead** · **decisions that fill the gaps** · **what
-changed** · **what is not claimed**. Re-planned 2026-10-13 20:50Z on node1 by a new orchestrator session (the role was taken with `--force` at 18:43Z: the previous holder's process was gone and its session offline). Earlier passes are in git
+changed** · **what is not claimed**. Re-planned 2026-10-13 21:00Z on node1 by a new orchestrator session (the role was taken with `--force` at 18:43Z: the previous holder's process was gone and its session offline). Earlier passes are in git
 history (`doc/orchestrator-deck.md` on `main`); the 12 Oct deck is `scmd-orchestrator-2026-10-12.html`.
 
 ---
@@ -27,7 +27,11 @@ itself. **Outlined** = proposed — needs an OK before it launches. **Grey** = u
 - **[S43h] arm 3 (`none_deep`) starts by itself** on third GPU1 (~Thu 14:00Z) and top GPU0
   (~Thu 21:00Z); both one-shot launchers are alive. Ends ~Sun–Mon (design estimate 3.9–4.2 d).
 - **Epoch-100 draws for arms 1–2** follow tree-train's Thu 14:30Z deadline: s2 on ws-rtx4090, s1 on node1.
-- **Unfilled from Thu–Fri:** top GPU1 and third GPU0. Nothing designed targets a 16 GB card after [S43h].
+- **No card is unfilled this week.** The X-075 ladder trains on the two 5080s that free up Thu–Fri: 6+5 on top
+  GPU1 and 4+7 on third GPU0. Their launchers are armed, and their draws go on a 4090 later.
+- **After the draws, the 4090s go to tree-train's tails and second seeds:** X-066 s2 on ws-rtx4090 from ~Fri,
+  X-067 s2 on node1 from ~Fri (cut Sun 15:30Z for arm 3's draws). Their launchers are armed together with the
+  [S43h] draw launchers before Thu 14:30Z.
 
 ---
 
@@ -35,7 +39,6 @@ itself. **Outlined** = proposed — needs an OK before it launches. **Grey** = u
 
 | # | decision | fills | cost | why it is yours |
 |---|---|---|---|---|
-| 2 | **What fills top GPU1 and third GPU0 from Thu–Fri** | 2 × 5080 | — | Nothing designed targets a 16 GB card after [S43h]. |
 | 3 | **Third GPU0's heat** (86–91 °C; the owner's daemon caps it 12:00–01:00Z) | — | slower s1 | The box owner's. |
 | 6 | **[S43h] arm 3's timeout margin.** Its queues set `timeout_s = 432000` (5 d) against a 3.9–4.2 d estimate projected from node1's 4090: about 1.2×, X-043's exact case. If a 5080 runs slow, the supervisor kills the run and the card stays dark until someone resumes it (`--resume` keeps the epochs). Raising the timeout changes no rule, but the queue sits in the signed arm-3 checkouts | third GPU1 / top GPU0, Sun–Mon | a dark card for hours if it fires | A change to a signed launch. |
 
@@ -57,6 +60,10 @@ itself. **Outlined** = proposed — needs an OK before it launches. **Grey** = u
     experiment checkouts); branches kept. Their `reports/_raw/` session records (32 MB) are in
     `/data/scmd/pm/worktree-archive/`. Kept: anything dirty, locked, unpushed, busy or script-referenced,
     and every `bridge-cse_*` session worktree (an offline session may be resumed into it).
+- **Your placement rulings, relayed by the tree-train session:** the ladder may TRAIN on 5080s, and every
+  compared group is DRAWN on one 4090 class with X-066. The tree arms take the 4090s first (X-066 s2, X-067 s2,
+  X-068), then the ladder. Four queues at `exp/tree-train` `b91067d`: the two 5080 ones are armed
+  (`orch-tt-5080-launch.sh`, from new clean checkouts `~/LeanDLLM-tt-b91067d` on top and third), and the two 4090 ones are placed.
 - **Tree-train's four flat pre-flights all ran ok** (19:21–19:54Z, 7–9 min each). Their readings are the
   tree-train session's.
 
