@@ -27,8 +27,8 @@ p.part.result > .k{color:#7ee787}
 p.part.status > span:last-child{color:#d2a8ff;font-weight:600}
 nav.toc{columns:3;font-size:13px;margin:8px 0 0} nav.toc a{color:#9ecbff;text-decoration:none}
 .gantt-wrap{margin:6px -10px 4px}
-</style></head><body><div id="deck"><section id="scmd-fleet--the-week-ahead--2026-10-13-0325z" class="level1">
-<h1>SCMD fleet — the week ahead · 2026-10-13 (03:25Z)</h1>
+</style></head><body><div id="deck"><section id="scmd-fleet--the-week-ahead--2026-10-13-0430z" class="level1">
+<h1>SCMD fleet — the week ahead · 2026-10-13 (04:30Z)</h1>
 <blockquote>
 <p><em>Analysis deck. Nothing here moves a <code>config/gates.toml</code> threshold, edits an <code>[m]</code> figure, or emits a report. Every figure names the artifact it was reduced from.</em></p>
 </blockquote>
@@ -109,6 +109,13 @@ document.querySelectorAll('.gantt [data-tip]').forEach(g=>{
 </thead>
 <tbody>
 <tr>
+<td>0</td>
+<td><strong>Tree-train: sign the pre-registration draft</strong> (<code>tests/fixtures/tree_train_prereg.json</code>, <code>exp/tree-train</code>), or allow training before the signature; <strong>confirm the scale</strong>: two full 100-epoch pilots (~50 h each), not small bites, with X-067 possibly cut at Thu 14:30Z and resumed after [S43h]'s draws; and <strong>if D27 is still frozen at ~07:30Z</strong>, keep the 4090s idle (recommended) or launch at 79e50e7 with mismatched masks</td>
+<td>node1 + ws-rtx4090, Tue ~08:30Z → Thu 14:30Z</td>
+<td>~4.5 card-days</td>
+<td>A pre-registration, a scale you approved under a different description, and a design trade-off.</td>
+</tr>
+<tr>
 <td>1</td>
 <td><strong>Arm 3 (<code>none_deep</code>): view freeze, the 16 GB measurement, and its amendment.</strong> Your OK (~03:15Z): <code>init_shown</code> may be HELD on top for the ~10-minute measurement if the view is ready before <code>l1seq160</code> ends. The top launcher (v2) honours <code>/data/scmd/pm/orch-s43h-top-launch.HOLD</code></td>
 <td>the 5080s after Thu, if it fits</td>
@@ -130,6 +137,15 @@ document.querySelectorAll('.gantt [data-tip]').forEach(g=>{
 <section id="3--what-changed-since-the-12-oct-2345z-pass" class="level2">
 <h2>3 · What changed since the 12 Oct 23:45Z pass</h2>
 <ul>
+<li><p><strong>04:00–04:30Z — node1 thrashing.</strong> scmd-lead's v6a <code>scmd-export render</code> (pid 1431939) sits at its own 60 GiB scope cap, at 62.5 GB. At 04:22Z: 5 GB available, swap full, PSI full avg300 82%. No scmd-lead session is reachable from here. The orchestrator had the CPU tenants free what they held: the code-tree session KILLED its frozen 7 GB pytest, and the post-mortem session SIGSTOPped its arm-3 view build (2.5 GB). By 04:23Z: 11 GB available, avg60 41%. GPU jobs are unaffected (<code>l1seq160</code> 81/100, third at 83–98%). <strong>Consequence: arm 3 is not ready before <code>l1seq160</code> ends</strong>, so <code>init_shown</code> starts on top without a HOLD.</p></li>
+<li><p><strong>Tree-train hand-off (04:00Z)</strong>, on <code>exp/tree-train</code> 79e50e7, not final:</p>
+<ul>
+<li>register rows X-065…X-078 via /experiment-spec, with X-066 READY and X-067 PARTIAL until the GPU smoke;</li>
+<li>host admissions (<code>pilot40m-tree</code> on node1, <code>pilot40m-v5e-ctl</code> on <code>jiaming-US-Desktop-Infinite-RS</code>);</li>
+<li>queues for node1 (A1: smoke, ~10 min; A2: X-067 tree pilot, ~50–53 h [est]) and ws-rtx4090 (B1: X-066 flat control, ~48.6–50.5 h [d]), both under a deadline/STOP wrapper ending Thu 14:30Z;</li>
+<li>a <strong>draft, unsigned</strong> pre-registration (<code>tests/fixtures/tree_train_prereg.json</code>: K7/K8 in [S43f]'s rule form).</li>
+</ul>
+<p><strong>Not launched</strong>: the final sha waits on D27 (the training mask made render-safe like the sampler's), which is frozen behind node1's pressure. The orchestrator will not launch at 79e50e7.</p></li>
 <li><p><strong>03:15Z — your rulings:</strong> (1) the tree-based spec fills node1 and ws-rtx4090 Tue–Thu, with queues requested from the code-tree session; (2) <code>init_shown</code> may be held for arm 3's measurement, so the top launcher was re-armed as v2 with HOLD support (the first copy launched nothing); (3) manual approval is on. <strong>[S43f]'s <code>score/</code> is now replaced by the rescore</strong>: byte-identical by <code>cmp</code>, the original kept at <code>score.unread-orig-2026-10-11/</code>, provenance in <code>score.REPLACED-2026-10-13.txt</code>, and <code>score-headline/</code> untouched.</p></li>
 <li><p><strong>03:05Z — [S43h] arms 1–2 launched</strong> (your instruction: "Arm 1 and 2 can already start"). The maintainer's signature for arms 1–2 is in <code>config/gates.toml</code> at <code>ae7ffc8</code> (post-mortem session; arm 3 is explicitly not signed). Placement is <code>orch/s43h-placement</code> <code>243c66e</code>: each shown tier is admitted on exactly its two cards and pinned by a test, with four queues at timeout 4 d and <code>--resume</code>. The unit suite gives 4,945 passed / 0 failed. Merged with the stanza at <code>2653fc8</code>, pushed, and shipped to third. The view sha matches node1's.</p></li>
 <li><p><strong>X-062 retired (your ruling: "S43h replaces S43g", 13 Oct ~01:45Z).</strong> The [S43g] marker was never created. At ~01:50Z the orchestrator stopped X-062's two held supervisors on third (pids 1095091/1095092), so a stray marker can no longer start it. Their unused resume queues are in <code>third:~/scmd/quarantine/x062-retired-2026-10-13/</code>. Code and list stay on <code>orch/v5e-foundation-pilot</code>. The register now carries X-062 as <strong>SUPERSEDED by [S43h]</strong>.</p></li>

@@ -1,4 +1,4 @@
-# SCMD fleet — the week ahead · 2026-10-13 (03:25Z)
+# SCMD fleet — the week ahead · 2026-10-13 (04:30Z)
 
 > *Analysis deck. Nothing here moves a `config/gates.toml` threshold, edits an `[m]` figure, or
 > emits a report. Every figure names the artifact it was reduced from.*
@@ -44,6 +44,7 @@ unfilled, and the reason is on hover.
 
 | # | decision | fills | cost | why it is yours |
 |---|---|---|---|---|
+| 0 | **Tree-train: sign the pre-registration draft** (`tests/fixtures/tree_train_prereg.json`, `exp/tree-train`), or allow training before the signature; **confirm the scale**: two full 100-epoch pilots (~50 h each), not small bites, with X-067 possibly cut at Thu 14:30Z and resumed after [S43h]'s draws; and **if D27 is still frozen at ~07:30Z**, keep the 4090s idle (recommended) or launch at 79e50e7 with mismatched masks | node1 + ws-rtx4090, Tue ~08:30Z → Thu 14:30Z | ~4.5 card-days | A pre-registration, a scale you approved under a different description, and a design trade-off. |
 | 1 | **Arm 3 (`none_deep`): view freeze, the 16 GB measurement, and its amendment.** Your OK (~03:15Z): `init_shown` may be HELD on top for the ~10-minute measurement if the view is ready before `l1seq160` ends. The top launcher (v2) honours `/data/scmd/pm/orch-s43h-top-launch.HOLD` | the 5080s after Thu, if it fits | 2 runs × ~3–4 d (draft estimate) | The amendment is a separate signature. |
 | 5 | **The experiment register is split across branches.** X-062's row is now on main too, marked superseded. X-056…X-061 remain on three worktree branches | — | — | A merge decides which is canonical. |
 
@@ -53,6 +54,23 @@ unfilled, and the reason is on hover.
 
 ## 3 · What changed since the 12 Oct 23:45Z pass
 
+- **04:00–04:30Z — node1 thrashing.** scmd-lead's v6a `scmd-export render` (pid 1431939) sits at its own
+  60 GiB scope cap, at 62.5 GB. At 04:22Z: 5 GB available, swap full, PSI full avg300 82%. No scmd-lead
+  session is reachable from here. The orchestrator had the CPU tenants free what they held: the
+  code-tree session KILLED its frozen 7 GB pytest, and the post-mortem session SIGSTOPped its arm-3 view
+  build (2.5 GB). By 04:23Z: 11 GB available, avg60 41%. GPU jobs are unaffected (`l1seq160` 81/100,
+  third at 83–98%). **Consequence: arm 3 is not ready before `l1seq160` ends**, so `init_shown` starts
+  on top without a HOLD.
+- **Tree-train hand-off (04:00Z)**, on `exp/tree-train` 79e50e7, not final:
+  - register rows X-065…X-078 via /experiment-spec, with X-066 READY and X-067 PARTIAL until the GPU smoke;
+  - host admissions (`pilot40m-tree` on node1, `pilot40m-v5e-ctl` on `jiaming-US-Desktop-Infinite-RS`);
+  - queues for node1 (A1: smoke, ~10 min; A2: X-067 tree pilot, ~50–53 h [est]) and ws-rtx4090 (B1:
+    X-066 flat control, ~48.6–50.5 h [d]), both under a deadline/STOP wrapper ending Thu 14:30Z;
+  - a **draft, unsigned** pre-registration (`tests/fixtures/tree_train_prereg.json`: K7/K8 in
+    [S43f]'s rule form).
+
+  **Not launched**: the final sha waits on D27 (the training mask made render-safe like the
+  sampler's), which is frozen behind node1's pressure. The orchestrator will not launch at 79e50e7.
 - **03:15Z — your rulings:** (1) the tree-based spec fills node1 and ws-rtx4090 Tue–Thu, with queues
   requested from the code-tree session; (2) `init_shown` may be held for arm 3's measurement, so the top
   launcher was re-armed as v2 with HOLD support (the first copy launched nothing); (3) manual approval is
