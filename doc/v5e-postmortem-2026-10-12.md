@@ -498,6 +498,40 @@ under `l1seq`.** Arm minus `none`, complement, pooled within card:
 
 ---
 
+### 4c · The sampler re-read at 1,000 targets (`l1seq160_1000`, scored 2026-10-13 12:13Z)
+
+This read covers all 1,000 test targets, so it is no longer the M0 set X-064 used to pick the
+sampler.
+- Seed 1, epoch 100, n = 160, the 881 complement targets.
+- Each chunk was drawn with both samplers on ONE card: 450 targets on RTX 5080s, 550 on RTX 4090s.
+- Source: `/data/scmd/data/x064/passk_variants.json` → `l1seq160_1000`.
+- Report-only; the signed rule fixes [S43f]'s sampler.
+
+| arm | pass@32 `orig` → `l1seq` | gain [CI] | pass@128 | pass@1 | ever solved |
+|---|---|---|---|---|---|
+| none | 0.1025 → **0.2254** | +0.123 [+0.102, +0.144] | 0.135 → **0.264** | 0.035 → 0.147 | 124 → 239 |
+| lean_core | 0.0895 → 0.1947 | +0.105 [+0.087, +0.125] | 0.117 → 0.232 | 0.029 → 0.111 | 107 → 210 |
+| top100 | 0.0808 → 0.1926 | +0.112 [+0.092, +0.132] | 0.106 → 0.228 | 0.027 → 0.112 | 97 → 206 |
+
+Arm minus `none`, pass@32, same card:
+
+| sampler | lean_core − none | top100 − none |
+|---|---|---|
+| `l1seq` | −0.031 [−0.052, −0.010] | −0.033 [−0.056, −0.009] |
+| `orig` | −0.014 [−0.026, −0.002] | −0.021 [−0.034, −0.007] |
+
+**The D7 reading is robust to the sampler.** Both intervals exclude 0 under both samplers.
+
+**Equal compute settles it.** `l1seq` costs 3.9–5.5× per candidate, and it still wins at every
+matched budget on both card types.
+- `none`: `l1seq`@1 vs `orig`@4 is +0.099 [+0.077, +0.121] on the 4090s. `l1seq`@16 vs `orig`@63–72
+  is +0.088.
+- The core arms gain +0.048 to +0.090.
+
+So §10's action 6 condition is met: **adopt `l1seq` (sequential + early exit) as the default v5e
+sampler** for campaigns pre-registered from now on. `[S43h]` keeps its signed headline sampler and
+reads `l1seq` beside it, as signed.
+
 ## 5 · What v5e can and cannot claim
 
 - **There is no reference arm.** v5e has no matched AR arm (none exists on any v5e branch;
@@ -619,6 +653,35 @@ against its validity inputs, an exit code against a reader.
 | `plan/EXPERIMENTS.md` | X-063 = "[S43f] evaluation" | commit `0285070` also uses X-063 for the syntax-aware decoder. One of them needs a new id. |
 
 ---
+
+## 9b · What moved after this report (2026-10-13)
+
+- **Action 1 is DONE.** The maintainer approved it manually, 03:15Z, and the orchestrator carried
+  it out.
+  - `/data/scmd/data/s43f_v1/score/` now holds the rescore (`postmortem/score-rescored/`,
+    byte-identical by `cmp`), so D7 reads "qualifying arms []" with every validity row passing.
+  - The original is kept as `score.unread-orig-2026-10-11/`, with provenance in
+    `score.REPLACED-2026-10-13.txt`. `score-headline/` is untouched.
+- **R9 and per-arm qualification rows are now emitted** by `v5e-score` (`090e94f` on
+  `v5e/core-shown`). `--population`/`--r9` are not yet REQUIRED flags: the rest of action 1's code
+  half is still owed.
+- **CF-18: a caveat on every resumed [S43f] run.**
+  - Fact: `MdlmObjective`'s private mask generator was never checkpointed, so a resumed flat run
+    re-drew its masks from the seed. The orchestrator's code-tree smoke measured it: step-6 loss
+    3.113 resumed against 3.049 uninterrupted.
+  - Resumed runs: none s2 and top100 s1 (third, at step 2,523); top100 s2 and lean_core s2 (after
+    the queue timeouts); top100 s1 again at step 234,639.
+  - Reading — reasoning, not a measurement: a replayed mask stream paired with new examples is
+    still an independent draw of the same distribution, and both core arms trail at BOTH seeds,
+    including seed 1, where the comparator never resumed. So it is not expected to move D7.
+  - The fix is `bd0f6dd`. [S43h] makes its presence a validity condition.
+- **[S43h] is signed for arms 1–2 and arm 1 is training.**
+  - `config/gates.toml` on `v5e/core-shown` (`ae7ffc8`) carries the block:
+    `lean_core_shown` and `init_shown`, the named core SHOWN like every other constant
+    (`doc/v5e-d7-arms-2026-10-13.md`), against these `none` runs, reused.
+  - It replaces X-062.
+  - `lean_core_shown` has trained on third since 03:05Z; `init_shown` follows on top.
+  - Arm 3 (`none_deep`, a rebuilt view) awaits its view freeze and its own signature.
 
 ## 10 · Proposed actions, cheapest first
 
