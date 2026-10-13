@@ -26,10 +26,15 @@ cd "$(git rev-parse --show-toplevel)"
 CMD="${1:-}"; HOST_ID="${2:-}"; REV="${3:-corpus/v5e}"; EPOCH="${3:-}"
 [ -n "$CMD" ] && [ -n "$HOST_ID" ] || { echo "usage: $0 {push|pull|check|ckpt} <host_id> [<rev>|<epoch>]" >&2; exit 2; }
 
-VIEW_LOCAL=/data/scmd/scratch/v5e/view/v5e-ml-b5-cst2k-encode3
-SHARD=corpus_v5e_ml_view
+# [S43h] arm 3 trains on a second view: V5E_VIEW=deep pushes it under its own shard name
+# (`corpus_v5e_ml_view_deep`, which `configs/pilot40m-v5e-nonedeep.toml` reads). Default: [S43f]'s view.
+case "${V5E_VIEW:-encode3}" in
+  encode3) VIEW_LOCAL=/data/scmd/scratch/v5e/view/v5e-ml-b5-cst2k-encode3; SHARD=corpus_v5e_ml_view;;
+  deep)    VIEW_LOCAL=/data/scmd/scratch/v5e/view/v5e-ml-b5-cst2k-deep1; SHARD=corpus_v5e_ml_view_deep;;
+  *) echo "V5E_VIEW must be encode3 or deep" >&2; exit 2;;
+esac
 LDATA=/data/scmd
-RUN_GLOBS=("s43f-*" "micro-v5e-*")
+RUN_GLOBS=("s43f-*" "s43h-*" "micro-v5e-*")
 
 # Resolve the card from config/fleet.toml (one python, no guessing).
 read -r SSH DATA PY < <(PYTHONNOUSERSITE=1 python3 - "$HOST_ID" <<'EOF'
@@ -83,10 +88,12 @@ cmd_pull() {
   rsync -a --partial "${inc[@]}" --exclude '*' "$SSH:$DATA/runs/" "$LDATA/runs/"
   # Draw groups run on that host. Write-once job dirs: never --delete, never overwrite a file node1
   # already has (`--ignore-existing`), so a group drawn twice cannot silently replace the first.
-  if rsh "test -d $DATA/data/s43f_v1/draws"; then
-    mkdir -p "$LDATA/data/s43f_v1/draws"
-    rsync -a --partial --ignore-existing "$SSH:$DATA/data/s43f_v1/draws/" "$LDATA/data/s43f_v1/draws/"
-  fi
+  for camp in s43f_v1 s43h_v1; do
+    if rsh "test -d $DATA/data/$camp/draws"; then
+      mkdir -p "$LDATA/data/$camp/draws"
+      rsync -a --partial --ignore-existing "$SSH:$DATA/data/$camp/draws/" "$LDATA/data/$camp/draws/"
+    fi
+  done
   echo "pulled; the node1 index lags these records until \`metrics.reindex\` (records are the truth)"
 }
 
