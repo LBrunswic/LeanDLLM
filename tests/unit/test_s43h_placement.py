@@ -17,6 +17,8 @@ QUEUES = ROOT / "plan" / "queue"
 PLACED = {
     "pilot40m-v5e-leancore-shown": {"ws-rtx5080-third", "ws-rtx5080-third-gpu1"},
     "pilot40m-v5e-init-shown": {"ws-rtx5080-top", "ws-rtx5080-top-gpu1"},
+    # arm 3 (amended), layout A: one card each, after an arm-1/2 run on that card ends
+    "pilot40m-v5e-nonedeep": {"ws-rtx5080-third-gpu1", "ws-rtx5080-top"},
 }
 
 
@@ -31,12 +33,12 @@ def test_each_shown_tier_is_admitted_exactly_where_the_orchestrator_placed_it(ti
 
 
 def _queues() -> list[dict]:
-    return [tomllib.loads(q.read_text(encoding="utf-8")) for q in sorted(QUEUES.glob("2026-10-13-*-s43h-*.toml"))]
+    return [tomllib.loads(q.read_text(encoding="utf-8")) for q in sorted(QUEUES.glob("2026-10-1[35]-*-s43h-*.toml"))]
 
 
-def test_four_queues_one_seed_per_card_on_an_admitting_host():
+def test_six_queues_one_seed_per_card_on_an_admitting_host():
     qs = _queues()
-    assert len(qs) == 4
+    assert len(qs) == 6
     seen = set()
     for q in qs:
         (job,) = q["job"]
@@ -51,6 +53,15 @@ def test_four_queues_one_seed_per_card_on_an_admitting_host():
         assert job["needs_gpu"] is False  # scmd.train.run takes its own lease
         seen.add((tier, seed))
     assert seen == {(t, s) for t in PLACED for s in ("seed=1", "seed=2")}
+
+
+def test_arm3_trains_one_seed_per_card_on_its_two_cards():
+    by_host = {}
+    for q in _queues():
+        (job,) = q["job"]
+        if "nonedeep" in job["id"]:
+            by_host.setdefault(q["host_id"], []).append(job["id"])
+    assert by_host == {"ws-rtx5080-third-gpu1": ["s43h-nonedeep-s1"], "ws-rtx5080-top": ["s43h-nonedeep-s2"]}
 
 
 def test_run_ids_are_the_names_the_s43h_draw_group_reads():

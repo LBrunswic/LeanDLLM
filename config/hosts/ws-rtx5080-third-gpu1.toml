@@ -49,7 +49,10 @@ tiers_allowed = ["micro", "pilot40m", "pilot40m-v3", "pilot40m-screen",
                  "pilot40m-v5e-foundation",
                  # [S43h] arms 1-2 (maintainer 2026-10-13: "Arm 1 and 2 can already start"; orchestrator
                  # placement): this card trains leancore-shown seed 2; draws stay on node1/ws-rtx4090
-                 "pilot40m-v5e-leancore-shown"]
+                 "pilot40m-v5e-leancore-shown",
+                 # [S43h] arm 3 (amended, maintainer 2026-10-13 "Sign arm 3, push"; layout A "5080s after arms 1-2"):
+                 # this card trains none_deep seed 1 once its arm-1/2 run ends; draws stay on node1/ws-rtx4090
+                 "pilot40m-v5e-nonedeep"]
 lock_path = "/home/jiaming/scmd/locks/gpu1.lock"
 intruder_poll_s = 60
 

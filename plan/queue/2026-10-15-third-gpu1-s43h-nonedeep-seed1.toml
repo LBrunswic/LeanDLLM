@@ -1,0 +1,28 @@
+schema = 1
+name = "2026-10-15-third-gpu1-s43h-nonedeep-seed1"
+created_at = "2026-10-13T15:30:00.000Z"
+until = "2026-10-29T00:00:00.000Z"
+host_id = "ws-rtx5080-third-gpu1"
+cuda_visible_devices = "1"
+
+note = """
+[S43h] arm 3 `none_deep`, seed 1: the none model (tier pilot_v5e_deep) on the deeper view b47d6f49, 100 epochs,
+paired against [S43f]'s reused `none` s1. Amended and SIGNED (maintainer 2026-10-13, bf45da4; label fix 2a87870).
+Placement (layout A, maintainer's choice): third GPU1, launched by the orchestrator once lean_core_shown s2 ends (~Thu 15 Oct 14:00Z).
+Runs from its OWN checkout (~/LeanDLLM-s43h-arm3), never ~/LeanDLLM-v5e, which an arm-1/2 trainer still uses.
+Needs shard corpus_v5e_ml_view_deep on this host. The EPOCH-100 DRAWS may not run here (draw_hosts: seed 1 node1,
+seed 2 ws-rtx4090). timeout_s = 5 days: the design's 3.9-4.2 d per run on a 5080 (1.66x none's step, measured
+on node1's 4090 2026-10-13 12:13Z); a resume guard runs beside it.
+"""
+
+[[job]]
+id = "s43h-nonedeep-s1"
+title = "[S43h] pilot-40M v5e, arm none_deep, seed 1, 100 epochs"
+needs_gpu = false
+timeout_s = 432000
+on_fail = "continue"
+argv = ["/home/jiaming/miniconda3/envs/scmd/bin/python", "-m", "scmd.train.run",
+        "--config", "configs/pilot40m-v5e-nonedeep.toml",
+        "--run-id", "s43h-nonedeep-s1",
+        "--set", "seed=1",
+        "--resume"]
