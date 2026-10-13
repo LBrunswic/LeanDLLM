@@ -708,7 +708,8 @@ def test_on_cuda_compiled_flex_decode_tree_equals_dense_and_never_runs_the_unfus
     if not torch.cuda.is_available():
         pytest.fail("gpu tier selected without CUDA")
     bar = float(gates["S9"]["thresholds"]["impl_equiv_rel_err_max"])
-    c = cfg()
+    # d/h >= 16: the fused flex kernel refuses a head dim below 16 (`cfg()`'s is 12)
+    c = cfg(d=64, h=2)
     bt = {k: v.cuda() for k, v in enc_batch(c, real=5).items()}
     tb = {k: v.cuda() for k, v in tree_batch(c).items()}
     q = tb["canvas"].shape[1]
