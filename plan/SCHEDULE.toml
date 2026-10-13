@@ -18,10 +18,10 @@
 # Times are UTC ISO-8601. `basis` is mandatory: measured / sibling / design estimate / derived.
 
 [meta]
-generated_at = "2026-10-13T19:05:00Z"
+generated_at = "2026-10-13T20:50:00Z"
 horizon_start = "2026-10-13T06:00:00Z"
 horizon_end   = "2026-10-20T06:00:00Z"
-now           = "2026-10-13T19:05:00Z"
+now           = "2026-10-13T20:50:00Z"
 
 [[campaign]]
 key = "l1seq160"
@@ -40,7 +40,7 @@ question = "The code-tree session's workload (doc/tree-train/workload-2026-10-12
 [[lane]]
 id = "node1:0"
 label = "node1 · RTX 4090"
-note = "flat pre-flights since 19:21Z, then init_shown e16 reads; X-067 (A1 approved) awaits its launch"
+note = "X-067 r2 since 20:45Z (smoke, then the pilot); init_shown e16 reads share the card when they fire (>= 6 GB free)"
 [[lane]]
 id = "ws-rtx4090:0"
 label = "ws-rtx4090 · RTX 4090"
@@ -192,11 +192,11 @@ basis = "measured: commits a0cda85 / 04e47c9 (17:53Z); GPU found idle at 18:44Z"
 [[block]]
 lane = "node1:0"
 campaign = "treetrain"
-job = "X-067 tree pilot s1 (after the fix)"
+job = "X-067 tree pilot s1 (A1 code)"
 exp = "X-067"
-what = "A1 APPROVED 18:49Z (51df1bd); queue plan/queue/2026-10-13-node1-x067-tree-pilot-r2.toml (smoke tt-gpusmoke-tree-r2, then x067-tree-s1 --resume, ~48 h [d] at 689 ms/step); needs ~/LeanDLLM-treerun moved off e10a0c1, the step the permission check stopped; awaits the maintainer; stops at Thu 14:30Z; every hour of waiting comes off this window"
-state = "proposed"
-start = "2026-10-13T20:30:00Z"
+what = "LAUNCHED 20:45:07Z on the maintainer's 'Schedule X-067': r2 queue from ~/LeanDLLM-treerun @ bc173f3 (smoke tt-gpusmoke-tree-r2, then x067-tree-s1 --resume, ~48 h [d] at 689 ms/step); cut by run_until Thu 14:30Z; stops at Thu 14:30Z; every hour of waiting comes off this window"
+state = "running"
+start = "2026-10-13T20:45:07Z"
 end   = "2026-10-15T14:30:00Z"
 basis = "window; length is the design's 50-53 h [est], so it will be cut and resume after the draws"
 [[block]]
@@ -251,7 +251,7 @@ why = "X-067's A1 OOMed; the code-tree session diagnoses on CPU first"
 lane = "node1:0"
 start = "2026-10-13T17:55:00Z"
 end   = "2026-10-13T19:20:00Z"
-why = "X-067's fix is in; A1 approved 18:49Z, its launch awaits the maintainer (permission check); init_shown e16 reads moved here"
+why = "X-067's fix is in; A1 approved 18:49Z, its launch waited on the maintainer"
 [[gap]]
 lane = "node1:0"
 start = "2026-10-15T14:30:00Z"
@@ -303,8 +303,14 @@ lane = "node1:0"
 campaign = "treetrain"
 job = "flat pre-flights: 4+7, 3+4, 6+5, ar40m-v5e (400 steps each)"
 exp = "X-074 / X-075"
-what = "supervisor from ~/LeanDLLM-tt-preflight @ bc173f3 (node1 admits the four tiers there), launched 19:20:55Z; log /data/scmd/logs/sup-2026-10-13-node1-flat-preflights.out; the init_shown e16 reads wait for >= 6 GB free"
+what = "all four ok (9m17s / 7m08s / 8m53s / 7m55s wall); from ~/LeanDLLM-tt-preflight @ bc173f3 (since removed); log /data/scmd/logs/sup-2026-10-13-node1-flat-preflights.out"
 state = "running"
 start = "2026-10-13T19:20:55Z"
-end   = "2026-10-13T20:10:00Z"
+end   = "2026-10-13T19:54:08Z"
 basis = "design estimate: ~5-8 min each"
+
+[[gap]]
+lane = "node1:0"
+start = "2026-10-13T19:54:08Z"
+end   = "2026-10-13T20:45:07Z"
+why = "pre-flights done; X-067's one-shot launcher waited on a stale watcher shell that matched its own pgrep pattern; launched by hand"

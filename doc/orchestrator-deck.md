@@ -1,10 +1,10 @@
-# SCMD fleet — the week ahead · 2026-10-13 (19:05Z)
+# SCMD fleet — the week ahead · 2026-10-13 (20:50Z)
 
 > *Analysis deck. Nothing here moves a `config/gates.toml` threshold, edits an `[m]` figure, or
 > emits a report. Every figure names the artifact it was reduced from.*
 
 Four sections, always in this order: **the week ahead** · **decisions that fill the gaps** · **what
-changed** · **what is not claimed**. Re-planned 2026-10-13 19:05Z on node1 by a new orchestrator session (the role was taken with `--force` at 18:43Z: the previous holder's process was gone and its session offline). Earlier passes are in git
+changed** · **what is not claimed**. Re-planned 2026-10-13 20:50Z on node1 by a new orchestrator session (the role was taken with `--force` at 18:43Z: the previous holder's process was gone and its session offline). Earlier passes are in git
 history (`doc/orchestrator-deck.md` on `main`); the 12 Oct deck is `scmd-orchestrator-2026-10-12.html`.
 
 ---
@@ -18,13 +18,12 @@ itself. **Outlined** = proposed — needs an OK before it launches. **Grey** = u
 
 **What the chart says.**
 
-- **5 of 6 cards are working** (ws-rtx5080-bottom is retired, your call of 2026-09-21).
+- **6 of 6 cards are working** (ws-rtx5080-bottom is retired, your call of 2026-09-21).
   - **[S43h] arms 1–2** run on all four 5080s: `lean_core_shown` on third, `init_shown` on top.
   - **X-066 (tree-train's flat control)** runs on ws-rtx4090 since 15:05Z.
-- **node1 runs tree-train's flat pre-flights (from 19:21Z, ~45 min), then the `init_shown` epoch-16 reads.**
-  They moved back from ws-rtx4090, off X-066's card (reader v3, pid 2825370).
-- **X-067 is approved (A1, 18:49Z) but not launched.** The permission check blocked the relaunch. It
-  waits on you, and every hour of waiting comes off its window before the Thu 14:30Z cut.
+- **X-067 (tree pilot) runs on node1 since 20:45Z** on your "Schedule X-067": a 400-step smoke, then the
+  pilot, cut at Thu 14:30Z (~42 h of ~48 h [d]) and resumed after the draws.
+- **The `init_shown` epoch-16 reads** share node1's card when their checkpoints land (reader v3, pid 2825370, needs >= 6 GB free; X-067 uses ~10 GB).
 - **[S43h] arm 3 (`none_deep`) starts by itself** on third GPU1 (~Thu 14:00Z) and top GPU0
   (~Thu 21:00Z); both one-shot launchers are alive. Ends ~Sun–Mon (design estimate 3.9–4.2 d).
 - **Epoch-100 draws for arms 1–2** follow tree-train's Thu 14:30Z deadline: s2 on ws-rtx4090, s1 on node1.
@@ -36,17 +35,30 @@ itself. **Outlined** = proposed — needs an OK before it launches. **Grey** = u
 
 | # | decision | fills | cost | why it is yours |
 |---|---|---|---|---|
-| 1 | **X-067's launch** (A1 APPROVED 18:49Z, recorded `51df1bd`; the relaunch was blocked by the permission check). For reference, A1: Implementation only: `compile_model` now also compiles `decode_tree` (`a0cda85`), and eager flex training is refused on CUDA. The 15:05Z OOM was eager FlexAttention materialising full scores. Fixed smoke: **10.01 GB, 689 ms/step**. The config hash, objective, legality tables, estimator, rules, samplers, population and flat models are unchanged (`tests/fixtures/tree_train_prereg.json` `amendments[0]`; write-up `doc/tree-train/a1-oom-2026-10-13.md`). The host-RSS alarm was a summing artifact: 19.22 GB summed VmRSS vs **5.23 GB PSS** (`e4fad85`), so no sidecar change is in A1 | node1, from your OK → Thu 14:30Z (~42 h if OK'd by 20:00Z) | ~1–2 h of A1's window per hour of delay | Your signature covers the code at `e10a0c1`. A code change under a signed run is yours to admit. |
 | 2 | **What fills top GPU1 and third GPU0 from Thu–Fri** | 2 × 5080 | — | Nothing designed targets a 16 GB card after [S43h]. |
 | 3 | **Third GPU0's heat** (86–91 °C; the owner's daemon caps it 12:00–01:00Z) | — | slower s1 | The box owner's. |
 | 6 | **[S43h] arm 3's timeout margin.** Its queues set `timeout_s = 432000` (5 d) against a 3.9–4.2 d estimate projected from node1's 4090: about 1.2×, X-043's exact case. If a 5080 runs slow, the supervisor kills the run and the card stays dark until someone resumes it (`--resume` keeps the epochs). Raising the timeout changes no rule, but the queue sits in the signed arm-3 checkouts | third GPU1 / top GPU0, Sun–Mon | a dark card for hours if it fires | A change to a signed launch. |
-| 5 | **The register split**: X-065…X-078 on `exp/tree-train`, X-079 on main. The tree-train session will merge it into main if you say so | — | — | A merge into main. |
 
-**Recommendation:** launch X-067 after the epoch-16 reads (~20:30Z). Then node1 gets ~1.75 days of it before the s1 draws need it.
+**Recommendation:** decide arm 3's timeout (row 6) before Thursday, when its launchers fire.
 
 ---
 
 ## 3 · What changed since the 15:30Z pass
+
+- **20:45Z, on your "Merge and clean worktrees, then schedule X-067":**
+  - **X-067 launched** on node1 from `~/LeanDLLM-treerun` @ `bc173f3` (r2 queue).
+    - Its one-shot launcher never fired: it waited on `pgrep`, and an orchestrator watcher shell
+      carrying the same pattern matched it. Stopping that shell was blocked by the permission check,
+      so the launcher was cancelled through its own STOP file and the queue started by hand. **The
+      watcher shell (pid 2875084) is still alive and holds nothing.**
+  - **The register split is closed on `main`** (`b584b92`): X-065…X-078 copied from `exp/tree-train`.
+    `exp/tree-train` itself is not merged into `main` (it carries the v5e lineage).
+  - **21 clean, pushed, idle worktrees removed** (tree-train subagent checkouts, finished placement and
+    experiment checkouts); branches kept. Their `reports/_raw/` session records (32 MB) are in
+    `/data/scmd/pm/worktree-archive/`. Kept: anything dirty, locked, unpushed, busy or script-referenced,
+    and every `bridge-cse_*` session worktree (an offline session may be resumed into it).
+- **Tree-train's four flat pre-flights all ran ok** (19:21–19:54Z, 7–9 min each). Their readings are the
+  tree-train session's.
 
 - **X-067's OOM is diagnosed and fixed** in the code-tree session's ≤90-min bite on node1.
   - Cause: eager FlexAttention in `decode_tree`. Fix: `6ccffea`, merged `a0cda85`; smoke at 10.01 GB / 689 ms.
