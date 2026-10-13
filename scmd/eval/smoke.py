@@ -90,7 +90,14 @@ def probe_targets(decls: Sequence[str], assignment: Mapping[str, Mapping[str, st
 #: arriving through the back door. So the pair is ambiguous TOGETHER: `tier_of_checkpoint` answers
 #: `None` for both and the caller's declaration stands, which is what the run's own
 #: `config_resolved` records anyway.
-UNDECIDABLE_FROM_WEIGHTS: frozenset[str] = frozenset({"micro_dual", "micro_null"})
+#: [S43h] (2026-10-13) adds the second such pair: `pilot_v5e_leancore_shown` is `pilot_v5e_leancore`
+#: with `core_shown`, a forward-pass switch with no tensor of its own, so the two are shape-for-shape
+#: identical. Left out, a shown run's weights would read as the hidden-core tier and
+#: `load_eval_model` would OVERRIDE the declared `pilot_v5e_leancore_shown` — the arm scored as the
+#: thing it is compared against. Both names, for the reason the first pair gives.
+UNDECIDABLE_FROM_WEIGHTS: frozenset[str] = frozenset({"micro_dual", "micro_null",
+                                                      "pilot_v5e_leancore",
+                                                      "pilot_v5e_leancore_shown"})
 
 
 def tier_key(cfg: Any) -> tuple:

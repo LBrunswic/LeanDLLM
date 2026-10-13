@@ -195,3 +195,16 @@ def test_the_weight_stub_matches_a_real_state_dict():
         if cfg.sig_bag:
             assert Scmd(cfg).state_dict()["sigbag.emb.weight"].shape[0] == cfg.sig_vocab, (
                 "the row count IS `sig_vocab` — that is what makes it readable off the weights")
+
+
+def test_the_s43h_shown_core_pair_is_undecidable_together_and_its_large_core_twin_is_not():
+    """[S43h]: `core_shown` is a forward-pass switch, so `pilot_v5e_leancore_shown` is shape-identical
+    to `pilot_v5e_leancore` and BOTH must read as `None` (the declaration stands). Excluding only the
+    shown tier would recover a shown checkpoint as the hidden-core arm it is compared against.
+    `pilot_v5e_init_shown` has its own core size, so its weights still name it."""
+    a, b = TIERS["pilot_v5e_leancore"], TIERS["pilot_v5e_leancore_shown"]
+    assert tier_key(a) == tier_key(b) and a.expected_params() == b.expected_params()
+    for name in ("pilot_v5e_leancore", "pilot_v5e_leancore_shown"):
+        assert name in UNDECIDABLE_FROM_WEIGHTS
+        assert tier_of_checkpoint(_weights(TIERS[name])) is None, name
+    assert tier_of_checkpoint(_weights(TIERS["pilot_v5e_init_shown"])) == "pilot_v5e_init_shown"

@@ -878,7 +878,9 @@ def _built_for_throughput(tier: str, args: argparse.Namespace) -> Any:
 PINNED_BATCH: dict[str, tuple[int, ...]] = {"pilot": (32,), "main": (8,),
                                              # corpus v5e: `configs/pilot40m-v5e.toml` ships 8 x 8.
                                              "pilot_v5e": (8,), "pilot_v5e_leancore": (8,),
-                                             "pilot_v5e_top100": (8,), "pilot_v5e_foundation": (8,)}
+                                             "pilot_v5e_top100": (8,), "pilot_v5e_foundation": (8,),
+                                             "pilot_v5e_leancore_shown": (8,),
+                                             "pilot_v5e_init_shown": (8,)}
 
 
 def _batch_ladder(tier: str, args: argparse.Namespace) -> dict[str, tuple[int, ...]]:
