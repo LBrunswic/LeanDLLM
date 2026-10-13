@@ -157,7 +157,8 @@ def main() -> int:
                                  d["names_sha256"] == e["names_sha256"] == POP_SHA and d["database_id"] == e["database_id"])
     # ---- unk in the universe -------------------------------------------------------------------
     import numpy as np
-    tok = sv.tokenizer()
+    from scmd.eval.v5e_draw import view_tokenizer
+    tok, _where = view_tokenizer(sv)   # the manifest's artifact path may be another host's
     from scmd.common.schemas import SPECIAL_TOKENS
     unk = int(getattr(tok, "unk_id", SPECIAL_TOKENS.index("<unk>")))
     n_unk = int(np.count_nonzero(np.asarray(sv._u["view"][0]) == unk))
