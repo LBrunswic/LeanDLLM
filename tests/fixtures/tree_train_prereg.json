@@ -1,0 +1,44 @@
+{
+  "_doc": "DRAFT PRE-REGISTRATION of the code-tree training campaign's first comparison: X-067 (tree pilot) against X-066 (flat control, distinct init), with X-068 (tree-AR) as the K8 control. Written 2026-10-13 BEFORE any of these arms trains a step. UNSIGNED: `signed_by` is null until the maintainer signs. Training may start before signature only if the maintainer says so (orchestrator, 2026-10-13); the decision rule below is fixed now either way, and a signature may only adopt or reject it, never move it after a number exists. Nothing here is a config/gates.toml row. Design: doc/tree-train/workload-2026-10-12.md (D1-D26), proposals doc/tree-train/proposal-*.md, instruments doc/tree-train/x065-instruments-2026-10-13.md.",
+  "status": "draft",
+  "signed_by": null,
+  "signed_at": null,
+  "declared_at": "2026-10-13",
+  "declared_from": "exp/tree-train",
+  "question": "Does generating proofs as Lean surface-Syntax trees (frontier-weighted any-order denoising over a series-parallel order, tactic chain, structural PE, legality mask) beat the flat cst2k masked-diffusion model on verified pass@32 over the ambient floor's complement, when both are trained identically for 100 epochs from the same initial weights and each is drawn with its own best pre-declared sampler?",
+  "horizon": {"epochs": 100, "headline_epoch": 100, "report_only_epochs": [16, 50], "why": "a short-budget ranking can invert at 100 epochs (doc/lr-review-2026-09-20.md); only e100 is read"},
+  "arms": [
+    {"id": "X-066", "arm": "flat_ctl", "config": "configs/pilot40m-v5e-ctl.toml", "run_tier": "pilot40m-v5e-ctl", "model_tier": "pilot_v5e", "seeds": [1, 2], "init_seed_from_run": true, "role": "the shared flat comparator (D23)"},
+    {"id": "X-067", "arm": "tree", "config": "configs/pilot40m-tree.toml", "run_tier": "pilot40m-tree", "model_tier": "pilot_tree", "seeds": [1, 2], "init_seed_from_run": true, "tree_policy": "frontier", "tree_pe": "struct", "role": "the tree pilot"},
+    {"id": "X-068", "arm": "tree_ar", "config": "configs/pilot40m-tree-ar.toml", "run_tier": "pilot40m-tree-ar", "model_tier": "pilot_tree", "seeds": [1, 2], "init_seed_from_run": true, "tree_policy": "preorder", "causal": true, "role": "K8: the fixed-order tree-AR control"}
+  ],
+  "matched_on": ["view 545a1e67 (178,717 rows; 161,461 train-side in both splits)", "pilot 2+9 d512 geometry (Lt 1024, Lp 256, K 128, H 1024)", "optimiser, schedule, micro 8 x accum 8, LR 3e-4, 100 epochs, EMA", "init_seed = seed for every shared parameter (tree_* initialised after R9 calibration from derive(init_seed, 'tree'), D15)", "data order per (seed, epoch, row)"],
+  "not_matched_and_why": ["the output space: the tree adds n_cons = 587 constructor rows and a legality mask (that is the treatment)", "the training objective's state law (frontier order ideals vs MDLM masks) (the treatment)", "the decoder canvas (Ln <= 1024 nodes vs Ly = 512 tokens)"],
+  "population": {"fixture": "tests/fixtures/eval_populations_v5e.json", "name": "test1000", "sha": "6d09b412fe4ad3ac2a2317cc31de2eb6dc1abf0f33c8d30e84d4c7b10b5c4fc5", "seed": 20261004, "scored_on": "the complement of the ambient floor (881 targets at [S43f]'s floor, /data/scmd/data/s43f_v1/floor/floor.json)"},
+  "samplers": {
+    "tree": {"class": "TreeSampler", "policy": "sequential", "temperature": 0.7, "ln": 1024, "render_safe": true, "why": "the analogue of the flat incumbent's one-commit-per-step; other policies are X-077, report-only"},
+    "flat": {"class": "ConfidenceSampler", "syntax": "l1", "max_take_per_step": 1, "steps": 512, "early_exit": true, "compact": true, "shared_memory": true, "temperature": 0.7, "why": "the incumbent (X-064 M0, l1seq160)"},
+    "draws_per_target": 160, "draws_min": 33, "draws_min_pass128": 129,
+    "verification": "render -> tree_print (scmd-bench exp/tree-print 67cd1bf) for tree draws; kernel-mode v5e_verify at [S43f]'s pins (scmd-bench-probe 9491050) for both"
+  },
+  "ranking_key": "verified pass@32 on the floor complement, EMA weights, epoch 100 (Codex estimator, scmd.eval.passk); pass@1 and pass@128 reported beside it",
+  "decision_rules": {
+    "K7_tree_vs_flat": "gain_s(t) = tree's pass@32 at seed s on target t minus flat_ctl's at the same seed. The tree QUALIFIES iff mean_t gain_s(t) > 0 for s = 1 AND s = 2, and the 95% bootstrap interval of the two-seed mean gain excludes 0 (targets resampled with replacement, shared across seeds, 10,000 resamples, numpy default_rng(20261004)). Otherwise K7 fires: the tree is not credited over the flat path at this scale.",
+    "K8_tree_vs_tree_ar": "the same rule with tree_ar in place of flat_ctl. If the tree does not qualify over tree_ar, its gain (if any) is credited to the tree representation, not to the diffusion-like order.",
+    "incumbent_check_report_only": "tree pass@32 against [S43f] none e100 drawn with the flat incumbent on the same card class is reported; it does not decide (init differs: [S43f] used init_seed 0).",
+    "matched_compute_report_only": "pass@k at equal sampling GPU-seconds (draw manifests' wall_s) is reported beside the per-draw rule."
+  },
+  "validity_refusals": [
+    "draws of two compared arms at one (epoch, seed) not on one card class (4090: node1, jiaming-US-Desktop-Infinite-RS; GAP-M7-008)",
+    "two seeds of one arm sharing init_seed (distinct_init)",
+    "population sha mismatch",
+    "a scored target with fewer than draws_min valid draws",
+    "unverified fraction > 0.01; verdict conflicts > 0",
+    "tree sampler bug counters illegal + canvas_overflow > 0",
+    "gold positive control through the same render -> print -> verify path below 0.99 (measured 0.997 on 2026-10-13)",
+    "a run that did not reach epoch 100 is not read at the headline (it is resumed, not read early)"
+  ],
+  "stop_for_cost_report_only": "at e50, if the tree trails flat_ctl by more than 0.03 complement pass@32 at both seeds, the maintainer may stop X-069/X-070 before they launch; never applied before e50 and never to X-067/X-068 themselves",
+  "falsification": "K7 fires if the two-seed mean gain is <= 0 or its interval includes 0. The X-064 evidence (sequential sampling already removes ~80% of syntax failures) is the stated headwind; a null here is a result, not a reason to re-scope.",
+  "prohibitions": ["no threshold in this file moves after any X-066/X-067/X-068 checkpoint is drawn", "no sampler knob is chosen after seeing e100 draws", "no arm is dropped after seeing its draws"]
+}

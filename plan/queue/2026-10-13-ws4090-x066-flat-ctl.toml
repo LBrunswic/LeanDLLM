@@ -1,0 +1,32 @@
+schema = 1
+name = "2026-10-13-ws4090-x066-flat-ctl"
+created_at = "2026-10-13T03:30:00.000Z"
+until = "2026-10-15T14:00:00.000Z"
+host_id = "jiaming-US-Desktop-Infinite-RS"
+cuda_visible_devices = "0"
+
+note = """
+Code-tree training: X-066, the shared FLAT control with distinct init — [S43f]'s `none` arm
+(configs/pilot40m-v5e-none.toml) plus `run.init_seed_from_run = true` (D22/D23), seed 1, 100 epochs,
+--resume. It is the matched-init comparator for X-067 (node1, seed 1; same card class, init_seed 1)
+and for every path-B arm. 48.6-50.5 h [d] = [S43f]'s 4090 694-721 ms/step x 252,300 steps.
+Run from a checkout of exp/tree-train at the hand-off's sha (this host's file
+config/hosts/jiaming-US-Desktop-Infinite-RS.toml admits `pilot40m-v5e-ctl` at that sha). Needs the v5e
+view this host already holds; NOT the tree sidecar. Resume after a cut is bitwise (CF-18 fixed in
+bd0f6dd); a cut loses <= 1 epoch.
+
+STOP: `touch /data/scmd/pm/tree-train.STOP` ON THIS HOST (the path is resolved locally).
+"""
+
+[[job]]
+id = "x066-ctl-s1"
+title = "X-066 flat control (distinct init), seed 1, 100 epochs (resumable)"
+needs_gpu = false
+timeout_s = 200000
+on_fail = "continue"
+argv = ["/home/jiaming/anaconda3/envs/scmd-t211/bin/python", "tools/run_until.py",
+        "--deadline", "2026-10-15T14:30:00Z", "--stop-file", "/data/scmd/pm/tree-train.STOP",
+        "--rss-log", "/data/scmd/pm/x066-ctl-s1.rss.json", "--",
+        "/home/jiaming/anaconda3/envs/scmd-t211/bin/python", "-m", "scmd.train.run",
+        "--config", "configs/pilot40m-v5e-ctl.toml", "--run-id", "x066-ctl-s1",
+        "--set", "seed=1", "--resume"]

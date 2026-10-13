@@ -1,0 +1,108 @@
+"""Run a command until it ends, a wall-clock deadline passes, or a STOP file appears.
+
+    python tools/run_until.py --deadline 2026-10-15T14:30:00Z --stop-file /data/scmd/pm/x.STOP \
+        --rss-log /data/scmd/pm/x.rss.json -- python -m scmd.train.run --config … --resume
+
+WHY. `scmd.pm.supervisor` has `until` (no NEW job starts after it) and a per-job `timeout_s`, but
+nothing that stops a RUNNING job at a horizon someone else needs the card for, and no STOP file an
+operator can touch. A 100-epoch run checkpoints at every epoch end (`ckpt.every_steps = 0`), so
+stopping it loses at most one epoch and `--resume` continues from the last one: this wrapper turns
+that into a clean, bounded handover. It also records the job's peak host RSS (the process tree's
+summed VmRSS), which the orchestrator needs to place a GPU job beside node1's CPU tenants.
+
+On a deadline or STOP it sends SIGTERM to the child's process group, waits `--grace-s`, then
+SIGKILL. Exit codes: the child's own on a natural end; 75 (EX_TEMPFAIL, "resume later") when it was
+stopped. Stdlib only.
+"""
+
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import json
+import os
+import signal
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+EX_STOPPED = 75
+
+
+def _utc(s: str) -> float:
+    return dt.datetime.fromisoformat(s.replace("Z", "+00:00")).timestamp()
+
+
+def _tree_rss_kb(root: int) -> int:
+    """Summed VmRSS (kB) of `root` and every descendant, from /proc."""
+    kids: dict[int, list[int]] = {}
+    for p in Path("/proc").iterdir():
+        if not p.name.isdigit():
+            continue
+        try:
+            ppid = int((p / "stat").read_text().rsplit(")", 1)[1].split()[1])
+        except (OSError, IndexError, ValueError):
+            continue
+        kids.setdefault(ppid, []).append(int(p.name))
+    total, todo = 0, [root]
+    while todo:
+        pid = todo.pop()
+        todo.extend(kids.get(pid, []))
+        try:
+            for line in Path(f"/proc/{pid}/status").read_text().splitlines():
+                if line.startswith("VmRSS:"):
+                    total += int(line.split()[1])
+                    break
+        except OSError:
+            pass
+    return total
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap.add_argument("--deadline", required=True, help="UTC stamp, e.g. 2026-10-15T14:30:00Z")
+    ap.add_argument("--stop-file", required=True)
+    ap.add_argument("--rss-log", default="")
+    ap.add_argument("--poll-s", type=float, default=30.0)
+    ap.add_argument("--grace-s", type=float, default=120.0)
+    ap.add_argument("cmd", nargs=argparse.REMAINDER)
+    a = ap.parse_args(argv)
+    cmd = a.cmd[1:] if a.cmd[:1] == ["--"] else a.cmd
+    if not cmd:
+        ap.error("no command after --")
+    deadline = _utc(a.deadline)
+    stop = Path(a.stop_file)
+    if time.time() >= deadline or stop.exists():
+        print(f"run_until: not starting — deadline passed or {stop} exists", flush=True)
+        return EX_STOPPED
+    child = subprocess.Popen(cmd, start_new_session=True)
+    peak, why = 0, ""
+    while True:
+        try:
+            rc = child.wait(timeout=a.poll_s)
+            break
+        except subprocess.TimeoutExpired:
+            pass
+        peak = max(peak, _tree_rss_kb(child.pid))
+        if a.rss_log:
+            Path(a.rss_log).write_text(json.dumps({"peak_rss_gb": round(peak / 1048576, 3),
+                                                   "pid": child.pid, "at": time.time()}))
+        why = "deadline" if time.time() >= deadline else ("stop_file" if stop.exists() else "")
+        if why:
+            print(f"run_until: {why} — SIGTERM to process group {child.pid}", flush=True)
+            os.killpg(child.pid, signal.SIGTERM)
+            try:
+                child.wait(timeout=a.grace_s)
+            except subprocess.TimeoutExpired:
+                os.killpg(child.pid, signal.SIGKILL)
+                child.wait()
+            rc = EX_STOPPED
+            break
+    print(f"run_until: exit {rc} ({why or 'natural end'}); peak host RSS "
+          f"{peak / 1048576:.2f} GB", flush=True)
+    return rc
+
+
+if __name__ == "__main__":
+    sys.exit(main())

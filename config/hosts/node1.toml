@@ -83,7 +83,11 @@ tiers_allowed = ["tiny", "pilot40m", "pilot40m-v3", "ar40m", "main150m", "stretc
                  "micro-v5e", "micro-v5e-emit-base", "micro-v5e-emit-eos",
                  "micro-v5e-emit-gate", "micro-v5e-emit-eosgate",
                  # [S43f], re-signed 2026-10-07 (BD-033): this card runs its placed arm only
-                 "pilot40m-v5e-top100"]
+                 "pilot40m-v5e-top100",
+                 # 2026-10-13, the maintainer's GPU window (orchestrator hand-off): X-067, the tree
+                 # pilot (configs/pilot40m-tree.toml) and its GPU smoke — paired with X-066 on
+                 # jiaming-US-Desktop-Infinite-RS (the same 4090 card class).
+                 "pilot40m-tree"]
 lock_path = "/data/scmd/locks/gpu0.lock"
 # `ollama` listens on 127.0.0.1:11434 and is a LAZY GPU consumer — it allocates several GB the
 # instant anyone sends it a request. flock is advisory and cannot stop it, so the trainer polls
