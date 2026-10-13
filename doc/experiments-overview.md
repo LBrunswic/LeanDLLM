@@ -68,7 +68,8 @@ as the binding constraint and which **no experiment on this list touches**.
 | X-033…X-035 | weight negation | regularisation | designed (X-035 deferred by you) | — |
 | [S43f] / X-063 | the first v5e pilot | named core | **measured** — D7 = none | replace `score/`? |
 | X-064 | tree-structured proofs | sampler / representation | M0–M5 **measured**; `l1seq160` **running** | tree vs sampler is yours |
-| X-062 | v5e foundation arm | named core | **approved**; marker owed | — |
+| X-062 | v5e foundation arm | named core | **superseded** by [S43h] | — |
+| [S43h] | show the core / deepen the view | named core, view | **drafted**, unsigned | sign; place arm 3 |
 | X-040…X-047 | proposals and infrastructure | — | proposed / superseded | see the last slide |
 
 ---
@@ -442,15 +443,38 @@ Tree vs sampler is the maintainer's decision (§6 of the report).
 
 ---
 
-## X-062 · The v5e foundation arm
+## X-062 · The v5e foundation arm *(superseded by [S43h])*
 
 **Question.** Does a static foundation core (401 Lean 4 core constants, chosen for
 identifiability) raise verified pass@32 over [S43f] `none` at the same seed?
 **What is varied.** The core: `foundation` vs [S43f]'s `none`, seeds 1 and 2.
-**Pre-registered metric.** The [S43g] draft (spec §10, `orch/v5e-foundation-pilot`).
+**Pre-registered metric.** The [S43g] draft (spec §10, `orch/v5e-foundation-pilot`). It was never
+put into `config/gates.toml`.
+**Result.** None. Never run.
+**What it adds.** The design pattern [S43h] reuses: no epoch fallback, draws pinned to `none`'s
+cards, and an inert-first commit order.
+**Status.** **SUPERSEDED by [S43h]** (maintainer, 2026-10-13). A core constant that is named but
+never shown is what made [S43f]'s core arms lose, and a static foundation core repeats it. Its held
+supervisors on third were stopped on 2026-10-13.
+
+---
+
+## [S43h] · The [S43f] follow-up — show the core, or deepen the view *(draft, unsigned)*
+
+**Question.** Three questions, each against [S43f]'s reused `none`:
+(1) Does a static core help once its constants are **shown** like every other constant
+(`lean_core_shown`, 164)? (2) Does it help more with 1,164 Init constants (`init_shown`)? (3) Does a
+deeper view help `none` (`none_deep`: structure fields, owners, instances, depth-2 ancestors)?
+**What is varied.** One axis per arm; 2 seeds × 100 epochs each. Arms 1–2 present exactly `none`'s
+slots, order and K (pinned on 1,000 targets).
+**Pre-registered metric.** Per arm: pass@32 gain over `none` greater than 0 at both seeds, with a
+95% target-bootstrap CI of the two-seed mean excluding 0. Headline on [S43f]'s ConfidenceSampler;
+the sequential sampler is report-only. Launch code must carry `bd0f6dd` (CF-18).
 **Result.** None. Not run.
-**What it adds.** —
-**Status.** BUILT and placed on third GPU0/1. **[S43g] approved by the maintainer 2026-10-12.** The marker is not yet created (a permission refusal in the orchestrator session), and the block is not yet in `config/gates.toml`.
+**What it adds.** The direct test of the post-mortem's mechanism: named but never shown.
+**Status.** Draft `doc/v5e-S43h-draft-2026-10-13.md` (post-mortem session, `v5e/core-shown`).
+Arms 1–2 have code, tests and an inert proof. Arm 3's view, the smoke, the unit suite and the
+signature are pending.
 
 ---
 
