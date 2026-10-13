@@ -135,7 +135,7 @@ document.querySelectorAll('.gantt [data-tip]').forEach(g=>{
 <ul>
 <li><strong>X-067 launched</strong> on node1 from <code>~/LeanDLLM-treerun</code> @ <code>bc173f3</code> (r2 queue).
 <ul>
-<li>Its one-shot launcher never fired: it waited on <code>pgrep</code>, and an orchestrator watcher shell carrying the same pattern matched it. Stopping that shell was blocked by the permission check, so the launcher was cancelled through its own STOP file and the queue started by hand. <strong>The watcher shell (pid 2875084) is still alive and holds nothing.</strong></li>
+<li>Its one-shot launcher never fired: it waited on <code>pgrep</code>, and an orchestrator watcher shell carrying the same pattern matched it. Stopping that shell was blocked by the permission check, so the launcher was cancelled through its own STOP file and the queue started by hand. The watcher shell (pid 2875084) has since been stopped by its background time limit.</li>
 </ul></li>
 <li><strong>The register split is closed on <code>main</code></strong> (<code>b584b92</code>): X-065…X-078 copied from <code>exp/tree-train</code>. <code>exp/tree-train</code> itself is not merged into <code>main</code> (it carries the v5e lineage).</li>
 <li><strong>21 clean, pushed, idle worktrees removed</strong> (tree-train subagent checkouts, finished placement and experiment checkouts); branches kept. Their <code>reports/_raw/</code> session records (32 MB) are in <code>/data/scmd/pm/worktree-archive/</code>. Kept: anything dirty, locked, unpushed, busy or script-referenced, and every <code>bridge-cse_*</code> session worktree (an offline session may be resumed into it).</li>

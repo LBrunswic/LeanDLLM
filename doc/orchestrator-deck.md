@@ -52,8 +52,8 @@ itself. **Outlined** = proposed — needs an OK before it launches. **Grey** = u
   - **X-067 launched** on node1 from `~/LeanDLLM-treerun` @ `bc173f3` (r2 queue).
     - Its one-shot launcher never fired: it waited on `pgrep`, and an orchestrator watcher shell
       carrying the same pattern matched it. Stopping that shell was blocked by the permission check,
-      so the launcher was cancelled through its own STOP file and the queue started by hand. **The
-      watcher shell (pid 2875084) is still alive and holds nothing.**
+      so the launcher was cancelled through its own STOP file and the queue started by hand. The
+      watcher shell (pid 2875084) has since been stopped by its background time limit.
   - **The register split is closed on `main`** (`b584b92`): X-065…X-078 copied from `exp/tree-train`.
     `exp/tree-train` itself is not merged into `main` (it carries the v5e lineage).
   - **21 clean, pushed, idle worktrees removed** (tree-train subagent checkouts, finished placement and
