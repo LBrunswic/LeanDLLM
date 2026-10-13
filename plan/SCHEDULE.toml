@@ -18,10 +18,10 @@
 # Times are UTC ISO-8601. `basis` is mandatory: measured / sibling / design estimate / derived.
 
 [meta]
-generated_at = "2026-10-13T10:20:00Z"
+generated_at = "2026-10-13T11:35:00Z"
 horizon_start = "2026-10-13T06:00:00Z"
 horizon_end   = "2026-10-20T06:00:00Z"
-now           = "2026-10-13T10:20:00Z"
+now           = "2026-10-13T11:35:00Z"
 
 [[campaign]]
 key = "l1seq160"
@@ -71,13 +71,13 @@ note = "the maintainer's workstation; 16 GB; nothing staged for v5e"
 [[block]]
 lane = "ws-rtx4090:0"
 campaign = "l1seq160"
-job = "l1seq160 last chunk c54"
+job = "l1seq160 last chunk c54 (done)"
 exp = "X-064"
-what = "rworker2.sh, chunk c54 (both samplers x 3 arms)"
+what = "rworker2.sh, chunk c54; all 100 chunks drawn by ~11:00Z"
 state = "running"
 start = "2026-10-12T06:09:00Z"
-end   = "2026-10-13T10:45:00Z"
-basis = "derived: ~1.5 h per chunk on this card, claimed 08:59Z"
+end   = "2026-10-13T11:00:00Z"
+basis = "measured: claim dir 100/100 done at 11:21Z"
 [[block]]
 lane = "node1:0"
 campaign = "l1seq160"
@@ -178,9 +178,9 @@ job = "X-066 flat control s1 (100 ep)"
 exp = "X-066"
 what = "e10a0c1; 48.6-50.5 h [d]; stops at Thu 14:30Z"
 state = "proposed"
-start = "2026-10-13T11:00:00Z"
+start = "2026-10-13T11:40:00Z"
 end   = "2026-10-15T14:30:00Z"
-basis = "window: after l1seq160's last chunk to the deadline"
+basis = "window: from the maintainer's answer (not yet given) to the deadline"
 # ── [S43h] epoch-100 draws (signed; launched by the orchestrator at each arm's end; seed 1 node1, seed 2 ws-rtx4090)
 [[block]]
 lane = "ws-rtx4090:0"
@@ -204,6 +204,11 @@ end   = "2026-10-16T14:00:00Z"
 basis = "draft: ~8 h per group"
 
 # ── gaps
+[[gap]]
+lane = "ws-rtx4090:0"
+start = "2026-10-13T11:00:00Z"
+end   = "2026-10-13T11:40:00Z"
+why = "l1seq160 done; X-066 waits on the maintainer's signature + scale OK"
 [[gap]]
 lane = "node1:0"
 start = "2026-10-13T09:38:00Z"

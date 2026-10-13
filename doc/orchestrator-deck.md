@@ -1,4 +1,4 @@
-# SCMD fleet — the week ahead · 2026-10-13 (10:20Z)
+# SCMD fleet — the week ahead · 2026-10-13 (11:35Z)
 
 > *Analysis deck. Nothing here moves a `config/gates.toml` threshold, edits an `[m]` figure, or
 > emits a report. Every figure names the artifact it was reduced from.*
@@ -19,12 +19,11 @@ itself. **Outlined** = proposed — needs an OK before it launches. **Grey** = u
 
 **What the chart says.**
 
-- **5 of 7 cards are working.**
+- **4 of 7 cards are working** (as of 11:30Z; ws-rtx4090 finished `l1seq160`'s last chunk ~11:00Z).
   - **[S43h] arms 1–2 (X-079) train on all four 5080s**: `lean_core_shown` on third since 03:05Z,
     and `init_shown` on top since 09:47Z / ~10:05Z. Every start record is checked (arm, core list,
     core sha, clean code at `2653fc8`), and resume guards are on.
-  - **ws-rtx4090 draws `l1seq160`'s last chunk** (c54, ~10:45Z).
-- **node1's GPU is dark since 09:38Z, waiting on you**: tree-train's X-067 needs your signature and
+- **node1's GPU (since 09:38Z) and ws-rtx4090's (since ~11:00Z) are dark, waiting on you**: tree-train's X-067 needs your signature and
   scale OK (section 2). Meanwhile **[S43h]'s epoch-16 stop-clause reads run there automatically** as
   each checkpoint lands, from ~12:45Z (~25 s each).
 - **[S43h]'s training ends Thu–Fri.** `lean_core_shown` s2 ~Thu 14:00Z; `init_shown` ~Thu 21:00Z;
@@ -54,6 +53,26 @@ work.
 
 ## 3 · What changed since the 09:50Z pass
 
+- **11:35Z.**
+  - **`l1seq160` is fully drawn** (100/100, ~11:00Z). The 1,000-target finalize waits on top's
+    verifier, which is again on a slow module: batch p324, 1,792 candidates, a single `rowcheck` at
+    100% since 09:11Z.
+  - **The finalize watcher had a bug**: `pending.py` hard-reads `m0_targets_200.txt` from its staging
+    dir, so the 1,000-target staging returned an empty count. It is patched and re-armed.
+  - **v6b's parity on third, full v6a scale against P5's own outputs**: merge 14/14 files
+    byte-identical (1,398 s, anon peak 49.2 GB, scope peak 65.7 GB with cache, min available 67.3 GB);
+    ambient and relations also at parity. `examples`, the last stage, is running.
+    - **Its `AllowedCPUs=2-11` was not enforced**: user@1000 delegates no cpuset controller, so its
+      process ran on core 15. It now runs under `taskset` (every task 2–11), one heavy process at a
+      time.
+  - **The arm-3 pipeline's CPU part on third finished at 11:22Z**: build, splits, audit and probes ok;
+    the inert proof identical, 38/38 files. **Its guard tripped at a normal clock** on
+    `lean_core_shown` s2 (1.056×, 1.055×). The source is ambiguous between its own job and v6b's.
+    **That guard could detect but not freeze from 10:49 to 11:22Z** (a wrong process group after a
+    relaunch); disclosed by the post-mortem session. s2 has stayed at ~1.03–1.05× since, with only
+    v6b beside it. This is under the 5% rule, and costs ~2–3 h over the run.
+  - **`deep_gates` and the Lean oracle move to node1** (PSI ~0 at 11:24Z, 37 GB available), in
+    capped scopes on cores 16–31, so third carries only the trainers and one v6b process.
 - **`l1seq160` drew 99 of 100 chunks.** node1's worker finished at 09:38Z and top's at ~09:46Z. The
   last chunk (c54) is on ws-rtx4090. `wait1000.sh` merges and scores all 1,000 targets once it lands
   and top's verifier has caught up, under key `l1seq160_1000`, staged on NVMe in a 16 GB scope.
