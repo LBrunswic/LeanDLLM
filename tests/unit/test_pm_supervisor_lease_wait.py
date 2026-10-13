@@ -25,7 +25,7 @@ from scmd.pm.queue import JobStatus, parse_queue
 
 
 def _queue(marker: Path) -> str:
-    return f'''schema = 1
+    return f'''schema = 2
 name = "lease-wait"
 created_at = "2026-09-13T00:00:00.000Z"
 until = "2099-01-01T00:00:00.000Z"
@@ -35,6 +35,8 @@ id = "draw"
 title = "a GPU job that must wait for the card"
 needs_gpu = true
 timeout_s = 60
+expected_minutes = 0.5
+expected_minutes_source = "test fixture: a one-line python -c, no card"
 on_fail = "continue"
 argv = ["{sys.executable}", "-c", "open({str(marker)!r}, 'w').write('ran')"]
 '''

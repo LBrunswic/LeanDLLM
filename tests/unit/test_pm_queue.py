@@ -10,12 +10,17 @@ the box rebooted.
 from __future__ import annotations
 
 import json
+import warnings
 
 import pytest
 
 from scmd.pm.queue import (
     DEFAULT_TIMEOUT_S,
+    DURATION_SCHEMA,
+    KNOWN_QUEUE_SCHEMAS,
     QUEUE_SCHEMA,
+    TIMEOUT_FACTOR,
+    QueueDurationWarning,
     Guard,
     GuardContext,
     JobStatus,
@@ -32,8 +37,10 @@ HORIZON = "2026-08-09T10:00:00.000Z"
 NOW = 1.7e9
 
 
-def q(body: str, *, until: str = HORIZON) -> str:
-    return f'schema = {QUEUE_SCHEMA}\nname = "t"\nuntil = "{until}"\n\n{body}'
+def q(body: str, *, until: str = HORIZON, schema: int = 1) -> str:
+    """Schema 1 by default: most tests here are about guards, deps and placement, and a schema-2
+    queue would make every one of them restate a duration. The X-043 block below sets schema 2."""
+    return f'schema = {schema}\nname = "t"\nuntil = "{until}"\n\n{body}'
 
 
 def job(jid: str, **kw) -> str:
@@ -244,12 +251,18 @@ def test_every_log_line_carries_its_own_timestamp(tmp_path):
 
 # ══ round trip ═══════════════════════════════════════════════════════════════════════════════════
 def test_a_realistic_queue_parses_and_schedules_in_order():
+    # Written as a NEW queue is (schema 2, X-043): every job carries its duration and its source.
+    dur = {"expected_minutes_source": "test fixture (no card)"}
     text = q(
-        job("wait-ar", guard="run_complete:s17-pilot40m-ar", timeout_s=60)
-        + job("eval-ar", after=["wait-ar"], needs_gpu=True, timeout_s=7200)
-        + job("decide-r4", after=["eval-ar"])
+        job("wait-ar", guard="run_complete:s17-pilot40m-ar", timeout_s=60,
+            expected_minutes=0.5, **dur)
+        + job("eval-ar", after=["wait-ar"], needs_gpu=True, timeout_s=7200,
+              expected_minutes=60, **dur)
+        + job("decide-r4", after=["eval-ar"], expected_minutes=5, **dur),
+        schema=DURATION_SCHEMA,
     )
     parsed = parse_queue(text)
+    assert parsed.warnings == ()
     assert [j.id for j in parsed.jobs] == ["wait-ar", "eval-ar", "decide-r4"]
     assert parsed.job("eval-ar").needs_gpu and parsed.job("eval-ar").on_fail is OnFail.STOP
 
@@ -347,10 +360,137 @@ def test_every_committed_queue_file_still_parses():
     refused: list[str] = []
     for f in files:
         try:
-            parse_queue(f.read_text(encoding="utf-8"), source=str(f))
+            # X-043's legacy warning fires on most of these by design; it is asserted in the X-043
+            # block, and here it would only bury the one line this test exists to print.
+            with warnings.catch_warnings():
+                warnings.simplefilter("ignore", QueueDurationWarning)
+                parse_queue(f.read_text(encoding="utf-8"), source=str(f))
         except QueueError as exc:  # pragma: no cover - the assertion below is the report
             refused.append(f"{Path(f).name}: {exc}")
     assert not refused, "committed queue files no longer parse:\n  " + "\n  ".join(refused)
+
+
+# ══ X-043 — a declared duration behind every timeout ═════════════════════════════════════════════
+# Three kills from a `timeout_s` derived from a design estimate, not a measured rate: P17 Phase 0k
+# (13 of 16 branches written), and [S43f]'s training queues (`d06cf8d`, three kills; the measured
+# rate was committed at `4295cef` 47 h before the first). Every session held every term of the
+# product and none formed it. The field is the forcing function: the file does not load until
+# someone writes the rate down.
+
+SRC = "s43f-none-s1 ms/step p50 721 (ada-24g) x 252,300 steps"
+
+
+def test_x043_a_timeout_below_twice_the_declared_duration_is_refused_naming_job_numbers_and_rule():
+    text = q(job("train", timeout_s=7199, expected_minutes=60, expected_minutes_source=SRC),
+             schema=DURATION_SCHEMA)
+    with pytest.raises(QueueError) as exc:
+        parse_queue(text, source="x.toml")
+    msg = str(exc.value)
+    assert "'train'" in msg                       # the job
+    assert "7199" in msg and "60" in msg          # both numbers
+    assert "7200" in msg                          # the floor it missed
+    assert "timeout_s >= 2 x expected_minutes" in msg   # the rule
+    assert "X-043" in msg
+
+
+def test_x043_a_timeout_at_or_above_twice_is_accepted():
+    for t in (7200, 7201, 86400):
+        parsed = parse_queue(q(job("train", timeout_s=t, expected_minutes=60,
+                                   expected_minutes_source=SRC), schema=DURATION_SCHEMA))
+        j = parsed.job("train")
+        assert j.expected_minutes == 60.0
+        assert j.expected_minutes_source == SRC
+        assert j.timeout_ratio == pytest.approx(t / 3600.0)
+        assert parsed.warnings == ()
+
+
+def test_x043_the_default_timeout_is_checked_too():
+    """The 3,600 s default is itself an undeclared estimate: a 45-minute job relying on it has a
+    1.33x margin, and that is the same kill. Declared, it is refused; with timeout_s raised, not."""
+    with pytest.raises(QueueError, match="below 2 x expected_minutes"):
+        parse_queue(q(job("eval", expected_minutes=45, expected_minutes_source=SRC),
+                      schema=DURATION_SCHEMA))
+    parsed = parse_queue(q(job("eval", expected_minutes=30, expected_minutes_source=SRC),
+                           schema=DURATION_SCHEMA))
+    assert parsed.job("eval").timeout_s == DEFAULT_TIMEOUT_S
+
+
+def test_x043_a_declared_duration_without_its_source_is_refused():
+    for src in ({}, {"expected_minutes_source": ""}, {"expected_minutes_source": "   "}):
+        with pytest.raises(QueueError, match="no expected_minutes_source"):
+            parse_queue(q(job("train", timeout_s=86400, expected_minutes=60, **src),
+                          schema=DURATION_SCHEMA))
+    # ...and in a legacy file too: a duration someone wrote down is checked whatever the version.
+    with pytest.raises(QueueError, match="no expected_minutes_source"):
+        parse_queue(q(job("train", timeout_s=86400, expected_minutes=60), schema=1))
+
+
+def test_x043_a_source_without_a_duration_is_refused():
+    with pytest.raises(QueueError, match="without expected_minutes"):
+        parse_queue(q(job("train", timeout_s=86400, expected_minutes_source=SRC), schema=1))
+
+
+def test_x043_schema_2_requires_a_declared_duration_on_every_job():
+    for kw in ({"timeout_s": 86400}, {}):
+        with pytest.raises(QueueError, match="requires expected_minutes") as exc:
+            parse_queue(q(job("train", **kw), schema=DURATION_SCHEMA), source="x.toml")
+        assert "'train'" in str(exc.value)
+
+
+def test_x043_a_bad_duration_value_is_refused():
+    for bad in (0, -5, "an hour", True):
+        with pytest.raises(QueueError, match="expected_minutes must be"):
+            parse_queue(q(job("j", timeout_s=86400, expected_minutes=bad,
+                              expected_minutes_source=SRC), schema=DURATION_SCHEMA))
+
+
+def test_x043_a_legacy_timeout_loads_with_a_warning_naming_the_job():
+    text = q(job("old-train", timeout_s=21600) + job("old-report"), schema=1)
+    with pytest.warns(QueueDurationWarning, match="'old-train'") as rec:
+        parsed = parse_queue(text, source="legacy.toml")
+    texts = [str(w.message) for w in rec if issubclass(w.category, QueueDurationWarning)]
+    # Exactly one: the job on the default timeout loads silently, as it always did.
+    assert len(texts) == 1 and "21600" in texts[0] and "legacy schema 1" in texts[0]
+    assert parsed.warnings == tuple(texts)
+    assert parsed.job("old-train").expected_minutes is None
+    assert parsed.job("old-train").timeout_ratio is None
+
+
+def test_x043_the_schema_bump_is_the_switch_and_both_schemas_load():
+    assert QUEUE_SCHEMA == DURATION_SCHEMA == 2
+    assert KNOWN_QUEUE_SCHEMAS == (1, 2)
+    assert TIMEOUT_FACTOR == 2.0
+
+
+#: Queue files dated on or after this day must be schema >= DURATION_SCHEMA. Not the commit day:
+#: queues dated up to 2026-10-15 were already written, live or placed, on unmerged branches
+#: (`exp/tree-train`, `orch/s43h-arm3-placement`) when X-043 landed, and a cutoff that turned them
+#: red on merge would punish a file for predating the rule.
+NEW_QUEUE_CUTOFF = "2026-10-16"
+
+
+def test_x043_every_new_queue_file_declares_durations():
+    """The durable half. The parser enforces durations only when a file says schema 2, so nothing
+    but this test stops a new queue being written as schema 1 by copying an old one — which is how
+    every queue file in this directory has been written."""
+    import re
+    import tomllib
+
+    from scmd.common.paths import repo_root
+
+    files = sorted((repo_root() / "plan" / "queue").glob("*.toml"))
+    stale: list[str] = []
+    for f in files:
+        m = re.match(r"(\d{4}-\d{2}-\d{2})-", f.name)
+        assert m, f"{f.name}: queue files are named YYYY-MM-DD-<host>-<what>.toml"
+        if m.group(1) < NEW_QUEUE_CUTOFF:
+            continue
+        schema = int(tomllib.loads(f.read_text(encoding="utf-8")).get("schema", 0))
+        if schema < DURATION_SCHEMA:
+            stale.append(f"{f.name}: schema {schema}")
+    assert not stale, (f"queue files dated >= {NEW_QUEUE_CUTOFF} must be schema "
+                       f">= {DURATION_SCHEMA} and declare expected_minutes + "
+                       "expected_minutes_source on every job (X-043):\n  " + "\n  ".join(stale))
 
 
 # ══ placement — which card a queue is FOR ════════════════════════════════════════════════════════

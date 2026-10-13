@@ -12,6 +12,9 @@ this box.
 WHAT IT REFUSES
 ───────────────
   * A queue whose schema it does not know (`parse_queue`).
+  * A job whose `timeout_s` is below 2x its declared `expected_minutes`, or (schema 2) a job that
+    declares no duration or no source for it (`parse_queue`, X-043). `check` prints each job's
+    timeout/expected ratio.
   * A GPU job when the lease is held — immediately, via `LOCK_EX | LOCK_NB`, never by waiting. The
     queue's waiting lives in the guard layer; see `queue.py`'s docstring for why that distinction
     is the one that keeps `GpuLease`'s design intact.
@@ -35,6 +38,7 @@ import os
 import subprocess
 import sys
 import time
+import warnings
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -48,6 +52,7 @@ from scmd.pm.queue import (
     Job,
     JobStatus,
     OnFail,
+    QueueDurationWarning,
     QueueError,
     WorkQueue,
     append_log,
@@ -343,7 +348,11 @@ def cmd_check(args: argparse.Namespace) -> int:
     """Parse and schedule-dry-run without executing anything. This is what a 22:00 hand-off runs
     before walking away, and it is the difference between a bad queue costing ten seconds and
     costing a night."""
-    queue = load_queue(args.queue)
+    # X-043's legacy warnings are printed below, beside the job they name; Python's own copy of the
+    # same line would only print it twice.
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", QueueDurationWarning)
+        queue = load_queue(args.queue)
     print(f"{queue.source}: schema {queue.schema}, {len(queue.jobs)} job(s), "
           f"horizon {queue.until}")
     ctx = GuardContext(now=time.time())
@@ -379,6 +388,15 @@ def cmd_check(args: argparse.Namespace) -> int:
         if j.after:
             print(f"         deps : {list(j.after)} — none has run in this dry check")
         print(f"         argv : {j.shell_preview}")
+        # X-043: the margin is printed at 22:00 so nobody has to form the product at 03:00.
+        if j.expected_minutes:
+            print(f"         time : expected {j.expected_minutes:g} min, timeout {j.timeout_s:g} s "
+                  f"= {j.timeout_ratio:.2f}x  (source: {j.expected_minutes_source})")
+        else:
+            print(f"         time : timeout {j.timeout_s:g} s, NO declared duration "
+                  f"(legacy schema {queue.schema})")
+    for w in queue.warnings:
+        print(f"WARNING: {w}")
     if runnable is None:
         print("\nnothing would start right now.")
     else:
