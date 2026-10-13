@@ -18,10 +18,10 @@
 # Times are UTC ISO-8601. `basis` is mandatory: measured / sibling / design estimate / derived.
 
 [meta]
-generated_at = "2026-10-13T08:30:00Z"
+generated_at = "2026-10-13T09:50:00Z"
 horizon_start = "2026-10-13T00:00:00Z"
 horizon_end   = "2026-10-20T00:00:00Z"
-now           = "2026-10-13T08:30:00Z"
+now           = "2026-10-13T09:50:00Z"
 
 [[campaign]]
 key = "l1seq160"
@@ -123,11 +123,11 @@ lane = "ws-rtx5080-third:0"
 campaign = "s43h"
 job = "[S43h] lean_core_shown s1 (train)"
 exp = "[S43h]"
-what = "s43h-leancore-shown-s1, 100 epochs; start record data.arm=lean_core_shown, core lean_core (sha 0b7e71ab), git 2653fc8 clean; resume guard on"
+what = "s43h-leancore-shown-s1, 100 epochs; start record checked; resume guard on. GPU0 is clock-capped 12:00-01:00Z daily by the box owner's gpu-freq-daemon.sh (2000 MHz at >=80 C; this card runs 86-91 C)"
 state = "running"
 start = "2026-10-13T03:05:52Z"
-end   = "2026-10-15T14:00:00Z"
-basis = "sibling: [S43f] 2.30-2.82 d on this card; range Thu 10:00Z - Fri 00:00Z"
+end   = "2026-10-16T00:00:00Z"
+basis = "sibling: [S43f]'s slowest run took 2.81 d on this box (the daemon's effect, presumably); s2 on GPU1 is not capped"
 [[block]]
 lane = "ws-rtx5080-third:1"
 campaign = "s43h"
@@ -163,10 +163,10 @@ lane = "node1:0"
 campaign = "s43h"
 job = "[S43h] e100 s1 draws (2 arms)"
 exp = "[S43h]"
-what = "lean_core_shown then init_shown, epoch 100 seed 1, batch 32, ConfidenceSampler — launched by the orchestrator at each arm's end (signed; no decision)"
+what = "init_shown then lean_core_shown (s1 ends later on clock-capped GPU0), epoch 100 seed 1, batch 32, ConfidenceSampler — launched by the orchestrator at each arm's end (signed; no decision)"
 state = "committed"
-start = "2026-10-15T15:00:00Z"
-end   = "2026-10-16T06:00:00Z"
+start = "2026-10-15T20:00:00Z"
+end   = "2026-10-16T10:00:00Z"
 basis = "draft: ~8 h per group + ~40 min verification; second group waits for init_shown's end"
 [[block]]
 lane = "ws-rtx4090:0"
@@ -229,7 +229,7 @@ end   = "2026-10-13T03:05:52Z"
 why = "as GPU0"
 [[gap]]
 lane = "ws-rtx5080-third:0"
-start = "2026-10-15T14:00:00Z"
+start = "2026-10-16T00:00:00Z"
 why = "after lean_core_shown: arm 3 none_deep if signed and it fits 16 GB"
 [[gap]]
 lane = "ws-rtx5080-third:1"

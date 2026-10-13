@@ -1,4 +1,4 @@
-# SCMD fleet — the week ahead · 2026-10-13 (09:10Z)
+# SCMD fleet — the week ahead · 2026-10-13 (09:50Z)
 
 > *Analysis deck. Nothing here moves a `config/gates.toml` threshold, edits an `[m]` figure, or
 > emits a report. Every figure names the artifact it was reduced from.*
@@ -55,6 +55,20 @@ unfilled, and the reason is on hover.
 
 ## 3 · What changed since the 12 Oct 23:45Z pass
 
+- **09:39Z — v6b's trainer guard fired; the cause is GPU0, not a CPU tenant.**
+  - **What fired:** s1's 200-step median read 1.0585× then 1.0516×, while s2 fell to 0.96×. v6b had
+    nothing running, and the view build is on core 18.
+  - **Cause:** third's **GPU0 runs at 86–91 °C** (fan 50–100%, with software thermal slowdown flagged
+    once). GPU1 runs at 57–62 °C.
+  - **A daemon caps GPU0.** The box owner runs `/usr/local/bin/gpu-freq-daemon.sh` (up 20 d), which
+    clock-caps **GPU0 only**, 08:00–21:00 local (**UTC−4, i.e. 12:00–01:00Z**), down to 2,000 MHz at
+    ≥80 °C.
+  - **So `lean_core_shown` s1 trains slower 13 h a day**, and its end moves to ~Fri 00:00Z (the [S43f]
+    run on this box took 2.81 d). This costs time only and does not change what [S43h] measures.
+  - **Guards:** both now count a trip only at an unchanged SM clock. v6b re-baselines with itself
+    paused, then resumes.
+  - **Hardware:** GPU0's temperature against its neighbour's suggests airflow or a fan. That is a
+    hands-on question for the box's owner.
 - **09:00Z — third's CPU carries two guarded tenants beside arm 1's trainers.**
   - The post-mortem's arm-3 view build: `~/LeanDLLM-v5e-deep` 6c2ee78, cores 12–23, 16 G, ~2.5–3 h. The
     oracle step needs Lean and runs on node1 later.
