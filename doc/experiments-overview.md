@@ -69,7 +69,7 @@ as the binding constraint and which **no experiment on this list touches**.
 | [S43f] / X-063 | the first v5e pilot | named core | **measured** — D7 = none | — |
 | X-064 | tree-structured proofs | sampler / representation | M0–M5 **measured**; `l1seq160` **running** | tree vs sampler is yours |
 | X-062 | v5e foundation arm | named core | **superseded** by [S43h] | — |
-| [S43h] | show the core / deepen the view | named core, view | arms 1–2 **running** | arm 3 amendment |
+| [S43h] / X-079 | show the core / deepen the view | named core, view | arms 1–2 **running** (4 runs) | arm 3 amendment |
 | X-040…X-047 | proposals and infrastructure | — | proposed / superseded | see the last slide |
 
 ---
@@ -472,7 +472,7 @@ slots, order and K (pinned on 1,000 targets).
 the sequential sampler is report-only. Launch code must carry `bd0f6dd` (CF-18).
 **Result.** None. Not run.
 **What it adds.** The direct test of the post-mortem's mechanism: named but never shown.
-**Status.** **Arms 1–2 SIGNED** (`ae7ffc8`). `lean_core_shown` has trained on third since 2026-10-13 03:05Z, and `init_shown` starts on top when `l1seq160` ends. Arm 3 is unsigned and pending its view.
+**Status.** Registered as **X-079**. **Arms 1–2 SIGNED** (`ae7ffc8`) and RUNNING: `lean_core_shown` on third since 2026-10-13 03:05Z, `init_shown` on top since 09:47Z / ~10:05Z. The epoch-16 stop-clause reads are armed on node1. Arm 3 is unsigned and pending its view.
 
 ---
 

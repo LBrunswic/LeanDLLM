@@ -1,12 +1,12 @@
-# SCMD fleet — the week ahead · 2026-10-13 (09:50Z)
+# SCMD fleet — the week ahead · 2026-10-13 (10:20Z)
 
 > *Analysis deck. Nothing here moves a `config/gates.toml` threshold, edits an `[m]` figure, or
 > emits a report. Every figure names the artifact it was reduced from.*
 
-Four sections, always in this order: **the week ahead** (what each GPU does for the next seven days) ·
-**decisions that fill the gaps** · **what changed** · **what is not claimed**. Re-planned 2026-10-13
-03:15Z on node1 by the orchestrator session that took the role on 12 Oct 12:49Z. The 12 Oct deck
-(`scmd-orchestrator-2026-10-12.html`) holds that day's full account.
+Four sections, always in this order: **the week ahead** · **decisions that fill the gaps** · **what
+changed** · **what is not claimed**. Re-planned 2026-10-13 10:20Z on node1 by the orchestrator session
+that took the role on 12 Oct 12:49Z. Earlier passes today are in git history (`doc/orchestrator-deck.md`
+on `main`); the 12 Oct deck is `scmd-orchestrator-2026-10-12.html`.
 
 ---
 
@@ -15,28 +15,24 @@ Four sections, always in this order: **the week ahead** (what each GPU does for 
 <!--GANTT-->
 
 **How to read it.** Colour is the campaign. **Solid** = running now. **Tinted** = will start by
-itself. **Outlined** = proposed — designed work that needs an OK before it launches. **Grey** =
-unfilled, and the reason is on hover.
+itself. **Outlined** = proposed — needs an OK before it launches. **Grey** = unfilled, reason on hover.
 
 **What the chart says.**
 
-- **6 of 7 cards are working.**
-  - **`l1seq160`** is on node1, ws-rtx4090 and top GPU0/1. 93 of 100 chunks were done at 08:27Z (4 in
-    flight), so the end is ~Tue 10:30–11:00Z (derived). `wait1000.sh` then merges and scores all 1,000
-    targets under key `l1seq160_1000` (the 200-target read is untouched).
-  - **[S43h] arm 1 `lean_core_shown`** has trained on third GPU0/1 (seeds 1/2) **since 03:05Z**.
-    Both start records read `data.arm = lean_core_shown` and core `lean_core` (sha `0b7e71ab…`, as
-    the stanza pins) at code `2653fc8`, clean. Resume guards are on.
-- **[S43h] arm 2 `init_shown` starts on top by itself** once `l1seq160`'s workers leave the cards
-  (`/data/scmd/pm/orch-s43h-top-launch.sh`, one-shot). The launcher refuses unless `supervisor check`
-  names the expected job, so no trainer shares a 16 GB card with a draw.
-- **Arms 1–2 end ~Thu 15 Oct** (derived from [S43f]'s 2.30–2.82 d on these cards). Their epoch-100
-  draws then run on node1 (s1) and ws-rtx4090 (s2), the only cards [S43h] allows.
-- **node1 and ws-rtx4090 take the tree-based DLLM work from Tue ~08:00Z to Thu ~15:00Z** (approved
-  ~03:15Z: "a bunch of small bites … resumable"). Queues are pending the code-tree session's hand-off,
-  and both cards must be free by Thu 15:00Z for [S43h]'s draws.
-- **Arm 3 (`none_deep`)** is unsigned and enters by amendment. It goes on the 5080s after arms 1–2,
-  if it fits 16 GB.
+- **5 of 7 cards are working.**
+  - **[S43h] arms 1–2 (X-079) train on all four 5080s**: `lean_core_shown` on third since 03:05Z,
+    and `init_shown` on top since 09:47Z / ~10:05Z. Every start record is checked (arm, core list,
+    core sha, clean code at `2653fc8`), and resume guards are on.
+  - **ws-rtx4090 draws `l1seq160`'s last chunk** (c54, ~10:45Z).
+- **node1's GPU is dark since 09:38Z, waiting on you**: tree-train's X-067 needs your signature and
+  scale OK (section 2). Meanwhile **[S43h]'s epoch-16 stop-clause reads run there automatically** as
+  each checkpoint lands, from ~12:45Z (~25 s each).
+- **[S43h]'s training ends Thu–Fri.** `lean_core_shown` s2 ~Thu 14:00Z; `init_shown` ~Thu 21:00Z;
+  `lean_core_shown` s1 ~Fri 00:00Z, later because **third's GPU0 is clock-capped 12:00–01:00Z daily
+  by the box owner's daemon**. Epoch-100 draws follow on ws-rtx4090 (s2, from Thu 14:35Z) and node1
+  (s1, from Thu 21:00Z).
+- **Tree-train fills the two 4090s until Thu 14:30Z if signed** (X-066 on ws-rtx4090, X-067 on node1).
+  Both stop cleanly at the deadline and resume after [S43h]'s draws.
 - **hyperlolipop is dark all week**: your workstation.
 
 ---
@@ -45,131 +41,58 @@ unfilled, and the reason is on hover.
 
 | # | decision | fills | cost | why it is yours |
 |---|---|---|---|---|
-| 0 | **Tree-train: sign the pre-registration draft** (`tests/fixtures/tree_train_prereg.json`, `exp/tree-train`), or allow training before the signature; **confirm the scale**: two full 100-epoch pilots (~50 h each), not small bites, with X-067 possibly cut at Thu 14:30Z and resumed after [S43h]'s draws; and **if D27 is still frozen at ~07:30Z**, keep the 4090s idle (recommended) or launch at 79e50e7 with mismatched masks | node1 + ws-rtx4090, Tue ~08:30Z → Thu 14:30Z | ~4.5 card-days | A pre-registration, a scale you approved under a different description, and a design trade-off. |
-| 1 | **Arm 3 (`none_deep`): view freeze, the 16 GB measurement, and its amendment.** Your OK (~03:15Z): `init_shown` may be HELD on top for the ~10-minute measurement if the view is ready before `l1seq160` ends. The top launcher (v2) honours `/data/scmd/pm/orch-s43h-top-launch.HOLD` | the 5080s after Thu, if it fits | 2 runs × ~3–4 d (draft estimate) | The amendment is a separate signature. |
-| 5 | **The experiment register is split across branches.** X-062's row is now on main too, marked superseded. X-056…X-061 remain on three worktree branches | — | — | A merge decides which is canonical. |
+| 1 | **Tree-train: sign `tests/fixtures/tree_train_prereg.json`** (`exp/tree-train` `e10a0c1`: K7 = X-067 vs X-066 and K8 = X-067 vs X-068 in [S43f]'s rule form, horizon e100), or allow training before the signature. **Confirm the scale**: two full 100-epoch pilots, ~50 h each, not "small bites"; X-067 will be cut at Thu 14:30Z and resume after the draws | node1 + ws-rtx4090 now → Thu 14:30Z | ~4.5 card-days | A pre-registration, and a scale you approved under a different description. Queues pass `supervisor check`; the launch takes minutes once you answer. |
+| 2 | **[S43h] arm 3 (`none_deep`)**: its amendment, once the view is built (on third's CPU now, ~12:00Z) and its 16 GB step/VRAM measurement is taken | the 5080s after Thu | 2 runs × ~3–4 d (draft estimate) | A separate signature. |
+| 3 | **Third's GPU0 runs 86–91 °C** against GPU1's 57–62 °C; the owner's `gpu-freq-daemon.sh` caps it daily | — | `lean_core_shown` s1 ~10 h later than s2 | The hardware, airflow or fan, is the box owner's. |
+| 4 | **The tree-train design rulings** the code-tree session lists: eos/pad under AR (X-074), 6+5 (X-075), K = 500, timeout scored as rejected or unverified | — | — | Design choices. None blocks X-066/X-067. |
+| 5 | **The register is split across branches**: X-065…X-078 are on `exp/tree-train`, X-079 on main | — | — | A merge makes one canonical. |
 
-**Recommendation:** only 1 remains open, and only the amendment is yours. The measurement is arranged.
+**Recommendation:** 1, now. It is the only thing between node1's idle GPU and two days of designed
+work.
 
 ---
 
-## 3 · What changed since the 12 Oct 23:45Z pass
+## 3 · What changed since the 09:50Z pass
 
-- **09:39Z — v6b's trainer guard fired; the cause is GPU0, not a CPU tenant.**
-  - **What fired:** s1's 200-step median read 1.0585× then 1.0516×, while s2 fell to 0.96×. v6b had
-    nothing running, and the view build is on core 18.
-  - **Cause:** third's **GPU0 runs at 86–91 °C** (fan 50–100%, with software thermal slowdown flagged
-    once). GPU1 runs at 57–62 °C.
-  - **A daemon caps GPU0.** The box owner runs `/usr/local/bin/gpu-freq-daemon.sh` (up 20 d), which
-    clock-caps **GPU0 only**, 08:00–21:00 local (**UTC−4, i.e. 12:00–01:00Z**), down to 2,000 MHz at
-    ≥80 °C.
-  - **So `lean_core_shown` s1 trains slower 13 h a day**, and its end moves to ~Fri 00:00Z (the [S43f]
-    run on this box took 2.81 d). This costs time only and does not change what [S43h] measures.
-  - **Guards:** both now count a trip only at an unchanged SM clock. v6b re-baselines with itself
-    paused, then resumes.
-  - **Hardware:** GPU0's temperature against its neighbour's suggests airflow or a fan. That is a
-    hands-on question for the box's owner.
-- **09:00Z — third's CPU carries two guarded tenants beside arm 1's trainers.**
-  - The post-mortem's arm-3 view build: `~/LeanDLLM-v5e-deep` 6c2ee78, cores 12–23, 16 G, ~2.5–3 h. The
-    oracle step needs Lean and runs on node1 later.
-  - v6b's scmd-build full-scale parity, on your go to v6b: `~/scmd-v6b-parity`, scopes `v6b-*`, cores 2–11,
-    CPUQuota 1000%, MemoryMax 48G, no swap. It measures merge's peak, which was unmeasured (est.
-    28–30 GB).
-  - Both run a trainer guard: median step_ms over the last 200 steps, against 792.8 / 799.8 ms. At
-    1.05× they freeze, v6b first.
-- **For scmd-lead (no channel reaches them; please pass on):** from 09:01Z, v6b copies P5's seven
-  COMPLETED stage dirs read-only (attest, export, eqns, merge-241eae5a, ambient, relations, examples,
-  ~108 GB, under `/home/maxbrain/nvme/scmd-bench/builds/v6a/`) to third. Nothing under `render/` or
-  any `.partial` is touched. The copy runs in a 2 GB scope, so it cannot flood node1's page cache, at
-  ionice idle, 60 MB/s, and pauses above PSI 30%.
-- **08:30Z.**
-  - **Tree-train final hand-off: `e10a0c1`**, with D27 merged. Training and sampling share one
-    render-safe mask, and a silent widening back to D10 is fixed. The node1 queue passes
-    `supervisor check` from `~/LeanDLLM-treerun`.
-  - **Not launched**: both 4090s draw `l1seq160` until ~11:00Z, and your signature and scale OK are
-    open. From an ~11:00Z start, X-067 (50–53 h [est]) will very likely be cut at Thu 14:30Z.
-  - **node1 has stayed at PSI full ~22–25% since 04:00Z** (scmd-lead's render steps restart; pid
-    1695381, 62.5 GB). The code-tree slice is still frozen, and the arm-3 view build too.
-  - **The arm-3 view build is placed on third's CPU** under guards: a new checkout (third's run
-    checkout is untouched), 16 GB cap, cores 12–23, nice 19, and a freeze if either arm-1 trainer
-    slows by more than 5%.
-  - **Third's arm-1 runs reached epoch 9 at 08:27Z** (~0.6 h/epoch → ~2.5 d). The 0% read on GPU0 at
-    08:27 was an epoch-end checkpoint.
-  - **The `l1seq160` 1,000-target finalize had no trigger.** `wait1000.sh` is armed: NVMe staging, a
-    16 GB scope, and a start only when node1's PSI is < 10%.
-- **04:00–04:30Z — node1 thrashing.** scmd-lead's v6a `scmd-export render` (pid 1431939) sits at its own
-  60 GiB scope cap, at 62.5 GB. At 04:22Z: 5 GB available, swap full, PSI full avg300 82%. No scmd-lead
-  session is reachable from here. The orchestrator had the CPU tenants free what they held: the
-  code-tree session KILLED its frozen 7 GB pytest, and the post-mortem session SIGSTOPped its arm-3 view
-  build (2.5 GB). By 04:23Z: 11 GB available, avg60 41%. GPU jobs are unaffected (`l1seq160` 81/100,
-  third at 83–98%). **Consequence: arm 3 is not ready before `l1seq160` ends**, so `init_shown` starts
-  on top without a HOLD.
-- **Tree-train hand-off (04:00Z)**, on `exp/tree-train` 79e50e7, not final:
-  - register rows X-065…X-078 via /experiment-spec, with X-066 READY and X-067 PARTIAL until the GPU smoke;
-  - host admissions (`pilot40m-tree` on node1, `pilot40m-v5e-ctl` on `jiaming-US-Desktop-Infinite-RS`);
-  - queues for node1 (A1: smoke, ~10 min; A2: X-067 tree pilot, ~50–53 h [est]) and ws-rtx4090 (B1:
-    X-066 flat control, ~48.6–50.5 h [d]), both under a deadline/STOP wrapper ending Thu 14:30Z;
-  - a **draft, unsigned** pre-registration (`tests/fixtures/tree_train_prereg.json`: K7/K8 in
-    [S43f]'s rule form).
-
-  **Not launched**: the final sha waits on D27 (the training mask made render-safe like the
-  sampler's), which is frozen behind node1's pressure. The orchestrator will not launch at 79e50e7.
-- **03:15Z — your rulings:** (1) the tree-based spec fills node1 and ws-rtx4090 Tue–Thu, with queues
-  requested from the code-tree session; (2) `init_shown` may be held for arm 3's measurement, so the top
-  launcher was re-armed as v2 with HOLD support (the first copy launched nothing); (3) manual approval is
-  on. **[S43f]'s `score/` is now replaced by the rescore**: byte-identical by `cmp`, the original kept at
-  `score.unread-orig-2026-10-11/`, provenance in `score.REPLACED-2026-10-13.txt`, and
-  `score-headline/` untouched.
-- **03:05Z — [S43h] arms 1–2 launched** (your instruction: "Arm 1 and 2 can already start"). The
-  maintainer's signature for arms 1–2 is in `config/gates.toml` at `ae7ffc8` (post-mortem session; arm 3
-  is explicitly not signed). Placement is `orch/s43h-placement` `243c66e`: each shown tier is admitted
-  on exactly its two cards and pinned by a test, with four queues at timeout 4 d and `--resume`. The
-  unit suite gives 4,945 passed / 0 failed. Merged with the stanza at `2653fc8`, pushed, and shipped
-  to third. The view sha matches node1's.
-- **X-062 retired (your ruling: "S43h replaces S43g", 13 Oct ~01:45Z).** The [S43g] marker was never
-  created. At ~01:50Z the orchestrator stopped X-062's two held supervisors on third (pids
-  1095091/1095092), so a stray marker can no longer start it. Their unused resume queues are in
-  `third:~/scmd/quarantine/x062-retired-2026-10-13/`. Code and list stay on `orch/v5e-foundation-pilot`.
-  The register now carries X-062 as **SUPERSEDED by [S43h]**.
-- **[S43h] was drafted** by the post-mortem session. It has three arms, each against [S43f]'s reused
-  `none`:
-  - `lean_core_shown`: the 164 constants shown as slots, with a static id;
-  - `init_shown`: 1,164 Init constants shown the same way;
-  - `none_deep`: `none` on a view that also shows structure fields, owners, instances and depth-2
-    ancestors.
-
-  Status at signing: code for arms 1–2 is on `v5e/core-shown` with 182 targeted tests and an inert
-  proof. Both lists resolve with 0 misses, and R9 at construction is in band (0.045 and 0.033). Arms
-  1–2 were signed at `ae7ffc8` and launched (above). Arm 3 is unsigned.
-- **CF-18 confirmed and fixed** (`exp/tree-train` `bd0f6dd`, `scmd/train/{ckpt,loop,run}.py`). Before
-  it, every resumed flat run restarted its masking stream at the seed. A run that never resumes is
-  byte-identical either way; the orchestrator read the diff, and the code-tree session confirmed it.
-  [S43f]'s resumed runs were affected, `none` s2 among them. The post-mortem's first assessment is
-  "doesn't move D7" (reasoning, recorded as a caveat). [S43h] requires the fix on its launch branch.
-  So far it is on `exp/tree-train` and `tt3/fix` only.
-- **Memory stalls on node1, 01:19–01:32Z** (PSI full avg60 up to 14%), from scmd-lead's v6a build.
-  The code-tree slice froze for 11 min, and the post-mortem session killed its smoke and paused.
-  Both resumed under their rules. The code-tree session now runs its rule as a service
-  (`treetrain-governor`), and its two Lean passes are approved for ~02:30–05:30Z (stop by 07:30Z).
-- **Carried from 12 Oct:**
-  - `origin/main` carries everything merged that day;
-  - 10 idle worktrees were removed;
-  - [S43f]'s headline is written up (post-mortem: D7 = `none`);
-  - the previous orchestrator's scorer-flag defect is recorded;
-  - v6b finished and holds nothing.
+- **`l1seq160` drew 99 of 100 chunks.** node1's worker finished at 09:38Z and top's at ~09:46Z. The
+  last chunk (c54) is on ws-rtx4090. `wait1000.sh` merges and scores all 1,000 targets once it lands
+  and top's verifier has caught up, under key `l1seq160_1000`, staged on NVMe in a 16 GB scope.
+- **[S43h] arm 2 launched on top.** The one-shot launcher started `init_shown` s1 on GPU0 at 09:46Z,
+  then **hung**: its `ssh` never returned, because the remote `bash -c` stayed the supervisor's
+  parent. The orchestrator stopped it, then started s2 on GPU1 and both resume guards by hand with
+  `setsid -f`, which returns. Both start records pass: `init_shown`, `init_core` `7c887b15…`, 1,164
+  constants, 48,084,481 params, `2653fc8` clean. The lesson is recorded in the launcher's log.
+- **[S43h] registered as X-079** (`plan/EXPERIMENTS.md`). X-065…X-078 are taken on `exp/tree-train`.
+- **The epoch-16 stop clause is armed.** `/data/scmd/pm/orch-s43h-e16-ptr.sh` waits for each run's
+  step-40,368 checkpoint, copies only that checkpoint to node1, runs `v5e-ptr` with the argv the
+  stanza's author confirmed, and checks model tier, `epochs_completed = 16`, arm and population sha.
+  A ratio below 0.5 or a failed check writes an ALERT, which goes to you.
+  - **Piloted first** on `lean_core_shown` s2's epoch-11 checkpoint: 24 s, and the tier, arm and
+    population came out right. That pilot's value is not a reading and is not reported.
+  - **Two script bugs were caught before any read**: an empty associative array is "unbound" under
+    `set -u`, and a variable name mismatch. Both are fixed and logged.
+- **On third's CPU:**
+  - The arm-3 view build has run since 09:02Z (cores 12–23, 16 G).
+  - v6b's builder parity merge has run since 09:59Z (cores 2–11, 92 G on your word to v6b). It
+    measures the merge's peak: anon 40.7 GB at 10:00Z against an estimated 28–30, with 74 GB still
+    available.
+  - Both guards now trip only at an unchanged GPU clock, after v6b's guard tripped at 09:39Z on GPU0's
+    heat rather than on contention.
+- **node1** has stayed under memory pressure all morning from scmd-lead's v6a render (PSI full
+  ~20–25%). The code-tree slice is frozen by its governor.
 
 ---
 
 ## 4 · What is not claimed
 
-- **No result is read by this role.** `l1seq160`'s 200-target scores and the [S43f] headline are
-  quoted only from the post-mortem's write-up. The 1,000-target scores go to the post-mortem session
-  when they land.
-- **[S43h]'s end times are derived** from [S43f]'s run lengths on the same cards. `init_shown`'s start
-  depends on `l1seq160`'s end. Arm 3's cost (3–4 d) is the draft's estimate, and its 16 GB fit is
-  unmeasured.
-- **The [S43h] runs' training store is not read here** beyond the start record. The
-  launch checks are the arm and core-list fields, as the post-mortem session asked.
-- **The `l1seq160` end is derived** from 8 h of chunk completions.
-- **The agenda:** this session's calendar connector does not load. The previous orchestrator's
-  events stand, and no new event exists for `l1seq160`'s end or for [S43h].
+- **No result is read by this role.**
+  - `l1seq160`'s 200-target scores are quoted only through the post-mortem.
+  - The 1,000-target scores go to the post-mortem session when they land.
+  - The epoch-11 pilot value of the e16 reader is not a measurement of anything gated.
+- **Every end time is derived:**
+  - [S43h]'s from [S43f]'s run lengths on the same cards;
+  - `lean_core_shown` s1's with the daily clock cap folded in as [S43f]'s 2.81 d run on this box;
+  - `l1seq160`'s last chunk from this card's chunk rate.
+- **Tree-train is outlined as proposed** until you sign. Its lengths are its design's estimates.
+- **The agenda:** this session's calendar connector does not load. The previous orchestrator's events
+  stand; no new event exists for [S43h] or tree-train.
