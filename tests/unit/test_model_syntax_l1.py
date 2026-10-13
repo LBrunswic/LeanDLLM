@@ -238,3 +238,17 @@ def test_the_scans_on_a_hand_canvas():
         assert set(torch.nonzero(ok[0, p]).flatten().tolist()) == names
     assert set(torch.nonzero(ok[0, 4]).flatten().tolist()) == names | {PAD_ID}
     assert bool(ok[0, 5, EOS_ID]) and bool(ok[0, 5, V - 4]) and not bool(ok[0, 5, V - 3])
+
+
+def test_allowed_at_is_allowed_at_one_position_bitwise():
+    """`ViewGrammar.allowed_at` (the code-tree sampler's escape leaves ask about ONE position) is
+    `allowed` gathered there — the same rule (`_ok`), on random partial canvases."""
+    g = torch.Generator().manual_seed(5)
+    for _ in range(40):
+        b, L = 3, int(torch.randint(1, 12, (1,), generator=g))
+        y = torch.randint(0, N_IDS, (b, L), generator=g)
+        masked = torch.rand(b, L, generator=g) < 0.5
+        y = torch.where(masked, torch.full_like(y, MASK_ID), y)
+        pos = torch.randint(0, L, (b,), generator=g)
+        full = GRAMMAR.allowed(y, masked, N_IDS)
+        assert torch.equal(GRAMMAR.allowed_at(y, masked, pos, N_IDS), full[torch.arange(b), pos])

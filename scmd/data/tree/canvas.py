@@ -587,10 +587,15 @@ def ar_arrays(ex: TreeExample, leaf_ids: Sequence[int], layout: TreeLayout, *, k
 
 # ══ legality (D10) ═══════════════════════════════════════════════════════════════════════════════
 def legal_tables(vocab: TreeVocab, layout: TreeLayout, token_class: Sequence[bool],
-                 const_class: Sequence[bool], device: Any = None) -> dict[str, Any]:
+                 const_class: Sequence[bool], device: Any = None,
+                 leaf_cats: Any = None) -> dict[str, Any]:
     """The device tables `legal_mask` reads, from a `TreeVocab` and the two id-class vectors over
     `[0, V_out)`: which rows a TOKEN leaf may take (locals, field pieces, literals, words) and which
-    a CONST leaf may (core rows and `⟨self⟩`; pointers are CONST-class by construction)."""
+    a CONST leaf may (core rows and `⟨self⟩`; pointers are CONST-class by construction).
+
+    `leaf_cats` (a `scmd.data.tree.leafcat.LeafCats`, optional) narrows a leaf PER SLOT to the ids the
+    renderer writes there (`leaf_cat`, `cat_token`, `cat_const`): without it the tables are exactly
+    D10's, bit for bit."""
     import torch
     if vocab.n_cons != layout.n_cons:
         raise TreeContractError(f"vocab has {vocab.n_cons} constructors, layout {layout.n_cons}")
@@ -607,10 +612,17 @@ def legal_tables(vocab: TreeVocab, layout: TreeLayout, token_class: Sequence[boo
         rows = [s for s in range(vocab.n_slots) for _ in sets[s]]
         cols = [int(x) for s in range(vocab.n_slots) for x in sets[s]]
         table[rows, cols] = True
-    return {"allowed_cons": torch.from_numpy(ac).to(device),
-            "allowed_leaf": torch.from_numpy(al).to(device),
-            "token_class": torch.as_tensor(list(token_class), dtype=torch.bool, device=device),
-            "const_class": torch.as_tensor(list(const_class), dtype=torch.bool, device=device)}
+    out = {"allowed_cons": torch.from_numpy(ac).to(device),
+           "allowed_leaf": torch.from_numpy(al).to(device),
+           "token_class": torch.as_tensor(list(token_class), dtype=torch.bool, device=device),
+           "const_class": torch.as_tensor(list(const_class), dtype=torch.bool, device=device)}
+    if leaf_cats is not None:
+        lt = leaf_cats.tables(int(layout.v_out))
+        if len(lt["leaf_cat"]) != vocab.n_slots:
+            raise TreeContractError(f"leaf categories cover {len(lt['leaf_cat'])} slots, the "
+                                    f"vocabulary {vocab.n_slots}")
+        out.update({k: torch.from_numpy(v).to(device) for k, v in lt.items()})
+    return out
 
 
 def legal_mask(slot: Any, vocab_tables: Mapping[str, Any], layout: TreeLayout, k: int) -> Any:
@@ -631,6 +643,13 @@ def legal_mask(slot: Any, vocab_tables: Mapping[str, Any], layout: TreeLayout, k
         raise TreeContractError(f"id-class vectors must have V_out = {layout.v_out} entries")
     leaf_tok = al[slot, LEAF_TOKEN].unsqueeze(-1)
     leaf_con = al[slot, LEAF_CONST].unsqueeze(-1)
-    vocab_part = (leaf_tok & tok) | (leaf_con & con)
+    if "leaf_cat" in vocab_tables:
+        # per-slot leaf categories (`legal_tables(leaf_cats=…)`): a TOKEN leaf only among its
+        # category's ids, a CONST leaf only where its category writes a constant
+        cat = vocab_tables["leaf_cat"][slot]
+        leaf_con = leaf_con & vocab_tables["cat_const"][cat].unsqueeze(-1)
+        vocab_part = (leaf_tok & tok & vocab_tables["cat_token"][cat]) | (leaf_con & con)
+    else:
+        vocab_part = (leaf_tok & tok) | (leaf_con & con)
     ptr_part = leaf_con.expand(*leaf_con.shape[:-1], int(k))
     return torch.cat([vocab_part, ptr_part, ac[slot]], dim=-1)

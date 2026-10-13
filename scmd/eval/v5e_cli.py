@@ -217,6 +217,7 @@ def tree_sampler(args: argparse.Namespace, src: Any, model: Any, vocab: Any,
                  dcfg: Any, tok: Any) -> tuple[Any, dict[str, Any]]:
     """`(TreeSampler, its manifest entry)` for a tree job. The layout is the source's (`IdLayout`)
     with the sidecar vocabulary's `n_cons` (D25); `ln` defaults to the model's `tree_ln`."""
+    from scmd.data.tree.leafcat import leaf_categories
     from scmd.data.tree.types import TreeLayout
     from scmd.model.tree_sample import TreeSampler
 
@@ -224,12 +225,17 @@ def tree_sampler(args: argparse.Namespace, src: Any, model: Any, vocab: Any,
     tl = TreeLayout(vocab_size=int(lay.vocab_size), n_core=int(lay.n_core), k_max=int(lay.k_max),
                     H=int(lay.H), n_cons=int(vocab.n_cons))
     ln = int(args.tree_ln or 0) or int(model.cfg.tree_ln)
+    # RENDER-SAFE (tree_sample, "WHAT THE RENDERER CAN WRITE"): every leaf narrowed to what the
+    # renderer writes at its slot, core rows naming no constant dropped, escapes under the l1 grammar
+    lc = leaf_categories(vocab, tok)
     smp = TreeSampler(vocab, tl, policy=str(args.tree_policy), temperature=float(dcfg.temperature),
                       max_steps=int(args.tree_max_steps or 0) or None, ln=ln,
-                      self_id=int(tok.self_id))
+                      self_id=int(tok.self_id), leaf_cats=lc, core=list(src.asm.arm.core))
     entry = {"class": "TreeSampler", "policy": smp.policy, "temperature": smp.temperature,
              "ln": smp.ln, "max_steps": smp.max_steps, "sidecar": str(args.tree_sidecar),
-             "n_cons": int(vocab.n_cons), "n_slots": int(vocab.n_slots)}
+             "n_cons": int(vocab.n_cons), "n_slots": int(vocab.n_slots),
+             "render_safe": {"leaf_cats": lc.summary(), "escape_grammar": "l1 (scmd.model.syntax)",
+                             "core_named_only": True}}
     return smp, entry
 
 
@@ -482,14 +488,20 @@ def cmd_v5e_ptr(args: argparse.Namespace) -> int:
 # ══ v5e-score ════════════════════════════════════════════════════════════════════════════════════
 def load_jobs(campaign: Path, verdicts: dict) -> list[Any]:
     from scmd.eval.v5e_draw import read_draws
-    from scmd.eval.v5e_score import Job, join
+    from scmd.eval.v5e_score import Job, ScoreError, join, require_text_layer
 
     jobs = []
     for man_p in sorted((campaign / "draws").rglob("manifest.json")):
         man = json.loads(man_p.read_text("utf-8"))
         if man.get("gold"):
             continue
-        per, _cnt = join(list(read_draws(man_p.parent / "draws.jsonl")), verdicts)
+        draws = list(read_draws(man_p.parent / "draws.jsonl"))
+        try:
+            # a code-tree job must be read through its printed layer, never as raw trees
+            require_text_layer(man, draws)
+            per, _cnt = join(draws, verdicts)
+        except ScoreError as exc:
+            raise SystemExit(f"{man_p.parent}: {exc}") from exc
         ck = man.get("checkpoint") or {}
         seed = man.get("seed")
         jobs.append(Job(arm=str(man.get("arm")), seed=int(seed) if seed is not None else _seed_of(man_p),
