@@ -9,6 +9,12 @@
     # re-enter an existing smoke directory (each finished stage's JSON is reused, never recomputed):
     ... tools/smoke/tree_micro.py --path tree --out /data/scmd/scratch/tree-train/smoke/<stamp>
 
+    # RE-DRAW from an earlier smoke's trained checkpoint, into a NEW directory: (a)+(b) and the
+    # targets are that smoke's (its `train.json`, its run directory linked into the new box,
+    # read-only), everything from (c) on is re-run at this commit:
+    ... tools/smoke/tree_micro.py --path tree --reuse-train /data/scmd/scratch/tree-train/smoke/<stamp> \
+        --out /data/scmd/scratch/tree-train/smoke/<stamp>-redraw
+
 WHAT IT DRIVES, IN ORDER, THROUGH THE REAL ENTRY POINTS ((a)-(c), (f) and the gold control are
 subprocesses of their CLIs; (d) and (e) run here, on the library functions those CLIs call):
 
@@ -151,6 +157,38 @@ def make_box(out: Path) -> dict[str, str]:
            "CUDA_VISIBLE_DEVICES": ""}
     os.environ.update(env)
     return {**os.environ, **env}
+
+
+def reuse_train(out: Path, prev: Path, paths: Sequence[str]) -> dict[str, Any]:
+    """Seed a NEW smoke directory with an earlier smoke's training: its targets, each path's
+    `train.json`, and run A's directory SYMLINKED into this box (its checkpoints are read, never
+    written: `v5e-draw` only loads). Refuses to overwrite anything this directory already has, so a
+    re-draw cannot silently mix two smokes' stages."""
+    prev = prev.resolve()
+    done: dict[str, Any] = {"from": str(prev), "paths": {}}
+    for f in ("targets.json", "targets.txt"):
+        dst = out / f
+        if not dst.exists():
+            dst.write_bytes((prev / f).read_bytes())
+        elif dst.read_bytes() != (prev / f).read_bytes():
+            raise SystemExit(f"{dst} differs from {prev / f}: not a re-draw of that smoke")
+    for path in paths:
+        tj = prev / path / "train.json"
+        tr = rjson(tj)
+        (out / path).mkdir(parents=True, exist_ok=True)
+        if (out / path / "train.json").exists():
+            if rjson(out / path / "train.json") != tr:
+                raise SystemExit(f"{out / path / 'train.json'} is not {tj}")
+        else:
+            wjson(out / path / "train.json", tr)
+        runs = out / "box" / "runs"
+        runs.mkdir(parents=True, exist_ok=True)
+        link = runs / tr["A_run"]
+        if not link.is_symlink():
+            link.symlink_to(prev / "box" / "runs" / tr["A_run"])
+        done["paths"][path] = {"A_run": tr["A_run"], "train_json": str(tj),
+                               "train_json_sha256": hashlib.sha256(tj.read_bytes()).hexdigest()}
+    return done
 
 
 # ══ (a) + (b): train, kill, resume ═══════════════════════════════════════════════════════════════
@@ -646,6 +684,8 @@ def criteria(path: str, r: Mapping[str, Any], n_targets: int, n: int) -> dict[st
                 st.update(sc[k]["tree_statuses"] or {})
             c["illegal_zero"] = st.get("illegal", 0) == 0
             c["canvas_overflow_zero"] = st.get("canvas_overflow", 0) == 0
+            # the render-safe sampler (tt3/fix): every `ok` tree the renderer can write
+            c["render_error_zero"] = int((r.get("print") or {}).get("n_render_error", 0)) == 0
             g = r.get("gold_control") or {}
             c["gold_positive_control"] = f"{g.get('accepted')}/{g.get('n_targets')}"
             c["gold_positive_control_pass"] = g.get("accepted") == n_targets and bool(g.get("targets_match"))
@@ -673,6 +713,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     ap.add_argument("--threads", type=int, default=12)
     ap.add_argument("--jobs", type=int, default=2, help="Lean workers (the grant: <= 2)")
     ap.add_argument("--no-lean", action="store_true", help="stop after the draws")
+    ap.add_argument("--reuse-train", default="",
+                    help="an earlier smoke directory: re-draw from ITS trained checkpoint (its "
+                         "targets and train.json), into a new --out")
     a = ap.parse_args(argv)
     if not 0 < a.kill_after < a.steps:
         raise SystemExit("--kill-after must fall inside the run")
@@ -680,6 +723,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     out.mkdir(parents=True, exist_ok=True)
     env = make_box(out)
     t0 = time.time()
+    reused = None
+    if a.reuse_train:
+        if Path(a.reuse_train).resolve() == out.resolve():
+            raise SystemExit("--reuse-train names the --out directory itself")
+        reused = reuse_train(out, Path(a.reuse_train),
+                             [p.strip() for p in a.path.split(",") if p.strip()])
     targets = pick_targets(out, a.targets, a.target_seed)
     log(f"smoke -> {out}; targets {[k for k, _ in targets]}")
     orc = None if a.no_lean else Oracles(a.jobs)
@@ -693,6 +742,8 @@ def main(argv: Sequence[str] | None = None) -> int:
                     "cpu_affinity": sorted(os.sched_getaffinity(0)), "targets": targets,
                     "accepted_draws_expected": "no: 100 CPU steps of an 11M-parameter model; the criteria "
                                                "are about the pipeline"})
+    if reused is not None:
+        summary["reused_train"] = reused
     if orc is not None:
         summary["lean"] = {"binaries": orc.binaries, "jobs": a.jobs, "slice": orc.args.slice,
                            "cap_gb": orc.args.cap_gb}
