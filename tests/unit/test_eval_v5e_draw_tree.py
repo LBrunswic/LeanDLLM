@@ -135,7 +135,8 @@ def test_tree_records_carry_the_tree_and_the_draw_index_whatever_the_batch(box, 
 
 
 def test_a_tree_sampler_refuses_a_flat_extra(box):
-    """`syntax = "l1"` is the flat view grammar; the tree sampler takes no `grammar` and says so."""
+    """`syntax = "l1"` is the flat view grammar; a STAGE-2 tree sampler (no `leaf_cats`) takes no
+    `grammar` and says so — only the render-safe one reads it, as its escape grammar."""
     from scmd.model.tree_sample import TreeSampleError, TreeSampler
     smp = TreeSampler.__new__(TreeSampler)
     with pytest.raises(TreeSampleError, match="grammar"):
@@ -174,7 +175,7 @@ def test_sampler_flag_combinations_are_refused():
                                     "--tree-policy", "preorder")) is True
 
 
-def test_tree_sampler_entry_takes_n_cons_from_the_vocabulary():
+def test_tree_sampler_entry_takes_n_cons_from_the_vocabulary(monkeypatch):
     from scmd.data.tree import synth
     from scmd.data.view.assemble2 import IdLayout
     from scmd.eval import v5e_cli as C
@@ -187,11 +188,22 @@ def test_tree_sampler_entry_takes_n_cons_from_the_vocabulary():
     args = _ns("--sampler", "tree", "--tree-sidecar", "side", "--tree-policy", "sequential",
                "--tree-max-steps", "7")
     model = SimpleNamespace(cfg=SimpleNamespace(tree_ln=64))
-    smp, entry = C.tree_sampler(args, SimpleNamespace(layout=lay), model, voc,
-                                SimpleNamespace(temperature=0.7), SimpleNamespace(self_id=8))
+    # the CLI's sampler is RENDER-SAFE: leaf categories from the tokenizer (stubbed here: synth's
+    # vocabulary has no escape slot and its tokenizer is no cst2k) and the arm's core list
+    from scmd.data.tree import leafcat as LC
+    lc = LC.LeafCats(kinds=("name",), atoms=((),), cat_token=(frozenset({9}),), cat_const=(True,),
+                     slot_cat=(0,) * voc.n_slots, vocab_size=10, escape_slot=-1)
+    monkeypatch.setattr(LC, "leaf_categories", lambda vocab, tok: lc)
+    src = SimpleNamespace(layout=lay, asm=SimpleNamespace(arm=SimpleNamespace(core=[101, None])))
+    smp, entry = C.tree_sampler(args, src, model, voc, SimpleNamespace(temperature=0.7),
+                                SimpleNamespace(self_id=8))
     assert smp.layout.n_cons == voc.n_cons and smp.ln == 64 and smp.max_steps == 7
+    assert smp.leaf_cats is lc
+    assert [bool(x) for x in smp.tables["const_class"][10:12]] == [True, False]   # core[1] is None
     assert entry == {"class": "TreeSampler", "policy": "sequential", "temperature": 0.7, "ln": 64,
-                     "max_steps": 7, "sidecar": "side", "n_cons": voc.n_cons, "n_slots": voc.n_slots}
+                     "max_steps": 7, "sidecar": "side", "n_cons": voc.n_cons, "n_slots": voc.n_slots,
+                     "render_safe": {"leaf_cats": lc.summary(), "escape_grammar": "l1 (scmd.model.syntax)",
+                                     "core_named_only": True}}
 
 
 # ── D25 ─────────────────────────────────────────────────────────────────────────────────────────

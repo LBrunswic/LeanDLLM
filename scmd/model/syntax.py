@@ -160,22 +160,38 @@ class ViewGrammar:
         live = idx <= first_eos
         return m, bnext, live
 
-    def allowed(self, y: Tensor, masked: Tensor, n_ids: int) -> Tensor:
-        """`(B, Ly, n_ids)` bool: True where the id is legal. Committed positions and positions
-        right of the first committed `<eos>` are all-True (the caller masks masked positions only)."""
-        m, bn, live = self.scan(y, masked)
-        kind, ar = self._classes(n_ids, y.device)
+    def _ok(self, m: Tensor, bn: Tensor, n_ids: int) -> Tensor:
+        """`(*m.shape, n_ids)` bool: the legality rule (module docstring) of every id at positions
+        whose smallest reachable state is `m` and largest completable state `bn` (same shape)."""
+        kind, ar = self._classes(n_ids, m.device)
+        lead = (1,) * m.dim() + (-1,)
         m0 = (m == 0).unsqueeze(-1)
         ok_n = ((m - 1).clamp(min=0) <= bn).unsqueeze(-1)
         ok_t = (m <= bn).unsqueeze(-1)
         bn3 = bn.unsqueeze(-1)
-        is_n = (kind == NAME).view(1, 1, -1)
-        is_t = (kind == TRANSPARENT).view(1, 1, -1)
-        is_e = (kind == EOS).view(1, 1, -1)
-        is_tm = (kind == TEMPLATE).view(1, 1, -1)
-        ok = (is_n & ok_n) | (is_t & ok_t) | (is_e & m0) | (is_tm & m0 & (ar.view(1, 1, -1) <= bn3))
+        is_n = (kind == NAME).view(lead)
+        is_t = (kind == TRANSPARENT).view(lead)
+        is_e = (kind == EOS).view(lead)
+        is_tm = (kind == TEMPLATE).view(lead)
+        return (is_n & ok_n) | (is_t & ok_t) | (is_e & m0) | (is_tm & m0 & (ar.view(lead) <= bn3))
+
+    def allowed(self, y: Tensor, masked: Tensor, n_ids: int) -> Tensor:
+        """`(B, Ly, n_ids)` bool: True where the id is legal. Committed positions and positions
+        right of the first committed `<eos>` are all-True (the caller masks masked positions only)."""
+        m, bn, live = self.scan(y, masked)
+        ok = self._ok(m, bn, n_ids)
         free = ~(masked & live)
         return ok | free.unsqueeze(-1)
+
+    def allowed_at(self, y: Tensor, masked: Tensor, pos: Tensor, n_ids: int) -> Tensor:
+        """`(B, n_ids)` bool: `allowed(y, masked, n_ids)[b, pos[b]]`, the same rule computed at one
+        position per row only — what a caller that asks about one position needs (the code-tree
+        sampler's escape leaves, `scmd.model.tree_sample`), without building `(B, Ly, n_ids)`."""
+        m, bn, live = self.scan(y, masked)
+        p = pos.unsqueeze(1)
+        m, bn = m.gather(1, p)[:, 0], bn.gather(1, p)[:, 0]
+        free = ~(masked.gather(1, p)[:, 0] & live.gather(1, p)[:, 0])
+        return self._ok(m, bn, n_ids) | free.unsqueeze(-1)
 
     def legal_at(self, y: Tensor, masked: Tensor, pos: Tensor, tok: Tensor) -> Tensor:
         """`(B,)` bool: is `tok[b]` legal at masked position `pos[b]` of the current canvas."""

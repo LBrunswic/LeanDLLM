@@ -234,7 +234,8 @@ def draw_target(model: Any, src: Any, key: str, row: int, cfg: DrawConfig, *, sa
     bare = bare_of(a.const_id) if bare_of else None
     lay = src.layout
     extra: dict[str, Any] = {}
-    if cfg.syntax == "l1":
+    if cfg.syntax == "l1" or getattr(sampler, "leaf_cats", None) is not None:
+        # the flat l1 constraint, or a render-safe TreeSampler's escape grammar (the same table)
         extra["grammar"] = view_grammar(tok, lay, a.slot_consts, src.asm.arm.core).to(device)
     if cfg.oom_halve:
         bsz = int(cfg.batch)

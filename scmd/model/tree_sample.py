@@ -56,6 +56,30 @@ THE POLICIES (`POLICIES`)
 `confidence` is the UNTEMPERED probability of the drawn id under the masked distribution, as
 `ConfidenceSampler` ranks.
 
+WHAT THE RENDERER CAN WRITE (render-safe mode: `leaf_cats`, and `grammar` per call)
+──────────────────────────────────────────────────────────────────────────────────
+D10 admits every TOKEN-class cst2k id at any slot that admits a TOKEN leaf, and the renderer
+(`scmd.data.tree.render`) cannot write most of them: the CPU micro smoke (20261012T230113Z) had 42 of
+its 64 `ok` trees refused by `render.to_plain` — a template at a leaf ("template N is short of a
+filler") or, inside an escape, a template followed by a non-name ("id N fills a hole but is not a
+name"). Built with `leaf_cats` (`scmd.data.tree.leafcat.leaf_categories`) the sampler:
+* narrows every leaf to its slot's CATEGORY (`canvas.legal_tables(leaf_cats=…)`): numeral
+  characters under `⟨num/k⟩`, identifier pieces under `⟨dotted/k⟩`, the slot's atoms at a syntax-word
+  slot, locals / identifier-shaped words / the slot's atoms / constants at a name-like slot;
+* drops core rows that name no constant (`id_classes(core=…)`), which `NameResolver` refuses;
+* constrains every ESCAPE NODE (`⟨other/L⟩`, L chained leaves of `⟨other⟩#0`; `⟨other/more⟩`'s 32 and
+  not its continuation) by `scmd.model.syntax.ViewGrammar` — the flat l1 hole grammar, the SAME code,
+  not a copy — over the node's leaves in order: committed leaves as they are, open ones masked, the
+  node's last leaf the stream's end (`b_L = 0`), so every template is followed by its names inside the
+  node and the node ends with 0 open holes. A name is always legal there (the grammar's invariant), so
+  the escape adds no `illegal` state. `grammar` is the example's `view_grammar` (its real pointers,
+  the arm's core), passed per `sample` call; a render-safe sampler refuses a call without it;
+* computes the budget with the leaves the categories leave (`min_sizes(leaf_ok=…)`): 62 atom slots of
+  the built sidecar hold only scoped-notation atoms no base symbol spells, so no leaf stands there.
+A tree every hole of which was drawn under these masks renders (`tests/unit/test_tree_render_safe.py`,
+`tests/unit/test_tree_render_safe_measure.py`). Without `leaf_cats` the sampler is the stage-2 one,
+bit for bit.
+
 TERMINATION, AND THE TWO COUNTERS THAT MUST BE ZERO
 ───────────────────────────────────────────────────
 A row is `ok` when it has no open hole. At `max_steps` (default `ln`: every one-per-step policy
@@ -148,16 +172,25 @@ def inverse_cdf(p: Tensor, u: float) -> int:
 
 
 # ══ the id classes and the budget tables ═══════════════════════════════════════════════════════════
-def id_classes(layout: TreeLayout, *, self_id: int = SELF_ID,
-               n_special: int = N_SPECIAL) -> tuple[list[bool], list[bool]]:
+def id_classes(layout: TreeLayout, *, self_id: int = SELF_ID, n_special: int = N_SPECIAL,
+               core: Sequence[Any] | None = None) -> tuple[list[bool], list[bool]]:
     """`(token_class, const_class)` over `[0, V_out)` for `canvas.legal_tables` (stage-2 ruling):
     `[n_special, V)` minus `⟨self⟩` TOKEN-class; `⟨self⟩` and the core rows `[V, V_out)` CONST-class;
-    the specials neither. Pointers are CONST-class in `canvas.legal_mask` itself."""
+    the specials neither. Pointers are CONST-class in `canvas.legal_mask` itself.
+
+    `core` (the arm's core list, `core[j]` the constant of row `V + j` or None), when given, drops
+    from CONST-class the core rows that name NO constant: `render.NameResolver` refuses them ("core
+    token … names no constant of this view"), exactly as the flat l1 grammar marks them BAD
+    (`scmd.eval.v5e_draw.view_grammar`). Without it the classes are the stage-2 ruling's, unchanged."""
     V, v_out = int(layout.vocab_size), int(layout.v_out)
     if not n_special <= self_id < V:
         raise TreeSampleError(f"self_id {self_id} is not a cst2k row in [{n_special}, {V})")
     tok = [n_special <= x < V and x != self_id for x in range(v_out)]
-    con = [x == self_id or x >= V for x in range(v_out)]
+    if core is None:
+        con = [x == self_id or x >= V for x in range(v_out)]
+    else:
+        named = [j < len(core) and core[j] is not None for j in range(v_out - V)]
+        con = [x == self_id or (x >= V and named[x - V]) for x in range(v_out)]
     return tok, con
 
 
@@ -172,12 +205,14 @@ class MinSizes:
     n_rounds: int
 
 
-_MIN_CACHE: dict[int, tuple[TreeVocab, MinSizes]] = {}
+_MIN_CACHE: dict[tuple[int, Any], tuple[TreeVocab, MinSizes]] = {}
 
 
-def min_sizes(vocab: TreeVocab) -> MinSizes:
+def min_sizes(vocab: TreeVocab, leaf_ok: Sequence[bool] | None = None) -> MinSizes:
     """The budget's static fixed point (proposal-sampler-eval §1 "min_size"), cached per vocabulary
-    object.
+    object (and `leaf_ok`). `leaf_ok[s]`, when given, says whether a leaf can stand at slot `s` once
+    the leaf categories have narrowed it (`leafcat.LeafCats.leaf_possible`); it can only REMOVE a
+    leaf D10 allows, never add one, so the budget never counts on a leaf the mask forbids.
 
         hole_min[s]    = min( 1 if a leaf is legal at s,  min_{c ∈ allowed_cons[s]} cons_min[s, c] )
         cons_min[s, c] = 1 + Σ_{child ∈ expand(c, s)} ( cons_min[child.slot, child.auto] if auto
@@ -187,7 +222,10 @@ def min_sizes(vocab: TreeVocab) -> MinSizes:
     least tree attaining it is found, so the rounds are bounded by that tree's depth. `expand` is
     called once per legal pair (1.93M on the built sidecar; the distinct child lists number 3,305),
     the rounds then run in numpy over pair arrays."""
-    hit = _MIN_CACHE.get(id(vocab))
+    lk = None if leaf_ok is None else tuple(bool(x) for x in leaf_ok)
+    if lk is not None and len(lk) != vocab.n_slots:
+        raise TreeSampleError(f"leaf_ok has {len(lk)} entries, the vocabulary {vocab.n_slots} slots")
+    hit = _MIN_CACHE.get((id(vocab), lk))
     if hit is not None and hit[0] is vocab:
         return hit[1]
     import numpy as np
@@ -206,7 +244,8 @@ def min_sizes(vocab: TreeVocab) -> MinSizes:
     sigs = [None] * len(sig_of)
     for spec, g in sig_of.items():
         sigs[g] = [(int(cs.slot), int(cs.auto)) for cs in spec]
-    leaf = np.array([bool(vocab.allowed_leaf[s] & {LEAF_TOKEN, LEAF_CONST}) for s in range(n_s)])
+    leaf = np.array([bool(vocab.allowed_leaf[s] & {LEAF_TOKEN, LEAF_CONST}) and (lk is None or lk[s])
+                     for s in range(n_s)])
     hole = np.where(leaf, 1, INF).astype(np.int64)
     cmin = np.full((n_s, n_c), INF, dtype=np.int64)
     rounds = 0
@@ -230,7 +269,7 @@ def min_sizes(vocab: TreeVocab) -> MinSizes:
             break
         cmin, hole = new_c, new_h
     out = MinSizes(hole_min=torch.from_numpy(hole), cons_min=torch.from_numpy(cmin), n_rounds=rounds)
-    _MIN_CACHE[id(vocab)] = (vocab, out)
+    _MIN_CACHE[(id(vocab), lk)] = (vocab, out)
     return out
 
 
@@ -272,6 +311,8 @@ class _Row:
         self.draw = int(draw)
         self.status: str | None = None
         self.n_steps = 0
+        #: per node, its children in creation (= child-index) order: an escape node's span
+        self.kids: list[list[int]] = [[]]
 
     def open_holes(self) -> list[int]:
         t = self.t
@@ -289,6 +330,8 @@ class _Row:
         t.after.append(int(after))
         t.auto.append(auto >= 0)
         t.revealed.append(auto >= 0)
+        self.kids.append([])
+        self.kids[int(parent)].append(w)
         return w
 
     def _open(self, vocab: TreeVocab, v: int) -> int:
@@ -351,7 +394,8 @@ class TreeSampler:
                  temperature: float = DEFAULT_TEMPERATURE, max_steps: int | None = None,
                  ln: int = 1024, self_id: int = SELF_ID, n_special: int = N_SPECIAL,
                  root_slot: int | None = None, bos_id: int = PROOF_ID, mask_id: int = MASK_ID,
-                 pad_id: int = PAD_ID) -> None:
+                 pad_id: int = PAD_ID, leaf_cats: Any = None,
+                 core: Sequence[Any] | None = None) -> None:
         if policy not in POLICIES:
             raise TreeSampleError(f"policy {policy!r} must be one of {POLICIES}")
         if not temperature >= 0.0:
@@ -375,9 +419,14 @@ class TreeSampler:
                 raise TreeSampleError(f"the vocabulary has no root slot {ROOT_SLOT!r}")
             root_slot = vocab.slot_keys.index(ROOT_SLOT)
         self.root_slot = int(root_slot)
-        tok, con = id_classes(layout, self_id=self.self_id, n_special=n_special)
-        self.tables = _canvas.legal_tables(vocab, layout, tok, con)
-        self.sizes = min_sizes(vocab)
+        tok, con = id_classes(layout, self_id=self.self_id, n_special=n_special, core=core)
+        #: RENDER-SAFE mode (module docstring, "WHAT THE RENDERER CAN WRITE"): per-slot leaf
+        #: categories, and the escape grammar each `sample` call must then bring
+        self.leaf_cats = leaf_cats
+        self._grammar = None
+        self.escape_slot = -1 if leaf_cats is None else int(leaf_cats.escape_slot)
+        self.tables = _canvas.legal_tables(vocab, layout, tok, con, leaf_cats=leaf_cats)
+        self.sizes = min_sizes(vocab, None if leaf_cats is None else leaf_cats.leaf_possible(vocab))
         root_min = int(self.sizes.hole_min[self.root_slot])
         if root_min > self.ln:
             raise TreeSampleError(f"no tree of the root slot fits ln = {self.ln} (least {root_min})")
@@ -389,8 +438,10 @@ class TreeSampler:
 
     # ── the legality of a set of positions ───────────────────────────────────────────────────────
     def _mask(self, slots: list[int], rows: list[_Row], hole_mins: list[int], k: int,
-              real: Tensor) -> Tensor:
-        """`(N, V_out + K + n_cons)` bool: D10 ∧ real pointer slots ∧ budget, at N positions."""
+              real: Tensor, nodes: list[int] | None = None) -> Tensor:
+        """`(N, V_out + K + n_cons)` bool: D10 (narrowed by the leaf categories in render-safe
+        mode) ∧ real pointer slots ∧ budget ∧, at an escape leaf, the escape grammar — at N
+        positions (`nodes[i]` the hole at position i, needed for the escape grammar)."""
         lay = self.layout
         st = torch.as_tensor(slots, dtype=torch.long)
         legal = _canvas.legal_mask(st, self.tables, lay, k)
@@ -399,7 +450,23 @@ class TreeSampler:
                                dtype=torch.long).unsqueeze(1)
         legal[:, lay.v_out + k:] &= self.sizes.cons_min[st] <= room
         legal[:, :lay.v_out + k] &= room >= 1
+        if self._grammar is not None and nodes is not None:
+            for i, (s, r, v) in enumerate(zip(slots, rows, nodes)):
+                if int(s) == self.escape_slot:
+                    legal[i, :lay.v_out + k] &= self._escape_ok(r, v, lay.v_out + k)
         return legal
+
+    def _escape_ok(self, r: _Row, v: int, n_ids: int) -> Tensor:
+        """`(n_ids,)` bool: the ids `scmd.model.syntax.ViewGrammar`'s l1 hole grammar admits at
+        escape leaf `v`, over the escape NODE's leaves in order (module docstring, "ESCAPES"): the
+        committed ones as they are, the open ones masked, and the node's last leaf the stream's end,
+        so the node closes every hole it opens."""
+        t = r.t
+        span = [w for w in r.kids[t.parent[v]] if t.slot[w] == self.escape_slot]
+        y = torch.as_tensor([[int(t.leaf_val[w]) if t.revealed[w] else 0 for w in span]],
+                            dtype=torch.long)
+        masked = torch.as_tensor([[not t.revealed[w] for w in span]], dtype=torch.bool)
+        return self._grammar.allowed_at(y, masked, torch.as_tensor([span.index(v)]), n_ids)[0]
 
     def _draw(self, logits: Tensor, legal: Tensor, us: list[float]) -> tuple[list[int], list[float]]:
         """Masked draws at N positions: `(ids, untempered confidence of each id)`."""
@@ -416,7 +483,7 @@ class TreeSampler:
     # ── the trajectory ───────────────────────────────────────────────────────────────────────────
     def sample(self, model: Any, batch: Mapping[str, Any], generator: torch.Generator | None = None,
                *, seed: int | None = None, draw_index: Sequence[int] | None = None,
-               **extra: Any) -> TreeSampled:
+               grammar: Any = None, **extra: Any) -> TreeSampled:
         """Grow `B` trees (module docstring). `batch` carries the encoder keys (`collate_v5e`'s);
         any `proof` / tree key in it is ignored. Row `i`'s draws use `(seed, draw_index[i])`:
         `seed` defaults to `generator.initial_seed()` (the flat path seeds one generator per target
@@ -424,6 +491,16 @@ class TreeSampler:
         from `generator` — its seed is read, so a caller's generator state is untouched."""
         if extra:
             raise TreeSampleError(f"TreeSampler.sample takes no {sorted(extra)}")
+        safe = getattr(self, "leaf_cats", None) is not None
+        if safe and grammar is None:
+            raise TreeSampleError("a render-safe TreeSampler (leaf_cats) needs the example's escape "
+                                  "grammar (`grammar=`, `scmd.eval.v5e_draw.view_grammar`): without it "
+                                  "an escape can end with a template short of its names")
+        if not safe and grammar is not None:
+            raise TreeSampleError("TreeSampler.sample takes no grammar without leaf_cats: the escape "
+                                  "grammar is the render-safe sampler's, and ignored it would mislabel "
+                                  "the draw")
+        self._grammar = grammar.to("cpu") if safe else None
         require_arm(model, causal=self.policy == "preorder", who=f"TreeSampler[{self.policy}]")
         cfg = getattr(model, "cfg", None)
         if cfg is not None and hasattr(cfg, "require_tree_vocab"):
@@ -533,7 +610,7 @@ class TreeSampler:
         else:
             draw_at = sorted(avail, key=pos.__getitem__)
         hm = [int(r.hole_min[t.slot[v]]) for v in draw_at]
-        legal = self._mask([t.slot[v] for v in draw_at], [r] * len(draw_at), hm, k, real)
+        legal = self._mask([t.slot[v] for v in draw_at], [r] * len(draw_at), hm, k, real, draw_at)
         if not bool(legal.any(dim=-1).all()):
             return True, 0
         us = [counter_uniform(r.seed, r.draw, step, v) for v in draw_at]
@@ -549,7 +626,7 @@ class TreeSampler:
         for n, i in enumerate(order):
             v, o = draw_at[i], ids[i]
             if n:  # an earlier commit of this step may have spent the budget this draw assumed
-                lg = self._mask([t.slot[v]], [r], [hm[i]], k, real)
+                lg = self._mask([t.slot[v]], [r], [hm[i]], k, real, [v])
                 if not bool(lg.any()):
                     return True, redrawn
                 if not bool(lg[0, o]):
