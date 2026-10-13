@@ -252,6 +252,7 @@ the goal channel goes to the flat path in §4(a) instead.
 2. Does `IO.CancelToken`/`checkInterrupted` bound `repeat refine ?_`? If it does, it is cheaper than a respawn.
    Test it on `m34/out/hang/`.
 3. Should `timeout` be scored `rejected` or `unverified`? The choice moves the meaning of `unverified_frac_max`.
+   **Ruled 2026-10-13: `rejected`** — pre-registration amendment A2; `v5e-verify --timeout-verdict rejected`.
 4. Matched compute is GPU-seconds. `tree_print` CPU should be reported beside it.
 5. Does `SharedMemDecoder` need changes for tree mode?
 6. Should a print with `eq_p=false` be credited?

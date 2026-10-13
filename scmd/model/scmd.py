@@ -915,10 +915,13 @@ PILOT_V5E_TOP100: Final[ScmdConfig] = replace(PILOT_V5E, n_core=V5E_TOP100_N_COR
 #: whole data contract and width, depth moved from the decoder to the encoder. NOT iso-parameter:
 #: 4+7 is 45,389,313 [d] (4.4% under 2+9) and 3+4 is 29,649,409 [d], the iso-COMPUTE rung (274.2
 #: against 270.9 GFLOP/example [d], proposal-arch §2). The sequential sampler pays per DECODER layer,
-#: so a draw costs ~n_dec/9 of 2+9's [est]. The `none` arm (n_core = 0); 6+5 is not registered —
-#: it contradicts the 2026-10-05 ruling unless that is reopened and 4+7 reads no worse than 2+9.
+#: so a draw costs ~n_dec/9 of 2+9's [est]. The `none` arm (n_core = 0). 6+5 (43,290,113 [d], 8.8%
+#: under 2+9; 506.1 GFLOP/example, 1.87x) contradicted the 2026-10-05 ruling ("encoder-heavy shapes
+#: are out"); the maintainer REOPENED that ruling on 2026-10-13 and ordered 6+5 run now, beside 4+7
+#: and 3+4 rather than gated on 4+7's reading.
 PILOT_V5E_E4D7: Final[ScmdConfig] = replace(PILOT_V5E, n_enc=4, n_dec=7)
 PILOT_V5E_E3D4: Final[ScmdConfig] = replace(PILOT_V5E, n_enc=3, n_dec=4)
+PILOT_V5E_E6D5: Final[ScmdConfig] = replace(PILOT_V5E, n_enc=6, n_dec=5)
 #: The smoke rungs: `PILOT_V5E`'s whole data contract (`V`, `Lt`, `Ly`, `Lp`, `k_max`, `H`, roles,
 #: anchoring) at `MICRO`'s and `SMALL`'s width and depth, so `micro-v5e` and `tiny-v5e` read the
 #: same view the pilot reads. `n_core = 0`: a smoke test of the `none` arm's path.
@@ -974,6 +977,7 @@ TIERS: Final[Mapping[str, ScmdConfig]] = {"pilot": PILOT, "main": MAIN, "micro":
                                           "pilot_v5e_top100": PILOT_V5E_TOP100,
                                           "pilot_v5e_e4d7": PILOT_V5E_E4D7,
                                           "pilot_v5e_e3d4": PILOT_V5E_E3D4,
+                                          "pilot_v5e_e6d5": PILOT_V5E_E6D5,
                                           "micro_v5e": MICRO_V5E, "small_v5e": SMALL_V5E,
                                           "micro_v5e_gate": MICRO_V5E_GATE,
                                           "micro_tree": MICRO_TREE, "pilot_tree": PILOT_TREE,
@@ -1850,7 +1854,7 @@ def compile_model(model: Scmd, *, mode: str = "default") -> Scmd:
 
 __all__ = ["COMPILE_MODES", "MAIN", "MICRO_DUAL", "MICRO_TREE", "MICRO_V5E", "PERM", "PILOT",
            "PILOT_DUAL", "PILOT_TREE", "PILOT_TREE_ANC", "PILOT_TREE_PE", "PILOT_V5E",
-           "PILOT_V5E_E3D4", "PILOT_V5E_E4D7", "PILOT_V5E_LEANCORE", "PILOT_V5E_TOP100", "SMALL",
+           "PILOT_V5E_E3D4", "PILOT_V5E_E4D7", "PILOT_V5E_E6D5", "PILOT_V5E_LEANCORE", "PILOT_V5E_TOP100", "SMALL",
            "SMALL_V5E", "TIERS", "TREE_INPUT_KEYS", "TREE_LN", "TREE_N_REL", "TREE_PE",
            "V5E_N_ROLES", "Encoded", "Scmd", "ScmdConfig", "build", "compile_model",
            "tree_shapes_of", "tree_structure"]

@@ -50,6 +50,7 @@ ARMS = {
     "pilot40m-v5e-blockar": {"objective.p_block": (None, 0.5)},
     "pilot40m-v5e-e4d7": {"run.model_tier": ("pilot_v5e", "pilot_v5e_e4d7")},
     "pilot40m-v5e-e3d4": {"run.model_tier": ("pilot_v5e", "pilot_v5e_e3d4")},
+    "pilot40m-v5e-e6d5": {"run.model_tier": ("pilot_v5e", "pilot_v5e_e6d5")},
 }
 
 
@@ -80,7 +81,8 @@ def test_the_ladder_rungs_are_registered_v5e_tiers_of_the_none_arm():
     from scmd.train.v5e import ARM_OF_TIER
 
     for name, (e, d, params) in {"pilot_v5e_e4d7": (4, 7, 45_389_313),
-                                 "pilot_v5e_e3d4": (3, 4, 29_649_409)}.items():
+                                 "pilot_v5e_e3d4": (3, 4, 29_649_409),
+                                 "pilot_v5e_e6d5": (6, 5, 43_290_113)}.items():
         c = TIERS[name]
         assert (c.n_enc, c.n_dec) == (e, d)
         assert replace(c, n_enc=PILOT_V5E.n_enc, n_dec=PILOT_V5E.n_dec) == PILOT_V5E, \
@@ -89,7 +91,7 @@ def test_the_ladder_rungs_are_registered_v5e_tiers_of_the_none_arm():
         assert ARM_OF_TIER[name] == "none"
 
 
-@pytest.mark.parametrize("name", ["pilot_v5e_e4d7", "pilot_v5e_e3d4"])
+@pytest.mark.parametrize("name", ["pilot_v5e_e4d7", "pilot_v5e_e3d4", "pilot_v5e_e6d5"])
 def test_a_ladder_rungs_depth_split_builds_to_the_count_the_formula_gives(name):
     """`expected_params()` is what the [d] figures above come from; built at a narrow width (the
     full rung takes ~40-50 s to construct on two cores) the realised count must equal it at the

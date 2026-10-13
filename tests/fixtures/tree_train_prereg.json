@@ -161,6 +161,30 @@
         "relayed_by": "the main orchestrator session (2026-10-13 ~18:49Z); the maintainer answered the orchestrator directly, not this session",
         "approved_code_sha": "a0cda85"
       }
+    },
+    {
+      "id": "A2",
+      "kind": "scoring clarification (a ruling the signed text left open)",
+      "status": "approved — the maintainer's ruling, 2026-10-13T19:05Z, put directly by the session that owns the tree-train specs; recorded before any X-066/X-067/X-068 checkpoint was drawn (X-066 at epoch 7, X-067 not started), so the prohibition on moving a threshold after a draw is not engaged",
+      "proposed_at": "2026-10-13",
+      "what": "A Lean `timeout` scores REJECTED, never UNVERIFIED. Kernel-mode verification runs at the signed pins (scmd-bench-probe 9491050), which have no per-request limit: a candidate that hangs the kernel (e.g. `repeat refine ?_`) kills its module's worker at 3w+600 s, scmd-bench answers that module `module_failed` with detail `timeout`, and check_bisect narrows it to the one candidate. Such a singleton is scored `rejected` (reason `timeout: ...`). Every code-tree verify pass runs `v5e-verify --timeout-verdict rejected`; the verdict file's meta records `timeout_verdict`. scmd-bench's per-request `timeout` status (K10, exp/tree-print) was already rejected and is unchanged; a tree_print `timeout` was already a failed draw (`tree_print_failed:timeout` -> decode_error) and is unchanged.",
+      "why": "a proof that does not check within the wall-clock limit is not a proof; scoring it unverified would let a hang-prone arm be REFUSED under `unverified fraction > 0.01` instead of being scored, and would make an arm's validity depend on how often it emits non-terminating tactics",
+      "unchanged": [
+        "the pins, the population, the samplers, the decision rules and every numeric threshold",
+        "`unverified fraction > 0.01` — its text is unchanged; what moves is which verdict a singleton module timeout carries",
+        "a `module_failed` with any other detail (an OOM `signal_9`, a crash, `rowcheck raised`) stays UNVERIFIED: that is the harness's, not the candidate's",
+        "[S43f] and [S43h]: `--timeout-verdict` defaults to `unverified`, their reading, so no campaign already scored or running changes"
+      ],
+      "code": "scmd/lean/v5e_verify.py `classify(..., timeout_verdict=)` / `verify(..., timeout_verdict=)`; scmd/eval/v5e_cli.py `v5e-verify --timeout-verdict`; tests/unit/test_lean_v5e_verify.py",
+      "found_not_fixed": "on the tree path a tree_print `module_failed` (a harness failure) becomes decode_error and so scores as a failed draw, where the kernel side counts the same harness failure unverified. Pre-existing and outside this ruling; it bites only if tree_print workers die, which the gold control (0.997) would show.",
+      "rule_text_changed": false,
+      "approved_by": "maintainer",
+      "approved_at": "2026-10-13T19:05Z",
+      "approval": {
+        "question_put": "Scoring a Lean `timeout` (e.g. a `repeat refine ?_` hang): count it as rejected or as unverified? This binds the signed pre-registration's validity refusal 'unverified fraction > 0.01'. Its prohibitions say no threshold moves once any X-066/X-067 checkpoint is drawn, so this should be settled before the first draw (X-066 is at epoch 7).",
+        "words": "Rejected (Recommended)",
+        "relayed_by": "none: answered directly to the tree-train spec session"
+      }
     }
   ]
 }

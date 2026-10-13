@@ -881,7 +881,8 @@ PINNED_BATCH: dict[str, tuple[int, ...]] = {"pilot": (32,), "main": (8,),
                                              "pilot_v5e_top100": (8,),
                                              # X-075's rungs ship the same 8 x 8 (their configs
                                              # include pilot40m-v5e.toml's [optim]).
-                                             "pilot_v5e_e4d7": (8,), "pilot_v5e_e3d4": (8,)}
+                                             "pilot_v5e_e4d7": (8,), "pilot_v5e_e3d4": (8,),
+                                             "pilot_v5e_e6d5": (8,)}
 
 
 def _batch_ladder(tier: str, args: argparse.Namespace) -> dict[str, tuple[int, ...]]:

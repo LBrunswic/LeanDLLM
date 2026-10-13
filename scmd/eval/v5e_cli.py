@@ -385,7 +385,8 @@ def cmd_v5e_verify(args: argparse.Namespace) -> int:
     cands = [(tg[d["target"]], d["text"]) for d in draws if d.get("text") is not None]
     res = VV.verify(cands, check=check, audit=not args.no_audit, guard=not args.no_guard,
                     max_requests=int(args.max_requests),
-                    max_per_module=int(args.max_per_module), progress=_log)
+                    max_per_module=int(args.max_per_module),
+                    timeout_verdict=args.timeout_verdict, progress=_log)
     VV.write_verdicts(args.out, res, pins.as_dict(),
                       extra={"draws": [str(p) for p in args.draws], "n_draw_records": len(draws),
                              "n_decode_errors": sum(1 for d in draws
@@ -393,6 +394,7 @@ def cmd_v5e_verify(args: argparse.Namespace) -> int:
                              "n_excluded": sum(1 for d in draws if d.get("excluded")),
                              "host": socket.gethostname(), "audit": not args.no_audit,
                              "guard": not args.no_guard,
+                             "timeout_verdict": args.timeout_verdict,
                              "s_per_unique": round(res.wall_s / max(1, res.n_unique), 4),
                              "cpu_s_per_unique": (round(res.cpu["workers_s"] / max(1, res.n_unique), 4)
                                                   if res.cpu.get("workers_s") is not None else None)})
@@ -673,6 +675,10 @@ def register(sub: Any) -> None:
     p.add_argument("--out", required=True, help="the verdicts .jsonl (a .meta.json goes beside it)")
     p.add_argument("--no-audit", action="store_true", help="NEGATIVE CONTROL ONLY: skip the axiom audit")
     p.add_argument("--no-guard", action="store_true", help="NEGATIVE CONTROL ONLY: skip the text guard")
+    p.add_argument("--timeout-verdict", choices=("unverified", "rejected"), default="unverified",
+                   help="what a candidate whose module worker timed out with it alone scores: "
+                        "unverified ([S43f], the default) or rejected (code-tree training, "
+                        "tree_train_prereg.json amendment A2)")
     p.set_defaults(func=cmd_v5e_verify)
 
     p = sub.add_parser("v5e-floor", help="[S43f]: the 15-tactic battery on the population, kernel mode")

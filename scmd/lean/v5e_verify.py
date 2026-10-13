@@ -188,14 +188,33 @@ def build_request(rid: int, target: Target, proof: str, *, sep: str = SEP,
             "sep": sep, "proof": proof + (audit_command(target.parts) if audit else "")}
 
 
-def classify(res: Mapping[str, Any]) -> tuple[str, str]:
-    """`(verdict, reason)` for one oracle result."""
+#: What a SINGLETON whose module worker timed out scores (`--timeout-verdict`). At the signed kernel
+#: pins (scmd-bench-probe 9491050) there is no per-request limit, so a candidate that hangs Lean
+#: (`repeat refine ?_`) kills its module's worker at `3w+600` s; scmd-bench answers every request of
+#: that module `module_failed` with the detail `timeout`, `check_bisect` narrows it to the one
+#: candidate, and that singleton timed out ALONE. `unverified` is the [S43f] reading and stays the
+#: default, so no campaign already scored or running changes. `rejected` is the maintainer's ruling
+#: of 2026-10-13 for code-tree training (tree_train_prereg.json amendment A2): a hang within the
+#: wall-clock limit is not a proof. A `module_failed` with any other detail (OOM `signal_9`, a crash,
+#: `rowcheck raised`) is a harness failure and stays unverified under either setting.
+TIMEOUT_VERDICTS: tuple[str, ...] = ("unverified", "rejected")
+MODULE_TIMEOUT_DETAIL = "timeout"
+
+
+def classify(res: Mapping[str, Any], *, timeout_verdict: str = "unverified") -> tuple[str, str]:
+    """`(verdict, reason)` for one oracle result. `timeout_verdict` decides a singleton module timeout
+    (see `TIMEOUT_VERDICTS`); scmd-bench's per-request `timeout` status (K10) is rejected either way."""
+    if timeout_verdict not in TIMEOUT_VERDICTS:
+        raise VerifyError(f"timeout_verdict {timeout_verdict!r} must be one of {TIMEOUT_VERDICTS}")
     st = str(res.get("status", ""))
     detail = str(res.get("detail") or "")
     if st in ACCEPTED:
         return V_ACCEPTED, st
     if st == "elab_error" and detail.startswith(AUDIT_TAG):
         return V_REFUSED_AXIOM, detail[:200]
+    if (st == "module_failed" and detail == MODULE_TIMEOUT_DETAIL
+            and timeout_verdict == "rejected"):
+        return V_REJECTED, "timeout: the candidate's module worker timed out with it alone"
     if st in TARGET_STATUSES:
         return V_UNVERIFIED, f"{st}: {detail[:200]}"
     return V_REJECTED, f"{st}: {detail[:200]}"
@@ -311,7 +330,7 @@ class VerifyResult:
 
 def verify(candidates: Iterable[tuple[Target, str]], *, check: CheckFn, sep: str = SEP,
            audit: bool = True, guard: bool = True, max_requests: int = 20000,
-           max_per_module: int = 256,
+           max_per_module: int = 256, timeout_verdict: str = "unverified",
            progress: Callable[[str], None] | None = None) -> VerifyResult:
     """Check every distinct (target, text) once. `check` is a `rowcheck` bound to its checkout,
     spec and caps (`bound_rowcheck`). Requests are packed into calls by module, at most
@@ -319,7 +338,10 @@ def verify(candidates: Iterable[tuple[Target, str]], *, check: CheckFn, sep: str
     carries — and at most `max_per_module` of them per call: scmd-bench gives a module's worker
     `3 * weight + 600` seconds, which a few hundred slow candidates could exceed, and a timed-out
     worker is bisected rather than lost, but only after paying for it. `audit=False` and
-    `guard=False` exist for the negative controls and nothing else."""
+    `guard=False` exist for the negative controls and nothing else. `timeout_verdict` is
+    `classify`'s."""
+    if timeout_verdict not in TIMEOUT_VERDICTS:
+        raise VerifyError(f"timeout_verdict {timeout_verdict!r} must be one of {TIMEOUT_VERDICTS}")
     t0 = time.time()
     uniq: dict[tuple[str, str], tuple[Target, str]] = {}
     n = 0
@@ -359,7 +381,7 @@ def verify(candidates: Iterable[tuple[Target, str]], *, check: CheckFn, sep: str
                      f"{len({r['module'] for r in call})} modules")
         for o in check_bisect(call, check, log=log):
             tgt, text = meta[int(o["id"])]
-            v, why = classify(o)
+            v, why = classify(o, timeout_verdict=timeout_verdict)
             checked.append(Checked(tgt.key, tgt.const_id, tgt.module, proof_sha(text), v, why,
                                    str(o.get("status"))))
     cpu1 = slice_cpu_s()
@@ -516,5 +538,5 @@ __all__ = ["ACCEPTED", "AUDIT_TAG", "CheckLog", "Checked", "FORBIDDEN_TOKENS", "
            "SLICE", "STANDARD_AXIOMS", "Target", "VERDICTS", "V_ACCEPTED", "V_DECODE_ERROR",
            "V_REFUSED_AXIOM", "V_REFUSED_TEXT", "V_REJECTED", "V_UNVERIFIED", "VerifyError",
            "VerifyResult", "audit_command", "bound_rowcheck", "build_request", "check_bisect",
-           "check_pins", "classify", "name_literal", "proof_sha", "read_verdicts", "slice_cpu_s", "text_guard",
+           "MODULE_TIMEOUT_DETAIL", "TIMEOUT_VERDICTS", "check_pins", "classify", "name_literal", "proof_sha", "read_verdicts", "slice_cpu_s", "text_guard",
            "user_parts", "verify", "write_verdicts"]

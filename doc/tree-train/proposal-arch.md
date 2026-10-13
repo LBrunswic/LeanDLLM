@@ -85,6 +85,12 @@ The C4 identity test must use the same mask.
 | (b) natural AR | Scores up to `<eos>` and no pads. | It departs from the matched-task rule. |
 | (c) status quo | Uses an AR config that drops the knobs. | The pair is unmatched. |
 
+**RULED 2026-10-13 (the maintainer): (b) natural AR**, not the recommended mirror. The cost in the
+table stands and is accepted: the AR arm is scored on proof + `<eos>` only, while the diffusion arm
+also scores the pad tail at `pad_weight`. Built as `objective.ar_scoring = "natural"`
+(`configs/ar40m-v5e.toml`); `matched_pair_diff` against X-066 names the objective fields rather than
+hiding them.
+
 ## 2. The encoder/decoder ladder
 
 Wall-days are scaled linearly in GFLOP from the measured 2+9 runs [m]: 694–913 ms/step, which is
@@ -144,6 +150,9 @@ the sampling saving?
 ruling is the sequential sampler's 15–18× decoder cost. Run 6+5 only if the ruling is reopened
 **and** 4+7 is not worse than 2+9.
 
+**RULED 2026-10-13 (the maintainer): the 2026-10-05 ruling is reopened and 6+5 runs NOW**, beside
+4+7 and 3+4, not gated on 4+7's reading. Tier `pilot_v5e_e6d5`, `configs/pilot40m-v5e-e6d5.toml`.
+
 ## 3. Seed hygiene
 
 `run.init_seed_from_run` already sits **uncommitted** here (C0).
@@ -166,8 +175,8 @@ What this proposal adds:
 
 ## 4. Open questions
 
-1. Which flat-AR option, (a), (b) or (c)?
-2. Is 6+5 admissible under the 2026-10-05 ruling?
+1. Which flat-AR option, (a), (b) or (c)? **Ruled 2026-10-13: (b) natural AR** (§1).
+2. Is 6+5 admissible under the 2026-10-05 ruling? **Ruled 2026-10-13: reopened, runs now** (§2).
 3. What do C1's Ln and `n_cons` come to? If p99 > 512, either the `preorder` PE is capped or the
    init pairing is lost.
 4. What does `anc_bias` cost? It moves attention off flash SDPA, and that is unmeasured.

@@ -70,6 +70,7 @@ ARM_OF_TIER: Final[Mapping[str, str]] = {
     # X-075's ladder rungs: the `none` arm at other encoder/decoder splits.
     "pilot_v5e_e4d7": "none",
     "pilot_v5e_e3d4": "none",
+    "pilot_v5e_e6d5": "none",
     "micro_v5e": "none",
     "small_v5e": "none",
     "micro_v5e_gate": "none",

@@ -33,10 +33,12 @@ class FakeCheck:
     """A `rowcheck` stand-in: accepts `:= ok…`, rejects anything else, and fails the WHOLE module
     of any call that contains a `:= poison` request (as a worker that ran out of memory would)."""
 
-    def __init__(self, raise_on_poison: bool = False, audit_hit: str = "") -> None:
+    def __init__(self, raise_on_poison: bool = False, audit_hit: str = "",
+                 poison_detail: str = "oom") -> None:
         self.calls: list[list[dict]] = []
         self.raise_on_poison = raise_on_poison
         self.audit_hit = audit_hit
+        self.poison_detail = poison_detail
 
     def __call__(self, reqs):
         self.calls.append(list(reqs))
@@ -46,7 +48,7 @@ class FakeCheck:
         out = []
         for r in reqs:
             if r["module"] in poisoned:
-                o = {"status": "module_failed", "detail": "oom"}
+                o = {"status": "module_failed", "detail": self.poison_detail}
             elif self.audit_hit and r["proof"].startswith(self.audit_hit):
                 o = {"status": "elab_error", "detail": f"{VV.AUDIT_TAG} nonstandard axioms [sorryAx]"}
             elif r["proof"].startswith(":= ok"):
@@ -147,6 +149,32 @@ def test_a_failed_module_is_bisected_until_only_the_poison_candidate_is_unverifi
     assert v[VV.proof_sha(":= ok z")] == VV.V_ACCEPTED
     assert res.log.bisect_calls > 0
     assert len(chk.calls[-1]) == 1 and chk.calls[-1][0]["proof"].startswith(":= poison")
+
+
+@pytest.mark.parametrize("detail,timeout_verdict,verdict", [
+    ("timeout", "unverified", VV.V_UNVERIFIED),     # [S43f]'s reading, the default
+    ("timeout", "rejected", VV.V_REJECTED),         # code-tree training, prereg amendment A2
+    ("signal_9", "rejected", VV.V_UNVERIFIED),      # an OOM is the harness's, never the candidate's
+    ("exit_1", "rejected", VV.V_UNVERIFIED),
+])
+def test_a_singleton_module_timeout_scores_as_the_ruling_says_and_nothing_else_moves(
+        detail, timeout_verdict, verdict):
+    chk = FakeCheck(poison_detail=detail)
+    cands = [(T1, f":= ok {i}") for i in range(3)] + [(T1, ":= poison")]
+    res = VV.verify(cands, check=chk, timeout_verdict=timeout_verdict)
+    v = {c.proof_sha: c.verdict for c in res.checked}
+    assert v[VV.proof_sha(":= poison")] == verdict
+    assert all(v[VV.proof_sha(f":= ok {i}")] == VV.V_ACCEPTED for i in range(3))
+
+
+def test_the_per_request_timeout_is_rejected_whatever_the_setting_and_a_bad_setting_is_refused():
+    for tv in VV.TIMEOUT_VERDICTS:
+        assert VV.classify({"status": "timeout", "detail": ""}, timeout_verdict=tv)[0] == VV.V_REJECTED
+    assert VV.classify({"status": "module_failed", "detail": "timeout"})[0] == VV.V_UNVERIFIED
+    with pytest.raises(VV.VerifyError):
+        VV.classify({"status": "exact"}, timeout_verdict="accepted")
+    with pytest.raises(VV.VerifyError):
+        VV.verify([], check=FakeCheck(), timeout_verdict="accepted")
 
 
 def test_a_call_that_raises_is_split_by_module_then_halved():
