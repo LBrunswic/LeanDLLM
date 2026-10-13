@@ -1615,6 +1615,20 @@ class Scmd(nn.Module):
             # As in `_decoder_hidden`: the BlockMask is keyed by query length, and a canvas is
             # length-bucketed on its own axis. Rebuild rather than fall through to dense silently.
             bm = cross_attention_block_mask(enc.mem_mask, q_len=x.shape[1])
+        if (bm is not None and enc.mem.is_cuda and torch.is_grad_enabled()
+                and not torch.compiler.is_compiling()):
+            # A1: an EAGER `flex_attention` under autograd on CUDA is torch's unfused reference —
+            # its backward materialises `B x h x Ln x S` fp32 scores several times per layer, which
+            # is what OOMed the first X-067 smoke at step 32. `compile_model` compiles this method;
+            # reaching here uncompiled means it was not called, or dynamo fell back to eager (e.g.
+            # its recompile limit). Refused by name rather than left to OOM minutes later. Placed
+            # beside the loop so it sits in the same compiled region as the flex calls it guards.
+            # Inference (`no_grad`, the sampler) is not refused: its forward frees per layer.
+            raise RuntimeError(
+                "decode_tree is running EAGER with the flex cross-attention BlockMask under "
+                "autograd on CUDA: torch's unfused flex backward materialises the full score "
+                "matrix per layer. Training needs `compile_model` (perf.compile_model = true), "
+                "and a dynamo fall-back to eager here (recompile limit?) must be fixed, not run.")
         for i, layer in enumerate(self.dec):
             bias = (None if rel is None
                     else F.embedding(rel, self.tree_anc[i].t()).permute(0, 3, 1, 2))
@@ -1759,7 +1773,8 @@ COMPILE_MODES: Final[tuple[str, ...]] = ("default", "reduce-overhead")
 
 
 def compile_model(model: Scmd, *, mode: str = "default") -> Scmd:
-    """O-1: `torch.compile` the two entry points, returning the SAME `Scmd` instance.
+    """O-1: `torch.compile` the entry points (`encode`, `decode`, and `decode_tree` on a tree model),
+    returning the SAME `Scmd` instance.
 
     **`torch.compile(model)` is the obvious call and it would compile nothing that runs.** The
     training path never enters `forward()`: `scmd.model.objective.encode_batch` calls
@@ -1813,6 +1828,21 @@ def compile_model(model: Scmd, *, mode: str = "default") -> Scmd:
             "selection a function of machine timing and therefore a bitwise-resume hazard.")
     model.encode = torch.compile(model.encode, mode=mode)       # type: ignore[method-assign]
     model.decode = torch.compile(model.decode, mode=mode)       # type: ignore[method-assign]
+    if model.cfg.tree:
+        # THE TREE DECODER IS THE THIRD ENTRY POINT, and until A1 it was not compiled. The tree
+        # objectives call `encode` and then `decode_tree`, never `decode`, so a tree run recorded
+        # `compile = true` while its whole decoder stack ran eager — and under
+        # `perf.flex_cross_attention` that is worse than slow: an EAGER `flex_attention` call is
+        # torch's unfused reference (`sdpa_dense_backward`), which materialises the full
+        # `B x h x Ln x S` fp32 score matrix several times per layer in backward. The X-067 GPU
+        # smoke (`tt-gpusmoke-tree`, 2026-10-13) died there at step 32 asking for 3.44 GiB with
+        # 19.90 GiB allocated, at 1.4-2.3 s/step against the flat pilot's ~0.7. Compiling the
+        # method reaches the fused FlexAttention kernel the flat `decode` already uses; the
+        # parameters, `state_dict()` keys and the arithmetic are unchanged (fusion moves reduction
+        # order only — `test_model_tree.py`'s compile-equivalence test holds it to [S9]'s bar).
+        # Guarded by `cfg.tree` so a flat model's compiled surface is exactly what it was.
+        model.decode_tree = torch.compile(model.decode_tree,    # type: ignore[method-assign]
+                                          mode=mode)
     #: Read by `summary()`, so a throughput row can name the kernels that produced it.
     model._compiled_mode = mode                                 # type: ignore[attr-defined]
     return model

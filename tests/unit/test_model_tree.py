@@ -630,3 +630,106 @@ def test_pilot_tree_builds_at_its_formula_and_has_no_K_axis():
     m = Scmd(c)
     assert m.n_params() == c.expected_params()
     m.assert_no_k_axis()
+
+
+# ── A1: `compile_model` reaches the tree decoder (the X-067 smoke's OOM) ────────────────────────
+def test_compile_model_reaches_decode_tree_and_leaves_a_flat_model_as_it_was():
+    """The tree objectives call `encode` then `decode_tree`, never `decode`, so a `compile_model`
+    that wrapped only `encode`/`decode` left the whole tree decoder eager — and with the flex
+    cross-attention on, eager flex is torch's unfused reference, whose backward materialises the
+    full score matrix per layer (`tt-gpusmoke-tree` OOMed in `sdpa_dense_backward`). Lazy: wrapping
+    pays no Inductor, so this is a fast-tier check of WHICH methods are compiled."""
+    from scmd.model.scmd import compile_model
+
+    tree = compile_model(Scmd(cfg()), mode="default")
+    assert "decode_tree" in vars(tree), "compile_model did not reach decode_tree"
+    assert vars(tree)["decode_tree"] is not Scmd.decode_tree
+    flat = compile_model(Scmd(flat_of(cfg())), mode="default")
+    assert "decode_tree" not in vars(flat), "a flat model's compiled surface moved"
+    assert {"encode", "decode"} <= set(vars(flat))
+
+
+@pytest.mark.cpu_int
+@pytest.mark.needs_accelerator
+@pytest.mark.parametrize("over", [{}, {"tree_pe": "preorder", "anc_bias": True}])
+def test_compiled_decode_tree_equals_eager_logits_and_grads_at_the_s9_bar(gates, over):
+    """Mirrors `test_model_scmd.py::test_compile_model_really_compiles_and_moves_no_value_and_no_
+    checkpoint_key` for the third entry point: Inductor really lowered a graph, the `-inf` pattern
+    is identical, the finite logits AND the parameter gradients agree at `[S9]`'s pre-registered fp32
+    bar, and `state_dict()` keys are untouched. Flex is off for the reason that test gives (Inductor's
+    CPU backend does not lower it); the compiled-flex composition is the `gpu` test below."""
+    from torch import _dynamo as dynamo
+
+    from scmd.model.scmd import compile_model
+
+    assert gates["S9"]["thresholds"]["impl_equiv_dtype"] == "fp32"
+    bar = float(gates["S9"]["thresholds"]["impl_equiv_rel_err_max"])
+    c = cfg(**over)
+    bt, tb = enc_batch(c, real=5), tree_batch(c)
+
+    def run(m: Scmd) -> tuple[Any, dict[str, Any]]:
+        m.zero_grad(set_to_none=True)
+        out = m.decode_tree(encode(m, bt, q_len=tb["canvas"].shape[1]), tb)
+        fin = torch.isfinite(out)
+        (out.masked_fill(~fin, 0.0) * tb["canvas_mask"].unsqueeze(-1)).square().mean().backward()
+        return out.detach(), {k: p.grad.clone() for k, p in m.named_parameters()
+                              if p.grad is not None}
+
+    eager = Scmd(c)
+    want, gw = run(eager)
+    comp = Scmd(c)
+    keys = list(comp.state_dict())
+    before = int(dynamo.utils.counters["stats"]["unique_graphs"])
+    compile_model(comp, mode="default")
+    got, gg = run(comp)
+    assert int(dynamo.utils.counters["stats"]["unique_graphs"]) > before, (
+        "compile_model wrapped decode_tree without Inductor ever lowering a graph")
+    fin = torch.isfinite(want)
+    assert torch.equal(fin, torch.isfinite(got)), "the -inf output rules moved under compile"
+    assert float((got[fin] - want[fin]).abs().max() / want[fin].abs().max()) < bar
+    assert set(gg) == set(gw), "compile changed which parameters receive a gradient"
+    for k in gw:
+        scale = float(gw[k].abs().max())
+        if scale > 0:
+            assert float((gg[k] - gw[k]).abs().max()) / scale < bar, k
+    assert list(comp.state_dict()) == keys
+
+
+@pytest.mark.gpu
+@pytest.mark.needs_accelerator
+def test_on_cuda_compiled_flex_decode_tree_equals_dense_and_never_runs_the_unfused_path(
+        gates, monkeypatch):
+    """The composition the X-067 run uses — `compile_model` + the flex cross-attention BlockMask —
+    on CUDA: logits equal the eager DENSE path at `[S9]`'s fp32 bar, the backward runs, and torch's
+    unfused-flex warning (emitted on every eager `flex_attention` call) is never reached. And the
+    A1 guard: an UNCOMPILED flex `decode_tree` under autograd on CUDA is refused by name."""
+    import torch.nn.attention.flex_attention as fa
+
+    if not torch.cuda.is_available():
+        pytest.fail("gpu tier selected without CUDA")
+    bar = float(gates["S9"]["thresholds"]["impl_equiv_rel_err_max"])
+    # d/h >= 16: the fused flex kernel refuses a head dim below 16 (`cfg()`'s is 12)
+    c = cfg(d=64, h=2)
+    bt = {k: v.cuda() for k, v in enc_batch(c, real=5).items()}
+    tb = {k: v.cuda() for k, v in tree_batch(c).items()}
+    q = tb["canvas"].shape[1]
+    dense_m = Scmd(c).cuda()
+    with torch.no_grad():
+        want = dense_m.decode_tree(encode(dense_m, bt, q_len=q), tb)
+    eager_flex = Scmd(c).cuda().use_flex_cross_attention(True)
+    with pytest.raises(RuntimeError, match="EAGER"):
+        eager_flex.decode_tree(encode(eager_flex, bt, q_len=q), tb)
+    from scmd.model.scmd import compile_model
+
+    seen: list[str] = []
+    real_warn = fa._warn_once
+    monkeypatch.setattr(fa, "_warn_once", lambda warning_id, *a, **k: (
+        seen.append(warning_id), real_warn(warning_id, *a, **k))[1])
+    m = compile_model(Scmd(c).cuda().use_flex_cross_attention(True), mode="default")
+    got = m.decode_tree(encode(m, bt, q_len=q), tb)
+    got.masked_fill(~torch.isfinite(got), 0.0).square().mean().backward()
+    assert "flex_attention_performance" not in seen, "an eager (unfused) flex call ran"
+    got = got.detach()
+    fin = torch.isfinite(want)
+    assert torch.equal(fin, torch.isfinite(got))
+    assert float((got[fin] - want[fin]).abs().max() / want[fin].abs().max()) < bar
