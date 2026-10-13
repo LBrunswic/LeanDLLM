@@ -239,6 +239,19 @@ class V5eAssembler:
         return p5(c_t, base, type_refs=trefs, equations=lambda c: (), excluded=excluded, core=self.core,
                   k=self.c_max)
 
+    def context(self, i: int, c_t: int, base: Collection[int], *, seed: int | str = 0,
+                epoch: int = 0) -> list[int]:
+        """Step 3 of a load, the ONE place the cutoff policy runs: the context rows as the policy
+        deals them, before the assembler drops a row with no slot view or cuts past `k_max`. Its
+        inputs are the example (for the target's own lists), the target and BASE as an unordered set,
+        and the load: never the proof or the write-set (NC-20). `plan` calls it, and the audit's
+        NC-20 check calls it again with BASE re-handed as a shuffled set, for every policy."""
+        base = frozenset(int(x) for x in base)
+        if self.cutoff == "sym_total":
+            return sym_total(c_t, base, d1=self.d1_of(i), core=self.core, budget=self.c_max,
+                             seed=derive("v5e/cutoff", seed, epoch, i))
+        return self._p5(i, c_t, base)
+
     # ---- one load ----------------------------------------------------------------------------
     def plan(self, i: int, *, seed: int | str = 0, epoch: int = 0, draw: str | None = None) -> PlanV5e:
         """Steps 1-5 of a load: gold, distractors, the context, the slot order and K."""
@@ -269,11 +282,7 @@ class V5eAssembler:
             gold_removed = frozenset(gold)
             gold = []
         base = set(gold) | set(dists) | set(repl)
-        if self.cutoff == "sym_total":
-            ctx = sym_total(c_t, base, d1=self.d1_of(i), core=self.core, budget=self.c_max,
-                            seed=derive("v5e/cutoff", seed, epoch, i))
-        else:
-            ctx = self._p5(i, c_t, base)
+        ctx = self.context(i, c_t, base, seed=seed, epoch=epoch)
         n_unshowable = sum(1 for x in ctx if x not in s.u_pos)
         ctx = [x for x in ctx if x in s.u_pos and x != c_t]
         n_ctx_gold = 0
