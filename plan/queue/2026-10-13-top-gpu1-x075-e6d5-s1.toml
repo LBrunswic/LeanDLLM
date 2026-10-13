@@ -1,0 +1,32 @@
+schema = 1
+name = "2026-10-13-top-gpu1-x075-e6d5-s1"
+created_at = "2026-10-13T21:30:00.000Z"
+until = "2026-10-17T00:00:00.000Z"
+host_id = "ws-rtx5080-top-gpu1"
+cuda_visible_devices = "1"
+
+note = """
+X-075, the encoder/decoder ladder's 6+5 rung, seed 1, 100 epochs: the rung the maintainer reopened on
+2026-10-13 ("runs now"). TRAINED ON A 5080 by the maintainer's ruling of the same day ([S43f]'s rule:
+train on any card, draw every compared (epoch, seed) group on ONE 4090 card class with X-066). Free from
+~Thu 2026-10-15 21:15Z (orchestrator).
+
+Measured pre-flight [m] (node1 4090, bc173f3): 14.04 GB peak at micro 8, 892.4 ms/step. On this 16 GB
+card that is the tightest of the four rungs; x1.313 (fleet-gpu-rates, pilot-40M) = ~1,172 ms/step [d],
+~3.4 days [d]. expected_minutes (X-043, not a schema-1 field): ~4,930; timeout_s >= 2x.
+No deadline binds this card this week; run_until carries a far one so STOP still works.
+Run from a clean checkout of exp/tree-train at the commit that adds this file (it also admits this card's tiers in its host file) or a descendant. Every cut is bitwise-resumable and loses <= 1 epoch; `touch <data_root>/pm/tree-train.STOP` stops the running job within 30 s + 120 s grace (exit 75).
+"""
+
+[[job]]
+id = "x075-e6d5-s1"
+title = "X-075 6+5 rung, seed 1, 100 epochs (resumable)"
+needs_gpu = false
+timeout_s = 600000
+on_fail = "continue"
+argv = ["/home/ladmin/miniconda3/envs/scmd/bin/python", "tools/run_until.py",
+        "--deadline", "2026-10-25T00:00:00Z", "--stop-file", "/home/ladmin/scmd/pm/tree-train.STOP",
+        "--rss-log", "/home/ladmin/scmd/pm/x075-e6d5-s1.rss.json", "--",
+        "/home/ladmin/miniconda3/envs/scmd/bin/python", "-m", "scmd.train.run",
+        "--config", "configs/pilot40m-v5e-e6d5.toml", "--run-id", "x075-e6d5-s1",
+        "--set", "seed=1", "--resume"]

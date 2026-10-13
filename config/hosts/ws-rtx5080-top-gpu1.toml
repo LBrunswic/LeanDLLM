@@ -56,7 +56,9 @@ tiers_allowed = ["micro", "pilot40m", "pilot40m-v3", "pilot40m-screen",
                  "micro-v5e", "micro-v5e-emit-base", "micro-v5e-emit-eos",
                  "micro-v5e-emit-gate", "micro-v5e-emit-eosgate",
                  # [S43f], re-signed 2026-10-07 (BD-033): this card runs its placed arm only
-                 "pilot40m-v5e-leancore"]
+                 "pilot40m-v5e-leancore",
+                 # 2026-10-13, X-075 (the maintainer: the ladder trains on the 5080s, draws on a 4090):
+                 "pilot40m-v5e-e6d5"]
 lock_path = "/home/ladmin/scmd/locks/gpu1.lock"
 intruder_poll_s = 60
 

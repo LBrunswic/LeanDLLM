@@ -1,0 +1,30 @@
+schema = 1
+name = "2026-10-13-third-gpu0-x075-e4d7-s1"
+created_at = "2026-10-13T21:30:00.000Z"
+until = "2026-10-17T06:00:00.000Z"
+host_id = "ws-rtx5080-third"
+cuda_visible_devices = "0"
+
+note = """
+X-075, the 4+7 rung, seed 1, 100 epochs. Trained on a 5080 by the maintainer's 2026-10-13 ruling (draws on a
+4090 with X-066). Free from ~Fri 2026-10-16 00:00Z (orchestrator). The box owner's daemon clock-caps this
+card 12:00-01:00Z daily, so it runs slower than the 1.313x 5080 rate.
+
+Measured pre-flight [m] (node1 4090, bc173f3): 11.52 GB, 772.5 ms/step -> ~1,014 ms/step [d] here before the
+clock cap, ~3.0 days [d], ~3.3-3.6 with it. expected_minutes (X-043, not a schema-1 field): ~4,800;
+timeout_s >= 2x. The 3+4 rung and X-074 follow on whichever card frees next; seed 2 of each after.
+Run from a clean checkout of exp/tree-train at the commit that adds this file (it also admits this card's tiers in its host file) or a descendant. Every cut is bitwise-resumable and loses <= 1 epoch; `touch <data_root>/pm/tree-train.STOP` stops the running job within 30 s + 120 s grace (exit 75).
+"""
+
+[[job]]
+id = "x075-e4d7-s1"
+title = "X-075 4+7 rung, seed 1, 100 epochs (resumable)"
+needs_gpu = false
+timeout_s = 600000
+on_fail = "continue"
+argv = ["/home/jiaming/miniconda3/envs/scmd/bin/python", "tools/run_until.py",
+        "--deadline", "2026-10-25T00:00:00Z", "--stop-file", "/home/jiaming/scmd/pm/tree-train.STOP",
+        "--rss-log", "/home/jiaming/scmd/pm/x075-e4d7-s1.rss.json", "--",
+        "/home/jiaming/miniconda3/envs/scmd/bin/python", "-m", "scmd.train.run",
+        "--config", "configs/pilot40m-v5e-e4d7.toml", "--run-id", "x075-e4d7-s1",
+        "--set", "seed=1", "--resume"]

@@ -117,3 +117,25 @@ def test_the_preflight_queue_runs_only_tiers_its_host_admits():
     tiers = {R.RunSpec.load(CONFIGS.parent / n).tier for n in names}
     assert tiers == {"pilot40m-v5e-e4d7", "pilot40m-v5e-e3d4", "pilot40m-v5e-e6d5", "ar40m-v5e"}
     assert tiers <= allowed, f"{host.name} does not admit {sorted(tiers - allowed)}"
+
+
+@pytest.mark.parametrize("queue,tiers", [
+    ("2026-10-13-ws4090-x066-tail-s2", {"pilot40m-v5e-ctl"}),
+    ("2026-10-13-node1-x067-tail-s2", {"pilot40m-tree"}),
+    ("2026-10-13-top-gpu1-x075-e6d5-s1", {"pilot40m-v5e-e6d5"}),
+    ("2026-10-13-third-gpu0-x075-e4d7-s1", {"pilot40m-v5e-e4d7"}),
+])
+def test_each_post_thursday_queue_runs_only_tiers_its_host_admits(queue, tiers):
+    """The windows the orchestrator gave on 2026-10-13: every config a job names resolves to a run tier
+    its queue's host file admits, and the tree arms stay on 4090 hosts (the maintainer's priority)."""
+    import tomllib
+
+    q = CONFIGS.parent / "plan" / "queue" / f"{queue}.toml"
+    doc = tomllib.loads(q.read_text(encoding="utf-8"))
+    host = tomllib.loads((CONFIGS.parent / "config" / "hosts" / f"{doc['host_id']}.toml")
+                         .read_text(encoding="utf-8"))
+    names = [a[a.index("configs/"):] for j in doc["job"] for a in j["argv"] if "configs/" in a]
+    got = {R.RunSpec.load(CONFIGS.parent / n).tier for n in names}
+    assert got == tiers and got <= set(host["gpu"]["tiers_allowed"])
+    if got & {"pilot40m-v5e-ctl", "pilot40m-tree"}:
+        assert "4090" in host["gpu"]["name"]

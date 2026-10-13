@@ -51,7 +51,9 @@ def test_the_queues_point_their_guard_paths_at_directories_their_host_has():
     import tomllib
     for q in sorted((REPO / "plan" / "queue").glob("2026-10-13-*.toml")):
         doc = tomllib.loads(q.read_text(encoding="utf-8"))
-        root = "/home/jiaming/" if doc["host_id"] == "jiaming-US-Desktop-Infinite-RS" else "/data/scmd/"
+        # The host's own data_root (2026-10-13: the 5080 boxes joined, each with its own home).
+        host = tomllib.loads((REPO / "config" / "hosts" / f"{doc['host_id']}.toml").read_text("utf-8"))
+        root = str(host["paths"]["data_root"]).rstrip("/") + "/"
         for job in doc["job"]:
             a = job["argv"]
             for flag in ("--stop-file", "--rss-log"):
