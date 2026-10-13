@@ -1062,16 +1062,15 @@ class ArSampler:
         #: before use, as for `SamplerConfig.compact`.
         #:
         #: Both need `eos_id`: without a terminator `done` never fires, which is every corpus before
-        #: v5e's `eos_terminator`. AND THE AR ARM CANNOT TRAIN ONE YET — `RunSpec.check_objective_knobs`
-        #: refuses `eos_terminator`/`pad_weight` on `arm = "ar"`, while `ArObjective` scores the whole
-        #: `<pad>` tail at weight 1 (`objective.py`), whose length is arbitrary under bucketed
-        #: canvases. That refusal awaits the maintainer's ruling, and this knob does not pre-empt it.
-        #: The three options (`doc/tree-train/proposal-arch.md` §1):
-        #:   (a) MIRROR (the proposal's recommendation) — score `<eos>` at 1 and the pads at
-        #:       `pad_weight` with the same `pad_norm`: the scored set is the diffusion arm's;
-        #:   (b) NATURAL AR — score up to `<eos>` and no pads: departs from the matched-task rule;
-        #:   (c) STATUS QUO — an AR config that drops the knobs: the pair is unmatched, and no
-        #:       `<eos>` is learned, so this early exit never fires on it.
+        #: v5e's `eos_terminator`. The AR arm learns one under the maintainer's 2026-10-13 ruling —
+        #: (b) NATURAL AR of `doc/tree-train/proposal-arch.md` §1, chosen over (a) mirror and (c)
+        #: status quo: `ArObjective(scoring="natural")` (`objective.ar_scoring`) trains on
+        #: `with_eos(proof)` and scores the proof and its `<eos>`, no `<pad>`, departing from the
+        #: matched-task rule by ruling. `RunSpec.check_objective_knobs` still refuses the diffusion
+        #: knobs `eos_terminator`/`pad_weight` on `arm = "ar"`; natural AR implies the terminator.
+        #: An AR arm under `ar_scoring = "all"` (every AR run before X-074) learns no `<eos>`, so
+        #: this early exit never fires on it. `v5e-draw --sampler ar` builds this sampler with
+        #: `early_exit = True` and `compact = False` (`scmd.eval.v5e_cli.ar_sampler`).
         if (early_exit or compact) and eos_id is None:
             raise SampleError("ArSampler early_exit/compact need eos_id: without a terminator `done` "
                               "never fires and there is nothing to exit on")

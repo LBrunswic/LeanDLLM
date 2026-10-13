@@ -159,7 +159,12 @@ _OPTIONAL: Final[dict[str, tuple[str, ...]]] = {
                   # code-tree training (D14): the frontier policy π a tree tier's state is drawn
                   # under and weighted by (`scmd.data.tree.types.POLICIES`). Read only by a tree
                   # tier; any other value on a flat tier is refused as a knob that does nothing.
-                  "tree_policy"),
+                  "tree_policy",
+                  # X-074: which positions the AR arm's `ArObjective` scores
+                  # (`scmd.model.objective.AR_SCORINGS`). The AR arm's OWN knob — refused on the
+                  # diffusion arm, where it does nothing. `all` is every AR run to date, bit for
+                  # bit.
+                  "ar_scoring"),
     # corpus v5e, `[S43f]`: epochs whose end-of-epoch checkpoint is never pruned. Absent = none.
     "ckpt": ("keep_epochs",),
     # code-tree training (X-065..): feed the run seed into `ScmdConfig.init_seed`. The [S43f]
@@ -187,7 +192,7 @@ _OPTIONAL_DEFAULTS: Final[dict[str, Any]] = {
     "optimizer": "adamw", "muon_momentum": 0.95, "sam_rho": 0.0, "sam_adaptive": False,
     "lr_spread": "none", "lr_spread_ratio": 1.0, "lr_spread_block": 0,
     "init_seed_from_run": False,
-    "tree_sidecar": "", "tree_policy": "frontier",
+    "tree_sidecar": "", "tree_policy": "frontier", "ar_scoring": "all",
 }
 
 #: P17's `[optim]` arm keys, in the order `RunSpec` and `TrainConfig` carry them.
@@ -262,6 +267,9 @@ MATCHED_FIELDS: Final[tuple[str, ...]] = (
     # code-tree training: which sidecar, and which order policy. Equal at their defaults, so every
     # existing pair still diffs {}; X-068 (TreeAr) against X-067 reads `tree_policy` and the arm.
     "tree_sidecar", "tree_policy",
+    # X-074: the AR arm's scoring rule. Equal at its default, so every existing pair still diffs {};
+    # X-074 against the X-066 control reads it, BY RULING (2026-10-13, `configs/ar40m-v5e.toml`).
+    "ar_scoring",
 )
 
 
@@ -565,6 +573,10 @@ class RunSpec:
     #: `_OPTIONAL`, in `[objective]` — code-tree training (D14). `frontier` (default), `extension`,
     #: or `preorder` (the TreeAr control, `run.arm = "ar"` only).
     tree_policy: str = "frontier"
+    #: `_OPTIONAL`, in `[objective]` — X-074. `ArObjective`'s scored set: `all` (every `Ly`
+    #: position, the `<pad>` tail included — every AR run to date) or `natural` (the proof and its
+    #: `<eos>`, no `<pad>`; the maintainer's 2026-10-13 ruling). `run.arm = "ar"` only.
+    ar_scoring: str = "all"
     #: `_OPTIONAL`, in `[optim]` — P17's schedule / optimiser arms. Inert at their defaults.
     schedule_shape: str = "cosine"
     decay_frac: float = 0.0
@@ -631,6 +643,7 @@ class RunSpec:
             view_id=str(dat.get("view_id", _OPTIONAL_DEFAULTS["view_id"])),
             tree_sidecar=str(dat.get("tree_sidecar", _OPTIONAL_DEFAULTS["tree_sidecar"])),
             tree_policy=str(cfg["objective"].get("tree_policy", _OPTIONAL_DEFAULTS["tree_policy"])),
+            ar_scoring=str(cfg["objective"].get("ar_scoring", _OPTIONAL_DEFAULTS["ar_scoring"])),
             eval_spec=EvalSpec.from_mapping(cfg.get("eval")),
             p_tac=float(cfg["objective"]["p_tac"]),
             ptr_aux_weight=float(cfg["objective"]["ptr_aux_weight"]),
@@ -743,7 +756,7 @@ class RunSpec:
                 if getattr(self, k) != _OPTIONAL_DEFAULTS[k]}
 
     def check_objective_knobs(self) -> None:
-        from scmd.model.objective import PAD_NORMS, T_WEIGHTS
+        from scmd.model.objective import AR_SCORINGS, PAD_NORMS, T_WEIGHTS
 
         if not self.pad_weight > 0.0:
             raise RunError(f"objective.pad_weight must be > 0, got {self.pad_weight}: length is "
@@ -771,14 +784,30 @@ class RunSpec:
         if self.p_block > 0.0 and self.t_weight == "cart":
             raise RunError("objective.p_block > 0 with t_weight = 'cart' is refused (see "
                            "`MdlmObjective`): CART reads the block cut's masked suffix as noise")
+        if self.ar_scoring not in AR_SCORINGS:
+            raise RunError(f"objective.ar_scoring {self.ar_scoring!r} must be one of {AR_SCORINGS}")
+        if self.arm != "ar" and self.ar_scoring != _OPTIONAL_DEFAULTS["ar_scoring"]:
+            raise RunError(f"objective.ar_scoring = {self.ar_scoring!r} on run.arm = {self.arm!r}: "
+                           "it is the AR arm's scoring rule (ArObjective) and the diffusion arm "
+                           "reads none of it — a knob that does nothing is refused rather than "
+                           "ignored")
         knobs = self.objective_knobs()
         if knobs.get("tree_policy") == "preorder":
             # The TreeAr control's policy IS its arm (`check_tree`); not a diffusion knob set on AR.
             knobs = {k: v for k, v in knobs.items() if k != "tree_policy"}
+        # `ar_scoring` is the AR arm's own knob (X-074), exempt for the same reason. NATURAL AR
+        # IMPLIES THE TERMINATOR: `ArObjective(scoring="natural")` writes `<eos>` itself
+        # (`with_eos`), so the diffusion knobs `eos_terminator` / `pad_weight` / `pad_norm` stay
+        # refused below — an AR config that inherits them from a v5e diffusion config must restore
+        # their defaults explicitly (`configs/ar40m-v5e.toml`), which is what makes the
+        # difference visible in `matched_pair_diff` rather than silently absorbed.
+        knobs = {k: v for k, v in knobs.items() if k != "ar_scoring"}
         if self.arm == "ar" and knobs:
             raise RunError(f"objective knobs {sorted(knobs)} are set on the AR arm, which has no "
-                           "analogue for them (ArObjective scores every position at weight 1); a "
-                           "matched pair must change the diffusion arm's objective and say so")
+                           "analogue for them (ArObjective scores at weight 1, every position "
+                           "under ar_scoring = 'all' and the proof plus its <eos> under "
+                           "'natural'); a matched pair must change the diffusion arm's objective "
+                           "and say so")
 
     def check_tree(self) -> None:
         """Code-tree training's run-level rules: a tree tier reads a tree source and nothing else,
@@ -2619,7 +2648,9 @@ def _objective_for(spec: RunSpec, source: Any = None) -> Any:
                            "by its TreeSource (scmd.train.tree), which was not passed")
         return source.objective(seed=spec.seed)
     if spec.arm == "ar":
-        return ArObjective()
+        # X-074 (ruled 2026-10-13): `ar_scoring = "natural"` scores the proof and its `<eos>` only.
+        # `all` (the default) is `ArObjective()` as every AR run before it trained, bit for bit.
+        return ArObjective(scoring=spec.ar_scoring)
     return MdlmObjective(p_tac=spec.p_tac, seed=spec.seed,
                          ptr_aux_weight=spec.ptr_aux_weight, pad_weight=spec.pad_weight,
                          pad_norm=spec.pad_norm, eos_terminator=spec.eos_terminator,

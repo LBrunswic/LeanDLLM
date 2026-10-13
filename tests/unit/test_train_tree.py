@@ -72,7 +72,10 @@ def test_every_existing_config_hashes_as_before_except_the_search_tier(fixture_s
         moved.add(rel)
         assert resolved["data"].pop("tree_sidecar") == ""
         assert resolved["objective"].pop("tree_policy") == "frontier"
-        assert config_mod.hash_of(resolved) == h, f"{rel} moved by more than the two tree keys"
+        # X-074's `objective.ar_scoring`, declared by the search tier as every optional key is,
+        # at its default — the same inert move, so it is popped the same way.
+        assert resolved["objective"].pop("ar_scoring") == "all"
+        assert config_mod.hash_of(resolved) == h, f"{rel} moved by more than the inert keys"
     assert moved == {"configs/micro.toml", "configs/micro-node1.toml"}
     assert "micro.toml" in _includes("configs/micro-node1.toml")
 

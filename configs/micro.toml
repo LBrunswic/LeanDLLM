@@ -156,6 +156,10 @@ block_unit = "fixed"
 # `_OPTIONAL` (code-tree training, D14): the order policy a tree tier's state is drawn under. A flat
 # tier refuses any value but the default; declared here as every optional key is.
 tree_policy = "frontier"
+# `_OPTIONAL` (X-074): which positions the AR arm's `ArObjective` scores — `all` (every position,
+# the `<pad>` tail included) or `natural` (the proof and its `<eos>`, the 2026-10-13 ruling). The
+# diffusion arm refuses any value but the default; declared here as every optional key is.
+ar_scoring = "all"
 
 [precision]
 autocast = "bf16"

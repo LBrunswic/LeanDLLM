@@ -110,11 +110,13 @@ class InLoopEval:
             splits=splits,
         )
         # DEFAULT weights always — the held-out estimator must not move with the arm's training
-        # weights — but the arm's TARGET: an `<eos>` arm is scored on the sequence it learns.
+        # weights — but the arm's TARGET: an `<eos>` arm is scored on the sequence it learns, and a
+        # natural-AR arm (X-074, `objective.ar_scoring`) on the proof and its `<eos>` it learns.
         obj = (MdlmObjective(p_tac=float(getattr(run_spec, "p_tac", 0.0)),
                              seed=int(getattr(run_spec, "seed", 0)),
                              eos_terminator=bool(getattr(run_spec, "eos_terminator", False)))
-               if arm == "scmd" else ArObjective())
+               if arm == "scmd"
+               else ArObjective(scoring=str(getattr(run_spec, "ar_scoring", "all"))))
 
         t0 = time.time()
         # BUILD ON THE CPU. `ShardSource.__call__` moves to `self.device`; pointing it at the CPU

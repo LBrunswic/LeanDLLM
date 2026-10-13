@@ -101,3 +101,19 @@ def test_a_ladder_rungs_depth_split_builds_to_the_count_the_formula_gives(name):
 
     c = replace(TIERS[name], d=64, h=4, r9_calibrate=False)
     assert Scmd(c).n_params() == c.expected_params()
+
+
+def test_the_preflight_queue_runs_only_tiers_its_host_admits():
+    """`plan/queue/2026-10-13-node1-flat-preflights.toml`: every config a job names resolves to a run
+    tier the queue's host file admits, so `check_host_allows` cannot refuse a pre-flight at launch."""
+    import tomllib
+
+    q = CONFIGS.parent / "plan" / "queue" / "2026-10-13-node1-flat-preflights.toml"
+    doc = tomllib.loads(q.read_text(encoding="utf-8"))
+    host = CONFIGS.parent / "config" / "hosts" / f"{doc['host_id']}.toml"
+    allowed = set(tomllib.loads(host.read_text(encoding="utf-8"))["gpu"]["tiers_allowed"])
+    names = [a[a.index("configs/"):] for j in doc["job"] for a in j["argv"] if "configs/" in a]
+    assert len(names) == len(doc["job"]) == 4
+    tiers = {R.RunSpec.load(CONFIGS.parent / n).tier for n in names}
+    assert tiers == {"pilot40m-v5e-e4d7", "pilot40m-v5e-e3d4", "pilot40m-v5e-e6d5", "ar40m-v5e"}
+    assert tiers <= allowed, f"{host.name} does not admit {sorted(tiers - allowed)}"

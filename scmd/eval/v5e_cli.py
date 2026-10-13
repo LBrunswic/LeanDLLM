@@ -174,22 +174,35 @@ def cmd_v5e_population(args: argparse.Namespace) -> int:
 
 
 # ══ v5e-draw ═════════════════════════════════════════════════════════════════════════════════════
-#: `--sampler`: the flat `ConfidenceSampler` (every [S43f] draw) or code-tree training's `TreeSampler`.
-SAMPLERS = ("confidence", "tree")
-#: the flat-only knobs and their off values: under `--sampler tree` a non-default one is refused,
-#: because `TreeSampler` has no such knob and an ignored flag would mislabel the job.
+#: `--sampler`: the flat `ConfidenceSampler` (every [S43f] draw), code-tree training's
+#: `TreeSampler`, or X-074's `ArSampler` — left-to-right on a FLAT checkpoint trained with
+#: `run.arm = "ar"`.
+SAMPLERS = ("confidence", "tree", "ar")
+#: the flat-only knobs and their off values: under `--sampler tree` or `--sampler ar` a non-default
+#: one is refused, because neither sampler reads it as `ConfidenceSampler` does and an ignored flag
+#: would mislabel the job. (`ArSampler` has its own `early_exit` and `compact`; `ar_sampler` fixes
+#: them, so the `ConfidenceSampler` flags of those names are refused there too — see `ar_sampler`.)
 _FLAT_KNOBS = (("syntax", "off"), ("max_take_per_step", 0), ("seq_prefix_frac", 0.0),
                ("seq_prefix_order", "confidence"), ("schedule_domain", "block"), ("compact", False),
                ("shared_memory", False), ("early_exit", False))
+#: `--steps`'s default: `ConfidenceSampler`'s denoising budget. An AR draw takes one decoder pass
+#: per position (up to its exact early exit), so a non-default `--steps` under `--sampler ar` is
+#: refused, and the draw records `steps = 0`.
+DRAW_STEPS_DEFAULT = 32
 
 
 def check_sampler_args(args: argparse.Namespace) -> bool:
     """`True` for a tree job. Refuses a tree flag on a flat job, a flat knob on a tree job, a tree job
     without its sidecar, and the text controls (`--gold`, `--gold-corrupt`) on a tree job — the
-    tree's positive control is `tools/measure/tree_gold_control.py`, through `tree_print`."""
+    tree's positive control is `tools/measure/tree_gold_control.py`, through `tree_print`.
+
+    `--sampler ar` (X-074) is a flat job — `False` — and refuses every `ConfidenceSampler` knob and
+    a non-default `--steps`. The text controls stay legal there: they decode the view's gold, never
+    the model, so they are the same control for both flat arms."""
     from scmd.model.tree_sample import DEFAULT_POLICY
 
-    tree = str(getattr(args, "sampler", "confidence")) == "tree"
+    sampler = str(getattr(args, "sampler", "confidence"))
+    tree = sampler == "tree"
     tflags = {"--tree-sidecar": str(getattr(args, "tree_sidecar", "") or ""),
               "--tree-policy": "" if getattr(args, "tree_policy", DEFAULT_POLICY) == DEFAULT_POLICY
               else str(args.tree_policy),
@@ -199,6 +212,17 @@ def check_sampler_args(args: argparse.Namespace) -> bool:
         bad = [f for f, v in tflags.items() if v]
         if bad:
             raise SystemExit(f"{', '.join(bad)} without --sampler tree does nothing; refused")
+        if sampler == "ar":
+            bad = [k for k, off in _FLAT_KNOBS if getattr(args, k, off) != off]
+            if bad:
+                raise SystemExit(
+                    f"ConfidenceSampler knob(s) {bad} with --sampler ar: ArSampler reads none of "
+                    "them (its own exact early exit is always on and its compact is off, see "
+                    "ar_sampler); refused rather than ignored")
+            if int(getattr(args, "steps", DRAW_STEPS_DEFAULT)) != DRAW_STEPS_DEFAULT:
+                raise SystemExit("--steps is ConfidenceSampler's denoising budget; an AR draw "
+                                 "takes one decoder pass per position, so --steps with --sampler "
+                                 "ar is refused")
         return False
     if not tflags["--tree-sidecar"]:
         raise SystemExit("--sampler tree needs --tree-sidecar <scmd-tree/1 dir>: the vocabulary, "
@@ -239,6 +263,55 @@ def tree_sampler(args: argparse.Namespace, src: Any, model: Any, vocab: Any,
     return smp, entry
 
 
+def check_sampler_arm(sampler: str, *, causal: bool, tree: bool, where: str) -> None:
+    """The sampler matches the arm the checkpoint was trained as — refused up front, with the fix,
+    rather than as a `require_arm` error a whole checkpoint load later. Called twice: on the
+    `--config`'s `run.arm` before the load, and on the LOADED model's `cfg.causal` after it
+    (`load_eval_model` builds causal from the checkpoint's own recorded arm, which is the truth).
+
+    `--sampler ar` needs a causal FLAT model. `--sampler confidence` needs a bidirectional one.
+    `--sampler tree` on a causal tree model is the TreeAr control (X-068, `preorder`), which
+    `TreeSampler` serves and checks itself; on a causal FLAT model it is refused here."""
+    if sampler == "ar":
+        if not causal:
+            raise SystemExit(f"--sampler ar on a non-causal {where}: ArSampler decodes left to "
+                             "right and needs a model trained with run.arm = 'ar' (a "
+                             "bidirectional decoder would read its own answer); use --sampler "
+                             "confidence")
+        if tree:
+            raise SystemExit(f"--sampler ar on a tree {where}: the tree AR control (TreeAr) is "
+                             "drawn with --sampler tree --tree-policy preorder")
+        return
+    if causal and not tree:
+        raise SystemExit(f"--sampler {sampler} on a causal (run.arm = 'ar') flat {where}: "
+                         f"{'ConfidenceSampler' if sampler == 'confidence' else 'TreeSampler'} "
+                         "denoises with a bidirectional decoder; draw an AR checkpoint with "
+                         "--sampler ar")
+
+
+def ar_sampler(dcfg: Any) -> tuple[Any, dict[str, Any]]:
+    """`(ArSampler, its manifest entry)` for an AR job (X-074).
+
+    `eos_id = EOS_ID` (the natural-AR arm learns `<eos>`, ruled 2026-10-13) and `early_exit = True`:
+    the AR early exit is EXACT — `y` and the generator state are bitwise the full loop's
+    (`ArSampler` docstring, `test_model_sample_ar_early_exit.py`) — so it costs nothing a draw
+    records.
+    `compact = False`: its per-row half is bitwise only where `decode(enc[rows], y[rows]) ==
+    decode(enc, y)[rows]`, exact on the stub and NOT yet measured on a real checkpoint, which the
+    docstring requires before use. Every other knob is `ArSampler`'s default and is recorded, so
+    the manifest says exactly which termination rules the draw ran under."""
+    from scmd.common.schemas import EOS_ID
+    from scmd.model.sample import ArSampler
+
+    smp = ArSampler(eos_id=EOS_ID, early_exit=True, compact=False,
+                    temperature=float(dcfg.temperature))
+    entry = {"class": "ArSampler", "temperature": smp.temperature, "eos_id": smp.eos_id,
+             "early_exit": smp.early_exit, "compact": smp.compact, "bos_id": smp.bos_id,
+             "honour_pad_argmax": smp.honour_pad_argmax, "pad_draw_policy": smp.pad_draw_policy,
+             "top_p": smp.top_p, "top_k": smp.top_k, "pad_logit_bias": smp.pad_logit_bias}
+    return smp, entry
+
+
 def cmd_v5e_draw(args: argparse.Namespace) -> int:
     import torch
 
@@ -248,6 +321,7 @@ def cmd_v5e_draw(args: argparse.Namespace) -> int:
     if args.threads:
         torch.set_num_threads(int(args.threads))
     is_tree = check_sampler_args(args)
+    is_ar = str(args.sampler) == "ar"
     device = _device(args)
     cfg, spec, src = _source(args)
     keys, pinfo = _keys(args, src)
@@ -258,7 +332,7 @@ def cmd_v5e_draw(args: argparse.Namespace) -> int:
     layer = _layer(args.release, vman["database_id"])
     # Names decoded as the view's gold oracle decodes them (bare where they resolve; view a45193d).
     bare_of = D.bare_resolvers(layer)
-    dcfg = D.DrawConfig(n=1 if args.gold else int(args.n), steps=int(args.steps),
+    dcfg = D.DrawConfig(n=1 if args.gold else int(args.n), steps=0 if is_ar else int(args.steps),
                         temperature=float(args.temperature), batch=int(args.batch),
                         draw_seed=int(args.draw_seed), load_seed=int(args.load_seed),
                         load_epoch=int(args.load_epoch), syntax=str(args.syntax),
@@ -308,6 +382,10 @@ def cmd_v5e_draw(args: argparse.Namespace) -> int:
         (out / "manifest.json").write_text(json.dumps(man, indent=1, sort_keys=True) + "\n", "utf-8")
         _log(f"{kind.upper()}: {len(targets)} targets ({n_excluded} excluded, no pointer to move) -> {f}")
         return 0
+    from scmd.model.scmd import TIERS
+    check_sampler_arm(str(args.sampler), causal=(spec.arm == "ar"),
+                      tree=bool(getattr(TIERS.get(spec.model_tier), "tree", False)),
+                      where=f"--config ({args.config}: run.arm = {spec.arm!r})")
     shard = None
     if is_tree:
         from scmd.data.tree.shard import TreeShard
@@ -320,6 +398,24 @@ def cmd_v5e_draw(args: argparse.Namespace) -> int:
     # The one corpus check (tt2/integration): a flat job compares the checkpoint to view_id, a tree
     # job to tree_corpus_id(view_id, --tree-sidecar), so the sidecar grown with is the one trained on.
     check_checkpoint_view(args, ck, vman)
+    check_sampler_arm(str(args.sampler), causal=bool(model.cfg.causal),
+                      tree=bool(getattr(model.cfg, "tree", False)),
+                      where=f"checkpoint (run {args.run})")
+    if is_ar:
+        sampler, entry = ar_sampler(dcfg)
+        # `common["arm"]` is the VIEW's D7 core arm ("none" for X-074, as for its X-066 control),
+        # not the training arm, so the AR job also records `run_arm` — the only manifest key that
+        # tells the two flat arms' draws apart. Added on this branch only, so every existing
+        # manifest keeps its shape.
+        man = D.run_draws(model, ema, src, targets, dcfg, sampler=sampler, tok=tok,
+                          name_parts=layer.parts, device=device, out=out,
+                          manifest={**common, "run_arm": "ar", "checkpoint": ck, "ema": True,
+                                    "sampler": entry},
+                          progress=_log if args.verbose else None, bare_of=bare_of)
+        _log(f"{man['n_candidates']} AR candidates ({man['n_targets']} targets x {dcfg.n}), "
+             f"{man['decode_errors']} undecodable, {man['wall_s']} s ({man['s_per_candidate']} s "
+             f"each) on {man['draw_identity']} -> {out}")
+        return 0
     if is_tree:
         sampler, entry = tree_sampler(args, src, model, shard.vocab, dcfg, tok)
         entry["vocab_sha"] = shard.manifest["vocab_sha"]
@@ -621,7 +717,8 @@ def register(sub: Any) -> None:
     p.add_argument("--out", required=True, help="the job directory (write-once)")
     p.add_argument("--n", type=int, default=64)
     p.add_argument("--batch", type=int, default=64)
-    p.add_argument("--steps", type=int, default=32)
+    p.add_argument("--steps", type=int, default=DRAW_STEPS_DEFAULT,
+                   help="ConfidenceSampler's step budget (refused if changed under --sampler ar)")
     p.add_argument("--temperature", type=float, default=0.7)
     p.add_argument("--draw-seed", type=int, default=1)
     p.add_argument("--load-seed", type=int, default=20261004)
@@ -655,7 +752,9 @@ def register(sub: Any) -> None:
     from scmd.model.tree_sample import DEFAULT_POLICY, POLICIES
     p.add_argument("--sampler", choices=SAMPLERS, default="confidence",
                    help="code-tree training: 'tree' grows proof trees (scmd.model.tree_sample) and "
-                        "records them undecoded; 'confidence' is every [S43f] draw, bitwise")
+                        "records them undecoded; 'confidence' is every [S43f] draw, bitwise; 'ar' "
+                        "(X-074) decodes a run.arm = 'ar' checkpoint left to right (ArSampler, "
+                        "exact early exit at <eos>)")
     p.add_argument("--tree-sidecar", default="",
                    help="--sampler tree: the scmd-tree/1 sidecar built on this view (its TreeVocab, "
                         "grammar and legality)")

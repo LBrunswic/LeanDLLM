@@ -18,8 +18,8 @@ over-count VmRSS ~3.7x, e4fad85).
 PLACEMENT IS THE ORCHESTRATOR'S. host_id names node1 only because a queue must name one: the jobs are short,
 host-independent in their pass/fail (a VRAM ceiling read against the card it ran on) and may be re-hosted to
 any 4090 — a 5080 reading is not a 4090 reading. Before launch, the host's `gpu.tiers_allowed` must admit
-`pilot40m-v5e-e4d7`, `pilot40m-v5e-e3d4`, `pilot40m-v5e-e6d5` and `ar40m-v5e` (no host does at this commit;
-`check_host_allows` refuses the run otherwise). on_fail = continue: one rung's OOM says nothing about another's.
+`pilot40m-v5e-e4d7`, `pilot40m-v5e-e3d4`, `pilot40m-v5e-e6d5` and `ar40m-v5e`; node1's does, from the commit
+that adds configs/ar40m-v5e.toml (`check_host_allows` refuses the run on any other host until it is admitted there). on_fail = continue: one rung's OOM says nothing about another's.
 
 What each reading decides: a rung whose peak VRAM exceeds the card at micro 8 needs its micro/accum re-cut
 (same effective batch 64) before its 100-epoch run is queued; ms/step re-prices proposal-arch §2's [est]

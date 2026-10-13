@@ -102,6 +102,13 @@ T_WEIGHTS: Final[tuple[str, ...]] = ("inv_t", "flat", "cart")
 #: sum (the literature's form), which at `pad_weight = 0.1` shrinks the denominator ~5x and would
 #: re-enable clipping: a silent learning-rate change wearing a loss-weight's name.
 PAD_NORMS: Final[tuple[str, ...]] = ("base", "weighted")
+#: Which positions `ArObjective` scores (`objective.ar_scoring`, the AR arm's own knob).
+#:   * `all`     — every one of the `Ly` positions at weight 1, the `<pad>` tail included: every AR
+#:                 run before 2026-10-13, and the default, bit for bit;
+#:   * `natural` — the proof's own positions and the `<eos>` written after it (`with_eos`), and no
+#:                 `<pad>`: X-074's objective, RULED by the maintainer 2026-10-13 (option (b) of
+#:                 `doc/tree-train/proposal-arch.md` §1). See `ArObjective` for what it costs.
+AR_SCORINGS: Final[tuple[str, ...]] = ("all", "natural")
 
 #: Position classes over the decoder canvas. `tail` is every position past the proof's end that is
 #: not the `<eos>` terminator; `pointer` is a gold id `>= V` inside the proof.
@@ -658,23 +665,77 @@ class ArObjective:
     `[0, V+K)` has no embedding, and adding a token would change `V` and therefore the parameter
     count, which is the one quantity §9's comparison is not allowed to move.
 
-    Every one of the `Ly` positions is scored, `<eos>` and the `<pad>` tail included, because the
-    diffusion arm scores them too (§6: the model learns to place `<eos>`). Scoring the AR arm only up
-    to the proof's end would hand it a shorter, easier sequence and make the comparison a comparison
-    of two tasks.
+    UNDER `scoring = "all"` (the default, and every AR run before 2026-10-13), every one of the
+    `Ly` positions is scored, `<eos>` and the `<pad>` tail included, because the diffusion arm
+    scores them too (§6: the model learns to place `<eos>`). Scoring the AR arm only up to the
+    proof's end would hand it a shorter, easier sequence and make the comparison a comparison of
+    two tasks.
+
+    UNDER `scoring = "natural"` THAT ARGUMENT IS SET ASIDE, BY RULING. The maintainer ruled on
+    2026-10-13 that X-074 — the matched flat AR arm at v5e geometry — trains NATURAL AR (option (b)
+    of `doc/tree-train/proposal-arch.md` §1): the target is `with_eos(proof, proof_mask)`, and the
+    scored positions are the proof's own and the `<eos>` written after it, never a `<pad>`. A row
+    whose proof fills the canvas has no `<eos>` (the canvas end is its end, as `with_eos` says) and
+    scores all `Ly` positions. The loss is a mean per scored token. Natural AR implies the
+    terminator, so the diffusion knobs `eos_terminator` / `pad_weight` / `pad_norm` stay refused on
+    the AR arm (`RunSpec.check_objective_knobs`) — this class writes the `<eos>` itself.
+
+    WHAT IT COSTS, STATED RATHER THAN ARGUED. The pair departs from the matched-TASK rule above: the
+    v5e diffusion control scores `<eos>` at 1 and the tail at `pad_weight = 0.1`, so the two arms'
+    scored sets differ by the tail, and their losses are per-token means over different sets — never
+    compare them across arms (R9's `ptr_frac_pred` was already read per arm for the same reason).
+    What it buys is that under bucketed canvases (`data.len_bucket`) the AR loss no longer depends
+    on how long a batch's arbitrary `<pad>` tail happens to be. The comparison the pair is for is
+    verified pass@k, which reads only the text up to `<eos>` on both arms. The option rejected as
+    the recommendation (a, "mirror") would have kept the scored set identical; it was not chosen.
 
     No `t`, so the bucket vectors are zero: `loss_by_t` is a diffusion diagnostic, and reporting the
     AR arm's loss in bucket 0 would put a number under a column heading that does not describe it.
     """
 
-    def __init__(self, *, bos_id: int = PROOF_ID) -> None:
+    def __init__(self, *, bos_id: int = PROOF_ID, scoring: str = "all",
+                 eos_id: int = EOS_ID) -> None:
+        if scoring not in AR_SCORINGS:
+            raise ObjectiveError(f"ArObjective scoring {scoring!r} must be one of {AR_SCORINGS}")
         self.bos_id = int(bos_id)
+        self.scoring = str(scoring)
+        self.eos_id = int(eos_id)
+
+    def target(self, batch: Mapping[str, Any]) -> Tensor:
+        """The sequence the arm is trained to emit: the proof as shipped under `all`, and the proof
+        with its `<eos>` under `natural` — `with_eos`, the one definition of where it goes."""
+        y0 = batch["proof"]
+        if self.scoring == "all":
+            return y0
+        if batch.get("proof_mask") is None:
+            raise ObjectiveError("ar_scoring = 'natural' needs `proof_mask` in the batch — it is "
+                                 "what says where each proof ends; `scmd.data.dataset.collate` "
+                                 "ships it")
+        return with_eos(y0, batch["proof_mask"], eos_id=self.eos_id)
+
+    def scored(self, batch: Mapping[str, Any]) -> Tensor:
+        """`(B, Ly)` bool: the positions the loss reads. All of them under `all`; under `natural`
+        the proof's prefix and the `<eos>` position after it, `min(L + 1, Ly)` per row."""
+        y0 = batch["proof"]
+        if self.scoring == "all":
+            return torch.ones_like(y0, dtype=torch.bool)
+        pm = batch.get("proof_mask")
+        if pm is None:
+            raise ObjectiveError("ar_scoring = 'natural' needs `proof_mask` in the batch — it is "
+                                 "what says where each proof ends; `scmd.data.dataset.collate` "
+                                 "ships it")
+        lengths = pm.to(device=y0.device, dtype=torch.bool).sum(dim=1)
+        ly = int(y0.shape[1])
+        upto = torch.clamp(lengths + 1, max=ly)
+        return torch.arange(ly, device=y0.device).unsqueeze(0) < upto.unsqueeze(1)
 
     def terms(self, model: Any, batch: Mapping[str, Any]) -> LossTerms:
         require_arm(model, causal=True, who="ArObjective")
+        if batch["proof"].dim() != 2:
+            raise ObjectiveError(f"proof must be (B, Ly), got {tuple(batch['proof'].shape)}")
+        if self.scoring == "natural":
+            return self._natural_terms(model, batch)
         y0 = batch["proof"]
-        if y0.dim() != 2:
-            raise ObjectiveError(f"proof must be (B, Ly), got {tuple(y0.shape)}")
         bos = torch.full((y0.shape[0], 1), self.bos_id, dtype=y0.dtype, device=y0.device)
         y_in = torch.cat([bos, y0[:, :-1]], dim=1)
         enc = encode_batch(model, batch)
@@ -685,6 +746,27 @@ class ArObjective:
         # R9 is read on both arms. The AR arm scores EVERY position (the `<pad>` tail included, see
         # the class docstring), so its denominator is `Ly` rather than the masked count — which is
         # why `run.ptr_frac_pred` is compared against each arm's own gold rate and never across arms.
+        return _terms_from_positions(losses, torch.ones_like(losses), None,
+                                     ptr_counts=_pointer_counts(flat, gold,
+                                                                output_vocab(model.cfg)),
+                                     n_examples=int(y0.shape[0]))
+
+    def _natural_terms(self, model: Any, batch: Mapping[str, Any]) -> LossTerms:
+        """`scoring = "natural"` (X-074, ruled 2026-10-13): the shift is the same — position `i`
+        reads `[<proof>, y_0 … y_{i−1}]` of the `<eos>`-carrying target — and only the proof's
+        positions and its `<eos>` are gathered. Teacher forcing past the `<eos>` feeds `<pad>`s the
+        loss never reads; causality means no scored position can see them."""
+        y0 = self.target(batch)
+        scored = self.scored(batch)
+        bos = torch.full((y0.shape[0], 1), self.bos_id, dtype=y0.dtype, device=y0.device)
+        y_in = torch.cat([bos, y0[:, :-1]], dim=1)
+        enc = encode_batch(model, batch)
+        logits = model.decode(enc, y_in)
+        flat, gold = _gather_masked(logits, y0, scored)
+        losses = _ce_from_gathered(flat, gold)
+        # Denominator = the number of scored tokens, so the loss is a per-token mean over the
+        # proof and its terminator. R9's gold rate is read over the same set (no `<pad>` in it),
+        # which is a different population from the `all` arm's — another reason it is per arm.
         return _terms_from_positions(losses, torch.ones_like(losses), None,
                                      ptr_counts=_pointer_counts(flat, gold,
                                                                 output_vocab(model.cfg)),
@@ -830,8 +912,9 @@ def batch_spans(rows: Sequence[Sequence[tuple[int, int]]]) -> list[list[Span]]:
     return [[Span(int(a), int(b)) for a, b in row] for row in rows]
 
 
-__all__ = ["CLASS_CONTENT", "CLASS_EOS", "CLASS_NAMES", "CLASS_POINTER", "CLASS_TAIL",
-           "N_T_BUCKETS", "PAD_NORMS", "T_WEIGHTS", "ArObjective", "LossTerms", "MdlmObjective",
+__all__ = ["AR_SCORINGS", "CLASS_CONTENT", "CLASS_EOS", "CLASS_NAMES", "CLASS_POINTER",
+           "CLASS_TAIL", "N_T_BUCKETS", "PAD_NORMS", "T_WEIGHTS", "ArObjective", "LossTerms",
+           "MdlmObjective",
            "NelboCheck", "ObjectiveError", "ScoredPositions", "batch_spans", "cart_weights",
            "encode_batch", "hand_written_weights", "nelbo_monte_carlo", "per_position_ce",
            "position_classes", "proof_lengths", "require_arm", "t_bucket", "with_eos"]
