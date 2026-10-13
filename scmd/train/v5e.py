@@ -554,11 +554,11 @@ class V5eSource:
                                     database_id=str(man["view"]["database_id"]),
                                     cores_root=cores_root)
         pool = list(universe) if universe is not None else None
-        asm = V5eAssembler(shard, arm, vocab_size=int(mcfg.vocab_size),
-                           self_id=int(man["tokenizer"]["self_id"]), pool_rows=pool,
-                           H=int(mcfg.index_pool), k_max=int(mcfg.k_max),
-                           buckets=tuple(vspec.k_buckets), c_max=int(vspec.c_max),
-                           draw=str(vspec.draw), strict=True, cutoff=str(vspec.cutoff))
+        # the view's own spec (its manifest's) sets the cutoff, the buckets and the draw; the model
+        # tier sets H and k_max (`contract` above checked they fit the view)
+        asm = V5eAssembler.from_spec(shard, arm, vspec, vocab_size=int(mcfg.vocab_size),
+                                     self_id=int(man["tokenizer"]["self_id"]), pool_rows=pool,
+                                     H=int(mcfg.index_pool), k_max=int(mcfg.k_max), strict=True)
         info.update(arm_info)
         info.update(view_code_check(man))
         info["pool_rows"] = "train" if pool is not None else "all"

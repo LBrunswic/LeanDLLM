@@ -209,9 +209,9 @@ def run(spec_path: str, view: str, *, n_rows: int = 20000, cores_dir: str | None
         rows_here = sample if not how.startswith("H") else \
             sorted(random.Random(seed + 1).sample(sample, min(h_rows, len(sample))))
         from scmd.data.view.build2 import vocab_size
-        asm = V5eAssembler(shard, Arm("none", ()), vocab_size=vocab_size(tok), self_id=tok.self_id,
-                           pool_rows=train, H=spec.index_pool, k_max=spec.k_max, buckets=spec.k_buckets,
-                           c_max=spec.c_max, draw=how, strict=False, strata=strata, cutoff=spec.cutoff)
+        asm = V5eAssembler.from_spec(shard, Arm("none", ()), spec, vocab_size=vocab_size(tok),
+                                     self_id=tok.self_id, pool_rows=train, draw=how, strict=False,
+                                     strata=strata)
         rows: list[dict] = []
         for n, i in enumerate(rows_here):
             a = asm.assemble(i, seed=seed, epoch=epoch)

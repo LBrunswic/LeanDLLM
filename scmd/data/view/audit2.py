@@ -403,9 +403,8 @@ def audit(spec_path: str, view: str, database: str, *, n_rows: int = 20000, modu
         _unenc[c] = why
         return why
     for arm_name, (arm, _) in arms.items():
-        asm = V5eAssembler(shard, arm, vocab_size=V, self_id=tok.self_id, pool_rows=train,
-                           H=spec.index_pool, k_max=spec.k_max, buckets=spec.k_buckets, c_max=spec.c_max,
-                           draw=spec.draw, strict=False, cutoff=spec.cutoff)
+        asm = V5eAssembler.from_spec(shard, arm, spec, vocab_size=V, self_id=tok.self_id, pool_rows=train,
+                                     strict=False)
         ok_w = 0
         ks: collections.Counter = collections.Counter()
         ctx_roles: collections.Counter = collections.Counter()
@@ -537,9 +536,8 @@ def audit(spec_path: str, view: str, database: str, *, n_rows: int = 20000, modu
     mods = sorted({shard.modules[int(m)] for m in shard.module.tolist()})
     rngm = random.Random(seed + 1)
     take = set(rngm.sample(mods, max(1, int(module_frac * len(mods)))))
-    asm_by_arm = {a: V5eAssembler(shard, arms[a][0], vocab_size=V, self_id=tok.self_id, pool_rows=train,
-                                  H=spec.index_pool, k_max=spec.k_max, buckets=spec.k_buckets,
-                                  c_max=spec.c_max, draw=spec.draw, strict=False, cutoff=spec.cutoff) for a in arms}
+    asm_by_arm = {a: V5eAssembler.from_spec(shard, arms[a][0], spec, vocab_size=V, self_id=tok.self_id,
+                                            pool_rows=train, strict=False) for a in arms}
     n_db, w_ok = 0, {a: 0 for a in arms}
     ref_bad = spelled = comments = proof_text_mismatch = 0
     ref_examples, spelled_examples = [], []
