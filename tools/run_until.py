@@ -77,6 +77,17 @@ def main(argv: list[str] | None = None) -> int:
         print(f"run_until: not starting — deadline passed or {stop} exists", flush=True)
         return EX_STOPPED
     child = subprocess.Popen(cmd, start_new_session=True)
+    try:
+        return _guard(child, a, deadline, stop)
+    except BaseException:
+        # Whatever ends the guard ends the child: an unguarded trainer is the one outcome this
+        # wrapper exists to prevent.
+        if child.poll() is None:
+            os.killpg(child.pid, signal.SIGKILL)
+        raise
+
+
+def _guard(child: subprocess.Popen, a: argparse.Namespace, deadline: float, stop: Path) -> int:
     peak, why = 0, ""
     while True:
         try:
@@ -86,8 +97,15 @@ def main(argv: list[str] | None = None) -> int:
             pass
         peak = max(peak, _tree_rss_kb(child.pid))
         if a.rss_log:
-            Path(a.rss_log).write_text(json.dumps({"peak_rss_gb": round(peak / 1048576, 3),
-                                                   "pid": child.pid, "at": time.time()}))
+            # A log that cannot be written must never take the guard down with it: an exception here
+            # would end this process and leave the child running unguarded past the deadline (the
+            # 2026-10-13 ws-rtx4090 queue pointed at a directory that host does not have).
+            try:
+                Path(a.rss_log).parent.mkdir(parents=True, exist_ok=True)
+                Path(a.rss_log).write_text(json.dumps({"peak_rss_gb": round(peak / 1048576, 3),
+                                                       "pid": child.pid, "at": time.time()}))
+            except OSError as exc:
+                print(f"run_until: rss log not written ({exc}); the guard keeps running", flush=True)
         why = "deadline" if time.time() >= deadline else ("stop_file" if stop.exists() else "")
         if why:
             print(f"run_until: {why} — SIGTERM to process group {child.pid}", flush=True)

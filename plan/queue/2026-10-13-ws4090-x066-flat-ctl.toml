@@ -15,7 +15,9 @@ config/hosts/jiaming-US-Desktop-Infinite-RS.toml admits `pilot40m-v5e-ctl` at th
 view this host already holds; NOT the tree sidecar. Resume after a cut is bitwise (CF-18 fixed in
 bd0f6dd); a cut loses <= 1 epoch.
 
-STOP: `touch /data/scmd/pm/tree-train.STOP` ON THIS HOST (the path is resolved locally).
+STOP: `touch /home/jiaming/scmd/pm/tree-train.STOP` on this host. This box has no /data: the first
+version of this file pointed the STOP file and the RSS log at /data/scmd/pm/, which the orchestrator
+caught before launch (2026-10-13); it launched from a host-path copy, and this file now matches it.
 """
 
 [[job]]
@@ -25,8 +27,8 @@ needs_gpu = false
 timeout_s = 200000
 on_fail = "continue"
 argv = ["/home/jiaming/anaconda3/envs/scmd-t211/bin/python", "tools/run_until.py",
-        "--deadline", "2026-10-15T14:30:00Z", "--stop-file", "/data/scmd/pm/tree-train.STOP",
-        "--rss-log", "/data/scmd/pm/x066-ctl-s1.rss.json", "--",
+        "--deadline", "2026-10-15T14:30:00Z", "--stop-file", "/home/jiaming/scmd/pm/tree-train.STOP",
+        "--rss-log", "/home/jiaming/scmd/pm/x066-ctl-s1.rss.json", "--",
         "/home/jiaming/anaconda3/envs/scmd-t211/bin/python", "-m", "scmd.train.run",
         "--config", "configs/pilot40m-v5e-ctl.toml", "--run-id", "x066-ctl-s1",
         "--set", "seed=1", "--resume"]
