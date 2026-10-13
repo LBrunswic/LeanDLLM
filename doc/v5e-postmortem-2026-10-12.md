@@ -498,6 +498,40 @@ under `l1seq`.** Arm minus `none`, complement, pooled within card:
 
 ---
 
+### 4c · The sampler re-read at 1,000 targets (`l1seq160_1000`, scored 2026-10-13 12:13Z)
+
+This read covers all 1,000 test targets, so it is no longer the M0 set X-064 used to pick the
+sampler.
+- Seed 1, epoch 100, n = 160, the 881 complement targets.
+- Each chunk was drawn with both samplers on ONE card: 450 targets on RTX 5080s, 550 on RTX 4090s.
+- Source: `/data/scmd/data/x064/passk_variants.json` → `l1seq160_1000`.
+- Report-only; the signed rule fixes [S43f]'s sampler.
+
+| arm | pass@32 `orig` → `l1seq` | gain [CI] | pass@128 | pass@1 | ever solved |
+|---|---|---|---|---|---|
+| none | 0.1025 → **0.2254** | +0.123 [+0.102, +0.144] | 0.135 → **0.264** | 0.035 → 0.147 | 124 → 239 |
+| lean_core | 0.0895 → 0.1947 | +0.105 [+0.087, +0.125] | 0.117 → 0.232 | 0.029 → 0.111 | 107 → 210 |
+| top100 | 0.0808 → 0.1926 | +0.112 [+0.092, +0.132] | 0.106 → 0.228 | 0.027 → 0.112 | 97 → 206 |
+
+Arm minus `none`, pass@32, same card:
+
+| sampler | lean_core − none | top100 − none |
+|---|---|---|
+| `l1seq` | −0.031 [−0.052, −0.010] | −0.033 [−0.056, −0.009] |
+| `orig` | −0.014 [−0.026, −0.002] | −0.021 [−0.034, −0.007] |
+
+**The D7 reading is robust to the sampler.** Both intervals exclude 0 under both samplers.
+
+**Equal compute settles it.** `l1seq` costs 3.9–5.5× per candidate, and it still wins at every
+matched budget on both card types.
+- `none`: `l1seq`@1 vs `orig`@4 is +0.099 [+0.077, +0.121] on the 4090s. `l1seq`@16 vs `orig`@63–72
+  is +0.088.
+- The core arms gain +0.048 to +0.090.
+
+So §10's action 6 condition is met: **adopt `l1seq` (sequential + early exit) as the default v5e
+sampler** for campaigns pre-registered from now on. `[S43h]` keeps its signed headline sampler and
+reads `l1seq` beside it, as signed.
+
 ## 5 · What v5e can and cannot claim
 
 - **There is no reference arm.** v5e has no matched AR arm (none exists on any v5e branch;

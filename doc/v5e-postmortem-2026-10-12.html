@@ -906,6 +906,83 @@ nav.toc{columns:3;font-size:13px;margin:8px 0 0} nav.toc a{color:#9ecbff;text-de
 <li>The 1,000-target result (draws due Tue) is the one to quote. The 200 here are the M0 set, which X-064 also used to choose the sampler, so they are not a fresh sample.</li>
 </ul>
 <hr />
+<section id="4c--the-sampler-re-read-at-1000-targets-l1seq160_1000-scored-2026-10-13-1213z" class="level3">
+<h3>4c · The sampler re-read at 1,000 targets (<code>l1seq160_1000</code>, scored 2026-10-13 12:13Z)</h3>
+<p>This read covers all 1,000 test targets, so it is no longer the M0 set X-064 used to pick the sampler.</p>
+<ul>
+<li>Seed 1, epoch 100, n = 160, the 881 complement targets.</li>
+<li>Each chunk was drawn with both samplers on ONE card: 450 targets on RTX 5080s, 550 on RTX 4090s.</li>
+<li>Source: <code>/data/scmd/data/x064/passk_variants.json</code> → <code>l1seq160_1000</code>.</li>
+<li>Report-only; the signed rule fixes [S43f]'s sampler.</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>arm</th>
+<th>pass@32 <code>orig</code> → <code>l1seq</code></th>
+<th>gain [CI]</th>
+<th>pass@128</th>
+<th>pass@1</th>
+<th>ever solved</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>none</td>
+<td>0.1025 → <strong>0.2254</strong></td>
+<td>+0.123 [+0.102, +0.144]</td>
+<td>0.135 → <strong>0.264</strong></td>
+<td>0.035 → 0.147</td>
+<td>124 → 239</td>
+</tr>
+<tr>
+<td>lean_core</td>
+<td>0.0895 → 0.1947</td>
+<td>+0.105 [+0.087, +0.125]</td>
+<td>0.117 → 0.232</td>
+<td>0.029 → 0.111</td>
+<td>107 → 210</td>
+</tr>
+<tr>
+<td>top100</td>
+<td>0.0808 → 0.1926</td>
+<td>+0.112 [+0.092, +0.132]</td>
+<td>0.106 → 0.228</td>
+<td>0.027 → 0.112</td>
+<td>97 → 206</td>
+</tr>
+</tbody>
+</table>
+<p>Arm minus <code>none</code>, pass@32, same card:</p>
+<table>
+<thead>
+<tr>
+<th>sampler</th>
+<th>lean_core − none</th>
+<th>top100 − none</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>l1seq</code></td>
+<td>−0.031 [−0.052, −0.010]</td>
+<td>−0.033 [−0.056, −0.009]</td>
+</tr>
+<tr>
+<td><code>orig</code></td>
+<td>−0.014 [−0.026, −0.002]</td>
+<td>−0.021 [−0.034, −0.007]</td>
+</tr>
+</tbody>
+</table>
+<p><strong>The D7 reading is robust to the sampler.</strong> Both intervals exclude 0 under both samplers.</p>
+<p><strong>Equal compute settles it.</strong> <code>l1seq</code> costs 3.9–5.5× per candidate, and it still wins at every matched budget on both card types.</p>
+<ul>
+<li><code>none</code>: <code>l1seq</code>@1 vs <code>orig</code>@4 is +0.099 [+0.077, +0.121] on the 4090s. <code>l1seq</code>@16 vs <code>orig</code>@63–72 is +0.088.</li>
+<li>The core arms gain +0.048 to +0.090.</li>
+</ul>
+<p>So §10's action 6 condition is met: <strong>adopt <code>l1seq</code> (sequential + early exit) as the default v5e sampler</strong> for campaigns pre-registered from now on. <code>[S43h]</code> keeps its signed headline sampler and reads <code>l1seq</code> beside it, as signed.</p>
+</section>
 </section>
 <section id="5--what-v5e-can-and-cannot-claim" class="level2">
 <h2>5 · What v5e can and cannot claim</h2>
