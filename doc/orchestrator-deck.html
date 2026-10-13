@@ -27,8 +27,8 @@ p.part.result > .k{color:#7ee787}
 p.part.status > span:last-child{color:#d2a8ff;font-weight:600}
 nav.toc{columns:3;font-size:13px;margin:8px 0 0} nav.toc a{color:#9ecbff;text-decoration:none}
 .gantt-wrap{margin:6px -10px 4px}
-</style></head><body><div id="deck"><section id="scmd-fleet--the-week-ahead--2026-10-13-0830z" class="level1">
-<h1>SCMD fleet — the week ahead · 2026-10-13 (08:30Z)</h1>
+</style></head><body><div id="deck"><section id="scmd-fleet--the-week-ahead--2026-10-13-0910z" class="level1">
+<h1>SCMD fleet — the week ahead · 2026-10-13 (09:10Z)</h1>
 <blockquote>
 <p><em>Analysis deck. Nothing here moves a <code>config/gates.toml</code> threshold, edits an <code>[m]</code> figure, or emits a report. Every figure names the artifact it was reduced from.</em></p>
 </blockquote>
@@ -137,6 +137,13 @@ document.querySelectorAll('.gantt [data-tip]').forEach(g=>{
 <section id="3--what-changed-since-the-12-oct-2345z-pass" class="level2">
 <h2>3 · What changed since the 12 Oct 23:45Z pass</h2>
 <ul>
+<li><p><strong>09:00Z — third's CPU carries two guarded tenants beside arm 1's trainers.</strong></p>
+<ul>
+<li>The post-mortem's arm-3 view build: <code>~/LeanDLLM-v5e-deep</code> 6c2ee78, cores 12–23, 16 G, ~2.5–3 h. The oracle step needs Lean and runs on node1 later.</li>
+<li>v6b's scmd-build full-scale parity, on your go to v6b: <code>~/scmd-v6b-parity</code>, scopes <code>v6b-*</code>, cores 2–11, CPUQuota 1000%, MemoryMax 48G, no swap. It measures merge's peak, which was unmeasured (est. 28–30 GB).</li>
+<li>Both run a trainer guard: median step_ms over the last 200 steps, against 792.8 / 799.8 ms. At 1.05× they freeze, v6b first.</li>
+</ul></li>
+<li><p><strong>For scmd-lead (no channel reaches them; please pass on):</strong> from 09:01Z, v6b copies P5's seven COMPLETED stage dirs read-only (attest, export, eqns, merge-241eae5a, ambient, relations, examples, ~108 GB, under <code>/home/maxbrain/nvme/scmd-bench/builds/v6a/</code>) to third. Nothing under <code>render/</code> or any <code>.partial</code> is touched. The copy runs in a 2 GB scope, so it cannot flood node1's page cache, at ionice idle, 60 MB/s, and pauses above PSI 30%.</p></li>
 <li><p><strong>08:30Z.</strong></p>
 <ul>
 <li><strong>Tree-train final hand-off: <code>e10a0c1</code></strong>, with D27 merged. Training and sampling share one render-safe mask, and a silent widening back to D10 is fixed. The node1 queue passes <code>supervisor check</code> from <code>~/LeanDLLM-treerun</code>.</li>

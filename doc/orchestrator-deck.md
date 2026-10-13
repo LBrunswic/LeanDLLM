@@ -1,4 +1,4 @@
-# SCMD fleet — the week ahead · 2026-10-13 (08:30Z)
+# SCMD fleet — the week ahead · 2026-10-13 (09:10Z)
 
 > *Analysis deck. Nothing here moves a `config/gates.toml` threshold, edits an `[m]` figure, or
 > emits a report. Every figure names the artifact it was reduced from.*
@@ -55,6 +55,19 @@ unfilled, and the reason is on hover.
 
 ## 3 · What changed since the 12 Oct 23:45Z pass
 
+- **09:00Z — third's CPU carries two guarded tenants beside arm 1's trainers.**
+  - The post-mortem's arm-3 view build: `~/LeanDLLM-v5e-deep` 6c2ee78, cores 12–23, 16 G, ~2.5–3 h. The
+    oracle step needs Lean and runs on node1 later.
+  - v6b's scmd-build full-scale parity, on your go to v6b: `~/scmd-v6b-parity`, scopes `v6b-*`, cores 2–11,
+    CPUQuota 1000%, MemoryMax 48G, no swap. It measures merge's peak, which was unmeasured (est.
+    28–30 GB).
+  - Both run a trainer guard: median step_ms over the last 200 steps, against 792.8 / 799.8 ms. At
+    1.05× they freeze, v6b first.
+- **For scmd-lead (no channel reaches them; please pass on):** from 09:01Z, v6b copies P5's seven
+  COMPLETED stage dirs read-only (attest, export, eqns, merge-241eae5a, ambient, relations, examples,
+  ~108 GB, under `/home/maxbrain/nvme/scmd-bench/builds/v6a/`) to third. Nothing under `render/` or
+  any `.partial` is touched. The copy runs in a 2 GB scope, so it cannot flood node1's page cache, at
+  ionice idle, 60 MB/s, and pauses above PSI 30%.
 - **08:30Z.**
   - **Tree-train final hand-off: `e10a0c1`**, with D27 merged. Training and sampling share one
     render-safe mask, and a silent widening back to D10 is fixed. The node1 queue passes
