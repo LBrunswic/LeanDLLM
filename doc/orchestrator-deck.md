@@ -61,6 +61,12 @@ itself. **Outlined** = proposed — needs an OK before it launches. **Grey** = u
   blocked by the permission check. `pm/v5e-postmortem-followup` (`198622a`, docs and tools) merged: `main` = `5779c07`.
   The `init_shown` epoch-16 reads moved to node1 (v3 armed 19:03Z; v2 stopped by its STOP file, kept as `.v2.sh`).
 - **Tree-train specification now belongs to the "Tree-based training" session**, briefed 19:00Z.
+- **Your post-mortem rulings (~19:00Z), relayed by its session — off the open list:**
+  - (6) `l1seq` is the default sampler for every v5e campaign pre-registered from now on, not v6. [S43h] stays as signed: headline on the original sampler, `l1seq` beside it.
+  - (1) `v5e-score` refuses without `--population` and `--r9` (branch `pm/v5e-postmortem-actions`, not merged yet). [S43h]'s R9 file is `/data/scmd/data/s43h_v1/r9/r9_at_construction.json`; the epoch-100 scoring this role writes will pass it.
+  - (2) The [S43f] report's Corrections section is merged (`b42e920`).
+  - (5) Checked, and the claim holds: every v5e run starts from the `init_seed = 0` draw. No code change.
+  - (4) The X-043 duration guard is in progress on `pm/x043-queue-duration`.
 
 ---
 
