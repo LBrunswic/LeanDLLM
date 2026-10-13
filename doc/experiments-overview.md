@@ -472,7 +472,7 @@ slots, order and K (pinned on 1,000 targets).
 the sequential sampler is report-only. Launch code must carry `bd0f6dd` (CF-18).
 **Result.** None. Not run.
 **What it adds.** The direct test of the post-mortem's mechanism: named but never shown.
-**Status.** Registered as **X-079**. **Arms 1–2 SIGNED** (`ae7ffc8`) and RUNNING: `lean_core_shown` on third since 2026-10-13 03:05Z, `init_shown` on top since 09:47Z / ~10:05Z. The epoch-16 stop-clause reads are armed on node1. Arm 3 is unsigned and pending its view.
+**Status.** Registered as **X-079**. **Arms 1–2 SIGNED** (`ae7ffc8`) and RUNNING: `lean_core_shown` on third since 2026-10-13 03:05Z, `init_shown` on top since 09:47Z / ~10:05Z. The epoch-16 stop-clause reads are armed on node1. Arm 3 (`none_deep`) signed 12:35Z and placed on the 5080s after arms 1–2. Epoch-16 stop clause, arm 1: s2 0.6891, s1 0.6938 (bar 0.5), so it does not fire.
 
 ---
 
