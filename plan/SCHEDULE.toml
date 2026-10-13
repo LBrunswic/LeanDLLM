@@ -18,10 +18,10 @@
 # Times are UTC ISO-8601. `basis` is mandatory: measured / sibling / design estimate / derived.
 
 [meta]
-generated_at = "2026-10-13T18:50:00Z"
+generated_at = "2026-10-13T19:05:00Z"
 horizon_start = "2026-10-13T06:00:00Z"
 horizon_end   = "2026-10-20T06:00:00Z"
-now           = "2026-10-13T18:50:00Z"
+now           = "2026-10-13T19:05:00Z"
 
 [[campaign]]
 key = "l1seq160"
@@ -40,11 +40,11 @@ question = "The code-tree session's workload (doc/tree-train/workload-2026-10-12
 [[lane]]
 id = "node1:0"
 label = "node1 · RTX 4090"
-note = "DARK since ~17:55Z: X-067 waits on the maintainer's OK of amendment A1 (fix a0cda85, smoke 10.01 GB); CPU 0-15 scmd-lead v6a"
+note = "idle since ~17:55Z; init_shown e16 reads ~19:30-20:30Z; X-067 (A1 approved) awaits its launch"
 [[lane]]
 id = "ws-rtx4090:0"
 label = "ws-rtx4090 · RTX 4090"
-note = "X-066 flat control since 15:05Z (11.6 GB VRAM); also [S43h] init_shown e16 reads"
+note = "X-066 flat control since 15:05Z (11.6 GB VRAM)"
 [[lane]]
 id = "ws-rtx5080-top:0"
 label = "top · 5080 GPU0"
@@ -160,11 +160,11 @@ start = "2026-10-13T12:26:00Z"
 end   = "2026-10-13T12:52:00Z"
 basis = "measured: /data/scmd/pm/orch-s43h-e16-ptr.log"
 [[block]]
-lane = "ws-rtx4090:0"
+lane = "node1:0"
 campaign = "s43h"
-job = "[S43h] e16 reads, init_shown (beside X-066)"
+job = "[S43h] e16 reads, init_shown"
 exp = "X-079 / [S43h] stop clause"
-what = "orch-s43h-e16-ptr.sh v2: init_shown s1/s2 on ws-rtx4090 (node1's GPU is X-067's); cross-host check identical to full precision"
+what = "orch-s43h-e16-ptr.v3.sh (armed 19:03Z): init_shown s1/s2 moved back to node1, its idle GPU, off X-066's card; cross-host check identical to full precision"
 state = "committed"
 start = "2026-10-13T19:30:00Z"
 end   = "2026-10-13T20:30:00Z"
@@ -194,9 +194,9 @@ lane = "node1:0"
 campaign = "treetrain"
 job = "X-067 tree pilot s1 (after the fix)"
 exp = "X-067"
-what = "relaunch at a0cda85 needs the maintainer's OK of amendment A1 (compile decode_tree only; config hash unchanged); stops at Thu 14:30Z; every hour of waiting comes off this window"
+what = "A1 APPROVED 18:49Z (51df1bd); relaunch at 51df1bd blocked by the permission check, awaits the maintainer; stops at Thu 14:30Z; every hour of waiting comes off this window"
 state = "proposed"
-start = "2026-10-13T20:00:00Z"
+start = "2026-10-13T20:30:00Z"
 end   = "2026-10-15T14:30:00Z"
 basis = "window; length is the design's 50-53 h [est], so it will be cut and resume after the draws"
 [[block]]
@@ -250,8 +250,8 @@ why = "X-067's A1 OOMed; the code-tree session diagnoses on CPU first"
 [[gap]]
 lane = "node1:0"
 start = "2026-10-13T17:55:00Z"
-end   = "2026-10-13T20:00:00Z"
-why = "X-067's fix is in; A1 (implementation-only amendment) awaits the maintainer's OK"
+end   = "2026-10-13T19:30:00Z"
+why = "X-067's fix is in; A1 approved 18:49Z, its launch awaits the maintainer (permission check); init_shown e16 reads moved here"
 [[gap]]
 lane = "node1:0"
 start = "2026-10-15T14:30:00Z"

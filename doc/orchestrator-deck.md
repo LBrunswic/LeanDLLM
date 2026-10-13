@@ -1,10 +1,10 @@
-# SCMD fleet — the week ahead · 2026-10-13 (18:50Z)
+# SCMD fleet — the week ahead · 2026-10-13 (19:05Z)
 
 > *Analysis deck. Nothing here moves a `config/gates.toml` threshold, edits an `[m]` figure, or
 > emits a report. Every figure names the artifact it was reduced from.*
 
 Four sections, always in this order: **the week ahead** · **decisions that fill the gaps** · **what
-changed** · **what is not claimed**. Re-planned 2026-10-13 18:50Z on node1 by a new orchestrator session (the role was taken with `--force` at 18:43Z: the previous holder's process was gone and its session offline). Earlier passes are in git
+changed** · **what is not claimed**. Re-planned 2026-10-13 19:05Z on node1 by a new orchestrator session (the role was taken with `--force` at 18:43Z: the previous holder's process was gone and its session offline). Earlier passes are in git
 history (`doc/orchestrator-deck.md` on `main`); the 12 Oct deck is `scmd-orchestrator-2026-10-12.html`.
 
 ---
@@ -21,10 +21,10 @@ itself. **Outlined** = proposed — needs an OK before it launches. **Grey** = u
 - **5 of 6 cards are working** (ws-rtx5080-bottom is retired, your call of 2026-09-21).
   - **[S43h] arms 1–2** run on all four 5080s: `lean_core_shown` on third, `init_shown` on top.
   - **X-066 (tree-train's flat control)** runs on ws-rtx4090 since 15:05Z.
-- **node1's GPU is dark, and only your OK of amendment A1 fills it.** X-067's fix is in and its smoke
-  passes (below). Every hour of waiting comes off X-067's window before the Thu 14:30Z cut.
-- **The `init_shown` epoch-16 reads** fire by themselves on ws-rtx4090, ~19:30–20:30Z (reader alive,
-  pid 2326419 on node1).
+- **node1's GPU is idle until ~19:30Z, then takes the `init_shown` epoch-16 reads** (~19:30–20:30Z).
+  They moved back from ws-rtx4090, off X-066's card (reader v3, pid 2825370).
+- **X-067 is approved (A1, 18:49Z) but not launched.** The permission check blocked the relaunch. It
+  waits on you, and every hour of waiting comes off its window before the Thu 14:30Z cut.
 - **[S43h] arm 3 (`none_deep`) starts by itself** on third GPU1 (~Thu 14:00Z) and top GPU0
   (~Thu 21:00Z); both one-shot launchers are alive. Ends ~Sun–Mon (design estimate 3.9–4.2 d).
 - **Epoch-100 draws for arms 1–2** follow tree-train's Thu 14:30Z deadline: s2 on ws-rtx4090, s1 on node1.
@@ -36,13 +36,13 @@ itself. **Outlined** = proposed — needs an OK before it launches. **Grey** = u
 
 | # | decision | fills | cost | why it is yours |
 |---|---|---|---|---|
-| 1 | **X-067 amendment A1 — OK it?** Implementation only: `compile_model` now also compiles `decode_tree` (`a0cda85`), and eager flex training is refused on CUDA. The 15:05Z OOM was eager FlexAttention materialising full scores. Fixed smoke: **10.01 GB, 689 ms/step**. The config hash, objective, legality tables, estimator, rules, samplers, population and flat models are unchanged (`tests/fixtures/tree_train_prereg.json` `amendments[0]`; write-up `doc/tree-train/a1-oom-2026-10-13.md`). The host-RSS alarm was a summing artifact: 19.22 GB summed VmRSS vs **5.23 GB PSS** (`e4fad85`), so no sidecar change is in A1 | node1, from your OK → Thu 14:30Z (~42 h if OK'd by 20:00Z) | ~1–2 h of A1's window per hour of delay | Your signature covers the code at `e10a0c1`. A code change under a signed run is yours to admit. |
+| 1 | **X-067's launch** (A1 APPROVED 18:49Z, recorded `51df1bd`; the relaunch was blocked by the permission check). For reference, A1: Implementation only: `compile_model` now also compiles `decode_tree` (`a0cda85`), and eager flex training is refused on CUDA. The 15:05Z OOM was eager FlexAttention materialising full scores. Fixed smoke: **10.01 GB, 689 ms/step**. The config hash, objective, legality tables, estimator, rules, samplers, population and flat models are unchanged (`tests/fixtures/tree_train_prereg.json` `amendments[0]`; write-up `doc/tree-train/a1-oom-2026-10-13.md`). The host-RSS alarm was a summing artifact: 19.22 GB summed VmRSS vs **5.23 GB PSS** (`e4fad85`), so no sidecar change is in A1 | node1, from your OK → Thu 14:30Z (~42 h if OK'd by 20:00Z) | ~1–2 h of A1's window per hour of delay | Your signature covers the code at `e10a0c1`. A code change under a signed run is yours to admit. |
 | 2 | **What fills top GPU1 and third GPU0 from Thu–Fri** | 2 × 5080 | — | Nothing designed targets a 16 GB card after [S43h]. |
 | 3 | **Third GPU0's heat** (86–91 °C; the owner's daemon caps it 12:00–01:00Z) | — | slower s1 | The box owner's. |
 | 4 | **Tree-train's open design rulings**: X-074 eos/pad, X-075 6+5, K = 500, timeout scoring | — | — | Design. |
 | 5 | **The register split**: X-065…X-078 on `exp/tree-train`, X-079 on main | — | — | A merge. |
 
-**Recommendation:** OK A1 now. Then node1 gets ~1.75 days of X-067 before the s1 draws need it.
+**Recommendation:** launch X-067 after the epoch-16 reads (~20:30Z). Then node1 gets ~1.75 days of it before the s1 draws need it.
 
 ---
 
@@ -57,6 +57,10 @@ itself. **Outlined** = proposed — needs an OK before it launches. **Grey** = u
 - **The orchestrator role changed hands.** The 15:30Z holder's process (pid 2947568) was gone; the role was
   taken with `--force` at 18:43Z (logged in `/data/scmd/pm/ORCHESTRATOR.log`).
 - **Nothing launched, finished or died** on the five working cards since 15:30Z.
+- **19:00Z, on your word:** A1 approved and recorded (`51df1bd`, origin/exp/tree-train); the relaunch was
+  blocked by the permission check. `pm/v5e-postmortem-followup` (`198622a`, docs and tools) merged: `main` = `5779c07`.
+  The `init_shown` epoch-16 reads moved to node1 (v3 armed 19:03Z; v2 stopped by its STOP file, kept as `.v2.sh`).
+- **Tree-train specification now belongs to the "Tree-based training" session**, briefed 19:00Z.
 
 ---
 
