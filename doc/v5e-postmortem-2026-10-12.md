@@ -620,6 +620,35 @@ against its validity inputs, an exit code against a reader.
 
 ---
 
+## 9b · What moved after this report (2026-10-13)
+
+- **Action 1 is DONE.** The maintainer approved it manually, 03:15Z, and the orchestrator carried
+  it out.
+  - `/data/scmd/data/s43f_v1/score/` now holds the rescore (`postmortem/score-rescored/`,
+    byte-identical by `cmp`), so D7 reads "qualifying arms []" with every validity row passing.
+  - The original is kept as `score.unread-orig-2026-10-11/`, with provenance in
+    `score.REPLACED-2026-10-13.txt`. `score-headline/` is untouched.
+- **R9 and per-arm qualification rows are now emitted** by `v5e-score` (`090e94f` on
+  `v5e/core-shown`). `--population`/`--r9` are not yet REQUIRED flags: the rest of action 1's code
+  half is still owed.
+- **CF-18: a caveat on every resumed [S43f] run.**
+  - Fact: `MdlmObjective`'s private mask generator was never checkpointed, so a resumed flat run
+    re-drew its masks from the seed. The orchestrator's code-tree smoke measured it: step-6 loss
+    3.113 resumed against 3.049 uninterrupted.
+  - Resumed runs: none s2 and top100 s1 (third, at step 2,523); top100 s2 and lean_core s2 (after
+    the queue timeouts); top100 s1 again at step 234,639.
+  - Reading — reasoning, not a measurement: a replayed mask stream paired with new examples is
+    still an independent draw of the same distribution, and both core arms trail at BOTH seeds,
+    including seed 1, where the comparator never resumed. So it is not expected to move D7.
+  - The fix is `bd0f6dd`. [S43h] makes its presence a validity condition.
+- **[S43h] is signed for arms 1–2 and arm 1 is training.**
+  - `config/gates.toml` on `v5e/core-shown` (`ae7ffc8`) carries the block:
+    `lean_core_shown` and `init_shown`, the named core SHOWN like every other constant
+    (`doc/v5e-d7-arms-2026-10-13.md`), against these `none` runs, reused.
+  - It replaces X-062.
+  - `lean_core_shown` has trained on third since 03:05Z; `init_shown` follows on top.
+  - Arm 3 (`none_deep`, a rebuilt view) awaits its view freeze and its own signature.
+
 ## 10 · Proposed actions, cheapest first
 
 Each is a proposal for the maintainer. None is taken by this document.
