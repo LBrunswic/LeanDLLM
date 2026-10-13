@@ -1,0 +1,588 @@
+<!doctype html><html lang="en" data-theme="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Why none beats lean_core — the D7 arms</title><style>
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:#0d1117;color:#e6edf3;
+ font:15px/1.55 system-ui,-apple-system,"Segoe UI",Helvetica,Arial,sans-serif}
+#deck{max-width:1280px;margin:0 auto;padding:16px}
+header.top{padding:8px 4px 2px}
+h1{font-size:28px;line-height:1.25;margin:4px 0 10px;color:#fff;letter-spacing:-.3px}
+section.level2{background:#161b22;border:1px solid #30363d;border-radius:10px;margin:0 0 18px;padding:26px 34px 24px}
+h2{font-size:21px;line-height:1.3;margin:0 0 14px;color:#fff;border-bottom:2px solid #30363d;padding-bottom:8px}
+h3{font-size:16px;margin:18px 0 8px;color:#7ee787}
+p{margin:0 0 10px} ul,ol{margin:0 0 12px;padding-left:22px} li{margin:0 0 5px}
+code{background:#21262d;border:1px solid #30363d;border-radius:4px;padding:.05em .32em;
+ font:12.5px/1.4 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:#ffa657}
+strong{color:#fff;font-weight:650} em{color:#c9d1d9} a{color:#58a6ff}
+blockquote{margin:12px 0;padding:10px 16px;background:#1c2128;border-left:4px solid #d29922;border-radius:0 7px 7px 0;color:#c9d1d9}
+blockquote p{margin:0}
+table{border-collapse:collapse;width:100%;margin:10px 0 14px;font-size:13.2px}
+th,td{border:1px solid #30363d;padding:6px 10px;text-align:left;vertical-align:top}
+th{background:#21262d;color:#fff;font-weight:650} tbody tr:nth-child(even){background:#1b2129}
+td code{white-space:normal}
+hr{display:none}
+p.part{display:grid;grid-template-columns:190px 1fr;gap:14px;margin:0;padding:8px 0;border-top:1px solid #262c36}
+p.part:first-of-type{border-top:none}
+p.part > .k{color:#8b949e;font-size:12px;font-weight:650;text-transform:uppercase;letter-spacing:.06em;padding-top:2px}
+p.part.result{background:#0f2417;margin:4px -12px;padding:10px 12px;border-radius:7px;border-top:none}
+p.part.result > .k{color:#7ee787}
+p.part.status > span:last-child{color:#d2a8ff;font-weight:600}
+nav.toc{columns:3;font-size:13px;margin:8px 0 0} nav.toc a{color:#9ecbff;text-decoration:none}
+.gantt-wrap{margin:6px -10px 4px}
+</style></head><body><div id="deck"><section id="why-none-beats-lean_core-the-d7-arms-vocabulary-how-each-arm-presents-dependencies-and-what-the-model-does-with-them--2026-10-13" class="level1">
+<h1>Why <code>none</code> beats <code>lean_core</code>: the D7 arms' vocabulary, how each arm presents dependencies, and what the model does with them · 2026-10-13</h1><nav class="toc"><div><a href="#0--the-answer-in-one-paragraph">0 · The answer in one paragraph</a></div><div><a href="#1--the-vocabulary-of-each-arm">1 · The vocabulary of each arm</a></div><div><a href="#2--how-dependencies-are-presented-the-assembly-per-arm">2 · How dependencies are presented: the assembly, per arm</a></div><div><a href="#3--what-the-model-does-with-it-measured-on-the-epoch-100-draws">3 · What the model does with it (measured on the epoch-100 draws)</a></div><div><a href="#4--why">4 · Why</a></div><div><a href="#5--what-this-suggests-proposals-the-maintainers-to-rule">5 · What this suggests (proposals; the maintainer's to rule)</a></div><div><a href="#6--what-is-not-claimed">6 · What is not claimed</a></div><div><a href="#provenance">Provenance</a></div></nav>
+<blockquote>
+<p><em>Analysis report, a follow-up to <code>doc/v5e-postmortem-2026-10-12.md</code> §4. Nothing here moves a <code>config/gates.toml</code> threshold, edits an <code>[m]</code> figure or re-reads D7. Code references are at <code>~/LeanDLLM-v5e-train</code> @ <code>4e68c2c</code>, the checkout the six runs and their evaluation used. New figures come from two committed scripts, <code>tools/measure/v5e_postmortem/arm_presentation.py</code> and <code>core_emission.py</code>, whose outputs are in <code>/data/scmd/data/s43f_v1/postmortem/</code>.</em></p>
+</blockquote>
+<section id="0--the-answer-in-one-paragraph" class="level2">
+<h2>0 · The answer in one paragraph</h2>
+<p>The D7 question was framed as <em>"give the frequent constants a name"</em>. What the arms actually changed is that <strong>a core constant is never shown</strong>. Under <code>none</code>, <code>Iff.mp</code>, <code>rfl</code> and <code>Eq.symm</code> reach the model as BASE slots carrying their <strong>statement</strong>, and the proof writes them by pointing at that slot. Under <code>lean_core</code>, the same constants become 164 fixed vocabulary rows. The assembler then excludes them from gold, distractors and context (<code>assemble2.py:248, 256, 273</code>), so <strong>the model never reads what <code>Iff.mp</code> says</strong>. It has to write it from a learned embedding alone.</p>
+<p>On the targets that need such a constant, that costs half the success:</p>
+<table>
+<thead>
+<tr>
+<th>arm</th>
+<th>draws that write the needed constant(s)</th>
+<th>per-draw acceptance</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>none</code></td>
+<td>16–18%</td>
+<td>0.024–0.027</td>
+</tr>
+<tr>
+<td><code>lean_core</code></td>
+<td>7%</td>
+<td>0.012–0.015</td>
+</tr>
+<tr>
+<td><code>top100</code></td>
+<td>7–8%</td>
+<td>0.013–0.015</td>
+</tr>
+</tbody>
+</table>
+<p>On the targets that need none of them, the core arms still spend 9% (<code>lean_core</code>) and 18–19% (<code>top100</code>) of draws writing a core token nobody asked for, and those draws essentially never verify.</p>
+<p>The gain the design hoped for was a stable identity for <code>Eq</code> and <code>Nat</code> in the statement. It is real, but small: 12% of target references stop being anonymous. It does not pay for losing the statements on the writing side.</p>
+<hr />
+</section>
+<section id="1--the-vocabulary-of-each-arm" class="level2">
+<h2>1 · The vocabulary of each arm</h2>
+<p>All three arms share one tokenizer and one shard. They differ <strong>only</strong> in <code>n_core</code>, the number of core rows (<code>scmd/train/v5e.py:62-69</code>; <code>[S43f]</code> amendment A1).</p>
+<section id="11--the-shared-part-cst2k-v_tok--2560" class="level3">
+<h3>1.1 · The shared part: cst2k, <code>V_tok = 2,560</code></h3>
+<p><code>scmd/tok/artifacts/cst2k/CARD.json</code>: 1,908 base symbols plus 652 BPE merges.</p>
+<table>
+<thead>
+<tr>
+<th>class</th>
+<th>rows</th>
+<th>what</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>syntax <code>token</code></td>
+<td>816</td>
+<td>Lean lexemes: <code>(</code>, <code>:=</code>, <code>fun</code>, <code>↦</code>, <code>⟨</code>, …</td>
+</tr>
+<tr>
+<td><code>label</code></td>
+<td>367</td>
+<td>structure-field and case labels (<code>left :=</code>, `</td>
+</tr>
+<tr>
+<td><code>tactic</code></td>
+<td>255</td>
+<td>tactic keywords: <code>simp</code>, <code>exact</code>, <code>rw</code>, <code>aesop</code>, …</td>
+</tr>
+<tr>
+<td><code>local</code> / <code>local_machine</code></td>
+<td>129 / 13</td>
+<td>canonical locals <code>x₀ x₁ …</code>, <code>h₀ …</code></td>
+</tr>
+<tr>
+<td><code>universe</code></td>
+<td>107</td>
+<td>universe levels</td>
+</tr>
+<tr>
+<td><code>layout</code></td>
+<td>65</td>
+<td>newline + indent</td>
+</tr>
+<tr>
+<td><code>named_arg</code>, <code>option</code>, <code>case</code>, <code>notation</code>, <code>numeral</code>, …</td>
+<td>~148</td>
+<td>—</td>
+</tr>
+<tr>
+<td>specials, <code>⟨self⟩</code></td>
+<td>9</td>
+<td><code>&lt;pad&gt; &lt;mask&gt; … &lt;eos&gt;</code>, and <code>⟨self⟩</code> = the target itself</td>
+</tr>
+<tr>
+<td>merges</td>
+<td>652</td>
+<td>of which <strong>398 are templates with holes</strong> (arity 1–5), e.g. <code>,␣□</code>, <code>□.□</code></td>
+</tr>
+</tbody>
+</table>
+<p><strong>No constant is in the vocabulary in any arm.</strong> <code>"ambient": []</code> in the card, and the design says names are never served (<code>doc/v5e-view-design-2026-10-04.md</code> §3). In every arm, every reference to a constant is a HOLE, filled per load by one of the ids below.</p>
+</section>
+<section id="12--the-id-space-around-it" class="level3">
+<h3>1.2 · The id space around it</h3>
+<p>Per <code>doc/v5e-view-design-2026-10-04.md</code> §4 and <code>assemble2.py:25</code>:</p>
+<table>
+<thead>
+<tr>
+<th>ids</th>
+<th><code>none</code></th>
+<th><code>lean_core</code></th>
+<th><code>top100</code></th>
+<th>written / read</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>cst2k <code>[0, V_tok)</code></td>
+<td>2,560</td>
+<td>2,560</td>
+<td>2,560</td>
+<td>both</td>
+</tr>
+<tr>
+<td><strong>core</strong> <code>[V_tok, V_out)</code></td>
+<td><strong>0</strong></td>
+<td><strong>164</strong></td>
+<td><strong>100</strong></td>
+<td>both: in the proof, in the target, in slot views</td>
+</tr>
+<tr>
+<td><strong>pointers</strong> <code>[V_out, V_out+128)</code></td>
+<td>128</td>
+<td>128</td>
+<td>128</td>
+<td>written: "the constant shown in slot <em>j</em>"</td>
+</tr>
+<tr>
+<td><strong>index</strong> η₀…η₁₀₂₃</td>
+<td>1,024</td>
+<td>1,024</td>
+<td>1,024</td>
+<td>read only: a constant's anonymous handle, re-drawn per load</td>
+</tr>
+<tr>
+<td><code>⟨c⟩</code> overflow</td>
+<td>1</td>
+<td>1</td>
+<td>1</td>
+<td>read only</td>
+</tr>
+<tr>
+<td>output softmax (V_out + K)</td>
+<td>2,688</td>
+<td>2,852</td>
+<td>2,788</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<p>A core row is tied (input = output embedding), and it is the <strong>same</strong> row every load. That is the whole design difference.</p>
+</section>
+<section id="13--what-is-in-the-two-cores" class="level3">
+<h3>1.3 · What is in the two cores</h3>
+<p><code>config/views/cores/{lean_core,top100}.json</code>.</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th><code>lean_core</code> (164)</th>
+<th><code>top100</code> (100)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>recipe</td>
+<td>lean4-package constants referenced by ≥ 0.1% of training rows, <strong>in the statement or the proof</strong></td>
+<td>the 100 constants training proofs <strong>write</strong> most often</td>
+</tr>
+<tr>
+<td>head</td>
+<td><code>rfl</code> (23,996 rows), <code>Eq</code> (21,759), <code>Iff.mpr</code>, <code>OfNat.ofNat</code>, <code>Iff.mp</code>, <code>DecidableEq</code>, <code>Nat</code>, …</td>
+<td><code>rfl</code>, <code>Iff.mpr</code>, <code>Iff.mp</code>, <code>Eq.symm</code>, <code>And.left</code>, <code>And.right</code>, …, <code>mul_comm</code>, <code>le_antisymm</code>, <code>CategoryTheory.Category.assoc</code>, …</td>
+</tr>
+<tr>
+<td>character</td>
+<td>mostly <strong>types and logic read in statements</strong> (<code>Eq</code>, <code>Nat</code>, <code>OfNat.ofNat</code>, <code>HAdd.hAdd</code>, <code>And</code>) plus the core logic lemmas</td>
+<td>mostly <strong>lemmas written in proofs</strong>; 63 are not in <code>lean_core</code>, mostly Mathlib lemmas</td>
+</tr>
+<tr>
+<td>overlap</td>
+<td>37 constants shared</td>
+<td></td>
+</tr>
+<tr>
+<td>share of target references that become core tokens (train)</td>
+<td><strong>11.9%</strong></td>
+<td>4.5%</td>
+</tr>
+<tr>
+<td>share of constant writes in gold proofs that become core tokens (train)</td>
+<td><strong>14.6%</strong></td>
+<td><strong>20.1%</strong></td>
+</tr>
+</tbody>
+</table>
+<p><code>lean_core</code> mostly changes how statements are <em>read</em>; <code>top100</code> mostly changes how proofs are <em>written</em>. Both lose to <code>none</code> by about the same amount (two-seed gains −0.0226 and −0.0245).</p>
+<hr />
+</section>
+</section>
+<section id="2--how-dependencies-are-presented-the-assembly-per-arm" class="level2">
+<h2>2 · How dependencies are presented: the assembly, per arm</h2>
+<p>A v5e example is assembled fresh per load (<code>scmd/data/view/assemble2.py</code>, <code>plan</code> at <code>:243</code>, <code>assemble</code> at <code>:351</code>). The steps are:</p>
+<ol type="1">
+<li><strong>Gold</strong> <code>G = W \ core(arm)</code>: every constant the gold proof writes, <em>except core constants</em> (<code>:248</code>).</li>
+<li><strong>Distractors</strong>: <code>max(8, |G|)</code> constants, matched to the gold slots on role and length, and drawn <strong>in proportion to popularity</strong> (<code>F</code>, <code>distract.py:82-100</code>), <strong>excluding core</strong> (<code>:256</code>).</li>
+<li><strong>Context</strong>: SYM-total@64, the depth-1 rows of the target and of BASE dealt round-robin, <strong>excluding core</strong> (<code>cutoff.py:36-64</code>; <code>:273</code>). This is how the model can read the anonymous handles: if <code>Nat</code> appears in the statement as η₁₇, a context slot shows <code>Nat</code>'s own definition headed by η₁₇.</li>
+<li><strong>Slots</strong> = gold ∪ distractors ∪ context, shuffled. Each slot is <code>[its own η] + its L0 print + its companions</code>, carrying a role, and <strong>never its name</strong>.</li>
+<li><strong>Fill the holes.</strong>
+<ul>
+<li>In the proof: <code>⟨self⟩</code>, a core token, or the <strong>pointer</strong> to the slot showing the constant.</li>
+<li>In the target and the slot views: a core token, or the constant's η index token.</li>
+</ul></li>
+</ol>
+<p>So under a core arm, a core constant is <strong>a core token everywhere and a slot nowhere</strong> (design §4, last line). Its statement is never in front of the model, in training or in evaluation.</p>
+<section id="21--what-each-arm-actually-presents-measured" class="level3">
+<h3>2.1 · What each arm actually presents (measured)</h3>
+<p><code>arm_presentation.json</code>. Means per example:</p>
+<ul>
+<li><strong>train:</strong> 3,000 seeded train rows at the run's load, seed 1, epoch 0;</li>
+<li><strong>test:</strong> the 1,000 test targets at the evaluation load.</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th></th>
+<th><code>none</code> train</th>
+<th><code>lean_core</code> train</th>
+<th><code>top100</code> train</th>
+<th><code>none</code> test</th>
+<th><code>lean_core</code> test</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>slots shown (K bucket)</td>
+<td>52.1 (75.5)</td>
+<td>49.5 (70.7)</td>
+<td>55.6 (79.5)</td>
+<td>59.4</td>
+<td>55.5</td>
+</tr>
+<tr>
+<td>— gold</td>
+<td>3.78</td>
+<td>3.26</td>
+<td>3.06</td>
+<td>5.80</td>
+<td>5.19</td>
+</tr>
+<tr>
+<td>— distractors</td>
+<td>8.74</td>
+<td>8.58</td>
+<td>8.49</td>
+<td>9.90</td>
+<td>9.57</td>
+</tr>
+<tr>
+<td>— context</td>
+<td>39.6</td>
+<td>37.7</td>
+<td>44.1</td>
+<td>43.7</td>
+<td>40.8</td>
+</tr>
+<tr>
+<td>slots that are <code>lean_core</code> constants (gold + distractor + context)</td>
+<td><strong>0.52 + 0.75 + 7.13 = 8.4</strong></td>
+<td>0</td>
+<td>0.04 + 0.11 + 7.10</td>
+<td>0.62 + 0.81 + 7.70</td>
+<td>0</td>
+</tr>
+<tr>
+<td>distractor popularity (pool weight, mean / median)</td>
+<td><strong>325 / 79</strong></td>
+<td>93 / 54</td>
+<td>36 / 32</td>
+<td>316 / 100</td>
+<td>92 / 57</td>
+</tr>
+<tr>
+<td>target: distinct constants</td>
+<td>8.44</td>
+<td>8.44</td>
+<td>8.44</td>
+<td>9.52</td>
+<td>9.52</td>
+</tr>
+<tr>
+<td>— as core tokens</td>
+<td>0</td>
+<td><strong>1.01</strong></td>
+<td>0.40</td>
+<td>0</td>
+<td>1.11</td>
+</tr>
+<tr>
+<td>— anchored (shown in a slot)</td>
+<td>5.45</td>
+<td>4.93</td>
+<td>5.18</td>
+<td>5.83</td>
+<td>5.35</td>
+</tr>
+<tr>
+<td>— unanchored (η with no slot)</td>
+<td>2.99</td>
+<td><strong>2.50</strong></td>
+<td>2.85</td>
+<td>3.69</td>
+<td>3.06</td>
+</tr>
+<tr>
+<td>slot-view tokens (encoder input)</td>
+<td>4,654</td>
+<td>5,199</td>
+<td>5,404</td>
+<td>5,406</td>
+<td>5,837</td>
+</tr>
+<tr>
+<td>gold proof: pointers / core tokens</td>
+<td>4.40 / 0</td>
+<td>3.75 / <strong>0.64</strong></td>
+<td>3.51 / <strong>0.89</strong></td>
+<td>6.99 / 0</td>
+<td>6.20 / 0.78</td>
+</tr>
+</tbody>
+</table>
+<p><strong>What this table says:</strong></p>
+<ul>
+<li><strong>Under <code>none</code>, every example shows the frequent constants with their statements.</strong> About 8 of ~52 slots per example are <code>lean_core</code> constants, mostly as <strong>context</strong> (7.1 per example): <code>Eq</code>, <code>Nat</code>, <code>Iff</code>, <code>OfNat.ofNat</code> and friends are always on the table to explain the target's handles. When a proof needs <code>Iff.mp</code>, its slot is there by construction (gold).</li>
+<li><strong>Under <code>lean_core</code>, those 8 slots disappear</strong> and are refilled by other context rows. Slot-view tokens go <em>up</em> 12%: the replacement rows are longer than the definitions of <code>Eq</code> or <code>Nat</code>.</li>
+<li><strong>The reading side improves under <code>lean_core</code>.</strong> About one constant per target becomes a stable core token instead of an anonymous η, and unanchored target constants fall from 2.99 to 2.50. This is the benefit the design expected.</li>
+<li><strong>The distractor distribution changes too, and that is not part of D7's intended difference.</strong> Because core is excluded from the popularity-weighted draw, <code>none</code>'s distractors include the most popular constants in Mathlib (mean weight 325), while <code>lean_core</code>'s are drawn from the tail (93). The two arms therefore pose a <em>different selection problem</em>, not only a different naming scheme. For the same target the slot sets barely overlap: the symmetric difference is 64 constants on ~56 slots.</li>
+</ul>
+<hr />
+</section>
+</section>
+<section id="3--what-the-model-does-with-it-measured-on-the-epoch-100-draws" class="level2">
+<h2>3 · What the model does with it (measured on the epoch-100 draws)</h2>
+<p><code>core_emission.json</code>, over the 875 complement targets that have a gold record. 304 of them have a gold proof that writes at least one <code>lean_core</code> constant. A needed constant is matched in the decoded draw text, so a pointer under <code>none</code> and a core token under <code>lean_core</code> count alike. All rates are per draw, seeds 1 / 2.</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th><code>none</code></th>
+<th><code>lean_core</code></th>
+<th><code>top100</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>targets needing a <code>lean_core</code> constant (304)</strong></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>writes every needed constant</td>
+<td><strong>0.159 / 0.176</strong></td>
+<td>0.071 / 0.069</td>
+<td>0.074 / 0.083</td>
+</tr>
+<tr>
+<td>writes at least one</td>
+<td>0.235 / 0.272</td>
+<td>0.098 / 0.096</td>
+<td>0.108 / 0.121</td>
+</tr>
+<tr>
+<td>contains any core token</td>
+<td>—</td>
+<td>0.303 / 0.290</td>
+<td>0.390 / 0.349</td>
+</tr>
+<tr>
+<td><strong>accepted</strong></td>
+<td><strong>0.0240 / 0.0272</strong></td>
+<td>0.0119 / 0.0154</td>
+<td>0.0127 / 0.0154</td>
+</tr>
+<tr>
+<td><strong>targets needing none (571)</strong></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>contains a core token anyway</td>
+<td>—</td>
+<td>0.089 / 0.088</td>
+<td>0.194 / 0.183</td>
+</tr>
+<tr>
+<td><strong>accepted</strong></td>
+<td>0.0409 / 0.0387</td>
+<td>0.0382 / 0.0341</td>
+<td>0.0341 / 0.0357</td>
+</tr>
+</tbody>
+</table>
+<p><strong>The core arms put core tokens in the wrong places.</strong></p>
+<ul>
+<li>On the targets that need a core constant, 30% of <code>lean_core</code> draws contain <em>a</em> core token, but only 7% contain the <em>needed</em> one(s).</li>
+<li>On targets that need none, 9% (<code>lean_core</code>) and 18–19% (<code>top100</code>) of draws contain one anyway.</li>
+<li>Those draws verify at ≈0% (<code>anatomy.json</code> → <code>emission</code>).</li>
+<li><code>none</code>, writing the same constants by pointing at their slots, gets the needed ones 2.3× as often.</li>
+</ul>
+<p><strong>How this adds up to the headline.</strong></p>
+<ul>
+<li>On the 304 core-needing targets, per-draw acceptance halves.</li>
+<li>On the other 571 it drops by about 7–12%, the cost of the misplaced core tokens.</li>
+<li>Because pass@32 saturates per target, the larger <em>absolute</em> share of the pass@32 loss comes from the 571 targets: −0.016 of the −0.023 (postmortem §4). The larger <em>relative</em> loss is on the 304: −32% against −19%.</li>
+</ul>
+<hr />
+</section>
+<section id="4--why" class="level2">
+<h2>4 · Why</h2>
+<section id="41--what-the-evidence-supports" class="level3">
+<h3>4.1 · What the evidence supports</h3>
+<p><strong>1. Pointing is content-addressed; a core token is not.</strong></p>
+<ul>
+<li>Under <code>none</code>, the decoder writes <code>Iff.mp</code> by attending to a slot whose encoded text <em>is</em> <code>(a ↔︎ b) → a → b</code>. That shape can be matched against the goal and the target's statement, the same way any rare lemma is chosen. Under <code>lean_core</code>, <code>Iff.mp</code> is row 2,564 of the softmax: a vector that must hold, in its parameters alone, when this lemma applies.</li>
+<li>The data say the parameters did not learn it as well as the encoder reads it: 2.3× fewer correct writes, and misplaced writes on targets that do not need them.</li>
+<li><em>Supported by §3. The mechanism is the obvious reading, not separately tested — test 1 below.</em></li>
+</ul>
+<p><strong>2. The statements were removed, not just renamed.</strong> D7 was posed as <em>named row vs. slot</em>.</p>
+<ul>
+<li>Under the shipped assembly, the core arms also <strong>withhold every core constant's statement</strong>, as gold, as distractor and as context (<code>assemble2.py:248, 256, 273</code>).</li>
+<li>So the arm compared is "named, never shown" against "anonymous, always shown". The pre-registered rule was evaluated correctly; it answers that narrower question.</li>
+<li><em>Fact, from the code.</em></li>
+</ul>
+<p><strong>3. A uniform mechanism is learned once; a split one twice.</strong></p>
+<ul>
+<li>Under <code>none</code>, every constant write — <code>rfl</code> as much as <code>CategoryTheory.Limits.pullback.lift</code> — trains the same skill: find the slot that fits, then point.</li>
+<li>The core arms divert 14.6% (<code>lean_core</code>) to 20.1% (<code>top100</code>) of constant writes to a separate output path. Those are the most frequent and most regular writes, the easiest examples of pointing there are.</li>
+<li>Consistent with this: gold pointer share falls from 14.6% to 13.0%/12.3%. Pointer emission relative to gold is not lower at epoch 16 (0.67 <code>none</code>, 0.70–0.72 core arms). So the open question is the <em>accuracy</em> of pointing, which test 2 measures, not its rate.</li>
+<li><em>Hypothesis (postmortem H-B); test 2 below.</em></li>
+</ul>
+</section>
+<section id="42--what-it-is-probably-not" class="level3">
+<h3>4.2 · What it is probably <em>not</em></h3>
+<ul>
+<li><strong>Not decode errors.</strong> The rate is inconsistent across seeds and arms (0.38–0.44 per run), and the core arms' gap is in acceptance <em>among decodable</em> draws.</li>
+<li><strong>Not reading.</strong> The reading side moved in the core arms' favour: fewer anonymous constants in the target.</li>
+<li><strong>Not a sampler artifact.</strong> Under the sequential sampler on 200 targets, <code>lean_core</code> still trails by 0.051 [−0.096, −0.006] at pass@32 (postmortem §4b).</li>
+<li><strong>Not R9 at construction.</strong> All three arms are in band (postmortem §2.2).</li>
+</ul>
+</section>
+<section id="43--one-confound-worth-naming" class="level3">
+<h3>4.3 · One confound worth naming</h3>
+<p>The distractor pool shifted with the arm (§2.1). <code>none</code> practises rejecting very popular constants; <code>lean_core</code> practises rejecting tail ones. Which is easier is not obvious, and the per-draw acceptance on core-free targets is close (§3). It does mean D7's comparison is not a pure test of naming. A clean test would hold BASE fixed across arms.</p>
+<hr />
+</section>
+</section>
+<section id="5--what-this-suggests-proposals-the-maintainers-to-rule" class="level2">
+<h2>5 · What this suggests (proposals; the maintainer's to rule)</h2>
+<p><strong>The lesson for the vocabulary redesign (D1–D7, after the pilot):</strong> naming a constant should not cost its statement. Two cheap designs keep the stable identity and give the content back:</p>
+<ul>
+<li><strong>(a) Name it <em>and</em> show it.</strong> A core constant keeps its core token, and is <em>also</em> eligible as a slot (gold, distractor, context) with its statement and the core token as its handle. The model can then both read it by name and point at it. Writing becomes a choice between the core token and the pointer to the same constant, and both decode alike.</li>
+<li><strong>(b) Ground the row in the statement.</strong> Initialise, or regularise, each core row from the encoder's embedding of that constant's slot view, so the row starts out <em>being</em> the statement rather than learning it from co-occurrence.</li>
+</ul>
+<p><strong>Implication for X-062 ([S43g], approved and not yet started).</strong> X-062 tests a <em>larger</em> static core: <code>foundation</code>, 401 constants, 118 of them <code>lean_core</code>'s. It uses the same "core = never shown" assembly. By §3's mechanism, it removes more statements, so it predicts a larger loss, not a gain. X-062's own document argues for grounding — the reading side, which is what improves. It does not address the writing side, which is where <code>lean_core</code> lost. Two options:</p>
+<ul>
+<li>run the cheap tests below before the two pilot runs start;</li>
+<li>or record this prediction now as a pre-registered expectation for X-062's reading.</li>
+</ul>
+<section id="cheap-tests-no-sampling-existing-epoch-100-checkpoints" class="level3">
+<h3>Cheap tests, no sampling, existing epoch-100 checkpoints</h3>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>test</th>
+<th>settles</th>
+<th>cost</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>Teacher-forced, on held-out rows, at positions where gold writes a <code>lean_core</code> constant: <code>none</code>'s probability of the correct pointer against <code>lean_core</code>'s probability of the correct core token</td>
+<td>whether the core row knows <em>when</em> to be used (4.1.1, postmortem H-A)</td>
+<td>≈ minutes per checkpoint on one card, or an hour on CPU</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Teacher-forced pointer top-1 / MRR at gold pointer positions on rows with <strong>no</strong> core constant, all three arms</td>
+<td>whether the non-core pointer skill itself is weaker (4.1.3, H-B)</td>
+<td>same</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Re-assemble the test set under <code>lean_core</code> with core constants <strong>also eligible as slots</strong> (design a), and draw with the existing <code>lean_core</code> checkpoint</td>
+<td>whether showing the statement helps a model trained without it. A floor, not a fair arm: the model never learned to point at a core constant</td>
+<td>a small assembler flag + one draw group (a few card-hours on a 4090)</td>
+</tr>
+</tbody>
+</table>
+<p>Tests 1–2 are the inexpensive pair. They would sharpen X-062's expectation before anything is spent on it.</p>
+<hr />
+</section>
+</section>
+<section id="6--what-is-not-claimed" class="level2">
+<h2>6 · What is not claimed</h2>
+<ul>
+<li><strong>The needed-constant match in §3 is textual</strong>, by identifier boundaries on the decoded draw. A rendered string like <code>mp</code> could match another constant with the same last component. Under <code>none</code> and <code>lean_core</code> the same strings are matched the same way, so the comparison is fair. Each absolute rate may be off by a little.</li>
+<li><strong>§4.1's mechanisms 1 and 3 are not tested here.</strong> The tests are in §5.</li>
+<li><strong>One campaign, two seeds sharing initial weights</strong> (postmortem §2.3). The per-draw rates are over ≈49k–91k draws per run and move together across seeds.</li>
+<li><strong>Nothing here re-reads D7</strong>, which is <code>none</code> by the signed rule.</li>
+</ul>
+</section>
+<section id="provenance" class="level2">
+<h2>Provenance</h2>
+<table>
+<thead>
+<tr>
+<th>artifact</th>
+<th>produced by</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>postmortem/arm_presentation.json</code>, <code>arm_presentation_&lt;arm&gt;_{test1000,train_sample}.jsonl</code></td>
+<td><code>tools/measure/v5e_postmortem/arm_presentation.py</code> (CPU, ≈30 s)</td>
+</tr>
+<tr>
+<td><code>postmortem/core_emission.json</code></td>
+<td><code>tools/measure/v5e_postmortem/core_emission.py</code> (CPU, ≈1 min)</td>
+</tr>
+<tr>
+<td><code>postmortem/gold_{none,lean_core,top100}.jsonl</code></td>
+<td><code>gold_info.py</code> (postmortem)</td>
+</tr>
+<tr>
+<td>draws and verdicts</td>
+<td><code>/data/scmd/data/s43f_v1/{draws,verdicts}/&lt;arm&gt;/seed&lt;s&gt;/epoch100</code></td>
+</tr>
+</tbody>
+</table>
+<p>Host: node1, CPUs 16–31, no GPU. Both scripts run from <code>~/LeanDLLM-v5e-train</code> with <code>PYTHONPATH=.</code> (arm_presentation imports the v5e code; core_emission reads files only).</p>
+</section>
+</section>
+</div></body></html>
