@@ -683,6 +683,45 @@ against its validity inputs, an exit code against a reader.
   - `lean_core_shown` has trained on third since 03:05Z; `init_shown` follows on top.
   - Arm 3 (`none_deep`, a rebuilt view) awaits its view freeze and its own signature.
 
+## 9c · The maintainer's rulings on §10, 2026-10-13 evening
+
+| # | ruling | status |
+|---|---|---|
+| 6 | **Yes for v5e, not for v6.** `l1seq` (sequential + early exit) is the default sampler for every **v5e** campaign pre-registered from now on, pinned in its stanza before any draw. **v6 campaigns do not inherit it.** `[S43h]` keeps its signed headline sampler and reads `l1seq` beside it. | recorded here; the orchestrator is told |
+| 1 (code half) | approved | **done** on branch `pm/v5e-postmortem-actions` (off `v5e/s43h-arm3`). `v5e-score` refuses without `--population` and `--r9`. `--unofficial` allows a development read, but only into an explicit `--out` that is not `<campaign>/score`. |
+| 2 | approved | **done**: `doc/s43f-report-2026-10-10.md` carries a Corrections section (the headline, the seeds, the two row counts) |
+| 4 | approved | in progress: X-043's declared-duration guard, branch `pm/x043-queue-duration`. The draw pre-flight is not built yet. |
+| 5 | **check** | **checked, and the claim holds.** Details below. No code change: the ruling asked for a check, not a fix. |
+
+**Action 5 in detail.** Measured with `tools/measure/v5e_postmortem/init_identity.py`, comparing each
+run's earliest checkpoint with fresh builds at `init_seed` 0 and 1 (numel-weighted cosine over the
+90 shared matrices).
+
+| runs | step | cos(s1, s2) | cos(run, init 0) | cos(run, init 1) |
+|---|---|---|---|---|
+| `s43f-none` s1/s2 | 2,523 (epoch 1) | 0.922 | 0.900 | −0.00005 |
+| `s43h-leancore-shown` s1/s2 | 40,368 (epoch 16) | 0.182 | 0.226 | 0.0003 |
+
+- Every v5e run starts from the `init_seed = 0` draw, the running `[S43h]` arms included.
+- `[S43h]`'s stanza does not claim otherwise, and its pairing is within-seed, so it is unaffected as
+  signed. Its two-seed CI, like `[S43f]`'s, carries no initialisation variance.
+- Outputs: `/data/scmd/data/s43f_v1/postmortem/init_identity_{none,leancore_shown}.json`.
+
+**`[S43h]`'s R9 is recorded before its score.**
+- No v5e launcher logs R9, and `v5e-score` now requires the file. So R9 at construction was
+  re-derived on CPU now, before any `[S43h]` draw is scored. Tool:
+  `tools/measure/v5e_postmortem/r9_at_construction.py`.
+- All four arms are **in band**: `none`, `lean_core_shown`, `init_shown`, `none_deep`.
+  - Arms 1–2 launched at `2653fc8`. The `scmd/model` diff from there is additive: the
+    `pilot_v5e_deep` tier only.
+  - Arm 3 launched at `9237d80`, with an empty diff.
+  - `none`'s calibration is byte-identical to the `[S43f]` re-derivation.
+- Files: `/data/scmd/data/s43h_v1/r9/r9_at_construction{,.provenance}.json`. Pass the first to
+  `v5e-score --stage S43h --r9`.
+
+§11's "the rescore is not the record until action 1 is taken" is superseded: action 1 was taken on
+13 Oct (§9b).
+
 ## 10 · Proposed actions, cheapest first
 
 Each is a proposal for the maintainer. None is taken by this document.
