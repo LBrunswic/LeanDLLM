@@ -45,3 +45,41 @@ training view 545a1e67, 2,048 seeded train rows × epochs {0, 5, 99}: 6,144 plan
 batches (8 rows each) per arm. Old code (`~/LeanDLLM-v5e-train`, code_sha 7b301aae…) against new
 (code_sha 4ed4c7a6…): **identical** for `none` (plans 22474287…, batches 9d7fe169…) and for
 `lean_core` (plans d764d3de…, batches 2adbe34b…), zero differing digests.
+
+## 4c · the builder's companions, universe extensions and `late` lists; the spec; population carry
+
+- `build2` (all behind spec keys that default off; with them off the build is byte-identical but for
+  the manifest's code sha and view_id — see the build half of the inert proof below):
+  - a structure or class carries, behind `FIELD` (the width-0 line break, id **11**), its parent
+    projections (subobject parents first, then the others) and its fields in declaration order,
+    each once, at most `fields_max = 16` (the rest cut and counted), BEFORE its constructor
+    (`fields_first`); a projection carries its structure's own view behind `OWNER` (`%proj`, id
+    **1903**); an instance carries its equation lemmas behind `%eqn` where Lean gave any. Both
+    markers are checked at build to encode as exactly ONE id of the fitted cst2k (`tokenizer_id`
+    e0e67e4c…, V 2,560): no tokenizer change. `comp` gains bit 2 (fields) and bit 3 (owner).
+  - universe extensions, one round each, counted for Article 7 (`stats.extensions`, each
+    `candidates = already + new`, `new = emitted + unencodable`, folded into `Stats2.identity`):
+    `depth2` (every universe row's D1 rows), `parents` (every universe structure's parent
+    structures), `instances = "referenced"` (the instances and projections named by the targets'
+    streams and by the universe rows' OWN views; never the reverse relation).
+  - `late` lists: an example's from its TARGET stream only (NC-20), a universe row's from its own
+    view, plus (with `parents`) a structure's parent structures; ranked as D1 is (fewest
+    constants whose type mentions it, then id).
+  - `deep/len0`: each slot's length with the pre-arm-3 companions only (the strata's length).
+- `config/views/v5e-mathlibonly-b5-cst2k-deep.toml`: `…-encode.toml` with `[view] name`,
+  `[cutoff] policy = "sym_deep", total = 96, late_target = true`, `[companions] fields, fields_max = 16,
+  fields_first, owner, instance_equations` and `[universe] depth2, instances = "referenced",
+  parents, late` — nothing else (`test_view_deep_spec.py` pins it).
+- `scmd/eval/v5e_cli.py` `carry_population`: a `--population` drawn on another view is accepted only
+  when the database is the same and the population rule, re-drawn on this view with the entry's own
+  `n` and `seed`, gives the same `names_sha256`; the record then carries `population_carried_from`.
+  Anything else is refused (`test_eval_v5e_population_carry.py`).
+- Measure-tier test `test_view_build2_deep_release.py` (1,500 rows of release-b5, fitted cst2k, the
+  encode spec and the deep spec built side by side): 7 passed in 5m23s on node1 — every
+  `examples/*` file identical, the accounting closes with the extensions, markers 11 / 1903,
+  every new segment is its constant's statement of record (print by byte, term by alpha digest),
+  fields before the constructor and `len0` exact, projections carry their owner, `late` from the
+  target stream, and `sym_deep` loads keep the training view's BASE and meet the contract.
+- **Not yet run for 4c**: the full `unit` tier (only the 11 touched test files, 176 passed) and the
+  build half of the inert proof (old spec, `--limit 20000`, old vs new code). Both are heavy and
+  node1 was frozen for memory from ~04:00Z; see "Resource log".

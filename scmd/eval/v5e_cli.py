@@ -22,7 +22,7 @@ import socket
 import sys
 import time
 from pathlib import Path
-from typing import Any, Sequence
+from typing import Any, Mapping, Sequence
 
 S43F_DIR = "s43f_v1"
 #: GAP-M7-008: every [S43f] draw is node1's RTX 4090's. CUDA is refused anywhere else.
@@ -97,6 +97,30 @@ def _layer(release: str, database_id: str) -> Any:
     return Scmdb5Layer(release, expect_database_id=database_id)
 
 
+def carry_population(entry: Mapping[str, Any], shard: Any, *, population: str = "") -> str | None:
+    """A committed population drawn on ANOTHER view is accepted only when the two views share a
+    database and the population rule, re-run on THIS view (`v5e_population.draw_population` with the
+    entry's own `n` and `seed`), gives the same names (`names_sha256`): the view's rows and splits are
+    then the same where the rule reads them (arm 3's deep view keeps 545a1e67's `examples/*` and
+    splits byte for byte). Returns the view_id the population was carried from, None when it was
+    drawn on this view; refuses anything else."""
+    from scmd.eval import v5e_population as P
+
+    man = shard.manifest["view"]
+    if entry["view_id"] == man["view_id"]:
+        return None
+    if entry.get("database_id") != man["database_id"]:
+        raise SystemExit(f"--population {population} was drawn on view {entry['view_id'][:16]} of database "
+                         f"{str(entry.get('database_id'))[:16]}; this checkpoint's view "
+                         f"{man['view_id'][:16]} is database {man['database_id'][:16]}: not carried")
+    d = P.draw_population(shard.dir, n=int(entry["n"]), seed=int(entry["seed"]))["test1000"]
+    if d["names_sha256"] != entry["names_sha256"]:
+        raise SystemExit(f"--population {population} was drawn on view {entry['view_id'][:16]}; re-drawn "
+                         f"by its rule on this checkpoint's view {man['view_id'][:16]} it is "
+                         f"{d['names_sha256'][:16]}, not {entry['names_sha256'][:16]}: not carried")
+    return str(entry["view_id"])
+
+
 def _keys(args: argparse.Namespace, src: Any) -> tuple[list[str], dict[str, Any]]:
     """The targets: the committed fixture (`--population`), or — a DEVELOPMENT run only — the
     population rule applied to the source's own view at `--dev-n` rows (stamped as such)."""
@@ -105,12 +129,12 @@ def _keys(args: argparse.Namespace, src: Any) -> tuple[list[str], dict[str, Any]
     if args.population:
         doc = P.load_fixture(args.population)
         e = doc["populations"]["test1000"]
-        if e["view_id"] != src.shard.manifest["view"]["view_id"]:
-            raise SystemExit(f"--population {args.population} was drawn on view {e['view_id'][:16]}; "
-                             f"this checkpoint's view is {src.shard.manifest['view']['view_id'][:16]}")
+        carried = carry_population(e, src.shard, population=str(args.population))
         keys = list(e["names"])
         info = {"population": str(args.population), "population_sha": e["names_sha256"],
                 "population_final": bool(doc.get("final")), "development": False}
+        if carried is not None:
+            info["population_carried_from"] = carried
     elif args.dev_n:
         d = P.draw_population(src.shard.dir, n=int(args.dev_n), seed=int(args.dev_seed))
         keys = list(d["test1000"]["names"])
