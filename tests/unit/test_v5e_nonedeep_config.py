@@ -30,7 +30,8 @@ def test_nonedeep_differs_from_none_in_tier_and_view_alone():
         a = _flat(R.RunSpec.load(CONFIGS / "pilot40m-v5e-none.toml", [f"seed={seed}"]).resolved)
         b = _flat(R.RunSpec.load(CONFIGS / "pilot40m-v5e-nonedeep.toml", [f"seed={seed}"]).resolved)
         diff = sorted(k for k in set(a) | set(b) if a.get(k) != b.get(k))
-        assert set(diff) <= {"run.tier", "data.shard", "data.view_id", "data.n_examples"}, diff
+        assert set(diff) <= {"run.tier", "run.model_tier", "data.shard", "data.view_id",
+                             "data.n_examples"}, diff
         assert {"run.tier", "data.shard", "data.view_id"} <= set(diff)
         assert b["run.tier"] == "pilot40m-v5e-nonedeep" and b["data.shard"] == "corpus_v5e_ml_view_deep"
         assert b["data.view_id"] == DEEP_VIEW_ID and b["data.n_examples"] == 161461
@@ -38,4 +39,7 @@ def test_nonedeep_differs_from_none_in_tier_and_view_alone():
 
 def test_nonedeep_trains_the_none_arm():
     spec = R.RunSpec.load(CONFIGS / "pilot40m-v5e-nonedeep.toml", ["seed=1"])
-    assert spec.model_tier == "pilot_v5e" and V.arm_of(spec.model_tier) == "none"
+    # the none MODEL under arm 3's own name, so no record reads `none` (the comparator)
+    from scmd.model.scmd import PILOT_V5E, TIERS
+    assert spec.model_tier == "pilot_v5e_deep" and V.arm_of(spec.model_tier) == "none_deep"
+    assert TIERS[spec.model_tier] == PILOT_V5E

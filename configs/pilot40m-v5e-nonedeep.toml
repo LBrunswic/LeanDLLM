@@ -15,6 +15,9 @@ include = "pilot40m-v5e-none.toml"
 
 [run]
 tier = "pilot40m-v5e-nonedeep"
+# [S43h] arm 3's own tier NAME (the none model, unchanged): under pilot_v5e every record would read
+# arm `none` and be scored as the comparator (found and corrected before launch, 2026-10-13).
+model_tier = "pilot_v5e_deep"
 
 [data]
 shard = "corpus_v5e_ml_view_deep"

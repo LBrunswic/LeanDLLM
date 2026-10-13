@@ -756,6 +756,11 @@ PILOT_V5E_FOUNDATION: Final[ScmdConfig] = replace(PILOT_V5E, n_core=V5E_FOUNDATI
 #: switch, and from `PILOT_V5E` in `n_core` and `core_shown` alone. No parameter is added by the switch.
 PILOT_V5E_LEANCORE_SHOWN: Final[ScmdConfig] = replace(PILOT_V5E_LEANCORE, core_shown=True)
 PILOT_V5E_INIT_SHOWN: Final[ScmdConfig] = replace(PILOT_V5E, n_core=V5E_INIT_N_CORE, core_shown=True)
+#: [S43h] arm 3 (`none_deep`): the `none` MODEL, unchanged — the arm differs in its VIEW (the deep view
+#: b47d6f49…). A tier of its own only so that every record (the run, the draw manifest, the score)
+#: carries the arm's name: under `pilot_v5e` it would read `none` and be scored AS its own comparator.
+#: Shape-identical to `PILOT_V5E`, so both are in `UNDECIDABLE_FROM_WEIGHTS` (declared, never inferred).
+PILOT_V5E_DEEP: Final[ScmdConfig] = replace(PILOT_V5E)
 #: The smoke rungs: `PILOT_V5E`'s whole data contract (`V`, `Lt`, `Ly`, `Lp`, `k_max`, `H`, roles,
 #: anchoring) at `MICRO`'s and `SMALL`'s width and depth, so `micro-v5e` and `tiny-v5e` read the
 #: same view the pilot reads. `n_core = 0`: a smoke test of the `none` arm's path.
@@ -785,6 +790,7 @@ TIERS: Final[Mapping[str, ScmdConfig]] = {"pilot": PILOT, "main": MAIN, "micro":
                                           "pilot_v5e_foundation": PILOT_V5E_FOUNDATION,
                                           "pilot_v5e_leancore_shown": PILOT_V5E_LEANCORE_SHOWN,
                                           "pilot_v5e_init_shown": PILOT_V5E_INIT_SHOWN,
+                                          "pilot_v5e_deep": PILOT_V5E_DEEP,
                                           "micro_v5e": MICRO_V5E, "small_v5e": SMALL_V5E,
                                           "micro_v5e_gate": MICRO_V5E_GATE}
 
@@ -1385,7 +1391,7 @@ def compile_model(model: Scmd, *, mode: str = "default") -> Scmd:
 
 
 __all__ = ["COMPILE_MODES", "MAIN", "MICRO_DUAL", "MICRO_V5E", "PERM", "PILOT", "PILOT_DUAL",
-           "PILOT_V5E", "PILOT_V5E_FOUNDATION", "PILOT_V5E_INIT_SHOWN",
+           "PILOT_V5E", "PILOT_V5E_DEEP", "PILOT_V5E_FOUNDATION", "PILOT_V5E_INIT_SHOWN",
            "PILOT_V5E_LEANCORE_SHOWN",
            "PILOT_V5E_LEANCORE", "PILOT_V5E_TOP100", "SMALL", "SMALL_V5E", "TIERS",
            "V5E_N_ROLES", "Encoded", "Scmd", "ScmdConfig", "build", "compile_model"]

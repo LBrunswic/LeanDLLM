@@ -880,7 +880,7 @@ PINNED_BATCH: dict[str, tuple[int, ...]] = {"pilot": (32,), "main": (8,),
                                              "pilot_v5e": (8,), "pilot_v5e_leancore": (8,),
                                              "pilot_v5e_top100": (8,), "pilot_v5e_foundation": (8,),
                                              "pilot_v5e_leancore_shown": (8,),
-                                             "pilot_v5e_init_shown": (8,)}
+                                             "pilot_v5e_init_shown": (8,), "pilot_v5e_deep": (8,)}
 
 
 def _batch_ladder(tier: str, args: argparse.Namespace) -> dict[str, tuple[int, ...]]:

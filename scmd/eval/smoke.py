@@ -97,7 +97,9 @@ def probe_targets(decls: Sequence[str], assignment: Mapping[str, Mapping[str, st
 #: thing it is compared against. Both names, for the reason the first pair gives.
 UNDECIDABLE_FROM_WEIGHTS: frozenset[str] = frozenset({"micro_dual", "micro_null",
                                                       "pilot_v5e_leancore",
-                                                      "pilot_v5e_leancore_shown"})
+                                                      "pilot_v5e_leancore_shown",
+                                                      # [S43h] arm 3: none's model under its own name
+                                                      "pilot_v5e", "pilot_v5e_deep"})
 
 
 def tier_key(cfg: Any) -> tuple:

@@ -208,3 +208,13 @@ def test_the_s43h_shown_core_pair_is_undecidable_together_and_its_large_core_twi
         assert name in UNDECIDABLE_FROM_WEIGHTS
         assert tier_of_checkpoint(_weights(TIERS[name])) is None, name
     assert tier_of_checkpoint(_weights(TIERS["pilot_v5e_init_shown"])) == "pilot_v5e_init_shown"
+
+
+def test_s43h_arm3_is_the_none_model_under_its_own_name_and_both_are_declared():
+    """[S43h] arm 3 trains the none model on the deep view under tier `pilot_v5e_deep`, so its records
+    carry arm `none_deep`; the two tiers are shape-identical, so BOTH read `None` from weights and the
+    declaration stands — a deep checkpoint can never be recovered as `pilot_v5e` (its comparator)."""
+    assert tier_key(TIERS["pilot_v5e"]) == tier_key(TIERS["pilot_v5e_deep"])
+    for name in ("pilot_v5e", "pilot_v5e_deep"):
+        assert name in UNDECIDABLE_FROM_WEIGHTS
+        assert tier_of_checkpoint(_weights(TIERS[name])) is None, name

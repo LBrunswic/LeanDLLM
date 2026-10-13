@@ -5644,6 +5644,10 @@ required_tiers = ["unit", "cpu", "lean", "measure"]
 # Measured cost on node1 4090 (torch 2.11, compile+flex, micro 8x8): peak reserved 10.43 GB, K-mix-
 # weighted step x1.66 none's -> ~3.9-4.2 d per run on a 5080 [d]. A qualifying arm 3 says the deeper
 # VIEW helps the none model; it says nothing about a model change.
+# CORRECTED BEFORE ANY ARM-3 LAUNCH (2026-10-13 ~13:05Z): the config named model tier pilot_v5e, which
+# ARM_OF_TIER maps to `none`, so arm 3's runs, draws and scores would have carried the comparator's
+# arm name. It now names pilot_v5e_deep (TIERS: the identical none model) -> arm none_deep; only the
+# config's sha moved. The signed design is unchanged.
 # WHY (doc/v5e-d7-arms-2026-10-13.md): [S43f]'s named-core arms lost because a core constant was named
 # and never shown (assemble2 dropped it from gold, distractors and context). `core_shown`
 # (ScmdConfig, V5eAssembler) presents it like every other constant and anchors its static core token to
@@ -5712,7 +5716,7 @@ none_deep_view_id = "b47d6f497cc61bbb586427499aac64dada92dec4e6d01e0b6ba1fc01511
 none_deep_view_code_sha = "c272af5289669adbe9af90dc92e91596e2ec8a22d382571d133e9253528813b2"
 none_deep_spec = "config/views/v5e-mathlibonly-b5-cst2k-deep.toml"
 none_deep_spec_sha256 = "2acdcf3d226072c2c72c99727448e51e55359446ef5c0babec81a65492d6afb9"
-none_deep_config_sha256 = "c63181efa271186f961753701edd10654f6bcfbccd92b37693bbb320fa658300"
+none_deep_config_sha256 = "19e2e2a490f4697445037c5f6232a7dbbfe13828dd6bf6ed3d8fc39abb9bdc79"   # CORRECTED before launch (was c63181ef…): model_tier pilot_v5e_deep, the none model under arm 3's own name, so no record reads arm `none`
 population_fixture = "tests/fixtures/eval_populations_v5e.json"
 test1000_population_sha = "6d09b412fe4ad3ac2a2317cc31de2eb6dc1abf0f33c8d30e84d4c7b10b5c4fc5"
 population_seed = 20261004

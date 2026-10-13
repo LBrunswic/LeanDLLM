@@ -70,6 +70,7 @@ ARM_OF_TIER: Final[Mapping[str, str]] = {
     "pilot_v5e_foundation": "foundation",  # X-062; list committed by the v5e program session
     "pilot_v5e_leancore_shown": "lean_core_shown",  # [S43h] arm 1 (CORE_LIST_OF_ARM: lean_core)
     "pilot_v5e_init_shown": "init_shown",           # [S43h] arm 2 (CORE_LIST_OF_ARM: init_core)
+    "pilot_v5e_deep": "none_deep",                  # [S43h] arm 3: none's model on the deep view
     "micro_v5e": "none",
     "small_v5e": "none",
     "micro_v5e_gate": "none",
@@ -79,7 +80,8 @@ ARM_OF_TIER: Final[Mapping[str, str]] = {
 #: carries (the run, the draw manifest, the score), so a shown arm is never read as the hidden-core arm
 #: it is compared against; the list it resolves is named here. An arm absent here reads
 #: `config/views/cores/<arm>.json`, as every [S43f] arm and X-062's do.
-CORE_LIST_OF_ARM: Final[Mapping[str, str]] = {"lean_core_shown": "lean_core", "init_shown": "init_core"}
+CORE_LIST_OF_ARM: Final[Mapping[str, str]] = {"lean_core_shown": "lean_core", "init_shown": "init_core",
+                                              "none_deep": "none"}
 
 #: The keys a v5e batch carries to the device. `k` and `truncated` are the collate's diagnostics and
 #: stay on the source; `spans` rides as plain pair-lists (the objective rebuilds `Span`s).
