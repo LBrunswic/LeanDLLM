@@ -268,7 +268,9 @@ def draw_target(model: Any, src: Any, key: str, row: int, cfg: DrawConfig, *, sa
             res = sampler.sample(model, batch, generator=gen, **call)
         if getattr(res, "trees", None) is not None:
             for tr in res.trees:
-                recs.append(tree_record(tr, key=key, row=row, c=a.const_id, draw=j, layout=lay))
+                recs.append(tree_record(tr, key=key, row=row, c=a.const_id, draw=j, layout=lay,
+                                        slot_consts=a.slot_consts, core=src.asm.arm.core,
+                                        load=(cfg.load_seed, cfg.load_epoch)))
                 j += 1
             continue
         for ids in res.y.tolist():
@@ -289,20 +291,39 @@ def draw_target(model: Any, src: Any, key: str, row: int, cfg: DrawConfig, *, sa
 
 
 def tree_record(tr: Mapping[str, Any], *, key: str, row: int, c: int, draw: int,
-                layout: Any) -> dict[str, Any]:
+                layout: Any, slot_consts: Sequence[int] | None = None,
+                core: Sequence[Any] | None = None,
+                load: tuple[int, int] | None = None) -> dict[str, Any]:
     """One TREE draw's record (`scmd.model.tree_sample.TreeSampled.trees[i]`;
     proposal-sampler-eval §1 "Plug-in"). Nothing is decoded here: a tree becomes Lean text through
     the renderer and `tree_print` (D20), a later pass, so `text` and `proof_sha` are null and the
     tree itself, with its sha, is the candidate. `n_real` is the node count; `n_ptr` / `n_core` count
     the leaves on a pointer / core row, as the flat record counts positions. A draw that did not
     finish (`step_cap`, or a bug status) carries its status as `decode_error` — a FAILURE in scoring,
-    exactly as an undecodable flat draw is. `tree_steps` is the decoder calls the draw took."""
+    exactly as an undecodable flat draw is. `tree_steps` is the decoder calls the draw took.
+
+    SELF-SUFFICIENT FOR NAMING (stage-2 review): the record carries what `tree_names` needs to name
+    every constant leaf without re-assembling the example — `slot_consts` (pointer `V_out + j`'s
+    constant), `core_consts` (the constant of every core row the tree USES, `{str(id): const}`; the
+    full core map is the arm's, `core_sha256` in the manifest) and `load` (`[load_seed, load_epoch]`,
+    the assembly the draw was made at). A re-assembly at another epoch draws other slots; with these
+    on the record, the printer never has to guess (`tree_names` checks a re-assembly against them)."""
     from scmd.model.tree_sample import tree_sha
 
     t = tr["tree"]
     leaves = [x for x, kd in zip(t["leaf_val"], t["leaf_kind"]) if kd]
     status = str(tr["status"])
-    return {"target": key, "row": int(row), "c": int(c), "draw": int(draw),
+    naming: dict[str, Any] = {}
+    if slot_consts is not None:
+        V, v_out = int(layout.vocab_size), int(layout.v_out)
+        from scmd.data.tree.types import LEAF_CONST
+        used = sorted({int(x) for x, kd in zip(t["leaf_val"], t["leaf_kind"])
+                       if kd == LEAF_CONST and V <= x < v_out})
+        naming = {"slot_consts": [int(x) for x in slot_consts],
+                  "core_consts": {str(x): (None if core is None or core[x - V] is None
+                                           else int(core[x - V])) for x in used},
+                  "load": None if load is None else [int(load[0]), int(load[1])]}
+    return {**naming, "target": key, "row": int(row), "c": int(c), "draw": int(draw),
             "n_real": int(tr["n_nodes"]),
             "n_ptr": sum(1 for x in leaves if x >= layout.v_out),
             "n_core": sum(1 for x in leaves if layout.vocab_size <= x < layout.v_out),
@@ -310,6 +331,42 @@ def tree_record(tr: Mapping[str, Any], *, key: str, row: int, c: int, draw: int,
             "tree": {k: [int(x) for x in v] for k, v in t.items()},
             "tree_steps": int(tr["n_steps"]), "text": None, "proof_sha": None,
             "decode_error": None if status == "ok" else status}
+
+
+def tree_names(rec: Mapping[str, Any], *, layout: Any, self_id: int,
+               name_parts: Callable[[int], tuple], bare: Callable[[str], bool] | None = None,
+               manifest: Mapping[str, Any] | None = None, reassembled: Any = None) -> Any:
+    """The `render.NameResolver` of one TREE draw record, from the RECORD (`tree_record`'s
+    `slot_consts` / `core_consts` / `load`), never from a fresh assembly. REFUSES (`DrawError`):
+    a record without them (written before the record carried them: re-draw it); a record whose
+    `load` disagrees with the job manifest's `draw.load_seed` / `load_epoch`; and, when the caller
+    re-assembled the example (`reassembled`, an `assemble2` example), one whose constant or slots
+    differ from the record's — the wrong-epoch re-assembly the stage-2 review found possible."""
+    from scmd.data.tree.render import NameResolver
+
+    missing = [k for k in ("slot_consts", "core_consts", "load") if k not in rec]
+    if missing:
+        raise DrawError(f"tree draw {rec.get('target')!r}#{rec.get('draw')}: the record has no "
+                        f"{missing}; it cannot name its pointers on its own (re-draw it)")
+    if manifest is not None and rec.get("load") is not None:
+        d = manifest.get("draw") or {}
+        want = [int(d.get("load_seed", -1)), int(d.get("load_epoch", -1))]
+        if [int(x) for x in rec["load"]] != want:
+            raise DrawError(f"tree draw {rec.get('target')!r}#{rec.get('draw')}: drawn at load "
+                            f"{rec['load']}, the manifest says {want}")
+    if reassembled is not None:
+        got = (int(reassembled.const_id), [int(x) for x in reassembled.slot_consts])
+        if got != (int(rec["c"]), [int(x) for x in rec["slot_consts"]]):
+            raise DrawError(f"tree draw {rec.get('target')!r}#{rec.get('draw')}: re-assembled "
+                            f"constant/slots {got[0]}/{got[1][:4]}… differ from the record's "
+                            f"{rec['c']}/{list(rec['slot_consts'])[:4]}… (another load or epoch)")
+    V, v_out = int(layout.vocab_size), int(layout.v_out)
+    core: list[int | None] = [None] * (v_out - V)
+    for x, cst in (rec.get("core_consts") or {}).items():
+        core[int(x) - V] = None if cst is None else int(cst)
+    return NameResolver(vocab_size=V, v_out=v_out, self_id=int(self_id), core=core,
+                        slot_consts=[int(x) for x in rec["slot_consts"]], target=int(rec["c"]),
+                        name_parts=name_parts, bare=bare)
 
 
 def gold_text(src: Any, row: int, cfg: DrawConfig, *, tok: Any,
@@ -468,4 +525,4 @@ def pointer_emission(model: Any, ema: Any, src: Any, rows: Sequence[int], *, see
 __all__ = ["view_grammar", "DRAW_STEPS", "DRAW_TEMPERATURE", "DrawConfig", "DrawError", "FORMAT", "LOAD_EPOCH",
            "LOAD_SEED", "device_identity", "draw_identity", "draw_target", "gold_text",
            "pointer_emission", "proof_sha", "read_draws", "rows_for", "run_draws", "target_seed",
-           "tree_record"]
+           "tree_names", "tree_record"]

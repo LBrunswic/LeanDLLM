@@ -407,6 +407,7 @@ def print_tree_jobs(pdir: Path, jobs: Mapping[str, Path], orc: Oracles, config: 
     `<pdir>/printed/<job>/`. Returns the pass's summary."""
     from scmd.data.tree import render
     from scmd.data.tree.shard import TreeShard
+    from scmd.eval import v5e_draw as D
     from scmd.lean import tree_print as TP
     from scmd.lean.v5e_verify import proof_sha
 
@@ -430,11 +431,13 @@ def print_tree_jobs(pdir: Path, jobs: Mapping[str, Path], orc: Oracles, config: 
         for i, r in enumerate(rs):
             if r.get("tree_status") != "ok":
                 continue
+            # names from the RECORD (`v5e_draw.tree_names`), the re-assembly at the manifest's load
+            # only CHECKED against it: a record that cannot name its pointers, or a re-assembly
+            # that disagrees with it (another epoch), is refused rather than printed
             a = va.assemble(int(r["row"]), seed=load_seed, epoch=load_epoch)
-            c = int(a.const_id)
-            names = render.NameResolver(vocab_size=lay.vocab_size, v_out=lay.v_out, self_id=va.self_id,
-                                        core=list(va.arm.core), slot_consts=list(a.slot_consts), target=c,
-                                        name_parts=layer.parts, bare=bare_of(c))
+            c = int(r["c"])
+            names = D.tree_names(r, layout=lay, self_id=va.self_id, name_parts=layer.parts,
+                                 bare=bare_of(c), manifest=man, reassembled=a)
             t1 = time.time()
             try:
                 tree = render.to_lean_json(render.to_plain(SimpleNamespace(**r["tree"]), vocab, tok=tok,

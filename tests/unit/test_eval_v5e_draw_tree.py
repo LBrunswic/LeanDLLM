@@ -123,7 +123,11 @@ def test_tree_records_carry_the_tree_and_the_draw_index_whatever_the_batch(box, 
     for r in recs:
         d = r["draw"]
         assert set(r) == {"target", "row", "c", "draw", "n_real", "n_ptr", "n_core", "tree_status",
-                          "tree_sha", "tree", "tree_steps", "text", "proof_sha", "decode_error"}
+                          "tree_sha", "tree", "tree_steps", "text", "proof_sha", "decode_error",
+                          "slot_consts", "core_consts", "load"}
+        a = src.asm.assemble(int(row), seed=cfg.load_seed, epoch=cfg.load_epoch)
+        assert r["slot_consts"] == [int(x) for x in a.slot_consts] and r["core_consts"] == {}
+        assert r["load"] == [cfg.load_seed, cfg.load_epoch]
         assert r["text"] is None and r["proof_sha"] is None
         assert r["tree_sha"] == tree_sha(r["tree"]) and r["n_real"] == 2
         assert r["tree"]["leaf_val"][1] == (lay.v_out + d % 2 if d % 3 else 20 + d)
@@ -242,3 +246,51 @@ def test_a_tree_job_manifest_counts_its_statuses_and_a_flat_one_has_no_such_key(
                        sampler=ConfidenceSampler(SamplerConfig(steps=4)), tok=TV._Tok(),
                        name_parts=NAMES, device="cpu", out=tmp_path / "flat", manifest={})
     assert "tree_statuses" not in flat
+
+
+# ── the record names its own pointers (stage-2 review) ──────────────────────────────────────────
+def test_a_tree_record_names_its_pointers_and_a_wrong_load_is_refused(box):
+    """`tree_record` carries `slot_consts`, the core rows it uses and its load; `tree_names` builds
+    the `NameResolver` from the RECORD and refuses a record without them, a load the manifest does
+    not say, and a re-assembly at another epoch (other slots)."""
+    src, model = box
+    key, row = _held(src)[0]
+    lay = src.layout
+    cfg = D.DrawConfig(n=3, batch=3, steps=4, temperature=0.7, draw_seed=5)
+    recs = D.draw_target(model, src, key, row, cfg, sampler=StubTreeSampler(lay), tok=TV._Tok(),
+                         name_parts=NAMES, device="cpu")
+    r = recs[1]                                      # draw 1: one pointer leaf, v_out + 1
+    a = src.asm.assemble(int(row), seed=cfg.load_seed, epoch=cfg.load_epoch)
+    man = {"draw": cfg.as_dict()}
+    names = D.tree_names(r, layout=lay, self_id=8, name_parts=NAMES, manifest=man, reassembled=a)
+    assert names.const_of(lay.v_out + 1) == (int(a.slot_consts[1]), "pointer")
+    assert names.const_of(8) == (int(a.const_id), "self")
+    with pytest.raises(D.DrawError, match="re-draw"):
+        D.tree_names({k: v for k, v in r.items() if k != "slot_consts"}, layout=lay, self_id=8,
+                     name_parts=NAMES)
+    with pytest.raises(D.DrawError, match="manifest says"):
+        D.tree_names(r, layout=lay, self_id=8, name_parts=NAMES,
+                     manifest={"draw": {**cfg.as_dict(), "load_epoch": 3}})
+    other = next(e for e in range(1, 40)
+                 if list(src.asm.assemble(int(row), seed=cfg.load_seed, epoch=e).slot_consts)
+                 != list(a.slot_consts))
+    with pytest.raises(D.DrawError, match="another load or epoch"):
+        D.tree_names(r, layout=lay, self_id=8, name_parts=NAMES,
+                     reassembled=src.asm.assemble(int(row), seed=cfg.load_seed, epoch=other))
+
+
+def test_a_tree_record_carries_the_core_rows_it_uses():
+    lay = SimpleNamespace(vocab_size=10, v_out=13)
+    tree = {"cons": [5, -1, -1, -1], "leaf_kind": [0, 2, 2, 1], "leaf_val": [0, 11, 12, 11],
+            "parent": [-1, 0, 0, 0], "child": [0, 0, 1, 2], "slot": [1, 2, 2, 2],
+            "after": [-1, -1, -1, -1], "auto": [False] * 4}
+    r = D.tree_record({"tree": tree, "status": "ok", "n_nodes": 4, "n_steps": 3}, key="k", row=0,
+                      c=7, draw=0, layout=lay, slot_consts=[40, 41], core=[100, 101, None],
+                      load=(20261004, 0))
+    # leaf 11 is core row 1; leaf 12 is core row 2, which names nothing; the TOKEN 11 is not core
+    assert r["core_consts"] == {"11": 101, "12": None} and r["slot_consts"] == [40, 41]
+    names = D.tree_names(r, layout=lay, self_id=8, name_parts=NAMES)
+    assert names.const_of(11) == (101, "core")
+    from scmd.data.tree.render import RenderError
+    with pytest.raises(RenderError):
+        names.const_of(12)

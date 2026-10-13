@@ -270,3 +270,38 @@ def test_v5e_score_reads_a_campaign_directory_end_to_end(tmp_path):
     assert rows["eval.s43f_d7"]["measured"] == "none"
     per = (tmp_path / "o" / "per_target.jsonl").read_text().splitlines()
     assert len(per) == len(NAMES)
+
+
+# ── a code-tree job is scored through its printed layer, never raw ─────────────────────────────
+def test_a_tree_job_without_its_text_layer_is_refused_not_scored_as_decode_errors():
+    from scmd.eval.v5e_score import ScoreError, TEXT_LAYER_KEY, join, require_text_layer
+    raw = [{"target": "t", "draw": 0, "tree_status": "ok", "text": None, "proof_sha": None,
+            "decode_error": None},
+           {"target": "t", "draw": 1, "tree_status": "step_cap", "text": None, "proof_sha": None,
+            "decode_error": "step_cap"}]
+    man = {"sampler": {"class": "TreeSampler"}}
+    with pytest.raises(ScoreError, match="no rendered text layer"):
+        require_text_layer(man, [])
+    with pytest.raises(ScoreError, match="never rendered and printed"):
+        join(raw, {})
+    printed = [dict(raw[0], text="by simp", proof_sha="s0"), raw[1]]
+    require_text_layer({**man, TEXT_LAYER_KEY: "render -> tree_print"}, printed)
+    per, cnt = join(printed, {("t", "s0"): "accepted"})
+    assert per == {"t": ["accepted", "decode_error"]}
+    # a flat job is untouched: no sampler class, no tree status
+    require_text_layer({"sampler": {"class": "ConfidenceSampler"}},
+                       [{"target": "t", "draw": 0, "text": None, "decode_error": "x"}])
+
+
+def test_load_jobs_refuses_a_raw_tree_draw_directory(tmp_path):
+    import json as _json
+
+    from scmd.eval.v5e_cli import load_jobs
+    d = tmp_path / "draws" / "tree"
+    d.mkdir(parents=True)
+    (d / "manifest.json").write_text(_json.dumps({"sampler": {"class": "TreeSampler"}, "arm": "none",
+                                                  "seed": 1}))
+    (d / "draws.jsonl").write_text(_json.dumps({"target": "t", "draw": 0, "tree_status": "ok",
+                                                "text": None, "decode_error": None}) + "\n")
+    with pytest.raises(SystemExit, match="no rendered text layer"):
+        load_jobs(tmp_path, {})

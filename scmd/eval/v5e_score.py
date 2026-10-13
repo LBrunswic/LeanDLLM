@@ -67,11 +67,38 @@ class Job:
         return len(v), sum(1 for x in v if x == ACCEPTED)
 
 
+#: the manifest key a TREE job's PRINTED layer carries (`render -> tree_print` filled each `ok`
+#: tree's `text`, or its `decode_error`: `render_error:…` / `tree_print_failed:…`)
+TEXT_LAYER_KEY = "printed_by"
+TREE_SAMPLER = "TreeSampler"
+
+
+def require_text_layer(manifest: Mapping[str, Any] | None,
+                       draws: Sequence[Mapping[str, Any]] = ()) -> None:
+    """REFUSE a code-tree draw job that has no rendered text layer. A `TreeSampler` job's raw
+    `draws.jsonl` holds trees, not text (`v5e_draw.tree_record`: `text` null by design); scored as
+    it stands, EVERY draw reads `decode_error` and the job's pass@k is a confident 0 that measures
+    nothing. The job must first go through `render -> tree_print` (its manifest then carries
+    `printed_by`). The record half is checked whatever the manifest says: an `ok` tree with neither
+    a text nor a `decode_error` was never printed, and is refused too."""
+    if (((manifest or {}).get("sampler") or {}).get("class") == TREE_SAMPLER
+            and not (manifest or {}).get(TEXT_LAYER_KEY)):
+        raise ScoreError("a TreeSampler draw job with no rendered text layer (no "
+                         f"{TEXT_LAYER_KEY!r} in its manifest): render and tree_print it first — "
+                         "scored raw, every draw would read decode_error")
+    for d in draws:
+        if d.get("tree_status") == "ok" and d.get("text") is None and d.get("decode_error") is None:
+            raise ScoreError(f"tree draw {d.get('target')!r}#{d.get('draw')} is an ok tree with no "
+                             "text and no decode_error: it was never rendered and printed")
+
+
 def join(draws: Sequence[Mapping[str, Any]], verdicts: Mapping[tuple[str, str], str]
          ) -> tuple[dict[str, list[str]], Counter]:
     """Draw records + `(target, proof_sha) -> verdict` -> `key -> [verdict per draw]`, and the
     count of each verdict. A decodable draw with no verdict is UNVERIFIED (never verified is never
-    a pass); an undecodable one is `decode_error`."""
+    a pass); an undecodable one is `decode_error`. An unprinted code-tree draw is REFUSED
+    (`require_text_layer`), never counted as `decode_error`."""
+    require_text_layer(None, draws)
     by: dict[str, list[tuple[int, str]]] = {}
     cnt: Counter = Counter()
     for d in draws:
@@ -372,5 +399,5 @@ def s43f_measurements(detail: Mapping[str, Any], gate: Mapping[str, Any]) -> lis
 
 
 __all__ = ["ACCEPTED", "DECODE_ERROR", "Job", "K_HEADLINE", "NONE_ARM", "REPORT_KS", "ScoreError",
-           "TIE_ARM", "UNVERIFIED", "bootstrap_ci", "decide", "join", "mean", "pass_table",
-           "s43f_measurements"]
+           "TEXT_LAYER_KEY", "TIE_ARM", "TREE_SAMPLER", "UNVERIFIED", "bootstrap_ci", "decide", "join",
+           "mean", "pass_table", "require_text_layer", "s43f_measurements"]

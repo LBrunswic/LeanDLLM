@@ -488,14 +488,20 @@ def cmd_v5e_ptr(args: argparse.Namespace) -> int:
 # ══ v5e-score ════════════════════════════════════════════════════════════════════════════════════
 def load_jobs(campaign: Path, verdicts: dict) -> list[Any]:
     from scmd.eval.v5e_draw import read_draws
-    from scmd.eval.v5e_score import Job, join
+    from scmd.eval.v5e_score import Job, ScoreError, join, require_text_layer
 
     jobs = []
     for man_p in sorted((campaign / "draws").rglob("manifest.json")):
         man = json.loads(man_p.read_text("utf-8"))
         if man.get("gold"):
             continue
-        per, _cnt = join(list(read_draws(man_p.parent / "draws.jsonl")), verdicts)
+        draws = list(read_draws(man_p.parent / "draws.jsonl"))
+        try:
+            # a code-tree job must be read through its printed layer, never as raw trees
+            require_text_layer(man, draws)
+            per, _cnt = join(draws, verdicts)
+        except ScoreError as exc:
+            raise SystemExit(f"{man_p.parent}: {exc}") from exc
         ck = man.get("checkpoint") or {}
         seed = man.get("seed")
         jobs.append(Job(arm=str(man.get("arm")), seed=int(seed) if seed is not None else _seed_of(man_p),
