@@ -37,6 +37,13 @@ Two bounds, both mandatory in the file:
     card that has fallen off the bus produces a second corpse and destroys the evidence of the
     first.
 
+DECLARED DURATION (X-043, schema 2)
+───────────────────────────────────
+A job declares `expected_minutes` and `expected_minutes_source` (the MEASURED rate it came from —
+a run id or metric path — and the card class), and `timeout_s` is refused at load if it is below
+`TIMEOUT_FACTOR` (2) x that duration. Required on every job from schema 2; a schema-1 job that sets
+`timeout_s` without one loads with a `QueueDurationWarning`. See `_check_duration` for why.
+
 WHAT THE MORNING READS
 ──────────────────────
 `queue-log.jsonl` is append-only and one record per transition, in `metrics.jsonl`'s shape and for
@@ -49,6 +56,7 @@ from __future__ import annotations
 import json
 import os
 import tomllib
+import warnings
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from enum import StrEnum
@@ -59,7 +67,25 @@ from scmd.train.metrics import utc_epoch, utc_stamp
 
 #: Bumped when a field changes meaning. A supervisor refuses a schema it does not know rather than
 #: executing a file whose semantics it is guessing at — `eval.trace` sets the same rule.
-QUEUE_SCHEMA: Final[int] = 1
+#:
+#: Schema 2 (X-043, 2026-10-13) changes what `timeout_s` means: under 1 it is a number; under 2
+#: it is a number CHECKED against a declared duration (see `DURATION_SCHEMA`). Every other field is
+#: unchanged, so a schema-1 file still loads — with a `QueueDurationWarning` per undeclared job.
+QUEUE_SCHEMA: Final[int] = 2
+
+#: Every schema this build can read. Schema 1 is kept because the committed `plan/queue/*.toml` are
+#: the record of what ran AND some are live on the fleet: a supervisor restarted after a reboot
+#: re-parses its file, and a parser that refused it would turn a reboot into a lost run.
+KNOWN_QUEUE_SCHEMAS: Final[tuple[int, ...]] = (1, 2)
+
+#: The first schema at which a declared duration is REQUIRED (see `_check_duration`).
+DURATION_SCHEMA: Final[int] = 2
+
+#: `timeout_s` must be at least this multiple of the declared duration. Two, because the measured
+#: misses were +24% to +78% (v5e post-mortem §6: 694-913 ms/step against a 512 ms/step design
+#: figure), and a factor that absorbs the worst observed miss with margin is the cheap side of a
+#: kill that costs a dark card for hours.
+TIMEOUT_FACTOR: Final[float] = 2.0
 
 #: A job with no explicit timeout. Deliberately finite: the failure this defends against is a REPL
 #: or a CUDA call that hangs rather than returns, which otherwise eats the whole night silently.
@@ -94,6 +120,12 @@ class OnFail(StrEnum):
 class QueueError(ValueError):
     """Always raised, never warned. A queue file that is 90% valid is a night spent doing 90% of
     something nobody chose."""
+
+
+class QueueDurationWarning(UserWarning):
+    """The ONE thing this module warns rather than raises about: a legacy (schema-1) job whose
+    `timeout_s` has no declared duration behind it. It is a warning only because refusing it would
+    strand the committed record and the live fleet queues; a schema-2 file gets the error."""
 
 
 # ══ guards ═══════════════════════════════════════════════════════════════════════════════════════
@@ -219,6 +251,18 @@ class Job:
     on_fail: OnFail = OnFail.STOP
     cwd: str = ""
     note: str = ""
+    #: X-043. How long the job is EXPECTED to take, in minutes, and where that figure came from.
+    #: `None` only on a legacy (schema-1) job; see `_check_duration`.
+    expected_minutes: float | None = None
+    expected_minutes_source: str = ""
+
+    @property
+    def timeout_ratio(self) -> float | None:
+        """`timeout_s` over the declared duration — what `check` prints, so the margin is read at
+        22:00 and not reconstructed from a kill at 03:00."""
+        if not self.expected_minutes:
+            return None
+        return self.timeout_s / (self.expected_minutes * 60.0)
 
     @property
     def shell_preview(self) -> str:
@@ -243,6 +287,9 @@ class WorkQueue:
     #: unchecked. "0" and "" are DIFFERENT: the second means "do not check", the first means
     #: "the mask must be exactly 0".
     cuda_visible_devices: str = ""
+    #: `QueueDurationWarning` texts raised while parsing, kept so `check` can print them beside the
+    #: job rather than relying on Python's once-per-message warning filter.
+    warnings: tuple[str, ...] = ()
 
     @property
     def until_epoch(self) -> float:
@@ -253,7 +300,8 @@ class WorkQueue:
 
 
 _JOB_KEYS: Final[frozenset[str]] = frozenset(
-    {"id", "title", "argv", "guard", "after", "needs_gpu", "timeout_s", "on_fail", "cwd", "note"})
+    {"id", "title", "argv", "guard", "after", "needs_gpu", "timeout_s", "on_fail", "cwd", "note",
+     "expected_minutes", "expected_minutes_source"})
 #: WHY `host_id` AND `cuda_visible_devices` ARE HERE. A card is selected by two environment
 #: variables and nothing checked either of them. Queue files are NAMED for their card
 #: (`2026-08-31-ws5080-gpu1-telebag.toml`) and the launch line is a comment in the header that a
@@ -285,8 +333,9 @@ def parse_queue(text: str, *, source: str = "") -> WorkQueue:
         if required not in raw:
             raise QueueError(f"{source or 'queue'}: missing required key {required!r}")
     schema = int(raw["schema"])
-    if schema != QUEUE_SCHEMA:
-        raise QueueError(f"{source or 'queue'}: schema {schema}, this build knows {QUEUE_SCHEMA}. "
+    if schema not in KNOWN_QUEUE_SCHEMAS:
+        raise QueueError(f"{source or 'queue'}: schema {schema}, this build knows "
+                         f"{list(KNOWN_QUEUE_SCHEMAS)}. "
                          "Refusing rather than guessing what a field means.")
     until = str(raw["until"])
     try:
@@ -296,6 +345,7 @@ def parse_queue(text: str, *, source: str = "") -> WorkQueue:
                          f"(YYYY-MM-DDTHH:MM:SS.mmmZ): {exc}") from exc
 
     jobs: list[Job] = []
+    warned: list[str] = []
     seen: set[str] = set()
     for i, jr in enumerate(raw.get("job", [])):
         where = f"{source or 'queue'}: job[{i}]"
@@ -334,11 +384,17 @@ def parse_queue(text: str, *, source: str = "") -> WorkQueue:
         if timeout_s <= 0:
             raise QueueError(f"{where}: timeout_s must be > 0; an unbounded job is how a hung REPL "
                              "eats the night")
+        expected, expected_src, warning = _check_duration(
+            jr, where=f"{where} ({jid!r})", schema=schema, timeout_s=timeout_s)
+        if warning:
+            warned.append(warning)
+            warnings.warn(warning, QueueDurationWarning, stacklevel=2)
         after = tuple(str(a) for a in jr.get("after", []))
         jobs.append(Job(id=jid, title=str(jr["title"]), argv=tuple(str(a) for a in argv),
                         guard=Guard.parse(str(jr.get("guard", "always"))), after=after,
                         needs_gpu=needs_gpu, timeout_s=timeout_s, on_fail=OnFail(on_fail),
-                        cwd=str(jr.get("cwd", "")), note=str(jr.get("note", ""))))
+                        cwd=str(jr.get("cwd", "")), note=str(jr.get("note", "")),
+                        expected_minutes=expected, expected_minutes_source=expected_src))
 
     ids = {j.id for j in jobs}
     for j in jobs:
@@ -353,7 +409,81 @@ def parse_queue(text: str, *, source: str = "") -> WorkQueue:
                      created_at=str(raw.get("created_at", "")), until=until,
                      jobs=tuple(jobs), note=str(raw.get("note", "")), source=source,
                      host_id=str(raw.get("host_id", "")),
-                     cuda_visible_devices=str(raw.get("cuda_visible_devices", "")))
+                     cuda_visible_devices=str(raw.get("cuda_visible_devices", "")),
+                     warnings=tuple(warned))
+
+
+def _check_duration(jr: Mapping[str, Any], *, where: str, schema: int,
+                    timeout_s: float) -> tuple[float | None, str, str]:
+    """X-043: a `timeout_s` must be at least `TIMEOUT_FACTOR` x a DECLARED duration, and the
+    declaration must say where its rate came from. Returns `(expected_minutes, source, warning)`.
+
+    WHY THIS EXISTS. Three times a queue job was killed by a timeout derived from a design estimate
+    rather than a measured rate: P17 Phase 0k (`timeout_s = 21600`, 13 of 16 branches written,
+    the truncation falling on the arm the decision rule measured against), and [S43f]'s training
+    queues (`d06cf8d`: 512 ms/step from a 5080 x 0.735 factor, against a measured 694-913 committed
+    at `4295cef` 47 h before the first kill — three kills). Every session involved held every term
+    of the product and none formed it. `timeout_s` was already machine-readable; what was missing
+    is a duration to check it AGAINST.
+
+    THE SOURCE IS THE FORCING FUNCTION, NOT THE CHECK. No parser can verify that
+    `expected_minutes_source` names a measured rate on the right card class rather than a design
+    estimate. What it can do is refuse to load until somebody has written one down — a run id or
+    metric path plus the card class, e.g. `"s43f-none-s1 ms/step p50 721 (ada-24g) x 252,300
+    steps"`. Writing "design estimate" there is possible, and is then on the record in the file.
+
+    THE RULES.
+      * `expected_minutes` (if given) is a positive number; `expected_minutes_source` must be given
+        with it and is meaningless without it — both refused, in ANY schema.
+      * If declared, `timeout_s` (explicit, or `DEFAULT_TIMEOUT_S` when absent) must be
+        >= `TIMEOUT_FACTOR` x expected_minutes x 60 — refused otherwise, in ANY schema: a duration
+        someone wrote down is checked whatever the file's version.
+      * Schema >= `DURATION_SCHEMA`: EVERY job must declare both. Not only jobs that set
+        `timeout_s` — the 3,600 s default is itself an undeclared estimate, and a 45-minute job
+        relying on it is the same kill at 2x tighter margin.
+      * Schema 1: an undeclared job that sets `timeout_s` loads with a `QueueDurationWarning`
+        naming it. An undeclared job on the default timeout loads silently, as it always did.
+    """
+    has_minutes = "expected_minutes" in jr
+    src_raw = jr.get("expected_minutes_source")
+    src = str(src_raw).strip() if src_raw is not None else ""
+    rule = (f"timeout_s >= {TIMEOUT_FACTOR:g} x expected_minutes x 60, with "
+            "expected_minutes_source naming the MEASURED rate (run id or metric path) and its card "
+            "class (X-043)")
+    if not has_minutes:
+        if src_raw is not None:
+            raise QueueError(f"{where}: expected_minutes_source given without expected_minutes; "
+                             f"the rule is {rule}")
+        if schema >= DURATION_SCHEMA:
+            raise QueueError(
+                f"{where}: schema {schema} requires expected_minutes and "
+                f"expected_minutes_source on every job (timeout_s = {timeout_s:g} s has nothing to be checked against); "
+                f"the rule is {rule}")
+        if "timeout_s" in jr:
+            return None, "", (
+                f"{where}: timeout_s = {timeout_s:g} s with no declared expected_minutes "
+                f"(legacy schema {schema}); the timeout was not checked against a measured rate. "
+                f"Schema {DURATION_SCHEMA} requires {rule}")
+        return None, "", ""
+    raw_minutes = jr["expected_minutes"]
+    if isinstance(raw_minutes, bool) or not isinstance(raw_minutes, (int, float)):
+        raise QueueError(f"{where}: expected_minutes must be a number, got {raw_minutes!r}")
+    minutes = float(raw_minutes)
+    if not minutes > 0:
+        raise QueueError(f"{where}: expected_minutes must be > 0, got {minutes:g}")
+    if not src:
+        raise QueueError(
+            f"{where}: expected_minutes = {minutes:g} declared with no expected_minutes_source. "
+            "A duration with no provenance is the design estimate X-043 exists to stop; "
+            f"the rule is {rule}")
+    floor_s = TIMEOUT_FACTOR * minutes * 60.0
+    if timeout_s < floor_s:
+        raise QueueError(
+            f"{where}: timeout_s = {timeout_s:g} s is below {TIMEOUT_FACTOR:g} x expected_minutes "
+            f"= {TIMEOUT_FACTOR:g} x {minutes:g} min = {floor_s:g} s "
+            f"(ratio {timeout_s / (minutes * 60.0):.2f}x; source: {src!r}). "
+            f"Raise timeout_s to at least {floor_s:g}; the rule is {rule}")
+    return minutes, src, ""
 
 
 def _refuse_cycles(jobs: Sequence[Job]) -> None:
@@ -494,13 +624,17 @@ def results_from_log(path: Path | str, *, queue_name: str = "") -> dict[str, Job
 
 __all__ = [
     "DEFAULT_TIMEOUT_S",
+    "DURATION_SCHEMA",
+    "KNOWN_QUEUE_SCHEMAS",
     "QUEUE_SCHEMA",
+    "TIMEOUT_FACTOR",
     "Decision",
     "Guard",
     "GuardContext",
     "Job",
     "JobStatus",
     "OnFail",
+    "QueueDurationWarning",
     "QueueError",
     "WorkQueue",
     "append_log",

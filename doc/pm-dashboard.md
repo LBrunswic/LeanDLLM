@@ -111,6 +111,18 @@ python -m scmd.pm.snapshot                                # append this hour's r
 
 77 unit tests. Every one is named after a wrong answer a plausible implementation gives.
 
+**Queue schema 2 — a declared duration behind every timeout (X-043, 2026-10-13).** A schema-2 queue
+file declares, on EVERY job, `expected_minutes` and `expected_minutes_source` — the measured rate the
+duration came from (a run id or metric path) and the card class — and `parse_queue` refuses the file
+at load if any job's `timeout_s` (or the 3,600 s default) is below **2 × expected_minutes × 60**. A
+schema-1 file still loads, so the committed record and the live fleet queues are untouched; each
+schema-1 job that sets `timeout_s` without a duration raises a `QueueDurationWarning` naming it, and
+`supervisor check` prints every job's timeout/expected ratio. A duration declared in a schema-1 file
+is checked too. `tests/unit/test_pm_queue.py` refuses any `plan/queue/` file dated on or after
+2026-10-16 that is not schema 2. **Write new queues as schema 2**; a host whose checkout predates
+this change refuses a schema-2 file loudly ("this build knows [1]"), so pull before launching. Why:
+v5e post-mortem §6 defect #3 — the third kill from a timeout set from a design estimate.
+
 **The hourly cron is installed on node1** (minute 7, so it does not pile up on the hour):
 
 ```
