@@ -271,6 +271,14 @@ def s43f_measurements(detail: Mapping[str, Any], gate: Mapping[str, Any]) -> lis
     r9 = detail.get("r9") or {}
     for a in arms:
         valid[f"r9.{a}"] = bool(r9.get(a, False))
+        # The R9 input is EMITTED as a row when given (post-mortem 2026-10-12 §2.4: it used to be
+        # validity input only, so `eval.<stage>_r9_in_band.<arm>` had no producer). Not given, no row:
+        # the scoreboard names it missing and the validity map already reads it as failed.
+        if a in r9:
+            rows.append(_row(f"eval.s43f_r9_in_band.{a}", bool(r9[a]), True, "==",
+                             f"[m] R9 at construction for arm {a}, as the --r9 file states it (mass and "
+                             f"argmax rate inside [S9.thresholds]'s band at the arm's own V_out).",
+                             bool(r9[a])))
 
     # ── the stop clause at epoch 16 (a review trigger) ──────────────────────────────────────────
     ptr = detail.get("ptr16") or {}
@@ -330,6 +338,13 @@ def s43f_measurements(detail: Mapping[str, Any], gate: Mapping[str, Any]) -> lis
                                  f"[m] {gate['decision_resamples']} resamples of the complement's targets "
                                  f"(seed {gate['decision_seed']}), percentile interval of the two-seed mean "
                                  f"gain {r['two_seed_mean_gain']:.6f}; qualifies = {r['qualifies']}."))
+            # Per-arm qualification, emitted on its own ([S43h] asks one question per arm; [S43f]
+            # folds them into one D7 pick below, which is unchanged).
+            rows.append(_row(f"eval.s43f_qualifies.{a}", bool(r["qualifies"]), True, "decision",
+                             f"[m] the signed rule for arm {a} against none: gain > 0 at every seed AND "
+                             f"the {gate['decision_ci']} bootstrap interval of the two-seed mean excludes "
+                             f"0 — {r.get('reason') or 'computed'}; qualifies = {r['qualifies']}.",
+                             True))
     unread = sorted(k for k, v in valid.items() if not v)
     if dec is not None or unread:
         d7 = NONE_ARM if (unread or dec is None) else dec["d7"]

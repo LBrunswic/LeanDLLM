@@ -215,7 +215,6 @@ def test_every_eval_key_the_block_requires_and_this_module_owns_is_emitted():
     jobs += [_job(a, s, {}, n=64, epoch=e) for a in ARMS for s in SEEDS for e in (16, 50)]
     got = set(_rows(_detail(jobs)))
     not_here = {k for k in req if k.startswith("train.")
-                or k.startswith("eval.s43f_r9_in_band.")           # the launch's R9 at construction
                 or k.startswith("eval.s43f_deps_removed_ratio.")}  # needs a v5e deps_removed ablation
     assert set(req) - not_here <= got, sorted(set(req) - not_here - got)
 
@@ -270,3 +269,19 @@ def test_v5e_score_reads_a_campaign_directory_end_to_end(tmp_path):
     assert rows["eval.s43f_d7"]["measured"] == "none"
     per = (tmp_path / "o" / "per_target.jsonl").read_text().splitlines()
     assert len(per) == len(NAMES)
+
+
+def test_the_r9_input_is_emitted_as_rows_and_each_arm_s_qualification_is_its_own_row():
+    """Post-mortem 2026-10-12 §2.4 and [S43h]: `--r9` used to be consumed as validity only, so its
+    required rows had no producer; and [S43h]'s three questions need one qualification row per arm,
+    not only [S43f]'s folded D7 pick (which is unchanged)."""
+    rows = _rows(_detail(_campaign(n=129)))
+    for a in ARMS:
+        assert rows[f"eval.s43f_r9_in_band.{a}"]["measured"] is True
+    for a in ARMS:
+        if a != "none":
+            assert isinstance(rows[f"eval.s43f_qualifies.{a}"]["measured"], bool)
+    det = _detail(_campaign(n=129))
+    det["r9"] = {}
+    assert not any(k.startswith("eval.s43f_r9_in_band.") for k in _rows(det)), \
+        "no --r9 file, no row: the scoreboard must name it missing"
