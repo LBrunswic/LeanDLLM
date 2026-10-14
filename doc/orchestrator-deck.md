@@ -54,6 +54,9 @@ itself. **Outlined** = proposed — needs an OK before it launches. **Grey** = u
 - **[S43h] epoch-16 stop clause, arm 2: both seeds pass** (0.5 bar, all four checks OK). `init_shown` s2
   **0.6783** (19:38Z), s1 **0.6994** (19:44Z), read on node1 during the flat pre-flights. All four arm-1/2
   runs are now read; no ALERT was written. The readings went to the post-mortem session, which routes the stanza to you.
+- **LeanPTX has a CPU compile allocation on ws-rtx5080-third** (your instruction, 2026-10-14). A shared user
+  slice `leanptx.slice` caps all its workers at 40 GB (no swap) and 12 of 24 cores, at nice 10 with half CPU/IO
+  weight. Workers run via `~/leanptx/bin/leanptx-run`. The SCMD trainers on that box keep the rest. Terms sent to the LeanPTX lead.
 - **The LeanPTX benchmark is placed on node1** (`/data/scmd/pm/orch-flashbench-node1.sh`). It writes only
   under `~/flash-bench`; the summary lands in `/data/scmd/pm/flash-bench-node1.summary.txt`. hyperlolipop is
   unreachable, so it runs on the CUDA 12.8 `ptxas` fallback and its header says so.

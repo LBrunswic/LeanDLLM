@@ -133,6 +133,7 @@ document.querySelectorAll('.gantt [data-tip]').forEach(g=>{
 <h2>3 · What changed since the 15:30Z pass</h2>
 <ul>
 <li><p><strong>[S43h] epoch-16 stop clause, arm 2: both seeds pass</strong> (0.5 bar, all four checks OK). <code>init_shown</code> s2 <strong>0.6783</strong> (19:38Z), s1 <strong>0.6994</strong> (19:44Z), read on node1 during the flat pre-flights. All four arm-1/2 runs are now read; no ALERT was written. The readings went to the post-mortem session, which routes the stanza to you.</p></li>
+<li><p><strong>LeanPTX has a CPU compile allocation on ws-rtx5080-third</strong> (your instruction, 2026-10-14). A shared user slice <code>leanptx.slice</code> caps all its workers at 40 GB (no swap) and 12 of 24 cores, at nice 10 with half CPU/IO weight. Workers run via <code>~/leanptx/bin/leanptx-run</code>. The SCMD trainers on that box keep the rest. Terms sent to the LeanPTX lead.</p></li>
 <li><p><strong>The LeanPTX benchmark is placed on node1</strong> (<code>/data/scmd/pm/orch-flashbench-node1.sh</code>). It writes only under <code>~/flash-bench</code>; the summary lands in <code>/data/scmd/pm/flash-bench-node1.summary.txt</code>. hyperlolipop is unreachable, so it runs on the CUDA 12.8 <code>ptxas</code> fallback and its header says so.</p></li>
 <li><p><strong>20:45Z, on your "Merge and clean worktrees, then schedule X-067":</strong></p>
 <ul>
