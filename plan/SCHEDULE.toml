@@ -18,10 +18,10 @@
 # Times are UTC ISO-8601. `basis` is mandatory: measured / sibling / design estimate / derived.
 
 [meta]
-generated_at = "2026-10-13T21:00:00Z"
+generated_at = "2026-10-14T09:50:00Z"
 horizon_start = "2026-10-13T06:00:00Z"
 horizon_end   = "2026-10-20T06:00:00Z"
-now           = "2026-10-13T21:00:00Z"
+now           = "2026-10-14T09:50:00Z"
 
 [[campaign]]
 key = "l1seq160"
@@ -40,7 +40,7 @@ question = "The code-tree session's workload (doc/tree-train/workload-2026-10-12
 [[lane]]
 id = "node1:0"
 label = "node1 · RTX 4090"
-note = "X-067 r2 since 20:45Z (smoke, then the pilot); init_shown e16 reads share the card when they fire (>= 6 GB free)"
+note = "X-067 s1 since 20:55Z Tue, epoch 25 at 09:46Z Wed (torch peak 10.09 GB)"
 [[lane]]
 id = "ws-rtx4090:0"
 label = "ws-rtx4090 · RTX 4090"
@@ -162,13 +162,13 @@ basis = "measured: /data/scmd/pm/orch-s43h-e16-ptr.log"
 [[block]]
 lane = "node1:0"
 campaign = "s43h"
-job = "[S43h] e16 reads, init_shown"
+job = "[S43h] e16 reads, init_shown (done)"
 exp = "X-079 / [S43h] stop clause"
 what = "orch-s43h-e16-ptr.v3.sh (armed 19:03Z): init_shown s1/s2 moved back to node1, its idle GPU, off X-066's card; cross-host check identical to full precision"
-state = "committed"
-start = "2026-10-13T19:30:00Z"
-end   = "2026-10-13T20:30:00Z"
-basis = "derived from init_shown's epoch rate (~0.6 h/epoch from ~09:50Z)"
+state = "running"
+start = "2026-10-13T19:37:00Z"
+end   = "2026-10-13T19:44:27Z"
+basis = "measured: /data/scmd/pm/orch-s43h-e16-ptr.log"
 [[block]]
 lane = "node1:0"
 campaign = "treetrain"
@@ -252,11 +252,22 @@ lane = "node1:0"
 start = "2026-10-13T17:55:00Z"
 end   = "2026-10-13T19:20:00Z"
 why = "X-067's fix is in; A1 approved 18:49Z, its launch waited on the maintainer"
+[[block]]
+lane = "node1:0"
+campaign = "treetrain"
+job = "LeanPTX flash-vs-SDPA benchmark (one-shot, outside SCMD)"
+exp = "LeanPTX (not an SCMD experiment)"
+what = "maintainer: 'wait for node1'; /data/scmd/pm/orch-flashbench-node1.sh runs ~/flash-bench/run_node1.sh once X-067 is cut and the card is empty; abandons at 19:30Z; writes only under ~/flash-bench"
+state = "committed"
+start = "2026-10-15T14:30:00Z"
+end   = "2026-10-15T15:30:00Z"
+basis = "the requesting session's estimate: 30-60 min"
+
 [[gap]]
 lane = "node1:0"
-start = "2026-10-15T14:30:00Z"
+start = "2026-10-15T15:30:00Z"
 end   = "2026-10-15T21:00:00Z"
-why = "between tree-train's deadline and the s1 draws (init_shown s1 ends ~21:00Z)"
+why = "between the LeanPTX benchmark and the [S43h] s1 draws (init_shown s1 ends ~21:00Z)"
 [[block]]
 lane = "ws-rtx5080-top:0"
 campaign = "s43h"

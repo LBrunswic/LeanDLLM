@@ -1,10 +1,10 @@
-# SCMD fleet — the week ahead · 2026-10-13 (21:00Z)
+# SCMD fleet — the week ahead · 2026-10-14 (09:50Z)
 
 > *Analysis deck. Nothing here moves a `config/gates.toml` threshold, edits an `[m]` figure, or
 > emits a report. Every figure names the artifact it was reduced from.*
 
 Four sections, always in this order: **the week ahead** · **decisions that fill the gaps** · **what
-changed** · **what is not claimed**. Re-planned 2026-10-13 21:00Z on node1 by a new orchestrator session (the role was taken with `--force` at 18:43Z: the previous holder's process was gone and its session offline). Earlier passes are in git
+changed** · **what is not claimed**. Re-planned 2026-10-14 09:50Z on node1 by a new orchestrator session (the role was taken with `--force` at 18:43Z: the previous holder's process was gone and its session offline). Earlier passes are in git
 history (`doc/orchestrator-deck.md` on `main`); the 12 Oct deck is `scmd-orchestrator-2026-10-12.html`.
 
 ---
@@ -23,7 +23,10 @@ itself. **Outlined** = proposed — needs an OK before it launches. **Grey** = u
   - **X-066 (tree-train's flat control)** runs on ws-rtx4090 since 15:05Z.
 - **X-067 (tree pilot) runs on node1 since 20:45Z** on your "Schedule X-067": a 400-step smoke, then the
   pilot, cut at Thu 14:30Z (~42 h of ~48 h [d]) and resumed after the draws.
-- **The `init_shown` epoch-16 reads** share node1's card when their checkpoints land (reader v3, pid 2825370, needs >= 6 GB free; X-067 uses ~10 GB).
+- **X-067 is at epoch 25/100** (09:46Z Wed), with torch's own peak flat at 10.09 GB. The 21.8 GB that
+  `nvidia-smi` shows is the caching allocator. At the Thu 14:30Z cut it will be around epoch 80 [d].
+- **node1, Thu 14:30Z → ~21:00Z:** a one-shot LeanPTX flash-vs-SDPA benchmark (~30–60 min, outside SCMD;
+  your "wait for node1"), then the [S43h] s1 draws. It abandons itself if the card isn't free by 19:30Z.
 - **[S43h] arm 3 (`none_deep`) starts by itself** on third GPU1 (~Thu 14:00Z) and top GPU0
   (~Thu 21:00Z); both one-shot launchers are alive. Ends ~Sun–Mon (design estimate 3.9–4.2 d).
 - **Epoch-100 draws for arms 1–2** follow tree-train's Thu 14:30Z deadline: s2 on ws-rtx4090, s1 on node1.
@@ -47,6 +50,13 @@ itself. **Outlined** = proposed — needs an OK before it launches. **Grey** = u
 ---
 
 ## 3 · What changed since the 15:30Z pass
+
+- **[S43h] epoch-16 stop clause, arm 2: both seeds pass** (0.5 bar, all four checks OK). `init_shown` s2
+  **0.6783** (19:38Z), s1 **0.6994** (19:44Z), read on node1 during the flat pre-flights. All four arm-1/2
+  runs are now read; no ALERT was written. The readings went to the post-mortem session, which routes the stanza to you.
+- **The LeanPTX benchmark is placed on node1** (`/data/scmd/pm/orch-flashbench-node1.sh`). It writes only
+  under `~/flash-bench`; the summary lands in `/data/scmd/pm/flash-bench-node1.summary.txt`. hyperlolipop is
+  unreachable, so it runs on the CUDA 12.8 `ptxas` fallback and its header says so.
 
 - **20:45Z, on your "Merge and clean worktrees, then schedule X-067":**
   - **X-067 launched** on node1 from `~/LeanDLLM-treerun` @ `bc173f3` (r2 queue).
@@ -93,8 +103,8 @@ itself. **Outlined** = proposed — needs an OK before it launches. **Grey** = u
 
 ## 4 · What is not claimed
 
-- **No result is read by this role** beyond arm 1's epoch-16 stop-clause readings (0.6938 / 0.6891,
-  in the 15:30Z deck), which the stanza routes to you.
+- **No result is read by this role** beyond the four epoch-16 stop-clause readings (0.6938 / 0.6891 /
+  0.6783 / 0.6994), which the stanza routes to you.
 - **A1's smoke figures (10.01 GB, 689 ms/step) are the code-tree session's**, quoted from `a0cda85`;
   this role did not re-run the smoke. `l1seq160_1000` is quoted only through the post-mortem.
 - **Arm 3's per-run time (3.9–4.2 d) is the design's derivation** from the 4090 probe and [S43f]'s
