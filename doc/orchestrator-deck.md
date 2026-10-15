@@ -73,7 +73,7 @@ itself. **Outlined** = proposed — needs an OK before it launches. **Grey** = u
 - **LeanPTX's 4090 evaluation is booked** on node1, Thu ~15:30Z → hard stop 19:00Z, behind its flash-vs-SDPA bench
   (your request; the LeanPTX lead's shape: ~3 h, chunkable, <4 GB, exclusive for timing). node1 has no
   flash-attn 2, so its FA2 baseline comes from the laptop or its own env under `~/leanptx`; nothing touches the
-  SCMD envs. It waits for its launcher, due Thu 12:00Z. [S43h]'s s1 draws start after it (~19:00Z, not 18:45Z).
+  SCMD envs. On your "proceed" its gate is armed (`orch-leanptx-eval-node1.sh`): it runs only a deployed entry script whose sha256 matches the one I record after reading it, after a passing dry run. The interpreter is the `scmd` env read-only, not node1's base python, whose torch is the orphaned user-site tree. [S43h]'s s1 draws start after it (~19:00Z, not 18:45Z).
 - **No host rebooted** (uptimes: node1 since 3 Oct, third 23 Sep, ws-rtx4090 26 Aug, top 10 Aug).
 
 ---
