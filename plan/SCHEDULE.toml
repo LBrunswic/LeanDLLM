@@ -18,10 +18,10 @@
 # Times are UTC ISO-8601. `basis` is mandatory: measured / sibling / design estimate / derived.
 
 [meta]
-generated_at = "2026-10-15T00:20:00Z"
+generated_at = "2026-10-15T07:00:00Z"
 horizon_start = "2026-10-15T00:00:00Z"
 horizon_end   = "2026-10-22T00:00:00Z"
-now           = "2026-10-15T00:20:00Z"
+now           = "2026-10-15T07:00:00Z"
 
 [[campaign]]
 key = "s43h"
@@ -88,13 +88,24 @@ basis = "requesting session's estimate 30-60 min"
 
 [[block]]
 lane = "node1:0"
+campaign = "treetrain"
+job = "LeanPTX 4090 evaluation (outside SCMD): timing, correctness, sweeps"
+exp = "LeanPTX"
+what = "maintainer's request; ~3 h chunkable, <4 GB, exclusive; runs from ~/leanptx, honours a hard stop at 19:00Z (~/leanptx/eval.STOP); launcher due from the LeanPTX flash specialist by Thu 12:00Z, then gated behind the flash bench"
+state = "proposed"
+start = "2026-10-15T15:30:00Z"
+end   = "2026-10-15T19:00:00Z"
+basis = "LeanPTX lead's estimate: ~1 h timing + 15 min correctness + ~1.5 h sweeps"
+
+[[block]]
+lane = "node1:0"
 campaign = "s43h"
 job = "[S43h] s1 e100 headline: lean_core_shown, init_shown"
 exp = "X-079 / [S43h]"
 what = "orch-s43h-e100-draws.v2.sh 1: each arm as its final checkpoint lands; n=160 batch 32; ce412a8, torch 2.11"
 state = "committed"
-start = "2026-10-15T18:45:00Z"
-end   = "2026-10-16T08:45:00Z"
+start = "2026-10-15T19:00:00Z"
+end   = "2026-10-16T09:00:00Z"
 basis = "derived: lean_core_shown s1 ready ~18:45Z, init_shown s1 ~22:00Z (measured: median step_ms over the last 3,000 steps, 2026-10-15 00:00Z); ~7 h per arm ([S43f] sibling 6.7-7.2 h)"
 
 [[block]]

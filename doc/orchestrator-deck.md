@@ -70,6 +70,10 @@ itself. **Outlined** = proposed — needs an OK before it launches. **Grey** = u
 - **[S43h] arm 2's epoch-16 reads passed** (13 Oct; in the 14 Oct deck). All four arm-1/2 runs are read.
 - **CPU:** LeanPTX compiles on third in a 40 GB / 12-core slice. On your go-ahead, its full build peaked at
   35.1 GB. third's two trainers moved +2% (GPU1) and +8% (GPU0, the clock-capped card, so not attributable).
+- **LeanPTX's 4090 evaluation is booked** on node1, Thu ~15:30Z → hard stop 19:00Z, behind its flash-vs-SDPA bench
+  (your request; the LeanPTX lead's shape: ~3 h, chunkable, <4 GB, exclusive for timing). node1 has no
+  flash-attn 2, so its FA2 baseline comes from the laptop or its own env under `~/leanptx`; nothing touches the
+  SCMD envs. It waits for its launcher, due Thu 12:00Z. [S43h]'s s1 draws start after it (~19:00Z, not 18:45Z).
 - **No host rebooted** (uptimes: node1 since 3 Oct, third 23 Sep, ws-rtx4090 26 Aug, top 10 Aug).
 
 ---
