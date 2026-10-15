@@ -77,7 +77,9 @@ itself. **Outlined** = proposed — needs an OK before it launches. **Grey** = u
 ## 4 · What is not claimed
 
 - **No result is read by this role** beyond the four epoch-16 stop-clause readings, which the stanza
-  routes to you. No [S43h] score exists yet; when it lands, its rc and path go to the owner, who reads it.
+  routes to you. No [S43h] score exists yet; when it lands, its rc and path go to the owner, who reads it. **Expected: `score-headline` exits rc=1** until arm 3 is drawn (~Mon/Tue). The campaign-wide
+  `eval.s43h_runs_complete` row fails while `none_deep` has no draws; arms 1–2 are still read on their own
+  validity. That is not a fault. Arm 3's score goes into a new out dir the owner will name.
 - **Every end time after Thu is derived**: trainer ETAs from the last 3,000 steps' median step time,
   draws from [S43f]'s sibling durations (6.7–7.2 h per arm at n = 160), arm 3 and the X-075 rungs from
   design estimates.
