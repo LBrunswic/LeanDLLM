@@ -70,7 +70,7 @@ itself. **Outlined** = proposed — needs an OK before it launches. **Grey** = u
 - **[S43h] arm 2's epoch-16 reads passed** (13 Oct; in the 14 Oct deck). All four arm-1/2 runs are read.
 - **CPU:** LeanPTX compiles on third in a 40 GB / 12-core slice. On your go-ahead, its full build peaked at
   35.1 GB. third's two trainers moved +2% (GPU1) and +8% (GPU0, the clock-capped card, so not attributable).
-- **LeanPTX's 4090 evaluation is booked** on node1, Thu ~15:30Z → hard stop 19:00Z, behind its flash-vs-SDPA bench
+- **LeanPTX's 4090 evaluation is booked** on node1, Thu ~14:30Z → hard stop 19:00Z. The separate flash-vs-SDPA bench was retired 07:52Z on your "fold", and its fp32 cases run first in this evaluation's timing phase
   (your request; the LeanPTX lead's shape: ~3 h, chunkable, <4 GB, exclusive for timing). node1 has no
   flash-attn 2, so its FA2 baseline comes from the laptop or its own env under `~/leanptx`; nothing touches the
   SCMD envs. On your "proceed" its gate is armed (`orch-leanptx-eval-node1.sh`): it runs only a deployed entry script whose sha256 matches the one I record after reading it, after a passing dry run. The interpreter is the `scmd` env read-only, not node1's base python, whose torch is the orphaned user-site tree. [S43h]'s s1 draws start after it (~19:00Z, not 18:45Z).
