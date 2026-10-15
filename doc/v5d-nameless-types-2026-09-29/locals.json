@@ -1,0 +1,160 @@
+{
+ "_doc": "M4 of doc/v5d-nameless-types. NOT A GATED MEASUREMENT. Locals are identifiers the .ilean view does not resolve to a constant, first segment only, capitalised heads excluded \u2014 an UPPER bound on binder names, a lower bound is Lean's.",
+ "provenance": {
+  "argv": [
+   "--out",
+   "doc/v5d-nameless-types-2026-09-29",
+   "locals",
+   "--limit",
+   "60000"
+  ],
+  "code_rev": "06d87973bf4b84351189434572af24c50f91dacd",
+  "tool_sha": "82e48881b6d50066",
+  "host": "node1",
+  "seed": 0,
+  "elapsed_s": 80.2,
+  "corpus_id": "d8edcd7502f2560e53864e5f8ea995408613d3b739ee253490532574cb0e2386",
+  "inputs": {
+   "records": "62dc3c34ca27b6d6:8742133617",
+   "deps": "b3dab4e9f957b9a1:566544536",
+   "names": "368d6821d8bc3e66:80545542",
+   "atlas": "7fc0e3406900449c:3031265280"
+  },
+  "lexer_ref": "tok/v5c-small-vocab:tools/measure/syntax_budget.py",
+  "premise_ref": "0fc3df9:scmd/data/premise.py"
+ },
+ "rows": 60000,
+ "stmt_locals": {
+  "p50": 3.0,
+  "p90": 9.0,
+  "p99": 36.0,
+  "pmax": 163.0,
+  "mean": 4.98975,
+  "n": 60000
+ },
+ "proof_locals": {
+  "p50": 2.0,
+  "p90": 15.0,
+  "p99": 62.0,
+  "pmax": 340.0,
+  "mean": 6.2774,
+  "n": 60000
+ },
+ "row_locals": {
+  "p50": 5.0,
+  "p90": 18.0,
+  "p99": 72.0,
+  "pmax": 404.0,
+  "mean": 8.735866666666666,
+  "n": 60000
+ },
+ "construct_frac": {
+  "assumption_quote": 0.0038166666666666666,
+  "case_tag": 0.0005,
+  "intro_names": 0.32345,
+  "named_arg": 0.08168333333333333,
+  "rcases_pattern": 0.1882,
+  "rename_i": 0.00015,
+  "with_alternatives": 0.03745
+ },
+ "construct_frac_by_library": {
+  "flt_definitions": {
+   "named_arg": 0.06286127167630058,
+   "case_tag": 0.0,
+   "rcases_pattern": 0.12138728323699421,
+   "with_alternatives": 0.04407514450867052,
+   "assumption_quote": 0.0050578034682080926,
+   "rename_i": 0.0,
+   "intro_names": 0.2658959537572254,
+   "n": 1384
+  },
+  "flt_p2m": {
+   "named_arg": 0.10744389154057073,
+   "case_tag": 0.00030466131816796996,
+   "rcases_pattern": 0.2509139839545039,
+   "with_alternatives": 0.04709556210013202,
+   "assumption_quote": 0.003122778511221692,
+   "rename_i": 0.00017771910226464912,
+   "intro_names": 0.39192139737991266,
+   "n": 39388
+  },
+  "flt_theorems": {
+   "named_arg": 0.0,
+   "case_tag": 0.0,
+   "rcases_pattern": 0.0,
+   "with_alternatives": 0.0,
+   "assumption_quote": 0.0,
+   "rename_i": 0.0,
+   "intro_names": 0.0,
+   "n": 2445
+  },
+  "mathlib": {
+   "named_arg": 0.03467794792349401,
+   "case_tag": 0.0010725138533039386,
+   "rcases_pattern": 0.07394387177501043,
+   "with_alternatives": 0.019722338080200203,
+   "assumption_quote": 0.005898826193171662,
+   "rename_i": 0.00011916820592265983,
+   "intro_names": 0.21462193886671035,
+   "n": 16783
+  }
+ },
+ "universe_params": {
+  "p50": 1.0,
+  "p90": 2.0,
+  "p99": 5.0,
+  "pmax": 18.0,
+  "mean": 0.9409,
+  "n": 60000
+ },
+ "universe_names_top": [
+  [
+   "u_1",
+   20532
+  ],
+  [
+   "u_2",
+   10822
+  ],
+  [
+   "u",
+   8209
+  ],
+  [
+   "u_3",
+   4875
+  ],
+  [
+   "v",
+   2703
+  ],
+  [
+   "u_4",
+   2308
+  ],
+  [
+   "u_5",
+   1268
+  ],
+  [
+   "w",
+   769
+  ],
+  [
+   "u_6",
+   573
+  ],
+  [
+   "u\u2081",
+   513
+  ],
+  [
+   "v_1",
+   478
+  ],
+  [
+   "v\u2081",
+   444
+  ]
+ ]
+}
