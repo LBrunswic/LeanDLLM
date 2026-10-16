@@ -59,7 +59,10 @@ tiers_allowed = ["micro", "pilot40m", "pilot40m-v3", "pilot40m-screen",
                  "pilot40m-v5e-leancore",
                  # [S43h] arms 1-2 (maintainer 2026-10-13: "Arm 1 and 2 can already start"; orchestrator
                  # placement): this card trains init-shown seed 2; draws stay on node1/ws-rtx4090
-                 "pilot40m-v5e-init-shown"]
+                 "pilot40m-v5e-init-shown",
+                 # 2026-10-16, orchestrator 79eac270: ws-rtx5080-third crashed four times on 2026-10-16 (13:31Z, 13:57Z,
+                 # ~18:07Z idle, plus the 18:00Z reboot), so its [S43h] run resumes on this card ([S43h] is the priority)
+                 "pilot40m-v5e-leancore-shown"]
 lock_path = "/home/ladmin/scmd/locks/gpu1.lock"
 intruder_poll_s = 60
 

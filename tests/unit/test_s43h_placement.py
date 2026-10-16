@@ -15,7 +15,9 @@ HOSTS = ROOT / "config" / "hosts"
 QUEUES = ROOT / "plan" / "queue"
 
 PLACED = {
-    "pilot40m-v5e-leancore-shown": {"ws-rtx5080-third", "ws-rtx5080-third-gpu1"},
+    # 2026-10-16 (orchestrator 79eac270): third crashed four times that day, so seed 1's last two epochs resume on
+    # top GPU1; third keeps its admission for the record of where seeds 1-2 trained.
+    "pilot40m-v5e-leancore-shown": {"ws-rtx5080-third", "ws-rtx5080-third-gpu1", "ws-rtx5080-top-gpu1"},
     "pilot40m-v5e-init-shown": {"ws-rtx5080-top", "ws-rtx5080-top-gpu1"},
 }
 
