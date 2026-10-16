@@ -279,8 +279,8 @@ nav.toc{columns:3;font-size:13px;margin:8px 0 0} nav.toc a{color:#9ecbff;text-de
 <td>[S43h] / X-079</td>
 <td>show the core / deepen the view</td>
 <td>named core, view</td>
-<td>arms 1–2 <strong>running</strong> (4 runs)</td>
-<td>arm 3 amendment</td>
+<td>arms 1–2 <strong>finishing</strong> (3 runs resumed after a power loss; lcs s2 done) · arm 3 <strong>running</strong> s1</td>
+<td>headline + interim draws</td>
 </tr>
 <tr>
 <td>X-040…X-047</td>
@@ -542,7 +542,7 @@ nav.toc{columns:3;font-size:13px;margin:8px 0 0} nav.toc a{color:#9ecbff;text-de
 <p class="part"><span class="k">Pre-registered metric</span><span>Per arm: pass@32 gain over <code>none</code> greater than 0 at both seeds, with a 95% target-bootstrap CI of the two-seed mean excluding 0. Headline on [S43f]'s ConfidenceSampler; the sequential sampler is report-only. Launch code must carry <code>bd0f6dd</code> (CF-18).</span></p>
 <p class="part result"><span class="k">Result</span><span>None. Not run.</span></p>
 <p class="part"><span class="k">What it adds</span><span>The direct test of the post-mortem's mechanism: named but never shown.</span></p>
-<p class="part status"><span class="k">Status</span><span>Registered as <strong>X-079</strong>. <strong>Arms 1–2 SIGNED</strong> (<code>ae7ffc8</code>) and RUNNING: <code>lean_core_shown</code> on third since 2026-10-13 03:05Z, <code>init_shown</code> on top since 09:47Z / ~10:05Z. The epoch-16 stop-clause reads are armed on node1. Arm 3 (<code>none_deep</code>) signed 12:35Z and placed on the 5080s after arms 1–2. Epoch-16 stop clause, arm 1: s2 0.6891, s1 0.6938 (bar 0.5), so it does not fire.</span></p>
+<p class="part status"><span class="k">Status</span><span>Registered as <strong>X-079</strong>. <strong>Arms 1–2 SIGNED</strong> (<code>ae7ffc8</code>) and RUNNING: <code>lean_core_shown</code> on third since 2026-10-13 03:05Z, <code>init_shown</code> on top since 09:47Z / ~10:05Z. The epoch-16 stop-clause reads are armed on node1. Arm 3 (<code>none_deep</code>) signed 12:35Z and placed on the 5080s after arms 1–2. Epoch-16 stop clause, arm 1: s2 0.6891, s1 0.6938 (bar 0.5), so it does not fire. <strong>2026-10-16:</strong> a site power loss (Thu 15:55Z) killed every run on the three workstations. <code>lean_core_shown</code> s2 had already completed. The other three arm-1/2 runs resumed at e96/e88/e91 and end today; arm 3 <code>none_deep</code> s1 resumed at e2 (third GPU1, ETA Tue 20 Oct [m-rate]), and s2 starts on top GPU0 tonight. Headline and interim draws re-armed on <code>draw_hosts</code> (node1 s1, ws-rtx4090 s2) — the seed-2 partial draw is quarantined, not used. No result read yet.</span></p>
 <hr />
 </section>
 <section id="designed-not-run--and-proposals" class="level2">

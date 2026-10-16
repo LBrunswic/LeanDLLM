@@ -69,7 +69,7 @@ as the binding constraint and which **no experiment on this list touches**.
 | [S43f] / X-063 | the first v5e pilot | named core | **measured** — D7 = none | — |
 | X-064 | tree-structured proofs | sampler / representation | M0–M5 **measured**; `l1seq160` **running** | tree vs sampler is yours |
 | X-062 | v5e foundation arm | named core | **superseded** by [S43h] | — |
-| [S43h] / X-079 | show the core / deepen the view | named core, view | arms 1–2 **running** (4 runs) | arm 3 amendment |
+| [S43h] / X-079 | show the core / deepen the view | named core, view | arms 1–2 **finishing** (3 runs resumed after a power loss; lcs s2 done) · arm 3 **running** s1 | headline + interim draws |
 | X-040…X-047 | proposals and infrastructure | — | proposed / superseded | see the last slide |
 
 ---
@@ -472,7 +472,7 @@ slots, order and K (pinned on 1,000 targets).
 the sequential sampler is report-only. Launch code must carry `bd0f6dd` (CF-18).
 **Result.** None. Not run.
 **What it adds.** The direct test of the post-mortem's mechanism: named but never shown.
-**Status.** Registered as **X-079**. **Arms 1–2 SIGNED** (`ae7ffc8`) and RUNNING: `lean_core_shown` on third since 2026-10-13 03:05Z, `init_shown` on top since 09:47Z / ~10:05Z. The epoch-16 stop-clause reads are armed on node1. Arm 3 (`none_deep`) signed 12:35Z and placed on the 5080s after arms 1–2. Epoch-16 stop clause, arm 1: s2 0.6891, s1 0.6938 (bar 0.5), so it does not fire.
+**Status.** Registered as **X-079**. **Arms 1–2 SIGNED** (`ae7ffc8`) and RUNNING: `lean_core_shown` on third since 2026-10-13 03:05Z, `init_shown` on top since 09:47Z / ~10:05Z. The epoch-16 stop-clause reads are armed on node1. Arm 3 (`none_deep`) signed 12:35Z and placed on the 5080s after arms 1–2. Epoch-16 stop clause, arm 1: s2 0.6891, s1 0.6938 (bar 0.5), so it does not fire. **2026-10-16:** a site power loss (Thu 15:55Z) killed every run on the three workstations. `lean_core_shown` s2 had already completed. The other three arm-1/2 runs resumed at e96/e88/e91 and end today; arm 3 `none_deep` s1 resumed at e2 (third GPU1, ETA Tue 20 Oct [m-rate]), and s2 starts on top GPU0 tonight. Headline and interim draws re-armed on `draw_hosts` (node1 s1, ws-rtx4090 s2) — the seed-2 partial draw is quarantined, not used. No result read yet.
 
 ---
 
