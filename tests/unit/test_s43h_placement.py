@@ -18,7 +18,8 @@ PLACED = {
     "pilot40m-v5e-leancore-shown": {"ws-rtx5080-third", "ws-rtx5080-third-gpu1"},
     "pilot40m-v5e-init-shown": {"ws-rtx5080-top", "ws-rtx5080-top-gpu1"},
     # arm 3 (amended), layout A: one card each, after an arm-1/2 run on that card ends
-    "pilot40m-v5e-nonedeep": {"ws-rtx5080-third-gpu1", "ws-rtx5080-top"},
+    # 2026-10-16 (orchestrator 79eac270): third crashed four times that day, so arm 3's seed 1 resumes on top GPU1.
+    "pilot40m-v5e-nonedeep": {"ws-rtx5080-third-gpu1", "ws-rtx5080-top", "ws-rtx5080-top-gpu1"},
 }
 
 
