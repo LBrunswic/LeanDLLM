@@ -44,7 +44,10 @@ tiers_allowed = ["micro", "pilot40m", "pilot40m-v3", "pilot40m-screen",
                  # [S43f], re-signed 2026-10-07 (BD-033): this card runs its placed arm only
                  "pilot40m-v5e-top100",
                  # 2026-10-13, X-075 (the maintainer: the ladder trains on the 5080s, draws on a 4090):
-                 "pilot40m-v5e-e4d7"]
+                 "pilot40m-v5e-e4d7",
+                 # 2026-10-16, orchestrator 79eac270 on the maintainer's "schedule as needed" (the workload
+                 # of doc/tree-train/workload-2026-10-12.md unchanged): X-075's 3+4 rung, seed 1
+                 "pilot40m-v5e-e3d4"]
 lock_path = "/home/jiaming/scmd/locks/gpu0.lock"
 intruder_poll_s = 60
 

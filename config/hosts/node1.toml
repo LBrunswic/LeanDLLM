@@ -92,7 +92,10 @@ tiers_allowed = ["tiny", "pilot40m", "pilot40m-v3", "ar40m", "main150m", "stretc
                  # (plan/queue/2026-10-13-node1-flat-preflights.toml) of X-075's three rungs — 6+5
                  # reopened — and X-074's natural-AR arm. Admitted for the 400-step pre-flights;
                  # where their 100-epoch runs go is a placement the orchestrator makes later.
-                 "pilot40m-v5e-e4d7", "pilot40m-v5e-e3d4", "pilot40m-v5e-e6d5", "ar40m-v5e"]
+                 "pilot40m-v5e-e4d7", "pilot40m-v5e-e3d4", "pilot40m-v5e-e6d5", "ar40m-v5e",
+                 # 2026-10-16, orchestrator 79eac270 on the maintainer's "schedule as needed" (the workload
+                 # of doc/tree-train/workload-2026-10-12.md unchanged): X-068, the tree-AR control (K8), behind its own 400-step GPU smoke
+                 "pilot40m-tree-ar"]
 lock_path = "/data/scmd/locks/gpu0.lock"
 # `ollama` listens on 127.0.0.1:11434 and is a LAZY GPU consumer — it allocates several GB the
 # instant anyone sends it a request. flock is advisory and cannot stop it, so the trainer polls

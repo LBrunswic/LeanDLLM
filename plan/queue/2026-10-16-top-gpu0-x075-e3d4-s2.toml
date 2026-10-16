@@ -1,0 +1,30 @@
+schema = 1
+name = "2026-10-16-top-gpu0-x075-e3d4-s2"
+created_at = "2026-10-16T12:40:00.000Z"
+until = "2026-10-21T18:00:00.000Z"
+host_id = "ws-rtx5080-top"
+cuda_visible_devices = "0"
+
+note = """
+2026-10-16, orchestrator 79eac270, on the maintainer's "the load of work I want done did not change. Schedule as needed".
+X-075, the 3+4 rung, seed 2, 100 epochs, trained on a 5080 under the maintainer's 2026-10-13 ruling (the ladder
+trains on the 5080s and draws on a 4090 with X-066). Placed after [S43h] arm 3 none_deep s2 on this card.
+Estimate: 633 ms/step 4090 pre-flight [m] x 1.31 ~ 829 ms/step, ~2.4 d [d]; ~3,500 min.
+The run checkout is a clean exp/tree-train descendant at the commit that adds this file. That commit changes only host
+admissions and queue files relative to 9091667/b91067d, so the training code is the code the seed-1 rungs run.
+expected_minutes (X-043, not a schema-1 field) is in the estimate above; timeout_s >= 2x. Every cut is bitwise-resumable
+and loses <= 1 epoch; `touch /home/ladmin/scmd/pm/tree-train.STOP` stops the running job (exit 75).
+"""
+
+[[job]]
+id = "x075-e3d4-s2"
+title = "X-075 3+4 rung, seed 2, 100 epochs (resumable)"
+needs_gpu = false
+timeout_s = 600000
+on_fail = "continue"
+argv = ["/home/ladmin/miniconda3/envs/scmd/bin/python", "tools/run_until.py",
+        "--deadline", "2026-10-28T00:00:00Z", "--stop-file", "/home/ladmin/scmd/pm/tree-train.STOP",
+        "--rss-log", "/home/ladmin/scmd/pm/x075-e3d4-s2.rss.json", "--",
+        "/home/ladmin/miniconda3/envs/scmd/bin/python", "-m", "scmd.train.run",
+        "--config", "configs/pilot40m-v5e-e3d4.toml", "--run-id", "x075-e3d4-s2",
+        "--set", "seed=2", "--resume"]
