@@ -18,312 +18,258 @@
 # Times are UTC ISO-8601. `basis` is mandatory: measured / sibling / design estimate / derived.
 
 [meta]
-generated_at = "2026-10-16T12:05:00Z"
+generated_at = "2026-10-16T18:45:00Z"
 horizon_start = "2026-10-16T00:00:00Z"
 horizon_end   = "2026-10-23T00:00:00Z"
-now           = "2026-10-16T12:05:00Z"
+now           = "2026-10-16T18:45:00Z"
 
 [[campaign]]
 key = "s43h"
-name = "[S43h] — the [S43f] follow-up: a shown static core (164 / 1,164 Init) and a deeper view, each against [S43f]'s reused none"
-question = "Does lean_core_shown / init_shown / none_deep beat none on verified pass@32 over the floor's complement, at both seeds?"
+name = "[S43h] — shown static core (164 / 1,164 Init) and a deeper view vs [S43f]'s reused none. PRIORITY (maintainer, 2026-10-16); read at epoch 100 + each run's min-validation-loss epoch"
+question = "Does lean_core_shown / init_shown / none_deep beat none on verified pass@32 over the floor's complement?"
 
 [[campaign]]
 key = "treetrain"
-name = "Code-tree training — path A: X-066 flat control + X-067 tree pilot; path B: X-074/X-075 ladder (trains on 5080s, draws on a 4090)"
-question = "The code-tree session's workload (doc/tree-train/workload-2026-10-12.md, exp/tree-train)"
+name = "Code-tree training — X-066 flat control, X-067 tree pilot, X-068 tree-AR; X-075 ladder (5080s)"
+question = "The code-tree session's workload (doc/tree-train/workload-2026-10-12.md)"
 
 [[lane]]
 id = "node1:0"
 label = "node1 · RTX 4090"
-note = "[S43h] s1 draws (interim first, headline as each lands) → X-067 tail + s2 (cut Sun 15:30Z) → arm-3 s1 draws"
+note = "val-loss passes + [S43h] s1 draws → X-067 tail+s2 → arm-3 s1 draws → X-068"
 [[lane]]
 id = "ws-rtx4090:0"
 label = "ws-rtx4090 · RTX 4090"
-note = "[S43h] s2 draws → X-066 tail + s2 → arm-3 s2 draws"
+note = "[S43h] s2 draws → X-066 tail+s2 → arm-3 s2 draws"
 [[lane]]
 id = "ws-rtx5080-top:0"
 label = "top · 5080 GPU0"
-note = "init_shown s1 (resumed e88) → arm 3 none_deep s2"
+note = "init_shown s1 → arm 3 none_deep s2 → X-075 3+4 s2"
 [[lane]]
 id = "ws-rtx5080-top:1"
 label = "top · 5080 GPU1"
-note = "init_shown s2 (resumed e91) → X-075 6+5 s1"
+note = "lean_core_shown s1 tail → arm 3 none_deep s1 (moved off third)"
 [[lane]]
 id = "ws-rtx5080-third:0"
 label = "third · 5080 GPU0"
-note = "lean_core_shown s1 (resumed e96) → X-075 4+7 s1"
+note = "OUT OF SERVICE — five abrupt stops on 2026-10-16"
 [[lane]]
 id = "ws-rtx5080-third:1"
 label = "third · 5080 GPU1"
-note = "arm 3 none_deep s1 (resumed e2)"
+note = "OUT OF SERVICE"
 [[lane]]
 id = "hyperlolipop:0"
 label = "hyperlolipop · laptop 4090"
-note = "the maintainer's workstation; 16 GB; nothing staged for v5e"
+note = "the maintainer's workstation; no v5e view"
 
-# ── 2026-10-16 12:05Z. The three workstations lost power together at 2026-10-15 ~15:55Z (journals end abruptly
-#    15:54:31–15:55:01Z, no shutdown sequence; booted 20:04Z) and every job on them died. node1 did not reboot; its
-#    work was waiting on checkpoints that never landed. All four trainers resumed 11:39–11:40Z from their last .done.
+# ── 2026-10-16 18:45Z. Thu 15:55Z site power loss; Fri 14:00-18:04Z and 18:23-18:31Z network outages (ws-rtx4090 and
+#    top kept running); third stopped abruptly at 13:31Z, 13:57Z, ~18:07Z and ~18:23Z and is out of service.
+#    The maintainer: [S43h] evaluations are the priority; epoch 16 (and 50) dropped; reads = epoch 100 + min val loss.
 
-# ─────────────────────────────── node1 ───────────────────────────────
-[[gap]]
-lane = "node1:0"
-start = "2026-10-16T00:00:00Z"
-end   = "2026-10-16T11:52:00Z"
-why = "dark: X-067 cut by design Thu 14:30Z, LeanPTX's evaluation ended 14:45Z (rc=1), and the s1 draws waited on 5080 checkpoints the power loss stopped"
-
+# ─────────── node1 ───────────
 [[block]]
 lane = "node1:0"
 campaign = "s43h"
-job = "[S43h] s1 interim e50 lean_core_shown"
+job = "[S43h] s1 interim e50 lean_core_shown (n=64; now retired)"
 exp = "X-079 / [S43h]"
-what = "orch-s43h-draws.v3.sh 1 — drawn while the headline checkpoints are still training; n=64 batch 32, ce412a8"
+what = "drawn 11:52-14:35Z before the maintainer dropped e16/e50; moved to s43h_v1/retired/"
 state = "running"
-start = "2026-10-16T11:52:48Z"
+start = "2026-10-16T11:52:00Z"
 end   = "2026-10-16T14:35:00Z"
-basis = "sibling: [S43f] interim n=64 = 0.4 x node1's 6.7 h headline (s43f none s1 e100 wall 24,162 s)"
-
-[[block]]
+basis = "measured (manifest)"
+[[gap]]
 lane = "node1:0"
-campaign = "s43h"
-job = "[S43h] s1 e100 headline: lean_core_shown, then init_shown"
-exp = "X-079 / [S43h]"
-what = "same launcher; each as its final checkpoint lands (lcs s1 ~14:12Z, init s1 ~18:43Z); n=160"
-state = "committed"
 start = "2026-10-16T14:35:00Z"
-end   = "2026-10-17T03:55:00Z"
-basis = "sibling: 6.7 h per arm on node1 ([S43f] none s1 e100); checkpoint times measured (median step_ms, last 3,000 steps)"
-
+end   = "2026-10-16T17:21:00Z"
+why = "idle: the s1 launcher waited on unreachable training hosts for its next checkpoint (fixed in v5: node1-held checkpoints count); 17:10-17:20Z an e16 draw ran and was stopped (e16 dropped)"
 [[block]]
 lane = "node1:0"
 campaign = "s43h"
-job = "[S43h] s1 interim: e50 init, e16 both"
-exp = "X-079 / [S43h]"
-what = "same launcher; n=64"
-state = "committed"
-start = "2026-10-17T03:55:00Z"
-end   = "2026-10-17T12:05:00Z"
-basis = "derived: 3 x 2.7 h"
-
-[[block]]
-lane = "node1:0"
-campaign = "treetrain"
-job = "X-067 s1 tail, then X-067 s2"
-exp = "X-067"
-what = "2026-10-13-node1-x067-tail-s2 from ~/LeanDLLM-tt-b91067d, started by the draw launcher; s1 resumes at e80 (step 201,840); run_until deadline Sun 15:30Z cuts s2 ~20 h in"
-state = "committed"
-start = "2026-10-17T12:05:00Z"
-end   = "2026-10-18T15:30:00Z"
-basis = "design: tail ~420 min (queue's expected_minutes); end is the queue's --deadline"
-
-[[gap]]
-lane = "node1:0"
-start = "2026-10-18T15:30:00Z"
-end   = "2026-10-20T02:10:00Z"
-why = "X-067 s2 is cut by its Sun 15:30Z deadline; a Tue-02:00Z deadline lets s2 finish (~Mon 20:00Z) — decision 1"
-
-[[block]]
-lane = "node1:0"
-campaign = "s43h"
-job = "[S43h] arm 3 none_deep s1 draws (e100, then e50/e16)"
-exp = "X-079 / [S43h] arm 3"
-what = "after none_deep s1 ends on third GPU1; draw_hosts card; launcher to write (a v3 copy: manifest-gated, detached)"
-state = "committed"
-start = "2026-10-20T02:10:00Z"
-end   = "2026-10-20T14:15:00Z"
-basis = "measured: none_deep s1 1,257 ms/step (median, last 3,000 steps) → Tue 02:09Z; draws sibling 6.7 h + 2 x 2.7 h"
-
-[[gap]]
-lane = "node1:0"
-start = "2026-10-20T14:15:00Z"
-why = "after arm 3's s1 draws: X-068's GPU smoke + run (CODE PARTIAL), or X-067 s2's resumed tail if it was cut"
-
-# ─────────────────────────────── ws-rtx4090 ───────────────────────────────
-[[gap]]
-lane = "ws-rtx4090:0"
-start = "2026-10-16T00:00:00Z"
-end   = "2026-10-16T11:52:00Z"
-why = "dark: powered off 15:55Z–20:04Z Thu (site), and the s2 draw launcher had already stopped on the dropped connection"
-
-[[block]]
-lane = "ws-rtx4090:0"
-campaign = "s43h"
-job = "[S43h] s2 e100 headline: lean_core_shown, then init_shown"
-exp = "X-079 / [S43h]"
-what = "orch-s43h-draws.v3.sh 2 (driven from node1, drawer detached on the card); lcs s2 redrawn from scratch — the 173-target partial is quarantined"
+job = "validation-loss passes: none s1, s2 (100 epochs each)"
+exp = "X-079 / [S43h] min-val-loss"
+what = "v5e_heldout_loss.py on val1000 (sha 0314b00a, disjoint from test1000)"
 state = "running"
-start = "2026-10-16T11:52:11Z"
-end   = "2026-10-17T01:35:00Z"
-basis = "sibling: 6.85 h per arm on this card ([S43f] none s2 e100 wall 24,644 s); init s2 ready ~16:46Z measured"
+start = "2026-10-16T17:21:28Z"
+end   = "2026-10-16T21:00:00Z"
+basis = "measured: 65 s per checkpoint on node1"
+[[block]]
+lane = "node1:0"
+campaign = "s43h"
+job = "[S43h] s1: e100 headlines (lcs, init), val passes (lcs, init x2 seeds), min-loss draws (none, lcs, init)"
+exp = "X-079 / [S43h]"
+what = "orch-s43h-draws.v6.sh 1 a12 + orch-s43h-valloss.sh; n=160; a min-loss group is skipped when the minimum is epoch 100"
+state = "committed"
+start = "2026-10-16T21:00:00Z"
+end   = "2026-10-18T09:00:00Z"
+basis = "derived: 2 x 6.7 h headline + 3 x 6.7 h min-loss (upper bound) + 4 x 36 min val passes; sibling draw rate"
+[[block]]
+lane = "node1:0"
+campaign = "treetrain"
+job = "X-067 s1 tail, then s2 (cut Tue 02:00Z)"
+exp = "X-067"
+what = "2026-10-16-node1-x067-tail-s2-r2 (feffe96), started by the s1 draw launcher after its [S43h] groups"
+state = "committed"
+start = "2026-10-18T09:00:00Z"
+end   = "2026-10-20T02:00:00Z"
+basis = "queue --deadline; tail ~7 h + s2 cut ~34 h in"
+[[gap]]
+lane = "node1:0"
+start = "2026-10-20T02:00:00Z"
+end   = "2026-10-20T09:30:00Z"
+why = "X-067 is cut at its deadline before arm 3 s1 lands (~Tue 09:30Z); filler: LeanPTX's timing re-run (~1 h) if its bench is fixed, or a later X-067 deadline"
+[[block]]
+lane = "node1:0"
+campaign = "s43h"
+job = "[S43h] arm 3 s1: e100 headline, val passes (s1, s2), min-loss draw"
+exp = "X-079 / [S43h] arm 3"
+what = "orch-s43h-draws.v6.sh 1 a3 + orch-s43h-valloss.sh (full 100-epoch curve from the archive)"
+state = "committed"
+start = "2026-10-20T09:30:00Z"
+end   = "2026-10-21T02:30:00Z"
+basis = "derived: none_deep s1 1,257 ms/step from ~20:00Z Fri; 6.7 h + 2 x 1.8 h + 6.7 h"
+[[block]]
+lane = "node1:0"
+campaign = "treetrain"
+job = "X-068 GPU smoke, then X-068 s1"
+exp = "X-068"
+what = "2026-10-16-node1-x068-tree-ar-s1 (feffe96), started by the arm-3 s1 draw launcher"
+state = "committed"
+start = "2026-10-21T02:30:00Z"
+end   = "2026-10-23T00:00:00Z"
+basis = "design: ~48 h at X-067's 689 ms/step"
 
+# ─────────── ws-rtx4090 ───────────
 [[block]]
 lane = "ws-rtx4090:0"
 campaign = "s43h"
-job = "[S43h] s2 interim e50, e16"
+job = "[S43h] s2 e100 headline lean_core_shown"
 exp = "X-079 / [S43h]"
-what = "same launcher; n=64; pulls all six to node1 after"
+what = "redraw (the Thu partial is quarantined); ran through the 14:00-18:04Z network outage"
+state = "running"
+start = "2026-10-16T11:52:00Z"
+end   = "2026-10-16T18:45:00Z"
+basis = "sibling: 6.85 h per arm on this card"
+[[block]]
+lane = "ws-rtx4090:0"
+campaign = "s43h"
+job = "[S43h] s2: e100 init_shown, then min-loss draws (none, lcs, init)"
+exp = "X-079 / [S43h]"
+what = "orch-s43h-draws.v6.sh 2 a12; argmins from node1's val passes"
 state = "committed"
-start = "2026-10-17T01:35:00Z"
-end   = "2026-10-17T12:25:00Z"
-basis = "sibling: 2.7 h per group on this card ([S43f] none s2 e50 wall 9,817 s)"
-
+start = "2026-10-16T18:45:00Z"
+end   = "2026-10-17T22:00:00Z"
+basis = "derived: 6.85 h + 3 x 6.85 h (upper bound)"
 [[block]]
 lane = "ws-rtx4090:0"
 campaign = "treetrain"
-job = "X-066 s1 tail, then X-066 s2"
+job = "X-066 s1 tail, then s2 (cut Mon 22:30Z)"
 exp = "X-066"
-what = "2026-10-13-ws4090-x066-tail-s2 from ~/LeanDLLM-tt-b91067d, started by the draw launcher; s1 resumes at e96; deadline Mon 22:30Z"
+what = "2026-10-13-ws4090-x066-tail-s2, started by the s2 draw launcher after its [S43h] groups"
 state = "committed"
-start = "2026-10-17T12:25:00Z"
-end   = "2026-10-19T16:00:00Z"
-basis = "design: tail ~180 min + s2 ~2,950 min (queue's expected_minutes)"
-
-[[block]]
-lane = "ws-rtx4090:0"
-campaign = "s43h"
-job = "[S43h] seqread (l1seq) jiaming chunks, both arms"
-exp = "X-079 / [S43h] report-only"
-what = "origin/v5e/s43h-seqread c3e85a2; 32 chunks x 2 arms; out $C/seqread/ (never draws/)"
-state = "proposed"
-start = "2026-10-19T16:00:00Z"
-end   = "2026-10-20T08:00:00Z"
-basis = "owner's estimate: ~7.8 h per arm on jiaming"
-
+start = "2026-10-17T22:00:00Z"
+end   = "2026-10-19T22:30:00Z"
+basis = "queue --deadline"
 [[gap]]
 lane = "ws-rtx4090:0"
-start = "2026-10-20T08:00:00Z"
+start = "2026-10-19T22:30:00Z"
 end   = "2026-10-20T11:00:00Z"
-why = "waiting for none_deep s2's final checkpoint (top GPU0)"
-
+why = "waiting for none_deep s2's epoch 100 (top GPU0); filler: X-066/X-067 e100 reads once their draw launchers exist (tree-train)"
 [[block]]
 lane = "ws-rtx4090:0"
 campaign = "s43h"
-job = "[S43h] arm 3 none_deep s2 draws (e100, then e50/e16)"
+job = "[S43h] arm 3 s2: e100 headline, then min-loss draw"
 exp = "X-079 / [S43h] arm 3"
-what = "after none_deep s2 ends on top GPU0; launcher to write"
+what = "orch-s43h-draws.v6.sh 2 a3"
 state = "committed"
 start = "2026-10-20T11:00:00Z"
-end   = "2026-10-20T23:15:00Z"
-basis = "derived: none_deep s2 starts ~Fri 18:43Z at s1's measured 1,257 ms/step → ~Tue 10:50Z; draws 6.85 h + 2 x 2.7 h"
-
+end   = "2026-10-21T02:45:00Z"
+basis = "derived: none_deep s2 from ~19:00Z Fri at 1,257 ms/step; 6.85 h + 6.85 h"
 [[gap]]
 lane = "ws-rtx4090:0"
-start = "2026-10-20T23:15:00Z"
-why = "after arm 3's draws: X-068 (the tree arms take the 4090s first) once its GPU smoke passes, or X-074's pre-flight"
+start = "2026-10-21T02:45:00Z"
+why = "after [S43h]: X-066/X-067 e100 reads (K7), X-068 s2 — the tree arms take the 4090s first"
 
-# ─────────────────────────────── 5080s ───────────────────────────────
-[[gap]]
-lane = "ws-rtx5080-third:0"
-start = "2026-10-16T00:00:00Z"
-end   = "2026-10-16T11:39:00Z"
-why = "dark: power loss Thu 15:55Z; trainer resumed 11:39Z Fri"
-[[block]]
-lane = "ws-rtx5080-third:0"
-campaign = "s43h"
-job = "[S43h] lean_core_shown s1 (train)"
-exp = "X-079 / [S43h]"
-what = "resumed at step 242,208 (e96) from ~/LeanDLLM-v5e @ 2653fc8 (its start sha); resume guard v2"
-state = "running"
-start = "2026-10-16T11:39:27Z"
-end   = "2026-10-16T14:12:00Z"
-basis = "measured: median step_ms over the last 3,000 steps (876 ms), 11:58Z"
-[[block]]
-lane = "ws-rtx5080-third:0"
-campaign = "treetrain"
-job = "X-075 4+7 s1 (train)"
-exp = "X-075"
-what = "orch-tt-5080-launch.v2.sh (armed; fires on lcs s1's final checkpoint); start window until Sat 06:00Z"
-state = "committed"
-start = "2026-10-16T14:15:00Z"
-end   = "2026-10-19T14:15:00Z"
-basis = "derived: 772.5 ms 4090 pre-flight x 1.31 ~ 3.0 d"
-[[gap]]
-lane = "ws-rtx5080-third:0"
-start = "2026-10-19T14:15:00Z"
-why = "after X-075 4+7 s1: the next ladder rung (3+4), X-074, or a second seed — the tree-train session's to queue"
-
-[[gap]]
-lane = "ws-rtx5080-third:1"
-start = "2026-10-16T00:00:00Z"
-end   = "2026-10-16T11:39:00Z"
-why = "dark: power loss Thu 15:55Z (none_deep s1 had run 2 epochs); resumed 11:39Z Fri"
-[[block]]
-lane = "ws-rtx5080-third:1"
-campaign = "s43h"
-job = "[S43h] arm 3 none_deep s1 (train)"
-exp = "X-079 / [S43h] arm 3"
-what = "resumed at step 5,046 (e2) from ~/LeanDLLM-s43h-arm3 @ 9237d80; resume guard v2 (v1 would have resumed from the wrong checkout)"
-state = "running"
-start = "2026-10-16T11:39:39Z"
-end   = "2026-10-20T02:09:00Z"
-basis = "measured: median step_ms over the last 3,000 steps (1,257 ms), 11:58Z"
-[[gap]]
-lane = "ws-rtx5080-third:1"
-start = "2026-10-20T02:09:00Z"
-why = "after arm 3 s1: a ladder rung, or top's 45 seqread chunks (~14 h per arm)"
-
-[[gap]]
-lane = "ws-rtx5080-top:0"
-start = "2026-10-16T00:00:00Z"
-end   = "2026-10-16T11:39:00Z"
-why = "dark: power loss Thu 15:55Z; resumed 11:39Z Fri"
+# ─────────── top ───────────
 [[block]]
 lane = "ws-rtx5080-top:0"
 campaign = "s43h"
 job = "[S43h] init_shown s1 (train)"
 exp = "X-079 / [S43h]"
-what = "resumed at step 222,024 (e88) from ~/LeanDLLM-v5e @ 2653fc8; resume guard v2"
+what = "resumed 11:39Z at e88; kept training through both network outages"
 state = "running"
 start = "2026-10-16T11:39:50Z"
-end   = "2026-10-16T18:43:00Z"
-basis = "measured: median step_ms over the last 3,000 steps (828 ms), 11:58Z"
+end   = "2026-10-16T19:00:00Z"
+basis = "measured: 828 ms/step"
 [[block]]
 lane = "ws-rtx5080-top:0"
 campaign = "s43h"
 job = "[S43h] arm 3 none_deep s2 (train)"
 exp = "X-079 / [S43h] arm 3"
-what = "orch-s43h-arm3-launch.v3.sh (re-armed 11:57Z to install the v2 guard); fires on init s1's final checkpoint"
+what = "orch-s43h-arm3-launch.v3.sh fires on init s1's epoch 100"
 state = "committed"
-start = "2026-10-16T18:45:00Z"
-end   = "2026-10-20T10:50:00Z"
-basis = "derived: 252,300 steps at none_deep s1's measured 1,257 ms/step on the sibling 5080"
-[[gap]]
+start = "2026-10-16T19:00:00Z"
+end   = "2026-10-20T11:00:00Z"
+basis = "derived: 252,300 steps at none_deep s1's measured 1,257 ms/step"
+[[block]]
 lane = "ws-rtx5080-top:0"
-start = "2026-10-20T10:50:00Z"
-why = "after arm 3 s2: a ladder rung, or top's seqread chunks"
+campaign = "treetrain"
+job = "X-075 3+4 s2 (train)"
+exp = "X-075"
+what = "orch-tt-5080-chain.sh after none_deep s2's epoch 100 (feffe96)"
+state = "committed"
+start = "2026-10-20T11:00:00Z"
+end   = "2026-10-22T21:00:00Z"
+basis = "derived: 633 ms 4090 pre-flight x 1.31, ~2.4 d"
 
-[[gap]]
-lane = "ws-rtx5080-top:1"
-start = "2026-10-16T00:00:00Z"
-end   = "2026-10-16T11:40:00Z"
-why = "dark: power loss Thu 15:55Z; resumed 11:40Z Fri"
 [[block]]
 lane = "ws-rtx5080-top:1"
 campaign = "s43h"
-job = "[S43h] init_shown s2 (train)"
+job = "[S43h] init_shown s2 (train) — completed"
 exp = "X-079 / [S43h]"
-what = "resumed at step 229,593 (e91) from ~/LeanDLLM-v5e @ 2653fc8; resume guard v2"
+what = "reached epoch 100 during the network outage"
 state = "running"
 start = "2026-10-16T11:40:02Z"
 end   = "2026-10-16T16:46:00Z"
-basis = "measured: median step_ms over the last 3,000 steps (793 ms), 11:58Z"
-[[block]]
-lane = "ws-rtx5080-top:1"
-campaign = "treetrain"
-job = "X-075 6+5 s1 (train)"
-exp = "X-075"
-what = "orch-tt-5080-launch.v2.sh (armed); start window until Sat 00:00Z"
-state = "committed"
-start = "2026-10-16T16:50:00Z"
-end   = "2026-10-20T02:30:00Z"
-basis = "derived: 892.4 ms 4090 pre-flight x 1.31 ~ 3.4 d"
+basis = "measured: final checkpoint present"
 [[gap]]
 lane = "ws-rtx5080-top:1"
-start = "2026-10-20T02:30:00Z"
-why = "after X-075 6+5 s1: the next ladder rung — the tree-train session's to queue"
+start = "2026-10-16T16:46:00Z"
+end   = "2026-10-16T18:35:00Z"
+why = "unreachable (network outage); X-075 6+5 started 18:04Z and was stopped 18:05Z to give arm 3 the card"
+[[block]]
+lane = "ws-rtx5080-top:1"
+campaign = "s43h"
+job = "[S43h] lean_core_shown s1 tail (moved off third)"
+exp = "X-079 / [S43h]"
+what = "resumed from e98 (rescued checkpoint), code e57147d"
+state = "running"
+start = "2026-10-16T18:34:30Z"
+end   = "2026-10-16T20:00:00Z"
+basis = "derived: 2 epochs at ~800 ms/step + compile"
+[[block]]
+lane = "ws-rtx5080-top:1"
+campaign = "s43h"
+job = "[S43h] arm 3 none_deep s1 (train, moved off third)"
+exp = "X-079 / [S43h] arm 3"
+what = "orch-tt-5080-chain.sh fires on lean_core_shown s1's epoch 100; resumes at e3, code c452313"
+state = "committed"
+start = "2026-10-16T20:00:00Z"
+end   = "2026-10-20T09:30:00Z"
+basis = "derived: 244,731 steps at the measured 1,257 ms/step"
+[[gap]]
+lane = "ws-rtx5080-top:1"
+start = "2026-10-20T09:30:00Z"
+why = "X-075 6+5 s1 then s2 — needs a re-dated queue (the 2026-10-13 one's start window closes Sat)"
 
+[[gap]]
+lane = "ws-rtx5080-third:0"
+start = "2026-10-16T00:00:00Z"
+why = "out of service: abrupt stops 13:31Z, 13:57Z, ~18:07Z (GPUs idle), ~18:23Z; X-075 4+7 s1 and 3+4 s1 unplaced"
+[[gap]]
+lane = "ws-rtx5080-third:1"
+start = "2026-10-16T00:00:00Z"
+why = "out of service (see GPU0); X-075 4+7 s2 unplaced"
 [[gap]]
 lane = "hyperlolipop:0"
 start = "2026-10-16T00:00:00Z"
-why = "the maintainer's workstation, deliberately dark: 16 GB, thermal reboots, not in any draw_hosts"
+why = "the maintainer's workstation, deliberately dark: no v5e view, not in any draw_hosts"
