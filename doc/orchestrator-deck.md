@@ -1,4 +1,4 @@
-# SCMD fleet — the week ahead · 2026-10-17 (21:20Z)
+# SCMD fleet — the week ahead · 2026-10-17 (22:05Z)
 
 > *Analysis deck. Nothing here moves a `config/gates.toml` threshold, edits an `[m]` figure, or
 > emits a report. Every figure names the artifact it was reduced from.*
@@ -9,7 +9,7 @@ and 12:45Z decks are in git history (`dadac5e`, `0c1a3b8`).
 
 **Your standing instructions, unchanged.** *"Schedule as needed."* · [S43h]'s evaluations are the priority · read at
 **epoch 100 and each run's minimum-validation-loss epoch**, n = 160 per group. **node1's driver: "Leave it, I'll
-handle it"** (17:00Z).
+handle it"** (17:00Z) — **done: you rebooted node1 at ~21:51Z.**
 
 ---
 
@@ -22,11 +22,11 @@ itself. **Outlined** = proposed — needs an OK. **Grey** = unfilled, reason on 
 
 **What the chart says.**
 
-- **node1 has been dark since 20:05Z on the driver mismatch**, and everything on its lane after that slides by the
-  outage. The chart assumes a fix by **Sun 08:00Z**; that is an assumption, not an ETA.
+- **node1 is back since 21:56Z** after your reboot (kernel 7.0.0-38, driver 615.71.09): 1 h 51 min dark. Seed 1's
+  last two min-loss groups finish ~Sun 11:50Z [d], then X-067 starts with ~44 h of its seed-2 window.
 - **[S43h] epoch-100 headline for arms 1–2 + `none`: scored at 13:42Z.** Minimum-loss groups: **3 of 6 verified**
-  (lean_core_shown s1 e99 and s2 e92, init_shown s2 e95); `none` s2 e98 is drawing on ws-rtx4090 (~22:45Z); `none`
-  s1 e99 and init_shown s1 e99 wait for node1 (~14 h of drawing once it answers).
+  (lean_core_shown s1 e99 and s2 e92, init_shown s2 e95); `none` s2 e98 is drawing on ws-rtx4090 (~22:45Z); init_shown
+  s1 e99 is drawing on node1 (since 21:56Z), then `none` s1 e99.
 - **Arm 3 is unchanged: epoch 100 Tue ~17:10Z (s1) / ~19:30Z (s2)** [d], stanza drawn ~Wed 10:45Z, provided node1
   is fixed by Tuesday.
 - **ws-rtx4090 starts X-066 by itself after tonight's draw.** top GPU1 has X-075 6+5 queued behind arm 3 s1.
@@ -38,17 +38,24 @@ itself. **Outlined** = proposed — needs an OK. **Grey** = unfilled, reason on 
 
 | # | decision | fills | cost | why it is yours |
 |---|---|---|---|---|
-| 1 | **node1's driver** (you are handling it). Every hour it stays down delays seed 1's last two min-loss groups by an hour; **past ~Sun 15:00Z, X-067 seed 2 misses its queue's start window** (Mon 12:00Z) and needs another re-dated copy; **past Tue ~17:10Z, arm 3 s1's validation passes and draws stall too** | node1, now | — | System package state on node1. |
+| 1 | ~~node1's driver~~ **Fixed by your reboot.** Left over: seed 1's two remaining min-loss groups now draw on driver 615, where every earlier node1 group drew on 610 — a host term for the min-loss comparison to state | — | — | What is compared. |
 | 2 | **Hold NVIDIA packages from unattended-upgrade** on node1, ws-rtx4090 and top. Both workstations run it too | prevents a repeat on any card | none | Host configuration. |
 | 3 | **The min-loss read needs a scorer extension** (unchanged). `v5e-score` reads only epochs 16, 50 and the last | — | ~hours of the [S43h] owner's work | It decides what is compared. |
 | 4 | **third: retire it, or have someone look at it** | third's two GPUs | — | Hardware, and the box owner's. |
 | 5 | **Tree-train: the e100 reads for X-066/X-067**, and X-068 s2 | ws-rtx4090 Tue 02:30–19:30Z, both 4090s from Wed | ~7 h per group | Draw launchers for them do not exist. |
 
-**Recommendation:** 1 before Sunday afternoon; 2 the same day, so it cannot happen on a workstation mid-run.
+**Recommendation:** 2 now, so it cannot happen on a workstation mid-run.
 
 ---
 
 ## 3 · What changed since 12:45Z
+
+- **22:05Z — node1 rebooted by you (~21:51Z) and recovered.** `/data` did not assemble at boot again (the IMSM/VMD
+  BIOS setting, doc/node1-hardware-ops.md §1.1): members `[UUU]`, clean; assembled with `IMSM_NO_PLATFORM=1`, XFS
+  "Ending clean mount" (no log replay). CUDA works on 615. Re-armed with their prior arguments: verify-all, valloss,
+  the arm-3 checkpoint archiver, the seed-2 puller, the four [S43h] draw launchers and both top chain launchers. Not
+  re-armed: the arm-3 epoch-16 read (completed 13:11Z) and the old scorer (its only open stage waits on the dropped
+  e16/e50). ws-rtx4090 and top kept running throughout; their launchers live on node1 and were dark ~1 h 51 min.
 
 - **The headline score landed at 13:42Z**: `score-headline/` from all six epoch-100 verdict files, 0 conflicts. Exit 1
   is `eval.s43h_runs_complete` reading 6 of 8 — arm 3 is not drawn yet. Every other row passed its own check.

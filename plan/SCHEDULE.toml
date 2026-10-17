@@ -18,10 +18,10 @@
 # Times are UTC ISO-8601. `basis` is mandatory: measured / sibling / design estimate / derived.
 
 [meta]
-generated_at = "2026-10-17T21:20:00Z"
+generated_at = "2026-10-17T22:05:00Z"
 horizon_start = "2026-10-17T00:00:00Z"
 horizon_end   = "2026-10-24T12:00:00Z"
-now           = "2026-10-17T21:20:00Z"
+now           = "2026-10-17T22:05:00Z"
 
 [[campaign]]
 key = "s43h"
@@ -112,28 +112,28 @@ basis = "measured (launcher log)"
 [[gap]]
 lane = "node1:0"
 start = "2026-10-17T20:05:00Z"
-end   = "2026-10-18T08:00:00Z"
-why = "DRIVER MISMATCH: unattended-upgrade installed NVIDIA 615 userspace at 13:51Z over the loaded 610.57.04 module; no new CUDA process can start. The maintainer is handling it (2026-10-17). The launcher waits safely. The 08:00Z end is an ASSUMPTION, not an ETA: every node1 block after this slides by the outage."
+end   = "2026-10-17T21:56:00Z"
+why = "driver mismatch (NVIDIA 615 userspace over the loaded 610.57.04 module, from unattended-upgrade at 13:51Z); the maintainer rebooted node1 ~21:51Z into kernel 7.0.0-38 + driver 615.71.09; /data re-assembled by hand (IMSM), every launcher re-armed"
 [[block]]
 lane = "node1:0"
 campaign = "s43h"
-job = "[S43h] s1 min-loss: none e99, init_shown e99 (n=160 each)"
+job = "[S43h] s1 min-loss: init_shown e99, then none e99 (n=160 each) — on driver 615"
 exp = "X-079 / [S43h] min-val-loss"
-what = "orch-s43h-draws.v6.sh 1 a12, starts by itself once nvidia-smi answers"
-state = "committed"
-start = "2026-10-18T08:00:00Z"
-end   = "2026-10-18T21:55:00Z"
-basis = "sibling: 2 x 6.94 h, from the assumed driver fix"
+what = "orch-s43h-draws.v6.sh 1 a12; init_shown e99 started 21:56:37Z"
+state = "running"
+start = "2026-10-17T21:56:00Z"
+end   = "2026-10-18T11:50:00Z"
+basis = "sibling: 2 x 6.94 h on this card"
 [[block]]
 lane = "node1:0"
 campaign = "treetrain"
 job = "X-067 s1 tail, then s2 (cut Tue 15:00Z)"
 exp = "X-067"
-what = "2026-10-17-node1-x067-tail-s2-r3 (5212248); d2 must START before its until, Mon 12:00Z"
+what = "2026-10-17-node1-x067-tail-s2-r3 (5212248), started by the s1 draw launcher"
 state = "committed"
-start = "2026-10-18T21:55:00Z"
+start = "2026-10-18T11:50:00Z"
 end   = "2026-10-20T15:00:00Z"
-basis = "queue --deadline; d2 ~34 h of ~48 h at the assumed fix time [d]"
+basis = "queue --deadline; tail ~7 h + s2 ~44 h of ~48 h [d]"
 [[gap]]
 lane = "node1:0"
 start = "2026-10-20T15:00:00Z"
