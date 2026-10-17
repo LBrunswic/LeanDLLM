@@ -1,0 +1,63 @@
+schema = 1
+name = "2026-10-17-node1-x067-tail-s2-r3"
+created_at = "2026-10-17T10:40:00.000Z"
+until = "2026-10-19T12:00:00.000Z"
+host_id = "node1"
+cuda_visible_devices = "0"
+
+note = """
+R3 — A RENAMED COPY OF 2026-10-16-node1-x067-tail-s2-r2, under the same authorisation (orchestrator b4b5d23f,
+2026-10-17). [S43h] arm 3 s1 moved off ws-rtx5080-third to top GPU1 and started there 2026-10-16 23:11Z, three
+hours later than r2 assumed, and with both top cards training it measures 1.320 s/step [m-rate, archive log
+2026-10-17] against the 1.257 solo figure: none_deep s1 reaches epoch 100 ~Tue 2026-10-20 17:10Z [d]. Deadline
+moved Tue 02:00Z -> Tue 15:00Z (~2 h margin before that ETA), so d2 runs ~46 h of its ~48 h instead of ~33 h.
+`until` moved Sun 18:00Z -> Mon 12:00Z: d2 starts ~Sun 17:00Z [d], too close to Sun 18:00Z to survive a draw slip.
+Nothing else differs. R2's TEXT FOLLOWS, its deadline and until sentences now superseded.
+
+R2 — A RENAMED COPY OF 2026-10-13-node1-x067-tail-s2, which this note authorises ("the orchestrator may move
+the deadline later in a copy of this file under a new name"). The 2026-10-15 15:55Z power loss on the three
+workstations pushed [S43h]'s s1 draws ~17 h, so this queue starts ~Sat 12:05Z [d] and the Sun 15:30Z deadline
+would cut d2 ~20 h in. Deadline moved to Tue 2026-10-20 02:00Z: [S43h] arm 3's s1 draws cannot start on this
+card before none_deep s1 ends (~Tue 02:09Z [m-rate]). `until` moved to Sun 18:00Z so d2 may still start.
+Nothing else differs. The ORIGINAL TEXT FOLLOWS, its deadline sentence now superseded.
+
+Code-tree training, node1's window AFTER [S43h]'s s1 draws (orchestrator: free from ~Fri 2026-10-16 21:00Z).
+Tree arms first on the 4090s (the maintainer, 2026-10-13).
+
+d1 — X-067 seed 1's tail: ~6-7 h [d] (48 h at the measured 689 ms/step, less the ~41.5 h before the Thu cut).
+d2 — X-067 seed 2, 100 epochs: ~48 h [d]. From a ~Sat 04:00Z start it is CUT at the deadline below with
+~35 h done, and resumed after the s1 draws.
+
+DEADLINE Sun 2026-10-18T15:30Z, before [S43h] arm 3's s1 epoch-100 draws on this card (~Sun 16:00Z,
+orchestrator). If arm 3 ends later than its 3.9-4.2 d design estimate, the orchestrator may move the
+deadline later in a copy of this file under a new name; the queue name is the supervisor's key.
+expected_minutes (X-043, not a schema-1 field): d1 ~420, d2 ~2,880 (cut at ~2,100); timeout_s >= 2x.
+Run from a clean checkout of exp/tree-train at the commit that adds this file (it also admits this card's tiers in its host file) or a descendant. Every cut is bitwise-resumable and loses <= 1 epoch; `touch <data_root>/pm/tree-train.STOP` stops the running job within 30 s + 120 s grace (exit 75).
+"""
+
+[[job]]
+id = "x067-tree-s1"
+title = "X-067 tree pilot, seed 1: the tail after the Thu cut (resumable)"
+needs_gpu = false
+timeout_s = 86400
+on_fail = "continue"
+argv = ["/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "tools/run_until.py",
+        "--deadline", "2026-10-20T15:00:00Z", "--stop-file", "/data/scmd/pm/tree-train.STOP",
+        "--rss-log", "/data/scmd/pm/x067-tree-s1.rss.json", "--",
+        "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.train.run",
+        "--config", "configs/pilot40m-tree.toml", "--run-id", "x067-tree-s1",
+        "--set", "seed=1", "--resume"]
+
+[[job]]
+id = "x067-tree-s2"
+title = "X-067 tree pilot, seed 2, 100 epochs (resumable)"
+after = ["x067-tree-s1"]
+needs_gpu = false
+timeout_s = 360000
+on_fail = "continue"
+argv = ["/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "tools/run_until.py",
+        "--deadline", "2026-10-20T15:00:00Z", "--stop-file", "/data/scmd/pm/tree-train.STOP",
+        "--rss-log", "/data/scmd/pm/x067-tree-s2.rss.json", "--",
+        "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.train.run",
+        "--config", "configs/pilot40m-tree.toml", "--run-id", "x067-tree-s2",
+        "--set", "seed=2", "--resume"]
