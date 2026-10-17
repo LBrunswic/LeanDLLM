@@ -297,7 +297,13 @@ def _scan_host(name: str, spec: dict) -> dict:
         gpus.append({"index": int(idx), "mem_used_mib": used_i, "mem_total_mib": int(float(total)),
                      "util_pct": util_i, "watts": float(watt), "busy": busy,
                      "scmd_host": spec["gpus"].get(int(idx), {}).get("scmd_host", "?")})
+    # A REACHABLE HOST WHOSE DRIVER ANSWERS WITH AN ERROR IS NOT AN EMPTY HOST. On 2026-10-17 an
+    # unattended-upgrade put driver 615 userspace over node1's loaded 610 module; nvidia-smi printed
+    # "Failed to initialize NVML: Driver/library version mismatch", no line parsed as a GPU, and the
+    # scan silently dropped node1 from the table while its card sat idle. Say so instead.
+    driver_error = None if gpus else (gpu_raw.strip().splitlines() or ["no GPU rows"])[0][:90]
     return {"host": name, "reachable": True, "gpus": gpus, "jobs": jobs, "note": spec["note"],
+            "driver_error": driver_error,
             "python": spec["python"], "repo": spec["repo"], "data_root": spec["data_root"]}
 
 
@@ -314,6 +320,10 @@ def cmd_scan(args: argparse.Namespace) -> int:
     for h in report["hosts"]:
         if not h["reachable"]:
             print(f"{h['host']:<20} {'—':>3}  {'UNREACH':<6}")
+            continue
+        if h.get("driver_error"):
+            print(f"{h['host']:<20} {'—':>3}  {'DRIVER':<6} {h['driver_error']}")
+            idle.extend(f"{h['host']}:{i}(driver)" for i in HOSTS[h['host']]["gpus"])
             continue
         for g in h["gpus"]:
             state = "BUSY" if g["busy"] else "IDLE"

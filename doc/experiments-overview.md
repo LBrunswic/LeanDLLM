@@ -69,7 +69,7 @@ as the binding constraint and which **no experiment on this list touches**.
 | [S43f] / X-063 | the first v5e pilot | named core | **measured** — D7 = none | — |
 | X-064 | tree-structured proofs | sampler / representation | M0–M5 **measured**; `l1seq160` **running** | tree vs sampler is yours |
 | X-062 | v5e foundation arm | named core | **superseded** by [S43h] | — |
-| [S43h] / X-079 | show the core / deepen the view | named core, view | arms 1–2 **finishing** (3 runs resumed after a power loss; lcs s2 done) · arm 3 **running** s1 | headline + interim draws |
+| [S43h] / X-079 | show the core / deepen the view | named core, view | arms 1–2 **scored at e100** (scorer: neither qualifies) · arm 3 **training**, e100 ~Tue | min-loss draws; arm 3 |
 | X-040…X-047 | proposals and infrastructure | — | proposed / superseded | see the last slide |
 
 ---
@@ -459,7 +459,7 @@ supervisors on third were stopped on 2026-10-13.
 
 ---
 
-## [S43h] · The [S43f] follow-up — show the core, or deepen the view *(arms 1–2 running)*
+## [S43h] · The [S43f] follow-up — show the core, or deepen the view *(arms 1–2 scored at epoch 100; arm 3 training)*
 
 **Question.** Three questions, each against [S43f]'s reused `none`:
 (1) Does a static core help once its constants are **shown** like every other constant
@@ -470,9 +470,9 @@ slots, order and K (pinned on 1,000 targets).
 **Pre-registered metric.** Per arm: pass@32 gain over `none` greater than 0 at both seeds, with a
 95% target-bootstrap CI of the two-seed mean excluding 0. Headline on [S43f]'s ConfidenceSampler;
 the sequential sampler is report-only. Launch code must carry `bd0f6dd` (CF-18).
-**Result.** None. Not run.
+**Result.** The owner's write-up is not located. The scorer's own pre-registered rows for arms 1–2 at epoch 100 (`/data/scmd/data/s43h_v1/score-headline/measurements.json`, 2026-10-17 13:42Z), quoted: `eval.s43h_qualifies.lean_core_shown` **false**, `eval.s43h_qualifies.init_shown` **false**; both `paired_gain_ci95` rows include 0. The score exits 1 only on `eval.s43h_runs_complete` (6 of 8: arm 3 not drawn). Arm 3 and the minimum-loss reads: not run.
 **What it adds.** The direct test of the post-mortem's mechanism: named but never shown.
-**Status.** Registered as **X-079**. **Arms 1–2 SIGNED** (`ae7ffc8`) and RUNNING: `lean_core_shown` on third since 2026-10-13 03:05Z, `init_shown` on top since 09:47Z / ~10:05Z. The epoch-16 stop-clause reads are armed on node1. Arm 3 (`none_deep`) signed 12:35Z and placed on the 5080s after arms 1–2. Epoch-16 stop clause, arm 1: s2 0.6891, s1 0.6938 (bar 0.5), so it does not fire. **2026-10-16:** a site power loss (Thu 15:55Z) killed every run on the three workstations. `lean_core_shown` s2 had already completed. The other three arm-1/2 runs resumed at e96/e88/e91 and end today; arm 3 `none_deep` s1 resumed at e2 (third GPU1, ETA Tue 20 Oct [m-rate]), and s2 starts on top GPU0 tonight. Headline and interim draws re-armed on `draw_hosts` (node1 s1, ws-rtx4090 s2) — the seed-2 partial draw is quarantined, not used. No result read yet.
+**Status.** Registered as **X-079**. **Arms 1–2 SIGNED** (`ae7ffc8`) and RUNNING: `lean_core_shown` on third since 2026-10-13 03:05Z, `init_shown` on top since 09:47Z / ~10:05Z. The epoch-16 stop-clause reads are armed on node1. Arm 3 (`none_deep`) signed 12:35Z and placed on the 5080s after arms 1–2. Epoch-16 stop clause, arm 1: s2 0.6891, s1 0.6938 (bar 0.5), so it does not fire. **2026-10-16:** a site power loss (Thu 15:55Z) killed every run on the three workstations. `lean_core_shown` s2 had already completed. The other three arm-1/2 runs resumed at e96/e88/e91 and end today; arm 3 `none_deep` s1 resumed at e2 (third GPU1, ETA Tue 20 Oct [m-rate]), and s2 starts on top GPU0 tonight. Headline and interim draws re-armed on `draw_hosts` (node1 s1, ws-rtx4090 s2) — the seed-2 partial draw is quarantined, not used. **2026-10-17:** the maintainer dropped e16/e50; reads are epoch 100 + each run's min-validation-loss epoch. Arms 1–2 + `none` scored at epoch 100 (13:42Z); 3 of 6 min-loss groups verified, the rest held partly by node1's driver mismatch (from 20:05Z). Arm 3 trains on top's two cards, epoch 100 ~Tue 20 Oct [d]. Curves and pass@k: `scmd-s43h-curves-2026-10-17.html` (Dropbox).
 
 ---
 
