@@ -1,7 +1,9 @@
-# SCMD fleet — the week ahead · 2026-10-17 (10:30Z)
+# SCMD fleet — the week ahead · 2026-10-17 (12:45Z)
 
 > *Analysis deck. Nothing here moves a `config/gates.toml` threshold, edits an `[m]` figure, or
 > emits a report. Every figure names the artifact it was reduced from.*
+
+**12:45Z addendum.** You asked for the X-075 6+5 queue on top GPU1: it is written and armed (decision 3 is done). And third **rebooted abruptly again at ~10:15Z with its GPUs idle**, five minutes after this deck called it clean, so decision 1's recommendation is withdrawn.
 
 Four sections, always in this order: **the week ahead** · **decisions that fill the gaps** · **what
 changed** · **what is not claimed**. Orchestrator session b4b5d23f took the role at 10:10Z (79eac270's heartbeat was
@@ -28,7 +30,7 @@ itself. **Outlined** = proposed — needs an OK. **Grey** = unfilled, reason on 
   none_deep reaches epoch 100 **~Tue 17:10Z (s1) / ~19:30Z (s2)**.
 - **The 4090s are not dark on Tuesday any more.** X-067 (node1) now runs until Tue 15:00Z and X-066 (ws-rtx4090)
   until Tue 17:30Z, which lets **X-066 seed 2 finish** and X-067 seed 2 get ~46 h of its ~48 h.
-- **Gaps:** third (out of service, both GPUs, all week); top GPU1 from Tue ~17:10Z (no live X-075 queue for it);
+- **Gaps:** third (out of service, both GPUs, all week);
   ws-rtx4090 Tue 02:30–19:30Z; both 4090s after Wed ~11:00Z beyond X-068 s1 — tree-train has queued nothing there.
 
 ---
@@ -37,13 +39,13 @@ itself. **Outlined** = proposed — needs an OK. **Grey** = unfilled, reason on 
 
 | # | decision | fills | cost | why it is yours |
 |---|---|---|---|---|
-| 1 | **third: return it to service, or retire it.** Up 15.7 h with no stop since its 18:28Z Fri boot, journal clean, idle. The X-075 rungs it was queued for (4+7 s1, 3+4 s1, 4+7 s2) are resumable | third's two GPUs, from now | ~2.4 d per rung; a stop costs ≤ 1 epoch | Hardware, and the box owner's; last pass named someone touching it. |
+| 1 | **third: return it to service, or retire it.** It rebooted abruptly again Sat ~10:15Z with its GPUs idle (boot record, no shutdown record), so its stops do not depend on load. The X-075 rungs it was queued for (4+7 s1, 3+4 s1, 4+7 s2) are resumable | third's two GPUs, from now | ~2.4 d per rung; a stop costs ≤ 1 epoch | Hardware, and the box owner's; last pass named someone touching it. |
 | 2 | **The min-loss read needs a scorer extension** (unchanged from the last deck). `v5e-score` reads only epochs 16, 50 and the last | — | ~hours of the [S43h] owner's work | It decides what is compared. |
-| 3 | **A re-dated X-075 6+5 queue for top GPU1** after arm 3 s1. The 2026-10-13 queue's window closed and the live chain launcher waits on a run nothing will start | top GPU1, Tue 17:10Z → ~Fri | ~2.4 d | Tree-train's queue; I can, on "schedule as needed", if you want it placed. |
+| 3 | ~~A re-dated X-075 6+5 queue for top GPU1~~ **Done at your request:** `2026-10-17-top-gpu1-x075-e6d5` (`752154e`), seeds 1 then 2, armed behind arm 3 s1 | top GPU1, Tue 17:10Z → ~Tue 27 Oct | ~3.4 d per seed [d] | — |
 | 4 | **Tree-train: the e100 reads for X-066/X-067**, and X-068 s2 | ws-rtx4090 Tue 02:30–19:30Z, both 4090s from Wed | ~7 h per group | Draw launchers for them do not exist; tree-train designs them. |
 
-**Recommendation:** 1 — put the X-075 rungs back on third; it has run clean for 15 h, and the work is resumable.
-Then 3, and ask tree-train for 4.
+**Recommendation:** 1 — retire third or have someone look at it; I no longer recommend putting work back on it.
+Ask tree-train for 4.
 
 ---
 
@@ -64,9 +66,9 @@ Then 3, and ask tree-train for 4.
   17:30Z, window → Mon 12:00Z). Each is a renamed copy differing only in those fields; 287 host/queue/tier tests pass;
   `supervisor check` passes on each card. The four [S43h] draw launchers were restarted to name the new queues. Each
   arm-3 launcher gates on its card's tree-train supervisor, so a draw and a trainer never share a card.
+- **12:45Z: X-075 6+5 queued on top GPU1** (`752154e`, pushed; checkout `~/LeanDLLM-tt-752154e` on top, clean; `supervisor check` passes there). One queue carries seed 1 then seed 2 and replaces the 2026-10-13 s1 queue (window closed) and the 2026-10-16 s2 queue. Job ids, argv and config are unchanged. The stale chain launcher was stopped and a new one now waits for none_deep s1's epoch 100. Seed 1's aborted one-minute start of Fri 18:04Z left no checkpoint, so it resumes from scratch, and the training code is identical to that start's.
 - **Found, not fixed:** the arm-3 s1 chain launcher on top GPU1 failed at 19:50Z Fri (its log path held the queue's
-  `../` path) and the run was started by hand at 23:11Z. The X-075 6+5 s2 chain launcher (pid 6343) waits on a run that
-  will not start (decision 3).
+  `../` path) and the run was started by hand at 23:11Z.
 
 ---
 

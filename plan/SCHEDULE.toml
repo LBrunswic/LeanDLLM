@@ -18,10 +18,10 @@
 # Times are UTC ISO-8601. `basis` is mandatory: measured / sibling / design estimate / derived.
 
 [meta]
-generated_at = "2026-10-17T10:30:00Z"
+generated_at = "2026-10-17T12:45:00Z"
 horizon_start = "2026-10-17T00:00:00Z"
 horizon_end   = "2026-10-24T12:00:00Z"
-now           = "2026-10-17T10:30:00Z"
+now           = "2026-10-17T12:45:00Z"
 
 [[campaign]]
 key = "s43h"
@@ -48,7 +48,7 @@ note = "arm 3 none_deep s2 → X-075 3+4 s2"
 [[lane]]
 id = "ws-rtx5080-top:1"
 label = "top · 5080 GPU1"
-note = "arm 3 none_deep s1 (moved off third) → X-075 6+5 needs a re-dated queue"
+note = "arm 3 none_deep s1 (moved off third) → X-075 6+5 s1, s2"
 [[lane]]
 id = "ws-rtx5080-third:0"
 label = "third · 5080 GPU0"
@@ -246,15 +246,21 @@ state = "running"
 start = "2026-10-17T00:00:00Z"
 end   = "2026-10-20T17:10:00Z"
 basis = "measured rate 1.320 s/step (archive log); ETA derived"
-[[gap]]
+[[block]]
 lane = "ws-rtx5080-top:1"
+campaign = "treetrain"
+job = "X-075 6+5 s1, then s2 (train)"
+exp = "X-075"
+what = "2026-10-17-top-gpu1-x075-e6d5 (752154e); orch-tt-5080-chain.sh fires on none_deep s1's epoch 100"
+state = "committed"
 start = "2026-10-20T17:10:00Z"
-why = "X-075 6+5 s1 then s2: its 2026-10-13 queue's window has closed and the live chain launcher (pid 6343) waits on x075-e6d5-s1, which nothing will start — needs a re-dated queue"
+end   = "2026-10-24T12:00:00Z"
+basis = "derived: 892.4 ms 4090 pre-flight x 1.313 ~ 1,172 ms/step, ~3.4 d per seed; s2 runs past the horizon to ~Tue 27 Oct"
 
 [[gap]]
 lane = "ws-rtx5080-third:0"
 start = "2026-10-17T00:00:00Z"
-why = "out of service (the maintainer's decision #2); X-075 4+7 s1 and 3+4 s1 queued for it, never started"
+why = "out of service: rebooted abruptly again Sat 10:15Z with its GPUs idle (no shutdown record); X-075 4+7 s1 and 3+4 s1 queued for it, never started"
 [[gap]]
 lane = "ws-rtx5080-third:1"
 start = "2026-10-17T00:00:00Z"
