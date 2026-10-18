@@ -236,7 +236,9 @@ def _scan_host(name: str, spec: dict) -> dict:
     pat = "|".join(p.replace(".", r"\.") for p in JOB_PATTERNS)
     proc_raw = _run(ssh, f"ps -eo etimes,pid,args | grep -E '{pat}' | grep -v grep | "
                          f"grep -v 'bash -lc' || true")
-    if not gpu_raw.strip():
+    # An ssh failure prints its own error where nvidia-smi's rows would be; that is an unreachable host,
+    # not a driver fault (the DRIVER row below misread a suspended laptop that way on 2026-10-18).
+    if not gpu_raw.strip() or gpu_raw.lstrip().startswith(("ssh:", "kex_exchange", "Connection")):
         return {"host": name, "reachable": False, "gpus": [], "jobs": [], "note": spec["note"]}
 
     # WHICH CARD A JOB IS ON IS ANSWERED BY THE DRIVER, NOT BY THE COMMAND LINE. The first draft
