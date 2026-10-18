@@ -1,0 +1,7 @@
+2026-10-18T19:56:38Z lmshuf none s1 4 draws
+s43f-none-s1 ep10 [train/ema] loss 0.244750 content-CE/w 1.6636 ptr top1 0.236 slot 0.350 chance 0.008 (116.1 s)
+s43f-none-s1 ep50 [train/ema] loss 0.188459 content-CE/w 1.2830 ptr top1 0.355 slot 0.472 chance 0.008 (115.6 s)
+s43f-none-s1 ep100 [train/ema] loss 0.154978 content-CE/w 1.0607 ptr top1 0.448 slot 0.563 chance 0.008 (114.3 s)
+2026-10-18T20:02:28Z lmshuf none s1 1 draw ablate at 100
+s43f-none-s1 ep100 [train/ema] loss 0.155662 content-CE/w 1.0714 ptr top1 0.456 slot 0.573 chance 0.008 ablate base=1.7284 target=1.5569 all=2.4196 (107.2 s)
+2026-10-18T20:04:19Z DONE-LMSHUF

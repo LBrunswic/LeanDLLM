@@ -1,0 +1,5 @@
+2026-10-18T18:49:02Z cpu reread s1
+pointer emission ratio 0.6664681357951161 (pred 0.09741870891916597, gold 0.14617159273930266) -> /home/maxbrain/LeanDLLM/.claude/worktrees/bridge-cse_01B7J6HHAbYwvZk5u9LiywnE/doc/v5e-training-review-2026-10-18/d5/none_deep.seed1.ptr.cpu.json
+2026-10-18T19:18:32Z cpu reread s2
+pointer emission ratio 0.6664681357951161 (pred 0.09741870891916597, gold 0.14617159273930266) -> /home/maxbrain/LeanDLLM/.claude/worktrees/bridge-cse_01B7J6HHAbYwvZk5u9LiywnE/doc/v5e-training-review-2026-10-18/d5/none_deep.seed2.ptr.cpu.json
+2026-10-18T19:50:31Z DONE-D5CPU
