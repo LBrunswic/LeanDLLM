@@ -702,12 +702,14 @@ def test_an_in_process_resume_restores_step_cursor_ema_and_lr(tmp_path):
 
 # ══ the real thing: a new interpreter ════════════════════════════════════════════════════════════
 def _run(script: Path, out: Path, steps: int, *, device: str = "cpu", resume: str = "",
-         tier: str = "perm") -> None:
+         tier: str = "perm", phased: str = "") -> None:
     env = {**os.environ, "PYTHONPATH": str(REPO), "CUBLAS_WORKSPACE_CONFIG": ":4096:8"}
     argv = [sys.executable, str(script), "--out", str(out), "--steps", str(steps),
             "--device", device, "--tier", tier]
     if resume:
         argv += ["--resume", resume]
+    if phased:
+        argv += ["--phased", phased]
     proc = subprocess.run(argv, cwd=str(REPO), env=env, capture_output=True, text=True, timeout=1800)
     assert proc.returncode == 0, f"{argv}\n{proc.stdout[-3000:]}\n{proc.stderr[-3000:]}"
 
@@ -812,6 +814,242 @@ def test_resume_is_bitwise_across_a_new_process(tmp_path):
     _assert_bitwise(C.stem_for(straight, 40), C.stem_for(split, 40))
 
 
+# ══ V6 [curriculum]: the phased stream ═══════════════════════════════════════════════════════════
+def _phases3() -> list[list[int]]:
+    """Three nested universes over `_tiny_cfg`'s 32 rows — the cumulative family sets of a
+    three-phase curriculum, in miniature."""
+    return [list(range(8)), list(range(20)), list(range(32))]
+
+
+def _phased_cfg(**kw) -> TrainConfig:
+    """`_tiny_cfg` with the curriculum keys on, so `resolved()` names the plan — what makes a
+    resume under a different plan a `ConfigDrift` in the real runner."""
+    cur = (("advance", "schedule"), ("phases", [["a", ["init"]], ["b", ["std"]], ["c", ["mathlib"]]]),
+           ("phase_rows", [8, 20, 32]))
+    return _tiny_cfg(curriculum=cur, total_steps_override=12, **kw)
+
+
+def _phased_trainer(cfg: TrainConfig, *, boundaries=None, trigger=None) -> Trainer:
+    stream = L.PhasedIndexStream(_phases3(), boundaries=boundaries, trigger=trigger,
+                                 run_seed=cfg.seed, epoch=0)
+    return _trainer(cfg, stream=stream)
+
+
+def _heldout_spec(total_steps: int = 12, *, patience: int = 2):
+    from scmd.train.curriculum import CurriculumSpec
+
+    return CurriculumSpec.from_mapping({
+        "enabled": True, "total_steps": total_steps, "advance": "heldout", "patience": patience,
+        "min_delta": 0.05,
+        "phases": [{"name": "a", "add": ["init"]},
+                   {"name": "b", "add": ["std"], "floor_frac": 0.25, "cap_frac": 0.5},
+                   {"name": "c", "add": ["mathlib"], "floor_frac": 0.6, "cap_frac": 0.9}]})
+
+
+def test_a_phased_stream_switches_at_the_step_after_the_boundary_and_bumps_one_epoch():
+    """THE CONVENTION, as a test: boundary `b` is the LAST step of the old phase. Step `b + 1`
+    draws from the new phase's rows at epoch `g + 1`, cursor 0, and the rest of the old
+    phase-epoch is dropped — never replayed, never completed."""
+    s = L.PhasedIndexStream(_phases3(), boundaries=(3, 7), run_seed=5, epoch=0)
+    seen: list[tuple[int, int, int]] = []                  # (step, phase, epoch) per step
+    for step in range(10):
+        s.at_step(step)
+        if s.exhausted:
+            s.next_epoch()
+        idx = s.take(4)
+        seen.append((step + 1, s.phase, s.epoch))
+        assert set(idx) <= set(_phases3()[s.phase]), "a step read a row outside its phase"
+    phases = [p for _s, p, _e in seen]
+    assert phases == [0, 0, 0, 1, 1, 1, 1, 2, 2, 2]
+    epochs = [e for _s, _p, e in seen]
+    # phase 0 (8 rows, 4 per step): epochs 0, 0, 1; the switch at step 4 bumps to 2; phase 1
+    # (20 rows): 2 for steps 4..7 (16 rows) and the switch at step 8 bumps to 3 without the last
+    # 4 rows of epoch 2 ever being read.
+    assert epochs == [0, 0, 1, 2, 2, 2, 2, 3, 3, 3]
+    assert epochs == sorted(epochs), "the epoch counter is monotone across phases"
+    assert s.position().phase == 2
+
+
+def test_a_single_phase_stream_is_the_plain_stream_digest_for_digest():
+    """Absent `[curriculum]`, `build_runner` builds `IndexStream`; this is the structural half —
+    one phase and no boundary IS the plain stream, so nothing about a phased run's first phase
+    is a different permutation from what the same seed always produced."""
+    for epoch in (0, 1, 37):
+        a = L.PhasedIndexStream([list(range(64))], boundaries=(), run_seed=5, epoch=epoch)
+        b = IndexStream(64, run_seed=5, epoch=epoch, universe=list(range(64)))
+        assert a.index_sha256 == b.index_sha256
+        assert a.take(64) == b.take(64)
+    # And `at_step` on the plain stream is a no-op, which is what `Trainer.run_step` relies on.
+    c = IndexStream(8, run_seed=1, epoch=0)
+    c.at_step(100)
+    assert c.epoch == 0 and c.cursor == 0
+
+
+def test_a_phased_in_process_resume_across_a_boundary_is_bitwise(tmp_path):
+    """Straight 10 steps against 5 + checkpoint + 5, with the boundary at step 7 — INSIDE the
+    resumed half, so the switch is re-derived from the restored position, not replayed."""
+    cfg = _phased_cfg()
+    straight = _phased_trainer(cfg, boundaries=(3, 7))
+    straight.fit(10)
+
+    split = _phased_trainer(cfg, boundaries=(3, 7))
+    split.fit(5)
+    stem = split.save(tmp_path)
+    fresh = _phased_trainer(cfg, boundaries=(3, 7))
+    meta = fresh.resume(stem)
+    assert meta.data_position.phase == 1 and meta.curriculum["phase"] == 1
+    assert meta.curriculum["boundaries"] == [3, 7] and meta.curriculum["mode"] == "schedule"
+    fresh.fit(5)
+
+    assert fresh.state_summary() == straight.state_summary()
+    assert fresh.stream.phase == straight.stream.phase == 2
+    for a, b in zip(fresh.model.parameters(), straight.model.parameters()):
+        assert torch.equal(a, b)
+
+
+def test_a_heldout_decision_is_carried_by_the_checkpoint_and_never_redecided(tmp_path):
+    """Heldout mode: a boundary the trigger decided at the checkpoint step is in that checkpoint,
+    a fresh trigger resumes WITH it, and the continuation is bitwise — including a second
+    decision made after the resume by both halves from the same rows."""
+    from scmd.train.curriculum import Trigger
+
+    cfg = _phased_cfg()
+    # Phase p's advance reads the slice of ITS newest family: `init` out of phase 0, `std` out
+    # of phase 1. (Rows without `init` would leave the trigger counting missing reads and the
+    # boundary would fall on its cap — the fallback, measured in the test after this one.)
+    rows = {"heldout_content_loss/init": 1.0, "heldout_content_loss/std": 1.0}
+    spec = _heldout_spec()                       # floors 3 / 7, caps 6 / 11, patience 2
+
+    def drive(tr: Trainer, trig: Trigger, n: int) -> list[int]:
+        fired = []
+        for _ in range(n):
+            tr.run_step()
+            if trig.observe(tr.step, rows) is not None:
+                fired.append(tr.step)
+        return fired
+
+    t_straight = Trigger(spec)
+    straight = _phased_trainer(cfg, trigger=t_straight)
+    # A read that sets the best does not count as a stall, so a constant metric fires at
+    # floor + patience: floor 3 -> reads 3 (best), 4, 5 -> fire at 5; floor 7 -> 7, 8, 9 -> 9.
+    assert drive(straight, t_straight, 10) == [5, 9]
+
+    t_split = Trigger(spec)
+    split = _phased_trainer(cfg, trigger=t_split)
+    assert drive(split, t_split, 5) == [5]       # the decision IS the checkpoint step
+    stem = split.save(tmp_path)
+    meta = C.load(stem).meta
+    assert meta.curriculum["mode"] == "heldout"
+    assert meta.curriculum["boundaries"] == [5, 11], "decided 5; phase 2 still at its cap"
+    assert meta.curriculum["trigger"]["decided"][0]["boundary"] == 5
+    assert meta.data_position.phase == 0, "step 5 is still phase 0; phase 1 starts at step 6"
+
+    t_fresh = Trigger(spec)
+    fresh = _phased_trainer(cfg, trigger=t_fresh)
+    fresh.resume(stem)
+    assert t_fresh.boundaries() == (5, 11), "restored, not re-decided"
+    assert drive(fresh, t_fresh, 5) == [9]
+    assert fresh.state_summary() == straight.state_summary()
+    assert t_fresh.as_dict() == t_straight.as_dict()
+
+
+def test_a_phase_entered_on_its_cap_with_no_eval_is_still_entered(tmp_path):
+    """The HAZARD the brief names: `Runner._maybe_eval` drops a failing evaluator for the rest of
+    the run, so a trigger that could only fire through it would never fire again. The cap is
+    applied from the step alone."""
+    from scmd.train.curriculum import Trigger
+
+    spec = _heldout_spec()
+    tr = _phased_trainer(_phased_cfg(), trigger=Trigger(spec))
+    phases = []
+    for _ in range(12):
+        tr.run_step()                                # nobody calls observe
+        phases.append(tr.stream.phase)
+    assert phases == [0] * 6 + [1] * 5 + [2], "caps at 6 and 11: phase 1 from step 7, 2 from 12"
+    # And a late observe records what happened as forced, so the meta is explicit about it.
+    adv = tr.stream.trigger.observe(12, {})
+    assert adv is None
+    assert [d["reason"] for d in tr.stream.trigger.as_dict()["decided"]] == ["cap", "cap"]
+
+
+def test_a_position_from_the_wrong_phase_is_refused():
+    """A wrong phase is a different universe and a different digest: the parent's own check
+    refuses it. A position with NO phase is a plain stream's and is refused by name."""
+    import dataclasses
+
+    s = L.PhasedIndexStream(_phases3(), boundaries=(3, 7), run_seed=5, epoch=0)
+    for step in range(5):
+        s.at_step(step)
+        s.take(4)
+    pos = s.position()
+    assert pos.phase == 1
+    fresh = L.PhasedIndexStream(_phases3(), boundaries=(3, 7), run_seed=5)
+    with pytest.raises(DataPositionDrift, match="re-derives"):
+        fresh.load_position(dataclasses.replace(pos, phase=0))
+    with pytest.raises(L.CurriculumDrift, match="no phase"):
+        fresh.load_position(dataclasses.replace(pos, phase=None))
+    with pytest.raises(L.CurriculumDrift, match="phases 0..2"):
+        fresh.load_position(dataclasses.replace(pos, phase=3))
+    fresh.load_position(pos)                        # the honest one
+    assert fresh.phase == 1 and fresh.take(4) == s.take(4)
+
+
+def test_schedule_mode_refuses_a_checkpoint_whose_boundaries_moved(tmp_path):
+    """The plan is re-derived from the config on every resume; a meta that disagrees is the
+    `DataPositionDrift` failure one level up, and is refused before anything is seeked."""
+    cfg = _phased_cfg()
+    tr = _phased_trainer(cfg, boundaries=(3, 7))
+    tr.fit(5)
+    stem = tr.save(tmp_path)
+    moved = _phased_trainer(cfg, boundaries=(4, 7))
+    with pytest.raises(L.CurriculumDrift, match=r"recorded boundaries \[3, 7\]"):
+        moved.resume(stem)
+    # A plain stream cannot continue a phased checkpoint (the config check fires first)...
+    with pytest.raises(C.ConfigDrift, match="curriculum"):
+        _trainer(_tiny_cfg()).resume(stem)
+    # ...and a phased stream cannot continue a plain one.
+    plain = _trainer(_tiny_cfg())
+    plain.fit(2)
+    plain_stem = plain.save(tmp_path / "plain")
+    with pytest.raises((C.ConfigDrift, L.CurriculumDrift)):
+        _phased_trainer(_phased_cfg(), boundaries=(3, 7)).resume(plain_stem)
+
+
+def test_the_curriculum_keys_are_absent_from_resolved_at_their_defaults():
+    """The `schedule_total_steps` rule, for the two new fields: every checkpoint written before
+    they existed must still resume, so at their defaults they are not in `resolved()` at all."""
+    from scmd.train.ckpt import config_diff
+
+    r = _tiny_cfg().resolved()
+    assert "curriculum" not in r and "total_steps_override" not in r
+    assert config_diff({k: v for k, v in r.items()}, r) == []
+    on = _phased_cfg().resolved()
+    assert on["curriculum"]["advance"] == "schedule" and on["total_steps_override"] == 12
+    assert on["derived"]["total_steps"] == 12, "the declared length, not epochs x steps_per_epoch"
+    with pytest.raises(ValueError, match="set together"):
+        _tiny_cfg(total_steps_override=12)
+
+
+@pytest.mark.parametrize("mode", ["schedule", "heldout"])
+def test_phased_resume_is_bitwise_across_a_new_process(tmp_path, mode):
+    """`test_resume_is_bitwise_across_a_new_process`, over a phased stream: 40 steps against
+    20 + checkpoint + A NEW INTERPRETER + 20, the second boundary (28, or the trigger's 26)
+    inside the resumed half and the first (12 / 10) carried by the checkpoint."""
+    script = tmp_path / "run_loop.py"
+    script.write_text(_LOOP_SCRIPT, encoding="utf-8")
+    straight, split = tmp_path / "straight", tmp_path / "split"
+
+    _run(script, straight, 40, phased=mode)
+    _run(script, split, 20, phased=mode)
+    _run(script, split, 20, phased=mode, resume=str(C.stem_for(split, 20)))
+
+    _assert_bitwise(C.stem_for(straight, 40), C.stem_for(split, 40))
+    meta = C.load(C.stem_for(split, 40)).meta
+    want = [12, 28] if mode == "schedule" else [10, 26]
+    assert meta.curriculum["boundaries"] == want and meta.data_position.phase == 2
+    assert C.load(C.stem_for(split, 20)).meta.curriculum["boundaries"][0] == want[0]
+
+
 @pytest.mark.gpu
 def test_accumulation_in_bf16_on_the_card(gates):
     """`[S11].accum_rel_l2_max_bf16` — the same gate at the dtype §8.1 actually trains in.
@@ -904,6 +1142,10 @@ ap.add_argument("--steps", type=int, required=True)
 ap.add_argument("--device", default="cpu")
 ap.add_argument("--tier", default="perm")
 ap.add_argument("--resume", default="")
+# V6 [curriculum]: "" (today's stream), "schedule" or "heldout" — a PhasedIndexStream over three
+# nested row sets with boundaries at 12 and 28 (schedule) or decided by a stubbed trigger at 10
+# and 26 (heldout, a constant metric: floors 8 / 24 + patience 2).
+ap.add_argument("--phased", default="")
 args = ap.parse_args()
 
 # One thread, so a CPU reduction order cannot differ between the two runs; and every global stream
@@ -954,11 +1196,42 @@ def loss_fn(model, batch):
     return MicroLoss.from_positions(ce, weights=1.0 / tt, t=tt)
 
 
+stream, trigger = None, None
+if args.phased:
+    import dataclasses
+    from scmd.train.curriculum import CurriculumSpec, Trigger
+    from scmd.train.loop import PhasedIndexStream
+    phases = [list(range(24)), list(range(48)), list(range(64))]
+    if args.phased == "schedule":
+        spec = CurriculumSpec.from_mapping({
+            "enabled": True, "total_steps": 40, "advance": "schedule",
+            "phases": [{"name": "a", "add": ["init"]},
+                       {"name": "b", "add": ["mathlib"], "start_frac": 0.3},
+                       {"name": "c", "add": ["flt"], "start_frac": 0.7}]})
+        stream = PhasedIndexStream(phases, boundaries=spec.schedule_boundaries(), run_seed=7,
+                                   epoch=0)
+    else:
+        spec = CurriculumSpec.from_mapping({
+            "enabled": True, "total_steps": 40, "advance": "heldout", "patience": 2,
+            "min_delta": 0.05,
+            "phases": [{"name": "a", "add": ["init"]},
+                       {"name": "b", "add": ["mathlib"], "floor_frac": 0.2, "cap_frac": 0.5},
+                       {"name": "c", "add": ["flt"], "floor_frac": 0.6, "cap_frac": 0.9}]})
+        trigger = Trigger(spec)
+        stream = PhasedIndexStream(phases, trigger=trigger, run_seed=7, epoch=0)
+    cfg = dataclasses.replace(cfg, curriculum=tuple(sorted(spec.resolved().items())),
+                              total_steps_override=40)
+
 trainer = Trainer(model=model, cfg=cfg, loss_fn=loss_fn, make_batch=make_batch,
-                  device=args.device)
+                  device=args.device, stream=stream)
 if args.resume:
     trainer.resume(args.resume)
-trainer.fit(args.steps)
+for _ in range(args.steps):
+    trainer.run_step()
+    if trigger is not None:
+        # The stand-in for `Runner._maybe_eval`: WP-C's row, at every step, never improving.
+        trigger.observe(trainer.step, {"heldout_content_loss/init": 1.0,
+                                       "heldout_content_loss/mathlib": 1.0})
 trainer.save(args.out, run_id="s11-resume-probe", host="test")
 print(trainer.state_summary())
 '''
