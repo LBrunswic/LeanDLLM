@@ -1,0 +1,102 @@
+# DRAFT — UNSIGNED — NOT IN config/gates.toml.
+#
+# The v6 generation's first evaluation stanza, drafted by WP-C (doc/v6-gen1-implementation-2026-10-19.md)
+# on 2026-10-19 against the deck doc/v6beta-arms-2026-10-19.md r3 and the maintainer's rulings of that
+# day. It lives HERE and not in config/gates.toml for two mechanical reasons, both of which are the
+# repo's own guards doing their job:
+#   * `tests/unit/test_plan_tree.py::test_every_pre_registered_stage_is_claimed_by_exactly_one_phase`
+#     refuses a `[S<n>]` block no plan/ phase schedules, and the v6 generation has no phase row yet —
+#     stage and experiment ids are the orchestrator's (ruling (3)); S50 is PROVISIONAL;
+#   * `tools/measure/gate_key_producers.py`'s rename rule (a later stanza's `eval.<stage>_x` is
+#     produced iff `eval.s43f_x` is) applies to `s43*` stages only.
+# `tests/unit/test_v6_gates_draft.py` applies BOTH of the gates file's guards to this draft anyway:
+# every `required_measurements` key has a producer (the scan's three rules, with the stage rename),
+# and the stop clause names live instruments. Moving this block into config/gates.toml is the
+# orchestrator's act, with a plan row, a stage id and the maintainer's signature.
+#
+# THRESHOLDS ARE THE DECK'S AND NOTHING ELSE: l1seq primary; 160 draws at e_final (p@1/32/128) and
+# 64 at the mathlib min-val epoch and on each other slice; min_abs_gain 0.012; seeds [1]; draws >= 33
+# (k + 1) valid per scored target ("Validity" line of slide 4). Every other value below is COPIED
+# from [S43h] (the sampler temperature, the validity bounds, the bootstrap) and marked so; the arm
+# and tier NAMES are placeholders until the -v6 configs exist (WP-A).
+schema_version = 1
+
+[S50]
+module = "runs"
+title = "DRAFT (unsigned, provisional id) — the v6 generation-1 reads: one seed per arm, l1seq primary, the single-run rule on the mathlib slice, four slices reported beside it"
+required_tiers = ["unit", "cpu", "lean", "measure"]
+required_measurements = [
+  # validity: can each arm be read at all (every row the v5e scorer emits, under this stage's prefix)
+  "eval.s50_runs_complete", "eval.s50_draw_host", "eval.s50_population_sha",
+  "eval.s50_draws_min", "eval.s50_unverified_frac", "eval.s50_verdict_conflicts",
+  "eval.s50_r9_in_band.a0", "eval.s50_r9_in_band.a4", "eval.s50_r9_in_band.a8",
+  # the stop clause (the emitter reads the epoch-16 checkpoint file; see NOT CLAIMED below)
+  "eval.s50_pointer_emission_ratio_epoch16.a0.seed1",
+  "eval.s50_pointer_emission_ratio_epoch16.a4.seed1",
+  "eval.s50_pointer_emission_ratio_epoch16.a8.seed1",
+  # the floor and the headline on its complement, ON THE MATHLIB SLICE (the primary population)
+  "eval.ambient_floor_v5e_mathlib",
+  "eval.pass32_v5e_complement.a0.seed1", "eval.pass32_v5e_complement.a4.seed1",
+  "eval.pass32_v5e_complement.a8.seed1",
+  # the decision: the SINGLE-RUN rule, one question per arm against a0
+  "eval.s50_paired_gain.a4.seed1", "eval.s50_paired_gain.a8.seed1",
+  "eval.s50_single_gain.a4", "eval.s50_single_ci95.a4", "eval.s50_single_verdict.a4",
+  "eval.s50_single_gain.a8", "eval.s50_single_ci95.a8", "eval.s50_single_verdict.a8",
+  # report-only
+  "eval.s50_pass1", "eval.s50_pass128"]
+do_not_proceed_if = """
+DRAFT — UNSIGNED. Nothing below binds until the maintainer signs it under a stage id the
+orchestrator allocates.
+
+STOP AND RETURN TO THE MAINTAINER (a review trigger) if, at the stop-clause checkpoint, any arm's
+predicted pointer share on held-out real proof positions is below
+`pointer_emission_ratio_epoch16_min` of the gold pointer share.
+
+AN ARM IS UNREAD, and its verdict is `undecided`, if any of the following holds:
+- its run is missing, or short of its last epoch;
+- a (checkpoint epoch, seed) group's draws span more than one card, or any draw ran outside `draw_hosts`;
+- the population's sha is not the slice's entry in `populations_sha`;
+- a scored target has fewer than `draws_min` valid draws (`draws_min_pass128` for pass@128);
+- unverified candidates exceed `unverified_frac_max`, or more than `verdict_conflicts_max` verdicts conflict;
+- R9 at construction is outside its arm's band.
+
+AN ARM IS `better` (or `worse`) THAN a0 only by the single-run rule: the paired target-bootstrap
+interval of its seed-1 pass@32 gain over a0 on the MATHLIB slice excludes 0 AND |mean gain| >=
+`min_abs_gain`. The four other slices are reported beside it and never pooled with it.
+"""
+[S50.thresholds]
+# ── the design (DECK): one seed per arm; the arm/tier names are PLACEHOLDERS until WP-A's configs exist
+arms = ["a0", "a4", "a8"]                                  # a0 = V6-A0 (the control); a4 tree; a8 curriculum
+seeds = [1]
+arms_by_tier = { "pilot40m-v6-a0" = "a0", "pilot40m-v6-a4" = "a4", "pilot40m-v6-a8" = "a8" }   # PLACEHOLDER tiers
+control_tier = "pilot40m-v6-a0"
+epochs = 24                                                # PLACEHOLDER: 252,300 steps x 64 over ~676k rows ~= 23.9 epochs [d]; the real value is the launch's
+checkpoint_epochs = [24]
+# ── the populations: one per slice, pinned by the committed v6 fixture (WP-A writes it)
+population_fixture = "tests/fixtures/eval_populations_v6.json"
+populations_sha = { mathlib = "", p2m = "", ns_euler = "", init = "", std = "" }   # FILLED by the orchestrator from the fixture before any draw
+primary_slice = "mathlib"
+population_seed = 20261004
+# ── validity (DECK: 160 at e_final; 64 at min-val and on each other slice; >= 33 valid per target)
+draws_per_target = 160
+draws_per_target_minval = 64
+draws_per_target_other_slices = 64
+draws_min = 33
+draws_min_pass128 = 129
+# ── the sampler (DECK: l1seq primary); temperature COPIED from [S43h]
+sampler = "ConfidenceSampler"
+sampler_syntax = "l1"
+sampler_max_take_per_step = 1
+sampler_early_exit = true
+sampler_temperature = 0.7
+draw_batch = 32
+draw_hosts = ["node1"]                                     # PLACEHOLDER until the draw cards are allocated
+# ── validity bounds COPIED from [S43h] (not the deck's; to be confirmed at signing)
+unverified_frac_max = 0.01
+verdict_conflicts_max = 0
+pointer_emission_ratio_epoch16_min = 0.5
+# ── the decision rule (DECK): single-run, paired target bootstrap, |gain| floor
+min_abs_gain = 0.012                                       # the largest seed-to-seed spread measured on v5e (lean_core 0.0895 vs 0.0780)
+decision_resamples = 10000
+decision_ci = 0.95
+decision_seed = 20261004

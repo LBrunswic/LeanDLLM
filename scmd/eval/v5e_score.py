@@ -451,7 +451,9 @@ def s43f_measurements(detail: Mapping[str, Any], gate: Mapping[str, Any]) -> lis
     # ── the floor and the headline on its complement ────────────────────────────────────────────
     if floor is not None and names:
         f = len(floor_hit & set(names)) / len(names)
-        rows.append(_row("eval.ambient_floor_v5e_test1000", round(f, 6), None, "report-only",
+        # keyed by the POPULATION (`eval.ambient_floor_v5e_test1000` for every pre-v6 stage; a v6
+        # slice's floor is `eval.ambient_floor_v5e_<slice>`), one floor per population.
+        rows.append(_row(f"eval.ambient_floor_v5e_{pop_key}", round(f, 6), None, "report-only",
                          f"[m] {len(floor_hit & set(names))} of {len(names)} targets closed by the "
                          f"zero-parameter battery ({len(floor.get('battery') or [])} tactics, "
                          f"GAP-M7-007), kernel mode; {floor.get('n_unverified', 0)} battery checks "

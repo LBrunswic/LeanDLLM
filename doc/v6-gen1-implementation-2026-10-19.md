@@ -24,7 +24,7 @@
 | WP-A | the v6a view (option C): `[filters]` (family, private, skip list, unjudged), database-level five-slice splits (`assign_slices`), `cst2k_v6` artifact dir + `repo_cst2k_id` by artifact, `ambient500` core recipe + `PILOT_V6` tiers (`n_core 500`, `core_shown`), optional `binder_links` fields, v6 spec, population fixture by name, `-v6` configs/tests | `v6/wp-a-view` | A0 (first launch) | agent |
 | WP-B1 | `[curriculum]` table, `PhasedIndexStream`, checkpoint phase/trigger state, held-out-triggered advance | `v6/wp-b1-curriculum` | A8 | agent |
 | WP-B2 | `--branch-from` + `require_branchable` + LR-prefix check + `--stop-at-step`; `pad_norm = "content"` + graddiag scheme | `v6/wp-b2-branch-padnorm` | A7, A2 | agent |
-| WP-C | in-loop eval five slices (per-slice class losses, stratified limit, `design_sha` v2); single-run rule + gate keys; X-074 fixes; per-slice populations/floors/`--population-key`; v6 gate-block scaffold | `v6/wp-c-eval` | every read | agent |
+| WP-C | in-loop eval five slices (per-slice class losses, stratified limit, `design_sha` v2); single-run rule + gate keys; X-074 fixes; per-slice populations/floors/`--population-key`; v6 gate-block scaffold | `v6/wp-c-eval` | every read | DONE 2026-10-19 (three commits; §WP-C below) |
 | WP-D | verifier on v6a: v4.34.0 oracle checkout + bench spec, dense-name rows (DECISION), Init/Std axiom audit (gold control), P2M memory caps; tree dump smoke (50 P2M modules) | `v6/wp-d-verify` | scoring; A4 | after WP-A's stand-in view |
 | WP-E | dynamic vocabulary D1–D8 | — | A6 | NOT STARTED: ten design questions for the maintainer (M7 brief, Part 3) |
 
@@ -43,3 +43,61 @@ the integrator runs the full unit+cpu suite before each merge.
    Q2 (embedding/scoring) and Q7 (|D|) are ruled.
 4. `pad_norm = "content"` clipping: pre-register a `clip_norm` rescale by the measured median
    `D_base/D_content`, or run the graddiag measurement first (WP-B2 ships the measurement).
+
+## WP-C — the evaluation side (done 2026-10-19, branch `v6/wp-c-eval`, three `S50(M7)` commits)
+
+Stage id **S50 is PROVISIONAL** (the orchestrator allocates ids). What the other packages consume:
+
+**Rows the in-loop eval writes (WP-B1's `Trigger.observe(step, rows)` input).** `InLoopEval.rows()`
+returns `(name, value, n)` triples, logged through `MetricStore.log_eval` with
+`extra = {design_sha, in_loop: true}` and `estimator = "mdlm_selfnorm_tgrid_v1"`. Order: `heldout_loss`
+(union), `heldout_loss/<split>` per held-out split, then the union's class rows under their bare names
+(`heldout_content_loss`, `heldout_tail_loss`, `heldout_ptr_loss`, `heldout_eos_loss`,
+`heldout_contentonly_loss`, `heldout_ptr_top1_t1`, `heldout_ptr_slot_top1_t1`, `heldout_ptr_isgold_t1`),
+then the same rows per split as `<metric>/<split>` with that population's `n_rows` — so a v6 trigger
+reads `heldout_content_loss/<slice>` (content + pointer positions, `1/t`-weighted ratio of sums, the
+ranking key) and `heldout_contentonly_loss/<slice>` (CLASS_CONTENT only, the 2026-10-18 review's
+statistic). A zero-weight class in a population emits no row. `scored["classes_by_population"]` carries
+the same dict per population in memory. Split names are exactly `schemas.V6_SLICES`.
+
+**`[eval]` keys** (beside the seven that existed): `splits` (list or `"a,b"`; a non-empty SUBSET of
+`data.split`'s names, default all of them), `stratified` (bool; `limit` spread over the splits by
+largest remainder, ≥ 1 per split, an empty slice refused at design time), `limit_per_split`
+(`{ init = 4, std = 2 }`; an explicit quota, unnamed splits take every row). `design_sha` is v=1 for
+every pre-v6 design (three shas pinned in `test_eval_heldout.py`) and v=2 (slice names + quotas in the
+payload) once a design holds out a v6 slice or was drawn stratified. The v5e eval-split rule is now
+eval ⊆ train ⊆ view, and the design's rows are checked disjoint from `source.universe`.
+
+**Population fixture format WP-A writes and WP-C reads** (`tests/fixtures/eval_populations_v6.json`):
+`{"format": "scmd-v6-population/1" (or the v5e string), "final": bool, "populations": {<slice>:
+{"names": sorted list, "names_sha256": sha256("\n".join(sorted names)), "const_ids": [...], "view_id":
+..., optionally "n", "seed", "slice", "by_family", ...}}}`. `load_fixture` validates EVERY entry
+(sorted duplicate-free names hashing to the sha; `const_ids` one per name; `n` the count).
+`draw_slice_populations(view, n_per_slice, seed)` produces the same entries from a view whose
+`splits.json` carries the five slices (pool = rows test-side in the slice's OWN split, module root
+checked against the slice, one `random.Random(seed)` per slice); `v5e-population --slices
+[--n-per-slice mathlib=1000,init=1000,...]` writes the file.
+
+**Scorer keys** (`eval.<stage>_…` via `stage_keys`): a one-seed stanza (`seeds = [1]`) must declare
+`min_abs_gain` and emits `eval.<stage>_single_gain.<arm>`, `_single_ci95.<arm>`,
+`_single_verdict.<arm>` (better / worse / undecided; the two-seed rows are not emitted). Jobs are
+keyed by `arms_by_tier = { "<run_tier>" = "<arm>" }` + `control_tier` when a stage declares them
+(X-074 fix (i); otherwise by the view's arm with control `none`, as before). The population sha is read
+from `populations_sha = { <slice> = "<sha>" }` at `--population-key`, else the scalar
+`test1000_population_sha`. The floor row is `eval.ambient_floor_v5e_<population key>`; floors live at
+`floor/<slice>/floor.json`; a slice's score at `score/<slice>/`; `load_jobs` reads only the jobs whose
+manifest recorded the population's sha. `v5e-ptr` scores a causal checkpoint teacher-forced
+(`arm_path = "ar_teacher_forced"`) and takes `--tree-sidecar`.
+
+**The draft gate block** is `doc/v6-gates-draft-2026-10-19.toml` (`[S50]`, DRAFT/UNSIGNED), NOT in
+`config/gates.toml`: a `[S50]` block there would fail `test_every_pre_registered_stage_is_claimed_by_
+exactly_one_phase` (no plan row yet) and the producer scan's `s43*`-only rename rule.
+`tests/unit/test_v6_gates_draft.py` applies both guards to the draft and scores a synthetic one-seed
+campaign through `v5e-score --gates <draft> --stage S50 --population-key mathlib`. Its thresholds are
+the deck's only (l1seq, 160 / 64, `min_abs_gain = 0.012`, `seeds = [1]`, `draws_min = 33`); the arm and
+tier names and `draw_hosts` are placeholders; the validity bounds are copied from `[S43h]` and say so.
+
+**Not done / left for the orchestrator.** The stop-clause reader still keys on the epoch-16 checkpoint
+file (`cmd_v5e_score` filters `epochs_completed == 16`, key `…_epoch16`); the deck's "~16% of steps"
+needs a `pointer_emission_epoch` key and a renamed row when the block is signed. `tt_score`'s
+pre-registration keys stay `test1000`-shaped (`--population-key` overrides the name only).
