@@ -98,7 +98,8 @@ branch's OWN newest checkpoint once one exists and only otherwise reads the trun
     python -m scmd.train.run --config configs/<trunk>-cd<D>.toml --run-id <trunk>-cd<s> \
         --branch-from <data_root>/runs/<trunk>/ckpt/step_000SSSSS --stop-at-step <s+D> --resume
 
-The trunk stem must survive the trunk's own pruning (`ckpt.keep_epochs`, or `retain = 0`).
+The trunk stem must survive the trunk's own pruning (`ckpt.keep_epochs`, or `ckpt.keep_all = true`
+with `retain = 0` — V6's step-keyed keep-everything switch, the only spelling `retain = 0` accepts).
 """
 
 from __future__ import annotations
@@ -193,7 +194,8 @@ _OPTIONAL: Final[dict[str, tuple[str, ...]]] = {
                   # bit.
                   "ar_scoring"),
     # corpus v5e, `[S43f]`: epochs whose end-of-epoch checkpoint is never pruned. Absent = none.
-    "ckpt": ("keep_epochs",),
+    # V6 (WP-F, review F7): `keep_all` keeps every checkpoint, keyed by step. Absent = false.
+    "ckpt": ("keep_epochs", "keep_all"),
     # code-tree training (X-065..): feed the run seed into `ScmdConfig.init_seed`. The [S43f]
     # post-mortem (`pm/v5e-postmortem`, §2.3) found that seeds 1 and 2 of every arm started from
     # IDENTICAL weights, because `init_seed = 0` was never fed by the run seed — so a two-seed
@@ -213,6 +215,7 @@ _OPTIONAL: Final[dict[str, tuple[str, ...]]] = {
 _OPTIONAL_DEFAULTS: Final[dict[str, Any]] = {
     "beta1": 0.9, "beta2": 0.95, "eps": 1e-8, "schedule_total_steps": 0,
     "dropout_dec": 0.0, "k_choices": "", "k_bucket": False, "len_bucket": False, "view_id": "", "keep_epochs": (),
+    "keep_all": False,
     "pad_weight": 1.0, "pad_norm": "base", "eos_terminator": False, "t_weight": "inv_t",
     "cart_p": 0.0, "cart_prefix": True, "p_block": 0.0, "block_len": 32, "block_unit": "fixed",
     "schedule_shape": "cosine", "decay_frac": 0.0, "decay_shape": "linear", "cooldown_beta2": 0.0,
@@ -585,6 +588,14 @@ class RunSpec:
     #: Named by EPOCH and resolved to steps against the realised `steps_per_epoch`, as
     #: `ckpt.every_steps = 0` is; refused unless every named epoch's end IS a checkpoint step.
     ckpt_keep_epochs: tuple[int, ...] = ()
+    #: `_OPTIONAL`, in `[ckpt]` — V6 (review F7, r4 change #14). Keep EVERY checkpoint, keyed by
+    #: step: the v6 arms are read at a 1x endpoint (step 252,300) and at 3x, and `keep_epochs`
+    #: cannot name that — "epoch" is ill-defined under `[curriculum]`, and `"all"` is a parse error
+    #: on a tuple of ints. Mutually implied with `retain = 0`: `keep_all` needs `retain = 0`,
+    #: `pin_first = 0` and no `keep_epochs` (every one of them is a second policy wearing the first's
+    #: clothes), and `retain = 0` without `keep_all` is refused, so keeping everything is always a
+    #: declared intent and never the accident of an empty slice (`ckpt.prune`).
+    ckpt_keep_all: bool = False
     #: `_OPTIONAL`, in `[objective]` — P17. See `scmd.model.objective.T_WEIGHTS` / `PAD_NORMS`.
     #: `pad_weight` multiplies the `<pad>` tail's loss; `pad_norm` says whether the denominator
     #: follows it; `eos_terminator` writes `<eos>` at each proof's end; `t_weight` is `inv_t`
@@ -706,6 +717,7 @@ class RunSpec:
             ckpt_pin_first=int(cfg["ckpt"]["pin_first"]),
             ckpt_keep_epochs=tuple(int(e) for e in cfg["ckpt"].get(
                 "keep_epochs", _OPTIONAL_DEFAULTS["keep_epochs"])),
+            ckpt_keep_all=bool(cfg["ckpt"].get("keep_all", _OPTIONAL_DEFAULTS["keep_all"])),
             heartbeat_s=float(cfg["supervise"]["heartbeat_s"]),
             intruder_poll_s=float(cfg["supervise"]["intruder_poll_s"]),
             trainer_cpus=str(cfg["supervise"]["trainer_cpus"]),
@@ -765,6 +777,7 @@ class RunSpec:
                 "directly; it is a training configuration this file will not start.")
         self.check_curriculum()
         self.check_keep_epochs()
+        self.check_keep_all()
         if self.warmup_steps >= self.total_steps:
             raise RunError(
                 f"optim.warmup_steps ({self.warmup_steps}) is not shorter than the run "
@@ -802,6 +815,28 @@ class RunSpec:
                 "[curriculum].advance = 'heldout' reads the in-loop held-out eval and [eval] is "
                 "not enabled: every boundary would silently fall on its cap_frac, which is the "
                 "schedule mode wearing the wrong name. Enable [eval] or set advance = 'schedule'.")
+
+    def check_keep_all(self) -> None:
+        """`ckpt.keep_all` and `ckpt.retain = 0` imply each other, and `keep_all` admits no pin.
+
+        `retain = 0` once kept everything by `prune`'s empty slice, documented nowhere; a run that
+        meant 16 and typed 0 filled a disk silently. Now the intent has one spelling, and a mix —
+        `keep_all` beside `keep_epochs`, `pin_first` or a positive `retain` — is refused as two
+        policies, because the second one would never act and a reader would believe it did."""
+        if self.ckpt_keep_all:
+            extra = {k: v for k, v in (("retain", self.ckpt_retain),
+                                       ("pin_first", self.ckpt_pin_first),
+                                       ("keep_epochs", list(self.ckpt_keep_epochs))) if v}
+            if extra:
+                raise RunError(
+                    f"ckpt.keep_all = true beside {extra}: keep-all keeps every checkpoint, so a "
+                    "retention window, a pinned prefix or a kept epoch is a second policy that "
+                    "never acts. Set retain = 0, pin_first = 0 and no keep_epochs with keep_all.")
+        elif self.ckpt_retain <= 0:
+            raise RunError(
+                f"ckpt.retain = {self.ckpt_retain} without ckpt.keep_all = true. Zero used to keep "
+                "every checkpoint by the accident of an empty slice; keeping everything is a "
+                "declared intent now — say `keep_all = true` (with retain = 0), or retain >= 1.")
 
     def check_keep_epochs(self) -> None:
         """`ckpt.keep_epochs`: each named epoch in `[1, epochs]`, and its end a checkpoint step —
@@ -2481,7 +2516,8 @@ class Runner:
                                  host=self.host.name)
         dropped = ckpt_mod.prune(self.paths.ckpt, keep_last=self.spec.ckpt_retain,
                                  keep_steps=self.spec.ckpt_keep_steps,
-                                 pin_first=self.spec.ckpt_pin_first)
+                                 pin_first=self.spec.ckpt_pin_first,
+                                 keep_all=self.spec.ckpt_keep_all)
         payload: dict[str, Any] = {"step": self.trainer.step, "stem": stem.name,
                                    "pruned": len(dropped)}
         if getattr(self.source, "stats", None):

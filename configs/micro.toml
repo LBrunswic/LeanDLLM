@@ -186,3 +186,6 @@ pin_first = 8
 # `_OPTIONAL` (corpus v5e, [S43f]'s policy): epochs whose end-of-epoch checkpoint is never pruned.
 # None here — a step cadence of 500 does not land on epoch ends; declared as every optional key is.
 keep_epochs = []
+# `_OPTIONAL` (V6, review F7): keep every checkpoint, keyed by step — the only spelling `retain = 0`
+# accepts. Off here (the sliding window above is the policy); declared as every optional key is.
+keep_all = false

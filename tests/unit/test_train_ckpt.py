@@ -488,3 +488,26 @@ save(stem_for(out, 20), model=model, optimizer=opt, ema=Ema(model), step=20, epo
      config_resolved={"k": 1}, _fault_hook=hook)
 raise SystemExit("the fault hook did not fire at " + phase)
 '''
+
+
+def test_keep_all_keeps_every_checkpoint_and_keep_last_zero_is_refused_without_it(tmp_path):
+    """V6 (review F7, `ckpt.keep_all`): the v6 arms are read at a 1x endpoint (step 252,300) and at
+    3x, and `keep_epochs` cannot name a step under `[curriculum]`. `keep_last = 0` used to keep
+    everything by the accident of an empty slice — undocumented, unvalidated, and indistinguishable
+    from a typo. Keeping everything is now a DECLARED intent: `keep_all=True` keeps every stem,
+    `keep_last=0` alone is refused, and `keep_all` beside a pin is refused as two policies."""
+    for step in (10, 20, 30, 40):
+        _save(tmp_path, step=step)
+    assert C.prune(tmp_path, keep_last=1, keep_all=True) == []
+    assert [s.name for s in C.list_checkpoints(tmp_path)] == [
+        "step_00000010", "step_00000020", "step_00000030", "step_00000040"]
+    with pytest.raises(C.CheckpointError, match="keep_all"):
+        C.prune(tmp_path, keep_last=0)
+    with pytest.raises(C.CheckpointError, match="two policies"):
+        C.prune(tmp_path, keep_all=True, pin_first=2)
+    with pytest.raises(C.CheckpointError, match="two policies"):
+        C.prune(tmp_path, keep_all=True, keep_steps=(10,))
+    # nothing was deleted by any of the refusals
+    assert len(C.list_checkpoints(tmp_path)) == 4
+    # the default is the sliding window it always was
+    assert [s.name for s in C.prune(tmp_path, keep_last=2)] == ["step_00000010", "step_00000020"]
