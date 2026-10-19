@@ -1,0 +1,82 @@
+# The A1 (bridge-arm) TRAINING view of corpus v6a — Mathlib + Init + Std only (r4 row 2) —  (scmdb/5, 59a84fd0…) with the FITTED cst2k_v6 (the `encode`
+# stage): rows over Lt / Ly are refused and a proof leaves its `<eos>` a position (`proof_eos`). Everything is `v6a-ml-standin.toml`'s
+# but the tokenizer, `[fields] binder_links` (carried from here on: the DV arm reads them) and the
+# database feature it needs. Format and keys: scmd/data/view/spec2.py; record:
+# doc/v6-view-build-2026-10-19.md.
+[view]
+name = "v6a-ml-cst2k-encode-a1"
+database_id = "59a84fd0825ec6e1d9f0a3e07caedc052e0d3363a8b30fbaa789af5ab13d0272"
+
+[database]
+needs = ["premise_rule_v3", "relations", "text_layer", "row_check_kernel", "eqns", "structures", "binder_links"]
+
+[tokenizer]
+key = "cst2k"
+artifact = "scmd/tok/artifacts/cst2k_v6"
+stage = "encode"
+
+[fields]
+binder_links = true
+
+[geometry]
+# the symbols stage measures lengths in base symbols and refuses no row for length; the pins are
+# the v5e training view's (provisional for v6: `doc/v6-view-build-2026-10-19.md` measures them)
+lt = 1024
+ly = 512
+lp = 256
+k_max = 128
+k_buckets = [16, 32, 64, 128]
+index_pool = 1024
+refuse = true
+proof_eos = true
+
+[target]
+families = ["print", "term"]
+
+[term]
+strip_mdata = false
+drop_autoparam = false
+budget = 50000
+
+[cutoff]
+policy = "sym_total"
+budget = 64
+
+[distractors]
+draw = "F"
+report = ["H_match", "U"]
+
+[companions]
+equations = true
+ctors_max = 8
+
+[filters]
+statuses = ["ok"]
+dedup = "alpha"
+# option C: the database's `select` globs less `Theorems.**` (FLT's shims, 0 ok rows); `Mathlib.**`
+# leaves the umbrella `Mathlib` out as the corpus spec does
+# A1 (r4): Mathlib + Init + Std only; the slices are --reuse'd from the full view (a subset of its rows)
+modules = ["Mathlib.**", "Init.**", "Std.**"]
+# (the full view's list, for the record: "Mathlib.**", "P2M.Sol.**", "Definitions.**", "NavierStokes", "NavierStokes.**",
+#            "Euler", "Euler.**", "Init.**", "Std.**")
+exclude_private = true
+# the v6.beta certification's 20,291 uncertified (c, module) rows, by file and sha256 — ONE skip list
+# for the whole generation (review F11): the note records the gate-5 state it was frozen at, and a
+# later certification (a shorter list) is another view_id, never an edit of this one
+skip = { path = "/data/scmd-bench/releases/v6.beta-59a84fd0825ec6e1/UNCERTIFIED.jsonl", sha256 = "3cd665abe6844d9399226cc165d124099efa25a24835160d5ab4e2c2926586b2", note = "v6.beta README 2026-10-19: gate 5 phase A on ws-rtx5080-third finished 2026-10-19T00:34Z with 6,741 rows in 427 modules unjudged (module_failed); phase A on those modules still running; the 20,291 text rows of those modules are skipped (maintainer option A, 2026-10-18)" }
+# the 30 sufficiency.jsonl targets marked unjudged (joined by name; the file is sorted by target)
+exclude_unjudged = true
+
+[splits]
+scheme = "slices"
+seed = 20261019
+# the mathlib slice is [S43f]'s test1000 carried over BY NAME (name@module fallback)
+carry = "tests/fixtures/eval_populations_v5e.json"
+carry_key = "test1000"
+p2m = 500
+ns_euler = 250
+init = 1000
+std = 1000
+
+[cores]
+arms = ["none"]

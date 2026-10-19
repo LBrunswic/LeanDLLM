@@ -1,0 +1,100 @@
+# pilot-40M on corpus v6a (option C; `doc/v6beta-arms-2026-10-19.md` r4; `doc/v6-gen1-briefs/M2-view-port.md`)
+# — the shared base of the v6 generation-1 arms. Model tier `pilot_v6` (`scmd.model.scmd.PILOT_V6`):
+# `pilot_v5e` with the release's 500 ambient constants as a SHOWN static core (`n_core = 500`,
+# `core_shown`, arm `ambient500`, `config/views/cores/ambient500.json`), V_out = 3,060, and the v5e
+# geometry (Lt 1,024 / Ly 512 / Lp 256 / k_max 128 / H 1,024), PROVISIONAL for v6 until the measured
+# geometry (`doc/v6-view-build-2026-10-19.md` §6) moves it in its own commit.
+#
+# THE SCHEDULE (r4 row 1, maintainer ruling D9 2026-10-19; review F4/F7): EVERY arm trains a WSD TRUNK
+# of 3 x 252,300 = 756,900 steps, read at a 1x cooldown endpoint ending at exactly step 252,300
+# (`pilot40m-v6-cd1x.toml`, branched with `--branch-from <trunk step_000235480> --stop-at-step 252300`,
+# WP-B2's flags) and at the 3x end. The trunk's own cooldown is ~50k steps at 3x:
+#   decay_frac = 50,460 / 756,900 = 0.0666667 -> decay starts at round(756,900 x 0.9333333) = 706,440.
+# `epochs` makes the run's total steps cover 756,900 at the measured steps/epoch; `--stop-at-step
+# 756900` ends it there (the schedule is pinned by `schedule_total_steps`, not by `epochs`):
+#   review F5's tally, six families (no Definitions): 665,003 rows -> ceil(665,003 / 64) = 10,391
+#   steps/epoch -> 756,900 / 10,391 = 72.84 -> epochs = 73 (758,543 steps >= 756,900);
+#   with Definitions: 683,244 rows -> 10,676 steps/epoch -> 70.9 -> 71 epochs.
+# The view's own trainable count (every slice's train side, after the twin rule) is what counts at
+# launch; `data.n_examples` and `run.epochs` are re-derived against it then, in the same commit.
+#
+# THE ARMS. `pilot40m-v6-none.toml` (A0) and its siblings include this file and set `run.tier` and
+# `run.model_tier` and nothing else. One seed per arm; `init_seed_from_run` so the weights follow it.
+#
+# PLACEHOLDERS THAT REFUSE. `data.view_id` is refused by `check_view_id` (not 64 hex) and
+# `data.n_examples` against the view's trainable count (`scmd.train.v5e.identity`) until the encode
+# view exists (`/data/scmd/shards/corpus_v6_ml_view`). No host admits a v6 pilot tier yet
+# (`tests/unit/test_train_v6_configs.py`): placement is the orchestrator's.
+
+include = "base.toml"
+
+[run]
+arm = "scmd"
+tier = "pilot40m-v6"
+model_tier = "pilot_v6"
+device = "auto"
+require_cuda = true
+# 73 x 10,391 = 758,543 >= 756,900 (see the arithmetic above); the run stops at 756,900
+epochs = 73
+init_seed_from_run = true
+
+[data]
+source = "shards"
+shard = "corpus_v6_ml_view"
+tokenizer = "cst2k"
+# PLACEHOLDER until the v6 encode view is built: `check_view_id` refuses it (not a 64-hex view_id)
+view_id = "placeholder:the-v6a-encode-view-is-not-built-yet"
+# PLACEHOLDER: review F5's six-family tally; refused against the view's trainable count at launch
+n_examples = 665003
+# the five database-level held-out slices (`scmd.data.view.splits2.assign_slices`, `schemas.V6_SLICES`):
+# a row trains when it is train-side in every one, by const id (`assignment_by_id`)
+split = "mathlib,p2m,ns_euler,init,std"
+k_bucket = true
+len_bucket = true
+
+[optim]
+micro_batch = 8
+accum_steps = 8
+peak_lr = 3e-4
+floor_lr = 3e-5
+warmup_steps = 2000
+# the WSD trunk: hold the peak, then a 50,460-step cooldown to the floor ending at step 756,900
+schedule_shape = "wsd"
+schedule_total_steps = 756900
+decay_frac = 0.0666667
+
+[objective]
+# the [S43f] eos arm's objective, as `pilot40m-v5e.toml` ships it
+eos_terminator = true
+pad_weight = 0.1
+
+[precision]
+autocast = "bf16"
+
+[perf]
+compile_model = true
+flex_cross_attention = true
+
+[hardware]
+gpu_name = ""
+
+[eval]
+# the in-loop held-out score over the five slices (WP-C wires the per-slice rows and the stratified
+# limit): every 5,000 steps, 1,000 rows drawn per slice (`stratified`), 4 t-draws (the default is 2,
+# review F7), and at step zero so a broken eval is broken at the origin
+enabled = true
+every_steps = 5000
+limit = 1000
+draws = 4
+micro_batch = 32
+at_step_zero = true
+stratified = true
+
+[ckpt]
+# every 8,410 steps (756,900 / 8,410 = 90 checkpoints; 252,300 = 30 x 8,410 and the 1x branch point
+# 235,480 = 28 x 8,410 are both checkpoint steps), and EVERY one kept: `keep_all` is the NEW
+# step-keyed switch (review F7 / r4 row 14; WP-F's implementation supersedes the minimal one on this
+# lineage) — `retain` is base.toml's and not read under it
+every_steps = 8410
+keep_all = true
+pin_first = 0

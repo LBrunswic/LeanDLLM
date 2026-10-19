@@ -1,0 +1,21 @@
+# pilot-40M on corpus v6a, arm A1 (`doc/v6beta-arms-2026-10-19.md` r4): the bridge arm — the family
+# list Mathlib + Init + Std only (the view `config/views/v6a-ml-cst2k-encode-a1.toml`, shard
+# `corpus_v6_ml_view_a1`, the same cst2k_v6, slices `--reuse`d from the full view's), so its composition
+# resembles v5e's twelve runs. The trunk is `pilot40m-v6.toml`'s (756,900 steps); the epochs follow the
+# smaller population: review F5's 230,472 usable rows -> ceil(230,472 / 64) = 3,602 steps/epoch ->
+# 1x = 252,300 / 3,602 = 70.0 epochs (82 at the deck's v5e yields 0.948 x 0.904, i.e. ~197k rows) and
+# the 3x trunk = 756,900 / 3,602 = 210.1 -> epochs = 211; re-derived against the a1 view's trainable
+# count at launch. A1 launches first and no arm is read before its bridge check passes (r4 row 2).
+
+include = "pilot40m-v6.toml"
+
+[run]
+tier = "pilot40m-v6-a1"
+model_tier = "pilot_v6"
+# 211 x 3,602 = 760,022 >= 756,900; the run stops at 756,900
+epochs = 211
+
+[data]
+shard = "corpus_v6_ml_view_a1"
+view_id = "placeholder:the-v6a-a1-encode-view-is-not-built-yet"
+n_examples = 230472

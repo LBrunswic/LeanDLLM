@@ -13,6 +13,28 @@ What changed from v5d's (`scmd.data.view.splits`, kept as it is for the v5d buil
 Unchanged: `file` holds out 5% of module families by a seeded hash (`splits.family_of`);
 `novel_premises` takes premises (gold theorems) rarest first, ties by a seeded hash, until 5% of the
 rows are test-side; the frozen evaluation populations are forced test-side.
+
+THE v6 SLICES (`assign_slices`, corpus v6a, option C; `doc/v6-gen1-briefs/M2-view-port.md` §4). Five
+named splits, `schemas.V6_SLICES` = (mathlib, p2m, ns_euler, init, std), assigned at the DATABASE
+level by const id over every filtered ok row, so every later view of the database `restrict`s to
+them. A row is test-side in ITS OWN slice only (the slice its module belongs to: `slice_of`), and
+train-side in every other; a `Definitions.**` row belongs to no slice and is train-only. The draws:
+- `mathlib`: `[S43f]`'s test1000 carried over BY NAME (`name@module` where the fixture keyed it so;
+  a name two v6 rows share holds BOTH out, counted `ambiguous`), with whether the carried row's
+  `decl_uid` still matches recorded per entry (const ids are not stable across databases);
+- `p2m`: whole `family_of` GROUPS (an FLT solution's sibling modules are one family), drawn in a
+  seeded order until at least `sizes["p2m"]` rows are test-side;
+- `ns_euler`, `init`, `std`: `random.Random(seed).sample(sorted(keys), n)` over each slice's rows.
+One `random.Random(seed)`, consumed in that order. Then THE TWIN RULE (review F1, binding): a
+held-out row's statement α-class has NO train-side member in any family — every member of a class
+with a test member is held out in its own slice, so none of them is train-side in every slice, and `[S43e]`'s two guards are emitted as `stats` (`cross_split_alpha_twins`, which the rule
+makes 0 by construction and which is re-counted rather than assumed, and `alpha_dups_within_train`).
+A twin is pulled test-side in ITS OWN slice (never another: the evaluation side pools a
+slice's rows by module root), counted per slice (`closed_by_alpha_class`); a class with a member of
+no slice (`Definitions.**`) is dropped from the hold-out whole (`dropped_for_no_slice_twin`). The `mathlib` carry is by name AND statement alpha
+digest (review F6: v5e is Lean v4.33.1, v6a v4.34.0 / mathlib 5ed29652): each entry records
+`stmt_identical`, and the three counts name present / statement identical / statement changed are
+reported.
 """
 from __future__ import annotations
 
@@ -26,6 +48,42 @@ from scmd.data.view.splits import family_of, frozen_names  # noqa: F401  (re-exp
 
 SPLITS = ("file", "novel_premises")
 FORMAT = "scmd-view-splits/2"
+#: the v6 five-slice assignment's format and its default draw sizes (the carried `mathlib` slice has
+#: no size: it is whatever of test1000 resolves)
+FORMAT_SLICES = "scmd-view-splits/3"
+SLICE_SIZES: Mapping[str, int] = {"p2m": 500, "ns_euler": 250, "init": 1000, "std": 1000}
+SLICE_SEED = 20261019
+
+
+def slice_of(module: str) -> str | None:
+    """The v6 slice a module's rows belong to, or None (`Definitions.**`: train-only)."""
+    if module.startswith("Mathlib."):
+        return "mathlib"
+    if module.startswith("P2M.Sol."):
+        return "p2m"
+    if module in ("NavierStokes", "Euler") or module.startswith(("NavierStokes.", "Euler.")):
+        return "ns_euler"
+    if module.startswith("Init."):
+        return "init"
+    if module.startswith("Std."):
+        return "std"
+    return None
+
+
+def splits_of(doc: Mapping[str, Any]) -> tuple[str, ...]:
+    """The split names a splits document carries (`SPLITS` for a document written before the key)."""
+    return tuple(doc.get("splits") or SPLITS)
+
+
+def row_keys(rows: Sequence[Mapping[str, Any]]) -> dict[int, str]:
+    """`c -> key`: the row's name, or `name@module` where two rows share a name (the evaluation
+    population's keying, `scmd.eval.v5e_population.view_rows`)."""
+    dup = collections.Counter(r["name"] for r in rows)
+    return {int(r["c"]): (r["name"] if dup[r["name"]] == 1 else f"{r['name']}@{r['module']}") for r in rows}
+
+
+def names_sha(names: Iterable[str]) -> str:
+    return hashlib.sha256("\n".join(sorted(names)).encode("utf-8")).hexdigest()
 
 
 def _h(seed: int, key: str) -> int:
@@ -113,21 +171,206 @@ def assign(rows: Sequence[Mapping[str, Any]], *, seed: int, frac_file: float = 0
                       "novel_premises_passes": None if auc is None else abs(auc - 0.5) <= novel_auc_max}}
 
 
+def assign_slices(rows: Sequence[Mapping[str, Any]], *, seed: int = SLICE_SEED,
+                  carry: Sequence[Mapping[str, Any]] = (), sizes: Mapping[str, int] | None = None,
+                  slices: Sequence[str] | None = None) -> dict[str, Any]:
+    """The v6 five-slice assignment (module docstring). `rows`: one per candidate row, `{c, module,
+    name, alpha (hex), uid}`. `carry`: the fixture's entries for the `mathlib` slice, each
+    `{key, decl_uid}` (`decl_uid` may be empty when unknown). `sizes`: the draw per drawn slice."""
+    import random
+    from scmd.common.schemas import V6_SLICES
+    slices = tuple(slices or V6_SLICES)
+    sizes = dict(SLICE_SIZES if sizes is None else sizes)
+    ids = [int(r["c"]) for r in rows]
+    if len(set(ids)) != len(ids):
+        raise ValueError("assign_slices: a const id appears twice")
+    by_id = {int(r["c"]): r for r in rows}
+    key_of = row_keys(rows)
+    side = {c: {s: "train" for s in slices} for c in ids}
+    own: dict[int, str | None] = {int(r["c"]): slice_of(r["module"]) for r in rows}
+    pools: dict[str, list[int]] = {s: [] for s in slices}
+    for r in rows:
+        sl = own[int(r["c"])]
+        if sl is not None:
+            pools[sl].append(int(r["c"]))
+    report: dict[str, dict[str, Any]] = {}
+    # ---- mathlib: the carried population, by name ----
+    by_name: dict[str, list[int]] = collections.defaultdict(list)
+    by_name_mod: dict[tuple[str, str], list[int]] = collections.defaultdict(list)
+    uid_of = {int(r["c"]): str(r.get("uid") or "") for r in rows}
+    for r in rows:
+        by_name[r["name"]].append(int(r["c"]))
+        by_name_mod[(r["name"], r["module"])].append(int(r["c"]))
+    car = {"n_entries": len(carry), "resolved": 0, "unresolved": [], "ambiguous": 0,
+           "decl_uid_matched": 0, "decl_uid_known": 0, "outside_mathlib": 0,
+           # review F6: name present / statement identical (alpha digest equal) / statement changed
+           "name_present": 0, "statement_identical": 0, "statement_changed": 0, "alpha_known": 0,
+           "entries": []}
+    alpha_of = {int(r["c"]): str(r["alpha"]) for r in rows}
+    test_ml: list[int] = []
+    for e in carry:
+        key = str(e["key"])
+        if "@" in key:
+            nm, mod = key.split("@", 1)
+            cands = by_name_mod.get((nm, mod), [])
+        else:
+            cands = by_name.get(key, [])
+        cands = [c for c in cands if own[c] == "mathlib"] if cands else []
+        if not cands:
+            car["unresolved"].append(key)
+            car["outside_mathlib"] += bool(by_name.get(key.split("@", 1)[0]))
+            continue
+        car["resolved"] += 1
+        car["name_present"] += 1
+        car["ambiguous"] += len(cands) > 1
+        want = str(e.get("decl_uid") or "")
+        car["decl_uid_known"] += bool(want)
+        matched = bool(want) and any(uid_of[c] == want for c in cands)
+        car["decl_uid_matched"] += matched
+        a_want = str(e.get("alpha") or "")
+        car["alpha_known"] += bool(a_want)
+        identical = bool(a_want) and any(alpha_of[c] == a_want for c in cands)
+        car["statement_identical"] += identical
+        car["statement_changed"] += bool(a_want) and not identical
+        car["entries"].append({"key": key, "const_ids": sorted(cands), "decl_uid_matched": matched,
+                               "stmt_identical": identical if a_want else None})
+        test_ml.extend(cands)
+    for c in test_ml:
+        side[c]["mathlib"] = "test"
+    report["mathlib"] = {"rule": "[S43f]'s test1000 carried over BY NAME (name@module where the fixture "
+                                 "keyed it so) AND statement alpha digest (stmt_identical per entry; "
+                                 "review F6); a name two v6 rows share holds both out", "carry": car,
+                         "pool": len(pools["mathlib"])}
+    rng = random.Random(int(seed))
+    # ---- p2m: whole family_of groups ----
+    groups: dict[str, list[int]] = collections.defaultdict(list)
+    mod_of = {int(r["c"]): r["module"] for r in rows}
+    for c in pools["p2m"]:
+        groups[family_of(mod_of[c])].append(c)
+    order = rng.sample(sorted(groups), len(groups)) if groups else []
+    taken: list[str] = []
+    n_p2m = 0
+    for g in order:
+        if n_p2m >= sizes.get("p2m", 0):
+            break
+        taken.append(g)
+        for c in groups[g]:
+            side[c]["p2m"] = "test"
+        n_p2m += len(groups[g])
+    report["p2m"] = {"rule": f"whole family_of groups in random.Random({seed})'s sample order of the sorted "
+                             f"group names, until >= {sizes.get('p2m', 0)} rows", "groups_taken": taken,
+                     "n_groups": len(groups), "pool": len(pools["p2m"]), "target": sizes.get("p2m", 0)}
+    # ---- ns_euler, init, std: a seeded sample of keys ----
+    for sl in ("ns_euler", "init", "std"):
+        keys = sorted(key_of[c] for c in pools[sl])
+        n = min(int(sizes.get(sl, 0)), len(keys))
+        drawn = set(rng.sample(keys, n)) if n else set()
+        c_of = {key_of[c]: c for c in pools[sl]}
+        for k in drawn:
+            side[c_of[k]][sl] = "test"
+        report[sl] = {"rule": f"random.Random({seed}).sample(sorted(keys), {sizes.get(sl, 0)}) over the slice's "
+                              "rows, after the slices before it consumed the same generator",
+                      "pool": len(keys), "target": int(sizes.get(sl, 0)), "short": n < int(sizes.get(sl, 0))}
+    # ---- THE TWIN RULE (F1): a held-out row's statement α-class has no train-side member ----
+    # Every member of a class with a test member is held out in ITS OWN slice (never in another:
+    # the evaluation side pools a slice's test rows by module root, WP-C's `slice_pools`), so none of
+    # them is train-side in every slice. A class with a member of NO slice (`Definitions.**`) cannot
+    # be held out that way: its test marks are dropped (the whole class trains) and counted.
+    by_alpha: dict[str, list[int]] = collections.defaultdict(list)
+    for r in rows:
+        by_alpha[r["alpha"]].append(int(r["c"]))
+    closed = {sl: 0 for sl in slices}
+    dropped = {sl: 0 for sl in slices}
+    dropped_classes = 0
+    for members in by_alpha.values():
+        if len(members) < 2 or not any(side[c][sl] == "test" for c in members for sl in slices):
+            continue
+        if any(own[c] is None for c in members):
+            dropped_classes += 1
+            for c in members:
+                for sl in slices:
+                    if side[c][sl] == "test":
+                        side[c][sl] = "train"
+                        dropped[sl] += 1
+            continue
+        for c in members:
+            if side[c][own[c]] != "test":
+                side[c][own[c]] = "test"
+                closed[own[c]] += 1
+    # re-counted, never assumed: a test row of any slice whose class has a TRAIN row (train-side in
+    # every slice) anywhere; the rule above makes it 0, and the number is a pre-registered row
+    trainable = {c for c in ids if all(side[c][sl] == "train" for sl in slices)}
+    train_alpha = {alpha_of[c] for c in trainable}
+    twins_vs_train = sum(1 for c in ids if c not in trainable and any(side[c][sl] == "test" for sl in slices)
+                         and alpha_of[c] in train_alpha)
+    if twins_vs_train:
+        raise ValueError(f"the twin rule failed: {twins_vs_train} held-out rows share a statement alpha class "
+                         "with a train row")
+    for c in ids:
+        if any(side[c][sl] == "test" for sl in slices if sl != own[c]):
+            raise ValueError(f"row {c} is test-side outside its own slice")
+    seen_keys: set[tuple[str, str]] = set()
+    dups_in_train = 0
+    for c in sorted(trainable):
+        r = by_id[c]
+        if "proof_key" in r:
+            kk = (alpha_of[c], str(r["proof_key"]))
+            dups_in_train += kk in seen_keys
+            seen_keys.add(kk)
+    # ---- what came out ----
+    out_slices: dict[str, Any] = {}
+    for sl in slices:
+        test = sorted(c for c in ids if side[c][sl] == "test")
+        names = sorted(key_of[c] for c in test)
+        outside = sum(1 for c in test if own[c] != sl)
+        out_slices[sl] = {**report.get(sl, {}), "n": len(test), "const_ids": test, "names": names,
+                          "names_sha256": names_sha(names), "closed_by_alpha_class": closed[sl],
+                          "dropped_for_no_slice_twin": dropped[sl], "test_outside_own_slice": outside}
+    car["dropped_for_no_slice_twin"] = sum(1 for e in car["entries"]
+                                           if not any(side[c]["mathlib"] == "test" for c in e["const_ids"]))
+    twins = sum(1 for c in ids if sum(side[c][sl] == "test" for sl in slices) > 1)
+    multi = sum(1 for c in ids if any(side[c][sl] == "test" for sl in slices if sl != own[c]))
+    return {"format": FORMAT_SLICES, "scheme": "slices", "seed": int(seed), "splits": list(slices),
+            "sizes": {k: int(v) for k, v in sizes.items()},
+            "assignment_by_id": {str(c): side[c] for c in ids},
+            "slices": out_slices,
+            "stats": {"n_rows": len(rows), "n_per_slice_pool": {sl: len(pools[sl]) for sl in slices},
+                      "n_no_slice": sum(1 for c in ids if own[c] is None),
+                      "test_rows": {sl: out_slices[sl]["n"] for sl in slices},
+                      "train_rows": sum(1 for c in ids if all(side[c][sl] == "train" for sl in slices)),
+                      "closed_by_alpha_class": sum(closed.values()),
+                      "dropped_for_no_slice_twin": sum(dropped.values()), "dropped_classes": dropped_classes,
+                      "cross_slice_alpha_twins": twins, "test_outside_own_slice": multi,
+                      # [S43e]'s two split guards, carried over as pre-registered rows (review F1)
+                      "cross_split_alpha_twins": twins_vs_train,
+                      "alpha_dups_within_train": dups_in_train,
+                      "n_alpha_classes_shared": sum(1 for v in by_alpha.values() if len(v) > 1),
+                      "carry": {k: v for k, v in car.items() if k != "entries"}}}
+
+
 def audit(rows: Sequence[Mapping[str, Any]], doc: Mapping[str, Any]) -> dict[str, Any]:
     """The split keys re-derived from an assignment: α-duplicates inside train (statement alpha and
     proof both equal), cross-split α-twins (a test row whose statement's alpha digest a train row of
     the same split shares), and the novel-premises effect size."""
     side = {int(c): s for c, s in doc["assignment_by_id"].items()}
-    train_all = [r for r in rows if all(side[int(r["c"])][s] == "train" for s in SPLITS)]
+    names = splits_of(doc)
+    train_all = [r for r in rows if all(side[int(r["c"])][s] == "train" for s in names)]
     seen, dups = set(), 0
     for r in train_all:
         key = (r["alpha"], r["proof_key"])
         dups += key in seen
         seen.add(key)
     twins = 0
-    for s in SPLITS:
-        train_alpha = {r["alpha"] for r in rows if side[int(r["c"])][s] == "train"}
-        twins += sum(1 for r in rows if side[int(r["c"])][s] == "test" and r["alpha"] in train_alpha)
+    if doc.get("scheme") == "slices":
+        # the v6 slices: a row is TRAIN when train-side in every slice (the run's universe), so a
+        # held-out row's twins are counted against that set, over every slice at once
+        train_alpha = {r["alpha"] for r in train_all}
+        twins = sum(1 for r in rows if any(side[int(r["c"])][s] == "test" for s in names)
+                    and r["alpha"] in train_alpha)
+    else:
+        for s in names:
+            train_alpha = {r["alpha"] for r in rows if side[int(r["c"])][s] == "train"}
+            twins += sum(1 for r in rows if side[int(r["c"])][s] == "test" and r["alpha"] in train_alpha)
     st = doc["stats"]
     return {"v5e.alpha_dups_within_train": dups, "v5e.cross_split_alpha_twins": twins,
             "v5e.novel_premises_auc_deviation": st.get("novel_premises_auc_deviation"),
@@ -146,6 +389,7 @@ def split_rows(shard) -> list[dict[str, Any]]:
         h.update(shard.ex("proof", i).tobytes())
         h.update(shard.ex("proof_holes", i).tobytes())
         out.append({"c": c, "module": shard.modules[int(shard.module[i])], "name": consts[c]["name"],
+                    "uid": str(consts[c].get("uid") or ""), "package": str(consts[c].get("package") or ""),
                     "alpha": bytes(shard.alpha[i]).hex(), "w": w,
                     "w_premise": [consts[x]["role"] == RL.THEOREM for x in w],
                     "w_names": [consts[x]["name"] for x in w], "proof_key": h.hexdigest()})
@@ -175,16 +419,49 @@ def restrict(doc: Mapping[str, Any], rows: Sequence[Mapping[str, Any]], *, sourc
         raise ValueError(f"{len(missing)} rows have no side in {source} (first: {missing[:5]}): "
                          "the reference view must hold every row of this one")
     ids = [int(r["c"]) for r in rows]
-    out = {k: v for k, v in doc.items() if k not in ("assignment_by_id", "audit", "stats")}
+    names = splits_of(doc)
+    out = {k: v for k, v in doc.items() if k not in ("assignment_by_id", "audit", "stats", "slices")}
     out["assignment_by_id"] = {str(c): dict(side[str(c)]) for c in ids}
     out["assigned_on"] = source
     st = dict(doc["stats"])
     st.update({"n_rows": len(ids),
-               "test_rows": {s: sum(1 for c in ids if side[str(c)][s] == "test") for s in SPLITS},
-               "train_rows": sum(1 for c in ids if all(side[str(c)][s] == "train" for s in SPLITS)),
+               "test_rows": {s: sum(1 for c in ids if side[str(c)][s] == "test") for s in names},
+               "train_rows": sum(1 for c in ids if all(side[str(c)][s] == "train" for s in names)),
                "reference_n_rows": doc["stats"]["n_rows"]})
     out["stats"] = st
+    if "slices" in doc:
+        # the v6 slices' membership, restricted to the rows present (a row the tokenizer refused
+        # leaves its slice); the reference's count is kept beside
+        have = set(ids)
+        key_of = row_keys(rows)
+        out["slices"] = {}
+        for sl, e in doc["slices"].items():
+            test = sorted(c for c in e["const_ids"] if int(c) in have)
+            nm = sorted(key_of[c] for c in test)
+            out["slices"][sl] = {**e, "n": len(test), "const_ids": test, "names": nm, "names_sha256": names_sha(nm),
+                                 "reference_n": int(e["n"])}
     return out
+
+
+def population_fixture(doc: Mapping[str, Any], manifest: Mapping[str, Any], *, splits_sha256: str) -> dict[str, Any]:
+    """`tests/fixtures/eval_populations_v6.json`: one evaluation population per v6 slice, keyed by
+    the view's row keys, with the view it was read on (M7 brief, Part 1(a))."""
+    if "slices" not in doc:
+        raise ValueError("population_fixture reads a five-slice assignment (`assign_slices`)")
+    pops = {}
+    for sl, e in doc["slices"].items():
+        pops[sl] = {"n": int(e["n"]), "rule": e.get("rule"), "names": list(e["names"]),
+                    "names_sha256": e["names_sha256"], "const_ids": [int(c) for c in e["const_ids"]],
+                    "view_id": manifest["view"]["view_id"], "database_id": manifest["view"]["database_id"],
+                    "view_stage": manifest.get("stage"), "splits_sha256": splits_sha256,
+                    "tokenizer_id": (manifest.get("tokenizer") or {}).get("tokenizer_id")}
+    return {"_doc": ("The v6 held-out populations: every row test-side in each of the five database-level "
+                     "slices (scmd.data.view.splits2.assign_slices), keyed by the view's row keys (name, "
+                     "or name@module where two rows share a name). Written by `cli2 splits "
+                     "--population-fixture` on the view named in each entry; re-derivable from "
+                     "splits.json. The mathlib slice is [S43f]'s test1000 carried over by name."),
+            "format": "scmd-v6-population/1", "seed": int(doc["seed"]), "slices": list(doc["splits"]),
+            "populations": pops}
 
 
 def train_rows(doc: Mapping[str, Any], shard, split_names: Sequence[str]) -> list[int]:

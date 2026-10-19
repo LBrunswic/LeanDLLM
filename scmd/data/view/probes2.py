@@ -190,7 +190,7 @@ def run(spec_path: str, view: str, *, n_rows: int = 20000, cores_dir: str | None
     shard = Shard2(view)
     tok = shard.tokenizer()
     doc = json.loads((Path(view) / "splits.json").read_text(encoding="utf-8"))
-    train = S.train_rows(doc, shard, ["file"])
+    train = S.train_rows(doc, shard, list(S.splits_of(doc)))
     # a SEEDED sample of the train rows: the shard is in database order, so its first rows are a few
     # neighbouring modules, and their tells are those modules' (on 4A the first 6,000 and the first
     # 20,000 train rows gave bank_regex 0.542 and 0.591)

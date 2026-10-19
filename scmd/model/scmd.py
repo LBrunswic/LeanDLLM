@@ -974,6 +974,22 @@ MICRO_V5E_GATE: Final[ScmdConfig] = replace(MICRO_V5E, ptr_gate=True)
 SMALL_V5E: Final[ScmdConfig] = replace(PILOT_V5E, d=SMALL.d, h=SMALL.h, n_enc=SMALL.n_enc,
                                        n_dec=SMALL.n_dec)
 
+#: ══ corpus v6a (option C, `doc/v6-gen1-briefs/M2-view-port.md` §5): the v6 tiers ═════════════
+#:
+#: Every v6 arm reads the SAME shown static core: the release's 500 ambient constants
+#: (`config/views/cores/ambient500.json`, arm `ambient500`, in AMBIENT order), presented like every
+#: other constant and kept static in the vocabulary (`core_shown`, [S43h]'s switch). So a v6 tier is
+#: its v5e twin with `n_core = 500` and `core_shown = True`, and nothing else moved: `V_out =
+#: 2,560 + 500 = 3,060`, core ids `[2560, 3060)`, exchangeable pointer mass at `k_max = 128` is
+#: `128 / (3060 + 128) = 0.04015` [d]. The geometry (Lt 1,024 / Ly 512 / Lp 256 / H 1,024) is the v5e
+#: training view's, PROVISIONAL for v6 until `doc/v6-view-build-2026-10-19.md`'s measurement moves
+#: it in its own commit. `scmd.train.v5e.contract` / `resolve_arm` refuse a v6 tier without
+#: `core_shown` (the ambient would then be hidden, which no v6 arm is).
+V6_N_CORE: Final[int] = 500
+PILOT_V6: Final[ScmdConfig] = replace(PILOT_V5E, n_core=V6_N_CORE, core_shown=True)
+MICRO_V6: Final[ScmdConfig] = replace(MICRO_V5E, n_core=V6_N_CORE, core_shown=True)
+SMALL_V6: Final[ScmdConfig] = replace(SMALL_V5E, n_core=V6_N_CORE, core_shown=True)
+
 #: ══ code-tree training (`doc/tree-train/workload-2026-10-12.md`): the tree tiers ══════════════
 #:
 #: `MICRO_V5E` / `PILOT_V5E` with the tree decoder on, and nothing else moved: the same encoder, the
@@ -1025,6 +1041,8 @@ TIERS: Final[Mapping[str, ScmdConfig]] = {"pilot": PILOT, "main": MAIN, "micro":
                                           "pilot_v5e_deep": PILOT_V5E_DEEP,
                                           "micro_v5e": MICRO_V5E, "small_v5e": SMALL_V5E,
                                           "micro_v5e_gate": MICRO_V5E_GATE,
+                                          "pilot_v6": PILOT_V6, "micro_v6": MICRO_V6,
+                                          "small_v6": SMALL_V6,
                                           "micro_tree": MICRO_TREE, "pilot_tree": PILOT_TREE,
                                           "pilot_tree_pe": PILOT_TREE_PE,
                                           "pilot_tree_anc": PILOT_TREE_ANC}

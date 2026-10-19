@@ -1,0 +1,160 @@
+"""The v6 configs (`configs/pilot40m-v6.toml`, `-none`, `micro-v6.toml`): what they carry, which
+placeholders still refuse, and that NO host admits a v6 pilot tier yet (placement is the
+orchestrator's). Modelled on `test_train_v5e_configs.py`, which is untouched.
+"""
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+
+from scmd.common.schemas import V6_SLICES
+from scmd.train import run as R
+
+CONFIGS = Path(__file__).resolve().parents[2] / "configs"
+V6_PILOTS = ("pilot40m-v6", "pilot40m-v6-none", "pilot40m-v6-cd1x", "pilot40m-v6-a1")
+V6_CONFIGS = (*V6_PILOTS, "micro-v6")
+TRUNK_STEPS, ONE_X, COOLDOWN_3X, BRANCH_STEP = 756_900, 252_300, 50_460, 235_480
+
+
+def _spec(name: str, **sets: object) -> R.RunSpec:
+    return R.RunSpec.load(CONFIGS / f"{name}.toml", [f"{k}={v}" for k, v in sets.items()])
+
+
+@pytest.mark.parametrize("name", V6_CONFIGS)
+def test_every_v6_config_carries_the_v6_data_contract(name):
+    spec = _spec(name, seed=1)
+    assert spec.tokenizer == "cst2k" and spec.k_bucket and spec.len_bucket
+    assert spec.split_names == V6_SLICES and spec.split == ",".join(V6_SLICES)
+    assert spec.shard in ("corpus_v6_ml_view", "corpus_v6_ml_view_a1") and spec.model_tier.endswith("_v6")
+    assert spec.init_seed_from_run is True
+    assert spec.eos_terminator and spec.pad_weight == 0.1
+
+
+@pytest.mark.parametrize("name", V6_CONFIGS)
+def test_the_view_id_placeholder_refuses_until_the_encode_view_exists(name):
+    from scmd.train.v5e import V5eError, check_view_id
+    spec = _spec(name, seed=1)
+    assert spec.view_id.startswith("placeholder:")
+    with pytest.raises(V5eError, match="is not a view_id"):
+        check_view_id(spec.view_id, {"view": {"view_id": "a" * 64}}, shard=spec.shard)
+
+
+def test_the_pilot_scores_the_held_out_slices_in_loop_and_keeps_every_checkpoint():
+    spec = _spec("pilot40m-v6", seed=1)
+    ev = spec.eval_spec
+    assert ev.enabled and (ev.every_steps, ev.limit, ev.draws, ev.micro_batch, ev.at_step_zero) == (5000, 1000, 4, 32, True)
+    assert ev.stratified, "1,000 rows per slice, not over the union (r4 row 14)"
+    assert spec.ckpt_keep_all and spec.ckpt_every_steps == 8410 and spec.ckpt_keep_epochs == ()
+    assert TRUNK_STEPS % 8410 == 0 and ONE_X % 8410 == 0 and BRANCH_STEP % 8410 == 0
+    assert spec.model_tier == "pilot_v6"
+
+
+def test_the_trunk_is_a_wsd_schedule_of_756900_steps_with_a_50k_cooldown_at_3x():
+    """r4 row 1 (ruling D9): 3 x 252,300 steps, `decay_frac = 50,460 / 756,900`, and `epochs` covers
+    the trunk at the tally's steps/epoch (665,003 rows -> 10,391 -> 73 epochs); the schedule is pinned
+    by `schedule_total_steps`, so `epochs` only has to reach it."""
+    spec = _spec("pilot40m-v6", seed=1)
+    assert spec.schedule_shape == "wsd" and spec.schedule_total_steps == TRUNK_STEPS
+    assert spec.decay_frac == pytest.approx(COOLDOWN_3X / TRUNK_STEPS, abs=1e-6)
+    assert round(TRUNK_STEPS * (1.0 - spec.decay_frac)) == TRUNK_STEPS - COOLDOWN_3X == 706_440
+    assert spec.steps_per_epoch == 10_391 and spec.epochs == 73
+    assert spec.total_steps >= TRUNK_STEPS > (spec.epochs - 1) * spec.steps_per_epoch
+    sched = spec.lr_schedule if hasattr(spec, "lr_schedule") else None
+    if sched is not None:
+        assert sched.total_steps == TRUNK_STEPS
+
+
+def _cooldown_recipe(step: int, decay_steps: int) -> dict:
+    """`scmd.train.loop.cooldown_recipe` (WP-B2, commit 8853597 on v6/gen1) when this lineage carries
+    it, else the same arithmetic in place: T' = s + D, f = D / T', round(T' (1 - f)) must be s."""
+    from scmd.train import loop as L
+    if hasattr(L, "cooldown_recipe"):
+        return L.cooldown_recipe(step, decay_steps)
+    total = step + decay_steps
+    frac = decay_steps / total
+    assert round(total * (1.0 - frac)) == step
+    return {"schedule_shape": "wsd", "decay_frac": frac, "schedule_total_steps": total}
+
+
+def test_the_1x_branch_cools_down_from_235480_to_exactly_252300():
+    """`pilot40m-v6-cd1x.toml`: 16,820 steps of cooldown from the trunk's step-235,480 checkpoint to
+    the matched-budget endpoint 252,300; the rounding lands on the branch step."""
+    recipe = _cooldown_recipe(BRANCH_STEP, ONE_X - BRANCH_STEP)
+    spec = _spec("pilot40m-v6-cd1x", seed=1)
+    assert recipe["schedule_total_steps"] == spec.schedule_total_steps == ONE_X
+    assert spec.schedule_shape == "wsd" and spec.decay_frac == pytest.approx(recipe["decay_frac"], abs=5e-6)
+    assert round(ONE_X * (1.0 - spec.decay_frac)) == BRANCH_STEP
+    # the four-digit fraction the deck wrote lands one step early: the recipe's assertion is the control
+    assert round(ONE_X * (1.0 - 0.06667)) == BRANCH_STEP - 1
+    trunk = _flat(_spec("pilot40m-v6", seed=1).resolved)
+    branch = _flat(spec.resolved)
+    # the branch moves the schedule's total alone (the cooldown fraction happens to be the trunk's,
+    # 16,820 / 252,300 = 50,460 / 756,900) and names itself
+    assert sorted(k for k in set(trunk) | set(branch) if trunk.get(k) != branch.get(k)) == [
+        "optim.schedule_total_steps", "run.tier"]
+
+
+def test_a1_is_the_trunk_on_the_mathlib_init_std_view_with_its_own_epochs():
+    spec = _spec("pilot40m-v6-a1", seed=1)
+    assert spec.shard == "corpus_v6_ml_view_a1" and spec.n_examples == 230_472
+    assert spec.steps_per_epoch == 3_602 and spec.epochs == 211
+    assert spec.total_steps >= TRUNK_STEPS > (spec.epochs - 1) * spec.steps_per_epoch
+    assert ONE_X / spec.steps_per_epoch == pytest.approx(70.0, abs=0.1), "70-82 epochs at 1x (r4 row 16)"
+    from scmd.data.view.spec2 import ViewSpec2
+    a1 = ViewSpec2.load(CONFIGS.parent / "config" / "views" / "v6a-ml-cst2k-encode-a1.toml")
+    full = ViewSpec2.load(CONFIGS.parent / "config" / "views" / "v6a-ml-cst2k-encode.toml")
+    assert a1.modules == ("Mathlib.**", "Init.**", "Std.**") and set(a1.modules) < set(full.modules)
+    assert (a1.tokenizer_artifact, a1.stage, a1.binder_links) == (full.tokenizer_artifact, full.stage, full.binder_links)
+
+
+def _flat(d, pre=""):
+    out = {}
+    for k, v in d.items():
+        if isinstance(v, dict):
+            out.update(_flat(v, f"{pre}{k}."))
+        else:
+            out[f"{pre}{k}"] = v
+    return out
+
+
+def test_keep_all_prunes_nothing(tmp_path):
+    """`[ckpt] keep_all`: `Runner.checkpoint` hands `prune` `keep_last = 0`, which dooms nothing."""
+    from types import SimpleNamespace
+    from scmd.train import ckpt as C
+    seen = {}
+    spec = _spec("pilot40m-v6", seed=1)
+    runner = R.Runner(spec=spec, host=SimpleNamespace(name="h"), store=SimpleNamespace(run=lambda rid: None),
+                      handle=SimpleNamespace(run_id="r", event=lambda *a, **k: None),
+                      trainer=SimpleNamespace(step=7, save=lambda d, **kw: tmp_path / "step_00000007"),
+                      source=None, paths=R.RunPaths(tmp_path), flops=None, device="cpu")
+    real = C.prune
+    C.prune = lambda d, **kw: seen.update(kw) or []
+    try:
+        runner.checkpoint()
+    finally:
+        C.prune = real
+    assert seen["keep_last"] == 0
+    d = tmp_path / "ckpt"
+    d.mkdir()
+    for e in range(1, 6):
+        for p in C._paths(C.stem_for(d, e * 8410)):
+            p.write_bytes(b"x")
+        C.prune(d, keep_last=0, keep_steps=(), pin_first=0)
+    assert len(C.list_checkpoints(d)) == 5
+
+
+def test_the_none_arm_differs_from_the_base_in_the_run_tier_alone():
+    a = _flat(_spec("pilot40m-v6", seed=1).resolved)
+    b = _flat(_spec("pilot40m-v6-none", seed=1).resolved)
+    assert sorted(k for k in set(a) | set(b) if a.get(k) != b.get(k)) == ["run.tier"]
+    assert b["run.tier"] == "pilot40m-v6-none" and b["run.model_tier"] == "pilot_v6"
+
+
+def test_no_host_admits_a_v6_pilot_tier_yet():
+    """Placement is the orchestrator's: the tier strings enter the host files with it."""
+    import tomllib
+    tiers = {_spec(n, seed=1).tier for n in V6_PILOTS}
+    for host in (CONFIGS.parent / "config" / "hosts").glob("*.toml"):
+        allowed = tomllib.loads(host.read_text(encoding="utf-8")).get("gpu", {}).get("tiers_allowed", [])
+        assert not (set(allowed) & tiers), f"{host.name} admits {sorted(set(allowed) & tiers)}"

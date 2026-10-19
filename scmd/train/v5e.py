@@ -85,7 +85,17 @@ ARM_OF_TIER: Final[Mapping[str, str]] = {
     # X-070's PE arms (`PILOT_TREE` with one tree field moved).
     "pilot_tree_pe": "none",
     "pilot_tree_anc": "none",
+    # corpus v6a (option C): every v6 tier shows the release's 500 ambient constants as its static
+    # core (`config/views/cores/ambient500.json`); `V6_TIERS` is this set, and a v6 tier is refused
+    # without `core_shown` (`contract`, `resolve_arm`).
+    "pilot_v6": "ambient500",
+    "micro_v6": "ambient500",
+    "small_v6": "ambient500",
 }
+
+#: The v6 arm's name, and the tiers that read it.
+V6_ARM: Final[str] = "ambient500"
+V6_TIERS: Final[frozenset[str]] = frozenset(t for t, a in ARM_OF_TIER.items() if a == V6_ARM)
 
 #: [S43h]: an arm whose core list is ANOTHER arm's file. The arm's own name is what every record
 #: carries (the run, the draw manifest, the score), so a shown arm is never read as the hidden-core arm
@@ -163,18 +173,36 @@ def check_view_id(declared: str, manifest: Mapping[str, Any], *, shard: str = ""
 
 
 # ══ the contract: tokenizer, ids and geometry ════════════════════════════════════════════════════
-def repo_cst2k_id() -> str:
-    """This repo's cst2k `tokenizer_id`, re-derived from the artifact's files (it refuses one that
-    does not re-derive): the FITTED artifact's id when the merges are committed, the base's before.
+def cst2k_artifact_dir(artifact: str | Path | None = None) -> Path:
+    """The cst2k artifact directory a view or a config names: `artifact` relative to the repo
+    (`[tokenizer] artifact`, e.g. `scmd/tok/artifacts/cst2k_v6`), an absolute path as given, or the
+    single committed `scmd/tok/artifacts/cst2k` (`DEFAULT_DIR`) when none is named — the v5e
+    behaviour, which every v5e spec also names explicitly."""
+    from scmd.common.paths import repo_root
+    from scmd.tok.cst.tokenizer import DEFAULT_DIR
+
+    if artifact is None or str(artifact) == "":
+        return DEFAULT_DIR
+    p = Path(artifact)
+    return p if p.is_absolute() else repo_root() / p
+
+
+def repo_cst2k_id(artifact: str | Path | None = None) -> str:
+    """This repo's cst2k `tokenizer_id` — of the artifact named (`cst2k_artifact_dir`), the committed
+    default when none is — re-derived from the artifact's files (it refuses one that does not
+    re-derive): the FITTED artifact's id when the merges are committed, the base's before.
 
     `Cst2k.base()` on a fitted artifact presents the BASE id (view `406d648`: the base of a fitted
     artifact is the base tokenizer), so asking it here would compare an encode-stage view against
     the base and refuse every fitted view — the seam this function used to sit on."""
-    from scmd.tok.cst.tokenizer import DEFAULT_DIR, TOKENIZER_FILE, Cst2k
+    from scmd.tok.cst.tokenizer import TOKENIZER_FILE, Cst2k
 
-    if (DEFAULT_DIR / TOKENIZER_FILE).is_file():
-        return Cst2k.load(DEFAULT_DIR, verify=True).tokenizer_id
-    return Cst2k.base(DEFAULT_DIR, verify=True).tokenizer_id
+    d = cst2k_artifact_dir(artifact)
+    if not (d / "CARD.json").is_file():
+        raise V5eError(f"no cst2k artifact at {d}: the view names one that is not committed")
+    if (d / TOKENIZER_FILE).is_file():
+        return Cst2k.load(d, verify=True).tokenizer_id
+    return Cst2k.base(d, verify=True).tokenizer_id
 
 
 def contract(manifest: Mapping[str, Any], model_cfg: Any, *, tokenizer_key: str,
@@ -209,12 +237,21 @@ def contract(manifest: Mapping[str, Any], model_cfg: Any, *, tokenizer_key: str,
             f"data.tokenizer = {tokenizer_key!r} and the shard was encoded by {tok.get('name')!r}: "
             "a v5e run trains on cst2k only (the stand-in certifies nothing, Article 13(a)2)")
     else:
-        want = repo_cst2k_id()
+        # the artifact the VIEW names (`[tokenizer] artifact`, repo-relative; the committed default
+        # when it names none), so a v6 view encoded with `cst2k_v6` is checked against cst2k_v6 and
+        # a v5e view against `cst2k`, as before (every v5e spec names `scmd/tok/artifacts/cst2k`)
+        art = spec.tokenizer_artifact
+        info["run_tokenizer_artifact"] = str(cst2k_artifact_dir(art))
+        want = repo_cst2k_id(art)
         info["run_tokenizer_id"] = want[:16]
         if str(tok.get("tokenizer_id", "")) != want:
             problems.append(
                 f"the shard was encoded with cst2k {str(tok.get('tokenizer_id'))[:16]} and this "
-                f"repo's cst2k is {want[:16]}: every id below V means what THAT artifact says")
+                f"repo's cst2k ({cst2k_artifact_dir(art)}) is {want[:16]}: every id below V means "
+                "what THAT artifact says")
+    if tier_label in V6_TIERS and not bool(getattr(model_cfg, "core_shown", False)):
+        problems.append(f"model tier {tier_label!r} is a v6 tier and does not show its core "
+                        "(core_shown): every v6 arm presents the ambient500 core like any other constant")
     if not 0 < v_shard <= v_tok:
         problems.append(f"the shard's tokenizer has V = {v_shard} and model tier {tier_label!r} "
                         f"V_tok = {v_tok}: the shard's ids must sit inside the model's vocabulary")
@@ -270,6 +307,9 @@ def resolve_arm(arm: str, shard: Any, model_cfg: Any, *, database_id: str,
     from scmd.data.view.core import Core
 
     list_name = CORE_LIST_OF_ARM.get(arm, arm)
+    if arm == V6_ARM and not bool(getattr(model_cfg, "core_shown", False)):
+        raise V5eError(f"arm {arm!r} is the v6 shown-ambient arm and the model tier has core_shown off: "
+                       "a v6 tier shows its 500 ambient constants (PILOT_V6 / MICRO_V6 / SMALL_V6)")
     path = Path(cores_root or committed_cores_root()) / f"{list_name}.json"
     if not path.is_file():
         raise V5eError(f"arm {arm!r} has no core list at {path}: the D7 arms' lists are committed "
@@ -688,7 +728,7 @@ def identity(cfg: Any, spec: Any, *, gate: bool = False) -> dict[str, Any]:
     return ident
 
 
-__all__ = ["ARM_OF_TIER", "BATCH_KEYS", "Load", "V5eError", "V5eSource", "VIEW_FORMAT", "arm_of",
-           "check_view_id", "contract", "heldout_rows", "identity", "is_view_v5e", "load_splits",
-           "read_manifest", "repo_cst2k_id", "resolve_arm", "train_universe", "view_code_check",
-           "view_spec"]
+__all__ = ["ARM_OF_TIER", "BATCH_KEYS", "Load", "V5eError", "V5eSource", "VIEW_FORMAT", "V6_ARM",
+           "V6_TIERS", "arm_of", "check_view_id", "contract", "cst2k_artifact_dir", "heldout_rows",
+           "identity", "is_view_v5e", "load_splits", "read_manifest", "repo_cst2k_id", "resolve_arm",
+           "train_universe", "view_code_check", "view_spec"]

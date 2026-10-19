@@ -1,0 +1,146 @@
+{
+ "key": "cst2k",
+ "stage": "base",
+ "what": "cst2k, the constitutional syntax tokenizer: Lean's lexer, names as holes, T2L merges",
+ "spec": [
+  "doc/v5d-tokenizer-proposal-2026-09-29.md",
+  "doc/v5e-view-design-2026-10-04.md §3",
+  "doc/v5e-cst2k-adaptation-2026-10-04.md"
+ ],
+ "database": {
+  "database_id": "59a84fd0825ec6e1d9f0a3e07caedc052e0d3363a8b30fbaa789af5ab13d0272",
+  "corpus": "v5e-mathlibonly",
+  "release": "/data/scmd-bench/releases/v6a-59a84fd0825ec6e1",
+  "format": "scmdb/5",
+  "reader": "scmd/data/vendor/scmdb_reader.py @ scmd-bench v5e/builder 1ca1aef"
+ },
+ "token_table": {
+  "file": "tokens.json",
+  "sha256": "aef37f052c42a7595aea9ebac66c46378b02cb81237ec86a1a4fbc5b53d02d0e",
+  "lean_githash": "293d5d0c0c3f3dded4688b3ccd6a33939ac5102b",
+  "n_global": 1163,
+  "n_scoped_namespaces": 257,
+  "made_by": "scmd-probe tokens (scmd-bench 4b5e7cf), import Mathlib, v4.33.1"
+ },
+ "population": {
+  "texts": "every ok row's proof, every L0 render whose verdict is exact, alpha or alpha_univ (D10), and every term-family stream the view writes (targets and slot segments, O1) when the census read them; train split only; refused texts excluded",
+  "split": {
+   "rule": "the view's splits.json: a row is train when it is train-side in every split; a constant's print goes with its row when it is a target, else train; a term stream likewise (a slot segment is train)",
+   "source": "/data/scmd/scratch/v6/view/v6a-ml-standin/splits.json",
+   "sha256": "23dcf7bfd61457b249fd149be9c96d27c3839eb23b04dfdbafa9eeacf72ba1c2",
+   "splits": [
+    "mathlib",
+    "p2m",
+    "ns_euler",
+    "init",
+    "std"
+   ],
+   "status": "the view's split (O1 re-census, 2026-10-05)"
+  },
+  "term_streams": {
+   "path": "/data/scmd/scratch/v6/view/o1/term_streams.jsonl",
+   "sha256": "8bde56d8491de12caa84b76c43ad667b44dc315f47d16a170cdef27ed6ce06a3"
+  },
+  "served": 2233619,
+  "served_train": 2012050,
+  "refused_train": 9851,
+  "census": {
+   "texts_sha256": "2bb2e76ea8c33750340c95bf1ce03fe9dff6a1039371a906800f6e39ae9539bd",
+   "argv": [
+    "tools/measure/cst2k_release.py",
+    "census",
+    "--db",
+    "/data/scmd-bench/releases/v6a-59a84fd0825ec6e1",
+    "--tokens",
+    "/data/scmd/scratch/lead-scmd/keywords/v6a/tokens.json",
+    "--out",
+    "/data/scmd/tok/cst2k_v6/census",
+    "--workers",
+    "8",
+    "--texts",
+    "--term-streams",
+    "/data/scmd/scratch/v6/view/o1/term_streams.jsonl",
+    "--view-splits",
+    "/data/scmd/scratch/v6/view/v6a-ml-standin/splits.json"
+   ]
+  }
+ },
+ "rule": {
+  "word_floor": 20,
+  "closed_words": [
+   "tactic",
+   "keyword",
+   "pattern",
+   "option"
+  ],
+  "open_words": [
+   "universe",
+   "named_arg",
+   "label",
+   "case",
+   "notation",
+   "namespace",
+   "simpset",
+   "annotation"
+  ],
+  "never_words": [
+   "auxlocal"
+  ],
+  "max_layout": 64,
+  "local_cap": 64,
+  "ambient": [],
+  "term_markers": [
+   "%eqn",
+   "%ctor"
+  ]
+ },
+ "base": {
+  "n": 2257,
+  "by_class": {
+   "annotation": 5,
+   "case": 21,
+   "glue": 1,
+   "keyword": 7,
+   "label": 490,
+   "layout": 65,
+   "local": 129,
+   "local_machine": 18,
+   "named_arg": 141,
+   "namespace": 1,
+   "notation": 35,
+   "numeral": 13,
+   "option": 23,
+   "self": 1,
+   "simpset": 1,
+   "space": 1,
+   "special": 8,
+   "tactic": 284,
+   "term_keyword": 24,
+   "term_marker": 2,
+   "token": 889,
+   "universe": 98
+  }
+ },
+ "V_rule": "2048, or 2560 if the base exceeds 1536 rows (plan, Phase 5; pre-registered)",
+ "V": 2560,
+ "n_merges": 303,
+ "specials": [
+  "<pad>",
+  "<mask>",
+  "<target>",
+  "<base>",
+  "<premise>",
+  "<proof>",
+  "<eos>",
+  "<unk>"
+ ],
+ "self_id": 8,
+ "hole_id": -1,
+ "merge_view": {
+  "name_char": "P",
+  "pua_base": "U+F0000",
+  "max_token_length": 16,
+  "pre_tokenizer": "T2L: a name next to a name, and every layout symbol, isolated"
+ },
+ "tokenizer_id": "758f125b824b323a7e5d29e1d8786efe5431c14006274a6a50e7776c0fb3802d"
+}

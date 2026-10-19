@@ -1,0 +1,20 @@
+# The 1x COOLDOWN BRANCH of a v6 trunk (`doc/v6beta-arms-2026-10-19.md` r4 row 1, slide 9): the trunk's
+# step-235,480 checkpoint continued under a 16,820-step cooldown ending at exactly step 252,300 — the
+# matched-budget endpoint every arm is read at. Launched with WP-B2's flags
+#   --branch-from <trunk run>/ckpt/step_000235480 --stop-at-step 252300
+# and `scmd.train.loop.cooldown_recipe(235480, 16820)` is the arithmetic: T' = 235,480 + 16,820 =
+# 252,300, decay_frac = 16,820 / 252,300 = 0.0666667, and round(252,300 x (1 - 0.0666667)) = 235,480 —
+# the rounding lands on the branch step (`tests/unit/test_train_v6_configs.py` asserts it). NOTE: the
+# four-digit 0.06667 does NOT: round(252,300 x 0.93333) = 235,479, one step early — the recipe's own
+# assertion is what caught it, so the fraction is written to seven digits.
+# Everything else is the trunk's: this file overrides the schedule's total and its cooldown fraction
+# alone, and is used for every arm (its `run.tier` names the branch; the arm is the trunk's record).
+
+include = "pilot40m-v6.toml"
+
+[run]
+tier = "pilot40m-v6-cd1x"
+
+[optim]
+schedule_total_steps = 252300
+decay_frac = 0.0666667
