@@ -1,0 +1,509 @@
+"""The `[curriculum]` config table — data PHASES over one run, keyed by optimizer step.
+
+V6 generation 1, arm A8 (`doc/v6beta-arms-2026-10-19.md` r3; brief `doc/v6-gen1-briefs/
+M5-training-loop.md` §1). A phase is a cumulative set of FAMILIES — Init+Std, then +Mathlib, then
++FLT/NS — and the rows of phase `p` are the train universe's rows whose family is in that set. The
+distractor pool is NOT phased: `V5eSource` is built over the FULL train universe, so an example's
+assembly stays a pure function of `(seed, epoch, row)` whatever phase it is drawn in.
+
+WHAT THIS MODULE OWNS, AND THE ONE RULE EVERYTHING ELSE FOLLOWS
+───────────────────────────────────────────────────────────────
+`CurriculumSpec` (the table, validated like `evalspec.EvalSpec`), the family rule
+(`module_root_v1`), `phase_of` (the active phase as a PURE FUNCTION of `(step, boundaries)`),
+`phase_rows` (the rows of each phase over a v5e view), and `Trigger` (the held-out-driven advance).
+`scmd.train.loop.PhasedIndexStream` reads the phase from `phase_of` at the start of every step, and
+`scmd.train.run` hooks `Trigger.observe` into the in-loop eval. Nothing here imports torch.
+
+STEP CONVENTION — the same one `Trainer.step` uses: optimizer steps are numbered from 1, and
+`Trainer.run_step` with `trainer.step == s` runs step `s + 1`. A BOUNDARY `b` is the last step of
+the phase before it: step `b` is still drawn from the old phase, and the stream switches at the
+START of step `b + 1` — new phase rows, one more epoch `g`, cursor 0, the remainder of the old
+phase-epoch dropped. `phase_of(n, boundaries)` is therefore the number of boundaries `< n`.
+
+TWO WAYS A BOUNDARY IS DECIDED, AND WHY THE SECOND NEEDS A PURE FALLBACK
+────────────────────────────────────────────────────────────────────────
+`advance = "schedule"` puts phase `p`'s boundary at `round(start_frac_p × total_steps)` — a pure
+function of the config, re-derived on every resume and REFUSED if the checkpoint recorded another.
+`advance = "heldout"` lets the in-loop eval decide: watching `heldout_content_loss/<slice>` on the
+phase's NEWEST slice, the trigger fires when `patience` consecutive reads each failed to improve the
+best by `min_delta` — never before `floor_frac × T`, and FORCED at `cap_frac × T`. The cap is applied
+by the stream from the step alone, not through `observe`: `Runner._maybe_eval` drops a failing
+evaluator for the rest of the run, so a trigger that could only fire through the eval would, after
+one failed eval, keep the run on its first phase for the remaining days with nothing looking wrong.
+Decisions are recorded in the checkpoint meta and restored on resume; they are never re-decided.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import math
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field
+from typing import Any, Final
+
+
+class CurriculumError(RuntimeError):
+    """The curriculum was asked for and cannot be built. Raised rather than silently skipped."""
+
+
+#: `[curriculum]` keys, so `RunSpec`'s exact-schema check and this module cannot drift apart.
+CURRICULUM_KEYS: Final[tuple[str, ...]] = (
+    "enabled", "family_rule", "families", "total_steps", "phases", "advance", "metric",
+    "min_delta", "patience",
+)
+#: Keys of one `[[curriculum.phases]]` entry. `start_frac` is schedule mode's; `floor_frac`,
+#: `cap_frac` and `watch` are heldout mode's; a key for the other mode is refused as a knob nothing
+#: reads.
+PHASE_KEYS: Final[tuple[str, ...]] = ("name", "add", "start_frac", "floor_frac", "cap_frac", "watch")
+
+FAMILY_RULES: Final[tuple[str, ...]] = ("module_root_v1",)
+ADVANCES: Final[tuple[str, ...]] = ("schedule", "heldout")
+
+#: The five data families of a v6 view, and the held-out slice (`schemas.V6_SLICES`) each one's
+#: content loss is read from. `flt` is scored on the `p2m` slice.
+FAMILIES: Final[tuple[str, ...]] = ("init", "std", "mathlib", "flt", "ns_euler")
+SLICE_OF_FAMILY: Final[dict[str, str]] = {
+    "init": "init", "std": "std", "mathlib": "mathlib", "flt": "p2m", "ns_euler": "ns_euler",
+}
+
+DEFAULT_METRIC: Final[str] = "heldout_content_loss"
+
+
+# ══ the family rule ══════════════════════════════════════════════════════════════════════════════
+def module_root(module: str) -> str:
+    """`Mathlib.Algebra.Group.Basic` -> `Mathlib`. The root is what the rule reads."""
+    return str(module).split(".", 1)[0]
+
+
+def module_root_v1(root: str) -> str | None:
+    """The v6a roots -> family. `None` for a root the rule does not know, which the caller REFUSES:
+    a row silently filed under no family would be a row no phase ever trains on."""
+    if root == "Mathlib":
+        return "mathlib"
+    if root in ("P2M", "Definitions", "Theorems"):
+        return "flt"
+    if root.startswith("NavierStokes") or root.startswith("Euler"):
+        return "ns_euler"
+    if root == "Init":
+        return "init"
+    if root == "Std":
+        return "std"
+    return None
+
+
+# ══ the table ════════════════════════════════════════════════════════════════════════════════════
+@dataclass(frozen=True)
+class PhaseSpec:
+    name: str
+    #: The families this phase ADDS. Phase `p` trains on the union of `add[0..p]`.
+    add: tuple[str, ...]
+    #: schedule mode: the phase starts at `round(start_frac × total_steps) + 1`. 0 for phase 0.
+    start_frac: float = 0.0
+    #: heldout mode: the trigger may not fire before `floor_frac × T` and is forced at `cap_frac × T`.
+    floor_frac: float = 0.0
+    cap_frac: float = 0.0
+    #: heldout mode: the slice whose content loss decides the advance OUT of this phase. Default:
+    #: the slice of the phase's newest family (the last of `add`).
+    watch: str = ""
+
+    @property
+    def newest(self) -> str:
+        return self.add[-1]
+
+
+@dataclass(frozen=True)
+class CurriculumSpec:
+    """The `[curriculum]` table, resolved. Frozen; nothing mutates it after the run starts."""
+
+    enabled: bool = False
+    family_rule: str = "module_root_v1"
+    #: Extra module roots -> family, consulted BEFORE the rule (a test view's `M0`/`M1`/`M2`, or a
+    #: library the rule predates). May not contradict the rule on a root the rule knows.
+    families: Mapping[str, str] = field(default_factory=dict)
+    #: The run's length in optimizer steps. EXPLICIT: under a curriculum an "epoch" is no longer a
+    #: pass over a fixed population, so `epochs × steps_per_epoch` stops meaning anything.
+    total_steps: int = 0
+    phases: tuple[PhaseSpec, ...] = ()
+    advance: str = "schedule"
+    metric: str = DEFAULT_METRIC
+    min_delta: float = 0.0
+    patience: int = 0
+
+    # ── parsing ──────────────────────────────────────────────────────────────────────────────────
+    @classmethod
+    def from_mapping(cls, raw: Mapping[str, Any] | None) -> CurriculumSpec:
+        d = dict(raw or {})
+        unknown = set(d) - set(CURRICULUM_KEYS)
+        if unknown:
+            raise CurriculumError(
+                f"[curriculum]: unknown key(s) {sorted(unknown)}; known: {list(CURRICULUM_KEYS)}")
+        enabled = bool(d.get("enabled", False))
+        advance = str(d.get("advance", "schedule"))
+        if advance not in ADVANCES:
+            raise CurriculumError(f"[curriculum].advance {advance!r} must be one of {ADVANCES}")
+        rule = str(d.get("family_rule", "module_root_v1"))
+        if rule not in FAMILY_RULES:
+            raise CurriculumError(f"[curriculum].family_rule {rule!r} must be one of {FAMILY_RULES}")
+        fams_raw = d.get("families", {})
+        if not isinstance(fams_raw, Mapping):
+            raise CurriculumError("[curriculum].families must be a table of module root -> family")
+        families: dict[str, str] = {}
+        for root, fam in fams_raw.items():
+            root, fam = str(root), str(fam)
+            if fam not in FAMILIES:
+                raise CurriculumError(
+                    f"[curriculum].families[{root!r}] = {fam!r} is not one of {FAMILIES}")
+            known = module_root_v1(root)
+            if known is not None and known != fam:
+                raise CurriculumError(
+                    f"[curriculum].families[{root!r}] = {fam!r} contradicts {rule}, which files "
+                    f"that root under {known!r}")
+            families[root] = fam
+        phases = tuple(_phase(i, p, advance) for i, p in enumerate(d.get("phases", ()) or ()))
+        spec = cls(enabled=enabled, family_rule=rule, families=families,
+                   total_steps=int(d.get("total_steps", 0)), phases=phases, advance=advance,
+                   metric=str(d.get("metric", DEFAULT_METRIC)),
+                   min_delta=float(d.get("min_delta", 0.0)), patience=int(d.get("patience", 0)))
+        if enabled:
+            spec._check()
+        return spec
+
+    def _check(self) -> None:
+        if self.total_steps <= 0:
+            raise CurriculumError(
+                "[curriculum].total_steps must be set and positive when the curriculum is on: an "
+                "'epoch' is no longer a pass over a fixed population, so the run's length cannot "
+                "be derived from run.epochs")
+        if len(self.phases) < 2:
+            raise CurriculumError(
+                f"[curriculum] declares {len(self.phases)} phase(s); a curriculum is at least two")
+        seen: set[str] = set()
+        names: set[str] = set()
+        for i, p in enumerate(self.phases):
+            if p.name in names:
+                raise CurriculumError(f"[curriculum].phases: name {p.name!r} is declared twice")
+            names.add(p.name)
+            for f in p.add:
+                if f in seen:
+                    raise CurriculumError(
+                        f"[curriculum].phases[{i}] ({p.name!r}) adds {f!r}, which an earlier "
+                        "phase already added; families are cumulative")
+                seen.add(f)
+        if self.advance == "schedule":
+            b = self.schedule_boundaries()
+            _check_boundaries(b, self.total_steps, "schedule")
+        else:
+            if self.patience <= 0:
+                raise CurriculumError("[curriculum].patience must be >= 1 in heldout mode")
+            if self.min_delta < 0.0:
+                raise CurriculumError("[curriculum].min_delta must be >= 0")
+            if not self.metric:
+                raise CurriculumError("[curriculum].metric must name the in-loop eval row family")
+            floors, caps = self.floor_steps(), self.cap_steps()
+            _check_boundaries(caps[1:], self.total_steps, "heldout cap")
+            for i in range(1, len(self.phases)):
+                if not 0 < floors[i] <= caps[i]:
+                    raise CurriculumError(
+                        f"[curriculum].phases[{i}]: floor_frac {self.phases[i].floor_frac} must "
+                        f"lie in (0, cap_frac {self.phases[i].cap_frac}]")
+                if i > 1 and floors[i] <= floors[i - 1]:
+                    raise CurriculumError(
+                        f"[curriculum].phases[{i}]: floor_frac must increase across phases")
+
+    # ── derived steps ────────────────────────────────────────────────────────────────────────────
+    def schedule_boundaries(self) -> tuple[int, ...]:
+        """Schedule mode: phase `p >= 1` starts at `b_p + 1` with `b_p = round(start_frac_p × T)`."""
+        return tuple(_at(p.start_frac, self.total_steps) for p in self.phases[1:])
+
+    def floor_steps(self) -> tuple[int, ...]:
+        """Heldout mode, indexed by PHASE (entry 0 unused): no read before this step may fire."""
+        return (0,) + tuple(_at(p.floor_frac, self.total_steps) for p in self.phases[1:])
+
+    def cap_steps(self) -> tuple[int, ...]:
+        """Heldout mode, indexed by PHASE (entry 0 unused): the boundary forced at this step."""
+        return (0,) + tuple(_at(p.cap_frac, self.total_steps) for p in self.phases[1:])
+
+    def families_of(self, phase: int) -> frozenset[str]:
+        """The CUMULATIVE family set of phase `phase`."""
+        out: set[str] = set()
+        for p in self.phases[:phase + 1]:
+            out.update(p.add)
+        return frozenset(out)
+
+    def metric_key(self, phase: int) -> str:
+        """The in-loop eval row that decides the advance OUT of `phase`."""
+        p = self.phases[phase]
+        slice_ = p.watch or SLICE_OF_FAMILY[p.newest]
+        return f"{self.metric}/{slice_}"
+
+    def family_of_module(self, module: str) -> str:
+        """`families` first, then `family_rule`; an unmapped root is REFUSED."""
+        root = module_root(module)
+        fam = self.families.get(root)
+        if fam is None:
+            fam = module_root_v1(root)
+        if fam is None:
+            raise CurriculumError(
+                f"module {module!r}: root {root!r} is mapped to no family by {self.family_rule} "
+                "and [curriculum].families. A row under no family is a row no phase trains on; "
+                "name the root in [curriculum].families or filter it out of the view.")
+        return fam
+
+    def resolved(self) -> dict[str, Any]:
+        """JSON-able, for `TrainConfig.resolved()` and the `start` event."""
+        return {
+            "advance": self.advance, "family_rule": self.family_rule,
+            "families": dict(sorted(self.families.items())), "total_steps": self.total_steps,
+            "metric": self.metric, "min_delta": self.min_delta, "patience": self.patience,
+            "phases": [{"name": p.name, "add": list(p.add), "start_frac": p.start_frac,
+                        "floor_frac": p.floor_frac, "cap_frac": p.cap_frac, "watch": p.watch}
+                       for p in self.phases],
+        }
+
+
+def _phase(i: int, raw: Any, advance: str) -> PhaseSpec:
+    if not isinstance(raw, Mapping):
+        raise CurriculumError(f"[curriculum].phases[{i}] must be a table")
+    d = dict(raw)
+    unknown = set(d) - set(PHASE_KEYS)
+    if unknown:
+        raise CurriculumError(
+            f"[curriculum].phases[{i}]: unknown key(s) {sorted(unknown)}; known: {list(PHASE_KEYS)}")
+    name = str(d.get("name", f"phase{i}"))
+    add_raw = d.get("add", ())
+    if isinstance(add_raw, str):
+        add_raw = (add_raw,)
+    add = tuple(str(f) for f in add_raw)
+    if not add:
+        raise CurriculumError(f"[curriculum].phases[{i}] ({name!r}) adds no family")
+    bad = [f for f in add if f not in FAMILIES]
+    if bad:
+        raise CurriculumError(f"[curriculum].phases[{i}] ({name!r}) adds {bad}, not in {FAMILIES}")
+    if len(set(add)) != len(add):
+        raise CurriculumError(f"[curriculum].phases[{i}] ({name!r}) adds a family twice")
+    other = {"schedule": ("floor_frac", "cap_frac", "watch"), "heldout": ("start_frac",)}[advance]
+    stray = [k for k in other if k in d]
+    if stray:
+        raise CurriculumError(
+            f"[curriculum].phases[{i}] ({name!r}) sets {stray}, which advance = {advance!r} never "
+            "reads")
+    if i == 0:
+        for k in ("start_frac", "floor_frac", "cap_frac", "watch"):
+            if k in d and d[k] not in (0, 0.0, ""):
+                raise CurriculumError(
+                    f"[curriculum].phases[0] ({name!r}) sets {k}; phase 0 starts at step 1 and "
+                    "nothing decides its start")
+    watch = str(d.get("watch", ""))
+    if watch and watch not in SLICE_OF_FAMILY.values():
+        raise CurriculumError(
+            f"[curriculum].phases[{i}] ({name!r}).watch {watch!r} is not a v6 slice "
+            f"{sorted(set(SLICE_OF_FAMILY.values()))}")
+    return PhaseSpec(name=name, add=add, start_frac=float(d.get("start_frac", 0.0)),
+                     floor_frac=float(d.get("floor_frac", 0.0)),
+                     cap_frac=float(d.get("cap_frac", 0.0)), watch=watch)
+
+
+def _at(frac: float, total_steps: int) -> int:
+    """`frac × T`, rounded half-up. NOT `round()`: banker's rounding would put two configs
+    differing in the fifth decimal on different steps in a way nobody would predict."""
+    if not 0.0 <= frac <= 1.0:
+        raise CurriculumError(f"a phase fraction must lie in [0, 1], got {frac}")
+    return int(math.floor(frac * total_steps + 0.5))
+
+
+def _check_boundaries(b: Sequence[int], total_steps: int, what: str) -> None:
+    prev = 0
+    for i, x in enumerate(b, start=1):
+        if x <= prev:
+            raise CurriculumError(
+                f"[curriculum] {what} boundary of phase {i} is step {x}, not after phase "
+                f"{i - 1}'s {prev}: every phase needs at least one step")
+        if x >= total_steps:
+            raise CurriculumError(
+                f"[curriculum] {what} boundary of phase {i} is step {x}, at or past total_steps "
+                f"{total_steps}: the last phase would have no step")
+        prev = x
+
+
+# ══ the active phase, as a pure function ═════════════════════════════════════════════════════════
+def phase_of(step: int, boundaries: Sequence[int]) -> int:
+    """The phase optimizer step `step` (1-based) is drawn from: the number of boundaries `< step`.
+    `phase_of(0, …) == 0` — "before the first step" is phase 0, which is what a fresh stream is."""
+    step = int(step)
+    return sum(1 for b in boundaries if int(b) < step)
+
+
+# ══ the rows of each phase ═══════════════════════════════════════════════════════════════════════
+def phase_rows(spec: CurriculumSpec, modules: Sequence[str], module_of_row: Sequence[int],
+               universe: Sequence[int] | None) -> tuple[tuple[int, ...], ...]:
+    """Per phase, the SORTED universe rows whose family is in that phase's cumulative set.
+
+    `modules[module_of_row[i]]` is row `i`'s module (`Shard2.modules` / `Shard2.module`). Every
+    universe row's root must map to a family, every phase must be non-empty, and every family
+    present in the universe must be added by SOME phase — otherwise `n_examples` (the full
+    universe, by `v5e.identity`) would count rows the run never trains on.
+    """
+    rows = list(range(len(module_of_row))) if universe is None else [int(i) for i in universe]
+    fam_of_module = {m: spec.family_of_module(modules[m]) for m in sorted({int(module_of_row[i])
+                                                                             for i in rows})}
+    fam_of_row = {i: fam_of_module[int(module_of_row[i])] for i in rows}
+    present = set(fam_of_row.values())
+    never = sorted(present - spec.families_of(len(spec.phases) - 1))
+    if never:
+        raise CurriculumError(
+            f"the train universe carries families {never} that no phase adds; those rows would "
+            "count in data.n_examples and never be trained on")
+    out: list[tuple[int, ...]] = []
+    for p in range(len(spec.phases)):
+        fams = spec.families_of(p)
+        sel = tuple(sorted(i for i in rows if fam_of_row[i] in fams))
+        if not sel:
+            raise CurriculumError(
+                f"[curriculum] phase {p} ({spec.phases[p].name!r}, families {sorted(fams)}) "
+                "selects 0 universe rows")
+        out.append(sel)
+    return tuple(out)
+
+
+def phase_rows_sha(phases: Sequence[Sequence[int]]) -> str:
+    """One digest over which rows each phase holds, for `TrainConfig.resolved()`."""
+    h = hashlib.sha256(b"scmd/curriculum/phase-rows/v1")
+    for p in phases:
+        h.update(f"/{len(p)}:".encode())
+        h.update(",".join(str(int(i)) for i in p).encode())
+    return h.hexdigest()
+
+
+# ══ the held-out trigger ═════════════════════════════════════════════════════════════════════════
+@dataclass(frozen=True)
+class Advance:
+    """One decided boundary: phase `phase` ends at step `boundary`."""
+
+    phase: int
+    boundary: int
+    reason: str          # "trigger" | "cap"
+    metric: str = ""
+    value: float | None = None
+    best: float | None = None
+
+
+class Trigger:
+    """Heldout mode's state: the decided boundaries, and the stall counter of the current phase.
+
+    `observe(step, rows)` is called after the in-loop eval at `step`; `boundaries()` is what the
+    stream reads — the decided boundary of every phase, or its CAP where none is decided yet, so
+    it is total and the stream can switch on the cap without this object ever being called.
+    """
+
+    def __init__(self, spec: CurriculumSpec) -> None:
+        if spec.advance != "heldout":
+            raise CurriculumError(f"a Trigger is heldout mode's; advance = {spec.advance!r}")
+        self.spec = spec
+        self.floors = spec.floor_steps()
+        self.caps = spec.cap_steps()
+        self.n_phases = len(spec.phases)
+        #: phase -> its decided boundary, with the reason
+        self.decided: dict[int, Advance] = {}
+        self.best: float | None = None
+        self.stall: int = 0
+        self.n_missing: int = 0
+        self.last_missing: str | None = None
+
+    # ── what the stream reads ────────────────────────────────────────────────────────────────────
+    def boundaries(self) -> tuple[int, ...]:
+        return tuple(self.decided[p].boundary if p in self.decided else self.caps[p]
+                     for p in range(1, self.n_phases))
+
+    # ── the decision ─────────────────────────────────────────────────────────────────────────────
+    def observe(self, step: int, rows: Mapping[str, float]) -> Advance | None:
+        """One eval's rows at `step`. Returns the boundary decided by THIS call, or None."""
+        step = int(step)
+        current = phase_of(step, self.boundaries())
+        # Catch up: a phase entered on its cap without an eval having said so (the evaluator died,
+        # or the cadence skipped the cap step) is recorded as forced, so the meta is explicit.
+        for q in range(1, current + 1):
+            if q not in self.decided:
+                self.decided[q] = Advance(phase=q - 1, boundary=self.caps[q], reason="cap")
+                self.best, self.stall = None, 0
+        nxt = current + 1
+        if nxt >= self.n_phases:
+            return None
+        if step >= self.caps[nxt]:
+            adv = Advance(phase=current, boundary=self.caps[nxt], reason="cap",
+                          metric=self.spec.metric_key(current))
+            self._decide(nxt, adv)
+            return adv
+        if step < self.floors[nxt]:
+            return None
+        key = self.spec.metric_key(current)
+        value = rows.get(key)
+        if value is None:
+            self.n_missing += 1
+            self.last_missing = key
+            return None
+        self.last_missing = None
+        value = float(value)
+        if self.best is None or value < self.best - self.spec.min_delta:
+            self.best, self.stall = value, 0
+            return None
+        self.stall += 1
+        if self.stall < self.spec.patience:
+            return None
+        adv = Advance(phase=current, boundary=step, reason="trigger", metric=key, value=value,
+                      best=self.best)
+        self._decide(nxt, adv)
+        return adv
+
+    def _decide(self, phase: int, adv: Advance) -> None:
+        self.decided[phase] = adv
+        self.best, self.stall = None, 0
+
+    # ── checkpoint interop ───────────────────────────────────────────────────────────────────────
+    def as_dict(self) -> dict[str, Any]:
+        return {"decided": [{"phase": p, "boundary": a.boundary, "reason": a.reason,
+                             "metric": a.metric, "value": a.value, "best": a.best}
+                            for p, a in sorted(self.decided.items())],
+                "best": self.best, "stall": self.stall, "n_missing": self.n_missing}
+
+    def load(self, d: Mapping[str, Any]) -> None:
+        self.decided = {}
+        for e in d.get("decided", ()):
+            p = int(e["phase"])
+            if not 1 <= p < self.n_phases:
+                raise CurriculumError(f"checkpoint names a boundary for phase {p}; the config has "
+                                      f"phases 0..{self.n_phases - 1}")
+            self.decided[p] = Advance(phase=p - 1, boundary=int(e["boundary"]),
+                                      reason=str(e.get("reason", "trigger")),
+                                      metric=str(e.get("metric", "")), value=e.get("value"),
+                                      best=e.get("best"))
+        self.best = None if d.get("best") is None else float(d["best"])
+        self.stall = int(d.get("stall", 0))
+        self.n_missing = int(d.get("n_missing", 0))
+        _check_boundaries(self.boundaries(), self.spec.total_steps, "restored")
+
+    @classmethod
+    def from_dict(cls, spec: CurriculumSpec, d: Mapping[str, Any]) -> Trigger:
+        t = cls(spec)
+        t.load(d)
+        return t
+
+
+__all__ = [
+    "ADVANCES",
+    "Advance",
+    "CURRICULUM_KEYS",
+    "CurriculumError",
+    "CurriculumSpec",
+    "DEFAULT_METRIC",
+    "FAMILIES",
+    "FAMILY_RULES",
+    "PHASE_KEYS",
+    "PhaseSpec",
+    "SLICE_OF_FAMILY",
+    "Trigger",
+    "module_root",
+    "module_root_v1",
+    "phase_of",
+    "phase_rows",
+    "phase_rows_sha",
+]
