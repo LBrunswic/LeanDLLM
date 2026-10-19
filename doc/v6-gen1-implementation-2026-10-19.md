@@ -35,8 +35,15 @@ the integrator runs the full unit+cpu suite before each merge.
 ## Decisions surfaced to the maintainer by this work (not taken here)
 
 1. Verifier, renamed rows (M7 Part 1 blocker 1): kernel-mode header rename vs compaction-map inversion vs
-   print mode. Until ruled, WP-D implements the compaction-map inversion on candidates (gate 5's `derive`)
-   behind a flag, and reports the rate of rows it touches.
+   print mode. WP-D implemented the compaction-map inversion on candidates (gate 5's `derive`) behind
+   `--dense-names {reject,derive}` and MEASURED it (2026-10-19, `/data/scmd/scratch/v6/verify/renamed50`,
+   50 compaction-changed gold rows: mathlib 21, Std 20, Init 9): **reject 40/50 accepted** (10 rejected,
+   7 of them `Unknown identifier <dense local>`, Std 12/20); **derive 50/50 accepted** (420 substitutions,
+   0 fresh names, 64.6 s). Over 1,000 renamed ok rows the compaction changed the proof of 8.3%. The gold
+   control's single Init rejection (149/150 under the oracle-side audit) is the same mechanism. The
+   maintainer rules the policy; the measurement favours `derive`.
+   Also measured: blocker 2 is REAL and FIXED — under the [S43f] command audit Init 0/50 and Std 0/50
+   gold proofs verify; under WP-D's oracle-side axiom audit Init 49/50, Std 50/50, mathlib 50/50.
 2. Tree dump text for renamed rows (M7 Part 2): original vs served (`--served`). WP-D's smoke runs both
    on 50 modules and reports alignment rates.
 3. A6 dynamic vocabulary Q1–Q10 (M7 Part 3). Nothing is built until Q1 (static core rows vs D-ids),
