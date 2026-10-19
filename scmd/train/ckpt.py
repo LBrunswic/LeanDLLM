@@ -280,16 +280,25 @@ class DataPosition:
     sampler_index_sha256: str
     cursor: int = 0
     examples_seen: int = 0
+    #: V6 `[curriculum]`: which phase's universe `sampler_index_sha256` is a permutation of
+    #: (`scmd.train.loop.PhasedIndexStream`). `None` for a plain stream, and OMITTED from
+    #: `as_dict` then, so every checkpoint without a curriculum is byte-identical to before.
+    phase: int | None = None
 
     def as_dict(self) -> dict[str, Any]:
-        return dataclasses.asdict(self)
+        d = dataclasses.asdict(self)
+        if self.phase is None:
+            d.pop("phase")
+        return d
 
     @staticmethod
     def from_dict(d: Mapping[str, Any]) -> DataPosition:
+        phase = d.get("phase")
         return DataPosition(epoch=int(d["epoch"]), epoch_seed=int(d["epoch_seed"]),
                             sampler_index_sha256=str(d["sampler_index_sha256"]),
                             cursor=int(d.get("cursor", 0)),
-                            examples_seen=int(d.get("examples_seen", 0)))
+                            examples_seen=int(d.get("examples_seen", 0)),
+                            phase=None if phase is None else int(phase))
 
 
 # ══ the meta half ════════════════════════════════════════════════════════════════════════════════
@@ -318,11 +327,18 @@ class CheckpointMeta:
     n_params: int = 0
     created_at: str = ""
     notes: str = ""
+    #: V6 `[curriculum]`: `{mode, phase, boundaries, trigger}` as `PhasedIndexStream.plan()` wrote
+    #: it, restored by `Trainer.resume` and never re-decided. `None` for a plain stream, and
+    #: OMITTED from `as_dict` then; `from_dict` tolerates its absence, so `CKPT_SCHEMA` stays 1
+    #: and every older meta still loads.
+    curriculum: dict[str, Any] | None = None
 
     def as_dict(self) -> dict[str, Any]:
         d = dataclasses.asdict(self)
         d["data_position"] = self.data_position.as_dict()
         d["rng"] = self.rng.as_dict()
+        if self.curriculum is None:
+            d.pop("curriculum")
         return d
 
     @staticmethod
@@ -427,6 +443,7 @@ def save(stem: str | Path, *, model: nn.Module, step: int, epoch: int, lr: float
          optimizer: torch.optim.Optimizer | None = None, ema: Any | None = None,
          rng: RngSnapshot | None = None, run_id: str = "", git_sha: str = "",
          git_dirty: bool = False, host: str = "", notes: str = "",
+         curriculum: Mapping[str, Any] | None = None,
          _fault_hook: Callable[[str], None] | None = None) -> Path:
     """Write `<stem>.pt`, `<stem>.meta.json`, `<stem>.done` atomically. Returns the stem.
 
@@ -466,7 +483,9 @@ def save(stem: str | Path, *, model: nn.Module, step: int, epoch: int, lr: float
         run_id=run_id, git_sha=git_sha, git_dirty=bool(git_dirty), host=host,
         torch_version=torch.__version__,
         n_params=sum(p.numel() for p in model.parameters()),
-        created_at=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), notes=notes)
+        created_at=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), notes=notes,
+        curriculum=(None if curriculum is None
+                    else json.loads(json.dumps(dict(curriculum), sort_keys=True))))
 
     pt_tmp = pt.with_name(pt.name + ".tmp")
     meta_tmp = meta_path.with_name(meta_path.name + ".tmp")

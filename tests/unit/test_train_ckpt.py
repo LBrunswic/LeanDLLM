@@ -261,6 +261,51 @@ def test_an_identical_config_round_tripped_through_json_does_not_drift(tmp_path)
     require_same_config(meta.config_resolved, CONFIG)
 
 
+# ══ V6 [curriculum]: the two optional fields ═════════════════════════════════════════════════════
+_PLAN: Final[dict] = {"mode": "heldout", "phase": 1, "boundaries": [5, 11],
+                      "trigger": {"decided": [{"phase": 1, "boundary": 5, "reason": "trigger",
+                                               "metric": "heldout_content_loss/init",
+                                               "value": 1.0, "best": 1.0}],
+                                  "best": None, "stall": 0, "n_missing": 0}}
+
+
+def test_a_checkpoint_without_a_curriculum_carries_neither_new_key(tmp_path):
+    """Absent, not null: the meta of a run without `[curriculum]` is byte-for-byte what it was
+    before the fields existed, so nothing that reads or diffs it can tell the difference."""
+    stem = _save(tmp_path)
+    raw = json.loads(stem.with_suffix(".meta.json").read_text(encoding="utf-8"))
+    assert "curriculum" not in raw and "phase" not in raw["data_position"]
+    meta = load(stem).meta
+    assert meta.curriculum is None and meta.data_position.phase is None
+    assert "curriculum" not in meta.as_dict() and "phase" not in meta.as_dict()["data_position"]
+    assert meta.schema == C.CKPT_SCHEMA == 1
+
+
+def test_the_curriculum_plan_and_the_phase_round_trip_through_the_meta(tmp_path):
+    model, opt, ema = _pieces()
+    pos = DataPosition(epoch=9, epoch_seed=42, sampler_index_sha256="cd" * 32, cursor=4,
+                       examples_seen=150, phase=1)
+    stem = save(stem_for(tmp_path, 7), model=model, optimizer=opt, ema=ema, step=7, epoch=9,
+                lr=1e-4, data_position=pos, config_resolved=CONFIG, curriculum=_PLAN)
+    raw = json.loads(stem.with_suffix(".meta.json").read_text(encoding="utf-8"))
+    assert raw["curriculum"] == _PLAN and raw["data_position"]["phase"] == 1
+    meta = load(stem).meta
+    assert meta.curriculum == _PLAN and meta.data_position == pos
+    assert C.CheckpointMeta.from_dict(meta.as_dict()) == meta
+
+
+def test_an_older_meta_without_the_fields_still_loads_and_a_null_reads_as_absent(tmp_path):
+    """`from_dict` ignores unknown keys and defaults missing ones, which is what keeps
+    `CKPT_SCHEMA` at 1: an older reader skips `curriculum`, an older WRITER never emits it."""
+    d = load(_save(tmp_path)).meta.as_dict()
+    assert "curriculum" not in d
+    old = C.CheckpointMeta.from_dict(d)
+    assert old.curriculum is None and old.data_position.phase is None
+    nulled = {**d, "curriculum": None, "data_position": {**d["data_position"], "phase": None}}
+    assert C.CheckpointMeta.from_dict(nulled) == old
+    assert DataPosition.from_dict({**d["data_position"], "phase": 2}).phase == 2
+
+
 # ══ retention ════════════════════════════════════════════════════════════════════════════════════
 def test_prune_keeps_the_last_n_and_any_pinned_step(tmp_path):
     """§9 wants the epoch-100 checkpoint AND `muennighoff2023scaling`'s best-epoch one for the AR
