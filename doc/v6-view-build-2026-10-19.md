@@ -98,36 +98,35 @@ Definitions; A1: 3,545 / 213.5 / **71.2 at 1×**, inside r4's 70–82). `tally.p
   129, universe 127, layout 65, notation 49, case 39, …; `tokenizer_id 153bc20f…` (committed as
   `S49(M4)`).
 
-**THE FIT CANNOT RUN AS SPECIFIED — a decision for the maintainer.** The pre-registered V rule
-(`v_rule`: 2,048, or 2,560 if the base exceeds 1,536 rows) has no rung above 2,560, and the floor-10 base
-has 3,038 rows: `n_merges = 2,560 − 3,038 = −478`, and `scmd.tok.cst.fit` refuses a V that leaves no
-merges (the chain stops at `fit`, by design). The floor is the rule's own lever (`BaseRule.word_floor`,
-pre-declared at 10); the floors table (`census/floors.json`, refused texts of 628,778 train proofs /
-1.27 M train renders):
+**The fit could not run on the floor-10 base, and the maintainer RULED (2026-10-19, in chat):
+option (a), word floor 20.** The pre-registered V rule (`v_rule`: 2,048, or 2,560 if the base exceeds
+1,536 rows) has no rung above 2,560, and the floor-10 base had 3,038 rows (`n_merges = −478`;
+`scmd.tok.cst.fit` refuses a V that leaves no merges). The floor is the rule's own lever
+(`BaseRule.word_floor`, pre-declared at 10), and raising it moves no pre-registered constant. The
+floors table (`census/floors.json`; refused texts out of 628,778 train proofs / 1.27 M train renders):
 
 | word floor | base rows | merges at V 2,560 | refused proofs (train) | refused renders (train) |
 |---|---|---|---|---|
-| 10 (pre-declared) | 3,038 | — | 5,664 | 9,236 |
+| 10 (pre-declared) | 3,038 | — (−478) | 5,664 | 9,236 |
 | 15 | 2,519 | 41 | 6,976 | 10,285 |
-| 20 | 2,257 | 303 | 7,952 | 11,009 |
+| **20 (ruled)** | **2,257** | **303** | **7,952** | **11,009** |
 | 50 | 1,812 | 748 | 11,252 | 12,935 |
 
-Options, none taken here: (a) raise the floor — 20 gives 303 merges (v5e fitted 652) and refuses
-2,288 more train proofs (0.36%); 50 gives 748 but refuses 5,588 more (0.9%); the base view in §4 is
-then REBUILT on the new base (its symbols change); (b) raise V above 2,560 — a new rung of the rule,
-`schemas.VOCAB_SIZES`, `V5E_V_TOK` and every v6 tier's `V_out` (3,060 → more), and `[S43e]`'s
-pre-registration; the floor-10 base and the base view in flight stay valid; (c) the 1,124 `label` rows
-(structure-instance field names and case labels FLT uses ≥ 10 times) are the growth — a class-specific
-floor would be a new rule, not a parameter. The base view (§4) was left running: it is what (b) needs,
-and (a) rebuilds it in ~4 h.
+The options tabled were (a) raise the floor, (b) a V rung above 2,560 (`v_rule`, `VOCAB_SIZES`,
+`V5E_V_TOK`, every v6 tier's V_out and `[S43e]`'s pre-registration), (c) a class-specific floor for
+the 1,124 `label` rows (a new rule). Under (a) the floor-20 base refuses 2,288 more train proofs
+(0.36%) and 1,773 more train renders (0.14%) than floor 10, and fits 303 merges (v5e fitted 652).
+`base --word-floor 20 --out scmd/tok/artifacts/cst2k_v6` re-run by hand at 16:43Z (22 s, 0.8 GB):
+**2,257 rows** — label 490 (floor 10: 1,124), token 889, tactic 284, named_arg 141, local 129, universe
+98, layout 65, notation 35, option 23, case 21, …; `tokenizer_id 758f125b…` (committed, replacing the
+floor-10 artifact `153bc20f…` of `adfd123`). The floor-10 base view started at 16:27:40Z was stopped
+at 16:42:42Z (wasted under (a); its log kept as `build-base-floor10-stopped.log`); the census and the
+stand-in view are untouched, and the chain resumed at the base view (`chain2.sh`, 16:44Z).
 
-## 2. Splits — the five database-level slices
-
-(to be filled)
-
-## 3. Term symbols, census, floors, base (cst2k_v6)
-
-(to be filled)
+Two measured facts for the record: the 87 of 500 ambient constants no hole or slot of the stand-in
+names (recursors and the like) keep idle core rows — `resolve_arm` reports them, nothing breaks; and
+the 48,764 `duplicate` refusals (7.1% of candidates) are P2M's twinned solution lemmas, a property of
+the corpus.
 
 ## 4. The base view, the fit text, the fit, the measure
 
@@ -152,4 +151,6 @@ and (a) rebuilds it in ~4 h.
 | cores-standin (ambient500) / shape-standin / tally-standin | 16:03 | 0:04 / 0:25 / 0:02 | 1.8 / 6.3 GB | 0 | `*-standin.log` |
 | census | 16:04:05 | 22:42 | 13.2 GB | 0 | `census.log` |
 | floors / base | 16:26:47 | 0:40 / 0:13 | 5.6 / 0.8 GB | 0 | `floors.log`, `base.log` |
-| build-base | 16:27:40 | (running) | | | `build-base.log` |
+| build-base (floor-10 base, STOPPED under the ruling) | 16:27:40 | 0:15 | — | killed | `build-base-floor10-stopped.log` |
+| base, floor 20 (by hand) | 16:43 | 0:22 | 0.8 GB | 0 | `base.log` |
+| build-base (floor 20) | 16:44 | (running) | | | `build-base.log` |

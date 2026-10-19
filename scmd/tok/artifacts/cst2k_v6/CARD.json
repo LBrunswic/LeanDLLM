@@ -66,7 +66,7 @@
   }
  },
  "rule": {
-  "word_floor": 10,
+  "word_floor": 20,
   "closed_words": [
    "tactic",
    "keyword",
@@ -95,35 +95,35 @@
   ]
  },
  "base": {
-  "n": 3038,
+  "n": 2257,
   "by_class": {
    "annotation": 5,
-   "case": 39,
+   "case": 21,
    "glue": 1,
    "keyword": 7,
-   "label": 1124,
+   "label": 490,
    "layout": 65,
    "local": 129,
-   "local_machine": 27,
-   "named_arg": 216,
-   "namespace": 2,
-   "notation": 49,
+   "local_machine": 18,
+   "named_arg": 141,
+   "namespace": 1,
+   "notation": 35,
    "numeral": 13,
    "option": 23,
    "self": 1,
-   "simpset": 2,
+   "simpset": 1,
    "space": 1,
    "special": 8,
    "tactic": 284,
    "term_keyword": 24,
    "term_marker": 2,
    "token": 889,
-   "universe": 127
+   "universe": 98
   }
  },
  "V_rule": "2048, or 2560 if the base exceeds 1536 rows (plan, Phase 5; pre-registered)",
  "V": 2560,
- "n_merges": -478,
+ "n_merges": 303,
  "specials": [
   "<pad>",
   "<mask>",
@@ -142,5 +142,5 @@
   "max_token_length": 16,
   "pre_tokenizer": "T2L: a name next to a name, and every layout symbol, isolated"
  },
- "tokenizer_id": "153bc20fde5cbdc12c8935d7ceeebc7d25f65aa292343f50744a05ab3cefb7c4"
+ "tokenizer_id": "758f125b824b323a7e5d29e1d8786efe5431c14006274a6a50e7776c0fb3802d"
 }
