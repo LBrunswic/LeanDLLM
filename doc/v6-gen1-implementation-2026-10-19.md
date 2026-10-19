@@ -44,8 +44,19 @@ the integrator runs the full unit+cpu suite before each merge.
    maintainer rules the policy; the measurement favours `derive`.
    Also measured: blocker 2 is REAL and FIXED — under the [S43f] command audit Init 0/50 and Std 0/50
    gold proofs verify; under WP-D's oracle-side axiom audit Init 49/50, Std 50/50, mathlib 50/50.
-2. Tree dump text for renamed rows (M7 Part 2): original vs served (`--served`). WP-D's smoke runs both
-   on 50 modules and reports alignment rates.
+2. Tree dump text for renamed rows (M7 Part 2): original vs served (`--served`). MEASURED by WP-D's
+   50-module smoke (2026-10-19, `/data/scmd/scratch/v6/tree/{orig,served}`, 1,502 ok rows: mathlib 623,
+   Init 456, NS/Euler 264, P2M 83, Std 76; 0 module failures, maxrss ≤ 4.0 GB, ≈ 5 min wall per mode):
+   **original text: R1 (gold accepted) = R2 (tree round-trip) = 1,502/1,502**, with the 53
+   compaction-changed rows checked on their original proof (so exactly those 53 have dump src ≠ served
+   proof); **served text: R2 1,502/1,502 but R1 1,469/1,502** — 31 `Unknown identifier (local)` (NS/Euler
+   25, mathlib 2, P2M 2, Std 2) + 2 other, i.e. the same dense-name capture as decision 1, and 0
+   alignment mismatches. Reading: dump on ORIGINAL text (R1 = R2 = 1.0 holds on v6a as it did on v5e)
+   and rename the tree's ident leaves through the unit's dense map for the ~3.5% changed rows — the same
+   mechanism `derive` inverts — so decisions 1 and 2 are ONE policy. The maintainer rules it. Separately:
+   the `exp/tree-print` port (TreePrint/TreeIn/TreeEscape) does NOT apply onto the v4.34.0 line (it sits
+   on `exp/proof-syntax-mut`); the tree scorer's print step for A4 needs a re-implementation on
+   `v6/wp-d`, not a cherry-pick.
 3. A6 dynamic vocabulary Q1–Q10 (M7 Part 3). Nothing is built until Q1 (static core rows vs D-ids),
    Q2 (embedding/scoring) and Q7 (|D|) are ruled.
 4. `pad_norm = "content"` clipping: pre-register a `clip_norm` rescale by the measured median
