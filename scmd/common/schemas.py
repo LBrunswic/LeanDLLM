@@ -226,6 +226,15 @@ CURRICULUM_END: Final[tuple[float, ...]] = (0.10, 0.25, 0.65)
 #: mode is memorising premise<->goal associations, and the file and temporal splits both permit a
 #: held-out theorem to be closed with entirely familiar premises.
 SPLITS: Final[tuple[str, ...]] = ("file", "temporal", "novel_premises")
+#: Corpus v6 (2026-10-19, `doc/v6-gen1-implementation-2026-10-19.md` WP-0): the FIVE held-out slices of
+#: a v6 view, one per sub-corpus, each a named split in the view's `splits.json` (a row is test-side
+#: in its own slice only). Kept SEPARATE from `SPLITS` — those three are corpus_v2's three-way
+#: intersection and are iterated by the v2 writers — and admitted beside them wherever a split
+#: name is checked (`RunSpec.check`, `split_indices`, `EvalKey`). The maintainer's ruling of
+#: 2026-10-19 (round 2, item 5): held-out Init and Std rows carry pass@k as well as the in-loop loss.
+V6_SLICES: Final[tuple[str, ...]] = ("mathlib", "p2m", "ns_euler", "init", "std")
+#: Every split name a config, a splits file or an eval key may carry.
+SPLIT_NAMES_ALL: Final[tuple[str, ...]] = SPLITS + V6_SLICES
 #: §7.3 holds out 5% of files: 408 of 8,169, matching the tokenizer's split exactly. Reproducing
 #: the *same procedure* (seed-0 shuffle of the sorted glob) is what makes "the tokenizer never saw
 #: a held-out file" checkable rather than asserted.

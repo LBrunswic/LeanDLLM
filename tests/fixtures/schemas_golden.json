@@ -160,10 +160,27 @@
     "temporal",
     "novel_premises"
   ],
+  "SPLIT_NAMES_ALL": [
+    "file",
+    "temporal",
+    "novel_premises",
+    "mathlib",
+    "p2m",
+    "ns_euler",
+    "init",
+    "std"
+  ],
   "SPLIT_SEED": 0,
   "TARGET_ID": 2,
   "TOTAL_LEAN_FILES": 8169,
   "UNK_ID": 7,
+  "V6_SLICES": [
+    "mathlib",
+    "p2m",
+    "ns_euler",
+    "init",
+    "std"
+  ],
   "VOCAB_SIZES": [
     2560,
     16384,

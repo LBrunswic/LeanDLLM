@@ -40,12 +40,16 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Callable, Final, Iterable, Mapping, Sequence
 
+from scmd.common import schemas
 from scmd.common.paths import CorpusSource
 from scmd.tok.split import seed0_split
 
 #: §7.3's three. Order is fixed because the manifest, the report and the eval harness all index by
 #: it, and a reordering would silently re-label every committed figure.
 SPLIT_NAMES: Final[tuple[str, ...]] = ("file", "temporal", "novel_premises")
+#: The names a `Split` or a `split_indices` call may carry: the v2 triple above (the writers iterate
+#: THAT) plus corpus v6's five held-out slices (`schemas.V6_SLICES`, WP-0 of the v6 generation).
+KNOWN_SPLIT_NAMES: Final[tuple[str, ...]] = SPLIT_NAMES + schemas.V6_SLICES
 #: Held-out share for the splits that are not the tokenizer's. §7.3 says ≈5%; `file` inherits
 #: 408/8,169 = 4.994% from the tokenizer, and the other two match it by construction.
 HOLDOUT_DIVISOR: Final[int] = 20
@@ -66,8 +70,8 @@ class Split:
     basis: str = ""
 
     def __post_init__(self) -> None:
-        if self.name not in SPLIT_NAMES:
-            raise SplitError(f"unknown split {self.name!r}; known: {SPLIT_NAMES}")
+        if self.name not in KNOWN_SPLIT_NAMES:
+            raise SplitError(f"unknown split {self.name!r}; known: {KNOWN_SPLIT_NAMES}")
         if not self.train or not self.test:
             raise SplitError(f"{self.name}: one side is empty "
                              f"({len(self.train)} train, {len(self.test)} test)")
@@ -1183,9 +1187,9 @@ def split_indices(decls: Sequence[str], assignment: Mapping[str, Mapping[str, st
     """
     if side not in ("train", "test"):
         raise SplitError(f"side must be 'train' or 'test', got {side!r}")
-    unknown = [s for s in splits if s not in SPLIT_NAMES]
+    unknown = [s for s in splits if s not in KNOWN_SPLIT_NAMES]
     if unknown:
-        raise SplitError(f"unknown split(s) {unknown}; known: {SPLIT_NAMES}")
+        raise SplitError(f"unknown split(s) {unknown}; known: {KNOWN_SPLIT_NAMES}")
     out = []
     for i, d in enumerate(decls):
         a = assignment.get(d)

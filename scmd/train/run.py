@@ -700,10 +700,10 @@ class RunSpec:
                            "positive")
         if self.peak_tflops <= 0:
             raise RunError("hardware.peak_tflops must be positive: it is the MFU denominator")
-        bad = [s for s in self.split_names if s not in schemas.SPLITS]
+        bad = [s for s in self.split_names if s not in schemas.SPLIT_NAMES_ALL]
         if bad:
             raise RunError(
-                f"data.split names {bad}, which is not in {list(schemas.SPLITS)}. A typo here is "
+                f"data.split names {bad}, which is not in {list(schemas.SPLIT_NAMES_ALL)}. A typo here is "
                 "the worst possible failure mode: `split_indices` would find no row assigned to "
                 "the misspelled split, the intersection would be EMPTY, and the run would train on "
                 "nothing while reporting a valid-looking config. Refused at parse time instead.")
