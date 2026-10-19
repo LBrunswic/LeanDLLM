@@ -27,11 +27,11 @@ train-side in every other; a `Definitions.**` row belongs to no slice and is tra
 - `ns_euler`, `init`, `std`: `random.Random(seed).sample(sorted(keys), n)` over each slice's rows.
 One `random.Random(seed)`, consumed in that order. Then THE TWIN RULE (review F1, binding): a
 held-out row's statement α-class has NO train-side member in any family — every member of a class
-with a test member in slice `s` is made test-side in `s`, so none of them is train-side in every
-slice, and `[S43e]`'s two guards are emitted as `stats` (`cross_split_alpha_twins`, which the rule
+with a test member is held out in its own slice, so none of them is train-side in every slice, and `[S43e]`'s two guards are emitted as `stats` (`cross_split_alpha_twins`, which the rule
 makes 0 by construction and which is re-counted rather than assumed, and `alpha_dups_within_train`).
-A row an α-twin pulls test-side in ANOTHER slice than its own is counted (`closed_by_alpha_class`,
-`test_outside_own_slice`) rather than hidden. The `mathlib` carry is by name AND statement alpha
+A twin is pulled test-side in ITS OWN slice (never another: the evaluation side pools a
+slice's rows by module root), counted per slice (`closed_by_alpha_class`); a class with a member of
+no slice (`Definitions.**`) is dropped from the hold-out whole (`dropped_for_no_slice_twin`). The `mathlib` carry is by name AND statement alpha
 digest (review F6: v5e is Lean v4.33.1, v6a v4.34.0 / mathlib 5ed29652): each entry records
 `stmt_identical`, and the three counts name present / statement identical / statement changed are
 reported.
@@ -271,20 +271,32 @@ def assign_slices(rows: Sequence[Mapping[str, Any]], *, seed: int = SLICE_SEED,
         report[sl] = {"rule": f"random.Random({seed}).sample(sorted(keys), {sizes.get(sl, 0)}) over the slice's "
                               "rows, after the slices before it consumed the same generator",
                       "pool": len(keys), "target": int(sizes.get(sl, 0)), "short": n < int(sizes.get(sl, 0))}
-    # ---- THE TWIN RULE (F1): α-class closure per slice, over every family ----
+    # ---- THE TWIN RULE (F1): a held-out row's statement α-class has no train-side member ----
+    # Every member of a class with a test member is held out in ITS OWN slice (never in another:
+    # the evaluation side pools a slice's test rows by module root, WP-C's `slice_pools`), so none of
+    # them is train-side in every slice. A class with a member of NO slice (`Definitions.**`) cannot
+    # be held out that way: its test marks are dropped (the whole class trains) and counted.
     by_alpha: dict[str, list[int]] = collections.defaultdict(list)
     for r in rows:
         by_alpha[r["alpha"]].append(int(r["c"]))
     closed = {sl: 0 for sl in slices}
+    dropped = {sl: 0 for sl in slices}
+    dropped_classes = 0
     for members in by_alpha.values():
-        if len(members) < 2:
+        if len(members) < 2 or not any(side[c][sl] == "test" for c in members for sl in slices):
             continue
-        for sl in slices:
-            if any(side[c][sl] == "test" for c in members):
-                for c in members:
-                    if side[c][sl] != "test":
-                        side[c][sl] = "test"
-                        closed[sl] += 1
+        if any(own[c] is None for c in members):
+            dropped_classes += 1
+            for c in members:
+                for sl in slices:
+                    if side[c][sl] == "test":
+                        side[c][sl] = "train"
+                        dropped[sl] += 1
+            continue
+        for c in members:
+            if side[c][own[c]] != "test":
+                side[c][own[c]] = "test"
+                closed[own[c]] += 1
     # re-counted, never assumed: a test row of any slice whose class has a TRAIN row (train-side in
     # every slice) anywhere; the rule above makes it 0, and the number is a pre-registered row
     trainable = {c for c in ids if all(side[c][sl] == "train" for sl in slices)}
@@ -294,6 +306,9 @@ def assign_slices(rows: Sequence[Mapping[str, Any]], *, seed: int = SLICE_SEED,
     if twins_vs_train:
         raise ValueError(f"the twin rule failed: {twins_vs_train} held-out rows share a statement alpha class "
                          "with a train row")
+    for c in ids:
+        if any(side[c][sl] == "test" for sl in slices if sl != own[c]):
+            raise ValueError(f"row {c} is test-side outside its own slice")
     seen_keys: set[tuple[str, str]] = set()
     dups_in_train = 0
     for c in sorted(trainable):
@@ -310,7 +325,9 @@ def assign_slices(rows: Sequence[Mapping[str, Any]], *, seed: int = SLICE_SEED,
         outside = sum(1 for c in test if own[c] != sl)
         out_slices[sl] = {**report.get(sl, {}), "n": len(test), "const_ids": test, "names": names,
                           "names_sha256": names_sha(names), "closed_by_alpha_class": closed[sl],
-                          "test_outside_own_slice": outside}
+                          "dropped_for_no_slice_twin": dropped[sl], "test_outside_own_slice": outside}
+    car["dropped_for_no_slice_twin"] = sum(1 for e in car["entries"]
+                                           if not any(side[c]["mathlib"] == "test" for c in e["const_ids"]))
     twins = sum(1 for c in ids if sum(side[c][sl] == "test" for sl in slices) > 1)
     multi = sum(1 for c in ids if any(side[c][sl] == "test" for sl in slices if sl != own[c]))
     return {"format": FORMAT_SLICES, "scheme": "slices", "seed": int(seed), "splits": list(slices),
@@ -322,6 +339,7 @@ def assign_slices(rows: Sequence[Mapping[str, Any]], *, seed: int = SLICE_SEED,
                       "test_rows": {sl: out_slices[sl]["n"] for sl in slices},
                       "train_rows": sum(1 for c in ids if all(side[c][sl] == "train" for sl in slices)),
                       "closed_by_alpha_class": sum(closed.values()),
+                      "dropped_for_no_slice_twin": sum(dropped.values()), "dropped_classes": dropped_classes,
                       "cross_slice_alpha_twins": twins, "test_outside_own_slice": multi,
                       # [S43e]'s two split guards, carried over as pre-registered rows (review F1)
                       "cross_split_alpha_twins": twins_vs_train,
@@ -343,9 +361,16 @@ def audit(rows: Sequence[Mapping[str, Any]], doc: Mapping[str, Any]) -> dict[str
         dups += key in seen
         seen.add(key)
     twins = 0
-    for s in names:
-        train_alpha = {r["alpha"] for r in rows if side[int(r["c"])][s] == "train"}
-        twins += sum(1 for r in rows if side[int(r["c"])][s] == "test" and r["alpha"] in train_alpha)
+    if doc.get("scheme") == "slices":
+        # the v6 slices: a row is TRAIN when train-side in every slice (the run's universe), so a
+        # held-out row's twins are counted against that set, over every slice at once
+        train_alpha = {r["alpha"] for r in train_all}
+        twins = sum(1 for r in rows if any(side[int(r["c"])][s] == "test" for s in names)
+                    and r["alpha"] in train_alpha)
+    else:
+        for s in names:
+            train_alpha = {r["alpha"] for r in rows if side[int(r["c"])][s] == "train"}
+            twins += sum(1 for r in rows if side[int(r["c"])][s] == "test" and r["alpha"] in train_alpha)
     st = doc["stats"]
     return {"v5e.alpha_dups_within_train": dups, "v5e.cross_split_alpha_twins": twins,
             "v5e.novel_premises_auc_deviation": st.get("novel_premises_auc_deviation"),

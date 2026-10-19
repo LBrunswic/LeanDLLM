@@ -122,7 +122,10 @@ def test_the_mathlib_slice_is_the_carried_population_by_name_with_the_uid_match_
     assert {e["key"]: e["stmt_identical"] for e in car["entries"]} == {"N0": True, f"N3@{rows[3]['module']}": False, "Shared": True}
 
 
-def test_an_alpha_twin_pulled_test_side_in_another_slice_is_counted_not_hidden():
+def test_an_alpha_twin_is_held_out_in_its_own_slice_and_never_trains():
+    """The twin rule (review F1): a Mathlib twin of an Init test row is pulled test-side in the
+    MATHLIB slice (its own: the evaluation side pools a slice by module root), so it is trainable
+    nowhere; the two [S43e] guards read 0 and are re-counted."""
     rows = _rows()
     doc0 = S.assign_slices(rows, seed=SEED, sizes={"p2m": 20, "ns_euler": 10, "init": 15, "std": 7})
     init_test = doc0["slices"]["init"]["const_ids"][0]
@@ -130,20 +133,41 @@ def test_an_alpha_twin_pulled_test_side_in_another_slice_is_counted_not_hidden()
     twin["alpha"] = next(r for r in rows if r["c"] == init_test)["alpha"]
     doc = S.assign_slices(rows, seed=SEED, sizes={"p2m": 20, "ns_euler": 10, "init": 15, "std": 7})
     side = _side(doc)
-    assert side[twin["c"]]["init"] == "test", "α-closure: the class never straddles the init split"
-    assert doc["stats"]["closed_by_alpha_class"] == 1 and doc["slices"]["init"]["closed_by_alpha_class"] == 1
-    assert doc["stats"]["test_outside_own_slice"] == 1 and doc["slices"]["init"]["test_outside_own_slice"] == 1
-    # the twin rule (review F1): no held-out row's class has a train row anywhere, re-counted and
-    # emitted as the two [S43e] guards; the twin itself is no longer trainable
+    assert side[twin["c"]]["mathlib"] == "test" and side[twin["c"]]["init"] == "train"
+    assert side[init_test]["init"] == "test"
+    assert doc["stats"]["closed_by_alpha_class"] == 1 and doc["slices"]["mathlib"]["closed_by_alpha_class"] == 1
+    assert doc["stats"]["test_outside_own_slice"] == 0 and doc["stats"]["test_rows"]["mathlib"] == 1
     assert doc["stats"]["cross_split_alpha_twins"] == 0 and doc["stats"]["alpha_dups_within_train"] == 0
-    assert S.audit(rows, doc)["v5e.cross_split_alpha_twins"] == 0
-    side_all = _side(doc)
-    trainable = {c for c, v in side_all.items() if all(x == "train" for x in v.values())}
-    assert twin["c"] not in trainable
-    held = {r["alpha"] for r in rows if r["c"] not in trainable and any(v == "test" for v in side_all[r["c"]].values())}
+    a = S.audit(rows, doc)
+    assert a["v5e.cross_split_alpha_twins"] == 0 and a["v5e.alpha_dups_within_train"] == 0
+    trainable = {c for c, v in side.items() if all(x == "train" for x in v.values())}
+    assert twin["c"] not in trainable and init_test not in trainable
+    held = {r["alpha"] for r in rows if r["c"] not in trainable and any(v == "test" for v in side[r["c"]].values())}
     assert not (held & {r["alpha"] for r in rows if r["c"] in trainable})
-    assert S.train_rows(doc, _Shard(rows), list(V6_SLICES)) == [i for i, r in enumerate(rows)
-                                                               if all(side[r["c"]][s] == "train" for s in V6_SLICES)]
+    assert S.train_rows(doc, _Shard(rows), list(V6_SLICES)) == [i for i, r in enumerate(rows) if r["c"] in trainable]
+
+
+def test_a_class_with_a_no_slice_twin_is_dropped_from_the_hold_out_and_counted():
+    """A `Definitions.**` row belongs to no slice, so a class holding one cannot be held out in
+    every member's own slice: the candidate is dropped (the class trains) and the drop is counted —
+    also on a carried test1000 entry."""
+    rows = _rows()
+    doc0 = S.assign_slices(rows, seed=SEED, sizes={"p2m": 20, "ns_euler": 10, "init": 15, "std": 7})
+    std_test = doc0["slices"]["std"]["const_ids"][0]
+    defn = next(r for r in rows if r["module"].startswith("Definitions."))
+    defn["alpha"] = next(r for r in rows if r["c"] == std_test)["alpha"]
+    ml = next(r for r in rows if r["module"].startswith("Mathlib."))
+    defn2 = next(r for r in rows if r["module"].startswith("Definitions.") and r is not defn)
+    defn2["alpha"] = ml["alpha"]
+    doc = S.assign_slices(rows, seed=SEED, carry=[{"key": ml["name"], "decl_uid": ml["uid"], "alpha": ml["alpha"]}],
+                          sizes={"p2m": 20, "ns_euler": 10, "init": 15, "std": 7})
+    side = _side(doc)
+    assert side[std_test]["std"] == "train" and side[defn["c"]]["std"] == "train"
+    assert side[ml["c"]]["mathlib"] == "train"
+    assert doc["stats"]["dropped_for_no_slice_twin"] == 2 and doc["stats"]["dropped_classes"] == 2
+    assert doc["slices"]["std"]["dropped_for_no_slice_twin"] == 1 and doc["stats"]["test_rows"]["std"] == 6
+    assert doc["slices"]["mathlib"]["carry"]["dropped_for_no_slice_twin"] == 1
+    assert doc["stats"]["cross_split_alpha_twins"] == 0
 
 
 class _Shard:
