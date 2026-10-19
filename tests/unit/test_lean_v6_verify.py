@@ -234,3 +234,45 @@ def test_a_multi_package_spec_has_every_expect_rev_checked_against_workspace_and
     with pytest.raises(VV.VerifyError, match="does not pin"):
         VV.check_pins(*_v6_pinned(tmp_path / "unpinned", spec_revs={"mathlib": "m1", "flt_e2e": "f1",
                                                                     "NavierStokesAndEuler": "n1"}))
+
+
+# ══ the CLI pass end to end, no Lean ═════════════════════════════════════════════════════════════
+def test_cmd_v5e_verify_runs_end_to_end_on_a_fake_oracle_and_writes_the_v6_meta(tmp_path, monkeypatch):
+    """The whole subcommand (draw file -> targets -> verify -> verdict file + meta): a NameError in
+    the meta block after a 12-minute Lean pass lost that pass once (2026-10-19), so the pass is
+    exercised to the files it writes."""
+    import argparse
+
+    from scmd.eval import v5e_cli as C
+
+    class Layer:
+        database_id = "d" * 64
+
+        def module_of(self, c):
+            return {1: T_MATH.module, 2: T_INIT.module, 4: T_P2M.module}[c]
+
+        def parts(self, c):
+            return {1: T_MATH.parts, 2: T_INIT.parts, 4: T_P2M.parts}[c]
+    pins = VV.OraclePins("b", "c0ffee", "s", "sha", "ws", "tc", "rev", "rel", "d" * 64)
+    oracle = FakeOracle(axioms=["propext"])
+    monkeypatch.setattr(C, "_oracle", lambda args: (pins, oracle))
+    monkeypatch.setattr(C, "_layer", lambda release, db: Layer())
+    draws = tmp_path / "draws"
+    draws.mkdir()
+    (draws / "draws.jsonl").write_text("".join(json.dumps(d) + "\n" for d in [
+        {"target": T_MATH.key, "c": 1, "text": ":= rfl"}, {"target": T_INIT.key, "c": 2, "text": ":= rfl"},
+        {"target": T_P2M.key, "c": 4, "text": ":= rfl"}, {"target": T_MATH.key, "c": 1, "text": None}]))
+    out = tmp_path / "v.jsonl"
+    args = argparse.Namespace(release="rel", scmd_bench="b", spec="s", database_id="", jobs=2, cap_gb=6,
+                              heavy_cap_gb=12, slice_cap_gb=16, reserve_gb=8, python="", draws=[str(draws)],
+                              out=str(out), no_audit=False, no_guard=False, timeout_verdict="unverified",
+                              max_requests=20000, max_per_module=256, audit_mode="auto",
+                              dense_names="reject", no_served_check=False)
+    assert C.cmd_v5e_verify(args) == 0
+    meta = json.loads(Path(str(out) + ".meta.json").read_text())
+    assert meta["counts"] == {"accepted": 2, "module_too_heavy": 1}
+    assert meta["families"] == {"init": 1, "mathlib": 1, "p2m": 1} and meta["audit_mode"] == "auto"
+    assert meta["dense_names"] == "reject" and meta["rewrite"] == {"n": 0, "kinds": {}, "n_text_changed": 0,
+                                                                   "n_subst": 0, "n_fresh": 0}
+    assert meta["memory"]["refused_families"] == ["p2m"] and meta["n_decode_errors"] == 1
+    assert len(out.read_text().splitlines()) == 3

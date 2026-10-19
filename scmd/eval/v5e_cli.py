@@ -17,6 +17,7 @@ Each pass writes its own subtree and reads the others; nothing is computed twice
 from __future__ import annotations
 
 import argparse
+from collections import Counter
 import json
 import os
 import socket
