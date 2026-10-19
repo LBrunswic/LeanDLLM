@@ -483,16 +483,44 @@ def read_draws(path: str | Path) -> Iterable[dict[str, Any]]:
 
 
 # ══ the stop clause ══════════════════════════════════════════════════════════════════════════════
+def _ar_scored_positions(model: Any, obj: Any, batch: Mapping[str, Any], v_out: int) -> tuple[Any, Any]:
+    """`(flat logits, classes)` over the positions an `ArObjective` SCORES, teacher-forced: position
+    `i` reads `[<proof>, y_0 … y_{i-1}]` of the objective's target (`with_eos` under `natural`) and
+    predicts `y_i` — the same shift and the same gather as `ArObjective.terms`, so the pointer
+    counted here is the one the AR loss trains. No corruption: an AR arm has no `t` and no mask."""
+    import torch
+
+    from scmd.model.objective import _gather_masked, encode_batch, position_classes
+
+    y0 = obj.target(batch)
+    scored = obj.scored(batch)
+    bos = torch.full((y0.shape[0], 1), obj.bos_id, dtype=y0.dtype, device=y0.device)
+    y_in = torch.cat([bos, y0[:, :-1]], dim=1)
+    logits = model.decode(encode_batch(model, batch), y_in)
+    flat, _gold = _gather_masked(logits, y0, scored)
+    classes = position_classes(y0, batch.get("proof_mask"), v_out,
+                               eos_id=obj.eos_id).reshape(-1)[scored.reshape(-1)]
+    return flat, classes
+
+
 def pointer_emission(model: Any, ema: Any, src: Any, rows: Sequence[int], *, seed: int = LOAD_SEED,
                      micro: int = 16, load_seed: int = LOAD_SEED, load_epoch: int = LOAD_EPOCH,
-                     device: str = "cpu") -> dict[str, Any]:
-    """Predicted pointer share over gold pointer share on REAL held-out proof positions (EMA)."""
+                     device: str = "cpu", ar_scoring: str = "all") -> dict[str, Any]:
+    """Predicted pointer share over gold pointer share on REAL held-out proof positions (EMA).
+
+    A bidirectional (diffusion) checkpoint is scored under `MdlmObjective(p_tac=0)`'s corruption at
+    `seed`, on its masked positions. A CAUSAL checkpoint (`run.arm = "ar"`, X-074) is scored
+    TEACHER-FORCED under `ArObjective(scoring=ar_scoring)` on every position it scores — the
+    X-074 fix (WP-C, 2026-10-19): `score_positions` refuses a causal model, so `v5e-ptr` could not
+    read an AR arm's epoch-16 stop clause at all. The two paths count the same thing (joint argmax
+    over `V_out` on real positions, over gold pointers) and `rule`/`arm_path` say which ran."""
     import torch
 
     from scmd.model.heads import output_vocab
-    from scmd.model.objective import CLASS_CONTENT, CLASS_POINTER, MdlmObjective
+    from scmd.model.objective import CLASS_CONTENT, CLASS_POINTER, ArObjective, MdlmObjective
 
-    obj = MdlmObjective(p_tac=0.0, seed=int(seed))
+    causal = bool(getattr(model.cfg, "causal", False))
+    obj = ArObjective(scoring=str(ar_scoring)) if causal else MdlmObjective(p_tac=0.0, seed=int(seed))
     v_out = int(output_vocab(model.cfg))
     pred = gold = real = 0
     with ema.average_parameters(model), torch.no_grad():
@@ -501,22 +529,32 @@ def pointer_emission(model: Any, ema: Any, src: Any, rows: Sequence[int], *, see
             assembled = [src.asm.assemble(int(r), seed=load_seed, epoch=load_epoch) for r in batch_rows]
             out = src.collate(assembled)
             b = src.device_batch(out, device)
-            s = obj.score_positions(model, b)
-            is_real = (s.classes == CLASS_CONTENT) | (s.classes == CLASS_POINTER)
-            arg = s.flat.argmax(-1)
+            if causal:
+                flat, classes = _ar_scored_positions(model, obj, b, v_out)
+            else:
+                s = obj.score_positions(model, b)
+                flat, classes = s.flat, s.classes
+            is_real = (classes == CLASS_CONTENT) | (classes == CLASS_POINTER)
+            arg = flat.argmax(-1)
             pred += int(((arg >= v_out) & is_real).sum())
-            gold += int(((s.classes == CLASS_POINTER) & is_real).sum())
+            gold += int(((classes == CLASS_POINTER) & is_real).sum())
             real += int(is_real.sum())
     pred_share = pred / real if real else None
     gold_share = gold / real if real else None
     ratio = (pred / gold) if gold else None
+    rule = (f"ArObjective(scoring={ar_scoring!r}) teacher-forced, every scored position; real = gold "
+            "class content or pointer; ratio = #(real with joint argmax >= V_out) / #(real with gold "
+            "pointer); EMA weights" if causal else
+            "MdlmObjective(p_tac=0) corruption; real = gold class content or pointer; "
+            "ratio = #(masked real with joint argmax >= V_out) / #(masked real with gold "
+            "pointer); EMA weights")
     return {"n_rows": len(rows), "n_real_masked": real, "n_pred_pointer": pred,
             "n_gold_pointer": gold, "pred_share": pred_share, "gold_share": gold_share,
             "ratio": ratio, "corruption_seed": int(seed), "load_seed": load_seed,
             "load_epoch": load_epoch, "v_out": v_out,
-            "rule": "MdlmObjective(p_tac=0) corruption; real = gold class content or pointer; "
-                    "ratio = #(masked real with joint argmax >= V_out) / #(masked real with gold "
-                    "pointer); EMA weights"}
+            "arm_path": "ar_teacher_forced" if causal else "mdlm_corruption",
+            **({"ar_scoring": str(ar_scoring)} if causal else {}),
+            "rule": rule}
 
 
 __all__ = ["view_grammar", "DRAW_STEPS", "DRAW_TEMPERATURE", "DrawConfig", "DrawError", "FORMAT", "LOAD_EPOCH",

@@ -358,6 +358,29 @@ def test_the_scorer_follows_a_changed_seed_list():
         T.tt_measurements(_detail(_campaign()), p)
 
 
+def test_a_one_seed_stanza_is_accepted_when_its_text_names_the_one_seed():
+    """corpus v6 runs one seed per arm (WP-C). The seed-set check reads the rule's own text, so a
+    one-seed stanza passes exactly when K7's words name that one seed and no other."""
+    p = copy.deepcopy(PREREG)
+    for a in p["arms"]:
+        a["seeds"] = [1]
+    k7 = p["decision_rules"]["K7_tree_vs_flat"]
+    p["decision_rules"]["K7_tree_vs_flat"] = k7.replace("for s = 1 AND s = 2", "for the single seed s = 1") \
+        .replace("two-seed mean gain", "one-seed mean gain")
+    R1 = T.parse_prereg(p)
+    assert R1.seeds == (1,)
+    jobs = [_job("flat_ctl", 1, {t: 1 for t in COMP}), _job("tree", 1, {t: 5 for t in COMP}),
+            _job("tree_ar", 1, {t: 1 for t in COMP})]
+    r = _rows(_detail(jobs), p)
+    assert r["tt.k7"]["measured"] == T.QUALIFIES and "tt.k7_gain.seed1" in r and "tt.k7_gain.seed2" not in r
+    # the text still naming two seeds against a one-seed arm list is refused, as before
+    q = copy.deepcopy(PREREG)
+    for a in q["arms"]:
+        a["seeds"] = [1]
+    with pytest.raises(ScoreError, match="names seeds"):
+        T.parse_prereg(q)
+
+
 def test_seeds_the_rule_text_does_not_name_are_refused():
     p = copy.deepcopy(PREREG)
     for a in p["arms"]:

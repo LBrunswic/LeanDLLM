@@ -114,7 +114,11 @@ def carry_population(entry: Mapping[str, Any], shard: Any, *, population: str = 
         raise SystemExit(f"--population {population} was drawn on view {entry['view_id'][:16]} of database "
                          f"{str(entry.get('database_id'))[:16]}; this checkpoint's view "
                          f"{man['view_id'][:16]} is database {man['database_id'][:16]}: not carried")
-    d = P.draw_population(shard.dir, n=int(entry["n"]), seed=int(entry["seed"]))["test1000"]
+    if entry.get("slice"):
+        d = P.draw_slice_populations(shard.dir, n_per_slice={entry["slice"]: int(entry["n"])},
+                                     seed=int(entry["seed"]), slices=(str(entry["slice"]),))[entry["slice"]]
+    else:
+        d = P.draw_population(shard.dir, n=int(entry["n"]), seed=int(entry["seed"]))["test1000"]
     if d["names_sha256"] != entry["names_sha256"]:
         raise SystemExit(f"--population {population} was drawn on view {entry['view_id'][:16]}; re-drawn "
                          f"by its rule on this checkpoint's view {man['view_id'][:16]} it is "
@@ -127,12 +131,14 @@ def _keys(args: argparse.Namespace, src: Any) -> tuple[list[str], dict[str, Any]
     population rule applied to the source's own view at `--dev-n` rows (stamped as such)."""
     from scmd.eval import v5e_population as P
 
+    pkey = str(getattr(args, "population_key", "") or P.DEFAULT_KEY)
     if args.population:
         doc = P.load_fixture(args.population)
-        e = doc["populations"]["test1000"]
+        e = P.population_entry(doc, pkey, where=str(args.population))
         carried = carry_population(e, src.shard, population=str(args.population))
         keys = list(e["names"])
         info = {"population": str(args.population), "population_sha": e["names_sha256"],
+                "population_key": pkey,
                 "population_final": bool(doc.get("final")), "development": False}
         if carried is not None:
             info["population_carried_from"] = carried
@@ -232,16 +238,47 @@ def check_checkpoint_view(args: argparse.Namespace, ck: dict, vman: dict) -> Non
 
 
 # ══ v5e-population ═══════════════════════════════════════════════════════════════════════════════
+def _n_per_slice(args: argparse.Namespace) -> int | dict[str, int]:
+    """`--n-per-slice 200` or `--n-per-slice mathlib=200,p2m=200,init=50` (unnamed slices take `--n`)."""
+    raw = str(getattr(args, "n_per_slice", "") or "")
+    if not raw:
+        return int(args.n)
+    if "=" not in raw:
+        return int(raw)
+    from scmd.common.schemas import V6_SLICES
+    out = {sl: int(args.n) for sl in V6_SLICES}
+    for part in raw.split(","):
+        k, v = part.split("=", 1)
+        if k.strip() not in V6_SLICES:
+            raise SystemExit(f"--n-per-slice names {k.strip()!r}, not a v6 slice {list(V6_SLICES)}")
+        out[k.strip()] = int(v)
+    return out
+
+
 def cmd_v5e_population(args: argparse.Namespace) -> int:
     from scmd.common.paths import repo_root
     from scmd.eval import v5e_population as P
 
-    pops = json.loads((repo_root() / "tests/fixtures/eval_populations.json").read_text("utf-8"))
-    h600 = pops["populations"]["heldout600"]["names"]
-    d = P.draw_population(args.view, n=int(args.n), seed=int(args.seed), heldout600=h600)
-    doc = P.fixture_doc(d["test1000"], d["heldout600_continuity"], final=bool(args.final))
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
+    if getattr(args, "slices", False):
+        # corpus v6: one population per slice, from the view's own slice splits; no heldout600
+        # continuity block (the frozen 600 are corpus_v2's, and a v6 slice is not that population).
+        entries = P.draw_slice_populations(args.view, n_per_slice=_n_per_slice(args), seed=int(args.seed))
+        doc = P.fixture_doc_slices(entries, final=bool(args.final))
+        out.write_text(json.dumps(doc, indent=1, sort_keys=True, ensure_ascii=False) + "\n", encoding="utf-8")
+        for sl, e in entries.items():
+            _log(f"{sl}: {e['n']} rows ({e['by_family']}) sha {e['names_sha256'][:16]}")
+        _log(f"view {next(iter(entries.values()))['view_id'][:16]} -> {out} (final = {bool(args.final)})")
+        return 0
+    h600: list[str] = []
+    if not getattr(args, "no_heldout600", False):
+        # OPTIONAL since v6 (M7 brief (a) 8): a view whose rows are not corpus_v2's has nothing for
+        # the continuity block to land on; `--no-heldout600` skips it and the block is null.
+        pops = json.loads((repo_root() / "tests/fixtures/eval_populations.json").read_text("utf-8"))
+        h600 = pops["populations"]["heldout600"]["names"]
+    d = P.draw_population(args.view, n=int(args.n), seed=int(args.seed), heldout600=h600)
+    doc = P.fixture_doc(d["test1000"], d["heldout600_continuity"], final=bool(args.final))
     out.write_text(json.dumps(doc, indent=1, sort_keys=True, ensure_ascii=False) + "\n", encoding="utf-8")
     e = d["test1000"]
     _log(f"{e['n']} rows ({e['by_family']}) of view {e['view_id'][:16]} ({e['view_stage']}), "
@@ -601,6 +638,15 @@ def battery() -> tuple[str, ...]:
     return BATTERY
 
 
+def floor_path(campaign: Path, population_key: str) -> Path:
+    """Where a population's floor lives: `floor/floor.json` for the default key (every [S43f]
+    campaign), `floor/<slice>/floor.json` for a v6 slice — one floor per population, never shared."""
+    from scmd.eval import v5e_population as P
+    if population_key == P.DEFAULT_KEY:
+        return campaign / "floor" / "floor.json"
+    return campaign / "floor" / population_key / "floor.json"
+
+
 def cmd_v5e_floor(args: argparse.Namespace) -> int:
     from scmd.eval import v5e_population as P
     from scmd.eval.v5e_draw import read_draws
@@ -608,8 +654,9 @@ def cmd_v5e_floor(args: argparse.Namespace) -> int:
 
     pins, check = _oracle(args)
     layer = _layer(args.release, pins.database_id)
+    pkey = str(getattr(args, "population_key", "") or P.DEFAULT_KEY)
     if args.population:
-        e = P.load_fixture(args.population)["populations"]["test1000"]
+        e = P.population_entry(P.load_fixture(args.population), pkey, where=str(args.population))
         pairs = list(zip(e["names"], e["const_ids"]))
         pop_sha = e["names_sha256"]
     elif args.targets_from_draws:
@@ -631,6 +678,7 @@ def cmd_v5e_floor(args: argparse.Namespace) -> int:
     reach = sorted({k for ks in per_tac.values() for k in ks})
     unver = sum(1 for c in res.checked if c.verdict == VV.V_UNVERIFIED)
     doc = {"battery": list(bat), "n_targets": len(pairs), "population_sha": pop_sha,
+           "population_key": pkey,
            "reachable": reach, "n_reachable": len(reach), "floor": len(reach) / max(1, len(pairs)),
            "per_tactic": {t: len(v) for t, v in per_tac.items()}, "n_unverified": unver,
            "counts": res.counts(), "wall_s": res.wall_s, "pins": pins.as_dict(),
@@ -649,16 +697,23 @@ def cmd_v5e_ptr(args: argparse.Namespace) -> int:
 
     if args.threads:
         torch.set_num_threads(int(args.threads))
-    is_tree = check_sampler_args(args)
     device = _device(args)
     cfg, spec, src = _source(args)
     keys, pinfo = _keys(args, src)
     rows = [r for _k, r in D.rows_for(src.shard, src.splits_doc or json.loads(
         (src.shard.dir / "splits.json").read_text("utf-8")), keys)]
-    model, ema, meta, ck = _checkpoint(cfg, args, spec, device)
+    # A TREE checkpoint's embedding table is sized by its sidecar vocabulary (D25), so the sidecar
+    # must reach `load_eval_model` exactly as `v5e-draw --sampler tree` passes it (X-074 fix (ii)).
+    tree_vocab = None
+    if str(getattr(args, "tree_sidecar", "") or ""):
+        from scmd.data.tree.shard import TreeShard
+        tree_vocab = TreeShard(args.tree_sidecar, view=src.shard,
+                               population_sha=None if pinfo.get("development") else pinfo["population_sha"]).vocab
+    model, ema, meta, ck = _checkpoint(cfg, args, spec, device, tree_vocab=tree_vocab)
     rec = D.pointer_emission(model, ema, src, rows, seed=int(args.corruption_seed),
-                             micro=int(args.micro), device=device)
-    rec.update({"arm": src.info.get("arm"), "seed": int(spec.seed), "checkpoint": ck, **pinfo})
+                             micro=int(args.micro), device=device, ar_scoring=str(spec.ar_scoring))
+    rec.update({"arm": src.info.get("arm"), "seed": int(spec.seed), "checkpoint": ck,
+                "run_tier": spec.tier, "run_arm": spec.arm, **pinfo})
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(rec, indent=1, sort_keys=True) + "\n", "utf-8")
@@ -668,14 +723,25 @@ def cmd_v5e_ptr(args: argparse.Namespace) -> int:
 
 
 # ══ v5e-score ════════════════════════════════════════════════════════════════════════════════════
-def load_jobs(campaign: Path, verdicts: dict) -> list[Any]:
-    """Every non-gold draw job under `<campaign>/draws/`, joined to `verdicts` (`load_job`)."""
+def load_jobs(campaign: Path, verdicts: dict, *, population_sha: str | None = None) -> list[Any]:
+    """Every non-gold draw job under `<campaign>/draws/`, joined to `verdicts` (`load_job`).
+
+    `population_sha` (v6, one population per slice): only the jobs whose manifest recorded that
+    population are read, so two slices' jobs in one campaign directory never collide as "two
+    headline jobs"; a job that recorded no sha is kept (it fails the sha row on its own)."""
     jobs = []
+    skipped = 0
     for man_p in sorted((campaign / "draws").rglob("manifest.json")):
         man = json.loads(man_p.read_text("utf-8"))
         if man.get("gold"):
             continue
+        if population_sha and man.get("population_sha") and str(man["population_sha"]) != population_sha:
+            skipped += 1
+            continue
         jobs.append(load_job(man_p.parent, verdicts, manifest=man))
+    if skipped:
+        _log(f"load_jobs: {skipped} job(s) drawn over another population than {population_sha[:16]} "
+             "were not read")
     return jobs
 
 
@@ -707,7 +773,8 @@ def load_job(job_dir: Path, verdicts: dict, *, manifest: dict | None = None) -> 
                population_sha=str(man.get("population_sha")), per_target=per,
                ablation=man.get("ablation"), run_tier=man.get("run_tier"),
                init_seed=None if init is None else int(init), manifest=man,
-               tree_statuses=dict(st) if st else None)
+               tree_statuses=dict(st) if st else None,
+               run_arm=(str(man["run_arm"]) if man.get("run_arm") is not None else None))
 
 
 def _seed_of(p: Path) -> int:
@@ -726,16 +793,28 @@ def cmd_v5e_score(args: argparse.Namespace) -> int:
     gate = _gate(args.gates, args.stage)
     vfiles = [p for p in sorted((camp / "verdicts").rglob("*.jsonl"))]
     verdicts, n_conf, conflicts = read_verdicts(vfiles)
-    jobs = load_jobs(camp, verdicts)
+    pkey = str(getattr(args, "population_key", "") or P.DEFAULT_KEY)
     doc = P.load_fixture(args.population) if args.population else None
     if doc is not None:
-        e = doc["populations"]["test1000"]
-        pop = {"names": e["names"], "sha": e["names_sha256"], "final": bool(doc.get("final"))}
+        e = P.population_entry(doc, pkey, where=str(args.population))
+        pop = {"names": e["names"], "sha": e["names_sha256"], "final": bool(doc.get("final")),
+               "key": pkey}
+        jobs = load_jobs(camp, verdicts, population_sha=pop["sha"])
     else:
+        jobs = load_jobs(camp, verdicts)
         keys = sorted({k for j in jobs for k in j.per_target})
-        pop = {"names": keys, "sha": P.names_sha(keys), "final": False}
-    floor_p = Path(args.floor) if args.floor else camp / "floor" / "floor.json"
+        pop = {"names": keys, "sha": P.names_sha(keys), "final": False, "key": pkey}
+    floor_p = Path(args.floor) if args.floor else floor_path(camp, pkey)
     floor = json.loads(floor_p.read_text("utf-8")) if floor_p.is_file() else None
+    if floor is not None and floor.get("population_sha") and floor["population_sha"] != pop["sha"]:
+        raise SystemExit(f"{floor_p} was measured on population {str(floor['population_sha'])[:16]}, "
+                         f"not {pop['sha'][:16]} ({pkey!r}): a floor is one population's; use "
+                         "--floor, or v5e-floor --population-key for this slice")
+    from scmd.eval.v5e_score import ScoreError, label_jobs
+    try:
+        label_jobs(jobs, gate)
+    except ScoreError as exc:
+        raise SystemExit(f"v5e-score: {exc}") from exc
     ptr16 = {}
     for p in sorted((camp / "ptr").glob("*.json")) if (camp / "ptr").is_dir() else []:
         r = json.loads(p.read_text("utf-8"))
@@ -744,8 +823,12 @@ def cmd_v5e_score(args: argparse.Namespace) -> int:
     r9 = json.loads(Path(args.r9).read_text("utf-8")) if args.r9 else {}
     detail = {"population": pop, "floor": floor, "jobs": jobs, "conflicts": n_conf, "ptr16": ptr16,
               "r9": r9, "continuity": (doc or {}).get("heldout600_continuity")}
-    rows = stage_keys(s43f_measurements(detail, gate), args.stage)
-    out = Path(args.out) if args.out else camp / "score"
+    try:
+        rows = stage_keys(s43f_measurements(detail, gate), args.stage)
+    except ScoreError as exc:
+        raise SystemExit(f"v5e-score: {exc}") from exc
+    out = Path(args.out) if args.out else (camp / "score" if pkey == P.DEFAULT_KEY
+                                           else camp / "score" / pkey)
     out.mkdir(parents=True, exist_ok=True)
     for m in rows:
         v = m["measured"]
@@ -758,10 +841,16 @@ def cmd_v5e_score(args: argparse.Namespace) -> int:
             rec: dict[str, Any] = {"target": t, "floor": t in floor_hit}
             for j in jobs:
                 n, c = j.nc(t)
-                rec[f"{j.arm}.seed{j.seed}.e{j.epochs_completed}"] = [n, c]
+                # keyed by the job's LABEL (its run tier's arm under `arms_by_tier`): two runs that
+                # share the view's D7 arm no longer overwrite each other's column (X-074 fix)
+                col = f"{j.label}.seed{j.seed}.e{j.epochs_completed}"
+                if col in rec:
+                    raise SystemExit(f"per_target: two jobs write column {col!r} (view arms "
+                                     f"{j.arm!r}; run tiers differ only if arms_by_tier names them)")
+                rec[col] = [n, c]
             fh.write(json.dumps(rec, sort_keys=True) + "\n")
     summary = {"measurements": rows, "n_jobs": len(jobs), "verdict_files": [str(p) for p in vfiles],
-               "conflicts": conflicts[:50], "population_sha": pop["sha"],
+               "conflicts": conflicts[:50], "population_sha": pop["sha"], "population_key": pkey,
                "population_final": pop["final"], "floor": str(floor_p) if floor else None}
     (out / "SUMMARY.json").write_text(json.dumps(summary, indent=1, sort_keys=True, default=str) + "\n",
                                       "utf-8")
@@ -789,13 +878,13 @@ def cmd_tt_score(args: argparse.Namespace) -> int:
     prereg = json.loads(prereg_p.read_text("utf-8"))
     vfiles = sorted((camp / "verdicts").rglob("*.jsonl")) if (camp / "verdicts").is_dir() else []
     verdicts, n_conf, conflicts = read_verdicts(vfiles)
-    jobs = load_jobs(camp, verdicts)
-    incumbent = [load_job(Path(d), verdicts) for d in (args.incumbent or ())]
-    pname = str(prereg["population"]["name"])
+    pname = str(getattr(args, "population_key", "") or prereg["population"]["name"])
     doc = P.load_fixture(args.population or str(repo_root() / prereg["population"]["fixture"]))
-    e = doc["populations"][pname]
+    e = P.population_entry(doc, pname, where=str(args.population or prereg["population"]["fixture"]))
     pop = {"names": e["names"], "sha": e["names_sha256"], "final": bool(doc.get("final")), "name": pname}
-    floor_p = Path(args.floor) if args.floor else camp / "floor" / "floor.json"
+    jobs = load_jobs(camp, verdicts, population_sha=pop["sha"])
+    incumbent = [load_job(Path(d), verdicts) for d in (args.incumbent or ())]
+    floor_p = Path(args.floor) if args.floor else floor_path(camp, pname)
     floor = json.loads(floor_p.read_text("utf-8")) if floor_p.is_file() else None
     gold = None
     gold_p = Path(args.gold_control) if args.gold_control else camp / "controls" / "tree_gold" / "control.json"
@@ -832,6 +921,8 @@ def _run_args(p: argparse.ArgumentParser) -> None:
     p.add_argument("--config", required=True, help="the run's config (configs/pilot40m-v5e-*.toml)")
     p.add_argument("--set", action="append", default=[], help="config override k=v, as `scmd.train.run`")
     p.add_argument("--population", default="", help="the committed population fixture")
+    p.add_argument("--population-key", default="",
+                   help="which entry of the fixture's `populations` (default test1000; a v6 slice name)")
     p.add_argument("--dev-n", type=int, default=0, help="DEVELOPMENT: the population rule on the view, n rows")
     p.add_argument("--dev-seed", type=int, default=20261004)
     p.add_argument("--limit", type=int, default=0, help="first N targets only (a diagnostic)")
@@ -866,6 +957,13 @@ def register(sub: Any) -> None:
     p.add_argument("--seed", type=int, default=20261004)
     p.add_argument("--final", action="store_true", help="the view the arms train on (orchestrator only)")
     p.add_argument("--out", default="tests/fixtures/eval_populations_v5e.json")
+    p.add_argument("--slices", action="store_true",
+                   help="corpus v6: one population per slice (schemas.V6_SLICES) from the view's slice "
+                        "splits, written as populations.<slice> (format scmd-v6-population/1)")
+    p.add_argument("--n-per-slice", default="",
+                   help="--slices: rows per slice, one int or `mathlib=200,init=50,...` (default --n)")
+    p.add_argument("--no-heldout600", action="store_true",
+                   help="skip the heldout600 continuity block (a view with none of corpus_v2's rows)")
     p.set_defaults(func=cmd_v5e_population)
 
     p = sub.add_parser("v5e-draw", help="[S43f]: N proofs per target from a checkpoint (EMA), decoded")
@@ -942,6 +1040,8 @@ def register(sub: Any) -> None:
     p = sub.add_parser("v5e-floor", help="[S43f]: the 15-tactic battery on the population, kernel mode")
     _oracle_args(p)
     p.add_argument("--population", default="")
+    p.add_argument("--population-key", default="",
+                   help="which entry of the fixture (default test1000; a v6 slice -> floor/<slice>/)")
     p.add_argument("--targets-from-draws", default="", help="DEVELOPMENT: the targets of a draw job")
     p.add_argument("--out", required=True, help="the floor directory")
     p.set_defaults(func=cmd_v5e_floor)
@@ -952,6 +1052,9 @@ def register(sub: Any) -> None:
     p.add_argument("--step", type=int, default=0)
     p.add_argument("--micro", type=int, default=16)
     p.add_argument("--corruption-seed", type=int, default=20261004)
+    p.add_argument("--tree-sidecar", default="",
+                   help="a code-tree checkpoint's scmd-tree/1 sidecar (its vocabulary sizes the "
+                        "model), as v5e-draw --sampler tree takes it")
     p.add_argument("--out", required=True, help="ptr/<arm>.seed<s>.json under the campaign")
     p.set_defaults(func=cmd_v5e_ptr)
 
@@ -959,7 +1062,10 @@ def register(sub: Any) -> None:
     p.add_argument("--host", default="")
     p.add_argument("--campaign", default="", help=f"default $data_root/data/{S43F_DIR}")
     p.add_argument("--population", default="", help="the committed fixture (default: the draws' targets)")
-    p.add_argument("--floor", default="", help="default <campaign>/floor/floor.json")
+    p.add_argument("--population-key", default="",
+                   help="which entry of the fixture (default test1000; a v6 slice reads only the jobs "
+                        "drawn over it, its floor at floor/<slice>/floor.json, writes score/<slice>/)")
+    p.add_argument("--floor", default="", help="default <campaign>/floor/floor.json (floor/<slice>/ for a slice)")
     p.add_argument("--r9", default="", help="{arm: bool} R9 at construction (the launch's)")
     p.add_argument("--gates", default="", help="default config/gates.toml")
     p.add_argument("--stage", default=DEFAULT_STAGE,
@@ -973,7 +1079,9 @@ def register(sub: Any) -> None:
     p.add_argument("--prereg", default="", help="default tests/fixtures/tree_train_prereg.json")
     p.add_argument("--population", default="",
                    help="the population fixture (default: the pre-registration's)")
-    p.add_argument("--floor", default="", help="default <campaign>/floor/floor.json")
+    p.add_argument("--population-key", default="",
+                   help="which entry of the fixture (default: the pre-registration's population.name)")
+    p.add_argument("--floor", default="", help="default <campaign>/floor/floor.json (floor/<slice>/ for a slice)")
     p.add_argument("--gold-control", default="",
                    help="tools/measure/tree_gold_control.py's control.json (default "
                         "<campaign>/controls/tree_gold/control.json); absent = the row is MISSING")
@@ -984,5 +1092,5 @@ def register(sub: Any) -> None:
     p.set_defaults(func=cmd_tt_score)
 
 
-__all__ = ["BATTERY", "DEFAULT_STAGE", "DRAW_HOST", "S43F_DIR", "battery", "init_seed_of",
+__all__ = ["BATTERY", "DEFAULT_STAGE", "DRAW_HOST", "S43F_DIR", "battery", "floor_path", "init_seed_of",
            "load_job", "load_jobs", "register", "stage_keys"]

@@ -105,3 +105,129 @@ def test_the_fixture_re_derives_from_the_view_it_names(doc):
     d = P.draw_population(root, n=e["n"], seed=e["seed"], heldout600=pops["heldout600"]["names"])
     assert d["test1000"] == e
     assert d["heldout600_continuity"] == doc["heldout600_continuity"]
+
+
+# ══ corpus v6 (WP-C): one population per slice, drawn from the view's slice splits ══════════════
+def _v6_view(tmp_path):
+    import sys
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from test_train_v5e import build_view
+
+    return build_view(tmp_path / "v6", v6_slices=True)
+
+
+def test_the_slice_predicate_is_the_views_module_root_rule_and_refuses_an_unmapped_root():
+    for mod, sl in (("Mathlib.Order.Basic", "mathlib"), ("Mathlib", "mathlib"), ("P2M.Sol.S_1", "p2m"),
+                    ("Definitions.Foo", "p2m"), ("Theorems.Thm_3", "p2m"),
+                    ("NavierStokesProof.Core", "ns_euler"), ("EulerProof.Lemma", "ns_euler"),
+                    ("NavierStokes.A", "ns_euler"), ("Init.Core", "init"), ("Std.Data.List", "std")):
+        assert P.slice_of_module(mod) == sl, mod
+    for bad in ("Lean.Elab", "Aesop.Main", "Mathlibx.A", "Initial.A", "StdLib.A", ""):
+        with pytest.raises(P.PopulationError, match="maps to no v6 slice"):
+            P.slice_of_module(bad)
+
+
+def test_each_slice_population_is_drawn_from_its_own_split_and_is_independent_of_the_others(tmp_path):
+    from scmd.common.schemas import V6_SLICES
+
+    root = _v6_view(tmp_path)
+    rows = P.view_rows(root)
+    d = P.draw_slice_populations(root, n_per_slice=2, seed=3)
+    assert list(d) == list(V6_SLICES)
+    for sl, e in d.items():
+        own = {r["key"] for r in rows if r["side"][sl] == "test"}
+        assert set(e["names"]) <= own and e["n"] == len(e["names"]) == 2 and e["slice"] == sl
+        assert all(P.slice_of_module(r["module"]) == sl for r in rows if r["key"] in own)
+        assert e["names_sha256"] == P.names_sha(e["names"]) and len(e["const_ids"]) == 2
+        assert e["rule"] == P.SLICE_RULE and e["view_id"] == "a" * 64
+        P.validate_entry(sl, e)
+    # slices are disjoint populations
+    allnames = [n for e in d.values() for n in e["names"]]
+    assert len(allnames) == len(set(allnames))
+    # one slice alone, or a per-slice n map, re-draws that slice identically
+    assert P.draw_slice_populations(root, n_per_slice=2, seed=3, slices=("init",))["init"] == d["init"]
+    m = P.draw_slice_populations(root, n_per_slice={sl: 1 for sl in V6_SLICES} | {"init": 2}, seed=3)
+    assert m["init"] == d["init"] and m["std"]["n"] == 1
+    assert P.draw_slice_populations(root, n_per_slice=2, seed=4)["init"] != d["init"]
+    with pytest.raises(P.PopulationError, match="cannot draw"):
+        P.draw_slice_populations(root, n_per_slice=99, seed=3)
+    with pytest.raises(P.PopulationError, match="not v6 slices"):
+        P.draw_slice_populations(root, n_per_slice=1, seed=3, slices=("file",))
+
+
+def test_a_row_filed_in_a_slice_its_module_does_not_belong_to_is_refused(tmp_path):
+    root = _v6_view(tmp_path)
+    doc = json.loads((root / "splits.json").read_text())
+    side = doc["assignment_by_id"]
+    # row 5 is mathlib (5 % 5 == 0) and held out there; file it in std instead
+    side["1005"]["mathlib"], side["1005"]["std"] = "train", "test"
+    (root / "splits.json").write_text(json.dumps(doc))
+    with pytest.raises(P.PopulationError, match="module root maps to 'mathlib'"):
+        P.draw_slice_populations(root, n_per_slice=1, seed=3)
+    for k in side:
+        side[k]["std"] = "train"
+    (root / "splits.json").write_text(json.dumps(doc))
+    with pytest.raises(P.PopulationError, match="slice 'std' has no test-side row"):
+        P.draw_slice_populations(root, n_per_slice=1, seed=3)
+
+
+def test_load_fixture_validates_every_population_and_population_entry_refuses_an_unknown_key(tmp_path):
+    root = _v6_view(tmp_path)
+    entries = P.draw_slice_populations(root, n_per_slice=2, seed=3)
+    doc = P.fixture_doc_slices(entries, final=False)
+    assert doc["format"] == P.FORMAT_V6 and set(doc["populations"]) == set(entries)
+    f = tmp_path / "pops.json"
+    f.write_text(json.dumps(doc))
+    loaded = P.load_fixture(f)
+    assert P.population_entry(loaded, "init")["names"] == entries["init"]["names"]
+    with pytest.raises(P.PopulationError, match="no population 'test1000'"):
+        P.population_entry(loaded, "test1000", where="pops.json")
+    with pytest.raises(P.PopulationError, match="no population 'file'"):
+        P.population_entry(loaded, "file")
+    # one tampered slice fails the whole fixture, naming the slice
+    bad = json.loads(f.read_text())
+    bad["populations"]["std"]["names"][0] = "C_not_there"
+    f.write_text(json.dumps(bad))
+    with pytest.raises(P.PopulationError, match="'std'"):
+        P.load_fixture(f)
+    bad = json.loads(json.dumps(doc))
+    bad["populations"]["init"]["const_ids"].pop()
+    f.write_text(json.dumps(bad))
+    with pytest.raises(P.PopulationError, match="const_ids"):
+        P.load_fixture(f)
+    bad = json.loads(json.dumps(doc))
+    bad["format"] = "scmd-v7-population/1"
+    f.write_text(json.dumps(bad))
+    with pytest.raises(P.PopulationError, match="format"):
+        P.load_fixture(f)
+    # the committed v5e fixture still loads, and its default key is test1000
+    assert P.population_entry(P.load_fixture(FIXTURE))["n"] == P.POPULATION_N
+    assert P.DEFAULT_KEY == "test1000"
+
+
+def test_v5e_population_slices_and_no_heldout600_through_the_cli(tmp_path):
+    from scmd.eval.cli import main
+
+    root = _v6_view(tmp_path)
+    out = tmp_path / "v6pops.json"
+    assert main(["v5e-population", "--view", str(root), "--slices", "--n", "1",
+                 "--n-per-slice", "init=2,std=1", "--seed", "3", "--out", str(out)]) == 0
+    doc = P.load_fixture(out)
+    assert doc["format"] == P.FORMAT_V6 and doc["final"] is False
+    assert {k: e["n"] for k, e in doc["populations"].items()} == \
+        {"mathlib": 1, "p2m": 1, "ns_euler": 1, "init": 2, "std": 1}
+    assert doc["populations"]["init"] == P.draw_slice_populations(root, n_per_slice=2, seed=3)["init"]
+    with pytest.raises(SystemExit, match="not a v6 slice"):
+        main(["v5e-population", "--view", str(root), "--slices", "--n-per-slice", "file=2",
+              "--out", str(out)])
+    # the v5e rule on the same view without the heldout600 input: a null continuity block
+    import sys
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from test_train_v5e import build_view
+
+    v5 = build_view(tmp_path / "v5")
+    out5 = tmp_path / "v5pops.json"
+    assert main(["v5e-population", "--view", str(v5), "--n", "4", "--seed", "3", "--no-heldout600",
+                 "--out", str(out5)]) == 0
+    d5 = P.load_fixture(out5)
+    assert d5["heldout600_continuity"] is None and d5["populations"]["test1000"]["n"] == 4
