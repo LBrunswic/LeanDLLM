@@ -77,7 +77,7 @@ import json
 import os
 import struct
 import time
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Final
@@ -127,6 +127,11 @@ class CorruptCheckpoint(CheckpointError):
 
 class ConfigDrift(CheckpointError):
     """A resume whose config differs from the one that produced the checkpoint."""
+
+
+class NotBranchable(ConfigDrift):
+    """A `--branch-from` whose config differs from the trunk's in something other than the LR
+    schedule's tail, or whose schedule does not reproduce the trunk's LR up to the branch step."""
 
 
 # ══ RNG ══════════════════════════════════════════════════════════════════════════════════════════
@@ -318,6 +323,14 @@ class CheckpointMeta:
     n_params: int = 0
     created_at: str = ""
     notes: str = ""
+    #: V6 generation 1 (`--branch-from`): what this run was branched FROM, or None for a run that
+    #: started from step 0. `{parent_run_id, parent_step, parent_stem, parent_pt_sha256,
+    #: parent_config_hash, diff, parent_lineage}` — the last one carries the parent's own record, so
+    #: a branch of a branch is a chain and not a single hop. Every checkpoint a branched run writes
+    #: carries it, which is what makes "which trunk did this cooldown come from" a field rather than
+    #: a directory name. `CKPT_SCHEMA` does not move: `from_dict` already ignores unknown keys and
+    #: a meta written before the field existed reads `None`.
+    lineage: dict[str, Any] | None = None
 
     def as_dict(self) -> dict[str, Any]:
         d = dataclasses.asdict(self)
@@ -427,6 +440,7 @@ def save(stem: str | Path, *, model: nn.Module, step: int, epoch: int, lr: float
          optimizer: torch.optim.Optimizer | None = None, ema: Any | None = None,
          rng: RngSnapshot | None = None, run_id: str = "", git_sha: str = "",
          git_dirty: bool = False, host: str = "", notes: str = "",
+         lineage: Mapping[str, Any] | None = None,
          _fault_hook: Callable[[str], None] | None = None) -> Path:
     """Write `<stem>.pt`, `<stem>.meta.json`, `<stem>.done` atomically. Returns the stem.
 
@@ -466,7 +480,8 @@ def save(stem: str | Path, *, model: nn.Module, step: int, epoch: int, lr: float
         run_id=run_id, git_sha=git_sha, git_dirty=bool(git_dirty), host=host,
         torch_version=torch.__version__,
         n_params=sum(p.numel() for p in model.parameters()),
-        created_at=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), notes=notes)
+        created_at=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), notes=notes,
+        lineage=None if lineage is None else json.loads(json.dumps(dict(lineage), sort_keys=True)))
 
     pt_tmp = pt.with_name(pt.name + ".tmp")
     meta_tmp = meta_path.with_name(meta_path.name + ".tmp")
@@ -570,6 +585,15 @@ def load(stem: str | Path, *, map_location: Any = "cpu") -> Loaded:
     return Loaded(stem=stem, tensors=tensors, meta=meta)
 
 
+def read_meta(stem: str | Path) -> CheckpointMeta:
+    """Validate, then read the META half only — no tensors. For a refusal that must happen before
+    752 MB is read (`--branch-from` under the parent's own run id), and for lineage lookups."""
+    stem = Path(stem)
+    validate(stem)
+    _, meta_path, _ = _paths(stem)
+    return CheckpointMeta.from_dict(json.loads(meta_path.read_text(encoding="utf-8")))
+
+
 def restore(loaded: Loaded, *, model: nn.Module,
             optimizer: torch.optim.Optimizer | None = None, ema: Any | None = None,
             rng: bool = True) -> CheckpointMeta:
@@ -649,6 +673,52 @@ def require_same_config(old: Mapping[str, Any], new: Mapping[str, Any]) -> None:
               "describe two experiments.")
 
 
+#: The keys a `--branch-from` config may differ from its trunk in: the LR schedule's TAIL and the
+#: run's length, and nothing else. `schedule_total_steps` / `derived.schedule_steps` is what a
+#: cooldown re-targets (`T' = s + D`); `schedule_shape` / `decay_frac` / `decay_shape` turn a held
+#: peak into a decay; `cooldown_beta2` is the decay's own beta2; `floor_lr` is where the decay
+#: lands; `epochs` / `derived.total_steps` let a branch declare a different nominal length. The LR
+#: PREFIX is checked separately (`scmd.train.loop.require_lr_prefix`), which is what makes changing
+#: these admissible at all: a branch that reproduced the trunk's `lr(k)` for every k <= s differs
+#: from a straight run of its own config only in which process computed the first s steps.
+#: `peak_lr`, `warmup_steps`, `seed`, the batch, the data and the objective stay refused, because
+#: the branch inherits a trajectory those produced.
+BRANCH_ALLOWED: Final[tuple[str, ...]] = (
+    "schedule_total_steps", "derived.schedule_steps", "schedule_shape", "decay_frac",
+    "decay_shape", "cooldown_beta2", "floor_lr", "epochs", "derived.total_steps",
+)
+
+
+def require_branchable(old: Mapping[str, Any], new: Mapping[str, Any], *,
+                       allowed: Iterable[str] = BRANCH_ALLOWED) -> list[str]:
+    """`require_same_config` with a whitelist. Returns the (admitted) diff lines for the lineage.
+
+    Raises `NotBranchable` WITH THE DIFF if any key outside `allowed` moved. `allowed` is a set of
+    FLATTENED keys (`derived.schedule_steps`), the same spelling `config_diff` prints, so the
+    refusal and the whitelist read in one vocabulary.
+    """
+    flat_old, flat_new = _flatten(old), _flatten(new)
+    ok = set(allowed)
+    admitted: list[str] = []
+    refused: list[str] = []
+    for key in sorted(set(flat_old) | set(flat_new)):
+        a = flat_old.get(key, "<absent>")
+        b = flat_new.get(key, "<absent>")
+        if a == b:
+            continue
+        line = f"  {key}: {a!r} -> {b!r}"
+        (admitted if key in ok else refused).append(line)
+    if refused:
+        raise NotBranchable(
+            "cannot branch: the config differs from the trunk's in key(s) a branch may not move.\n"
+            + "\n".join(refused)
+            + ("\n(admitted, schedule-tail keys:\n" + "\n".join(admitted) + ")" if admitted else "")
+            + f"\nA branch may differ only in {sorted(ok)}: it inherits the trunk's trajectory, "
+              "so everything that produced that trajectory must be the same. Start a fresh run "
+              "for anything else.")
+    return admitted
+
+
 def _flatten(obj: Mapping[str, Any], prefix: str = "") -> dict[str, Any]:
     out: dict[str, Any] = {}
     for k, v in obj.items():
@@ -701,12 +771,14 @@ __all__ = [
     "META_SUFFIX",
     "PT_SUFFIX",
     "CheckpointError",
+    "BRANCH_ALLOWED",
     "CheckpointMeta",
     "ConfigDrift",
     "CorruptCheckpoint",
     "DataPosition",
     "IncompleteCheckpoint",
     "Loaded",
+    "NotBranchable",
     "RngSnapshot",
     "config_diff",
     "is_valid",
@@ -714,6 +786,8 @@ __all__ = [
     "list_checkpoints",
     "load",
     "prune",
+    "read_meta",
+    "require_branchable",
     "require_same_config",
     "restore",
     "save",

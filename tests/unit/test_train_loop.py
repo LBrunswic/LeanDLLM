@@ -700,6 +700,134 @@ def test_an_in_process_resume_restores_step_cursor_ema_and_lr(tmp_path):
     assert fresh.lr == pytest.approx(cfg.schedule().lr(5))
 
 
+# ══ branching (V6 generation 1, `--branch-from`) ═════════════════════════════════════════════════
+#: `_tiny_cfg` is 32 examples / effective batch 4 / 4 epochs = 32 steps. The trunk holds its peak
+#: until step 24 (`decay_frac = 0.25`); the branch leaves it at S = 16 and cools over D = 8.
+_BRANCH_S, _BRANCH_D = 16, 8
+
+
+def _trunk_cfg(**kw) -> TrainConfig:
+    return _tiny_cfg(schedule_shape="wsd", decay_frac=0.25, **kw)
+
+
+def _branch_cfg(**kw) -> TrainConfig:
+    return _tiny_cfg(cooldown_beta2=0.99, **L.cooldown_recipe(_BRANCH_S, _BRANCH_D), **kw)
+
+
+def _same_state(a: Trainer, b: Trainer) -> None:
+    """`torch.equal` over parameters, EMA shadow and optimizer moments; `==` over the scalars."""
+    for x, y in zip(a.model.parameters(), b.model.parameters(), strict=True):
+        assert torch.equal(x, y)
+    for (ka, x), (kb, y) in zip(sorted(a.ema.tensors().items()), sorted(b.ema.tensors().items()),
+                                strict=True):
+        assert ka == kb and torch.equal(x, y)
+    sa, sb = a.opt.state_dict()["state"], b.opt.state_dict()["state"]
+    assert sa.keys() == sb.keys()
+    for i in sa:
+        for key in sa[i]:
+            x, y = sa[i][key], sb[i][key]
+            assert torch.equal(x, y) if isinstance(x, torch.Tensor) else x == y, (i, key)
+    assert [g["betas"] for g in a.opt.param_groups] == [g["betas"] for g in b.opt.param_groups]
+    assert a.state_summary() == b.state_summary()
+
+
+def test_a_branch_at_s_from_a_wsd_trunk_equals_a_straight_run_of_the_branch_config(tmp_path):
+    """The property that makes one trunk serve many cooldowns: trunk 0→S, then the branch config
+    S→S+D from the trunk's checkpoint, is BITWISE the branch config run 0→S+D in one process. The
+    branch's decay (and its `cooldown_beta2` switch) starts exactly at S, so up to S the two
+    configs are the same schedule, and `require_lr_prefix` is what says so before anything loads."""
+    trunk = _trainer(_trunk_cfg())
+    trunk.fit(_BRANCH_S)
+    assert trunk.schedule.decay_start == 24 > _BRANCH_S
+    stem = trunk.save(tmp_path / "trunk", run_id="trunk")
+    assert C.read_meta(stem).lineage is None
+
+    branch = _trainer(_branch_cfg())
+    assert branch.schedule.decay_start == _BRANCH_S
+    meta = branch.branch(stem)
+    assert meta.step == _BRANCH_S and branch.step == _BRANCH_S
+    assert branch.lineage["parent_run_id"] == "trunk"
+    assert branch.lineage["parent_step"] == _BRANCH_S
+    assert branch.lineage["parent_pt_sha256"] == meta.pt_sha256
+    assert branch.lineage["parent_config_hash"] == meta.config_hash == trunk.cfg.config_hash()
+    assert branch.lineage["parent_lineage"] is None
+    moved = {ln.strip().split(":")[0] for ln in branch.lineage["diff"]}
+    assert moved == {"decay_frac", "schedule_total_steps", "derived.schedule_steps",
+                     "cooldown_beta2"}, "both are WSD, so the shape itself did not move"
+    branch.fit(_BRANCH_D)
+    assert branch.step == _BRANCH_S + _BRANCH_D
+    assert branch.opt.param_groups[0]["betas"][1] == 0.99, "the cooldown beta2 switched at S"
+
+    straight = _trainer(_branch_cfg())
+    straight.fit(_BRANCH_S + _BRANCH_D)
+    assert straight.lineage is None
+    _same_state(straight, branch)
+
+    # The branch's own checkpoint carries the lineage; a resume of it keeps carrying it, and a
+    # branch OF the branch chains it rather than overwriting it.
+    stem2 = branch.save(tmp_path / "branch", run_id="trunk-cd16")
+    assert C.read_meta(stem2).lineage == branch.lineage
+    again = _trainer(_branch_cfg())
+    again.resume(stem2)
+    assert again.lineage == branch.lineage
+    chained = _trainer(_tiny_cfg(cooldown_beta2=0.99,
+                                 **L.cooldown_recipe(_BRANCH_S + _BRANCH_D, 4)))
+    with pytest.raises(C.NotBranchable, match="before the branch point|lr\\("):
+        chained.branch(stem2)   # the branch's schedule decays from 16; a chain at 24 cannot hold peak
+
+
+def test_a_branch_that_moves_anything_but_the_schedule_tail_is_refused_untouched(tmp_path):
+    trunk = _trainer(_trunk_cfg())
+    trunk.fit(_BRANCH_S)
+    stem = trunk.save(tmp_path / "trunk", run_id="trunk")
+    for bad in (_branch_cfg(peak_lr=2e-3), _branch_cfg(seed=4), _branch_cfg(micro_batch=4)):
+        tr = _trainer(bad)
+        before = [p.clone() for p in tr.model.parameters()]
+        with pytest.raises(C.NotBranchable, match="may not move"):
+            tr.branch(stem)
+        assert tr.step == 0 and tr.lineage is None
+        assert all(torch.equal(a, b) for a, b in zip(before, tr.model.parameters()))
+    # A cosine trunk: branchable in nothing but its warmup, and the refusal says why.
+    cosine = _trainer(_tiny_cfg())
+    cosine.fit(_BRANCH_S)
+    cstem = cosine.save(tmp_path / "cosine", run_id="cosine")
+    tr = _trainer(_branch_cfg())
+    with pytest.raises(C.NotBranchable, match="cosine trunk cannot be branched"):
+        tr.branch(cstem)
+    assert tr.step == 0
+
+
+def test_a_branch_is_bitwise_across_a_new_process(tmp_path):
+    """The same identity with a real process boundary — the half an in-process test cannot see
+    (the objective in `_BRANCH_SCRIPT` draws its masks from the GLOBAL torch RNG on purpose).
+    Trunk 0→16 in one interpreter; branch 16→24 from that checkpoint in a second; the branch
+    config 0→24 straight in a third. Compared on the checkpoints, field by field."""
+    script = tmp_path / "run_branch.py"
+    script.write_text(_BRANCH_SCRIPT, encoding="utf-8")
+    trunk, branch, straight = tmp_path / "trunk", tmp_path / "branch", tmp_path / "straight"
+    env = {**os.environ, "PYTHONPATH": str(REPO), "CUBLAS_WORKSPACE_CONFIG": ":4096:8"}
+
+    def run(out: Path, steps: int, *extra: str) -> None:
+        argv = [sys.executable, str(script), "--out", str(out), "--steps", str(steps), *extra]
+        proc = subprocess.run(argv, cwd=str(REPO), env=env, capture_output=True, text=True,
+                              timeout=1800)
+        assert proc.returncode == 0, f"{argv}\n{proc.stdout[-3000:]}\n{proc.stderr[-3000:]}"
+
+    run(trunk, _BRANCH_S, "--shape", "wsd", "--decay-frac", "0.25")
+    recipe = L.cooldown_recipe(_BRANCH_S, _BRANCH_D)
+    branch_args = ("--shape", "wsd", "--decay-frac", repr(recipe["decay_frac"]),
+                   "--schedule-total-steps", str(recipe["schedule_total_steps"]),
+                   "--cooldown-beta2", "0.99")
+    run(branch, _BRANCH_D, *branch_args, "--branch-from", str(C.stem_for(trunk, _BRANCH_S)))
+    run(straight, _BRANCH_S + _BRANCH_D, *branch_args)
+
+    _assert_bitwise(C.stem_for(straight, _BRANCH_S + _BRANCH_D),
+                    C.stem_for(branch, _BRANCH_S + _BRANCH_D))
+    lineage = C.read_meta(C.stem_for(branch, _BRANCH_S + _BRANCH_D)).lineage
+    assert lineage["parent_run_id"] == "s11-resume-probe" and lineage["parent_step"] == _BRANCH_S
+    assert C.read_meta(C.stem_for(straight, _BRANCH_S + _BRANCH_D)).lineage is None
+
+
 # ══ the real thing: a new interpreter ════════════════════════════════════════════════════════════
 def _run(script: Path, out: Path, steps: int, *, device: str = "cpu", resume: str = "",
          tier: str = "perm") -> None:
@@ -962,6 +1090,31 @@ trainer.fit(args.steps)
 trainer.save(args.out, run_id="s11-resume-probe", host="test")
 print(trainer.state_summary())
 '''
+
+
+#: `_LOOP_SCRIPT` with the schedule's tail on the command line and `--branch-from`, so the branch
+#: identity can be tested across a process boundary. Same model, data and (global-RNG) objective.
+_BRANCH_SCRIPT: Final[str] = _LOOP_SCRIPT.replace(
+    'ap.add_argument("--resume", default="")',
+    'ap.add_argument("--resume", default="")\n'
+    'ap.add_argument("--branch-from", default="")\n'
+    'ap.add_argument("--shape", default="cosine")\n'
+    'ap.add_argument("--decay-frac", type=float, default=0.0)\n'
+    'ap.add_argument("--schedule-total-steps", type=int, default=0)\n'
+    'ap.add_argument("--cooldown-beta2", type=float, default=0.0)',
+).replace(
+    "peak_lr=1e-3, floor_lr=1e-4, ema_decay=0.9, tier=args.tier)",
+    "peak_lr=1e-3, floor_lr=1e-4, ema_decay=0.9, tier=args.tier,\n"
+    "                  schedule_shape=args.shape, decay_frac=args.decay_frac,\n"
+    "                  schedule_total_steps=args.schedule_total_steps,\n"
+    "                  cooldown_beta2=args.cooldown_beta2)",
+).replace(
+    "if args.resume:\n    trainer.resume(args.resume)",
+    "if args.resume:\n    trainer.resume(args.resume)\nif args.branch_from:\n"
+    "    trainer.branch(args.branch_from)",
+)
+assert _BRANCH_SCRIPT != _LOOP_SCRIPT and "trainer.branch(" in _BRANCH_SCRIPT
+assert _BRANCH_SCRIPT.count("schedule_shape=args.shape") == 1
 
 
 # ── the real model, for the cpu-tier accumulation gate ───────────────────────────────────────────

@@ -74,6 +74,31 @@ WHAT `run_id` HAS TO CARRY, AND WHY IT IS MINTED HERE
 a hyperparameter must be distinguishable in `ls`, in `git tag` and in a directory listing at hour 40
 — and because the systemd unit writes it to a file that `ExecStopPost=finalize` reads back, so the
 terminal status lands on the run that actually died rather than on the newest one.
+
+`--branch-from`: ONE TRUNK, MANY COOLDOWNS, EACH A RUN OF ITS OWN
+────────────────────────────────────────────────────────────────
+V6 generation 1's A7 arm trains a WSD trunk that HOLDS its peak LR, and reads it through cooldown
+branches: at trunk step `s`, a NEW run id continues the trunk's checkpoint under a schedule whose
+decay starts exactly at `s` (`scmd.train.loop.cooldown_recipe(s, D)`: `schedule_total_steps = s + D`,
+`decay_frac = D / (s + D)`, `schedule_shape = "wsd"`). `Trainer.branch` admits a config that differs
+from the trunk's ONLY in the schedule's tail (`ckpt.BRANCH_ALLOWED`) and only if it reproduces the
+trunk's `lr(k)` for every `k <= s` — so a branch at `s` run to `s + D` is bitwise a straight run of
+the branch config from 0, and a cosine trunk is refused past its warmup by design. The branch's
+checkpoints carry a `lineage` naming the parent run, step, `.pt` sha and config hash.
+
+A branch needs a COMMITTED config (`configs/<trunk>-cd<D>.toml`, `include = "<trunk>.toml"` plus the
+recipe's `[optim]` keys — `--set` cannot create `optim.schedule_shape` where the trunk's TOML does
+not declare it), a NEW `--run-id` (the store refuses reopening the trunk's id under a changed
+`config_hash`, and `--branch-from` refuses the parent's id outright), and an ABSOLUTE stop:
+`--steps` is relative to the resumed step and over-shoots under a restart-with-same-argv wrapper
+(GAP-RUNS-022), so `--stop-at-step N` caps at optimizer step `N` whoever launched it. The queue argv,
+idempotent under `tools/run_until.py` / the overnight queue because `Runner.branch_from` resumes the
+branch's OWN newest checkpoint once one exists and only otherwise reads the trunk's:
+
+    python -m scmd.train.run --config configs/<trunk>-cd<D>.toml --run-id <trunk>-cd<s> \
+        --branch-from <data_root>/runs/<trunk>/ckpt/step_000SSSSS --stop-at-step <s+D> --resume
+
+The trunk stem must survive the trunk's own pruning (`ckpt.keep_epochs`, or `retain = 0`).
 """
 
 from __future__ import annotations
@@ -2398,6 +2423,49 @@ class Runner:
             "objective_rng_restored": getattr(self.trainer, "objective_rng_restored", None)})
         return step
 
+    def branch_from(self, stem: str | Path) -> int:
+        """Continue a TRUNK's checkpoint under this run's config and id — or, if this run already
+        has a checkpoint of its own, resume that instead.
+
+        The second clause is what makes the queue argv idempotent: `tools/run_until.py` and the
+        overnight queue relaunch a stopped job with the SAME argv, so the second launch of a branch
+        must continue the branch, not re-read the trunk and replay the cooldown's first hours. The
+        first clause does what `resume_latest` does — restore, roll the index to `s` (this id has no
+        rows yet, or has the rows a crash-before-first-checkpoint left, which are superseded) — and
+        writes `branched_from` with the lineage. The refusals (`ckpt.require_branchable`,
+        `loop.require_lr_prefix`) surface as `RunError` so `main` prints them rather than a trace.
+        """
+        from scmd.train import ckpt as ckpt_mod
+
+        stem = Path(stem)
+        # The id refusal comes FIRST, on the meta alone: under the parent's own id the "has its own
+        # checkpoint" clause below would otherwise quietly resume the trunk as if it were a branch.
+        parent = ckpt_mod.read_meta(stem)
+        if parent.run_id and parent.run_id == self.run_id:
+            raise RunError(f"--branch-from {stem}: that checkpoint belongs to run {self.run_id!r}, "
+                           "which is this run's own id. A branch is a NEW run; use --resume to "
+                           "continue this one, or give the branch its own --run-id.")
+        if ckpt_mod.latest_valid(self.paths.ckpt) is not None:
+            at = self.resume_latest()
+            self.handle.event("branch_resumed_own", {
+                "parent_stem": str(stem), "step": at,
+                "detail": "this branch already has a checkpoint; resumed it rather than re-reading "
+                          "the trunk (same-argv relaunch)"})
+            return int(at or 0)
+        try:
+            meta = self.trainer.branch(stem)
+        except ckpt_mod.NotBranchable as exc:
+            raise RunError(f"--branch-from {stem}: {exc}") from exc
+        step = int(meta.step)
+        rolled = self.handle.resume(step)
+        self.handle.event("branched_from", {
+            "stem": stem.name, "parent_stem": str(stem), "step": step,
+            "parent_run_id": meta.run_id, "pt_sha256": meta.pt_sha256,
+            "lineage": self.trainer.lineage,
+            "steps_deleted": rolled.steps_deleted, "evals_deleted": rolled.evals_deleted,
+            "objective_rng_restored": getattr(self.trainer, "objective_rng_restored", None)})
+        return step
+
     def close(self) -> None:
         if self.supervisor is not None:
             self.supervisor.stop()          # stops the poll thread, then drains what it left
@@ -2409,7 +2477,8 @@ class Runner:
 
 def build_runner(spec: RunSpec, cfg: HostConfig, *, store: metrics_mod.MetricStore,
                  run_id: str = "", gate: bool = False, take_lease: bool = True,
-                 supervise: bool = True, stamp: str | None = None) -> Runner:
+                 supervise: bool = True, stamp: str | None = None,
+                 branch_from: str = "") -> Runner:
     """Everything, in the one order that is correct. See `Runner`'s docstring for why it is that one.
 
     `take_lease` and `supervise` exist for the unit tests and for `--dry-run`; production passes
@@ -2534,6 +2603,9 @@ def build_runner(spec: RunSpec, cfg: HostConfig, *, store: metrics_mod.MetricSto
         runner._drain_shapes()                      # the eval's batches are not a training step
         handle.event("start", {
             "spec": spec.as_dict(), "device": device, "card": card, "n_params": n_params,
+            # `--branch-from`: the trunk stem this run continues, or None. The lineage itself is
+            # on the `branched_from` event and in every checkpoint's meta.
+            "branch": {"from": str(branch_from)} if branch_from else None,
             "eval": (runner.evaluator.as_dict() if runner.evaluator is not None
                      else {"enabled": False}),
             "hard_negatives_dropped": getattr(source, "hard_drop", {}),
@@ -2787,24 +2859,53 @@ def cmd_run(args: argparse.Namespace) -> int:
                          indent=2, sort_keys=True, default=str))
         return 0
 
+    branch_from = str(getattr(args, "branch_from", "") or "")
+    stop_at = int(getattr(args, "stop_at_step", 0) or 0)
+    if branch_from:
+        from scmd.train import ckpt as ckpt_mod
+
+        if not args.run_id:
+            raise RunError("--branch-from needs an explicit --run-id: a branch is a NEW run and "
+                           "its id is its name in the record (the trunk's id is refused)")
+        try:
+            parent = ckpt_mod.read_meta(Path(branch_from))
+        except ckpt_mod.CheckpointError as exc:
+            raise RunError(f"--branch-from {branch_from}: {exc}") from exc
+        if parent.run_id and parent.run_id == str(args.run_id):
+            raise RunError(f"--branch-from {branch_from} carries run id {parent.run_id!r}, the "
+                           "same as --run-id: a branch may not reuse its parent's id (use --resume "
+                           "to continue the parent, or a new --run-id for the branch)")
+    if stop_at and args.steps:
+        raise RunError("--stop-at-step and --steps are two caps on one run; give one. "
+                       "--stop-at-step is ABSOLUTE (optimizer step N), --steps relative to the "
+                       "resumed step")
+    if stop_at < 0:
+        raise RunError(f"--stop-at-step must be >= 0 (0 = the config's total_steps), got {stop_at}")
+
     store = metrics_mod.MetricStore.for_host(cfg)
     runner: Runner | None = None
     try:
         runner = build_runner(spec, cfg, store=store, run_id=_run_id_for(args),
-                              gate=bool(args.gate))
+                              gate=bool(args.gate), branch_from=branch_from)
         if args.run_id_file:
             Path(args.run_id_file).parent.mkdir(parents=True, exist_ok=True)
             Path(args.run_id_file).write_text(runner.run_id + "\n", encoding="utf-8")
         print(f"run {runner.run_id}  device={runner.device}  "
               f"{spec.steps_per_epoch} steps/epoch x {spec.epochs} = {spec.total_steps}",
               file=sys.stderr, flush=True)
-        if args.resume:
+        if branch_from:
+            at = runner.branch_from(Path(branch_from))
+            print(f"branched at step {at} (lineage: {runner.trainer.lineage})",
+                  file=sys.stderr, flush=True)
+        elif args.resume:
             at = runner.resume_latest()
             print(f"resumed at step {at}" if at is not None else "no checkpoint to resume from",
                   file=sys.stderr, flush=True)
         else:
             runner.refuse_stale_index()
-        want = int(args.steps) if args.steps else (spec.total_steps - runner.trainer.step)
+        # `--stop-at-step` is absolute and `--steps` relative; with neither, the config's end.
+        want = (int(args.steps) if args.steps
+                else max(0, (stop_at or spec.total_steps) - runner.trainer.step))
         with runner.handle:
             runner.fit(want)
             runner.checkpoint()
@@ -2836,6 +2937,13 @@ def build_parser() -> argparse.ArgumentParser:
                          "ExecStopPost=finalize, and read back by --resume so a restart continues "
                          "the run rather than starting a second one")
     ap.add_argument("--dry-run", action="store_true", help="resolve and print, allocate nothing")
+    ap.add_argument("--branch-from", default="", metavar="STEM",
+                    help="start THIS config (a new --run-id) from a trunk's checkpoint stem, "
+                         "e.g. <data_root>/runs/<trunk>/ckpt/step_00123456; only the LR schedule's "
+                         "tail may differ from the trunk's config (see the module docstring)")
+    ap.add_argument("--stop-at-step", type=int, default=0, metavar="N",
+                    help="stop at ABSOLUTE optimizer step N (0 = the config's total_steps); "
+                         "unlike --steps it does not over-shoot when the same argv is relaunched")
     ap.set_defaults(func=cmd_run)
     return ap
 
