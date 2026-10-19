@@ -1709,6 +1709,9 @@ def build_parser() -> argparse.ArgumentParser:
     # corpus v5e, `[S43f]`: population, draw, verify, floor, pointer emission, score.
     from scmd.eval.v5e_cli import register as _register_v5e
     _register_v5e(sub)
+    # V6 (WP-F): the in-loop held-out evaluator run offline over a run's checkpoints.
+    from scmd.eval.inloop_cli import register as _register_inloop
+    _register_inloop(sub)
 
     dp = sub.add_parser("data-path", help="resolve the pass directory (the Makefile uses this)")
     dp.add_argument("--file", default="")

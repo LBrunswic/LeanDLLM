@@ -133,3 +133,40 @@ tier names and `draw_hosts` are placeholders; the validity bounds are copied fro
 file (`cmd_v5e_score` filters `epochs_completed == 16`, key `…_epoch16`); the deck's "~16% of steps"
 needs a `pointer_emission_epoch` key and a renamed row when the block is signed. `tt_score`'s
 pre-registration keys stay `test1000`-shaped (`--population-key` overrides the name only).
+
+## WP-F — the r4 follow-ups (done 2026-10-19, branch `v6/wp-f-r4`, six commits; S50 PROVISIONAL)
+
+The deck's r4 revision (`~/Dropbox/LeanDLLM-literature/scmd-v6beta-arms-2026-10-19-r4-CHANGES.md`,
+the maintainer's round-3 rulings D1–D9) added five things to the code; what each package consumes:
+
+- **`[ckpt] keep_all = true`** (review F7, change #14; `5cace09`): the step-keyed keep-every-
+  checkpoint switch. OPTIONAL with default false, so no committed `config_hash` moves; needs
+  `retain = 0`, `pin_first = 0`, no `keep_epochs`, and `retain = 0` without it is REFUSED
+  (`RunSpec.check_keep_all`; `ckpt.prune(keep_all=)` refuses `keep_last = 0` alone). Allowed under
+  `[curriculum]`; on `as_dict()` and so on the `start` event. The v6 configs (WP-A) use it with
+  `every_steps = 8410`.
+- **The single-run rule, r4** (review F3, change #12; `99977ff`): `min_abs_gain = 0.02` — the
+  paired-gain seed spread (lean_core −0.012975 vs −0.032192 = 0.0192, rounded up;
+  `tests/fixtures/v5e_paired_gain_spread.json` carries the four arms' pairs) — and `holm = true`:
+  per-arm two-sided bootstrap p (`p_two_sided`, read off the same resamples as the interval),
+  Holm-adjusted over the stanza's arm-vs-control family (`holm_adjust`); `better`/`worse` need the
+  adjusted p < 1 − `decision_ci` AND |mean| ≥ the floor. New rows `eval.<stage>_single_p.<arm>`
+  (every one-seed stanza) and `eval.<stage>_single_p_holm.<arm>` (with `holm`); the draft block and
+  its test carry both. `holm` absent = the pre-v6 rule, byte-for-byte.
+- **`[curriculum]` boundaries in absolute steps** (change #15; `64001bd`): `start_step` /
+  `floor_step` / `cap_step` per phase, each exclusive with its fraction. A8 is `floor_step = 5046,
+  cap_step = 25230` and `50460 / 126150` under `total_steps = 756900`; the last cap is half the
+  1× budget, the rule the module docstring records and cannot check.
+- **`[eval].draws`** (change #14; `3489dfb`): the default stays 2; `tests/unit/test_v6_configs.py`
+  requires every `configs/*-v6*.toml` to WRITE `draws = 4` (one skip until WP-A's first config).
+- **The content-key re-measurement** (change #15, F8/D7; `a488997` + this commit):
+  `python -m scmd.eval.cli inloop-score` runs WP-C's `InLoopEval` offline over checkpoints with
+  common random numbers; `tools/measure/v6_loss_thresholds.py` gives the consecutive-read noise
+  per key and each threshold as a multiple of it. **Result (`doc/v6-loss-thresholds-2026-10-19.md`):
+  on `heldout_content_loss` (union) 1% stands (9.7 sd) and 0.5% does not, by a hair (4.8 sd; 0.55%
+  would); on `heldout_contentonly_loss` neither stands (1.9 / 3.9 sd); on a single ~80-row slice —
+  what the trigger watches — 0.5% is 1.5–2.7 sd.** Measured on 150 rows × 5 consecutive epoch
+  checkpoints of `none` s1 (n = 4 changes; the 250-row design cost 37 min per checkpoint on CPU and
+  did not fit the 2 h budget), which the doc states before its verdicts. Whether to re-pin the
+  numbers (0.75% / 1% on the union content key) or to credit the rules' three-consecutive-reads
+  structure is the maintainer's decision.
