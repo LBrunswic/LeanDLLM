@@ -98,7 +98,10 @@ def run(view: str, release: str, sample: dict[str, Any], *, check: Callable | No
     spec = ViewSpec2.load(spec_path) if spec_path else None
     sp = Path(view) / "splits.json"
     # the distractor pool is the train rows', as the loader's (a view without a split pools all rows)
-    train = S.train_rows(json.loads(sp.read_text(encoding="utf-8")), shard, ["file"]) if sp.is_file() else None
+    train = None
+    if sp.is_file():
+        doc_s = json.loads(sp.read_text(encoding="utf-8"))
+        train = S.train_rows(doc_s, shard, list(S.splits_of(doc_s)))
     if spec is None:
         asm = V5eAssembler(shard, Arm("none", ()), vocab_size=vocab_size(tok), self_id=tok.self_id,
                            pool_rows=train, strict=False)

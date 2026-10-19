@@ -29,7 +29,7 @@ import collections
 import json
 import random
 from pathlib import Path
-from typing import Any
+from typing import Any, Sequence
 
 from scmd.data.view import roles as RL
 from scmd.data.view import term as T
@@ -110,9 +110,15 @@ def definitional_share(opaque_path: str, shard) -> dict[str, Any]:
     return out
 
 
+#: the arms whose core is SHOWN (`V5eAssembler(core_shown=True)`, [S43h]'s switch): the v6
+#: `ambient500` arm presents its 500 ambient constants like any other constant, so its audit is
+#: assembled that way; every [S43f] arm hides its core
+SHOWN_ARMS: tuple[str, ...] = ("ambient500",)
+
+
 def audit(spec_path: str, view: str, database: str, *, n_rows: int = 20000, module_frac: float = 0.05,
           cores_dir: str | None = None, seed: int = 20261004, log=print,
-          opaque: str | None = None) -> dict[str, Any]:
+          opaque: str | None = None, shown_arms: Sequence[str] = SHOWN_ARMS) -> dict[str, Any]:
     import numpy as np
     from scmd.data.compliance import RowView, comment_spans, unreferenced_occurrences
     from scmd.data.view import core as C
@@ -345,7 +351,7 @@ def audit(spec_path: str, view: str, database: str, *, n_rows: int = 20000, modu
     out["splits"] = {"stats": doc["stats"], **doc.get("audit", {})}
     for key in ("v5e.alpha_dups_within_train", "v5e.cross_split_alpha_twins", "v5e.novel_premises_auc_deviation"):
         out[key] = doc.get("audit", {}).get(key)
-    train = S.train_rows(doc, shard, ["file"])
+    train = S.train_rows(doc, shard, list(S.splits_of(doc)))
     by_name = {v["name"]: c for c, v in shard.consts.items()}
     uid_of = {c: v["uid"] for c, v in shard.consts.items()}
     arms = {}
@@ -402,9 +408,10 @@ def audit(spec_path: str, view: str, database: str, *, n_rows: int = 20000, modu
                 why.append((layer.name(int(e)), str(getattr(ex, "reason", type(ex).__name__))))
         _unenc[c] = why
         return why
+    out["shown_arms"] = sorted(a for a in arms if a in shown_arms)
     for arm_name, (arm, _) in arms.items():
         asm = V5eAssembler.from_spec(shard, arm, spec, vocab_size=V, self_id=tok.self_id, pool_rows=train,
-                                     strict=False)
+                                     strict=False, core_shown=arm_name in shown_arms)
         ok_w = 0
         ks: collections.Counter = collections.Counter()
         ctx_roles: collections.Counter = collections.Counter()
@@ -537,7 +544,7 @@ def audit(spec_path: str, view: str, database: str, *, n_rows: int = 20000, modu
     rngm = random.Random(seed + 1)
     take = set(rngm.sample(mods, max(1, int(module_frac * len(mods)))))
     asm_by_arm = {a: V5eAssembler.from_spec(shard, arms[a][0], spec, vocab_size=V, self_id=tok.self_id,
-                                            pool_rows=train, strict=False) for a in arms}
+                                            pool_rows=train, strict=False, core_shown=a in shown_arms) for a in arms}
     n_db, w_ok = 0, {a: 0 for a in arms}
     ref_bad = spelled = comments = proof_text_mismatch = 0
     ref_examples, spelled_examples = [], []

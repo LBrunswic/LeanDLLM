@@ -139,6 +139,47 @@ def build_init_list(train_rows: Iterable[Mapping[str, Any]], *, lean_core: Mappi
             "constants": head + extra}
 
 
+#: v6 (corpus v6a, option C): the release's 500 ambient constants as ONE static core, SHOWN
+#: (`ScmdConfig.core_shown`) in every v6 arm. Built by its own recipe and written alone, as
+#: `init_core` is.
+AMBIENT_ARM: str = "ambient500"
+
+
+def build_ambient_list(release: str | Path, consts: Mapping[int, Mapping[str, Any]], *, n_train: int,
+                       source: Mapping[str, Any]) -> dict:
+    """The release's `ambient.jsonl` (its 500 ambient constants, `{id, name, module, package, kind}`
+    in AMBIENT order), each resolved against the view's `consts.jsonl` by const id — the view's
+    `name` and `decl_uid` are what the list carries, so `Core.resolve` finds it by name and uid. A
+    constant the view's consts do not hold (no hole and no slot names it) keeps the release's name
+    with an EMPTY uid and is reported: it then resolves by name alone, or keeps an unused core row.
+    The order is AMBIENT's (the release's own, `AMBIENT.json` and `ambient.jsonl` agree), so core id
+    `V + j` is the j-th ambient constant in every v6 arm."""
+    release = Path(release)
+    amb = [json.loads(line) for line in (release / "ambient.jsonl").read_text(encoding="utf-8").splitlines() if line]
+    names_json = json.loads((release / "AMBIENT.json").read_text(encoding="utf-8")).get("ambient_constants") or []
+    if [a["name"] for a in amb] != list(names_json):
+        raise ValueError("ambient.jsonl and AMBIENT.json disagree on the ambient constants or their order")
+    out, unresolved = [], []
+    for a in amb:
+        c = int(a["id"])
+        v = consts.get(c)
+        if v is None:
+            unresolved.append(a["name"])
+            out.append({"name": str(a["name"]), "decl_uid": "", "rows": 0, "const_id_in_release": c,
+                        "module": a.get("module"), "in_view_consts": False})
+        else:
+            if str(v["name"]) != str(a["name"]):
+                raise ValueError(f"ambient constant {c} is {a['name']!r} in the release and {v['name']!r} in the view")
+            out.append({"name": str(v["name"]), "decl_uid": str(v.get("uid") or ""), "rows": 0,
+                        "const_id_in_release": c, "module": v.get("module", a.get("module")), "in_view_consts": True})
+    return {"format": FORMAT, "arm": AMBIENT_ARM,
+            "recipe": "the release's 500 ambient constants (MANIFEST boundary.ambient_constants, ambient.jsonl), "
+                      "in AMBIENT order, each by the view's name and decl_uid; shown (core_shown) in every v6 arm",
+            "source": dict(source), "n_train_rows": int(n_train), "n_unresolved": len(unresolved),
+            "unresolved": unresolved, "n_in_view_consts": sum(1 for e in out if e["in_view_consts"]),
+            "constants": out}
+
+
 def write_lists(lists: Mapping[str, dict], out_dir: str | Path) -> list[Path]:
     d = Path(out_dir)
     d.mkdir(parents=True, exist_ok=True)

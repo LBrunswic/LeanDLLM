@@ -218,7 +218,38 @@ def cmd_term_symbols(args) -> int:
     return 0
 
 
+def carry_entries(fixture: str | Path, key: str = "test1000", view: str | Path | None = None) -> list[dict]:
+    """The v6 `mathlib` slice's carried population: the fixture's `populations[key].names` as
+    `{key, decl_uid, alpha}` entries. `view` (the v5e view the fixture was drawn on, whose const ids
+    the fixture's `const_ids` index) supplies each entry's `decl_uid` (`consts.jsonl`) and its
+    statement alpha digest (`examples/alpha.b16` at the row of that const); without it both are
+    unknown and the carry records neither match (review F6: the carry is by name AND statement)."""
+    import numpy as np
+    doc = json.loads(Path(fixture).read_text(encoding="utf-8"))
+    e = doc["populations"][key]
+    uid_of: dict[int, str] = {}
+    alpha_of: dict[int, str] = {}
+    if view is not None:
+        view = Path(view)
+        want = {int(c) for c in e.get("const_ids") or ()}
+        with open(view / "consts.jsonl", encoding="utf-8") as fh:
+            for line in fh:
+                o = json.loads(line)
+                if int(o["c"]) in want:
+                    uid_of[int(o["c"])] = str(o.get("uid") or "")
+        const = np.fromfile(view / "examples" / "const.i64", dtype=np.int64)
+        alpha = np.frombuffer((view / "examples" / "alpha.b16").read_bytes(), dtype=np.uint8).reshape(-1, 16)
+        for i, c in enumerate(const.tolist()):
+            if int(c) in want:
+                alpha_of[int(c)] = bytes(alpha[i]).hex()
+    ids = list(e.get("const_ids") or [None] * len(e["names"]))
+    return [{"key": str(k), "decl_uid": uid_of.get(int(c), "") if c is not None else "",
+             "alpha": alpha_of.get(int(c), "") if c is not None else ""}
+            for k, c in zip(e["names"], ids)]
+
+
 def cmd_splits(args) -> int:
+    import hashlib
     from scmd.data.view import splits2 as S
     from scmd.data.view.shard2 import Shard2
     from scmd.data.view.spec2 import ViewSpec2
@@ -233,6 +264,13 @@ def cmd_splits(args) -> int:
         if ref_man["view"]["database_id"] != shard.manifest["view"]["database_id"]:
             raise SystemExit(f"{args.reuse} splits another database")
         doc = S.restrict(ref, rows, source=f"{ref_man['view']['name']} {ref_man['view']['view_id']}")
+    elif sp.get("scheme") == "slices":
+        # the v6 five-slice assignment (option C), at the database level: every candidate row
+        carry = carry_entries(REPO / sp.get("carry", "tests/fixtures/eval_populations_v5e.json"),
+                              key=str(sp.get("carry_key", "test1000")), view=args.carry_view)
+        sizes = {k: int(sp[k]) for k in S.SLICE_SIZES if k in sp}
+        doc = S.assign_slices(rows, seed=int(sp.get("seed", S.SLICE_SEED)), carry=carry,
+                              sizes={**S.SLICE_SIZES, **sizes})
     else:
         frozen = S.frozen_names(REPO / sp.get("frozen", "tests/fixtures/eval_populations.json"),
                                 exclude=tuple(sp.get("frozen_exclude", ("train400",))))
@@ -241,8 +279,13 @@ def cmd_splits(args) -> int:
                        novel_auc_max=float(sp.get("novel_auc_max", 0.05)))
     S.write(args.view, doc)
     doc["audit"] = S.audit(rows, doc)
-    S.write(args.view, doc)
+    p = S.write(args.view, doc)
     _log(json.dumps(doc["stats"]), json.dumps(doc["audit"]))
+    if args.population_fixture:
+        fx = S.population_fixture(doc, shard.manifest, splits_sha256=hashlib.sha256(p.read_bytes()).hexdigest())
+        Path(args.population_fixture).write_text(json.dumps(fx, indent=1, ensure_ascii=False) + "\n",
+                                                 encoding="utf-8")
+        _log("wrote", args.population_fixture, {k: v["n"] for k, v in fx["populations"].items()})
     return 0
 
 
@@ -252,8 +295,24 @@ def cmd_cores(args) -> int:
     from scmd.data.view.shard2 import Shard2
     shard = Shard2(args.view)
     doc = json.loads((Path(args.view) / "splits.json").read_text(encoding="utf-8"))
-    train = S.train_rows(doc, shard, [args.split])
+    # the train side: the rows train-side in every split named, default EVERY split the view has
+    # (v5e's `file,novel_premises`; v6's five slices), so no split name is hard-wired here
+    split_names = [x for x in (args.split or "").split(",") if x] or list(S.splits_of(doc))
+    train = S.train_rows(doc, shard, split_names)
     consts = shard.consts
+    src = {"database_id": shard.manifest["view"]["database_id"], "view_id": shard.manifest["view"]["view_id"],
+           "split": ",".join(split_names), "side": "train"}
+    if getattr(args, "recipe", "arms") == "ambient500":
+        # v6: the release's 500 ambient constants as ONE shown static core, in AMBIENT order
+        if not args.database:
+            raise SystemExit("--recipe ambient500 reads the release's ambient.jsonl: pass --database")
+        doc_a = C.build_ambient_list(Path(args.database), consts, n_train=len(train), source=src)
+        Path(args.out).mkdir(parents=True, exist_ok=True)
+        p = Path(args.out) / f"{C.AMBIENT_ARM}.json"
+        p.write_text(json.dumps(doc_a, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+        _log("wrote", str(p), len(doc_a["constants"]), "unresolved", doc_a["n_unresolved"],
+             "in_view_consts", doc_a["n_in_view_consts"])
+        return 0
     if getattr(args, "recipe", "arms") == "init1164":
         # [S43h] arm 2: ONE list, written alone; the three [S43f] lists are never rewritten here.
         lean = json.loads((Path(args.out) / "lean_core.json").read_text(encoding="utf-8"))
@@ -264,10 +323,7 @@ def cmd_cores(args) -> int:
                                   uid_of={c: v["uid"] for c, v in consts.items()},
                                   package_of={c: v["package"] for c, v in consts.items()},
                                   module_of={c: v.get("module", "") for c, v in consts.items()},
-                                  n_train=len(train),
-                                  source={"database_id": shard.manifest["view"]["database_id"],
-                                          "view_id": shard.manifest["view"]["view_id"],
-                                          "split": args.split, "side": "train"})
+                                  n_train=len(train), source=src)
         p = Path(args.out) / f"{C.INIT_ARM}.json"
         p.write_text(json.dumps(doc_i, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
         _log("wrote", str(p), len(doc_i["constants"]), "floor_rows", doc_i["floor_rows"])
@@ -278,9 +334,7 @@ def cmd_cores(args) -> int:
     lists = C.build_lists(rows, name_of={c: v["name"] for c, v in consts.items()},
                           uid_of={c: v["uid"] for c, v in consts.items()},
                           package_of={c: v["package"] for c, v in consts.items()}, n_train=len(train),
-                          source={"database_id": shard.manifest["view"]["database_id"],
-                                  "view_id": shard.manifest["view"]["view_id"], "split": args.split,
-                                  "side": "train"})
+                          source=src)
     out = C.write_lists(lists, args.out)
     _log("wrote", [str(p) for p in out], {k: len(v["constants"]) for k, v in lists.items()})
     return 0
@@ -369,13 +423,21 @@ def main(argv=None) -> int:
     s.add_argument("--view", required=True)
     s.add_argument("--reuse", default=None,
                    help="another view's splits.json (same database, a superset of this view's rows): take its sides")
+    s.add_argument("--carry-view", default=None,
+                   help="v6 slices: the v5e view the carried test1000 was drawn on (its consts.jsonl, "
+                        "examples/const.i64 and alpha.b16), so each entry's decl_uid and statement alpha are known")
+    s.add_argument("--population-fixture", default=None,
+                   help="v6 slices: write the per-slice evaluation populations (tests/fixtures/eval_populations_v6.json)")
     s.set_defaults(func=cmd_splits)
     c = sub.add_parser("cores")
     c.add_argument("--view", required=True)
-    c.add_argument("--split", default="file")
+    c.add_argument("--split", default="",
+                   help="comma-separated split names whose train side builds the list (default: every split the view has)")
     c.add_argument("--out", default=str(REPO / "config" / "views" / "cores"))
-    c.add_argument("--recipe", choices=("arms", "init1164"), default="arms",
-                   help="arms: rewrite the three [S43f] lists; init1164: write [S43h]'s init_core.json alone")
+    c.add_argument("--recipe", choices=("arms", "init1164", "ambient500"), default="arms",
+                   help="arms: rewrite the three [S43f] lists; init1164: write [S43h]'s init_core.json alone; "
+                        "ambient500: write the v6 ambient500.json alone (needs --database)")
+    c.add_argument("--database", default=None, help="the release (ambient500: its ambient.jsonl)")
     c.set_defaults(func=cmd_cores)
     a = sub.add_parser("audit")
     a.add_argument("--spec", required=True)
