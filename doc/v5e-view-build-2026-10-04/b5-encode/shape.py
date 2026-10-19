@@ -61,8 +61,7 @@ sample = random.Random(1).sample(train, 2048)
 out["arms"] = {}
 for arm in ("none", "lean_core", "top100"):
     ids, _ = C.load_arm(arm).resolve(by_name, uid)
-    a = V5eAssembler(s, Arm(arm, tuple(ids)), vocab_size=V, self_id=tok.self_id, pool_rows=train, H=spec.index_pool,
-                     k_max=spec.k_max, buckets=spec.k_buckets, c_max=spec.c_max, draw=spec.draw, cutoff=spec.cutoff)
+    a = V5eAssembler.from_spec(s, Arm(arm, tuple(ids)), spec, vocab_size=V, self_id=tok.self_id, pool_rows=train)
     by_k = collections.defaultdict(list); trunc = collections.Counter(); n = 0
     slot_len, cut_slots, ovf = [], 0, 0
     for i in sample:

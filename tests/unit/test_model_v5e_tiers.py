@@ -178,7 +178,10 @@ def test_every_v5e_tier_is_recoverable_from_its_own_weights_and_the_arms_do_not_
     w.update({f"model/dec.{i}.n1.weight": _T(c.d) for i in range(c.n_dec)})
     if c.ptr_gate:
         w["model/ptr.gate.weight"] = _T(1, c.d)
-    assert tier_of_checkpoint(w) == name
+    from scmd.eval.smoke import UNDECIDABLE_FROM_WEIGHTS
+    # `pilot_v5e_leancore` shares its shapes with [S43h]'s `pilot_v5e_leancore_shown` (a forward-pass
+    # switch), so both are DECLARED, never inferred: the weights answer `None`.
+    assert tier_of_checkpoint(w) == (None if name in UNDECIDABLE_FROM_WEIGHTS else name)
     keys = {tier_key(TIERS[a]) for a in ARMS.values()}
     assert len(keys) == 3
 

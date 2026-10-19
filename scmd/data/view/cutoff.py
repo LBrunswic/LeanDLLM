@@ -11,6 +11,11 @@ constant is never a slot, so it is never dealt. It is the only variant E3b measu
 the 0.55 tell bound (within-example folded AUC 0.522 under the popularity-matched draw) and the
 coverage rule (the target's D1 kept for 0.967 of print-family and 0.919 of term-family examples).
 
+THE DEEP VARIANT (`sym_deep`, arm 3 of `[S43h]`): SYM-total@64 as phase 1, unchanged, then a second
+symmetric round-robin over {target} ∪ BASE ∪ the phase-1 context of each row's `late` list (the
+instances, projections and parent structures its own stream references, which D1 leaves out) and its
+D1 list, to a `total`. Past `k_max` the assembler cuts phase-2 rows first (they come last).
+
 THE TARGET-FIRST ALTERNATIVE (`p5`, for ablation): the first `k` rows of a breadth-first walk over
 kernel type references and definitions' equation lemmas from `{target} ∪ BASE`, the target's own D1
 leading. E3 found it leaks gold at within-example AUC 0.88 at `k = 16`.
@@ -62,6 +67,65 @@ def sym_total(target: int, base: Collection[int], *, d1: Callable[[int], Sequenc
         if not moved:
             break
     return ctx
+
+
+def sym_deep(target: int, base: Collection[int], *, d1: Callable[[int], Sequence[int]],
+             late: Callable[[int], Sequence[int]], core: Collection[int] = frozenset(), budget: int = 64,
+             total: int = 96, seed: int | str = 0, seed2: int | str = 1,
+             target_late: bool = True) -> tuple[list[int], int]:
+    """SYM-deep@`budget`/`total` (arm 3, `v5e-ml-b5-cst2k-deep1`): `(context, n_phase1)`.
+
+    PHASE 1 is `sym_total(target, base, d1=d1, core=core, budget=budget, seed=seed)`, unchanged, so the
+    first rows of the deal are exactly SYM-total's. PHASE 2 deals, round-robin over the rows
+    `{target} ∪ BASE ∪ phase-1 context` in an order shuffled by `seed2`, each row's
+    `late(r) + d1(r)` — `late(r)` the instances, projections and parent structures `r`'s own stream
+    references (a target's from its TARGET stream only, NC-20), `d1(r)` its depth-1 rows, so a
+    phase-1 row contributes its depth-2 rows — skipping a row that is the target, in BASE, core, or
+    already shown, until `total` rows are shown or every list is spent. Every row takes ONE turn per
+    round, the target included (no extra turns), and a row whose list is spent is skipped. With
+    `target_late = False` (the pre-registered fallback 1), the target's own `late` list is not dealt in
+    phase 2 (its leftover `d1` still is). Like `sym_total`, the inputs are the target, BASE as an
+    unordered set, and the per-row lists: never the proof or the write-set (NC-20)."""
+    if total < budget:
+        raise ValueError(f"sym_deep: total {total} < phase-1 budget {budget}")
+    ctx = sym_total(target, base, d1=d1, core=core, budget=budget, seed=seed)
+    n1 = len(ctx)
+    if len(ctx) >= total:
+        return ctx[:total], min(n1, total)
+    s0 = {int(x) for x in base} | {int(target)}
+    core = frozenset(core)
+    rows = sorted(s0 | set(ctx))
+    lists: dict[int, list[int]] = {}
+    for r in rows:
+        own = [] if (r == int(target) and not target_late) else [int(x) for x in late(r)]
+        seen: set[int] = set()
+        L = []
+        for x in own + [int(y) for y in d1(r)]:
+            if x not in s0 and x not in core and x not in seen:
+                seen.add(x)
+                L.append(x)
+        lists[r] = L
+    order = list(rows)
+    random.Random(seed2).shuffle(order)
+    shown = set(ctx)
+    ptr = dict.fromkeys(order, 0)
+    while len(ctx) < total:
+        moved = False
+        for r in order:
+            L, j = lists[r], ptr[r]
+            while j < len(L) and L[j] in shown:
+                j += 1
+            if j < len(L):
+                shown.add(L[j])
+                ctx.append(L[j])
+                j += 1
+                moved = True
+            ptr[r] = j
+            if len(ctx) == total:
+                break
+        if not moved:
+            break
+    return ctx, n1
 
 
 def sym_each(target: int, base: Collection[int], *, d1: Callable[[int], Sequence[int]],

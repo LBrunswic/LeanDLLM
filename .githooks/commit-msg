@@ -39,7 +39,9 @@ esac
 # whose letter no regex admits is silently unparsed by the plan-tree and ledger tests.
 # 2026-10-04: `e` and `f` too. corpus v5e's view and tokenizer are `[S43e]` and its first pilot
 # `[S43f]`; S44 and S45 are taken by other campaigns' branches.
-if ! printf '%s\n' "$SUBJECT" | grep -Eq '^S([1-9][0-9]|[0-9])[b-f]?\((M[0-7]|M9|runs|gate)\): .+'; then
+# 2026-10-13: `g` and `h`. X-062 drafted `[S43g]` (replaced, never signed) and the D7 follow-up is
+# `[S43h]` (doc/v5e-S43h-draft-2026-10-13.md).
+if ! printf '%s\n' "$SUBJECT" | grep -Eq '^S([1-9][0-9]|[0-9])[b-h]?\((M[0-7]|M9|runs|gate)\): .+'; then
   err "subject must be 'S<stage>(<module>): <headline>', e.g. 'S3(M1): dependency resolution ...'"
   err "  got: $SUBJECT"
 fi

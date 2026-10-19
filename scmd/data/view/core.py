@@ -16,6 +16,7 @@ never dropped silently: it keeps its core id, which the model's table then has a
 """
 from __future__ import annotations
 
+import hashlib
 import json
 from collections import Counter
 from dataclasses import dataclass
@@ -92,6 +93,50 @@ def build_lists(train_rows: Iterable[Mapping[str, Any]], *, name_of: Mapping[int
              "lean_core": [entry(c, n) for c, n in lean]}
     return {arm: {"format": FORMAT, "arm": arm, "recipe": recipes[arm], "source": dict(source),
                   "n_train_rows": n_train, "constants": lists[arm]} for arm in ARMS}
+
+
+#: [S43h] arm 2's list (`init_shown`, maintainer ruling 2026-10-13). Not in `ARMS`: that is the set of
+#: lists `build_lists` builds and `cmd_cores` rewrites; this one is built by its own recipe, as X-062's
+#: `foundation` was, and written alone.
+INIT_ARM: str = "init_core"
+INIT_ROOTS: tuple[str, ...] = ("Init", "Std")
+
+
+def build_init_list(train_rows: Iterable[Mapping[str, Any]], *, lean_core: Mapping[str, Any],
+                    name_of: Mapping[int, str], uid_of: Mapping[int, str],
+                    package_of: Mapping[int, str], module_of: Mapping[int, str], n_train: int,
+                    source: Mapping[str, Any], n_extra: int = 1000) -> dict:
+    """`lean_core`'s list, IN ITS ORDER (so core ids 0..163 are the same constants in arms 1 and 2),
+    then the next `n_extra` constants of package lean4 whose module root is Init or Std, by train-row
+    REFERENCE frequency (a hole of the row's target or proof — `lean_core`'s own measure), ties by
+    name. Refused if `lean_core` does not resolve here by name and uid, or if the pool is short."""
+    ref_freq: Counter = Counter()
+    for r in train_rows:
+        ref_freq.update(set(r["holes"]))
+    by_name = {n: c for c, n in name_of.items()}
+    head = []
+    for e in lean_core["constants"]:
+        c = by_name.get(e["name"])
+        if c is None or uid_of.get(c) != e["decl_uid"]:
+            raise ValueError(f"lean_core's {e['name']!r} does not resolve in this view by name and uid")
+        head.append({"name": e["name"], "decl_uid": e["decl_uid"], "rows": int(ref_freq.get(c, 0))})
+    taken = {e["name"] for e in head}
+    pool = [(c, n) for c, n in ref_freq.items()
+            if package_of.get(c) == "lean4" and str(module_of.get(c, "")).split(".")[0] in INIT_ROOTS
+            and name_of[c] not in taken]
+    pool.sort(key=lambda kv: (-kv[1], name_of[kv[0]]))
+    if len(pool) < n_extra:
+        raise ValueError(f"only {len(pool)} Init/Std constants beyond lean_core are referenced by a "
+                         f"train row; {n_extra} were asked for")
+    extra = [{"name": name_of[c], "decl_uid": uid_of[c], "rows": int(n)} for c, n in pool[:n_extra]]
+    recipe = (f"lean_core's {len(head)} constants in lean_core's order, then the next {n_extra} "
+              "constants of package lean4 with module root Init or Std, by the number of train rows "
+              "that reference them (a hole of the row's target or proof), ties by name")
+    return {"format": FORMAT, "arm": INIT_ARM, "recipe": recipe, "source": dict(source),
+            "n_train_rows": n_train, "floor_rows": int(extra[-1]["rows"]) if extra else None,
+            "lean_core_sha_of_head": hashlib.sha256(json.dumps(
+                [[e["name"], e["decl_uid"]] for e in head]).encode()).hexdigest(),
+            "constants": head + extra}
 
 
 def write_lists(lists: Mapping[str, dict], out_dir: str | Path) -> list[Path]:

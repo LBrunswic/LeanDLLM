@@ -23,7 +23,7 @@ import socket
 import sys
 import time
 from pathlib import Path
-from typing import Any, Sequence
+from typing import Any, Mapping, Sequence
 
 S43F_DIR = "s43f_v1"
 #: GAP-M7-008: every [S43f] draw is node1's RTX 4090's. CUDA is refused anywhere else.
@@ -45,9 +45,40 @@ def _campaign(args: argparse.Namespace) -> Path:
     return Path(load_host_config(getattr(args, "host", "") or None).data_root) / "data" / S43F_DIR
 
 
-def _gate(path: str = "") -> dict[str, Any]:
+#: The stanza every v5e pass reads by default. X-062 (`doc/v5e-foundation-pilot-2026-10-10.md`) adds
+#: `--stage`, so a later pilot on the same view reads its OWN stanza (`[S43g]`); [S43f]'s path is
+#: unchanged, byte for byte, when `--stage` is not given.
+DEFAULT_STAGE = "S43f"
+
+
+def _gate(path: str = "", stage: str = DEFAULT_STAGE) -> dict[str, Any]:
+    """`[<stage>.thresholds]`. REFUSED when the stanza is absent or empty: an empty dict would make
+    `_device` fall back to node1 alone and `v5e-score` score against no rule — a skip that reads as
+    success."""
     from scmd.report.queries import load_gates, thresholds
-    return dict(thresholds(load_gates(path or None), "S43f"))
+    th = dict(thresholds(load_gates(path or None), stage))
+    if not th:
+        where = path or "config/gates.toml"
+        raise SystemExit(f"no [{stage}.thresholds] in {where}: a v5e pass reads its stage's "
+                         "signed stanza and will not run without one")
+    return th
+
+
+def stage_keys(rows: list[dict[str, Any]], stage: str) -> list[dict[str, Any]]:
+    """The scorer's rows carry [S43f]'s key names (`eval.s43f_…`, `train.s43f_…`). Under another
+    stage they are renamed to that stage's (`eval.s43g_…`), so a report can never file one stage's
+    measurement under another's key. Identity for the default stage."""
+    if stage == DEFAULT_STAGE:
+        return rows
+    low = stage.lower()
+    out = []
+    for m in rows:
+        k = str(m["key"])
+        for fam in ("eval", "train"):
+            if k.startswith(f"{fam}.s43f_"):
+                k = f"{fam}.{low}_" + k[len(f"{fam}.s43f_"):]
+        out.append({**m, "key": k})
+    return out
 
 
 def _source(args: argparse.Namespace) -> tuple[Any, Any, Any]:
@@ -67,6 +98,30 @@ def _layer(release: str, database_id: str) -> Any:
     return Scmdb5Layer(release, expect_database_id=database_id)
 
 
+def carry_population(entry: Mapping[str, Any], shard: Any, *, population: str = "") -> str | None:
+    """A committed population drawn on ANOTHER view is accepted only when the two views share a
+    database and the population rule, re-run on THIS view (`v5e_population.draw_population` with the
+    entry's own `n` and `seed`), gives the same names (`names_sha256`): the view's rows and splits are
+    then the same where the rule reads them (arm 3's deep view keeps 545a1e67's `examples/*` and
+    splits byte for byte). Returns the view_id the population was carried from, None when it was
+    drawn on this view; refuses anything else."""
+    from scmd.eval import v5e_population as P
+
+    man = shard.manifest["view"]
+    if entry["view_id"] == man["view_id"]:
+        return None
+    if entry.get("database_id") != man["database_id"]:
+        raise SystemExit(f"--population {population} was drawn on view {entry['view_id'][:16]} of database "
+                         f"{str(entry.get('database_id'))[:16]}; this checkpoint's view "
+                         f"{man['view_id'][:16]} is database {man['database_id'][:16]}: not carried")
+    d = P.draw_population(shard.dir, n=int(entry["n"]), seed=int(entry["seed"]))["test1000"]
+    if d["names_sha256"] != entry["names_sha256"]:
+        raise SystemExit(f"--population {population} was drawn on view {entry['view_id'][:16]}; re-drawn "
+                         f"by its rule on this checkpoint's view {man['view_id'][:16]} it is "
+                         f"{d['names_sha256'][:16]}, not {entry['names_sha256'][:16]}: not carried")
+    return str(entry["view_id"])
+
+
 def _keys(args: argparse.Namespace, src: Any) -> tuple[list[str], dict[str, Any]]:
     """The targets: the committed fixture (`--population`), or — a DEVELOPMENT run only — the
     population rule applied to the source's own view at `--dev-n` rows (stamped as such)."""
@@ -75,12 +130,12 @@ def _keys(args: argparse.Namespace, src: Any) -> tuple[list[str], dict[str, Any]
     if args.population:
         doc = P.load_fixture(args.population)
         e = doc["populations"]["test1000"]
-        if e["view_id"] != src.shard.manifest["view"]["view_id"]:
-            raise SystemExit(f"--population {args.population} was drawn on view {e['view_id'][:16]}; "
-                             f"this checkpoint's view is {src.shard.manifest['view']['view_id'][:16]}")
+        carried = carry_population(e, src.shard, population=str(args.population))
         keys = list(e["names"])
         info = {"population": str(args.population), "population_sha": e["names_sha256"],
                 "population_final": bool(doc.get("final")), "development": False}
+        if carried is not None:
+            info["population_carried_from"] = carried
     elif args.dev_n:
         d = P.draw_population(src.shard.dir, n=int(args.dev_n), seed=int(args.dev_seed))
         keys = list(d["test1000"]["names"])
@@ -114,7 +169,10 @@ def _keys(args: argparse.Namespace, src: Any) -> tuple[list[str], dict[str, Any]
 
 def _device(args: argparse.Namespace) -> str:
     dev = str(args.device)
-    hosts = [str(h) for h in (_gate().get("draw_hosts") or (DRAW_HOST,))]
+    # A caller that names no stage (a programmatic Namespace) gets the DEFAULT stage's stanza, which
+    # is still read and enforced; this is a default, not a skipped check.
+    stage = getattr(args, "stage", DEFAULT_STAGE)
+    hosts = [str(h) for h in (_gate(stage=stage).get("draw_hosts") or (DRAW_HOST,))]
     if dev.startswith("cuda") and socket.gethostname() not in hosts:
         raise SystemExit(f"--device {dev} on {socket.gethostname()}: [S43f]'s draws run on {hosts} "
                          "only, one card per (checkpoint epoch, seed) group (GAP-M7-008)")
@@ -665,7 +723,7 @@ def cmd_v5e_score(args: argparse.Namespace) -> int:
     from scmd.lean.v5e_verify import read_verdicts
 
     camp = _campaign(args)
-    gate = _gate(args.gates)
+    gate = _gate(args.gates, args.stage)
     vfiles = [p for p in sorted((camp / "verdicts").rglob("*.jsonl"))]
     verdicts, n_conf, conflicts = read_verdicts(vfiles)
     jobs = load_jobs(camp, verdicts)
@@ -686,7 +744,7 @@ def cmd_v5e_score(args: argparse.Namespace) -> int:
     r9 = json.loads(Path(args.r9).read_text("utf-8")) if args.r9 else {}
     detail = {"population": pop, "floor": floor, "jobs": jobs, "conflicts": n_conf, "ptr16": ptr16,
               "r9": r9, "continuity": (doc or {}).get("heldout600_continuity")}
-    rows = s43f_measurements(detail, gate)
+    rows = stage_keys(s43f_measurements(detail, gate), args.stage)
     out = Path(args.out) if args.out else camp / "score"
     out.mkdir(parents=True, exist_ok=True)
     for m in rows:
@@ -781,6 +839,8 @@ def _run_args(p: argparse.ArgumentParser) -> None:
                    help="X-064: only these population names (one per line), in population order")
     p.add_argument("--device", default="cpu")
     p.add_argument("--threads", type=int, default=0)
+    p.add_argument("--stage", default=DEFAULT_STAGE,
+                   help="the gates.toml stanza whose draw_hosts apply (default S43f)")
 
 
 def _oracle_args(p: argparse.ArgumentParser) -> None:
@@ -902,6 +962,8 @@ def register(sub: Any) -> None:
     p.add_argument("--floor", default="", help="default <campaign>/floor/floor.json")
     p.add_argument("--r9", default="", help="{arm: bool} R9 at construction (the launch's)")
     p.add_argument("--gates", default="", help="default config/gates.toml")
+    p.add_argument("--stage", default=DEFAULT_STAGE,
+                   help="the stanza to score against (default S43f)")
     p.add_argument("--out", default="", help="default <campaign>/score")
     p.set_defaults(func=cmd_v5e_score)
 
@@ -922,5 +984,5 @@ def register(sub: Any) -> None:
     p.set_defaults(func=cmd_tt_score)
 
 
-__all__ = ["BATTERY", "DRAW_HOST", "S43F_DIR", "battery", "init_seed_of", "load_job", "load_jobs",
-           "register"]
+__all__ = ["BATTERY", "DEFAULT_STAGE", "DRAW_HOST", "S43F_DIR", "battery", "init_seed_of",
+           "load_job", "load_jobs", "register", "stage_keys"]

@@ -402,6 +402,19 @@ class ScmdConfig:
     #: A per-layer, per-head bias over `TREE_N_REL` ancestor relations on the decoder's
     #: SELF-attention, zero-initialised (so the model at init is the no-bias model's function).
     anc_bias: bool = False
+    #: `core_shown`: the maintainer's fix for D7 (2026-10-13; `doc/v5e-d7-arms-2026-10-13.md`).
+    #: Under a named core as [S43f] shipped it, a core constant is a core token everywhere and a
+    #: slot NOWHERE, so the model never reads what `Iff.mp` states and writes it from its row alone.
+    #: With `core_shown`, the ambient theory is PRESENTED the way every other constant is — a core
+    #: constant is gold, distractor and context like any other (the data side,
+    #: `V5eAssembler(core_shown=True)`), and its slot opens with its CORE TOKEN where another slot
+    #: opens with its handle — while its id stays STATIC in the vocabulary. The model side is the
+    #: anchoring an index token already gets: a core-token position (target, slot memory, decoder
+    #: input) whose constant a real slot shows adds that slot's `ptr_in(pooled)`, exactly the vector
+    #: `anchor = "late"` adds at an index token. A core token whose constant is not shown keeps its
+    #: row alone (no `U`: an unshown core constant is still named). No parameter is added; off, the
+    #: model is the pre-switch one bit for bit. Needs `n_core > 0` and `anchor = "late"`.
+    core_shown: bool = False
 
     def __post_init__(self) -> None:
         if self.d % self.h:
@@ -484,6 +497,11 @@ class ScmdConfig:
             raise ValueError(
                 "pool_own needs the v5e batch's per-slot own-statement length (premise_own_len), "
                 "which only an index-token (v5e) model is fed; off a v5e model it would do nothing")
+        if self.core_shown and not (self.n_core and self.anchor == "late"):
+            raise ValueError(
+                f"core_shown with n_core={self.n_core}, anchor={self.anchor!r} is a knob that does "
+                "nothing: it anchors CORE tokens to the slots showing their constants, so it needs a "
+                "named core (n_core > 0) and the late handle table (anchor = 'late') to read from")
         if self.n_roles == self.k_max:
             raise ValueError(
                 f"n_roles == k_max ({self.k_max}) would give the role table a K-sized axis and "
@@ -882,6 +900,16 @@ PILOT_V5: Final[ScmdConfig] = replace(PILOT, k_max=32, lt=384, ly=1024)
 V5E_V_TOK: Final[int] = 2560
 V5E_TOP100_N_CORE: Final[int] = 100
 V5E_LEAN_CORE_N_CORE: Final[int] = 164
+#: X-062 (`doc/v5e-foundation-pilot-2026-10-10.md`): the `foundation` arm's static core. 401, NO
+#: LONGER A PLACEHOLDER (2026-10-11): the list frozen by the v5e program session at
+#: `config/views/cores/foundation.json` (sha256 75d181d1be4346c4…, 5410604) is the v6a ambient list
+#: ambient-v3-lean4 (500 lean4 non-theorem constants) restricted to the 401 this view knows.
+#: `resolve_arm` refuses a list of any other length (it stood at a placeholder of 500 until then).
+V5E_FOUNDATION_N_CORE: Final[int] = 401
+#: [S43h] arm 2 (`init_shown`, maintainer ruling 2026-10-13): `lean_core`'s 164 constants first, then
+#: the next 1,000 Init/Std constants by train-row reference frequency (`config/views/cores/
+#: init_core.json`, `scmd.data.view.core.build_init_list`).
+V5E_INIT_N_CORE: Final[int] = 1164
 #: `ROLE_PAD`, `ROLE_TARGET` and the view's nine slot row kinds (the table above).
 V5E_N_ROLES: Final[int] = 11
 #: `H`, the per-load index-token pool, is the training view's (`config/views/
@@ -922,6 +950,19 @@ PILOT_V5E_TOP100: Final[ScmdConfig] = replace(PILOT_V5E, n_core=V5E_TOP100_N_COR
 PILOT_V5E_E4D7: Final[ScmdConfig] = replace(PILOT_V5E, n_enc=4, n_dec=7)
 PILOT_V5E_E3D4: Final[ScmdConfig] = replace(PILOT_V5E, n_enc=3, n_dec=4)
 PILOT_V5E_E6D5: Final[ScmdConfig] = replace(PILOT_V5E, n_enc=6, n_dec=5)
+#: X-062's arm: differs from `PILOT_V5E` in `n_core` alone, like the three [S43f] arms.
+PILOT_V5E_FOUNDATION: Final[ScmdConfig] = replace(PILOT_V5E, n_core=V5E_FOUNDATION_N_CORE)
+#: [S43h] arms 1 and 2 (`doc/v5e-d7-arms-2026-10-13.md`; maintainer rulings 2026-10-13): a named core
+#: PRESENTED like every other constant (gold, distractor and context slots, with its statement) and
+#: kept STATIC in the vocabulary — `core_shown`. Each differs from its hidden-core twin in that one
+#: switch, and from `PILOT_V5E` in `n_core` and `core_shown` alone. No parameter is added by the switch.
+PILOT_V5E_LEANCORE_SHOWN: Final[ScmdConfig] = replace(PILOT_V5E_LEANCORE, core_shown=True)
+PILOT_V5E_INIT_SHOWN: Final[ScmdConfig] = replace(PILOT_V5E, n_core=V5E_INIT_N_CORE, core_shown=True)
+#: [S43h] arm 3 (`none_deep`): the `none` MODEL, unchanged — the arm differs in its VIEW (the deep view
+#: b47d6f49…). A tier of its own only so that every record (the run, the draw manifest, the score)
+#: carries the arm's name: under `pilot_v5e` it would read `none` and be scored AS its own comparator.
+#: Shape-identical to `PILOT_V5E`, so both are in `UNDECIDABLE_FROM_WEIGHTS` (declared, never inferred).
+PILOT_V5E_DEEP: Final[ScmdConfig] = replace(PILOT_V5E)
 #: The smoke rungs: `PILOT_V5E`'s whole data contract (`V`, `Lt`, `Ly`, `Lp`, `k_max`, `H`, roles,
 #: anchoring) at `MICRO`'s and `SMALL`'s width and depth, so `micro-v5e` and `tiny-v5e` read the
 #: same view the pilot reads. `n_core = 0`: a smoke test of the `none` arm's path.
@@ -978,6 +1019,10 @@ TIERS: Final[Mapping[str, ScmdConfig]] = {"pilot": PILOT, "main": MAIN, "micro":
                                           "pilot_v5e_e4d7": PILOT_V5E_E4D7,
                                           "pilot_v5e_e3d4": PILOT_V5E_E3D4,
                                           "pilot_v5e_e6d5": PILOT_V5E_E6D5,
+                                          "pilot_v5e_foundation": PILOT_V5E_FOUNDATION,
+                                          "pilot_v5e_leancore_shown": PILOT_V5E_LEANCORE_SHOWN,
+                                          "pilot_v5e_init_shown": PILOT_V5E_INIT_SHOWN,
+                                          "pilot_v5e_deep": PILOT_V5E_DEEP,
                                           "micro_v5e": MICRO_V5E, "small_v5e": SMALL_V5E,
                                           "micro_v5e_gate": MICRO_V5E_GATE,
                                           "micro_tree": MICRO_TREE, "pilot_tree": PILOT_TREE,
@@ -1083,7 +1128,7 @@ class Scmd(nn.Module):
                                   n_core=cfg.n_core, k_max=cfg.k_max,
                                   index_pool=cfg.index_pool, n_roles=cfg.n_roles,
                                   anchor=cfg.anchor, slot_pack=cfg.slot_pack,
-                                  pool_own=cfg.pool_own)
+                                  pool_own=cfg.pool_own, core_shown=cfg.core_shown)
         self.pos_dec = nn.Embedding(cfg.ly, cfg.d)
         self.dec = nn.ModuleList([DecoderLayer(cfg.d, cfg.h, causal=cfg.causal,
                                                dropout=cfg.dropout_dec)
@@ -1459,7 +1504,21 @@ class Scmd(nn.Module):
         x = self.encoder.emb(tok) + self.pos_dec(pos)
         if bool(is_ptr.any()):
             x = x + is_ptr.unsqueeze(-1).to(x.dtype) * self.pointer_input(enc, slot)
+        if cfg.core_shown:
+            x = self.core_input(enc, y_noisy, x)
         return x
+
+    def core_input(self, enc: Encoded, y_noisy: Tensor, x: Tensor) -> Tensor:
+        """`core_shown`: a CORE id the decoder reads adds `ptr_in(pooled[j])` for the slot `j` showing
+        its constant — the content term a pointer to that slot adds — and nothing where no slot shows
+        it. The id itself stays the static row (`emb`). A one-hot match against `enc.slot_core` and a
+        `bmm`, as the encoder's `_anchor_core`: no data-dependent shape, `x` kept bit for bit off the
+        matched positions."""
+        if enc.slot_core is None:
+            raise ValueError("a core_shown model's Encoded carries slot_core; this one has none — "
+                             "it was not produced by this model's encode()")
+        vec = self.ptr.ptr_in(enc.pooled)
+        return self.encoder._anchor_core(x, y_noisy, enc.slot_core, vec)
 
     def pointer_input(self, enc: Encoded, slot: Tensor) -> Tensor:
         """What a resolved pointer to `slot` adds to `emb(<premise>)`, `(B, T, d)`.
@@ -1852,9 +1911,10 @@ def compile_model(model: Scmd, *, mode: str = "default") -> Scmd:
     return model
 
 
-__all__ = ["COMPILE_MODES", "MAIN", "MICRO_DUAL", "MICRO_TREE", "MICRO_V5E", "PERM", "PILOT",
-           "PILOT_DUAL", "PILOT_TREE", "PILOT_TREE_ANC", "PILOT_TREE_PE", "PILOT_V5E",
-           "PILOT_V5E_E3D4", "PILOT_V5E_E4D7", "PILOT_V5E_E6D5", "PILOT_V5E_LEANCORE", "PILOT_V5E_TOP100", "SMALL",
-           "SMALL_V5E", "TIERS", "TREE_INPUT_KEYS", "TREE_LN", "TREE_N_REL", "TREE_PE",
-           "V5E_N_ROLES", "Encoded", "Scmd", "ScmdConfig", "build", "compile_model",
-           "tree_shapes_of", "tree_structure"]
+__all__ = ["COMPILE_MODES", "Encoded", "MAIN", "MICRO_DUAL", "MICRO_TREE", "MICRO_V5E", "PERM",
+           "PILOT", "PILOT_DUAL", "PILOT_TREE", "PILOT_TREE_ANC", "PILOT_TREE_PE", "PILOT_V5E",
+           "PILOT_V5E_DEEP", "PILOT_V5E_E3D4", "PILOT_V5E_E4D7", "PILOT_V5E_E6D5",
+           "PILOT_V5E_FOUNDATION", "PILOT_V5E_INIT_SHOWN", "PILOT_V5E_LEANCORE",
+           "PILOT_V5E_LEANCORE_SHOWN", "PILOT_V5E_TOP100", "SMALL", "SMALL_V5E", "Scmd",
+           "ScmdConfig", "TIERS", "TREE_INPUT_KEYS", "TREE_LN", "TREE_N_REL", "TREE_PE",
+           "V5E_N_ROLES", "build", "compile_model", "tree_shapes_of", "tree_structure"]

@@ -1,0 +1,16 @@
+# pilot-40M on corpus v5e, [S43h] arm 1 `lean_core_shown` (maintainer ruling 2026-10-13;
+# doc/v5e-d7-arms-2026-10-13.md): `lean_core`'s 164 constants keep their STATIC core rows and are
+# PRESENTED like every other constant — gold, distractor and context slots with their statements,
+# each slot opening with its core token, and every core token anchored to the slot showing it
+# (`ScmdConfig.core_shown`, `V5eAssembler(core_shown=True)`). With nothing hidden, every load's slots
+# are the `none` arm's, so [S43f]'s `none` pair is the comparator, REUSED, paired by construction.
+#
+# Everything else is `pilot40m-v5e.toml`'s, which this file includes: it sets the run tier and the
+# model tier and nothing more. Placement (host tiers_allowed) is the orchestrator's, after [S43h] is
+# signed.
+
+include = "pilot40m-v5e.toml"
+
+[run]
+tier = "pilot40m-v5e-leancore-shown"
+model_tier = "pilot_v5e_leancore_shown"

@@ -112,6 +112,10 @@ class Encoded:
     #: `None` when the model has no index tokens.
     n_unanchored: Tensor | None = None
     n_overflow: Tensor | None = None
+    #: corpus v5e, `core_shown` only: `(B, K)` int64, the CORE id a real slot opens with (the slot
+    #: shows that core constant), −1 for every other slot. The decoder reads it to anchor a core
+    #: token it is fed to the slot showing its constant. `None` when the switch is off.
+    slot_core: Tensor | None = None
 
     @property
     def batch(self) -> int:
@@ -180,7 +184,8 @@ class SetEncoder(nn.Module):
                  final_norm: bool = True, sig_split_id: int | None = None,
                  null_channel: bool = False, target_pointers: bool = False,
                  n_core: int = 0, k_max: int = 0, index_pool: int = 0, n_roles: int = 0,
-                 anchor: str = "none", slot_pack: bool = False, pool_own: bool = False) -> None:
+                 anchor: str = "none", slot_pack: bool = False, pool_own: bool = False,
+                 core_shown: bool = False) -> None:
         super().__init__()
         #: corpus v5e geometry (`ScmdConfig.slot_pack` / `pool_own`). Both off is the shipped
         #: encoder, bit for bit: neither adds a parameter, and off they add no tensor op.
@@ -200,6 +205,11 @@ class SetEncoder(nn.Module):
         self.index_pool, self.n_roles, self.anchor = int(index_pool), int(n_roles), anchor
         self.v_out = vocab_size + self.n_core
         self.index_base = self.v_out + self.k_max
+        #: `ScmdConfig.core_shown`: anchor CORE-token positions to the slot showing their constant.
+        #: Off, no tensor op is added anywhere (the shipped encoder, bit for bit).
+        if core_shown and not (self.n_core and anchor == "late"):
+            raise ValueError("core_shown needs a named core (n_core > 0) and anchor='late'")
+        self.core_shown, self.vocab_tok = bool(core_shown), int(vocab_size)
         #: `None` is the shipped model, bit for bit — no extra parameter, no extra tensor op, and
         #: `pooled` stays `(B, K, d)`. An id splits every slot there and pools the halves apart.
         self.sig_split_id = sig_split_id
@@ -275,7 +285,34 @@ class SetEncoder(nn.Module):
         for the same constant meet in one vector space. A gather, so slot-permutation-safe; the
         clamp only serves positions the caller multiplies by zero (a padded slot's −1).
         """
-        return self.index(slot_handle.gather(1, slot).clamp(min=0))
+        h = slot_handle.gather(1, slot)
+        e = self.index(h.clamp(min=0))
+        if self.core_shown:
+            # A slot showing a CORE constant has no handle (−1): it opens with its core token. A
+            # pointer to it reads no index row — its core token's anchor carries the content.
+            e = e * (h >= 0).unsqueeze(-1).to(e.dtype)
+        return e
+
+    def slot_core_ids(self, premise: Tensor, premise_mask: Tensor) -> Tensor:
+        """`(B, K)`: the core id a REAL slot opens with, −1 for every other slot (`core_shown`)."""
+        head = premise[:, :, 0]
+        is_core = premise_mask & (head >= self.vocab_tok) & (head < self.v_out)
+        return torch.where(is_core, head, torch.full_like(head, -1))
+
+    def _anchor_core(self, x: Tensor, ids: Tensor, slot_core: Tensor, vec: Tensor,
+                     live: Tensor | None = None) -> Tensor:
+        """`x + vec[b, j]` at every (live) CORE-token position whose constant slot `j` shows, `x`
+        elsewhere — bit for bit, through `torch.where`. The one-hot match is against `slot_core`
+        (−1 where no core constant is shown), so a core token with no slot keeps its row alone, and
+        a non-core position compares as −2, which no slot carries. Same `bmm` as `_anchor`."""
+        is_core = (ids >= self.vocab_tok) & (ids < self.v_out)
+        if live is not None:
+            is_core = is_core & live
+        q = torch.where(is_core, ids, torch.full_like(ids, -2))
+        match = q.unsqueeze(-1) == slot_core.unsqueeze(1)
+        hit = match.any(-1)
+        a = torch.bmm(match.to(vec.dtype), vec)
+        return torch.where(hit.unsqueeze(-1), x + a, x)
 
     def _index_positions(self, ids: Tensor, shown: Tensor) -> tuple[Tensor, Tensor, Tensor,
                                                                      Tensor]:
@@ -569,6 +606,7 @@ class SetEncoder(nn.Module):
         xm = xp.view(b, k * lp, self.d)
         mem_tok_mask = flat_tok_mask.view(b, k * lp)
         n_unanchored = n_overflow = None
+        slot_core = None
         if self.index_pool:
             # Which index-token positions name a SHOWN constant. A padded slot's handle is masked
             # to −1 here whatever the batch wrote, so padding can never anchor anything.
@@ -583,6 +621,11 @@ class SetEncoder(nn.Module):
                 vec = slot_in(pooled)
                 xt = self._anchor(xt, at_t, vec)
                 xm = self._anchor(xm, at_p, vec, live=mem_tok_mask)
+                if self.core_shown:
+                    slot_core = self.slot_core_ids(premise, premise_mask)
+                    xt = self._anchor_core(xt, target, slot_core, vec)
+                    xm = self._anchor_core(xm, premise.reshape(b, k * lp), slot_core, vec,
+                                           live=mem_tok_mask)
             n_unanchored, n_overflow = self._index_counts([(at_t, target_mask),
                                                            (at_p, mem_tok_mask)])
         xt = xt + self.pos_enc(pos) + self._target_role()
@@ -595,4 +638,4 @@ class SetEncoder(nn.Module):
         mem_mask = torch.cat([target_mask, mem_tok_mask], dim=1)
         return Encoded(mem=mem, mem_mask=mem_mask, pooled=pooled, slot_mask=premise_mask,
                        slot_handle=slot_handle, n_unanchored=n_unanchored,
-                       n_overflow=n_overflow)
+                       n_overflow=n_overflow, slot_core=slot_core)

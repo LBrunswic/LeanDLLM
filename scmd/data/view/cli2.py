@@ -104,9 +104,8 @@ def write_fit_text(shard, spec, train, out: str | Path, *, epoch: int, seed: int
         raise SystemExit("fit-text reads a shard encoded by Cst2k.base(): one id per base symbol")
     out = Path(out)
     side_path = fit_text_sidecar(out)
-    asm = V5eAssembler(shard, Arm("none", ()), vocab_size=tok.V, self_id=tok.self_id, pool_rows=train,
-                       H=spec.index_pool, k_max=spec.k_max, buckets=spec.k_buckets, c_max=spec.c_max,
-                       draw=spec.draw, strict=False, cutoff=spec.cutoff)
+    asm = V5eAssembler.from_spec(shard, Arm("none", ()), spec, vocab_size=tok.V, self_id=tok.self_id,
+                                 pool_rows=train, strict=False)
 
     def text_of(ids, family: int) -> str:
         ids = [int(x) for x in ids]
@@ -255,6 +254,24 @@ def cmd_cores(args) -> int:
     doc = json.loads((Path(args.view) / "splits.json").read_text(encoding="utf-8"))
     train = S.train_rows(doc, shard, [args.split])
     consts = shard.consts
+    if getattr(args, "recipe", "arms") == "init1164":
+        # [S43h] arm 2: ONE list, written alone; the three [S43f] lists are never rewritten here.
+        lean = json.loads((Path(args.out) / "lean_core.json").read_text(encoding="utf-8"))
+        rows_i = ({"holes": [int(x) for x in shard.ex("target_holes", i)]
+                   + [int(x) for x in shard.ex("proof_holes", i)]} for i in train)
+        doc_i = C.build_init_list(rows_i, lean_core=lean,
+                                  name_of={c: v["name"] for c, v in consts.items()},
+                                  uid_of={c: v["uid"] for c, v in consts.items()},
+                                  package_of={c: v["package"] for c, v in consts.items()},
+                                  module_of={c: v.get("module", "") for c, v in consts.items()},
+                                  n_train=len(train),
+                                  source={"database_id": shard.manifest["view"]["database_id"],
+                                          "view_id": shard.manifest["view"]["view_id"],
+                                          "split": args.split, "side": "train"})
+        p = Path(args.out) / f"{C.INIT_ARM}.json"
+        p.write_text(json.dumps(doc_i, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+        _log("wrote", str(p), len(doc_i["constants"]), "floor_rows", doc_i["floor_rows"])
+        return 0
     rows = ({"w": [int(x) for x in shard.ex("w", i)],
              "holes": [int(x) for x in shard.ex("target_holes", i)] + [int(x) for x in shard.ex("proof_holes", i)]}
             for i in train)
@@ -357,6 +374,8 @@ def main(argv=None) -> int:
     c.add_argument("--view", required=True)
     c.add_argument("--split", default="file")
     c.add_argument("--out", default=str(REPO / "config" / "views" / "cores"))
+    c.add_argument("--recipe", choices=("arms", "init1164"), default="arms",
+                   help="arms: rewrite the three [S43f] lists; init1164: write [S43h]'s init_core.json alone")
     c.set_defaults(func=cmd_cores)
     a = sub.add_parser("audit")
     a.add_argument("--spec", required=True)
