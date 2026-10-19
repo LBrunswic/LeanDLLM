@@ -166,7 +166,7 @@ _OPTIONAL: Final[dict[str, tuple[str, ...]]] = {
                   # bit.
                   "ar_scoring"),
     # corpus v5e, `[S43f]`: epochs whose end-of-epoch checkpoint is never pruned. Absent = none.
-    "ckpt": ("keep_epochs",),
+    "ckpt": ("keep_epochs", "keep_all"),
     # code-tree training (X-065..): feed the run seed into `ScmdConfig.init_seed`. The [S43f]
     # post-mortem (`pm/v5e-postmortem`, §2.3) found that seeds 1 and 2 of every arm started from
     # IDENTICAL weights, because `init_seed = 0` was never fed by the run seed — so a two-seed
@@ -186,6 +186,7 @@ _OPTIONAL: Final[dict[str, tuple[str, ...]]] = {
 _OPTIONAL_DEFAULTS: Final[dict[str, Any]] = {
     "beta1": 0.9, "beta2": 0.95, "eps": 1e-8, "schedule_total_steps": 0,
     "dropout_dec": 0.0, "k_choices": "", "k_bucket": False, "len_bucket": False, "view_id": "", "keep_epochs": (),
+    "keep_all": False,
     "pad_weight": 1.0, "pad_norm": "base", "eos_terminator": False, "t_weight": "inv_t",
     "cart_p": 0.0, "cart_prefix": True, "p_block": 0.0, "block_len": 32, "block_unit": "fixed",
     "schedule_shape": "cosine", "decay_frac": 0.0, "decay_shape": "linear", "cooldown_beta2": 0.0,
@@ -551,6 +552,10 @@ class RunSpec:
     #: Named by EPOCH and resolved to steps against the realised `steps_per_epoch`, as
     #: `ckpt.every_steps = 0` is; refused unless every named epoch's end IS a checkpoint step.
     ckpt_keep_epochs: tuple[int, ...] = ()
+    #: v6 (`[ckpt] keep_all`, review F7 / r4 row 14): EVERY checkpoint is kept — the v6 arms branch
+    #: (`--branch-from`) and the curriculum read back any step, and `retain` is then not read.
+    #: Minimal here so the v6 configs load on this lineage; WP-F's step-keyed switch supersedes it.
+    ckpt_keep_all: bool = False
     #: `_OPTIONAL`, in `[objective]` — P17. See `scmd.model.objective.T_WEIGHTS` / `PAD_NORMS`.
     #: `pad_weight` multiplies the `<pad>` tail's loss; `pad_norm` says whether the denominator
     #: follows it; `eos_terminator` writes `<eos>` at each proof's end; `t_weight` is `inv_t`
@@ -667,6 +672,7 @@ class RunSpec:
             ckpt_pin_first=int(cfg["ckpt"]["pin_first"]),
             ckpt_keep_epochs=tuple(int(e) for e in cfg["ckpt"].get(
                 "keep_epochs", _OPTIONAL_DEFAULTS["keep_epochs"])),
+            ckpt_keep_all=bool(cfg["ckpt"].get("keep_all", _OPTIONAL_DEFAULTS["keep_all"])),
             heartbeat_s=float(cfg["supervise"]["heartbeat_s"]),
             intruder_poll_s=float(cfg["supervise"]["intruder_poll_s"]),
             trainer_cpus=str(cfg["supervise"]["trainer_cpus"]),
@@ -2349,7 +2355,8 @@ class Runner:
                                  git_sha=prov.git_sha if prov else "",
                                  git_dirty=bool(prov.git_dirty) if prov else False,
                                  host=self.host.name)
-        dropped = ckpt_mod.prune(self.paths.ckpt, keep_last=self.spec.ckpt_retain,
+        # `keep_all`: `prune(keep_last=0)` dooms nothing (`ckpt.prune`), whatever `retain` says
+        dropped = ckpt_mod.prune(self.paths.ckpt, keep_last=0 if self.spec.ckpt_keep_all else self.spec.ckpt_retain,
                                  keep_steps=self.spec.ckpt_keep_steps,
                                  pin_first=self.spec.ckpt_pin_first)
         payload: dict[str, Any] = {"step": self.trainer.step, "stem": stem.name,

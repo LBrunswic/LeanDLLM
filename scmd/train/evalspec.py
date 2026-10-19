@@ -29,6 +29,9 @@ class InLoopEvalError(RuntimeError):
 #: `[eval]` keys, so `RunSpec`'s exact-schema check and this module cannot drift apart.
 EVAL_KEYS: Final[tuple[str, ...]] = (
     "enabled", "every_steps", "limit", "limit_seed", "draws", "micro_batch", "at_step_zero",
+    # v6 (WP-C wires the per-slice stratified `limit`; the key is ADMITTED here so the v6 configs
+    # load on this lineage — WP-C's `EvalSpec` supersedes this field at the merge)
+    "stratified",
 )
 
 @dataclass(frozen=True)
@@ -51,6 +54,9 @@ class EvalSpec:
     #: Score once BEFORE the first optimizer step. The curve then has an origin, and an eval that
     #: is broken is broken at step 0 rather than at hour seven.
     at_step_zero: bool = True
+    #: v6: `limit` drawn per held-out slice (stratified) rather than over the union (WP-C's
+    #: `limit_per_split`); accepted and recorded here, acted on by WP-C's evaluator
+    stratified: bool = False
 
     @classmethod
     def from_mapping(cls, raw: Mapping[str, Any] | None) -> EvalSpec:
@@ -68,6 +74,7 @@ class EvalSpec:
             draws=int(d.get("draws", 2)),
             micro_batch=int(d.get("micro_batch", 32)),
             at_step_zero=bool(d.get("at_step_zero", True)),
+            stratified=bool(d.get("stratified", False)),
         )
         if spec.enabled:
             if spec.every_steps <= 0:
