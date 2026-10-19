@@ -539,14 +539,41 @@ def cmd_v5e_draw(args: argparse.Namespace) -> int:
 
 # ══ v5e-verify ═══════════════════════════════════════════════════════════════════════════════════
 def _oracle(args: argparse.Namespace) -> tuple[Any, Any]:
+    """The pins (every `expect_revs` entry checked) and the bound oracle. The three cap flags are
+    the run's MAXIMA over the per-family table (`v5e_verify.MemoryPolicy`): a family whose modules
+    need more than the heavy cap this run can give is refused up front as `module_too_heavy`
+    (corpus v6a's P2M under the defaults; pass `--heavy-cap-gb 60 --slice-cap-gb 64` on a free box)."""
     from scmd.lean import v5e_verify as VV
 
     pins = VV.check_pins(args.scmd_bench, args.spec, args.release,
                          expect_database_id=args.database_id or None)
-    check = VV.bound_rowcheck(pins, jobs=int(args.jobs), cap_gb=int(args.cap_gb),
-                              heavy_cap_gb=int(args.heavy_cap_gb), slice_cap_gb=int(args.slice_cap_gb),
-                              reserve_gb=int(args.reserve_gb), python=args.python or sys.executable)
+    memory = VV.MemoryPolicy(cap_gb=int(args.cap_gb), heavy_cap_gb=int(args.heavy_cap_gb),
+                             slice_cap_gb=int(args.slice_cap_gb))
+    check = VV.bound_rowcheck(pins, jobs=int(args.jobs), reserve_gb=int(args.reserve_gb),
+                              python=args.python or sys.executable, memory=memory)
     return pins, check
+
+
+def _memory(args: argparse.Namespace) -> Any:
+    from scmd.lean import v5e_verify as VV
+    return VV.MemoryPolicy(cap_gb=int(args.cap_gb), heavy_cap_gb=int(args.heavy_cap_gb),
+                           slice_cap_gb=int(args.slice_cap_gb))
+
+
+def _rewrite(args: argparse.Namespace, pins: Any) -> Any:
+    """`--dense-names derive`: the batch rewrite `verify` applies (`scmd.lean.v5e_dense`); None under
+    `reject`, which checks every candidate as drawn."""
+    from functools import partial
+
+    from scmd.lean import v5e_dense as VD
+
+    mode = str(getattr(args, "dense_names", "reject"))
+    if mode not in VD.DENSE_MODES:
+        raise SystemExit(f"--dense-names {mode}: one of {VD.DENSE_MODES}")
+    if mode == "reject":
+        return None
+    return partial(VD.invert_candidates, scmd_bench=pins.scmd_bench, release=args.release,
+                   python=args.python or sys.executable, served_check=not args.no_served_check)
 
 
 def _targets(layer: Any, pairs: Sequence[tuple[str, int]]) -> dict[str, Any]:
@@ -558,7 +585,10 @@ def cmd_v5e_verify(args: argparse.Namespace) -> int:
     from scmd.eval.v5e_draw import read_draws
     from scmd.lean import v5e_verify as VV
 
+    from scmd.lean import v5e_dense as VD
+
     pins, check = _oracle(args)
+    memory = _memory(args)
     layer = _layer(args.release, pins.database_id)
     draws = [d for p in args.draws for d in read_draws(Path(p) / "draws.jsonl" if Path(p).is_dir() else p)]
     tg = _targets(layer, sorted({(d["target"], int(d["c"])) for d in draws}))
@@ -566,7 +596,8 @@ def cmd_v5e_verify(args: argparse.Namespace) -> int:
     res = VV.verify(cands, check=check, audit=not args.no_audit, guard=not args.no_guard,
                     max_requests=int(args.max_requests),
                     max_per_module=int(args.max_per_module),
-                    timeout_verdict=args.timeout_verdict, progress=_log)
+                    timeout_verdict=args.timeout_verdict, progress=_log, memory=memory,
+                    audit_mode=str(args.audit_mode), rewrite=_rewrite(args, pins))
     VV.write_verdicts(args.out, res, pins.as_dict(),
                       extra={"draws": [str(p) for p in args.draws], "n_draw_records": len(draws),
                              "n_decode_errors": sum(1 for d in draws
@@ -575,6 +606,11 @@ def cmd_v5e_verify(args: argparse.Namespace) -> int:
                              "host": socket.gethostname(), "audit": not args.no_audit,
                              "guard": not args.no_guard,
                              "timeout_verdict": args.timeout_verdict,
+                             "memory": memory.as_dict(), "audit_mode": str(args.audit_mode),
+                             "dense_names": str(args.dense_names),
+                             "rewrite": VD.summarize([c.rewrite for c in res.checked]),
+                             "families": dict(sorted(Counter(VV.family_of_module(c.module)
+                                                             for c in res.checked).items())),
                              "s_per_unique": round(res.wall_s / max(1, res.n_unique), 4),
                              "cpu_s_per_unique": (round(res.cpu["workers_s"] / max(1, res.n_unique), 4)
                                                   if res.cpu.get("workers_s") is not None else None)})
@@ -607,6 +643,7 @@ def cmd_v5e_floor(args: argparse.Namespace) -> int:
     from scmd.lean import v5e_verify as VV
 
     pins, check = _oracle(args)
+    memory = _memory(args)
     layer = _layer(args.release, pins.database_id)
     if args.population:
         e = P.load_fixture(args.population)["populations"]["test1000"]
@@ -621,10 +658,13 @@ def cmd_v5e_floor(args: argparse.Namespace) -> int:
     bat = battery()
     cands = [(tg[k], f":= {t}") for k, _ in pairs for t in bat]
     res = VV.verify(cands, check=check, max_requests=int(args.max_requests),
-                    max_per_module=int(args.max_per_module), progress=_log)
+                    max_per_module=int(args.max_per_module), progress=_log, memory=memory,
+                    audit_mode=str(args.audit_mode))
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
-    VV.write_verdicts(out / "verdicts.jsonl", res, pins.as_dict(), extra={"battery": list(bat)})
+    VV.write_verdicts(out / "verdicts.jsonl", res, pins.as_dict(),
+                      extra={"battery": list(bat), "memory": memory.as_dict(),
+                             "audit_mode": str(args.audit_mode)})
     idx = res.index()
     per_tac = {t: sorted(k for k, _ in pairs if idx[(k, VV.proof_sha(f':= {t}'))].verdict == VV.V_ACCEPTED)
                for t in bat}
@@ -849,10 +889,17 @@ def _oracle_args(p: argparse.ArgumentParser) -> None:
     p.add_argument("--scmd-bench", required=True, help="the scmd-bench checkout that runs `rowcheck`")
     p.add_argument("--spec", required=True, help="its spec for the release's database (node1 paths)")
     p.add_argument("--jobs", type=int, default=2)
-    p.add_argument("--cap-gb", type=int, default=8)
-    p.add_argument("--heavy-cap-gb", type=int, default=16)
-    p.add_argument("--slice-cap-gb", type=int, default=24)
+    p.add_argument("--cap-gb", type=int, default=8,
+                   help="a light worker's cap, the MAXIMUM over the per-family table (MemoryPolicy)")
+    p.add_argument("--heavy-cap-gb", type=int, default=16,
+                   help="a heavy worker's cap, the maximum over the table; a family needing more is "
+                        "refused up front as module_too_heavy (v6a P2M needs 60)")
+    p.add_argument("--slice-cap-gb", type=int, default=24, help="the workers' slice total, the maximum")
     p.add_argument("--reserve-gb", type=int, default=12)
+    p.add_argument("--audit-mode", choices=("auto", "command", "oracle"), default="auto",
+                   help="the axiom audit: `command` appends the #eval (needs `Lean` imported; the [S43f] "
+                        "path), `oracle` reads the axioms the oracle collects (`audit: true`), `auto` "
+                        "picks oracle for Init/Std and command elsewhere")
     p.add_argument("--max-requests", type=int, default=20000)
     p.add_argument("--max-per-module", type=int, default=256,
                    help="candidates of one module per rowcheck call (its worker's timeout is 3w+600 s)")
@@ -937,6 +984,13 @@ def register(sub: Any) -> None:
                    help="what a candidate whose module worker timed out with it alone scores: "
                         "unverified ([S43f], the default) or rejected (code-tree training, "
                         "tree_train_prereg.json amendment A2)")
+    p.add_argument("--dense-names", choices=("reject", "derive"), default="reject",
+                   help="a locals_dense release (v6a): `reject` checks every candidate as drawn (served "
+                        "names the kernel header does not bind are rejected by Lean); `derive` inverts "
+                        "the unit's compaction map on the candidate first (scmd.lean.v5e_dense). "
+                        "MEASUREMENT ONLY until the maintainer rules (v6-gen1 decision 1)")
+    p.add_argument("--no-served-check", action="store_true",
+                   help="--dense-names derive: do not read text/rows.jsonl to check each map's derivation")
     p.set_defaults(func=cmd_v5e_verify)
 
     p = sub.add_parser("v5e-floor", help="[S43f]: the 15-tactic battery on the population, kernel mode")

@@ -39,6 +39,31 @@ unverified candidate is a failure in scoring and is counted against `[S43f]`'s
 
 IDENTICAL TEXTS ARE CHECKED ONCE PER TARGET. Verification is the deterministic half (GAP-M7-008):
 two draws with the same text for the same target get one verdict, by construction.
+
+CORPUS v6a (V6 generation WP-D, `doc/v6-gen1-briefs/M7-eval-tree-dv.md` Part 1). Three things a
+multi-package release at v4.34.0 adds, each keyed on the target's module FAMILY (`family_of_module`):
+- MEMORY. A verification worker's need differs by family: the v6a elab (`_RUNINFO.json` of
+  elab-0dc9add9b3ac69f4, 10,624 modules, node1) measured maxrss p99/max in GB of mathlib 1.6/2.0,
+  Init and Std 1.1/1.1, NS/Euler 7.1/7.1, and P2M (with Definitions) 61.6/62.1 at the spec's 60 GB
+  heavy cap. `MemoryPolicy` gives each family its default caps (`FAMILY_CAPS`) bounded by the run's
+  own maxima (the CLI's `--cap-gb/--heavy-cap-gb/--slice-cap-gb`), and REFUSES UP FRONT, as
+  `module_too_heavy` naming the module, a candidate whose family needs more than the heavy cap
+  the run can give it (`FAMILY_NEED_GB`): a P2M module cannot be bisected into `unverified` on a
+  box that cannot give it 60 GB, it is refused before any worker starts.
+- THE AXIOM AUDIT. `audit_command` is a `#eval` in `Lean.Elab.Command.CommandElabM`, which exists
+  only where the module's import closure contains `Lean`. No Init or Std module imports it, so
+  under those families the command is an elaboration error and every candidate, gold included,
+  would be rejected (blocker 2). `audit_mode = "oracle"` asks the ORACLE to collect the declared
+  constant's axioms itself (scmd-bench `"audit": true`, `ScmdOracle/RowCheck.lean`, a pure
+  `CollectAxioms.collect` over the elaborated environment, independent of what the module imports)
+  and the verifier reads them off the result (`axioms`). `audit_mode_for` picks `oracle` for Init
+  and Std and keeps the `command` audit everywhere else, so no committed mathlib verdict moves.
+- DENSE NAMES (blocker 1, behind `--dense-names`). v6a's text stage renumbers locals after the
+  build's kernel check (`locals_dense`); kernel mode injects the stored type with the ORIGINAL
+  canonical names, so a candidate written in the served (dense) names cites binders the header does
+  not bind. `verify(rewrite=…)` applies a batch rewrite to every distinct candidate before the
+  guard and the request (`scmd.lean.v5e_dense`: the unit's compaction map inverted); `reject`
+  applies none and the candidate is checked as written.
 """
 from __future__ import annotations
 
@@ -85,7 +110,97 @@ V_REFUSED_AXIOM = "refused_axiom"
 V_UNVERIFIED = "unverified"
 #: What a candidate the sampler could not decode to text is (counted a failure, never sent to Lean).
 V_DECODE_ERROR = "decode_error"
-VERDICTS = (V_ACCEPTED, V_REJECTED, V_REFUSED_TEXT, V_REFUSED_AXIOM, V_UNVERIFIED, V_DECODE_ERROR)
+#: A candidate whose module's family needs more memory than this run can give a worker (v6a P2M):
+#: refused BEFORE Lean, the module named, never bisected into `unverified`. A failure in scoring
+#: that says nothing about the candidate — the same row's gold proof gets the same answer.
+V_MODULE_TOO_HEAVY = "module_too_heavy"
+VERDICTS = (V_ACCEPTED, V_REJECTED, V_REFUSED_TEXT, V_REFUSED_AXIOM, V_UNVERIFIED, V_DECODE_ERROR,
+            V_MODULE_TOO_HEAVY)
+
+# ══ module families (corpus v6a) ═════════════════════════════════════════════════════════════════
+#: Module-name prefix -> family. The five v6 slices (`schemas.V6_SLICES`); FLT's three roots are one
+#: family because Definitions and P2M.Sol share the memory profile (both reach 62 GB) and Theorems
+#: are the per-solution shims. A module outside every prefix is `other`.
+FAMILY_PREFIXES: tuple[tuple[str, str], ...] = (
+    ("Mathlib.", "mathlib"), ("Init.", "init"), ("Std.", "std"),
+    ("NavierStokes", "ns_euler"), ("Euler", "ns_euler"),
+    ("P2M.", "p2m"), ("Definitions.", "p2m"), ("Theorems.", "p2m"),
+)
+FAMILIES: tuple[str, ...] = ("mathlib", "init", "std", "ns_euler", "p2m", "other")
+
+
+def family_of_module(module: str) -> str:
+    for prefix, fam in FAMILY_PREFIXES:
+        if module == prefix.rstrip(".") or module.startswith(prefix):
+            return fam
+    return "other"
+
+
+#: Default (cap, heavy, slice) GB per family, before the run's maxima bound them. mathlib's are the
+#: [S43f] verifier's (`bound_rowcheck`'s 8/16/24); Init/Std are a quarter-GB environment; NS/Euler
+#: measured 7.1 GB max; P2M's are the v6a spec's own elab caps (`corpora/v6a.toml [run]`
+#: elab_light_cap_gb 24 / elab_heavy_cap_gb 60 / slice_cap_gb 60, rounded to the 64 GB the brief
+#: names), the regime its modules were elaborated under.
+FAMILY_CAPS: Mapping[str, tuple[int, int, int]] = {
+    "mathlib": (8, 16, 24), "init": (4, 8, 16), "std": (4, 8, 16), "ns_euler": (8, 16, 24),
+    "p2m": (24, 60, 64), "other": (8, 16, 24),
+}
+#: The HEAVY cap a family's modules are known to need, in GB: the v6a elab's measured per-module
+#: maxrss ceiling (node1, elab-0dc9add9b3ac69f4 `_RUNINFO.json`: mathlib max 2.0, Init/Std 1.1,
+#: NS/Euler 7.1, P2M/Definitions 62.1 — twenty modules were OOM-killed at the 60 GB cap and
+#: re-run alone). A family whose need exceeds the heavy cap a run can give it is refused up front.
+FAMILY_NEED_GB: Mapping[str, float] = {
+    "mathlib": 2.0, "init": 1.2, "std": 1.2, "ns_euler": 7.2, "p2m": 60.0, "other": 0.0,
+}
+
+
+@dataclass(frozen=True)
+class MemoryPolicy:
+    """The run's memory maxima (what the CLI passed; the box's budget) over the per-family table.
+    `caps_for(family)` is the family's defaults bounded by the maxima — never more than either —
+    and `too_heavy(module)` is the up-front refusal: the family needs more than the heavy cap this
+    run can give it."""
+
+    cap_gb: int = 8
+    heavy_cap_gb: int = 16
+    slice_cap_gb: int = 24
+    family_caps: Mapping[str, tuple[int, int, int]] = field(default_factory=lambda: dict(FAMILY_CAPS))
+    family_need_gb: Mapping[str, float] = field(default_factory=lambda: dict(FAMILY_NEED_GB))
+
+    def caps_for(self, family: str) -> tuple[int, int, int]:
+        c, h, s = self.family_caps.get(family, self.family_caps["other"])
+        return min(c, self.cap_gb), min(h, self.heavy_cap_gb), min(s, self.slice_cap_gb)
+
+    def too_heavy(self, module: str) -> str | None:
+        fam = family_of_module(module)
+        need = float(self.family_need_gb.get(fam, 0.0))
+        heavy = self.caps_for(fam)[1]
+        if need > heavy:
+            return (f"module {module} ({fam}) needs a {need:g} GB heavy cap; this run gives "
+                    f"{fam} {heavy} GB (--heavy-cap-gb {self.heavy_cap_gb})")
+        return None
+
+    def as_dict(self) -> dict[str, Any]:
+        return {"cap_gb": self.cap_gb, "heavy_cap_gb": self.heavy_cap_gb, "slice_cap_gb": self.slice_cap_gb,
+                "family_caps": {f: list(self.caps_for(f)) for f in FAMILIES},
+                "family_need_gb": dict(self.family_need_gb),
+                "refused_families": [f for f in FAMILIES
+                                     if float(self.family_need_gb.get(f, 0.0)) > self.caps_for(f)[1]]}
+
+
+#: How the axiom audit runs: `command` appends `audit_command` (needs `Lean` in the module's import
+#: closure); `oracle` asks scmd-bench's oracle for the declared constant's axioms (`"audit": true`,
+#: result key `axioms`) and reads them here; `auto` picks per family (`audit_mode_for`).
+AUDIT_MODES: tuple[str, ...] = ("auto", "command", "oracle")
+ORACLE_AUDIT_FAMILIES: frozenset[str] = frozenset({"init", "std"})
+
+
+def audit_mode_for(family: str, audit_mode: str = "auto") -> str:
+    if audit_mode not in AUDIT_MODES:
+        raise VerifyError(f"audit_mode {audit_mode!r} must be one of {AUDIT_MODES}")
+    if audit_mode != "auto":
+        return audit_mode
+    return "oracle" if family in ORACLE_AUDIT_FAMILIES else "command"
 
 #: Oracle statuses that say nothing about the CANDIDATE: the target itself could not be located or
 #: checked. Unverified, never rejected — a gold proof of the same row would get the same answer.
@@ -182,10 +297,19 @@ def audit_command(parts: Sequence[Sequence[Any]]) -> str:
 
 
 def build_request(rid: int, target: Target, proof: str, *, sep: str = SEP,
-                  audit: bool = True) -> dict[str, Any]:
-    """One kernel-mode `scmdb rowcheck` request. No `stmt`: the oracle injects the stored type."""
-    return {"id": rid, "module": target.module, "const": target.const_json(), "mode": "kernel",
-            "sep": sep, "proof": proof + (audit_command(target.parts) if audit else "")}
+                  audit: bool = True, audit_mode: str = "command") -> dict[str, Any]:
+    """One kernel-mode `scmdb rowcheck` request. No `stmt`: the oracle injects the stored type.
+    `audit_mode` is `command` (the `#eval` appended to the proof) or `oracle` (`"audit": true`: the
+    oracle collects the axioms and answers `axioms`); `audit=False` sends neither."""
+    if audit_mode not in ("command", "oracle"):
+        raise VerifyError(f"build_request: audit_mode {audit_mode!r} must be command or oracle")
+    req = {"id": rid, "module": target.module, "const": target.const_json(), "mode": "kernel",
+           "sep": sep, "proof": proof}
+    if audit and audit_mode == "command":
+        req["proof"] = proof + audit_command(target.parts)
+    elif audit:
+        req["audit"] = True
+    return req
 
 
 #: What a SINGLETON whose module worker timed out scores (`--timeout-verdict`). At the signed kernel
@@ -201,14 +325,26 @@ TIMEOUT_VERDICTS: tuple[str, ...] = ("unverified", "rejected")
 MODULE_TIMEOUT_DETAIL = "timeout"
 
 
-def classify(res: Mapping[str, Any], *, timeout_verdict: str = "unverified") -> tuple[str, str]:
+def classify(res: Mapping[str, Any], *, timeout_verdict: str = "unverified",
+             audit_mode: str = "command") -> tuple[str, str]:
     """`(verdict, reason)` for one oracle result. `timeout_verdict` decides a singleton module timeout
-    (see `TIMEOUT_VERDICTS`); scmd-bench's per-request `timeout` status (K10) is rejected either way."""
+    (see `TIMEOUT_VERDICTS`); scmd-bench's per-request `timeout` status (K10) is rejected either way.
+    Under `audit_mode = "oracle"` an ACCEPTED status is credited only with the oracle's `axioms` in
+    hand and all of them standard: a result without the key (an oracle without the feature) is
+    UNVERIFIED, never accepted, and a nonstandard axiom is `refused_axiom` exactly as the command
+    audit's refusal is."""
     if timeout_verdict not in TIMEOUT_VERDICTS:
         raise VerifyError(f"timeout_verdict {timeout_verdict!r} must be one of {TIMEOUT_VERDICTS}")
     st = str(res.get("status", ""))
     detail = str(res.get("detail") or "")
     if st in ACCEPTED:
+        if audit_mode == "oracle":
+            axs = res.get("axioms")
+            if axs is None:
+                return V_UNVERIFIED, f"{st}: the oracle answered no `axioms` (audit_mode oracle)"
+            bad = sorted(str(a) for a in axs if str(a) not in STANDARD_AXIOMS)
+            if bad:
+                return V_REFUSED_AXIOM, f"{AUDIT_TAG} nonstandard axioms {bad}"[:200]
         return V_ACCEPTED, st
     if st == "elab_error" and detail.startswith(AUDIT_TAG):
         return V_REFUSED_AXIOM, detail[:200]
@@ -253,7 +389,8 @@ def check_bisect(requests: list[dict], check: CheckFn, *, log: CheckLog | None =
         res, summary = check(list(requests))
         log.summaries.append({k: summary.get(k) for k in ("n_requests", "n_modules", "status",
                                                           "modules_failed", "modules_retried",
-                                                          "wall_s", "scmd_bench_commit", "spec")})
+                                                          "wall_s", "scmd_bench_commit", "spec",
+                                                          "caps_gb")})
     except Exception as e:  # noqa: BLE001 — a dead call is bisected, never scored
         log.raised += 1
         if len(requests) == 1:
@@ -304,11 +441,20 @@ class Checked:
     verdict: str
     reason: str
     status: str | None = None
+    #: what a `rewrite` (dense-name inversion) did to the text before the check: `None` when none ran
+    rewrite: Mapping[str, Any] | None = None
 
     def as_dict(self) -> dict[str, Any]:
-        return {"target": self.target, "const": self.const_id, "module": self.module,
-                "proof_sha": self.proof_sha, "verdict": self.verdict, "reason": self.reason,
-                "status": self.status}
+        d = {"target": self.target, "const": self.const_id, "module": self.module,
+             "proof_sha": self.proof_sha, "verdict": self.verdict, "reason": self.reason,
+             "status": self.status}
+        if self.rewrite is not None:
+            d["rewrite"] = dict(self.rewrite)
+        return d
+
+
+#: A batch rewrite of candidates before the check: `[(target, text)] -> [(text', info)]`, in order.
+RewriteFn = Callable[[list[tuple["Target", str]]], list[tuple[str, dict]]]
 
 
 @dataclass
@@ -331,7 +477,8 @@ class VerifyResult:
 def verify(candidates: Iterable[tuple[Target, str]], *, check: CheckFn, sep: str = SEP,
            audit: bool = True, guard: bool = True, max_requests: int = 20000,
            max_per_module: int = 256, timeout_verdict: str = "unverified",
-           progress: Callable[[str], None] | None = None) -> VerifyResult:
+           progress: Callable[[str], None] | None = None, memory: MemoryPolicy | None = None,
+           audit_mode: str = "command", rewrite: RewriteFn | None = None) -> VerifyResult:
     """Check every distinct (target, text) once. `check` is a `rowcheck` bound to its checkout,
     spec and caps (`bound_rowcheck`). Requests are packed into calls by module, at most
     `max_requests` per call, so a module is elaborated once per call however many candidates it
@@ -339,36 +486,60 @@ def verify(candidates: Iterable[tuple[Target, str]], *, check: CheckFn, sep: str
     `3 * weight + 600` seconds, which a few hundred slow candidates could exceed, and a timed-out
     worker is bisected rather than lost, but only after paying for it. `audit=False` and
     `guard=False` exist for the negative controls and nothing else. `timeout_verdict` is
-    `classify`'s."""
+    `classify`'s.
+
+    Corpus v6a: with `memory`, a candidate whose module's family the policy refuses is answered
+    `module_too_heavy` before anything runs, and every call holds ONE family, so `bound_rowcheck`
+    can give it that family's caps. `audit_mode` is `audit_mode_for`'s argument (`auto` picks per
+    family). `rewrite`, when given, maps every distinct candidate's text (in a batch) before the
+    guard and the request — the dense-name inversion — and what it did is recorded per verdict."""
     if timeout_verdict not in TIMEOUT_VERDICTS:
         raise VerifyError(f"timeout_verdict {timeout_verdict!r} must be one of {TIMEOUT_VERDICTS}")
+    if audit_mode not in AUDIT_MODES:
+        raise VerifyError(f"audit_mode {audit_mode!r} must be one of {AUDIT_MODES}")
     t0 = time.time()
     uniq: dict[tuple[str, str], tuple[Target, str]] = {}
     n = 0
     for tgt, text in candidates:
         n += 1
         uniq.setdefault((tgt.key, text), (tgt, text))
+    rewritten: dict[tuple[str, str], tuple[str, dict]] = {}
+    if rewrite is not None and uniq:
+        items = list(uniq.items())
+        out = rewrite([tt for _k, tt in items])
+        if len(out) != len(items):
+            raise VerifyError(f"rewrite answered {len(out)} of {len(items)} candidates")
+        rewritten = {k: o for (k, _tt), o in zip(items, out)}
     checked: list[Checked] = []
     reqs: list[dict] = []
-    meta: dict[int, tuple[Target, str]] = {}
+    meta: dict[int, tuple[Target, str, str, dict | None]] = {}
     for (key, text), (tgt, _t) in uniq.items():
-        bad = text_guard(text) if guard else None
+        sha = proof_sha(text)                   # the verdict is keyed by the text AS DRAWN
+        sent, info = rewritten.get((key, text), (text, None))
+        heavy = memory.too_heavy(tgt.module) if memory is not None else None
+        if heavy is not None:
+            checked.append(Checked(key, tgt.const_id, tgt.module, sha, V_MODULE_TOO_HEAVY, heavy,
+                                   rewrite=info))
+            continue
+        bad = text_guard(sent) if guard else None
         if bad is not None:
-            checked.append(Checked(key, tgt.const_id, tgt.module, proof_sha(text), V_REFUSED_TEXT,
-                                   f"forbidden token {bad!r}"))
+            checked.append(Checked(key, tgt.const_id, tgt.module, sha, V_REFUSED_TEXT,
+                                   f"forbidden token {bad!r}", rewrite=info))
             continue
         rid = len(meta)
-        meta[rid] = (tgt, text)
-        reqs.append(build_request(rid, tgt, text, sep=sep, audit=audit))
-    by_mod: dict[str, list[dict]] = defaultdict(list)
+        mode = audit_mode_for(family_of_module(tgt.module), audit_mode)
+        meta[rid] = (tgt, text, mode, info)
+        reqs.append(build_request(rid, tgt, sent, sep=sep, audit=audit, audit_mode=mode))
+    by_mod: dict[tuple[str, str], list[dict]] = defaultdict(list)
     for r in reqs:
-        by_mod[r["module"]].append(r)
-    groups = [rs[i:i + max_per_module] for m in sorted(by_mod)
-              for rs in [by_mod[m]] for i in range(0, len(rs), max_per_module)]
+        by_mod[(family_of_module(r["module"]), r["module"])].append(r)
+    groups = [rs[i:i + max_per_module] for fm in sorted(by_mod)
+              for rs in [by_mod[fm]] for i in range(0, len(rs), max_per_module)]
     calls: list[list[dict]] = [[]]
     for g in groups:
         if calls[-1] and (len(calls[-1]) + len(g) > max_requests
-                          or any(r["module"] == g[0]["module"] for r in calls[-1])):
+                          or any(r["module"] == g[0]["module"] for r in calls[-1])
+                          or family_of_module(calls[-1][0]["module"]) != family_of_module(g[0]["module"])):
             calls.append([])
         calls[-1].extend(g)
     log = CheckLog()
@@ -378,12 +549,13 @@ def verify(candidates: Iterable[tuple[Target, str]], *, check: CheckFn, sep: str
     for i, call in enumerate(c for c in calls if c):
         if progress:
             progress(f"rowcheck call {i + 1}/{len(calls)}: {len(call)} requests, "
-                     f"{len({r['module'] for r in call})} modules")
+                     f"{len({r['module'] for r in call})} modules "
+                     f"({family_of_module(call[0]['module'])})")
         for o in check_bisect(call, check, log=log):
-            tgt, text = meta[int(o["id"])]
-            v, why = classify(o, timeout_verdict=timeout_verdict)
+            tgt, text, mode, info = meta[int(o["id"])]
+            v, why = classify(o, timeout_verdict=timeout_verdict, audit_mode=mode)
             checked.append(Checked(tgt.key, tgt.const_id, tgt.module, proof_sha(text), v, why,
-                                   str(o.get("status"))))
+                                   str(o.get("status")), rewrite=info))
     cpu1 = slice_cpu_s()
     ch1 = resource.getrusage(resource.RUSAGE_CHILDREN)
     # A slice that did not exist before the first call had used nothing; one this process cannot
@@ -407,9 +579,14 @@ class OraclePins:
     mathlib_rev: str
     release: str
     database_id: str
+    #: every `expect_revs` entry of a multi-package spec (v6a), checked against the workspace and the
+    #: release: `((package, rev), ...)`; empty for a single-package spec (v5e)
+    package_revs: tuple[tuple[str, str], ...] = ()
 
-    def as_dict(self) -> dict[str, str]:
-        return dict(self.__dict__)
+    def as_dict(self) -> dict[str, Any]:
+        d = dict(self.__dict__)
+        d["package_revs"] = dict(self.package_revs)
+        return d
 
 
 def _sha256(p: Path) -> str:
@@ -447,9 +624,29 @@ def check_pins(scmd_bench: str | Path, spec: str | Path, release: str | Path, *,
     if rev != src.get("package_rev") or rev != sp["source"].get("expect_rev"):
         raise VerifyError(f"workspace {ws}: {pkg} at {rev}; the release was built at "
                           f"{src.get('package_rev')} and the spec expects {sp['source'].get('expect_rev')}")
+    # A multi-package spec (v6a: mathlib, flt_e2e, NavierStokesAndEuler, lean4) pins every
+    # contributing package in `expect_revs`; none is `package` (the unpinned root), so the check
+    # above sees none of them. Each must be what the WORKSPACE has (its lake-manifest rev; for the
+    # toolchain's own library `lean4`, not a Lake package, the release's `githash`, which is what
+    # `lean --githash` reports for the toolchain already matched above) AND what the RELEASE was
+    # built at (`source.packages`). A package the spec pins and the release does not record, or
+    # vice versa, is a mismatch too.
+    expect = {str(k): str(v) for k, v in (sp["source"].get("expect_revs") or {}).items()}
+    built = {str(k): v for k, v in (src.get("packages") or {}).items() if v is not None}
+    for name, want in sorted(expect.items()):
+        have = revs.get(name) if name in revs else (src.get("githash") if name == "lean4" else None)
+        if have != want:
+            raise VerifyError(f"workspace {ws}: {name} at {have}; the spec expects {want}")
+        if built.get(name) != want:
+            raise VerifyError(f"{release}: built with {name} at {built.get(name)}; the spec expects {want}")
+    missing = sorted(set(built) - set(expect) - {pkg})
+    if expect and missing:
+        raise VerifyError(f"{release}: built with {missing}, which the spec's expect_revs does not pin")
     return OraclePins(scmd_bench=str(Path(scmd_bench)), scmd_bench_commit=scmd_bench_commit(scmd_bench),
                       spec=str(spec.resolve()), spec_sha256=_sha256(spec), workspace=str(ws),
-                      toolchain=tc, mathlib_rev=str(rev), release=str(release), database_id=db)
+                      toolchain=tc, mathlib_rev=str(rev if rev is not None else expect.get("mathlib")),
+                      release=str(release), database_id=db,
+                      package_revs=tuple(sorted(expect.items())))
 
 
 #: The user slice the verifier's workers join: its own, so its cgroup's CPU is the verifier's alone.
@@ -477,17 +674,27 @@ def slice_cpu_s(slice_name: str = SLICE) -> float | None:
 def bound_rowcheck(pins: OraclePins, *, jobs: int = 2, cap_gb: int | None = 8,
                    heavy_cap_gb: int | None = 16, slice_cap_gb: int | None = 24,
                    reserve_gb: int = 12, python: str | None = None,
-                   timeout_s: float | None = None, slice_name: str = SLICE) -> CheckFn:
+                   timeout_s: float | None = None, slice_name: str = SLICE,
+                   memory: MemoryPolicy | None = None) -> CheckFn:
     """`v5d_oracle.rowcheck` with everything but the requests fixed. The caps default far below the
     spec's own (12/24/64 GB): node1 runs a 60 GB build beside this, and a candidate that needs more
-    than the heavy cap is bisected to a singleton and counted unverified, not given more memory."""
+    than the heavy cap is bisected to a singleton and counted unverified, not given more memory.
+    With `memory`, each call's caps are its modules' family's (`MemoryPolicy.caps_for`, the largest
+    over the families in the call, never above the policy's maxima) and the three cap arguments are
+    ignored; `verify` packs one family per call."""
     from scmd.lean.v5d_oracle import rowcheck
 
     def check(reqs: list[dict]) -> tuple[list[dict], dict]:
+        caps = (cap_gb, heavy_cap_gb, slice_cap_gb)
+        if memory is not None:
+            fams = sorted({family_of_module(r["module"]) for r in reqs})
+            per = [memory.caps_for(f) for f in fams] or [memory.caps_for("other")]
+            caps = tuple(max(c[i] for c in per) for i in range(3))
         res, summary = rowcheck(reqs, scmd_bench=pins.scmd_bench, spec=pins.spec, jobs=jobs,
-                                cap_gb=cap_gb, heavy_cap_gb=heavy_cap_gb, slice_cap_gb=slice_cap_gb,
+                                cap_gb=caps[0], heavy_cap_gb=caps[1], slice_cap_gb=caps[2],
                                 reserve_gb=reserve_gb, python=python, timeout_s=timeout_s,
                                 slice_name=slice_name)
+        summary = {**summary, "caps_gb": list(caps)}
         if summary.get("scmd_bench_commit") != pins.scmd_bench_commit:
             raise VerifyError(f"the checkout moved during the pass: {summary.get('scmd_bench_commit')} "
                               f"!= {pins.scmd_bench_commit}")
@@ -534,9 +741,12 @@ def read_verdicts(paths: Iterable[str | Path]) -> tuple[dict[tuple[str, str], st
     return seen, len({(a, b) for a, b, _, _ in conflicts}), conflicts
 
 
-__all__ = ["ACCEPTED", "AUDIT_TAG", "CheckLog", "Checked", "FORBIDDEN_TOKENS", "OraclePins",
+__all__ = ["ACCEPTED", "AUDIT_MODES", "AUDIT_TAG", "CheckLog", "Checked", "FAMILIES", "FAMILY_CAPS",
+           "FAMILY_NEED_GB", "FAMILY_PREFIXES", "FORBIDDEN_TOKENS", "MemoryPolicy", "ORACLE_AUDIT_FAMILIES",
+           "OraclePins", "RewriteFn",
            "SLICE", "STANDARD_AXIOMS", "Target", "VERDICTS", "V_ACCEPTED", "V_DECODE_ERROR",
-           "V_REFUSED_AXIOM", "V_REFUSED_TEXT", "V_REJECTED", "V_UNVERIFIED", "VerifyError",
-           "VerifyResult", "audit_command", "bound_rowcheck", "build_request", "check_bisect",
+           "V_MODULE_TOO_HEAVY", "V_REFUSED_AXIOM", "V_REFUSED_TEXT", "V_REJECTED", "V_UNVERIFIED",
+           "VerifyError", "VerifyResult", "audit_command", "audit_mode_for", "bound_rowcheck",
+           "build_request", "check_bisect", "family_of_module",
            "MODULE_TIMEOUT_DETAIL", "TIMEOUT_VERDICTS", "check_pins", "classify", "name_literal", "proof_sha", "read_verdicts", "slice_cpu_s", "text_guard",
            "user_parts", "verify", "write_verdicts"]
