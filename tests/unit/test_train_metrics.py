@@ -435,6 +435,21 @@ def test_an_eval_name_carries_its_split_and_ablation_and_round_trips():
     assert EvalKey("pass@8", "", "gold_only").name == "pass@8/-/gold_only"
 
 
+def test_a_v6_slice_is_a_legal_eval_split_in_the_name_and_the_class_rows_round_trip():
+    """WP-0 admitted `schemas.V6_SLICES` into `EvalKey`; WP-C writes `heldout_content_loss/<slice>`
+    (the v6 curriculum trigger's row) and `heldout_loss/<slice>` through it."""
+    from scmd.common.schemas import V6_SLICES
+
+    for s in V6_SLICES:
+        for metric in ("heldout_loss", "heldout_content_loss", "heldout_contentonly_loss",
+                       "heldout_ptr_top1_t1"):
+            k = EvalKey(metric, s)
+            assert k.name == f"{metric}/{s}" and EvalKey.parse(k.name) == k
+    assert EvalKey.parse("heldout_content_loss").split == ""
+    with pytest.raises(M.MetricError, match="split"):
+        EvalKey("heldout_content_loss", "ns-euler")
+
+
 def test_a_split_or_ablation_that_is_not_one_of_the_frozen_ones_is_refused():
     """A typo'd split would render as its own column in §9's scoreboard, which is how a split
     nobody defined acquires a number."""

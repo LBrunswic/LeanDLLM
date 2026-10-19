@@ -14,10 +14,22 @@ import math
 
 import pytest
 
+from scmd.common.schemas import V6_SLICES
 from scmd.eval.heldout import (UNION, Chunk, EvalDesign, HeldoutError, Scored, aggregate,
-                               heldout_design, paired, t_midpoints, trend)
+                               heldout_design, paired, stratified_limits, t_midpoints, trend)
 
 SPLITS = ("file", "temporal", "novel_premises")
+
+
+def _v6_assignment(n: int) -> tuple[list[str], dict[str, dict[str, str]]]:
+    """n rows, row `i` in slice `V6_SLICES[i % 5]`, held out there iff `i % 8` is 5 or 6 — the
+    `test_train_v5e.build_view(v6_slices=True)` rule, so the two fixtures agree."""
+    decls = [str(1000 + i) for i in range(n)]
+    a = {}
+    for i, d in enumerate(decls):
+        own = V6_SLICES[i % 5]
+        a[d] = {s: ("test" if (s == own and i % 8 in (5, 6)) else "train") for s in V6_SLICES}
+    return decls, a
 
 
 def _assignment(n: int) -> tuple[list[str], dict[str, dict[str, str]]]:
@@ -235,3 +247,136 @@ def test_a_slope_divides_the_noise_by_more_than_a_single_pair_does():
     xs = list(range(16))
     sxx = sum((x - sum(xs) / len(xs)) ** 2 for x in xs)
     assert math.sqrt(sxx) == pytest.approx(18.439, abs=0.01)
+
+
+# ══ corpus v6 (WP-C): five slices, a stratified limit, and the sha that tells them apart ═════════
+def test_a_pre_v6_design_keeps_its_v1_sha_and_a_v6_design_is_v2():
+    """THE PIN. These three shas were computed at b6b8779, before `limit_per_split` and the v=2
+    payload existed: a v5e-style design (two splits, keyed by const id), the same with a uniform
+    `limit`, and a corpus_v2-style three-split design. Every committed curve's identity is one of
+    these shapes, so none may move. A design that holds out a v6 slice is v=2 by construction."""
+    decls = [str(1000 + i) for i in range(48)]
+    a = {str(1000 + i): {"file": "test" if i % 8 == 5 else "train",
+                         "novel_premises": "test" if i % 12 == 7 else "train"} for i in range(48)}
+    d = heldout_design(decls, a, arm="scmd", m=2, epoch=0, run_seed=0, micro_batch=4,
+                       shard="v5e_test", corpus_id="vid", splits=("file", "novel_premises"))
+    assert d.sha_version == 1
+    assert d.design_sha == "b2de5c0c4068c49d1efda3a4090e28b1aebd8ac7701355893c2f18227121e502"
+    d2 = heldout_design(decls, a, arm="scmd", m=2, epoch=0, run_seed=0, micro_batch=4,
+                        limit=5, limit_seed=3, splits=("file", "novel_premises"))
+    assert d2.rows == (13, 19, 21, 37, 43) and d2.limit_per_split == ()
+    assert d2.design_sha == "a27b7c30169373f310b7d4047a0b7d07e39c37021d1b19b388dd2bf1a9760d80"
+    assert _design().design_sha == "429a72e40f8ab7cc30fc9fddc1d3baa19c6fc1d81699fb0c6dc2d01f99e83dcb"
+    assert "limit_per_split" not in __import__("json").dumps(d.as_dict()) or \
+        d.as_dict()["limit_per_split"] == {}
+    # a design over the v6 slices is v=2, and the slice names are in its payload
+    decls6, a6 = _v6_assignment(48)
+    d6 = heldout_design(decls6, a6, arm="scmd", m=2, epoch=0, run_seed=0, micro_batch=4,
+                        splits=V6_SLICES)
+    assert d6.sha_version == 2 and d6.as_dict()["sha_version"] == 2
+    assert d6.splits == V6_SLICES and len(d6.rows) == 12
+    fewer = heldout_design(decls6, a6, arm="scmd", m=2, epoch=0, run_seed=0, micro_batch=4,
+                           splits=V6_SLICES[:4])
+    assert fewer.design_sha != d6.design_sha
+
+
+def test_a_five_slice_design_has_one_population_per_slice_each_an_exact_sum_over_whole_chunks():
+    decls, a = _v6_assignment(48)
+    d = heldout_design(decls, a, arm="scmd", m=2, epoch=0, run_seed=0, micro_batch=4,
+                       splits=V6_SLICES)
+    assert set(d.populations) == {UNION, *V6_SLICES}
+    assert all(d.populations[s] >= 2 for s in V6_SLICES)
+    assert sum(d.populations[s] for s in V6_SLICES) == d.populations[UNION]   # disjoint slices
+    for s in V6_SLICES:
+        rows_via_chunks = {r for i in d.chunks_in(s) for r in d.chunks[i].rows}
+        assert rows_via_chunks == set(d.population(s))
+        assert all(d.chunks[i].splits == (s,) for i in d.chunks_in(s))
+
+
+def test_a_stratified_limit_leaves_no_slice_empty_and_refuses_what_it_cannot_fill():
+    """`[curriculum] advance = "heldout"` reads ONE slice's loss; a limit that left it empty would
+    be a trigger that never fires. Stratified: largest remainder, at least one per slice."""
+    assert stratified_limits(10, {"a": 100, "b": 1, "c": 5}) == {"a": 8, "b": 1, "c": 1}
+    assert stratified_limits(7, {"a": 3, "b": 3, "c": 3}) == {"a": 3, "b": 2, "c": 2}
+    assert stratified_limits(0, {"a": 3, "b": 2}) == {"a": 3, "b": 2}       # 0 = everything
+    assert stratified_limits(99, {"a": 3, "b": 2}) == {"a": 3, "b": 2}      # a cap, not a promise
+    assert stratified_limits(2, {"a": 1000, "b": 1}) == {"a": 1, "b": 1}
+    with pytest.raises(HeldoutError, match="NO test-side rows"):
+        stratified_limits(5, {"a": 3, "b": 0})
+    with pytest.raises(HeldoutError, match="at least 1"):
+        stratified_limits(2, {"a": 3, "b": 3, "c": 3})
+    decls, a = _v6_assignment(48)
+    d = heldout_design(decls, a, arm="scmd", m=2, epoch=0, run_seed=0, micro_batch=4,
+                       splits=V6_SLICES, limit=6, limit_seed=1, stratified=True)
+    assert d.populations[UNION] == 6 and all(d.populations[s] >= 1 for s in V6_SLICES)
+    assert dict(d.limit_per_split) == {s: d.populations[s] for s in V6_SLICES}
+    assert d.sha_version == 2
+    # the uniform draw of the same limit is a different design and need not cover every slice
+    u = heldout_design(decls, a, arm="scmd", m=2, epoch=0, run_seed=0, micro_batch=4,
+                       splits=V6_SLICES, limit=6, limit_seed=1)
+    assert u.design_sha != d.design_sha and u.limit_per_split == ()
+    assert d == heldout_design(decls, a, arm="scmd", m=2, epoch=0, run_seed=0, micro_batch=4,
+                               splits=V6_SLICES, limit=6, limit_seed=1, stratified=True)
+    # an empty slice is refused AT DESIGN TIME, naming the slice
+    for k, v in a.items():
+        v["std"] = "train"
+    with pytest.raises(HeldoutError, match=r"\['std'\] have NO test-side rows"):
+        heldout_design(decls, a, arm="scmd", m=2, epoch=0, run_seed=0, micro_batch=4,
+                       splits=V6_SLICES, limit=6, stratified=True)
+    with pytest.raises(HeldoutError, match="at least 1"):
+        heldout_design(*_v6_assignment(48), arm="scmd", m=2, epoch=0, run_seed=0, micro_batch=4,
+                       splits=V6_SLICES, limit=3, stratified=True)
+
+
+def test_limit_per_split_is_an_explicit_quota_that_enters_the_sha():
+    decls, a = _v6_assignment(48)
+    d = heldout_design(decls, a, arm="scmd", m=2, epoch=0, run_seed=0, micro_batch=4,
+                       splits=V6_SLICES, limit_per_split={"mathlib": 1, "init": 1})
+    assert d.populations["mathlib"] == 1 and d.populations["init"] == 1
+    assert d.populations["p2m"] == 3 and d.populations["std"] == 2        # unnamed: all rows
+    assert dict(d.limit_per_split) == {"mathlib": 1, "p2m": 3, "ns_euler": 2, "init": 1, "std": 2}
+    other = heldout_design(decls, a, arm="scmd", m=2, epoch=0, run_seed=0, micro_batch=4,
+                           splits=V6_SLICES, limit_per_split={"mathlib": 2, "init": 1})
+    assert other.design_sha != d.design_sha
+    with pytest.raises(HeldoutError, match="does not hold out"):
+        heldout_design(decls, a, arm="scmd", m=2, epoch=0, run_seed=0, micro_batch=4,
+                       splits=V6_SLICES, limit_per_split={"file": 1})
+    with pytest.raises(HeldoutError, match=r"\[1, pool\]"):
+        heldout_design(decls, a, arm="scmd", m=2, epoch=0, run_seed=0, micro_batch=4,
+                       splits=V6_SLICES, limit_per_split={"mathlib": 99})
+
+
+def test_per_population_class_losses_are_exact_sums_over_whole_chunks():
+    """`inloop._sum_over` + `_class_rows`: the slice's content loss is Σ m / Σ w over exactly the
+    chunks `chunks_in(slice)` names — never a mean of chunk means, never a share of the union."""
+    from scmd.eval.inloop import _class_rows, _sum_over
+
+    decls, a = _v6_assignment(48)
+    d = heldout_design(decls, a, arm="scmd", m=1, epoch=0, run_seed=0, micro_batch=2,
+                       splits=V6_SLICES)
+    assert len(d.chunks) > len(V6_SLICES)          # at least one slice spans two chunks
+    cls_by_chunk, ptr_by_chunk = [], []
+    for ci, ch in enumerate(d.chunks):
+        w = 10.0 + ci
+        val = {s: 0.1 * (k + 1) for k, s in enumerate(V6_SLICES)}[ch.splits[0]] + 0.001 * ci
+        cls_by_chunk.append({"content_m": val * w, "content_w": w, "tail_m": 0.0, "tail_w": 0.0,
+                             "contentonly_m": 2 * val * w, "contentonly_w": w})
+        ptr_by_chunk.append({"n": 4.0, "top1": 1.0 * (ci % 2), "slot_top1": 2.0, "isgold": 3.0})
+    for s in V6_SLICES:
+        cs = d.chunks_in(s)
+        rows = _class_rows(*_sum_over(cls_by_chunk, ptr_by_chunk, cs))
+        num = sum(cls_by_chunk[c]["content_m"] for c in cs)
+        den = sum(cls_by_chunk[c]["content_w"] for c in cs)
+        assert rows["heldout_content_loss"] == pytest.approx(num / den, rel=1e-12)
+        assert rows["heldout_contentonly_loss"] == pytest.approx(2 * num / den, rel=1e-12)
+        assert rows["heldout_tail_loss"] is None and rows["heldout_eos_loss"] is None
+        assert rows["heldout_ptr_top1_t1"] == pytest.approx(
+            sum(cls_by_chunk and ptr_by_chunk[c]["top1"] for c in cs) / (4.0 * len(cs)))
+        if len(cs) > 1:
+            assert rows["heldout_content_loss"] != pytest.approx(
+                sum(cls_by_chunk[c]["content_m"] / cls_by_chunk[c]["content_w"] for c in cs) / len(cs),
+                rel=1e-9)
+    union = _class_rows(*_sum_over(cls_by_chunk, ptr_by_chunk, d.chunks_in(UNION)))
+    per = [_class_rows(*_sum_over(cls_by_chunk, ptr_by_chunk, d.chunks_in(s)))["heldout_content_loss"]
+           for s in V6_SLICES]
+    assert min(per) < union["heldout_content_loss"] < max(per)

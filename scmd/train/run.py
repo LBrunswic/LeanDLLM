@@ -2618,16 +2618,42 @@ def _build_evaluator(spec: RunSpec, cfg: HostConfig, source: Any, device: str) -
         # reads positionally), over the VIEW's splits — it has no temporal side. A run that trains
         # on a split the eval does not hold out would score rows it trained on: refused.
         doc = source.splits_doc or v5e_mod.load_splits(shard_dir)
-        splits = tuple(doc.get("splits") or ())
-        if set(spec.split_names) != set(splits):
+        view_splits = tuple(doc.get("splits") or ())
+        train_splits = tuple(spec.split_names)
+        # The eval holds out `[eval].splits` (default: every split the run trains on). Each must be
+        # one the run TRAINS ON — a row test-side in such a split is outside the training universe
+        # (train-side in every training split) by construction — and one the view HAS. Before v6
+        # the rule was equality with the view's splits; a v6 run trains on all five slices and a
+        # curriculum reads one, so the eval set may be any non-empty subset (WP-C, 2026-10-19).
+        want = tuple(es.splits) if es.splits else train_splits
+        if not want:
+            raise RunError("[eval] on a v5e view needs a split to hold out: data.split names none "
+                           "and [eval].splits names none")
+        not_trained = [s for s in want if s not in train_splits]
+        if not_trained:
             raise RunError(
-                f"[eval] on a v5e view holds out the view's splits {list(splits)}; data.split = "
-                f"{spec.split!r} trains on rows that population would score")
-        return InLoopEval.build(
+                f"[eval] on a v5e view holds out {list(want)}, but data.split = {spec.split!r} "
+                f"does not train on {not_trained}: a row test-side there may be train-side in "
+                "every split the run DOES train on, so the eval would score rows that population "
+                "trains on. Name only splits the run trains on.")
+        missing = [s for s in want if s not in view_splits]
+        if missing:
+            raise RunError(f"[eval] holds out {missing}, which the view's splits.json does not "
+                           f"have (it has {list(view_splits)})")
+        ev = InLoopEval.build(
             eval_spec=es, run_spec=spec, source=source,
             decls=[str(int(c)) for c in source.shard.const.tolist()],
             assignment=doc["assignment_by_id"], device=device, shard=spec.shard,
-            corpus_id=str(source.info.get("view_id") or ""), splits=splits)
+            corpus_id=str(source.info.get("view_id") or ""), splits=want)
+        # THE PROPERTY, CHECKED RATHER THAN ARGUED: no held-out row is in the training universe.
+        universe = getattr(source, "universe", None)
+        if universe is not None:
+            leak = sorted(set(ev.design.rows) & set(int(r) for r in universe))
+            if leak:
+                raise RunError(f"[eval] on a v5e view: {len(leak)} held-out rows are in the "
+                               f"training universe (first {leak[:5]}); refusing a curve that "
+                               "scores rows the run trains on")
+        return ev
     reader = ShardReader(shard_dir)
     return InLoopEval.build(
         eval_spec=es, run_spec=spec, source=source, decls=reader.decls,

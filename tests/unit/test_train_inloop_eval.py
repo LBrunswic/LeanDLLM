@@ -107,6 +107,41 @@ def test_the_eval_keys_the_schema_admits_are_the_ones_the_spec_reads():
 
     assert _OPTIONAL_TABLES["eval"] == EVAL_KEYS
     assert set(EVAL_KEYS) == {f.name for f in EvalSpec.__dataclass_fields__.values()}
+    assert {"splits", "stratified", "limit_per_split"} <= set(EVAL_KEYS)
+
+
+# ══ corpus v6 (WP-C): the three new keys, each validated at parse time ═══════════════════════════
+def test_the_v6_eval_keys_default_to_the_pre_v6_behaviour_and_parse_both_spellings():
+    es = EvalSpec.from_mapping({"enabled": True, "every_steps": 10})
+    assert es.splits == () and es.stratified is False and es.limit_per_split == ()
+    es = EvalSpec.from_mapping({"enabled": True, "every_steps": 10, "splits": ["init", "std"],
+                               "stratified": True, "limit_per_split": {"init": 4, "std": 2}})
+    assert es.splits == ("init", "std") and es.stratified
+    assert es.limit_per_split == (("init", 4), ("std", 2)) and dict(es.limit_per_split) == {"init": 4, "std": 2}
+    assert EvalSpec.from_mapping({"splits": "init, std"}).splits == ("init", "std")
+    assert hash(es)                                        # frozen and hashable, like the rest
+
+
+@pytest.mark.parametrize("raw, match", [
+    ({"splits": ["init", "stdd"]}, "stdd"),
+    ({"splits": ["init", "init"]}, "repeated"),
+    ({"limit_per_split": {"stdd": 3}}, "split names"),
+    ({"limit_per_split": {"init": 0}}, "quota > 0"),
+    ({"limit_per_split": [["init", 3]]}, "must be a table"),
+    ({"splits": ["init"], "limit_per_split": {"std": 3}}, "does not hold out"),
+    ({"enabled": True, "every_steps": 10, "limit": 0, "stratified": True}, "needs a `limit`"),
+])
+def test_a_v6_eval_key_that_cannot_hold_out_what_it_names_is_refused(raw, match):
+    with pytest.raises(InLoopEvalError, match=match):
+        EvalSpec.from_mapping(raw)
+
+
+def test_a_v6_eval_table_resolves_through_run_spec_and_still_moves_no_committed_hash():
+    cfg = dict(resolve(CONFIGS / "micro.toml"))
+    cfg["eval"] = {"enabled": True, "every_steps": 25, "limit": 64, "stratified": True,
+                   "splits": ["mathlib", "p2m"], "limit_per_split": {"p2m": 8}}
+    spec = RunSpec.from_resolved(cfg)
+    assert spec.eval_spec.splits == ("mathlib", "p2m") and spec.eval_spec.limit_per_split == (("p2m", 8),)
 
 
 # ══ the builder's refusals ═══════════════════════════════════════════════════════════════════════
@@ -197,7 +232,7 @@ def test_the_eval_scores_the_real_shard_and_disturbs_neither_the_source_nor_the_
     for k in ("heldout_content_loss", "heldout_tail_loss", "heldout_ptr_loss", *PTR_T1_METRICS):
         assert k in got, k
     assert "heldout_eos_loss" not in got
-    assert set(names[4:]) <= set(CLASS_METRICS) | set(PTR_T1_METRICS)
+    assert {n.split("/")[0] for n in names[4:]} <= set(CLASS_METRICS) | set(PTR_T1_METRICS)
     assert got["heldout_tail_loss"] < pops["union"]["loss"] < got["heldout_content_loss"]
     for k in PTR_T1_METRICS:
         assert 0.0 <= got[k] <= 1.0

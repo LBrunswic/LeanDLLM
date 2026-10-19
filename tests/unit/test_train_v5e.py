@@ -63,15 +63,33 @@ def _gold(i: int) -> list[int]:
     return sorted({(i * 7 + 3 * j) % 59 + 1 for j in range(g)})
 
 
+#: The v6 stand-in's modules, one per slice root in `schemas.V6_SLICES` order, so row `i`'s module
+#: (`i % 5`) names the slice it is held out in — the same module-root rule the v6 view and
+#: `scmd.eval.v5e_population.slice_of_module` apply.
+V6_MODULES = ("Mathlib.Order.Basic", "P2M.Sol.S_1", "NavierStokes.Core", "Init.Core", "Std.Data.List")
+
+
+def v6_side(i: int) -> dict[str, str]:
+    """Row `i`'s v6 assignment: test-side in ITS OWN slice (`V6_SLICES[i % 5]`) iff `i % 8` is 5 or
+    6, train-side everywhere else. Every slice has at least two held-out rows at n = 48."""
+    from scmd.common.schemas import V6_SLICES
+
+    own = V6_SLICES[i % 5]
+    return {s: ("test" if (s == own and i % 8 in (5, 6)) else "train") for s in V6_SLICES}
+
+
 def build_view(root: Path, *, n: int = 48, stage: str = "symbols", geometry=None,
                tokenizer=None, long_proof: int | None = None, code_sha: str | None = None,
-               long_slot: int | None = None) -> Path:
+               long_slot: int | None = None, v6_slices: bool = False) -> Path:
     """`n` examples over a 60-constant universe; example `i` writes `GOLD_SIZES[i % 4]` gold
     constants, so its K bucket is 16 or 32. A `splits.json` beside it (file and novel_premises,
-    keyed by const id)."""
+    keyed by const id) — or, under `v6_slices`, the FIVE v6 slices (`schemas.V6_SLICES`), row `i`
+    in module `V6_MODULES[i % 5]` and held out by `v6_side`; the two-split view is untouched."""
+    from scmd.common.schemas import V6_SLICES
     from scmd.data.view.spec import code_sha as _code_sha
 
     w = ShardWriter(root)
+    modules = list(V6_MODULES) if v6_slices else ["M0", "M1", "M2"]
     for i in range(n):
         target = 1000 + i
         gold = _gold(i)
@@ -83,7 +101,8 @@ def build_view(root: Path, *, n: int = 48, stage: str = "symbols", geometry=None
         holes.append(target)
         if long_proof is not None and i == long_proof:
             proof = proof + [16] * 40
-        w.add(ExampleRec(const_id=target, row=i, module=i % 3, family=i % 2, alpha=bytes([i]) * 16,
+        w.add(ExampleRec(const_id=target, row=i, module=i % len(modules), family=i % 2,
+                         alpha=bytes([i]) * 16,
                          target=[10, H_, 11, H_, 12], target_holes=[gold[0], 40 + i % 9],
                          proof=proof, proof_holes=holes, w=gold,
                          spans=[0, 3, 3, len(proof)], d1=[20 + i % 6, 21 + i % 6], trefs=[gold[0]]))
@@ -91,22 +110,29 @@ def build_view(root: Path, *, n: int = 48, stage: str = "symbols", geometry=None
                        view_holes=[c, c % 50 + 1],
                        role=(RL.THEOREM if c < 40 else RL.DEFINITION), family=c % 2, ncomp=0, comp=0,
                        d1=[c + 1] if c < 60 else [], trefs=[c + 1]) for c in range(1, 61)]
-    consts = {c: {"name": f"C{c}", "uid": f"{c:032x}", "module": "M", "package": "mathlib",
-                  "role": RL.THEOREM, "kind": "thm"} for c in [*range(1, 61), *range(1000, 1000 + n)]}
+    consts = {c: {"name": f"C{c}", "uid": f"{c:032x}",
+                  "module": (modules[(c - 1000) % len(modules)] if v6_slices and c >= 1000 else "M"),
+                  "package": "mathlib", "role": RL.THEOREM, "kind": "thm"}
+              for c in [*range(1, 61), *range(1000, 1000 + n)]}
     spec = {"view": {"name": "t", "database_id": DB},
             "tokenizer": {"key": "cst2k", "stage": stage},
             "geometry": dict(geometry or GEOM), "cutoff": {"policy": "sym_total", "budget": 4},
             "distractors": {"draw": "F"}, "target": {"families": ["print", "term"]}}
     tok = tokenizer or {"name": "cst2k", "tokenizer_id": V.repo_cst2k_id(), "vocab_size": V_SHARD,
                         "self_id": SELF, "stage": "base", "artifact": None}
-    w.finish(uni, consts, ["M0", "M1", "M2"],
+    w.finish(uni, consts, modules,
              {"view": {"view_id": VID, "database_id": DB, "name": "t", "spec": spec,
                        "code_sha": code_sha if code_sha is not None else _code_sha()},
               "tokenizer": tok, "stage": stage})
-    side = {str(1000 + i): {"file": "test" if i % 8 == 5 else "train",
-                            "novel_premises": "test" if i % 12 == 7 else "train"} for i in range(n)}
+    if v6_slices:
+        side = {str(1000 + i): v6_side(i) for i in range(n)}
+        names = list(V6_SLICES)
+    else:
+        side = {str(1000 + i): {"file": "test" if i % 8 == 5 else "train",
+                                "novel_premises": "test" if i % 12 == 7 else "train"} for i in range(n)}
+        names = ["file", "novel_premises"]
     (root / "splits.json").write_text(json.dumps({"format": "scmd-view-splits/2",
-                                                  "splits": ["file", "novel_premises"],
+                                                  "splits": names,
                                                   "assignment_by_id": side}), encoding="utf-8")
     return root
 
@@ -519,6 +545,25 @@ def runbox(tmp_path, monkeypatch):
     return cfg, R, len(u)
 
 
+V6_SPLIT = "mathlib,p2m,ns_euler,init,std"
+
+
+@pytest.fixture
+def runbox_v6(tmp_path, monkeypatch):
+    """`runbox` on the v6 stand-in: five slices in `splits.json`, trained on all five."""
+    from scmd.common.schemas import V6_SLICES
+    from scmd.train import run as R
+
+    cfg = _testbox(tmp_path, monkeypatch)
+    build_view(cfg.shard_root / "v5e_test", v6_slices=True)
+    cores = write_cores(tmp_path / "cores")
+    monkeypatch.setattr(V, "committed_cores_root", lambda: cores)
+    sh = Shard2(cfg.shard_root / "v5e_test")
+    u, _ = V.train_universe(cfg.shard_root / "v5e_test", sh, V6_SLICES)
+    assert len(sh) == 48 and len(u) == 36          # 12 rows are held out, 2-3 per slice
+    return cfg, R, len(u)
+
+
 def test_shard_source_routes_a_v5e_view_for_training_and_refuses_it_for_pre_v5e_consumers(runbox):
     cfg, R, n = runbox
     spec = _run_spec(n)
@@ -620,7 +665,7 @@ def test_decoding_an_index_id_raises_because_the_model_cannot_write_one(view):
         src.decode([src.layout.index_base + 3], a, tok=_Tok(), name_parts=lambda c: (("s", f"C{c}"),))
 
 
-def _eval_spec(n, **data):
+def _eval_spec(n, eval_extra=None, **data):
     from scmd.common import config as config_mod
     from scmd.train import run as R
 
@@ -629,7 +674,8 @@ def _eval_spec(n, **data):
     cfg["data"].update({"shard": "v5e_test", "view_id": VID, "n_examples": n,
                         "split": "file,novel_premises", **data})
     cfg["optim"].update(micro_batch=4, accum_steps=2, warmup_steps=2)
-    cfg["eval"] = {"enabled": True, "every_steps": 2, "limit": 0, "draws": 2, "micro_batch": 4}
+    cfg["eval"] = {"enabled": True, "every_steps": 2, "limit": 0, "draws": 2, "micro_batch": 4,
+                   **(eval_extra or {})}
     return R.RunSpec.from_resolved(cfg)
 
 
@@ -672,13 +718,95 @@ def test_the_in_loop_pointer_metrics_on_a_core_arm_count_pointers_from_v_out(run
     assert got and set(got) == {T_CORE.v_out}
 
 
-def test_an_in_loop_eval_over_rows_the_run_trains_on_is_refused(runbox):
+def test_an_in_loop_eval_over_a_split_the_run_does_not_train_on_is_refused(runbox):
+    """WP-C relaxed the pre-v6 equality rule (eval splits == the view's) to `eval ⊆ train ⊆ view`:
+    a row test-side in a split the run TRAINS ON is outside its universe by construction, and a
+    split it does not train on offers no such guarantee. Both the subset and the equality cases
+    pass; naming a split the run does not train on, or one the view lacks, is refused."""
     cfg, R, n = runbox
     spec = _eval_spec(n)
     src = R.ShardSource.from_host(cfg, spec, device="cpu", v5e_ok=True)
-    narrowed = replace(spec, split="file")
-    with pytest.raises(R.RunError, match="trains on rows"):
+    narrowed = replace(spec, split="file",
+                       eval_spec=replace(spec.eval_spec, splits=("novel_premises",)))
+    with pytest.raises(R.RunError, match="does not train on"):
         R._build_evaluator(narrowed, cfg, src, "cpu")
+    absent = replace(spec, split="file,novel_premises,temporal",
+                     eval_spec=replace(spec.eval_spec, splits=("temporal",)))
+    with pytest.raises(R.RunError, match="splits.json does not have"):
+        R._build_evaluator(absent, cfg, src, "cpu")
+    # the subset case: hold out `file` alone on a run that trains on both
+    sub = replace(spec, eval_spec=replace(spec.eval_spec, splits=("file",)))
+    ev = R._build_evaluator(sub, cfg, src, "cpu")
+    assert ev.design.splits == ("file",) and ev.design.sha_version == 1
+    assert not set(ev.design.rows) & set(src.universe)
+
+
+def test_the_in_loop_eval_holds_out_five_v6_slices_and_emits_per_slice_class_rows(runbox_v6):
+    """WP-C (corpus v6): the five slices are five populations, each class metric is an exact sum
+    over the slice's own chunks, and `heldout_content_loss/<slice>` is on the record — the row a
+    `[curriculum] advance = "heldout"` trigger reads."""
+    from scmd.common.schemas import V6_SLICES
+    from scmd.eval.inloop import CLASS_METRICS, PTR_T1_METRICS
+    from scmd.model.scmd import Scmd
+
+    cfg, R, n = runbox_v6
+    spec = _eval_spec(n, split=V6_SPLIT)
+    src = R.ShardSource.from_host(cfg, spec, device="cpu", v5e_ok=True)
+    ev = R._build_evaluator(spec, cfg, src, "cpu")
+    assert ev.design.splits == V6_SLICES and ev.design.sha_version == 2
+    assert set(ev.design.rows) == set(range(48)) - set(src.universe) and len(ev.design.rows) == 12
+    assert all(ev.design.populations[s] >= 2 for s in V6_SLICES)
+    torch.manual_seed(0)
+    out = ev.score(Scmd(T_CORE), step=0)
+    assert set(out["populations"]) == {"union", *V6_SLICES}
+    assert set(out["classes_by_population"]) == {"union", *V6_SLICES}
+    assert out["classes"] == out["classes_by_population"]["union"]
+    rows = {k: (v, nn) for k, v, nn in ev.rows(out)}
+    for s in V6_SLICES:
+        n_s = ev.design.populations[s]
+        assert rows[f"heldout_loss/{s}"][1] == n_s
+        assert rows[f"heldout_content_loss/{s}"][1] == n_s
+        assert rows[f"heldout_contentonly_loss/{s}"][1] == n_s
+        assert math.isfinite(rows[f"heldout_content_loss/{s}"][0])
+    # the union's class rows keep their bare names, and every per-slice row parses as EvalKey
+    from scmd.train.metrics import EvalKey
+    for k in rows:
+        key = EvalKey.parse(k)
+        assert key.metric in {"heldout_loss", *CLASS_METRICS, *PTR_T1_METRICS}
+        assert key.split in ("", *V6_SLICES)
+    # the union's content loss lies between the slices' (it is their weight-weighted combination)
+    by = out["classes_by_population"]
+    w = {s: sum(len(ev.design.chunks[ci].rows) for ci in ev.design.chunks_in(s)) for s in V6_SLICES}
+    assert sum(w.values()) == len(ev.design.rows)
+    assert min(by[s]["heldout_content_loss"] for s in V6_SLICES) <= by["union"]["heldout_content_loss"] \
+        <= max(by[s]["heldout_content_loss"] for s in V6_SLICES)
+
+
+def test_a_v6_run_may_hold_out_a_slice_subset_with_a_stratified_limit(runbox_v6):
+    from scmd.model.scmd import Scmd
+
+    cfg, R, n = runbox_v6
+    spec = _eval_spec(n, eval_extra={"splits": ["init", "std"], "limit": 3, "stratified": True},
+                      split=V6_SPLIT)
+    assert spec.eval_spec.splits == ("init", "std") and spec.eval_spec.stratified
+    src = R.ShardSource.from_host(cfg, spec, device="cpu", v5e_ok=True)
+    ev = R._build_evaluator(spec, cfg, src, "cpu")
+    assert ev.design.splits == ("init", "std")
+    assert ev.design.populations[""] == 3 and ev.design.populations["init"] >= 1 \
+        and ev.design.populations["std"] >= 1
+    assert dict(ev.design.limit_per_split) == {"init": 2, "std": 1} or \
+        dict(ev.design.limit_per_split) == {"init": 1, "std": 2}
+    assert not set(ev.design.rows) & set(src.universe)
+    torch.manual_seed(0)
+    rows = {k for k, _, _ in ev.rows(ev.score(Scmd(T_CORE), step=0))}
+    assert "heldout_loss/init" in rows and "heldout_loss/std" in rows
+    assert not any(k.endswith("/mathlib") for k in rows)
+    # an explicit quota is honoured, and enters the sha
+    spec2 = _eval_spec(n, eval_extra={"splits": ["init", "std"], "limit_per_split": {"init": 1}},
+                       split=V6_SPLIT)
+    ev2 = R._build_evaluator(spec2, cfg, src, "cpu")
+    assert ev2.design.populations["init"] == 1 and ev2.design.populations["std"] == 2
+    assert ev2.design.design_sha != ev.design.design_sha
 
 
 def test_a_v5d_view_is_compared_against_a_declared_view_id_and_unchanged_without_one(tmp_path):

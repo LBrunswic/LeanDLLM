@@ -71,6 +71,7 @@ __all__ = [
     "aggregate",
     "heldout_design",
     "paired",
+    "stratified_limits",
     "trend",
 ]
 
@@ -144,6 +145,10 @@ class EvalDesign:
     #: a corpus v5e view's own (`file`, `novel_premises`: it has no temporal side). Not in
     #: `design_sha`, which the rows and chunks already determine, so no pre-v5e design moves.
     splits: tuple[str, ...] = ()
+    #: Corpus v6 (WP-C): the per-split row quota a STRATIFIED `limit` drew, `(split, n)` pairs in
+    #: `splits` order — empty for a union-level `limit` (every design before 2026-10-19). Part of
+    #: `design_sha` v=2, below, so a stratified pilot number can never be mistaken for a uniform one.
+    limit_per_split: tuple[tuple[str, int], ...] = ()
 
     def __post_init__(self) -> None:
         if not self.splits:
@@ -197,10 +202,23 @@ class EvalDesign:
         return {UNION: len(self.rows), **{s: len(self.population(s)) for s in self.splits}}
 
     @property
+    def sha_version(self) -> int:
+        """1 for every design a pre-v6 shard or a v5e view can produce (their shas are the
+        committed curves' identities and must not move); 2 — the slice names and the per-split
+        quotas folded in — once a design holds out a v6 slice (`schemas.V6_SLICES`) or was drawn
+        with a stratified limit. The rule is a property of the design, not a flag, so an old
+        design cannot be re-labelled and a new one cannot be mistaken for an old one."""
+        from scmd.common.schemas import SPLITS
+
+        if self.limit_per_split or set(self.splits) - set(SPLITS):
+            return 2
+        return 1
+
+    @property
     def design_sha(self) -> str:
         from scmd.common.ids import sha256_obj
 
-        return sha256_obj({
+        payload: dict[str, Any] = {
             "rows": list(self.rows),
             "chunks": [list(c.rows) for c in self.chunks],
             "t_grid": [float(t) for t in self.t_grid],
@@ -209,8 +227,12 @@ class EvalDesign:
             "arm": self.arm,
             "shard": self.shard,
             "corpus_id": self.corpus_id,
-            "v": 1,
-        })
+            "v": self.sha_version,
+        }
+        if payload["v"] >= 2:
+            payload["splits"] = list(self.splits)
+            payload["limit_per_split"] = [[str(k), int(v)] for k, v in self.limit_per_split]
+        return sha256_obj(payload)
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -228,6 +250,9 @@ class EvalDesign:
             "shard": self.shard,
             "corpus_id": self.corpus_id,
             "populations": self.populations,
+            "splits": list(self.splits),
+            "sha_version": self.sha_version,
+            "limit_per_split": {k: int(v) for k, v in self.limit_per_split},
         }
 
 
@@ -246,12 +271,60 @@ def t_midpoints(m: int, *, t_min: float, t_max: float) -> tuple[float, ...]:
     return tuple(t_min + w * (i + 0.5) for i in range(m))
 
 
+def stratified_limits(limit: int, pools: Mapping[str, int], *, min_per_split: int = 1) -> dict[str, int]:
+    """`limit` rows spread over the splits' pools by LARGEST REMAINDER, at least `min_per_split`
+    from every non-empty pool, never more than a pool holds. The v6 held-out trigger
+    (`[curriculum] advance = "heldout"`) reads ONE slice's loss, so a limit that left that slice
+    empty would be a trigger that can never fire — refused here, at design time, where the error
+    names the slice, rather than at `aggregate`, where it reads as "population empty".
+
+    `pools` is `split -> test-side row count` in the splits' order; a split with an empty pool is
+    refused. Deterministic in its arguments: no seed enters."""
+    order = list(pools)
+    empty = [s for s in order if int(pools[s]) <= 0]
+    if empty:
+        raise HeldoutError(
+            f"split(s) {empty} have NO test-side rows in this assignment; a stratified limit cannot "
+            "draw from an empty slice, and a slice with no held-out row can neither be scored nor "
+            "trigger anything. Hold out the slice in splits.json, or drop it from `[eval].splits`.")
+    total = sum(int(pools[s]) for s in order)
+    if limit <= 0 or limit >= total:
+        return {s: int(pools[s]) for s in order}
+    if limit < min_per_split * len(order):
+        raise HeldoutError(
+            f"limit {limit} cannot give at least {min_per_split} row(s) to each of the "
+            f"{len(order)} splits {order}; raise `limit` or name fewer splits")
+    exact = {s: limit * int(pools[s]) / total for s in order}
+    q = {s: max(min_per_split, min(int(pools[s]), int(exact[s]))) for s in order}
+    rest = limit - sum(q.values())
+    if rest > 0:
+        # largest remainder first, ties to the earlier split; a pool at its cap takes nothing
+        by_rem = sorted(order, key=lambda s: (-(exact[s] - int(exact[s])), order.index(s)))
+        i = 0
+        while rest > 0 and any(q[s] < int(pools[s]) for s in order):
+            s = by_rem[i % len(by_rem)]
+            if q[s] < int(pools[s]):
+                q[s] += 1
+                rest -= 1
+            i += 1
+    elif rest < 0:
+        # the floors overshot (a tiny limit against many splits): take back from the largest quotas
+        for s in sorted(order, key=lambda s: (-q[s], order.index(s))):
+            while rest < 0 and q[s] > min_per_split:
+                q[s] -= 1
+                rest += 1
+    assert sum(q.values()) == limit, (q, limit)
+    return q
+
+
 def heldout_design(decls: Sequence[str], assignment: Mapping[str, Mapping[str, str]], *,
                    arm: str, m: int, epoch: int, run_seed: int,
                    t_min: float | None = None, t_max: float | None = None,
                    limit: int = 0, limit_seed: int = 0, micro_batch: int = 32,
                    shard: str = "", corpus_id: str = "",
-                   splits: Sequence[str] | None = None) -> EvalDesign:
+                   splits: Sequence[str] | None = None,
+                   stratified: bool = False,
+                   limit_per_split: Mapping[str, int] | None = None) -> EvalDesign:
     """The held-out population and everything held constant over it.
 
     THE POPULATION IS THE COMPLEMENT OF WHAT THE ARM TRAINED ON, and that is not the same as any one
@@ -263,7 +336,12 @@ def heldout_design(decls: Sequence[str], assignment: Mapping[str, Mapping[str, s
     this function does not assume it.
 
     `limit` subsamples for a pilot pass. It draws with `python_random(limit_seed)` and the drawn set
-    goes into `design_sha`, so a pilot number can never be mistaken for a full one.
+    goes into `design_sha`, so a pilot number can never be mistaken for a full one. By default the
+    draw is UNIFORM OVER THE UNION (every design before 2026-10-19, whose shas must not move);
+    `stratified=True` spreads `limit` over the splits by largest remainder with at least one row
+    per split (`stratified_limits`), and `limit_per_split` names the quota per split outright —
+    either refuses an empty slice at design time. A row test-side in several splits is drawn once,
+    for the first split in `splits` order that reaches it. The quotas go into `design_sha` (v=2).
 
     `splits` (corpus v5e): the splits the population is the complement of, `schemas.SPLITS` by
     default. A v5e view has `file` and `novel_premises` and no temporal side, and its rows are keyed
@@ -287,7 +365,30 @@ def heldout_design(decls: Sequence[str], assignment: Mapping[str, Mapping[str, s
             f"{len(leak)} rows are BOTH train-side of every split and test-side of one, which is "
             "arithmetically impossible and means `split_indices` or `splits.json` changed under "
             f"this pass. First few: {leak[:5]}")
-    if limit and limit < len(rows):
+    quotas: dict[str, int] = {}
+    if limit_per_split is not None:
+        unknown = sorted(set(limit_per_split) - set(SPLITS))
+        if unknown:
+            raise HeldoutError(f"limit_per_split names split(s) {unknown} the design does not hold "
+                               f"out ({list(SPLITS)})")
+        pools = {s: len(per_split[s]) for s in SPLITS}
+        stratified_limits(0, pools)                       # refuses an empty slice, names it
+        quotas = {s: int(limit_per_split.get(s, pools[s])) for s in SPLITS}
+        bad = [s for s in SPLITS if quotas[s] <= 0 or quotas[s] > pools[s]]
+        if bad:
+            raise HeldoutError(f"limit_per_split asks {[(s, quotas[s]) for s in bad]} of pools "
+                               f"{[(s, pools[s]) for s in bad]}: each quota must be in [1, pool]")
+    elif stratified:
+        quotas = stratified_limits(int(limit), {s: len(per_split[s]) for s in SPLITS})
+    if quotas:
+        rng = python_random(limit_seed)
+        drawn: set[int] = set()
+        for s in SPLITS:
+            pool = sorted(per_split[s] - drawn)
+            take = min(quotas[s], len(pool))
+            drawn |= set(rng.sample(pool, take))
+        rows = sorted(drawn)
+    elif limit and limit < len(rows):
         rows = sorted(python_random(limit_seed).sample(rows, limit))
 
     # Group by membership class BEFORE chunking, so every chunk is uniform and every per-split
@@ -313,7 +414,8 @@ def heldout_design(decls: Sequence[str], assignment: Mapping[str, Mapping[str, s
         chunks=chunks,
         t_grid=t_midpoints(m_eff, t_min=lo, t_max=hi),
         epoch=int(epoch), run_seed=int(run_seed), arm=arm, m_requested=int(m),
-        micro_batch=int(micro_batch), shard=shard, corpus_id=corpus_id, splits=tuple(SPLITS))
+        micro_batch=int(micro_batch), shard=shard, corpus_id=corpus_id, splits=tuple(SPLITS),
+        limit_per_split=tuple((s, int(quotas[s])) for s in SPLITS) if quotas else ())
 
 
 @dataclass
