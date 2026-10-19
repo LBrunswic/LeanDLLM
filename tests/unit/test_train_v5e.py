@@ -913,3 +913,258 @@ def test_build_runner_trains_the_packed_tier_on_bucketed_batches_and_the_loss_fa
         assert runner.source.stats["own_len_without_segments"] > 0   # the hand view has no segs
     finally:
         store.close()
+
+
+# ── V6 [curriculum]: a three-family toy curriculum over the view's modules (M0 / M1 / M2) ────────
+
+#: The toy view's three modules as three v6 families: `i % 3` -> init / mathlib / flt.
+TOY_FAMILIES = {"M0": "init", "M1": "mathlib", "M2": "flt"}
+
+
+def _cur_table(advance: str = "schedule", total_steps: int = 12) -> dict:
+    """Three phases, cumulative: init -> +mathlib -> +flt. Schedule: boundaries at 4 and 8 of 12.
+    Heldout: floors 3 / 7, caps 6 / 11, patience 2 — a constant metric fires at 5 and 9."""
+    if advance == "schedule":
+        phases = [{"name": "init", "add": ["init"]},
+                  {"name": "plus_mathlib", "add": ["mathlib"], "start_frac": 1 / 3},
+                  {"name": "plus_flt", "add": ["flt"], "start_frac": 2 / 3}]
+        return {"enabled": True, "total_steps": total_steps, "families": TOY_FAMILIES,
+                "phases": phases}
+    phases = [{"name": "init", "add": ["init"]},
+              {"name": "plus_mathlib", "add": ["mathlib"], "floor_frac": 0.25, "cap_frac": 0.5},
+              {"name": "plus_flt", "add": ["flt"], "floor_frac": 0.6, "cap_frac": 0.9}]
+    return {"enabled": True, "total_steps": total_steps, "families": TOY_FAMILIES,
+            "advance": "heldout", "patience": 2, "min_delta": 0.05, "phases": phases}
+
+
+def _cur_spec(n: int, table: dict, *, eval_on: bool = False, model_tier: str = "t_v5e", **data):
+    from scmd.common import config as config_mod
+    from scmd.train import run as R
+
+    cfg = config_mod.resolve(REPO / "configs" / "tiny-v5e.toml")
+    cfg["run"].update(model_tier=model_tier, device="cpu", epochs=3)
+    cfg["data"].update({"shard": "v5e_test", "view_id": VID, "n_examples": n,
+                        "split": "file,novel_premises", **data})
+    cfg["optim"].update(micro_batch=4, accum_steps=2, warmup_steps=2, peak_lr=3e-3)
+    cfg["ckpt"] = {**cfg["ckpt"], "every_steps": 4}
+    if eval_on:
+        cfg["eval"] = {"enabled": True, "every_steps": 1, "limit": 0, "draws": 1,
+                       "micro_batch": 4, "at_step_zero": False}
+    cfg["curriculum"] = table
+    return R.RunSpec.from_resolved(cfg)
+
+
+def _want_phases(universe) -> list[list[int]]:
+    u = set(universe)
+    return [sorted(i for i in u if i % 3 == 0), sorted(i for i in u if i % 3 in (0, 1)), sorted(u)]
+
+
+def _payloads(store, run_id: str, kind: str) -> list[dict]:
+    return [json.loads(e["payload_json"]) for e in store.events(run_id, kind=kind)]
+
+
+class _StubEval:
+    """Stands in for `scmd.eval.inloop.InLoopEval`: WP-C's per-slice `heldout_content_loss/<slice>`
+    rows, which nothing in this tree produces yet. The REAL `Runner._maybe_eval` hook, the real
+    `Trigger` and the real checkpoint path are what the test exercises; only the numbers are
+    synthetic (a constant, so the trigger fires at floor + patience)."""
+
+    def __init__(self) -> None:
+        self.steps: list[int] = []
+
+    def score(self, model, *, step, ema=None):
+        self.steps.append(int(step))
+        return {"estimator": "stub", "design_sha": "d" * 64, "wall_s": 0.0,
+                "populations": {"union": {"loss": 1.0}}}
+
+    def rows(self, scored):
+        return [("heldout_content_loss/init", 1.0, 8), ("heldout_content_loss/mathlib", 1.0, 8),
+                ("heldout_loss", 1.0, 16)]
+
+    def as_dict(self):
+        return {"enabled": True, "stub": True}
+
+
+def test_a_schedule_curriculum_phases_the_toy_view_by_module_through_build_runner(runbox):
+    """The whole path at unit size: `[curriculum]` -> `PhasedIndexStream` over the view's modules
+    -> the phase rows priced into the TrainConfig -> the `start` event -> a `curriculum_phase`
+    event at each switch -> a runner-level resume across the second boundary that is bitwise."""
+    from scmd.train import ckpt as C
+    from scmd.train import metrics as M
+    from scmd.train.loop import PhasedIndexStream
+
+    cfg, R, n = runbox
+    spec = _cur_spec(n, _cur_table())
+    assert spec.total_steps == 12 and spec.curriculum_spec.schedule_boundaries() == (4, 8)
+    assert spec.ckpt_interval == 4
+    store = M.MetricStore.for_host(cfg)
+    try:
+        a = R.build_runner(spec, cfg, store=store, take_lease=False, supervise=False, run_id="cur-a")
+        st = a.trainer.stream
+        assert isinstance(st, PhasedIndexStream) and st.mode == "schedule"
+        assert st.boundaries == (4, 8) and st.trigger is None
+        want = _want_phases(a.source.universe)
+        assert [list(p) for p in st.phase_universes] == want
+        assert 0 < len(want[0]) < len(want[1]) < len(want[2]) == n
+        assert a.source.n_examples == n, "the distractor pool and n_examples stay the full universe"
+        r = a.trainer.cfg.resolved()
+        assert r["curriculum"]["phase_rows"] == [len(p) for p in want]
+        assert r["curriculum"]["advance"] == "schedule" and r["total_steps_override"] == 12
+        assert r["derived"]["total_steps"] == 12
+        start = _payloads(store, "cur-a", "start")[0]["curriculum"]
+        assert start["enabled"] and start["phase_rows"] == [len(p) for p in want]
+        assert start["boundaries"] == [4, 8] and start["phases"] == ["init", "plus_mathlib", "plus_flt"]
+        assert start["phase_rows_sha"] == r["curriculum"]["phase_rows_sha"]
+
+        a.fit(12)
+        switches = _payloads(store, "cur-a", "curriculum_phase")
+        assert [(e["step"], e["phase_from"], e["phase_to"]) for e in switches] == [(5, 0, 1), (9, 1, 2)]
+        assert switches[0]["n_examples"] == len(want[1]) and switches[1]["n_examples"] == len(want[2])
+        assert st.phase == 2
+        stem8 = C.stem_for(a.paths.ckpt, 8)
+        meta8 = C.load(stem8).meta
+        assert meta8.curriculum == {"mode": "schedule", "phase": 1, "boundaries": [4, 8], "trigger": None}
+        assert meta8.data_position.phase == 1
+
+        # Resume from the step-8 checkpoint in a fresh runner (fresh model, fresh stream, fresh
+        # source) and run the last 4 steps: the second switch is re-derived, and the weights match.
+        b = R.build_runner(spec, cfg, store=store, take_lease=False, supervise=False, run_id="cur-b")
+        b.trainer.resume(stem8)
+        b.handle.resume(8)
+        assert b.trainer.stream.phase == 1 and b.trainer.step == 8
+        b.fit(4)
+        assert b.trainer.state_summary() == a.trainer.state_summary()
+        for x, y in zip(b.trainer.model.parameters(), a.trainer.model.parameters()):
+            assert torch.equal(x, y)
+        assert [e["step"] for e in _payloads(store, "cur-b", "curriculum_phase")] == [9]
+    finally:
+        store.close()
+
+
+def test_a_heldout_curriculum_advances_on_the_eval_rows_through_the_runner_hook(runbox):
+    """Heldout mode end to end with a stubbed EVALUATOR (not a stubbed trigger): the real
+    `_maybe_eval` feeds the real `Trigger`, the decision is an event and is in the next
+    checkpoint, a resume restores it rather than re-deciding, and the cap stands in for every
+    boundary not yet decided."""
+    from scmd.train import ckpt as C
+    from scmd.train import metrics as M
+    from scmd.train.loop import PhasedIndexStream
+
+    cfg, R, n = runbox
+    spec = _cur_spec(n, _cur_table("heldout"), eval_on=True, model_tier="t_v5e_core")
+    assert spec.curriculum_spec.floor_steps() == (0, 3, 7)
+    assert spec.curriculum_spec.cap_steps() == (0, 6, 11)
+    store = M.MetricStore.for_host(cfg)
+    try:
+        a = R.build_runner(spec, cfg, store=store, take_lease=False, supervise=False, run_id="held-a")
+        st = a.trainer.stream
+        assert isinstance(st, PhasedIndexStream) and st.mode == "heldout"
+        assert st.boundaries == (6, 11), "nothing decided: every boundary stands at its cap"
+        assert a.evaluator is not None, "[eval] built the real evaluator; the stub replaces it"
+        a.evaluator = _StubEval()
+        a.fit(12)
+        adv = _payloads(store, "held-a", "curriculum_advance")
+        assert [(e["step"], e["boundary"], e["reason"]) for e in adv] == [(5, 5, "trigger"), (9, 9, "trigger")]
+        assert adv[0]["metric"] == "heldout_content_loss/init" and adv[0]["boundaries"] == [5, 11]
+        assert adv[1]["metric"] == "heldout_content_loss/mathlib" and adv[1]["boundaries"] == [5, 9]
+        assert [(e["step"], e["phase_to"]) for e in _payloads(store, "held-a", "curriculum_phase")] == [(6, 1), (10, 2)]
+        assert not _payloads(store, "held-a", "curriculum_metric_missing")
+        assert st.boundaries == (5, 9) and st.phase == 2
+        # Each checkpoint carries the plan as it stood: caps at 4, the first decision at 8, both at 12.
+        plans = [C.load(C.stem_for(a.paths.ckpt, s)).meta.curriculum for s in (4, 8, 12)]
+        assert [p["boundaries"] for p in plans] == [[6, 11], [5, 11], [5, 9]]
+        assert [p["phase"] for p in plans] == [0, 1, 2]
+        assert plans[1]["trigger"]["decided"] == [{"phase": 1, "boundary": 5, "reason": "trigger",
+                                                   "metric": "heldout_content_loss/init",
+                                                   "value": 1.0, "best": 1.0}]
+
+        b = R.build_runner(spec, cfg, store=store, take_lease=False, supervise=False, run_id="held-b")
+        b.trainer.resume(C.stem_for(a.paths.ckpt, 8))
+        b.handle.resume(8)
+        assert b.trainer.stream.trigger.boundaries() == (5, 11), "restored, not re-decided"
+        b.evaluator = _StubEval()
+        b.fit(4)
+        assert b.trainer.stream.boundaries == (5, 9)
+        assert b.trainer.state_summary() == a.trainer.state_summary()
+        for x, y in zip(b.trainer.model.parameters(), a.trainer.model.parameters()):
+            assert torch.equal(x, y)
+    finally:
+        store.close()
+
+
+def test_a_dead_evaluator_leaves_the_cap_to_advance_the_phases(runbox):
+    """The brief's hazard: `_maybe_eval` drops a failing evaluator for the rest of the run. The
+    stream still enters each phase on its cap, the switch is on the record, and the one
+    `curriculum_metric_missing` event names what the trigger could not read."""
+    from scmd.train import metrics as M
+
+    class _Dying(_StubEval):
+        def score(self, model, *, step, ema=None):
+            raise RuntimeError("the evaluator died")
+
+    class _Blind(_StubEval):
+        def rows(self, scored):
+            return [("heldout_loss", 1.0, 16)]          # WP-C's slice rows are not there
+
+    cfg, R, n = runbox
+    spec = _cur_spec(n, _cur_table("heldout"), eval_on=True, model_tier="t_v5e_core")
+    store = M.MetricStore.for_host(cfg)
+    try:
+        for run_id, stub in (("dead", _Dying()), ("blind", _Blind())):
+            r = R.build_runner(spec, cfg, store=store, take_lease=False, supervise=False, run_id=run_id)
+            r.evaluator = stub
+            r.fit(12)
+            assert [(e["step"], e["phase_to"]) for e in _payloads(store, run_id, "curriculum_phase")] == [(7, 1), (12, 2)]
+            assert r.trainer.stream.boundaries == (6, 11)
+        # Dead: no observer, so no decision is ever written — the switches above are the record.
+        assert _payloads(store, "dead", "eval_failed") and not _payloads(store, "dead", "curriculum_metric_missing")
+        assert not _payloads(store, "dead", "curriculum_advance")
+        # Blind: the observer runs and finds no slice row; it says so once, and at each cap it
+        # writes the forced decision down as "cap" rather than leaving the meta implicit.
+        missing = _payloads(store, "blind", "curriculum_metric_missing")
+        assert len(missing) == 1 and missing[0]["metric"] == "heldout_content_loss/init"
+        assert [(e["step"], e["boundary"], e["reason"]) for e in _payloads(store, "blind", "curriculum_advance")] == \
+            [(6, 6, "cap"), (11, 11, "cap")]
+    finally:
+        store.close()
+
+
+def test_a_curriculum_over_a_view_with_an_unmapped_or_never_added_family_is_refused(runbox):
+    from scmd.train import metrics as M
+
+    cfg, R, n = runbox
+    store = M.MetricStore.for_host(cfg)
+    try:
+        unmapped = _cur_table()
+        unmapped["families"] = {"M0": "init", "M1": "mathlib"}           # M2 under no family
+        with pytest.raises(R.RunError, match="root 'M2' is mapped to no family"):
+            R.build_runner(_cur_spec(n, unmapped), cfg, store=store, take_lease=False, supervise=False)
+        never = _cur_table()
+        never["phases"] = never["phases"][:2]                            # flt never added
+        with pytest.raises(R.RunError, match=r"families \['flt'\] that no phase adds"):
+            R.build_runner(_cur_spec(n, never), cfg, store=store, take_lease=False, supervise=False)
+    finally:
+        store.close()
+
+
+def test_without_a_curriculum_table_build_runner_builds_the_plain_stream(runbox):
+    """The inert half: no `[curriculum]` -> `IndexStream`, the same class, universe and digest as
+    before this table existed, and no curriculum key in the TrainConfig or the start event."""
+    from scmd.train import metrics as M
+    from scmd.train.loop import IndexStream, PhasedIndexStream
+
+    cfg, R, n = runbox
+    spec = _run_spec(n, k_bucket=False)             # unbucketed, so the digest is the bare one
+    assert not spec.curriculum_spec.enabled and spec.total_steps == spec.steps_per_epoch * spec.epochs
+    store = M.MetricStore.for_host(cfg)
+    try:
+        r = R.build_runner(spec, cfg, store=store, take_lease=False, supervise=False, run_id="plain")
+        st = r.trainer.stream
+        assert type(st) is IndexStream and not isinstance(st, PhasedIndexStream)
+        assert st.index_sha256 == IndexStream(n, run_seed=spec.seed, epoch=0,
+                                              universe=r.source.universe).index_sha256
+        assert "curriculum" not in r.trainer.cfg.resolved()
+        assert _payloads(store, "plain", "start")[0]["curriculum"] == {"enabled": False}
+        assert st.position().phase is None
+    finally:
+        store.close()

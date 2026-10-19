@@ -97,6 +97,8 @@ from scmd.common.paths import HostConfig, load_host_config, repo_root
 from scmd.train import daemon as daemon_mod
 from scmd.train import metrics as metrics_mod
 
+from scmd.train.curriculum import CURRICULUM_KEYS, CurriculumError, CurriculumSpec
+
 #: The arms §9 compares. Anything else is a typo, and a typo here reaches the `comparison` table.
 from scmd.train.evalspec import EVAL_KEYS, EvalSpec
 
@@ -218,7 +220,11 @@ OBJECTIVE_KNOBS: Final[tuple[str, ...]] = _OPTIONAL["objective"]
 #: The loosening is one-directional, as `_OPTIONAL`'s is: an unknown table is still refused, and an
 #: unknown KEY inside a declared optional table is still refused. Only absence is tolerated, and
 #: absence means the documented default — which for `[eval]` is `enabled = false`.
-_OPTIONAL_TABLES: Final[dict[str, tuple[str, ...]]] = {"eval": EVAL_KEYS}
+#:
+#: `[curriculum]` (V6, `scmd.train.curriculum`) is the second: absent, the run's stream is
+#: `IndexStream` bit for bit; declared, it is `PhasedIndexStream` over the table's phases.
+_OPTIONAL_TABLES: Final[dict[str, tuple[str, ...]]] = {"eval": EVAL_KEYS,
+                                                       "curriculum": CURRICULUM_KEYS}
 
 _TOP_LEVEL: Final[tuple[str, ...]] = ("schema_version", "seed")
 
@@ -270,6 +276,9 @@ MATCHED_FIELDS: Final[tuple[str, ...]] = (
     # X-074: the AR arm's scoring rule. Equal at its default, so every existing pair still diffs {};
     # X-074 against the X-066 control reads it, BY RULING (2026-10-13, `configs/ar40m-v5e.toml`).
     "ar_scoring",
+    # V6 `[curriculum]`: WHICH rows each step draws from. It changes the data, so two arms that
+    # differ in it did not see the same corpus. Equal (disabled) for every existing pair.
+    "curriculum_spec",
 )
 
 
@@ -599,6 +608,10 @@ class RunSpec:
     #: so `train.resume_bitwise` ([S11]) is identical with it on or off. What DOES have to match
     #: between two curves is the design, and `design_sha` is what says so, in the row itself.
     eval_spec: EvalSpec = field(default_factory=EvalSpec)
+    #: `_OPTIONAL_TABLES`. V6's data phases (`scmd.train.curriculum`). Absent `[curriculum]` ->
+    #: `CurriculumSpec()` -> `enabled = False`, which is every config in the tree today. IN
+    #: `MATCHED_FIELDS`, unlike `eval_spec`: it decides which rows a step draws from.
+    curriculum_spec: CurriculumSpec = field(default_factory=CurriculumSpec)
 
     resolved: Mapping[str, Any] = field(default_factory=dict, repr=False)
 
@@ -645,6 +658,7 @@ class RunSpec:
             tree_policy=str(cfg["objective"].get("tree_policy", _OPTIONAL_DEFAULTS["tree_policy"])),
             ar_scoring=str(cfg["objective"].get("ar_scoring", _OPTIONAL_DEFAULTS["ar_scoring"])),
             eval_spec=EvalSpec.from_mapping(cfg.get("eval")),
+            curriculum_spec=_curriculum_spec(cfg.get("curriculum")),
             p_tac=float(cfg["objective"]["p_tac"]),
             ptr_aux_weight=float(cfg["objective"]["ptr_aux_weight"]),
             pad_weight=float(cfg["objective"].get("pad_weight", _OPTIONAL_DEFAULTS["pad_weight"])),
@@ -724,6 +738,7 @@ class RunSpec:
                 "'adopt the two together, not separately … there is no measurement of flex without "
                 "compile'. The unfused path is still correct and the unit tests exercise it "
                 "directly; it is a training configuration this file will not start.")
+        self.check_curriculum()
         self.check_keep_epochs()
         if self.warmup_steps >= self.total_steps:
             raise RunError(
@@ -731,6 +746,37 @@ class RunSpec:
                 f"({self.total_steps} steps), so the cosine never runs and the floor is never "
                 "reached")
         self.check_gate(self.gate)
+
+    def check_curriculum(self) -> None:
+        """V6 `[curriculum]`'s run-level refusals — the table's own are `CurriculumSpec`'s."""
+        cs = self.curriculum_spec
+        if not cs.enabled:
+            return
+        if self.source != "shards":
+            raise RunError(
+                f"[curriculum] needs data.source = 'shards' (a v5e/v6 view, whose rows carry a "
+                f"module and therefore a family); data.source = {self.source!r} has no family to "
+                "phase by")
+        if self.ckpt_every_steps <= 0:
+            raise RunError(
+                "[curriculum] is on and ckpt.every_steps = 0. Zero means 'once per epoch', and under "
+                "a curriculum an epoch is a pass over the CURRENT phase's rows — a cadence that "
+                "changes at every boundary. Set an explicit ckpt.every_steps.")
+        if self.ckpt_keep_epochs:
+            raise RunError(
+                f"[curriculum] is on and ckpt.keep_epochs = {list(self.ckpt_keep_epochs)}. "
+                "`keep_epochs` names 'epoch e' as step e × steps_per_epoch over a FIXED population, "
+                "which no step of a phased run is. Pin by step (ckpt.retain / pin_first) instead.")
+        if self.schedule_total_steps and self.schedule_total_steps != cs.total_steps:
+            raise RunError(
+                f"optim.schedule_total_steps = {self.schedule_total_steps} and "
+                f"[curriculum].total_steps = {cs.total_steps} disagree; the LR anneals over the "
+                "run, and the run's length is the curriculum's")
+        if cs.advance == "heldout" and not self.eval_spec.enabled:
+            raise RunError(
+                "[curriculum].advance = 'heldout' reads the in-loop held-out eval and [eval] is "
+                "not enabled: every boundary would silently fall on its cap_frac, which is the "
+                "schedule mode wearing the wrong name. Enable [eval] or set advance = 'schedule'.")
 
     def check_keep_epochs(self) -> None:
         """`ckpt.keep_epochs`: each named epoch in `[1, epochs]`, and its end a checkpoint step —
@@ -910,6 +956,10 @@ class RunSpec:
 
     @property
     def total_steps(self) -> int:
+        """`epochs × steps_per_epoch` — or `[curriculum].total_steps` when the curriculum is on,
+        since a phased run has no fixed population for an epoch to be a pass over."""
+        if self.curriculum_spec.enabled:
+            return self.curriculum_spec.total_steps
         return self.steps_per_epoch * self.epochs
 
     @property
@@ -951,7 +1001,8 @@ class RunSpec:
     def config_hash(self) -> str:
         return config_mod.hash_of(self.resolved)
 
-    def train_config(self, *, tokens_per_example: int, corpus_id: str = "") -> Any:
+    def train_config(self, *, tokens_per_example: int, corpus_id: str = "",
+                     curriculum: Mapping[str, Any] | None = None) -> Any:
         """The loop's frozen config. `corpus_id` is passed IN rather than read off the spec.
 
         It is not a config field — it is the identity of the bytes the config points at — but it must
@@ -960,8 +1011,17 @@ class RunSpec:
         loss curve describes a trajectory that never happened; with it, it is a hard error with a
         diff. (`IndexStream.load_position` catches a changed `n_examples` through the epoch digest;
         this catches a corpus rebuilt to the SAME size.)
+
+        `curriculum` is the same kind of thing for V6's phases: `build_runner` passes the per-phase
+        row counts and their digest, which join the resolved table in `TrainConfig.curriculum` —
+        so a resume against a view whose family composition moved is a drift, not a silent change.
         """
         from scmd.train.loop import TrainConfig
+        cur_kw: dict[str, Any] = {}
+        if self.curriculum_spec.enabled:
+            rec = {**self.curriculum_spec.resolved(), **dict(curriculum or {})}
+            cur_kw = {"curriculum": tuple(sorted(rec.items(), key=lambda kv: kv[0])),
+                      "total_steps_override": self.curriculum_spec.total_steps}
         return TrainConfig(
             n_examples=self.n_examples, micro_batch=self.micro_batch,
             accum_steps=self.accum_steps, epochs=self.epochs, seed=self.seed,
@@ -971,7 +1031,7 @@ class RunSpec:
             schedule_total_steps=self.schedule_total_steps,
             tokens_per_example=tokens_per_example, corpus_id=corpus_id, arm=self.arm,
             tier=self.tier, objective=tuple(sorted(self.objective_knobs().items())),
-            **{k: getattr(self, k) for k in OPTIM_ARM_KNOBS})
+            **{k: getattr(self, k) for k in OPTIM_ARM_KNOBS}, **cur_kw)
 
     def as_dict(self) -> dict[str, Any]:
         d = {k: v for k, v in dataclasses.asdict(self).items() if k != "resolved"}
@@ -979,6 +1039,15 @@ class RunSpec:
                  total_steps=self.total_steps, ckpt_interval=self.ckpt_interval,
                  ckpt_keep_steps=list(self.ckpt_keep_steps), config_hash=self.config_hash())
         return d
+
+
+def _curriculum_spec(raw: Mapping[str, Any] | None) -> CurriculumSpec:
+    """`[curriculum]` -> `CurriculumSpec`, every refusal re-raised as this module's `RunError` so a
+    config error reads as one whatever table it came from."""
+    try:
+        return CurriculumSpec.from_mapping(raw)
+    except CurriculumError as exc:
+        raise RunError(str(exc)) from exc
 
 
 def matched_pair_diff(a: RunSpec, b: RunSpec) -> dict[str, tuple[Any, Any]]:
@@ -2123,6 +2192,8 @@ class Runner:
     #: holding rather than at the first cadence hit hours in.
     evaluator: Any = None
     n_evals: int = 0
+    #: V6 `[curriculum]`, heldout mode: the `curriculum_metric_missing` event is written once.
+    curriculum_missing_warned: bool = False
 
     @property
     def run_id(self) -> str:
@@ -2213,7 +2284,18 @@ class Runner:
         """`n_steps` optimizer steps, logged and checkpointed. Returns the step reached."""
         target = self.trainer.step + int(n_steps)
         while self.trainer.step < target:
+            phase_before = getattr(self.trainer.stream, "phase", None)
             out = self.trainer.run_step()
+            if phase_before is not None and self.trainer.stream.phase != phase_before:
+                # V6 `[curriculum]`: the stream entered a new phase at this step — in BOTH modes,
+                # and whether the boundary was the schedule's, the trigger's or a cap the trigger
+                # never saw (a dead evaluator). The record of the switch itself, beside the record
+                # of the decision (`curriculum_advance`).
+                self.handle.event("curriculum_phase", {
+                    "step": self.trainer.step, "phase_from": phase_before,
+                    "phase_to": self.trainer.stream.phase, "epoch": self.trainer.stream.epoch,
+                    "n_examples": self.trainer.stream.n_examples,
+                    "boundaries": list(self.trainer.stream.boundaries)})
             if self.supervisor is not None:
                 # The store has ONE connection and one writer, so the intruder poll's findings are
                 # drained HERE rather than written from its own thread — and the heartbeat rides
@@ -2290,10 +2372,12 @@ class Runner:
         """
         if self.evaluator is None or not self.spec.eval_spec.due(self.trainer.step):
             return
+        rows_map: dict[str, float] | None = None
         try:
             scored = self.evaluator.score(self.trainer.model, step=self.trainer.step,
                                           ema=getattr(self.trainer, "ema", None))
-            for name, value, n in self.evaluator.rows(scored):
+            rows = list(self.evaluator.rows(scored))
+            for name, value, n in rows:
                 self.handle.log_eval(name, value, step=self.trainer.step, n=n,
                                      estimator=scored["estimator"],
                                      extra={"design_sha": scored["design_sha"],
@@ -2303,10 +2387,38 @@ class Runner:
                                                "wall_s": scored["wall_s"],
                                                "design_sha": scored["design_sha"],
                                                "union": scored["populations"]["union"].get("loss")})
+            rows_map = {str(name): float(value) for name, value, _n in rows if value is not None}
         except Exception as exc:  # noqa: BLE001 - a diagnostic may not take the run down
             self.handle.event("eval_failed", {"step": self.trainer.step,
                                               "error": f"{type(exc).__name__}: {exc}"[:500]})
             self.evaluator = None
+        # OUTSIDE the try: the curriculum is not a diagnostic. A trigger that raised would be a
+        # defect in the run's data plan, and must stop the run rather than drop the evaluator.
+        if rows_map is not None:
+            self._curriculum_observe(rows_map)
+
+    def _curriculum_observe(self, rows: Mapping[str, float]) -> None:
+        """V6 `[curriculum]`, heldout mode: feed the eval's rows to the trigger and record what it
+        decided. The decision lands in the NEXT checkpoint (`Runner.fit` evals before it
+        checkpoints); a decision after the last checkpoint is re-made on resume from the same
+        rows, which the store rollback deletes and the eval re-produces."""
+        stream = self.trainer.stream
+        trig = getattr(stream, "trigger", None)
+        if trig is None:
+            return
+        step = self.trainer.step
+        adv = trig.observe(step, rows)
+        if trig.last_missing and not self.curriculum_missing_warned:
+            # The metric WP-C produces is not in this eval's rows: the trigger cannot fire and
+            # every boundary will fall on its cap. Said once, as an event, not silently.
+            self.curriculum_missing_warned = True
+            self.handle.event("curriculum_metric_missing", {
+                "step": step, "metric": trig.last_missing, "have": sorted(rows)[:64]})
+        if adv is not None:
+            self.handle.event("curriculum_advance", {
+                "step": step, "phase_from": adv.phase, "phase_to": adv.phase + 1,
+                "boundary": adv.boundary, "reason": adv.reason, "metric": adv.metric,
+                "value": adv.value, "best": adv.best, "boundaries": list(stream.boundaries)})
 
     def _ptr_guard(self, out: Any) -> None:
         """Refuse a real-shard run whose first `PTR_GUARD_STEPS` steps saw no gold pointer label."""
@@ -2500,9 +2612,18 @@ def build_runner(spec: RunSpec, cfg: HostConfig, *, store: metrics_mod.MetricSto
         loss_fn = _objective_for(spec, source)
         # A tree step's decoder positions are the node canvas, capped at `tree_ln` (D8).
         dec_len = model_cfg.tree_ln if model_cfg.tree else model_cfg.ly
+        # V6 `[curriculum]`: the phase universes, from the view's per-row module and the source's
+        # train universe. Priced into the TrainConfig (row counts + digest) BEFORE the trainer
+        # exists, so a resume against a differently-composed view is a `ConfigDrift`.
+        phases = _phase_universes(spec, source) if spec.curriculum_spec.enabled else None
+        phase_info = None
+        if phases is not None:
+            from scmd.train.curriculum import phase_rows_sha
+            phase_info = {"phase_rows": [len(p) for p in phases],
+                          "phase_rows_sha": phase_rows_sha(phases)}
         tcfg = spec.train_config(tokens_per_example=model_cfg.mem_len + dec_len,
-                                 corpus_id=prov.corpus_id)
-        from scmd.train.loop import IndexStream, Trainer
+                                 corpus_id=prov.corpus_id, curriculum=phase_info)
+        from scmd.train.loop import IndexStream, PhasedIndexStream, Trainer
 
         # THE UNIVERSE IS THE SOURCE'S, NOT `range(n)`. `ShardSource` resolves `data.split` to the
         # shard rows that are TRAIN-side in every named split and reports them here; a synthetic
@@ -2515,8 +2636,21 @@ def build_runner(spec: RunSpec, cfg: HostConfig, *, store: metrics_mod.MetricSto
             raise RunError("data.k_bucket needs a shard source: a synthetic batch has no K draw")
         bucket = ({"bucket_of": source.final_k, "micro_batch": spec.micro_batch}
                   if spec.k_bucket else {})
-        stream = IndexStream(source.n_examples, run_seed=spec.seed, epoch=0,
-                             universe=getattr(source, "universe", None), **bucket)
+        if phases is not None:
+            # V6 `[curriculum]`: schedule mode's boundaries are the config's; heldout mode's are
+            # the trigger's, which `Runner._maybe_eval` feeds. Same seed, same bucketing, same
+            # epoch counter — the phase universe is the only thing that differs from the plain
+            # stream, and with one phase it would be the plain stream exactly.
+            cs = spec.curriculum_spec
+            if cs.advance == "schedule":
+                plan_kw: dict[str, Any] = {"boundaries": cs.schedule_boundaries()}
+            else:
+                from scmd.train.curriculum import Trigger
+                plan_kw = {"trigger": Trigger(cs)}
+            stream = PhasedIndexStream(phases, run_seed=spec.seed, epoch=0, **plan_kw, **bucket)
+        else:
+            stream = IndexStream(source.n_examples, run_seed=spec.seed, epoch=0,
+                                 universe=getattr(source, "universe", None), **bucket)
         # Ordering rule 1, wired: the source learns the new epoch AT the moment the permutation is
         # built, before `take()` can hand out an index from it.
         stream.on_epoch_start.append(source.set_epoch)
@@ -2537,6 +2671,14 @@ def build_runner(spec: RunSpec, cfg: HostConfig, *, store: metrics_mod.MetricSto
             "eval": (runner.evaluator.as_dict() if runner.evaluator is not None
                      else {"enabled": False}),
             "hard_negatives_dropped": getattr(source, "hard_drop", {}),
+            # V6 `[curriculum]`: the per-phase row counts and the boundaries as they stand at
+            # step 0 (schedule mode: final; heldout mode: every undecided one at its cap).
+            "curriculum": ({"enabled": True, "mode": stream.mode, "total_steps": spec.total_steps,
+                            "phases": [p.name for p in spec.curriculum_spec.phases],
+                            "phase_rows": phase_info["phase_rows"],
+                            "phase_rows_sha": phase_info["phase_rows_sha"],
+                            "boundaries": list(stream.boundaries)}
+                           if phases is not None else {"enabled": False}),
             # corpus v5e: the view, the arm, its core list and the id layout, on the record.
             "data": source.describe() if hasattr(source, "describe") else {},
             "flops_per_example": flops.as_dict(),
@@ -2566,6 +2708,27 @@ def _tree_model_config(spec: RunSpec, cfg: HostConfig) -> tuple[Any, dict[str, i
     except (tree_mod.TreeError, ValueError) as exc:
         raise RunError(f"data.tree_sidecar {spec.tree_sidecar!r}: {exc}") from exc
     return mcfg, {"n_cons": int(vocab.n_cons), "n_slots": int(vocab.n_slots)}
+
+
+def _phase_universes(spec: RunSpec, source: Any) -> tuple[tuple[int, ...], ...]:
+    """V6 `[curriculum]`: each phase's rows over the source's train universe, by the view's
+    per-row module (`Shard2.module` / `modules`). Every refusal is a `RunError`: an unmapped
+    module root, an empty phase, a family in the universe no phase ever adds, or a source that
+    carries no module at all (pre-v5e shards, the synthetic source)."""
+    from scmd.train.curriculum import phase_rows
+
+    shard = getattr(source, "shard", None)
+    modules = getattr(shard, "modules", None)
+    module_of_row = getattr(shard, "module", None)
+    if modules is None or module_of_row is None:
+        raise RunError(
+            f"[curriculum] needs a v5e/v6 view (rows carry a module); data.shard = {spec.shard!r} "
+            f"loaded as {type(source).__name__}, which has none")
+    try:
+        return phase_rows(spec.curriculum_spec, list(modules), module_of_row.tolist(),
+                          getattr(source, "universe", None))
+    except CurriculumError as exc:
+        raise RunError(f"[curriculum] over data.shard {spec.shard!r}: {exc}") from exc
 
 
 def _tree_source(cfg: HostConfig, spec: RunSpec, *, device: str, model_cfg: Any) -> Any:
