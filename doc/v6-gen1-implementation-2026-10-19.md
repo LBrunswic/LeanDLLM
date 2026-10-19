@@ -62,6 +62,19 @@ the integrator runs the full unit+cpu suite before each merge.
    Q2 (embedding/scoring) and Q7 (|D|) are ruled.
 4. `pad_norm = "content"` clipping: pre-register a `clip_norm` rescale by the measured median
    `D_base/D_content`, or run the graddiag measurement first (WP-B2 ships the measurement).
+5. **cst2k_v6 vocabulary — RULED 2026-10-19 (in chat): word floor 20.** The v6 base at the pre-declared
+   floor 10 had 3,038 rows against the pre-registered V = 2,560 (v5e: 1,908; growth in `label`, FLT's
+   structure-field/case names, 1,124 vs 367), so the fit would have refused (n_merges −478). Floor 20
+   gives 2,257 rows / 303 merges and refuses 7,952 of 628,778 train proofs (1.26%; floor 10: 0.90%) and
+   11,009 of 1.27 M renders; the base view is rebuilt (~4 h). Rejected: floor 15 (41 merges), a V rung
+   above 2,560 (touches `v_rule`, `VOCAB_SIZES`, `V5E_V_TOK`, every v6 V_out, the R9 band and [S43e]'s
+   pre-registration), a label-specific floor (a new rule). Record: `doc/v6-view-build-2026-10-19.md` §3.
+6. **Geometry for v6 (OPEN, measured on base symbols, stand-in view):** index overflow at H = 1,024 is
+   0.34% of loads (0.68% on `none`) against the 0.1% bar, so the D1 rule returns **H = 2,048**; 13.7%
+   of targets exceed Lt 1,024 and 7.9% of proofs Ly 512 in BASE symbols (fitted ids run ~0.5–0.6×, so
+   ~7% / ~4–5%); 38.7% of slots with companions exceed Lp 256. The pins are NOT moved by the build; the
+   fitted-id re-measurement on the encode view decides. 48,764 P2M rows (7.1%) are duplicates and are
+   refused as such.
 
 ## WP-C — the evaluation side (done 2026-10-19, branch `v6/wp-c-eval`, three `S50(M7)` commits)
 
