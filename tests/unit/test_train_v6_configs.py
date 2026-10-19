@@ -134,13 +134,15 @@ def test_keep_all_prunes_nothing(tmp_path):
         runner.checkpoint()
     finally:
         C.prune = real
-    assert seen["keep_last"] == 0
+    # WP-F's rule (merged after this test was written): keep-all is DECLARED to `prune`, and `retain = 0`
+    # travels with it — an empty window alone would be refused as an accident.
+    assert seen["keep_all"] is True and seen["keep_last"] == 0
     d = tmp_path / "ckpt"
     d.mkdir()
     for e in range(1, 6):
         for p in C._paths(C.stem_for(d, e * 8410)):
             p.write_bytes(b"x")
-        C.prune(d, keep_last=0, keep_steps=(), pin_first=0)
+        C.prune(d, keep_last=0, keep_steps=(), pin_first=0, keep_all=True)
     assert len(C.list_checkpoints(d)) == 5
 
 
