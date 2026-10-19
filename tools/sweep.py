@@ -441,7 +441,14 @@ def _p17_batches() -> dict[str, list[tuple[str, dict[str, str]]]]:
 def _p17_arms(realised: dict[str, Any]) -> dict[str, list[tuple[str, dict[str, str]]]]:
     """The four P17 seed batches from a `phase1_realised` block. Pure, so it is testable before the
     block exists."""
+    from scmd.model.objective import PAD_NORMS
+
     common = {"optim.peak_lr": str(realised["peak_lr"]), "optim.eps": str(realised["eps"])}
+    if str(realised["pad_norm"]) not in PAD_NORMS:
+        # The objective's own vocabulary (`base` / `weighted` / `content`); a realised block naming
+        # anything else would be refused at every arm's `RunSpec.check` after the batch launched.
+        raise ValueError(f"phase1_realised.pad_norm {realised['pad_norm']!r} is not one of "
+                         f"{PAD_NORMS}")
     pad = {"objective.pad_norm": str(realised["pad_norm"])}
     arms: list[tuple[str, dict[str, str]]] = [("ctl", {})]
     weights = [("wa", realised["w_a"])] + ([("wb", realised["w_b"])] if realised.get("w_b") else [])

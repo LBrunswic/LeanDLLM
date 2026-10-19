@@ -286,6 +286,78 @@ class LrSchedule:
         return d
 
 
+def schedule_from_resolved(resolved: Mapping[str, Any]) -> LrSchedule:
+    """The `LrSchedule` a checkpoint's `config_resolved` describes — a TRUNK's, for `--branch-from`.
+
+    Reads the keys `TrainConfig.resolved()` writes, with the same omission rule in reverse: a P17 key
+    absent from the dict is at its default (`_P17_TRAIN_DEFAULTS`), and the anneal length is
+    `derived.schedule_steps` when recorded, else `derived.total_steps`.
+    """
+    d = dict(resolved)
+    p17 = {k: d.get(k, v) for k, v in _P17_TRAIN_DEFAULTS.items()}
+    derived = d.get("derived", {})
+    total = int(derived.get("schedule_steps", derived.get("total_steps", 0)))
+    if total <= 0:
+        raise ValueError("config_resolved carries no derived.total_steps; not a TrainConfig record")
+    return LrSchedule(peak=float(d["peak_lr"]), floor=float(d["floor_lr"]),
+                      warmup_steps=int(d["warmup_steps"]), total_steps=total,
+                      shape=str(p17["schedule_shape"]), decay_frac=float(p17["decay_frac"]),
+                      decay_shape=str(p17["decay_shape"]), spread=str(p17["lr_spread"]),
+                      spread_ratio=float(p17["lr_spread_ratio"]),
+                      spread_block=int(p17["lr_spread_block"]))
+
+
+def require_lr_prefix(trunk: LrSchedule, branch: LrSchedule, step: int) -> None:
+    """`--branch-from`'s continuity rule: the branch must reproduce the trunk's LR up to the branch
+    step, and its decay may not have started before it.
+
+    `branch.lr(k) == trunk.lr(k)` for EVERY `k <= step` — exact equality, not `isclose`, because
+    both are the same closed form over the same `peak`/`warmup`, so a difference is a different
+    schedule and not rounding. O(step): ~0.3M evaluations at the pilot's scale, well under a second,
+    paid once per branch. And `branch.decay_start >= step`, which for a cooldown (`cooldown_recipe`)
+    is `== step`: the branch's first step is the decay's first step. A cosine trunk fails the prefix
+    test at `warmup_steps + 1` BY DESIGN — its LR has been falling since warmup ended, and no WSD
+    branch can reproduce that without being the same cosine.
+    """
+    s = int(step)
+    if s < 0:
+        raise ValueError(f"step must be non-negative, got {s}")
+    for k in range(s + 1):
+        a, b = trunk.lr(k), branch.lr(k)
+        if a != b:
+            raise ckpt_mod.NotBranchable(
+                f"cannot branch at step {s}: the branch schedule gives lr({k}) = {b!r} where the "
+                f"trunk gave {a!r}. A branch continues the trunk's trajectory, so its LR must equal "
+                f"the trunk's at every step up to the branch point (trunk shape {trunk.shape!r}, "
+                f"decay_start {trunk.decay_start}; branch shape {branch.shape!r}, decay_start "
+                f"{branch.decay_start}). A cosine trunk cannot be branched past its warmup.")
+    if branch.decay_start < s:
+        raise ckpt_mod.NotBranchable(
+            f"cannot branch at step {s}: the branch schedule's decay starts at "
+            f"{branch.decay_start} < {s}, i.e. before the branch point. Re-target the schedule "
+            f"(`cooldown_recipe(step, decay_steps)`: schedule_total_steps = step + D, decay_frac = "
+            "D / (step + D)) so the decay begins AT the branch.")
+
+
+def cooldown_recipe(step: int, decay_steps: int) -> dict[str, Any]:
+    """The `[optim]` overrides that make a WSD cooldown of `D` steps start exactly at `step`.
+
+    `T' = s + D`, `decay_frac = D / T'`, `schedule_shape = "wsd"`; asserted rather than trusted,
+    because `decay_start` is `round(T' · (1 − f'))` and the rounding is where an off-by-one would
+    hide. The returned mapping is what a `configs/<trunk>-cd<D>.toml` declares under `[optim]`.
+    """
+    s, d = int(step), int(decay_steps)
+    if s < 0 or d <= 0:
+        raise ValueError(f"need step >= 0 and decay_steps > 0, got {s}, {d}")
+    total = s + d
+    frac = d / total
+    start = int(round(total * (1.0 - frac)))
+    if start != s:
+        raise ValueError(f"cooldown_recipe({s}, {d}): round({total} * (1 - {frac!r})) = {start} "
+                         f"!= {s}; the rounding does not land on the branch step")
+    return {"schedule_shape": "wsd", "decay_frac": frac, "schedule_total_steps": total}
+
+
 # ══ optimizer ════════════════════════════════════════════════════════════════════════════════════
 def param_groups(model: nn.Module, *, weight_decay: float) -> list[dict[str, Any]]:
     """§8.1's `wd = 0.1`, applied to matrices only — the deviation the plan asks to be recorded.
@@ -888,17 +960,23 @@ class MicroLoss:
         if not isinstance(self.loss_sum, Tensor) or self.loss_sum.dim() != 0:
             raise ValueError(f"loss_sum must be a 0-dim tensor, got {type(self.loss_sum).__name__} "
                              f"{getattr(self.loss_sum, 'shape', None)}")
-        if self.denom <= 0:
+        if self.denom < 0 or (self.denom == 0 and (
+                int(self.n_masked) == 0 or not math.isfinite(float(self.loss_sum.detach())))):
             raise ValueError(
                 f"denom must be positive, got {self.denom}. A micro-batch with no masked position "
                 "contributes nothing and must not be yielded at all — dividing by it would put a "
                 "NaN into the accumulated gradient.")
+        # `denom == 0` WITH scored positions is admitted: under `pad_norm = "content"` a
+        # micro-batch whose masked positions are all `<pad>` tail has a finite `loss_sum` (the
+        # tail is still scored in the numerator) and nothing in the denominator. It is backward-ed
+        # and added like any other; the STEP's `Σ denom` is what is divided by, and the step-level
+        # `acc.denom <= 0` guard in `Trainer.run_step` still refuses a step made only of them.
         if len(self.bucket_sums) != N_T_BUCKETS or len(self.bucket_denoms) != N_T_BUCKETS:
             raise ValueError(f"bucket vectors must have {N_T_BUCKETS} entries")
 
     @property
     def mean(self) -> float:
-        return float(self.loss_sum.detach()) / self.denom
+        return float(self.loss_sum.detach()) / self.denom if self.denom > 0 else float("nan")
 
     @staticmethod
     def from_positions(losses: Tensor, *, weights: Tensor | None = None,
@@ -1130,6 +1208,9 @@ class Trainer:
         self.n_skipped = 0
         #: set by `resume` (`RngSnapshot.restore_objective`); `None` until a resume happens
         self.objective_rng_restored: bool | None = None
+        #: set by `branch`; `None` for a run that started at step 0 or resumed its own checkpoint.
+        #: Written into every checkpoint this trainer saves (`CheckpointMeta.lineage`).
+        self.lineage: dict[str, Any] | None = None
         self._t0 = time.time()
         self._params = [p for p in model.parameters() if p.requires_grad]
 
@@ -1368,7 +1449,7 @@ class Trainer:
             # V6 `[curriculum]`: the phase plan as it stands — absent (not null) for a plain stream,
             # so a checkpoint without a curriculum is byte-identical to one written before it.
             curriculum=plan() if plan is not None else None,
-            **provenance)
+            lineage=self.lineage, **provenance)
 
     def _objective_generator(self) -> torch.Generator | None:
         gen = getattr(self.loss_fn, "generator", None)
@@ -1400,6 +1481,45 @@ class Trainer:
         self.stream.load_position(meta.data_position)
         self.step = int(meta.step)
         self.nonfinite_streak = 0
+        # A resume of a BRANCHED run's own checkpoint keeps carrying the lineage it was written with.
+        self.lineage = dict(meta.lineage) if meta.lineage else None
+        return meta
+
+    def branch(self, stem: str | Path, *, allowed: Iterable[str] = ckpt_mod.BRANCH_ALLOWED,
+               map_location: Any = None) -> ckpt_mod.CheckpointMeta:
+        """Start THIS config from a trunk's checkpoint — `resume` with the schedule's tail unpinned.
+
+        V6 generation 1, the A7 long-training arm: a WSD trunk holds its peak LR, and a cooldown
+        branch at step `s` continues it under `cooldown_recipe(s, D)` with a NEW run id. Three
+        checks before anything is mutated, in this order: `require_branchable` (every key outside
+        `allowed` equal — see `ckpt.BRANCH_ALLOWED` for why those and no others), then
+        `require_lr_prefix` (the branch's `lr(k)` equals the trunk's for every k <= s and its decay
+        starts at or after s), then the usual restore of tensors, optimizer, EMA, RNG, the
+        objective's private generator and the data position — the same restore `resume` does,
+        because a branch IS the trunk's trajectory up to s. What differs is recorded, not inferred:
+        `self.lineage` names the parent run, step, stem, `.pt` sha, config hash, the admitted diff
+        and the parent's own lineage, and every checkpoint saved from here on carries it.
+
+        A branch at s run to s + D is bitwise a straight run of the branch config from 0 to s + D
+        (`tests/unit/test_train_loop.py`), which is the property that makes the trunk reusable:
+        one trunk, many cooldowns, each attributable.
+        """
+        loaded = ckpt_mod.load(stem, map_location=map_location or self.device)
+        old = loaded.meta.config_resolved
+        diff = ckpt_mod.require_branchable(old, self.cfg.resolved(), allowed=allowed)
+        require_lr_prefix(schedule_from_resolved(old), self.schedule, loaded.meta.step)
+        meta = ckpt_mod.restore(loaded, model=self.model, optimizer=self.opt, ema=self.ema,
+                                rng=True)
+        self.objective_rng_restored = meta.rng.restore_objective(self._objective_generator())
+        self.stream.load_position(meta.data_position)
+        self.step = int(meta.step)
+        self.nonfinite_streak = 0
+        self.lineage = {
+            "parent_run_id": meta.run_id, "parent_step": int(meta.step),
+            "parent_stem": str(Path(stem)), "parent_pt_sha256": meta.pt_sha256,
+            "parent_config_hash": meta.config_hash, "diff": list(diff),
+            "parent_lineage": dict(meta.lineage) if meta.lineage else None,
+        }
         return meta
 
     # ── reading the trainer ──────────────────────────────────────────────────────────────────────
@@ -1447,9 +1567,12 @@ __all__ = [
     "bucketed_order",
     "build_optimizer",
     "clip_grads_",
+    "cooldown_recipe",
     "grad_global_norm",
     "index_digest",
     "param_groups",
+    "require_lr_prefix",
+    "schedule_from_resolved",
     "steps_per_epoch",
     "t_bucket",
     "total_steps",

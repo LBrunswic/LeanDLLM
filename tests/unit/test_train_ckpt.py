@@ -306,6 +306,67 @@ def test_an_older_meta_without_the_fields_still_loads_and_a_null_reads_as_absent
     assert DataPosition.from_dict({**d["data_position"], "phase": 2}).phase == 2
 
 
+# ══ branching (V6 generation 1, `--branch-from`) ═════════════════════════════════════════════════
+def _train_resolved(**kw):
+    from scmd.train.loop import TrainConfig
+
+    base = {"n_examples": 100_000, "warmup_steps": 100}
+    base.update(kw)
+    return TrainConfig(**base).resolved()
+
+
+def test_require_branchable_admits_the_schedule_tail_and_refuses_everything_else():
+    """A cooldown branch moves `schedule_total_steps` (and the derived `schedule_steps`), the WSD
+    shape keys, `cooldown_beta2`, `floor_lr` and the nominal length — and NOTHING that produced the
+    trunk's trajectory up to the branch step. `peak_lr`, `seed` and `micro_batch` each refuse, by
+    name, with the diff."""
+    trunk = _train_resolved(schedule_shape="wsd", decay_frac=0.2)
+    branch = _train_resolved(schedule_shape="wsd", decay_frac=0.25, decay_shape="sqrt",
+                             schedule_total_steps=1_200, cooldown_beta2=0.99, floor_lr=1e-6,
+                             epochs=101)
+    admitted = C.require_branchable(trunk, branch)
+    moved = {ln.strip().split(":")[0] for ln in admitted}
+    assert moved == {"schedule_total_steps", "derived.schedule_steps", "decay_frac", "decay_shape",
+                     "cooldown_beta2", "floor_lr", "epochs", "derived.total_steps"}
+    assert moved <= set(C.BRANCH_ALLOWED)
+    assert C.require_branchable(trunk, dict(trunk)) == [], "an identical config is trivially branchable"
+    for key, value in (("peak_lr", 6e-4), ("seed", 1), ("micro_batch", 16)):
+        with pytest.raises(C.NotBranchable) as exc:
+            C.require_branchable(trunk, _train_resolved(schedule_shape="wsd", decay_frac=0.2,
+                                                        schedule_total_steps=1_200, **{key: value}))
+        msg = str(exc.value)
+        assert f"  {key}: " in msg, "the refusal must name the key that moved"
+        assert "schedule_total_steps" in msg, "the admitted part of the diff is still disclosed"
+    # `allowed` is a parameter, not a constant: a narrower whitelist refuses what the default admits.
+    with pytest.raises(C.NotBranchable, match="cooldown_beta2"):
+        C.require_branchable(trunk, branch, allowed=set(C.BRANCH_ALLOWED) - {"cooldown_beta2"})
+
+
+def test_lineage_round_trips_through_the_meta_and_an_old_meta_loads_without_it(tmp_path):
+    lineage = {"parent_run_id": "trunk", "parent_step": 20, "parent_stem": "/x/step_00000020",
+               "parent_pt_sha256": "ab" * 32, "parent_config_hash": "cd" * 8,
+               "diff": ["  schedule_total_steps: '<absent>' -> 30"], "parent_lineage": None}
+    stem = _save(tmp_path, step=30, lineage=lineage)
+    assert load(stem).meta.lineage == lineage
+    assert C.read_meta(stem).lineage == lineage
+    assert C.read_meta(stem) == load(stem).meta, "read_meta is load's meta half, tensors untouched"
+    assert C.CKPT_SCHEMA == 1, "the field is additive; an old reader still accepts the file"
+    # A checkpoint written before the field existed has no `lineage` key at all.
+    raw = json.loads(C._paths(stem)[1].read_text(encoding="utf-8"))
+    raw.pop("lineage")
+    assert C.CheckpointMeta.from_dict(raw).lineage is None
+    plain = _save(tmp_path, step=40)
+    assert load(plain).meta.lineage is None
+    assert "lineage" in json.loads(C._paths(plain)[1].read_text(encoding="utf-8"))
+
+
+def test_read_meta_refuses_what_validate_refuses(tmp_path):
+    stem = _save(tmp_path)
+    C._paths(stem)[2].unlink()
+    with pytest.raises(IncompleteCheckpoint):
+        C.read_meta(stem)
+
+
 # ══ retention ════════════════════════════════════════════════════════════════════════════════════
 def test_prune_keeps_the_last_n_and_any_pinned_step(tmp_path):
     """§9 wants the epoch-100 checkpoint AND `muennighoff2023scaling`'s best-epoch one for the AR

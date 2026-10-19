@@ -99,3 +99,21 @@ def test_meaningless_knob_values_are_refused_at_parse_time(sets, match):
 def test_the_ar_arm_refuses_a_diffusion_objective_knob():
     with pytest.raises(RunError, match="AR arm"):
         micro("run.arm=ar", "objective.pad_weight=0.1")
+    with pytest.raises(RunError, match="AR arm"):
+        micro("run.arm=ar", "objective.pad_norm=content")
+
+
+def test_the_content_norm_reaches_the_objective_and_is_recorded_for_resume():
+    """V6 generation 1 (A2): admitted at parse time, carried by the objective the loop builds,
+    a config drift against a `base` checkpoint, and a matched-pair difference."""
+    from scmd.train.ckpt import config_diff
+    from scmd.train.run import _objective_for
+
+    spec = micro("objective.pad_norm=content", "objective.pad_weight=0.1")
+    obj = _objective_for(spec)
+    assert (obj.pad_norm, obj.pad_weight, obj.reweighted) == ("content", 0.1, True)
+    r = spec.train_config(tokens_per_example=1, corpus_id="c").resolved()
+    assert r["objective"] == {"pad_norm": "content", "pad_weight": 0.1}
+    assert config_diff(micro("objective.pad_weight=0.1").train_config(
+        tokens_per_example=1, corpus_id="c").resolved(), r)
+    assert set(matched_pair_diff(micro(), spec)) == {"pad_norm", "pad_weight"}

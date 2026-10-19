@@ -101,7 +101,23 @@ T_WEIGHTS: Final[tuple[str, ...]] = ("inv_t", "flat", "cart")
 #: whether `clip_norm` fires, stays where the control has it. `weighted` divides by the reweighted
 #: sum (the literature's form), which at `pad_weight = 0.1` shrinks the denominator ~5x and would
 #: re-enable clipping: a silent learning-rate change wearing a loss-weight's name.
-PAD_NORMS: Final[tuple[str, ...]] = ("base", "weighted")
+#:
+#: `content` (V6 generation 1, the A2 arm; M5 brief §3 variant A) divides by `Σ base_w` over the
+#: CONTENT and POINTER positions only: `L = Σ_all cw·(1/t)·CE / Σ_{content+pointer} (1/t)`. The
+#: numerator is unchanged from `base` (the tail is still scored, at `pad_weight`; `<eos>` at 1), so
+#: the gradient on a content position no longer depends on how much `<pad>` the canvas carried,
+#: and the split-batch identity still holds (one denominator per step, additive). `<eos>` IS
+#: EXCLUDED FROM THE DENOMINATOR deliberately: an arm with the terminator and one without must
+#: share the key, and the terminator is one position per row whose presence would otherwise move
+#: the statistic between the two arms by exactly the thing being compared. Two consequences that
+#: are measured, not assumed: (i) a micro-batch whose masked positions are ALL tail has `denom = 0`
+#: with a finite `loss_sum` and is admitted (`LossTerms.check`, `MicroLoss.check`), backward-ed
+#: and added — the step's `Σ denom` is what is divided by; (ii) content is ~11-12% of the base
+#: denominator, so the logged loss and the PRE-CLIP GRADIENT NORM grow ~7x and `clip_norm = 1.0`
+#: would fire on most steps. `tools/measure/pad_norm_content.py` reports the median
+#: `D_base / D_content` and both pre-clip norms on a checkpoint; the deck pre-registers a
+#: `clip_norm` rescale from that number, and A2 does not launch before it is measured.
+PAD_NORMS: Final[tuple[str, ...]] = ("base", "weighted", "content")
 #: Which positions `ArObjective` scores (`objective.ar_scoring`, the AR arm's own knob).
 #:   * `all`     — every one of the `Ly` positions at weight 1, the `<pad>` tail included: every AR
 #:                 run before 2026-10-13, and the default, bit for bit;
@@ -163,12 +179,17 @@ class LossTerms:
         if not isinstance(self.loss_sum, Tensor) or self.loss_sum.dim() != 0:
             raise ObjectiveError(f"loss_sum must be a 0-dim tensor, got "
                                  f"{getattr(self.loss_sum, 'shape', type(self.loss_sum))}")
-        if self.denom <= 0:
+        if self.denom < 0 or (self.denom == 0 and (
+                int(self.n_masked) == 0 or not math.isfinite(float(self.loss_sum.detach())))):
             raise ObjectiveError(
                 f"denom must be positive, got {self.denom}. A micro-batch with no masked position "
                 "contributes nothing and must not be yielded — dividing by it would put a NaN into "
                 "the accumulated gradient. `corrupt` deliberately does NOT force a mask, because "
                 "forcing one biases the NELBO estimator; the caller drops the micro-batch instead.")
+        # `denom == 0` with masked positions and a finite sum is the TAIL-ONLY micro-batch under
+        # `pad_norm = "content"` (`PAD_NORMS`): scored in the numerator, nothing in the
+        # denominator. Admitted here and in `scmd.train.loop.MicroLoss.check`; the loop still
+        # refuses a STEP whose micro-batches are all of that kind.
         if len(self.bucket_sums) != N_T_BUCKETS or len(self.bucket_denoms) != N_T_BUCKETS:
             raise ObjectiveError(f"bucket vectors must have {N_T_BUCKETS} entries")
 
@@ -604,7 +625,15 @@ class MdlmObjective:
                                          ptr_counts=s.ptr_counts, n_examples=s.n_examples)
         cw = self.class_weights(s.classes, s.losses.dtype)
         loss_w = s.base_weights * cw
-        denom_w = s.base_weights if self.pad_norm == "base" else loss_w
+        if self.pad_norm == "content":
+            # The base weight on content and pointer positions, 0 on `<eos>` and the tail — see
+            # `PAD_NORMS` for why `<eos>` is out. The numerator is `base`'s.
+            keep = (s.classes == CLASS_CONTENT) | (s.classes == CLASS_POINTER)
+            denom_w = torch.where(keep, s.base_weights, torch.zeros_like(s.base_weights))
+        elif self.pad_norm == "base":
+            denom_w = s.base_weights
+        else:
+            denom_w = loss_w
         return _terms_from_positions(s.losses, loss_w, s.t_pos, ptr_counts=s.ptr_counts,
                                      n_examples=s.n_examples, denom_weights=denom_w)
 
