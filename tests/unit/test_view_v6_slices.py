@@ -223,3 +223,68 @@ def test_the_v5e_assignment_still_restricts_and_audits_as_before():
     assert set(got["stats"]["test_rows"]) == set(S.SPLITS) and "slices" not in got
     assert set(S.audit(rows, doc)) == {"v5e.alpha_dups_within_train", "v5e.cross_split_alpha_twins",
                                       "v5e.novel_premises_auc_deviation", "novel_premises_auc"}
+
+
+def test_a_newcomer_is_admitted_train_side_unless_it_twins_a_held_out_row():
+    """`restrict(admit_missing=True)` (the base view emits rows the stand-in de-duplicated): a row
+    the reference lacks trains in every slice; one whose statement alpha class holds a held-out row
+    is held out in its OWN slice instead; one of no slice that twins a held-out row refuses the
+    split; both counts are stats and the twin guard stays 0."""
+    rows = _rows()
+    ref = S.assign_slices(rows, seed=SEED, sizes={"p2m": 20, "ns_euler": 10, "init": 15, "std": 7})
+    held_alpha = {r["alpha"] for r in rows if any(v == "test" for v in ref["assignment_by_id"][str(r["c"])].values())}
+    init_test = ref["slices"]["init"]["const_ids"][0]
+    new_plain = {"c": 5000, "module": "Mathlib.M0", "name": "New0", "alpha": "fresh", "uid": "u5000", "proof_key": "k5000"}
+    new_twin = {"c": 5001, "module": "Std.R", "name": "New1", "alpha": next(r["alpha"] for r in rows if r["c"] == init_test),
+                "uid": "u5001", "proof_key": "k5001"}
+    with pytest.raises(ValueError, match="no side"):
+        S.restrict(ref, rows + [new_plain], source="ref")
+    got = S.restrict(ref, rows + [new_plain, new_twin], source="ref", admit_missing=True, held_alpha=held_alpha)
+    side = got["assignment_by_id"]
+    assert all(v == "train" for v in side["5000"].values())
+    assert side["5001"]["std"] == "test" and all(v == "train" for k, v in side["5001"].items() if k != "std")
+    assert got["stats"]["admitted_missing"] == 1 and got["stats"]["missing_twin_refused"] == 1
+    assert 5001 in got["slices"]["std"]["const_ids"] and got["slices"]["std"]["n"] == ref["slices"]["std"]["n"] + 1
+    assert S.audit(rows + [new_plain, new_twin], got)["v5e.cross_split_alpha_twins"] == 0
+    # the twin check also reads this view's own rows held out in the reference (no held_alpha given)
+    got2 = S.restrict(ref, rows + [new_twin], source="ref", admit_missing=True)
+    assert got2["assignment_by_id"]["5001"]["std"] == "test"
+    # a no-slice newcomer twinning a held-out row cannot be held out anywhere: refused
+    new_def = dict(new_twin, c=5002, module="Definitions.Def_X", name="New2")
+    with pytest.raises(ValueError, match="no slice of its own"):
+        S.restrict(ref, rows + [new_def], source="ref", admit_missing=True, held_alpha=held_alpha)
+
+
+def test_database_candidates_are_every_filtered_ok_row_with_their_alpha_and_uid():
+    """`splits2.database_candidates` (the brief's database-level assignment, `cli2 splits --database`):
+    the rows the spec's filters pass with a served text status, no proof read, each with its statement
+    alpha and decl_uid — so a view's tokenizer refusals or dedup never leave a row without a side."""
+    from types import SimpleNamespace
+    import numpy as np
+    from scmd.data.view.spec2 import ViewSpec2
+    DB = "59a84fd0825ec6e1d9f0a3e07caedc052e0d3363a8b30fbaa789af5ab13d0272"
+    spec = ViewSpec2.from_dict({"view": {"name": "t", "database_id": DB},
+                                "filters": {"modules": ["Mathlib.**"], "exclude_private": True, "exclude_unjudged": True}})
+    rows_db = [{"const": 0, "name": "A.x", "flags": {"private": False}},
+               {"const": 1, "name": "B.y", "flags": {"private": True}},
+               {"const": 2, "name": "C.z", "flags": {"private": False}},
+               {"const": 3, "name": "D.w", "flags": {"private": False}},
+               {"const": 4, "name": "E.v", "flags": {"private": False}}]
+    texts = [{"row": 0, "c": 0, "module": "Mathlib.M", "status": "ok", "proof": "p"},
+             {"row": 1, "c": 1, "module": "Mathlib.M", "status": "ok", "proof": "p"},
+             {"row": 2, "c": 2, "module": "Mathlib.M", "status": "not_written", "proof": None},
+             {"row": 3, "c": 3, "module": "Theorems.T", "status": "ok", "proof": "p"},
+             {"row": 4, "c": 4, "module": "Mathlib.N", "status": "ok", "proof": "p"}]
+    lay = SimpleNamespace(
+        db=SimpleNamespace(rows=lambda: iter(rows_db), text_rows=lambda: iter(texts)),
+        consts=SimpleNamespace(type_root=np.asarray([10, 11, 12, 13, -1]),
+                               decl_uid=np.asarray([[i] * 16 for i in range(5)], dtype=np.uint8)),
+        unjudged_names=lambda: (frozenset({"E.v"}), 5),
+        dag=SimpleNamespace(alpha_of=lambda root: bytes([root]) * 16),
+        name=lambda c: rows_db[c]["name"], package_of=lambda c: "mathlib")
+    got = S.database_candidates(lay, spec)
+    assert [r["c"] for r in got] == [0], got            # 1 private, 2 not ok, 3 another family, 4 unjudged
+    assert got[0] == {"c": 0, "module": "Mathlib.M", "name": "A.x", "alpha": "0a" * 16,
+                      "uid": "00" * 16, "package": "mathlib"}
+    doc = S.assign_slices(got, seed=SEED, sizes={"p2m": 0, "ns_euler": 0, "init": 0, "std": 0})
+    assert doc["stats"]["n_rows"] == 1
