@@ -21,6 +21,9 @@ dropped (Article 7: rows read = emitted + every refusal, `Stats2.identity`):
   hole names) equal an earlier row's (`[filters] dedup = "alpha"`): what the model would see twice;
 - `gold_unencodable`: a constant the proof writes has no view the tokenizer encodes, so it could
   not be a slot;
+- `filter:family:<root>`, `filter:private`, `filter:uncertified`, `filter:unjudged` (v6, option C,
+  `[filters]`): the row is kept out before any of its text is read (`Scmdb5Layer.rows(filters=…)`
+  yields a stub), and counted here first of all, so the identity closes over every database row;
 - `target_over_lt`, `proof_over_ly`: only when `[geometry] refuse` is set (the `encode` stage); with
   `proof_eos`, a proof is refused when it and the `<eos>` appended to it exceed Ly. The
   `symbols` stage measures lengths in base symbols and refuses none for length.
@@ -75,7 +78,7 @@ from scmd.data.view.build import _disjoint, written_span
 from scmd.data.view.cutoff import d1_ranked
 from scmd.data.view.encode import outermost
 from scmd.data.view.shard2 import ExampleRec, ShardWriter, UniverseRec
-from scmd.data.view.source2 import KINDS, Row5, Scmdb5Layer
+from scmd.data.view.source2 import KINDS, FeatureError, Row5, RowFilters, Scmdb5Layer
 from scmd.data.view.spec2 import ViewSpec2, view_id2
 from scmd.data.view.standin import SymboliseError
 
@@ -149,6 +152,38 @@ def token_ranges(offsets: list[tuple[int, int]], spans: list[tuple[int, int]]) -
     return sorted(out)
 
 
+def token_range(offsets: list[tuple[int, int]], s: int, t: int) -> tuple[int, int] | None:
+    """One text span `[s, t)` as the token range `[first, last)` covering it (`token_ranges`' rule
+    for a single span, kept one for one rather than sorted and de-duplicated)."""
+    if not offsets:
+        return None
+    starts = [a for a, _ in offsets]
+    ends = [b for _, b in offsets]
+    first = bisect.bisect_right(ends, s)
+    last = bisect.bisect_left(starts, t)
+    if last <= first:
+        last = min(first + 1, len(offsets))
+    return (first, last) if first < last else None
+
+
+def link_ranges(offsets: list[tuple[int, int]], links) -> list[int]:
+    """The v6 binder links `[s, e, binder_idx, name, is_binder]` of a text as flattened quadruples
+    `[first, last, binder_idx, is_binder]` over its tokens (`offsets`, the tokens' code-point ranges,
+    in order). A link no token covers is left out; the caller counts the difference."""
+    starts = [a for a, _ in offsets]
+    ends = [b for _, b in offsets]
+    out: list[int] = []
+    for s, e, idx, _name, is_b in links:
+        s, e = int(s), int(e)
+        first = bisect.bisect_right(ends, s)
+        last = bisect.bisect_left(starts, e)
+        if last <= first:
+            last = min(first + 1, len(offsets))
+        if first < last:
+            out += [first, last, int(idx), int(bool(is_b))]
+    return out
+
+
 def vocab_size(tok: Any) -> int:
     """V: the stand-in's `vocab_size`, cst2k's `V`."""
     v = getattr(tok, "vocab_size", None)
@@ -186,6 +221,12 @@ class ViewBuilder2:
         except ImportError:
             pass
         self.refusals = tuple(refusals)
+        # ---- v6 (option C): the row filters, and the binder links ----
+        self.filters = RowFilters.from_spec(spec, repo_root=Path(__file__).resolve().parents[3])
+        self.links = bool(spec.binder_links)
+        if self.links and "binder_links" not in layer.features:
+            raise FeatureError(f"[fields] binder_links needs the database feature 'binder_links', which "
+                               f"release {layer.database_id[:16]} does not carry")
         #: cst2k has no entry for the term family yet (its O1): a term stream is then refused
         self.term_ok = hasattr(tok, "symbolise_term")
         self._newline: list[int] | None = None
@@ -497,6 +538,10 @@ class ViewBuilder2:
         st = self.stats
         st.n_rows += 1
         sp = self.spec
+        if row.filtered is not None:
+            # v6: a row the spec's `[filters]` keep out; the layer read no text for it
+            st.refusals[row.filtered] += 1
+            return None
         if row.status not in sp.statuses or row.proof is None:
             st.refusals[f"status:{row.status}"] += 1
             return None
@@ -589,6 +634,23 @@ class ViewBuilder2:
             st.term["tactic_spans_unmapped"] += len(steps) if steps else 0
         if family == "term" and "row_check_kernel" not in self.layer.features:
             self.fallbacks.use("row_check_kernel")
+        plinks = slinks = None
+        if self.links:
+            # v6 `[fields] binder_links`: the text row's links as token ranges. The proof's over the
+            # proof's own ids; a PRINT target's over the target's (its render is the text the links
+            # index); a term target has no text, so its links are counted as skipped, never guessed
+            plinks = link_ranges(offs, row.proof_links) if len(offs) == len(p_ids) else []
+            st.term["proof_links_unmapped"] += len(row.proof_links) - len(plinks) // 4
+            if family == "print":
+                if hasattr(self.tok, "id_offsets"):
+                    toffs = self.tok.id_offsets(tsym)
+                else:
+                    toffs = getattr(tsym, "offsets", None) or getattr(tsym, "offs", None) or []
+                slinks = link_ranges(toffs, row.stmt_links) if len(toffs) == len(t_ids) else []
+                st.term["stmt_links_unmapped"] += len(row.stmt_links) - len(slinks) // 4
+            else:
+                slinks = []
+                st.term["stmt_links_term_family_skipped"] += len(row.stmt_links)
         st.n_emitted += 1
         st.families[family] += 1
         st.n_nested_denoting += st_nested
@@ -601,14 +663,15 @@ class ViewBuilder2:
                           spans=[v for s in spans for v in s], d1=self.d1(c),
                           trefs=self.k.type_refs(c).tolist(),
                           # NC-20: from the TARGET stream only, never the proof
-                          late=self.late_list(c, [x for _, x in t_holes]) if sp.late else None)
+                          late=self.late_list(c, [x for _, x in t_holes]) if sp.late else None,
+                          proof_links=plinks, stmt_links=slinks)
 
     # ---- the whole view ------------------------------------------------------------------------
     def build(self, out_dir: str | Path, *, limit: int | None = None, rows: Iterator[Row5] | None = None,
               every: int = 10000) -> dict[str, Any]:
         out = Path(out_dir)
         out.mkdir(parents=True, exist_ok=True)
-        w = ShardWriter(out, deep=self.deep)
+        w = ShardWriter(out, deep=self.deep, links=self.links)
         t0 = time.time()
         gold: set[int] = set()
         targets: list[int] = []
@@ -616,13 +679,16 @@ class ViewBuilder2:
         target_holes_seen: set[int] = set()
         table = getattr(self.tok, "table", None)
         it = rows if rows is not None else self.layer.rows(
-            cst_inputs=table is not None, scoped_known=None if table is None else frozenset(table.scoped))
+            cst_inputs=table is not None, scoped_known=None if table is None else frozenset(table.scoped),
+            filters=self.filters, links=self.links)
         for n, row in enumerate(it):
             if limit is not None and n >= limit:
                 break
             before = self.stats.refusals.copy()
             ex = self.example(row)
-            fam = self.stats.by_family[row.family if "print" in self.spec.families else "term"]
+            # a filtered stub has no statement, so no target family: it is accounted under `filtered`
+            fam = self.stats.by_family["filtered" if row.filtered is not None
+                                       else row.family if "print" in self.spec.families else "term"]
             if ex is None:
                 for k, v in self.stats.refusals.items():
                     if v != before.get(k, 0):
@@ -694,6 +760,10 @@ class ViewBuilder2:
         if self.deep:
             man["extensions"] = self.spec.extensions
             man["companions"]["marker_ids"].update({m: self.marker(m) for m in (FIELD, OWNER)})
+        if self.filters is not None:
+            man["filters"] = {**self.filters.as_dict(), "unjudged": dict(self.layer.unjudged_record) or None}
+        if self.links:
+            man["fields"] = {"binder_links": True}
         return w.finish(universe, consts, self.k.modules, man)
 
     def extend_universe(self, uni_ids: set[int], target_holes: set[int]) -> dict[int, str]:

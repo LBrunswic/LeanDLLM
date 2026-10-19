@@ -11,6 +11,10 @@ const id is):
 
     examples/  target, target_holes   the target stream; HOLE_ID at each hole; the hole's const ids
                proof, proof_holes      the proof stream, likewise
+               proof_links, stmt_links OPTIONAL (v6, `[fields] binder_links`): the binder links of the
+                                       proof and of a print-family target as token ranges over `proof`
+                                       / `target`, flattened `[first, last, binder_idx, is_binder]`
+                                       quadruples (`Shard2.ex_links`); a term-family target has none
                w                       the write-set W: the constants the proof's denoting spans name
                spans                   tactic steps as [first, last) token pairs over `proof`, flattened
                d1, trefs               the target's D1 list (cutoff_v1) and kernel type references
@@ -45,6 +49,8 @@ from typing import Any, Iterable, Mapping, Sequence
 FORMAT = "scmd-view/2"
 HOLE_ID = -1
 EX_RAGGED = ("target", "target_holes", "proof", "proof_holes", "w", "spans", "d1", "trefs")
+#: the optional v6 binder-link arrays (`examples/`), each a ragged array of quadruples
+LINKS = ("proof_links", "stmt_links")
 U_RAGGED = ("view", "view_holes", "d1", "trefs", "segs")
 #: the optional arm-3 directory (`deep/`); a shard without it reads as before
 DEEP = "deep"
@@ -104,6 +110,10 @@ class ExampleRec:
     trefs: Sequence[int]
     #: the `late` list (`deep/late_ex`), None when the view keeps none
     late: Sequence[int] | None = None
+    #: v6 binder links, flattened quadruples (`examples/proof_links`, `stmt_links`); None when the
+    #: view keeps none
+    proof_links: Sequence[int] | None = None
+    stmt_links: Sequence[int] | None = None
 
 
 @dataclass
@@ -136,12 +146,21 @@ class ShardWriter:
     #: write `deep/` (the arm-3 `late` lists and `len0`); off, the shard is byte-identical to before
     deep: bool = False
     ex_late: Ragged = field(default_factory=Ragged)
+    #: write the v6 binder-link arrays (`LINKS`); off, the shard is byte-identical to before
+    links: bool = False
+    ex_links: dict[str, Ragged] = field(default_factory=lambda: {k: Ragged() for k in LINKS})
 
     def add(self, e: ExampleRec) -> None:
         for k in EX_RAGGED:
             self.ex[k].append(getattr(e, k))
         if self.deep:
             self.ex_late.append(e.late or ())
+        if self.links:
+            for k in LINKS:
+                xs = getattr(e, k) or ()
+                if len(xs) % 4:
+                    raise ValueError(f"{k}: binder links are quadruples, got {len(xs)} ints")
+                self.ex_links[k].append(xs)
         self.ex_const.append(int(e.const_id))
         self.ex_row.append(int(e.row))
         self.ex_module.append(int(e.module))
@@ -162,6 +181,9 @@ class ShardWriter:
         du.mkdir(parents=True, exist_ok=True)
         for k, r in self.ex.items():
             r.write(de, k)
+        if self.links:
+            for k, r in self.ex_links.items():
+                r.write(de, k)
         np.frombuffer(self.ex_const, dtype=np.int64).tofile(de / "const.i64")
         np.frombuffer(self.ex_row, dtype=np.int64).tofile(de / "row.i64")
         np.frombuffer(self.ex_module, dtype=np.int32).tofile(de / "module.i32")
@@ -235,6 +257,11 @@ class Shard2:
         self.u_pos = {int(c): i for i, c in enumerate(self.u_ids.tolist())}
         self.modules = (self.dir / "modules.txt").read_text(encoding="utf-8").split("\n")[:-1]
         self._consts: dict[int, dict] | None = None
+        #: the v6 binder-link arrays are present (`[fields] binder_links`); an older shard has none
+        self.has_links = all((de / f"{k}.off").is_file() for k in LINKS)
+        self._links = {k: _read_ragged(de, k) for k in LINKS} if self.has_links else None
+        if self._links is not None and any(len(v[1]) != len(self.const) + 1 for v in self._links.values()):
+            raise ValueError(f"{path}: examples/*_links arrays do not match the examples")
         dd = self.dir / DEEP
         #: the arm-3 `late` lists are present (`deep/`); an older shard has none and reads as before
         self.has_late = (dd / "late_ex.off").is_file()
@@ -253,6 +280,15 @@ class Shard2:
     def ex(self, key: str, i: int):
         flat, off = self._ex[key]
         return flat[off[i]:off[i + 1]]
+
+    def ex_links(self, key: str, i: int):
+        """Example `i`'s binder links (`key` in `LINKS`) as an `(n, 4)` int32 array of
+        `[first, last, binder_idx, is_binder]`; empty `(0, 4)` for a shard without them."""
+        import numpy as np
+        if self._links is None:
+            return np.empty((0, 4), dtype=np.int32)
+        flat, off = self._links[key]
+        return np.asarray(flat[off[i]:off[i + 1]]).reshape(-1, 4)
 
     def u(self, key: str, c: int):
         flat, off = self._u[key]

@@ -98,12 +98,81 @@ class Row5:
     #: binds and the rename's canonical names), and the namespaces the declaration opens
     proof_locals: tuple = ()
     scopes: frozenset = frozenset()
+    #: v6 (option C): a row the spec's `[filters]` keep out, as a STUB — no text was read for it —
+    #: carrying the refusal `build2.example` counts (`filter:family:<root>`, `filter:private`,
+    #: `filter:uncertified`, `filter:unjudged`); None for a row the filters pass
+    filtered: str | None = None
+    #: v6 `[fields] binder_links` (`rows(links=True)`): the text row's `proof_locals` / `stmt_locals`,
+    #: each `[start, end, binder_idx, name, is_binder]` in code points of the proof / the statement
+    #: render; () when not asked for or absent
+    proof_links: tuple = ()
+    stmt_links: tuple = ()
 
     @property
     def family(self) -> str:
         r = self.render
         return "print" if (r is not None and r.get("text") is not None and int(r.get("level", -1)) == 0
                            and r.get("status") in FAITHFUL) else "term"
+
+
+@dataclass(frozen=True)
+class RowFilters:
+    """The v6 row filters (`spec2` `[filters]`), applied in `Scmdb5Layer.rows()` BEFORE any text is
+    read for the row, in this order: family (module not selected), private, uncertified (the skip
+    list, keyed on `(const, module)`), unjudged (`sufficiency.jsonl`'s `"unjudged": true` rows,
+    line-aligned with `rows.jsonl` and checked by target name). A refused row is a stub `Row5` whose
+    `filtered` names the reason, so Article 7's identity closes on the builder's side."""
+
+    modules: tuple[str, ...] | None = None
+    exclude_private: bool = False
+    skip: frozenset = frozenset()
+    skip_record: Mapping[str, Any] | None = None
+    exclude_unjudged: bool = False
+
+    @classmethod
+    def from_spec(cls, spec: Any, *, repo_root: Path | None = None) -> "RowFilters | None":
+        """None when the spec sets no row filter (a v5e spec)."""
+        import hashlib
+        if not getattr(spec, "row_filters_on", False):
+            return None
+        skip: set[tuple[int, str]] = set()
+        rec = None
+        if spec.skip is not None:
+            path = Path(spec.skip["path"])
+            if not path.is_absolute():
+                path = (repo_root or Path.cwd()) / path
+            data = path.read_bytes()
+            got = hashlib.sha256(data).hexdigest()
+            if got != spec.skip["sha256"]:
+                raise ValueError(f"[filters] skip {path}: sha256 {got[:16]} is not the spec's "
+                                 f"{spec.skip['sha256'][:16]}")
+            for line in data.decode("utf-8").splitlines():
+                if line.strip():
+                    o = json.loads(line)
+                    skip.add((int(o["c"]), str(o["module"])))
+            rec = {"path": str(path), "sha256": got, "n_lines": len(skip), "note": spec.skip.get("note")}
+        return cls(modules=tuple(spec.modules) if spec.modules is not None else None,
+                   exclude_private=bool(spec.exclude_private), skip=frozenset(skip), skip_record=rec,
+                   exclude_unjudged=bool(spec.exclude_unjudged))
+
+    def refusal(self, k: Mapping[str, Any], t: Mapping[str, Any], unjudged: bool) -> str | None:
+        from scmd.data.view.spec2 import module_selected
+        module = str(t["module"])
+        if self.modules is not None and not module_selected(self.modules, module):
+            return f"filter:family:{module.split('.')[0]}"
+        if self.exclude_private and bool((k.get("flags") or {}).get("private")):
+            return "filter:private"
+        if self.skip and (int(k["const"]), module) in self.skip:
+            return "filter:uncertified"
+        if self.exclude_unjudged and unjudged:
+            return "filter:unjudged"
+        return None
+
+    def as_dict(self) -> dict[str, Any]:
+        return {"modules": list(self.modules) if self.modules is not None else None,
+                "exclude_private": self.exclude_private,
+                "skip": dict(self.skip_record) if self.skip_record else None,
+                "exclude_unjudged": self.exclude_unjudged}
 
 
 class Constants:
@@ -254,6 +323,9 @@ class Scmdb5Layer:
         self._ctors: dict[int, list[int]] | None = None
         self._structures: dict[int, dict] | None = None
         self.fallbacks = Fallbacks()
+        #: v6 `exclude_unjudged`: how many targets `sufficiency.jsonl` marks unjudged, its line count
+        #: and (after a full pass) how many rows matched one by name
+        self.unjudged_record: dict[str, int] = {}
 
     # ---- identity and features ---------------------------------------------------------------
     @property
@@ -436,16 +508,50 @@ class Scmdb5Layer:
                 and r.get("status") in FAITHFUL)
 
     # ---- rows ----------------------------------------------------------------------------------
-    def rows(self, *, cst_inputs: bool = False, scoped_known: Iterable[str] | None = None) -> Iterator[Row5]:
+    def unjudged_names(self) -> tuple[frozenset[str], int]:
+        """The targets `sufficiency.jsonl` marks `"unjudged": true`, BY NAME, and the file's line
+        count. The file holds one line per `rows.jsonl` row but SORTED BY TARGET NAME (measured on
+        v6a: 981,826 lines, the rows' names as a multiset, 980,557 positions coinciding by accident),
+        so it is joined by name — every row name is unique — never by line number."""
+        names: set[str] = set()
+        n = 0
+        with open(self.path / "sufficiency.jsonl", encoding="utf-8") as fh:
+            for line in fh:
+                n += 1
+                if '"unjudged"' in line and json.loads(line).get("unjudged"):
+                    names.add(str(json.loads(line)["target"]))
+        return frozenset(names), n
+
+    def rows(self, *, cst_inputs: bool = False, scoped_known: Iterable[str] | None = None,
+             filters: RowFilters | None = None, links: bool = False) -> Iterator[Row5]:
         """Every row, aligned with its text row. With `cst_inputs`, an `ok` row also carries its
         proof's binder table and the namespaces its declaration opens (`scoped_known`: the
-        namespaces the tokenizer's table has scoped tokens for), as cst2k reads a proof."""
+        namespaces the tokenizer's table has scoped tokens for), as cst2k reads a proof. With
+        `filters` (v6), a row the filters keep out is yielded as a stub before any of its text is
+        read (`Row5.filtered`). With `links`, an `ok` row carries its binder links."""
         texts = self.db.text_rows()
         kinds = ("occ", "tactic", "local") if cst_inputs else ("occ", "tactic")
+        unjudged: frozenset[str] = frozenset()
+        seen_unjudged: set[str] = set()
+        n_rows = 0
+        if filters is not None and filters.exclude_unjudged:
+            unjudged, n_suff = self.unjudged_names()
+            self.unjudged_record = {"n_unjudged": len(unjudged), "n_sufficiency_lines": n_suff}
         for i, k in enumerate(self.db.rows()):
+            n_rows += 1
             t = next(texts)
             if t["row"] != i or t["c"] != k["const"]:
                 raise ValueError(f"text row {i} is not aligned with its kernel row")
+            if filters is not None:
+                unj = str(k["name"]) in unjudged
+                if unj:
+                    seen_unjudged.add(str(k["name"]))
+                why = filters.refusal(k, t, unj)
+                if why is not None:
+                    yield Row5(row=i, const_id=int(k["const"]), module=t["module"], status=t["status"],
+                               check=t.get("check"), after_colon=int(t.get("after_colon", -1)), render=None,
+                               statement=None, proof=None, filtered=why)
+                    continue
             recs = self.db.proof_records_of(t, kinds) if t["status"] == "ok" else None
             occ_tac = None if recs is None else [o for o in recs if o["t"] != "local"]
             proof, tactics = ScmdbTextLayer._proof(self, t, occ_tac) if recs is not None else (None, ())
@@ -461,7 +567,16 @@ class Scmdb5Layer:
                        statement=st, proof=proof, tactics=tactics, written_out=wo,
                        references=tuple(tuple(x) for x in (k.get("references") or ())),
                        equations=tuple(tuple(x) for x in (k.get("equations") or ())),
-                       unfolds=tuple(k.get("unfolds") or ()), proof_locals=plocs, scopes=scopes)
+                       unfolds=tuple(k.get("unfolds") or ()), proof_locals=plocs, scopes=scopes,
+                       proof_links=tuple(tuple(x) for x in (t.get("proof_locals") or ())) if links and recs is not None else (),
+                       stmt_links=tuple(tuple(x) for x in (t.get("stmt_locals") or ())) if links and recs is not None else ())
+        if unjudged and n_rows == self.unjudged_record["n_sufficiency_lines"]:
+            # a full pass (no `--limit`): every unjudged target must have been a row, by name
+            missing = unjudged - seen_unjudged
+            if missing:
+                raise ValueError(f"{len(missing)} sufficiency.jsonl unjudged targets name no row: "
+                                 f"{sorted(missing)[:3]}")
+            self.unjudged_record["n_rows_matched"] = len(seen_unjudged)
 
     def _cst_inputs(self, t: Mapping[str, Any], recs: Sequence[Mapping[str, Any]], r: Mapping[str, Any] | None,
                     known: Iterable[str] | None) -> tuple[tuple, frozenset]:

@@ -3,7 +3,10 @@ in one committed file, folded into its `view_id` with the code and the tokenizer
 
     [view]        name, database_id (64 hex; NC-14)
     [database]    needs = [features]; [database.fallbacks] feature = "<weaker source>" (source2.FALLBACKS)
-    [tokenizer]   key ("standin-base" or a cst2k card dir), stage ("symbols" | "encode")
+    [tokenizer]   key ("standin-base" or "cst2k"), stage ("symbols" | "encode"), artifact (a cst2k
+                  artifact directory relative to the repo, default `scmd/tok/artifacts/cst2k`; the v6
+                  refit lives beside it as `cst2k_v6`, and the training side resolves the one the
+                  view names)
     [geometry]    lt, ly, lp, k_max, k_buckets, index_pool (H), refuse (geometry refusals at build),
                   proof_eos (refuse a proof at ly - 1: the training side appends an `<eos>`)
     [target]      families: ["print", "term"] (D9's hybrid) or ["term"]
@@ -23,8 +26,20 @@ in one committed file, folded into its `view_id` with the code and the tokenizer
                   ("none" | "referenced": the instances and projections the targets' and the universe
                   rows' own views reference enter, one round), parents (a structure's parent structures
                   enter), late (write each row's `late` list, `deep/`, which `sym_deep` deals)
-    [filters]     statuses, dedup ("alpha" | "none")
-    [splits]      seed, file_frac, novel_frac, frozen, frozen_exclude, novel_auc_max
+    [filters]     statuses, dedup ("alpha" | "none"); the v6 ROW filters, all off by default (a v5e
+                  spec reads as before): modules (database `select` globs, `A.B` exact or `A.B.**`
+                  strict descendants; a row of any other module is `filter:family:<root>`),
+                  exclude_private (`filter:private`), skip = {path, sha256, note} (a jsonl of `{c, module}`
+                  rows, `filter:uncertified`; the file's sha256 is checked at load; `note` records the
+                  certification state the list was frozen at — one skip list per generation),
+                  exclude_unjudged (the `sufficiency.jsonl` rows marked `"unjudged": true`,
+                  line-aligned with rows.jsonl and checked by target name; `filter:unjudged`).
+                  Every one is folded into the view_id through the spec's raw table.
+    [fields]      binder_links (off by default): carry each text row's `proof_locals` / `stmt_locals`
+                  as token ranges, `examples/proof_links` and `examples/stmt_links`
+                  (`[first, last, binder_idx, is_binder]`); needs the database feature `binder_links`
+    [splits]      seed, file_frac, novel_frac, frozen, frozen_exclude, novel_auc_max; or, for a v6
+                  view, scheme = "slices" with the five database-level slices (`splits2.assign_slices`)
     [cores]       arms
 """
 from __future__ import annotations
@@ -34,12 +49,19 @@ import json
 import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Mapping
+from typing import Any, Mapping, Sequence
 
 from scmd.data.view.source2 import FALLBACKS
 
 FORMAT = "scmd-view/2"
 FEATURES = ("premise_rule_v3", "relations", "text_layer", "row_check_kernel", "eqns", "structures")
+#: The v6a (scmdb/5, Phase C) features a spec may ALSO name in `needs`. They are not in `FEATURES`,
+#: which is the default `needs` of a spec that names none, so a v5e spec keeps reading its release.
+FEATURES_V6 = ("binder_links", "locals_dense", "proj_struct_refs")
+KNOWN_FEATURES = FEATURES + FEATURES_V6
+#: `[filters] modules`: the database's `select` globs (scmd-bench `scmdb/spec.py`): `A.B` is exactly
+#: that module, `A.B.**` every STRICT descendant (never A.B itself), `**` every module.
+ALL_MODULES = "**"
 
 
 class SpecError(ValueError):
@@ -91,6 +113,23 @@ class ViewSpec2:
     instances: str = "none"
     parents: bool = False
     late: bool = False
+    # ---- v6 (corpus v6a, option C); every default is OFF, so a v5e spec reads as before ----
+    #: `[tokenizer] artifact`: the cst2k artifact directory, relative to the repo; None is the default
+    tokenizer_artifact: str | None = None
+    #: `[filters] modules`: None keeps every module (no family filter)
+    modules: tuple[str, ...] | None = None
+    exclude_private: bool = False
+    #: `[filters] skip`: `{"path": ..., "sha256": ...}` of a `{c, module}` jsonl, or None
+    skip: Mapping[str, str] | None = None
+    exclude_unjudged: bool = False
+    #: `[fields] binder_links`
+    binder_links: bool = False
+
+    @property
+    def row_filters_on(self) -> bool:
+        """Any v6 row filter is set (a v5e spec: False)."""
+        return (self.modules is not None or self.exclude_private or self.skip is not None
+                or self.exclude_unjudged)
 
     @property
     def extensions(self) -> dict[str, Any]:
@@ -125,7 +164,7 @@ class ViewSpec2:
             raise SpecError(f"[view] database_id must be a 64-hex scmdb database_id, got {db!r}")
         d = raw.get("database") or {}
         needs = tuple(d.get("needs", FEATURES))
-        unknown = set(needs) - set(FEATURES)
+        unknown = set(needs) - set(KNOWN_FEATURES)
         if unknown:
             raise SpecError(f"[database] needs names unknown features {sorted(unknown)}")
         fb = {str(k): str(x) for k, x in (d.get("fallbacks") or {}).items()}
@@ -181,6 +220,42 @@ class ViewSpec2:
         dedup = str(fl.get("dedup", "alpha"))
         if dedup not in ("alpha", "none"):
             raise SpecError("[filters] dedup must be 'alpha' or 'none'")
+        unknown_f = set(fl) - {"statuses", "dedup", "modules", "exclude_private", "skip", "exclude_unjudged"}
+        if unknown_f:
+            raise SpecError(f"[filters] unknown keys {sorted(unknown_f)}")
+        mods = fl.get("modules")
+        if mods is not None:
+            mods = tuple(str(g) for g in mods)
+            if not mods:
+                raise SpecError("[filters] modules = []: an empty selection keeps no row (omit the key "
+                                "to keep every module)")
+            for pat in mods:
+                check_glob(pat)
+        skip = fl.get("skip")
+        if skip is not None:
+            if not isinstance(skip, Mapping) or not {"path", "sha256"} <= set(skip) <= {"path", "sha256", "note"}:
+                raise SpecError("[filters] skip takes exactly {path, sha256} and an optional note")
+            sha = str(skip["sha256"])
+            if len(sha) != 64 or any(c not in "0123456789abcdef" for c in sha):
+                raise SpecError("[filters] skip.sha256 must be the file's 64-hex sha256")
+            # `note`: the skip list's provenance (the certification state it was frozen at), folded
+            # into the view_id with the rest of the table: a later certification is a new view
+            skip = {"path": str(skip["path"]), "sha256": sha, **({"note": str(skip["note"])} if "note" in skip else {})}
+        fd = raw.get("fields") or {}
+        unknown_fd = set(fd) - {"binder_links"}
+        if unknown_fd:
+            raise SpecError(f"[fields] unknown keys {sorted(unknown_fd)}")
+        binder_links = bool(fd.get("binder_links", False))
+        if binder_links and "binder_links" not in needs:
+            raise SpecError("[fields] binder_links reads the database's binder links: name "
+                            "'binder_links' in [database] needs")
+        art = t.get("artifact")
+        if art is not None:
+            art = str(art)
+            if not art or Path(art).is_absolute():
+                raise SpecError(f"[tokenizer] artifact must be a repo-relative directory, got {art!r}")
+        if str(t.get("key", "standin-base")) != "cst2k" and art is not None:
+            raise SpecError("[tokenizer] artifact names a cst2k artifact: it needs key = 'cst2k'")
         return cls(name=str(v.get("name", "")), database_id=db, needs=needs, fallbacks=fb,
                    tokenizer=str(t.get("key", "standin-base")), stage=stage,
                    lt=int(g.get("lt", 256)), ly=int(g.get("ly", 384)), lp=int(g.get("lp", 80)),
@@ -200,7 +275,33 @@ class ViewSpec2:
                    fields_first=bool(cp.get("fields_first", True)), owner=bool(cp.get("owner", False)),
                    instance_equations=bool(cp.get("instance_equations", False)),
                    depth2=bool(un.get("depth2", False)), instances=inst,
-                   parents=bool(un.get("parents", False)), late=bool(un.get("late", False)))
+                   parents=bool(un.get("parents", False)), late=bool(un.get("late", False)),
+                   tokenizer_artifact=art, modules=mods, exclude_private=bool(fl.get("exclude_private", False)),
+                   skip=skip, exclude_unjudged=bool(fl.get("exclude_unjudged", False)),
+                   binder_links=binder_links)
+
+
+def check_glob(g: str) -> None:
+    """scmd-bench's `check_glob`: `A.B`, `A.B.**` or `**`; nothing else is a pattern."""
+    if g == ALL_MODULES:
+        return
+    body = g[:-3] if g.endswith(".**") else g
+    if not body or "*" in body or any(not part for part in body.split(".")):
+        raise SpecError(f"[filters] modules: bad module pattern {g!r}: use `A.B` or `A.B.**`")
+
+
+def glob_match(g: str, module: str) -> bool:
+    """scmd-bench's `glob_match`: `A.B.**` keeps the trailing dot, so `Mathlib.**` never matches
+    `Mathlib` itself (the umbrella)."""
+    if g == ALL_MODULES:
+        return True
+    if g.endswith(".**"):
+        return module.startswith(g[:-2])
+    return module == g
+
+
+def module_selected(globs: Sequence[str], module: str) -> bool:
+    return any(glob_match(g, module) for g in globs)
 
 
 def _canon(o: Any) -> bytes:
