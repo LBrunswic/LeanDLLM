@@ -124,6 +124,62 @@ def test_a_step_reports_no_pointer_rate_rather_than_a_zero_one_when_nothing_coun
     assert mixed.ptr_fracs() == (0.2, 0.2)
 
 
+def test_a_tail_only_micro_batch_is_backwarded_and_added_but_an_all_tail_step_is_skipped():
+    """`pad_norm = "content"` seen from the loop: a micro-batch with scored positions and a ZERO
+    denominator passes `MicroLoss.check`, is not `_empty_micro`, contributes its gradient and adds
+    0 to `Σ denom`; a step made only of them has no `1 / Σ denom` and is an `empty_step`."""
+    from scmd.train.loop import _empty_micro
+
+    tail_only = MicroLoss(loss_sum=torch.tensor(2.5), denom=0.0, n_masked=3)
+    tail_only.check()
+    assert not _empty_micro(tail_only)
+    assert math.isnan(tail_only.mean)
+    with pytest.raises(ValueError, match="denom must be positive"):
+        MicroLoss(loss_sum=torch.zeros(()), denom=0.0, n_masked=0).check()
+    with pytest.raises(ValueError, match="denom must be positive"):
+        MicroLoss(loss_sum=torch.tensor(float("inf")), denom=0.0, n_masked=3).check()
+
+    class _Loss:
+        """Micro-batch 1 of each step is tail-only (denom 0, a real gradient); micro-batch 2 is
+        ordinary. The step's gradient must be (g1 + g2) / denom2, not (g1 + g2) / (denom2 / 2)
+        and not g2 / denom2."""
+
+        def __init__(self, all_tail: bool) -> None:
+            self.all_tail = all_tail
+            self.calls = 0
+
+        def __call__(self, model, batch):
+            x, n = batch
+            self.calls += 1
+            per = model(x).pow(2).sum(-1)
+            if self.all_tail or self.calls % 2 == 1:
+                return MicroLoss(loss_sum=per.sum(), denom=0.0, n_masked=int(n))
+            return MicroLoss.from_positions(per)
+
+    cfg = _tiny_cfg(accum_steps=2, clip_norm=1e9)
+    model = _linear()
+    tr = Trainer(model=model, cfg=cfg, loss_fn=_Loss(all_tail=False), make_batch=_make_batch)
+    before = [p.clone() for p in model.parameters()]
+    out = tr.run_step()
+    assert not out.skipped and out.micro_batches == 2
+    assert out.n_masked == 4 and out.denom == 2.0, "only the ordinary micro-batch's Σw counts"
+    assert all(not torch.equal(a, b) for a, b in zip(before, model.parameters()))
+    # Hand-derived: both sums are backward-ed, so the step gradient is (∇S1 + ∇S2) / 2 where a
+    # plain step over the same two micro-batches (same model init, same stream) is
+    # (∇S1 + ∇S2) / 4 — the pre-clip norm must be EXACTLY twice the plain step's.
+    plain = _trainer(cfg)
+    ref = plain.run_step()
+    assert ref.denom == 4.0
+    assert out.grad_norm_preclip == pytest.approx(2.0 * ref.grad_norm_preclip, rel=1e-6)
+
+    skipped = Trainer(model=_linear(), cfg=cfg, loss_fn=_Loss(all_tail=True), make_batch=_make_batch)
+    params0 = [p.clone() for p in skipped.model.parameters()]
+    out = skipped.run_step()
+    assert out.skipped and out.reason == "no scored position in any micro-batch"
+    assert skipped.step == 0 and skipped.ema.n_updates == 0
+    assert all(torch.equal(a, b) for a, b in zip(params0, skipped.model.parameters()))
+
+
 def _rows(n: int, *, seed: int = 0) -> torch.Tensor:
     return torch.randn(n, 6, generator=torch.Generator().manual_seed(seed))
 

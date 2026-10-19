@@ -103,7 +103,7 @@ def test_ar_scoring_is_the_ar_arms_own_knob():
 
 
 @pytest.mark.parametrize("knob", [{"eos_terminator": True}, {"pad_weight": 0.1},
-                                  {"pad_norm": "weighted"}])
+                                  {"pad_norm": "weighted"}, {"pad_norm": "content"}])
 def test_natural_ar_still_refuses_the_diffusion_knobs(knob):
     """Natural AR writes `<eos>` itself, so the diffusion arm's terminator and pad knobs mean
     nothing on the AR arm and stay refused."""
