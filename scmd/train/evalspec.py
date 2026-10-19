@@ -29,6 +29,9 @@ class InLoopEvalError(RuntimeError):
 #: `[eval]` keys, so `RunSpec`'s exact-schema check and this module cannot drift apart.
 EVAL_KEYS: Final[tuple[str, ...]] = (
     "enabled", "every_steps", "limit", "limit_seed", "draws", "micro_batch", "at_step_zero",
+    # corpus v6 (WP-C, 2026-10-19): which of the run's splits the eval holds out, and how a
+    # `limit` is spread over them. All three default to the pre-v6 behaviour.
+    "splits", "stratified", "limit_per_split",
 )
 
 @dataclass(frozen=True)
@@ -51,15 +54,38 @@ class EvalSpec:
     #: Score once BEFORE the first optimizer step. The curve then has an origin, and an eval that
     #: is broken is broken at step 0 rather than at hour seven.
     at_step_zero: bool = True
+    #: The splits the population is the complement of: a SUBSET of the run's `data.split` names
+    #: (so no held-out row is one the run trains on — a row test-side in an eval split is not
+    #: train-side in it, and the universe is train-side in every training split). Empty = all of
+    #: them, which is every run before v6. On a v6 view a run trains on all five slices and a
+    #: curriculum may read the loss of one; naming it here keeps the pass to that slice's rows.
+    splits: tuple[str, ...] = ()
+    #: Spread `limit` over `splits` by largest remainder with at least one row per split
+    #: (`scmd.eval.heldout.stratified_limits`), instead of one uniform draw over the union. Off by
+    #: default: a uniform draw is what every committed `design_sha` was computed over.
+    stratified: bool = False
+    #: An explicit per-split quota, `{split = n}` in TOML, each `1 <= n <= that split's test rows`;
+    #: a split not named takes all its rows. Implies a stratified draw. Empty = none.
+    limit_per_split: tuple[tuple[str, int], ...] = ()
 
     @classmethod
     def from_mapping(cls, raw: Mapping[str, Any] | None) -> EvalSpec:
+        from scmd.common.schemas import SPLIT_NAMES_ALL
+
         d = dict(raw or {})
         unknown = set(d) - set(EVAL_KEYS)
         if unknown:
             raise InLoopEvalError(
                 f"[eval]: unknown key(s) {sorted(unknown)}; known: {list(EVAL_KEYS)}"
             )
+        raw_splits = d.get("splits", ())
+        if isinstance(raw_splits, str):
+            raw_splits = [x.strip() for x in raw_splits.split(",") if x.strip()]
+        splits = tuple(str(x) for x in raw_splits)
+        raw_lps = d.get("limit_per_split", {})
+        if not isinstance(raw_lps, Mapping):
+            raise InLoopEvalError("[eval].limit_per_split must be a table `{ <split> = <n>, ... }`")
+        lps = tuple((str(k), int(v)) for k, v in raw_lps.items())
         spec = cls(
             enabled=bool(d.get("enabled", False)),
             every_steps=int(d.get("every_steps", 0)),
@@ -68,7 +94,23 @@ class EvalSpec:
             draws=int(d.get("draws", 2)),
             micro_batch=int(d.get("micro_batch", 32)),
             at_step_zero=bool(d.get("at_step_zero", True)),
+            splits=splits, stratified=bool(d.get("stratified", False)), limit_per_split=lps,
         )
+        bad = [x for x in spec.splits if x not in SPLIT_NAMES_ALL]
+        if bad or len(set(spec.splits)) != len(spec.splits):
+            raise InLoopEvalError(
+                f"[eval].splits {list(spec.splits)}: {bad or 'a repeated name'} — every name must be "
+                f"one of {list(SPLIT_NAMES_ALL)}, once. A misspelled split would hold out nothing.")
+        bad = [k for k, _ in spec.limit_per_split if k not in SPLIT_NAMES_ALL]
+        if bad or any(v <= 0 for _, v in spec.limit_per_split):
+            raise InLoopEvalError(
+                f"[eval].limit_per_split {dict(spec.limit_per_split)}: keys must be split names "
+                f"({list(SPLIT_NAMES_ALL)}) and every quota > 0")
+        if spec.splits and spec.limit_per_split:
+            extra = [k for k, _ in spec.limit_per_split if k not in spec.splits]
+            if extra:
+                raise InLoopEvalError(f"[eval].limit_per_split names {extra}, which [eval].splits "
+                                      f"{list(spec.splits)} does not hold out")
         if spec.enabled:
             if spec.every_steps <= 0:
                 raise InLoopEvalError(
@@ -78,6 +120,10 @@ class EvalSpec:
                 )
             if spec.draws <= 0 or spec.micro_batch <= 0 or spec.limit < 0:
                 raise InLoopEvalError("[eval]: draws and micro_batch must be > 0, limit >= 0")
+            if spec.stratified and spec.limit <= 0 and not spec.limit_per_split:
+                raise InLoopEvalError("[eval].stratified = true needs a `limit` > 0 (or "
+                                      "`limit_per_split`): there is nothing to spread over the "
+                                      "splits when every held-out row is scored")
         return spec
 
     def due(self, step: int) -> bool:

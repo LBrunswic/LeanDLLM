@@ -72,6 +72,18 @@ class Job:
     init_seed: int | None = None
     manifest: dict[str, Any] = field(default_factory=dict)
     tree_statuses: dict[str, int] | None = None
+    #: X-074 fix (WP-C, 2026-10-19): the RUN's arm as the draw recorded it (`run_arm`, written by
+    #: the AR branch of `v5e-draw` only), beside the VIEW's D7 `arm`. `label` is the name the
+    #: scorer keys the job by — `arm` unless the stage declares `arms_by_tier`, in which case it is
+    #: that table's name for `run_tier` (`label_jobs`). Two flat runs on one view (X-066's control
+    #: and X-074's AR arm) both read `arm = "none"` and collided as "two headline jobs"; keyed by
+    #: tier they are two arms.
+    run_arm: str | None = None
+    label: str = ""
+
+    def __post_init__(self) -> None:
+        if not self.label:
+            self.label = str(self.arm)
 
     def nc(self, key: str) -> tuple[int, int]:
         v = self.per_target.get(key, [])
@@ -184,6 +196,91 @@ def decide(gains: Mapping[str, Mapping[int, Mapping[str, float]]], keys: Sequenc
     return {"d7": d7, "qualifying": q, "arms": per_arm}
 
 
+def label_jobs(jobs: Sequence[Job], gate: Mapping[str, Any]) -> str:
+    """Name every job by the STAGE's arm table and return the control arm's name.
+
+    `[<stage>.thresholds].arms_by_tier = { "<run_tier>" = "<arm>" }` keys a job by the tier of the
+    RUN that drew it (`Job.run_tier`, from the manifest `v5e-draw` writes), as `tt_score.assign`
+    does for the code-tree campaign; a job with no `run_tier`, or a tier the table does not name,
+    is REFUSED rather than filed under the view's D7 arm. `control_tier` names the control's tier;
+    its arm name is returned. Without `arms_by_tier` ([S43f], [S43h]) the label is the view's
+    `arm` and the control is `none`, byte for byte the pre-v6 reading.
+    """
+    by_tier = {str(k): str(v) for k, v in (gate.get("arms_by_tier") or {}).items()}
+    control_tier = str(gate.get("control_tier") or "")
+    if not by_tier:
+        if control_tier:
+            raise ScoreError("control_tier is declared without arms_by_tier: a control tier can only "
+                             "be read through the tier -> arm table")
+        for j in jobs:
+            j.label = str(j.arm)
+        return NONE_ARM
+    for j in jobs:
+        where = f"draw job (view arm {j.arm!r}, run_arm {j.run_arm!r}, seed {j.seed}, " \
+                f"epoch {j.epochs_completed}, {j.identity})"
+        if not j.run_tier:
+            raise ScoreError(f"{where} records no run_tier: it cannot be keyed to a declared arm "
+                             "(re-draw with a v5e-draw that records it, or keep it out of draws/)")
+        if str(j.run_tier) not in by_tier:
+            raise ScoreError(f"{where}: run_tier {j.run_tier!r} is not in arms_by_tier "
+                             f"({sorted(by_tier)})")
+        j.label = by_tier[str(j.run_tier)]
+    if control_tier:
+        if control_tier not in by_tier:
+            raise ScoreError(f"control_tier {control_tier!r} is not in arms_by_tier ({sorted(by_tier)})")
+        return by_tier[control_tier]
+    if NONE_ARM not in by_tier.values():
+        raise ScoreError(f"no control: arms_by_tier names no {NONE_ARM!r} arm and the stage declares "
+                         "no control_tier")
+    return NONE_ARM
+
+
+#: THE SINGLE-RUN RULE'S GAIN FLOOR, pre-registered by the v6 deck (doc/v6beta-arms-2026-10-19.md
+#: r3: one seed per arm; a CI that excludes 0 AND |mean gain| >= 0.012). PROVENANCE OF 0.012: the
+#: largest seed-to-seed spread of a complement pass@32 measured on v5e — lean_core seed 1 0.0895
+#: against seed 2 0.0780 ([S43f], /data/scmd/data/s43f_v1/score), 0.0115 — so a one-seed gain
+#: smaller than one run's own seed noise is never read as a difference between arms. The gate key
+#: is `min_abs_gain`; this constant is the deck's figure for the draft block and for the test that
+#: pins the two equal, never a default the emitter falls back to.
+MIN_ABS_GAIN_DECK = 0.012
+
+BETTER, WORSE, UNDECIDED = "better", "worse", "undecided"
+
+
+def decide_single(gains: Mapping[str, Mapping[int, Mapping[str, float]]], keys: Sequence[str], *,
+                  seed_id: int, resamples: int, seed: int, ci: float,
+                  min_abs_gain: float) -> dict[str, Any]:
+    """The ONE-SEED rule, beside `decide()` (the two-seed rule, untouched for [S43f]/[S43h]).
+
+    Per arm: the mean over the complement's `keys` of gain(t) at the single seed `seed_id`, its
+    paired target-bootstrap percentile interval (`bootstrap_ci`, the same resampler and quantile
+    as the two-seed rule), and a TWO-SIDED verdict: `better` iff the interval excludes 0, the mean
+    is positive and |mean| >= `min_abs_gain`; `worse` iff the interval excludes 0, the mean is
+    negative and |mean| >= `min_abs_gain`; `undecided` otherwise. No arm is chosen over another —
+    each is its own question against the control.
+    """
+    if float(min_abs_gain) <= 0.0:
+        raise ScoreError(f"min_abs_gain must be > 0 (got {min_abs_gain}): a one-seed rule with no "
+                         "gain floor reads seed noise as a difference between arms")
+    per_arm: dict[str, Any] = {}
+    for arm, by_seed in gains.items():
+        if int(seed_id) not in by_seed:
+            per_arm[arm] = {"verdict": UNDECIDED, "reason": f"seed {seed_id} is missing"}
+            continue
+        g = [float(by_seed[int(seed_id)][t]) for t in keys]
+        m = mean(g)
+        lo, hi = bootstrap_ci(g, resamples=resamples, seed=seed, ci=ci)
+        excludes = not (lo <= 0.0 <= hi)
+        big = abs(m) >= float(min_abs_gain)
+        verdict = (BETTER if (excludes and big and m > 0) else
+                   WORSE if (excludes and big and m < 0) else UNDECIDED)
+        per_arm[arm] = {"seed": int(seed_id), "mean_gain": m, "ci": [lo, hi],
+                        "ci_excludes_0": excludes, "abs_gain_ge_min": big,
+                        "min_abs_gain": float(min_abs_gain), "verdict": verdict}
+    return {"arms": per_arm, "better": sorted(a for a, r in per_arm.items() if r["verdict"] == BETTER),
+            "worse": sorted(a for a, r in per_arm.items() if r["verdict"] == WORSE)}
+
+
 def _row(key: str, measured: Any, target: Any, tol: Any, source: str,
          ok: bool | None = None) -> dict[str, Any]:
     from scmd.report.s16 import _row as row
@@ -208,14 +305,26 @@ def s43f_measurements(detail: Mapping[str, Any], gate: Mapping[str, Any]) -> lis
     jobs: list[Job] = list(detail.get("jobs") or [])
     floor = detail.get("floor")
     valid: dict[str, bool] = {}
+    # X-074 fix: jobs are keyed by the stage's arm table over the RUN's tier (`label_jobs`), and the
+    # control is the declared `control_tier`'s arm — `none` by the view's arm when the stage declares
+    # no table, which is every stage before v6.
+    control = label_jobs(jobs, gate)
+    if control not in arms:
+        raise ScoreError(f"the control arm {control!r} is not one of the stage's arms {arms}")
+    single = len(seeds) == 1
+    if single and gate.get("min_abs_gain") is None:
+        raise ScoreError("a one-seed stanza (seeds = [s]) must pre-register `min_abs_gain`: the "
+                         "single-run rule has no second seed to agree with, so its gain floor is the "
+                         "whole protection against reading seed noise as an effect")
 
     epochs_ok = {int(gate["epochs"]), int(gate.get("epochs_fallback", gate["epochs"]))}
     headline: dict[tuple[str, int], Job] = {}
     for j in jobs:
         if j.ablation is None and j.run_epochs in epochs_ok and j.epochs_completed == j.run_epochs:
-            if (j.arm, j.seed) in headline:
-                raise ScoreError(f"two headline jobs for {j.arm} seed {j.seed}")
-            headline[(j.arm, j.seed)] = j
+            if (j.label, j.seed) in headline:
+                raise ScoreError(f"two headline jobs for {j.label} seed {j.seed} (view arm {j.arm!r}, "
+                                 f"run_tier {j.run_tier!r}, run_arm {j.run_arm!r})")
+            headline[(j.label, j.seed)] = j
     want = [(a, s) for a in arms for s in seeds]
     have = [p for p in want if p in headline]
     run_epochs = sorted({headline[p].run_epochs for p in have})
@@ -256,15 +365,23 @@ def s43f_measurements(detail: Mapping[str, Any], gate: Mapping[str, Any]) -> lis
                          f"identical checkpoint flipped 11 of 200 targets across machines, so every "
                          f"draw of every arm is ONE card's.", ok))
 
-    want_sha = str(gate.get("test1000_population_sha") or "")
+    # The pinned sha: the scalar `test1000_population_sha` ([S43f]/[S43h]), or — a v6 stage, one
+    # population per slice — `populations_sha = { <slice> = "<sha>" }` read at the population's
+    # KEY (`detail["population"]["key"]`, the `--population-key`). A v6 stage scoring a key its
+    # map does not pin reads an empty want and the row fails, which is the intended refusal.
+    pop_key = str(pop.get("key") or "test1000")
+    sha_map = {str(k): str(v) for k, v in (gate.get("populations_sha") or {}).items()}
+    want_sha = str(sha_map.get(pop_key) or (gate.get("test1000_population_sha") if pop_key == "test1000"
+                                           else "") or "")
     shas = sorted({j.population_sha for j in jobs} | ({pop.get("sha")} if pop.get("sha") else set()))
     ok = bool(want_sha) and shas == [want_sha] and bool(pop.get("final"))
     valid["population_sha"] = ok
     rows.append(_row("eval.s43f_population_sha", shas[0] if len(shas) == 1 else shas,
                      want_sha or "(not yet committed)", "==",
-                     f"[m] the population's names sha (fixture final = {pop.get('final')}), and the sha "
-                     f"each draw job recorded. The committed `test1000_population_sha` is the "
-                     f"population; a draw over any other is a different measurement.", ok))
+                     f"[m] the population's names sha (key {pop_key!r}, fixture final = "
+                     f"{pop.get('final')}), and the sha each draw job recorded. The committed "
+                     f"{'`populations_sha.' + pop_key + '`' if sha_map else '`test1000_population_sha`'} "
+                     f"is the population; a draw over any other is a different measurement.", ok))
 
     floor_hit = set((floor or {}).get("reachable") or [])
     comp = [t for t in names if t not in floor_hit]
@@ -334,7 +451,9 @@ def s43f_measurements(detail: Mapping[str, Any], gate: Mapping[str, Any]) -> lis
     # ── the floor and the headline on its complement ────────────────────────────────────────────
     if floor is not None and names:
         f = len(floor_hit & set(names)) / len(names)
-        rows.append(_row("eval.ambient_floor_v5e_test1000", round(f, 6), None, "report-only",
+        # keyed by the POPULATION (`eval.ambient_floor_v5e_test1000` for every pre-v6 stage; a v6
+        # slice's floor is `eval.ambient_floor_v5e_<slice>`), one floor per population.
+        rows.append(_row(f"eval.ambient_floor_v5e_{pop_key}", round(f, 6), None, "report-only",
                          f"[m] {len(floor_hit & set(names))} of {len(names)} targets closed by the "
                          f"zero-parameter battery ({len(floor.get('battery') or [])} tactics, "
                          f"GAP-M7-007), kernel mode; {floor.get('n_unverified', 0)} battery checks "
@@ -355,18 +474,50 @@ def s43f_measurements(detail: Mapping[str, Any], gate: Mapping[str, Any]) -> lis
     # ── the decision ────────────────────────────────────────────────────────────────────────────
     gains: dict[str, dict[int, dict[str, float]]] = {}
     for a in arms:
-        if a == NONE_ARM:
+        if a == control:
             continue
         for s in seeds:
-            if (a, s) in tables and (NONE_ARM, s) in tables:
-                g = {t: tables[(a, s)][t] - tables[(NONE_ARM, s)][t] for t in comp}
+            if (a, s) in tables and (control, s) in tables:
+                g = {t: tables[(a, s)][t] - tables[(control, s)][t] for t in comp}
                 gains.setdefault(a, {})[s] = g
                 rows.append(_row(f"eval.s43f_paired_gain.{a}.seed{s}", round(mean(list(g.values())), 6),
                                  0.0, "> (decision input)",
                                  f"[m] mean over the {len(comp)} complement targets of pass@32({a}) − "
-                                 f"pass@32(none), seed {s}, paired by target."))
+                                 f"pass@32({control}), seed {s}, paired by target."))
     dec = None
-    if gains:
+    if gains and single:
+        # THE SINGLE-RUN RULE (v6, one seed per arm): three rows per arm, no D7 pick, and the
+        # two-seed rows (`_paired_gain_ci95`, `_qualifies`, `_d7`) are NOT emitted — they are the
+        # two-seed rule's and a one-seed stanza has not run it.
+        sd = decide_single(gains, comp, seed_id=seeds[0], resamples=int(gate["decision_resamples"]),
+                           seed=int(gate["decision_seed"]), ci=float(gate["decision_ci"]),
+                           min_abs_gain=float(gate["min_abs_gain"]))
+        unread = sorted(k for k, v in valid.items() if not v)
+        for a, r in sd["arms"].items():
+            if "ci" not in r:
+                rows.append(_row(f"eval.s43f_single_verdict.{a}", UNDECIDED,
+                                 f"{BETTER} | {WORSE} | {UNDECIDED}", "decision",
+                                 f"[m] single-run rule for arm {a} against {control}: {r['reason']}."))
+                continue
+            rows.append(_row(f"eval.s43f_single_gain.{a}", round(float(r["mean_gain"]), 6),
+                             f"|gain| >= {gate['min_abs_gain']}", "decision input",
+                             f"[m] mean over the {len(comp)} complement targets of pass@32({a}) − "
+                             f"pass@32({control}) at the single seed {r['seed']}, paired by target; "
+                             f"|gain| >= min_abs_gain = {r['abs_gain_ge_min']}."))
+            rows.append(_row(f"eval.s43f_single_ci95.{a}", [round(x, 6) for x in r["ci"]],
+                             "excludes 0", "decision input",
+                             f"[m] {gate['decision_resamples']} resamples of the complement's targets "
+                             f"(seed {gate['decision_seed']}), percentile interval of the seed-"
+                             f"{r['seed']} mean gain; excludes 0 = {r['ci_excludes_0']}."))
+            verdict = UNDECIDED if unread else r["verdict"]
+            why = (f"UNREAD — validity not met: {unread}" if unread else
+                   f"interval excludes 0: {r['ci_excludes_0']}; |gain| >= {r['min_abs_gain']}: "
+                   f"{r['abs_gain_ge_min']}; sign {'+' if r['mean_gain'] > 0 else '-'}")
+            rows.append(_row(f"eval.s43f_single_verdict.{a}", verdict,
+                             f"{BETTER} | {WORSE} | {UNDECIDED}", "decision",
+                             f"[m] the single-run rule for arm {a} against {control} (CI excludes 0 "
+                             f"AND |mean gain| >= min_abs_gain, two-sided): {why}."))
+    elif gains:
         dec = decide(gains, comp, seeds=seeds, resamples=int(gate["decision_resamples"]),
                      seed=int(gate["decision_seed"]), ci=float(gate["decision_ci"]))
         for a, r in dec["arms"].items():
@@ -384,7 +535,7 @@ def s43f_measurements(detail: Mapping[str, Any], gate: Mapping[str, Any]) -> lis
                              f"0 — {r.get('reason') or 'computed'}; qualifies = {r['qualifies']}.",
                              True))
     unread = sorted(k for k, v in valid.items() if not v)
-    if dec is not None or unread:
+    if not single and (dec is not None or unread):
         d7 = NONE_ARM if (unread or dec is None) else dec["d7"]
         why = (f"UNREAD — validity not met: {unread}; D7 stays `none` by the signed rule" if unread
                else f"qualifying arms {dec['qualifying']}")
@@ -397,7 +548,7 @@ def s43f_measurements(detail: Mapping[str, Any], gate: Mapping[str, Any]) -> lis
         for j in jobs:
             if j.ablation is None and j.epochs_completed == ep and comp and \
                     all(len(j.per_target.get(t, [])) > K_HEADLINE for t in comp):
-                got[f"{j.arm}.seed{j.seed}"] = round(mean(list(pass_table(j, comp, K_HEADLINE).values())), 6)
+                got[f"{j.label}.seed{j.seed}"] = round(mean(list(pass_table(j, comp, K_HEADLINE).values())), 6)
         if got:
             rows.append(_row(ep_key, got, None, "report-only",
                              f"[m] pass@32 on the complement at the epoch-{ep} checkpoint, per arm and "
@@ -424,6 +575,7 @@ def s43f_measurements(detail: Mapping[str, Any], gate: Mapping[str, Any]) -> lis
     return rows
 
 
-__all__ = ["ACCEPTED", "DECODE_ERROR", "Job", "K_HEADLINE", "NONE_ARM", "REPORT_KS", "ScoreError",
-           "TEXT_LAYER_KEY", "TIE_ARM", "TREE_SAMPLER", "UNVERIFIED", "bootstrap_ci", "decide", "join",
+__all__ = ["ACCEPTED", "BETTER", "DECODE_ERROR", "Job", "K_HEADLINE", "MIN_ABS_GAIN_DECK", "NONE_ARM",
+           "REPORT_KS", "ScoreError", "TEXT_LAYER_KEY", "TIE_ARM", "TREE_SAMPLER", "UNDECIDED",
+           "UNVERIFIED", "WORSE", "bootstrap_ci", "decide", "decide_single", "join", "label_jobs",
            "mean", "pass_table", "require_text_layer", "s43f_measurements"]

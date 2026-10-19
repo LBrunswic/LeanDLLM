@@ -320,3 +320,164 @@ def test_the_r9_input_is_emitted_as_rows_and_each_arm_s_qualification_is_its_own
     det["r9"] = {}
     assert not any(k.startswith("eval.s43f_r9_in_band.") for k in _rows(det)), \
         "no --r9 file, no row: the scoreboard must name it missing"
+
+
+# ══ corpus v6 (WP-C): the single-run rule, jobs keyed by run tier, the per-slice sha map ═════════
+def _gains(vals):
+    """`{arm: {seed: {target: gain}}}` with one seed and the given per-target gains."""
+    return {"l1seq": {1: {t: v for t, v in zip(COMP, vals)}}}
+
+
+def test_decide_single_is_two_sided_with_a_gain_floor_and_the_deck_s_figure_is_pinned():
+    """One seed: the paired target-bootstrap CI must exclude 0 AND |mean gain| >= min_abs_gain;
+    `better` and `worse` are symmetric, everything else is `undecided`. 0.012 is the deck's
+    pre-registered floor (the largest seed-to-seed spread measured on v5e, 0.0895 vs 0.0780)."""
+    assert S.MIN_ABS_GAIN_DECK == 0.012
+    kw = dict(seed_id=1, resamples=2000, seed=7, ci=0.95, min_abs_gain=0.012)
+    up = S.decide_single(_gains([0.05] * 30 + [0.02] * 6), COMP, **kw)["arms"]["l1seq"]
+    assert up["verdict"] == S.BETTER and up["ci_excludes_0"] and up["abs_gain_ge_min"]
+    assert up["ci"][0] <= up["mean_gain"] <= up["ci"][1] and up["seed"] == 1
+    down = S.decide_single(_gains([-0.05] * 30 + [-0.02] * 6), COMP, **kw)["arms"]["l1seq"]
+    assert down["verdict"] == S.WORSE and down["mean_gain"] < 0
+    # a clear interval below the floor is undecided; a big mean with a wide interval too
+    small = S.decide_single(_gains([0.005] * 36), COMP, **kw)["arms"]["l1seq"]
+    assert small["verdict"] == S.UNDECIDED and small["ci_excludes_0"] and not small["abs_gain_ge_min"]
+    noisy = S.decide_single(_gains([0.5, -0.5] * 18), COMP, **kw)["arms"]["l1seq"]
+    assert noisy["verdict"] == S.UNDECIDED and not noisy["ci_excludes_0"]
+    d = S.decide_single(_gains([0.05] * 36), COMP, **kw)
+    assert d["better"] == ["l1seq"] and d["worse"] == []
+    missing = S.decide_single({"l1seq": {2: {}}}, COMP, **kw)["arms"]["l1seq"]
+    assert missing["verdict"] == S.UNDECIDED and "missing" in missing["reason"]
+    with pytest.raises(S.ScoreError, match="min_abs_gain must be > 0"):
+        S.decide_single(_gains([0.05] * 36), COMP, **{**kw, "min_abs_gain": 0.0})
+    # reproducible in the rng seed, like the two-seed rule
+    assert S.decide_single(_gains([0.05] * 30 + [0.02] * 6), COMP, **kw) == \
+        S.decide_single(_gains([0.05] * 30 + [0.02] * 6), COMP, **kw)
+
+
+def _single_gate(**kw):
+    return _gate(seeds=[1], min_abs_gain=0.012, **kw)
+
+
+def _single_campaign(gain=4, base=2, **kw):
+    return [_job("none", 1, {t: base for t in COMP}, **kw),
+            _job("lean_core", 1, {t: max(0, base + gain) for t in COMP}, **kw),
+            _job("top100", 1, {t: base for t in COMP}, **kw)]
+
+
+def test_a_one_seed_stanza_emits_the_single_run_rows_and_never_the_two_seed_rule_s():
+    jobs = _single_campaign()
+    detail = _detail(jobs, ptr16={(a, 1): {"ratio": 0.9, "pred_share": 0.09, "gold_share": 0.1,
+                                          "n_rows": 10, "n_real_masked": 100} for a in ARMS})
+    r = _rows(detail, _single_gate())
+    assert r["eval.s43f_runs_complete"]["measured"] == 3
+    assert r["eval.s43f_single_verdict.lean_core"]["measured"] == S.BETTER
+    assert r["eval.s43f_single_gain.lean_core"]["measured"] > 0.012
+    lo, hi = r["eval.s43f_single_ci95.lean_core"]["measured"]
+    assert 0 < lo <= hi
+    assert r["eval.s43f_single_verdict.top100"]["measured"] == S.UNDECIDED
+    assert "eval.s43f_paired_gain.lean_core.seed1" in r            # the per-seed input stays
+    for k in ("eval.s43f_d7", "eval.s43f_paired_gain_ci95.lean_core", "eval.s43f_qualifies.lean_core"):
+        assert k not in r, k                                         # the two-seed rule did not run
+    worse = _rows(_detail(_single_campaign(gain=-2), ptr16=detail["ptr16"]), _single_gate())
+    assert worse["eval.s43f_single_verdict.lean_core"]["measured"] == S.WORSE
+    # a validity failure leaves every verdict undecided, by the same UNREAD discipline
+    unread = _rows(_detail(jobs, conflicts=3, ptr16=detail["ptr16"]), _single_gate())
+    assert unread["eval.s43f_single_verdict.lean_core"]["measured"] == S.UNDECIDED
+    assert "UNREAD" in unread["eval.s43f_single_verdict.lean_core"]["source"]
+    with pytest.raises(S.ScoreError, match="min_abs_gain"):
+        S.s43f_measurements(detail, _gate(seeds=[1]))
+    # the two-seed stanzas are byte-for-byte what they were
+    two = _rows(_detail(_campaign(gain_lc=(4, 4))))
+    assert two["eval.s43f_d7"]["measured"] == "lean_core" and "eval.s43f_single_gain.lean_core" not in two
+
+
+def test_jobs_are_keyed_by_run_tier_when_the_stage_declares_arms_by_tier():
+    """X-074's defect: a flat control and a flat AR arm on one view both record the view's D7
+    arm `none`, so the scorer saw "two headline jobs for none" and, had it not, would have filed
+    the AR arm as a control. Keyed by the run's tier they are two arms, and the control is the
+    declared `control_tier`'s."""
+    def job(arm, tier, seed, solved, run_arm=None):
+        j = _job(arm, seed, solved)
+        j.run_tier, j.run_arm = tier, run_arm
+        return j
+
+    jobs = []
+    for s in SEEDS:
+        jobs += [job("none", "pilot-ctl", s, {t: 2 for t in COMP}),
+                 job("none", "pilot-ar", s, {t: 6 for t in COMP}, run_arm="ar")]
+    with pytest.raises(S.ScoreError, match="two headline jobs for none"):
+        S.s43f_measurements(_detail(jobs, r9={"none": True, "ar": True}),
+                            _gate(arms=["none", "ar"]))
+    gate = _gate(arms=["none", "ar"], arms_by_tier={"pilot-ctl": "none", "pilot-ar": "ar"},
+                 control_tier="pilot-ctl")
+    assert S.label_jobs(jobs, gate) == "none" and [j.label for j in jobs[:2]] == ["none", "ar"]
+    r = {m["key"]: m for m in S.s43f_measurements(_detail(jobs, r9={"none": True, "ar": True}), gate)}
+    assert r["eval.s43f_paired_gain.ar.seed1"]["measured"] > 0
+    assert "pass@32(none)" in r["eval.s43f_paired_gain.ar.seed1"]["source"]
+    assert r["eval.s43f_d7"]["measured"] == "ar"
+    # the control may be an arm NOT named `none`, and `none` need not exist at all
+    swapped = _gate(arms=["ctl", "ar"], arms_by_tier={"pilot-ctl": "ctl", "pilot-ar": "ar"},
+                    control_tier="pilot-ctl")
+    assert S.label_jobs(jobs, swapped) == "ctl"
+    r2 = {m["key"]: m for m in S.s43f_measurements(_detail(jobs, r9={"ctl": True, "ar": True}), swapped)}
+    assert "pass@32(ctl)" in r2["eval.s43f_paired_gain.ar.seed1"]["source"]
+    # refusals: no run_tier, an unmapped tier, a control tier outside the table, a table without
+    # `none` and without a control, a control_tier without a table
+    bare = _job("none", 1, {})
+    with pytest.raises(S.ScoreError, match="records no run_tier"):
+        S.label_jobs([bare], gate)
+    bare.run_tier = "other"
+    with pytest.raises(S.ScoreError, match="not in arms_by_tier"):
+        S.label_jobs([bare], gate)
+    with pytest.raises(S.ScoreError, match="control_tier 'x' is not"):
+        S.label_jobs(jobs, {**gate, "control_tier": "x"})
+    with pytest.raises(S.ScoreError, match="no control"):
+        S.label_jobs(jobs, {"arms_by_tier": {"pilot-ctl": "ctl", "pilot-ar": "ar"}})
+    with pytest.raises(S.ScoreError, match="without arms_by_tier"):
+        S.label_jobs(jobs, {"control_tier": "pilot-ctl"})
+    # no table: the pre-v6 reading, label = the view's arm, control = none
+    assert S.label_jobs(jobs, _gate()) == "none" and {j.label for j in jobs} == {"none"}
+
+
+def test_the_per_slice_population_sha_map_is_read_at_the_population_key():
+    jobs = _campaign()
+    detail = _detail(jobs, population={"names": NAMES, "sha": SHA, "final": True, "key": "init"})
+    gate = {**GATE, "populations_sha": {"init": SHA, "std": "b" * 64}}
+    r = _rows(detail, gate)
+    assert r["eval.s43f_population_sha"]["verdict"] == "pass"
+    assert "populations_sha.init" in r["eval.s43f_population_sha"]["source"]
+    # the wrong key for this sha, and a key the map does not pin, both fail
+    assert _rows(_detail(jobs, population={**detail["population"], "key": "std"}), gate)[
+        "eval.s43f_population_sha"]["verdict"] == "fail"
+    bad = _rows(_detail(jobs, population={**detail["population"], "key": "p2m"}), gate)[
+        "eval.s43f_population_sha"]
+    assert bad["verdict"] == "fail" and bad["target"] == "(not yet committed)"
+    # the scalar pin is untouched for the default key, and ignored for a slice
+    assert _rows(_detail(jobs))["eval.s43f_population_sha"]["verdict"] == "pass"
+    assert _rows(_detail(jobs, population={**detail["population"], "key": "init"}))[
+        "eval.s43f_population_sha"]["verdict"] == "fail"
+
+
+def test_load_jobs_reads_run_arm_and_filters_by_population_sha(tmp_path):
+    import json
+
+    from scmd.eval.v5e_cli import load_job, load_jobs
+
+    def write(d, man):
+        d.mkdir(parents=True)
+        (d / "draws.jsonl").write_text(json.dumps({"target": "t", "draw": 0, "text": ":= x",
+                                                   "proof_sha": "p", "decode_error": None}) + "\n")
+        (d / "manifest.json").write_text(json.dumps(man))
+
+    base = {"arm": "none", "seed": 1, "draw_identity": "h|cuda:0|c", "checkpoint": {}}
+    write(tmp_path / "draws" / "ctl" / "seed1", {**base, "population_sha": "a" * 64, "run_tier": "t-ctl"})
+    write(tmp_path / "draws" / "ar" / "seed1", {**base, "population_sha": "a" * 64, "run_tier": "t-ar",
+                                                 "run_arm": "ar"})
+    write(tmp_path / "draws" / "other" / "seed1", {**base, "population_sha": "b" * 64, "run_tier": "t-ctl"})
+    jobs = load_jobs(tmp_path, {})
+    assert len(jobs) == 3 and {j.run_arm for j in jobs} == {None, "ar"}
+    assert {j.label for j in jobs} == {"none"}                      # until a stage labels them
+    assert [j.run_tier for j in load_jobs(tmp_path, {}, population_sha="a" * 64)] == ["t-ar", "t-ctl"]
+    assert len(load_jobs(tmp_path, {}, population_sha="b" * 64)) == 1
+    assert load_job(tmp_path / "draws" / "ar" / "seed1", {}).run_arm == "ar"

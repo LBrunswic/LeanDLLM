@@ -131,3 +131,42 @@ def test_an_ar_draw_decodes_one_record_per_draw_and_is_deterministic(box):
     assert [r["draw"] for r in a] == list(range(5))
     assert a == b, "a target's AR draws depend on (draw_seed, key) alone"
     assert all(r["text"] is not None or r["decode_error"] is not None for r in a)
+
+
+# ── X-074 fix (ii): `v5e-ptr` on a causal checkpoint is teacher-forced, never `score_positions` ──
+def test_pointer_emission_on_a_causal_checkpoint_is_teacher_forced_and_deterministic(box):
+    from scmd.train.ema import Ema
+
+    src, model = box
+    side = src.splits_doc["assignment_by_id"]
+    rows = [i for i, c in enumerate(src.shard.const.tolist())
+            if any(v == "test" for v in side[str(int(c))].values())]
+    ema = Ema(model, decay=0.9)
+    rec = D.pointer_emission(model, ema, src, rows, seed=1, micro=4)
+    assert rec["arm_path"] == "ar_teacher_forced" and rec["ar_scoring"] == "all"
+    assert "ArObjective" in rec["rule"] and "teacher-forced" in rec["rule"]
+    assert rec["n_real_masked"] > 0 and rec["n_gold_pointer"] > 0
+    assert rec["ratio"] == pytest.approx(rec["n_pred_pointer"] / rec["n_gold_pointer"])
+    assert rec["n_real_masked"] == sum(len(src.asm.assemble(r).proof) for r in rows), \
+        "under `all` every real position is scored exactly once; the tail is never counted"
+    assert rec == D.pointer_emission(model, ema, src, rows, seed=1, micro=4)
+    nat = D.pointer_emission(model, ema, src, rows, seed=1, micro=4, ar_scoring="natural")
+    assert nat["arm_path"] == "ar_teacher_forced" and nat["ar_scoring"] == "natural"
+    assert nat["n_real_masked"] == rec["n_real_masked"] and nat["n_gold_pointer"] == rec["n_gold_pointer"]
+    # the bidirectional path is what it was, and says so
+    from scmd.model.scmd import build
+    torch.manual_seed(0)
+    bi = build("t_v5e").eval()
+    rec_bi = D.pointer_emission(bi, Ema(bi, decay=0.9), src, rows, seed=1, micro=4)
+    assert rec_bi["arm_path"] == "mdlm_corruption" and "ar_scoring" not in rec_bi
+    assert "MdlmObjective" in rec_bi["rule"]
+
+
+def test_v5e_ptr_admits_a_tree_sidecar_and_a_population_key():
+    from scmd.eval.cli import build_parser
+
+    ns = build_parser().parse_args(["v5e-ptr", "--config", "c", "--run", "r", "--out", "o",
+                                    "--tree-sidecar", "sc", "--population-key", "init"])
+    assert ns.tree_sidecar == "sc" and ns.population_key == "init"
+    ns = build_parser().parse_args(["v5e-ptr", "--config", "c", "--run", "r", "--out", "o"])
+    assert ns.tree_sidecar == "" and ns.population_key == ""

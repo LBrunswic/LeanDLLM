@@ -50,18 +50,27 @@ from typing import Any, Final
 #: `heldout_loss` and the three splits are `heldout_loss/<split>`.
 METRIC: Final[str] = "heldout_loss"
 
-#: P17's class split of the same scored positions, logged beside `heldout_loss` (union only). The
-#: headline metric is ~91% `<pad>` positions and dilutes a content difference ~11.5x
+#: P17's class split of the same scored positions, logged beside `heldout_loss` — over the union
+#: AND, since corpus v6 (WP-C, 2026-10-19), per population as `<metric>/<split>`. The headline
+#: metric is ~91% `<pad>` positions and dilutes a content difference ~11.5x
 #: (`doc/canvas-ladder-2026-09-10.md`); `heldout_content_loss` (content + pointer positions, the
 #: `<eos>` terminator excluded so arms with and without one share the key) is the ranking key P17
-#: pre-registered. All are the DEFAULT `1/t` estimator whatever the run trains on.
+#: pre-registered, and `heldout_content_loss/<slice>` is what a v6 `[curriculum]` held-out trigger
+#: reads. `heldout_contentonly_loss` is CLASS_CONTENT alone — the statistic the 2026-10-18 training
+#: review's `content_loss_per_content_weight` reports, kept beside the ranking key for parity. All
+#: are the DEFAULT `1/t` estimator whatever the run trains on.
 CLASS_METRICS: Final[tuple[str, ...]] = ("heldout_content_loss", "heldout_tail_loss",
-                                         "heldout_ptr_loss", "heldout_eos_loss")
+                                         "heldout_ptr_loss", "heldout_eos_loss",
+                                         "heldout_contentonly_loss")
 #: R9 in the loop: at t = 1 (the canvas fully masked, where sampling starts), is the pointer placed?
 #: `top1` is the full-output argmax equal to the gold pointer; `slot_top1` the argmax over pointer
-#: logits only; `isgold` whether that slot argmax is ANY gold slot of the example.
+#: logits only; `isgold` whether that slot argmax is ANY gold slot of the example. Per population
+#: too, since v6.
 PTR_T1_METRICS: Final[tuple[str, ...]] = ("heldout_ptr_top1_t1", "heldout_ptr_slot_top1_t1",
                                           "heldout_ptr_isgold_t1")
+#: The per-population rows `rows()` emits beside each `heldout_loss/<split>`: every class metric
+#: and every t = 1 pointer metric, as `<metric>/<split>` (`EvalKey` grammar, the split in the name).
+PER_POPULATION_METRICS: Final[tuple[str, ...]] = CLASS_METRICS + PTR_T1_METRICS
 
 
 from scmd.train.evalspec import EvalSpec  # noqa: E402 - M7 -> M5, the allowed direction
@@ -108,6 +117,10 @@ class InLoopEval:
             micro_batch=eval_spec.micro_batch, shard=shard, corpus_id=corpus_id,
             # corpus v5e: the view's own splits (no temporal side); `schemas.SPLITS` otherwise.
             splits=splits,
+            # corpus v6: a stratified `limit` (no slice empty) or an explicit per-split quota.
+            stratified=eval_spec.stratified,
+            limit_per_split=(dict(eval_spec.limit_per_split) if eval_spec.limit_per_split
+                             else None),
         )
         # DEFAULT weights always — the held-out estimator must not move with the arm's training
         # weights — but the arm's TARGET: an `<eos>` arm is scored on the sequence it learns, and a
@@ -169,8 +182,11 @@ class InLoopEval:
                if ac_dtype is not None and dev_type != "cpu" else contextlib.nullcontext())
 
         was_training = bool(getattr(model, "training", False))
-        cls_acc: dict[str, float] = {}
-        ptr_acc: dict[str, float] = {}
+        # PER CHUNK, never a running union total: a chunk is membership-uniform (`heldout.Chunk`),
+        # so a per-population class loss is an EXACT sum over the chunks `design.chunks_in(pop)`
+        # names, computed once per chunk and re-aggregated per population below.
+        cls_by_chunk: list[dict[str, float]] = [{} for _ in self.built]
+        ptr_by_chunk: list[dict[str, float]] = [{} for _ in self.built]
         t0 = time.time()
         # `ema.average_parameters` is the EMA weights if there is an EMA, else a no-op context —
         # the offline pass scores under EMA and an in-loop point that did not would not be on the
@@ -189,13 +205,13 @@ class InLoopEval:
                             lt = self.objective.fold(spos)
                             sc.add(ci, j, loss_sum=float(lt.loss_sum), denom=float(lt.denom),
                                    n_masked=int(lt.n_masked))
-                            _add_classes(cls_acc, spos)
+                            _add_classes(cls_by_chunk[ci], spos)
                         for c in corr[n_grid:]:
                             spos = self.objective.score_positions(model, dev_batch,
                                                                   corruption=self._to_device(c))
                             # `V_out`, the first pointer id: a D7 core arm's core rows are
                             # vocabulary, and `vocab_size` would score them as pointers.
-                            _add_ptr_t1(ptr_acc, spos, dev_batch["proof"],
+                            _add_ptr_t1(ptr_by_chunk[ci], spos, dev_batch["proof"],
                                         output_vocab(model.cfg))
                     else:
                         lt = self.objective.terms(model, dev_batch)
@@ -216,7 +232,13 @@ class InLoopEval:
                             for p in (UNION, *self.design.splits)},
         }
         if self.arm == "scmd":
-            out["classes"] = _class_rows(cls_acc, ptr_acc)
+            by_pop = {(p or "union"): _class_rows(*_sum_over(cls_by_chunk, ptr_by_chunk,
+                                                              self.design.chunks_in(p)))
+                      for p in (UNION, *self.design.splits)}
+            # `classes` stays the UNION's (every reader before v6); `classes_by_population` is the
+            # same rows per population, the union included under "union".
+            out["classes"] = by_pop["union"]
+            out["classes_by_population"] = by_pop
             out["eos_terminator"] = bool(getattr(self.objective, "eos_terminator", False))
         if with_per_chunk:
             # THE PER-CHUNK VECTOR, off by default. `rows()` never reads it and the in-loop path
@@ -249,19 +271,29 @@ class InLoopEval:
     def rows(self, scored: Mapping[str, Any]) -> list[tuple[str, float, int]]:
         """`(eval key name, value, n)` per population — what `MetricStore.log_eval` takes.
 
-        The union first, so a reader scanning the log sees the headline before the breakdown.
+        ORDER: `heldout_loss` (union) then `heldout_loss/<split>` for each split, so a reader
+        scanning the log sees the headline before the breakdown; then the union's class and t = 1
+        pointer rows under their bare names (every consumer before v6); then the same rows per
+        split as `<metric>/<split>`, each with that population's `n_rows`. A class whose weight is
+        zero in a population (no `<eos>` on a corpus without one; no pointer at t = 1 in a slice
+        with none) emits NO row rather than a NaN — `EvalKey`'s grammar carries the split, so a
+        v6 `[curriculum]` trigger reads `heldout_content_loss/<slice>` directly.
         """
         out: list[tuple[str, float, int]] = []
-        for pop, agg in scored["populations"].items():
+        pops = scored["populations"]
+        for pop, agg in pops.items():
             name = METRIC if pop == "union" else f"{METRIC}/{pop}"
             loss = agg.get("loss")
             if loss is None:
                 continue
             out.append((name, float(loss), int(agg.get("n_rows", 0))))
-        n_union = int(scored["populations"].get("union", {}).get("n_rows", 0))
-        for name, value in (scored.get("classes") or {}).items():
-            if value is not None:
-                out.append((name, float(value), n_union))
+        by_pop = scored.get("classes_by_population") or (
+            {"union": scored["classes"]} if scored.get("classes") else {})
+        for pop, classes in by_pop.items():
+            n = int(pops.get(pop, {}).get("n_rows", 0))
+            for name, value in (classes or {}).items():
+                if value is not None:
+                    out.append((name if pop == "union" else f"{name}/{pop}", float(value), n))
         return out
 
     def as_dict(self) -> dict[str, Any]:
@@ -284,7 +316,8 @@ def _add_classes(acc: dict[str, float], spos: Any) -> None:
     lw = (spos.losses.detach() * spos.base_weights.detach()).double()
     w = spos.base_weights.detach().double()
     for key, cls in (("content", (CLASS_CONTENT, CLASS_POINTER)), ("tail", (CLASS_TAIL,)),
-                     ("ptr", (CLASS_POINTER,)), ("eos", (CLASS_EOS,))):
+                     ("ptr", (CLASS_POINTER,)), ("eos", (CLASS_EOS,)),
+                     ("contentonly", (CLASS_CONTENT,))):
         sel = sum((spos.classes == c) for c in cls).bool()
         acc[f"{key}_m"] = acc.get(f"{key}_m", 0.0) + float(lw[sel].sum())
         acc[f"{key}_w"] = acc.get(f"{key}_w", 0.0) + float(w[sel].sum())
@@ -323,6 +356,20 @@ def _add_ptr_t1(acc: dict[str, float], spos: Any, proof: Any, vocab_size: int) -
     acc["isgold"] = acc.get("isgold", 0.0) + float(is_gold.sum())
 
 
+def _sum_over(cls_by_chunk: Sequence[Mapping[str, float]], ptr_by_chunk: Sequence[Mapping[str, float]],
+              chunks: Sequence[int]) -> tuple[dict[str, float], dict[str, float]]:
+    """The accumulators of `chunks`, summed key by key — the per-population aggregate is the plain
+    sum of per-chunk sums because every chunk is membership-uniform (`heldout.Chunk`)."""
+    cls_acc: dict[str, float] = {}
+    ptr_acc: dict[str, float] = {}
+    for c in chunks:
+        for k, v in cls_by_chunk[c].items():
+            cls_acc[k] = cls_acc.get(k, 0.0) + float(v)
+        for k, v in ptr_by_chunk[c].items():
+            ptr_acc[k] = ptr_acc.get(k, 0.0) + float(v)
+    return cls_acc, ptr_acc
+
+
 def _class_rows(cls_acc: Mapping[str, float], ptr_acc: Mapping[str, float]) -> dict[str, Any]:
     def ratio(m: str, w: str) -> float | None:
         return cls_acc[m] / cls_acc[w] if cls_acc.get(w) else None
@@ -332,6 +379,7 @@ def _class_rows(cls_acc: Mapping[str, float], ptr_acc: Mapping[str, float]) -> d
             "heldout_tail_loss": ratio("tail_m", "tail_w"),
             "heldout_ptr_loss": ratio("ptr_m", "ptr_w"),
             "heldout_eos_loss": ratio("eos_m", "eos_w"),
+            "heldout_contentonly_loss": ratio("contentonly_m", "contentonly_w"),
             "heldout_ptr_top1_t1": ptr_acc["top1"] / n if n else None,
             "heldout_ptr_slot_top1_t1": ptr_acc["slot_top1"] / n if n else None,
             "heldout_ptr_isgold_t1": ptr_acc["isgold"] / n if n else None}

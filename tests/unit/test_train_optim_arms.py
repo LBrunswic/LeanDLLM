@@ -49,6 +49,70 @@ def test_wsd_holds_peak_then_decays_over_the_last_fraction(shape, mid):
     assert s.as_dict()["shape"] == "wsd"
 
 
+def test_a_cooldown_branch_reproduces_the_trunks_lr_prefix_and_decays_from_the_branch_step():
+    """`--branch-from`'s continuity rule. A WSD trunk holds its peak to step 80 of 100; a branch
+    at s = 50 with D = 25 re-targets to T' = 75 under `cooldown_recipe`, equals the trunk at every
+    k <= 50, and decays FROM 50 — `decay_start == s`, not `>= s` by accident."""
+    from scmd.train.loop import cooldown_recipe, require_lr_prefix, schedule_from_resolved
+
+    trunk = LrSchedule(peak=1.0, floor=1e-3, warmup_steps=10, total_steps=100, shape="wsd",
+                       decay_frac=0.2)
+    recipe = cooldown_recipe(50, 25)
+    assert recipe == {"schedule_shape": "wsd", "decay_frac": 25 / 75, "schedule_total_steps": 75}
+    branch = LrSchedule(peak=1.0, floor=1e-3, warmup_steps=10, total_steps=75, shape="wsd",
+                        decay_frac=recipe["decay_frac"])
+    require_lr_prefix(trunk, branch, 50)
+    assert branch.decay_start == 50
+    assert all(branch.lr(k) == trunk.lr(k) for k in range(51))
+    assert branch.lr(50) == 1.0 and branch.lr(75) == pytest.approx(1e-3)
+    assert branch.lr(62) < trunk.lr(62) == 1.0, "past s the branch decays while the trunk holds"
+    # The same rule through a checkpoint's `config_resolved`, which is how `Trainer.branch` reads it.
+    tc = TrainConfig(n_examples=1_000, micro_batch=5, accum_steps=2, epochs=1, warmup_steps=10,
+                     peak_lr=1.0, floor_lr=1e-3, schedule_shape="wsd", decay_frac=0.2)
+    assert schedule_from_resolved(tc.resolved()) == tc.schedule() == trunk
+    # Rounding is asserted, not trusted: a recipe whose `round(T'(1 - f'))` misses s is refused.
+    for s_, d in ((0, 7), (200_000, 50_000), (263_800, 26_380), (3, 1)):
+        assert LrSchedule(peak=1.0, floor=1e-3, warmup_steps=0, total_steps=s_ + d, shape="wsd",
+                          decay_frac=cooldown_recipe(s_, d)["decay_frac"]).decay_start == s_
+    with pytest.raises(ValueError):
+        cooldown_recipe(10, 0)
+
+
+def test_a_cosine_trunk_and_a_decay_that_already_started_are_both_refused():
+    from scmd.train.loop import require_lr_prefix
+
+    cosine = LrSchedule(peak=1.0, floor=1e-3, warmup_steps=10, total_steps=100)
+    wsd = LrSchedule(peak=1.0, floor=1e-3, warmup_steps=10, total_steps=100, shape="wsd",
+                     decay_frac=0.2)
+    branch = LrSchedule(peak=1.0, floor=1e-3, warmup_steps=10, total_steps=75, shape="wsd",
+                        decay_frac=25 / 75)
+    # Inside warmup the two schedules coincide, so a cosine trunk IS branchable there — and only there.
+    require_lr_prefix(cosine, branch, 9)
+    with pytest.raises(C.NotBranchable, match="cosine trunk cannot be branched"):
+        require_lr_prefix(cosine, branch, 50)
+    # A WSD trunk branched AFTER its own decay began: the trunk's lr(k) has left the peak.
+    with pytest.raises(C.NotBranchable, match="lr\\(81\\)"):      # lr(80) is still the peak at p = 0
+        require_lr_prefix(wsd, LrSchedule(peak=1.0, floor=1e-3, warmup_steps=10, total_steps=120,
+                                          shape="wsd", decay_frac=30 / 120), 90)
+    # A branch whose decay began BEFORE s has already left the peak at decay_start + 1 under every
+    # strictly decreasing shape, so the prefix clause catches it first (lr(41) here, decay_start 40).
+    early = LrSchedule(peak=1.0, floor=1e-3, warmup_steps=10, total_steps=60, shape="wsd",
+                       decay_frac=20 / 60)
+    with pytest.raises(C.NotBranchable, match="lr\\(41\\)"):
+        require_lr_prefix(wsd, early, 50)
+    # The `decay_start >= s` clause is reachable on its own only when the decay changes nothing —
+    # `floor == peak` — and it still refuses: a schedule whose decay nominally began before the
+    # branch is not the cooldown recipe, whatever its values happen to be.
+    flat = LrSchedule(peak=1.0, floor=1.0, warmup_steps=10, total_steps=60, shape="wsd",
+                      decay_frac=20 / 60)
+    assert flat.decay_start == 40 and all(flat.lr(k) == wsd.lr(k) for k in range(51))
+    with pytest.raises(C.NotBranchable, match="before the branch point"):
+        require_lr_prefix(wsd, flat, 50)
+    # Refused, not merely different: `NotBranchable` is a `ConfigDrift`, so a caller catching the
+    # resume family catches this.
+    assert issubclass(C.NotBranchable, C.ConfigDrift)
+
+
 def test_train_config_omits_every_p17_field_at_default_and_records_a_set_one():
     base = TrainConfig(n_examples=1000).resolved()
     for k in ("schedule_shape", "decay_frac", "decay_shape", "cooldown_beta2", "optimizer",
