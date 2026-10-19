@@ -1890,3 +1890,77 @@ def test_a_run_id_with_no_rows_is_not_refused(tmp_path):
             self.run_id = "never-seen"
 
     Runner.refuse_stale_index(_R())
+
+
+# ══ V6 (WP-F, review F7): `ckpt.keep_all`, the step-keyed keep-everything switch ═════════════════
+def test_keep_all_is_optional_off_by_default_and_on_every_record_the_start_event_carries():
+    """Absent from every committed config (so no `config_hash` moves — `test_train_optional_schema`
+    proves the frozen six declare no optional key and the tree fixture that `micro.toml` moved by
+    the inert keys alone); `False` when absent; and in `as_dict()`, which is what the `start` event
+    records as `spec`."""
+    spec = _spec()
+    assert spec.ckpt_keep_all is False
+    assert "keep_all" not in spec.resolved["ckpt"]
+    assert spec.as_dict()["ckpt_keep_all"] is False
+    for p in sorted(CONFIGS.glob("*.toml")):
+        s = R.RunSpec.load(p)
+        assert s.ckpt_keep_all is False, p.name
+        if p.name not in ("micro.toml",) and "micro.toml" not in p.read_text(encoding="utf-8"):
+            assert "keep_all" not in s.resolved["ckpt"], f"{p.name} declares keep_all"
+    on = _spec(**{"ckpt.keep_all": True, "ckpt.retain": 0, "ckpt.pin_first": 0})
+    assert on.ckpt_keep_all is True and on.as_dict()["ckpt_keep_all"] is True
+    assert on.config_hash() != spec.config_hash(), "a declared keep_all is a different run"
+
+
+@pytest.mark.parametrize("over, msg", [
+    ({"ckpt.retain": 0}, "without ckpt.keep_all"),
+    ({"ckpt.keep_all": True}, "retain"),                                   # retain stays 16
+    ({"ckpt.keep_all": True, "ckpt.retain": 0, "ckpt.pin_first": 2}, "pin_first"),
+    ({"ckpt.keep_all": True, "ckpt.retain": 0, "ckpt.pin_first": 0, "ckpt.keep_epochs": [1],
+      "ckpt.every_steps": 0}, "keep_epochs"),
+])
+def test_keep_all_and_retain_zero_imply_each_other_and_a_mixed_policy_is_refused(over, msg):
+    with pytest.raises(R.RunError, match=msg):
+        _spec(**over)
+
+
+def test_keep_all_is_allowed_under_a_curriculum_because_it_is_keyed_by_step():
+    """`keep_epochs` is refused under `[curriculum]` (an epoch is no fixed population there);
+    `keep_all` names no epoch and is the switch the v6 arms use."""
+    cfg = config_mod.resolve(CONFIGS / "micro.toml")
+    cfg["ckpt"] = {**cfg["ckpt"], "every_steps": 100, "retain": 0, "pin_first": 0,
+                   "keep_epochs": [], "keep_all": True}
+    cfg["optim"] = {**cfg["optim"], "warmup_steps": 10}
+    cfg["data"] = {**cfg["data"], "source": "shards"}
+    cfg["curriculum"] = {"enabled": True, "total_steps": 1000,
+                         "phases": [{"name": "a", "add": ["init"]},
+                                    {"name": "b", "add": ["mathlib"], "start_frac": 0.5}]}
+    spec = R.RunSpec.from_resolved(cfg)
+    assert spec.ckpt_keep_all and spec.curriculum_spec.enabled and spec.ckpt_keep_steps == ()
+
+
+def test_the_runner_hands_keep_all_to_prune(monkeypatch, tmp_path):
+    """`Runner.checkpoint` is where the policy acts (as `test_train_v5e_configs` asserts for
+    `keep_steps`); with `keep_all` every call must say so, or `prune` would refuse `keep_last = 0`."""
+    from types import SimpleNamespace
+
+    from scmd.train import ckpt as C
+
+    seen: dict[str, Any] = {}
+    monkeypatch.setattr(C, "prune", lambda d, **kw: seen.update(kw) or [])
+    spec = _spec(**{"ckpt.keep_all": True, "ckpt.retain": 0, "ckpt.pin_first": 0})
+    trainer = SimpleNamespace(step=7, save=lambda d, **kw: tmp_path / "step_00000007")
+    runner = R.Runner(spec=spec, host=SimpleNamespace(name="h"),
+                      store=SimpleNamespace(run=lambda rid: None),
+                      handle=SimpleNamespace(run_id="r", event=lambda *a, **k: None),
+                      trainer=trainer, source=None, paths=R.RunPaths(tmp_path), flops=None,
+                      device="cpu")
+    runner.checkpoint()
+    assert seen == {"keep_last": 0, "keep_steps": (), "pin_first": 0, "keep_all": True}
+    # and the real `prune` under that call keeps everything rather than refusing
+    monkeypatch.undo()
+    for step in (1, 2, 3):
+        stem = C.stem_for(tmp_path, step)
+        for p in C._paths(stem):
+            p.write_bytes(b"x")
+    assert C.prune(tmp_path, **seen) == [] and len(C.list_checkpoints(tmp_path)) == 3

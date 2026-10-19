@@ -330,9 +330,12 @@ def _gains(vals):
 
 def test_decide_single_is_two_sided_with_a_gain_floor_and_the_deck_s_figure_is_pinned():
     """One seed: the paired target-bootstrap CI must exclude 0 AND |mean gain| >= min_abs_gain;
-    `better` and `worse` are symmetric, everything else is `undecided`. 0.012 is the deck's
-    pre-registered floor (the largest seed-to-seed spread measured on v5e, 0.0895 vs 0.0780)."""
-    assert S.MIN_ABS_GAIN_DECK == 0.012
+    `better` and `worse` are symmetric, everything else is `undecided`. The deck's floor is 0.02
+    since r4 (review F3: the seed spread of the PAIRED GAIN, re-derived from the fixture in
+    `test_the_decision_floor_is_the_paired_gain_seed_spread_rounded_up`); r3's 0.012 was a level
+    spread and is kept only as the superseded figure. The rule itself is exercised at 0.012 here
+    so the floor cases below stay the same cases."""
+    assert S.MIN_ABS_GAIN_DECK == 0.02 and S.MIN_ABS_GAIN_R3 == 0.012
     kw = dict(seed_id=1, resamples=2000, seed=7, ci=0.95, min_abs_gain=0.012)
     up = S.decide_single(_gains([0.05] * 30 + [0.02] * 6), COMP, **kw)["arms"]["l1seq"]
     assert up["verdict"] == S.BETTER and up["ci_excludes_0"] and up["abs_gain_ge_min"]
@@ -353,6 +356,90 @@ def test_decide_single_is_two_sided_with_a_gain_floor_and_the_deck_s_figure_is_p
     # reproducible in the rng seed, like the two-seed rule
     assert S.decide_single(_gains([0.05] * 30 + [0.02] * 6), COMP, **kw) == \
         S.decide_single(_gains([0.05] * 30 + [0.02] * 6), COMP, **kw)
+
+
+def test_the_decision_floor_is_the_paired_gain_seed_spread_rounded_up():
+    """r4 change #12 / review F3. The single-run rule reads a PAIRED GAIN, so the seed noise it must
+    clear is the spread of that gain across seeds — which v5e measured on four two-seed arms. The
+    fixture carries the eight per-seed rows verbatim from the two campaign summaries; the floor is
+    the largest spread rounded UP to the next 0.01, and the stanza key stays authoritative."""
+    import json
+    import math
+    from pathlib import Path
+
+    fx = json.loads((Path(__file__).resolve().parents[2] / "tests" / "fixtures"
+                     / "v5e_paired_gain_spread.json").read_text(encoding="utf-8"))
+    spreads = {a: abs(r["seed1"] - r["seed2"]) for a, r in fx["paired_gain"].items()}
+    assert set(spreads) == {"lean_core", "top100", "lean_core_shown", "init_shown"}
+    assert spreads["lean_core"] == pytest.approx(0.019217, abs=1e-6)
+    assert spreads["top100"] == pytest.approx(0.005641, abs=1e-6)
+    assert spreads["lean_core_shown"] == pytest.approx(0.011014, abs=1e-6)
+    assert spreads["init_shown"] == pytest.approx(0.002579, abs=1e-6)
+    floor = math.ceil(max(spreads.values()) / 0.01 - 1e-9) * 0.01
+    assert floor == pytest.approx(0.02) and fx["min_abs_gain"] == S.MIN_ABS_GAIN_DECK == 0.02
+    # the superseded r3 figure is a LEVEL spread — the rule never reads a level
+    lv = fx["level_pass32_complement"]["lean_core"]
+    assert abs(lv["seed1"] - lv["seed2"]) == pytest.approx(0.011508, abs=1e-6)
+    assert fx["superseded_r3_floor"]["value"] == S.MIN_ABS_GAIN_R3
+    # and the floor is wider than every spread it was built from, as a floor must be
+    assert all(sp < S.MIN_ABS_GAIN_DECK for sp in spreads.values())
+
+
+def test_the_two_sided_bootstrap_p_and_the_holm_adjustment():
+    """`p_two_sided` reads the SAME resampled means the interval does; `holm_adjust` is the
+    step-down with the running maximum and the clamp (Holm 1979), on a hand-computed case."""
+    import numpy as np
+
+    g = [0.05] * 30 + [0.02] * 6
+    st = S.bootstrap_means(g, resamples=2000, seed=7)
+    assert S.ci_of(st, 0.95) == S.bootstrap_ci(g, resamples=2000, seed=7, ci=0.95)
+    assert S.p_two_sided(st, float(np.mean(g))) == 0.0            # no resample crosses 0
+    assert S.p_two_sided(np.asarray([-1.0, 1.0, 2.0, 3.0]), 1.25) == pytest.approx(0.5)
+    assert S.p_two_sided(np.asarray([-1.0, 1.0, 2.0, 3.0]), -0.5) == pytest.approx(1.0)  # 3/4 x 2, clamped
+    assert S.p_two_sided(np.asarray([1.0, 2.0]), 0.0) == 1.0
+    # Holm on (0.01, 0.04, 0.03): sorted 0.01 x3 = 0.03, 0.03 x2 = 0.06, 0.04 x1 = 0.04 -> running max 0.06
+    assert S.holm_adjust({"a": 0.01, "b": 0.04, "c": 0.03}) == {
+        "a": pytest.approx(0.03), "c": pytest.approx(0.06), "b": pytest.approx(0.06)}
+    assert S.holm_adjust({"x": 0.5, "y": 0.9}) == {"x": 1.0, "y": 1.0}
+    assert S.holm_adjust({"only": 0.02}) == {"only": pytest.approx(0.02)}
+    assert S.holm_adjust({}) == {}
+
+
+def test_decide_single_under_holm_needs_the_adjusted_p_and_the_floor():
+    """`holm = True`: the family is every arm with the seed; an arm whose raw p clears alpha but
+    whose Holm-adjusted p does not is `undecided`, and the interval no longer decides. The raw and
+    adjusted p are on the record either way; `holm = False` is the pre-v6 rule unchanged."""
+    kw = dict(seed_id=1, resamples=4000, seed=11, ci=0.95, min_abs_gain=0.012)
+    rng = __import__("numpy").random.default_rng(3)
+    # a: a strong effect; b: a borderline one (raw p just under 0.05 at this draw); c: nothing
+    a = [0.05] * 30 + [0.02] * 6
+    b = list(rng.normal(0.03, 0.09, size=36))
+    c = list(rng.normal(0.0, 0.1, size=36))
+    gains = {"a": {1: dict(zip(COMP, a))}, "b": {1: dict(zip(COMP, b))},
+             "c": {1: dict(zip(COMP, c))}, "d": {2: {}}}
+    plain = S.decide_single(gains, COMP, **kw)
+    assert plain["holm"] is False and plain["arms"]["a"]["rule"] == "ci"
+    assert plain["arms"]["a"]["p_holm"] is None and plain["arms"]["a"]["p"] == 0.0
+    assert plain["arms"]["a"]["verdict"] == S.BETTER
+    h = S.decide_single(gains, COMP, holm=True, **kw)
+    assert h["holm"] is True and h["alpha"] == pytest.approx(0.05)
+    assert h["arms"]["d"]["verdict"] == S.UNDECIDED and "p" not in h["arms"]["d"]
+    fam = {k: v for k, v in h["arms"].items() if "p" in v}
+    assert all(v["family_size"] == 3 for v in fam.values())
+    assert h["arms"]["a"]["verdict"] == S.BETTER and h["arms"]["a"]["rejects"]
+    assert h["arms"]["c"]["verdict"] == S.UNDECIDED and not h["arms"]["c"]["rejects"]
+    # the adjusted p is never below the raw one and is the Holm map of the raw family
+    raw = {k: v["p"] for k, v in fam.items()}
+    assert {k: v["p_holm"] for k, v in fam.items()} == S.holm_adjust(raw)
+    assert all(v["p_holm"] >= v["p"] for v in fam.values())
+    # a borderline arm: find one deterministic case where raw < alpha <= adjusted, and show the two
+    # rules disagree on it in the one direction Holm exists for
+    rb = h["arms"]["b"]
+    if rb["p"] < 0.05 <= rb["p_holm"]:
+        assert rb["verdict"] == S.UNDECIDED and plain["arms"]["b"]["verdict"] != S.UNDECIDED or \
+            not plain["arms"]["b"]["abs_gain_ge_min"]
+    # the same CI numbers under both rules: Holm changes the test, not the interval
+    assert h["arms"]["a"]["ci"] == plain["arms"]["a"]["ci"]
 
 
 def _single_gate(**kw):
@@ -377,6 +464,15 @@ def test_a_one_seed_stanza_emits_the_single_run_rows_and_never_the_two_seed_rule
     assert 0 < lo <= hi
     assert r["eval.s43f_single_verdict.top100"]["measured"] == S.UNDECIDED
     assert "eval.s43f_paired_gain.lean_core.seed1" in r            # the per-seed input stays
+    # the raw p row is emitted on every one-seed stanza; the Holm row only when the stanza says so
+    assert r["eval.s43f_single_p.lean_core"]["measured"] == 0.0
+    assert r["eval.s43f_single_p.top100"]["measured"] == 1.0
+    assert "eval.s43f_single_p_holm.lean_core" not in r
+    hr = _rows(detail, _single_gate(holm=True))
+    assert hr["eval.s43f_single_p_holm.lean_core"]["measured"] == 0.0
+    assert hr["eval.s43f_single_p_holm.top100"]["measured"] == 1.0
+    assert hr["eval.s43f_single_verdict.lean_core"]["measured"] == S.BETTER
+    assert "Holm" in hr["eval.s43f_single_verdict.lean_core"]["source"]
     for k in ("eval.s43f_d7", "eval.s43f_paired_gain_ci95.lean_core", "eval.s43f_qualifies.lean_core"):
         assert k not in r, k                                         # the two-seed rule did not run
     worse = _rows(_detail(_single_campaign(gain=-2), ptr16=detail["ptr16"]), _single_gate())

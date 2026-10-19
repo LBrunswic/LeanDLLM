@@ -1,0 +1,48 @@
+{
+ "format": "scmd-v5e-paired-gain-spread/1",
+ "written": "2026-10-19",
+ "what": "Per-seed paired pass@32 gains (arm minus `none`, mean over the complement, paired by target) of every two-seed v5e arm, copied verbatim from the campaign summaries named in `sources`; the single-run rule's floor `min_abs_gain` is the largest seed-to-seed spread of these, rounded UP to the next 0.01 (review F3 / r4 change #12).",
+ "sources": {
+  "s43f": "/data/scmd/data/s43f_v1/score/SUMMARY.json (rows eval.s43f_paired_gain.<arm>.seed<s>)",
+  "s43h": "/data/scmd/data/s43h_v1/score-headline/SUMMARY.json (rows eval.s43h_paired_gain.<arm>.seed<s>)"
+ },
+ "population_sha": "6d09b412fe4ad3ac2a2317cc31de2eb6dc1abf0f33c8d30e84d4c7b10b5c4fc5",
+ "paired_gain": {
+  "lean_core": {
+   "stage": "S43f",
+   "seed1": -0.012975,
+   "seed2": -0.032192
+  },
+  "top100": {
+   "stage": "S43f",
+   "seed1": -0.021691,
+   "seed2": -0.027332
+  },
+  "lean_core_shown": {
+   "stage": "S43h",
+   "seed1": 0.00384,
+   "seed2": -0.007174
+  },
+  "init_shown": {
+   "stage": "S43h",
+   "seed1": -0.00331,
+   "seed2": -0.005889
+  }
+ },
+ "level_pass32_complement": {
+  "lean_core": {
+   "seed1": 0.089493,
+   "seed2": 0.077985
+  },
+  "none": {
+   "seed1": 0.102468,
+   "seed2": 0.110177
+  }
+ },
+ "rounding": "ceil(max spread / 0.01) * 0.01",
+ "min_abs_gain": 0.02,
+ "superseded_r3_floor": {
+  "value": 0.012,
+  "why": "the seed spread of a LEVEL (lean_core pass@32 0.089493 vs 0.077985 = 0.011508), which the rule never reads"
+ }
+}

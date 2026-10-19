@@ -155,16 +155,56 @@ def mean(xs: Sequence[float]) -> float:
     return float(sum(xs) / len(xs))
 
 
-def bootstrap_ci(values: Sequence[float], *, resamples: int, seed: int, ci: float) -> tuple[float, float]:
-    """The percentile interval of the mean of `values` under resampling with replacement."""
+def bootstrap_means(values: Sequence[float], *, resamples: int, seed: int) -> Any:
+    """The resampled means of `values` (with replacement), one per resample, in the rng's order.
+    `bootstrap_ci` and the two-sided p-value both read THIS vector, so the interval and the p are
+    one draw and agree with each other by construction."""
     v = np.asarray(values, dtype=np.float64)
     if v.size == 0:
         raise ScoreError("a bootstrap over zero targets")
     rng = np.random.default_rng(int(seed))
     idx = rng.integers(0, v.size, size=(int(resamples), v.size))
-    stats = v[idx].mean(axis=1)
-    lo, hi = np.quantile(stats, [(1.0 - ci) / 2.0, (1.0 + ci) / 2.0])
+    return v[idx].mean(axis=1)
+
+
+def bootstrap_ci(values: Sequence[float], *, resamples: int, seed: int, ci: float) -> tuple[float, float]:
+    """The percentile interval of the mean of `values` under resampling with replacement."""
+    return ci_of(bootstrap_means(values, resamples=resamples, seed=seed), ci)
+
+
+def ci_of(stats: Any, ci: float) -> tuple[float, float]:
+    lo, hi = np.quantile(np.asarray(stats, dtype=np.float64), [(1.0 - ci) / 2.0, (1.0 + ci) / 2.0])
     return float(lo), float(hi)
+
+
+def p_two_sided(stats: Any, mean_gain: float) -> float:
+    """The bootstrap two-sided p-value of "the mean gain is 0": the fraction of resampled means on
+    the OTHER side of 0 from the observed mean (<= 0 for a positive mean, >= 0 for a negative one),
+    doubled, clamped to [0, 1]. A mean of exactly 0 is p = 1. Resolution is 1/resamples: a p of 0
+    says "no resample crossed", not "impossible", which is why the stanza's `decision_resamples`
+    is part of the rule."""
+    st = np.asarray(stats, dtype=np.float64)
+    if mean_gain == 0.0:
+        return 1.0
+    other = float(np.mean(st <= 0.0) if mean_gain > 0.0 else np.mean(st >= 0.0))
+    return float(min(1.0, max(0.0, 2.0 * other)))
+
+
+def holm_adjust(pvals: Mapping[str, float]) -> dict[str, float]:
+    """Holm-Bonferroni step-down over one FAMILY of tests (Holm 1979, Scand. J. Statist. 6:65-70,
+    "A simple sequentially rejective multiple test procedure"): sort the m raw
+    p-values ascending, multiply the i-th (1-based) by (m - i + 1), take the running maximum so the
+    adjusted values are monotone, clamp at 1. Reject H_i iff the adjusted p_i < alpha. Controls the
+    family-wise error at alpha for any dependence between the tests — the arm-vs-control gains
+    share the control run, so they are dependent, and Bonferroni's bound is the one that holds."""
+    items = sorted(((str(k), float(v)) for k, v in pvals.items()), key=lambda kv: (kv[1], kv[0]))
+    m = len(items)
+    out: dict[str, float] = {}
+    running = 0.0
+    for i, (k, p) in enumerate(items, start=1):
+        running = max(running, min(1.0, (m - i + 1) * p))
+        out[k] = running
+    return out
 
 
 def decide(gains: Mapping[str, Mapping[int, Mapping[str, float]]], keys: Sequence[str], *,
@@ -236,49 +276,81 @@ def label_jobs(jobs: Sequence[Job], gate: Mapping[str, Any]) -> str:
 
 
 #: THE SINGLE-RUN RULE'S GAIN FLOOR, pre-registered by the v6 deck (doc/v6beta-arms-2026-10-19.md
-#: r3: one seed per arm; a CI that excludes 0 AND |mean gain| >= 0.012). PROVENANCE OF 0.012: the
-#: largest seed-to-seed spread of a complement pass@32 measured on v5e — lean_core seed 1 0.0895
-#: against seed 2 0.0780 ([S43f], /data/scmd/data/s43f_v1/score), 0.0115 — so a one-seed gain
-#: smaller than one run's own seed noise is never read as a difference between arms. The gate key
-#: is `min_abs_gain`; this constant is the deck's figure for the draft block and for the test that
-#: pins the two equal, never a default the emitter falls back to.
-MIN_ABS_GAIN_DECK = 0.012
+#: r4: one seed per arm; the test rejects AND |mean gain| >= 0.02). PROVENANCE OF 0.02 (review F3,
+#: r4 change #12): the decision rule reads a PAIRED GAIN (arm minus control, by target, one seed),
+#: so the relevant seed noise is the spread of that gain across seeds, which v5e measured —
+#: `eval.s43f_paired_gain.lean_core` -0.012975 (seed 1) vs -0.032192 (seed 2), spread 0.019217
+#: (/data/scmd/data/s43f_v1/score/SUMMARY.json); top100 0.005641; [S43h] lean_core_shown 0.011014,
+#: init_shown 0.002579 (s43h_v1/score-headline). The largest, rounded UP to the next 0.01, is 0.02;
+#: `tests/fixtures/v5e_paired_gain_spread.json` carries the four pairs and the test re-derives it.
+#: It is the max of n = 2 draws per arm, not a variance estimate, and the deck says so. The gate
+#: key `min_abs_gain` is authoritative; this constant is the deck's figure for the draft block and
+#: for the test that pins the two equal, never a default the emitter falls back to.
+MIN_ABS_GAIN_DECK = 0.02
+#: r3's figure, SUPERSEDED: the seed spread of a LEVEL (lean_core pass@32 0.0895 vs 0.0780 = 0.0115),
+#: which the rule never reads, and dominated anyway by the l1seq arm-minus-control CI (+-0.021).
+MIN_ABS_GAIN_R3 = 0.012
 
 BETTER, WORSE, UNDECIDED = "better", "worse", "undecided"
 
 
 def decide_single(gains: Mapping[str, Mapping[int, Mapping[str, float]]], keys: Sequence[str], *,
                   seed_id: int, resamples: int, seed: int, ci: float,
-                  min_abs_gain: float) -> dict[str, Any]:
+                  min_abs_gain: float, holm: bool = False) -> dict[str, Any]:
     """The ONE-SEED rule, beside `decide()` (the two-seed rule, untouched for [S43f]/[S43h]).
 
     Per arm: the mean over the complement's `keys` of gain(t) at the single seed `seed_id`, its
     paired target-bootstrap percentile interval (`bootstrap_ci`, the same resampler and quantile
-    as the two-seed rule), and a TWO-SIDED verdict: `better` iff the interval excludes 0, the mean
-    is positive and |mean| >= `min_abs_gain`; `worse` iff the interval excludes 0, the mean is
-    negative and |mean| >= `min_abs_gain`; `undecided` otherwise. No arm is chosen over another —
-    each is its own question against the control.
+    as the two-seed rule), the two-sided bootstrap p-value of "gain = 0" (`p_two_sided`, read off
+    the SAME resampled means), and a TWO-SIDED verdict:
+      * `holm = False` (every stanza before the v6 draft): `better` iff the interval excludes 0,
+        the mean is positive and |mean| >= `min_abs_gain`; `worse` symmetrically; `undecided`
+        otherwise.
+      * `holm = True` (v6, review F3): the arm-vs-control tests of one stanza are a FAMILY, and
+        seven of them at 95% carry a family-wise error near 30%. The raw p-values are
+        Holm-adjusted (`holm_adjust`) over every arm that has a seed, and `better` / `worse`
+        require the ADJUSTED p below alpha = 1 - `ci` AND |mean| >= `min_abs_gain` (the sign from
+        the mean). The interval is still reported; it no longer decides.
+    No arm is chosen over another — each is its own question against the control.
     """
     if float(min_abs_gain) <= 0.0:
         raise ScoreError(f"min_abs_gain must be > 0 (got {min_abs_gain}): a one-seed rule with no "
                          "gain floor reads seed noise as a difference between arms")
+    alpha = 1.0 - float(ci)
     per_arm: dict[str, Any] = {}
+    raw_p: dict[str, float] = {}
     for arm, by_seed in gains.items():
         if int(seed_id) not in by_seed:
             per_arm[arm] = {"verdict": UNDECIDED, "reason": f"seed {seed_id} is missing"}
             continue
         g = [float(by_seed[int(seed_id)][t]) for t in keys]
         m = mean(g)
-        lo, hi = bootstrap_ci(g, resamples=resamples, seed=seed, ci=ci)
-        excludes = not (lo <= 0.0 <= hi)
-        big = abs(m) >= float(min_abs_gain)
-        verdict = (BETTER if (excludes and big and m > 0) else
-                   WORSE if (excludes and big and m < 0) else UNDECIDED)
+        stats = bootstrap_means(g, resamples=resamples, seed=seed)
+        lo, hi = ci_of(stats, ci)
+        p = p_two_sided(stats, m)
+        raw_p[arm] = p
         per_arm[arm] = {"seed": int(seed_id), "mean_gain": m, "ci": [lo, hi],
-                        "ci_excludes_0": excludes, "abs_gain_ge_min": big,
-                        "min_abs_gain": float(min_abs_gain), "verdict": verdict}
+                        "ci_excludes_0": not (lo <= 0.0 <= hi),
+                        "abs_gain_ge_min": abs(m) >= float(min_abs_gain),
+                        "min_abs_gain": float(min_abs_gain), "p": p, "alpha": alpha,
+                        "p_holm": None, "rule": "holm" if holm else "ci"}
+    adjusted = holm_adjust(raw_p) if holm else {}
+    for arm, r in per_arm.items():
+        if "ci" not in r:
+            continue
+        m, big = r["mean_gain"], r["abs_gain_ge_min"]
+        if holm:
+            r["p_holm"] = adjusted[arm]
+            r["family_size"] = len(raw_p)
+            rejects = adjusted[arm] < alpha
+        else:
+            rejects = r["ci_excludes_0"]
+        r["rejects"] = bool(rejects)
+        r["verdict"] = (BETTER if (rejects and big and m > 0) else
+                        WORSE if (rejects and big and m < 0) else UNDECIDED)
     return {"arms": per_arm, "better": sorted(a for a, r in per_arm.items() if r["verdict"] == BETTER),
-            "worse": sorted(a for a, r in per_arm.items() if r["verdict"] == WORSE)}
+            "worse": sorted(a for a, r in per_arm.items() if r["verdict"] == WORSE),
+            "holm": bool(holm), "alpha": alpha}
 
 
 def _row(key: str, measured: Any, target: Any, tol: Any, source: str,
@@ -489,9 +561,12 @@ def s43f_measurements(detail: Mapping[str, Any], gate: Mapping[str, Any]) -> lis
         # THE SINGLE-RUN RULE (v6, one seed per arm): three rows per arm, no D7 pick, and the
         # two-seed rows (`_paired_gain_ci95`, `_qualifies`, `_d7`) are NOT emitted — they are the
         # two-seed rule's and a one-seed stanza has not run it.
+        # `holm` (v6, review F3): Holm-Bonferroni over the stanza's arm-vs-control family. Absent
+        # on every pre-v6 stanza, where the interval decides as it always did.
+        holm = bool(gate.get("holm", False))
         sd = decide_single(gains, comp, seed_id=seeds[0], resamples=int(gate["decision_resamples"]),
                            seed=int(gate["decision_seed"]), ci=float(gate["decision_ci"]),
-                           min_abs_gain=float(gate["min_abs_gain"]))
+                           min_abs_gain=float(gate["min_abs_gain"]), holm=holm)
         unread = sorted(k for k, v in valid.items() if not v)
         for a, r in sd["arms"].items():
             if "ci" not in r:
@@ -509,13 +584,30 @@ def s43f_measurements(detail: Mapping[str, Any], gate: Mapping[str, Any]) -> lis
                              f"[m] {gate['decision_resamples']} resamples of the complement's targets "
                              f"(seed {gate['decision_seed']}), percentile interval of the seed-"
                              f"{r['seed']} mean gain; excludes 0 = {r['ci_excludes_0']}."))
+            rows.append(_row(f"eval.s43f_single_p.{a}", round(float(r["p"]), 6),
+                             f"< {r['alpha']:.4g}" if not holm else "(input to Holm)",
+                             "decision input" if not holm else "report-only",
+                             f"[m] two-sided bootstrap p of 'mean gain = 0' for arm {a} against "
+                             f"{control}: the fraction of the {gate['decision_resamples']} resampled "
+                             f"means on the other side of 0 from the observed mean, doubled, "
+                             f"clamped (resolution 1/{gate['decision_resamples']})."))
+            if holm:
+                rows.append(_row(f"eval.s43f_single_p_holm.{a}", round(float(r["p_holm"]), 6),
+                                 f"< {r['alpha']:.4g}", "decision input",
+                                 f"[m] Holm-Bonferroni adjusted p for arm {a} over the stanza's "
+                                 f"family of {r['family_size']} arm-vs-{control} tests "
+                                 f"(Holm 1979); rejects at alpha = {r['alpha']:.4g}: "
+                                 f"{r['rejects']}."))
             verdict = UNDECIDED if unread else r["verdict"]
+            test_says = (f"Holm-adjusted p {r['p_holm']:.6f} < alpha {r['alpha']:.4g}: {r['rejects']}"
+                         if holm else f"interval excludes 0: {r['ci_excludes_0']}")
             why = (f"UNREAD — validity not met: {unread}" if unread else
-                   f"interval excludes 0: {r['ci_excludes_0']}; |gain| >= {r['min_abs_gain']}: "
+                   f"{test_says}; |gain| >= {r['min_abs_gain']}: "
                    f"{r['abs_gain_ge_min']}; sign {'+' if r['mean_gain'] > 0 else '-'}")
+            rule = ("Holm-adjusted bootstrap p < alpha" if holm else "CI excludes 0")
             rows.append(_row(f"eval.s43f_single_verdict.{a}", verdict,
                              f"{BETTER} | {WORSE} | {UNDECIDED}", "decision",
-                             f"[m] the single-run rule for arm {a} against {control} (CI excludes 0 "
+                             f"[m] the single-run rule for arm {a} against {control} ({rule} "
                              f"AND |mean gain| >= min_abs_gain, two-sided): {why}."))
     elif gains:
         dec = decide(gains, comp, seeds=seeds, resamples=int(gate["decision_resamples"]),

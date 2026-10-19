@@ -753,7 +753,7 @@ def _flatten(obj: Mapping[str, Any], prefix: str = "") -> dict[str, Any]:
 
 # ══ retention ════════════════════════════════════════════════════════════════════════════════════
 def prune(directory: str | Path, *, keep_last: int = 16, keep_steps: Sequence[int] = (),
-          pin_first: int = 0) -> list[Path]:
+          pin_first: int = 0, keep_all: bool = False) -> list[Path]:
     """Delete all but the newest `keep_last` checkpoints (plus any pinned steps). Returns what went.
 
     16 × 752 MB is the 12.3 GB the pilot tier is budgeted for. Pinned steps exist because §9's
@@ -765,11 +765,27 @@ def prune(directory: str | Path, *, keep_last: int = 16, keep_steps: Sequence[in
     which `ckpt.every_steps = 0` resolves against a realised epoch count — so they are read off
     disk, and that is well-defined precisely BECAUSE they are exempt: the prefix never changes, at
     every call and across every resume. `keep_steps` still names steps explicitly and the two union.
+
+    `keep_all` (V6, `ckpt.keep_all`) keeps EVERY checkpoint and is the only way to: `keep_last = 0`
+    used to mean the same thing by the accident of an empty slice, undocumented and unvalidated, so
+    a config that typo'd `retain = 0` kept 300 checkpoints without saying so. Now "keep everything"
+    is a declared intent — `keep_last = 0` without `keep_all` is refused here, and `RunSpec.check`
+    refuses the contradictory mixes (`keep_all` beside `keep_epochs` / `pin_first` / `retain > 0`)
+    before a run starts. Step-keyed, so it is well-defined under `[curriculum]`, where "epoch" is not.
     """
+    if keep_all:
+        if keep_steps or pin_first:
+            raise CheckpointError("prune(keep_all=True) beside keep_steps / pin_first: the pins are "
+                                  "redundant under keep-all and a mix reads as two policies")
+        return []
+    if int(keep_last) <= 0:
+        raise CheckpointError(
+            f"prune(keep_last={keep_last}): zero would keep every checkpoint by the accident of an "
+            "empty slice. Say so — keep_all=True (ckpt.keep_all = true) — or keep at least one.")
     stems = list_checkpoints(directory)
     keep_pinned = {int(s) for s in keep_steps}
     keep_pinned |= {_step_of(s) for s in stems[:max(int(pin_first), 0)]}
-    doomed = [s for s in stems[:-keep_last] if _step_of(s) not in keep_pinned] if keep_last else []
+    doomed = [s for s in stems[:-keep_last] if _step_of(s) not in keep_pinned]
     for stem in doomed:
         for path in _paths(stem):
             path.unlink(missing_ok=True)
