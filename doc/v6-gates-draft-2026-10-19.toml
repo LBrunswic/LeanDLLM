@@ -15,8 +15,9 @@
 # orchestrator's act, with a plan row, a stage id and the maintainer's signature.
 #
 # THRESHOLDS ARE THE DECK'S AND NOTHING ELSE: l1seq primary; 160 draws at e_final (p@1/32/128) and
-# 64 at the mathlib min-val epoch and on each other slice; min_abs_gain 0.012; seeds [1]; draws >= 33
-# (k + 1) valid per scored target ("Validity" line of slide 4). Every other value below is COPIED
+# 64 at the mathlib min-val epoch and on each other slice; min_abs_gain 0.02 with Holm over the
+# arm-vs-a0 family (r4, review F3); seeds [1]; draws >= 33 (k + 1) valid per scored target
+# ("Validity" line of slide 4). Every other value below is COPIED
 # from [S43h] (the sampler temperature, the validity bounds, the bootstrap) and marked so; the arm
 # and tier NAMES are placeholders until the -v6 configs exist (WP-A).
 schema_version = 1
@@ -42,6 +43,9 @@ required_measurements = [
   "eval.s50_paired_gain.a4.seed1", "eval.s50_paired_gain.a8.seed1",
   "eval.s50_single_gain.a4", "eval.s50_single_ci95.a4", "eval.s50_single_verdict.a4",
   "eval.s50_single_gain.a8", "eval.s50_single_ci95.a8", "eval.s50_single_verdict.a8",
+  # the test behind the verdict (r4, review F3): the raw two-sided bootstrap p and its Holm adjustment
+  "eval.s50_single_p.a4", "eval.s50_single_p_holm.a4",
+  "eval.s50_single_p.a8", "eval.s50_single_p_holm.a8",
   # report-only
   "eval.s50_pass1", "eval.s50_pass128"]
 do_not_proceed_if = """
@@ -60,9 +64,13 @@ AN ARM IS UNREAD, and its verdict is `undecided`, if any of the following holds:
 - unverified candidates exceed `unverified_frac_max`, or more than `verdict_conflicts_max` verdicts conflict;
 - R9 at construction is outside its arm's band.
 
-AN ARM IS `better` (or `worse`) THAN a0 only by the single-run rule: the paired target-bootstrap
-interval of its seed-1 pass@32 gain over a0 on the MATHLIB slice excludes 0 AND |mean gain| >=
-`min_abs_gain`. The four other slices are reported beside it and never pooled with it.
+AN ARM IS `better` (or `worse`) THAN a0 only by the single-run rule: the two-sided paired
+target-bootstrap p-value of its seed-1 pass@32 gain over a0 on the MATHLIB slice, Holm-adjusted
+over the stanza's whole arm-vs-a0 family (`holm`), is below 1 - `decision_ci` AND |mean gain| >=
+`min_abs_gain` (0.02: the largest seed-to-seed spread of a PAIRED GAIN measured on v5e, lean_core
+-0.0130 vs -0.0322, rounded up; the max of n = 2, not a variance estimate — every gen-1 read is
+provisional until a0's second seed runs). The four other slices are reported beside it and never
+pooled with it.
 """
 [S50.thresholds]
 # ── the design (DECK): one seed per arm; the arm/tier names are PLACEHOLDERS until WP-A's configs exist
@@ -95,8 +103,9 @@ draw_hosts = ["node1"]                                     # PLACEHOLDER until t
 unverified_frac_max = 0.01
 verdict_conflicts_max = 0
 pointer_emission_ratio_epoch16_min = 0.5
-# ── the decision rule (DECK): single-run, paired target bootstrap, |gain| floor
-min_abs_gain = 0.012                                       # the largest seed-to-seed spread measured on v5e (lean_core 0.0895 vs 0.0780)
+# ── the decision rule (DECK r4): single-run, paired target bootstrap, Holm over the family, |gain| floor
+min_abs_gain = 0.02                                        # the largest seed-to-seed spread of a PAIRED GAIN on v5e (lean_core -0.012975 vs -0.032192 = 0.0192, rounded up; tests/fixtures/v5e_paired_gain_spread.json). r3's 0.012 was a LEVEL spread.
+holm = true                                                # Holm-Bonferroni over the arm-vs-a0 family (review F3); absent = false on every pre-v6 stanza
 decision_resamples = 10000
 decision_ci = 0.95
 decision_seed = 20261004

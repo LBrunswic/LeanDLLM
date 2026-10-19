@@ -37,12 +37,14 @@ def test_the_draft_says_it_is_a_draft_and_is_shaped_like_a_stage_block(draft):
 
 
 def test_the_thresholds_are_the_decks_and_nothing_else_moved(draft):
-    """l1seq primary; 160 draws at e_final; 64 at min-val; min_abs_gain 0.012; seeds [1]; draws >= 33."""
-    from scmd.eval.v5e_score import MIN_ABS_GAIN_DECK
+    """l1seq primary; 160 draws at e_final; 64 at min-val; min_abs_gain 0.02 + Holm (r4); seeds [1];
+    draws >= 33."""
+    from scmd.eval.v5e_score import MIN_ABS_GAIN_DECK, MIN_ABS_GAIN_R3
 
     t = draft[STAGE]["thresholds"]
     assert t["seeds"] == [1]
-    assert t["min_abs_gain"] == MIN_ABS_GAIN_DECK == 0.012
+    assert t["min_abs_gain"] == MIN_ABS_GAIN_DECK == 0.02 != MIN_ABS_GAIN_R3
+    assert t["holm"] is True
     assert t["draws_per_target"] == 160 and t["draws_per_target_minval"] == 64
     assert t["draws_min"] == 33 and t["draws_min_pass128"] == 129
     assert t["sampler_syntax"] == "l1" and t["sampler_max_take_per_step"] == 1 and t["sampler_early_exit"]
@@ -61,8 +63,8 @@ def test_every_stop_condition_of_the_draft_names_a_live_instrument(draft):
     keys = set(draft[STAGE]["thresholds"])
     live = [n for n in named if n in keys or n in test_names]
     assert live, f"no backticked identifier in the draft's clause resolves: {named}"
-    # the three the single-run rule rests on are each named
-    assert {"min_abs_gain", "populations_sha", "draws_min"} <= set(live)
+    # the four the single-run rule rests on are each named
+    assert {"min_abs_gain", "populations_sha", "draws_min", "holm"} <= set(live)
 
 
 def _producible(key: str, blob: str, templates) -> str:
@@ -159,6 +161,10 @@ def test_the_draft_scores_a_synthetic_one_seed_campaign_through_v5e_score(draft,
     assert rows["eval.s50_single_verdict.a4"]["measured"] == "better"
     assert rows["eval.s50_single_verdict.a8"]["measured"] == "undecided"
     assert rows["eval.s50_single_gain.a4"]["measured"] > t["min_abs_gain"]
+    # r4: the test behind the verdict is the Holm-adjusted bootstrap p, and both p rows are emitted
+    assert rows["eval.s50_single_p.a4"]["measured"] <= rows["eval.s50_single_p_holm.a4"]["measured"] < 0.05
+    assert rows["eval.s50_single_p_holm.a8"]["measured"] == 1.0            # a8 == a0 exactly
+    assert "Holm" in rows["eval.s50_single_verdict.a4"]["source"]
     assert "eval.s50_d7" not in rows
     required = set(draft[STAGE]["required_measurements"])
     not_here = {k for k in required if k.startswith("eval.s50_pointer_emission_ratio_epoch16.")
