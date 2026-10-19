@@ -1,0 +1,63 @@
+schema = 1
+name = "2026-10-19-node1-x067-s2-then-x068"
+created_at = "2026-10-19T12:45:00.000Z"
+until = "2026-10-23T00:00:00.000Z"
+host_id = "node1"
+cuda_visible_devices = "0"
+
+note = """
+Started by the [S43h] arm-3 s1 draw launcher after its draws (~Wed 2026-10-21 12:40Z [d]). First X-067 seed 2's
+remainder (~21 h [d]); then X-068 exactly as 2026-10-16-node1-x068-tree-ar-s1 queues it (400-step GPU smoke,
+on_fail = stop; then seed 1, ~48 h), with the same launch wrapper — X-068 is a tree decoder too. That 2026-10-16
+queue is superseded by this one and is no longer any launcher's tail.
+
+THE LAUNCH WRAPPER (the one difference from every earlier tree job's argv): X-067 s2 died 2026-10-19 01:53:51Z at
+step 7,568 (epoch 3) on `scmd/model/scmd.py`'s own A1 guard — "decode_tree is running EAGER … (recompile limit?)".
+torch 2.10's `torch._dynamo.config.recompile_limit` is 8: `decode_tree` recompiles once per new (canvas length, K)
+bucket, s2's data order reached a 9th distinct shape in epoch 3, dynamo fell back to eager, and the guard refused —
+correctly. s1's 20-epoch tail on the same code (5212248) never met a 9th. There is no environment variable for the
+limit, so each tree job is started through `python -c` that sets `recompile_limit = 64` and then runs
+`scmd.train.run` unchanged via runpy. This changes no arithmetic: each shape still gets its own compiled graph,
+exactly as the first 8 did; it only stops the 9th from falling back to the eager path the guard forbids.
+`accumulated_recompile_limit` stays 256. The maintainer, 2026-10-19: "tree pilot is needed." Orchestrator b4b5d23f.
+Run from a clean checkout of exp/tree-train at the commit that adds this file or a descendant. Every cut is bitwise-resumable
+and loses <= 1 epoch; `touch /data/scmd/pm/tree-train.STOP` stops the running job within 30 s + 120 s grace (exit 75).
+"""
+
+[[job]]
+id = "x067-tree-s2"
+title = "X-067 tree pilot, seed 2, remainder (recompile limit 64; resumable)"
+needs_gpu = false
+timeout_s = 360000
+on_fail = "continue"
+argv = ["/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "tools/run_until.py",
+        "--deadline", "2026-10-28T00:00:00Z", "--stop-file", "/data/scmd/pm/tree-train.STOP",
+        "--rss-log", "/data/scmd/pm/x067-tree-s2.rss.json", "--",
+        "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-c", "import sys, runpy, torch._dynamo.config as c; c.recompile_limit = 64; sys.argv = ['scmd.train.run'] + sys.argv[1:]; runpy.run_module('scmd.train.run', run_name='__main__', alter_sys=True)",
+        "--config", "configs/pilot40m-tree.toml", "--run-id", "x067-tree-s2", "--set", "seed=2", "--resume"]
+
+[[job]]
+id = "tt-gpusmoke-treear"
+title = "X-068 GPU smoke: pilot40m-tree-ar (preorder, causal), 400 steps, seed 1"
+after = ["x067-tree-s2"]
+needs_gpu = false
+timeout_s = 3600
+on_fail = "stop"
+argv = ["/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "tools/run_until.py",
+        "--deadline", "2026-10-28T00:00:00Z", "--stop-file", "/data/scmd/pm/tree-train.STOP",
+        "--rss-log", "/data/scmd/pm/tt-gpusmoke-treear.rss.json", "--",
+        "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-c", "import sys, runpy, torch._dynamo.config as c; c.recompile_limit = 64; sys.argv = ['scmd.train.run'] + sys.argv[1:]; runpy.run_module('scmd.train.run', run_name='__main__', alter_sys=True)",
+        "--config", "configs/pilot40m-tree-ar.toml", "--run-id", "tt-gpusmoke-treear", "--set", "seed=1", "--steps", "400"]
+
+[[job]]
+id = "x068-treear-s1"
+title = "X-068 tree-AR control, seed 1, 100 epochs (recompile limit 64; resumable)"
+after = ["tt-gpusmoke-treear"]
+needs_gpu = false
+timeout_s = 360000
+on_fail = "continue"
+argv = ["/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "tools/run_until.py",
+        "--deadline", "2026-10-28T00:00:00Z", "--stop-file", "/data/scmd/pm/tree-train.STOP",
+        "--rss-log", "/data/scmd/pm/x068-treear-s1.rss.json", "--",
+        "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-c", "import sys, runpy, torch._dynamo.config as c; c.recompile_limit = 64; sys.argv = ['scmd.train.run'] + sys.argv[1:]; runpy.run_module('scmd.train.run', run_name='__main__', alter_sys=True)",
+        "--config", "configs/pilot40m-tree-ar.toml", "--run-id", "x068-treear-s1", "--set", "seed=1", "--resume"]

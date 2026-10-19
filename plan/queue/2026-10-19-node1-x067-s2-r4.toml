@@ -1,0 +1,37 @@
+schema = 1
+name = "2026-10-19-node1-x067-s2-r4"
+created_at = "2026-10-19T12:45:00.000Z"
+until = "2026-10-20T00:00:00.000Z"
+host_id = "node1"
+cuda_visible_devices = "0"
+
+note = """
+X-067 seed 2, RESUMED from its step-5,046 checkpoint after the 01:53Z death (r3 recorded it failed, so r3 cannot
+restart it). node1 is free until [S43h] arm 3 s1 reaches epoch 100 (~Tue 2026-10-20 16:35Z [d, 1.310 s/step]), so the
+deadline is Tue 15:00Z, as r3's was; the cut is resumed by 2026-10-19-node1-x067-s2-then-x068 after arm 3's s1 draws.
+Estimate: ~26 h of the ~47 h left at X-067's measured 689 ms/step [d].
+
+THE LAUNCH WRAPPER (the one difference from every earlier tree job's argv): X-067 s2 died 2026-10-19 01:53:51Z at
+step 7,568 (epoch 3) on `scmd/model/scmd.py`'s own A1 guard — "decode_tree is running EAGER … (recompile limit?)".
+torch 2.10's `torch._dynamo.config.recompile_limit` is 8: `decode_tree` recompiles once per new (canvas length, K)
+bucket, s2's data order reached a 9th distinct shape in epoch 3, dynamo fell back to eager, and the guard refused —
+correctly. s1's 20-epoch tail on the same code (5212248) never met a 9th. There is no environment variable for the
+limit, so each tree job is started through `python -c` that sets `recompile_limit = 64` and then runs
+`scmd.train.run` unchanged via runpy. This changes no arithmetic: each shape still gets its own compiled graph,
+exactly as the first 8 did; it only stops the 9th from falling back to the eager path the guard forbids.
+`accumulated_recompile_limit` stays 256. The maintainer, 2026-10-19: "tree pilot is needed." Orchestrator b4b5d23f.
+Run from a clean checkout of exp/tree-train at the commit that adds this file or a descendant. Every cut is bitwise-resumable
+and loses <= 1 epoch; `touch /data/scmd/pm/tree-train.STOP` stops the running job within 30 s + 120 s grace (exit 75).
+"""
+
+[[job]]
+id = "x067-tree-s2"
+title = "X-067 tree pilot, seed 2, resumed (recompile limit 64; resumable)"
+needs_gpu = false
+timeout_s = 360000
+on_fail = "continue"
+argv = ["/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "tools/run_until.py",
+        "--deadline", "2026-10-20T15:00:00Z", "--stop-file", "/data/scmd/pm/tree-train.STOP",
+        "--rss-log", "/data/scmd/pm/x067-tree-s2.rss.json", "--",
+        "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-c", "import sys, runpy, torch._dynamo.config as c; c.recompile_limit = 64; sys.argv = ['scmd.train.run'] + sys.argv[1:]; runpy.run_module('scmd.train.run', run_name='__main__', alter_sys=True)",
+        "--config", "configs/pilot40m-tree.toml", "--run-id", "x067-tree-s2", "--set", "seed=2", "--resume"]
