@@ -75,6 +75,9 @@ def test_every_existing_config_hashes_as_before_except_the_search_tier(fixture_s
         # X-074's `objective.ar_scoring`, declared by the search tier as every optional key is,
         # at its default — the same inert move, so it is popped the same way.
         assert resolved["objective"].pop("ar_scoring") == "all"
+        # v6 (2026-10-19): `[ckpt] keep_all`, the trunk checkpoints' switch, declared in the search
+        # tier at its default (off) — the same inert move again, popped the same way.
+        assert resolved["ckpt"].pop("keep_all", False) is False
         assert config_mod.hash_of(resolved) == h, f"{rel} moved by more than the inert keys"
     assert moved == {"configs/micro.toml", "configs/micro-node1.toml"}
     assert "micro.toml" in _includes("configs/micro-node1.toml")
