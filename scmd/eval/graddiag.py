@@ -22,6 +22,14 @@ positions, logits and corruption, which is what makes their cosines comparable a
 `<eos>` is NOT predictable here: an arm trained with a terminator has a different target, and the
 `<eos>` embedding of a checkpoint trained without one is untrained. It is measured by training.
 
+`pad_norm = "content"` (V6 generation 1, the A2 arm) is a DENOMINATOR, so it is one more scheme over
+the same forward: `Scheme(kind="pad", pad_norm="content")` divides by `Σ 1/t` over content and
+pointer positions only (`scmd.model.objective.PAD_NORMS`). `content_norm_report` is the measurement
+the deck pre-registers A2's `clip_norm` from — the median `D_base / D_content` over sampled steps and
+the pre-clip gradient norm under both norms — and **A2 must not launch before it is measured**:
+content is ~11-12% of the base denominator, so the norm the clip reads grows ~7x and `clip_norm =
+1.0` would fire on most steps. `tools/measure/pad_norm_content.py` is the entry point.
+
 THE ESTIMATORS (each cited where it is implemented)
 ──────────────────────────────────────────────────
   D1  class/scheme gradients, norms, cosines — and the Adam-preconditioned direction
@@ -117,7 +125,15 @@ class Scheme:
         cw = torch.where(s.classes == CLASS_TAIL, torch.full_like(base, self.pad_weight),
                          torch.ones_like(base))
         lw = base * cw
-        return lw, (base if self.pad_norm == "base" else lw)
+        if self.pad_norm == "content":
+            # The rule `MdlmObjective.fold` applies, mirrored: content + pointer only, `<eos>` out.
+            keep = (s.classes == CLASS_CONTENT) | (s.classes == CLASS_POINTER)
+            return lw, torch.where(keep, base, torch.zeros_like(base))
+        if self.pad_norm == "weighted":
+            return lw, lw
+        if self.pad_norm != "base":
+            raise ValueError(f"unknown pad_norm {self.pad_norm!r}")
+        return lw, base
 
 
 def default_schemes(pad_weights: Sequence[float] = (1.0, 0.3, 0.1, 0.03, 0.01),
@@ -130,6 +146,9 @@ def default_schemes(pad_weights: Sequence[float] = (1.0, 0.3, 0.1, 0.03, 0.01),
         if w != 1.0:
             out.append(Scheme(f"pad:w={w:g}", "pad", pad_weight=w))
             out.append(Scheme(f"pad:w={w:g}:weighted", "pad", pad_weight=w, pad_norm="weighted"))
+        # The content-normed denominator, at every pad weight INCLUDING 1 (it is a denominator
+        # choice, not a tail weight): `tools/p17_rules.py` reads schemes by name, so this is additive.
+        out.append(Scheme(f"pad:w={w:g}:content", "pad", pad_weight=w, pad_norm="content"))
     for p in cart_ps:
         out.append(Scheme(f"cart:p={p:g}", "cart", cart_p=p))
     return out
@@ -264,6 +283,63 @@ def scheme_gradients(model: nn.Module, objective: MdlmObjective, batch: Mapping[
                  for g, p in zip(grads, params, strict=True)]
         out[sc.name] = (grads, float(dw.detach().double().sum()))
     return out
+
+
+def content_norm_report(model: nn.Module, objective: MdlmObjective,
+                        steps: Iterable[Sequence[Mapping[str, Any]]], params: Sequence[Tensor], *,
+                        pad_weight: float, autocast: Any = None) -> dict[str, Any]:
+    """`D_base / D_content` and the pre-clip gradient norm under both denominators, per STEP.
+
+    `steps` is an iterable of steps, each a sequence of micro-batches — the unit the clip reads,
+    since `Trainer.run_step` sums `Σ_m ∇S_m` and `Σ_m D_m` over the micro-batches before scaling by
+    `1 / Σ D` and taking the norm. The numerator is the same under both norms (`pad_weight` on the
+    tail, 1 elsewhere), so per step `‖g‖_content = ‖g‖_base · D_base / D_content` exactly, and the
+    two norms are reported beside the ratio rather than derived from it so a reader can check.
+    Median over steps, because the ratio's distribution has a tail (a step with little content).
+
+    `tail_only_micro` counts micro-batches whose content denominator was 0 — the case
+    `LossTerms.check` admits under `content` — and `n_steps_zero_content` the steps that would be
+    refused as `empty_step`.
+    """
+    import statistics
+
+    schemes = [Scheme("base", "pad", pad_weight=pad_weight, pad_norm="base"),
+               Scheme("content", "pad", pad_weight=pad_weight, pad_norm="content")]
+    per: list[dict[str, Any]] = []
+    tail_only = 0
+    for micros in steps:
+        g_sum: list[Tensor] | None = None
+        d_base = d_content = 0.0
+        n_micro = 0
+        for b in micros:
+            out = scheme_gradients(model, objective, b, params, schemes, autocast=autocast)
+            (g_b, db), (g_c, dc) = out["base"], out["content"]
+            for x, y in zip(g_b, g_c, strict=True):
+                if not torch.equal(x, y):
+                    raise ValueError("the two norms must share the numerator; they do not")
+            g_sum = g_b if g_sum is None else [x + y for x, y in zip(g_sum, g_b, strict=True)]
+            d_base += db
+            d_content += dc
+            n_micro += 1
+            tail_only += int(dc == 0.0)
+        assert g_sum is not None
+        gnorm = _norm(g_sum)
+        per.append({"d_base": d_base, "d_content": d_content, "n_micro": n_micro,
+                    "ratio": d_base / d_content if d_content > 0 else float("inf"),
+                    "grad_norm_preclip_base": gnorm / d_base if d_base > 0 else float("nan"),
+                    "grad_norm_preclip_content": gnorm / d_content if d_content > 0
+                    else float("inf")})
+    finite = [r for r in per if math.isfinite(r["ratio"])]
+    med = statistics.median
+    return {
+        "pad_weight": float(pad_weight), "n_steps": len(per),
+        "n_steps_zero_content": len(per) - len(finite), "tail_only_micro": tail_only,
+        "median_ratio_d_base_over_d_content": med(r["ratio"] for r in finite) if finite else None,
+        "median_grad_norm_preclip": {
+            "base": med(r["grad_norm_preclip_base"] for r in per) if per else None,
+            "content": med(r["grad_norm_preclip_content"] for r in finite) if finite else None},
+        "per_step": per,
+    }
 
 
 # ══ reductions ═══════════════════════════════════════════════════════════════════════════════════

@@ -187,6 +187,42 @@ def test_weighted_norm_shrinks_the_denominator_with_the_tail():
     assert sum(got.bucket_denoms) == pytest.approx(got.denom, rel=1e-9)
 
 
+def test_content_norm_divides_by_content_and_pointer_weight_only():
+    """V6 generation 1 (A2): the numerator is `base`'s — the tail at `pad_weight`, `<eos>` at 1 —
+    and the denominator is `Σ base_w` over CONTENT and POINTER positions only, `<eos>` excluded so
+    an arm with the terminator and one without share the key."""
+    from scmd.model.objective import PAD_NORMS
+
+    assert PAD_NORMS == ("base", "weighted", "content")
+    m, batch = model(), padded_batch()
+    for eos in (False, True):
+        ref = MdlmObjective(p_tac=0.0, seed=0, eos_terminator=eos)
+        c = fixed_corruption(ref, batch)
+        s = ref.score_positions(m, batch, corruption=c)
+        wl = s.losses * s.base_weights
+        tail = s.classes == CLASS_TAIL
+        keep = (s.classes == CLASS_CONTENT) | (s.classes == CLASS_POINTER)
+        obj = MdlmObjective(p_tac=0.0, seed=0, pad_weight=0.1, pad_norm="content",
+                            eos_terminator=eos)
+        assert obj.reweighted
+        got = obj.terms(m, batch, corruption=c)
+        assert got.denom == pytest.approx(float(s.base_weights[keep].double().sum()), rel=1e-12)
+        assert got.denom < float(s.base_weights.double().sum())
+        want = float(wl[~tail].sum()) + 0.1 * float(wl[tail].sum())
+        assert float(got.loss_sum) == pytest.approx(want, rel=1e-5)
+        base = MdlmObjective(p_tac=0.0, seed=0, pad_weight=0.1, pad_norm="base",
+                             eos_terminator=eos).terms(m, batch, corruption=c)
+        assert float(got.loss_sum) == float(base.loss_sum), "same numerator as base"
+        assert sum(got.bucket_denoms) == pytest.approx(got.denom, rel=1e-9)
+        if eos:
+            n_eos = int((s.classes == CLASS_EOS).sum())
+            assert n_eos > 0
+            assert got.denom == pytest.approx(float(s.base_weights[keep].double().sum()))
+            assert got.denom < float(s.base_weights[~tail].double().sum()), "<eos> is out"
+    # The ratio the clip rescale is pre-registered from, on this toy: strictly above 1.
+    assert float(s.base_weights.double().sum()) / got.denom > 1.0
+
+
 def test_a_zero_pad_weight_is_refused_because_length_lives_in_the_tail():
     with pytest.raises(ObjectiveError, match="pad_weight"):
         MdlmObjective(pad_weight=0.0)
@@ -195,6 +231,10 @@ def test_a_zero_pad_weight_is_refused_because_length_lives_in_the_tail():
 def test_unknown_knob_values_are_refused():
     with pytest.raises(ObjectiveError):
         MdlmObjective(pad_norm="mean")
+    with pytest.raises(ObjectiveError, match="pad_norm"):
+        MdlmObjective(pad_norm="contents")          # the new value's near-miss is still a typo
+    with pytest.raises(ObjectiveError, match="pad_norm"):
+        MdlmObjective(pad_norm="Content")
     with pytest.raises(ObjectiveError):
         MdlmObjective(t_weight="linear")
     with pytest.raises(ObjectiveError, match="cart_p"):

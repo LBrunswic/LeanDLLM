@@ -259,3 +259,88 @@ def test_init_seed_from_run_defaults_off_and_is_read_when_declared():
     assert cfg["run"]["init_seed_from_run"] is False
     cfg["run"] = {**cfg["run"], "init_seed_from_run": True}
     assert RunSpec.from_resolved(cfg).init_seed_from_run is True
+
+
+# ── V6 [curriculum]: the second optional table ───────────────────────────────────────────────────
+
+def _curriculum_table(**over) -> dict:
+    return {"enabled": True, "total_steps": 1000,
+            "phases": [{"name": "a", "add": ["init", "std"]},
+                       {"name": "b", "add": ["mathlib"], "start_frac": 0.5}], **over}
+
+
+def _micro_with(table, **cfg_over) -> RunSpec:
+    cfg = dict(_spec("configs/micro.toml").resolved)
+    cfg["ckpt"] = {**cfg["ckpt"], "every_steps": 100}
+    cfg["optim"] = {**cfg["optim"], "warmup_steps": 10}
+    cfg["data"] = {**cfg["data"], "source": "shards"}
+    for k, v in cfg_over.items():
+        table_name, key = k.split("__")
+        cfg[table_name] = {**cfg[table_name], key: v}
+    cfg["curriculum"] = table
+    return RunSpec.from_resolved(cfg)
+
+
+def test_no_committed_config_declares_curriculum_so_no_config_hash_moves():
+    """`[eval]`'s regression guard, for the second optional table: an absent table is absent from
+    the resolved config and so from every committed config's hash."""
+    from scmd.common.config import resolve
+    from scmd.train.curriculum import CurriculumSpec
+
+    paths = sorted((REPO / "configs").glob("*.toml"))
+    assert len(paths) > 10
+    for path in paths:
+        cfg = resolve(path)
+        assert "curriculum" not in cfg, f"{path.name} declares [curriculum]; that moves its hash"
+    spec = _spec("configs/pilot40m.toml")
+    assert spec.curriculum_spec == CurriculumSpec() and not spec.curriculum_spec.enabled
+    tc = spec.train_config(tokens_per_example=5632, corpus_id="c").resolved()
+    assert "curriculum" not in tc and "total_steps_override" not in tc
+
+
+def test_an_unknown_key_in_a_declared_curriculum_table_is_refused():
+    cfg = dict(_spec("configs/micro.toml").resolved)
+    cfg["curriculum"] = {"enabled": False, "patiense": 2}
+    with pytest.raises(RunError, match="patiense"):
+        RunSpec.from_resolved(cfg)
+    cfg["curriculum"] = {"enabled": True, "total_steps": 1000,
+                         "phases": [{"name": "a", "add": ["init"]},
+                                    {"name": "b", "add": ["mathlib"], "start_fraction": 0.5}]}
+    with pytest.raises(RunError, match="start_fraction"):
+        RunSpec.from_resolved(cfg)
+    cfg["curriculum"] = {"enabled": False}
+    spec = RunSpec.from_resolved(cfg)
+    assert not spec.curriculum_spec.enabled and spec.total_steps == spec.steps_per_epoch * spec.epochs
+
+
+def test_the_run_level_curriculum_refusals_fire_at_parse_time():
+    spec = _micro_with(_curriculum_table())
+    assert spec.curriculum_spec.enabled and spec.total_steps == 1000 == spec.schedule_steps
+    assert spec.ckpt_interval == 100
+    tc = spec.train_config(tokens_per_example=5632, corpus_id="c")
+    assert tc.total_steps == 1000 and tc.resolved()["total_steps_override"] == 1000
+    assert tc.resolved()["curriculum"]["phases"][1]["add"] == ["mathlib"]
+    with pytest.raises(RunError, match="ckpt.every_steps = 0"):
+        _micro_with(_curriculum_table(), ckpt__every_steps=0)
+    with pytest.raises(RunError, match="keep_epochs"):
+        _micro_with(_curriculum_table(), ckpt__keep_epochs=[1])
+    with pytest.raises(RunError, match="data.source = 'shards'"):
+        _micro_with(_curriculum_table(), data__source="synthetic")
+    with pytest.raises(RunError, match="disagree"):
+        _micro_with(_curriculum_table(), optim__schedule_total_steps=500)
+    with pytest.raises(RunError, match="heldout"):
+        _micro_with(_curriculum_table(advance="heldout", patience=2,
+                                      phases=[{"name": "a", "add": ["init"]},
+                                              {"name": "b", "add": ["mathlib"],
+                                               "floor_frac": 0.2, "cap_frac": 0.6}]))
+    with pytest.raises(RunError, match="total_steps must be set"):
+        _micro_with(_curriculum_table(total_steps=0))
+
+
+def test_curriculum_spec_is_a_matched_field():
+    from scmd.train.run import MATCHED_FIELDS
+
+    assert "curriculum_spec" in MATCHED_FIELDS
+    on, off = _micro_with(_curriculum_table()), _micro_with({"enabled": False})
+    assert set(matched_pair_diff(on, off)) == {"curriculum_spec"}
+    assert matched_pair_diff(on, _micro_with(_curriculum_table())) == {}
