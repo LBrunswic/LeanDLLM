@@ -154,7 +154,75 @@ def test_the_derived_steps_and_the_cumulative_family_sets():
         {"name": "c", "add": ["flt"], "start_frac": 0.375}]))
     assert r.schedule_boundaries() == (13, 38)
     assert r.resolved()["phases"][1] == {"name": "b", "add": ["std"], "start_frac": 0.125,
-                                         "floor_frac": 0.0, "cap_frac": 0.0, "watch": ""}
+                                         "floor_frac": 0.0, "cap_frac": 0.0, "watch": "",
+                                         "start_step": 0, "floor_step": 0, "cap_step": 0}
+
+
+# ── absolute steps (r4 change #15): A8's caps are steps of the 1x budget under a 3x trunk ─────────
+def test_a_phase_boundary_may_be_an_absolute_step_and_the_decks_a8_caps_parse():
+    """`floor_step` / `cap_step` (and `start_step` in schedule mode) name an optimizer step of the
+    run whatever `total_steps` is: the deck's A8 is 5,046 / 25,230 and 50,460 / 126,150 under a
+    756,900-step trunk, and the last cap is exactly half the 1x budget (252,300), which is the
+    documented rule — the 1x endpoint spends >= 50% of its budget on the full mixture."""
+    one_x, trunk = 252_300, 3 * 252_300
+    spec = CurriculumSpec.from_mapping(_heldout(total_steps=trunk, phases=[
+        {"name": "p0", "add": ["init", "std"]},
+        {"name": "p1", "add": ["mathlib"], "floor_step": 5_046, "cap_step": 25_230},
+        {"name": "p2", "add": ["flt", "ns_euler"], "floor_step": 50_460, "cap_step": 126_150}]))
+    assert spec.total_steps == 756_900
+    assert spec.floor_steps() == (0, 5_046, 50_460) and spec.cap_steps() == (0, 25_230, 126_150)
+    assert spec.cap_steps()[-1] == one_x // 2, "the full mixture holds >= 50% of the 1x budget"
+    # the same boundaries as fractions of the TRUNK would be 1/3 of what the deck means
+    frac = CurriculumSpec.from_mapping(_heldout(total_steps=trunk, phases=[
+        {"name": "p0", "add": ["init", "std"]},
+        {"name": "p1", "add": ["mathlib"], "floor_frac": 0.02, "cap_frac": 0.1},
+        {"name": "p2", "add": ["flt", "ns_euler"], "floor_frac": 0.2, "cap_frac": 0.5}]))
+    assert frac.cap_steps() == (0, 75_690, 378_450) != spec.cap_steps()
+    r = spec.resolved()["phases"][2]
+    assert (r["floor_step"], r["cap_step"], r["floor_frac"], r["cap_frac"]) == (50_460, 126_150, 0.0, 0.0)
+    # schedule mode takes `start_step` the same way, and the two spellings mix across phases
+    sched = CurriculumSpec.from_mapping(_table(total_steps=trunk, phases=[
+        {"name": "a", "add": ["init", "std"]},
+        {"name": "b", "add": ["mathlib"], "start_step": 25_230},
+        {"name": "c", "add": ["flt", "ns_euler"], "start_frac": 0.5}]))
+    assert sched.schedule_boundaries() == (25_230, 378_450)
+    assert phase_of(25_230, sched.schedule_boundaries()) == 0
+    assert phase_of(25_231, sched.schedule_boundaries()) == 1
+
+
+@pytest.mark.parametrize("over, msg", [
+    ({"phases": [{"name": "a", "add": ["init"]},
+                 {"name": "b", "add": ["std"], "floor_frac": 0.2, "floor_step": 20, "cap_frac": 0.5}]},
+     "both floor_frac and floor_step"),
+    ({"phases": [{"name": "a", "add": ["init"]},
+                 {"name": "b", "add": ["std"], "floor_step": 20, "cap_step": 50, "cap_frac": 0.5}]},
+     "both cap_frac and cap_step"),
+    ({"phases": [{"name": "a", "add": ["init"]},
+                 {"name": "b", "add": ["std"], "floor_step": -1, "cap_step": 50}]}, "non-negative"),
+    ({"phases": [{"name": "a", "add": ["init"]},
+                 {"name": "b", "add": ["std"], "floor_step": 2.5, "cap_step": 50}]}, "non-negative integer"),
+    ({"phases": [{"name": "a", "add": ["init"]},
+                 {"name": "b", "add": ["std"], "floor_step": 60, "cap_step": 50}]}, "must lie in"),
+    ({"phases": [{"name": "a", "add": ["init"]},
+                 {"name": "b", "add": ["std"], "floor_step": 20, "cap_step": 100}]}, "at or past total_steps"),
+    ({"phases": [{"name": "a", "add": ["init"]},
+                 {"name": "b", "add": ["std"], "floor_step": 20, "cap_step": 50, "start_step": 10}]},
+     "never reads"),
+    ({"phases": [{"name": "a", "add": ["init"], "cap_step": 10},
+                 {"name": "b", "add": ["std"], "floor_step": 20, "cap_step": 50}]}, "phase 0"),
+])
+def test_a_malformed_absolute_step_phase_is_refused(over, msg):
+    with pytest.raises(CurriculumError, match=msg):
+        CurriculumSpec.from_mapping(_heldout(**over))
+
+
+def test_a_schedule_phase_refuses_heldout_step_keys_and_the_fraction_step_mix():
+    with pytest.raises(CurriculumError, match="never reads"):
+        CurriculumSpec.from_mapping(_table(phases=[
+            {"name": "a", "add": ["init"]}, {"name": "b", "add": ["std"], "start_frac": 0.5, "cap_step": 70}]))
+    with pytest.raises(CurriculumError, match="both start_frac and start_step"):
+        CurriculumSpec.from_mapping(_table(phases=[
+            {"name": "a", "add": ["init"]}, {"name": "b", "add": ["std"], "start_frac": 0.5, "start_step": 50}]))
 
 
 # ── phase_of ─────────────────────────────────────────────────────────────────────────────────────

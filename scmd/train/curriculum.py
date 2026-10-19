@@ -31,6 +31,18 @@ by the stream from the step alone, not through `observe`: `Runner._maybe_eval` d
 evaluator for the rest of the run, so a trigger that could only fire through the eval would, after
 one failed eval, keep the run on its first phase for the remaining days with nothing looking wrong.
 Decisions are recorded in the checkpoint meta and restored on resume; they are never re-decided.
+
+BOUNDARIES IN ABSOLUTE STEPS (r4 change #15, review F8 / ruling D9). Under the generation's schedule
+every arm trains a 3x trunk (`total_steps = 756,900`) and is READ at a 1x cooldown endpoint ending at
+step 252,300, so a phase boundary written as a FRACTION of `total_steps` is a fraction of the 3x
+trunk, not of the budget the read is matched at. Each phase therefore takes EITHER the fraction
+(`start_frac`; `floor_frac` / `cap_frac`) OR an absolute optimizer step (`start_step`;
+`floor_step` / `cap_step`), never both: A8's phase 1 is `floor_step = 5046, cap_step = 25230` and
+phase 2 `floor_step = 50460, cap_step = 126150`. THE RULE THOSE NUMBERS ENCODE, which this module
+documents and cannot check (it does not know where the 1x endpoint is — that is `--branch-from` /
+`--stop-at-step`): the LAST phase, the full mixture, must hold at least 50% of the 1x budget, i.e. the
+last cap is at most 0.5 x 252,300 = 126,150, so the matched-budget read is a read of a model that
+spent half its budget on the data every other arm saw from step 1.
 """
 
 from __future__ import annotations
@@ -54,7 +66,8 @@ CURRICULUM_KEYS: Final[tuple[str, ...]] = (
 #: Keys of one `[[curriculum.phases]]` entry. `start_frac` is schedule mode's; `floor_frac`,
 #: `cap_frac` and `watch` are heldout mode's; a key for the other mode is refused as a knob nothing
 #: reads.
-PHASE_KEYS: Final[tuple[str, ...]] = ("name", "add", "start_frac", "floor_frac", "cap_frac", "watch")
+PHASE_KEYS: Final[tuple[str, ...]] = ("name", "add", "start_frac", "floor_frac", "cap_frac", "watch",
+                                      "start_step", "floor_step", "cap_step")
 
 FAMILY_RULES: Final[tuple[str, ...]] = ("module_root_v1",)
 ADVANCES: Final[tuple[str, ...]] = ("schedule", "heldout")
@@ -102,6 +115,11 @@ class PhaseSpec:
     #: heldout mode: the trigger may not fire before `floor_frac × T` and is forced at `cap_frac × T`.
     floor_frac: float = 0.0
     cap_frac: float = 0.0
+    #: The ABSOLUTE-step alternatives (r4 change #15), each mutually exclusive with its fraction:
+    #: a boundary at optimizer step `n` of the run, whatever `total_steps` is. 0 = unset.
+    start_step: int = 0
+    floor_step: int = 0
+    cap_step: int = 0
     #: heldout mode: the slice whose content loss decides the advance OUT of this phase. Default:
     #: the slice of the phase's newest family (the last of `add`).
     watch: str = ""
@@ -204,24 +222,29 @@ class CurriculumSpec:
             for i in range(1, len(self.phases)):
                 if not 0 < floors[i] <= caps[i]:
                     raise CurriculumError(
-                        f"[curriculum].phases[{i}]: floor_frac {self.phases[i].floor_frac} must "
-                        f"lie in (0, cap_frac {self.phases[i].cap_frac}]")
+                        f"[curriculum].phases[{i}]: the floor (floor_frac "
+                        f"{self.phases[i].floor_frac} / floor_step {self.phases[i].floor_step}, "
+                        f"step {floors[i]}) must lie in (0, the cap (step {caps[i]})]")
                 if i > 1 and floors[i] <= floors[i - 1]:
                     raise CurriculumError(
-                        f"[curriculum].phases[{i}]: floor_frac must increase across phases")
+                        f"[curriculum].phases[{i}]: floor_frac / floor_step must increase across "
+                        "phases")
 
     # ── derived steps ────────────────────────────────────────────────────────────────────────────
     def schedule_boundaries(self) -> tuple[int, ...]:
-        """Schedule mode: phase `p >= 1` starts at `b_p + 1` with `b_p = round(start_frac_p × T)`."""
-        return tuple(_at(p.start_frac, self.total_steps) for p in self.phases[1:])
+        """Schedule mode: phase `p >= 1` starts at `b_p + 1` with `b_p = round(start_frac_p × T)`,
+        or `b_p = start_step_p` when the phase is written in absolute steps."""
+        return tuple(_boundary(p.start_frac, p.start_step, self.total_steps) for p in self.phases[1:])
 
     def floor_steps(self) -> tuple[int, ...]:
         """Heldout mode, indexed by PHASE (entry 0 unused): no read before this step may fire."""
-        return (0,) + tuple(_at(p.floor_frac, self.total_steps) for p in self.phases[1:])
+        return (0,) + tuple(_boundary(p.floor_frac, p.floor_step, self.total_steps)
+                            for p in self.phases[1:])
 
     def cap_steps(self) -> tuple[int, ...]:
         """Heldout mode, indexed by PHASE (entry 0 unused): the boundary forced at this step."""
-        return (0,) + tuple(_at(p.cap_frac, self.total_steps) for p in self.phases[1:])
+        return (0,) + tuple(_boundary(p.cap_frac, p.cap_step, self.total_steps)
+                            for p in self.phases[1:])
 
     def families_of(self, phase: int) -> frozenset[str]:
         """The CUMULATIVE family set of phase `phase`."""
@@ -256,7 +279,9 @@ class CurriculumSpec:
             "families": dict(sorted(self.families.items())), "total_steps": self.total_steps,
             "metric": self.metric, "min_delta": self.min_delta, "patience": self.patience,
             "phases": [{"name": p.name, "add": list(p.add), "start_frac": p.start_frac,
-                        "floor_frac": p.floor_frac, "cap_frac": p.cap_frac, "watch": p.watch}
+                        "floor_frac": p.floor_frac, "cap_frac": p.cap_frac, "watch": p.watch,
+                        "start_step": p.start_step, "floor_step": p.floor_step,
+                        "cap_step": p.cap_step}
                        for p in self.phases],
         }
 
@@ -281,18 +306,32 @@ def _phase(i: int, raw: Any, advance: str) -> PhaseSpec:
         raise CurriculumError(f"[curriculum].phases[{i}] ({name!r}) adds {bad}, not in {FAMILIES}")
     if len(set(add)) != len(add):
         raise CurriculumError(f"[curriculum].phases[{i}] ({name!r}) adds a family twice")
-    other = {"schedule": ("floor_frac", "cap_frac", "watch"), "heldout": ("start_frac",)}[advance]
+    other = {"schedule": ("floor_frac", "cap_frac", "watch", "floor_step", "cap_step"),
+             "heldout": ("start_frac", "start_step")}[advance]
     stray = [k for k in other if k in d]
     if stray:
         raise CurriculumError(
             f"[curriculum].phases[{i}] ({name!r}) sets {stray}, which advance = {advance!r} never "
             "reads")
     if i == 0:
-        for k in ("start_frac", "floor_frac", "cap_frac", "watch"):
+        for k in ("start_frac", "floor_frac", "cap_frac", "watch", "start_step", "floor_step",
+                  "cap_step"):
             if k in d and d[k] not in (0, 0.0, ""):
                 raise CurriculumError(
                     f"[curriculum].phases[0] ({name!r}) sets {k}; phase 0 starts at step 1 and "
                     "nothing decides its start")
+    # A boundary is written ONCE: as a fraction of total_steps or as an absolute step, not both.
+    for frac_key, step_key in (("start_frac", "start_step"), ("floor_frac", "floor_step"),
+                               ("cap_frac", "cap_step")):
+        if frac_key in d and step_key in d:
+            raise CurriculumError(
+                f"[curriculum].phases[{i}] ({name!r}) sets both {frac_key} and {step_key}; a "
+                "boundary is a fraction of total_steps OR an absolute optimizer step, never both")
+        if step_key in d and (not isinstance(d[step_key], int) or isinstance(d[step_key], bool)
+                              or int(d[step_key]) < 0):
+            raise CurriculumError(
+                f"[curriculum].phases[{i}] ({name!r}).{step_key} must be a non-negative integer "
+                f"optimizer step, got {d[step_key]!r}")
     watch = str(d.get("watch", ""))
     if watch and watch not in SLICE_OF_FAMILY.values():
         raise CurriculumError(
@@ -300,7 +339,15 @@ def _phase(i: int, raw: Any, advance: str) -> PhaseSpec:
             f"{sorted(set(SLICE_OF_FAMILY.values()))}")
     return PhaseSpec(name=name, add=add, start_frac=float(d.get("start_frac", 0.0)),
                      floor_frac=float(d.get("floor_frac", 0.0)),
-                     cap_frac=float(d.get("cap_frac", 0.0)), watch=watch)
+                     cap_frac=float(d.get("cap_frac", 0.0)), watch=watch,
+                     start_step=int(d.get("start_step", 0)), floor_step=int(d.get("floor_step", 0)),
+                     cap_step=int(d.get("cap_step", 0)))
+
+
+def _boundary(frac: float, step: int, total_steps: int) -> int:
+    """The step a phase key names: the absolute step when one is set, else `frac × T` rounded.
+    An unset pair is step 0, which `_check_boundaries` refuses as "not after the previous phase"."""
+    return int(step) if int(step) > 0 else _at(frac, total_steps)
 
 
 def _at(frac: float, total_steps: int) -> int:
