@@ -94,7 +94,10 @@ stratified = true
 # every 8,410 steps (756,900 / 8,410 = 90 checkpoints; 252,300 = 30 x 8,410 and the 1x branch point
 # 235,480 = 28 x 8,410 are both checkpoint steps), and EVERY one kept: `keep_all` is the NEW
 # step-keyed switch (review F7 / r4 row 14; WP-F's implementation supersedes the minimal one on this
-# lineage) — `retain` is base.toml's and not read under it
+# lineage). WP-F's `check_keep_all` admits `keep_all` only beside `retain = 0` and `pin_first = 0` and no
+# `keep_epochs` (a retention window beside keep-all is a second policy that never acts), so base.toml's
+# sliding window of 16 is overridden here.
 every_steps = 8410
 keep_all = true
+retain = 0
 pin_first = 0
