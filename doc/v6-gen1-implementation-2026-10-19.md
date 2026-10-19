@@ -75,6 +75,16 @@ the integrator runs the full unit+cpu suite before each merge.
    ~7% / ~4–5%); 38.7% of slots with companions exceed Lp 256. The pins are NOT moved by the build; the
    fitted-id re-measurement on the encode view decides. 48,764 P2M rows (7.1%) are duplicates and are
    refused as such.
+7. **Loss thresholds on the content key (MEASURED by WP-F, `doc/v6-loss-thresholds-2026-10-19.md`;
+   150 rows × 5 consecutive epoch checkpoints of v5e `none` s1, CRN, n = 4 changes):** on
+   `heldout_content_loss` (union) the per-read noise is sd 0.103%, max blip +0.129%, so the overfit
+   rule's **1% stands (9.7 sd)** and the curriculum advance's **0.5% does not, by a hair (4.8 sd; 0.55%
+   would)**; on a single ~80-row slice — what the trigger watches — 0.5% is 1.5–2.7 sd and 1% stands on
+   one slice of two; `heldout_contentonly_loss` is noisier (sd 0.26%) and neither stands on it. The
+   content key is NOT noisier than the union key (F8's expectation refuted; pad/eos positions are the
+   noisy ones). Options for the maintainer: re-pin the advance rule at 0.75% on the union content key,
+   or keep 0.5% and credit the three-consecutive-reads structure the 5-sd rule ignores, or watch the
+   union key rather than the newest slice. Nothing is re-pinned by this work.
 
 ## WP-C — the evaluation side (done 2026-10-19, branch `v6/wp-c-eval`, three `S50(M7)` commits)
 
