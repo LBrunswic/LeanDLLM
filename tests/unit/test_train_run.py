@@ -1904,6 +1904,11 @@ def test_keep_all_is_optional_off_by_default_and_on_every_record_the_start_event
     assert spec.as_dict()["ckpt_keep_all"] is False
     for p in sorted(CONFIGS.glob("*.toml")):
         s = R.RunSpec.load(p)
+        if p.name.startswith("pilot40m-v6") or p.name.startswith("ar40m-v6"):
+            # The v6 trunks and their branches DECLARE it on (r4 row 14, the maintainer's round-3
+            # ruling): every checkpoint is kept for the 1x/3x reads. Declared, so `retain = 0` with it.
+            assert s.ckpt_keep_all is True and s.resolved["ckpt"]["retain"] == 0, p.name
+            continue
         assert s.ckpt_keep_all is False, p.name
         if p.name not in ("micro.toml",) and "micro.toml" not in p.read_text(encoding="utf-8"):
             assert "keep_all" not in s.resolved["ckpt"], f"{p.name} declares keep_all"

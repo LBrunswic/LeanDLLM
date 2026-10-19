@@ -43,6 +43,17 @@ flex_cross_attention = true
 [hardware]
 gpu_name = ""
 
+# The in-loop held-out pass, as the trunk declares it (r4 row 14: `draws` is written as 4 because the
+# EvalSpec default is 2); a micro cadence so a real-view smoke exercises the five-slice design.
+[eval]
+enabled = true
+every_steps = 250
+limit = 64
+draws = 4
+micro_batch = 16
+at_step_zero = true
+stratified = true
+
 [ckpt]
 every_steps = 500
 retain = 8
