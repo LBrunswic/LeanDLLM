@@ -21,12 +21,13 @@
 | WP | scope | branch | gates | status |
 |---|---|---|---|---|
 | WP-0 | shared whitelist: `schemas.V6_SLICES`, admitted by `RunSpec.check`, `split_indices`, `EvalKey` | `v6/gen1` | everything below | this commit |
-| WP-A | the v6a view (option C): `[filters]` (family, private, skip list, unjudged), database-level five-slice splits (`assign_slices`), `cst2k_v6` artifact dir + `repo_cst2k_id` by artifact, `ambient500` core recipe + `PILOT_V6` tiers (`n_core 500`, `core_shown`), optional `binder_links` fields, v6 spec, population fixture by name, `-v6` configs/tests | `v6/wp-a-view` | A0 (first launch) | agent |
-| WP-B1 | `[curriculum]` table, `PhasedIndexStream`, checkpoint phase/trigger state, held-out-triggered advance | `v6/wp-b1-curriculum` | A8 | agent |
-| WP-B2 | `--branch-from` + `require_branchable` + LR-prefix check + `--stop-at-step`; `pad_norm = "content"` + graddiag scheme | `v6/wp-b2-branch-padnorm` | A7, A2 | agent |
+| WP-A | the v6a view (option C): `[filters]` (family, private, skip list, unjudged), database-level five-slice splits (`assign_slices`), `cst2k_v6` artifact dir + `repo_cst2k_id` by artifact, `ambient500` core recipe + `PILOT_V6` tiers (`n_core 500`, `core_shown`), optional `binder_links` fields, v6 spec, population fixture by name, `-v6` configs/tests | `v6/wp-a-view` | A1 then A0 (r4: A1 launches first) | in progress 2026-10-19: 6 commits; stand-in view built (12:11→15:59Z); cst2k_v6 base built; base view, fit, encode running unattended |
+| WP-B1 | `[curriculum]` table, `PhasedIndexStream`, checkpoint phase/trigger state, held-out-triggered advance | `v6/wp-b1-curriculum` | A8 | DONE 2026-10-19, merged (4 commits; phased stream, trigger, checkpoint state) |
+| WP-B2 | `--branch-from` + `require_branchable` + LR-prefix check + `--stop-at-step`; `pad_norm = "content"` + graddiag scheme | `v6/wp-b2-branch-padnorm` | every arm's 1× cooldown (r4), A2 | DONE 2026-10-19, merged (8853597, 896bd8f); the clip-rescale measurement on a GPU host is still owed before A2 |
 | WP-C | in-loop eval five slices (per-slice class losses, stratified limit, `design_sha` v2); single-run rule + gate keys; X-074 fixes; per-slice populations/floors/`--population-key`; v6 gate-block scaffold | `v6/wp-c-eval` | every read | DONE 2026-10-19 (three commits; §WP-C below) |
-| WP-D | verifier on v6a: v4.34.0 oracle checkout + bench spec, dense-name rows (DECISION), Init/Std axiom audit (gold control), P2M memory caps; tree dump smoke (50 P2M modules) | `v6/wp-d-verify` | scoring; A4 | after WP-A's stand-in view |
+| WP-D | verifier on v6a: v4.34.0 oracle checkout + bench spec, dense-name rows (DECISION), Init/Std axiom audit (gold control), P2M memory caps; tree dump smoke (50 P2M modules) | `v6/wp-d-verify` | scoring; A4 | DONE 2026-10-19, merged (a61f9b3…5f18259; scmd-bench v6/wp-d ac702ba); measurements in `doc/v6-verifier-2026-10-19.md`; exp/tree-print port BLOCKED |
 | WP-E | dynamic vocabulary D1–D8 | — | A6 | NOT STARTED: ten design questions for the maintainer (M7 brief, Part 3) |
+| WP-F | r4 follow-ups: `ckpt.keep_all`, decision floor 0.02 + Holm, `[curriculum]` caps in steps, `[eval].draws = 4` guard, content-key loss-threshold measurement | `v6/wp-f-r4` | every arm (r4 schedule), A8, A2 | four commits merged 2026-10-19 (5cace09, 99977ff, 64001bd, 3489dfb); the threshold measurement in progress |
 
 Merge order into `v6/gen1`: WP-0 → WP-A → WP-C → WP-B2 → WP-B1 → WP-D. Each WP commits with the
 repo's trailers and runs `SCMD_TIERS=unit,cpu` on the files it touches plus the suites named in its brief;
