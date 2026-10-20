@@ -12,9 +12,9 @@ from scmd.common.schemas import V6_SLICES
 from scmd.train import run as R
 
 CONFIGS = Path(__file__).resolve().parents[2] / "configs"
-V6_PILOTS = ("pilot40m-v6", "pilot40m-v6-none", "pilot40m-v6-a1", "pilot40m-v6-curriculum")
+V6_PILOTS = ("pilot40m-v6", "pilot40m-v6-none", "pilot40m-v6-a1", "pilot40m-v6-curriculum", "pilot40m-v6-a1b")
 #: The arms whose trunk is branched for the 1x read: the arm's OWN config with the horizon overridden.
-V6_ARMS = ("pilot40m-v6-none", "pilot40m-v6-a1", "ar40m-v6", "pilot40m-v6-curriculum")
+V6_ARMS = ("pilot40m-v6-none", "pilot40m-v6-a1", "ar40m-v6", "pilot40m-v6-curriculum", "pilot40m-v6-a1b")
 V6_CONFIGS = (*V6_PILOTS, "micro-v6")
 TRUNK_STEPS, ONE_X, COOLDOWN_3X, BRANCH_STEP = 756_900, 252_300, 50_460, 235_480
 
@@ -105,8 +105,9 @@ def test_every_arms_1x_branch_is_its_own_config_with_the_horizon_moved_and_is_ad
     # the four-digit fraction the deck wrote lands one step early: the recipe's assertion is the control
     assert round(ONE_X * (1.0 - 0.06667)) == BRANCH_STEP - 1
     rows = {"n_rows": 1, "rows_sha": "0" * 64} if trunk.train_families else None
-    t_tc = trunk.train_config(tokens_per_example=100, corpus_id="c", train_rows=rows).resolved()
-    b_tc = branch.train_config(tokens_per_example=100, corpus_id="c", train_rows=rows).resolved()
+    sub = {"n_rows": 1, "rows_sha": "0" * 64} if trunk.train_subsample else None
+    t_tc = trunk.train_config(tokens_per_example=100, corpus_id="c", train_rows=rows, subsample_rows=sub).resolved()
+    b_tc = branch.train_config(tokens_per_example=100, corpus_id="c", train_rows=rows, subsample_rows=sub).resolved()
     moved = {ln.strip().split(":")[0] for ln in C.require_branchable(t_tc, b_tc)}
     assert moved <= set(C.BRANCH_ALLOWED) and "schedule_total_steps" in moved
     t_s, b_s = L.schedule_from_resolved(t_tc), L.schedule_from_resolved(b_tc)
@@ -193,6 +194,55 @@ def test_a8s_1x_branch_anneals_before_the_trunk_but_never_before_its_last_bounda
         _spec("pilot40m-v6-curriculum", seed=1, **{"optim.schedule_total_steps": 126_149})
     with pytest.raises(R.RunError, match="disagree"):
         _spec("pilot40m-v6-curriculum", seed=1, **{"optim.schedule_total_steps": TRUNK_STEPS + 1})
+
+
+A1B_N, A1B_SEED = 226_829, 20_261_020
+
+
+def test_a1b_is_a0_with_one_knob_the_subsample_at_a1s_row_count():
+    """X-088 / ruling R12: A1b = `pilot40m-v6.toml` + `data.train_subsample = {n, seed}` + `run.tier`;
+    the resolved diff against A0 is exactly those two keys, `matched_pair_diff` is {} (the arm's
+    knob), the step counts are A0's, and n is A1's kept-row count on the STAND-IN view (WP-G's 226,829,
+    the figure A1's config and test cite) — re-pinned on the encode view by the next test."""
+    a0, a1b = _spec("pilot40m-v6-none", seed=1), _spec("pilot40m-v6-a1b", seed=1)
+    assert a1b.train_subsample == (A1B_N, A1B_SEED) and a0.train_subsample == ()
+    assert a1b.train_families == () and not a1b.curriculum_spec.enabled
+    assert (a1b.shard, a1b.view_id, a1b.n_examples, a1b.eval_spec, a1b.model_tier) == \
+        (a0.shard, a0.view_id, a0.n_examples, a0.eval_spec, a0.model_tier)
+    assert (a1b.steps_per_epoch, a1b.epochs, a1b.total_steps, a1b.schedule_steps) == \
+        (a0.steps_per_epoch, a0.epochs, a0.total_steps, a0.schedule_steps)
+    x, y = _flat(a0.resolved), _flat(a1b.resolved)
+    assert sorted(k for k in set(x) | set(y) if x.get(k) != y.get(k)) == [
+        "data.train_subsample.n", "data.train_subsample.seed", "run.tier"]
+    assert y["run.tier"] == "pilot40m-v6-a1b" and R.matched_pair_diff(a0, a1b) == {}
+    body = [ln for ln in (CONFIGS / "pilot40m-v6-a1b.toml").read_text(encoding="utf-8").splitlines()
+            if ln.strip() and not ln.lstrip().startswith("#")]
+    assert body == ['include = "pilot40m-v6.toml"', "[run]", 'tier = "pilot40m-v6-a1b"', "[data]",
+                    "train_subsample = { n = 226829, seed = 20261020 }"]
+
+
+def test_a1bs_n_is_a1s_family_count_on_the_view_when_the_view_exists():
+    """The re-pin guard: n must be A1's kept-row count on the view the config names. Skipped until
+    `<shard_root>/corpus_v6_ml_view/manifest.json` exists; once it does, this goes red until the
+    config's n is A1's count there (in the commit that pins the view's id and n_examples)."""
+    from scmd.common.paths import load_host_config
+    try:
+        host = load_host_config()
+    except Exception as exc:                               # an unknown host: no view to read
+        pytest.skip(f"no host config: {exc}")
+    a1, a1b = _spec("pilot40m-v6-a1", seed=1), _spec("pilot40m-v6-a1b", seed=1)
+    root = Path(host.shard_root) / a1.shard
+    if not (root / "manifest.json").is_file():
+        pytest.skip(f"{root} is not built yet")
+    from scmd.data.view.shard2 import Shard2
+    from scmd.train import v5e as V
+    from scmd.train.curriculum import family_rows
+    shard = Shard2(root)
+    universe, _doc = V.train_universe(root, shard, a1.split_names)
+    kept = family_rows(a1.train_families, list(shard.modules), shard.module.tolist(), universe)
+    assert a1b.train_subsample[0] == len(kept), (
+        f"configs/pilot40m-v6-a1b.toml: n = {a1b.train_subsample[0]} and A1 keeps {len(kept)} rows of "
+        f"{root} — re-pin n to A1's count on this view")
 
 
 def test_the_separate_a1_view_spec_is_kept_and_marked_superseded():

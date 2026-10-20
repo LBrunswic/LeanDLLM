@@ -180,7 +180,10 @@ _OPTIONAL: Final[dict[str, tuple[str, ...]]] = {
              "tree_sidecar",
              # V6 (X-080, arm A1): the families (`scmd.train.curriculum.module_root_v1`) whose
              # train-universe rows the INDEX STREAM iterates. Absent/[] = every row, today's stream.
-             "train_families"),
+             "train_families",
+             # V6 (X-088, arm A1b; ruling R12): `{n, seed}`, a seeded uniform subsample of the
+             # train universe's rows the INDEX STREAM iterates. Absent/{} = every row.
+             "train_subsample"),
     # P17: the pad / terminator / context-adaptive weighting knobs. Every default is the shipped
     # `MdlmObjective` bit for bit (`tests/unit/test_objective_pad_eos.py`).
     "objective": ("pad_weight", "pad_norm", "eos_terminator", "t_weight", "cart_p", "cart_prefix",
@@ -218,7 +221,7 @@ _OPTIONAL: Final[dict[str, tuple[str, ...]]] = {
 _OPTIONAL_DEFAULTS: Final[dict[str, Any]] = {
     "beta1": 0.9, "beta2": 0.95, "eps": 1e-8, "schedule_total_steps": 0,
     "dropout_dec": 0.0, "k_choices": "", "k_bucket": False, "len_bucket": False, "view_id": "", "keep_epochs": (),
-    "train_families": (),
+    "train_families": (), "train_subsample": {},
     "keep_all": False,
     "pad_weight": 1.0, "pad_norm": "base", "eos_terminator": False, "t_weight": "inv_t",
     "cart_p": 0.0, "cart_prefix": True, "p_block": 0.0, "block_len": 32, "block_unit": "fixed",
@@ -637,6 +640,15 @@ class RunSpec:
     #:     and so is `[curriculum]` (two row filters, one of them silently second).
     #: NOT a `MATCHED_FIELDS` member: it is the arm's knob, as `run.tier` is the arm's name.
     train_families: tuple[str, ...] = ()
+    #: `_OPTIONAL`, in `[data]` — V6 X-088 (arm A1b, maintainer ruling R12, 2026-10-20): `(n, seed)`
+    #: of a seeded uniform subsample of the train universe's rows (`curriculum.subsample_rows`, keyed
+    #: by const id), or `()` (off). EXACTLY `train_families`' plumbing and step semantics — only the
+    #: INDEX STREAM is restricted; the distractor pool, the slices, the in-loop eval and `n_examples`
+    #: stay the view's; the kept rows are digested into `TrainConfig.train_subsample`; and it is
+    #: refused beside `train_families` or `[curriculum]` (two row filters, one silently second). A1b
+    #: is A0's population at A1's row count, so A1 vs A1b reads composition and A1b vs A0 repetition.
+    #: NOT a `MATCHED_FIELDS` member: the arm's knob.
+    train_subsample: tuple[int, ...] = ()
     #: `_OPTIONAL`, in `[objective]` — code-tree training (D14). `frontier` (default), `extension`,
     #: or `preorder` (the TreeAr control, `run.arm = "ar"` only).
     tree_policy: str = "frontier"
@@ -715,6 +727,8 @@ class RunSpec:
             tree_sidecar=str(dat.get("tree_sidecar", _OPTIONAL_DEFAULTS["tree_sidecar"])),
             train_families=_train_families(dat.get("train_families",
                                                    _OPTIONAL_DEFAULTS["train_families"])),
+            train_subsample=_train_subsample(dat.get("train_subsample",
+                                                     _OPTIONAL_DEFAULTS["train_subsample"])),
             tree_policy=str(cfg["objective"].get("tree_policy", _OPTIONAL_DEFAULTS["tree_policy"])),
             ar_scoring=str(cfg["objective"].get("ar_scoring", _OPTIONAL_DEFAULTS["ar_scoring"])),
             eval_spec=EvalSpec.from_mapping(cfg.get("eval")),
@@ -801,6 +815,7 @@ class RunSpec:
                 "directly; it is a training configuration this file will not start.")
         self.check_curriculum()
         self.check_train_families()
+        self.check_train_subsample()
         self.check_keep_epochs()
         self.check_keep_all()
         if self.warmup_steps >= self.total_steps:
@@ -891,6 +906,40 @@ class RunSpec:
                 "anneal over a DECLARED length (the control arm's), not over epochs x "
                 "steps_per_epoch, whose 'epoch' no longer counts passes over what this run trains "
                 "on.")
+
+    def check_train_subsample(self) -> None:
+        """V6 `data.train_subsample`'s run-level refusals — `check_train_families`' rules, plus the
+        two filters together. The view-level one (n above the universe) is `subsample_rows`'."""
+        if not self.train_subsample:
+            return
+        if self.source != "shards":
+            raise RunError(
+                f"data.train_subsample needs data.source = 'shards' (a v5e/v6 view, whose rows carry "
+                f"a const id); data.source = {self.source!r} has none")
+        if self.train_families:
+            raise RunError(
+                "data.train_subsample and data.train_families are both set. Each restricts which rows "
+                "the index stream iterates; with both, one would silently filter the other's rows. "
+                "A1b is a subsample of A0's population, not of A1's.")
+        if self.curriculum_spec.enabled:
+            raise RunError(
+                "data.train_subsample and [curriculum] are both set: a phase plan over a subsample "
+                "is two row filters, one of them silently second.")
+        if self.ckpt_keep_epochs:
+            raise RunError(
+                f"data.train_subsample is set and ckpt.keep_epochs = {list(self.ckpt_keep_epochs)}: "
+                "'epoch' would mean a pass over the KEPT rows and a budget unit over the view. Pin by "
+                "step (ckpt.keep_all / retain).")
+        if self.ckpt_every_steps <= 0:
+            raise RunError(
+                "data.train_subsample is set and ckpt.every_steps = 0 ('once per epoch'), which "
+                "would mean the view's steps_per_epoch, not a pass over the kept rows. Set an "
+                "explicit ckpt.every_steps.")
+        if self.schedule_total_steps <= 0:
+            raise RunError(
+                "data.train_subsample is set and optim.schedule_total_steps is not. The LR must "
+                "anneal over a DECLARED length (the control arm's), not over epochs x "
+                "steps_per_epoch.")
 
     def check_keep_all(self) -> None:
         """`ckpt.keep_all` and `ckpt.retain = 0` imply each other, and `keep_all` admits no pin.
@@ -1139,7 +1188,8 @@ class RunSpec:
 
     def train_config(self, *, tokens_per_example: int, corpus_id: str = "",
                      curriculum: Mapping[str, Any] | None = None,
-                     train_rows: Mapping[str, Any] | None = None) -> Any:
+                     train_rows: Mapping[str, Any] | None = None,
+                     subsample_rows: Mapping[str, Any] | None = None) -> Any:
         """The loop's frozen config. `corpus_id` is passed IN rather than read off the spec.
 
         It is not a config field — it is the identity of the bytes the config points at — but it must
@@ -1164,6 +1214,10 @@ class RunSpec:
         if self.train_families:
             rec = {"families": list(self.train_families), **dict(train_rows or {})}
             cur_kw["train_families"] = tuple(sorted(rec.items(), key=lambda kv: kv[0]))
+        if self.train_subsample:
+            n, seed = self.train_subsample
+            rec = {"n": int(n), "seed": int(seed), **dict(subsample_rows or {})}
+            cur_kw["train_subsample"] = tuple(sorted(rec.items(), key=lambda kv: kv[0]))
         return TrainConfig(
             n_examples=self.n_examples, micro_batch=self.micro_batch,
             accum_steps=self.accum_steps, epochs=self.epochs, seed=self.seed,
@@ -1189,6 +1243,27 @@ def _train_families(raw: Any) -> tuple[str, ...]:
     if isinstance(raw, str):
         raise RunError(f"data.train_families must be a list of families, got the string {raw!r}")
     return tuple(str(f) for f in (raw or ()))
+
+
+def _train_subsample(raw: Any) -> tuple[int, ...]:
+    """`data.train_subsample` -> `(n, seed)`, or `()` when absent or `{}`. Exactly the two integer
+    keys (a bool is not an integer here), `n >= 1`, `seed >= 0`; anything else is refused."""
+    if raw is None or (isinstance(raw, Mapping) and not raw):
+        return ()
+    if not isinstance(raw, Mapping):
+        raise RunError(f"data.train_subsample must be a table {{n = <int>, seed = <int>}}, got {raw!r}")
+    if set(raw) != {"n", "seed"}:
+        raise RunError(f"data.train_subsample has keys {sorted(raw)}; it takes exactly n and seed")
+    vals = []
+    for k in ("n", "seed"):
+        v = raw[k]
+        if not isinstance(v, int) or isinstance(v, bool):
+            raise RunError(f"data.train_subsample.{k} must be an integer, got {v!r}")
+        vals.append(int(v))
+    if vals[0] < 1 or vals[1] < 0:
+        raise RunError(f"data.train_subsample: n must be >= 1 and seed >= 0, got n = {vals[0]}, "
+                       f"seed = {vals[1]}")
+    return tuple(vals)
 
 
 def _curriculum_spec(raw: Mapping[str, Any] | None) -> CurriculumSpec:
@@ -2824,9 +2899,18 @@ def build_runner(spec: RunSpec, cfg: HostConfig, *, store: metrics_mod.MetricSto
         if kept is not None:
             from scmd.train.curriculum import family_rows_sha
             kept_info = {"n_rows": len(kept), "rows_sha": family_rows_sha(spec.train_families, kept)}
+        # V6 `data.train_subsample` (X-088, A1b): the same plumbing — the kept rows priced into the
+        # TrainConfig, the source untouched, the stream below iterating them. `check_train_subsample`
+        # refused it beside `train_families`, so at most one of the two `kept`s exists.
+        sub_info = None
+        if spec.train_subsample:
+            kept = _subsample_universe(spec, source)
+            from scmd.train.curriculum import subsample_rows_sha
+            sub_info = {"n_rows": len(kept), "rows_sha": subsample_rows_sha(*spec.train_subsample, kept),
+                        "n_universe": int(source.n_examples)}
         tcfg = spec.train_config(tokens_per_example=model_cfg.mem_len + dec_len,
                                  corpus_id=prov.corpus_id, curriculum=phase_info,
-                                 train_rows=kept_info)
+                                 train_rows=kept_info, subsample_rows=sub_info)
         from scmd.train.loop import IndexStream, PhasedIndexStream, Trainer
 
         # THE UNIVERSE IS THE SOURCE'S, NOT `range(n)`. `ShardSource` resolves `data.split` to the
@@ -2896,7 +2980,11 @@ def build_runner(spec: RunSpec, cfg: HostConfig, *, store: metrics_mod.MetricSto
             "train_families": ({"enabled": True, "families": list(spec.train_families),
                                 "n_rows": kept_info["n_rows"], "rows_sha": kept_info["rows_sha"],
                                 "n_universe": int(source.n_examples)}
-                               if kept is not None else {"enabled": False}),
+                               if kept_info is not None else {"enabled": False}),
+            # V6 `data.train_subsample` (X-088, A1b): the rule, the rows it kept, and the universe.
+            "train_subsample": ({"enabled": True, "n": spec.train_subsample[0],
+                                 "seed": spec.train_subsample[1], **sub_info}
+                                if sub_info is not None else {"enabled": False}),
             # corpus v5e: the view, the arm, its core list and the id layout, on the record.
             "data": source.describe() if hasattr(source, "describe") else {},
             "flops_per_example": flops.as_dict(),
@@ -2966,6 +3054,26 @@ def _family_universe(spec: RunSpec, source: Any) -> tuple[int, ...]:
                            getattr(source, "universe", None))
     except CurriculumError as exc:
         raise RunError(f"data.train_families over data.shard {spec.shard!r}: {exc}") from exc
+
+
+def _subsample_universe(spec: RunSpec, source: Any) -> tuple[int, ...]:
+    """V6 `data.train_subsample`: the seeded uniform subsample of the source's train universe, keyed
+    by the view's per-row const id (`Shard2.const`). Refusals as `_family_universe`'."""
+    from scmd.train.curriculum import subsample_rows
+
+    shard = getattr(source, "shard", None)
+    const = getattr(shard, "const", None)
+    if const is None:
+        raise RunError(
+            f"data.train_subsample needs a v5e/v6 view (rows carry a const id); data.shard = "
+            f"{spec.shard!r} loaded as {type(source).__name__}, which has none")
+    universe = getattr(source, "universe", None)
+    rows = list(range(len(const))) if universe is None else [int(i) for i in universe]
+    n, seed = spec.train_subsample
+    try:
+        return subsample_rows(n, seed, rows, const.tolist())
+    except CurriculumError as exc:
+        raise RunError(f"data.train_subsample over data.shard {spec.shard!r}: {exc}") from exc
 
 
 def _tree_source(cfg: HostConfig, spec: RunSpec, *, device: str, model_cfg: Any) -> Any:

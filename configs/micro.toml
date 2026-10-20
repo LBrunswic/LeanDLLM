@@ -66,6 +66,9 @@ tree_sidecar = ""
 # `_OPTIONAL` (V6, X-080): the families whose train-universe rows the index stream iterates. [] = every
 # row (today's stream); declared as every optional key is.
 train_families = []
+# `_OPTIONAL` (V6, X-088, ruling R12): {n, seed}, a seeded uniform subsample of the train universe's
+# rows the index stream iterates. {} = every row (today's stream); declared as every optional key is.
+train_subsample = {}
 
 [optim]
 # 32 x 2 = 64, the pilot's effective batch, because the LR that a sweep is allowed to vary is

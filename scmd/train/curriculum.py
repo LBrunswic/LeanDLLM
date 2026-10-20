@@ -508,6 +508,37 @@ def family_rows_sha(families: Sequence[str], rows: Sequence[int]) -> str:
     return h.hexdigest()
 
 
+# ══ `data.train_subsample` — a seeded uniform subsample on the index stream (X-088, arm A1b) ════
+SUBSAMPLE_TAG: Final[bytes] = b"scmd/train-subsample/v1/"
+
+
+def subsample_rows(n: int, seed: int, universe: Sequence[int], key_of_row: Sequence[int]) -> tuple[int, ...]:
+    """The SORTED `n` universe rows of a seeded uniform subsample (ruling R12, the A1b control).
+
+    Each row is scored `sha256(SUBSAMPLE_TAG + "<seed>/<key>")` with `key` the row's CONST ID
+    (`key_of_row[row]`), and the `n` smallest scores are kept: uniform over the universe, a pure
+    function of `(seed, the universe's const ids)` — independent of the Python version, of the row
+    ORDER, and of which other rows a view carries (a const present in two views gets the same score in
+    both). Like `family_rows` it restricts which rows the index stream iterates and nothing else.
+    Refused: `n < 1`, and `n` above the universe (a subsample cannot be larger than what it samples)."""
+    rows = sorted(int(i) for i in universe)
+    if n < 1:
+        raise CurriculumError(f"data.train_subsample.n = {n}: a subsample keeps at least one row")
+    if n > len(rows):
+        raise CurriculumError(f"data.train_subsample.n = {n} is above the {len(rows)} train-universe rows")
+    pre = SUBSAMPLE_TAG + f"{int(seed)}/".encode()
+    scored = sorted(rows, key=lambda i: (hashlib.sha256(pre + str(int(key_of_row[i])).encode()).digest(), i))
+    return tuple(sorted(scored[:n]))
+
+
+def subsample_rows_sha(n: int, seed: int, rows: Sequence[int]) -> str:
+    """One digest over the rule, its parameters and the rows it kept, for `TrainConfig.resolved()`."""
+    h = hashlib.sha256(SUBSAMPLE_TAG + b"rows")
+    h.update(f"/{int(n)}/{int(seed)}/{len(rows)}:".encode())
+    h.update(",".join(str(int(i)) for i in rows).encode())
+    return h.hexdigest()
+
+
 # ══ the held-out trigger ═════════════════════════════════════════════════════════════════════════
 @dataclass(frozen=True)
 class Advance:

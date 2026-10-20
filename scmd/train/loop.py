@@ -499,6 +499,11 @@ class TrainConfig:
     #: and `total_steps` is A0's. OMITTED from `resolved()` when empty (the `schedule_total_steps`
     #: rule), so every checkpoint written before the key existed still resumes.
     train_families: tuple[tuple[str, Any], ...] = ()
+    #: V6 `data.train_subsample` (X-088, arm A1b; ruling R12): the seeded uniform subsample on the
+    #: index stream, as sorted `(name, value)` pairs — `n`, `seed`, `n_rows`, `rows_sha` — with
+    #: `train_families`' semantics (not a length; a resume under another subsample or a moved view is
+    #: a `ConfigDrift`). OMITTED from `resolved()` when empty.
+    train_subsample: tuple[tuple[str, Any], ...] = ()
 
     def __post_init__(self) -> None:
         if self.micro_batch <= 0 or self.accum_steps <= 0:
@@ -563,6 +568,10 @@ class TrainConfig:
             d["train_families"] = {k: v for k, v in self.train_families}
         else:
             d.pop("train_families", None)
+        if self.train_subsample:
+            d["train_subsample"] = {k: v for k, v in self.train_subsample}
+        else:
+            d.pop("train_subsample", None)
         d["derived"] = {"effective_batch": self.effective_batch,
                         "steps_per_epoch": self.steps_per_epoch,
                         "total_steps": self.total_steps}

@@ -1475,3 +1475,97 @@ def test_a_family_filter_over_an_unmapped_root_or_keeping_nothing_is_refused(run
     with pytest.raises(CurriculumError, match="keeps 0 of the 3"):
         family_rows(["flt"], ["Mathlib.A", "Init.B"], [0, 1, 0], None)
     assert family_rows(["init"], ["Mathlib.A", "Init.B"], [0, 1, 0, 1], [0, 1, 3]) == (1, 3)
+
+
+# ── V6 `data.train_subsample` (X-088, A1b; ruling R12): A0's population at A1's row count ───────────
+
+def _sub_spec(n: int, sub, **kw):
+    """`_fam_spec` without a family filter, with or without the subsample."""
+    spec = _fam_spec(n, None, **kw)
+    if sub is None:
+        return spec
+    from scmd.train import run as R
+    cfg = dict(spec.resolved)
+    cfg["data"] = {**cfg["data"], "train_subsample": dict(sub)}
+    return R.RunSpec.from_resolved(cfg)
+
+
+def test_a_subsample_restricts_the_stream_and_nothing_else(runbox_v6):
+    """X-088's one-knob claim, through `build_runner` (the A1 test's shape): the stream iterates a
+    seeded uniform subsample of n rows — keyed by const id, so the same seed keeps the same rows —
+    while the source (universe = distractor pool, n_examples, eval design) and the step counts are
+    A0's and the assembly of (epoch, row) is bit-identical; the record names the rule and the rows."""
+    from scmd.train import metrics as M
+    from scmd.train.curriculum import subsample_rows, subsample_rows_sha
+    from scmd.train.loop import IndexStream
+
+    cfg, R, n = runbox_v6
+    k = 9
+    a1b, a0 = _sub_spec(n, {"n": k, "seed": 7}), _sub_spec(n, None)
+    assert (a1b.total_steps, a1b.steps_per_epoch, a1b.schedule_steps) == \
+        (a0.total_steps, a0.steps_per_epoch, a0.schedule_steps)
+    store = M.MetricStore.for_host(cfg)
+    try:
+        rb = R.build_runner(a1b, cfg, store=store, take_lease=False, supervise=False, run_id="b")
+        r0 = R.build_runner(a0, cfg, store=store, take_lease=False, supervise=False, run_id="z")
+        uni = list(r0.source.universe)
+        kept = list(subsample_rows(k, 7, uni, rb.source.shard.const.tolist()))
+        assert len(kept) == k < len(uni) and set(kept) <= set(uni)
+        assert kept != list(subsample_rows(k, 8, uni, rb.source.shard.const.tolist())), "the seed moves it"
+        st = rb.trainer.stream
+        assert type(st) is IndexStream and list(st.universe) == kept and st.n_examples == k
+        assert rb.source.universe == r0.source.universe and rb.source.n_examples == n
+        assert rb.evaluator.as_dict() == r0.evaluator.as_dict()
+        rec = rb.trainer.cfg.resolved()["train_subsample"]
+        assert rec == {"n": k, "seed": 7, "n_rows": k, "rows_sha": subsample_rows_sha(k, 7, kept),
+                       "n_universe": n}
+        assert "train_subsample" not in r0.trainer.cfg.resolved()
+        assert rb.trainer.cfg.resolved()["derived"] == r0.trainer.cfg.resolved()["derived"]
+        start = _payloads(store, "b", "start")[0]
+        assert start["train_subsample"] == {"enabled": True, "n": k, "seed": 7, "n_rows": k,
+                                            "rows_sha": rec["rows_sha"], "n_universe": n}
+        assert start["train_families"] == {"enabled": False}
+        assert _payloads(store, "z", "start")[0]["train_subsample"] == {"enabled": False}
+        for e in (0, 3):
+            rb.source.set_epoch(e)
+            r0.source.set_epoch(e)
+            ba, b0 = rb.source(kept[:4]), r0.source(kept[:4])
+            for key in ba:
+                if isinstance(ba[key], torch.Tensor):
+                    assert torch.equal(ba[key], b0[key]), (e, key)
+        rb._drain_shapes()
+        r0._drain_shapes()
+    finally:
+        store.close()
+
+
+def test_a_subsampled_run_resumes_bitwise_and_refuses_another_subsample(runbox_v6):
+    from scmd.train import ckpt as C
+    from scmd.train import metrics as M
+
+    cfg, R, n = runbox_v6
+    spec = _sub_spec(n, {"n": 9, "seed": 7})
+    store = M.MetricStore.for_host(cfg)
+    try:
+        a = R.build_runner(spec, cfg, store=store, take_lease=False, supervise=False, run_id="sa")
+        per_pass = -(-len(a.trainer.stream.universe) // spec.effective_batch)
+        assert per_pass < 4 < 6, "the resume point is inside the second pass"
+        a.fit(6)
+        stem4 = C.stem_for(a.paths.ckpt, 4)
+        b = R.build_runner(spec, cfg, store=store, take_lease=False, supervise=False, run_id="sb")
+        b.trainer.resume(stem4)
+        b.handle.resume(4)
+        b.fit(2)
+        assert b.trainer.state_summary() == a.trainer.state_summary()
+        for x, y in zip(b.trainer.model.parameters(), a.trainer.model.parameters()):
+            assert torch.equal(x, y)
+        for other, rid in ((None, "sc"), ({"n": 9, "seed": 8}, "sd"), ({"n": 10, "seed": 7}, "se")):
+            c = R.build_runner(_sub_spec(n, other), cfg, store=store, take_lease=False, supervise=False,
+                               run_id=rid)
+            with pytest.raises(C.ConfigDrift, match="train_subsample"):
+                c.trainer.resume(stem4)
+        with pytest.raises(R.RunError, match="above the"):
+            R.build_runner(_sub_spec(n, {"n": n + 1, "seed": 7}), cfg, store=store, take_lease=False,
+                           supervise=False, run_id="sf")
+    finally:
+        store.close()
