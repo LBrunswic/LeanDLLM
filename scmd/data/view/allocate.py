@@ -49,7 +49,7 @@ PLAIN = "plain"
 #: The reasons an example is refused, each counted (an example can carry several).
 REFUSALS = ("undeclared_constant", "use_before_declaration", "duplicate_head", "dependency_cycle",
             "undeclared_local", "double_binder", "unlinked_local", "stmt_binder_ambiguous",
-            "unbound_term_variable", "dynamic_capacity")
+            "unbound_term_variable", "geometry_refused", "dynamic_capacity")
 #: Roles whose constants are TYPE constants (`roles.INDUCTIVE`, `roles.CLASS`); every other is `constant`.
 TYPE_ROLES = frozenset({4, 5})
 
@@ -589,6 +589,156 @@ def assembler_for(shard: Any, *, pool_rows: Sequence[int] | None = None, H: int 
                                   self_id=int(tok.get("self_id", 8)), pool_rows=pool_rows, **kw)
 
 
+class FittedCuts:
+    """The geometry cut of a FITTED (encode-stage) view, expressed in its base view's symbols.
+
+    The encode view serves `target[:lt]`, `proof[:ly]` and each slot `[:lp]` in fitted ids; the base
+    view of the same rows holds the same symbols unmerged. A fitted id stands for
+    `len(token_view) − (its names)` base symbols (a template's names follow it as fillers, each one
+    symbol; a base id, a local row or a constant's `HOLE_ID` is one), so the base-symbol length of a
+    fitted prefix is a sum, and numbering the base view cut there numbers exactly the entities the
+    encode view serves. Rows are matched by constant id; a row or slot the fitted view lacks is `None`
+    (counted by the caller), and the base row is then cut at the plain geometry."""
+
+    def __init__(self, fitted: Any, token_view: Sequence[str], n_base: int, geometry: tuple[int, int, int],
+                 name_char: str):
+        import numpy as np
+        self.f = fitted
+        self.lt, self.lp, self.ly = (int(x) for x in geometry)
+        blen = np.ones(len(token_view) + 1, dtype=np.int64)          # the last entry is HOLE_ID's (-1)
+        for j, v in enumerate(token_view):
+            if j >= n_base:
+                blen[j] = len(v) - v.count(name_char)
+        self._blen = blen
+        self._row = {int(c): j for j, c in enumerate(fitted.const.tolist())}
+        self.base_row: Mapping[int, int] | None = None
+        self.missing: Counter = Counter()
+
+    def _len(self, ids: Any, cap: int) -> int:
+        import numpy as np
+        a = np.asarray(ids[:cap], dtype=np.int64)
+        return int(self._blen[a].sum())
+
+    def bind(self, base: Any) -> "FittedCuts":
+        """Know the BASE shard's rows (its example index -> constant id)."""
+        self.base_row = {j: int(c) for j, c in enumerate(base.const.tolist())}
+        return self
+
+    def _fit_row(self, i: int) -> int | None:
+        c = self.base_row[int(i)] if self.base_row is not None else None
+        j = self._row.get(c) if c is not None else None
+        if j is None:
+            self.missing["row"] += 1
+        return j
+
+    def target(self, i: int) -> int | None:
+        j = self._fit_row(i)
+        return self.lt if j is None else self._len(self.f.ex("target", j), self.lt)
+
+    def proof(self, i: int) -> int | None:
+        j = self._fit_row(i)
+        return self.ly if j is None else self._len(self.f.ex("proof", j), self.ly)
+
+    def slot(self, c: int) -> int | None:
+        if int(c) not in self.f.u_pos:
+            self.missing["slot"] += 1
+            return self.lp
+        return self._len(self.f.u("view", c), self.lp)
+
+
+class MergeCuts:
+    """The encode view's geometry computed WITHOUT the encode view: each base stream re-encoded with
+    the fitted merges (`encode.merge_parts`, the encode stage's own path: a base id's view character,
+    `P` at each name), so a fitted prefix's length is known exactly. As the encode spec builds
+    (`refuse = true`, `proof_eos = true`), a row whose target exceeds `lt` or whose proof plus its
+    `<eos>` exceeds `ly` is NOT in the encode view (`row_refused`), and its streams are not cut; a slot
+    (never refused) is cut at `lp` fitted ids, expressed as the number of base symbols those ids
+    cover (a served template's symbols, and the names of it that are served)."""
+
+    def __init__(self, base: Any, fitted_tok: Any, geometry: tuple[int, int, int], *, refuse: bool = True,
+                 proof_eos: bool = True):
+        from scmd.tok.cst.encode import NAME_CHAR, cut_after_chars, isolated_chars
+        self.s, self.tok = base, fitted_tok
+        self.lt, self.lp, self.ly = (int(x) for x in geometry)
+        self.refuse, self.eos = bool(refuse), int(bool(proof_eos))
+        self.P = NAME_CHAR
+        self._iso = frozenset(isolated_chars(fitted_tok.alphabet))
+        self._cut = frozenset(cut_after_chars(fitted_tok.alphabet))
+        self._slot: dict[int, int | None] = {}
+        self._row: dict[int, str | None] = {}
+        self.missing: Counter = Counter()
+
+    def _parts(self, ids: Any) -> list[str]:
+        from scmd.data.view.shard2 import HOLE_ID
+        from scmd.tok.cst.encode import pre_tokenize
+        tv = self.tok.token_view
+        view = "".join(self.P if int(x) == HOLE_ID else tv[int(x)] for x in ids)
+        out: list[str] = []
+        for piece in pre_tokenize(view, self._iso, self._cut):
+            out.extend(self.tok.merges.apply(piece))
+        return out
+
+    def fitted_len(self, ids: Any) -> int:
+        return sum((t != self.P) + t.count(self.P) for t in self._parts(ids))
+
+    def base_cut(self, ids: Any, L: int) -> int | None:
+        """The base-symbol length of `ids`' first `L` fitted ids, None when nothing is cut."""
+        fit = base = 0
+        for t in self._parts(ids):
+            n = (t != self.P) + t.count(self.P)
+            if fit + n <= L:
+                fit += n
+                base += len(t)
+                continue
+            if t != self.P and fit < L:
+                # the template is served and only some of its names (fillers follow it)
+                base += len(t) - t.count(self.P) + min(t.count(self.P), L - fit - 1)
+            return base
+        return None
+
+    def row_refused(self, i: int) -> str | None:
+        if not self.refuse:
+            return None
+        i = int(i)
+        if i not in self._row:
+            why = None
+            if self.fitted_len(self.s.ex("target", i)) > self.lt:
+                why = "target_over_lt"
+            elif self.fitted_len(self.s.ex("proof", i)) + self.eos > self.ly:
+                why = "proof_over_ly"
+            self._row[i] = why
+        return self._row[i]
+
+    def target(self, i: int) -> int | None:
+        return None if self.refuse else self.base_cut(self.s.ex("target", i), self.lt)
+
+    def proof(self, i: int) -> int | None:
+        return None if self.refuse else self.base_cut(self.s.ex("proof", i), self.ly - self.eos)
+
+    def slot(self, c: int) -> int | None:
+        c = int(c)
+        if c not in self._slot:
+            self._slot[c] = self.base_cut(self.s.u("view", c), self.lp)
+        return self._slot[c]
+
+
+def fitted_cuts(base: Any, fitted_view: str, artifact: str) -> FittedCuts:
+    """`FittedCuts` for `base` from the encode view at `fitted_view`, its tokenizer checked."""
+    from scmd.data.view.shard2 import Shard2
+    from scmd.data.view.spec2 import ViewSpec2
+    from scmd.tok.cst.encode import NAME_CHAR
+    from scmd.tok.cst.tokenizer import Cst2k
+    f = Shard2(fitted_view)
+    tok = Cst2k.load(artifact)
+    want = (f.manifest.get("tokenizer") or {}).get("tokenizer_id")
+    if tok.tokenizer_id != want:
+        raise AllocationError(f"{fitted_view} was encoded with {str(want)[:16]}, {artifact} is {tok.tokenizer_id[:16]}")
+    if tok.card.get("base_tokenizer_id") != (base.manifest.get("tokenizer") or {}).get("tokenizer_id"):
+        raise AllocationError("the fitted tokenizer's base is not the base view's tokenizer")
+    vs = ViewSpec2.from_dict((f.manifest.get("view") or {}).get("spec") or {})
+    return FittedCuts(f, tok.token_view, len(tok.alphabet), (vs.lt, vs.lp, vs.ly), NAME_CHAR).bind(base)
+
+
 class DvSerializer:
     """A6's serialisation of a v6 view's load: the plan (`V5eAssembler.plan`, arm `none`), each shown
     slot split into entries (its own view, then each companion, each beginning with its handle),
@@ -615,7 +765,7 @@ class DvSerializer:
     def __init__(self, shard: Any, tokens: DvTokens, *, assembler: Any = None,
                  geometry: tuple[int, int, int] | None = None, q5: str = "refuse",
                  closure_cap: int = 4096, pool_rows: Sequence[int] | None = None,
-                 role_of: Callable[[int], int | None] | None = None):
+                 role_of: Callable[[int], int | None] | None = None, cuts: Any = None):
         if q5 not in Q5_OPTIONS:
             raise AllocationError(f"q5 {q5!r}: one of {Q5_OPTIONS}")
         self.s = shard
@@ -625,6 +775,9 @@ class DvSerializer:
         self.q5 = q5
         self.closure_cap = int(closure_cap)
         self._role_of = role_of
+        #: `FittedCuts` (or anything with `target(i)`, `proof(i)`, `slot(c)` -> a length or None):
+        #: per-stream cut lengths in BASE symbols, which replace `geometry`'s when given
+        self.cuts = cuts
 
     def kind_of(self, c: int) -> str:
         """`type` for an inductive or a class, else `constant`: the universe's role, else the
@@ -643,9 +796,10 @@ class DvSerializer:
         s = self.s
         ids = np.asarray(s.u("view", c))
         holes = np.asarray(s.u("view_holes", c))
-        if self.geometry is not None and len(ids) > self.geometry[1]:
+        lp = self.cuts.slot(c) if self.cuts is not None else (None if self.geometry is None else self.geometry[1])
+        if lp is not None and len(ids) > lp:
             diag["slot_cut"] += 1
-            ids = ids[:self.geometry[1]]
+            ids = ids[:lp]
         hpos = np.flatnonzero(ids == HOLE_ID)
         hconst = holes[:len(hpos)]
         segs = s.segments(c)
@@ -708,10 +862,18 @@ class DvSerializer:
         ref: Counter = Counter()
         plan = self.asm.plan(i, seed=seed, epoch=epoch)
         c_t = int(plan.const_id)
+        why = getattr(self.cuts, "row_refused", lambda i: None)(i) if self.cuts is not None else None
+        if why:
+            # the row is not in the encode view at all (its build refuses it for length): counted
+            ref["geometry_refused"] += 1
+            diag["geometry_refused:" + why] += 1
         entries: list[Entry] = []
         for sp, (c, tier) in enumerate(zip(plan.slots, plan.tiers)):
             entries += self.entries_of(int(c), sp, tier, c_t, diag)
-        lt, ly = (None, None) if self.geometry is None else (self.geometry[0], self.geometry[2])
+        if self.cuts is not None:
+            lt, ly = self.cuts.target(i), self.cuts.proof(i)
+        else:
+            lt, ly = (None, None) if self.geometry is None else (self.geometry[0], self.geometry[2])
         tids = np.asarray(s.ex("target", i))
         th = np.asarray(s.ex("target_holes", i))
         if lt is not None and len(tids) > lt:
@@ -876,7 +1038,13 @@ def tokens_for(shard: Any, artifact: str) -> DvTokens:
     from scmd.tok.cst.tokenizer import Cst2k
     want = (shard.manifest.get("tokenizer") or {}).get("tokenizer_id")
     stage = (shard.manifest.get("tokenizer") or {}).get("stage")
-    tok = Cst2k.base(artifact) if stage == "base" else Cst2k.load(artifact)
+    if stage != "base":
+        raise AllocationError(
+            f"the view's tokenizer stage is {stage!r}: `allocate` reads BASE-symbol streams (a fitted "
+            "merge can fuse `( %pi %d` with a binder's name, and a binder link then covers a template, "
+            "not a name). Number the base view and cut it at the fitted view's lengths (`FittedCuts`, "
+            "`tools/measure/dv_capacity.py --cut-from <encode view>`)")
+    tok = Cst2k.base(artifact)
     if tok.tokenizer_id != want:
         raise AllocationError(f"the view was encoded with tokenizer {str(want)[:16]}, the artifact {artifact} "
                               f"is {tok.tokenizer_id[:16]} ({stage or 'fitted'})")

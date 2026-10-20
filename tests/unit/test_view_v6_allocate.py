@@ -414,3 +414,62 @@ def test_random_examples_stay_dense_under_shuffled_entries():
         a = allocate(segs + [seg("target", 1, {0: heads[0]}), seg("proof", 2, {1: heads[-1]}, [L(0, "p", True)])])
         dv_ok(a)
         assert not a.refused and a.k == 2 * n + 1 and a.k_pre == 2 * n
+
+
+def test_a_fitted_view_is_refused_and_cut_lengths_come_from_it_in_base_symbols(tmp_path):
+    from scmd.data.view.allocate import FittedCuts, tokens_for
+    with pytest.raises(AllocationError, match="BASE-symbol"):
+        tokens_for(SimpleNamespace(manifest={"tokenizer": {"stage": "encode", "tokenizer_id": "x"}}), "")
+    base = _shard(tmp_path)
+    # a "fitted" view of the same rows: id 30 merges two symbols, id 31 is a template `aP` whose name
+    # (a filler) follows it; every base id, local row and HOLE_ID is one symbol
+    view = [k[:1] for k in KEYS] + ["ab", "aP"]
+    w = ShardWriter(tmp_path / "f")
+    w.add(ExampleRec(const_id=100, row=0, module=0, family=0, alpha=bytes(16),
+                     target=[31, K["xx₀"], 30, H, 30, H], target_holes=[1, 3], proof=[30, 30, 30, H], proof_holes=[1],
+                     w=[1], spans=[], d1=[], trefs=[]))
+    w.finish([UniverseRec(1, [H, 30, 30, 30], [1], RL.THEOREM, 0, 0, 0, [], [])], {1: {}, 100: {}}, ["M"],
+             {"view": {"view_id": "f", "database_id": "d"}, "tokenizer": {}})
+    cuts = FittedCuts(Shard2(tmp_path / "f"), view, len(KEYS), (3, 2, 2), "P").bind(base)
+    assert cuts.target(0) == 1 + 1 + 2 and cuts.proof(0) == 4 and cuts.slot(1) == 1 + 2
+    assert cuts.slot(2) == 2 and cuts.missing["slot"] == 1          # not in the fitted universe: plain lp
+    assert cuts.target(1) == 3 and cuts.missing["row"] == 1         # a row the fitted view lacks
+    x, a = DvSerializer(base, T, assembler=SimpleNamespace(plan=_plan), q5="stub", cuts=cuts).allocate(0)
+    dv_ok(a)
+    assert a.labels.count("target") == 1 and x.diag["target_cut"] == 1
+    assert sum(1 for p in range(len(a.dyn)) if a.labels[a.seg[p]] == "target") == 4
+
+
+def test_merge_cuts_measure_the_encode_geometry_in_base_symbols():
+    """`MergeCuts` re-encodes a base stream with the fitted merges (the encode stage's own path), so
+    its fitted length is the encoder's, and a base prefix cut at `L` fitted ids encodes to <= L ids."""
+    from scmd.data.view.allocate import MergeCuts
+    from scmd.tok.cst.encode import NAME_CHAR, encode_view
+    from scmd.tok.cst.tokenizer import Cst2k
+    art = REPO / "scmd/tok/artifacts/cst2k_v6"
+    if not (art / "tokenizer.json").is_file():
+        pytest.skip("no fitted cst2k_v6 artifact in this checkout")
+    tok = Cst2k.load(art)
+    ix = tok.alphabet.id_of
+    keys = ["s(", "s(", "t%univ", "xx_scmdb9", "t%lp", "su₀", "s)", "t%v", "xx₀", "s)", "s(", "t%pi", "t%d",
+            "xx₁", "s_", "t%v", "xx₁", "s)"]
+    ids = [ix[k] if k in ix else H for k in keys]
+    ids[3] = H                                              # a constant's hole inside the `%univ` template
+    s = SimpleNamespace(ex=lambda key, i: ids, u=lambda key, c: ids)
+    mc = MergeCuts(s, tok, (len(ids), 5, len(ids)), refuse=False, proof_eos=False)
+    view = "".join(NAME_CHAR if x == H else tok.token_view[x] for x in ids)
+    fill = [x if x == H or tok.token_view[x] == NAME_CHAR else -2 for x in ids]
+    fids, toks = encode_view(view, fill, tok.alphabet, tok.merges, tok.token_id)
+    want = len(fids)
+    assert mc.fitted_len(ids) == want < len(ids)           # the merges do merge this stream
+    assert mc.base_cut(ids, want) is None and mc.target(0) is None
+    last = 0
+    for L in range(1, want):
+        b = mc.base_cut(ids, L)
+        # the base symbols the first L fitted ids cover: each template's own symbols, each filler one
+        cover = sum(1 if t == NAME_CHAR else len(t) - t.count(NAME_CHAR) for t in toks[:L])
+        assert b == cover and last <= b < len(ids)
+        last = b
+    assert mc.slot(7) == mc.base_cut(ids, 5)
+    mc2 = MergeCuts(s, tok, (want - 1, 5, 100), refuse=True, proof_eos=True)
+    assert mc2.row_refused(0) == "target_over_lt" and mc2.target(0) is None
