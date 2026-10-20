@@ -246,6 +246,17 @@ def label_jobs(jobs: Sequence[Job], gate: Mapping[str, Any]) -> str:
     its arm name is returned. Without `arms_by_tier` ([S43f], [S43h]) the label is the view's
     `arm` and the control is `none`, byte for byte the pre-v6 reading.
     """
+    control = _label_jobs(jobs, gate)
+    # WP-H: an evaluation-control job (`ablation`, e.g. `v5e-draw --ablation deps_removed`) of an
+    # arm's checkpoint is its OWN label, `<arm>+<ablation>`, so its `per_target.jsonl` column never
+    # overwrites the headline's and it can never be read as the arm.
+    for j in jobs:
+        if j.ablation:
+            j.label = f"{j.label}+{j.ablation}"
+    return control
+
+
+def _label_jobs(jobs: Sequence[Job], gate: Mapping[str, Any]) -> str:
     by_tier = {str(k): str(v) for k, v in (gate.get("arms_by_tier") or {}).items()}
     control_tier = str(gate.get("control_tier") or "")
     if not by_tier:
@@ -351,6 +362,184 @@ def decide_single(gains: Mapping[str, Mapping[int, Mapping[str, float]]], keys: 
     return {"arms": per_arm, "better": sorted(a for a, r in per_arm.items() if r["verdict"] == BETTER),
             "worse": sorted(a for a, r in per_arm.items() if r["verdict"] == WORSE),
             "holm": bool(holm), "alpha": alpha}
+
+
+# ══ WP-H (v6 generation 1): the bridge check, the per-slice controls, deps_removed ════════════════
+#: The sampler-entry keys that do NOT change the distribution a draw is a sample of, and so are left
+#: out of `sampler_signature`: `early_exit` is bitwise the full loop (`SamplerConfig.early_exit`,
+#: `ArSampler`'s docstring), `compact` and `shared_memory` are "samples of the same per-row process"
+#: (`SamplerConfig.compact` / `.shared_memory`), `oom_halve` and `batch` re-batch a target whose
+#: rows are drawn per (target seed, draw index), and `sidecar` is a path. Every OTHER key is part
+#: of the signature, an unknown one included: a knob this table does not name is assumed to matter.
+SAMPLER_PERF_KNOBS = frozenset({"early_exit", "compact", "shared_memory", "oom_halve", "batch",
+                                "sidecar"})
+
+
+def sampler_signature(entry: Mapping[str, Any] | None) -> str:
+    """A draw job's sampler as one comparable string, from its manifest's `sampler` entry.
+
+    `l1seq/steps=512/T=0.7` — the X-064 sequential sampler (`ConfidenceSampler` with `syntax = l1`
+    and `max_take_per_step = 1`; early exit is a performance knob); `confidence/steps=32/T=0.7` —
+    [S43f]'s headline parallel-confidence sampler; anything else is its class and every
+    distribution-relevant key, sorted. Two jobs are drawn "under the same sampler" iff their
+    signatures are equal. An absent entry is `unknown`, which equals nothing a caller can declare."""
+    if not entry:
+        return "unknown"
+    e = {str(k): v for k, v in entry.items() if str(k) not in SAMPLER_PERF_KNOBS}
+    cls = str(e.pop("class", "unknown"))
+
+    def fmt(v: Any) -> str:
+        return f"{float(v):g}" if isinstance(v, float) else str(v)
+
+    if cls == "ConfidenceSampler":
+        steps, temp = e.pop("steps", None), e.pop("temperature", None)
+        name = "confidence"
+        if e.get("syntax") == "l1" and int(e.get("max_take_per_step", 0) or 0) == 1:
+            e.pop("syntax")
+            e.pop("max_take_per_step")
+            name = "l1seq"
+        extra = "".join(f"/{k}={fmt(v)}" for k, v in sorted(e.items()))
+        return f"{name}/steps={steps}/T={fmt(temp) if temp is not None else None}{extra}"
+    return cls + "".join(f"/{k}={fmt(v)}" for k, v in sorted(e.items()))
+
+
+#: The deck's bridge tolerance (r4, ruling (9): "A1's 1x endpoint vs v5e `none` on the
+#: statement-identical carried test1000 rows, within 0.02 at p@32, or no arm is read"). The gate key
+#: `bridge_tolerance` is authoritative; this is the figure the draft block is pinned against.
+BRIDGE_TOLERANCE_DECK = 0.02
+
+
+def bridge_check(job: Job | None, bridge: Mapping[str, Any] | None, names: Sequence[str],
+                 floor_hit: set, *, tolerance: float, resamples: int, seed: int,
+                 ci: float) -> dict[str, Any]:
+    """THE A1 BRIDGE CHECK (X-080, r4): the v6 arm's per-target pass@32 against a REFERENCE
+    campaign's (v5e `none`), paired by target NAME, on the carried mathlib rows whose statement is
+    identical across the v4.33.1 -> v4.34.0 pin change.
+
+    `bridge` carries `reference` (`{target: (n, c)}`, one column of a `per_target.jsonl`),
+    `reference_floor` (the targets the reference campaign's floor reached), `reference_sampler`
+    (its DECLARED `sampler_signature`), `identical` (the population's `stmt_identical` keys, None
+    when the fixture does not carry them) and `source`.
+
+    LIKE WITH LIKE, OR NOT AT ALL. The pair is REFUSED (`problems` non-empty; the caller makes it a
+    validity failure, so every arm is UNREAD) when the two sides were drawn under different
+    samplers (`sampler_signature`) or different per-target draw counts, when either side lacks a
+    target, or when the population says nothing about which statements are identical.
+
+    THE POPULATION, a choice stated here: identical ∩ the scored population ∩ the reference's
+    targets, MINUS the targets either side's ambient floor reaches — the complement, as `decide`
+    scores, so a target a one-word tactic closes in either toolchain adds nothing to either side.
+    `n` and every exclusion are reported.
+
+    THE STATISTIC: the mean over those targets of pass@32(arm) − pass@32(reference) (Codex's
+    unbiased estimator, `pass_at_k`), and its target-bootstrap percentile interval (`bootstrap_ci`:
+    the resampler, quantile and seed the decision rule uses). `bridge_pass` iff |mean| <= the
+    tolerance — the deck's rule, which names the point estimate. THE INTERVAL IS REPORTED, AND
+    WHETHER IT MUST ALSO LIE INSIDE ±tolerance IS A PRE-REGISTRATION CHOICE NOT MADE HERE: it is
+    exposed as `ci_inside` beside the verdict and decides nothing. (The deck states the check's own
+    limit: with one seed and an l1seq CI of ±0.02 it cannot see a defect under ~0.03, so it is a
+    gross-error guard; and A1 runs WSD where v5e ran cosine.) The two sides are different models
+    on different cards, so GAP-M7-008's one-card rule — which protects a PAIRED difference of one
+    checkpoint's draws — does not apply; the reference's card is whatever its campaign used."""
+    problems: list[str] = []
+    out: dict[str, Any] = {"problems": problems, "tolerance": float(tolerance)}
+    if job is None:
+        problems.append("the bridge arm has no headline job")
+    if not bridge:
+        problems.append("no reference campaign (--bridge-reference)")
+        return out
+    ref: Mapping[str, Sequence[int]] = bridge.get("reference") or {}
+    identical = bridge.get("identical")
+    out["reference_source"] = bridge.get("source")
+    out["reference_sampler"] = str(bridge.get("reference_sampler") or "unknown")
+    out["arm_sampler"] = sampler_signature((job.manifest if job is not None else {}).get("sampler"))
+    if out["arm_sampler"] != out["reference_sampler"]:
+        problems.append(f"sampler differs: arm {out['arm_sampler']!r} vs reference "
+                        f"{out['reference_sampler']!r}")
+    if identical is None:
+        problems.append("the population carries no per-entry stmt_identical (carry_entries)")
+        identical = []
+    ident = set(identical)
+    pop = set(names)
+    ref_floor = set(bridge.get("reference_floor") or ())
+    in_both = sorted(ident & pop & set(ref))
+    floored = [t for t in in_both if t in floor_hit or t in ref_floor]
+    targets = [t for t in in_both if t not in floor_hit and t not in ref_floor]
+    out.update(n_identical=len(ident), n_identical_in_population=len(ident & pop),
+               n_identical_in_reference=len(ident & set(ref)), n_floor_excluded=len(floored),
+               n=len(targets), targets=targets)
+    if not targets:
+        problems.append("no statement-identical target is scored on both sides")
+    if job is not None and targets:
+        n_arm = sorted({job.nc(t)[0] for t in targets})
+        n_ref = sorted({int(ref[t][0]) for t in targets})
+        out["draws_arm"], out["draws_reference"] = n_arm, n_ref
+        if n_arm != n_ref or len(n_arm) != 1:
+            problems.append(f"draw counts differ: arm {n_arm} vs reference {n_ref} per target")
+        elif n_arm[0] <= K_HEADLINE:
+            problems.append(f"{n_arm[0]} draws per target cannot carry pass@{K_HEADLINE}")
+    if problems:
+        return out
+    g = [pass_at_k(*job.nc(t), K_HEADLINE) - pass_at_k(int(ref[t][0]), int(ref[t][1]), K_HEADLINE)
+         for t in targets]
+    m = mean(g)
+    lo, hi = bootstrap_ci(g, resamples=resamples, seed=seed, ci=ci)
+    out.update(gain=m, ci=[lo, hi], bridge_pass=abs(m) <= float(tolerance),
+               ci_inside=(lo >= -float(tolerance) and hi <= float(tolerance)))
+    return out
+
+
+def control_rows(controls: Mapping[str, Any] | None, slice_key: str, pop_sha: str,
+                 gate: Mapping[str, Any]) -> tuple[list[dict[str, Any]], bool]:
+    """The gold (positive) and corrupt (negative) verifier controls of ONE population as rows:
+    `eval.s43f_gold_accept_frac.<slice>` (gold proofs accepted over gold records, a decode error or
+    an unverified gold a failure) and `eval.s43f_corrupt_accepted.<slice>` (near misses accepted;
+    records with no pointer to move are EXCLUDED and counted, never scored). Bounds:
+    `gold_accept_frac_min`, `corrupt_accepted_max`. Returns `(rows, valid)`: a control that is
+    ABSENT, drawn over another population, or empty (a corrupt control with nothing to corrupt)
+    is a validity failure — the slice is UNREAD — never a silent pass."""
+    rows: list[dict[str, Any]] = []
+    c = controls or {}
+    ok_all = True
+    gmin = float(gate["gold_accept_frac_min"])
+    cmax = int(gate["corrupt_accepted_max"])
+    for kind in ("gold", "corrupt"):
+        r = c.get(kind)
+        key = (f"eval.s43f_gold_accept_frac.{slice_key}" if kind == "gold"
+               else f"eval.s43f_corrupt_accepted.{slice_key}")
+        target, tol = ((gmin, ">=") if kind == "gold" else (cmax, "<="))
+        if not r:
+            ok_all = False
+            rows.append(_row(key, None, target, tol,
+                             f"[m] MISSING: no {kind} control under controls/{slice_key}/ ({kind}/ "
+                             f"draws + {kind}.verdicts.jsonl). A slice without its controls is "
+                             "UNREAD, never a silent pass.", False))
+            continue
+        problems = []
+        if r.get("population_sha") != pop_sha:
+            problems.append(f"drawn over population {str(r.get('population_sha'))[:16]}, not "
+                            f"{pop_sha[:16]}")
+        n = int(r.get("n", 0))
+        if n == 0:
+            problems.append("zero scored records")
+        detail = (f"{r.get('accepted', 0)} accepted of {n} ({r.get('decode_errors', 0)} decode errors, "
+                  f"{r.get('unverified', 0)} unverified, {r.get('excluded', 0)} excluded: no pointer "
+                  f"to move) from {r.get('source')}")
+        if kind == "gold":
+            v = None if n == 0 else round(int(r["accepted"]) / n, 6)
+            ok = not problems and v is not None and v >= gmin
+            src = (f"[m] the positive control on slice {slice_key!r}: each target's gold proof, "
+                   f"decoded as a draw is and verified the same way; {detail}.")
+        else:
+            v = int(r.get("accepted", 0))
+            ok = not problems and v <= cmax
+            src = (f"[m] the negative control on slice {slice_key!r}: near misses of each gold "
+                   f"(a gold pointer moved to another slot), none of which may verify; {detail}.")
+        if problems:
+            src += " REFUSED: " + "; ".join(problems) + "."
+        ok_all = ok_all and ok
+        rows.append(_row(key, v, target, tol, src, ok))
+    return rows, ok_all
 
 
 def _row(key: str, measured: Any, target: Any, tol: Any, source: str,
@@ -531,6 +720,59 @@ def s43f_measurements(detail: Mapping[str, Any], gate: Mapping[str, Any]) -> lis
                          f"GAP-M7-007), kernel mode; {floor.get('n_unverified', 0)} battery checks "
                          f"unverified. The complement is the other {len(comp)}."))
 
+    # ── WP-H: the verifier controls of THIS population (v6: one per slice) ──────────────────────
+    # Declared by `gold_accept_frac_min` (the v6 draft; [S43f]/[S43h] declare no such key and are
+    # unchanged). Absent, mismatched or empty controls fail validity: every arm is UNREAD.
+    if gate.get("gold_accept_frac_min") is not None:
+        crow, cok = control_rows(detail.get("controls"), pop_key, str(pop.get("sha") or ""), gate)
+        rows.extend(crow)
+        valid[f"controls.{pop_key}"] = cok
+
+    # ── WP-H: the bridge check (X-080) — read on the bridge slice only ──────────────────────────
+    bridge_slice = str(gate.get("bridge_slice") or gate.get("primary_slice") or "mathlib")
+    if gate.get("bridge_tolerance") is not None and pop_key == bridge_slice:
+        b_arm = str(gate.get("bridge_arm") or "")
+        b = bridge_check(headline.get((b_arm, seeds[0])), detail.get("bridge"), names, floor_hit,
+                         tolerance=float(gate["bridge_tolerance"]),
+                         resamples=int(gate["decision_resamples"]), seed=int(gate["decision_seed"]),
+                         ci=float(gate["decision_ci"]))
+        refused = b["problems"]
+        ref_name = gate.get("bridge_reference", "(undeclared)")
+        rows.append(_row("eval.s43f_bridge_n", b.get("n"), ">= 1", "report-only",
+                         f"[m] the bridge population: statement-identical carried keys "
+                         f"{b.get('n_identical')} -> in this population {b.get('n_identical_in_population')}"
+                         f" -> in the reference {b.get('n_identical_in_reference')} (both: "
+                         f"{(b.get('n') or 0) + (b.get('n_floor_excluded') or 0)}) -> minus "
+                         f"{b.get('n_floor_excluded')} either floor reaches = {b.get('n')}. Arm "
+                         f"{b_arm!r} seed {seeds[0]} ({b.get('arm_sampler')}) vs reference "
+                         f"{ref_name!r} ({b.get('reference_sampler')}, {b.get('reference_source')})"
+                         f"; draws per target {b.get('draws_arm')} vs {b.get('draws_reference')}."
+                         + (f" REFUSED: {'; '.join(refused)}." if refused else ""),
+                         None if not refused else False))
+        if not refused:
+            rows.append(_row("eval.s43f_bridge_gain", round(float(b["gain"]), 6),
+                             f"|gain| <= {b['tolerance']}", "decision input",
+                             f"[m] mean over the {b['n']} bridge targets of pass@32({b_arm}) − "
+                             f"pass@32(reference {ref_name}), paired by target name."))
+            rows.append(_row("eval.s43f_bridge_ci95", [round(x, 6) for x in b["ci"]],
+                             f"[-{b['tolerance']}, {b['tolerance']}]", "report-only",
+                             f"[m] {gate['decision_resamples']} resamples of the bridge targets "
+                             f"(seed {gate['decision_seed']}), percentile interval of the mean "
+                             f"difference. Reported; it does not decide (see _bridge_ci_inside)."))
+            rows.append(_row("eval.s43f_bridge_ci_inside", bool(b["ci_inside"]), True,
+                             "report-only (pre-registration choice NOT made)",
+                             f"[m] whether the interval {[round(x, 6) for x in b['ci']]} lies inside "
+                             f"±{b['tolerance']}. Whether the bridge must ALSO require this is a "
+                             f"pre-registration choice this scorer does not make."))
+        passed = (not refused) and bool(b.get("bridge_pass"))
+        rows.append(_row("eval.s43f_bridge_pass", passed, True, "==",
+                         (f"[m] |mean gain| {abs(b['gain']):.6f} <= bridge_tolerance "
+                          f"{b['tolerance']}: {b['bridge_pass']}. A failed bridge leaves every arm "
+                          f"UNREAD (r4: 'or no arm is read')." if not refused else
+                          f"[m] REFUSED — not like with like, or not computable: {'; '.join(refused)}."
+                          f" Every arm is UNREAD."), passed))
+        valid["bridge"] = passed
+
     tables: dict[tuple[str, int], dict[str, float]] = {}
     for (a, s), j in sorted(headline.items()):
         if not comp or any(len(j.per_target.get(t, [])) <= K_HEADLINE for t in comp):
@@ -542,6 +784,38 @@ def s43f_measurements(detail: Mapping[str, Any], gate: Mapping[str, Any]) -> lis
                          f"[m] pass@32 (Codex's unbiased estimator) over the {len(comp)} complement "
                          f"targets, EMA weights, epoch {j.epochs_completed}, "
                          f"{sum(1 for t in comp if j.nc(t)[1])} ever solved."))
+
+    # ── WP-H: the deps_removed control (RV-04, X-087 (i); [S43f]/[S43h]'s report-only row) ──────
+    # An ablated job (`v5e-draw --ablation deps_removed`: every gold slot replaced by a matched
+    # distractor, `assemble2.ABLATIONS`) of a headline checkpoint is its own arm label
+    # (`<arm>+deps_removed`, `label_jobs`); it never enters the decision. The row is the ratio of
+    # its pass@32 to the same checkpoint's on the complement, over the seeds that have both.
+    abl: dict[str, dict[int, float]] = {}
+    for j in jobs:
+        if j.ablation is None or j.run_epochs not in epochs_ok or j.epochs_completed != j.run_epochs:
+            continue
+        base = j.label.split("+", 1)[0]
+        h = headline.get((base, j.seed))
+        if h is None or not comp or any(len(x.per_target.get(t, [])) <= K_HEADLINE
+                                        for x in (j, h) for t in comp):
+            continue
+        a_m = mean(list(pass_table(j, comp, K_HEADLINE).values()))
+        rows.append(_row(f"eval.s43f_pass32_{j.ablation}.{base}.seed{j.seed}", round(a_m, 6), None,
+                         "report-only",
+                         f"[m] pass@32 over the {len(comp)} complement targets under the "
+                         f"{j.ablation} evaluation control (gold slots replaced by matched "
+                         f"distractors), the headline checkpoint's own weights, epoch "
+                         f"{j.epochs_completed}."))
+        abl.setdefault(base, {})[int(j.seed)] = a_m
+    for a, by_seed in sorted(abl.items()):
+        ss = sorted(by_seed)
+        num = mean([by_seed[s] for s in ss])
+        den = mean([mean(list(pass_table(headline[(a, s)], comp, K_HEADLINE).values())) for s in ss])
+        rows.append(_row(f"eval.s43f_deps_removed_ratio.{a}", None if den == 0 else round(num / den, 6),
+                         None, "report-only",
+                         f"[m] pass@32(deps_removed) / pass@32(headline) for arm {a} on the "
+                         f"complement, seeds {ss} (means over seeds): {num:.6f} / {den:.6f}. R1: a "
+                         f"model that uses BASE collapses when the gold slots are gone."))
 
     # ── the decision ────────────────────────────────────────────────────────────────────────────
     gains: dict[str, dict[int, dict[str, float]]] = {}
@@ -667,7 +941,9 @@ def s43f_measurements(detail: Mapping[str, Any], gate: Mapping[str, Any]) -> lis
     return rows
 
 
-__all__ = ["ACCEPTED", "BETTER", "DECODE_ERROR", "Job", "K_HEADLINE", "MIN_ABS_GAIN_DECK", "NONE_ARM",
-           "REPORT_KS", "ScoreError", "TEXT_LAYER_KEY", "TIE_ARM", "TREE_SAMPLER", "UNDECIDED",
-           "UNVERIFIED", "WORSE", "bootstrap_ci", "decide", "decide_single", "join", "label_jobs",
-           "mean", "pass_table", "require_text_layer", "s43f_measurements"]
+__all__ = ["ACCEPTED", "BETTER", "BRIDGE_TOLERANCE_DECK", "DECODE_ERROR", "Job", "K_HEADLINE",
+           "MIN_ABS_GAIN_DECK", "NONE_ARM", "REPORT_KS", "SAMPLER_PERF_KNOBS", "ScoreError",
+           "TEXT_LAYER_KEY", "TIE_ARM", "TREE_SAMPLER", "UNDECIDED", "UNVERIFIED", "WORSE",
+           "bootstrap_ci", "bridge_check", "control_rows", "decide", "decide_single", "join",
+           "label_jobs", "mean", "pass_table", "require_text_layer", "s43f_measurements",
+           "sampler_signature"]

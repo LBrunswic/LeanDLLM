@@ -4070,7 +4070,4884 @@
    "database_id": "59a84fd0825ec6e1d9f0a3e07caedc052e0d3363a8b30fbaa789af5ab13d0272",
    "view_stage": "symbols",
    "splits_sha256": "23dcf7bfd61457b249fd149be9c96d27c3839eb23b04dfdbafa9eeacf72ba1c2",
-   "tokenizer_id": "a0845a40cc19026d56a3779d8503cced85ed26422949969a89d187ff9ceeed7a"
+   "tokenizer_id": "a0845a40cc19026d56a3779d8503cced85ed26422949969a89d187ff9ceeed7a",
+   "carry_entries": [
+    {
+     "key": "AbsolutelyContinuousOnInterval.ae_differentiableAt",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "AddMonoidHom.completion_zero",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "AddMonoidHom.continuous_completion",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "AddSubmonoid.mem_bsupr_iff_exists_dfinsupp",
+     "stmt_identical": true,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "AffineMap.lineMap_continuous_uncurry",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "AffineSubspace.lt_iff_le_and_exists",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "AffineSubspace.mem_perpBisector_iff_inner_eq_zero'",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "AffineSubspace.mem_perpBisector_pointReflection_iff_inner_eq_zero",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "AffineSubspace.perpBisector_nonempty",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "AlgHom.antipode_id_cancel",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Algebra.IsAlgebraic.isTranscendenceBasis_of_lift_le_trdeg_of_finite",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Algebra.IsAlgebraic.ringHom_of_comp_eq",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Algebra.PreSubmersivePresentation.isUnit_jacobian_of_cotangentRestrict_bijective",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Algebra.adjoin_nonUnitalSubalgebra",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Algebra.finrank_eq_of_equiv_equiv",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Algebra.isEpi_iff_surjective_algebraMap_of_finite",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "AlgebraicGeometry.IsAffineOpen.comap_primeIdealOf_appLE",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "AlgebraicGeometry.PresheafedSpace.IsOpenImmersion.scheme_toScheme",
+     "stmt_identical": true,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "AlgebraicGeometry.ProjIsoSpecTopComponent.FromSpec.carrier.asIdeal.prime",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "AlgebraicGeometry.ProjectiveSpectrum.Proj.isIso_toSpec",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "AlgebraicGeometry.Scheme.PartialMap.comp_equiv_of_equiv",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "AlgebraicGeometry.Scheme.PartialMap.isOver_iff",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "AlgebraicGeometry.Scheme.Pullback.Triplet.SpecMap_tensorInl_fromSpecResidueField",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "AlgebraicGeometry.Scheme.RationalMap.dense_domain",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "AlgebraicGeometry.Scheme.RationalMap.eq_of_fromFunctionField_eq",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "AlgebraicGeometry.StructureSheaf.algebraMap_obj_top_bijective",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "AlgebraicGeometry.StructureSheaf.const_mul_cancel'",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "AlgebraicGeometry.locallyQuasiFinite_iff_isFinite_fiber",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "AlgebraicGeometry.morphismRestrict_comp",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "AlgebraicGeometry.stalkwise_SpecMap_iff",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "AlgebraicTopology.DoldKan.compatibility_N₂_N₁_karoubi",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "AlgebraicTopology.DoldKan.Γ₀.Obj.map_on_summand₀'",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "AlternatingMap.map_swap_add",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "AlternatingMap.mkContinuousLinear_norm_le",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "Antitone.inter",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "ArchimedeanClass.zero_ne_top",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "ArithmeticFunction.IsMultiplicative.prodPrimeFactors",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "ArithmeticFunction.log_apply",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "ArithmeticFunction.vonMangoldt_le_log",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Besicovitch.ae_tendsto_measure_inter_div_of_measurableSet",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Bialgebra.mulBialgHom_toAlgHom",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "BoundedContinuousFunction.coe_ofNat",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "BoundedContinuousFunction.enorm_eq_iSup_enorm",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "BoundedContinuousFunction.nnnorm_add_eq_max",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "BoxIntegral.Prepartition.restrict_self",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "BoxIntegral.unitPartition.box_index_tag_eq_self",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "CFC.isUnit_rpow_iff",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "CFC.norm_sqrt",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "CStarAlgebra.convexOn_ringInverse_algebraMap_add",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "CStarAlgebra.tendsto_mul_right_of_forall_nonneg_tendsto",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Cardinal.ofNat_eq_ofENat",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Cardinal.sSup_lt_of_lt_cof_ord",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "CategoryTheory.Abelian.Ext.eq_zero_of_projective",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "CategoryTheory.Abelian.imageIsoImage_hom_comp_image_ι",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "CategoryTheory.Adjunction.localization_counit_app",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "CategoryTheory.Bicategory.lanLiftUnit_desc",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "CategoryTheory.Enriched.FunctorCategory.enrichedComp_π",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "CategoryTheory.Functor.CorepresentableBy.homEquiv_symm_comp",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "CategoryTheory.Functor.FullyFaithful.preservesZeroMorphisms",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "CategoryTheory.Functor.Monoidal.inv_ε",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "CategoryTheory.Functor.pushforwardContinuousSheafificationCompatibility_hom_app_hom",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "CategoryTheory.Functor.toReflPrefunctor.map_comp",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "CategoryTheory.GrothendieckTopology.MayerVietorisSquare.SheafCondition.ext",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "CategoryTheory.GrothendieckTopology.MayerVietorisSquare.shortComplex_shortExact",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "CategoryTheory.GrothendieckTopology.Point.toPresheafFiber_map_surjective",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "CategoryTheory.GrothendieckTopology.ofArrows_mem_iff_isLocallySurjective_cofanIsColimitDesc_uliftYoneda_map",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "CategoryTheory.GrpObj.tensorHom_inv_inv_mul",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "CategoryTheory.IsFiltered.coeq₃_condition₃",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "CategoryTheory.IsGrothendieckAbelian.IsPresentable.injectivity₀.epi_f",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "CategoryTheory.IsGrothendieckAbelian.generatingMonomorphisms_rlp",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "CategoryTheory.IsGrothendieckAbelian.of_equivalence",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "CategoryTheory.Limits.Concrete.widePullback_ext'",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "CategoryTheory.Limits.IsLimit.isIso_limMap_π",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "CategoryTheory.Limits.PushoutCocone.unop_snd",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "CategoryTheory.Limits.chosenEnd.map_π",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "CategoryTheory.Limits.cokernel_not_iso_of_nonzero",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "CategoryTheory.Limits.hasReflexiveCoequalizer_iff_hasCoequalizer",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "CategoryTheory.Limits.pullbackIsoOpPushout_inv_fst",
+     "stmt_identical": true,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "CategoryTheory.Limits.ι_colimitOfIsReflexivePairIsoCoequalizer_hom",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "CategoryTheory.Localization.Monoidal.associator_naturality₃",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "CategoryTheory.Localization.Monoidal.triangle_aux₁",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "CategoryTheory.Localization.SmallShiftedHom.equiv_shift'",
+     "stmt_identical": true,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "CategoryTheory.MonoOver.forget_obj_left",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "CategoryTheory.MorphismProperty.LeftFraction.Localization.homMk_eq_iff_leftFractionRel",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "CategoryTheory.MorphismProperty.LeftFractionRel.refl",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "CategoryTheory.MorphismProperty.RightFraction.map_hom_ofInv_id",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "CategoryTheory.MorphismProperty.ind_underObj_pushout",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "CategoryTheory.ObjectProperty.SerreClassLocalization.hasCoequalizers",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "CategoryTheory.ObjectProperty.colimitsCardinalClosure_le",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "CategoryTheory.ObjectProperty.mem_of_hasInductedTStructure",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "CategoryTheory.Over.coe_hom",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "CategoryTheory.Over.iteratedSliceBackward_forget_forget",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "CategoryTheory.Presheaf.isSheaf_iff_extensiveSheaf_of_projective",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "CategoryTheory.Presheaf.isSheaf_iff_of_isGeneratedByOneHypercovers",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "CategoryTheory.Quotient.comp_natTransLift",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "CategoryTheory.Quotient.induction",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "CategoryTheory.Quotient.natTrans_ext",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "CategoryTheory.ShortComplex.Exact.isIso_imageToKernel'",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "CategoryTheory.Sieve.exists_eq_ofArrows",
+     "stmt_identical": true,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "CategoryTheory.SingleFunctors.hom_ext",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "CategoryTheory.SmallObject.functorMap_id",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "CategoryTheory.Square.IsPullback.iff_of_equiv",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "CategoryTheory.Subfunctor.range_eq_top",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "CategoryTheory.TwoSquare.GuitartExact.of_vComp",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "CategoryTheory.coherentTopology.coverPreserving",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "CategoryTheory.coyonedaEquiv_naturality",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "CategoryTheory.hasLimits_of_reflective",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "CategoryTheory.hom_ext_uliftYoneda",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "CategoryTheory.isRepresentable_of_natIso",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "CategoryTheory.regularTopology.coverPreserving",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "CategoryTheory.regularTopology.eq_induced",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "CategoryTheory.uliftCoyonedaEquiv_naturality",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "CategoryTheory.yonedaEquiv_apply",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "CategoryTheory.yonedaEquiv_comp",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "CategoryTheory.yonedaPairing_map",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "CentroidHom.add_apply",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "CentroidHom.centerToCentroid_apply",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "CentroidHom.coe_smul",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "CentroidHom.coe_sub",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Circle.isQuotientCoveringMap_zpow",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "CochainComplex.HomComplex.Cochain.rightUnshift_units_smul",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "CochainComplex.Plus.mono_iff",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Combinatorics.exists_mono_homothetic_copy",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "CommCStarAlgebra.nnnorm_sum_eq_sup",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "CommGroup.fg_of_descent",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "CommGrpCat.isZero_iff_subsingleton",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Commute.add_pow_prime_pow_eq'",
+     "stmt_identical": true,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "Commute.inv_inv",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Commute.mul_inv_eq_mul_inv_iff",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "CompactConvergenceCLM.piEquivL_apply",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "CompactSpace.tendsto_subseq",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "CompleteLatticeHom.cancel_left",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "CompletePseudometrizable.iInf",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Complex.comap_exp_nhdsNE",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Complex.continuousOn_tan",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Complex.deriv_cos'",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "Complex.eqOn_closure_of_isPreconnected_of_isMaxOn_norm",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Complex.exists_mem_frontier_isMaxOn_norm",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Complex.exp_add",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Complex.hasSum_taylorSeries_neg_log",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Complex.integrable_pow_mul_norm_one_add_mul_inv",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Complex.one_le_normSq_iff",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Composition.eq_single_iff_length",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Composition.mem_range_embedding_iff",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Composition.ones_length",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Composition.reverse_append",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Composition.reverse_ones",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Composition.single_length",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Composition.toCompositionAsSet_boundaries",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "CompositionSeries.Equivalent.snoc",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Computation.map_congr",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Concept.le_ofAttributes_iff",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "ContDiff.continuous_iteratedDeriv'",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "ContDiff.mlieBracket_vectorField",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "ContDiffAt.exists_lipschitzOnWith",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "ContDiffWithinAt.hasFDerivWithinAt_nhds",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "ContMDiff.codRestrict_sphere",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Continuous.rexp",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "ContinuousAt.arccos",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "ContinuousLinearMap.isPositive_iff_eq_sum_rankOne",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "ContinuousLinearMap.opNNNorm_linearIsometryEquiv_mul",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "ContinuousLinearMap.toLinearMap_ofIsTopCompl",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "ContinuousLinearMap.toUniformConvergenceCLM_continuous",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "ContinuousMapZero.hasFiniteIntegral_mkD_of_bound",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "ContinuousOn.isSeparable_image",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "ContinuousOrderHom.coe_copy",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "ContinuousWithinAt.smul",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Convex.subset_toCone",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "ConvexOn.rightDeriv_le_slope_of_mem_interior",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "ConvexOn.slope_le_derivWithin",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "Convexity.IsConvexSet.preimage",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Convexity.IsStarConvexSet.sub",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Convexity.iConvexComb_eq_sum",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "CovBy.exists_set_insert",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "CoxeterSystem.getElem_succ_leftInvSeq_alternatingWord",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "CoxeterSystem.isLeftDescent_iff_not_isLeftDescent_mul",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "CoxeterSystem.length_mul_ge_max",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "CoxeterSystem.rightInvSeq_singleton",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Cubic.degree_of_c_eq_zero'",
+     "stmt_identical": true,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "DFinsupp.le_iff'",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "DFinsupp.lsum_lsingle",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "DFinsupp.support_mono",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "DerivedCategory.isZero_of_isLE",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Diffeomorph.boundarylessManifold",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "DifferentiableAt.rpow_const",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "DifferentiableWithinAt.isBigO_sub",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "DilationEquiv.coe_pow",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "DirectLimit.lift₂_def",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "DirectSum.add_apply",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "DirectSum.fromAddMonoid_of_apply",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "DirectSum.isInternal_submodule_iff_isCompl",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "DirectSum.support_of",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "DirichletCharacter.Odd.not_even",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "DirichletCharacter.apply_ne_zero_iff",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "DirichletCharacter.mem_annihilator_iff_mem_closure",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "DoubleCentralizer.toProdMulOpposite_injective",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "ENNReal.hasSum_lt",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "ENNReal.tsum_condensed_le",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "ENNReal.tsum_le_of_sum_range_le",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "ENNReal.tsum_mul_right",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "ENat.gc_ceil_toENNReal",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "EReal.tendsto_const_div_atTop_nhds_zero_nat",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "EisensteinSeries.vecMulSL_gcd",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Equiv.Perm.Basis.toCentralizer_equivariant",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "Equiv.Perm.IsThreeCycle.alternating_normalClosure",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Equiv.Perm.OnCycleFactors.cycleType_kerParam_apply_apply",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "Equiv.Perm.sameCycle_pow_right",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Equiv.Perm.subtypeCongr.right_apply_subtype",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "Equiv.swap_injective_of_right",
+     "stmt_identical": true,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "Equiv.swap_swap",
+     "stmt_identical": true,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "EuclideanGeometry.Sphere.oangle_eq_pi_sub_two_zsmul_oangle_center_left",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "ExteriorAlgebra.algebraMap_eq_one_iff",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "ExteriorAlgebra.isUnit_algebraMap",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Field.finSepDegree_le_finrank",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "Field.nonempty_iff",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Filter.EventuallyEq.derivWithin",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Filter.EventuallyEq.hasGradientAtFilter_iff",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Filter.isGLB_sInf",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Filter.isOpen_iff",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Filter.monotone_nhds",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Fin.card_filter_univ_eq_vector_get_eq_count",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Fin.snoc_mem_piFinset_snoc",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Finite.ciInf_le",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "Finite.exists_ge",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Finite.map_iSup_of_antitone",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "Finite.map_iSup_of_antitoneOn",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "FiniteMulArchimedeanClass.ind",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Finset.Colex.toColex_le_toColex_of_subset",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Finset.Icc_eq_singleton_iff",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Finset.Nat.antidiagonalTuple_one",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Finset.eraseNone_eq_biUnion",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Finset.eraseNone_inter",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Finset.fold_op_distrib",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Finset.forall_mem_const",
+     "stmt_identical": true,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "Finset.iterated_kk",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Finset.prod_Ico_add'",
+     "stmt_identical": true,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "Finset.prod_fin_Icc_eq_prod_nat_Icc",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Finset.prod_range_add_div_prod_range",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Finset.smul_sum",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Finset.toRight_eq_univ",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Finsupp.addCommute_of_disjoint",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Finsupp.coe_ceilDiv_def",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Finsupp.cons_zero_eq_single_zero",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Finsupp.filter_single_of_neg",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Finsupp.filter_single_of_pos",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Fintype.card_lt_of_surjective_not_injective",
+     "stmt_identical": true,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "Fintype.card_subtype_or_disjoint",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "FirstOrder.Language.DirectLimit.rangeLiftInclusion",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "FirstOrder.Language.Embedding.ext",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "FirstOrder.Language.PartialEquiv.symm_le_symm",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "FirstOrder.Language.Theory.imp_inf_iff",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "FirstOrder.Language.Ultraproduct.sentence_realize",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "FixedBy.subfield_mem_iff",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "FractionalIdeal.extendedHom_spanSingleton",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "FractionalIdeal.extended_extended",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "FractionalIdeal.extended_zero",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "FractionalIdeal.invertible_iff_generator_nonzero",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "FreeAlgebra.cardinalMk_le_max_lift",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Function.Exact.iff_linearMap_rangeRestrict",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Function.bijOn_ptsOfPeriod",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Function.graph_inj",
+     "stmt_identical": true,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "Function.iterate_zero",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "GenContFract.IntFractPair.exists_nth_stream_eq_none_of_rat",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "GradedTensorProduct.tmul_coe_mul_coe_tmul",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Group.isCyclic_of_coprime_card_range_card_ker",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "GroupFG.iff_add_fg",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "GrpCat.hom_ext",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "HasCompactMulSupport.list_prod",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "HasDerivAtFilter.hasGradientAtFilter'",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "HasFPowerSeriesAt.eventually_hasSum",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "HasFTaylorSeriesUpTo.tsupport_subset",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "HasGradientAtFilter.hasDerivAtFilter'",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "Height.logHeight_fun_prod_eq",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "Height.logHeight₁_zpow",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "HomogeneousLocalization.Away.span_mk_prod_pow_eq_top",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "HomologicalComplex.biprod_inr_desc_f",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "HomologicalComplex.liftCycles_homologyπ_eq_zero_of_boundary",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "HomologicalComplex.nsmul_f_apply",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "HomologicalComplex.shortExact_of_degreewise_shortExact",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "HomotopicalAlgebra.FibrantObject.HoCat.weakEquivalence_resolutionMap_iff",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "HurwitzZeta.hasSum_nat_hurwitzZetaEven_of_mem_Icc",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "HurwitzZeta.hasSum_nat_hurwitzZetaOdd_of_mem_Icc",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "HurwitzZeta.hurwitzZeta_neg_nat",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "Ideal.IsPrime.mem_pow_mul",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Ideal.count_associates_eq'",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Ideal.irreducible_pow_sup_of_le",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Ideal.isCoprime_iff_gcd",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Ideal.krullDimLE_zero_quotient_iff_forall_minimalPrimes_isMaximal",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Ideal.le_mul_of_no_prime_factors",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Ideal.map_relNorm",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Ideal.mem_primesOver_iff_mem_normalizedFactors",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Ideal.mul_mem_right",
+     "stmt_identical": true,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "Ideal.prod_sup_eq_top",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Ideal.relNorm_eq_pow_of_isMaximal",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Ideal.relNorm_eq_pow_of_isPrime_isGalois",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Ideal.relNorm_relNorm",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Ideal.relNorm_smul",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Ideal.relNorm_top",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Ideal.singleton_span_mem_normalizedFactors_of_mem_normalizedFactors",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Ideal.span_singleton_generator",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Ideal.toCharacterSpace_apply_eq_zero_of_mem",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "InformationTheory.rightDeriv_klFun",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "Int.absNorm_under_dvd_absNorm",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "Int.toNat_add_toNat_neg_eq_nnnorm",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "IntermediateField.Lifts.le_union",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "IntermediateField.induction_on_adjoin",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "IntermediateField.induction_on_adjoin_fg",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "IntermediateField.map_fixingSubgroup_index",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "IntermediateField.rank_sup_le",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "Interval.coe_sInf",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "IsAlgebraic.exists_nonzero_eq_adjoin_mul",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "IsAlgebraic.exists_smul_eq_mul",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "IsArtinianRing.isSemisimpleRing_iff_jacobson",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "IsAssociatedPrime.eq_radical",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "IsBaseChange.directSum",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "IsCompact.closedBall_one_div",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "IsCyclic.normalizer_le_centralizer",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "IsCyclotomicExtension.Rat.discr_prime_pow_ne_two'",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "IsDedekindDomain.HeightOneSpectrum.ideal_ne_top_iff_exists",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "IsDedekindDomain.normalizedFactorsEquivOfQuotEquiv_symm",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "IsExtrOn.closure",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "IsFiniteLength.of_injective",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "IsGLB.mem_closure",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "IsGroupLikeElem.ne_zero",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "IsIdempotentElem.add_sub_mul_of_commute",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "IsIntegrallyClosedIn.exists_algebraMap_eq_of_pow_mem_subalgebra",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "IsLeast.minimal_iff",
+     "stmt_identical": true,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "IsLocalRing.CotangentSpace.span_image_eq_top_iff",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "IsLocalization.localization_localization_isLocalization_of_has_all_units",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "IsLocalizedModule.Away.mk_of_addCommGroup",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "IsLocalizedModule.lift_comp_iso",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "IsMaxAntichain.isEmpty_iff",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "IsNoetherianRing.induction_on_isQuotientEquivQuotientPrime",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "IsOpenUnits.of_isAdic",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "IsPiSystem.tendsto_measureReal_biUnion",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "IsPicardLindelof.exists_forall_mem_closedBall_eq_hasDerivWithinAt_lipschitzOnWith",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "IsPreorder.swap",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "IsPrimitiveRoot.minpoly_eq_cyclotomic_of_irreducible",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "IsPrimitiveRoot.toInteger_sub_one_dvd_prime",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "IsRegular.ne_zero",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "IsRegularLocalRing.iff_finrank_cotangentSpace",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "IsSMulRegular.not_zero",
+     "stmt_identical": true,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "IsSMulRegular.pow",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "IsSelfAdjoint.neg_algebraMap_norm_le_self",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "IsSelfAdjoint.nnnorm_sub_eq_max",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "IsSemilinearSet.image",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "IsStarNormal.commute_star_right",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "IsSumSq.sum_mul_self",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "IsometryEquiv.withLpProdComm_apply",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "LSeries.norm_term_eq",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "LSeriesSummable_iff_of_re_eq_re",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "LSeries_def₀",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "LTSeries.length_withLength",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Language.IsRegular.of_reverse",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Language.nil_mem_kstar",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Language.one_def",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Language.reverse_eq_image",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "LaurentSeries.Cauchy.coeff_tendsto",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "LaurentSeries.coeff_zero_of_lt_valuation",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "LaurentSeries.intValuation_le_iff_coeff_lt_eq_zero",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "Left.inv_le_self",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "LieAlgebra.maxNilpotentIdeal_eq_top_of_isNilpotent",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "LieRinehartSubalgebra.coe_zero_iff_zero",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "LieSubalgebra.ideal_in_normalizer",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "LinearEquiv.isWeaklyRegular_congr",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "LinearEquiv.lift_rank_map_eq",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "LinearEquiv.transvection.det_eq_one",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "LinearIndepOn.notMem_span_of_insert",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "LinearIndependent.aleph0_le_rank",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "LinearIsometry.im_apply_eq_im_or_neg_of_re_apply_eq_re",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "LinearIsometryEquiv.range_eq_univ",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "LinearIsometryEquiv.toIsometryEquiv_inj",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "LinearMap.BilinForm.apply_sq_lt_iff_linearIndependent_of_symm",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "LinearMap.BilinForm.linMulLin_compRight",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "LinearMap.BilinForm.sum_left",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "LinearMap.IsIdempotentElem.ker_mem_invtSubmodule_iff",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "LinearMap.coe_toContinuousLinearMap_symm",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "LinearMap.derivWithin",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "LinearMap.finrank_range_of_inj",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "LinearMap.frobenius_def",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "LinearMap.isNilpotent_mulLeft_iff",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "LinearMap.isPositive_zero",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "LinearMap.lift_lsmul_mul_eq_lsmul_lift_lsmul",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "LinearMap.map_restrict",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "LinearMap.toMvPolynomial_zero",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "List.Disjoint.map_iff",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "List.Perm.flatMap_left",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "List.continuous_prod",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "List.count_map_of_injective",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "List.find?_eq_head?_dropWhile_not",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "List.form_perm_zpow_apply_mem_imp_mem",
+     "stmt_identical": true,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "List.sublists'_cons",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Localization.induction_on",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Localization.liftOn₂_mk'",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "LocallyFinite.comp_injective",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "MDifferentiable.pow",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "MDifferentiableAt.prodMap",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "MDifferentiableAt.prodMap'",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "MDifferentiableWithinAt.comp_of_preimage_mem_nhdsWithin_of_eq",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "MDifferentiableWithinAt.mul",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "Mathlib.Meta.NormNum.IsNatPowT.bit1",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Mathlib.Meta.NormNum.IsNatPowT.run",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Mathlib.Meta.NormNum.isInt_zpow_pos",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "Mathlib.Meta.NormNum.natPow_zero_natMod_one",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Matrix.BlockTriangular.exp",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Matrix.IsHermitian.eigenvectorUnitary_mulVec",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "Matrix.IsHermitian.fromBlocks",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Matrix.IsTotallyUnimodular.fromRows_unitlike",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Matrix.blockTriangular_inv_of_blockTriangular",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "Matrix.inv_inv_of_invertible",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Matrix.isNilpotent_iff_forall_row",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Matrix.isPivotedBy_iff'",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Matrix.mem_spectrum_iff_not_isUnit_eval_charpoly",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Matrix.rank_of_isUnit",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Matrix.superFactorial_dvd_vandermonde_det",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Matroid.Indep.exists_bijOn_of_map",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Matroid.IsBasis.contract_isBasis_of_isBasis'",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Matroid.IsCircuit.contract_sdiff_isCircuit",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Matroid.comapOn_isBase_iff_of_bijOn",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Matroid.comap_isBasis_iff",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Matroid.contract_ground",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Matroid.dual_contract_delete",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Matroid.dual_inj",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Matroid.dual_isBase_iff",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Matroid.mapEmbedding_ground_eq",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Matroid.mapSetEquiv.ground",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Matroid.restrictSubtype_indep_iff",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "MeasureTheory.Content.borel_le_caratheodory",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "MeasureTheory.LocallyIntegrable.exists_contDiff_dist_le_of_forall_mem_ball_dist_le",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "MeasureTheory.Lp.coeFn_tsum",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "MeasureTheory.Measure.count_apply_finset",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "MeasureTheory.Measure.eqOn_Ioo_of_ae_eq",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "MeasureTheory.Measure.iInf_rat_gt_prod_Iic",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "MeasureTheory.Measure.measure_pos_of_mem_nhds",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "MeasureTheory.Measure.sub_def",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "MeasureTheory.MeasuredSets.sub_le_edist",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "MeasureTheory.MemLp.const_smul'",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "MeasureTheory.MemLp.sub",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "MeasureTheory.SeparableSpace.exists_measurable_partition_diam_le",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "MeasureTheory.Submartingale.stoppedAbove",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "MeasureTheory.VectorMeasure.norm_apply_le_bound",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "MeasureTheory.VectorMeasure.prod_flip_apply_eq_integral",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "MeasureTheory.VectorMeasure.setIntegral_toSignedMeasure",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "MeasureTheory.addHaarScalarFactor_smul_eq_distribHaarChar_inv",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "MeasureTheory.ae_eq_zero_of_forall_setIntegral_isCompact_eq_zero'",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "MeasureTheory.condExpIndL1_smul",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "MeasureTheory.eLpNorm'_sum_le",
+     "stmt_identical": true,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "MeasureTheory.eLpNorm_add_le",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "MeasureTheory.eLpNorm_congr_norm_ae",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "MeasureTheory.eLpNorm_le_eLpNorm_mul_eLpNorm_of_nnnorm",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "MeasureTheory.eLpNorm_sum_le",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "MeasureTheory.exists_ne_forall_mem_nhds_pos_measure_preimage",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "MeasureTheory.indicatorConstLp_inj",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "MeasureTheory.integral_integral_sub",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "MeasureTheory.integral_neg'",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "MeasureTheory.lintegral_eq_lintegral_meas_lt",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "MeasureTheory.lintegral_eq_top_of_measure_eq_top_ne_zero",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "MeasureTheory.lintegral_sum_measure",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "MeasureTheory.measurableSet_generateFrom_singleton_iff",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "MeasureTheory.measureReal_add_apply",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "MeasureTheory.measure_inv_smul_sdiff",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "MeasureTheory.memLp_prod_iff",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "MeasureTheory.stoppedProcess_eq",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "MeasureTheory.tendsto_measure_of_le_liminf_measure_of_limsup_measure_le",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "MeasureTheory.tendsto_of_forall_isClosed_limsup_le",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "MeasureTheory.tendsto_of_forall_isOpen_le_liminf'",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "MeasureTheory.tendsto_setIntegral_of_antitone",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "MeasureTheory.withDensity_ofReal_mutuallySingular",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "MeasureTheory.withDensity_sum",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Metric.AreSeparated.finite_iUnion_right_iff",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Metric.AreSeparated.union_right",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Metric.PiNatEmbed.ofPiNat_inj",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Metric.coe_infNndist",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Metric.hausdorffEDist_union_le",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Metric.infDist_zero_of_mem",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Metric.infEDist_closure_pos_iff_notMem_closure",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Metric.infEDist_ne_top",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Metric.measure_ball_pos",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Metric.mem_closure_range_iff_nat",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "ModelWithCorners.mem_interior_range_of_mem_interior_range_of_mem_atlas",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "ModularForm.SL_slash_def",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "ModularForm.slash_apply",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Module.AEval'.of_symm_X_smul",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Module.Basis.SmithNormalForm.toAddSubgroup_index_ne_zero_iff",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Module.Basis.localizationLocalization_repr_algebraMap",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Module.End.mem_invtSubmodule_adjoint_iff",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "Module.Flat.iff_rTensor_injective'",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Module.Invertible.rTensor_surjective_iff",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Module.apply_evalEquiv_symm_apply",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "Module.associatedPrimes.mem_associatedPrimes_of_comap_mem_associatedPrimes_of_isLocalizedModule",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Module.rank_top_le_rank_of_isScalarTower",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "ModuleCat.mono_iff_ker_eq_bot",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Monoid.Coprod.comp_lift",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "MonoidHom.iterate_map_frobenius",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "MonoidWithZeroHom.valueGroup.mk_inj",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "MonomialOrder.degree_C",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Monotone.partSeq",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "MulArchimedeanClass.liftOrderHom_mk",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "MulSemiringAction.smul_coeff_charpoly",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "MultilinearMap.directSum_ext",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Multiset.bind_filterMap",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Multiset.map_univ_comp_coe",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Multiset.prod_map_one",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "Multiset.stronglyMeasurable_fun_prod",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "MvPolynomial.IsHomogeneous.rename_isHomogeneous",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "MvPolynomial.coeff_toPolynomialAdjoinImageCompl_ne_zero",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "MvPolynomial.totalDegree_eq_zero_iff",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "MvPolynomial.universalFactorizationMapPresentation_jacobian",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "MvPowerSeries.WithPiTopology.summable_of_tendsto_order_atTop_nhds_top",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "MvPowerSeries.invOfUnit_mul",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "MvPowerSeries.lexOrder_le_of_coeff_ne_zero",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "NNReal.rpow_inv_lt_iff_of_pos",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "NNReal.tendsto_coe_atTop",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Nat.Partrec'.comp₁",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Nat.digits_inj_iff",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Nat.divMaxPow_base_pow",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "Nat.div_lcm_eq_div_gcd",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Nat.dvd_sub_self_right",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Nat.eight_dvd_sq_sub_one_of_odd",
+     "stmt_identical": true,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "Nat.factorization_le_factorization_choose_add",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Nat.mem_factoredNumbers_iff_primeFactors_subset",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Nat.realSqrt_lt_ratSqrt_add_inv_prec",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Nat.rfind_dom'",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Nat.self_mod_pow_eq_ofDigits_take",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Nat.two_le_centralBinom",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "NonUnitalAlgHom.coe_id",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "NonUnitalAlgHom.zero_apply",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "NonUnitalStarAlgebra.elemental.self_mem",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "NormedAddGroupHom.Equalizer.norm_map_le",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "NormedGroup.uniformity_basis_dist",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "NumberField.Embeddings.range_eval_eq_rootSet_minpoly",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "NumberField.Ideal.liesOver_primesOverSpanEquivMonicFactorsMod_symm",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "NumberField.Ideal.tendsto_norm_le_div_atTop₀",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "NumberField.Units.regOfFamily_div_regOfFamily",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "NumberField.mixedEmbedding.exists_ne_zero_mem_ideal_of_norm_le",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "NumberField.mixedEmbedding.fundamentalCone.expMap_target",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "NumberField.mixedEmbedding.hasFDerivAt_polarCoordReal_symm",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "OpenPartialHomeomorph.MDifferentiable.ker_mfderiv_eq_bot",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "Order.exists_series_of_coheight_eq_coe",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "OrderHom.prevFixed_le",
+     "stmt_identical": true,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "OrderMonoidIso.apply_eq_iff_symm_apply",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Ordinal.cof_blsub_le_lift",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Ordinal.deriv_add_eq_mul_omega0_add",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Ordinal.log_opow",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Ordinal.type_lt_ordinal",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "Ordnode.Valid'.erase_aux",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Ordnode.Valid'.glue",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "OreLocalization.add_comm",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "OreLocalization.oreDiv_add_char",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "OreLocalization.smul_add",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "OreLocalization.smul_one_smul",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "OreLocalization.subsingleton_iff",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Orientation.eq_rotation_self_iff_angle_eq_zero",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Orientation.tan_oangle_sub_left_of_oangle_eq_pi_div_two",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "PEquiv.injective_of_forall_isSome",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "PMF.mem_support_filter_iff",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "PNat.factorMultiset_ofPrime",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "PairReduction.card_pairSetSeq_le_logSizeRadius_mul",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "PairReduction.finset_logSizeBallSeq_add_one_ssubset",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "PairReduction.pairSet_subset",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "PairReduction.radius_logSizeBallSeq_add_one",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "PartialOrder.mem_range_nerve_σ_iff",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Partrec.merge'",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Partrec.sumCasesOn",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Path.Homotopic.concat_two",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Path.trans_pi_eq_pi_trans",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Pi.comul_coe_finsupp",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "PiCountable.min_edist_le_edist_pi",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "PiNat.min_firstDiff_le",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "PiTensorProduct.liftAux_tprod",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "PointedCone.isFaceOf_map_iff",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "PointwiseConvergenceCLM.tendsto_nhds_atTop",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "Polynomial.Chebyshev.S_add_two",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Polynomial.Chebyshev.eval_T_real_eq_neg_one_iff",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Polynomial.Chebyshev.integral_eq_sumZeroes",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "Polynomial.Separable.map_irreducible_of_isPurelyInseparable",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "Polynomial.Separable.squarefree",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Polynomial.Splits.X_pow",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Polynomial.card_rootSet_eq_natDegree",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "Polynomial.coe_add",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Polynomial.coeff_bernoulli",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "Polynomial.degree_shiftedLegendre",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Polynomial.eq_C_content_mul_primPart",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Polynomial.isBigO_cobounded_of_degree_le",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Polynomial.mem_map_range",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "Polynomial.mirror_eval_one",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Polynomial.natDegree_eq_of_natDegree_add_eq_zero",
+     "stmt_identical": true,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "Polynomial.natDegree_removeFactor'",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "Polynomial.natSepDegree_X_pow",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "Polynomial.restriction_one",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Polynomial.separable_C",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Polynomial.separable_def",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Polynomial.separable_one",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Polynomial.smeval_mul",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "PositiveLinearMap.zero_apply",
+     "stmt_identical": true,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "PowerBasis.coe_basis",
+     "stmt_identical": true,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "PowerBasis.constr_pow_algebraMap",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "PowerBasis.mem_span_pow'",
+     "stmt_identical": true,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "PowerBasis.toMatrix_isIntegral",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "PowerSeries.algebraMap_apply",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "PowerSeries.coe_add",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "PowerSeries.coeff_monomial",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "PowerSeries.coeff_zero_eq_constantCoeff",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "PowerSeries.eq_shift_mul_X_add_const",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "PowerSeries.le_order",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "PowerSeries.map_surjective",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "PowerSeries.mul_X_cancel",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "PowerSeries.smul_inv",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "PowerSeries.substAlgHom_coe",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "PrimeMultiset.coeNat_ofPrime",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "PrimeMultiset.coe_coeNatMonoidHom",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "PrimeMultiset.to_ofNatMultiset",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "PrimeSpectrum.isHomeomorph_comap_of_isPurelyInseparable",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "PrincipalIdealRing.ringHom_mem_submonoid_of_factors_subset_of_units_subset",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "ProbabilityTheory.HasCondSubgaussianMGF.ae_trim_condExp_le",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "ProbabilityTheory.Kernel.HasSubgaussianMGF.ae_eq_zero_of_hasSubgaussianMGF_zero",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "ProbabilityTheory.Kernel.isProper_iff_inter_eq_indicator_mul",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "ProbabilityTheory.Kernel.map_frestrictLe_trajMeasure_compProd_eq_map_trajMeasure",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "ProbabilityTheory.absolutelyContinuous_posterior_iff",
+     "stmt_identical": true,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "ProbabilityTheory.condDistrib_ae_eq_condExp",
+     "stmt_identical": true,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "ProbabilityTheory.condExp_zero_or_one_of_measurableSet_limsup_atTop",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "ProbabilityTheory.covarianceBilin_apply_basisFun",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "ProbabilityTheory.covarianceBilin_zero",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "ProbabilityTheory.iCondIndepFun.condIndepFun_prodMk",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "ProbabilityTheory.integral_poissonMeasure'",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "ProbabilityTheory.mgf_le_of_mem_Icc_of_integral_eq_zero",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Profinite.NobelingProof.GoodProducts.P0",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Profinite.NobelingProof.GoodProducts.linearIndependentAux",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Profinite.NobelingProof.injective_πs'",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "ProjectiveSpectrum.zeroLocus_bUnion",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Quaternion.continuous_im",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Quaternion.eq_re_iff_mem_range_coe",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Quaternion.exp_eq",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "QuotientGroup.card_preimage_mk",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "R1Space.iInf",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "RatFunc.laurentAux_algebraMap",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "Real.GammaIntegral_convergent",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Real.Gamma_eq_integral",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Real.Gamma_eq_zero_iff",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Real.arccos_eq_pi_div_two",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Real.arcsin_eq_arccos",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Real.arcsin_of_one_le",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Real.cos_arccos",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Real.dimH_of_mem_nhds",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Real.isBigO_one_exp_comp",
+     "stmt_identical": true,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "Real.isBoundedUnder_le_exp_comp",
+     "stmt_identical": true,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "Real.le_arcsin_iff_sin_le'",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Real.le_mk_of_forall_le",
+     "stmt_identical": true,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "Real.log_ten_eq",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Real.lt_cauchy",
+     "stmt_identical": true,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "Real.map_exp_nhds",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Real.neg_inv_le_log",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Real.norm_inv_mul_rpow_sub_one_sub_log_le",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Real.ofCauchy_add",
+     "stmt_identical": true,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "Real.sin_eq_neg_one_iff",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Real.tendsto_one_add_div_pow_exp",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Real.volume_pi_le_diam_pow",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "Relation.TransGen.closed",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Relation.TransGen.head'",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Right.inv_le_one_iff",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Right.self_le_inv",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Ring.KrullDimLE.minimalPrimes_eq_setOfPred_isMaximal",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "RingCon.coe_listProd",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "RingHom.Etale.containsIdentities",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "RingHom.FormallyUnramified.of_comp",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "RingHom.finiteType_isLocal",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "RingHom.localization_away_map_finite",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "RingHom.map_iterateFrobenius",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "RingOfIntegers.exponent_eq_one_iff",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "RingOfIntegers.exponent_eq_sInf",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "RingOfIntegers.not_dvd_exponent_iff",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "RootPairing.Base.eq_one_or_neg_one_of_mem_support_of_smul_mem",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "SSet.N.map_monoOfLE",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "SSet.Subcomplex.Pairing.op_ancestralRel_iff",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "SSet.Subcomplex.prod_le_unionProd",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "SSet.finite_iff_of_iso",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "SSet.modelCategoryQuillen.horn_ι_mem_J",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "SSet.range_eq_iSup_of_isColimit",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "Seminorm.absorbent_closedBall",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "SeparatedNhds.of_finite",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "SeparatingDual.exists_eq_one",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "SeparationQuotient.continuousOn_lift₂",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Set.Countable.biUnion_iff",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Set.Finite.bddAbove_biUnion",
+     "stmt_identical": true,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "Set.Finite.biSup_iInf_eq",
+     "stmt_identical": true,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "Set.Finite.ecard_lt_ecard",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Set.Finite.powerset",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Set.Finite.sInter",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Set.Infinite.iUnion",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Set.Ioo_eq_singleton_iff",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Set.IsWF.union",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Set.Nonempty.mul_zero",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Set.PartiallyWellOrderedOn.ProdLex_iff",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Set.Subsingleton.wellFoundedOn",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Set.TermDefinable₁.const",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Set.compl_ordConnectedSection_ordSeparatingSet_mem_nhdsLE",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Set.disjoint_insert_right",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Set.finite_iUnion",
+     "stmt_identical": true,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "Set.image_finsetProd",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Set.infsep_pos_iff_nontrivial_of_finite",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Set.isPWO_insert",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Set.mem_pow",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Set.partiallyWellOrderedOn_empty",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Set.sized_singleton",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Set.ssubset_of_subset_of_ssubset",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Set.union_star_self_comm",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Setoid.comap_map_eq",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Setoid.comm",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Setoid.eqvGen_eq",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Setoid.mapOfSurjective_eq_map",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "SimpleGraph.ConnectedComponent.connected_toSubgraph",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "SimpleGraph.Dart.symm_involutive",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "SimpleGraph.FarFromTriangleFree.cliqueFinset_nonempty'",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "SimpleGraph.FarFromTriangleFree.lt_one",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "SimpleGraph.IsEdgeReachable.mono",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "SimpleGraph.Walk.IsCycle.ncard_neighborSet_toSubgraph_eq_two",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "SimpleGraph.Walk.exists_boundary_dart",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "SimpleGraph.Walk.exists_eq_cons_of_ne",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "SimpleGraph.Walk.head_edges_eq_mk_start_snd",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "SimpleGraph.Walk.length_eq_zero_iff",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "SimpleGraph.Walk.support_eq_cons",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "SimpleGraph.Walk.support_getElem_zero",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "SimpleGraph.Walk.support_nonempty",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "SimpleGraph.center_eq_univ_iff_radius_eq_ediam",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "SimpleGraph.copyCount_le_labelledCopyCount",
+     "stmt_identical": true,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "SimpleGraph.edgeDisjointTriangles_bot",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "SimpleGraph.incMatrix_mul_transpose_diag",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "SimpleGraph.isAcyclic_iff_pairwise_not_isEdgeReachable_two",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "SimpleGraph.maximumIndepSet_card_eq_indepNum",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "SimpleGraph.mulCayley_gc",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "SimpleGraph.mulCayley_singleton_one",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "SkewMonoidAlgebra.support_neg",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "SkewPolynomial.sum_sub",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "SmoothBumpCovering.IsSubordinate.toSmoothPartitionOfUnity",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Std.Refl.swap",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Stirling.log_stirlingSeq_formula",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Stirling.stirlingSeq_one",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Stirling.tendsto_stirlingSeq_sqrt_pi",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "StrongDual.polar_nonempty",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "SubMulAction.ofStabilizer.isPretransitive_iff",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "SubMulAction.subset_coe_pow",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Subalgebra.LinearDisjoint.rank_inf_eq_one_of_flat_right_of_inj",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "Subalgebra.inv_mem_of_root_of_coeff_zero_ne_zero",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "Subgroup.FG.biSup_finset",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Subgroup.centralizer_eq_top_iff_subset",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Subgroup.centralizer_le",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Subgroup.centralizer_univ",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Subgroup.coe_set_mk",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Subgroup.comap_upperCentralSeries_quotient_center",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Subgroup.finiteIndex_range_powMonoidHom_of_fg",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Subgroup.inv_mem",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Subgroup.mem_centralizer_iff_commutator_eq_one",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Subgroup.mem_centralizer_singleton_iff",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Submodule.ClosedComplemented.isCompl_complement",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Submodule.IsPrincipal.map",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Submodule.IsPrincipal.mem_iff_generator_dvd",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Submodule.basisOfPid_bot",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Submodule.eq_starProjection_of_mem_orthogonal'",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "Submodule.exists_norm_eq_iInf_of_complete_subspace",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "Submodule.isOrtho_sSup_left",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "Submodule.isOrtho_sup_left",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "Submodule.isOrtho_top_right",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "Submodule.le_orthogonal_orthogonal",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "Submodule.orthogonal_eq_top_iff",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "Submodule.orthogonal_le",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "Submodule.quotientEquivOfIsTopCompl_apply",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Submodule.range_projectionOntoL",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Submodule.reflection_inv",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "Submodule.span_neg_eq_neg",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Submodule.starProjection_eq_self_iff",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "Submodule.starProjection_orthogonal_val",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "Submonoid.LocalizationMap.exists_of_eq",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Submonoid.LocalizationMap.mk'_self'",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Submonoid.LocalizationMap.mk'_spec'",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Submonoid.closure_eq_image_prod",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Submonoid.mem_closure_inv",
+     "stmt_identical": true,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "Submonoid.op_closure",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Submonoid.prod_eq_bot_iff",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Subring.integralClosure_subring_le_iff",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Sum.Lex.inl_strictMono",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Sum.LiftRel.isRight_congr",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Sylow.coe_mapSurjective",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Sylow.exists_subgroup_card_pow_succ",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Sylow.exists_subgroup_le_card_pow_prime_of_le_card",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Sylow.pointwise_smul_def",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Tactic.ComputeAsymptotics.MultiseriesExpansion.one_approximates",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "TensorPower.cast_cast",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "TensorProduct.directLimitRight_symm_of_tmul",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "TensorProduct.gradedComm_of_tmul_of",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "TensorProduct.one_gradedMul",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "TopCat.Presheaf.pushforwardToOfIso_app",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "TopRep.of_V",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "TopologicalSpace.Closeds.compl_bijective",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Topology.IsEmbedding.isSeparable_preimage",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Topology.IsInducing.isCountablyCompact_iff",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Topology.IsUpper.isOpen_iff_generate_Iic_compl",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Topology.IsUpper.tendsto_nhds_iff_lt",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Transcendental.pow",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Turing.ListBlank.append_mk",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "UniqueMul.mulHom_image_iff",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "UnitAddTorus.mFourierSubalgebra_closure_eq_top",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Units.eq_one",
+     "stmt_identical": true,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "Units.val_inv_eq_inv_val",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "Units.val_mkOfMulEqOne",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "UpperHalfPlane.center_zero",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "UpperHemicontinuous.isClosed_domain",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "UpperSet.compl_iInf",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "ValuationSubring.mem_nonunits_iff_or",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "ValuativeRel.div_vle_one_iff",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "VitaliFamily.FineSubfamilyOn.measurableSet_u",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "VitaliFamily.fineSubfamilyOn_iff_frequently",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "VonNeumannAlgebra.IsStarProjection.mem_iff",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "WCovBy.eval",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "WeierstrassCurve.inv_variableChange_Δ'",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "WeierstrassCurve.j_of_isCharThreeJNeZeroNF_of_char_three",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "WeierstrassCurve.preΨ₄_ne_zero",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "WithLp.enorm_fst_le",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "WithLp.prod_continuous_ofLp",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "WithLp.prod_edist_eq_card",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "WithLp.prod_nnnorm_eq_of_L2",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "WithLp.toEquiv_uniformEquivProd",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "WithLp.toLp_snd",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "WithTopology.isClosed_iff",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "WithTopology.ofTopology_toTopology",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "WithTopology.toTopology_injective",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "WithVal.strictMono_valueGroupOrderIso₀_symm",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "WittVector.bind₁_frobeniusPolyRat_wittPolynomial",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "WittVector.constantCoeff_wittAdd",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "WittVector.constantCoeff_wittSub",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "WittVector.ghostComponent_frobenius",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "WittVector.wittSub_zero",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "WittVector.wittZSMul_vars",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "ZFSet.IsOrdinal.mem_trichotomous",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "ZMod.χ₄_nat_eq_if_mod_four",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "add_pow_expChar",
+     "stmt_identical": true,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "add_pow_prime_eq",
+     "stmt_identical": true,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "aemeasurable_restrict_of_monotoneOn",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "alternatingGroup.exists_mem_stabilizer_smul_eq",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "bernsteinPolynomial.variance",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "bijective_algebraMap_of_linearMap",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "bijective_of_localized_maximal",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "boundary_product",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "ceilDiv_le_iff_le_mul",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "cfc_tsub",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "circleIntegrable_const",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "coe_iterateFrobenius",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "complexOfReal_fderivWithin",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "contDiffOn_nat_iff_continuousOn_differentiableOn_deriv",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "continuous_of_le_add_edist",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "continuous_prod_of_discrete_left",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "derivWithin_of_mem_nhdsWithin",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "deriv_id",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "differentiableAt_sigmoid",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "dimH_of_hausdorffMeasure_ne_zero_ne_top",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "disjoint_nested_nhds",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "dist_le_range_sum_of_dist_le",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "div_le_div_flip",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "div_le_iff_le_mul",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "div_le_inv_mul_iff",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "div_lt_iff_lt_mul'",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "divp_assoc",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "eVariationOn.comp_eq_of_antitoneOn",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "emultiplicity_geom_sum₂_eq_one",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "enorm'_le_iff_norm_le",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "enorm_div_le",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "eq_lineMap_of_dist_eq_mul_of_dist_eq_mul",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "eventuallyConst_of_isNoetherian",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "exists_compositionSeries_of_isNoetherian_isArtinian",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "exists_isExtrOn_uIoo_of_tendsto",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "exists_signed_sum",
+     "stmt_identical": true,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "exists_subset_iUnion_ball_radius_lt",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "floorDiv_one",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "gc_floorDiv_smul",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "gelfandStarTransform_naturality",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "groupCohomology.isMulCoboundary₁_of_isMulCocycle₁_of_aut_to_units",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "groupCohomology.isoCocycles₁_inv_comp_iCocycles",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "hasDerivAt_iff_isLittleO_nhds_zero",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "hasDerivAt_one",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "hasDerivWithinAt_iff_tendsto",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "hasMFDerivAt_fst",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "hasMFDerivAt_id",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "hasProd_of_isGLB_of_le_one",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "himp_eq_left",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "image_eq_one_of_notMem_mulTSupport",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "indiscreteTopology_iff_forall_nnnorm_eq_zero'",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "infinite_powers",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "inseparable_one_iff_norm",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "intervalIntegral.integral_comp_mul_deriv_of_deriv_nonpos",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "intervalIntegral.integral_eq_integral_of_support_subset",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "intrinsicClosure_idem",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "invOf_lt_zero",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "inv_le_iff_one_le_mul",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "inv_le_inv_iff",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "inv_mul_le_iff_le_mul'",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "isCoatomic_of_isAtomic_of_complementedLattice_of_isModular",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "isCompact_stdSimplex",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "isOpen_connectedComponent",
+     "stmt_identical": true,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "isProperMap_nndist",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "isStarProjection_iff_isIdempotentElem_and_isStarNormal",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "isStarProjection_iff_spectrum_subset_and_isSelfAdjoint",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "iterateFrobenius_add_apply",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "kstar_idem",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "le_csSup_iff'",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "le_div_iff_mul_le'",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "le_nhds_of_unique_clusterPt",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "lift_rank_range_le",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "linearIndependent_le_span''",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "logDeriv_prod_sineTerm_eq_sum_cotTerm",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "lowerHemicontinuousWithinAt_singleton_iff",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "lt_inv_mul_iff_mul_lt",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "mdifferentiableWithinAt_const",
+     "stmt_identical": true,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "measurableEmbedding_sigmoid",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "mem_closedBall_iff_norm''",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "mem_closedBall_iff_norm_inv_mul_le",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "meromorphicOrderAt_mul_of_ne_zero",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "mfderivWithin_sumInl",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "mfderiv_add",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "midpoint_zero_add",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "mulPosStrictMono_iff_mulPosReflectLE",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "mul_inv_le_one_iff",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "mul_lt_mul_of_pos_left",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "natCast_le_rank_iff",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "neg_div",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "neg_inv",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "neg_one_pow_char_pow",
+     "stmt_identical": true,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "nndist_mulIndicator",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "nnnorm_algebraMap_nnreal",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "nnnorm_mul_eq_nnnorm_right",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "nnnorm_one'",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "noZeroDivisors_iff_isDomain_or_subsingleton",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "norm_derivWithin_eq_norm_fderivWithin",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "norm_inv'",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "not_mulDissociated",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "not_summable_one_div_on_primes",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "num_isRoot_scaleRoots_of_aeval_eq_zero",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "one_le_div'",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "one_lt_div'",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "pos_invOf_of_invertible_cast",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "pow_mem_closedBall",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "primorial_one",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "primorial_two",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "rothNumberNat_le_ruzsaSzemerediNumberNat'",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "round_eq",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "schnirelmannDensity_setOfPred_mod_eq_one",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "setOfPred_liouville_eq_irrational_inter_iInter_iUnion",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "smul_ball_one",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "smul_zero",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "spectralNorm.eq_of_normalClosure'",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "spectralNorm_eq_invariantExtension",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "spectralNorm_mul",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "spectralNorm_zero",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "spectrum.gelfandTransform_eq",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "spectrum.of_subsingleton",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "sub_pow_expChar_pow",
+     "stmt_identical": true,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "subset_Icc_csInf_csSup",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "subset_interior_mul",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "sum_cauchyPowerSeries_eq_integral",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "sup_top_eq",
+     "stmt_identical": true,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "symm_trans_mem_contDiffGroupoid",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "tendsto_const_div_pow",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "tendsto_dist_left_cocompact_atTop",
+     "stmt_identical": true,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "tendsto_nat_floor_mul_div_atTop",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "tendsto_pow_atTop_nhds_zero_iff",
+     "stmt_identical": false,
+     "decl_uid_matched": false
+    },
+    {
+     "key": "tendsto_prod_nat_add",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "toArithmeticFunction_congr",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "toIcoMod_add_ofNat_mul'",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "toNat_manyOneReducible",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "toZ_iterate_pred_ge",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "toZ_nonneg",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "tsum_geometric_lt_top",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "tsupport_mul_subset_right",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "uzpow_intCast",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "vadd_left_mem_affineSpan_pair",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "vieta_formula_quadratic",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    },
+    {
+     "key": "zmodAddEquivOfGenerator_apply_intCast",
+     "stmt_identical": true,
+     "decl_uid_matched": true
+    }
+   ]
   },
   "ns_euler": {
    "n": 253,

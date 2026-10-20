@@ -521,6 +521,15 @@ def population_fixture(doc: Mapping[str, Any], manifest: Mapping[str, Any], *, s
                     "view_id": manifest["view"]["view_id"], "database_id": manifest["view"]["database_id"],
                     "view_stage": manifest.get("stage"), "splits_sha256": splits_sha256,
                     "tokenizer_id": (manifest.get("tokenizer") or {}).get("tokenizer_id")}
+        # WP-H (X-080's bridge): the carried slice's PER-ENTRY record — which carried keys kept an
+        # identical statement (alpha digest) and decl_uid across the pin change. The bridge check
+        # reads `stmt_identical` from here and refuses when it is absent; the counts alone cannot
+        # say WHICH rows are identical.
+        car = e.get("carry") or {}
+        if car.get("entries") is not None:
+            pops[sl]["carry_entries"] = [{"key": str(x["key"]), "stmt_identical": x.get("stmt_identical"),
+                                          "decl_uid_matched": bool(x.get("decl_uid_matched"))}
+                                         for x in sorted(car["entries"], key=lambda x: str(x["key"]))]
     return {"_doc": ("The v6 held-out populations: every row test-side in each of the five database-level "
                      "slices (scmd.data.view.splits2.assign_slices), keyed by the view's row keys (name, "
                      "or name@module where two rows share a name). Written by `cli2 splits "

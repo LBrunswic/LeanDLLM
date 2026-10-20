@@ -30,24 +30,40 @@ required_measurements = [
   # validity: can each arm be read at all (every row the v5e scorer emits, under this stage's prefix)
   "eval.s50_runs_complete", "eval.s50_draw_host", "eval.s50_population_sha",
   "eval.s50_draws_min", "eval.s50_unverified_frac", "eval.s50_verdict_conflicts",
-  "eval.s50_r9_in_band.a0", "eval.s50_r9_in_band.a4", "eval.s50_r9_in_band.a8",
+  "eval.s50_r9_in_band.a0", "eval.s50_r9_in_band.a1", "eval.s50_r9_in_band.a4", "eval.s50_r9_in_band.a8",
+  # WP-H: the verifier controls of every slice (the deck's validity line: gold >= 0.99, corrupt 0
+  # accepted), one v5e-score run per slice, each reading controls/<slice>/
+  "eval.s50_gold_accept_frac.mathlib", "eval.s50_corrupt_accepted.mathlib",
+  "eval.s50_gold_accept_frac.p2m", "eval.s50_corrupt_accepted.p2m",
+  "eval.s50_gold_accept_frac.ns_euler", "eval.s50_corrupt_accepted.ns_euler",
+  "eval.s50_gold_accept_frac.init", "eval.s50_corrupt_accepted.init",
+  "eval.s50_gold_accept_frac.std", "eval.s50_corrupt_accepted.std",
+  # WP-H: the A1 bridge check (X-080, ruling (9)) on the mathlib slice — a1 vs v5e `none`
+  "eval.s50_bridge_n", "eval.s50_bridge_gain", "eval.s50_bridge_ci95", "eval.s50_bridge_pass",
+  "eval.s50_bridge_ci_inside",
   # the stop clause (the emitter reads the epoch-16 checkpoint file; see NOT CLAIMED below)
   "eval.s50_pointer_emission_ratio_epoch16.a0.seed1",
+  "eval.s50_pointer_emission_ratio_epoch16.a1.seed1",
   "eval.s50_pointer_emission_ratio_epoch16.a4.seed1",
   "eval.s50_pointer_emission_ratio_epoch16.a8.seed1",
   # the floor and the headline on its complement, ON THE MATHLIB SLICE (the primary population)
   "eval.ambient_floor_v5e_mathlib",
-  "eval.pass32_v5e_complement.a0.seed1", "eval.pass32_v5e_complement.a4.seed1",
+  "eval.pass32_v5e_complement.a0.seed1", "eval.pass32_v5e_complement.a1.seed1",
+  "eval.pass32_v5e_complement.a4.seed1",
   "eval.pass32_v5e_complement.a8.seed1",
   # the decision: the SINGLE-RUN rule, one question per arm against a0
-  "eval.s50_paired_gain.a4.seed1", "eval.s50_paired_gain.a8.seed1",
+  "eval.s50_paired_gain.a1.seed1", "eval.s50_paired_gain.a4.seed1", "eval.s50_paired_gain.a8.seed1",
+  "eval.s50_single_gain.a1", "eval.s50_single_ci95.a1", "eval.s50_single_verdict.a1",
   "eval.s50_single_gain.a4", "eval.s50_single_ci95.a4", "eval.s50_single_verdict.a4",
   "eval.s50_single_gain.a8", "eval.s50_single_ci95.a8", "eval.s50_single_verdict.a8",
   # the test behind the verdict (r4, review F3): the raw two-sided bootstrap p and its Holm adjustment
+  "eval.s50_single_p.a1", "eval.s50_single_p_holm.a1",
   "eval.s50_single_p.a4", "eval.s50_single_p_holm.a4",
   "eval.s50_single_p.a8", "eval.s50_single_p_holm.a8",
   # report-only
-  "eval.s50_pass1", "eval.s50_pass128"]
+  "eval.s50_pass1", "eval.s50_pass128",
+  # WP-H, X-087 (i): the deps_removed control on a0's checkpoint (`v5e-draw --ablation deps_removed`)
+  "eval.s50_deps_removed_ratio.a0"]
 do_not_proceed_if = """
 DRAFT — UNSIGNED. Nothing below binds until the maintainer signs it under a stage id the
 orchestrator allocates.
@@ -62,7 +78,16 @@ AN ARM IS UNREAD, and its verdict is `undecided`, if any of the following holds:
 - the population's sha is not the slice's entry in `populations_sha`;
 - a scored target has fewer than `draws_min` valid draws (`draws_min_pass128` for pass@128);
 - unverified candidates exceed `unverified_frac_max`, or more than `verdict_conflicts_max` verdicts conflict;
-- R9 at construction is outside its arm's band.
+- R9 at construction is outside its arm's band;
+- the slice's gold control accepts below `gold_accept_frac_min`, its corrupt control accepts more
+  than `corrupt_accepted_max`, or either control is absent (`controls/<slice>/`).
+
+NO ARM IS READ (r4, ruling (9)) unless the BRIDGE passes: a1's pass@32 on the statement-identical
+carried mathlib rows is within `bridge_tolerance` of the reference campaign `bridge_reference`'s
+(mean paired difference, the complement of both floors). A reference drawn under a different
+sampler or a different per-target draw count is REFUSED, and the arms are then unread too. The
+interval is reported beside it (`bridge_ci_inside`); whether it must also lie inside the tolerance
+is NOT decided by this draft.
 
 AN ARM IS `better` (or `worse`) THAN a0 only by the single-run rule: the two-sided paired
 target-bootstrap p-value of its seed-1 pass@32 gain over a0 on the MATHLIB slice, Holm-adjusted
@@ -74,9 +99,9 @@ pooled with it.
 """
 [S50.thresholds]
 # ── the design (DECK): one seed per arm; the arm/tier names are PLACEHOLDERS until WP-A's configs exist
-arms = ["a0", "a4", "a8"]                                  # a0 = V6-A0 (the control); a4 tree; a8 curriculum
+arms = ["a0", "a1", "a4", "a8"]                            # a0 = V6-A0 (the control); a1 the bridge arm (WP-H); a4 tree; a8 curriculum
 seeds = [1]
-arms_by_tier = { "pilot40m-v6-a0" = "a0", "pilot40m-v6-a4" = "a4", "pilot40m-v6-a8" = "a8" }   # PLACEHOLDER tiers
+arms_by_tier = { "pilot40m-v6-a0" = "a0", "pilot40m-v6-a1" = "a1", "pilot40m-v6-a4" = "a4", "pilot40m-v6-a8" = "a8" }   # PLACEHOLDER tiers (a1's is configs/pilot40m-v6-a1.toml's real run.tier; a0's real one is pilot40m-v6-none)
 control_tier = "pilot40m-v6-a0"
 epochs = 24                                                # PLACEHOLDER: 252,300 steps x 64 over ~676k rows ~= 23.9 epochs [d]; the real value is the launch's
 checkpoint_epochs = [24]
@@ -109,3 +134,13 @@ holm = true                                                # Holm-Bonferroni ove
 decision_resamples = 10000
 decision_ci = 0.95
 decision_seed = 20261004
+# ── WP-H: the verifier controls, per slice — the DECK's validity line (r4, A0's slide: "gold >= 0.99,
+# corrupt 0 accepted"). [S43h] declares no control bound (it ran none — the deck's own finding);
+# [S43f] measured gold 997/1,000 and every near miss rejected, so these bounds would have passed it.
+gold_accept_frac_min = 0.99
+corrupt_accepted_max = 0
+# ── WP-H: the A1 bridge check (X-080; r4 ruling (9)) — on the mathlib slice, a1 vs v5e `none`
+bridge_arm = "a1"
+bridge_slice = "mathlib"
+bridge_tolerance = 0.02                                    # the deck's "within 0.02 at p@32" (BRIDGE_TOLERANCE_DECK); |mean| decides, the CI is reported (bridge_ci_inside)
+bridge_reference = "s43f none e100"                        # [S43f]'s none, seed 1, epoch 100 — its sampler must EQUAL a1's (the scorer refuses otherwise): the l1seq re-draw (x064_draws/l1seq160/full1000) for an l1seq a1, the parallel headline (s43f_v1/score-headline) for a parallel one

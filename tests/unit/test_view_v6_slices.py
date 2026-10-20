@@ -176,6 +176,24 @@ class _Shard:
         self.const = np.asarray([r["c"] for r in rows])
 
 
+def test_the_population_fixture_carries_the_mathlib_slices_per_entry_identity_record():
+    """WP-H (X-080's bridge): the fixture's mathlib entry carries `carry_entries` — which carried
+    keys kept an identical statement and decl_uid — so the bridge can select the identical rows;
+    the counts alone cannot. A slice that carries nothing gets no such key."""
+    rows = _rows()
+    carry = [{"key": rows[0]["name"], "decl_uid": rows[0]["uid"], "alpha": rows[0]["alpha"]},
+             {"key": rows[3]["name"], "decl_uid": "moved", "alpha": "changed"},
+             {"key": "Gone", "decl_uid": "", "alpha": ""}]
+    doc = S.assign_slices(rows, seed=SEED, carry=carry, sizes={"p2m": 20, "ns_euler": 10, "init": 15, "std": 7})
+    man = {"view": {"view_id": "v" * 64, "database_id": "d" * 64}, "stage": "encode", "tokenizer": {}}
+    fx = S.population_fixture(doc, man, splits_sha256="s" * 64)
+    ce = fx["populations"]["mathlib"]["carry_entries"]
+    assert ce == sorted(ce, key=lambda x: x["key"])
+    assert {x["key"]: (x["stmt_identical"], x["decl_uid_matched"]) for x in ce} == {
+        rows[0]["name"]: (True, True), rows[3]["name"]: (False, False)}
+    assert all("carry_entries" not in fx["populations"][sl] for sl in V6_SLICES if sl != "mathlib")
+
+
 def test_restrict_keeps_the_references_sides_and_memberships_and_the_fixture_reads_them(tmp_path):
     rows = _rows()
     ref = S.assign_slices(rows, seed=SEED, sizes={"p2m": 20, "ns_euler": 10, "init": 15, "std": 7})

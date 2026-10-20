@@ -366,6 +366,9 @@ class V5eSource:
                  info: Mapping[str, Any] | None = None, splits_doc: Mapping[str, Any] | None = None,
                  split_names: Sequence[str] = (), len_bucket: bool = False) -> None:
         self.shard = shard
+        #: WP-H: the evaluation control this source assembles (`from_host(ablation=DepsRemoved(...))`),
+        #: None for every training and headline source.
+        self.ablation: str | None = None
         #: `RunSpec.len_bucket`: trim each batch's target / proof / premise axes to the batch's own
         #: power-of-two bucket under the model's caps (`_bucket`).
         self.len_bucket = bool(len_bucket)
@@ -451,7 +454,8 @@ class V5eSource:
         c = self.cfg
         out = collate_v5e(batch, lt=int(c.lt), ly=int(c.ly), lp=int(c.lp),
                           k=None if self.k_bucket else int(c.k_max),
-                          layout=self.layout if self.check else None)
+                          layout=self.layout if self.check else None,
+                          allow_ablation=self.ablation)
         cut = {k: int(v) for k, v in out["truncated"].items() if v}
         if cut:
             hard = {k: v for k, v in cut.items() if k in ("target", "proof")}
@@ -539,6 +543,9 @@ class V5eSource:
     def __call__(self, indices: Sequence[int]) -> dict[str, Any]:
         import torch
 
+        if self.ablation is not None:
+            raise V5eError(f"this source assembles the {self.ablation!r} EVALUATION control; it "
+                           "serves draws (v5e-draw --ablation), never a training or in-loop batch")
         out = self.collate([self.assemble(int(i)) for i in indices])
         dev = self.device_batch(out, self.device)
         self.shapes.append((int(out["premise"].shape[1]), len(indices)))
@@ -592,9 +599,27 @@ class V5eSource:
         from scmd.data.view.shard2 import Shard2
         from scmd.model.scmd import TIERS
 
+        # X-087 (i), RV-04 (WP-H): `deps_removed` IS defined on a v5e/v6 view, at the ASSEMBLER
+        # (`assemble2.ABLATIONS`: every gold slot deleted from BASE and replaced by a distractor
+        # matched to it, the slot count kept, no gold constant re-entering through the context). It
+        # is reached here only through `scmd.data.ablate.DepsRemoved(acknowledged=True)` — the
+        # object whose construction IS the explicit act `gates.toml` requires — and v5d's own
+        # `apply` (expand each pointer back into the premise's text, a LABEL rewrite) is NOT used:
+        # a v5e proof stream holds holes, not a tokenised label, and the control scores the model's
+        # own draws, so the gold proof is withheld (`collate_v5e`). The source is EVALUATION ONLY:
+        # assembled `strict=False` (Article 14 broken by construction), and `__call__` (the training
+        # and in-loop entry point) refuses it; `v5e-draw --ablation deps_removed` reads it through
+        # `collate`. Every other §9 ablation still rewrites pre-v5e examples and is refused.
+        abl_name = None
         if ablation is not None:
-            raise V5eError("the §9 ablations rewrite pre-v5e examples (names, deps); none is "
-                           "defined on a v5e view yet")
+            from scmd.data.ablate import DepsRemoved
+            if not isinstance(ablation, DepsRemoved):
+                raise V5eError(f"the §9 ablation {type(ablation).__name__} rewrites pre-v5e examples "
+                               "(names, deps); only deps_removed is defined on a v5e view "
+                               "(scmd.data.view.assemble2.ABLATIONS)")
+            if not ablation.acknowledged:          # unreachable: DepsRemoved refuses to construct
+                raise V5eError("deps_removed needs acknowledged=True")
+            abl_name = "deps_removed"
         if k_choices or getattr(spec, "k_choices", ""):
             raise V5eError("data.k_choices draws a pre-v5e arity; a v5e example's K is the bucket "
                            "of its own slot count (BASE and its context), so the knob means nothing")
@@ -619,18 +644,25 @@ class V5eSource:
         pool = list(universe) if universe is not None else None
         # the view's own spec (its manifest's) sets the cutoff, the buckets and the draw; the model
         # tier sets H and k_max (`contract` above checked they fit the view)
+        abl_kw = ({} if abl_name is None else
+                  {"ablation": abl_name, "acknowledged": True, "strict": False})
         asm = V5eAssembler.from_spec(shard, arm, vspec, vocab_size=int(mcfg.vocab_size),
                                      self_id=int(man["tokenizer"]["self_id"]), pool_rows=pool,
-                                     H=int(mcfg.index_pool), k_max=int(mcfg.k_max), strict=True,
+                                     H=int(mcfg.index_pool), k_max=int(mcfg.k_max),
+                                     **({"strict": True} | abl_kw),
                                      core_shown=bool(getattr(mcfg, "core_shown", False)))
         info.update(arm_info)
         info.update(view_code_check(man))
         info["pool_rows"] = "train" if pool is not None else "all"
-        return cls(shard, asm, model_cfg=mcfg, seed=int(spec.seed), universe=universe,
-                   device=device, k_bucket=bool(getattr(spec, "k_bucket", False)),
-                   refuse_truncation=bool(vspec.refuse_geometry), info=info, splits_doc=doc,
-                   split_names=spec.split_names,
-                   len_bucket=bool(getattr(spec, "len_bucket", False)))
+        if abl_name is not None:
+            info["ablation"] = abl_name
+        src = cls(shard, asm, model_cfg=mcfg, seed=int(spec.seed), universe=universe,
+                  device=device, k_bucket=bool(getattr(spec, "k_bucket", False)),
+                  refuse_truncation=bool(vspec.refuse_geometry), info=info, splits_doc=doc,
+                  split_names=spec.split_names,
+                  len_bucket=bool(getattr(spec, "len_bucket", False)))
+        src.ablation = abl_name
+        return src
 
 
 # ══ splits, keyed by assignment_by_id ════════════════════════════════════════════════════════════

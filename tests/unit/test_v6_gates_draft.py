@@ -52,6 +52,12 @@ def test_the_thresholds_are_the_decks_and_nothing_else_moved(draft):
     assert set(t["populations_sha"]) == {"mathlib", "p2m", "ns_euler", "init", "std"}
     assert t["control_tier"] in t["arms_by_tier"] and t["arms_by_tier"][t["control_tier"]] == "a0"
     assert set(t["arms_by_tier"].values()) == set(t["arms"])
+    # WP-H: the bridge (r4 ruling (9)) and the deck's control bounds
+    from scmd.eval.v5e_score import BRIDGE_TOLERANCE_DECK
+    assert t["bridge_tolerance"] == BRIDGE_TOLERANCE_DECK == 0.02
+    assert t["bridge_reference"] == "s43f none e100" and t["bridge_arm"] in t["arms"]
+    assert t["bridge_slice"] == t["primary_slice"] == "mathlib"
+    assert t["gold_accept_frac_min"] == 0.99 and t["corrupt_accepted_max"] == 0
 
 
 def test_every_stop_condition_of_the_draft_names_a_live_instrument(draft):
@@ -65,6 +71,7 @@ def test_every_stop_condition_of_the_draft_names_a_live_instrument(draft):
     assert live, f"no backticked identifier in the draft's clause resolves: {named}"
     # the four the single-run rule rests on are each named
     assert {"min_abs_gain", "populations_sha", "draws_min", "holm"} <= set(live)
+    assert {"bridge_tolerance", "bridge_reference", "gold_accept_frac_min", "corrupt_accepted_max"} <= set(live)
 
 
 def _producible(key: str, blob: str, templates) -> str:
@@ -102,61 +109,117 @@ def test_every_required_measurement_of_the_draft_has_a_producer(draft):
     assert not missing, f"draft keys nothing under scmd/ or tools/ can emit: {missing}"
 
 
-def test_the_draft_scores_a_synthetic_one_seed_campaign_through_v5e_score(draft, tmp_path):
-    """`v5e-score --gates <draft> --stage S50 --population-key mathlib`: the stage rename, the
-    single-run rows, the per-slice sha map and the tier-keyed jobs, end to end on a tmp campaign."""
+L1SEQ = {"class": "ConfidenceSampler", "steps": 512, "temperature": 0.7, "syntax": "l1",
+         "max_take_per_step": 1, "early_exit": True}
+
+
+def _write_job(d, rows, man):
+    import json
+    d.mkdir(parents=True)
+    (d / "draws.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
+    (d / "manifest.json").write_text(json.dumps(man))
+
+
+def _draft_campaign(tmp_path, *, ref_sampler="l1seq/steps=512/T=0.7", ref_a1_offset=0,
+                    with_controls=True, corrupt_accepts=0):
+    """A synthetic one-seed v6 campaign on the mathlib slice: a0/a1/a4/a8 (40 draws each), an
+    ablated a0 job, the slice's gold/corrupt controls, a population fixture whose mathlib entry
+    carries `carry_entries`, and a reference per_target.jsonl for the bridge."""
     import json
 
     from scmd.eval import v5e_population as P
-    from scmd.eval.cli import main
     from scmd.lean.v5e_verify import proof_sha
 
-    t = draft[STAGE]["thresholds"]
+    tmp_path.mkdir(parents=True, exist_ok=True)
+    text = DRAFT.read_text(encoding="utf-8")
     names = [f"t{i:03d}" for i in range(40)]
     sha = P.names_sha(names)
     gates = tmp_path / "gates.toml"
-    text = DRAFT.read_text(encoding="utf-8")
     text = text.replace('populations_sha = { mathlib = "", p2m = "", ns_euler = "", init = "", std = "" }',
                         f'populations_sha = {{ mathlib = "{sha}", p2m = "", ns_euler = "", init = "", std = "" }}')
     text = text.replace('draw_hosts = ["node1"]', 'draw_hosts = ["h"]')
     gates.write_text(text, encoding="utf-8")
+    # the carried mathlib entry: t000..t029 statement-identical, t030..t039 changed
+    carry = [{"key": t, "stmt_identical": i < 30, "decl_uid_matched": i < 25} for i, t in enumerate(names)]
     fx = tmp_path / "pops.json"
     fx.write_text(json.dumps({"format": P.FORMAT_V6, "final": True,
                               "populations": {"mathlib": {"names": names, "names_sha256": sha,
                                                           "const_ids": list(range(40)), "n": 40,
-                                                          "view_id": "v" * 64}}}))
+                                                          "view_id": "v" * 64,
+                                                          "carry_entries": carry}}}))
     camp = tmp_path / "c"
     verdicts = []
-    for arm, tier, solved in (("a0", "pilot40m-v6-a0", 1), ("a4", "pilot40m-v6-a4", 4), ("a8", "pilot40m-v6-a8", 1)):
-        d = camp / "draws" / arm / "seed1" / "epoch24"
-        d.mkdir(parents=True)
-        rows = []
-        for tname in names:
-            for j in range(40):
-                txt = f":= {arm} {tname} {j}"
-                rows.append({"target": tname, "draw": j, "text": txt, "proof_sha": proof_sha(txt),
-                             "decode_error": None})
-                verdicts.append({"target": tname, "proof_sha": proof_sha(txt),
-                                 "verdict": "accepted" if j < solved else "rejected"})
-        (d / "draws.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
-        # every job records the VIEW's arm as `none` (X-074's shape); the tier tells them apart
-        (d / "manifest.json").write_text(json.dumps({
-            "arm": "none", "seed": 1, "draw_identity": "h|cuda:0|c", "population_sha": sha,
-            "run_tier": tier, "checkpoint": {"epochs_completed": 24, "run_epochs": 24}}))
+    solved_of = {"a0": 1, "a1": 1, "a4": 4, "a8": 1}
+    for arm, solved in solved_of.items():
+        for abl in ((None, "deps_removed") if arm == "a0" else (None,)):
+            d = camp / "draws" / arm / "seed1" / ("epoch24" if abl is None else "epoch24-deps_removed")
+            rows = []
+            for tname in names:
+                for j in range(40):
+                    txt = f":= {arm} {abl} {tname} {j}"
+                    rows.append({"target": tname, "draw": j, "text": txt, "proof_sha": proof_sha(txt),
+                                 "decode_error": None})
+                    ok = j < (0 if abl else solved)
+                    verdicts.append({"target": tname, "proof_sha": proof_sha(txt),
+                                     "verdict": "accepted" if ok else "rejected"})
+            # every job records the VIEW's arm as `none` (X-074's shape); the tier tells them apart
+            _write_job(d, rows, {"arm": "none", "seed": 1, "draw_identity": "h|cuda:0|c",
+                                 "population_sha": sha, "run_tier": f"pilot40m-v6-{arm}",
+                                 "sampler": L1SEQ, "checkpoint": {"epochs_completed": 24, "run_epochs": 24},
+                                 **({"ablation": abl} if abl else {})})
     (camp / "verdicts").mkdir()
     (camp / "verdicts" / "all.jsonl").write_text("".join(json.dumps(v) + "\n" for v in verdicts))
     (camp / "floor" / "mathlib").mkdir(parents=True)
     (camp / "floor" / "mathlib" / "floor.json").write_text(json.dumps(
         {"reachable": names[:4], "battery": [], "n_unverified": 0, "population_sha": sha,
          "population_key": "mathlib"}))
+    if with_controls:
+        cdir = camp / "controls" / "mathlib"
+        for kind in ("gold", "corrupt"):
+            rows, vs = [], []
+            for tname in names:
+                txt = f"{kind} {tname}"
+                rows.append({"target": tname, "draw": 0, "text": txt, "proof_sha": proof_sha(txt),
+                             "decode_error": None})
+                acc = (kind == "gold") or (tname in names[:corrupt_accepts])
+                vs.append({"target": tname, "proof_sha": proof_sha(txt),
+                           "verdict": "accepted" if acc else "rejected"})
+            _write_job(cdir / kind, rows, {"gold": kind, "population_sha": sha})
+            (cdir / f"{kind}.verdicts.jsonl").write_text("".join(json.dumps(v) + "\n" for v in vs))
+    # the reference (v5e none, as [S43f]'s per_target.jsonl writes it): 40 draws, a1's own
+    # solve count + `ref_a1_offset`, its floor t000 only
+    ref = tmp_path / "ref_per_target.jsonl"
+    ref.write_text("".join(json.dumps({"target": t, "floor": t == "t000",
+                                       "none.seed1.e100": [40, solved_of["a1"] + ref_a1_offset],
+                                       "lean_core.seed1.e100": [40, 9]}) + "\n" for t in names))
     r9 = tmp_path / "r9.json"
-    r9.write_text(json.dumps({"a0": True, "a4": True, "a8": True}))
-    rc = main(["v5e-score", "--campaign", str(camp), "--gates", str(gates), "--stage", STAGE,
-               "--population", str(fx), "--population-key", "mathlib", "--r9", str(r9),
-               "--out", str(tmp_path / "o")])
-    rows = {r["key"]: r for r in json.loads((tmp_path / "o" / "measurements.json").read_text())}
+    r9.write_text(json.dumps({"a0": True, "a1": True, "a4": True, "a8": True}))
+    argv = ["v5e-score", "--campaign", str(camp), "--gates", str(gates), "--stage", STAGE,
+            "--population", str(fx), "--population-key", "mathlib", "--r9", str(r9),
+            "--bridge-reference", str(ref), "--bridge-reference-sampler", ref_sampler]
+    return argv, names
+
+
+def _score(argv, out):
+    import json
+
+    from scmd.eval.cli import main
+    rc = main([*argv, "--out", str(out)])
+    rows = {r["key"]: r for r in json.loads((out / "measurements.json").read_text())}
+    return rc, rows
+
+
+def test_the_draft_scores_a_synthetic_one_seed_campaign_through_v5e_score(draft, tmp_path):
+    """`v5e-score --gates <draft> --stage S50 --population-key mathlib`: the stage rename, the
+    single-run rows, the per-slice sha map, the tier-keyed jobs, the slice's controls, the A1
+    bridge and the deps_removed control, end to end on a tmp campaign."""
+    import json
+
+    t = draft[STAGE]["thresholds"]
+    argv, names = _draft_campaign(tmp_path)
+    rc, rows = _score(argv, tmp_path / "o")
     assert rows["eval.s50_population_sha"]["verdict"] == "pass"
-    assert rows["eval.s50_runs_complete"]["measured"] == 3
+    assert rows["eval.s50_runs_complete"]["measured"] == 4
     assert rows["eval.ambient_floor_v5e_mathlib"]["measured"] == pytest.approx(0.1)
     assert rows["eval.s50_single_verdict.a4"]["measured"] == "better"
     assert rows["eval.s50_single_verdict.a8"]["measured"] == "undecided"
@@ -166,10 +229,54 @@ def test_the_draft_scores_a_synthetic_one_seed_campaign_through_v5e_score(draft,
     assert rows["eval.s50_single_p_holm.a8"]["measured"] == 1.0            # a8 == a0 exactly
     assert "Holm" in rows["eval.s50_single_verdict.a4"]["source"]
     assert "eval.s50_d7" not in rows
+    # WP-H: the controls of the mathlib slice
+    assert rows["eval.s50_gold_accept_frac.mathlib"]["measured"] == 1.0
+    assert rows["eval.s50_corrupt_accepted.mathlib"]["measured"] == 0
+    # WP-H: the bridge — identical t000..t029, minus the floors (t000..t003 here, t000 there)
+    assert rows["eval.s50_bridge_n"]["measured"] == 26
+    assert rows["eval.s50_bridge_gain"]["measured"] == 0.0
+    assert rows["eval.s50_bridge_pass"]["measured"] is True and rows["eval.s50_bridge_pass"]["verdict"] == "pass"
+    assert rows["eval.s50_bridge_ci_inside"]["measured"] is True
+    assert "l1seq/steps=512/T=0.7" in rows["eval.s50_bridge_n"]["source"]
+    # WP-H: the deps_removed control on a0 is its own label, never an arm
+    assert rows["eval.s50_deps_removed_ratio.a0"]["measured"] == 0.0
     required = set(draft[STAGE]["required_measurements"])
+    other_slices = {k for k in required if k.split(".")[-1] in ("p2m", "ns_euler", "init", "std")}
     not_here = {k for k in required if k.startswith("eval.s50_pointer_emission_ratio_epoch16.")
-                or k == "eval.s50_pass128"}           # no ptr files; 40 draws < 129
+                or k == "eval.s50_pass128"} | other_slices   # no ptr files; 40 draws < 129; one slice run
     assert required - not_here <= set(rows), sorted(required - not_here - set(rows))
     per = [json.loads(l) for l in (tmp_path / "o" / "per_target.jsonl").read_text().splitlines()]
-    assert set(per[0]) == {"target", "floor", "a0.seed1.e24", "a4.seed1.e24", "a8.seed1.e24"}
+    assert set(per[0]) == {"target", "floor", "a0.seed1.e24", "a1.seed1.e24", "a4.seed1.e24",
+                           "a8.seed1.e24", "a0+deps_removed.seed1.e24"}
     assert rc == 0                                        # every validity row passes on this campaign
+
+
+def test_the_bridge_refuses_unlike_samplers_and_a_miss_leaves_every_arm_unread(tmp_path):
+    """The bridge compares like with like or not at all: a reference declared under another
+    sampler is REFUSED, and a refused or failed bridge leaves every arm UNREAD (r4 ruling (9))."""
+    argv, _ = _draft_campaign(tmp_path / "a", ref_sampler="confidence/steps=32/T=0.7")
+    rc, rows = _score(argv, tmp_path / "a" / "o")
+    assert rows["eval.s50_bridge_pass"]["verdict"] == "fail" and "sampler differs" in rows["eval.s50_bridge_pass"]["source"]
+    assert "eval.s50_bridge_gain" not in rows
+    assert rows["eval.s50_single_verdict.a4"]["measured"] == "undecided"
+    assert "UNREAD" in rows["eval.s50_single_verdict.a4"]["source"] and "bridge" in rows["eval.s50_single_verdict.a4"]["source"]
+    assert rc == 1
+    # the reference solves 10 more of 40 draws per target: pass@32 differs by far more than 0.02
+    argv, _ = _draft_campaign(tmp_path / "b", ref_a1_offset=10)
+    rc, rows = _score(argv, tmp_path / "b" / "o")
+    assert rows["eval.s50_bridge_gain"]["measured"] < -0.02
+    assert rows["eval.s50_bridge_pass"]["measured"] is False and rows["eval.s50_bridge_ci_inside"]["measured"] is False
+    assert rows["eval.s50_single_verdict.a4"]["measured"] == "undecided" and rc == 1
+
+
+def test_a_slice_without_its_controls_or_with_an_accepted_near_miss_is_unread(tmp_path):
+    argv, _ = _draft_campaign(tmp_path / "a", with_controls=False)
+    rc, rows = _score(argv, tmp_path / "a" / "o")
+    assert rows["eval.s50_gold_accept_frac.mathlib"]["measured"] is None
+    assert rows["eval.s50_gold_accept_frac.mathlib"]["verdict"] == "fail" and "MISSING" in rows["eval.s50_gold_accept_frac.mathlib"]["source"]
+    assert rows["eval.s50_single_verdict.a4"]["measured"] == "undecided" and rc == 1
+    argv, _ = _draft_campaign(tmp_path / "b", corrupt_accepts=1)
+    rc, rows = _score(argv, tmp_path / "b" / "o")
+    assert rows["eval.s50_corrupt_accepted.mathlib"]["measured"] == 1
+    assert rows["eval.s50_corrupt_accepted.mathlib"]["verdict"] == "fail"
+    assert rows["eval.s50_single_verdict.a4"]["measured"] == "undecided" and rc == 1

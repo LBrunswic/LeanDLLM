@@ -90,7 +90,14 @@ def _source(args: argparse.Namespace) -> tuple[Any, Any, Any]:
 
     cfg = load_host_config(args.host or None)
     spec = RunSpec.load(Path(args.config), list(args.set or ()))
-    src = V5eSource.from_host(cfg, spec, device="cpu")
+    ablation = None
+    if str(getattr(args, "ablation", "") or ""):
+        from scmd.data import ablate
+        # X-087 (i): `DepsRemoved` refuses to be constructed without `acknowledged=True` (R1's
+        # control; a training run that enables it by accident learns to ignore BASE). Here the
+        # flag IS the request in words, as `scmd.eval.cli`'s `--ablation` makes it.
+        ablation = ablate.make(str(args.ablation), seed=int(spec.seed), acknowledged=True)
+    src = V5eSource.from_host(cfg, spec, device="cpu", ablation=ablation)
     return cfg, spec, src
 
 
@@ -436,6 +443,12 @@ def cmd_v5e_draw(args: argparse.Namespace) -> int:
         torch.set_num_threads(int(args.threads))
     is_tree = check_sampler_args(args)
     is_ar = str(args.sampler) == "ar"
+    abl = str(getattr(args, "ablation", "") or "")
+    if abl and (args.gold or args.gold_corrupt or is_tree):
+        raise SystemExit("--ablation deps_removed draws the MODEL with the gold slots deleted from "
+                         "BASE; it is refused with --gold/--gold-corrupt (whose gold would cite "
+                         "deleted slots) and on a tree job (the tree path's control is its own, "
+                         "scmd/data/tree/assemble.py)")
     device = _device(args)
     cfg, spec, src = _source(args)
     keys, pinfo = _keys(args, src)
@@ -460,6 +473,10 @@ def cmd_v5e_draw(args: argparse.Namespace) -> int:
               "core_sha256": src.info.get("core_sha256"), **pinfo, "argv": sys.argv[1:],
               "run_tier": spec.tier, "init_seed": init_seed_of(spec.resolved),
               "init_seed_source": "config"}
+    if abl:
+        # the scorer reads an ablated job as its own label, `<arm>+deps_removed` (`label_jobs`);
+        # recorded only when set, so every other manifest keeps its shape
+        common["ablation"] = abl
     out = Path(args.out)
     if args.gold or args.gold_corrupt:
         # THE CONTROLS: each target's gold proof (positive), or `--gold-corrupt K` near misses of it
@@ -818,6 +835,96 @@ def load_job(job_dir: Path, verdicts: dict, *, manifest: dict | None = None) -> 
                run_arm=(str(man["run_arm"]) if man.get("run_arm") is not None else None))
 
 
+#: The [S43f] per-target column the bridge reads by default: v5e `none`, seed 1, its last epoch.
+BRIDGE_COLUMN = "none.seed1.e100"
+
+
+def load_bridge_reference(path: str | Path, *, column: str = BRIDGE_COLUMN,
+                          sampler: str = "") -> dict[str, Any]:
+    """The bridge's REFERENCE side (X-080): one column of a scored campaign's `per_target.jsonl`
+    (`{target: (n, c)}`), the targets its floor reached, and its sampler.
+
+    A `per_target.jsonl` carries `[n, c]` per column and NO sampler, so the sampler is DECLARED by
+    the caller (`--bridge-reference-sampler`, a `v5e_score.sampler_signature` string). When a
+    `<file>.meta.json` sits beside it (written by `tools/measure/bridge_reference.py` from the
+    reference job's own manifest) its `sampler` is the truth, and a declaration that disagrees is
+    REFUSED. A file with no such column on any line is refused, never read as an empty reference."""
+    p = Path(path)
+    meta_p = Path(str(p) + ".meta.json")
+    meta = json.loads(meta_p.read_text("utf-8")) if meta_p.is_file() else {}
+    if meta.get("sampler") and sampler and str(meta["sampler"]) != str(sampler):
+        raise SystemExit(f"--bridge-reference-sampler {sampler!r} but {meta_p} records the reference "
+                         f"was drawn under {meta['sampler']!r}")
+    sampler = str(sampler or meta.get("sampler") or "")
+    if not sampler:
+        raise SystemExit(f"--bridge-reference {p}: name its sampler (--bridge-reference-sampler, a "
+                         "sampler_signature such as 'confidence/steps=32/T=0.7' or "
+                         "'l1seq/steps=512/T=0.7'); a per_target.jsonl does not record it")
+    ref: dict[str, tuple[int, int]] = {}
+    floor: list[str] = []
+    for line in p.read_text("utf-8").splitlines():
+        if not line.strip():
+            continue
+        o = json.loads(line)
+        if column in o:
+            n, c = o[column]
+            ref[str(o["target"])] = (int(n), int(c))
+            if o.get("floor"):
+                floor.append(str(o["target"]))
+    if not ref:
+        raise SystemExit(f"--bridge-reference {p}: no line carries column {column!r}")
+    return {"reference": ref, "reference_floor": floor, "reference_sampler": sampler,
+            "source": f"{p} [{column}]", "meta": meta}
+
+
+def identical_keys(entry: Mapping[str, Any]) -> list[str] | None:
+    """The population entry's statement-identical carried keys (`carry_entries[*].stmt_identical`,
+    written by `splits2.population_fixture` for the v6 `mathlib` slice), or None when the entry
+    carries no per-entry record — the bridge then refuses rather than reading every row."""
+    ce = entry.get("carry_entries")
+    if ce is None:
+        return None
+    return sorted(str(e["key"]) for e in ce if e.get("stmt_identical") is True)
+
+
+def load_controls(campaign: Path, slice_key: str) -> dict[str, Any]:
+    """`controls/<slice>/{gold,corrupt}/` (the `v5e-draw --gold` / `--gold-corrupt K` jobs over the
+    slice's population) joined to `controls/<slice>/{gold,corrupt}.verdicts.jsonl` — [S43f]'s
+    layout with the SLICE where [S43f] had the arm (`controls/<arm>/…`): the v6 arms that share a
+    view decode a gold proof identically, so one control per (view, slice) is the control. A kind
+    whose draws or verdicts are absent is absent from the result (the scorer fails it)."""
+    from scmd.eval.v5e_draw import read_draws
+    from scmd.eval.v5e_score import ACCEPTED, DECODE_ERROR, UNVERIFIED
+    from scmd.lean.v5e_verify import read_verdicts
+
+    base = Path(campaign) / "controls" / slice_key
+    out: dict[str, Any] = {}
+    for kind in ("gold", "corrupt"):
+        d, vf = base / kind, base / f"{kind}.verdicts.jsonl"
+        if not (d / "draws.jsonl").is_file() or not (d / "manifest.json").is_file() or not vf.is_file():
+            continue
+        man = json.loads((d / "manifest.json").read_text("utf-8"))
+        verdicts, _n, _c = read_verdicts([vf])
+        cnt: Counter = Counter()
+        for r in read_draws(d / "draws.jsonl"):
+            if r.get("excluded"):
+                cnt["excluded"] += 1
+                continue
+            if r.get("decode_error") is not None or r.get("text") is None:
+                v = DECODE_ERROR
+            else:
+                v = verdicts.get((r["target"], r["proof_sha"]), UNVERIFIED)
+            cnt["n"] += 1
+            cnt["accepted"] += v == ACCEPTED
+            cnt["decode_errors"] += v == DECODE_ERROR
+            cnt["unverified"] += v == UNVERIFIED
+        out[kind] = {**{k: int(cnt[k]) for k in ("n", "accepted", "decode_errors", "unverified",
+                                                  "excluded")},
+                     "population_sha": man.get("population_sha"), "gold": man.get("gold"),
+                     "source": str(d)}
+    return out
+
+
 def _seed_of(p: Path) -> int:
     for part in p.parts:
         if part.startswith("seed") and part[4:].isdigit():
@@ -864,6 +971,17 @@ def cmd_v5e_score(args: argparse.Namespace) -> int:
     r9 = json.loads(Path(args.r9).read_text("utf-8")) if args.r9 else {}
     detail = {"population": pop, "floor": floor, "jobs": jobs, "conflicts": n_conf, "ptr16": ptr16,
               "r9": r9, "continuity": (doc or {}).get("heldout600_continuity")}
+    # WP-H: the per-slice verifier controls (read when the stage declares their bounds) and the
+    # A1 bridge's reference campaign (read when given; the stage decides whether it is required).
+    if gate.get("gold_accept_frac_min") is not None:
+        detail["controls"] = load_controls(camp, pkey)
+    bref = str(getattr(args, "bridge_reference", "") or "")
+    if bref:
+        b = load_bridge_reference(bref, column=str(getattr(args, "bridge_reference_column", "")
+                                                   or BRIDGE_COLUMN),
+                                  sampler=str(getattr(args, "bridge_reference_sampler", "") or ""))
+        b["identical"] = identical_keys(e) if doc is not None else None
+        detail["bridge"] = b
     try:
         rows = stage_keys(s43f_measurements(detail, gate), args.stage)
     except ScoreError as exc:
@@ -1051,6 +1169,11 @@ def register(sub: Any) -> None:
                    help="X-064: SamplerConfig.early_exit — stop a batch once every row's text up to "
                         "its first committed <eos> is final. EXACT (identical decoded draws and "
                         "generator state); at temperature > 0 needs --max-take-per-step 1")
+    p.add_argument("--ablation", default="", choices=("", "deps_removed"),
+                   help="X-087 (i), R1's control: draw with every gold slot deleted from BASE and "
+                        "replaced by a matched distractor (assemble2.ABLATIONS); scored as the arm "
+                        "label <arm>+deps_removed. Constructed with acknowledged=True: this flag is "
+                        "the request")
     p.add_argument("--gold", action="store_true", help="the positive control: each target's gold proof")
     p.add_argument("--gold-corrupt", type=int, default=0,
                    help="the negative control: K near misses per target (gold pointers moved)")
@@ -1125,6 +1248,16 @@ def register(sub: Any) -> None:
     p.add_argument("--gates", default="", help="default config/gates.toml")
     p.add_argument("--stage", default=DEFAULT_STAGE,
                    help="the stanza to score against (default S43f)")
+    p.add_argument("--bridge-reference", default="",
+                   help="X-080's bridge: a REFERENCE campaign's per_target.jsonl (v5e `none`), paired "
+                        "by target name with the stage's `bridge_arm` on the statement-identical "
+                        "carried rows; read on the stage's bridge slice")
+    p.add_argument("--bridge-reference-sampler", default="",
+                   help="the reference's sampler as a v5e_score.sampler_signature string "
+                        "('confidence/steps=32/T=0.7' = [S43f]'s headline; 'l1seq/steps=512/T=0.7'); "
+                        "a <file>.meta.json beside the reference overrides nothing and must agree")
+    p.add_argument("--bridge-reference-column", default=BRIDGE_COLUMN,
+                   help=f"the reference column (default {BRIDGE_COLUMN})")
     p.add_argument("--out", default="", help="default <campaign>/score")
     p.set_defaults(func=cmd_v5e_score)
 
@@ -1147,5 +1280,6 @@ def register(sub: Any) -> None:
     p.set_defaults(func=cmd_tt_score)
 
 
-__all__ = ["BATTERY", "DEFAULT_STAGE", "DRAW_HOST", "S43F_DIR", "battery", "floor_path", "init_seed_of",
-           "load_job", "load_jobs", "register", "stage_keys"]
+__all__ = ["BATTERY", "BRIDGE_COLUMN", "DEFAULT_STAGE", "DRAW_HOST", "S43F_DIR", "battery", "floor_path",
+           "identical_keys", "init_seed_of", "load_bridge_reference", "load_controls", "load_job",
+           "load_jobs", "register", "stage_keys"]

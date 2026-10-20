@@ -28,6 +28,7 @@
 | WP-D | verifier on v6a: v4.34.0 oracle checkout + bench spec, dense-name rows (DECISION), Init/Std axiom audit (gold control), P2M memory caps; tree dump smoke (50 P2M modules) | `v6/wp-d-verify` | scoring; A4 | DONE 2026-10-19, merged (a61f9b3…5f18259; scmd-bench v6/wp-d ac702ba); measurements in `doc/v6-verifier-2026-10-19.md`; exp/tree-print port BLOCKED |
 | WP-E | dynamic vocabulary D1–D8 | — | A6 | NOT STARTED: ten design questions for the maintainer (M7 brief, Part 3) |
 | WP-G | A1 as ONE knob on A0's view (`data.train_families`, X-080); A5's AR twin (`configs/ar40m-v6.toml`, X-085) | `v6/wp-g-a1` | A1, A5 | DONE 2026-10-20 (§WP-G below) |
+| WP-H | the eval pieces the arms' reads lacked: A1 bridge check as scorer rows (X-080), per-slice gold/corrupt controls as scorer rows, X-087 (ii)/(iii) post-hoc strata tool, X-087 (i) `deps_removed` draw source | `v6/wp-h-eval` | A1's read (and so every arm's), every slice's validity, X-087 | DONE 2026-10-20 (§WP-H below) |
 | WP-F | r4 follow-ups: `ckpt.keep_all`, decision floor 0.02 + Holm, `[curriculum]` caps in steps, `[eval].draws = 4` guard, content-key loss-threshold measurement | `v6/wp-f-r4` | every arm (r4 schedule), A8, A2 | four commits merged 2026-10-19 (5cace09, 99977ff, 64001bd, 3489dfb); the threshold measurement in progress |
 
 Merge order into `v6/gen1`: WP-0 → WP-A → WP-C → WP-B2 → WP-B1 → WP-D. Each WP commits with the
@@ -240,3 +241,105 @@ diffusion knobs restored. `matched_pair_diff(A0, A5)` reads exactly X-074's rule
 'pilot40m-v6-none' -> 'pilot40m-v6-cd1x'`. As committed, every arm's 1× cooldown branch is refused unless
 launched with `--set run.tier=<the trunk's tier>` (or `tier` is admitted to `BRANCH_ALLOWED`, a WP-B2 decision). **Fix taken:** neither — the shared config is deleted and every arm's 1× branch is the arm's OWN config with `--set optim.schedule_total_steps=252300`; the cooldown fraction needs no override (16,820 / 252,300 = 50,460 / 756,900), the tier and every arm knob (A1's `data.train_families`) carry over, and `tests/unit/test_train_v6_configs.py` proves, for A0, A1 and A5, that the resolved diff is that one key, `require_branchable` admits it, the LR equals the trunk's up to step 235,480 and the decay starts exactly there; a branch that renames the tier stays refused (kept as a guard).
 
+## WP-H — the evaluation pieces the arms' reads lacked (done 2026-10-20, branch `v6/wp-h-eval`; S50 PROVISIONAL)
+
+Four things the r4 deck reads and no code produced. Each is a `v5e-score` row (or, for X-087 (ii)/(iii),
+a post-hoc table), tested on synthetic campaigns; the draft block `doc/v6-gates-draft-2026-10-19.toml`
+carries the new keys and `tests/unit/test_v6_gates_draft.py` holds it to the gates file's two guards and
+scores a synthetic four-arm campaign through it end to end.
+
+**1. The A1 bridge check (X-080, r4 ruling (9)) — `eval.<stage>_bridge_{n,gain,ci95,pass,ci_inside}`.**
+`v5e-score --bridge-reference <per_target.jsonl> --bridge-reference-sampler <signature>
+[--bridge-reference-column none.seed1.e100]`, read on the stage's `bridge_slice` (mathlib) only.
+`scmd.eval.v5e_score.bridge_check` pairs the stage's `bridge_arm` (a1, seed 1, headline epoch) with the
+reference column BY TARGET NAME over: the population fixture's `carry_entries` with `stmt_identical =
+true` ∩ the scored population ∩ the reference's targets, minus the targets EITHER side's floor reaches
+(the complement, as `decide` scores; a choice stated in the code). Statistic: mean of pass@32(a1) −
+pass@32(reference) (Codex's estimator), its target-bootstrap percentile CI (the decision rule's
+resampler, `decision_resamples`/`decision_seed`); `bridge_pass` iff |mean| ≤ `bridge_tolerance`.
+`bridge_ci_inside` (CI ⊂ ±tolerance) is REPORTED and decides nothing: whether the bridge must also
+require it is a pre-registration choice this package does not make. A failed or refused bridge is a
+validity failure — every arm's single-run verdict is `undecided`, "UNREAD … ['bridge']" (r4: "or no arm
+is read").
+- *Like with like.* A draw job's sampler is compared as `sampler_signature(manifest["sampler"])`:
+  `confidence/steps=32/T=0.7` ([S43f]'s headline), `l1seq/steps=512/T=0.7` (X-064's sequential sampler);
+  `early_exit`, `compact`, `shared_memory`, `oom_halve`, `batch` are left out (each documented as the same
+  per-row distribution), every other key — an unknown one included — is in. A pair under different
+  signatures, different per-target draw counts, ≤ 32 draws, no identical target, or a population with no
+  `carry_entries` is REFUSED. A `per_target.jsonl` records no sampler, so it is DECLARED; a
+  `<file>.meta.json` beside it (written from the job's own manifest) wins and a disagreeing declaration
+  is refused.
+- *The reference that exists.* [S43f]'s committed per-target files (`/data/scmd/data/s43f_v1/
+  score-headline/per_target.jsonl`, column `none.seed1.e100`, 160 draws) are the PARALLEL confidence
+  sampler — like-for-like only for a parallel-sampler a1 read. For the deck's primary l1seq read the
+  like-for-like reference is the post-mortem's l1seq re-draw of `none` s1 e100 on the 1,000
+  (`/data/scmd/data/x064_draws/l1seq160/full1000/seed1/none` + `full1000/verdicts/seed1.jsonl`;
+  `doc/v5e-postmortem-2026-10-12.md` §4c), which was only ever scored into aggregates.
+  `tools/measure/bridge_reference.py` turned it into the reference file **`/data/scmd/scratch/v6/
+  bridge-ref/none-l1seq-s1-e100.per_target.jsonl`** (+ `.meta.json`: sampler `l1seq/steps=512/T=0.7`,
+  160 draws per target, 1,000 targets, the [S43f] floor's 119) — its complement pass@32 re-derives
+  §4c's **0.2254** (881 targets) exactly, and the parallel file's 0.1025. Statement-identical carried
+  keys: 805, all in the reference; 703 after the v5e floor (fewer after v6's own floor). Caveats: the
+  re-draw ran on mixed cards (RTX 5080 / 4090, chunked) — harmless for a level comparison between two
+  different models, which GAP-M7-008's one-card rule (a PAIRED difference of one checkpoint) does not
+  cover; and the reference assumes a1 draws at `steps = 512` — if the v6 `Ly` decision moves the draw
+  budget, the signatures differ and the bridge refuses until a reference is re-drawn or the stanza
+  amends the comparison.
+- *The fixture.* WP-A's `eval_populations_v6.json` carried only the carry COUNTS. `splits2.
+  population_fixture` now writes the mathlib entry's per-entry record `carry_entries: [{key,
+  stmt_identical, decl_uid_matched}]`, and the committed (provisional, stand-in) fixture gained it from
+  the stand-in view's own `splits.json` (sha = the fixture's `splits_sha256`; 975 entries / 805
+  identical / 759 uid-matched, equal to its `carry` counts — a test pins it). The encode view's rewrite
+  (`cli2 splits --reuse … --population-fixture`) carries it through `restrict`.
+- *Gate keys (draft):* `bridge_arm = "a1"`, `bridge_slice = "mathlib"`, `bridge_tolerance = 0.02`
+  (`BRIDGE_TOLERANCE_DECK`), `bridge_reference = "s43f none e100"`; `a1` joins `arms`/`arms_by_tier`
+  (tier `pilot40m-v6-a1`, the config's real one) and its single-run rows join `required_measurements`.
+
+**2. Gold and corrupt controls per slice — `eval.<stage>_gold_accept_frac.<slice>`,
+`eval.<stage>_corrupt_accepted.<slice>`.** [S43f] ran them per ARM (`controls/<arm>/{gold,corrupt}/` +
+`{gold,corrupt}.verdicts.jsonl`, gold 997/1,000, every near miss rejected) and recorded them in prose
+only; [S43h] ran none. `v5e-score` now reads `controls/<population key>/` with the same layout whenever
+the stage declares `gold_accept_frac_min` (`v5e_cli.load_controls`: a decode error or an unverified gold
+is a failure; a near miss with no pointer to move is EXCLUDED and counted). Bounds — the DECK's validity
+line (A0's slide: "gold ≥ 0.99, corrupt 0 accepted"), NOT [S43h]'s, which declares none: `gold_accept_
+frac_min = 0.99`, `corrupt_accepted_max = 0`. A control that is absent, drawn over another population,
+or empty is a validity failure (the slice is UNREAD), never a pass. One control per (view, slice), not
+per arm: the deck says "per arm"; arms that share a view decode a gold proof identically (`gold_text`
+reads the view, and A0/A1/A5/A2/A8 share the v6 view and core), so per-arm runs would be byte-identical
+— A4 (tree) has its own control path (`tools/measure/tree_gold_control.py`) and A6 needs its own view.
+If the maintainer wants per-arm controls regardless, the layout extends to `controls/<slice>/<arm>/`.
+[S43f]/[S43h] declare no control key and score byte-for-byte as before.
+
+**3. X-087 (ii)/(iii) — `tools/measure/v6_strata.py`, post-hoc tables, NOT decision rows.** From a scored
+campaign's `per_target.jsonl` and the view: gold length = the stored proof stream's length (one id per
+hole at assembly, i.e. the assembled gold length before `<eos>` — the post-mortem's binning), bins
+1–8 / 9–16 / 17+; foundation stratum = the gold (write set `w` ∪ `proof_holes`, target excluded,
+through `consts.jsonl`) cites a constant whose module root is `Init`/`Std`, or one in `--ambient` (a
+`scmd-view-core/1` list matched by `decl_uid`, e.g. `config/views/cores/ambient500.json` once
+`cli2 cores --recipe ambient500` writes it; it does not exist yet). Per column: pass@32 on the floor's
+complement, `n_short` (≤ 32 draws, counted, never scored); per non-control column: the paired mean vs
+`--control` and its target-bootstrap CI. Tested on `build_view(v6_slices=True)`.
+
+**4. X-087 (i) — the `deps_removed` ablation source for the draw path.** `V5eSource.from_host` refused
+every ablation because the §9 ablations (`scmd/data/ablate.py`) rewrite PRE-v5e examples: v5d's
+`DepsRemoved.apply` expands each pointer label back into the premise's text, which has no meaning on a
+v5e proof stream of holes. No design decision was needed, because the v5e definition already exists at
+the assembler — `scmd/data/view/assemble2.py:57-66` (`ABLATIONS = ("deps_removed",)`: each gold slot
+replaced by a distractor matched to its stratum from the same pool, slot count kept, no gold constant
+re-entering through the context; `acknowledged=True` and `strict=False` required) and `collate_v5e`
+(the gold proof withheld) — written for [S43f]'s report-only `eval.s43f_deps_removed_ratio` and never
+wired to a source. WP-H wires it: `from_host(ablation=DepsRemoved(acknowledged=True))` (the
+acknowledgement IS constructing that object; any other ablation still refused) builds the assembler
+with the control and `strict=False`; the source collates with `allow_ablation`, and its `__call__` —
+the training and in-loop entry point — REFUSES it. `v5e-draw --ablation deps_removed` (refused with
+`--gold`/`--gold-corrupt` and on a tree job) records `ablation` in the manifest; `label_jobs` names the
+job `<arm>+deps_removed` (its own `per_target.jsonl` column, never a headline or decision job), and the
+scorer emits `eval.<stage>_pass32_deps_removed.<arm>.seed<s>` and `eval.<stage>_deps_removed_ratio.<arm>`
+(report-only) — which also gives [S43h]'s required `eval.s43h_deps_removed_ratio.*` a real producer
+(they cleared the producer scan only on an over-broad template before). The draft adds
+`eval.s50_deps_removed_ratio.a0`.
+
+**Not done / open.** X-087 (iv) (pointer-first order, pointer-block temperature) — no sampler support.
+Two pre-registration choices are surfaced, not taken: whether the bridge needs `bridge_ci_inside`
+as well as |mean| ≤ 0.02, and whether its population should be the complement of BOTH floors (as
+implemented) or every identical row. The draft's tier names stay placeholders except a1's.

@@ -577,3 +577,147 @@ def test_load_jobs_reads_run_arm_and_filters_by_population_sha(tmp_path):
     assert [j.run_tier for j in load_jobs(tmp_path, {}, population_sha="a" * 64)] == ["t-ar", "t-ctl"]
     assert len(load_jobs(tmp_path, {}, population_sha="b" * 64)) == 1
     assert load_job(tmp_path / "draws" / "ar" / "seed1", {}).run_arm == "ar"
+
+
+# ══ WP-H: the bridge check, the per-slice controls, deps_removed as its own label ════════════════
+def test_the_sampler_signature_names_the_two_v5e_samplers_and_ignores_performance_knobs():
+    """[S43f]'s headline manifest entry and the l1seq re-draw's (x064_draws/l1seq160/full1000), as
+    recorded on node1, read as two different samplers; early exit / compaction / shared memory /
+    oom halving do not change the distribution, so they do not change the signature."""
+    headline = {"class": "ConfidenceSampler", "steps": 32, "temperature": 0.7}
+    l1seq = {"class": "ConfidenceSampler", "early_exit": True, "max_take_per_step": 1, "steps": 512,
+             "syntax": "l1", "temperature": 0.7}
+    assert S.sampler_signature(headline) == "confidence/steps=32/T=0.7"
+    assert S.sampler_signature(l1seq) == "l1seq/steps=512/T=0.7"
+    assert S.sampler_signature({**l1seq, "compact": True, "shared_memory": True, "oom_halve": True,
+                                "early_exit": False}) == S.sampler_signature(l1seq)
+    # a distribution knob this table does not name is part of the signature
+    assert S.sampler_signature({**l1seq, "seq_prefix_frac": 0.25}) != S.sampler_signature(l1seq)
+    assert S.sampler_signature({**headline, "temperature": 1.0}) != S.sampler_signature(headline)
+    assert S.sampler_signature({**l1seq, "steps": 1024}) != S.sampler_signature(l1seq)
+    assert S.sampler_signature(None) == "unknown"
+    assert S.sampler_signature({"class": "ArSampler", "temperature": 0.7, "early_exit": True}) == \
+        "ArSampler/temperature=0.7"
+
+
+def _bridge(job_solved, ref_solved, *, n=64, ref_n=None, identical=None, ref_floor=()):
+    j = _job("a1", 1, {t: job_solved for t in NAMES}, n=n)
+    j.manifest = {"sampler": {"class": "ConfidenceSampler", "steps": 32, "temperature": 0.7}}
+    br = {"reference": {t: (ref_n or n, ref_solved) for t in NAMES}, "reference_floor": list(ref_floor),
+          "reference_sampler": "confidence/steps=32/T=0.7",
+          "identical": NAMES[:30] if identical is None else identical, "source": "ref"}
+    return j, br
+
+
+def test_the_bridge_reads_the_statement_identical_complement_and_decides_on_the_mean():
+    j, br = _bridge(4, 4, ref_floor=["t010"])
+    b = S.bridge_check(j, br, NAMES, set(FLOOR), tolerance=0.02, resamples=2000, seed=1, ci=0.95)
+    assert not b["problems"]
+    # identical t000..t029, minus this side's floor (t000..t003) and the reference's (t010)
+    assert b["n"] == 25 and b["n_floor_excluded"] == 5 and "t010" not in b["targets"]
+    assert b["gain"] == 0.0 and b["bridge_pass"] and b["ci_inside"]
+    # a small gap: the verdict is the point estimate's, the interval is read separately
+    j2, br2 = _bridge(4, 3)
+    b2 = S.bridge_check(j2, br2, NAMES, set(FLOOR), tolerance=0.02, resamples=2000, seed=1, ci=0.95)
+    from scmd.eval.passk import pass_at_k
+    assert b2["gain"] == pytest.approx(pass_at_k(64, 4, 32) - pass_at_k(64, 3, 32)) and b2["gain"] > 0
+    assert b2["bridge_pass"] is (abs(b2["gain"]) <= 0.02)
+    # a far miss fails, and the interval is outside too
+    j3, br3 = _bridge(1, 20)
+    b3 = S.bridge_check(j3, br3, NAMES, set(FLOOR), tolerance=0.02, resamples=2000, seed=1, ci=0.95)
+    assert b3["gain"] < -0.02 and not b3["bridge_pass"] and not b3["ci_inside"]
+
+
+def test_the_bridge_refuses_unlike_draw_counts_samplers_an_unknown_identity_or_no_reference():
+    kw = dict(tolerance=0.02, resamples=200, seed=1, ci=0.95)
+    j, br = _bridge(4, 4, n=64, ref_n=160)
+    assert any("draw counts differ" in p for p in S.bridge_check(j, br, NAMES, set(), **kw)["problems"])
+    j, br = _bridge(4, 4)
+    br["reference_sampler"] = "l1seq/steps=512/T=0.7"
+    assert any("sampler differs" in p for p in S.bridge_check(j, br, NAMES, set(), **kw)["problems"])
+    j, br = _bridge(4, 4)
+    br["identical"] = None
+    assert any("stmt_identical" in p for p in S.bridge_check(j, br, NAMES, set(), **kw)["problems"])
+    j, br = _bridge(4, 4)
+    assert "no reference campaign" in S.bridge_check(j, None, NAMES, set(), **kw)["problems"][0]
+    assert any("no headline job" in p for p in S.bridge_check(None, br, NAMES, set(), **kw)["problems"])
+    j, br = _bridge(4, 4, n=32)
+    assert any("cannot carry pass@32" in p for p in S.bridge_check(j, br, NAMES, set(), **kw)["problems"])
+    j, br = _bridge(4, 4, identical=["nope"])
+    assert any("no statement-identical" in p for p in S.bridge_check(j, br, NAMES, set(), **kw)["problems"])
+
+
+def test_control_rows_fail_absent_mismatched_or_empty_controls_and_pass_clean_ones():
+    gate = {"gold_accept_frac_min": 0.99, "corrupt_accepted_max": 0}
+    good = {"gold": {"n": 200, "accepted": 199, "population_sha": SHA, "source": "g"},
+            "corrupt": {"n": 600, "accepted": 0, "excluded": 3, "population_sha": SHA, "source": "c"}}
+    rows, ok = S.control_rows(good, "init", SHA, gate)
+    r = {x["key"]: x for x in rows}
+    assert ok and r["eval.s43f_gold_accept_frac.init"]["measured"] == 0.995
+    assert r["eval.s43f_corrupt_accepted.init"]["measured"] == 0 and "3 excluded" in r["eval.s43f_corrupt_accepted.init"]["source"]
+    assert not S.control_rows({**good, "gold": {**good["gold"], "accepted": 197}}, "init", SHA, gate)[1]
+    assert not S.control_rows({**good, "corrupt": {**good["corrupt"], "accepted": 1}}, "init", SHA, gate)[1]
+    assert not S.control_rows({**good, "corrupt": {**good["corrupt"], "n": 0, "accepted": 0}}, "init", SHA, gate)[1]
+    rows, ok = S.control_rows({**good, "gold": {**good["gold"], "population_sha": "b" * 64}}, "init", SHA, gate)
+    assert not ok and "REFUSED" in rows[0]["source"]
+    rows, ok = S.control_rows({}, "std", SHA, gate)
+    assert not ok and all(x["verdict"] == "fail" and x["measured"] is None for x in rows)
+    # [S43f]/[S43h] declare no control bound: the emitter adds no control row and no validity key
+    assert not any("gold_accept" in k for k in _rows(_detail(_campaign())))
+
+
+def test_an_ablated_job_is_its_own_label_and_feeds_the_deps_removed_ratio_only():
+    jobs = _campaign()
+    abl = _job("none", 1, {t: 1 for t in COMP})
+    abl.ablation = "deps_removed"
+    S.label_jobs(jobs + [abl], _gate())
+    assert abl.label == "none+deps_removed"
+    S.label_jobs(jobs + [abl], _gate())                      # idempotent: never "+deps_removed+deps_removed"
+    assert abl.label == "none+deps_removed"
+    r = _rows(_detail(jobs + [abl]))
+    assert r["eval.s43f_d7"]["measured"] == "lean_core"     # the decision is untouched
+    from scmd.eval.passk import pass_at_k
+    want = pass_at_k(64, 1, 32) / pass_at_k(64, 2, 32)
+    assert r["eval.s43f_deps_removed_ratio.none"]["measured"] == pytest.approx(want, abs=1e-6)
+    assert "eval.s43f_pass32_deps_removed.none.seed1" in r
+
+
+def test_the_bridge_reference_loader_reads_one_column_and_refuses_a_disagreeing_declaration(tmp_path):
+    import json
+
+    from scmd.eval import v5e_cli as C
+    p = tmp_path / "per_target.jsonl"
+    p.write_text("".join(json.dumps({"target": t, "floor": t == "t000", "none.seed1.e100": [160, 3],
+                                     "none.seed2.e100": [160, 9]}) + "\n" for t in NAMES))
+    with pytest.raises(SystemExit, match="name its sampler"):
+        C.load_bridge_reference(p)
+    b = C.load_bridge_reference(p, sampler="confidence/steps=32/T=0.7")
+    assert b["reference"]["t005"] == (160, 3) and b["reference_floor"] == ["t000"]
+    assert C.load_bridge_reference(p, column="none.seed2.e100", sampler="x")["reference"]["t005"] == (160, 9)
+    with pytest.raises(SystemExit, match="no line carries"):
+        C.load_bridge_reference(p, column="none.seed9.e100", sampler="x")
+    (tmp_path / "per_target.jsonl.meta.json").write_text(json.dumps({"sampler": "l1seq/steps=512/T=0.7"}))
+    assert C.load_bridge_reference(p)["reference_sampler"] == "l1seq/steps=512/T=0.7"
+    with pytest.raises(SystemExit, match="records the reference"):
+        C.load_bridge_reference(p, sampler="confidence/steps=32/T=0.7")
+    assert C.identical_keys({"carry_entries": [{"key": "b", "stmt_identical": True},
+                                               {"key": "a", "stmt_identical": False},
+                                               {"key": "c", "stmt_identical": None}]}) == ["b"]
+    assert C.identical_keys({"names": ["a"]}) is None
+
+
+def test_the_committed_v6_fixture_carries_the_805_statement_identical_keys():
+    """WP-A's provisional fixture counted 805 statement-identical carried rows of 975; WP-H adds
+    the per-entry record (`carry_entries`, from the stand-in view's own splits.json) that the
+    bridge reads, and the counts agree with the fixture's own `carry` block."""
+    from scmd.common.paths import repo_root
+    from scmd.eval import v5e_cli as C
+    from scmd.eval import v5e_population as P
+
+    doc = P.load_fixture(repo_root() / P.FIXTURE_V6)
+    e = P.population_entry(doc, "mathlib")
+    ident = C.identical_keys(e)
+    assert len(e["carry_entries"]) == doc["carry"]["name_present"] == 975
+    assert len(ident) == doc["carry"]["statement_identical"] == 805
+    assert sum(x["decl_uid_matched"] for x in e["carry_entries"]) == doc["carry"]["decl_uid_matched"]
+    assert set(ident) <= set(e["names"])
