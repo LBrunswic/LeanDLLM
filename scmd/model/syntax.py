@@ -207,13 +207,16 @@ class ViewGrammar:
     # ── one step's commits ─────────────────────────────────────────────────────────────────────
     def settle(self, y: Tensor, masked: Tensor, take: Tensor, commit: Tensor, rank: Tensor, *,
                logits: Tensor, temperature: float, greedy_at: Tensor, top_k: int = 0,
-               top_p: float | None = None, generator: torch.Generator | None = None
+               top_p: float | None = None, generator: torch.Generator | None = None,
+               ptr_temperature: float | None = None, ptr_base: int = 0
                ) -> tuple[Tensor, int]:
         """`commit` with every take legal when the step's takes are committed one at a time in
         `rank` order (higher first); returns it and the number of takes re-drawn. `logits` are the
         step's (already grammar-masked against the step-start canvas); a re-draw restricts them to
-        what is legal now, and is the argmax where `greedy_at`, else a tempered draw."""
-        from scmd.model.sample import _categorical, _truncate
+        what is legal now, and is the argmax where `greedy_at`, else a tempered draw — tempered as
+        the step's own draw is (`sample._temper`: `ptr_temperature` on ids `>= ptr_base` when set,
+        WP-J; `None` is the plain `lg / temperature`, bitwise)."""
+        from scmd.model.sample import _categorical, _temper, _truncate
 
         commit = commit.clone()
         names = take & (self.kind_of(commit) == NAME)
@@ -236,7 +239,7 @@ class ViewGrammar:
                 lg = logits[rows, pos].masked_fill(~ok, float("-inf"))
                 g = lg.argmax(dim=-1)
                 if temperature > 0.0:
-                    d = lg / temperature
+                    d = _temper(lg, temperature, ptr_temperature, ptr_base)
                     if top_k or top_p is not None:
                         d = _truncate(d, top_k=top_k, top_p=top_p)
                     # the truncation can empty a row once its legal ids fall outside the nucleus;

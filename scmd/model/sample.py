@@ -86,6 +86,12 @@ PAD_DRAW_POLICIES: Final[frozenset[str]] = frozenset({"commit", "greedy", "remas
 #: What `_quota`'s linear schedule is linear IN. See `SamplerConfig.schedule_domain`.
 SCHEDULE_DOMAINS: Final[frozenset[str]] = frozenset({"block", "eligible"})
 
+#: WP-J: `ptr_slots_min`'s "top candidates" — a position is a forced-pointer candidate when one of
+#: its this-many most probable ids is a NEW pointer id. A constant rather than a knob: the draw CLI
+#: records it beside `ptr_slots_min` in the manifest's sampler block, so a change here is a
+#: different sampler signature rather than a silent one.
+PTR_SLOTS_TOPK: Final[int] = 4
+
 
 class SampleError(ValueError):
     """A sampling request that cannot be honoured — the wrong arm, or a shape that does not fit."""
@@ -316,6 +322,57 @@ class SamplerConfig:
     #: the same kernel launch: NOT promised bitwise, measured before use. Refused with guidance.
     shared_memory: bool = False
 
+    # ── WP-J (X-087 (iv)): the pointer controls ───────────────────────────────────────────────────
+    #: The v5e training review (2026-10-18): the pointer policy exists under teacher forcing and
+    #: vanishes at sampling (sampled pointer share 0.014-0.036 against gold 0.12-0.15). These three
+    #: are the r4 deck's sampler-side controls. A POINTER id is any output id `>= V_out`
+    #: (`heads.output_vocab(model.cfg)`: the tokenizer's vocabulary plus the named core — the id
+    #: layout `assemble2.IdLayout` and `v5e_draw`'s `n_ptr` count use); core ids are NOT pointers.
+    #: Each is INERT AT ITS DEFAULT, bitwise: no branch below is entered, no extra RNG is drawn
+    #: (`tests/unit/test_model_sample_ptr_knobs.py` pins a golden recorded before they existed).
+    #:
+    #: `ptr_first` — within each step's take budget, positions whose CHOICE (the id about to be
+    #: committed: the draw on a rankable row, the argmax on the unrankable fallback) is a pointer
+    #: are taken before content positions; each class keeps the active ranking's order (confidence,
+    #: the positional prefix key, or a policy's). Only the ORDER moves: the support (R10's exclusion,
+    #: the fallback), the per-row take COUNT and the step count are untouched. Under
+    #: `max_take_per_step = 1` (l1seq) it reads: if any eligible position's choice is a pointer,
+    #: the highest-ranked such position is committed, else the highest-ranked content position. At
+    #: the final step everything left is taken anyway, so it orders nothing there. Under the l1
+    #: grammar the step's takes are settled pointers first too (a conflict re-draws the later one).
+    ptr_first: bool = False
+    #: A separate temperature for the pointer block. The draw distribution is
+    #: `q(x) ∝ p(x)^(1/T_x)` with `p` the step's normalised distribution over the ids the draw is
+    #: restricted to (carry-over, pad bias, `eos_mode`, grammar applied) and `T_x = ptr_temperature`
+    #: for a pointer id, `temperature` otherwise — so it moves both the shape WITHIN the pointer
+    #: block and the pointer block's share against content (`T_ptr > T` raises the share where
+    #: `p(pointer) < 1`). Defined on log-probabilities rather than raw logits because two different
+    #: temperatures on two blocks are not invariant to the logits' arbitrary offset. `None` is the
+    #: shipped path (`logits / temperature`, untouched); a value equal to `temperature` is the same
+    #: distribution, not the same bits. Refused at `temperature == 0` (there is no draw to temper).
+    #: Truncation (`top_k`/`top_p`) applies to the block-tempered tensor, and an l1 re-draw uses
+    #: the same tempering. Ranking keeps the UNTEMPERED probability of the drawn token, as always.
+    ptr_temperature: float | None = None
+    #: A forced minimum of DISTINCT pointer ids per proof. The rule, at every step but the final one,
+    #: per row: let `need = min(ptr_slots_min, reachable) - distinct`, where `distinct` counts the
+    #: distinct pointer ids committed in the row so far and `reachable` the distinct pointer ids the
+    #: row can ever commit (committed, or finite at a masked position on the first step — a row with
+    #: fewer real slots than the minimum is CAPPED at its slot count and counted in
+    #: `Sampled.ptr_slots_capped`, never refused, because a 0-slot target is ordinary). While
+    #: `need > 0`, a masked position that is eligible (R10: its argmax is not `<pad>`) and whose
+    #: `PTR_SLOTS_TOPK` most probable ids include a NEW pointer id (finite, not yet committed in the
+    #: row) is a CANDIDATE. If the row has a candidate, its draw at every candidate is restricted to
+    #: new pointer ids (the same single categorical call over the same shape, so the generator is
+    #: consumed exactly as without the knob; at `temperature == 0` the most probable new pointer),
+    #: and its take this step is restricted to candidates, at most `min(quota, need)` of them in the
+    #: active ranking's order (the key being the untempered probability of the drawn pointer). A row
+    #: without a candidate steps as usual. The minimum is therefore enforced whenever the model
+    #: offers a new pointer in its top candidates, and not otherwise — it is not a guarantee, and
+    #: `Sampled.ptr_forced` counts the forced commits. An l1 re-draw (a take made illegal by an
+    #: earlier take of the same step) is unrestricted: legality wins. Refused: negative, or larger
+    #: than the canvas or the model's pointer axis (a minimum no row could meet).
+    ptr_slots_min: int = 0
+
     def __post_init__(self) -> None:
         if self.steps < 1:
             raise SampleError(f"steps must be >= 1, got {self.steps}")
@@ -354,6 +411,20 @@ class SamplerConfig:
                 "early_exit/compact at temperature > 0 need max_take_per_step == 1 and a pad_draw_policy "
                 "other than 'remask': only then is the generator's remaining consumption known "
                 "without the model, and without it a target's later batches would silently differ")
+        if self.ptr_temperature is not None:
+            if not self.ptr_temperature > 0.0:
+                raise SampleError(f"ptr_temperature must be > 0, got {self.ptr_temperature}")
+            if self.temperature == 0.0:
+                raise SampleError("ptr_temperature needs temperature > 0: at temperature 0 the commit "
+                                  "is the argmax and there is no draw to temper")
+        if self.ptr_slots_min < 0:
+            raise SampleError(f"ptr_slots_min must be >= 0, got {self.ptr_slots_min}")
+
+    @property
+    def pointer_knobs_on(self) -> bool:
+        """True iff any WP-J pointer knob is away from its default (`ptr_first`, `ptr_temperature`,
+        `ptr_slots_min`) — the one test `sample()` uses to decide whether to read `V_out` at all."""
+        return self.ptr_first or self.ptr_temperature is not None or self.ptr_slots_min > 0
 
     @property
     def is_shipped_default(self) -> bool:
@@ -367,7 +438,7 @@ class SamplerConfig:
                 and self.pad_logit_bias == 0.0 and self.schedule_domain == "block"
                 and self.max_take_per_step == 0 and self.conf_threshold is None
                 and self.seq_prefix_frac == 0.0 and self.guidance_scale == 1.0
-                and self.eos_mode == "off")
+                and self.eos_mode == "off" and not self.pointer_knobs_on)
 
 
 @dataclass(frozen=True)
@@ -508,6 +579,10 @@ class Sampled:
     burned_steps: int = 0
     #: Σ over steps of the rows the decoder actually ran on (`compact` lowers it; the cost measure).
     decoded_rows: int = 0
+    #: WP-J: takes committed under `ptr_slots_min`'s restriction (a forced pointer each, before any
+    #: l1 re-draw), and rows whose minimum was capped at their reachable slot count. 0 at defaults.
+    ptr_forced: int = 0
+    ptr_slots_capped: int = 0
 
     @property
     def batch(self) -> int:
@@ -651,6 +726,19 @@ class ConfidenceSampler:
             _decode = model.decode
         done_rows = torch.zeros(y.shape[0], dtype=torch.bool, device=y.device)
         decoded_rows = 0
+        # WP-J. `V_out` is read only when a pointer knob is on, so a default sampler never touches
+        # `model.cfg` here (stubs without a `vocab_size` keep working, bitwise).
+        ptr_base = 0
+        ptr_forced = 0
+        ptr_capped = 0
+        slots_target: Tensor | None = None
+        if cfg.pointer_knobs_on:
+            from scmd.model.heads import output_vocab
+
+            ptr_base = int(output_vocab(model.cfg))
+            if cfg.ptr_slots_min > y.shape[1]:
+                raise SampleError(f"ptr_slots_min = {cfg.ptr_slots_min} exceeds the canvas "
+                                  f"({y.shape[1]} positions): no row could meet it")
         if cfg.compact and getattr(enc, "mem_block_mask", None) is not None:
             raise SampleError("compact cannot slice a flex BlockMask; run without flex cross-attention")
         with torch.no_grad():
@@ -703,12 +791,27 @@ class ConfidenceSampler:
                 #: about what the MODEL believes, and above `temperature = 0` the draw is not that.
                 #: GAP-M3-004.
                 greedy = pred
+                # WP-J `ptr_slots_min`: this step's forced-pointer candidates (None when off, or at
+                # the final step, where everything left is taken anyway).
+                cand: Tensor | None = None
+                restrict: Tensor | None = None
+                need: Tensor | None = None
+                if cfg.ptr_slots_min > 0 and step < cfg.steps:
+                    if slots_target is None:
+                        slots_target, ptr_capped = _ptr_slots_target(
+                            logits, y, masked, ptr_base, cfg.ptr_slots_min)
+                    cand, restrict, need = _ptr_candidates(
+                        logits, y, masked, greedy, ptr_base, slots_target, cfg)
                 if cfg.temperature > 0.0:
                     # Truncation applies to the TEMPERED tensor, after the division and before the
                     # multinomial, so the nucleus is computed on the distribution actually drawn
                     # from. Doing it before tempering would make the effective `p` a function of
                     # `T`, which is a different knob wearing this one's name.
-                    draw = logits / cfg.temperature
+                    draw = (logits / cfg.temperature if cfg.ptr_temperature is None
+                            else _temper(logits, cfg.temperature, cfg.ptr_temperature, ptr_base))
+                    if restrict is not None:
+                        # before truncation, so the nucleus is over the new pointers it draws from
+                        draw = draw.masked_fill(restrict, float("-inf"))
                     if cfg.top_k or cfg.top_p is not None:
                         draw = _truncate(draw, top_k=cfg.top_k, top_p=cfg.top_p)
                     pred = _categorical(draw, generator=generator)
@@ -718,6 +821,12 @@ class ConfidenceSampler:
                     # `top_p` settings would order positions differently for a reason that is not
                     # about the model — and it would floor the key at `1/|nucleus|`, promoting
                     # confidently-wrong low-entropy positions over genuinely confident ones.
+                    conf = probs.gather(-1, pred.unsqueeze(-1)).squeeze(-1)
+                elif restrict is not None:
+                    # greedy draw: the most probable NEW pointer at a candidate, ranked by its own
+                    # (untempered, unrestricted) probability as every draw is
+                    best_new = logits.masked_fill(restrict, float("-inf")).argmax(dim=-1)
+                    pred = torch.where(cand, best_new, pred)
                     conf = probs.gather(-1, pred.unsqueeze(-1)).squeeze(-1)
 
                 rank = conf.masked_fill(~masked, float("-inf"))
@@ -793,9 +902,31 @@ class ConfidenceSampler:
                         rank=rank, conf=conf, greedy=greedy, logits=logits,
                         quota=quota, remaining=remaining))
                     rank = torch.where(torch.isfinite(rank), scores.float(), rank)
-                take = _topk_mask(rank, quota)
+                if cand is not None:
+                    # WP-J `ptr_slots_min`: a row with a candidate takes candidates only, at most
+                    # `min(quota, need)` of them, in the active ranking's order.
+                    has = cand.any(dim=1)
+                    if bool(has.any()):
+                        rank = torch.where(has.unsqueeze(1), rank.masked_fill(~cand, float("-inf")),
+                                           rank)
+                        quota = torch.where(has, torch.minimum(quota, need), quota)
+                settle_rank = rank
+                if cfg.ptr_first:
+                    # WP-J: pointer choices first, then content, each in the active ranking's
+                    # order. Two exact top-k passes rather than one shifted key, so neither class's
+                    # internal order (or `_topk_mask`'s tie-break) can be disturbed by rounding;
+                    # the take COUNT is `min(quota, finite)` exactly as in the one-pass call.
+                    first = masked & (torch.where(rankable.unsqueeze(1), pred, greedy) >= ptr_base)
+                    take_p = _topk_mask(rank.masked_fill(~first, float("-inf")), quota)
+                    take = take_p | _topk_mask(rank.masked_fill(first, float("-inf")),
+                                               quota - take_p.sum(dim=1))
+                    settle_rank = _class_first(rank, first)
+                else:
+                    take = _topk_mask(rank, quota)
                 if cfg.conf_threshold is not None and step < cfg.steps:
                     take = _threshold_take(take, rank, cfg.conf_threshold)
+                if cand is not None:
+                    ptr_forced += int((take & cand).sum())
                 # F1. `pad_drawn` is empty on an unrankable row by construction: there every masked
                 # position is `pad_pred`, and `take ⊆ masked`, so `~pad_pred & take` is empty. No
                 # guard is needed and adding one would suggest the branch could fire.
@@ -823,9 +954,10 @@ class ConfidenceSampler:
                     if cfg.temperature == 0.0:
                         greedy_at = torch.ones_like(take)
                     commit, rd = grammar.settle(
-                        y, masked, take, commit, rank, logits=logits,
+                        y, masked, take, commit, settle_rank, logits=logits,
                         temperature=cfg.temperature, greedy_at=greedy_at, top_k=cfg.top_k,
-                        top_p=cfg.top_p, generator=generator)
+                        top_p=cfg.top_p, generator=generator,
+                        ptr_temperature=cfg.ptr_temperature, ptr_base=ptr_base)
                     grammar_redrawn += rd
                 # Both directions of `[S17.thresholds].sampler_pad_commit_both_directions_report_only`,
                 # counted where they happen rather than reconstructed from a dump afterwards. The
@@ -981,7 +1113,8 @@ class ConfidenceSampler:
                        content_takes=content_takes, pad_takes=pad_takes,
                        remasked=remasked_total, argmax_was_pad=argmax_pad,
                        grammar_redrawn=grammar_redrawn, early_exited=exited,
-                       burned_steps=burned, decoded_rows=decoded_rows)
+                       burned_steps=burned, decoded_rows=decoded_rows,
+                       ptr_forced=ptr_forced, ptr_slots_capped=ptr_capped)
 
 
 class ArSampler:
@@ -1436,6 +1569,79 @@ def _threshold_take(take: Tensor, rank: Tensor, threshold: float) -> Tensor:
     return keep
 
 
+def _temper(logits: Tensor, temperature: float, ptr_temperature: float | None,
+            ptr_base: int) -> Tensor:
+    """The draw tensor. `ptr_temperature is None` is the shipped `logits / temperature`, the same
+    expression and so the same bits. Otherwise WP-J's block tempering of the normalised
+    log-probabilities: `log p / T` on `[0, ptr_base)`, `log p / ptr_temperature` on the pointer
+    block, i.e. `q(x) ∝ p(x)^(1/T_x)` (see `SamplerConfig.ptr_temperature`)."""
+    if ptr_temperature is None:
+        return logits / temperature
+    lp = torch.log_softmax(logits, dim=-1)
+    return torch.cat([lp[..., :ptr_base] / temperature, lp[..., ptr_base:] / ptr_temperature], dim=-1)
+
+
+def _committed_ptrs(y: Tensor, masked: Tensor, ptr_base: int, kp: int) -> Tensor:
+    """`(B, kp)` bool: pointer id `ptr_base + j` is committed somewhere in the row. `scatter_add_`
+    on counts, not a bool `scatter_`, whose winner among duplicate indices is unspecified."""
+    is_p = (~masked) & (y >= ptr_base) & (y < ptr_base + kp)
+    idx = (y - ptr_base).clamp(0, max(kp - 1, 0))
+    cnt = torch.zeros((y.shape[0], kp), dtype=torch.long, device=y.device)
+    return cnt.scatter_add_(1, idx, is_p.long()) > 0
+
+
+def _ptr_slots_target(logits: Tensor, y: Tensor, masked: Tensor, ptr_base: int,
+                      minimum: int) -> tuple[Tensor, int]:
+    """`ptr_slots_min`'s per-row target, fixed at the first step: `min(minimum, reachable)` with
+    `reachable` the distinct pointer ids committed or finite at a masked position. Refuses a
+    pointer axis narrower than `minimum` (no row of this model could meet it); returns the target
+    and the number of rows capped below `minimum`."""
+    kp = int(logits.shape[-1]) - ptr_base
+    if kp < minimum:
+        raise SampleError(f"ptr_slots_min = {minimum} exceeds the model's pointer axis ({max(kp, 0)} "
+                          f"ids from V_out = {ptr_base}): no row could meet it")
+    fin = (torch.isfinite(logits[..., ptr_base:]) & masked.unsqueeze(-1)).any(dim=1)
+    reach = (fin | _committed_ptrs(y, masked, ptr_base, kp)).sum(dim=1)
+    target = reach.clamp(max=minimum)
+    return target, int((target < minimum).sum())
+
+
+def _ptr_candidates(logits: Tensor, y: Tensor, masked: Tensor, greedy: Tensor, ptr_base: int,
+                    target: Tensor, cfg: SamplerConfig) -> tuple[Tensor, Tensor, Tensor]:
+    """WP-J `ptr_slots_min`, one step: `(cand, restrict, need)`. `cand` `(B, Ly)` — eligible masked
+    positions of a row still short of its target whose `PTR_SLOTS_TOPK` most probable ids include a
+    finite NEW pointer id; `restrict` `(B, Ly, C)` — True on every id a candidate may NOT draw (all
+    but the new pointers); `need` `(B,)` — the row's remaining distinct-pointer deficit."""
+    b, ly, n_ids = logits.shape
+    kp = n_ids - ptr_base
+    new = ~_committed_ptrs(y, masked, ptr_base, kp)                       # (B, kp)
+    need = (target - (~new).sum(dim=1)).clamp(min=0)
+    elig = masked & (greedy != cfg.pad_id) if cfg.exclude_pad_from_ranking else masked
+    k = min(PTR_SLOTS_TOPK, n_ids)
+    top = logits.topk(k, dim=-1).indices                                   # (B, Ly, k)
+    fin = torch.isfinite(logits.gather(-1, top))
+    is_new = new.gather(1, (top - ptr_base).clamp(0, kp - 1).reshape(b, -1)).reshape(b, ly, k)
+    cand = (need > 0).unsqueeze(1) & elig & ((top >= ptr_base) & fin & is_new).any(dim=-1)
+    allowed = torch.zeros((b, n_ids), dtype=torch.bool, device=logits.device)
+    allowed[:, ptr_base:] = new
+    restrict = cand.unsqueeze(-1) & ~allowed.unsqueeze(1)
+    return cand, restrict, need
+
+
+def _class_first(rank: Tensor, first: Tensor) -> Tensor:
+    """A float64 key that puts every finite `first` position above every other finite one, each
+    class in `rank`'s order — `ptr_first`'s commit order for `ViewGrammar.settle`, which takes one
+    key. The take itself is computed exactly (two `_topk_mask` passes); this only orders a step's
+    commits for the grammar's one-at-a-time legality check."""
+    r = rank.double()
+    fin = torch.isfinite(r)
+    hi = torch.where(fin, r, torch.full_like(r, float("-inf"))).max(dim=1).values
+    lo = torch.where(fin, r, torch.full_like(r, float("inf"))).min(dim=1).values
+    span = hi - lo + 1.0
+    span = torch.where(torch.isfinite(span), span, torch.ones_like(span))
+    return torch.where(first & fin, r + span.unsqueeze(1), r)
+
+
 def _rows_of(enc: Any, rows: Tensor, b: int) -> Any:
     """`enc` restricted to batch rows `rows`: every tensor field whose leading dim is the batch."""
     import dataclasses
@@ -1469,6 +1675,7 @@ def masked_logits(model: Any, batch: Mapping[str, Any], y: Tensor) -> Tensor:
         return model.decode(encode_batch(model, batch), y)
 
 
-__all__ = ["DEFAULT_STEPS", "ArSampler", "ConfidenceSampler", "OverfitResult", "PreservationBias",
+__all__ = ["DEFAULT_STEPS", "PTR_SLOTS_TOPK", "ArSampler", "ConfidenceSampler", "OverfitResult",
+           "PreservationBias",
            "SampleError", "SamplerConfig", "Sampled", "StepRecord", "masked_logits",
            "overfit_batch", "preservation_bias"]
