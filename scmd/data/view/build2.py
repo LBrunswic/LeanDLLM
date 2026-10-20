@@ -420,9 +420,10 @@ class ViewBuilder2:
         binder_idx, is_binder)`; None when the spec keeps no view links."""
         if not self.view_links:
             return None
-        from scmd.data.view.dvlinks import render_links, symbol_links
-        got, miss = symbol_links(sym, render_links(r))
-        self.stats.universe["view_links_unmapped"] += miss
+        from scmd.data.view.dvlinks import print_view_links
+        got, cnt = print_view_links(sym, r)
+        for k_, v in cnt.items():
+            self.stats.universe[f"view_links_{k_}"] += v
         pos = self.tok.name_positions(sym)
         return [(pos[i], idx, isb) for i, idx, isb in got]
 

@@ -30,8 +30,8 @@ from scmd.data.view import roles as RL
 from scmd.data.view.allocate import (DvSerializer, DvTokens, Entry, Segment, allocate, linked_locals,
                                      place_stubs)
 from scmd.data.view.dv_example import RANK_PROOF, DvExample, coupled_units
-from scmd.data.view.dvlinks import (AUX_BASE, TERM_INNER_BASE, quads, render_links, symbol_links,
-                                    term_links, term_spine)
+from scmd.data.view.dvlinks import (AUX_BASE, TERM_INNER_BASE, print_view_links, quads, render_links,
+                                    symbol_links, term_links, term_spine)
 from scmd.data.view.shard2 import HOLE_ID as H
 from scmd.data.view.shard2 import ExampleRec, Shard2, ShardWriter, UniverseRec
 
@@ -214,6 +214,24 @@ def test_text_links_land_on_local_symbols_and_a_render_links_by_local_number():
                     [10, 12, 0, [["s", "x₀"]], False], [14, 16, 1, [["s", "x₀"]], False]], "spans": []}
     # two binders of ONE name are two ids (the render's local number), first occurrence binding
     assert render_links(r) == [(1, 3, 0, 1), (4, 6, 1, 1), (10, 12, 0, 0), (14, 16, 1, 0)]
+
+
+def test_a_print_views_links_fill_a_missing_binding_occurrence_only_by_a_unique_name():
+    # `if h₀ : x₀ = 0 then 0 else h₀`: the release's locals omit the `dite` binder (as Real.log.eq_1's
+    # render does); its name has ONE local number, so the occurrence joins it and, being first, binds
+    keys = ["s(", "xx₀", "s)", "sif", "xh₀", "s:", "xx₀", "s=", "n0", "selse", "xh₀", "xx₁", "xx₁"]
+    offs = [(i * 3, i * 3 + 2) for i in range(len(keys))]
+    sym = SimpleNamespace(keys=keys, offs=offs)
+    r = {"locals": [[3, 5, 0, [["s", "x₀"]], False], [18, 20, 0, [["s", "x₀"]], False],
+                    [30, 32, 1, [["s", "h₀"]], True]], "spans": []}
+    got, cnt = print_view_links(sym, r)
+    assert got == [(1, 0, 1), (4, 1, 1), (6, 0, 0), (10, 1, 0)]
+    # `x₁` has no local number at all: left uncovered (the allocator refuses it), never invented
+    assert cnt == {"unmapped": 0, "name_filled": 1, "uncovered": 2}
+    # a name with two local numbers is not filled
+    r["locals"].append([33, 35, 2, [["s", "h₀"]], True])
+    got, cnt = print_view_links(sym, r)
+    assert 4 not in {si for si, _i, _b in got} and cnt["name_filled"] == 0
 
 
 # ── V-3 / V-4: scmd-bench's sidecar ─────────────────────────────────────────────────────────────

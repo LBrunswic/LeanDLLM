@@ -183,5 +183,37 @@ def render_links(r: Mapping[str, Any]) -> list[tuple[int, int, int, int]]:
     return out
 
 
-__all__ = ["term_spine", "term_links", "symbol_links", "quads", "render_links", "skip_item",
+def print_view_links(sym: Any, r: Mapping[str, Any]) -> tuple[list[tuple[int, int, int]], dict[str, int]]:
+    """V-1 for a print view: `(symbol index, local#, is_binder)` for every LOCAL symbol of `sym` (the
+    render `r`'s symbols). Each render `locals` entry lands on its symbol (`symbol_links`). A local
+    symbol no entry covers (the release omits a few binding occurrences, e.g. a `dite`'s `if h₀ :`) is
+    filled BY NAME only when that name has exactly one `local#` in the render (`name_filled`), else
+    left uncovered (`uncovered`: the allocator refuses it). The binding occurrence is the one a `binder`
+    span covers when the render writes binder spans, else each local#'s FIRST symbol."""
+    got, miss = symbol_links(sym, render_links(r))
+    by_sym = {si: idx for si, idx, _b in got}
+    flag = {si: b for si, _i, b in got}
+    names: dict[str, set] = {}
+    for s0, e0, i, nm, _pr in (r.get("locals") or ()):
+        names.setdefault("".join(str(p) for _k, p in nm) if not isinstance(nm, str) else nm, set()).add(int(i))
+    cnt = {"unmapped": miss, "name_filled": 0, "uncovered": 0}
+    for si, k in enumerate(sym.keys):
+        if k[:1] != LOCAL or si in by_sym:
+            continue
+        ids = names.get(k[1:], set())
+        if len(ids) == 1:
+            by_sym[si] = next(iter(ids))
+            cnt["name_filled"] += 1
+        else:
+            cnt["uncovered"] += 1
+    has_bspans = any(kind == "binder" for _s, _e, kind, _c, _p in (r.get("spans") or ()))
+    first: dict[int, int] = {}
+    for si in sorted(by_sym):
+        first.setdefault(by_sym[si], si)
+    out = [(si, idx, int(flag.get(si, 0)) if has_bspans else int(first[idx] == si))
+           for si, idx in sorted(by_sym.items())]
+    return out, cnt
+
+
+__all__ = ["print_view_links", "term_spine", "term_links", "symbol_links", "quads", "render_links", "skip_item",
            "TERM_INNER_BASE", "AUX_BASE"]
