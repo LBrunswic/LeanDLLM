@@ -1,0 +1,25 @@
+{
+ "format": "scmd-dv-capacity/1",
+ "what": "A6's dynamic-vocabulary capacity |D| (X-083; ruling R7, 2026-10-20: the smallest power of two with dynamic_capacity refusals <= 0.1%, measured on the rebuilt view before any model work). PROVISIONAL: measured on the v6 cst2k-base view with the encode view's geometry computed from the fitted cst2k_v6 merges (MergeCuts), under the PROPOSED Q5 = stub (doc/v6-dv-design-2026-10-20.md section 5), before the phase-2 view additions V-1..V-4. Not a gate (config/gates.toml is untouched); the final pin is re-measured on the built encode view with the command below, and the scmd-bench side pre-registers its own certify/capacity.json.",
+ "status": "provisional",
+ "dynamic_size": 2048,
+ "rule": {"share_max": 0.001, "candidates": [512, 1024, 2048, 4096, 8192, 16384, 32768, 65536], "share": "loads with k > |D| over served loads (geometry-refused rows excluded)"},
+ "q5": "stub (PROPOSAL, unruled)",
+ "measured": {
+  "date": "2026-10-20", "host": "node1", "commit": "c13acf7",
+  "tool": "tools/measure/dv_capacity.py --view /data/scmd/scratch/v6/view/v6a-ml-cst2k-base --fitted-geometry --variants refuse_enc,stub_enc --rows 100000 --closure-rows 0 --workers 16",
+  "out": "/data/scmd/scratch/v6/dv/cap-enc-100k",
+  "view_id_base": "v6a-ml-cst2k (base, tokenizer 758f125b824b323a)", "fitted_tokenizer_id": "1fe53b24973496ab2a92f906ea4c4450997d3ac743e4572cc52482b3058f2303",
+  "rows": {"population": "611,212 rows train-side in every v6 slice", "drawn": 100000, "sample_seed": 20261020, "load": [1, 0], "served": 90453, "geometry_refused": 9547},
+  "k": {"p50": 830, "p90": 1225, "p99": 1573, "p99_9": 1824, "max": 2286},
+  "dynamic_capacity_share": {"512": 0.789847, "1024": 0.290449, "2048": 6.6e-05, "4096": 0.0, "8192": 0.0},
+  "other_refusal_share": {"unlinked_local": 0.058682, "undeclared_local": 0.000188},
+  "beside": {
+   "base_geometry_stub": {"k_p50": 742, "k_p99": 1451, "k_max": 1972, "rule": 2048, "out": "/data/scmd/scratch/v6/dv/cap-base-100k"},
+   "no_cut_stub": {"k_p50": 957, "k_p99": 2498, "k_p99_9": 3516, "k_max": 12708, "share_2048": 0.03147, "rule": 4096},
+   "closure_stub_base_geometry_10k": {"k_p50": 3744, "k_p99": 12592, "k_max": 18657, "rule": 16384},
+   "refuse": {"served_share": 3e-05, "note": "D3 as the handoff states it refuses 99.997% of loads (undeclared_constant)"}
+  }
+ },
+ "remeasure": "PYTHONNOUSERSITE=1 systemd-run --user --scope -p MemoryMax=24G nice -n 15 taskset -c 12-31 ~/miniconda3/envs/scmd/bin/python tools/measure/dv_capacity.py --view /data/scmd/scratch/v6/view/v6a-ml-cst2k-base --cut-from /data/scmd/scratch/v6/view/v6a-ml-cst2k-encode --fitted-artifact scmd/tok/artifacts/cst2k_v6 --out /data/scmd/scratch/v6/dv/cap-encode-view --rows 100000 --closure-rows 0 --variants refuse_cut,stub_cut --workers 12"
+}

@@ -434,6 +434,9 @@ def test_a_fitted_view_is_refused_and_cut_lengths_come_from_it_in_base_symbols(t
     assert cuts.target(0) == 1 + 1 + 2 and cuts.proof(0) == 4 and cuts.slot(1) == 1 + 2
     assert cuts.slot(2) == 2 and cuts.missing["slot"] == 1          # not in the fitted universe: plain lp
     assert cuts.target(1) == 3 and cuts.missing["row"] == 1         # a row the fitted view lacks
+    assert cuts.row_refused(0) is None and cuts.row_refused(1) == "not_in_fitted_view"
+    _, a1 = DvSerializer(base, T, assembler=SimpleNamespace(plan=_plan), q5="stub", cuts=cuts).allocate(1)
+    assert "geometry_refused" in a1.reasons
     x, a = DvSerializer(base, T, assembler=SimpleNamespace(plan=_plan), q5="stub", cuts=cuts).allocate(0)
     dv_ok(a)
     assert a.labels.count("target") == 1 and x.diag["target_cut"] == 1

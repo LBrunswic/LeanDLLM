@@ -597,8 +597,8 @@ class FittedCuts:
     `len(token_view) − (its names)` base symbols (a template's names follow it as fillers, each one
     symbol; a base id, a local row or a constant's `HOLE_ID` is one), so the base-symbol length of a
     fitted prefix is a sum, and numbering the base view cut there numbers exactly the entities the
-    encode view serves. Rows are matched by constant id; a row or slot the fitted view lacks is `None`
-    (counted by the caller), and the base row is then cut at the plain geometry."""
+    encode view serves. Rows are matched by constant id; a row the fitted view lacks is not served
+    there (`row_refused`: `geometry_refused`), and a slot it lacks is cut at the plain lp (counted)."""
 
     def __init__(self, fitted: Any, token_view: Sequence[str], n_base: int, geometry: tuple[int, int, int],
                  name_char: str):
@@ -630,6 +630,12 @@ class FittedCuts:
         if j is None:
             self.missing["row"] += 1
         return j
+
+    def row_refused(self, i: int) -> str | None:
+        """A row the fitted view does not hold (its build refused it, e.g. over lt / ly) is not a
+        served example there: counted as `geometry_refused`, never measured at another geometry."""
+        c = self.base_row[int(i)] if self.base_row is not None else None
+        return None if c in self._row else "not_in_fitted_view"
 
     def target(self, i: int) -> int | None:
         j = self._fit_row(i)
