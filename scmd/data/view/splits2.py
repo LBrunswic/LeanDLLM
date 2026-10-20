@@ -396,6 +396,38 @@ def split_rows(shard) -> list[dict[str, Any]]:
     return out
 
 
+def database_candidates(layer: Any, spec: Any, *, log=None) -> list[dict[str, Any]]:
+    """The rows `assign_slices` is assigned over at the DATABASE level: every row the spec's filters
+    pass whose text status the spec serves (`[filters] statuses`), as `{c, module, name, alpha, uid,
+    package}` — no proof is read, so a row a tokenizer later refuses, or one view's `duplicate` whose
+    first copy another view refuses, still has a side. (`split_rows` over a built view gives that
+    view's EMITTED rows only, which is why the base view's `--reuse` found rows with no side.)"""
+    from scmd.data.view.source2 import RowFilters
+    filters = RowFilters.from_spec(spec, repo_root=Path(__file__).resolve().parents[3])
+    k = layer.consts
+    unjudged: frozenset[str] = frozenset()
+    if filters is not None and filters.exclude_unjudged:
+        unjudged, _n = layer.unjudged_names()
+    texts = layer.db.text_rows()
+    out: list[dict[str, Any]] = []
+    for i, row in enumerate(layer.db.rows()):
+        t = next(texts)
+        if t["row"] != i or t["c"] != row["const"]:
+            raise ValueError(f"text row {i} is not aligned with its kernel row")
+        if filters is not None and filters.refusal(row, t, str(row["name"]) in unjudged) is not None:
+            continue
+        if t["status"] not in spec.statuses or not t.get("proof"):
+            continue
+        c = int(row["const"])
+        root = int(k.type_root[c])
+        out.append({"c": c, "module": str(t["module"]), "name": layer.name(c),
+                    "alpha": layer.dag.alpha_of(root).hex() if root >= 0 else f"noalpha:{c}",
+                    "uid": bytes(k.decl_uid[c]).hex(), "package": layer.package_of(c)})
+        if log is not None and (i + 1) % 200000 == 0:
+            log(f"candidates: {i + 1} rows read, {len(out)} kept")
+    return out
+
+
 def write(shard_dir: str | Path, doc: Mapping[str, Any]) -> Path:
     import json
     p = Path(shard_dir) / "splits.json"
@@ -403,7 +435,8 @@ def write(shard_dir: str | Path, doc: Mapping[str, Any]) -> Path:
     return p
 
 
-def restrict(doc: Mapping[str, Any], rows: Sequence[Mapping[str, Any]], *, source: str) -> dict[str, Any]:
+def restrict(doc: Mapping[str, Any], rows: Sequence[Mapping[str, Any]], *, source: str,
+             admit_missing: bool = False, held_alpha: Iterable[str] = ()) -> dict[str, Any]:
     """Another view's assignment, restricted to `rows`: a split is the database's, not a tokenizer's.
 
     Two views of one database differ only in the rows their tokenizers refuse (cst2k's base cuts what
@@ -412,22 +445,54 @@ def restrict(doc: Mapping[str, Any], rows: Sequence[Mapping[str, Any]], *, sourc
     test, and a row test-side in one view could be train-side, and so in the fit text, in another.
     So a view whose rows are a subset of a reference view's takes the reference's sides. Every row
     must have one, or this raises; the statistics are recounted over `rows`; `held_out_*` and the
-    novel-premises effect size stay the reference's, which drew them."""
+    novel-premises effect size stay the reference's, which drew them.
+
+    `admit_missing` (v6): a row the reference does NOT hold — two tokenizer stages refuse different
+    rows, and `duplicate` keys on the ENCODED proof, so a view can emit a row another view's dedup
+    cut — is admitted TRAIN-side in every slice, AFTER the twin check: a newcomer whose statement
+    alpha class holds a held-out row (`held_alpha`: the alphas of the reference view's test rows,
+    which the caller reads off that view) must not train, so it is held out in its OWN slice
+    (counted `missing_twin_refused`) — a newcomer with no slice of its own is refused outright.
+    Both counts are stats, so `cross_split_alpha_twins` stays 0 by construction."""
     side = doc["assignment_by_id"]
+    names = splits_of(doc)
     missing = [int(r["c"]) for r in rows if str(int(r["c"])) not in side]
-    if missing:
+    admitted: dict[str, dict[str, str]] = {}
+    n_admitted = n_twin = 0
+    if missing and not admit_missing:
         raise ValueError(f"{len(missing)} rows have no side in {source} (first: {missing[:5]}): "
                          "the reference view must hold every row of this one")
+    if missing:
+        held = set(held_alpha)
+        alpha_of = {int(r["c"]): str(r["alpha"]) for r in rows}
+        mod_of = {int(r["c"]): str(r["module"]) for r in rows}
+        # the twin check also reads the view's OWN rows that are held out in the reference
+        held |= {alpha_of[int(r["c"])] for r in rows if str(int(r["c"])) in side
+                 and any(side[str(int(r["c"]))][k] == "test" for k in names)}
+        for c in missing:
+            sides = {k: "train" for k in names}
+            if alpha_of[c] in held:
+                own = slice_of(mod_of[c])
+                if own is None or own not in sides:
+                    raise ValueError(f"row {c} ({mod_of[c]}) is absent from {source}, shares a statement "
+                                     "alpha class with a held-out row and has no slice of its own to be "
+                                     "held out in: refusing the split")
+                sides[own] = "test"
+                n_twin += 1
+            else:
+                n_admitted += 1
+            admitted[str(c)] = sides
     ids = [int(r["c"]) for r in rows]
-    names = splits_of(doc)
     out = {k: v for k, v in doc.items() if k not in ("assignment_by_id", "audit", "stats", "slices")}
-    out["assignment_by_id"] = {str(c): dict(side[str(c)]) for c in ids}
+    out["assignment_by_id"] = {str(c): dict(side[str(c)]) if str(c) in side else admitted[str(c)] for c in ids}
     out["assigned_on"] = source
+    side = out["assignment_by_id"]
     st = dict(doc["stats"])
     st.update({"n_rows": len(ids),
                "test_rows": {s: sum(1 for c in ids if side[str(c)][s] == "test") for s in names},
                "train_rows": sum(1 for c in ids if all(side[str(c)][s] == "train" for s in names)),
-               "reference_n_rows": doc["stats"]["n_rows"]})
+               "reference_n_rows": doc["stats"]["n_rows"],
+               "admitted_missing": n_admitted, "missing_twin_refused": n_twin})
     out["stats"] = st
     if "slices" in doc:
         # the v6 slices' membership, restricted to the rows present (a row the tokenizer refused
@@ -436,7 +501,8 @@ def restrict(doc: Mapping[str, Any], rows: Sequence[Mapping[str, Any]], *, sourc
         key_of = row_keys(rows)
         out["slices"] = {}
         for sl, e in doc["slices"].items():
-            test = sorted(c for c in e["const_ids"] if int(c) in have)
+            test = sorted({int(c) for c in e["const_ids"] if int(c) in have}
+                          | {int(c) for c, v in admitted.items() if v.get(sl) == "test"})
             nm = sorted(key_of[c] for c in test)
             out["slices"][sl] = {**e, "n": len(test), "const_ids": test, "names": nm, "names_sha256": names_sha(nm),
                                  "reference_n": int(e["n"])}

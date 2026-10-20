@@ -1,6 +1,6 @@
 {
  "key": "cst2k",
- "stage": "base",
+ "stage": "fitted",
  "what": "cst2k, the constitutional syntax tokenizer: Lean's lexer, names as holes, T2L merges",
  "spec": [
   "doc/v5d-tokenizer-proposal-2026-09-29.md",
@@ -142,5 +142,57 @@
   "max_token_length": 16,
   "pre_tokenizer": "T2L: a name next to a name, and every layout symbol, isolated"
  },
- "tokenizer_id": "758f125b824b323a7e5d29e1d8786efe5431c14006274a6a50e7776c0fb3802d"
+ "base_tokenizer_id": "758f125b824b323a7e5d29e1d8786efe5431c14006274a6a50e7776c0fb3802d",
+ "V_from": "v_rule",
+ "fit_text": {
+  "comments": "stripped",
+  "stripper": "scmd-bench text layer: every comment character blanked, newlines kept (FORMAT.md, 'Text rows'); scmd.tok.cst.lex refuses any comment left (LexRefusal 'comment'), so no fit text holds one; the fit text is checked again with scmd.data.compliance.comment_spans on each source text",
+  "sha256": "a0305738cf460c0f1c768ec77cb1b2720909577b91e575f2ffcc72bad0662b2f",
+  "n_texts": 76108490,
+  "comment_free_checked": 76108490,
+  "unit": "one merge view per line, UTF-8, '\\n' after each"
+ },
+ "fit_population": {
+  "view_id": "8b3c218bd5106e3bb63a19068b2bd572ef55bd5dad097887a8c89ed06698f586",
+  "database_id": "59a84fd0825ec6e1d9f0a3e07caedc052e0d3363a8b30fbaa789af5ab13d0272",
+  "splits": [
+   "mathlib",
+   "p2m",
+   "ns_euler",
+   "init",
+   "std"
+  ],
+  "side": "train in every one",
+  "n_rows": 611212,
+  "epoch": 99,
+  "seed": 0,
+  "arm": "none",
+  "texts": "each train example's target and proof, and every slot segment its endpoint load shows, print and term family"
+ },
+ "recipe": {
+  "library": "tokenizers",
+  "model": "BPE(unk_token=None)",
+  "min_frequency": 2,
+  "max_token_length": 16,
+  "pre_tokenizer": {
+   "isolated": "a name next to a name, each layout symbol, and ;, <;>",
+   "cut_after": [
+    "by"
+   ],
+   "why": "T2L (TT:26-31), plus the tactic boundaries span alignment needs (note §5)"
+  },
+  "initial_alphabet": "every base character and P"
+ },
+ "templates": {
+  "n": 154,
+  "by_arity": {
+   "0": 149,
+   "1": 104,
+   "2": 39,
+   "3": 9,
+   "4": 2
+  },
+  "arity_of_merge_ids": "the k-th merge is id len(base)+k; its arity is its count of P"
+ },
+ "tokenizer_id": "1fe53b24973496ab2a92f906ea4c4450997d3ac743e4572cc52482b3058f2303"
 }

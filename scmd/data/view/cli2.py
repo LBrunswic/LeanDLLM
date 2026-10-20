@@ -263,14 +263,43 @@ def cmd_splits(args) -> int:
         ref_man = json.loads((Path(args.reuse).parent / "manifest.json").read_text(encoding="utf-8"))
         if ref_man["view"]["database_id"] != shard.manifest["view"]["database_id"]:
             raise SystemExit(f"{args.reuse} splits another database")
-        doc = S.restrict(ref, rows, source=f"{ref_man['view']['name']} {ref_man['view']['view_id']}")
+        held_alpha: set[str] = set()
+        if args.admit_missing_as_train:
+            # the reference view's held-out rows' statement alphas, for the newcomers' twin check
+            ref_shard = Shard2(Path(args.reuse).parent)
+            rside = ref["assignment_by_id"]
+            rnames = S.splits_of(ref)
+            for i, c in enumerate(ref_shard.const.tolist()):
+                v = rside.get(str(int(c)))
+                if v is not None and any(v[k] == "test" for k in rnames):
+                    held_alpha.add(bytes(ref_shard.alpha[i]).hex())
+        doc = S.restrict(ref, rows, source=f"{ref_man['view']['name']} {ref_man['view']['view_id']}",
+                         admit_missing=bool(args.admit_missing_as_train), held_alpha=held_alpha)
+        if args.admit_missing_as_train:
+            _log("admitted missing rows train-side:", doc["stats"]["admitted_missing"],
+                 "held out as twins:", doc["stats"]["missing_twin_refused"])
     elif sp.get("scheme") == "slices":
-        # the v6 five-slice assignment (option C), at the database level: every candidate row
+        # the v6 five-slice assignment (option C), at the DATABASE level: every filtered ok row of the
+        # release (`--database`), so every later view of it restricts to the same sides whatever its
+        # tokenizer refuses or de-duplicates; without `--database`, the view's own emitted rows
         carry = carry_entries(REPO / sp.get("carry", "tests/fixtures/eval_populations_v5e.json"),
                               key=str(sp.get("carry_key", "test1000")), view=args.carry_view)
         sizes = {k: int(sp[k]) for k in S.SLICE_SIZES if k in sp}
-        doc = S.assign_slices(rows, seed=int(sp.get("seed", S.SLICE_SEED)), carry=carry,
+        over = rows
+        if args.database:
+            from scmd.data.view.source2 import Scmdb5Layer
+            layer = Scmdb5Layer(args.database, expect_database_id=spec.database_id)
+            over = S.database_candidates(layer, spec, log=_log)
+            _log(f"database candidates: {len(over)} rows; the view holds {len(rows)}")
+            missing = {int(r["c"]) for r in rows} - {int(r["c"]) for r in over}
+            if missing:
+                raise SystemExit(f"{len(missing)} view rows are not database candidates (first "
+                                 f"{sorted(missing)[:5]}): the view and the spec's filters disagree")
+        doc = S.assign_slices(over, seed=int(sp.get("seed", S.SLICE_SEED)), carry=carry,
                               sizes={**S.SLICE_SIZES, **sizes})
+        if args.database:
+            doc["assigned_over"] = {"database_id": spec.database_id, "n_candidates": len(over),
+                                    "rule": "every row the spec's [filters] pass with a served text status"}
     else:
         frozen = S.frozen_names(REPO / sp.get("frozen", "tests/fixtures/eval_populations.json"),
                                 exclude=tuple(sp.get("frozen_exclude", ("train400",))))
@@ -423,6 +452,12 @@ def main(argv=None) -> int:
     s.add_argument("--view", required=True)
     s.add_argument("--reuse", default=None,
                    help="another view's splits.json (same database, a superset of this view's rows): take its sides")
+    s.add_argument("--admit-missing-as-train", action="store_true",
+                   help="with --reuse: a row the reference view does not hold is admitted train-side in "
+                        "every slice after the twin check (a twin of a held-out row is held out in its own slice)")
+    s.add_argument("--database", default=None,
+                   help="v6 slices: assign over every filtered ok row of this release (database level), "
+                        "not only the view's emitted rows")
     s.add_argument("--carry-view", default=None,
                    help="v6 slices: the v5e view the carried test1000 was drawn on (its consts.jsonl, "
                         "examples/const.i64 and alpha.b16), so each entry's decl_uid and statement alpha are known")
