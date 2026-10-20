@@ -307,11 +307,46 @@ SAMPLERS = ("confidence", "tree", "ar")
 #: them, so the `ConfidenceSampler` flags of those names are refused there too — see `ar_sampler`.)
 _FLAT_KNOBS = (("syntax", "off"), ("max_take_per_step", 0), ("seq_prefix_frac", 0.0),
                ("seq_prefix_order", "confidence"), ("schedule_domain", "block"), ("compact", False),
-               ("shared_memory", False), ("early_exit", False))
+               ("shared_memory", False), ("early_exit", False), ("ptr_first", False),
+               ("ptr_temperature", None), ("ptr_slots_min", 0))
 #: `--steps`'s default: `ConfidenceSampler`'s denoising budget. An AR draw takes one decoder pass
 #: per position (up to its exact early exit), so a non-default `--steps` under `--sampler ar` is
 #: refused, and the draw records `steps = 0`.
 DRAW_STEPS_DEFAULT = 32
+
+
+def confidence_knobs(args: argparse.Namespace) -> dict[str, Any]:
+    """The `ConfidenceSampler` knobs a `v5e-draw` job sets, as `SamplerConfig` kwargs: each defaults
+    to `SamplerConfig`'s own default, and a knob is returned only when it differs, so a default job's
+    manifest is the shape every [S43f] manifest has and its draws are bitwise the campaign's (X-064
+    M0's schedule knobs; WP-J's pointer knobs, X-087 (iv))."""
+    from scmd.model.sample import SamplerConfig
+
+    pt = getattr(args, "ptr_temperature", None)
+    return {k: v for k, v in (("max_take_per_step", int(args.max_take_per_step)),
+                              ("seq_prefix_frac", float(args.seq_prefix_frac)),
+                              ("seq_prefix_order", str(args.seq_prefix_order)),
+                              ("schedule_domain", str(args.schedule_domain)),
+                              ("early_exit", bool(args.early_exit)),
+                              ("compact", bool(getattr(args, "compact", False))),
+                              ("shared_memory", bool(getattr(args, "shared_memory", False))),
+                              ("ptr_first", bool(getattr(args, "ptr_first", False))),
+                              ("ptr_temperature", None if pt is None else float(pt)),
+                              ("ptr_slots_min", int(getattr(args, "ptr_slots_min", 0) or 0)))
+            if v != getattr(SamplerConfig, k)}
+
+
+def confidence_sampler_entry(dcfg: Any, knobs: Mapping[str, Any]) -> dict[str, Any]:
+    """The manifest's `sampler` block for a `ConfidenceSampler` job: every knob it set, and — when
+    `ptr_slots_min` is set — the module constant that rule reads (`PTR_SLOTS_TOPK`), so the scorer's
+    `sampler_signature` (`v5e_score`) sees a change to it as a different sampler. The pointer knobs
+    are NOT in `v5e_score.SAMPLER_PERF_KNOBS`: a job drawn with any of them on is another sampler,
+    and the bridge's like-for-like rule refuses to pair it with one drawn without."""
+    from scmd.model.sample import PTR_SLOTS_TOPK
+
+    return {"class": "ConfidenceSampler", "steps": dcfg.steps, "temperature": dcfg.temperature,
+            **({"syntax": dcfg.syntax} if dcfg.syntax != "off" else {}), **dict(knobs),
+            **({"ptr_slots_topk": PTR_SLOTS_TOPK} if "ptr_slots_min" in knobs else {})}
 
 
 def check_sampler_args(args: argparse.Namespace) -> bool:
@@ -445,6 +480,11 @@ def cmd_v5e_draw(args: argparse.Namespace) -> int:
         torch.set_num_threads(int(args.threads))
     is_tree = check_sampler_args(args)
     is_ar = str(args.sampler) == "ar"
+    if not (is_tree or is_ar or args.gold or args.gold_corrupt):
+        # refuse an impossible knob combination (e.g. --ptr-temperature at --temperature 0) before
+        # a checkpoint is loaded, not after
+        SamplerConfig(steps=int(args.steps), temperature=float(args.temperature),
+                      **confidence_knobs(args))
     abl = str(getattr(args, "ablation", "") or "")
     if abl and (args.gold or args.gold_corrupt or is_tree):
         raise SystemExit("--ablation deps_removed draws the MODEL with the gold slots deleted from "
@@ -568,25 +608,14 @@ def cmd_v5e_draw(args: argparse.Namespace) -> int:
              f"{entry['policy']}), {man['decode_errors']} unfinished, {man['wall_s']} s "
              f"({man['s_per_candidate']} s each) on {man['draw_identity']} -> {out}")
         return 0
-    # X-064 M0: the schedule knobs. Each defaults to SamplerConfig's own default, and a knob is
-    # recorded in the manifest only when it differs, so a default job's manifest is the shape every
-    # [S43f] manifest has and its draws are bitwise the campaign's.
-    knobs = {k: v for k, v in (("max_take_per_step", int(args.max_take_per_step)),
-                               ("seq_prefix_frac", float(args.seq_prefix_frac)),
-                               ("seq_prefix_order", str(args.seq_prefix_order)),
-                               ("schedule_domain", str(args.schedule_domain)),
-                               ("early_exit", bool(args.early_exit)),
-                               ("compact", bool(getattr(args, "compact", False))),
-                               ("shared_memory", bool(getattr(args, "shared_memory", False))))
-             if v != getattr(SamplerConfig, k)}
+    # X-064 M0's schedule knobs and WP-J's pointer knobs (`confidence_knobs`): recorded in the
+    # manifest only when they differ from SamplerConfig's defaults.
+    knobs = confidence_knobs(args)
     sampler = ConfidenceSampler(SamplerConfig(steps=dcfg.steps, temperature=dcfg.temperature, **knobs))
     man = D.run_draws(model, ema, src, targets, dcfg, sampler=sampler, tok=tok,
                       name_parts=layer.parts, device=device, out=out,
                       manifest={**common, "checkpoint": ck, "ema": True,
-                                "sampler": {"class": "ConfidenceSampler", "steps": dcfg.steps,
-                                            "temperature": dcfg.temperature,
-                                            **({"syntax": dcfg.syntax} if dcfg.syntax != "off"
-                                               else {}), **knobs}},
+                                "sampler": confidence_sampler_entry(dcfg, knobs)},
                       progress=_log if args.verbose else None, bare_of=bare_of)
     _log(f"{man['n_candidates']} candidates ({man['n_targets']} targets x {dcfg.n}), "
          f"{man['decode_errors']} undecodable, {man['wall_s']} s ({man['s_per_candidate']} s each) "
@@ -1255,6 +1284,17 @@ def register(sub: Any) -> None:
                    help="X-064: SamplerConfig.early_exit — stop a batch once every row's text up to "
                         "its first committed <eos> is final. EXACT (identical decoded draws and "
                         "generator state); at temperature > 0 needs --max-take-per-step 1")
+    p.add_argument("--ptr-first", action="store_true",
+                   help="WP-J (X-087 iv): SamplerConfig.ptr_first — within each step's take budget, "
+                        "positions whose choice is a pointer id are committed before content ones "
+                        "(with --max-take-per-step 1: the most confident pointer position first)")
+    p.add_argument("--ptr-temperature", type=float, default=None,
+                   help="WP-J: SamplerConfig.ptr_temperature — the pointer block's own temperature "
+                        "(q ∝ p^(1/T) per block on normalised log-probs); unset = --temperature, "
+                        "bitwise; refused at --temperature 0")
+    p.add_argument("--ptr-slots-min", type=int, default=0,
+                   help="WP-J: SamplerConfig.ptr_slots_min — a forced minimum of distinct pointer "
+                        "ids per proof, capped per row at its reachable slots (see SamplerConfig)")
     p.add_argument("--ablation", default="", choices=("", "deps_removed"),
                    help="X-087 (i), R1's control: draw with every gold slot deleted from BASE and "
                         "replaced by a matched distractor (assemble2.ABLATIONS); scored as the arm "

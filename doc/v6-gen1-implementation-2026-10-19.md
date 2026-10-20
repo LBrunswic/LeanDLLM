@@ -30,6 +30,7 @@
 | WP-G | A1 as ONE knob on A0's view (`data.train_families`, X-080); A5's AR twin (`configs/ar40m-v6.toml`, X-085) | `v6/wp-g-a1` | A1, A5 | DONE 2026-10-20 (§WP-G below) |
 | WP-H | the eval pieces the arms' reads lacked: A1 bridge check as scorer rows (X-080), per-slice gold/corrupt controls as scorer rows, X-087 (ii)/(iii) post-hoc strata tool, X-087 (i) `deps_removed` draw source | `v6/wp-h-eval` | A1's read (and so every arm's), every slice's validity, X-087 | DONE 2026-10-20 (§WP-H below) |
 | WP-I | tree-print port to v4.34.0 (scmd-bench `v6/wp-d`, without `exp/proof-syntax-mut`) + gold measurement on the 50-module smoke; `v5e-print-trees` (the print step in the scorer path, out of `tools/smoke/tree_micro.py`); `tree_gold_control.py` on `--scmd-bench/--spec` | `v6/wp-i-tree` | A4 (X-082) scoring | DONE 2026-10-20 (§WP-I below; scmd-bench 855a617 + 1282ce6) |
+| WP-J | X-087 (iv)'s sampler controls: `SamplerConfig.ptr_first` / `ptr_temperature` / `ptr_slots_min` (bitwise inert at defaults), `v5e-draw --ptr-first/--ptr-temperature/--ptr-slots-min` in the manifest's sampler block (so in `sampler_signature`); `gold_path.py` decisions for the five knobs it had not decided | `v6/wp-j-sampler` | X-087 (iv) | DONE 2026-10-20 (§WP-J below) |
 | WP-F | r4 follow-ups: `ckpt.keep_all`, decision floor 0.02 + Holm, `[curriculum]` caps in steps, `[eval].draws = 4` guard, content-key loss-threshold measurement | `v6/wp-f-r4` | every arm (r4 schedule), A8, A2 | four commits merged 2026-10-19 (5cace09, 99977ff, 64001bd, 3489dfb); the threshold measurement in progress |
 
 Merge order into `v6/gen1`: WP-0 → WP-A → WP-C → WP-B2 → WP-B1 → WP-D. Each WP commits with the
@@ -429,3 +430,73 @@ view) and a `configs/pilot40m-v6-tree.toml`; the full v6a tree dump; and, once t
 gold control through the RENDERER (`tree_gold_control.py --source sidecar` on v6, which also measures
 escapes). The print step itself no longer blocks.
 
+## WP-J — the pointer-at-sampling controls (done 2026-10-20, branch `v6/wp-j-sampler`; S50 PROVISIONAL)
+
+X-087 (iv), r4 change row 19. The v5e training review (2026-10-18) found the pointer policy present
+under teacher forcing (top-1 within the pointer block 0.48, rank ≤ 16 0.95) and gone at sampling
+(sampled pointer share 0.014–0.036 against gold 0.12–0.15). The deck's eval-only diagnosis asks three
+sampler-side controls; none existed. A POINTER id is any output id `>= V_out`
+(`heads.output_vocab(model.cfg)` = tokenizer vocabulary + named core, the `IdLayout` boundary
+`v5e_draw`'s `n_ptr` counts); core ids are not pointers. `V_out` is read only when a knob is on.
+
+**The rules, as implemented (`scmd/model/sample.py`, `SamplerConfig` docstrings carry the full text).**
+- `ptr_first: bool = False` — within each step's take budget (`_quota`, `max_take_per_step`, the policy
+  seam and `seq_prefix_*` all applied first), positions whose CHOICE is a pointer are taken before content
+  positions; the choice is the id about to be committed (the draw on a rankable row, the argmax on R10's
+  unrankable fallback). Each class keeps the active ranking's order and `_topk_mask`'s tie-break (two exact
+  top-k passes, not a shifted key); the take COUNT is `min(quota, eligible)` as before, so the loop length
+  and the generator use are unchanged at one take per step. Under `max_take_per_step = 1` (l1seq): if any
+  eligible position's choice is a pointer, the highest-ranked such position is committed, else the
+  highest-ranked content one. Under l1 the step's takes are settled pointers first. `conf_threshold`
+  still applies after.
+- `ptr_temperature: float | None = None` — the draw distribution becomes `q(x) ∝ p(x)^(1/T_x)`, `p` the
+  step's normalised distribution over the ids the draw is restricted to, `T_x = ptr_temperature` on the
+  pointer block and `temperature` elsewhere. It moves both the within-block shape and the pointer block's
+  share. Taken on log-probabilities because two temperatures on two blocks of RAW logits are not invariant
+  to the logits' offset (tested). `None` is the shipped `logits / temperature` (same expression, same bits);
+  a value equal to `temperature` is the same distribution, not the same bits. Refused at `temperature = 0`
+  and at `<= 0`. Truncation applies after it; an l1 re-draw (`ViewGrammar.settle`) uses the same tempering;
+  ranking keeps the untempered probability of the drawn token.
+- `ptr_slots_min: int = 0` — at every step but the last, per row: `need = min(ptr_slots_min, reachable) −
+  distinct`, with `distinct` the distinct pointer ids committed so far and `reachable` the distinct pointer
+  ids the row can ever commit (fixed at step 1). While `need > 0`, a CANDIDATE is an R10-eligible masked
+  position whose `PTR_SLOTS_TOPK = 4` most probable ids include a finite NEW pointer id. A row with a
+  candidate draws, at every candidate, from its new pointer ids only (inside the step's single categorical
+  call over the same shape — no extra RNG; at T = 0 the most probable new pointer) and takes only
+  candidates, at most `min(quota, need)`, in the active order (key: the untempered probability of the drawn
+  pointer). A row without a candidate steps as usual — so the minimum is enforced whenever the model offers
+  a new pointer in its top 4, and is NOT a guarantee (`Sampled.ptr_forced` counts forced commits). A row
+  with fewer reachable slots than the minimum is CAPPED, not refused (`Sampled.ptr_slots_capped`), because
+  a 0-slot target is ordinary; refused outright: a negative value, one above the canvas, or one above the
+  model's pointer axis (no row could meet it). An l1 re-draw of a forced take is unrestricted — legality
+  wins. `PTR_SLOTS_TOPK` is a module constant, recorded beside `ptr_slots_min` in the manifest
+  (`ptr_slots_topk`), so changing it changes the sampler signature.
+
+**Inertness.** `tests/fixtures/sampler_ptr_knobs_golden.json` holds 12 seeded draws (two batches of 6 sharing
+one generator, six schedules: greedy, the headline parallel draw, l1seq, `top_k` + eligible domain + greedy
+pad policy, `eos_mode = cut` + early exit, the positional sequential prefix) — ids and the generator's state
+— recorded at `fd211fa` BEFORE the knobs existed; the knobbed sampler at defaults (implicit and explicit)
+reproduces every one. Every pre-existing sampler test passes unchanged. The X-064 early-exit exactness
+(same text, same generator state) holds with all three knobs on (tested on a model that exits).
+
+**`v5e-draw`.** `--ptr-first`, `--ptr-temperature T`, `--ptr-slots-min K`; `confidence_knobs` /
+`confidence_sampler_entry` (`scmd/eval/v5e_cli.py`) put a set knob in the manifest's `sampler` block and
+leave an unflagged job's block in the [S43f] shape. The three are not in `v5e_score.SAMPLER_PERF_KNOBS`, so
+each is part of `sampler_signature` and the A1 bridge's like-for-like rule refuses a knobbed job against an
+unknobbed reference (tested both ways). Refused under `--sampler ar` / `tree` (`_FLAT_KNOBS`); an impossible
+combination is refused before a checkpoint loads.
+
+**`tools/measure/gold_path.py` decisions** (the guard
+`test_a_new_sampler_knob_cannot_be_added_without_someone_deciding_about_this_tool` was red at `fd211fa` on
+`compact`/`early_exit`/`shared_memory`, added by X-064 without a decision): `early_exit`, `compact`,
+`shared_memory` are MODELLED AS NO-OPS (an exact shortcut; a per-row skip of finished rows whose draws are
+the same per-row process; the same decoder function through another kernel schedule — none moves the
+per-row distribution `rollout` prices; their T > 0 regime needs `max_take_per_step = 1`, still refused);
+`ptr_first`, `ptr_temperature`, `ptr_slots_min` are UNMODELLED AND REFUSED (each changes the take or the
+draw). Recorded beside `_MODELLED`; the guard's expected set is updated and it passes.
+
+**What the diagnosis needs, and what is not done.** Per A0 endpoint: the headline (or l1seq) job plus one
+job per knob — e.g. `--ptr-first`, `--ptr-temperature 1.5`, `--ptr-slots-min 1` — each read by its
+manifest's `emitted_pointer_share` against the gold share and by pass@32 through `v5e-score`. No knob
+value is pre-registered here, and none is measured on a real checkpoint (no GPU in this package); an
+untrained tiny v5e model shows the levers move the pointer count in the expected direction only.
