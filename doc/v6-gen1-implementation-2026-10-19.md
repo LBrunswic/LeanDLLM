@@ -31,6 +31,7 @@
 | WP-H | the eval pieces the arms' reads lacked: A1 bridge check as scorer rows (X-080), per-slice gold/corrupt controls as scorer rows, X-087 (ii)/(iii) post-hoc strata tool, X-087 (i) `deps_removed` draw source | `v6/wp-h-eval` | A1's read (and so every arm's), every slice's validity, X-087 | DONE 2026-10-20 (§WP-H below) |
 | WP-I | tree-print port to v4.34.0 (scmd-bench `v6/wp-d`, without `exp/proof-syntax-mut`) + gold measurement on the 50-module smoke; `v5e-print-trees` (the print step in the scorer path, out of `tools/smoke/tree_micro.py`); `tree_gold_control.py` on `--scmd-bench/--spec` | `v6/wp-i-tree` | A4 (X-082) scoring | DONE 2026-10-20 (§WP-I below; scmd-bench 855a617 + 1282ce6) |
 | WP-J | X-087 (iv)'s sampler controls: `SamplerConfig.ptr_first` / `ptr_temperature` / `ptr_slots_min` (bitwise inert at defaults), `v5e-draw --ptr-first/--ptr-temperature/--ptr-slots-min` in the manifest's sampler block (so in `sampler_signature`); `gold_path.py` decisions for the five knobs it had not decided | `v6/wp-j-sampler` | X-087 (iv) | DONE 2026-10-20 (§WP-J below) |
+| WP-K | the maintainer's rulings of 2026-10-20 in code: R9 H = 2,048 + the contract's `index_pool` relaxation; R1 `--dense-names` default by release + the tree sidecar's original→dense leaf rename; R2 A8's config (`watch = "union"`, `delta = "relative"`); R12 `data.train_subsample` + A1b's config; R8/R10/R11 in the draft block | `v6/wp-k-rulings` | A8, A1b, A4's sidecar, A2's launch | DONE 2026-10-20 (§WP-K below) |
 | WP-F | r4 follow-ups: `ckpt.keep_all`, decision floor 0.02 + Holm, `[curriculum]` caps in steps, `[eval].draws = 4` guard, content-key loss-threshold measurement | `v6/wp-f-r4` | every arm (r4 schedule), A8, A2 | four commits merged 2026-10-19 (5cace09, 99977ff, 64001bd, 3489dfb); the threshold measurement in progress |
 
 Merge order into `v6/gen1`: WP-0 → WP-A → WP-C → WP-B2 → WP-B1 → WP-D. Each WP commits with the
@@ -517,3 +518,59 @@ job per knob — e.g. `--ptr-first`, `--ptr-temperature 1.5`, `--ptr-slots-min 1
 manifest's `emitted_pointer_share` against the gold share and by pass@32 through `v5e-score`. No knob
 value is pre-registered here, and none is measured on a real checkpoint (no GPU in this package); an
 untrained tiny v5e model shows the levers move the pointer count in the expected direction only.
+
+## WP-K — the rulings of 2026-10-20 in code (done 2026-10-20, branch `v6/wp-k-rulings`; S50 PROVISIONAL)
+
+**R9, H = 2,048.** `PILOT_V6` / `MICRO_V6` / `SMALL_V6` carry `index_pool = V6_INDEX_POOL = 2048` (the AR twin
+is `PILOT_V6.matched_ar()`, so it follows). Index tokens are input-only ids after the pointers, so `V_out`
+(3,060), the pointer ids, `out_dim` and R9's exchangeable mass (0.04015) do not move; `<c>` 4,212 → 5,236; the
+parameter count gains 1,024 × d: **pilot 47,744,513 → 48,268,801, micro 7,677,697 → 7,939,841, small 407,473 →
+456,625 [d]** (checked against the built `SMALL_V6`, whose R9 solve still brackets the v6 target). The contract
+(`scmd.train.v5e.contract`) relaxes `index_pool` ONLY: a model pool ≥ the view's recorded H is admitted and
+recorded as `model_index_pool` (only when it differs, so every v5e run's record is unchanged); a smaller pool and
+every lt/ly/lp/k_max mismatch stay refused. One existing test case moved with it: the "larger pool is a problem"
+case of `test_each_geometry_or_vocabulary_disagreement_is_a_problem` became a smaller pool. The v6 view specs keep
+`index_pool = 1024` (it is in the building view's `view_id`; comments only).
+
+**R1, renamed rows.** (i) `v5e-verify --dense-names` has no fixed default: `v5e_dense.default_mode` reads the
+release's MANIFEST — `derive` on `scmdb/5` with `locals_dense`, `reject` otherwise — and the verdicts meta records
+`dense_names_policy {effective, given, release_default}`. (ii) The tree half LANDED, offline, no Lean:
+`python -m scmd.lean.v5e_dense tree-maps --trees <dump> --release <v6a> --scmd-bench <checkout> --out maps.jsonl`
+derives, per tree row, the compaction's FORWARD substitution in the scmd-bench checkout (`dense_invert.unit_map`
+— gate 5's derivation — checked against the served proof; the substitution is `compact.scan`'s and must reproduce
+the compacted proof, else `forward_mismatch`); `scmd.data.tree.build --dense-maps maps.jsonl` renames `src`, the
+leaf each substitution falls in (a local or the head of a dotted ident) and every byte offset in
+`syntax`/`refs`/`term_ranges`; a refused row is a root escape under the appended ledger class
+`dense_map_refused`. Tested on real fixture rows renamed away from their view names (length-changing, dotted
+head, a swap): align fails before and the three-pass build reproduces the unrenamed rows' arrays exactly after;
+the producer is tested against `~/scmd-bench-lead/v6-wpd` on a synthetic release.
+
+**R2, A8.** `configs/pilot40m-v6-curriculum.toml` (header is the spec). Two `[curriculum]` keys were needed:
+`watch = "union"` (the per-phase `watch` could name only a slice, and phase 0 may set none, so the first advance
+could never read the union) and `delta = "relative"` (the table's rule was ABSOLUTE, `best − min_delta`; the
+ruling's 0.75% is a relative change — the statistic the noise was measured in — so `min_delta = 0.0075` is read as
+0.75% of the best read). Both appear in `resolved()` only off their defaults. **Eval cadence: 1,000 steps for the
+whole run** (one value per run; A0 reads every 5,000): at 5,000 the phase-1 window (5,046 → 25,230) holds 4 reads
+and "best + 3 stalls" first fires at the cap, at 1,000 it holds 20 and the earliest advance is step 9,000; price
+~13–18% of wall-clock (~757 reads ≈ 25 h over the trunk). **Found and fixed:** `check_curriculum` refused any
+`schedule_total_steps` ≠ `[curriculum].total_steps`, so A8's 1× branch (its own config with
+`--set optim.schedule_total_steps=252300`) was refused, and moving `curriculum.total_steps` too is refused by
+`require_branchable`; a shorter schedule is now admitted iff it ends at or after the last boundary (126,150), so the
+branch is the one key and admissible (tested with A0's other arms).
+
+**R12, A1b.** `data.train_subsample = {n, seed}`: the n train-universe rows with the smallest
+`sha256("scmd/train-subsample/v1/<seed>/<const id>")`, iterated by the index stream only — `train_families`'
+plumbing exactly (record, start event, resume drift, refusals, plus refused beside `train_families`). It is a TRAIN
+key, not a view change, so no view code and no `view_id` moved. `configs/pilot40m-v6-a1b.toml`: `n = 226829` is
+A1's kept-row count on the STAND-IN view and must be re-pinned on the encode view (a test asserts the equality once
+`corpus_v6_ml_view` exists). `configs/micro.toml` declares it inert (`{}`), the only other config whose hash moves.
+
+**R8, R10, R11 in the draft block.** `a2_clip_norm_rule` / `a2_clip_norm_base` and the required row
+`train.a2_clip_ratio_median`, which `tools/measure/pad_norm_content.py`'s record now carries (`gate_row`);
+`bridge_ci_decides = false` and the clause's "not decided" replaced by the ruling; controls per (view, slice), with
+A4's tree view gated on its own `tt.gold_control` (one tt-score run per slice). R4–R7 needed no code here (R4 is an
+operations order; R5–R7 are WP-E's, still not started).
+
+**Not done.** WP-E (A6). The A8 phase-keyed eval cadence (a code change; not built). A1b's n re-pin and every
+placeholder waiting on the encode view. The A2 ratio measurement (GPU host, needs an A0 trunk checkpoint).
+
