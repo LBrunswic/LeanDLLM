@@ -941,9 +941,87 @@ def batch_spans(rows: Sequence[Sequence[tuple[int, int]]]) -> list[list[Span]]:
     return [[Span(int(a), int(b)) for a, b in row] for row in rows]
 
 
+# ══ A6 (X-083 phase 2): the dynamic-vocabulary objective ══════════════════════════════════════════
+class DvObjective:
+    """§6's `1/t` masked cross-entropy over A6's joint `[V_out | K | Lt | Ly | 4]` columns
+    (`scmd.model.dv.DvLayout`), with R14's coupled draw (`scmd.model.noise.corrupt_coupled`).
+
+    The estimator is `MdlmObjective`'s at its defaults — gather the masked positions, cross-entropy
+    against the gold column, weight `schedule.weight(t)`, sum and denominator — and it stays EXACT
+    under D6 because R14 couples each proof declaration with its uses at DRAW time: one coin per
+    merged unit, so every position's masking marginal is `mask_prob(t)` and the weight that cancels
+    it is unchanged (design note §7, Q9 (c); `test_model_dv_noise.py` measures the per-position
+    rate). Nothing P17 / X-071 adds (`pad_weight`, `pad_norm`, `t_weight`, `p_block`) is offered
+    here: each is a second decision for A6 and would be its own arm.
+
+    `ptr_pred_n` / `ptr_gold_n` count POINTERS AT DECLARATIONS (entry, target binder, proof binder
+    columns; not allocations) over the scored positions — R9's two counts restated over A6's
+    output (the band itself is the gates' to restate).
+    """
+
+    def __init__(self, *, schedule: Schedule = LINEAR, p_tac: float = P_TAC, seed: int = 0,
+                 mask_id: int = MASK_ID) -> None:
+        if not 0.0 <= p_tac <= 1.0:
+            raise ObjectiveError(f"p_tac must be in [0, 1], got {p_tac}")
+        self.schedule = schedule
+        self.p_tac = float(p_tac)
+        self.mask_id = int(mask_id)
+        self.generator = torch.Generator(device="cpu").manual_seed(int(seed))
+
+    def draw(self, batch: Mapping[str, Any], *, t: Tensor | None = None) -> Corruption:
+        from scmd.model.noise import corrupt_coupled
+
+        y0 = batch["proof"]
+        if "couple_of" not in batch:
+            raise ObjectiveError("a DV batch carries `couple_of` (R14's declaration of each proof "
+                                 "use); without it the draw cannot keep D6 and the 1/t weight both")
+        if t is None:
+            t = self.schedule.sample_t(int(y0.shape[0]), generator=self.generator,
+                                       device=y0.device)
+        spans = batch.get("spans") if self.p_tac > 0.0 else None
+        if self.p_tac > 0.0 and spans is None:
+            raise ObjectiveError(f"p_tac = {self.p_tac} but the batch carries no `spans`")
+        return corrupt_coupled(y0, t=t, couple_of=batch["couple_of"], schedule=self.schedule,
+                               spans=batch_spans(spans) if spans is not None else None,
+                               p_tac=self.p_tac, generator=self.generator, mask_id=self.mask_id)
+
+    def terms(self, model: Any, batch: Mapping[str, Any], *,
+              corruption: Corruption | None = None) -> LossTerms:
+        require_arm(model, causal=False, who="DvObjective")
+        if not getattr(model.cfg, "dv", False):
+            raise ObjectiveError("DvObjective needs a dv=True model")
+        c = self.draw(batch) if corruption is None else corruption
+        y0 = batch["proof"]
+        denc = model.encode_dv(batch)
+        logits = model.decode_dv(denc, c.y_noisy)
+        layout = model.dv_layout(denc, int(y0.shape[1]))
+        flat, gold = _gather_masked(logits, y0, c.masked)
+        losses = _ce_from_gathered(flat, gold)
+        sel = c.masked.reshape(-1)
+        t_pos = c.t.to(logits.device).unsqueeze(1).expand_as(c.masked).reshape(-1)[sel]
+        weights = self.schedule.weight(t_pos).to(losses.dtype)
+        pred = flat.argmax(-1)
+        counts = (int(layout.is_pointer(pred).sum()), int(layout.is_pointer(gold).sum()))
+        return _terms_from_positions(losses, weights, t_pos, ptr_counts=counts,
+                                     n_examples=int(y0.shape[0]))
+
+    __call__ = terms
+
+
+def dv_pointer_accuracy(logits: Tensor, gold: Tensor, layout: Any,
+                        positions: Tensor | None = None) -> tuple[int, int]:
+    """`(correct, n)` over positions whose gold is a POINTER AT A DECLARATION: the argmax equals it.
+    `positions` (bool, `gold`'s shape) restricts the count, e.g. to the masked positions."""
+    sel = layout.is_pointer(gold)
+    if positions is not None:
+        sel = sel & positions
+    pred = logits.argmax(-1)
+    return int((pred[sel] == gold[sel]).sum()), int(sel.sum())
+
+
 __all__ = ["AR_SCORINGS", "CLASS_CONTENT", "CLASS_EOS", "CLASS_NAMES", "CLASS_POINTER",
-           "CLASS_TAIL", "N_T_BUCKETS", "PAD_NORMS", "T_WEIGHTS", "ArObjective", "LossTerms",
-           "MdlmObjective",
+           "CLASS_TAIL", "N_T_BUCKETS", "PAD_NORMS", "T_WEIGHTS", "ArObjective", "DvObjective",
+           "LossTerms", "MdlmObjective", "dv_pointer_accuracy",
            "NelboCheck", "ObjectiveError", "ScoredPositions", "batch_spans", "cart_weights",
            "encode_batch", "hand_written_weights", "nelbo_monte_carlo", "per_position_ce",
            "position_classes", "proof_lengths", "require_arm", "t_bucket", "with_eos"]

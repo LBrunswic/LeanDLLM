@@ -413,6 +413,105 @@ def corrupt(y0: Tensor, *, t: Tensor, schedule: Schedule | None = None,
                       span_covered_frac=(covered / (b * ly)) if b * ly else 0.0)
 
 
+# ══ A6 (X-083): R14's coupled units — a declaration and its uses under ONE coin ══════════════════
+def coupled_unit_index(ly: int, couple_of: Sequence[int], *, units: Sequence[Span] | None = None
+                       ) -> list[int]:
+    """`(ly,)` list: each position's merged-unit REPRESENTATIVE (the unit's smallest position).
+
+    The base units are the tactic `units` (each `[start, end)`, already `atomic_units`-disjoint) and
+    a singleton for every position no unit covers (the token-granular draw passes `units=None`, so
+    every position starts alone). Then R14 (the maintainer, 2026-10-20, Q9 option (c)): for every
+    proof use `p` of a PROOF declaration, `couple_of[p]` is the declaration's position, and the unit
+    holding the declaration and the unit holding the use become ONE unit (union-find). Statement
+    binders and entry heads are never noised, so they couple nothing (`couple_of` is −1 there).
+    `scmd.data.view.dv_example.coupled_units` is the data side's reference merge; the test checks the
+    two agree."""
+    rep = list(range(ly))
+    if units is not None:
+        for u in units:
+            lo, hi = int(u.start), min(int(u.end), ly)
+            for p in range(lo, hi):
+                rep[p] = lo
+    parent = list(range(ly))
+
+    def find(x: int) -> int:
+        while parent[x] != x:
+            parent[x] = parent[parent[x]]
+            x = parent[x]
+        return x
+    for p in range(ly):
+        a = find(rep[p])
+        if a != p and parent[p] == p:
+            parent[p] = a
+    for p, dp in enumerate(couple_of[:ly]):
+        dp = int(dp)
+        if dp < 0:
+            continue
+        if not 0 <= dp < ly:
+            raise NoiseError(f"couple_of[{p}] = {dp} is outside the Ly = {ly} proof block")
+        a, b = find(p), find(dp)
+        if a != b:
+            parent[max(a, b)] = min(a, b)
+    return [find(p) for p in range(ly)]
+
+
+def corrupt_coupled(y0: Tensor, *, t: Tensor, couple_of: Tensor, schedule: Schedule | None = None,
+                    spans: Sequence[Sequence[Span]] | None = None, p_tac: float = 0.0,
+                    generator: torch.Generator | None = None, mask_id: int = MASK_ID) -> Corruption:
+    """A6's `q(y_t | y_0)`: `corrupt`'s two granularities with R14's coupling, ONE coin per merged
+    unit — so every position is masked with probability exactly `mask_prob(t)` and the `1/t` weight
+    is the exact NELBO weight, unchanged (a merged unit is one larger dimension whose tokens the
+    model predicts factorised, the estimator `[S10]`'s tactic units already rely on).
+
+    D6 then holds BY CONSTRUCTION: a use and its declaration share a coin, so no draw leaves a use
+    visible with its declaration masked (`lc`'s DV5).
+
+    Draws, always and in this order: the coin `(B,)`, the token-unit uniforms `(B, Ly)`, the
+    tactic-unit uniforms `(B, Ly)` — a fixed amount per call, whatever the coin says (the purity rule
+    of `corrupt`). Each merged unit reads the uniform at its representative position. `p_tac > 0`
+    needs `spans` (the same refusal as `corrupt`). `corrupt` itself is untouched: this is a second
+    function, called only by `scmd.model.objective.DvObjective`."""
+    if y0.dim() != 2:
+        raise NoiseError(f"y0 must be (B, Ly), got {tuple(y0.shape)}")
+    b, ly = y0.shape
+    if t.shape != (b,):
+        raise NoiseError(f"t must be (B,) = ({b},), got {tuple(t.shape)}")
+    if couple_of.shape != (b, ly):
+        raise NoiseError(f"couple_of must be (B, Ly) = ({b}, {ly}), got {tuple(couple_of.shape)}")
+    if not 0.0 <= p_tac <= 1.0:
+        raise NoiseError(f"p_tac must be in [0, 1], got {p_tac}")
+    if p_tac > 0.0 and spans is None:
+        raise NoiseError("p_tac > 0 with no spans (the `corrupt` refusal): pass `[[] …]` for none")
+    if spans is not None and len(spans) != b:
+        raise NoiseError(f"{len(spans)} span lists for {b} examples")
+    device = y0.device
+    p = (schedule or LINEAR).mask_prob(t).to(device).unsqueeze(1)
+    coin = _rand((b,), generator=generator, device=device)
+    tactic = coin < p_tac
+    u_tok = _rand((b, ly), generator=generator, device=device)
+    u_tac = _rand((b, ly), generator=generator, device=device)
+    cpl = couple_of.detach().cpu().tolist()
+    tok_rep, tac_rep = [], []
+    n_merged = covered = 0
+    for r in range(b):
+        tok_rep.append(coupled_unit_index(ly, cpl[r]))
+        if spans is not None:
+            units, merged = atomic_units(spans[r])
+            n_merged += merged
+            covered += sum(min(u.end, ly) - u.start for u in units if u.start < ly)
+            tac_rep.append(coupled_unit_index(ly, cpl[r], units=[u for u in units if u.start < ly]))
+        else:
+            tac_rep.append(tok_rep[-1])
+    i_tok = torch.tensor(tok_rep, dtype=torch.long, device=device)
+    i_tac = torch.tensor(tac_rep, dtype=torch.long, device=device)
+    m_tok = torch.gather(u_tok, 1, i_tok) < p
+    m_tac = torch.gather(u_tac, 1, i_tac) < p
+    masked = torch.where(tactic.unsqueeze(1), m_tac, m_tok)
+    y_noisy = torch.where(masked, torch.full_like(y0, mask_id), y0)
+    return Corruption(y_noisy=y_noisy, masked=masked, t=t, tactic=tactic, n_merged=n_merged,
+                      span_covered_frac=(covered / (b * ly)) if b * ly else 0.0)
+
+
 # ══ X-071: block-autoregressive masking ══════════════════════════════════════════════════════════
 def block_bounds(length: int, ly: int, block_len: int = BLOCK_LEN, *,
                  units: Sequence[Span] | None = None) -> tuple[list[int], bool]:
@@ -553,4 +652,4 @@ def tactic_atomic_frac(masked: Tensor, spans: Sequence[Sequence[Span]]) -> float
 
 __all__ = ["BLOCK_LEN", "BLOCK_UNITS", "LINEAR", "P_TAC", "T_MAX", "T_MIN", "Corruption",
            "NoiseError", "Schedule", "Span", "atomic_units", "block_ar", "block_bounds", "corrupt",
-           "tactic_atomic_frac", "unit_index"]
+           "corrupt_coupled", "coupled_unit_index", "tactic_atomic_frac", "unit_index"]
