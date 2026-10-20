@@ -94,8 +94,9 @@ def _hole_const(x: Any) -> int | None:
     return -1 if x == HOLE else None
 
 
-def symbolise_term(symbols: Sequence[Any]) -> Symbols:
-    """A term-family stream (`term.SExpr.render`'s output) as cst2k symbols. Raises `SymbolRefusal`."""
+def symbolise_term(symbols: Sequence[Any], *, local_cap: int | None = LOCAL_CAP) -> Symbols:
+    """A term-family stream (`term.SExpr.render`'s output) as cst2k symbols. Raises `SymbolRefusal`.
+    `local_cap=None`: A6's dynamic locals (no per-text cap; the binder names stay in the keys)."""
     keys: list[str] = []
     holes: list[tuple[int, int]] = []
     hole_text: list[str] = []
@@ -135,7 +136,7 @@ def symbolise_term(symbols: Sequence[Any]) -> Symbols:
         elif x in BRACKETS or x == HIDDEN:
             keys.append(SYNTAX + x)
         elif _BINDER.fullmatch(x):
-            if local_index(x) >= LOCAL_CAP:
+            if local_cap is not None and local_index(x) >= local_cap:
                 raise SymbolRefusal(LOCAL_OVERFLOW, pos, x)
             keys.append(LOCAL + x)
         elif _UNIV.fullmatch(x):

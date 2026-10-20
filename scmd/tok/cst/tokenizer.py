@@ -143,6 +143,13 @@ class Cst2k:
         return len(self.token_view)
 
     @property
+    def dynamic_locals(self) -> bool:
+        """A6's tokenizer (`cst2k_v6dv`, X-083 phase 2): no local is a row; a local encodes as its
+        kind's placeholder row (`symbols.DYN_LOCAL_KEYS`), with no per-text cap, and a `where` helper
+        (`auxlocal`) is a local of kind constant. Set by the base rule the card records."""
+        return bool((self.card.get("rule") or {}).get("dynamic_locals", False))
+
+    @property
     def tokenizer_id(self) -> str:
         return str(self.card.get("tokenizer_id", ""))
 
@@ -162,7 +169,7 @@ class Cst2k:
 
     def symbolise(self, text: str, refs: Iterable[Any] = (), locals: Iterable[Any] | None = None, *,
                   scopes: Iterable[str] = (), tactics: Sequence[tuple[int, int, str]] | None = None,
-                  kind: str = "print") -> Symbols:
+                  kind: str = "print", inserts: Sequence[tuple[int, str]] = ()) -> Symbols:
         """Lean's lexer with the global token table plus the scoped tokens of `scopes`, then each
         lexeme classified (`scmd.tok.cst.symbols`). `refs` are the text's reference spans `(start,
         end, const_id, kind)` (or the view's `Ref`), `locals` its binder table's view: `(start, end,
@@ -177,14 +184,17 @@ class Cst2k:
         if kind not in ("print", "proof"):
             raise ValueError(f"kind must be 'print' or 'proof', not {kind!r}")
         words = self.table.scoped_words() if kind == "print" else frozenset()
+        dyn = {"local_cap": None, "aux_as_local": True, "inserts": inserts} if self.dynamic_locals else {}
+        if inserts and not self.dynamic_locals:
+            raise ValueError("an inserted declaration token (V-3) is A6's: this tokenizer has static locals")
         return symbolise(text, refs, locals, matcher=self.table.matcher(scopes), tactics=tactics,
-                         notation_words=words)
+                         notation_words=words, **dyn)
 
     def symbolise_term(self, symbols: Sequence[Any]) -> Symbols:
         """A term-family stream (the view's kernel-term S-expression: symbol strings, a `Hole` where a
         constant stands) as base symbols (`scmd.tok.cst.term`). Raises `SymbolRefusal` (literals,
         a 65th binder of a kind, a symbol of no class), never spells a name."""
-        return _symbolise_term(symbols)
+        return _symbolise_term(symbols, local_cap=None) if self.dynamic_locals else _symbolise_term(symbols)
 
     def decode_term(self, ids: Sequence[int], fills: Sequence[Any] | None = None) -> list[Any]:
         """The term symbols `ids` encode: `P` at each name slot, or the next of `fills` when given
@@ -207,14 +217,26 @@ class Cst2k:
     def merge_view(self, sym: Symbols) -> str:
         """`sym` as the merges see it: one character per base symbol, `P` per name. A file of these,
         one text per line over the train split, is the fit text (`fit.fit_artifact`)."""
-        return merge_view(sym, self.alphabet)[0]
+        return merge_view(sym, self.alphabet, dynamic_locals=self.dynamic_locals)[0]
 
     def encode(self, sym: Symbols) -> tuple[list[int], list[tuple[int, int]]]:
         """`(ids, holes)`: ids in `[0, V)` with `HOLE_ID` at each constant, and `holes = [(position,
         const_id)]`. Raises `EncodeRefusal` for a symbol outside the base (Article 6, never `<unk>`)."""
-        view, fill = merge_view(sym, self.alphabet)
+        view, fill = merge_view(sym, self.alphabet, dynamic_locals=self.dynamic_locals)
         ids, toks = encode_view(view, fill, self.alphabet, self.merges, self.token_id)
         return ids, holes_of(ids, toks, sym)
+
+    def name_positions(self, sym: Symbols) -> dict[int, int]:
+        """For every NAME symbol of `sym` (a hole or a local: a `P` of the merge view), the position of
+        its filler in `encode(sym)`'s ids. Exact under any merges (a filler follows its template), so a
+        link to a local symbol lands on the local's own id and never on a template (A6's links)."""
+        view, fill = merge_view(sym, self.alphabet, dynamic_locals=self.dynamic_locals)
+        _ids, toks = encode_view(view, fill, self.alphabet, self.merges, self.token_id)
+        at = [q for q, t in enumerate(toks) if t == NAME_CHAR]
+        names = [i for i, c in enumerate(view) if c == NAME_CHAR]
+        if len(at) != len(names):
+            raise RuntimeError(f"{len(names)} names, {len(at)} fillers")
+        return dict(zip(names, at))
 
     def id_offsets(self, sym: Symbols) -> list[tuple[int, int]]:
         """Each id of `encode(sym)` as a `[start, end)` range of `sym`'s text (code points), so a text
@@ -225,7 +247,7 @@ class Cst2k:
         (no merges) are the symbols' own ranges."""
         if not sym.offs:
             raise ValueError("id_offsets needs a text's symbols (a term stream has no text offsets)")
-        view, fill = merge_view(sym, self.alphabet)
+        view, fill = merge_view(sym, self.alphabet, dynamic_locals=self.dynamic_locals)
         _ids, toks = encode_view(view, fill, self.alphabet, self.merges, self.token_id)
         out: list[tuple[int, int]] = []
         pos = 0                     # the next symbol a token starts at

@@ -40,7 +40,7 @@ from scmd.common.schemas import SPECIAL_TOKENS
 from scmd.tok.cst.encode import (CUT_AFTER_KEYS, ISOLATE_KEYS, MAX_TOKEN_LENGTH, NAME_CHAR, Alphabet,
                                  cut_pattern, split_pattern)
 from scmd.tok.cst.term import ANNOTATION, MARKERS, TERM
-from scmd.tok.cst.symbols import (AUXLOCAL, CANONICAL_LOCAL, CASE, GLUE, KEYWORD, LABEL, LAYOUT,
+from scmd.tok.cst.symbols import (AUXLOCAL, CANONICAL_LOCAL, CASE, DYN_LOCAL_KEYS, GLUE, KEYWORD, LABEL, LAYOUT,
                                   LOCAL, LOCAL_CAP, MAX_LAYOUT, NAMED_ARG, NAMESPACE, NOTATION,
                                   NUMERAL, OPTION, PATTERN, SIMPSET, SPACE, SPECIAL_LOCALS, SYNTAX,
                                   TACTIC, UNIVERSE)
@@ -71,9 +71,24 @@ class BaseRule:
     ambient: tuple[str, ...] = ()
     #: the term family's companion markers, rows by construction (the term keywords are closed)
     term_markers: tuple[str, ...] = MARKERS
+    #: A6 (X-083 phase 2, `cst2k_v6dv`): no local is a row. The canonical indices, `this` and the
+    #: machine locals give way to the three placeholder rows of `symbols.DYN_LOCAL_KEYS` (term, hyp,
+    #: helper), `local_cap` is moot, and `auxlocal` leaves `never_words` (a `where` helper is a local
+    #: of kind constant, V-4). Off, the base is exactly as before (and `as_dict` omits the key, so
+    #: every existing artifact's card, and so its `tokenizer_id`, is unchanged).
+    dynamic_locals: bool = False
 
     def as_dict(self) -> dict[str, Any]:
-        return asdict(self)
+        d = asdict(self)
+        if not self.dynamic_locals:
+            d.pop("dynamic_locals")
+        return d
+
+    @classmethod
+    def dynamic(cls, **kw: Any) -> "BaseRule":
+        """A6's rule: `dynamic_locals` on and `auxlocal` admitted."""
+        never = tuple(w for w in kw.pop("never_words", NEVER_WORDS) if w != AUXLOCAL)
+        return cls(dynamic_locals=True, never_words=never, **kw)
 
 
 def canonical_locals(cap: int = LOCAL_CAP) -> list[str]:
@@ -132,13 +147,17 @@ def base_symbols(census: Census, rule: BaseRule = BaseRule()) -> tuple[list[str]
         put(f"{LAYOUT}{w}", "layout")
     for c in sorted(census.numerals):
         put(NUMERAL + c, "numeral")
-    for x in canonical_locals(rule.local_cap):
-        put(LOCAL + x, "local")
-    for x in sorted(SPECIAL_LOCALS):
-        put(LOCAL + x, "local")
-    for x, n in sorted(census.locals_.items()):
-        if not CANONICAL_LOCAL.fullmatch(x) and x not in SPECIAL_LOCALS and n >= rule.word_floor:
-            put(LOCAL + x, "local_machine")
+    if rule.dynamic_locals:
+        for k in DYN_LOCAL_KEYS:
+            put(k, "local_placeholder")
+    else:
+        for x in canonical_locals(rule.local_cap):
+            put(LOCAL + x, "local")
+        for x in sorted(SPECIAL_LOCALS):
+            put(LOCAL + x, "local")
+        for x, n in sorted(census.locals_.items()):
+            if not CANONICAL_LOCAL.fullmatch(x) and x not in SPECIAL_LOCALS and n >= rule.word_floor:
+                put(LOCAL + x, "local_machine")
     syntax: dict[str, str] = {t: "token" for t, n in census.syntax.items() if n >= 1}
     for c in rule.closed_words:
         for w, n in census.words.get(c, {}).items():

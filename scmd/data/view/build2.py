@@ -325,7 +325,8 @@ class ViewBuilder2:
         # per-scope binder numbering (ruling A, 2026-10-05): a binder past the 64-row cap takes the
         # smallest index free in its scope; the kernel term (its alpha digest) does not move
         from scmd.tok.cst.term import fold_binders
-        folded = fold_binders(symbols)
+        # A6's dynamic locals have no per-text cap: nothing to fold, the binder names stay the kernel's
+        folded = list(symbols) if getattr(self.tok, "dynamic_locals", False) else fold_binders(symbols)
         if folded != list(symbols):
             self.stats.term["streams_binders_folded"] += 1
         return self.tok.symbolise_term(folded)
