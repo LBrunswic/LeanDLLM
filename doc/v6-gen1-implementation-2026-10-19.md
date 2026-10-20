@@ -59,6 +59,7 @@ the integrator runs the full unit+cpu suite before each merge.
 | R15 | A6, the data additions the v6 view lacks | **all four: V-1 slot-body binder links, V-2 term-target links, V-3 `this` links, V-4 `where`/`let rec` helpers** | V-3/V-4 need scmd-bench-side links; A6 has its own view (the tokenizer drops static locals) |
 | R16 | H revisited on the ENCODE view (fitted ids): index overflow at H = 1,024 is 0.08% of loads (0.0% within Lt/Lp), under the 0.1% bar | **revert to H = 1,024 by the rule** (R9's 2,048 rested on the stand-in's base-symbol count, 0.34%) | v6 tiers back to `index_pool = 1024`; the contract's "tier pool ≥ view pool" relaxation stays (harmless) |
 | R17 | Lt 1,024 / Ly 512 on the encode view: 59,116 candidates (≈ 9.6%) refused for length — 38,410 kernel-term targets (≈ 24% of term-form rows, mostly FLT statements with no faithful print), 20,627 long proofs | **keep 1,024 / 512**, disclosed | the generation excludes long term-form statements and the longest proofs; held-out slices are drawn from the same population, so reads stay consistent |
+| R18 | ~1,733 structure-instance proofs (`theorem … : S where field := …`, 0.28% of the base view) refused as `tokenizer:undeclared_word` — their field label falls below the floor-20 word floor (the cost of R-floor of 2026-10-19, diagnosed by WP-E2-data; not a view defect) | **accept the loss, disclosed** | no rule moves, no rebuild; recorded beside R17's length refusals |
 
 ## Decisions surfaced to the maintainer by this work (not taken here)
 
