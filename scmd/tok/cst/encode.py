@@ -25,7 +25,7 @@ import re
 from dataclasses import dataclass, field
 from typing import Final, Mapping, Sequence
 
-from scmd.tok.cst.symbols import HOLE, LAYOUT, LOCAL, Symbols
+from scmd.tok.cst.symbols import HOLE, LAYOUT, LOCAL, Symbols, dyn_local_key
 
 PUA_BASE: Final[int] = 0xF0000
 NAME_CHAR: Final[str] = "P"
@@ -189,21 +189,28 @@ class Merges:
 NEVER_ENCODED: Final[frozenset[str]] = frozenset({"auxlocal"})
 
 
-def merge_view(sym: Symbols, alphabet: Alphabet, word_class: Mapping[int, str] | None = None
-               ) -> tuple[str, list[int]]:
+def merge_view(sym: Symbols, alphabet: Alphabet, word_class: Mapping[int, str] | None = None, *,
+               dynamic_locals: bool = False) -> tuple[str, list[int]]:
     """The merge-view string of `sym`, and per character its filler id (`HOLE_ID` for a constant,
     the row for a local) or -2 for a symbol that is not a name. Refuses a symbol outside the base,
-    and a word of a class no row stands for (`NEVER_ENCODED`)."""
+    and a word of a class no row stands for (`NEVER_ENCODED`).
+
+    `dynamic_locals` (A6, `cst2k_v6dv`): every local is filled with its KIND's placeholder row
+    (`symbols.dyn_local_key`), whatever its name, and `NEVER_ENCODED` is empty: a `where` helper is a
+    local of kind constant there (V-4), so no word class is refused for what it names."""
     chars: list[str] = []
     fill: list[int] = []
     wc = sym.word_class if word_class is None else word_class
+    never = frozenset() if dynamic_locals else NEVER_ENCODED
     for i, k in enumerate(sym.keys):
         if k == HOLE:
             chars.append(NAME_CHAR)
             fill.append(HOLE_ID)
             continue
+        if dynamic_locals and k[0] == LOCAL:
+            k = dyn_local_key(k[1:])
         j = alphabet.id_of.get(k)
-        if j is None or wc.get(i) in NEVER_ENCODED:
+        if j is None or wc.get(i) in never:
             raise EncodeRefusal(_missing_reason(k, i, wc), k, wc.get(i, ""))
         chars.append(alphabet.char[j])
         fill.append(j if k[0] == LOCAL else -2)

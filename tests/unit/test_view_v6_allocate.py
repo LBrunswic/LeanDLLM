@@ -256,9 +256,10 @@ def test_the_serialiser_numbers_a_linked_shard(tmp_path):
     dv_ok(a)
     assert not a.refused and x.diag["stubs"] == 2
     heads = [sg.head for sg in x.segments if sg.head is not None]
-    # stubs first (they name nothing), then 2 before 1 (1's statement names 2) and before 4 (its eqn)
-    assert sorted(heads[:2]) == [3, 5] and heads[2] == 2 and heads[3:] == [1, 4]
-    assert all(sg.n == 1 for sg in x.segments[:2]) and x.tiers[:2] == ["stub", "stub"]
+    # 2 before 1 (1's statement names 2) and before 4 (its eqn); R13: each stub immediately before
+    # the first entry naming it (5 before 2, whose own view names it; 3 before 1)
+    assert heads == [5, 2, 3, 1, 4]
+    assert [x.tiers[j] for j in (0, 2)] == ["stub", "stub"] and all(x.segments[j].n == 1 for j in (0, 2))
     assert a.entity_kind[a.entity.index(("c", 5))] == "type"
     # the term definition's `%v x₀ %^ 1` is its OUTER binder
     j2 = [sg.head for sg in x.segments].index(2)
@@ -381,11 +382,12 @@ def test_on_the_fixture_shown_entries_begin_with_heads_and_the_self_reference_is
     assert a1.dyn == a2.dyn and dump_record("x", a1, salt=b"s") == dump_record("x", a2, salt=b"s")
 
 
-def test_nothing_imports_the_allocator_but_dv_dump_and_the_dv_decoder():
-    """Phase 1 was inert: only `cli2`'s `dv-dump` imported it. Phase 2's model half adds ONE importer,
-    `decode2.decode_proof_dv` (the numbering derived after decoding, Q8 option 1) — inside the function,
-    so `import scmd.data.view.decode2` still does not load it. M3 never imports it (`scmd.model.dv*`
-    name it in prose only): the model sees no D-id. Read off the import statements (AST), not the text."""
+def test_nothing_imports_the_allocator_but_its_three_function_local_users():
+    """Phase 1 was inert: only `cli2`'s `dv-dump` imported it. Phase 2 adds two importers, each INSIDE a
+    function so importing their module does not load it: the data half's `dvlinks` (the build's term
+    scoping) and the model half's `decode2.decode_proof_dv` (numbering derived after decoding, Q8 option 1).
+    M3 never imports it — the model sees no D-id — and the contract `dv_example` names it in prose only.
+    Read off the import statements (AST), not the text."""
     import ast
 
     hits = {}
@@ -403,8 +405,12 @@ def test_nothing_imports_the_allocator_but_dv_dump_and_the_dv_decoder():
                 mod = next((a.name for a in node.names if a.name.endswith("view.allocate")), None)
             if mod == "scmd.data.view.allocate":
                 hits.setdefault(p.relative_to(REPO).as_posix(), []).append(node.col_offset)
-    assert sorted(hits) == ["scmd/data/view/cli2.py", "scmd/data/view/decode2.py"], sorted(hits)
+    assert sorted(hits) == ["scmd/data/view/cli2.py", "scmd/data/view/decode2.py",
+                            "scmd/data/view/dvlinks.py"], sorted(hits)
     assert all(c > 0 for cs in hits.values() for c in cs), "imported inside a function only"
+    assert not any(p.startswith("scmd/model/") for p in hits)
+    xsrc = (REPO / "scmd/data/view/dv_example.py").read_text(encoding="utf-8")
+    assert not [ln for ln in xsrc.splitlines() if ln.lstrip().startswith(("import scmd", "from scmd"))]
 
 
 def test_random_examples_stay_dense_under_shuffled_entries():

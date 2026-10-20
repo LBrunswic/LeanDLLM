@@ -70,7 +70,7 @@ import json
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Iterator
+from typing import Any, Iterator, Mapping
 
 from scmd.data.view import roles as RL
 from scmd.data.view import term as T
@@ -184,6 +184,38 @@ def link_ranges(offsets: list[tuple[int, int]], links) -> list[int]:
     return out
 
 
+def _link_name(nm: Any) -> str:
+    """A link's name field: a string, or a render's parts `[[kind, part], …]`."""
+    return nm if isinstance(nm, str) else "".join(str(p) for _k, p in nm)
+
+
+def load_local_links(ref: Mapping[str, str], *, repo_root: Path) -> tuple[dict[tuple[int, int], dict], dict[str, Any]]:
+    """scmd-bench's V-3/V-4 sidecar (`links.jsonl`: one line per affected row, `{"c", "row", "this":
+    [{"binder", "kind", "anchor", "uses"}], "aux": [{"name", "const", "decl", "uses"}],
+    "unlinked_uses"?}` in the served proof text's code points), its sha256 checked against the spec's.
+    Returns `{(c, row): line}` and the record the manifest keeps."""
+    path = Path(ref["path"])
+    if not path.is_absolute():
+        path = repo_root / path
+    data = path.read_bytes()
+    got = hashlib.sha256(data).hexdigest()
+    if got != ref["sha256"]:
+        raise ValueError(f"[fields] local_links {path}: sha256 {got[:16]} is not the spec's {ref['sha256'][:16]}")
+    out: dict[tuple[int, int], dict] = {}
+    n_this = n_aux = 0
+    for line in data.decode("utf-8").splitlines():
+        if not line.strip():
+            continue
+        o = json.loads(line)
+        key = (int(o["c"]), int(o["row"]))
+        if key in out:
+            raise ValueError(f"[fields] local_links {path}: row {key} appears twice")
+        out[key] = o
+        n_this += len(o.get("this") or ())
+        n_aux += len(o.get("aux") or ())
+    return out, {"path": str(path), "sha256": got, "rows": len(out), "this": n_this, "aux": n_aux}
+
+
 def vocab_size(tok: Any) -> int:
     """V: the stand-in's `vocab_size`, cst2k's `V`."""
     v = getattr(tok, "vocab_size", None)
@@ -227,6 +259,23 @@ class ViewBuilder2:
         if self.links and "binder_links" not in layer.features:
             raise FeatureError(f"[fields] binder_links needs the database feature 'binder_links', which "
                                f"release {layer.database_id[:16]} does not carry")
+        # ---- A6 (X-083 phase 2, R15): V-1 slot-body links, V-2 term-target links, V-3/V-4 sidecar ----
+        #: the tokenizer encodes every local as its kind's placeholder (`cst2k_v6dv`): every link is
+        #: then mapped onto the local's own id (`dvlinks.symbol_links`), never by a char range
+        self.dyn = bool(getattr(tok, "dynamic_locals", False))
+        self.view_links = bool(spec.view_links)
+        self.term_links = bool(spec.stmt_term_links)
+        if (self.view_links or self.term_links or self.dyn) and not hasattr(tok, "name_positions"):
+            raise ValueError("A6's links (view_links, stmt_term_links, dynamic locals) need cst2k's "
+                             "`name_positions`")
+        self.sidecar: dict[tuple[int, int], dict] | None = None
+        self.sidecar_record: dict[str, Any] | None = None
+        if spec.local_links is not None:
+            if not self.dyn:
+                raise ValueError("[fields] local_links (V-3/V-4) inserts declaration tokens and links helper "
+                                 "names: it needs A6's tokenizer (dynamic locals)")
+            self.sidecar, self.sidecar_record = load_local_links(
+                spec.local_links, repo_root=Path(__file__).resolve().parents[3])
         #: cst2k has no entry for the term family yet (its O1): a term stream is then refused
         self.term_ok = hasattr(tok, "symbolise_term")
         self._newline: list[int] | None = None
@@ -325,7 +374,8 @@ class ViewBuilder2:
         # per-scope binder numbering (ruling A, 2026-10-05): a binder past the 64-row cap takes the
         # smallest index free in its scope; the kernel term (its alpha digest) does not move
         from scmd.tok.cst.term import fold_binders
-        folded = fold_binders(symbols)
+        # A6's dynamic locals have no per-text cap: nothing to fold, the binder names stay the kernel's
+        folded = list(symbols) if getattr(self.tok, "dynamic_locals", False) else fold_binders(symbols)
         if folded != list(symbols):
             self.stats.term["streams_binders_folded"] += 1
         return self.tok.symbolise_term(folded)
@@ -343,14 +393,16 @@ class ViewBuilder2:
                 st.update(f"view_print_spelled_shape:{h.shape or 'unrecorded'}" for h in spelled)
             else:
                 try:
-                    ids, holes = self.tok.encode(self.print_symbols(r))
+                    sym = self.print_symbols(r)
+                    ids, holes = self.tok.encode(sym)
                     st["view_print"] += 1
-                    return ids, [h for _, h in holes], 0
+                    return ids, [h for _, h in holes], 0, self._print_links(sym, r)
                 except self.refusals as ex:
                     st[f"view_print_refused:{getattr(ex, 'reason', type(ex).__name__)}"] += 1
         try:
             tv = self.term_symbols(c)
-            ids, holes = self.tok.encode(self.term_stream(tv.symbols))
+            tsym = self.term_stream(tv.symbols)
+            ids, holes = self.tok.encode(tsym)
         except T.TooLarge:
             st["view_term_too_large"] += 1
             return None
@@ -360,7 +412,97 @@ class ViewBuilder2:
         st["view_term"] += 1
         st["term_mdata_stripped"] += tv.n_mdata
         st["term_autoparam_dropped"] += tv.n_autoparam
-        return ids, [h for _, h in holes], 1
+        return ids, [h for _, h in holes], 1, self._term_view_links(tsym)
+
+    # ---- A6's links (R15) ------------------------------------------------------------------------
+    def _print_links(self, sym, r) -> list[tuple[int, int, int]] | None:
+        """V-1 for a print view: its render's `locals` (`dvlinks.render_links`) as `(id position,
+        binder_idx, is_binder)`; None when the spec keeps no view links."""
+        if not self.view_links:
+            return None
+        from scmd.data.view.dvlinks import print_view_links
+        got, cnt = print_view_links(sym, r)
+        for k_, v in cnt.items():
+            self.stats.universe[f"view_links_{k_}"] += v
+        pos = self.tok.name_positions(sym)
+        return [(pos[i], idx, isb) for i, idx, isb in got]
+
+    def _term_view_links(self, tsym) -> list[tuple[int, int, int]] | None:
+        """V-1 for a term view: structural (`dvlinks.term_links`), keyed by binder ordinal."""
+        if not self.view_links:
+            return None
+        from scmd.data.view.dvlinks import term_links
+        got, cnt = term_links(tsym.keys)
+        self.stats.universe["view_links_term_unbound"] += cnt["unbound"]
+        pos = self.tok.name_positions(tsym)
+        return [(pos[i], idx, isb) for i, idx, isb in got]
+
+    def _sidecar_inputs(self, c: int, row_i: int):
+        """V-3/V-4 for one row, from scmd-bench's sidecar (`[fields] local_links`; `scmd-links/1`, the
+        release's `-links/README.md`): the symbols to insert, the extra local spans (`this` tokens) and
+        `auxlocal` refs (a helper's declaration and uses), and their text links `(s, e, binder_idx,
+        is_binder)` (`this` j is `-(1 + j)`, helper j `dvlinks.AUX_BASE - j`).
+
+        A `this` binder whose `anchor` is ZERO-WIDTH (an anonymous `have`/`haveI`/`let`/`letI`/
+        `replace`/`suffices`, typed, untyped or with binders) gets an inserted declaration token there
+        (`xthis`; the decoder writes a fresh name), followed by a `:` for a colon-less `suffices P by …`
+        (`suffices`, `term_suffices`: the anchor is the type, so the declaration must read `⟨d⟩ :`). A
+        NAMED binder's anchor is its own `this` token, linked in place. A row whose sidecar counts
+        `unlinked_uses` gets no `this` link at all: the allocator refuses it (`unlinked_local`), never
+        links by name or by the nearest binder."""
+        from scmd.data.view.dvlinks import AUX_BASE
+        side = self.sidecar.get((int(c), int(row_i))) if self.sidecar else None
+        if not side:
+            return [], [], [], []
+        st = self.stats.term
+        this = list(side.get("this") or ())
+        if int(side.get("unlinked_uses") or 0):
+            # every `this` occurrence of the row becomes an UNLINKED local, so the allocator refuses
+            # the row (`unlinked_local`) — a `this` that lexes as Lean's keyword must not stay syntax
+            st["local_links_rows_unlinked_uses"] += 1
+            spans = [(int(u[0]), int(u[1])) for b in this for u in b.get("uses") or ()]
+            spans += [(int(a), int(b)) for a, b, *_why in side.get("unlinked") or ()]
+            this = []
+            locs_unl = [(a, b, "this") for a, b in sorted(set(spans))]
+        else:
+            locs_unl = []
+        inserts, locs, refs, links = [], list(locs_unl), [], []
+        for j, b in enumerate(this):
+            a0, a1 = (int(x) for x in b["anchor"])
+            kind = str((b.get("binder") or [0, 0, ""])[2])
+            idx = -(1 + j)
+            if a0 == a1:
+                inserts.append((a0, "xthis"))
+                if kind in ("suffices", "term_suffices"):
+                    inserts.append((a0, "s:"))
+                    st["local_links_this_suffices_colon"] += 1
+                links.append((a0, a0, idx, 1))
+            else:
+                locs.append((a0, a1, "this"))
+                links.append((a0, a1, idx, 1))
+                st["local_links_this_named"] += 1
+            for us, ue in b.get("uses") or ():
+                locs.append((int(us), int(ue), "this"))
+                links.append((int(us), int(ue), idx, 0))
+            st["local_links_this"] += 1
+        for j, h in enumerate(side.get("aux") or ()):
+            idx = AUX_BASE - j
+            ds, de = h["decl"]
+            refs.append((int(ds), int(de), -1, "auxlocal"))
+            links.append((int(ds), int(de), idx, 1))
+            for us, ue in h.get("uses") or ():
+                refs.append((int(us), int(ue), -1, "auxlocal"))
+                links.append((int(us), int(ue), idx, 0))
+            st["local_links_aux"] += 1
+        st["local_links_rows"] += 1
+        return inserts, locs, refs, links
+
+    def _aux_used_before_decl(self, c: int, row_i: int) -> bool:
+        """A `where` helper used ABOVE its declaration (60 of the release's 85 helpers): D3 cannot
+        hold for it in proof order, so the row is refused (`aux_used_before_decl`; the
+        integrator's ruling, 2026-10-20, ≤ 81 rows)."""
+        side = self.sidecar.get((int(c), int(row_i))) if self.sidecar else None
+        return any(int(u[0]) < int(h["decl"][0]) for h in (side or {}).get("aux") or () for u in h.get("uses") or ())
 
     def own_view(self, c: int):
         """`view(c)`, packed and cached (gold views are made during the row pass, the rest after)."""
@@ -372,7 +514,7 @@ class ViewBuilder2:
     @staticmethod
     def _packed(v):
         from array import array
-        return array("i", v[0]), array("i", v[1]), v[2]
+        return array("i", v[0]), array("i", v[1]), v[2], (None if v[3] is None else tuple(v[3]))
 
     def marker(self, m: str) -> list[int] | None:
         """What opens a companion segment in a slot stream (`[companions] marker`):
@@ -453,6 +595,9 @@ class ViewBuilder2:
         stream = [HOLE_ID] + list(own[0])
         hole_c = [c] + list(own[1])
         segs = [1, len(stream), own[2], c]
+        vlinks: list[int] | None = None
+        if self.view_links:
+            vlinks = [v for p, idx, isb in own[3] for v in (1 + p, 2 + p, idx, isb)]
         comp, ncomp = 0, 0
         comp0 = 0                             # the bits the pre-arm-3 companions alone set
         len0 = len(stream)                    # the length without arm 3's companions
@@ -507,6 +652,8 @@ class ViewBuilder2:
             stream += mk + [HOLE_ID]
             start = len(stream)
             stream += list(v[0])
+            if vlinks is not None:
+                vlinks += [x for p, idx, isb in v[3] for x in (start + p, start + p + 1, idx, isb)]
             segs += [start, len(stream), v[2], e]
             hole_c += [e] + list(v[1])
             ncomp += 1
@@ -531,7 +678,8 @@ class ViewBuilder2:
         return UniverseRec(c, array("i", stream), array("i", hole_c), role, own[2], ncomp, comp,
                            array("i", self.d1(c)), array("i", self.k.type_refs(c).tolist()),
                            array("i", segs), late=None if late is None else array("i", late),
-                           len0=len0 if self.deep else None)
+                           len0=len0 if self.deep else None,
+                           view_links=None if vlinks is None else array("i", vlinks))
 
     # ---- one row -------------------------------------------------------------------------------
     def example(self, row: Row5) -> ExampleRec | None:
@@ -550,6 +698,9 @@ class ViewBuilder2:
             return None
         if row.written_out:
             st.refusals["written_out_notation"] += 1
+            return None
+        if self.sidecar and self._aux_used_before_decl(row.const_id, row.row):
+            st.refusals["aux_used_before_decl"] += 1
             return None
         family = row.family if "print" in sp.families else "term"
         spelled = [h for h in self._spelled(row) if h.part == "proof" or family == "print"]
@@ -586,8 +737,14 @@ class ViewBuilder2:
                 tsym = self.term_stream(tv.symbols)
             # the proof as the tokenizer reads it: every reference with its kind (the denoting ones
             # become holes), the binder table, the declaration's scopes and its tactic records
-            psym = self.tok.symbolise(row.proof.text, row.proof.refs, row.proof_locals or None,
-                                      scopes=row.scopes, tactics=list(row.tactics), kind="proof")
+            ins, xlocs, xrefs, xlinks = self._sidecar_inputs(c, row.row) if self.sidecar else ([], [], [], [])
+            if ins or xlocs or xrefs:
+                psym = self.tok.symbolise(row.proof.text, list(row.proof.refs) + xrefs,
+                                          list(row.proof_locals or ()) + xlocs or None, scopes=row.scopes,
+                                          tactics=list(row.tactics), kind="proof", inserts=ins)
+            else:
+                psym = self.tok.symbolise(row.proof.text, row.proof.refs, row.proof_locals or None,
+                                          scopes=row.scopes, tactics=list(row.tactics), kind="proof")
             t_ids, t_holes = self.tok.encode(tsym)
             p_ids, p_holes = self.tok.encode(psym)
         except self.refusals as ex:
@@ -634,8 +791,38 @@ class ViewBuilder2:
             st.term["tactic_spans_unmapped"] += len(steps) if steps else 0
         if family == "term" and "row_check_kernel" not in self.layer.features:
             self.fallbacks.use("row_check_kernel")
-        plinks = slinks = None
-        if self.links:
+        plinks = slinks = tlinks = None
+        if self.term_links:
+            # V-2: a term target's links, its spine binders keyed by the database's statement ids
+            tlinks = []
+            if family == "term":
+                from scmd.data.view.dvlinks import TERM_INNER_BASE, quads, term_links
+                names: dict[str, int] = {}
+                for _s, _e, idx, nm, isb in row.stmt_links:
+                    if isb:
+                        k_ = _link_name(nm)
+                        if k_ in names and names[k_] != int(idx):
+                            st.term["stmt_term_names_ambiguous"] += 1
+                        names[k_] = int(idx)
+                got, cnt = term_links(tsym.keys, spine_ids=names, inner_base=TERM_INNER_BASE)
+                tlinks = quads(got, self.tok.name_positions(tsym))
+                for k_, v in cnt.items():
+                    st.term[f"stmt_term_links_{k_}"] += v
+        if self.links and self.dyn:
+            # A6: every link onto the local's own id (a local is a filler; no char-range snapping)
+            from scmd.data.view.dvlinks import quads, symbol_links
+            raw = [(s_, e_, idx, isb) for s_, e_, idx, _nm, isb in row.proof_links] + list(xlinks)
+            got, miss = symbol_links(psym, raw)
+            plinks = quads(got, self.tok.name_positions(psym))
+            st.term["proof_links_unmapped"] += miss
+            if family == "print":
+                got, miss = symbol_links(tsym, [(s_, e_, idx, isb) for s_, e_, idx, _nm, isb in row.stmt_links])
+                slinks = quads(got, self.tok.name_positions(tsym))
+                st.term["stmt_links_unmapped"] += miss
+            else:
+                slinks = []
+                st.term["stmt_links_term_family_skipped"] += len(row.stmt_links)
+        elif self.links:
             # v6 `[fields] binder_links`: the text row's links as token ranges. The proof's over the
             # proof's own ids; a PRINT target's over the target's (its render is the text the links
             # index); a term target has no text, so its links are counted as skipped, never guessed
@@ -664,14 +851,15 @@ class ViewBuilder2:
                           trefs=self.k.type_refs(c).tolist(),
                           # NC-20: from the TARGET stream only, never the proof
                           late=self.late_list(c, [x for _, x in t_holes]) if sp.late else None,
-                          proof_links=plinks, stmt_links=slinks)
+                          proof_links=plinks, stmt_links=slinks, stmt_term_links=tlinks)
 
     # ---- the whole view ------------------------------------------------------------------------
     def build(self, out_dir: str | Path, *, limit: int | None = None, rows: Iterator[Row5] | None = None,
               every: int = 10000) -> dict[str, Any]:
         out = Path(out_dir)
         out.mkdir(parents=True, exist_ok=True)
-        w = ShardWriter(out, deep=self.deep, links=self.links)
+        w = ShardWriter(out, deep=self.deep, links=self.links, term_links=self.term_links,
+                        view_links=self.view_links)
         t0 = time.time()
         gold: set[int] = set()
         targets: list[int] = []
@@ -764,6 +952,10 @@ class ViewBuilder2:
             man["filters"] = {**self.filters.as_dict(), "unjudged": dict(self.layer.unjudged_record) or None}
         if self.links:
             man["fields"] = {"binder_links": True}
+        if self.view_links or self.term_links or self.sidecar_record is not None or self.dyn:
+            man.setdefault("fields", {}).update({"view_links": self.view_links, "stmt_term_links": self.term_links,
+                                                 "local_links": self.sidecar_record,
+                                                 "dynamic_locals": self.dyn})
         return w.finish(universe, consts, self.k.modules, man)
 
     def extend_universe(self, uni_ids: set[int], target_holes: set[int]) -> dict[int, str]:

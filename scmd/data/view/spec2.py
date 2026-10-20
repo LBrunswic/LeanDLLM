@@ -37,7 +37,15 @@ in one committed file, folded into its `view_id` with the code and the tokenizer
                   Every one is folded into the view_id through the spec's raw table.
     [fields]      binder_links (off by default): carry each text row's `proof_locals` / `stmt_locals`
                   as token ranges, `examples/proof_links` and `examples/stmt_links`
-                  (`[first, last, binder_idx, is_binder]`); needs the database feature `binder_links`
+                  (`[first, last, binder_idx, is_binder]`); needs the database feature `binder_links`.
+                  A6 (X-083 phase 2, ruling R15), all off by default: view_links (V-1: every universe
+                  segment's binder links, `universe/view_links`), stmt_term_links (V-2: a term target's
+                  links, its spine binders keyed by the database's statement binder ids,
+                  `examples/stmt_term_links`; needs binder_links), local_links = {path, sha256} (V-3/V-4:
+                  scmd-bench's sidecar of anonymous-`this` and `where`/`let rec` helper links, its
+                  sha256 checked at load and folded into the view_id with the table; needs binder_links)
+    [dv]          A6's dynamic vocabulary (X-083), read by the A6 source, not the build: capacity (|D|, R7),
+                  stubs (R13), couple_decl_uses (R14)
     [splits]      seed, file_frac, novel_frac, frozen, frozen_exclude, novel_auc_max; or, for a v6
                   view, scheme = "slices" with the five database-level slices (`splits2.assign_slices`)
     [cores]       arms
@@ -124,6 +132,12 @@ class ViewSpec2:
     exclude_unjudged: bool = False
     #: `[fields] binder_links`
     binder_links: bool = False
+    #: A6 (R15): `[fields] view_links` (V-1), `stmt_term_links` (V-2), `local_links` (V-3/V-4 sidecar)
+    view_links: bool = False
+    stmt_term_links: bool = False
+    local_links: Mapping[str, str] | None = None
+    #: `[dv]`: capacity, stubs, couple_decl_uses; None for a view that is not A6's
+    dv: Mapping[str, Any] | None = None
 
     @property
     def row_filters_on(self) -> bool:
@@ -242,13 +256,37 @@ class ViewSpec2:
             # into the view_id with the rest of the table: a later certification is a new view
             skip = {"path": str(skip["path"]), "sha256": sha, **({"note": str(skip["note"])} if "note" in skip else {})}
         fd = raw.get("fields") or {}
-        unknown_fd = set(fd) - {"binder_links"}
+        unknown_fd = set(fd) - {"binder_links", "view_links", "stmt_term_links", "local_links"}
         if unknown_fd:
             raise SpecError(f"[fields] unknown keys {sorted(unknown_fd)}")
         binder_links = bool(fd.get("binder_links", False))
         if binder_links and "binder_links" not in needs:
             raise SpecError("[fields] binder_links reads the database's binder links: name "
                             "'binder_links' in [database] needs")
+        stmt_term_links = bool(fd.get("stmt_term_links", False))
+        if stmt_term_links and not binder_links:
+            raise SpecError("[fields] stmt_term_links maps the statement's binder links onto a term target: "
+                            "it needs binder_links = true")
+        ll = fd.get("local_links")
+        if ll is not None:
+            if not isinstance(ll, Mapping) or set(ll) != {"path", "sha256"}:
+                raise SpecError("[fields] local_links takes exactly {path, sha256}")
+            sha = str(ll["sha256"])
+            if len(sha) != 64 or any(c not in "0123456789abcdef" for c in sha):
+                raise SpecError("[fields] local_links.sha256 must be the sidecar's 64-hex sha256")
+            if not binder_links:
+                raise SpecError("[fields] local_links extends the proof's binder links: it needs binder_links = true")
+            ll = {"path": str(ll["path"]), "sha256": sha}
+        dvt = raw.get("dv")
+        if dvt is not None:
+            unknown_dv = set(dvt) - {"capacity", "stubs", "couple_decl_uses"}
+            if unknown_dv:
+                raise SpecError(f"[dv] unknown keys {sorted(unknown_dv)}")
+            cap = int(dvt.get("capacity", 0))
+            if cap <= 0 or cap & (cap - 1):
+                raise SpecError(f"[dv] capacity must be a power of two (R7's rule), got {cap}")
+            dvt = {"capacity": cap, "stubs": bool(dvt.get("stubs", True)),
+                   "couple_decl_uses": bool(dvt.get("couple_decl_uses", True))}
         art = t.get("artifact")
         if art is not None:
             art = str(art)
@@ -278,7 +316,8 @@ class ViewSpec2:
                    parents=bool(un.get("parents", False)), late=bool(un.get("late", False)),
                    tokenizer_artifact=art, modules=mods, exclude_private=bool(fl.get("exclude_private", False)),
                    skip=skip, exclude_unjudged=bool(fl.get("exclude_unjudged", False)),
-                   binder_links=binder_links)
+                   binder_links=binder_links, view_links=bool(fd.get("view_links", False)),
+                   stmt_term_links=stmt_term_links, local_links=ll, dv=dvt)
 
 
 def check_glob(g: str) -> None:

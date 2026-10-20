@@ -151,6 +151,27 @@ SYMBOL_REFUSALS: Final[tuple[str, ...]] = (UNRESOLVED, MISALIGNED, NONCANONICAL,
 #: Local index caps (proposal §3.1, Q11): 64 data and 64 proof locals per text.
 LOCAL_CAP: Final[int] = 64
 
+#: A6's dynamic locals (X-083 phase 2, the handoff's step 3; `cst2k_v6dv`): no local is a row of its
+#: own. Each local occurrence keeps its NAME in the symbol stream (so the view can resolve its binder
+#: while it builds, and write the link), and is ENCODED as one of three placeholder rows by kind (D1:
+#: the kind is the entity's attribute; the identity travels in the view's links, never in the id):
+#: a term local, a hypothesis (`h…`, `this`), or a `where`/`let rec` helper the proof defines
+#: (`auxlocal`, V-4, kind constant). The keys cannot collide with a real local's: a canonical name
+#: carries an index, a machine name `_scmdb`, and `this` is spelled out.
+DYN_TERM: Final[str] = "x"
+DYN_HYP: Final[str] = "h"
+DYN_AUX: Final[str] = "a"
+DYN_LOCAL_KEYS: Final[tuple[str, ...]] = ("x" + DYN_TERM, "x" + DYN_HYP, "x" + DYN_AUX)
+
+
+def dyn_local_key(name: str) -> str:
+    """The placeholder row a local named `name` encodes as under dynamic locals."""
+    if name == DYN_AUX:
+        return "x" + DYN_AUX
+    if name[:1] == "h" or name == "this":
+        return "x" + DYN_HYP
+    return "x" + DYN_TERM
+
 
 class SymbolRefusal(ValueError):
     """The text cannot be written in cst2k's symbols without spelling or guessing. `reason` is one of
@@ -556,10 +577,23 @@ def _holes(text: str, lexemes: Sequence[Lexeme],
 
 def symbolise(text: str, refs: Iterable[Any] = (), locals_: Iterable[Any] | None = None, *,
               matcher: Matcher, tactics: Sequence[tuple[int, int, str]] | None = None,
-              notation_words: frozenset[str] = frozenset()) -> Symbols:
+              notation_words: frozenset[str] = frozenset(), local_cap: int | None = LOCAL_CAP,
+              aux_as_local: bool = False, inserts: Sequence[tuple[int, str]] = ()) -> Symbols:
     """`text` as cst2k symbols (module docstring). `refs` are its reference spans (denoting and not),
     `locals_` its binder table's view (`(start, end, name)` occurrences and/or bound names), `matcher`
-    the token table its scope opens, `tactics` a proof's tactic records. Raises `SymbolRefusal`."""
+    the token table its scope opens, `tactics` a proof's tactic records. Raises `SymbolRefusal`.
+
+    A6's dynamic locals (`cst2k_v6dv`) pass `local_cap=None` (D7: one capacity, the view's |D|; no
+    per-text cap), `aux_as_local=True` (a `where`/`let rec` helper's name, `auxlocal`, becomes the local
+    `DYN_AUX` instead of a refused word: V-4), and `inserts`: `(offset, key)` symbols of width 0 placed at
+    `offset` (after the whitespace there, before the lexeme), in the order given at one offset: V-3's
+    declaration token for an anonymous binder (`this`, key `xthis`) at its anchor, the `:`/`:=` or the
+    first binder, followed by a `s:` for a colon-less `suffices P by …` (its anchor is the type)."""
+    pend = sorted(((int(o), j, str(k)) for j, (o, k) in enumerate(inserts)))
+    if pend and (pend[0][0] < 0 or pend[-1][0] > len(text)):
+        raise ValueError(f"an insertion outside the text: {pend}")
+    if any(k[:1] not in (LOCAL, SYNTAX) for _o, _j, k in pend):
+        raise ValueError(f"an insertion is a local or a syntax symbol: {pend}")
     try:
         lexemes = lex(text, matcher)
     except LexRefusal as e:
@@ -595,7 +629,7 @@ def symbolise(text: str, refs: Iterable[Any] = (), locals_: Iterable[Any] | None
 
     def local(name: str, a: int, b: int) -> None:
         if CANONICAL_LOCAL.fullmatch(name):
-            if local_index(name) >= LOCAL_CAP:
+            if local_cap is not None and local_index(name) >= local_cap:
                 raise SymbolRefusal(LOCAL_OVERFLOW, a, name)
             push(LOCAL + name, a, b)
         elif MACHINE_LOCAL.fullmatch(name) or name in SPECIAL_LOCALS:
@@ -664,13 +698,24 @@ def symbolise(text: str, refs: Iterable[Any] = (), locals_: Iterable[Any] | None
         return None
 
     gs = gaps(text, lexemes)
+
+    def inserted(upto: int) -> None:
+        while pend and pend[0][0] <= upto:
+            o, _j, k = pend.pop(0)
+            push(k, o, o)
     for li, lx in enumerate(lexemes):
         _whitespace(gs[li], keys, offs, lx.start, push)
+        inserted(lx.start)
         t = text[lx.start:lx.end]
         if lx.kind == TOKEN:
             hit = starts.get(lx.start)
             if hit is not None and hit[0] == lx.end:
                 hole(hit[1], lx.start, lx.end)
+            elif aux_as_local and t in SPECIAL_LOCALS and (lx.start, lx.end) in ctx.local_spans:
+                # A6 (dynamic locals): `this` lexes as Lean's keyword token in some positions
+                # (`simp_rw [this]`); a span the caller marks as a local occurrence (V-3's sidecar) is
+                # the hypothesis, never syntax. Static locals keep the token as it always was.
+                local(t, lx.start, lx.end)
             else:
                 push(SYNTAX + t, lx.start, lx.end)
         elif lx.kind in (NUM, FIELD_IDX):
@@ -699,8 +744,11 @@ def symbolise(text: str, refs: Iterable[Any] = (), locals_: Iterable[Any] | None
                     k = j + 1
                     continue
                 pt = text[ps:pe]
-                if k == 0 and ((ps, pe) in ctx.local_spans or pt in ctx.bound) and not (
-                        len(pcs) == 1 and ps in heads and not CANONICAL_LOCAL.fullmatch(pt)):
+                if k == 0 and ((ps, pe) in ctx.local_spans or pt in ctx.bound) and (not (
+                        len(pcs) == 1 and ps in heads and not CANONICAL_LOCAL.fullmatch(pt))
+                        or (aux_as_local and pt in SPECIAL_LOCALS and (ps, pe) in ctx.local_spans)):
+                    # (A6: a `this` the caller marks as a local occurrence (V-3) is the hypothesis even
+                    # where a tactic record starts on it, e.g. a `simp_rw [this]` rule)
                     local(pt, ps, pe)
                     k += 1
                     continue
@@ -713,9 +761,13 @@ def symbolise(text: str, refs: Iterable[Any] = (), locals_: Iterable[Any] | None
                 cls = classify_word(li, wt, wa, wb) if k == 0 else None
                 if cls is None:
                     raise SymbolRefusal(UNRESOLVED, wa, wt)
-                word(wt, wa, wb, cls)
+                if cls == AUXLOCAL and aux_as_local:
+                    push(LOCAL + DYN_AUX, wa, wb)
+                else:
+                    word(wt, wa, wb, cls)
                 k = j + 1
     _whitespace(gs[-1], keys, offs, len(text), push)
+    inserted(len(text))
     _elide(keys, offs, meta)
     holes = [(i, m[1]) for i, m in enumerate(meta) if m is not None and m[0] == "hole"]
     hole_text = [m[2] for m in meta if m is not None and m[0] == "hole"]

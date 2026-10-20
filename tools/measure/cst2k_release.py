@@ -178,7 +178,12 @@ def symbolise_render(r: dict[str, Any], table: TokenTable):
     refs = [(s, e, c, kind) for s, e, kind, c, _p in r["spans"] if c is not None]
     locals_ = [(s, e, "".join(str(p) for _k, p in name)) for s, e, _i, name, _prop in r["locals"]]
     return symbolise(r["text"], refs, locals_, matcher=table.matcher(),
-                     notation_words=table.scoped_words())
+                     notation_words=table.scoped_words(), **_dyn())
+
+
+def _dyn() -> dict[str, Any]:
+    """`census --dynamic-locals` (A6, `cst2k_v6dv`): no per-text local cap, a `where` helper a local."""
+    return {"local_cap": None, "aux_as_local": True} if _G.get("dynamic_locals") else {}
 
 
 def proof_inputs(db, t: dict[str, Any], names: list[str], stmt_locals: dict[int, tuple[str, ...]],
@@ -343,7 +348,7 @@ def _census_proofs(modules: list[str]) -> dict[str, Any]:
         for x in ns:
             tl["scoped"][x] += 1
         try:
-            sym = symbolise(text, refs, locs, matcher=table.matcher(ns), tactics=tactics)
+            sym = symbolise(text, refs, locs, matcher=table.matcher(ns), tactics=tactics, **_dyn())
         except SymbolRefusal as e:
             _tally(tl, "proof", split, text, err=e, where=where, meta={"c": t["c"]})
             continue
@@ -370,7 +375,7 @@ def _census_terms(path: str) -> dict[str, Any]:
     for where, split, syms in term_items(path):
         text = " ".join(syms)
         try:
-            sym = symbolise_term(syms)
+            sym = symbolise_term(syms, local_cap=None) if _G.get("dynamic_locals") else symbolise_term(syms)
         except SymbolRefusal as e:
             _tally(tl, "term", split, text, err=e, where=where)
             continue
@@ -434,7 +439,7 @@ def cmd_census(a) -> int:
     t0 = time.time()
     load_view_splits(a.view_splits)
     table = TokenTable.load(a.tokens)
-    _G.update(db_path=a.db, table=table, texts=a.texts)
+    _G.update(db_path=a.db, table=table, texts=a.texts, dynamic_locals=bool(getattr(a, "dynamic_locals", False)))
     print("names…", flush=True)
     names, mods = _names(a.db)
     _G.update(names=names, mods=mods)
@@ -554,7 +559,13 @@ def cmd_base(a) -> int:
                 n["refused_train"] += 1
                 continue
             cen.add(r["S"], r["W"], r["X"], r["num"], r.get("T", ()))
-    rule = BaseRule(word_floor=a.word_floor)
+    rule = BaseRule.dynamic(word_floor=a.word_floor) if a.dynamic_locals else BaseRule(word_floor=a.word_floor)
+    made_dyn = "--dynamic-locals" in (json.loads((census_dir / "census.json").read_text(encoding="utf-8"))
+                                      .get("argv") or ())
+    if a.dynamic_locals != made_dyn:
+        raise SystemExit(f"base {'--dynamic-locals ' if a.dynamic_locals else ''}reads a census made "
+                         f"{'with' if a.dynamic_locals else 'without'} --dynamic-locals (the two serve "
+                         "different texts: the static cap refuses rows the dynamic one keeps)")
     keys, cls_of = base_symbols(cen, rule)
     V = v_rule(len(keys))
     cdoc = json.loads((census_dir / "census.json").read_text(encoding="utf-8"))
@@ -657,7 +668,7 @@ def _one(tok, job, where, split, rec, text, refs, locs, ns, tactics, kind):
     try:
         sym = tok.symbolise(text, refs, locs, scopes=ns, tactics=tactics, kind=kind)
         if job == "streams":
-            view, _fill = merge_view(sym, tok.alphabet)
+            view, _fill = merge_view(sym, tok.alphabet, dynamic_locals=getattr(tok, "dynamic_locals", False))
             return (where, split, (view, len(comment_spans(text))))
         return (where, split, _G["measure_one"](tok, rec, text, sym, tactics))
     except SymbolRefusal as e:
@@ -1170,12 +1181,16 @@ def main() -> int:
     c.add_argument("--texts", action="store_true", help="also write texts.jsonl, one line per text")
     c.add_argument("--term-streams", default="", help="a view's term-symbols file (the term family, O1)")
     c.add_argument("--view-splits", default="", help="a view's splits.json: the split of every text")
+    c.add_argument("--dynamic-locals", action="store_true",
+                   help="A6 (cst2k_v6dv): no per-text local cap, a `where` helper is a local (V-4)")
     b = sub.add_parser("base")
     b.add_argument("--census", required=True, help="a census directory with texts.jsonl")
     b.add_argument("--db", required=True)
     b.add_argument("--tokens", required=True)
     b.add_argument("--out", required=True, help="the artifact directory")
     b.add_argument("--word-floor", type=int, default=10)
+    b.add_argument("--dynamic-locals", action="store_true",
+                   help="A6 (cst2k_v6dv): three local placeholder rows instead of the local rows")
     st = sub.add_parser("streams")
     st.add_argument("--db", required=True)
     st.add_argument("--artifact", required=True)

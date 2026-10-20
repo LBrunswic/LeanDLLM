@@ -15,6 +15,10 @@ const id is):
                                        proof and of a print-family target as token ranges over `proof`
                                        / `target`, flattened `[first, last, binder_idx, is_binder]`
                                        quadruples (`Shard2.ex_links`); a term-family target has none
+               stmt_term_links         OPTIONAL (A6, `[fields] stmt_term_links`, V-2): a TERM-family target's
+                                       links over `target`, quadruples: spine binders carry the database's
+                                       statement binder id (the proof's links use the same), inner ones
+                                       ids below `dvlinks.TERM_INNER_BASE`; a print target has none
                w                       the write-set W: the constants the proof's denoting spans name
                spans                   tactic steps as [first, last) token pairs over `proof`, flattened
                d1, trefs               the target's D1 list (cutoff_v1) and kernel type references
@@ -23,6 +27,10 @@ const id is):
                view, view_holes        its slot stream: its own handle (a hole), its view, its companions
                segs                    each segment of the stream as (start, end, family, const): the
                                        own view first, then each companion (after its marker, handle)
+               view_links              OPTIONAL (A6, `[fields] view_links`, V-1): binder links over `view`,
+                                       quadruples, for every segment (a print's from its render's
+                                       `locals`, a term's structural); `binder_idx` is unique within its
+                                       segment only (the allocator scopes it by segment)
                role.u8 family.u8 ncomp.i32 comp.u8 (bit 0: carries equations, bit 1: constructors)
                d1, trefs               its D1 list and type references
     deep/      late_ex, late_u          OPTIONAL (a view whose spec sets `[universe] late`, arm 3): per
@@ -51,6 +59,9 @@ HOLE_ID = -1
 EX_RAGGED = ("target", "target_holes", "proof", "proof_holes", "w", "spans", "d1", "trefs")
 #: the optional v6 binder-link arrays (`examples/`), each a ragged array of quadruples
 LINKS = ("proof_links", "stmt_links")
+#: A6's optional link arrays (X-083 phase 2, R15): V-2 over examples, V-1 over the universe
+TERM_LINKS = "stmt_term_links"
+VIEW_LINKS = "view_links"
 U_RAGGED = ("view", "view_holes", "d1", "trefs", "segs")
 #: the optional arm-3 directory (`deep/`); a shard without it reads as before
 DEEP = "deep"
@@ -114,6 +125,8 @@ class ExampleRec:
     #: view keeps none
     proof_links: Sequence[int] | None = None
     stmt_links: Sequence[int] | None = None
+    #: A6's V-2 links over a term target (`examples/stmt_term_links`); None when the view keeps none
+    stmt_term_links: Sequence[int] | None = None
 
 
 @dataclass
@@ -132,6 +145,8 @@ class UniverseRec:
     #: the `late` list (`deep/late_u`) and the length without the deep companions (`deep/len0`)
     late: Sequence[int] | None = None
     len0: int | None = None
+    #: A6's V-1 links over `view` (`universe/view_links`); None when the view keeps none
+    view_links: Sequence[int] | None = None
 
 
 @dataclass
@@ -149,6 +164,10 @@ class ShardWriter:
     #: write the v6 binder-link arrays (`LINKS`); off, the shard is byte-identical to before
     links: bool = False
     ex_links: dict[str, Ragged] = field(default_factory=lambda: {k: Ragged() for k in LINKS})
+    #: A6 (R15): write `examples/stmt_term_links` (V-2) / `universe/view_links` (V-1); off, unchanged
+    term_links: bool = False
+    view_links: bool = False
+    ex_term_links: Ragged = field(default_factory=Ragged)
 
     def add(self, e: ExampleRec) -> None:
         for k in EX_RAGGED:
@@ -161,6 +180,11 @@ class ShardWriter:
                 if len(xs) % 4:
                     raise ValueError(f"{k}: binder links are quadruples, got {len(xs)} ints")
                 self.ex_links[k].append(xs)
+        if self.term_links:
+            xs = e.stmt_term_links or ()
+            if len(xs) % 4:
+                raise ValueError(f"{TERM_LINKS}: binder links are quadruples, got {len(xs)} ints")
+            self.ex_term_links.append(xs)
         self.ex_const.append(int(e.const_id))
         self.ex_row.append(int(e.row))
         self.ex_module.append(int(e.module))
@@ -184,6 +208,8 @@ class ShardWriter:
         if self.links:
             for k, r in self.ex_links.items():
                 r.write(de, k)
+        if self.term_links:
+            self.ex_term_links.write(de, TERM_LINKS)
         np.frombuffer(self.ex_const, dtype=np.int64).tofile(de / "const.i64")
         np.frombuffer(self.ex_row, dtype=np.int64).tofile(de / "row.i64")
         np.frombuffer(self.ex_module, dtype=np.int32).tofile(de / "module.i32")
@@ -198,6 +224,14 @@ class ShardWriter:
                 ur[k].append(getattr(u, k))
         for k, r in ur.items():
             r.write(du, k)
+        if self.view_links:
+            vl = Ragged()
+            for u in us:
+                xs = u.view_links or ()
+                if len(xs) % 4:
+                    raise ValueError(f"{VIEW_LINKS}: binder links are quadruples, got {len(xs)} ints")
+                vl.append(xs)
+            vl.write(du, VIEW_LINKS)
         np.asarray([u.const_id for u in us], dtype=np.int64).tofile(du / "ids.i64")
         (du / "role.u8").write_bytes(bytes(u.role for u in us))
         (du / "family.u8").write_bytes(bytes(u.family for u in us))
@@ -262,6 +296,14 @@ class Shard2:
         self._links = {k: _read_ragged(de, k) for k in LINKS} if self.has_links else None
         if self._links is not None and any(len(v[1]) != len(self.const) + 1 for v in self._links.values()):
             raise ValueError(f"{path}: examples/*_links arrays do not match the examples")
+        #: A6's optional arrays (R15): V-2 over the examples, V-1 over the universe; absent, None
+        self.has_term_links = (de / f"{TERM_LINKS}.off").is_file()
+        self._term_links = _read_ragged(de, TERM_LINKS) if self.has_term_links else None
+        self.has_view_links = (du / f"{VIEW_LINKS}.off").is_file()
+        self._view_links = _read_ragged(du, VIEW_LINKS) if self.has_view_links else None
+        if (self._term_links is not None and len(self._term_links[1]) != len(self.const) + 1) or \
+                (self._view_links is not None and len(self._view_links[1]) != len(self.u_ids) + 1):
+            raise ValueError(f"{path}: {TERM_LINKS} / {VIEW_LINKS} do not match the examples / the universe")
         dd = self.dir / DEEP
         #: the arm-3 `late` lists are present (`deep/`); an older shard has none and reads as before
         self.has_late = (dd / "late_ex.off").is_file()
@@ -285,10 +327,25 @@ class Shard2:
         """Example `i`'s binder links (`key` in `LINKS`) as an `(n, 4)` int32 array of
         `[first, last, binder_idx, is_binder]`; empty `(0, 4)` for a shard without them."""
         import numpy as np
+        if key == TERM_LINKS:
+            if self._term_links is None:
+                return np.empty((0, 4), dtype=np.int32)
+            flat, off = self._term_links
+            return np.asarray(flat[off[i]:off[i + 1]]).reshape(-1, 4)
         if self._links is None:
             return np.empty((0, 4), dtype=np.int32)
         flat, off = self._links[key]
         return np.asarray(flat[off[i]:off[i + 1]]).reshape(-1, 4)
+
+    def u_links(self, c: int):
+        """Universe constant `c`'s V-1 binder links over its `view` stream, `(n, 4)`; empty `(0, 4)`
+        for a shard without them."""
+        import numpy as np
+        if self._view_links is None:
+            return np.empty((0, 4), dtype=np.int32)
+        flat, off = self._view_links
+        j = self.u_pos[int(c)]
+        return np.asarray(flat[off[j]:off[j + 1]]).reshape(-1, 4)
 
     def u(self, key: str, c: int):
         flat, off = self._u[key]
