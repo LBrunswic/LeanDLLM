@@ -33,6 +33,10 @@ ly = 512
 lp = 256
 k_max = 128
 k_buckets = [16, 32, 64, 128]
+# index_pool: the H this view's AUDIT measured overflow at (D1's rule), folded into the view_id. The
+# view never uses H — the assembler takes it from the MODEL TIER at load — so a tier may EXCEED it
+# (`scmd.train.v5e.contract`): ruling R9 (2026-10-20) puts every v6 tier at H = 2,048 over this 1,024
+# (stand-in overflow 0.34% of loads at 1,024). Do not edit the value: it would move the view_id.
 index_pool = 1024
 refuse = true
 proof_eos = true

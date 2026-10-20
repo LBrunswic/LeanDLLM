@@ -1,5 +1,6 @@
 """The v6 tiers (`scmd.model.scmd.PILOT_V6`, `MICRO_V6`, `SMALL_V6`) and their arm: each is its v5e
-twin with the ambient500 SHOWN core (`n_core = 500`, `core_shown`) and nothing else moved; V_out is
+twin with the ambient500 SHOWN core (`n_core = 500`, `core_shown`) and the R9 index pool (`index_pool =
+2,048`, maintainer ruling 2026-10-20) and nothing else moved; V_out is
 3,060 and core ids `[2560, 3060)`; R9's exchangeable pointer mass is re-derived for that output
 space; the tiers name the `ambient500` arm; and the training side refuses a v6 tier that does not
 show its core. The v5e pins (`test_model_v5e_tiers.py`) are untouched: everything here is new.
@@ -15,7 +16,7 @@ pytest.importorskip("torch")
 
 from scmd.model.heads import exchangeable_pointer_mass  # noqa: E402
 from scmd.model.scmd import (MICRO_V5E, MICRO_V6, PILOT_V5E, PILOT_V6, SMALL_V5E, SMALL_V6,  # noqa: E402
-                             TIERS, V5E_V_TOK, V6_N_CORE)
+                             TIERS, V5E_INDEX_POOL, V5E_V_TOK, V6_INDEX_POOL, V6_N_CORE)
 from scmd.train import v5e as V  # noqa: E402
 
 V6 = {"pilot_v6": (PILOT_V6, PILOT_V5E), "micro_v6": (MICRO_V6, MICRO_V5E), "small_v6": (SMALL_V6, SMALL_V5E)}
@@ -26,16 +27,55 @@ def _differing(a, b) -> list[str]:
 
 
 @pytest.mark.parametrize("name", sorted(V6))
-def test_a_v6_tier_is_its_v5e_twin_with_the_shown_ambient_core_alone(name):
+def test_a_v6_tier_is_its_v5e_twin_with_the_shown_ambient_core_and_the_r9_pool_alone(name):
     tier, twin = V6[name]
     assert TIERS[name] is tier
-    assert sorted(_differing(twin, tier)) == ["core_shown", "n_core"]
+    assert sorted(_differing(twin, tier)) == ["core_shown", "index_pool", "n_core"]
+    assert tier.index_pool == V6_INDEX_POOL == 2048 and twin.index_pool == V5E_INDEX_POOL == 1024
     assert tier.n_core == V6_N_CORE == 500 and tier.core_shown and tier.anchor == "late"
     assert tier.vocab_size == V5E_V_TOK == 2560 and tier.v_out == 3060
     # the core ids are the tied table's rows [V_tok, V_out)
     assert (tier.vocab_size, tier.v_out) == (2560, 2560 + 500)
     # no parameter is added by the switch; the core rows are
     assert tier.expected_params() - replace(tier, n_core=0, core_shown=False).expected_params() == 500 * tier.d
+
+
+#: R9 (2026-10-20), re-derived [d] by `expected_params` and checked against the built module below:
+#: H 1,024 -> 2,048 adds 1,024 read-only index rows of `d` each and nothing else.
+V6_PARAMS = {"pilot_v6": (47_744_513, 48_268_801), "micro_v6": (7_677_697, 7_939_841),
+             "small_v6": (407_473, 456_625)}
+
+
+@pytest.mark.parametrize("name", sorted(V6))
+def test_h_2048_moves_the_index_table_and_nothing_the_output_reads(name):
+    """Index tokens and `<c>` are INPUT-only ids after the pointers, so H moves `index_base + H`
+    (`<c>`) and the input id space and the parameter count by `1,024 d` — and NOT `V_out`, the
+    pointer ids `[V_out, V_out + k_max)`, `out_dim`, or R9's exchangeable mass."""
+    tier = TIERS[name]
+    at_1024 = replace(tier, index_pool=1024)
+    old, new = V6_PARAMS[name]
+    assert (at_1024.expected_params(), tier.expected_params()) == (old, new)
+    assert new - old == 1024 * tier.d
+    assert (tier.v_out, tier.out_dim, tier.index_base) == (at_1024.v_out, at_1024.out_dim, at_1024.index_base) \
+        == (3060, 3188, 3188)
+    assert (at_1024.overflow_id, tier.overflow_id) == (4212, 5236)
+    assert (at_1024.in_dim, tier.in_dim) == (4213, 5237)
+    assert exchangeable_pointer_mass(tier.v_out, tier.k_max) == exchangeable_pointer_mass(at_1024.v_out, at_1024.k_max)
+    assert tier.matched_ar().expected_params() == new
+
+
+def test_the_small_v6_module_builds_at_the_formulas_count():
+    import torch
+    from scmd.model.scmd import Scmd
+    torch.manual_seed(0)
+    m = Scmd(SMALL_V6)
+    assert sum(p.numel() for p in m.parameters()) == V6_PARAMS["small_v6"][1]
+    assert m.encoder.index.num_embeddings == 2048 + 1
+    # R9's solve at the wider pool still lands on the v6 exchangeable point (its calibration batch
+    # draws index tokens from `[0, H)`, so the solved scale/balance move; the targets do not)
+    r9 = m.r9_calibration
+    assert r9["bracketed"] == 1.0 and r9["target_mass"] == pytest.approx(128 / (3060 + 128))
+    assert r9["mass_after"] == pytest.approx(r9["target_mass"], rel=0.02)
 
 
 def test_r9s_exchangeable_mass_on_the_v6_output_space():
@@ -73,8 +113,11 @@ def test_the_training_side_refuses_a_v6_tier_without_a_shown_core(tmp_path):
                                                              "index_pool": 1024}}}}
     _i, problems = V.contract(man, hidden, tokenizer_key="cst2k", tier_label="pilot_v6")
     assert any("core_shown" in p for p in problems), problems
-    _i, ok = V.contract(man, PILOT_V6, tokenizer_key="cst2k", tier_label="pilot_v6")
+    info, ok = V.contract(man, PILOT_V6, tokenizer_key="cst2k", tier_label="pilot_v6")
     assert not any("core_shown" in p for p in ok), ok
+    # R9: the view records the audited H (1,024); the v6 tier's 2,048 is admitted and recorded
+    assert not any("index_pool" in p for p in ok), ok
+    assert (info["view_index_pool"], info["model_index_pool"]) == (1024, 2048)
     _i, v5e = V.contract(man, PILOT_V5E, tokenizer_key="cst2k", tier_label="pilot_v5e")
     assert not any("core_shown" in p for p in v5e)
     from scmd.data.view.shard2 import Shard2

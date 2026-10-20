@@ -265,9 +265,20 @@ def contract(manifest: Mapping[str, Any], model_cfg: Any, *, tokenizer_key: str,
                         ("index_pool", spec.index_pool)):
         got = int(getattr(model_cfg, key))
         info[f"view_{key}"] = int(want_v)
+        if key == "index_pool" and got > int(want_v):
+            # R9 (maintainer, 2026-10-20): the view never USES H — its examples store constants, not
+            # index tokens, and the assembler draws each load's injection into `[0, H)` from the
+            # MODEL tier's H (`from_host` below). The spec's value is the H the view's audit measured
+            # overflow at, so a LARGER model pool overflows no more often than the audit said and is
+            # admitted; a smaller one would overflow more than audited and stays refused. Recorded
+            # only when the two differ, so an equal-pool (every v5e) run's record is unchanged.
+            info["model_index_pool"] = got
+            continue
         if got != int(want_v):
             problems.append(f"model tier {tier_label!r} has {key} = {got} and the view was built "
-                            f"at {key} = {want_v}")
+                            f"at {key} = {want_v}"
+                            + (" (a model tier's index pool may EXCEED the view's audited H, never "
+                               "fall short of it)" if key == "index_pool" else ""))
     if max(spec.k_buckets) != int(model_cfg.k_max):
         problems.append(f"the view's K buckets {list(spec.k_buckets)} do not end at the model's "
                         f"k_max {model_cfg.k_max}")

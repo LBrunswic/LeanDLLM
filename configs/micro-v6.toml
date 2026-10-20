@@ -1,5 +1,6 @@
 # The `micro-v6` tier: the v6 smoke ladder's one-epoch rung. Model tier `micro_v6`
-# (`scmd.model.scmd.MICRO_V6`): `micro_v5e` with the ambient500 shown core (n_core 500, core_shown), so
+# (`scmd.model.scmd.MICRO_V6`): `micro_v5e` with the ambient500 shown core (n_core 500, core_shown) and
+# the R9 index pool H = 2,048 (ruling 2026-10-20; the view records 1,024 and the tier may exceed it), so
 # it reads the same v6 view the pilot reads. The same placeholders as `pilot40m-v6.toml` (view_id,
 # n_examples), refused the same way.
 

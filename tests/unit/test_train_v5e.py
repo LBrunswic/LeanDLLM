@@ -336,7 +336,8 @@ def test_the_contract_holds_for_the_matching_tier(view):
 @pytest.mark.parametrize("change,needle", [
     ({"lt": 32}, "lt = 32"),
     ({"k_max": 16, "index_pool": 64}, "k_max"),
-    ({"index_pool": 128}, "index_pool"),
+    # a pool SMALLER than the view's audited H (R9 admits a larger one: the next test)
+    ({"index_pool": 32}, "index_pool = 32"),
     ({"n_roles": 0}, "n_roles"),
     ({"vocab_size": 40}, "V_tok = 40"),
     ({"index_pool": 0, "anchor": "none"}, "no index tokens"),
@@ -345,6 +346,41 @@ def test_each_geometry_or_vocabulary_disagreement_is_a_problem(view, change, nee
     _info, problems = V.contract(_manifest(view), replace(T_NONE, **change), tokenizer_key="cst2k",
                                  tier_label="t")
     assert any(needle in p for p in problems), problems
+
+
+def test_a_model_pool_larger_than_the_views_audited_h_is_admitted_and_recorded(view):
+    """R9 (maintainer, 2026-10-20): the view never uses H — the assembler takes it from the model tier
+    at load — so a tier pool >= the view's recorded `index_pool` is admitted (the v6 tiers carry 2,048
+    over a view audited at 1,024). Equality still binds lt/ly/lp/k_max; an equal pool records exactly
+    what it recorded before (no `model_index_pool` key); a smaller one stays refused (above)."""
+    man = _manifest(view)
+    info_eq, p_eq = V.contract(man, T_NONE, tokenizer_key="cst2k", tier_label="t")
+    assert p_eq == [] and "model_index_pool" not in info_eq and info_eq["view_index_pool"] == 64
+    info, p = V.contract(man, replace(T_NONE, index_pool=128), tokenizer_key="cst2k", tier_label="t")
+    assert p == [] and info["model_index_pool"] == 128 and info["view_index_pool"] == 64
+    assert {k: v for k, v in info.items() if k != "model_index_pool"} == info_eq
+    for key, val in (("lt", 32), ("ly", 64), ("lp", 16)):
+        _i, p = V.contract(man, replace(T_NONE, index_pool=128, **{key: val}), tokenizer_key="cst2k",
+                           tier_label="t")
+        assert any(f"{key} = {val}" in x for x in p), (key, p)
+
+
+def test_a_source_built_under_a_larger_pool_draws_handles_from_the_models_h(view, monkeypatch):
+    """The assembler's layout takes H from the tier (`from_host`), so a tier pool above the view's
+    audited H builds a source whose ids are the MODEL's: `_check_layout` passes, every real slot handle
+    lies in `[0, H_model)` and every index token in `[index_base, overflow_id]` of the larger pool."""
+    big = replace(T_NONE, index_pool=128)
+    monkeypatch.setitem(TIERS, "t_v5e_big", big)
+    monkeypatch.setitem(V.ARM_OF_TIER, "t_v5e_big", "none")
+    src = _source(view, model_tier="t_v5e_big")
+    assert src.layout.H == 128 and src.layout.overflow_id == big.overflow_id
+    b = src(list(src.universe[:8]))
+    real = b["premise_mask"]
+    h = b["slot_handle"][real]
+    assert (h >= 0).all() and (h < 128).all()
+    t = b["target"]
+    idx = t[t >= big.index_base]
+    assert (idx <= big.overflow_id).all()
 
 
 def test_a_view_encoded_by_another_tokenizer_or_artifact_is_refused(view):
