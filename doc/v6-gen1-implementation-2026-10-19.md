@@ -25,9 +25,10 @@
 | WP-B1 | `[curriculum]` table, `PhasedIndexStream`, checkpoint phase/trigger state, held-out-triggered advance | `v6/wp-b1-curriculum` | A8 | DONE 2026-10-19, merged (4 commits; phased stream, trigger, checkpoint state) |
 | WP-B2 | `--branch-from` + `require_branchable` + LR-prefix check + `--stop-at-step`; `pad_norm = "content"` + graddiag scheme | `v6/wp-b2-branch-padnorm` | every arm's 1× cooldown (r4), A2 | DONE 2026-10-19, merged (8853597, 896bd8f); the clip-rescale measurement on a GPU host is still owed before A2 |
 | WP-C | in-loop eval five slices (per-slice class losses, stratified limit, `design_sha` v2); single-run rule + gate keys; X-074 fixes; per-slice populations/floors/`--population-key`; v6 gate-block scaffold | `v6/wp-c-eval` | every read | DONE 2026-10-19 (three commits; §WP-C below) |
-| WP-D | verifier on v6a: v4.34.0 oracle checkout + bench spec, dense-name rows (DECISION), Init/Std axiom audit (gold control), P2M memory caps; tree dump smoke (50 P2M modules) | `v6/wp-d-verify` | scoring; A4 | DONE 2026-10-19, merged (a61f9b3…5f18259; scmd-bench v6/wp-d ac702ba); measurements in `doc/v6-verifier-2026-10-19.md`; exp/tree-print port BLOCKED |
+| WP-D | verifier on v6a: v4.34.0 oracle checkout + bench spec, dense-name rows (DECISION), Init/Std axiom audit (gold control), P2M memory caps; tree dump smoke (50 P2M modules) | `v6/wp-d-verify` | scoring; A4 | DONE 2026-10-19, merged (a61f9b3…5f18259; scmd-bench v6/wp-d ac702ba); measurements in `doc/v6-verifier-2026-10-19.md`; exp/tree-print port BLOCKED (resolved by WP-I 2026-10-20) |
 | WP-E | dynamic vocabulary D1–D8 | — | A6 | NOT STARTED: ten design questions for the maintainer (M7 brief, Part 3) |
 | WP-G | A1 as ONE knob on A0's view (`data.train_families`, X-080); A5's AR twin (`configs/ar40m-v6.toml`, X-085) | `v6/wp-g-a1` | A1, A5 | DONE 2026-10-20 (§WP-G below) |
+| WP-I | tree-print port to v4.34.0 (scmd-bench `v6/wp-d`, without `exp/proof-syntax-mut`) + gold measurement on the 50-module smoke; `v5e-print-trees` (the print step in the scorer path, out of `tools/smoke/tree_micro.py`); `tree_gold_control.py` on `--scmd-bench/--spec` | `v6/wp-i-tree` | A4 (X-082) scoring | DONE 2026-10-20 (§WP-I below; scmd-bench 855a617 + 1282ce6) |
 | WP-F | r4 follow-ups: `ckpt.keep_all`, decision floor 0.02 + Holm, `[curriculum]` caps in steps, `[eval].draws = 4` guard, content-key loss-threshold measurement | `v6/wp-f-r4` | every arm (r4 schedule), A8, A2 | four commits merged 2026-10-19 (5cace09, 99977ff, 64001bd, 3489dfb); the threshold measurement in progress |
 
 Merge order into `v6/gen1`: WP-0 → WP-A → WP-C → WP-B2 → WP-B1 → WP-D. Each WP commits with the
@@ -58,7 +59,8 @@ the integrator runs the full unit+cpu suite before each merge.
    mechanism `derive` inverts — so decisions 1 and 2 are ONE policy. The maintainer rules it. Separately:
    the `exp/tree-print` port (TreePrint/TreeIn/TreeEscape) does NOT apply onto the v4.34.0 line (it sits
    on `exp/proof-syntax-mut`); the tree scorer's print step for A4 needs a re-implementation on
-   `v6/wp-d`, not a cherry-pick.
+   `v6/wp-d`, not a cherry-pick. **Done by WP-I (2026-10-20, §WP-I):** re-implemented on `v6/wp-d`
+   (855a617), gold 1,502/1,502 printed and kernel-accepted.
 3. A6 dynamic vocabulary Q1–Q10 (M7 Part 3). Nothing is built until Q1 (static core rows vs D-ids),
    Q2 (embedding/scoring) and Q7 (|D|) are ruled.
 4. `pad_norm = "content"` clipping: pre-register a `clip_norm` rescale by the measured median
@@ -239,4 +241,87 @@ diffusion knobs restored. `matched_pair_diff(A0, A5)` reads exactly X-074's rule
 `require_branchable(TrainConfig(A0), TrainConfig(cd1x))` raises `NotBranchable` on `tier:
 'pilot40m-v6-none' -> 'pilot40m-v6-cd1x'`. As committed, every arm's 1× cooldown branch is refused unless
 launched with `--set run.tier=<the trunk's tier>` (or `tier` is admitted to `BRANCH_ALLOWED`, a WP-B2 decision). **Fix taken:** neither — the shared config is deleted and every arm's 1× branch is the arm's OWN config with `--set optim.schedule_total_steps=252300`; the cooldown fraction needs no override (16,820 / 252,300 = 50,460 / 756,900), the tier and every arm knob (A1's `data.train_families`) carry over, and `tests/unit/test_train_v6_configs.py` proves, for A0, A1 and A5, that the resolved diff is that one key, `require_branchable` admits it, the LR equals the trunk's up to step 235,480 and the decay starts exactly there; a branch that renames the tier stays refused (kept as a guard).
+
+## WP-I — the tree-print step on v4.34.0 (done 2026-10-20, branch `v6/wp-i-tree`; scmd-bench `v6/wp-d`; S50 PROVISIONAL)
+
+**The port (scmd-bench `v6/wp-d`, 855a617, on WP-D's ac702ba).** `exp/tree-print` (79cbcaf, aa33f53, 67cd1bf;
+v4.33.1) imports `ScmdOracle.Mutate` for the `strip_paren` pipeline's helpers and its `Request` carries mutate
+mode's fields; a cherry-pick conflicts in 9 hunks over 3 files. Re-implemented instead: the helpers
+`tree_print` calls (`normHyg`, `normTacParen`, `guardTree` and its guards, `stripW`, `firstDiff`,
+`cdotScopingParens`, `parseProof`, `kindCats`, `tryIO`) are COPIED byte for byte into
+`ScmdOracle/TreeNorm.lean` (namespace `ScmdOracle.TreeNorm`, so a later merge of `exp/proof-syntax-mut`
+cannot collide); `TreeIn.lean`/`TreeEscape.lean`/`TreePrint.lean` are `exp/tree-print`'s with only their
+import and `open` changed; `Request` carries `treePrint`/`tree` BESIDE WP-D's `audit`; no mutate mode, and
+K10 (the per-request wall-clock limit) not ported. **No Lean API changed in a way the printer felt**: the
+v4.34.0 compiler took every file unchanged. Oracle rebuild (`lake build` under `systemd-run --user --scope -p
+MemoryMax=16G nice -n 10 taskset -c 12-31`): 37 jobs, **6.4 s wall, peak RSS 1.63 GB**
+(`/data/scmd/scratch/v6/tree/wpi/oracle-build.log`). scmd-bench tests: unit **442 passed, 2 deselected**
+(426 + 16 in `tests/unit/test_tree_json.py`, which also pins "no `ScmdOracle.Mutate`, `tree` beside
+`audit`"); lean tier (`test_tree_print.py`, `test_rowcheck.py`, `test_syntax_probe.py`) **12 passed**.
+
+**The gold measurement (node1, 2026-10-20, at 855a617; recorded in scmd-bench 1282ce6).** WP-D's 50-module
+smoke on ORIGINAL text (`/data/scmd/scratch/v6/tree/orig`, 1,502 rows, R1 = R2 = 1,502): every gold tree
+handed back AS A TREE to `tree_print`, every print checked by the kernel-mode verifier (`v5e_verify`, audit
+`auto`: the oracle's axiom audit on Init/Std), one checkout for both —
+`tools/measure/tree_gold_control.py --source raw --population all [--strip-paren]`, output
+`/data/scmd/scratch/v6/tree/wpi/gold-{asis,strip}/` (`control.json` `by_family`).
+
+| family | rows | as parsed: printed / `eq_p` / **accepted** | print = stored print | parens stripped (model shape): printed / `eq_p` / **accepted** |
+|---|---|---|---|---|
+| Init | 456 | 456 / 456 / **456** | 456 | 456 / 456 / **456** |
+| Std | 76 | 76 / 76 / **76** | 76 | 76 / 76 / **76** |
+| Mathlib | 623 | 623 / 623 / **623** | 621 | 623 / 623 / **623** |
+| NS/Euler | 264 | 264 / 264 / **264** | 259 | 264 / 263 / **263** |
+| P2M | 83 | 83 / 83 / **83** | 81 | 83 / 83 / **83** |
+| **all** | **1,502** | 1,502 / 1,502 / **1,502** | 1,493 | 1,502 / 1,501 / **1,501** |
+
+- **Escapes used: 0** in both runs — these are parsed trees, not renders of the K = 500 tree vocabulary, and
+  no corpus v6a tree sidecar exists yet; escapes are exercised on the mini fixture only
+  (`tests/lean/test_tree_print.py`: term, tactic, slot key, root, and the unparsable text).
+- As parsed: 0 `bad_tree`/`escape_parse_error`/`print_error`/`parse_back_error`, 0 guards fired, D24
+  `eq_p` modulo choice 1,502. The 9 prints that differ from the stored print are all the redundant-paren
+  class 79cbcaf recorded at v4.33.1 (`… := (f …)` in a `calc` step), all accepted. `print_ms` max 14 / p50 1;
+  2 min 52 s wall for print + re-parse + verify, peak RSS 4.0 GB.
+- Parens stripped (`--strip-paren`: every `Term.paren` lifted except a `·`-scoping one, `scmd.data.tree.canon`'s
+  rule — the shape a model's tree has): 3 guards fired; the one miss is NS/Euler's
+  `(zeroSection (D := x₀)).contDiff`, printed without its parens (`eq_p` false, rejected `Invalid argument
+  name D`) — the `strip_paren` residual mutate mode measured (R1 0.998607 at v4.33.1). Lifting the
+  `·`-scoping parens too (a tree no model emits; `gold-strip-all/`) adds 3 rejections (`(· ▸ rfl)`, `(‖·‖)`
+  ×2), which is why the data builder keeps them.
+- **Against v4.33.1** (`exp/tree-print`): 203/203 sampled gold trees text-identical and `eq_p`; kind cover
+  635/635 `eq_p` (29 redundant-paren prints, all accepted); 110 escape rows of the sidecar 110/110 printed,
+  106 `eq_p`, 108/110 accepted (67cd1bf). v4.34.0 reproduces the as-parsed result on v6a's five families and
+  the same two residual classes; the escape half is not yet measurable on v6 (no sidecar).
+
+**The print step in the scorer path (LeanDLLM, this branch).**
+- `scmd/eval/v5e_tree_print.py` (new) holds the logic that lived in `tools/smoke/tree_micro.py`
+  `print_tree_jobs`: `tree_renderer` (names from the RECORD by `v5e_draw.tree_names`, the re-assembly at the
+  manifest's load only checked; `render.to_plain` → `to_lean_json`), `print_jobs` (every `ok` tree of every
+  job in ONE `tree_print.print_trees` pass; a record gains `text`/`proof_sha` or `decode_error`
+  `render_error:…` / `tree_print_failed:<status>`, plus `tree_print`, `eq_p`, `tree_sha`; a naming refusal
+  `DrawError` stops the pass), `write_printed_job` (WRITE-ONCE; `draws.jsonl`, `prints.jsonl`, then the
+  manifest LAST with `printed_by` = `TEXT_LAYER_KEY` {tool, oracle commit/binary sha, pins}, `printed_from`
+  {raw job, its `draws.jsonl` sha256}, `print_counts`). It refuses a non-`TreeSampler` job and an
+  already-printed layer. The smoke now calls it.
+- `v5e-print-trees` (registered beside `v5e-draw`/`v5e-verify`): `--draws J… --out O…` (paired, one pass),
+  `--config/--set/--host` + `--tree-sidecar` (the renderer; a job drawn on another view or tree vocabulary is
+  refused), `--release/--scmd-bench/--spec` + caps (`v5e_verify.check_pins` →
+  `tree_print.bound_tree_rowcheck`; a checkout without `TreePrint.lean` is refused). A campaign draws a tree
+  arm OUTSIDE `draws/` (e.g. `trees/<arm>/seed<s>/epoch<e>`) and prints it INTO `draws/`, where `load_jobs`
+  reads it and refuses a raw tree job.
+- `tools/measure/tree_gold_control.py`: `--scmd-bench`/`--spec` REQUIRED and used for the print AND the
+  verdicts (the v4.33.1 default pins `~/scmd-bench-tree-print` / `~/scmd-bench-probe` 9491050 are gone;
+  `--verify-scmd-bench`/`--expect-verify-commit` still name a second checkout when wanted); `--audit-mode`
+  (default `auto`), K10 off by default, `--population all`, `--strip-paren`, a `by_family` table. The v5e
+  smoke spells its old checkouts out (`tree_micro.ORACLE_ARGS`), so its path is unchanged.
+- Tests (no Lean): `tests/unit/test_eval_v5e_print_trees.py` (5) — a tree job printed once into a scorable
+  layer with a fake oracle (counts, failure classes, one request per distinct tree, write-once, raw job
+  untouched), the refusals, the real CLI's binding, and **a six-job tree campaign printed in one pass,
+  verified by `v5e_verify.verify` and scored end to end by `v5e-score`** (an unfinished draw is a failure,
+  the arm printing more accepted proofs gains); `tests/unit/test_tree_lean_drivers.py` +3.
+
+**What remains for X-082's scoring path:** the corpus v6a tree sidecar (`scmd.data.tree.build` on the v6
+view) and a `configs/pilot40m-v6-tree.toml`; the full v6a tree dump; and, once the sidecar exists, the
+gold control through the RENDERER (`tree_gold_control.py --source sidecar` on v6, which also measures
+escapes). The print step itself no longer blocks.
 

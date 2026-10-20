@@ -81,7 +81,6 @@ import subprocess
 import sys
 import time
 from pathlib import Path
-from types import SimpleNamespace
 from typing import Any, Mapping, Sequence
 
 REPO = Path(__file__).resolve().parents[2]
@@ -94,6 +93,16 @@ VIEW = "corpus_v5e_ml_view"
 SIDECAR_REL = Path("scratch") / "tree-train" / "sidecar"
 RELEASE = DATA / "scratch" / "v5e" / "ml" / "release-b5"
 POPULATION = REPO / "tests" / "fixtures" / "eval_populations_v5e.json"
+#: The smoke is v5e's (Lean v4.33.1): tree_print on scmd-bench `exp/tree-print`, the kernel verdicts on
+#: the [S43f] verifier's checkout at its commit, K10 at 300 s — `tree_gold_control.py`'s defaults until
+#: WP-I made `--scmd-bench`/`--spec` required (v4.34.0 has both modes in one checkout), spelled out here.
+_TP_BENCH = Path.home() / "scmd-bench-tree-print"
+_V_BENCH = Path.home() / "scmd-bench-probe"
+_V5E_SPEC = "corpora/v5e-mathlibonly.toml"
+ORACLE_ARGS = ["--scmd-bench", str(_TP_BENCH), "--spec", str(_TP_BENCH / _V5E_SPEC),
+               "--verify-scmd-bench", str(_V_BENCH), "--verify-spec", str(_V_BENCH / _V5E_SPEC),
+               "--expect-verify-commit", "9491050a752c471f15a439d74b928492c5501a27",
+               "--audit-mode", "command", "--request-timeout-s", "300"]
 HOST = "smokebox"
 #: `scmd.train.ckpt._MODEL`: the model half of a checkpoint's flat tensor dict
 MODEL_PREFIX = "model/"
@@ -415,7 +424,7 @@ class Oracles:
         gc = _load_tool("tree_gold_control")
         ap = argparse.ArgumentParser()
         gc.add_oracle_args(ap)
-        self.args = ap.parse_args(["--jobs", str(jobs), "--no-reparse"])
+        self.args = ap.parse_args(["--jobs", str(jobs), "--no-reparse", *ORACLE_ARGS])
         self.b = gc.bind_oracles(self.args)
         self.binaries = gc.binaries(self.b)
 
@@ -439,79 +448,31 @@ def _target(layer: Any, key: str, c: int) -> Any:
 
 
 def print_tree_jobs(pdir: Path, jobs: Mapping[str, Path], orc: Oracles, config: str) -> dict[str, Any]:
-    """Every `ok` tree of every job rendered and printed in ONE `print_trees` pass (a module is
-    elaborated once per call); each job's draws rewritten with `text` / `proof_sha` (printed) or a
-    `decode_error` (`render_error:…`, `tree_print_failed:<status>`, or the sampler's status) into
-    `<pdir>/printed/<job>/`. Returns the pass's summary."""
-    from scmd.data.tree import render
+    """Every `ok` tree of every job rendered and printed in ONE pass, each job's draws rewritten with
+    `text` / `proof_sha` (printed) or a `decode_error` (`render_error:…`, `tree_print_failed:<status>`,
+    or the sampler's status) into `<pdir>/printed/<job>/`. The pass is the library's
+    (`scmd.eval.v5e_tree_print`, the code path `v5e-print-trees` runs); the smoke keeps its re-entry
+    marker (`prints.jsonl.meta.json`) and its pass-wide prints file. Returns the pass's summary."""
     from scmd.data.tree.shard import TreeShard
-    from scmd.eval import v5e_draw as D
+    from scmd.eval import v5e_tree_print as VTP
     from scmd.lean import tree_print as TP
-    from scmd.lean.v5e_verify import proof_sha
 
     done = pdir / "printed" / "prints.jsonl.meta.json"
     if done.exists():
         return rjson(done)
     src, layer, tok, bare_of = _layer_src(config)
     vocab = TreeShard(DATA / SIDECAR_REL, view=src.shard).vocab
-    va = src.asm
-    lay = src.layout
-    t0 = time.time()
-    recs: dict[str, list[dict]] = {}
-    items: list[Any] = []
-    where: list[tuple[str, int]] = []
-    render_ms: list[float] = []
-    for name, job in jobs.items():
-        man = rjson(job / "manifest.json")
-        load_seed, load_epoch = int(man["draw"]["load_seed"]), int(man["draw"]["load_epoch"])
-        rs = read_draws(job)
-        recs[name] = rs
-        for i, r in enumerate(rs):
-            if r.get("tree_status") != "ok":
-                continue
-            # names from the RECORD (`v5e_draw.tree_names`), the re-assembly at the manifest's load
-            # only CHECKED against it: a record that cannot name its pointers, or a re-assembly
-            # that disagrees with it (another epoch), is refused rather than printed
-            a = va.assemble(int(r["row"]), seed=load_seed, epoch=load_epoch)
-            c = int(r["c"])
-            names = D.tree_names(r, layout=lay, self_id=va.self_id, name_parts=layer.parts,
-                                 bare=bare_of(c), manifest=man, reassembled=a)
-            t1 = time.time()
-            try:
-                tree = render.to_lean_json(render.to_plain(SimpleNamespace(**r["tree"]), vocab, tok=tok,
-                                                           names=names))
-            except Exception as e:  # noqa: BLE001 — a tree the renderer refuses is a counted failure
-                r["decode_error"] = f"render_error:{type(e).__name__}: {str(e)[:160]}"
-                continue
-            finally:
-                render_ms.append((time.time() - t1) * 1000)
-            items.append(TP.PrintItem((name, i), _target(layer, r["target"], c), tree))
-            where.append((name, i))
-    pres = TP.print_trees(items, check=orc.b["print_check"], progress=log) if items else None
-    for j, (name, i) in enumerate(where):
-        p = pres.for_item(j)
-        r = recs[name][i]
-        r["tree_print"] = p.status
-        r["eq_p"] = p.eq_p
-        if p.failure:
-            r["decode_error"] = p.failure
-        else:
-            r["text"] = p.printed
-            r["proof_sha"] = proof_sha(p.printed)
-    for name, rs in recs.items():
-        o = pdir / "printed" / name
-        o.mkdir(parents=True, exist_ok=True)
-        (o / "draws.jsonl").write_text("".join(json.dumps(r, ensure_ascii=False, sort_keys=True) + "\n"
-                                               for r in rs), encoding="utf-8")
-        man = rjson(jobs[name] / "manifest.json")
-        man["printed_by"] = "tools/smoke/tree_micro.py print_tree_jobs (render -> tree_print)"
-        wjson(o / "manifest.json", man)
-    summary = {"n_trees_ok": len(items) + sum(1 for rs in recs.values() for r in rs
-                                              if str(r.get("decode_error") or "").startswith("render_error")),
-               "n_render_error": sum(1 for rs in recs.values() for r in rs
-                                     if str(r.get("decode_error") or "").startswith("render_error")),
-               "render_ms_mean": round(statistics.fmean(render_ms), 2) if render_ms else None,
-               "wall_s": round(time.time() - t0, 1)}
+    render = VTP.tree_renderer(va=src.asm, layout=src.layout, layer=layer, tok=tok, vocab=vocab, bare_of=bare_of)
+    tjobs = [VTP.TreeJob(name, rjson(job / "manifest.json"), read_draws(job), str(job))
+             for name, job in jobs.items()]
+    recs, pres, summ = VTP.print_jobs(tjobs, render=render, target_of=lambda key, c: _target(layer, key, c),
+                                      check=orc.b["print_check"], progress=log)
+    by = VTP.printed_by_entry(by="tools/smoke/tree_micro.py print_tree_jobs (render -> tree_print)",
+                              oracle=orc.binaries.get("tree_print"), pins=orc.b["tp_pins"].as_dict())
+    for j in tjobs:
+        VTP.write_printed_job(pdir / "printed" / j.name, j, recs[j.name], by, replace=True)
+    summary = {"n_trees_ok": summ["n_trees_ok"], "n_render_error": summ["n_render_error"],
+               "render_ms_mean": summ["render_ms_mean"], "wall_s": summ["wall_s"]}
     if pres is not None:
         TP.write_prints(pdir / "printed" / "prints.jsonl", pres, pins=orc.b["tp_pins"].as_dict(), extra=summary)
     else:
@@ -600,7 +561,7 @@ def tree_gold_control(pdir: Path, env: dict, config: str, n: int, seed: int, job
         return rjson(out / "control.json")
     argv = [sys.executable, str(REPO / "tools" / "measure" / "tree_gold_control.py"), "--source", "sidecar",
             "--sidecar", str(DATA / SIDECAR_REL), "--config", str(REPO / config), "--limit", str(n),
-            "--seed", str(seed), "--jobs", str(jobs), "--release", str(RELEASE), "--out", str(out)]
+            "--seed", str(seed), "--jobs", str(jobs), "--release", str(RELEASE), "--out", str(out), *ORACLE_ARGS]
     with open(pdir / "gold-control.stderr.log", "w") as fh:
         rc = subprocess.run(argv, cwd=REPO, env=env, stderr=fh, stdout=fh).returncode
     if rc != 0:
