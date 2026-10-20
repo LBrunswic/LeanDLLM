@@ -77,6 +77,8 @@ def test_every_existing_config_hashes_as_before_except_the_search_tier(fixture_s
         assert resolved["objective"].pop("ar_scoring") == "all"
         # V6 (WP-F)'s `ckpt.keep_all`, declared by the search tier the same way, at its default.
         assert resolved["ckpt"].pop("keep_all") is False
+        # V6 (WP-G, X-080)'s `data.train_families`, declared by the search tier at its default.
+        assert resolved["data"].pop("train_families") == []
         assert config_mod.hash_of(resolved) == h, f"{rel} moved by more than the inert keys"
     assert moved == {"configs/micro.toml", "configs/micro-node1.toml"}
     assert "micro.toml" in _includes("configs/micro-node1.toml")

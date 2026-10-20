@@ -26,7 +26,7 @@ def test_every_v6_config_carries_the_v6_data_contract(name):
     spec = _spec(name, seed=1)
     assert spec.tokenizer == "cst2k" and spec.k_bucket and spec.len_bucket
     assert spec.split_names == V6_SLICES and spec.split == ",".join(V6_SLICES)
-    assert spec.shard in ("corpus_v6_ml_view", "corpus_v6_ml_view_a1") and spec.model_tier.endswith("_v6")
+    assert spec.shard == "corpus_v6_ml_view" and spec.model_tier.endswith("_v6")
     assert spec.init_seed_from_run is True
     assert spec.eos_terminator and spec.pad_weight == 0.1
 
@@ -95,17 +95,34 @@ def test_the_1x_branch_cools_down_from_235480_to_exactly_252300():
         "optim.schedule_total_steps", "run.tier"]
 
 
-def test_a1_is_the_trunk_on_the_mathlib_init_std_view_with_its_own_epochs():
-    spec = _spec("pilot40m-v6-a1", seed=1)
-    assert spec.shard == "corpus_v6_ml_view_a1" and spec.n_examples == 230_472
-    assert spec.steps_per_epoch == 3_602 and spec.epochs == 211
-    assert spec.total_steps >= TRUNK_STEPS > (spec.epochs - 1) * spec.steps_per_epoch
-    assert ONE_X / spec.steps_per_epoch == pytest.approx(70.0, abs=0.1), "70-82 epochs at 1x (r4 row 16)"
-    from scmd.data.view.spec2 import ViewSpec2
-    a1 = ViewSpec2.load(CONFIGS.parent / "config" / "views" / "v6a-ml-cst2k-encode-a1.toml")
-    full = ViewSpec2.load(CONFIGS.parent / "config" / "views" / "v6a-ml-cst2k-encode.toml")
-    assert a1.modules == ("Mathlib.**", "Init.**", "Std.**") and set(a1.modules) < set(full.modules)
-    assert (a1.tokenizer_artifact, a1.stage, a1.binder_links) == (full.tokenizer_artifact, full.stage, full.binder_links)
+def test_a1_is_a0_with_one_knob_the_family_filter_on_the_index_stream():
+    """X-080 / WP-G: A1 is A0's view, shard, n_examples, trunk and eval with `data.train_families`
+    alone — so the resolved diff reads exactly that key and the run tier, `matched_pair_diff` is {}
+    (the knob is the arm's, not a matched field), and the step counts are A0's."""
+    a0, a1 = _spec("pilot40m-v6-none", seed=1), _spec("pilot40m-v6-a1", seed=1)
+    assert a1.train_families == ("mathlib", "init", "std") and a0.train_families == ()
+    assert (a1.shard, a1.view_id, a1.n_examples) == (a0.shard, a0.view_id, a0.n_examples)
+    assert a1.shard == "corpus_v6_ml_view"
+    assert (a1.steps_per_epoch, a1.epochs, a1.total_steps, a1.schedule_steps) == \
+        (a0.steps_per_epoch, a0.epochs, a0.total_steps, a0.schedule_steps)
+    assert a1.schedule_steps == TRUNK_STEPS
+    assert a1.eval_spec == a0.eval_spec and a1.model_tier == a0.model_tier == "pilot_v6"
+    x, y = _flat(a0.resolved), _flat(a1.resolved)
+    assert sorted(k for k in set(x) | set(y) if x.get(k) != y.get(k)) == ["data.train_families", "run.tier"]
+    assert "train_families" not in R.MATCHED_FIELDS and R.matched_pair_diff(a0, a1) == {}
+    # the stand-in's A1 count (226,829 trainable rows) at 64 per step: ~71 passes over the A1 rows
+    # inside the 1x budget, against A0's ~26
+    assert -(-226_829 // 64) == 3_545 and ONE_X / 3_545 == pytest.approx(71.2, abs=0.1)
+
+
+def test_the_separate_a1_view_spec_is_kept_and_marked_superseded():
+    path = CONFIGS.parent / "config" / "views" / "v6a-ml-cst2k-encode-a1.toml"
+    head = path.read_text(encoding="utf-8").splitlines()[0]
+    assert head.startswith("# SUPERSEDED 2026-10-20")
+    body = [ln for ln in (CONFIGS / "pilot40m-v6-a1.toml").read_text(encoding="utf-8").splitlines()
+            if ln.strip() and not ln.lstrip().startswith("#")]
+    assert body == ['include = "pilot40m-v6.toml"', "[run]", 'tier = "pilot40m-v6-a1"', "[data]",
+                    'train_families = ["mathlib", "init", "std"]'], "A1 sets the knob and its name, nothing else"
 
 
 def _flat(d, pre=""):
@@ -156,7 +173,8 @@ def test_the_none_arm_differs_from_the_base_in_the_run_tier_alone():
 def test_no_host_admits_a_v6_pilot_tier_yet():
     """Placement is the orchestrator's: the tier strings enter the host files with it."""
     import tomllib
-    tiers = {_spec(n, seed=1).tier for n in V6_PILOTS}
+    tiers = {_spec(n, seed=1).tier for n in (*V6_PILOTS, "ar40m-v6")}
+    assert "ar40m-v6" in tiers, "X-085's AR twin is a run tier no host admits either"
     for host in (CONFIGS.parent / "config" / "hosts").glob("*.toml"):
         allowed = tomllib.loads(host.read_text(encoding="utf-8")).get("gpu", {}).get("tiers_allowed", [])
         assert not (set(allowed) & tiers), f"{host.name} admits {sorted(set(allowed) & tiers)}"

@@ -1296,3 +1296,146 @@ def test_without_a_curriculum_table_build_runner_builds_the_plain_stream(runbox)
         assert st.position().phase is None
     finally:
         store.close()
+
+
+# ── V6 `data.train_families` (WP-G, X-080): A1 as ONE knob on A0's view ─────────────────────────
+
+#: The v6 stand-in's module of row `i` is `V6_MODULES[i % 5]`: mathlib, flt, ns_euler, init, std.
+A1_FAMILIES = ["mathlib", "init", "std"]
+
+
+def _fam_spec(n: int, fams, *, every_steps: int = 2, **data):
+    """The v6 stand-in run, with or without the family filter: everything else equal, the
+    schedule declared (`schedule_total_steps`, which the filter requires) and the in-loop eval on
+    (at a cadence that never fires here: its DESIGN is what must be A0's)."""
+    from scmd.common import config as config_mod
+    from scmd.train import run as R
+
+    cfg = config_mod.resolve(REPO / "configs" / "tiny-v5e.toml")
+    cfg["run"].update(model_tier="t_v5e_core", device="cpu", epochs=3)
+    cfg["data"].update({"shard": "v5e_test", "view_id": VID, "n_examples": n, "split": V6_SPLIT,
+                        **data})
+    if fams is not None:
+        cfg["data"]["train_families"] = list(fams)
+    cfg["optim"].update(micro_batch=4, accum_steps=2, warmup_steps=2, peak_lr=3e-3)
+    cfg["optim"]["schedule_total_steps"] = 15
+    cfg["ckpt"] = {**cfg["ckpt"], "every_steps": every_steps}
+    cfg["eval"] = {"enabled": True, "every_steps": 1000, "limit": 0, "draws": 1, "micro_batch": 4,
+                   "at_step_zero": False}
+    return R.RunSpec.from_resolved(cfg)
+
+
+def _kept(universe, fams=A1_FAMILIES) -> list[int]:
+    fam = ("mathlib", "flt", "ns_euler", "init", "std")
+    return sorted(i for i in universe if fam[i % 5] in fams)
+
+
+def test_a_family_filter_restricts_the_stream_and_nothing_else(runbox_v6):
+    """X-080's one-knob claim, through `build_runner`: the stream iterates the kept rows (its
+    epoch is a pass over them, its digest covers them), while the source's universe — the
+    distractor pool — n_examples, the in-loop eval design and the step counts are A0's, and the
+    assembly of a given (epoch, row) is BIT-IDENTICAL with and without the key."""
+    from scmd.train import metrics as M
+    from scmd.train.curriculum import family_rows_sha
+    from scmd.train.loop import IndexStream
+
+    cfg, R, n = runbox_v6
+    a1, a0 = _fam_spec(n, A1_FAMILIES), _fam_spec(n, None)
+    assert (a1.total_steps, a1.steps_per_epoch, a1.schedule_steps) == \
+        (a0.total_steps, a0.steps_per_epoch, a0.schedule_steps)
+    store = M.MetricStore.for_host(cfg)
+    try:
+        ra = R.build_runner(a1, cfg, store=store, take_lease=False, supervise=False, run_id="a1")
+        r0 = R.build_runner(a0, cfg, store=store, take_lease=False, supervise=False, run_id="a0")
+        kept = _kept(ra.source.universe)
+        assert 0 < len(kept) < n and kept == _kept(r0.source.universe)
+        st = ra.trainer.stream
+        assert type(st) is IndexStream and list(st.universe) == kept and st.n_examples == len(kept)
+        assert st.index_sha256 == IndexStream(len(kept), run_seed=a1.seed, epoch=0, universe=kept,
+                                              bucket_of=ra.source.final_k,
+                                              micro_batch=a1.micro_batch).index_sha256
+        assert st.index_sha256 != r0.trainer.stream.index_sha256
+        # the source is A0's: universe (= distractor pool), n_examples, eval design
+        assert ra.source.universe == r0.source.universe and ra.source.n_examples == n
+        assert ra.evaluator.as_dict() == r0.evaluator.as_dict()
+        # the record: the TrainConfig and the start event name the filter and the kept rows
+        rec = ra.trainer.cfg.resolved()["train_families"]
+        assert rec == {"families": A1_FAMILIES, "n_rows": len(kept),
+                       "rows_sha": family_rows_sha(A1_FAMILIES, kept)}
+        assert "train_families" not in r0.trainer.cfg.resolved()
+        assert ra.trainer.cfg.resolved()["derived"] == r0.trainer.cfg.resolved()["derived"]
+        start = _payloads(store, "a1", "start")[0]["train_families"]
+        assert start == {"enabled": True, "families": A1_FAMILIES, "n_rows": len(kept),
+                         "rows_sha": rec["rows_sha"], "n_universe": n}
+        assert _payloads(store, "a0", "start")[0]["train_families"] == {"enabled": False}
+        # the assembly of (epoch, row) does not know the filter exists
+        for e in (0, 1, 4):
+            ra.source.set_epoch(e)
+            r0.source.set_epoch(e)
+            for rows in (tuple(kept[:4]), tuple(kept[-3:])):
+                ba, b0 = ra.source(list(rows)), r0.source(list(rows))
+                assert set(ba) == set(b0) and sum(isinstance(v, torch.Tensor) for v in ba.values()) >= 5
+                for k in ba:
+                    if isinstance(ba[k], torch.Tensor):
+                        assert torch.equal(ba[k], b0[k]), (e, rows, k)
+                assert [ra.source.final_k(e, r) for r in rows] == [r0.source.final_k(e, r) for r in rows]
+        ra._drain_shapes()
+        r0._drain_shapes()
+    finally:
+        store.close()
+
+
+def test_a_family_filtered_run_resumes_bitwise_and_refuses_another_filter(runbox_v6):
+    """Straight 6 steps against 4 + checkpoint + a FRESH runner + 2 (the resume lands inside the
+    stream's second pass over the kept rows); and a checkpoint of the filtered run is refused by
+    a config without the filter (`ConfigDrift`), so the knob cannot be dropped mid-run."""
+    from scmd.train import ckpt as C
+    from scmd.train import metrics as M
+
+    cfg, R, n = runbox_v6
+    spec = _fam_spec(n, A1_FAMILIES)
+    store = M.MetricStore.for_host(cfg)
+    try:
+        a = R.build_runner(spec, cfg, store=store, take_lease=False, supervise=False, run_id="fa")
+        per_pass = -(-len(a.trainer.stream.universe) // spec.effective_batch)
+        assert per_pass < 4 < 6, "the resume point is inside the second pass"
+        a.fit(6)
+        assert a.trainer.stream.epoch == 1
+        stem4 = C.stem_for(a.paths.ckpt, 4)
+        assert C.load(stem4).meta.data_position.epoch == 1
+        b = R.build_runner(spec, cfg, store=store, take_lease=False, supervise=False, run_id="fb")
+        b.trainer.resume(stem4)
+        b.handle.resume(4)
+        b.fit(2)
+        assert b.trainer.state_summary() == a.trainer.state_summary()
+        for x, y in zip(b.trainer.model.parameters(), a.trainer.model.parameters()):
+            assert torch.equal(x, y)
+        c = R.build_runner(_fam_spec(n, None), cfg, store=store, take_lease=False, supervise=False,
+                           run_id="fc")
+        with pytest.raises(C.ConfigDrift, match="train_families"):
+            c.trainer.resume(stem4)
+        d = R.build_runner(_fam_spec(n, ["mathlib", "init"]), cfg, store=store, take_lease=False,
+                           supervise=False, run_id="fd")
+        with pytest.raises(C.ConfigDrift, match="train_families"):
+            d.trainer.resume(stem4)
+    finally:
+        store.close()
+
+
+def test_a_family_filter_over_an_unmapped_root_or_keeping_nothing_is_refused(runbox):
+    """The toy view's roots (`M0`/`M1`/`M2`) are under no `module_root_v1` family: refused rather
+    than silently filtered out. And a filter that keeps no row is refused by `family_rows`."""
+    from scmd.train import metrics as M
+    from scmd.train.curriculum import CurriculumError, family_rows
+
+    cfg, R, n = runbox
+    spec = _fam_spec(n, ["mathlib"], split="file,novel_premises")
+    store = M.MetricStore.for_host(cfg)
+    try:
+        with pytest.raises(R.RunError, match="root 'M0' is mapped to no family"):
+            R.build_runner(spec, cfg, store=store, take_lease=False, supervise=False)
+    finally:
+        store.close()
+    with pytest.raises(CurriculumError, match="keeps 0 of the 3"):
+        family_rows(["flt"], ["Mathlib.A", "Init.B"], [0, 1, 0], None)
+    assert family_rows(["init"], ["Mathlib.A", "Init.B"], [0, 1, 0, 1], [0, 1, 3]) == (1, 3)

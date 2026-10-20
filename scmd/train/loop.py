@@ -492,6 +492,13 @@ class TrainConfig:
     #: phase's rows, not over `n_examples`, so the run's length is declared rather than derived.
     #: 0 means `epochs × steps_per_epoch`, every run before V6. Omitted from `resolved()` at 0.
     total_steps_override: int = 0
+    #: V6 `data.train_families` (X-080, arm A1): the family filter on the index stream, as sorted
+    #: `(name, value)` pairs — `families`, `n_rows`, `rows_sha` — so a resume under another filter,
+    #: or against a view whose family composition moved, is a `ConfigDrift` before the stream's
+    #: digest is even consulted. NOT a length: `n_examples` stays the view's full trainable count
+    #: and `total_steps` is A0's. OMITTED from `resolved()` when empty (the `schedule_total_steps`
+    #: rule), so every checkpoint written before the key existed still resumes.
+    train_families: tuple[tuple[str, Any], ...] = ()
 
     def __post_init__(self) -> None:
         if self.micro_batch <= 0 or self.accum_steps <= 0:
@@ -552,6 +559,10 @@ class TrainConfig:
             d.pop("curriculum", None)
         if not self.total_steps_override:
             d.pop("total_steps_override", None)
+        if self.train_families:
+            d["train_families"] = {k: v for k, v in self.train_families}
+        else:
+            d.pop("train_families", None)
         d["derived"] = {"effective_batch": self.effective_batch,
                         "steps_per_epoch": self.steps_per_epoch,
                         "total_steps": self.total_steps}

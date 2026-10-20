@@ -344,3 +344,88 @@ def test_curriculum_spec_is_a_matched_field():
     on, off = _micro_with(_curriculum_table()), _micro_with({"enabled": False})
     assert set(matched_pair_diff(on, off)) == {"curriculum_spec"}
     assert matched_pair_diff(on, _micro_with(_curriculum_table())) == {}
+
+
+# ── V6 `data.train_families` (WP-G, X-080): A1 as one knob on A0's view ─────────────────────────
+
+def _micro_families(fams, **cfg_over) -> RunSpec:
+    """micro with a family filter, on the shard source, at an explicit schedule and cadence."""
+    cfg = dict(_spec("configs/micro.toml").resolved)
+    cfg.pop("curriculum", None)
+    cfg["ckpt"] = {**cfg["ckpt"], "every_steps": 100}
+    cfg["optim"] = {**cfg["optim"], "warmup_steps": 10, "schedule_total_steps": 5000}
+    cfg["data"] = {**cfg["data"], "source": "shards", "train_families": fams}
+    for k, v in cfg_over.items():
+        table_name, key = k.split("__")
+        if table_name == "curriculum":
+            cfg["curriculum"] = v
+        else:
+            cfg[table_name] = {**cfg[table_name], key: v}
+    return RunSpec.from_resolved(cfg)
+
+
+def test_no_committed_config_but_a1_and_the_search_tier_declares_train_families():
+    """The `[curriculum]` guard for the `[data]` key: an absent key is absent from the resolved
+    config and so from every committed config's hash. The search tier declares it at its default
+    (`[]`, as it declares every optional key), the A1 arm declares its filter, and nothing else."""
+    from scmd.common.config import resolve
+
+    declared = {}
+    for path in sorted((REPO / "configs").glob("*.toml")):
+        fams = resolve(path)["data"].get("train_families")
+        if fams is not None:
+            declared[path.name] = fams
+    assert {k: v for k, v in declared.items() if v} == {
+        "pilot40m-v6-a1.toml": ["mathlib", "init", "std"]}
+    assert set(k for k, v in declared.items() if not v) <= {"micro.toml", "micro-node1.toml"}
+    spec = _spec("configs/pilot40m.toml")
+    assert spec.train_families == ()
+    tc = spec.train_config(tokens_per_example=5632, corpus_id="c").resolved()
+    assert "train_families" not in tc
+    assert _spec("configs/micro.toml").train_families == ()
+
+
+def test_the_family_filter_is_recorded_in_the_train_config_and_is_not_a_length():
+    spec = _micro_families(["mathlib", "init", "std"])
+    off = _micro_families([])
+    assert spec.train_families == ("mathlib", "init", "std")
+    assert (spec.n_examples, spec.steps_per_epoch, spec.total_steps, spec.schedule_steps) == \
+        (off.n_examples, off.steps_per_epoch, off.total_steps, off.schedule_steps)
+    tc = spec.train_config(tokens_per_example=5632, corpus_id="c",
+                           train_rows={"n_rows": 7, "rows_sha": "f" * 64}).resolved()
+    assert tc["train_families"] == {"families": ["mathlib", "init", "std"], "n_rows": 7,
+                                    "rows_sha": "f" * 64}
+    assert tc["derived"]["total_steps"] == off.train_config(tokens_per_example=5632,
+                                                            corpus_id="c").resolved()["derived"]["total_steps"]
+    from scmd.train.ckpt import config_diff
+    assert [ln.split(":")[0].strip() for ln in config_diff(
+        off.train_config(tokens_per_example=5632, corpus_id="c").resolved(), tc)] == \
+        ["train_families.families", "train_families.n_rows", "train_families.rows_sha"]
+
+
+def test_the_family_filter_refusals_fire_at_parse_time():
+    with pytest.raises(RunError, match=r"names \['p2m'\]"):
+        _micro_families(["mathlib", "p2m"])                     # a slice name, not a family
+    with pytest.raises(RunError, match="twice"):
+        _micro_families(["init", "init"])
+    with pytest.raises(RunError, match="the string"):
+        _micro_families("mathlib")
+    with pytest.raises(RunError, match="data.source = 'shards'"):
+        _micro_families(["init"], data__source="synthetic")
+    with pytest.raises(RunError, match=r"\[curriculum\] are both set"):
+        _micro_families(["init"], curriculum__x=_curriculum_table(total_steps=5000))
+    with pytest.raises(RunError, match="keep_epochs"):
+        _micro_families(["init"], ckpt__keep_epochs=[1])
+    with pytest.raises(RunError, match="every_steps = 0"):
+        _micro_families(["init"], ckpt__every_steps=0)
+    with pytest.raises(RunError, match="schedule_total_steps is not"):
+        _micro_families(["init"], optim__schedule_total_steps=0)
+
+
+def test_train_families_is_not_a_matched_field():
+    """The arm's knob, as `run.tier` is the arm's name: the A1-vs-A0 pair diffs {} on the matched
+    fields, and the resolved config says what differs."""
+    from scmd.train.run import MATCHED_FIELDS
+
+    assert "train_families" not in MATCHED_FIELDS
+    assert matched_pair_diff(_micro_families(["mathlib"]), _micro_families([])) == {}

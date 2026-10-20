@@ -63,6 +63,9 @@ view_id = ""
 # its view. "" for every other run (a flat tier refuses anything else); declared as every optional
 # key is.
 tree_sidecar = ""
+# `_OPTIONAL` (V6, X-080): the families whose train-universe rows the index stream iterates. [] = every
+# row (today's stream); declared as every optional key is.
+train_families = []
 
 [optim]
 # 32 x 2 = 64, the pilot's effective batch, because the LR that a sweep is allowed to vary is

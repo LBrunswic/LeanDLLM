@@ -1,3 +1,10 @@
+# SUPERSEDED 2026-10-20 (WP-G, X-080): A1 is no longer a separate view. It is A0's view
+# (`v6a-ml-cst2k-encode.toml`, shard `corpus_v6_ml_view`) with ONE knob, `data.train_families =
+# ["mathlib", "init", "std"]` (`configs/pilot40m-v6-a1.toml`), which filters the rows the index stream
+# iterates while the distractor pool, its frequency table, the ambient core resolution and the five
+# held-out slices stay A0's. This spec changed two things at once and held none of the P2M / NS/Euler
+# targets A1 is read on. Kept for the record; DO NOT BUILD it.
+#
 # The A1 (bridge-arm) TRAINING view of corpus v6a — Mathlib + Init + Std only (r4 row 2) —  (scmdb/5, 59a84fd0…) with the FITTED cst2k_v6 (the `encode`
 # stage): rows over Lt / Ly are refused and a proof leaves its `<eos>` a position (`proof_eos`). Everything is `v6a-ml-standin.toml`'s
 # but the tokenizer, `[fields] binder_links` (carried from here on: the DV arm reads them) and the

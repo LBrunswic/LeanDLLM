@@ -177,7 +177,10 @@ _OPTIONAL: Final[dict[str, tuple[str, ...]]] = {
              "view_id",
              # code-tree training (`data.source = "tree"`, `scmd.train.tree`): the scmd-tree/1
              # sidecar beside the view, relative to `data_root` or absolute. "" for every other run.
-             "tree_sidecar"),
+             "tree_sidecar",
+             # V6 (X-080, arm A1): the families (`scmd.train.curriculum.module_root_v1`) whose
+             # train-universe rows the INDEX STREAM iterates. Absent/[] = every row, today's stream.
+             "train_families"),
     # P17: the pad / terminator / context-adaptive weighting knobs. Every default is the shipped
     # `MdlmObjective` bit for bit (`tests/unit/test_objective_pad_eos.py`).
     "objective": ("pad_weight", "pad_norm", "eos_terminator", "t_weight", "cart_p", "cart_prefix",
@@ -215,6 +218,7 @@ _OPTIONAL: Final[dict[str, tuple[str, ...]]] = {
 _OPTIONAL_DEFAULTS: Final[dict[str, Any]] = {
     "beta1": 0.9, "beta2": 0.95, "eps": 1e-8, "schedule_total_steps": 0,
     "dropout_dec": 0.0, "k_choices": "", "k_bucket": False, "len_bucket": False, "view_id": "", "keep_epochs": (),
+    "train_families": (),
     "keep_all": False,
     "pad_weight": 1.0, "pad_norm": "base", "eos_terminator": False, "t_weight": "inv_t",
     "cart_p": 0.0, "cart_prefix": True, "p_block": 0.0, "block_len": 32, "block_unit": "fixed",
@@ -615,6 +619,24 @@ class RunSpec:
     #: `_OPTIONAL`, in `[data]` — code-tree training. The `scmd-tree/1` sidecar a `data.source =
     #: "tree"` run reads beside its view (`scmd.train.tree.sidecar_dir`). "" for every other run.
     tree_sidecar: str = ""
+    #: `_OPTIONAL`, in `[data]` — V6, X-080 (arm A1 as ONE knob on A0's view). The families, under
+    #: `scmd.train.curriculum.module_root_v1` (`mathlib`, `flt`, `ns_euler`, `init`, `std`), whose
+    #: train-universe rows the INDEX STREAM iterates. Nothing else moves: the source's universe,
+    #: the distractor pool and its frequency table, the held-out slices and the in-loop eval design
+    #: stay the full view's, so the assembly of a given `(epoch, row)` is bit-identical with and
+    #: without the key. Step semantics, chosen to mirror `[curriculum]`:
+    #:   * `data.n_examples` stays the VIEW's full trainable count (`v5e.identity` unchanged), so
+    #:     `steps_per_epoch`, `epochs` and `total_steps` are A0's — budget units, not passes over
+    #:     the kept rows — and A1 runs A0's steps under A0's `optim.schedule_total_steps` (REQUIRED
+    #:     here, so the anneal length is declared, never inferred from an `epochs` whose meaning
+    #:     changed);
+    #:   * the STREAM's epoch is one pass over the kept rows, and its digest covers exactly them
+    #:     (`IndexStream.universe`), so a resume under another filter is a `DataPositionDrift` as
+    #:     well as a `ConfigDrift` (`TrainConfig.train_families`);
+    #:   * `ckpt.keep_epochs` and `ckpt.every_steps = 0` are refused (they name "epoch" twice over),
+    #:     and so is `[curriculum]` (two row filters, one of them silently second).
+    #: NOT a `MATCHED_FIELDS` member: it is the arm's knob, as `run.tier` is the arm's name.
+    train_families: tuple[str, ...] = ()
     #: `_OPTIONAL`, in `[objective]` — code-tree training (D14). `frontier` (default), `extension`,
     #: or `preorder` (the TreeAr control, `run.arm = "ar"` only).
     tree_policy: str = "frontier"
@@ -691,6 +713,8 @@ class RunSpec:
             len_bucket=bool(dat.get("len_bucket", _OPTIONAL_DEFAULTS["len_bucket"])),
             view_id=str(dat.get("view_id", _OPTIONAL_DEFAULTS["view_id"])),
             tree_sidecar=str(dat.get("tree_sidecar", _OPTIONAL_DEFAULTS["tree_sidecar"])),
+            train_families=_train_families(dat.get("train_families",
+                                                   _OPTIONAL_DEFAULTS["train_families"])),
             tree_policy=str(cfg["objective"].get("tree_policy", _OPTIONAL_DEFAULTS["tree_policy"])),
             ar_scoring=str(cfg["objective"].get("ar_scoring", _OPTIONAL_DEFAULTS["ar_scoring"])),
             eval_spec=EvalSpec.from_mapping(cfg.get("eval")),
@@ -776,6 +800,7 @@ class RunSpec:
                 "compile'. The unfused path is still correct and the unit tests exercise it "
                 "directly; it is a training configuration this file will not start.")
         self.check_curriculum()
+        self.check_train_families()
         self.check_keep_epochs()
         self.check_keep_all()
         if self.warmup_steps >= self.total_steps:
@@ -815,6 +840,46 @@ class RunSpec:
                 "[curriculum].advance = 'heldout' reads the in-loop held-out eval and [eval] is "
                 "not enabled: every boundary would silently fall on its cap_frac, which is the "
                 "schedule mode wearing the wrong name. Enable [eval] or set advance = 'schedule'.")
+
+    def check_train_families(self) -> None:
+        """V6 `data.train_families`'s run-level refusals. The view-level ones — an unmapped module
+        root, a filter that keeps no row — are `curriculum.family_rows`', at `build_runner`."""
+        fams = self.train_families
+        if not fams:
+            return
+        from scmd.train.curriculum import FAMILIES
+        bad = [f for f in fams if f not in FAMILIES]
+        if bad:
+            raise RunError(f"data.train_families names {bad}; the families (module_root_v1) are "
+                           f"{list(FAMILIES)}")
+        if len(set(fams)) != len(fams):
+            raise RunError(f"data.train_families lists a family twice: {list(fams)}")
+        if self.source != "shards":
+            raise RunError(
+                f"data.train_families needs data.source = 'shards' (a v5e/v6 view, whose rows carry "
+                f"a module and therefore a family); data.source = {self.source!r} has none")
+        if self.curriculum_spec.enabled:
+            raise RunError(
+                "data.train_families and [curriculum] are both set. Each restricts which rows the "
+                "index stream iterates; with both, one would silently filter the other's phases. "
+                "Express the families as the curriculum's phases, or drop one.")
+        if self.ckpt_keep_epochs:
+            raise RunError(
+                f"data.train_families is set and ckpt.keep_epochs = {list(self.ckpt_keep_epochs)}. "
+                "Under a family filter 'epoch' means two things — a pass over the KEPT rows (the "
+                "stream) and a budget unit of steps_per_epoch over the view (the schedule) — and "
+                "keep_epochs would silently pick one. Pin by step (ckpt.keep_all / retain).")
+        if self.ckpt_every_steps <= 0:
+            raise RunError(
+                "data.train_families is set and ckpt.every_steps = 0 ('once per epoch'), which "
+                "would mean the view's steps_per_epoch, not a pass over the kept rows. Set an "
+                "explicit ckpt.every_steps.")
+        if self.schedule_total_steps <= 0:
+            raise RunError(
+                "data.train_families is set and optim.schedule_total_steps is not. The LR must "
+                "anneal over a DECLARED length (the control arm's), not over epochs x "
+                "steps_per_epoch, whose 'epoch' no longer counts passes over what this run trains "
+                "on.")
 
     def check_keep_all(self) -> None:
         """`ckpt.keep_all` and `ckpt.retain = 0` imply each other, and `keep_all` admits no pin.
@@ -1062,7 +1127,8 @@ class RunSpec:
         return config_mod.hash_of(self.resolved)
 
     def train_config(self, *, tokens_per_example: int, corpus_id: str = "",
-                     curriculum: Mapping[str, Any] | None = None) -> Any:
+                     curriculum: Mapping[str, Any] | None = None,
+                     train_rows: Mapping[str, Any] | None = None) -> Any:
         """The loop's frozen config. `corpus_id` is passed IN rather than read off the spec.
 
         It is not a config field — it is the identity of the bytes the config points at — but it must
@@ -1075,6 +1141,8 @@ class RunSpec:
         `curriculum` is the same kind of thing for V6's phases: `build_runner` passes the per-phase
         row counts and their digest, which join the resolved table in `TrainConfig.curriculum` —
         so a resume against a view whose family composition moved is a drift, not a silent change.
+        `train_rows` is `data.train_families`' equivalent (`n_rows`, `rows_sha`), recorded beside
+        the families in `TrainConfig.train_families`.
         """
         from scmd.train.loop import TrainConfig
         cur_kw: dict[str, Any] = {}
@@ -1082,6 +1150,9 @@ class RunSpec:
             rec = {**self.curriculum_spec.resolved(), **dict(curriculum or {})}
             cur_kw = {"curriculum": tuple(sorted(rec.items(), key=lambda kv: kv[0])),
                       "total_steps_override": self.curriculum_spec.total_steps}
+        if self.train_families:
+            rec = {"families": list(self.train_families), **dict(train_rows or {})}
+            cur_kw["train_families"] = tuple(sorted(rec.items(), key=lambda kv: kv[0]))
         return TrainConfig(
             n_examples=self.n_examples, micro_batch=self.micro_batch,
             accum_steps=self.accum_steps, epochs=self.epochs, seed=self.seed,
@@ -1099,6 +1170,14 @@ class RunSpec:
                  total_steps=self.total_steps, ckpt_interval=self.ckpt_interval,
                  ckpt_keep_steps=list(self.ckpt_keep_steps), config_hash=self.config_hash())
         return d
+
+
+def _train_families(raw: Any) -> tuple[str, ...]:
+    """`data.train_families` -> a tuple of family names. A bare string is refused rather than read
+    as a list of characters; membership and duplicates are `RunSpec.check_train_families`'."""
+    if isinstance(raw, str):
+        raise RunError(f"data.train_families must be a list of families, got the string {raw!r}")
+    return tuple(str(f) for f in (raw or ()))
 
 
 def _curriculum_spec(raw: Mapping[str, Any] | None) -> CurriculumSpec:
@@ -2726,8 +2805,17 @@ def build_runner(spec: RunSpec, cfg: HostConfig, *, store: metrics_mod.MetricSto
             from scmd.train.curriculum import phase_rows_sha
             phase_info = {"phase_rows": [len(p) for p in phases],
                           "phase_rows_sha": phase_rows_sha(phases)}
+        # V6 `data.train_families` (X-080): the kept rows, priced into the TrainConfig the same
+        # way. The SOURCE is untouched — its universe is still the distractor pool and the eval's
+        # exclusion set — only the stream below iterates the kept rows.
+        kept = _family_universe(spec, source) if spec.train_families else None
+        kept_info = None
+        if kept is not None:
+            from scmd.train.curriculum import family_rows_sha
+            kept_info = {"n_rows": len(kept), "rows_sha": family_rows_sha(spec.train_families, kept)}
         tcfg = spec.train_config(tokens_per_example=model_cfg.mem_len + dec_len,
-                                 corpus_id=prov.corpus_id, curriculum=phase_info)
+                                 corpus_id=prov.corpus_id, curriculum=phase_info,
+                                 train_rows=kept_info)
         from scmd.train.loop import IndexStream, PhasedIndexStream, Trainer
 
         # THE UNIVERSE IS THE SOURCE'S, NOT `range(n)`. `ShardSource` resolves `data.split` to the
@@ -2753,6 +2841,11 @@ def build_runner(spec: RunSpec, cfg: HostConfig, *, store: metrics_mod.MetricSto
                 from scmd.train.curriculum import Trigger
                 plan_kw = {"trigger": Trigger(cs)}
             stream = PhasedIndexStream(phases, run_seed=spec.seed, epoch=0, **plan_kw, **bucket)
+        elif kept is not None:
+            # One phase, no boundary: `IndexStream` over the kept rows. Its epoch is a pass over
+            # them and its digest fingerprints them; the source's `set_epoch` follows that epoch
+            # counter, so the assembly of `(epoch, row)` is the unfiltered run's for the same pair.
+            stream = IndexStream(len(kept), run_seed=spec.seed, epoch=0, universe=kept, **bucket)
         else:
             stream = IndexStream(source.n_examples, run_seed=spec.seed, epoch=0,
                                  universe=getattr(source, "universe", None), **bucket)
@@ -2787,6 +2880,12 @@ def build_runner(spec: RunSpec, cfg: HostConfig, *, store: metrics_mod.MetricSto
                             "phase_rows_sha": phase_info["phase_rows_sha"],
                             "boundaries": list(stream.boundaries)}
                            if phases is not None else {"enabled": False}),
+            # V6 `data.train_families`: the filter, the rows it kept, and the universe it kept
+            # them from (which is still the pool and n_examples).
+            "train_families": ({"enabled": True, "families": list(spec.train_families),
+                                "n_rows": kept_info["n_rows"], "rows_sha": kept_info["rows_sha"],
+                                "n_universe": int(source.n_examples)}
+                               if kept is not None else {"enabled": False}),
             # corpus v5e: the view, the arm, its core list and the id layout, on the record.
             "data": source.describe() if hasattr(source, "describe") else {},
             "flops_per_example": flops.as_dict(),
@@ -2837,6 +2936,25 @@ def _phase_universes(spec: RunSpec, source: Any) -> tuple[tuple[int, ...], ...]:
                           getattr(source, "universe", None))
     except CurriculumError as exc:
         raise RunError(f"[curriculum] over data.shard {spec.shard!r}: {exc}") from exc
+
+
+def _family_universe(spec: RunSpec, source: Any) -> tuple[int, ...]:
+    """V6 `data.train_families`: the source's train-universe rows whose family is named, by the
+    view's per-row module. Refusals as `_phase_universes`'."""
+    from scmd.train.curriculum import family_rows
+
+    shard = getattr(source, "shard", None)
+    modules = getattr(shard, "modules", None)
+    module_of_row = getattr(shard, "module", None)
+    if modules is None or module_of_row is None:
+        raise RunError(
+            f"data.train_families needs a v5e/v6 view (rows carry a module); data.shard = "
+            f"{spec.shard!r} loaded as {type(source).__name__}, which has none")
+    try:
+        return family_rows(spec.train_families, list(modules), module_of_row.tolist(),
+                           getattr(source, "universe", None))
+    except CurriculumError as exc:
+        raise RunError(f"data.train_families over data.shard {spec.shard!r}: {exc}") from exc
 
 
 def _tree_source(cfg: HostConfig, spec: RunSpec, *, device: str, model_cfg: Any) -> Any:

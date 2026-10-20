@@ -27,6 +27,7 @@
 | WP-C | in-loop eval five slices (per-slice class losses, stratified limit, `design_sha` v2); single-run rule + gate keys; X-074 fixes; per-slice populations/floors/`--population-key`; v6 gate-block scaffold | `v6/wp-c-eval` | every read | DONE 2026-10-19 (three commits; §WP-C below) |
 | WP-D | verifier on v6a: v4.34.0 oracle checkout + bench spec, dense-name rows (DECISION), Init/Std axiom audit (gold control), P2M memory caps; tree dump smoke (50 P2M modules) | `v6/wp-d-verify` | scoring; A4 | DONE 2026-10-19, merged (a61f9b3…5f18259; scmd-bench v6/wp-d ac702ba); measurements in `doc/v6-verifier-2026-10-19.md`; exp/tree-print port BLOCKED |
 | WP-E | dynamic vocabulary D1–D8 | — | A6 | NOT STARTED: ten design questions for the maintainer (M7 brief, Part 3) |
+| WP-G | A1 as ONE knob on A0's view (`data.train_families`, X-080); A5's AR twin (`configs/ar40m-v6.toml`, X-085) | `v6/wp-g-a1` | A1, A5 | DONE 2026-10-20 (§WP-G below) |
 | WP-F | r4 follow-ups: `ckpt.keep_all`, decision floor 0.02 + Holm, `[curriculum]` caps in steps, `[eval].draws = 4` guard, content-key loss-threshold measurement | `v6/wp-f-r4` | every arm (r4 schedule), A8, A2 | four commits merged 2026-10-19 (5cace09, 99977ff, 64001bd, 3489dfb); the threshold measurement in progress |
 
 Merge order into `v6/gen1`: WP-0 → WP-A → WP-C → WP-B2 → WP-B1 → WP-D. Each WP commits with the
@@ -180,3 +181,62 @@ the maintainer's round-3 rulings D1–D9) added five things to the code; what ea
   did not fit the 2 h budget), which the doc states before its verdicts. Whether to re-pin the
   numbers (0.75% / 1% on the union content key) or to credit the rules' three-consecutive-reads
   structure is the maintainer's decision.
+
+## WP-G — A1 as one knob, and A5's AR twin (done 2026-10-20, branch `v6/wp-g-a1`; S50 PROVISIONAL)
+
+**The A1 design change and its reason.** A1 was a separate view (`config/views/v6a-ml-cst2k-encode-a1.toml`,
+shard `corpus_v6_ml_view_a1`) holding only the Mathlib/Init/Std rows. That changed two things at once — the
+training rows AND the universe of statements shown (the distractor pool, its popularity table, the ambient
+core resolution) — against the project's one-knob-per-arm rule, and it made two of A1's pre-registered
+reads impossible: the P2M and NS/Euler held-out targets are not in that view. A1 is now A0's view with ONE
+key, `data.train_families = ["mathlib", "init", "std"]` (`configs/pilot40m-v6-a1.toml`; resolved diff vs A0
+exactly `data.train_families` + `run.tier`). No second view build is needed; the A1 view spec is kept,
+marked SUPERSEDED in its header.
+
+**What the key does** (`scmd.train.curriculum.family_rows`, wired in `scmd.train.run.build_runner`): the
+INDEX STREAM iterates the train-universe rows whose family (`module_root_v1`: mathlib, flt, ns_euler, init,
+std) is named — a plain `IndexStream` over those rows. The source is untouched: its universe is still the
+distractor pool and its frequency table, the eval's exclusion set and `n_examples`; the held-out slices and
+the in-loop eval design are A0's; the source's `set_epoch` follows the stream's epoch counter, so the
+assembly of a given `(epoch, row)` is bit-identical with and without the key
+(`test_a_family_filter_restricts_the_stream_and_nothing_else`).
+
+**Step semantics (chosen to mirror `[curriculum]`).**
+- `data.n_examples` stays the VIEW's full trainable count, so `v5e.identity` is unchanged and
+  `steps_per_epoch`, `epochs`, `total_steps` are A0's — budget units, not passes over the kept rows. A1 and
+  A0 run the same steps under the same `optim.schedule_total_steps = 756900`, which the key REQUIRES (the
+  anneal length is declared, never inferred from an `epochs` whose meaning changed). A checkpoint's
+  `epochs_completed` (eval side, `step // steps_per_epoch`) is therefore an A0-equivalent budget epoch.
+- The STREAM's epoch is one pass over the kept rows (stand-in: 226,829 rows → 3,545 steps per pass → ≈ 71
+  passes in the 1× budget, ≈ 213 in the 3× trunk) and its digest covers exactly those rows.
+- `TrainConfig.train_families` records `{families, n_rows, rows_sha}` (omitted when unset, so every
+  existing checkpoint resumes), so a resume under another filter or against a view whose family
+  composition moved is a `ConfigDrift`; the `start` event carries the same plus `n_universe`.
+- Refused: an unknown family (a slice name such as `p2m` included), a duplicate, a bare string, a non-shard
+  source, the combination with `[curriculum]`, `ckpt.keep_epochs`, `ckpt.every_steps = 0`, no
+  `schedule_total_steps`; at build time an unmapped module root and a filter keeping 0 rows.
+- NOT a `MATCHED_FIELDS` member (the arm's knob): `matched_pair_diff(A0, A1) == {}`; the resolved config
+  carries the difference. `configs/micro.toml` declares it at `[]`, as it declares every optional key (its
+  hash moves, and `test_train_tree.py` pops it as an inert key); no other committed config's hash moves.
+- Bitwise resume: in-process across a fresh runner inside the second pass (`test_train_v5e.py`) and across a
+  new interpreter (`test_family_filtered_resume_is_bitwise_across_a_new_process`, `test_train_loop.py`).
+- A1's 1× cooldown branch must carry the same `data.train_families`: the trunk's TrainConfig records it and
+  `require_branchable` refuses a branch that drops it.
+
+**A5 — the AR twin landed.** A causal model carries the v6 tier with NO code change: `core_shown` acts per
+position (the encoder anchors core tokens in the target and slot memory, which neither arm makes causal;
+`Scmd.core_input` adds `ptr_in(pooled_j)` at a decoder-input position from that position's own token).
+`tests/unit/test_model_v6_ar.py`: `PILOT_V6.matched_ar()` differs in `causal` alone with the same parameter
+count; the causal ambient-core decoder's logits before position i are bitwise unchanged when every token from
+i on (shown core, unshown core, pointer) is replaced, and do change at i; natural AR trains on it with the
+core rows receiving gradient. `configs/ar40m-v6.toml` = `pilot40m-v6-none.toml` + `run.arm = "ar"`, run tier
+`ar40m-v6` (the `ar40m-v5e` pattern: a run tier, no model tier registered), `ar_scoring = "natural"`, A0's
+diffusion knobs restored. `matched_pair_diff(A0, A5)` reads exactly X-074's ruled cost — `pad_weight`
+0.1→1.0, `eos_terminator` True→False, `ar_scoring` all→natural — and nothing else; no host admits the tier.
+
+**Found, not fixed (outside WP-G).** `pilot40m-v6-cd1x.toml` sets `run.tier = "pilot40m-v6-cd1x"`, and
+`TrainConfig.tier` is in the resolved config `require_branchable` compares but not in `ckpt.BRANCH_ALLOWED`:
+`require_branchable(TrainConfig(A0), TrainConfig(cd1x))` raises `NotBranchable` on `tier:
+'pilot40m-v6-none' -> 'pilot40m-v6-cd1x'`. As committed, every arm's 1× cooldown branch is refused unless
+launched with `--set run.tier=<the trunk's tier>` (or `tier` is admitted to `BRANCH_ALLOWED`, a WP-B2 decision).
+

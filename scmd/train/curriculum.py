@@ -421,6 +421,46 @@ def phase_rows_sha(phases: Sequence[Sequence[int]]) -> str:
     return h.hexdigest()
 
 
+# ══ `data.train_families` — one fixed family filter on the index stream (X-080, arm A1) ════════
+def family_rows(families: Sequence[str], modules: Sequence[str], module_of_row: Sequence[int],
+                universe: Sequence[int] | None) -> tuple[int, ...]:
+    """The SORTED universe rows whose family (`module_root_v1`) is in `families`.
+
+    `data.train_families` is a curriculum with one phase and no boundary: it restricts WHICH rows
+    the index stream iterates and nothing else — the source's universe, the distractor pool and its
+    frequency table, the held-out slices and the in-loop eval stay the full view's. Same rule as
+    `phase_rows`: every universe row's root must map to a family (an unmapped root is REFUSED even
+    when it would be filtered out, so a view the rule does not know cannot pass silently), every
+    named family is one of `FAMILIES`, and a filter that keeps no row is refused.
+    """
+    want = tuple(str(f) for f in families)
+    bad = [f for f in want if f not in FAMILIES]
+    if bad:
+        raise CurriculumError(f"data.train_families names {bad}, not in {FAMILIES}")
+    if len(set(want)) != len(want):
+        raise CurriculumError(f"data.train_families lists a family twice: {list(want)}")
+    if not want:
+        raise CurriculumError("data.train_families is empty; absent means every row")
+    spec = CurriculumSpec()
+    rows = list(range(len(module_of_row))) if universe is None else [int(i) for i in universe]
+    fam_of_module = {m: spec.family_of_module(modules[m])
+                     for m in sorted({int(module_of_row[i]) for i in rows})}
+    keep = set(want)
+    sel = tuple(sorted(i for i in rows if fam_of_module[int(module_of_row[i])] in keep))
+    if not sel:
+        raise CurriculumError(
+            f"data.train_families {list(want)} keeps 0 of the {len(rows)} train-universe rows")
+    return sel
+
+
+def family_rows_sha(families: Sequence[str], rows: Sequence[int]) -> str:
+    """One digest over the filter and the rows it kept, for `TrainConfig.resolved()`."""
+    h = hashlib.sha256(b"scmd/train-families/rows/v1")
+    h.update(("/" + ",".join(str(f) for f in families) + f"/{len(rows)}:").encode())
+    h.update(",".join(str(int(i)) for i in rows).encode())
+    return h.hexdigest()
+
+
 # ══ the held-out trigger ═════════════════════════════════════════════════════════════════════════
 @dataclass(frozen=True)
 class Advance:
@@ -548,6 +588,8 @@ __all__ = [
     "PhaseSpec",
     "SLICE_OF_FAMILY",
     "Trigger",
+    "family_rows",
+    "family_rows_sha",
     "module_root",
     "module_root_v1",
     "phase_of",

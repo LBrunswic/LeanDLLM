@@ -898,6 +898,25 @@ def _run(script: Path, out: Path, steps: int, *, device: str = "cpu", resume: st
     assert proc.returncode == 0, f"{argv}\n{proc.stdout[-3000:]}\n{proc.stderr[-3000:]}"
 
 
+def test_family_filtered_resume_is_bitwise_across_a_new_process(tmp_path):
+    """V6 `data.train_families` (X-080): the stream iterates 43 of the config's 64 rows — one pass
+    is 11 steps, so the step-20 resume lands inside the second pass — and 40 straight steps equal
+    20 + checkpoint + A NEW INTERPRETER + 20, the filter recorded in the checkpoint's config."""
+    script = tmp_path / "run_loop.py"
+    script.write_text(_LOOP_SCRIPT, encoding="utf-8")
+    straight, split = tmp_path / "straight", tmp_path / "split"
+
+    _run(script, straight, 40, phased="filtered")
+    _run(script, split, 20, phased="filtered")
+    _run(script, split, 20, phased="filtered", resume=str(C.stem_for(split, 20)))
+
+    _assert_bitwise(C.stem_for(straight, 40), C.stem_for(split, 40))
+    meta = C.load(C.stem_for(split, 20)).meta
+    assert meta.data_position.epoch == 1 and 0 < meta.data_position.cursor < 43
+    assert meta.config_resolved["train_families"] == {"families": ["init"], "n_rows": 43}
+    assert meta.config_resolved["n_examples"] == 64, "n_examples stays the full count"
+
+
 def _assert_bitwise(a: Path, b: Path) -> None:
     """`[S11]`'s exit criterion, field by field. `torch.equal`, never `allclose`.
 
@@ -1328,7 +1347,8 @@ ap.add_argument("--tier", default="perm")
 ap.add_argument("--resume", default="")
 # V6 [curriculum]: "" (today's stream), "schedule" or "heldout" — a PhasedIndexStream over three
 # nested row sets with boundaries at 12 and 28 (schedule) or decided by a stubbed trigger at 10
-# and 26 (heldout, a constant metric: floors 8 / 24 + patience 2).
+# and 26 (heldout, a constant metric: floors 8 / 24 + patience 2). V6 `data.train_families`:
+# "filtered" — a plain IndexStream over 43 of the 64 rows (11 steps per pass), n_examples still 64.
 ap.add_argument("--phased", default="")
 args = ap.parse_args()
 
@@ -1381,7 +1401,13 @@ def loss_fn(model, batch):
 
 
 stream, trigger = None, None
-if args.phased:
+if args.phased == "filtered":
+    import dataclasses
+    from scmd.train.loop import IndexStream
+    kept = [i for i in range(64) if i % 3 != 2]
+    stream = IndexStream(len(kept), run_seed=7, epoch=0, universe=kept)
+    cfg = dataclasses.replace(cfg, train_families=(("families", ["init"]), ("n_rows", len(kept))))
+elif args.phased:
     import dataclasses
     from scmd.train.curriculum import CurriculumSpec, Trigger
     from scmd.train.loop import PhasedIndexStream
