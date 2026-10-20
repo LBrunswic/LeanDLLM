@@ -1,14 +1,13 @@
-# SCMD fleet — the week ahead · 2026-10-19 (12:30Z)
+# SCMD fleet — the week ahead · 2026-10-20 (09:50Z)
 
 > *Analysis deck. Nothing here moves a `config/gates.toml` threshold, edits an `[m]` figure, or
 > emits a report. Every figure names the artifact it was reduced from.*
 
 Four sections, always in this order: **the week ahead** · **decisions that fill the gaps** · **what
-changed** · **what is not claimed**. Orchestrator session b4b5d23f (role re-registered 12:15Z; its heartbeat had gone
-stale over Sunday). Earlier decks are in git history.
+changed** · **what is not claimed**. Orchestrator session b4b5d23f (role re-registered 09:40Z). Earlier decks are in
+git history.
 
-**Your instructions.** *"Schedule as needed."* · [S43h]'s evaluations are the priority · **"tree pilot is needed"**
-(today, 12:20Z) — X-067 seed 2 goes back on node1 now, ahead of X-068.
+**Your instructions.** *"Schedule as needed."* · [S43h]'s evaluations are the priority · *"tree pilot is needed."*
 
 ---
 
@@ -21,12 +20,12 @@ itself. **Outlined** = proposed — needs an OK. **Grey** = unfilled, reason on 
 
 **What the chart says.**
 
-- **node1 was dark 01:53–12:20Z (10.5 h).** X-067 seed 2 died on its own guard and its queue recorded it terminal, so
-  nothing restarted it; it is running again since 12:20Z, cut Tue 15:00Z for arm 3's draws, and finished afterwards.
-- **Arm 3 is on rate: epochs 67/69; epoch 100 ~Tue 16:30Z (s1) / ~19:30Z (s2)** [d, 26 h of archive timestamps];
-  stanza drawn ~Wed 12:35Z.
-- **X-066 seed 2 ends ~Tue 02:05Z** [measured 0.704 s/step]; ws-rtx4090 then idles ~17 h until arm 3 s2 lands.
-- **X-068 now starts ~Thu 09:40Z** (after X-067 s2's remainder), not Wed. Dark: third, hyperlolipop.
+- **Arm 3 reaches epoch 100 today: ~16:30Z (s1) / ~19:25Z (s2)** [d, archive rates; epochs 92/89 this morning].
+- **[S43h] drawn ~Wed 09:15Z, about 5 h earlier than yesterday's plan**: ws-rtx4090 is pre-computing arm 3's
+  validation curve now (placement under the standing 4090-evaluation decision), so node1's post-draw passes shrink
+  from ~5.8 h to ~0.5 h.
+- **X-067 seed 2 is healthy** past its old death step (epoch 41, 683 ms/step); cut 15:00Z, finished Wed–Thu.
+- **ws-rtx4090 idled 02:05–09:43Z** (X-066 done, no K7 launcher) and idles again 14:30–19:25Z. Dark: third, hyperlolipop.
 
 ---
 
@@ -34,37 +33,31 @@ itself. **Outlined** = proposed — needs an OK. **Grey** = unfilled, reason on 
 
 | # | decision | fills | cost | why it is yours |
 |---|---|---|---|---|
-| 1 | **Confirm the recompile-limit wrapper for the tree arms** (tree-train's owner). It is a launch-time change only (limit 8 → 64), no arithmetic, disclosed in the queue notes; seed 1 ran with 8 | X-067 s2 and X-068 | none | The tree campaign's code; the owner may prefer a fix in `compile_model`. |
-| 2 | **The min-loss read needs a scorer extension.** All six min-loss groups are verified | — | ~hours | It decides what is compared. |
-| 3 | **Tree-train: the e100 reads for X-066/X-067** — X-067 s1 is now at epoch 100 | ws-rtx4090 Tue 02:05–19:30Z | ~7 h per group | No draw launcher exists. |
-| 4 | **Hold NVIDIA packages** from unattended-upgrade on node1, ws-rtx4090, top | prevents a repeat | none | Host configuration. |
+| 1 | **Tree-train: the K7 draw launcher** (X-066 both seeds and X-067 s1 are at epoch 100; the read is paired pass@32 on the 881-target complement, ~15 card-h per run, one card per pair — the draw parameters are not pinned in any launcher) | ws-rtx4090 14:30–19:25Z today and from Wed 09:15Z; node1 later | ~15 h per run | Tree-train's protocol; I will not improvise draw parameters. |
+| 2 | **Confirm the recompile-limit wrapper** for X-067 s2 / X-068 | — | none | Tree-train's code. |
+| 3 | **The min-loss read needs a scorer extension** | — | ~hours | What is compared. |
+| 4 | **Hold NVIDIA packages** from unattended-upgrade | prevents a repeat | none | Host configuration. |
 | 5 | **third: retire or repair** | third | — | Hardware. |
 
-**Recommendation:** 3 — X-067 s1's e100 read would fill ws-rtx4090's Tuesday gap and is the first tree result.
+**Recommendation:** 1 — the first tree result is ready to read and the 4090 is free for it.
 
 ---
 
-## 3 · What changed since 10:05Z yesterday
+## 3 · What changed since 12:30Z yesterday
 
-- **Finished:** X-067 seed 1, all 100 epochs (00:14Z). `none` s1 e99 verified (15:19Z Sun): **all [S43h] arm-1/2 and
-  `none` groups are drawn and verified.**
-- **Died:** X-067 seed 2 at 01:53Z, step 7,568 (epoch 3). Mechanism: torch's dynamo `recompile_limit` is 8;
-  `decode_tree` recompiles per (canvas length, K) bucket, seed 2's data order met a 9th shape, dynamo fell back to eager,
-  and `scmd/model/scmd.py`'s A1 guard refused (correctly — eager flex backward is what OOMed the first smoke). Not a
-  reboot, not a cap.
-- **Repaired and relaunched:** X-067 s2 from its step-5,046 checkpoint through a `python -c` wrapper that sets
-  `recompile_limit = 64` and runs `scmd.train.run` unchanged (`562923f`, queue `…-x067-s2-r4`). A post-arm-3 queue
-  (`…-x067-s2-then-x068`) finishes s2 and then runs X-068 with the same wrapper; the arm-3 s1 draw launcher was re-armed
-  to gate on r4 and start that queue. 287 queue/host tests pass; `supervisor check` on both.
-- **Your questions on Sunday:** the early none vs none_deep held-out comparison, its extension to epoch 40, and a
-  training-row control — under one measurement the two arms do not differ on seen or unseen rows; the 0.89 is in the
-  logged training loss only (artifact `scmd-s43h-curves-2026-10-17.html`).
-- **No reboot** anywhere since node1's Sat 21:51Z.
+- **X-067 s2 fixed**: passed step 7,568 (where it died) under the limit-64 wrapper at ~12:50Z Mon; epoch 41 now.
+- **X-066 finished** both seeds (s2 at 02:05Z) — register row updated to trained.
+- **Launched on ws-rtx4090 (09:43Z): arm 3's validation-curve prefill** — `v5e_heldout_loss.py` unchanged, design
+  `6c720421001cf849`, checkpoints streamed (copy 6, measure, delete; 215 GB free). The pilot at epoch 1 is
+  **bit-identical** to node1's value (0.5571561409703147). Merge rule fixed before the run: the 4090's points join
+  node1's `val/loss/none_deep.seed<s>.json` only if node1's 11 already-scored epochs match within 2×10⁻⁴; otherwise
+  they stay scratch and node1 computes the curve as before. Hard stop 19:00Z.
+- **No reboot** anywhere.
 
 ---
 
 ## 4 · What is not claimed
 
-- **X-067 s2 has not yet passed step 7,568 with the wrapper** at the time of writing (check armed).
-- **The training-loss mechanism** (batching/padding) is a lead, not measured.
-- **Every time after now is derived** from measured rates and design estimates.
+- **The prefill is unmerged** until its check passes (~14:30Z).
+- **The training-loss batching mechanism** is a lead, not measured.
+- **Every time after now is derived.**
