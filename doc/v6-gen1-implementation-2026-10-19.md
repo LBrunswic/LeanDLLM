@@ -26,7 +26,7 @@
 | WP-B2 | `--branch-from` + `require_branchable` + LR-prefix check + `--stop-at-step`; `pad_norm = "content"` + graddiag scheme | `v6/wp-b2-branch-padnorm` | every arm's 1× cooldown (r4), A2 | DONE 2026-10-19, merged (8853597, 896bd8f); the clip-rescale measurement on a GPU host is still owed before A2 |
 | WP-C | in-loop eval five slices (per-slice class losses, stratified limit, `design_sha` v2); single-run rule + gate keys; X-074 fixes; per-slice populations/floors/`--population-key`; v6 gate-block scaffold | `v6/wp-c-eval` | every read | DONE 2026-10-19 (three commits; §WP-C below) |
 | WP-D | verifier on v6a: v4.34.0 oracle checkout + bench spec, dense-name rows (DECISION), Init/Std axiom audit (gold control), P2M memory caps; tree dump smoke (50 P2M modules) | `v6/wp-d-verify` | scoring; A4 | DONE 2026-10-19, merged (a61f9b3…5f18259; scmd-bench v6/wp-d ac702ba); measurements in `doc/v6-verifier-2026-10-19.md`; exp/tree-print port BLOCKED (resolved by WP-I 2026-10-20) |
-| WP-E | dynamic vocabulary D1–D8 | `v6/wp-e-dv` | A6 | PHASE 1 DONE 2026-10-20 (data side + \|D\|, R5–R7): `scmd/data/view/allocate.py` (inert), `cli2 dv-dump` (lc: DV1/DV2/DV3/SegOrder/shape pass, DV5/DV6 missing), `config/views/dv_capacity.json` (provisional \|D\|); **Q5 blocks A6** (D3 as stated refuses 99.997% of loads) — proposals for Q5/Q6/Q9 and the phase-2 list in `doc/v6-dv-design-2026-10-20.md` |
+| WP-E | dynamic vocabulary D1–D8 | `v6/wp-e-dv` | A6 | PHASE 1 DONE 2026-10-20 (data side + \|D\|, R5–R7): `scmd/data/view/allocate.py` (inert), `cli2 dv-dump` (lc: DV1/DV2/DV3/SegOrder/shape pass, DV5/DV6 missing), `config/views/dv_capacity.json` (provisional \|D\|); **Q5 blocks A6** (D3 as stated refuses 99.997% of loads) — proposals for Q5/Q6/Q9 and the phase-2 list in `doc/v6-dv-design-2026-10-20.md` · **PHASE 2 DATA HALF DONE 2026-10-20** (`v6/wp-e2-data`, §WP-E2-data below): the A6 example contract `scmd/data/view/dv_example.py`, R13 stubs placed in D8 order with their mentions, V-1/V-2 built, V-3/V-4's sidecar read, the dynamic-locals tokenizer code; `cst2k_v6dv` fit and A6's view build wait on node1's gate (`pipelines/dv_pipeline.sh`) |
 | WP-G | A1 as ONE knob on A0's view (`data.train_families`, X-080); A5's AR twin (`configs/ar40m-v6.toml`, X-085) | `v6/wp-g-a1` | A1, A5 | DONE 2026-10-20 (§WP-G below) |
 | WP-H | the eval pieces the arms' reads lacked: A1 bridge check as scorer rows (X-080), per-slice gold/corrupt controls as scorer rows, X-087 (ii)/(iii) post-hoc strata tool, X-087 (i) `deps_removed` draw source | `v6/wp-h-eval` | A1's read (and so every arm's), every slice's validity, X-087 | DONE 2026-10-20 (§WP-H below) |
 | WP-I | tree-print port to v4.34.0 (scmd-bench `v6/wp-d`, without `exp/proof-syntax-mut`) + gold measurement on the 50-module smoke; `v5e-print-trees` (the print step in the scorer path, out of `tools/smoke/tree_micro.py`); `tree_gold_control.py` on `--scmd-bench/--spec` | `v6/wp-i-tree` | A4 (X-082) scoring | DONE 2026-10-20 (§WP-I below; scmd-bench 855a617 + 1282ce6) |
@@ -577,3 +577,110 @@ operations order; R5–R7 are WP-E's, still not started).
 **Not done.** WP-E (A6). The A8 phase-keyed eval cadence (a code change; not built). A1b's n re-pin and every
 placeholder waiting on the encode view. The A2 ratio measurement (GPU host, needs an A0 trunk checkpoint).
 
+## WP-E2-data — A6's data half, phase 2 (done 2026-10-20, branch `v6/wp-e2-data`; S50 PROVISIONAL)
+
+Rulings R5–R7 and R13–R15; specification `doc/v6-dv-design-2026-10-20.md` (§5, §8, §10). The model half
+(WP-E2-model, `~/LeanDLLM-v6-wp-e2-model`) builds in parallel against the contract below; the integrator merges.
+
+**The contract (`scmd/data/view/dv_example.py`, committed alone first, `65d677b`).** `DvExample` per position:
+`tok` (the tokenizer id; at an entity occurrence its placeholder — `HOLE_ID` for a constant, a local's kind row
+under `cst2k_v6dv`), `dyn` (the D-id: a LABEL, never an input under R6), `is_decl`, `decl_of` (R6's input and
+pointer target), `kind` (plain/term/hyp/constant/type as 0–4), `seg`, `rank` (D8: entry 0, target 1, proof 2);
+per D-id `anchors` (`entry`: a shown entry's head; `local`: a binder position; `stub`: R13's one-token entry with
+its `mentions`, its uses in the entries and the target, never the proof — P-5's pool), `entity_kind`,
+`entity_const` (decoder-only); per example `segments`/`entries` (D8 order, tier), `k`, `k_pre`, `proof_spans`
+(the [S10] atomic units, global), `couple` (R14: each proof-declared id → its proof uses) and `coupled_units`
+(the reference union-find merge). `check()` asserts DV1–DV4, SegOrder, anchors and couples.
+`DvSerializer.example(i, seed, epoch, capacity)` returns it, or the refused `Allocation`.
+
+**R13, stubs.** The stub mechanism existed in phase 1 (`q5 = "stub"`); `place_stubs` now puts each stub
+immediately before the FIRST entry naming it (a target-only stub after every entry), ties by the per-load
+shuffle, and the anchor carries the mentions. Placement moves no count. **Re-measured** (`tools/measure/dv_capacity.py
+--view …/v6a-ml-cst2k-base --rows 10000 --variants refuse_cut,stub_cut,stub_enc --fitted-geometry`, this branch at
+`29a61f2`, `/data/scmd/scratch/v6/dv/cap-e2-10k`, 29:15 at 4 workers on a loaded node1, 1.9 GB) **[m]**:
+`undeclared_constant` **10,000 / 10,000 under `refuse` → 0 / 10,000 under stubs**; stubs per load p50 160 / p90 248
+(base geometry), 227 / 343 (encode geometry); k p50 745 / p99 1,456 / max 1,972 at the base geometry (0 loads
+above 2,048) and p50 834.5 / p99 1,550 / max 2,134 at the encode geometry (1 of 9,060 served above 2,048,
+0.011%; 940 rows over lt/ly not in the encode view): **R7's rule reads |D| = 2,048 on both**, as phase 1's
+100k pass did. The other refusals: `unlinked_local` 668 / 539 (`this`, V-3), `undeclared_local` 467 / 1. The
+pin stays provisional until the same pass runs on A6's own rebuilt view (the pipeline's `capacity` step).
+
+**V-1 and V-2 (built).** New optional arrays, absent → the shard reads as before: `universe/view_links`
+(`[fields] view_links`: every universe segment's binder links — a print's from its render's `locals`, one id per
+local number, first occurrence binding; a term's structural) and `examples/stmt_term_links` (`[fields]
+stmt_term_links`: a term target's links, its SPINE binders keyed by the database's statement binder ids, so a
+proof use resolves by id). Both are computed by `scmd/data/view/dvlinks.py` while the names are still in the
+symbols and mapped onto each local's own id (`Cst2k.name_positions`, exact under merges). The allocator reads them
+in place of `print_locals`/`term_locals` and the by-name statement-binder step. **Measured on the release's first
+1,500 rows** (773 emitted; `tests/unit/test_view_v6_dv_release.py`, measure tier, 3.9 GB): links and the phase-1
+name rules group every local token identically on 748 of 755 loads both serve; on the other 7 the name rule
+MERGES two binders of one name in a print slot that the render numbers apart (the design note's "unverified on
+slots" assumption, now measured to fail rarely — the links are right). Two facts found on the way: (i) the
+release's render `locals` omit a few binding occurrences (`Real.log.eq_1`'s `if h₀ : …`, a popular distractor's
+equation lemma: 134 of 773 loads refused before the fix); such a symbol is filled BY NAME only when its name has
+exactly one local number in the render (`view_links_name_filled`, else `view_links_uncovered` and refused); (ii)
+phase 1 counted a term stream's `_` binders as entities; the links do not (a hidden binder is syntax), so k
+drops by a few ids per load on term-heavy loads.
+
+**V-3 / V-4 (reader landed and WIRED to the released sidecar).** scmd-bench released the sidecar on 2026-10-20
+(`/data/scmd-bench/releases/v6a-59a84fd0825ec6e1-links/`, `scmd-links/1`, generator `627f392`, `links.jsonl` 120,538
+lines, sha256 `fc5beff9…`; its README is the format). Both A6 specs carry `[fields] local_links = {path, sha256}`
+(checked at load, folded into the view_id). Per row: a `this` binder with a ZERO-WIDTH `anchor` (anonymous
+`have`/`haveI`/`let`/`letI`/`replace`/`suffices`, typed, untyped, with binders, term-mode) gets an inserted
+declaration token `xthis` there (the decoder writes a fresh name) — followed by an inserted `:` for a colon-less
+`suffices P by …` (`suffices`, `term_suffices`: the anchor is the type, so the declaration reads `⟨d⟩ :`); a NAMED
+binder's anchor is its own `this` token, linked in place; uses are linked as the sidecar links them (recorded
+evidence only). A row with `unlinked_uses > 0` gets NO `this` link and every `this` occurrence (linked uses and the
+`unlinked` spans) becomes an unlinked placeholder, so the allocator refuses it (`unlinked_local`) — a `this` that
+lexes as Lean's keyword or sits on a tactic record's start (`simp_rw [this]`, found on the release) is a local under
+dynamic locals when the sidecar marks it, never syntax. V-4: a helper's declaration and uses are a local of kind
+constant; a row whose helper is used ABOVE its declaration (60 of the release's 85 helpers, ≤ 81 rows) is refused at
+build, `aux_used_before_decl` (the integrator's ruling). **Measured on the release's first 1,500 rows** (773 emitted,
+dynamic base, `/data/scmd/scratch/v6/dv/logs/dvrel-nums.json`): served loads **755 → 770** with the sidecar,
+`unlinked_local` **18 → 3**; 33 sidecar rows, 41 `this` binders inserted or linked, 7 `suffices` colons, 6 rows with
+unlinked uses; 0 links unmapped. Tested on synthetic sidecars in this format and end to end through a dynamic
+tokenizer.
+
+**Report only — the `where` rows WP-A's views refuse (no change made to the A0 view).** scmd-bench: 3,541 served
+proofs show `where`/`let rec`, most of them `theorem … : S where field := …` structure instances with no helper.
+Measured against the views (`/data/scmd/scratch/v6/dv/tmp/where_rows.py`, rows.jsonl + the cst2k_v6 census +
+`examples/row.i64` of the three WP-A views): of the 3,463 such ok rows with no helper, **1,390** are in all three
+views, **340** are in none (the `[filters]`), and **1,733 are in the stand-in view but refused by the cst2k_v6 base
+view** (20 of them in the base and not the encode view, for length). The cst2k_v6 census symbolises those proofs
+cleanly; **1,917 of the 2,021 census-clean rows missing from the base view carry a word the floor-20 base does not
+hold — 3,386 missing words, of class `label` (the instance's FIELD labels: `map_surjective`, `cast_injective`,
+`eq_of_smul_eq_smul`, …), p50 one per row** — so the refusal is `tokenizer:undeclared_word` (part of the base view's
+8,604), the cost of the word floor 20 ruled 2026-10-19 (decision 5), not a view code defect. It affects every arm.
+Fixes, all the maintainer's: (a) a label-class floor (rejected on 2026-10-19 as a new rule); (b) read an instance's
+field label as a reference to its projection (the database records it as `occ prov=field`), which Article 1 /
+3(a)2 currently forbid ("a non-denoting span is syntax and stays text"); (c) accept the loss (~1,700 rows, 0.28% of
+the base view).
+
+**The A6 tokenizer (code done; artifact NOT fit).** `BaseRule.dynamic()` replaces the 64+64 canonical rows,
+`this` and the machine-local rows by three placeholder rows (`xx` term, `xh` hyp, `xa` helper/constant) and admits
+`auxlocal`; a dynamic `Cst2k` keeps names in the symbols and encodes each local as its kind's row, with no per-text
+cap (`local_overflow` gone) and V-3's inserted token. Off, every committed card and `tokenizer_id` is unchanged.
+The real-release test builds 1,500 rows with a dynamic base made from cst2k_v6's and numbers them from links
+alone (contract holds on every served load). `scmd/tok/artifacts/cst2k_v6dv` is produced by
+`doc/v6-view-build-2026-10-19/pipelines/dv_pipeline.sh` (census `--dynamic-locals` → base `--word-floor 20
+--dynamic-locals` → base view → splits → fit text → fit → encode view → splits → |D| → dv-dump), gated on
+"chain2 done" + ≥ 45 GB; expected V = 2,560 (2,257 − 129 local rows + 3 placeholders = 2,131 > 1,536). The specs
+are `config/views/v6a-ml-cst2k-dv.toml` (base) and `config/views/v6a-ml-cst2k-dv-encode.toml` (A6's training view,
+`[dv] capacity = 2048, stubs = true, couple_decl_uses = true`).
+
+**Tests.** Full `tests/unit` (`SCMD_TIERS=unit,cpu`, at `eab0174`): **6,412 passed, 2 failed, 2 skipped, 5 xfailed**
+— `test_model_tree::test_compiled_decode_tree_equals_eager_logits_and_grads_at_the_s9_bar[over0]` (pre-existing, WP-E
+phase 1's record) and `test_train_v6_configs::test_a1bs_n_is_a1s_family_count_on_the_view_when_the_view_exists`
+(WP-K's re-pin trigger firing as designed now that the encode view exists: `n = 226829`, A1 keeps 217,878 rows of
+`corpus_v6_ml_view` — not this branch's, flagged for the integrator); measure tier
+`test_view_v6_dv_release.py` 2 passed.
+
+**Not done / blocked.** The fit and both A6 view builds (node1's gate: WP-A's encode pipeline was still in its
+universe phase at 20:05Z; chain2 finished 22:06Z and WP-A's queued `measure` then held node1 at ~30 GB available). The cheap head of the chain is QUEUED, not run: the transient
+user unit `e2data-dv-pipeline-head` (`STEPS="census base"`, launched 21:28Z) waits for the gate and then runs the
+dynamic census (~23 min, ~13 GB) and the base (writes `scmd/tok/artifacts/cst2k_v6dv/` in this worktree,
+uncommitted until checked; its log `/data/scmd/scratch/v6/dv/logs/pipeline.log`); everything from `build-base` on
+is the integrator's (`STEPS="build-base … dump"`); the A6 collate/contract in
+`scmd/train/v5e.py` (the trainer side of the contract — the model package's or the integrator's); the decoder's
+fresh names for placeholders and inserted `this` tokens (`decode2.py`); the `[S43e]` tokenizer rows' recertification
+on `cst2k_v6dv`.
