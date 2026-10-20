@@ -20,12 +20,15 @@ stage = "encode"
 binder_links = true
 # A6 (ruling R15): V-1 every universe segment's binder links, V-2 a term target's links keyed by the
 # database's statement binder ids. Under cst2k_v6dv a local is a placeholder row, so these links are the
-# ONLY binder identity the allocator reads. V-3/V-4 (scmd-bench's `this` / `where` helper sidecar) are
-# added as `local_links = { path = ".../v6a-59a84fd0825ec6e1-links/links.jsonl", sha256 = "…" }` once
-# the sidecar is released (not yet, 2026-10-20); without it those rows are refused by the allocator
-# (`unlinked_local`, `aux_unlinked`), counted.
+# ONLY binder identity the allocator reads. V-3/V-4: scmd-bench's `this` / `where`-helper sidecar
+# (`scmd-links/1`, released 2026-10-20 beside the release, generator 627f392; its README is the format):
+# an anonymous `this` gets an inserted declaration token at its anchor, uses are linked on recorded
+# evidence only; a row with unlinked `this` uses is refused by the allocator (`unlinked_local`), a row
+# whose helper is used above its declaration by the build (`aux_used_before_decl`). Its sha256 is
+# checked at load and folded into the view_id with this table.
 view_links = true
 stmt_term_links = true
+local_links = { path = "/data/scmd-bench/releases/v6a-59a84fd0825ec6e1-links/links.jsonl", sha256 = "fc5beff944b1a04ba688a9b927a6218ef8cb090b735ee6f1568e085f451cf12f" }
 
 [geometry]
 # the symbols stage measures lengths in base symbols and refuses no row for length; the pins are

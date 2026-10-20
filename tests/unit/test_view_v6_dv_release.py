@@ -26,11 +26,18 @@ DB = "59a84fd0825ec6e1d9f0a3e07caedc052e0d3363a8b30fbaa789af5ab13d0272"
 N_ROWS = int(os.environ.get("SCMD_DV_RELEASE_ROWS", "1500"))
 
 
-def _spec():
+SIDECAR = Path(os.environ.get("SCMD_V6A_LINKS", "/data/scmd-bench/releases/v6a-59a84fd0825ec6e1-links/links.jsonl"))
+
+
+def _spec(sidecar: bool = False):
+    import hashlib
     import tomllib
     from scmd.data.view.spec2 import ViewSpec2
     raw = tomllib.loads((REPO / "config/views/v6a-ml-cst2k.toml").read_text(encoding="utf-8"))
     raw["fields"] = {"binder_links": True, "view_links": True, "stmt_term_links": True}
+    if sidecar:
+        raw["fields"]["local_links"] = {"path": str(SIDECAR),
+                                        "sha256": hashlib.sha256(SIDECAR.read_bytes()).hexdigest()}
     return ViewSpec2.from_dict(raw)
 
 
@@ -56,14 +63,14 @@ def _dynamic_base(d: Path):
     return Cst2k.base(d)
 
 
-def _build(tmp, tok, name):
+def _build(tmp, tok, name, sidecar: bool = False):
     if not (RELEASE / "MANIFEST.json").is_file():
         pytest.fail(f"{RELEASE} is absent: the measure tier runs where the v6a release is")
     from scmd.data.view.build2 import ViewBuilder2
     from scmd.data.view.shard2 import Shard2
     from scmd.data.view.source2 import Scmdb5Layer
     layer = Scmdb5Layer(RELEASE, expect_database_id=DB)
-    man = ViewBuilder2(layer, _spec(), tok, log=lambda *a: None).build(tmp / name, limit=N_ROWS)
+    man = ViewBuilder2(layer, _spec(sidecar), tok, log=lambda *a: None).build(tmp / name, limit=N_ROWS)
     return Shard2(tmp / name, verify=True), man
 
 
@@ -133,16 +140,7 @@ def test_links_group_locals_as_the_exact_name_rules_do_and_meet_the_contract(sta
     assert set(ref) <= {"unlinked_local", "undeclared_local", "stmt_binder_ambiguous", "unbound_term_variable"}
 
 
-def test_a6_dynamic_locals_number_from_links_alone(static, tmp_path):
-    from scmd.data.view.allocate import DvTokens
-    tok = _dynamic_base(tmp_path / "dyn")
-    assert tok.dynamic_locals
-    s, man = _build(tmp_path, tok, "dynamic")
-    T = DvTokens.from_tokenizer(tok)
-    assert T.dynamic and s.has_view_links
-    # no local is a named row: every local id is one of the three placeholders
-    loc = set(T.local_kind)
-    assert len(loc) == 3
+def _served(s, T):
     ser = _ser(s, T)
     ref, served = Counter(), 0
     for i in range(len(s)):
@@ -152,8 +150,28 @@ def test_a6_dynamic_locals_number_from_links_alone(static, tmp_path):
             served += 1
         else:
             ref.update(x.reasons)
+    return served, ref
+
+
+def test_a6_dynamic_locals_number_from_links_alone_and_the_sidecar_serves_this(static, tmp_path):
+    from scmd.data.view.allocate import DvTokens
+    tok = _dynamic_base(tmp_path / "dyn")
+    assert tok.dynamic_locals
+    s, man = _build(tmp_path, tok, "dynamic")
+    T = DvTokens.from_tokenizer(tok)
+    assert T.dynamic and s.has_view_links and len(T.local_kind) == 3
+    served, ref = _served(s, T)
     assert served > 0.8 * len(s), ref
-    # no sidecar yet: `this` stays unlinked (V-3) and helpers unlinked (V-4); nothing else
+    # no sidecar: `this` stays unlinked (V-3) and helpers unlinked (V-4); nothing else
     assert set(ref) <= {"unlinked_local", "aux_unlinked", "undeclared_local"}, ref
     # the static cap is gone: the dynamic build refuses no row for `local_overflow`
     assert not any("local_overflow" in k for k in man["stats"]["refusals"])
+    if not SIDECAR.is_file():
+        pytest.fail(f"{SIDECAR} is absent: the measure tier runs where the V-3/V-4 sidecar is")
+    s2, man2 = _build(tmp_path, tok, "dynamic-links", sidecar=True)
+    st = man2["stats"]["term"]
+    assert man2["fields"]["local_links"]["sha256"] == _spec(True).local_links["sha256"]
+    assert st["local_links_this"] > 0 and st.get("proof_links_unmapped", 0) == 0
+    served2, ref2 = _served(s2, T)
+    # V-3 serves the anonymous-`this` rows the sidecar links; what stays refused is what it does not
+    assert served2 > served and ref2.get("unlinked_local", 0) < ref.get("unlinked_local", 0), (served, served2, ref, ref2)

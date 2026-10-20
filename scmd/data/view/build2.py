@@ -438,12 +438,18 @@ class ViewBuilder2:
         return [(pos[i], idx, isb) for i, idx, isb in got]
 
     def _sidecar_inputs(self, c: int, row_i: int):
-        """V-3/V-4 for one row, from scmd-bench's sidecar (`[fields] local_links`): the declaration
-        tokens to insert (an anonymous `this` at its `anchor`, the `:` or `:=`), the extra local spans
-        (`this` uses) and `auxlocal` refs (a helper's declaration and uses), and their text links
-        `(s, e, binder_idx, is_binder)` (`this` j is `-(1 + j)`, helper j `dvlinks.AUX_BASE - j`). A row
-        whose sidecar counts `unlinked_uses` gets no `this` link at all: the allocator refuses it
-        (`unlinked_local`), never links by name or by the nearest binder."""
+        """V-3/V-4 for one row, from scmd-bench's sidecar (`[fields] local_links`; `scmd-links/1`, the
+        release's `-links/README.md`): the symbols to insert, the extra local spans (`this` tokens) and
+        `auxlocal` refs (a helper's declaration and uses), and their text links `(s, e, binder_idx,
+        is_binder)` (`this` j is `-(1 + j)`, helper j `dvlinks.AUX_BASE - j`).
+
+        A `this` binder whose `anchor` is ZERO-WIDTH (an anonymous `have`/`haveI`/`let`/`letI`/
+        `replace`/`suffices`, typed, untyped or with binders) gets an inserted declaration token there
+        (`xthis`; the decoder writes a fresh name), followed by a `:` for a colon-less `suffices P by …`
+        (`suffices`, `term_suffices`: the anchor is the type, so the declaration must read `⟨d⟩ :`). A
+        NAMED binder's anchor is its own `this` token, linked in place. A row whose sidecar counts
+        `unlinked_uses` gets no `this` link at all: the allocator refuses it (`unlinked_local`), never
+        links by name or by the nearest binder."""
         from scmd.data.view.dvlinks import AUX_BASE
         side = self.sidecar.get((int(c), int(row_i))) if self.sidecar else None
         if not side:
@@ -451,17 +457,30 @@ class ViewBuilder2:
         st = self.stats.term
         this = list(side.get("this") or ())
         if int(side.get("unlinked_uses") or 0):
+            # every `this` occurrence of the row becomes an UNLINKED local, so the allocator refuses
+            # the row (`unlinked_local`) — a `this` that lexes as Lean's keyword must not stay syntax
             st["local_links_rows_unlinked_uses"] += 1
+            spans = [(int(u[0]), int(u[1])) for b in this for u in b.get("uses") or ()]
+            spans += [(int(a), int(b)) for a, b, *_why in side.get("unlinked") or ()]
             this = []
-        inserts, locs, refs, links = [], [], [], []
+            locs_unl = [(a, b, "this") for a, b in sorted(set(spans))]
+        else:
+            locs_unl = []
+        inserts, locs, refs, links = [], list(locs_unl), [], []
         for j, b in enumerate(this):
-            a = b.get("anchor")
-            if a is None or int(a[0]) != int(a[1]):
-                st["local_links_this_without_anchor"] += 1
-                continue
-            o, idx = int(a[0]), -(1 + j)
-            inserts.append((o, "this"))
-            links.append((o, o, idx, 1))
+            a0, a1 = (int(x) for x in b["anchor"])
+            kind = str((b.get("binder") or [0, 0, ""])[2])
+            idx = -(1 + j)
+            if a0 == a1:
+                inserts.append((a0, "xthis"))
+                if kind in ("suffices", "term_suffices"):
+                    inserts.append((a0, "s:"))
+                    st["local_links_this_suffices_colon"] += 1
+                links.append((a0, a0, idx, 1))
+            else:
+                locs.append((a0, a1, "this"))
+                links.append((a0, a1, idx, 1))
+                st["local_links_this_named"] += 1
             for us, ue in b.get("uses") or ():
                 locs.append((int(us), int(ue), "this"))
                 links.append((int(us), int(ue), idx, 0))
@@ -477,6 +496,13 @@ class ViewBuilder2:
             st["local_links_aux"] += 1
         st["local_links_rows"] += 1
         return inserts, locs, refs, links
+
+    def _aux_used_before_decl(self, c: int, row_i: int) -> bool:
+        """A `where` helper used ABOVE its declaration (60 of the release's 85 helpers): D3 cannot
+        hold for it in proof order, so the row is refused (`aux_used_before_decl`; the
+        integrator's ruling, 2026-10-20, ≤ 81 rows)."""
+        side = self.sidecar.get((int(c), int(row_i))) if self.sidecar else None
+        return any(int(u[0]) < int(h["decl"][0]) for h in (side or {}).get("aux") or () for u in h.get("uses") or ())
 
     def own_view(self, c: int):
         """`view(c)`, packed and cached (gold views are made during the row pass, the rest after)."""
@@ -672,6 +698,9 @@ class ViewBuilder2:
             return None
         if row.written_out:
             st.refusals["written_out_notation"] += 1
+            return None
+        if self.sidecar and self._aux_used_before_decl(row.const_id, row.row):
+            st.refusals["aux_used_before_decl"] += 1
             return None
         family = row.family if "print" in sp.families else "term"
         spelled = [h for h in self._spelled(row) if h.part == "proof" or family == "print"]

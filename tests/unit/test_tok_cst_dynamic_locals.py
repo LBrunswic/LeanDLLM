@@ -104,7 +104,7 @@ def test_an_inserted_declaration_token_sits_at_width_zero_at_its_anchor(tmp_path
     tok = _dyn_artifact(tmp_path / "d")
     text = "(x₀ : ℕ) : x₀ + 0 = x₀"
     colon = text.index(":", 5)                          # the header colon, as an anchor `[s, s]`
-    sym = tok.symbolise(text, (), ["x₀"], inserts=[(colon, "this")])
+    sym = tok.symbolise(text, (), ["x₀"], inserts=[(colon, "xthis")])
     j = sym.keys.index(LOCAL + "this")
     assert sym.offs[j] == (colon, colon) and sym.keys[j + 1] == "s:"
     assert render(sym.keys, []).replace(" ", "") == text[:colon].replace(" ", "") + "this" + text[colon:].replace(" ", "")
@@ -112,11 +112,11 @@ def test_an_inserted_declaration_token_sits_at_width_zero_at_its_anchor(tmp_path
     assert tok.alphabet.id_of["xh"] in ids
     # an insertion is A6's only: the static tokenizer refuses it, and one off the text is a bug
     with pytest.raises(ValueError, match="A6"):
-        TT._write_artifact(tmp_path / "s").symbolise(text, (), ["x₀"], inserts=[(colon, "this")])
+        TT._write_artifact(tmp_path / "s").symbolise(text, (), ["x₀"], inserts=[(colon, "xthis")])
     with pytest.raises(ValueError, match="outside"):
-        tok.symbolise(text, (), ["x₀"], inserts=[(len(text) + 1, "this")])
+        tok.symbolise(text, (), ["x₀"], inserts=[(len(text) + 1, "xthis")])
     # at the end of the text, after its trailing whitespace
-    sym = tok.symbolise(text + " ", (), ["x₀"], inserts=[(len(text) + 1, "this")])
+    sym = tok.symbolise(text + " ", (), ["x₀"], inserts=[(len(text) + 1, "xthis")])
     assert sym.keys[-1] == LOCAL + "this"
 
 
@@ -132,3 +132,40 @@ def test_a_where_helper_is_a_local_of_kind_constant_under_dynamic_locals(tmp_pat
     assert LOCAL + "a" in sym.keys and sym.offs[sym.keys.index(LOCAL + "a")] == span
     ids, _ = tok.encode(sym)
     assert tok.alphabet.id_of["xa"] in ids
+
+
+def test_a_colon_less_suffices_gets_its_declaration_and_colon_and_an_insertion_is_ordered(tmp_path):
+    tok = _dyn_artifact(tmp_path / "d")
+    text = "(x₀ : ℕ) : x₀ = x₀"
+    at = text.index("x₀", 9)                             # the anchor is the type: `suffices ⟨d⟩ : x₀ = x₀`
+    sym = tok.symbolise(text, (), ["x₀"], inserts=[(at, "xthis"), (at, "s:")])
+    j = sym.keys.index("xthis")
+    assert sym.keys[j + 1] == "s:" and sym.offs[j] == sym.offs[j + 1] == (at, at)
+    with pytest.raises(ValueError, match="local or a syntax"):
+        tok.symbolise(text, (), ["x₀"], inserts=[(at, "P")])
+
+
+def test_a_this_keyword_token_marked_as_a_local_is_the_hypothesis_under_dynamic_locals(tmp_path):
+    """`this` lexes as Lean's keyword token in some positions (`simp_rw [this]`): under dynamic locals
+    a span the caller marks as a local (V-3's sidecar) is the hypothesis; static locals keep the token."""
+    tok = _dyn_artifact(tmp_path / "d")
+    tt = TokenTable(TT.GLOBAL + ["this"])
+    text = "(x₀ : ℕ) : this"
+    at = text.index("this")
+    stat = symbolise(text, (), ["x₀", (at, at + 4, "this")], matcher=tt.matcher())
+    dyn = symbolise(text, (), ["x₀", (at, at + 4, "this")], matcher=tt.matcher(), local_cap=None, aux_as_local=True)
+    assert stat.keys[-1] == "sthis" and dyn.keys[-1] == "xthis"
+    assert symbolise(text, (), ["x₀"], matcher=tt.matcher(), aux_as_local=True).keys[-1] == "sthis"
+
+
+def test_a_marked_this_is_a_local_even_where_a_tactic_record_starts_on_it():
+    """`simp_rw [this]`: a rule record starts on the `this` identifier, which the static rule reads as
+    a tactic head; under dynamic locals a `this` the caller marks (V-3) is the hypothesis."""
+    tt = TokenTable(TT.GLOBAL)
+    text = ":= by\n  exact this"
+    at = text.index("this")
+    tac = [(text.index("exact"), len(text), "Lean.Parser.Tactic.exact"), (at, at + 4, "rule")]
+    locs = [(at, at + 4, "this")]
+    stat = symbolise(text, (), locs, matcher=tt.matcher(), tactics=tac)
+    dyn = symbolise(text, (), locs, matcher=tt.matcher(), tactics=tac, local_cap=None, aux_as_local=True)
+    assert stat.keys[-1] == "sthis" and dyn.keys[-1] == "xthis"

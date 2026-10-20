@@ -585,12 +585,15 @@ def symbolise(text: str, refs: Iterable[Any] = (), locals_: Iterable[Any] | None
 
     A6's dynamic locals (`cst2k_v6dv`) pass `local_cap=None` (D7: one capacity, the view's |D|; no
     per-text cap), `aux_as_local=True` (a `where`/`let rec` helper's name, `auxlocal`, becomes the local
-    `DYN_AUX` instead of a refused word: V-4), and `inserts`: `(offset, name)` local symbols of width 0
-    placed at `offset` (before the whitespace there): the declaration token V-3 inserts for an
-    anonymous `have`/`suffices`/`let` binder (`this`) at its anchor, the `:` or `:=`."""
-    pend = sorted((int(o), str(nm)) for o, nm in inserts)
+    `DYN_AUX` instead of a refused word: V-4), and `inserts`: `(offset, key)` symbols of width 0 placed at
+    `offset` (after the whitespace there, before the lexeme), in the order given at one offset: V-3's
+    declaration token for an anonymous binder (`this`, key `xthis`) at its anchor, the `:`/`:=` or the
+    first binder, followed by a `s:` for a colon-less `suffices P by …` (its anchor is the type)."""
+    pend = sorted(((int(o), j, str(k)) for j, (o, k) in enumerate(inserts)))
     if pend and (pend[0][0] < 0 or pend[-1][0] > len(text)):
         raise ValueError(f"an insertion outside the text: {pend}")
+    if any(k[:1] not in (LOCAL, SYNTAX) for _o, _j, k in pend):
+        raise ValueError(f"an insertion is a local or a syntax symbol: {pend}")
     try:
         lexemes = lex(text, matcher)
     except LexRefusal as e:
@@ -698,10 +701,9 @@ def symbolise(text: str, refs: Iterable[Any] = (), locals_: Iterable[Any] | None
 
     def inserted(upto: int) -> None:
         while pend and pend[0][0] <= upto:
-            o, nm = pend.pop(0)
-            push(LOCAL + nm, o, o)
+            o, _j, k = pend.pop(0)
+            push(k, o, o)
     for li, lx in enumerate(lexemes):
-        inserted(lx.start - len(gs[li]))
         _whitespace(gs[li], keys, offs, lx.start, push)
         inserted(lx.start)
         t = text[lx.start:lx.end]
@@ -709,6 +711,11 @@ def symbolise(text: str, refs: Iterable[Any] = (), locals_: Iterable[Any] | None
             hit = starts.get(lx.start)
             if hit is not None and hit[0] == lx.end:
                 hole(hit[1], lx.start, lx.end)
+            elif aux_as_local and t in SPECIAL_LOCALS and (lx.start, lx.end) in ctx.local_spans:
+                # A6 (dynamic locals): `this` lexes as Lean's keyword token in some positions
+                # (`simp_rw [this]`); a span the caller marks as a local occurrence (V-3's sidecar) is
+                # the hypothesis, never syntax. Static locals keep the token as it always was.
+                local(t, lx.start, lx.end)
             else:
                 push(SYNTAX + t, lx.start, lx.end)
         elif lx.kind in (NUM, FIELD_IDX):
@@ -737,8 +744,11 @@ def symbolise(text: str, refs: Iterable[Any] = (), locals_: Iterable[Any] | None
                     k = j + 1
                     continue
                 pt = text[ps:pe]
-                if k == 0 and ((ps, pe) in ctx.local_spans or pt in ctx.bound) and not (
-                        len(pcs) == 1 and ps in heads and not CANONICAL_LOCAL.fullmatch(pt)):
+                if k == 0 and ((ps, pe) in ctx.local_spans or pt in ctx.bound) and (not (
+                        len(pcs) == 1 and ps in heads and not CANONICAL_LOCAL.fullmatch(pt))
+                        or (aux_as_local and pt in SPECIAL_LOCALS and (ps, pe) in ctx.local_spans)):
+                    # (A6: a `this` the caller marks as a local occurrence (V-3) is the hypothesis even
+                    # where a tactic record starts on it, e.g. a `simp_rw [this]` rule)
                     local(pt, ps, pe)
                     k += 1
                     continue
@@ -756,7 +766,6 @@ def symbolise(text: str, refs: Iterable[Any] = (), locals_: Iterable[Any] | None
                 else:
                     word(wt, wa, wb, cls)
                 k = j + 1
-    inserted(len(text) - len(gs[-1]) if gs[-1] else len(text))
     _whitespace(gs[-1], keys, offs, len(text), push)
     inserted(len(text))
     _elide(keys, offs, meta)

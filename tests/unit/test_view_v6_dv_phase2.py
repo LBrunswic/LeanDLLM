@@ -246,31 +246,47 @@ PROOF = "(x₀ : ℕ) : this = go x₀"
 
 
 def test_the_sidecar_is_loaded_checked_and_turned_into_inserts_and_links(tmp_path):
+    """scmd-bench's `scmd-links/1` (`/data/scmd-bench/releases/v6a-59a84fd0825ec6e1-links/README.md`):
+    `binder` = [s, e, kind]; a ZERO-WIDTH `anchor` is an insertion point (and a colon-less `suffices`
+    also gets its `:`); a named binder's anchor is its own `this` token; `unlinked_uses` leaves the
+    row unlinked; a helper used above its declaration refuses the row."""
     from scmd.data.view.build2 import Stats2, ViewBuilder2, load_local_links
     colon = PROOF.index(":", 5)
     this_use = PROOF.index("this")
     go = PROOF.index("go")
-    lines = [{"c": 7, "row": 3, "this": [{"binder": [colon, colon + 1, "have"], "kind": "have",
-                                          "anchor": [colon, colon], "colon": [colon, colon + 1],
+    lines = [{"c": 7, "row": 3, "this": [{"binder": [0, 4, "have_typed"], "anchor": [colon, colon],
                                           "uses": [[this_use, this_use + 4]]}],
-              "aux": [{"name": "go", "const": 99, "decl": [go, go + 2], "uses": []}]},
-             {"c": 8, "row": 4, "this": [{"binder": [0, 1, "have"], "kind": "have", "anchor": [0, 0],
-                                          "uses": [[2, 6]]}], "unlinked_uses": 1}]
+              "aux": [{"name": "go", "const": 99, "kind": "where", "decl": [go, go + 2], "uses": []}]},
+             {"c": 8, "row": 4, "this": [{"binder": [0, 4, "have_untyped"], "anchor": [0, 0], "uses": [[2, 6]]}],
+              "unlinked_uses": 1, "unlinked": [[9, 13, "fvar_unrecorded"]]},
+             {"c": 9, "row": 5, "this": [{"binder": [0, 8, "suffices"], "anchor": [9, 9], "uses": []},
+                                         {"binder": [20, 24, "named_have"], "anchor": [25, 29],
+                                          "uses": [[40, 44]]}]},
+             {"c": 10, "row": 6, "aux": [{"name": "go", "const": 99, "kind": "where", "decl": [50, 52],
+                                          "uses": [[10, 12]]}]}]
     p, sha = _sidecar(tmp_path, lines)
     side, rec = load_local_links({"path": str(p), "sha256": sha}, repo_root=tmp_path)
-    assert rec["rows"] == 2 and rec["this"] == 2 and rec["aux"] == 1 and (7, 3) in side
+    assert rec["rows"] == 4 and rec["this"] == 4 and rec["aux"] == 2 and (7, 3) in side
     with pytest.raises(ValueError, match="sha256"):
         load_local_links({"path": str(p), "sha256": "0" * 64}, repo_root=tmp_path)
     vb = object.__new__(ViewBuilder2)
     vb.sidecar, vb.stats = side, Stats2()
     ins, locs, refs, links = vb._sidecar_inputs(7, 3)
-    assert ins == [(colon, "this")] and locs == [(this_use, this_use + 4, "this")]
+    assert ins == [(colon, "xthis")] and locs == [(this_use, this_use + 4, "this")]
     assert refs == [(go, go + 2, -1, "auxlocal")]
     assert links == [(colon, colon, -1, 1), (this_use, this_use + 4, -1, 0), (go, go + 2, AUX_BASE, 1)]
-    # `unlinked_uses`: no `this` link at all (the allocator then refuses the row, never guesses)
-    assert vb._sidecar_inputs(8, 4) == ([], [], [], [])
+    # `unlinked_uses`: no `this` link at all, every `this` an unlinked local (the allocator refuses
+    # the row, never guesses)
+    assert vb._sidecar_inputs(8, 4) == ([], [(2, 6, "this"), (9, 13, "this")], [], [])
     assert vb.stats.term["local_links_rows_unlinked_uses"] == 1
     assert vb._sidecar_inputs(1, 1) == ([], [], [], [])
+    # a colon-less `suffices` declares `⟨d⟩ :`; a named binder is its own token, linked in place
+    ins, locs, _refs, links = vb._sidecar_inputs(9, 5)
+    assert ins == [(9, "xthis"), (9, "s:")]
+    assert locs == [(25, 29, "this"), (40, 44, "this")]
+    assert links == [(9, 9, -1, 1), (25, 29, -2, 1), (40, 44, -2, 0)]
+    # a helper used above its declaration refuses the row; one used below does not
+    assert vb._aux_used_before_decl(10, 6) and not vb._aux_used_before_decl(7, 3)
 
 
 def test_a_sidecar_row_numbers_end_to_end_through_a_dynamic_tokenizer(tmp_path):
@@ -283,7 +299,7 @@ def test_a_sidecar_row_numbers_end_to_end_through_a_dynamic_tokenizer(tmp_path):
     links = [(1, 3, 0, 1), (PROOF.index("x₀", go), PROOF.index("x₀", go) + 2, 0, 0),
              (colon, colon, -1, 1), (this_use, this_use + 4, -1, 0), (go, go + 2, AUX_BASE, 1)]
     sym = tok.symbolise(PROOF, [(go, go + 2, -1, "auxlocal")], [(1, 3, "x₀"), (this_use, this_use + 4, "this")],
-                        inserts=[(colon, "this")])
+                        inserts=[(colon, "xthis")])
     ids, _ = tok.encode(sym)
     got, miss = symbol_links(sym, links)
     assert miss == 0
