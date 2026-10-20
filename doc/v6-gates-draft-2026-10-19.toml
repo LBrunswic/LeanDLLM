@@ -128,7 +128,10 @@ epochs = 24                                                # PLACEHOLDER: 252,30
 checkpoint_epochs = [24]
 # ── the populations: one per slice, pinned by the committed v6 fixture (WP-A writes it)
 population_fixture = "tests/fixtures/eval_populations_v6.json"
-populations_sha = { mathlib = "", p2m = "", ns_euler = "", init = "", std = "" }   # FILLED by the orchestrator from the fixture before any draw
+# FILLED 2026-10-20 (WP-L) from the fixture as re-derived on the ENCODE view 9ba56a78… (each slice's
+# names_sha256; n = mathlib 964 / p2m 636 / ns_euler 226 / init 1,001 / std 996). The fixture is NOT
+# final (`final = false`): finality, like this block's signature, is the orchestrator's.
+populations_sha = { mathlib = "135bf23ead101e5cce80bbfc1d19f53944a23d6e793ca20b9a58c29d1d5e8516", p2m = "6d3f7cac366b64252d846a84f5e78ef8234eda33d4d000d9060ccd0a247aa37c", ns_euler = "7ef7aa08c90107115a346caa8a3596b4bf56f9e289c746d7c96a9468d5196810", init = "e5b10f8a935304bc088ccf9ad0895d465b848657ab59b635d28182cb497f2513", std = "ffc398cce496caa35a25a35bdb6e9ee4497cafef082053c50fa4faf5266e8f31" }
 primary_slice = "mathlib"
 population_seed = 20261004
 # ── validity (DECK: 160 at e_final; 64 at min-val and on each other slice; >= 33 valid per target)

@@ -335,3 +335,20 @@ def test_no_host_admits_a_v6_pilot_tier_yet():
     for host in (CONFIGS.parent / "config" / "hosts").glob("*.toml"):
         allowed = tomllib.loads(host.read_text(encoding="utf-8")).get("gpu", {}).get("tiers_allowed", [])
         assert not (set(allowed) & tiers), f"{host.name} admits {sorted(set(allowed) & tiers)}"
+
+
+def test_the_committed_ambient500_core_list_was_built_on_the_pinned_encode_view():
+    """`config/views/cores/ambient500.json` (WP-A's, from the encode view's `cli2 cores`; committed
+    2026-10-20 by WP-L): the arm the v6 tiers name, 500 constants, built from the SAME view the configs
+    pin (its train side), 413 of them in the view's constants and 87 kept as unused core rows —
+    `resolve_arm` reports, never drops, a name the view lacks."""
+    import json
+    from scmd.data.view.core import Core
+    path = CONFIGS.parent / "config" / "views" / "cores" / "ambient500.json"
+    doc = json.loads(path.read_text(encoding="utf-8"))
+    assert Core.load(path).arm == "ambient500" and len(Core.load(path)) == 500
+    spec = _spec("pilot40m-v6", seed=1)
+    assert doc["source"]["view_id"] == spec.view_id == VIEW_ID
+    assert doc["source"]["split"] == spec.split and doc["source"]["side"] == "train"
+    assert doc["n_train_rows"] == N_TRAIN
+    assert (doc["n_in_view_consts"], doc["n_unresolved"], len(doc["unresolved"])) == (413, 87, 87)
