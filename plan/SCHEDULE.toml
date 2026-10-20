@@ -18,10 +18,10 @@
 # Times are UTC ISO-8601. `basis` is mandatory: measured / sibling / design estimate / derived.
 
 [meta]
-generated_at = "2026-10-20T17:00:00Z"
+generated_at = "2026-10-20T18:45:00Z"
 horizon_start = "2026-10-20T00:00:00Z"
 horizon_end   = "2026-10-27T12:00:00Z"
-now           = "2026-10-20T17:00:00Z"
+now           = "2026-10-20T18:45:00Z"
 
 [[campaign]]
 key = "s43h"
@@ -214,13 +214,28 @@ basis = "measured: epoch-100 checkpoint 16:34Z"
 [[block]]
 lane = "ws-rtx5080-top:1"
 campaign = "treetrain"
-job = "X-075 6+5 s1, then s2 (train)"
+job = "X-075 6+5 s1 — DIED 17:32Z, CUDA OOM at epoch 2 (1.56 GiB fragmented)"
 exp = "X-075"
-what = "2026-10-17-top-gpu1-x075-e6d5 (752154e); orch-tt-5080-chain.sh fires on none_deep s1's epoch 100"
+what = "2026-10-17-top-gpu1-x075-e6d5; epoch-1 checkpoint kept"
 state = "running"
 start = "2026-10-20T16:32:00Z"
+end   = "2026-10-20T17:32:00Z"
+basis = "measured (run's exception event)"
+[[gap]]
+lane = "ws-rtx5080-top:1"
+start = "2026-10-20T17:32:00Z"
+end   = "2026-10-20T18:33:00Z"
+why = "dark 1 h: X-075 6+5 s1 died of OOM; found at the 18:30Z pass"
+[[block]]
+lane = "ws-rtx5080-top:1"
+campaign = "treetrain"
+job = "X-075 6+5 s1 (expandable_segments), then s2"
+exp = "X-075"
+what = "2026-10-20-top-gpu1-x075-e6d5-r2 (e00a166), resumed from epoch 1; 13.7 GB in use"
+state = "running"
+start = "2026-10-20T18:33:00Z"
 end   = "2026-10-27T12:00:00Z"
-basis = "derived: 892.4 ms 4090 pre-flight x 1.313 ~ 1,172 ms/step, ~3.4 d per seed; s2 runs past the horizon to ~Tue 27 Oct"
+basis = "design: 892 ms 4090 pre-flight x 1.31, ~3.4 d per seed"
 
 [[gap]]
 lane = "ws-rtx5080-third:0"

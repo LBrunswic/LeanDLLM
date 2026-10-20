@@ -1,4 +1,4 @@
-# SCMD fleet — the week ahead · 2026-10-20 (17:00Z)
+# SCMD fleet — the week ahead · 2026-10-20 (18:45Z)
 
 > *Analysis deck. Nothing here moves a `config/gates.toml` threshold, edits an `[m]` figure, or
 > emits a report. Every figure names the artifact it was reduced from.*
@@ -38,12 +38,19 @@ itself. **Outlined** = proposed — needs an OK. **Grey** = unfilled, reason on 
 | 3 | **Confirm the recompile-limit wrapper** (X-067 s2, X-068) | — | none | Tree-train's code. |
 | 4 | **The min-loss read needs a scorer extension** | — | ~hours | What is compared. |
 | 5 | **Hold NVIDIA packages** from unattended-upgrade | prevents a repeat | none | Host configuration. |
+| 6 | **X-075 on 16 GB cards**: 6+5 OOMed once; 4+7 s2 runs at 13.9 GB on third GPU1 with no allocator setting | top GPU1, third GPU1 | none now | A micro-batch change would alter the design. |
 
 **Recommendation:** 1, then 2 — the tree arms are the next result and both blockers are tree-train's.
 
 ---
 
 ## 3 · What changed since 12:35Z
+
+- **18:45Z — X-075 6+5 s1 died at 17:32Z of CUDA out-of-memory** on top GPU1 (16 GB 5080), at epoch 2: 15.21 of 15.47
+  GiB in use, 1.56 GiB of it reserved-but-unallocated (fragmentation); its 4090 pre-flight peaked at 14.04 GB.
+  Relaunched 18:33Z from its epoch-1 checkpoint under `PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True` (renamed queue
+  r2, `e00a166`; no arithmetic change) — now 13.7 GB. Card dark 1 h. If it OOMs again the remedy is a smaller
+  micro-batch with accumulation, which is a design change (row 6 below).
 
 - **Idle cards, and why (you asked at 16:16Z).** node1 15:00–16:35Z: my margin before arm 3 s1's epoch 100 was too
   wide. ws-rtx4090 14:17–16:30Z: the prefill finished early and nothing queued fit. third: out of service. All but
