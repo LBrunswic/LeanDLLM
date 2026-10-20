@@ -26,7 +26,7 @@
 | WP-B2 | `--branch-from` + `require_branchable` + LR-prefix check + `--stop-at-step`; `pad_norm = "content"` + graddiag scheme | `v6/wp-b2-branch-padnorm` | every arm's 1× cooldown (r4), A2 | DONE 2026-10-19, merged (8853597, 896bd8f); the clip-rescale measurement on a GPU host is still owed before A2 |
 | WP-C | in-loop eval five slices (per-slice class losses, stratified limit, `design_sha` v2); single-run rule + gate keys; X-074 fixes; per-slice populations/floors/`--population-key`; v6 gate-block scaffold | `v6/wp-c-eval` | every read | DONE 2026-10-19 (three commits; §WP-C below) |
 | WP-D | verifier on v6a: v4.34.0 oracle checkout + bench spec, dense-name rows (DECISION), Init/Std axiom audit (gold control), P2M memory caps; tree dump smoke (50 P2M modules) | `v6/wp-d-verify` | scoring; A4 | DONE 2026-10-19, merged (a61f9b3…5f18259; scmd-bench v6/wp-d ac702ba); measurements in `doc/v6-verifier-2026-10-19.md`; exp/tree-print port BLOCKED (resolved by WP-I 2026-10-20) |
-| WP-E | dynamic vocabulary D1–D8 | `v6/wp-e-dv` | A6 | PHASE 1 DONE 2026-10-20 (data side + \|D\|, R5–R7): `scmd/data/view/allocate.py` (inert), `cli2 dv-dump` (lc: DV1/DV2/DV3/SegOrder/shape pass, DV5/DV6 missing), `config/views/dv_capacity.json` (provisional \|D\|); **Q5 blocks A6** (D3 as stated refuses 99.997% of loads) — proposals for Q5/Q6/Q9 and the phase-2 list in `doc/v6-dv-design-2026-10-20.md` |
+| WP-E | dynamic vocabulary D1–D8 | `v6/wp-e-dv` | A6 | PHASE 1 DONE 2026-10-20 (data side + \|D\|, R5–R7): `scmd/data/view/allocate.py` (inert), `cli2 dv-dump` (lc: DV1/DV2/DV3/SegOrder/shape pass, DV5/DV6 missing), `config/views/dv_capacity.json` (provisional \|D\|); **Q5 blocks A6** (D3 as stated refuses 99.997% of loads) — proposals for Q5/Q6/Q9 and the phase-2 list in `doc/v6-dv-design-2026-10-20.md`. **PHASE 2 MODEL HALF DONE 2026-10-20** (`v6/wp-e2-model`, inert; §WP-E2-model): R6 input/output, R14 coupled noise + `DvObjective`, `DvSampler` + `decode_proof_dv`, `pilot_v6_dv` tiers, [S9] 9.2e-16 |
 | WP-G | A1 as ONE knob on A0's view (`data.train_families`, X-080); A5's AR twin (`configs/ar40m-v6.toml`, X-085) | `v6/wp-g-a1` | A1, A5 | DONE 2026-10-20 (§WP-G below) |
 | WP-H | the eval pieces the arms' reads lacked: A1 bridge check as scorer rows (X-080), per-slice gold/corrupt controls as scorer rows, X-087 (ii)/(iii) post-hoc strata tool, X-087 (i) `deps_removed` draw source | `v6/wp-h-eval` | A1's read (and so every arm's), every slice's validity, X-087 | DONE 2026-10-20 (§WP-H below) |
 | WP-I | tree-print port to v4.34.0 (scmd-bench `v6/wp-d`, without `exp/proof-syntax-mut`) + gold measurement on the 50-module smoke; `v5e-print-trees` (the print step in the scorer path, out of `tools/smoke/tree_micro.py`); `tree_gold_control.py` on `--scmd-bench/--spec` | `v6/wp-i-tree` | A4 (X-082) scoring | DONE 2026-10-20 (§WP-I below; scmd-bench 855a617 + 1282ce6) |
@@ -577,3 +577,82 @@ operations order; R5–R7 are WP-E's, still not started).
 **Not done.** WP-E (A6). The A8 phase-keyed eval cadence (a code change; not built). A1b's n re-pin and every
 placeholder waiting on the encode view. The A2 ratio measurement (GPU host, needs an A0 trunk checkpoint).
 
+
+## WP-E2-model — A6 phase 2, the MODEL half (done 2026-10-20, branch `v6/wp-e2-model`; S50 PROVISIONAL)
+
+Six commits on `v6/wp-e2-model` (from 82f4846), all INERT for every existing tier: `af843ac` (the golden),
+`74fb312` (collate, M5), `ca3b25e` (model input/output, tiers, [S9]), `14e2877` (R14 noise + objective),
+`c23e8b9` (sampler + decoder), and the smoke + this section. Rulings implemented: R5 (no static core rows),
+R6 (anchor-only input, pointer output over declarations, numbering derived after decoding), R7 (`|D|` = 2,048,
+provisional, a data contract only), R13 (stub entries, P-5's mention-pooled anchor), R14 (coupling at draw time).
+
+**The interface.** WP-E2-data's contract `scmd/data/view/dv_example.py` (`scmd-dv-example/1`, committed on
+`v6/wp-e2-data` at 65d677b, not on this branch) is read BY FIELD NAME in `scmd.train.dv.collate_dv` — the thin
+adapter — which imports nothing of the view. The tests build the contract's three dataclasses field for field in
+`tests/unit/_dv_standin.py` from `allocate()`'s own output (not edited). Integration = replace the stand-in's
+dataclasses by the real imports; the adapter needs no change.
+
+**Input (R6 / P-5).** An entity occurrence reads `pos + role + KIND[kind] + is_decl · DECL + anchor` — no per-id
+row, no `|D|`-shaped table (`scmd/model/dv.py`). Anchors: an entry head → the entry's pooled vector through
+`ptr_in` (as `core_shown`'s late anchoring); an R13 stub → the mean encoder state over its mentions in the entries
+and the target; a statement binder read by the decoder → the encoder's final state at the binder; a binder in the
+same stream → its layer-0 state (identity) at input, plus, for a PROOF binder, a zero-initialised copy of its
+state at the input of decoder layer `dv_bind_layer = n_dec // 2` (`DvModule`'s docstring argues the choice: the
+binder has had half the stack to bind its content, the use has half to read it; layer 0 is identity only, the
+last layer leaves nothing to use it with; every layer costs `n_dec` gathers and `n_dec·d²`). An unresolved
+declaration reads a learned UNKNOWN. Inside an encoder pass, where another entry's pooled vector does not exist
+yet, identity across an entity's occurrences is its first in-stream occurrence's layer-0 state.
+
+**Output (R6).** One softmax over `[V_out | K entries | Lt target positions | Ly proof positions | ALLOCATE × 4
+kinds]` (`DvLayout`): a syntax token, a pointer at a declaration (entry head; target binder only; proof position
+`q < t` that is a committed declaration or — training only, because R14 masks a binder with its uses — still
+masked), or ALLOCATE of a kind (Q8 option 1). The entry block is the pointer head's bilinear score against the
+pooled keys (`balance` shared), so it is permutation-equivariant; no id number enters or leaves.
+
+**Tiers.** `pilot_v6_dv` / `micro_v6_dv` / `small_v6_dv` = the v6 tiers with `dv`, `n_core = 0` (R5),
+`index_pool = 0` / `anchor = "none"` (D1 drops η), `pool_own = False` (P-2: companions are entries),
+`n_roles = 0` (the contract carries no row kind), `r9_calibrate = False`, `dynamic_size = 2048`,
+`dv_bind_layer = n_dec // 2`. Params [d] = built: **pilot 47,488,005**, micro 7,418,373, small 338,885 (v6
+twins 48,268,801 / 7,939,841 / 456,625). `tier_key` gains a DV component on DV tiers only.
+
+**[S9] restated (design note §3).** fp64, `small_v6_dv`, K = 7 entries incl. a stub, 200 random entry
+permutations with every entry reference relabelled: max relative error **9.2e-16** (gate 1e-12); fp32 4.1e-7
+(gate 1e-5); negative control (proof entry pointers not relabelled) 0.917.
+
+**D6 + R14 (Q9 (c)).** `noise.corrupt_coupled`: one coin per merged unit (a proof declaration's tactic unit or
+position ∪ every unit holding a use; union-find, agreeing with `dv_example.coupled_units`). Measured: per-position
+mask rate = t (0.3) at all 12 positions within 4 sd over 40,000 draws, for p_tac 0 / 0.5 / 1; D6 on every draw;
+`tactic_atomic_frac` 1.0 on the original spans; the closed-form NELBO within 2% over 200,000 draws.
+`objective.DvObjective` is MDLM's default estimator over the joint columns; the 1/t weight is unchanged.
+
+**Sampler / decoder.** `model/dv_sample.DvSampler` (confidence order; D6: a pointer only at a declaration
+committed in an EARLIER step; the l1 grammar mapped: static entity placeholders BAD, every DV column a NAME,
+⟨self⟩ a static NAME). `data/view/decode2.decode_proof_dv` re-runs `allocate` over the served entries + target +
+decoded proof (numbering derived after decoding), checks the pre-proof numbering equals the producer's, and writes
+`render_pointer` names for constants, `stmt_names` (else fresh) for statement binders, `fresh_name(kind, d)`
+(`x₄`, `h₁₂`) for proof declarations. Fake-model end-to-end: allocator example → collate → sampled columns = gold
+→ `intro x₄\n  exact _root_.Foo.bar x₄ h` with the producer's D-ids.
+
+**Smoke** (`test_model_dv_smoke.py`, cpu tier, 1,000 steps, one thread, 53 s): loss 5.17 → 0.10; pointer-over-
+declarations accuracy on the all-mask canvas 0.000 → **0.943** (entry pointer by content **0.83**, chance 0.167;
+proof binder 1.00; target binder 1.00). **Finding:** at the shipped `init_std = 0.02` without R9 the content
+pointer sits at chance for 2,000 steps at this toy scale — and so does the SHIPPED non-DV `small` pointer head on
+a pure copy task (measured while building this), a small-init saddle (four `N(0, 0.02)` maps in the pointer
+logit's path) that the shipped tiers leave through R9's `ptr_q` rescale. The smoke therefore runs at
+`init_std = 0.1`; a real A6 run needs R9 restated over the declaration count, or an equivalent pointer-scale
+init, BEFORE launch.
+
+**Inert.** `tests/fixtures/model_dv_inert_golden.json`, captured at 82f4846 before any DV code: all 40 registered
+tiers keep their state_dict keys/shapes, n_params, seeded draw, global-RNG consumption and `tier_key`; micro_v6
+is bit-identical through decode, MdlmObjective and ConfidenceSampler; `test_model_tree_inert`,
+`test_model_v5e_defaults`, `test_flat_inert` pass. `corrupt`, `decode_proof`, `encode`/`decode` are unchanged.
+
+**Left for the integrator (not built here).** (1) Swap the stand-in for `scmd.data.view.dv_example` and add a
+DV train source (the `V5eSource` analogue: serialise → `DvExample` → `collate_dv`), the run contract
+(`dynamic_size` vs the view's pinned |D|, no index pool) and the run wiring of `DvObjective`/`encode_dv`.
+(2) R9 restated over the declaration count (or a pointer-scale init) — see the finding above. (3) [S9] at the
+pilot tier on real entries and [S10] `tactic_atomic_frac` under R14 (both pass here at small scale). (4) The
+eval path: `v5e_draw`/verify on `DvSampler` + `decode_proof_dv`, with statement-binder names from the header
+(R1 `derive`, V-2), and the A6 tokenizer's entity placeholder ids for `dv_grammar(entity_ids=)`. (5) The
+contract has no per-entry row kind; restoring the role table is one field there and `n_roles` here. (6) The
+mention-pooling `scatter_add` is deterministic on CPU; its CUDA determinism under bitwise resume is unverified.

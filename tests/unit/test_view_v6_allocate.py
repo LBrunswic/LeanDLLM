@@ -381,19 +381,30 @@ def test_on_the_fixture_shown_entries_begin_with_heads_and_the_self_reference_is
     assert a1.dyn == a2.dyn and dump_record("x", a1, salt=b"s") == dump_record("x", a2, salt=b"s")
 
 
-def test_nothing_imports_the_allocator_yet():
-    """Phase 1 is inert: no module under `scmd/` imports it except `cli2`'s `dv-dump` subcommand."""
-    hits = []
+def test_nothing_imports_the_allocator_but_dv_dump_and_the_dv_decoder():
+    """Phase 1 was inert: only `cli2`'s `dv-dump` imported it. Phase 2's model half adds ONE importer,
+    `decode2.decode_proof_dv` (the numbering derived after decoding, Q8 option 1) — inside the function,
+    so `import scmd.data.view.decode2` still does not load it. M3 never imports it (`scmd.model.dv*`
+    name it in prose only): the model sees no D-id. Read off the import statements (AST), not the text."""
+    import ast
+
+    hits = {}
     for p in (REPO / "scmd").rglob("*.py"):
         if p.name == "allocate.py":
             continue
-        txt = p.read_text(encoding="utf-8")
-        if "view.allocate" in txt or "from scmd.data.view import allocate" in txt:
-            hits.append(p.relative_to(REPO).as_posix())
-    assert hits == ["scmd/data/view/cli2.py"]
-    src = (REPO / "scmd/data/view/cli2.py").read_text(encoding="utf-8")
-    top = src[:src.index("def ")]
-    assert "allocate" not in top                      # imported inside `cmd_dv_dump` only
+        tree = ast.parse(p.read_text(encoding="utf-8"))
+        for node in ast.walk(tree):
+            mod = None
+            if isinstance(node, ast.ImportFrom):
+                mod = node.module or ""
+                if mod == "scmd.data.view" and any(a.name == "allocate" for a in node.names):
+                    mod = "scmd.data.view.allocate"
+            elif isinstance(node, ast.Import):
+                mod = next((a.name for a in node.names if a.name.endswith("view.allocate")), None)
+            if mod == "scmd.data.view.allocate":
+                hits.setdefault(p.relative_to(REPO).as_posix(), []).append(node.col_offset)
+    assert sorted(hits) == ["scmd/data/view/cli2.py", "scmd/data/view/decode2.py"], sorted(hits)
+    assert all(c > 0 for cs in hits.values() for c in cs), "imported inside a function only"
 
 
 def test_random_examples_stay_dense_under_shuffled_entries():
