@@ -54,6 +54,9 @@ the integrator runs the full unit+cpu suite before each merge.
 | R10 | A1's bridge check | **as built**: \|paired mean pass@32 difference\| ≤ 0.02 on the statement-identical carried rows minus floor-solved targets; the interval reported only | — |
 | R11 | gold/corrupt controls | **per view and slice** | A4's tree view gets its own set |
 | R12 | X-088, the A1b control | **build the instrument; run only on a card that would otherwise idle** | never ahead of a priority arm |
+| R13 | A6, Q5 (named-but-unshown constants; WP-E phase 1 measured ~165 per load and a 99.997% refusal under D3 as stated) | **stub entries**: a head-only one-token declaration per unshown constant | 159–225 ids per load; rule's \|D\| = 2,048 (provisional, `config/views/dv_capacity.json`; re-measure on the encode view) |
+| R14 | A6, Q9 (1/t under D6's mask closure) | **(c) couple each proof declaration with its uses at draw time** | 1/t stays exact; 52.6% of proof positions sit in merged units under tactic masking |
+| R15 | A6, the data additions the v6 view lacks | **all four: V-1 slot-body binder links, V-2 term-target links, V-3 `this` links, V-4 `where`/`let rec` helpers** | V-3/V-4 need scmd-bench-side links; A6 has its own view (the tokenizer drops static locals) |
 
 ## Decisions surfaced to the maintainer by this work (not taken here)
 
