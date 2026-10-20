@@ -5,6 +5,7 @@
     python -m scmd.data.view.cli2 cores  --view <view> [--split file] [--out config/views/cores]
     python -m scmd.data.view.cli2 audit  --spec <toml> --view <view> --database <release> [--rows N]
     python -m scmd.data.view.cli2 probes --spec <toml> --view <view> [--rows N]
+    python -m scmd.data.view.cli2 dv-dump --view <view> --out <dir> [--rows N]   (A6, X-083 phase 1)
 
 `build` writes the shard (pre-assembly streams and the universe) and, with the stand-in tokenizer,
 its frozen inventory under `<view>/tokenizer/`. `splits` assigns `splits.json` (α-classes on the
@@ -424,6 +425,18 @@ def cmd_oracle(args) -> int:
     return 0
 
 
+def cmd_dv_dump(args) -> int:
+    """A6's dynamic-vocabulary dump (X-083 phase 1) for scmd-bench's `lc check view`."""
+    from scmd.data.view.allocate import write_dump
+    rows = None if args.rows is not None and args.rows <= 0 else args.rows
+    cap = args.capacity
+    if cap is None and args.capacity_from:
+        cap = json.loads(Path(args.capacity_from).read_text(encoding="utf-8")).get("dynamic_size")
+    write_dump(args.view, args.out, artifact=args.artifact, rows=rows, sample_seed=args.sample_seed,
+               seed=args.seed, epoch=args.epoch, q5=args.q5, capacity=cap, log=_log)
+    return 0
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="scmd.data.view.cli2")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -511,6 +524,20 @@ def main(argv=None) -> int:
     o.add_argument("--timeout-s", type=float, default=None)
     o.add_argument("--no-lean", action="store_true")
     o.set_defaults(func=cmd_oracle)
+    dv = sub.add_parser("dv-dump", help="A6's dynamic-vocabulary dump for `lc check view` (X-083 phase 1)")
+    dv.add_argument("--view", required=True)
+    dv.add_argument("--out", required=True)
+    dv.add_argument("--rows", type=int, default=64, help="train rows drawn uniformly (0: all of them)")
+    dv.add_argument("--sample-seed", type=int, default=0)
+    dv.add_argument("--seed", type=int, default=1, help="the load's seed")
+    dv.add_argument("--epoch", type=int, default=0, help="the load's epoch")
+    dv.add_argument("--q5", default="stub", choices=("refuse", "stub", "target_stub", "closure_stub"),
+                    help="a named, unshown constant: refuse, or declare it by a stub (the design note's proposal)")
+    dv.add_argument("--artifact", default=str(REPO / "scmd" / "tok" / "artifacts" / "cst2k_v6"),
+                    help="the cst2k artifact the view was encoded with (its id is checked)")
+    dv.add_argument("--capacity", type=int, default=None, help="|D|: an example above it is refused (dynamic_capacity)")
+    dv.add_argument("--capacity-from", default="", help="config/views/dv_capacity.json: take |D| from its dynamic_size")
+    dv.set_defaults(func=cmd_dv_dump)
     args = ap.parse_args(argv)
     return args.func(args)
 
