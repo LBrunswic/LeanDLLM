@@ -34,8 +34,10 @@ want() { case " $STEPS " in *" $1 "*) return 0;; *) return 1;; esac; }
 run() { local n=$1; shift; want $n || return 0; echo "$n start $(date -u +%FT%TZ)" >> $L/pipeline.log; $S /usr/bin/time -v -o $L/$n.time "$@" > $L/$n.log 2>&1; local rc=$?; log $n $rc; if [ $rc -ne 0 ]; then echo "dv chain STOPPED at $n (rc $rc) $(date -u +%FT%TZ)" >> $L/pipeline.log; exit $rc; fi; return 0; }
 # ---- the gate ----
 echo "dv gate start $(date -u +%FT%TZ) steps=[$STEPS] available=$(free -g | awk '/^Mem:/{print $7}')G" >> $L/pipeline.log
-until grep -q "chain2 done" $W/logs/pipeline.log 2>/dev/null; do
-  if grep -qE "chain2: (refit|encode) failed|chain STOPPED" $W/logs/pipeline.log 2>/dev/null; then
+# only what the LAST chain2 run wrote counts (a failed first run was relaunched on 2026-10-19 20:15Z)
+since_last() { awk '/chain2 start/{buf=""} {buf=buf $0 "\n"} END{printf "%s", buf}' $W/logs/pipeline.log 2>/dev/null; }
+until since_last | grep -q "chain2 done"; do
+  if since_last | grep -qE "chain2: (refit|encode) failed|chain STOPPED"; then
     echo "dv gate: WP-A's chain2 failed; not starting $(date -u +%FT%TZ)" >> $L/pipeline.log; exit 1; fi
   sleep 300
 done
