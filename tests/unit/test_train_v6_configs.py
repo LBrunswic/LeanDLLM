@@ -12,7 +12,9 @@ from scmd.common.schemas import V6_SLICES
 from scmd.train import run as R
 
 CONFIGS = Path(__file__).resolve().parents[2] / "configs"
-V6_PILOTS = ("pilot40m-v6", "pilot40m-v6-none", "pilot40m-v6-cd1x", "pilot40m-v6-a1")
+V6_PILOTS = ("pilot40m-v6", "pilot40m-v6-none", "pilot40m-v6-a1")
+#: The arms whose trunk is branched for the 1x read: the arm's OWN config with the horizon overridden.
+V6_ARMS = ("pilot40m-v6-none", "pilot40m-v6-a1", "ar40m-v6")
 V6_CONFIGS = (*V6_PILOTS, "micro-v6")
 TRUNK_STEPS, ONE_X, COOLDOWN_3X, BRANCH_STEP = 756_900, 252_300, 50_460, 235_480
 
@@ -77,22 +79,51 @@ def _cooldown_recipe(step: int, decay_steps: int) -> dict:
     return {"schedule_shape": "wsd", "decay_frac": frac, "schedule_total_steps": total}
 
 
-def test_the_1x_branch_cools_down_from_235480_to_exactly_252300():
-    """`pilot40m-v6-cd1x.toml`: 16,820 steps of cooldown from the trunk's step-235,480 checkpoint to
-    the matched-budget endpoint 252,300; the rounding lands on the branch step."""
+#: The 1x branch is the ARM'S OWN config with this one override. A shared cooldown config
+#: (`pilot40m-v6-cd1x.toml`, retired 2026-10-20) changed `run.tier`, which `TrainConfig` carries and
+#: `ckpt.BRANCH_ALLOWED` does not admit — every arm's branch was refused — and it could not carry an
+#: arm's own knob (A1's `data.train_families`). The cooldown fraction needs no override: 16,820 /
+#: 252,300 = 50,460 / 756,900 = 0.0666667, so the trunk's `decay_frac` is the branch's too.
+BRANCH_SET = {"optim.schedule_total_steps": ONE_X}
+
+
+@pytest.mark.parametrize("arm", V6_ARMS)
+def test_every_arms_1x_branch_is_its_own_config_with_the_horizon_moved_and_is_admissible(arm):
+    """`--branch-from <trunk>/ckpt/step_000235480 --stop-at-step 252300 --set
+    optim.schedule_total_steps=252300` on the arm's own config: the resolved diff is that one key,
+    `require_branchable` admits it, the LR agrees with the trunk's at every step up to the branch
+    step, and the cooldown starts exactly there."""
+    from scmd.train import ckpt as C
+    from scmd.train import loop as L
     recipe = _cooldown_recipe(BRANCH_STEP, ONE_X - BRANCH_STEP)
-    spec = _spec("pilot40m-v6-cd1x", seed=1)
-    assert recipe["schedule_total_steps"] == spec.schedule_total_steps == ONE_X
-    assert spec.schedule_shape == "wsd" and spec.decay_frac == pytest.approx(recipe["decay_frac"], abs=5e-6)
-    assert round(ONE_X * (1.0 - spec.decay_frac)) == BRANCH_STEP
+    trunk, branch = _spec(arm, seed=1), _spec(arm, seed=1, **BRANCH_SET)
+    a, b = _flat(trunk.resolved), _flat(branch.resolved)
+    assert sorted(k for k in set(a) | set(b) if a.get(k) != b.get(k)) == ["optim.schedule_total_steps"]
+    assert branch.schedule_total_steps == recipe["schedule_total_steps"] == ONE_X
+    assert branch.decay_frac == pytest.approx(recipe["decay_frac"], abs=5e-6)
+    assert round(ONE_X * (1.0 - branch.decay_frac)) == BRANCH_STEP
     # the four-digit fraction the deck wrote lands one step early: the recipe's assertion is the control
     assert round(ONE_X * (1.0 - 0.06667)) == BRANCH_STEP - 1
-    trunk = _flat(_spec("pilot40m-v6", seed=1).resolved)
-    branch = _flat(spec.resolved)
-    # the branch moves the schedule's total alone (the cooldown fraction happens to be the trunk's,
-    # 16,820 / 252,300 = 50,460 / 756,900) and names itself
-    assert sorted(k for k in set(trunk) | set(branch) if trunk.get(k) != branch.get(k)) == [
-        "optim.schedule_total_steps", "run.tier"]
+    rows = {"n_rows": 1, "rows_sha": "0" * 64} if trunk.train_families else None
+    t_tc = trunk.train_config(tokens_per_example=100, corpus_id="c", train_rows=rows).resolved()
+    b_tc = branch.train_config(tokens_per_example=100, corpus_id="c", train_rows=rows).resolved()
+    moved = {ln.strip().split(":")[0] for ln in C.require_branchable(t_tc, b_tc)}
+    assert moved <= set(C.BRANCH_ALLOWED) and "schedule_total_steps" in moved
+    t_s, b_s = L.schedule_from_resolved(t_tc), L.schedule_from_resolved(b_tc)
+    L.require_lr_prefix(t_s, b_s, BRANCH_STEP)
+    assert b_s.decay_start == BRANCH_STEP and t_s.decay_start == TRUNK_STEPS - COOLDOWN_3X
+
+
+def test_a_branch_that_renames_the_tier_is_refused():
+    """The defect the retired shared config had, kept as a guard: a branch is the arm's own run
+    record continued, so a moved `run.tier` is not a schedule change and is refused by name."""
+    from scmd.train import ckpt as C
+    trunk = _spec("pilot40m-v6-none", seed=1)
+    other = _spec("pilot40m-v6-none", seed=1, **{**BRANCH_SET, "run.tier": "pilot40m-v6-other"})
+    t = trunk.train_config(tokens_per_example=100, corpus_id="c").resolved()
+    o = other.train_config(tokens_per_example=100, corpus_id="c").resolved()
+    with pytest.raises(C.NotBranchable, match="tier"):
+        C.require_branchable(t, o)
 
 
 def test_a1_is_a0_with_one_knob_the_family_filter_on_the_index_stream():

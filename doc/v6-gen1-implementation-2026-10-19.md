@@ -234,9 +234,9 @@ core rows receiving gradient. `configs/ar40m-v6.toml` = `pilot40m-v6-none.toml` 
 diffusion knobs restored. `matched_pair_diff(A0, A5)` reads exactly X-074's ruled cost — `pad_weight`
 0.1→1.0, `eos_terminator` True→False, `ar_scoring` all→natural — and nothing else; no host admits the tier.
 
-**Found, not fixed (outside WP-G).** `pilot40m-v6-cd1x.toml` sets `run.tier = "pilot40m-v6-cd1x"`, and
+**Found by WP-G, FIXED by the integrator on 2026-10-20 (the shared config retired):** `pilot40m-v6-cd1x.toml` sets `run.tier = "pilot40m-v6-cd1x"`, and
 `TrainConfig.tier` is in the resolved config `require_branchable` compares but not in `ckpt.BRANCH_ALLOWED`:
 `require_branchable(TrainConfig(A0), TrainConfig(cd1x))` raises `NotBranchable` on `tier:
 'pilot40m-v6-none' -> 'pilot40m-v6-cd1x'`. As committed, every arm's 1× cooldown branch is refused unless
-launched with `--set run.tier=<the trunk's tier>` (or `tier` is admitted to `BRANCH_ALLOWED`, a WP-B2 decision).
+launched with `--set run.tier=<the trunk's tier>` (or `tier` is admitted to `BRANCH_ALLOWED`, a WP-B2 decision). **Fix taken:** neither — the shared config is deleted and every arm's 1× branch is the arm's OWN config with `--set optim.schedule_total_steps=252300`; the cooldown fraction needs no override (16,820 / 252,300 = 50,460 / 756,900), the tier and every arm knob (A1's `data.train_families`) carry over, and `tests/unit/test_train_v6_configs.py` proves, for A0, A1 and A5, that the resolved diff is that one key, `require_branchable` admits it, the LR equals the trunk's up to step 235,480 and the decay starts exactly there; a branch that renames the tier stays refused (kept as a guard).
 

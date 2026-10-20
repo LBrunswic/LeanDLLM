@@ -7,7 +7,7 @@
 #
 # THE SCHEDULE (r4 row 1, maintainer ruling D9 2026-10-19; review F4/F7): EVERY arm trains a WSD TRUNK
 # of 3 x 252,300 = 756,900 steps, read at a 1x cooldown endpoint ending at exactly step 252,300
-# (`pilot40m-v6-cd1x.toml`, branched with `--branch-from <trunk step_000235480> --stop-at-step 252300`,
+# (the arm's own config with `--set optim.schedule_total_steps=252300`, branched with `--branch-from <trunk step_000235480> --stop-at-step 252300`,
 # WP-B2's flags) and at the 3x end. The trunk's own cooldown is ~50k steps at 3x:
 #   decay_frac = 50,460 / 756,900 = 0.0666667 -> decay starts at round(756,900 x 0.9333333) = 706,440.
 # `epochs` makes the run's total steps cover 756,900 at the measured steps/epoch; `--stop-at-step
