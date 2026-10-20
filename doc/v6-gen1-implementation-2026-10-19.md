@@ -57,6 +57,8 @@ the integrator runs the full unit+cpu suite before each merge.
 | R13 | A6, Q5 (named-but-unshown constants; WP-E phase 1 measured ~165 per load and a 99.997% refusal under D3 as stated) | **stub entries**: a head-only one-token declaration per unshown constant | 159–225 ids per load; rule's \|D\| = 2,048 (provisional, `config/views/dv_capacity.json`; re-measure on the encode view) |
 | R14 | A6, Q9 (1/t under D6's mask closure) | **(c) couple each proof declaration with its uses at draw time** | 1/t stays exact; 52.6% of proof positions sit in merged units under tactic masking |
 | R15 | A6, the data additions the v6 view lacks | **all four: V-1 slot-body binder links, V-2 term-target links, V-3 `this` links, V-4 `where`/`let rec` helpers** | V-3/V-4 need scmd-bench-side links; A6 has its own view (the tokenizer drops static locals) |
+| R16 | H revisited on the ENCODE view (fitted ids): index overflow at H = 1,024 is 0.08% of loads (0.0% within Lt/Lp), under the 0.1% bar | **revert to H = 1,024 by the rule** (R9's 2,048 rested on the stand-in's base-symbol count, 0.34%) | v6 tiers back to `index_pool = 1024`; the contract's "tier pool ≥ view pool" relaxation stays (harmless) |
+| R17 | Lt 1,024 / Ly 512 on the encode view: 59,116 candidates (≈ 9.6%) refused for length — 38,410 kernel-term targets (≈ 24% of term-form rows, mostly FLT statements with no faithful print), 20,627 long proofs | **keep 1,024 / 512**, disclosed | the generation excludes long term-form statements and the longest proofs; held-out slices are drawn from the same population, so reads stay consistent |
 
 ## Decisions surfaced to the maintainer by this work (not taken here)
 
