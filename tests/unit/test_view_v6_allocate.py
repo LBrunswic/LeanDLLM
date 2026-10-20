@@ -256,9 +256,10 @@ def test_the_serialiser_numbers_a_linked_shard(tmp_path):
     dv_ok(a)
     assert not a.refused and x.diag["stubs"] == 2
     heads = [sg.head for sg in x.segments if sg.head is not None]
-    # stubs first (they name nothing), then 2 before 1 (1's statement names 2) and before 4 (its eqn)
-    assert sorted(heads[:2]) == [3, 5] and heads[2] == 2 and heads[3:] == [1, 4]
-    assert all(sg.n == 1 for sg in x.segments[:2]) and x.tiers[:2] == ["stub", "stub"]
+    # 2 before 1 (1's statement names 2) and before 4 (its eqn); R13: each stub immediately before
+    # the first entry naming it (5 before 2, whose own view names it; 3 before 1)
+    assert heads == [5, 2, 3, 1, 4]
+    assert [x.tiers[j] for j in (0, 2)] == ["stub", "stub"] and all(x.segments[j].n == 1 for j in (0, 2))
     assert a.entity_kind[a.entity.index(("c", 5))] == "type"
     # the term definition's `%v x₀ %^ 1` is its OUTER binder
     j2 = [sg.head for sg in x.segments].index(2)
@@ -382,7 +383,8 @@ def test_on_the_fixture_shown_entries_begin_with_heads_and_the_self_reference_is
 
 
 def test_nothing_imports_the_allocator_yet():
-    """Phase 1 is inert: no module under `scmd/` imports it except `cli2`'s `dv-dump` subcommand."""
+    """No MODEL path imports it: `cli2`'s `dv-dump` and `dvlinks` (the build's term scoping, imported
+    inside its function) are the only importers under `scmd/` (phase 2's data half, X-083)."""
     hits = []
     for p in (REPO / "scmd").rglob("*.py"):
         if p.name == "allocate.py":
@@ -390,7 +392,12 @@ def test_nothing_imports_the_allocator_yet():
         txt = p.read_text(encoding="utf-8")
         if "view.allocate" in txt or "from scmd.data.view import allocate" in txt:
             hits.append(p.relative_to(REPO).as_posix())
-    assert hits == ["scmd/data/view/cli2.py"]
+    assert sorted(hits) == ["scmd/data/view/cli2.py", "scmd/data/view/dv_example.py", "scmd/data/view/dvlinks.py"]
+    # the contract names the allocator in its docstring and imports nothing of the view
+    xsrc = (REPO / "scmd/data/view/dv_example.py").read_text(encoding="utf-8")
+    assert not [ln for ln in xsrc.splitlines() if ln.lstrip().startswith(("import scmd", "from scmd"))]
+    dsrc = (REPO / "scmd/data/view/dvlinks.py").read_text(encoding="utf-8")
+    assert not [ln for ln in dsrc[:dsrc.index("def ")].splitlines() if ln.startswith(("import", "from")) and "allocate" in ln]
     src = (REPO / "scmd/data/view/cli2.py").read_text(encoding="utf-8")
     top = src[:src.index("def ")]
     assert "allocate" not in top                      # imported inside `cmd_dv_dump` only

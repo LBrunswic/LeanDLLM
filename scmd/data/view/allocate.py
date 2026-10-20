@@ -1,9 +1,14 @@
 """A6's dynamic vocabulary (X-083), the data half: D1–D5, D7 and D8 on one assembled v6 example.
 
-PHASE 1 ONLY (`doc/v6-dv-design-2026-10-20.md`). Nothing imports this module yet: no batch, model,
-sampler or decoder reads a D-id, so every existing path is unchanged. It numbers the entities of one
-D8-serialised example and counts what the dynamic vocabulary refuses; the dump (`dv_dump`) and the
-|D| measurement (`tools/measure/dv_capacity.py`) are its two callers.
+Phase 1 (`doc/v6-dv-design-2026-10-20.md`) built the numbering; PHASE 2's data half (rulings R13–R15)
+adds what the trainer consumes: `DvSerializer.example` returns the contract of
+`scmd.data.view.dv_example` (per position, per D-id, R14's coupling groups), R13's stubs are placed
+in D8's order before the first entry naming them and carry their mention positions (P-5's anchor),
+and the links of R15's view additions replace every name rule when the view carries them (V-1
+`universe/view_links`, V-2 `examples/stmt_term_links`; V-3/V-4 arrive as ordinary proof links). On
+A6's own view (`cst2k_v6dv`, dynamic locals) names are gone from the ids, so a local no link covers
+is refused (`unlinked_local`; a `where` helper's `aux_unlinked`), never keyed by name. No model path
+imports this module; the dump, the |D| measurement and `dvlinks` (the build's term scoping) do.
 
 THE RULINGS IT IMPLEMENTS (the maintainer, 2026-10-20; `doc/v6-gen1-implementation-2026-10-19.md`):
 - R5 (Q1): the ambient core takes dynamic ids too. A core constant is an ordinary constant here: it
@@ -24,9 +29,10 @@ WHAT D1–D8 BECOME (scmd-bench `docs/DYNAMIC-VOCABULARY.md`):
   the binder occurrence for a term stream), never its printed name, so two sibling `h₀` binders are
   two ids and a statement binder the proof `intro`s keeps its statement id. A second binder for one
   key is `double_binder`; a constant shown twice is `duplicate_head`.
-- D5: every entity the proof introduces allocates the next id at its binder, after `k_pre`. The view
-  carries no `where`/`let rec` helper (the rows are refused at build, under `undeclared_word`), so no
-  proof-introduced CONSTANT exists in the data; `have`/`obtain`/`intro` binders are locals.
+- D5: every entity the proof introduces allocates the next id at its binder, after `k_pre`. On the
+  v6 base view no `where`/`let rec` helper exists (refused at build, `undeclared_word`); on A6's view
+  a helper is a local of kind constant (V-4), linked by scmd-bench's sidecar or refused
+  (`aux_unlinked`).
 - D7: `k > capacity` is `dynamic_capacity`, never an overflow token.
 - D8: shown entries first (each beginning with its head, in dependency order, ties by the per-load
   shuffle: `d8_order`), then the target, then the proof. A segment order that goes back is a bug of
@@ -49,7 +55,9 @@ PLAIN = "plain"
 #: The reasons an example is refused, each counted (an example can carry several).
 REFUSALS = ("undeclared_constant", "use_before_declaration", "duplicate_head", "dependency_cycle",
             "undeclared_local", "double_binder", "unlinked_local", "stmt_binder_ambiguous",
-            "unbound_term_variable", "geometry_refused", "dynamic_capacity")
+            "unbound_term_variable", "geometry_refused", "dynamic_capacity", "aux_unlinked")
+#: A6's local placeholder rows (`scmd.tok.cst.symbols.DYN_LOCAL_KEYS`): term, hyp, helper (kind constant)
+DYN_LOCAL_KIND = {"xx": "term", "xh": "hyp", "xa": "constant"}
 #: Roles whose constants are TYPE constants (`roles.INDUCTIVE`, `roles.CLASS`); every other is `constant`.
 TYPE_ROLES = frozenset({4, 5})
 
@@ -92,6 +100,8 @@ class Segment:
     consts: Mapping[int, int] = field(default_factory=dict)
     locals: Sequence[LocalOcc] = ()
     head: int | None = None
+    #: the segment's token ids (what `DvExample.tok` carries); () when the caller numbers only
+    ids: Sequence[int] = ()
 
 
 @dataclass
@@ -275,6 +285,81 @@ def d8_order(entries: Sequence[Entry]) -> tuple[list[Entry], int]:
     return order, broken
 
 
+def place_stubs(order: Sequence[Entry], stubs: Sequence[Entry]) -> list[Entry]:
+    """R13's stubs in D8's order: each immediately before the first entry of `order` whose statement
+    names it, several before one entry in their own (shuffled) order, and those no entry names (the
+    target's alone) after every entry. A stub names nothing, so any such placement is a dependency
+    order; this one keeps a stub beside the statement that first needs it."""
+    if not stubs:
+        return list(order)
+    rank = {e.head: r for r, e in enumerate(stubs)}
+    before: dict[int, list[Entry]] = {}
+    left = dict(rank)
+    for j, e in enumerate(order):
+        hit = [c for c in e.names if c in left]
+        for c in hit:
+            del left[c]
+        if hit:
+            before[j] = sorted((stubs[rank[c]] for c in hit), key=lambda x: rank[x.head])
+    out: list[Entry] = []
+    for j, e in enumerate(order):
+        out += before.get(j, [])
+        out.append(e)
+    return out + sorted((stubs[r] for r in left.values()), key=lambda x: rank[x.head])
+
+
+def to_example(ser: "Serialized", a: Allocation) -> Any:
+    """`DvExample` (the contract, `scmd.data.view.dv_example`) of a served allocation."""
+    from scmd.data.view import dv_example as X
+    n = len(a.dyn)
+    tok: list[int] = []
+    for sg in ser.segments:
+        tok += list(sg.ids) if len(sg.ids) == sg.n else [X.HOLE_ID] * sg.n
+    rank = [X.label_rank(a.labels[a.seg[p]]) for p in range(n)]
+    segments = []
+    for j, lab in enumerate(a.labels):
+        st = a.seg_start[j]
+        segments.append((lab, st, a.seg_start[j + 1] if j + 1 < len(a.labels) else n))
+    entries = []
+    entry_at: dict[int, int] = {}
+    for j, (lab, st, en) in enumerate(segments):
+        if X.label_rank(lab) == X.RANK_ENTRY:
+            entry_at[st] = len(entries)
+            entries.append(X.DvEntry(lab, st, en, ser.tiers[j], a.dyn[st]))
+    uses: dict[int, list[int]] = {}
+    for p, d in enumerate(a.dyn):
+        if d >= 0 and not a.is_decl[p]:
+            uses.setdefault(d, []).append(p)
+    decl = [-1] * a.k
+    for p, d in enumerate(a.dyn):
+        if d >= 0 and a.is_decl[p]:
+            decl[d] = p
+    anchors = []
+    for d in range(a.k):
+        dp = decl[d]
+        e = entry_at.get(dp)
+        if e is not None and entries[e].head_dyn == d:
+            stub = entries[e].tier == "stub"
+            ment = tuple(u for u in uses.get(d, ()) if rank[u] < X.RANK_PROOF) if stub else ()
+            anchors.append(X.DvAnchor(d, "stub" if stub else "entry", dp, e, ment))
+        else:
+            anchors.append(X.DvAnchor(d, "local", dp))
+    couple = []
+    for d in range(a.k_pre, a.k):
+        us = tuple(u for u in uses.get(d, ()) if rank[u] == X.RANK_PROOF)
+        if us:
+            couple.append((decl[d], us))
+    ps = a.seg_start[a.labels.index("proof")] if "proof" in a.labels else n
+    ent_const = [int(e[1]) if isinstance(e, tuple) and len(e) == 2 and e[0] == "c" else -1 for e in a.entity]
+    diag = {k: int(v) for k, v in ser.diag.items() if isinstance(v, (int, bool))}
+    return X.DvExample(i=ser.i, seed=ser.seed, epoch=ser.epoch, tok=tok, dyn=list(a.dyn),
+                       is_decl=list(a.is_decl), decl_of=list(a.decl_of),
+                       kind=[X.KIND_CODE[k] for k in a.kind], seg=list(a.seg), rank=rank, segments=segments,
+                       entries=entries, anchors=anchors, entity_kind=list(a.entity_kind), entity_const=ent_const,
+                       k=a.k, k_pre=a.k_pre, proof_spans=[(ps + x, ps + y) for x, y in ser.proof_spans],
+                       couple=couple, refusals={}, diag=diag)
+
+
 # ---- the tokens a stream holds (from a cst2k artifact, or given) ----------------------------------
 
 @dataclass(frozen=True)
@@ -300,6 +385,9 @@ class DvTokens:
     nd: frozenset = frozenset()               # %nd0 %nd1
     #: numeral id -> its digit (cst2k spells a numeral digit by digit, `n0` … `n9`)
     digit: Mapping[int, int] = field(default_factory=dict)
+    #: A6's tokenizer (dynamic locals): a local id is its KIND's placeholder and carries no name, so
+    #: no name rule may key it (`print_locals`/`term_locals` are refused); only links identify it
+    dynamic: bool = False
 
     @property
     def numerals(self) -> frozenset:
@@ -312,11 +400,13 @@ class DvTokens:
         def g(k: str) -> int:
             return ix.get(k, -100 - len(k))
         loc = {}
+        dyn = any(k in DYN_LOCAL_KIND for k in keys)
         for i, k in enumerate(keys):
             if k[:1] == "x":
                 nm = k[1:]
-                loc[i] = "hyp" if nm[:1] == "h" or nm == "this" else "term"
-        return cls(local_kind=loc, lparen=g("s("), rparen=g("s)"),
+                loc[i] = DYN_LOCAL_KIND[k] if dyn and k in DYN_LOCAL_KIND else \
+                    "hyp" if nm[:1] == "h" or nm == "this" else "term"
+        return cls(local_kind=loc, dynamic=dyn, lparen=g("s("), rparen=g("s)"),
                    binder_forms=frozenset({g("t%pi"), g("t%lam")}), let_form=g("t%let"),
                    skip_forms=frozenset({g("t%sort"), g("t%univ")}),
                    other_forms=frozenset({g("t%mdata"), g("t%proj")}),
@@ -368,7 +458,8 @@ def linked_locals(ids: Sequence[int], links: Iterable[Sequence[int]], tokens: Dv
         out.append(LocalOcc(a, k, bool(isb) and k is not None, kd, why))
     for q, x in enumerate(ids):
         if int(x) in lk and q not in cov:
-            out.append(LocalOcc(q, None, False, lk[int(x)], "unlinked_local"))
+            kd = lk[int(x)]
+            out.append(LocalOcc(q, None, False, kd, "aux_unlinked" if kd == "constant" else "unlinked_local"))
     return out
 
 
@@ -571,6 +662,8 @@ class Serialized:
     tiers: list[str]
     refusals: Counter
     diag: Counter
+    #: the proof's tactic units, `[a, b)` over the (cut) proof, local to it
+    proof_spans: list = field(default_factory=list)
 
 
 def assembler_for(shard: Any, *, pool_rows: Sequence[int] | None = None, H: int = 2048,
@@ -808,6 +901,7 @@ class DvSerializer:
             ids = ids[:lp]
         hpos = np.flatnonzero(ids == HOLE_ID)
         hconst = holes[:len(hpos)]
+        vl = s.u_links(c).tolist() if getattr(s, "has_view_links", False) else None
         segs = s.segments(c)
         if not segs:
             # a shard that records no segments (a pre-companion view): the whole stream is the own view
@@ -832,7 +926,15 @@ class DvSerializer:
                 diag["self_reference_slot"] += 1
             scope = ("e", sp, k)
             body = ids[sa:sb]
-            if fam == 1:
+            if vl is not None:
+                # V-1: the view's own links (binder ids unique within the segment)
+                seg_l = [(a - sa, b - sa, x, y) for a, b, x, y in vl if sa <= a < sb]
+                locs = linked_locals(body, seg_l, self.t, key=lambda idx, isb, nm: ((scope, idx), ""))
+                diag["view_linked_segments"] += 1
+            elif self.t.dynamic:
+                # A6's view without V-1: a placeholder carries no name, so nothing may key it
+                locs = linked_locals(body, (), self.t, key=lambda idx, isb, nm: (None, "unlinked_local"))
+            elif fam == 1:
                 locs, _b = term_locals(body, self.t, scope)
             else:
                 locs = print_locals(body, self.t, scope)
@@ -840,7 +942,8 @@ class DvSerializer:
             locs = [LocalOcc(o.pos + sa - e0, o.key, o.binder, o.kind, o.why) for o in locs]
             names = frozenset(x for q, x in consts.items() if q > 0)
             out.append(Entry(head=cc, names=names, tie=(sp, k),
-                             payload=(tier, Segment("", e1 - e0, consts, locs, head=cc))))
+                             payload=(tier, Segment("", e1 - e0, consts, locs, head=cc,
+                                                    ids=[int(x) for x in ids[e0:e1]]))))
         return out
 
     @staticmethod
@@ -890,16 +993,17 @@ class DvSerializer:
         if self.q5 in ("target_stub", "closure_stub"):
             self._close(entries, tconst, c_t, diag, depth=1 if self.q5 == "target_stub" else None)
         entries = self.dedupe(entries, diag)
-        if self.q5 != "refuse":
-            entries += self._stubs(entries, tconst, i, c_t, seed, epoch, diag)
+        stubs = self._stubs(entries, tconst, i, c_t, seed, epoch, diag) if self.q5 != "refuse" else []
         order, broken = d8_order(entries)
         if broken:
             ref["dependency_cycle"] += broken
+        order = place_stubs(order, stubs)
         segments: list[Segment] = []
         tiers: list[str] = []
         for j, e in enumerate(order):
             tier, sg = e.payload
-            segments.append(Segment(f"{TIER_LABEL.get(tier, 'slot')}:{j}", sg.n, sg.consts, sg.locals, sg.head))
+            segments.append(Segment(f"{TIER_LABEL.get(tier, 'slot')}:{j}", sg.n, sg.consts, sg.locals, sg.head,
+                                    ids=sg.ids))
             tiers.append(tier)
         diag["entries"] = len(order)
         diag["slots"] = len(plan.slots)
@@ -909,12 +1013,19 @@ class DvSerializer:
             diag["self_reference_target"] += 1
         fam = int(s.family[i])
         tbinders: list[tuple[int, Hashable]] = []
-        if fam == 1:
+        tlinked = fam == 1 and getattr(s, "has_term_links", False)
+        if tlinked:
+            # V-2: the term target's links, its spine binders keyed by the database's statement ids
+            tloc = linked_locals(tids, s.ex_links("stmt_term_links", i).tolist(), self.t,
+                                 key=lambda idx, isb, nm: (("row", idx), ""))
+        elif fam == 1 and self.t.dynamic:
+            tloc = linked_locals(tids, (), self.t, key=lambda idx, isb, nm: (None, "unlinked_local"))
+        elif fam == 1:
             tloc, tbinders = term_locals(tids, self.t, "tgt")
         else:
             tloc = linked_locals(tids, s.ex_links("stmt_links", i).tolist(), self.t,
                                  key=lambda idx, isb, nm: (("row", idx), ""))
-        segments.append(Segment("target", len(tids), tconst, tloc))
+        segments.append(Segment("target", len(tids), tconst, tloc, ids=[int(x) for x in tids]))
         # the proof
         pids = np.asarray(s.ex("proof", i))
         ph = np.asarray(s.ex("proof_holes", i))
@@ -933,7 +1044,7 @@ class DvSerializer:
             by_name.setdefault(nm, []).append(key)
 
         def pkey(idx: int, isb: bool, nm: int) -> tuple[Hashable | None, str]:
-            if isb or idx in pbind or fam == 0:
+            if isb or idx in pbind or fam == 0 or tlinked or self.t.dynamic:
                 return ("row", idx), ""
             got = by_name.get(nm, [])
             if len(got) == 1:
@@ -943,9 +1054,11 @@ class DvSerializer:
                 return None, "stmt_binder_ambiguous"
             return ("row", idx), ""
         ploc = linked_locals(pids, plinks, self.t, key=pkey)
-        segments.append(Segment("proof", len(pids), pconst, ploc))
+        segments.append(Segment("proof", len(pids), pconst, ploc, ids=[int(x) for x in pids]))
+        sp_ = [int(x) for x in s.ex("spans", i)]
+        pspans = [(a, min(b, len(pids))) for a, b in zip(sp_[0::2], sp_[1::2]) if a < len(pids)]
         return Serialized(i=int(i), seed=seed, epoch=int(epoch), segments=segments, tiers=tiers,
-                          refusals=ref, diag=diag)
+                          refusals=ref, diag=diag, proof_spans=pspans)
 
     def _close(self, entries: list[Entry], tconst: Mapping[int, int], c_t: int, diag: Counter, *,
                depth: int | None) -> None:
@@ -990,11 +1103,12 @@ class DvSerializer:
 
     def _stubs(self, entries: list[Entry], tconst: Mapping[int, int], i: int, c_t: int, seed: Any,
                epoch: int, diag: Counter) -> list[Entry]:
-        """Q5's PROPOSED option (the design note, §5): every constant a shown statement or the target
-        names and no entry shows is declared by a STUB, a one-token entry that is its head alone
-        (no statement). Under Q2 (b) a stub's anchor carries its role and its identity within the load
-        (every use reads the same declaration), and nothing else: the η handle without a learned row.
-        Stubs depend on nothing, so D8 puts them first, in a per-load shuffled order."""
+        """R13 (Q5, ruled 2026-10-20): every constant a shown statement or the target names and no entry
+        shows is declared by a STUB, a one-token entry that is its head alone (no statement). Its
+        anchor (P-5) pools its mentions in the shown statements and the target (`DvExample.anchors`).
+        Stubs depend on nothing; `place_stubs` puts each one immediately before the first entry that
+        names it (D8: dependency order), the ties among them by a per-load shuffle, and a stub only
+        the target names after every entry."""
         import random
         from scmd.common.rng import derive
         shown = {e.head for e in entries}
@@ -1013,6 +1127,14 @@ class DvSerializer:
         a = allocate(ser.segments, kind_of=self.kind_of, capacity=capacity)
         a.refusals.update(ser.refusals)
         return ser, a
+
+    def example(self, i: int, *, seed: Any = 0, epoch: int = 0, capacity: int | None = None) -> Any:
+        """The A6 example the trainer consumes (`scmd.data.view.dv_example.DvExample`), or the refused
+        `Allocation` (`a.refused`: never served, counted by reason)."""
+        ser, a = self.allocate(i, seed=seed, epoch=epoch, capacity=capacity)
+        if a.refused:
+            return a
+        return to_example(ser, a)
 
 
 # ---- the dump `lc check view` reads (handoff §2) ---------------------------------------------------
@@ -1044,17 +1166,31 @@ def tokens_for(shard: Any, artifact: str) -> DvTokens:
     from scmd.tok.cst.tokenizer import Cst2k
     want = (shard.manifest.get("tokenizer") or {}).get("tokenizer_id")
     stage = (shard.manifest.get("tokenizer") or {}).get("stage")
-    if stage != "base":
+    if stage != "base" and not _is_dynamic(artifact):
         raise AllocationError(
             f"the view's tokenizer stage is {stage!r}: `allocate` reads BASE-symbol streams (a fitted "
             "merge can fuse `( %pi %d` with a binder's name, and a binder link then covers a template, "
             "not a name). Number the base view and cut it at the fitted view's lengths (`FittedCuts`, "
             "`tools/measure/dv_capacity.py --cut-from <encode view>`)")
     tok = Cst2k.base(artifact)
+    if tok.dynamic_locals and stage != "base":
+        # A6's own view: every local is a filler of its own and every link lands on it exactly, so a
+        # FITTED stream numbers as its base would (no name is read)
+        tok = Cst2k.load(artifact)
     if tok.tokenizer_id != want:
         raise AllocationError(f"the view was encoded with tokenizer {str(want)[:16]}, the artifact {artifact} "
                               f"is {tok.tokenizer_id[:16]} ({stage or 'fitted'})")
     return DvTokens.from_tokenizer(tok)
+
+
+def _is_dynamic(artifact: str) -> bool:
+    import json
+    from pathlib import Path
+    try:
+        card = json.loads((Path(artifact) / "CARD.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
+    return bool((card.get("rule") or {}).get("dynamic_locals"))
 
 
 def write_dump(view: str, out: str, *, artifact: str, rows: int | None = 64, sample_seed: int = 0,
