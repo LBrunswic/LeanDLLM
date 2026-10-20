@@ -1,0 +1,45 @@
+schema = 1
+name = "2026-10-20-ws4090-x068-now"
+created_at = "2026-10-20T16:30:00.000Z"
+until = "2026-10-20T19:00:00.000Z"
+host_id = "jiaming-US-Desktop-Infinite-RS"
+cuda_visible_devices = "0"
+
+note = """
+X-068 on ws-rtx4090 NOW, in the card's gap between the [S43h] arm-3 validation prefill (done 14:17Z) and arm 3 s2's epoch-100
+draws (~19:25Z [d]): the 400-step GPU smoke (on_fail = stop), then seed 1, both cut at 19:15Z. The arm-3 s2 draw launcher
+waits while this card holds a compute process, and afterwards starts 2026-10-20-ws4090-x068-s1-cont. MOVED from node1
+(2026-10-19-node1-x067-s2-then-x068, whose X-068 jobs are withdrawn by 2026-10-20-node1-x067-s2-rest).
+
+Each tree job starts through the launch wrapper of 2026-10-19 (562923f): `python -c` setting torch._dynamo.config.recompile_limit = 64,
+then scmd.train.run unchanged via runpy (X-067 s2 died at step 7,568 on decode_tree's eager guard when dynamo met a 9th
+shape bucket at the default limit of 8; with 64 it trained past it). No arithmetic changes.
+Orchestrator b4b5d23f; the maintainer, 2026-10-20: "leverage what we have". Run from a clean checkout of exp/tree-train at the
+commit that adds this file or a descendant. Every cut is bitwise-resumable and loses <= 1 epoch; `touch /home/jiaming/scmd/pm/tree-train.STOP`
+stops the running job within 30 s + 120 s grace (exit 75).
+"""
+
+[[job]]
+id = "tt-gpusmoke-treear"
+title = "X-068 GPU smoke: pilot40m-tree-ar (preorder, causal), 400 steps, seed 1"
+needs_gpu = false
+timeout_s = 3600
+on_fail = "stop"
+argv = ["/home/jiaming/anaconda3/envs/scmd-t211/bin/python", "tools/run_until.py",
+        "--deadline", "2026-10-20T19:15:00Z", "--stop-file", "/home/jiaming/scmd/pm/tree-train.STOP",
+        "--rss-log", "/home/jiaming/scmd/pm/tt-gpusmoke-treear.rss.json", "--",
+        "/home/jiaming/anaconda3/envs/scmd-t211/bin/python", "-c", "import sys, runpy, torch._dynamo.config as c; c.recompile_limit = 64; sys.argv = ['scmd.train.run'] + sys.argv[1:]; runpy.run_module('scmd.train.run', run_name='__main__', alter_sys=True)",
+        "--config", "configs/pilot40m-tree-ar.toml", "--run-id", "tt-gpusmoke-treear", "--set", "seed=1", "--steps", "400"]
+
+[[job]]
+id = "x068-treear-s1"
+title = "X-068 tree-AR control, seed 1, 100 epochs (recompile limit 64; resumable)"
+after = ["tt-gpusmoke-treear"]
+needs_gpu = false
+timeout_s = 360000
+on_fail = "continue"
+argv = ["/home/jiaming/anaconda3/envs/scmd-t211/bin/python", "tools/run_until.py",
+        "--deadline", "2026-10-20T19:15:00Z", "--stop-file", "/home/jiaming/scmd/pm/tree-train.STOP",
+        "--rss-log", "/home/jiaming/scmd/pm/x068-treear-s1.rss.json", "--",
+        "/home/jiaming/anaconda3/envs/scmd-t211/bin/python", "-c", "import sys, runpy, torch._dynamo.config as c; c.recompile_limit = 64; sys.argv = ['scmd.train.run'] + sys.argv[1:]; runpy.run_module('scmd.train.run', run_name='__main__', alter_sys=True)",
+        "--config", "configs/pilot40m-tree-ar.toml", "--run-id", "x068-treear-s1", "--set", "seed=1", "--resume"]

@@ -1,0 +1,31 @@
+schema = 1
+name = "2026-10-20-node1-x067-s2-rest"
+created_at = "2026-10-20T16:30:00.000Z"
+until = "2026-10-23T00:00:00.000Z"
+host_id = "node1"
+cuda_visible_devices = "0"
+
+note = """
+X-067 seed 2's remainder on node1 after [S43h] arm 3's s1 draws (~Wed 2026-10-21 07:00Z [d]), from its step-128,673
+checkpoint (cut cleanly at Tue 15:00Z, exit 75). SUPERSEDES 2026-10-19-node1-x067-s2-then-x068 as the arm-3 s1 draw launcher's
+tail: X-068 moved to ws-rtx4090 (2026-10-20-ws4090-x068-now), so this queue carries X-067 only. ~21 h [d].
+
+Each tree job starts through the launch wrapper of 2026-10-19 (562923f): `python -c` setting torch._dynamo.config.recompile_limit = 64,
+then scmd.train.run unchanged via runpy (X-067 s2 died at step 7,568 on decode_tree's eager guard when dynamo met a 9th
+shape bucket at the default limit of 8; with 64 it trained past it). No arithmetic changes.
+Orchestrator b4b5d23f; the maintainer, 2026-10-20: "leverage what we have". Run from a clean checkout of exp/tree-train at the
+commit that adds this file or a descendant. Every cut is bitwise-resumable and loses <= 1 epoch; `touch /data/scmd/pm/tree-train.STOP`
+stops the running job within 30 s + 120 s grace (exit 75).
+"""
+
+[[job]]
+id = "x067-tree-s2"
+title = "X-067 tree pilot, seed 2, remainder (recompile limit 64; resumable)"
+needs_gpu = false
+timeout_s = 360000
+on_fail = "continue"
+argv = ["/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "tools/run_until.py",
+        "--deadline", "2026-10-28T00:00:00Z", "--stop-file", "/data/scmd/pm/tree-train.STOP",
+        "--rss-log", "/data/scmd/pm/x067-tree-s2.rss.json", "--",
+        "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-c", "import sys, runpy, torch._dynamo.config as c; c.recompile_limit = 64; sys.argv = ['scmd.train.run'] + sys.argv[1:]; runpy.run_module('scmd.train.run', run_name='__main__', alter_sys=True)",
+        "--config", "configs/pilot40m-tree.toml", "--run-id", "x067-tree-s2", "--set", "seed=2", "--resume"]
