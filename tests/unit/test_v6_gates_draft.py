@@ -60,6 +60,33 @@ def test_the_thresholds_are_the_decks_and_nothing_else_moved(draft):
     assert t["gold_accept_frac_min"] == 0.99 and t["corrupt_accepted_max"] == 0
 
 
+def test_the_rulings_of_2026_10_20_are_in_the_draft(draft):
+    """R8 (A2: measure, then rescale — the rule pre-registered, the ratio a required row with a real
+    producer), R10 (the bridge as built: the interval decides nothing) and R11 (controls per view and
+    slice: A4's tree view has its own gold control row)."""
+    import importlib.util
+
+    b, t = draft[STAGE], draft[STAGE]["thresholds"]
+    assert t["a2_clip_norm_rule"] == ("1.0 x median D_base/D_content on an A0 trunk checkpoint, "
+                                      "measured before launch")
+    assert t["a2_clip_norm_base"] == 1.0 and t["a2_clip_ratio_key"] == "train.a2_clip_ratio_median"
+    assert "train.a2_clip_ratio_median" in b["required_measurements"]
+    spec = importlib.util.spec_from_file_location("_pnc", REPO / "tools" / "measure" / "pad_norm_content.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    assert mod.A2_RATIO_KEY == t["a2_clip_ratio_key"]
+    row = mod.a2_ratio_row({"median_ratio_d_base_over_d_content": 8.4, "clip_norm": 1.0,
+                            "clip_norm_rescaled_by_median_ratio": 8.4, "run": "a0", "step": 235480})
+    assert row["key"] == "train.a2_clip_ratio_median" and row["measured"] == 8.4 and row["verdict"] == "report"
+    assert mod.a2_ratio_row({"median_ratio_d_base_over_d_content": None})["verdict"] == "fail"
+    assert t["bridge_ci_decides"] is False
+    assert set(t["control_views"]) == {"text", "tree"} and "tt.gold_control" in t["control_views"]["tree"]
+    assert "tt.gold_control" in b["required_measurements"]
+    clause = b["do_not_proceed_if"]
+    assert "A2 DOES NOT LAUNCH" in clause and "`a2_clip_norm_rule`" in clause
+    assert "`bridge_ci_decides`" in clause and "(VIEW, slice)" in clause
+
+
 def test_every_stop_condition_of_the_draft_names_a_live_instrument(draft):
     test_names: set[str] = set()
     for p in (REPO / "tests").rglob("test_*.py"):
@@ -244,6 +271,8 @@ def test_the_draft_scores_a_synthetic_one_seed_campaign_through_v5e_score(draft,
     other_slices = {k for k in required if k.split(".")[-1] in ("p2m", "ns_euler", "init", "std")}
     not_here = {k for k in required if k.startswith("eval.s50_pointer_emission_ratio_epoch16.")
                 or k == "eval.s50_pass128"} | other_slices   # no ptr files; 40 draws < 129; one slice run
+    # R11's tree control is tt-score's row and R8's ratio pad_norm_content.py's, never v5e-score's
+    not_here |= {"tt.gold_control", "train.a2_clip_ratio_median"}
     assert required - not_here <= set(rows), sorted(required - not_here - set(rows))
     per = [json.loads(l) for l in (tmp_path / "o" / "per_target.jsonl").read_text().splitlines()]
     assert set(per[0]) == {"target", "floor", "a0.seed1.e24", "a1.seed1.e24", "a4.seed1.e24",
