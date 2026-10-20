@@ -12,9 +12,9 @@ from scmd.common.schemas import V6_SLICES
 from scmd.train import run as R
 
 CONFIGS = Path(__file__).resolve().parents[2] / "configs"
-V6_PILOTS = ("pilot40m-v6", "pilot40m-v6-none", "pilot40m-v6-a1")
+V6_PILOTS = ("pilot40m-v6", "pilot40m-v6-none", "pilot40m-v6-a1", "pilot40m-v6-curriculum")
 #: The arms whose trunk is branched for the 1x read: the arm's OWN config with the horizon overridden.
-V6_ARMS = ("pilot40m-v6-none", "pilot40m-v6-a1", "ar40m-v6")
+V6_ARMS = ("pilot40m-v6-none", "pilot40m-v6-a1", "ar40m-v6", "pilot40m-v6-curriculum")
 V6_CONFIGS = (*V6_PILOTS, "micro-v6")
 TRUNK_STEPS, ONE_X, COOLDOWN_3X, BRANCH_STEP = 756_900, 252_300, 50_460, 235_480
 
@@ -144,6 +144,55 @@ def test_a1_is_a0_with_one_knob_the_family_filter_on_the_index_stream():
     # the stand-in's A1 count (226,829 trainable rows) at 64 per step: ~71 passes over the A1 rows
     # inside the 1x budget, against A0's ~26
     assert -(-226_829 // 64) == 3_545 and ONE_X / 3_545 == pytest.approx(71.2, abs=0.1)
+
+
+def test_a8_is_a0_with_the_curriculum_table_its_tier_and_the_trigger_cadence():
+    """X-084 / ruling R2 (2026-10-20): A8 = `pilot40m-v6.toml` + `[curriculum]` (cumulative
+    init+std -> +mathlib -> +flt+ns_euler, advance on the UNION `heldout_content_loss` by 0.75% relative
+    over 3 reads, floor/cap in absolute steps) + `run.tier` + `eval.every_steps = 1000`, and nothing
+    else: the resolved diff against A0 is exactly those keys."""
+    from scmd.train.curriculum import WATCH_UNION, Trigger
+    a0, a8 = _spec("pilot40m-v6-none", seed=1), _spec("pilot40m-v6-curriculum", seed=1)
+    x, y = _flat(a0.resolved), _flat(a8.resolved)
+    diff = sorted(k for k in set(x) | set(y) if x.get(k) != y.get(k))
+    assert diff == ["curriculum.advance", "curriculum.delta", "curriculum.enabled", "curriculum.family_rule",
+                    "curriculum.metric", "curriculum.min_delta", "curriculum.patience", "curriculum.phases",
+                    "curriculum.total_steps", "curriculum.watch", "eval.every_steps", "run.tier"]
+    assert y["run.tier"] == "pilot40m-v6-curriculum" and (x["eval.every_steps"], y["eval.every_steps"]) == (5000, 1000)
+    assert set(R.matched_pair_diff(a0, a8)) == {"curriculum_spec"}
+    cs = a8.curriculum_spec
+    assert cs.enabled and cs.advance == "heldout" and cs.watch == WATCH_UNION and cs.delta == "relative"
+    assert (cs.min_delta, cs.patience, cs.total_steps) == (0.0075, 3, TRUNK_STEPS)
+    assert [cs.metric_key(p) for p in range(3)] == ["heldout_content_loss"] * 3, "the union, no slice"
+    assert [sorted(cs.families_of(p)) for p in range(3)] == [
+        ["init", "std"], ["init", "mathlib", "std"], ["flt", "init", "mathlib", "ns_euler", "std"]]
+    assert cs.floor_steps() == (0, 5_046, 50_460) and cs.cap_steps() == (0, 25_230, 126_150)
+    assert cs.cap_steps()[-1] == ONE_X // 2, "the full mixture holds >= 50% of the 1x budget"
+    assert cs.family_of_module("Definitions.Def_Foo") == "flt", "ruling R3: Definitions is in, with flt"
+    assert (a8.total_steps, a8.schedule_steps) == (TRUNK_STEPS, TRUNK_STEPS)
+    assert a8.eval_spec == R.RunSpec.load(CONFIGS / "pilot40m-v6.toml", ["seed=1", "eval.every_steps=1000"]).eval_spec
+    # the phase-1 window holds 20 reads at 1,000 (4 at A0's 5,000): the earliest trigger is step 9,000
+    t = Trigger(cs)
+    fired = [t.observe(s, {"heldout_content_loss": 2.0}) for s in range(1000, 26000, 1000)]
+    assert [a.boundary for a in fired if a is not None] == [9000]
+    # relative, not absolute: 0.6% below the best is a stall, 0.8% an improvement, at any loss level
+    for level in (2.5, 1.2):
+        t = Trigger(cs)
+        reads = [level, level * 0.994, level * 0.994 * 0.992, level * 0.994 * 0.992 * 0.995,
+                 level * 0.994 * 0.992 * 0.990]
+        out = [t.observe(6000 + 1000 * i, {"heldout_content_loss": v}) for i, v in enumerate(reads)]
+        assert out == [None] * 5 and (t.stall, t.best) == (0, reads[-1]), level
+
+
+def test_a8s_1x_branch_anneals_before_the_trunk_but_never_before_its_last_boundary():
+    """The arm's own config with `optim.schedule_total_steps = 252,300` resolves (the curriculum's
+    last cap, 126,150, lies inside the branch's schedule) and is branchable (the [curriculum] table is
+    the trunk's, total_steps included); a schedule ending before the last cap is refused."""
+    _spec("pilot40m-v6-curriculum", seed=1, **BRANCH_SET)
+    with pytest.raises(R.RunError, match="last boundary, step 126150"):
+        _spec("pilot40m-v6-curriculum", seed=1, **{"optim.schedule_total_steps": 126_149})
+    with pytest.raises(R.RunError, match="disagree"):
+        _spec("pilot40m-v6-curriculum", seed=1, **{"optim.schedule_total_steps": TRUNK_STEPS + 1})
 
 
 def test_the_separate_a1_view_spec_is_kept_and_marked_superseded():

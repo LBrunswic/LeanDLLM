@@ -326,3 +326,51 @@ def test_the_trigger_round_trips_and_refuses_a_boundary_the_config_has_no_phase_
                                              {"phase": 2, "boundary": 55}]})
     with pytest.raises(CurriculumError, match="heldout mode"):
         Trigger(CurriculumSpec.from_mapping(_table()))
+
+
+# ── ruling R2 (2026-10-20): the union key and a relative min_delta ──────────────────────────────────
+def test_watch_union_reads_the_bare_union_row_for_every_advance():
+    from scmd.train.curriculum import WATCH_UNION
+    spec = CurriculumSpec.from_mapping(_heldout(watch="union"))
+    assert spec.watch == WATCH_UNION
+    assert [spec.metric_key(p) for p in range(3)] == ["heldout_content_loss"] * 3
+    t = Trigger(spec)
+    # a slice row is not the union: it is MISSING for this rule, never read in its place
+    assert t.observe(20, {"heldout_content_loss/std": 1.0}) is None and t.n_missing == 1
+    series = [1.0, 0.995, 0.994]                 # patience 2, min_delta 0.01 absolute
+    out = [t.observe(21 + i, {"heldout_content_loss": v}) for i, v in enumerate(series)]
+    assert [a.boundary for a in out if a] == [23] and out[-1].metric == "heldout_content_loss"
+    # resolved() carries the key only when set, so a pre-R2 table resolves exactly as before
+    assert spec.resolved()["watch"] == "union"
+    assert "watch" not in CurriculumSpec.from_mapping(_heldout()).resolved()
+    assert "delta" not in CurriculumSpec.from_mapping(_heldout()).resolved()
+
+
+@pytest.mark.parametrize("over, msg", [
+    ({"watch": "mathlib"}, "watch"),
+    ({"delta": "percent"}, "delta"),
+    ({"delta": "relative", "min_delta": 1.0}, "must be < 1"),
+    ({"watch": "union", "phases": [{"name": "a", "add": ["init"]},
+                                   {"name": "b", "add": ["std"], "floor_frac": 0.2, "cap_frac": 0.5,
+                                    "watch": "init"}]}, "one rule decides every advance"),
+])
+def test_a_malformed_union_or_delta_key_is_refused(over, msg):
+    with pytest.raises(CurriculumError, match=msg):
+        CurriculumSpec.from_mapping(_heldout(**over))
+
+
+def test_watch_and_delta_are_heldout_keys():
+    for k, v in (("watch", "union"), ("delta", "relative")):
+        with pytest.raises(CurriculumError, match="never reads"):
+            CurriculumSpec.from_mapping(_table(**{k: v}))
+
+
+def test_a_relative_min_delta_is_a_fraction_of_the_best_read():
+    """`delta = "relative"`: a read improves when `value < best x (1 - min_delta)`; the same 0.01
+    absolute would be 1% at loss 1.0 and 0.4% at 2.5. Default `absolute` is the original rule."""
+    rel = CurriculumSpec.from_mapping(_heldout(delta="relative", min_delta=0.01))
+    ab = CurriculumSpec.from_mapping(_heldout(min_delta=0.01))
+    assert rel.improves(2.47, 2.5) and not rel.improves(2.48, 2.5)        # 1.2% / 0.8%
+    assert ab.improves(2.48, 2.5) and not ab.improves(2.491, 2.5)         # 0.02 / 0.009 absolute
+    assert rel.improves(5.0, None) and ab.improves(5.0, None)
+    assert rel.resolved()["delta"] == "relative"

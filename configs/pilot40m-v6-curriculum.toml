@@ -1,0 +1,77 @@
+# pilot-40M on corpus v6a, arm A8 (`doc/v6beta-arms-2026-10-19.md` r4; X-084): a cumulative,
+# dependency-ordered curriculum over A0's view at A0's compute — Init + Std, then + Mathlib, then
+# + FLT (P2M, Definitions, Theorems) + NS/Euler. `pilot40m-v6.toml` (A0's base) with the
+# `[curriculum]` table, its run tier and the in-loop eval cadence the trigger needs; nothing else.
+#
+# THE ADVANCE RULE (maintainer ruling R2, 2026-10-20; `doc/v6-gen1-implementation-2026-10-19.md`
+# §RULINGS): advance when THREE consecutive held-out reads each fail to improve the best read of the
+# phase by 0.75% of it, on the UNION `heldout_content_loss` (all five held-out slices together) —
+# `watch = "union"`, so the per-slice trigger is not used. 0.75% is 7.3 sd of the measured per-read
+# noise of that key (sd 0.103%, `doc/v6-loss-thresholds-2026-10-19.md`); on a single ~80-row slice the
+# noise is 1.8-3.2x larger, which is why the ruling moved the rule onto the union.
+# `min_delta = 0.0075` with `delta = "relative"`: the ruling's 0.75% is a RELATIVE change (the
+# statistic the noise was measured in, `100 x (v_i - v_{i-1}) / v_{i-1}`); read as an ABSOLUTE loss
+# delta (the table's original default) 0.0075 would mean 0.61% at the v5e endpoint's 1.23 and ~0.3%
+# early in training at ~2.5, i.e. a different rule at every loss level.
+#
+# BOUNDARIES IN ABSOLUTE STEPS (r4 change #15). The trunk is A0's 3 x 252,300 = 756,900 steps and the
+# arm is READ at the 1x cooldown endpoint (step 252,300, the arm's own config with
+# `--set optim.schedule_total_steps=252300`, branched at step 235,480), so the floors/caps are steps of
+# the 1x budget: phase 1 (-> + Mathlib) floor 5,046 / cap 25,230 (2% / 10% of 1x), phase 2 (-> + FLT +
+# NS/Euler) floor 50,460 / cap 126,150 (20% / 50%). The last cap is half the 1x budget, so the 1x read
+# is of a model that spent >= 50% of its budget on the full mixture every other arm saw from step 1.
+# `[curriculum].total_steps` = `optim.schedule_total_steps` = 756,900 (`check_curriculum` refuses a
+# disagreement); under a curriculum `run.epochs` no longer sets the run's length.
+# DEFINITIONS (18,241 usable rows) is IN, train-only (ruling R3): its module root maps to `flt` under
+# `module_root_v1`, so it enters with the third phase.
+#
+# THE EVAL CADENCE — one value for the run, and the choice is 1,000 steps (A0 reads every 5,000).
+# The trigger needs reads INSIDE the phase-1 window (floor 5,046 -> cap 25,230, 20,184 steps): at 5,000
+# that window holds 4 reads (10k, 15k, 20k, 25k), so "best + 3 stalls" could first fire at 25,000 —
+# the cap — and the rule would be the schedule wearing the trigger's name; at 1,000 it holds 20 reads
+# and the earliest firing is ~9,000. It also fixes what "three consecutive reads" MEANS: three reads
+# 1,000 steps apart is the window the deck's rule was written for. COST: a read (1,000 rows per slice,
+# stratified, 4 t-draws) is ~2 min, so 1,000-step reads add ~13-18% to the wall-clock (the r4 review's
+# pricing for P1), and [eval].every_steps is one value for the whole run: ~757 reads ~ 25 h over the
+# 756,900-step trunk against ~5 h at A0's 5,000. Accepted here because (a) the in-loop eval never
+# touches the training RNG or the optimizer (A8 trains the same steps as A0), and (b) the alternative —
+# a phase-keyed cadence that drops to 5,000 once the last boundary is decided — does not exist in the
+# loop and is a code change, not a config choice. The orchestrator may override the cadence with
+# `--set eval.every_steps=…` at launch; the 1x read and the 3x read are unaffected either way.
+#
+# PLACEHOLDERS that refuse until the encode view exists are A0's (`data.view_id`, `data.n_examples`).
+
+include = "pilot40m-v6.toml"
+
+[run]
+tier = "pilot40m-v6-curriculum"
+
+[eval]
+every_steps = 1000
+
+[curriculum]
+enabled = true
+family_rule = "module_root_v1"
+total_steps = 756900
+advance = "heldout"
+metric = "heldout_content_loss"
+watch = "union"
+delta = "relative"
+min_delta = 0.0075
+patience = 3
+
+[[curriculum.phases]]
+name = "init_std"
+add = ["init", "std"]
+
+[[curriculum.phases]]
+name = "mathlib"
+add = ["mathlib"]
+floor_step = 5046
+cap_step = 25230
+
+[[curriculum.phases]]
+name = "flt_ns"
+add = ["flt", "ns_euler"]
+floor_step = 50460
+cap_step = 126150

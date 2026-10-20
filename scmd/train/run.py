@@ -831,10 +831,21 @@ class RunSpec:
                 "`keep_epochs` names 'epoch e' as step e × steps_per_epoch over a FIXED population, "
                 "which no step of a phased run is. Pin by step (ckpt.retain / pin_first) instead.")
         if self.schedule_total_steps and self.schedule_total_steps != cs.total_steps:
-            raise RunError(
-                f"optim.schedule_total_steps = {self.schedule_total_steps} and "
-                f"[curriculum].total_steps = {cs.total_steps} disagree; the LR anneals over the "
-                "run, and the run's length is the curriculum's")
+            # The ONE shorter schedule admitted is a cooldown branch's (A8's 1x read: the arm's own
+            # config with `--set optim.schedule_total_steps=252300`, branched off the 756,900-step
+            # trunk): it anneals before the trunk's end but after the curriculum's LAST boundary can
+            # fall (the last cap in heldout mode, the last start in schedule mode), so every phase the
+            # branch can reach is the trunk's, and `[curriculum]` itself — total_steps included — is
+            # unchanged, which is what lets `require_branchable` admit the branch. Longer, or shorter
+            # than a boundary, is refused as before.
+            bounds = cs.cap_steps()[1:] if cs.advance == "heldout" else cs.schedule_boundaries()
+            last = max(bounds) if bounds else 0
+            if not last <= self.schedule_total_steps < cs.total_steps:
+                raise RunError(
+                    f"optim.schedule_total_steps = {self.schedule_total_steps} and "
+                    f"[curriculum].total_steps = {cs.total_steps} disagree; the LR anneals over the "
+                    "run, and the run's length is the curriculum's (a cooldown branch may anneal "
+                    f"EARLIER, but not before the curriculum's last boundary, step {last})")
         if cs.advance == "heldout" and not self.eval_spec.enabled:
             raise RunError(
                 "[curriculum].advance = 'heldout' reads the in-loop held-out eval and [eval] is "

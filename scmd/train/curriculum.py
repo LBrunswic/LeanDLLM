@@ -61,7 +61,7 @@ class CurriculumError(RuntimeError):
 #: `[curriculum]` keys, so `RunSpec`'s exact-schema check and this module cannot drift apart.
 CURRICULUM_KEYS: Final[tuple[str, ...]] = (
     "enabled", "family_rule", "families", "total_steps", "phases", "advance", "metric",
-    "min_delta", "patience",
+    "min_delta", "patience", "watch", "delta",
 )
 #: Keys of one `[[curriculum.phases]]` entry. `start_frac` is schedule mode's; `floor_frac`,
 #: `cap_frac` and `watch` are heldout mode's; a key for the other mode is refused as a knob nothing
@@ -80,6 +80,16 @@ SLICE_OF_FAMILY: Final[dict[str, str]] = {
 }
 
 DEFAULT_METRIC: Final[str] = "heldout_content_loss"
+#: `[curriculum].watch = "union"` (maintainer ruling R2, 2026-10-20): EVERY advance reads the bare
+#: union row (`heldout_content_loss`, all held-out slices together) instead of a phase's slice. The
+#: measured per-read noise of the union content key is sd 0.103%, of a ~80-row slice 0.19-0.33%
+#: (`doc/v6-loss-thresholds-2026-10-19.md`), which is why A8 is ruled onto the union.
+WATCH_UNION: Final[str] = "union"
+#: `[curriculum].delta`: how `min_delta` is read. `absolute` (the default, the original rule):
+#: a read improves when `value < best - min_delta`. `relative` (R2's "0.75% improvement"): when
+#: `value < best x (1 - min_delta)`, i.e. `min_delta` is a FRACTION of the best read so far — the
+#: statistic the threshold was measured in (consecutive-read relative change).
+DELTAS: Final[tuple[str, ...]] = ("absolute", "relative")
 
 
 # ══ the family rule ══════════════════════════════════════════════════════════════════════════════
@@ -146,6 +156,9 @@ class CurriculumSpec:
     metric: str = DEFAULT_METRIC
     min_delta: float = 0.0
     patience: int = 0
+    #: "" (each phase's slice, `PhaseSpec.watch` or its newest family's) or `WATCH_UNION`.
+    watch: str = ""
+    delta: str = "absolute"
 
     # ── parsing ──────────────────────────────────────────────────────────────────────────────────
     @classmethod
@@ -178,10 +191,27 @@ class CurriculumSpec:
                     f"that root under {known!r}")
             families[root] = fam
         phases = tuple(_phase(i, p, advance) for i, p in enumerate(d.get("phases", ()) or ()))
+        watch = str(d.get("watch", ""))
+        if watch not in ("", WATCH_UNION):
+            raise CurriculumError(f"[curriculum].watch {watch!r}: '' (each phase's slice) or "
+                                  f"{WATCH_UNION!r} (the bare union row for every advance)")
+        delta = str(d.get("delta", "absolute"))
+        if delta not in DELTAS:
+            raise CurriculumError(f"[curriculum].delta {delta!r} must be one of {DELTAS}")
+        if advance != "heldout":
+            stray = [k for k in ("watch", "delta") if k in d]
+            if stray:
+                raise CurriculumError(f"[curriculum] sets {stray}, which advance = {advance!r} never reads")
+        if watch == WATCH_UNION:
+            per = [p.name for p in phases if p.watch]
+            if per:
+                raise CurriculumError(f"[curriculum].watch = {WATCH_UNION!r} and phases {per} name their own "
+                                      "slice: one rule decides every advance, not two")
         spec = cls(enabled=enabled, family_rule=rule, families=families,
                    total_steps=int(d.get("total_steps", 0)), phases=phases, advance=advance,
                    metric=str(d.get("metric", DEFAULT_METRIC)),
-                   min_delta=float(d.get("min_delta", 0.0)), patience=int(d.get("patience", 0)))
+                   min_delta=float(d.get("min_delta", 0.0)), patience=int(d.get("patience", 0)),
+                   watch=watch, delta=delta)
         if enabled:
             spec._check()
         return spec
@@ -215,6 +245,9 @@ class CurriculumSpec:
                 raise CurriculumError("[curriculum].patience must be >= 1 in heldout mode")
             if self.min_delta < 0.0:
                 raise CurriculumError("[curriculum].min_delta must be >= 0")
+            if self.delta == "relative" and not self.min_delta < 1.0:
+                raise CurriculumError("[curriculum].min_delta is a fraction under delta = 'relative' "
+                                      f"and must be < 1, got {self.min_delta}")
             if not self.metric:
                 raise CurriculumError("[curriculum].metric must name the in-loop eval row family")
             floors, caps = self.floor_steps(), self.cap_steps()
@@ -254,7 +287,10 @@ class CurriculumSpec:
         return frozenset(out)
 
     def metric_key(self, phase: int) -> str:
-        """The in-loop eval row that decides the advance OUT of `phase`."""
+        """The in-loop eval row that decides the advance OUT of `phase`: the bare union row under
+        `watch = "union"`, else `<metric>/<slice>`."""
+        if self.watch == WATCH_UNION:
+            return self.metric
         p = self.phases[phase]
         slice_ = p.watch or SLICE_OF_FAMILY[p.newest]
         return f"{self.metric}/{slice_}"
@@ -272,9 +308,20 @@ class CurriculumSpec:
                 "name the root in [curriculum].families or filter it out of the view.")
         return fam
 
+    def improves(self, value: float, best: float | None) -> bool:
+        """Does `value` improve on `best` by `min_delta` (absolute, or a fraction of `best`)?"""
+        if best is None:
+            return True
+        if self.delta == "relative":
+            return value < best * (1.0 - self.min_delta)
+        return value < best - self.min_delta
+
     def resolved(self) -> dict[str, Any]:
-        """JSON-able, for `TrainConfig.resolved()` and the `start` event."""
-        return {
+        """JSON-able, for `TrainConfig.resolved()` and the `start` event. `watch` and `delta` appear
+        only when set off their defaults, so a curriculum written before them resolves unchanged."""
+        extra = ({"watch": self.watch} if self.watch else {}) | (
+            {"delta": self.delta} if self.delta != "absolute" else {})
+        return extra | {
             "advance": self.advance, "family_rule": self.family_rule,
             "families": dict(sorted(self.families.items())), "total_steps": self.total_steps,
             "metric": self.metric, "min_delta": self.min_delta, "patience": self.patience,
@@ -530,7 +577,7 @@ class Trigger:
             return None
         self.last_missing = None
         value = float(value)
-        if self.best is None or value < self.best - self.spec.min_delta:
+        if self.spec.improves(value, self.best):
             self.best, self.stall = value, 0
             return None
         self.stall += 1
