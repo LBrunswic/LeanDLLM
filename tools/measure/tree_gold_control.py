@@ -30,16 +30,21 @@ SOURCES.
   `bare_resolver`), rendered by `render.to_plain` and encoded by `render.to_lean_json` (=
   `tree_print.oracle_json`, the one JSON path). Escapes (2% of rows, 33 of test1000) are parsed by the
   oracle in scope (`ScmdOracle/TreeEscape.lean`).
-- `raw`: X-064's full-corpus syntax-mode rows, the trees as parsed (parens and wrappers kept, names as
-  written). It tests tree_print + verify ALONE; a target with no stored row is `no_gold_tree`.
+- `raw`: syntax-mode rows (X-064's full-corpus output, or `syntax_shard run`'s per-module output on
+  corpus v6a), the trees as parsed (parens and wrappers kept, names as written). It tests tree_print +
+  verify ALONE; a target with no stored row is `no_gold_tree`. `--population all` takes EVERY row of
+  `--raw` that has a tree (its `id` as the target name) instead of a committed population.
 
-TWO CHECKOUTS, NAMED IN THE OUTPUT (`binaries`). The print and the D24 re-parse run the tree-print
-checkout (`--scmd-bench`, scmd-bench branch `exp/tree-print`); the KERNEL verdicts run the [S43f]
-verifier's own checkout (`--verify-scmd-bench`, `~/scmd-bench-probe` at 9491050, the pin every [S43f]
-verdict file records: `/data/scmd/data/s43f_v1/verdicts/*/*.jsonl.meta.json`), bound by
-`v5e_verify.check_pins` to the same release and refused at any other commit unless
-`--expect-verify-commit ''` says otherwise. Every Lean worker joins `--slice` (default `treetrain.slice`,
-the stage-2 grant's 24 GB) under `--cap-gb` each, with at most `--jobs` (≤ 4) at once.
+THE CHECKOUT, NAMED IN THE OUTPUT (`binaries`). `--scmd-bench` and `--spec` (both REQUIRED) run the
+print, the D24 re-parse AND the kernel verdicts: at Lean v4.34.0 (corpus v6a) one checkout has both
+`"mode": "tree_print"` and the verifier's oracle (scmd-bench `v6/wp-d`, WP-I). `--verify-scmd-bench` /
+`--verify-spec` name ANOTHER checkout for the verdicts only (the v4.33.1 split: tree_print on
+`exp/tree-print`, verdicts on `~/scmd-bench-probe` at 9491050, the [S43f] verifier's pin — pass
+`--expect-verify-commit 9491050a752c471f15a439d74b928492c5501a27` to keep refusing any other commit);
+both are bound by `v5e_verify.check_pins` to the same release, and the commit each ran is recorded.
+`--audit-mode` is the verifier's (`auto`: the oracle's axiom audit on Init/Std, the command audit
+elsewhere). Every Lean worker joins `--slice` (default `treetrain.slice`, the stage-2 grant's 24 GB)
+under `--cap-gb` each, with at most `--jobs` (≤ 4) at once.
 
 NOT A GATED MEASUREMENT. Nothing here moves a `config/gates.toml` threshold or edits an `[m]` figure.
 """
@@ -68,12 +73,11 @@ MAX_JOBS = 4
 LEAN_OUT = Path("/data/scmd/scratch/tree-train/lean")
 SIDECAR = Path("/data/scmd/scratch/tree-train/sidecar")
 RELEASE = Path("/data/scmd/scratch/v5e/ml/release-b5")
-TREE_PRINT_BENCH = Path.home() / "scmd-bench-tree-print"
-#: [S43f]'s verifier: every verdict file of the campaign records this checkout and commit
-#: (/data/scmd/data/s43f_v1/verdicts/none/seed2/epoch100.jsonl.meta.json `pins`)
-VERIFY_BENCH = Path.home() / "scmd-bench-probe"
-VERIFY_COMMIT = "9491050a752c471f15a439d74b928492c5501a27"
-SPEC_REL = "corpora/v5e-mathlibonly.toml"
+#: [S43f]'s verifier (v4.33.1): every verdict file of that campaign records this checkout and commit
+#: (/data/scmd/data/s43f_v1/verdicts/none/seed2/epoch100.jsonl.meta.json `pins`). No longer a default:
+#: a v5e re-run passes it as `--verify-scmd-bench` / `--expect-verify-commit` (WP-I).
+VERIFY_BENCH_S43F = Path.home() / "scmd-bench-probe"
+VERIFY_COMMIT_S43F = "9491050a752c471f15a439d74b928492c5501a27"
 CONFIG = REPO / "configs" / "pilot40m-v5e-none.toml"
 
 
@@ -134,8 +138,75 @@ def raw_index(raw: Path, want: set[int]) -> dict[int, tuple[str, dict]]:
     return out
 
 
+def raw_all(raw: Path) -> tuple[list[tuple[str, int]], dict[int, tuple[str, dict]]]:
+    """`--population all`: every row of `raw` that has a tree, as `(row id, const id)` in file then row
+    order, and the index `raw_items` reads."""
+    pop: list[tuple[str, int]] = []
+    idx: dict[int, tuple[str, dict]] = {}
+    for f in sorted(raw.glob("*.jsonl")):
+        for line in f.read_text(encoding="utf-8").splitlines()[1:]:
+            if not line.strip():
+                continue
+            r = json.loads(line)
+            c = r.get("c")
+            if c is None or not r.get("syntax") or int(c) in idx:
+                continue
+            idx[int(c)] = (f.stem, r)
+            pop.append((str(r.get("id", c)), int(c)))
+    return pop, idx
+
+
+def by_family(rows: Sequence[Mapping[str, Any]]) -> dict[str, dict[str, int]]:
+    """The control's counts per corpus family (`v5e_verify.family_of_module`): targets, printed,
+    `eq_p`, printed text identical to the stored print, kernel-accepted, print failures."""
+    from scmd.lean.v5e_verify import V_ACCEPTED, family_of_module
+
+    out: dict[str, dict[str, int]] = {}
+    for r in rows:
+        f = out.setdefault(family_of_module(str(r.get("module") or "")),
+                           {"n": 0, "printed": 0, "eq_p": 0, "printed_identical": 0, "accepted": 0,
+                            "tree_print_failed": 0, "escapes": 0})
+        f["n"] += 1
+        f["printed"] += r.get("tree_print") == "printed"
+        f["eq_p"] += r.get("eq_p") is True
+        f["printed_identical"] += bool(r.get("printed_identical"))
+        f["accepted"] += r.get("class") == V_ACCEPTED
+        f["tree_print_failed"] += str(r.get("class", "")).startswith("tree_print_failed")
+        f["escapes"] += int(r.get("escapes") or 0)
+    return dict(sorted(out.items()))
+
+
+CDOT = [["s", "Lean"], ["s", "Parser"], ["s", "Term"], ["s", "cdot"]]
+
+
+def strip_paren_model(t: Sequence) -> list:
+    """The positionless tree with every `Term.paren` replaced by its term EXCEPT one that scopes a `·`
+    (a `Term.cdot` under it before any nested paren): the data builder's rule (`scmd.data.tree.canon`
+    `rewrite`, view §1.2 — that paren stays as `⟨cdot-paren⟩` and is written back as the paren), so the
+    tree has the shape a MODEL's tree has. Dropping a cdot-scoping paren changes the term (`(· ▸ rfl)` vs
+    `· ▸ rfl`), which no printer can recover."""
+    from scmd.lean.tree_print import PAREN
+
+    def free_cdot(n: Sequence) -> bool:
+        if n[0] != "node":
+            return False
+        if n[1] == CDOT:
+            return True
+        if n[1] == PAREN:
+            return False
+        return any(free_cdot(c) for c in n[2])
+
+    if t[0] != "node":
+        return list(t)
+    if t[1] == PAREN and len(t[2]) == 3 and not free_cdot(t[2][1]):
+        return strip_paren_model(t[2][1])
+    return ["node", t[1], [strip_paren_model(c) for c in t[2]]]
+
+
 def raw_items(pop: Sequence[tuple[str, int]], idx: Mapping[int, tuple[str, dict]],
-              target_of: Callable[[str, int, str, Sequence], Any]) -> list[GoldItem]:
+              target_of: Callable[[str, int, str, Sequence], Any], *, strip: bool = False) -> list[GoldItem]:
+    """`strip`: the tree's `Term.paren`s removed first, except a `·`-scoping one (`strip_paren_model`),
+    the shape a model's tree has — Lean's parenthesizer has to restore them."""
     out = []
     for name, c in pop:
         hit = idx.get(c)
@@ -144,7 +215,8 @@ def raw_items(pop: Sequence[tuple[str, int]], idx: Mapping[int, tuple[str, dict]
                                 None, None, "no_gold_tree"))
             continue
         module, r = hit
-        out.append(GoldItem(target_of(name, c, module, r["const"]), positionless(r["syntax"]),
+        tree = positionless(r["syntax"])
+        out.append(GoldItem(target_of(name, c, module, r["const"]), strip_paren_model(tree) if strip else tree,
                             r.get("printed")))
     return out
 
@@ -218,7 +290,8 @@ def control(items: Sequence[GoldItem], *, print_check: Callable, verify_fn: Call
             row["class"] = it.why or "no_gold_tree"
         else:
             p = pr_of[k]
-            row.update({"tree_print": p.status, "eq_p": p.eq_p, "tree_sha": p.tree_sha})
+            row.update({"tree_print": p.status, "eq_p": p.eq_p, "tree_sha": p.tree_sha,
+                        "escapes": p.extra.get("escapes"), "guards": p.guards})
             if p.failure:
                 c["tree_print_failed"] += 1
                 row["class"] = p.failure
@@ -241,6 +314,7 @@ def control(items: Sequence[GoldItem], *, print_check: Callable, verify_fn: Call
                 c["eq_p_mod_choice_true"] += eq_mc is True
                 c["eq_p_mod_choice_unknown"] += eq_mc is None
                 c["printed_identical"] += it.gold_printed is not None and p.printed == it.gold_printed
+                row["printed_identical"] = None if it.gold_printed is None else p.printed == it.gold_printed
                 c["flat_identical"] += it.flat_text is not None and p.printed == it.flat_text
                 c["verdict:" + v.verdict] += 1
                 c["accepted"] += v.verdict == V_ACCEPTED
@@ -266,6 +340,7 @@ def control(items: Sequence[GoldItem], *, print_check: Callable, verify_fn: Call
             "classes": dict(sorted(collections.Counter(r["class"] for r in rows).items())),
             "print_failure_classes": dict(sorted(collections.Counter(
                 r["class"] for r in rows if str(r["class"]).startswith("tree_print_failed")).items())),
+            "by_family": by_family(rows),
             "print_pass": summarize(pres), "verify_counts": vres.counts(), "rows": rows,
             "_prints": pres, "_verify": vres}
 
@@ -275,21 +350,26 @@ def add_oracle_args(ap: argparse.ArgumentParser) -> None:
     """The two checkouts, the release and the resource grant."""
     ap.add_argument("--release", default=str(RELEASE))
     ap.add_argument("--database-id", default="")
-    ap.add_argument("--scmd-bench", default=str(TREE_PRINT_BENCH),
-                    help="the tree-print checkout (scmd-bench exp/tree-print): tree_print and the D24 re-parse")
-    ap.add_argument("--spec", default="", help=f"default: <--scmd-bench>/{SPEC_REL}")
-    ap.add_argument("--verify-scmd-bench", default=str(VERIFY_BENCH),
-                    help="the [S43f] verifier's checkout: kernel-mode verdicts")
-    ap.add_argument("--verify-spec", default="", help=f"default: <--verify-scmd-bench>/{SPEC_REL}")
-    ap.add_argument("--expect-verify-commit", default=VERIFY_COMMIT,
-                    help="refuse a verifier checkout at another commit ('' accepts any, and the commit is recorded)")
+    ap.add_argument("--scmd-bench", required=True,
+                    help="the scmd-bench checkout with \"mode\": \"tree_print\" (v4.34.0: v6/wp-d): tree_print, "
+                         "the D24 re-parse, and the kernel verdicts unless --verify-scmd-bench names another")
+    ap.add_argument("--spec", required=True, help="its spec for the release's database (node1 paths)")
+    ap.add_argument("--verify-scmd-bench", default="",
+                    help="ANOTHER checkout for the kernel verdicts only (default: --scmd-bench; the v4.33.1 "
+                         f"[S43f] verifier was {VERIFY_BENCH_S43F} at {VERIFY_COMMIT_S43F[:7]})")
+    ap.add_argument("--verify-spec", default="", help="its spec (default: --spec)")
+    ap.add_argument("--expect-verify-commit", default="",
+                    help="refuse a verifier checkout at another commit ('' accepts any; the commit is recorded)")
+    ap.add_argument("--audit-mode", choices=("auto", "command", "oracle"), default="auto",
+                    help="the verifier's axiom audit (v5e_verify.audit_mode_for; auto: oracle on Init/Std)")
     ap.add_argument("--jobs", type=int, default=2, help=f"Lean workers at once (1 to {MAX_JOBS})")
     ap.add_argument("--cap-gb", type=int, default=6, help="one Lean worker's memory cap")
     ap.add_argument("--heavy-cap-gb", type=int, default=6, help="a heavy module's worker cap")
     ap.add_argument("--slice", default="treetrain.slice", help="the user slice every Lean worker joins")
     ap.add_argument("--slice-cap-gb", type=int, default=24, help="that slice's total (the grant's)")
     ap.add_argument("--reserve-gb", type=int, default=12)
-    ap.add_argument("--request-timeout-s", type=float, default=300.0)
+    ap.add_argument("--request-timeout-s", type=float, default=None,
+                    help="scmd-bench's per-request limit (K10, exp/tree-print only); off by default")
     ap.add_argument("--no-reparse", action="store_true", help="skip D24's re-parse of eq_p-false prints")
     ap.add_argument("--python", default="")
 
@@ -302,13 +382,13 @@ def bind_oracles(a: argparse.Namespace) -> dict[str, Any]:
 
     if not 1 <= int(a.jobs) <= MAX_JOBS:
         raise SystemExit(f"--jobs {a.jobs}: 1 to {MAX_JOBS} (the stage-2 grant)")
-    tp_pins = VV.check_pins(a.scmd_bench, a.spec or str(Path(a.scmd_bench) / SPEC_REL), a.release,
-                            expect_database_id=a.database_id or None)
-    v_pins = VV.check_pins(a.verify_scmd_bench, a.verify_spec or str(Path(a.verify_scmd_bench) / SPEC_REL),
-                           a.release, expect_database_id=tp_pins.database_id)
+    tp_pins = VV.check_pins(a.scmd_bench, a.spec, a.release, expect_database_id=a.database_id or None)
+    v_pins = (tp_pins if not a.verify_scmd_bench else
+              VV.check_pins(a.verify_scmd_bench, a.verify_spec or a.spec, a.release,
+                            expect_database_id=tp_pins.database_id))
     if a.expect_verify_commit and v_pins.scmd_bench_commit != a.expect_verify_commit:
         raise SystemExit(f"--verify-scmd-bench {a.verify_scmd_bench} is at {v_pins.scmd_bench_commit[:12]}, "
-                         f"not the [S43f] verifier's {a.expect_verify_commit[:12]}")
+                         f"not the expected {a.expect_verify_commit[:12]}")
     caps = {"jobs": int(a.jobs), "cap_gb": a.cap_gb, "heavy_cap_gb": a.heavy_cap_gb,
             "slice_cap_gb": a.slice_cap_gb, "reserve_gb": a.reserve_gb, "slice_name": a.slice,
             "python": a.python or sys.executable}
@@ -316,7 +396,8 @@ def bind_oracles(a: argparse.Namespace) -> dict[str, Any]:
     vcheck = VV.bound_rowcheck(v_pins, **caps)
     log = lambda m: print(m, file=sys.stderr, flush=True)  # noqa: E731
     return {"tp_pins": tp_pins, "v_pins": v_pins, "print_check": print_check,
-            "verify_fn": lambda cands: VV.verify(cands, check=vcheck, progress=log),
+            "verify_fn": lambda cands: VV.verify(cands, check=vcheck, progress=log,
+                                                 audit_mode=str(getattr(a, "audit_mode", "command"))),
             "reparse_fn": None if a.no_reparse else (lambda xs: TP.reparse_texts(xs, check=print_check,
                                                                                   progress=log)),
             "caps": {k: v for k, v in caps.items() if k != "python"}, "log": log}
@@ -357,6 +438,9 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="tree_gold_control")
     ap.add_argument("--source", choices=("raw", "sidecar"), default="sidecar")
     ap.add_argument("--raw", default="", help="--source raw: X-064 syntax-mode output dir")
+    ap.add_argument("--strip-paren", action="store_true",
+                    help="--source raw: hand over each tree with its `Term.paren`s removed, except a "
+                         "`·`-scoping one (the data builder's rule: a model's tree)")
     ap.add_argument("--sidecar", default=str(SIDECAR), help="--source sidecar: the scmd-tree/1 sidecar dir")
     ap.add_argument("--config", default=str(CONFIG), help="--source sidecar: the run config whose view "
                     "assembler loads the targets (the tree tiers' arm, `none`)")
@@ -364,7 +448,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--host", default="")
     ap.add_argument("--load-seed", type=int, default=20261004, help="scmd.eval.v5e_draw.LOAD_SEED")
     ap.add_argument("--load-epoch", type=int, default=0)
-    ap.add_argument("--population", default=str(REPO / "tests" / "fixtures" / "eval_populations_v5e.json"))
+    ap.add_argument("--population", default=str(REPO / "tests" / "fixtures" / "eval_populations_v5e.json"),
+                    help="a committed population fixture, or `all` (--source raw: every row of --raw)")
     ap.add_argument("--population-key", default="test1000")
     ap.add_argument("--limit", type=int, default=0, help="N targets spread over modules (a validation sample)")
     ap.add_argument("--seed", type=int, default=20261012, help="--limit's module order")
@@ -375,17 +460,22 @@ def main(argv: list[str] | None = None) -> int:
 
     t0 = time.time()
     b = bind_oracles(a)
-    pop = population(Path(a.population), a.population_key)
+    if a.population == "all" and a.source != "raw":
+        raise SystemExit("--population all is --source raw's (every row of --raw)")
+    pop = population(Path(a.population), a.population_key) if a.population != "all" else []
 
     def target_of(name: str, c: int, module: str, parts: Sequence) -> Any:
         return VV.Target(name, int(c), module, tuple((str(k), p) for k, p in parts))
 
     info: dict[str, Any] = {}
     if a.source == "raw":
-        idx = raw_index(Path(a.raw), {c for _, c in pop})
+        if a.population == "all":
+            pop, idx = raw_all(Path(a.raw))
+        else:
+            idx = raw_index(Path(a.raw), {c for _, c in pop})
         if a.limit:
             pop = spread(pop, a.limit, lambda c: idx[c][0] if c in idx else "", a.seed)
-        items = raw_items(pop, idx, target_of)
+        items = raw_items(pop, idx, target_of, strip=a.strip_paren)
     else:
         from scmd.common.paths import load_host_config
         from scmd.data.tree.assemble import TreeAssembler
@@ -419,14 +509,15 @@ def main(argv: list[str] | None = None) -> int:
            "not_gated": "Analysis only: nothing here moves a config/gates.toml threshold or edits an [m] figure.",
            "d24": "eq_p is reported uncollapsed (the oracle's) and modulo D12's choice collapse (Lean's re-parse "
                   "of each eq_p-false print, compared in Python); kernel acceptance stays the binding criterion",
-           "source": a.source, "raw": a.raw or None, "sidecar": a.sidecar if a.source == "sidecar" else None,
+           "source": a.source, "raw": a.raw or None, "strip_paren": bool(a.strip_paren), "sidecar": a.sidecar if a.source == "sidecar" else None,
            "population": a.population, "population_key": a.population_key, "limit": a.limit or None,
            "seed": a.seed if a.limit else None, **info}
     doc = write_outputs(out, res, b, doc)
     doc["wall_s"] = round(time.time() - t0, 1)
     (out / "control.json").write_text(json.dumps(doc, indent=1, sort_keys=True, default=str) + "\n", encoding="utf-8")
     print(json.dumps({k: doc[k] for k in ("n_targets", "accepted", "accepted_rate", "pass", "tree_print_failed_rate",
-                                          "refuse_tree_comparisons", "eq_p", "classes")}, indent=1, default=str))
+                                          "refuse_tree_comparisons", "eq_p", "classes", "by_family")},
+                     indent=1, default=str))
     print(f"-> {out}", file=sys.stderr)
     return 0
 

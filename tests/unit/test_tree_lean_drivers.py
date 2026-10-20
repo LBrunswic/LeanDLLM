@@ -296,6 +296,10 @@ def stubbed(monkeypatch):
     return gcm, stub, seen
 
 
+#: WP-I: one checkout and its spec are REQUIRED (no default pin to the v4.33.1 checkouts)
+ORC = ["--scmd-bench", "stub-bench", "--spec", "stub-spec.toml"]
+
+
 def test_gold_control_main_raw_dry_run(stubbed, tmp_path):
     gcm, stub, seen = stubbed
     pop = tmp_path / "pop.json"
@@ -303,7 +307,7 @@ def test_gold_control_main_raw_dry_run(stubbed, tmp_path):
         "names": ["a", "b", "c", "d"], "const_ids": [0, 1, 100, 999], "n": 4}}}))
     out = tmp_path / "gc"
     assert gcm.main(["--source", "raw", "--raw", str(_raw(tmp_path)), "--population", str(pop),
-                     "--limit", "3", "--out", str(out)]) == 0
+                     "--limit", "3", "--out", str(out), *ORC]) == 0
     doc = json.loads((out / "control.json").read_text())
     assert doc["n_targets"] == 3 and seen["jobs"] == 2 and doc["binaries"]["verify"]["binary"] == "stub"
     assert doc["accepted"] == 2 and doc["no_gold_tree"] == 1          # one per module: 0, 100 and the absent 999
@@ -313,14 +317,48 @@ def test_gold_control_main_raw_dry_run(stubbed, tmp_path):
     assert set(stub.modes) <= {"tree_print", "kernel", "syntax"}
     with pytest.raises(SystemExit):
         gcm.main(["--source", "raw", "--raw", str(tmp_path / "raw"), "--population", str(pop), "--jobs", "5",
-                  "--out", str(out)])
+                  "--out", str(out), *ORC])
+
+
+def test_gold_control_population_all_takes_every_raw_row_and_counts_by_family(stubbed, tmp_path):
+    """WP-I (corpus v6a): `--population all` is every row of `--raw` that has a tree, named by its id,
+    and `by_family` splits the control by corpus family (the module prefix)."""
+    gcm, stub, _ = stubbed
+    out = tmp_path / "gc-all"
+    assert gcm.main(["--source", "raw", "--raw", str(_raw(tmp_path)), "--population", "all", "--out", str(out),
+                     *ORC]) == 0
+    doc = json.loads((out / "control.json").read_text())
+    assert doc["n_targets"] == 9 and doc["no_gold_tree"] == 0 and doc["accepted"] == 9
+    assert doc["by_family"] == {"other": {"n": 9, "printed": 9, "eq_p": doc["eq_p"]["uncollapsed"]["true"],
+                                          "printed_identical": doc["printed_identical"], "accepted": 9,
+                                          "tree_print_failed": 0, "escapes": 0}}
+    rows = [json.loads(x) for x in (out / "rows.jsonl").read_text().splitlines()]
+    assert sorted(r["target"] for r in rows) == sorted(f"gold:{100 * m + j}" for m in range(3) for j in range(3))
+    with pytest.raises(SystemExit, match="raw"):
+        gcm.main(["--source", "sidecar", "--population", "all", "--out", str(out), *ORC])
+
+
+def test_gold_control_needs_a_checkout_and_verifies_on_it_unless_told_otherwise():
+    """WP-I: no default checkout (the v4.33.1 pins `~/scmd-bench-tree-print` / `~/scmd-bench-probe`
+    9491050 are gone as defaults), the verdicts run on `--scmd-bench` unless `--verify-scmd-bench` names
+    another, no commit is expected by default, K10 is off, and the audit is the verifier's `auto`."""
+    import argparse
+    gcm = importlib.import_module("tools.measure.tree_gold_control")
+    ap = argparse.ArgumentParser()
+    gcm.add_oracle_args(ap)
+    with pytest.raises(SystemExit):
+        ap.parse_args([])
+    a = ap.parse_args(ORC)
+    assert (a.verify_scmd_bench, a.verify_spec, a.expect_verify_commit) == ("", "", "")
+    assert a.request_timeout_s is None and a.audit_mode == "auto"
 
 
 def test_k6_main_dry_run_reports_r1_both_ways_and_kernel_acceptance(stubbed, tmp_path):
     gcm, stub, _ = stubbed
     k6 = _tool("tree_k6")
     out = tmp_path / "k6"
-    assert k6.main(["--raw", str(_raw(tmp_path)), "--arm", "strip_paren", "--limit", "9", "--out", str(out)]) == 0
+    assert k6.main(["--raw", str(_raw(tmp_path)), "--arm", "strip_paren", "--limit", "9", "--out", str(out),
+                    *ORC]) == 0
     doc = json.loads((out / "k6.json").read_text())
     assert doc["n"] == 9 and doc["R1"]["rate"] == 1.0 and doc["kill"] is False
     assert doc["kernel_accepted"] == {"k": 9, "n": 9, "rate": 1.0}
@@ -344,3 +382,21 @@ def test_k6_canon_arm_collapses_choice_and_d24_restores_r1(tmp_path):
     assert r["eq_p_false_mod_choice_equal"] == 1 and r["kernel_accepted"]["k"] == 1
     unknown = k6.reduce(items, [p], reparsed={})
     assert unknown["R1"]["k"] == 0 and unknown["failures"] == {"eq_p_false_reparse_unknown": 1}
+
+
+def test_strip_paren_model_keeps_only_a_cdot_scoping_paren():
+    """`--strip-paren` hands over the MODEL's shape: every `Term.paren` lifted except one whose term holds
+    a `·` before any nested paren (`scmd.data.tree.canon.rewrite`'s rule)."""
+    gcm = importlib.import_module("tools.measure.tree_gold_control")
+    P = TP.PAREN
+    cdot = ["node", gcm.CDOT, [["atom", "·"]]]
+
+    def paren(x):
+        return ["node", P, [["node", [["s", "Lean"], ["s", "Parser"], ["s", "Term"], ["s", "hygienicLParen"]], []], x,
+                            ["atom", ")"]]]
+    app = ["node", [["s", "app"]], [["ident", "f", [["s", "f"]], []], cdot]]
+    plain = ["node", [["s", "app"]], [["ident", "g", [["s", "g"]], []], ["atom", "1"]]]
+    assert gcm.strip_paren_model(paren(plain)) == plain
+    assert gcm.strip_paren_model(paren(app)) == paren(app)               # scopes the `·`: kept
+    inner = paren(paren(app))                                            # the inner paren scopes it
+    assert gcm.strip_paren_model(inner) == paren(app)

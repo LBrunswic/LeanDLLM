@@ -47,7 +47,8 @@ FAIL_PREFIX = "tree_print_failed:"
 #: the request members `tree_print` reads (`scmdb/rowcheck.py` `REQUEST_KEYS`)
 SEP = "\n"
 WIDTH = 100
-#: the file whose presence says a scmd-bench checkout has the mode (branch `exp/tree-print`)
+#: the file whose presence says a scmd-bench checkout has the mode (branch `exp/tree-print` at v4.33.1;
+#: `v6/wp-d` at v4.34.0, a re-implementation without `exp/proof-syntax-mut`, WP-I)
 MODE_SOURCE = Path("lean/scmd-oracle/ScmdOracle/TreePrint.lean")
 
 _NUM = re.compile(r"[0-9]+")
@@ -442,7 +443,7 @@ def require_mode(scmd_bench: str | Path) -> None:
     """Refuse a checkout whose oracle has no `tree_print` mode (scmd-bench `exp/tree-print`)."""
     if not (Path(scmd_bench) / MODE_SOURCE).is_file():
         raise TreePrintError(f"{scmd_bench}: no {MODE_SOURCE} — not a checkout with `\"mode\": \"tree_print\"` "
-                             "(scmd-bench branch exp/tree-print)")
+                             "(scmd-bench branch exp/tree-print at v4.33.1, v6/wp-d at v4.34.0)")
 
 
 def bound_tree_rowcheck(pins: Any, *, jobs: int = 2, cap_gb: int | None = 8, heavy_cap_gb: int | None = 16,

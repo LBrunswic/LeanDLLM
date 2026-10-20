@@ -2,6 +2,8 @@
 
     v5e-population  draw the 1,000-row test population from a view → the committed fixture
     v5e-draw        N proofs per target from one checkpoint's EMA weights, decoded (or `--gold`)
+    v5e-print-trees a code-tree draw job's text layer: every `ok` tree rendered and printed by Lean
+                    (scmd-bench `"mode": "tree_print"`), written once as a scorable job
     v5e-verify      kernel-mode verification of draw files (scmd-bench `scmdb rowcheck`)
     v5e-floor       the zero-parameter tactic battery on the population, kernel mode
     v5e-ptr         the epoch-16 stop clause: pointer emission on held-out real positions
@@ -675,6 +677,90 @@ def cmd_v5e_verify(args: argparse.Namespace) -> int:
     return 0
 
 
+# ══ v5e-print-trees ══════════════════════════════════════════════════════════════════════════════
+def _tree_render(args: argparse.Namespace, jobs: Sequence[Any]) -> tuple[Any, Any, dict[str, Any]]:
+    """`(render, target_of, info)` for `--config/--set/--host` + `--tree-sidecar` + `--release`: the run's
+    view assembler, the sidecar's vocabulary (load-guarded against the view), the release's names.
+    REFUSES a job drawn on another view, or with another sidecar vocabulary than `--tree-sidecar`'s."""
+    from scmd.data.tree.shard import TreeShard
+    from scmd.eval import v5e_draw as D
+    from scmd.eval import v5e_tree_print as VTP
+
+    _, _, src = _source(args)
+    vman = src.shard.manifest["view"]
+    shard = TreeShard(args.tree_sidecar, view=src.shard)
+    for j in jobs:
+        if j.manifest.get("view_id") != vman["view_id"]:
+            raise SystemExit(f"{j.source}: drawn on view {str(j.manifest.get('view_id'))[:16]}, --config "
+                             f"loads view {vman['view_id'][:16]}")
+        vs = (j.manifest.get("sampler") or {}).get("vocab_sha")
+        if vs is not None and vs != shard.manifest["vocab_sha"]:
+            raise SystemExit(f"{j.source}: drawn with tree vocabulary {str(vs)[:16]}, --tree-sidecar has "
+                             f"{str(shard.manifest['vocab_sha'])[:16]}")
+    layer = _layer(args.release, vman["database_id"])
+    tok, tok_where = D.view_tokenizer(src.shard)
+    render = VTP.tree_renderer(va=src.asm, layout=src.layout, layer=layer, tok=tok, vocab=shard.vocab,
+                               bare_of=D.bare_resolvers(layer))
+
+    def target_of(key: str, c: int) -> Any:
+        from scmd.lean.v5e_verify import Target
+        return Target(key, int(c), layer.module_of(int(c)), tuple(layer.parts(int(c))))
+    return render, target_of, {"view_id": vman["view_id"], "tree_sidecar": str(args.tree_sidecar),
+                               "vocab_sha": shard.manifest["vocab_sha"], "tokenizer": tok_where,
+                               "config": str(args.config), "set": list(args.set or ())}
+
+
+def _tree_print_check(args: argparse.Namespace) -> tuple[Any, dict[str, Any], dict[str, Any]]:
+    """`(check, oracle binary, pins)`: `tree_print.bound_tree_rowcheck` on the checkout `--scmd-bench`
+    with `--spec`, pinned to `--release` (`v5e_verify.check_pins`; a checkout without the mode is
+    refused by `tree_print.require_mode`)."""
+    from scmd.lean import tree_print as TP
+    from scmd.lean import v5e_verify as VV
+
+    pins = VV.check_pins(args.scmd_bench, args.spec, args.release, expect_database_id=args.database_id or None)
+    check = TP.bound_tree_rowcheck(pins, jobs=int(args.jobs), cap_gb=int(args.cap_gb),
+                                   heavy_cap_gb=int(args.heavy_cap_gb), slice_cap_gb=int(args.slice_cap_gb),
+                                   reserve_gb=int(args.reserve_gb), python=args.python or sys.executable,
+                                   request_timeout_s=args.request_timeout_s)
+    return check, TP.oracle_binary(pins.scmd_bench), pins.as_dict()
+
+
+PRINTED_BY = "scmd.eval.v5e_cli v5e-print-trees (render -> tree_print)"
+
+
+def cmd_v5e_print_trees(args: argparse.Namespace) -> int:
+    """`--draws J… --out O…`: each raw tree job `J_i` printed into the NEW job directory `O_i`, all of
+    them in ONE print pass (`v5e_tree_print.print_jobs`)."""
+    from scmd.eval import v5e_tree_print as VTP
+
+    draws, outs = [Path(p) for p in args.draws], [Path(p) for p in args.out]
+    if len(draws) != len(outs):
+        raise SystemExit(f"--draws has {len(draws)} job(s), --out {len(outs)}: one output per job")
+    if len({str(o.resolve()) for o in outs}) != len(outs) or set(map(str, draws)) & set(map(str, outs)):
+        raise SystemExit("--out: one NEW directory per job, none of them a --draws job")
+    try:
+        for o in outs:
+            VTP.refuse_existing(o)
+        jobs = [VTP.load_job(d, name=str(i)) for i, d in enumerate(draws)]
+    except VTP.PrintTreesError as exc:
+        raise SystemExit(f"v5e-print-trees: {exc}") from exc
+    render, target_of, info = _tree_render(args, jobs)
+    check, oracle, pins = _tree_print_check(args)
+    recs, pres, summary = VTP.print_jobs(jobs, render=render, target_of=target_of, check=check,
+                                         max_requests=int(args.max_requests),
+                                         max_per_module=int(args.max_per_module), progress=_log)
+    by = VTP.printed_by_entry(by=PRINTED_BY, oracle=oracle, pins=pins)
+    for j, o in zip(jobs, outs):
+        VTP.write_printed_job(o, j, recs[j.name], by, prints=VTP.prints_of(recs[j.name], pres),
+                              extra={"print_pass": {**summary, "render": info,
+                                                    "host": socket.gethostname(),
+                                                    "argv": sys.argv[1:]}})
+        _log(f"{j.source} -> {o}: {VTP.job_counts(recs[j.name])}")
+    _log(f"{summary['n_trees_ok']} ok trees, {summary['n_render_error']} render errors, "
+         f"{(summary['print'] or {}).get('status')} in {summary['wall_s']} s")
+    return 0
+
+
 # ══ v5e-floor ════════════════════════════════════════════════════════════════════════════════════
 #: GAP-M7-007's 15 tactics, verbatim and in order from `tools/measure/ambient_baseline.py`'s
 #: `BATTERY` (`test_eval_v5e_cli.py` pins the two equal), each tried ALONE (never inside
@@ -1195,6 +1281,21 @@ def register(sub: Any) -> None:
                    help="--sampler tree: the canvas cap (0 = the model's tree_ln)")
     p.add_argument("--verbose", action="store_true")
     p.set_defaults(func=cmd_v5e_draw)
+
+    p = sub.add_parser("v5e-print-trees", help="code-tree: a tree draw job's text layer (render -> "
+                       "Lean tree_print), written once as a scorable job")
+    _oracle_args(p)
+    p.add_argument("--draws", nargs="+", required=True, help="RAW tree draw job directories (TreeSampler)")
+    p.add_argument("--out", nargs="+", required=True,
+                   help="one NEW directory per --draws job, in order (write-once); a campaign's are under draws/")
+    p.add_argument("--host", default="", help="host config name (default: this host's)")
+    p.add_argument("--config", required=True, help="the tree run's config (its view assembler names the trees)")
+    p.add_argument("--set", action="append", default=[], help="config override k=v, as `scmd.train.run`")
+    p.add_argument("--tree-sidecar", required=True, help="the scmd-tree/1 sidecar the jobs were drawn with")
+    p.add_argument("--request-timeout-s", type=float, default=None,
+                   help="scmd-bench's per-request limit (K10); OFF by default — the v4.34.0 port "
+                        "(scmd-bench v6/wp-d) does not take it")
+    p.set_defaults(func=cmd_v5e_print_trees)
 
     p = sub.add_parser("v5e-verify", help="[S43f]: kernel-mode verification of draw files")
     _oracle_args(p)
