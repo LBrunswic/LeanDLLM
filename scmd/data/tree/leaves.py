@@ -53,7 +53,10 @@ RULE = {r: i for i, r in enumerate(RULES)}
 #: the refusal ledger (view §1.5); a refused row is a root escape
 LEDGER = ("ok", "no_tree_row", "respell_mismatch", "align:uncovered", "align:straddle",
           "align:holes", "reinflate_not_identity", "canvas_over_cap", "missing_node",
-          "variable_arity", "escape_empty", "leaf_empty", "no_syntax")
+          "variable_arity", "escape_empty", "leaf_empty", "no_syntax",
+          # R1 (2026-10-20): a locals_dense row whose compaction map could not be applied to its tree
+          # (`scmd.data.tree.build.dense_rename`; appended, so every earlier index is unchanged)
+          "dense_map_refused")
 
 
 class Refusal(ValueError):

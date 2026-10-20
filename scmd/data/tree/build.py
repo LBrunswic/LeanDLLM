@@ -77,13 +77,155 @@ def sha256_file(p: Path) -> str:
     return h.hexdigest()
 
 
-def iter_rows(path: Path):
+def iter_rows(path: Path, dense: Mapping[str, Mapping] | None = None):
+    """The tree rows of one dump file; under a dense map (R1: `--dense-maps`, or the worker state's
+    `dense`) each row's ident leaves and proof text are renamed ORIGINAL -> DENSE first
+    (`dense_row`), so every pass sees the names the view's proof is written in."""
+    dense = _G.get("dense") if dense is None else dense
     with open(path, encoding="utf-8") as f:
         for line in f:
             r = json.loads(line)
             if "c" not in r or "id" not in r:
                 continue
-            yield r
+            yield dense_row(r, dense) if dense else r
+
+
+# ── R1: the tree's ident leaves through the unit's compaction map ─────────────────────────────────
+#
+# Maintainer ruling R1 (2026-10-20): trees are dumped on ORIGINAL text — R1 = R2 = 1.0 holds there,
+# where the served text loses 31 of 1,502 rows to `Unknown identifier` — and a corpus v6a view's proof
+# is SERVED text, whose locals the text stage renumbered after the build's kernel check
+# (`locals_dense`). For the ~3.5% of rows the compaction changed, the view's symbols and the tree's
+# text disagree on those names and `leaves.align` refuses the row (`respell_mismatch`). The map is the
+# unit's own (`scmd.lean.v5e_dense.write_tree_maps`, run in the scmd-bench checkout: gate 5's
+# derivation, checked against the served proof; the substitution is the compaction's own scan), and
+# its FORWARD direction is applied here: every substituted token is a whole local token of the proof
+# text, so each lies inside one leaf (a local `h₀` or the head of a dotted `h₀.symm`), the leaf's
+# spelling is rewritten, and every byte offset after it shifts.
+
+#: The forward-map kinds that refuse a row (`scmd.lean.v5e_dense.FORWARD_REFUSED`, restated because
+#: M2 does not import M1 here; `tests/unit/test_tree_dense.py` pins the two equal).
+DENSE_REFUSED = frozenset({"mismatch", "underivable", "text_mismatch", "forward_mismatch"})
+
+
+def _byte_shifter(reps: Sequence[tuple[int, int, bytes]]):
+    """Old byte offset -> new under sorted disjoint replacements `(A, B, new)`; `compact._shifter`'s
+    rule in bytes (an offset strictly inside a replaced token is clamped into the new one)."""
+    import bisect
+    ends = [b for _, b, _ in reps]
+    starts = [a for a, _, _ in reps]
+    cum = [0]
+    for a, b, new in reps:
+        cum.append(cum[-1] + len(new) - (b - a))
+
+    def f(x):
+        if x is None:
+            return None
+        k = bisect.bisect_right(ends, x)
+        y = x + cum[k]
+        if k < len(reps) and starts[k] < x:
+            a, _b, new = reps[k]
+            y = a + cum[k] + min(x - a, len(new))
+        return y
+    return f
+
+
+def dense_rename(r: dict, repl: Sequence[Sequence]) -> dict:
+    """A NEW tree row: `repl` (`[[start, end, old, new], ...]` in code points of the row's proof text,
+    `src` from the byte `proof_off`) applied to `src`, to every leaf it falls in, and to every byte
+    offset in `syntax`, `refs` and `term_ranges`. Raises `leaves.Refusal("dense_map_refused")` when
+    the text at a substitution is not the map's `old` (a stale map), two substitutions overlap, or one
+    is not whole inside a single leaf whose spelling is its source text."""
+    import copy
+    if not repl:
+        return r
+    off = int(r["proof_off"])
+    sb = r["src"].encode("utf-8")
+    text = sb[off:].decode("utf-8")
+    reps: list[tuple[int, int, bytes]] = []
+    last = -1
+    for a, b, old, new in sorted((int(a), int(b), str(o), str(n)) for a, b, o, n in repl):
+        if a < last or not 0 <= a < b <= len(text):
+            raise L.Refusal("dense_map_refused", f"substitution {a}:{b} overlaps or leaves the proof")
+        if text[a:b] != old:
+            raise L.Refusal("dense_map_refused", f"text at {a}:{b} is {text[a:b]!r}, the map says {old!r}")
+        A = off + len(text[:a].encode("utf-8"))
+        reps.append((A, A + len(old.encode("utf-8")), new.encode("utf-8")))
+        last = b
+    parts, pos = [], 0
+    for a, b, new in reps:
+        parts += [sb[pos:a], new]
+        pos = b
+    nb = b"".join(parts + [sb[pos:]])
+    f = _byte_shifter(reps)
+
+    def leaf(x: list, i_s: int, names: tuple[int, ...]) -> None:
+        s, e = x[i_s], x[i_s + 1]
+        if s is None or e is None:
+            return
+        hit = [(a, b) for a, b, _ in reps if a < e and b > s]
+        if hit:
+            if any(a < s or b > e for a, b in hit):
+                raise L.Refusal("dense_map_refused", f"a substitution straddles the leaf {x[:2]!r} at {s}:{e}")
+            was = sb[s:e].decode("utf-8")
+            now = nb[f(s):f(e)].decode("utf-8")
+            for j in names:
+                if x[j] != was:
+                    raise L.Refusal("dense_map_refused", f"leaf {x[:2]!r} is not spelled as its text {was!r}")
+                x[j] = now
+        x[i_s], x[i_s + 1] = f(s), f(e)
+
+    def walk(t: list) -> None:
+        stack = [t]
+        while stack:
+            x = stack.pop()
+            if x[0] == "node":
+                x[2], x[3] = f(x[2]), f(x[3])
+                stack.extend(x[4])
+            elif x[0] == "atom":
+                leaf(x, 2, (1,))
+            elif x[0] == "ident":
+                leaf(x, 3, (1, 2))
+    out = dict(r)
+    out["src"] = nb.decode("utf-8")
+    if r.get("syntax") is not None:
+        out["syntax"] = copy.deepcopy(r["syntax"])
+        walk(out["syntax"])
+    if r.get("refs") is not None:
+        out["refs"] = [[*x[:2], f(x[2]), f(x[3]), *x[4:]] if len(x) >= 4 else list(x) for x in r["refs"]]
+    if r.get("term_ranges") is not None:
+        out["term_ranges"] = [[f(x[0]), f(x[1]), *x[2:]] for x in r["term_ranges"]]
+    out["dense_renamed"] = len(reps)
+    return out
+
+
+def dense_row(r: dict, dense: Mapping[str, Mapping]) -> dict:
+    """`r` under the dense map (keyed by `str(c)`): renamed, unchanged (no entry, or `identity`), or
+    marked `dense_refused` (a refused kind or a refused rename — `encode_row` turns it into a root
+    escape and passes 1-2 skip it, so no half-renamed tree reaches a table)."""
+    e = dense.get(str(int(r["c"])))
+    if e is None:
+        return r
+    if e.get("kind") in DENSE_REFUSED:
+        return {**r, "dense_refused": f"{e.get('kind')}: {e.get('why', '')}"}
+    try:
+        return dense_rename(r, e.get("repl") or ())
+    except L.Refusal as exc:
+        return {**r, "dense_refused": str(exc)}
+
+
+def load_dense_maps(path: str | Path) -> tuple[dict[str, dict], dict[str, Any]]:
+    """`(by const id, summary)` from `scmd.lean.v5e_dense.write_tree_maps`'s file."""
+    by: dict[str, dict] = {}
+    kinds: collections.Counter = collections.Counter()
+    with open(path, encoding="utf-8") as fh:
+        for line in fh:
+            if line.strip():
+                o = json.loads(line)
+                by[str(int(o["c"]))] = {"kind": o["kind"], "repl": o.get("repl") or [], "why": o.get("why", "")}
+                kinds[o["kind"]] += 1
+    return by, {"path": str(path), "sha256": sha256_file(Path(path)), "n_entries": len(by),
+                "n_with_substitutions": sum(1 for o in by.values() if o["repl"]), "kinds": dict(sorted(kinds.items()))}
 
 
 def train_both(assignment: dict, c: int) -> bool:
@@ -105,6 +247,9 @@ def p1_file(path: str) -> C.SlotStats:
         st.counts["rows"] += 1
         if r.get("syntax") is None:
             st.counts["no_syntax"] += 1
+            continue
+        if r.get("dense_refused"):
+            st.counts["dense_refused"] += 1
             continue
         st.add_tree(C.rewrite(r["syntax"], st.counts))
     return st
@@ -144,7 +289,7 @@ def p2_file(path: str):
     counts: collections.Counter = collections.Counter()
     cat: collections.Counter = collections.Counter()
     for r in iter_rows(Path(path)):
-        if r.get("syntax") is None or not train_both(assign, r["c"]):
+        if r.get("syntax") is None or r.get("dense_refused") or not train_both(assign, r["c"]):
             continue
         tree_category_evidence(C.rewrite(r["syntax"]), r.get("term_ranges"), counts, cat, tables)
     return counts, cat
@@ -297,6 +442,8 @@ def encode_row(r: dict, ids, tok, vocab, tables: C.CanonTables, kinds: frozenset
     from scmd.data.tree.render import to_plain
     if r.get("syntax") is None:
         raise L.Refusal("no_syntax")
+    if r.get("dense_refused"):
+        raise L.Refusal("dense_map_refused", str(r["dense_refused"]))
     tree = r["syntax"]
     ok, why = C.identity_ok(tree, tables)
     if not ok:
@@ -572,20 +719,23 @@ def write_manifest(out: Path, manifest: dict) -> dict:
 
 
 def build_in_memory(rows: Sequence[dict], tok, *, train: Callable[[int], bool], k: int = VB.K_DEFAULT,
-                    ln_cap: int = LN_CAP, meta: Mapping[str, Any] | None = None):
+                    ln_cap: int = LN_CAP, meta: Mapping[str, Any] | None = None,
+                    dense: Mapping[str, Mapping] | None = None):
     """The three passes over rows held in memory (`{"tree": <tree row>, "proof": [ids]}`), in one
     process: what the tests and small fixtures use. Returns `(vocab, tables, results)` with
-    `results[j] = (packed, ledger class, stats, detail)`."""
+    `results[j] = (packed, ledger class, stats, detail)`. `dense`: R1's map, as `--dense-maps`."""
+    if dense:
+        rows = [{**r, "tree": dense_row(r["tree"], dense)} for r in rows]
     st = C.SlotStats()
     for r in rows:
-        if r["tree"].get("syntax") is not None:
+        if r["tree"].get("syntax") is not None and not r["tree"].get("dense_refused"):
             st.add_tree(C.rewrite(r["tree"]["syntax"], st.counts))
     tables, _ = C.build_tables(st)
     kcount: collections.Counter = collections.Counter()
     catev: collections.Counter = collections.Counter()
     for r in rows:
         t = r["tree"]
-        if t.get("syntax") is not None and train(int(t["c"])):
+        if t.get("syntax") is not None and not t.get("dense_refused") and train(int(t["c"])):
             tree_category_evidence(C.rewrite(t["syntax"]), t.get("term_ranges"), kcount, catev, tables)
     kind_cat = kind_categories(kcount, catev)
     kinds, slot_keys, gx, prov = provisional_vocab(st, tables, kcount, kind_cat, k)
@@ -615,6 +765,9 @@ def main(argv=None) -> int:
     ap.add_argument("--limit-files", type=int, default=0, help="development: the first N files only")
     ap.add_argument("--printer-commit", default="7121862")
     ap.add_argument("--tokenizer", default=None, help="a cst2k artifact dir (checked against the view's id)")
+    ap.add_argument("--dense-maps", default=None,
+                    help="R1: a locals_dense view's per-row forward compaction map "
+                         "(`python -m scmd.lean.v5e_dense tree-maps`); the dump is ORIGINAL text")
     a = ap.parse_args(argv)
     t_start = time.time()
     view, out = Path(a.view), Path(a.out)
@@ -640,9 +793,13 @@ def main(argv=None) -> int:
     in_t1000 = np.array([c in test1000 for c in const], dtype=bool)
     log = lambda *x: print(f"[{time.time() - t_start:7.1f}s]", *x, flush=True)  # noqa: E731
 
+    dense, dense_info = (load_dense_maps(a.dense_maps) if a.dense_maps else ({}, None))
+    if dense_info:
+        log("dense maps:", json.dumps(dense_info))
+
     # pass 1
     st = C.SlotStats()
-    with Pool(a.jobs) as pool:
+    with Pool(a.jobs, initializer=_init, initargs=({"dense": dense},)) as pool:
         for part in pool.imap_unordered(p1_file, files, chunksize=8):
             st.merge(part)
     tables, tsum = C.build_tables(st)
@@ -651,7 +808,7 @@ def main(argv=None) -> int:
     # pass 2
     kcount: collections.Counter = collections.Counter()
     catev: collections.Counter = collections.Counter()
-    with Pool(a.jobs, initializer=_init, initargs=({"tables": tables, "assign": assign},)) as pool:
+    with Pool(a.jobs, initializer=_init, initargs=({"tables": tables, "assign": assign, "dense": dense},)) as pool:
         for kc, ce in pool.imap_unordered(p2_file, files, chunksize=8):
             kcount.update(kc)
             catev.update(ce)
@@ -665,7 +822,7 @@ def main(argv=None) -> int:
     obs_cons: collections.Counter = collections.Counter()
     obs_leaf: collections.Counter = collections.Counter()
     state = {"tables": tables, "vocab": provisional, "kinds": frozenset(kinds), "c2i": c2i,
-             "view": str(view), "ln_cap": a.ln_cap, "train": train, "tokenizer": a.tokenizer}
+             "view": str(view), "ln_cap": a.ln_cap, "train": train, "tokenizer": a.tokenizer, "dense": dense}
     dup = 0
     with Pool(a.jobs, initializer=_init, initargs=(state,)) as pool:
         for rows, oc, ol in pool.imap_unordered(p3_file, files, chunksize=4):
@@ -791,6 +948,7 @@ def main(argv=None) -> int:
                                                           ensure_ascii=False).encode()).hexdigest(),
         "Ln_cap": a.ln_cap, "code_sha": code_sha(), "n_examples": n_ex, "n_nodes": int(len(cons_a)),
         "fields": {f: DTYPES[f] for f in FIELDS[:-2]}, "limit_files": a.limit_files,
+        **({"dense_maps": dense_info} if dense_info else {}),
         "report": report,
     }
     write_manifest(out, manifest)
