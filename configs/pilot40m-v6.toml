@@ -2,10 +2,10 @@
 # — the shared base of the v6 generation-1 arms. Model tier `pilot_v6` (`scmd.model.scmd.PILOT_V6`):
 # `pilot_v5e` with the release's 500 ambient constants as a SHOWN static core (`n_core = 500`,
 # `core_shown`, arm `ambient500`, `config/views/cores/ambient500.json`), V_out = 3,060, and the v5e
-# geometry (Lt 1,024 / Ly 512 / Lp 256 / k_max 128), PROVISIONAL for v6 until the measured
-# geometry (`doc/v6-view-build-2026-10-19.md` §6) moves it in its own commit. The index pool is
-# H = 2,048 (maintainer ruling R9, 2026-10-20): the view records the audited H = 1,024 and the tier
-# may exceed it (`scmd.train.v5e.contract`); 48,268,801 parameters [d] (+1,024 x 512 index rows).
+# geometry (Lt 1,024 / Ly 512 / Lp 256 / k_max 128 / H 1,024), KEPT for v6 on the encode view's
+# measurement (`doc/v6-view-build-2026-10-19.md` §6): maintainer rulings R17 (Lt / Ly; 59,116 candidates
+# refused for length, disclosed) and R16 (H = 1,024 — 0.08% of loads overflow on the fitted ids, under
+# D1's 0.1% bar — reverting R9's 2,048); 47,744,513 parameters [d].
 #
 # THE SCHEDULE (r4 row 1, maintainer ruling D9 2026-10-19; review F4/F7): EVERY arm trains a WSD TRUNK
 # of 3 x 252,300 = 756,900 steps, read at a 1x cooldown endpoint ending at exactly step 252,300
