@@ -415,6 +415,23 @@ class ScmdConfig:
     #: row alone (no `U`: an unshown core constant is still named). No parameter is added; off, the
     #: model is the pre-switch one bit for bit. Needs `n_core > 0` and `anchor = "late"`.
     core_shown: bool = False
+    # ── A6's dynamic vocabulary (X-083 phase 2; rulings R5–R7, R13, R14; `scmd.model.dv`) ──────
+    #: All OFF by default, and at the defaults every model is built again bit for bit — no module,
+    #: no draw, no global-RNG advance (`tests/unit/test_model_dv_inert.py`, a golden taken at the
+    #: branch point before these fields existed).
+    #: `dv`: every entity occurrence is a D-id read through its ANCHOR (R6 = Q2 (b)): no per-id row,
+    #: the output is a pointer over the example's declarations plus ALLOCATE (`scmd.model.dv`). The
+    #: model is driven through `encode_dv` / `decode_dv`; `encode` / `decode` refuse it. Needs the
+    #: plain set encoder with no η, no core rows (R5: the core takes D-ids too), no target pointers,
+    #: no anchoring, no gate and no tree.
+    dv: bool = False
+    #: `|D|` (R7: the smallest power of two with `dynamic_capacity` refusals <= 0.1%; 2,048
+    #: provisionally, `config/views/dv_capacity.json`). A DATA contract — `scmd.train.dv.collate_dv`
+    #: refuses an example with `k > |D|` (D7) — that shapes NO parameter (R6: no per-id row).
+    dynamic_size: int = 0
+    #: The decoder layer at whose input a proof use copies its binder's contextual state
+    #: (`scmd.model.dv.DvModule`'s docstring: why `n_dec // 2`). 0: no copy (identity only).
+    dv_bind_layer: int = 0
 
     def __post_init__(self) -> None:
         if self.d % self.h:
@@ -506,6 +523,33 @@ class ScmdConfig:
             raise ValueError(
                 f"n_roles == k_max ({self.k_max}) would give the role table a K-sized axis and "
                 "`k_axis_offenders` would rightly flag it — SMALL's d=48 lesson, same rule")
+        # ── A6's dynamic vocabulary: the same rules — no knob that does nothing ──────────────────
+        if not self.dv:
+            idle = [f"{f}={getattr(self, f)!r}" for f in ("dynamic_size", "dv_bind_layer")
+                    if getattr(self, f)]
+            if idle:
+                raise ValueError(f"{', '.join(idle)} without dv=True is a knob that does nothing; a "
+                                 "mislabeled arm is worse than a refused one (the mp_rounds rule)")
+        else:
+            if self.dynamic_size < 1:
+                raise ValueError("dv=True needs dynamic_size = |D| >= 1 (R7; the collate refuses "
+                                 "k > |D|, D7)")
+            if not 0 <= self.dv_bind_layer < self.n_dec:
+                raise ValueError(f"dv_bind_layer={self.dv_bind_layer} must name a decoder layer "
+                                 f"in [0, n_dec = {self.n_dec}) (0: no binder copy)")
+            clash = [f"{f}={getattr(self, f)!r}" for f, off in
+                     (("n_core", 0), ("index_pool", 0), ("anchor", "none"), ("core_shown", False),
+                      ("target_pointers", False), ("dual_key", False), ("sig_bag", False),
+                      ("encoder_kind", "set"), ("ptr_gate", False), ("tree", False),
+                      ("pool_own", False), ("causal", False), ("r9_calibrate", False))
+                     if getattr(self, f) != off]
+            if clash:
+                raise ValueError(
+                    f"dv=True with {', '.join(clash)}: A6 drops the η / pointer / ⟨c⟩ families and "
+                    "the static core rows (D1, R5), so an id-layout switch has nothing to act on; "
+                    "R9's band is restated over the declaration count before it calibrates a DV "
+                    "model (r9_calibrate=False); the gated, graph, tree and AR forms of A6 are second "
+                    "designs, not combinations")
         # ── the tree decoder: the same three rules once more ─────────────────────────────────────
         for f in ("n_cons", "n_slots", "ln"):
             if getattr(self, f) < 0:
@@ -684,6 +728,12 @@ class ScmdConfig:
                               + TREE_PATH_LEN * TREE_PATH_CODES)
             if self.anc_bias:
                 extra += self.n_dec * self.h * TREE_N_REL
+        if self.dv:
+            #: `Scmd.dv` (`scmd.model.dv.DvModule`): the kind table, the is-declaration flag, the
+            #: unknown anchor, the allocate head, the proof-binder key and (when `dv_bind_layer`)
+            #: the binder copy. Nothing with a `|D|` axis (R6).
+            from scmd.model.dv import DvModule
+            extra += DvModule.expected_params(d, bind=self.dv_bind_layer > 0)
         return emb + enc + dec + norms + dd + 2 * (d * key_d) + 1 + extra
 
 
@@ -1006,6 +1056,37 @@ MICRO_V6: Final[ScmdConfig] = replace(MICRO_V5E, n_core=V6_N_CORE, core_shown=Tr
 SMALL_V6: Final[ScmdConfig] = replace(SMALL_V5E, n_core=V6_N_CORE, core_shown=True,
                                       index_pool=V6_INDEX_POOL)
 
+#: ══ A6, the dynamic vocabulary (X-083 phase 2; `scmd.model.dv`): the DV tiers ══════════════════
+#:
+#: `PILOT_V6` with `dv` on and what the switch makes meaningless switched off, each for its ruling:
+#:   * `n_core = 0`, `core_shown = False` — R5: the 500 ambient core constants take D-ids too, so
+#:     there are no static core rows (`V_out = V_tok = 2,560`) and nothing for `core_shown` to anchor;
+#:   * `index_pool = 0`, `anchor = "none"` — D1 drops the η / pointer / ⟨c⟩ families: every constant
+#:     is a D-id read through its declaration's anchor (R6), so there is no handle table to anchor;
+#:   * `pool_own = False` — under A6 a slot's `%eqn` / `%ctor` companions are their OWN entries
+#:     (design note P-2), so an entry's pooled key is already its own statement;
+#:   * `n_roles = 0` — `scmd.data.view.dv_example` (`scmd-dv-example/1`) carries no row kind per
+#:     entry; the entry head's KIND (constant / type) is the DV kind embedding. Restoring the role
+#:     table is one field in the contract and `V5E_N_ROLES` here;
+#:   * `r9_calibrate = False` — R9's band `K/(V+K)` must be restated over the declaration count
+#:     before a DV model is calibrated against it (design note §10, gates);
+#:   * `dynamic_size = 2,048` — R7, PROVISIONAL (`config/views/dv_capacity.json`, re-measured on the
+#:     built encode view); `dv_bind_layer = n_dec // 2` (`scmd.model.dv.DvModule`).
+#: `k_max` keeps its v6 value and caps NOTHING under `dv`: the encoder takes the batch's own entry
+#: count (entries <= k <= |D|), and no parameter has a K axis (`k_axis_offenders`).
+V6_DV_DYNAMIC_SIZE: Final[int] = 2048
+
+
+def _dv_tier(c: ScmdConfig) -> ScmdConfig:
+    return replace(c, n_core=0, core_shown=False, index_pool=0, anchor="none", pool_own=False,
+                   n_roles=0, r9_calibrate=False, dv=True, dynamic_size=V6_DV_DYNAMIC_SIZE,
+                   dv_bind_layer=c.n_dec // 2)
+
+
+PILOT_V6_DV: Final[ScmdConfig] = _dv_tier(PILOT_V6)
+MICRO_V6_DV: Final[ScmdConfig] = _dv_tier(MICRO_V6)
+SMALL_V6_DV: Final[ScmdConfig] = _dv_tier(SMALL_V6)
+
 #: ══ code-tree training (`doc/tree-train/workload-2026-10-12.md`): the tree tiers ══════════════
 #:
 #: `MICRO_V5E` / `PILOT_V5E` with the tree decoder on, and nothing else moved: the same encoder, the
@@ -1059,6 +1140,8 @@ TIERS: Final[Mapping[str, ScmdConfig]] = {"pilot": PILOT, "main": MAIN, "micro":
                                           "micro_v5e_gate": MICRO_V5E_GATE,
                                           "pilot_v6": PILOT_V6, "micro_v6": MICRO_V6,
                                           "small_v6": SMALL_V6,
+                                          "pilot_v6_dv": PILOT_V6_DV, "micro_v6_dv": MICRO_V6_DV,
+                                          "small_v6_dv": SMALL_V6_DV,
                                           "micro_tree": MICRO_TREE, "pilot_tree": PILOT_TREE,
                                           "pilot_tree_pe": PILOT_TREE_PE,
                                           "pilot_tree_anc": PILOT_TREE_ANC}
@@ -1189,6 +1272,11 @@ class Scmd(nn.Module):
             # and it, and with it `ptr.balance`, would not. Built here, every shared parameter is
             # the flat model's bit for bit (`test_model_tree.py`'s pairing test).
             self._build_tree()
+        if cfg.dv:
+            # After the shared init, like the tree tables and for the same reason (D15's rule): the
+            # DV parameters are drawn from `derive(init_seed, "dv")` alone, so a DV model's shared
+            # parameters are its non-DV twin's draw and no extra global RNG is consumed.
+            self._build_dv()
 
     # ── construction ─────────────────────────────────────────────────────────────────────────────
     def _init_parameters(self) -> None:
@@ -1239,6 +1327,20 @@ class Scmd(nn.Module):
             for name, p in sorted(self.named_parameters(), key=lambda kv: kv[0]):
                 if name.startswith("tree_") and name != "tree_anc":
                     p.normal_(0.0, cfg.init_std, generator=gen)
+
+    def _build_dv(self) -> None:
+        """`scmd.model.dv.DvModule`, built without torch's default init (no global RNG) and drawn
+        N(0, `init_std`) from `derive(init_seed, "dv")` (`bind` and the allocate bias at zero)."""
+        from scmd.common.rng import derive
+        from scmd.model.dv import DvModule
+
+        cfg = self.cfg
+        # torch's default init of the new Linear/Embedding draws from the GLOBAL generator; the fork
+        # restores its state, so building a DV model consumes exactly what its non-DV twin does.
+        with torch.random.fork_rng(devices=[]):
+            self.dv = DvModule(cfg.d, bind=cfg.dv_bind_layer > 0)
+        gen = torch.Generator(device="cpu").manual_seed(derive(int(cfg.init_seed), "dv"))
+        self.dv.init_(gen, cfg.init_std)
 
     def _calibration_batch(self, gen: torch.Generator) -> dict[str, Tensor]:
         """A seeded synthetic batch at the SHIPPED `K`, `Lt` and `Lp`, over `r9_cal_examples`.
@@ -1369,6 +1471,16 @@ class Scmd(nn.Module):
         committed evidence rather than only in the config.
         """
         cfg = self.cfg
+        if cfg.dv:
+            # R9's band is `K/(V+K)` over a static K; under A6 the output is a pointer over each
+            # example's declarations, so the band must be restated over the declaration count before
+            # anything is calibrated against it (design note §10, `gates`). `r9_calibrate` is
+            # refused True under `dv`; the record says the solve was skipped, not that it held.
+            return {"scale": 1.0, "balance": 0.0, "bracketed": 0.0, "cal_edge_density": 0.0,
+                    "cal_sig_frac": 0.0, "mass_before": float("nan"), "mass_after": float("nan"),
+                    "argmax_rate": float("nan"), "target_mass": float("nan"),
+                    "target_argmax": float("nan"), "cal_k": 0.0, "cal_positions": 0.0,
+                    "exchangeable_mass": float("nan"), "dv_skipped": 1.0}
         batch = self._calibration_batch(gen)
         with torch.no_grad():
             enc = self.encode(batch["target"], batch["premise"],
@@ -1472,6 +1584,10 @@ class Scmd(nn.Module):
         corpus v5e: `slot_handle` and `premise_role` are the same kind of channel and are refused
         the same way, both ways, by `SetEncoder.forward` (presence and shape, never a device value).
         """
+        if self.cfg.dv:
+            raise ValueError("a dv=True model is driven through encode_dv(batch) / decode_dv: its "
+                             "entities are D-ids read through their anchors (R6), and a static-id "
+                             "batch has none")
         if self.refiner is None and slot_adj is not None:
             raise ValueError("this model is encoder_kind='set' and received slot_adj — the batch "
                              "was collated for a graph arm; a set model that silently ignores the "
@@ -1596,6 +1712,8 @@ class Scmd(nn.Module):
     def decode(self, enc: Encoded, y_noisy: Tensor, *,
                y_perturb: Tensor | None = None) -> Tensor:
         """`Encoded` + `(B, Ly)` noisy proof -> `(B, Ly, V + K)` constrained logits."""
+        if self.cfg.dv:
+            raise ValueError("a dv=True model decodes through decode_dv (joint DV columns)")
         x = self._decoder_hidden(enc, y_noisy, y_perturb)
         # Tied: `F.linear` against the embedding table rather than a second `nn.Linear` whose weight
         # is reassigned. Reassignment works and `parameters()` dedups it, but it leaves a
@@ -1605,6 +1723,39 @@ class Scmd(nn.Module):
         if self.ptr.gate is not None:
             return gated_output(vocab_logits, ptr_logits, self.ptr.gate(x))
         return apply_output_constraints(vocab_logits, ptr_logits)
+
+    # ── A6's dynamic vocabulary (`ScmdConfig.dv`, `scmd.model.dv`) ──────────────────────────────
+    def _require_dv(self) -> None:
+        if not self.cfg.dv:
+            raise ValueError("encode_dv / decode_dv need a dv=True model")
+
+    def encode_dv(self, batch: Mapping[str, Tensor]) -> Any:
+        """A DV batch (`scmd.model.dv`'s docstring) -> `DvEncoded`. Once per repair loop."""
+        from scmd.model.dv import dv_encode
+
+        self._require_dv()
+        denc = dv_encode(self, batch)
+        if self.flex_cross_attention:
+            enc = replace(denc.enc, mem_block_mask=cross_attention_block_mask(
+                denc.enc.mem_mask, q_len=self.cfg.ly))
+            denc = replace(denc, enc=enc)
+        return denc
+
+    def decode_dv(self, denc: Any, y: Tensor) -> Tensor:
+        """`DvEncoded` + `(B, Ly)` canvas in joint DV columns -> `(B, Ly, n_out)` logits over
+        `dv_layout(denc, Ly)`'s `[V_out | K | Lt | Ly | 4]`."""
+        from scmd.model.dv import dv_decode
+
+        self._require_dv()
+        return dv_decode(self, denc, y)
+
+    def dv_layout(self, denc: Any, ly: int) -> Any:
+        """The joint output columns of a batch encoded as `denc` with a proof canvas of `ly`."""
+        from scmd.model.dv import DvLayout
+
+        self._require_dv()
+        return DvLayout(self.cfg.v_out, int(denc.pooled.shape[1]),
+                        int(denc.target_states.shape[1]), int(ly))
 
     # ── the tree decoder (`ScmdConfig.tree`) ─────────────────────────────────────────────────────
     def _check_tree_batch(self, tb: Mapping[str, Tensor]) -> None:
@@ -1819,6 +1970,8 @@ class Scmd(nn.Module):
                          "ln": self.cfg.tree_ln, "tree_pe": self.cfg.tree_pe,
                          "anc_bias": self.cfg.anc_bias, "cons_base": self.cfg.cons_base}}
                if self.cfg.tree else {}),
+            **({"dv": {"dynamic_size": self.cfg.dynamic_size,
+                       "dv_bind_layer": self.cfg.dv_bind_layer}} if self.cfg.dv else {}),
         }
 
 

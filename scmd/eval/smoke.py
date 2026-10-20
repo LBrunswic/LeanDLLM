@@ -122,7 +122,15 @@ def tier_key(cfg: Any) -> tuple:
             # carries no constructor count (it is the sidecar's, supplied at build), so keying on
             # it would make every tree tier read as its flat base. The mode is (tree, PE, ancestor
             # bias) — the three things the bytes do show (`tier_of_checkpoint`).
-            _tree_mode(cfg))
+            _tree_mode(cfg)) + _dv_mode(cfg)
+
+
+def _dv_mode(cfg: Any) -> tuple:
+    """A6 (`ScmdConfig.dv`): `(True,)` on a DV tier, `()` otherwise — so every pre-A6 tier's key is
+    the tuple it always was. The bytes show it as `model/dv.kind.weight` (`tier_of_checkpoint`):
+    `pilot_v6_dv` has `pilot_v5e`'s vocabulary, widths and positional tables, and nothing else
+    would separate them."""
+    return (True,) if getattr(cfg, "dv", False) else ()
 
 
 def _tree_mode(cfg: Any) -> tuple:
@@ -204,7 +212,8 @@ def tier_of_checkpoint(tensors: Any) -> str | None:
             # (`scmd.model.scmd.tree_shapes_of`).
             (True, "struct" if "model/tree_depth.weight" in tensors else "preorder",
              "model/tree_anc" in tensors)
-            if "model/tree_cons.weight" in tensors else ())
+            if "model/tree_cons.weight" in tensors else ()) + (
+            (True,) if "model/dv.kind.weight" in tensors else ())
     hits = [n for n, c in TIERS.items() if tier_key(c) == seen]
     return hits[0] if len(hits) == 1 else None
 

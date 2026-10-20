@@ -75,6 +75,11 @@ def _weights(cfg) -> dict[str, _T]:
             t["model/tree_depth.weight"] = _T(64, cfg.d)
         if cfg.anc_bias:
             t["model/tree_anc"] = _T(cfg.n_dec, cfg.h, 22)
+    # A6 (`ScmdConfig.dv`): a DV tier is its v6 base minus the η/core tables plus `dv.*`, which is
+    # the only thing on the bytes separating `pilot_v6_dv` from `pilot_v5e` (same vocabulary,
+    # widths and positional tables).
+    if getattr(cfg, "dv", False):
+        t["model/dv.kind.weight"] = _T(4, cfg.d)
     t["ema/encoder.emb.weight"] = _T(cfg.vocab_size + cfg.n_core, cfg.d)   # ignored: not `model/`
     return t
 
