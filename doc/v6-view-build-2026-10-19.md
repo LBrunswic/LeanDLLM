@@ -6,7 +6,7 @@ from `/usr/bin/time -v`. Logs: `/data/scmd/scratch/v6/view/logs/`. Database: the
 `/data/scmd-bench/releases/v6a-59a84fd0825ec6e1` (scmdb/5, `59a84fd0825ec6e1d9f0a3e07caedc052e0d3363a8b30fbaa789af5ab13d0272`).
 Specification: `doc/v6-gen1-briefs/M2-view-port.md`.
 
-Every heavy step runs as
+The pipeline scripts as run are under `doc/v6-view-build-2026-10-19/pipelines/`. Every heavy step runs as
 `systemd-run --user --scope -p MemoryMax=40G nice -n 10 ionice -c2 -n7 taskset -c 12-31 env
 OMP_NUM_THREADS=4 PYTHONNOUSERSITE=1 CUDA_VISIBLE_DEVICES= /usr/bin/time -v -o <step>.time
 ~/miniconda3/envs/scmd/bin/python -m scmd.data.view.cli2 …` from the worktree
@@ -130,7 +130,35 @@ the corpus.
 
 ## 4. The base view, the fit text, the fit, the measure
 
-(to be filled)
+- **Base view** (`config/views/v6a-ml-cst2k.toml`, cst2k_v6's floor-20 base, `binder_links` on):
+  `cli2 build` 16:43:53 → 20:11:21Z, **3:27:27 wall, peak 32.3 GB** (rows 11,857 s, universe 509 s);
+  `$W/v6a-ml-cst2k-base`, `view_id 8b3c218b…`, `n_examples 615,158` (print 446,949 / term 168,209),
+  `n_universe 653,225`, V 2,257, identity closed. Beyond the stand-in's refusals the base adds the
+  tokenizer's: `undeclared_word` 8,604, `local_overflow` 4,310, `noncanonical_local` 2,462,
+  `unresolved_identifier` 2,300, `literal_unsupported` 214, `span_misaligned` 14, `unseen_local` 3,
+  `gold_unencodable` 273; `duplicate` reads 48,225 (the stand-in: 48,764 — the key is the ENCODED proof,
+  so the two stages de-duplicate differently, and **41 base rows had no side in the stand-in's
+  assignment**: `splits --reuse --admit-missing-as-train` (b3e32eb) admits such a row train-side after
+  the twin check — 41 admitted, 0 twins). Binder links: every proof link mapped (0 unmapped); print
+  targets' statement links mapped (0 unmapped); 6,123,025 term-target statement links skipped (a term
+  stream has no text). Trainable **611,212** rows.
+- **Fit text** (`cli2 fit-text --split mathlib,p2m,ns_euler,init,std --epoch 99 --seed 0`): 20:15 →
+  00:08Z, **3:53:12, 4.1 GB RSS, 50.1 GB on disk** — **76,108,490 texts**, all comment-free (611,212
+  targets of which 167,412 term, 611,212 proofs, 74,886,066 slot segments of which 24,710,598 term),
+  sha256 `a0305738…`; `$W/fit/fit_text.{txt,json}`.
+- **Fit** (`scmd.tok.cst.fit --fit-text … --base scmd/tok/artifacts/cst2k_v6`, 303 merges by the V rule):
+  00:08:28 → 00:22:40Z, **14:12, peak 24.2 GB** (the HF trainer over the 50 GB text). `V = 2,560`,
+  **`tokenizer_id 1fe53b24…`** (base `758f125b…`), 154 templates (by arity 0/1/2/3/4: 149/104/39/9/2);
+  `scmd/tok/artifacts/cst2k_v6/{tokenizer,CARD}.json` committed; `Cst2k.load` and `Cst2k.base` of the
+  directory re-derive the fitted and the base id, and `repo_cst2k_id("scmd/tok/artifacts/cst2k_v6")`
+  gives the fitted id while the default stays v5e's `e0e67e4c…`. term-symbols of the base view: 5:58.
+- **Measure** (`cst2k_release.py measure --workers 8`): started 00:28:37Z and was **OOM-killed at the
+  40 GB scope cap at 02:15:53Z** (journal: `run-p1529533….scope` oom-kill, 40 G memory peak, 2.5 G
+  swap, 1h47m wall / 13h37m CPU), after its last render pass ("renders 129/129") — no output under
+  `/data/scmd/tok/cst2k_v6/measure/`. The pipeline's `run` did not stop on the rc (143): the chain read
+  "refit pipeline done" and the encode's memory guard started; `run` now stops the chain on any rc ≠ 0
+  (`pipelines/`). The measure is QUEUED after the encode pipeline (`after_encode.sh`: 4 workers, a
+  48 GB cap); the encode view does not read it — the `[S43e]`-style cst2k rows do.
 
 ## 5. The encode view, splits --reuse, cores ambient500, audit / probes / shape
 
@@ -153,4 +181,12 @@ the corpus.
 | floors / base | 16:26:47 | 0:40 / 0:13 | 5.6 / 0.8 GB | 0 | `floors.log`, `base.log` |
 | build-base (floor-10 base, STOPPED under the ruling) | 16:27:40 | 0:15 | — | killed | `build-base-floor10-stopped.log` |
 | base, floor 20 (by hand) | 16:43 | 0:22 | 0.8 GB | 0 | `base.log` |
-| build-base (floor 20) | 16:44 | (running) | | | `build-base.log` |
+| build-base (floor 20) | 16:43:53 | 3:27:27 | 32.3 GB | 0 | `build-base.log` |
+| splits-base (`--reuse`) | 20:11:21 | 0:08 | 2.9 GB | 1 (41 rows with no side) | `splits-base-noside.log` |
+| splits-base (`--reuse --admit-missing-as-train`) | 20:15:02 | 0:13 | — | 0 | `splits-base.log` |
+| fit-text | 20:15:15 | 3:53:12 | 4.1 GB | 0 | `fit-text.log` |
+| fit | 00:08:28 (10-20) | 14:12 | 24.2 GB | 0 | `fit.log` |
+| term-symbols-base | 00:22:40 | 5:58 | 3.7 GB | 0 | `term-symbols-base.log` |
+| measure (8 workers) | 00:28:37 | 1:47:16 | 40 GB (cap) | 143 OOM-killed | `measure-oom-8workers.log` |
+| encode memory guard | 02:15:53 | 1:00 (18 → 56 GB available) | — | passed | `pipeline.log` |
+| build-encode | 02:16:53 | (running) | | | `build-encode.log` |
