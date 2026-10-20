@@ -37,6 +37,23 @@ Merge order into `v6/gen1`: WP-0 → WP-A → WP-C → WP-B2 → WP-B1 → WP-D.
 repo's trailers and runs `SCMD_TIERS=unit,cpu` on the files it touches plus the suites named in its brief;
 the integrator runs the full unit+cpu suite before each merge.
 
+## RULINGS — the maintainer, 2026-10-20 (in chat, three rounds; these settle the decisions below)
+
+| # | decision | ruling | consequence |
+|---|---|---|---|
+| R1 | renamed rows: verifier policy (decision 1) and tree-dump text (decision 2), one mechanism | **original text + compaction-map inversion** | `v5e-verify --dense-names derive` becomes the v6 default (reject stays the v5e default); trees are dumped on original text and their ident leaves renamed through the unit's dense map when the sidecar is built |
+| R2 | A8 curriculum advance threshold (decision 7) | **0.75% on the UNION `heldout_content_loss`**, 3 consecutive reads | 7.3 sd above the measured per-read noise (sd 0.103%); the per-slice trigger is not used |
+| R3 | `Definitions` (18,241 usable rows) | **in, train-only** | no rebuild; the encode view already contains it; population ≈ 632.8k (stand-in) |
+| R4 | the P2M half of the tree dump | **light modules (≤ 12 GB) after the non-P2M dump, then the 36 heavy modules one at a time at a 64 GB cap when node1 is otherwise quiet** | A4 trains on the full population |
+| R5 | A6 dynamic vocabulary, Q1 (core constants) | **dynamic ids for the core too** (against the recommendation) | A6 differs from A0 in how ordinary entities AND the 500 core constants are represented; its result reads as the dynamic-vocabulary package as a whole, not one mechanism |
+| R6 | A6, Q2 (embedding and scoring) | **(b) anchor only, pointer output over declarations** | keeps [S9]'s exact permutation invariance (Q4), leaks no count (Q10), numbering derived after decoding (Q8) |
+| R7 | A6, Q7 (capacity \|D\|) | **the handoff's rule**: smallest power of two with `dynamic_capacity` refusals ≤ 0.1%, measured on the rebuilt view before any model work | pre-registered now; the number is the measurement's |
+| R8 | A2 clipping (decision 4) | **measure, then rescale**: A2's `clip_norm` = 1.0 × the median D_base/D_content measured on an A0 trunk checkpoint with `tools/measure/pad_norm_content.py`; A2 launches only after that number is recorded | clipping plays the same role in A2 as in A0 |
+| R9 | index pool H for every v6 tier | **H = 2,048 now** | the view never uses H (the assembler takes it from the model tier at load); the contract admits a tier pool ≥ the view's audited H; the encode view is not rebuilt |
+| R10 | A1's bridge check | **as built**: \|paired mean pass@32 difference\| ≤ 0.02 on the statement-identical carried rows minus floor-solved targets; the interval reported only | — |
+| R11 | gold/corrupt controls | **per view and slice** | A4's tree view gets its own set |
+| R12 | X-088, the A1b control | **build the instrument; run only on a card that would otherwise idle** | never ahead of a priority arm |
+
 ## Decisions surfaced to the maintainer by this work (not taken here)
 
 1. Verifier, renamed rows (M7 Part 1 blocker 1): kernel-mode header rename vs compaction-map inversion vs
