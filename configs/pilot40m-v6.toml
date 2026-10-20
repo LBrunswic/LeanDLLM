@@ -13,20 +13,26 @@
 # WP-B2's flags) and at the 3x end. The trunk's own cooldown is ~50k steps at 3x:
 #   decay_frac = 50,460 / 756,900 = 0.0666667 -> decay starts at round(756,900 x 0.9333333) = 706,440.
 # `epochs` makes the run's total steps cover 756,900 at the measured steps/epoch; `--stop-at-step
-# 756900` ends it there (the schedule is pinned by `schedule_total_steps`, not by `epochs`):
-#   review F5's tally, six families (no Definitions): 665,003 rows -> ceil(665,003 / 64) = 10,391
-#   steps/epoch -> 756,900 / 10,391 = 72.84 -> epochs = 73 (758,543 steps >= 756,900);
-#   with Definitions: 683,244 rows -> 10,676 steps/epoch -> 70.9 -> 71 epochs.
-# The view's own trainable count (every slice's train side, after the twin rule) is what counts at
-# launch; `data.n_examples` and `run.epochs` are re-derived against it then, in the same commit.
+# 756900` ends it there (the schedule is pinned by `schedule_total_steps`, not by `epochs`). Re-derived
+# 2026-10-20 (WP-L) against the BUILT encode view's trainable count, which `scmd.train.v5e.identity`
+# computes (every slice's train side, after the twin rule) and which the check was run to confirm:
+#   556,042 rows shipped - 3,823 held out in the five slices = 552,219 trainable
+#   -> ceil(552,219 / 64) = 8,629 steps/epoch -> 756,900 / 8,629 = 87.72 -> epochs = 88
+#   (88 x 8,629 = 759,352 >= 756,900 > 87 x 8,629 = 750,723).
+# (Superseded: review F5's stand-in tally, 665,003 rows -> 10,391 steps/epoch -> 73 epochs, counted
+# before the encode stage refused rows over Lt / Ly — R17's 59,116 — and before Definitions was in.)
 #
 # THE ARMS. `pilot40m-v6-none.toml` (A0) and its siblings include this file and set `run.tier` and
 # `run.model_tier` and nothing else. One seed per arm; `init_seed_from_run` so the weights follow it.
 #
-# PLACEHOLDERS THAT REFUSE. `data.view_id` is refused by `check_view_id` (not 64 hex) and
-# `data.n_examples` against the view's trainable count (`scmd.train.v5e.identity`) until the encode
-# view exists (`/data/scmd/shards/corpus_v6_ml_view`). No host admits a v6 pilot tier yet
-# (`tests/unit/test_train_v6_configs.py`): placement is the orchestrator's.
+# THE VIEW (pinned 2026-10-20, WP-L). `data.view_id` is the built encode view's
+# (`/data/scmd/shards/corpus_v6_ml_view` -> `/data/scmd/scratch/v6/view/v6a-ml-cst2k-encode`, scmd-view/2,
+# stage `encode`, tokenizer cst2k_v6 1fe53b24…) and `data.n_examples` its trainable count; both are
+# checked by `check_view_id` / `identity` at launch. A GATE run additionally refuses a view whose code
+# moved since the build (`view_code_same`): the view was built from b3e32eb's view code and the
+# integration branch has since ADDED A6's allocator / DV decoder / a fixture field (no assembly change),
+# so a gate launch needs that refusal settled first (`doc/v6-view-build-2026-10-19.md` §6). No host
+# admits a v6 pilot tier yet (`tests/unit/test_train_v6_configs.py`): placement is the orchestrator's.
 
 include = "base.toml"
 
@@ -36,18 +42,18 @@ tier = "pilot40m-v6"
 model_tier = "pilot_v6"
 device = "auto"
 require_cuda = true
-# 73 x 10,391 = 758,543 >= 756,900 (see the arithmetic above); the run stops at 756,900
-epochs = 73
+# 88 x 8,629 = 759,352 >= 756,900 (see the arithmetic above); the run stops at 756,900
+epochs = 88
 init_seed_from_run = true
 
 [data]
 source = "shards"
 shard = "corpus_v6_ml_view"
 tokenizer = "cst2k"
-# PLACEHOLDER until the v6 encode view is built: `check_view_id` refuses it (not a 64-hex view_id)
-view_id = "placeholder:the-v6a-encode-view-is-not-built-yet"
-# PLACEHOLDER: review F5's six-family tally; refused against the view's trainable count at launch
-n_examples = 665003
+# the built encode view (v6a-ml-cst2k-encode, 2026-10-20)
+view_id = "9ba56a785b214a99e39625bfe0c4b2f666e45ddd79271c0584aa8105b397fb89"
+# the view's trainable count: 556,042 shipped, 3,823 held out by the five slices (`identity`, run)
+n_examples = 552219
 # the five database-level held-out slices (`scmd.data.view.splits2.assign_slices`, `schemas.V6_SLICES`):
 # a row trains when it is train-side in every one, by const id (`assignment_by_id`)
 split = "mathlib,p2m,ns_euler,init,std"

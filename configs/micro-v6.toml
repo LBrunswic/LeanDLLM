@@ -1,8 +1,8 @@
 # The `micro-v6` tier: the v6 smoke ladder's one-epoch rung. Model tier `micro_v6`
 # (`scmd.model.scmd.MICRO_V6`): `micro_v5e` with the ambient500 shown core (n_core 500, core_shown) and
 # the twin's index pool H = 1,024 (ruling R16, 2026-10-20, reverting R9's 2,048), so it reads the same v6
-# view the pilot reads; 7,677,697 parameters [d]. The same placeholders as `pilot40m-v6.toml` (view_id,
-# n_examples), refused the same way.
+# view the pilot reads; 7,677,697 parameters [d]. The same view pin as `pilot40m-v6.toml` (view_id,
+# n_examples = the trainable count 552,219, checked by `identity`); one epoch is 8,629 steps.
 
 include = "base.toml"
 
@@ -17,8 +17,8 @@ init_seed_from_run = true
 source = "shards"
 shard = "corpus_v6_ml_view"
 tokenizer = "cst2k"
-view_id = "placeholder:the-v6a-encode-view-is-not-built-yet"
-n_examples = 665003
+view_id = "9ba56a785b214a99e39625bfe0c4b2f666e45ddd79271c0584aa8105b397fb89"
+n_examples = 552219
 split = "mathlib,p2m,ns_euler,init,std"
 k_bucket = true
 len_bucket = true
