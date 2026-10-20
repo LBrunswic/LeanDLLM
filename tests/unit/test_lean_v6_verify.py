@@ -276,3 +276,87 @@ def test_cmd_v5e_verify_runs_end_to_end_on_a_fake_oracle_and_writes_the_v6_meta(
                                                                    "n_subst": 0, "n_fresh": 0}
     assert meta["memory"]["refused_families"] == ["p2m"] and meta["n_decode_errors"] == 1
     assert len(out.read_text().splitlines()) == 3
+
+
+# ══ R1 (maintainer, 2026-10-20): the --dense-names default follows the release ══════════════════
+def _release(d: Path, *, fmt: str = "scmdb/5", features=("binder_links", "locals_dense", "text_layer")) -> Path:
+    d.mkdir(parents=True, exist_ok=True)
+    (d / "MANIFEST.json").write_text(json.dumps({"format": fmt, "features": list(features),
+                                                 "database_id": "d" * 64}))
+    return d
+
+
+def test_the_dense_names_default_is_derive_on_a_v6a_release_and_reject_otherwise(tmp_path):
+    from scmd.lean import v5e_dense as VD
+    assert VD.default_mode(_release(tmp_path / "v6a")) == "derive"
+    # a v5e release: scmdb/5 without locals_dense (its served names ARE the kernel's)
+    assert VD.default_mode(_release(tmp_path / "v5e", features=("text_layer", "eqns"))) == "reject"
+    # the feature on another format is not a v6a
+    assert VD.default_mode(_release(tmp_path / "v4", fmt="scmdb/4")) == "reject"
+    with pytest.raises(VV.VerifyError, match="no default without the release's manifest"):
+        VD.default_mode(tmp_path / "missing")
+    pol = VD.resolve_mode(None, tmp_path / "v6a")
+    assert pol == {"effective": "derive", "given": None, "release_default": "derive"}
+    # an explicit flag wins and the manifest is not consulted (a missing one is fine)
+    assert VD.resolve_mode("reject", tmp_path / "missing") == {"effective": "reject", "given": "reject",
+                                                              "release_default": None}
+    with pytest.raises(VV.VerifyError, match="one of"):
+        VD.resolve_mode("print", tmp_path / "v6a")
+
+
+def test_the_cli_parser_leaves_the_flag_unset_so_the_release_decides():
+    import argparse
+
+    from scmd.eval import v5e_cli as C
+    p = argparse.ArgumentParser()
+    sub = p.add_subparsers()
+    C.register(sub)
+    ns = sub.choices["v5e-verify"].parse_args(["--draws", "x", "--out", "y", "--release", "r",
+                                               "--scmd-bench", "b", "--spec", "s"])
+    assert ns.dense_names is None
+
+
+@pytest.mark.parametrize("release_kind,given,effective,rewritten", [
+    ("v6a", None, "derive", True), ("v5e", None, "reject", False), ("v6a", "reject", "reject", False)])
+def test_cmd_v5e_verify_applies_and_records_the_effective_dense_policy(tmp_path, monkeypatch, release_kind,
+                                                                      given, effective, rewritten):
+    import argparse
+
+    from scmd.eval import v5e_cli as C
+    from scmd.lean import v5e_dense as VD
+
+    class Layer:
+        database_id = "d" * 64
+
+        def module_of(self, c):
+            return T_MATH.module
+
+        def parts(self, c):
+            return T_MATH.parts
+    release = _release(tmp_path / release_kind,
+                       features=("binder_links", "locals_dense") if release_kind == "v6a" else ("text_layer",))
+    pins = VV.OraclePins("b", "c0ffee", "s", "sha", "ws", "tc", "rev", str(release), "d" * 64)
+    monkeypatch.setattr(C, "_oracle", lambda args: (pins, FakeOracle(axioms=["propext"])))
+    monkeypatch.setattr(C, "_layer", lambda rel, db: Layer())
+    seen = []
+
+    def fake_invert(cands, **kw):
+        seen.append(len(cands))
+        return [(text, {"kind": "inverted", "n_subst": 1, "n_fresh": 0}) for _t, text in cands]
+    monkeypatch.setattr(VD, "invert_candidates", fake_invert)
+    draws = tmp_path / f"draws-{release_kind}-{given}"
+    draws.mkdir()
+    (draws / "draws.jsonl").write_text(json.dumps({"target": T_MATH.key, "c": 1, "text": ":= rfl"}) + "\n")
+    out = tmp_path / f"v-{release_kind}-{given}.jsonl"
+    args = argparse.Namespace(release=str(release), scmd_bench="b", spec="s", database_id="", jobs=1, cap_gb=6,
+                              heavy_cap_gb=12, slice_cap_gb=16, reserve_gb=8, python="", draws=[str(draws)],
+                              out=str(out), no_audit=False, no_guard=False, timeout_verdict="unverified",
+                              max_requests=20000, max_per_module=256, audit_mode="auto",
+                              dense_names=given, no_served_check=False)
+    assert C.cmd_v5e_verify(args) == 0
+    meta = json.loads(Path(str(out) + ".meta.json").read_text())
+    assert meta["dense_names"] == effective
+    assert meta["dense_names_policy"]["effective"] == effective
+    assert meta["dense_names_policy"]["given"] == given
+    assert bool(seen) is rewritten
+    assert meta["rewrite"]["n"] == (1 if rewritten else 0)

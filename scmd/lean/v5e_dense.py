@@ -3,12 +3,14 @@
 v6a's text stage renumbers every unit's locals AFTER the build's kernel-mode row check, and the
 verifier's kernel mode injects the stored type with the ORIGINAL canonical binder names. A model
 trained on served text writes the served (dense) names, so a correct proof can cite `x₂` where the
-header binds `x₃` and be rejected with `Unknown identifier`. The maintainer has not ruled on the
-policy (`doc/v6-gen1-implementation-2026-10-19.md`, decision 1); this module is the measurement
-instrument behind `v5e-verify --dense-names`:
+header binds `x₃` and be rejected with `Unknown identifier`. The maintainer RULED the policy on
+2026-10-20 (R1, `doc/v6-gen1-implementation-2026-10-19.md` §RULINGS: original text + compaction-map
+inversion), so this module is `v5e-verify --dense-names`, and its DEFAULT follows the release
+(`default_mode`): `derive` on a v6a release (format `scmdb/5` with `locals_dense` in its MANIFEST's
+`features`), `reject` on everything else — every v5e release, whose served names ARE the kernel's.
 
-- `reject` (the default): nothing is rewritten; the candidate is checked exactly as drawn, which is
-  what the verifier did before this flag existed.
+- `reject`: nothing is rewritten; the candidate is checked exactly as drawn, which is what the
+  verifier did before this flag existed (and still does, by default, on a v5e release).
 - `derive`: every distinct candidate's text goes through scmd-bench's `scmdb.dense_invert` — gate 5's
   derivation of the unit's compaction map from `text/modules/<M>.jsonl`, INVERTED on the candidate's
   local tokens (a bijective rename; the module's docstring states the rule) — and the verifier checks
@@ -34,6 +36,31 @@ from typing import Any, Sequence
 from scmd.lean.v5e_verify import Target, VerifyError
 
 DENSE_MODES: tuple[str, ...] = ("reject", "derive")
+#: The release format and feature that make served names differ from the kernel header's.
+DENSE_FORMAT, DENSE_FEATURE = "scmdb/5", "locals_dense"
+
+
+def default_mode(release: str | Path) -> str:
+    """R1's default for `--dense-names`, read off the release's `MANIFEST.json`: `derive` when the
+    release is a v6a (format `scmdb/5` with `locals_dense` in `features`), `reject` otherwise. A
+    release with no readable manifest is REFUSED rather than defaulted: the policy is a fact about
+    the release, and a guess would silently pick the wrong one."""
+    path = Path(release) / "MANIFEST.json"
+    try:
+        man = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise VerifyError(f"--dense-names has no default without the release's manifest ({path}): {exc}") from exc
+    feats = set(man.get("features") or ())
+    return "derive" if man.get("format") == DENSE_FORMAT and DENSE_FEATURE in feats else "reject"
+
+
+def resolve_mode(given: str | None, release: str | Path) -> dict[str, Any]:
+    """The effective policy and where it came from, as the verdicts meta records it:
+    `{"effective", "given", "release_default"}` (`given` None when the flag was not passed)."""
+    if given is not None and given not in DENSE_MODES:
+        raise VerifyError(f"--dense-names {given}: one of {DENSE_MODES}")
+    dflt = default_mode(release) if given is None else None
+    return {"effective": given if given is not None else dflt, "given": given, "release_default": dflt}
 
 
 def invert_candidates(cands: Sequence[tuple[Target, str]], *, scmd_bench: str | Path, release: str | Path,
@@ -86,4 +113,5 @@ def summarize(infos: Sequence[dict | None]) -> dict[str, Any]:
             "n_fresh": sum(int(i.get("n_fresh", 0)) for i in infos if i)}
 
 
-__all__ = ["DENSE_MODES", "invert_candidates", "summarize"]
+__all__ = ["DENSE_FEATURE", "DENSE_FORMAT", "DENSE_MODES", "default_mode", "invert_candidates", "resolve_mode",
+           "summarize"]

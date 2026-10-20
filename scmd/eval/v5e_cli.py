@@ -673,6 +673,10 @@ def cmd_v5e_verify(args: argparse.Namespace) -> int:
 
     from scmd.lean import v5e_dense as VD
 
+    # R1 (maintainer, 2026-10-20): the policy defaults by RELEASE — `derive` on a v6a (scmdb/5 with
+    # `locals_dense`), `reject` otherwise — and the effective one is what `_rewrite` and the meta read
+    dense = VD.resolve_mode(getattr(args, "dense_names", None), args.release)
+    args.dense_names = dense["effective"]
     pins, check = _oracle(args)
     memory = _memory(args)
     layer = _layer(args.release, pins.database_id)
@@ -694,6 +698,7 @@ def cmd_v5e_verify(args: argparse.Namespace) -> int:
                              "timeout_verdict": args.timeout_verdict,
                              "memory": memory.as_dict(), "audit_mode": str(args.audit_mode),
                              "dense_names": str(args.dense_names),
+                             "dense_names_policy": dense,
                              "rewrite": VD.summarize([c.rewrite for c in res.checked]),
                              "families": dict(sorted(Counter(VV.family_of_module(c.module)
                                                              for c in res.checked).items())),
@@ -1347,11 +1352,12 @@ def register(sub: Any) -> None:
                    help="what a candidate whose module worker timed out with it alone scores: "
                         "unverified ([S43f], the default) or rejected (code-tree training, "
                         "tree_train_prereg.json amendment A2)")
-    p.add_argument("--dense-names", choices=("reject", "derive"), default="reject",
+    p.add_argument("--dense-names", choices=("reject", "derive"), default=None,
                    help="a locals_dense release (v6a): `reject` checks every candidate as drawn (served "
                         "names the kernel header does not bind are rejected by Lean); `derive` inverts "
                         "the unit's compaction map on the candidate first (scmd.lean.v5e_dense). "
-                        "MEASUREMENT ONLY until the maintainer rules (v6-gen1 decision 1)")
+                        "DEFAULT by release (ruling R1, 2026-10-20): derive on scmdb/5 with locals_dense, "
+                        "reject otherwise; the meta records the effective policy")
     p.add_argument("--no-served-check", action="store_true",
                    help="--dense-names derive: do not read text/rows.jsonl to check each map's derivation")
     p.set_defaults(func=cmd_v5e_verify)
