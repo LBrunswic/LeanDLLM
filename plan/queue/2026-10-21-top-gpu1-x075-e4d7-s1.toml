@@ -1,0 +1,42 @@
+schema = 1
+name = "2026-10-21-top-gpu1-x075-e4d7-s1"
+created_at = "2026-10-21T08:50:00.000Z"
+until = "2026-10-22T12:00:00.000Z"
+host_id = "ws-rtx5080-top-gpu1"
+cuda_visible_devices = "1"
+
+note = """
+2026-10-21, orchestrator 8134b68f, under the maintainer's standing "schedule as needed" (2026-10-16) and "leverage what
+we have" (2026-10-20). X-075, the encoder/decoder ladder's 4+7 rung, seed 1, 100 epochs, trained on a 5080 under the
+maintainer's 2026-10-13 ruling (the ladder trains on the 5080s and draws on a 4090 with X-066).
+
+WHY THIS CARD. x075-e6d5-s1 (queue 2026-10-20-top-gpu1-x075-e6d5-r2) died a SECOND time at 20:02Z 2026-10-20, CUDA out of
+memory with 14.84 GiB ALLOCATED by PyTorch and only 30.91 MiB reserved-but-unallocated — under expandable_segments, so not
+fragmentation: the 6+5 rung does not fit a 16 GB 5080 at its configured micro-batch. Its remedy (smaller micro-batch with
+accumulation, or a 24 GB card) is a design change and is left to the maintainer / tree-train; its epoch-2 checkpoint
+(step 5,046) is kept. The card sat dark from 20:02Z. 4+7 s1 has had no card since 2026-10-16, when its queue on third GPU0
+(2026-10-13-third-gpu0-x075-e4d7-s1) lost its host; it has no run directory anywhere, so this is a from-scratch start.
+Its sibling 4+7 s2 runs this config on third GPU1 (16 GB 5080) at ~13.9 GB and 820 ms/step with no allocator setting.
+Job id, config and argv are those of the 2026-10-13 queue except paths (ladmin), the run_until deadline (10-25 -> 10-28,
+as its seed-2 sibling) and the allocator env, which changes no
+arithmetic (the 6+5 r2 precedent, e00a166).
+
+Estimate: 820 ms/step [m-rate, x075-e4d7-s2's metrics on third GPU1, 2026-10-20] x 252,300 steps ~ 57.5 h ~ 2.4 d [d] ->
+~Fri 2026-10-23 19:00Z; top GPU0 trains beside it, which slowed both top cards ~4% on 2026-10-17 (1.320 vs 1.373 s/step).
+expected_minutes (X-043, not a schema-1 field): ~3,450; timeout_s >= 2x. Every cut is bitwise-resumable and loses <= 1
+epoch; `touch /home/ladmin/scmd/pm/tree-train.STOP` stops the running job (exit 75).
+Run from a clean checkout of orch/tt-2026-10-16 at the commit that adds this file (host admission + queue only over e00a166).
+"""
+
+[[job]]
+id = "x075-e4d7-s1"
+title = "X-075 4+7 rung, seed 1, 100 epochs (resumable)"
+needs_gpu = false
+timeout_s = 600000
+on_fail = "continue"
+argv = ["/usr/bin/env", "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True", "/home/ladmin/miniconda3/envs/scmd/bin/python", "tools/run_until.py",
+        "--deadline", "2026-10-28T00:00:00Z", "--stop-file", "/home/ladmin/scmd/pm/tree-train.STOP",
+        "--rss-log", "/home/ladmin/scmd/pm/x075-e4d7-s1.rss.json", "--",
+        "/home/ladmin/miniconda3/envs/scmd/bin/python", "-m", "scmd.train.run",
+        "--config", "configs/pilot40m-v5e-e4d7.toml", "--run-id", "x075-e4d7-s1",
+        "--set", "seed=1", "--resume"]
