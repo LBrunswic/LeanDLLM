@@ -10,6 +10,8 @@ shown and not in `{target} ∪ BASE`, until `budget` rows are shown or every lis
 constant is never a slot, so it is never dealt. It is the only variant E3b measured that passes both
 the 0.55 tell bound (within-example folded AUC 0.522 under the popularity-matched draw) and the
 coverage rule (the target's D1 kept for 0.967 of print-family and 0.919 of term-family examples).
+0.55 was the bound E3b selected against; the signed gate is 0.60 since its 2026-10-05 amendment
+(`surface_probe_auc_folded_max`, `config/gates.toml`).
 
 THE DEEP VARIANT (`sym_deep`, arm 3 of `[S43h]`): SYM-total@64 as phase 1, unchanged, then a second
 symmetric round-robin over {target} ∪ BASE ∪ the phase-1 context of each row's `late` list (the

@@ -82,8 +82,11 @@ gpu_name = ""
 
 [eval]
 # the in-loop held-out score over the five slices (WP-C wires the per-slice rows and the stratified
-# limit): every 5,000 steps, 1,000 rows drawn per slice (`stratified`), 4 t-draws (the default is 2,
-# review F7), and at step zero so a broken eval is broken at the origin
+# limit): every 5,000 steps, 1,000 rows IN TOTAL spread over the slices by largest remainder
+# (`stratified`, `scmd.eval.heldout.stratified_limits`: 252 / 166 / 59 / 262 / 261 on the encode view's
+# 964 / 636 / 226 / 1,001 / 996 held-out rows), 4 t-draws (the default is 2, review F7), and at step zero
+# so a broken eval is broken at the origin. The deck designed and priced 1,000 rows PER slice; which of
+# the two the run reads is open (v6a model-choices report, MC-03)
 enabled = true
 every_steps = 5000
 limit = 1000

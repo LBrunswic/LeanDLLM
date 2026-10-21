@@ -30,8 +30,9 @@
 # that window holds 4 reads (10k, 15k, 20k, 25k), so "best + 3 stalls" could first fire at 25,000 —
 # the cap — and the rule would be the schedule wearing the trigger's name; at 1,000 it holds 20 reads
 # and the earliest firing is ~9,000. It also fixes what "three consecutive reads" MEANS: three reads
-# 1,000 steps apart is the window the deck's rule was written for. COST: a read (1,000 rows per slice,
-# stratified, 4 t-draws) is ~2 min, so 1,000-step reads add ~13-18% to the wall-clock (the r4 review's
+# 1,000 steps apart is the window the deck's rule was written for. COST: a read is priced at ~2 min for
+# 1,000 rows per slice and 4 t-draws (the deck's design; `[eval] limit = 1000` as inherited spreads 1,000
+# rows over all five slices instead — MC-03, open), so 1,000-step reads add ~13-18% to the wall-clock (the r4 review's
 # pricing for P1), and [eval].every_steps is one value for the whole run: ~757 reads ~ 25 h over the
 # 756,900-step trunk against ~5 h at A0's 5,000. Accepted here because (a) the in-loop eval never
 # touches the training RNG or the optimizer (A8 trains the same steps as A0), and (b) the alternative —

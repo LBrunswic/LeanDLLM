@@ -823,6 +823,16 @@ class RunSpec:
                 f"optim.warmup_steps ({self.warmup_steps}) is not shorter than the run "
                 f"({self.total_steps} steps), so the cosine never runs and the floor is never "
                 "reached")
+        if self.schedule_total_steps > self.total_steps:
+            # `epochs` is re-derived by hand when `n_examples` is re-pinned to a view, and a stale
+            # one stops the run before the schedule ends — mid-cooldown, or before the WSD decay
+            # starts at all (v6a's `epochs = 73` against the encode view's ~8,625 steps/epoch
+            # stops at ~630k of a 756,900-step trunk whose decay begins at 706,440).
+            raise RunError(
+                f"optim.schedule_total_steps ({self.schedule_total_steps}) is longer than the run "
+                f"({self.total_steps} steps = run.epochs {self.epochs} x {self.steps_per_epoch} "
+                "steps/epoch), so the run stops before the schedule reaches its floor. Raise "
+                "run.epochs to cover it")
         self.check_gate(self.gate)
 
     def check_curriculum(self) -> None:
