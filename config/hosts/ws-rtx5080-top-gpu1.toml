@@ -61,7 +61,10 @@ tiers_allowed = ["micro", "pilot40m", "pilot40m-v3", "pilot40m-screen",
                  "pilot40m-v5e-e6d5",
                  # 2026-10-21, orchestrator 8134b68f: X-075's 4+7 rung, seed 1 (never placed since third went out
                  # of service 2026-10-16), after 6+5 s1 died twice of CUDA OOM on this card
-                 "pilot40m-v5e-e4d7"]
+                 "pilot40m-v5e-e4d7",
+                 # 2026-10-22, orchestrator 8134b68f (the maintainer: "then you chose the next training"): X-071/X-072,
+                 # the workload's next path-B arms (doc/tree-train/workload-2026-10-12.md:137)
+                 "pilot40m-v5e-tac"]
 lock_path = "/home/ladmin/scmd/locks/gpu1.lock"
 intruder_poll_s = 60
 

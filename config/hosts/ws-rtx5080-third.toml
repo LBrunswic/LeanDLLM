@@ -47,7 +47,10 @@ tiers_allowed = ["micro", "pilot40m", "pilot40m-v3", "pilot40m-screen",
                  "pilot40m-v5e-e4d7",
                  # 2026-10-16, orchestrator 79eac270 on the maintainer's "schedule as needed" (the workload
                  # of doc/tree-train/workload-2026-10-12.md unchanged): X-075's 3+4 rung, seed 1
-                 "pilot40m-v5e-e3d4"]
+                 "pilot40m-v5e-e3d4",
+                 # 2026-10-22, orchestrator 8134b68f (the maintainer: "then you chose the next training"): X-071/X-072,
+                 # the workload's next path-B arms (doc/tree-train/workload-2026-10-12.md:137)
+                 "pilot40m-v5e-tac"]
 lock_path = "/home/jiaming/scmd/locks/gpu0.lock"
 intruder_poll_s = 60
 

@@ -1,0 +1,38 @@
+schema = 1
+name = "2026-10-22-third-gpu0-x072-s1"
+created_at = "2026-10-22T22:00:00.000Z"
+until = "2026-10-26T12:00:00.000Z"
+host_id = "ws-rtx5080-third"
+cuda_visible_devices = "0"
+
+note = """
+2026-10-22, orchestrator 8134b68f, on the maintainer's "pending evaluations first, then you chose the next training"
+(2026-10-22). X-072 flat tactic-span masking, seed 1, 100 epochs, pilot-40M 2+9 flat at v5e geometry (configs/pilot40m-v5e-tac.toml: pilot40m-v5e-ctl.toml
++ one objective knob; X-066 is its comparator, read on paired complement pass@32 at epoch 100 under the incumbent sampler).
+WHY THIS ARM: doc/tree-train/workload-2026-10-12.md:137 orders "X-071 and X-072 in parallel on other cards — path B's
+cheapest wins" after the tree arms; both are CODE READY (plan/EXPERIMENTS.md), never launched; X-069/X-070 wait for X-067 to
+read (workload :139). Training may run on any card (the maintainer, 2026-10-13); draws go to a 4090 with X-066.
+STARTS when X-075 3+4 s1 (x075-e3d4-s1) on this card has its epoch-100 checkpoint, no trainer and an empty GPU (~Fri 2026-10-23 18:00Z [d, its own step rate]),
+via /data/scmd/pm/orch-tt-5080-chain.sh. First a 400-step GPU smoke on its own run id (on_fail = stop): neither arm has run
+on a GPU (X-071's CPU micro smoke passed 2026-10-13). Estimate: X-066's 577 ms/step on a 4090 [m] x 1.313 (fleet-gpu-rates)
+~ 758 ms/step, 252,300 steps ~ 53 h [d]. Every cut is bitwise-resumable and loses <= 1 epoch;
+`touch /home/jiaming/scmd/pm/tree-train.STOP` stops the running job (exit 75). PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
+changes no arithmetic (the X-075 r2 precedent).
+"""
+
+[[job]]
+id = "tt-gpusmoke-tac-third"
+title = "X-072 flat tactic-span masking: 400-step GPU smoke (own run id)"
+needs_gpu = false
+timeout_s = 3600
+on_fail = "stop"
+argv = ["/usr/bin/env", "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True", "/home/jiaming/miniconda3/envs/scmd/bin/python", "tools/run_until.py", "--deadline", "2026-10-27T00:00:00Z", "--stop-file", "/home/jiaming/scmd/pm/tree-train.STOP", "--rss-log", "/home/jiaming/scmd/pm/tt-gpusmoke-tac-third.rss.json", "--", "/home/jiaming/miniconda3/envs/scmd/bin/python", "-m", "scmd.train.run", "--config", "configs/pilot40m-v5e-tac.toml", "--run-id", "tt-gpusmoke-tac-third", "--set", "seed=1", "--steps", "400"]
+
+[[job]]
+id = "x072-tac-s1"
+title = "X-072 flat tactic-span masking, seed 1, 100 epochs (resumable)"
+after = ["tt-gpusmoke-tac-third"]
+needs_gpu = false
+timeout_s = 500000
+on_fail = "continue"
+argv = ["/usr/bin/env", "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True", "/home/jiaming/miniconda3/envs/scmd/bin/python", "tools/run_until.py", "--deadline", "2026-11-02T00:00:00Z", "--stop-file", "/home/jiaming/scmd/pm/tree-train.STOP", "--rss-log", "/home/jiaming/scmd/pm/x072-tac-s1.rss.json", "--", "/home/jiaming/miniconda3/envs/scmd/bin/python", "-m", "scmd.train.run", "--config", "configs/pilot40m-v5e-tac.toml", "--run-id", "x072-tac-s1", "--set", "seed=1", "--resume"]
