@@ -140,8 +140,40 @@ def _checkpoint(cfg: Any, args: argparse.Namespace, spec: Any, device: str,
            # which run this is, from the checkpoint's OWN resolved config (the code-tree scorer
            # assigns arms by run tier and checks distinct_init; `tt_score`)
            "run_seed": cr.get("seed"), "run_tier": (cr.get("run") or {}).get("tier"),
-           "init_seed": init_seed_of(cr)}
+           "init_seed": init_seed_of(cr), "init_seed_source": "checkpoint config_resolved"}
+    if "run" not in cr:
+        # The trainer's checkpoint `config_resolved` is the TrainSpec's, which carries no `run`
+        # section, so `init_seed_of(cr)` would read every such run as `init_seed_from_run = False`
+        # and record 0 — wrongly for every code-tree run, whose config sets it true (and which
+        # `tt_score`'s distinct_init refusal would then reject). The run's own start records say
+        # what `scmd.train.run` actually built the weights with.
+        rec["init_seed"] = None
+        flags = start_record_init_flags(Path(cfg.run_dir(args.run)) / "metrics.jsonl")
+        if len(flags) == 1 and cr.get("seed") is not None:
+            rec["init_seed"] = int(cr["seed"]) if next(iter(flags)) else 0
+            rec["init_seed_source"] = "run start record (init_seed_from_run)"
     return model, ema, meta, rec
+
+
+def start_record_init_flags(metrics: Path) -> set[bool]:
+    """Every `init_seed_from_run` value the run's `start` events recorded (one per launch and
+    resume). One value is an answer; none, or two (a run resumed under a different config), is
+    not, and the caller then keeps the --config's reading."""
+    flags: set[bool] = set()
+    if not metrics.exists():
+        return flags
+    with open(metrics, "r", encoding="utf-8", errors="replace") as fh:
+        for line in fh:
+            if '"event":"start"' not in line and '"event": "start"' not in line:
+                continue
+            try:
+                rec = json.loads(line)
+            except ValueError:
+                continue
+            pl = rec.get("payload") or {}
+            if rec.get("event") == "start" and "init_seed_from_run" in pl:
+                flags.add(bool(pl["init_seed_from_run"]))
+    return flags
 
 
 def init_seed_of(resolved: Any) -> int | None:
@@ -423,7 +455,7 @@ def cmd_v5e_draw(args: argparse.Namespace) -> int:
     # job to tree_corpus_id(view_id, --tree-sidecar), so the sidecar grown with is the one trained on.
     check_checkpoint_view(args, ck, vman)
     if ck.get("init_seed") is not None:
-        common.update(init_seed=ck["init_seed"], init_seed_source="checkpoint config_resolved")
+        common.update(init_seed=ck["init_seed"], init_seed_source=ck["init_seed_source"])
     check_sampler_arm(str(args.sampler), causal=bool(model.cfg.causal),
                       tree=bool(getattr(model.cfg, "tree", False)),
                       where=f"checkpoint (run {args.run})")
