@@ -1,0 +1,57 @@
+schema = 1
+name = "2026-10-22-node1-k7-draws"
+created_at = "2026-10-22T21:50:00.000Z"
+until = "2026-10-24T12:00:00.000Z"
+host_id = "node1"
+cuda_visible_devices = "0"
+
+note = """
+2026-10-22, orchestrator 8134b68f, on the maintainer's "pending evaluations first, then you chose the next training"
+(2026-10-22 ~21:30Z). The code-tree campaign's epoch-100 headline draws for X-067 (tree) and X-066 (flat_ctl), both seeds,
+exactly as tests/fixtures/tree_train_prereg.json (SIGNED 2026-10-13, A1/A2) pins them: tree = TreeSampler policy
+sequential, temperature 0.7, ln 1024 (the model's), render_safe; flat = ConfidenceSampler l1, max_take_per_step 1, steps 512,
+early_exit, compact, shared_memory, temperature 0.7; draws_per_target 160; population test1000 (sha 6d09b412...); EMA
+weights at step 252,300 (epoch 100). NOT pinned by the prereg and chosen here BEFORE any e100 draw was seen: batch 32 with
+--oom-halve (the incumbent l1seq160's, x064_draws manifest), draw_seed 1 / load_seed 20261004 (v5e-draw's defaults, the
+incumbent's). Card class 4090 (node1), the prereg's validity rule. Campaign directory /data/scmd/data/tt_v1 (draws/<arm>/
+seed<s>/epoch100), laid out as tt-score reads it.
+PILOT (8 targets x 160, node1, same flags, at 6a80acf, /data/scmd/scratch/tree-train/k7-pilot): tree 0.0803 s/candidate,
+1,280 ok, 0 unfinished; flat 0.2344 s/candidate, 0 undecodable. Full job (1,000 x 160) ~3.6 h tree / ~10.4 h flat [d];
+timeouts ~3x. The pilot ALSO found that every manifest would have recorded init_seed 0 (the checkpoint's config_resolved
+carries no `run` section), which tt-score's distinct_init refusal would have rejected; 277642c, the parent of this file's commit, reads
+the run's own start records instead (tests/unit/test_eval_init_seed_record.py). X-066's checkpoints and metrics were copied
+from ws-rtx4090 (sha256 equal). Draws need render -> tree_print (tree jobs), v5e-verify --timeout-verdict rejected and the
+tree gold control before tt-score can read; K7/K8 also need X-068's two seeds at e100.
+"""
+
+[[job]]
+id = "k7-x067-s1-e100"
+title = "K7/K8 draw: X-067 tree, seed 1, epoch 100 (sequential, n=160)"
+needs_gpu = true
+timeout_s = 43200
+on_fail = "continue"
+argv = ["/usr/bin/env", "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True", "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-draw", "--config", "configs/pilot40m-tree.toml", "--set", "seed=1", "--run", "x067-tree-s1", "--step", "252300", "--population", "tests/fixtures/eval_populations_v5e.json", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--temperature", "0.7", "--n", "160", "--batch", "32", "--oom-halve", "--device", "cuda", "--sampler", "tree", "--tree-sidecar", "/data/scmd/scratch/tree-train/sidecar", "--tree-policy", "sequential", "--out", "/data/scmd/data/tt_v1/draws/tree/seed1/epoch100"]
+
+[[job]]
+id = "k7-x066-s1-e100"
+title = "K7 draw: X-066 flat control, seed 1, epoch 100 (l1seq, n=160)"
+needs_gpu = true
+timeout_s = 108000
+on_fail = "continue"
+argv = ["/usr/bin/env", "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True", "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-draw", "--config", "configs/pilot40m-v5e-ctl.toml", "--set", "seed=1", "--run", "x066-ctl-s1", "--step", "252300", "--population", "tests/fixtures/eval_populations_v5e.json", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--temperature", "0.7", "--n", "160", "--batch", "32", "--oom-halve", "--device", "cuda", "--sampler", "confidence", "--syntax", "l1", "--max-take-per-step", "1", "--steps", "512", "--early-exit", "--compact", "--shared-memory", "--out", "/data/scmd/data/tt_v1/draws/flat_ctl/seed1/epoch100"]
+
+[[job]]
+id = "k7-x067-s2-e100"
+title = "K7/K8 draw: X-067 tree, seed 2, epoch 100 (sequential, n=160)"
+needs_gpu = true
+timeout_s = 43200
+on_fail = "continue"
+argv = ["/usr/bin/env", "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True", "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-draw", "--config", "configs/pilot40m-tree.toml", "--set", "seed=2", "--run", "x067-tree-s2", "--step", "252300", "--population", "tests/fixtures/eval_populations_v5e.json", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--temperature", "0.7", "--n", "160", "--batch", "32", "--oom-halve", "--device", "cuda", "--sampler", "tree", "--tree-sidecar", "/data/scmd/scratch/tree-train/sidecar", "--tree-policy", "sequential", "--out", "/data/scmd/data/tt_v1/draws/tree/seed2/epoch100"]
+
+[[job]]
+id = "k7-x066-s2-e100"
+title = "K7 draw: X-066 flat control, seed 2, epoch 100 (l1seq, n=160)"
+needs_gpu = true
+timeout_s = 108000
+on_fail = "continue"
+argv = ["/usr/bin/env", "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True", "/home/maxbrain/miniconda3/envs/scmd-t211/bin/python", "-m", "scmd.eval.cli", "v5e-draw", "--config", "configs/pilot40m-v5e-ctl.toml", "--set", "seed=2", "--run", "x066-ctl-s2", "--step", "252300", "--population", "tests/fixtures/eval_populations_v5e.json", "--release", "/data/scmd/scratch/v5e/ml/release-b5", "--temperature", "0.7", "--n", "160", "--batch", "32", "--oom-halve", "--device", "cuda", "--sampler", "confidence", "--syntax", "l1", "--max-take-per-step", "1", "--steps", "512", "--early-exit", "--compact", "--shared-memory", "--out", "/data/scmd/data/tt_v1/draws/flat_ctl/seed2/epoch100"]
