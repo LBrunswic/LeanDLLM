@@ -73,9 +73,11 @@ from scmd.train.metrics import utc_epoch, utc_stamp
 RATE_WINDOW_STEPS: Final[int] = 2_000
 
 #: A heartbeat rides on a completed optimizer step (`metrics.py`: that is what makes it mean "the
-#: loop completed a step"), and `[supervise].heartbeat_s` is 30 in every shipped config. Six
-#: intervals, so a checkpoint write, a slow epoch boundary and one missed beat do not between them
-#: declare a healthy run dead. Raise it, never lower it: a false DEAD on a live 33-hour run is the
+#: loop completed a step"), and `[supervise].heartbeat_s` is 60 in every shipped config
+#: (`configs/base.toml`), so this is three intervals. It was sized as six intervals of a 30 s beat,
+#: so that a checkpoint write, a slow epoch boundary and one missed beat do not between them
+#: declare a healthy run dead; at 60 s that margin is halved, and whether to restore it (360 s) is
+#: the maintainer's value choice (WP-M X4-07), not this comment's. Raise it, never lower it: a false DEAD on a live 33-hour run is the
 #: expensive direction, since the operator's response to DEAD is to relaunch onto a held card.
 STALE_AFTER_S: Final[float] = 180.0
 
