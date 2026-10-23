@@ -1393,7 +1393,7 @@ def test_a_family_filter_restricts_the_stream_and_nothing_else(runbox_v6):
         assert st.index_sha256 != r0.trainer.stream.index_sha256
         # the source is A0's: universe (= distractor pool), n_examples, eval design
         assert ra.source.universe == r0.source.universe and ra.source.n_examples == n
-        assert ra.evaluator.as_dict() == r0.evaluator.as_dict()
+        assert _eval_identity(ra.evaluator) == _eval_identity(r0.evaluator)
         # the record: the TrainConfig and the start event name the filter and the kept rows
         rec = ra.trainer.cfg.resolved()["train_families"]
         assert rec == {"families": A1_FAMILIES, "n_rows": len(kept),
@@ -1515,7 +1515,7 @@ def test_a_subsample_restricts_the_stream_and_nothing_else(runbox_v6):
         st = rb.trainer.stream
         assert type(st) is IndexStream and list(st.universe) == kept and st.n_examples == k
         assert rb.source.universe == r0.source.universe and rb.source.n_examples == n
-        assert rb.evaluator.as_dict() == r0.evaluator.as_dict()
+        assert _eval_identity(rb.evaluator) == _eval_identity(r0.evaluator)
         rec = rb.trainer.cfg.resolved()["train_subsample"]
         assert rec == {"n": k, "seed": 7, "n_rows": k, "rows_sha": subsample_rows_sha(k, 7, kept),
                        "n_universe": n}
@@ -1569,3 +1569,11 @@ def test_a_subsampled_run_resumes_bitwise_and_refuses_another_subsample(runbox_v
                            supervise=False, run_id="sf")
     finally:
         store.close()
+
+
+def _eval_identity(ev) -> dict:
+    """An evaluator's description less its build wall-clock: `build_wall_s` is a timing, and two
+    builds of the same evaluator round it differently on a loaded host (0.01 vs 0.0, 2026-10-23)."""
+    d = dict(ev.as_dict())
+    d.pop("build_wall_s", None)
+    return d
