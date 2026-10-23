@@ -234,7 +234,8 @@ assembly of a given `(epoch, row)` is bit-identical with and without the key
   `steps_per_epoch`, `epochs`, `total_steps` are A0's — budget units, not passes over the kept rows. A1 and
   A0 run the same steps under the same `optim.schedule_total_steps = 756900`, which the key REQUIRES (the
   anneal length is declared, never inferred from an `epochs` whose meaning changed). A checkpoint's
-  `epochs_completed` (eval side, `step // steps_per_epoch`) is therefore an A0-equivalent budget epoch.
+  `epochs_completed` (eval side, `step // steps_per_epoch` when the step is a whole number of epochs,
+  None otherwise) is therefore an A0-equivalent budget epoch.
 - The STREAM's epoch is one pass over the kept rows (stand-in: 226,829 rows → 3,545 steps per pass → ≈ 71
   passes in the 1× budget, ≈ 213 in the 3× trunk) and its digest covers exactly those rows.
 - `TrainConfig.train_families` records `{families, n_rows, rows_sha}` (omitted when unset, so every
@@ -306,7 +307,10 @@ is read").
   bridge-ref/none-l1seq-s1-e100.per_target.jsonl`** (+ `.meta.json`: sampler `l1seq/steps=512/T=0.7`,
   160 draws per target, 1,000 targets, the [S43f] floor's 119) — its complement pass@32 re-derives
   §4c's **0.2254** (881 targets) exactly, and the parallel file's 0.1025. Statement-identical carried
-  keys: 805, all in the reference; 703 after the v5e floor (fewer after v6's own floor). Caveats: the
+  keys: 805, all in the reference, 793 in the scored population (the bridge pairs identical ∩ the
+  scored names ∩ the reference, and 12 identical keys are not names of the provisional fixture's
+  mathlib population); 691 after the v5e floor (fewer after v6's own floor) — re-derived when the
+  fixture is final (WP-M V12-g01). Caveats: the
   re-draw ran on mixed cards (RTX 5080 / 4090, chunked) — harmless for a level comparison between two
   different models, which GAP-M7-008's one-card rule (a PAIRED difference of one checkpoint) does not
   cover; and the reference assumes a1 draws at `steps = 512` — if the v6 `Ly` decision moves the draw
