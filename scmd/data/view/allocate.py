@@ -1134,7 +1134,17 @@ class DvSerializer:
         ser, a = self.allocate(i, seed=seed, epoch=epoch, capacity=capacity)
         if a.refused:
             return a
-        return to_example(ser, a)
+        x = to_example(ser, a)
+        # ⟨self⟩ (design note P-1: a STATIC token, not a D-id). The view stores a self-reference as a
+        # hole like any reference, and `serialize` drops it from the constants (counted
+        # `self_reference_*`), so the position is syntax with a HOLE id; the served token is the
+        # view's `⟨self⟩` (`manifest.tokenizer.self_id`), as `V5eAssembler` writes it. Found by the
+        # A6 source's first collate (WP-E3): `collate_dv` refuses a HOLE as a static id.
+        sid = (getattr(self.s, "manifest", None) or {}).get("tokenizer", {}).get("self_id")
+        if sid is not None:
+            from scmd.data.view.dv_example import HOLE_ID as _H
+            x.tok = [int(sid) if (t == _H and d < 0) else t for t, d in zip(x.tok, x.dyn)]
+        return x
 
 
 # ---- the dump `lc check view` reads (handoff §2) ---------------------------------------------------

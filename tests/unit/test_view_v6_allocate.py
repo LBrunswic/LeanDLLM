@@ -382,11 +382,13 @@ def test_on_the_fixture_shown_entries_begin_with_heads_and_the_self_reference_is
     assert a1.dyn == a2.dyn and dump_record("x", a1, salt=b"s") == dump_record("x", a2, salt=b"s")
 
 
-def test_nothing_imports_the_allocator_but_its_three_function_local_users():
+def test_nothing_imports_the_allocator_but_its_function_local_users():
     """Phase 1 was inert: only `cli2`'s `dv-dump` imported it. Phase 2 adds two importers, each INSIDE a
     function so importing their module does not load it: the data half's `dvlinks` (the build's term
     scoping) and the model half's `decode2.decode_proof_dv` (numbering derived after decoding, Q8 option 1).
     M3 never imports it — the model sees no D-id — and the contract `dv_example` names it in prose only.
+    WP-E3 (the integration) adds the fourth, again function-local: M5's A6 training source
+    (`scmd/train/dv_source.py`: `DvSerializer`, `assembler_for`, `tokens_for`, the dynamic-card check).
     Read off the import statements (AST), not the text."""
     import ast
 
@@ -406,7 +408,7 @@ def test_nothing_imports_the_allocator_but_its_three_function_local_users():
             if mod == "scmd.data.view.allocate":
                 hits.setdefault(p.relative_to(REPO).as_posix(), []).append(node.col_offset)
     assert sorted(hits) == ["scmd/data/view/cli2.py", "scmd/data/view/decode2.py",
-                            "scmd/data/view/dvlinks.py"], sorted(hits)
+                            "scmd/data/view/dvlinks.py", "scmd/train/dv_source.py"], sorted(hits)
     assert all(c > 0 for cs in hits.values() for c in cs), "imported inside a function only"
     assert not any(p.startswith("scmd/model/") for p in hits)
     xsrc = (REPO / "scmd/data/view/dv_example.py").read_text(encoding="utf-8")

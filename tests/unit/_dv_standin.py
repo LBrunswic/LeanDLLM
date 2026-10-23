@@ -1,70 +1,21 @@
-"""The model package's STAND-IN for the A6 example contract, and the examples its tests read.
+"""Synthetic A6 examples for the model package's tests, built on the REAL contract.
 
-`scmd.data.view.dv_example` (`scmd-dv-example/1`) is WP-E2-data's, committed on `v6/wp-e2-data`
-(65d677b) and not on this branch. This file mirrors its three dataclasses FIELD FOR FIELD — the
-names `scmd.train.dv.collate_dv` reads — and builds them from `scmd.data.view.allocate.allocate`'s
-own output (the reference, not edited here), so a test exercises the real numbering. When the
-contract lands, the integrator replaces `DvEntry` / `DvAnchor` / `DvExample` here by imports of the
-real ones; `from_allocation` is then the producer's job and this file shrinks to `example_*`.
+WP-E2-model wrote this file as a STAND-IN for `scmd.data.view.dv_example` (`scmd-dv-example/1`),
+which was on the data half's branch then; it mirrored the three dataclasses field for field. The
+integration (WP-E3) swapped the mirror for the real imports: `DvEntry` / `DvAnchor` / `DvExample`
+below ARE the contract's, and every example built here passes `DvExample.check()` (DV1–DV4, D8
+SegOrder, the anchors, R14's couples) before a test sees it. What stays is what the real producer
+(`allocate.DvSerializer.example`, over a built view) cannot give a unit test cheaply: small hand-made
+and seeded LEARNABLE examples, numbered by the real `allocate`.
 """
 from __future__ import annotations
 
 import random
-from dataclasses import dataclass, field
 from typing import Any, Sequence
 
 from scmd.common.schemas import EOS_ID, N_SPECIAL
 from scmd.data.view.allocate import LocalOcc, Segment, allocate, rank_of
-
-KIND_CODE = {"plain": 0, "term": 1, "hyp": 2, "constant": 3, "type": 4}
-HOLE_ID = -1
-
-
-@dataclass(frozen=True)
-class DvEntry:
-    label: str
-    start: int
-    end: int
-    tier: str
-    head_dyn: int
-
-    @property
-    def stub(self) -> bool:
-        return self.tier == "stub"
-
-
-@dataclass(frozen=True)
-class DvAnchor:
-    dyn: int
-    source: str
-    decl_pos: int
-    entry: int = -1
-    mentions: tuple[int, ...] = ()
-
-
-@dataclass
-class DvExample:
-    i: int
-    seed: Any
-    epoch: int
-    tok: list[int]
-    dyn: list[int]
-    is_decl: list[bool]
-    decl_of: list[int]
-    kind: list[int]
-    seg: list[int]
-    rank: list[int]
-    segments: list[tuple[str, int, int]]
-    entries: list[DvEntry]
-    anchors: list[DvAnchor]
-    entity_kind: list[str]
-    entity_const: list[int]
-    k: int
-    k_pre: int
-    proof_spans: list[tuple[int, int]] = field(default_factory=list)
-    couple: list[tuple[int, tuple[int, ...]]] = field(default_factory=list)
-    refusals: dict[str, int] = field(default_factory=dict)
-    diag: dict[str, int] = field(default_factory=dict)
+from scmd.data.view.dv_example import HOLE_ID, KIND_CODE, DvAnchor, DvEntry, DvExample  # noqa: F401
 
 
 def from_allocation(segments: Sequence[Segment], toks: Sequence[Sequence[int]],
@@ -106,11 +57,13 @@ def from_allocation(segments: Sequence[Segment], toks: Sequence[Sequence[int]],
             uses = tuple(u for u in range(n) if a.decl_of[u] == p and not a.is_decl[u])
             if uses:
                 couple.append((p, uses))
-    return DvExample(i=i, seed=0, epoch=0, tok=tok, dyn=list(a.dyn), is_decl=list(a.is_decl),
-                     decl_of=list(a.decl_of), kind=[KIND_CODE[x] for x in a.kind],
-                     seg=list(a.seg), rank=ranks, segments=segs, entries=entries, anchors=anchors,
-                     entity_kind=list(a.entity_kind), entity_const=const, k=a.k, k_pre=a.k_pre,
-                     proof_spans=list(proof_spans), couple=couple)
+    ex = DvExample(i=i, seed=0, epoch=0, tok=tok, dyn=list(a.dyn), is_decl=list(a.is_decl),
+                   decl_of=list(a.decl_of), kind=[KIND_CODE[x] for x in a.kind],
+                   seg=list(a.seg), rank=ranks, segments=segs, entries=entries, anchors=anchors,
+                   entity_kind=list(a.entity_kind), entity_const=const, k=a.k, k_pre=a.k_pre,
+                   proof_spans=list(proof_spans), couple=couple)
+    ex.check()
+    return ex
 
 
 def example_hand(*, i: int = 0) -> DvExample:

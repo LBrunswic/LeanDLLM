@@ -91,6 +91,8 @@ class InLoopEval:
         self.spec = spec
         self.build_wall_s = build_wall_s
         self.n_scored = 0
+        #: A6 (WP-E3): chunks refused whole at load; None on every non-DV design
+        self.dv_empty_chunks: int | None = None
 
     # ── construction ────────────────────────────────────────────────────────────────────────────
     @classmethod
@@ -130,6 +132,16 @@ class InLoopEval:
                              eos_terminator=bool(getattr(run_spec, "eos_terminator", False)))
                if arm == "scmd"
                else ArObjective(scoring=str(getattr(run_spec, "ar_scoring", "all"))))
+        dv = bool(getattr(source, "is_dv", False))
+        if dv:
+            # A6 (WP-E3): the same estimator over A6's joint columns — `DvObjective` at DEFAULT
+            # weights with the arm's target (its `<eos>`), whose `score_positions` / `fold` are
+            # `MdlmObjective`'s shape, so the class split and the t = 1 pointer rows read alike
+            # (CLASS_POINTER is a pointer at a declaration; an ALLOCATE is content).
+            from scmd.model.objective import DvObjective
+            obj = DvObjective(p_tac=float(getattr(run_spec, "p_tac", 0.0)),
+                              seed=int(getattr(run_spec, "seed", 0)),
+                              eos_terminator=bool(getattr(run_spec, "eos_terminator", False)))
 
         t0 = time.time()
         # BUILD ON THE CPU. `ShardSource.__call__` moves to `self.device`; pointing it at the CPU
@@ -139,6 +151,7 @@ class InLoopEval:
         prev_device = getattr(source, "device", device)
         prev_ds = getattr(source, "ds", None)
         built: list[tuple[Any, list[Any]]] = []
+        n_empty = 0
         try:
             source.device = "cpu"
             # The held-out view is at the HEADLINE K distribution even when training draws from a
@@ -147,6 +160,13 @@ class InLoopEval:
             for ch in design.chunks:
                 batch = source(list(ch.rows))
                 corr: list[Any] = []
+                if dv and _dv_empty(batch):
+                    # every row of this (membership-uniform) chunk was refused at load: it scores
+                    # nothing — zero in every sum, so each population's ratio is exact over the rows
+                    # served — and is counted, never silently dropped
+                    n_empty += 1
+                    built.append((batch, corr))
+                    continue
                 if arm == "scmd":
                     for tval in design.t_grid:
                         tv = torch.full((len(ch.rows),), float(tval))
@@ -161,9 +181,12 @@ class InLoopEval:
             if prev_ds is not None:
                 source.ds = prev_ds
 
-        return cls(design=design, built=built, objective=obj, arm=arm, device=device,
-                   autocast=str(getattr(run_spec, "autocast", "bf16")), spec=eval_spec,
-                   build_wall_s=round(time.time() - t0, 2))
+        ev = cls(design=design, built=built, objective=obj, arm=arm, device=device,
+                 autocast=str(getattr(run_spec, "autocast", "bf16")), spec=eval_spec,
+                 build_wall_s=round(time.time() - t0, 2))
+        if dv:
+            ev.dv_empty_chunks = n_empty
+        return ev
 
     # ── scoring ─────────────────────────────────────────────────────────────────────────────────
     def score(self, model: Any, *, step: int, ema: Any = None,
@@ -297,7 +320,7 @@ class InLoopEval:
         return out
 
     def as_dict(self) -> dict[str, Any]:
-        return {
+        out = {
             "enabled": True,
             "cadence_steps": self.spec.every_steps,
             "at_step_zero": self.spec.at_step_zero,
@@ -306,6 +329,16 @@ class InLoopEval:
             "batches_on": "cpu",
             "design": self.design.as_dict(),
         }
+        if self.dv_empty_chunks is not None:
+            # A6 only: chunks every row of which the producer refused at load (scored as zeros)
+            out["dv_empty_chunks"] = int(self.dv_empty_chunks)
+        return out
+
+
+def _dv_empty(batch: Any) -> bool:
+    from scmd.model.objective import DV_EMPTY
+
+    return isinstance(batch, Mapping) and DV_EMPTY in batch
 
 
 # ══ P17: the class split and the t = 1 pointer metrics ═══════════════════════════════════════════
