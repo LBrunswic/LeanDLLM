@@ -94,10 +94,12 @@ def test_the_trunk_is_a_wsd_schedule_of_756900_steps_with_a_50k_cooldown_at_3x()
 
 def test_re_pinning_n_examples_without_re_deriving_epochs_is_refused():
     """The encode view's 552,219 train-side rows give 8,629 steps/epoch, so the placeholder's 73 epochs
-    stop at 629,917 — before the WSD decay starts at 706,440. `RunSpec` refuses it; 88 covers it."""
+    stop at 629,917 — before the WSD decay starts at 706,440. `RunSpec` refuses it; 88 covers it, and
+    88 is what the config carries since WP-L pinned it (f939043)."""
     with pytest.raises(R.RunError, match="schedule_total_steps .756900. is longer than the run"):
-        _spec("pilot40m-v6", seed=1, **{"data.n_examples": 552_219})
-    spec = _spec("pilot40m-v6", seed=1, **{"data.n_examples": 552_219, "run.epochs": 88})
+        _spec("pilot40m-v6", seed=1, **{"data.n_examples": 552_219, "run.epochs": 73})
+    spec = _spec("pilot40m-v6", seed=1)
+    assert (spec.epochs, spec.steps_per_epoch) == (88, 8_629)
     assert spec.total_steps >= TRUNK_STEPS > (spec.epochs - 1) * spec.steps_per_epoch
 
 
