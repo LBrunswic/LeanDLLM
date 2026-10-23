@@ -208,6 +208,24 @@ def test_the_config_refuses_a_tree_knob_that_does_nothing_or_cannot_work(bad, ma
         cfg(**bad)
 
 
+def test_tree_with_core_shown_is_refused():
+    """WP-M V13-01: `core_shown` under `tree` was ACCEPTED and half-applied — the encoder anchors a
+    core token to the slot showing its constant and the flat `decoder_input` adds `core_input`, but
+    `tree_decoder_input` never did, so a tree model's core leaf read its static row alone. The pair
+    is refused until the maintainer decides whether an A4 tree tier reads a core leaf through
+    `core_input`. No registered tier or committed config combines the two (`test_v6m_b14.py`), so
+    no existing build moves."""
+    with pytest.raises(ValueError, match="tree with core_shown"):
+        cfg(n_core=4, anchor="late", core_shown=True)
+    # the natural A4 construction: a v6 tier (core shown) with PILOT_TREE's canvas
+    with pytest.raises(ValueError, match="maintainer's design question"):
+        replace(TIERS["pilot_v6"], tree=True, ln=PILOT_TREE.ln)
+    # the refusal is the PAIR's: the tree twin without the switch builds, the flat twin keeps it
+    twin = Scmd(cfg(n_core=4, anchor="late"))
+    assert twin.cfg.tree and twin.cfg.n_core == 4 and not twin.cfg.core_shown
+    assert replace(flat_of(twin.cfg), core_shown=True).core_shown
+
+
 def test_the_tree_fields_default_off_and_a_flat_model_has_no_tree_table():
     c = ScmdConfig(vocab_size=V, d=24, h=2, n_enc=1, n_dec=1)
     assert (c.tree, c.n_cons, c.n_slots, c.ln, c.tree_pe, c.anc_bias) == (

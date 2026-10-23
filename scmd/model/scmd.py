@@ -584,6 +584,14 @@ class ScmdConfig:
                     "tree with ptr_gate: the gated head returns LOG-PROBS over [V_out + K], and a raw "
                     "constructor block concatenated to them is not one distribution. The tree's "
                     "output is raw logits; a gated tree head is a second design")
+            if self.core_shown:
+                raise ValueError(
+                    "tree with core_shown: the encoder anchors a shown core token, but "
+                    "`tree_decoder_input` never applies `core_input` (the flat `decoder_input` "
+                    "does), so a core leaf would read its static row alone — the switch "
+                    "half-applied. Whether an A4 tree tier reads a core leaf through `core_input` "
+                    "is the maintainer's design question (WP-M V13-01); until it is decided the "
+                    "pair is refused")
             axes = {"tree_depth rows (MAX_DEPTH)": TREE_MAX_DEPTH,
                     "tree_child rows (MAX_CHILD)": TREE_MAX_CHILD,
                     "tree_cons rows (n_cons)": self.n_cons,
