@@ -60,7 +60,7 @@ changed** · **what is not claimed**. Orchestrator session 8134b68f. Earlier dec
 - **X-075 3+4 s2 completed** on top GPU0. The chain started **X-071 s1** at 04:09Z, and its 400-step smoke passed.
 - **WP-M** (v6 gen-1 hardening, maintainer-approved) asked for GPU time. It has a ≤ 4 h node1 window at the first K7
   boundary for O1 (pre-flight) + O4 (micro-v6 smoke). `orch-k7-window.sh` opens it and closes it on `k7-window.DONE`
-  or at the cap. O2/O3 are CPU work and wait on the R4 P2M owner.
+  or at the cap. O2/O3 are CPU work and wait on the owner of the P2M dump (`scmd-bench-lead/v6-wpd`). **Terms I set for the window (13:00Z):** WP-M's runbook is `/data/scmd/scratch/v6/wp-m/O/runbook.md`. A scratch host-config overlay (`SCMD_CONFIG_DIR`) may admit `pilot40m-v6-none`, `ar40m-v6` and `micro-v6` on node1 for `wpm-*` run ids only. No admission is committed, because the trunk's belongs in its launch commit. Nothing it produces is an `[m]` row or a report, and the runs use `expandable_segments`, like every queue I launch.
 
 ## 4 · What is not claimed
 
