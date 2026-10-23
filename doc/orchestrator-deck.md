@@ -1,4 +1,4 @@
-# SCMD fleet — the week ahead · 2026-10-22 (22:05Z)
+# SCMD fleet — the week ahead · 2026-10-23 (11:45Z)
 
 > *Analysis deck. Nothing here moves a `config/gates.toml` threshold, edits an `[m]` figure, or
 > emits a report. Every figure names the artifact it was reduced from.*
@@ -20,14 +20,14 @@ changed** · **what is not claimed**. Orchestrator session 8134b68f. Earlier dec
 
 **What the chart says.**
 
-- **6 of 7 cards work**, and all six have their next job armed. hyperlolipop is dark on purpose.
-- **node1 is drawing the code-tree campaign's epoch-100 headline**: X-067 and X-066, both seeds, at the
-  pre-registration's sampler pins. It finishes ~Sat 01:45Z [d, from an 8-target pilot on the card].
-- **Next training, my choice as you asked:**
-  - **X-068 seed 2** follows seed 1 on ws-rtx4090 (~Fri 18:00Z → ~Sun 22:00Z). K7 and K8 are both unread without it.
-  - **X-071 and X-072**, both seeds, take the four 5080s as each X-075 rung reaches epoch 100 (Fri 04:00Z → Sat 04:30Z).
-- **Gaps:** node1 from ~Mon 02:00Z, ws-rtx4090 from ~Sun 22:00Z and the 5080s from Sun–Mon. Their next designed work
-  (X-069/X-070) waits for X-067 to read, by the workload's own rule.
+- **6 of 7 cards work** after third was dark 9.5 h overnight (§3). hyperlolipop is dark on purpose.
+- **The K7/K8 headline draws cost ~152 h on node1, not ~28.** The 8-target pilot was 4–9× too fast. Measured: ~32 h per
+  tree run and ~44 h per flat run. The queue now ends ~Thu 29 Oct 23:30Z [d]. **ws-rtx4090 can take its tail** after
+  X-068 s2 (~Sun 22:00Z), because the pre-registration allows any card of the 4090 class.
+- **WP-M (v6 gen 1) gets node1 for ≤ 4 h at the first K7 job boundary**, ~Sat 19:30Z. A watcher opens and closes the
+  window by itself.
+- **Next training is all on:** X-071 s1 is training (smoke ok). X-071 s2 and X-072 s1/s2 chain from X-075 on Sat; X-068 s2
+  chains from seed 1 tonight.
 
 ---
 
@@ -35,45 +35,38 @@ changed** · **what is not claimed**. Orchestrator session 8134b68f. Earlier dec
 
 | # | decision | fills | cost | why it is yours |
 |---|---|---|---|---|
-| 1 | **X-068's draw policy:** the prereg says `sequential`, but the causal tree-AR model can only decode `preorder` (`tree_sample.py:586`; `tt_score.py:641` reads it at `preorder`). Raised at `9091667`, and I found no ruling. | node1 ~Sat 01:45Z (X-068 s1's e100 draw) | none | It reads a signed pre-registration. |
-| 2 | **Tree printing for scoring:** `tt-score` refuses an unprinted tree job, and `v5e-print-trees` exists only on `v6/wp-i-tree` (built for Lean v4.34). | blocks the K7/K8 read, not a card | CPU, ≤ 16 h [design] | Tree-train's code: port or rebuild it at the v5e pins. |
-| 3 | **X-075 6+5 on a 24 GB card**, or a smaller micro-batch on a 5080 | node1 or ws-rtx4090 from Sun/Mon | ~61 card-h per seed | Your 10-13 ruling put the ladder on the 5080s. |
-| 4 | **[S43h]'s min-loss paired read** needs the owner's scorer extension | — | hours | The [S43h] owner's code. |
+| 1 | **X-068's draw policy:** the prereg says `sequential`, but the causal tree-AR model can only decode `preorder` (`tree_sample.py:586`; `tt_score.py:641`). No ruling found. | ws-rtx4090 from ~Sun 22:00Z | none | It reads a signed pre-registration. |
+| 2 | **Tree printing for scoring:** `v5e-print-trees` exists only on `v6/wp-i-tree` (Lean v4.34). | blocks the K7/K8 read | CPU, ≤ 16 h [design] | Tree-train's code. |
+| 3 | **Draw cost:** K7/K8 needs ~6 draws × 32–44 h on the 4090 class (~10 card-days). A larger batch might be faster, but changing it now would make the arms differ in batch, and only you can trade that against the pre-registration's "no sampler knob after seeing draws". | — | — | It touches a signed protocol. |
+| 4 | **X-075 6+5 on a 24 GB card** | after K7 | ~61 card-h per seed | Your 10-13 ruling. |
+| 5 | **third:** two stops in three days (a console reboot 10-20, an abrupt stop 10-23). It only gets resumable work. | — | — | Hardware the box owner controls. |
 
-**Recommendation:** rule on 1 before Saturday 01:45Z, or node1 idles after the K7 draws until you do.
-
----
-
-## 3 · What changed since the 21 Oct deck
-
-- **[S43h] is fully drawn, verified and scored.** Verification of every epoch-100 and min-loss group finished 09:16Z,
-  and `v5e-score` wrote `/data/scmd/data/s43h_v1/score-final` (rc 0). The verdict is quoted on the experiments deck.
-- **X-067 seed 2 completed 100 epochs** on node1 at 18:47Z. node1 then sat in its planned gap for 3 h until your instruction.
-- **Evaluations launched (node1, 21:44Z):** the K7/K8 headline draws, in `2026-10-22-node1-k7-draws` (`4005b3d`).
-  - **Pilot first.** 8 targets × 160 per sampler on node1: tree 0.080 s and flat 0.234 s per candidate. All 1,280 tree
-    draws were `ok`, and the flat draws had 0 undecodable.
-  - **The pilot caught a defect that would have voided the read.** Every draw manifest would have recorded
-    `init_seed 0`, because a checkpoint's `config_resolved` has no `run` section. `tt-score`'s `distinct_init`
-    refusal would then reject the seeds. Training was correct: all six runs' start records say
-    `init_seed_from_run: true`. The fix (`277642c`) reads those records, with a test, before any headline draw.
-  - **Choices the prereg leaves open**, fixed before any e100 draw existed: batch 32 + `--oom-halve` and draw seed 1,
-    the incumbent l1seq160's. X-066's checkpoints were copied from ws-rtx4090 (sha256 equal).
-- **Training queued (`5c4776b`):**
-  - **X-068 s2** on ws-rtx4090.
-  - **X-071 s1/s2 and X-072 s1/s2** on the four 5080s. Each opens with a 400-step GPU smoke (`on_fail = stop`), since
-    neither arm has ever run on a GPU.
-  - **How they start:** five chain launchers on node1 each fire at a predecessor's epoch-100 checkpoint.
-    `orch-tt-5080-chain.sh` gained a `CHAIN_PY` override for ws-rtx4090's anaconda3 (backup kept beside it).
-- **X-075 4+7 s1 runs slower than planned** (~0.97 s/step against 0.82), so it lands ~Sat 04:30Z, not Fri 19:00Z.
-- **No reboot** on any host since the last deck.
+**Recommendation:** rule on 1 before Sunday 22:00Z. ws-rtx4090 then draws X-068 as soon as seed 2 lands.
 
 ---
+
+## 3 · What changed since 22 Oct 22:05Z
+
+- **The K7 draws were relaunched as r2 (`be2d59f`) after the pilot proved 4–9× optimistic.** X-067 s1's tree draw drew
+  58,559 valid candidates over 366 targets in 11.75 h (0.72 s each, against the pilot's 0.080) and hit its 12 h timeout.
+  X-066 s1's flat draw measured 0.99 s each (pilot 0.234). It was stopped by hand at ~11:30Z before its 30 h timeout cut
+  it at ~70%. Both partials have no manifest, so they cannot be scored. They are kept in `/data/scmd/quarantine/`.
+  Timeouts are now 48 h / 70 h, and nothing else changed. About 14 GPU-hours were lost to my pilot's sampling choice: its
+  first 8 population targets are unrepresentatively short.
+- **third stopped abruptly ~02:02Z.** The journal ends with no shutdown sequence (unlike 10-20's console reboot). Both
+  X-075 runs' metrics had NUL tails (15,366 and 3,535 bytes). The originals are quarantined, the live files truncated at
+  the last complete line, and both runs resumed at 11:31Z from their checkpoints. The old queues' horizon had passed, so
+  they run as re-dated copies (`af666fc`).
+- **X-075 3+4 s2 completed** on top GPU0. The chain started **X-071 s1** at 04:09Z, and its 400-step smoke passed.
+- **WP-M** (v6 gen-1 hardening, maintainer-approved) asked for GPU time. It has a ≤ 4 h node1 window at the first K7
+  boundary for O1 (pre-flight) + O4 (micro-v6 smoke). `orch-k7-window.sh` opens it and closes it on `k7-window.DONE`
+  or at the cap. O2/O3 are CPU work and wait on the R4 P2M owner.
 
 ## 4 · What is not claimed
 
 - **No K7/K8 result exists.** Reading it also needs the tree printing pass, verification, the tree gold control in the
   campaign directory, and X-068's two seeds.
-- **Every time after now is derived.** The draw times come from an 8-target pilot; the full population may differ.
+- **Every time after now is derived**, now from the full-population rates measured overnight.
 - **X-071 and X-072 have never run on a GPU.** Their smokes are the first test.
 - **Unread report-only rows:** the e16/e50 draws (draw counts not pinned) and X-077 are not scheduled.
 - **The calendar is not updated:** `coloc.fourcade@gmail.com` is not reachable from this session.
