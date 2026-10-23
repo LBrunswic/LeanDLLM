@@ -18,10 +18,10 @@
 # Times are UTC ISO-8601. `basis` is mandatory: measured / sibling / design estimate / derived.
 
 [meta]
-generated_at = "2026-10-23T11:45:00Z"
+generated_at = "2026-10-23T17:15:00Z"
 horizon_start = "2026-10-23T00:00:00Z"
-horizon_end   = "2026-10-30T12:00:00Z"
-now           = "2026-10-23T11:45:00Z"
+horizon_end   = "2026-10-30T17:00:00Z"
+now           = "2026-10-23T17:15:00Z"
 
 [[campaign]]
 key = "s43h"
@@ -44,81 +44,70 @@ note = "X-068 s1 → s2 → K7 draws"
 [[lane]]
 id = "ws-rtx5080-top:0"
 label = "top · 5080 GPU0"
-note = "X-075 3+4 s2 → X-071 s1"
+note = "X-071 s1 → X-071 s2 → X-072 s1"
 [[lane]]
 id = "ws-rtx5080-top:1"
 label = "top · 5080 GPU1"
-note = "X-075 4+7 s1 → X-072 s2"
+note = "X-075 4+7 s1 → 3+4 s1, 4+7 s2 (from third) → X-072 s2"
 [[lane]]
 id = "ws-rtx5080-third:0"
 label = "third · 5080 GPU0"
-note = "X-075 3+4 s1 → X-072 s1 (owner rebooted it 10-20)"
+note = "OUT OF SERVICE — abrupt stops 10-23 02:02Z, 12:01Z"
 [[lane]]
 id = "ws-rtx5080-third:1"
 label = "third · 5080 GPU1"
-note = "X-075 4+7 s2 → X-071 s2"
+note = "OUT OF SERVICE (see GPU0)"
 [[lane]]
 id = "hyperlolipop:0"
 label = "hyperlolipop · laptop 4090"
 note = "the maintainer's workstation; powers off under sustained GPU load (2026-10-17)"
 
-# ── 2026-10-23 11:45Z (orchestrator 8134b68f). K7 draws re-sized after the pilot under-predicted 4-9x; third stopped abruptly
-#    at 02:02Z and was resumed; WP-M (v6 gen 1) gets a 4 h node1 window at the first K7 job boundary.
+# ── 2026-10-23 17:15Z (orchestrator 8134b68f). third stopped abruptly again at 12:01Z and is out of service; the maintainer
+#    chose to finish X-075 on top GPU1 first. X-071 s2 / X-072 s1 move to top GPU0. K7 runs CPU-contended (load 40/32).
 
 [[block]]
 lane = "node1:0"
 campaign = "treetrain"
-job = "K7 draws r1: X-067 s1 TIMED OUT at 366/1,000 targets (12 h); X-066 s1 stopped at 1.8 h"
-exp = "X-066 / X-067"
-what = "2026-10-22-node1-k7-draws: the 8-target pilot under-predicted 4-9x; partials quarantined"
-state = "running"
-start = "2026-10-22T21:44:00Z"
-end   = "2026-10-23T11:31:00Z"
-basis = "measured (supervisor log)"
-
-[[block]]
-lane = "node1:0"
-campaign = "treetrain"
-job = "K7 r2: X-067 s1 tree draw"
+job = "K7 r2: X-067 s1 tree draw (CPU-contended)"
 exp = "X-067"
-what = "2026-10-23-node1-k7-draws-r2 (be2d59f), timeout 48 h"
+what = "2026-10-23-node1-k7-draws-r2 (be2d59f); 20,640/160,000 at 16:30Z; node1 load 40 on 32 cores from other sessions' v6 CPU work"
 state = "running"
 start = "2026-10-23T11:32:00Z"
-end   = "2026-10-24T19:30:00Z"
-basis = "measured rate: 0.72 s/candidate (r1's 58,559 draws) x 160,000"
+end   = "2026-10-25T02:40:00Z"
+basis = "measured 0.88 s/candidate this run (0.72 uncontended in r1); timeout 48 h = Sun 11:32Z"
 
 [[block]]
 lane = "node1:0"
 campaign = "treetrain"
 job = "K7 r2: X-066 s1 flat draw"
 exp = "X-066"
-what = "the queue's second job (the WP-M window was cancelled: the maintainer skipped the pre-flight, 2026-10-23)"
+what = "the queue's second job"
 state = "committed"
-start = "2026-10-24T19:30:00Z"
-end   = "2026-10-26T15:30:00Z"
-basis = "measured rate: 0.99 s/candidate (r1's first 1.76 h) x 160,000"
+start = "2026-10-25T02:40:00Z"
+end   = "2026-10-26T22:40:00Z"
+basis = "measured 0.99 s/candidate (r1) x 160,000; more if CPU stays contended"
 
 [[block]]
 lane = "node1:0"
 campaign = "treetrain"
 job = "K7 r2: X-067 s2 tree, then X-066 s2 flat"
 exp = "X-066 / X-067"
-what = "the queue's tail; either may move to ws-rtx4090 (same card class) when it frees"
+what = "the queue's tail; one of them should move to ws-rtx4090 when it frees"
 state = "committed"
-start = "2026-10-26T15:30:00Z"
-end   = "2026-10-29T19:30:00Z"
-basis = "derived: 32 h + 44 h at the measured rates"
+start = "2026-10-26T22:40:00Z"
+end   = "2026-10-30T17:00:00Z"
+basis = "derived: 32-39 h + 44 h at the measured rates"
 
 [[block]]
 lane = "ws-rtx4090:0"
 campaign = "treetrain"
 job = "X-068 s1 continued"
 exp = "X-068"
-what = "epoch 87 at 11:30Z"
+what = "243,844 / 252,300 at 16:37Z"
 state = "running"
 start = "2026-10-23T00:00:00Z"
-end   = "2026-10-23T18:20:00Z"
-basis = "measured rate 734 ms/step x 33,156 steps left"
+end   = "2026-10-23T18:25:00Z"
+basis = "measured 0.746 s/step x 8,456 left"
 
 [[block]]
 lane = "ws-rtx4090:0"
@@ -127,167 +116,112 @@ job = "X-068 s2 (train)"
 exp = "X-068"
 what = "2026-10-22-ws4090-x068-s2 (5c4776b), chain-armed"
 state = "committed"
-start = "2026-10-23T18:20:00Z"
-end   = "2026-10-25T22:00:00Z"
-basis = "sibling: seed 1's 734 ms/step x 252,300"
+start = "2026-10-23T18:25:00Z"
+end   = "2026-10-25T22:40:00Z"
+basis = "sibling: seed 1's 0.746 s/step x 252,300 ~ 52 h"
 
 [[block]]
 lane = "ws-rtx4090:0"
 campaign = "treetrain"
-job = "Take K7's tail off node1 (X-067 s2 or X-066 s2) + X-068 s1/s2 e100 draws"
+job = "Take K7's tail off node1 + X-068 s1/s2 e100 draws"
 exp = "X-066 / X-067 / X-068"
 what = "same 4090 class; X-068's draws need your policy ruling; launcher not written"
 state = "proposed"
-start = "2026-10-25T22:00:00Z"
-end   = "2026-10-29T12:00:00Z"
+start = "2026-10-25T22:40:00Z"
+end   = "2026-10-30T17:00:00Z"
 basis = "derived: 32-44 h per draw at the measured rates"
-
-[[gap]]
-lane = "ws-rtx4090:0"
-start = "2026-10-29T12:00:00Z"
-why = "after the K7/K8 inputs"
-
-[[block]]
-lane = "ws-rtx5080-top:0"
-campaign = "treetrain"
-job = "X-075 3+4 s2 — completed (epoch 100)"
-exp = "X-075"
-what = "x075-e3d4-s2; chain started X-071 s1 at 04:09Z"
-state = "running"
-start = "2026-10-23T00:00:00Z"
-end   = "2026-10-23T04:10:00Z"
-basis = "measured (chain log)"
 
 [[block]]
 lane = "ws-rtx5080-top:0"
 campaign = "treetrain"
 job = "X-071 block-AR s1 (train)"
 exp = "X-071"
-what = "2026-10-22-top-gpu0-x071-s1: smoke ok; step 30,910 at 11:30Z"
+what = "52,696 / 252,300 at 16:37Z"
 state = "running"
 start = "2026-10-23T04:10:00Z"
-end   = "2026-10-25T06:30:00Z"
-basis = "measured rate 698 ms/step x 221,390 left"
+end   = "2026-10-25T15:30:00Z"
+basis = "measured 0.846 s/step x 199,604 left"
 
-[[gap]]
+[[block]]
 lane = "ws-rtx5080-top:0"
-start = "2026-10-25T06:30:00Z"
-why = "X-069/X-070 wait for X-067 to read; X-075 6+5 does not fit 16 GB"
+campaign = "treetrain"
+job = "X-071 s2, then X-072 s1 (smoke + train) — moved from third"
+exp = "X-071 / X-072"
+what = "2026-10-23-top-gpu0-x071-s2-then-x072-s1 (3aa8035), chain-armed"
+state = "committed"
+start = "2026-10-25T15:30:00Z"
+end   = "2026-10-30T17:00:00Z"
+basis = "derived: X-071 s1's 0.846 s/step x 252,300 ~ 59 h each"
 
 [[block]]
 lane = "ws-rtx5080-top:1"
 campaign = "treetrain"
 job = "X-075 4+7 s1 (train)"
 exp = "X-075"
-what = "x075-e4d7-s1, step 189,296 at 11:30Z"
+what = "208,216 / 252,300 at 16:37Z"
 state = "running"
 start = "2026-10-23T00:00:00Z"
-end   = "2026-10-24T05:00:00Z"
-basis = "measured ~1.0 s/step x 63,004 left"
+end   = "2026-10-24T04:30:00Z"
+basis = "measured 0.974 s/step x 44,084 left"
 
 [[block]]
 lane = "ws-rtx5080-top:1"
 campaign = "treetrain"
-job = "X-072 tactic-span s2 (smoke, then train)"
-exp = "X-072"
-what = "2026-10-22-top-gpu1-x072-s2, chain-armed"
+job = "X-075 3+4 s1 (from epoch 73), then 4+7 s2 (from epoch 65) — moved from third"
+exp = "X-075"
+what = "2026-10-23-top-gpu1-x075-rescue-then-x072-s2 (ab7a938), chain-armed; YOUR CHOICE 17:00Z: finish X-075 first"
 state = "committed"
-start = "2026-10-24T05:00:00Z"
-end   = "2026-10-26T10:00:00Z"
-basis = "design: X-066's 577 ms/step x 1.313 x 252,300 ~ 53 h"
+start = "2026-10-24T04:30:00Z"
+end   = "2026-10-25T20:00:00Z"
+basis = "derived: 68,121 x 0.81 s + 88,305 x 0.98 s"
+
+[[block]]
+lane = "ws-rtx5080-top:1"
+campaign = "treetrain"
+job = "X-072 s2 (smoke + train)"
+exp = "X-072"
+what = "the same queue's tail"
+state = "committed"
+start = "2026-10-25T20:00:00Z"
+end   = "2026-10-28T01:00:00Z"
+basis = "design: ~53 h"
 
 [[gap]]
 lane = "ws-rtx5080-top:1"
-start = "2026-10-26T10:00:00Z"
+start = "2026-10-28T01:00:00Z"
 why = "X-069/X-070 wait for X-067 to read; X-075 6+5 does not fit 16 GB"
 
 [[block]]
 lane = "ws-rtx5080-third:0"
 campaign = "treetrain"
-job = "X-075 rung — killed by an abrupt stop of third ~02:02Z"
+job = "X-075 3+4 s1 — abrupt stops at 02:02Z and at 12:01Z (30 min after resuming)"
 exp = "X-075"
-what = "journal ends with no shutdown sequence; booted 02:04Z"
+what = "no shutdown sequence; NUL tails quarantined; the run moved to top GPU1"
 state = "running"
 start = "2026-10-23T00:00:00Z"
-end   = "2026-10-23T02:02:00Z"
+end   = "2026-10-23T12:01:00Z"
 basis = "measured (journal)"
 
 [[gap]]
 lane = "ws-rtx5080-third:0"
-start = "2026-10-23T02:02:00Z"
-end   = "2026-10-23T11:31:00Z"
-why = "dark 9.5 h: abrupt stop at 02:02Z, found at the 11:26Z pass"
-
-[[block]]
-lane = "ws-rtx5080-third:0"
-campaign = "treetrain"
-job = "X-075 3+4 s1 (resumed after the 02:02Z abrupt stop)"
-exp = "X-075"
-what = "2026-10-23-third-gpu0-x075-e3d4-s1-r3 (af666fc) from step 184,179; NUL tail quarantined"
-state = "running"
-start = "2026-10-23T11:31:00Z"
-end   = "2026-10-24T04:00:00Z"
-basis = "measured 0.866 s/step x 68,121 left"
-
-[[block]]
-lane = "ws-rtx5080-third:0"
-campaign = "treetrain"
-job = "X-072 tactic-span s1 (smoke, then train)"
-exp = "X-072"
-what = "2026-10-22-third-gpu0-x072-s1, chain-armed"
-state = "committed"
-start = "2026-10-24T04:00:00Z"
-end   = "2026-10-26T09:00:00Z"
-basis = "design: X-066's 577 ms/step x 1.313 x 252,300 ~ 53 h"
-
-[[gap]]
-lane = "ws-rtx5080-third:0"
-start = "2026-10-26T09:00:00Z"
-why = "X-069/X-070 wait for X-067 to read; X-075 6+5 does not fit 16 GB"
+start = "2026-10-23T12:01:00Z"
+why = "OUT OF SERVICE: two abrupt stops in 10 h under dual-GPU training load; left dark until its owner looks at it"
 
 [[block]]
 lane = "ws-rtx5080-third:1"
 campaign = "treetrain"
-job = "X-075 rung — killed by an abrupt stop of third ~02:02Z"
+job = "X-075 4+7 s2 — the same two abrupt stops"
 exp = "X-075"
-what = "journal ends with no shutdown sequence; booted 02:04Z"
+what = "the run moved to top GPU1"
 state = "running"
 start = "2026-10-23T00:00:00Z"
-end   = "2026-10-23T02:02:00Z"
+end   = "2026-10-23T12:01:00Z"
 basis = "measured (journal)"
 
 [[gap]]
 lane = "ws-rtx5080-third:1"
-start = "2026-10-23T02:02:00Z"
-end   = "2026-10-23T11:31:00Z"
-why = "dark 9.5 h: abrupt stop at 02:02Z, found at the 11:26Z pass"
-
-[[block]]
-lane = "ws-rtx5080-third:1"
-campaign = "treetrain"
-job = "X-075 4+7 s2 (resumed after the 02:02Z abrupt stop)"
-exp = "X-075"
-what = "2026-10-23-third-gpu1-x075-e4d7-s2-r2 (af666fc) from step 163,995; NUL tail quarantined"
-state = "running"
-start = "2026-10-23T11:31:00Z"
-end   = "2026-10-24T11:30:00Z"
-basis = "measured 0.976 s/step x 88,305 left"
-
-[[block]]
-lane = "ws-rtx5080-third:1"
-campaign = "treetrain"
-job = "X-071 block-AR s2 (smoke, then train)"
-exp = "X-071"
-what = "2026-10-22-third-gpu1-x071-s2, chain-armed"
-state = "committed"
-start = "2026-10-24T11:30:00Z"
-end   = "2026-10-26T16:30:00Z"
-basis = "design: X-066's 577 ms/step x 1.313 x 252,300 ~ 53 h"
-
-[[gap]]
-lane = "ws-rtx5080-third:1"
-start = "2026-10-26T16:30:00Z"
-why = "X-069/X-070 wait for X-067 to read; X-075 6+5 does not fit 16 GB"
+start = "2026-10-23T12:01:00Z"
+why = "OUT OF SERVICE (see GPU0)"
 
 [[gap]]
 lane = "hyperlolipop:0"

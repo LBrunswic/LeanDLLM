@@ -1,4 +1,4 @@
-# SCMD fleet — the week ahead · 2026-10-23 (11:45Z)
+# SCMD fleet — the week ahead · 2026-10-23 (17:15Z)
 
 > *Analysis deck. Nothing here moves a `config/gates.toml` threshold, edits an `[m]` figure, or
 > emits a report. Every figure names the artifact it was reduced from.*
@@ -6,8 +6,8 @@
 Four sections, always in this order: **the week ahead** · **decisions that fill the gaps** · **what
 changed** · **what is not claimed**. Orchestrator session 8134b68f. Earlier decks are in git history.
 
-**Your instructions.** **"Pending evaluations first, then you chose the next training"** (2026-10-22) ·
-*"Schedule as needed."* · *"tree pilot is needed."* · *"leverage what we have."*
+**Your instructions.** **"Pending evaluations first, then you chose the next training"** (2026-10-22) · **"Finish X-075
+first"** (2026-10-23 17:00Z) · *"Schedule as needed."* · *"leverage what we have."*
 
 ---
 
@@ -20,13 +20,13 @@ changed** · **what is not claimed**. Orchestrator session 8134b68f. Earlier dec
 
 **What the chart says.**
 
-- **6 of 7 cards work** after third was dark 9.5 h overnight (§3). hyperlolipop is dark on purpose.
-- **The K7/K8 headline draws cost ~152 h on node1, not ~28.** The 8-target pilot was 4–9× too fast. Measured: ~32 h per
-  tree run and ~44 h per flat run. The queue now ends ~Thu 29 Oct 19:30Z [d]. **ws-rtx4090 can take its tail** after
-  X-068 s2 (~Sun 22:00Z), because the pre-registration allows any card of the 4090 class.
-- **The WP-M (v6 gen 1) window is cancelled**: you skipped the pre-flight, and K7 keeps node1 through ~Thu 19:30Z.
-- **Next training is all on:** X-071 s1 is training (smoke ok). X-071 s2 and X-072 s1/s2 chain from X-075 on Sat; X-068 s2
-  chains from seed 1 tonight.
+- **4 of 7 cards work.** third (both GPUs) is **out of service** after two abrupt stops in 10 h. hyperlolipop is dark on purpose.
+- **node1 draws the K7/K8 headline, CPU-starved.** Other sessions' v6 CPU work holds node1's load at 40 on 32 cores. The tree
+  sampler is CPU-bound, and the X-067 s1 draw runs at 0.88 s/candidate against 0.72 uncontended. It lands ~Sun 02:40Z [d],
+  inside its 48 h timeout only while the average stays below ~1.08 s.
+- **X-075 finishes on top GPU1**, as you chose: 4+7 s1 → 3+4 s1 (from epoch 73) → 4+7 s2 (from epoch 65), the ladder
+  complete ~Sun 20:00Z [d]. Then X-072 s2.
+- **X-071 s2 and X-072 s1 moved to top GPU0** behind X-071 s1 (from ~Sun 15:30Z). X-068 s2 starts on ws-rtx4090 ~18:25Z.
 
 ---
 
@@ -34,39 +34,39 @@ changed** · **what is not claimed**. Orchestrator session 8134b68f. Earlier dec
 
 | # | decision | fills | cost | why it is yours |
 |---|---|---|---|---|
-| 1 | **X-068's draw policy:** the prereg says `sequential`, but the causal tree-AR model can only decode `preorder` (`tree_sample.py:586`; `tt_score.py:641`). No ruling found. | ws-rtx4090 from ~Sun 22:00Z | none | It reads a signed pre-registration. |
-| 2 | **Tree printing for scoring:** `v5e-print-trees` exists only on `v6/wp-i-tree` (Lean v4.34). | blocks the K7/K8 read | CPU, ≤ 16 h [design] | Tree-train's code. |
-| 3 | **Draw cost:** K7/K8 needs ~6 draws × 32–44 h on the 4090 class (~10 card-days). A larger batch might be faster, but changing it now would make the arms differ in batch, and only you can trade that against the pre-registration's "no sampler knob after seeing draws". | — | — | It touches a signed protocol. |
-| 4 | **X-075 6+5 on a 24 GB card** | after K7 | ~61 card-h per seed | Your 10-13 ruling. |
-| 5 | **third:** two stops in three days (a console reboot 10-20, an abrupt stop 10-23). It only gets resumable work. | — | — | Hardware the box owner controls. |
-| 6 | ~~WP-M's node1 pre-flight~~ — **you skipped it (15:30Z)**; O1/O4 move to the v6 trunk's launch commit | — | — | Decided. |
+| 1 | **X-068's draw policy:** the prereg says `sequential`; the causal tree-AR model can only decode `preorder` (`tree_sample.py:586`; `tt_score.py:641`). No ruling found. | ws-rtx4090 from ~Sun 22:40Z | none | It reads a signed pre-registration. |
+| 2 | **node1's CPU is oversubscribed** (load 40 / 32 cores, v6 WP-M/WP-D/WP-L work), which slows the CPU-bound tree draws. A CPU budget for node1 while K7 draws, or accept the slip. | node1, now → Fri | days of K7 slip | It arbitrates between sessions. |
+| 3 | **third's hardware:** two abrupt stops on 10-23 (02:02Z, 12:01Z) under dual-GPU load, after 10-16's four. It gets no more work until its owner looks. Worth a PSU / power-connector check, given node1's 12VHPWR history. | 2 × 5080 | — | The owner's hardware. |
+| 4 | **Tree printing for scoring:** `v5e-print-trees` exists only on `v6/wp-i-tree` (Lean v4.34). | blocks the K7/K8 read | CPU ≤ 16 h [design] | Tree-train's code. |
+| 5 | **Draw cost:** K7/K8 needs ~6 draws × 32–44 h on the 4090 class. The batch is fixed for consistency across arms. | — | — | It touches a signed protocol. |
 
-**Recommendation:** rule on 1 before Sunday 22:00Z. ws-rtx4090 then draws X-068 as soon as seed 2 lands.
+**Recommendation:** 1 by Sunday evening, and 2 now. Every hour of CPU contention is roughly an hour of K7 slip.
 
 ---
 
-## 3 · What changed since 22 Oct 22:05Z
+## 3 · What changed since 11:45Z
 
-- **The K7 draws were relaunched as r2 (`be2d59f`) after the pilot proved 4–9× optimistic.** X-067 s1's tree draw drew
-  58,559 valid candidates over 366 targets in 11.75 h (0.72 s each, against the pilot's 0.080) and hit its 12 h timeout.
-  X-066 s1's flat draw measured 0.99 s each (pilot 0.234). It was stopped by hand at ~11:30Z before its 30 h timeout cut
-  it at ~70%. Both partials have no manifest, so they cannot be scored. They are kept in `/data/scmd/quarantine/`.
-  Timeouts are now 48 h / 70 h, and nothing else changed. About 14 GPU-hours were lost to my pilot's sampling choice: its
-  first 8 population targets are unrepresentatively short.
-- **third stopped abruptly ~02:02Z.** The journal ends with no shutdown sequence (unlike 10-20's console reboot). Both
-  X-075 runs' metrics had NUL tails (15,366 and 3,535 bytes). The originals are quarantined, the live files truncated at
-  the last complete line, and both runs resumed at 11:31Z from their checkpoints. The old queues' horizon had passed, so
-  they run as re-dated copies (`af666fc`).
-- **X-075 3+4 s2 completed** on top GPU0. The chain started **X-071 s1** at 04:09Z, and its 400-step smoke passed.
-- **WP-M** (v6 gen-1 hardening, maintainer-approved) asked for GPU time. It has a ≤ 4 h node1 window at the first K7
-  boundary for O1 (pre-flight) + O4 (micro-v6 smoke). `orch-k7-window.sh` opens it and closes it on `k7-window.DONE`
-  or at the cap. O2/O3 are CPU work and wait on the owner of the P2M dump (`scmd-bench-lead/v6-wpd`). **Update 15:30Z: you skipped the pre-flight.** The window watcher is cancelled (`k7-window.STOP`, logged), and the K7 queue keeps node1 straight through, so its tail lands ~4 h earlier (~Thu 29 Oct 19:30Z [d]). O1/O4 wait for the v6 trunk's launch commit, which is where the real tier admission belongs. No overlay was written; WP-M's unapproved draft stays renamed. Three WP-M findings bear on that launch whenever it happens (WP-M's own report; I have not verified them): **V02-01** run provenance records the v5e tokenizer for every v6 run, so the fix must land before the first gen-1 store row; **V07-02** a run launched without `--stop-at-step` overshoots by 2,452 floor-LR steps past 756,900; **V04-01** each epoch start idles the leased card ~8–11 min [d] (fix in batch B13).
+- **third stopped abruptly again at ~12:01Z**, 30 minutes after both X-075 runs resumed. The journal ends with no
+  shutdown sequence, the metrics files had NUL tails again (2,228 / 3,221 bytes), and no checkpoint was gained. The
+  evidence is preserved in third's `~/scmd/quarantine/`, and the live files are truncated.
+- **You chose "finish X-075 first".** The two stranded runs' latest checkpoints (3+4 s1 epoch 73, 4+7 s2 epoch 65), run_id
+  and metrics were copied third → node1 → top, sha256 equal at each end. Same card class and stack: Python 3.12.14,
+  torch 2.11.0+cu128. They resume on top GPU1 after 4+7 s1, then X-072 s2 (`ab7a938`). That card's previous chain to
+  X-072 s2 and both chains on third were disarmed before firing.
+- **X-071 s2 and X-072 s1 re-placed on top GPU0** behind X-071 s1 (`3aa8035`). X-072 keeps a GPU smoke on that card.
+- **You skipped WP-M's GPU pre-flight**: the node1 window is cancelled, and O1/O4 wait for the v6 trunk's launch commit.
+  WP-M reports three items for that launch (its findings, not verified here): V02-01 (provenance records the v5e
+  tokenizer for v6 runs), V07-02 (a run without `--stop-at-step` overshoots by 2,452 steps) and V04-01 (each epoch start
+  idles the leased card ~8–11 min).
+- **K7 r2 runs slower than r1** (0.88 vs 0.72 s/candidate). Its GPU often reads 0% while the process sits at ~800% CPU, so
+  the tree sampler is CPU-bound and node1's load matters (decision 2).
+
+---
 
 ## 4 · What is not claimed
 
-- **No K7/K8 result exists.** Reading it also needs the tree printing pass, verification, the tree gold control in the
-  campaign directory, and X-068's two seeds.
-- **Every time after now is derived**, now from the full-population rates measured overnight.
-- **X-071 and X-072 have never run on a GPU.** Their smokes are the first test.
-- **Unread report-only rows:** the e16/e50 draws (draw counts not pinned) and X-077 are not scheduled.
+- **No K7/K8 result exists.** Reading it also needs tree printing, verification, the tree gold control, and X-068's two seeds.
+- **Every time after now is derived** from each run's measured rate. The K7 times assume today's CPU contention persists.
+- **The X-075 resumes on top are the first cross-host resumes of these runs.** Same stack, but the first epoch after resume
+  is the check.
 - **The calendar is not updated:** `coloc.fourcade@gmail.com` is not reachable from this session.
