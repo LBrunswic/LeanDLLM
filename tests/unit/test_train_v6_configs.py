@@ -1,6 +1,6 @@
-"""The v6 configs (`configs/pilot40m-v6.toml`, `-none`, `micro-v6.toml`): what they carry, which
-placeholders still refuse, and that NO host admits a v6 pilot tier yet (placement is the
-orchestrator's). Modelled on `test_train_v5e_configs.py`, which is untouched.
+"""The v6 configs (`configs/pilot40m-v6.toml`, `-none`, `micro-v6.toml`): what they carry, the encode
+view they are pinned to (WP-L, 2026-10-20), and that NO host admits a v6 pilot tier yet (placement is
+the orchestrator's). Modelled on `test_train_v5e_configs.py`, which is untouched.
 """
 from __future__ import annotations
 
@@ -17,6 +17,10 @@ V6_PILOTS = ("pilot40m-v6", "pilot40m-v6-none", "pilot40m-v6-a1", "pilot40m-v6-c
 V6_ARMS = ("pilot40m-v6-none", "pilot40m-v6-a1", "ar40m-v6", "pilot40m-v6-curriculum", "pilot40m-v6-a1b")
 V6_CONFIGS = (*V6_PILOTS, "micro-v6")
 TRUNK_STEPS, ONE_X, COOLDOWN_3X, BRANCH_STEP = 756_900, 252_300, 50_460, 235_480
+#: The built encode view (`v6a-ml-cst2k-encode`, 2026-10-20): its id and its TRAINABLE count — 556,042
+#: rows shipped, 3,823 held out by the five slices — as `scmd.train.v5e.identity` computes it.
+VIEW_ID = "9ba56a785b214a99e39625bfe0c4b2f666e45ddd79271c0584aa8105b397fb89"
+N_TRAIN, N_SHIPPED = 552_219, 556_042
 
 
 def _spec(name: str, **sets: object) -> R.RunSpec:
@@ -34,12 +38,33 @@ def test_every_v6_config_carries_the_v6_data_contract(name):
 
 
 @pytest.mark.parametrize("name", V6_CONFIGS)
-def test_the_view_id_placeholder_refuses_until_the_encode_view_exists(name):
+def test_every_v6_config_is_pinned_to_the_encode_view(name):
+    """`data.view_id` is the built encode view's and `data.n_examples` its trainable count; a view
+    with another id is refused by `check_view_id` (the pin is a check, not a label)."""
     from scmd.train.v5e import V5eError, check_view_id
     spec = _spec(name, seed=1)
-    assert spec.view_id.startswith("placeholder:")
-    with pytest.raises(V5eError, match="is not a view_id"):
+    assert (spec.view_id, spec.n_examples) == (VIEW_ID, N_TRAIN)
+    assert check_view_id(spec.view_id, {"view": {"view_id": VIEW_ID}}, shard=spec.shard) == VIEW_ID
+    with pytest.raises(V5eError):
         check_view_id(spec.view_id, {"view": {"view_id": "a" * 64}}, shard=spec.shard)
+
+
+def test_the_pinned_count_is_what_identity_computes_on_the_view_when_it_exists():
+    """The identity check itself, on the real view: `identity` re-derives the trainable count from
+    the view's splits and refuses any other `n_examples`. Skipped where the view is not present."""
+    from scmd.common.paths import load_host_config
+    from scmd.train import v5e as V
+    try:
+        host = load_host_config()
+    except Exception as exc:                               # an unknown host: no view to read
+        pytest.skip(f"no host config: {exc}")
+    spec = _spec("pilot40m-v6", seed=1)
+    if not (Path(host.shard_root) / spec.shard / "manifest.json").is_file():
+        pytest.skip(f"{spec.shard} is not built on {host.name}")
+    ident = V.identity(host, spec)
+    assert (ident["view_id"], ident["n_examples"], ident["shard_n_examples"]) == (VIEW_ID, N_TRAIN, N_SHIPPED)
+    with pytest.raises(V.V5eError, match=f"yields {N_TRAIN} trainable"):
+        V.identity(host, _spec("pilot40m-v6", seed=1, **{"data.n_examples": N_TRAIN + 1}))
 
 
 def test_the_pilot_scores_the_held_out_slices_in_loop_and_keeps_every_checkpoint():
@@ -54,13 +79,13 @@ def test_the_pilot_scores_the_held_out_slices_in_loop_and_keeps_every_checkpoint
 
 def test_the_trunk_is_a_wsd_schedule_of_756900_steps_with_a_50k_cooldown_at_3x():
     """r4 row 1 (ruling D9): 3 x 252,300 steps, `decay_frac = 50,460 / 756,900`, and `epochs` covers
-    the trunk at the tally's steps/epoch (665,003 rows -> 10,391 -> 73 epochs); the schedule is pinned
-    by `schedule_total_steps`, so `epochs` only has to reach it."""
+    the trunk at the encode view's steps/epoch (552,219 rows -> 8,629 -> 88 epochs; the stand-in's
+    tally gave 73); the schedule is pinned by `schedule_total_steps`, so `epochs` only has to reach it."""
     spec = _spec("pilot40m-v6", seed=1)
     assert spec.schedule_shape == "wsd" and spec.schedule_total_steps == TRUNK_STEPS
     assert spec.decay_frac == pytest.approx(COOLDOWN_3X / TRUNK_STEPS, abs=1e-6)
     assert round(TRUNK_STEPS * (1.0 - spec.decay_frac)) == TRUNK_STEPS - COOLDOWN_3X == 706_440
-    assert spec.steps_per_epoch == 10_391 and spec.epochs == 73
+    assert spec.steps_per_epoch == -(-N_TRAIN // 64) == 8_629 and spec.epochs == 88
     assert spec.total_steps >= TRUNK_STEPS > (spec.epochs - 1) * spec.steps_per_epoch
     sched = spec.lr_schedule if hasattr(spec, "lr_schedule") else None
     if sched is not None:
@@ -142,9 +167,10 @@ def test_a1_is_a0_with_one_knob_the_family_filter_on_the_index_stream():
     x, y = _flat(a0.resolved), _flat(a1.resolved)
     assert sorted(k for k in set(x) | set(y) if x.get(k) != y.get(k)) == ["data.train_families", "run.tier"]
     assert "train_families" not in R.MATCHED_FIELDS and R.matched_pair_diff(a0, a1) == {}
-    # the stand-in's A1 count (226,829 trainable rows) at 64 per step: ~71 passes over the A1 rows
-    # inside the 1x budget, against A0's ~26
-    assert -(-226_829 // 64) == 3_545 and ONE_X / 3_545 == pytest.approx(71.2, abs=0.1)
+    # the encode view's A1 count (217,878 trainable rows, A1B_N below) at 64 per step: ~74 passes over
+    # the A1 rows inside the 1x budget, against A0's ~29
+    assert -(-A1B_N // 64) == 3_405 and ONE_X / 3_405 == pytest.approx(74.1, abs=0.1)
+    assert ONE_X / a0.steps_per_epoch == pytest.approx(29.2, abs=0.1)
 
 
 def test_a8_is_a0_with_the_curriculum_table_its_tier_and_the_trigger_cadence():
@@ -196,14 +222,15 @@ def test_a8s_1x_branch_anneals_before_the_trunk_but_never_before_its_last_bounda
         _spec("pilot40m-v6-curriculum", seed=1, **{"optim.schedule_total_steps": TRUNK_STEPS + 1})
 
 
-A1B_N, A1B_SEED = 226_829, 20_261_020
+#: A1's kept-row count on the ENCODE view (re-pinned 2026-10-20, WP-L; the stand-in's was 226,829)
+A1B_N, A1B_SEED = 217_878, 20_261_020
 
 
 def test_a1b_is_a0_with_one_knob_the_subsample_at_a1s_row_count():
     """X-088 / ruling R12: A1b = `pilot40m-v6.toml` + `data.train_subsample = {n, seed}` + `run.tier`;
     the resolved diff against A0 is exactly those two keys, `matched_pair_diff` is {} (the arm's
-    knob), the step counts are A0's, and n is A1's kept-row count on the STAND-IN view (WP-G's 226,829,
-    the figure A1's config and test cite) — re-pinned on the encode view by the next test."""
+    knob), the step counts are A0's, and n is A1's kept-row count on the ENCODE view (217,878; the
+    stand-in's 226,829 until 2026-10-20) — checked against the view itself by the next test."""
     a0, a1b = _spec("pilot40m-v6-none", seed=1), _spec("pilot40m-v6-a1b", seed=1)
     assert a1b.train_subsample == (A1B_N, A1B_SEED) and a0.train_subsample == ()
     assert a1b.train_families == () and not a1b.curriculum_spec.enabled
@@ -218,7 +245,7 @@ def test_a1b_is_a0_with_one_knob_the_subsample_at_a1s_row_count():
     body = [ln for ln in (CONFIGS / "pilot40m-v6-a1b.toml").read_text(encoding="utf-8").splitlines()
             if ln.strip() and not ln.lstrip().startswith("#")]
     assert body == ['include = "pilot40m-v6.toml"', "[run]", 'tier = "pilot40m-v6-a1b"', "[data]",
-                    "train_subsample = { n = 226829, seed = 20261020 }"]
+                    "train_subsample = { n = 217878, seed = 20261020 }"]
 
 
 def test_a1bs_n_is_a1s_family_count_on_the_view_when_the_view_exists():
@@ -308,3 +335,20 @@ def test_no_host_admits_a_v6_pilot_tier_yet():
     for host in (CONFIGS.parent / "config" / "hosts").glob("*.toml"):
         allowed = tomllib.loads(host.read_text(encoding="utf-8")).get("gpu", {}).get("tiers_allowed", [])
         assert not (set(allowed) & tiers), f"{host.name} admits {sorted(set(allowed) & tiers)}"
+
+
+def test_the_committed_ambient500_core_list_was_built_on_the_pinned_encode_view():
+    """`config/views/cores/ambient500.json` (WP-A's, from the encode view's `cli2 cores`; committed
+    2026-10-20 by WP-L): the arm the v6 tiers name, 500 constants, built from the SAME view the configs
+    pin (its train side), 413 of them in the view's constants and 87 kept as unused core rows —
+    `resolve_arm` reports, never drops, a name the view lacks."""
+    import json
+    from scmd.data.view.core import Core
+    path = CONFIGS.parent / "config" / "views" / "cores" / "ambient500.json"
+    doc = json.loads(path.read_text(encoding="utf-8"))
+    assert Core.load(path).arm == "ambient500" and len(Core.load(path)) == 500
+    spec = _spec("pilot40m-v6", seed=1)
+    assert doc["source"]["view_id"] == spec.view_id == VIEW_ID
+    assert doc["source"]["split"] == spec.split and doc["source"]["side"] == "train"
+    assert doc["n_train_rows"] == N_TRAIN
+    assert (doc["n_in_view_consts"], doc["n_unresolved"], len(doc["unresolved"])) == (413, 87, 87)

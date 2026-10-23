@@ -50,6 +50,11 @@ def test_the_thresholds_are_the_decks_and_nothing_else_moved(draft):
     assert t["sampler_syntax"] == "l1" and t["sampler_max_take_per_step"] == 1 and t["sampler_early_exit"]
     assert t["primary_slice"] == "mathlib"
     assert set(t["populations_sha"]) == {"mathlib", "p2m", "ns_euler", "init", "std"}
+    # filled from the committed fixture (WP-L, the encode view): every slice's sha is its entry's
+    import json as _json
+    from scmd.common.paths import repo_root
+    fx = _json.loads((repo_root() / t["population_fixture"]).read_text(encoding="utf-8"))
+    assert t["populations_sha"] == {k: e["names_sha256"] for k, e in fx["populations"].items()}
     assert t["control_tier"] in t["arms_by_tier"] and t["arms_by_tier"][t["control_tier"]] == "a0"
     assert set(t["arms_by_tier"].values()) == set(t["arms"])
     # WP-H: the bridge (r4 ruling (9)) and the deck's control bounds
@@ -162,8 +167,11 @@ def _draft_campaign(tmp_path, *, ref_sampler="l1seq/steps=512/T=0.7", ref_a1_off
     names = [f"t{i:03d}" for i in range(40)]
     sha = P.names_sha(names)
     gates = tmp_path / "gates.toml"
-    text = text.replace('populations_sha = { mathlib = "", p2m = "", ns_euler = "", init = "", std = "" }',
-                        f'populations_sha = {{ mathlib = "{sha}", p2m = "", ns_euler = "", init = "", std = "" }}')
+    # the synthetic campaign's own population replaces the draft's (filled from the real fixture)
+    text, n_sub = re.subn(r'(?m)^populations_sha = \{.*\}$',
+                          f'populations_sha = {{ mathlib = "{sha}", p2m = "", ns_euler = "", init = "", std = "" }}',
+                          text)
+    assert n_sub == 1
     text = text.replace('draw_hosts = ["node1"]', 'draw_hosts = ["h"]')
     gates.write_text(text, encoding="utf-8")
     # the carried mathlib entry: t000..t029 statement-identical, t030..t039 changed
