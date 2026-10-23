@@ -138,6 +138,13 @@ document.querySelectorAll('.gantt [data-tip]').forEach(g=>{
 <td>—</td>
 <td>Hardware the box owner controls.</td>
 </tr>
+<tr>
+<td>6</td>
+<td><strong>WP-M's node1 pre-flight (O1+O4, v6 gen 1):</strong> approve its scratch host-config overlay admitting <code>pilot40m-v6-none</code> / <code>ar40m-v6</code> / <code>micro-v6</code> for <code>wpm-*</code> runs, or have the tiers admitted in a commit</td>
+<td>node1 ≤ 4 h at the K7 boundary, ~Sat 19:30Z</td>
+<td>delays K7 by ≤ 4 h</td>
+<td>WP-M's session blocked the overlay as a bypass of host admission.</td>
+</tr>
 </tbody>
 </table>
 <p><strong>Recommendation:</strong> rule on 1 before Sunday 22:00Z. ws-rtx4090 then draws X-068 as soon as seed 2 lands.</p>
@@ -149,7 +156,7 @@ document.querySelectorAll('.gantt [data-tip]').forEach(g=>{
 <li><strong>The K7 draws were relaunched as r2 (<code>be2d59f</code>) after the pilot proved 4–9× optimistic.</strong> X-067 s1's tree draw drew 58,559 valid candidates over 366 targets in 11.75 h (0.72 s each, against the pilot's 0.080) and hit its 12 h timeout. X-066 s1's flat draw measured 0.99 s each (pilot 0.234). It was stopped by hand at ~11:30Z before its 30 h timeout cut it at ~70%. Both partials have no manifest, so they cannot be scored. They are kept in <code>/data/scmd/quarantine/</code>. Timeouts are now 48 h / 70 h, and nothing else changed. About 14 GPU-hours were lost to my pilot's sampling choice: its first 8 population targets are unrepresentatively short.</li>
 <li><strong>third stopped abruptly ~02:02Z.</strong> The journal ends with no shutdown sequence (unlike 10-20's console reboot). Both X-075 runs' metrics had NUL tails (15,366 and 3,535 bytes). The originals are quarantined, the live files truncated at the last complete line, and both runs resumed at 11:31Z from their checkpoints. The old queues' horizon had passed, so they run as re-dated copies (<code>af666fc</code>).</li>
 <li><strong>X-075 3+4 s2 completed</strong> on top GPU0. The chain started <strong>X-071 s1</strong> at 04:09Z, and its 400-step smoke passed.</li>
-<li><strong>WP-M</strong> (v6 gen-1 hardening, maintainer-approved) asked for GPU time. It has a ≤ 4 h node1 window at the first K7 boundary for O1 (pre-flight) + O4 (micro-v6 smoke). <code>orch-k7-window.sh</code> opens it and closes it on <code>k7-window.DONE</code> or at the cap. O2/O3 are CPU work and wait on the owner of the P2M dump (<code>scmd-bench-lead/v6-wpd</code>). <strong>Terms I set for the window (13:00Z):</strong> WP-M's runbook is <code>/data/scmd/scratch/v6/wp-m/O/runbook.md</code>. A scratch host-config overlay (<code>SCMD_CONFIG_DIR</code>) may admit <code>pilot40m-v6-none</code>, <code>ar40m-v6</code> and <code>micro-v6</code> on node1 for <code>wpm-*</code> run ids only. No admission is committed, because the trunk's belongs in its launch commit. Nothing it produces is an <code>[m]</code> row or a report, and the runs use <code>expandable_segments</code>, like every queue I launch.</li>
+<li><strong>WP-M</strong> (v6 gen-1 hardening, maintainer-approved) asked for GPU time. It has a ≤ 4 h node1 window at the first K7 boundary for O1 (pre-flight) + O4 (micro-v6 smoke). <code>orch-k7-window.sh</code> opens it and closes it on <code>k7-window.DONE</code> or at the cap. O2/O3 are CPU work and wait on the owner of the P2M dump (<code>scmd-bench-lead/v6-wpd</code>). <strong>Update 12:40Z:</strong> WP-M's session blocked writing the host-admission overlay as a security-control bypass and asked <strong>you</strong> to approve it. My authorisation as a peer is not a substitute, and I withdrew it as sufficient. The window is now <strong>opt-in</strong>: <code>orch-k7-window.sh</code> (pid 1999480) opens it at the boundary only if <code>/data/scmd/pm/k7-window.WANTED</code> exists, which WP-M touches after your approval. Otherwise K7 runs straight on and the card never idles.</li>
 </ul>
 </section>
 <section id="4--what-is-not-claimed" class="level2">

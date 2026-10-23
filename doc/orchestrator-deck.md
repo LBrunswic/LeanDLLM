@@ -40,6 +40,7 @@ changed** · **what is not claimed**. Orchestrator session 8134b68f. Earlier dec
 | 3 | **Draw cost:** K7/K8 needs ~6 draws × 32–44 h on the 4090 class (~10 card-days). A larger batch might be faster, but changing it now would make the arms differ in batch, and only you can trade that against the pre-registration's "no sampler knob after seeing draws". | — | — | It touches a signed protocol. |
 | 4 | **X-075 6+5 on a 24 GB card** | after K7 | ~61 card-h per seed | Your 10-13 ruling. |
 | 5 | **third:** two stops in three days (a console reboot 10-20, an abrupt stop 10-23). It only gets resumable work. | — | — | Hardware the box owner controls. |
+| 6 | **WP-M's node1 pre-flight (O1+O4, v6 gen 1):** approve its scratch host-config overlay admitting `pilot40m-v6-none` / `ar40m-v6` / `micro-v6` for `wpm-*` runs, or have the tiers admitted in a commit | node1 ≤ 4 h at the K7 boundary, ~Sat 19:30Z | delays K7 by ≤ 4 h | WP-M's session blocked the overlay as a bypass of host admission. |
 
 **Recommendation:** rule on 1 before Sunday 22:00Z. ws-rtx4090 then draws X-068 as soon as seed 2 lands.
 
@@ -60,7 +61,7 @@ changed** · **what is not claimed**. Orchestrator session 8134b68f. Earlier dec
 - **X-075 3+4 s2 completed** on top GPU0. The chain started **X-071 s1** at 04:09Z, and its 400-step smoke passed.
 - **WP-M** (v6 gen-1 hardening, maintainer-approved) asked for GPU time. It has a ≤ 4 h node1 window at the first K7
   boundary for O1 (pre-flight) + O4 (micro-v6 smoke). `orch-k7-window.sh` opens it and closes it on `k7-window.DONE`
-  or at the cap. O2/O3 are CPU work and wait on the owner of the P2M dump (`scmd-bench-lead/v6-wpd`). **Terms I set for the window (13:00Z):** WP-M's runbook is `/data/scmd/scratch/v6/wp-m/O/runbook.md`. A scratch host-config overlay (`SCMD_CONFIG_DIR`) may admit `pilot40m-v6-none`, `ar40m-v6` and `micro-v6` on node1 for `wpm-*` run ids only. No admission is committed, because the trunk's belongs in its launch commit. Nothing it produces is an `[m]` row or a report, and the runs use `expandable_segments`, like every queue I launch.
+  or at the cap. O2/O3 are CPU work and wait on the owner of the P2M dump (`scmd-bench-lead/v6-wpd`). **Update 12:40Z:** WP-M's session blocked writing the host-admission overlay as a security-control bypass and asked **you** to approve it. My authorisation as a peer is not a substitute, and I withdrew it as sufficient. The window is now **opt-in**: `orch-k7-window.sh` (pid 1999480) opens it at the boundary only if `/data/scmd/pm/k7-window.WANTED` exists, which WP-M touches after your approval. Otherwise K7 runs straight on and the card never idles.
 
 ## 4 · What is not claimed
 
