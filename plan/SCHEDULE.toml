@@ -33,15 +33,10 @@ key = "treetrain"
 name = "Code-tree training — X-066 flat, X-067 tree, X-068 tree-AR (K7/K8); X-071/X-072 path-B flat arms; X-075 ladder"
 question = "The code-tree session's workload (doc/tree-train/workload-2026-10-12.md)"
 
-[[campaign]]
-key = "v6"
-name = "v6 generation 1 — WP-M verification + hardening (O1 GPU pre-flight, O4 micro-v6 smoke), maintainer-approved"
-question = "Does the hardened v6 gen-1 code run at the worst bucket, resume and branch on node1?"
-
 [[lane]]
 id = "node1:0"
 label = "node1 · RTX 4090"
-note = "K7/K8 e100 draws r2 (WP-M window Sat)"
+note = "K7/K8 e100 draws r2"
 [[lane]]
 id = "ws-rtx4090:0"
 label = "ws-rtx4090 · RTX 4090"
@@ -94,24 +89,13 @@ basis = "measured rate: 0.72 s/candidate (r1's 58,559 draws) x 160,000"
 
 [[block]]
 lane = "node1:0"
-campaign = "v6"
-job = "WP-M O1 GPU pre-flight + O4 micro-v6 smoke (window, cap 4 h)"
-exp = "WP-M (v6 gen 1)"
-what = "orch-k7-window.sh opens at the K7 job boundary, closes on k7-window.DONE or at 4 h"
-state = "committed"
-start = "2026-10-24T19:30:00Z"
-end   = "2026-10-24T23:30:00Z"
-basis = "agreed cap (WP-M, 2026-10-23)"
-
-[[block]]
-lane = "node1:0"
 campaign = "treetrain"
 job = "K7 r2: X-066 s1 flat draw"
 exp = "X-066"
-what = "relaunched by the window watcher"
+what = "the queue's second job (the WP-M window was cancelled: the maintainer skipped the pre-flight, 2026-10-23)"
 state = "committed"
-start = "2026-10-24T23:30:00Z"
-end   = "2026-10-26T19:30:00Z"
+start = "2026-10-24T19:30:00Z"
+end   = "2026-10-26T15:30:00Z"
 basis = "measured rate: 0.99 s/candidate (r1's first 1.76 h) x 160,000"
 
 [[block]]
@@ -121,8 +105,8 @@ job = "K7 r2: X-067 s2 tree, then X-066 s2 flat"
 exp = "X-066 / X-067"
 what = "the queue's tail; either may move to ws-rtx4090 (same card class) when it frees"
 state = "committed"
-start = "2026-10-26T19:30:00Z"
-end   = "2026-10-29T23:30:00Z"
+start = "2026-10-26T15:30:00Z"
+end   = "2026-10-29T19:30:00Z"
 basis = "derived: 32 h + 44 h at the measured rates"
 
 [[block]]

@@ -22,10 +22,9 @@ changed** · **what is not claimed**. Orchestrator session 8134b68f. Earlier dec
 
 - **6 of 7 cards work** after third was dark 9.5 h overnight (§3). hyperlolipop is dark on purpose.
 - **The K7/K8 headline draws cost ~152 h on node1, not ~28.** The 8-target pilot was 4–9× too fast. Measured: ~32 h per
-  tree run and ~44 h per flat run. The queue now ends ~Thu 29 Oct 23:30Z [d]. **ws-rtx4090 can take its tail** after
+  tree run and ~44 h per flat run. The queue now ends ~Thu 29 Oct 19:30Z [d]. **ws-rtx4090 can take its tail** after
   X-068 s2 (~Sun 22:00Z), because the pre-registration allows any card of the 4090 class.
-- **WP-M (v6 gen 1) gets node1 for ≤ 4 h at the first K7 job boundary**, ~Sat 19:30Z. A watcher opens and closes the
-  window by itself.
+- **The WP-M (v6 gen 1) window is cancelled**: you skipped the pre-flight, and K7 keeps node1 through ~Thu 19:30Z.
 - **Next training is all on:** X-071 s1 is training (smoke ok). X-071 s2 and X-072 s1/s2 chain from X-075 on Sat; X-068 s2
   chains from seed 1 tonight.
 
@@ -40,7 +39,7 @@ changed** · **what is not claimed**. Orchestrator session 8134b68f. Earlier dec
 | 3 | **Draw cost:** K7/K8 needs ~6 draws × 32–44 h on the 4090 class (~10 card-days). A larger batch might be faster, but changing it now would make the arms differ in batch, and only you can trade that against the pre-registration's "no sampler knob after seeing draws". | — | — | It touches a signed protocol. |
 | 4 | **X-075 6+5 on a 24 GB card** | after K7 | ~61 card-h per seed | Your 10-13 ruling. |
 | 5 | **third:** two stops in three days (a console reboot 10-20, an abrupt stop 10-23). It only gets resumable work. | — | — | Hardware the box owner controls. |
-| 6 | **WP-M's node1 pre-flight (O1+O4, v6 gen 1):** approve its scratch host-config overlay admitting `pilot40m-v6-none` / `ar40m-v6` / `micro-v6` for `wpm-*` runs, or have the tiers admitted in a commit | node1 ≤ 4 h at the K7 boundary, ~Sat 19:30Z | delays K7 by ≤ 4 h | WP-M's session blocked the overlay as a bypass of host admission. |
+| 6 | ~~WP-M's node1 pre-flight~~ — **you skipped it (15:30Z)**; O1/O4 move to the v6 trunk's launch commit | — | — | Decided. |
 
 **Recommendation:** rule on 1 before Sunday 22:00Z. ws-rtx4090 then draws X-068 as soon as seed 2 lands.
 
@@ -61,7 +60,7 @@ changed** · **what is not claimed**. Orchestrator session 8134b68f. Earlier dec
 - **X-075 3+4 s2 completed** on top GPU0. The chain started **X-071 s1** at 04:09Z, and its 400-step smoke passed.
 - **WP-M** (v6 gen-1 hardening, maintainer-approved) asked for GPU time. It has a ≤ 4 h node1 window at the first K7
   boundary for O1 (pre-flight) + O4 (micro-v6 smoke). `orch-k7-window.sh` opens it and closes it on `k7-window.DONE`
-  or at the cap. O2/O3 are CPU work and wait on the owner of the P2M dump (`scmd-bench-lead/v6-wpd`). **Update 12:40Z:** WP-M's session blocked writing the host-admission overlay as a security-control bypass and asked **you** to approve it. My authorisation as a peer is not a substitute, and I withdrew it as sufficient. The window is now **opt-in**: `orch-k7-window.sh` (pid 1999480) opens it at the boundary only if `/data/scmd/pm/k7-window.WANTED` exists, which WP-M touches after your approval. Otherwise K7 runs straight on and the card never idles.
+  or at the cap. O2/O3 are CPU work and wait on the owner of the P2M dump (`scmd-bench-lead/v6-wpd`). **Update 15:30Z: you skipped the pre-flight.** The window watcher is cancelled (`k7-window.STOP`, logged), and the K7 queue keeps node1 straight through, so its tail lands ~4 h earlier (~Thu 29 Oct 19:30Z [d]). O1/O4 wait for the v6 trunk's launch commit, which is where the real tier admission belongs. No overlay was written; WP-M's unapproved draft stays renamed. Three WP-M findings bear on that launch whenever it happens (WP-M's own report; I have not verified them): **V02-01** run provenance records the v5e tokenizer for every v6 run, so the fix must land before the first gen-1 store row; **V07-02** a run launched without `--stop-at-step` overshoots by 2,452 floor-LR steps past 756,900; **V04-01** each epoch start idles the leased card ~8–11 min [d] (fix in batch B13).
 
 ## 4 · What is not claimed
 
