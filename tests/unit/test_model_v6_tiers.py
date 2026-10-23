@@ -92,6 +92,43 @@ def test_the_small_v6_module_calibrates_r9_at_h_1024():
     assert r9["mass_after"] == pytest.approx(r9["target_mass"], rel=0.02)
 
 
+#: What R9's solve records for the built pilot_v6 module at WP-M's H (V05-01's probe, node1, torch
+#: 2.10 CPU). The construction draws off a generator seeded by the config (`_init_parameters`), so
+#: these re-derive; the tolerance absorbs a BLAS difference, not a calibration batch drawn over
+#: another id range or slot-length law.
+PILOT_V6_R9 = {"scale": 7.692248, "balance": 0.992837, "mass_before": 0.03065,
+               "mass_after": 0.04019, "argmax_rate": 0.041016}
+
+
+@pytest.mark.cpu_int
+@pytest.mark.parametrize("arm", ["scmd", "matched_ar"])
+def test_the_pilot_v6_module_lands_r9_in_its_own_band(arm, gates):
+    """The trunk tier built unpatched (WP-M V05-01): the formula's parameter count, no `K = 128`
+    axis, and the R9 solve aimed at pilot_v6's own `K/(V_out + K)` at `V_out = 3,060`, landing
+    inside `[S9]`'s pre-registered bands — mass in `[0.5, 2.0]` x that figure, argmax rate in
+    `[2e-4, 0.30]` — for the model and its matched AR arm. The small_v6 test above is `d = 48` and
+    the v5e pilot arms show no core, so nothing else executes pilot_v6's solve."""
+    from scmd.model.scmd import Scmd
+
+    th = gates["S9"]["thresholds"]
+    m = Scmd(PILOT_V6 if arm == "scmd" else PILOT_V6.matched_ar())
+    c = m.cfg
+    assert m.n_params() == c.expected_params() == V6_PARAMS["pilot_v6"]
+    m.assert_no_k_axis()
+    r = m.r9_calibration
+    exch = exchangeable_pointer_mass(c.v_out, c.k_max)
+    assert exch == pytest.approx(128 / (3060 + 128))
+    assert r["exchangeable_mass"] == pytest.approx(exch) and r["cal_k"] == c.k_max == 128
+    assert r["bracketed"] == 1.0, r
+    lo, hi = float(th["r9_init_ptr_mass_lo"]), float(th["r9_init_ptr_mass_hi"])
+    assert lo * exch <= r["mass_after"] <= hi * exch, r
+    assert float(th["r9_init_ptr_argmax_lo"]) <= r["argmax_rate"] <= float(
+        th["r9_init_ptr_argmax_hi"]), r
+    if arm == "scmd":
+        got = {k: r[k] for k in PILOT_V6_R9}
+        assert got == pytest.approx(PILOT_V6_R9, rel=2e-3), got
+
+
 def test_r9s_exchangeable_mass_on_the_v6_output_space():
     """`K / (V_out + K)` at `k_max = 128` and `V_out = 3,060`: 0.04015 [d] — below every v5e arm's,
     because the output space is wider (the band is [0.5, 2.0] times this figure)."""
