@@ -40,7 +40,7 @@
 # loop and is a code change, not a config choice. The orchestrator may override the cadence with
 # `--set eval.every_steps=…` at launch; the 1x read and the 3x read are unaffected either way.
 #
-# PLACEHOLDERS that refuse until the encode view exists are A0's (`data.view_id`, `data.n_examples`).
+# The view pin is A0's (`data.view_id`, `data.n_examples` = 552,219; pinned 2026-10-20, WP-L).
 
 include = "pilot40m-v6.toml"
 

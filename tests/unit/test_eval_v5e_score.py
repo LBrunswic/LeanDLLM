@@ -707,9 +707,12 @@ def test_the_bridge_reference_loader_reads_one_column_and_refuses_a_disagreeing_
 
 
 def test_the_committed_v6_fixture_carries_the_805_statement_identical_keys():
-    """WP-A's provisional fixture counted 805 statement-identical carried rows of 975; WP-H adds
-    the per-entry record (`carry_entries`, from the stand-in view's own splits.json) that the
-    bridge reads, and the counts agree with the fixture's own `carry` block."""
+    """The carry resolves 975 of [S43f]'s test1000 by name, 805 with an identical statement and 759
+    with a matched decl_uid; the per-entry record (`carry_entries`) the bridge reads agrees with the
+    fixture's own `carry` block. Re-derived on the ENCODE view (WP-L, 2026-10-20): the slice holds
+    964 rows = 975 carried − 14 the encode view does not ship (12 of them statement-identical) + 3
+    alpha twins the twin rule closes in — so the bridge's population is the 793 identical keys IN the
+    slice (`bridge_check` intersects; it never reads a key the population lacks)."""
     from scmd.common.paths import repo_root
     from scmd.eval import v5e_cli as C
     from scmd.eval import v5e_population as P
@@ -720,4 +723,7 @@ def test_the_committed_v6_fixture_carries_the_805_statement_identical_keys():
     assert len(e["carry_entries"]) == doc["carry"]["name_present"] == 975
     assert len(ident) == doc["carry"]["statement_identical"] == 805
     assert sum(x["decl_uid_matched"] for x in e["carry_entries"]) == doc["carry"]["decl_uid_matched"]
-    assert set(ident) <= set(e["names"])
+    assert e["view_id"].startswith("9ba56a78") and e["view_stage"] == "encode" and e["n"] == 964
+    keys = {x["key"] for x in e["carry_entries"]}
+    assert (len(keys - set(e["names"])), len(set(e["names"]) - keys)) == (14, 3)
+    assert len(set(ident) & set(e["names"])) == 793

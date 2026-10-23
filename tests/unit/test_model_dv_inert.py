@@ -20,6 +20,14 @@ WHAT IS PINNED
 * `micro_v6`: `test_model_tree_inert.micro_fingerprint` (its v5e batch, decode, loss, sampler) on the
   v6 micro tier, which no older golden covers.
 
+ONE DELIBERATE MOVE SINCE THE CAPTURE: R16
+──────────────────────────────────────────
+The golden was captured while ruling R9 put the three v6 tiers at `index_pool = 2,048`. R16
+(2026-10-20) reverts them to 1,024 — a change to WHAT the tiers are, not to the code that builds them
+— so the three are built here at the golden's H (`AT_CAPTURE`): the DV claim (the code builds, draws
+and computes what it did) is still checked bit-for-bit, and the H move itself is pinned by
+`test_model_v6_tiers.py` (both counts, both `<c>` ids, the built modules).
+
 `micro_v5e` / `pilot_v5e` and the pre-v5e registry keep their own goldens
 (`test_model_tree_inert.py`, `test_model_v5e_defaults.py`), which this change must also pass.
 """
@@ -51,10 +59,18 @@ CALIBRATED = ("ptr.ptr_q.weight", "ptr.balance")
 GLOBAL_SEED = 20261020
 #: The tiers registered at the branch point. A tier added later is not in the golden.
 TREE_SUPPLY = {"n_cons": 5, "n_slots": 7}
+#: The fields a later RULING moved on a registered tier since the capture, restored to their value at
+#: the capture so the golden still pins the code: R16 (2026-10-20) took the v6 tiers' H 2,048 -> 1,024.
+AT_CAPTURE = {n: {"index_pool": 2048} for n in ("pilot_v6", "micro_v6", "small_v6")}
+
+
+def _tier(name: str) -> Any:
+    """The registered tier as it stood at the capture (`AT_CAPTURE`)."""
+    return replace(TIERS[name], **AT_CAPTURE.get(name, {}))
 
 
 def _cfg(name: str) -> Any:
-    c = TIERS[name]
+    c = _tier(name)
     if getattr(c, "tree", False):
         c = replace(c, **TREE_SUPPLY)
     return replace(c, r9_calibrate=False)
@@ -77,7 +93,7 @@ def registry_fingerprint(name: str, *, calibrate: bool = True) -> dict[str, Any]
     return {"keys": _keys(sd), "n_params": m.n_params(),
             "rng_params_sha256": _sha_tensors(sd, skip=CALIBRATED),
             "rng_after_sha256": _sha(torch.get_rng_state()),
-            "tier_key": json.loads(json.dumps(tier_key(TIERS[name])))}
+            "tier_key": json.loads(json.dumps(tier_key(_tier(name))))}
 
 
 def _write_golden() -> None:
@@ -120,10 +136,20 @@ def test_every_tier_registered_before_dv_keeps_its_keys_its_draw_and_its_global_
         assert got["tier_key"] == want["tier_key"], f"{name}: its checkpoint geometry key moved"
 
 
+def test_the_capture_overrides_are_exactly_r16s_revert():
+    """Nothing but R16's H is restored, and only on the tiers R16 moved: each override differs from
+    the registered tier in `index_pool` alone, 1,024 now against 2,048 at the capture."""
+    from dataclasses import fields
+    for name, over in AT_CAPTURE.items():
+        assert over == {"index_pool": 2048} and TIERS[name].index_pool == 1024
+        diff = [f.name for f in fields(TIERS[name]) if getattr(TIERS[name], f.name) != getattr(_tier(name), f.name)]
+        assert diff == ["index_pool"], (name, diff)
+
+
 @pytest.mark.cpu_int
 def test_micro_v6_with_dv_off_is_the_pre_dv_model_bit_for_bit(golden):
     want = golden["micro_v6"]
-    got = micro_fingerprint(TIERS["micro_v6"])
+    got = micro_fingerprint(_tier("micro_v6"))
     assert got["keys"] == want["keys"]
     assert got["n_params"] == want["n_params"]
     assert got["rng_params_sha256"] == want["rng_params_sha256"]

@@ -162,11 +162,90 @@ the corpus.
 
 ## 5. The encode view, splits --reuse, cores ambient500, audit / probes / shape
 
-(to be filled)
+Recorded 2026-10-20 by WP-L from the pipeline's own outputs (`$W/logs/pipeline.log`, `*.time`,
+`$W/v6a-ml-cst2k-encode/{manifest,splits,audit,probes}.json`, `$W/logs/shape-encode.json`; `$W =
+/data/scmd/scratch/v6/view`). Nothing here is re-measured.
+
+- **Build** (`config/views/v6a-ml-cst2k-encode.toml`, the FITTED cst2k_v6 `1fe53b24…`, `refuse = true`,
+  `proof_eos`): 02:16:53 → 20:28:05Z on 2026-10-20, **18:11:11 wall, peak 19.7 GB**, rc 0;
+  `$W/v6a-ml-cst2k-encode`, symlinked as `/data/scmd/shards/corpus_v6_ml_view`. **`view_id
+  9ba56a785b214a99e39625bfe0c4b2f666e45ddd79271c0584aa8105b397fb89`**, stage `encode`, view code sha
+  `422073515e81…` (= b3e32eb's `scmd/data/view`). 981,826 rows read, **556,042 emitted** (print 432,393 /
+  term 123,649), accounting identity closed. Refusals: `filter:private` 155,341, `status:not_written`
+  95,279, `duplicate` 48,225, **`target_over_lt` 38,489** (term 38,410 / print 79), `filter:family:Theorems`
+  29,512, **`proof_over_ly` 20,627** (print 14,477 / term 6,150), `filter:uncertified` 14,601, tokenizer
+  (`undeclared_word` 8,604, `local_overflow` 4,310, `noncanonical_local` 2,462, `unresolved_identifier`
+  2,300, `literal_unsupported` 214, `span_misaligned` 14, `unseen_local` 3), `status:refused` 3,315,
+  `w_over_k_max` 1,148, `status:elab_failed` 529, `spelled_outside_reference` 483, `gold_unencodable` 273,
+  `target_header_unaligned` 36, `filter:unjudged` 17, `target_term_too_large` 2. Universe 526,399
+  statements (112,712 definitions, 110,145 with equations; 5,836 inductives).
+- **Splits** (`cli2 splits --reuse`, 20:28:05 → 20:28:33Z): `splits.json` sha `593fb232…`. Test rows
+  **mathlib 964 / p2m 636 / ns_euler 226 / init 1,001 / std 996** (3,823); **train rows 552,219** — the
+  count `scmd.train.v5e.identity` re-derives and the v6 configs pin (WP-L, run against the view, not
+  assumed); `cross_split_alpha_twins 0`, `alpha_dups_within_train 0`, 31 rows admitted train-side as
+  missing from the reference (`--admit-missing-as-train`, 0 twins refused), 2 classes dropped for no
+  slice twin. The mathlib carry of [S43f]'s test1000: **975 resolved / 805 statement-identical / 759
+  decl_uid-matched**, 170 statements changed, 25 unresolved by name; the encode slice holds 964 = 975 −
+  14 the encode view does not ship (12 of them statement-identical) + 3 alpha twins closed in. The
+  per-slice population fixture is `tests/fixtures/eval_populations_v6.json` (re-derived on this view by
+  WP-L with the per-entry `carry_entries` WP-H's bridge reads — the pipeline's copy predates them).
+- **Cores** (`cli2 cores`, 0:08.5, 1.6 GB): `ambient500.json`, 500 constants, **413 in the view's
+  constants, 87 unresolved** (recursors and the like; idle core rows, reported by `resolve_arm`);
+  committed as `config/views/cores/ambient500.json` (source view_id = this view's).
+- **Audit** (20:28:41 → 21:26:08Z, 57:26, 7.3 GB): target identity 1.0 and slot identity 1.0, reference
+  violations 0, `cutoff_proof_independent` true, `unk_rows` 0, family shares targets print 0.778 / term
+  0.222. **`index_overflow_share_by_H`** (arm `none`, 20,000 sampled loads): H 256 0.768, 384 0.498, 400
+  0.462, 512 0.227, **1,024 0.0008** (16 loads); within Lt / Lp: 512 0.087, **1,024 0.0**. Constants per
+  example q50/q90/q99/max 384 / 602 / 827 / 1,245.
+- **Probes** (21:26:08 → 22:05:22Z, 39:14, 2.5 GB): the five distractor draws' `max_folded` — F 0.6214,
+  F+family 0.6235, F+refs 0.6179, H_match 0.6262, U 0.6779 (the combined probe; every single feature ≤ 0.58).
+- **Shape** (`shape-encode.json`, 22:06:13Z; 2,048 sampled loads, geometry Lt 1,024 / Ly 512 / Lp 256 /
+  H 1,024 / k_max 128): see §6.
 
 ## 6. Geometry: measured p99s and the recommendation
 
-(to be filled; the pins are NOT moved by this record — see the implementation record's decisions)
+Measured in FITTED ids on the encode view (`shape-encode.json`; the stand-in's base-symbol figures in
+decision 6 of the implementation record are superseded by these). [m] node1, 2026-10-20.
+
+| stream | n | q50 | q90 | q99 | max | over the pin |
+|---|---|---|---|---|---|---|
+| target (all) | 556,042 | 65 | 322 | 880 | 1,024 | 0.0 over Lt 1,024 (refused at build: 38,489) |
+| target, print | 432,393 | 54 | 119 | 268 | 1,019 | |
+| target, term | 123,649 | 274 | 741 | 988 | 1,024 | |
+| proof | 556,042 | 24 | 173 | 435 | 511 | 0.0 over Ly 512 (refused at build: 20,627) |
+| slot with companions (universe) | 526,399 | 79 | 512 | 1,798 | 49,135 | 0.2099 over Lp 256 |
+| slot, own view with handle | 526,399 | 57 | 288 | 1,198 | 36,399 | 0.1114 over Lp 256 |
+| assembled slot (ambient500 arm, 2,048 loads) | 131,273 | 57 | 278 | 868 | 41,684 | 0.1104 over Lp 256 (14,486 cut, marked) |
+
+Share of targets over a cap: 256 0.126, 384 0.081, 512 0.053, 768 0.020; proofs: 128 0.143, 192 0.087,
+256 0.053, 384 0.019. Slots per example q50/q90/q99 65 / 94 / 128; K buckets over 2,048 loads 16:1 /
+32:207 / 64:799 / 128:1,041. Distinct non-core constants per load (ambient500) q50/q90/q99/max 326 /
+546 / 758 / 1,177.
+
+**Index pool H.** D1's rule (the smallest power of two ≥ 400 whose overflow is ≤ 0.1% of loads) on the
+fitted ids: the audit's 20,000 loads give **0.08% at H = 1,024** (0.0% within Lt / Lp), shape's ambient500
+arm 1 of 2,048 (0.049%), `none` 2 of 2,048. **The rule returns 1,024** — R9's 2,048 rested on the
+stand-in's base-symbol count (0.34%). **RULING R16 (2026-10-20): every v6 tier back to H = 1,024**
+(`V6_INDEX_POOL`, WP-L `f0a5312`): pilot 47,744,513 / micro 7,677,697 / small 407,473 parameters, `<c>`
+4,212. The view's spec already recorded 1,024, so no view moves.
+
+**Lt / Ly.** Every emitted row fits by construction (the encode stage refuses over-long rows). What the
+pins cost is the refusal count: **59,116 candidates (≈ 9.6% of the 615,158 the base view emitted)** —
+38,489 targets over Lt (38,410 of them kernel-term statements — R17 says ≈ 24% of term-form rows; 22.8% of
+the base view's 168,209 term rows — mostly FLT statements with no faithful print; 79 prints) and 20,627 proofs over Ly (14,477 print / 6,150 term).
+**RULING R17 (2026-10-20): keep Lt 1,024 / Ly 512, disclosed** — the generation excludes long term-form
+statements and the longest proofs; the held-out slices are drawn from the same population, so reads stay
+consistent. Lp 256 is unchanged: 11% of assembled slots are cut and marked (`premise_cut_marked`), as on v5e.
+
+**What the pins give the training side** (WP-L): 552,219 trainable rows → ceil(552,219 / 64) = 8,629
+steps/epoch → the 756,900-step trunk is 88 epochs (`configs/pilot40m-v6.toml`).
+
+**One open item for a GATE launch.** `identity(..., gate=True)` refuses this view today: its code sha
+moved since the build (`422073515e81…` built, `97736c4b58b6…` at the integration head), because A6's
+`allocate.py`, `decode2`'s DV decoder, `cli2 dv-dump` and a `population_fixture` field were ADDED to
+`scmd/data/view/` afterwards — additive, no assembly path touched (`git diff b3e32eb HEAD --
+scmd/data/view`). A non-gate run records `view_code_same = false`; a gate run needs a ruling (or a code
+sha that admits additive modules) first.
 
 ## Resource log
 
@@ -189,4 +268,11 @@ the corpus.
 | term-symbols-base | 00:22:40 | 5:58 | 3.7 GB | 0 | `term-symbols-base.log` |
 | measure (8 workers) | 00:28:37 | 1:47:16 | 40 GB (cap) | 143 OOM-killed | `measure-oom-8workers.log` |
 | encode memory guard | 02:15:53 | 1:00 (18 → 56 GB available) | — | passed | `pipeline.log` |
-| build-encode | 02:16:53 | (running) | | | `build-encode.log` |
+| build-encode | 02:16:53 (10-20) | 18:11:11 | 19.7 GB | 0 | `build-encode.log` |
+| splits-encode (`--reuse`) | 20:28:05 | 0:28 | — | 0 | `splits-encode.log` |
+| cores-encode (ambient500) | 20:28:33 | 0:08 | 1.6 GB | 0 | `cores-encode.log` |
+| audit-encode | 20:28:41 | 57:26 | 7.3 GB | 0 | `audit-encode.log` |
+| probes-encode | 21:26:08 | 39:14 | 2.5 GB | 0 | `probes-encode.log` |
+| shape-encode | 22:05:22 | 0:51 | — | 0 | `shape-encode.json` |
+| measure (4 workers, re-run) | 22:07:43 | 4:33:25 | — | 143 (killed; `pipeline.log`) | `measure.log` |
+| measure-v2 (4 workers, 32 GB, streaming parent) | 18:19:45 (10-23) | (running at WP-L's record, 10-23 21:07Z) | | | `measure.log` |

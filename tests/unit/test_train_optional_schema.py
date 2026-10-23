@@ -462,7 +462,7 @@ def test_no_committed_config_but_a1b_and_the_search_tier_declares_train_subsampl
         if sub is not None:
             declared[path.name] = sub
     assert {k: v for k, v in declared.items() if v} == {
-        "pilot40m-v6-a1b.toml": {"n": 226829, "seed": 20261020}}
+        "pilot40m-v6-a1b.toml": {"n": 217878, "seed": 20261020}}
     assert set(k for k, v in declared.items() if not v) <= {"micro.toml", "micro-node1.toml"}
     spec = _spec("configs/pilot40m.toml")
     assert spec.train_subsample == ()

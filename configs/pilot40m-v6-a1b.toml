@@ -8,14 +8,14 @@
 # the INDEX STREAM iterates them — the distractor pool and its frequency table, the ambient core, the
 # five held-out slices, the in-loop eval and `n_examples` stay A0's, exactly as A1's
 # `data.train_families` does. So A1 vs A1b holds the row count and moves the COMPOSITION, and A1b vs
-# A0 holds the composition and moves the REPETITION (~71 passes over the kept rows at 1x against
-# A0's ~26). The 1x read is this config with `--set optim.schedule_total_steps=252300`, like every arm.
+# A0 holds the composition and moves the REPETITION (~74 passes over the kept rows at 1x against
+# A0's ~29). The 1x read is this config with `--set optim.schedule_total_steps=252300`, like every arm.
 #
-# n = 226,829 IS A1's KEPT-ROW COUNT ON THE STAND-IN VIEW (WP-G; the mathlib + init + std rows of the
-# stand-in's train universe). IT MUST BE RE-PINNED to A1's count on the ENCODE view
-# (`/data/scmd/shards/corpus_v6_ml_view`) before launch, in the same commit that pins that view's
-# `view_id` / `n_examples`: `tests/unit/test_train_v6_configs.py` asserts n equals the A1 family count
-# whenever the view is present (and skips while it is not). The seed is the ruling's date; it never moves.
+# n = 217,878 IS A1's KEPT-ROW COUNT ON THE ENCODE VIEW (`/data/scmd/shards/corpus_v6_ml_view`,
+# view_id 9ba56a78…; the mathlib + init + std rows of its 552,219-row train universe, computed by
+# `family_rows` 2026-10-20, WP-L), re-pinned in the commit that pinned that view's `view_id` /
+# `n_examples` (it was 226,829, the stand-in's). `tests/unit/test_train_v6_configs.py` asserts n equals
+# the A1 family count whenever the view is present. The seed is the ruling's date; it never moves.
 
 include = "pilot40m-v6.toml"
 
@@ -23,4 +23,4 @@ include = "pilot40m-v6.toml"
 tier = "pilot40m-v6-a1b"
 
 [data]
-train_subsample = { n = 226829, seed = 20261020 }
+train_subsample = { n = 217878, seed = 20261020 }

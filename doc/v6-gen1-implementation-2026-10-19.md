@@ -921,3 +921,66 @@ no DV path. (f) The CUDA side is unmeasured here: flex + compile on `encode_dv`/
 peak VRAM (entries p50 ~350 at Lp 256 per example) and the `scatter_add` determinism under bitwise
 resume on CUDA (model half's item 6). (g) `tokenizer_identity` in the run's provenance still names the
 committed default cst2k for every v6 run (pre-existing, unchanged).
+
+
+## WP-L — the re-pin to the encode view and the first real-view CPU smoke (done 2026-10-23, branch `v6/wp-l-repin`; S49 PROVISIONAL)
+
+**R16 in code (`f0a5312`).** `V6_INDEX_POOL = 1024`: every v6 tier is again its v5e twin with the shown ambient500
+core and nothing else moved — pilot **47,744,513**, micro **7,677,697**, small **407,473** parameters, each now BUILT
+and counted in `test_model_v6_tiers.py` (R9's 48,268,801 / 7,939,841 / 456,625 re-derived beside them), `<c>` 4,212.
+The contract's "tier pool ≥ view pool" relaxation stays (harmless at equality). The DV tiers are untouched
+(`index_pool = 0`). `test_model_dv_inert.py`'s never-regenerated golden was captured while R9 stood, so it now builds
+the three v6 tiers at the golden's H through `AT_CAPTURE` (one field, one ruling, itself tested) — the DV-inertness
+claim stays bit-for-bit.
+
+**The configs pinned (`f939043`).** `data.view_id = 9ba56a78…`, `data.n_examples = 552,219` — the trainable count
+`scmd.train.v5e.identity` computes on the view (556,042 shipped − 3,823 held out), RUN on node1, which refuses any
+other number ("yields 552219 trainable examples"); ceil(552,219 / 64) = 8,629 steps/epoch, 756,900 / 8,629 = 87.72 →
+**`run.epochs = 88`** (759,352 ≥ 756,900 > 87 × 8,629). A1, A1b, A8, A5 inherit; every arm's 1× branch test passes.
+A1 keeps **217,878** of the 552,219 rows (`family_rows`, computed) → A1b's `train_subsample.n` re-pinned from the
+stand-in's 226,829. A host-gated test runs `identity` against the real view.
+
+**Fixture, core list, draft (`ec9ba53`).** `tests/fixtures/eval_populations_v6.json` re-derived with
+`splits2.population_fixture` over the encode view's splits.json — field-for-field the pipeline's copy, plus
+`carry_entries` (the pipeline ran the build's b3e32eb view code, which predates WP-H's field) and the `carry` block;
+`final = false`. Mathlib slice 964 = 975 carried − 14 not shipped by the encode view (12 statement-identical) + 3
+alpha twins, so the bridge reads **793** identical keys. `config/views/cores/ambient500.json` (WP-A's, from this view):
+413 of 500 resolve. The draft `[S50]` block's `populations_sha` is filled from the fixture.
+
+**Found, not fixed here (each needs a decision or its own change):**
+
+1. **A gate launch is refused today.** `identity(..., gate=True)` checks `view_code_same`; the view was built from
+   b3e32eb's `scmd/data/view` (`422073515e81…`) and the integration head's is `97736c4b58b6…` — A6's `allocate.py`,
+   `decode2`'s DV decoder, `cli2 dv-dump` and one `population_fixture` field, all ADDED, no assembly path touched. A
+   ruling (or a code sha that admits additive modules) is owed before any `--gate` run.
+2. **The per-epoch K-bucket pass is single-threaded and O(rows).** `IndexStream.set_epoch` calls
+   `V5eSource.final_k` — a full assembly — for every row of the epoch before the first step. Measured on node1
+   (loaded, nice 15): **~650 rows/s → ~14 min per epoch at 552,219 rows** (11.5 min in the probe). On the GPU pilot
+   that is a stall at every epoch boundary: 88 × ~14 min ≈ **20 h of idle card over the trunk** unless it is
+   prefetched or cached (v5e paid ~1/3.4 of it per epoch at 161k rows).
+3. **`[eval].at_step_zero` is inert.** `EvalSpec.due(0)` honours it, but `Runner._maybe_eval` is only called after a
+   step (`run.py` `fit`), and nothing scores before the first one — so no run has a step-0 held-out read, whatever
+   its config says (`pilot40m-v6.toml`'s "at step zero so a broken eval is broken at the origin" does not happen).
+
+**The real-view CPU smoke.** `configs/micro-v6.toml` on the REAL view, CPU, 2026-10-23, driven by a throwaway
+`/data/scmd/scratch/v6/wp-l-smoke/v6_smoke.py` (not committed; it reuses `tools/smoke/tree_micro.py`'s throwaway
+host so no production store is written) in `/data/scmd/scratch/v6/wp-l-smoke/run3`. Every process ran alone under
+`systemd-run --user --scope -p MemoryMax=16G nice -n 15 taskset -c 12-31`, `TMPDIR` on the NVMe, on a node1 loaded by
+the X-082 dump and the scmd-bench build. Overrides: `run.device=cpu`, `perf.compile_model=false`,
+`perf.flex_cross_attention=false`, `precision.autocast=fp32`, `optim.warmup_steps=10`, `micro_batch 4 × accum 2`;
+a throwaway `smoke.toml` (micro-v6 + the trunk's schedule SHAPE scaled: WSD, `schedule_total_steps 450`,
+`decay_frac 0.0666667` → decay at 420; checkpoints every 20 kept; eval every 75 — an override cannot create a key).
+
+| stage | result | wall | peak RSS |
+|---|---|---|---|
+| A, 150 steps | train loss mean 2.249 → 1.651 (first vs last third), ~11.9 s/step median; `ptr_frac_gold` 0.040 | 51:35 | 7.61 GB |
+| in-loop eval (A) | `heldout_content_loss` union 7.515 (step 75) → 6.994 (150); per slice init 7.460 → 6.879, mathlib 7.499 → 6.971, ns_euler 7.617 → 7.142, p2m 7.517 → 7.007, std 7.553 → 7.069; every `heldout_*` family written for all five slices (eval ≈ 2–3 min each) | | |
+| B, SIGKILL past step 90, resume from 80 | **bitwise**: 465 checkpoint tensors, 0 differing, identical step-150 `.pt`, 150/150 loss + pre-clip grad-norm rows equal | 24:59 + 48:11 | 7.61 GB |
+| 1× branch (`--branch-from` A step 140, `optim.schedule_total_steps=150`, `--stop-at-step 150`, `--run-id <A>-cd1x`) | admitted; step-141 and step-142 losses equal the trunk's bitwise (same state, LR still 3e-4), then the LR decays linearly 2.73e-4 → 5.7e-5 by step 150; eval at 150 written | 35:20 | 7.53 GB |
+| A1 micro (`train_families = mathlib,init,std`), 100 steps | loss 2.663 → 1.541; the run record's filter: **`n_rows 217,878` of 552,219** (rows_sha `57b105f8…`); eval rows at 75 | 28:06 | 7.17 GB |
+| A8 micro (`[curriculum]` scaled: caps 40 / 80, eval every 10), 100 steps | both boundaries crossed — phase rows **40,487 → 217,878 → 552,219**; each advance at its CAP (the union key improved 0.79–1.19% per read, above 0.75%, so the trigger never stalled); union `heldout_content_loss` 8.050 → 7.298; loss 2.638 → 1.808 | 44:11 | 5.98 GB |
+
+Two procedural notes: two runs started in the same second share a run id (the first, concurrent attempt
+`run1` died on the store's `UNIQUE(run_id, seq)`), so the stages ran sequentially; and `--branch-from` requires an
+explicit `--run-id`. The step-150 held-out union of A here (6.99394) reproduces `run1`'s A at step 150 (6.99394)
+to 6 digits — the in-loop eval is deterministic across processes.
