@@ -22,6 +22,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import pytest
+
 REPO = Path(__file__).resolve().parent.parent.parent
 FIXTURE = REPO / "tests" / "fixtures" / "ambient_baseline.json"
 DOC = json.loads(FIXTURE.read_text(encoding="utf-8"))
@@ -30,6 +32,17 @@ DOC = json.loads(FIXTURE.read_text(encoding="utf-8"))
 #: From `$data_root/data/s17_v1/stageA-candidates.jsonl`, 800 candidates at n = 4, T = 0.7, seeded.
 PILOT_PASS1 = 0.10375
 PILOT_TARGETS_SOLVED = 27
+#: The candidate dump, under `data_root` (`config/hosts/<hostname>.toml`). The two tests reading it
+#: are `measure` tier (WP-M X2-12): they had a laptop path written in and skipped on every other
+#: host, node1 included, where the dump is.
+DUMP_SUBDIR = Path("data") / "s17_v1" / "stageA-candidates.jsonl"
+
+
+def _dump_rows(host_cfg) -> list[dict]:
+    dump = Path(host_cfg.data_root) / DUMP_SUBDIR
+    assert dump.is_file(), (f"{dump} is missing: the S17 stage-A candidate dump (the figures are "
+                            "pinned in doc/pass1-audit.md)")
+    return [json.loads(ln) for ln in dump.read_text(encoding="utf-8").splitlines() if ln.strip()]
 
 
 def test_the_instrument_reproduced_the_three_tactic_anchor_it_had_to_reproduce():
@@ -64,7 +77,8 @@ def test_a_zero_parameter_policy_outscores_the_47m_parameter_checkpoint():
     assert DOC["timeouts"] == {"by aesop": 4, "by tauto": 3}
 
 
-def test_the_ambient_reachable_and_ambient_complement_populations_differ_by_20x():
+@pytest.mark.measure
+def test_the_ambient_reachable_and_ambient_complement_populations_differ_by_20x(host_cfg):
     """The decomposition that says what the model actually contributes, and it cuts both ways.
 
     On the 53 targets some constant tactic closes, the arm scores 0.34434. On the 147 it does not,
@@ -76,11 +90,7 @@ def test_the_ambient_reachable_and_ambient_complement_populations_differ_by_20x(
     fails if the dump moves — which is the point, since the dump is under `$data_root` and cannot be
     committed.
     """
-    dump = Path("/media/maxbrain/DATA/scmd/data/s17_v1/stageA-candidates.jsonl")
-    if not dump.is_file():                                  # a host without the audit artifacts
-        import pytest
-        pytest.skip(f"{dump} not on this host — the figures are pinned in doc/pass1-audit.md")
-    rows = [json.loads(ln) for ln in dump.read_text(encoding="utf-8").splitlines() if ln.strip()]
+    rows = _dump_rows(host_cfg)
     reach = set(DOC["reachable_decls"])
     inside = [r for r in rows if r["decl"] in reach]
     outside = [r for r in rows if r["decl"] not in reach]
@@ -117,7 +127,8 @@ def test_the_structural_tactics_on_open_md_l1s_wrong_side_reach_more_than_automa
         "by decide", "by field_simp", "by linarith", "by positivity"}
 
 
-def test_the_battery_is_not_something_the_corpus_ever_asked_the_model_to_learn():
+@pytest.mark.measure
+def test_the_battery_is_not_something_the_corpus_ever_asked_the_model_to_learn(host_cfg):
     """Why the model did not find the policy, and why that is a fact about the metric not the model.
 
     Over the same 200 targets the gold proof is `by aesop` **zero** times and `rfl` 24 times. A
@@ -125,11 +136,7 @@ def test_the_battery_is_not_something_the_corpus_ever_asked_the_model_to_learn()
     metric, and it did not: `by aesop` appears in 0 of the 800 drawn candidates. The ambient floor
     is a scoring-rule artifact the training distribution never rewards.
     """
-    dump = Path("/media/maxbrain/DATA/scmd/data/s17_v1/stageA-candidates.jsonl")
-    if not dump.is_file():
-        import pytest
-        pytest.skip(f"{dump} not on this host — the figures are pinned in doc/pass1-audit.md")
-    rows = [json.loads(ln) for ln in dump.read_text(encoding="utf-8").splitlines() if ln.strip()]
+    rows = _dump_rows(host_cfg)
     gold = {r["decl"]: (r.get("gold_proof") or "").strip() for r in rows}
     assert sum(1 for g in gold.values() if g == "by aesop") == 0
     assert sum(1 for g in gold.values() if g == "rfl") == 24
