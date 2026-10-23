@@ -568,6 +568,13 @@ def cmd_base(a) -> int:
                          "different texts: the static cap refuses rows the dynamic one keeps)")
     keys, cls_of = base_symbols(cen, rule)
     V = v_rule(len(keys))
+    # `fit_artifact` refuses a base with no merges; refused HERE, before a base stage exists for a
+    # view to be built on (WP-M V02-03: the v6a census at floor 10 is 3,038 rows against V 2560).
+    if V - len(keys) <= 0:
+        raise SystemExit(f"the base has {len(keys)} rows at word floor {a.word_floor}; V = {V} "
+                         f"(v_rule) leaves {V - len(keys)} merges, which `fit` refuses. Nothing is "
+                         "written: state the floor the tokenizer is ruled at (--word-floor; a "
+                         "shipped CARD records it as rule.word_floor)")
     cdoc = json.loads((census_dir / "census.json").read_text(encoding="utf-8"))
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
@@ -1191,7 +1198,11 @@ def main() -> int:
     b.add_argument("--db", required=True)
     b.add_argument("--tokens", required=True)
     b.add_argument("--out", required=True, help="the artifact directory")
-    b.add_argument("--word-floor", type=int, default=10)
+    # Required, never defaulted (WP-M X4-09): a default fitted a different base than the CARD being
+    # reproduced records in `rule.word_floor`, with nothing said.
+    b.add_argument("--word-floor", type=int, required=True,
+                   help="the open-class word floor (BaseRule.word_floor), stated: a shipped CARD "
+                        "records the ruled floor as rule.word_floor")
     b.add_argument("--tokens-made-by", default=None,
                    help="how --tokens was produced (tool, commit, imports, Lean version), recorded in "
                         "the CARD as stated; absent records null")

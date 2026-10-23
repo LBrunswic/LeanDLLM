@@ -27,8 +27,11 @@ the same forward: `Scheme(kind="pad", pad_norm="content")` divides by `Σ 1/t` o
 pointer positions only (`scmd.model.objective.PAD_NORMS`). `content_norm_report` is the measurement
 the deck pre-registers A2's `clip_norm` from — the median `D_base / D_content` over sampled steps and
 the pre-clip gradient norm under both norms — and **A2 must not launch before it is measured**:
-content is ~11-12% of the base denominator, so the norm the clip reads grows ~7x and `clip_norm =
-1.0` would fire on most steps. `tools/measure/pad_norm_content.py` is the entry point.
+content is a minority of the base denominator, so the norm the clip reads grows by `D_base /
+D_content` and `clip_norm = 1.0` would fire on most steps. The ratio is a property of the canvas,
+which `len_bucket` sizes per micro-batch — ~5x at the v6 arms' 8 x 8, ~8.8x on the full unbucketed
+512 canvas (WP-M V06-02; "~11-12% / ~7x" was the unbucketed figure) — so it is measured at the
+config's micro-batch. `tools/measure/pad_norm_content.py` is the entry point.
 
 THE ESTIMATORS (each cited where it is implemented)
 ──────────────────────────────────────────────────
