@@ -481,9 +481,10 @@ def _require_exact(where: str, got: Mapping[str, Any], allowed: Sequence[str], *
 class RunSpec:
     """One resolved run. Frozen, hashable through `resolved`, and the source of every derived count.
 
-    `resolved` is kept whole rather than reduced to these fields: it is what `config_hash` hashes,
-    what goes into every checkpoint's `config_resolved`, and what a reproduction reads — so it must
-    contain the comments' worth of settings even where this dataclass does not surface them.
+    `resolved` is kept whole rather than reduced to these fields: it is what `config_hash` hashes
+    and what a reproduction reads — so it must contain the comments' worth of settings even where
+    this dataclass does not surface them. A checkpoint's `config_resolved` is NOT this mapping: it is
+    the loop's own `TrainConfig.resolved()` (`train_config`), hashed separately.
     """
 
     seed: int
