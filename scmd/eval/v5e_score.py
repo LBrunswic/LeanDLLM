@@ -416,6 +416,46 @@ def sampler_signature(entry: Mapping[str, Any] | None) -> str:
     return cls + "".join(f"/{k}={fmt(v)}" for k, v in sorted(e.items()))
 
 
+#: The stanza's sampler pins, as the manifest `sampler` entry key each one constrains. `sampler_
+#: early_exit` and `draw_batch` are pinned too but are performance knobs (`SAMPLER_PERF_KNOBS`): the
+#: distribution a draw is a sample of does not depend on them, so the protocol row does not read them.
+STANZA_SAMPLER_KEYS = (("sampler", "class"), ("sampler_steps", "steps"),
+                       ("sampler_temperature", "temperature"), ("sampler_syntax", "syntax"),
+                       ("sampler_max_take_per_step", "max_take_per_step"))
+#: What a `ConfidenceSampler` entry means by OMITTING a key: it records a knob only when it differs
+#: from the default (`v5e_draw.DrawConfig.as_dict` drops `syntax = "off"`; `v5e_cli.confidence_knobs`
+#: drops every `SamplerConfig` default). Pinned against both by test.
+SAMPLER_ENTRY_DEFAULTS = {"syntax": "off", "max_take_per_step": 0}
+
+
+def sampler_protocol(jobs: Sequence[Job], gate: Mapping[str, Any]) -> dict[str, Any]:
+    """THE DRAW PROTOCOL (WP-M V10-03, V12-06): the headline jobs the decision pairs must be drawn
+    under ONE sampler (`sampler_signature`), and each must match every sampler key the stanza pins
+    (`STANZA_SAMPLER_KEYS`). The paired gain and the bridge compare arms draw for draw; an arm drawn
+    at another temperature, syntax, take schedule or step count is another measurement, and was
+    paired and read `better` with nothing raised. `problems` non-empty is a validity failure (the
+    caller makes every arm UNREAD); a stanza that pins no `sampler` is one too."""
+    pins = {ek: gate[gk] for gk, ek in STANZA_SAMPLER_KEYS if gate.get(gk) is not None}
+    by_sig: dict[str, list[str]] = {}
+    problems: list[str] = []
+    if "class" not in pins:
+        problems.append("the stanza pins no `sampler`")
+    for j in sorted(jobs, key=lambda x: (x.label, x.seed)):
+        entry = j.manifest.get("sampler") or {}
+        by_sig.setdefault(sampler_signature(entry), []).append(f"{j.label}.seed{j.seed}")
+        for k, want in sorted(pins.items()):
+            got = entry[k] if k in entry else SAMPLER_ENTRY_DEFAULTS.get(k)
+            if got is None or (str(got) != str(want) and not (
+                    isinstance(got, (int, float)) and isinstance(want, (int, float)) and
+                    float(got) == float(want))):
+                problems.append(f"{j.label}.seed{j.seed}: {k} {got!r}, the stanza pins {want!r}")
+    if len(by_sig) > 1:
+        problems.append(f"the headline jobs were drawn under {len(by_sig)} samplers: {by_sig}")
+    if not jobs:
+        problems.append("no headline job")
+    return {"signatures": by_sig, "pins": pins, "problems": problems}
+
+
 #: The deck's bridge tolerance (r4, ruling (9): "A1's 1x endpoint vs v5e `none` on the
 #: statement-identical carried test1000 rows, within 0.02 at p@32, or no arm is read"). The gate key
 #: `bridge_tolerance` is authoritative; this is the figure the draft block is pinned against.
@@ -750,6 +790,22 @@ def s43f_measurements(detail: Mapping[str, Any], gate: Mapping[str, Any]) -> lis
         crow, cok = control_rows(detail.get("controls"), pop_key, str(pop.get("sha") or ""), gate)
         rows.extend(crow)
         valid[f"controls.{pop_key}"] = cok
+        # ── WP-M V10-03 / V12-06: the draw protocol the stanza pins, on the jobs the rule pairs.
+        # A v6 row like the controls ([S43f]/[S43h] pin a sampler too, and score byte-for-byte as
+        # they did: their committed campaigns are not re-read under a new validity row).
+        sp = sampler_protocol(list(headline.values()), gate)
+        sigs = sp["signatures"]
+        valid["sampler"] = not sp["problems"]
+        rows.append(_row("eval.s43f_sampler", next(iter(sigs)) if len(sigs) == 1 else sigs,
+                         sp["pins"], "== (every pinned key; one signature)",
+                         f"[m] the sampler of every headline job ({sum(len(v) for v in sigs.values())}"
+                         f" jobs: {sigs}) against the stanza's pins {sp['pins']} — sampler, "
+                         "sampler_steps, sampler_temperature, sampler_syntax, "
+                         "sampler_max_take_per_step where declared (sampler_early_exit and "
+                         "draw_batch are performance knobs and not read). The decision pairs arms "
+                         "draw for draw, so every arm is drawn under one sampler, the pinned one."
+                         + (f" REFUSED: {'; '.join(sp['problems'])}." if sp["problems"] else ""),
+                         valid["sampler"]))
 
     # ── WP-H: the bridge check (X-080) — read on the bridge slice only ──────────────────────────
     bridge_slice = str(gate.get("bridge_slice") or gate.get("primary_slice") or "mathlib")

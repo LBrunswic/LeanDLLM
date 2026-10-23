@@ -156,3 +156,56 @@ def test_a_corrupt_control_with_no_verified_near_miss_is_invalid(corrupt):
     # the clean control still passes: every near miss answered, none accepted
     rows, valid = S.control_rows({"gold": gold, "corrupt": _control(10, 0)}, "mathlib", SHA, gate)
     assert valid is True
+
+
+# ══ V10-03 / V12-06: the draw protocol the stanza pins ═══════════════════════════════════════════
+S43F_SAMPLER = {"class": "ConfidenceSampler", "steps": 32, "temperature": 0.7}
+
+
+def _v6_gate(**kw):
+    """[S43f]'s stanza with WP-H's control bounds: a v6-shaped stanza (`gold_accept_frac_min`
+    declared), which pins its sampler as [S43f]'s does (`sampler`, `sampler_steps`,
+    `sampler_temperature`)."""
+    return {**GATE, "test1000_population_sha": SHA, "gold_accept_frac_min": 0.99,
+            "corrupt_accepted_max": 0, **kw}
+
+
+def _v6_detail(jobs):
+    return _detail(jobs, controls={"gold": _control(10, 10), "corrupt": _control(10, 0)})
+
+
+def test_a_job_drawn_under_another_sampler_than_the_stanza_is_unread():
+    """An arm drawn at temperature 1.0 under a stanza pinning 0.7 is another measurement: the
+    protocol row fails and D7 stays `none`, UNREAD, where the job used to be paired and read. The
+    clean campaign passes the row and decides; [S43f]'s own stanza (no WP-H key) emits no row."""
+    assert {GATE["sampler"], GATE["sampler_steps"], GATE["sampler_temperature"]} == {
+        "ConfidenceSampler", 32, 0.7}
+    rows = _rows(_v6_detail(_campaign(sampler=S43F_SAMPLER)), _v6_gate())
+    assert rows["eval.s43f_sampler"]["verdict"] == "pass"
+    assert rows["eval.s43f_sampler"]["measured"] == "confidence/steps=32/T=0.7"
+    assert rows["eval.s43f_d7"]["measured"] == "lean_core"
+    jobs = _campaign(sampler=S43F_SAMPLER)
+    jobs[-2] = _job("lean_core", SEEDS[1], {t: 6 for t in COMP},
+                    sampler={**S43F_SAMPLER, "temperature": 1.0})
+    rows = _rows(_v6_detail(jobs), _v6_gate())
+    assert rows["eval.s43f_sampler"]["verdict"] == "fail"
+    assert "temperature 1.0, the stanza pins 0.7" in rows["eval.s43f_sampler"]["source"]
+    assert rows["eval.s43f_d7"]["measured"] == "none" and "sampler" in rows["eval.s43f_d7"]["source"]
+    # a job whose manifest records no sampler at all is no match either
+    jobs[-2] = _job("lean_core", SEEDS[1], {t: 6 for t in COMP})
+    assert _rows(_v6_detail(jobs), _v6_gate())["eval.s43f_sampler"]["verdict"] == "fail"
+    # [S43f]'s signed stanza is scored exactly as before: no protocol row
+    assert "eval.s43f_sampler" not in _rows(_detail(_campaign(sampler=S43F_SAMPLER)))
+
+
+def test_the_sampler_entry_defaults_are_the_draw_paths_own():
+    """A `ConfidenceSampler` entry OMITS a knob at its default, and the protocol row reads an
+    omitted key as that default — so the table must be the draw path's defaults, not a copy."""
+    from scmd.eval.v5e_draw import DrawConfig
+    from scmd.model.sample import SamplerConfig
+
+    fields = DrawConfig.__dataclass_fields__
+    assert S.SAMPLER_ENTRY_DEFAULTS == {"syntax": fields["syntax"].default,
+                                        "max_take_per_step": SamplerConfig.max_take_per_step}
+    assert "syntax" not in DrawConfig(n=1, steps=1, temperature=0.7, batch=1, draw_seed=0,
+                                      load_seed=0, load_epoch=0).as_dict()
