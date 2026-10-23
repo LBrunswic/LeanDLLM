@@ -306,3 +306,106 @@ def test_database_candidates_are_every_filtered_ok_row_with_their_alpha_and_uid(
                       "uid": "00" * 16, "package": "mathlib"}
     doc = S.assign_slices(got, seed=SEED, sizes={"p2m": 0, "ns_euler": 0, "init": 0, "std": 0})
     assert doc["stats"]["n_rows"] == 1
+
+
+# ── `cli2 splits` end to end, and the committed fixture against the encode view (WP-M V03-02) ──
+DB_V6 = "59a84fd0825ec6e1d9f0a3e07caedc052e0d3363a8b30fbaa789af5ab13d0272"
+
+
+def _digest(s: str) -> bytes:
+    import hashlib
+    return hashlib.blake2b(s.encode(), digest_size=16).digest()
+
+
+def _view(d: Path, rows, *, view_id: str, name: str):
+    """A `scmd-view/2` shard holding `rows` (`_rows`' dicts): what `split_rows` and `carry_entries`
+    read — modules, names, uids, statement digests — and nothing a split does not."""
+    from scmd.data.view.shard2 import ExampleRec, ShardWriter
+    mods = sorted({r["module"] for r in rows})
+    w = ShardWriter(d)
+    for i, r in enumerate(rows):
+        w.add(ExampleRec(const_id=r["c"], row=i, module=mods.index(r["module"]), family=0,
+                         alpha=_digest(r["alpha"]), target=[10], target_holes=[], proof=[13, int(r["c"])],
+                         proof_holes=[], w=[], spans=[], d1=[], trefs=[]))
+    consts = {r["c"]: {"name": r["name"], "uid": r["uid"], "module": r["module"], "package": "p",
+                       "role": 0, "kind": "thm"} for r in rows}
+    return w.finish([], consts, mods, {"view": {"view_id": view_id, "database_id": DB_V6, "name": name},
+                                       "tokenizer": {"tokenizer_id": "t" * 64}, "stage": "encode"})
+
+
+def test_cli2_splits_slices_then_reuse_writes_a_fixture_that_re_derives(tmp_path):
+    """The composition that wrote the pinned v6 splits, through `cli2.main`: the stand-in view's
+    slices (`assign_slices` with the test1000 carry read by name and statement from a v5e view,
+    `--carry-view`), then the encode view's `--reuse --admit-missing-as-train --population-fixture`.
+    The written fixture names the written splits.json by its sha256, re-derives from it exactly
+    (`population_fixture`), keeps the reference's sides, and carries the per-entry identity record."""
+    import hashlib
+
+    from scmd.data.view import cli2
+    rows = _rows(n_per=20, n_fam=4)
+    ml = [r for r in rows if r["module"].startswith("Mathlib.")]
+    # the v5e view the carry was drawn on: two entries keep name, uid and statement; one moved
+    v5e = [dict(ml[0], c=9000), dict(ml[1], c=9001), dict(ml[2], c=9002, uid="moved", alpha="changed")]
+    _view(tmp_path / "v5e", v5e, view_id="5" * 64, name="v5e")
+    carry = tmp_path / "carry.json"
+    carry.write_text(json.dumps({"populations": {"test1000": {
+        "names": [r["name"] for r in v5e] + ["Gone"], "const_ids": [r["c"] for r in v5e] + [9999]}}}))
+    spec = tmp_path / "spec.toml"
+    spec.write_text(f'[view]\nname = "t"\ndatabase_id = "{DB_V6}"\n[splits]\nscheme = "slices"\n'
+                    f'carry = "{carry}"\ncarry_key = "test1000"\nseed = {SEED}\n'
+                    "p2m = 4\nns_euler = 3\ninit = 3\nstd = 3\n", encoding="utf-8")
+    standin, encode = tmp_path / "standin", tmp_path / "encode"
+    _view(standin, rows, view_id="a" * 64, name="standin")
+    assert cli2.main(["splits", "--spec", str(spec), "--view", str(standin),
+                      "--carry-view", str(tmp_path / "v5e")]) == 0
+    ref = json.loads((standin / "splits.json").read_text(encoding="utf-8"))
+    car = ref["slices"]["mathlib"]["carry"]
+    assert (car["resolved"], car["unresolved"], car["statement_identical"], car["decl_uid_matched"]) == (3, ["Gone"], 2, 2)
+    # the encode view: one row the stand-in de-duplicated (a newcomer), every other row as before
+    new = {"c": 5000, "module": "Mathlib.M0", "name": "New0", "alpha": "fresh", "uid": "u5000"}
+    man = _view(encode, rows + [new], view_id="e" * 64, name="encode")
+    fx_path = tmp_path / "eval_populations_v6.json"
+    assert cli2.main(["splits", "--spec", str(spec), "--view", str(encode), "--reuse", str(standin / "splits.json"),
+                      "--admit-missing-as-train", "--population-fixture", str(fx_path)]) == 0
+    raw = (encode / "splits.json").read_bytes()
+    doc, fx = json.loads(raw), json.loads(fx_path.read_text(encoding="utf-8"))
+    sha = hashlib.sha256(raw).hexdigest()
+    assert S.population_fixture(doc, man, splits_sha256=sha) == fx
+    assert set(fx["populations"]) == set(V6_SLICES)
+    for sl, e in fx["populations"].items():
+        assert (e["splits_sha256"], e["view_id"], e["database_id"]) == (sha, "e" * 64, DB_V6), sl
+        assert e["names_sha256"] == S.names_sha(e["names"]) and e["n"] == len(e["const_ids"])
+        assert e["const_ids"] == ref["slices"][sl]["const_ids"], "the reference's memberships are kept"
+    assert all(doc["assignment_by_id"][str(r["c"])] == ref["assignment_by_id"][str(r["c"])] for r in rows)
+    assert all(v == "train" for v in doc["assignment_by_id"]["5000"].values())
+    assert doc["stats"]["admitted_missing"] == 1
+    assert {x["key"]: x["stmt_identical"] for x in fx["populations"]["mathlib"]["carry_entries"]} == {
+        ml[0]["name"]: True, ml[1]["name"]: True, ml[2]["name"]: False}
+
+
+@pytest.mark.measure
+def test_the_committed_v6_fixture_re_derives_from_the_encode_views_splits(host_cfg, artifact_sha):
+    """`tests/fixtures/eval_populations_v6.json` is `population_fixture` of the encode view's own
+    splits.json (sha256 included): every population, entry for entry, and the carry record beside
+    them. Measure tier — it reads `<shard_root>/corpus_v6_ml_view` (V03-02; WP-M O3(d))."""
+    import hashlib
+    root = Path(host_cfg.shard_root) / "corpus_v6_ml_view"
+    for p in (root / "manifest.json", root / "splits.json"):
+        if not p.is_file():
+            pytest.fail(f"the `measure` tier needs {p}. A missing artifact for a SELECTED tier is a "
+                        "session error, not a skip.")
+    raw = (root / "splits.json").read_bytes()
+    sha = hashlib.sha256(raw).hexdigest()
+    assert artifact_sha(root / "splits.json") == sha
+    artifact_sha(root / "manifest.json")
+    doc = json.loads(raw)
+    man = json.loads((root / "manifest.json").read_text(encoding="utf-8"))
+    got = S.population_fixture(doc, man, splits_sha256=sha)
+    fx = json.loads((Path(__file__).resolve().parents[1] / "fixtures" / "eval_populations_v6.json")
+                    .read_text(encoding="utf-8"))
+    assert {k: fx[k] for k in ("format", "seed", "slices")} == {k: got[k] for k in ("format", "seed", "slices")}
+    assert set(fx["populations"]) == set(got["populations"]) == set(V6_SLICES)
+    assert fx["carry"] == doc["stats"]["carry"]
+    for sl in V6_SLICES:
+        a, b = got["populations"][sl], fx["populations"][sl]
+        assert a == b, (sl, sorted(k for k in set(a) | set(b) if a.get(k) != b.get(k)))
