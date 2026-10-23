@@ -101,6 +101,16 @@ def test_nc18_overflow_never_takes_a_shown_constant(tmp_path):
     assert overflowed                     # the pool of 16 is exceeded, and only unshown constants pay
 
 
+def test_an_assembler_with_fewer_handles_than_slots_is_refused(tmp_path):
+    """`k_max > H` is refused at construction: a slot with no index handle could not open with its
+    own handle (WP-M X2-05). H == k_max is the smallest pool that gives every slot one."""
+    s = _shard(tmp_path)
+    with pytest.raises(AssemblyError, match="k_max 32 > H 16: a slot would have no handle"):
+        _asm(s, H=16, k_max=32, buckets=(16, 32))
+    asm = _asm(s, H=16, k_max=16, buckets=(16,))
+    assert (asm.H, asm.k_max) == (16, 16)
+
+
 def test_a_load_is_a_pure_function_of_seed_epoch_and_example_and_epochs_differ(tmp_path):
     s = _shard(tmp_path)
     asm = _asm(s)
