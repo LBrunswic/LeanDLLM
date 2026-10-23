@@ -205,6 +205,27 @@ def test_load_fixture_validates_every_population_and_population_entry_refuses_an
     assert P.DEFAULT_KEY == "test1000"
 
 
+def test_an_entry_whose_names_do_not_hash_to_its_sha_is_refused(tmp_path):
+    """`validate_entry`'s sha check (WP-M X2-08): a sorted, duplicate-free `names` list whose
+    `names_sha256` is not its hash — a sha left behind when the names moved, or names edited under a
+    committed sha — is refused, alone and through `load_fixture`, naming the population. Every other
+    check is kept satisfied, so only the sha can refuse."""
+    names = ["A.a", "B.b", "C.c"]
+    good = {"names": names, "names_sha256": P.names_sha(names), "n": 3, "const_ids": [1, 2, 3]}
+    P.validate_entry("init", good)
+    for sha in (P.names_sha(names[:2]), "0" * 64, None):
+        bad = {k: v for k, v in good.items() if k != "names_sha256"}
+        if sha is not None:
+            bad["names_sha256"] = sha
+        with pytest.raises(P.PopulationError, match="'init''s names do not hash to the committed sha"):
+            P.validate_entry("init", bad, where="pops.json")
+    f = tmp_path / "pops.json"
+    f.write_text(json.dumps(P.fixture_doc_slices(
+        {"init": good, "std": {**good, "names_sha256": P.names_sha(["A.a"])}}, final=False)))
+    with pytest.raises(P.PopulationError, match="'std''s names do not hash to the committed sha"):
+        P.load_fixture(f)
+
+
 def test_v5e_population_slices_and_no_heldout600_through_the_cli(tmp_path):
     from scmd.eval.cli import main
 
