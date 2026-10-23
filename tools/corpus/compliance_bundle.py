@@ -293,14 +293,22 @@ def view_bundle(view: str, database: str, members: dict[tuple[str, str], list[st
     tok = shard.tokenizer()
     from scmd.data.view.spec2 import ViewSpec2
     vspec = ViewSpec2.from_dict(man["view"]["spec"])
-    train = S.train_rows(_json.loads((Path(view) / "splits.json").read_text(encoding="utf-8")), shard, ["file"])
+    doc = _json.loads((Path(view) / "splits.json").read_text(encoding="utf-8"))
+    # the reference load's distractor pool: a v5e view's rows train-side in `file` (the S43e subject);
+    # a v6 view's splits are the five slices and carry no `file`, so its rows train-side in every
+    # slice, the v6 run's own `data.split` (V01-g01)
+    names = list(S.splits_of(doc)) if doc.get("format") == S.FORMAT_SLICES else ["file"]
+    train = S.train_rows(doc, shard, names)
     # the view's own spec: its geometry (H, k_max) as before, and now its cutoff, buckets and draw
     # too, which on 545a1e67 are exactly the defaults this site used to rely on
     asm = V5eAssembler.from_spec(shard, Arm("none", ()), vspec, vocab_size=vocab_size(tok),
                                  self_id=tok.self_id, pool_rows=train, strict=False)
     pos = {int(c): i for i, c in enumerate(shard.const.tolist())}
     by_key = {(layer.module_of(c), layer.name(c)): c for c in pos}
-    status = {int(t["c"]): t for t in layer.db.text_rows()}
+    # the text rows of the members' constants only (a present member's opens, an absent one's
+    # database status): a dict of every row of the v6a release (981,826) does not fit beside the view
+    want = {by_key[k] if k in by_key else layer.by_display().get(k[1]) for k in members} - {None}
+    status = {int(t["c"]): t for t in layer.db.text_rows() if int(t["c"]) in want}
 
     from scmd.tok.cst.decode import ids_to_symbols
     from scmd.tok.cst.symbols import render_spans
