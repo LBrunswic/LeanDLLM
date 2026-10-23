@@ -214,18 +214,21 @@ def test_article13_no_comment_in_a_slot():
 def test_article13_the_tokenizer_is_fit_to_comment_free_text():
     """Article 13(a)2: the text that chose the vocabulary passes the row check too, and the
     tokenizer's card certifies it."""
-    from scmd.tok.artifacts import CARD_FILE, artifact
+    from scmd.tok.artifacts import ARTIFACT_ROOT, CARD_FILE, artifact
     key = bundle().get("tokenizer_key")
     if not key:
         pytest.fail("the bundle records no tokenizer_key: rebuild it (amendment row 5)")
     if key == "cst2k":
-        # corpus v5e's tokenizer is a directory artifact (`scmd/tok/cst/`), not a registered HF
-        # file: its card is the committed one, and it must be the card of the tokenizer the view
-        # was built with
-        from scmd.tok.cst.tokenizer import DEFAULT_DIR
-        card = json.loads((DEFAULT_DIR / CARD_FILE).read_text(encoding="utf-8"))
-        assert card.get("tokenizer_id") == bundle().get("tokenizer_id"), (
-            "the committed cst2k card is not the tokenizer the bundle's view was built with")
+        # corpus v5e's and v6's tokenizers are directory artifacts (`scmd/tok/cst/`), not registered
+        # HF files, and both carry the key cst2k (`artifacts/cst2k`, `artifacts/cst2k_v6`): the card
+        # is the committed one whose tokenizer_id is the tokenizer the view was built with
+        tid = bundle().get("tokenizer_id")
+        cards = [json.loads(p.read_text(encoding="utf-8"))
+                 for p in sorted(ARTIFACT_ROOT.glob(f"*/{CARD_FILE}"))]
+        hit = [c for c in cards if c.get("key") == key and c.get("tokenizer_id") == tid]
+        assert hit, (f"no committed cst2k card has the tokenizer_id {str(tid)[:16]} the bundle's view "
+                     "was built with")
+        card = hit[0]
     else:
         card = json.loads(artifact(key).card_path.read_text(encoding="utf-8"))
     why = tokenizer_fit_violation(card)
