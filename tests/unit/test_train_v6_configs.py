@@ -71,7 +71,7 @@ def test_the_pilot_scores_the_held_out_slices_in_loop_and_keeps_every_checkpoint
     spec = _spec("pilot40m-v6", seed=1)
     ev = spec.eval_spec
     assert ev.enabled and (ev.every_steps, ev.limit, ev.draws, ev.micro_batch, ev.at_step_zero) == (5000, 1000, 4, 32, True)
-    assert ev.stratified, "1,000 rows per slice, not over the union (r4 row 14)"
+    assert ev.stratified, "1,000 rows spread over the slices, not drawn from the union (r4 row 14)"
     assert spec.ckpt_keep_all and spec.ckpt_every_steps == 8410 and spec.ckpt_keep_epochs == ()
     assert TRUNK_STEPS % 8410 == 0 and ONE_X % 8410 == 0 and BRANCH_STEP % 8410 == 0
     assert spec.model_tier == "pilot_v6"
@@ -90,6 +90,15 @@ def test_the_trunk_is_a_wsd_schedule_of_756900_steps_with_a_50k_cooldown_at_3x()
     sched = spec.lr_schedule if hasattr(spec, "lr_schedule") else None
     if sched is not None:
         assert sched.total_steps == TRUNK_STEPS
+
+
+def test_re_pinning_n_examples_without_re_deriving_epochs_is_refused():
+    """The encode view's 552,219 train-side rows give 8,629 steps/epoch, so the placeholder's 73 epochs
+    stop at 629,917 — before the WSD decay starts at 706,440. `RunSpec` refuses it; 88 covers it."""
+    with pytest.raises(R.RunError, match="schedule_total_steps .756900. is longer than the run"):
+        _spec("pilot40m-v6", seed=1, **{"data.n_examples": 552_219})
+    spec = _spec("pilot40m-v6", seed=1, **{"data.n_examples": 552_219, "run.epochs": 88})
+    assert spec.total_steps >= TRUNK_STEPS > (spec.epochs - 1) * spec.steps_per_epoch
 
 
 def _cooldown_recipe(step: int, decay_steps: int) -> dict:

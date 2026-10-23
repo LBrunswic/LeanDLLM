@@ -10,7 +10,8 @@ THE DRAWS (`draw`):
 - `F` (the default): within the stratum, a constant with probability proportional to how many TRAIN
   rows it is gold for, so distractors are as popular as gold is. E3b: the only draw whose
   length-and-role baseline is clean (within-example AUC 0.499), and with SYM-total@64 the only
-  variant under the 0.55 tell bound (0.522). Uniform draws give popularity away (AUC 0.777).
+  variant under the 0.55 tell bound (0.522) E3b selected against; the signed gate is 0.60 since
+  2026-10-05 (`surface_probe_auc_folded_max`). Uniform draws give popularity away (AUC 0.777).
 - `U`: uniform within the stratum (E3's draw), kept for comparison.
 - `H_match` / `H_top`, the RETRIEVAL-HARD tier: the pool's constants scored by BM25 over kernel type
   references against the target's (documents are type-reference SETS, idf over the pool, k1 = 1.2,

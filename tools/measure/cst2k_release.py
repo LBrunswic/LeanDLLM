@@ -572,6 +572,7 @@ def cmd_base(a) -> int:
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
     tokens_bytes = Path(a.tokens).read_bytes()
+    manifest = json.loads((Path(a.db) / "MANIFEST.json").read_text())
     (out / TOKENS_FILE).write_bytes(tokens_bytes)
     sym_doc = {"n_special": len(SPECIAL_TOKENS), "keys": keys, "classes": [cls_of[k] for k in keys]}
     (out / SYMBOLS_FILE).write_text(json.dumps(sym_doc, ensure_ascii=False, indent=0) + "\n", encoding="utf-8")
@@ -582,13 +583,15 @@ def cmd_base(a) -> int:
         "what": "cst2k, the constitutional syntax tokenizer: Lean's lexer, names as holes, T2L merges",
         "spec": ["doc/v5d-tokenizer-proposal-2026-09-29.md", "doc/v5e-view-design-2026-10-04.md §3",
                  "doc/v5e-cst2k-adaptation-2026-10-04.md"],
-        "database": {"database_id": json.loads((Path(a.db) / "MANIFEST.json").read_text())["database_id"],
-                     "corpus": "v5e-mathlibonly", "release": a.db, "format": "scmdb/5",
-                     "reader": _reader_pin()},
+        # corpus and format are the release's own, and `made_by` is what the caller states: both were
+        # literals ("v5e-mathlibonly", "... v4.33.1") that cst2k_v6's CARD carries for the v6a release
+        # and its v4.34.0 table. `lean_githash` is the table's pin either way.
+        "database": {"database_id": manifest["database_id"], "corpus": manifest.get("corpus"),
+                     "release": a.db, "format": manifest.get("format"), "reader": _reader_pin()},
         "token_table": {"file": TOKENS_FILE, "sha256": hashlib.sha256(tokens_bytes).hexdigest(),
                         "lean_githash": tt.get("lean_githash"), "n_global": len(tt["global"]),
                         "n_scoped_namespaces": len(tt.get("scoped") or {}),
-                        "made_by": "scmd-probe tokens (scmd-bench 4b5e7cf), import Mathlib, v4.33.1"},
+                        "made_by": a.tokens_made_by},
         "population": {"texts": "every ok row's proof, every L0 render whose verdict is exact, alpha "
                                 "or alpha_univ (D10), and every term-family stream the view writes "
                                 "(targets and slot segments, O1) when the census read them; train split "
@@ -1189,6 +1192,9 @@ def main() -> int:
     b.add_argument("--tokens", required=True)
     b.add_argument("--out", required=True, help="the artifact directory")
     b.add_argument("--word-floor", type=int, default=10)
+    b.add_argument("--tokens-made-by", default=None,
+                   help="how --tokens was produced (tool, commit, imports, Lean version), recorded in "
+                        "the CARD as stated; absent records null")
     b.add_argument("--dynamic-locals", action="store_true",
                    help="A6 (cst2k_v6dv): three local placeholder rows instead of the local rows")
     st = sub.add_parser("streams")
