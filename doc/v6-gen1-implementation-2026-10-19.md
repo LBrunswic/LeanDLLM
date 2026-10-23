@@ -767,3 +767,28 @@ is the integrator's (`STEPS="build-base … dump"`); the A6 collate/contract in
 `scmd/train/v5e.py` (the trainer side of the contract — the model package's or the integrator's); the decoder's
 fresh names for placeholders and inserted `this` tokens (`decode2.py`); the `[S43e]` tokenizer rows' recertification
 on `cst2k_v6dv`.
+
+## The cst2k_v6 `measure` pass — why it never finished, and the repair (2026-10-23)
+
+`tools/measure/cst2k_release.py measure` over the full v6a release died twice in its parent process:
+at the 40 GB cap with 8 workers (2026-10-20, proofs phase) and at the 48 GB cap with 4 workers
+(2026-10-21 02:41Z, 4 h 15 min in, proofs 17/32, parent anon-rss 49.7 GB). Two causes, both in the
+parent, so neither a lower worker count nor a higher cap was the repair:
+
+1. **Every record was held in one list** (`got`) and sorted in memory before `texts.jsonl` was
+   written and `summarise_measure` ran over a second materialised copy. Now each record goes to a
+   spool on disk as it arrives and into `MeasureAcc` (counters plus three int arrays per length
+   population); `texts.jsonl` keeps its order by `w` through a stable C-locale external `sort`.
+2. **The fit text is 50 GB** (`/data/scmd/scratch/v6/view/fit/fit_text.txt`) and the summary hashed
+   it with `read_bytes()`: any full run would have died at its last step. `sha256_file` reads 16 MB
+   blocks (also used for the census's two hashes).
+
+Checks: `summarise_measure` re-derives the stored v5e `measurements.json` exactly over all 640,940
+texts — rows AND length tables (the committed test compares rows only; the length tables were
+compared by hand). New tests: the spool sort equals Python's `str` order and is stable; the
+accumulator's figures equal figures computed independently from the list; the block hash equals the
+whole-file hash. Real smoke on v6a (`--limit 1`, 2 workers, 16 GB scope, **the encode view's
+splits**): rc 0, 21 min 47 s, peak RSS 10.2 GB, 93,536 texts / 90,288 encoded, `texts.jsonl` sorted.
+On that sample `v5e.cst2k_spelled_constants` reads **6** (target 0) — a sample reading, recorded,
+not judged; the full run measures it. The full re-run waits for scmd-bench's v6b release (its
+roundtrip peaks ~34 GB on node1) and uses `--view-splits` from the encode view, not the stand-in.

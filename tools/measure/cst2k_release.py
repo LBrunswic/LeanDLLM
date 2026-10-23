@@ -30,6 +30,7 @@ import collections
 import hashlib
 import json
 import multiprocessing as mp
+import os
 import sys
 import time
 from pathlib import Path
@@ -495,7 +496,7 @@ def _write_census(tl: dict[str, Any], a, elapsed: float) -> None:
         "token_table": {"path": a.tokens, "sha256": hashlib.sha256(Path(a.tokens).read_bytes()).hexdigest()},
         "split": split_spec(),
         "term_streams": ({"path": a.term_streams,
-                          "sha256": hashlib.sha256(Path(a.term_streams).read_bytes()).hexdigest()}
+                          "sha256": sha256_file(Path(a.term_streams))}
                          if getattr(a, "term_streams", "") else None),
         "n": {f"{s}.{p}": v for (s, p), v in sorted(tl["n"].items())},
         "symbols": {f"{s}.{p}": v for (s, p), v in sorted(tl["symbols"].items())},
@@ -596,7 +597,7 @@ def cmd_base(a) -> int:
                                 "or alpha_univ (D10), and every term-family stream the view writes "
                                 "(targets and slot segments, O1) when the census read them; train split "
                                 "only; refused texts excluded",
-                       "split": cdoc.get("split"), "term_streams": cdoc.get("term_streams"), **n, "census": {"texts_sha256": hashlib.sha256(texts.read_bytes()).hexdigest(),
+                       "split": cdoc.get("split"), "term_streams": cdoc.get("term_streams"), **n, "census": {"texts_sha256": sha256_file(texts),
                                                               "argv": cdoc.get("argv")}},
         "rule": rule.as_dict(),
         "base": {"n": len(keys), "by_class": class_counts(cls_of)},
@@ -985,27 +986,36 @@ def cmd_measure(a) -> int:
                 term_chunks.append((buf,))
         if a.limit:
             term_chunks = term_chunks[:a.limit]
-    got: list[tuple[str, str, dict[str, Any]]] = []
-    with ctx.Pool(a.workers) as pool:
+    # Records go to a spool on disk as they arrive and into a `MeasureAcc`; the parent never holds
+    # them (the list it used to hold passed 48 GB on the full v6a release). `texts.jsonl` keeps its
+    # order, sorted by `w`, through a stable external sort keyed on `w` alone.
+    out = Path(a.out)
+    out.mkdir(parents=True, exist_ok=True)
+    acc = MeasureAcc()
+    spool = out / "texts.spool"
+    with open(spool, "w", encoding="utf-8") as sp, ctx.Pool(a.workers) as pool:
+        def take(part) -> None:
+            for w, _sp, r in part:
+                if "\t" in w or "\n" in w:
+                    raise ValueError(f"a text key the spool cannot carry: {w!r}")
+                rec = {"w": w, **r}
+                acc.add(rec)
+                sp.write(w + "\t" + json.dumps(rec, ensure_ascii=False) + "\n")
         for k, part in enumerate(pool.imap_unordered(_measure_terms, term_chunks)):
-            got.extend(part)
+            take(part)
             if k % 8 == 0:
                 print(f"  term streams {k + 1}/{len(term_chunks)} {time.time() - t0:.0f}s", flush=True)
         for k, part in enumerate(pool.imap_unordered(_stream_renders, chunks)):
-            got.extend(part)
+            take(part)
             if k % 32 == 0:
                 print(f"  renders {k + 1}/{len(chunks)} {time.time() - t0:.0f}s", flush=True)
         for k, part in enumerate(pool.imap_unordered(_stream_proofs, groups)):
-            got.extend(part)
+            take(part)
             if k % 16 == 0:
                 print(f"  proofs {k + 1}/{len(groups)} {time.time() - t0:.0f}s", flush=True)
-    got.sort(key=lambda x: x[0])
-    out = Path(a.out)
-    out.mkdir(parents=True, exist_ok=True)
-    with open(out / "texts.jsonl", "w", encoding="utf-8") as fh:
-        for w, _sp, r in got:
-            fh.write(json.dumps({"w": w, **r}, ensure_ascii=False) + "\n")
-    doc = summarise_measure([{"w": w, **r} for w, _sp, r in got], a)
+    sort_spool(spool, out / "texts.jsonl")
+    spool.unlink()
+    doc = summarise_measure(acc, a)
     doc["elapsed_s"] = round(time.time() - t0, 1)
     doc["argv"] = sys.argv
     doc["fit_text"] = a.fit_text
@@ -1016,71 +1026,143 @@ def cmd_measure(a) -> int:
     return 0
 
 
+def sha256_file(path: Path, block: int = 1 << 24) -> str:
+    """A file's sha256 read in 16 MB blocks. The v6 fit text is 50 GB: `read_bytes()` on it is what
+    killed `measure` at its summary step once the records stopped doing so first."""
+    h = hashlib.sha256()
+    with open(path, "rb") as fh:
+        while chunk := fh.read(block):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def sort_spool(spool: Path, dest: Path) -> None:
+    """`w<TAB>json` lines -> the json lines, ordered by `w` as Python orders str (C-locale byte order
+    of UTF-8 is code-point order), stable, on disk (`sort -T` beside the spool)."""
+    import subprocess
+    env = {**os.environ, "LC_ALL": "C"}
+    srt = subprocess.Popen(["sort", "-s", "-t", "\t", "-k1,1", "-S", "1G", "-T", str(spool.parent),
+                            str(spool)], stdout=subprocess.PIPE, env=env)
+    with open(dest, "w", encoding="utf-8") as fh:
+        assert srt.stdout is not None
+        for line in srt.stdout:
+            fh.write(line.decode("utf-8").split("\t", 1)[1])
+    if srt.wait() != 0:
+        raise RuntimeError(f"sort failed on {spool}: rc {srt.returncode}")
+
+
 def _q(xs: list[float], f: float) -> float:
     ys = sorted(xs)
     return ys[min(len(ys) - 1, int(f * len(ys)))] if ys else 0
 
 
-def summarise_measure(recs: list[dict[str, Any]], a) -> dict[str, Any]:
-    """The `[S43e]` cst2k rows (doc/v5e-S43e-draft-2026-10-04.md) and the report-only figures."""
+#: The length populations `summarise_measure` reports, in its order.
+_LENGTH_PICKS = (("statement", lambda r: r["s"] == "render" and r["w"].endswith(":stmt")),
+                 ("signature", lambda r: r["s"] == "render" and r["w"].endswith(":sig")),
+                 ("proof", lambda r: r["s"] == "proof"),
+                 ("term_target", lambda r: r["s"] == "term" and r["w"].startswith("target:")),
+                 ("term_slot", lambda r: r["s"] == "term" and r["w"].startswith("slot:")))
+
+
+class MeasureAcc:
+    """`summarise_measure`'s inputs, accumulated one record at a time. On the full v6a release the
+    list of every record took `cmd_measure`'s parent past its 48 GB cap (2026-10-21, rc 143), so the
+    parent now keeps counters and three int arrays per length population, never the records."""
+
+    def __init__(self) -> None:
+        from array import array
+        self.n_texts = self.n_enc = self.n_rt = self.n_par = self.unk = 0
+        self.n_spans = self.n_al = self.n_sep = 0
+        self.ref: collections.Counter = collections.Counter()
+        self.by_cls: collections.Counter = collections.Counter()
+        self.by_cls_served: collections.Counter = collections.Counter()
+        self.stream_n: collections.Counter = collections.Counter()
+        self.stream_rt: collections.Counter = collections.Counter()
+        self.lengths = {(name, pop): {k: array("q") for k in ("n_fit", "n_base", "n_ms16k")}
+                        for name, _pick in _LENGTH_PICKS for pop in ("served", "held_served")}
+
+    def add(self, r: dict[str, Any]) -> None:
+        self.n_texts += 1
+        if "r" in r:
+            self.ref[(r["s"], r["r"])] += 1
+            return
+        self.n_enc += 1
+        self.n_rt += bool(r["rt"])
+        self.n_par += bool(r["parity"])
+        self.unk += r["unk"]
+        self.stream_n[r["s"]] += 1
+        self.stream_rt[r["s"]] += bool(r["rt"])
+        sv = served(r)
+        for c, n in (r.get("n_spelled") or {}).items():
+            self.by_cls[c] += n
+            if sv:
+                self.by_cls_served[c] += n
+        if "al" in r:
+            x = r["al"]
+            self.n_spans += x[0]
+            self.n_al += x[1]
+            self.n_sep += x[2]
+        if not sv:
+            return
+        for name, pick in _LENGTH_PICKS:
+            if not pick(r):
+                continue
+            for pop in ("served", "held_served"):
+                if pop == "served" or r["p"] == "held":
+                    arrs = self.lengths[(name, pop)]
+                    for k, arr in arrs.items():
+                        arr.append(r[k])
+
+
+def summarise_measure(recs, a) -> dict[str, Any]:
+    """The `[S43e]` cst2k rows (doc/v5e-S43e-draft-2026-10-04.md) and the report-only figures, from
+    the per-text records or from a `MeasureAcc` already fed them."""
     from scmd.data.compliance import tokenizer_fit_violation
     from scmd.tok.artifacts import CARD_FILE
+    if isinstance(recs, MeasureAcc):
+        acc = recs
+    else:
+        acc = MeasureAcc()
+        for r in recs:
+            acc.add(r)
     card = json.loads((Path(a.artifact) / CARD_FILE).read_text(encoding="utf-8"))
-    enc = [r for r in recs if "r" not in r]
-    ref = collections.Counter((r["s"], r["r"]) for r in recs if "r" in r)
-    n_rt = sum(1 for r in enc if r["rt"])
-    n_par = sum(1 for r in enc if r["parity"])
-    unk = sum(r["unk"] for r in enc)
-    by_cls = collections.Counter()
-    by_cls_served = collections.Counter()
-    for r in enc:
-        for c, n in (r.get("n_spelled") or {}).items():
-            by_cls[c] += n
-            if served(r):
-                by_cls_served[c] += n
+    n_enc, ref, n_rt, n_par, unk = acc.n_enc, acc.ref, acc.n_rt, acc.n_par, acc.unk
+    by_cls, by_cls_served = acc.by_cls, acc.by_cls_served
     spelled = sum(n for c, n in by_cls.items() if c not in SPELLED_EXEMPT)
     sp_served = sum(n for c, n in by_cls_served.items() if c not in SPELLED_EXEMPT)
-    al = [r["al"] for r in enc if "al" in r]
-    n_spans = sum(x[0] for x in al)
-    n_al = sum(x[1] for x in al)
-    n_sep = sum(x[2] for x in al)
+    n_spans, n_al, n_sep = acc.n_spans, acc.n_al, acc.n_sep
     # the fit text: its record re-derives (Article 13(a)2)
     ft = card.get("fit_text") or {}
     fit_path = Path(a.fit_text) if a.fit_text else None
     sha_ok = False
     if fit_path is not None and fit_path.is_file():
-        sha_ok = hashlib.sha256(fit_path.read_bytes()).hexdigest() == ft.get("sha256")
+        sha_ok = sha256_file(fit_path) == ft.get("sha256")
     certified = (tokenizer_fit_violation(card) is None and sha_ok
                  and ft.get("comment_free_checked") == ft.get("n_texts"))
     lengths: dict[str, Any] = {}
-    for name, pick in (("statement", lambda r: r["s"] == "render" and r["w"].endswith(":stmt")),
-                       ("signature", lambda r: r["s"] == "render" and r["w"].endswith(":sig")),
-                       ("proof", lambda r: r["s"] == "proof"),
-                       ("term_target", lambda r: r["s"] == "term" and r["w"].startswith("target:")),
-                       ("term_slot", lambda r: r["s"] == "term" and r["w"].startswith("slot:"))):
+    for name, _pick in _LENGTH_PICKS:
         for pop in ("served", "held_served"):
-            xs = [r for r in enc if pick(r) and served(r) and (pop == "served" or r["p"] == "held")]
-            if not xs:
+            arrs = acc.lengths[(name, pop)]
+            if not arrs["n_fit"]:
                 continue
-            row = {"n": len(xs)}
+            row = {"n": len(arrs["n_fit"])}
             for k in ("n_fit", "n_base", "n_ms16k"):
-                v = [r[k] for r in xs]
+                v = list(arrs[k])
                 row[k] = {"p50": _q(v, .5), "p90": _q(v, .9), "p99": _q(v, .99), "max": max(v),
                           "sum": sum(v)}
             row["fit_over_base"] = row["n_fit"]["sum"] / row["n_base"]["sum"]
             row["fit_over_ms16k"] = row["n_fit"]["sum"] / row["n_ms16k"]["sum"]
-            row["median_fit_over_ms16k"] = _q([r["n_fit"] / max(1, r["n_ms16k"]) for r in xs], .5)
+            row["median_fit_over_ms16k"] = _q([f / max(1, m) for f, m in zip(arrs["n_fit"], arrs["n_ms16k"])], .5)
             lengths[f"{name}.{pop}"] = row
     src = f"tools/measure/cst2k_release.py measure; artifact {card.get('tokenizer_id', '')[:16]}"
     rows = [
-        {"key": "v5e.cst2k_round_trip_frac", "measured": n_rt / len(enc) if enc else 0.0, "target": 1.0,
-         "op": "==", "n": len(enc), "source": src,
+        {"key": "v5e.cst2k_round_trip_frac", "measured": n_rt / n_enc if n_enc else 0.0, "target": 1.0,
+         "op": "==", "n": n_enc, "source": src,
          "detail": "byte-exact text -> symbols -> ids -> text, every text the tokenizer encodes "
                    "(every render with text, every ok proof; refusals counted apart); a term-family "
                    "stream: symbols -> ids -> symbols, identical",
-         "by_stream": {st: {"n": sum(1 for r in enc if r["s"] == st),
-                            "round_trip": sum(1 for r in enc if r["s"] == st and r["rt"])}
-                       for st in sorted({r["s"] for r in enc})}},
+         "by_stream": {st: {"n": acc.stream_n[st], "round_trip": acc.stream_rt[st]}
+                       for st in sorted(acc.stream_n)}},
         {"key": "v5e.cst2k_unk", "measured": unk, "target": 0, "op": "==", "source": src,
          "detail": "<unk> ids emitted; a symbol outside the base refuses its text instead",
          "refusals": {f"{s}:{r}": n for (s, r), n in sorted(ref.items())}},
@@ -1091,7 +1173,7 @@ def summarise_measure(recs: list[dict[str, Any]], a) -> dict[str, Any]:
         {"key": "v5e.cst2k_span_alignment_frac", "measured": n_al / n_spans if n_spans else 1.0,
          "target": 0.995, "op": ">=", "n_spans": n_spans, "source": src,
          "separable_frac": n_sep / n_spans if n_spans else 1.0},
-        {"key": "v5e.cst2k_pure_parity", "measured": n_par == len(enc), "frac": n_par / len(enc) if enc else 0.0,
+        {"key": "v5e.cst2k_pure_parity", "measured": n_par == n_enc, "frac": n_par / n_enc if n_enc else 0.0,
          "target": True, "op": "==", "source": src + "; HF tokenizers vs scmd.tok.cst.encode, token for token"},
         {"key": "v5e.cst2k_fit_text_certified", "measured": certified, "target": True, "op": "==",
          "source": src, "detail": {"violation": tokenizer_fit_violation(card), "sha256_rederived": sha_ok,
@@ -1107,7 +1189,7 @@ def summarise_measure(recs: list[dict[str, Any]], a) -> dict[str, Any]:
             r["verdict"] = "PASS" if r["measured"] >= r["target"] else "FAIL"
         else:
             r["verdict"] = "PASS" if r["measured"] == r["target"] else "FAIL"
-    return {"rows": rows, "lengths": lengths, "n_texts": len(recs), "n_encoded": len(enc),
+    return {"rows": rows, "lengths": lengths, "n_texts": acc.n_texts, "n_encoded": n_enc,
             "tokenizer_id": card.get("tokenizer_id"), "stage": card.get("stage"),
             "database_id": card.get("database", {}).get("database_id")}
 
