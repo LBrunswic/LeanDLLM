@@ -247,6 +247,10 @@ def test_the_run_spec_refuses_meaningless_arm_values():
         return RunSpec.load(REPO / "configs/micro.toml", list(sets))
     with pytest.raises(RunError, match="decay_frac"):
         micro("optim.schedule_shape=wsd")
+    with pytest.raises(RunError, match="schedule_shape 'cosinee' must be cosine or wsd"):
+        micro("optim.schedule_shape=cosinee")
+    with pytest.raises(RunError, match="decay_shape 'x' must be linear/sqrt/cosine"):
+        micro("optim.decay_shape=x")
     with pytest.raises(RunError, match="cooldown_beta2"):
         micro("optim.cooldown_beta2=0.999")
     with pytest.raises(RunError, match="optimizer"):
@@ -257,6 +261,20 @@ def test_the_run_spec_refuses_meaningless_arm_values():
                "optim.optimizer=muon_hybrid", "optim.sam_rho=0.05")
     tc = ok.train_config(tokens_per_example=1, corpus_id="c")
     assert (tc.schedule().shape, tc.optimizer, tc.sam_rho) == ("wsd", "muon_hybrid", 0.05)
+
+
+def test_lr_schedule_refuses_an_unknown_shape_and_a_wsd_without_decay():
+    """`LrSchedule`'s own refusals — the loop's backstop for a schedule that never passed `RunSpec`
+    (a trunk's `config_resolved`, a hand-built `TrainConfig`). `decay_frac = 1` is the closed end."""
+    base = dict(peak=1.0, floor=0.1, warmup_steps=10, total_steps=100)
+    with pytest.raises(ValueError, match="shape must be 'cosine' or 'wsd', got 'linear'"):
+        LrSchedule(**base, shape="linear")
+    with pytest.raises(ValueError, match="decay_shape must be linear/sqrt/cosine, got 'x'"):
+        LrSchedule(**base, shape="wsd", decay_frac=0.2, decay_shape="x")
+    for frac in (0.0, -0.1, 1.5):
+        with pytest.raises(ValueError, match=f"wsd needs decay_frac in .0, 1., got {frac}"):
+            LrSchedule(**base, shape="wsd", decay_frac=frac)
+    assert LrSchedule(**base, shape="wsd", decay_frac=1.0).decay_start == 10   # decays from the warmup
 
 
 # ── Phase 0b · D: the learning-rate spread ───────────────────────────────────────────────────────
