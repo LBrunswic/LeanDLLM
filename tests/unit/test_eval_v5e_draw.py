@@ -132,6 +132,53 @@ def test_the_population_is_refused_on_a_view_that_trained_on_it_or_lacks_it(box)
         D.rows_for(src.shard, src.splits_doc, held[:1] + ["Nope.nope"])
 
 
+def test_a_checkpoint_from_another_view_is_refused_by_the_draw_command(box, tmp_path, monkeypatch):
+    """`cmd_v5e_draw` itself runs the corpus check (WP-M X2-10): a checkpoint whose `corpus_id` is
+    another view's is refused before a draw is made, naming the run, while the same checkpoint
+    recording THIS view's id is drawn. Only the I/O around the seam is stubbed — the config, the
+    release layer, the tokenizer artifact, the weights on disk and the draw loop; the targets, the
+    rows and the check are the command's own (`check_checkpoint_view` alone is tested in
+    `test_train_tree.py`; this is its call)."""
+    from types import SimpleNamespace
+
+    from scmd.eval import v5e_cli as C
+    from scmd.eval.cli import build_parser
+
+    src, model, ema = box
+    vid = src.shard.manifest["view"]["view_id"]
+    spec = SimpleNamespace(seed=3, tier="t", model_tier="t_v5e", arm="scmd", resolved={"seed": 3})
+    monkeypatch.setattr(C, "_source", lambda args: (None, spec, src))
+    monkeypatch.setattr(C, "_layer", lambda release, database_id: SimpleNamespace(parts=NAMES))
+    monkeypatch.setattr(D, "bare_resolvers", lambda layer: None)
+    monkeypatch.setattr(D, "view_tokenizer", lambda shard: (TV._Tok(), "test"))
+    drawn = []
+
+    def run_draws(model, ema, src, targets, dcfg, **kw):
+        drawn.append((targets, kw["manifest"]["checkpoint"]["corpus_id"]))
+        return {"n_candidates": 0, "n_targets": len(targets), "decode_errors": 0, "wall_s": 0.0,
+                "s_per_candidate": 0.0, "draw_identity": "test|cpu|cpu"}
+
+    monkeypatch.setattr(D, "run_draws", run_draws)
+
+    def draw(corpus_id, out):
+        ck = {"run": "r-other", "corpus_id": corpus_id, "init_seed": None}
+        monkeypatch.setattr(C, "_checkpoint", lambda cfg, args, spec, device, tree_vocab=None:
+                            (model, ema, None, dict(ck)))
+        args = build_parser().parse_args(["v5e-draw", "--config", "c", "--release", "r",
+                                          "--run", "r-other", "--dev-n", "2", "--n", "2",
+                                          "--out", str(tmp_path / out)])
+        return C.cmd_v5e_draw(args)
+
+    other = "b" * 64
+    assert other != vid
+    with pytest.raises(SystemExit, match="trained on corpus_id") as exc:
+        draw(other, "refused")
+    assert "run r-other" in str(exc.value) and other[:16] in str(exc.value) and vid[:16] in str(exc.value)
+    assert drawn == [], "a checkpoint of another view was drawn"
+    assert draw(vid, "drawn") == 0
+    assert len(drawn) == 1 and drawn[0][1] == vid and len(drawn[0][0]) == 2
+
+
 def test_the_corrupted_gold_moves_pointers_and_nothing_else(box):
     src, _m, _e = box
     cfg = D.DrawConfig()
