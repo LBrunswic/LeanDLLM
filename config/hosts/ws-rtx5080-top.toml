@@ -119,7 +119,9 @@ tiers_allowed = ["micro", "pilot40m", "pilot40m-v3", "pilot40m-screen",
                  "pilot40m-v5e-e3d4",
                  # 2026-10-22, orchestrator 8134b68f (the maintainer: "then you chose the next training"): X-071/X-072,
                  # the workload's next path-B arms (doc/tree-train/workload-2026-10-12.md:137)
-                 "pilot40m-v5e-blockar"]
+                 "pilot40m-v5e-blockar",
+                 # 2026-10-23, orchestrator 8134b68f: X-072 s1, displaced from ws-rtx5080-third (out of service)
+                 "pilot40m-v5e-tac"]
 
 # The lease excludes concurrent GPU work, and on this box that matters twice over: thirteen login
 # sessions AND a second card in the same chassis. `GpuLease.for_host` refuses outright when no path

@@ -1,0 +1,40 @@
+schema = 1
+name = "2026-10-23-top-gpu0-x071-s2-then-x072-s1"
+created_at = "2026-10-23T17:15:00.000Z"
+until = "2026-10-29T12:00:00.000Z"
+host_id = "ws-rtx5080-top"
+cuda_visible_devices = "0"
+
+note = """
+2026-10-23, orchestrator 8134b68f, under the maintainer's "you chose the next training" (2026-10-22). X-071 s2 and X-072 s1
+were queued on ws-rtx5080-third (2026-10-22-third-gpu1-x071-s2, 2026-10-22-third-gpu0-x072-s1), which stopped abruptly twice
+on 2026-10-23 and is out of service; their chains were disarmed before firing. Same jobs, re-placed on top GPU0 after
+x071-blockar-s1 (~Sun 2026-10-25 15:30Z [d: 0.846 s/step x 199,604 left at 16:37Z]). No smoke for X-071 s2: X-071's GPU
+smoke passed on this card (tt-gpusmoke-blockar-top, 2026-10-23 04:10Z). X-072 keeps a smoke on this card (on_fail = stop).
+Estimates [d]: X-071 s2 252,300 x 0.846 s ~ 59 h -> ~Wed 2026-10-28 02:30Z; X-072 s1 ~53-59 h after.
+"""
+
+[[job]]
+id = "x071-blockar-s2"
+title = "X-071 flat block-AR masking, seed 2, 100 epochs (resumable)"
+needs_gpu = false
+timeout_s = 500000
+on_fail = "continue"
+argv = ["/usr/bin/env", "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True", "/home/ladmin/miniconda3/envs/scmd/bin/python", "tools/run_until.py", "--deadline", "2026-11-03T00:00:00Z", "--stop-file", "/home/ladmin/scmd/pm/tree-train.STOP", "--rss-log", "/home/ladmin/scmd/pm/x071-blockar-s2.rss.json", "--", "/home/ladmin/miniconda3/envs/scmd/bin/python", "-m", "scmd.train.run", "--config", "configs/pilot40m-v5e-blockar.toml", "--run-id", "x071-blockar-s2", "--set", "seed=2", "--resume"]
+
+[[job]]
+id = "tt-gpusmoke-tac-top"
+title = "X-072 flat tactic-span masking: 400-step GPU smoke (own run id)"
+needs_gpu = false
+timeout_s = 3600
+on_fail = "stop"
+argv = ["/usr/bin/env", "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True", "/home/ladmin/miniconda3/envs/scmd/bin/python", "tools/run_until.py", "--deadline", "2026-11-03T00:00:00Z", "--stop-file", "/home/ladmin/scmd/pm/tree-train.STOP", "--rss-log", "/home/ladmin/scmd/pm/tt-gpusmoke-tac-top.rss.json", "--", "/home/ladmin/miniconda3/envs/scmd/bin/python", "-m", "scmd.train.run", "--config", "configs/pilot40m-v5e-tac.toml", "--run-id", "tt-gpusmoke-tac-top", "--set", "seed=1", "--steps", "400"]
+
+[[job]]
+id = "x072-tac-s1"
+title = "X-072 flat tactic-span masking, seed 1, 100 epochs (resumable)"
+after = ["tt-gpusmoke-tac-top"]
+needs_gpu = false
+timeout_s = 500000
+on_fail = "continue"
+argv = ["/usr/bin/env", "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True", "/home/ladmin/miniconda3/envs/scmd/bin/python", "tools/run_until.py", "--deadline", "2026-11-03T00:00:00Z", "--stop-file", "/home/ladmin/scmd/pm/tree-train.STOP", "--rss-log", "/home/ladmin/scmd/pm/x072-tac-s1.rss.json", "--", "/home/ladmin/miniconda3/envs/scmd/bin/python", "-m", "scmd.train.run", "--config", "configs/pilot40m-v5e-tac.toml", "--run-id", "x072-tac-s1", "--set", "seed=1", "--resume"]
