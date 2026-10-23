@@ -8,17 +8,27 @@
 # GATE: nothing starts before WP-A's chain2 has finished on node1 ("chain2 done" in its pipeline.log)
 # AND >= 45 GB are available. STEPS selects the steps to run (default: all), so the cheap head of the
 # chain can run on its own:
-#   STEPS="census base" doc/v6-view-build-2026-10-19/pipelines/dv_pipeline.sh     # ~25 min, ~13 GB
+#   REPO=<tree> STEPS="census base" doc/v6-view-build-2026-10-19/pipelines/dv_pipeline.sh  # ~25 min, ~13 GB
 #   STEPS="build-base splits-base fit-text fit build-encode splits-encode capacity dump" …  # the rest
 # Measured costs of the same steps for cst2k_v6 (doc/v6-view-build-2026-10-19.md): census 22:42 /
 # 13.2 GB, base 0:22, base view 3:27 / 32.3 GB, fit text 3:53 / 50 GB on disk, fit 14:12 / 24.2 GB,
 # encode view ~20 h (it is the step the integrator launches).
+#
+# REPO is REQUIRED and must contain b41c872, where `cst2k_release.py base` began stamping the
+# release's corpus/format and `--tokens-made-by`; a tree without it (the original e2-data tree)
+# stamps the artifact with v5e literals (WP-M V15-06).
 set -u
-REPO=${REPO:-/home/maxbrain/LeanDLLM-v6-wp-e2-data}
-cd "$REPO"
+REPO=${REPO:?"set REPO to the integrating tree (its HEAD must contain b41c872)"}
+cd "$REPO" || exit 1
+if ! git merge-base --is-ancestor b41c872 HEAD 2>/dev/null; then
+  echo "dv_pipeline: REPO=$REPO does not contain b41c872: its cst2k_release.py stamps v5e provenance" >&2
+  exit 1
+fi
 W=/data/scmd/scratch/v6/view; DV=/data/scmd/scratch/v6/dv; L=$DV/logs
 R=/data/scmd-bench/releases/v6a-59a84fd0825ec6e1
 TOK=/data/scmd/scratch/lead-scmd/keywords/v6a/tokens.json
+# how $TOK was made (its run.log / run-min.sh beside it), stamped as the artifact's token_table.made_by
+TOK_MADE_BY="scmd-probe tokens (scmd-bench v6a/builder 4ab6c3a), imports-min.txt (Mathlib + v6a FLT/NS modules), v4.34.0 293d5d0c"
 VS=$W/v6a-ml-standin
 ART=scmd/tok/artifacts/cst2k_v6dv; E=$DV/tok
 CB=config/views/v6a-ml-cst2k-dv.toml; VB=$DV/v6a-ml-cst2k-dv-base
@@ -48,7 +58,7 @@ run census $P tools/measure/cst2k_release.py census --db $R --tokens $TOK --out 
     --term-streams $W/o1/term_streams.jsonl --view-splits $VS/splits.json --dynamic-locals
 # the ruled word floor (20, 2026-10-19); V by the pre-registered v_rule (expect 2,560: ~2,131 rows > 1,536)
 run base $P tools/measure/cst2k_release.py base --census $E/census --db $R --tokens $TOK --out $ART \
-    --word-floor 20 --dynamic-locals
+    --word-floor 20 --dynamic-locals --tokens-made-by "$TOK_MADE_BY"
 # ---- the base view (the fit text's substrate) ----
 want build-base && rm -rf $VB
 run build-base $P -m scmd.data.view.cli2 build --spec $CB --database $R --out $VB --every 20000
