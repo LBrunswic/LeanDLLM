@@ -212,9 +212,19 @@ def _checkpoint(cfg: Any, args: argparse.Namespace, spec: Any, device: str,
            "ema_n_updates": getattr(meta, "ema_n_updates", None), "model_tier": spec.model_tier,
            "train_host": getattr(meta, "host", None), "git_sha": getattr(meta, "git_sha", None),
            # which run this is, from the checkpoint's OWN resolved config (the code-tree scorer
-           # assigns arms by run tier and checks distinct_init; `tt_score`)
-           "run_seed": cr.get("seed"), "run_tier": (cr.get("run") or {}).get("tier"),
-           "init_seed": init_seed_of(cr)}
+           # assigns arms by run tier and checks distinct_init; `tt_score`). That config is
+           # `TrainConfig.resolved()`: `tier` and `seed` at top level and NO `run` table, so
+           # `run.init_seed_from_run` is not recorded and the init seed is UNKNOWN here (None) —
+           # never `init_seed_of`'s 0 for an absent table (WP-M V10-01).
+           "run_seed": cr.get("seed"), "run_tier": cr.get("tier"),
+           "init_seed": init_seed_of(cr) if "run" in cr else None}
+    # The job is labelled with the --config's tier and seed (`cmd_v5e_draw`'s `common`; the scorer
+    # assigns arms by them), so a --config naming another run than the checkpoint is REFUSED. Both
+    # are `TrainConfig` fields, recorded by every checkpoint since 2026-08-03 (V12-04).
+    for what, mine, theirs in (("tier", spec.tier, rec["run_tier"]), ("seed", spec.seed, rec["run_seed"])):
+        if theirs is not None and str(theirs) != str(mine):
+            raise SystemExit(f"run {args.run}: the checkpoint was trained as run {what} {theirs!r} "
+                             f"but the --config names {mine!r}; draw it under its own config")
     return model, ema, meta, rec
 
 
@@ -508,8 +518,9 @@ def cmd_v5e_draw(args: argparse.Namespace) -> int:
                         oom_halve=bool(getattr(args, "oom_halve", False)))
     # `run_tier` and `init_seed` say WHICH RUN drew the job — `arm` is the VIEW's D7 core arm, `none`
     # for every code-tree arm alike — so the code-tree scorer can assign it (`tt_score`). Additive:
-    # `v5e-score` reads neither. `init_seed` is the --config's here (a control loads no weights) and
-    # is replaced below by the CHECKPOINT's own, which is what the weights were built with.
+    # `v5e-score` reads neither. `init_seed` is the --config's (a control loads no weights; a model
+    # job's checkpoint must carry this --config's tier and seed, `_checkpoint`), and is replaced
+    # below only by a CHECKPOINT that records its own — none does today (`_checkpoint`).
     common = {"arm": src.info.get("arm"), "seed": int(spec.seed), "view_id": vman["view_id"], "database_id": vman["database_id"],
               "view_stage": src.shard.manifest.get("stage"), "tokenizer": tok_where,
               "core_sha256": src.info.get("core_sha256"), **pinfo, "argv": sys.argv[1:],
