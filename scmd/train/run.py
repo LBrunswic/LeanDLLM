@@ -2550,6 +2550,16 @@ class Runner:
     def fit(self, n_steps: int) -> int:
         """`n_steps` optimizer steps, logged and checkpointed. Returns the step reached."""
         target = self.trainer.step + int(n_steps)
+        if self.trainer.step == 0 and not getattr(self, "_step_zero_evaluated", False):
+            # `[eval].at_step_zero` (default true): the held-out read of the INITIALISED model.
+            # `_maybe_eval` used to run only after a step, so `due(0)` was never asked and no run
+            # had a step-0 row whatever its config said (WP-L, 2026-10-23). It is the read A6's
+            # GAP-M3-006 decision names. Scoring draws nothing from the training generators (the
+            # corruptions are built once, dropout is off, the mode is restored), so the
+            # trajectory is the same with or without it. Fresh runs only: a resume or a branch
+            # starts past step 0.
+            self._step_zero_evaluated = True
+            self._maybe_eval()
         while self.trainer.step < target:
             phase_before = getattr(self.trainer.stream, "phase", None)
             out = self.trainer.run_step()
@@ -2661,7 +2671,10 @@ class Runner:
             self.evaluator = None
         # OUTSIDE the try: the curriculum is not a diagnostic. A trigger that raised would be a
         # defect in the run's data plan, and must stop the run rather than drop the evaluator.
-        if rows_map is not None:
+        # Never at step 0: the A8 advance rule was pre-registered against post-step reads, and the
+        # initialised model's loss as the trigger's first `best` would make any later read an
+        # "improvement" (R2's 0.75% is relative to the best read so far).
+        if rows_map is not None and self.trainer.step > 0:
             self._curriculum_observe(rows_map)
 
     def _curriculum_observe(self, rows: Mapping[str, float]) -> None:
