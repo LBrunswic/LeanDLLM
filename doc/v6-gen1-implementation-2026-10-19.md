@@ -767,3 +767,132 @@ is the integrator's (`STEPS="build-base … dump"`); the A6 collate/contract in
 `scmd/train/v5e.py` (the trainer side of the contract — the model package's or the integrator's); the decoder's
 fresh names for placeholders and inserted `this` tokens (`decode2.py`); the `[S43e]` tokenizer rows' recertification
 on `cst2k_v6dv`.
+
+## WP-E3 — A6 wired into the trainer and the evaluation path (done 2026-10-23, branch `v6/wp-e3-dvwire` from `19ad2f2`; S50 PROVISIONAL)
+
+Five commits: `101af0c` (M3: R9 over declarations, DvObjective's eos/pad knobs, compile, GAP-M3-006),
+`a040143` (M5: DvSource, the DV run contract, build_runner and the in-loop eval), `075ee15` (M7:
+`v5e-draw --sampler dv`), `bae2c70` (M5: A6's configs) and this record. The model half's "left for the
+integrator" list (§WP-E2-model, items 1–4) and the data half's "trainer side of the contract", built. Every non-DV path is unchanged: `test_flat_inert`,
+`test_model_dv_inert` (the pre-DV golden of every registered tier) and the v5e/v6 suites pass
+untouched; the only edits outside DV branches are an `absent_ok=False` keyword on R9's solver
+(default = the old code) and a `[dv]`-view refusal in `v5e.contract` that no existing view reaches.
+
+**1. The DV training source** (`scmd/train/dv_source.py`, new). `DvSource` serves
+`DvSerializer.example(row, seed=run seed, epoch, capacity=|D|)` → the contract's `DvExample` →
+`collate_dv`; the plan is the `none` arm's (`allocate.assembler_for`, the construction `dv-dump` and
+`dv_capacity.py` measured), `q5 = stub`, the view spec's geometry cut. Pure in `(seed, epoch, row)` —
+nothing draws from a global RNG — so epochs, positions and resume are `V5eSource`'s:
+`test_dv_resume_is_bitwise_across_a_new_process` runs 12 straight steps against 6 + checkpoint + a new
+interpreter + 6 through a real `build_runner` (crossing an epoch) and every tensor, the optimiser, EMA,
+RNG and data position are equal. A refused load is SKIPPED deterministically and COUNTED
+(`stats["refused"]`, `refused:<reason>`, on every checkpoint event); a micro-batch every example of which
+is refused yields `{DV_EMPTY: n}`, which `DvObjective` scores as an empty micro-batch (the loop's
+`_empty_micro`: counted, never backward-ed); an all-refused in-loop eval chunk scores zeros and is
+counted (`dv_empty_chunks`). `final_k` keys `data.k_bucket` on the entry count (power of two ≥ 16);
+`len_bucket` cuts the proof canvas of a TRAINING batch only (a sampling canvas is always `Ly`).
+`drain_canvases` prices each step at its real lengths.
+
+**2. The run contract** (`dv_contract`, called by `check_shard_vocab_contract` before the lease and by
+`DvSource.from_host`): `dynamic_size` = the view's `[dv] capacity` = `config/views/dv_capacity.json`'s
+pin (three-way: a re-measure must move all three in one commit); R13 stubs and R14 coupling on; the
+tokenizer is the view's artifact, re-derived (`repo_cst2k_id`) and a dynamic-locals card
+(`rule.dynamic_locals` — `cst2k_v6dv`); `V`, `Lt`, `Ly`, `Lp` the model's; no index pool, no core rows
+(R5), no role table; the view's `k_max` and audited H recorded as not A6's. A DV tier on a non-DV view
+is refused there; a non-DV tier on A6's view is refused by `v5e.contract`; a DV tier on a non-v5e shard
+or a synthetic source is refused by `build_runner`. `build_runner` builds `DvSource` + `DvObjective`
+(`_dv_objective_for`: `p_tac`, the seed, and A0's two P17 knobs `eos_terminator` and `pad_weight`, now
+implemented in `DvObjective` by `MdlmObjective`'s own rules; every other objective knob is refused on a
+DV tier), and the in-loop eval scores DV batches through `DvObjective.score_positions` / `fold`
+(CLASS_POINTER = a pointer at a declaration; ALLOCATE is content).
+
+**Compile.** `compile_model` on a DV model compiles `encode_dv` / `decode_dv` (the entry points every
+A6 path uses; `encode` / `decode` refuse a DV model and stay eager). Measured on node1's CPU (Inductor,
+default mode, `micro_v6_dv`): both lower; dynamo graph-breaks at `dv_encode`'s data-dependent refusals
+and at the packed slot pass's `_compact_memory` `.item()` (the flat encoder's own break); compiled loss
+= eager to the bit, gradients within 2.2e-6 relative; first call 27.7 s, then 0.04 s
+(`test_model_dv_compile.py` holds `small_v6_dv` to 1e-5 / 1e-4). For a DV run, `build_runner` compiles
+AFTER R9's real-row solve, so the solve runs eager. The flex path on CUDA is untested here (no GPU).
+
+**3. R9 restated over the declaration count** (`scmd.model.dv.dv_r9_calibrate`). At t = 1 under D6 no
+proof position is a committed declaration, so a position's pointer block is its example's ENTRIES and
+STATEMENT BINDERS: `D` per example, exchangeable point `D / (V_out + D + 4)` (the `4` ALLOCATE
+columns), averaged over positions; the solve is the non-DV one (`heads.r9_calibrate`, the same two
+knobs `ptr_q` scale and `balance`, the same `r9_target_ratio` / `r9_target_argmax_ratio`), with
+`absent_ok=True` because a column a position cannot point at is `-inf` (it adds nothing at any scale;
+a test shows a `-inf` column is exactly its absence). It runs at construction on a seeded synthetic DV
+batch (`dv_calibration_batch`, `derive(init_seed, "dv/r9")`, after the DV module exists, no global RNG:
+every shared parameter but `ptr_q`/`balance` is still the non-DV twin's draw) and again in `build_runner`
+on the first `r9_cal_examples` SERVED rows of the train universe at epoch 0 (deterministic), recorded on
+the `start` event (`r9_dv`). `r9_calibrate` is now ON in `_dv_tier` (was off); `init_std` stays 0.02.
+Construction solve at `small_v6_dv`: scale 18.1, mass 0.0504 on a target 0.0504, argmax rate 0.051 —
+inside `[S9.thresholds]`' bands restated (`test_model_dv_r9.py`).
+
+**The smoke with the shipped init — and what it does not fix (GAP-M3-006, filed).** `small_v6_dv`,
+`init_std` 0.02, R9 re-solved on the task's own examples, 1,000 steps on one thread: the loss falls
+(~5 → ~0.2) and both BINDER pointers (proof binder, statement binder) reach 1.0 within 250 steps;
+pointer-over-declarations accuracy rises from 0.08 to 0.72. The ENTRY (content) pointer does not leave
+chance: 0.09–0.30 (chance 0.167) at every read through 6,000 steps, at lr 3e-4 / 1e-3 / 3e-3, on
+`small_v6_dv` and `micro_v6_dv` (`/home/maxbrain/nvme/tmp/wp-e3/scratch/*.log`). Localised by two
+controls, both run in `test_model_dv_smoke.py`: with R9 on, `init_std` 0.1 learns it (0.67 at 1,000
+steps — R9 does not block it); at 0.02 with ONLY the decoder cross-attention weights x5 it learns
+(0.84 at 2,000 steps), while `ptr_in`/`ptr_k` x5 stays at chance. So the content saddle is the decoder
+CROSS-ATTENTION routing the target's anchor to the query — a path R9's `(ptr_q, balance)` cannot reach.
+Recorded `xfail(strict=True)` under GAP-M3-006 (`reports/gaps/S50.json`, orphan ledger pinned in
+`test_gap_ledgers.py`). **This is a model decision the arm needs before launch**: a cross-attention-
+scale init for DV tiers (not done: init is not changed by instruction), or launch and read A6's own
+step-0 pointer rows (`heldout_ptr_top1_t1`, `ptr_frac_pred`) at pilot scale — the toy is 0.34M
+parameters and six entries, and the v5e pilots learnt pointers at the same init.
+
+**4. The eval path.** `v5e-draw --sampler dv`: the config's tier selects `DvSource` (`_source`);
+`draw_target_dv` serialises each target at the eval load (`load_seed`, `load_epoch`), replicates it,
+draws with `DvSampler` on the full `Ly` canvas, decodes with `decode2.decode_proof_dv` (pointers →
+names via `render_pointer`'s rule and `bare`, ALLOCATE → fresh canonical names, statement binders →
+the release's `stmt_locals` names through the view's own target links, `dv_stmt_names_of`); `--syntax
+l1` passes the static grammar over `[0, V_out)` and the tokenizer's entity placeholder ids (`LOCAL`-class
+rows) to `dv_grammar`. The manifest's `sampler` block is `{"class": "DvSampler", steps, temperature,
+[syntax], decoder}` — `sampler_signature` reads `DvSampler/…`, never paired with a flat job. A target
+the producer refuses at the eval load is `n` decode FAILURES (`dv_refused: …`, counted
+`dv_refused_targets`), never dropped. `--gold` / `--gold-corrupt K` (entry pointers moved among the
+non-stub entries) decode exactly as a draw. The CLI refuses `--sampler dv` with a non-DV config or
+checkpoint, a flat sampler with an A6 one, and any ConfidenceSampler knob but `--syntax`. The verify
+path takes the text as for flat jobs. End to end (`test_eval_v5e_draw_dv.py`): six jobs over the [S43f]
+arms × seeds on the A6 fixture view — a fake model scoring the gold columns (the `none` job: every entry
+pointer moved one on) — drawn, decoded, kernel-checked against a fake oracle accepting the gold text,
+and scored by `v5e-score`: 6 runs complete, 40 draws, 0 conflicts, the gold arms pass@1 1.0 with a
+positive paired gain.
+
+**5. Configs.** `configs/pilot40m-v6-dv.toml` (A6: `pilot40m-v6.toml` + `run.tier`, `run.model_tier =
+"pilot_v6_dv"`, `data.shard = "corpus_v6_ml_view_dv"`, the refusing view placeholder) and
+`configs/micro-v6-dv.toml` (its micro rung). `test_train_v6_dv_configs.py` (a new file, so WP-L's
+re-pin of `test_train_v6_configs.py` merges clean) asserts the resolved diff against the A0 rung is
+EXACTLY `data.shard, data.view_id, run.model_tier, run.tier` — the tokenizer differs through the view's
+artifact under the same key — and that it is NOT a one-knob arm (R5: `matched_pair_diff` non-empty);
+`data.n_examples` is A0's inherited placeholder, refused against A6's trainable count at launch.
+
+**Two integration defects found and fixed on the way** (each by the first real collate across the
+seam): (i) `DvSerializer.example` served a self-reference (`⟨self⟩`, P-1: static) as the view's HOLE id,
+which `collate_dv` refuses as a static token — now the view's `self_id`, as `V5eAssembler` writes it;
+(ii) a DV tier without `slot_pack` needs its entries padded to `Lp` (`dv_encode`'s check) — `DvSource`
+pads them (every registered DV tier packs, so this binds only test tiers). The model half's stand-in
+(`tests/unit/_dv_standin.py`) now imports the REAL contract dataclasses and `check()`s every example it
+builds; it stays as the source of small learnable synthetic examples.
+
+**Tests.** Full `tests/unit` (`SCMD_TIERS=unit,cpu`, at `bae2c70`, node1, 35 min under a 16 GB scope,
+basetemp on the NVMe): **6,496 passed, 5 failed, 2 skipped, 6 xfailed** (the sixth xfail is GAP-M3-006).
+Two failures are the inherited ones (`test_model_tree` compiled decode tolerance `[over0]`, and
+`test_train_v6_configs::test_a1bs_n_is_a1s_family_count_on_the_view_when_the_view_exists`, red until WP-L
+re-pins A1b). Three are this host's test environment, not the code: `test_common_ids` (git helpers outside
+a repo), `test_corpus_lean_options` (binary digest) and `test_pm_registers` (portfolio without git) see a
+git repository through the basetemp because `/home/maxbrain` is itself one; with
+`GIT_CEILING_DIRECTORIES=/home/maxbrain/nvme` all 58 tests of those files pass.
+
+**Not done / remaining before A6 can launch.** (a) The `cst2k_v6dv` fit and A6's two view builds
+(`pipelines/dv_pipeline.sh`), then `data.view_id` and `data.n_examples` re-pinned against that view and
+`|D|` re-measured on it (R7) — the configs refuse until then. (b) GAP-M3-006's model decision (above).
+(c) [S9] at the pilot tier on real entries and [S10] `tactic_atomic_frac` under R14 (model half's item 3).
+(d) `[S43e]` tokenizer rows recertified on `cst2k_v6dv`. (e) `v5e-ptr` (the epoch-16 stop clause) has
+no DV path. (f) The CUDA side is unmeasured here: flex + compile on `encode_dv`/`decode_dv`, ms/step,
+peak VRAM (entries p50 ~350 at Lp 256 per example) and the `scatter_add` determinism under bitwise
+resume on CUDA (model half's item 6). (g) `tokenizer_identity` in the run's provenance still names the
+committed default cst2k for every v6 run (pre-existing, unchanged).
