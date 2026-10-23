@@ -579,6 +579,62 @@ def test_load_jobs_reads_run_arm_and_filters_by_population_sha(tmp_path):
     assert load_job(tmp_path / "draws" / "ar" / "seed1", {}).run_arm == "ar"
 
 
+def test_a_floor_from_another_population_is_refused(tmp_path):
+    """`cmd_v5e_score`'s floor check (WP-M X2-08): a floor is one population's. A `floor.json` whose
+    recorded `population_sha` is not the scored population's — a slice's population from the
+    committed fixture, or the default key's from the jobs — is refused before anything is scored,
+    whether it is found at the slice's default path or named by `--floor`."""
+    import json
+
+    from scmd.eval import v5e_population as P
+    from scmd.eval.cli import main
+
+    init = ["A.a", "B.b"]
+    pops = {"init": {"names": init, "names_sha256": P.names_sha(init), "n": 2},
+            "std": {"names": ["C.c"], "names_sha256": P.names_sha(["C.c"]), "n": 1}}
+    fixture = tmp_path / "pops.json"
+    fixture.write_text(json.dumps(P.fixture_doc_slices(pops, final=False)))
+    camp = tmp_path / "c"
+    d = camp / "draws" / "none" / "seed1"
+    d.mkdir(parents=True)
+    (d / "draws.jsonl").write_text("".join(json.dumps(
+        {"target": t, "draw": 0, "text": ":= x", "proof_sha": "p", "decode_error": None}) + "\n"
+        for t in init))
+    (d / "manifest.json").write_text(json.dumps(
+        {"arm": "none", "seed": 1, "draw_identity": "node1|cuda:0|NVIDIA GeForce RTX 4090",
+         "population_sha": pops["init"]["names_sha256"], "checkpoint": {}}))
+
+    def floor(path, sha):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps({"reachable": [], "battery": [], "n_unverified": 0,
+                                    "population_sha": sha}))
+        return path
+
+    def score(*extra):
+        return main(["v5e-score", "--campaign", str(camp), "--out", str(tmp_path / "o"), *extra])
+
+    slice_args = ("--population", str(fixture), "--population-key", "init")
+    # the slice's own floor path, carrying the std slice's population: refused, naming both
+    std_floor = floor(camp / "floor" / "init" / "floor.json", pops["std"]["names_sha256"])
+    with pytest.raises(SystemExit, match="a floor is one population's") as exc:
+        score(*slice_args)
+    assert str(std_floor) in str(exc.value) and pops["std"]["names_sha256"][:16] in str(exc.value)
+    assert pops["init"]["names_sha256"][:16] in str(exc.value) and "'init'" in str(exc.value)
+    # the same floor named by --floor: refused alike
+    with pytest.raises(SystemExit, match="a floor is one population's"):
+        score(*slice_args, "--floor", str(std_floor))
+    # the default key: the population is the jobs' targets, and a floor of another is refused
+    floor(camp / "floor" / "floor.json", pops["std"]["names_sha256"])
+    with pytest.raises(SystemExit, match="a floor is one population's"):
+        score()
+    # the scored population's own floor passes the check and the campaign is scored (its rows fail
+    # for want of runs, which is not this test's business)
+    own = floor(tmp_path / "own" / "floor.json", pops["init"]["names_sha256"])
+    assert not (tmp_path / "o" / "measurements.json").exists()
+    assert score(*slice_args, "--floor", str(own)) in (0, 1)
+    assert (tmp_path / "o" / "measurements.json").is_file()
+
+
 # ══ WP-H: the bridge check, the per-slice controls, deps_removed as its own label ════════════════
 def test_the_sampler_signature_names_the_two_v5e_samplers_and_ignores_performance_knobs():
     """[S43f]'s headline manifest entry and the l1seq re-draw's (x064_draws/l1seq160/full1000), as
@@ -707,9 +763,12 @@ def test_the_bridge_reference_loader_reads_one_column_and_refuses_a_disagreeing_
 
 
 def test_the_committed_v6_fixture_carries_the_805_statement_identical_keys():
-    """WP-A's provisional fixture counted 805 statement-identical carried rows of 975; WP-H adds
-    the per-entry record (`carry_entries`, from the stand-in view's own splits.json) that the
-    bridge reads, and the counts agree with the fixture's own `carry` block."""
+    """The carry resolves 975 of [S43f]'s test1000 by name, 805 with an identical statement and 759
+    with a matched decl_uid; the per-entry record (`carry_entries`) the bridge reads agrees with the
+    fixture's own `carry` block. Re-derived on the ENCODE view (WP-L, 2026-10-20): the slice holds
+    964 rows = 975 carried − 14 the encode view does not ship (12 of them statement-identical) + 3
+    alpha twins the twin rule closes in — so the bridge's population is the 793 identical keys IN the
+    slice (`bridge_check` intersects; it never reads a key the population lacks)."""
     from scmd.common.paths import repo_root
     from scmd.eval import v5e_cli as C
     from scmd.eval import v5e_population as P
@@ -720,4 +779,7 @@ def test_the_committed_v6_fixture_carries_the_805_statement_identical_keys():
     assert len(e["carry_entries"]) == doc["carry"]["name_present"] == 975
     assert len(ident) == doc["carry"]["statement_identical"] == 805
     assert sum(x["decl_uid_matched"] for x in e["carry_entries"]) == doc["carry"]["decl_uid_matched"]
-    assert set(ident) <= set(e["names"])
+    assert e["view_id"].startswith("9ba56a78") and e["view_stage"] == "encode" and e["n"] == 964
+    keys = {x["key"] for x in e["carry_entries"]}
+    assert (len(keys - set(e["names"])), len(set(e["names"]) - keys)) == (14, 3)
+    assert len(set(ident) & set(e["names"])) == 793

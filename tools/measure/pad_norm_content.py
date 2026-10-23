@@ -1,7 +1,7 @@
 """`pad_norm = "content"` — the clip-rescale measurement A2 is pre-registered from (V6 generation 1).
 
     python tools/measure/pad_norm_content.py --run <trunk-or-control run> --config configs/<arm>.toml \
-        [--step N] --pad-weight 0.1 --n-steps 32 --micro 16 --accum 4 --device cuda
+        [--step N] --pad-weight 0.1 --n-steps 32 --device cuda
 
 It writes `$data_root/data/grad_diag/<run>/pad_norm_content.step_<n>.json` (or `--out`) and prints
 the headline. It writes no stage report; its record carries ONE gate-shaped row, `A2_RATIO_KEY`
@@ -17,9 +17,14 @@ keeps only content and pointer positions (`scmd.model.objective.PAD_NORMS`). Per
 The headline is the MEDIAN ratio over steps and the two median norms.
 
 **A2 MUST NOT LAUNCH BEFORE THIS HAS BEEN MEASURED ON ITS TRUNK / CONTROL CHECKPOINT.** Content is
-~11-12% of the base denominator, so the norm `clip_norm` reads grows ~7x and `clip_norm = 1.0` fires
-on most steps — a silent learning-rate change wearing a loss-normalisation's name (the same hazard
-`weighted` carries at a 5x scale). The deck (`doc/v6beta-arms-2026-10-19.md` r3, decision 4 of
+a minority of the base denominator, so the norm `clip_norm` reads grows by `D_base / D_content` and
+`clip_norm = 1.0` fires on most steps — a silent learning-rate change wearing a loss-normalisation's
+name (the same hazard `weighted` carries at a 5x scale). The ratio is a property of the CANVAS, and
+`len_bucket` sizes the canvas per micro-batch, so it depends on `micro_batch`: on real v6 encode-view
+rows (CPU, no checkpoint needed for the ratio) the median was ~5.0 at the arms' 8 x 8, ~6.4 at 16 x 4
+and ~8.8 on the full unbucketed 512 canvas (64 x 1, content ~11.7% — the "~11-12% / ~7x" this said
+before; WP-M V06-02). So the tool measures at the config's `micro_batch` x `accum_steps` and refuses a
+`--micro` / `--accum` that differs: another geometry is another arm's ratio. The deck (`doc/v6beta-arms-2026-10-19.md` r3, decision 4 of
 `doc/v6-gen1-implementation-2026-10-19.md`) pre-registers EITHER a `clip_norm` scaled by the median
 `D_base / D_content` reported here OR a measured decision to keep 1.0 — before the arm's first step,
 with this file's JSON as the evidence.
@@ -76,8 +81,10 @@ def main() -> int:
     ap.add_argument("--pad-weight", type=float, default=0.1,
                     help="the tail weight the A2 arm trains under (the scheme's numerator)")
     ap.add_argument("--n-steps", type=int, default=32, help="sampled optimizer steps")
-    ap.add_argument("--micro", type=int, default=0, help="rows per micro-batch; 0 = the config's")
-    ap.add_argument("--accum", type=int, default=0, help="micro-batches per step; 0 = the config's")
+    ap.add_argument("--micro", type=int, default=0,
+                    help="rows per micro-batch; 0 = the config's, and any other value is refused")
+    ap.add_argument("--accum", type=int, default=0,
+                    help="micro-batches per step; 0 = the config's, and any other value is refused")
     ap.add_argument("--seed", type=int, default=20261019)
     ap.add_argument("--set", dest="sets", action="append", default=[], metavar="KEY=VALUE")
     ap.add_argument("--out", default="")
@@ -86,10 +93,24 @@ def main() -> int:
     cfg = load_host_config()
     spec = RunSpec.load(Path(args.config), tuple(args.sets))
     dev = torch.device(args.device)
+    # The ratio A2's clip is rescaled by is the ARM's (ruling R8): `len_bucket` sizes the canvas per
+    # micro-batch, so a different `--micro` measures a different canvas and a different ratio
+    # (WP-M V06-02: ~6.4 at 16 x 4 against ~5.0 at the arm's 8 x 8). Refused, not re-picked.
+    for flag, got, key, own in (("--micro", args.micro, "micro_batch", spec.micro_batch),
+                                ("--accum", args.accum, "accum_steps", spec.accum_steps)):
+        if got and got != own:
+            raise SystemExit(
+                f"{flag} {got} is not the config's optim.{key} = {own}. D_base / D_content is a "
+                "property of the canvas, and len_bucket sizes the canvas per micro-batch, so this "
+                "would measure another geometry's ratio, not the arm's; drop the flag (0 = the "
+                f"config's) or measure a config that trains at optim.{key} = {got}")
     micro = args.micro or spec.micro_batch
     accum = args.accum or spec.accum_steps
     t0 = time.time()
-    src = ShardSource.from_host(cfg, spec, device=args.device, k_choices=spec.train_k_choices)
+    # `v5e_ok`: the arm's view is `scmd-view/2` and is read through `V5eSource`, whose batches are
+    # what the run trains on (WP-M V06-01: without it every v6 config was refused here).
+    src = ShardSource.from_host(cfg, spec, device=args.device, k_choices=spec.train_k_choices,
+                                v5e_ok=True)
     train_rows = list(src.universe) if src.universe is not None else list(range(src.n_examples))
     rng = random.Random(args.seed)
     rows = rng.sample(train_rows, args.n_steps * accum * micro)

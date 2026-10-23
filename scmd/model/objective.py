@@ -112,9 +112,13 @@ T_WEIGHTS: Final[tuple[str, ...]] = ("inv_t", "flat", "cart")
 #: the statistic between the two arms by exactly the thing being compared. Two consequences that
 #: are measured, not assumed: (i) a micro-batch whose masked positions are ALL tail has `denom = 0`
 #: with a finite `loss_sum` and is admitted (`LossTerms.check`, `MicroLoss.check`), backward-ed
-#: and added — the step's `Σ denom` is what is divided by; (ii) content is ~11-12% of the base
-#: denominator, so the logged loss and the PRE-CLIP GRADIENT NORM grow ~7x and `clip_norm = 1.0`
-#: would fire on most steps. `tools/measure/pad_norm_content.py` reports the median
+#: and added — the step's `Σ denom` is what is divided by; (ii) content is a minority of the base
+#: denominator, so the logged loss and the PRE-CLIP GRADIENT NORM grow by `D_base / D_content` and
+#: `clip_norm = 1.0` would fire on most steps. That ratio is a property of the CANVAS, which
+#: `len_bucket` sizes per micro-batch, so it depends on `micro_batch`: ~5x at the v6 arms' 8 x 8,
+#: ~8.8x (content ~11.7%) on the full unbucketed 512 canvas (WP-M V06-02, real encode-view rows on
+#: CPU; the "~11-12% / ~7x" this said was the unbucketed figure). `tools/measure/pad_norm_content.py`
+#: measures it at the config's own geometry and reports the median
 #: `D_base / D_content` and both pre-clip norms on a checkpoint; the deck pre-registers a
 #: `clip_norm` rescale from that number, and A2 does not launch before it is measured.
 PAD_NORMS: Final[tuple[str, ...]] = ("base", "weighted", "content")

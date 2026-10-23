@@ -50,6 +50,11 @@ def test_the_thresholds_are_the_decks_and_nothing_else_moved(draft):
     assert t["sampler_syntax"] == "l1" and t["sampler_max_take_per_step"] == 1 and t["sampler_early_exit"]
     assert t["primary_slice"] == "mathlib"
     assert set(t["populations_sha"]) == {"mathlib", "p2m", "ns_euler", "init", "std"}
+    # filled from the committed fixture (WP-L, the encode view): every slice's sha is its entry's
+    import json as _json
+    from scmd.common.paths import repo_root
+    fx = _json.loads((repo_root() / t["population_fixture"]).read_text(encoding="utf-8"))
+    assert t["populations_sha"] == {k: e["names_sha256"] for k, e in fx["populations"].items()}
     assert t["control_tier"] in t["arms_by_tier"] and t["arms_by_tier"][t["control_tier"]] == "a0"
     assert set(t["arms_by_tier"].values()) == set(t["arms"])
     # WP-H: the bridge (r4 ruling (9)) and the deck's control bounds
@@ -148,7 +153,7 @@ def _write_job(d, rows, man):
 
 
 def _draft_campaign(tmp_path, *, ref_sampler="l1seq/steps=512/T=0.7", ref_a1_offset=0,
-                    with_controls=True, corrupt_accepts=0):
+                    with_controls=True, corrupt_accepts=0, sampler_of=None):
     """A synthetic one-seed v6 campaign on the mathlib slice: a0/a1/a4/a8 (40 draws each), an
     ablated a0 job, the slice's gold/corrupt controls, a population fixture whose mathlib entry
     carries `carry_entries`, and a reference per_target.jsonl for the bridge."""
@@ -162,8 +167,11 @@ def _draft_campaign(tmp_path, *, ref_sampler="l1seq/steps=512/T=0.7", ref_a1_off
     names = [f"t{i:03d}" for i in range(40)]
     sha = P.names_sha(names)
     gates = tmp_path / "gates.toml"
-    text = text.replace('populations_sha = { mathlib = "", p2m = "", ns_euler = "", init = "", std = "" }',
-                        f'populations_sha = {{ mathlib = "{sha}", p2m = "", ns_euler = "", init = "", std = "" }}')
+    # the synthetic campaign's own population replaces the draft's (filled from the real fixture)
+    text, n_sub = re.subn(r'(?m)^populations_sha = \{.*\}$',
+                          f'populations_sha = {{ mathlib = "{sha}", p2m = "", ns_euler = "", init = "", std = "" }}',
+                          text)
+    assert n_sub == 1
     text = text.replace('draw_hosts = ["node1"]', 'draw_hosts = ["h"]')
     gates.write_text(text, encoding="utf-8")
     # the carried mathlib entry: t000..t029 statement-identical, t030..t039 changed
@@ -192,7 +200,8 @@ def _draft_campaign(tmp_path, *, ref_sampler="l1seq/steps=512/T=0.7", ref_a1_off
             # every job records the VIEW's arm as `none` (X-074's shape); the tier tells them apart
             _write_job(d, rows, {"arm": "none", "seed": 1, "draw_identity": "h|cuda:0|c",
                                  "population_sha": sha, "run_tier": f"pilot40m-v6-{arm}",
-                                 "sampler": L1SEQ, "checkpoint": {"epochs_completed": 24, "run_epochs": 24},
+                                 "sampler": (sampler_of or {}).get(arm, L1SEQ),
+                                 "checkpoint": {"epochs_completed": 24, "run_epochs": 24},
                                  **({"ablation": abl} if abl else {})})
     (camp / "verdicts").mkdir()
     (camp / "verdicts" / "all.jsonl").write_text("".join(json.dumps(v) + "\n" for v in verdicts))
@@ -309,3 +318,22 @@ def test_a_slice_without_its_controls_or_with_an_accepted_near_miss_is_unread(tm
     assert rows["eval.s50_corrupt_accepted.mathlib"]["measured"] == 1
     assert rows["eval.s50_corrupt_accepted.mathlib"]["verdict"] == "fail"
     assert rows["eval.s50_single_verdict.a4"]["measured"] == "undecided" and rc == 1
+
+
+def test_an_arm_drawn_under_another_sampler_is_not_read_better(tmp_path):
+    """The decision pairs a4 with a0 draw for draw. a4 drawn under [S43f]'s parallel sampler
+    (confidence, 32 steps) against the stanza's l1seq pins was paired anyway and read `better`
+    (WP-M V12-06): the protocol row now fails and every arm is UNREAD. The l1seq campaign passes
+    it (`eval.s50_sampler`, one signature, every pin matched)."""
+    parallel = {"class": "ConfidenceSampler", "steps": 32, "temperature": 0.7}
+    argv, _ = _draft_campaign(tmp_path / "b", sampler_of={"a4": parallel})
+    rc, rows = _score(argv, tmp_path / "b" / "o")
+    assert rows["eval.s50_single_verdict.a4"]["measured"] == "undecided", rows["eval.s50_single_verdict.a4"]
+    assert "UNREAD" in rows["eval.s50_single_verdict.a4"]["source"]
+    assert "sampler" in rows["eval.s50_single_verdict.a4"]["source"] and rc == 1
+    assert rows["eval.s50_sampler"]["verdict"] == "fail"
+    assert "a4.seed1: syntax 'off', the stanza pins 'l1'" in rows["eval.s50_sampler"]["source"]
+    argv, _ = _draft_campaign(tmp_path / "a")
+    rc, rows = _score(argv, tmp_path / "a" / "o")
+    assert rows["eval.s50_sampler"]["verdict"] == "pass" and rc == 0
+    assert rows["eval.s50_sampler"]["measured"] == "l1seq/steps=512/T=0.7"

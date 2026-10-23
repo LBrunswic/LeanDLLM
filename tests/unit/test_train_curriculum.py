@@ -374,3 +374,25 @@ def test_a_relative_min_delta_is_a_fraction_of_the_best_read():
     assert ab.improves(2.48, 2.5) and not ab.improves(2.491, 2.5)         # 0.02 / 0.009 absolute
     assert rel.improves(5.0, None) and ab.improves(5.0, None)
     assert rel.resolved()["delta"] == "relative"
+
+
+def test_a_heldout_cadence_that_cannot_fire_in_a_phase_window_is_refused():
+    """V09-05: `[eval]` off is refused because every boundary would fall on its cap; the same state
+    reached through the CADENCE was admitted. A8 (patience 3): the shipped 1,000 loads; A0's 5,000
+    leaves phase 1's window [5,046, 25,230) exactly patience + 1 = 4 reads, and the real `Trigger`
+    fed a flat loss at that cadence fires on the 4th — the rule the guard counts; 10,000 (2 reads)
+    and 50,000 (none) are refused at load, as A8's header invites `--set eval.every_steps=…`."""
+    from pathlib import Path
+
+    from scmd.train import run as R
+
+    a8 = Path(__file__).resolve().parents[2] / "configs" / "pilot40m-v6-curriculum.toml"
+    assert R.RunSpec.load(a8).eval_spec.every_steps == 1000
+    cs = R.RunSpec.load(a8, ["eval.every_steps=5000"]).curriculum_spec
+    t = Trigger(cs)
+    fired = [adv.boundary for k in range(5000, 30000, 5000)
+             if (adv := t.observe(k, {cs.metric_key(0): 1.0})) is not None]
+    assert fired == [25000] and cs.cap_steps()[1] == 25230 and cs.patience == 3
+    for every, reads in ((10000, 2), (50000, 0)):
+        with pytest.raises(R.RunError, match=rf"phases\[1\] .* puts {reads} read\(s\)"):
+            R.RunSpec.load(a8, [f"eval.every_steps={every}"])

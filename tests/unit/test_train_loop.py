@@ -1156,6 +1156,57 @@ def test_a_heldout_decision_is_carried_by_the_checkpoint_and_never_redecided(tmp
     assert t_fresh.as_dict() == t_straight.as_dict()
 
 
+def test_a_heldout_curriculum_branch_continues_the_trunks_decisions(tmp_path):
+    """V08-01 / X3-01: `Trainer.branch` restored tensors, RNG and the data position but not the
+    curriculum plan, so a heldout branch started from an EMPTY trigger. Branched inside a phase the
+    trunk entered early it raised `CurriculumDrift` on its first step; inside a window it re-decided
+    the boundary from a fresh stall counter (other rows than the straight run); past every cap it
+    trained the same rows and recorded the caps, reason "cap", for the trunk's decisions. Each branch
+    now carries the trunk's trigger and is bitwise the straight run of the branch config."""
+    from scmd.train.curriculum import Trigger
+
+    rows = {"heldout_content_loss/init": 1.0, "heldout_content_loss/std": 1.0}
+    spec = _heldout_spec(40)                     # floors 10 / 24, caps 20 / 36, patience 2
+    cur = _phased_cfg().curriculum
+
+    def cfg(**kw) -> TrainConfig:
+        return _tiny_cfg(curriculum=cur, total_steps_override=40, **kw)
+
+    def drive(tr: Trainer, trig: Trigger, n: int) -> list[int]:
+        fired = []
+        for _ in range(n):
+            tr.run_step()
+            if trig.observe(tr.step, rows) is not None:
+                fired.append(tr.step)
+        return fired
+
+    t_trunk = Trigger(spec)
+    trunk = _phased_trainer(cfg(schedule_shape="wsd", decay_frac=0.05), trigger=t_trunk)
+    assert trunk.schedule.decay_start == 38
+    stems, plans, fired = {}, {}, []
+    for s in (14, 25, 37):                       # phase 1 entered early; phase 2's window; past both caps
+        fired += drive(trunk, t_trunk, s - trunk.step)
+        stems[s], plans[s] = trunk.save(tmp_path / "trunk", run_id="trunk"), t_trunk.as_dict()
+    assert fired == [12, 26], "a flat metric fires at floor + patience"
+    for s in (14, 25, 37):
+        bcfg = cfg(cooldown_beta2=0.99, **L.cooldown_recipe(s, 3))
+        t_branch = Trigger(spec)
+        branch = _phased_trainer(bcfg, trigger=t_branch)
+        branch.branch(stems[s])
+        assert t_branch.as_dict() == plans[s], f"the branch at {s} carries the trunk's trigger"
+        drive(branch, t_branch, 3)
+        t_straight = Trigger(spec)
+        straight = _phased_trainer(bcfg, trigger=t_straight)
+        assert drive(straight, t_straight, s + 3) == [b for b in (12, 26) if b <= s + 3]
+        _same_state(straight, branch)
+        assert t_branch.as_dict() == t_straight.as_dict()
+        meta = C.read_meta(branch.save(tmp_path / f"branch{s}", run_id=f"trunk-cd{s}"))
+        assert meta.curriculum["boundaries"] == list(t_straight.boundaries())
+    # A stream without phases refuses the curriculum trunk's checkpoint, as `resume` does.
+    with pytest.raises(L.CurriculumDrift, match="has no phases"):
+        _trainer(cfg(cooldown_beta2=0.99, **L.cooldown_recipe(14, 3))).branch(stems[14])
+
+
 def test_a_phase_entered_on_its_cap_with_no_eval_is_still_entered(tmp_path):
     """The HAZARD the brief names: `Runner._maybe_eval` drops a failing evaluator for the rest of
     the run, so a trigger that could only fire through it would never fire again. The cap is

@@ -1,6 +1,6 @@
 """The v6 tiers (`scmd.model.scmd.PILOT_V6`, `MICRO_V6`, `SMALL_V6`) and their arm: each is its v5e
-twin with the ambient500 SHOWN core (`n_core = 500`, `core_shown`) and the R9 index pool (`index_pool =
-2,048`, maintainer ruling 2026-10-20) and nothing else moved; V_out is
+twin with the ambient500 SHOWN core (`n_core = 500`, `core_shown`) and nothing else moved — the index
+pool is the twin's H = 1,024 (maintainer ruling R16, 2026-10-20, which reverts R9's 2,048); V_out is
 3,060 and core ids `[2560, 3060)`; R9's exchangeable pointer mass is re-derived for that output
 space; the tiers name the `ambient500` arm; and the training side refuses a v6 tier that does not
 show its core. The v5e pins (`test_model_v5e_tiers.py`) are untouched: everything here is new.
@@ -27,11 +27,12 @@ def _differing(a, b) -> list[str]:
 
 
 @pytest.mark.parametrize("name", sorted(V6))
-def test_a_v6_tier_is_its_v5e_twin_with_the_shown_ambient_core_and_the_r9_pool_alone(name):
+def test_a_v6_tier_is_its_v5e_twin_with_the_shown_ambient_core_alone(name):
     tier, twin = V6[name]
     assert TIERS[name] is tier
-    assert sorted(_differing(twin, tier)) == ["core_shown", "index_pool", "n_core"]
-    assert tier.index_pool == V6_INDEX_POOL == 2048 and twin.index_pool == V5E_INDEX_POOL == 1024
+    assert sorted(_differing(twin, tier)) == ["core_shown", "n_core"]
+    # R16 (2026-10-20): H back to the twin's 1,024 — the rule on the encode view's fitted ids
+    assert tier.index_pool == V6_INDEX_POOL == twin.index_pool == V5E_INDEX_POOL == 1024
     assert tier.n_core == V6_N_CORE == 500 and tier.core_shown and tier.anchor == "late"
     assert tier.vocab_size == V5E_V_TOK == 2560 and tier.v_out == 3060
     # the core ids are the tied table's rows [V_tok, V_out)
@@ -40,42 +41,92 @@ def test_a_v6_tier_is_its_v5e_twin_with_the_shown_ambient_core_and_the_r9_pool_a
     assert tier.expected_params() - replace(tier, n_core=0, core_shown=False).expected_params() == 500 * tier.d
 
 
-#: R9 (2026-10-20), re-derived [d] by `expected_params` and checked against the built module below:
-#: H 1,024 -> 2,048 adds 1,024 read-only index rows of `d` each and nothing else.
-V6_PARAMS = {"pilot_v6": (47_744_513, 48_268_801), "micro_v6": (7_677_697, 7_939_841),
-             "small_v6": (407_473, 456_625)}
+#: R16 (2026-10-20), re-derived [d] by `expected_params` and checked against the built module below:
+#: the parameter counts at H = 1,024 (WP-K's report: the R9 move to 2,048 added 1,024 read-only index
+#: rows of `d` each — 48,268,801 / 7,939,841 / 456,625 — and R16 takes them back out).
+V6_PARAMS = {"pilot_v6": 47_744_513, "micro_v6": 7_677_697, "small_v6": 407_473}
+#: what R9's H = 2,048 would have given, kept so the revert is checked in both directions
+V6_PARAMS_R9 = {"pilot_v6": 48_268_801, "micro_v6": 7_939_841, "small_v6": 456_625}
 
 
 @pytest.mark.parametrize("name", sorted(V6))
-def test_h_2048_moves_the_index_table_and_nothing_the_output_reads(name):
+def test_h_1024_is_r16s_and_the_index_table_is_all_h_moves(name):
     """Index tokens and `<c>` are INPUT-only ids after the pointers, so H moves `index_base + H`
-    (`<c>`) and the input id space and the parameter count by `1,024 d` — and NOT `V_out`, the
-    pointer ids `[V_out, V_out + k_max)`, `out_dim`, or R9's exchangeable mass."""
+    (`<c>`), the input id space and the parameter count by `(H' - H) d` — and NOT `V_out`, the pointer
+    ids `[V_out, V_out + k_max)`, `out_dim`, or R9's exchangeable mass. R16 puts every v6 tier at
+    1,024; R9's 2,048 is re-derived beside it so the revert is checked, not asserted."""
     tier = TIERS[name]
-    at_1024 = replace(tier, index_pool=1024)
-    old, new = V6_PARAMS[name]
-    assert (at_1024.expected_params(), tier.expected_params()) == (old, new)
-    assert new - old == 1024 * tier.d
-    assert (tier.v_out, tier.out_dim, tier.index_base) == (at_1024.v_out, at_1024.out_dim, at_1024.index_base) \
+    at_2048 = replace(tier, index_pool=2048)
+    assert (tier.expected_params(), at_2048.expected_params()) == (V6_PARAMS[name], V6_PARAMS_R9[name])
+    assert at_2048.expected_params() - tier.expected_params() == 1024 * tier.d
+    assert (tier.v_out, tier.out_dim, tier.index_base) == (at_2048.v_out, at_2048.out_dim, at_2048.index_base) \
         == (3060, 3188, 3188)
-    assert (at_1024.overflow_id, tier.overflow_id) == (4212, 5236)
-    assert (at_1024.in_dim, tier.in_dim) == (4213, 5237)
-    assert exchangeable_pointer_mass(tier.v_out, tier.k_max) == exchangeable_pointer_mass(at_1024.v_out, at_1024.k_max)
-    assert tier.matched_ar().expected_params() == new
+    assert (tier.overflow_id, at_2048.overflow_id) == (4212, 5236)
+    assert (tier.in_dim, at_2048.in_dim) == (4213, 5237)
+    assert exchangeable_pointer_mass(tier.v_out, tier.k_max) == exchangeable_pointer_mass(at_2048.v_out, at_2048.k_max)
+    assert tier.matched_ar().expected_params() == V6_PARAMS[name]
 
 
-def test_the_small_v6_module_builds_at_the_formulas_count():
+@pytest.mark.parametrize("name", sorted(V6))
+def test_each_v6_module_builds_at_the_formulas_count(name):
+    """The built module (R9's pointer solve skipped — it writes no parameter count) has exactly
+    `expected_params()` parameters and a 1,025-row index table (H + `<c>`)."""
+    import torch
+    from unittest import mock
+    from scmd.model.scmd import Scmd
+    torch.manual_seed(0)
+    with mock.patch.object(Scmd, "_calibrate_pointer", lambda self, gen: {}):
+        m = Scmd(replace(TIERS[name], r9_calibrate=False))
+    assert sum(p.numel() for p in m.parameters()) == V6_PARAMS[name]
+    assert m.encoder.index.num_embeddings == 1024 + 1
+
+
+def test_the_small_v6_module_calibrates_r9_at_h_1024():
     import torch
     from scmd.model.scmd import Scmd
     torch.manual_seed(0)
     m = Scmd(SMALL_V6)
-    assert sum(p.numel() for p in m.parameters()) == V6_PARAMS["small_v6"][1]
-    assert m.encoder.index.num_embeddings == 2048 + 1
-    # R9's solve at the wider pool still lands on the v6 exchangeable point (its calibration batch
-    # draws index tokens from `[0, H)`, so the solved scale/balance move; the targets do not)
+    assert sum(p.numel() for p in m.parameters()) == V6_PARAMS["small_v6"]
     r9 = m.r9_calibration
     assert r9["bracketed"] == 1.0 and r9["target_mass"] == pytest.approx(128 / (3060 + 128))
     assert r9["mass_after"] == pytest.approx(r9["target_mass"], rel=0.02)
+
+
+#: What R9's solve records for the built pilot_v6 module at WP-M's H (V05-01's probe, node1, torch
+#: 2.10 CPU). The construction draws off a generator seeded by the config (`_init_parameters`), so
+#: these re-derive; the tolerance absorbs a BLAS difference, not a calibration batch drawn over
+#: another id range or slot-length law.
+PILOT_V6_R9 = {"scale": 7.692248, "balance": 0.992837, "mass_before": 0.03065,
+               "mass_after": 0.04019, "argmax_rate": 0.041016}
+
+
+@pytest.mark.cpu_int
+@pytest.mark.parametrize("arm", ["scmd", "matched_ar"])
+def test_the_pilot_v6_module_lands_r9_in_its_own_band(arm, gates):
+    """The trunk tier built unpatched (WP-M V05-01): the formula's parameter count, no `K = 128`
+    axis, and the R9 solve aimed at pilot_v6's own `K/(V_out + K)` at `V_out = 3,060`, landing
+    inside `[S9]`'s pre-registered bands — mass in `[0.5, 2.0]` x that figure, argmax rate in
+    `[2e-4, 0.30]` — for the model and its matched AR arm. The small_v6 test above is `d = 48` and
+    the v5e pilot arms show no core, so nothing else executes pilot_v6's solve."""
+    from scmd.model.scmd import Scmd
+
+    th = gates["S9"]["thresholds"]
+    m = Scmd(PILOT_V6 if arm == "scmd" else PILOT_V6.matched_ar())
+    c = m.cfg
+    assert m.n_params() == c.expected_params() == V6_PARAMS["pilot_v6"]
+    m.assert_no_k_axis()
+    r = m.r9_calibration
+    exch = exchangeable_pointer_mass(c.v_out, c.k_max)
+    assert exch == pytest.approx(128 / (3060 + 128))
+    assert r["exchangeable_mass"] == pytest.approx(exch) and r["cal_k"] == c.k_max == 128
+    assert r["bracketed"] == 1.0, r
+    lo, hi = float(th["r9_init_ptr_mass_lo"]), float(th["r9_init_ptr_mass_hi"])
+    assert lo * exch <= r["mass_after"] <= hi * exch, r
+    assert float(th["r9_init_ptr_argmax_lo"]) <= r["argmax_rate"] <= float(
+        th["r9_init_ptr_argmax_hi"]), r
+    if arm == "scmd":
+        got = {k: r[k] for k in PILOT_V6_R9}
+        assert got == pytest.approx(PILOT_V6_R9, rel=2e-3), got
 
 
 def test_r9s_exchangeable_mass_on_the_v6_output_space():
@@ -115,9 +166,10 @@ def test_the_training_side_refuses_a_v6_tier_without_a_shown_core(tmp_path):
     assert any("core_shown" in p for p in problems), problems
     info, ok = V.contract(man, PILOT_V6, tokenizer_key="cst2k", tier_label="pilot_v6")
     assert not any("core_shown" in p for p in ok), ok
-    # R9: the view records the audited H (1,024); the v6 tier's 2,048 is admitted and recorded
+    # R16: the v6 tier's H equals the view's audited 1,024, so nothing is recorded beyond the view's
+    # value (the R9 relaxation for a LARGER model pool stays, `test_train_v5e.py`)
     assert not any("index_pool" in p for p in ok), ok
-    assert (info["view_index_pool"], info["model_index_pool"]) == (1024, 2048)
+    assert info["view_index_pool"] == 1024 and "model_index_pool" not in info
     _i, v5e = V.contract(man, PILOT_V5E, tokenizer_key="cst2k", tier_label="pilot_v5e")
     assert not any("core_shown" in p for p in v5e)
     from scmd.data.view.shard2 import Shard2

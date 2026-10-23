@@ -33,14 +33,15 @@ second copy of either. What this module adds is the seam:
     The view's splits are `file` and `novel_premises`; a config naming `temporal` is refused rather
     than silently training on nothing.
   * K-BUCKETING over the view's buckets `{16, 32, 64, 128}`: `final_k(epoch, row)` is the `K`
-    the assembly itself yields for that load — the assembly IS the definition, run once more —
-    so a bucketed stream and the collate cannot disagree about a bucket.
+    of that load's PLAN (`k_of`) — the very plan the assembly fills and takes its `k` from — so a
+    bucketed stream and the collate cannot disagree about a bucket.
 
 WHAT IS MEASURED, AND WHAT IS NOT (node1, 2026-10-04, the 4A development view, CPU)
 ────────────────────────────────────────────────────────────────────────────────────
 Assembly costs ~1.7-2.6 ms per example warm and ~26 ms cold (page faults on the memmapped view),
-dominated by `fill_read`'s element-wise reads of memmap slices. `final_k` runs the assembly once more
-per row per epoch, so K-bucketing doubles the CPU cost of an epoch's data. The batch source is
+dominated by `fill_read`'s element-wise reads of memmap slices. `final_k` ran the assembly once more
+per row per epoch, so K-bucketing doubled the CPU cost of an epoch's data; since WP-M V04-01 it
+runs the plan alone, without the fill that dominates that cost. The batch source is
 called synchronously inside the step (GAP-M5-011: no prefetcher), so this cost is on the critical
 path. The throughput/VRAM probe per K bucket is NOT done here (no GPU was used).
 """
@@ -461,10 +462,13 @@ class V5eSource:
                                  epoch=self.ds.epoch if epoch is None else int(epoch))
 
     def final_k(self, epoch: int, row: int) -> int:
-        """Row `row`'s `K` bucket at `epoch` — what the K-bucketed stream keys on. The assembly
-        itself, run once more: the bucket is `k_bucket(|BASE ∪ context|)` after the per-load
-        distractor draw and cutoff, so no cheaper copy of the rule could be the same rule."""
-        return int(self.assemble(row, epoch=epoch).k)
+        """Row `row`'s `K` bucket at `epoch` — what the K-bucketed stream keys on. The load's PLAN
+        (`V5eAssembler.k_of`, steps 1-5): the bucket is `k_bucket(|BASE ∪ context|)` after the
+        per-load distractor draw and cutoff, and `assemble` takes its `k` from this same plan, so
+        it is the one rule, without the stream fill — most of a load's cost, and paid at every
+        epoch start with the card idle while this ran the whole assembly (WP-M V04-01). A row
+        whose fill would raise therefore raises at its batch, not at `set_epoch`."""
+        return int(self.asm.k_of(int(row), seed=self.seed, epoch=int(epoch)))
 
     def collate(self, batch: Sequence[Any], *, sampling: bool = False) -> dict[str, Any]:
         """`collate_v5e` at the MODEL's geometry, passed explicitly. With `k_bucket` the premise

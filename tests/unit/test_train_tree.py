@@ -296,3 +296,120 @@ def test_the_draw_path_has_one_corpus_check_and_it_is_the_helper():
     src = (REPO / "scmd" / "eval" / "v5e_cli.py").read_text(encoding="utf-8")
     assert 'ck["corpus_id"] != vman["view_id"]' not in src
     assert src.count("check_checkpoint_view(args, ck, vman)") >= 1
+
+
+# ══ the sidecar wiring a TreeSource is built through (WP-M V13-05) ═══════════════════════════════
+# `load_sidecar`, `population_sha`, `sidecar_vocab`, `model_config` and `identity` were reached only
+# by the measure tier on the real v5e sidecar (`test_train_tree_measure.py`). Here each runs over
+# the synthetic sidecar `test_tree_data.py` builds (no `$data_root`), and each refusal is triggered.
+from tests.unit.test_tree_data import built, doc, sidecar, tok  # noqa: E402,F401  (fixtures)
+
+
+def _host(root):
+    from types import SimpleNamespace
+    return SimpleNamespace(data_root=str(root))
+
+
+def _population(monkeypatch, root, view_id, names_sha):
+    """Point `repo_root()` at `root`, holding a populations fixture whose `test1000` is drawn on
+    `view_id` — `population_sha` reads the committed v5e file through it."""
+    from scmd.train import tree as T
+    p = root / T.POPULATION_FIXTURE
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(json.dumps({"populations": {T.POPULATION_KEY: {"view_id": view_id,
+                                                                "names_sha256": names_sha}}}),
+                 encoding="utf-8")
+    monkeypatch.setattr("scmd.common.paths.repo_root", lambda: root)
+
+
+def test_the_sidecar_wiring_refusals(sidecar, tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    from scmd.train import tree as T
+
+    out, view = sidecar
+    host, spec = _host(tmp_path), SimpleNamespace(tree_sidecar="side")
+    # `data.tree_sidecar`: relative under data_root, absolute as given, absent refused
+    assert T.sidecar_dir(host, spec) == out
+    assert T.sidecar_dir(_host("/elsewhere"), SimpleNamespace(tree_sidecar=str(out))) == out
+    with pytest.raises(T.TreeError, match="needs data.tree_sidecar"):
+        T.sidecar_dir(host, SimpleNamespace(tree_sidecar=""))
+    with pytest.raises(T.TreeError, match="no scmd-tree/1 sidecar at"):
+        T.load_sidecar(host, SimpleNamespace(tree_sidecar="absent"))
+    with pytest.raises(T.TreeError, match="no scmd-tree/1 sidecar at"):
+        T.sidecar_vocab(host, SimpleNamespace(tree_sidecar="absent"))
+    # without a view: the sidecar's own guard alone; its vocabulary is the build's
+    assert T.sidecar_vocab(host, spec).sha() == T.load_sidecar(host, spec).vocab.sha()
+    # the population pin: the committed fixture's test1000 must be drawn on the run's view
+    _population(monkeypatch, tmp_path / "repo", "W" * 64, "P" * 64)
+    with pytest.raises(T.TreeError, match="was drawn on view WWWWWWWWWWWWWWWW"):
+        T.population_sha(view)
+    with pytest.raises(T.TreeError, match="was drawn on view"):
+        T.load_sidecar(host, spec, view=view)
+    _population(monkeypatch, tmp_path / "repo2", "V" * 64, "P" * 64)
+    assert T.population_sha(view) == "P" * 64
+    loaded = T.load_sidecar(host, spec, view=view, verify=True)
+    assert loaded.vocab.sha() == T.sidecar_vocab(host, spec).sha()
+    # a sidecar built for another population, or on another view, is refused as a TreeError
+    _population(monkeypatch, tmp_path / "repo3", "V" * 64, "Q" * 64)
+    with pytest.raises(T.TreeError, match="built for population"):
+        T.load_sidecar(host, spec, view=view)
+    import copy
+    other = copy.copy(view)
+    other.manifest = copy.deepcopy(view.manifest)
+    other.manifest["tokenizer"]["tokenizer_id"] = "U" * 64
+    _population(monkeypatch, tmp_path / "repo4", "V" * 64, "P" * 64)
+    with pytest.raises(T.TreeError, match="built on a different view"):
+        T.load_sidecar(host, spec, view=other)
+
+
+def test_model_config_supplies_the_sidecars_vocabulary_and_refuses_a_flat_tier(sidecar, tmp_path):
+    from types import SimpleNamespace
+
+    from scmd.train import tree as T
+
+    vocab = T.sidecar_vocab(_host(tmp_path), SimpleNamespace(tree_sidecar="side"))
+    with pytest.raises(T.TreeError, match="'pilot_v6' is not a tree tier"):
+        T.model_config("pilot_v6", vocab)
+    m = T.model_config("micro_tree", vocab)
+    assert (m.tree, m.n_cons, m.n_slots) == (True, vocab.n_cons, vocab.n_slots)
+    assert T.tree_layout(m).n_cons == vocab.n_cons
+
+
+def test_identity_folds_the_sidecar_and_refuses_one_built_on_another_view(sidecar, tmp_path,
+                                                                           monkeypatch):
+    from types import SimpleNamespace
+
+    from scmd.common.ids import sha256_file
+    from scmd.train import tree as T
+    from scmd.train import v5e as v5e_mod
+
+    out, _view = sidecar
+    host, spec = _host(tmp_path), SimpleNamespace(tree_sidecar="side")
+    monkeypatch.setattr(v5e_mod, "identity", lambda cfg, spec, gate=False: {"view_id": "V" * 64,
+                                                                           "corpus_id": "V" * 64})
+    ident = T.identity(host, spec)
+    assert ident["corpus_id"] == T.tree_corpus_id("V" * 64, out) != "V" * 64
+    assert ident["tree_sidecar_manifest_sha256"] == sha256_file(out / "manifest.json")
+    assert ident["tree_sidecar"] == str(out) and ident["tree_format"] == "scmd-tree/1"
+    with pytest.raises(T.TreeError, match="no scmd-tree/1 sidecar at"):
+        T.identity(host, SimpleNamespace(tree_sidecar="absent"))
+    monkeypatch.setattr(v5e_mod, "identity", lambda cfg, spec, gate=False: {"view_id": "W" * 64})
+    with pytest.raises(T.TreeError, match="was built on view VVVVVVVVVVVVVVVV"):
+        T.identity(host, spec)
+
+    def refuse(cfg, spec, gate=False):
+        raise v5e_mod.V5eError("declared n_examples is not the trainable count")
+    monkeypatch.setattr(v5e_mod, "identity", refuse)
+    with pytest.raises(T.TreeError, match="trainable count"):
+        T.identity(host, spec)
+
+
+def test_the_build_partitions_rows_by_their_assignment():
+    """`build.train_both` / `test_side`: a row is train only when train-side in EVERY split, and an
+    unassigned row is neither (it is not built at all)."""
+    from scmd.data.tree.build import test_side, train_both
+
+    a = {"1": {"s": "train", "t": "train"}, "2": {"s": "train", "t": "test"}, "3": {"s": "test"}}
+    assert [train_both(a, c) for c in (1, 2, 3, 4)] == [True, False, False, False]
+    assert [test_side(a, c) for c in (1, 2, 3, 4)] == [False, True, True, False]

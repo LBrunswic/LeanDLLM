@@ -313,9 +313,11 @@ class ScmdConfig:
     #: it carries no parameters, so the count and the `state_dict` keys do not move.
     #:
     #: IT IS A MATCHED FIELD IN SPIRIT AND R4 CANNOT VARY IT PER ARM: `xu2026dataconstrained`
-    #: measures the AR-vs-diffusion verdict INVERTING when regularisation is tuned per arm, which is
-    #: exactly why `MATCHED_FIELDS` forbids it — a sweep here can price the axis, and adopting a
-    #: per-arm value is a pre-registration question, not a tuning one.
+    #: measures the AR-vs-diffusion verdict INVERTING when regularisation is tuned per arm — a sweep
+    #: here can price the axis, and adopting a per-arm value is a pre-registration question, not a
+    #: tuning one. It is NOT in `scmd.train.run.MATCHED_FIELDS` today, so `matched_pair_diff`
+    #: does not catch two arms differing in `optim.dropout_dec`; whether it joins is the
+    #: maintainer's call.
     dropout_dec: float = 0.0
     # ── corpus v5e (Phase 6 of the v5e plan; `doc/v5e-model-2026-10-04.md`) ─────────────────────
     #: The four fields below are ADDITIVE: at their defaults every model built before them is built
@@ -583,6 +585,14 @@ class ScmdConfig:
                     "tree with ptr_gate: the gated head returns LOG-PROBS over [V_out + K], and a raw "
                     "constructor block concatenated to them is not one distribution. The tree's "
                     "output is raw logits; a gated tree head is a second design")
+            if self.core_shown:
+                raise ValueError(
+                    "tree with core_shown: the encoder anchors a shown core token, but "
+                    "`tree_decoder_input` never applies `core_input` (the flat `decoder_input` "
+                    "does), so a core leaf would read its static row alone — the switch "
+                    "half-applied. Whether an A4 tree tier reads a core leaf through `core_input` "
+                    "is the maintainer's design question (WP-M V13-01); until it is decided the "
+                    "pair is refused")
             axes = {"tree_depth rows (MAX_DEPTH)": TREE_MAX_DEPTH,
                     "tree_child rows (MAX_CHILD)": TREE_MAX_CHILD,
                     "tree_cons rows (n_cons)": self.n_cons,
@@ -965,7 +975,9 @@ V5E_N_ROLES: Final[int] = 11
 #: v5e-mathlibonly-b5-cst2k-encode.toml`, view `a2f70ec`): D1's rule takes the smallest power of two
 #: >= 400 whose overflow is <= 0.1%, and build 5's stand-in view overflows 5.2% of examples at 512
 #: and none at 1,024. The 512 this tier carried was the design's placeholder. `scmd.train.v5e.contract`
-#: refuses a view whose `index_pool` differs, so the two cannot drift apart silently.
+#: refuses a model pool SMALLER than the view's audited `index_pool`; a larger one overflows no
+#: more often than audited and is admitted and recorded as `model_index_pool` (R9, kept under
+#: R16), so the two cannot drift apart silently.
 V5E_INDEX_POOL: Final[int] = 1024
 #: THE GEOMETRY, RULED 2026-10-05 (`doc/v5e-review-2026-10-05.md` §5–§8). The vocabulary fell 6.4x
 #: from ms16k and a constant became one token, so the ms16k pilot's canvases no longer fit v5e:
@@ -1028,26 +1040,24 @@ SMALL_V5E: Final[ScmdConfig] = replace(PILOT_V5E, d=SMALL.d, h=SMALL.h, n_enc=SM
 #: Every v6 arm reads the SAME shown static core: the release's 500 ambient constants
 #: (`config/views/cores/ambient500.json`, arm `ambient500`, in AMBIENT order), presented like every
 #: other constant and kept static in the vocabulary (`core_shown`, [S43h]'s switch). So a v6 tier is
-#: its v5e twin with `n_core = 500`, `core_shown = True` and (R9, below) `index_pool = 2,048`: `V_out =
+#: its v5e twin with `n_core = 500`, `core_shown = True` and nothing else moved (H: R16, below): `V_out =
 #: 2,560 + 500 = 3,060`, core ids `[2560, 3060)`, exchangeable pointer mass at `k_max = 128` is
-#: `128 / (3060 + 128) = 0.04015` [d]. The geometry (Lt 1,024 / Ly 512 / Lp 256) is the v5e
-#: training view's, PROVISIONAL for v6 until `doc/v6-view-build-2026-10-19.md`'s measurement moves
-#: it in its own commit. `scmd.train.v5e.contract` / `resolve_arm` refuse a v6 tier without
-#: `core_shown` (the ambient would then be hidden, which no v6 arm is).
+#: `128 / (3060 + 128) = 0.04015` [d]. The geometry (Lt 1,024 / Ly 512 / Lp 256 / H 1,024) is the v5e
+#: training view's, kept for v6 by ruling R17 (Lt / Ly) and R16 (H) on the ENCODE view's measurement
+#: (`doc/v6-view-build-2026-10-19.md` §6). `scmd.train.v5e.contract` / `resolve_arm` refuse a v6 tier
+#: without `core_shown` (the ambient would then be hidden, which no v6 arm is).
 #:
-#: `H = index_pool = 2,048` — MAINTAINER RULING R9 (2026-10-20, `doc/v6-gen1-implementation-2026-10-19.md`
-#: §RULINGS): D1's rule (the smallest power of two >= 400 whose overflow is <= 0.1%) on the v6 stand-in
-#: view measured 0.34% of loads overflowing at 1,024 (0.68% on `none`), so it returns 2,048. The view
-#: never uses H — the assembler takes it from the MODEL TIER at load (`V5eSource.from_host`) — so the
-#: encode view, whose spec records the audited 1,024 in its `view_id`, is NOT rebuilt:
-#: `scmd.train.v5e.contract` admits a tier pool >= the view's recorded one (equality still binds
-#: lt/ly/lp/k_max, and every v5e tier equals its view's pool exactly, as before). What H moves [d]:
-#: index tokens are INPUT-only ids `[V_out + k_max, V_out + k_max + H)` plus `<c>`, so `V_out` (3,060),
-#: the pointer ids and R9's exchangeable mass (0.04015) do not move; the read-only index table grows
-#: by 1,024 rows (`d` each): pilot 47,744,513 -> 48,268,801, micro 7,677,697 -> 7,939,841, small
-#: 407,473 -> 456,625; `<c>` moves 4,212 -> 5,236 and the input id space 4,213 -> 5,237.
+#: `H = index_pool = 1,024` — MAINTAINER RULING R16 (2026-10-20, `doc/v6-gen1-implementation-2026-10-19.md`
+#: §RULINGS), which REVERTS R9's 2,048. D1's rule (the smallest power of two >= 400 whose overflow is
+#: <= 0.1%) on the encode view's FITTED ids measured 0.08% of loads overflowing at 1,024 (0.0% within
+#: Lt / Lp), under the bar, so it returns 1,024; R9's 2,048 rested on the stand-in view's base-symbol
+#: count (0.34%). The parameter counts are back to pilot 47,744,513 / micro 7,677,697 / small 407,473
+#: [d], `<c>` = 4,212 and the input id space 4,213. `scmd.train.v5e.contract`'s relaxation (a tier pool
+#: >= the view's audited H is admitted) stays: it is harmless at equality, which is what every v6 tier
+#: now is. (`test_model_dv_inert.py`'s golden was captured while R9 stood; it builds the three v6
+#: tiers at the golden's H, and the H move itself is pinned by `test_model_v6_tiers.py`.)
 V6_N_CORE: Final[int] = 500
-V6_INDEX_POOL: Final[int] = 2048
+V6_INDEX_POOL: Final[int] = 1024
 PILOT_V6: Final[ScmdConfig] = replace(PILOT_V5E, n_core=V6_N_CORE, core_shown=True,
                                       index_pool=V6_INDEX_POOL)
 MICRO_V6: Final[ScmdConfig] = replace(MICRO_V5E, n_core=V6_N_CORE, core_shown=True,

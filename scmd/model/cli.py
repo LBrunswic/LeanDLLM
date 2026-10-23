@@ -175,6 +175,11 @@ def synthetic_batch(cfg: Any, *, examples: int, ly: int | None = None, seed: int
         role = torch.full((b, cfg.k_max), ROLE_PAD, dtype=torch.long)
         role[:, :kk] = torch.randint(ROLE_FIRST_KIND, cfg.n_roles, (b, kk), generator=g)
         out["premise_role"] = role
+    # corpus v5e, `pool_own` (every v5e / v6 tier): a synthetic slot has no companions, so its own
+    # statement is the whole slot — as `Scmd._calibration_batch` builds it. Copied, never drawn, so
+    # every other channel is byte-identical (WP-M V14-02: without it the encoder refused the batch).
+    if cfg.pool_own:
+        out["premise_own_len"] = lens.clone()
     return {name: t.to(device) for name, t in out.items()}
 
 
@@ -214,6 +219,17 @@ def _synthetic_indices(cfg: Any, g: Any, target: Any, premise: Any, kk: int) -> 
 
 
 def _forward(model: Any, batch: dict[str, Any]):
+    if "premise_own_len" in batch:
+        # `Scmd.forward` takes no `premise_own_len`; a `pool_own` batch goes through the two halves
+        # `forward` composes, as the objective calls them (`encode_batch`), so a compiled model runs
+        # the same compiled methods. Every other batch takes the call it always took.
+        enc = model.encode(batch["target"], batch["premise"], target_mask=batch["target_mask"],
+                           premise_len=batch["premise_len"], premise_mask=batch["premise_mask"],
+                           slot_adj=batch.get("slot_adj"), slot_sig=batch.get("slot_sig"),
+                           slot_handle=batch.get("slot_handle"),
+                           premise_role=batch.get("premise_role"),
+                           premise_own_len=batch["premise_own_len"])
+        return model.decode(enc, batch["y_noisy"])
     return model(batch["target"], batch["premise"], batch["y_noisy"],
                  target_mask=batch["target_mask"], premise_len=batch["premise_len"],
                  premise_mask=batch["premise_mask"],
@@ -321,8 +337,8 @@ def permutation_invariance(model: Any, *, perms: int, dtype: str, device: str, s
                 batch["slot_adj"][i] = base["slot_adj"][0][node_p][:, node_p]
             if "slot_sig" in batch:
                 batch["slot_sig"][i] = base["slot_sig"][0][node_p]
-            # corpus v5e: a slot's handle and row kind are properties of the slot.
-            for key in ("slot_handle", "premise_role"):
+            # corpus v5e: a slot's handle, row kind and own length are properties of the slot.
+            for key in ("slot_handle", "premise_role", "premise_own_len"):
                 if key in batch:
                     batch[key][i] = base[key][0][p]
         with torch.no_grad(), ctx:
@@ -384,7 +400,7 @@ def pad_slot_invariance(model: Any, *, k_eff: int, device: str, seed: int = 0) -
         tight["slot_adj"] = padded["slot_adj"][:, : 1 + k_eff, : 1 + k_eff]
     if "slot_sig" in padded:
         tight["slot_sig"] = padded["slot_sig"][:, : 1 + k_eff]
-    for key in ("slot_handle", "premise_role"):
+    for key in ("slot_handle", "premise_role", "premise_own_len"):
         if key in padded:
             tight[key] = padded[key][:, :k_eff]
     with torch.no_grad():

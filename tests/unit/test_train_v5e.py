@@ -405,6 +405,17 @@ def test_an_encode_stage_view_must_carry_the_models_v_exactly(view):
     assert p == []
 
 
+@pytest.mark.parametrize("self_id", [None, -1, V_SHARD])
+def test_a_self_id_outside_the_shards_vocabulary_is_a_problem(view, self_id):
+    """WP-M X2-03: the ⟨self⟩ id the assembler writes must be one of the shard's own `V` ids —
+    absent, negative and `V` itself (one past the last) are each a problem; the shard's `SELF` is not
+    (`test_the_contract_holds_for_the_matching_tier`)."""
+    man = _manifest(view)
+    man["tokenizer"]["self_id"] = self_id
+    _i, p = V.contract(man, T_NONE, tokenizer_key="cst2k", tier_label="t")
+    assert any(f"⟨self⟩ id {self_id!r} is not a token of its own vocabulary" in x for x in p), p
+
+
 def test_the_source_refuses_a_contract_breach_before_it_reads_the_shard(view):
     with pytest.raises(V.V5eError, match="REFUSED"):
         _source(view, tokenizer="ms16k")
@@ -437,6 +448,17 @@ def test_a_missing_core_list_is_refused_rather_than_taken_as_empty(view, tmp_pat
     (tmp_path / "empty").mkdir()
     with pytest.raises(V.V5eError, match="no core list"):
         _source(view, cores_root=tmp_path / "empty")
+
+
+def test_a_core_list_naming_another_arm_is_refused(view, tmp_path):
+    """WP-M X2-04: the file `top100.json` whose own `arm` field names another arm is that arm's
+    list, whatever its file name says — refused, never trained as `top100`'s."""
+    d = write_cores(tmp_path / "ca")
+    doc = json.loads((d / "top100.json").read_text())
+    doc["arm"] = "lean_core"
+    (d / "top100.json").write_text(json.dumps(doc), encoding="utf-8")
+    with pytest.raises(V.V5eError, match="is the core list of arm 'lean_core', not 'top100'"):
+        _source(view, model_tier="t_v5e_core", cores_root=d)
 
 
 def test_every_v5e_model_tier_names_its_arm_and_an_unknown_tier_is_refused():
@@ -489,6 +511,27 @@ def test_no_split_trains_on_the_whole_view(view):
     assert src.universe is None and src.n_examples == 48
 
 
+def test_a_view_without_splits_json_is_refused_when_a_split_is_named(view):
+    """WP-M V03-03: a named split over a view that ships no `splits.json` is refused — never read as
+    "nothing held out"; with no split named the file is not needed (the test above)."""
+    (view / "v" / "splits.json").unlink()
+    with pytest.raises(V.V5eError, match=r"no .*splits\.json: a v5e view's split is written beside"):
+        _source(view)
+    assert _source(view, split="").universe is None
+
+
+def test_a_split_that_selects_no_row_is_refused(view):
+    """WP-M V03-03: a split that puts every row test-side leaves no training universe — refused,
+    rather than a run over nothing (or, downstream, over everything)."""
+    p = view / "v" / "splits.json"
+    doc = json.loads(p.read_text())
+    for side in doc["assignment_by_id"].values():
+        side["file"] = "test"
+    p.write_text(json.dumps(doc), encoding="utf-8")
+    with pytest.raises(V.V5eError, match="data.split = 'file,novel_premises' selects 0 of 48 view rows"):
+        _source(view)
+
+
 # ── truncation ───────────────────────────────────────────────────────────────────────────────────
 
 def test_a_symbols_stage_cut_is_counted_and_an_encode_stage_proof_cut_refuses(tmp_path):
@@ -533,6 +576,19 @@ def test_a_gate_run_refuses_a_symbols_stage_view_and_moved_view_code(tmp_path):
         V.identity(_Host(tmp_path), spec, gate=True)
     ident = V.identity(_Host(tmp_path), spec)
     assert ident["view_code_same"] is False, "recorded for a non-gate run"
+
+
+def test_a_gate_run_refuses_an_encode_stage_view_whose_code_moved(tmp_path):
+    """WP-M V01-01: the test above stops at the STAGE refusal, so the view-code refusal behind it was
+    reached by no test. An encode-stage view built with other view code is refused for a gate run;
+    the same view built with this repo's view code is admitted."""
+    build_view(tmp_path / "moved" / "v", stage="encode", code_sha="0" * 64)
+    build_view(tmp_path / "same" / "v", stage="encode")
+    spec = _Spec(split="", n_examples=48)
+    with pytest.raises(V.V5eError, match="the view code moved since v was built"):
+        V.identity(_Host(tmp_path / "moved"), spec, gate=True)
+    ident = V.identity(_Host(tmp_path / "same"), spec, gate=True)
+    assert ident["view_stage"] == "encode" and ident["view_code_same"] is True
 
 
 # ── the run entrypoint ───────────────────────────────────────────────────────────────────────────
@@ -616,7 +672,8 @@ def test_the_run_level_contracts_read_the_v5e_view(runbox):
     assert got["checked"] and got["model_v_out"] == 64 and got["view_id"] == VID
     ident = R.shard_identity(cfg, spec)
     assert ident["corpus_id"] == VID and ident["n_examples"] == n
-    assert R.tokenizer_identity(spec).startswith("cst2k:")
+    # the view names no artifact, so the run's tokenizer is the committed default — in full (V02-01)
+    assert R.tokenizer_identity(spec, cfg) == f"cst2k:{V.repo_cst2k_id()[:16]}"
     with pytest.raises(R.RunError, match="view_id"):
         R.check_shard_vocab_contract(_run_spec(n, view_id="placeholder"), cfg, TIERS["t_v5e"])
     with pytest.raises(R.RunError, match="trainable"):
@@ -775,6 +832,20 @@ def test_an_in_loop_eval_over_a_split_the_run_does_not_train_on_is_refused(runbo
     ev = R._build_evaluator(sub, cfg, src, "cpu")
     assert ev.design.splits == ("file",) and ev.design.sha_version == 1
     assert not set(ev.design.rows) & set(src.universe)
+
+
+def test_a_universe_that_contains_a_held_out_row_is_refused_by_the_evaluator(runbox):
+    """WP-M X2-07: the split rules above make a leak impossible by construction; the evaluator also
+    CHECKS it (`_build_evaluator`'s backstop). A source whose training universe has gained one
+    held-out row is refused rather than scored."""
+    cfg, R, n = runbox
+    spec = _eval_spec(n)
+    src = R.ShardSource.from_host(cfg, spec, device="cpu", v5e_ok=True)
+    held = V.heldout_rows(src.splits_doc, src.shard, spec.split_names)
+    assert held and not set(held) & set(src.universe)
+    src.universe = tuple(sorted({*src.universe, held[0]}))
+    with pytest.raises(R.RunError, match=rf"1 held-out rows are in the training universe \(first \[{held[0]}\]\)"):
+        R._build_evaluator(spec, cfg, src, "cpu")
 
 
 def test_the_in_loop_eval_holds_out_five_v6_slices_and_emits_per_slice_class_rows(runbox_v6):
@@ -1475,6 +1546,31 @@ def test_a_family_filter_over_an_unmapped_root_or_keeping_nothing_is_refused(run
     with pytest.raises(CurriculumError, match="keeps 0 of the 3"):
         family_rows(["flt"], ["Mathlib.A", "Init.B"], [0, 1, 0], None)
     assert family_rows(["init"], ["Mathlib.A", "Init.B"], [0, 1, 0, 1], [0, 1, 3]) == (1, 3)
+
+
+def test_curriculum_families_and_subsample_refuse_a_source_without_modules():
+    """WP-M X3-g04: `[curriculum]`, `data.train_families` and `data.train_subsample` read the view's
+    per-row module (the first two) or const id (the third); a source that carries none — no shard, a
+    shard with no module / modules, or no const — is refused by name, never run over the whole
+    stream."""
+    from types import SimpleNamespace as NS
+
+    from scmd.train import run as R
+
+    spec = NS(shard="v")
+    no_shard, bare = NS(), NS(shard=NS())
+    no_const = NS(shard=NS(modules=["Mathlib.A"], module=np.zeros(3, dtype=np.int64)))
+    no_module = NS(shard=NS(const=np.arange(3)))
+    for fn, needle, refused in (
+            (R._phase_universes, r"\[curriculum\] needs a v5e/v6 view \(rows carry a module\)",
+             (no_shard, bare, no_module)),
+            (R._family_universe, r"data.train_families needs a v5e/v6 view \(rows carry a module\)",
+             (no_shard, bare, no_module)),
+            (R._subsample_universe, r"data.train_subsample needs a v5e/v6 view \(rows carry a const id\)",
+             (no_shard, bare, no_const))):
+        for src in refused:
+            with pytest.raises(R.RunError, match=needle + r"; data.shard = 'v' loaded as SimpleNamespace"):
+                fn(spec, src)
 
 
 # ── V6 `data.train_subsample` (X-088, A1b; ruling R12): A0's population at A1's row count ───────────

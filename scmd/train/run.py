@@ -481,9 +481,10 @@ def _require_exact(where: str, got: Mapping[str, Any], allowed: Sequence[str], *
 class RunSpec:
     """One resolved run. Frozen, hashable through `resolved`, and the source of every derived count.
 
-    `resolved` is kept whole rather than reduced to these fields: it is what `config_hash` hashes,
-    what goes into every checkpoint's `config_resolved`, and what a reproduction reads — so it must
-    contain the comments' worth of settings even where this dataclass does not surface them.
+    `resolved` is kept whole rather than reduced to these fields: it is what `config_hash` hashes
+    and what a reproduction reads — so it must contain the comments' worth of settings even where
+    this dataclass does not surface them. A checkpoint's `config_resolved` is NOT this mapping: it is
+    the loop's own `TrainConfig.resolved()` (`train_config`), hashed separately.
     """
 
     seed: int
@@ -876,6 +877,21 @@ class RunSpec:
                 "[curriculum].advance = 'heldout' reads the in-loop held-out eval and [eval] is "
                 "not enabled: every boundary would silently fall on its cap_frac, which is the "
                 "schedule mode wearing the wrong name. Enable [eval] or set advance = 'schedule'.")
+        if cs.advance == "heldout":
+            # The same state reached through the CADENCE (V09-05): the trigger fires only on the
+            # `patience + 1`-th read inside a phase's [floor, cap) window (one sets the best,
+            # `patience` fail to improve it), so fewer reads there leave the boundary on its cap.
+            floors, caps = cs.floor_steps(), cs.cap_steps()
+            for i in range(1, len(cs.phases)):
+                reads = sum(map(self.eval_spec.due, range(floors[i], caps[i])))
+                if reads < cs.patience + 1:
+                    raise RunError(
+                        f"[curriculum].phases[{i}] ({cs.phases[i].name!r}) may advance between its "
+                        f"floor (step {floors[i]}) and its cap (step {caps[i]}), and [eval]"
+                        f".every_steps = {self.eval_spec.every_steps} puts {reads} read(s) there; "
+                        f"patience = {cs.patience} needs {cs.patience + 1}. The trigger cannot fire "
+                        "there and the boundary would fall on its cap, which is the schedule mode "
+                        "wearing the wrong name. Shorten the cadence or set advance = 'schedule'.")
 
     def check_train_families(self) -> None:
         """V6 `data.train_families`'s run-level refusals. The view-level ones — an unmapped module
@@ -2287,17 +2303,28 @@ def _corpus_input_check(cfg: HostConfig, meta: Mapping[str, Any], manifest: Path
     return {"corpus_inputs": "verified", "hard_negatives": hard_why, **want}
 
 
-def tokenizer_identity(spec: RunSpec) -> str:
+def tokenizer_identity(spec: RunSpec, cfg: HostConfig) -> str:
     """`<key>:<sha16>` of the artifact's bytes. The path comes from `scmd.tok.artifacts`, not from
     a second spelling here — WR-21 is what a second copy of an artifact path costs."""
     from scmd.tok.artifacts import artifact_path
 
     if spec.tokenizer == "cst2k":
         # corpus v5e's tokenizer is not an HF artifact under `ARTIFACTS`: its identity is the
-        # card's `tokenizer_id`, re-derived from the artifact's files (`scmd.tok.cst.tokenizer`).
-        from scmd.train.v5e import repo_cst2k_id
+        # card's `tokenizer_id`, re-derived from the artifact's files (`scmd.tok.cst.tokenizer`) —
+        # of the artifact the VIEW names (`[tokenizer] artifact`; a v6 view names `cst2k_v6`), the
+        # one `v5e.contract` checks the shard against. A synthetic source reads no view and names
+        # the committed default (V02-01: every v6 run recorded v5e's `cst2k` here).
+        from scmd.train import v5e as v5e_mod
 
-        return f"cst2k:{repo_cst2k_id()[:16]}"
+        art = None
+        if spec.source != "synthetic":
+            root = Path(cfg.shard_root) / spec.shard
+            if not v5e_mod.is_view_v5e(root):
+                raise RunError(f"data.tokenizer = 'cst2k' and data.shard {spec.shard!r} is not an "
+                               f"{v5e_mod.VIEW_FORMAT} view: a cst2k run's tokenizer is the "
+                               "artifact its view names")
+            art = v5e_mod.view_spec(v5e_mod.read_manifest(root)).tokenizer_artifact
+        return f"cst2k:{v5e_mod.repo_cst2k_id(art)[:16]}"
     try:
         art = artifact_path(spec.tokenizer)
     except KeyError as exc:
@@ -2409,7 +2436,7 @@ def build_provenance(spec: RunSpec, cfg: HostConfig, *, run_id: str = "",
                                       "arithmetic, not a §2.2 measurement of a card")
     return metrics_mod.RunProvenance(
         run_id=rid, arm=spec.arm, tier=spec.tier, corpus_id=ident["corpus_id"],
-        config_hash=cfg_hash, tokenizer_id=tokenizer_identity(spec),
+        config_hash=cfg_hash, tokenizer_id=tokenizer_identity(spec, cfg),
         shard_manifest_sha=ident["shard_manifest_sha"], git_sha=sha, git_dirty=dirty,
         host=cfg.name, clip_norm=spec.clip_norm, n_params=int(n_params), pid=os.getpid(),
         gpu_name=gpu_name or spec.gpu_name, notes=notes)
@@ -2833,11 +2860,13 @@ class Runner:
 def build_runner(spec: RunSpec, cfg: HostConfig, *, store: metrics_mod.MetricStore,
                  run_id: str = "", gate: bool = False, take_lease: bool = True,
                  supervise: bool = True, stamp: str | None = None,
-                 branch_from: str = "") -> Runner:
+                 branch_from: str = "", stop: Mapping[str, Any] | None = None) -> Runner:
     """Everything, in the one order that is correct. See `Runner`'s docstring for why it is that one.
 
     `take_lease` and `supervise` exist for the unit tests and for `--dry-run`; production passes
-    neither, which is the only arrangement under which the default is the safe one.
+    neither, which is the only arrangement under which the default is the safe one. `stop` is the
+    cap `cmd_run` launches the run with, recorded in the `start` event; a caller that runs its own
+    step count passes none.
     """
     import torch
 
@@ -3021,6 +3050,9 @@ def build_runner(spec: RunSpec, cfg: HostConfig, *, store: metrics_mod.MetricSto
             # `--branch-from`: the trunk stem this run continues, or None. The lineage itself is
             # on the `branched_from` event and in every checkpoint's meta.
             "branch": {"from": str(branch_from)} if branch_from else None,
+            # where the run was launched to stop (`cmd_run`, V07-02): `--stop-at-step`, `--steps`,
+            # or the schedule's end; None when the caller runs its own step count.
+            "stop": dict(stop) if stop is not None else None,
             "eval": (runner.evaluator.as_dict() if runner.evaluator is not None
                      else {"enabled": False}),
             "hard_negatives_dropped": getattr(source, "hard_drop", {}),
@@ -3444,13 +3476,25 @@ def cmd_run(args: argparse.Namespace) -> int:
                        "--stop-at-step is ABSOLUTE (optimizer step N), --steps relative to the "
                        "resumed step")
     if stop_at < 0:
-        raise RunError(f"--stop-at-step must be >= 0 (0 = the config's total_steps), got {stop_at}")
+        raise RunError(f"--stop-at-step must be >= 0 (0 = the schedule's end), got {stop_at}")
+    # Where the run ends. `--stop-at-step` is absolute and `--steps` relative; with neither, the
+    # SCHEDULE's end (`spec.schedule_steps`: `optim.schedule_total_steps` when set, else
+    # `total_steps`), not `epochs x steps_per_epoch`, which a WSD trunk's epochs only have to cover —
+    # an uncapped launch trained on at the floor LR past it (V07-02: the unit's trunk 2,452 steps, an
+    # uncapped 1x branch 507,052). The start event records the cap the run was launched with.
+    if args.steps:
+        stop: dict[str, Any] = {"by": "--steps", "steps": int(args.steps)}
+    elif stop_at:
+        stop = {"by": "--stop-at-step", "at_step": stop_at}
+    else:
+        stop = {"by": "optim.schedule_total_steps" if spec.schedule_total_steps else "total_steps",
+                "at_step": spec.schedule_steps}
 
     store = metrics_mod.MetricStore.for_host(cfg)
     runner: Runner | None = None
     try:
         runner = build_runner(spec, cfg, store=store, run_id=_run_id_for(args),
-                              gate=bool(args.gate), branch_from=branch_from)
+                              gate=bool(args.gate), branch_from=branch_from, stop=stop)
         if args.run_id_file:
             Path(args.run_id_file).parent.mkdir(parents=True, exist_ok=True)
             Path(args.run_id_file).write_text(runner.run_id + "\n", encoding="utf-8")
@@ -3467,9 +3511,8 @@ def cmd_run(args: argparse.Namespace) -> int:
                   file=sys.stderr, flush=True)
         else:
             runner.refuse_stale_index()
-        # `--stop-at-step` is absolute and `--steps` relative; with neither, the config's end.
         want = (int(args.steps) if args.steps
-                else max(0, (stop_at or spec.total_steps) - runner.trainer.step))
+                else max(0, int(stop["at_step"]) - runner.trainer.step))
         with runner.handle:
             runner.fit(want)
             runner.checkpoint()
@@ -3491,7 +3534,8 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--host", default="")
     ap.add_argument("--set", action="append", default=[], metavar="a.b=v",
                     help="override a resolved key; a key that does not exist is an error")
-    ap.add_argument("--steps", type=int, default=0, help="0 = the config's total_steps")
+    ap.add_argument("--steps", type=int, default=0,
+                    help="0 = the schedule's end (optim.schedule_total_steps, else total_steps)")
     ap.add_argument("--resume", action="store_true", help="continue from the newest valid ckpt")
     ap.add_argument("--gate", action="store_true",
                     help="R4-grade: refuses a dirty tree, a synthetic corpus and an unnamed card")
@@ -3506,7 +3550,7 @@ def build_parser() -> argparse.ArgumentParser:
                          "e.g. <data_root>/runs/<trunk>/ckpt/step_00123456; only the LR schedule's "
                          "tail may differ from the trunk's config (see the module docstring)")
     ap.add_argument("--stop-at-step", type=int, default=0, metavar="N",
-                    help="stop at ABSOLUTE optimizer step N (0 = the config's total_steps); "
+                    help="stop at ABSOLUTE optimizer step N (0 = the schedule's end); "
                          "unlike --steps it does not over-shoot when the same argv is relaunched")
     ap.set_defaults(func=cmd_run)
     return ap

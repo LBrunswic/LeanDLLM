@@ -1142,6 +1142,35 @@ def test_the_cli_branches_and_stops_at_an_absolute_step(host, store, tmp_path, c
 
 
 @pytest.mark.cpu_int
+def test_a_launch_with_no_cap_ends_at_the_schedule_floor(host, tmp_path, capsys):
+    """V07-02 (maintainer decision): with neither `--stop-at-step` nor `--steps`, a run whose
+    `optim.schedule_total_steps` is shorter than `epochs x steps_per_epoch` stops where the schedule
+    reaches its floor — the v6 trunk's epochs only COVER its 756,900-step schedule (759,352), and the
+    unit's argv carries no cap, so an uncapped launch trained on at the floor LR. The `start` event
+    records the cap; an explicitly capped run is unchanged."""
+    cfg = tmp_path / "wsd.toml"
+    cfg.write_text(
+        f'include = "{CONFIGS / "smoke.toml"}"\n'
+        '[run]\ntier = "tiny"\nmodel_tier = "perm"\nepochs = 4\n'
+        '[data]\nn_examples = 44\n'
+        '[optim]\nmicro_batch = 4\naccum_steps = 2\nwarmup_steps = 2\nschedule_shape = "wsd"\n'
+        'decay_frac = 0.25\nschedule_total_steps = 12\n'
+        '[ckpt]\nevery_steps = 4\n', encoding="utf-8")
+    spec = R.RunSpec.load(cfg)
+    assert (spec.total_steps, spec.schedule_steps) == (24, 12)
+    assert R.main(["--config", str(cfg), "--run-id", "uncapped"]) == 0, capsys.readouterr().err
+    assert R.main(["--config", str(cfg), "--run-id", "capped",
+                   "--stop-at-step", "16"]) == 0, capsys.readouterr().err
+    with M.MetricStore.for_host(host) as st:
+        for rid, end, stop in (("uncapped", 12, {"by": "optim.schedule_total_steps", "at_step": 12}),
+                               ("capped", 16, {"by": "--stop-at-step", "at_step": 16})):
+            rows = [r["step"] for r in M.read_jsonl(st.record_path(rid)).records
+                    if r["kind"] == "step"]
+            assert rows[-1] == end == st.n_steps(rid), (rid, rows[-1])
+            assert json.loads(st.events(rid, kind="start")[0]["payload_json"])["stop"] == stop
+
+
+@pytest.mark.cpu_int
 def test_resuming_into_a_rebuilt_corpus_is_refused_by_both_layers(host, store, monkeypatch):
     """Caveat 12 and the config-drift rule, on the axis that is easiest to miss — and it has TWO
     guards, which is worth knowing because they fire in a surprising order.

@@ -78,7 +78,10 @@ def main(argv: list[str] | None = None) -> int:
         mix = Counter(k_of.values())
 
         # ── the model, the objective, the optimizer: the run's own ──────────────────────────────
-        model = build(spec.model_tier, dropout_dec=spec.dropout_dec).to("cuda")
+        # `causal` as `run.build_runner` passes it: the AR arm's objective refuses a bidirectional
+        # model at its first step (WP-M V14-01), so without it the causal arm could not be priced.
+        model = build(spec.model_tier, causal=(spec.arm == "ar"),
+                      dropout_dec=spec.dropout_dec).to("cuda")
         if spec.flex_cross_attention:
             model.use_flex_cross_attention(True)
         if spec.compile_model:
