@@ -535,6 +535,14 @@ def control_rows(controls: Mapping[str, Any] | None, slice_key: str, pop_sha: st
         n = int(r.get("n", 0))
         if n == 0:
             problems.append("zero scored records")
+        n_de, n_unv = int(r.get("decode_errors", 0)), int(r.get("unverified", 0))
+        if kind == "corrupt" and (n_de or n_unv):
+            # WP-M X3-g01: `accepted <= corrupt_accepted_max` is evidence only over near misses the
+            # verifier ANSWERED; one that did not decode (a raising corruption is ONE record for
+            # its target) or was never answered is no rejection, and all of them would pass at 0.
+            # (The counts read as `detail` below reads them; `load_controls` always writes both.)
+            problems.append(f"{n_de} near misses did not decode and {n_unv} were never verified: "
+                            "every scored near miss must reach a verdict")
         detail = (f"{r.get('accepted', 0)} accepted of {n} ({r.get('decode_errors', 0)} decode errors, "
                   f"{r.get('unverified', 0)} unverified, {r.get('excluded', 0)} excluded: no pointer "
                   f"to move) from {r.get('source')}")

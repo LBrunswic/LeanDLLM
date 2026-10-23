@@ -130,3 +130,29 @@ def test_step_endpoints_on_two_permitted_cards_are_valid():
     row = _rows(_detail(jobs))["eval.s43f_draw_host"]
     assert row["verdict"] == "fail"
     assert row["measured"]["split"] == {f"step{STEP_3X}.seed1": sorted([NODE1, far])}
+
+
+# ══ X3-g01: the negative control must have reached the verifier ══════════════════════════════════
+def _control(n, accepted, *, decode_errors=0, unverified=0):
+    return {"n": n, "accepted": accepted, "decode_errors": decode_errors, "unverified": unverified,
+            "excluded": 0, "population_sha": SHA, "source": "c"}
+
+
+@pytest.mark.parametrize("corrupt", [_control(10, 0, decode_errors=10), _control(30, 0, unverified=30),
+                                     _control(10, 0, decode_errors=9), _control(10, 0, unverified=1)],
+                         ids=["all_decode_errors", "all_unverified", "one_verified", "one_unanswered"])
+def test_a_corrupt_control_with_no_verified_near_miss_is_invalid(corrupt):
+    """`corrupt_accepted <= 0` is evidence only over near misses the verifier ANSWERED. A near miss
+    that did not decode (one raising corruption writes ONE `decode_error` record for the target,
+    `v5e_cli`) or was never answered is no rejection, so the row used to pass vacuously — 0
+    accepted of 10, all decode errors. Every scored near miss must reach a verdict, or the slice is
+    UNREAD; the gold control and the bounds are untouched."""
+    gate = {"gold_accept_frac_min": 0.99, "corrupt_accepted_max": 0}
+    gold = _control(10, 10)
+    rows, valid = S.control_rows({"gold": gold, "corrupt": corrupt}, "mathlib", SHA, gate)
+    row = {r["key"]: r for r in rows}["eval.s43f_corrupt_accepted.mathlib"]
+    assert valid is False and row["verdict"] == "fail", row
+    assert "REFUSED" in row["source"] and "verdict" in row["source"]
+    # the clean control still passes: every near miss answered, none accepted
+    rows, valid = S.control_rows({"gold": gold, "corrupt": _control(10, 0)}, "mathlib", SHA, gate)
+    assert valid is True
