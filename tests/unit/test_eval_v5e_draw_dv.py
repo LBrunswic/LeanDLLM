@@ -1,0 +1,240 @@
+"""`v5e-draw --sampler dv` (A6, X-083, WP-E3): an A6 example -> `DvSampler` -> `decode_proof_dv` ->
+the verifier -> a `v5e-score` row, end to end on the hand-built A6 view of `test_train_dv_source`.
+No Lean and no trained model: the model is FAKED as WP-E2-model's sampler test fakes it (it scores
+the example's own gold columns, or — the "wrong" arm — every entry pointer moved one entry on), and the
+oracle is faked as WP-D's / WP-I's verifier tests fake it (a candidate is accepted iff it is the
+target's gold text, decoded through the same path — the positive control).
+
+Also asserted: the draw manifest's `sampler` block makes `sampler_signature` an A6 one; the CLI
+refuses every pairing of `--sampler dv` with a non-A6 config or checkpoint and of a flat sampler
+with an A6 one; the statement-binder names come from the database's `stmt_locals` through the
+view's own target links.
+"""
+from __future__ import annotations
+
+import argparse
+import contextlib
+import json
+from pathlib import Path
+
+import pytest
+
+torch = pytest.importorskip("torch")
+
+import test_train_dv_source as TD  # noqa: E402
+import test_train_v5e as TV  # noqa: E402
+
+from scmd.common.schemas import MASK_ID  # noqa: E402
+from scmd.eval import v5e_cli as CLI  # noqa: E402
+from scmd.eval import v5e_draw as D  # noqa: E402
+from scmd.eval.cli import main  # noqa: E402
+from scmd.eval.v5e_score import sampler_signature  # noqa: E402
+from scmd.lean import v5e_verify as VV  # noqa: E402
+from scmd.model.dv import DvLayout, proof_candidates  # noqa: E402
+from scmd.model.scmd import TIERS  # noqa: E402
+from scmd.report.queries import load_gates, thresholds  # noqa: E402
+from scmd.train import dv_source as DS  # noqa: E402
+
+GATE = dict(thresholds(load_gates(), "S43f"))
+ARMS, SEEDS = list(GATE["arms"]), list(GATE["seeds"])
+IDENT = "node1|cuda:0|NVIDIA GeForce RTX 4090"
+MODULE = "Mathlib.Order.Basic"
+SHA = "b" * 64
+#: draws per target: pass@32 is the reading key, so the paired gain is emitted from 32 draws up
+N = 40
+
+
+@pytest.fixture(autouse=True)
+def _dv(monkeypatch):
+    monkeypatch.setitem(TIERS, "t_dv", TD.T_DV)
+    monkeypatch.setattr(DS, "artifact_is_dynamic", lambda art: True)
+    torch.set_num_threads(1)
+
+
+@pytest.fixture
+def src(tmp_path):
+    TD.add_dv_table(TV.build_view(tmp_path / "v", v6_slices=True))
+    return DS.DvSource.from_host(TV._Host(tmp_path), TD._Spec(), tokens=TD.NO_LOCALS)
+
+
+class Tok:
+    """`decode2`'s stand-in interface: `decode(ids, filled)` writes `filled[k]` at the k-th hole."""
+
+    self_id = TV.SELF
+
+    def decode(self, ids, filled=()):
+        it = iter(filled)
+        return " ".join(next(it) if i == TV.H_ else f"t{i}" for i in ids)
+
+
+def name_parts(c):
+    return (("s", f"C{c}"),)
+
+
+class FakeDv:
+    """Scores the batch's own gold columns +12 (`wrong`: every entry pointer moved to the next
+    entry), under the model's training rule for the proof block and `<mask>` forbidden."""
+
+    def __init__(self, wrong: bool = False):
+        self.wrong = wrong
+        self.cfg = TD.T_DV
+
+    def encode_dv(self, batch):
+        class E:
+            pooled = torch.zeros(batch["premise"].shape[0], batch["premise"].shape[1], 1)
+            target_states = torch.zeros(batch["target"].shape[0], batch["target"].shape[1], 1)
+            gold = batch["proof"]
+        return E()
+
+    def dv_layout(self, denc, ly):
+        return DvLayout(TD.T_DV.v_out, int(denc.pooled.shape[1]), int(denc.target_states.shape[1]), int(ly))
+
+    def decode_dv(self, denc, y):
+        lay = self.dv_layout(denc, y.shape[1])
+        gold = denc.gold.clone()
+        if self.wrong:
+            k = lay.k
+            ent = (gold >= lay.entry_base) & (gold < lay.target_base)
+            gold = torch.where(ent, lay.entry_base + (gold - lay.entry_base + 1) % k, gold)
+        lg = torch.zeros(*y.shape, lay.n_out)
+        lg.scatter_(-1, gold.unsqueeze(-1), 12.0)
+        lg[..., MASK_ID] = float("-inf")
+        prf = lg[..., lay.proof_base:lay.alloc_base]
+        prf.masked_fill_(~proof_candidates(y, lay, resolved_only=False), float("-inf"))
+        return lg
+
+
+class FakeOracle:
+    """Kernel mode: `alpha` iff the candidate is one of `accepted`, with the audit's axioms."""
+
+    def __init__(self, accepted):
+        self.accepted = set(accepted)
+
+    def __call__(self, reqs):
+        out = []
+        for r in reqs:
+            o = {"id": r["id"], "module": r["module"], "detail": "",
+                 "status": "alpha" if r["proof"] in self.accepted else "error"}
+            if r.get("audit"):
+                o["axioms"] = ["propext"]
+            out.append(o)
+        return out, {"n_requests": len(reqs), "n_modules": 1, "scmd_bench_commit": "c" * 40,
+                     "spec": "s"}
+
+
+def _targets(src):
+    """The view's held-out rows, as `rows_for` resolves a population (test-side somewhere)."""
+    keys = [f"C{int(c)}" for i, c in enumerate(src.shard.const.tolist()) if i % 8 in (5, 6)]
+    return D.rows_for(src.shard, src.splits_doc, keys)
+
+
+def test_a_dv_draw_decodes_the_gold_columns_to_the_gold_text_and_counts_its_columns(src):
+    cfg = D.DrawConfig(n=4, batch=2, temperature=0.0, steps=32)
+    smp, entry = CLI.dv_sampler(cfg)
+    (key, row), = _targets(src)[:1]
+    recs = D.draw_target_dv(FakeDv(), src, key, row, cfg, sampler=smp, tok=Tok(),
+                            name_parts=name_parts, device="cpu")
+    gold = D.gold_text_dv(src, row, cfg, tok=Tok(), name_parts=name_parts)
+    assert [r["draw"] for r in recs] == [0, 1, 2, 3]
+    assert all(r["text"] == gold and r["decode_error"] is None for r in recs), (recs[0], gold)
+    assert recs[0]["n_ptr"] > 0 and recs[0]["n_core"] == 0
+    assert "C" in gold and "t" in gold
+    # the manifest's sampler block is an A6 signature, never the flat sampler's
+    assert sampler_signature(entry).startswith("DvSampler/") and "confidence" not in sampler_signature(entry)
+    # the negative control moves an entry pointer: a different text, or nothing to move
+    bad = D.corrupted_gold_dv(src, row, cfg, 2, tok=Tok(), name_parts=name_parts)
+    assert all(t != gold for t in bad)
+
+
+def test_a_target_refused_at_the_eval_load_is_n_failures_never_dropped(src):
+    cfg = D.DrawConfig(n=3, batch=3, temperature=0.0)
+    smp, _ = CLI.dv_sampler(cfg)
+    (key, row), = _targets(src)[:1]
+    src.capacity = 1
+    recs = D.draw_target_dv(FakeDv(), src, key, row, cfg, sampler=smp, tok=Tok(),
+                            name_parts=name_parts, device="cpu")
+    assert len(recs) == 3 and all(r["decode_error"] == "dv_refused: dynamic_capacity" for r in recs)
+
+
+def test_statement_binder_names_come_from_stmt_locals_through_the_views_links():
+    from scmd.data.view.dv_example import DvExample  # noqa: F401
+    import _dv_standin as S
+    ex = S.example_hand()                      # target `24 h 25 ⟨300⟩ h ⟨200⟩`, h at target offset 1
+    t0 = ex.rank.index(1)
+    names = D.dv_stmt_names(ex, [[1, 2, 7, 1], [4, 5, 7, 0], [9, 10, 8, 1]], {7: "h₀", 8: "x"})
+    assert names == {ex.dyn[t0 + 1]: "h₀"}, "the binder link's id names it; a use or an out-of-range link does not"
+
+
+def _ns(**kw):
+    base = dict(sampler="dv", tree_sidecar="", tree_policy="sequential", tree_max_steps=0, tree_ln=0,
+                syntax="off", max_take_per_step=0, seq_prefix_frac=0.0, seq_prefix_order="confidence",
+                schedule_domain="block", compact=False, shared_memory=False, early_exit=False,
+                ptr_first=False, ptr_temperature=None, ptr_slots_min=0, gold=False, gold_corrupt=0,
+                steps=32)
+    base.update(kw)
+    return argparse.Namespace(**base)
+
+
+def test_the_cli_pairs_the_dv_sampler_with_a6_and_nothing_else():
+    from scmd.model.tree_sample import DEFAULT_POLICY
+    assert CLI.check_sampler_args(_ns(tree_policy=DEFAULT_POLICY)) is False
+    assert CLI.check_sampler_args(_ns(tree_policy=DEFAULT_POLICY, syntax="l1")) is False
+    with pytest.raises(SystemExit, match="DvSampler reads"):
+        CLI.check_sampler_args(_ns(tree_policy=DEFAULT_POLICY, early_exit=True))
+    CLI.check_sampler_arm("dv", causal=False, tree=False, where="x", dv=True)
+    with pytest.raises(SystemExit, match="non-DV"):
+        CLI.check_sampler_arm("dv", causal=False, tree=False, where="x", dv=False)
+    with pytest.raises(SystemExit, match="--sampler dv"):
+        CLI.check_sampler_arm("confidence", causal=False, tree=False, where="x", dv=True)
+    CLI.check_sampler_arm("confidence", causal=False, tree=False, where="x")   # untouched
+
+
+def test_an_a6_campaign_is_drawn_verified_and_scored_end_to_end(src, tmp_path):
+    """Six A6 jobs (the [S43f] arms x seeds, labelled by their manifests), `none` drawn by the WRONG
+    model and the others by the gold one; the texts kernel-checked by the verifier against the fake
+    oracle; `v5e-score` reads the campaign and the gold-drawing arms gain."""
+    targets = _targets(src)
+    assert len(targets) == 12
+    cfg = D.DrawConfig(n=N, batch=N, temperature=0.0, steps=32)
+    smp, entry = CLI.dv_sampler(cfg)
+    gold = {key: D.gold_text_dv(src, row, cfg, tok=Tok(), name_parts=name_parts) for key, row in targets}
+    camp = tmp_path / "c"
+    ema = type("E", (), {"average_parameters": staticmethod(lambda m: contextlib.nullcontext())})()
+    for arm in ARMS:
+        for s in SEEDS:
+            out = camp / "draws" / arm / f"seed{s}" / "epoch100"
+            man = D.run_draws(FakeDv(wrong=(arm == "none")), ema, src, targets, cfg, sampler=smp,
+                              tok=Tok(), name_parts=name_parts, device="cpu", out=out,
+                              manifest={"arm": arm, "seed": s, "population_sha": SHA,
+                                        "view_id": TV.VID, "sampler": entry,
+                                        "checkpoint": {"epochs_completed": 100, "run_epochs": 100}})
+            assert man["dv_refused_targets"] == 0 and man["decode_errors"] == 0
+            m = json.loads((out / "manifest.json").read_text())
+            m["draw_identity"] = IDENT                       # one card for every job (GAP-M7-008)
+            (out / "manifest.json").write_text(json.dumps(m))
+    cands = []
+    for p in sorted((camp / "draws").rglob("draws.jsonl")):
+        for d in D.read_draws(p):
+            cands.append((VV.Target(d["target"], d["c"], MODULE, name_parts(d["c"])), d["text"]))
+    res = VV.verify(cands, check=FakeOracle(gold.values()), audit_mode="oracle")
+    VV.write_verdicts(camp / "verdicts" / "dv.jsonl", res, {"scmd_bench": "bench"})
+    (camp / "floor").mkdir()
+    (camp / "floor" / "floor.json").write_text(json.dumps(
+        {"reachable": [targets[0][0]], "battery": [], "n_unverified": 0}))
+    (camp / "ptr").mkdir()
+    for a in ARMS:
+        for s in SEEDS:
+            (camp / "ptr" / f"{a}.seed{s}.json").write_text(json.dumps(
+                {"arm": a, "seed": s, "ratio": 0.8, "checkpoint": {"epochs_completed": 16}}))
+    main(["v5e-score", "--campaign", str(camp), "--out", str(tmp_path / "o")])
+    rows = {r["key"]: r for r in json.loads((tmp_path / "o" / "measurements.json").read_text())}
+    assert rows["eval.s43f_runs_complete"]["measured"] == len(ARMS) * len(SEEDS)
+    assert rows["eval.s43f_draws_min"]["measured"] == N
+    assert rows["eval.s43f_verdict_conflicts"]["measured"] == 0
+    assert rows["eval.s43f_paired_gain.lean_core.seed1"]["measured"] > 0
+    p1 = rows["eval.s43f_pass1"]["measured"]
+    assert p1["lean_core.seed1"] == 1.0 and p1["none.seed1"] < 1.0
+    per = {json.loads(x)["target"]: json.loads(x)
+           for x in (tmp_path / "o" / "per_target.jsonl").read_text().splitlines()}
+    k = targets[1][0]
+    assert per[k]["lean_core.seed1.e100"] == [N, N] and per[k]["none.seed1.e100"][1] < N
