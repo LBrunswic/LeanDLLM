@@ -2992,7 +2992,10 @@ def build_runner(spec: RunSpec, cfg: HostConfig, *, store: metrics_mod.MetricSto
         # keyed by the source's own `final_k` — the same rule its batches are assembled with.
         if spec.k_bucket and not hasattr(source, "final_k"):
             raise RunError("data.k_bucket needs a shard source: a synthetic batch has no K draw")
-        bucket = ({"bucket_of": source.final_k, "micro_batch": spec.micro_batch}
+        # `EpochBuckets` keys an epoch in a forked pool and one epoch ahead (552,219 serial
+        # assemblies were ~14 min of idle card per epoch on the v6 view); same keys, same order.
+        from scmd.train.buckets import EpochBuckets
+        bucket = ({"bucket_of": EpochBuckets(source.final_k), "micro_batch": spec.micro_batch}
                   if spec.k_bucket else {})
         if phases is not None:
             # V6 `[curriculum]`: schedule mode's boundaries are the config's; heldout mode's are

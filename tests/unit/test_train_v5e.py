@@ -634,7 +634,7 @@ def test_build_runner_trains_the_tiny_v5e_tier_on_a_view_and_the_loss_falls(runb
     try:
         runner = R.build_runner(spec, cfg, store=store, take_lease=False, supervise=False)
         assert isinstance(runner.source, V.V5eSource)
-        assert runner.trainer.stream.bucket_of == runner.source.final_k
+        assert runner.trainer.stream.bucket_of.fn == runner.source.final_k   # wrapped by EpochBuckets
         assert runner.flops_cfg is TIERS["t_v5e"], "a bucketed step is priced at its own K"
         losses, gold = [], []
         for _ in range(spec.total_steps):
@@ -1388,6 +1388,37 @@ def test_at_step_zero_scores_the_initialised_model_and_moves_nothing_else(runbox
         assert [e for e in store.events("z1", kind="heldout_eval")]
     finally:
         store.close()
+
+
+def test_the_real_view_s_bucketed_epochs_are_the_serial_ones_through_the_pool(runbox_v6, monkeypatch):
+    """`build_runner` keys the stream through `EpochBuckets`; forced into a 2-worker fork pool on the
+    real (stand-in) view, every epoch's order and digest equal the serial `final_k` stream's."""
+    from scmd.train import metrics as M
+    from scmd.train.buckets import ENV, EpochBuckets
+
+    monkeypatch.setenv(ENV, "2")
+    cfg, R, n = runbox_v6
+    spec = _fam_spec(n, None)
+    store = M.MetricStore.for_host(cfg)
+    try:
+        r = R.build_runner(spec, cfg, store=store, take_lease=False, supervise=False, run_id="bk")
+        st = r.trainer.stream
+        assert isinstance(st.bucket_of, EpochBuckets)
+        ref = IndexStream_like(st, r.source.final_k)
+        for e in range(3):
+            st.set_epoch(e)
+            ref.set_epoch(e)
+            assert st._index == ref._index and st.index_sha256 == ref.index_sha256, e
+        assert st.bucket_of.n_parallel_epochs + st.bucket_of.n_prefetched_hits >= 3
+        st.bucket_of.close()
+    finally:
+        store.close()
+
+
+def IndexStream_like(st, fn):
+    from scmd.train.loop import IndexStream
+    return IndexStream(st.n_examples, run_seed=st.run_seed, universe=list(st.universe),
+                       bucket_of=fn, micro_batch=st.micro_batch)
 
 
 def _kept(universe, fams=A1_FAMILIES) -> list[int]:
