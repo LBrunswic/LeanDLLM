@@ -35,10 +35,23 @@ def test_a_spec_names_only_the_known_weaker_sources_and_a_term_family():
         ViewSpec2.from_dict({"view": {"database_id": DB}, "database": {"fallbacks": {"eqns": "guess"}}})
     with pytest.raises(SpecError):
         ViewSpec2.from_dict({"view": {"database_id": DB}, "target": {"families": ["print"]}})
-    with pytest.raises(SpecError):
+    with pytest.raises(SpecError, match="index_pool >= k_max: .*k_max 128, H 100"):
         ViewSpec2.from_dict({"view": {"database_id": DB}, "geometry": {"k_max": 128, "index_pool": 100}})
     s = ViewSpec2.from_dict({"view": {"database_id": DB}})
     assert (s.k_max, s.index_pool, s.c_max, s.draw, s.cutoff, s.ctors_max) == (128, 512, 64, "F", "sym_total", 8)
+
+
+def test_the_k_buckets_must_end_at_k_max():
+    """The other limb of the geometry check (spec2's `max(k_buckets) != k_max`), reached on its own
+    with H >= k_max: buckets that stop short of k_max would leave a K no bucket holds, and buckets
+    past it a premise axis the model has no pointer for (WP-M X2-05 / V04-02)."""
+    for buckets in ([16, 32, 64], [16, 32, 64, 128, 256]):
+        with pytest.raises(SpecError, match="the largest K bucket must be k_max"):
+            ViewSpec2.from_dict({"view": {"database_id": DB},
+                                 "geometry": {"k_max": 128, "index_pool": 1024, "k_buckets": buckets}})
+    s = ViewSpec2.from_dict({"view": {"database_id": DB},
+                             "geometry": {"k_max": 64, "index_pool": 1024, "k_buckets": [16, 32, 64]}})
+    assert (s.k_max, s.k_buckets, s.index_pool) == (64, (16, 32, 64), 1024)
 
 
 def test_the_view_id_moves_with_every_input():
