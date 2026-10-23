@@ -2269,17 +2269,28 @@ def _corpus_input_check(cfg: HostConfig, meta: Mapping[str, Any], manifest: Path
     return {"corpus_inputs": "verified", "hard_negatives": hard_why, **want}
 
 
-def tokenizer_identity(spec: RunSpec) -> str:
+def tokenizer_identity(spec: RunSpec, cfg: HostConfig) -> str:
     """`<key>:<sha16>` of the artifact's bytes. The path comes from `scmd.tok.artifacts`, not from
     a second spelling here — WR-21 is what a second copy of an artifact path costs."""
     from scmd.tok.artifacts import artifact_path
 
     if spec.tokenizer == "cst2k":
         # corpus v5e's tokenizer is not an HF artifact under `ARTIFACTS`: its identity is the
-        # card's `tokenizer_id`, re-derived from the artifact's files (`scmd.tok.cst.tokenizer`).
-        from scmd.train.v5e import repo_cst2k_id
+        # card's `tokenizer_id`, re-derived from the artifact's files (`scmd.tok.cst.tokenizer`) —
+        # of the artifact the VIEW names (`[tokenizer] artifact`; a v6 view names `cst2k_v6`), the
+        # one `v5e.contract` checks the shard against. A synthetic source reads no view and names
+        # the committed default (V02-01: every v6 run recorded v5e's `cst2k` here).
+        from scmd.train import v5e as v5e_mod
 
-        return f"cst2k:{repo_cst2k_id()[:16]}"
+        art = None
+        if spec.source != "synthetic":
+            root = Path(cfg.shard_root) / spec.shard
+            if not v5e_mod.is_view_v5e(root):
+                raise RunError(f"data.tokenizer = 'cst2k' and data.shard {spec.shard!r} is not an "
+                               f"{v5e_mod.VIEW_FORMAT} view: a cst2k run's tokenizer is the "
+                               "artifact its view names")
+            art = v5e_mod.view_spec(v5e_mod.read_manifest(root)).tokenizer_artifact
+        return f"cst2k:{v5e_mod.repo_cst2k_id(art)[:16]}"
     try:
         art = artifact_path(spec.tokenizer)
     except KeyError as exc:
@@ -2377,7 +2388,7 @@ def build_provenance(spec: RunSpec, cfg: HostConfig, *, run_id: str = "",
                                       "arithmetic, not a §2.2 measurement of a card")
     return metrics_mod.RunProvenance(
         run_id=rid, arm=spec.arm, tier=spec.tier, corpus_id=ident["corpus_id"],
-        config_hash=cfg_hash, tokenizer_id=tokenizer_identity(spec),
+        config_hash=cfg_hash, tokenizer_id=tokenizer_identity(spec, cfg),
         shard_manifest_sha=ident["shard_manifest_sha"], git_sha=sha, git_dirty=dirty,
         host=cfg.name, clip_norm=spec.clip_norm, n_params=int(n_params), pid=os.getpid(),
         gpu_name=gpu_name or spec.gpu_name, notes=notes)
