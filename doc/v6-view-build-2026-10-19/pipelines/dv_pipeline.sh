@@ -24,7 +24,8 @@ if ! git merge-base --is-ancestor b41c872 HEAD 2>/dev/null; then
   echo "dv_pipeline: REPO=$REPO does not contain b41c872: its cst2k_release.py stamps v5e provenance" >&2
   exit 1
 fi
-W=/data/scmd/scratch/v6/view; DV=/data/scmd/scratch/v6/dv; L=$DV/logs
+# the two scratch roots it writes or gates on; overridable only so its test can run hermetically
+W=${DV_PIPELINE_VIEW_ROOT:-/data/scmd/scratch/v6/view}; DV=${DV_PIPELINE_DV_ROOT:-/data/scmd/scratch/v6/dv}; L=$DV/logs
 R=/data/scmd-bench/releases/v6a-59a84fd0825ec6e1
 TOK=/data/scmd/scratch/lead-scmd/keywords/v6a/tokens.json
 # how $TOK was made (its run.log / run-min.sh beside it), stamped as the artifact's token_table.made_by
