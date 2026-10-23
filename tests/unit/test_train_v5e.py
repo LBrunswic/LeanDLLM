@@ -1431,6 +1431,15 @@ def _fam_spec(n: int, fams, *, every_steps: int = 2, **data):
     return R.RunSpec.from_resolved(cfg)
 
 
+def _eval_record(ev) -> dict:
+    """The evaluator's record without its build wall-clock (`build_wall_s`, seconds to 0.01): two
+    builds of one design differ there by scheduling alone (WP-M P0-01 / X2-09), and every other key
+    is the design the one-knob claims compare."""
+    rec = ev.as_dict()
+    assert isinstance(rec.pop("build_wall_s"), float)
+    return rec
+
+
 def _kept(universe, fams=A1_FAMILIES) -> list[int]:
     fam = ("mathlib", "flt", "ns_euler", "init", "std")
     return sorted(i for i in universe if fam[i % 5] in fams)
@@ -1463,7 +1472,7 @@ def test_a_family_filter_restricts_the_stream_and_nothing_else(runbox_v6):
         assert st.index_sha256 != r0.trainer.stream.index_sha256
         # the source is A0's: universe (= distractor pool), n_examples, eval design
         assert ra.source.universe == r0.source.universe and ra.source.n_examples == n
-        assert ra.evaluator.as_dict() == r0.evaluator.as_dict()
+        assert _eval_record(ra.evaluator) == _eval_record(r0.evaluator)
         # the record: the TrainConfig and the start event name the filter and the kept rows
         rec = ra.trainer.cfg.resolved()["train_families"]
         assert rec == {"families": A1_FAMILIES, "n_rows": len(kept),
@@ -1610,7 +1619,7 @@ def test_a_subsample_restricts_the_stream_and_nothing_else(runbox_v6):
         st = rb.trainer.stream
         assert type(st) is IndexStream and list(st.universe) == kept and st.n_examples == k
         assert rb.source.universe == r0.source.universe and rb.source.n_examples == n
-        assert rb.evaluator.as_dict() == r0.evaluator.as_dict()
+        assert _eval_record(rb.evaluator) == _eval_record(r0.evaluator)
         rec = rb.trainer.cfg.resolved()["train_subsample"]
         assert rec == {"n": k, "seed": 7, "n_rows": k, "rows_sha": subsample_rows_sha(k, 7, kept),
                        "n_universe": n}
