@@ -313,9 +313,11 @@ class ScmdConfig:
     #: it carries no parameters, so the count and the `state_dict` keys do not move.
     #:
     #: IT IS A MATCHED FIELD IN SPIRIT AND R4 CANNOT VARY IT PER ARM: `xu2026dataconstrained`
-    #: measures the AR-vs-diffusion verdict INVERTING when regularisation is tuned per arm, which is
-    #: exactly why `MATCHED_FIELDS` forbids it — a sweep here can price the axis, and adopting a
-    #: per-arm value is a pre-registration question, not a tuning one.
+    #: measures the AR-vs-diffusion verdict INVERTING when regularisation is tuned per arm — a sweep
+    #: here can price the axis, and adopting a per-arm value is a pre-registration question, not a
+    #: tuning one. It is NOT in `scmd.train.run.MATCHED_FIELDS` today, so `matched_pair_diff`
+    #: does not catch two arms differing in `optim.dropout_dec`; whether it joins is the
+    #: maintainer's call.
     dropout_dec: float = 0.0
     # ── corpus v5e (Phase 6 of the v5e plan; `doc/v5e-model-2026-10-04.md`) ─────────────────────
     #: The four fields below are ADDITIVE: at their defaults every model built before them is built
@@ -974,7 +976,9 @@ V5E_N_ROLES: Final[int] = 11
 #: v5e-mathlibonly-b5-cst2k-encode.toml`, view `a2f70ec`): D1's rule takes the smallest power of two
 #: >= 400 whose overflow is <= 0.1%, and build 5's stand-in view overflows 5.2% of examples at 512
 #: and none at 1,024. The 512 this tier carried was the design's placeholder. `scmd.train.v5e.contract`
-#: refuses a view whose `index_pool` differs, so the two cannot drift apart silently.
+#: refuses a model pool SMALLER than the view's audited `index_pool`; a larger one overflows no
+#: more often than audited and is admitted and recorded as `model_index_pool` (R9, kept under
+#: R16), so the two cannot drift apart silently.
 V5E_INDEX_POOL: Final[int] = 1024
 #: THE GEOMETRY, RULED 2026-10-05 (`doc/v5e-review-2026-10-05.md` §5–§8). The vocabulary fell 6.4x
 #: from ms16k and a constant became one token, so the ms16k pilot's canvases no longer fit v5e:
