@@ -634,7 +634,7 @@ def test_build_runner_trains_the_tiny_v5e_tier_on_a_view_and_the_loss_falls(runb
     try:
         runner = R.build_runner(spec, cfg, store=store, take_lease=False, supervise=False)
         assert isinstance(runner.source, V.V5eSource)
-        assert runner.trainer.stream.bucket_of == runner.source.final_k
+        assert runner.trainer.stream.bucket_of.fn == runner.source.final_k   # wrapped by EpochBuckets
         assert runner.flops_cfg is TIERS["t_v5e"], "a bucketed step is priced at its own K"
         losses, gold = [], []
         for _ in range(spec.total_steps):
@@ -1340,7 +1340,7 @@ def test_without_a_curriculum_table_build_runner_builds_the_plain_stream(runbox)
 A1_FAMILIES = ["mathlib", "init", "std"]
 
 
-def _fam_spec(n: int, fams, *, every_steps: int = 2, **data):
+def _fam_spec(n: int, fams, *, every_steps: int = 2, at_step_zero: bool = False, **data):
     """The v6 stand-in run, with or without the family filter: everything else equal, the
     schedule declared (`schedule_total_steps`, which the filter requires) and the in-loop eval on
     (at a cadence that never fires here: its DESIGN is what must be A0's)."""
@@ -1357,8 +1357,68 @@ def _fam_spec(n: int, fams, *, every_steps: int = 2, **data):
     cfg["optim"]["schedule_total_steps"] = 15
     cfg["ckpt"] = {**cfg["ckpt"], "every_steps": every_steps}
     cfg["eval"] = {"enabled": True, "every_steps": 1000, "limit": 0, "draws": 1, "micro_batch": 4,
-                   "at_step_zero": False}
+                   "at_step_zero": at_step_zero}
     return R.RunSpec.from_resolved(cfg)
+
+
+def test_at_step_zero_scores_the_initialised_model_and_moves_nothing_else(runbox_v6):
+    """`[eval].at_step_zero` fires: a fresh run writes its held-out rows at step 0, before any step
+    (WP-L found `_maybe_eval` ran only after a step, so no run ever had them). Its loss rows equal
+    the same run's without the read, step for step: scoring draws nothing from the training
+    generators. A second `fit` from a later step does not read step 0 again."""
+    from scmd.train import metrics as M
+
+    cfg, R, n = runbox_v6
+    store = M.MetricStore.for_host(cfg)
+    try:
+        rz = R.build_runner(_fam_spec(n, None, at_step_zero=True), cfg, store=store,
+                            take_lease=False, supervise=False, run_id="z1")
+        r0 = R.build_runner(_fam_spec(n, None), cfg, store=store, take_lease=False,
+                            supervise=False, run_id="z0")
+        assert rz.fit(2) == 2 and r0.fit(2) == 2
+        assert rz.fit(1) == 3
+        steps_z = sorted({p.step for p in store.eval_points("z1")})
+        assert steps_z == [0], steps_z
+        assert store.eval_points("z0") == []
+        names = {p.key.name for p in store.eval_points("z1")}
+        assert any(nm.startswith("heldout_content_loss/") for nm in names), sorted(names)
+        lz = [r.loss for r in store.step_rows("z1")][:2]
+        l0 = [r.loss for r in store.step_rows("z0")]
+        assert lz == l0 and len(l0) == 2
+        assert [e for e in store.events("z1", kind="heldout_eval")]
+    finally:
+        store.close()
+
+
+def test_the_real_view_s_bucketed_epochs_are_the_serial_ones_through_the_pool(runbox_v6, monkeypatch):
+    """`build_runner` keys the stream through `EpochBuckets`; forced into a 2-worker fork pool on the
+    real (stand-in) view, every epoch's order and digest equal the serial `final_k` stream's."""
+    from scmd.train import metrics as M
+    from scmd.train.buckets import ENV, EpochBuckets
+
+    monkeypatch.setenv(ENV, "2")
+    cfg, R, n = runbox_v6
+    spec = _fam_spec(n, None)
+    store = M.MetricStore.for_host(cfg)
+    try:
+        r = R.build_runner(spec, cfg, store=store, take_lease=False, supervise=False, run_id="bk")
+        st = r.trainer.stream
+        assert isinstance(st.bucket_of, EpochBuckets)
+        ref = IndexStream_like(st, r.source.final_k)
+        for e in range(3):
+            st.set_epoch(e)
+            ref.set_epoch(e)
+            assert st._index == ref._index and st.index_sha256 == ref.index_sha256, e
+        assert st.bucket_of.n_parallel_epochs + st.bucket_of.n_prefetched_hits >= 3
+        st.bucket_of.close()
+    finally:
+        store.close()
+
+
+def IndexStream_like(st, fn):
+    from scmd.train.loop import IndexStream
+    return IndexStream(st.n_examples, run_seed=st.run_seed, universe=list(st.universe),
+                       bucket_of=fn, micro_batch=st.micro_batch)
 
 
 def _kept(universe, fams=A1_FAMILIES) -> list[int]:

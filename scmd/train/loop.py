@@ -668,8 +668,16 @@ class IndexStream:
         index = list(range(self.n_examples)) if self.universe is None else list(self.universe)
         python_random(seed).shuffle(index)
         if self.bucket_of is not None:
-            index = bucketed_order(index, [self.bucket_of(int(epoch), r) for r in index],
-                                   micro_batch=self.micro_batch, seed=seed)
+            many = getattr(self.bucket_of, "many", None)
+            keys = (many(int(epoch), index) if many is not None
+                    else [self.bucket_of(int(epoch), r) for r in index])
+            index = bucketed_order(index, keys, micro_batch=self.micro_batch, seed=seed)
+            # `scmd.train.buckets.EpochBuckets`: the next epoch's keys start in its pool now, so
+            # from epoch 1 on they are ready when the epoch begins. The keys are pure in
+            # (seed, epoch, row): the order is the serial one whenever they are computed.
+            pre = getattr(self.bucket_of, "prefetch", None)
+            if pre is not None:
+                pre(int(epoch) + 1, index)
         self._epoch = int(epoch)
         self._index = index
         # The bucket rule is folded IN, not merely implied by the reordered list: a resume under a

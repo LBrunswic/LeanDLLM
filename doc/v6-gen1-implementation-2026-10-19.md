@@ -984,3 +984,35 @@ Two procedural notes: two runs started in the same second share a run id (the fi
 `run1` died on the store's `UNIQUE(run_id, seq)`), so the stages ran sequentially; and `--branch-from` requires an
 explicit `--run-id`. The step-150 held-out union of A here (6.99394) reproduces `run1`'s A at step 150 (6.99394)
 to 6 digits — the in-loop eval is deterministic across processes.
+
+## WP-N — two of WP-L's three findings repaired (2026-10-23, branch `v6/wp-n-loop`; S50 PROVISIONAL)
+
+1. **`[eval].at_step_zero` fires (`d7d4795`).** `Runner._maybe_eval` ran only after a step, so no run
+   ever had a step-0 held-out row whatever its config said. `Runner.fit` now scores the initialised
+   model once on a fresh run (a resume or a branch starts past step 0). Scoring draws nothing from the
+   training generators: the new test shows the loss rows equal the same run's without the read, and it
+   fails on the unfixed loop. The step-0 read never feeds A8's trigger (its rule was pre-registered
+   against post-step reads; an init-loss `best` would make every later read an improvement). It is the
+   read GAP-M3-006's decision names for A6.
+2. **The per-epoch K-bucket pass is off the critical path.** `scmd/train/buckets.EpochBuckets` keys an
+   epoch in a forked pool (`SCMD_BUCKET_WORKERS`, default `min(8, CPUs − 1)` at ≥ 20,000 rows, serial
+   below; an environment knob because it changes no value and must move no `config_hash`) and starts
+   the next epoch's keys as soon as an epoch is built. Keys are pure in (seed, epoch, row), so order,
+   digest and bitwise resume are the serial ones (tests on a synthetic key and on the stand-in view
+   through a forced pool). Measured on the encode view, node1 loaded (tree dump + cst2k measure),
+   `taskset 12-31`:
+
+   | | rows/s | one epoch (552,219 rows) |
+   |---|---|---|
+   | serial `final_k` | 787 | 11.7 min |
+   | `EpochBuckets`, 8 workers | 4,034 | 2.3 min (epoch 0 only; later epochs are keyed during the previous one) |
+
+   Peak RSS of the probe 2.8 GB. The pool is forked once, at epoch 0 inside `build_runner` (before the
+   supervisor thread), children pinned to one torch thread; Python's "fork in a multi-threaded process"
+   warning stands as a disclosed risk (the DataLoader-worker position), and a hung child would hang an
+   epoch start visibly. **Not measured:** the effect on GPU step time of 8 busy assembly workers beside
+   the trainer's own synchronous assembly (a GPU-host measurement).
+3. **Not repaired — a decision:** `identity(..., gate=True)` refuses every gated launch today because the
+   view code's sha moved since the build (`422073515e81…` at b3e32eb → `97736c4b58b6…`), by purely
+   additive A6 modules (`allocate.py`, the DV decoder in `decode2`, `cli2 dv-dump`, one fixture field;
+   no assembly change). Rule that the change is admissible, or make the code sha tolerate added modules.

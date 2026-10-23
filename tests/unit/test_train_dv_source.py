@@ -256,7 +256,7 @@ def test_build_runner_trains_the_tiny_dv_tier_on_a6s_view_and_the_loss_falls(run
     try:
         runner = R.build_runner(spec, cfg, store=store, take_lease=False, supervise=False)
         assert isinstance(runner.source, DS.DvSource)
-        assert runner.trainer.stream.bucket_of == runner.source.final_k
+        assert runner.trainer.stream.bucket_of.fn == runner.source.final_k   # wrapped by EpochBuckets
         assert type(runner.trainer.loss_fn).__name__ == "DvObjective"
         rec = runner.trainer.model.r9_calibration
         assert rec["dv_source_real"] == 1.0 and rec["bracketed"] == 1.0
