@@ -942,6 +942,30 @@ def batch_spans(rows: Sequence[Sequence[tuple[int, int]]]) -> list[list[Span]]:
 
 
 # ══ A6 (X-083 phase 2): the dynamic-vocabulary objective ══════════════════════════════════════════
+#: The key a DV source puts in a micro-batch EVERY example of which was refused at load (the value is
+#: how many): there is nothing to collate, so `DvObjective.terms` returns an EMPTY `LossTerms` (no
+#: scored position, `denom` 0), which `Trainer.run_step` adds without a backward (`_empty_micro`)
+#: and counts the examples of — the A6 source's refusals are counted, never silently dropped.
+DV_EMPTY: Final[str] = "dv_empty"
+
+
+def dv_position_classes(y0: Tensor, proof_mask: Tensor | None, layout: Any, *,
+                        eos_id: int = EOS_ID) -> Tensor:
+    """`position_classes` over A6's joint columns: CLASS_POINTER is a POINTER AT A DECLARATION
+    (entry, target binder, proof binder — `layout.is_pointer`), never an ALLOCATE column, which is
+    CLASS_CONTENT (a declaration is content the proof writes, as a binder's name was); the eos and
+    tail classes are `position_classes`'s, by `proof_mask`."""
+    tail = _tail_mask(y0, proof_mask)
+    eos = tail & (y0 == int(eos_id))
+    tail = tail & ~eos
+    pointer = ~tail & ~eos & layout.is_pointer(y0)
+    cls = torch.full_like(y0, CLASS_CONTENT, dtype=torch.long)
+    cls[pointer] = CLASS_POINTER
+    cls[eos] = CLASS_EOS
+    cls[tail] = CLASS_TAIL
+    return cls
+
+
 class DvObjective:
     """§6's `1/t` masked cross-entropy over A6's joint `[V_out | K | Lt | Ly | 4]` columns
     (`scmd.model.dv.DvLayout`), with R14's coupled draw (`scmd.model.noise.corrupt_coupled`).
@@ -951,8 +975,15 @@ class DvObjective:
     under D6 because R14 couples each proof declaration with its uses at DRAW time: one coin per
     merged unit, so every position's masking marginal is `mask_prob(t)` and the weight that cancels
     it is unchanged (design note §7, Q9 (c); `test_model_dv_noise.py` measures the per-position
-    rate). Nothing P17 / X-071 adds (`pad_weight`, `pad_norm`, `t_weight`, `p_block`) is offered
-    here: each is a second decision for A6 and would be its own arm.
+    rate).
+
+    TWO P17 KNOBS, AND ONLY TWO (WP-E3): `eos_terminator` and `pad_weight`, because A6 is read
+    against A0 and A0 trains with both (`configs/pilot40m-v6.toml`'s `[objective]`). Each is
+    `MdlmObjective`'s own rule on the same classes (`with_eos` at each proof's first tail position —
+    an `<eos>` is a static column, `< V_out` — and the tail weighted by `pad_weight` in the numerator
+    with `pad_norm = "base"`'s denominator). At their defaults the fold is the WP-E2-model one
+    exactly. `pad_norm != "base"`, `t_weight`, `p_block` and the pointer auxiliary stay off: each is
+    a second decision for A6 and would be its own arm (`scmd.train.run._objective_for` refuses them).
 
     `ptr_pred_n` / `ptr_gold_n` count POINTERS AT DECLARATIONS (entry, target binder, proof binder
     columns; not allocations) over the scored positions — R9's two counts restated over A6's
@@ -960,18 +991,35 @@ class DvObjective:
     """
 
     def __init__(self, *, schedule: Schedule = LINEAR, p_tac: float = P_TAC, seed: int = 0,
-                 mask_id: int = MASK_ID) -> None:
+                 mask_id: int = MASK_ID, eos_terminator: bool = False, pad_weight: float = 1.0,
+                 eos_id: int = EOS_ID) -> None:
         if not 0.0 <= p_tac <= 1.0:
             raise ObjectiveError(f"p_tac must be in [0, 1], got {p_tac}")
+        if not pad_weight > 0.0:
+            raise ObjectiveError(f"pad_weight must be > 0, got {pad_weight} (MdlmObjective's rule)")
         self.schedule = schedule
         self.p_tac = float(p_tac)
         self.mask_id = int(mask_id)
+        self.eos_terminator = bool(eos_terminator)
+        self.pad_weight = float(pad_weight)
+        self.eos_id = int(eos_id)
         self.generator = torch.Generator(device="cpu").manual_seed(int(seed))
+
+    def target(self, batch: Mapping[str, Any]) -> Tensor:
+        """The training target in joint columns: `batch["proof"]`, with `<eos>` written at each
+        proof's end when `eos_terminator` is on (`with_eos`, MdlmObjective's one definition)."""
+        y0 = batch["proof"]
+        if not self.eos_terminator:
+            return y0
+        return with_eos(y0, batch.get("proof_mask"), eos_id=self.eos_id)
 
     def draw(self, batch: Mapping[str, Any], *, t: Tensor | None = None) -> Corruption:
         from scmd.model.noise import corrupt_coupled
 
-        y0 = batch["proof"]
+        if DV_EMPTY in batch:
+            raise ObjectiveError("an A6 micro-batch every example of which was refused at load has "
+                                 "nothing to corrupt (the training step skips it, `terms`)")
+        y0 = self.target(batch)
         if "couple_of" not in batch:
             raise ObjectiveError("a DV batch carries `couple_of` (R14's declaration of each proof "
                                  "use); without it the draw cannot keep D6 and the 1/t weight both")
@@ -985,13 +1033,16 @@ class DvObjective:
                                spans=batch_spans(spans) if spans is not None else None,
                                p_tac=self.p_tac, generator=self.generator, mask_id=self.mask_id)
 
-    def terms(self, model: Any, batch: Mapping[str, Any], *,
-              corruption: Corruption | None = None) -> LossTerms:
+    def score_positions(self, model: Any, batch: Mapping[str, Any], *,
+                        corruption: Corruption | None = None) -> ScoredPositions:
+        """The unfolded half of `terms` (`MdlmObjective.score_positions`'s shape, so the in-loop
+        eval's class split reads an A6 run as it reads a flat one): per-masked-position losses, the
+        `1/t` base weights, `dv_position_classes`, the gathered logits and gold columns."""
         require_arm(model, causal=False, who="DvObjective")
         if not getattr(model.cfg, "dv", False):
             raise ObjectiveError("DvObjective needs a dv=True model")
         c = self.draw(batch) if corruption is None else corruption
-        y0 = batch["proof"]
+        y0 = self.target(batch)
         denc = model.encode_dv(batch)
         logits = model.decode_dv(denc, c.y_noisy)
         layout = model.dv_layout(denc, int(y0.shape[1]))
@@ -1002,8 +1053,30 @@ class DvObjective:
         weights = self.schedule.weight(t_pos).to(losses.dtype)
         pred = flat.argmax(-1)
         counts = (int(layout.is_pointer(pred).sum()), int(layout.is_pointer(gold).sum()))
-        return _terms_from_positions(losses, weights, t_pos, ptr_counts=counts,
-                                     n_examples=int(y0.shape[0]))
+        classes = dv_position_classes(y0, batch.get("proof_mask"), layout,
+                                      eos_id=self.eos_id).reshape(-1)[sel]
+        return ScoredPositions(losses=losses, base_weights=weights, classes=classes, t_pos=t_pos,
+                               flat=flat, gold=gold, corruption=c, enc=denc, ptr_counts=counts,
+                               n_examples=int(y0.shape[0]))
+
+    def fold(self, s: ScoredPositions) -> LossTerms:
+        """`ScoredPositions -> LossTerms`: the `1/t` fold, with the tail at `pad_weight` in the
+        numerator and the base weights in the denominator (`pad_norm = "base"`) when it is set."""
+        if self.pad_weight == 1.0:
+            return _terms_from_positions(s.losses, s.base_weights, s.t_pos,
+                                         ptr_counts=s.ptr_counts, n_examples=s.n_examples)
+        cw = torch.where(s.classes == CLASS_TAIL, torch.full_like(s.base_weights, self.pad_weight),
+                         torch.ones_like(s.base_weights))
+        return _terms_from_positions(s.losses, s.base_weights * cw, s.t_pos,
+                                     ptr_counts=s.ptr_counts, n_examples=s.n_examples,
+                                     denom_weights=s.base_weights)
+
+    def terms(self, model: Any, batch: Mapping[str, Any], *,
+              corruption: Corruption | None = None) -> LossTerms:
+        if DV_EMPTY in batch:
+            z = torch.zeros(0)
+            return _terms_from_positions(z, z, None, ptr_counts=(0, 0), n_examples=0)
+        return self.fold(self.score_positions(model, batch, corruption=corruption))
 
     __call__ = terms
 
@@ -1020,8 +1093,8 @@ def dv_pointer_accuracy(logits: Tensor, gold: Tensor, layout: Any,
 
 
 __all__ = ["AR_SCORINGS", "CLASS_CONTENT", "CLASS_EOS", "CLASS_NAMES", "CLASS_POINTER",
-           "CLASS_TAIL", "N_T_BUCKETS", "PAD_NORMS", "T_WEIGHTS", "ArObjective", "DvObjective",
+           "CLASS_TAIL", "DV_EMPTY", "N_T_BUCKETS", "PAD_NORMS", "T_WEIGHTS", "ArObjective", "DvObjective",
            "LossTerms", "MdlmObjective", "dv_pointer_accuracy",
            "NelboCheck", "ObjectiveError", "ScoredPositions", "batch_spans", "cart_weights",
-           "encode_batch", "hand_written_weights", "nelbo_monte_carlo", "per_position_ce",
+           "dv_position_classes", "encode_batch", "hand_written_weights", "nelbo_monte_carlo", "per_position_ce",
            "position_classes", "proof_lengths", "require_arm", "t_bucket", "with_eos"]

@@ -227,6 +227,15 @@ def contract(manifest: Mapping[str, Any], model_cfg: Any, *, tokenizer_key: str,
         "model_vocab_size": v_tok, "model_n_core": int(getattr(model_cfg, "n_core", 0)),
         "model_v_out": output_vocab(model_cfg),
     }
+    if spec.dv is not None:
+        # A6's own view (X-083, `[dv]`): its locals are kind PLACEHOLDERS whose identity lives only
+        # in the allocator's binder links, so a non-DV tier would read every local as one row. The
+        # A6 source (`scmd.train.dv_source.dv_contract`) is its only reader. Absent on every other
+        # view, so this line changes no existing contract.
+        problems.append(f"the view is A6's dynamic-vocabulary view ([dv] capacity "
+                        f"{spec.dv.get('capacity')}) and model tier {tier_label!r} is not a DV tier: "
+                        "A6's view is read by scmd.train.dv_source.DvSource only")
+        return info, problems
     if not getattr(model_cfg, "index_pool", 0):
         problems.append(f"model tier {tier_label!r} has no index tokens (index_pool = 0): a v5e "
                         "view's target and slots are written in index tokens, and its slots open "

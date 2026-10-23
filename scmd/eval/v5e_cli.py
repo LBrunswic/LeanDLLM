@@ -92,6 +92,13 @@ def _source(args: argparse.Namespace) -> tuple[Any, Any, Any]:
 
     cfg = load_host_config(args.host or None)
     spec = RunSpec.load(Path(args.config), list(args.set or ()))
+    from scmd.model.scmd import TIERS
+    if getattr(TIERS.get(spec.model_tier), "dv", False):
+        # A6 (X-083, WP-E3): a DV tier's view is read by the A6 source, which serialises each load
+        if str(getattr(args, "ablation", "") or ""):
+            raise SystemExit("--ablation on an A6 (DV) config: no §9 ablation is defined on A6's view")
+        from scmd.train.dv_source import DvSource
+        return cfg, spec, DvSource.from_host(cfg, spec, device="cpu")
     ablation = None
     if str(getattr(args, "ablation", "") or ""):
         from scmd.data import ablate
@@ -300,7 +307,7 @@ def cmd_v5e_population(args: argparse.Namespace) -> int:
 #: `--sampler`: the flat `ConfidenceSampler` (every [S43f] draw), code-tree training's
 #: `TreeSampler`, or X-074's `ArSampler` — left-to-right on a FLAT checkpoint trained with
 #: `run.arm = "ar"`.
-SAMPLERS = ("confidence", "tree", "ar")
+SAMPLERS = ("confidence", "tree", "ar", "dv")
 #: the flat-only knobs and their off values: under `--sampler tree` or `--sampler ar` a non-default
 #: one is refused, because neither sampler reads it as `ConfidenceSampler` does and an ignored flag
 #: would mislabel the job. (`ArSampler` has its own `early_exit` and `compact`; `ar_sampler` fixes
@@ -370,6 +377,13 @@ def check_sampler_args(args: argparse.Namespace) -> bool:
         bad = [f for f, v in tflags.items() if v]
         if bad:
             raise SystemExit(f"{', '.join(bad)} without --sampler tree does nothing; refused")
+        if sampler == "dv":
+            # A6: DvSampler reads --steps, --temperature and --syntax (the l1 grammar mapped onto
+            # the joint columns); every other ConfidenceSampler knob is refused, not ignored
+            bad = [k for k, off in _FLAT_KNOBS if k != "syntax" and getattr(args, k, off) != off]
+            if bad:
+                raise SystemExit(f"ConfidenceSampler knob(s) {bad} with --sampler dv: DvSampler reads "
+                                 "--steps, --temperature and --syntax only; refused rather than ignored")
         if sampler == "ar":
             bad = [k for k, off in _FLAT_KNOBS if getattr(args, k, off) != off]
             if bad:
@@ -421,7 +435,7 @@ def tree_sampler(args: argparse.Namespace, src: Any, model: Any, vocab: Any,
     return smp, entry
 
 
-def check_sampler_arm(sampler: str, *, causal: bool, tree: bool, where: str) -> None:
+def check_sampler_arm(sampler: str, *, causal: bool, tree: bool, where: str, dv: bool = False) -> None:
     """The sampler matches the arm the checkpoint was trained as — refused up front, with the fix,
     rather than as a `require_arm` error a whole checkpoint load later. Called twice: on the
     `--config`'s `run.arm` before the load, and on the LOADED model's `cfg.causal` after it
@@ -430,6 +444,16 @@ def check_sampler_arm(sampler: str, *, causal: bool, tree: bool, where: str) -> 
     `--sampler ar` needs a causal FLAT model. `--sampler confidence` needs a bidirectional one.
     `--sampler tree` on a causal tree model is the TreeAr control (X-068, `preorder`), which
     `TreeSampler` serves and checks itself; on a causal FLAT model it is refused here."""
+    if sampler == "dv" or dv:
+        if sampler != "dv":
+            raise SystemExit(f"--sampler {sampler} on an A6 (DV) {where}: its output is A6's joint "
+                             "columns (declaration pointers, ALLOCATE); draw it with --sampler dv")
+        if not dv:
+            raise SystemExit(f"--sampler dv on a non-DV {where}: DvSampler reads encode_dv / "
+                             "decode_dv, which only an A6 (dv=True) model has")
+        if causal or tree:
+            raise SystemExit(f"--sampler dv on a causal or tree {where}: A6 is neither")
+        return
     if sampler == "ar":
         if not causal:
             raise SystemExit(f"--sampler ar on a non-causal {where}: ArSampler decodes left to "
@@ -470,6 +494,20 @@ def ar_sampler(dcfg: Any) -> tuple[Any, dict[str, Any]]:
     return smp, entry
 
 
+def dv_sampler(dcfg: Any) -> tuple[Any, dict[str, Any]]:
+    """`(DvSampler, its manifest entry)` for an A6 job (X-083, WP-E3). The entry's class makes
+    `v5e_score.sampler_signature` read `DvSampler/…`, so an A6 job is never paired with a flat one as
+    "the same sampler"; `syntax` is recorded only when the l1 grammar is on, as for a flat job."""
+    from scmd.model.dv_sample import DvSampler, DvSamplerConfig
+
+    smp = DvSampler(DvSamplerConfig(steps=int(dcfg.steps), temperature=float(dcfg.temperature)))
+    entry = {"class": "DvSampler", "steps": smp.cfg.steps, "temperature": smp.cfg.temperature,
+             **({"syntax": dcfg.syntax} if dcfg.syntax != "off" else {}),
+             "decoder": "decode2.decode_proof_dv (numbering derived after decoding; fresh canonical "
+                        "names; statement binders from the release's stmt_locals)"}
+    return smp, entry
+
+
 def cmd_v5e_draw(args: argparse.Namespace) -> int:
     import torch
 
@@ -480,7 +518,8 @@ def cmd_v5e_draw(args: argparse.Namespace) -> int:
         torch.set_num_threads(int(args.threads))
     is_tree = check_sampler_args(args)
     is_ar = str(args.sampler) == "ar"
-    if not (is_tree or is_ar or args.gold or args.gold_corrupt):
+    is_dv = str(args.sampler) == "dv"
+    if not (is_tree or is_ar or is_dv or args.gold or args.gold_corrupt):
         # refuse an impossible knob combination (e.g. --ptr-temperature at --temperature 0) before
         # a checkpoint is loaded, not after
         SamplerConfig(steps=int(args.steps), temperature=float(args.temperature),
@@ -501,6 +540,11 @@ def cmd_v5e_draw(args: argparse.Namespace) -> int:
     layer = _layer(args.release, vman["database_id"])
     # Names decoded as the view's gold oracle decodes them (bare where they resolve; view a45193d).
     bare_of = D.bare_resolvers(layer)
+    src_dv = bool(getattr(src, "is_dv", False))
+    if src_dv != is_dv and not (src_dv and (args.gold or args.gold_corrupt)):
+        raise SystemExit(f"--sampler {args.sampler} with --config {args.config}: an A6 (DV) config is "
+                         "drawn with --sampler dv, and --sampler dv needs an A6 config")
+    stmt_names_of = D.dv_stmt_names_of(layer, src.shard) if src_dv else None
     dcfg = D.DrawConfig(n=1 if args.gold else int(args.n), steps=0 if is_ar else int(args.steps),
                         temperature=float(args.temperature), batch=int(args.batch),
                         draw_seed=int(args.draw_seed), load_seed=int(args.load_seed),
@@ -531,13 +575,22 @@ def cmd_v5e_draw(args: argparse.Namespace) -> int:
         n_excluded = 0
         with open(f, "w", encoding="utf-8") as fh:
             for key, row in targets:
-                a = src.asm.assemble(int(row), seed=dcfg.load_seed, epoch=dcfg.load_epoch)
+                a = (None if src_dv else
+                     src.asm.assemble(int(row), seed=dcfg.load_seed, epoch=dcfg.load_epoch))
+                c_row = int(src.shard.const[int(row)]) if src_dv else int(a.const_id)
                 try:
-                    texts = ([D.gold_text(src, row, dcfg, tok=tok, name_parts=layer.parts,
-                                          bare_of=bare_of)]
-                             if args.gold else
-                             D.corrupted_gold(src, row, dcfg, int(args.gold_corrupt), tok=tok,
-                                              name_parts=layer.parts, bare_of=bare_of))
+                    if src_dv:
+                        # A6's controls: the example's own gold columns, decoded as a draw is
+                        kw = {"tok": tok, "name_parts": layer.parts, "bare_of": bare_of,
+                              "stmt_names_of": stmt_names_of}
+                        texts = ([D.gold_text_dv(src, row, dcfg, **kw)] if args.gold else
+                                 D.corrupted_gold_dv(src, row, dcfg, int(args.gold_corrupt), **kw))
+                    else:
+                        texts = ([D.gold_text(src, row, dcfg, tok=tok, name_parts=layer.parts,
+                                              bare_of=bare_of)]
+                                 if args.gold else
+                                 D.corrupted_gold(src, row, dcfg, int(args.gold_corrupt), tok=tok,
+                                                  name_parts=layer.parts, bare_of=bare_of))
                     errs = [None] * len(texts)
                 except Exception as e:  # noqa: BLE001
                     texts, errs = [None], [f"{type(e).__name__}: {str(e)[:200]}"]
@@ -545,12 +598,12 @@ def cmd_v5e_draw(args: argparse.Namespace) -> int:
                     # Nothing to corrupt (no gold pointer, or one slot): recorded as EXCLUDED so the
                     # control's denominator is explicit, and never counted as a decode error.
                     n_excluded += 1
-                    fh.write(json.dumps({"target": key, "row": int(row), "c": int(a.const_id), "draw": 0,
+                    fh.write(json.dumps({"target": key, "row": int(row), "c": c_row, "draw": 0,
                                          "text": None, "proof_sha": None, "decode_error": None,
                                          "excluded": EXCLUDED_NO_POINTER},
                                         ensure_ascii=False, sort_keys=True) + "\n")
                 for j, (t, err) in enumerate(zip(texts, errs)):
-                    fh.write(json.dumps({"target": key, "row": int(row), "c": int(a.const_id), "draw": j,
+                    fh.write(json.dumps({"target": key, "row": int(row), "c": c_row, "draw": j,
                                          "text": t, "proof_sha": None if t is None else D.proof_sha(t),
                                          "decode_error": err}, ensure_ascii=False, sort_keys=True) + "\n")
         kind = "gold" if args.gold else f"corrupted_gold x{int(args.gold_corrupt)}"
@@ -564,7 +617,8 @@ def cmd_v5e_draw(args: argparse.Namespace) -> int:
     from scmd.model.scmd import TIERS
     check_sampler_arm(str(args.sampler), causal=(spec.arm == "ar"),
                       tree=bool(getattr(TIERS.get(spec.model_tier), "tree", False)),
-                      where=f"--config ({args.config}: run.arm = {spec.arm!r})")
+                      where=f"--config ({args.config}: run.arm = {spec.arm!r})",
+                      dv=bool(getattr(TIERS.get(spec.model_tier), "dv", False)))
     shard = None
     if is_tree:
         from scmd.data.tree.shard import TreeShard
@@ -581,7 +635,18 @@ def cmd_v5e_draw(args: argparse.Namespace) -> int:
         common.update(init_seed=ck["init_seed"], init_seed_source="checkpoint config_resolved")
     check_sampler_arm(str(args.sampler), causal=bool(model.cfg.causal),
                       tree=bool(getattr(model.cfg, "tree", False)),
-                      where=f"checkpoint (run {args.run})")
+                      where=f"checkpoint (run {args.run})", dv=bool(getattr(model.cfg, "dv", False)))
+    if is_dv:
+        sampler, entry = dv_sampler(dcfg)
+        man = D.run_draws(model, ema, src, targets, dcfg, sampler=sampler, tok=tok,
+                          name_parts=layer.parts, device=device, out=out,
+                          manifest={**common, "checkpoint": ck, "ema": True, "sampler": entry},
+                          progress=_log if args.verbose else None, bare_of=bare_of,
+                          stmt_names_of=stmt_names_of)
+        _log(f"{man['n_candidates']} A6 candidates ({man['n_targets']} targets x {dcfg.n}), "
+             f"{man['decode_errors']} undecodable ({man.get('dv_refused_targets', 0)} targets refused "
+             f"at the load), {man['wall_s']} s on {man['draw_identity']} -> {out}")
+        return 0
     if is_ar:
         sampler, entry = ar_sampler(dcfg)
         # `common["arm"]` is the VIEW's D7 core arm ("none" for X-074, as for its X-066 control),
@@ -1313,7 +1378,8 @@ def register(sub: Any) -> None:
                    help="code-tree training: 'tree' grows proof trees (scmd.model.tree_sample) and "
                         "records them undecoded; 'confidence' is every [S43f] draw, bitwise; 'ar' "
                         "(X-074) decodes a run.arm = 'ar' checkpoint left to right (ArSampler, "
-                        "exact early exit at <eos>)")
+                        "exact early exit at <eos>); 'dv' (A6, X-083) draws an A6 checkpoint over "
+                        "its joint columns (DvSampler) and decodes with decode2.decode_proof_dv")
     p.add_argument("--tree-sidecar", default="",
                    help="--sampler tree: the scmd-tree/1 sidecar built on this view (its TreeVocab, "
                         "grammar and legality)")

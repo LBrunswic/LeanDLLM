@@ -1706,6 +1706,13 @@ class ShardSource:
                     "examples (ScmdDataset) and decodes them through an HF tokenizer, which a v5e "
                     "id sequence is not. The v5e evaluation harness (sampling, the view's decode2, "
                     "kernel-mode rowcheck through scmd/lean) is not built yet.")
+            from scmd.model.scmd import TIERS as _TIERS
+            if getattr(_TIERS.get(spec.model_tier), "dv", False):
+                # A6 (X-083): a DV tier serialises the view per load instead of assembling it into
+                # a D7 arm's ids (`scmd.train.dv_source`); no §9 ablation is defined there.
+                if ablation is not None:
+                    raise RunError("a §9 ablation on an A6 (DV) run: none is defined on A6's view")
+                return cls._from_view_dv(cfg, spec, device=device, k_choices=k_choices)
             return cls._from_view_v5e(cfg, spec, device=device, ablation=ablation,
                                       k_choices=k_choices)
         cls.check_contract(cfg, spec, decode_contract=decode_contract)
@@ -1921,6 +1928,17 @@ class ShardSource:
             return v5e_mod.V5eSource.from_host(cfg, spec, device=device, ablation=ablation,
                                                k_choices=k_choices)
         except v5e_mod.V5eError as exc:
+            raise RunError(f"data.shard {spec.shard!r}: {exc}") from exc
+
+    @classmethod
+    def _from_view_dv(cls, cfg: HostConfig, spec: RunSpec, *, device: str,
+                      k_choices: Sequence[int] | None) -> Any:
+        """A6's view, read by `scmd.train.dv_source.DvSource`; every refusal as a `RunError`."""
+        from scmd.train import dv_source as dv_mod
+
+        try:
+            return dv_mod.DvSource.from_host(cfg, spec, device=device, k_choices=k_choices)
+        except dv_mod.V5eError as exc:
             raise RunError(f"data.shard {spec.shard!r}: {exc}") from exc
 
     @staticmethod
@@ -2324,11 +2342,25 @@ def check_shard_vocab_contract(spec: RunSpec, cfg: HostConfig, model_cfg: Any) -
             v5e_mod.check_view_id(spec.view_id, man, shard=spec.shard)
         except v5e_mod.V5eError as exc:
             raise RunError(f"data.shard {spec.shard!r}: {exc}") from exc
+        if getattr(model_cfg, "dv", False):
+            # A6 (X-083, WP-E3): the DV run contract — |D|, no index pool, the dynamic tokenizer
+            # by the view's artifact, R13/R14 — and a DV tier on a non-DV view is refused there.
+            from scmd.train.dv_source import dv_contract
+
+            info, problems = dv_contract(man, model_cfg, tokenizer_key=spec.tokenizer,
+                                         tier_label=spec.model_tier)
+            if problems:
+                raise RunError("REFUSED — the run and its A6 view disagree: " + " · ".join(problems))
+            return {"checked": True, **info}
         info, problems = v5e_mod.contract(man, model_cfg, tokenizer_key=spec.tokenizer,
                                           tier_label=spec.model_tier)
         if problems:
             raise RunError("REFUSED — the run and its v5e view disagree: " + " · ".join(problems))
         return {"checked": True, **info}
+    if getattr(model_cfg, "dv", False):
+        raise RunError(f"model tier {spec.model_tier!r} is a DV tier (A6) and data.shard "
+                       f"{spec.shard!r} is not an {v5e_mod.VIEW_FORMAT} view: A6 reads its own "
+                       "view only (scmd.train.dv_source)")
     if int(getattr(model_cfg, "index_pool", 0) or 0) and (root / "manifest.json").is_file():
         raise RunError(
             f"model tier {spec.model_tier!r} is a corpus v5e tier (index tokens, roles, slot "
@@ -2866,7 +2898,7 @@ def build_runner(spec: RunSpec, cfg: HostConfig, *, store: metrics_mod.MetricSto
                     "Inductor's CPU backend either. The forward path IS exercised on CPU by the "
                     "unit tests, which run under `no_grad`; a TRAINING run cannot.")
             model.use_flex_cross_attention(True)
-        if spec.compile_model:
+        if spec.compile_model and not model_cfg.dv:
             model = compile_model_fn(model, mode="default")
         prov = build_provenance(spec, cfg, run_id=run_id, n_params=n_params,
                                 gpu_name=card.get("found") or spec.gpu_name,
@@ -2881,6 +2913,10 @@ def build_runner(spec: RunSpec, cfg: HostConfig, *, store: metrics_mod.MetricSto
             # `GpuBusy` can name the holder — which is the only thing that message is for.
             lease.attach_run(prov.run_id)
 
+        if model_cfg.dv and spec.source != "shards":
+            raise RunError(f"model tier {spec.model_tier!r} is a DV tier (A6): it trains on A6's view "
+                           f"(data.source = 'shards'), not on data.source = {spec.source!r}, whose "
+                           "batches are not DV batches")
         if spec.source == "synthetic":
             source = SyntheticSource(model_cfg, n_examples=spec.n_examples, seed=spec.seed,
                                      device=device)
@@ -2890,6 +2926,17 @@ def build_runner(spec: RunSpec, cfg: HostConfig, *, store: metrics_mod.MetricSto
             source = ShardSource.from_host(cfg, spec, device=device,
                                            k_choices=spec.train_k_choices, v5e_ok=True)
         loss_fn = _objective_for(spec, source)
+        r9_dv = None
+        if model_cfg.dv:
+            # A6 (WP-E3): R9 RESTATED OVER THE DECLARATION COUNT, re-solved on a sample of REAL
+            # examples (the first `r9_cal_examples` served rows of the train universe at epoch 0;
+            # deterministic) before anything trains — the construction-time solve read a synthetic
+            # batch. Then `torch.compile`, which for a DV model compiles `encode_dv` / `decode_dv`
+            # and is deferred to here so the solve runs eager (a compiled entry point would trace a
+            # `no_grad` graph only to retrace it at step 1).
+            r9_dv = _dv_calibrate_on_source(model, source, device=device)
+            if spec.compile_model:
+                model = compile_model_fn(model, mode="default")
         # A tree step's decoder positions are the node canvas, capped at `tree_ln` (D8).
         dec_len = model_cfg.tree_ln if model_cfg.tree else model_cfg.ly
         # V6 `[curriculum]`: the phase universes, from the view's per-row module and the source's
@@ -2997,6 +3044,9 @@ def build_runner(spec: RunSpec, cfg: HostConfig, *, store: metrics_mod.MetricSto
                                 if sub_info is not None else {"enabled": False}),
             # corpus v5e: the view, the arm, its core list and the id layout, on the record.
             "data": source.describe() if hasattr(source, "describe") else {},
+            # A6 (WP-E3): R9's DV solve on real examples; absent (not null) for every other run, so
+            # their start events keep their shape.
+            **({"r9_dv": r9_dv} if r9_dv is not None else {}),
             "flops_per_example": flops.as_dict(),
             "cpu_affinity": list(daemon_mod.pin_cpus(spec.trainer_cpus)),
             "cpu_affinity_requested": spec.trainer_cpus,
@@ -3011,6 +3061,26 @@ def build_runner(spec: RunSpec, cfg: HostConfig, *, store: metrics_mod.MetricSto
         if lease is not None:
             lease.release()
         raise
+
+
+def _dv_calibrate_on_source(model: Any, source: Any, *, device: str) -> dict[str, float]:
+    """R9 for an A6 run on REAL examples (`scmd.model.dv.dv_r9_calibrate`): the first
+    `r9_cal_examples` served rows of the source's universe at epoch 0, collated as a sampling batch
+    (the canvas at `Ly / b` positions, as the construction-time solve sizes it). Returns the record
+    the run's `start` event carries."""
+    from scmd.model.dv import dv_r9_calibrate
+    from scmd.train.dv_source import DvSourceError, calibration_rows
+
+    cfg = model.cfg
+    try:
+        rows = calibration_rows(source, int(cfg.r9_cal_examples), epoch=0)
+    except DvSourceError as exc:
+        raise RunError(str(exc)) from exc
+    batch = source.device_batch(source.collate(rows, sampling=True), device)
+    ly = max(1, min(int(cfg.ly), -(-int(cfg.ly) // len(rows))))
+    rec = dv_r9_calibrate(model, batch, ly=ly, source="real")
+    model.r9_calibration = rec          # the record the report reads is the solve that took effect
+    return rec
 
 
 def _tree_model_config(spec: RunSpec, cfg: HostConfig) -> tuple[Any, dict[str, int]]:
@@ -3130,7 +3200,7 @@ def _build_evaluator(spec: RunSpec, cfg: HostConfig, source: Any, device: str) -
     from scmd.train import v5e as v5e_mod
 
     shard_dir = cfg.shard_root / spec.shard
-    if isinstance(source, v5e_mod.V5eSource):
+    if isinstance(source, v5e_mod.V5eSource) or getattr(source, "is_dv", False):
         # corpus v5e: the held-out population keyed by const id through the view's
         # `assignment_by_id` (`decls` are the shard's const ids as strings, which `split_indices`
         # reads positionally), over the VIEW's splits — it has no temporal side. A run that trains
@@ -3186,6 +3256,8 @@ def _objective_for(spec: RunSpec, source: Any = None) -> Any:
     from scmd.model.objective import ArObjective, MdlmObjective
     from scmd.model.scmd import TIERS
 
+    if getattr(TIERS.get(spec.model_tier), "dv", False):
+        return _dv_objective_for(spec)
     if getattr(TIERS.get(spec.model_tier), "tree", False):
         if source is None or not hasattr(source, "objective"):
             raise RunError(f"model tier {spec.model_tier!r} is a tree tier: its objective is built "
@@ -3201,6 +3273,26 @@ def _objective_for(spec: RunSpec, source: Any = None) -> Any:
                          t_weight=spec.t_weight, cart_p=spec.cart_p,
                          cart_prefix=spec.cart_prefix, p_block=spec.p_block,
                          block_len=spec.block_len, block_unit=spec.block_unit)
+
+
+def _dv_objective_for(spec: RunSpec) -> Any:
+    """A6's objective (`DvObjective`): `p_tac`, the seed, and the two P17 knobs A0 trains with
+    (`eos_terminator`, `pad_weight`). Every other objective knob is REFUSED on a DV tier rather than
+    ignored — each is a second decision for A6 and would be its own arm."""
+    from scmd.model.objective import DvObjective
+
+    if spec.arm != "scmd":
+        raise RunError(f"run.arm = {spec.arm!r} on a DV tier: A6's AR form is a second design, not a "
+                       "combination (ScmdConfig refuses causal=True under dv)")
+    off = {"ptr_aux_weight": (spec.ptr_aux_weight, 0.0), "pad_norm": (spec.pad_norm, "base"),
+           "t_weight": (spec.t_weight, "inv_t"), "cart_p": (spec.cart_p, 0.0),
+           "p_block": (spec.p_block, 0.0)}
+    bad = [f"{k} = {v!r}" for k, (v, want) in off.items() if v != want]
+    if bad:
+        raise RunError(f"objective knob(s) {bad} on a DV tier: DvObjective implements p_tac, "
+                       "eos_terminator and pad_weight only; the rest are refused, not ignored")
+    return DvObjective(p_tac=spec.p_tac, seed=spec.seed, eos_terminator=spec.eos_terminator,
+                       pad_weight=spec.pad_weight)
 
 
 # ══ `[S12]`'s three declared measurements ════════════════════════════════════════════════════════

@@ -541,15 +541,14 @@ class ScmdConfig:
                      (("n_core", 0), ("index_pool", 0), ("anchor", "none"), ("core_shown", False),
                       ("target_pointers", False), ("dual_key", False), ("sig_bag", False),
                       ("encoder_kind", "set"), ("ptr_gate", False), ("tree", False),
-                      ("pool_own", False), ("causal", False), ("r9_calibrate", False))
+                      ("pool_own", False), ("causal", False))
                      if getattr(self, f) != off]
             if clash:
                 raise ValueError(
                     f"dv=True with {', '.join(clash)}: A6 drops the η / pointer / ⟨c⟩ families and "
                     "the static core rows (D1, R5), so an id-layout switch has nothing to act on; "
-                    "R9's band is restated over the declaration count before it calibrates a DV "
-                    "model (r9_calibrate=False); the gated, graph, tree and AR forms of A6 are second "
-                    "designs, not combinations")
+                    "the gated, graph, tree and AR forms of A6 are second designs, not combinations "
+                    "(R9 is restated over the declaration count: `scmd.model.dv.dv_r9_calibrate`)")
         # ── the tree decoder: the same three rules once more ─────────────────────────────────────
         for f in ("n_cons", "n_slots", "ln"):
             if getattr(self, f) < 0:
@@ -1068,8 +1067,11 @@ SMALL_V6: Final[ScmdConfig] = replace(SMALL_V5E, n_core=V6_N_CORE, core_shown=Tr
 #:   * `n_roles = 0` — `scmd.data.view.dv_example` (`scmd-dv-example/1`) carries no row kind per
 #:     entry; the entry head's KIND (constant / type) is the DV kind embedding. Restoring the role
 #:     table is one field in the contract and `V5E_N_ROLES` here;
-#:   * `r9_calibrate = False` — R9's band `K/(V+K)` must be restated over the declaration count
-#:     before a DV model is calibrated against it (design note §10, gates);
+#:   * `r9_calibrate` stays ON, RESTATED over the declaration count (WP-E3): the pointer block's
+#:     mass and argmax rate at t = 1 are solved to `D / (V_out + D + 4)` (`dv.dv_r9_calibrate`) —
+#:     at construction on a synthetic DV batch, and again on REAL examples before a run trains
+#:     (`scmd.train.run.build_runner`). WP-E2-model shipped it off; its smoke then needed
+#:     `init_std = 0.1` to leave the small-init pointer saddle, which the shipped 0.02 + R9 now does;
 #:   * `dynamic_size = 2,048` — R7, PROVISIONAL (`config/views/dv_capacity.json`, re-measured on the
 #:     built encode view); `dv_bind_layer = n_dec // 2` (`scmd.model.dv.DvModule`).
 #: `k_max` keeps its v6 value and caps NOTHING under `dv`: the encoder takes the batch's own entry
@@ -1079,7 +1081,7 @@ V6_DV_DYNAMIC_SIZE: Final[int] = 2048
 
 def _dv_tier(c: ScmdConfig) -> ScmdConfig:
     return replace(c, n_core=0, core_shown=False, index_pool=0, anchor="none", pool_own=False,
-                   n_roles=0, r9_calibrate=False, dv=True, dynamic_size=V6_DV_DYNAMIC_SIZE,
+                   n_roles=0, dv=True, dynamic_size=V6_DV_DYNAMIC_SIZE,
                    dv_bind_layer=c.n_dec // 2)
 
 
@@ -1277,6 +1279,11 @@ class Scmd(nn.Module):
             # DV parameters are drawn from `derive(init_seed, "dv")` alone, so a DV model's shared
             # parameters are its non-DV twin's draw and no extra global RNG is consumed.
             self._build_dv()
+            if cfg.r9_calibrate:
+                # R9 restated over the declaration count (WP-E3), AFTER the DV module exists (the
+                # solve reads its ALLOCATE head and anchors), off its own derived generator: no
+                # global RNG, and every shared parameter but `ptr_q` / `balance` is the twin's.
+                self.r9_calibration = self._calibrate_dv_pointer()
 
     # ── construction ─────────────────────────────────────────────────────────────────────────────
     def _init_parameters(self) -> None:
@@ -1341,6 +1348,20 @@ class Scmd(nn.Module):
             self.dv = DvModule(cfg.d, bind=cfg.dv_bind_layer > 0)
         gen = torch.Generator(device="cpu").manual_seed(derive(int(cfg.init_seed), "dv"))
         self.dv.init_(gen, cfg.init_std)
+
+    def _calibrate_dv_pointer(self) -> dict[str, float]:
+        """R9 for a DV model (`scmd.model.dv.dv_r9_calibrate`) on a seeded synthetic DV batch
+        (`dv_calibration_batch`, `derive(init_seed, "dv/r9")`), canvas `ceil(Ly / b)` positions
+        as the non-DV solve sizes it."""
+        from scmd.common.rng import derive
+        from scmd.model.dv import dv_calibration_batch, dv_r9_calibrate
+
+        cfg = self.cfg
+        gen = torch.Generator(device="cpu").manual_seed(derive(int(cfg.init_seed), "dv/r9"))
+        batch = dv_calibration_batch(cfg, gen)
+        b = int(batch["premise"].shape[0])
+        ly = max(1, min(cfg.ly, -(-cfg.ly // b)))
+        return dv_r9_calibrate(self, batch, ly=ly, source="synthetic")
 
     def _calibration_batch(self, gen: torch.Generator) -> dict[str, Tensor]:
         """A seeded synthetic batch at the SHIPPED `K`, `Lt` and `Lp`, over `r9_cal_examples`.
@@ -1473,9 +1494,9 @@ class Scmd(nn.Module):
         cfg = self.cfg
         if cfg.dv:
             # R9's band is `K/(V+K)` over a static K; under A6 the output is a pointer over each
-            # example's declarations, so the band must be restated over the declaration count before
-            # anything is calibrated against it (design note §10, `gates`). `r9_calibrate` is
-            # refused True under `dv`; the record says the solve was skipped, not that it held.
+            # example's declarations, so the solve is RESTATED over the declaration count and runs
+            # once the DV module exists (`_calibrate_dv_pointer`, WP-E3). This placeholder record
+            # stands only when `r9_calibrate` is off: it says the solve was skipped, not that it held.
             return {"scale": 1.0, "balance": 0.0, "bracketed": 0.0, "cal_edge_density": 0.0,
                     "cal_sig_frac": 0.0, "mass_before": float("nan"), "mass_after": float("nan"),
                     "argmax_rate": float("nan"), "target_mass": float("nan"),
@@ -2076,6 +2097,17 @@ def compile_model(model: Scmd, *, mode: str = "default") -> Scmd:
             f"compile mode {mode!r} is not one of {COMPILE_MODES}. 'max-autotune' is excluded on "
             "purpose: 1.02x, bought with compile-time kernel benchmarking that makes kernel "
             "selection a function of machine timing and therefore a bitwise-resume hazard.")
+    if model.cfg.dv:
+        # A6 (WP-E3): a DV model never enters `encode` / `decode` (both refuse it); its training,
+        # in-loop eval and sampling paths are `encode_dv` / `decode_dv` (`DvObjective`,
+        # `DvSampler`), so THOSE are the entry points compiled — the same reason the tree decoder is
+        # compiled below. Measured on CPU (Inductor, default mode, `micro_v6_dv`): both lower, the
+        # data-dependent refusals in `dv_encode` graph-break as `SetEncoder`'s guard does, and the
+        # compiled loss and gradients agree with eager at fp32 (`test_model_dv_compile.py`).
+        model.encode_dv = torch.compile(model.encode_dv, mode=mode)   # type: ignore[method-assign]
+        model.decode_dv = torch.compile(model.decode_dv, mode=mode)   # type: ignore[method-assign]
+        model._compiled_mode = mode                                   # type: ignore[attr-defined]
+        return model
     model.encode = torch.compile(model.encode, mode=mode)       # type: ignore[method-assign]
     model.decode = torch.compile(model.decode, mode=mode)       # type: ignore[method-assign]
     if model.cfg.tree:

@@ -81,7 +81,7 @@ def test_the_pilot_dv_tier_builds_to_its_count():
 def test_a_dv_model_shares_every_common_parameter_with_its_non_dv_twin_and_the_global_rng():
     """The DV module is built AFTER the shared init from `derive(init_seed, "dv")` (the tree's rule):
     every other tensor is the twin's draw bit for bit, and the global RNG ends where the twin's does."""
-    twin_cfg = replace(SMALL_V6_DV, dv=False, dynamic_size=0, dv_bind_layer=0)
+    twin_cfg = replace(SMALL_V6_DV, dv=False, dynamic_size=0, dv_bind_layer=0, r9_calibrate=False)
     torch.manual_seed(5)
     twin = Scmd(twin_cfg)
     after_twin = torch.get_rng_state()
@@ -91,8 +91,14 @@ def test_a_dv_model_shares_every_common_parameter_with_its_non_dv_twin_and_the_g
     sd, tw = m.state_dict(), twin.state_dict()
     assert set(sd) - set(tw) == {n for n in sd if n.startswith("dv.")}
     assert set(tw) <= set(sd)
+    # R9's DV solve (WP-E3) moves exactly the two calibrated tensors, as the non-DV solve does
+    calibrated = {"ptr.ptr_q.weight", "ptr.balance"}
     for n in tw:
-        assert torch.equal(sd[n], tw[n]), n
+        if n not in calibrated:
+            assert torch.equal(sd[n], tw[n]), n
+    scale = m.r9_calibration["scale"]
+    assert torch.allclose(sd["ptr.ptr_q.weight"], tw["ptr.ptr_q.weight"] * scale)
+    assert float(sd["ptr.balance"]) == pytest.approx(m.r9_calibration["balance"])
     assert float(m.dv.bind.weight.detach().abs().max()) == 0.0, "the binder copy starts at zero"
 
 
@@ -106,7 +112,7 @@ def test_the_config_refuses_every_knob_the_switch_makes_meaningless():
     with pytest.raises(ValueError, match="dv_bind_layer"):
         replace(SMALL_V6_DV, dv_bind_layer=SMALL_V6_DV.n_dec)
     for f, v in (("n_core", 500), ("index_pool", 2048), ("ptr_gate", True), ("causal", True),
-                 ("r9_calibrate", True), ("target_pointers", True)):
+                 ("target_pointers", True)):
         with pytest.raises(ValueError, match="dv=True with"):
             replace(SMALL_V6_DV, **{f: v})
     assert isinstance(SMALL_V6_DV, ScmdConfig) and MICRO_V6_DV.dv and PILOT_V6_DV.dv

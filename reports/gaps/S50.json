@@ -1,0 +1,11 @@
+[
+ {
+  "blocks": ["A6 (X-083) launch: premise selection at the shipped init"],
+  "fix": "Not repaired here (the init is the maintainer's: WP-E3 was told not to change init_std). Localised on the toy task by two controls in the same test file: at init_std 0.1 with R9 on the entry pointer learns (0.67 at 1,000 steps), and at the shipped 0.02 with ONLY the decoder's cross-attention weights x5 it learns (0.84 at 2,000 steps) while ptr_in/ptr_k x5 does not. Candidate repairs, each a model decision: a cross-attention-scale init for DV tiers; or accept the toy result and read A6's own step-0 pointer rows (heldout_ptr_top1_t1, ptr_frac_pred) at pilot scale before committing GPU-days. Closing it turns the strict xfail red.",
+  "id": "GAP-M3-006",
+  "severity": "major",
+  "state": "open-measured-at-S50",
+  "summary": "A6's ENTRY (content) pointer stays at chance on the CPU toy smoke at the shipped init_std 0.02, with R9 restated over the declaration count ON (re-solved on the task's own examples): 0.09-0.30 against chance 1/6 at every read through 6,000 steps, at lr 3e-4/1e-3/3e-3, on small_v6_dv and micro_v6_dv; the loss falls and both binder pointers reach 1.0. R9's (ptr_q, balance) solve fixes the pointer block's competition with the vocabulary, not the content saddle, which sits in the decoder cross-attention. WP-E3, node1, 2026-10-23.",
+  "test": "tests/unit/test_model_dv_smoke.py::test_at_the_shipped_init_the_entry_pointer_rises_above_chance"
+ }
+]
