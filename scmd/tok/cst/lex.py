@@ -14,10 +14,18 @@ built with), and each function names the definition it ports:
 - identifiers against tokens: `:921-1013` (`isIdCont`, `isToken`, `mkIdResult`, `identFnAux`);
 - the dispatch: `:1027-1055` (`tokenFnAux`).
 
-The token table is Lean's own, dumped from `import Mathlib` at the same githash (`scmd-probe
-tokens`, scmd-bench 4b5e7cf): the GLOBAL table, and per namespace the SCOPED tokens an `open` of
-it activates. A text is lexed with the global table plus the scoped sets its caller says are open
-(`TokenTable.matcher`). A render is printed in the root scope, so its set is empty.
+The rules were checked unchanged in v4.34.0 (githash `293d5d0c`, the v6a release's toolchain):
+`Defs.lean` is identical and the `Basic.lean` ranges above are identical but for `:947`, where
+`mkTokenAndFixPos`'s forbidden-token test reads the parser context's `forbiddenTks` instead of
+`forbiddenTk?` — a context this port does not carry at either version; `fieldIdxFn` is
+`:2016-2024` there.
+
+The token table is Lean's own (`scmd-probe tokens`), and each artifact carries the one dumped at
+its own toolchain's githash: `cst2k`'s from `import Mathlib` at v4.33.1 (`819816b2`, scmd-bench
+4b5e7cf), `cst2k_v6`'s from `Mathlib` plus the v6a FLT/NS modules at v4.34.0 (`293d5d0c`) — the
+GLOBAL table, and per namespace the SCOPED tokens an `open` of it activates. A text is lexed with
+the global table plus the scoped sets its caller says are open (`TokenTable.matcher`). A render is
+printed in the root scope, so its set is empty.
 
 WHAT IS NOT LEAN'S, AND WHY
 ───────────────────────────
