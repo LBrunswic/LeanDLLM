@@ -64,7 +64,10 @@ tiers_allowed = ["micro", "pilot40m", "pilot40m-v3", "pilot40m-screen",
                  "pilot40m-v5e-e4d7",
                  # 2026-10-22, orchestrator 8134b68f (the maintainer: "then you chose the next training"): X-071/X-072,
                  # the workload's next path-B arms (doc/tree-train/workload-2026-10-12.md:137)
-                 "pilot40m-v5e-tac"]
+                 "pilot40m-v5e-tac",
+                 # 2026-10-23, orchestrator 8134b68f (the maintainer: finish X-075 first): X-075 3+4 s1 resumes here, stranded
+                 # on ws-rtx5080-third (abrupt stops 02:02Z / 12:01Z)
+                 "pilot40m-v5e-e3d4"]
 lock_path = "/home/ladmin/scmd/locks/gpu1.lock"
 intruder_poll_s = 60
 
