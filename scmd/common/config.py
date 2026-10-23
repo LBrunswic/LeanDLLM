@@ -14,9 +14,11 @@ thing that determines the run, so it is what `config_hash` covers. Two different
 identically are the same run; one file read with different overrides is not. Hashing the file bytes
 instead would get both cases wrong.
 
-The resolved mapping is stored INLINE in every checkpoint's `meta.json`, not merely hashed. A hash
-lets you *detect* drift; the inline dict lets you *reproduce* without checking out the repo at that
-sha. Both are needed and together they cost about 4 KB.
+The resolved mapping is HASHED, not stored: its `config_hash` is the run's (the store's run row and
+the run's `start` event carry it, the run id its first 8 characters), so it DETECTS drift, and
+reproducing the run reads the config at the run's `git_sha` with the same overrides. What a
+checkpoint's `meta.json` carries inline is narrower — the training loop's own
+`TrainConfig.resolved()` and that mapping's hash, which is not this one.
 """
 
 from __future__ import annotations

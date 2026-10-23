@@ -672,7 +672,8 @@ def test_the_run_level_contracts_read_the_v5e_view(runbox):
     assert got["checked"] and got["model_v_out"] == 64 and got["view_id"] == VID
     ident = R.shard_identity(cfg, spec)
     assert ident["corpus_id"] == VID and ident["n_examples"] == n
-    assert R.tokenizer_identity(spec).startswith("cst2k:")
+    # the view names no artifact, so the run's tokenizer is the committed default — in full (V02-01)
+    assert R.tokenizer_identity(spec, cfg) == f"cst2k:{V.repo_cst2k_id()[:16]}"
     with pytest.raises(R.RunError, match="view_id"):
         R.check_shard_vocab_contract(_run_spec(n, view_id="placeholder"), cfg, TIERS["t_v5e"])
     with pytest.raises(R.RunError, match="trainable"):
