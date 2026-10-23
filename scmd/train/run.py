@@ -2812,11 +2812,13 @@ class Runner:
 def build_runner(spec: RunSpec, cfg: HostConfig, *, store: metrics_mod.MetricStore,
                  run_id: str = "", gate: bool = False, take_lease: bool = True,
                  supervise: bool = True, stamp: str | None = None,
-                 branch_from: str = "") -> Runner:
+                 branch_from: str = "", stop: Mapping[str, Any] | None = None) -> Runner:
     """Everything, in the one order that is correct. See `Runner`'s docstring for why it is that one.
 
     `take_lease` and `supervise` exist for the unit tests and for `--dry-run`; production passes
-    neither, which is the only arrangement under which the default is the safe one.
+    neither, which is the only arrangement under which the default is the safe one. `stop` is the
+    cap `cmd_run` launches the run with, recorded in the `start` event; a caller that runs its own
+    step count passes none.
     """
     import torch
 
@@ -2985,6 +2987,9 @@ def build_runner(spec: RunSpec, cfg: HostConfig, *, store: metrics_mod.MetricSto
             # `--branch-from`: the trunk stem this run continues, or None. The lineage itself is
             # on the `branched_from` event and in every checkpoint's meta.
             "branch": {"from": str(branch_from)} if branch_from else None,
+            # where the run was launched to stop (`cmd_run`, V07-02): `--stop-at-step`, `--steps`,
+            # or the schedule's end; None when the caller runs its own step count.
+            "stop": dict(stop) if stop is not None else None,
             "eval": (runner.evaluator.as_dict() if runner.evaluator is not None
                      else {"enabled": False}),
             "hard_negatives_dropped": getattr(source, "hard_drop", {}),
@@ -3363,13 +3368,25 @@ def cmd_run(args: argparse.Namespace) -> int:
                        "--stop-at-step is ABSOLUTE (optimizer step N), --steps relative to the "
                        "resumed step")
     if stop_at < 0:
-        raise RunError(f"--stop-at-step must be >= 0 (0 = the config's total_steps), got {stop_at}")
+        raise RunError(f"--stop-at-step must be >= 0 (0 = the schedule's end), got {stop_at}")
+    # Where the run ends. `--stop-at-step` is absolute and `--steps` relative; with neither, the
+    # SCHEDULE's end (`spec.schedule_steps`: `optim.schedule_total_steps` when set, else
+    # `total_steps`), not `epochs x steps_per_epoch`, which a WSD trunk's epochs only have to cover —
+    # an uncapped launch trained on at the floor LR past it (V07-02: the unit's trunk 2,452 steps, an
+    # uncapped 1x branch 507,052). The start event records the cap the run was launched with.
+    if args.steps:
+        stop: dict[str, Any] = {"by": "--steps", "steps": int(args.steps)}
+    elif stop_at:
+        stop = {"by": "--stop-at-step", "at_step": stop_at}
+    else:
+        stop = {"by": "optim.schedule_total_steps" if spec.schedule_total_steps else "total_steps",
+                "at_step": spec.schedule_steps}
 
     store = metrics_mod.MetricStore.for_host(cfg)
     runner: Runner | None = None
     try:
         runner = build_runner(spec, cfg, store=store, run_id=_run_id_for(args),
-                              gate=bool(args.gate), branch_from=branch_from)
+                              gate=bool(args.gate), branch_from=branch_from, stop=stop)
         if args.run_id_file:
             Path(args.run_id_file).parent.mkdir(parents=True, exist_ok=True)
             Path(args.run_id_file).write_text(runner.run_id + "\n", encoding="utf-8")
@@ -3386,9 +3403,8 @@ def cmd_run(args: argparse.Namespace) -> int:
                   file=sys.stderr, flush=True)
         else:
             runner.refuse_stale_index()
-        # `--stop-at-step` is absolute and `--steps` relative; with neither, the config's end.
         want = (int(args.steps) if args.steps
-                else max(0, (stop_at or spec.total_steps) - runner.trainer.step))
+                else max(0, int(stop["at_step"]) - runner.trainer.step))
         with runner.handle:
             runner.fit(want)
             runner.checkpoint()
@@ -3410,7 +3426,8 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--host", default="")
     ap.add_argument("--set", action="append", default=[], metavar="a.b=v",
                     help="override a resolved key; a key that does not exist is an error")
-    ap.add_argument("--steps", type=int, default=0, help="0 = the config's total_steps")
+    ap.add_argument("--steps", type=int, default=0,
+                    help="0 = the schedule's end (optim.schedule_total_steps, else total_steps)")
     ap.add_argument("--resume", action="store_true", help="continue from the newest valid ckpt")
     ap.add_argument("--gate", action="store_true",
                     help="R4-grade: refuses a dirty tree, a synthetic corpus and an unnamed card")
@@ -3425,7 +3442,7 @@ def build_parser() -> argparse.ArgumentParser:
                          "e.g. <data_root>/runs/<trunk>/ckpt/step_00123456; only the LR schedule's "
                          "tail may differ from the trunk's config (see the module docstring)")
     ap.add_argument("--stop-at-step", type=int, default=0, metavar="N",
-                    help="stop at ABSOLUTE optimizer step N (0 = the config's total_steps); "
+                    help="stop at ABSOLUTE optimizer step N (0 = the schedule's end); "
                          "unlike --steps it does not over-shoot when the same argv is relaunched")
     ap.set_defaults(func=cmd_run)
     return ap
