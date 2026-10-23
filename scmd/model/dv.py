@@ -422,9 +422,10 @@ def proof_candidates(y: Tensor, layout: DvLayout, *, resolved_only: bool) -> Ten
     return causal.unsqueeze(0) & ok.unsqueeze(1)
 
 
-def dv_decode(model: Any, denc: DvEncoded, y: Tensor) -> Tensor:
-    """`DvEncoded` + `(B, Ly)` canvas in joint columns -> `(B, Ly, n_out)` logits (training rule for
-    the proof block; `dv_sampling_mask` narrows it to D6's)."""
+def dv_hidden(model: Any, denc: DvEncoded, y: Tensor) -> tuple[Tensor, DvLayout]:
+    """The decoder's final-normed state `(B, Ly, d)` over a canvas in joint columns, and the batch's
+    `DvLayout`: everything `dv_decode` computes before its output heads. Split out so R9's DV solve
+    (`dv_r9_calibrate`) reads the same hidden state the logits are computed from."""
     cfg, se, dvm, ptr = model.cfg, model.encoder, model.dv, model.ptr
     b, ly = y.shape
     if ly > cfg.ly:
@@ -455,7 +456,17 @@ def dv_decode(model: Any, denc: DvEncoded, y: Tensor) -> Tensor:
         if dvm.bind is not None and i == cfg.dv_bind_layer:
             x = torch.where(copy.unsqueeze(-1), x + dvm.bind(_gather_rows(x, f["q"])), x)
         x = layer(x, mem=enc.mem, mem_mask=enc.mem_mask, mem_block_mask=bm)
-    h = model.nf(x)
+    return model.nf(x), layout
+
+
+def dv_head_blocks(model: Any, denc: DvEncoded, y: Tensor, h: Tensor) -> dict[str, Tensor]:
+    """The five output blocks of `dv_decode` from the decoder state `h`: `vocab` (`<mask>` at
+    -inf), `entry`, `target` (non-binders at -inf), `proof` (the TRAINING candidate rule) and
+    `alloc`. Their concatenation in that order is the joint `[V_out | K | Lt | Ly | 4]` row."""
+    cfg, se, dvm, ptr = model.cfg, model.encoder, model.dv, model.ptr
+    enc = denc.enc
+    layout = DvLayout(cfg.v_out, int(enc.pooled.shape[1]), int(denc.target_states.shape[1]),
+                      int(y.shape[1]))
     vocab = torch.nn.functional.linear(h, se.emb.weight)
     forbidden = torch.zeros(vocab.shape[-1], dtype=torch.bool, device=vocab.device)
     forbidden[MASK_ID] = True
@@ -468,7 +479,15 @@ def dv_decode(model: Any, denc: DvEncoded, y: Tensor) -> Tensor:
     prf = torch.einsum("btd,bqd->btq", qh, dvm.proof_k(h)) * scale + ptr.balance
     prf = prf.masked_fill(~proof_candidates(y, layout, resolved_only=False), NEG_INF)
     alloc = dvm.alloc(h)
-    return torch.cat([vocab, ent, tgt, prf, alloc], dim=-1)
+    return {"vocab": vocab, "entry": ent, "target": tgt, "proof": prf, "alloc": alloc}
+
+
+def dv_decode(model: Any, denc: DvEncoded, y: Tensor) -> Tensor:
+    """`DvEncoded` + `(B, Ly)` canvas in joint columns -> `(B, Ly, n_out)` logits (training rule for
+    the proof block; `dv_sampling_mask` narrows it to D6's)."""
+    h, _layout = dv_hidden(model, denc, y)
+    blk = dv_head_blocks(model, denc, y, h)
+    return torch.cat([blk["vocab"], blk["entry"], blk["target"], blk["proof"], blk["alloc"]], dim=-1)
 
 
 def dv_sampling_mask(logits: Tensor, y: Tensor, layout: DvLayout) -> Tensor:
@@ -488,6 +507,146 @@ def couple_of_from_proof(y0: Tensor, layout: DvLayout) -> Tensor:
     return torch.where(is_p, y0 - layout.proof_base, torch.full_like(y0, -1))
 
 
+# ══ R9 restated over the declaration count (WP-E3; design note §10, "restate R9") ══════════════
+def dv_exchangeable_mass(v_out: int, n_decl: Tensor | int) -> Tensor | float:
+    """R9's exchangeable point under A6: `D / (V_out + D + 4)`, where `D` is the number of
+    declarations a position can point at and `4` the ALLOCATE columns. The DV analogue of
+    `heads.exchangeable_pointer_mass`'s `K / (V + K)`: if the `V_out + D + 4` logits were
+    interchangeable, the pointer block would hold this much of the mass."""
+    if isinstance(n_decl, Tensor):
+        return n_decl.to(torch.float64) / (float(v_out) + n_decl.to(torch.float64) + N_DV_KINDS)
+    return float(n_decl) / float(v_out + int(n_decl) + N_DV_KINDS)
+
+
+def dv_calibration_batch(cfg: Any, gen: torch.Generator, *, b: int | None = None,
+                         k: int | None = None) -> dict[str, Tensor]:
+    """A seeded SYNTHETIC A6 batch for R9's construction-time solve, shaped as `collate_dv` ships one:
+    `b` examples (`r9_cal_examples`) of `k` real entries (default `k_max`) at the shipped `Lp` and
+    `Lt`, every entry opening with its head's declaration; a target with statement binders (half
+    `hyp`, half `term`), one use of each and one constant use per entry; no proof (the canvas is
+    the caller's, all `<mask>`). Statements are uniform static ids in `[N_SPECIAL, V_out)`, as the
+    non-DV calibration's are. A run re-solves on REAL examples before training
+    (`scmd.train.run.build_runner`): this batch is what a model built anywhere else (a test, a
+    smoke, an eval load before its checkpoint is read) is calibrated against."""
+    from scmd.common.schemas import N_SPECIAL
+
+    b = int(b if b is not None else cfg.r9_cal_examples)
+    k = int(k if k is not None else cfg.k_max)
+    lp, lt = int(cfg.lp), int(cfg.lt)
+    lo, hi = N_SPECIAL, int(cfg.v_out)
+
+    def ids(*shape: int) -> Tensor:
+        return torch.randint(lo, hi, shape, generator=gen, dtype=torch.long)
+
+    lens = torch.randint(max(1, lp // 2), lp + 1, (b, k), generator=gen).to(torch.long)
+    premise = ids(b, k, lp)
+    premise[:, :, 0] = PAD_ID
+    p_kind = torch.zeros(b, k, lp, dtype=torch.long)
+    p_kind[:, :, 0] = 3
+    p_decl = torch.zeros(b, k, lp, dtype=torch.bool)
+    p_decl[:, :, 0] = True
+    p_entry = torch.full((b, k, lp), -1, dtype=torch.long)
+    p_entry[:, :, 0] = torch.arange(k).expand(b, k)
+    p_first = torch.full((b, k, lp), -1, dtype=torch.long)
+    p_first[:, :, 0] = 0
+    target = ids(b, lt)
+    t_kind = torch.zeros(b, lt, dtype=torch.long)
+    t_decl = torch.zeros(b, lt, dtype=torch.bool)
+    t_entry = torch.full((b, lt), -1, dtype=torch.long)
+    t_first = torch.full((b, lt), -1, dtype=torch.long)
+    n_bind = max(1, min(8, lt // 8))
+    for j in range(n_bind):
+        p_b, p_u = 2 * j + 1, 2 * n_bind + 2 * j + 1
+        kd = 2 if j % 2 == 0 else 1
+        t_kind[:, p_b], t_decl[:, p_b], t_first[:, p_b] = kd, True, p_b
+        if p_u < lt:
+            t_kind[:, p_u], t_first[:, p_u] = kd, p_b
+    start = 4 * n_bind + 2
+    for j in range(min(k, max(0, lt - start))):
+        p = start + j
+        t_kind[:, p], t_entry[:, p], t_first[:, p] = 3, j, p
+    target = torch.where(t_kind > 0, torch.full_like(target, PAD_ID), target)
+    return {"premise": premise, "premise_len": lens, "premise_mask": torch.ones(b, k, dtype=torch.bool),
+            "entry_stub": torch.zeros(b, k, dtype=torch.bool), "p_kind": p_kind, "p_decl": p_decl,
+            "p_entry": p_entry, "p_first": p_first, "target": target,
+            "target_mask": torch.ones(b, lt, dtype=torch.bool), "t_kind": t_kind, "t_decl": t_decl,
+            "t_entry": t_entry, "t_first": t_first}
+
+
+def dv_r9_calibrate(model: Any, batch: Mapping[str, Any], *, ly: int,
+                    source: str = "synthetic") -> dict[str, float]:
+    """R9 RESTATED OVER THE DECLARATION COUNT (A6): solve `(ptr_q` scale, `balance)` so that at
+    t = 1 — the canvas all `<mask>`, where every reverse trajectory starts — the POINTER BLOCK's
+    mass is the exchangeable share `D / (V_out + D + 4)` and its argmax rate the same share
+    (`r9_target_ratio`, `r9_target_argmax_ratio` times it, as the non-DV solve takes them).
+
+    WHAT A DECLARATION IS HERE. At t = 1 under D6 (`dv_sampling_mask`) no proof position is a
+    committed declaration, so the pointer block a position can use is exactly the example's ENTRIES
+    and its STATEMENT BINDERS: `D` is counted per example, and the target is the positions' mean
+    share. The training rule also admits a still-masked earlier proof position (R14); those columns
+    are left out of the solve (they are not a declaration at t = 1 in the sampler) and share its
+    scale, since every pointer block reads `ptr_q` and `balance`.
+
+    WHY. The pointer logit is a product of four `N(0, init_std)` maps; at the shipped 0.02 the DV
+    pointer sits at chance (WP-E2-model's smoke finding), the saddle the shipped tiers leave through
+    the non-DV R9's `ptr_q` rescale. Same solver (`heads.r9_calibrate`, `absent_ok`: a column a
+    position cannot point at is `-inf`, which adds nothing at any scale), same two knobs.
+
+    Mutates `model.ptr.ptr_q.weight` and `model.ptr.balance` (both under `no_grad`); runs the model
+    in `eval()` and restores its mode, so no dropout draw consumes the global RNG. Returns the record
+    `Scmd.r9_calibration` carries."""
+    from scmd.model.heads import r9_calibrate
+
+    cfg, ptr = model.cfg, model.ptr
+    was = bool(model.training)
+    model.eval()
+    try:
+        with torch.no_grad():
+            ptr.balance.zero_()
+            denc = model.encode_dv(batch)
+            b = int(batch["premise"].shape[0])
+            dev = batch["premise"].device
+            y = torch.full((b, int(ly)), MASK_ID, dtype=torch.long, device=dev)
+            h, layout = dv_hidden(model, denc, y)
+            blk = dv_head_blocks(model, denc, y, h)
+            nonptr = torch.cat([blk["vocab"], blk["alloc"]], dim=-1)
+            ptrl = torch.cat([blk["entry"], blk["target"]], dim=-1)
+            n_decl = (denc.slot_mask.sum(1) + denc.target_binder.sum(1)).to(torch.long)   # (B,)
+            keep = n_decl > 0
+            if not bool(keep.any()):
+                raise DvError("R9 (DV): no example of the calibration batch has a declaration")
+            exch_pos = dv_exchangeable_mass(cfg.v_out, n_decl)[keep]
+            exch = float(exch_pos.mean())
+            nonptr, ptrl = nonptr[keep], ptrl[keep]
+
+            def mass(np_: Tensor, pl: Tensor) -> tuple[float, float]:
+                joint = torch.cat([np_, pl], dim=-1).float()
+                pr = torch.softmax(joint, dim=-1)[..., np_.shape[-1]:].sum(-1)
+                am = (joint.argmax(-1) >= np_.shape[-1]).double().mean()
+                return float(pr.mean()), float(am)
+
+            before, _ = mass(nonptr, ptrl)
+            sol = r9_calibrate(nonptr, ptrl, target_mass=cfg.r9_target_ratio * exch,
+                               target_argmax=cfg.r9_target_argmax_ratio * exch, absent_ok=True)
+            ptr.ptr_q.weight.mul_(sol.spread_scale)
+            ptr.balance.fill_(sol.balance)
+            lg = dv_sampling_mask(dv_decode(model, denc, y), y, layout).float()[keep]
+            pm = torch.softmax(lg, dim=-1)[..., layout.entry_base:layout.alloc_base].sum(-1)
+            am = layout.is_pointer(lg.argmax(-1)).double().mean()
+            after, argmax = float(pm.mean()), float(am)
+    finally:
+        model.train(was)
+    return {"scale": float(sol.spread_scale), "balance": float(sol.balance),
+            "bracketed": float(sol.bracketed), "cal_edge_density": 0.0, "cal_sig_frac": 0.0,
+            "mass_before": before, "mass_after": after, "argmax_rate": argmax,
+            "target_mass": cfg.r9_target_ratio * exch, "target_argmax": cfg.r9_target_argmax_ratio * exch,
+            "cal_k": float(denc.slot_mask.sum(1).double().mean()),
+            "cal_positions": float(int(keep.sum()) * int(ly)), "exchangeable_mass": exch,
+            "dv_decl_mean": float(n_decl[keep].double().mean()), "dv_skipped": 0.0,
+            "dv_source_real": 1.0 if source == "real" else 0.0}
+
+
 __all__ = ["DV_KINDS", "ENC_KEYS", "KIND_PLAIN", "LOCAL_KIND_CODES", "N_DV_KINDS", "DvEncoded",
            "DvError", "DvLayout", "DvModule", "check_enc_batch", "couple_of_from_proof",
-           "dv_decode", "dv_encode", "dv_sampling_mask", "proof_candidates", "proof_inputs"]
+           "dv_calibration_batch", "dv_decode", "dv_encode", "dv_exchangeable_mass", "dv_head_blocks",
+           "dv_hidden", "dv_r9_calibrate", "dv_sampling_mask", "proof_candidates", "proof_inputs"]

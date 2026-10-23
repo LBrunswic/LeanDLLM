@@ -133,7 +133,7 @@ SHARED_IDS: dict[str, set[str]] = {
 #:   * S43d JOINED 2026-10-01, filing GAP-M2-036…038 from NC-11 on the compliance subset's
 #:     database while the full v5d database is still building. It leaves in the commit that carries
 #:     the `[S43d]` report, and that commit moves this line BEFORE it runs the emit (S27's clause).
-ORPHAN_LEDGERS = {"S17", "S24", "S25", "S43d"}
+ORPHAN_LEDGERS = {"S17", "S24", "S25", "S43d", "S50"}
 
 #: The one entry that records no way out. `S4`'s GAP-F2-001 is `open-not-yet-under-test` with a
 #: `blocks: ["S6"]` and nothing saying what would close it — filed before the `fix:` field was a

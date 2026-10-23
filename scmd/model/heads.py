@@ -323,7 +323,7 @@ def exchangeable_pointer_mass(vocab_size: int, k: int) -> float:
     return k / float(vocab_size + k)
 
 
-def r9_spread_scale(vocab_logits: Tensor, ptr_logits: Tensor) -> float:
+def r9_spread_scale(vocab_logits: Tensor, ptr_logits: Tensor, *, absent_ok: bool = False) -> float:
     """`alpha` making the pointer logits' within-position spread match the vocab logits'.
 
     WITHIN-position, over the last axis, and not the spread over the whole tensor: a max over `K`
@@ -332,11 +332,27 @@ def r9_spread_scale(vocab_logits: Tensor, ptr_logits: Tensor) -> float:
     Averaging the per-position standard deviations rather than taking one global one is what keeps
     that distinction — the two differ by exactly the rank-1 term the module docstring measures.
     """
-    sv = float(vocab_logits.detach().float().std(dim=-1).mean())
-    sp = float(ptr_logits.detach().float().std(dim=-1).mean())
+    if absent_ok:
+        # A6 (`scmd.model.dv.dv_r9_calibrate`): each row's spread over its FINITE logits only — the
+        # `-inf` columns are declarations a position cannot point at, and `<mask>`, not values.
+        sv, sp = _finite_spread(vocab_logits), _finite_spread(ptr_logits)
+    else:
+        sv = float(vocab_logits.detach().float().std(dim=-1).mean())
+        sp = float(ptr_logits.detach().float().std(dim=-1).mean())
     if not (sp > 0.0) or not (sv > 0.0):
         return 1.0
     return sv / sp
+
+
+def _finite_spread(x: Tensor) -> float:
+    """Mean over rows of the standard deviation of each row's finite entries (`absent_ok`)."""
+    x = x.detach().double()
+    fin = torch.isfinite(x)
+    n = fin.sum(-1).clamp(min=1)
+    x0 = torch.where(fin, x, torch.zeros_like(x))
+    mean = x0.sum(-1, keepdim=True) / n.unsqueeze(-1)
+    var = torch.where(fin, (x0 - mean) ** 2, torch.zeros_like(x)).sum(-1) / (n - 1).clamp(min=1)
+    return float(var.sqrt().mean())
 
 
 @dataclass(frozen=True)
@@ -356,13 +372,26 @@ class R9Calibration:
     n_positions: int
 
 
-def _r9_stats(vocab_logits: Tensor, ptr_logits: Tensor) -> tuple[Tensor, Tensor, Tensor, Tensor]:
+def _r9_stats(vocab_logits: Tensor, ptr_logits: Tensor, *,
+              absent_ok: bool = False) -> tuple[Tensor, Tensor, Tensor, Tensor]:
     """`(z, logsumexp(v), max(v), max(z))` — everything the nested solve reads, flattened over
     positions and in float64. Computed once; the solve never touches the full `(N, V)` tensor again,
-    which is what makes a 60x80 nested bisection cost nothing."""
+    which is what makes a 60x80 nested bisection cost nothing.
+
+    `absent_ok` (A6 only, `scmd.model.dv.dv_r9_calibrate`): a pointer column may be `-inf` — under
+    the dynamic vocabulary the set of declarations a position can point at is the EXAMPLE's (its
+    entries and statement binders), so the column count varies by example and padding is `-inf` by
+    construction. A `-inf` column adds nothing to `logsumexp(alpha·z + c)` at any `alpha > 0`, so the
+    solve is unchanged by how many there are; a row with NO finite column, or a NaN / `+inf`, is
+    still refused."""
     v = vocab_logits.detach().double().reshape(-1, vocab_logits.shape[-1])
     z = ptr_logits.detach().double().reshape(-1, ptr_logits.shape[-1])
-    if not bool(torch.isfinite(z).all()):
+    if absent_ok:
+        ok = (torch.isfinite(z) | torch.isneginf(z)).all() and torch.isfinite(z).any(-1).all()
+        if not bool(ok):
+            raise ValueError("the R9 solve (absent_ok) needs every position to have at least one "
+                             "finite pointer logit and none NaN or +inf")
+    elif not bool(torch.isfinite(z).all()):
         raise ValueError(
             "the R9 solve needs finite pointer logits, i.e. a calibration batch whose slots are all "
             "real. Absent slots are -inf and would make the solved balance depend on how much "
@@ -394,7 +423,8 @@ def r9_balance_for_mass(z: Tensor, lse_v: Tensor, target_mass: float, *, alpha: 
 
 def r9_calibrate(vocab_logits: Tensor, ptr_logits: Tensor, *, target_mass: float,
                  target_argmax: float, iters: int = 60,
-                 alpha_lo: float = 1e-3, alpha_hi: float = 1e6) -> R9Calibration:
+                 alpha_lo: float = 1e-3, alpha_hi: float = 1e6,
+                 absent_ok: bool = False) -> R9Calibration:
     """Fix 6's solve: `(alpha, balance)` hitting both pre-registered bands at once.
 
     Outer bisection on `log alpha` against the argmax rate, inner bisection on `balance` against the
@@ -423,7 +453,7 @@ def r9_calibrate(vocab_logits: Tensor, ptr_logits: Tensor, *, target_mass: float
     `alpha` drives every pointer logit down instead of spreading the top one up, and the rate is
     pinned at 0 from both ends.
     """
-    z, lse_v, m_v, m_z = _r9_stats(vocab_logits, ptr_logits)
+    z, lse_v, m_v, m_z = _r9_stats(vocab_logits, ptr_logits, absent_ok=absent_ok)
     n = int(z.shape[0])
 
     def rate_at(alpha: float) -> float:
@@ -449,7 +479,7 @@ def r9_calibrate(vocab_logits: Tensor, ptr_logits: Tensor, *, target_mass: float
 
     a1 = alpha_for(target_argmax)
     if a1 is None:
-        return solved(r9_spread_scale(vocab_logits, ptr_logits), False)
+        return solved(r9_spread_scale(vocab_logits, ptr_logits, absent_ok=absent_ok), False)
     # The next level the sample can resolve. `rate_at(a1)` rather than `target_argmax`, because a
     # target below `1/n` resolves to the first crossing and the plateau above it starts there.
     a2 = alpha_for(rate_at(a1) + 1.0 / n)
