@@ -876,6 +876,21 @@ class RunSpec:
                 "[curriculum].advance = 'heldout' reads the in-loop held-out eval and [eval] is "
                 "not enabled: every boundary would silently fall on its cap_frac, which is the "
                 "schedule mode wearing the wrong name. Enable [eval] or set advance = 'schedule'.")
+        if cs.advance == "heldout":
+            # The same state reached through the CADENCE (V09-05): the trigger fires only on the
+            # `patience + 1`-th read inside a phase's [floor, cap) window (one sets the best,
+            # `patience` fail to improve it), so fewer reads there leave the boundary on its cap.
+            floors, caps = cs.floor_steps(), cs.cap_steps()
+            for i in range(1, len(cs.phases)):
+                reads = sum(map(self.eval_spec.due, range(floors[i], caps[i])))
+                if reads < cs.patience + 1:
+                    raise RunError(
+                        f"[curriculum].phases[{i}] ({cs.phases[i].name!r}) may advance between its "
+                        f"floor (step {floors[i]}) and its cap (step {caps[i]}), and [eval]"
+                        f".every_steps = {self.eval_spec.every_steps} puts {reads} read(s) there; "
+                        f"patience = {cs.patience} needs {cs.patience + 1}. The trigger cannot fire "
+                        "there and the boundary would fall on its cap, which is the schedule mode "
+                        "wearing the wrong name. Shorten the cadence or set advance = 'schedule'.")
 
     def check_train_families(self) -> None:
         """V6 `data.train_families`'s run-level refusals. The view-level ones — an unmapped module
