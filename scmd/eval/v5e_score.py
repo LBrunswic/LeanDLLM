@@ -381,9 +381,12 @@ def decide_single(gains: Mapping[str, Mapping[int, Mapping[str, float]]], keys: 
 #: The sampler-entry keys that do NOT change the distribution a draw is a sample of, and so are left
 #: out of `sampler_signature`: `early_exit` is bitwise the full loop (`SamplerConfig.early_exit`,
 #: `ArSampler`'s docstring), `compact` and `shared_memory` are "samples of the same per-row process"
-#: (`SamplerConfig.compact` / `.shared_memory`), `oom_halve` and `batch` re-batch a target whose
-#: rows are drawn per (target seed, draw index), and `sidecar` is a path. Every OTHER key is part
-#: of the signature, an unknown one included: a knob this table does not name is assumed to matter.
+#: (`SamplerConfig.compact` / `.shared_memory`), `oom_halve` and `batch` change WHICH draws a flat
+#: job realises (one generator per target, consumed per batch shape: `v5e_draw`'s module docstring;
+#: only a tree job's rows are drawn per (target seed, draw index)) but not the distribution each
+#: draw is a sample of (a halved re-take reproduces a job drawn at the halved batch, not the one
+#: requested; WP-M V10-g02), and `sidecar` is a path. Every OTHER key is part of the signature, an
+#: unknown one included: a knob this table does not name is assumed to matter.
 SAMPLER_PERF_KNOBS = frozenset({"early_exit", "compact", "shared_memory", "oom_halve", "batch",
                                 "sidecar"})
 
