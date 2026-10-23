@@ -1117,6 +1117,24 @@ def cmd_v5e_score(args: argparse.Namespace) -> int:
         rows = stage_keys(s43f_measurements(detail, gate), args.stage)
     except ScoreError as exc:
         raise SystemExit(f"v5e-score: {exc}") from exc
+    # The per-target table is built (and a column collision refused) BEFORE anything is written,
+    # so a refused score leaves no partial directory (WP-M V12-02).
+    floor_hit = set((floor or {}).get("reachable") or [])
+    per_target: list[dict[str, Any]] = []
+    for t in pop["names"]:
+        rec: dict[str, Any] = {"target": t, "floor": t in floor_hit}
+        for j in jobs:
+            n, c = j.nc(t)
+            # keyed by the job's LABEL (its run tier's arm under `arms_by_tier`): two runs that
+            # share the view's D7 arm no longer overwrite each other's column (X-074 fix); and by
+            # its CHECKPOINT (`Job.checkpoint_key`: `e<epoch>`, or `s<step>` for a v6 read off a
+            # whole epoch), so a 1x and a 3x read of one arm are two columns (V12-02)
+            col = f"{j.label}.seed{j.seed}.{j.checkpoint_key}"
+            if col in rec:
+                raise SystemExit(f"per_target: two jobs write column {col!r} (view arms "
+                                 f"{j.arm!r}; run tiers differ only if arms_by_tier names them)")
+            rec[col] = [n, c]
+        per_target.append(rec)
     out = Path(args.out) if args.out else (camp / "score" if pkey == P.DEFAULT_KEY
                                            else camp / "score" / pkey)
     out.mkdir(parents=True, exist_ok=True)
@@ -1125,19 +1143,8 @@ def cmd_v5e_score(args: argparse.Namespace) -> int:
         shown = f"{v:.6g}" if isinstance(v, float) else str(v)
         _log(f"  {m['verdict'].upper():4s} {m['key']:58s} {shown[:40]:>40s} {m['tol']} {m['target']}")
     (out / "measurements.json").write_text(json.dumps(rows, indent=2, sort_keys=True) + "\n", "utf-8")
-    floor_hit = set((floor or {}).get("reachable") or [])
     with open(out / "per_target.jsonl", "w", encoding="utf-8") as fh:
-        for t in pop["names"]:
-            rec: dict[str, Any] = {"target": t, "floor": t in floor_hit}
-            for j in jobs:
-                n, c = j.nc(t)
-                # keyed by the job's LABEL (its run tier's arm under `arms_by_tier`): two runs that
-                # share the view's D7 arm no longer overwrite each other's column (X-074 fix)
-                col = f"{j.label}.seed{j.seed}.e{j.epochs_completed}"
-                if col in rec:
-                    raise SystemExit(f"per_target: two jobs write column {col!r} (view arms "
-                                     f"{j.arm!r}; run tiers differ only if arms_by_tier names them)")
-                rec[col] = [n, c]
+        for rec in per_target:
             fh.write(json.dumps(rec, sort_keys=True) + "\n")
     summary = {"measurements": rows, "n_jobs": len(jobs), "verdict_files": [str(p) for p in vfiles],
                "conflicts": conflicts[:50], "population_sha": pop["sha"], "population_key": pkey,

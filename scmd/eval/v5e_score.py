@@ -89,6 +89,19 @@ class Job:
         v = self.per_target.get(key, [])
         return len(v), sum(1 for x in v if x == ACCEPTED)
 
+    @property
+    def checkpoint_key(self) -> str:
+        """The checkpoint this job was drawn from, as the scorer keys it (the per-target column,
+        the draw-host group): `e<epoch>` at a whole epoch — every [S43f]/[S43h] checkpoint, so
+        their keys are unchanged — else `s<step>` from the manifest's checkpoint record (every v6
+        read: `epochs_completed` is None off a whole epoch, `v5e_cli._checkpoint`; WP-M V12-02,
+        V12-03). A manifest that records neither reads `eNone` and so collides with every other
+        such job of its seed — refused or grouped together, never told apart by a guess."""
+        if self.epochs_completed is not None:
+            return f"e{self.epochs_completed}"
+        step = (self.manifest.get("checkpoint") or {}).get("step")
+        return "eNone" if step is None else f"s{int(step)}"
+
 
 #: the manifest key a TREE job's PRINTED layer carries (`render -> tree_print` filled each `ok`
 #: tree's `text`, or its `decode_error`: `render_error:…` / `tree_print_failed:…`)
@@ -602,11 +615,13 @@ def s43f_measurements(detail: Mapping[str, Any], gate: Mapping[str, Any]) -> lis
         # arm c with `none` AT THE SAME SEED, so the unit that must be one card's is a (checkpoint
         # epoch, seed) group: its three arms on one card, every pairing the rule makes card-internal.
         # Different groups may use different cards among `draw_hosts`.
-        groups: dict[tuple[Any, int], set[str]] = {}
+        # The group is the CHECKPOINT (`Job.checkpoint_key`): a v6 read at a step is its own group,
+        # where keying by `epochs_completed` made every non-whole-epoch read of a seed one group.
+        groups: dict[tuple[str, int], set[str]] = {}
         for j in jobs:
-            groups.setdefault((j.epochs_completed, j.seed), set()).add(j.identity)
-        split = {f"epoch{e}.seed{s}": sorted(v) for (e, s), v in sorted(groups.items(), key=str)
-                 if len(v) > 1}
+            groups.setdefault((j.checkpoint_key, j.seed), set()).add(j.identity)
+        split = {f"{'step' if c.startswith('s') else 'epoch'}{c[1:]}.seed{s}": sorted(v)
+                 for (c, s), v in sorted(groups.items(), key=str) if len(v) > 1}
         outside = sorted({j.identity for j in jobs if j.identity.split("|")[0] not in hosts})
         worst = max((len(v) for v in groups.values()), default=0)
         ok = bool(jobs) and not split and not outside

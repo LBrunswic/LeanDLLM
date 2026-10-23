@@ -1,0 +1,132 @@
+"""`v5e-score` on v6-shaped reads (WP-M batch B11): checkpoints that are not whole epochs, the
+draw protocol a stanza pins, and the negative verifier control.
+
+A v6 checkpoint is read at a STEP (252,300 and 756,900 at 8,629 steps/epoch are 29.24 and 87.72
+epochs), so `_checkpoint` records `epochs_completed = None` for every one of them. Every place the
+scorer keyed a checkpoint by its epoch collapsed them into one (V12-02, V12-03). The [S43f]-shaped
+cases these tests also run are the inertness half: whole-epoch checkpoints keep their `e<epoch>`
+column and group, byte for byte.
+"""
+from __future__ import annotations
+
+import json
+
+import pytest
+
+from scmd.eval import v5e_score as S
+from scmd.report.queries import load_gates, thresholds
+
+GATE = dict(thresholds(load_gates(), "S43f"))
+ARMS, SEEDS = list(GATE["arms"]), list(GATE["seeds"])
+NAMES = [f"t{i:03d}" for i in range(40)]
+FLOOR, COMP = NAMES[:4], NAMES[4:]
+SHA = "a" * 64
+NODE1 = "node1|cuda:0|NVIDIA GeForce RTX 4090"
+#: the two v6 endpoints of one arm (WP-F: the 1x branch and the 3x trunk), neither a whole epoch
+STEP_1X, STEP_3X = 252300, 756900
+
+
+def _job(arm, seed, solved, *, n=64, epoch=100, step=None, ident=NODE1, sampler=None, label=""):
+    per = {t: ["accepted"] * solved.get(t, 0) + ["rejected"] * (n - solved.get(t, 0)) for t in NAMES}
+    man = {"checkpoint": {"step": step, "epochs_completed": epoch, "run_epochs": 100}}
+    if sampler is not None:
+        man["sampler"] = sampler
+    return S.Job(arm, seed, epoch, 100, ident, SHA, per, manifest=man, label=label)
+
+
+def _campaign(**kw):
+    return [_job(a, s, {t: 2 + (4 if a == "lean_core" else 0) for t in COMP}, **kw)
+            for s in SEEDS for a in ARMS]
+
+
+def _detail(jobs, **kw):
+    d = {"population": {"names": NAMES, "sha": SHA, "final": True},
+         "floor": {"reachable": FLOOR, "battery": ["rfl"], "n_unverified": 0},
+         "jobs": jobs, "conflicts": 0, "r9": {a: True for a in ARMS}}
+    d.update(kw)
+    return d
+
+
+def _rows(detail, gate=None):
+    return {r["key"]: r for r in S.s43f_measurements(detail, gate or {**GATE, "test1000_population_sha": SHA})}
+
+
+# ══ V12-02: the per_target column of a step endpoint ═════════════════════════════════════════════
+def _write_campaign(camp, extra):
+    """[S43f]'s six headline jobs (epoch 100) plus `extra`: `(arm, seed, step, epochs_completed)`
+    jobs of the same arm, as the CLI reads a campaign directory."""
+    from scmd.lean.v5e_verify import proof_sha
+
+    verdicts = {}
+    jobs = [(a, s, 252300, 100) for a in ARMS for s in SEEDS] + list(extra)
+    for i, (arm, s, step, ep) in enumerate(jobs):
+        d = camp / "draws" / arm / f"seed{s}" / f"job{i}"
+        d.mkdir(parents=True)
+        rows = []
+        for t in NAMES:
+            for j in range(40):
+                txt = f":= {arm} {t} {j % 8}"
+                rows.append({"target": t, "draw": j, "text": txt, "proof_sha": proof_sha(txt),
+                             "decode_error": None})
+                verdicts[(t, proof_sha(txt))] = {"target": t, "proof_sha": proof_sha(txt),
+                                                 "verdict": "accepted" if j % 8 == 0 else "rejected"}
+        (d / "draws.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
+        (d / "manifest.json").write_text(json.dumps({
+            "arm": arm, "seed": s, "draw_identity": NODE1, "population_sha": SHA,
+            "checkpoint": {"step": step, "epochs_completed": ep, "run_epochs": 100}}))
+    (camp / "verdicts").mkdir()
+    (camp / "verdicts" / "all.jsonl").write_text("".join(json.dumps(v) + "\n" for v in verdicts.values()))
+    (camp / "floor").mkdir()
+    (camp / "floor" / "floor.json").write_text(json.dumps({"reachable": FLOOR, "battery": [],
+                                                           "n_unverified": 0}))
+
+
+def test_two_step_endpoints_of_one_arm_get_distinct_columns(tmp_path):
+    """Two reads of `none` seed 1 at steps 252,300 and 756,900 (`epochs_completed` None, as every
+    v6 checkpoint is) are two columns, `.s252300` and `.s756900`. They both wrote `.eNone` and
+    `v5e-score` died AFTER `measurements.json` was on disk, leaving a partial score directory. A
+    whole-epoch job keeps its `.e<epoch>` column ([S43f]'s, which the bridge reads)."""
+    from scmd.eval.cli import main
+
+    camp = tmp_path / "c"
+    _write_campaign(camp, [("none", 1, STEP_1X, None), ("none", 1, STEP_3X, None)])
+    out = tmp_path / "o"
+    main(["v5e-score", "--campaign", str(camp), "--out", str(out)])
+    per = [json.loads(line) for line in (out / "per_target.jsonl").read_text().splitlines()]
+    assert len(per) == len(NAMES)
+    cols = set(per[0]) - {"target", "floor"}
+    assert {f"none.seed1.s{STEP_1X}", f"none.seed1.s{STEP_3X}", "none.seed1.e100"} <= cols, cols
+    assert per[0][f"none.seed1.s{STEP_1X}"] == [40, 5]
+    assert (out / "SUMMARY.json").is_file()
+
+
+def test_a_column_collision_is_refused_before_anything_is_written(tmp_path):
+    """Two jobs that record neither a whole epoch nor a step still collide — the scorer will not
+    tell them apart by a guess — and the refusal now comes before `measurements.json`, so a
+    refused score leaves no partial directory."""
+    from scmd.eval.cli import main
+
+    camp = tmp_path / "c"
+    _write_campaign(camp, [("none", 1, None, None), ("none", 1, None, None)])
+    out = tmp_path / "o"
+    with pytest.raises(SystemExit, match=r"two jobs write column 'none\.seed1\.eNone'"):
+        main(["v5e-score", "--campaign", str(camp), "--out", str(out)])
+    assert not (out / "measurements.json").exists()
+
+
+# ══ V12-03: one card per (checkpoint, seed) — a step checkpoint is its own group ═════════════════
+def test_step_endpoints_on_two_permitted_cards_are_valid():
+    """The amended rule (2026-10-07) is one card per (checkpoint, seed) group, any of `draw_hosts`.
+    Two step reads of seed 1 (`epochs_completed` None) are two checkpoints, so drawing one on node1
+    and the other on another permitted card is valid; the two were one `epochNone` group, read as
+    a split. The same checkpoint on two cards is still a split."""
+    other = next(h for h in GATE["draw_hosts"] if h != "node1")
+    far = f"{other}|cuda:0|NVIDIA GeForce RTX 4090"
+    jobs = _campaign() + [_job("none", 1, {}, epoch=None, step=STEP_1X),
+                          _job("none", 1, {}, epoch=None, step=STEP_3X, ident=far)]
+    row = _rows(_detail(jobs))["eval.s43f_draw_host"]
+    assert row["verdict"] == "pass", row["measured"]
+    jobs.append(_job("lean_core", 1, {}, epoch=None, step=STEP_3X))          # STEP_3X now on two cards
+    row = _rows(_detail(jobs))["eval.s43f_draw_host"]
+    assert row["verdict"] == "fail"
+    assert row["measured"]["split"] == {f"step{STEP_3X}.seed1": sorted([NODE1, far])}
