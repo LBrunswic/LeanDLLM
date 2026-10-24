@@ -96,3 +96,52 @@ So `share` is an **adversarial** arm: a model that picks slots by shared constan
 - **Disclosed unmatched item:** the hard draws present fewer slots than the natural load. Over 50 R477 targets the means are F 57.3, `H_match` 47.2, `H_top` 43.3, `share` 40.4. V-B2's K curve is the reference for how much a slot-count change alone moves pass@32. The table reports every arm's mean presented slot count.
 - **Pre-flight addition:** a canvas64 cell in the P0 pilot, because a short canvas under the 4090's compile path is untested.
 - **Measurement note:** under `--compact`, positions right of a finished row's first `<eos>` are stand-in content, not model output. `content_after_eos` is therefore read only from draws without `--compact`; ref-A uses `--compact`, so for it only the fields up to the first `<eos>` (`first_eos`, `n_pad_interior`, non-termination) are read.
+
+## Amendment 2 (2026-10-24, before any Stage B draw)
+
+Prompted by the independent code review (`/data/scmd/scratch/v6/science/stageb-review/REVIEW.md`). The review approved every feature and found one must-fix (M1) and four should-fix items.
+
+**M1: acceptance on the population where an arm is drawn.** Amendment 1 accepted `share_matched` on the 881-target complement (AUC 0.545). V-B1, however, is drawn on R477, and there `share_matched` is not neutral. From now on every acceptance statistic is computed on the population an arm is drawn on. The committed probe (`scmd.eval.hardneg.probe`) gives the following on R477 and its 8–23 band (`/data/scmd/scratch/v6/science/stageb-amend2/probe_r477.json`). These values are frozen:
+
+| draw | shared-constant AUC R477 (gold / distractor mean) | AUC on the 8–23 band | popularity AUC (band) | BM25 type-ref AUC (band) | mean presented slots (band) |
+|---|---|---|---|---|---|
+| F (shipped) | 0.872 (3.40 / 0.26) | **0.862** | 0.331 | 0.602 | 52.4 |
+| H_match | 0.813 | **0.801** | 0.502 | 0.516 | 44.7 |
+| H_top | 0.674 | **0.650** | 0.512 | 0.289 | 40.0 |
+| share_matched | 0.572 (3.40 / 3.41) | **0.563** | 0.402 | 0.464 | 43.6 |
+| share | 0.436 (3.40 / 4.06) | **0.416** | 0.484 | 0.347 | 38.5 |
+
+`share_matched` is kept as the **near-neutral** arm (band AUC 0.563); it is not called neutral. It is not tuned further: three matching rules were tried on the 881 probe (0.553, 0.551, 0.545) before Amendment 1 (S4), and a fourth would fit the acceptance statistic to the population being read.
+
+**V-B1 reading (replaces Amendment 1's binary reading).** The five draws form a graded cue, with band AUC 0.862 → 0.801 → 0.650 → 0.563 → 0.416. V-B1 is read as a dose–response:
+
+| quantity | definition |
+|---|---|
+| per-draw loss | Δᵢ = pass@32(drawᵢ, 8–23) − pass@32(F, 8–23), paired target bootstrap as in the primary metric |
+| G | pass@32(F, 8–23) − pass@32(deps_removed, 8–23), the value of having the gold |
+| reliance slope | the least-squares slope of Δᵢ on (AUC_F − AUCᵢ) over the four non-F draws, refit in every bootstrap resample |
+
+- **shortcut-dependent** if both:
+  - the reliance slope's 95% CI excludes 0, with pass falling as the cue weakens; and
+  - `share_matched`'s Δ ≤ −0.5·G, with its CI excluding 0.
+- **misled by the cue** if Δ(share) − Δ(share_matched) ≤ −0.5·G, with its CI excluding 0.
+- **Slot count.** The hard draws present fewer slots, and fewer slots is the direction that *helps* (the K cost), so the confound works against finding a loss. Each draw's presented slot count is reported beside its Δ. V-B2's K curve, which caps the natural load to 8, 16 or 32 slots, gives the slot-count-only effect for reference.
+- Every V-B1 Δ is reported under ref-B (C1@32) too, as M2's robustness check.
+
+**S1: canvas fill.** On short canvases (16–128) many draws end with `<eos>` at the last canvas position after filling the canvas. The registered "no `<eos>`" metric would count them as terminated.
+- **canvas-fill** means a draw has no `<eos>` before the last canvas position.
+- Promotion clause (b) uses canvas-fill for every arm; both rates are reported.
+- canvas-oracle is never promoted (unchanged).
+
+**S2: `own_only` is dropped.** It differs from `whole_segment` on 16 of 3,895 cut slots, so as a bracket it carries no information.
+
+**S3: scoring.** `v5e-score` does not tell presentation-flag jobs apart, so it is not run on Stage B jobs. The Stage-B scorer (`/data/scmd/scratch/v6/science/stageb-scorer/`, validated 23/23 against X-064 and [S43f]) reads every job's `draw.*` and `sampler.*` blocks and refuses pairs drawn on different cards or target lists.
+
+**Clarifications the scorer needed.**
+1. "CI excluding 0" in V-B1 applies to the stated difference itself.
+2. A promoted arm is confirmed by the clause that promoted it.
+3. If no step budget qualifies, the step pin is 512.
+4. G-B1b is descriptive (pass@8 at n = 32). Its cells are compared with each other and with ref-B.
+5. An arm is also drawn on **C881** (n = 64) if either:
+   - its T100 pass@32 Δ has a CI lower bound > 0; or
+   - it is promoted by (a) and its ≥ 24-token point gain is ≥ 0.01.
