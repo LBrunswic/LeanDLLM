@@ -35,6 +35,20 @@ no slice (`Definitions.**`) is dropped from the hold-out whole (`dropped_for_no_
 digest (review F6: v5e is Lean v4.33.1, v6a v4.34.0 / mathlib 5ed29652): each entry records
 `stmt_identical`, and the three counts name present / statement identical / statement changed are
 reported.
+
+DESIGN A (`assign_slices_a`, the v6b encode view; maintainer 2026-10-24, pre-registered in
+`doc/v6b-holdout-2026-10-24.md` before this code). A THIRD SIDE, `held`: held out of training and
+evaluated nowhere, written in EVERY slice of a held row. A row is still trainable iff `train` in every
+slice and a slice's population is still its `test` rows, so every reader of a `/2` or `/3` document
+reads it exactly as before, and a reader that means "not trainable" says `!= "train"`. The draws:
+- `mathlib`: the carry above (evaluated); v5e's held FAMILIES and every row whose write-set names a v5e
+  held PREMISE are `held` (the v5e view's `held_out_families` / `held_out_premises`, by name);
+- `p2m`: S0's families, CARRIED by name from the spec (a redraw over another candidate set shares
+  none of them);
+- `ns_euler`, `init`, `std`: whole MODULES in v5e's seeded family-hash order (`module_order`), counted
+  over the VIEW's rows (`count_ids`), until the target. No random generator is consumed.
+Then the twin rule extended (`assign_slices_a`'s docstring): S0's closure for the row-unit slices,
+`held` for everything a module draw or a held row pulls out. Format `scmd-view-splits/4`.
 """
 from __future__ import annotations
 
@@ -53,6 +67,19 @@ FORMAT = "scmd-view-splits/2"
 FORMAT_SLICES = "scmd-view-splits/3"
 SLICE_SIZES: Mapping[str, int] = {"p2m": 500, "ns_euler": 250, "init": 1000, "std": 1000}
 SLICE_SEED = 20261019
+#: the three sides. `held` (design A only) is neither of the other two: not trainable, in no population
+TRAIN, TEST, HELD = "train", "test", "held"
+#: design A's documents (`assign_slices_a`): sides may read `held`
+FORMAT_SLICES_HELD = "scmd-view-splits/4"
+#: design A's module-drawn slices and their row targets, counted over the view's rows
+MODULE_SIZES_A: Mapping[str, int] = {"ns_euler": 250, "init": 1000, "std": 1000}
+#: design A's slices evaluated BY TARGET (name, family), where S0's α-closure stays evaluated
+ROW_UNIT_A: tuple[str, ...] = ("mathlib", "p2m")
+
+
+def trainable(sides: Mapping[str, str], names: Iterable[str]) -> bool:
+    """A row trains iff it is `train` in every named split (a `held` or `test` side holds it out)."""
+    return all(sides[s] == TRAIN for s in names)
 
 
 def slice_of(module: str) -> str | None:
@@ -171,30 +198,11 @@ def assign(rows: Sequence[Mapping[str, Any]], *, seed: int, frac_file: float = 0
                       "novel_premises_passes": None if auc is None else abs(auc - 0.5) <= novel_auc_max}}
 
 
-def assign_slices(rows: Sequence[Mapping[str, Any]], *, seed: int = SLICE_SEED,
-                  carry: Sequence[Mapping[str, Any]] = (), sizes: Mapping[str, int] | None = None,
-                  slices: Sequence[str] | None = None) -> dict[str, Any]:
-    """The v6 five-slice assignment (module docstring). `rows`: one per candidate row, `{c, module,
-    name, alpha (hex), uid}`. `carry`: the fixture's entries for the `mathlib` slice, each
-    `{key, decl_uid}` (`decl_uid` may be empty when unknown). `sizes`: the draw per drawn slice."""
-    import random
-    from scmd.common.schemas import V6_SLICES
-    slices = tuple(slices or V6_SLICES)
-    sizes = dict(SLICE_SIZES if sizes is None else sizes)
-    ids = [int(r["c"]) for r in rows]
-    if len(set(ids)) != len(ids):
-        raise ValueError("assign_slices: a const id appears twice")
-    by_id = {int(r["c"]): r for r in rows}
-    key_of = row_keys(rows)
-    side = {c: {s: "train" for s in slices} for c in ids}
-    own: dict[int, str | None] = {int(r["c"]): slice_of(r["module"]) for r in rows}
-    pools: dict[str, list[int]] = {s: [] for s in slices}
-    for r in rows:
-        sl = own[int(r["c"])]
-        if sl is not None:
-            pools[sl].append(int(r["c"]))
-    report: dict[str, dict[str, Any]] = {}
-    # ---- mathlib: the carried population, by name ----
+def _carry_mathlib(rows: Sequence[Mapping[str, Any]], carry: Sequence[Mapping[str, Any]],
+                   own: Mapping[int, str | None]) -> tuple[dict[str, Any], list[int]]:
+    """The `mathlib` slice's carry (S0's and design A's alike): `(record, const ids test-side)`.
+    Each entry resolves BY NAME (`name@module` where the fixture keyed it so) among the Mathlib rows;
+    a name two rows share holds both out; `decl_uid` and the statement alpha are compared per entry."""
     by_name: dict[str, list[int]] = collections.defaultdict(list)
     by_name_mod: dict[tuple[str, str], list[int]] = collections.defaultdict(list)
     uid_of = {int(r["c"]): str(r.get("uid") or "") for r in rows}
@@ -235,6 +243,35 @@ def assign_slices(rows: Sequence[Mapping[str, Any]], *, seed: int = SLICE_SEED,
         car["entries"].append({"key": key, "const_ids": sorted(cands), "decl_uid_matched": matched,
                                "stmt_identical": identical if a_want else None})
         test_ml.extend(cands)
+    return car, test_ml
+
+
+def assign_slices(rows: Sequence[Mapping[str, Any]], *, seed: int = SLICE_SEED,
+                  carry: Sequence[Mapping[str, Any]] = (), sizes: Mapping[str, int] | None = None,
+                  slices: Sequence[str] | None = None) -> dict[str, Any]:
+    """The v6 five-slice assignment (module docstring). `rows`: one per candidate row, `{c, module,
+    name, alpha (hex), uid}`. `carry`: the fixture's entries for the `mathlib` slice, each
+    `{key, decl_uid}` (`decl_uid` may be empty when unknown). `sizes`: the draw per drawn slice."""
+    import random
+    from scmd.common.schemas import V6_SLICES
+    slices = tuple(slices or V6_SLICES)
+    sizes = dict(SLICE_SIZES if sizes is None else sizes)
+    ids = [int(r["c"]) for r in rows]
+    if len(set(ids)) != len(ids):
+        raise ValueError("assign_slices: a const id appears twice")
+    by_id = {int(r["c"]): r for r in rows}
+    key_of = row_keys(rows)
+    side = {c: {s: "train" for s in slices} for c in ids}
+    own: dict[int, str | None] = {int(r["c"]): slice_of(r["module"]) for r in rows}
+    pools: dict[str, list[int]] = {s: [] for s in slices}
+    for r in rows:
+        sl = own[int(r["c"])]
+        if sl is not None:
+            pools[sl].append(int(r["c"]))
+    report: dict[str, dict[str, Any]] = {}
+    # ---- mathlib: the carried population, by name ----
+    car, test_ml = _carry_mathlib(rows, carry, own)
+    alpha_of = {int(r["c"]): str(r["alpha"]) for r in rows}
     for c in test_ml:
         side[c]["mathlib"] = "test"
     report["mathlib"] = {"rule": "[S43f]'s test1000 carried over BY NAME (name@module where the fixture "
@@ -348,25 +385,352 @@ def assign_slices(rows: Sequence[Mapping[str, Any]], *, seed: int = SLICE_SEED,
                       "carry": {k: v for k, v in car.items() if k != "entries"}}}
 
 
+# ══ design A (the v6b encode view; `doc/v6b-holdout-2026-10-24.md`) ══════════════════════════════
+def module_order(modules: Iterable[str], seed: int) -> list[str]:
+    """The distinct modules in v5e's seeded family-hash order — `assign`'s `file` order: by
+    `(_h(seed, "file:" + family_of(m)), family_of(m))`, the module name last (an FLT family of
+    several modules keeps them adjacent; an Init/Std/NS module is its own family)."""
+    return sorted(set(modules), key=lambda m: (_h(seed, "file:" + family_of(m)), family_of(m), m))
+
+
+def assign_slices_a(rows: Sequence[Mapping[str, Any]], *, seed: int = SLICE_SEED,
+                    carry: Sequence[Mapping[str, Any]] = (), p2m_families: Sequence[str] = (),
+                    module_sizes: Mapping[str, int] | None = None, held_families: Iterable[str] = (),
+                    held_premise_names: Iterable[str] = (), count_ids: Iterable[int] | None = None,
+                    slices: Sequence[str] | None = None) -> dict[str, Any]:
+    """Design A over `rows` (`{c, module, name, alpha, uid}`, plus `w_names` — the names the row's
+    write-set holds — wherever the premise hold-out must see them, and `proof_key` where present).
+
+    SEEDS. `T` (evaluated, `test` in the row's own slice): the carried `mathlib` names
+    (`_carry_mathlib`), every `p2m` row of a carried family (`p2m_families`), and every row of each
+    module-drawn slice's taken modules — the slice's modules holding >= 1 COUNTED row
+    (`count_ids`, default every row) in `module_order`, taken whole while fewer than
+    `module_sizes[slice]` counted rows are taken. `H` (held, not evaluated): every row whose
+    `family_of(module)` is in `held_families`, and every row whose `w_names` names one of
+    `held_premise_names`. `T` wins over `H` (the row stays evaluated); a `held` row is `held` in
+    EVERY slice, whatever its own.
+
+    THE TWIN RULE. Per statement-alpha class with >= 2 rows and a `T` or `H` member: if no member is
+    `H`, none is `T` in a module-drawn slice and some member has no slice, S0's drop (every `T`
+    member trains, `dropped_for_no_slice_twin`); otherwise every member that is neither `T` nor `H`
+    is pulled out — `test` in its own slice when that slice is evaluated by target (`ROW_UNIT_A`) and
+    the class has a `T` member in such a slice (S0's closure, `closed_by_alpha_class`), `held`
+    otherwise (`held_by_alpha_class`). So a module-drawn population is exactly its taken modules'
+    rows. Four guards are re-counted and raise when non-zero: `cross_split_alpha_twins`,
+    `test_outside_own_slice`, `same_module_train_siblings`, `held_premise_gold_in_train`."""
+    from scmd.common.schemas import V6_SLICES
+    slices = tuple(slices or V6_SLICES)
+    sizes = {k: int(v) for k, v in (MODULE_SIZES_A if module_sizes is None else module_sizes).items()}
+    bad = [s for s in sizes if s not in slices or s in ROW_UNIT_A]
+    if bad:
+        raise ValueError(f"assign_slices_a: module draw for {bad}, which is not a module-drawn slice of {slices}")
+    row_unit = tuple(s for s in slices if s not in sizes)
+    ids = [int(r["c"]) for r in rows]
+    if len(set(ids)) != len(ids):
+        raise ValueError("assign_slices_a: a const id appears twice")
+    by_id = {int(r["c"]): r for r in rows}
+    key_of = row_keys(rows)
+    own: dict[int, str | None] = {int(r["c"]): slice_of(r["module"]) for r in rows}
+    own = {c: (s if s in slices else None) for c, s in own.items()}
+    mod_of = {int(r["c"]): str(r["module"]) for r in rows}
+    alpha_of = {int(r["c"]): str(r["alpha"]) for r in rows}
+    pools: dict[str, list[int]] = {s: [] for s in slices}
+    for c in ids:
+        if own[c] is not None:
+            pools[own[c]].append(c)
+    count_set = None if count_ids is None else {int(c) for c in count_ids}
+    counted = (lambda c: True) if count_set is None else (lambda c: c in count_set)
+    T: set[int] = set()
+    # ---- mathlib: the carried names (S0's carry) ----
+    car, test_ml = _carry_mathlib(rows, carry, own)
+    T.update(test_ml)
+    # ---- p2m: S0's families, carried by name ----
+    fams = list(dict.fromkeys(str(f) for f in p2m_families))
+    famset, present = set(fams), set()
+    for c in pools.get("p2m", ()):
+        f = family_of(mod_of[c])
+        if f in famset:
+            T.add(c)
+            present.add(f)
+    absent = [f for f in fams if f not in present]
+    # ---- ns_euler, init, std: whole modules in v5e's family-hash order, counted over the view ----
+    taken: dict[str, list[str]] = {}
+    n_counted: dict[str, int] = {}
+    for sl, target in sizes.items():
+        n_of = collections.Counter(mod_of[c] for c in pools[sl] if counted(c))
+        take, n = [], 0
+        for m in module_order(n_of, seed):
+            if n >= target:
+                break
+            take.append(m)
+            n += n_of[m]
+        taken[sl], n_counted[sl] = take, n
+        tk = set(take)
+        T.update(c for c in pools[sl] if mod_of[c] in tk)
+    # ---- mathlib's v5e hold-out: held families and held premises' citers ----
+    hf, hp = set(held_families), set(held_premise_names)
+    H_fam = {int(r["c"]) for r in rows if family_of(r["module"]) in hf}
+    H_prem = {int(r["c"]) for r in rows if hp and any(n in hp for n in (r.get("w_names") or ()))}
+    H = H_fam | H_prem
+    side = {c: {s: TRAIN for s in slices} for c in ids}
+    for c in T:
+        side[c][own[c]] = TEST
+    for c in H - T:
+        side[c] = {s: HELD for s in slices}
+    # ---- the twin rule ----
+    by_alpha: dict[str, list[int]] = collections.defaultdict(list)
+    for c in ids:
+        by_alpha[alpha_of[c]].append(c)
+    closed = {sl: 0 for sl in slices}
+    dropped = {sl: 0 for sl in slices}
+    dropped_classes = 0
+    alpha_held: set[int] = set()
+    dropped_rows: set[int] = set()
+    for members in by_alpha.values():
+        if len(members) < 2:
+            continue
+        tm = [c for c in members if c in T]
+        if not tm and not any(c in H for c in members):
+            continue
+        has_h = any(c in H for c in members)
+        module_t = any(own[c] in sizes for c in tm)
+        if not has_h and not module_t and any(own[c] is None for c in members):
+            dropped_classes += 1
+            for c in tm:
+                side[c][own[c]] = TRAIN
+                dropped[own[c]] += 1
+                dropped_rows.add(c)
+            continue
+        row_unit_t = any(own[c] in row_unit for c in tm)
+        for c in members:
+            if c in T or c in H:
+                continue
+            if own[c] in row_unit and row_unit_t:
+                side[c][own[c]] = TEST
+                closed[own[c]] += 1
+            else:
+                side[c] = {s: HELD for s in slices}
+                alpha_held.add(c)
+    # ---- the guards, re-counted ----
+    train_ids = {c for c in ids if trainable(side[c], slices)}
+    train_alpha = {alpha_of[c] for c in train_ids}
+    twins_vs_train = sum(1 for c in ids if c not in train_ids and alpha_of[c] in train_alpha)
+    if twins_vs_train:
+        raise ValueError(f"the twin rule failed: {twins_vs_train} held-out rows share a statement alpha class "
+                         "with a train row")
+    outside = sum(1 for c in ids if any(side[c][sl] == TEST for sl in slices if sl != own[c]))
+    if outside:
+        raise ValueError(f"{outside} rows are test-side outside their own slice")
+    train_mods = {mod_of[c] for c in train_ids}
+    siblings = sum(1 for sl in sizes for c in ids if side[c][sl] == TEST and mod_of[c] in train_mods)
+    if siblings:
+        raise ValueError(f"{siblings} module-drawn evaluated rows have a trainable row in their module")
+    gold_in_train = sum(1 for c in train_ids if hp and any(n in hp for n in (by_id[c].get("w_names") or ())))
+    if gold_in_train:
+        raise ValueError(f"{gold_in_train} trainable rows name a held premise in their write-set")
+    seen_keys: set[tuple[str, str]] = set()
+    dups_in_train = 0
+    for c in sorted(train_ids):
+        if "proof_key" in by_id[c]:
+            kk = (alpha_of[c], str(by_id[c]["proof_key"]))
+            dups_in_train += kk in seen_keys
+            seen_keys.add(kk)
+    held_ids = {c for c in ids if all(side[c][s] == HELD for s in slices)}
+    held_by_own: dict[str, int] = collections.Counter(own[c] or "none" for c in held_ids)
+    # ---- what came out ----
+    rules = {"mathlib": "[S43f]'s test1000 carried over BY NAME (name@module where the fixture keyed it so) "
+                        "AND statement alpha digest, as S0; v5e's held families and held premises' citers "
+                        "are `held` (design A)",
+             "p2m": "S0's family_of groups, carried by name from the spec (design A)"}
+    out_slices: dict[str, Any] = {}
+    for sl in slices:
+        test = sorted(c for c in ids if side[c][sl] == TEST)
+        names = sorted(key_of[c] for c in test)
+        e: dict[str, Any] = {"rule": rules.get(sl, f"whole modules in v5e's family-hash order (seed {seed}), "
+                                                    f"counted over the view's rows until >= {sizes.get(sl)} "
+                                                    "(design A)"),
+                             "unit": "module" if sl in sizes else ("name" if sl == "mathlib" else "family"),
+                             "n": len(test), "const_ids": test, "names": names, "names_sha256": names_sha(names),
+                             "closed_by_alpha_class": closed[sl], "dropped_for_no_slice_twin": dropped[sl],
+                             "test_outside_own_slice": 0, "pool": len(pools[sl])}
+        if sl == "mathlib":
+            e["carry"] = car
+        if sl == "p2m":
+            e["families"], e["families_absent"] = fams, absent
+        if sl in sizes:
+            e.update(modules_taken=taken[sl], target=sizes[sl], n_counted=n_counted[sl])
+        out_slices[sl] = e
+    if "mathlib" in out_slices:
+        car["dropped_for_no_slice_twin"] = sum(1 for e in car["entries"]
+                                               if not any(side[c]["mathlib"] == TEST for c in e["const_ids"]))
+    return {"format": FORMAT_SLICES_HELD, "scheme": "slices", "design": "A", "seed": int(seed),
+            "splits": list(slices), "sizes": dict(sizes),
+            "assignment_by_id": {str(c): side[c] for c in ids},
+            "slices": out_slices,
+            "held_out": {"modules": taken, "p2m_families": fams, "p2m_families_absent": absent,
+                         "v5e_families": sorted(hf), "n_v5e_premise_names": len(hp)},
+            "held_modules": sorted({m for v in taken.values() for m in v}),
+            "held_out_premise_names": sorted(hp),
+            "stats": {"n_rows": len(ids), "n_per_slice_pool": {sl: len(pools[sl]) for sl in slices},
+                      "n_no_slice": sum(1 for c in ids if own[c] is None),
+                      "test_rows": {sl: out_slices[sl]["n"] for sl in slices},
+                      "held_rows": len(held_ids), "held_by_own_slice": dict(sorted(held_by_own.items())),
+                      "held_by_reason": {"v5e_family": len(H_fam & held_ids), "v5e_premise": len(H_prem & held_ids),
+                                         "alpha": len(alpha_held)},
+                      "train_rows": len(train_ids),
+                      "closed_by_alpha_class": sum(closed.values()), "held_by_alpha_class": len(alpha_held),
+                      "dropped_for_no_slice_twin": sum(dropped.values()), "dropped_classes": dropped_classes,
+                      "cross_split_alpha_twins": twins_vs_train, "test_outside_own_slice": outside,
+                      "same_module_train_siblings": siblings, "held_premise_gold_in_train": gold_in_train,
+                      "alpha_dups_within_train": dups_in_train,
+                      "n_alpha_classes_shared": sum(1 for v in by_alpha.values() if len(v) > 1),
+                      "count_over": {"n": len(ids) if count_set is None else len(count_set & set(ids)),
+                                     "rule": "every row" if count_set is None else "the view's rows"},
+                      "carry": {k: v for k, v in car.items() if k != "entries"}}}
+
+
+#: the keys a design-A `[splits]` table may carry (`design_a_params`); any other is refused
+DESIGN_A_KEYS = frozenset({"scheme", "design", "seed", "carry", "carry_key", "p2m_families", "v5e_view_id",
+                           "tokenizer_fit_exception", *MODULE_SIZES_A})
+
+
+def design_a_params(sp: Mapping[str, Any]) -> dict[str, Any]:
+    """A spec's `[splits]` table, validated for design A: `scheme = "slices"`, `design = "A"`, the
+    carried `p2m_families` (non-empty, distinct), the pinned `v5e_view_id`, the module targets
+    (default `MODULE_SIZES_A`); a `p2m` size is refused (p2m is carried, not drawn), and so is any
+    key this design does not read."""
+    import re
+    if sp.get("scheme") != "slices" or sp.get("design") != "A":
+        raise ValueError(f"[splits] is not design A (scheme {sp.get('scheme')!r}, design {sp.get('design')!r})")
+    if "p2m" in sp:
+        raise ValueError("[splits] p2m: p2m is carried by family under design A (p2m_families), never drawn")
+    extra = sorted(set(sp) - DESIGN_A_KEYS)
+    if extra:
+        raise ValueError(f"[splits] keys {extra} are not read by design A")
+    fams = sp.get("p2m_families")
+    if not isinstance(fams, (list, tuple)) or not fams or len(set(map(str, fams))) != len(fams):
+        raise ValueError("[splits] p2m_families must be a non-empty list of distinct family names")
+    vid = str(sp.get("v5e_view_id") or "")
+    if not re.fullmatch(r"[0-9a-f]{64}", vid):
+        raise ValueError(f"[splits] v5e_view_id must be the v5e view's 64-hex view_id, got {vid!r}")
+    sizes = {}
+    for sl, d in MODULE_SIZES_A.items():
+        v = int(sp.get(sl, d))
+        if v < 1:
+            raise ValueError(f"[splits] {sl} must be a positive row target, got {v}")
+        sizes[sl] = v
+    return {"seed": int(sp.get("seed", SLICE_SEED)), "module_sizes": sizes,
+            "p2m_families": tuple(str(f) for f in fams), "v5e_view_id": vid,
+            "carry": str(sp.get("carry", "tests/fixtures/eval_populations_v5e.json")),
+            "carry_key": str(sp.get("carry_key", "test1000")),
+            "tokenizer_fit_exception": dict(sp.get("tokenizer_fit_exception") or {})}
+
+
+def v5e_holdout(view_dir: str | Path) -> dict[str, Any]:
+    """The v5e view's hold-out as design A reads it: its `held_out_families` and its
+    `held_out_premises` NAMED through its own `consts.jsonl` (a premise the view's consts do not
+    hold — gold only in rows the view never emitted — is counted, not chased)."""
+    import json
+    view_dir = Path(view_dir)
+    man = json.loads((view_dir / "manifest.json").read_text(encoding="utf-8"))
+    doc = json.loads((view_dir / "splits.json").read_text(encoding="utf-8"))
+    want = {int(p) for p in doc.get("held_out_premises") or ()}
+    name_of: dict[int, str] = {}
+    with open(view_dir / "consts.jsonl", encoding="utf-8") as fh:
+        for line in fh:
+            o = json.loads(line)
+            if int(o["c"]) in want:
+                name_of[int(o["c"])] = str(o["name"])
+    return {"view_id": str((man.get("view") or {}).get("view_id", "")),
+            "families": sorted(str(f) for f in doc.get("held_out_families") or ()),
+            "premise_names": sorted(set(name_of.values())), "n_premises": len(want),
+            "n_premises_unresolved": len(want - set(name_of))}
+
+
+def overlay_view_rows(over: Sequence[Mapping[str, Any]],
+                      view_rows: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
+    """Database candidates with the VIEW's own write-set (`w_names`) and `proof_key` wherever the
+    view emitted the row: the view's `W` is what a training row's gold is, so the premise hold-out
+    reads it exactly; a candidate the view did not emit keeps its kernel premises. Every view row
+    must be a candidate."""
+    vr = {int(r["c"]): r for r in view_rows}
+    have = {int(r["c"]) for r in over}
+    missing = sorted(set(vr) - have)
+    if missing:
+        raise ValueError(f"{len(missing)} view rows are not database candidates (first {missing[:5]})")
+    out = []
+    for r in over:
+        v = vr.get(int(r["c"]))
+        r2 = dict(r)
+        if v is not None:
+            r2["w_names"] = list(v.get("w_names") or ())
+            if "proof_key" in v:
+                r2["proof_key"] = v["proof_key"]
+        out.append(r2)
+    return out
+
+
+def fit_exposure(doc: Mapping[str, Any], fit_doc: Mapping[str, Any], *, source: str,
+                 sha256: str) -> dict[str, Any]:
+    """The evaluated rows of `doc` (test-side in their own slice) that were TRAIN in the tokenizer's
+    fit split (`fit_doc`, the split its card names: a row is train when train-side in every split),
+    by slice; a row the fit split does not hold is counted apart."""
+    fit = fit_doc["assignment_by_id"]
+    fnames = splits_of(fit_doc)
+    by_slice = {sl: 0 for sl in splits_of(doc)}
+    n_ev = n_in = n_abs = 0
+    for c, v in doc["assignment_by_id"].items():
+        sls = [sl for sl, x in v.items() if x == TEST]
+        if not sls:
+            continue
+        n_ev += 1
+        f = fit.get(str(c))
+        if f is None:
+            n_abs += 1
+        elif trainable(f, fnames):
+            n_in += 1
+            by_slice[sls[0]] += 1
+    return {"fit_split_source": str(source), "fit_split_sha256": str(sha256), "evaluated_rows": n_ev,
+            "evaluated_rows_in_fit": n_in, "evaluated_rows_absent_from_fit_split": n_abs, "by_slice": by_slice}
+
+
 def audit(rows: Sequence[Mapping[str, Any]], doc: Mapping[str, Any]) -> dict[str, Any]:
     """The split keys re-derived from an assignment: α-duplicates inside train (statement alpha and
     proof both equal), cross-split α-twins (a test row whose statement's alpha digest a train row of
-    the same split shares), and the novel-premises effect size."""
+    the same split shares), and the novel-premises effect size. A design-A document (`held` sides)
+    also re-counts `v6b.held_premise_gold_in_train` (a trainable row whose `w_names` names a held
+    premise) and `v6b.same_module_train_siblings` (a module-drawn evaluated row with a trainable row
+    in its module) over `rows`."""
     side = {int(c): s for c, s in doc["assignment_by_id"].items()}
     names = splits_of(doc)
     train_all = [r for r in rows if all(side[int(r["c"])][s] == "train" for s in names)]
     seen, dups = set(), 0
     for r in train_all:
+        if "proof_key" not in r:
+            continue
         key = (r["alpha"], r["proof_key"])
         dups += key in seen
         seen.add(key)
     twins = 0
     if doc.get("scheme") == "slices":
         # the v6 slices: a row is TRAIN when train-side in every slice (the run's universe), so a
-        # held-out row's twins are counted against that set, over every slice at once
+        # held-out row's twins are counted against that set, over every slice at once; a held-out row
+        # is one NOT trainable (`test`, or design A's `held`: the same predicate on a /3 document)
         train_alpha = {r["alpha"] for r in train_all}
-        twins = sum(1 for r in rows if any(side[int(r["c"])][s] == "test" for s in names)
+        twins = sum(1 for r in rows if any(side[int(r["c"])][s] != "train" for s in names)
                     and r["alpha"] in train_alpha)
+        if doc.get("format") == FORMAT_SLICES_HELD:
+            hp = set(doc.get("held_out_premise_names") or ())
+            gold = sum(1 for r in train_all if hp and any(n in hp for n in (r.get("w_names") or ())))
+            mods = {sl for sl, e in (doc.get("slices") or {}).items() if e.get("unit") == "module"}
+            train_mods = {r["module"] for r in train_all}
+            sib = sum(1 for r in rows for sl in mods if side[int(r["c"])].get(sl) == TEST
+                      and r["module"] in train_mods)
+            st = doc["stats"]
+            return {"v5e.alpha_dups_within_train": dups, "v5e.cross_split_alpha_twins": twins,
+                    "v6b.held_premise_gold_in_train": gold, "v6b.same_module_train_siblings": sib,
+                    "v5e.novel_premises_auc_deviation": st.get("novel_premises_auc_deviation"),
+                    "novel_premises_auc": st.get("novel_premises_auc")}
     else:
         for s in names:
             train_alpha = {r["alpha"] for r in rows if side[int(r["c"])][s] == "train"}
@@ -396,12 +760,25 @@ def split_rows(shard) -> list[dict[str, Any]]:
     return out
 
 
-def database_candidates(layer: Any, spec: Any, *, log=None) -> list[dict[str, Any]]:
+def database_candidates(layer: Any, spec: Any, *, log=None, premises: bool = False) -> list[dict[str, Any]]:
     """The rows `assign_slices` is assigned over at the DATABASE level: every row the spec's filters
     pass whose text status the spec serves (`[filters] statuses`), as `{c, module, name, alpha, uid,
     package}` — no proof is read, so a row a tokenizer later refuses, or one view's `duplicate` whose
     first copy another view refuses, still has a side. (`split_rows` over a built view gives that
-    view's EMITTED rows only, which is why the base view's `--reuse` found rows with no side.)"""
+    view's EMITTED rows only, which is why the base view's `--reuse` found rows with no side.)
+    `premises` (design A) adds `w_names`: the printed names of the kernel row's `premises` (premise
+    rule v3), the write-set a candidate the view never emitted is judged by (`overlay_view_rows`)."""
+    pname: dict[int, str] = {}
+
+    def _names(ps) -> list[str]:
+        out = []
+        for p in ps or ():
+            p = int(p)
+            n = pname.get(p)
+            if n is None:
+                n = pname[p] = layer.name(p)
+            out.append(n)
+        return out
     from scmd.data.view.source2 import RowFilters
     filters = RowFilters.from_spec(spec, repo_root=Path(__file__).resolve().parents[3])
     k = layer.consts
@@ -423,6 +800,8 @@ def database_candidates(layer: Any, spec: Any, *, log=None) -> list[dict[str, An
         out.append({"c": c, "module": str(t["module"]), "name": layer.name(c),
                     "alpha": layer.dag.alpha_of(root).hex() if root >= 0 else f"noalpha:{c}",
                     "uid": bytes(k.decl_uid[c]).hex(), "package": layer.package_of(c)})
+        if premises:
+            out[-1]["w_names"] = _names(row.get("premises"))
         if log is not None and (i + 1) % 200000 == 0:
             log(f"candidates: {i + 1} rows read, {len(out)} kept")
     return out
@@ -453,16 +832,38 @@ def restrict(doc: Mapping[str, Any], rows: Sequence[Mapping[str, Any]], *, sourc
     alpha class holds a held-out row (`held_alpha`: the alphas of the reference view's test rows,
     which the caller reads off that view) must not train, so it is held out in its OWN slice
     (counted `missing_twin_refused`) — a newcomer with no slice of its own is refused outright.
-    Both counts are stats, so `cross_split_alpha_twins` stays 0 by construction."""
+    Both counts are stats, so `cross_split_alpha_twins` stays 0 by construction.
+
+    A design-A reference (`held` sides, `FORMAT_SLICES_HELD`): a newcomer is `held` in every slice —
+    never evaluated — when it lies in a taken module (`held_modules`), names a held premise in its
+    `w_names` (`held_out_premise_names`) or twins a row that is not trainable; otherwise it trains.
+    Counted `missing_held`; nothing is refused, `held` having no slice to be held out in."""
     side = doc["assignment_by_id"]
     names = splits_of(doc)
     missing = [int(r["c"]) for r in rows if str(int(r["c"])) not in side]
     admitted: dict[str, dict[str, str]] = {}
-    n_admitted = n_twin = 0
+    n_admitted = n_twin = n_held = 0
+    design_a = doc.get("format") == FORMAT_SLICES_HELD
     if missing and not admit_missing:
         raise ValueError(f"{len(missing)} rows have no side in {source} (first: {missing[:5]}): "
                          "the reference view must hold every row of this one")
-    if missing:
+    if missing and design_a:
+        held = set(held_alpha)
+        held |= {str(r["alpha"]) for r in rows if str(int(r["c"])) in side
+                 and not trainable(side[str(int(r["c"]))], names)}
+        hmods = set(doc.get("held_modules") or ())
+        hp = set(doc.get("held_out_premise_names") or ())
+        by_c = {int(r["c"]): r for r in rows}
+        for c in missing:
+            r = by_c[c]
+            if (str(r["module"]) in hmods or str(r["alpha"]) in held
+                    or any(n in hp for n in (r.get("w_names") or ()))):
+                admitted[str(c)] = {k: HELD for k in names}
+                n_held += 1
+            else:
+                admitted[str(c)] = {k: TRAIN for k in names}
+                n_admitted += 1
+    elif missing:
         held = set(held_alpha)
         alpha_of = {int(r["c"]): str(r["alpha"]) for r in rows}
         mod_of = {int(r["c"]): str(r["module"]) for r in rows}
@@ -493,6 +894,12 @@ def restrict(doc: Mapping[str, Any], rows: Sequence[Mapping[str, Any]], *, sourc
                "train_rows": sum(1 for c in ids if all(side[str(c)][s] == "train" for s in names)),
                "reference_n_rows": doc["stats"]["n_rows"],
                "admitted_missing": n_admitted, "missing_twin_refused": n_twin})
+    if design_a:
+        held_ids = [c for c in ids if all(side[str(c)][s] == HELD for s in names)]
+        st.update({"held_rows": len(held_ids), "missing_held": n_held,
+                   "held_by_own_slice": dict(sorted(collections.Counter(
+                       (slice_of(str(r["module"])) or "none") for r in rows
+                       if all(side[str(int(r["c"]))][s] == HELD for s in names)).items()))})
     out["stats"] = st
     if "slices" in doc:
         # the v6 slices' membership, restricted to the rows present (a row the tokenizer refused
@@ -536,7 +943,7 @@ def population_fixture(doc: Mapping[str, Any], manifest: Mapping[str, Any], *, s
                      "--population-fixture` on the view named in each entry; re-derivable from "
                      "splits.json. The mathlib slice is [S43f]'s test1000 carried over by name."),
             "format": "scmd-v6-population/1", "seed": int(doc["seed"]), "slices": list(doc["splits"]),
-            "populations": pops}
+            "populations": pops, **({"design": str(doc["design"])} if doc.get("design") else {})}
 
 
 def train_rows(doc: Mapping[str, Any], shard, split_names: Sequence[str]) -> list[int]:

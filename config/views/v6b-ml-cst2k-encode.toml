@@ -1,0 +1,147 @@
+# The v6b TRAINING view: corpus v6a REBUILT by scmd-bench's Lean builder (release v6a-2a5b22d52b99f0da
+# under /data/scmd-bench/releases-v6b/, scmdb/5, 2a5b22d5…; parity with v6a accepted, ruling D-B5), with
+# the held-out split of DESIGN A (maintainer 2026-10-24; pre-registered in doc/v6b-holdout-2026-10-24.md,
+# measured in V6B-HOLDOUT). Everything but `[view]` and `[splits]` is `v6a-ml-cst2k-encode.toml`'s, byte
+# for byte (tests/unit/test_view_v6b_holdout.py): the same filters (the v6.beta skip list keys
+# `(c, module)`, and the v6b release's constants.jsonl is the v6a release's byte for byte), the same
+# geometry and the same FITTED tokenizer.
+#
+# THE TOKENIZER EXCEPTION (disclosed, maintainer 2026-10-24): cst2k_v6 is kept unchanged and NOT refit,
+# although its fit text was the train side of S0's split (the v6a stand-in's splits.json, sha 23dcf7bf…)
+# and design A evaluates 2,339 rows that were in it (V6B-HOLDOUT §3.2). `[splits]
+# tokenizer_fit_exception` records it in this spec (so in the view_id and the manifest: the view's card),
+# and `cli2 splits` re-derives the count into splits.json (`tokenizer_fit_exposure`), refusing a view
+# that evaluates fit-text rows without this table.
+
+[view]
+name = "v6b-ml-cst2k-encode"
+database_id = "2a5b22d52b99f0dadc4458cf4f33143cab55ffb7ea58bf360c96de3c8df7003a"
+
+[database]
+needs = ["premise_rule_v3", "relations", "text_layer", "row_check_kernel", "eqns", "structures", "binder_links"]
+
+[tokenizer]
+key = "cst2k"
+artifact = "scmd/tok/artifacts/cst2k_v6"
+stage = "encode"
+
+[fields]
+binder_links = true
+
+[geometry]
+# the symbols stage measures lengths in base symbols and refuses no row for length; the pins are
+# the v5e training view's (provisional for v6: `doc/v6-view-build-2026-10-19.md` measures them)
+lt = 1024
+ly = 512
+lp = 256
+k_max = 128
+k_buckets = [16, 32, 64, 128]
+# index_pool: the H this view's AUDIT measured overflow at (D1's rule), folded into the view_id. The
+# view never uses H — the assembler takes it from the MODEL TIER at load — so a tier may EXCEED it
+# (`scmd.train.v5e.contract`). Ruling R16 (2026-10-20) puts every v6 tier at H = 1,024 — the encode
+# view's fitted ids overflow 0.08% of loads at 1,024, under D1's 0.1% bar — reverting R9's 2,048 (which
+# rested on the stand-in's base-symbol 0.34%). Do not edit the value: it would move the view_id.
+index_pool = 1024
+refuse = true
+proof_eos = true
+
+[target]
+families = ["print", "term"]
+
+[term]
+strip_mdata = false
+drop_autoparam = false
+budget = 50000
+
+[cutoff]
+policy = "sym_total"
+budget = 64
+
+[distractors]
+draw = "F"
+report = ["H_match", "U"]
+
+[companions]
+equations = true
+ctors_max = 8
+
+[filters]
+statuses = ["ok"]
+dedup = "alpha"
+# option C: the database's `select` globs less `Theorems.**` (FLT's shims, 0 ok rows); `Mathlib.**`
+# leaves the umbrella `Mathlib` out as the corpus spec does
+modules = ["Mathlib.**", "P2M.Sol.**", "Definitions.**", "NavierStokes", "NavierStokes.**",
+           "Euler", "Euler.**", "Init.**", "Std.**"]
+exclude_private = true
+# the v6.beta certification's 20,291 uncertified (c, module) rows, by file and sha256 — ONE skip list
+# for the whole generation (review F11): the note records the gate-5 state it was frozen at, and a
+# later certification (a shorter list) is another view_id, never an edit of this one
+skip = { path = "/data/scmd-bench/releases/v6.beta-59a84fd0825ec6e1/UNCERTIFIED.jsonl", sha256 = "3cd665abe6844d9399226cc165d124099efa25a24835160d5ab4e2c2926586b2", note = "v6.beta README 2026-10-19: gate 5 phase A on ws-rtx5080-third finished 2026-10-19T00:34Z with 6,741 rows in 427 modules unjudged (module_failed); phase A on those modules still running; the 20,291 text rows of those modules are skipped (maintainer option A, 2026-10-18)" }
+# the 30 sufficiency.jsonl targets marked unjudged (joined by name; the file is sorted by target)
+exclude_unjudged = true
+
+[splits]
+# DESIGN A (scmd/data/view/splits2.py: assign_slices_a, design_a_params; doc/v6b-holdout-2026-10-24.md §1).
+# A third side, `held` (not trainable, evaluated nowhere). seed 20261019 orders the modules
+# (v5e's family-hash order); no random generator is consumed.
+scheme = "slices"
+design = "A"
+seed = 20261019
+# mathlib: [S43f]'s test1000 carried BY NAME + statement alpha, as S0 (evaluated); v5e's 364 held
+# families and every row citing one of its held premises (9,634 resolve by name) are `held` — read
+# from this v5e view's splits.json, which `cli2 splits --carry-view` must be
+carry = "tests/fixtures/eval_populations_v5e.json"
+carry_key = "test1000"
+v5e_view_id = "545a1e673ea1b6fbf3cba6a522b9341627db8cf2fd2f6f44d4f4c518377b38b3"
+# ns_euler / init / std: whole modules, counted over the view's rows, until >= these targets
+ns_euler = 250
+init = 1000
+std = 1000
+# p2m: S0's 38 families (v6a stand-in splits.json slices.p2m.groups_taken, sha 23dcf7bf…), CARRIED by
+# name in S0's draw order: S0's own rule re-run over the v6b candidates (28,996 groups against the
+# stand-in's 28,701) shares 0 of them (WP-O probe 3, 2026-10-24)
+p2m_families = [
+  "flt:ModularCurve_PlaceSpecialization_LevelOneProlongationPair_exists_rep_redFst_redSnd_notMem_of_forall_notMem_ssPlaces",
+  "flt:CuspForm_TWLevel_HeckeRing_exists_finiteLevel_faithful_galoisHeckeLattice_frobenius_torsionEmbedding_jH_of_not_dvd_level",
+  "flt:Module_End_sum_range_pow_eq_zero_of_pow_eq_one_of_mul_dvd",
+  "flt:AlgebraicGeometry_Scheme_Modules_forall_exists_eq_sum_smul_pullbackLocalSection_of_span_eq_top_of_linearEquiv_tensorProduct",
+  "flt:AutomorphicForm_forall_integrableOn_and_setIntegral_lambdaT_mul_tsum_convOp_mul_conj_eq_mul_tsum_cutTrace",
+  "flt:LanglandsTunnell_exists_forall_integrable_and_setIntegral_longitudinal_compl_window_le_mul_integral",
+  "flt:ModularCurve_FullLevel_genusFF_xHFunctionFieldC_levelH_eq_of_liesOverPrime",
+  "flt:CerednikDrinfeld_SpecialFormalODModule_exists_ringHom_centralizer_injective_of_isAlgClosed",
+  "flt:CerednikDrinfeld_QM_FakeEllipticCurve_eq_of_isPullbackVia_of_isPullbackVia_of_comp_eq_comp",
+  "flt:ModularCurve_x1x0FunctionFieldC_eq_xHFunctionFieldC_unitsMap_ker",
+  "flt:AlgebraicCurve_Place_eq_of_forall_valuation_sub_lt_one_of_constantFieldExtension",
+  "flt:ExtCitation_comap_rootsOfUnity_levels_of_isOpen",
+  "flt:AlgebraicGeometry_Smooth_exists_lift_comp_eq_of_isPullback_of_isAffine_of_isNilpotent",
+  "flt:Algebra_Etale_exists_isIdempotentElem_mul_eq_mul_and_not_mem_iff",
+  "flt:Module_Projective_exists_linearEquiv_of_baseChange_quotient_of_squareZero_of_compat",
+  "flt:ModularCurve_FullLevel_not_centred_smul_of_comap_igusaGaussRing_ne_of_offBranch_twoChartIntegralModel",
+  "flt:CerednikDrinfeld_SpecialFormal_ModuliPackage_exists_isPeriodMap_of_lieVarpi_eq_zero",
+  "flt:LanglandsTunnell_CubicInduction_exists_eq_coefficientFn_principalSeries3_of_isCosetEigenfunction_of_norm_eq_one",
+  "flt:ModularCurve_discriminant_slash_fricke_eq_discriminant_slash_heckeDiagMatrix",
+  "flt:CerednikDrinfeld_QM_FakeEllipticCurve_exists_isAtkinLehnerQuotient",
+  "flt:ModularCurve_IsLevelPStructure_map_eq_one_of_relabel_eq",
+  "flt:CuspFormClass_isZeroAt_heckeU",
+  "flt:AlgebraicGeometry_Polarisation_IsSymmetric_pullback_of_isPullback",
+  "flt:AlgebraicGeometry_Polarisation_exists_hom_forall_pullbackSection_eq_zero_iff_and_forall_dualNumber_of_finComb_eq_one",
+  "flt:GoodReductionJacobian_RelativeGroupLaw_smoothOfRelativeDimension_of_isPullback_action_of_surjective",
+  "flt:ModularCurve_eichlerShimura_dim_parabolic",
+  "flt:CerednikDrinfeld_Mumford_exists_monoidHom_ker_eq_typePreserving_and_index_dvd_two",
+  "flt:AutomorphicForm_setLIntegral_twistedCentralizer_semiLocalIntegers_norm_det_eq_inv_one_sub_mul_inv_one_sub_of_map_conj_eq_map_toTensorGL_localHaar_of_measure_semiLocalIntegralSet_eq_one",
+  "flt:LanglandsTunnell_CubicInduction_lamSqArch_eq_prod_lambdaArch_sq",
+  "flt:AlgebraicGeometry_Polarisation_inPicZero_pullback_negMor_tensor_dual",
+  "flt:AutomorphicForm_exists_continuousMulEquiv_sigmaCentralizer_homeomorph_measurePreserving_twistedShift",
+  "flt:HopfAlgebra_surjective_of_bijective_of_bijOn_hopfKer",
+  "flt:WeierstrassCurve_exists_variableChange_map_eq_one_and_smul_map_eq_of_snd_j_eq_zero",
+  "flt:Deformation_DieudonneModule_natCard_quot_range_frobenius_eq_natCard_of_ker_eq_map_frobenius_ker_counit_zmodp",
+  "flt:AlgebraicCurve_Divisor_correspondence_single_one_apply_eq_sum_and_eq_finsum",
+  "flt:WeierstrassCurve_isElliptic_veluQuotient2_of_isElliptic",
+  "flt:ModularCurve_IgusaScheme_isIntegrallyClosed_tensor_chartAlgInf_of_charZero",
+  "flt:flt_regular",
+]
+# the disclosed exception (header); `cli2 splits` refuses a fit-exposed view without this table
+tokenizer_fit_exception = { note = "maintainer 2026-10-24: cst2k_v6 kept unchanged, no refit; its fit text was S0's train side (v6a stand-in splits.json sha 23dcf7bf...) and design A evaluates 2,339 rows that were in it (V6B-HOLDOUT section 3.2); doc/v6b-holdout-2026-10-24.md section 3", evaluated_rows = 2339, tokenizer_id = "1fe53b24973496ab2a92f906ea4c4450997d3ac743e4572cc52482b3058f2303", fit_split_sha256 = "23dcf7bfd61457b249fd149be9c96d27c3839eb23b04dfdbafa9eeacf72ba1c2" }
+
+[cores]
+arms = ["none"]

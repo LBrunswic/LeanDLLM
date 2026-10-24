@@ -21,6 +21,7 @@ import json
 import sys
 import time
 from pathlib import Path
+from typing import Any
 
 REPO = Path(__file__).resolve().parents[3]
 
@@ -249,6 +250,65 @@ def carry_entries(fixture: str | Path, key: str = "test1000", view: str | Path |
             for k, c in zip(e["names"], ids)]
 
 
+def design_a_docs(spec: Any, view_rows: list[dict], *, carry_view: str | Path | None, layer: Any = None,
+                  log=None) -> tuple[dict, dict | None]:
+    """Design A's assignment for a view (`doc/v6b-holdout-2026-10-24.md`): `(the view's document,
+    the database-level document or None)`. With `layer` (the release), over every candidate
+    (`database_candidates(premises=True)`), each view row judged by its own write-set
+    (`overlay_view_rows`), then RESTRICTED to the view's rows; without, over the view's rows. Module
+    draws count the view's rows. The v5e view (`carry_view`) must be the spec's `v5e_view_id`; the
+    tokenizer's fit exposure is re-derived from its card's split source and refused undeclared."""
+    import hashlib
+    from scmd.data.view import splits2 as S
+    p = S.design_a_params(spec.splits)
+    if carry_view is None:
+        raise SystemExit("design A reads v5e's hold-out and carry: pass --carry-view <the v5e view>")
+    h = S.v5e_holdout(carry_view)
+    if h["view_id"] != p["v5e_view_id"]:
+        raise SystemExit(f"--carry-view is view {h['view_id'][:16]}, the spec pins v5e_view_id "
+                         f"{p['v5e_view_id'][:16]}")
+    carry = carry_entries(REPO / p["carry"], key=p["carry_key"], view=carry_view)
+    over = view_rows
+    if layer is not None:
+        over = S.database_candidates(layer, spec, log=log, premises=True)
+        if log is not None:
+            log(f"database candidates: {len(over)} rows; the view holds {len(view_rows)}")
+        over = S.overlay_view_rows(over, view_rows)
+    doc_db = S.assign_slices_a(over, seed=p["seed"], carry=carry, p2m_families=p["p2m_families"],
+                               module_sizes=p["module_sizes"], held_families=h["families"],
+                               held_premise_names=h["premise_names"],
+                               count_ids=[int(r["c"]) for r in view_rows])
+    doc_db["v5e_holdout"] = {"view_id": h["view_id"], "n_families": len(h["families"]),
+                             "n_premises": h["n_premises"], "n_premises_named": len(h["premise_names"]),
+                             "n_premises_unresolved": h["n_premises_unresolved"]}
+    if layer is not None:
+        doc_db["assigned_over"] = {"database_id": spec.database_id, "n_candidates": len(over),
+                                   "rule": "every row the spec's [filters] pass with a served text status"}
+        doc = S.restrict(doc_db, view_rows, source=f"database {spec.database_id} (design A)")
+    else:
+        doc, doc_db = doc_db, None
+    # the tokenizer's fit exposure, re-derived from the split its card names (Article 13's fit record)
+    art = REPO / (spec.tokenizer_artifact or "scmd/tok/artifacts/cst2k")
+    card = json.loads((art / "CARD.json").read_text(encoding="utf-8"))
+    src = ((card.get("population") or {}).get("split") or {})
+    raw = Path(str(src["source"])).read_bytes() if src.get("source") and Path(str(src["source"])).is_file() else b""
+    sha = hashlib.sha256(raw).hexdigest()
+    if not raw or sha != src.get("sha256"):
+        raise SystemExit(f"the tokenizer card's fit split {src.get('source')!r} is absent or its sha256 is not "
+                         f"the card's ({str(src.get('sha256'))[:16]}): the fit exposure cannot be counted")
+    fx = S.fit_exposure(doc, json.loads(raw), source=str(src["source"]), sha256=sha)
+    fx["tokenizer_id"] = card.get("tokenizer_id")
+    exc = p["tokenizer_fit_exception"]
+    if fx["evaluated_rows_in_fit"] and not exc:
+        raise SystemExit(f"{fx['evaluated_rows_in_fit']} evaluated rows were in the tokenizer's fit text and the "
+                         "spec declares no [splits] tokenizer_fit_exception: refit, or disclose the exception")
+    fx["exception"] = exc or None
+    doc["tokenizer_fit_exposure"] = fx
+    if doc_db is not None:
+        doc_db["tokenizer_fit_exposure"] = fx
+    return doc, doc_db
+
+
 def cmd_splits(args) -> int:
     import hashlib
     from scmd.data.view import splits2 as S
@@ -272,13 +332,33 @@ def cmd_splits(args) -> int:
             rnames = S.splits_of(ref)
             for i, c in enumerate(ref_shard.const.tolist()):
                 v = rside.get(str(int(c)))
-                if v is not None and any(v[k] == "test" for k in rnames):
+                # held out = not trainable (`test`, or design A's `held`; the same rows on a /3 split)
+                if v is not None and any(v[k] != "train" for k in rnames):
                     held_alpha.add(bytes(ref_shard.alpha[i]).hex())
         doc = S.restrict(ref, rows, source=f"{ref_man['view']['name']} {ref_man['view']['view_id']}",
                          admit_missing=bool(args.admit_missing_as_train), held_alpha=held_alpha)
         if args.admit_missing_as_train:
             _log("admitted missing rows train-side:", doc["stats"]["admitted_missing"],
                  "held out as twins:", doc["stats"]["missing_twin_refused"])
+    elif sp.get("scheme") == "slices" and sp.get("design") == "A":
+        # design A (the v6b encode view, doc/v6b-holdout-2026-10-24.md): over the release's candidates
+        # with `--database` (the view's own rows otherwise), restricted to the view's rows
+        layer = None
+        if args.database:
+            from scmd.data.view.source2 import Scmdb5Layer
+            layer = Scmdb5Layer(args.database, expect_database_id=spec.database_id)
+        doc, doc_db = design_a_docs(spec, rows, carry_view=args.carry_view, layer=layer, log=_log)
+        bad = {k: v for k, v in S.audit(rows, doc).items()
+               if k in ("v5e.cross_split_alpha_twins", "v6b.held_premise_gold_in_train",
+                        "v6b.same_module_train_siblings") and v}
+        if bad:
+            raise SystemExit(f"design A's guards re-counted over the view's rows are not 0: {bad}")
+        if args.database_out:
+            if doc_db is None:
+                raise SystemExit("--database-out writes the database-level document: pass --database")
+            Path(args.database_out).write_text(json.dumps(doc_db, indent=1, sort_keys=True) + "\n",
+                                               encoding="utf-8")
+            _log("wrote", args.database_out, doc_db["stats"]["n_rows"], "candidates")
     elif sp.get("scheme") == "slices":
         # the v6 five-slice assignment (option C), at the DATABASE level: every filtered ok row of the
         # release (`--database`), so every later view of it restricts to the same sides whatever its
@@ -476,6 +556,9 @@ def main(argv=None) -> int:
                         "examples/const.i64 and alpha.b16), so each entry's decl_uid and statement alpha are known")
     s.add_argument("--population-fixture", default=None,
                    help="v6 slices: write the per-slice evaluation populations (tests/fixtures/eval_populations_v6.json)")
+    s.add_argument("--database-out", default=None,
+                   help="design A with --database: also write the UNRESTRICTED database-level document "
+                        "(every candidate's side) beside the view, the reference a later view --reuses")
     s.set_defaults(func=cmd_splits)
     c = sub.add_parser("cores")
     c.add_argument("--view", required=True)
