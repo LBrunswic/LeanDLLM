@@ -139,7 +139,9 @@ tiers_allowed = ["pilot40m-sig-d8", "pilot40m-sig-d8-dual",
                  # 2026-10-20, orchestrator b4b5d23f on the maintainer's "leverage what we have": X-068, the
                  # tree-AR control (configs/pilot40m-tree-ar.toml), behind its own 400-step GPU smoke, moved
                  # here from node1 so the card does not idle between [S43h] jobs (node1 keeps X-067 s2)
-                 "pilot40m-tree-ar"]
+                 "pilot40m-tree-ar",
+                 # 2026-10-24, orchestrator 8134b68f ("you chose the next training"; WP-M's Stage C ask): X-074 matched flat AR
+                 "ar40m-v5e"]
 
 # The lease excludes concurrent GPU work, which matters more here than on node1: this is a shared
 # machine with another human on it. `GpuLease.for_host` refuses outright when no path is declared
